@@ -18,7 +18,7 @@ Command line (UPGRADE.cmd):  python app/upgrade.py --to "<old folder>"  [--yes]
 import os, sys, re, json, shutil, time, glob, argparse
 
 PROGRAM = ('app', 'frozen', 'tests')                                   # folders that belong to the program, replaced on upgrade
-PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'CHECK.cmd',
+PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'CHECK.cmd', 'HISTORY.cmd',
                  'README.txt', 'CHECKLIST.txt', 'INSTALL.txt', 'CHANGELOG.txt', 'KNOWN_LIMITS.txt', 'PRIVACY.txt', 'DISCLAIMER.txt', 'requirements.txt', 'config.example.json')
 KEEP = ('state', 'data', 'learn', 'secrets', 'config.json', 'runtime', 'restore', 'OPEN_BOT.url')
 

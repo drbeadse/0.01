@@ -27,6 +27,23 @@ MUT = [
     ('regime.py', "h = s.iloc[-BACK - WIN:-WIN]", "h = s.iloc[-BACK - WIN:]", 'test_v9922.py', 'המצב של היום נמדד מול עצמו'),
     ('livebot.py', "self.base_min = max(_f(i.get('baseMin'), .0001), _f(l.get('baseMin'), 0.))", "self.base_min = _f(i.get('baseMin'), .0001)", 'test_v9923.py', 'המינימום שנלמד מהבורסה לא נכנס לשימוש'),
     ('arena.py', "            if g.get('kind') in M.kinds() and not (", "            if True or not (", 'test_v9922.py', 'הצעה מסוג לא קיים נכנסת לזירה'),
+    # 9.9.24: the measuring order, the store, the candle's inside, the lessons loop, the stamp and the unified snapshot
+    ('tf28.py', "return ((em // 1440 + 3) // 7) // N ", "return ((em // 1440) // 7) // N ", 'test_v9924a_tf28.py', 'שבוע בלי ההזזה ליום שני'),
+    ('histstore.py', "    if sha is not None and hashlib.sha256(raw).hexdigest() != sha: raise", "    if False: raise", 'test_v9924b_store.py', 'יום שהשתנה בדיסק לא מתגלה'),
+    ('candlex.py', "first = '?' if tie else ('high' if ih < il else 'low')", "first = '?' if tie else ('high' if c < o else 'low')", 'test_v9924c_candlex.py', 'הקצה הראשון מונח מצבע הנר'),
+    ('measure.py', "        for i in range(b - 1, a - 1, -1):\n            while j >= 0 and pos[j] == i:", "        for i in range(b - 1, a - 1, -1):\n            if mh[i] > hi: hi = mh[i]\n            while j >= 0 and pos[j] == i:", 'test_v9924d_measure.py', 'היעד נספר בדקת המילוי עצמה'),
+    ('measure.py', "s = _st(np.where(uf > p, p - cl, bf - cm), len(uf) / width); lb", "s = _st(np.where(up[:he] > p, p - cl, body[:he] - cm), he / width); lb", 'test_v9924d_measure.py', 'האחוז נבחר גם על תקופת המבחן'),
+    ('measure.py', "hold_end = int(np.searchsorted(t1, int(last_min) + 1 - P['vault_days'] * 1440, side='right'))", "hold_end = len(t1)", 'test_v9924d_measure.py', 'המדידה קוראת את ימי הכספת'),
+    ('measure.py', "    if v['mean_net'] <= 0:\n        x['realizable_before_venue']", "    if False:\n        x['realizable_before_venue']", 'test_v9924d_measure.py', 'הבדיקה במחירי CEX.IO לא מושכת אחוז שנכשל'),
+    ('costs.py', "return self.side(usd, entry == 'market') + self.side(usd, exit == 'market', out=True)", "return self.side(usd, entry == 'market')", 'test_v9924d_measure.py', 'העלות בלי עמלת היציאה'),
+    ('gapaudit.py', "em = M['em']; m0 = int(t // 60) + 1; i0", "em = M['em']; m0 = int(t // 60); i0", 'test_v9924e_gap.py', 'מה-שהיה-קורה קורא את דקת החסימה עצמה'),
+    ('lessons.py', "return 'tighten' if 0. <= float(value) <= 1. else 'expand'", "return 'tighten' if 0. <= float(value) else 'expand'", 'test_v9924f_lessons.py', 'מכפיל גודל מעל 1 מסווג כמהדק'),
+    ('lessons.py', "                    try: f = min(1., max(0., float(v)))\n                    except Exception: continue\n                    size[sl] = min(size.get(sl, 1.), f)", "                    try: f = max(0., float(v))\n                    except Exception: continue\n                    size[sl] = f", 'test_v9924f_lessons.py', 'לקח גודל בלי התקרה של 1'),
+    ('lessons.py', "        if by != 'user': return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')", "        if False: return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')", 'test_v9924f_lessons.py', 'לקח מקודם בלי לחיצה של המשתמש'),
+    ('livebot.py', "        return L if raw or not self._ov('lessons') else None", "        return L", 'test_v9924f_lessons.py', 'כפתור העקיפה לא מרים חסימת לקח'),
+    ('learn28.py', "        if i >= 1 and st[i - 1] >= 0:                 # candle i has just closed: the pair (state of i-1, outcome of i) is now known\n            cnt[st[i - 1]] += 1.; ups[st[i - 1]] += up[i]; tot += 1.; tup += up[i]", "        if i + 1 < n and st[i] >= 0:\n            cnt[st[i]] += 1.; ups[st[i]] += up[i + 1]; tot += 1.; tup += up[i + 1]", 'test_v9924f_lessons.py', 'הלומד רואה את הנר שהוא מנבא'),
+    ('stamp.py', "if t is not None and t > 0 and t_req > 0 and n_eff >= 10: e1", "if t is not None and t > 0 and t_req > 0: e1", 'test_v9924d_measure.py', 'חותמת גבוהה על מדגם קטן מדי'),
+    ('unified.py', "    return dict(ok=not missing, missing=missing,", "    return dict(ok=True, missing=missing,", 'test_v9924g_stamp_unified.py', 'התמונה המאוחדת "שלמה" גם כשחסר בה דבר'),
 ]
 
 
@@ -34,6 +51,7 @@ def main():
     py = sys.executable; res = []; t0 = time.time()
     for f, a, b, test, he in MUT:
         d = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, 'app'), os.path.join(d, 'app')); shutil.copytree(here, os.path.join(d, 'tests')); shutil.copy(os.path.join(ROOT, 'config.example.json'), d)
+        if os.path.exists(os.path.join(ROOT, 'HISTORY.cmd')): shutil.copy(os.path.join(ROOT, 'HISTORY.cmd'), d)
         p = os.path.join(d, 'app', f); t = open(p, encoding='utf-8').read()
         if t.count(a) != 1: res.append(dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({t.count(a)})')); shutil.rmtree(d, ignore_errors=True); continue
         open(p, 'w', encoding='utf-8').write(t.replace(a, b)); mr = os.path.join(d, 'app', 'mutation_report.json')

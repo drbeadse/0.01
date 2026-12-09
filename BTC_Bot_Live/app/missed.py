@@ -132,8 +132,22 @@ def reason_at(snaps, t, acct='main', gates=None):
     return why
 
 
-def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None, gates=None):
+def measured_rule(o, h, c, p, cost_limit, cost_close):
+    """9.9.24: the measured rule beside the fixed one. Bought at the window's open (decided at the close before it); sold by a limit p
+    above the buy when a LATER minute trades there, else at the window's close. Net of the measured cost, percent. p and the costs
+    come from measure.py and costs.py: nothing here is a number chosen in advance."""
+    e = o[0]; tg = e * (1 + p)
+    for j in range(1, len(o)):
+        if h[j] >= tg: return (p - cost_limit) * 100
+    return (c[-1] / e - 1 - cost_close) * 100
+
+
+def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None, gates=None, measured=None):
     """mins: DataFrame of one-minute bars (UTC index; open, high, low, close). day: 'YYYY-MM-DD'. Returns the report dict."""
+    # 9.9.24: measured = dict(cost_limit, cost_close (fractions of a round trip, from costs.py), p={window: the measured realizable fraction
+    # or None}, why={window: text}). With it every window also says what the MEASURED move and rule did; the fixed 0.51% and the fixed
+    # 0.5% / 0.6% rule stay exactly as they were, beside them. None = the report of 9.9.23.
+    ME_ = measured if isinstance(measured, dict) and measured.get('cost_limit') is not None else None
     t0 = pd.Timestamp(day, tz='UTC'); t1 = t0 + pd.Timedelta(days=1)
     m = mins[(mins.index >= t0) & (mins.index < t1)]
     if len(m) < 30: return dict(day=day, error=f'אין מספיק נרות דקה ליום הזה ({len(m)})')
@@ -142,11 +156,16 @@ def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None,
     snaps = snaps or []; rows = []; summary = {}
     for lab, w in WINDOWS:
         n = len(m) // w if lab != '1d' else 1; cnt = up = dn = 0; real_hit = 0; shadow_hit = 0; fixed = []; best = []
+        mp = ((ME_ or {}).get('p') or {}).get(lab); mcnt = 0; mrule = []
         for k in range(n):
             a, b = k * w, min((k + 1) * w, len(m))
             if b - a < max(5, w // 2): continue
             o = O[a]; hi = H[a:b].max(); lo = L_[a:b].min()
             mu, md = hi / o - 1, 1 - lo / o
+            mr = None
+            if ME_:
+                mcnt += mu > ME_['cost_limit']
+                if mp is not None: mr = measured_rule(O[a:b], H[a:b], C[a:b], float(mp), ME_['cost_limit'], ME_.get('cost_close', ME_['cost_limit'])); mrule.append(mr)
             if max(mu, md) < NEED: continue
             cnt += 1; up += mu >= NEED; dn += md >= NEED
             ihi = a + int(np.argmax(H[a:b])); ilo = a + int(np.argmin(L_[a:b]))
@@ -163,15 +182,19 @@ def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None,
                 rows.append(dict(window=lab, window_he=WIN_HE[lab], t=ws, at=idx[a].strftime('%H:%M'), up_pct=round(mu * 100, 2), down_pct=round(md * 100, 2),
                                  first='ירידה ואז עלייה' if first_low else 'עלייה ואז ירידה', perfect_net_pct=round(perfect_net, 2),
                                  perfect_on_10=round(10 * perfect_net / 100, 3), perfect_on_account=None if not account_usd else round(account_usd * perfect_net / 100, 2),
-                                 fixed_rule_pct=None if fr is None else round(fr, 2), real=('מילוי' if fills else 'מילוי בצל' if sfills else 'פקודה ממתינה שלא מולאה' if places else 'לא פעל'),
+                                 fixed_rule_pct=None if fr is None else round(fr, 2), **({'measured_rule_pct': None if mr is None else round(mr, 2)} if ME_ else {}), real=('מילוי' if fills else 'מילוי בצל' if sfills else 'פקודה ממתינה שלא מולאה' if places else 'לא פעל'),
                                  why=None if (fills or sfills) else reason_at(snaps, ws, gates=gates), paper_v7=('פעל' if paper else 'לא פעל')))
         summary[lab] = dict(windows=int(n), with_move=int(cnt), up=int(up), down=int(dn), real_captured=int(real_hit), shadow_captured=int(shadow_hit), fixed_rule_n=len(fixed), fixed_rule_avg_pct=None if not fixed else round(float(np.mean(fixed)), 3),
                             fixed_rule_wins=sum(1 for x in fixed if x > 0), perfect_avg_pct=None if not best else round(float(np.mean(best)), 2))
+        if ME_: summary[lab]['measured'] = dict(p_pct=None if mp is None else round(float(mp) * 100, 4), why=None if mp is not None else (((ME_.get('why') or {}).get(lab)) or 'אין אחוז בר-מימוש לטווח הזה'), rises_above_cost=int(mcnt), rule_n=len(mrule),
+                                                rule_avg_pct=None if not mrule else round(float(np.mean(mrule)), 3), rule_wins=sum(1 for x in mrule if x > 0))
     sw = swings(L_, H, C, idx)
     reasons = {}
     for r in rows:
         for w_ in r.get('why') or []: reasons[w_] = reasons.get(w_, 0) + 1
-    return dict(day=day, minutes=int(len(m)), need_pct=round(NEED * 100, 2), summary=summary, swings=[dict(t_from=a.strftime('%H:%M'), t_to=b.strftime('%H:%M'), kind=k, pct=round(float(p), 2)) for a, b, k, p in sw],
+    extra = {} if not ME_ else dict(measured=dict(cost_limit_pct=round(ME_['cost_limit'] * 100, 4), cost_close_pct=round(ME_.get('cost_close', ME_['cost_limit']) * 100, 4), usd=ME_.get('usd'), at=ME_.get('at'),
+                                               note='"כלל נמדד": קנייה בפתיחת החלון ומכירה בלימיט באחוז שהמדידה מצאה בר-מימוש לטווח הזה (או בסגירת החלון), אחרי העלות שנמדדה. כשאין אחוז בר-מימוש, אין כלל: זו תשובה, לא חוסר.'))
+    return dict(day=day, minutes=int(len(m)), need_pct=round(NEED * 100, 2), **extra, summary=summary, swings=[dict(t_from=a.strftime('%H:%M'), t_to=b.strftime('%H:%M'), kind=k, pct=round(float(p), 2)) for a, b, k, p in sw],
                 rows=rows, reasons=sorted(reasons.items(), key=lambda x: -x[1]), account_usd=account_usd, made=time.strftime('%Y-%m-%d %H:%M'),
                 note='"מושלם בדיעבד" הוא גבול עליון: קנייה בנמוך ומכירה בגבוה של אותו חלון, אחרי עמלות. אף שיטה לא יודעת זאת מראש. '
                      '"כלל קבוע" הוא כלל פשוט אחד, להשוואה; על ההיסטוריה מאז 2022 כללים מהסוג הזה הפסידו ברוב המצבים.')

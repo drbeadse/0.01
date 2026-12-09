@@ -68,6 +68,7 @@ def cfgv(sec,key,default):
         v=(conf.get(sec) or {}).get(key,default); return default if v is None else v
     except Exception: return default
 ES=lambda k,d=True: cfgv('engine_safety',k,d)      # safety and correctness switches of the engine (default on)
+import tf28 as TF28, histstore as HST, candlex as CDX, costs as CST, measure as MSR, stamp as STM, gapaudit as GAP, lessons as LSN, learn28 as L28, unified as UNI     # 9.9.24: the 28 frames, the full history, measured percents, the gap audit, the error loop, the stamp, the unified snapshot
 import tlsfix as TLSF, liveness as LIV, loopseed as LSD, mergebuf as MGB, barcache as BCH, v7lab as VLB, tradeplan as TPL, constants as KST, arena as ARN, diversity as DIV, consensus as CNS, execlearn as XL, autoresearch as ARS
 TLS_MODE=TLSF.install(bool(ES('tls_os_check')))     # 9.9.7: HTTPS certificates checked as the operating system does (see tlsfix.py), before any thread opens a connection
 def migrate_995():
@@ -1190,7 +1191,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     oc_=(pr.get('onchain') or {}); wait_oc=bool(ES('onchain_wait_start') and oc_.get('on') and oc_.get('source')=='frozen' and oc_.get('mode')=='reduced'
                                               and (oc_.get('need_check') or 'אין עדיין' in str(oc_.get('why') or '')) and time.time()-STARTED<7200)
     if wait_oc: extra=dict(extra or {},waiting='ממתין לנתוני ה-on-chain החיים (נאספים ונבדקים אחרי הפעלה בתיקייה חדשה, עד שעתיים); עד אז אין החלטה של V7 לכסף האמיתי')
-    if st_.get('mode','off')=='off' or not t0 or not cap or wait_oc: LVB.set_plan(dict(t=str(m.index[-1]),px=px,lab=labt,harvest=harvest_inputs(pr),**(extra or {}))); return
+    if st_.get('mode','off')=='off' or not t0 or not cap or wait_oc: LVB.set_plan(dict(t=str(m.index[-1]),px=px,lab=labt,harvest=x28_harvest(harvest_inputs(pr)),**(extra or {}))); return
     # like V7's own start (the day before launch): the frozen code then has the decision of the launch day and that day's range-buy window
     start=(pd.Timestamp(t0,unit='s',tz='UTC').floor('D')-pd.Timedelta(days=1)).strftime('%Y-%m-%d'); r=decide_rt(m,pr,I_,F,start,float(cap),bot=LVB)
     o=r['order']; D=r['days']; tv=W7.value_now(r,px); tg_=None; dday=None
@@ -1220,6 +1221,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
         row=next((x for x in ((S.get('swing') or {}).get('rows') or []) if x.get('setup')==SWG.SEL['setup']),None)
         if row and row.get('p_now') is not None: sw=dict(p=float(row['p_now'])/100,at=row.get('at'),theta=float(SWG.SEL['theta']))
     except Exception: pass
+    sw=x28_swing(sw)                                      # 9.9.24: the measured target, stop and holding time beside the fixed ones (a paper twin; real money only after the user's click)
     # the short window and its two paper twins (margin, Broker CFD) with their published costs, refreshed hourly
     tgs_=margin_day_lock(dday,tg_,'short:'+str(LVB.name))      # 9.9.5: the short advice holds the decision day's window too, like the margin account
     sh=dict(window=bool(tgs_ is not None and tgs_<=.25),core_target=tgs_)
@@ -1245,7 +1247,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     al_=None
     try: al_=ALLOC.plan_for(LVB,px,(extra or {}).get('cycle_id'),plan=dict(twin=twin,lab=labt,experiment=ex_))     # 9.9.3 batch C5: the sleeve caps (shadow unless allocator.enforce)
     except Exception: log('allocator',LVB.name,traceback.format_exc()[-300:])
-    LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=harvest_inputs(pr),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {})))
+    LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=x28_harvest(harvest_inputs(pr)),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {})))
     pd.DataFrame([{'t':str(m.index[-1]),'twin':tv,'real':(LVB.status or {}).get('equity'),'px':px}]).to_csv(f'{LVB.dir}/history_twin.csv',mode='a',header=not os.path.exists(f'{LVB.dir}/history_twin.csv'),index=False)
 def s1_start():
     if os.path.exists(S1F): return open(S1F).read().strip()
@@ -1833,6 +1835,7 @@ def consensus_sources():
         o_=arena().out or {}; m_=o_.get('meta') or {}
         return dict(src='arena_meta',label='הזירה: המנוע שמעל המנועים',kind='exposure',h=24,value=(1. if m_.get('pos_now',0)>.25 else 0. if m_.get('pos_now',0)<-.25 else .25),note=m_.get('follows')) if m_.get('champion') else None
     add(arn_)
+    add(lambda: L28.sources(x28_l28()) if cfgv('learn28','consensus',True) else [])      # 9.9.24: one row per frame whose table has enough cases now (novote: graded like every source, votes only after a promoted lesson)
     return out
 ONEX={'p':None}; RSX={'r':None}
 def one_paper():
@@ -1844,7 +1847,7 @@ def one_daily(day,px):
     v7v_=None
     try: v7v_=float(LOOP.series('v7').iloc[-1])
     except Exception: pass
-    d_=CNS.one(b_,t_,consensus_log().record()); v_=one_paper().step(day,px,d_,v7_value=v7v_)
+    d_=CNS.one(b_,t_,consensus_log().record(),mult=x28_mult()); v_=one_paper().step(day,px,d_,v7_value=v7v_)
     if v_: LOOP.record(day,{'one':float(v_)},{'one':float(d_['exposure'])*100})
     return d_
 def one_route(tg_):
@@ -1854,7 +1857,7 @@ def one_route(tg_):
     P_=one_paper(); r_=dict(CNS.ROUTE,**(conf.get('one') or {}),**(P_.st.get('route') or {}))
     if r_.get('mode')!='real': return None
     if time.time()-ONEX.get('rec_t',0)>600: ONEX['rec']=consensus_log().record(); ONEX['rec_t']=time.time()
-    d_=CNS.one(consensus_now(),float(tg_),ONEX.get('rec')); vd_=(LOOP.st.get('verdicts') or {}).get('one') or {}
+    d_=CNS.one(consensus_now(),float(tg_),ONEX.get('rec'),mult=x28_mult()); vd_=(LOOP.st.get('verdicts') or {}).get('one') or {}
     t_=((vd_.get('vs_bench') or {}).get('t') if vd_.get('vs_bench') else (vd_.get('interim') or {}).get('t'))
     vp_=None
     try: vp_=float((CUR.get('pr') or {})['vol'].dropna().iloc[-1])*100
@@ -2809,7 +2812,7 @@ def mainloop():
             try: rk_=risk_run(px,dq_)
             except Exception: log('risk authority',traceback.format_exc()[-300:])
             CYC['state']=stx_; CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None; tk('risk')
-            extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}))
+            extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra())      # 9.9.24: lessons, stamp, realizable (read from memory)
             c=core=lots=0.; Vd_=None; ch=None; tv=None; act=[]; closed=openl=None; led=pd.DataFrame(); t3=None; V3=V4v=V5v=V6v=V7v=None; car=None; ch3=ch4=ch5=ch6=None
             money_ok=True
             if (ACCTS or MARG) and SIMRT is not None:
@@ -3199,6 +3202,8 @@ def ai_ctx():
     except Exception: pass
     try: cn_=CNS.digest(consensus_now())
     except Exception: cn_=None
+    try: d99['x28']=x28_digest()                             # 9.9.24: measured percents, the learner of the 28 frames, the gap audit, the lessons, the stamp
+    except Exception: d99['x28']=None
     return dict(consensus=cn_,market=mk,plan=pl,forecasts=fc,research=res,families=fam,account=acc,harvest=hv,engine9=e9,rulebook=bk,events=ev_,registry=REG.digest(),future=fut,errors=er_,portfolio=pm_,steps=st_,
                 horizons=hz_,horizons_lines=hz_lines,dvol_bands=dvb_,ranking=rk_,**d99)
 def ai_decide(force=False):
@@ -3330,6 +3335,19 @@ def ai_tool(name,inp):
         v_=FM.build(d,px,0.,0.,orders=[dict(side='buy' if p_<px else 'sell',price=p_,label='שאלה')],n=2000); r_=(v_.get('reach') or [{}])[0]
         return dict(price_now=round(px,1),level=p_,dist_pct=r_.get('dist_pct'),touch_within_1d_pct=r_.get('p1'),touch_within_7d_pct=r_.get('p7'),touch_within_30d_pct=r_.get('p30'),median_days_when_reached=r_.get('median_days'),
                     note='סיכוי להגיע למחיר, לא כיוון. כיול המפה (R24b): הטווח של 10% עד 90% הכיל את המציאות 79.7% ל-7 ימים ו-78.0% ל-30.')
+    if name=='history_full':
+        h_=x28_file('state/hist28.json','hist') or {}
+        return dict(ok=h_.get('ok'),minutes=h_.get('minutes'),days=h_.get('days'),last=h_.get('last'),verify=h_.get('verify'),frames={k_:(v_ or {}).get('candles') for k_,v_ in (h_.get('frames') or {}).items()}) if h_ else dict(error='המאגר המלא עוד לא נבנה')
+    if name=='measured':
+        sm_=x28_summ()
+        if not sm_: return dict(error='המדידה עוד לא רצה')
+        if inp.get('tf'): return MSR.realizable(sm_,TF28.name_of(inp.get('tf')) or '1d',float(inp.get('usd') or 100.))
+        return dict(headline=sm_.get('headline'),bar=sm_.get('bar'),order=sm_.get('order'),frames=x28_realizable(sm_)['frames'],learner=L28.digest(x28_l28()))
+    if name=='gap': v_=GAP.view(HOME); return dict(lines=GAP.digest(v_),ledger=((v_.get('ledger') or {}).get('rows') or [])[:15],by_stage=(v_.get('opportunities') or {}).get('by_stage'))
+    if name=='lessons':
+        v_=lessons_view(); return dict(lines=LSN.digest(v_),mode=v_.get('mode'),in_force=v_.get('in_force'),repeats=v_.get('repeats'),plan=v_.get('plan'))
+    if name=='candle_inside':
+        q_=dict(tf=str(inp.get('tf') or 'h1'),t=inp.get('t'),depth=inp.get('depth') or 2,mode=inp.get('mode') or 'tree'); return candlex_view(lambda k_: q_.get(k_))
     if name=='plan_outcomes': return plan_outcomes(inp.get('off_pct') or 1,inp.get('tp_pct') or 2,inp.get('sl_pct') or 2)
     if name=='research': return dict(found=[{k_:t_[k_] for k_ in ('id','ver','name','q','gate','result','passed','use')} for t_ in REG.search(inp.get('query'))][:8],summary=REG.summary())
     if name=='events': return dict(now=EVT.now(),upcoming=[{k_:e_.get(k_) for k_ in ('t','kind','name','mult','in_h','note')} for e_ in EVT.upcoming(None,14,UEV.rows)],clock_now=EVT.clock_at(event_clock()))
@@ -3721,7 +3739,10 @@ def candles_view(tf='15m',t0=None,t1=None):
     """8.1: OHLCV bars for the charts. Minutes (1m, 5m, 15m) from the recent minute history plus the live minutes not yet merged;
     hours (1h, 4h) from the 5-minute bars of the daily preparation plus the minutes after them; days and weeks from the daily bars.
     Only slices are copied (the PC has 4 GB). Times in seconds, UTC, bar start."""
-    if tf not in TF: tf='15m'
+    if tf not in TF:
+        r28_=x28_chart(tf,t0,t1)                                                       # 9.9.24: the 21 new frames come from the full-history store; the 7 keys above are untouched
+        if r28_ is not None: return r28_
+        tf='15m'
     rule,nmax=TF[tf]; m=CUR.get('m'); I_=CUR.get('I') or {}; pr=CUR.get('pr') or {}
     with LOT: rows=sorted(live.items())[-5000:]
     if m is None and not rows: return dict(tf=tf,t=[],o=[],h=[],l=[],c=[],v=[])
@@ -3746,6 +3767,45 @@ def candles_view(tf='15m',t0=None,t1=None):
     out=dict(tf=tf,t=[int(i.timestamp()) for i in b.index],o=[round(float(v),2) for v in b.open],h=[round(float(v),2) for v in b.high],l=[round(float(v),2) for v in b.low],c=[round(float(v),2) for v in b.close],v=[round(float(v),4) for v in b.volume])
     if len(CANC)>40: CANC.clear()
     CANC[key]=out; return out
+def x28_chart(tf,t0=None,t1=None):
+    """9.9.24: the chart's 21 new frames, read from the full-history store (the 7 old chart keys keep their old path). The minutes that
+    arrived after the store's last hourly update are folded into the last candles by the same candle-id rule, so the chart is not an
+    hour behind. None = not one of the new frames (the caller falls back to 15m, as before)."""
+    try:
+        n_=TF28.name_of(tf)
+        if n_ is None or n_ in TF or not cfgv('hist28','on',True): return None
+        S_=x28_store(); emp_=dict(tf=TF28.SAFE[n_],name=n_,he=TF28.HE[n_],t=[],o=[],h=[],l=[],c=[],v=[],src='hist28')
+        if S_ is None: return dict(emp_,why='המאגר המלא עוד לא נבנה')
+        last_=S_.last_min()
+        if last_ is None: return dict(emp_,why='אין דקות במאגר')
+        m=CUR.get('m')
+        with LOT: rows=sorted(live.items())[-5000:]
+        key=('x28',n_,str(t0),str(t1),last_,int(m.index[-1].timestamp()) if m is not None and len(m) else 0,(rows[-1][0] if rows else 0)//60)
+        if key in CANC: return CANC[key]
+        a_=x28_em(t0); b_=x28_em(t1); R=S_.bars(n_,a_,b_,limit=3000,tail=True)
+        T=[int(x)*60 for x in R['t0']]; O=[float(x) for x in R['o']]; H=[float(x) for x in R['h']]; L=[float(x) for x in R['l']]; C=[float(x) for x in R['c']]; V=[float(x)/1e8 for x in R['vs']]
+        folded=0
+        if t1 in (None,''):
+            ex={}
+            if m is not None and len(m):
+                tl_=m[m.index>pd.Timestamp(last_*60,unit='s',tz='UTC')].tail(4320)
+                for i_,r_ in zip(tl_.index,tl_[['open','high','low','close','volume']].values): ex[int(i_.timestamp())//60]=[float(x) for x in r_]
+            for k_,v_ in rows:
+                if int(k_)//60>last_: ex[int(k_)//60]=[float(x) for x in v_[1:6]]
+            if ex:
+                ems=np.array(sorted(ex),np.int64); t0s=TF28.bounds(n_,TF28.cid(ems,n_))[0]
+                for em_,tb_ in zip(ems.tolist(),np.asarray(t0s).tolist()):
+                    o_,h_,l_,c_,v_=ex[em_]; ts_=int(tb_)*60
+                    if T and T[-1]==ts_: H[-1]=max(H[-1],h_); L[-1]=min(L[-1],l_); C[-1]=c_; V[-1]+=v_
+                    elif not T or ts_>T[-1]: T.append(ts_); O.append(o_); H.append(h_); L.append(l_); C.append(c_); V.append(v_)
+                    else: continue
+                    folded+=1
+        out=dict(tf=TF28.SAFE[n_],name=n_,he=TF28.HE[n_],t=T,o=[round(x,2) for x in O],h=[round(x,2) for x in H],l=[round(x,2) for x in L],c=[round(x,2) for x in C],v=[round(x,4) for x in V],
+                 src='hist28',store_to=CDX._iso(last_),folded=folded)
+        if len(CANC)>40: CANC.clear()
+        CANC[key]=out; return out
+    except Exception:
+        log('x28 chart',traceback.format_exc()[-300:]); return None
 def hist_all_path(start): return f'{HOME}/state/history_all_{start}.json'
 def hist_all_build(start):
     """8.1: every paper account's frozen rules run on the same history from the same start with 1,000$, side by side (7.x showed only V7 and V3).
@@ -4054,6 +4114,430 @@ def tm_future():
             out.append(row)
     pend=[dict(acct=n,**o) for n,a in (s_.get('real') or {}).items() for o in a.get('orders') or []]
     return dict(t=int(time.time()),px=px,ranges=out,horizons=s_.get('horizons'),orders=pend,plan=s_.get('plan'),ladder=(S.get('plan') or {}).get('ladder'),note='רמות מכוילות מ-2022 עד סוף היום: לכל רמה, הסיכוי שהמחיר יגע בה (כך קרה בפועל בעבר, בלי הבטחה). השווי ברמה מחושב לפי היתרות של עכשיו.')
+# ---------------- 9.9.24: the full history and the 28 time frames, the measured percents (gross, then the cost, then what is realizable),
+# the gap between opportunity and execution, the error loop, the confidence stamp and the unified snapshot. Every heavy step runs
+# through JOBS, outside the money path; the money path reads only what x28_extra() already holds in memory. Each section of
+# config.json (hist28, costs, measure28, learn28, gap28, lessons, stamp, unified) has "on"; off = the bot of 9.9.23.
+X28={'store':None,'loop':None,'extra':None,'extra_t':0.,'hour':None,'day_try':0.,'week_try':0.,'stamp_w':0.,'since':None}
+X28L=threading.RLock()
+X28_JOBS=('hist28','hist28_build','hist28_verify','measure28','learn28','gap28','lessons28','research28','unified28')
+def x28_path(): return HST.path_of(HOME,cfgv('hist28','path',None))
+def x28_store():
+    """the full-history store (data/hist/btc.sqlite), opened once; None until the file exists"""
+    with X28L:
+        if X28['store'] is None and os.path.exists(x28_path()): X28['store']=HST.Store(x28_path(),log=lambda *a: log('hist28',*a))
+        return X28['store']
+def x28_loop():
+    """the error loop (lessons.py): one object, its state in state/lessons/lessons.json"""
+    with X28L:
+        if X28['loop'] is None: X28['loop']=LSN.Loop(HOME,cfg={k_:v_ for k_,v_ in (conf.get('lessons') or {}).items() if k_ in LSN.DEF})
+        return X28['loop']
+def x28_file(rel,key):
+    """a saved summary of one of the parts, read again only when its file changed"""
+    p_=f'{HOME}/{rel}'
+    try: sg_=(os.path.getmtime(p_),os.path.getsize(p_))
+    except OSError: return None
+    if X28.get(key+'_sig')!=sg_:
+        try: v_=json.load(open(p_,encoding='utf-8')); X28[key]=v_; X28[key+'_sig']=sg_
+        except Exception: pass
+    return X28.get(key)
+def x28_age(rel):
+    try: return time.time()-os.path.getmtime(f'{HOME}/{rel}')
+    except OSError: return None
+def x28_summ(): return x28_file('state/measure/summary.json','summ') if cfgv('measure28','on',True) else None
+def x28_l28(): return x28_file('state/learn28/summary.json','l28') if cfgv('learn28','on',True) else None
+def x28_realizable(summ):
+    """the measured percent of each of the 28 frames at the reference order size, as the plan and the pages read it: p is a number
+    only where the proposal passed its bar; why says what was missing where it did not"""
+    out=dict(at=summ.get('at'),bar=summ.get('bar'),usd=float(MSR.P0['ref_usd']),headline=summ.get('headline'),frames={})
+    for n_ in TF28.NAMES:
+        r_=MSR.realizable(summ,n_,MSR.P0['ref_usd']); b_=r_.get('best') or {}; g_=r_.get('gross') or {}; nt_=r_.get('net') or {}
+        out['frames'][n_]=dict(he=TF28.HE[n_],p=b_.get('realizable'),kind=b_.get('source'),hit_pct=b_.get('hit_pct'),gross_up_p50=g_.get('up_p50'),cost_pct=nt_.get('cost_pct'),net_up_p50=nt_.get('up_net_p50'),why=r_.get('why'))
+    return out
+def x28_levels(sleeve):
+    """The measured target of a sleeve, for its paper twin: the proposal of measure.py at the sleeve's frame for a buy that is sold by
+    a limit p above it. The best one that is alive; else one judged 'interesting' (paper only: this is where its evidence grows).
+    None when nothing is at least interesting: 'no measured target' is an answer, and then only the fixed rule runs."""
+    try:
+        summ=x28_summ(); tf_=STM.SLEEVE_TF.get(sleeve)
+        if not summ or not tf_ or not cfgv('measure28','targets',True): return None
+        r_=MSR.realizable(summ,tf_,MSR.P0['ref_usd']); it_=[x for x in (r_.get('items') or []) if x.get('source') in ('open','rolling') and x.get('p') and x.get('verdict') in ('חי','מעניין')]
+        if not it_: return None
+        al_=[x for x in it_ if x.get('realizable') is not None]; b_=max(al_ or it_,key=lambda x: ((x.get('hold') or {}).get('t') or 0))
+        br_=b_.get('bear_p90'); br_=abs(float(br_))/100. if br_ is not None else None
+        return dict(p=float(b_['p'])/100.,bear=br_,days=TF28.LEN_MIN[tf_]/1440.,tf=tf_,alive=bool(al_),verdict=b_.get('verdict'),hit_pct=b_.get('hit_pct'))
+    except Exception: return None
+def x28_target_real(sleeve):
+    """a measured target reaches real money only when the user promoted its lesson (lessons.py: effect 'target', a click)"""
+    try: return (((X28.get('extra') or {}).get('lessons') or {}).get('targets') or {}).get(sleeve) is True
+    except Exception: return False
+def x28_swing(sw):
+    """the swing sleeve's dict of the plan, with the measured target, stop and holding time beside the fixed ones (livebot._swing_levels)"""
+    try:
+        lv_=x28_levels('swing') if sw else None
+        if lv_ and lv_.get('bear'): sw.update(tp_meas=round(lv_['p'],6),sl_meas=round(min(.5,max(.002,lv_['bear'])),6),days_meas=lv_['days'],meas_tf=lv_['tf'],meas_verdict=lv_['verdict'],meas_real=bool(lv_['alive'] and x28_target_real('swing')))
+    except Exception: pass
+    return sw
+def x28_harvest(h):
+    """the harvest inputs of the plan, with the measured minimum target beside the rule's own (harvest.Ladder.tmin: never below the rule's floor)"""
+    try:
+        lv_=x28_levels('harvest') if h else None
+        if lv_: h=dict(h,target_min=round(lv_['p'],6),target_tf=lv_['tf'],target_verdict=lv_['verdict'],target_real=bool(lv_['alive'] and x28_target_real('harvest')))
+    except Exception: pass
+    return h
+def x28_mult():
+    """the consensus weights a promoted lesson changes (lessons.py: effect 'weight_mult'); None = the weights of 9.9.23, bit for bit"""
+    try: return (((X28.get('extra') or {}).get('lessons') or {}).get('weights') or None) or None
+    except Exception: return None
+def x28_extra(force=False):
+    """What every account's plan carries from 9.9.24: lessons (the error loop's part: entry blocks, size factors, the rule gates a
+    promoted lesson lifts), stamp (the confidence stamp per sleeve and order size), realizable (the measured percent per frame).
+    Built at most once a minute from saved summaries; never raises: an empty dict leaves the plan exactly as 9.9.23 made it."""
+    try:
+        now=time.time()
+        if not force and X28['extra'] is not None and now-X28['extra_t']<60: return X28['extra']
+        with X28L:
+            out={}; summ=x28_summ(); lp=None; st_=None
+            if cfgv('stamp','on',True):
+                ok_=bool((x28_file('state/hist28.json','hist') or {}).get('ok')); st_=STM.for_plan(summ,store_ok=ok_)
+            if cfgv('lessons','on',True): lp=x28_loop().plan(st_); out['lessons']=lp
+            if st_ is not None:
+                if lp and lp.get('blocks'): st_=STM.for_plan(summ,store_ok=ok_,lessons=lp)
+                out['stamp']=st_
+                if X28['since'] is None: X28['since']=(x28_file('state/stamp.json','stampf') or {}).get('since') or round(now)
+                if now-X28['stamp_w']>600:
+                    X28['stamp_w']=now
+                    try: AIO.write_json(f'{HOME}/state/stamp.json',dict(ok=True,at=st_.get('at'),since=X28['since'],best=st_.get('best'),worst=st_.get('worst'),by_sleeve=st_.get('by_sleeve'),sizes=st_.get('sizes')),fsync=False)
+                    except Exception: pass
+            if summ and summ.get('ok'): out['realizable']=x28_realizable(summ)
+            X28.update(extra=out,extra_t=now); return out
+    except Exception:
+        log('x28 extra',traceback.format_exc()[-300:]); return X28.get('extra') or {}
+def hist28_job(full=False):
+    """Hourly: the minute files the bot already keeps go into the store (only files that changed since their last reading), and the
+    candles of the 27 derived frames they touched are rebuilt. The first run builds everything. Writes state/hist28.json."""
+    if not cfgv('hist28','on',True): return None
+    t0=time.time(); first=not os.path.exists(x28_path()); lg_=lambda *a: log('hist28',*a)
+    s_,S_=HST.build(HOME,full=bool(first or full),log=lg_,rel=cfgv('hist28','path',None),changed_only=not (first or full))
+    with X28L: X28['store']=S_
+    if cfgv('hist28','repair',False):                    # holes filled from the exchange's own history: the address the engine already uses, nothing new
+        try:
+            import histfetch as HF
+            HF.BITSTAMP=REST; s_['repair']=HF.repair(S_,max_windows=int(cfgv('hist28','repair_windows',20)),log=lg_); S_.derive()
+        except Exception as e: s_['repair']=dict(ok=False,error=f'{type(e).__name__}: {e}'[:200])
+    st_=S_.stats(); prev=x28_file('state/hist28.json','hist') or {}; vf_=prev.get('verify'); d_=s_.get('derive') or {}
+    out=dict(ok=bool(d_.get('ok',st_.get('ok'))) and (vf_ or {}).get('ok') is not False,at=round(time.time()),kind='build' if (first or full) else 'update',day0=st_.get('day0'),day1=st_.get('day1'),days=st_.get('days'),minutes=st_.get('minutes'),traded=st_.get('traded'),
+             last_min=st_.get('last_min'),last=CDX._iso(st_.get('last_min')) if st_.get('last_min') else None,journal=st_.get('journal'),file_bytes=st_.get('file_bytes'),frames=st_.get('frames'),alt=st_.get('alt'),ext_daily=st_.get('ext_daily'),
+             ingests=st_.get('ingests'),changed_days_total=st_.get('changed_days_total'),read=[{k_:r_.get(k_) for k_ in ('file','added','replaced','skipped','error')} for r_ in (s_.get('ingest') or [])][-12:],derive=d_,repair=s_.get('repair'),
+             verify=vf_,crosscheck=prev.get('crosscheck'),basis=prev.get('basis'),verified_at=prev.get('verified_at'),secs=round(time.time()-t0,1))
+    HST.stamp(HOME,out); return dict(ok=out['ok'],minutes=out['minutes'],secs=out['secs'])
+def hist28_verify_job():
+    """Weekly: every day's hash, the 27 frames built again and compared bit for bit, volume conserved, no hole between candles; and
+    the store against the minutes the engine holds in memory. The result is kept in state/hist28.json."""
+    S_=x28_store()
+    if S_ is None: return None
+    v_=S_.verify(sample_blocks=cfgv('hist28','verify_blocks',None)); cur=x28_file('state/hist28.json','hist') or {}; cc_=None
+    try: cc_=HST.crosscheck(S_,CUR.get('m'),days=int(cfgv('hist28','crosscheck_days',30)))
+    except Exception as e: cc_=dict(ok=False,why=f'{type(e).__name__}: {e}'[:200])
+    bs_=cur.get('basis')
+    try: bs_=HST.basis(S_) if cfgv('hist28','basis',True) else bs_
+    except Exception as e: bs_=dict(ok=False,why=f'{type(e).__name__}: {e}'[:200])
+    cur=dict(cur,basis=bs_,ok=bool(v_.get('ok')),verify={k_:v_.get(k_) for k_ in ('ok','at','days','minutes','hash_bad','count_bad','order_bad','missing_minutes','expected_minutes','problems','flags','sampled','secs')},crosscheck=cc_,frames=cur.get('frames') or v_.get('frames'))
+    cur.setdefault('at',round(time.time())); cur['verified_at']=round(time.time()); HST.stamp(HOME,cur)
+    if not v_.get('ok'): tg(f"⚠️ המאגר המלא (28 הטווחים): הבדיקה השבועית מצאה בעיה: {str((v_.get('problems') or ['?'])[0])[:160]}. הפרטים בדף \"היסטוריה מלאה\".")
+    return dict(ok=v_.get('ok'),problems=len(v_.get('problems') or []))
+def x28_costs():
+    """the one cost function, from what the real account paid and what was recorded (costs.py); saved to state/costs.json"""
+    b_=ACCTS.get('main') or LVB
+    C_=CST.build(HOME,live_state=(b_.st if b_ else None),cfg=dict(conf.get('costs') or {})); C_.save(f'{HOME}/state/costs.json'); return C_
+def measure28_job():
+    """Daily: 1. what the market did (gross), 2. less the fee and the slippage by order size, 3. what a mechanical pair of orders
+    would have taken (realizable), for each of the 28 frames. Before the new run, the proposals of the last one are graded on the
+    candles that closed since (state/measure/grade.json): a proposal that does not hold is an error like any other."""
+    S_=x28_store()
+    if S_ is None or not cfgv('measure28','on',True): return None
+    C_=x28_costs(); prev=MSR.load(HOME)
+    if prev and prev.get('ok'):
+        try: AIO.write_json(f'{HOME}/state/measure/grade.json',MSR.grade(S_,prev,C_),fsync=False)
+        except Exception: log('measure grade',traceback.format_exc()[-300:])
+    r_=MSR.run(S_,C_,out_dir=f'{HOME}/state/measure',P=(conf.get('measure28') or {}).get('params'),log=lambda *a: log(*a)); X28['extra_t']=0.
+    return dict(ok=r_.get('ok'),realizable=r_.get('realizable_frames'),secs=r_.get('secs'))
+def learn28_job():
+    """Daily: the walk-forward tables of the 28 frames (learn28.py) and their record net of cost; its forecasts go to the board of
+    'what each part thinks' as graded rows without a vote."""
+    S_=x28_store()
+    if S_ is None or not cfgv('learn28','on',True): return None
+    r_=L28.run(S_,CST.load(HOME),out_dir=f'{HOME}/state/learn28',P=(conf.get('learn28') or {}).get('params'),log=lambda *a: log(*a)); return dict(ok=r_.get('ok'),alive=r_.get('alive'),secs=r_.get('sec'))
+def gap28_job():
+    """Daily, after the missed report: every gate's ledger (what it missed, what it saved) and where each opportunity was lost"""
+    S_=x28_store()
+    if S_ is None or not cfgv('gap28','on',True): return None
+    v_=GAP.build(HOME,store=S_,C=CST.load(HOME),summ=x28_summ(),days=int(cfgv('gap28','days',30)),log=lambda *a: log(*a)); return dict(ok=v_.get('ok'),headline=(v_.get('headline') or [None])[0])
+def lessons28_job():
+    """Daily: every source of errors and misses is read into the error loop (one feed each, each one safe by itself), then the loop's
+    cycle: evidence, shadow, ready. Nothing is promoted here: promotion is the user's click."""
+    if not cfgv('lessons','on',True): return None
+    lp_=x28_loop(); n_={}; gv_=GAP.view(HOME)
+    def rows_(fn):
+        try: return fn() or []
+        except Exception: return []
+    n_['gap']=lp_.feed_gap(gv_); n_['errors']=lp_.feed_errors(ERR.view(HOME)); n_['measure']=lp_.feed_measure(x28_file('state/measure/grade.json','grade'))
+    b_=ACCTS.get('main') or LVB
+    if b_: n_['twins']=lp_.feed_twins(b_.st)
+    n_['loop']=lp_.feed_reports('loop',rows_(lambda: [(k_,f"המעגל הסגור: {v_.get('label') or k_}: {v_.get('verdict')} ({str(v_.get('why') or '')[:140]})") for k_,v_ in (LOOP.st.get('verdicts') or {}).items() if v_.get('verdict') in ('נשאר בצל','פספוס לחקירה')]))
+    n_['factory']=lp_.feed_reports('factory',rows_(lambda: [(str(r_.get('auto_id') or r_.get('id')),f"מפעל היתרונות: הרעיון {r_.get('auto_id') or r_.get('id')} נבדק ולא עבר ({str(r_.get('result') or '')[:120]})") for r_ in (fac().view().get('results') or [])[-30:] if r_.get('passed') is False]))
+    n_['test']=lp_.feed_reports('test',rows_(lambda: [(k_,f"בדיקה אוטומטית נכשלה במחשב הזה: {k_} ({v_.get('fail')} כשלים)") for k_,v_ in json.load(open(f'{HOME}/app/test_results.json',encoding='utf-8')).items() if isinstance(v_,dict) and v_.get('fail')]))
+    n_['missed']=lp_.feed_reports('missed',rows_(lambda: [(f"{(MS.load(HOME).get('report') or {}).get('day')}",' '.join(str(x_) for x_ in ((MS.load(HOME).get('report') or {}).get('headline') or [])[:2])[:280])] if (MS.load(HOME).get('report') or {}).get('headline') else []))
+    n_['opps']=lp_.feed_reports('opps',rows_(lambda: [('no_edge',str(((OPPS.get('o') or {}).get('no_edge') or {}).get('summary'))[:280])] if ((OPPS.get('o') or {}).get('no_edge') or {}).get('summary') else []))
+    v_=lp_.cycle(block_share=(gv_ or {}).get('lesson_block_share')); X28['extra_t']=0.
+    for a_ in (v_.get('alerts') or [])[-3:]:
+        if a_.get('t') and time.time()-float(a_['t'])<3600: tg('מעגל הטעויות: '+str(a_.get('text'))[:300])
+    return dict(ok=True,fed=n_,in_force=v_.get('in_force'),counts=v_.get('counts'))
+def research28_job():
+    """Weekly: what a candle did inside, over every frame (wicks, the order of the extremes, sequences of children): state/candlex/"""
+    S_=x28_store()
+    if S_ is None or not cfgv('research28','on',True): return None
+    r_=CDX.build(S_,out_dir=f'{HOME}/state/candlex',log=lambda *a: log(*a)); return dict(ok=True,frames=len(r_.get('frames') or {}),secs=r_.get('secs'))
+def unified_job():
+    """The unified snapshot: every view of the export, every other GET route that has no written reason to be left out, and the
+    completeness check (unified.py). Returns the snapshot; state/unified/ keeps it."""
+    ex_=export_extra(); src_=open(os.path.abspath(__file__),encoding='utf-8').read()
+    for u_ in UNI.routes_of(src_):
+        nm_=UNI.view_name(u_)
+        if nm_ in ex_ or nm_[4:] in ex_ or UNI.skip_why(u_): continue
+        try: ex_[nm_]=json.loads(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{PORT}{u_}',headers={'User-Agent':'btc-bot-export'}),timeout=30).read().decode('utf-8','replace'))
+        except Exception as e: ex_[nm_]={'error':f'{type(e).__name__}: {e}'[:200]}
+    od_=[]
+    for n_,b_ in list(ACCTS.items()):
+        try: od_+=[dict(acct=n_,cid=c_,placed=o_.get('placed'),sleeve=o_.get('sleeve'),stamp=o_.get('stamp')) for c_,o_ in list((b_.st.get('orders') or {}).items())]
+        except Exception: pass
+    off_=[k_ for k_,s_ in (('hist28','hist28'),('costs','measure28'),('measure','measure28'),('learn28','learn28'),('candlex','research28'),('gap','gap28'),('lessons','lessons'),('stamp','stamp')) if not cfgv(s_,'on',True)]
+    b0_=ACCTS.get('main') or LVB; so_=bool(cfgv('stamp','on',True)) and (b0_ is None or bool(b0_.safe('stamp_orders',True)))
+    return UNI.build(HOME,PKG,ex_,UNI.pages_of(src_),src_,scrub=scrub,lessons_view=x28_loop().view() if cfgv('lessons','on',True) else None,orders=od_,stamp_since=X28.get('since') or (x28_file('state/stamp.json','stampf') or {}).get('since'),stamp_on=so_,off=off_)
+def x28_daily():
+    """the daily chain, in the order the parts feed each other: measure, learn, gap, lessons, the snapshot. One heavy job at a time."""
+    for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
+        if cfgv(sec_,'on',True):
+            try: JOBS.run(nm_,fn_,wait=3600,tries=0)
+            except Exception: log(nm_,traceback.format_exc()[-300:])
+def x28_weekly():
+    for nm_,fn_,sec_ in (('hist28_verify',hist28_verify_job,'hist28'),('research28',research28_job,'research28')):
+        if cfgv(sec_,'on',True):
+            try: JOBS.run(nm_,fn_,wait=3600,tries=0)
+            except Exception: log(nm_,traceback.format_exc()[-300:])
+def x28_sched():
+    """The clock of 9.9.24. Hourly: the minutes into the store. Daily (after 00:40 UTC, when the missed report is in, or when the
+    last run is more than a day old): the chain. Weekly: the store's full check and the candle-structure statistics. What ran is read
+    from the files' own times, so a restart does not run a chain again."""
+    time.sleep(float(cfgv('hist28','start_delay_s',300)))
+    while True:
+        try:
+            n_=dt.datetime.now(dt.timezone.utc); h_=n_.strftime('%Y-%m-%d %H'); now=time.time()
+            if cfgv('hist28','on',True) and X28['hour']!=h_ and (n_.minute>=7 or not os.path.exists(x28_path())):
+                X28['hour']=h_; JOBS.thread('hist28' if os.path.exists(x28_path()) else 'hist28_build',hist28_job,wait=1800,tries=1)
+            ready_=os.path.exists(x28_path()) and (x28_file('state/hist28.json','hist') or {}).get('minutes')
+            if ready_ and now-X28['day_try']>6*3600:
+                a_=x28_age('state/measure/summary.json') if cfgv('measure28','on',True) else x28_age('state/lessons/lessons.json')
+                if a_ is None or a_>26*3600 or (a_>20*3600 and n_.hour==0 and n_.minute>=40):
+                    X28['day_try']=now; threading.Thread(target=x28_daily,name='x28_daily',daemon=True).start()
+            if ready_ and now-X28['week_try']>24*3600:
+                a_=x28_age('state/candlex/summary.json'); v_=(x28_file('state/hist28.json','hist') or {}).get('verified_at')
+                if (a_ is None or a_>7*86400 or v_ is None or now-float(v_)>7*86400) and now-STARTED>float(cfgv('hist28','weekly_delay_s',3600)):
+                    X28['week_try']=now; threading.Thread(target=x28_weekly,name='x28_weekly',daemon=True).start()
+        except Exception: log('x28 sched',traceback.format_exc()[-300:])
+        time.sleep(60)
+def x28_jobs_view(): return {k_:{a_:j_.get(a_) for a_ in ('label','last_ok','last_s','runs','fails','error','cause','waiting_since','last_fail')} for k_,j_ in list(JOBS.jobs.items()) if k_ in X28_JOBS}
+def hist28_view():
+    v_=x28_file('state/hist28.json','hist') or dict(ok=False,never=True,why='המאגר המלא עוד לא נבנה. הוא נבנה לבד בדקות הראשונות אחרי ההפעלה, מקובצי הדקות שהבוט כבר שומר, ומתעדכן כל שעה.')
+    return dict(v_,on=bool(cfgv('hist28','on',True)),table=TF28.table(),groups=[dict(he=g_,names=list(ns_)) for g_,ns_ in TF28.GROUPS],path='data/hist/btc.sqlite',jobs=x28_jobs_view(),running=JOBS.running,
+                candlex=x28_file('state/candlex/summary.json','cdx'),note='כל הדקות נשמרות פעם אחת; 27 הטווחים האחרים נגזרים מהן בלי עיגול ובלי ממוצע (פתיחה ראשונה, שיא מרבי, שפל מזערי, סגירה אחרונה, נפח בסכום שלם של סטושי). 2Y עד 8Y: נרות בודדים בכל ההיסטוריה, מתוארים ולא משמשים לסטטיסטיקה.')
+def x28_em(x,default=None):
+    """a moment from the page: epoch minutes, epoch seconds or a date / time text (UTC) -> epoch minutes"""
+    try:
+        if x in (None,''): return default
+        try: f_=float(x); return int(f_ if f_<1e9 else f_//60)
+        except ValueError: return int(pd.Timestamp(str(x).replace('T',' '),tz='UTC').timestamp()//60)
+    except Exception: return default
+def hist28_candles(q):
+    """candles of one of the 28 frames from the store, newest last, with what each did inside (which extreme came first)"""
+    S_=x28_store(); n_=TF28.name_of(q('tf') or 'h1')
+    if S_ is None: return dict(ok=False,why='המאגר המלא עוד לא נבנה')
+    if n_ is None: return dict(ok=False,why='טווח לא מוכר: אחד מ-28 הטווחים (למשל m1, h3, d1, w1, mo1, y1)')
+    lim_=max(1,min(2000,int(float(q('limit') or 300)))); a_=x28_em(q('from')); b_=x28_em(q('to')); last_=S_.last_min()
+    if last_ is None: return dict(ok=False,why='אין דקות במאגר')
+    if n_=='1m':
+        b_=min(last_+1,b_ if b_ is not None else last_+1); a_=max(b_-lim_,a_ if a_ is not None else b_-lim_); R=CDX.minutes(S_,a_,b_)
+    else: R=S_.bars(n_,a_,b_,limit=lim_,tail=a_ is None)
+    rows=[]
+    for i in range(len(R['o'])):
+        t0_=int(R['t0'][i]); ih_=int(R['ih'][i]) if 'ih' in R else -1; il_=int(R['il'][i]) if 'il' in R else -1; tie_=bool(R['tie'][i]) if 'tie' in R else True; o_=float(R['o'][i])
+        rows.append(dict(t=t0_*60,at=CDX._iso(t0_),o=o_,h=float(R['h'][i]),l=float(R['l'][i]),c=float(R['c'][i]),v=round(float(R['vs'][i])/1e8,8),n=int(R['n'][i]),done=bool(R['done'][i]) if 'done' in R else True,
+                         first='?' if (tie_ or ih_<0 or il_<0) else ('high' if ih_<il_ else 'low'),high_at=CDX._iso(ih_) if ih_>=0 else None,low_at=CDX._iso(il_) if il_>=0 else None,
+                         up=round((float(R['h'][i])/o_-1)*100,4) if o_>0 else None,down=round((float(R['l'][i])/o_-1)*100,4) if o_>0 else None,body=round((float(R['c'][i])/o_-1)*100,4) if o_>0 else None))
+    return dict(ok=True,tf=n_,he=TF28.HE[n_],safe=TF28.SAFE[n_],rows=rows,n=len(rows),last=CDX._iso(last_))
+def candlex_view(q):
+    """What a candle did inside. mode: tree (parent -> child -> grandchild), compare (one moment in all 28 frames), stats (the
+    frame's saved statistics). t: the moment (default: the last closed candle of the frame)."""
+    md_=q('mode') or 'tree'; n_=TF28.name_of(q('tf') or 'h1')
+    if n_ is None: return dict(ok=False,why='טווח לא מוכר')
+    if md_=='stats':
+        try: return dict(ok=True,tf=n_,stats=json.load(open(f'{HOME}/state/candlex/{TF28.SAFE[n_]}.json',encoding='utf-8')))
+        except Exception: return dict(ok=False,why='הסטטיסטיקה של מבנה הנרות עוד לא נבנתה (רצה פעם בשבוע)')
+    S_=x28_store()
+    if S_ is None: return dict(ok=False,why='המאגר המלא עוד לא נבנה')
+    last_=S_.last_min()
+    if last_ is None: return dict(ok=False,why='אין דקות במאגר')
+    t_=x28_em(q('t'))
+    if md_=='compare': return CDX.compare(S_,t_)
+    if t_ is None:
+        k_=int(TF28.cid(np.array([last_]),n_)[0]); t1_=int(TF28.bounds(n_,np.array([k_]))[1][0]); k_=k_ if t1_<=last_+1 else k_-1
+    else: k_=int(TF28.cid(np.array([min(t_,last_)]),n_)[0])
+    dp_=max(1,min(4,int(float(q('depth') or 2)))); pk_=q('pick') or 'extremes'
+    if pk_ not in ('extremes','range','all'):
+        try: pk_=[int(x_) for x_ in str(pk_).split(',') if x_.strip()][:6] or 'extremes'
+        except Exception: pk_='extremes'
+    ld_=[x_ for x_ in (TF28.name_of(y_) for y_ in str(q('ladder') or '').split(',') if y_.strip()) if x_] or None
+    if md_=='path': return CDX.path(S_,n_,k_,depth=dp_,rec_dir=f'{HOME}/data/record')
+    r_=CDX.decompose(S_,n_,k_,ladder=ld_,depth=dp_,pick=pk_,rec_dir=f'{HOME}/data/record'); r_['cid']=k_; r_['prev_t']=int(TF28.bounds(n_,np.array([k_-1]))[0][0]); r_['next_t']=int(TF28.bounds(n_,np.array([k_+1]))[0][0]); return r_
+def measure_view():
+    s_=x28_summ() or dict(ok=False,never=True,why='המדידה עוד לא רצה. היא רצה פעם ביום אחרי שהמאגר המלא נבנה: 1. ברוטו, 2. נטו אחרי עמלה והחלקה, 3. בר-מימוש.')
+    try: au_=CST.audit(CST.load(HOME))
+    except Exception as e: au_=dict(error=type(e).__name__)
+    return dict(s_,on=bool(cfgv('measure28','on',True)),learn28=x28_l28(),grade=x28_file('state/measure/grade.json','grade'),costs_now=x28_file('state/costs.json','costsf'),audit=au_,table=TF28.table(),jobs=x28_jobs_view(),
+                targets={sl_:x28_levels(sl_) for sl_ in ('swing','harvest')},targets_real={sl_:x28_target_real(sl_) for sl_ in ('swing','harvest')})
+def measure_frame_view(q):
+    n_=TF28.name_of(q('tf') or 'd1')
+    if n_ is None: return dict(ok=False,why='טווח לא מוכר')
+    out=dict(ok=True,tf=n_,he=TF28.HE[n_])
+    for k_,d_ in (('measure','measure'),('learn28','learn28'),('candlex','candlex')):
+        try: out[k_]=json.load(open(f'{HOME}/state/{d_}/{TF28.SAFE[n_]}.json',encoding='utf-8'))
+        except Exception: out[k_]=None
+    return out
+def gap_view(): return dict(GAP.view(HOME),on=bool(cfgv('gap28','on',True)),gates=GAP.gates_view(),stages=[dict(code=s_,he=GAP.STAGE_HE[s_]) for s_ in GAP.STAGES],jobs=x28_jobs_view())
+def lessons_view():
+    if not cfgv('lessons','on',True): return dict(ok=False,off=True,why='מעגל הטעויות כבוי בהגדרות (lessons.on)')
+    b_=ACCTS.get('main') or LVB; v_=x28_loop().view()
+    return dict(v_,on=True,gate_on=bool(b_.safe('lessons_gate',True)) if b_ else None,override=bool((b_.st.get('overrides') or {}).get('lessons')) if b_ else None,relaxable=[dict(code=c_,he=(GAP.GATES.get(c_) or {}).get('he')) for c_ in LSN.RELAXABLE],
+                gap_at=(GAP.view(HOME) or {}).get('at'),jobs=x28_jobs_view(),applies='שינוי בלחיצה נכנס לתוכנית של החשבונות בנר הבא (עד 5 דקות)')
+def stamp_view():
+    e_=x28_extra(); s_=e_.get('stamp')
+    if not s_: return dict(ok=False,why='החותמת כבויה בהגדרות (stamp.on)' if not cfgv('stamp','on',True) else 'החותמת עוד לא חושבה')
+    return dict(ok=True,stamp=s_,since=X28.get('since'),grades=STM.HE,sleeve_tf=STM.SLEEVE_TF,realizable=e_.get('realizable'),lessons=e_.get('lessons'),
+                note='החותמת מתעדת ואינה חוסמת: היא מוצמדת לכל פקודה ונכנסת ליומן. חסימה היא רק דרך לקח במעגל הטעויות.')
+def unified_view(): return dict(UNI.view(HOME),jobs=x28_jobs_view())
+def x28_digest():
+    """a few lines of each part for the AI brain's context"""
+    out={}
+    for k_,fn_ in (('measured',lambda: [(x28_summ() or {}).get('headline') or 'המדידה עוד לא רצה']+[f"{TF28.HE[n_]}: {f_.get('p')}% בר-מימוש ({f_.get('kind')}, פגיעה {f_.get('hit_pct')}%)" for n_,f_ in ((x28_extra().get('realizable') or {}).get('frames') or {}).items() if f_.get('p') is not None][:10]),
+                   ('learn28',lambda: L28.digest(x28_l28())),('gap',lambda: GAP.digest(GAP.view(HOME))),('lessons',lambda: LSN.digest(x28_loop().view()) if cfgv('lessons','on',True) else ['כבוי']),
+                   ('stamp',lambda: {sl_:dict(grade=(v_['by_size'].get('100') or {}).get('grade'),edge_net=(v_['by_size'].get('100') or {}).get('edge_net'),tf=v_.get('tf')) for sl_,v_ in ((x28_extra().get('stamp') or {}).get('by_sleeve') or {}).items()})):
+        try: out[k_]=fn_()
+        except Exception: out[k_]=None
+    return out
+def x28_req():
+    """the state of the parts of 9.9.24 in a few fields, for the requirements page and the card every page carries"""
+    out={}
+    try:
+        h_=x28_file('state/hist28.json','hist') or {}; out['hist']=dict(ok=h_.get('ok'),never=not h_,minutes=h_.get('minutes'),days=h_.get('days'),last=h_.get('last'),file_mb=round((h_.get('file_bytes') or 0)/1e6,1),verify=(h_.get('verify') or {}).get('ok'),
+                                                                     verified_at=h_.get('verified_at'),age_min=None if not h_.get('at') else round((time.time()-float(h_['at']))/60),frames=len(h_.get('frames') or []) or None,on=bool(cfgv('hist28','on',True)))
+    except Exception: pass
+    try:
+        sm_=x28_summ() or {}; rz_=[n_ for n_,f_ in (sm_.get('frames') or {}).items() if any(((f_.get('real') or {}).get(k_) or {}).get(str(int(MSR.P0['ref_usd'])),{}).get('realizable') is not None for k_ in ('open','pull'))]
+        out['measure']=dict(ok=sm_.get('ok'),never=not sm_,at=sm_.get('at'),frames=len(sm_.get('frames') or {}),alive=rz_,bar=sm_.get('bar'),headline=sm_.get('headline'),on=bool(cfgv('measure28','on',True)))
+    except Exception: pass
+    try: l_=x28_l28() or {}; out['learn28']=dict(ok=l_.get('ok'),never=not l_,at=l_.get('at'),alive=l_.get('alive'),on=bool(cfgv('learn28','on',True)))
+    except Exception: pass
+    try: c_=x28_file('state/candlex/summary.json','cdx') or {}; out['candlex']=dict(never=not c_,at=c_.get('at'),frames=len(c_.get('frames') or {}),on=bool(cfgv('research28','on',True)))
+    except Exception: pass
+    try:
+        g_=GAP.view(HOME) or {}; o_=g_.get('opportunities') or {}; out['gap']=dict(ok=g_.get('ok'),never=not g_.get('ok'),at=g_.get('at'),n=o_.get('n'),capture_pct=o_.get('capture_pct'),ledger=len((g_.get('ledger') or {}).get('rows') or []),
+                                                                               block_lines=(g_.get('blocks') or {}).get('lines'),gates=len(GAP.GATES),on=bool(cfgv('gap28','on',True)))
+    except Exception: pass
+    try:
+        if cfgv('lessons','on',True): v_=x28_loop().view(); out['lessons']=dict(on=True,mode=v_.get('mode'),mode_he=v_.get('mode_he'),in_force=v_.get('in_force'),counts=v_.get('counts'),repeats=v_.get('repeats'),n=len(v_.get('lessons') or []),cycled=v_.get('cycled'))
+        else: out['lessons']=dict(on=False)
+    except Exception: pass
+    try: e_=X28.get('extra') or {}; b_=(e_.get('stamp') or {}).get('best') or {}; out['stamp']=dict(on=bool(cfgv('stamp','on',True)),since=X28.get('since'),best=b_.get('grade'),ready=sum(1 for sl_ in ((e_.get('stamp') or {}).get('by_sleeve') or {}).values() if (sl_['by_size'].get('100') or {}).get('ready')))
+    except Exception: pass
+    try: u_=UNI.view(HOME); out['unified']=dict(ok=u_.get('ok'),never=bool(u_.get('never')),at=u_.get('at'),n_missing=(u_.get('completeness') or {}).get('n_missing'),headline=u_.get('headline'))
+    except Exception: pass
+    return out
+X28V={'t':0.,'v':None}
+def x28_view():
+    """One small view for the card of 9.9.24 that every page of the bot carries (app/x28.js): the stamp, the loop, the 28 frames in
+    the binding order (gross, net, realizable), the gates and the opportunities, the store, the snapshot. Saved files and the plan
+    part only; kept 20 seconds."""
+    now=time.time()
+    if X28V['v'] is not None and now-X28V['t']<20: return X28V['v']
+    out=dict(ok=True,version=PKG,at=round(now),order=['1. ברוטו: מה שהשוק עשה','2. נטו: אחרי עמלה והחלקה לפי גודל הפקודה','3. בר-מימוש: מה שזוג פקודות מכני בלי ידיעת העתיד היה לוקח'],parts=x28_req(),jobs=x28_jobs_view())
+    def part(k_,fn_):
+        try: out[k_]=fn_()
+        except Exception as e: out[k_]=dict(error=f'{type(e).__name__}: {e}'[:160])
+    e_=x28_extra()
+    def frames_():
+        rz_=(e_.get('realizable') or {}).get('frames') or {}; l_=(x28_l28() or {}).get('frames') or {}; rows=[]
+        for n_ in TF28.NAMES:
+            r_=rz_.get(n_) or {}; q_=l_.get(n_) or {}; nw_=q_.get('now') or {}
+            rows.append(dict(name=n_,he=TF28.HE[n_],safe=TF28.SAFE[n_],gross=r_.get('gross_up_p50'),cost=r_.get('cost_pct'),net=r_.get('net_up_p50'),real=r_.get('p'),kind=r_.get('kind'),hit=r_.get('hit_pct'),why=r_.get('why'),
+                             learn=q_.get('verdict'),sample=q_.get('sample'),first=nw_.get('first_expected'),p_up=nw_.get('p_up'),lean=nw_.get('lean'),up_p50=nw_.get('up_p50'),down_p50=nw_.get('down_p50')))
+        return rows
+    part('frames',frames_)
+    def stamp_():
+        s_=e_.get('stamp')
+        if not s_: return dict(on=bool(cfgv('stamp','on',True)),sleeves={})
+        return dict(on=True,at=s_.get('at'),since=X28.get('since'),grades=STM.HE,sleeves={sl_:dict(tf=v_.get('tf'),he=TF28.HE.get(v_.get('tf')),**{k_:(v_['by_size'].get('100') or {}).get(k_) for k_ in ('grade','score','ready','edge_net','p','p_hit','t','t_req','n_eff','verdict','basis','why','lessons_against','cost_pct')}) for sl_,v_ in (s_.get('by_sleeve') or {}).items()})
+    part('stamp',stamp_)
+    def lessons_():
+        if not cfgv('lessons','on',True): return dict(on=False)
+        v_=x28_loop().view(); b_=ACCTS.get('main') or LVB
+        return dict(on=True,mode=v_.get('mode'),mode_he=v_.get('mode_he'),in_force=v_.get('in_force'),counts=v_.get('counts'),repeats=v_.get('repeats'),block_share=v_.get('block_share'),status_he=v_.get('status_he'),plan={k_:(v_.get('plan') or {}).get(k_) for k_ in ('enforce','blocks','size','min_edge','relax','targets','weights')},
+                    gate_on=bool(b_.safe('lessons_gate',True)) if b_ else None,override=bool((b_.st.get('overrides') or {}).get('lessons')) if b_ else None,alerts=(v_.get('alerts') or [])[-3:],
+                    list=[dict({k_:L_.get(k_) for k_ in ('id','src','key','kind','effect','value','sleeve','status','code','tf')},text=str(L_.get('text') or '')[:160],repeat=(L_.get('repeat') or {}).get('count') or 0,n=(L_.get('evidence') or {}).get('n'),t=(L_.get('evidence') or {}).get('t')) for L_ in (v_.get('lessons') or [])[:80]])
+    part('lessons',lessons_)
+    def gap_():
+        g_=GAP.view(HOME) or {}
+        if not g_.get('ok'): return dict(ok=False,why=g_.get('why') or 'דוח הפער עוד לא נבנה (רץ פעם ביום)')
+        o_=g_.get('opportunities') or {}; lr_=sorted((g_.get('ledger') or {}).get('rows') or [],key=lambda r_: -abs(float(r_.get('net_usd') or r_.get('value_usd') or 0)))[:10]
+        bl_,_bad=GAP.read_blocks(HOME,now-86400.,now+60.)
+        return dict(ok=True,at=g_.get('at'),days=g_.get('days'),headline=g_.get('headline'),round_trip_pct=g_.get('round_trip_pct'),n=o_.get('n'),big=o_.get('big'),capture_pct=o_.get('capture_pct'),by_stage=o_.get('by_stage'),by_class=o_.get('by_class'),ledger=lr_,ledger_note=(g_.get('ledger') or {}).get('note'),
+                    lesson_block_share=g_.get('lesson_block_share'),exits=g_.get('exits'),last_blocks=[dict(t=r_.get('t'),acct=r_.get('acct'),code=r_.get('code'),he=(GAP.GATES.get(r_.get('code')) or {}).get('he'),sleeve=r_.get('sleeve'),want_usd=r_.get('want_usd'),got_usd=r_.get('got_usd')) for r_ in bl_[-12:]][::-1],blocks_24h=len(bl_))
+    part('gap',gap_)
+    part('costs',lambda: {k_:(x28_file('state/costs.json','costsf') or {}).get(k_) for k_ in ('fee_in','fee_out','fee_src','slip_src','slip_measured','base_round_trip_pct','table','days_recorded','at')})
+    def orders_():
+        rows=[]
+        for n_,b_ in list(ACCTS.items()):
+            for c_,o_ in list((b_.st.get('orders') or {}).items()):
+                try: rows.append(dict(acct=n_,cid=c_,placed=float(o_.get('placed') or 0),side=o_.get('side'),sleeve=o_.get('sleeve'),usd=o_.get('usd'),status=o_.get('status'),stamp=o_.get('stamp'),lessons=o_.get('lessons')))
+                except Exception: pass
+        rows.sort(key=lambda r_: -r_['placed']); return dict(n=len(rows),stamped=sum(1 for r_ in rows if r_.get('stamp')),rows=rows[:40])
+    part('orders',orders_)
+    part('targets',lambda: dict(levels={sl_:x28_levels(sl_) for sl_ in ('swing','harvest')},real={sl_:x28_target_real(sl_) for sl_ in ('swing','harvest')}))
+    part('candlex',lambda: dict(at=(x28_file('state/candlex/summary.json','cdx') or {}).get('at'),rows=[dict(name=n_,safe=TF28.SAFE[n_],**((x28_file('state/candlex/summary.json','cdx') or {}).get('frames') or {}).get(n_,{})) for n_ in TF28.NAMES if n_ in ((x28_file('state/candlex/summary.json','cdx') or {}).get('frames') or {})]))
+    part('glossary',lambda: X28_WORDS)
+    X28V.update(t=now,v=out); return out
+X28_WORDS=[('ברוטו','מה שהשוק עשה בפועל, לפני כל עלות: מהפתיחה לשיא, מהפתיחה לשפל, ומהפתיחה לסגירה. נמדד, לא נקבע מראש.'),
+           ('נטו','הברוטו פחות עמלת הכניסה, עמלת היציאה (0.25% לכל צד, או מה ששולם בפועל) וההחלקה לפי גודל הפקודה.'),
+           ('בר-מימוש','האחוז שזוג פקודות מכני (קנייה בפתיחה או בנסיגה, מכירה בלימיט או בסגירה) היה לוקח בלי לדעת את העתיד, ורק אם עבר את רף הראיות בתקופת המבחן. "אין" הוא תשובה חוקית.'),
+           ('חותמת','ציון A עד D לכל המלצה ופקודה: כמה ראיות עומדות מאחוריה (מובהקות, אחוז בר-מימוש, עמידות, גודל מדגם, איכות הנתונים). החותמת מתעדת ואינה חוסמת.'),
+           ('לקח','מסקנה שמעגל הטעויות הפיק מטעות, מהחמצה או משער שעלה כסף. לקח מהדק חוסם כניסה, מקטין גודל או מעלה רף; לקח מרחיב משנה יעד, משקל או מרים שער.'),
+           ('צל','לקח או שיטה שרצים על הנייר בלבד ונמדדים, בלי לגעת בכסף אמיתי, עד שיש מספיק ראיות וקידמת בלחיצה.'),
+           ('מצב a / מצב c','a: לקח מהדק חל מיד גם בחשבון האמיתי, לקח מרחיב רץ קודם בצל. c (ברירת המחדל): כל לקח רץ קודם בצל. הבחירה בלחיצה בדף "מעגל הטעויות".'),
+           ('קוד שער','שם קבוע לכל סיבה שעצרה או הקטינה פקודה (למשל min_exchange). לפיו נספר כמה כל שער חסך וכמה החמיץ.'),
+           ('פנקס שערים','לכל שער: כמה פעמים עצר, כמה הפסד חסך וכמה רווח החמיץ, לפי מה שקרה אחרי החסימה בלבד.'),
+           ('הקצה הראשון','מה נקבע קודם בתוך הנר, השיא או השפל. נמדד מהדקות; בתוך דקה אחת הסדר לא ידוע ונספר לרעת העסקה.'),
+           ('28 הטווחים','דקה, 5, 10, 15, 30 דקות; 1, 2, 3, 4, 6, 10, 12 שעות; 1, 2, 3 ימים; 1, 2, 3 שבועות; 1, 2, 4, 6 חודשים; 1, 2, 3, 4, 6, 8 שנים. כולם נגזרים מהדקות בלי עיגול.'),
+           ('n אפקטיבי','מספר הנרות הלא-חופפים שעליהם נשענת מדידה. מתחת ל-10: "לא הוכרע" ומשקל 0; 10 עד 30: מדווח בלבד.')]
+def x28_missed():
+    """what the missed report reads from the measurement (9.9.24): the measured round-trip cost and, per window, the realizable percent
+    of its frame (None where there is none). None = the report of 9.9.23 (the switch off, or nothing measured yet)."""
+    try:
+        if not cfgv('measure28','on',True) or not cfgv('measure28','missed',True): return None
+        C_=CST.load(HOME); summ=x28_summ() or {}; u_=float(MSR.P0['ref_usd']); p_={}; why_={}
+        for lab_ in ('15m','1h','4h','1d'):
+            r_=MSR.realizable(summ,lab_,u_) if summ.get('ok') else {}; b_=next((x for x in (r_.get('items') or []) if x.get('source')=='open' and x.get('realizable') is not None),None)
+            p_[lab_]=None if b_ is None else float(b_['realizable'])/100.; why_[lab_]=None if b_ is not None else (r_.get('why') or 'המדידה עוד לא רצה')
+        return dict(cost_limit=float(C_.limit_exit(u_)),cost_close=float(C_.market_exit(u_)),usd=u_,at=summ.get('at'),p=p_,why=why_)
+    except Exception: return None
 def missed_job(day):
     """8.0: the missed-opportunity report of one UTC day (yesterday at 00:15 UTC; today on request)."""
     m_=CUR.get('m')
@@ -4067,7 +4551,7 @@ def missed_job(day):
     au=None
     try: au=(LVB.status or {}).get('equity') if LVB else None
     except Exception: pass
-    r_=MS.build(mm,day,home=HOME,snaps=snaps,paper_ledger=led,account_usd=au,gates=swing_gates()); MS.save(HOME,r_); return r_
+    r_=MS.build(mm,day,home=HOME,snaps=snaps,paper_ledger=led,account_usd=au,gates=swing_gates(),measured=x28_missed()); MS.save(HOME,r_); return r_
 def swing_gates():
     """9.9.3 (N9): how the main account gates the swing sleeve (for the missed report and whynot): the sleeve switch, swing_real,
     the phrase, and the model's threshold."""
@@ -4106,7 +4590,7 @@ def requirements_view():
     except Exception: pass
     r99_['f4']=(((R99.get('f4') or {}).get('verdict') or {}).get('verdict'))
     r99_['experiment']=next((b_.st.get('experiment') for b_ in ACCTS.values() if b_ and (b_.st.get('experiment') or {}).get('state')=='on'),None) or {}
-    return RQ.status(dict(r99=r99_,version=PKG,errors=S.get('errors'),shrink1d=S.get('shrink1d'),portfolio=S.get('portfolio'),steps_f2=S.get('steps_f2'),live=lv_,health=h_,snap=hv_,missed=ms_,paper_fee=dict(mode=PAPER_FEE_MODE,rate=PFP.get('fm')),others=OTHERS['list'],
+    return RQ.status(dict(r99=r99_,x24=x28_req(),version=PKG,errors=S.get('errors'),shrink1d=S.get('shrink1d'),portfolio=S.get('portfolio'),steps_f2=S.get('steps_f2'),live=lv_,health=h_,snap=hv_,missed=ms_,paper_fee=dict(mode=PAPER_FEE_MODE,rate=PFP.get('fm')),others=OTHERS['list'],
                           tm_last=TMC.get('last'),margins=[dict(name=n,stage=m.st.get('stage'),discovery=m.st.get('discovery')) for n,m in MARG.items()],installs=None,loop=LOOP.view(),core_mode=(LVB.st.get('core_mode') if LVB else None),aibrain=dict(decisions=len(AIB.st['decisions']),authority=AIB.st['authority'],record=AIB.record()),engine9=dict(ready=P9.M is not None,lessons=len(P9.st['lessons']),graded=sum((s_ or {}).get('n',0) for s_ in P9.st['score'].values()))))
 def health_view():
     v=JOBS.view(); m_=v['memory']
@@ -4346,7 +4830,7 @@ class H(BaseHTTPRequestHandler):
                 o_=scorecard_view(); return self.send_(J({'text':SCX.report_text(o_,dict(report_extra(SCC.get('snap') or {}),title='תצוגה מקדימה')),'hour':RPT[0].hour if RPT[0] else None}),jt)
             if self.path.startswith('/api/glossary'): return self.send_(open(f'{HOME}/app/glossary.json','rb').read(),jt)
             if self.path.startswith('/help.js'): return self.send_(open(f'{HOME}/app/help.js','rb').read(),'application/javascript; charset=utf-8')
-            if self.path.split('?')[0] in ('/ui.css','/ui.js','/charts.js','/vendor/lightweight-charts.js'):      # 8.1: design system and charts, all local (no internet needed)
+            if self.path.split('?')[0] in ('/ui.css','/ui.js','/charts.js','/x28.js','/vendor/lightweight-charts.js'):      # 8.1: design system and charts, all local (no internet needed)
                 f_=self.path.split('?')[0].lstrip('/'); ct_='text/css; charset=utf-8' if f_.endswith('.css') else 'application/javascript; charset=utf-8'
                 return self.send_(open(f'{HOME}/app/{f_}','rb').read(),ct_,{'Cache-Control':'max-age=300'})
             if self.path.startswith('/api/tools/backups'): return self.send_(J(TL.list_backups(HOME)),jt)
@@ -4363,6 +4847,9 @@ class H(BaseHTTPRequestHandler):
                 b_,m_=TL.make_backup(HOME,PKG,include_keys=keys_); log('backup downloaded',m_['files'],'files',round(len(b_)/1e6,2),'MB','with keys' if keys_ else 'without keys')
                 fn_=f'BTC_Bot_Backup_{dt.datetime.now().strftime("%Y%m%d_%H%M")}{"_WITH_KEYS" if keys_ else ""}.zip'
                 return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="{fn_}"'})
+            if self.path.startswith('/api/tools/unified'):                 # 9.9.24: the unified snapshot as one ZIP, built now, with its completeness check
+                sn_=unified_job(); b_=UNI.zip_bytes(HOME,sn_,scrub); log('unified snapshot',len(sn_.get('views') or {}),'views','complete' if sn_.get('ok') else f"missing {sn_['completeness']['n_missing']}",round(len(b_)/1e6,2),'MB')
+                return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="BTC_Bot_Unified_Snapshot_{dt.datetime.now().strftime("%Y%m%d_%H%M")}.zip"'})
             if self.path.startswith('/api/tools/export'):
                 b_,m_=TL.export_for_claude(HOME,PKG,scrub,export_extra()); log('export for Claude',m_['files'],'files',m_['mb'],'MB')
                 return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="BTC_Bot_for_Claude_{dt.datetime.now().strftime("%Y%m%d_%H%M")}.zip"'})
@@ -4425,7 +4912,11 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/pathwin'):
                 try: return self.send_(J(pathwin_view(lambda k_: _q(self.path,k_))),jt)
                 except Exception as e_: return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:120]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view)):
+            for p_,fn_ in (('/api/hist28/candles',hist28_candles),('/api/candlex',candlex_view),('/api/measure/frame',measure_frame_view)):      # 9.9.24: views that take a frame and a moment
+                if self.path.startswith(p_):
+                    try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
+                    except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)
@@ -4449,7 +4940,7 @@ class H(BaseHTTPRequestHandler):
                 b_=bot_of(self.path)
                 return self.send_(J(dict(b_.status or {},available=True,plan_t=(b_.plan or {}).get('t'),accounts=[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]) if b_ else {'available':False,'accounts':[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]}),jt)
             pth=self.path.split('?')[0].split('#')[0]
-            for k in ('monitor','history','accounts','live','orders','perf','help','tools','opps','data','lab','swings','forecasts','scorecard','timemachine','missed','requirements','plan','loop','ai','machine','engine9','audit','future','registry','errors','timeframes','portfolio','steps','factory','targets','playbook','risk','learning','ready','safety','analog','scenarios'):
+            for k in ('monitor','history','accounts','live','orders','perf','help','tools','opps','data','lab','swings','forecasts','scorecard','timemachine','missed','requirements','plan','loop','ai','machine','engine9','audit','future','registry','errors','timeframes','portfolio','steps','factory','targets','playbook','risk','learning','ready','safety','analog','scenarios')+('hist28','candlex','measure','gap','lessons','unified'):
                 if pth=='/'+k or pth.startswith('/'+k+'/') or pth=='/'+k+'.html': return self.send_(page_html(k),ht)
             if pth=='/' or pth.startswith('/index'): return self.send_(page_html('index'),ht)
             self.send_error(404)
@@ -4487,6 +4978,20 @@ class H(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length') or 0); b=json.loads(self.rfile.read(min(n,20000)) or b'{}') if n else {}
             if self.path.startswith('/api/safety/risk_run'):                 # 9.9.3 batch C5: the Risk Authority on demand (also into the plans already there)
                 o_=risk_run(float(S.get('price') or 0) or None,CYC.get('dq'),on_demand=True); return self.send_(J(dict(ok=o_ is not None,result=o_)),jt)
+            if self.path.startswith('/api/lessons/'):                        # 9.9.24: the error loop's switches. A click is enough (the user's decision): no phrase
+                a_=self.path.split('/api/lessons/')[-1].split('?')[0]; lp_=x28_loop()
+                if a_=='mode': r_=lp_.set_mode(str(b.get('mode') or ''),by='user')
+                elif a_=='promote': r_=lp_.promote(str(b.get('id') or ''),by='user')
+                elif a_=='off': r_=lp_.off(str(b.get('id') or ''),by='user')
+                elif a_=='on': r_=lp_.on(str(b.get('id') or ''),by='user')
+                elif a_=='seen': r_=lp_.seen()
+                else: r_=dict(ok=False,error='פעולה לא מוכרת')
+                x28_extra(force=True); log('lessons',a_,str(b.get('id') or b.get('mode') or '')[:20],r_.get('ok')); return self.send_(J(dict(r_,applies='בנר הבא (עד 5 דקות)')),jt)
+            if self.path.startswith('/api/hist28/run'):                      # 9.9.24: one of the jobs of 9.9.24 now, through the same line as its scheduled run
+                j_=str(b.get('job') or ''); fn_=dict(hist28=hist28_job,hist28_verify=hist28_verify_job,measure28=measure28_job,learn28=learn28_job,gap28=gap28_job,lessons28=lessons28_job,research28=research28_job,unified28=unified_job).get(j_)
+                if j_=='daily': threading.Thread(target=x28_daily,name='x28_daily',daemon=True).start(); return self.send_(J({'ok':True,'started':True,'job':j_}),jt)
+                if fn_ is None: return self.send_(J({'ok':False,'error':'עבודה לא מוכרת'}),jt)
+                JOBS.thread(j_,fn_,wait=600,tries=0); return self.send_(J({'ok':True,'started':True,'job':j_}),jt)
             if self.path.startswith('/api/safety/risk_reset'): return self.send_(J(RA.reset_peak(str(b.get('group') or 'live'),b.get('confirm'))),jt)
             if self.path.startswith('/api/tools/shutdown'):
                 log('stopping on request (upgrade)'); threading.Timer(1.,lambda: orderly_exit(6,'שדרוג')).start(); return self.send_(J({'ok':True}),jt)
@@ -4805,7 +5310,7 @@ if __name__=='__main__':
     print(f'Report page: http://127.0.0.1:{PORT}  (OPEN_BOT.url in the bot folder opens it)')
     if os.environ.get('BOT_OPEN')=='1': threading.Timer(2.,lambda: webbrowser.open(f'http://127.0.0.1:{PORT}/')).start()
     KA[0]=OPS.keep_awake()
-    for n_,f_ in (('heartbeat',heartbeat_loop),('px_feed',px_feed_loop),('snapshots',snap_loop),('missed',missed_loop)): SUP.keep(n_,f_)
+    for n_,f_ in (('heartbeat',heartbeat_loop),('px_feed',px_feed_loop),('snapshots',snap_loop),('missed',missed_loop),('x28',x28_sched)): SUP.keep(n_,f_)
     SUP.keep('telegram',tg_loop); RPT[0]=SCX.Reporter(HOME,conf.get("telegram_report_hour",6)); RPT[0].hour=int(RPT[0].st.get("hour",RPT[0].hour)); ALR[0]=SCX.Alerts(HOME); SUP.keep('report',report_loop); SUP.keep('selfcheck',selfcheck_loop)
     threading.Thread(target=srv.serve_forever,daemon=True).start(); log(f'report page: http://127.0.0.1:{PORT}')
     def guard():

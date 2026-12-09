@@ -1,6 +1,6 @@
 {
- "n": 23,
- "caught": 23,
+ "n": 39,
+ "caught": 39,
  "missed": [],
  "rows": [
   {
@@ -214,8 +214,161 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": []
+  },
+  {
+   "file": "tf28.py",
+   "he": "שבוע בלי ההזזה ליום שני",
+   "test": "test_v9924a_tf28.py",
+   "caught": true,
+   "by": [
+    "2a. for tfengine's nine frames the candles are tfengine's candles {'1m': True, '5m': ",
+    "2b. bounds is the exact inverse of cid for all 28 (every minute lies in its candle; t"
+   ]
+  },
+  {
+   "file": "histstore.py",
+   "he": "יום שהשתנה בדיסק לא מתגלה",
+   "test": "test_v9924b_store.py",
+   "caught": true,
+   "by": [
+    "4a. one flipped bit in one day is caught by that day's hash: verify fails and names t"
+   ]
+  },
+  {
+   "file": "candlex.py",
+   "he": "הקצה הראשון מונח מצבע הנר",
+   "test": "test_v9924c_candlex.py",
+   "caught": true,
+   "by": [
+    "5a. a green candle that made its HIGH first: measured as high first; the old walk (lo"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "היעד נספר בדקת המילוי עצמה",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "3a. a buy limit 1% under the open is filled in the first minute that trades under it ",
+    "3b. so at 1% under the open a 2% target counts as missed although the fill minute pri"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "האחוז נבחר גם על תקופת המבחן",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "2a. step 3: the percentage chosen in the fit period, its lower bound there, and its m",
+    "2g. too few candles is \"not decided\", never alive; overlapping windows count as the w"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "המדידה קוראת את ימי הכספת",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "5b. the last 365 days are in the vault and are not read: fit + hold end a year before",
+    "5f. the long frames are also measured on rolling windows with their honest sample siz"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "הבדיקה במחירי CEX.IO לא מושכת אחוז שנכשל",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "5v4. the lower of the two decides: positive on the venue -> the percent stays and the",
+    "5v5. end to end: a frame that passed on the long history is run again on the venue's "
+   ]
+  },
+  {
+   "file": "costs.py",
+   "he": "העלות בלי עמלת היציאה",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "1a. with nothing measured: 0.25% in + 0.25% out = 0.50%, plus the assumed slippage of",
+    "1c. an order that rests at its price pays the fee only; one that takes the market pay"
+   ]
+  },
+  {
+   "file": "gapaudit.py",
+   "he": "מה-שהיה-קורה קורא את דקת החסימה עצמה",
+   "test": "test_v9924e_gap.py",
+   "caught": true,
+   "by": [
+    "4a. a blocked buy with no measured percent: in at the open of the first minute after ",
+    "4c. nothing at or before the block's minute and nothing after the horizon is read: ga"
+   ]
+  },
+  {
+   "file": "lessons.py",
+   "he": "מכפיל גודל מעל 1 מסווג כמהדק",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "1a. tighten = an entry block, a size factor from 0 to 1, a higher required edge; ever"
+   ]
+  },
+  {
+   "file": "lessons.py",
+   "he": "לקח גודל בלי התקרה של 1",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "4y. a size lesson can never make a buy larger: a factor of 2.5 that reached the state"
+   ]
+  },
+  {
+   "file": "lessons.py",
+   "he": "לקח מקודם בלי לחיצה של המשתמש",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "4x. nothing in lessons.py sets the status \"promoted\" but promote() ",
+    "5a. promote without by=\"user\" is refused; with it the lesson is promoted "
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "כפתור העקיפה לא מרים חסימת לקח",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "11b. the user's override lifts the lesson's block: the buy goes 0"
+   ]
+  },
+  {
+   "file": "learn28.py",
+   "he": "הלומד רואה את הנר שהוא מנבא",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "10b2. the forecast written at the close of candle i does not know the outcome of cand"
+   ]
+  },
+  {
+   "file": "stamp.py",
+   "he": "חותמת גבוהה על מדגם קטן מדי",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "6b2. a high t on 6 independent candles earns no evidence points and no sample points:"
+   ]
+  },
+  {
+   "file": "unified.py",
+   "he": "התמונה המאוחדת \"שלמה\" גם כשחסר בה דבר",
+   "test": "test_v9924g_stamp_unified.py",
+   "caught": true,
+   "by": [
+    "2a. a view a page reads is not in the snapshot: not ok, the page and the view are nam",
+    "2b. a view that failed when it was collected ({error}) is not \"there\" ['page:alpha: ה"
+   ]
   }
  ],
- "made": "2026-12-04",
- "secs": 398
+ "made": "2026-12-09",
+ "secs": 1141
 }

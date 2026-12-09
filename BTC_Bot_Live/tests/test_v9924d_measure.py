@@ -114,11 +114,43 @@ check('5j. the vault is scored through the one register the bot has, once per ve
 g = ME.grade(S, SM)
 check('5k. grading a summary against what happened after it was written runs on the candles since then only', g['ok'] and g['since'] == CX._iso(last) and g['rows'] == [] and ME.grade(S, None)['ok'] is False)
 
+# ---------------------------------------------------------------- 5v. the venue: the same pair of orders on CEX.IO's own bid and ask
+vem = np.arange(100, 110, dtype=np.int64) * 1                         # two 5-minute candles: minutes 100..104 and 105..109
+VV = dict(em=vem, ao=np.array([100., 100.2, 100.4, 101.2, 101., 200., 199., 198., 198.5, 198.]), al=np.array([99.9, 100.1, 100.3, 101., 100.9, 199.5, 197., 197.5, 198., 197.8]),
+          bo=np.array([99.9, 100.1, 100.3, 101.1, 100.9, 199.8, 198.8, 197.8, 198.3, 197.8]), bh=np.array([100., 100.3, 101.1, 101.3, 101., 199.9, 198.9, 198.4, 198.6, 198.]), bc=np.array([99.95, 100.2, 101., 101.1, 100.95, 199., 197.9, 198.2, 198.4, 197.9]))
+CV = CO.Costs(.0025, 't', {10: 0., 100: 0., 1000: 0., 10000: 0.}); vo = ME.venue_check(VV, '5m', 'open', .01, 0., 100., CV, 100, 110, dict(hold_min=2))
+check('5v1. open entry on the venue: bought at the ASK at the open (100), the 1% target is reached when the BID trades at 101 (minute 2: +1% - 0.5% fees); the second candle never reaches it and is sold at the BID at its close (197.9 / 200 - 1 - 0.5%)',
+      vo['ok'] and vo['n'] == 2 and vo['fills'] == 2 and vo['hit_pct'] == 50. and near(vo['mean_net'], ((.01 - .005) + (197.9 / 200 - 1 - .005)) / 2 * 100, 1e-3) and vo['enough'] is True and near(vo['spread_p50_pct'], float(np.median(VV['ao'] / VV['bo'] - 1)) * 100, 1e-3), vo)
+vp = ME.venue_check(VV, '5m', 'pull', .004, .005, 100., CV, 100, 110, dict(hold_min=2))
+check('5v2. pull-back entry on the venue: a resting buy 0.5% under the ask at the open; the first candle never trades there (no trade = 0); the second is filled at 199 in minute 6 and its target (199 * 1.004 = 199.796) must come from a LATER minute: none, so it ends at the bid close',
+      vp['ok'] and vp['n'] == 2 and vp['fills'] == 1 and vp['hit_pct'] == 0. and near(vp['mean_net'], (0. + (197.9 / 199. - 1 - .005)) / 2 * 100, 1e-3), vp)
+vh = ME.venue_check(dict(VV, em=np.r_[vem[:3], vem[4:]], **{k: np.r_[VV[k][:3], VV[k][4:]] for k in ('ao', 'al', 'bo', 'bh', 'bc')}), '5m', 'open', .01, 0., 100., CV, 100, 110, dict(hold_min=1, venue_cover=.9)); vn = ME.venue_check(None, '5m', 'open', .01, 0., 100., CV, 100, 110)
+check('5v3. a candle with a missing minute is not judged (under the cover); a candle whose first minute is missing is never judged; no venue minutes: said, not guessed', (vh.get('n') in (None, 1)) and not vn['ok'] and 'CEX.IO' in vn['why']
+      and not ME.venue_check(dict(VV, em=vem + 1), '5m', 'open', .01, 0., 100., CV, 100, 112, dict(hold_min=1, venue_cover=.5)).get('n', 0) > 1, (vh, vn))
+xa = dict(realizable=1.2, verdict='חי', p=1.2, hold=dict(mean_net=.4, t=5.)); ME.venue_apply(xa, dict(ok=True, enough=True, mean_net=.15, n=80, t=2.))
+xb = dict(realizable=1.2, verdict='חי', p=1.2, hold=dict(mean_net=.4, t=5.), why='x'); ME.venue_apply(xb, dict(ok=True, enough=True, mean_net=-.05, n=80, t=-1.))
+xc = dict(realizable=1.2, verdict='חי', p=1.2, hold=dict(mean_net=.4, t=5.)); ME.venue_apply(xc, dict(ok=True, enough=False, mean_net=-.05, n=7)); xd = dict(realizable=1.2, verdict='חי', hold=dict(mean_net=.4)); ME.venue_apply(xd, dict(ok=False, why='אין'))
+check('5v4. the lower of the two decides: positive on the venue -> the percent stays and the edge recorded is the lower one; enough candles and not positive -> the percent is withdrawn (back to "interesting", paper only); too few candles -> said, and it stays as judged',
+      xa['realizable'] == 1.2 and xa['edge_min'] == .15 and xb['realizable'] is None and xb['realizable_before_venue'] == 1.2 and xb['verdict'] == 'מעניין' and 'CEX.IO' in xb['why'] and xc['realizable'] == 1.2 and 'edge_min' not in xc and 'לא נבדק' in xc['venue_note'] and 'לא נבדק' in xd['venue_note'])
+alive0 = [(k, u) for k, v in F.items() for u, x in ((v.get('real') or {}).get('open') or {}).items() if x.get('realizable') is not None]; tv = last + 1 - 365 * 1440; kk = (em >= tv - 500 * 1440) & (em < tv + 100 * 1440)
+def with_venue(spread):
+    S.con().execute('DELETE FROM alt_day'); S.con().commit(); S.ingest_alt('cex_bid', em[kk], o[kk] * (1 - spread / 2), h[kk] * (1 - spread / 2), l[kk] * (1 - spread / 2), c[kk] * (1 - spread / 2)); S.ingest_alt('cex_ask', em[kk], o[kk] * (1 + spread / 2), h[kk] * (1 + spread / 2), l[kk] * (1 + spread / 2), c[kk] * (1 + spread / 2))
+    return ME.frame_report(S, alive0[0][0], C0, None, last)['real']['open'][alive0[0][1]]
+x_t = with_venue(.0002) if alive0 else {}; x_w = with_venue(.05) if alive0 else {}
+check('5v5. end to end: a frame that passed on the long history is run again on the venue\'s bid and ask in its hold period (never in the vault). A tight spread keeps the percent; a wide one withdraws it', bool(alive0) and 'venue' not in F[alive0[0][0]]['real']['open'][alive0[0][1]]
+      and x_t['venue']['ok'] and x_t['venue']['enough'] and x_t['realizable'] is not None and x_t['edge_min'] <= x_t['hold']['mean_net'] and x_t['venue']['to'] == CX._iso(tv)
+      and x_w['realizable'] is None and x_w['realizable_before_venue'] == x_t['realizable'] and x_w['verdict'] == 'מעניין', (alive0[:3], x_t.get('venue'), x_w.get('venue')))
+S.con().execute('DELETE FROM alt_day'); S.con().commit()
+ev_v = SP.evidence(dict(bar=3., frames={'1d': dict(ok=True, real=dict(open={'100': dict(x_t, assumed=True)}))}), '1d', 100.) if alive0 else {}
+check('5v6. the stamp reads the LOWER edge (venue or long history)', bool(alive0) and ev_v.get('mean_net') == x_t['edge_min'])
+
 # ---------------------------------------------------------------- 6. the stamp
 ev = dict(verdict='חי', realizable=1.2, p=1.2, hit_pct=40., mean_net=.21, t=4.2, t_req=3.85, n=300, n_eff=300, robust=dict(passed=18, of=20, worst_net=-.02), cost_assumed=False, store_ok=True, tf='1d', usd=100.)
 s1 = SP.make(ev); s2 = SP.make(dict(ev, t=1.9, verdict='לא הוכרע', realizable=None, mean_net=.05)); s3 = SP.make({}); s4 = SP.make(dict(ev, lessons_against=['L7'])); s5 = SP.make(dict(ev, cost_assumed=True, store_ok=False))
 check('6a. the score is the written sum: evidence 40 + edge 20 + robust 18 + sample 10 + quality 10 = 98 -> A, ready', s1['score'] == 98 and s1['grade'] == 'A' and s1['ready'] and s1['parts'] == dict(evidence=40., edge=20., robust=18., sample=10., quality=10.))
 check('6b. t under the bar and no realizable percentage: 40 * 1.9 / 3.85 + 0 + 18 + 10 + 10 = 58 -> C, not ready, and the reasons are listed', s2['score'] == 58 and s2['grade'] == 'C' and not s2['ready'] and any('רף' in w for w in s2['why']) and any('בר-מימוש' in w for w in s2['why']))
+s6 = SP.make(dict(ev, n=6, n_eff=6))
+check('6b2. a high t on 6 independent candles earns no evidence points and no sample points: 0 + 20 + 18 + 0 + 10 = 48 -> C, and the small sample is the reason', s6['parts']['evidence'] == 0. and s6['parts']['sample'] == 0. and s6['score'] == 48 and s6['grade'] == 'C' and not s6['ready'] and any('מדגם קטן' in w for w in s6['why']), s6)
 check('6c. nothing measured -> D with score 0; an active lesson against it -> not ready whatever the grade; assumed slippage and an unchecked store cost 10 points', s3['grade'] == 'D' and s3['score'] == 0 and not s3['ready'] and s4['grade'] == 'A' and not s4['ready'] and s5['score'] == 88 and any('מונח' in w for w in s5['why']))
 PS = SP.for_plan(SM, store_ok=True, lessons=dict(blocks=[dict(id='L1', sleeve='swing')])); od = SP.for_order(PS, 'swing', 37.); oc = SP.for_order(PS, 'core', 5000.)
 check('6d. the plan carries a stamp for every sleeve at every measured size; an order takes its sleeve\'s stamp at its own size (37$ at 100$, 5,000$ at 10,000$)', set(PS['by_sleeve']) >= {'core', 'bid', 'swing', 'harvest', 'lab'} and set(PS['by_sleeve']['core']['by_size']) == {'10', '100', '1000', '10000'}

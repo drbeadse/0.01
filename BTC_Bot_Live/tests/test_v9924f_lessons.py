@@ -64,6 +64,12 @@ for mode in ('c', 'a'):
           and (p['size'] == ({'core': .5} if mode == 'a' else {})), [(st[i]['status'], st[i]['shadow']) for i in ids])
 check('4x. nothing in lessons.py sets the status "promoted" but promote()', len(re.findall(r"status='promoted'", src('lessons.py'))) == 1 and "if by != 'user': return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')" in src('lessons.py'))
 
+import copy as _cp
+_keep = _cp.deepcopy(L.st); _t = [x for x in L.st['lessons'].values() if x['effect'] == 'size_mult' and x['kind'] == 'tighten']
+for x in _t: x.update(status='promoted', value=2.5)
+_p = L.plan(); L.st = _keep
+check('4y. a size lesson can never make a buy larger: a factor of 2.5 that reached the state by any road leaves the plan with 1 at most', len(_t) >= 1 and bool(_p['size']) and all(0. <= f <= 1. for f in _p['size'].values()), _p['size'])
+
 # ---------------------------------------------------------------- 5. the click
 r0 = L.promote(ids[0]); r1 = L.promote(ids[0], by='engine'); r2 = L.promote(ids[0], by='user'); r3 = L.promote(ids[1], by='user'); r4 = L.promote(ids[2], by='user'); p = L.plan()
 check('5a. promote without by="user" is refused; with it the lesson is promoted', not r0['ok'] and not r1['ok'] and r2['ok'] and r2['lesson']['status'] == 'promoted' and r3['ok'] and r4['ok'])
@@ -155,6 +161,10 @@ check('10a. a planted habit (after a rising candle that closed in its upper thir
 st_ = L28._states(o, h, l, c, R['ih'], R['il'], R['tie'], 60); up_a = (c > o).astype(float); p1, cn1, b1 = L28._walk(st_, up_a, 20.)
 o2, h2, l2, c2 = o.copy(), h.copy(), l.copy(), c.copy(); c2[4000:] = o2[4000:] * .9; l2[4000:] = c2[4000:] * .99; st2 = L28._states(o2, h2, l2, c2, R['ih'], R['il'], R['tie'], 60); p2, cn2, b2 = L28._walk(st2, (c2 > o2).astype(float), 20.)
 check('10b. no forecast reads its own future: changing every candle from 4,000 on changes no forecast written before it', np.array_equal(st_[:4000], st2[:4000]) and np.allclose(p1[:4000], p2[:4000], equal_nan=True) and np.array_equal(cn1[:4000], cn2[:4000]) and not np.allclose(p1[4100:], p2[4100:], equal_nan=True))
+ok_ = True
+for k_ in (500, 2000, 4000, 4001, 4002, 4003):
+    ub = up_a.copy(); ub[k_:] = 1. - ub[k_:]; pb, cb, bb = L28._walk(st_, ub, 20.); ok_ = ok_ and np.allclose(p1[:k_], pb[:k_], equal_nan=True) and np.allclose(b1[:k_], bb[:k_], equal_nan=True)
+check('10b2. the forecast written at the close of candle i does not know the outcome of candle i+1: flipping every outcome from k on changes nothing before k', ok_ and int((st_[:4003] >= 0).sum()) > 3000)
 check('10c. the forecast for the open candle: the state of the last closed one, the chance, the base, the two extremes and which is expected first', F['now'] and 0 < F['now']['p_up'] < 1 and F['now']['up_p50'] > 0 > F['now']['down_p50'] and F['now']['first_expected'] in ('שיא', 'שפל', 'לא ברור') and F['now']['he'])
 cells_ = {x['cell']: x for x in F['cells']}; top = max(F['cells'], key=lambda x: x['t'])
 check('10d. the table: the state with the planted habit has the highest t and is "decided" against the bar for the number of cells; the two extremes of every cell are a rise and a fall from the open', top['p_up'] > 65 and top['decided'] and 'שליש העליון' in top['he'] and 'נר עולה' in top['he']

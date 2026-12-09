@@ -1,0 +1,235 @@
+{
+ "view": {
+  "ok": true,
+  "at": 1796796954,
+  "fee_in": 0.0025,
+  "fee_out": 0.0025,
+  "fee_src": "ברירת מחדל 0.25%",
+  "slip_measured": false,
+  "slip_src": "מונח: אין הקלטה של ספר הפקודות",
+  "days_recorded": 0,
+  "slip": {
+   "10": 0.0005,
+   "100": 0.0005,
+   "1000": 0.0005,
+   "10000": 0.0015
+  },
+  "table": [
+   {
+    "usd": 10.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.05,
+    "limit_exit_pct": 0.55,
+    "market_exit_pct": 0.6,
+    "rest_both_pct": 0.5,
+    "cost_usd_limit_exit": 0.055,
+    "assumed": true
+   },
+   {
+    "usd": 100.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.05,
+    "limit_exit_pct": 0.55,
+    "market_exit_pct": 0.6,
+    "rest_both_pct": 0.5,
+    "cost_usd_limit_exit": 0.55,
+    "assumed": true
+   },
+   {
+    "usd": 1000.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.05,
+    "limit_exit_pct": 0.55,
+    "market_exit_pct": 0.6,
+    "rest_both_pct": 0.5,
+    "cost_usd_limit_exit": 5.5,
+    "assumed": true
+   },
+   {
+    "usd": 10000.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.15,
+    "limit_exit_pct": 0.65,
+    "market_exit_pct": 0.8,
+    "rest_both_pct": 0.5,
+    "cost_usd_limit_exit": 65.0,
+    "assumed": true
+   }
+  ],
+  "base_round_trip_pct": 0.5,
+  "note": "עלות הלוך ושוב = עמלת כניסה + עמלת יציאה + החלקה לפי גודל הפקודה. פקודה שנחה במחיר (לימיט) משלמת עמלה בלבד; פקודה שלוקחת את השוק משלמת גם החלקה. ההחלקה כאן מונחת (אין הקלטה של ספר הפקודות): כל מספר שנשען עליה מסומן \"מונח\"."
+ },
+ "audit": {
+  "usd": 100.0,
+  "round_trip_pct": 0.55,
+  "rows": [
+   {
+    "module": "tfengine.py",
+    "name": "COST_RT",
+    "he": "הלוך ושוב במנוע טווחי הזמן",
+    "kind": "הלוך ושוב",
+    "fixed_pct": 0.6,
+    "measured_pct": 0.55,
+    "gap_pct": 0.05
+   },
+   {
+    "module": "scanner.py",
+    "name": "COST_RT",
+    "he": "הלוך ושוב בסורק",
+    "kind": "הלוך ושוב",
+    "fixed_pct": 0.6,
+    "measured_pct": 0.55,
+    "gap_pct": 0.05
+   },
+   {
+    "module": "steps.py",
+    "name": "COST_RT",
+    "he": "הלוך ושוב במדרגות",
+    "kind": "הלוך ושוב",
+    "fixed_pct": 0.6,
+    "measured_pct": 0.55,
+    "gap_pct": 0.05
+   },
+   {
+    "module": "board.py",
+    "name": "ROUND_TRIP",
+    "he": "הלוך ושוב בלוח",
+    "kind": "הלוך ושוב",
+    "fixed_pct": 0.5,
+    "measured_pct": 0.55,
+    "gap_pct": -0.05
+   },
+   {
+    "module": "consensus.py",
+    "name": "MOVE",
+    "he": "התזוזה שנחשבת \"צדק\" בקונצנזוס",
+    "kind": "הלוך ושוב",
+    "fixed_pct": 0.5,
+    "measured_pct": 0.55,
+    "gap_pct": -0.05
+   },
+   {
+    "module": "missed.py",
+    "name": "NEED",
+    "he": "הרווח המינימלי בדוח הפספוסים",
+    "kind": "הלוך ושוב",
+    "fixed_pct": 0.51,
+    "measured_pct": 0.55,
+    "gap_pct": -0.04
+   },
+   {
+    "module": "harness.py",
+    "name": "COST",
+    "he": "עלות לצד במבחן הרעיונות",
+    "kind": "צד אחד",
+    "fixed_pct": 0.3,
+    "measured_pct": 0.3,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "arena.py",
+    "name": "COST",
+    "he": "עלות לצד בזירה",
+    "kind": "צד אחד",
+    "fixed_pct": 0.3,
+    "measured_pct": 0.3,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "ruletest.py",
+    "name": "COST",
+    "he": "עלות לצד במבחן הכללים",
+    "kind": "צד אחד",
+    "fixed_pct": 0.3,
+    "measured_pct": 0.3,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "swings_live.py",
+    "name": "COST",
+    "he": "עלות לצד בתנודות",
+    "kind": "צד אחד",
+    "fixed_pct": 0.3,
+    "measured_pct": 0.3,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "tfsim.py",
+    "name": "FEE",
+    "he": "עמלה לצד בסימולציית הטווחים",
+    "kind": "צד אחד",
+    "fixed_pct": 0.25,
+    "measured_pct": 0.25,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "tfsim.py",
+    "name": "SLIP",
+    "he": "החלקה לצד בסימולציית הטווחים",
+    "kind": "צד אחד",
+    "fixed_pct": 0.05,
+    "measured_pct": 0.05,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "pathmodel.py",
+    "name": "FEE_DEF",
+    "he": "עמלה לצד במודל המסלול",
+    "kind": "צד אחד",
+    "fixed_pct": 0.25,
+    "measured_pct": 0.25,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "pathmodel.py",
+    "name": "SLIP",
+    "he": "החלקה לצד במודל המסלול",
+    "kind": "צד אחד",
+    "fixed_pct": 0.05,
+    "measured_pct": 0.05,
+    "gap_pct": 0.0
+   },
+   {
+    "module": "evaluate.py",
+    "name": "FEE",
+    "he": "עמלה לצד בהערכה",
+    "kind": "צד אחד",
+    "fixed_pct": 0.25,
+    "measured_pct": 0.25,
+    "gap_pct": 0.0
+   }
+  ],
+  "fixed_targets": [
+   {
+    "module": "livebot.py",
+    "what": "tp = entry * 1.05, sl = entry * .95, 7 ימים",
+    "he": "יעד, סטופ וזמן קבועים של מסלול התנודה"
+   },
+   {
+    "module": "harvest.py",
+    "what": "max(m * vol, 2 * fee + 0.3%)",
+    "he": "רצפת יעד הקציר"
+   },
+   {
+    "module": "missed.py",
+    "what": "כלל קבוע 0.5% / 0.6%",
+    "he": "הכלל הקבוע שמולו נמדדים הפספוסים"
+   },
+   {
+    "module": "fwdplan.py",
+    "what": "MOVES = -20 .. +20",
+    "he": "מדרגות התזוזה של התוכנית קדימה"
+   },
+   {
+    "module": "pathmodel.py",
+    "what": "PLANS",
+    "he": "שש תוכניות יעד/סטופ קבועות"
+   }
+  ],
+  "note": "הקבועים הישנים שייכים למחקרים שנרשמו מראש ולכן לא נערכו. כל חישוב חדש (ברוטו, נטו, בר-מימוש, חותמת, לקחים) לוקח את העלות מ-costs בלבד."
+ }
+}

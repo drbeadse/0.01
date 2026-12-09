@@ -351,6 +351,10 @@ class Store:
             con.commit()
         return n
 
+    def daily_closes_n(self):
+        try: return int(self.con().execute('SELECT COUNT(*) FROM ext_d1').fetchone()[0])
+        except Exception: return 0
+
     def daily_closes(self):
         rs = self.con().execute('SELECT day, c FROM ext_d1 ORDER BY day').fetchall()
         return (np.asarray([r[0] for r in rs], np.int64), np.asarray([r[1] for r in rs], np.float64))
@@ -483,6 +487,37 @@ def crosscheck(store, m_df, days=30):
                 note='דקה שקיימת רק בזיכרון של המנוע ושטוחה בלי נפח היא מילוי של חור, לא נר שהתקבל מהבורסה: היא לא נשמרת במאגר.')
 
 
+def basis(store, day0=None, day1=None):
+    """The other sources against the canonical minutes, reported and never required to be equal: Binance BTCUSDT (another quote
+    currency: a basis is expected) and CEX.IO's own best bid and ask (where the bot trades). Per source and per year: the minutes both
+    have, the quantiles of (their close / the store's close - 1), the share of minutes more than 0.5% apart; for CEX.IO also the
+    spread (ask / bid - 1). Minutes without a trade in the store are left out."""
+    sp = store.alt_span(); out = dict(ok=True, at=int(time.time()), sources={}, note='השוואה לדיווח בלבד: מחיר USDT ומחיר בבורסה אחרת אינם אמורים להיות שווים למחיר הקנוני. המחקר נעשה על הדקות הקנוניות, ואחוז שעבר נבדק שוב במחירי CEX.IO.')
+    if not sp: out.update(ok=False, why='אין במאגר מקור נוסף להשוואה (Binance או CEX.IO)'); return out
+    def q(x): return {k: round(float(np.percentile(x, v)) * 100, 4) for k, v in (('p1', 1), ('p25', 25), ('p50', 50), ('p75', 75), ('p99', 99))} if len(x) else None
+    a0 = min(v['day0'] for v in sp.values()) if day0 is None else int(day0); a1 = max(v['day1'] for v in sp.values()) + 1 if day1 is None else int(day1)
+    for y0 in range(1970 + int(np.datetime64(a0, 'D').astype('datetime64[Y]').astype(int)), 1970 + int(np.datetime64(a1 - 1, 'D').astype('datetime64[Y]').astype(int)) + 1):
+        d0 = max(a0, int(np.datetime64(f'{y0}-01-01', 'D').astype(int))); d1 = min(a1, int(np.datetime64(f'{y0 + 1}-01-01', 'D').astype(int)))
+        if d1 <= d0: continue
+        m = store.m1(d0, d1, check=False); tr = m['flag'] != 1 if 'flag' in m else np.ones(len(m['em']), bool); em = m['em'][tr]; c = m['c'][tr]
+        if not len(em): continue
+        alt = {k: store.alt(k, d0, d1) for k in sp}
+        for k, a in alt.items():
+            if k == 'cex_ask' or not len(a['em']): continue
+            if k == 'cex_bid':
+                b = alt.get('cex_ask') or {}; e2, i1, i2 = np.intersect1d(a['em'], b.get('em', np.empty(0, np.int64)), assume_unique=True, return_indices=True)
+                if not len(e2): continue
+                mid = (a['c'][i1] + b['c'][i2]) / 2.; spr = b['c'][i2] / a['c'][i1] - 1.; e3, j1, j2 = np.intersect1d(em, e2, assume_unique=True, return_indices=True); dif = mid[j2] / c[j1] - 1.
+                out['sources'].setdefault('cex', dict(he='CEX.IO BTC-USD: אמצע בין bid ל-ask', years={}))['years'][str(y0)] = dict(minutes=int(len(e3)), diff_pct=q(dif), far_share_pct=round(float((np.abs(dif) > .005).mean()) * 100, 3) if len(dif) else None, spread_pct=q(spr))
+            else:
+                e3, j1, j2 = np.intersect1d(em, a['em'], assume_unique=True, return_indices=True)
+                if not len(e3): continue
+                dif = a['c'][j2] / c[j1] - 1.
+                out['sources'].setdefault(k, dict(he='Binance BTCUSDT' if k == 'binance' else k, years={}))['years'][str(y0)] = dict(minutes=int(len(e3)), diff_pct=q(dif), far_share_pct=round(float((np.abs(dif) > .005).mean()) * 100, 3))
+    for v in out['sources'].values(): v['minutes'] = sum(y['minutes'] for y in v['years'].values())
+    return out
+
+
 def local_files(home):
     """the minute files the bot already keeps: [(path, source name, flag)] in the order they are read (the live recording last)"""
     out = [(p, 'bitstamp_file', None) for p in sorted(glob.glob(os.path.join(home, 'data', 'historical', '*.csv.gz')) + glob.glob(os.path.join(home, 'data', 'historical', '*.csv')))]
@@ -495,14 +530,23 @@ def local_files(home):
 def path_of(home, rel=None): return os.path.join(home, *(rel or 'data/hist/btc.sqlite').replace('\\', '/').split('/'))
 
 
-def build(home, full=True, log=print, rel=None, files=None):
-    """from the bot's own files to a derived, verified store. Returns the summary that is also written to state/hist28.json."""
-    S = Store(path_of(home, rel)); ing = []
+def build(home, full=True, log=print, rel=None, files=None, changed_only=False):
+    """from the bot's own files to a derived store. changed_only (the engine's hourly update): a file whose size and time are those of
+    its last reading is not read again. Returns (what was read and derived, the store)."""
+    S = Store(path_of(home, rel)); ing = []; seen = dict(S.meta('seen_files') or {}) if changed_only else {}; now_seen = {}
     for p, src, flag in (files if files is not None else local_files(home)):
-        try: r = S.ingest_csv(p, src, flag=flag); ing.append(r); log(f'נקלט {os.path.basename(p)}: {r["added"]:,} דקות חדשות, {r["replaced"]:,} הוחלפו, {r["skipped"]:,} נדחו')
+        try: sig = [os.path.getsize(p), int(os.path.getmtime(p))]
+        except OSError: continue
+        key = os.path.relpath(p, home).replace(os.sep, '/')
+        if changed_only and seen.get(key) == sig: now_seen[key] = sig; continue
+        try: r = S.ingest_csv(p, src, flag=flag); ing.append(r); now_seen[key] = sig; log(f'נקלט {os.path.basename(p)}: {r["added"]:,} דקות חדשות, {r["replaced"]:,} הוחלפו, {r["skipped"]:,} נדחו')
         except Exception as e: ing.append(dict(file=os.path.basename(p), error=f'{type(e).__name__}: {e}'[:200])); log(f'לא נקלט {os.path.basename(p)}: {type(e).__name__}: {e}')
+    try:
+        with _WLOCK:
+            c = S.con(); S._set(c, 'seen_files', now_seen); c.commit()
+    except Exception as e: log(f'רשימת הקבצים שנקראו לא נשמרה: {type(e).__name__}: {e}')
     cm = os.path.join(home, 'frozen', 'cm_btc.csv')
-    if os.path.exists(cm) and S.span()['days']:
+    if os.path.exists(cm) and S.span()['days'] and (full or not S.daily_closes_n()):
         try: S.ingest_daily_closes(cm)
         except Exception as e: log(f'סגירות יומיות לא נקלטו: {type(e).__name__}: {e}')
     d = S.derive(full=full, progress=lambda p: log(f'  נגזר עד יום {p["day"]} מתוך {p["of"]} ({p["rows"]:,} נרות)') if full else None); return dict(ingest=ing, derive=d), S
@@ -517,7 +561,7 @@ def stamp(home, summary):
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description='the full history of one-minute candles and the 28 time frames derived from them')
-    ap.add_argument('cmd', choices=('build', 'update', 'verify', 'stats', 'export', 'fetch')); ap.add_argument('--home', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument('cmd', choices=('build', 'update', 'verify', 'stats', 'export', 'fetch', 'basis')); ap.add_argument('--home', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--parquet', action='store_true'); ap.add_argument('--dest', default=None); ap.add_argument('--sample', type=int, default=None); ap.add_argument('--csv', action='append', default=[]); ap.add_argument('--source', default='import')
     ap.add_argument('--start', default=None); ap.add_argument('--binance', action='store_true'); ap.add_argument('--cex', action='store_true')
     a = ap.parse_args(argv); home = os.path.abspath(a.home); log = lambda *x: print(*x, flush=True)
@@ -530,9 +574,10 @@ def main(argv=None):
     if a.cmd in ('build', 'update'):
         files = [(p, a.source, None) for p in a.csv] or None; s, S = build(home, full=a.cmd == 'build', log=log, files=files)
         v = S.verify(sample_blocks=None if a.cmd == 'build' else 2); stamp(home, dict(v, frames=v.get('frames'))); log(json.dumps(dict(derive=s['derive'], ok=v['ok'], minutes=v.get('minutes'), missing=v.get('missing_minutes'), problems=v.get('problems')), ensure_ascii=False)); return 0 if v['ok'] else 1
-    S = Store(path_of(home), ro=a.cmd == 'stats')
+    S = Store(path_of(home), ro=a.cmd in ('stats', 'basis'))
     if a.cmd == 'verify': v = S.verify(sample_blocks=a.sample); stamp(home, v); log(json.dumps(v, ensure_ascii=False, indent=1)); return 0 if v['ok'] else 1
     if a.cmd == 'stats': log(json.dumps(S.stats(), ensure_ascii=False, indent=1)); return 0
+    if a.cmd == 'basis': log(json.dumps(basis(S), ensure_ascii=False, indent=1)); return 0
     r = S.export(a.dest or os.path.join(home, 'data', 'hist', 'export'), parquet=a.parquet, progress=lambda i: log(f'{i["frame"]:>4}: {i["rows"]:,} שורות, {i["bytes"] / 1e6:.1f}MB')); log(r.get('parquet_note') or ''); return 0
 
 

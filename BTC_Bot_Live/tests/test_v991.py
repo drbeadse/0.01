@@ -202,7 +202,7 @@ if node:
 # ---- 12. requirements, glossary, documents
 ids = [r_[0] for r_ in RQ.R]; check('requirements: rows 101 to 112, no duplicates', all(f'ח{i}' in ids for i in range(101, 113)) and len(ids) == len(set(ids)), len(ids))
 G = json.load(open(os.path.join(app, 'glossary.json'), encoding='utf-8')); terms = {a_ for x in G['entries'] for a_ in [x['term']] + x.get('aliases', [])}
-check('glossary 9.9.1: the new words are explained', G['version'] == '9.9.1' and all(t in terms for t in ('שני ספרים', 'קו הסל', 'דקות מחוץ לרשת', 'מפת חיסולים משוערת', 'תקציב סקרנות', 'R62', 'R63', 'מתי המצב מתחלף', 'תוכנית עלות', 'עלות אמיתית לכל מילוי')), len(G['entries']))
+check('glossary 9.9.1: the new words are explained', G['version'] in ('9.9.1', '9.9.24') and all(t in terms for t in ('שני ספרים', 'קו הסל', 'דקות מחוץ לרשת', 'מפת חיסולים משוערת', 'תקציב סקרנות', 'R62', 'R63', 'מתי המצב מתחלף', 'תוכנית עלות', 'עלות אמיתית לכל מילוי')), len(G['entries']))
 rd = open(os.path.join(home0, 'README.txt'), encoding='utf-8').read(); ch = open(os.path.join(home0, 'CHECKLIST.txt'), encoding='utf-8').read(); cg = open(os.path.join(home0, 'CHANGELOG.txt'), encoding='utf-8').read()
 check('documents: README, CHANGELOG, CHECKLIST and KNOWN_LIMITS describe 9.9.1, what passed and failed, and nothing changes money', 'גרסה 9.9.1' in rd and 'R62' in rd and 'R63' in rd and 'אין שינוי במסחר בכסף' in rd
       and '9.9.1.11' in ch and cg.find('9.9.1 ') < cg.find('9.9  ') and 'R62' in open(os.path.join(home0, 'KNOWN_LIMITS.txt'), encoding='utf-8').read())

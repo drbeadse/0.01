@@ -50,6 +50,7 @@ def make(ev):
     e5 = (0. if ev.get('cost_assumed', True) else 5.) + (5. if ev.get('store_ok') else 0.)
     if ev.get('cost_assumed', True): why.append('ההחלקה מונחת (אין הקלטה של ספר הפקודות)')
     if not ev.get('store_ok'): why.append('מאגר ההיסטוריה לא אומת או לא מעודכן')
+    if ev.get('venue') and 'לא נבד' in str(ev.get('venue')): why.append(str(ev['venue'])[:90])
     score = int(round(e1 + e2 + e3 + e4 + e5)); g = grade_of(score); against = list(ev.get('lessons_against') or [])
     if against: why.append(f'{len(against)} לקחים פעילים נגד')
     edge = mean
@@ -70,7 +71,7 @@ def evidence(summ, tf, usd=100., kind='open', store_ok=False, lessons_against=No
     if not f.get('ok') or not cands: return dict(tf=tf, usd=float(u), store_ok=store_ok, cost_assumed=True, lessons_against=lessons_against, basis=basis or 'אין מדידה לטווח הזה')
     alive = [c for c in cands if c[1].get('realizable') is not None]; k, x = max(alive, key=lambda c: (c[1].get('hold') or {}).get('t') or 0) if alive else next((c for c in cands if c[0] == kind), cands[0])
     h = x.get('hold') or {}; rb = f.get('robust') or {}
-    return dict(tf=tf, usd=float(u), verdict=x.get('verdict'), realizable=x.get('realizable'), p=x.get('p'), hit_pct=x.get('hit_pct'), mean_net=h.get('mean_net'), t=h.get('t'), t_req=(summ or {}).get('bar'), n=h.get('n'), n_eff=h.get('n_eff') if h.get('n_eff') is not None else h.get('n'),
+    return dict(tf=tf, usd=float(u), verdict=x.get('verdict'), realizable=x.get('realizable'), p=x.get('p'), hit_pct=x.get('hit_pct'), mean_net=x.get('edge_min', h.get('mean_net')), venue=(x.get('venue_note') or None), t=h.get('t'), t_req=(summ or {}).get('bar'), n=h.get('n'), n_eff=h.get('n_eff') if h.get('n_eff') is not None else h.get('n'),
                 robust=dict(passed=rb.get('passed'), of=rb.get('of'), worst_net=rb.get('worst_net')) if rb else None, cost_assumed=bool(x.get('assumed', (f.get('net') or {}).get('assumed', True))), cost_pct=x.get('cost_pct') or (f.get('net') or {}).get('cost_pct'),
                 store_ok=store_ok, lessons_against=lessons_against, basis=basis or f"מדידת {f.get('he') or tf}, {'חלונות מתגלגלים' if k == 'rolling' else 'כניסה בפתיחה' if k == 'open' else 'כניסה בנסיגה'}")
 

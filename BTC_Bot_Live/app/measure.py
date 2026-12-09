@@ -28,7 +28,7 @@ from numba import njit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tf28 as TF, candlex as CX, costs as CO
 
-P0 = dict(vault_days=365, hold_days=365, hold_min=40, min_n=30, vol_k=20, sizes=(10., 100., 1000., 10000.), ref_usd=100.)
+P0 = dict(vault_days=365, hold_days=365, hold_min=40, min_n=30, vol_k=20, sizes=(10., 100., 1000., 10000.), ref_usd=100., venue=True, venue_cover=.9)
 QP = (1, 2.5, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 92.5, 95, 97.5, 99, 99.5)      # the candidates: quantiles of open -> high in the fit period
 QD = (10, 20, 30, 40, 50, 60, 70, 80, 90)                                                                           # and of open -> low, for the pull-back entry
 QS = (1, 5, 10, 25, 50, 75, 90, 95, 99)
@@ -305,7 +305,64 @@ def sweep(A, fe, he, C, usd, p, lv=None, M=None, cst=None, cen=None):
 
 
 # ---------------------------------------------------------------- one frame, all frames
-def frame_report(store, name, C, M=None, last_min=None, P=None, bar=None, rec_dir=None):
+def venue_load(store, t_from, t_to):
+    """the venue's own recorded minutes (CEX.IO best bid and best ask, kept apart from the Bitstamp prices) in [t_from, t_to), on the
+    minutes both sides have. None when the store holds none."""
+    try:
+        d0, d1 = int(t_from) // 1440, int(t_to) // 1440 + 1; bid = store.alt('cex_bid', d0, d1); ask = store.alt('cex_ask', d0, d1)
+        if not len(bid['em']) or not len(ask['em']): return None
+        em, ib, ia = np.intersect1d(bid['em'], ask['em'], assume_unique=True, return_indices=True); k = (em >= t_from) & (em < t_to); em, ib, ia = em[k], ib[k], ia[k]
+        if len(em) < 100: return None
+        return dict(em=em, bo=bid['o'][ib], bh=bid['h'][ib], bc=bid['c'][ib], ao=ask['o'][ia], al=ask['l'][ia], t_from=int(t_from), t_to=int(t_to))
+    except Exception: return None
+
+
+def venue_check(V, name, kind, p, d, usd, C, t_from, t_to, P=None):
+    """The same mechanical pair of orders on the venue the bot trades on. Only candles of the HOLD period (after the percent was chosen,
+    before the vault). 'open': bought at the ASK at the candle's open, sold by a limit p above it when the BID reaches it, else at the
+    BID at the candle's close. 'pull': a resting buy d under the ask at the open, filled in the first minute the ask trades there;
+    the target counts only from a LATER minute. The spread is in the prices, so only the fees are charged, plus what the cost
+    function's slippage has beyond half the measured spread. A candle counts only when its first minute is recorded and at least
+    venue_cover of its minutes are. p, d: fractions."""
+    P = dict(P0, **(P or {}))
+    if V is None: return dict(ok=False, why='אין במאגר דקות bid/ask של CEX.IO לתקופת המבחן')
+    em = V['em']; k = (em >= t_from) & (em < t_to)
+    if int(k.sum()) < 10: return dict(ok=False, why='אין דקות bid/ask של CEX.IO בתקופת המבחן של הטווח הזה')
+    em = em[k]; bo, bh, bc, ao, al = (V[x][k] for x in ('bo', 'bh', 'bc', 'ao', 'al')); cid = TF.cid(em, name); st = np.r_[0, np.flatnonzero(cid[1:] != cid[:-1]) + 1]; en = np.r_[st[1:], len(em)]; t0b, t1b = TF.bounds(name, cid[st])
+    sp = float(np.median(ao / bo - 1.)); extra = max(0., C.slippage(usd) - max(0., sp) / 2.); nets = []; hits = 0; fills = 0
+    for a, b, t0_, t1_ in zip(st.tolist(), en.tolist(), np.asarray(t0b).tolist(), np.asarray(t1b).tolist()):
+        if em[a] != t0_ or t1_ > t_to or (b - a) < P['venue_cover'] * (t1_ - t0_): continue
+        if kind == 'pull':
+            e = ao[a] * (1. - d); f = np.flatnonzero(al[a:b] <= e)
+            if not len(f): nets.append(0.); continue
+            i = a + int(f[0]); fills += 1; hit = (b > i + 1) and float(bh[i + 1:b].max()) >= e * (1. + p); c_in = C.fee_in
+        else:
+            e = ao[a]; fills += 1; hit = float(bh[a:b].max()) >= e * (1. + p); c_in = C.fee_in + extra
+        if hit: hits += 1; nets.append(p - c_in - C.fee_out)
+        else: nets.append(float(bc[b - 1]) / e - 1. - c_in - C.fee_out - extra)
+    x = np.asarray(nets, float); n = len(x)
+    if n < 2: return dict(ok=False, why='פחות משני נרות שלמים של CEX.IO בתקופת המבחן', n=n)
+    m = float(x.mean()); se = float(x.std(ddof=1) / math.sqrt(n)); t = m / se if se > 0 else (float('inf') if m > 0 else float('-inf') if m < 0 else 0.)
+    return dict(ok=True, n=n, fills=fills, hit_pct=_r(hits / max(1, fills) * 100, 2), mean_net=_pct(m), se=_pct(se), t=_r(max(-999., min(999., t)), 2), spread_p50_pct=_pct(sp), extra_slip_pct=_pct(extra), enough=bool(n >= P['hold_min']),
+                frm=CX._iso(int(t_from)), to=CX._iso(int(t_to)), source='CEX.IO: דקות bid ו-ask שהוקלטו', note='קנייה ב-ask, מכירה ב-bid; המרווח בתוך המחירים, ולכן רק העמלות נגבות')
+
+
+def venue_apply(x, v):
+    """The lower of the two decides. A proposal that passed on the long history keeps its percent only when, on the venue's own prices
+    in the hold period, it has enough candles and a positive mean. With enough candles and a mean that is not positive the percent is
+    withdrawn (the proposal goes back to 'interesting': paper only). Too few candles: said, and the percent stays as it was judged."""
+    x['venue'] = v
+    if not v.get('ok') or not v.get('enough'):
+        x['venue_note'] = 'לא נבדק מול מחירי CEX.IO: ' + (v.get('why') or f"רק {v.get('n')} נרות שלמים בתקופת המבחן"); return x
+    h = x.get('hold') or {}; x['edge_min'] = min(v['mean_net'], h.get('mean_net') if h.get('mean_net') is not None else v['mean_net'])
+    if v['mean_net'] <= 0:
+        x['realizable_before_venue'] = x.get('realizable'); x['realizable'] = None; x['verdict'] = 'מעניין'
+        x['why'] = f"אין אחוז בר-מימוש: עבר על ההיסטוריה הארוכה, אבל במחירי ה-bid וה-ask של CEX.IO הממוצע נטו בתקופת המבחן {v['mean_net']}% ({v['n']} נרות)"
+    else: x['venue_note'] = f"נבדק גם במחירי CEX.IO: ממוצע נטו {v['mean_net']}% ב-{v['n']} נרות; היתרון שנרשם הוא הנמוך מהשניים ({x['edge_min']}%)"
+    return x
+
+
+def frame_report(store, name, C, M=None, last_min=None, P=None, bar=None, rec_dir=None, V=None):
     """everything about one frame, before the vault. M: the minutes (em, o, h, l, c) when the caller holds them (the pull-back entry,
     the time to a hit and the late entry need them); without them those parts are left out and said to be."""
     P = dict(P0, **(P or {})); name = TF.name_of(name); last_min = store.last_min() if last_min is None else int(last_min); bar = bar or t_required(28 * 2 * len(P['sizes']))
@@ -333,6 +390,15 @@ def frame_report(store, name, C, M=None, last_min=None, P=None, bar=None, rec_di
             e, tt, lo = _hit_scan(cst[fe:he], cen[fe:he], M['o'], M['h'], M['l'], float(p), 0); hit = tt >= 0
             if hit.any(): ref['minutes_to_hit_p50'] = int(np.median(tt[hit])); ref['minutes_to_hit_p90'] = int(np.percentile(tt[hit], 90)); ref['bear_exact_p50'] = _pct(np.median(lo[hit] / e[hit] - 1.)); ref['bear_exact_p90'] = _pct(np.percentile(lo[hit] / e[hit] - 1., 10))
     if TF.LEN_MIN[name] >= 10080: out['rolling'] = rolling_report(store, name, C, last_min, P, bar)
+    if P.get('venue') and he > fe:                           # 9.9.24: the proposals that passed are run again on the venue's own bid and ask
+        t_h0 = int(np.asarray(R['t0'])[A['keep']][fe]); t_v = int(last_min) + 1 - int(P['vault_days']) * 1440; Vx = V
+        for kind in ('open', 'pull'):
+            for u_, x in out['real'][kind].items():
+                if isinstance(x, dict) and x.get('realizable') is not None:
+                    if Vx is None: Vx = venue_load(store, t_h0, t_v)
+                    venue_apply(x, venue_check(Vx, name, kind, x['p'] / 100., (x.get('d') or 0.) / 100., float(u_), C, t_h0, t_v, P))
+        for u_, x in ((out.get('rolling') or {}).get('real') or {}).items():
+            if isinstance(x, dict) and x.get('realizable') is not None: x['venue_note'] = 'חלונות מתגלגלים לא נבדקים מול מחירי CEX.IO (ההקלטה קצרה מהחלונות)'
     best = [x for k in ('open', 'pull') for x in out['real'][k].values() if isinstance(x, dict)]
     out['alive'] = sum(1 for x in best if x['verdict'] == 'חי'); out['realizable'] = any(x.get('realizable') is not None for x in best) or any(x.get('realizable') is not None for x in (out.get('rolling') or {}).get('real', {}).values()); return out
 
@@ -361,9 +427,10 @@ def run(store, C=None, out_dir=None, frames=None, P=None, log=None, with_minutes
         m = store.m1(None, (last + 1 - P['vault_days'] * 1440) // 1440 + 1, check=False); cut = int(np.searchsorted(m['em'], last + 1 - P['vault_days'] * 1440)); M = {k: np.ascontiguousarray(m[k][:cut]) for k in ('em', 'o', 'h', 'l', 'c')}; del m
     summ = dict(ok=True, at=int(time.time()), last_min=int(last), vault_from=CX._iso(last + 1 - P['vault_days'] * 1440), cells=n_cells, bar=bar, costs=C.view(), frames={}, rules=dict(P, sizes=list(P['sizes'])),
                 order=['1. ברוטו: מה שהשוק עשה', '2. נטו: אחרי עמלה והחלקה לפי גודל הפקודה', '3. בר-מימוש: מה שזוג פקודות מכני בלי ידיעת העתיד היה לוקח'])
+    VV = venue_load(store, 0, last + 1 - int(P['vault_days']) * 1440) if P.get('venue') else None; summ['venue'] = dict(on=bool(P.get('venue')), minutes=0 if VV is None else int(len(VV['em'])), rule='אחוז שעבר על ההיסטוריה הארוכה נבדק שוב במחירי ה-bid וה-ask של CEX.IO בתקופת המבחן; הנמוך מהשניים קובע')
     for name in names:
         try:
-            r = frame_report(store, name, C, M, last, P, bar)
+            r = frame_report(store, name, C, M, last, P, bar, V=VV)
             if out_dir: os.makedirs(out_dir, exist_ok=True); atomicio.write_json(os.path.join(out_dir, f'{TF.SAFE[name]}.json'), r, fsync=False)
             summ['frames'][name] = brief(r); log(f'measure {name}: {r.get("candles", 0):,} נרות, בר-מימוש: {"כן" if r.get("realizable") else "אין"}')
         except Exception as e: summ['frames'][name] = dict(ok=False, he=TF.HE[name], error=f'{type(e).__name__}: {e}'[:200])

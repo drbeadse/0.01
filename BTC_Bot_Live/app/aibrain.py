@@ -75,6 +75,17 @@ TOOLS = [
          input_schema=dict(type='object', properties={})),
     dict(name='experience', description='מאגר הניסיון של הבוט: כמה שורות מכל סוג, ועד 10 האחרונות מסוג אחד (forecast, plan_outcome, real_order, ai_decision, local_decision, lesson_retired).',
          input_schema=dict(type='object', properties=dict(kind=dict(type='string')))),
+    # 9.9.24: the full history, the measured percents, the gap audit, the error loop and the inside of a candle. Read only.
+    dict(name='history_full', description='המאגר המלא (9.9.24): כמה נרות דקה נשמרו, עד מתי, כמה נרות יש בכל אחד מ-28 הטווחים, ותוצאת הבדיקה האחרונה של המאגר. קורא בלבד.',
+         input_schema=dict(type='object', properties={})),
+    dict(name='measured', description='האחוז הנמדד (9.9.24), בסדר מחייב: 1. ברוטו (מה שהשוק עשה), 2. נטו אחרי עמלה והחלקה לפי גודל הפקודה, 3. בר-מימוש (מה שזוג פקודות מכני בלי ידיעת העתיד היה לוקח). בלי tf: כל 28 הטווחים. עם tf (למשל h4, d1, w1) ו-usd: ההצעות של הטווח לגודל הזה. "אין אחוז בר-מימוש" היא תשובה חוקית. קורא בלבד.',
+         input_schema=dict(type='object', properties=dict(tf=dict(type='string'), usd=dict(type='number')))),
+    dict(name='gap', description='פער הזדמנות מול ביצוע (9.9.24): כל עלייה מעל עלות סבב בתקופה והיכן אבדה (אין אות, נחסמה בשער, הוקטנה, לא התמלאה, יציאה מוקדמת או מאוחרת, נתפסה), ופנקס השערים: לכל שער כמה החמיץ וכמה חסך. קורא בלבד.',
+         input_schema=dict(type='object', properties={})),
+    dict(name='lessons', description='מעגל הטעויות (9.9.24): הלקחים, המצב של כל אחד (הוצע, בצל, מוכן, בתוקף), הראיות, מה בתוקף עכשיו בתוכנית של החשבון, וכמה פעמים חזרה טעות שכבר יש לה לקח. קידום לקח הוא רק בלחיצה של המשתמש. קורא בלבד.',
+         input_schema=dict(type='object', properties={})),
+    dict(name='candle_inside', description='מה נר עשה בפנים (9.9.24), מנרות הדקה: איזה קצה נקבע ראשון (שיא או שפל), הרגליים האמיתיות, ופירוק אב -> בן -> נכד. tf: אחד מ-28 הטווחים (m5, h1, h3, d1, w1, mo1, y1...), t: רגע (תאריך ושעה UTC; ברירת מחדל הנר האחרון שנסגר), depth 1-4, mode: tree או compare (אותו רגע בכל 28 הטווחים). קורא בלבד.',
+         input_schema=dict(type='object', properties=dict(tf=dict(type='string'), t=dict(type='string'), depth=dict(type='number'), mode=dict(type='string')))),
 ]
 EXPERTS = {'trend': 'אתה מומחה מגמה. ', 'meanrev': 'אתה מומחה חזרה לממוצע. ', 'vol': 'אתה מומחה תנודתיות וטווחים. ', 'risk': 'אתה מומחה סיכון ושמירת הון. '}
 EXPERT_TAIL = 'קיבלת את מצב החשבון והשוק כ-JSON. כתוב חוות דעת קצרה בעברית (עד 80 מילים) מנקודת המבט שלך בלבד: מה אתה רואה, כמה ביטקוין היית מחזיק (0 עד 1), ומה עלול להפריך אותך. בלי להמציא מספרים.'
@@ -259,7 +270,7 @@ class AIBrain:
         return dict(asof=time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(self.clock())), market=ctx.get('market'), plan=ctx.get('plan'), forecasts=ctx.get('forecasts'),
                     research=ctx.get('research'), families=ctx.get('families'), account=ctx.get('account'), harvest=ctx.get('harvest'), engine9=ctx.get('engine9'),
                     rulebook=ctx.get('rulebook'), events=ctx.get('events'), registry=ctx.get('registry'), future=ctx.get('future'), errors=ctx.get('errors'), portfolio=ctx.get('portfolio'), steps=ctx.get('steps'), factory=ctx.get('factory'), playbook=ctx.get('playbook'), ranges=ctx.get('ranges'), stress=ctx.get('stress'), learning=ctx.get('learning'),
-                    horizons=ctx.get('horizons'), dvol_bands=ctx.get('dvol_bands'), ranking=ctx.get('ranking'), user_notes=[dict(t=n['t'], text=n['text']) for n in notes],
+                    horizons=ctx.get('horizons'), dvol_bands=ctx.get('dvol_bands'), ranking=ctx.get('ranking'), x28=ctx.get('x28'), user_notes=[dict(t=n['t'], text=n['text']) for n in notes],
                     my_record=self.record(), my_calibration=self.calibration(), my_paper=self.perf(), my_last_decisions=last, my_lessons=[l['text'] for l in self.st['lessons'][-20:]],
                     my_consistency=self.consistency(), my_plans=self.plans_view(brief=True), my_conditionals=dict(active=self.st['conds'], stats=self.st['cond_stats']),
                     constraints=dict(exposure='0..1 spot, no leverage', short='0..0.5 paper until margin works', fee_per_side_pct=.25, min_order_usd=12.5,
