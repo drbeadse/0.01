@@ -75,7 +75,12 @@ DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minut
                        # 9.9.5: a second copy of the bot on the same exchange account (another folder or PC with the same keys)
                        twin_guard=True,           # an unknown order with the bot's prefix sent after this copy started is left alone, and this copy stops
                        twin_slack_s=120,          # ... counted only when sent more than this many seconds after this copy started (clock differences)
-                       div_rebase=True),          # the gap to the paper twin leaves out the twin's jump when the on-chain data changed on purpose  # a cancel the local rate budget did not send is not counted as a failed cancel
+                       div_rebase=True,           # the gap to the paper twin leaves out the twin's jump when the on-chain data changed on purpose
+                       # 9.9.24: the gate ledger, the error loop and the confidence stamp. Each one off = 9.9.23
+                       gate_codes=True,           # every skip, pause and size cut is also written with its gate code to blocks/YYYY-MM.jsonl (a record: it changes no order)
+                       lessons_gate=True,         # plan['lessons'] (lessons.py): an entry block or a smaller size for new buys, never more and never a sale; empty until a lesson is in force
+                       stamp_orders=True,         # plan['stamp'] (stamp.py): the confidence stamp is kept with each order's record (a record: it changes no order)
+                       meas_paper=True),          # measured targets (measure.py) run beside the fixed ones on paper; real money takes them only after a lesson the user promoted
            # 9.9.3: strategy-rule hooks, all off; values are decided by the pre-registered tests (PREREG_rules_v993.md)
            rules=dict(bid_no_buy_core0=False,     # A1: no new range buy on a day whose confirmed V7 core target is 0
                       bid_cap_share=0.,           # A2: the range buy is at most this share of the account value (0 = off)
@@ -91,7 +96,7 @@ WARN_HE = dict(balance='היתרה בבורסה לא תואמת לספרי הב�
 WARN_RISK = dict(balance='הבוט ממשיך לסחור לפי ספרים שאולי לא נכונים: הוא עלול לקנות או למכור כמות שגויה.', unknown='הפקודות האלה נשארות בבורסה ויכולות להתמלא; הבוט לא מנהל אותן.',
                  twin='אם באמת רץ עותק שני, שניהם סוחרים על אותו כסף ועלולים לשלוח פקודות כפולות.', expect='הבוט ממשיך לפתוח כניסות חדשות למרות שהמציאות גרועה ממה שהמודל ציפה.')
 OVERRIDES = dict(pause_api='הבורסה לא עונה', pause_feed='אין מחיר חי', pause_plan='התוכנית מהמנוע ישנה', pause_dq='איכות הנתונים', pause_price='מחיר CEX.IO רחוק מ-Bitstamp', pause_daycap='תקרת הפקודות היומית',
-                 risk='רשות הסיכון חוסמת כניסות', dq_entry='שעון המחשב לא מדויק', sync='מצב הפקודות בבורסה לא אושר', hv_stop='תקרת ההפסד של קציר הטווח')
+                 risk='רשות הסיכון חוסמת כניסות', dq_entry='שעון המחשב לא מדויק', sync='מצב הפקודות בבורסה לא אושר', hv_stop='תקרת ההפסד של קציר הטווח', lessons='לקח ממעגל הטעויות חוסם כניסות')
 SLEEVE_HE = {'core': 'ליבה', 'bid': 'קניית טווח', 'swing': 'תנודה קצרה', 'test': 'בדיקה', 'liq': 'מכירת חירום', 'manual': 'ידני', 'lab': 'כלל מהמעבדה', 'harvest': 'קציר טווח', 'stale': 'פקודה ישנה של הבוט'}
 HV_CONFIRM = 'אני מאשר קציר טווח בכסף אמיתי'
 EXP_CONFIRM = 'אני מאשר ניסוי בכסף קטן'                                  # 9.9: the small-money experiment (factory.py), its own phrase
@@ -536,9 +541,33 @@ class LiveBot:
         try: return str((self.plan or {}).get('cycle_id') or '')
         except Exception: return ''
 
-    def _event(self, kind, text, push=False):
+    def _event(self, kind, text, push=False, code=None, ctx=None):
         e = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text); self.st['events'].append(e); self.log('live', kind, text)
         if push: self.notify(f'כסף אמיתי: {text}' if self.st.get('mode') == 'live' else f'הצללה: {text}')
+        if code: self._block(code, text, **(ctx or {}))          # 9.9.24: the gate code goes to the block ledger only; the event keeps exactly t, kind, text
+
+    def _block(self, code, text='', sleeve='*', side='*', want_usd=None, got_usd=0., parts=None, every=3600.):
+        """9.9.24 (safety.gate_codes): one line in <account folder>/blocks/YYYY-MM.jsonl for a gate that stopped or cut an order: the gate's code
+        (gapaudit.GATES), the sleeve, the side, the dollars wanted and the dollars that went, the price and the engine's decision cycle.
+        Written when the same (code, sleeve) was not seen in the last 5 minutes, and once every `every` seconds while it goes on (hb, with
+        the count since the last line). A record only: nothing here can change, delay or fail an order."""
+        try:
+            if not self.safe('gate_codes', True): return
+            now = float(self.clock()); B = self.__dict__.setdefault('_blk', {}); k = (str(code), str(sleeve)); b = B.get(k)
+            if b is not None and now - b['last'] <= 300:
+                b['last'] = now; b['n'] += 1
+                if now - b['wrote'] < float(every): return
+                hb = True
+            else: b = B[k] = dict(first=now, last=now, n=1, wrote=0.); hb = False
+            q = self.last_quote or {}
+            r = dict(t=round(now, 1), ts=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now)), acct=self.name, mode=self.st.get('mode'), cycle=self._cycle(), sleeve=str(sleeve), side=str(side), code=str(code),
+                     want_usd=None if want_usd is None else round(float(want_usd), 2), got_usd=None if got_usd is None else round(float(got_usd), 2), px=q.get('mid'), text=str(text)[:240])
+            if parts: r['parts'] = [str(x) for x in parts]
+            if hb: r.update(hb=True, n=b['n'], since=round(b['first'], 1)); b['n'] = 0
+            b['wrote'] = now
+            d = f'{self.dir}/blocks'; os.makedirs(d, exist_ok=True)
+            with open(f"{d}/{time.strftime('%Y-%m', time.gmtime(now))}.jsonl", 'a', encoding='utf-8') as f_: f_.write(json.dumps(r, ensure_ascii=False, default=str) + '\n')
+        except Exception: pass
 
     # ---------- venues
     def _public(self):
@@ -752,6 +781,9 @@ class LiveBot:
         if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): out.append(dict(type='entry', key='sync', text=OVERRIDES['sync'], cancel='override', stops=not self._ov('sync'), overridden=self._ov('sync')))
         sb = (self.st.get('harvest') or {}).get('stop_buys')
         if sb: out.append(dict(type='entry', key='hv_stop', text='קציר טווח: ' + str(sb), cancel='override', stops=True))
+        try: lb_ = [b for b in ((self._lessons(raw=True) or {}).get('blocks') or []) if isinstance(b, dict)]       # 9.9.24: lessons in force that block new buys
+        except Exception: lb_ = []
+        if lb_: out.append(dict(type='entry', key='lessons', text='מעגל הטעויות: ' + ' · '.join(f"{b.get('id')} ({SLEEVE_HE.get(b.get('sleeve'), 'כל המסלולים')}): {b.get('why')}" for b in lb_[:5]), cancel='override', stops=not self._ov('lessons'), overridden=self._ov('lessons')))
         for k, w in (self.st.get('warnings') or {}).items(): out.append(dict(type='warning', key=k, text=w.get('reason'), risk=WARN_RISK.get(k), cancel='dismiss', stops=False))
         return out
 
@@ -1335,11 +1367,12 @@ class LiveBot:
             return MC.near(pd.Timestamp(self.clock(), unit='s', tz='UTC'), self.home, before_h=float(g.get('before_min', 30)) / 60, after_h=float(g.get('after_min', 30)) / 60)
         except Exception: return None
 
-    def blocked(self, entry=False):
+    def blocked(self, entry=False, sleeve=None):
         hs = [h['kind'] for h in self.st['halts']]
         if any(k in HALT_BLOCK for k in hs) or any(not self._ov('pause_' + k) for k in self.st['pauses']): return True      # 9.9.15: a pause the user overrode does not block
         return entry and (any(k in HALT_ENTRY for k in hs) or (self._risk_block_why() is not None and not self._ov('risk')) or (bool(self.st.get('dq_entry')) and not self._ov('dq_entry'))
-                          or (not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync')))
+                          or (not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'))
+                          or (sleeve is not None and self._lesson_block(sleeve) is not None))       # 9.9.24: a lesson in force (entries of that sleeve only)
 
     # ---------- 9.9.3 batch C5: the plan's risk, allocation and market-state fields. A missing or broken field changes nothing.
     def _plan_part(self, key, flag):
@@ -1365,30 +1398,75 @@ class LiveBot:
             return min(1., max(0., v)) if v == v else 1.
         except Exception: return 1.
 
-    def _entry_why(self):
+    # ---------- 9.9.24: the error loop's lessons (lessons.py). The engine sends only lessons that are in force; a missing or broken field changes nothing.
+    def _lessons(self, raw=False):
+        """plan['lessons'] when the engine marks it enforced, else None. raw: also while the user's override holds (for the list of stops)."""
+        L = self._plan_part('lessons', 'lessons_gate')
+        if not L or L.get('enforce') is not True: return None
+        return L if raw or not self._ov('lessons') else None
+
+    def _lesson_block(self, sleeve):
+        """A lesson in force that blocks new buys of this sleeve: dict(id, why), or None. It never touches a sale or an exit, never stops the
+        account, and the user's override 'lessons' lifts it."""
+        try:
+            L = self._lessons()
+            if not L or not sleeve: return None
+            for b in L.get('blocks') or []:
+                if isinstance(b, dict) and b.get('sleeve') in (sleeve, '*'): return dict(id=b.get('id'), why=f"לקח {b.get('id') or ''}: {b.get('why') or 'אין כניסות חדשות'}")
+        except Exception: pass
+        return None
+
+    def _relaxed(self, code):
+        """True when a lesson the user promoted lifts this rule gate (gapaudit.GATES marks the few gates that may be lifted)."""
+        try:
+            L = self._lessons(raw=True); return bool(L) and code in (L.get('relax') or [])
+        except Exception: return False
+
+    def _entry_code(self, sleeve=None):
+        """The gate code (gapaudit.GATES) of the reason _entry_why gives, in the same order."""
+        hs = [h['kind'] for h in self.st['halts']]; hb = next((k for k in hs if k in HALT_BLOCK), None)
+        if any(k in HALT_ENTRY for k in hs): return 'halt_expect'
+        if self._risk_block_why(): return 'risk_block'
+        if self.st.get('dq_entry'): return 'dq_entry'
+        if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return 'sync_unconfirmed'
+        if self._pauses(): return 'pause_' + str(next(iter(self._pauses())))
+        if sleeve and self._lesson_block(sleeve): return 'lesson_block'
+        return 'halt_' + hb if hb else 'halt_other'
+
+    def _entry_why(self, sleeve=None):
         """Why new entries are blocked now (the expectation floor, the Risk Authority, a pause), for the skip messages."""
         if any(h['kind'] in HALT_ENTRY for h in self.st['halts']): return 'רצפת הציפייה'
         rw = self._risk_block_why()
         if rw: return rw
         if self.st.get('dq_entry'): return 'איכות הנתונים: ' + str(self.st['dq_entry'])       # 9.9.3 batch C7: the PC clock is off
         if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return 'מצב הפקודות בבורסה לא אושר בצעד הזה'
-        return 'השהיה: ' + ' · '.join(self._pauses().values()) if self._pauses() else 'עצירה'
+        if self._pauses(): return 'השהיה: ' + ' · '.join(self._pauses().values())
+        lb = self._lesson_block(sleeve) if sleeve else None
+        return lb['why'] if lb else 'עצירה'
 
     def _entry_usd(self, sleeve, usd, free=None):
         """9.9.3 batch C5: the dollars a NEW buy of this sleeve may use: the Risk Authority's size_factor and max_buy_usd (risk.py), the
         allocator's cap when it is enforced (allocator.py: cap minus what the sleeve holds) and, when the market state is enforced
         (statemachine.py), at most max_cash_share of the free cash. Every step is a min(): the result is never more than usd.
         Returns (usd, notes)."""
+        self._cut_parts = cuts = []                 # 9.9.24: the gate codes of the cuts made here, for the block ledger
         try: u = max(float(usd), 0.)
         except Exception: return usd, []
         notes = []
         r = self._plan_part('risk', 'risk_gate')
         if r:
             f = self._num01(r.get('size_factor', 1.))
-            if f < 1.: u *= f; notes.append(f'רשות הסיכון: גודל ×{f:g}')
+            if f < 1.: u *= f; notes.append(f'רשות הסיכון: גודל ×{f:g}'); cuts.append('risk_size')
             try: mb = float(r['max_buy_usd']) if r.get('max_buy_usd') is not None else None
             except Exception: mb = None
-            if mb is not None and mb == mb and u > max(mb, 0.): u = max(mb, 0.); notes.append(f'רשות הסיכון: עד {u:.2f}$')
+            if mb is not None and mb == mb and u > max(mb, 0.): u = max(mb, 0.); notes.append(f'רשות הסיכון: עד {u:.2f}$'); cuts.append('risk_max_buy')
+        try:
+            # 9.9.24: a lesson in force makes a new buy of its sleeve smaller (a factor from 0 to 1, so never more)
+            Ls = self._lessons(); sz = (Ls or {}).get('size')
+            if isinstance(sz, dict):
+                f = min(self._num01(sz.get(sleeve, 1.)), self._num01(sz.get('*', 1.)))
+                if f < 1.: u *= f; notes.append(f'מעגל הטעויות: גודל ×{f:g}'); cuts.append('lesson_size')
+        except Exception: pass
         a = self._plan_part('alloc', 'alloc_gate')
         if a and a.get('enforce') is True:
             cu = ((a.get('caps_usd') or {}) if isinstance(a.get('caps_usd'), dict) else {}).get(sleeve)
@@ -1398,14 +1476,14 @@ class LiveBot:
                     q = self.last_quote or {}; px = float(q.get('mid') or 0)
                     held = {'core': self.st['core'].get('btc', 0.), 'bid': self.st['bid'].get('lot', 0.), 'swing': self.st['swing'].get('lot', 0.), 'lab': self.st['lab'].get('lot', 0.)}.get(sleeve)
                     room = max(cu - (held or 0.) * px, 0.) if held is not None and px > 0 else max(cu, 0.)
-                    if u > room: u = room; notes.append(f'מקצה: תקרת {SLEEVE_HE.get(sleeve, sleeve)} {cu:.2f}$')
+                    if u > room: u = room; notes.append(f'מקצה: תקרת {SLEEVE_HE.get(sleeve, sleeve)} {cu:.2f}$'); cuts.append('alloc_cap')
             except Exception: pass
         ex = self._state_exec()
         if ex is not None:
             cs = self._num01(ex.get('max_cash_share', 1.))
             if cs < 1.:
                 fr = self.free_usd() if free is None else free
-                if u > cs * fr: u = cs * fr; notes.append(f"מצב שוק {ex.get('state_he') or ''}: עד {cs*100:.0f}% מהמזומן הפנוי")
+                if u > cs * fr: u = cs * fr; notes.append(f"מצב שוק {ex.get('state_he') or ''}: עד {cs*100:.0f}% מהמזומן הפנוי"); cuts.append('state_cash')
         return u, notes
 
     def _count_today(self):
@@ -1427,20 +1505,20 @@ class LiveBot:
         if side == 'buy' and sleeve not in ('liq', 'test', 'manual') and not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True):
             # 9.9.6: no new buy while this step could not confirm the exchange's orders (a duplicate of an order that did go through)
             if self.st.get('_sync_note') != int(self.clock() // 600):
-                self.st['_sync_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: מצב הפקודות בבורסה לא אושר בצעד הזה (קריאת הפקודות נכשלה); תישלח כשהקריאה תצליח')
+                self.st['_sync_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: מצב הפקודות בבורסה לא אושר בצעד הזה (קריאת הפקודות נכשלה); תישלח כשהקריאה תצליח', code='sync_unconfirmed', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return None
         if self._pauses() and not force:
-            if self.st.get('_pause_note') != tuple(self._pauses()): self.st['_pause_note'] = tuple(self._pauses()); self._event('skip', 'פקודה נדחתה: ' + ' · '.join(self._pauses().values()))
+            if self.st.get('_pause_note') != tuple(self._pauses()): self.st['_pause_note'] = tuple(self._pauses()); self._event('skip', 'פקודה נדחתה: ' + ' · '.join(self._pauses().values()), code='pause_' + str(next(iter(self._pauses()))), ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return None
         ref = price if price else (self.last_quote or {}).get('mid')
-        if not ref or not lim.ok(qty, ref): self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: {qty:.8f} BTC מתחת למינימום של הבורסה ({lim.min_usd(ref or 0):.2f}$)'); return None
+        if not ref or not lim.ok(qty, ref): self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: {qty:.8f} BTC מתחת למינימום של הבורסה ({lim.min_usd(ref or 0):.2f}$)', code='exch_min', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref or 0))); return None
         d = self._count_today()
         if sleeve == 'harvest':                     # 8.1: the harvest ladder has its own daily cap, so re-pricing its buy can never block the core
             hd = self.st.setdefault('hv_day', {}); hd[d] = hd.get(d, 0)
             if not force and hd[d] >= int(self.cfg.get('harvest_orders_per_day') or 40):
-                if (self.st.get('harvest') or {}).get('_cap_noted') != d: self.st['harvest']['_cap_noted'] = d; self._hv_ev('pause', f'קציר טווח: הגיע לתקרה של {int(self.cfg.get("harvest_orders_per_day") or 40)} פקודות היום; ממשיך מחר')
+                if (self.st.get('harvest') or {}).get('_cap_noted') != d: self.st['harvest']['_cap_noted'] = d; self._hv_ev('pause', f'קציר טווח: הגיע לתקרה של {int(self.cfg.get("harvest_orders_per_day") or 40)} פקודות היום; ממשיך מחר', code='hv_daycap', ctx=dict(sleeve='harvest', side=side, want_usd=qty * ref))
                 return None
-        elif not force and self.st['day'][d] >= int(self.cfg['max_orders_per_day']): self.st['pauses']['daycap'] = 'הגעה לתקרת הפקודות היומית'; self._event('pause', 'תקרת פקודות יומית'); return None
+        elif not force and self.st['day'][d] >= int(self.cfg['max_orders_per_day']): self.st['pauses']['daycap'] = 'הגעה לתקרת הפקודות היומית'; self._event('pause', 'תקרת פקודות יומית', code='pause_daycap', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref)); return None
         cid = self._new_id(f"bl{sleeve[:2]}", self.st['orders'])
         rec = dict(cid=cid, sleeve=sleeve, side=side, type=otype, qty=qty, price=price, tif=tif, placed=self.clock(), status='sent', filled=0., avg=None, fee=0., final=False, chase=chase, cancel_req=False,
                    expire_at=(float(expire_ms) / 1000.) if expire_ms else None, mid=(self.last_quote or {}).get('mid'))     # 7.3: mid price when sent, for the execution report
@@ -1449,6 +1527,15 @@ class LiveBot:
         arr_ = (self.st['chases'].get(chase or '') or {}).get('mid0')
         if arr_: rec['arr'] = arr_                                        # 9.9.3: the mid when the chase began (implementation shortfall)
         if meta: rec.update(meta)                                         # 8.1: what the sleeve needs when the order is final (it may be final at once)
+        try:
+            # 9.9.24 (safety.stamp_orders): the confidence stamp of this sleeve at this order size, and the lessons in force, kept with the order (a record only)
+            sp_ = self._plan_part('stamp', 'stamp_orders'); u_ = qty * float(ref)
+            if sp_ and isinstance(sp_.get('by_sleeve'), dict):
+                bs_ = (sp_['by_sleeve'].get(sleeve) or {}).get('by_size') or {}; k_ = next((z for z in ('10', '100', '1000', '10000') if u_ <= float(z) * 3.1623), '10000'); s_ = bs_.get(k_)
+                if isinstance(s_, dict): rec['stamp'] = dict(grade=s_.get('grade'), score=s_.get('score'), ready=s_.get('ready'), edge_net=s_.get('edge_net'), p=s_.get('p'), n=s_.get('n'), t=s_.get('t'), tf=(sp_['by_sleeve'].get(sleeve) or {}).get('tf'), usd=k_, at=sp_.get('at'))
+            li_ = (self._lessons(raw=True) or {}).get('ids')
+            if li_: rec['lessons'] = [str(x) for x in list(li_)[:20]]
+        except Exception: pass
         self.st['orders'][cid] = rec
         if sleeve == 'harvest': self.st['hv_day'][d] += 1
         else: self.st['day'][d] += 1
@@ -1464,10 +1551,10 @@ class LiveBot:
                 if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
                 else: self.st['day'][d] = max(0, self.st['day'][d] - 1)
                 if self.st.get('_notsent_note') != d + str(int(self.clock() // 600)):
-                    self.st['_notsent_note'] = d + str(int(self.clock() // 600)); self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה לא נשלחה (תקציב הקריאות לבורסה לדקה זו נגמר); תישלח שוב בצעד הבא')
+                    self.st['_notsent_note'] = d + str(int(self.clock() // 600)); self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה לא נשלחה (תקציב הקריאות לבורסה לדקה זו נגמר); תישלח שוב בצעד הבא', code='api_budget', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                 return None
             if e.definite():          # 7.2: the exchange answered and refused, so no order exists: say so now instead of 'not found' two minutes later
-                rec.update(status='rejected', final=True, note=str(e)[:160]); self._event('reject', f'{SLEEVE_HE.get(sleeve, sleeve)}: הבורסה דחתה את הפקודה ({e})', push=True)
+                rec.update(status='rejected', final=True, note=str(e)[:160]); self._event('reject', f'{SLEEVE_HE.get(sleeve, sleeve)}: הבורסה דחתה את הפקודה ({e})', push=True, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                 self._journal(kind='reject', sleeve=sleeve, side=side, qty=qty, price=price or '', cid=cid, cycle=rec.get('cycle') or '', note=str(e)[:120]); return rec
             rec.update(status='unknown', note=str(e)[:160]); self._event('error', f'שליחת פקודה נכשלה: {e}'); return rec      # no answer: resolved later by clientOrderId
         self._update(rec, o); rec['note'] = o.get('reject')
@@ -1482,7 +1569,7 @@ class LiveBot:
         self._journal(kind='place', sleeve=sleeve, side=side, qty=qty, price=price or '', usd=round(qty * (price or ref), 2), cid=cid, cycle=rec.get('cycle') or '',
                       note=f'{otype} {rec["tif"] or ""}' + (f' mid={float(mid0):.2f}' if mid0 else '') + (f' arr={float(rec["arr"]):.2f}' if rec.get('arr') else ''))
         if rec['status'] == 'rejected':
-            self._event('reject', f"{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה נדחתה ({o.get('reject')})", push=True)
+            self._event('reject', f"{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה נדחתה ({o.get('reject')})", push=True, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
             lm = self.venue.learn_min(o.get('reject')) if hasattr(self.venue, 'learn_min') else None
             if lm:
                 unit = 'BTC' if lm[0] == 'baseMin' else '$'
@@ -1749,7 +1836,7 @@ class LiveBot:
 
     def step(self):
         with self.lock:
-            if self.st['mode'] == 'off' or self.venue is None: self._publish(None); return
+            if self.st['mode'] == 'off' or self.venue is None: self._block('acct_off' if self.st['mode'] == 'off' else 'acct_no_keys', every=86400.); self._publish(None); return
             if self.halt_mode() == 'warn' and any(h.get('kind') in HALT_AUTO for h in self.st['halts']): self._halts_to_warnings(); self.save()      # 9.9.15
             v = self.venue
             try: q = v.quote(); self.last_quote = q
@@ -1797,6 +1884,7 @@ class LiveBot:
                 try: self._chases(q)
                 except CX.CexError as e: self._api_fail(e)
                 except Exception: self.log('live chases', traceback.format_exc()[-500:])
+            else: self._block('halt_' + str(next(h['kind'] for h in self.st['halts'] if h['kind'] in HALT_BLOCK)), 'עצירה: ' + ' · '.join(str(h.get('reason') or h['kind']) for h in self.st['halts'])[:200])
             if isinstance(v, RealVenue): self.st['gtd'] = dict(mode=v.api.expire_mode, ok=v.gtd)
             try:
                 if self.st['mode'] == 'live' and not self.st.get('flows_v80'): self.reconstruct_flows()
@@ -1819,7 +1907,7 @@ class LiveBot:
     def _api_fail(self, e):
         h = self.venue.health() if self.venue else {}
         if (h.get('consecutive_fails') or 0) >= 8 and 'api' not in self.st['pauses']:
-            self.st['pauses']['api'] = f'הבורסה לא עונה ({e})'; self._event('pause', f'השהיה: הבורסה לא עונה ({e})', push=True)
+            self.st['pauses']['api'] = f'הבורסה לא עונה ({e})'; self._event('pause', f'השהיה: הבורסה לא עונה ({e})', push=True, code='pause_api')
 
     def _sync(self):
         open_ = {o['cid']: o for o in self.venue.open_orders() if o.get('cid')}
@@ -2021,9 +2109,9 @@ class LiveBot:
         try: return float(self.fee_model().get('rate') or .0025)
         except Exception: return .0025
 
-    def _hv_ev(self, kind, text, push=False):
+    def _hv_ev(self, kind, text, push=False, code=None, ctx=None):
         h = self._hv(); h['events'] = (h.get('events') or [])[-199:] + [dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text)]
-        self._event('harvest', text, push=push)
+        self._event('harvest', text, push=push, code=code, ctx=ctx)
 
     def set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None):
         """Modes: off (nothing), shadow (paper lots on live CEX.IO prices), real (orders), paused (real lots keep their sells, no new buys).
@@ -2107,6 +2195,7 @@ class LiveBot:
             h['deep'] = [d for d in h.get('deep') or [] if d.get('cid') != rec['cid']]
             if q > 1e-12:
                 avg = usd / q; amt = usd + fee; lv = float(rec.get('hv_lv') or avg)
+                if rec.get('hv_tmin'): L.tmin = float(rec['hv_tmin'])           # 9.9.24: the measured minimum target this buy was sent with (a promoted lesson); never under the rule's own
                 lot = L.open_lot(rec.get('first_fill_at') or self.clock(), lv, amt, float(rec.get('hv_vol') or P.get('vol') or .02), float(rec.get('hv_m') or P.get('m') or 2.), q=q, ent=avg)
                 lot['tp'] = max(lot['tp'], avg * (1 + 2 * L.fee + .003))          # never a target that loses after fees, even after a better fill
                 rec['hv_lot_made'] = lot['id']
@@ -2143,6 +2232,22 @@ class LiveBot:
         S = HV.Ladder(state=h['shadow']); lo = getattr(self, '_hv_lo', None) or q['ask']; hi = getattr(self, '_hv_hi', None) or q['bid']
         S.step_bar(self.clock(), hi, lo, q['mid'], 1., vol if vol is not None else float('nan'), gate, k, m, w, n_allowed=S.n_allowed(q['mid'], mn), cap=1e9)
         h['shadow'].update(S.dump())
+        try:
+            # 9.9.24 (safety.meas_paper): a second paper ladder beside the first, the same rule with the measured minimum target (measure.py, through
+            # the engine: plan['harvest']['target_min']). It is the with-and-without evidence; the first ladder and real money are untouched by it
+            tm_ = P.get('target_min')
+            if tm_ is not None and self.safe('meas_paper', True) and 0 < float(tm_) <= 1.:
+                if not h.get('shadow_meas'):
+                    S2 = HV.Ladder(cash=float(h.get('shadow_budget') or 100.), fee=fee); S2.mark(q['mid']); h['shadow_meas'] = dict(S2.dump(), started=self.clock())
+                S2 = HV.Ladder(state=h['shadow_meas']); S2.tmin = float(tm_)
+                S2.step_bar(self.clock(), hi, lo, q['mid'], 1., vol if vol is not None else float('nan'), gate, k, m, w, n_allowed=S2.n_allowed(q['mid'], mn), cap=1e9)
+                h['shadow_meas'].update(S2.dump(), target_min=float(tm_))
+        except Exception: pass
+        tmr_ = None
+        try:
+            if P.get('target_real') is True and P.get('target_min') is not None and 0 < float(P['target_min']) <= 1.: tmr_ = float(P['target_min'])      # real money: only a lesson the user promoted
+        except Exception: tmr_ = None
+        self._hv_tmr = tmr_
         if vol is None: why.append('אין עדיין תנודתיות של 30 יום')
         if not gate: why.append('השער היומי של D סגור היום: אין קניות חדשות')
         h['why'] = why
@@ -2174,8 +2279,8 @@ class LiveBot:
                 if not lot.get('_small_noted'):
                     lot['_small_noted'] = True
                     if bfree < lot['q'] - 1e-12 and lim.ok(lim.qty(lot['q']), px_):
-                        self._hv_ev('skip', f'קציר טווח: מנה {lot["id"]} לא נשלחה למכירה: רק {max(bfree, 0.):.8f} BTC פנויים, השאר מוחזק בפקודה אחרת. ינוסה שוב בכל צעד.')
-                    else: self._hv_ev('skip', f'קציר טווח: מנה {lot["id"]} ({lot["q"]:.8f} BTC) קטנה מהמינימום למכירה; תמכר יחד עם מנה אחרת')
+                        self._hv_ev('skip', f'קציר טווח: מנה {lot["id"]} לא נשלחה למכירה: רק {max(bfree, 0.):.8f} BTC פנויים, השאר מוחזק בפקודה אחרת. ינוסה שוב בכל צעד.', code='hv_btc_held', ctx=dict(sleeve='harvest', side='sell', want_usd=lot['q'] * px_))
+                    else: self._hv_ev('skip', f'קציר טווח: מנה {lot["id"]} ({lot["q"]:.8f} BTC) קטנה מהמינימום למכירה; תמכר יחד עם מנה אחרת', code='exch_min', ctx=dict(sleeve='harvest', side='sell', want_usd=lot['q'] * px_))
                 R.update(L.dump()); continue
             R.update(L.dump())                                        # the lot as it is now: the order may be final at once (its fill then closes the lot)
             r = self._place('harvest', 'sell', qty, px_, 'Limit', 'GTC', force=bool(lot.get('sell_now')), meta=dict(hv_lot=lid))
@@ -2195,30 +2300,31 @@ class LiveBot:
         floor_ = float(R.get('budget_in') or h.get('budget') or 0.) * (1 - float(h.get('max_loss_pct') or 50.) / 100)
         if val < floor_ and not h.get('stop_buys') and not self._ov('hv_stop'):
             h['stop_buys'] = f'השווי של המסלול ({val:.2f}$) ירד מתחת לתקרת ההפסד ({floor_:.2f}$): אין קניות חדשות. המנות הפתוחות נשארות עם פקודת המכירה שלהן.'
-            self._hv_ev('stop', 'קציר טווח: ' + h['stop_buys'], push=True)
-        no = None
-        if mode != 'real': no = 'מושהה' if mode == 'paused' else 'המסלול לא בכסף אמיתי'
-        elif h.get('stop_buys'): no = 'תקרת ההפסד'
-        elif not gate: no = 'השער היומי סגור'
-        elif lv is None: no = 'אין תנודתיות'
-        elif N <= len(L.lots): no = f'כל {N} המנות פתוחות'
-        elif amt < mn * 1.0: no = f'אין מספיק מזומן במסלול למנה ({amt:.2f}$ מול מינימום {mn:.2f}$)'
-        elif any(x['kind'] in HALT_BLOCK + HALT_ENTRY for x in self.st['halts']): no = 'עצירה של החשבון'
-        elif self._risk_block_why(): no = self._risk_block_why()            # 9.9.3 batch C5: the Risk Authority's entry block
-        elif self.st.get('dq_entry'): no = 'איכות הנתונים: ' + str(self.st['dq_entry'])      # 9.9.3 batch C7: the PC clock is off (entries only)
-        elif self.safe('hv_cash_cap', True) and self.clock() < float(h.get('buy_backoff_until') or 0): no = 'הבורסה דחתה את הקנייה האחרונה; ממתין 10 דקות'
+            self._hv_ev('stop', 'קציר טווח: ' + h['stop_buys'], push=True, code='hv_stop', ctx=dict(sleeve='harvest', side='buy'))
+        no = None; nc = None                        # 9.9.24: nc = the gate code of the reason (gapaudit.GATES)
+        if mode != 'real': no = 'מושהה' if mode == 'paused' else 'המסלול לא בכסף אמיתי'; nc = 'hv_paused' if mode == 'paused' else 'hv_not_real'
+        elif h.get('stop_buys'): no = 'תקרת ההפסד'; nc = 'hv_stop'
+        elif not gate: no = 'השער היומי סגור'; nc = 'hv_gate_closed'
+        elif lv is None: no = 'אין תנודתיות'; nc = 'hv_no_vol'
+        elif N <= len(L.lots): no = f'כל {N} המנות פתוחות'; nc = 'hv_all_lots'
+        elif amt < mn * 1.0: no = f'אין מספיק מזומן במסלול למנה ({amt:.2f}$ מול מינימום {mn:.2f}$)'; nc = 'hv_no_cash'
+        elif any(x['kind'] in HALT_BLOCK + HALT_ENTRY for x in self.st['halts']): no = 'עצירה של החשבון'; nc = self._entry_code('harvest')
+        elif self._risk_block_why(): no = self._risk_block_why(); nc = 'risk_block'            # 9.9.3 batch C5: the Risk Authority's entry block
+        elif self.st.get('dq_entry'): no = 'איכות הנתונים: ' + str(self.st['dq_entry']); nc = 'dq_entry'      # 9.9.3 batch C7: the PC clock is off (entries only)
+        elif self.safe('hv_cash_cap', True) and self.clock() < float(h.get('buy_backoff_until') or 0): no = 'הבורסה דחתה את הקנייה האחרונה; ממתין 10 דקות'; nc = 'hv_backoff'
+        elif self._lesson_block('harvest'): no = self._lesson_block('harvest')['why']; nc = 'lesson_block'      # 9.9.24: a lesson in force (new buys only; the lots keep their sells)
         if no:
-            h['no_buy'] = no
+            h['no_buy'] = no; self._block(nc, 'קציר טווח: אין קנייה חדשה (' + str(no) + ')', sleeve='harvest', side='buy', want_usd=amt)
             if rec and not rec.get('final'): self._cancel(rec)
             for d_ in h.get('deep') or []:
                 rr = self.st['orders'].get(d_.get('cid') or '')
                 if rr and not rr.get('final'): self._cancel(rr)
             R.update(L.dump()); return
         if self._pauses():                           # a pause (API, price check, order cap) keeps the resting buy; nothing new is sent
-            h['no_buy'] = 'השהיה: ' + ' · '.join(self._pauses().values()); R.update(L.dump()); return
+            h['no_buy'] = 'השהיה: ' + ' · '.join(self._pauses().values()); self._block('pause_' + str(next(iter(self._pauses()))), 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
         h['no_buy'] = None
         price = lim.px_buy(lv); qty = lim.qty(amt / (price * (1 + fee)))
-        if not lim.ok(qty, price): h['no_buy'] = f'המנה ({qty * price:.2f}$) מתחת למינימום של הבורסה'; R.update(L.dump()); return
+        if not lim.ok(qty, price): h['no_buy'] = f'המנה ({qty * price:.2f}$) מתחת למינימום של הבורסה'; self._block('exch_min', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=qty * price); R.update(L.dump()); return
         if rec and not rec.get('final'):
             # 8.1: re-priced only when the level moved by more than 0.5% (a rising anchor would otherwise re-send it on every new high);
             # until then it rests up to 0.5% under the tested level, so it fills a little later and a little lower than the rule
@@ -2227,7 +2333,7 @@ class LiveBot:
             if float(rec.get('filled') or 0) <= 0: self._cancel(rec)
             R.update(L.dump()); return                           # the new level is sent after the exchange confirms the cancel
         R.update(L.dump())
-        r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m))
+        r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m, **(dict(hv_tmin=tmr_) if tmr_ else {})))
         if r and not r.get('final'): h['buy'] = dict(cid=r['cid'], lv=lv, price=price, qty=qty, t=self.clock())
 
     def _hv_deep(self, h, R, vol, k, m, w, lim, fee, mid, mn):
@@ -2256,7 +2362,8 @@ class LiveBot:
                 return                                           # the new level is sent after the exchange confirms the cancel
         if len(deep) < len(want) and not self._pauses():
             lv, price, qty = want[len(deep)]
-            r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m))
+            tm_ = getattr(self, '_hv_tmr', None)
+            r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m, **(dict(hv_tmin=tm_) if tm_ else {})))
             if r and not r.get('final'): h['deep'] = deep + [dict(cid=r['cid'], lv=lv, price=price, qty=qty, t=self.clock())]
 
     def _xp_scan(self):
@@ -2316,12 +2423,12 @@ class LiveBot:
         pxa = float(self.safe('px_max_age_s', 0) or 0)
         if pxa > 0 and pxl is not None:
             age_ = self.clock() - float(pxl[1] or 0)
-            if age_ > pxa and 'feed' not in self.st['pauses']: self.st['pauses']['feed'] = f'אין מחיר חי מ-Bitstamp כבר {age_/60:.0f} דקות'; self._event('pause', self.st['pauses']['feed'], push=True)
+            if age_ > pxa and 'feed' not in self.st['pauses']: self.st['pauses']['feed'] = f'אין מחיר חי מ-Bitstamp כבר {age_/60:.0f} דקות'; self._event('pause', self.st['pauses']['feed'], push=True, code='pause_feed')
             elif age_ <= pxa and 'feed' in self.st['pauses']: self.st['pauses'].pop('feed'); self._event('resume', 'המחיר החי חזר')
         pma = float(self.safe('plan_max_age_s', 0) or 0)
         if pma > 0 and self.plan_at is not None:
             age_ = self.clock() - self.plan_at
-            if age_ > pma and 'plan' not in self.st['pauses']: self.st['pauses']['plan'] = f'התוכנית מהמנוע ישנה ({age_/60:.0f} דקות): המנוע לא החליט לאחרונה'; self._event('pause', self.st['pauses']['plan'], push=True)
+            if age_ > pma and 'plan' not in self.st['pauses']: self.st['pauses']['plan'] = f'התוכנית מהמנוע ישנה ({age_/60:.0f} דקות): המנוע לא החליט לאחרונה'; self._event('pause', self.st['pauses']['plan'], push=True, code='pause_plan')
             elif age_ <= pma and 'plan' in self.st['pauses']: self.st['pauses'].pop('plan'); self._event('resume', 'תוכנית חדשה מהמנוע')
         if (self.venue.health().get('consecutive_fails') or 0) == 0 and 'api' in self.st['pauses']: self.st['pauses'].pop('api'); self._event('resume', 'הבורסה עונה שוב', push=True)
         if self.safe('dq_pause', True):
@@ -2335,18 +2442,18 @@ class LiveBot:
                 cw = ' · '.join(str(x.get('why') or x.get('k')) for x in clk)
                 if cw and self.st.get('dq_entry') != cw:
                     new_ = not self.st.get('dq_entry'); self.st['dq_entry'] = cw
-                    if new_: self._event('pause', f'איכות הנתונים: {cw}. אין כניסות חדשות עד שהשעון יסונכרן; מכירות, יעדים ויציאות ממשיכים', push=True)
+                    if new_: self._event('pause', f'איכות הנתונים: {cw}. אין כניסות חדשות עד שהשעון יסונכרן; מכירות, יעדים ויציאות ממשיכים', push=True, code='dq_entry', ctx=dict(side='buy'))
                 elif not cw and self.st.get('dq_entry'): self.st['dq_entry'] = None; self._event('resume', 'שעון המחשב תקין שוב: כניסות חדשות מותרות')
             elif self.st.get('dq_entry'): self.st['dq_entry'] = None
             why = ' · '.join(str((x or {}).get('why') or (x or {}).get('k') or x) for x in bl if x) if isinstance(bl, (list, tuple)) else ''
             if why and self.st['pauses'].get('dq') != f'איכות הנתונים: {why}':
                 new_ = 'dq' not in self.st['pauses']; self.st['pauses']['dq'] = f'איכות הנתונים: {why}'
-                if new_: self._event('pause', self.st['pauses']['dq'], push=True)
+                if new_: self._event('pause', self.st['pauses']['dq'], push=True, code='pause_dq')
             elif not why and 'dq' in self.st['pauses']: self.st['pauses'].pop('dq'); self._event('resume', 'איכות הנתונים תקינה שוב')
         elif self.st.get('dq_entry'): self.st['dq_entry'] = None
         if px:
             dev = abs(q['mid'] / px - 1) * 100
-            if dev > float(self.cfg['price_check_pct']) and 'price' not in self.st['pauses']: self.st['pauses']['price'] = f'מחיר CEX.IO רחוק {dev:.1f}% מ-Bitstamp'; self._event('pause', self.st['pauses']['price'], push=True)
+            if dev > float(self.cfg['price_check_pct']) and 'price' not in self.st['pauses']: self.st['pauses']['price'] = f'מחיר CEX.IO רחוק {dev:.1f}% מ-Bitstamp'; self._event('pause', self.st['pauses']['price'], push=True, code='pause_price')
             elif dev < float(self.cfg['price_check_pct']) / 2 and 'price' in self.st['pauses']: self.st['pauses'].pop('price'); self._event('resume', 'המחירים התיישרו')
         d = time.strftime('%Y-%m-%d', time.gmtime(self.clock()))
         if 'daycap' in self.st['pauses'] and self.st['day'].get(d, 0) < int(self.cfg['max_orders_per_day']): self.st['pauses'].pop('daycap')
@@ -2562,9 +2669,9 @@ class LiveBot:
             if ch['urgent'] or (not limit_only and self.clock() - ch['start'] >= self._wait_h() * 3600):
                 ch['market'] = True; p = lim.px_buy(q['ask'] * 1.003) if ch['side'] == 'buy' else lim.px_sell(q['bid'] * .997); tif = 'IOC'
             else:
-                ew = self.event_window() if ch['side'] == 'buy' else None
+                ew = self.event_window() if ch['side'] == 'buy' and not self._relaxed('event_window') else None
                 if ew:                                                    # 7.8: no new non-urgent buys around a macro release (exits go on)
-                    if ch.get('ev_note') != ew['t']: ch['ev_note'] = ew['t']; self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: קנייה ממתינה עד אחרי {ew['name']} ({ew['t']} UTC)")
+                    if ch.get('ev_note') != ew['t']: ch['ev_note'] = ew['t']; self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: קנייה ממתינה עד אחרי {ew['name']} ({ew['t']} UTC)", code='event_window', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=left * q['mid']))
                     continue
                 t = lim.tick; spread = q['ask'] - q['bid']
                 p = (q['bid'] + t if spread > 2 * t else q['bid']) if ch['side'] == 'buy' else (q['ask'] - t if spread > 2 * t else q['ask'])
@@ -2574,7 +2681,7 @@ class LiveBot:
                 if not lim.ok(left, p):
                     why_ = f'אין מספיק דולרים פנויים לקנייה ({usd:.2f}$ פנויים, המינימום {lim.min_usd(p):.2f}$). דולרים שמוחזקים בפקודות אחרות או בקציר לא זמינים.'
                     if ch.get('no_usd') != why_[:40]:
-                        ch['no_usd'] = why_[:40]; ch['no_usd_why'] = why_; self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: {why_}")
+                        ch['no_usd'] = why_[:40]; ch['no_usd_why'] = why_; self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: {why_}", code='no_cash', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=float(ch['qty'] - ch.get('filled', 0.)) * p, got_usd=0.))
                     continue
                 ch.pop('no_usd', None); ch.pop('no_usd_why', None)
             if sl_ < 1. and not ch['urgent'] and not ch['market']:
@@ -2631,7 +2738,7 @@ class LiveBot:
             pe = (self.plan or {}).get('experiment') or {}; t = pe.get('target') if (self.st.get('experiment') or {}).get('state') == 'on' else 0.; day = pe.get('day') or day
         if t is None or day is None: return
         if c.get('day') != day or c.get('target') is None:
-            c.update(target=float(t), day=day, pending=True); self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%')
+            c.update(target=float(t), day=day, pending=True); self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy'))
         if not c.get('pending'):
             # 8.0: a gap below the minimum is kept and looked at again every hour (price and value move), instead of waiting a whole day
             if c.get('gap_usd') and abs(c['gap_usd']) > 0 and self.clock() >= c.get('recheck_at', 0) and not self._chase_of('core'): c['pending'] = True
@@ -2649,13 +2756,13 @@ class LiveBot:
             want = et[0] * et[1] / q['mid']
         else: want = c['target'] * self.core_scale() * self.dial() * eq / q['mid']
         delta = want - c['btc']; lim = self.venue.limits()
-        if delta > 0 and self.blocked(entry=True) and self.safe('keep_pending_on_pause', True):
+        if delta > 0 and self.blocked(entry=True, sleeve='core') and self.safe('keep_pending_on_pause', True):
             # 9.9.2: the buy waits (pending stays on) and runs when the block ends; 9.9.1 dropped it until the next daily target and blamed the floor
-            why = self._entry_why()
-            if c.get('blocked_why') != why: c['blocked_why'] = why; self._event('skip', f'ליבה: הקנייה ממתינה ({why}); תבוצע כשהחסימה תוסר')
+            why = self._entry_why('core')
+            if c.get('blocked_why') != why: c['blocked_why'] = why; self._event('skip', f'ליבה: הקנייה ממתינה ({why}); תבוצע כשהחסימה תוסר', code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
             return
         c['pending'] = False; c.pop('blocked_why', None)
-        if delta > 0 and self.blocked(entry=True): self._event('skip', f'ליבה: קנייה נדחתה ({self._entry_why()})'); return
+        if delta > 0 and self.blocked(entry=True, sleeve='core'): self._event('skip', f"ליבה: קנייה נדחתה ({self._entry_why('core')})", code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid'])); return
         mn = lim.min_usd(q['mid']); gap = delta * q['mid']; c.update(gap_usd=round(gap, 2), gap_t=self.clock())
         if delta < 0 and c['btc'] * q['mid'] < mn:
             c.update(gap_usd=0., gap_why=f'ליבה: יש פחות מ-{mn:.0f}$ ביטקוין בליבה, אין מה למכור'); return
@@ -2667,14 +2774,14 @@ class LiveBot:
                 # 9.9.10: a gap under the minimum is not rounded up to an order that undoes the core's last trade of the last 3 days
                 # (real account, 14.11-2.12: 10 of 19 core fills were minimum-size, 11 of 18 reversed the one before within 36 hours)
                 why = f'ליבה: פער של {abs(gap):.2f}$ קטן מהמינימום ({mn:.0f}$), והפקודה האחרונה של הליבה הייתה בכיוון ההפוך: לא מעגלים לפקודה שמבטלת אותה (נבדק כל שעה)'
-                if c.get('gap_why') != why: self._event('skip', why)
+                if c.get('gap_why') != why: self._event('skip', why, code='core_min_flip', ctx=dict(sleeve='core', side='buy' if delta > 0 else 'sell', want_usd=abs(gap)))
                 c.update(gap_why=why, recheck_at=self.clock() + 3600); return
             qty = lim.qty(mn * 1.02 / q['mid']) if delta > 0 else min(lim.qty(mn * 1.02 / q['mid']), c['btc'])
             self._event('core', f'ליבה: פער של {abs(gap):.2f}$ עוגל לפקודה בגודל המינימום ({mn:.0f}$)')
         else:
             if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); return      # 9.9.8: on target (also 0%): nothing to say, nothing to recheck
             why = f'ליבה: פער של {abs(gap):.2f}$ מהיעד נצבר; יבוצע כשיגיע ל-{.5 * mn:.0f}$ ומעלה (נבדק כל שעה)'
-            if c.get('gap_why') != why and (c.get('gap_logged') or 0) < self.clock() - 6 * 3600: self._event('skip', why); c['gap_logged'] = self.clock()
+            if c.get('gap_why') != why and (c.get('gap_logged') or 0) < self.clock() - 6 * 3600: self._event('skip', why, code='core_gap_small', ctx=dict(sleeve='core', side='buy' if delta > 0 else 'sell', want_usd=abs(gap))); c['gap_logged'] = self.clock()
             c.update(gap_why=why, recheck_at=self.clock() + 3600); return
         c.update(gap_usd=0., gap_why=None, recheck_at=0)
         if delta > 0:
@@ -2683,7 +2790,7 @@ class LiveBot:
             if u1 < u0 - .01:
                 q1 = lim.qty(u1 / q['mid'])
                 c.update(gap_usd=round(gap - q1 * q['mid'], 2), gap_why='ליבה: ' + ' · '.join(nt), recheck_at=self.clock() + 3600)
-                if c.get('cut_note') != nt: c['cut_note'] = nt; self._event('skip', f'ליבה: הקנייה הוקטנה ל-{q1 * q["mid"]:.2f}$ במקום {u0:.2f}$ (' + ' · '.join(nt) + ')')
+                if c.get('cut_note') != nt: c['cut_note'] = nt; self._event('skip', f'ליבה: הקנייה הוקטנה ל-{q1 * q["mid"]:.2f}$ במקום {u0:.2f}$ (' + ' · '.join(nt) + ')', code='size_cut', ctx=dict(sleeve='core', side='buy', want_usd=u0, got_usd=q1 * q['mid'], parts=self._cut_parts))
                 if not lim.ok(q1, q['mid']): return
                 qty = q1
         self._scen('core', delta_btc=qty if delta > 0 else -qty, target_pct=float(c.get('target') or 0.) * 100, target_btc=want)
@@ -2706,29 +2813,29 @@ class LiveBot:
                 if (self._pauses() or self.st.get('dq_entry') or gate_) and not any(h['kind'] in HALT_ENTRY for h in self.st['halts']) and self.safe('bid_window_pause_retry', True):
                     # 9.9.3 (Z13): a short pause (feed, plan, API, price check) at the moment the window opens no longer uses the day's window up
                     # (C7: nor does the clock's entry block)
-                    if b.get('pause_note') != w: b['pause_note'] = w; self._event('skip', 'קניית טווח: ממתינה לסוף ההשהיה (' + ' · '.join(list(self._pauses().values()) + ([str(self.st['dq_entry'])] if self.st.get('dq_entry') else []) + (['מצב הפקודות בבורסה לא אושר בצעד הזה'] if gate_ else [])) + ')')
+                    if b.get('pause_note') != w: b['pause_note'] = w; self._event('skip', 'קניית טווח: ממתינה לסוף ההשהיה (' + ' · '.join(list(self._pauses().values()) + ([str(self.st['dq_entry'])] if self.st.get('dq_entry') else []) + (['מצב הפקודות בבורסה לא אושר בצעד הזה'] if gate_ else [])) + ')', code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy'))
                     return
                 b['last_window'] = w
-                if self.blocked(entry=True): self._event('skip', f'קניית טווח: לא הוצבה ({self._entry_why()})'); return
+                if self.blocked(entry=True, sleeve='bid'): self._event('skip', f"קניית טווח: לא הוצבה ({self._entry_why('bid')})", code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy')); return
                 tw_ = (self.plan or {}).get('twin') or {}; RL = self.cfg.get('rules') or {}
-                if RL.get('bid_no_buy_core0'):
+                if RL.get('bid_no_buy_core0') and not self._relaxed('rule_a1_core0'):
                     c0 = tw_.get('v7_target', tw_.get('core_target'))
                     if c0 is not None and float(c0) <= 0:
-                        self._event('skip', 'קניית טווח: לא הוצבה, כי יעד הליבה המאושר היום 0% (כלל A1)'); return
+                        self._event('skip', 'קניית טווח: לא הוצבה, כי יעד הליבה המאושר היום 0% (כלל A1)', code='rule_a1_core0', ctx=dict(sleeve='bid', side='buy')); return
                 tv = tw_.get('value'); eq = self.equity(q)
-                if not tv or not eq or not tb.get('notional') or not tb.get('level'): return
+                if not tv or not eq or not tb.get('notional') or not tb.get('level'): self._block('bid_no_level', 'קניית טווח: חלון נפתח בלי רמה או בלי סכום בתוכנית', sleeve='bid', side='buy'); return
                 eq = self.eq_used(q) or eq; usd = min(float(tb['notional']) / float(tv) * eq * self.dial(), self.free_usd() * .995); level = lim.px_buy(float(tb['level']))
                 cs_ = float(RL.get('bid_cap_share') or 0.)
-                if cs_ > 0 and usd > cs_ * eq * self.dial():
-                    self._event('bid', f'קניית טווח: הסכום הוגבל ל-{cs_*100:.0f}% מהחשבון ({cs_ * eq * self.dial():.2f}$ במקום {usd:.2f}$, כלל A2)'); usd = cs_ * eq * self.dial()
+                if cs_ > 0 and usd > cs_ * eq * self.dial() and not self._relaxed('rule_a2_cap'):
+                    self._event('bid', f'קניית טווח: הסכום הוגבל ל-{cs_*100:.0f}% מהחשבון ({cs_ * eq * self.dial():.2f}$ במקום {usd:.2f}$, כלל A2)', code='rule_a2_cap', ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=cs_ * eq * self.dial())); usd = cs_ * eq * self.dial()
                 sc_ = float(RL.get('surprise_bid_scale') if RL.get('surprise_bid_scale') is not None else 1.)
-                if sc_ != 1. and self._surprise_active():
-                    self._event('bid', f'קניית טווח: הפתעה כלפי מטה ב-24 השעות האחרונות, הסכום ×{sc_:g} (כלל D1)'); usd = usd * max(sc_, 0.)
+                if sc_ != 1. and self._surprise_active() and not self._relaxed('rule_d1_surprise'):
+                    self._event('bid', f'קניית טווח: הפתעה כלפי מטה ב-24 השעות האחרונות, הסכום ×{sc_:g} (כלל D1)', code='rule_d1_surprise' if sc_ < 1. else None, ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=usd * max(sc_, 0.))); usd = usd * max(sc_, 0.)
                 u1_, nt_ = self._entry_usd('bid', usd)
-                if u1_ < usd - .01: self._event('bid', f'קניית טווח: הסכום הוקטן ל-{u1_:.2f}$ במקום {usd:.2f}$ (' + ' · '.join(nt_) + ')'); usd = u1_
+                if u1_ < usd - .01: self._event('bid', f'קניית טווח: הסכום הוקטן ל-{u1_:.2f}$ במקום {usd:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts)); usd = u1_
                 qty = lim.qty(usd / (level * 1.0026))
                 w_ts = _ts(w); exp = (w_ts + 86400 - 120) * 1000 if w_ts else (now + 86400 - 120) * 1000
-                if exp <= now * 1000 + 60000: return
+                if exp <= now * 1000 + 60000: self._block('bid_expired', 'קניית טווח: החלון נגמר לפני שהפקודה הוצבה', sleeve='bid', side='buy', want_usd=usd); return
                 self._scen('bid', level=level, usd=usd, window_s=max(exp / 1000. - now, 60.), hold_days=int(tb.get('hold_days') or 2))
                 rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp)
                 if rec and rec['status'] not in ('rejected',): b.update(state='resting', cid=rec['cid'], level=level, window=w, expire=exp / 1000, hold_days=int(tb.get('hold_days') or 2)); self._event('bid', f'קניית טווח הוצבה: {qty:.6f} BTC ב-{level:,.1f}$ עד {time.strftime("%d.%m %H:%M", time.gmtime(exp/1000))} UTC', push=True)
@@ -2776,17 +2883,32 @@ class LiveBot:
             t = float(seen['t'])
         return 0 <= self.clock() - t < hrs * 3600
 
-    def _swing_paper(self, q, sw=None, p=None):
+    def _swing_levels(self, sw, real):
+        """9.9.24: the swing's target, stop and holding time as (target factor, stop factor, seconds, measured). The tested rule's fixed ones
+        (5%, 5%, 7 days) unless the plan carries measured ones (measure.py through the engine: tp_meas, sl_meas, days_meas, as fractions and
+        days). real=True (an order in real money or on the account's venue) takes them only when the engine marks them promoted (meas_real:
+        a lesson the user promoted); the paper twin (real=False) takes them as soon as they exist."""
+        fx = (1.05, .95, 7 * 86400., False)
+        try:
+            if not isinstance(sw, dict) or (real and sw.get('meas_real') is not True): return fx
+            tp = float(sw['tp_meas']); sl = float(sw['sl_meas']); dy = float(sw['days_meas'])
+            if not (0 < tp <= 1. and 0 < sl < .9 and 0 < dy <= 400.): return fx
+            return (1 + tp, 1 - sl, dy * 86400., True)
+        except Exception: return fx
+
+    def _swing_paper(self, q, sw=None, p=None, key='swing_paper'):
         """9.9.3 (K1/K2): in a live account the swing sleeve trades on paper unless safety.swing_real is on (and its phrase was typed). The same
         entry (a limit 1% under the mid for 24 hours), target and stop (5%) and 7-day exit as the real one, on CEX.IO's live quotes; the trades
         are kept in st['swing_paper'] for the page. Fills are optimistic (a resting buy fills once the ask reaches it)."""
-        P = self.st.setdefault('swing_paper', dict(state='idle', trades=[])); now = self.clock(); fee = self._hv_fee()
+        P = self.st.setdefault(key, dict(state='idle', trades=[])); now = self.clock(); fee = self._hv_fee(); tag = 'נייר' if key == 'swing_paper' else 'נייר, יעד נמדד'
         if sw is not None and P.get('state') == 'idle':
             price = q['mid'] * (1 - float(self.cfg['swing_discount']))
             P.update(state='entry', price=round(price, 2), t=now, until=now + float(self.cfg['swing_entry_hours']) * 3600, p=p)
-            self._event('swing', f'תנודה קצרה (נייר): אות {p*100:.0f}%, כניסה מדומה ב-{price:,.1f}$. בכסף אמיתי רק עם safety.swing_real והמשפט.'); return
+            if key != 'swing_paper': P['lv'] = list(self._swing_levels(sw, False))
+            self._event('swing', f'תנודה קצרה ({tag}): אות {p*100:.0f}%, כניסה מדומה ב-{price:,.1f}$. בכסף אמיתי רק עם safety.swing_real והמשפט.'); return
         if P.get('state') == 'entry':
-            if q['ask'] <= P['price']: P.update(state='holding', entry=P['price'], tp=P['price'] * 1.05, sl=P['price'] * .95, until=now + 7 * 86400, t_in=now)
+            lv_ = P.get('lv') or [1.05, .95, 7 * 86400, False]
+            if q['ask'] <= P['price']: P.update(state='holding', entry=P['price'], tp=P['price'] * float(lv_[0]), sl=P['price'] * float(lv_[1]), until=now + float(lv_[2]), t_in=now)
             elif now >= P['until']: P.update(state='idle'); P['trades'] = (P['trades'] + [dict(t=round(now), p=P.get('p'), result='לא התמלאה')])[-100:]
             return
         if P.get('state') == 'holding':
@@ -2795,43 +2917,49 @@ class LiveBot:
             pnl = ex * (1 - fee) / (P['entry'] * (1 + fee)) - 1
             P['trades'] = (P['trades'] + [dict(t=round(now), p=P.get('p'), entry=round(P['entry'], 2), exit=round(ex, 2), pnl_pct=round(pnl * 100, 3),
                                                result='יעד' if ex == P['tp'] else ('עצירה' if q['bid'] <= P['sl'] else 'זמן'))])[-100:]
-            P.update(state='idle'); self._event('swing', f'תנודה קצרה (נייר): יצאה ב-{ex:,.1f}$, {pnl*100:+.2f}% אחרי עמלות')
+            P.update(state='idle'); self._event('swing', f'תנודה קצרה ({tag}): יצאה ב-{ex:,.1f}$, {pnl*100:+.2f}% אחרי עמלות')
 
     def _swing(self, q):
         sw = (self.plan or {}).get('swing') or {}; s = self.st['swing']; now = self.clock(); lim = self.venue.limits()
         if (self.st.get('swing_paper') or {}).get('state') in ('entry', 'holding'): self._swing_paper(q)
+        if (self.st.get('swing_paper_meas') or {}).get('state') in ('entry', 'holding'): self._swing_paper(q, key='swing_paper_meas')
         if s['state'] == 'idle':
             at = sw.get('at'); p = sw.get('p')
             if at and at != s.get('last_at') and p is not None:
                 if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and self.st.get('mode') == 'live': return   # 9.9.6: looked at again next step
                 s['last_at'] = at; age = now - (_ts(at) or now)
-                if p < float(sw.get('theta', .65)): return
-                if age > 3 * 3600: self._event('skip', 'תנודה קצרה: האות ישן מדי (הבוט עלה אחרי שהאות ניתן)'); return
-                if self.blocked(entry=True): self._event('skip', f'תנודה קצרה: לא נכנסה ({self._entry_why()})'); return
-                if self.st['bid']['state'] in ('resting',): self._event('skip', 'תנודה קצרה: המזומן שמור לקניית הטווח'); return
+                if p < float(sw.get('theta', .65)): self._block('swing_below_theta', f"תנודה קצרה: סיכוי {p*100:.0f}% מתחת לסף {float(sw.get('theta', .65))*100:.0f}%", sleeve='swing', side='buy'); return
+                if age > 3 * 3600: self._event('skip', 'תנודה קצרה: האות ישן מדי (הבוט עלה אחרי שהאות ניתן)', code='swing_stale', ctx=dict(sleeve='swing', side='buy')); return
+                if self.safe('meas_paper', True) and self._swing_levels(sw, False)[3]: self._swing_paper(q, sw, p, key='swing_paper_meas')      # 9.9.24: the same signal with the measured target, stop and time, on paper
+                if self.blocked(entry=True, sleeve='swing'): self._event('skip', f"תנודה קצרה: לא נכנסה ({self._entry_why('swing')})", code=self._entry_code('swing'), ctx=dict(sleeve='swing', side='buy')); return
+                if self.st['bid']['state'] in ('resting',): self._event('skip', 'תנודה קצרה: המזומן שמור לקניית הטווח', code='swing_cash_reserved', ctx=dict(sleeve='swing', side='buy')); return
                 if self.st.get('mode') == 'live' and not self.safe('swing_real', False):
                     # 9.9.3 (K1/K2): no edge after the account's costs; in real money only with safety.swing_real on and the phrase. Paper here.
+                    self._block('swing_paper_only', 'תנודה קצרה: אות בכסף אמיתי נרשם על הנייר בלבד (safety.swing_real כבוי)', sleeve='swing', side='buy')
                     self._swing_paper(q, sw, p); return
                 if self.safe('swing_needs_confirm', True) and not (self.st.get('swing_ok') or {}).get('on'):
                     # 9.9.2: the swing model is not in the research registry and was tested at 0.12% a side; it trades real money only after its phrase
-                    self._event('skip', f"תנודה קצרה: אות ({p*100:.0f}%) לא בוצע: התנודה הקצרה בכסף אמיתי כבויה עד שתקליד את המשפט שלה"); return
+                    self._event('skip', f"תנודה קצרה: אות ({p*100:.0f}%) לא בוצע: התנודה הקצרה בכסף אמיתי כבויה עד שתקליד את המשפט שלה", code='swing_needs_confirm', ctx=dict(sleeve='swing', side='buy')); return
                 price = lim.px_buy(q['mid'] * (1 - float(self.cfg['swing_discount']))); eu = self.eq_used(q) or 0.
                 usd = min(self.free_usd() * .995, eu * self.dial()) if eu else self.free_usd() * .995
                 ms_ = float(self.safe('swing_max_share', 0) or 0)
-                if ms_ > 0: usd = min(usd, ms_ * eu * self.dial()) if eu else 0.      # 9.9.2: at most this share of the account (9.9.1: all free cash)
+                if ms_ > 0:
+                    u0_ = usd; usd = min(usd, ms_ * eu * self.dial()) if eu else 0.      # 9.9.2: at most this share of the account (9.9.1: all free cash)
+                    if usd < u0_ - .01: self._block('swing_share_cap', f'תנודה קצרה: עד {ms_*100:.0f}% מהחשבון', sleeve='swing', side='buy', want_usd=u0_, got_usd=usd)
                 u1_, nt_ = self._entry_usd('swing', usd)
-                if u1_ < usd - .01: self._event('swing', f'תנודה קצרה: הסכום הוקטן ל-{u1_:.2f}$ (' + ' · '.join(nt_) + ')'); usd = u1_
+                if u1_ < usd - .01: self._event('swing', f'תנודה קצרה: הסכום הוקטן ל-{u1_:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='swing', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts)); usd = u1_
                 qty = lim.qty(usd / (price * 1.0026))
-                if not lim.ok(qty, price): self._event('skip', f'תנודה קצרה: הסכום ({usd:.2f}$) מתחת למינימום של הבורסה'); return
+                if not lim.ok(qty, price): self._event('skip', f'תנודה קצרה: הסכום ({usd:.2f}$) מתחת למינימום של הבורסה', code='exch_min', ctx=dict(sleeve='swing', side='buy', want_usd=usd)); return
                 rec = self._place('swing', 'buy', qty, price, tif='GTD', expire_ms=(now + float(self.cfg['swing_entry_hours']) * 3600) * 1000)
-                if rec and rec['status'] != 'rejected': s.update(state='entry', cid=rec['cid'], p=p); self._event('swing', f'תנודה קצרה: פקודת כניסה {qty:.6f} BTC ב-{price:,.1f}$ (סיכוי {p*100:.0f}%)', push=True)
+                if rec and rec['status'] != 'rejected': s.update(state='entry', cid=rec['cid'], p=p, lv=list(self._swing_levels(sw, True))); self._event('swing', f'תנודה קצרה: פקודת כניסה {qty:.6f} BTC ב-{price:,.1f}$ (סיכוי {p*100:.0f}%)', push=True)
             return
         rec = self.st['orders'].get(s.get('cid') or '')
         if s['state'] == 'entry':
             if rec is None: s['state'] = 'idle'; return
             if not rec.get('final'): return
             if s.get('lot', 0.) > 0 and lim.ok(s['lot'], q['mid']):
-                e = rec.get('avg') or rec['price']; s.update(state='holding', entry=e, tp=lim.px_sell(e * 1.05), sl=e * .95, until=now + 7 * 86400, tp_cid=None)
+                e = rec.get('avg') or rec['price']; lv_ = s.get('lv') or [1.05, .95, 7 * 86400, False]       # 9.9.24: the levels kept when the order was sent (the fixed 5% / 5% / 7 days unless a promoted lesson set measured ones)
+                s.update(state='holding', entry=e, tp=lim.px_sell(e * float(lv_[0])), sl=e * float(lv_[1]), until=now + float(lv_[2]), tp_cid=None)
                 self._event('swing', f'תנודה קצרה: נכנסה {s["lot"]:.6f} BTC ב-{e:,.1f}$; יעד {s["tp"]:,.1f}$, עצירה {s["sl"]:,.1f}$', push=True)
             else: s.update(state='idle' if s.get('lot', 0.) <= 0 else 'exiting'); (self._new_chase('swing', 'sell', s['lot']) if s['state'] == 'exiting' else None)
             return
@@ -2882,16 +3010,16 @@ class LiveBot:
         on = [r for r in rules if r.get('id') in ids and r.get('target') is not None]
         tgt = sum(min(1., max(0., float(r['target']))) for r in on) * share * self.dial(); L['targets'] = {r['id']: r['target'] for r in on}; L['share'] = share
         cap_ = float(self.safe('lab_share_cap', 0) or 0)
-        if cap_ > 0 and tgt > cap_ * self.dial(): tgt = cap_ * self.dial(); L['capped'] = True        # 9.9.2: all lab rules together, at most this share
+        if cap_ > 0 and tgt > cap_ * self.dial(): self._block('lab_share_cap', f'כללי מעבדה: כל הכללים יחד עד {cap_*100:.0f}% מהחשבון', sleeve='lab', side='buy', want_usd=tgt * eq, got_usd=cap_ * self.dial() * eq); tgt = cap_ * self.dial(); L['capped'] = True        # 9.9.2: all lab rules together, at most this share
         else: L['capped'] = False
         want = tgt * eq / q['mid']; delta = want - L.get('lot', 0.)
         if self._chase_of('lab'): return
         if abs(delta) * q['mid'] < max(lim.min_usd(q['mid']), eq * share * .1): return
-        if delta > 0 and self.blocked(entry=True): return
+        if delta > 0 and self.blocked(entry=True, sleeve='lab'): self._block(self._entry_code('lab'), 'כללי מעבדה: קנייה לא נשלחה (' + self._entry_why('lab') + ')', sleeve='lab', side='buy', want_usd=delta * q['mid']); return
         if delta > 0:
             u1_, nt_ = self._entry_usd('lab', delta * q['mid'])
             if u1_ < delta * q['mid'] - .01:
-                if L.get('cut_note') != nt_: L['cut_note'] = nt_; self._event('lab', 'כללי מעבדה: הקנייה הוקטנה (' + ' · '.join(nt_) + ')')
+                if L.get('cut_note') != nt_: L['cut_note'] = nt_; self._event('lab', 'כללי מעבדה: הקנייה הוקטנה (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='lab', side='buy', want_usd=delta * q['mid'], got_usd=u1_, parts=self._cut_parts))
                 delta = lim.qty(u1_ / q['mid'])
                 if not lim.ok(delta, q['mid']): return
         self._new_chase('lab', 'buy' if delta > 0 else 'sell', abs(delta) if delta > 0 else min(-delta, L.get('lot', 0.)))
@@ -2908,7 +3036,7 @@ class LiveBot:
         if w:
             msg = f'חלון שורט נפתח (יעד הליבה {float(sh.get("core_target") or 0)*100:.0f}%). ' + (f'מסלול זול: {"CEX.IO Broker" if best == "broker" else "מרג׳ין"} — שורט {qty:.6f} BTC (50% מהחשבון).' if best else 'שני המסלולים יקרים מנקודת האיזון; הבוט לא ממליץ לפתוח.')
         else: msg = 'חלון השורט נסגר: לסגור את השורט אם נפתח.'
-        s['advice'] = msg; self._event('short', msg, push=True)
+        s['advice'] = msg; self._event('short', msg, push=True, code='short_spot' if w else None, ctx=dict(sleeve='short', side='sell', want_usd=qty * q['mid'] if q else None))
 
     # ---------- real account: value history and statistics
     def _equity_log(self, q):

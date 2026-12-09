@@ -58,9 +58,10 @@ def build(sources, px=None, now=None, vol_pct=None):
         rows.append(dict(src=s['src'], label=s.get('label') or s['src'], kind=s['kind'], h=float(s.get('h') or 0), group=group_of(float(s.get('h') or 0)), lean=l,
                          value=None if s.get('value') is None else (round(float(s['value']), 4) if not isinstance(s['value'], bool) else s['value']),
                          base=None if s.get('base') is None else round(float(s['base']), 4), age_s=s.get('age_s'), note=s.get('note')))
+        if s.get('novote'): rows[-1]['novote'] = True                        # 9.9.24: graded like every part, but no vote in the one decision and no contradiction
     groups = {}; contra = []
     for k, _, he in GROUPS:
-        g = [r for r in rows if r['group'] == k]; up = [r for r in g if r['lean'] > 0]; dn = [r for r in g if r['lean'] < 0]
+        g = [r for r in rows if r['group'] == k and not r.get('novote')]; up = [r for r in g if r['lean'] > 0]; dn = [r for r in g if r['lean'] < 0]
         groups[k] = dict(label=he, n=len(g), up=len(up), down=len(dn), flat=len(g) - len(up) - len(dn), lean=(1 if up and not dn else (-1 if dn and not up else 0)))
         if up and dn:
             contra.append(dict(group=k, label=he, up=[r['src'] for r in up], down=[r['src'] for r in dn],
@@ -78,23 +79,28 @@ def digest(board):
 ONE = dict(written='2026-12-02', step=.25, need=.5, prior=30, floor=.1, cost=.003, groups=('short', 'week'))
 
 
-def weights(record):
+def weights(record, mult=None):
     """How much each part counts in the one decision: a floor for everyone, plus what its graded record earned: (right - wrong) over
-    (n + 30), never below zero. A part with no record yet counts the floor; 30 graded leans all right would count about 0.6."""
+    (n + 30), never below zero. A part with no record yet counts the floor; 30 graded leans all right would count about 0.6.
+    9.9.24: mult = {src: factor} from a lesson the user promoted (lessons.py); None (the default) is exactly the rule above."""
     w = {}
     for r in record or []:
         w[r['src']] = round(ONE['floor'] + max(0., (float(r.get('right') or 0) - float(r.get('wrong') or 0)) / (float(r.get('n') or 0) + ONE['prior'])), 4)
+    for k, m in (mult or {}).items():
+        try: w[k] = round(max(0., w.get(k, ONE['floor']) * float(m)), 4)
+        except Exception: pass
     return w
 
 
-def one(board, v7_target, record=None):
+def one(board, v7_target, record=None, mult=None):
     """The one decision (written 2026-12-02, before any result of it): V7's target is the base. The other parts, for horizons up to a
     week, vote with their weights; when the weighted lean is at least +0.5 the exposure is one step (25 points) above V7's, at most
     -0.5 one step below, otherwise V7's own. V7 itself does not vote (it is the base). Returns dict(exposure, score, step, voters)."""
     if v7_target is None: return None
-    W = weights(record); num = den = 0.; voters = []
+    W = weights(record, mult); num = den = 0.; voters = []
     for r in (board or {}).get('rows') or []:
         if r['src'] == 'v7' or r['group'] not in ONE['groups']: continue
+        if r.get('novote') and r['src'] not in (mult or {}): continue       # 9.9.24: a part that is on the board to be graded only (the 28 frames) votes after a promoted lesson gives it a weight
         w = W.get(r['src'], ONE['floor']); num += w * r['lean']; den += w; voters.append(dict(src=r['src'], label=r['label'], lean=r['lean'], w=w))
     score = num / den if den > 0 else 0.; step = ONE['step'] if score >= ONE['need'] else (-ONE['step'] if score <= -ONE['need'] else 0.)
     x = min(1., max(0., float(v7_target) + step))

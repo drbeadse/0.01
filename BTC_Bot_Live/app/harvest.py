@@ -29,6 +29,7 @@ DEFAULT_PARAMS = dict(k=1., m=2., vmax=99., widen=1.)     # harvest_walk's choic
 class Ladder:
     def __init__(self, cash=0., fee=.0025, nmax=NMAX, state=None):
         self.cash = float(cash); self.fee = float(fee); self.nmax = int(nmax); self.lots = []; self.anchor = None; self.closed = []; self.seq = 0
+        self.tmin = None          # 9.9.24: a measured minimum target (a fraction, from measure.py through the executor); None = the tested rule exactly
         if state: self.load(state)
 
     # ---------- state
@@ -57,7 +58,7 @@ class Ladder:
         s0 = max(k * vol, .01); return ref * (1 - min(.6, s0 * widen ** n))
 
     def target(self, lv, vol, m):
-        return lv * (1 + max(m * vol, 2 * self.fee + .003))
+        return lv * (1 + max(m * vol, 2 * self.fee + .003, float(self.tmin or 0.)))        # 9.9.24: tmin can only raise the target; the rule's own floor stays
 
     def mark(self, px):
         """With no lot open the anchor follows the highest price (the frozen rule updates it on each bar's close)."""

@@ -1,0 +1,371 @@
+"""9.9.24: the gap between what the market offered and what the bot did, and what every gate is worth.
+
+Until now a block was a Hebrew sentence in the event list: it could be read, but it could not be counted, priced or learned from. Here:
+  GATES      the one registry of gate codes: every reason the executor (livebot.py) gives for not sending an order, or for sending a
+             smaller one, has a code, a layer (data, risk, rule, exchange, budget, user, model, lesson), the override key that lifts
+             it, and whether a lesson the user promoted may lift it (only a few rule gates may);
+  blocks     the executor writes one line per block to <account folder>/blocks/YYYY-MM.jsonl (livebot._block); read here;
+  what-if    for every block: what the blocked entry would have earned, from the minutes AFTER the block only (the entry is the open
+             of the first minute after it), with the measured exit of that sleeve's frame (measure.py: the realizable percent if one
+             is alive, else the close at the end of the frame), net of the measured cost (costs.py) at the order's size;
+  ledger     per gate code: how many blocks, the dollars of opportunities it missed, the dollars of losses it saved, its net worth
+             and a t statistic on blocks that do not overlap. A gate that costs money shows here, and so does one that earns its keep;
+  gap        every rise of the market whose net after cost is positive (the zigzag at a reversal of one round-trip cost) and where
+             it was lost, in order: no_signal -> signal_blocked (with the codes) -> sized_down -> placed_unfilled -> exit_early /
+             exit_late -> captured.
+For the time before the codes existed the reasons of the daily missed report (missed.gate_reasons) are mapped to the same codes.
+Everything here is a report: it reads files, decides nothing and sends nothing. The lessons loop (lessons.py) reads its output."""
+import os, json, csv, time, math, datetime as dt
+import numpy as np
+import tf28 as TF, costs as CO, measure as ME, stamp as SP
+
+L_HE = dict(data='נתונים', risk='סיכון', rule='כלל', exchange='בורסה', budget='תקציב', user='משתמש', model='מודל', lesson='לקח')
+
+
+def _g(he, layer, override=None, relax=False, kind='block'): return dict(he=he, layer=layer, override=override, relax=relax, kind=kind)
+
+
+GATES = dict(
+    # the account
+    acct_off=_g('המסחר בחשבון כבוי', 'user'), acct_no_keys=_g('אין מפתחות לחשבון', 'user'),
+    # stops
+    halt_manual=_g('עצירה ידנית', 'user'), halt_balance=_g('עצירה: היתרה לא תואמת לספרים', 'risk'), halt_unknown=_g('עצירה: פקודות שהבוט לא שלח', 'risk'),
+    halt_twin=_g('עצירה: עותק נוסף של הבוט', 'risk'), halt_expect=_g('רצפת הציפייה: אין כניסות חדשות', 'risk'), halt_other=_g('עצירה', 'risk'),
+    # pauses
+    pause_api=_g('השהיה: הבורסה לא עונה', 'exchange', 'pause_api'), pause_feed=_g('השהיה: אין מחיר חי', 'data', 'pause_feed'), pause_plan=_g('השהיה: התוכנית מהמנוע ישנה', 'data', 'pause_plan'),
+    pause_dq=_g('השהיה: איכות הנתונים', 'data', 'pause_dq'), pause_price=_g('השהיה: מחיר CEX.IO רחוק מ-Bitstamp', 'data', 'pause_price'), pause_daycap=_g('תקרת הפקודות היומית', 'budget', 'pause_daycap'),
+    dq_entry=_g('שעון המחשב לא מדויק: אין כניסות חדשות', 'data', 'dq_entry'), sync_unconfirmed=_g('מצב הפקודות בבורסה לא אושר', 'exchange', 'sync'),
+    # the risk authority, the allocator, the market state
+    risk_block=_g('רשות הסיכון חוסמת כניסות', 'risk', 'risk'), risk_size=_g('רשות הסיכון: גודל מוקטן', 'risk', kind='cut'), risk_max_buy=_g('רשות הסיכון: תקרת קנייה', 'risk', kind='cut'),
+    alloc_cap=_g('המקצה: תקרת המסלול', 'risk', kind='cut'), state_cash=_g('מצב השוק: נתח מהמזומן הפנוי', 'model', kind='cut'), size_cut=_g('הקטנת גודל (כמה סיבות יחד)', 'risk', kind='cut'),
+    # the exchange and the budget
+    exch_min=_g('מתחת למינימום של הבורסה', 'exchange'), exch_reject=_g('הבורסה דחתה את הפקודה', 'exchange'), api_budget=_g('תקציב הקריאות לבורסה נגמר לדקה', 'budget'), no_cash=_g('אין מספיק דולרים פנויים', 'budget'),
+    # the core
+    core_target_zero=_g('יעד הליבה של V7 הוא 0%', 'model'), core_gap_small=_g('ליבה: פער קטן מחצי המינימום', 'exchange'), core_min_flip=_g('ליבה: לא מעגלים לפקודה שמבטלת את הקודמת', 'rule'),
+    # the range buy
+    bid_no_level=_g('קניית טווח: אין רמה או סכום', 'model'), bid_expired=_g('קניית טווח: החלון נגמר', 'rule'), rule_a1_core0=_g('כלל A1: אין קניית טווח כשיעד הליבה 0%', 'rule', relax=True),
+    rule_a2_cap=_g('כלל A2: תקרת נתח לקניית הטווח', 'rule', relax=True, kind='cut'), rule_d1_surprise=_g('כלל D1: הקטנה אחרי הפתעה כלפי מטה', 'rule', relax=True, kind='cut'),
+    event_window=_g('חלון אירוע מאקרו: קנייה ממתינה', 'rule', relax=True),
+    # the swing
+    swing_below_theta=_g('תנודה קצרה: הסיכוי מתחת לסף', 'model'), swing_stale=_g('תנודה קצרה: האות ישן', 'data'), swing_cash_reserved=_g('תנודה קצרה: המזומן שמור לקניית הטווח', 'budget'),
+    swing_paper_only=_g('תנודה קצרה: בכסף אמיתי על הנייר בלבד', 'user'), swing_needs_confirm=_g('תנודה קצרה: ממתינה למשפט האישור שלה', 'user'), swing_share_cap=_g('תנודה קצרה: תקרת נתח מהחשבון', 'risk', kind='cut'),
+    # the lab, the short
+    lab_share_cap=_g('כללי מעבדה: תקרת הנתח הכולל', 'risk', kind='cut'), short_spot=_g('חלון שורט: בספוט אין שורט', 'exchange'),
+    # the harvest
+    hv_paused=_g('קציר טווח: מושהה', 'user'), hv_not_real=_g('קציר טווח: לא בכסף אמיתי', 'user'), hv_stop=_g('קציר טווח: תקרת ההפסד', 'risk', 'hv_stop'), hv_gate_closed=_g('קציר טווח: השער היומי סגור', 'model'),
+    hv_no_vol=_g('קציר טווח: אין תנודתיות של 30 יום', 'data'), hv_all_lots=_g('קציר טווח: כל המנות פתוחות', 'budget'), hv_no_cash=_g('קציר טווח: אין מזומן למנה', 'budget'), hv_backoff=_g('קציר טווח: המתנה אחרי דחייה', 'exchange'),
+    hv_daycap=_g('קציר טווח: תקרת הפקודות היומית', 'budget'), hv_btc_held=_g('קציר טווח: הביטקוין מוחזק בפקודה אחרת', 'budget'),
+    # the engine's own gates (read from the minute snapshots; the executor never sees them)
+    cost_gate=_g('שער העלות: התנועה הצפויה קטנה מעלות סבב', 'model'), loop_shadow=_g('שיטה במעגל רצה בצל בלבד', 'model'),
+    # the error loop
+    lesson_block=_g('לקח חוסם כניסות', 'lesson', 'lessons'), lesson_size=_g('לקח: גודל מוקטן', 'lesson', 'lessons', kind='cut'))
+RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
+STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
+STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',
+                exit_early='נכנס ויצא מוקדם מדי', exit_late='נכנס ויצא מאוחר מדי', captured='נתפס')
+# the sentences of the versions before the codes (events and the missed report's reasons) -> the same codes, first match wins
+_TEXT = (('לא בוצע: התנודה הקצרה בכסף אמיתי כבויה', 'swing_needs_confirm'), ('ממתינה למשפט שלה', 'swing_needs_confirm'), ('רק עם safety.swing_real', 'swing_paper_only'), ('מתחת לסף', 'swing_below_theta'), ('האות ישן', 'swing_stale'),
+         ('המזומן שמור לקניית הטווח', 'swing_cash_reserved'), ('כלל A1', 'rule_a1_core0'), ('כלל A2', 'rule_a2_cap'), ('כלל D1', 'rule_d1_surprise'), ('קנייה ממתינה עד אחרי', 'event_window'),
+         ('אין מספיק דולרים פנויים', 'no_cash'), ('תקציב הקריאות', 'api_budget'), ('מתחת למינימום של הבורסה', 'exch_min'), ('הבורסה דחתה', 'exch_reject'), ('הפקודה נדחתה', 'exch_reject'),
+         ('לא מעגלים לפקודה', 'core_min_flip'), ('נצבר; יבוצע כשיגיע', 'core_gap_small'), ('הקנייה הוקטנה', 'size_cut'), ('הסכום הוקטן', 'size_cut'), ('רצפת הציפייה', 'halt_expect'), ('רשות הסיכון', 'risk_block'),
+         ('שעון', 'dq_entry'), ('מצב הפקודות בבורסה לא אושר', 'sync_unconfirmed'), ('הבורסה לא עונה', 'pause_api'), ('אין מחיר חי', 'pause_feed'), ('התוכנית מהמנוע ישנה', 'pause_plan'), ('איכות הנתונים', 'pause_dq'),
+         ('רחוק', 'pause_price'), ('תקרת הפקודות היומית', 'pause_daycap'), ('תקרת פקודות יומית', 'pause_daycap'), ('תקרת ההפסד', 'hv_stop'), ('השער היומי', 'hv_gate_closed'), ('שער העלות סגור', 'cost_gate'),
+         ('המסחר האמיתי כבוי', 'acct_off'), ('מצב צל', 'acct_off'), ('מצב הצללה', 'acct_off'), ('אין חשבון אמיתי', 'acct_no_keys'), ('חלון השורט', 'short_spot'), ('בספוט אין שורט', 'short_spot'),
+         ('V7 משנה יעד רק', 'core_target_zero'), ('V7 לא סוחר בתנודות', 'core_target_zero'), ('אין קניית טווח פתוחה', 'bid_no_level'), ('רץ בצל', 'loop_shadow'), ('לקח', 'lesson_block'), ('עצירה', 'halt_other'))
+
+
+def code_of_text(text):
+    """the gate code of a sentence written before the codes existed; None when no rule matches (it is then counted as 'no code')"""
+    s = str(text or '')
+    return next((c for k, c in _TEXT if k in s), None)
+
+
+def _r(x, d=4): return None if x is None or not np.isfinite(x) else round(float(x), d)
+def _iso(t): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(float(t)))
+def _f(x, d=None):
+    try:
+        v = float(x); return v if v == v else d
+    except Exception: return d
+
+
+def _accounts(home):
+    d = os.path.join(home, 'state')
+    try: return sorted((('main' if x == 'live' else x[5:]), os.path.join(d, x)) for x in os.listdir(d) if x == 'live' or x.startswith('live_'))
+    except Exception: return []
+
+
+# ---------------------------------------------------------------- reading
+def read_blocks(home, t0=None, t1=None, accts=None):
+    """the executor's block lines of every account between t0 and t1 (epoch seconds), sorted by time. A broken line is skipped and counted."""
+    out = []; bad = 0
+    for name, d in _accounts(home):
+        if accts and name not in accts: continue
+        bd = os.path.join(d, 'blocks')
+        try: files = sorted(f for f in os.listdir(bd) if f.endswith('.jsonl'))
+        except Exception: files = []
+        for f in files:
+            try:
+                y, m = int(f[:4]), int(f[5:7]); a = dt.datetime(y, m, 1, tzinfo=dt.timezone.utc).timestamp(); b = dt.datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=dt.timezone.utc).timestamp()
+                if (t1 is not None and a >= t1) or (t0 is not None and b <= t0): continue
+            except Exception: pass
+            try:
+                with open(os.path.join(bd, f), encoding='utf-8') as fh:
+                    for ln in fh:
+                        try: r = json.loads(ln)
+                        except Exception: bad += 1; continue
+                        t = _f(r.get('t'))
+                        if t is None or (t0 is not None and t < t0) or (t1 is not None and t >= t1): continue
+                        r['acct'] = r.get('acct') or name; out.append(r)
+            except Exception: bad += 1
+    out.sort(key=lambda r: r['t']); return out, bad
+
+
+def read_journal(home, t0=None, t1=None, accts=None):
+    """every account's journal rows (place, fill, reject ...) between t0 and t1: dict(t, acct, mode, kind, sleeve, side, qty, price, usd, fee, cid, cycle)"""
+    out = []
+    for name, d in _accounts(home):
+        if accts and name not in accts: continue
+        try:
+            with open(os.path.join(d, 'journal.csv'), encoding='utf-8', newline='') as fh:
+                for r in csv.DictReader(fh):
+                    try: t = dt.datetime.strptime(r['t'][:19], '%Y-%m-%d %H:%M:%S').replace(tzinfo=dt.timezone.utc).timestamp()
+                    except Exception: continue
+                    if (t0 is not None and t < t0) or (t1 is not None and t >= t1): continue
+                    out.append(dict(t=t, acct=name, mode=r.get('mode'), kind=r.get('kind'), sleeve=r.get('sleeve'), side=r.get('side'), qty=_f(r.get('qty')), price=_f(r.get('price')), usd=_f(r.get('usd')), fee=_f(r.get('fee'), 0.),
+                                    cid=r.get('cid'), cycle=r.get('cycle') or ''))
+        except Exception: pass
+    out.sort(key=lambda r: r['t']); return out
+
+
+def legacy_blocks(home, t0=None, t1=None):
+    """the time before the codes: the daily missed reports' reasons (missed.gate_reasons, taken from the minute snapshot of each moment)
+    as block lines with the same codes. A sentence no rule knows gets code None and is counted, not dropped."""
+    out = []; d = os.path.join(home, 'state', 'missed'); unknown = 0
+    try: files = sorted(f for f in os.listdir(d) if f.endswith('.json') and len(f) == 15)
+    except Exception: files = []
+    for f in files:
+        try: rep = json.load(open(os.path.join(d, f), encoding='utf-8'))
+        except Exception: continue
+        for r in rep.get('rows') or []:
+            t = _f(r.get('t'))
+            if t is None or (t0 is not None and t < t0) or (t1 is not None and t >= t1) or r.get('window') != '1h': continue      # one window size, so a moment is not counted four times
+            for w in r.get('why') or []:
+                c = code_of_text(w); unknown += c is None
+                out.append(dict(t=t, ts=_iso(t), acct='main', mode='live', cycle='', sleeve='*', side='buy', code=c or 'no_code', want_usd=None, got_usd=0., px=None, text=str(w)[:240], legacy=True))
+    out.sort(key=lambda r: r['t']); return out, unknown
+
+
+# ---------------------------------------------------------------- the exit that is measured, and what would have happened
+def exit_plan(summ, sleeve, usd=100., sleeve_tf=None):
+    """the exit a blocked entry of this sleeve is judged with: the frame the sleeve works in (stamp.SLEEVE_TF), its length as the horizon,
+    and the realizable percent measure.py found for that frame and order size - when there is none, the close at the end of the frame."""
+    tf = (sleeve_tf or SP.SLEEVE_TF).get(sleeve) or '1d'; p = None; why = 'אין מדידה שמורה: יציאה בסגירת סוף הטווח'
+    try:
+        r = ME.realizable(summ, tf, usd, kind='open') if summ else None
+        if r and r.get('best'): p = float(r['best']['p']) / 100.; why = f"האחוז הנמדד של {TF.HE.get(tf, tf)}: {r['best']['p']}%"
+        elif r: why = 'אין אחוז בר-מימוש לטווח ולגודל הזה: יציאה בסגירת סוף הטווח'
+    except Exception: pass
+    return dict(tf=tf, horizon_min=int(TF.LEN_MIN[tf]), p=p, basis=why)
+
+
+def whatif(M, t, C, usd=100., horizon_min=1440, p=None, side='buy'):
+    """What the blocked order would have done, from the minutes AFTER second t only. buy: in at the open of the first minute after t, out
+    by a limit at entry*(1+p) when p is given and the price trades through it, else at the close of the last minute of the horizon; net of
+    the round-trip cost at this order size. sell: the fall that selling at that open would have avoided over the horizon, less one side's
+    cost. Returns None while the minutes of the whole horizon are not there yet (nothing is graded on a part of its window)."""
+    em = M['em']; m0 = int(t // 60) + 1; i0 = int(np.searchsorted(em, m0)); end = m0 + int(horizon_min)
+    if i0 >= len(em) or int(em[-1]) < end - 1: return None
+    i1 = int(np.searchsorted(em, end)); e = float(M['o'][i0])
+    if i1 <= i0 or not e > 0: return None
+    h = M['h'][i0:i1]; l = M['l'][i0:i1]; last = float(M['c'][i1 - 1]); mfe = float(h.max()) / e - 1.; mae = float(l.min()) / e - 1.
+    if side == 'sell':
+        ret = last / e - 1.; cost = C.side(usd, taker=True, out=True)
+        return dict(t_in=int(em[i0]) * 60, entry=e, t_out=int(em[i1 - 1]) * 60 + 60, exit=last, hit=False, gross=-ret, cost=cost, net=-ret - cost, mfe=mfe, mae=mae)
+    hit = False; j = i1 - i0 - 1; ex = last
+    if p is not None and p > 0:
+        w = np.flatnonzero(h > e * (1. + p))
+        if len(w): hit = True; j = int(w[0]); ex = e * (1. + p)
+    gross = ex / e - 1.; cost = C.limit_exit(usd) if hit else C.market_exit(usd)
+    return dict(t_in=int(em[i0]) * 60, entry=e, t_out=int(em[i0 + j]) * 60 + 60, exit=ex, hit=hit, gross=gross, cost=cost, net=gross - cost, mfe=mfe, mae=mae)
+
+
+def intervals(blocks, slack=300.):
+    """when each (account, code, sleeve) was blocking: a line opens an interval, its heartbeats extend it; [first, last + slack]"""
+    out = {}
+    for r in blocks:
+        k = (r.get('acct'), r.get('code'), r.get('sleeve')); L = out.setdefault(k, [])
+        if r.get('hb') and L and (r['t'] - L[-1][1] <= 3600. + 2 * slack or abs((_f(r.get('since'), -1.)) - L[-1][0]) <= 1.): L[-1][1] = r['t'] + slack      # the heartbeat names the start of its episode
+        elif L and r['t'] <= L[-1][1]: L[-1][1] = max(L[-1][1], r['t'] + slack)
+        else: L.append([r['t'], r['t'] + slack])
+    return out
+
+
+# ---------------------------------------------------------------- the gate ledger
+def ledger(blocks, M, C, summ=None, ref_usd=100., min_n=30, sleeve_tf=None):
+    """Per gate code: its blocks, each one's what-if (buy side; the dollars are the ones the gate kept back, or ref_usd when the block had
+    no size), the opportunities missed, the losses saved, the gate's net worth = saved - missed, and t on blocks whose windows do not
+    overlap. verdict: 'saves' / 'costs' only when |t| clears the bar for the number of gates judged (measure.t_required)."""
+    per = {}; ex_cache = {}
+    iv = intervals(blocks)
+    for r in blocks:
+        code = r.get('code') or 'no_code'
+        if code == 'size_cut' and len(r.get('parts') or []) == 1: code = r['parts'][0]
+        g = per.setdefault(code, dict(rows=[], hb=0, lines=0, sleeves={}, accts={}))
+        g['lines'] += 1; g['sleeves'][r.get('sleeve')] = g['sleeves'].get(r.get('sleeve'), 0) + 1; g['accts'][r.get('acct')] = g['accts'].get(r.get('acct'), 0) + 1
+        if r.get('hb'): g['hb'] += 1; continue
+        side = 'sell' if r.get('side') == 'sell' else 'buy'; want = _f(r.get('want_usd')); got = _f(r.get('got_usd'), 0.) or 0.
+        usd = max(want - got, 0.) if want is not None else None; size = usd if usd else ref_usd
+        if want is not None and usd is not None and usd < .005: continue                       # nothing was kept back
+        ek = (r.get('sleeve'), CO_size(size))
+        if ek not in ex_cache: ex_cache[ek] = exit_plan(summ, r.get('sleeve'), size, sleeve_tf)
+        ex = ex_cache[ek]; w = whatif(M, r['t'], C, size, ex['horizon_min'], ex['p'], side) if M is not None else None
+        g['rows'].append(dict(t=r['t'], acct=r.get('acct'), sleeve=r.get('sleeve'), side=side, usd=round(size, 2), assumed_usd=usd is None or not usd, w=w, tf=ex['tf']))
+    hours = {}
+    for (a, code, s), L in iv.items(): hours[code] = hours.get(code, 0.) + sum(b - a_ for a_, b in L) / 3600.
+    judged = sum(1 for g in per.values() if sum(1 for x in g['rows'] if x['w'] and x['side'] == 'buy') >= min_n); bar = ME.t_required(max(judged, 1)); out = []
+    # for the lessons loop: each graded block of a gate that a lesson may lift, as (time, what the blocked entry would have earned net)
+    samples = {c: [[x['t'], round(x['w']['net'], 8)] for x in g['rows'] if x['w'] is not None and x['side'] == 'buy'][-2000:] for c, g in per.items() if c in RELAXABLE}
+    for code, g in per.items():
+        G = GATES.get(code) or dict(he='סיבה בלי קוד (נוסח ישן שלא זוהה)', layer='?', override=None, relax=False, kind='block')
+        rows = [x for x in g['rows'] if x['w'] is not None and x['side'] == 'buy']; pend = sum(1 for x in g['rows'] if x['w'] is None); sells = [x for x in g['rows'] if x['side'] == 'sell' and x['w'] is not None]
+        net_usd = np.array([x['w']['net'] * x['usd'] for x in rows], float); net = np.array([x['w']['net'] for x in rows], float)
+        keep = []; last_out = -1.
+        for i, x in enumerate(rows):                                                              # windows that do not overlap, for t
+            if x['w']['t_in'] >= last_out: keep.append(i); last_out = x['w']['t_out']
+        v = -net[keep] if len(keep) else np.array([], float); sd = float(v.std(ddof=1)) if len(v) > 1 else 0.; t = float(v.mean() / (sd / math.sqrt(len(v)))) if sd > 0 else None
+        missed = float(net_usd[net_usd > 0].sum()) if len(net_usd) else 0.; saved = float(-net_usd[net_usd < 0].sum()) if len(net_usd) else 0.
+        if len(keep) < min_n: verdict = 'מעט מדי מקרים'
+        elif t is not None and t >= bar: verdict = 'השער חוסך כסף'
+        elif t is not None and t <= -bar: verdict = 'השער עולה כסף'
+        else: verdict = 'לא הוכרע'
+        out.append(dict(code=code, he=G['he'], layer=G['layer'], layer_he=L_HE.get(G['layer'], G['layer']), kind=G['kind'], override=G['override'], relax=bool(G['relax']), lines=g['lines'], blocks=len(g['rows']), graded=len(rows), pending=pend,
+                        hours=_r(hours.get(code, 0.), 1), usd_kept_back=_r(sum(x['usd'] for x in rows), 2), assumed_size=sum(1 for x in rows if x['assumed_usd']), missed_usd=_r(missed, 2), saved_usd=_r(saved, 2), value_usd=_r(saved - missed, 2),
+                        mean_net_pct=_r(float(net.mean()) * 100, 4) if len(net) else None, hit_pct=_r(100. * sum(1 for x in rows if x['w']['hit']) / len(rows), 1) if rows else None, n_indep=len(keep), t=_r(t, 2), t_req=bar, verdict=verdict,
+                        sells=len(sells), sell_value_usd=_r(sum(x['w']['net'] * x['usd'] for x in sells), 2) if sells else None, sleeves=g['sleeves'], accts=g['accts'], tf=sorted({x['tf'] for x in rows})))
+    out.sort(key=lambda r: (r['value_usd'] if r['value_usd'] is not None else 0.))
+    return dict(rows=out, judged=judged, t_req=bar, min_n=min_n, ref_usd=ref_usd, samples=samples,
+                note='שווי השער = הפסדים שנחסכו פחות הזדמנויות שהוחמצו, על הדולרים שהשער עצר. מה-שהיה-קורה נמדד רק מהדקות שאחרי החסימה, ביציאה הנמדדת של אותו מסלול, אחרי עלות. שער הוא "עולה כסף" או "חוסך כסף" רק כש-t עובר את הרף למספר השערים שנשפטו.')
+
+
+def CO_size(usd):
+    """the measured order size a dollar amount is read at (the same rule as measure.size_key)"""
+    try: return ME.size_key(None, usd)
+    except Exception: return '100'
+
+
+# ---------------------------------------------------------------- the opportunities and where each one was lost
+def opportunities(M, C, usd=100., t_from=None, t_to=None):
+    """every leg of the market between two minutes whose size is above one round-trip cost at this order size (the zigzag at a reversal
+    of that cost): a rise is an opportunity of a spot account, its net = the rise less the cost; a fall is listed for the record (spot
+    cannot short). cls: 'net' (under 5%), '5-10', '10+'. In hindsight: the upper bound, not what could be taken."""
+    rt = C.limit_exit(usd); out = []
+    for g in ME.legs(M, rt, t_from, t_to):
+        pct = g['pct'] / 100.; up = pct > 0; a = abs(pct)
+        if a <= rt: continue
+        out.append(dict(t0=g['t0'], t1=g['t1'], a=g['a'], b=g['b'], up=bool(up), pct=round(pct * 100, 4), net_pct=round((a - rt) * 100, 4), cls='10+' if a >= .10 else ('5-10' if a >= .05 else 'net'), minutes=int(g['t1'] - g['t0'])))
+    return out, rt
+
+
+def attribute(opps, blocks, journal, acct=None, mode=None, usd=100., rt=.005, t_end=None):
+    """Where each rise was lost, the furthest step it reached: no buy intent at all (no_signal); an intent a gate stopped
+    (signal_blocked, with the codes); an order that went smaller than wanted (sized_down, kept as a flag when it then filled); an order
+    that rested unfilled (placed_unfilled); a fill that left before half of what was still there (exit_early) or that sat through the
+    top and gave it back (exit_late); captured. One account (acct) or all; mode filters the journal ('live' / 'shadow')."""
+    J = [r for r in journal if (acct is None or r['acct'] == acct) and (mode is None or r.get('mode') == mode)]
+    B = [r for r in blocks if (acct is None or r.get('acct') == acct) and r.get('side') != 'sell']
+    iv = intervals(B); rows = []
+    for o in opps:
+        if not o['up']: rows.append(dict(o, stage='short_only', stage_he='ירידה: בספוט אין שורט', codes=['short_spot'], lost_usd=0., got_pct=None)); continue
+        a, b = o['t0'] * 60., o['t1'] * 60.
+        buys = [r for r in J if r['kind'] == 'fill' and r['side'] == 'buy' and a <= r['t'] < b and r.get('price')]
+        places = [r for r in J if r['kind'] == 'place' and r['side'] == 'buy' and a <= r['t'] < b]
+        codes = sorted({k[1] for k, L in iv.items() if any(x0 < b and x1 > a for x0, x1 in L)})
+        cuts = [c for c in codes if (GATES.get(c) or {}).get('kind') == 'cut']; hard = [c for c in codes if c not in cuts]
+        net = o['net_pct'] / 100.; row = dict(o, codes=codes, sized_down=bool(cuts) and bool(buys or places))
+        if buys:
+            q = sum(r['qty'] or 0. for r in buys) or 1e-12; pb = sum((r['qty'] or 0.) * r['price'] for r in buys) / q; t_b = min(r['t'] for r in buys); avail = o['b'] / pb - 1.
+            s_in = [r for r in J if r['kind'] == 'fill' and r['side'] == 'sell' and t_b < r['t'] < b and r.get('price')]
+            s_out = [r for r in J if r['kind'] == 'fill' and r['side'] == 'sell' and r['t'] >= b and r.get('price')]
+            if s_in: ps = sum((r['qty'] or 0.) * r['price'] for r in s_in) / (sum(r['qty'] or 0. for r in s_in) or 1e-12); got = ps / pb - 1.; stage = 'captured' if got >= .5 * avail else 'exit_early'; opn = False
+            elif s_out: ps = s_out[0]['price']; got = ps / pb - 1.; stage = 'captured' if got >= .5 * avail else 'exit_late'; opn = False
+            else: got = None; stage = 'captured'; opn = True                                      # still held when the report ends: not judged as late
+            row.update(stage=stage, entry=round(pb, 2), avail_pct=_r(avail * 100, 4), got_pct=_r(got * 100, 4) if got is not None else None, open=opn,
+                       lost_usd=_r(max(avail - (got if got is not None else avail), 0.) * usd, 4) if stage != 'captured' else 0.)
+        elif places: row.update(stage='placed_unfilled', lost_usd=_r(net * usd, 4), got_pct=None)
+        elif hard: row.update(stage='signal_blocked', lost_usd=_r(net * usd, 4), got_pct=None)
+        elif cuts: row.update(stage='sized_down', lost_usd=_r(net * usd, 4), got_pct=None)
+        else: row.update(stage='no_signal', lost_usd=_r(net * usd, 4), got_pct=None)
+        row['stage_he'] = STAGE_HE[row['stage']]; rows.append(row)
+    ups = [r for r in rows if r['up']]; by_stage = {s: dict(n=0, lost_usd=0., he=STAGE_HE[s]) for s in STAGES}; by_cls = {}; by_code = {}
+    for r in ups:
+        s = by_stage[r['stage']]; s['n'] += 1; s['lost_usd'] = round(s['lost_usd'] + (r['lost_usd'] or 0.), 4)
+        c = by_cls.setdefault(r['cls'], dict(n=0, captured=0, net_pct_sum=0.)); c['n'] += 1; c['captured'] += r['stage'] == 'captured'; c['net_pct_sum'] = round(c['net_pct_sum'] + r['net_pct'], 4)
+        if r['stage'] in ('signal_blocked', 'sized_down'):
+            for k in r['codes']:
+                x = by_code.setdefault(k, dict(n=0, lost_usd=0., he=(GATES.get(k) or {}).get('he', k))); x['n'] += 1; x['lost_usd'] = round(x['lost_usd'] + (r['lost_usd'] or 0.) / max(len(r['codes']), 1), 4)
+    return dict(rows=rows, n=len(ups), falls=len(rows) - len(ups), by_stage=by_stage, by_class=by_cls, by_code=dict(sorted(by_code.items(), key=lambda kv: -kv[1]['lost_usd'])),
+                capture_pct=_r(100. * by_stage['captured']['n'] / len(ups), 2) if ups else None, usd=usd, round_trip_pct=_r(rt * 100, 4))
+
+
+# ---------------------------------------------------------------- the daily job
+def build(home, store=None, M=None, C=None, summ=None, days=30, now=None, usd=None, log=None, save=True, sleeve_tf=None, journal=None, blocks=None):
+    """The gap report of the last `days` days: the gate ledger, the opportunities and where each was lost, per account that trades.
+    The minutes come from the full-history store (histstore) or from M (dict em, o, h, l, c). Writes state/gap/latest.json."""
+    log = log or (lambda *a: None); now = float(now or time.time()); t1 = now; t0 = now - days * 86400.
+    C = C or CO.load(home); summ = summ if summ is not None else ME.load(home); usd = float(usd or ME.P0['ref_usd'])
+    if M is None and store is not None:
+        d0 = int(t0 // 86400) - 1; M = store.m1(d0, int(t1 // 86400) + 1)
+    if M is None or len(M.get('em', ())) < 2: return dict(ok=False, why='אין נרות דקה לתקופה: המאגר המלא עוד לא נבנה (דף "היסטוריה מלאה")', at=_iso(now))
+    if blocks is None: blocks, bad = read_blocks(home, t0, t1)
+    else: bad = 0
+    lg, unknown = legacy_blocks(home, t0, min(t1, blocks[0]['t']) if blocks else t1)                # the days before the first coded line
+    allb = sorted(lg + list(blocks), key=lambda r: r['t']); J = journal if journal is not None else read_journal(home, t0, t1)
+    led = ledger(allb, M, C, summ, ref_usd=usd, sleeve_tf=sleeve_tf); samples = led.pop('samples', {})
+    lb_h = sum(r.get('hours') or 0. for r in led['rows'] if r['code'] in ('lesson_block', 'lesson_size'))
+    opps, rt = opportunities(M, C, usd, int(t0 // 60), int(t1 // 60))
+    accts = {}
+    for name, d in _accounts(home):
+        md = next((r.get('mode') for r in reversed(J) if r['acct'] == name), None) or next((r.get('mode') for r in reversed(allb) if r.get('acct') == name), None)
+        a = attribute(opps, allb, J, acct=name, usd=usd, rt=rt); accts[name] = dict(mode=md, n=a['n'], by_stage=a['by_stage'], by_class=a['by_class'], by_code=a['by_code'], capture_pct=a['capture_pct'], rows=a['rows'][-400:])
+    tot = attribute(opps, allb, J, usd=usd, rt=rt)
+    big = [o for o in opps if o['up'] and o['cls'] != 'net']
+    out = dict(ok=True, at=_iso(now), t=now, days=days, from_=_iso(t0), minutes=int(len(M['em'])), usd=usd, round_trip_pct=_r(rt * 100, 4), costs=C.view() if hasattr(C, 'view') else None,
+               exits={s: exit_plan(summ, s, usd, sleeve_tf) for s in ('core', 'bid', 'swing', 'harvest', 'lab')}, ledger=led, samples=samples, lesson_block_share=_r(min(1., lb_h / (float(days) * 24.)) if days else 0., 4), blocks=dict(lines=len(blocks), legacy=len(lg), legacy_unknown=unknown, bad_lines=bad),
+               opportunities=dict(n=tot['n'], falls=tot['falls'], big=len(big), by_stage=tot['by_stage'], by_class=tot['by_class'], by_code=tot['by_code'], capture_pct=tot['capture_pct'], rows=tot['rows'][-400:]), accounts=accts,
+               headline=headline(led, tot),
+               note='הזדמנות = עלייה שהנטו שלה אחרי עלות סבב חיובי, נמדדת בדיעבד (גבול עליון, אף שיטה לא יודעת את השפל והשיא מראש). הייחוס אומר היכן בשרשרת היא אבדה; פנקס השערים אומר כמה שווה כל שער לפי מה שקרה אחרי כל חסימה.')
+    if save:
+        d = os.path.join(home, 'state', 'gap'); os.makedirs(d, exist_ok=True); p = os.path.join(d, 'latest.json')
+        with open(p + '.tmp', 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False, default=str)
+        os.replace(p + '.tmp', p)
+    log(f"gap: {tot['n']} הזדמנויות, {len(allb)} שורות חסימה, {len(led['rows'])} שערים")
+    return out
+
+
+def headline(led, tot):
+    """the three lines a person reads first"""
+    L = []; st = tot['by_stage']; n = tot['n']
+    if n: L.append(f"{n} עליות מעל עלות סבב בתקופה: " + ' · '.join(f"{STAGE_HE[s]} {st[s]['n']}" for s in STAGES if st[s]['n']))
+    else: L.append('לא הייתה בתקופה עלייה מעל עלות סבב')
+    cost = [r for r in led['rows'] if r['verdict'] == 'השער עולה כסף']; save_ = [r for r in led['rows'] if r['verdict'] == 'השער חוסך כסף']
+    L.append('שערים שעולים כסף (מובהק): ' + (' · '.join(f"{r['he']} ({r['value_usd']:+.2f}$)" for r in cost) if cost else 'אין'))
+    L.append('שערים שחוסכים כסף (מובהק): ' + (' · '.join(f"{r['he']} ({r['value_usd']:+.2f}$)" for r in save_) if save_ else 'אין'))
+    return L
+
+
+def view(home):
+    try: return json.load(open(os.path.join(home, 'state', 'gap', 'latest.json'), encoding='utf-8'))
+    except Exception: return dict(ok=False, why='דוח הפער עוד לא נבנה (רץ פעם ביום אחרי דוח הפספוסים)')
+
+
+def digest(v):
+    """a few lines for the AI brain and the export"""
+    if not v or not v.get('ok'): return [(v or {}).get('why') or 'אין דוח פער']
+    L = list(v.get('headline') or [])
+    for r in (v.get('ledger') or {}).get('rows', [])[:5]: L.append(f"שער {r['code']} ({r['he']}): {r['blocks']} חסימות, החמיץ {r['missed_usd']}$, חסך {r['saved_usd']}$, שווי {r['value_usd']}$, t={r['t']} ({r['verdict']})")
+    return L
+
+
+def gates_view():
+    """the registry as rows, for the page and the export"""
+    return [dict(code=k, **v, layer_he=L_HE.get(v['layer'], v['layer'])) for k, v in GATES.items()]
