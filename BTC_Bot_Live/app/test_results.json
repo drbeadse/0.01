@@ -1,0 +1,113 @@
+{
+ "test_accounts.py": {
+  "pass": 57,
+  "fail": 0
+ },
+ "test_cexapi.py": {
+  "pass": 31,
+  "fail": 0
+ },
+ "test_gtd.py": {
+  "pass": 33,
+  "fail": 0
+ },
+ "test_lab.py": {
+  "pass": 46,
+  "fail": 0
+ },
+ "test_livebot.py": {
+  "pass": 39,
+  "fail": 0
+ },
+ "test_macro.py": {
+  "pass": 17,
+  "fail": 0
+ },
+ "test_opps.py": {
+  "pass": 18,
+  "fail": 0
+ },
+ "test_recorder.py": {
+  "pass": 34,
+  "fail": 0
+ },
+ "test_scorecard.py": {
+  "pass": 68,
+  "fail": 0
+ },
+ "test_swings.py": {
+  "pass": 28,
+  "fail": 0
+ },
+ "test_tools.py": {
+  "pass": 45,
+  "fail": 0
+ },
+ "test_v80_account.py": {
+  "pass": 35,
+  "fail": 0
+ },
+ "test_v80_machine.py": {
+  "pass": 50,
+  "fail": 0
+ },
+ "test_v81_harvest.py": {
+  "pass": 22,
+  "fail": 0
+ },
+ "test_v81_live_harvest.py": {
+  "pass": 26,
+  "fail": 0
+ },
+ "test_v81_pages.py": {
+  "pass": 27,
+  "fail": 0
+ },
+ "test_v82.py": {
+  "pass": 76,
+  "fail": 0
+ },
+ "test_v821.py": {
+  "pass": 11,
+  "fail": 0
+ },
+ "test_v83.py": {
+  "pass": 32,
+  "fail": 0
+ },
+ "test_v90.py": {
+  "pass": 30,
+  "fail": 0
+ },
+ "test_v91.py": {
+  "pass": 57,
+  "fail": 0
+ },
+ "test_v92.py": {
+  "pass": 95,
+  "fail": 0
+ },
+ "test_v93.py": {
+  "pass": 64,
+  "fail": 0
+ },
+ "test_v94.py": {
+  "pass": 49,
+  "fail": 0
+ },
+ "test_v99.py": {
+  "pass": 158,
+  "fail": 0
+ },
+ "test_v991.py": {
+  "pass": 63,
+  "fail": 0
+ },
+ "test_verify.py": {
+  "pass": 35,
+  "fail": 0
+ },
+ "_made": "2026-11-16 09:19 UTC",
+ "_total": 1246,
+ "_failed": 0
+}

@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""8.0: upgrading without losing anything, and finding what an earlier install left behind.
+
+Why: 7.9 was installed in a new folder, so its real account had no keys (the user pressed "resume" five times), its paper accounts
+started again from 1000 on 14.11 (the V7 account showed 1003.6 instead of about 1014), and 7.6 kept running beside it.
+
+Three ways, all keep keys only on this computer and never print them:
+1. In place (UPGRADE.cmd, recommended): the new version's program files are copied over the old folder. state/, data/, learn/,
+   secrets/ and config.json stay where they are, so accounts, history, recordings and keys continue. The old program files are
+   kept in app_before_<version>/ for a way back. The running bot is asked to stop first.
+2. Import keys (button on the live page): copies secrets/cex_keys*.json from an earlier folder the bot found by itself.
+3. Move history (button on the live page): on the next start the earlier folder's state/ and learn/ (and the small data files)
+   are copied here; this folder's own state is kept aside in state_before_migrate_<time>/. Real-money trading starts OFF after a
+   move, like after a restore.
+
+Command line (UPGRADE.cmd):  python app/upgrade.py --to "<old folder>"  [--yes]
+                             python app/upgrade.py --list"""
+import os, sys, re, json, shutil, time, glob, argparse
+
+PROGRAM = ('app', 'frozen', 'tests')                                   # folders that belong to the program, replaced on upgrade
+PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'CHECK.cmd',
+                 'README.txt', 'CHECKLIST.txt', 'INSTALL.txt', 'CHANGELOG.txt', 'KNOWN_LIMITS.txt', 'PRIVACY.txt', 'DISCLAIMER.txt', 'requirements.txt', 'config.example.json')
+KEEP = ('state', 'data', 'learn', 'secrets', 'config.json', 'runtime', 'restore', 'OPEN_BOT.url')
+
+
+def version_of(folder):
+    try:
+        m = re.search(r"PKG='BTC_Bot_Live_v([0-9.]+)\.zip'", open(os.path.join(folder, 'app', 'engine.py'), encoding='utf-8', errors='replace').read())
+        return m.group(1) if m else '?'
+    except Exception: return None
+
+
+def vkey(v):
+    try: return tuple(int(x) for x in str(v).split('.'))
+    except Exception: return (0,)
+
+
+def describe(folder):
+    v = version_of(folder)
+    if v is None: return None
+    sec = sorted(os.path.basename(p) for p in glob.glob(os.path.join(folder, 'secrets', 'cex_keys*.json')))
+    mode = None; started = None; eq_rows = 0
+    try:
+        st = json.load(open(os.path.join(folder, 'state', 'live', 'state.json'), encoding='utf-8')); mode = st.get('mode'); started = st.get('started_at')
+    except Exception: pass
+    hb = None
+    for f in ('heartbeat.csv', 'history.csv', 'run.json'):
+        p = os.path.join(folder, 'state', f)
+        if os.path.exists(p): hb = max(hb or 0, os.path.getmtime(p))
+    run = None
+    try: run = json.load(open(os.path.join(folder, 'state', 'run.json'), encoding='utf-8'))
+    except Exception: pass
+    return dict(folder=os.path.abspath(folder), name=os.path.basename(os.path.dirname(os.path.abspath(folder))) + '/' + os.path.basename(os.path.abspath(folder)), version=v,
+                key_files=sec, has_keys=bool(sec), live_mode=mode, live_started=started, v7_start=(run or {}).get('v7_start'),
+                last_active=None if hb is None else time.strftime('%Y-%m-%d %H:%M', time.localtime(hb)), last_active_t=hb)
+
+
+def find_installs(home, max_entries=400):
+    """Other bot folders near this one: siblings, the siblings' BTC_Bot_Live subfolder, and the same one level higher. Newest first."""
+    me = os.path.abspath(home); seen = set(); out = []
+    parent = os.path.dirname(me); grand = os.path.dirname(parent)
+    roots = [parent, grand]
+    for r in roots:
+        try: names = sorted(os.listdir(r))[:max_entries]
+        except Exception: continue
+        for n in names:
+            for c in (os.path.join(r, n), os.path.join(r, n, 'BTC_Bot_Live')):
+                a = os.path.abspath(c)
+                if a == me or a in seen or not os.path.isfile(os.path.join(a, 'app', 'engine.py')): continue
+                seen.add(a); d = describe(a)
+                if d and d['version'] not in (None, '?'): out.append(d)       # only folders that are really a bot of a known version
+    out.sort(key=lambda d: (d['last_active_t'] or 0), reverse=True); out = out[:12]
+    for i, d in enumerate(out): d['idx'] = i
+    return out
+
+
+def import_keys(home, src, overwrite=False):
+    """Copies the key files of an earlier install. Returns the file names copied (never their content)."""
+    os.makedirs(os.path.join(home, 'secrets'), exist_ok=True); done = []; skipped = []
+    for p in glob.glob(os.path.join(src, 'secrets', 'cex_keys*.json')):
+        n = os.path.basename(p); dst = os.path.join(home, 'secrets', n)
+        if os.path.exists(dst) and not overwrite: skipped.append(n); continue
+        shutil.copy2(p, dst + '.tmp'); os.replace(dst + '.tmp', dst)
+        try: os.chmod(dst, 0o600)
+        except Exception: pass
+        done.append(n)
+    return dict(ok=bool(done), copied=done, skipped=skipped, error=None if done else ('הקבצים כבר קיימים כאן' if skipped else 'אין קבצי מפתחות בתיקייה ההיא'))
+
+
+def stage_migration(home, src):
+    p = os.path.join(home, 'state', 'migrate_from.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S')), open(p, 'w', encoding='utf-8'))
+    return dict(ok=True, staged=True)
+
+
+def _copytree(a, b):
+    if not os.path.exists(a): return 0
+    n = 0
+    for root, dirs, files in os.walk(a):
+        rel = os.path.relpath(root, a); os.makedirs(os.path.join(b, rel), exist_ok=True)
+        for f in files:
+            shutil.copy2(os.path.join(root, f), os.path.join(b, rel, f)); n += 1
+    return n
+
+
+def turn_live_off(state_dir):
+    """After moving history the real-money executors start OFF (as after a restore): the user turns them on again knowingly."""
+    n = 0
+    for p in glob.glob(os.path.join(state_dir, 'live*', 'state.json')):
+        try:
+            st = json.load(open(p, encoding='utf-8'))
+            if st.get('mode') == 'live':
+                st['mode'] = 'off'; st['resume_live'] = True; st.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='mode', text='הועבר מתיקייה קודמת: המסחר האמיתי כובה. הפעל מחדש כשאתה מוכן.'))
+                json.dump(st, open(p, 'w', encoding='utf-8'), ensure_ascii=False); n += 1
+        except Exception: pass
+    for p in glob.glob(os.path.join(state_dir, 'margin*', 'state.json')):
+        try:
+            st = json.load(open(p, encoding='utf-8'))
+            if st.get('stage') == 'live': st['stage'] = 'read'; json.dump(st, open(p, 'w', encoding='utf-8'), ensure_ascii=False); n += 1
+        except Exception: pass
+    return n
+
+
+def apply_migration(home, log=print):
+    """At start, before anything reads state: if a move was asked for, do it. Returns a description, or None."""
+    p = os.path.join(home, 'state', 'migrate_from.json')
+    if not os.path.exists(p): return None
+    try: req = json.load(open(p, encoding='utf-8'))
+    except Exception: os.remove(p); return None
+    src = req.get('src')
+    if not src or not os.path.isdir(os.path.join(src, 'state')): os.remove(p); return dict(ok=False, error='התיקייה הקודמת לא נמצאה')
+    stamp = time.strftime('%Y%m%d_%H%M%S'); keep = os.path.join(home, f'state_before_migrate_{stamp}')
+    shutil.move(os.path.join(home, 'state'), keep); os.makedirs(os.path.join(home, 'state'), exist_ok=True)
+    n = _copytree(os.path.join(src, 'state'), os.path.join(home, 'state'))
+    for f in ('port.txt', 'migrate_from.json', 'verify.json'):          # verify.json: the old install's data check, run again here
+        try: os.remove(os.path.join(home, 'state', f))
+        except Exception: pass
+    if os.path.exists(os.path.join(keep, 'port.txt')): shutil.copy2(os.path.join(keep, 'port.txt'), os.path.join(home, 'state', 'port.txt'))
+    n += _copytree(os.path.join(src, 'learn'), os.path.join(home, 'learn'))
+    for small in ('live_1min.csv',):
+        a = os.path.join(src, 'data', small)
+        if os.path.exists(a): os.makedirs(os.path.join(home, 'data'), exist_ok=True); shutil.copy2(a, os.path.join(home, 'data', small)); n += 1
+    n += _copytree(os.path.join(src, 'data', 'collect'), os.path.join(home, 'data', 'collect'))
+    off = turn_live_off(os.path.join(home, 'state'))
+    info = dict(ok=True, src=src, version=req.get('version'), files=n, kept_aside=os.path.basename(keep), live_turned_off=off, at=time.strftime('%Y-%m-%d %H:%M:%S'))
+    record_install(home, migrated=info); log('migrated', json.dumps(info, ensure_ascii=False)); return info
+
+
+def record_install(home, migrated=None, upgraded_from=None):
+    p = os.path.join(home, 'state', 'install.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
+    try: d = json.load(open(p, encoding='utf-8'))
+    except Exception: d = dict(history=[])
+    v = version_of(home)
+    if not d['history'] or d['history'][-1].get('version') != v or migrated or upgraded_from:
+        d['history'].append(dict(version=v, at=time.strftime('%Y-%m-%d %H:%M:%S'), migrated_from=(migrated or {}).get('src'), upgraded_from=upgraded_from))
+    if 'first' not in d: d['first'] = dict(version=v, at=time.strftime('%Y-%m-%d %H:%M:%S'), state_existed=os.path.exists(os.path.join(home, 'state', 'run.json')))
+    json.dump(d, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(p + '.tmp', p); return d
+
+
+def continuity(home, others=None):
+    """What the page says about this folder's accounts: did they continue from an earlier install, or start fresh here (and when)."""
+    try: d = json.load(open(os.path.join(home, 'state', 'install.json'), encoding='utf-8'))
+    except Exception: d = {}
+    try: run = json.load(open(os.path.join(home, 'state', 'run.json'), encoding='utf-8'))
+    except Exception: run = {}
+    hist = d.get('history') or []; mig = next((h for h in reversed(hist) if h.get('migrated_from') or h.get('upgraded_from')), None)
+    fresh = not mig and not (d.get('first') or {}).get('state_existed', True) if d else None
+    older = [o for o in (others or []) if o.get('v7_start') and run.get('v7_start') and o['v7_start'] < run['v7_start']]
+    return dict(v7_start=run.get('v7_start'), continued=bool(mig), from_=(mig or {}).get('migrated_from') or (mig or {}).get('upgraded_from'), fresh=fresh,
+                older_history=[dict(idx=o['idx'], name=o['name'], version=o['version'], v7_start=o['v7_start']) for o in older])
+
+
+def upgrade_in_place(new_root, old_root, yes=False, out=print):
+    """Copies this version's program over an older install. Keeps state, data, learn, secrets, config.json."""
+    new_root = os.path.abspath(new_root); old_root = os.path.abspath(old_root)
+    if new_root == old_root: out('זו אותה תיקייה.'); return 2
+    vo, vn = version_of(old_root), version_of(new_root)
+    if vo is None: out(f'לא נמצא בוט בתיקייה: {old_root}'); return 2
+    if vkey(vo) > vkey(vn): out(f'בתיקייה ההיא גרסה חדשה יותר ({vo}) מזו ({vn}). לא משדרג אחורה.'); return 2
+    out(f'משדרג את {old_root}\n  מגרסה {vo} לגרסה {vn}. נשמרים: state, data, learn, secrets, config.json.')
+    if not yes:
+        a = input('להמשיך? הקלד y ולחץ Enter (Continue? type y): ').strip().lower()
+        if a not in ('כן', 'yes', 'y', 'ken'): out('בוטל.'); return 1
+    if stop_running(old_root, out) is False: out('הבוט הישן עדיין רץ. סגור את החלון שלו ונסה שוב.'); return 3
+    keep = os.path.join(old_root, f'app_before_{vo}_{time.strftime("%Y%m%d_%H%M")}'); os.makedirs(keep, exist_ok=True)
+    for d in PROGRAM:
+        a = os.path.join(old_root, d)
+        if os.path.exists(a): shutil.move(a, os.path.join(keep, d))
+        if os.path.exists(os.path.join(new_root, d)): shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__'))
+    for d in sorted(x for x in os.listdir(new_root) if x.startswith('research_') and os.path.isdir(os.path.join(new_root, x))):   # 9.4: the research folders too
+        a = os.path.join(old_root, d)                                   # (until 9.3 they were not copied, so the registry could not open the new result files)
+        if os.path.exists(a): shutil.move(a, os.path.join(keep, d))
+        shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__'))
+    for f in PROGRAM_FILES:
+        a = os.path.join(new_root, f)
+        if os.path.exists(a):
+            if os.path.exists(os.path.join(old_root, f)): shutil.copy2(os.path.join(old_root, f), os.path.join(keep, f))
+            shutil.copy2(a, os.path.join(old_root, f))
+    # config.json: new keys from config.example.json are added with their defaults; the user's values are kept
+    try:
+        cp = os.path.join(old_root, 'config.json'); c = json.load(open(cp, encoding='utf-8')); ex = json.load(open(os.path.join(new_root, 'config.example.json'), encoding='utf-8'))
+        added = [k for k in ex if k not in c]
+        for k in added: c[k] = ex[k]
+        if added: json.dump(c, open(cp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); out('  הגדרות חדשות נוספו ל-config.json: ' + ', '.join(added))
+    except Exception: pass
+    record_install(old_root, upgraded_from=vo)
+    out(f'הושלם. התוכנה הקודמת נשמרה ב-{os.path.basename(keep)}. הפעל את START_WINDOWS.cmd שבתיקייה {old_root}.')
+    return 0
+
+
+def stop_running(folder, out=print, wait_s=60):
+    """Asks the bot of that folder to stop (it saves first). True = stopped, None = was not running, False = still running."""
+    import http.client
+    try: port = int(open(os.path.join(folder, 'state', 'port.txt')).read().strip())
+    except Exception: return None
+    def ping():
+        try:
+            c = http.client.HTTPConnection('127.0.0.1', port, timeout=2); c.request('GET', '/api/ping'); r = c.getresponse(); b = r.read(5000); c.close()
+            return r.status == 200 and b'BTC_Bot_Live' in b
+        except Exception: return False
+    if not ping(): return None
+    try:
+        tok = None
+        try: tok = open(os.path.join(folder, 'state', 'token.txt'), encoding='utf-8').read().strip() or None      # 9.9.3: written by the bot at start
+        except Exception: pass
+        if not tok:      # a bot older than 9.9.3 still serves the token by GET (9.9.3 answers 404 there)
+            c = http.client.HTTPConnection('127.0.0.1', port, timeout=3); c.request('GET', '/api/live/token'); tok = json.loads(c.getresponse().read()).get('token'); c.close()
+        c = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+        c.request('POST', '/api/tools/shutdown', body=b'{}', headers={'Content-Type': 'application/json', 'X-Bot-Token': tok}); c.getresponse().read(); c.close()
+        out(f'  ביקשתי מהבוט שרץ על פורט {port} לעצור...')
+    except Exception:
+        out(f'  הבוט רץ על פורט {port} ואינו תומך בעצירה מרחוק (גרסה ישנה). סגור את החלון שלו.')
+    t0 = time.time()
+    while time.time() - t0 < wait_s:
+        if not ping(): return True
+        time.sleep(2)
+    return False
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(); ap.add_argument('--to'); ap.add_argument('--list', action='store_true'); ap.add_argument('--yes', action='store_true')
+    a = ap.parse_args(); here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if a.list or not a.to:
+        L = find_installs(here)
+        if not L: print('לא נמצאו התקנות קודמות ליד התיקייה הזו.'); sys.exit(0 if a.list else 2)
+        for d in L: print(f"[{d['idx']}] גרסה {d['version']:<5} {d['folder']}  מפתחות: {'כן' if d['has_keys'] else 'לא'}  מסחר אמיתי: {d['live_mode'] or '-'}  פעיל לאחרונה: {d['last_active'] or '-'}")
+        if a.list: sys.exit(0)
+        try: i = int(input('מספר ההתקנה לשדרג (Enter = 0): ').strip() or 0)
+        except Exception: print('בוטל.'); sys.exit(1)
+        a.to = L[i]['folder']
+    sys.exit(upgrade_in_place(here, a.to, yes=a.yes))

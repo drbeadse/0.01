@@ -1,0 +1,170 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>בוט ביטקוין חי (נייר)</title>
+<style>
+:root{color-scheme:light dark;--c:#8884}
+body{font-family:Segoe UI,Arial,sans-serif;margin:0;padding:16px;background:Canvas;color:CanvasText;max-width:1200px}
+h1{font-size:20px;margin:0 0 4px}.m{font-size:13px;opacity:.75}h2{font-size:15px;margin:18px 0 8px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.g6{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.c{border:1px solid var(--c);border-radius:8px;padding:12px}.k{font-size:23px;font-variant-numeric:tabular-nums}.l{font-size:12px;opacity:.75}
+.s{font-size:16px;line-height:1.5}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:5px 6px;border-bottom:1px solid var(--c);text-align:start;white-space:nowrap}
+.w{overflow-x:auto}.bad{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}.warn{color:#b26a00;font-weight:600}
+.b{margin:10px 0;padding:10px;border-radius:8px;background:#c6282822;display:none}svg{width:100%;height:150px}
+.up{color:#2e7d32}.dn{color:#c62828}
+.topnav{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0 10px;margin:0 0 10px;border-bottom:1px solid #8884}.topnav .brand{font-weight:600;font-size:14px;margin-left:14px}.topnav a{padding:6px 12px;border-radius:6px;text-decoration:none;color:CanvasText;font-size:14px;border:1px solid transparent}.topnav a:hover{border-color:#8886}.topnav a.on{background:#1e88e5;color:#fff}.topnav .sp{flex:1}.topnav .note{font-size:12px;opacity:.7}
+.grp{border:1px solid #8884;border-radius:10px;margin:12px 0;padding:0 12px 6px}.grp>summary{cursor:pointer;font-size:16px;font-weight:600;padding:10px 0;list-style:none}.grp>summary::before{content:'▸ ';opacity:.6}.grp[open]>summary::before{content:'▾ '}.grp>summary .gd{font-size:12px;font-weight:400;opacity:.7;margin-right:8px}.jump{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.jump a{font-size:13px;padding:4px 10px;border:1px solid #8884;border-radius:14px;text-decoration:none;color:CanvasText}
+</style></head><body>
+<!--NAV--><link rel="stylesheet" href="/ui.css"><header class="appbar" id="appbar" role="banner" data-nogl="1"><a class="brand" href="/"><span class="logo">₿</span>בוט ביטקוין <span class="ver" id="ui-ver">9.9.23</span></a><a class="top" href="/" data-p="/">סקירה</a><a class="top" href="/live" data-p="/live">חשבון אמיתי</a><a class="top" href="/ai" data-p="/ai">מוח AI</a><a class="top" href="/plan" data-p="/plan">תוכנית</a><a class="top" href="/future" data-p="/future">מפת עתיד</a><a class="top" href="/orders" data-p="/orders">פקודות</a><a class="top" href="/loop" data-p="/loop">מעגל</a><a class="top" href="/errors" data-p="/errors">טעויות</a><a class="top" href="/portfolio" data-p="/portfolio">מנהל תיק</a><a class="top" href="/factory" data-p="/factory">מפעל</a><a class="top" href="/ready" data-p="/ready">מוכנות</a><details class="grp"><summary>מסחר</summary><div class="menu"><a href="/portfolio" data-p="/portfolio">מנהל התיק<span>7 השאלות, השרוולים, הסיכון והתוכנית</span></a><a href="/live" data-p="/live">חשבון אמיתי<span>הליבה, קציר טווח, פקודות פתוחות ובטיחות</span></a><a href="/orders" data-p="/orders">היסטוריית פקודות<span>כל הפקודות של כל החשבונות, עם גרף וסינון</span></a><a href="/plan" data-p="/plan">תוכנית קדימה<span>רמות, פקודות ותרחישים לכל מחיר</span></a><a href="/scenarios" data-p="/scenarios">תרחישים<span>עלייה, ירידה ודשדוש לפני כל החלטה, ומסחר מדומה חי</span></a><a href="/future" data-p="/future">מפת העתיד<span>טווחי מחיר וחשבון ל-30 יום, והסיכוי לכל פקודה</span></a><a href="/missed" data-p="/missed">פספוסים<span>כל תנועה של 0.51% ומה הבוט עשה</span></a><a href="/opps" data-p="/opps">הזדמנויות<span>ספירת התנועות שמכסות עמלה</span></a></div></details><details class="grp"><summary>מחקר ולמידה</summary><div class="menu"><a href="/factory" data-p="/factory">מפעל היתרונות<span>רעיון, רישום מראש, מבחן, נייר, ניסוי</span></a><a href="/targets" data-p="/targets">יעדים ותוכנית מקוננת<span>E1-E3, T1-T3, ביטול, וטווח השעה</span></a><a href="/playbook" data-p="/playbook">מצבי שוק<span>שישה מצבים, מה כל משפחה עשתה בהם</span></a><a href="/risk" data-p="/risk">סיכון וביצוע<span>מבחני לחץ, תקציב ירידה, עמלה, עומק, F3</span></a><a href="/learning" data-p="/learning">לולאת הלמידה<span>תחקירים, דוח שבועי, שרשרת סיבה, סורק</span></a><a href="/analog" data-p="/analog">מצבים דומים<span>הקשר בלבד: 100 המצבים הדומים בעבר</span></a></div></details><details class="grp"><summary>חשבונות</summary><div class="menu"><a href="/" data-p="/">סקירה<span>המצב עכשיו בדף אחד</span></a><a href="/accounts" data-p="/accounts">חשבונות נייר<span>כל גרסה כחשבון נפרד</span></a><a href="/monitor" data-p="/monitor">ניטור<span>החשבון הראשי על נייר, רגע אחר רגע</span></a><a href="/perf" data-p="/perf">ביצועים<span>תשואה, ירידה מרבית ועלויות</span></a><a href="/scorecard" data-p="/scorecard">ציון<span>בריאות, אמינות וביצוע</span></a></div></details><details class="grp"><summary>ניתוח</summary><div class="menu"><a href="/audit" data-p="/audit">בדיקה ודירוג<span>ציון לכל חלק, תפיסה, תנודות קטנות</span></a><a href="/registry" data-p="/registry">מרשם המחקרים<span>כל מבחן, השער שלו והתוצאה</span></a><a href="/errors" data-p="/errors">מנוע הטעויות<span>איפה הבוט טעה, בכמה ולמה</span></a><a href="/timeframes" data-p="/timeframes">כל טווחי הזמן<span>משניות עד שנה, לפי נר ובלי נר</span></a><a href="/steps" data-p="/steps">מדרגות<span>מגמות קטנות ומדרגות בכל הטווחים</span></a><a href="/engine9" data-p="/engine9">מנוע ניבוי ותכנון<span>מסלול, כיוון, פקודות ולקחים</span></a><a href="/loop" data-p="/loop">מעגל סגור<span>כל שיטה נמדדת ונשפטת</span></a><a href="/ai" data-p="/ai">מוח AI ואנליסט<span>מחליט, מבקר ולומד</span></a><a href="/history" data-p="/history">היסטוריה<span>כל החשבונות על ההיסטוריה מ-2012</span></a><a href="/timemachine" data-p="/timemachine">מכונת זמן<span>כל רגע בעבר, השוואה ו"מה אם"</span></a><a href="/forecasts" data-p="/forecasts">תחזיות<span>טווחים וסיכויים</span></a><a href="/swings" data-p="/swings">תנודות<span>מודל התנודות הקצרות</span></a><a href="/lab" data-p="/lab">מעבדה<span>כללים שנבדקים על כל הדקות</span></a></div></details><details class="grp"><summary>מערכת</summary><div class="menu"><a href="/machine" data-p="/machine">מחשב ומשאבים<span>זיכרון, עבודות ותהליכים</span></a><a href="/safety" data-p="/safety">בטיחות וסיכון<span>רשות הסיכון, תקרות, מצב השוק, הפתעות</span></a><a href="/data" data-p="/data">נתונים<span>מקורות, הקלטה ובדיקות</span></a><a href="/requirements" data-p="/requirements">דרישות<span>כל בקשה והמצב החי שלה</span></a><a href="/ready" data-p="/ready">מוכנות<span>מה מוכן, מה מחכה ומה לעשות</span></a><a href="/tools" data-p="/tools">גיבוי וייצוא<span>גיבוי, ייצוא אליי, טלגרם</span></a><a href="/help" data-p="/help">הסברים<span>מילון מונחים</span></a></div></details><span class="sp"></span><span class="chip" id="ui-px" title="מחיר">BTC —</span><span class="chip" id="ui-mode" title="החשבון האמיתי">—</span><button class="iconbtn" id="ui-theme" title="ערכת צבעים" aria-label="ערכת צבעים"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header><script src="/ui.js" defer></script><script src="/charts.js" defer></script><script src="/help.js" defer></script><!--/NAV-->
+
+<h1>סקירה: הבוט עכשיו</h1><div class="m">החשבונות כאן על נייר. החשבון האמיתי ב-CEX.IO מנוהל בנפרד בדף <a href="/live">חשבון אמיתי</a>: <b id="livemode">…</b>. <span id="phase"></span> · גרסת חבילה: <span id="ver"></span></div>
+<div class="c" id="scb" style="margin-top:10px;display:none"><a href="/scorecard" id="scbl" style="text-decoration:none;color:CanvasText"></a></div>
+<div class="b" id="err"></div><div id="oc995" style="display:none;margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--card,#f3f6fb);border:1px solid var(--line,#d6deea);font-size:.92em"></div>
+<div class="g">
+<div class="c"><div class="k" id="price">—</div><div class="l">מחיר חי $</div></div>
+<div class="c"><div class="k" id="val">—</div><div class="l">V7, החשבון הראשי $</div></div>
+<div class="c"><div class="k" id="hold">—</div><div class="l">קנה והחזק $</div></div>
+<div class="c"><div class="k" id="diff">—</div><div class="l">V7 מול החזקה, מנקודת ההתחלה</div></div>
+<div class="c"><div class="k" id="exp">—</div><div class="l">חשיפה %, יעד בסוגריים</div></div>
+<div class="c"><div class="k" id="v6v">—</div><div class="l">V6, בקרה $</div></div>
+<div class="c"><div class="k" id="v5v">—</div><div class="l">V5, בקרה $</div></div>
+<div class="c"><div class="k" id="shv">—</div><div class="l">שורט פתוח BTC</div></div>
+<div class="c"><div class="k" id="v4v">—</div><div class="l">V4, בקרה $</div></div>
+<div class="c"><div class="k" id="int">—</div><div class="l">ריבית שנצברה $</div></div>
+<div class="c"><div class="k" id="v3v">—</div><div class="l">V3 ליבה, בקרה $</div></div>
+<div class="c"><div class="k" id="dv">—</div><div class="l">D, בקרה $</div></div>
+<div class="c"><div class="k" id="car">—</div><div class="l">קארי על נייר $</div></div>
+</div>
+<div id="ix_chart"></div>
+<div class="kpis" id="ix_real"></div>
+<div id="ix_paper"></div>
+<h2>התוכנית להיום</h2>
+<div class="c"><div class="s" id="pw">ממתין להחלטה ראשונה.</div>
+<div class="w" style="margin-top:8px"><table><thead><tr><th>רמת מחיר</th><th>מרחק %</th><th>סיכוי נגיעה היום %</th><th>כיוון</th><th>מה הבוט עושה שם</th></tr></thead><tbody id="pl"></tbody></table></div>
+<div class="l" style="margin-top:6px">שינוי בחשיפה נבחן בתחילת כל יום. התוכנית מתעדכנת בכל נר של 5 דקות.</div></div>
+<h2>מה קורה עכשיו (מתעדכן בכל שנייה)</h2>
+<div class="c"><div class="s" id="sum">ממתין לנתונים חיים.</div><div class="l" id="lv" style="margin-top:6px"></div></div>
+<h2>כיוון, טווח ודיוק לכל אופק</h2>
+<div class="c w"><table><thead><tr><th>אופק</th><th>סיכוי לעלייה %</th><th>כיוון</th><th>טווח צפוי (80%)</th><th>פגיעה חיה %</th><th>כיסוי טווח %</th><th>ציון מול בסיס %</th><th>מדגם</th><th>מצב</th><th>בדיקה 15 יום %</th></tr></thead><tbody id="hz"></tbody></table>
+<div class="l" style="margin-top:6px">כל תחזית נבדקת רק כשהזמן שלה מגיע. "יתרון מדוד" מופיע רק אחרי 200 בדיקות בלתי תלויות, עם ציון חיובי ופגיעה מובהקת מעל 50%. התחזיות מכווצות 50% לכיוון שיעור הבסיס.</div></div>
+<h2>נמוך וגבוה צפויים</h2>
+<div class="c w"><table><thead><tr><th>חלון</th><th>התחיל (UTC)</th><th>מחיר בתחילתו</th><th>טווח צפוי %</th><th>נמוך: סיכוי נגיעה 70% / 50% / 30%</th><th>גבוה: סיכוי נגיעה 30% / 50% / 70%</th><th>נגיעות בפועל בשנה האחרונה 30/50/70 (למטה)</th></tr></thead><tbody id="rg"></tbody></table>
+<div class="l" style="margin-top:6px">הטווח מחושב מהנמוך והגבוה של חלונות שכבר הסתיימו. "סיכוי נגיעה" הוא שיעור הפעמים שרמה כזאת נגעה בעבר.</div></div>
+<h2>ההמלצות: מה בוצע ומה יצא</h2>
+<div class="c w"><table><thead><tr><th>#</th><th>המלצה</th><th>מצב</th><th>תוצאה</th></tr></thead><tbody id="rc"></tbody></table></div>
+<h2>עמלות: תוספת קניית הטווח על V3 (%)</h2>
+<div class="c w"><table><thead><tr id="feh"></tr></thead><tbody id="fe"></tbody></table><div class="l" id="fei" style="margin-top:6px"></div></div>
+<h2>הפקדות חודשיות (1,000$ בהתחלה ועוד 100$ בחודש)</h2>
+<div class="c w"><table><thead><tr><th>התחלה</th><th>הופקד $</th><th>קנייה קבועה $</th><th>תשואה שנתית %</th><th>בוט $</th><th>תשואה שנתית %</th><th>המתנה לפאניקה $</th></tr></thead><tbody id="dp"></tbody></table><div class="l" id="dpi" style="margin-top:6px"></div></div>
+<h2>בדיקת מילויים מול השוק החי</h2><div class="c" id="fa">אוסף נתונים.</div>
+<h2>מעבדת הנתונים במחשב</h2><div class="c w"><div id="lb">ממתין לנתונים.</div><table style="margin-top:8px"><tbody id="lbt"></tbody></table></div>
+<h2>מעריך ההערכות: כל הדעות וכמה הן שוות</h2>
+<div class="c w"><table><thead><tr><th>דעה</th><th>עמדה היום %</th><th>30 יום %</th><th>90 יום %</th><th>שנה %</th><th>שינויים בשנה</th><th>מצב</th></tr></thead><tbody id="sb"></tbody></table>
+<div class="l" style="margin-top:6px">תשואה נטו אחרי עלות של כל דעה לבדה. שילוב הדעות להחלטת מסחר נבדק ולא ניצח את הליבה, ולכן הלוח מיועד להבנה ולא משנה עסקאות.</div></div>
+<h2>בדיקה עצמית</h2><div class="c"><div class="s" id="rvs">ממתין ליום שהסתיים.</div>
+<div class="w" style="margin-top:8px"><table><thead><tr><th>תאריך</th><th>טווח צפוי %</th><th>בפועל %</th><th>יחס</th><th>שוק %</th><th>רוב הדעות %</th><th>הרוב צדק</th><th>מילוי קנייה</th><th>הדעה הטובה</th><th>מקור</th></tr></thead><tbody id="rvt"></tbody></table></div></div>
+<h2>מה הבוט מתקן לבד</h2><div class="c w"><table><thead><tr><th>רכיב</th><th>איך</th><th>תוצאת הבדיקה</th><th>מצב</th><th>הבא</th></tr></thead><tbody id="cr"></tbody></table></div>
+<h2>קניית טווח (Range Harvesting שעבר בדיקה)</h2><div class="c" id="bid">ממתין להחלטה ראשונה.</div>
+<h2>מגמות לפי טווח זמן</h2><div class="g6" id="tf"></div>
+<h2>זרימה וספר פקודות</h2><div class="g">
+<div class="c"><div class="k" id="f1">—</div><div class="l">קונים פחות מוכרים, דקה %</div></div>
+<div class="c"><div class="k" id="f5">—</div><div class="l">קונים פחות מוכרים, 5 דקות %</div></div>
+<div class="c"><div class="k" id="bk">—</div><div class="l">ספר: ביקוש פחות היצע %</div></div>
+<div class="c"><div class="k" id="spr">—</div><div class="l">מרווח, נקודות בסיס</div></div>
+<div class="c"><div class="k" id="vx">—</div><div class="l">תנודתיות 5 דקות מול שעה (פי)</div></div>
+<div class="c"><div class="k" id="tr1">—</div><div class="l">עסקאות בדקה</div></div>
+</div>
+<h2>נגזרים, ETF ומאקרו</h2><div class="c w"><table><tbody id="dv2"></tbody></table><div class="l" id="cred" style="margin-top:6px"></div></div>
+<h2>קארי: מימון על נייר</h2><div class="c" id="crr">ממתין לנתוני מימון.</div>
+<h2>אירועים</h2><div class="c w"><table><tbody id="ev"></tbody></table></div>
+<div class="c" style="margin-top:14px"><div class="l">חיבור: <span id="ws">—</span> · עסקה אחרונה: <span id="tr">—</span> · נר אחרון: <span id="du">—</span> · החלטה: <span id="dt">—</span> · שינוי בהחלטות קודמות V7/V6/V5/V4/V3/D: <span id="ig">—</span></div></div>
+<h2>שווי לאורך הזמן</h2><div class="c"><svg id="ch" viewBox="0 0 800 150" preserveAspectRatio="none"></svg><div class="l">כחול: V7. כתום: V3 ליבה. אפור: קנה והחזק.</div></div>
+<h2>הבנת השוק היומית</h2><div class="c" id="mk">ממתין לדוח היומי של השכבה הלומדת.</div>
+<h2>תחזיות יומיות</h2><div class="c w"><table><thead><tr><th>אופק (ימים)</th><th>יעד</th><th>סיכוי לעלייה %</th><th>נמוך</th><th>אמצע</th><th>גבוה</th></tr></thead><tbody id="fc"></tbody></table><div class="l" id="sk"></div></div>
+<h2>בוט לומד (מאתגר)</h2><div class="c" id="ch2">ממתין.</div>
+<h2>פעולות V7</h2><div class="c w"><table><thead><tr><th>זמן UTC</th><th>מסלול</th><th>פעולה</th><th>מחיר</th><th>סכום $</th></tr></thead><tbody id="ac"></tbody></table></div>
+<h2>מצב מקורות הנתונים</h2><div class="c w"><table><thead><tr><th>מקור</th><th>מצב</th><th>לפני (דקות)</th><th>שורות</th></tr></thead><tbody id="src"></tbody></table></div>
+<script>
+const $=i=>document.getElementById(i),f=(x,d=2)=>x==null||isNaN(x)?'—':Number(x).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+function cell(tr,t,cls){const td=document.createElement('td');td.textContent=t==null?'—':t;if(cls)td.className=cls;tr.append(td)}
+function rows(id,list,mk){const b=$(id);b.replaceChildren();list.forEach(x=>{const t=document.createElement('tr');mk(t,x);b.append(t)})}
+let n=0;
+async function tick(){try{const r=await fetch('/api/state'+(n%30==0?'?h=1':''),{cache:'no-store'});if(!r.ok)throw 0;const s=await r.json();n++;
+const a=s.v7||{},v6=s.v6||{},v5=s.v5||{},v4=s.v4||{},v3=s.v3||{},d=s.d||{},w=s.aware,co=s.collect||{};$('ver').textContent=s.version||'';$('v3v').textContent=f(v3.value);$('v4v').textContent=f(v4.value);$('v5v').textContent=f(v5.value);$('v6v').textContent=f(v6.value);$('shv').textContent=a.short_btc?f(a.short_btc,5):'אין';$('int').textContent=f(a.interest,4);
+$('phase').textContent='מצב: '+(s.phase||'');$('price').textContent=f(s.price);$('val').textContent=f(a.value);$('hold').textContent=f(a.hold);$('diff').textContent=a.bot_pct==null?'—':f(a.bot_pct)+'% / '+f(a.hold_pct)+'%';$('exp').textContent=f(a.exposure,1)+' ('+f(a.target,0)+')';$('dv').textContent=f(d.value);$('ws').textContent=s.ws;
+const age=s.last_trade_time?Math.round(Date.now()/1000-s.last_trade_time):null;$('tr').textContent=age==null?'—':'לפני '+age+' שניות';$('tr').className=age!=null&&age>120?'bad':'';$('du').textContent=s.data_until||'—';$('dt').textContent=s.decision_time||'—';$('ig').textContent=(a.integrity==null?'—':a.integrity)+' / '+(v6.integrity==null?'—':v6.integrity)+' / '+(v5.integrity==null?'—':v5.integrity)+' / '+(v4.integrity==null?'—':v4.integrity)+' / '+(v3.integrity==null?'—':v3.integrity)+' / '+(d.integrity==null?'—':d.integrity);
+const e=$('err'),ms=[s.error,s.quality,age!=null&&age>120?'לא התקבלה עסקה ביותר מ-2 דקות':null].filter(Boolean);e.style.display=ms.length?'block':'none';e.textContent=ms.join(' · ');try{const o=$('oc995'),mg=s.migr995,oc=s.onchain_change,t=[];if(mg&&mg.changed)t.push('ℹ️ 9.9.5: הליבה עוברת לנתוני on-chain חיים (הופעל פעם אחת ב-config.json). היעד צפוי לעלות מ-25% לכ-50% אחרי שמבחן ההתאמה יעבור. ביטול: "onchain_live": false בקטע data.');if(oc&&oc.why)t.push('ℹ️ '+oc.why+': היסטוריית חשבונות הנייר חושבה מחדש פעם אחת ('+(oc.changed||[]).join(', ')+'). זה צפוי, לא תקלה.');o.style.display=t.length?'block':'none';o.textContent=t.join(' ')}catch(_){}
+if(w){$('sum').textContent=w.summary;const L=w.levels;$('lv').textContent=`שיא 24 שעות ${f(L.h24,0)} (${f(L.from_h24_pct)}%) · שפל 24 שעות ${f(L.l24,0)} (+${f(L.from_l24_pct)}%)`+(w.pretrained?'':' · עדיין מאמן משקלים ראשוניים');
+rows('hz',w.horizons,(t,x)=>{cell(t,x.name);cell(t,f(x.p_up,1),x.p_up>=55?'up':x.p_up<=45?'dn':'');cell(t,x.dir);cell(t,f(x.low,0)+' – '+f(x.high,0)+'  (±'+f(x.move_pct,2)+'%)');cell(t,x.hit==null?'—':f(x.hit,1));cell(t,x.cov==null?'—':f(x.cov,1));cell(t,x.skill==null?'—':f(x.skill,2));cell(t,x.n_eff+' / '+x.n);cell(t,x.status,x.status=='יתרון מדוד'?'ok':x.status=='אין יתרון מוכח'?'warn':'');cell(t,x.offline?f(x.offline.hit,1):'—')});
+const tb=$('tf');tb.replaceChildren();w.tf.forEach(x=>{const c=document.createElement('div');c.className='c';const a1=document.createElement('div');a1.className='k '+(x.state=='עולה'?'up':x.state=='יורד'?'dn':'');a1.style.fontSize='17px';a1.textContent=x.state||'—';const b1=document.createElement('div');b1.className='l';b1.textContent=x.tf+(x.ret_pct==null?'':' · נר אחרון '+f(x.ret_pct,2)+'% · z '+f(x.z,1));c.append(a1,b1);tb.append(c)});
+$('f1').textContent=f(w.flow.imb1,0);$('f5').textContent=f(w.flow.imb5,0);$('bk').textContent=w.book.imb==null?'—':f(w.book.imb,0);$('spr').textContent=f(w.book.spread_bp,2);$('vx').textContent=f(w.vol.ratio,2);$('tr1').textContent=f(w.flow.trades1,0);
+rows('ev',w.events.length?w.events:[{t:'',text:'עדיין אין אירועים'}],(t,x)=>{cell(t,x.t);cell(t,x.text,x.major?'warn':'')})}
+const fu=co.funding_now||{},oi=co.oi||{},mac=co.macro||{},R=[];
+['binance','bybit','okx','deribit'].forEach(k=>{if(fu[k]!=null||oi[k]!=null)R.push([k,'מימון שנתי '+f(fu[k],1)+'%','פוזיציות פתוחות '+f(oi[k],0)+' BTC'])});
+if(co.oi_1h_pct!=null)R.push(['שינוי פוזיציות בשעה',f(co.oi_1h_pct,2)+'%','']);if(co.etf)R.push(['ETF, תזרים אחרון',(co.etf.net_usd==null?'—':f(co.etf.net_usd/1e6,1)+' מיליון $'),'עד '+(co.etf.through||'—')]);Object.keys(mac).forEach(k=>R.push([k,f(mac[k].value,2),mac[k].date]));
+rows('dv2',R,(t,x)=>x.forEach(v=>cell(t,v)));$('cred').textContent=co.etf?'נתוני ETF: '+co.etf.credit:'';
+const cr=co.carry;$('car').textContent=cr?f(cr.paper.value):'—';if(cr){const h=cr.history,p=cr.paper;$('crr').textContent=`היסטוריה ${h.from} עד ${h.to}: מ-1,000$ ל-${f(h.final)}$, ${f(h.cagr_pct)}% בשנה, ירידה מרבית ${f(h.max_dd_pct)}%, בשוק ${f(h.time_in_pct,0)}% מהזמן, ${h.trades} כניסות. על נייר מ-${p.start}: ${f(p.value)}$, ${p.in_position?'בפוזיציה':'בחוץ'}, אות ${f(p.signal_ann_pct,1)}% שנתי. המודל לא כולל סטיות בסיס, חיסול פוזיציה וסיכון בורסה.`}
+rows('src',co.sources||[],(t,x)=>{cell(t,x.name);cell(t,x.state,x.state=='תקין'?'ok':x.state=='כשל'?'bad':'warn');cell(t,x.age_min);cell(t,x.rows)});
+const m=s.market;if(m){$('mk').textContent=`מצב: ${m.regime} · מגמה 10/50/200: ${m.trend_10}/${m.trend_50}/${m.trend_200} · אחוזון תנודתיות: ${m.vol_percentile} · מעל ממוצע 200 יום: ${m.price_vs_200d_pct}% · מהשיא: ${m.from_ath_pct}% · התראת שינוי אחרונה: ${m.last_change_alarm?m.last_change_alarm.date+' '+(m.last_change_alarm.direction=='up'?'עלייה':'ירידה'):'—'}`;if(s.analogs)$('mk').textContent+=` · תקופות דומות, עלו אחרי 30 יום: ${s.analogs.outcomes[30].up_pct}%`}
+rows('fc',s.forecast||[],(t,x)=>[x.h,x.target,x.p_up,f(x.low,0),f(x.mid,0),f(x.high,0)].forEach(v=>cell(t,v)));
+if(s.skill){const k=s.skill[30]||s.skill['30'];$('sk').textContent=k?`היסטוריה (30 יום): ${k.hit_pct}% פגיעה מול בסיס ${k.base_pct}%; ציון ${k.brier_skill_vs_base_pct}%; כיסוי טווח 80%: ${k.band_80_coverage_pct}%. `+(s.live_score?`חי: ${s.live_score.resolved} נבדקו, פגיעה ${s.live_score.hit_pct??'—'}%`:''):''}
+if(s.challenger&&s.challenger.value!=null){const r=s.review;$('ch2').textContent=`שווי ${f(s.challenger.value)}$ · חשיפה יעד ${s.challenger.target_exposure_pct}% · בחינה אחרונה: ${r?r.candidates+' חלופות, עברו '+r.passed:'—'}`}
+const ac=a.actions||[];if(!ac.length){rows('ac',[{}],(t)=>cell(t,'עדיין אין פעולות'))}else rows('ac',ac,(t,x)=>[x.t,x.track,x.side,f(x.price),f(x.usd)].forEach(v=>cell(t,v)));
+const rv=s.ranges||{},RN={'1h':'שעה','4h':'4 שעות','1d':'יום'};rows('rg',['1h','4h','1d'].filter(k=>rv[k]),(t,k)=>{const x=rv[k],L=x.levels,c=x.calibration;cell(t,RN[k]);cell(t,x.start);cell(t,f(x.ref,0));cell(t,f(x.expected_range_pct,2));cell(t,f(L['70'].low,0)+' / '+f(L['50'].low,0)+' / '+f(L['30'].low,0));cell(t,f(L['30'].high,0)+' / '+f(L['50'].high,0)+' / '+f(L['70'].high,0));cell(t,c['30'].down+' / '+c['50'].down+' / '+c['70'].down)});
+const pn=s.plan;if(pn){$('pw').textContent=pn.why.join(' ');rows('pl',pn.ladder||[],(t,x)=>{cell(t,f(x.price,0));cell(t,f(x.dist,2));cell(t,x.touch);cell(t,x.side);cell(t,x.action)})}
+rows('sb',s.scoreboard||[],(t,x)=>{cell(t,x.name);cell(t,x.stance);cell(t,x.r30);cell(t,x.r90);cell(t,x.r365);cell(t,x.changes_365);cell(t,x.status,x.status=='מוביל'?'ok':x.status=='מפגר'?'bad':'')});
+const rv2=s.self_review;if(rv2){const p3=rv2.periods['30'],y=rv2.last;$('rvs').textContent=`אתמול (${y.date}): ציפיתי לטווח ${f(y.expected,2)}%, היה ${f(y.actual,2)}%. ${rv2.notes.join(' ')} ב-${p3.n} הימים האחרונים: סטייה טיפוסית בטווח ${p3.abs_err_pct}%, נגיעות נמוך/גבוה ${p3.touch_low}%/${p3.touch_high}% (יעד 30%).`;rows('rvt',rv2.table||[],(t,x)=>{cell(t,x.date);cell(t,f(x.expected_range_pct,2));cell(t,f(x.actual_range_pct,2));cell(t,f(x.ratio,2));cell(t,f(x.market_ret_pct,2));cell(t,x.consensus_pct);cell(t,x.consensus_right==null?'—':x.consensus_right?'כן':'לא');cell(t,x.bid_fills);cell(t,x.best);cell(t,x.source=='live'?'חי':'שחזור')})}
+rows('cr',s.corrections||[],(t,x)=>{cell(t,x.item);cell(t,x.how);cell(t,x.tested);cell(t,[x.state,x.extra].filter(Boolean).join(' · '));cell(t,x.next)});
+const rs=s.research;if(rs){rows('rc',rs.recs,(t,x)=>{cell(t,x.n);cell(t,x.name);cell(t,x.status,x.status.includes('נדחה')?'warn':'ok');const td=document.createElement('td');td.textContent=x.result;td.style.whiteSpace='normal';td.style.minWidth='320px';t.append(td)});const per=['2016-01','2019-09','2022-01','2024-01'],ex=[...new Set(rs.fees.map(x=>x.fee))];$('feh').replaceChildren();['בורסה',...per].forEach(k=>{const th=document.createElement('th');th.textContent=k;$('feh').append(th)});rows('fe',ex,(t,e)=>{cell(t,e);per.forEach(p=>{const q=rs.fees.find(x=>x.fee==e&&x.start==p);cell(t,q?f(q.extra_pct,1):'—')})});rows('dp',rs.deposits,(t,x)=>{[x.start,f(x.deposited,0),f(x.A_dca,0),x.A_irr,f(x.B_bot,0),x.B_irr,f(x.C,0)].forEach(v=>cell(t,v))})}
+const fi=s.fee_info;if(fi)$('fei').textContent=`הבורסה שמוגדרת ל-V6 ול-V7: ${fi.exchange}, מייקר ${f(fi.fm*100,2)}%, טייקר ${f(fi.ft*100,2)}% ועוד החלקה ${f(fi.slip*100,2)}%. אפשר לשנות ב-config.json.`;
+const dd=s.v6d;$('dpi').textContent=dd?`הפקדה חיה של ${f(dd.monthly,0)}$ בחודש: הופקד ${f(dd.deposited,0)}$, שווי ${f(dd.value)}$, תשואה משוקללת ${dd.irr}% בשנה.`:'כדי להפעיל הדמיה חיה, מלא monthly_deposit בקובץ config.json.';
+const fx=s.fill_audit;if(fx){const c=fx.cost||{};$('fa').textContent=`רמות פעילות: ${fx.active}. מולאו לפי כלל הנר: ${fx.filled} מתוך ${fx.need} לבדיקה, פגו: ${fx.expired}. התאמה לעסקאות החיות: ${fx.agree_pct??'—'}%. נפח חציוני שעבר את הרמה: ${fx.median_beyond_btc??'—'} BTC. ${fx.verdict||''} עלות קנייה לפי הספר: ב-1,000$ ${c['1000']??'—'}, ב-10,000$ ${c['10000']??'—'}, ב-50,000$ ${c['50000']??'—'} נקודות בסיס (הנחה בבוט: ${fx.assumed_bp??'—'}, מרווח חציוני ${fx.spread_bp??'—'}).`}
+const lb=s.lab;if(lb){const dd2=lb.data||{};$('lb').textContent=`עודכן: ${lb.updated||'—'}. נתונים: ${Object.keys(dd2).map(k=>k+' '+dd2[k].days+' ימים').join(', ')||'עדיין אין'}. ${lb.rules||''}`;const R2=[];(lb.direction||[]).forEach(x=>R2.push([`כיוון ${x.h} ימים`,`n=${x.n}`,`פגיעה ${x.hit}%`,`ציון ${x.skill}%`,x.verdict]));if(lb.range_dvol)R2.push(['טווח עם DVOL',`n=${lb.range_dvol.n}`,`R² ${lb.range_dvol.r2_without??'—'} ← ${lb.range_dvol.r2_with??'—'}`,'',lb.range_dvol.verdict]);(lb.bid_filters||[]).slice(0,5).forEach(x=>R2.push([`מסנן קנייה: ${x.feature}`,`n=${x.n}`,`גבוה ${x.high_pct}% / נמוך ${x.low_pct}%`,`t=${x.t}`,x.verdict]));rows('lbt',R2,(t,x)=>x.forEach(v=>cell(t,v)))}
+const o4=a.order;if(o4){const st=o4.state==1?`פקודת קנייה על נייר פעילה ב-${f(o4.level,0)}$ בסכום ${f(o4.notional)}$. תפוג בסוף היום.`:o4.state==2?`בפוזיציה: נכנס ב-${f(o4.entry)}$, ${o4.qty.toFixed(6)} BTC. נותרו ${o4.windows_left} סופי יום עד יציאה.`:'אין פקודה פעילה.';$('bid').textContent=`${st} תנודתיות צפויה היום: פי ${f(o4.vol_ratio,2)} מהממוצע, סף לפעולה פי ${f(o4.vol_needed,1)}. סבבים שנסגרו: ${a.trips??0}.`+(o4.setting?` הגדרה נוכחית: נגיעה ${o4.setting.touch_pct}%, החזקה ${o4.setting.hold_days} ימים.`+(o4.setting_record?` בעבר: ${o4.setting_record.n} סבבים, ${o4.setting_record.win_pct}% רווחיים, ממוצע ${o4.setting_record.mean_net_pct}% נטו, 20 אחרונים ${o4.setting_record.last20_mean_pct}%.`:''):' אין הגדרה שעברה את הסף.')}
+const h=s.history||[];if(h.length>1){const G=k=>h.map(x=>+x[k]),v=G('v7'),o=G('hold'),q=G('v3'),all=v.concat(o,q).filter(x=>!isNaN(x)),mn=Math.min(...all),mx=Math.max(...all),rg=mx-mn||1,P=a=>a.map((y,i)=>(i/(a.length-1)*800).toFixed(1)+','+(145-(y-mn)/rg*140).toFixed(1)).join(' ');$('ch').innerHTML=`<polyline fill="none" stroke="#999" stroke-width="2" points="${P(o)}"/><polyline fill="none" stroke="#f59e0b" stroke-width="1.5" points="${P(q)}"/><polyline fill="none" stroke="#1e88e5" stroke-width="2" points="${P(v)}"/>`}
+}catch(x){$('phase').textContent='אין קשר למנוע. בדוק שחלון הבוט פתוח.'}}
+tick();setInterval(tick,1000);
+</script><script>
+// groups the page into clear sections; the first stays open, the rest open on click (choice remembered on this computer)
+(function(){const G=[['now','המצב עכשיו','תוכנית היום, מה קורה, שווי ופעולות',['התוכנית להיום','מה קורה עכשיו','שווי לאורך הזמן','פעולות V7']],
+ ['fc','מה הבוט צופה ועד כמה הוא צודק','טווחים, כיוון, דיוק ומעריך ההערכות',['כיוון, טווח ודיוק','נמוך וגבוה צפויים','תחזיות יומיות','מעריך ההערכות','הבנת השוק היומית','בוט לומד']],
+ ['add','התוספות למסחר','קניית טווח, עמלות, הפקדות, מילויים וקארי',['קניית טווח','עמלות','הפקדות חודשיות','בדיקת מילויים','קארי']],
+ ['mkt','השוק','מגמות, זרימה, נגזרים ואירועים',['מגמות לפי טווח זמן','זרימה וספר פקודות','נגזרים, ETF','אירועים']],
+ ['self','תיקון עצמי, מחקר ובדיקות','מה הבוט מתקן לבד, בדיקה עצמית, המלצות ומקורות נתונים',['מה הבוט מתקן לבד','בדיקה עצמית','ההמלצות','מעבדת הנתונים','מצב מקורות הנתונים']]];
+ const b=document.body,kids=[...b.children],secs=[];let cur=null;
+ kids.forEach(e=>{if(e.tagName=='H2'){cur={t:e.textContent,els:[e]};secs.push(cur)}else if(cur&&e.tagName!='SCRIPT')cur.els.push(e)});
+ if(!secs.length)return;const anchor=document.createElement('div'),jump=document.createElement('div');jump.className='jump';secs[0].els[0].before(anchor);anchor.before(jump);
+ let st={};try{st=JSON.parse(localStorage.getItem('grp')||'{}')}catch(e){}
+ const used=new Set(),mk=(id,title,desc,open)=>{const d=document.createElement('details');d.className='grp';d.id='g_'+id;d.open=st[id]!=null?st[id]:open;const sm=document.createElement('summary');sm.textContent=title;const sp=document.createElement('span');sp.className='gd';sp.textContent=desc;sm.append(sp);d.append(sm);
+  d.addEventListener('toggle',()=>{st[id]=d.open;try{localStorage.setItem('grp',JSON.stringify(st))}catch(e){}window.dispatchEvent(new Event('resize'))});const a=document.createElement('a');a.href='#g_'+id;a.textContent=title;a.onclick=()=>{d.open=true};jump.append(a);return d};
+ G.forEach(([id,title,desc,keys],i)=>{const d=mk(id,title,desc,i==0);keys.forEach(k=>secs.filter(x=>!used.has(x)&&x.t.startsWith(k)).forEach(x=>{used.add(x);x.els.forEach(e=>d.append(e))}));anchor.before(d)});
+ const rest=secs.filter(x=>!used.has(x));if(rest.length){const d=mk('more','עוד','',false);rest.forEach(x=>x.els.forEach(e=>d.append(e)));anchor.before(d)}
+ const h=document.createElement('div');h.className='m';h.textContent='לחץ על כותרת של קבוצה כדי לפתוח או לסגור אותה. כל הפרטים, כולל כל פקודה והחלטה, בדף הניטור.';jump.after(h)})();
+</script>
+<script>(async function lv(){try{const j=await (await fetch("/api/live",{cache:"no-store"})).json();const m={off:"כבוי",shadow:"הצללה (נייר)",live:"מסחר אמיתי פעיל"}[j.mode]||"—";const e=document.getElementById("livemode");e.textContent=m+(j.equity?" · "+Number(j.equity).toFixed(2)+"$":"")+(j.stats&&j.stats.total&&j.stats.total.pnl_pct!=null?" · "+j.stats.total.pnl_pct+"%":"")+((j.halts||[]).length?" · עצור":"")}catch(e){}setTimeout(lv,5000)})();
+(async function scb(){try{const o=await (await fetch('/api/scorecard')).json();if(o.error)return;const c={ok:'#2e7d32',info:'#888',warn:'#b26a00',bad:'#c62828'}[o.level]||'#888';
+ const l=document.getElementById('scbl');l.textContent='ציון: '+o.headline+(o.attention&&o.attention.length?' · '+o.attention.slice(0,2).map(v=>v.area+': '+v.text).join(' · '):'')+' ←';
+ const b=document.getElementById('scb');b.style.display='';b.style.borderColor=c;b.style.borderInlineStartWidth='5px'}catch(e){}setTimeout(scb,120000)})();
+</script>
+<script>
+/* 8.1: the price chart with the real account's orders, and the real account in one row */
+let IXC=null;
+async function ixTick(){try{const L=await (await fetch('/api/live?acct=main',{cache:'no-store'})).json();if(!window.BTCChart){setTimeout(ixTick,300);return}
+ if(!IXC)IXC=BTCChart.price('#ix_chart',{title:'ביטקוין, והפקודות של החשבון האמיתי',tf:'1h',height:380});
+ const ts=t=>{const m=String(t||'').match(/^(\d\d)\.(\d\d) (\d\d):(\d\d)$/);if(!m)return null;return Date.UTC(new Date().getUTCFullYear(),+m[2]-1,+m[1],+m[3],+m[4])/1000};
+ const O=L.orders||[];IXC.setMarkers(O.filter(o=>(o.filled||0)>0).map(o=>({t:ts(o.placed),side:o.side,text:({core:'ליבה',harvest:'קציר'}[o.sleeve]||'')})));
+ const cs=getComputedStyle(document.documentElement);IXC.setLines(O.filter(o=>!o.final&&o.price).map(o=>({price:+o.price,title:(o.side=='buy'?'קנייה':'מכירה')+' '+({core:'ליבה',harvest:'קציר'}[o.sleeve]||''),color:o.side=='buy'?cs.getPropertyValue('--up'):cs.getPropertyValue('--dn')})));
+ const H=L.harvest||{},R=H.real||{},t=(L.stats||{}).total||{},n=(x,d=2)=>x==null?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+ const k=(l,v,s,c)=>`<div class="kpi"><span class="l">${l}</span><span class="k ${c||''}">${v}</span><span class="s">${s||''}</span></div>`;
+ document.getElementById('ix_real').innerHTML=k('החשבון האמיתי',L.equity!=null?n(L.equity)+'$':'—',{live:'כסף אמיתי',shadow:'צל',off:'כבוי'}[L.mode]||'')+k('רווח בלי הפקדות',t.pnl_usd!=null?(t.pnl_usd>=0?'+':'')+n(t.pnl_usd)+'$':'—',t.pnl_pct!=null?n(t.pnl_pct)+'% · החזקה '+n(t.hold_pct)+'%':'',t.pnl_usd>0?'up':t.pnl_usd<0?'dn':'')
+  +k('קציר טווח',{off:'כבוי',shadow:'צל',real:'אמיתי',paused:'מושהה'}[H.mode]||'—',R.value!=null?'שווי '+n(R.value)+'$ · '+((R.lots||[]).length)+' מנות':'')+k('הקנייה הבאה',R.next_level?n(R.next_level,1)+'$':(H.shadow&&H.shadow.next_level?n(H.shadow.next_level,1)+'$ (צל)':'—'),H.no_buy||'')
+  +k('ליבה',L.core&&L.core.target!=null?Math.round(L.core.target*100)+'%':'—',L.core?n(L.core.btc,8)+' BTC':'');
+}catch(e){}setTimeout(ixTick,15000)}
+setTimeout(ixTick,500);
+let IXP=null,IXPk='';
+async function ixPaper(){try{if(!window.BTCChart){setTimeout(ixPaper,300);return}const S=await (await fetch('/api/state',{cache:'no-store'})).json();const H=S.history||[];
+ const key=H.length+':'+(H.length?H[H.length-1].t:'');if(H.length>1&&key!==IXPk){IXPk=key;
+  if(!IXP)IXP=BTCChart.lines('#ix_paper',{title:'חשבונות הנייר מאז ההתחלה',sub:'כל 5 דקות; החזקה בקו מקווקו',log:false,intraday:true,ranges:false,height:300,digits:2,unit:'$'});
+  const tt=t=>Date.parse(String(t).replace(' ','T').replace('+00:00','Z'))/1000,N={v7:'V7 (ראשי)',v6:'V6',v3:'V3 ליבה',d:'D',hold:'החזקה'};
+  IXP.set(Object.keys(N).filter(k=>H.some(r=>r[k]!=null)).map(k=>({name:N[k],data:H.map(r=>[tt(r.t),r[k]]),dash:k=='hold',color:k=='hold'?'#7a869a':undefined})))}}catch(e){}setTimeout(ixPaper,60000)}
+setTimeout(ixPaper,800);
+</script></body></html>

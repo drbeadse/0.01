@@ -1,0 +1,555 @@
+{
+ "R12e_live": {
+  "features": [
+   "r1",
+   "r4",
+   "r24",
+   "r72",
+   "r168",
+   "v24",
+   "v168",
+   "vr",
+   "pos24",
+   "ma24",
+   "pos168",
+   "ma168",
+   "vol",
+   "hs",
+   "hc",
+   "ws",
+   "wc",
+   "r336",
+   "r720",
+   "pk24",
+   "vov",
+   "volz",
+   "pos720",
+   "hi30",
+   "lo30",
+   "ath",
+   "up24",
+   "dom",
+   "mvrv",
+   "adr",
+   "hash"
+  ],
+  "path0": {
+   "2022+": {
+    "bss_pct": -0.27,
+    "t": -1.12
+   },
+   "2018-2021": {
+    "bss_pct": -0.41,
+    "t": -1.33
+   }
+  },
+  "path1": {
+   "2022+": {
+    "bss_pct": -0.79,
+    "t": -1.62
+   },
+   "2018-2021": {
+    "bss_pct": -0.26,
+    "t": -0.46
+   }
+  },
+  "dir0": {
+   "2022+": {
+    "bss_pct": 0.49,
+    "t": 3.37
+   },
+   "2018-2021": {
+    "bss_pct": 0.97,
+    "t": 5.95
+   }
+  },
+  "dir1": {
+   "2022+": {
+    "bss_pct": 0.26,
+    "t": 0.81
+   },
+   "2018-2021": {
+    "bss_pct": 0.52,
+    "t": 1.13
+   }
+  }
+ },
+ "R18e": {
+  "plain": {
+   "final": 1369.3,
+   "dd": -47.8,
+   "closed": 306
+  },
+  "gated": {
+   "final": 1350.3,
+   "dd": -47.7,
+   "closed": 294,
+   "years_better": 1
+  },
+  "share_hours_gate_open": 0.351,
+  "passed": false
+ },
+ "R4b": {
+  "trades": 3655,
+  "mean_net_pct": -0.578,
+  "t": -33.57,
+  "t_daily_means": -17.78,
+  "win_pct": 22.2,
+  "years": {
+   "2022": {
+    "n": 712,
+    "mean_pct": -0.513
+   },
+   "2023": {
+    "n": 577,
+    "mean_pct": -0.555
+   },
+   "2024": {
+    "n": 1077,
+    "mean_pct": -0.572
+   },
+   "2025": {
+    "n": 692,
+    "mean_pct": -0.633
+   },
+   "2026": {
+    "n": 597,
+    "mean_pct": -0.623
+   }
+  },
+  "passed": false
+ },
+ "R24": {
+  "7": {
+   "n": 1742,
+   "inside_pct": 79.9,
+   "below_pct": 11.2,
+   "above_pct": 9.0
+  },
+  "30": {
+   "n": 1742,
+   "inside_pct": 75.4,
+   "below_pct": 14.8,
+   "above_pct": 9.8
+  },
+  "passed": true
+ },
+ "R25": {
+  "weekend": {
+   "days": 507,
+   "gap_one_pts": 11.79,
+   "gap_sep_pts": 9.13,
+   "rows": [
+    {
+     "declared": 80.0,
+     "one_low": 67.1,
+     "sep_low": 70.8,
+     "one_high": 78.9,
+     "sep_high": 79.9,
+     "k_one": 0.208,
+     "k_sep": 0.185
+    },
+    {
+     "declared": 70.0,
+     "one_low": 55.2,
+     "sep_low": 56.2,
+     "one_high": 61.7,
+     "sep_high": 62.9,
+     "k_one": 0.306,
+     "k_sep": 0.29
+    },
+    {
+     "declared": 50.0,
+     "one_low": 31.0,
+     "sep_low": 34.7,
+     "one_high": 34.7,
+     "sep_high": 37.9,
+     "k_one": 0.541,
+     "k_sep": 0.488
+    },
+    {
+     "declared": 30.0,
+     "one_low": 13.0,
+     "sep_low": 17.4,
+     "one_high": 15.0,
+     "sep_high": 19.5,
+     "k_one": 0.911,
+     "k_sep": 0.787
+    },
+    {
+     "declared": 20.0,
+     "one_low": 6.9,
+     "sep_low": 9.5,
+     "one_high": 8.3,
+     "sep_high": 11.8,
+     "k_one": 1.203,
+     "k_sep": 1.029
+    },
+    {
+     "declared": 10.0,
+     "one_low": 3.4,
+     "sep_low": 4.3,
+     "one_high": 3.4,
+     "sep_high": 5.5,
+     "k_one": 1.837,
+     "k_sep": 1.56
+    }
+   ]
+  },
+  "weekday": {
+   "days": 1265,
+   "gap_one_pts": 5.23,
+   "gap_sep_pts": 3.9,
+   "rows": [
+    {
+     "declared": 80.0,
+     "one_low": 83.4,
+     "sep_low": 82.9,
+     "one_high": 84.9,
+     "sep_high": 84.2,
+     "k_one": 0.208,
+     "k_sep": 0.214
+    },
+    {
+     "declared": 70.0,
+     "one_low": 75.8,
+     "sep_low": 75.1,
+     "one_high": 74.7,
+     "sep_high": 74.2,
+     "k_one": 0.306,
+     "k_sep": 0.312
+    },
+    {
+     "declared": 50.0,
+     "one_low": 57.2,
+     "sep_low": 54.9,
+     "one_high": 57.6,
+     "sep_high": 56.6,
+     "k_one": 0.541,
+     "k_sep": 0.575
+    },
+    {
+     "declared": 30.0,
+     "one_low": 37.2,
+     "sep_low": 33.8,
+     "one_high": 37.5,
+     "sep_high": 35.6,
+     "k_one": 0.911,
+     "k_sep": 0.988
+    },
+    {
+     "declared": 20.0,
+     "one_low": 25.6,
+     "sep_low": 24.3,
+     "one_high": 25.8,
+     "sep_high": 24.2,
+     "k_one": 1.203,
+     "k_sep": 1.246
+    },
+    {
+     "declared": 10.0,
+     "one_low": 12.0,
+     "sep_low": 10.8,
+     "one_high": 11.1,
+     "sep_high": 9.9,
+     "k_one": 1.837,
+     "k_sep": 1.912
+    }
+   ]
+  },
+  "fed_days": {
+   "days": 39,
+   "rows": [
+    {
+     "declared": 80.0,
+     "low": 92.3,
+     "high": 94.9
+    },
+    {
+     "declared": 70.0,
+     "low": 82.1,
+     "high": 89.7
+    },
+    {
+     "declared": 50.0,
+     "low": 61.5,
+     "high": 74.4
+    },
+    {
+     "declared": 30.0,
+     "low": 35.9,
+     "high": 46.2
+    },
+    {
+     "declared": 20.0,
+     "low": 25.6,
+     "high": 33.3
+    },
+    {
+     "declared": 10.0,
+     "low": 10.3,
+     "high": 10.3
+    }
+   ]
+  },
+  "passed": false
+ },
+ "R25b": {
+  "2022+": {
+   "weekend": {
+    "days": 507,
+    "gap_one_pts": 11.79,
+    "gap_roll_pts": 2.59,
+    "rows": [
+     {
+      "declared": 80.0,
+      "one_low": 67.1,
+      "roll_low": 75.9,
+      "one_high": 78.9,
+      "roll_high": 77.7
+     },
+     {
+      "declared": 70.0,
+      "one_low": 55.2,
+      "roll_low": 65.3,
+      "one_high": 61.7,
+      "roll_high": 66.9
+     },
+     {
+      "declared": 50.0,
+      "one_low": 31.0,
+      "roll_low": 44.8,
+      "one_high": 34.7,
+      "roll_high": 47.5
+     },
+     {
+      "declared": 30.0,
+      "one_low": 13.0,
+      "roll_low": 26.4,
+      "one_high": 15.0,
+      "roll_high": 28.4
+     },
+     {
+      "declared": 20.0,
+      "one_low": 6.9,
+      "roll_low": 18.7,
+      "one_high": 8.3,
+      "roll_high": 18.5
+     },
+     {
+      "declared": 10.0,
+      "one_low": 3.4,
+      "roll_low": 9.3,
+      "one_high": 3.4,
+      "roll_high": 9.5
+     }
+    ]
+   },
+   "weekday": {
+    "days": 1265,
+    "gap_one_pts": 5.23,
+    "gap_roll_pts": 0.34,
+    "rows": [
+     {
+      "declared": 80.0,
+      "one_low": 83.4,
+      "roll_low": 79.9,
+      "one_high": 84.9,
+      "roll_high": 79.8
+     },
+     {
+      "declared": 70.0,
+      "one_low": 75.8,
+      "roll_low": 70.1,
+      "one_high": 74.7,
+      "roll_high": 70.2
+     },
+     {
+      "declared": 50.0,
+      "one_low": 57.2,
+      "roll_low": 50.2,
+      "one_high": 57.6,
+      "roll_high": 49.9
+     },
+     {
+      "declared": 30.0,
+      "one_low": 37.2,
+      "roll_low": 30.8,
+      "one_high": 37.5,
+      "roll_high": 30.6
+     },
+     {
+      "declared": 20.0,
+      "one_low": 25.6,
+      "roll_low": 20.7,
+      "one_high": 25.8,
+      "roll_high": 19.8
+     },
+     {
+      "declared": 10.0,
+      "one_low": 12.0,
+      "roll_low": 10.4,
+      "one_high": 11.1,
+      "roll_high": 9.6
+     }
+    ]
+   },
+   "ok": true
+  },
+  "2018-2021": {
+   "weekend": {
+    "days": 416,
+    "gap_one_pts": 4.33,
+    "gap_roll_pts": 0.88,
+    "rows": [
+     {
+      "declared": 80.0,
+      "one_low": 77.9,
+      "roll_low": 80.0,
+      "one_high": 81.0,
+      "roll_high": 80.0
+     },
+     {
+      "declared": 70.0,
+      "one_low": 66.3,
+      "roll_low": 69.0,
+      "one_high": 70.9,
+      "roll_high": 71.2
+     },
+     {
+      "declared": 50.0,
+      "one_low": 42.3,
+      "roll_low": 49.5,
+      "one_high": 48.1,
+      "roll_high": 50.7
+     },
+     {
+      "declared": 30.0,
+      "one_low": 22.8,
+      "roll_low": 30.5,
+      "one_high": 23.1,
+      "roll_high": 29.3
+     },
+     {
+      "declared": 20.0,
+      "one_low": 14.2,
+      "roll_low": 18.5,
+      "one_high": 14.9,
+      "roll_high": 19.2
+     },
+     {
+      "declared": 10.0,
+      "one_low": 5.8,
+      "roll_low": 7.7,
+      "one_high": 4.6,
+      "roll_high": 8.7
+     }
+    ]
+   },
+   "weekday": {
+    "days": 1045,
+    "gap_one_pts": 2.17,
+    "gap_roll_pts": 1.36,
+    "rows": [
+     {
+      "declared": 80.0,
+      "one_low": 82.8,
+      "roll_low": 82.0,
+      "one_high": 80.1,
+      "roll_high": 80.2
+     },
+     {
+      "declared": 70.0,
+      "one_low": 74.3,
+      "roll_low": 72.6,
+      "one_high": 70.6,
+      "roll_high": 71.1
+     },
+     {
+      "declared": 50.0,
+      "one_low": 55.4,
+      "roll_low": 53.2,
+      "one_high": 51.2,
+      "roll_high": 49.8
+     },
+     {
+      "declared": 30.0,
+      "one_low": 35.3,
+      "roll_low": 32.3,
+      "one_high": 31.4,
+      "roll_high": 29.0
+     },
+     {
+      "declared": 20.0,
+      "one_low": 23.3,
+      "roll_low": 21.1,
+      "one_high": 20.5,
+      "roll_high": 19.1
+     },
+     {
+      "declared": 10.0,
+      "one_low": 10.8,
+      "roll_low": 9.6,
+      "one_high": 10.3,
+      "roll_high": 8.8
+     }
+    ]
+   },
+   "ok": true
+  },
+  "passed": true
+ },
+ "R24b": {
+  "7": {
+   "n": 1742,
+   "inside_pct": 79.7,
+   "below_pct": 9.4,
+   "above_pct": 10.9
+  },
+  "30": {
+   "n": 1742,
+   "inside_pct": 78.0,
+   "below_pct": 10.4,
+   "above_pct": 11.7
+  },
+  "gate": true,
+  "tail_gap_30": 1.3,
+  "passed": true
+ },
+ "R28": {
+  "2022+": {
+   "final_btc_units": 413.8,
+   "dd": -77.6,
+   "closed": 105,
+   "open": 20,
+   "mean_closed_pct": 5.437,
+   "t_closed": 29.56,
+   "years_pct": {
+    "2022": 29.5,
+    "2023": -48.7,
+    "2024": -44.5,
+    "2025": 5.7,
+    "2026": 12.5
+   },
+   "usd_vs_holding_pct": -58.6,
+   "price_change_pct": 62.0
+  },
+  "2018-2021": {
+   "final_btc_units": 420.2,
+   "dd": -73.0,
+   "closed": 113,
+   "open": 20,
+   "mean_closed_pct": 7.293,
+   "t_closed": 17.54,
+   "years_pct": {
+    "2018": 34.7,
+    "2019": -37.2,
+    "2020": -38.7,
+    "2021": -17.9
+   },
+   "usd_vs_holding_pct": -58.0,
+   "price_change_pct": 238.1
+  },
+  "passed": false
+ }
+}

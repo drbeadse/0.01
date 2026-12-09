@@ -1,0 +1,108 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ספר הפקודות</title>
+<style>
+:root{color-scheme:light dark;--c:#8884}
+body{font-family:Segoe UI,Arial,sans-serif;margin:0;padding:16px;background:Canvas;color:CanvasText;max-width:1400px}
+h1{font-size:20px;margin:0 0 4px}.m{font-size:13px;opacity:.75}h2{font-size:15px;margin:18px 0 8px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.c{border:1px solid var(--c);border-radius:8px;padding:12px}.k{font-size:22px;font-variant-numeric:tabular-nums}.l{font-size:12px;opacity:.75}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:5px 6px;border-bottom:1px solid var(--c);text-align:start;white-space:nowrap}
+th{position:sticky;top:0;background:Canvas}.w{overflow-x:auto}.wrap{white-space:normal;min-width:180px}
+.bad{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}.warn{color:#b26a00;font-weight:600}.up{color:#2e7d32}.dn{color:#c62828}
+button,select,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #8886;background:Canvas;color:CanvasText}button{cursor:pointer}
+button.p{background:#1e88e5;color:#fff;border-color:#1e88e5}button.r{background:#c62828;color:#fff;border-color:#c62828}
+.b{margin:10px 0;padding:10px;border-radius:8px;background:#c6282822;display:none}
+.topnav{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0 10px;margin:0 0 10px;border-bottom:1px solid #8884}.topnav .brand{font-weight:600;font-size:14px;margin-left:14px}.topnav a{padding:6px 12px;border-radius:6px;text-decoration:none;color:CanvasText;font-size:14px;border:1px solid transparent}.topnav a:hover{border-color:#8886}.topnav a.on{background:#1e88e5;color:#fff}.topnav .sp{flex:1}.topnav .note{font-size:12px;opacity:.7}
+.grp{border:1px solid #8884;border-radius:10px;margin:12px 0;padding:0 12px 6px}.grp>summary{cursor:pointer;font-size:16px;font-weight:600;padding:10px 0;list-style:none}.grp>summary::before{content:'▸ ';opacity:.6}.grp[open]>summary::before{content:'▾ '}.grp>summary .gd{font-size:12px;font-weight:400;opacity:.7;margin-right:8px}.jump{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.jump a{font-size:13px;padding:4px 10px;border:1px solid #8884;border-radius:14px;text-decoration:none;color:CanvasText}
+
+</style></head><body>
+<!--NAV--><link rel="stylesheet" href="/ui.css"><header class="appbar" id="appbar" role="banner" data-nogl="1"><a class="brand" href="/"><span class="logo">₿</span>בוט ביטקוין <span class="ver" id="ui-ver">9.9.23</span></a><a class="top" href="/" data-p="/">סקירה</a><a class="top" href="/live" data-p="/live">חשבון אמיתי</a><a class="top" href="/ai" data-p="/ai">מוח AI</a><a class="top" href="/plan" data-p="/plan">תוכנית</a><a class="top" href="/future" data-p="/future">מפת עתיד</a><a class="top" href="/orders" data-p="/orders">פקודות</a><a class="top" href="/loop" data-p="/loop">מעגל</a><a class="top" href="/errors" data-p="/errors">טעויות</a><a class="top" href="/portfolio" data-p="/portfolio">מנהל תיק</a><a class="top" href="/factory" data-p="/factory">מפעל</a><a class="top" href="/ready" data-p="/ready">מוכנות</a><details class="grp"><summary>מסחר</summary><div class="menu"><a href="/portfolio" data-p="/portfolio">מנהל התיק<span>7 השאלות, השרוולים, הסיכון והתוכנית</span></a><a href="/live" data-p="/live">חשבון אמיתי<span>הליבה, קציר טווח, פקודות פתוחות ובטיחות</span></a><a href="/orders" data-p="/orders">היסטוריית פקודות<span>כל הפקודות של כל החשבונות, עם גרף וסינון</span></a><a href="/plan" data-p="/plan">תוכנית קדימה<span>רמות, פקודות ותרחישים לכל מחיר</span></a><a href="/scenarios" data-p="/scenarios">תרחישים<span>עלייה, ירידה ודשדוש לפני כל החלטה, ומסחר מדומה חי</span></a><a href="/future" data-p="/future">מפת העתיד<span>טווחי מחיר וחשבון ל-30 יום, והסיכוי לכל פקודה</span></a><a href="/missed" data-p="/missed">פספוסים<span>כל תנועה של 0.51% ומה הבוט עשה</span></a><a href="/opps" data-p="/opps">הזדמנויות<span>ספירת התנועות שמכסות עמלה</span></a></div></details><details class="grp"><summary>מחקר ולמידה</summary><div class="menu"><a href="/factory" data-p="/factory">מפעל היתרונות<span>רעיון, רישום מראש, מבחן, נייר, ניסוי</span></a><a href="/targets" data-p="/targets">יעדים ותוכנית מקוננת<span>E1-E3, T1-T3, ביטול, וטווח השעה</span></a><a href="/playbook" data-p="/playbook">מצבי שוק<span>שישה מצבים, מה כל משפחה עשתה בהם</span></a><a href="/risk" data-p="/risk">סיכון וביצוע<span>מבחני לחץ, תקציב ירידה, עמלה, עומק, F3</span></a><a href="/learning" data-p="/learning">לולאת הלמידה<span>תחקירים, דוח שבועי, שרשרת סיבה, סורק</span></a><a href="/analog" data-p="/analog">מצבים דומים<span>הקשר בלבד: 100 המצבים הדומים בעבר</span></a></div></details><details class="grp"><summary>חשבונות</summary><div class="menu"><a href="/" data-p="/">סקירה<span>המצב עכשיו בדף אחד</span></a><a href="/accounts" data-p="/accounts">חשבונות נייר<span>כל גרסה כחשבון נפרד</span></a><a href="/monitor" data-p="/monitor">ניטור<span>החשבון הראשי על נייר, רגע אחר רגע</span></a><a href="/perf" data-p="/perf">ביצועים<span>תשואה, ירידה מרבית ועלויות</span></a><a href="/scorecard" data-p="/scorecard">ציון<span>בריאות, אמינות וביצוע</span></a></div></details><details class="grp"><summary>ניתוח</summary><div class="menu"><a href="/audit" data-p="/audit">בדיקה ודירוג<span>ציון לכל חלק, תפיסה, תנודות קטנות</span></a><a href="/registry" data-p="/registry">מרשם המחקרים<span>כל מבחן, השער שלו והתוצאה</span></a><a href="/errors" data-p="/errors">מנוע הטעויות<span>איפה הבוט טעה, בכמה ולמה</span></a><a href="/timeframes" data-p="/timeframes">כל טווחי הזמן<span>משניות עד שנה, לפי נר ובלי נר</span></a><a href="/steps" data-p="/steps">מדרגות<span>מגמות קטנות ומדרגות בכל הטווחים</span></a><a href="/engine9" data-p="/engine9">מנוע ניבוי ותכנון<span>מסלול, כיוון, פקודות ולקחים</span></a><a href="/loop" data-p="/loop">מעגל סגור<span>כל שיטה נמדדת ונשפטת</span></a><a href="/ai" data-p="/ai">מוח AI ואנליסט<span>מחליט, מבקר ולומד</span></a><a href="/history" data-p="/history">היסטוריה<span>כל החשבונות על ההיסטוריה מ-2012</span></a><a href="/timemachine" data-p="/timemachine">מכונת זמן<span>כל רגע בעבר, השוואה ו"מה אם"</span></a><a href="/forecasts" data-p="/forecasts">תחזיות<span>טווחים וסיכויים</span></a><a href="/swings" data-p="/swings">תנודות<span>מודל התנודות הקצרות</span></a><a href="/lab" data-p="/lab">מעבדה<span>כללים שנבדקים על כל הדקות</span></a></div></details><details class="grp"><summary>מערכת</summary><div class="menu"><a href="/machine" data-p="/machine">מחשב ומשאבים<span>זיכרון, עבודות ותהליכים</span></a><a href="/safety" data-p="/safety">בטיחות וסיכון<span>רשות הסיכון, תקרות, מצב השוק, הפתעות</span></a><a href="/data" data-p="/data">נתונים<span>מקורות, הקלטה ובדיקות</span></a><a href="/requirements" data-p="/requirements">דרישות<span>כל בקשה והמצב החי שלה</span></a><a href="/ready" data-p="/ready">מוכנות<span>מה מוכן, מה מחכה ומה לעשות</span></a><a href="/tools" data-p="/tools">גיבוי וייצוא<span>גיבוי, ייצוא אליי, טלגרם</span></a><a href="/help" data-p="/help">הסברים<span>מילון מונחים</span></a></div></details><span class="sp"></span><span class="chip" id="ui-px" title="מחיר">BTC —</span><span class="chip" id="ui-mode" title="החשבון האמיתי">—</span><button class="iconbtn" id="ui-theme" title="ערכת צבעים" aria-label="ערכת צבעים"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header><script src="/ui.js" defer></script><script src="/charts.js" defer></script><script src="/help.js" defer></script><!--/NAV-->
+<h1>היסטוריית פקודות</h1>
+<div class="m">כל הפקודות והמילויים: חשבונות הנייר (כל שורה היא מילוי), החשבון האמיתי ב-CEX.IO (כל פקודה עם מצבה, ופקודות שנעשו באתר הבורסה), ולבחירתך גם ההדמיה של V7 על כל ההיסטוריה. עמלה בנייר משוערת לפי הגדרת הבורסה; באמיתי היא מהבורסה. <span id="made"></span></div>
+<div class="b" id="err"></div>
+<div class="c" style="margin-top:12px">
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+<select id="f_src" title="מקור"><option value="">כל המקורות</option><option>נייר</option><option>אמיתי</option><option>הדמיה</option></select>
+<select id="f_acct" title="חשבון"><option value="">כל החשבונות</option></select>
+<select id="f_real" title="חשבון אמיתי ב-CEX.IO (כולל פקודות שנעשו באתר)"><option value="">כל החשבונות האמיתיים</option></select>
+<select id="f_part" title="חלק"><option value="">כל החלקים</option></select>
+<select id="f_side" title="צד"><option value="">קנייה ומכירה</option><option>קנייה</option><option>מכירה</option></select>
+<select id="f_status" title="מצב"><option value="">כל המצבים</option></select>
+<label>מ-<input type="date" id="f_from"></label><label>עד <input type="date" id="f_to"></label>
+<input id="f_min" type="number" min="0" step="any" placeholder="סכום מינימום $" style="width:130px">
+<input id="f_max" type="number" min="0" step="any" placeholder="סכום מקסימום $" style="width:130px">
+<input id="f_q" placeholder="חיפוש: מזהה, הערה, מחיר…" style="flex:1;min-width:180px">
+<label><input type="checkbox" id="f_open"> רק פתוחות</label><label title="קציר טווח מזיז את פקודת הקנייה כשהמחיר עולה; הביטולים בלי מילוי מוסתרים כברירת מחדל"><input type="checkbox" id="f_nc" checked> הסתר ביטולים בלי מילוי</label>
+<label title="פקודות של נתח הניסוי לכללים שאישרת מהמעבדה"><input type="checkbox" id="f_lab"> רק כללים מהמעבדה</label>
+<button onclick="clr()">נקה סינון</button><button class="p" onclick="csv()">הורד CSV של הסינון</button>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px" class="m">
+<label><input type="checkbox" id="f_hist" onchange="loadHist()"> כולל ההדמיה של V7 על ההיסטוריה, מתאריך</label><input type="date" id="f_hstart" value="2022-01-01" onchange="if($('f_hist').checked)loadHist()"><span id="hstat"></span>
+</div>
+</div>
+<div class="tabs" id="chips" title="בחר חשבון"></div>
+<div class="g" id="tot"></div>
+<div id="ochart"></div>
+<div class="m" id="ochart_note">החצים על הגרף: מילויים של השורות שבסינון (ירוק קנייה, אדום מכירה). הקווים המקווקווים: פקודות פתוחות של החשבון האמיתי.</div>
+<h2>סיכום לפי חשבון</h2>
+<div class="c w"><table><thead><tr><th>חשבון</th><th>מקור</th><th>שורות</th><th>מילויים</th><th>קניות</th><th>מכירות</th><th>נקנה $</th><th>נמכר $</th><th>עמלות $</th><th>פתוחות</th><th>אחרונה</th></tr></thead><tbody id="sumb"></tbody></table></div>
+<h2>כל השורות</h2>
+<div class="c w" style="max-height:70vh;overflow:auto"><table id="olist"><thead><tr id="hd"></tr></thead><tbody id="body"></tbody></table></div>
+<div style="margin:10px 0"><button id="more" onclick="lim+=500;draw()">הצג עוד 500</button> <span class="m" id="shown"></span></div>
+<script>
+const $=id=>document.getElementById(id);let ROWS=[],HIST=[],ACC=[],lim=500,sortK='t',sortD=-1,TOKEN=null,CHIP='',CH=null;
+const utc=t=>{if(!t)return null;const x=Date.parse(String(t).replace(' ','T')+(String(t).length<=16?':00Z':'Z'));return isNaN(x)?null:x/1000};
+const lt=t=>{const x=utc(t);return x==null?(t||''):new Date(x*1000).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})};
+const COLS=[['src','מקור'],['acct','חשבון'],['t','זמן (מקומי)'],['part','חלק'],['pair','צמד'],['side','צד'],['type','סוג'],['price','מחיר $'],['qty','כמות BTC'],['filled','בוצע BTC'],['usd','סכום $'],['fee','עמלה $'],['status','מצב'],['id','מזהה'],['note','הערה']];
+const n=(x,d=2)=>x==null||x===''?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function hdr(){$('hd').replaceChildren(...COLS.map(([k,l])=>{const th=document.createElement('th');th.textContent=l;th.style.cursor='pointer';th.onclick=e=>{if(e.target.closest('.glq'))return;if(sortK==k)sortD=-sortD;else{sortK=k;sortD=k=='t'?-1:1}draw()};if(k==sortK)th.textContent+=sortD>0?' ▲':' ▼';return th}));const th=document.createElement('th');th.textContent='פעולה';$('hd').append(th)}
+function opts(id,vals,first){const s=$(id),cur=s.value;s.replaceChildren(new Option(first,''),...[...new Set(vals.filter(v=>v))].sort().map(v=>new Option(v,v)));s.value=cur}
+function all(){return ROWS.concat(HIST)}
+function filt(){const f={src:$('f_src').value,acct:$('f_acct').value,part:$('f_part').value,side:$('f_side').value,st:$('f_status').value,fr:$('f_from').value,to:$('f_to').value,mn:parseFloat($('f_min').value),mx:parseFloat($('f_max').value),q:$('f_q').value.trim().toLowerCase(),op:$('f_open').checked,rk:$('f_real').value,lab:$('f_lab').checked};
+ return all().filter(r=>(!f.src||r.src==f.src)&&(!f.acct||r.acct==f.acct)&&(!f.part||r.part==f.part)&&(!f.side||r.side==f.side)&&(!f.st||r.status==f.st)&&(!f.fr||(r.t||'')>=f.fr)&&(!f.to||(r.t||'').slice(0,10)<=f.to)
+  &&(isNaN(f.mn)||(r.usd||0)>=f.mn)&&(isNaN(f.mx)||(r.usd||0)<=f.mx)&&(!f.op||['פתוחה','נשלחה','לא ידוע','ממתינה'].includes(r.status))&&(!f.q||JSON.stringify(r).toLowerCase().includes(f.q))&&(!f.rk||r.acct_key==f.rk)&&(!f.lab||r.part=='כלל מהמעבדה')&&(!CHIP||(CHIP=='__real'?r.src=='אמיתי':CHIP=='__shadow'?r.src=='צל':r.acct==CHIP))&&(!$('f_nc').checked||!(['בוטלה','פג תוקף'].includes(r.status)&&!(Number(r.filled)>0))))}
+function save(){try{const o={};['f_src','f_acct','f_real','f_part','f_side','f_status','f_from','f_to','f_min','f_max','f_q','f_hstart'].forEach(k=>o[k]=$(k).value);o.f_open=$('f_open').checked;o.f_lab=$('f_lab').checked;localStorage.setItem('ordersF',JSON.stringify(o))}catch(e){}}
+function restore(){try{const o=JSON.parse(localStorage.getItem('ordersF')||'{}');Object.keys(o).forEach(k=>{if(!$(k))return;if(k=='f_open'||k=='f_lab')$(k).checked=o[k];else $(k).value=o[k]})}catch(e){}}
+function clr(){['f_src','f_acct','f_real','f_part','f_side','f_status','f_from','f_to','f_min','f_max','f_q'].forEach(k=>$(k).value='');$('f_open').checked=false;$('f_lab').checked=false;lim=500;draw()}
+function card(l,v,c){const d=document.createElement('div');d.className='c';d.innerHTML='<div class="k"></div><div class="l"></div>';d.firstChild.textContent=v;d.lastChild.textContent=l;if(c)d.firstChild.className='k '+c;return d}
+function draw(){save();hdr();let F=filt();const k=sortK;F.sort((a,b)=>{const x=a[k],y=b[k];if(x==y)return 0;if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (typeof x=='number'&&typeof y=='number'?x-y:String(x).localeCompare(String(y),'he'))*sortD});
+ const done=F.filter(r=>(r.filled||0)>0||r.status=='בוצעה'),buy=done.filter(r=>r.side=='קנייה'),sell=done.filter(r=>r.side=='מכירה'),s=(a,f)=>a.reduce((t,r)=>t+(Number(f(r))||0),0);
+ $('tot').replaceChildren(card('שורות בסינון',F.length.toLocaleString()),card('מילויים',done.length.toLocaleString()),card('נקנה $',n(s(buy,r=>r.usd))),card('נמכר $',n(s(sell,r=>r.usd))),
+  card('ביטקוין נטו',n(s(buy,r=>r.filled||r.qty)-s(sell,r=>r.filled||r.qty),8)),card('עמלות $',n(s(F,r=>r.fee),4)),card('פתוחות',F.filter(r=>['פתוחה','נשלחה','לא ידוע','ממתינה'].includes(r.status)).length));
+ const B=$('body');B.replaceChildren();F.slice(0,lim).forEach(r=>{const tr=document.createElement('tr');
+  COLS.forEach(([k])=>{const td=document.createElement('td');let v=r[k];
+   if(k=='t'){td.title=(v||'')+' UTC';v=lt(v)}else if(k=='price'||k=='usd')v=n(v);else if(k=='qty'||k=='filled')v=n(v,8);else if(k=='fee')v=v==null?'—':(r.fee_est?'~':'')+n(v,4);
+   td.textContent=v==null||v===''?'—':v;
+   if(k=='side')td.className=r.side=='קנייה'?'up':'dn';if(k=='status')td.className=r.status=='נדחתה'||r.status=='לא נמצאה'?'bad':r.status=='פתוחה'?'warn':'';if(k=='note')td.className='wrap';tr.append(td)});
+  const td=document.createElement('td');if(r.src=='אמיתי'&&r.status=='פתוחה'&&String(r.acct_key||'').startsWith('real')&&r.id&&r.part!='מהבורסה'){const b=document.createElement('button');b.textContent='בטל';b.onclick=()=>cancel(r.id,r.acct_key=='real'?'main':r.acct_key.slice(5));td.append(b)}tr.append(td);B.append(tr)});
+ $('shown').textContent=`מוצגות ${Math.min(lim,F.length).toLocaleString()} מתוך ${F.length.toLocaleString()}`;$('more').style.display=F.length>lim?'':'none';extras(F)}
+function extras(F){
+ // account chips with counts
+ const A=all(),cnt={};A.forEach(r=>{cnt[r.acct]=(cnt[r.acct]||0)+1});const real=A.filter(r=>r.src=='אמיתי').length,sh=A.filter(r=>r.src=='צל').length;
+ const C=$('chips');C.replaceChildren();const mk=(v,l,c)=>{const b=document.createElement('button');b.textContent=l+(c!=null?' · '+c:'');if(CHIP==v)b.className='on';b.onclick=()=>{CHIP=v;lim=500;draw()};C.append(b)};
+ mk('','הכול',A.length);if(real)mk('__real','חשבון אמיתי (כל הפקודות)',real);if(sh)mk('__shadow','צל',sh);Object.keys(cnt).sort().forEach(a=>mk(a,a,cnt[a]));
+ // per-account summary
+ const G={};F.forEach(r=>{const g=G[r.acct]||(G[r.acct]={src:r.src,n:0,f:0,b:0,s:0,bu:0,su:0,fee:0,op:0,last:''});g.n++;const d=(Number(r.filled)||0)>0||r.status=='בוצעה';if(d){g.f++;if(r.side=='קנייה'){g.b++;g.bu+=Number(r.usd)||0}else{g.s++;g.su+=Number(r.usd)||0}}g.fee+=Number(r.fee)||0;if(['פתוחה','נשלחה','לא ידוע','ממתינה'].includes(r.status))g.op++;if((r.t||'')>g.last)g.last=r.t||''});
+ $('sumb').replaceChildren(...Object.entries(G).sort((a,b)=>b[1].n-a[1].n).map(([a,g])=>{const tr=document.createElement('tr');[a,g.src,g.n,g.f,g.b,g.s,n(g.bu),n(g.su),n(g.fee,4),g.op,lt(g.last)].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i==9&&g.op)td.className='warn';tr.append(td)});tr.style.cursor='pointer';tr.onclick=()=>{CHIP=a;draw()};return tr}));
+ // chart: fills of the filtered rows, open real orders as lines
+ if(!window.BTCChart)return setTimeout(()=>extras(F),300);
+ if(!CH)CH=BTCChart.price('#ochart',{title:'פקודות על גרף המחיר',tf:'1h',height:360});
+ const M=F.filter(r=>((Number(r.filled)||0)>0||r.status=='בוצעה')&&r.price&&utc(r.t)).slice(0,800).map(r=>({t:utc(r.t),side:r.side=='קנייה'?'buy':'sell',text:(r.src=='אמיתי'?'● ':'')+(r.part||'')}));
+ CH.setMarkers(M);
+ CH.setLines(F.filter(r=>r.src=='אמיתי'&&r.status=='פתוחה'&&(r.limit||r.price)&&(r.pair||'BTC-USD')=='BTC-USD').slice(0,30).map(r=>({price:Number(r.limit||r.price),title:(r.side=='קנייה'?'קנייה ':'מכירה ')+(r.part||''),color:r.side=='קנייה'?getComputedStyle(document.documentElement).getPropertyValue('--up'):getComputedStyle(document.documentElement).getPropertyValue('--dn')})));
+}
+function csv(){const F=filt(),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const L=[COLS.map(c=>q(c[1])).join(',')].concat(F.map(r=>COLS.map(([k])=>q(r[k])).join(',')));
+ const b=new Blob(['﻿'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='orders_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'')+'.csv';a.click()}
+async function token(){if(!TOKEN)TOKEN=(document.querySelector('meta[name=bot-token]')||{}).content||null;return TOKEN}
+async function cancel(cid,acct){if(!confirm('לבטל את הפקודה '+cid+' בבורסה?'))return;const r=await (await fetch('/api/live/cancel?acct='+encodeURIComponent(acct||'main'),{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':await token()},body:JSON.stringify({cid})})).json();alert(r.ok?'נשלחה בקשת ביטול.':'לא בוצע: '+(r.error||''));load()}
+async function loadHist(){if(!$('f_hist').checked){HIST=[];$('hstat').textContent='';draw();return}
+ const st=$('f_hstart').value||'2022-01-01';$('hstat').textContent='מחשב את ההדמיה… (עד דקה בפעם הראשונה)';
+ for(let k=0;k<30;k++){try{const H=await (await fetch('/api/history?start='+st)).json();if(H.error){$('hstat').textContent=H.error;await new Promise(r=>setTimeout(r,4000));continue}
+  HIST=(H.actions||[]).map((a,i)=>({src:'הדמיה',acct:'V7 הדמיה מ-'+st,t:a.time,part:a.track,side:a.side,type:a.maker?'maker':'taker',price:a.price,qty:a.btc,filled:a.btc,usd:a.usd,fee:null,status:'בוצעה',id:'sim#'+(i+1),note:''}))
+   .concat((H.orders||[]).map((o,i)=>({src:'הדמיה',acct:'V7 הדמיה מ-'+st,t:o.placed,part:'קניית טווח (פקודה)',side:'קנייה',type:'limit',price:o.level,qty:o.level?o.usd/o.level:null,filled:null,usd:o.usd,fee:null,status:o.outcome,id:'simo#'+(i+1),note:`מרחק ${o.dist}% מ-${o.ref}`})));
+  $('hstat').textContent=`${HIST.length.toLocaleString()} שורות מההדמיה (הון התחלתי ${H.summary&&H.summary.capital}$)`;refreshOpts();draw();return}catch(e){$('hstat').textContent='שגיאה: '+e;return}}}
+function refreshOpts(){const A=all();const s=$('f_real'),cur=s.value;s.replaceChildren(new Option('כל החשבונות האמיתיים',''),...ACC.filter(a=>a.kind!='margin').map(a=>new Option(a.label||a.name,a.name=='main'?'real':'real_'+a.name)));s.value=cur;opts('f_acct',A.map(r=>r.acct),'כל החשבונות');opts('f_part',A.map(r=>r.part),'כל החלקים');opts('f_status',A.map(r=>r.status),'כל המצבים')}
+async function load(){try{const o=await (await fetch('/api/orders')).json();if(o.error)throw o.error;ROWS=o.rows||[];ACC=o.accounts||[];$('made').textContent='עודכן '+(o.made||'').replace('T',' ')+' UTC. עמלות הנייר לפי '+o.exchange+'.';$('err').style.display='none';refreshOpts();restore();draw()}
+ catch(e){$('err').textContent='לא ניתן לקרוא את הפקודות: '+e;$('err').style.display='block'}}
+['f_src','f_acct','f_real','f_part','f_side','f_status','f_from','f_to','f_min','f_max','f_open','f_lab','f_nc'].forEach(k=>$(k).addEventListener('change',()=>{lim=500;draw()}));$('f_q').addEventListener('input',()=>{lim=500;draw()});
+restore();load();setInterval(()=>{if(!document.hidden)load()},30000);
+</script></body></html>

@@ -1,0 +1,93 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>תרחישים</title>
+<style>
+:root{color-scheme:light dark;--c:#8884}
+body{font-family:Segoe UI,Arial,sans-serif;margin:0;padding:16px;background:Canvas;color:CanvasText;max-width:1400px}
+h1{font-size:20px;margin:0 0 4px}.m{font-size:13px;opacity:.75}h2{font-size:15px;margin:18px 0 8px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+.c{border:1px solid var(--c);border-radius:8px;padding:12px}.k{font-size:20px;font-variant-numeric:tabular-nums}.l{font-size:12px;opacity:.75}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:5px 6px;border-bottom:1px solid var(--c);text-align:start;white-space:nowrap}
+th{background:Canvas}.w{overflow-x:auto}.wrap{white-space:normal;min-width:200px}
+.bad{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}.warn{color:#b26a00;font-weight:600}
+button,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #8886;background:Canvas;color:CanvasText}button{cursor:pointer}
+.b{margin:10px 0;padding:10px;border-radius:8px;background:#c6282822;display:none}.lbl{display:inline-block;padding:2px 8px;border-radius:10px;background:#b26a0022;font-size:12px;font-weight:600}
+</style></head><body>
+<!--NAV--><link rel="stylesheet" href="/ui.css"><header class="appbar" id="appbar" role="banner" data-nogl="1"><a class="brand" href="/"><span class="logo">₿</span>בוט ביטקוין <span class="ver" id="ui-ver">9.9.23</span></a><a class="top" href="/" data-p="/">סקירה</a><a class="top" href="/live" data-p="/live">חשבון אמיתי</a><a class="top" href="/ai" data-p="/ai">מוח AI</a><a class="top" href="/plan" data-p="/plan">תוכנית</a><a class="top" href="/future" data-p="/future">מפת עתיד</a><a class="top" href="/orders" data-p="/orders">פקודות</a><a class="top" href="/loop" data-p="/loop">מעגל</a><a class="top" href="/errors" data-p="/errors">טעויות</a><a class="top" href="/portfolio" data-p="/portfolio">מנהל תיק</a><a class="top" href="/factory" data-p="/factory">מפעל</a><a class="top" href="/ready" data-p="/ready">מוכנות</a><details class="grp"><summary>מסחר</summary><div class="menu"><a href="/portfolio" data-p="/portfolio">מנהל התיק<span>7 השאלות, השרוולים, הסיכון והתוכנית</span></a><a href="/live" data-p="/live">חשבון אמיתי<span>הליבה, קציר טווח, פקודות פתוחות ובטיחות</span></a><a href="/orders" data-p="/orders">היסטוריית פקודות<span>כל הפקודות של כל החשבונות, עם גרף וסינון</span></a><a href="/plan" data-p="/plan">תוכנית קדימה<span>רמות, פקודות ותרחישים לכל מחיר</span></a><a href="/scenarios" data-p="/scenarios">תרחישים<span>עלייה, ירידה ודשדוש לפני כל החלטה, ומסחר מדומה חי</span></a><a href="/future" data-p="/future">מפת העתיד<span>טווחי מחיר וחשבון ל-30 יום, והסיכוי לכל פקודה</span></a><a href="/missed" data-p="/missed">פספוסים<span>כל תנועה של 0.51% ומה הבוט עשה</span></a><a href="/opps" data-p="/opps">הזדמנויות<span>ספירת התנועות שמכסות עמלה</span></a></div></details><details class="grp"><summary>מחקר ולמידה</summary><div class="menu"><a href="/factory" data-p="/factory">מפעל היתרונות<span>רעיון, רישום מראש, מבחן, נייר, ניסוי</span></a><a href="/targets" data-p="/targets">יעדים ותוכנית מקוננת<span>E1-E3, T1-T3, ביטול, וטווח השעה</span></a><a href="/playbook" data-p="/playbook">מצבי שוק<span>שישה מצבים, מה כל משפחה עשתה בהם</span></a><a href="/risk" data-p="/risk">סיכון וביצוע<span>מבחני לחץ, תקציב ירידה, עמלה, עומק, F3</span></a><a href="/learning" data-p="/learning">לולאת הלמידה<span>תחקירים, דוח שבועי, שרשרת סיבה, סורק</span></a><a href="/analog" data-p="/analog">מצבים דומים<span>הקשר בלבד: 100 המצבים הדומים בעבר</span></a></div></details><details class="grp"><summary>חשבונות</summary><div class="menu"><a href="/" data-p="/">סקירה<span>המצב עכשיו בדף אחד</span></a><a href="/accounts" data-p="/accounts">חשבונות נייר<span>כל גרסה כחשבון נפרד</span></a><a href="/monitor" data-p="/monitor">ניטור<span>החשבון הראשי על נייר, רגע אחר רגע</span></a><a href="/perf" data-p="/perf">ביצועים<span>תשואה, ירידה מרבית ועלויות</span></a><a href="/scorecard" data-p="/scorecard">ציון<span>בריאות, אמינות וביצוע</span></a></div></details><details class="grp"><summary>ניתוח</summary><div class="menu"><a href="/audit" data-p="/audit">בדיקה ודירוג<span>ציון לכל חלק, תפיסה, תנודות קטנות</span></a><a href="/registry" data-p="/registry">מרשם המחקרים<span>כל מבחן, השער שלו והתוצאה</span></a><a href="/errors" data-p="/errors">מנוע הטעויות<span>איפה הבוט טעה, בכמה ולמה</span></a><a href="/timeframes" data-p="/timeframes">כל טווחי הזמן<span>משניות עד שנה, לפי נר ובלי נר</span></a><a href="/steps" data-p="/steps">מדרגות<span>מגמות קטנות ומדרגות בכל הטווחים</span></a><a href="/engine9" data-p="/engine9">מנוע ניבוי ותכנון<span>מסלול, כיוון, פקודות ולקחים</span></a><a href="/loop" data-p="/loop">מעגל סגור<span>כל שיטה נמדדת ונשפטת</span></a><a href="/ai" data-p="/ai">מוח AI ואנליסט<span>מחליט, מבקר ולומד</span></a><a href="/history" data-p="/history">היסטוריה<span>כל החשבונות על ההיסטוריה מ-2012</span></a><a href="/timemachine" data-p="/timemachine">מכונת זמן<span>כל רגע בעבר, השוואה ו"מה אם"</span></a><a href="/forecasts" data-p="/forecasts">תחזיות<span>טווחים וסיכויים</span></a><a href="/swings" data-p="/swings">תנודות<span>מודל התנודות הקצרות</span></a><a href="/lab" data-p="/lab">מעבדה<span>כללים שנבדקים על כל הדקות</span></a></div></details><details class="grp"><summary>מערכת</summary><div class="menu"><a href="/machine" data-p="/machine">מחשב ומשאבים<span>זיכרון, עבודות ותהליכים</span></a><a href="/safety" data-p="/safety">בטיחות וסיכון<span>רשות הסיכון, תקרות, מצב השוק, הפתעות</span></a><a href="/data" data-p="/data">נתונים<span>מקורות, הקלטה ובדיקות</span></a><a href="/requirements" data-p="/requirements">דרישות<span>כל בקשה והמצב החי שלה</span></a><a href="/ready" data-p="/ready">מוכנות<span>מה מוכן, מה מחכה ומה לעשות</span></a><a href="/tools" data-p="/tools">גיבוי וייצוא<span>גיבוי, ייצוא אליי, טלגרם</span></a><a href="/help" data-p="/help">הסברים<span>מילון מונחים</span></a></div></details><span class="sp"></span><span class="chip" id="ui-px" title="מחיר">BTC —</span><span class="chip" id="ui-mode" title="החשבון האמיתי">—</span><button class="iconbtn" id="ui-theme" title="ערכת צבעים" aria-label="ערכת צבעים"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header><script src="/ui.js" defer></script><script src="/charts.js" defer></script><script src="/help.js" defer></script><!--/NAV-->
+<h1>תרחישים לפני כל החלטה</h1>
+<div class="m">לפני כל תנועה של הליבה ולפני כל קניית טווח, הבוט בונה תוכנית לעלייה, לירידה ולדשדוש. הוא בודק מה יקרה לפוזיציה ולפקודות הפתוחות בכל אחד מהם, כולל היפוך אחרי שפעל, ומשווה את הפעולות האפשריות על אותם מסלולי מחיר.</div>
+<div class="c" style="margin:8px 0"><span class="lbl" id="mode">צל</span> <span id="modetxt">המנוע רושם ומציג. הכסף האמיתי ממשיך בכללים הקיימים עד שהמבחן שנרשם מראש (C13) והמסחר המדומה החי עוברים, ועד שתקליד את המשפט.</span></div>
+<div class="b" id="err"></div>
+<div class="g" id="sum"></div>
+<h2>שלושת התרחישים עכשיו</h2>
+<div class="m">עלייה או ירידה: המחיר בסוף האופק רחוק מהמחיר עכשיו לפחות חצי סטיית תקן של האופק. דשדוש: בין שתי הרמות. הרמות נקבעות מראש ושוות לשני המודלים. F1 הוא המודל החדש (מסלולי עבר אמיתיים, מותאמים לתנודתיות של עכשיו). F0 הוא המודל הקיים (הליכה מקרית גאוסית).</div>
+<div id="hz"></div>
+<h2>ההחלטות האחרונות</h2>
+<div class="m">כל שורה היא החלטה אחת, גם המתנה. ההחלטה נבנתה מהנתונים שהיו באותו רגע. לחיצה על שורה מציגה את שלושת התרחישים ואת כל הפעולות שנבדקו.</div>
+<div class="c w"><table><thead><tr><th>זמן</th><th>חשבון</th><th>סוג</th><th>הכלל הקיים</th><th>המתכנן</th><th>מסכים?</th><th>סיבה</th></tr></thead><tbody id="dec"></tbody></table></div>
+<div id="det"></div>
+<h2>מסחר מדומה חי: הכללים הקיימים (V1) מול המתכנן (V4)</h2>
+<div class="m">שני חשבונות מדומים על הדקות החיות, כל אחד מ-1,000$ מהיום שהתחיל, עם האותות של V7 של כל יום. המילוי לפי הנחת הבסיס: מעבר של 0.05% דרך הלימיט, עיכוב של דקה, ומילוי אפשרי בזמן ביטול.</div>
+<div class="g" id="pap"></div>
+<div class="c w"><table><thead><tr><th>גרסה</th><th>פקודה</th><th>תפקיד</th><th>צד</th><th>כמות</th><th>מחיר</th><th>מצב</th><th>מולא</th><th>פתוח</th></tr></thead><tbody id="po"></tbody></table></div>
+<h2>המחקר: ארבע גרסאות באותם תנאים (C13)</h2>
+<div class="c w" id="res"></div>
+<h2>מחזור החיים של פקודה</h2>
+<div class="c m">ממתינה לאישור, פתוחה, מולאה חלקית, מולאה, ממתינה לביטול, בוטלה, פגה, נדחתה, או "לא ידוע אם התקבלה".
+<ul><li>מילוי נספר לפי הכמות המצטברת שהבורסה מראה, ולעולם לא יורד: תמונת מצב ישנה שמגיעה אחרי חדשה לא משנה דבר.</li>
+<li>מילוי שקרה בזמן שהביטול היה בדרך נכנס לאותה החלטה.</li>
+<li>פקודה חלופית נשלחת רק אחרי שהבורסה אישרה מה התמלא ושהקודמת סגורה.</li>
+<li>אחרי ניתוק, ובכל צעד שבו קריאת הפקודות נכשלה, לא נשלחת קנייה חדשה עד שהמצב מאושר. יציאות ממשיכות.</li></ul></div>
+<script>
+const $=id=>document.getElementById(id);const n=(x,d=0)=>x==null||x===''||Number.isNaN(x)?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pc=(x,d=0)=>x==null?'—':n(x*100,d)+'%';const tm=t=>t?new Date(t*1000).toISOString().slice(0,16).replace('T',' '):'—';
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=String(txt);if(cls)e.className=cls;return e}
+function td(t,v,c){const e=el('td',v==null||v===''?'—':v,c);t.append(e);return e}
+function card(box,l,v,c){const d=el('div',null,'c');d.append(el('div',v==null?'—':v,'k'+(c?' '+c:'')),el('div',l,'l'));box.append(d)}
+function table(head,rows){const w=el('div',null,'w'),t=el('table'),th=el('thead'),tr=el('tr');head.forEach(h=>tr.append(el('th',h)));th.append(tr);t.append(th);const tb=el('tbody');
+ (rows.length?rows:[['אין עדיין']]).forEach(r=>{const x=el('tr');r.forEach(v=>td(x,v));tb.append(x)});t.append(tb);w.append(t);return w}
+const KIND={core:'ליבה',bid:'קניית טווח',range:'מסחר בטווח',manage:'ניהול מנה'};
+const ST={up:'עלייה',down:'ירידה',range:'דשדוש'};
+const ARCH={quiet_range:'דשדוש שקט',false_up:'פריצת שווא למעלה',false_down:'שבירת שווא למטה',trend_up:'עלייה רציפה',trend_down:'ירידה רציפה',break_up:'דשדוש שנפרץ למעלה',break_down:'דשדוש שנשבר למטה',up_then_down:'עלייה ואז ירידה',down_then_up:'ירידה ואז התאוששות'};
+let O=null;
+async function load(){try{O=await (await fetch('/api/scen')).json();$('err').style.display='none'}catch(e){$('err').style.display='block';$('err').textContent='אין חיבור לבוט';return}draw()}
+function draw(){
+ if(!O.ok){$('err').style.display='block';$('err').textContent=O.error||'מנוע התרחישים לא פועל';return}
+ const s=$('sum');s.replaceChildren();const N=O.now||{};const q=N.quality||{};
+ card(s,'מחיר',N.price?n(N.price,0)+'$':'—');
+ card(s,'איכות הנתונים',q.safe_mode?'מצב בטוח':(q.ok?'תקינה':'הערות'),q.safe_mode?'bad':(q.ok?'ok':'warn'));
+ card(s,'המודל שמחליט',O.cfg&&O.cfg.model||'F1');card(s,'החלטות ביומן',n((O.decisions||[]).length));
+ card(s,'הכסף האמיתי',O.cfg&&O.cfg.enforce?'לפי המתכנן':'הכללים הקיימים',O.cfg&&O.cfg.enforce?'warn':'ok');
+ if((q.flags||[]).length){const d=el('div',(q.flags||[]).map(f=>f.why).join(' · '),'m');s.append(d)}
+ const hz=$('hz');hz.replaceChildren();
+ Object.entries(N.horizons||{}).forEach(([nm,row])=>{const f1=row.F1||{},f0=row.F0||{};const box=el('div',null,'c');box.append(el('h2','אופק '+nm));
+  if(f1.no_prob){box.append(el('div','אין הסתברות: '+(f1.why||'אין מספיק מידע'),'warn'))}
+  const th=f1.thresholds||{};
+  box.append(table(['תרחיש','F1 (חדש)','F0 (קיים)','מתי הוא מתחיל'],['up','down','range'].map(k=>[ST[k],f1.probs?pc(f1.probs[k],0):'—',f0.probs?pc(f0.probs[k],0):'—',
+   k=='up'?'מעל '+n(th.up,0)+'$':k=='down'?'מתחת ל-'+n(th.down,0)+'$':'בין '+n(th.down,0)+'$ ל-'+n(th.up,0)+'$'])));
+  if(f1.archetypes){box.append(el('div','סוגי מסלול בדרך (F1): מה יכול לקרות לפני הסוף','l'));box.append(table(['מסלול','סיכוי'],Object.entries(f1.archetypes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[ARCH[k]||k,pc(v,0)])))}
+  box.append(el('div',`F1: ${n(f1.samples)} חלונות עבר, ${n(f1.n_paths)} מסלולים, גרסה ${f1.version||'—'}, תקף עד ${tm(f1.valid_until)}, חתימה ${f1.digest||'—'}`,'m'));hz.append(box)});
+ const D=O.decisions||[];const b=$('dec');b.replaceChildren();
+ (D.length?D:[null]).forEach((r,i)=>{const t=el('tr');if(!r){const e=el('td','עוד אין החלטות. הן נרשמות לפני כל תנועה של הליבה ולפני כל קניית טווח של חשבון אמיתי.');e.colSpan=7;t.append(e);b.append(t);return}
+  td(t,tm(r.t));td(t,r.account||'—');td(t,KIND[r.kind]||r.kind);td(t,(r.existing||{}).he||'—');const dd=r.decision||{};td(t,(dd.he||dd.name)+(dd.fragile?' (שביר)':''));
+  td(t,r.agrees==null?'—':r.agrees?'כן':'לא',r.agrees?'ok':'warn');td(t,(r.safe_mode||r.no_prob||dd.reason||'—'),'wrap');t.style.cursor='pointer';t.onclick=()=>detail(r);b.append(t)});
+ const P=(O.paper||{}).versions||{};const pp=$('pap');pp.replaceChildren();const po=$('po');po.replaceChildren();
+ if(!Object.keys(P).length)card(pp,'מסחר מדומה','עוד לא התחיל');
+ Object.entries(P).forEach(([v,x])=>{card(pp,v+(v=='V1'?' (הכללים הקיימים)':' (המתכנן, F1)'),n(x.value,2)+'$');card(pp,v+': עסקאות ועמלות',n(x.trades)+' · '+n(x.fees,2)+'$');
+  (x.open_orders||[]).forEach(o=>{const t=el('tr');[v,o.cid,o.role,o.side=='buy'?'קנייה':'מכירה',n(o.qty,6),o.price!=null?n(o.price,0):(o.stop?'עצירה '+n(o.stop,0):'שוק'),o.status_he,n(o.filled,6),n(o.open,6)].forEach(c=>td(t,c));po.append(t)})});
+ if(!po.children.length){const t=el('tr');const e=el('td','אין פקודות פתוחות');e.colSpan=9;t.append(e);po.append(t)}
+ const R=O.research;const rb=$('res');rb.replaceChildren();
+ if(!R){rb.append(el('div','תוצאות המחקר לא נמצאו בחבילה','warn'))}else{
+  rb.append(el('div',R.summary||'','m'));
+  if(R.gates)rb.append(table(['שער','תוצאה'],Object.entries(R.gates).map(([k,v])=>[R.gate_he&&R.gate_he[k]||k,v===true?'עבר':v===false?'לא עבר':String(v)])));
+  if(R.table)rb.append(table(R.table.head,R.table.rows));
+  if(R.note)rb.append(el('div',R.note,'m'))}
+}
+function detail(r){const d=$('det');d.replaceChildren();const box=el('div',null,'c');box.append(el('h2',`${KIND[r.kind]||r.kind}, ${tm(r.t)}: ${(r.decision||{}).he||''}`));
+ const dd=r.decision||{};box.append(el('div','סיבה: '+(dd.reason||'—')+(dd.runner_up?` · החלופה הקרובה: ${dd.runner_up.he} (${n(dd.runner_up.ev,4)}$${dd.runner_up.why_not?'; '+dd.runner_up.why_not:''})`:''),'m'));
+ box.append(table(['תרחיש','סיכוי','מתי מתחיל','מה מבטל את התוכנית','הפקודות הפתוחות','הפוזיציה','החשיפה אחריו'],(r.scenarios||[]).map(x=>[x.he,pc(x.p,0),x.activation,x.invalidation,x.orders,x.position,x.exposure_after])));
+ box.append(table(['פעולה','צפי נטו מול המתנה $','בלחץ $','מול הכלל הקיים $','מילוי מלא','חלקי','בלי מילוי','5% הגרועים $','חשיפה מרבית $','מגבלה'],(r.actions||[]).map(a=>[a.he,n(a.ev,4),n(a.ev_stress,4),a.vs_existing==null?'—':n(a.vs_existing,4),pc(a.p_full,0),pc(a.p_part,0),pc(a.p_none,0),n(a.q05,2),n(a.max_exposure,0),(a.limits||[]).join(' · ')||'—'])));
+ (dd.orders||[]).forEach(o=>box.append(el('div',`פקודה: ${o.side=='buy'?'קנייה':'מכירה'} ${n(o.qty,6)} BTC ${o.price!=null?'ב-'+n(o.price,0)+'$':'במחיר השוק'}, ${o.tif}${o.expire_t?' עד '+tm(o.expire_t):''}. ביטול: ${(o.cancel_if||[]).map(c=>c.then||c.k).join(' · ')||'—'}. מילוי חלקי: ${o.on_partial||'—'}.`,'m')));
+ box.append(el('div','נבדק מחדש כש: '+(dd.recheck||[]).map(x=>x.why).join(' · '),'m'));
+ const f=r.forecast||{};box.append(el('div',`התחזית: ${f.version||'—'}, אופק ${n((f.horizon_s||0)/3600,0)} שעות, ${f.no_prob?'אין הסתברות':''} חתימה ${f.digest||'—'}`,'m'));
+ d.append(box);d.scrollIntoView({behavior:'smooth'})}
+load();setInterval(load,60000);
+</script></body></html>

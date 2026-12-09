@@ -1,0 +1,111 @@
+{
+ "prereg": "PREREG_b part m (R42)",
+ "minute_engine_v7_core": {
+  "2018-2021": 6601.6,
+  "2022+": 3287.8
+ },
+ "periods": {
+  "2018-2021": {
+   "v7_core": {
+    "final": 6745.1,
+    "dd": -55.2,
+    "final_per_dd": 122.2
+   },
+   "E": {
+    "final": 4192.1,
+    "dd": -43.4,
+    "final_per_dd": 96.6,
+    "years_better": 0
+   },
+   "E60": {
+    "final": 4439.2,
+    "dd": -43.4,
+    "final_per_dd": 102.3,
+    "years_better": 0
+   },
+   "C": {
+    "final": 5493.5,
+    "dd": -48.3,
+    "final_per_dd": 113.7,
+    "years_better": 0
+   }
+  },
+  "2022+": {
+   "v7_core": {
+    "final": 3248.1,
+    "dd": -30.7,
+    "final_per_dd": 105.8
+   },
+   "E": {
+    "final": 2863.3,
+    "dd": -24.1,
+    "final_per_dd": 118.8,
+    "years_better": 2
+   },
+   "E60": {
+    "final": 2791.1,
+    "dd": -24.3,
+    "final_per_dd": 114.9,
+    "years_better": 2
+   },
+   "C": {
+    "final": 2704.6,
+    "dd": -27.8,
+    "final_per_dd": 97.3,
+    "years_better": 2
+   }
+  }
+ },
+ "E_weights_end_of_year": {
+  "2018": {
+   "v7_core": 0.37,
+   "v7_half_short": 0.35,
+   "harvest": 0.27
+  },
+  "2019": {
+   "v7_core": 0.37,
+   "v7_half_short": 0.36,
+   "harvest": 0.27
+  },
+  "2020": {
+   "v7_core": 0.1,
+   "v7_half_short": 0.1,
+   "harvest": 0.8
+  },
+  "2021": {
+   "v7_core": 0.23,
+   "v7_half_short": 0.23,
+   "harvest": 0.54
+  },
+  "2022": {
+   "v7_core": 0.36,
+   "v7_half_short": 0.36,
+   "harvest": 0.28
+  },
+  "2023": {
+   "v7_core": 0.31,
+   "v7_half_short": 0.31,
+   "harvest": 0.39
+  },
+  "2024": {
+   "v7_core": 0.1,
+   "v7_half_short": 0.1,
+   "harvest": 0.79
+  },
+  "2025": {
+   "v7_core": 0.36,
+   "v7_half_short": 0.34,
+   "harvest": 0.3
+  },
+  "2026": {
+   "v7_core": 0.39,
+   "v7_half_short": 0.39,
+   "harvest": 0.23
+  }
+ },
+ "R42_passed": {
+  "E": false,
+  "E60": false,
+  "C": false
+ }
+}

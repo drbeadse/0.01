@@ -1,0 +1,368 @@
+{
+ "prereg": "v24/PREREG.md",
+ "R12 +-1% 24h": {
+  "2022+": {
+   "n_hours": 37908,
+   "brier": 0.25126,
+   "brier_base": 0.2501,
+   "bss_pct": -0.46,
+   "t": -1.33
+  },
+  "2018-2021": {
+   "n_hours": 32722,
+   "brier": 0.25279,
+   "brier_base": 0.2501,
+   "bss_pct": -1.08,
+   "t": -2.6
+  },
+  "passed": false
+ },
+ "R12 +-2% 48h": {
+  "2022+": {
+   "n_hours": 35087,
+   "brier": 0.25563,
+   "brier_base": 0.25009,
+   "bss_pct": -2.22,
+   "t": -3.57
+  },
+  "2018-2021": {
+   "n_hours": 32100,
+   "brier": 0.2541,
+   "brier_base": 0.25019,
+   "bss_pct": -1.56,
+   "t": -2.24
+  },
+  "passed": false
+ },
+ "R12d up after 4h": {
+  "2022+": {
+   "n_hours": 42528,
+   "brier": 0.24927,
+   "brier_base": 0.25017,
+   "bss_pct": 0.36,
+   "t": 2.18
+  },
+  "2018-2021": {
+   "n_hours": 35064,
+   "brier": 0.24787,
+   "brier_base": 0.25004,
+   "bss_pct": 0.87,
+   "t": 4.3
+  },
+  "passed": false
+ },
+ "R12d up after 24h": {
+  "2022+": {
+   "n_hours": 42508,
+   "brier": 0.25209,
+   "brier_base": 0.25077,
+   "bss_pct": -0.53,
+   "t": -1.52
+  },
+  "2018-2021": {
+   "n_hours": 35064,
+   "brier": 0.25077,
+   "brier_base": 0.25034,
+   "bss_pct": -0.17,
+   "t": -0.31
+  },
+  "passed": false
+ },
+ "R11 fee 0.25%": {
+  "2022+": {
+   "model": {
+    "final": 566.0,
+    "trades": 1765,
+    "filled": 611,
+    "mean_pct": -0.261,
+    "t": -2.74,
+    "win_pct": 53.8,
+    "year_sum_pct": {
+     "2022": -145.2,
+     "2023": 8.85,
+     "2024": 1.48,
+     "2025": -16.41,
+     "2026": -7.88
+    }
+   },
+   "control": {
+    "final": 1000.0,
+    "trades": 0,
+    "filled": 0,
+    "mean_pct": null,
+    "t": 0.0,
+    "win_pct": null,
+    "year_sum_pct": {}
+   }
+  },
+  "verdict": {
+   "mean_t_ok": false,
+   "years_positive": 2,
+   "beats_control": "False"
+  },
+  "passed": false,
+  "2018+": {
+   "model": {
+    "final": 151.3,
+    "trades": 4536,
+    "filled": 1890,
+    "mean_pct": -0.278,
+    "t": -4.87,
+    "win_pct": 55.2,
+    "year_sum_pct": {
+     "2018": -238.84,
+     "2019": -101.58,
+     "2020": 82.83,
+     "2021": -108.9,
+     "2022": -145.2,
+     "2023": 8.85,
+     "2024": 1.48,
+     "2025": -16.41,
+     "2026": -7.88
+    }
+   },
+   "control": {
+    "final": 1000.0,
+    "trades": 0,
+    "filled": 0,
+    "mean_pct": null,
+    "t": 0.0,
+    "win_pct": null,
+    "year_sum_pct": {}
+   }
+  },
+  "R16 lessons": {
+   "with_lessons": {
+    "final": 520.2,
+    "trades": 1571,
+    "filled": 546,
+    "mean_pct": -0.34,
+    "t": -3.38,
+    "win_pct": 51.8,
+    "year_sum_pct": {
+     "2022": -131.16,
+     "2023": -19.15,
+     "2024": -14.82,
+     "2025": -13.14,
+     "2026": -7.38
+    }
+   },
+   "without": {
+    "final": 566.0,
+    "trades": 1765,
+    "filled": 611,
+    "mean_pct": -0.261,
+    "t": -2.74,
+    "win_pct": 53.8,
+    "year_sum_pct": {
+     "2022": -145.2,
+     "2023": 8.85,
+     "2024": 1.48,
+     "2025": -16.41,
+     "2026": -7.88
+    }
+   },
+   "years_better": 3,
+   "n_lessons_2026": 8,
+   "passed": false
+  }
+ },
+ "R11 fee 0.1%": {
+  "2022+": {
+   "model": {
+    "final": 397.6,
+    "trades": 3749,
+    "filled": 1751,
+    "mean_pct": -0.141,
+    "t": -2.75,
+    "win_pct": 52.1,
+    "year_sum_pct": {
+     "2022": -237.42,
+     "2023": 69.39,
+     "2024": 18.25,
+     "2025": -98.14,
+     "2026": 0.39
+    }
+   },
+   "control": {
+    "final": 1000.0,
+    "trades": 0,
+    "filled": 0,
+    "mean_pct": null,
+    "t": 0.0,
+    "win_pct": null,
+    "year_sum_pct": {}
+   }
+  },
+  "verdict": {
+   "mean_t_ok": false,
+   "years_positive": 3,
+   "beats_control": "False"
+  },
+  "passed": false,
+  "2018+": {
+   "model": {
+    "final": 147.7,
+    "trades": 8801,
+    "filled": 4650,
+    "mean_pct": -0.105,
+    "t": -3.18,
+    "win_pct": 54.0,
+    "year_sum_pct": {
+     "2018": -224.6,
+     "2019": -23.39,
+     "2020": 128.86,
+     "2021": -122.74,
+     "2022": -237.42,
+     "2023": 69.39,
+     "2024": 18.25,
+     "2025": -98.14,
+     "2026": 0.39
+    }
+   },
+   "control": {
+    "final": 1000.0,
+    "trades": 0,
+    "filled": 0,
+    "mean_pct": null,
+    "t": 0.0,
+    "win_pct": null,
+    "year_sum_pct": {}
+   }
+  },
+  "R16 lessons": {
+   "with_lessons": {
+    "final": 467.8,
+    "trades": 3268,
+    "filled": 1548,
+    "mean_pct": -0.131,
+    "t": -2.38,
+    "win_pct": 52.0,
+    "year_sum_pct": {
+     "2022": -190.1,
+     "2023": 46.2,
+     "2024": -2.55,
+     "2025": -73.7,
+     "2026": 17.74
+    }
+   },
+   "without": {
+    "final": 397.6,
+    "trades": 3749,
+    "filled": 1751,
+    "mean_pct": -0.141,
+    "t": -2.75,
+    "win_pct": 52.1,
+    "year_sum_pct": {
+     "2022": -237.42,
+     "2023": 69.39,
+     "2024": 18.25,
+     "2025": -98.14,
+     "2026": 0.39
+    }
+   },
+   "years_better": 3,
+   "n_lessons_2026": 6,
+   "passed": true
+  }
+ },
+ "R11 fee 0.05%": {
+  "2022+": {
+   "model": {
+    "final": 531.9,
+    "trades": 4744,
+    "filled": 2346,
+    "mean_pct": -0.066,
+    "t": -1.55,
+    "win_pct": 53.1,
+    "year_sum_pct": {
+     "2022": -157.56,
+     "2023": 48.15,
+     "2024": 40.49,
+     "2025": -108.51,
+     "2026": 23.44
+    }
+   },
+   "control": {
+    "final": 1000.0,
+    "trades": 0,
+    "filled": 0,
+    "mean_pct": null,
+    "t": 0.0,
+    "win_pct": null,
+    "year_sum_pct": {}
+   }
+  },
+  "verdict": {
+   "mean_t_ok": false,
+   "years_positive": 3,
+   "beats_control": "False"
+  },
+  "passed": false,
+  "2018+": {
+   "model": {
+    "final": 300.0,
+    "trades": 10665,
+    "filled": 5920,
+    "mean_pct": -0.044,
+    "t": -1.56,
+    "win_pct": 54.1,
+    "year_sum_pct": {
+     "2018": -200.56,
+     "2019": 46.95,
+     "2020": 186.14,
+     "2021": -139.69,
+     "2022": -157.56,
+     "2023": 48.15,
+     "2024": 40.49,
+     "2025": -108.51,
+     "2026": 23.44
+    }
+   },
+   "control": {
+    "final": 1000.0,
+    "trades": 0,
+    "filled": 0,
+    "mean_pct": null,
+    "t": 0.0,
+    "win_pct": null,
+    "year_sum_pct": {}
+   }
+  },
+  "R16 lessons": {
+   "with_lessons": {
+    "final": 601.4,
+    "trades": 4206,
+    "filled": 2145,
+    "mean_pct": -0.056,
+    "t": -1.27,
+    "win_pct": 53.3,
+    "year_sum_pct": {
+     "2022": -132.49,
+     "2023": 56.03,
+     "2024": 9.54,
+     "2025": -54.2,
+     "2026": 0.46
+    }
+   },
+   "without": {
+    "final": 531.9,
+    "trades": 4744,
+    "filled": 2346,
+    "mean_pct": -0.066,
+    "t": -1.55,
+    "win_pct": 53.1,
+    "year_sum_pct": {
+     "2022": -157.56,
+     "2023": 48.15,
+     "2024": 40.49,
+     "2025": -108.51,
+     "2026": 23.44
+    }
+   },
+   "years_better": 3,
+   "n_lessons_2026": 4,
+   "passed": true
+  }
+ }
+}
