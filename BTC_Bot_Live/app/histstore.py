@@ -279,14 +279,14 @@ class Store:
         name = TF.name_of(name); r = self.con().execute(f'SELECT {",".join(COLS)} FROM bar WHERE tf=? AND cid=?', (TF.CODE[name], int(cid))).fetchone()
         return None if r is None else dict(zip(COLS, r))
 
-    def frame(self, name, day0=None, day1=None, done_only=True):
+    def frame(self, name, day0=None, day1=None, done_only=True, cols=None):
         """one frame as arrays for analysis, rebuilt from the minute blocks in numpy (never a bulk read of rows): the same candles as
         the rows, block by block so that a 4 GB machine holds one block of minutes at a time. day0/day1 are widened to whole blocks."""
-        name = TF.name_of(name); sp = self.span()
-        if not sp['days']: return {k: np.empty(0, np.int64 if k in INTS else np.float64) for k in COLS}
+        name = TF.name_of(name); sp = self.span(); keep = tuple(cols) if cols else COLS
+        if not sp['days']: return {k: np.empty(0, np.int64 if k in INTS else np.float64) for k in keep}
         last = self.last_min()
         if name in HIGH or name == '1d':
-            r = self.bars(name, None if day0 is None else int(day0) * 1440, None if day1 is None else int(day1) * 1440, limit=None, done_only=done_only); return r
+            r = self.bars(name, None if day0 is None else int(day0) * 1440, None if day1 is None else int(day1) * 1440, limit=None, done_only=done_only); return {k: r[k] for k in keep}
         a = (int(sp['day0'] if day0 is None else max(day0, sp['day0'])) // STEP_DAYS) * STEP_DAYS; b = int(sp['day1'] + 1 if day1 is None else min(day1, sp['day1'] + 1)); x = a; parts = []; pc = None
         while x < b:
             y = min((x // BLOCK_DAYS + 1) * BLOCK_DAYS, b); M = self.m1(x, y); end_min = min(y * 1440, last + 1) - 1
@@ -294,12 +294,13 @@ class Store:
             else:
                 r = TF.resample(M['em'], M['o'], M['h'], M['l'], M['c'], M['vs'], name, M['flag'])
                 r = TF.fill_empty(r, name, prev_close=pc, k_from=int(TF.cid(np.array([x * 1440]), name)[0]), k_to=int(TF.cid(np.array([end_min]), name)[0]) if end_min >= x * 1440 else None)
-            if len(r['cid']): pc = float(r['c'][-1]); r['done'] = (r['t1'] <= last + 1).astype(np.int64); parts.append(r)
+            if len(r['cid']):
+                pc = float(r['c'][-1]); r['done'] = (r['t1'] <= last + 1).astype(np.int64)
+                if done_only and not r['done'][-1]: m = r['done'] == 1; r = {k: v[m] for k, v in r.items()}
+                parts.append({k: r[k] for k in keep})                         # only the columns asked for are kept: the minutes of 15 years fit a small machine
             x = y
-        if not parts: return {k: np.empty(0, np.int64 if k in INTS else np.float64) for k in COLS}
-        out = {k: np.concatenate([p[k] for p in parts]) for k in COLS}
-        if done_only: m = out['done'] == 1; out = {k: v[m] for k, v in out.items()}
-        return out
+        if not parts: return {k: np.empty(0, np.int64 if k in INTS else np.float64) for k in keep}
+        return {k: np.concatenate([p[k] for p in parts]) for k in keep}
 
     # ---------------------------------------------------------------- other series, kept beside
     def ingest_alt(self, src, em, o, h, l, c, v=None):

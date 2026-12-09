@@ -167,6 +167,15 @@ def merge(rows, name):
                             _i(rows['ih']), _i(rows['il']), _f(rows['lbh']), _f(rows['hbl']), _f(rows['dd_in']), _f(rows['ru_in'])))
 
 
+def group(rows, k):
+    """candles (or minutes), sorted by time, grouped by any key k that does not decrease (a window that is not a calendar candle,
+    candles anchored to a parent's open, one candle for a whole span): the same rules, the same fields, without ids and borders."""
+    if not len(rows['o']): z = np.empty(0); zi = np.empty(0, np.int64); return dict(k=zi, o=z, h=z, l=z, c=z, vs=zi, n=zi, n_trade=zi, ih=zi, il=zi, tie=np.empty(0, np.int8), lbh=z, hbl=z, dd_in=z, ru_in=z)
+    K, O, H, L, C, V, N, NT, IH, IL, LB, HB, DD, RU = _agg(_i(k), _f(rows['o']), _f(rows['h']), _f(rows['l']), _f(rows['c']), _i(rows['vs']), _i(rows['n']), _i(rows['n_trade']), _i(rows['ih']), _i(rows['il']),
+                                                             _f(rows['lbh']), _f(rows['hbl']), _f(rows['dd_in']), _f(rows['ru_in']))
+    return dict(k=K, o=O, h=H, l=L, c=C, vs=V, n=N, n_trade=NT, ih=IH, il=IL, tie=(IH == IL).astype(np.int8), lbh=LB, hbl=HB, dd_in=DD, ru_in=RU)
+
+
 def fill_empty(rows, name, prev_close=None, k_from=None, k_to=None):
     """a candle with no minute at all is kept as a row: n = 0, the four prices = the close before it, volume 0, ih = il = -1.
     Then every frame holds every candle between its first and its last, and a hole in the source can be counted, not guessed.
