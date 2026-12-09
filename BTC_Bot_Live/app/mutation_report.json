@@ -1,6 +1,6 @@
 {
- "n": 39,
- "caught": 39,
+ "n": 41,
+ "caught": 41,
  "missed": [],
  "rows": [
   {
@@ -367,8 +367,28 @@
     "2a. a view a page reads is not in the snapshot: not ok, the page and the view are nam",
     "2b. a view that failed when it was collected ({error}) is not \"there\" ['page:alpha: ה"
    ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "קציר: מספר המנות מתהפך על הגבול (קנייה-וביטול)",
+   "test": "test_v9924i_hvchurn.py",
+   "caught": true,
+   "by": [
+    "the same prices: no buy is cancelled (39, [('blha180000002000067', 'buy', 0.0002703, ",
+    "the same prices: three buys sent (depth 3), not 40 40"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "קציר: ביטול בתקרה היומית בלי אפשרות לשלוח מחדש",
+   "test": "test_v9924i_hvchurn.py",
+   "caught": true,
+   "by": [
+    "at the cap the resting buys stay on the book ([], ['blha180000002000044', 'blha180000",
+    "...and the gate is written with its code ['hv_daycap']"
+   ]
   }
  ],
  "made": "2026-12-09",
- "secs": 1141
+ "secs": 1195
 }
