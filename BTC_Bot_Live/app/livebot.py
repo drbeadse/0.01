@@ -80,7 +80,10 @@ DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minut
                        gate_codes=True,           # every skip, pause and size cut is also written with its gate code to blocks/YYYY-MM.jsonl (a record: it changes no order)
                        lessons_gate=True,         # plan['lessons'] (lessons.py): an entry block or a smaller size for new buys, never more and never a sale; empty until a lesson is in force
                        stamp_orders=True,         # plan['stamp'] (stamp.py): the confidence stamp is kept with each order's record (a record: it changes no order)
-                       meas_paper=True),          # measured targets (measure.py) run beside the fixed ones on paper; real money takes them only after a lesson the user promoted
+                       meas_paper=True,           # measured targets (measure.py) run beside the fixed ones on paper; real money takes them only after a lesson the user promoted
+                       # 9.9.24 (the real account, 8-9.12): the harvest's buys were sent and cancelled every ~80 seconds. Each one off = 9.9.23
+                       hv_n_sticky=True,          # the harvest's number of lots changes only when the price leaves a 0.5% band (near the boundary it flipped 3<->4 lots, so the size 12.5$<->16.6$)
+                       hv_cap_keep=True),         # a resting harvest buy is not cancelled for a re-price that the daily order cap would not let it send again
            # 9.9.3: strategy-rule hooks, all off; values are decided by the pre-registered tests (PREREG_rules_v993.md)
            rules=dict(bid_no_buy_core0=False,     # A1: no new range buy on a day whose confirmed V7 core target is 0
                       bid_cap_share=0.,           # A2: the range buy is at most this share of the account value (0 = off)
@@ -2295,7 +2298,7 @@ class LiveBot:
         b = h.get('buy') or {}; rec = self.st['orders'].get(b.get('cid') or '')
         if rec and rec.get('final'): h['buy'] = None; rec = None
         L = HV.Ladder(state=R); L.mark(q['mid'])
-        N = L.n_allowed(q['mid'], mn); lv = L.level(vol, k, w) if vol is not None else None; amt = L.buy_size(q['mid'], N)
+        N = self._hv_n(h, L, q['mid'], lim); lv = L.level(vol, k, w) if vol is not None else None; amt = L.buy_size(q['mid'], N)
         val = L.value(q['bid']); R['peak'] = max(float(R.get('peak') or 0.), val); R['value'] = round(val, 4)
         floor_ = float(R.get('budget_in') or h.get('budget') or 0.) * (1 - float(h.get('max_loss_pct') or 50.) / 100)
         if val < floor_ and not h.get('stop_buys') and not self._ov('hv_stop'):
@@ -2330,11 +2333,38 @@ class LiveBot:
             # until then it rests up to 0.5% under the tested level, so it fills a little later and a little lower than the rule
             if abs(float(rec.get('price') or 0) / price - 1) <= .005 and abs(float(rec['qty']) / qty - 1) <= .10:
                 R.update(L.dump()); self._hv_deep(h, R, vol, k, m, w, lim, fee, q['mid'], mn); return
+            if not self._hv_room(rec, amt):
+                R.update(L.dump()); return                           # 9.9.24 (hv_cap_keep): the cap would not let the new level go out: the old one stays
             if float(rec.get('filled') or 0) <= 0: self._cancel(rec)
             R.update(L.dump()); return                           # the new level is sent after the exchange confirms the cancel
         R.update(L.dump())
         r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m, **(dict(hv_tmin=tmr_) if tmr_ else {})))
         if r and not r.get('final'): h['buy'] = dict(cid=r['cid'], lv=lv, price=price, qty=qty, t=self.clock())
+
+    def _hv_n(self, h, L, mid, lim, band=.005):
+        """9.9.24 (safety.hv_n_sticky): the number of lots N of the real ladder, kept while the price stays inside +-band of where it would
+        still be allowed. HV.Ladder.n_allowed is int(value / (minimum x 1.02)): with 50$ and the exchange minimum 0.00026 BTC its 3/4 boundary
+        is at 47,134$, and the real account traded on that line for two days, so the buy's size flipped 12.5$ <-> 16.6$ on 0.05% moves and
+        every flip cancelled it (85 buys, all cancelled, a median life of 80 s, the daily cap of 40 spent by 02:28 and 03:46 UTC). The band is
+        the re-price band of the level itself (0.5%); the 2% margin of n_allowed keeps each lot above the minimum inside it, and lim.ok still
+        checks every order. The rule of harvest.py (the tested one) and the paper ladders are unchanged."""
+        N = L.n_allowed(mid, lim.min_usd(mid))
+        if not self.safe('hv_n_sticky', True): h.pop('n_keep', None); return N
+        k_ = h.get('n_keep')
+        if k_ is not None:
+            ns = [L.n_allowed(p_, lim.min_usd(p_)) for p_ in (mid * (1 - band), mid * (1 + band))]
+            if min(ns) <= int(k_) <= max(ns): N = int(k_)
+        h['n_keep'] = N; return N
+
+    def _hv_room(self, rec, usd):
+        """9.9.24 (safety.hv_cap_keep): True when the harvest's daily order cap leaves room to send the order that would replace `rec`.
+        When it does not, the resting order is kept (a buy a little off the rule's level beats no buy on the book until the next day) and
+        the gate is written with its code."""
+        if not self.safe('hv_cap_keep', True) or rec is None or rec.get('final'): return True
+        d = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); n = int((self.st.get('hv_day') or {}).get(d, 0))
+        if n < int(self.cfg.get('harvest_orders_per_day') or 40): return True
+        self._block('hv_daycap', 'קציר טווח: הפקודה הקיימת נשארת בבורסה, כי התקרה היומית לא מאפשרת לשלוח אותה מחדש ברמה החדשה', sleeve='harvest', side=rec.get('side') or 'buy', want_usd=usd)
+        return False
 
     def _hv_deep(self, h, R, vol, k, m, w, lim, fee, mid, mn):
         """9.1: up to depth-1 more resting buys under the main one, each at the level and size the ladder would have after the ones above it
@@ -2347,7 +2377,7 @@ class LiveBot:
                 r_ = rec_of(d)
                 if r_ and not r_.get('final') and float(r_.get('filled') or 0) <= 0: self._cancel(r_)
             return
-        L = HV.Ladder(state=R); L.mark(mid); N = L.n_allowed(mid, mn); want = []
+        L = HV.Ladder(state=R); L.mark(mid); N = int(h['n_keep']) if self.safe('hv_n_sticky', True) and h.get('n_keep') is not None else L.n_allowed(mid, mn); want = []
         L.open_lot('sim', float(b['lv']), float(b['qty']) * float(b['price']) * (1 + fee), vol, m)
         for _ in range(depth - 1):
             lv = L.level(vol, k, w)
@@ -2358,6 +2388,7 @@ class LiveBot:
         for i, d in enumerate(list(deep)):
             if i >= len(want) or abs(float(d['price']) / want[i][1] - 1) > .005 or abs(float(d['qty']) / want[i][2] - 1) > .10:
                 r_ = rec_of(d)
+                if r_ and i < len(want) and not self._hv_room(r_, want[i][1] * want[i][2]): return     # 9.9.24 (hv_cap_keep): kept, as for the main buy
                 if r_ and not r_.get('final') and float(r_.get('filled') or 0) <= 0: self._cancel(r_)
                 return                                           # the new level is sent after the exchange confirms the cancel
         if len(deep) < len(want) and not self._pauses():
@@ -2407,7 +2438,7 @@ class LiveBot:
         return dict(mode=h.get('mode'), budget=h.get('budget'), shadow_budget=h.get('shadow_budget'), max_loss_pct=h.get('max_loss_pct'), confirmed=bool(h.get('confirmed')), confirm_text=HV_CONFIRM,
                     stop_buys=h.get('stop_buys'), no_buy=h.get('no_buy'), why=h.get('why') or [], inputs=P, real=side(h.get('real'), True), shadow=side(h.get('shadow'), False),
                     buy=None if not rec else dict(price=rec.get('price'), qty=rec.get('qty'), status=rec.get('status'), filled=rec.get('filled'), lv=b.get('lv')),
-                    depth=int(h.get('depth') or 1), deep=[dict(price=d.get('price'), qty=d.get('qty'), lv=d.get('lv')) for d in h.get('deep') or []],
+                    depth=int(h.get('depth') or 1), n_keep=h.get('n_keep'), deep=[dict(price=d.get('price'), qty=d.get('qty'), lv=d.get('lv')) for d in h.get('deep') or []],
                     events=(h.get('events') or [])[-40:][::-1], since=None if not h.get('since') else time.strftime('%Y-%m-%d %H:%M', time.gmtime(h['since'])),
                     test=dict(now=self._hv_test_now(), verdict='עבר', period='2022-01-01 עד 2026-11-08', closed=246, mean_closed_pct=4.39, mean_all_pct=2.03, t=3.83, sleeve_pct=24.5, hold_pct=58.2, max_dd_pct=-47.1,
                               years={'2022': -41.2, '2023': 92.0, '2024': 18.3, '2025': 3.9, '2026': -12.6}, small=dict(n=4, budget=60, ret_pct=24.4, t=1.67, max_dd_pct=-59.4),

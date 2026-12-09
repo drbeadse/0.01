@@ -44,6 +44,8 @@ MUT = [
     ('learn28.py', "        if i >= 1 and st[i - 1] >= 0:                 # candle i has just closed: the pair (state of i-1, outcome of i) is now known\n            cnt[st[i - 1]] += 1.; ups[st[i - 1]] += up[i]; tot += 1.; tup += up[i]", "        if i + 1 < n and st[i] >= 0:\n            cnt[st[i]] += 1.; ups[st[i]] += up[i + 1]; tot += 1.; tup += up[i + 1]", 'test_v9924f_lessons.py', 'הלומד רואה את הנר שהוא מנבא'),
     ('stamp.py', "if t is not None and t > 0 and t_req > 0 and n_eff >= 10: e1", "if t is not None and t > 0 and t_req > 0: e1", 'test_v9924d_measure.py', 'חותמת גבוהה על מדגם קטן מדי'),
     ('unified.py', "    return dict(ok=not missing, missing=missing,", "    return dict(ok=True, missing=missing,", 'test_v9924g_stamp_unified.py', 'התמונה המאוחדת "שלמה" גם כשחסר בה דבר'),
+    ('livebot.py', "            if min(ns) <= int(k_) <= max(ns): N = int(k_)", "            if False: N = int(k_)", 'test_v9924i_hvchurn.py', 'קציר: מספר המנות מתהפך על הגבול (קנייה-וביטול)'),
+    ('livebot.py', "        if n < int(self.cfg.get('harvest_orders_per_day') or 40): return True", "        return True", 'test_v9924i_hvchurn.py', 'קציר: ביטול בתקרה היומית בלי אפשרות לשלוח מחדש'),
 ]
 
 
