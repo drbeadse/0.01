@@ -109,7 +109,7 @@ check('5b. no page file the engine does not serve', sorted(pages + ['index']) ==
 navs = {}
 for f in files:
     s = open(os.path.join(APP, f + '.html'), encoding='utf-8').read(); navs[f] = s[s.index('<!--NAV-->'):s.index('<!--/NAV-->')]
-check('5c. the menu is the same in all 45 pages, and it links to the six new pages (lessons also in the top row)', len(set(navs.values())) == 1 and all(f'href="/{p}"' in navs['index'] for p in NEW) and '<a class="top" href="/lessons"' in navs['index'] and ('id="ui-ver">9.9.24<' in navs['index'] or 'id="ui-ver">V0.01<' in navs['index']))
+check('5c. the menu is the same in all 45 pages, and it links to the six new pages (lessons also in the top row)', len(set(navs.values())) == 1 and all(f'href="/{p}"' in navs['index'] for p in NEW) and '<a class="top" href="/lessons"' in navs['index'] and ('id="ui-ver">9.9.24<' in navs['index'] or 'id="ui-ver">V0.01<' in navs['index'] or 'id="ui-ver">V0.02<' in navs['index']))
 routes = U.routes_of(eng)
 check('5d. the new GET routes exist, and every one is collected or has a reason', {'/api/hist28', '/api/hist28/candles', '/api/candlex', '/api/measure', '/api/measure/frame', '/api/gap', '/api/lessons', '/api/stamp', '/api/unified', '/api/tools/unified'} <= set(routes), [r for r in routes if '28' in r or 'uni' in r])
 pf = U.page_fetches(APP)

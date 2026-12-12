@@ -283,3 +283,91 @@ def digest(v):
     if not v or v.get('never'): return ['התמונה המאוחדת עוד לא נבנתה']
     c = (v.get('completeness') or {}).get('counts') or {}
     return [f"תמונת מערכת מאוחדת ({v.get('at')}): {v.get('headline')}", f"{c.get('pages')} דפים, {c.get('routes')} נתיבים ({c.get('routes_in')} בתמונה, {c.get('routes_skipped')} עם סיבת דילוג), {c.get('modules')} מודולים, {c.get('lessons')} לקחים, {c.get('orders_stamped')}/{c.get('orders')} פקודות עם חותמת"]
+
+
+# ---------------------------------------------------------------- V0.02: the influence map
+# Every part of the system and the one way it reaches money (or why it does not). Channels:
+#   alloc    the closed loop -> the ladder and the authority: which sleeve gets the account's money, and how much
+#   follow   core_follow: a candidate family without a route of its own drives the core's target (under the authority)
+#   route    a family with its own route (harvest, V8's core mode, the AI's target, the factory's experiment, the harvest gate)
+#   entries  the error loop's lessons: an entry blocked, a size cut, a target, applied to the sleeves' new orders
+#   levels   the measured percents and targets, through a lesson, into the harvest's and the swing's targets
+#   board    the board of all forecasts -> the one decision on real money (its stake by evidence) and the AI brain's context
+#   gate     research verdicts and the route checks every raise must pass
+#   cost     what a trade costs: every simulation, paper account and the harvest's prices
+#   record   kept and shown; it moves no money (and why)
+CHANNEL_HE = dict(alloc='הקצאה', follow='הליבה עוקבת', route='מסלול משלו', entries='כניסות וגודל', levels='רמות ויעדים', board='לוח -> ההחלטה האחת',
+                  gate='שער מחקר', cost='עלות', record='תיעוד בלבד')
+INFLUENCE = {
+    # the parts the bot watches (liveness.PARTS)
+    'loop': ('alloc', 'המעגל הסגור שופט כל משפחה מול V7; הסולם והסמכות מזיזים כסף לפי פסקי הדין'),
+    'learner': ('board', 'התחזית המשולבת נכנסת ללוח, וממנו להחלטה האחת ולמוח ה-AI'),
+    'predictions': ('board', 'כל תחזית נרשמת ומדורגת; המשקל שלה בלוח לפי הרשומה'),
+    'errors': ('entries', 'טעויות עסקה, ביצוע ותחזית -> לקחים -> חסימה או הקטנה של כניסות'),
+    'factory': ('route', 'רעיון שעבר מבחן ונקבע כמועמד -> ניסוי בכסף קטן (תחת הסמכות)'),
+    'path9': ('board', 'מנוע 4 השעות בלוח; וריאנט הקציר עם השער שלו -> שער הקציר האמיתי כשהוא מועמד'),
+    'brain_local': ('follow', 'המוח המקומי הוא משפחה בלולאה; מועמד -> הליבה עוקבת אחריו'),
+    'brain_shadow': ('follow', 'המוח הרציף הוא משפחה בלולאה; מועמד -> הליבה עוקבת אחריו'),
+    'allhz': ('board', 'הטווחים בכל האופקים: בלוח ובהקשר של מוח ה-AI'),
+    'ranges': ('board', 'הטווחים נרשמים ונבדקים; בלוח ובמפת העתיד'),
+    'horizons': ('board', 'פסי האופקים: בלוח ובהקשר של מוח ה-AI'),
+    'lab': ('route', 'כלל מעבדה שאושר רץ בחלק קטן מהכסף (lab_trial_share)'),
+    'scen': ('follow', 'מנוע התרחישים הוא המתכנן בלולאה; מועמד -> הליבה עוקבת אחריו'),
+    'f4': ('gate', 'מבחן קדימה: פסק הדין שלו הוא שער במרשם'),
+    'missed': ('entries', 'פספוסים -> לקחים; והכלל הנמדד מול הקבוע'),
+    'decisions': ('record', 'יומן מחזורי ההחלטה: עדות לכל פקודה, לא מזיז כסף בעצמו'),
+    'one': ('board', 'ההחלטה האחת: יעד הליבה זז לפי הלוח, בחלק שנקבע לפי ראיות (0 בלי ראיות)'),
+    'research': ('gate', 'שאלות שהבוט מעלה ונבדקות; התשובות במרשם'),
+    'super': ('gate', 'מנוע העל מסמן מחקרים שנסגרו מוקדם מדי ותחזיות שטעו; שער לכל עלייה'),
+    'replay': ('gate', 'ההרצה על העבר ושער ההצצה: מה שנכשל בהם לא עולה לכסף'),
+    'multi': ('record', 'מסלולי המטבעות הם חוזים על כמה מטבעות; החשבון סוחר רק ספוט ביטקוין'),
+    'arena': ('follow', 'המנוע שמעל המנועים בזירה (ar_meta) הוא משפחה בלולאה; מועמד -> הליבה עוקבת'),
+    'consensus': ('board', 'הלוח של כל החלקים: סתירות נרשמות, משקלים לפי מי שצדק'),
+    'hist28': ('levels', 'הנתונים של המדידה, הלומד והפירוק'),
+    'measure28': ('levels', 'אחוז בר-מימוש ויעד נמדד -> לקח -> יעד הקציר והתנודה'),
+    'learn28': ('board', 'הלומד על 28 הטווחים: מקור בלוח (מצביע רק אחרי לקח שקודם)'),
+    'gap28': ('entries', 'פנקס השערים: שער שעולה כסף או חוסך כסף -> לקח'),
+    'lessons28': ('entries', 'מעגל הטעויות: לקח בתוקף חוסם או מקטין כניסות; הסמכות מקדמת מוכנים'),
+    # the 9.9.24 parts and the cost
+    'costs': ('cost', 'העמלה הנמדדת מהיתרה וההחלקה מספר הפקודות: לכל סימולציה, חשבון נייר והקציר'),
+    'stamp': ('record', 'חותמת אמון על כל פקודה: מתעדת ולא חוסמת (חסימה רק דרך לקח)'),
+    'candlex': ('levels', 'מבנה הנר (מה קודם): בתוך המדידה'),
+}
+FAM_CHANNEL = {'core': ('route', 'V7 עצמו: יעד הליבה'), 'harvest': ('route', 'קציר הטווח: הסולם מעלה, הסמכות משהה'), 'margin': ('record', 'שורט במרג\'ין: צריך חשבון מרג\'ין מאומת'),
+               'ai': ('route', 'מוח ה-AI: יעד הליבה כשהוא מועמד'), 'core_conservative': ('route', 'V8: מצב הליבה השמרני כשהוא מועמד')}
+FAM_FIXED = {'hold': ('record', 'מדד להשוואה'), 'real': ('record', 'החשבון האמיתי עצמו: מדד'), 'v6c': ('record', 'המדד של הלולאה'), 'v7': ('route', 'V7: הליבה'),
+             'mt_alloc': ('record', 'חוזים על כמה מטבעות, לא ספוט ביטקוין'), 'hv_h': ('route', 'הקציר השעתי: זהה לקציר; משמש להשוואה'),
+             'hv_h_dir4': ('route', 'השער שלו -> שער הקציר האמיתי כשהוא מועמד'), 'hv_h_dir4e': ('route', 'השער שלו -> שער הקציר האמיתי כשהוא מועמד')}
+
+
+def influence(fam, verdicts=None, authority=None, part_keys=None):
+    """rows: every part and every loop family, its channel to money, what it is doing now, and what it needs to move money.
+    fam: loop.FAM; verdicts: the loop's verdicts; authority: the authority's state; part_keys: liveness.PARTS's keys (all, by default)."""
+    vv = verdicts or {}; A = authority or {}; on = bool(A.get('on')); fr = bool(A.get('frozen')); rows = []
+    for k in (part_keys if part_keys is not None else list(INFLUENCE)):
+        ch, how = INFLUENCE.get(k, ('record', 'לא ממופה'))
+        rows.append(dict(kind='part', key=k, channel=ch, channel_he=CHANNEL_HE[ch], how=how))
+    for f, m in (fam or {}).items():
+        v = vv.get(f) or {}
+        if f in FAM_FIXED: ch, how = FAM_FIXED[f]
+        elif f.startswith('fx_'): ch, how = 'route', 'רעיון מהמפעל: ניסוי בכסף קטן כשהוא מועמד (תחת הסמכות)'
+        elif m.get('route') in FAM_CHANNEL: ch, how = FAM_CHANNEL[m['route']]
+        elif m.get('route') is None: ch, how = 'follow', 'אין לו מסלול משלו: כשהוא האלוף מבין המועמדים, הליבה עוקבת אחריו בהדרגה'
+        else: ch, how = 'route', f"מסלול: {m.get('route')}"
+        cand = v.get('verdict') == 'מועמד לקידום'
+        if ch == 'record': need = None
+        elif ch == 'follow' or (f.startswith('fx_') or f in ('v7v', 'ai', 'hv_h_dir4', 'hv_h_dir4e')): need = (None if cand and on and not fr else
+                 'להיות מועמד בלולאה' + ('' if on else ' + סמכות פעילה') + (' (הסמכות קפואה)' if fr else ''))
+        elif f == 'hv_shadow': need = None if cand else 'להיות מועמד בלולאה (מבחן R3 מחזיק היום ו-t מול V7)'
+        else: need = None
+        t = None
+        for kk in ('vs_bench', 'interim', 'start'):
+            x = v.get(kk)
+            if isinstance(x, dict) and x.get('t') is not None: t = x['t']; break
+        rows.append(dict(kind='family', key=f, label=m.get('label', f), channel=ch, channel_he=CHANNEL_HE[ch], how=how, verdict=v.get('verdict'), t=t, needs=need,
+                         moves_money_now=bool(cand and on and not fr and ch in ('follow', 'route'))))
+    by = {}
+    for r in rows: by[r['channel']] = by.get(r['channel'], 0) + 1
+    unmapped = [r['key'] for r in rows if r['how'] == 'לא ממופה']
+    return dict(rows=rows, by_channel=by, unmapped=unmapped, authority=dict(on=on, frozen=fr), moving_now=[r['key'] for r in rows if r.get('moves_money_now')],
+                note='כל חלק מגיע לכסף בדרך אחת לפחות, או שכתוב למה לא. משפחה שאין לה מסלול משלה מגיעה דרך "הליבה עוקבת" כשהיא האלופה מבין המועמדות, רק תחת הסמכות.')

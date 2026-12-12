@@ -375,3 +375,52 @@ class Alerts:
 
     def view(self):
         return dict(open=[dict(key=k, **v) for k, v in self.st['open'].items()], log=self.st['log'][-50:])
+
+
+# ---------------------------------------------------------------- V0.02: the rating against the goal, computed by the bot itself
+# The goal: real profit from automated BTC trading, with an edge that was measured. Eight areas, each 0..10 from a formula written
+# here before any result (12.12.2026), from facts the bot holds. The total is their mean. Nothing in it is an opinion: where a fact is
+# missing the area says so and scores low. "Profit" cannot rise without a t against V7 from at least 30 live days.
+GOAL_AREAS = (('execution', 'ביצוע'), ('allocation', 'הקצאה'), ('data', 'נתונים'), ('research', 'מחקר'), ('prediction', 'חיזוי'),
+              ('learning', 'למידה'), ('safety', 'בטיחות'), ('profit', 'רווח'))
+
+
+def goal_rating(x):
+    """x (each key optional): churn (a churn warning is active), fee_measured (the maker fee checked against the balance), books_ok
+    (the books match the exchange), equity, misallocated_usd (money in a real sleeve whose test does not hold today), core_too_small,
+    store_ok (the full-history store verified), backup_full, record_days, registry_bad (tests whose files are bad), super_age_days,
+    alive_sources (forecast sources the learner calls alive), fmap_calibrated (R24 holds), jobs_alive (all learning jobs alive),
+    jobs_total, lessons_promoted, loop_candidates, tests_total, tests_failed, mut_n, mut_caught, live_days, t_vs_v7, ret_vs_v7_pts."""
+    g = lambda k, d=None: x.get(k, d); A = {}
+    def area(k, parts, need):
+        s = round(max(0., min(10., sum(p[1] for p in parts))), 1); A[k] = dict(score=s, parts=[dict(what=p[0], points=p[1]) for p in parts], raise_by=need if s < 8 else None)
+    area('execution', [('אין קנייה-וביטול', 4. if not g('churn') else 0.), ('העמלה נמדדה מול היתרה', 3. if g('fee_measured') else 0.), ('הספרים מתאימים לבורסה', 3. if g('books_ok', True) else 0.)],
+         'להתקין את התיקון לקציר, ולתת לבדיקת העמלה לאמת שני מילויים')
+    eq = float(g('equity') or 0.); mis = float(g('misallocated_usd') or 0.)
+    share = 1. - (min(mis, eq) / eq if eq > 0 else 0.)
+    area('allocation', [('חלק ההון במסלולים שהמבחן שלהם מחזיק היום', 7. * share), ('הליבה של V7 יכולה לסחור', 3. if not g('core_too_small') else 0.)],
+         'הכסף במסלולים שעברו מבחן: להעביר לצל מסלול שהמבחן שלו לא מחזיק (או להפעיל את הסמכות)')
+    rd = int(g('record_days') or 0)
+    area('data', [('המאגר המלא אומת', 4. if g('store_ok') else 0.), ('גיבוי מלא', 3. if g('backup_full') else 0.), ('הקלטות ספר הפקודות', min(3., rd * 3. / 14))],
+         'לתת להקלטות להצטבר (14 ימים), ולוודא שהמאגר עבר אימות')
+    sa = g('super_age_days')
+    area('research', [('רישום מראש וכספת (קיימים בקוד)', 4.), ('המרשם בלי קבצים פגומים', 3. if not g('registry_bad') else 0.), ('מנוע העל רץ השבוע', 3. if sa is not None and sa <= 8 else 0.)],
+         'להריץ את מנוע העל ולתקן מבחן שהקובץ שלו פגום')
+    area('prediction', [('בסיס', 2.), ('מקורות חיים (מנבאים יותר טוב משיעור הבסיס)', min(6., 2. * int(g('alive_sources') or 0))), ('מפת העתיד מכוילת (R24)', 2. if g('fmap_calibrated') else 0.)],
+         'רק מקור שמוכיח בזמן אמת שהוא מנבא יותר טוב משיעור הבסיס מעלה את זה; קוד לא יכול לייצר אותו')
+    jt = int(g('jobs_total') or 0)
+    area('learning', [('משימות הלמידה חיות', 3. * (int(g('jobs_alive') or 0) / jt) if jt else 0.), ('לקחים שקודמו', min(3., 1.5 * int(g('lessons_promoted') or 0))),
+                      ('מועמדים בלולאה', min(4., 4. * int(g('loop_candidates') or 0)))],
+         'מועמד בלולאה (משפחה שמנצחת את V7 בזמן אמת) ולקחים שעוברים את הצל')
+    tt = int(g('tests_total') or 0); mn = int(g('mut_n') or 0)
+    area('safety', [('בדיקות עוברות', 6. * (1 - int(g('tests_failed') or 0) / tt) if tt else 0.), ('שבירות מכוונות נתפסו', 4. * int(g('mut_caught') or 0) / mn if mn else 0.)],
+         'כל הבדיקות עוברות וכל שבירה נתפסת')
+    ld = int(g('live_days') or 0); t = g('t_vs_v7')
+    if ld < 30 or t is None: area('profit', [('פחות מ-30 ימים חיים או בלי t מול V7: לא הוכח', 2.)], f'רווח מוכח: 30 ימים חיים לפחות ו-t חיובי מול V7 (עכשיו {ld} ימים)')
+    else: area('profit', [('t מול V7 על הימים החיים', max(0., min(10., 5. + 2.5 * float(t))))], 'יתרון מוכח מול V7')
+    tot = round(sum(a['score'] for a in A.values()) / len(A), 1)
+    low = sorted(((k, a['score']) for k, a in A.items()), key=lambda z: z[1])[:3]
+    he = dict(GOAL_AREAS)
+    return dict(ok=True, total=tot, target=8., areas={k: dict(A[k], he=he[k]) for k, _ in GOAL_AREAS}, order=[k for k, _ in GOAL_AREAS],
+                lowest=[dict(key=k, he=he[k], score=s, raise_by=A[k]['raise_by']) for k, s in low],
+                note='הדירוג מחושב מנתונים, בנוסחאות שנכתבו מראש. חיזוי ורווח עולים רק מראיות בזמן אמת; הם לא עולים מעצם כתיבת קוד.')

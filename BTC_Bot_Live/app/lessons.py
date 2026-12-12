@@ -96,19 +96,22 @@ class Loop:
         """a: a tightening lesson is in force as soon as its evidence passes; an expanding one runs in shadow. c: every lesson runs in
         shadow first. Chosen with a click; no phrase. Only the user chooses."""
         if mode not in ('a', 'c'): return dict(ok=False, error='מצב לא מוכר: a או c')
-        if by != 'user': return dict(ok=False, error='רק המשתמש בוחר את המצב')
-        old = self.st['mode']; self.st['mode'] = mode; self.st['mode_by'] = 'בחרת'; self.st['mode_at'] = round(self.clock()); self._log('', f'מצב הלקחים: {old} -> {mode}', by)
+        if by != 'user' and not (by == 'authority' and getattr(self, 'authority_on', False) == (mode == 'a')):
+            return dict(ok=False, error='רק המשתמש בוחר את המצב')         # V0.02: or the authority the user turned on (a), and its turning off (c)
+        old = self.st['mode']; self.st['mode'] = mode; self.st['mode_by'] = 'בחרת' if by == 'user' else 'הסמכות שהפעלת'; self.st['mode_at'] = round(self.clock()); self._log('', f'מצב הלקחים: {old} -> {mode}', by)
         self._apply_mode(); self.save(); return dict(ok=True, mode=mode)
 
     def promote(self, lid, by=None):
-        """ready (or shadow, at the user's own risk) -> promoted. Only by='user': a click on the page."""
-        if by != 'user': return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')
+        """ready (or shadow, at the user's own risk) -> promoted. Only by='user': a click on the page.
+        V0.02: or by='authority', while the authority the user turned on is on, and only a lesson that finished its shadow (ready)."""
+        if by != 'user' and not (by == 'authority' and getattr(self, 'authority_on', False)): return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')
         L = self.st['lessons'].get(lid)
+        if by == 'authority' and (not L or L.get('status') != 'ready'): return dict(ok=False, error='הסמכות מקדמת רק לקח שסיים את הצל (מוכן)')
         if not L: return dict(ok=False, error='אין לקח כזה')
         if L['kind'] == 'report': return dict(ok=False, error='זה דיווח לקריאה: אין לו השפעה שאפשר לקדם')
         if L['status'] not in ('ready', 'shadow', 'active'): return dict(ok=False, error=f"אי אפשר לקדם לקח במצב '{STATUS_HE.get(L['status'], L['status'])}'")
         early = L['status'] == 'shadow'; L.update(status='promoted', promoted_at=round(self.clock()), promoted_early=early, in_force_since=L.get('in_force_since') or round(self.clock()), retire_proposed=None)
-        self._log(lid, 'קודם בלחיצה' + (' לפני שסיים את הצל (החלטה שלך)' if early else ''), by); self.save(); return dict(ok=True, lesson=self.row(L))
+        self._log(lid, ('קודם על ידי הסמכות שהפעלת' if by == 'authority' else 'קודם בלחיצה') + (' לפני שסיים את הצל (החלטה שלך)' if early else ''), by); self.save(); return dict(ok=True, lesson=self.row(L))
 
     def off(self, lid, by=None):
         """retire a lesson (any status). Only the user. It is kept for the record and is not proposed again until on()."""

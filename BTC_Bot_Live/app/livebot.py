@@ -786,13 +786,13 @@ class LiveBot:
                 self._event('mode', f'ביטלת חסימה ל-{h:g} שעות: {OVERRIDES[key]}. הבוט ממשיך לסחור למרות זה.', push=True)
             self.save(); return dict(ok=True, overrides=O)
 
-    def _warn(self, kind, reason):
+    def _warn(self, kind, reason, push=True):
         """An automatic halt in warn mode: one warning per kind (not again for a day after it was dismissed), nothing cancelled, nothing blocked."""
         W = self.st.setdefault('warnings', {})
         if kind in W: W[kind].update(reason=reason, last=self.clock()); return
         if float((self.st.get('warn_snooze') or {}).get(kind) or 0) > self.clock(): return
         W[kind] = dict(kind=kind, reason=reason, t=self.clock(), last=self.clock())
-        self._event('warn', f'אזהרה (המסחר ממשיך): {reason}. {WARN_RISK.get(kind, "")}', push=True); self.save()
+        self._event('warn', f'אזהרה (המסחר ממשיך): {reason}. {WARN_RISK.get(kind, "")}', push=push); self.save()
 
     def dismiss_warning(self, kind=None, hours=24.):
         with self.lock:
@@ -2725,7 +2725,7 @@ class LiveBot:
             if tn and tn.get('passed') is False and self.safe('hv_test_alert', True):
                 # V0.02: also a warning in the list of stops, with a button that moves the harvest to the shadow (the page), every day
                 # while it lasts (a dismissed warning comes back after 24 hours); the choice stays the user's
-                self._warn('hv_test', f"קציר הטווח בכסף אמיתי, והמבחן שלו (R3) לא עובר במחיר של היום: {tn.get('why')}")
+                self._warn('hv_test', f"קציר הטווח בכסף אמיתי, והמבחן שלו (R3) לא עובר במחיר של היום: {tn.get('why')}", push=bool(self.st.get('_hv_stale')))   # the first day's message is the one below
             if tn and tn.get('passed') is False and not self.st.get('_hv_stale'):
                 self.st['_hv_stale'] = True
                 self._event('warn', f"קציר הטווח רץ בכסף אמיתי, והמבחן שלו (R3) כבר לא עובר במחיר של היום: {tn.get('why')}. הבוט לא מכבה אותו לבד. שקול להעביר אותו לצל בדף הזה.", push=True)

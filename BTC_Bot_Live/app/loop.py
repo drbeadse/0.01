@@ -258,6 +258,27 @@ class Loop:
         act('ladder_up', f"{label}: הסולם העלה לכסף אמיתי, צעד 1 מתוך {len(LADDER['steps'])}, {bud:.0f}$ ({v['why']})" if ok else f"{label}: ההעלאה נכשלה: {r.get('error')}", ok, budget=round(bud, 2))
         return bud if ok else 0.
 
+    # V0.02: which family may drive the real core (core_follow, under the authority only)
+    FOLLOW_NOT = ('hold', 'real', 'v7', 'v6c', 'mt_alloc')
+
+    def champion(self):
+        """The candidate family (the loop's own verdict 'מועמד לקידום') that has no route of its own and whose daily exposure is recorded,
+        with the highest t against V7: (family, t, exposure 0..1), or None. hold/real/v7/v6c are benchmarks; mt_alloc trades futures on
+        several coins, not spot bitcoin; the hourly harvest variants and the factory's ideas have their own routes."""
+        best = None
+        for f, v in (self.st.get('verdicts') or {}).items():
+            if v.get('verdict') != 'מועמד לקידום' or f in self.FOLLOW_NOT or f.startswith(('hv_', 'fx_')): continue
+            if (FAM.get(f) or {}).get('route') is not None: continue
+            ex = self.exposure_series(f)
+            if not len(ex): continue
+            t = None
+            for k in ('vs_bench', 'interim', 'start'):
+                x = v.get(k)
+                if isinstance(x, dict) and x.get('t') is not None: t = float(x['t']); break
+            if t is None: continue
+            if best is None or t > best[1]: best = (f, t, max(0., min(1., float(ex.iloc[-1]) / 100.)))
+        return best
+
     def _route_ok(self, route):
         """True, or the reason the route's own test does not hold today (no check available = not ok: the ladder never raises blind)."""
         if not self.cfg['registry_check']: return True
@@ -624,4 +645,5 @@ class Loop:
             return dict(families=fams, verdicts=self.st['verdicts'], decisions=self.st['decisions'][-60:][::-1], misses=self.st['misses'][-40:][::-1],
                         envelope=self.st['envelope'], rules=self.rules, autonomy=dict(self.st.get('autonomy') or {}, now=self.level(), phrase=AUTO_CONFIRM, ladder=LADDER), last_day=self.st['last_day'], last_week=self.st['last_week'], confirm_phrase=ENV_CONFIRM,
                         pending=pend, safety=self.cfg, limits=((self.st.get('verdicts') or {}).get('hv_real') or {}).get('limits'),
+                        authority=dict(self.st.get('authority') or {}, actions=((self.st.get('authority') or {}).get('actions') or [])[-10:][::-1]),     # V0.02
                         committed_note='total_usd חל על כל החשבונות יחד' if self.cfg['total_cap'] else 'total_usd לכל חשבון (9.9.2)')

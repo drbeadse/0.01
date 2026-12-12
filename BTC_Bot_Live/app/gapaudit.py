@@ -55,6 +55,7 @@ GATES = dict(
     hv_paused=_g('קציר טווח: מושהה', 'user'), hv_not_real=_g('קציר טווח: לא בכסף אמיתי', 'user'), hv_stop=_g('קציר טווח: תקרת ההפסד', 'risk', 'hv_stop'), hv_gate_closed=_g('קציר טווח: השער היומי סגור', 'model'),
     hv_no_vol=_g('קציר טווח: אין תנודתיות של 30 יום', 'data'), hv_all_lots=_g('קציר טווח: כל המנות פתוחות', 'budget'), hv_no_cash=_g('קציר טווח: אין מזומן למנה', 'budget'), hv_backoff=_g('קציר טווח: המתנה אחרי דחייה', 'exchange'),
     hv_daycap=_g('קציר טווח: תקרת הפקודות היומית', 'budget'), hv_btc_held=_g('קציר טווח: הביטקוין מוחזק בפקודה אחרת', 'budget'),
+    churn=_g('קנייה-וביטול: פקודות שבוטלו בלי מילוי (V0.02)', 'rule'),
     # the engine's own gates (read from the minute snapshots; the executor never sees them)
     cost_gate=_g('שער העלות: התנועה הצפויה קטנה מעלות סבב', 'model'), loop_shadow=_g('שיטה במעגל רצה בצל בלבד', 'model'),
     # the error loop

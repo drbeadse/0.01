@@ -10,12 +10,13 @@ pkg = os.path.abspath(os.path.join(here, '..'))
 eng = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
 
 # ---- 1. the version itself
-check('1a. the package is V0.01', "PKG='BTC_Bot_Live_v0.01.zip'" in eng and UPG.version_of(pkg) == '0.01', UPG.version_of(pkg))
+VER = UPG.version_of(pkg); VV = 'V' + str(VER)                          # V0.02: the series that V0.01 started (0.01, 0.02, ...)
+check('1a. the package is of the new series (V0.01 and on: 0.NN)', re.fullmatch(r'0\.\d\d', str(VER)) is not None and f"PKG='BTC_Bot_Live_v{VER}.zip'" in eng, VER)
 pages = sorted(glob.glob(os.path.join(APP, '*.html'))); nav = [p for p in pages if 'id="ui-ver"' in open(p, encoding='utf-8').read()]
-check('1b. every page with the menu shows V0.01, none an old number', len(nav) >= 45 and all('id="ui-ver">V0.01<' in open(p, encoding='utf-8').read() for p in nav),
-      [os.path.basename(p) for p in nav if 'id="ui-ver">V0.01<' not in open(p, encoding='utf-8').read()])
-check('1c. the name in the menu is still "בוט ביטקוין"', all('בוט ביטקוין <span class="ver" id="ui-ver">V0.01</span>' in open(p, encoding='utf-8').read() for p in nav))
-check('1d. the glossary is V0.01', json.load(open(os.path.join(APP, 'glossary.json'), encoding='utf-8'))['version'] == 'V0.01')
+check(f'1b. every page with the menu shows {VV}, none an old number', len(nav) >= 45 and all(f'id="ui-ver">{VV}<' in open(p, encoding='utf-8').read() for p in nav),
+      [os.path.basename(p) for p in nav if f'id="ui-ver">{VV}<' not in open(p, encoding='utf-8').read()])
+check('1c. the name in the menu is still "בוט ביטקוין"', all(f'בוט ביטקוין <span class="ver" id="ui-ver">{VV}</span>' in open(p, encoding='utf-8').read() for p in nav))
+check(f'1d. the glossary is {VV}', json.load(open(os.path.join(APP, 'glossary.json'), encoding='utf-8'))['version'] == VV)
 ui = open(os.path.join(APP, 'ui.js'), encoding='utf-8').read()
 check('1e. the live chip writes "V0.01", not the bare "0.01", over the header', "/^0\\./.test(d.version) ? 'V' + d.version : d.version" in ui)
 vis = [os.path.basename(p) for p in pages + [os.path.join(APP, 'x28.js')] if re.search(r'[֐-׿][^<>\n]{0,80}9\.9\.24|9\.9\.24[^<>\n]{0,80}[֐-׿]', re.sub(r'/\*.*?\*/', '', open(p, encoding='utf-8').read(), flags=re.S))]
@@ -38,7 +39,7 @@ def fake(name, v):
     return d
 old = fake('BTC_Bot_Live_v9.9.24', '9.9.24')
 msgs = []; rc = UPG.upgrade_in_place(pkg, old, yes=True, out=msgs.append)
-check('3a. 9.9.24 -> V0.01 is an upgrade: the old folder now runs V0.01', rc == 0 and UPG.version_of(old) == '0.01', (rc, msgs[:3]))
+check(f'3a. 9.9.24 -> {VV} is an upgrade: the old folder now runs {VV}', rc == 0 and UPG.version_of(old) == VER, (rc, msgs[:3]))
 check('3b. keys, state and config are kept; the 9.9.24 program is kept aside', os.path.exists(f'{old}/secrets/cex_keys.json') and json.load(open(f'{old}/state/live/state.json'))['mode'] == 'live'
       and any(n.startswith('app_before_9.9.24') for n in os.listdir(old)) and not os.path.exists(f'{old}/app/old_only.py'), os.listdir(old))
 back = fake('BTC_Bot_Live_v9.9.24b', '9.9.24'); newer = fake('BTC_Bot_Live_v0.01', '0.01')

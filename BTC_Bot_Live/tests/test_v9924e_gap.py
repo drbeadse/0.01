@@ -31,7 +31,7 @@ check('1d. only rule gates may be lifted by a promoted lesson, and only the four
       and set(re.findall(r"_relaxed\('([a-z0-9_]+)'\)", lb)) == set(GA.RELAXABLE))
 check('1e. every override key of a pause has its gate, and the lessons override exists', all(k in GA.GATES for k in LB.OVERRIDES if k.startswith('pause_')) and 'lessons' in LB.OVERRIDES and GA.GATES['lesson_block']['override'] == 'lessons')
 imp = [ln for ln in lb.split('\n') if re.match(r'^(import|from) ', ln)]
-check('1f. the executor imports what it imported before (the ledger is written with the standard library; gapaudit is not loaded by the money path)', imp == ['import re, json, os, time, math, threading, traceback, random, csv', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE'], imp)
+check('1f. the executor imports what it imported before (the ledger is written with the standard library; gapaudit is not loaded by the money path)', imp in (['import re, json, os, time, math, threading, traceback, random, csv', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE'], ['import re, json, os, time, math, threading, traceback, random, csv, calendar', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE']), imp)      # V0.02: + calendar (standard library, the fee backfill)
 ga = src('gapaudit.py')
 check('1g. gapaudit has no network code and sends nothing', not re.search(r'urllib|http\.client|socket|requests|websocket|cexapi', ga) and '.place(' not in ga)
 check('1h. the three switches exist and are on by default; off = 9.9.23', all(LB.DEF['safety'].get(k) is True for k in ('gate_codes', 'lessons_gate', 'stamp_orders', 'meas_paper')))

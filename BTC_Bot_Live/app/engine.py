@@ -44,7 +44,7 @@ for d in ('data/historical','data/updates','state','learn'): os.makedirs(f'{HOME
 WS=os.environ.get('BOT_WS_URL','wss://ws.bitstamp.net'); REST=os.environ.get('BOT_REST_URL','https://www.bitstamp.net/api/v2/ohlc/btcusd/')
 GH=os.environ.get('BOT_GH_BASE','https://api.github.com/repos/ff137/bitstamp-btcusd-minute-data/contents')
 LIVE=f'{HOME}/data/live_1min.csv'; CFG=f'{HOME}/config.json'; RUN=f'{HOME}/state/run.json'; LED=f'{HOME}/state/ledger.csv'; LEDP=f'{HOME}/state/ledger_prep.json'; LOG=f'{HOME}/state/history.csv'; LED3=f'{HOME}/state/ledger_v3.csv'; LOG3=f'{HOME}/state/history_v3.csv'; BF3=f'{HOME}/state/baseline_v3.json'; LED4=f'{HOME}/state/ledger_v4.csv'; LOG4=f'{HOME}/state/history_v4.csv'; BF4=f'{HOME}/state/baseline_v4.json'; LED5=f'{HOME}/state/ledger_v5.csv'; LOG5=f'{HOME}/state/history_v5.csv'; BF5=f'{HOME}/state/baseline_v5.json'; JRN=f'{HOME}/state/journal.csv'; LED6=f'{HOME}/state/ledger_v6.csv'; LOG6=f'{HOME}/state/history_v6.csv'; BF6=f'{HOME}/state/baseline_v6.json'; LABF=f'{HOME}/state/lab.json'
-PKG='BTC_Bot_Live_v0.01.zip'                 # V0.01: a new numbering (the content of 9.9.24 and its harvest fix); upgrade.vkey orders it after every 9.x
+PKG='BTC_Bot_Live_v0.02.zip'                 # V0.02 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
 LOGC=f'{HOME}/state/history_controls.csv'
 LOGN=f'{HOME}/state/history_v7n.csv'; PFF=f'{HOME}/state/pf.json'; LOGV=f'{HOME}/state/history_v7v.csv'; LEDV=f'{HOME}/state/ledger_v7v.csv'; LOGS1=f'{HOME}/state/history_s1.csv'; LEDS1=f'{HOME}/state/ledger_s1.csv'; S1F=f'{HOME}/state/s1_start.txt'
 LED7=f'{HOME}/state/ledger_v7.csv'; LOG7=f'{HOME}/state/history_v7.csv'; BF7=f'{HOME}/state/baseline_v7.json'; PINR=f'{HOME}/state/pinned_rate.csv'; PINF=f'{HOME}/state/pinned_funding.csv'
@@ -678,6 +678,8 @@ RFX=f'{HOME}/data/collect/fred_DTB3.csv'
 PARAM=dict(mode='D',capital=1000.,fee=.001,slip=.0005,th=.2,cap=.1,capd=.1,gate=.8)
 ACM=ACX.Accounts(HOME); ACCTS={}; MARG={}
 SUP=HLT.Supervisor(log=lambda *a: log(*a)); LOOP=LP.Loop(HOME,log=lambda *a: log(*a),notify=lambda t: tg(t),cfg=RSF('loop')); BRN=BSH.Brain(HOME,log=lambda *a: log(*a)); ANA=AN.Analyst(HOME,log=lambda *a: log(*a)); BHX={'h':None}; AIB=AB.AIBrain(HOME,log=lambda *a: log(*a)); P9=PM.Engine(HOME,log=lambda *a: log(*a))
+import authority as AUT
+AUTH=AUT.Authority(LOOP,notify=lambda t: tg(t),log=lambda *a: log(*a))      # V0.02: the authority the user turns on (authority.py)
 TL.BACKUP_CFG.update({k_:v_ for k_,v_ in (conf.get('backup') or {}).items() if k_ in TL.BACKUP_CFG})      # V0.02: the full backup (config.json "backup")
 REG.SAFE.update({k_:bool(v_) for k_,v_ in RSF('registry').items() if k_ in REG.SAFE})          # 9.9.3 batch C4: recheck and caveats
 for M_,sec_ in ((HNS,'harness'),(FAC,'factory'),(LRN,'learning'),(MS,'missed'),(RGM,'forecasts'),(HZM,'forecasts'),(PLG,'forecasts')): M_.SAFE.update({k_:bool(v_) for k_,v_ in RSF(sec_).items() if k_ in M_.SAFE})
@@ -1208,7 +1210,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     oc_=(pr.get('onchain') or {}); wait_oc=bool(ES('onchain_wait_start') and oc_.get('on') and oc_.get('source')=='frozen' and oc_.get('mode')=='reduced'
                                               and (oc_.get('need_check') or 'אין עדיין' in str(oc_.get('why') or '')) and time.time()-STARTED<7200)
     if wait_oc: extra=dict(extra or {},waiting='ממתין לנתוני ה-on-chain החיים (נאספים ונבדקים אחרי הפעלה בתיקייה חדשה, עד שעתיים); עד אז אין החלטה של V7 לכסף האמיתי')
-    if st_.get('mode','off')=='off' or not t0 or not cap or wait_oc: LVB.set_plan(dict(t=str(m.index[-1]),px=px,lab=labt,harvest=x28_harvest(harvest_inputs(pr)),**(extra or {}))); return
+    if st_.get('mode','off')=='off' or not t0 or not cap or wait_oc: LVB.set_plan(dict(t=str(m.index[-1]),px=px,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),**(extra or {}))); return
     # like V7's own start (the day before launch): the frozen code then has the decision of the launch day and that day's range-buy window
     start=(pd.Timestamp(t0,unit='s',tz='UTC').floor('D')-pd.Timedelta(days=1)).strftime('%Y-%m-%d'); r=decide_rt(m,pr,I_,F,start,float(cap),bot=LVB)
     o=r['order']; D=r['days']; tv=W7.value_now(r,px); tg_=None; dday=None
@@ -1226,7 +1228,12 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
                 tg('מוח AI: הסמכות על הכסף האמיתי בוטלה אוטומטית, כי פסק הדין של המעגל הסגור השתנה. V7 מחליט.'); log('ai authority revoked by the loop verdict')
         except Exception: log('ai authority check',traceback.format_exc()[-300:])
     rt_=AIB.real_target(base=tg_) if LVB.name=='main' else None
+    ch_=None
+    if not rt_ and LVB.name=='main':                      # V0.02: the champion of the loop drives the core, under the authority the user turned on
+        try: ch_=AUTH.champion_target(tg_,loop_exposure)
+        except Exception: log('champion',traceback.format_exc()[-300:])
     if rt_: twin.update(core_target=rt_['target'],decision_day=rt_['decision'],ai=True,ai_raw=rt_.get('raw'),ai_clamped=rt_.get('clamped'))
+    elif ch_: twin.update(core_target=ch_['target'],champion=ch_)
     elif LVB.name=='main':                                # 9.9.16: the one decision on real money (not together with the AI brain's authority)
         try:
             on_=one_route(tg_)
@@ -1264,7 +1271,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     al_=None
     try: al_=ALLOC.plan_for(LVB,px,(extra or {}).get('cycle_id'),plan=dict(twin=twin,lab=labt,experiment=ex_))     # 9.9.3 batch C5: the sleeve caps (shadow unless allocator.enforce)
     except Exception: log('allocator',LVB.name,traceback.format_exc()[-300:])
-    LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=x28_harvest(harvest_inputs(pr)),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {})))
+    LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {})))
     pd.DataFrame([{'t':str(m.index[-1]),'twin':tv,'real':(LVB.status or {}).get('equity'),'px':px}]).to_csv(f'{LVB.dir}/history_twin.csv',mode='a',header=not os.path.exists(f'{LVB.dir}/history_twin.csv'),index=False)
 def s1_start():
     if os.path.exists(S1F): return open(S1F).read().strip()
@@ -3632,6 +3639,8 @@ def loop_job(pr,r7,px):
         for k_,c_ in dec_.items():
             if c_.get('alarm') and k_ not in was_: tg(f"🔻 מעגל: {LP.FAM.get(k_,{}).get('label',k_)} נחלש מול מה שהמבחן שלו הבטיח (CUSUM מעל {c_['h']:g})")
     except Exception: log('loop decay',traceback.format_exc()[-300:])
+    try: authority_daily(day)                             # V0.02: the authority (off until the user turns it on)
+    except Exception: log('authority',traceback.format_exc()[-300:])
     # 9.9.8: the weekly decision also runs when the bot did not run on its Monday (7 days since the last one, or never), and on any day
     # the envelope's loss limit is breached (9.9.7: Mondays only, so a Tuesday breach was never acted on)
     lw_=LOOP.st.get('last_week'); late_=lw_ is None or (pd.Timestamp(day)-pd.Timestamp(lw_)).days>=7
@@ -3641,6 +3650,79 @@ def loop_job(pr,r7,px):
         if ANA.due(): ANA.ask(analyst_digest())
     except Exception: log('analyst',traceback.format_exc()[-300:])
     return v
+def authority_daily(day):
+    """V0.02: once a day, after the loop's verdicts: the authority's freeze check, lowering, released cash, ready lessons and the AI"""
+    if not (LOOP.st.get('authority') or {}).get('on'): return []
+    b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}
+    eq_=b_.equity(q_) if b_ and q_ else None; r_=b_.perf_ratio(eq_) if b_ and eq_ is not None else None
+    ls_=x28_loop() if cfgv('lessons','on',True) else None
+    return AUTH.daily({n_:x_ for n_,x_ in ACCTS.items() if x_ is not None},day,ratio=r_,equity=eq_,lessons=ls_,aib=AIB,route_ok=LOOP._route_ok,routes=auth_routes(b_))
+def loop_exposure(f_):
+    """a loop family's last recorded exposure, 0..1, or None"""
+    try:
+        s_=LOOP.exposure_series(f_); return float(s_.iloc[-1])/100. if len(s_) else None
+    except Exception: return None
+def auth_harvest(hv_):
+    """V0.02: the real harvest takes the gate of an hourly variant the loop calls a candidate (under the authority)"""
+    if not hv_ or not (LOOP.st.get('authority') or {}).get('hv_variant'): return hv_
+    def dg_(v_):
+        pv_=P9.st.get('now') or {}; k_='dir0e' if v_=='hv_h_dir4e' else 'dir0'
+        try: return bool(float(pv_['probs'][k_])>=float(pv_['base'][k_])+.02)
+        except Exception: return None
+    return dict(hv_,gate=AUTH.harvest_gate(hv_.get('gate',True),dg_),gate_variant=(LOOP.st.get('authority') or {}).get('hv_variant'))
+def auth_routes(b_):
+    """the routes the authority may use for the families that have them: V8's core mode, and a factory idea's small-money experiment"""
+    def exp_(id_,bud_):
+        r_=b_.set_experiment(id_,bud_,20.,LV.EXP_CONFIRM,eligible=[i_['id'] for i_ in fac().eligible()])
+        if r_.get('ok'): fac().set_experiment(str(id_),bud_,20.,FAC.EXPERIMENT_CONFIRM)
+        return r_
+    return dict(core_mode=lambda m_: b_.set_core_mode(m_),experiment=exp_) if b_ else {}
+def influence_view():
+    """V0.02: every part and every loop family, its channel to money, what it does now and what it needs (unified.influence)"""
+    fam_=dict(LP.FAM)
+    for f_ in (LOOP.st.get('verdicts') or {}):
+        if f_ not in fam_: fam_[f_]=LOOP.meta(f_,dict(label=f_))
+    return dict(ok=True,**UNI.influence(fam_,LOOP.st.get('verdicts'),LOOP.st.get('authority'),[p_[0] for p_ in LIV.PARTS]+['costs','stamp','candlex']))
+def goal_view():
+    """V0.02: the rating against the goal, from the facts the bot holds (scorecard.goal_rating); each input on its own, a missing one scores low"""
+    x_={}; b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}; vv_=LOOP.st.get('verdicts') or {}
+    def put(k_,fn_):
+        try: x_[k_]=fn_()
+        except Exception: pass
+    if b_:
+        put('churn',lambda: any(str(k_).startswith('churn_') for k_ in (b_.st.get('warnings') or {})))
+        put('fee_measured',lambda: fee_meas_on() and b_.fee_model().get('observed') is not None)
+        put('books_ok',lambda: bool((b_.st.get('reconcile') or {}).get('ok',True)))
+        put('equity',lambda: b_.equity(q_))
+        put('misallocated_usd',lambda: b_.hv_value(q_.get('mid')) if (b_.st.get('harvest') or {}).get('mode')=='real' and LOOP._route_ok('harvest') is not True else 0.)
+        put('core_too_small',lambda: (b_.explain(q_) or {}).get('state')=='too_small')
+        put('live_days',lambda: int((time.time()-float(b_.st.get('started_at') or time.time()))/86400))
+    put('store_ok',lambda: bool((x28_file('state/hist28.json','hist') or {}).get('ok')))
+    put('backup_full',lambda: bool(TL.BACKUP_CFG.get('full',True)))
+    put('record_days',lambda: len(EXE.recorded_days(f'{HOME}/data/record')) if os.path.isdir(f'{HOME}/data/record') else 0)
+    put('registry_bad',lambda: len(REG.summary().get('bad') or []))
+    put('super_age_days',lambda: (time.time()-os.path.getmtime(f'{HOME}/state/superaudit.json'))/86400)
+    put('alive_sources',lambda: (lambda a_: len(a_) if isinstance(a_,(list,tuple,dict)) else int(a_ or 0))((x28_l28() or {}).get('alive')))
+    put('fmap_calibrated',lambda: 'R24' in (lambda s_: s_.get('passed_now_ids',s_.get('passed_ids')) or [])(REG.summary()))
+    def jobs_():
+        r_=(LVW.view() or {}).get('rows') or []; x_['jobs_total']=len(r_); return sum(1 for z_ in r_ if z_.get('state')=='alive')
+    put('jobs_alive',jobs_)
+    put('lessons_promoted',lambda: sum(1 for L_ in (x28_loop().st.get('lessons') or {}).values() if L_.get('status')=='promoted'))
+    put('loop_candidates',lambda: sum(1 for v_ in vv_.values() if v_.get('verdict')=='מועמד לקידום'))
+    def tests_():
+        t_=json.load(open(f'{HOME}/app/test_results.json',encoding='utf-8')); x_['tests_failed']=int(t_.get('_failed') or 0); return int(t_.get('_total') or 0)
+    put('tests_total',tests_)
+    def mut_():
+        m_=json.load(open(f'{HOME}/app/mutation_report.json',encoding='utf-8')); x_['mut_caught']=int(m_.get('caught') or 0); return int(m_.get('n') or 0)
+    put('mut_n',mut_)
+    put('t_vs_v7',lambda: AUT.t_of(vv_.get('real')))
+    return dict(SCX.goal_rating(x_),inputs=x_)
+def authority_set(action):
+    b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}; ls_=x28_loop() if cfgv('lessons','on',True) else None
+    if action=='on': return AUTH.set(True,equity=b_.equity(q_) if b_ and q_ else None,lessons=ls_,aib=AIB)
+    if action=='off': return AUTH.set(False,lessons=ls_,aib=AIB)
+    if action=='release': return AUTH.release()
+    return dict(ok=False,error='פעולה לא מוכרת')
 def analyst_view():
     """The built-in analysis (no outside service): where the real account's change came from, who would have been better, decision grades."""
     out=dict(ANA.view())
@@ -4148,7 +4230,9 @@ def x28_store():
 def x28_loop():
     """the error loop (lessons.py): one object, its state in state/lessons/lessons.json"""
     with X28L:
-        if X28['loop'] is None: X28['loop']=LSN.Loop(HOME,cfg={k_:v_ for k_,v_ in (conf.get('lessons') or {}).items() if k_ in LSN.DEF})
+        if X28['loop'] is None:
+            X28['loop']=LSN.Loop(HOME,cfg={k_:v_ for k_,v_ in (conf.get('lessons') or {}).items() if k_ in LSN.DEF})
+            X28['loop'].authority_on=bool((LOOP.st.get('authority') or {}).get('on'))         # V0.02: the authority may promote ready lessons
         return X28['loop']
 def x28_file(rel,key):
     """a saved summary of one of the parts, read again only when its file changed"""
@@ -4867,7 +4951,7 @@ class H(BaseHTTPRequestHandler):
                 o_=scorecard_view(); return self.send_(J({'text':SCX.report_text(o_,dict(report_extra(SCC.get('snap') or {}),title='תצוגה מקדימה')),'hour':RPT[0].hour if RPT[0] else None}),jt)
             if self.path.startswith('/api/glossary'): return self.send_(open(f'{HOME}/app/glossary.json','rb').read(),jt)
             if self.path.startswith('/help.js'): return self.send_(open(f'{HOME}/app/help.js','rb').read(),'application/javascript; charset=utf-8')
-            if self.path.split('?')[0] in ('/ui.css','/ui.js','/charts.js','/x28.js','/vendor/lightweight-charts.js'):      # 8.1: design system and charts, all local (no internet needed)
+            if self.path.split('?')[0] in ('/ui.css','/ui.js','/charts.js','/x28.js','/auth.js','/vendor/lightweight-charts.js'):      # 8.1: design system and charts, all local (no internet needed)
                 f_=self.path.split('?')[0].lstrip('/'); ct_='text/css; charset=utf-8' if f_.endswith('.css') else 'application/javascript; charset=utf-8'
                 return self.send_(open(f'{HOME}/app/{f_}','rb').read(),ct_,{'Cache-Control':'max-age=300'})
             if self.path.startswith('/api/tools/backups'): return self.send_(J(TL.list_backups(HOME)),jt)
@@ -4953,7 +5037,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)
@@ -5114,6 +5198,8 @@ class H(BaseHTTPRequestHandler):
                 r=(LVB.clear_exec_auto('ביטלת מהדף') if b.get('clear') else LVB.find_margin_key() if b.get('margin') else {'ok':False}) if LVB else {'ok':False}; return self.send_(J(r),jt)
             if self.path.startswith('/api/one'):                       # 9.9.16: the user manages the one decision's real route
                 r=one_paper().set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts')); log('one route set',b.get('mode'),b.get('max_stake'),b.get('cap_pts'),r.get('ok')); return self.send_(J(r),jt)
+            if self.path.startswith('/api/loop/authority'):           # V0.02: the authority, on / off / release a freeze (one click; the page asks once)
+                r=authority_set(str(b.get('action') or '')); log('authority',b.get('action'),'ok' if r.get('ok') else r.get('error')); return self.send_(J(r),jt)
             if self.path.startswith('/api/loop/autonomy'):            # 9.9.13: the highest rung of the autonomy ladder (2 = raises by itself, with its phrase)
                 r=LOOP.set_autonomy(b.get('level'),b.get('confirm')); log('autonomy',b.get('level'),'ok' if r.get('ok') else r.get('error')); return self.send_(J(r),jt)
             if self.path.startswith('/api/loop/accept'):              # 9.9.3 (K3): a pending promotion, accepted with the phrase typed again

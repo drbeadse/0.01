@@ -62,7 +62,8 @@ for mode in ('c', 'a'):
     check(f'4{mode}. mode {mode}, 1,000 days of strong evidence and no click: ZERO promotions; the expanding lessons are "ready" and change nothing (no gate lifted, no weight, no measured target in real money)',
           all(st[i]['status'] != 'promoted' for i in ids) and all(st[i]['status'] == 'ready' for i in ids[:3]) and st[ids[3]]['status'] == ('active' if mode == 'a' else 'ready') and not p['relax'] and not p['weights'] and not p['targets']
           and (p['size'] == ({'core': .5} if mode == 'a' else {})), [(st[i]['status'], st[i]['shadow']) for i in ids])
-check('4x. nothing in lessons.py sets the status "promoted" but promote()', len(re.findall(r"status='promoted'", src('lessons.py'))) == 1 and "if by != 'user': return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')" in src('lessons.py'))
+check('4x. nothing in lessons.py sets the status "promoted" but promote(), and only the user (or, V0.02, the authority the user turned on) calls it',
+      len(re.findall(r"status='promoted'", src('lessons.py'))) == 1 and "if by != 'user' and not (by == 'authority' and getattr(self, 'authority_on', False)): return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')" in src('lessons.py'))
 
 import copy as _cp
 _keep = _cp.deepcopy(L.st); _t = [x for x in L.st['lessons'].values() if x['effect'] == 'size_mult' and x['kind'] == 'tighten']
