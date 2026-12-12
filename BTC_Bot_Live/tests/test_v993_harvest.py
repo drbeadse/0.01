@@ -98,7 +98,7 @@ for flag in (False, True):
 
 # ---- K9: a fee reported one poll late (e9_fee_lag)
 for flag in (False, True):
-    E = Env(safety=dict(late_fee=flag)); b = E.bot; V = b.venue; E.harvest_on(300.); E.step(2)
+    E = Env(safety=dict(late_fee=flag, **({} if flag else dict(fee_measured=False)))); b = E.bot; V = b.venue; E.harvest_on(300.); E.step(2)      # V0.02: 9.9.2 had no balance check of the fee either
     orig_fill = V._fill; lag = []
     def fill_late(o, qty, px, fee, orig_fill=orig_fill, lag=lag): orig_fill(o, qty, px, fee); f_ = o['fee']; o['fee'] = 0.; lag.append((o, f_))
     V._fill = fill_late

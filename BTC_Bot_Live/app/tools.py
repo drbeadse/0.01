@@ -6,8 +6,17 @@ import os, io, json, time, zipfile, hashlib, shutil, re, math, datetime as dt
 
 BOT = 'BTC_Bot_Live'
 # what a backup carries: everything that cannot be downloaded again. History candles, Python and the code are not in it.
-BACKUP_DIRS = ('state', 'data/collect', 'learn')
+BACKUP_DIRS = ('state', 'data/collect', 'learn')                  # backup.full = false (V0.01 and earlier)
 BACKUP_FILES = ('data/live_1min.csv', 'config.json')
+# V0.02 (backup.full, on by default): everything the bot made itself. Every folder under data/ goes in, except what is downloaded again
+# from public sources or rebuilt from them; a folder added in a later version goes in by itself. The recordings and the time machine are
+# kept by day: the last record_days / snapshot_days days (14; the daily automatic backup keeps auto_record_days of recordings, 2, so 14 of
+# them do not fill the disk). The manifest says what is left out and why.
+DATA_PUBLIC = {'historical': 'היסטוריית הדקות של Bitstamp: ציבורית, יורדת מחדש', 'updates': 'עדכוני הדקות: ציבוריים, יורדים מחדש',
+               'official': 'קובץ הדקות הרשמי: ציבורי, יורד מחדש', 'eth': 'נרות האתריום: ציבוריים, יורדים מחדש',
+               'coins': 'נרות ודמי מימון של 15 מטבעות: ציבוריים, יורדים מחדש', 'hist': 'המאגר של 28 הטווחים (כחצי GB): נבנה מחדש מהקבצים הציבוריים'}
+DAY_DIRS = ('data/record', 'state/snapshots')                       # kept by day, and merged on restore (older days on this computer stay)
+BACKUP_CFG = dict(full=True, record_days=14, auto_record_days=2, snapshot_days=14)
 SKIP_PARTS = ('__pycache__',)
 MAX_RESTORE = 2_000_000_000          # 2 GB uncompressed, a sanity limit
 TEXT_EXT = ('.csv', '.json', '.log', '.txt', '.md', '.jsonl')
@@ -16,18 +25,54 @@ TEXT_EXT = ('.csv', '.json', '.log', '.txt', '.md', '.jsonl')
 def _now(): return dt.datetime.now().strftime('%Y%m%d_%H%M')
 
 
-def _iter_backup_files(home):
-    for d in BACKUP_DIRS:
+def _full(): return bool(BACKUP_CFG.get('full', True))
+
+
+def _backup_dirs(home):
+    """the folders a backup carries: V0.01's three, or (backup.full) state, learn and every folder under data/ that is not public"""
+    if not _full(): return list(BACKUP_DIRS)
+    out = ['state', 'learn']; dd = os.path.join(home, 'data')
+    for x in sorted(os.listdir(dd)) if os.path.isdir(dd) else []:
+        if os.path.isdir(os.path.join(dd, x)) and x not in DATA_PUBLIC and not x.startswith('.') and x not in SKIP_PARTS: out.append(f'data/{x}')
+    return out
+
+
+def _day_of(name):
+    m = re.match(r'^(\d{4}-\d{2}-\d{2})', name or '')
+    return m.group(1) if m else None
+
+
+def _keep_day(name, days):
+    """a file of a day folder: kept when its day is one of the last `days` days (a file with no day in its name is kept)"""
+    d = _day_of(name)
+    if d is None: return True
+    if days is None or days <= 0: return False
+    return d >= (dt.date.today() - dt.timedelta(days=int(days) - 1)).isoformat()
+
+
+def _iter_backup_files(home, record_days=None, snapshot_days=None, left=None):
+    full = _full(); rd = int(BACKUP_CFG.get('record_days', 14) if record_days is None else record_days); sd = int(BACKUP_CFG.get('snapshot_days', 14) if snapshot_days is None else snapshot_days)
+    for d in _backup_dirs(home):
         p = os.path.join(home, d)
         if not os.path.isdir(p): continue
         for root, dirs, files in os.walk(p):
-            dirs[:] = [x for x in dirs if x not in SKIP_PARTS and x not in ('snapshots',)]   # 8.0: the time machine (up to 1.5 GB) stays out of backups
+            rel_root = os.path.relpath(root, home).replace(os.sep, '/')
+            # 8.0: the time machine (up to 1.5 GB) stays out of backups; V0.02 (backup.full): its last snapshot_days days go in
+            dirs[:] = [x for x in dirs if x not in SKIP_PARTS and (full or x not in ('snapshots',))]
+            day_dir = next((dd for dd in DAY_DIRS if rel_root == dd or rel_root.startswith(dd + '/')), None)
             for f in sorted(files):
                 if f.endswith('.tmp') or f.endswith('.part'): continue
-                full = os.path.join(root, f); yield full, os.path.relpath(full, home).replace(os.sep, '/')
+                full_ = os.path.join(root, f); rel = os.path.relpath(full_, home).replace(os.sep, '/')
+                if day_dir and not _keep_day(f, rd if day_dir == 'data/record' else sd):
+                    if left is not None:
+                        k = left.setdefault(day_dir, dict(files=0, mb=0.)); k['files'] += 1
+                        try: k['mb'] = round(k['mb'] + os.path.getsize(full_) / 1e6, 2)
+                        except OSError: pass
+                    continue
+                yield full_, rel
     for f in BACKUP_FILES:
-        full = os.path.join(home, f)
-        if os.path.isfile(full): yield full, f
+        full_ = os.path.join(home, f)
+        if os.path.isfile(full_): yield full_, f
 
 
 def _read(full, tries=3):
@@ -39,11 +84,11 @@ def _read(full, tries=3):
             time.sleep(.3)
 
 
-def make_backup(home, version, include_keys=False, conf=None):
+def make_backup(home, version, include_keys=False, conf=None, record_days=None, snapshot_days=None):
     """ZIP bytes. Without include_keys the API keys are left out and the Telegram token is blanked in config.json."""
-    buf = io.BytesIO(); files = []; total = 0
+    buf = io.BytesIO(); files = []; total = 0; left = {}
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for full, rel in _iter_backup_files(home):
+        for full, rel in _iter_backup_files(home, record_days, snapshot_days, left):
             try: b = _read(full)
             except OSError: continue
             if rel == 'config.json' and not include_keys:
@@ -58,6 +103,22 @@ def make_backup(home, version, include_keys=False, conf=None):
                     b = _read(os.path.join(sd, f)); z.writestr(f'secrets/{f}', b); files.append(dict(path=f'secrets/{f}', bytes=len(b)))
         man = dict(bot=BOT, kind='backup', version=version, created=dt.datetime.now(dt.timezone.utc).isoformat()[:19], include_keys=bool(include_keys),
                    files=len(files), bytes=total, note='גיבוי של בוט ביטקוין. לשחזור: דף "גיבוי וייצוא" ← שחזור מגיבוי.')
+        if _full():                                            # V0.02: what is in it, and what is not and why
+            rd_ = int(BACKUP_CFG.get('record_days', 14) if record_days is None else record_days); sd_ = int(BACKUP_CFG.get('snapshot_days', 14) if snapshot_days is None else snapshot_days)
+            dd_ = os.path.join(home, 'data'); pub = {}
+            for x, why in DATA_PUBLIC.items():
+                p_ = os.path.join(dd_, x)
+                if os.path.isdir(p_):
+                    mb_ = 0.
+                    for r_, _, fs_ in os.walk(p_):
+                        for f_ in fs_:
+                            try: mb_ += os.path.getsize(os.path.join(r_, f_)) / 1e6
+                            except OSError: pass
+                    pub[f'data/{x}'] = dict(why=why, mb=round(mb_, 1))
+            man.update(full=True, folders=_backup_dirs(home), days=dict(record=rd_, snapshots=sd_),
+                       left_out=dict(public=pub, older_days={k: dict(v, why=f'ימים ישנים מ-{rd_ if k == "data/record" else sd_} הימים האחרונים: נשארים במחשב, ונשמרים בהעתקת התיקייה כולה') for k, v in left.items()},
+                                     program='הקוד, הדפים והבדיקות: באים מקובץ ההתקנה', keys=None if include_keys else 'המפתחות: רק כשמבקשים גיבוי עם מפתחות'))
+        else: man.update(full=False)
         z.writestr('backup_manifest.json', json.dumps(man, ensure_ascii=False, indent=1))
     return buf.getvalue(), man
 
@@ -66,7 +127,10 @@ def _safe(rel):
     rel = rel.replace('\\', '/')
     if rel.startswith('/') or re.match(r'^[A-Za-z]:', rel) or any(p in ('..', '') for p in rel.split('/')): return False
     if rel in BACKUP_FILES or rel in ('backup_manifest.json', 'secrets/cex_keys.json') or re.fullmatch(r'secrets/cex_keys_[a-z0-9_]{2,20}\.json', rel): return True
-    return any(rel.startswith(d + '/') for d in BACKUP_DIRS)
+    if any(rel.startswith(d + '/') for d in BACKUP_DIRS): return True
+    # V0.02: a full backup's folders: state, learn and data/<folder> that is not public (a folder name of letters, digits, _ and -)
+    p = rel.split('/')
+    return len(p) >= 3 and p[0] == 'data' and re.fullmatch(r'[A-Za-z0-9_-]{1,40}', p[1]) is not None and p[1] not in DATA_PUBLIC
 
 
 def check_backup(data):
@@ -113,10 +177,20 @@ def apply_pending_restore(home, version, log=print):
     old_conf = {}
     try: old_conf = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8'))
     except Exception: pass
-    for d in BACKUP_DIRS:                                   # replace these folders as a whole, so nothing from the old state stays mixed in
-        if any(n.startswith(d + '/') for n in names):
-            p = os.path.join(home, d)
-            if os.path.isdir(p): shutil.rmtree(p, ignore_errors=True)
+    tops = set()
+    for n in names:
+        p_ = n.split('/')
+        if p_[0] in ('state', 'learn') and len(p_) > 1: tops.add(p_[0])
+        elif p_[0] == 'data' and len(p_) > 2: tops.add('data/' + p_[1])
+    for d in sorted(tops | {d for d in BACKUP_DIRS if any(n.startswith(d + '/') for n in names)}):   # replace these folders as a whole, so nothing from the old state stays mixed in
+        if d in DAY_DIRS: continue                          # V0.02: the recordings are merged (older days on this computer stay)
+        p = os.path.join(home, d)
+        if not os.path.isdir(p): continue
+        keep = None
+        if d == 'state' and os.path.isdir(os.path.join(p, 'snapshots')):         # V0.02: and the time machine too
+            keep = os.path.join(home, 'restore', f'snapshots_keep_{stamp}'); os.makedirs(os.path.dirname(keep), exist_ok=True); shutil.move(os.path.join(p, 'snapshots'), keep)
+        shutil.rmtree(p, ignore_errors=True)
+        if keep: os.makedirs(p, exist_ok=True); shutil.move(keep, os.path.join(p, 'snapshots'))
     for n in names:
         tgt = os.path.join(home, *n.split('/')); os.makedirs(os.path.dirname(tgt), exist_ok=True)
         with open(tgt + '.tmp', 'wb') as fh: fh.write(z.read(n))
@@ -156,10 +230,11 @@ def apply_pending_restore(home, version, log=print):
 
 
 def auto_backup(home, version, keep=14, log=print):
-    """Once a day: state only (small), kept for 14 days in backups/auto_*.zip. Keys are not included."""
+    """Once a day: state only (small), kept for 14 days in backups/auto_*.zip. Keys are not included.
+    V0.02 (backup.full): everything the bot made, with auto_record_days (2) of recordings, so 14 of them do not fill the disk."""
     bdir = os.path.join(home, 'backups'); os.makedirs(bdir, exist_ok=True); day = dt.date.today().isoformat()
     if any(f.startswith(f'auto_{day}') for f in os.listdir(bdir)): return None
-    b, man = make_backup(home, version, include_keys=False); p = os.path.join(bdir, f'auto_{day}.zip'); open(p + '.tmp', 'wb').write(b); os.replace(p + '.tmp', p)
+    b, man = make_backup(home, version, include_keys=False, record_days=int(BACKUP_CFG.get('auto_record_days', 2)) if _full() else None); p = os.path.join(bdir, f'auto_{day}.zip'); open(p + '.tmp', 'wb').write(b); os.replace(p + '.tmp', p)
     old = sorted(f for f in os.listdir(bdir) if f.startswith('auto_'))
     for f in old[:-keep]:
         try: os.remove(os.path.join(bdir, f))

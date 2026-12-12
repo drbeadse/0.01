@@ -168,7 +168,7 @@ def status(ctx, home=None):
     put('ח18', 'עובד' if ot.get('stop_limit') is True else 'מחכה לבדיקה', 'בדיקת סוגי הפקודות בחשבון: ' + ({True: 'StopLimit נתמך', False: 'StopLimit לא נתמך (לפני 8.0 נשלח בכתיב שגוי)', None: 'עוד לא הורצה (סעיף 1 בדף "חשבון אמיתי")'}[ot.get('stop_limit')]))
     put('ח19', 'עובד', 'הבקשה נשלחת לפי הכלל המתועד. התוצאה האמיתית תופיע בבדיקת הנתונים הבאה.')
     fm = lv.get('fee_model') or {}
-    put('ח20', 'עובד', f"עמלה בפועל {float(fm.get('rate') or .0025) * 100:.3f}% ({fm.get('source') or 'ברירת מחדל'}); אזהרה על זרם חיסולים שקט שעה.")
+    put('ח20', 'עובד', f"עמלה בפועל {float(.0025 if fm.get('rate') is None else fm['rate']) * 100:.3f}% ({fm.get('source') or 'ברירת מחדל'}); אזהרה על זרם חיסולים שקט שעה.")
     mem = (hv.get('memory') or {})
     put('ח21', 'עובד' if mem.get('ok') else 'לא נמדד', f"פנוי במחשב: {mem.get('free_mb')}MB מתוך {mem.get('total_mb')}MB; הבוט: {mem.get('proc_mb')}MB. עבודה כבדה אחת בכל פעם.")
     put('ח22', 'עובד' if has_keys else 'מחכה לך', 'יש מפתחות.' if has_keys else (nt or 'אין מפתחות.'))

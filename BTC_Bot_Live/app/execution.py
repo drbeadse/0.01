@@ -22,7 +22,7 @@ SWINGS_BY_FEE = [  # research (9.2, the zigzag of the boards): swings a year tha
 
 def fee_view(model, harvest_step_pct=None):
     """model: livebot.fee_model() (rate, declared [maker, taker], observed, fills, source)."""
-    m = model or {}; dec = m.get('declared') or [None, None]; rate = m.get('rate') or .0025; rt = 2 * (rate + .0005)
+    m = model or {}; dec = m.get('declared') or [None, None]; rate = .0025 if m.get('rate') is None else float(m['rate']); rt = 2 * (rate + .0005)
     out = dict(rate_pct=round(rate * 100, 3), maker_pct=None if dec[0] is None else round(dec[0] * 100, 3), taker_pct=None if dec[1] is None else round(dec[1] * 100, 3),
                observed_pct=None if m.get('observed') is None else round(m['observed'] * 100, 3), fills=m.get('fills'), source=m.get('source'), round_trip_pct=round(rt * 100, 2), by_fee=SWINGS_BY_FEE,
                step_rule=dict(floor_pct=1.0, tested='R61: רצפה של 3% עשתה טוב יותר מ-2022 ופחות ב-0.08% ב-2018-2021: לא עברה, הסולם נשאר כמו שהוא',

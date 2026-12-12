@@ -447,7 +447,7 @@ def headline(v):
 
 
 # ---------- assemble
-def build(home, pred=None, close=None, bars=None, ledgers=None, journals=None, fill=None, fmap=None, tests=None, rec_dir=None, shrink=None, fee=.0025, events=()):
+def build(home, pred=None, close=None, bars=None, ledgers=None, journals=None, fill=None, fmap=None, tests=None, rec_dir=None, shrink=None, fee=.0025, events=(), fee_verified=None):
     t0 = time.time(); v = dict(made=time.strftime('%Y-%m-%d %H:%M'), version='9.3')
     for k, fn in (('forecasts', lambda: forecast_errors(pred)), ('fmap', lambda: fmap_errors(fmap)), ('where', lambda: where_all(pred, close, events)), ('research', lambda: research_errors(tests))):
         try: v[k] = fn()
@@ -461,6 +461,8 @@ def build(home, pred=None, close=None, bars=None, ledgers=None, journals=None, f
             led, paid_ = journal_rows(jr); paid = paid_ if paid_ is not None else paid
             v['trades'][f'real_{name}'] = trade_errors(led, bars, paid_ if isinstance(paid_, float) and paid_ else fee, f'אמיתי {name}') if led is not None and bars is not None else dict(label=f'אמיתי {name}', n=0, verdict='אין עדיין עסקאות')
         except Exception as e: v['trades'][f'real_{name}'] = dict(label=f'אמיתי {name}', n=0, error=f'{type(e).__name__}: {e}'[:200])
+    # V0.02: a fee of 0 that the account's balance confirmed (livebot.fee_measured) is a fee paid of 0%, not an unreported one
+    if isinstance(paid, dict) and fee_verified and fee_verified.get('maker_measured'): paid = float(fee_verified.get('maker') or 0.)
     try: v['execution'] = execution_errors(fee, paid, fill, order_check(rec_dir) if rec_dir else None)
     except Exception as e: v['execution'] = dict(error=f'{type(e).__name__}: {e}'[:200])
     v['shrink'] = shrink or dict(ok=False, why='עוד לא חושב היום')

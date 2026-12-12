@@ -14,7 +14,7 @@ Guards: halt on balance mismatch, unknown orders or a manual stop; pause on API 
 stop new entries (exits allowed) when the account falls below the expectation floor (guard_curve.json).
 Modes: off, shadow (paper fills on live CEX.IO prices, no orders), live (real orders). Live needs keys, a passed connection
 test and a typed confirmation."""
-import re, json, os, time, math, threading, traceback, random, csv
+import re, json, os, time, math, threading, traceback, random, csv, calendar
 import cexapi as CX
 import harvest as HV
 import execution as EXE
@@ -83,7 +83,14 @@ DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minut
                        meas_paper=True,           # measured targets (measure.py) run beside the fixed ones on paper; real money takes them only after a lesson the user promoted
                        # 9.9.24 (the real account, 8-9.12): the harvest's buys were sent and cancelled every ~80 seconds. Each one off = 9.9.23
                        hv_n_sticky=True,          # the harvest's number of lots changes only when the price leaves a 0.5% band (near the boundary it flipped 3<->4 lots, so the size 12.5$<->16.6$)
-                       hv_cap_keep=True),         # a resting harvest buy is not cancelled for a re-price that the daily order cap would not let it send again
+                       hv_cap_keep=True,          # a resting harvest buy is not cancelled for a re-price that the daily order cap would not let it send again
+                       # V0.02. Each one off = V0.01
+                       fee_measured=True,         # the fee is what the balance shows was taken: each fill checked against the next balance read; maker and taker apart
+                       fee_min_fills=2,           # verified fills needed before a measured maker (or taker) rate replaces the declared one
+                       post_only_rest=True,       # resting orders (harvest, range buy, swing) go post-only once the order-type test showed the exchange takes the flag
+                       churn_alert=True,          # a warning when a sleeve cancels 6 or more orders in an hour with no fill (8-11.12: the harvest did 39 a day)
+                       cancel_log=True,           # every cancel of the bot with its reason in <account>/cancels.csv
+                       alloc_warn=True),          # setting a harvest budget that leaves the core below what it needs to trade answers with a warning
            # 9.9.3: strategy-rule hooks, all off; values are decided by the pre-registered tests (PREREG_rules_v993.md)
            rules=dict(bid_no_buy_core0=False,     # A1: no new range buy on a day whose confirmed V7 core target is 0
                       bid_cap_share=0.,           # A2: the range buy is at most this share of the account value (0 = off)
@@ -387,9 +394,42 @@ def floor_at(curve, days):
 
 
 # ---------------------------------------------------------------- the executor
-def fee_model_from(st):
+def _median(x):
+    x = sorted(x); n = len(x)
+    return None if not n else (x[n // 2] if n % 2 else (x[n // 2 - 1] + x[n // 2]) / 2)
+
+
+FEE_TOL = .0005                     # V0.02: a window's balance agrees with the booked fills when it is off by at most 0.05% of their value (a 0.25% fee is 5x that)
+
+
+def fee_measured(st, min_n=2):
+    """V0.02: the fee as the account's balance showed it, maker and taker apart. A fill counts when its fee was checked against the
+    balance (fee_verified: the dollars and bitcoin moved by exactly the booked amounts, or the missing part was booked as the fee) or
+    when the exchange itself reported a fee above 0. Maker = an order that rested in the book when it was sent; taker = one that crossed.
+    With fewer than min_n such fills of a kind, that kind keeps the declared rate (named as such)."""
+    st = st or {}; dec = st.get('fees') or [.0025, .0025]; mk, tk = [], []
+    for c in (st.get('costs') or [])[-200:]:
+        if c.get('mode') != 'live' or c.get('fee_rate') is None: continue
+        if not (c.get('fee_verified') or float(c.get('fee') or 0.) > 0): continue
+        if c.get('rest') is True: mk.append(float(c['fee_rate']))
+        elif c.get('rest') is False: tk.append(float(c['fee_rate']))
+    m_ = _median(mk) if len(mk) >= int(min_n) else None; t_ = _median(tk) if len(tk) >= int(min_n) else None
+    return dict(maker=float(dec[0]) if m_ is None else round(m_, 6), taker=float(dec[-1]) if t_ is None else round(t_, 6), n_maker=len(mk), n_taker=len(tk),
+                maker_measured=m_ is not None, taker_measured=t_ is not None, declared=[float(dec[0]), float(dec[-1])],
+                src_maker=f'נמדד מהיתרה ({len(mk)} מילויים)' if m_ is not None else ('הבורסה (מוצהר)' if st.get('fees') else 'ברירת מחדל 0.25%'),
+                src_taker=f'נמדד מהיתרה ({len(tk)} מילויים)' if t_ is not None else ('הבורסה (מוצהר)' if st.get('fees') else 'ברירת מחדל 0.25%'),
+                check=st.get('fee_check'))
+
+
+def fee_model_from(st, measured=False, min_n=2):
     """8.0: the fee the account really pays: the median fee rate of the last live fills (3 or more), else the fee the exchange
-    declares, else 0.25%. The paper accounts use this too, so paper and real money pay the same."""
+    declares, else 0.25%. The paper accounts use this too, so paper and real money pay the same.
+    V0.02 (measured=True, safety.fee_measured): the maker rate checked against the balance (fee_measured), the taker rate apart; a fill
+    whose fee read 0 and was never checked no longer counts (9.9.4: a 0 can be an unreported fee)."""
+    if measured:
+        F = fee_measured(st, min_n)
+        return dict(rate=F['maker'], declared=F['declared'], observed=F['maker'] if F['maker_measured'] else None, fills=F['n_maker'], maker=F['maker'], taker=F['taker'],
+                    taker_measured=F['taker_measured'], n_taker=F['n_taker'], source=F['src_maker'], source_taker=F['src_taker'], check=F['check'])
     st = st or {}; dec = st.get('fees') or [.0025, .0025]
     fr = sorted(c['fee_rate'] for c in (st.get('costs') or [])[-20:] if c.get('mode') == 'live' and c.get('fee_rate') is not None)
     obs = (fr[len(fr) // 2] if len(fr) % 2 else (fr[len(fr) // 2 - 1] + fr[len(fr) // 2]) / 2) if len(fr) >= 3 else None
@@ -413,6 +453,10 @@ class LiveBot:
         self.status = {}; self._need_bal = False; self.last_bal = None; self.last_quote = None; self._bal_t = 0; self._streak = 0
         if not self.st.get('flows_v80') and self.st.get('started_at') and os.path.exists(f'{self.dir}/equity.csv'):
             try: self.reconstruct_flows(); self.save()          # 8.0: also when trading is off (after an upgrade or a move), so the page is right at once
+            except Exception: pass
+        if self.safe('fee_measured', True):
+            try:
+                if self.fee_backfill() is not None: self.save()             # V0.02: once, the fills from before the balance check
             except Exception: pass
         try: self._build_venue()
         except Exception as e: self._event('error', f'לא ניתן להתחבר כרגע: {type(e).__name__}')
@@ -1003,11 +1047,77 @@ class LiveBot:
                     self.st['flow_cand'] = dict(usd=d, t=self.clock(), bal_t=self._bal_t); self._need_bal = True; return
                 if cand.get('bal_t') == self._bal_t: self._need_bal = True; return          # the same read: wait for a new one
                 self._record_flow(d, cand['t'], 'זוהתה מהיתרה', eq=eq)
+            elif ff and self.safe('fee_measured', True):
+                try: self._fee_check(ff, ref, usd, btc, q['mid'])
+                except Exception as e: self.log('live fee check', type(e).__name__)
             self.st['flow_cand'] = None
         elif ref:
             d = self.flow_of(ref['usd'], ref['btc'], usd, btc, q['mid'], self.equity(q, b))
             if d: self._record_flow(d, self.clock(), 'זוהתה מהיתרה')
         self.st['flow_ref'] = dict(usd=usd, btc=btc, t=self.clock()); self.st['flow_fills'] = []
+
+    def _fee_check(self, ff, ref, usd, btc, mid):
+        """V0.02 (safety.fee_measured): one balance window with the bot's own fills and no deposit. The dollars and bitcoin should have
+        moved by exactly the booked fills (their fees included). Off by at most FEE_TOL of their value: every fill in it has its fee
+        checked (fee_verified). Short by up to 1% of their value: the exchange took a fee it did not report; it is booked now (as a fee
+        that came late, into the lot, the journal and the costs) and the fills are checked. Anything else: not decided, nothing marked."""
+        rows = [x for x in ff if len(x) >= 4 and x[2]]; notional = sum(float(x[3] or 0.) for x in rows)
+        if not rows or notional <= 0: return None
+        du = sum(x[0] for x in ff); db = sum(x[1] for x in ff)
+        r = (usd - (ref['usd'] + du)) + (btc - (ref['btc'] + db)) * float(mid)
+        C = self.st.setdefault('fee_check', dict(ok=0, hidden=0, unclear=0)); cids = {x[2] for x in rows}
+        tol = max(FEE_TOL * notional, .005)
+        if abs(r) <= tol: kind = 'ok'
+        elif -.01 * notional <= r < 0: kind = 'hidden'
+        else: kind = 'unclear'
+        C[kind] = int(C.get(kind) or 0) + 1; C['last'] = dict(t=round(self.clock()), kind=kind, residual=round(r, 6), notional=round(notional, 4), fills=len(rows))
+        if kind == 'unclear': return kind
+        if kind == 'hidden':
+            for x in rows:
+                rec = self.st['orders'].get(x[2])
+                if rec is not None and float(x[3] or 0.) > 0:
+                    a_ = -r * float(x[3]) / notional; rec['fee_hidden'] = float(rec.get('fee_hidden') or 0.) + a_; self._late_fee(rec, a_)
+            self._event('warn', f'עמלה שהבורסה לא דיווחה: היתרה ירדה ב-{-r:.4f}$ יותר מהמילויים ({-r / notional * 100:.3f}% מהשווי). נרשמה כעמלה.', push=True)
+        for c in self.st.get('costs') or []:
+            if c.get('cid') in cids and c.get('mode') == 'live': c['fee_verified'] = True
+        return kind
+
+    def fee_backfill(self):
+        """V0.02: once, for fills from before the check: each live fill of the journal with a reading of equity.csv before it and after it
+        (each within 15 minutes, and no other fill between them) is checked the same way. Marks the costs records it can."""
+        if self.st.get('fee_backfill') or not os.path.exists(f'{self.dir}/equity.csv') or not os.path.exists(f'{self.dir}/journal.csv'): return None
+        import bisect
+        try:
+            with open(f'{self.dir}/equity.csv', encoding='utf-8', newline='') as f_: E = [(int(float(r['t'])), float(r['usd']), float(r['btc'])) for r in csv.DictReader(f_) if r.get('usd') not in (None, '')]
+            with open(f'{self.dir}/journal.csv', encoding='utf-8', newline='') as f_: J = [r for r in csv.DictReader(f_) if r.get('mode') == 'live' and r.get('kind') == 'fill']
+        except Exception: return None
+        E.sort(); T = [e[0] for e in E]; FT = sorted(calendar.timegm(time.strptime(r['t'], '%Y-%m-%d %H:%M:%S')) for r in J); out = dict(ok=0, hidden=0, unclear=0, none=0)
+        for r in J:
+            try:
+                tf = calendar.timegm(time.strptime(r['t'], '%Y-%m-%d %H:%M:%S')); i = bisect.bisect_left(T, tf)
+                if i == 0 or i >= len(E) or tf - E[i - 1][0] > 900 or E[i][0] - tf > 900: out['none'] += 1; continue
+                if sum(1 for x in FT if E[i - 1][0] <= x <= E[i][0]) != 1: out['none'] += 1; continue
+                q_, px_, fee_ = float(r['qty']), float(r['price']), float(r.get('fee') or 0.); sg = 1 if r['side'] == 'buy' else -1; n_ = q_ * px_
+                res = (E[i][1] - E[i - 1][1] - (-sg * n_ - fee_)) + (E[i][2] - E[i - 1][2] - sg * q_) * px_
+                k = 'ok' if abs(res) <= max(FEE_TOL * n_, .005) else 'unclear'
+                out[k] += 1
+                if k == 'ok':
+                    c = next((c for c in reversed(self.st.get('costs') or []) if c.get('cid') == r['cid']), None)
+                    if c is None:
+                        o_ = self.st['orders'].get(r['cid']) or {}
+                        c = dict(t=tf, sleeve=r['sleeve'], side=r['side'], qty=q_, px=px_, mid=o_.get('mid'), fee=fee_, fee_rate=round(fee_ / n_, 6) if n_ > 0 else None, maker=None,
+                                 post_only=False, mode='live', cid=r['cid'], rest=self._rested(o_)); self.st['costs'] = (self.st.get('costs') or []) + [c]
+                    elif c.get('rest') is None: c['rest'] = self._rested(self.st['orders'].get(r['cid']) or {})
+                    c['fee_verified'] = True
+            except Exception: out['none'] += 1
+        self.st['fee_backfill'] = dict(out, t=round(self.clock())); return out
+
+    @staticmethod
+    def _rested(o):
+        """an order from before V0.02: rested when its limit was on the passive side of the mid it was sent at"""
+        if o.get('rest') is not None: return o['rest']
+        if o.get('type') != 'Limit' or not o.get('price') or not o.get('mid'): return None
+        return bool(float(o['price']) < float(o['mid'])) if o.get('side') == 'buy' else bool(float(o['price']) > float(o['mid']))
 
     def reconstruct_flows(self):
         """Once, on the first start of 8.0: the value log of the account (equity.csv) is read again with the same rule, so a deposit
@@ -1083,7 +1193,7 @@ class LiveBot:
             self._event('manual', f"בוטלה פקודה {r['who']} ({r['pair']}), באישור מהדף", push=True); self.st['holds']['t'] = 0; self.save(); return dict(ok=True)
 
     # ---------- 8.0: the fee the account really pays
-    def fee_model(self): return fee_model_from(self.st)
+    def fee_model(self): return fee_model_from(self.st, measured=bool(self.safe('fee_measured', True)), min_n=int(self.safe('fee_min_fills', 2) or 2))
 
 
 
@@ -1525,6 +1635,15 @@ class LiveBot:
         cid = self._new_id(f"bl{sleeve[:2]}", self.st['orders'])
         rec = dict(cid=cid, sleeve=sleeve, side=side, type=otype, qty=qty, price=price, tif=tif, placed=self.clock(), status='sent', filled=0., avg=None, fee=0., final=False, chase=chase, cancel_req=False,
                    expire_at=(float(expire_ms) / 1000.) if expire_ms else None, mid=(self.last_quote or {}).get('mid'))     # 7.3: mid price when sent, for the execution report
+        q_ = self.last_quote or {}                                        # V0.02: does it rest in the book (maker) or cross (taker)?
+        if otype == 'Limit' and price and q_.get('bid') and q_.get('ask'): rec['rest'] = bool(float(price) < float(q_['ask'])) if side == 'buy' else bool(float(price) > float(q_['bid']))
+        elif otype != 'Limit': rec['rest'] = False
+        # V0.02 (safety.post_only_rest): a resting order of a sleeve that waits for its price goes post-only, so a move between the quote
+        # and the order's arrival cannot turn it into a taker. Only after the order-type test showed the exchange takes the flag; an order
+        # that crosses on purpose (the price ran through the level) is sent as before.
+        if extra is None and rec.get('rest') and sleeve in ('harvest', 'bid', 'swing') and tif in ('GTC', 'GTD') and self.safe('post_only_rest', True) \
+                and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') == 'accepted_unproven':
+            extra = {'postOnly': True}
         cy_ = (self.st['chases'].get(chase or '') or {}).get('cycle') or self._cycle()
         if cy_: rec['cycle'] = cy_                                        # 9.9.3: the engine's decision cycle that this order serves
         arr_ = (self.st['chases'].get(chase or '') or {}).get('mid0')
@@ -1604,6 +1723,9 @@ class LiveBot:
         rec['filled'] = new
         if o.get('created') and not rec.get('created'): rec['created'] = o['created']          # 9.9.3: the exchange's create time, for later archive lookups
         if delta > 1e-12 and not rec.get('first_fill_at'): rec['first_fill_at'] = self.clock()
+        if fee_d > 1e-9 and float(rec.get('fee_hidden') or 0.) > 0:
+            # V0.02: a fee the balance check already booked (the exchange had not reported it yet) is not booked a second time when it is reported
+            t_ = min(fee_d, float(rec['fee_hidden'])); rec['fee_hidden'] = float(rec['fee_hidden']) - t_; fee_d -= t_
         if delta <= 1e-12 and fee_d > 1e-9 and new > 0 and self.safe('late_fee', True): self._late_fee(rec, fee_d)    # 9.9.3: a fee shown a poll after its fill
         if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done') and delta <= 1e-12: rec['hv_done'] = True; self._hv_final(rec)
         if rec['final'] and new > 0 and not rec.get('filled_at'): rec['filled_at'] = self.clock()
@@ -1644,7 +1766,7 @@ class LiveBot:
                 c['fee'] = round(float(c.get('fee') or 0.) + fee, 6); n_ = float(c.get('qty') or 0.) * float(c.get('px') or 0.)
                 if n_ > 0: c['fee_rate'] = round(c['fee'] / n_, 6); c['maker'] = self._maker_of(c['fee'] / n_)
                 break
-        if self.st.get('mode') == 'live': self.st.setdefault('flow_fills', []).append((-fee, 0.))
+        if self.st.get('mode') == 'live': self.st.setdefault('flow_fills', []).append((-fee, 0., rec.get('cid'), 0.))
         self._journal(kind='fee', sleeve=s, side=rec['side'], qty=0, price='', usd='', fee=round(fee, 6), cid=rec['cid'], cycle=rec.get('cycle') or '', note='עמלה שדווחה אחרי המילוי')
 
     def _apply_fill(self, rec, delta, px, fee=0.):
@@ -1667,21 +1789,26 @@ class LiveBot:
             fr = fee / (delta * px) if delta * px > 0 else None; mk_ = self._maker_of(fr)
             self.st['costs'] = (self.st['costs'] + [dict(t=round(self.clock()), sleeve=s, side=rec['side'], qty=round(delta, 8), px=round(px, 2), mid=rec.get('mid'), fee=round(fee, 6),
                                                         fee_rate=None if fr is None else round(fr, 6), maker=mk_, post_only=bool(rec.get('post_only')), mode=self.st.get('mode'),
-                                                        cid=rec.get('cid'), arr=rec.get('arr'), cycle=rec.get('cycle'))])[-1000:]
+                                                        cid=rec.get('cid'), arr=rec.get('arr'), cycle=rec.get('cycle'), rest=rec.get('rest'))])[-1000:]
             if rec.get('post_only') and mk_ is not None: self.st['post_only']['maker' if mk_ else 'taker'] = self.st['post_only'].get('maker' if mk_ else 'taker', 0) + 1
         except Exception: pass
+        self.st.setdefault('churn_fill', {})[s] = self.clock()                 # V0.02: a fill of this sleeve (the churn count needs none in the hour)
         if self.st.get('mode') == 'live':                                # 9.9.3: known fills, for the deposit/withdrawal check
-            self.st.setdefault('flow_fills', []).append((-sign * delta * px - fee, sign * delta))
+            self.st.setdefault('flow_fills', []).append((-sign * delta * px - fee, sign * delta, rec.get('cid'), delta * px))      # V0.02: and which fill, of what value
         ch = self.st['chases'].get(rec.get('chase') or '')
         if ch: ch['filled'] = ch.get('filled', 0.) + delta; ch['filled_usd'] = ch.get('filled_usd', 0.) + delta * px
         self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(delta, 8), price=round(px, 2), usd=round(delta * px, 2), fee=round(fee, 4), cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
         self._event('fill', f"{SLEEVE_HE.get(s, s)}: {'קנייה' if sign > 0 else 'מכירה'} {delta:.6f} BTC ב-{px:,.1f}$", push=True)
 
-    def _cancel(self, rec, resend=False):
+    def _cancel(self, rec, resend=False, why=None):
         if rec.get('final') and not rec.get('lost'): return
         if rec.get('cancel_req') and not resend: return
         try:
-            self.venue.cancel(rec['cid']); rec['cancel_req'] = True; rec['cancel_t'] = self.clock(); rec.pop('cancel_err', None); return True
+            self.venue.cancel(rec['cid']); first_ = not rec.get('cancel_req'); rec['cancel_req'] = True; rec['cancel_t'] = self.clock(); rec.pop('cancel_err', None)
+            if first_:
+                try: self._cancel_note(rec, why or rec.get('cancel_why') or ('פקודה שנעלמה ממעקב' if rec.get('lost') else 'ביטול'))
+                except Exception: pass
+            return True
         except CX.CexError as e:
             # 9.9.2: the failure is kept on the order, so the next step tries again (9.9.1 logged it once and forgot it)
             if getattr(e, 'not_sent', False) and self.safe('cancel_notsent_nofail', True):
@@ -1691,6 +1818,25 @@ class LiveBot:
             rec['cancel_answered'] = bool(e.definite() or (getattr(e, 'http', None) is not None and int(e.http) < 500))
             if rec['cancel_fails'] in (1, 5, 20): self._event('error', f"ביטול נכשל ({rec['cancel_fails']} פעמים) {rec['cid']}: {e}", push=rec['cancel_fails'] > 1)
             return False
+
+    def _cancel_note(self, rec, why):
+        """V0.02: one line per cancel sent (safety.cancel_log) in <account>/cancels.csv, with its reason and the order's age; and the churn
+        count (safety.churn_alert): a sleeve that cancelled 6 or more orders with nothing filled in the last hour, with no fill of its own
+        in that hour, gets a warning (the account keeps trading; it can be dismissed like every warning)."""
+        now = self.clock(); s = rec.get('sleeve') or '?'
+        if self.safe('cancel_log', True):
+            p = f'{self.dir}/cancels.csv'; new = not os.path.exists(p)
+            with open(p, 'a', encoding='utf-8', newline='') as f_:
+                w = csv.writer(f_)
+                if new: w.writerow(['t', 'sleeve', 'side', 'qty', 'price', 'filled', 'cid', 'age_s', 'why'])
+                w.writerow([time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now)), s, rec.get('side'), rec.get('qty'), rec.get('price'), rec.get('filled') or 0, rec.get('cid'),
+                            round(now - float(rec.get('placed') or now)), str(why)[:160]])
+        if not self.safe('churn_alert', True) or float(rec.get('filled') or 0.) > 0 or s in ('liq', 'test', 'manual', 'stale'): return
+        C = self.st.setdefault('churn', {}); L = [t for t in (C.get(s) or []) if now - t < 3600] + [now]; C[s] = L[-50:]
+        lf = float((self.st.get('churn_fill') or {}).get(s) or 0.)
+        if len(L) >= 6 and now - lf >= 3600:
+            txt = f'{SLEEVE_HE.get(s, s)}: {len(L)} פקודות בוטלו בשעה האחרונה בלי אף מילוי (קנייה-וביטול). הסיבות ב-cancels.csv'
+            self._warn('churn_' + s, txt); self._block('churn', txt, sleeve=s, side=rec.get('side') or '*')
 
     def _cancel_targets(self):
         keep_ext = self.safe('keep_external', True)
@@ -1945,7 +2091,7 @@ class LiveBot:
             if cid in open_:
                 self._update(rec, open_[cid])
                 if rec.get('expire_at') and not rec.get('final') and not rec.get('cancel_req') and self.clock() >= rec['expire_at'] + 20:
-                    rec['note'] = 'פג תוקף: בוטלה על ידי הבוט'; self._cancel(rec)          # 7.2: the bot enforces the expiry itself (GTC fallback, or an exchange that expires late)
+                    rec['note'] = 'פג תוקף: בוטלה על ידי הבוט'; self._cancel(rec, why='פג תוקף')          # 7.2: the bot enforces the expiry itself (GTC fallback, or an exchange that expires late)
                 continue
             o, g_ = self._order_lookup(cid, rec)
             if g_ is None: continue                                         # 9.9.6: the lookup failed this step; the other orders still sync
@@ -2109,7 +2255,9 @@ class LiveBot:
         return max(float(R.get('cash') or 0.) - on, 0.)
 
     def _hv_fee(self):
-        try: return float(self.fee_model().get('rate') or .0025)
+        try:
+            r_ = self.fee_model().get('rate')
+            return float(r_) if r_ is not None else .0025                # V0.02: a measured 0 is 0 (`or .0025` read it as missing)
         except Exception: return .0025
 
     def _hv_ev(self, kind, text, push=False, code=None, ctx=None):
@@ -2171,7 +2319,21 @@ class LiveBot:
                 # 9.9.11: the harvest budget comes out of the core's capital, so the core is sized again now (an open core chase is
                 # cancelled and sent again at the new size) instead of at the next daily target
                 self.st['core']['pending'] = True
-            self.save(); return dict(ok=True, harvest=self.hv_view(self.last_quote))
+            warn_ = self.alloc_warning(planned=budget) if budget is not None and self.safe('alloc_warn', True) else None
+            self.save(); return dict(ok=True, harvest=self.hv_view(self.last_quote), **({'warning': warn_} if warn_ else {}))
+
+    def alloc_warning(self, q=None, planned=None):
+        """V0.02: the money the harvest takes leaves the core below what it needs to trade (one whole step of V7, 25%, at least half the
+        exchange minimum: 2 x the minimum), the same rule as explain() 'too_small'. A warning only; nothing is refused."""
+        try:
+            q = q or self.last_quote or {}; px = q.get('mid')
+            if not px: return None
+            eq = float(self.eq_used(q) or 0.); mn = float(self.venue.limits().min_usd(px)) if self.venue else 10.
+            if planned is not None and (self.st.get('harvest') or {}).get('mode') not in ('real', 'paused'): eq = max(eq - float(planned), 0.)     # a budget set before the harvest runs
+            if eq * .25 >= .5 * mn: return None
+            return (f'אזהרה: אחרי התקציב הזה לליבה של V7 נשארים {eq:.2f}$. היא צריכה לפחות {2 * mn:.2f}$ כדי לסחור (צעד של 25% מול מינימום של {mn:.2f}$ בבורסה), '
+                    'ולכן היא לא תסחור. המסלול שעבר את המבחן (V7) יישאר בלי כסף.')
+        except Exception: return None
 
     def hv_sell_all(self, confirm):
         """Sells every open real lot now (a marketable limit), on the user's request."""
@@ -2203,6 +2365,8 @@ class LiveBot:
                 lot['tp'] = max(lot['tp'], avg * (1 + 2 * L.fee + .003))          # never a target that loses after fees, even after a better fill
                 rec['hv_lot_made'] = lot['id']
                 self._hv_ev('buy', f'קציר טווח: מנה {lot["id"]} נקנתה, {q:.6f} BTC ב-{avg:,.1f}$; יעד המכירה {lot["tp"]:,.1f}$', push=True)
+            elif rec['status'] == 'rejected' and rec.get('post_only') and any(w in str(rec.get('note') or '').lower() for w in ('post', 'liquidity', 'maker')):
+                self.st['post_only']['rejected'] = self.st['post_only'].get('rejected', 0) + 1     # V0.02: the book moved; sent again at the next step, no back-off
             elif rec['status'] == 'rejected':
                 # 9.9.3: a refused buy (e.g. not enough dollars on the exchange) waits 10 minutes, and its message is sent at most once an hour
                 bo = self.safe('hv_cash_cap', True)
@@ -2318,10 +2482,10 @@ class LiveBot:
         elif self._lesson_block('harvest'): no = self._lesson_block('harvest')['why']; nc = 'lesson_block'      # 9.9.24: a lesson in force (new buys only; the lots keep their sells)
         if no:
             h['no_buy'] = no; self._block(nc, 'קציר טווח: אין קנייה חדשה (' + str(no) + ')', sleeve='harvest', side='buy', want_usd=amt)
-            if rec and not rec.get('final'): self._cancel(rec)
+            if rec and not rec.get('final'): self._cancel(rec, why=f'קציר: אין קנייה חדשה ({no})')
             for d_ in h.get('deep') or []:
                 rr = self.st['orders'].get(d_.get('cid') or '')
-                if rr and not rr.get('final'): self._cancel(rr)
+                if rr and not rr.get('final'): self._cancel(rr, why=f'קציר: אין קנייה חדשה ({no})')
             R.update(L.dump()); return
         if self._pauses():                           # a pause (API, price check, order cap) keeps the resting buy; nothing new is sent
             h['no_buy'] = 'השהיה: ' + ' · '.join(self._pauses().values()); self._block('pause_' + str(next(iter(self._pauses()))), 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
@@ -2335,7 +2499,7 @@ class LiveBot:
                 R.update(L.dump()); self._hv_deep(h, R, vol, k, m, w, lim, fee, q['mid'], mn); return
             if not self._hv_room(rec, amt):
                 R.update(L.dump()); return                           # 9.9.24 (hv_cap_keep): the cap would not let the new level go out: the old one stays
-            if float(rec.get('filled') or 0) <= 0: self._cancel(rec)
+            if float(rec.get('filled') or 0) <= 0: self._cancel(rec, why=f"קציר: תמחור מחדש (מחיר {float(rec.get('price') or 0):,.1f} -> {price:,.1f}, כמות {float(rec['qty']):.8f} -> {qty:.8f})")
             R.update(L.dump()); return                           # the new level is sent after the exchange confirms the cancel
         R.update(L.dump())
         r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m, **(dict(hv_tmin=tmr_) if tmr_ else {})))
@@ -2389,7 +2553,7 @@ class LiveBot:
             if i >= len(want) or abs(float(d['price']) / want[i][1] - 1) > .005 or abs(float(d['qty']) / want[i][2] - 1) > .10:
                 r_ = rec_of(d)
                 if r_ and i < len(want) and not self._hv_room(r_, want[i][1] * want[i][2]): return     # 9.9.24 (hv_cap_keep): kept, as for the main buy
-                if r_ and not r_.get('final') and float(r_.get('filled') or 0) <= 0: self._cancel(r_)
+                if r_ and not r_.get('final') and float(r_.get('filled') or 0) <= 0: self._cancel(r_, why='קציר: תמחור מחדש של קנייה עמוקה' if i < len(want) else 'קציר: קנייה עמוקה שכבר לא נדרשת')
                 return                                           # the new level is sent after the exchange confirms the cancel
         if len(deep) < len(want) and not self._pauses():
             lv, price, qty = want[len(deep)]
@@ -2558,10 +2722,14 @@ class LiveBot:
         if self.safe('hv_test_alert', True) and (self.st.get('harvest') or {}).get('mode') == 'real':
             # 9.9.8: real harvest whose own test no longer holds on today's price: said once when it changes (nothing is switched off: your choice)
             tn = self._hv_test_now()
+            if tn and tn.get('passed') is False and self.safe('hv_test_alert', True):
+                # V0.02: also a warning in the list of stops, with a button that moves the harvest to the shadow (the page), every day
+                # while it lasts (a dismissed warning comes back after 24 hours); the choice stays the user's
+                self._warn('hv_test', f"קציר הטווח בכסף אמיתי, והמבחן שלו (R3) לא עובר במחיר של היום: {tn.get('why')}")
             if tn and tn.get('passed') is False and not self.st.get('_hv_stale'):
                 self.st['_hv_stale'] = True
                 self._event('warn', f"קציר הטווח רץ בכסף אמיתי, והמבחן שלו (R3) כבר לא עובר במחיר של היום: {tn.get('why')}. הבוט לא מכבה אותו לבד. שקול להעביר אותו לצל בדף הזה.", push=True)
-            elif tn and tn.get('passed') is True and self.st.get('_hv_stale'): self.st['_hv_stale'] = False
+            elif tn and tn.get('passed') is True and self.st.get('_hv_stale'): self.st['_hv_stale'] = False; (self.st.get('warnings') or {}).pop('hv_test', None)
         if self.safe('under_target_alert', True):
             # 9.9.8: the core under V7's target by more than 10% of its capital (and the minimum order) for 6 hours: one push a day, with the reason
             try:

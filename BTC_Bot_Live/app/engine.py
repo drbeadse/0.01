@@ -493,6 +493,8 @@ def lab_daily(m,rt_days):
         try:
             f_=(LVB.st.get('fees') if LVB else None)
             if f_: fees=(float(f_[0]),float(f_[1])+.0005)        # the account's maker and taker fees; taker plus half a spread
+            if LVB and fee_meas_on():                             # V0.02: the maker and taker fees the balance measured (declared where not measured yet)
+                fm_=LVB.fee_model(); fees=(float(fm_['rate']),float(fm_.get('taker') if fm_.get('taker') is not None else fm_['declared'][1])+.0005)
         except Exception: pass
         ext={}
         for f_,vc in (('history_v7v.csv','v7v'),('history_v7.csv','v7')):
@@ -650,11 +652,24 @@ EXCH_CFG=conf.get('exchange','binance') if conf.get('exchange','binance') in W6.
 # 8.0: the paper accounts pay the fee the real account pays (fills, else the exchange's declared fee, else 0.25%), whatever "exchange" says.
 # 7.9 on the user's PC still had "exchange": "binance", so its paper accounts paid 0.1% a side while the account pays 0.25%.
 # "paper_fee": "exchange" in config.json brings back the old behaviour (the fee table of the named exchange).
+def fee_verified_now():
+    """V0.02: for the error engine: is the maker fee measured from the balance, and what is it"""
+    try:
+        if not LVB or not fee_meas_on(): return None
+        fm_=LVB.fee_model(); return dict(maker_measured=fm_.get('observed') is not None,maker=fm_.get('rate'))
+    except Exception: return None
+def fee_meas_on():
+    """V0.02: live.safety.fee_measured (on unless config.json turns it off)"""
+    return bool(((conf.get('live') or {}).get('safety') or {}).get('fee_measured',True))
+def fee_min_n():
+    try: return int(((conf.get('live') or {}).get('safety') or {}).get('fee_min_fills',2) or 2)
+    except Exception: return 2
 def paper_fee_profile():
     try: st_=json.load(open(f'{HOME}/state/live/state.json',encoding='utf-8'))
     except Exception: st_={}
-    fm_=LV.fee_model_from(st_); r_=float(fm_['rate'])
-    return dict(fm=r_,ft=max(r_,float(fm_['declared'][1])),slip=.0005),fm_
+    fm_=LV.fee_model_from(st_,measured=fee_meas_on(),min_n=fee_min_n()); r_=float(fm_['rate'])
+    tk_=float(fm_.get('taker') if fm_.get('taker') is not None else fm_['declared'][1])          # V0.02: the taker fee apart (measured or declared)
+    return dict(fm=r_,ft=max(r_,tk_),slip=.0005),fm_
 PAPER_FEE_MODE=str(conf.get('paper_fee','account')).lower()
 if PAPER_FEE_MODE=='account':
     PFP,PFM=paper_fee_profile(); W6.EXCHANGES['account']=PFP; W7.EXCHANGES['account']=PFP; EXCH='account'
@@ -663,6 +678,7 @@ RFX=f'{HOME}/data/collect/fred_DTB3.csv'
 PARAM=dict(mode='D',capital=1000.,fee=.001,slip=.0005,th=.2,cap=.1,capd=.1,gate=.8)
 ACM=ACX.Accounts(HOME); ACCTS={}; MARG={}
 SUP=HLT.Supervisor(log=lambda *a: log(*a)); LOOP=LP.Loop(HOME,log=lambda *a: log(*a),notify=lambda t: tg(t),cfg=RSF('loop')); BRN=BSH.Brain(HOME,log=lambda *a: log(*a)); ANA=AN.Analyst(HOME,log=lambda *a: log(*a)); BHX={'h':None}; AIB=AB.AIBrain(HOME,log=lambda *a: log(*a)); P9=PM.Engine(HOME,log=lambda *a: log(*a))
+TL.BACKUP_CFG.update({k_:v_ for k_,v_ in (conf.get('backup') or {}).items() if k_ in TL.BACKUP_CFG})      # V0.02: the full backup (config.json "backup")
 REG.SAFE.update({k_:bool(v_) for k_,v_ in RSF('registry').items() if k_ in REG.SAFE})          # 9.9.3 batch C4: recheck and caveats
 for M_,sec_ in ((HNS,'harness'),(FAC,'factory'),(LRN,'learning'),(MS,'missed'),(RGM,'forecasts'),(HZM,'forecasts'),(PLG,'forecasts')): M_.SAFE.update({k_:bool(v_) for k_,v_ in RSF(sec_).items() if k_ in M_.SAFE})
 LOOP.test_check=lambda tid: REG.recheck(tid,S.get('price'))                                     # a family's 'passed' recomputed (R3 at the price now)
@@ -1045,7 +1061,8 @@ def prep(m,start):
     return dict(day=str(idx[-1].date()),px=px,d=d,ml=ml,rule=rule,q=q,E=E,E0=E0,vol=vol,g=g,choices=choices,ts=ts,idx_end=idx[-1],hv=hv,onchain=oci)
 HVP=f'{HOME}/state/harvest_params.json'
 def harvest_fee():
-    try: return float(((LVB.fee_model() if LVB else None) or {}).get('rate') or .0025)
+    try:
+        r_=((LVB.fee_model() if LVB else None) or {}).get('rate'); return float(r_) if r_ is not None else .0025      # V0.02: a measured 0 stays 0
     except Exception: return .0025
 def harvest_params(b5,vol5,may5,day,nd):
     """8.1: the range-harvest sleeve's k, m, widen for this year, re-chosen by the frozen harvest_walk at the account's fee from earlier years
@@ -1651,7 +1668,7 @@ def rc99_daily(cl,days7,m,dc):
         for i_ in fac().st['ideas'].values():
             s_=pd.Timestamp(i_['paper']['start'],tz='UTC')
             if v7v is not None and len(v7v[v7v.index>=s_])>1: w_=v7v[v7v.index>=s_]; paper7[i_['paper']['start']]=dict(ret=float(w_.iloc[-1]/w_.iloc[0]-1),dd=HNS.dd(w_.values))   # V7 over the same days: return and drawdown
-        try: fee_=float((LVB.fee_model() if LVB else {}).get('rate') or .0025)
+        try: r_=(LVB.fee_model() if LVB else {}).get('rate'); fee_=float(r_) if r_ is not None else .0025
         except Exception: fee_=.0025
         ctx_=dict(state=(R99.get('state') or {}).get('top'),fee=fee_,sources=len([k_ for k_,v_ in ((C[0].status if C and C[0] is not None else {}) or {}).items() if isinstance(v_,dict) and v_.get('ok')]) or None)
         r_=fac().step(cl.astype(float),v7=v7h,error_ideas=er_,ai_notes=[n_.get('text') for n_ in (AIB.st.get('notes') or [])][-20:],v7_paper=paper7,ctx=ctx_)
@@ -2076,7 +2093,8 @@ def exec_study():
     # 9.9.18: V7's target changes over the WHOLE history. The live V7 account (r7) starts at the install day, so on the real install the study
     # found "0 target changes" and never ran (found in the export; the same mistake the loop seed had until 9.9.16).
     vf_=rt7_frame(); r7_=dict(days=pd.DataFrame(dict(target=vf_['target']/100.),index=vf_.index)) if vf_ is not None and len(vf_)>400 else CUR.get('r7')
-    mk_=float(fm_.get('maker') or fm_.get('rate') or .0015); tk_=float(fm_.get('taker') or fm_.get('rate') or .0025)
+    nz_=lambda *v: next((float(x) for x in v if x is not None),None)              # V0.02: a measured 0 is a fee, not a missing one
+    mk_=nz_(fm_.get('maker'),fm_.get('rate'),.0015); tk_=nz_(fm_.get('taker'),fm_.get('rate'),.0025)
     r_=XL.study(m_,XL.events_from_v7(r7_['days']),maker=min(mk_,tk_),taker=tk_)
     r_['reality']=XL.reality((LVB.st.get('orders') if LVB else None) or {}); r_['fill_share']=XL.fill_share(HOME)
     if r_.get('ok'): r_['fill_share']['model_pct']=r_['test']['m15']['maker_pct']
@@ -2317,7 +2335,7 @@ def errors_job(cl,I_):
                 try: jr[n_]=pd.read_csv(p_)
                 except Exception: pass
         v_=ERR.build(HOME,pred=PLG._load(HOME),close=cl,bars=I_['b5'],ledgers=led,journals=jr,fill=FA.summary(),fmap=fmap_track(),tests=REG.all_(),rec_dir=f'{HOME}/data/record',
-                     shrink=S.get('shrink1d'),fee=harvest_fee(),events=list(EVT.FED) if isinstance(EVT.FED,(list,tuple)) else str(EVT.FED).split())
+                     shrink=S.get('shrink1d'),fee=harvest_fee(),events=list(EVT.FED) if isinstance(EVT.FED,(list,tuple)) else str(EVT.FED).split(),fee_verified=fee_verified_now())
         set_(errors=dict(made=v_['made'],headline=v_['headline'][:6],ideas=len(v_.get('ideas') or [])))
     except Exception: log('error engine',traceback.format_exc()[-400:])
 TFC={}
@@ -4249,7 +4267,7 @@ def hist28_verify_job():
 def x28_costs():
     """the one cost function, from what the real account paid and what was recorded (costs.py); saved to state/costs.json"""
     b_=ACCTS.get('main') or LVB
-    C_=CST.build(HOME,live_state=(b_.st if b_ else None),cfg=dict(conf.get('costs') or {})); C_.save(f'{HOME}/state/costs.json'); return C_
+    C_=CST.build(HOME,live_state=(b_.st if b_ else None),cfg=dict(conf.get('costs') or {}),measured=fee_meas_on(),min_n=fee_min_n()); C_.save(f'{HOME}/state/costs.json'); return C_
 def measure28_job():
     """Daily: 1. what the market did (gross), 2. less the fee and the slippage by order size, 3. what a mechanical pair of orders
     would have taken (realizable), for each of the 28 frames. Before the new run, the proposals of the last one are graded on the
@@ -4314,6 +4332,21 @@ def unified_job():
     off_=[k_ for k_,s_ in (('hist28','hist28'),('costs','measure28'),('measure','measure28'),('learn28','learn28'),('candlex','research28'),('gap','gap28'),('lessons','lessons'),('stamp','stamp')) if not cfgv(s_,'on',True)]
     b0_=ACCTS.get('main') or LVB; so_=bool(cfgv('stamp','on',True)) and (b0_ is None or bool(b0_.safe('stamp_orders',True)))
     return UNI.build(HOME,PKG,ex_,UNI.pages_of(src_),src_,scrub=scrub,lessons_view=x28_loop().view() if cfgv('lessons','on',True) else None,orders=od_,stamp_since=X28.get('since') or (x28_file('state/stamp.json','stampf') or {}).get('since'),stamp_on=so_,off=off_)
+def fee_watch(ready_=True):
+    """V0.02: when the fee the balance measured changes (maker or taker), everything that prices a trade takes it at once: the
+    paper accounts, costs.json, and the daily chain (measure, learn, gap, lessons) runs again now instead of at the next 00:40."""
+    if not fee_meas_on() or not LVB: return None
+    fm_=LVB.fee_model(); key_=(round(float(fm_['rate']),6),round(float(fm_.get('taker') if fm_.get('taker') is not None else fm_['declared'][1]),6))
+    if X28.get('fee_key')==key_: return None
+    X28['fee_key']=key_
+    if PAPER_FEE_MODE=='account':
+        p_,_=paper_fee_profile(); PFP.update(p_)                                       # the paper accounts share this dict (W6/W7.EXCHANGES['account'])
+    c_=(x28_file('state/costs.json','costsf') or {}); was_=(c_.get('fee_maker'),c_.get('fee_in'))
+    C_=x28_costs()
+    if c_ and (C_.fee_maker,C_.fee_in)!=was_:
+        log('fee changed',fm_.get('source'),key_,'- the daily chain runs again now')
+        if ready_: X28['day_try']=time.time(); threading.Thread(target=x28_daily,name='x28_daily_fee',daemon=True).start()
+    return key_
 def x28_daily():
     """the daily chain, in the order the parts feed each other: measure, learn, gap, lessons, the snapshot. One heavy job at a time."""
     for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
@@ -4340,6 +4373,10 @@ def x28_sched():
                 a_=x28_age('state/measure/summary.json') if cfgv('measure28','on',True) else x28_age('state/lessons/lessons.json')
                 if a_ is None or a_>26*3600 or (a_>20*3600 and n_.hour==0 and n_.minute>=40):
                     X28['day_try']=now; threading.Thread(target=x28_daily,name='x28_daily',daemon=True).start()
+            if now-float(X28.get('fee_try') or 0)>3600:
+                X28['fee_try']=now
+                try: fee_watch(ready_)
+                except Exception: log('fee watch',traceback.format_exc()[-300:])
             if ready_ and now-X28['week_try']>24*3600:
                 a_=x28_age('state/candlex/summary.json'); v_=(x28_file('state/hist28.json','hist') or {}).get('verified_at')
                 if (a_ is None or a_>7*86400 or v_ is None or now-float(v_)>7*86400) and now-STARTED>float(cfgv('hist28','weekly_delay_s',3600)):
