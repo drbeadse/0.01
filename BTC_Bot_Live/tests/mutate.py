@@ -1,0 +1,110 @@
+"""9.9.22: the tests are tested. Each entry breaks the code in one place, on a copy, the way a real mistake would (a look ahead, a
+missing cost, a lock left open), and runs the test file that should notice. A break that no test notices is a hole in the tests.
+Run by the developer before a release; the result is shipped as app/mutation_report.json and shown on the learning page."""
+import os, sys, shutil, subprocess, tempfile, json, time
+here = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(here)
+MUT = [
+    ('multi.py', ".where(C.notna(), 0.).div(n, axis=0).shift(1).fillna(0.)", ".where(C.notna(), 0.).div(n, axis=0).fillna(0.)", 'test_v9920.py', 'המסלול המהיר מחליט על נר שעוד לא נסגר'),
+    ('multi.py', "    W = Wd.shift(1); W.index", "    W = Wd; W.index", 'test_v9920.py', 'מסלול יומי משתמש בסגירה של אותו יום'),
+    ('multi.py', "p = (W * R).sum(axis=1) - cost * turn", "p = (W * R).sum(axis=1)", 'test_v9920.py', 'בלי עלות על שינוי פוזיציה'),
+    ('multi.py', "p = p - (W * F).sum(axis=1)", "p = p + (W * F).sum(axis=1)", 'test_v9920.py', 'דמי המימון בסימן הפוך'),
+    ('multi.py', "fit = Dly.iloc[:-P['hold_days']]; ch = {}", "fit = Dly; ch = {}", 'test_v9920.py', 'בחירת הגרסה רואה את ימי השיפוט'),
+    ('multi.py', "vol = T.rolling(60, min_periods=30).std().shift(1); gate", "vol = T.rolling(60, min_periods=30).std(); gate", 'test_v9920.py', 'המקצה משקלל יום לפי אותו יום'),
+    ('multi.py', "vol = a.rolling(30, min_periods=15).std().shift(1) * math.sqrt(365)", "vol = a.rolling(30, min_periods=15).std() * math.sqrt(365)", 'test_v9922.py', 'בקרת הסיכון רואה את היום עצמו'),
+    ('replay.py', "ch = M.choose(D.iloc[:i0], P); picks", "ch = M.choose(D, P); picks", 'test_v9921.py', 'ההליכה קדימה בוחרת עם כל ההיסטוריה'),
+    ('replay.py', "end = len(D) - int(vault_days); T =", "end = len(D); T =", 'test_v9921.py', 'ההליכה נכנסת לכספת'),
+    ('replay.py', "        return not any(o.get('version') == self.version for o in self.st['opens'])", "        return True", 'test_v9921.py', 'הכספת נפתחת שוב ושוב'),
+    ('replay.py', "pnl = p[:-1] * r - cost", "pnl = p[1:] * r - cost", 'test_v9921.py', 'פוזיציה של יום מרוויחה את אותו יום'),
+    ('replay.py', "    return 1.3 * np.exp(np.cumsum(np.random.default_rng(99).normal(0, .03, hours)))", "    return np.linspace(1., 1.0001, hours)", 'test_v9921.py', 'שער ההצצה חלש מכדי לתפוס'),
+    ('superaudit.py', "fit = sig[:cut_fit][ok[:cut_fit]]", "fit = sig[ok]", 'test_v9922.py', 'הסף של אות נקבע גם מימי השיפוט'),
+    ('superaudit.py', "        if i - last >= gap: out.append(i); last = i", "        if i - last >= 1: out.append(i); last = i", 'test_v9922.py', 'מקרים חופפים נספרים פעמיים'),
+    ('superaudit.py', "end = s.index[-1] - pd.Timedelta(days=P['vault_days']); s = s[s.index <= end]", "end = s.index[-1]; s = s[s.index <= end]", 'test_v9922.py', 'הרשת קוראת את ימי הכספת'),
+    ('futx.py', "        if self.base not in self.allow: raise NotTest(", "        if False: raise NotTest(", 'test_v9922.py', 'פקודה יוצאת לכתובת של כסף אמיתי'),
+    ('futx.py', "            if k: s = s.replace(k, '***')", "            if False: s = s.replace(k, '***')", 'test_v9922.py', 'המפתח נשאר בהודעת שגיאה'),
+    ('futx.py', "        if gross > self.P['max_gross_usd']: return [], ", "        if False: return [], ", 'test_v9922.py', 'תקרת הפוזיציה הכוללת לא נאכפת'),
+    ('ideas.py', "                if v not in allowed: raise ValueError(k)", "                pass", 'test_v9922.py', 'הצעה עם חלק לא מוכר נכנסת לזירה'),
+    ('pit.py', "    if os.path.exists(p): return False", "    if False: return False", 'test_v9922.py', 'רישום היום נדרס'),
+    ('regime.py', "h = s.iloc[-BACK - WIN:-WIN]", "h = s.iloc[-BACK - WIN:]", 'test_v9922.py', 'המצב של היום נמדד מול עצמו'),
+    ('livebot.py', "self.base_min = max(_f(i.get('baseMin'), .0001), _f(l.get('baseMin'), 0.))", "self.base_min = _f(i.get('baseMin'), .0001)", 'test_v9923.py', 'המינימום שנלמד מהבורסה לא נכנס לשימוש'),
+    ('arena.py', "            if g.get('kind') in M.kinds() and not (", "            if True or not (", 'test_v9922.py', 'הצעה מסוג לא קיים נכנסת לזירה'),
+    # 9.9.24: the measuring order, the store, the candle's inside, the lessons loop, the stamp and the unified snapshot
+    ('tf28.py', "return ((em // 1440 + 3) // 7) // N ", "return ((em // 1440) // 7) // N ", 'test_v9924a_tf28.py', 'שבוע בלי ההזזה ליום שני'),
+    ('histstore.py', "    if sha is not None and hashlib.sha256(raw).hexdigest() != sha: raise", "    if False: raise", 'test_v9924b_store.py', 'יום שהשתנה בדיסק לא מתגלה'),
+    ('candlex.py', "first = '?' if tie else ('high' if ih < il else 'low')", "first = '?' if tie else ('high' if c < o else 'low')", 'test_v9924c_candlex.py', 'הקצה הראשון מונח מצבע הנר'),
+    ('measure.py', "        for i in range(b - 1, a - 1, -1):\n            while j >= 0 and pos[j] == i:", "        for i in range(b - 1, a - 1, -1):\n            if mh[i] > hi: hi = mh[i]\n            while j >= 0 and pos[j] == i:", 'test_v9924d_measure.py', 'היעד נספר בדקת המילוי עצמה'),
+    ('measure.py', "s = _st(np.where(uf > p, p - cl, bf - cm), len(uf) / width); lb", "s = _st(np.where(up[:he] > p, p - cl, body[:he] - cm), he / width); lb", 'test_v9924d_measure.py', 'האחוז נבחר גם על תקופת המבחן'),
+    ('measure.py', "hold_end = int(np.searchsorted(t1, int(last_min) + 1 - P['vault_days'] * 1440, side='right'))", "hold_end = len(t1)", 'test_v9924d_measure.py', 'המדידה קוראת את ימי הכספת'),
+    ('measure.py', "    if v['mean_net'] <= 0:\n        x['realizable_before_venue']", "    if False:\n        x['realizable_before_venue']", 'test_v9924d_measure.py', 'הבדיקה במחירי CEX.IO לא מושכת אחוז שנכשל'),
+    ('costs.py', "return self.side(usd, entry == 'market') + self.side(usd, exit == 'market', out=True)", "return self.side(usd, entry == 'market')", 'test_v9924d_measure.py', 'העלות בלי עמלת היציאה'),
+    ('gapaudit.py', "em = M['em']; m0 = int(t // 60) + 1; i0", "em = M['em']; m0 = int(t // 60); i0", 'test_v9924e_gap.py', 'מה-שהיה-קורה קורא את דקת החסימה עצמה'),
+    ('lessons.py', "return 'tighten' if 0. <= float(value) <= 1. else 'expand'", "return 'tighten' if 0. <= float(value) else 'expand'", 'test_v9924f_lessons.py', 'מכפיל גודל מעל 1 מסווג כמהדק'),
+    ('lessons.py', "                    try: f = min(1., max(0., float(v)))\n                    except Exception: continue\n                    size[sl] = min(size.get(sl, 1.), f)", "                    try: f = max(0., float(v))\n                    except Exception: continue\n                    size[sl] = f", 'test_v9924f_lessons.py', 'לקח גודל בלי התקרה של 1'),
+    ('lessons.py', "        if by != 'user' and not (by == 'authority' and getattr(self, 'authority_on', False)): return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')", "        if False: return dict(ok=False, error='קידום לקח הוא רק בלחיצה של המשתמש')", 'test_v9924f_lessons.py', 'לקח מקודם בלי לחיצה של המשתמש (ובלי הסמכות שהפעלת)'),
+    ('livebot.py', "        return L if raw or not self._ov('lessons') else None", "        return L", 'test_v9924f_lessons.py', 'כפתור העקיפה לא מרים חסימת לקח'),
+    ('learn28.py', "        if i >= 1 and st[i - 1] >= 0:                 # candle i has just closed: the pair (state of i-1, outcome of i) is now known\n            cnt[st[i - 1]] += 1.; ups[st[i - 1]] += up[i]; tot += 1.; tup += up[i]", "        if i + 1 < n and st[i] >= 0:\n            cnt[st[i]] += 1.; ups[st[i]] += up[i + 1]; tot += 1.; tup += up[i + 1]", 'test_v9924f_lessons.py', 'הלומד רואה את הנר שהוא מנבא'),
+    ('stamp.py', "if t is not None and t > 0 and t_req > 0 and n_eff >= 10: e1", "if t is not None and t > 0 and t_req > 0: e1", 'test_v9924d_measure.py', 'חותמת גבוהה על מדגם קטן מדי'),
+    ('unified.py', "    return dict(ok=not missing, missing=missing,", "    return dict(ok=True, missing=missing,", 'test_v9924g_stamp_unified.py', 'התמונה המאוחדת "שלמה" גם כשחסר בה דבר'),
+    ('livebot.py', "            if min(ns) <= int(k_) <= max(ns): N = int(k_)", "            if False: N = int(k_)", 'test_v9924i_hvchurn.py', 'קציר: מספר המנות מתהפך על הגבול (קנייה-וביטול)'),
+    ('livebot.py', "        if n < int(self.cfg.get('harvest_orders_per_day') or 40): return True", "        return True", 'test_v9924i_hvchurn.py', 'קציר: ביטול בתקרה היומית בלי אפשרות לשלוח מחדש'),
+    ('upgrade.py', "        return ((1,) if p and p[0] == 0 else (0,)) + p", "        return p", 'test_v001_version.py', 'V0.01 נחשבת ישנה מ-9.9.24 והשדרוג נחסם'),    ('livebot.py', "        if abs(r) <= tol: kind = 'ok'", "        if True: kind = 'ok'", 'test_v002_fee.py', 'עמלה: כל חלון "מאומת" בלי לבדוק את השארית'),
+    ('livebot.py', '    m_ = _median(mk) if len(mk) >= int(min_n) else None; t_ = _median(tk) if len(tk) >= int(min_n) else None', '    m_ = _median(mk) if len(mk) >= int(min_n) else None; t_ = m_', 'test_v002_fee.py', 'עמלה: עמלת ה-maker מחליפה גם את ה-taker'),
+    ('livebot.py', "        if not (c.get('fee_verified') or float(c.get('fee') or 0.) > 0): continue", '        pass', 'test_v002_fee.py', 'עמלה: מילוי עם 0 שלא נבדק נספר כמדידה'),
+    ('tools.py', "                if day_dir and not _keep_day(f, rd if day_dir == 'data/record' else sd):", '                if False:', 'test_v002_backup.py', 'גיבוי: כל ימי ההקלטה בלי סינון'),
+    ('tools.py', '        if d in DAY_DIRS: continue                          # V0.02: the recordings are merged (older days on this computer stay)', '        pass', 'test_v002_backup.py', 'גיבוי: שחזור מוחק את ההקלטות הישנות'),
+    ('livebot.py', '        if len(L) >= 6 and now - lf >= 3600:', '        if False:', 'test_v002_ops.py', 'התראת קנייה-וביטול שלא נדלקת'),
+    ('authority.py', "                    if bad and S[n] >= int(self.lim['strike_days']):", '                    if bad:', 'test_v002_authority.py', 'סמכות: השהיה ביום הראשון בלי 3 ימים'),
+    ('authority.py', "        if not A.get('frozen'):\n            if lessons is not None:", '        if True:\n            if lessons is not None:', 'test_v002_authority.py', 'סמכות: הקפאה שלא חוסמת קידומים'),
+    ('authority.py', "        tgt = max(0., min(1., max(C['base'] - .25, min(C['base'] + .25, raw)))); C['applied'] = round(tgt, 4)", "        tgt = max(0., min(1., raw)); C['applied'] = round(tgt, 4)", 'test_v002_connect.py', 'הליבה עוקבת בלי תקרת 25% ליום'),
+    ('scorecard.py', "    if ld < 30 or t is None: area('profit'", "    if t is None: area('profit'", 'test_v002_connect.py', 'דירוג: רווח עולה בלי 30 ימים חיים'),
+    # V0.03: continuity, the history merge, approvals without typing, the real rating, the fast prep, the planner, the news, the models
+    ('upgrade.py', '    r = stop(src, log, wait_s)\n', '    r = None\n', 'test_v003_continue.py', 'המשכיות: העברה בלי לעצור את הבוט הישן'),
+    ('lineage.py', '            add = [[r[0], round(float(r[1]) * k, 6)] + list(r[2:]) for r in old]', '            add = [[r[0], round(float(r[1]), 6)] + list(r[2:]) for r in old]', 'test_v003_lineage.py', 'איחוד: תפר בלי הכפלה'),
+    ('lineage.py', "SKIP = re.compile(r'(\\.pkl$|", "SKIP = re.compile(r'(", 'test_v003_lineage.py', 'איחוד: קובצי pickle נקראים'),
+    ('lineage.py', '            d0 = str(cur[0][0])[:10]; old = [r for r in rows if str(r[0])[:10] < d0]', '            d0 = str(cur[0][0])[:10]; old = [r for r in rows if str(r[0])[:10] <= d0]', 'test_v003_lineage.py', 'איחוד: יום חופף נכנס פעמיים'),
+    ('consent.py', '        _T.pop(tok, None)\n', '        pass\n', 'test_v003_consent.py', 'אישור: אסימון מתקבל פעמיים'),
+    ('consent.py', '    if K[2]:\n        r = isinstance(g, str)', '    if False:\n        r = isinstance(g, str)', 'test_v003_consent.py', 'אישור: פעולה קריטית בלחיצה בלבד'),
+    ('consent.py', "    return v[1] + float(CFG['min_wait_s']) <= now <= v[2]", '    return now <= v[2]', 'test_v003_consent.py', 'אישור: אסימון בלי שתי השניות'),
+    ('scorecard.py', "    real = round(sum(A[k]['score'] for k in REAL_AREAS) / len(REAL_AREAS), 1);", '    real = tot;', 'test_v003_basepoint.py', 'דירוג: התשתית בכותרת'),
+    ('basepoint.py', "    while os.path.exists(p): p = f'{base}_{i}.json'; i += 1", '    pass', 'test_v003_basepoint.py', 'נקודת בסיס נדרסת'),
+    ('engine.py', '    key_=f"{int(b5.index[-1].year)}|', '    key_=f"', 'test_v003_incremental.py', 'מנוע מהיר: המטמון לא מתחלף בשנה חדשה'),
+    ('livebot.py', "            if opp:\n                self.st['net_held']", "            if False:\n                self.st['net_held']", 'test_v003_models.py', 'פקודות הפוכות לא מוחזקות'),
+    ('news.py', "    if '<!DOCTYPE' in head or '<!ENTITY' in raw.decode('utf-8', 'replace').upper(): return []", '    pass', 'test_v003_models.py', 'חדשות: ישות XML נקראת'),
+    ('gbm28.py', '        tr = (X.index.year < Y) & ok & y.notna() & (X.index <= end)', '        tr = (X.index.year != Y) & ok & y.notna() & (X.index <= end)', 'test_v003_models.py', 'מודל: מתאמן גם על שנים מאוחרות'),
+    # V0.04: starting points for V8 and the controls, the board's alive parts, a quiet post-only refusal, the weekly report
+    ('engine.py', "(f_ in SEEDABLE_V7 and ES('seed_v7_family'))", 'False', 'test_v004.py', 'נקודת פתיחה: V8 ובקרות לא נכנסים לעבודה'),
+    ('consensus.py', '        ok = bool(ind >= min_indep and m > 0 and t is not None and t >= bar)', '        ok = bool(m > 0 and t is not None and t >= bar)', 'test_v004.py', 'הלוח: מקור חי בלי 30 מקרים'),
+    ('consensus.py', "b['w'].append(min(1., 24. / GRADE_H[grp]))", "b['w'].append(1.)", 'test_v004.py', 'הלוח: מקרים חופפים נספרים כבלתי תלויים'),
+    ('consensus.py', "b['d'].append((1. if out == side else 0.) - base[grp][side])", "b['d'].append((1. if out == side else 0.) - .5)", 'test_v004.py', 'הלוח: בלי שיעור הבסיס'),
+    ('livebot.py', "push=not po_, code='exch_reject'", "push=True, code='exch_reject'", 'test_v004.py', 'דחיית post-only שולחת הודעה'),
+    ('engine.py', '    if last_==wk_ and not force: return None\n', '    pass\n', 'test_v004.py', 'דוח שבועי נשלח יותר מפעם בשבוע'),
+    # V0.05: the profit area measured against a fair benchmark, where the money goes, the size of the next move, the crowd
+    ('loop.py', "                if f == 'real' or f.startswith('real_'): self._real_standing(v, s, bench, R)\n", '', 'test_v005.py', 'החשבון האמיתי בלי t (תחום הרווח תקוע)'),
+    ('loop.py', "        fb = self.real_bench if self.real_bench in self.st['ledger'] else R['bench']", "        fb = R['bench']", 'test_v005.py', 'הרווח מול V7 עם הריבית במקום המדד ההוגן'),
+    ('attrib.py', "exposure = (sp['x_real'] - sp['x_v7']) * r_btc", "exposure = (sd['x_real'] - sd['x_v7']) * r_btc", 'test_v005.py', 'הפירוק: החשיפה של סוף היום במקום תחילתו'),
+    ('magnitude.py', '        n = i - h                                                    # rows whose label ended by row i (the fit day)', '        n = i                                                        # rows whose label ended by row i (the fit day)', 'test_v005.py', 'גודל התנועה: ההתאמה רואה תוויות שעוד לא נגמרו'),
+    ('magnitude.py', "            ok_v = bool(vt and vt.get('passed'))", '            ok_v = True', 'test_v005.py', 'גודל התנועה חי בלי כספת'),
+    ('scorecard.py', "min(2., 2. * int(g('alive_magnitude') or 0))", "2. * int(g('alive_magnitude') or 0)", 'test_v005.py', 'שורת גודל התנועה בלי תקרה'),
+    ('crowd.py', 'lc = -1 if zc >= CUT else (1 if zc <= -CUT else 0)', 'lc = 1 if zc >= CUT else (-1 if zc <= -CUT else 0)', 'test_v005.py', 'נגד הקהל בסימן הפוך'),
+]
+
+
+def main():
+    py = sys.executable; res = []; t0 = time.time()
+    for f, a, b, test, he in MUT:
+        d = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, 'app'), os.path.join(d, 'app')); shutil.copytree(here, os.path.join(d, 'tests')); shutil.copy(os.path.join(ROOT, 'config.example.json'), d)
+        if os.path.exists(os.path.join(ROOT, 'HISTORY.cmd')): shutil.copy(os.path.join(ROOT, 'HISTORY.cmd'), d)
+        p = os.path.join(d, 'app', f); t = open(p, encoding='utf-8').read()
+        if t.count(a) != 1: res.append(dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({t.count(a)})')); shutil.rmtree(d, ignore_errors=True); continue
+        open(p, 'w', encoding='utf-8').write(t.replace(a, b)); mr = os.path.join(d, 'app', 'mutation_report.json')
+        if not os.path.exists(mr): json.dump(dict(n=len(MUT), caught=len(MUT), missed=[]), open(mr, 'w'))
+        try:
+            r = subprocess.run([py, '-X', 'utf8', os.path.join(d, 'tests', test)], capture_output=True, text=True, timeout=2400, env=dict(os.environ, BOT_HALT_MODE='stop', BOT_NO_CONTINUE='1'))
+            rc, so = r.returncode, r.stdout
+        except subprocess.TimeoutExpired: rc, so = 124, 'FAIL timeout (a broken loop is caught too)'
+        failed = [l[5:90] for l in so.splitlines() if l.startswith('FAIL ')]; res.append(dict(file=f, he=he, test=test, caught=bool(rc != 0), by=failed[:2]))
+        print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True); shutil.rmtree(d, ignore_errors=True)
+    out = dict(n=len(res), caught=sum(1 for x in res if x['caught']), missed=[x['he'] for x in res if not x['caught']], rows=res, made=time.strftime('%Y-%m-%d', time.gmtime()), secs=round(time.time() - t0))
+    json.dump(out, open(os.path.join(ROOT, 'app', 'mutation_report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print('caught', out['caught'], 'of', out['n'], 'missed', out['missed'])
+
+
+if __name__ == '__main__': main()

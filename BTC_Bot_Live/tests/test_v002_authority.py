@@ -1,0 +1,88 @@
+"""V0.02: the authority (authority.py). The user's choice of 12.12: full authority to improve the real money and the range harvest,
+inside an envelope of the whole account, frozen at a 20% drawdown (or 5% in a day). Built on the user's own backup of 11.12: the
+harvest in real money with 50$, its test R3 no longer passing at today's price, and its standing against V7 t=-2.11."""
+import os, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hx993 import *
+import loop as LP, lessons as LSN, authority as AUT
+
+
+class AIStub:
+    def __init__(s): s.st = dict(authority=dict(on=False)); s.calls = []
+    def set_authority(s, on, confirm=None, loop_verdict=None):
+        s.calls.append((on, confirm, loop_verdict)); s.st['authority'] = dict(on=bool(on)); return dict(ok=True)
+
+
+def world(route_ok=False, t=-2.11):
+    E = Env(usd=56., px=47100.); b = E.bot; E.harvest_on(50.); E.step(3)
+    L = LP.Loop(E.home, log=lambda *a: None, notify=lambda t: None, clock=E.clock)
+    L.st['verdicts']['hv_shadow'] = dict(verdict='אוסף נתונים', route='harvest', start=dict(t=t, days=364))
+    L.route_check = lambda route: dict(ok=route_ok, why=None if route_ok else 't=-0.01 < 2.4')
+    ls = LSN.Loop(E.home); msgs = []
+    A = AUT.Authority(L, notify=msgs.append, log=lambda *a: None, clock=E.clock)
+    return E, b, L, ls, A, msgs
+
+
+def days(A, b, L, ls, n, start=1, ratio=1., aib=None):
+    out = []
+    for i in range(n): out += A.daily({'main': b}, f'2026-12-{start + i:02d}', ratio=ratio, equity=56., lessons=ls, aib=aib, route_ok=L._route_ok)
+    return out
+
+
+# ---- 1. the click
+E, b, L, ls, A, msgs = world()
+r = A.set(True, equity=56., lessons=ls)
+Ev = L.st['envelope']
+check('1a. one click: the envelope is the whole account (56$), 20% drawdown, 5% a day; the ladder at level 2; the lessons in mode a',
+      r['ok'] and Ev['on'] and Ev['total_usd'] == 56. and Ev['per_family_usd'] == 56. and Ev['max_dd_pct'] == 20. and abs(Ev['max_day_loss_usd'] - 2.8) < 1e-9 and L.level() == 2 and ls.st['mode'] == 'a', (r, Ev, L.level(), ls.st['mode']))
+check('1b. it says what it may do, in a message', msgs and 'הסמכות פעילה' in msgs[-1])
+check('1c. without it, the authority cannot set the lesson mode or promote', LSN.Loop(E.home).set_mode('a', by='authority').get('ok') is False)
+
+# ---- 2. lowering: 3 days in a row, then the harvest is paused and its free cash goes to the core
+acts = days(A, b, L, ls, 2)
+check('2a. days 1 and 2: counted, the harvest still in real money', b.st['harvest']['mode'] == 'real' and A.A['strikes']['main'] == 2 and any(a['action'] == 'strike' for a in acts), (b.st['harvest']['mode'], A.A['strikes']))
+before = float(b.st['harvest']['real']['budget_in']); acts = days(A, b, L, ls, 1, start=3)
+h = b.st['harvest']
+check('2b. day 3: paused (lots keep their sells), the free cash taken off its budget, the core sized again', h['mode'] == 'paused' and float(h['real']['budget_in']) < before
+      and b.st['core'].get('pending') and L.st['loop_paused'].get('main') == '2026-12-03' and any(a['action'] == 'demote' and a['done'] for a in acts), (h['mode'], before, h['real'].get('budget_in'), acts))
+check('2c. it is in the loop\'s decisions and was sent to you', any(d.get('family') == 'authority' and d.get('action') == 'demote' for d in L.st['decisions']) and any('הושהה' in m for m in msgs))
+E2, b2, L2, ls2, A2, _ = world(); A2.set(True, equity=56., lessons=ls2); days(A2, b2, L2, ls2, 2)
+L2.route_check = lambda route: dict(ok=True); days(A2, b2, L2, ls2, 1, start=3)
+L2.route_check = lambda route: dict(ok=False, why='x'); days(A2, b2, L2, ls2, 2, start=4)
+check('2d. a day on which the test holds again resets the count (no pause after 4 days with a break)', b2.st['harvest']['mode'] == 'real' and A2.A['strikes']['main'] == 2, (b2.st['harvest']['mode'], A2.A['strikes']))
+E3, b3, L3, ls3, A3, _ = world(t=.5); A3.set(True, equity=56., lessons=ls3); days(A3, b3, L3, ls3, 5)
+check('2e. a harvest whose test fails but that stands ahead of V7 (t>0) is not paused', b3.st['harvest']['mode'] == 'real')
+E4, b4, L4, ls4, A4, _ = world(); days(A4, b4, L4, ls4, 5)
+check('2f. authority off: nothing happens, ever', b4.st['harvest']['mode'] == 'real' and not L4.st.get('decisions'))
+
+# ---- 3. lessons and the AI
+L5 = ls.st['lessons']; L5['Lx'] = dict(id='Lx', key='t', src='gap', kind='tighten', effect='block_entry', value=None, status='ready', text='בדיקה', sleeve='harvest', tf=None, code=None,
+                                     created=0, samples={}, evidence={}, shadow={}, repeat={}, events=[], seen=1)
+L5['Ly'] = dict(L5['Lx'], id='Ly', status='shadow'); ai = AIStub()
+L.st['verdicts']['ai'] = dict(verdict='מועמד לקידום'); acts = days(A, b, L, ls, 1, start=6, aib=ai)
+check('3a. a lesson that finished its shadow (ready) is promoted by the authority; one still in shadow is not', L5['Lx']['status'] == 'promoted' and L5['Ly']['status'] == 'shadow', (L5['Lx']['status'], L5['Ly']['status']))
+check('3b. the AI the loop calls a candidate gets its authority (with every lock of its own)', ai.st['authority']['on'] and ai.calls[-1][2] == 'מועמד לקידום' and A.A.get('ai_by_authority'))
+L6 = LSN.Loop(E.home); L6.st['lessons']['Lz'] = dict(L5['Lx'], id='Lz', status='ready')
+check('3c. without the authority on, by="authority" is refused (only the user\'s click)', L6.promote('Lz', by='authority').get('ok') is False)
+
+# ---- 4. the freeze
+E7, b7, L7, ls7, A7, m7 = world(); A7.set(True, equity=56., lessons=ls7)
+days(A7, b7, L7, ls7, 1, ratio=1.); days(A7, b7, L7, ls7, 1, start=2, ratio=1.05); acts = days(A7, b7, L7, ls7, 1, start=3, ratio=.83)
+check('4a. 21% under the peak: frozen, no raise (the ladder down to 0), a message', A7.A.get('frozen') and L7.level() == 1 and any('קפואה' in m for m in m7), (A7.A.get('frozen'), L7.level()))
+ls7.st['lessons']['Lq'] = dict(L5['Lx'], id='Lq', status='ready'); ai7 = AIStub(); L7.st['verdicts']['ai'] = dict(verdict='מועמד לקידום'); days(A7, b7, L7, ls7, 1, start=4, ratio=.83, aib=ai7)
+check('4b. frozen: no promotion and no AI authority', ls7.st['lessons']['Lq']['status'] == 'ready' and not ai7.st['authority']['on'])
+check('4c. frozen: lowering still goes on (the harvest paused on its 3rd day)', b7.st['harvest']['mode'] == 'paused', b7.st['harvest']['mode'])
+E8, b8, L8, ls8, A8, _ = world(); A8.set(True, equity=56., lessons=ls8); days(A8, b8, L8, ls8, 1, ratio=1.); days(A8, b8, L8, ls8, 1, start=2, ratio=.94)
+check('4d. a 6% loss in one day freezes too', bool(A8.A.get('frozen')) and 'ביום' in A8.A['frozen']['why'], A8.A.get('frozen'))
+r = A7.release()
+check('4e. only your click lifts the freeze; the ladder back to level 2', r['ok'] and not A7.A.get('frozen') and L7.level() == 2)
+
+# ---- 5. off
+r = A.set(False, lessons=ls, aib=ai)
+check('5a. one click turns all of it off: envelope, ladder, lessons back to c, the AI authority it gave', r['ok'] and not L.st['envelope']['on'] and L.level() == 0 and ls.st['mode'] == 'c' and not ai.st['authority']['on'])
+check('5b. nothing is sold by that: the paused harvest stays paused, its lots keep their sells', b.st['harvest']['mode'] == 'paused')
+eng = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'engine.py'), encoding='utf-8').read()
+check('5c. the engine: the route, the daily call before the weekly decision, the lessons flag after a restart, the card on the live and loop pages',
+      "self.path.startswith('/api/loop/authority')" in eng and 'authority_daily(day)' in eng and eng.find('authority_daily(day)  ') < eng.find('LOOP.decide(bots=ACCTS,day=day)')
+      and "X28['loop'].authority_on=" in eng and all('id="authcard"' in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', f), encoding='utf-8').read() for f in ('live.html', 'loop.html')))
+done()

@@ -1,0 +1,131 @@
+{
+ "R37": {
+  "2018-2021": {
+   "v7_core": {
+    "final": 6601.6,
+    "dd": -55.2
+   },
+   "s3 w25": {
+    "final": 4487.6,
+    "dd": -67.4,
+    "years_better": 0,
+    "grid_trades_per_year": 392.8
+   },
+   "s3 w12.5": {
+    "final": 5932.2,
+    "dd": -58.9,
+    "years_better": 0,
+    "grid_trades_per_year": 260.9
+   },
+   "s5 w25": {
+    "final": 5042.3,
+    "dd": -66.9,
+    "years_better": 0,
+    "grid_trades_per_year": 254.9
+   },
+   "s5 w12.5": {
+    "final": 6362.2,
+    "dd": -58.1,
+    "years_better": 0,
+    "grid_trades_per_year": 168.6
+   },
+   "s8 w25": {
+    "final": 5434.6,
+    "dd": -65.5,
+    "years_better": 0,
+    "grid_trades_per_year": 156.4
+   },
+   "s8 w12.5": {
+    "final": 6698.8,
+    "dd": -58.4,
+    "years_better": 0,
+    "grid_trades_per_year": 104.8
+   }
+  },
+  "2022+": {
+   "v7_core": {
+    "final": 3287.8,
+    "dd": -30.6
+   },
+   "s3 w25": {
+    "final": 2343.6,
+    "dd": -44.6,
+    "years_better": 2,
+    "grid_trades_per_year": 293.9
+   },
+   "s3 w12.5": {
+    "final": 2797.9,
+    "dd": -36.0,
+    "years_better": 2,
+    "grid_trades_per_year": 168.4
+   },
+   "s5 w25": {
+    "final": 2711.2,
+    "dd": -42.9,
+    "years_better": 2,
+    "grid_trades_per_year": 193.5
+   },
+   "s5 w12.5": {
+    "final": 3005.4,
+    "dd": -35.4,
+    "years_better": 2,
+    "grid_trades_per_year": 107.6
+   },
+   "s8 w25": {
+    "final": 3038.7,
+    "dd": -40.6,
+    "years_better": 2,
+    "grid_trades_per_year": 139.8
+   },
+   "s8 w12.5": {
+    "final": 3143.8,
+    "dd": -34.7,
+    "years_better": 3,
+    "grid_trades_per_year": 75.9
+   }
+  },
+  "R37_level": {
+   "s3 w25": false,
+   "s3 w12.5": false,
+   "s5 w25": false,
+   "s5 w12.5": false,
+   "s8 w25": false,
+   "s8 w12.5": false
+  },
+  "R37_passed": {
+   "s3 w25": false,
+   "s3 w12.5": false,
+   "s5 w25": false,
+   "s5 w12.5": false,
+   "s8 w25": false,
+   "s8 w12.5": false
+  }
+ },
+ "R58_v7": {
+  "2018-2021": {
+   "v7_core": 6601.6,
+   "double_cost": 6214.2,
+   "one_day_late": 5200.2,
+   "both": 4897.8,
+   "hold": 3329.6,
+   "robust_each": {
+    "double_cost": true,
+    "one_day_late": true,
+    "both": true
+   }
+  },
+  "2022+": {
+   "v7_core": 3287.8,
+   "double_cost": 3010.7,
+   "one_day_late": 3221.0,
+   "both": 2950.8,
+   "hold": 1635.1,
+   "robust_each": {
+    "double_cost": true,
+    "one_day_late": true,
+    "both": true
+   }
+  },
+  "robust": true
+ }
+}

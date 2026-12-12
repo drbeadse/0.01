@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+data/
+state/
+learn/
+secrets/
+config.json
+runtime/
+backups/
+restore/

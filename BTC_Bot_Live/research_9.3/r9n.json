@@ -1,0 +1,223 @@
+{
+ "prereg": "PREREG_b part k (R41)",
+ "horizons": {
+  "1d": {
+   "2018-2021": {
+    "raw": {
+     "brier": 0.24982,
+     "skill_vs_base_pct": 0.26,
+     "calib_err_pts": 1.83,
+     "mean_p": 52.4,
+     "n": 1461
+    },
+    "C1": {
+     "brier": 0.25101,
+     "skill_vs_base_pct": -0.21,
+     "calib_err_pts": 3.58,
+     "mean_p": 52.8,
+     "n": 1461
+    },
+    "C2": {
+     "brier": 0.24958,
+     "skill_vs_base_pct": 0.36,
+     "calib_err_pts": 1.83,
+     "mean_p": 53.0,
+     "n": 1461
+    },
+    "C12": {
+     "brier": 0.25039,
+     "skill_vs_base_pct": 0.04,
+     "calib_err_pts": 2.7,
+     "mean_p": 53.6,
+     "n": 1461
+    },
+    "rose_pct": 51.9
+   },
+   "2022+": {
+    "raw": {
+     "brier": 0.25128,
+     "skill_vs_base_pct": -0.04,
+     "calib_err_pts": 2.98,
+     "mean_p": 51.1,
+     "n": 1772
+    },
+    "C1": {
+     "brier": 0.25117,
+     "skill_vs_base_pct": 0.0,
+     "calib_err_pts": 2.65,
+     "mean_p": 50.2,
+     "n": 1772
+    },
+    "C2": {
+     "brier": 0.25093,
+     "skill_vs_base_pct": 0.1,
+     "calib_err_pts": 2.36,
+     "mean_p": 51.9,
+     "n": 1772
+    },
+    "C12": {
+     "brier": 0.25093,
+     "skill_vs_base_pct": 0.09,
+     "calib_err_pts": 2.44,
+     "mean_p": 51.4,
+     "n": 1772
+    },
+    "rose_pct": 49.9
+   },
+   "passed": {
+    "C1": false,
+    "C2": true,
+    "C12": false
+   }
+  },
+  "7d": {
+   "2018-2021": {
+    "raw": {
+     "brier": 0.24909,
+     "skill_vs_base_pct": 1.59,
+     "calib_err_pts": 1.54,
+     "mean_p": 53.0,
+     "n": 1461
+    },
+    "C1": {
+     "brier": 0.25727,
+     "skill_vs_base_pct": -1.64,
+     "calib_err_pts": 6.38,
+     "mean_p": 54.8,
+     "n": 1461
+    },
+    "C2": {
+     "brier": 0.25065,
+     "skill_vs_base_pct": 0.97,
+     "calib_err_pts": 2.37,
+     "mean_p": 54.8,
+     "n": 1461
+    },
+    "C12": {
+     "brier": 0.25472,
+     "skill_vs_base_pct": -0.63,
+     "calib_err_pts": 5.01,
+     "mean_p": 57.0,
+     "n": 1461
+    },
+    "rose_pct": 52.4
+   },
+   "2022+": {
+    "raw": {
+     "brier": 0.25059,
+     "skill_vs_base_pct": 0.8,
+     "calib_err_pts": 2.52,
+     "mean_p": 51.4,
+     "n": 1767
+    },
+    "C1": {
+     "brier": 0.25453,
+     "skill_vs_base_pct": -0.76,
+     "calib_err_pts": 6.0,
+     "mean_p": 52.1,
+     "n": 1767
+    },
+    "C2": {
+     "brier": 0.25116,
+     "skill_vs_base_pct": 0.57,
+     "calib_err_pts": 4.11,
+     "mean_p": 52.4,
+     "n": 1767
+    },
+    "C12": {
+     "brier": 0.25274,
+     "skill_vs_base_pct": -0.05,
+     "calib_err_pts": 4.31,
+     "mean_p": 55.2,
+     "n": 1767
+    },
+    "rose_pct": 50.9
+   },
+   "passed": {
+    "C1": false,
+    "C2": false,
+    "C12": false
+   }
+  },
+  "30d": {
+   "2018-2021": {
+    "raw": {
+     "brier": 0.24786,
+     "skill_vs_base_pct": 4.12,
+     "calib_err_pts": 0.65,
+     "mean_p": 52.9,
+     "n": 1461
+    },
+    "C1": {
+     "brier": 0.28272,
+     "skill_vs_base_pct": -9.36,
+     "calib_err_pts": 15.89,
+     "mean_p": 59.6,
+     "n": 1461
+    },
+    "C2": {
+     "brier": 0.25091,
+     "skill_vs_base_pct": 2.94,
+     "calib_err_pts": 3.18,
+     "mean_p": 55.3,
+     "n": 1461
+    },
+    "C12": {
+     "brier": 0.26478,
+     "skill_vs_base_pct": -2.42,
+     "calib_err_pts": 7.65,
+     "mean_p": 59.9,
+     "n": 1461
+    },
+    "rose_pct": 52.2
+   },
+   "2022+": {
+    "raw": {
+     "brier": 0.25112,
+     "skill_vs_base_pct": -0.27,
+     "calib_err_pts": 3.24,
+     "mean_p": 51.1,
+     "n": 1744
+    },
+    "C1": {
+     "brier": 0.2679,
+     "skill_vs_base_pct": -6.97,
+     "calib_err_pts": 10.88,
+     "mean_p": 54.6,
+     "n": 1744
+    },
+    "C2": {
+     "brier": 0.25075,
+     "skill_vs_base_pct": -0.12,
+     "calib_err_pts": 1.74,
+     "mean_p": 52.6,
+     "n": 1744
+    },
+    "C12": {
+     "brier": 0.25105,
+     "skill_vs_base_pct": -0.24,
+     "calib_err_pts": 3.22,
+     "mean_p": 57.5,
+     "n": 1744
+    },
+    "rose_pct": 54.4
+   },
+   "passed": {
+    "C1": false,
+    "C2": false,
+    "C12": false
+   }
+  }
+ },
+ "R41_passed": {
+  "1d|C1": false,
+  "1d|C2": true,
+  "1d|C12": false,
+  "7d|C1": false,
+  "7d|C2": false,
+  "7d|C12": false,
+  "30d|C1": false,
+  "30d|C2": false,
+  "30d|C12": false
+ }
+}

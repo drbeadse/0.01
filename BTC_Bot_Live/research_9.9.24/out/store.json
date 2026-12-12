@@ -1,0 +1,360 @@
+{
+ "ok": true,
+ "day0": 15204,
+ "day1": 20796,
+ "days": 5593,
+ "minutes": 8052007,
+ "traded": 6545030,
+ "journal": null,
+ "built_to_day": 20796,
+ "built_at": 1796793549,
+ "last_min": 29946523,
+ "dirty": false,
+ "frames": {
+  "1m": {
+   "he": "דקה",
+   "candles": 8052007,
+   "empty": 0,
+   "forming": 0,
+   "first_t0": 21893760,
+   "last_t0": 29946523
+  },
+  "5m": {
+   "he": "5 דקות",
+   "candles": 1610402,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894515,
+   "last_t0": 29946520
+  },
+  "10m": {
+   "he": "10 דקות",
+   "candles": 805202,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894510,
+   "last_t0": 29946520
+  },
+  "15m": {
+   "he": "15 דקות",
+   "candles": 536801,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894510,
+   "last_t0": 29946510
+  },
+  "30m": {
+   "he": "30 דקות",
+   "candles": 268401,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894510,
+   "last_t0": 29946510
+  },
+  "1h": {
+   "he": "שעה",
+   "candles": 134201,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946480
+  },
+  "2h": {
+   "he": "שעתיים",
+   "candles": 67101,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946480
+  },
+  "3h": {
+   "he": "3 שעות",
+   "candles": 44734,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946420
+  },
+  "4h": {
+   "he": "4 שעות",
+   "candles": 33551,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946480
+  },
+  "6h": {
+   "he": "6 שעות",
+   "candles": 22367,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946240
+  },
+  "10h": {
+   "he": "10 שעות",
+   "candles": 13421,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894000,
+   "last_t0": 29946000
+  },
+  "12h": {
+   "he": "12 שעות",
+   "candles": 11184,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946240
+  },
+  "1d": {
+   "he": "יום",
+   "candles": 5593,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21893760,
+   "last_t0": 29946240
+  },
+  "2d": {
+   "he": "יומיים",
+   "candles": 2797,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21893760,
+   "last_t0": 29946240
+  },
+  "3d": {
+   "he": "3 ימים",
+   "candles": 1865,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21893760,
+   "last_t0": 29946240
+  },
+  "1w": {
+   "he": "שבוע",
+   "candles": 800,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21889440,
+   "last_t0": 29943360
+  },
+  "2w": {
+   "he": "שבועיים",
+   "candles": 400,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21889440,
+   "last_t0": 29933280
+  },
+  "3w": {
+   "he": "3 שבועות",
+   "candles": 267,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21889440,
+   "last_t0": 29933280
+  },
+  "1M": {
+   "he": "חודש",
+   "candles": 185,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21869280,
+   "last_t0": 29934720
+  },
+  "2M": {
+   "he": "חודשיים",
+   "candles": 93,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21824640,
+   "last_t0": 29891520
+  },
+  "4M": {
+   "he": "4 חודשים",
+   "candles": 47,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21736800,
+   "last_t0": 29803680
+  },
+  "6M": {
+   "he": "6 חודשים",
+   "candles": 31,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21824640,
+   "last_t0": 29714400
+  },
+  "1Y": {
+   "he": "שנה",
+   "candles": 16,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21564000,
+   "last_t0": 29453760
+  },
+  "2Y": {
+   "he": "שנתיים",
+   "candles": 9,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21038400,
+   "last_t0": 29453760
+  },
+  "3Y": {
+   "he": "3 שנים",
+   "candles": 6,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21038400,
+   "last_t0": 28928160
+  },
+  "4Y": {
+   "he": "4 שנים",
+   "candles": 5,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 19985760,
+   "last_t0": 28401120
+  },
+  "6Y": {
+   "he": "6 שנים",
+   "candles": 3,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21038400,
+   "last_t0": 27349920
+  },
+  "8Y": {
+   "he": "8 שנים",
+   "candles": 3,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 19985760,
+   "last_t0": 28401120
+  }
+ },
+ "alt": {
+  "binance": {
+   "day0": 17395,
+   "day1": 20787,
+   "days": 3393,
+   "minutes": 4877118
+  },
+  "cex_ask": {
+   "day0": 19996,
+   "day1": 20796,
+   "days": 801,
+   "minutes": 1152000
+  },
+  "cex_bid": {
+   "day0": 19996,
+   "day1": 20796,
+   "days": 801,
+   "minutes": 1152000
+  }
+ },
+ "ext_daily": 396,
+ "ingests": [
+  {
+   "t": 1796791479,
+   "src": "bitstamp",
+   "day0": 20786,
+   "day1": 20796,
+   "rows": 13524,
+   "changed": 0
+  },
+  {
+   "t": 1796791477,
+   "src": "bitstamp",
+   "day0": 20759,
+   "day1": 20786,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791471,
+   "src": "bitstamp",
+   "day0": 20731,
+   "day1": 20759,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791466,
+   "src": "bitstamp",
+   "day0": 20703,
+   "day1": 20731,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791460,
+   "src": "bitstamp",
+   "day0": 20675,
+   "day1": 20703,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791455,
+   "src": "bitstamp",
+   "day0": 20647,
+   "day1": 20675,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791449,
+   "src": "bitstamp",
+   "day0": 20620,
+   "day1": 20647,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791444,
+   "src": "bitstamp",
+   "day0": 20592,
+   "day1": 20620,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791439,
+   "src": "bitstamp",
+   "day0": 20564,
+   "day1": 20592,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791434,
+   "src": "bitstamp",
+   "day0": 20536,
+   "day1": 20564,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791428,
+   "src": "bitstamp",
+   "day0": 20509,
+   "day1": 20536,
+   "rows": 40000,
+   "changed": 0
+  },
+  {
+   "t": 1796791423,
+   "src": "bitstamp",
+   "day0": 20481,
+   "day1": 20509,
+   "rows": 40000,
+   "changed": 0
+  }
+ ],
+ "changed_days_total": 0,
+ "file_bytes": 629190656
+}

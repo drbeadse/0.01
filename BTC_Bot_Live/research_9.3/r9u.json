@@ -1,0 +1,281 @@
+{
+ "extremes": {
+  "minute": {
+   "periods": 2551846,
+   "mean_range_pct": 0.053,
+   "median_range_pct": 0.034,
+   "share_over_cost_pct": 0.17
+  },
+  "hour": {
+   "periods": 42530,
+   "mean_range_pct": 0.68,
+   "median_range_pct": 0.52,
+   "round_trips": 0.9,
+   "share_over_cost_pct": 41.7,
+   "low_first_tenth_pct": 25.3,
+   "low_last_tenth_pct": 14.4,
+   "high_first_tenth_pct": 24.8,
+   "high_last_tenth_pct": 14.6,
+   "low_before_high_pct": 50.5
+  },
+  "day": {
+   "periods": 1772,
+   "mean_range_pct": 3.88,
+   "median_range_pct": 3.28,
+   "round_trips": 5.5,
+   "share_over_cost_pct": 99.1,
+   "low_first_tenth_pct": 22.3,
+   "low_last_tenth_pct": 13.5,
+   "high_first_tenth_pct": 21.0,
+   "high_last_tenth_pct": 14.0,
+   "low_before_high_pct": 49.3,
+   "low_top_hours_utc": {
+    "0": 13.9,
+    "23": 7.3,
+    "1": 6.3
+   },
+   "high_top_hours_utc": {
+    "0": 13.2,
+    "23": 6.8,
+    "15": 6.5
+   },
+   "low_bottom_hours_utc": {
+    "8": 1.9,
+    "6": 1.7,
+    "11": 1.6
+   }
+  },
+  "week": {
+   "periods": 252,
+   "mean_range_pct": 11.07,
+   "median_range_pct": 9.48,
+   "round_trips": 15.8,
+   "share_over_cost_pct": 100.0,
+   "low_first_tenth_pct": 29.0,
+   "low_last_tenth_pct": 9.1,
+   "high_first_tenth_pct": 24.2,
+   "high_last_tenth_pct": 11.1,
+   "low_before_high_pct": 50.4,
+   "low_by_weekday_pct": {
+    "0": 36.1,
+    "1": 9.5,
+    "2": 10.7,
+    "3": 11.9,
+    "4": 16.3,
+    "5": 5.6,
+    "6": 9.9
+   },
+   "high_by_weekday_pct": {
+    "0": 29.4,
+    "1": 14.3,
+    "2": 13.5,
+    "3": 11.9,
+    "4": 12.3,
+    "5": 5.6,
+    "6": 13.1
+   }
+  },
+  "month": {
+   "periods": 53,
+   "mean_range_pct": 25.88,
+   "median_range_pct": 24.22,
+   "round_trips": 40.4,
+   "share_over_cost_pct": 100.0,
+   "low_first_tenth_pct": 20.8,
+   "low_last_tenth_pct": 17.0,
+   "high_first_tenth_pct": 15.1,
+   "high_last_tenth_pct": 11.3,
+   "low_before_high_pct": 49.1
+  },
+  "year": {
+   "periods": 12,
+   "mean_range_pct": 450.06,
+   "median_range_pct": 220.5,
+   "round_trips": 367.5,
+   "share_over_cost_pct": 100.0,
+   "low_first_tenth_pct": 58.3,
+   "low_last_tenth_pct": 8.3,
+   "high_first_tenth_pct": 16.7,
+   "high_last_tenth_pct": 41.7,
+   "low_before_high_pct": 75.0,
+   "by_year": {
+    "2014": {
+     "range_pct": 262.0
+    },
+    "2015": {
+     "range_pct": 229.0
+    },
+    "2016": {
+     "range_pct": 179.0
+    },
+    "2017": {
+     "range_pct": 2517.0
+    },
+    "2018": {
+     "range_pct": 452.0
+    },
+    "2019": {
+     "range_pct": 318.0
+    },
+    "2020": {
+     "range_pct": 661.0
+    },
+    "2021": {
+     "range_pct": 149.0
+    },
+    "2022": {
+     "range_pct": 212.0
+    },
+    "2023": {
+     "range_pct": 171.0
+    },
+    "2024": {
+     "range_pct": 181.0
+    },
+    "2025": {
+     "range_pct": 70.0
+    }
+   },
+   "low_month": {
+    "2014": 10,
+    "2015": 1,
+    "2016": 1,
+    "2017": 1,
+    "2018": 12,
+    "2019": 1,
+    "2020": 3,
+    "2021": 1,
+    "2022": 11,
+    "2023": 1,
+    "2024": 1,
+    "2025": 4
+   },
+   "high_month": {
+    "2014": 1,
+    "2015": 11,
+    "2016": 12,
+    "2017": 12,
+    "2018": 1,
+    "2019": 6,
+    "2020": 12,
+    "2021": 11,
+    "2022": 3,
+    "2023": 12,
+    "2024": 12,
+    "2025": 10
+   }
+  },
+  "random_walk_tenth_pct": 20.5
+ },
+ "zigzag": {
+  "0.3%": {
+   "up_legs_per_year": 9647.0,
+   "median_leg_pct": 0.55,
+   "median_hours": 0.2,
+   "hindsight_net_per_leg_pct": 0.07,
+   "hindsight_net_per_year_pct": 74664.0,
+   "rule_net_per_leg_pct": -0.529,
+   "rule_t": -289.16,
+   "rule_win_pct": 8.4,
+   "rule_per_year_pct": -100.0,
+   "rule_years_positive": "0/5"
+  },
+  "0.5%": {
+   "up_legs_per_year": 4062.3,
+   "median_leg_pct": 0.9,
+   "median_hours": 0.4,
+   "hindsight_net_per_leg_pct": 0.47,
+   "hindsight_net_per_year_pct": 18615492045.0,
+   "rule_net_per_leg_pct": -0.528,
+   "rule_t": -125.39,
+   "rule_win_pct": 14.0,
+   "rule_per_year_pct": -100.0,
+   "rule_years_positive": "0/5"
+  },
+  "1%": {
+   "up_legs_per_year": 1144.6,
+   "median_leg_pct": 1.74,
+   "median_hours": 1.7,
+   "hindsight_net_per_leg_pct": 1.49,
+   "hindsight_net_per_year_pct": 2198227487.0,
+   "rule_net_per_leg_pct": -0.516,
+   "rule_t": -34.33,
+   "rule_win_pct": 22.5,
+   "rule_per_year_pct": -99.7,
+   "rule_years_positive": "0/5"
+  },
+  "2%": {
+   "up_legs_per_year": 302.4,
+   "median_leg_pct": 3.54,
+   "median_hours": 7.2,
+   "hindsight_net_per_leg_pct": 3.61,
+   "hindsight_net_per_year_pct": 4257858.0,
+   "rule_net_per_leg_pct": -0.451,
+   "rule_t": -7.81,
+   "rule_win_pct": 28.2,
+   "rule_per_year_pct": -76.3,
+   "rule_years_positive": "0/5"
+  },
+  "3%": {
+   "up_legs_per_year": 135.6,
+   "median_leg_pct": 5.37,
+   "median_hours": 18.6,
+   "hindsight_net_per_leg_pct": 5.85,
+   "hindsight_net_per_year_pct": 205308.0,
+   "rule_net_per_leg_pct": -0.32,
+   "rule_t": -2.37,
+   "rule_win_pct": 33.3,
+   "rule_per_year_pct": -40.1,
+   "rule_years_positive": "1/5"
+  },
+  "5%": {
+   "up_legs_per_year": 51.1,
+   "median_leg_pct": 8.93,
+   "median_hours": 50.2,
+   "hindsight_net_per_leg_pct": 10.25,
+   "hindsight_net_per_year_pct": 13283.0,
+   "rule_net_per_leg_pct": -0.254,
+   "rule_t": -0.64,
+   "rule_win_pct": 31.5,
+   "rule_per_year_pct": -19.7,
+   "rule_years_positive": "2/5"
+  },
+  "10%": {
+   "up_legs_per_year": 12.8,
+   "median_leg_pct": 18.16,
+   "median_hours": 196.5,
+   "hindsight_net_per_leg_pct": 23.1,
+   "hindsight_net_per_year_pct": 1198.0,
+   "rule_net_per_leg_pct": 0.717,
+   "rule_t": 0.43,
+   "rule_win_pct": 33.9,
+   "rule_per_year_pct": -0.1,
+   "rule_years_positive": "3/5"
+  },
+  "20%": {
+   "up_legs_per_year": 3.5,
+   "median_leg_pct": 39.15,
+   "median_hours": 836.1,
+   "hindsight_net_per_leg_pct": 48.63,
+   "hindsight_net_per_year_pct": 278.0,
+   "rule_net_per_leg_pct": -0.911,
+   "rule_t": -0.2,
+   "rule_win_pct": 35.3,
+   "rule_per_year_pct": -8.7,
+   "rule_years_positive": "2/5"
+  },
+  "30%": {
+   "up_legs_per_year": 1.2,
+   "median_leg_pct": 58.01,
+   "median_hours": 3086.6,
+   "hindsight_net_per_leg_pct": 114.52,
+   "hindsight_net_per_year_pct": 124.0,
+   "rule_net_per_leg_pct": 15.51,
+   "rule_t": 0.59,
+   "rule_win_pct": 33.3,
+   "rule_per_year_pct": 4.1,
+   "rule_years_positive": "2/4"
+  }
+ },
+ "hold_per_year_pct": 10.7
+}

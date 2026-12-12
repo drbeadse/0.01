@@ -1,0 +1,460 @@
+{
+ "R32": {
+  "2018-2021": {
+   "base": {
+    "final": 5753.5,
+    "dd": -54.5,
+    "days_above_line_pct": 79.3,
+    "btc_end": 0.062213,
+    "usd_end": 2876.7,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F1": {
+    "final": 2213.4,
+    "dd": -45.5,
+    "days_above_line_pct": 9.9,
+    "btc_end": 0.037054,
+    "usd_end": 500.0,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F2": {
+    "final": 2213.4,
+    "dd": -45.5,
+    "days_above_line_pct": 9.9,
+    "btc_end": 0.037054,
+    "usd_end": 500.0,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F2_q": {
+    "final": 2213.4,
+    "dd": -45.5,
+    "days_above_line_pct": 9.9,
+    "btc_end": 0.037054,
+    "usd_end": 500.0,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F2_3q": {
+    "final": 2213.4,
+    "dd": -45.5,
+    "days_above_line_pct": 9.9,
+    "btc_end": 0.037054,
+    "usd_end": 500.0,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   }
+  },
+  "2022+": {
+   "base": {
+    "final": 3028.5,
+    "dd": -31.9,
+    "days_above_line_pct": 98.1,
+    "btc_end": 0.01134,
+    "usd_end": 2271.4,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F1": {
+    "final": 1198.8,
+    "dd": -38.3,
+    "days_above_line_pct": 15.8,
+    "btc_end": 0.010467,
+    "usd_end": 500.0,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F2": {
+    "final": 1198.8,
+    "dd": -38.3,
+    "days_above_line_pct": 15.8,
+    "btc_end": 0.010467,
+    "usd_end": 500.0,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F2_q": {
+    "final": 1198.8,
+    "dd": -38.3,
+    "days_above_line_pct": 15.8,
+    "btc_end": 0.010467,
+    "usd_end": 500.0,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F2_3q": {
+    "final": 1198.8,
+    "dd": -38.3,
+    "days_above_line_pct": 15.8,
+    "btc_end": 0.010467,
+    "usd_end": 500.0,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   }
+  },
+  "R32_passed": {
+   "F1": false,
+   "F2": false
+  }
+ },
+ "R52c": {
+  "lows": {
+   "2023": 3,
+   "2024": 7,
+   "2025": 5
+  },
+  "zone_share_pct": 6.36,
+  "rows": {
+   "funding_z|0": {
+    "lifts": {
+     "2023": 2.67,
+     "2024": 1.57,
+     "2025": 0.76
+    },
+    "signature": false,
+    "min": 0.76
+   },
+   "funding_z|1": {
+    "lifts": {
+     "2023": 1.0,
+     "2024": 0.87,
+     "2025": 1.28
+    },
+    "signature": false,
+    "min": 0.87
+   },
+   "funding_z|2": {
+    "lifts": {
+     "2023": 0.0,
+     "2024": 1.86,
+     "2025": 2.34
+    },
+    "signature": false,
+    "min": 0.0
+   },
+   "funding_z|3": {
+    "lifts": {
+     "2023": 1.0,
+     "2024": 0.0,
+     "2025": 1.4
+    },
+    "signature": false,
+    "min": 0.0
+   },
+   "funding_z|4": {
+    "lifts": {
+     "2023": 0.33,
+     "2024": 0.0,
+     "2025": 0.29
+    },
+    "signature": false,
+    "min": 0.0
+   },
+   "oi1_z|0": {
+    "lifts": {
+     "2023": 1.33,
+     "2024": 1.59,
+     "2025": 0.86
+    },
+    "signature": false,
+    "min": 0.86
+   },
+   "oi1_z|1": {
+    "lifts": {
+     "2023": 1.35,
+     "2024": 1.16,
+     "2025": 1.71
+    },
+    "signature": false,
+    "min": 1.16
+   },
+   "oi1_z|2": {
+    "lifts": {
+     "2023": 0.99,
+     "2024": 1.35,
+     "2025": 0.46
+    },
+    "signature": false,
+    "min": 0.46
+   },
+   "oi1_z|3": {
+    "lifts": {
+     "2023": 1.01,
+     "2024": 0.5,
+     "2025": 1.63
+    },
+    "signature": false,
+    "min": 0.5
+   },
+   "oi1_z|4": {
+    "lifts": {
+     "2023": 0.33,
+     "2024": 0.38,
+     "2025": 0.36
+    },
+    "signature": false,
+    "min": 0.33
+   },
+   "oi7_z|0": {
+    "lifts": {
+     "2023": 2.31,
+     "2024": 2.62,
+     "2025": 1.87
+    },
+    "signature": true,
+    "min": 1.87,
+    "fwd10_pct": 1.52,
+    "fwd10_all_pct": 0.74
+   },
+   "oi7_z|1": {
+    "lifts": {
+     "2023": 0.67,
+     "2024": 1.6,
+     "2025": 1.64
+    },
+    "signature": false,
+    "min": 0.67
+   },
+   "oi7_z|2": {
+    "lifts": {
+     "2023": 0.67,
+     "2024": 1.2,
+     "2025": 0.78
+    },
+    "signature": false,
+    "min": 0.67
+   },
+   "oi7_z|3": {
+    "lifts": {
+     "2023": 1.34,
+     "2024": 0.0,
+     "2025": 0.0
+    },
+    "signature": false,
+    "min": 0.0
+   },
+   "oi7_z|4": {
+    "lifts": {
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.21
+    },
+    "signature": false,
+    "min": 0.0
+   },
+   "liq_long_z|0": {
+    "lifts": {
+     "2023": 1.0,
+     "2024": 1.01,
+     "2025": 0.0
+    },
+    "signature": false,
+    "min": 0.0
+   },
+   "liq_long_z|1": {
+    "lifts": {
+     "2023": 1.0,
+     "2024": 0.35,
+     "2025": 0.51
+    },
+    "signature": false,
+    "min": 0.35
+   },
+   "liq_long_z|2": {
+    "lifts": {
+     "2023": 0.67,
+     "2024": 0.17,
+     "2025": 0.79
+    },
+    "signature": false,
+    "min": 0.17
+   },
+   "liq_long_z|3": {
+    "lifts": {
+     "2023": 1.33,
+     "2024": 1.03,
+     "2025": 1.71
+    },
+    "signature": false,
+    "min": 1.03
+   },
+   "liq_long_z|4": {
+    "lifts": {
+     "2023": 1.0,
+     "2024": 2.44,
+     "2025": 2.31
+    },
+    "signature": false,
+    "min": 1.0
+   }
+  },
+  "passed": [
+   "oi7_z|0"
+  ],
+  "best": [
+   [
+    "oi7_z|0",
+    1.87
+   ],
+   [
+    "oi1_z|1",
+    1.16
+   ],
+   [
+    "liq_long_z|3",
+    1.03
+   ],
+   [
+    "liq_long_z|4",
+    1.0
+   ],
+   [
+    "funding_z|1",
+    0.87
+   ]
+  ],
+  "data_from": {
+   "funding": "2020-01-01",
+   "oi": "2022-12-03",
+   "liq": "2022-12-03"
+  }
+ },
+ "R32b": {
+  "2018-2021": {
+   "base": {
+    "final": 5753.5,
+    "dd": -54.5,
+    "days_above_line_pct": 79.3,
+    "btc_end": 0.062213,
+    "usd_end": 2876.7,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F1b_70": {
+    "final": 3505.9,
+    "dd": -48.7,
+    "days_above_line_pct": 79.7,
+    "btc_end": 0.037909,
+    "usd_end": 1752.9,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F2b_70": {
+    "final": 2295.1,
+    "dd": -46.6,
+    "days_above_line_pct": 44.6,
+    "btc_end": 0.039316,
+    "usd_end": 477.0,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F1b_80": {
+    "final": 2975.4,
+    "dd": -48.1,
+    "days_above_line_pct": 76.2,
+    "btc_end": 0.032173,
+    "usd_end": 1487.7,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F2b_80": {
+    "final": 2270.3,
+    "dd": -46.1,
+    "days_above_line_pct": 48.7,
+    "btc_end": 0.038606,
+    "usd_end": 485.1,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F1b_90": {
+    "final": 2524.0,
+    "dd": -46.8,
+    "days_above_line_pct": 75.4,
+    "btc_end": 0.033348,
+    "usd_end": 981.9,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   },
+   "F2b_90": {
+    "final": 2237.7,
+    "dd": -45.8,
+    "days_above_line_pct": 35.4,
+    "btc_end": 0.037753,
+    "usd_end": 491.9,
+    "btc_start": 0.037054,
+    "basket_line": 2213.4
+   }
+  },
+  "2022+": {
+   "base": {
+    "final": 3028.5,
+    "dd": -31.9,
+    "days_above_line_pct": 98.1,
+    "btc_end": 0.01134,
+    "usd_end": 2271.4,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F1b_70": {
+    "final": 1814.5,
+    "dd": -29.1,
+    "days_above_line_pct": 97.9,
+    "btc_end": 0.007327,
+    "usd_end": 1325.3,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F2b_70": {
+    "final": 1226.2,
+    "dd": -39.0,
+    "days_above_line_pct": 99.2,
+    "btc_end": 0.010991,
+    "usd_end": 492.4,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F1b_80": {
+    "final": 1633.3,
+    "dd": -30.9,
+    "days_above_line_pct": 97.8,
+    "btc_end": 0.008374,
+    "usd_end": 1074.2,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F2b_80": {
+    "final": 1216.8,
+    "dd": -38.8,
+    "days_above_line_pct": 99.1,
+    "btc_end": 0.010813,
+    "usd_end": 494.8,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F1b_90": {
+    "final": 1404.5,
+    "dd": -33.7,
+    "days_above_line_pct": 97.6,
+    "btc_end": 0.00942,
+    "usd_end": 775.6,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   },
+   "F2b_90": {
+    "final": 1207.3,
+    "dd": -38.6,
+    "days_above_line_pct": 98.6,
+    "btc_end": 0.010636,
+    "usd_end": 497.2,
+    "btc_start": 0.010467,
+    "basket_line": 1198.8
+   }
+  },
+  "R32b_passed": {
+   "F1b_80": false,
+   "F2b_80": false
+  }
+ }
+}

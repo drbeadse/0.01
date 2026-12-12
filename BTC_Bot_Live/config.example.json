@@ -1,0 +1,819 @@
+{
+ "port": 8765,
+ "telegram_token": "",
+ "telegram_chat_id": "",
+ "telegram_report_hour": 6,
+ "exchange": "cex",
+ "monthly_deposit": 0,
+ "live": {
+  "limit_only": false,
+  "auto_halt": "warn",
+  "max_orders_per_day": 30,
+  "chase_minutes": 15,
+  "chase_max_hours": 4,
+  "divergence_alert_pct": 3,
+  "price_check_pct": 2,
+  "shadow_usd": 100,
+  "sleeves": {
+   "core": true,
+   "bid": true,
+   "swing": true
+  },
+  "short": {
+   "broker_rollover_day_pct": 0.06,
+   "margin_rollover_day_pct": 0.12
+  },
+  "risk_dial": 1.0,
+  "max_equity_usd": 0,
+  "max_order_usd": 0,
+  "reprice_minutes": 15,
+  "event_guard": {
+   "on": false,
+   "before_min": 30,
+   "after_min": 30
+  },
+  "use_post_only": true,
+  "use_exchange_stop": true,
+  "lab_trial_share": 0.1,
+  "exec_split": false,
+  "alt_fees": [],
+  "safety": {
+   "cancel_verify": true,
+   "lost_watch": true,
+   "plan_max_age_s": 900,
+   "px_max_age_s": 120,
+   "resume_needs_kind": true,
+   "swing_needs_confirm": true,
+   "swing_max_share": 0.1,
+   "lab_share_cap": 0.2,
+   "lab_needs_confirm": true,
+   "keep_pending_on_pause": true,
+   "tp_residual": true,
+   "keep_external": true,
+   "mode_halt_pending": true,
+   "lost_cancel_backoff": true,
+   "halt_flag_by_kind": true,
+   "bid_window_pause_retry": true,
+   "hv_partial_reconcile": true,
+   "hv_merge_small": true,
+   "hv_budget_fix": true,
+   "liq_harvest": true,
+   "hv_autofix_confirm": true,
+   "hv_cash_cap": true,
+   "flow_known_fills": true,
+   "fresh_start_flows": true,
+   "late_fee": true,
+   "hv_partial_closed": true,
+   "flows_in_guards": true,
+   "swing_real": false,
+   "lookup_window": true,
+   "fee_pair_known": true,
+   "unique_cid": true,
+   "dq_pause": true,
+   "risk_gate": true,
+   "alloc_gate": true,
+   "state_exec": true,
+   "dq_clock_entry_only": true,
+   "exit_keep_stops": true,
+   "exit_keep_tp": true,
+   "exit_hold_s": 120,
+   "halt_cancel_max_gap_s": 30,
+   "cancel_notsent_nofail": true,
+   "dd_flow_adjusted": true,
+   "test_sell_fallback": true,
+   "twin_guard": true,
+   "twin_slack_s": 120,
+   "div_rebase": true,
+   "fills_monotonic": true,
+   "sync_gate": true,
+   "sync_isolate": true,
+   "core_retry": true,
+   "under_target_alert": true,
+   "hv_test_alert": true,
+   "own_capital": true,
+   "no_min_flip": true,
+   "hv_reject_backoff": true,
+   "core_resize_on_budget": true,
+   "manage_manual": true,
+   "scen_shadow": true,
+   "gate_codes": true,
+   "lessons_gate": true,
+   "stamp_orders": true,
+   "meas_paper": true,
+   "hv_n_sticky": true,
+   "hv_cap_keep": true,
+   "fee_measured": true,
+   "fee_min_fills": 2,
+   "post_only_rest": true,
+   "churn_alert": true,
+   "cancel_log": true,
+   "alloc_warn": true
+  },
+  "rules": {
+   "bid_no_buy_core0": false,
+   "bid_cap_share": 0,
+   "surprise_bid_scale": 1.0
+  }
+ },
+ "record": true,
+ "record_budget_gb": 20,
+ "record_binance": true,
+ "record_cex": true,
+ "record_liq": true,
+ "verify_on_start": true,
+ "lab_on": true,
+ "lab": {
+  "borrow_day": 0.0012
+ },
+ "paper_fee": "account",
+ "snapshot_budget_mb": 1500,
+ "cex_safety": {
+  "resync_on_401": true,
+  "restamp_retry": true,
+  "ok_error_definite": true,
+  "budget_not_sent": true,
+  "page_orders": true
+ },
+ "margin_safety": {
+  "strict_parse": true,
+  "gone_reads": 3,
+  "open_confirm": true,
+  "open_timeout_s": 600,
+  "close_wait_read": true,
+  "leave_retry": true,
+  "halted_reconcile": true,
+  "fresh_checks": true,
+  "plan_max_age_s": 900,
+  "px_max_age_s": 120,
+  "dq_pause": true,
+  "risk_gate": true,
+  "caps_on_fresh_px": true,
+  "plan_wait": true,
+  "read_fail_close_s": 600,
+  "read_fail_close_n": 3
+ },
+ "data": {
+  "funding_pin_complete": true,
+  "funding_unknown_closes_gate": true,
+  "gap_backfill": true,
+  "gap_backfill_days": 45,
+  "gap_backfill_max_calls": 300,
+  "ws_minute_merge": true,
+  "clock_check": true,
+  "clock_pause_s": 30,
+  "clock_correct_bar": true,
+  "dq_candles_max_s": 900,
+  "onchain_live": true,
+  "onchain_check_days": 0
+ },
+ "rules": {
+  "no_value_floor_without_mvrv": false,
+  "bid_choice_mean3q": false
+ },
+ "engine_safety": {
+  "rt_lock": true,
+  "halt_parallel": true,
+  "margin_px_live": true,
+  "f_fresh": true,
+  "pre_money_label": true,
+  "fail_counts_end": true,
+  "decision_log": true,
+  "money_path_alert_s": 60,
+  "fsync_writes": true,
+  "tg_queue_max": 200,
+  "tg_retry": true,
+  "ws_coalesce": true,
+  "ws_down_alert_s": 60,
+  "cancel_on_exit": true,
+  "exit_cancel_wait_s": 30,
+  "merge_fast": true,
+  "replace_retry": true,
+  "onchain_default_migrate": true,
+  "onchain_expected_change": true,
+  "dvol_bands": true,
+  "reconcile_same_onchain": true,
+  "days_close_fix": true,
+  "margin_window_day_lock": true,
+  "d_newday_bar": true,
+  "tls_os_check": true,
+  "liveness_watch": true,
+  "one_instance": true,
+  "onchain_wait_start": true,
+  "onchain_mode_alert": true,
+  "merge_view": true,
+  "bar_cache": true,
+  "pace": true,
+  "arena": true,
+  "multi": true,
+  "replay": true,
+  "super": true,
+  "margin_paper_auto": true,
+  "exec_auto": true,
+  "margin_find": true,
+  "consensus": true,
+  "autoresearch": true,
+  "combined_after_learner": true,
+  "seed_v7_family": true,
+  "attrib": true
+ },
+ "research_safety": {
+  "loop": {
+   "respect_user": true,
+   "total_cap": true,
+   "limits": true,
+   "promote_phrase": true,
+   "mtm_pause": true,
+   "rules_v7": true,
+   "seed_history": true,
+   "ladder": true,
+   "factory_families": true,
+   "registry_check": true
+  },
+  "registry": {
+   "recheck": true,
+   "caveats": true
+  },
+  "lab": {
+   "dsr_normal": true,
+   "sr_var_trials": true,
+   "no_exec_promote": true,
+   "n_eff": true
+  },
+  "harness": {
+   "leak_k1": true,
+   "canary": true,
+   "gates": true
+  },
+  "factory": {
+   "gates": true,
+   "decay": true,
+   "structured_ideas": true,
+   "decay_stops_experiment": false
+  },
+  "learning": {
+   "vs_promise": true
+  },
+  "missed": {
+   "real_reasons": true,
+   "shadow_fills": true,
+   "whynot_swing": true
+  },
+  "forecasts": {
+   "at_horizon": true,
+   "tercile": true,
+   "rolling": true,
+   "nested": true,
+   "at": true,
+   "conditional": true,
+   "metrics": true
+  },
+  "learner": {
+   "onchain_cut": true
+  }
+ },
+ "risk": {
+  "on": true,
+  "max_btc_exposure_pct": 100.0,
+  "max_btc_usd": 0.0,
+  "max_account_share_pct": 100.0,
+  "dd_block": false,
+  "dd_warn_pct": 25.0,
+  "dd_block_pct": 35.0,
+  "dd_release_pct": 30.0,
+  "max_step_move": 0.2,
+  "dq_block": true,
+  "degraded_size_factor": 1.0,
+  "plan_max_age_s": 900
+ },
+ "allocator": {
+  "on": true,
+  "enforce": false,
+  "caps": {
+   "core": 1.0,
+   "experiment": 1.0,
+   "harvest": 1.0,
+   "lab": 1.0,
+   "swing": 1.0,
+   "bid": 1.0
+  },
+  "order": [
+   "core",
+   "experiment",
+   "harvest",
+   "lab",
+   "swing",
+   "bid"
+  ],
+  "corr_min_days": 30
+ },
+ "state": {
+  "on": true,
+  "enforce": false,
+  "price_age_s": 120,
+  "dislocation_pct": 1.0,
+  "crash_pit": 0.01,
+  "crash_pct": 6.0,
+  "turbulent_pct": 80.0,
+  "calm_pct": 20.0,
+  "extreme_pit": 0.025,
+  "hold_min": 60,
+  "exec": {
+   "calm": {
+    "slice": 1.0,
+    "reprice_minutes": null,
+    "max_cash_share": 1.0
+   },
+   "normal": {
+    "slice": 1.0,
+    "reprice_minutes": null,
+    "max_cash_share": 1.0
+   },
+   "turbulent": {
+    "slice": 0.5,
+    "reprice_minutes": 10,
+    "max_cash_share": 1.0
+   },
+   "crash": {
+    "slice": 0.25,
+    "reprice_minutes": 5,
+    "max_cash_share": 0.5
+   },
+   "dislocated": {
+    "slice": 0.25,
+    "reprice_minutes": 5,
+    "max_cash_share": 0.5
+   },
+   "data_degraded": {
+    "slice": 0.5,
+    "reprice_minutes": null,
+    "max_cash_share": 0.0
+   }
+  }
+ },
+ "surprise": {
+  "on": true,
+  "alert": true,
+  "alert_pit": 0.01,
+  "extreme_pit": 0.05,
+  "cooldown_h": 6.0,
+  "keep_days": 30
+ },
+ "analog": {
+  "on": true,
+  "start_delay_s": 900
+ },
+ "_doc_9.9.3": {
+  "_": "הסבר לכל מתג שנוסף ב-9.9.3 (רק הסבר: הבוט לא קורא את החלק הזה). מתג בטיחות ותיקון דלוק כברירת מחדל, וכיבוי שלו מחזיר את ההתנהגות של 9.9.2. מתג שמשנה כלל מסחר (מה, מתי וכמה לקנות או למכור) כבוי כברירת מחדל. ששת הכללים שנבדקו ברישום מראש (PREREG_rules_v993.md) נכשלו כולם, ולכן כולם כבויים; התוצאות ב-CHANGELOG וב-KNOWN_LIMITS.",
+  "live.safety.mode_halt_pending": "החלפת מצב שנדחתה כי ביטול לא אושר עוצרת מסחר מיד, ומסתיימת לבד כשהבורסה מאשרת",
+  "live.safety.lost_cancel_backoff": "פקודה \"אבודה\" מקבלת ביטול לכל היותר פעם בדקה ואחר כך בתדירות יורדת (1, 2, 4 ... 60 דקות)",
+  "live.safety.halt_flag_by_kind": "דגל העצירה המוקדם מתנקה רק בעצירה מאותו סוג (עצירת \"ציפייה\" לא מוחקת עצירה שלחצת)",
+  "live.safety.bid_window_pause_retry": "חלון קניית טווח שנפתח בזמן השהיה קצרה נוסה שוב כשההשהיה נגמרת",
+  "live.safety.hv_partial_reconcile": "פקודת קציר שהתמלאה בחלקה נספרת בבדיקת היתרה, ולכן לא עוצרת את החשבון",
+  "live.safety.hv_merge_small": "מנת קציר מתחת למינימום של הבורסה עוברת לליבה",
+  "live.safety.hv_budget_fix": "הגדלת תקציב הקציר סופרת את המזומן שלא נוצל פעם אחת; הקטנה לא יורדת ממה שמונח בספר",
+  "live.safety.liq_harvest": "מכירת החירום סוגרת גם את מנות הקציר ומכבה את הקציר",
+  "live.safety.hv_autofix_confirm": "תיקון ספרי הליבה של 8.2.1 דורש אותה אי-התאמה בשתי קריאות יתרה",
+  "live.safety.hv_cash_cap": "המזומן של הקציר לא גדול מהדולרים בבורסה; קנייה שנדחתה ממתינה 10 דקות",
+  "live.safety.flow_known_fills": "זיהוי הפקדה/משיכה מוריד את המילויים של הבוט במחיר המילוי, ודורש שתי קריאות יתרה",
+  "live.safety.fresh_start_flows": "התחלה חדשה בכסף אמיתי מתחילה בלי הפקדות ומשיכות קודמות",
+  "live.safety.late_fee": "עמלה שהבורסה מדווחת אחרי המילוי נרשמת בכל זאת",
+  "live.safety.hv_partial_closed": "מנת קציר שנמכרה בחלקים שומרת כל חלק ברשומה הסגורה",
+  "live.safety.flows_in_guards": "רצפת הציפייה ובדיקת הסטייה מהתאום מודדות תשואה בלי הפקדות ומשיכות",
+  "live.safety.swing_real": "כלל מסחר, כבוי: התנודה הקצרה סוחרת בכסף אמיתי רק עם true וגם המשפט שלה; אחרת על נייר",
+  "live.safety.lookup_window": "חיפוש פקודה בארכיון מזמן היצירה שלה בבורסה, או 7 ימים לפני שנראתה (פקודה שאומצה)",
+  "live.safety.fee_pair_known": "עם שיעור עמלה אחד בלבד מהבורסה, מילוי לא מסומן maker או taker",
+  "live.safety.unique_cid": "מזהה פקודה חדש נבחר מחדש אם הוא כבר קיים (ב-9.9.2 שתי פקודות באותה אלפית שנייה קיבלו לפעמים אותו מזהה)",
+  "live.safety.dq_pause": "אין כניסה חדשה כשאיכות הנתונים של הנר חסומה (plan[\"dq\"])",
+  "live.safety.risk_gate": "רשות הסיכון (plan[\"risk\"]) יכולה לחסום כניסה או להקטין קנייה; אף פעם לא להגדיל ולא למכור",
+  "live.safety.alloc_gate": "תקרות השרוולים של המקצה, רק כשהמנוע מסמן אותן כאכיפה (allocator.enforce)",
+  "live.safety.state_exec": "הגדרות הביצוע של מצב השוק, רק כשהמנוע מסמן אכיפה (state.enforce)",
+  "live.safety.dq_clock_entry_only": "תוכנית שנחסמה רק בגלל שעון המחשב חוסמת כניסות חדשות בלבד; מכירות, יעדים ויציאות ממשיכים (נרות ישנים עדיין משהים הכול)",
+  "live.safety.exit_keep_stops": "ביציאה מסודרת (Ctrl+C, שדרוג, שחזור) פקודות הסטופ של הבוט נשארות בבורסה ומגינות גם כשהבוט כבוי",
+  "live.safety.exit_keep_tp": "ביציאה מסודרת גם פקודות המכירה ביעד של הקציר, התנודה הקצרה וקניית הטווח נשארות בבורסה",
+  "live.safety.exit_hold_s": "מרגע הביטולים של היציאה המסודרת אין פקודה חדשה (חוץ ממכירת חירום) כך וכך שניות, עד שהתהליך נגמר",
+  "live.safety.halt_cancel_max_gap_s": "בעצירה חוסמת, ביטול שנכשל בלי תשובה מהבורסה (תקלה) ננסה שוב לפחות כל כך וכך שניות",
+  "live.safety.cancel_notsent_nofail": "ביטול שלא נשלח בגלל תקציב הקריאות אינו נספר ככישלון",
+  "live.rules.bid_no_buy_core0": "כלל A1, כבוי (נכשל): אין קניית טווח חדשה ביום שבו יעד הליבה המאושר 0%",
+  "live.rules.bid_cap_share": "כלל A2, כבוי (נכשל, 0 = כבוי): קניית הטווח עד חלק זה משווי החשבון (במבחן: 0.5)",
+  "live.rules.surprise_bid_scale": "כלל D1, כבוי (נכשל, 1 = כבוי): 24 שעות אחרי הפתעה כלפי מטה, קניית טווח חדשה בגודל זה (במבחן: 0.5)",
+  "cex_safety.resync_on_401": "401 מודד שוב את הפרש השעון ומנסה פעם אחת; השגיאה אומרת אם זה שעון או חתימה",
+  "cex_safety.restamp_retry": "ניסיון חוזר (אחרי 401 או 429) נושא זמן טרי בגוף הבקשה",
+  "cex_safety.ok_error_definite": "תשובת 200 עם ok=error וסירוב ברור נחשבת סופית (לא \"לא ידוע\")",
+  "cex_safety.budget_not_sent": "כשתקציב הקצב המקומי נגמר לפני השליחה, הפקודה \"לא נשלחה\" ולא נרשמת",
+  "cex_safety.page_orders": "get_my_orders קורא עמוד אחר עמוד (עד 10 עמודים)",
+  "margin_safety.strict_parse": "תשובת getPositions בצורה לא מוכרת היא קריאה שנכשלה, לא \"אין פוזיציות\"",
+  "margin_safety.gone_reads": "שורט רשום נמחק רק אחרי כך וכך קריאות טריות ברצף שלא מראות אותו",
+  "margin_safety.open_confirm": "אין פתיחה שנייה עד שקריאות אחרי הזמן הזה מראות שאין פוזיציה",
+  "margin_safety.open_timeout_s": "כמה שניות מחכים לאישור פתיחה לפני שקריאות שלא מראות פוזיציה נחשבות",
+  "margin_safety.close_wait_read": "סגירה שנכשלה או אבדה נשלחת שוב רק אם קריאה טרייה עדיין מראה את השורט",
+  "margin_safety.leave_retry": "יציאה מכסף אמיתי כשהסגירה נכשלת מסומנת כממתינה, והסגירה ננסית בכל צעד",
+  "margin_safety.halted_reconcile": "בוט עצור ממשיך להשוות לבורסה (שורט שנסגר באתר מוציא אותו מכסף אמיתי)",
+  "margin_safety.fresh_checks": "גיל התוכנית וגיל המחיר חלים גם על המרג'ין; תקרות הפסד נשפטות רק על מחיר טרי",
+  "margin_safety.plan_max_age_s": "אין פתיחה כשהתוכנית ישנה מזה (שניות)",
+  "margin_safety.px_max_age_s": "אין פתיחה כשמחיר Bitstamp ישן מזה (שניות)",
+  "margin_safety.dq_pause": "אין פתיחה כשאיכות הנתונים חסומה",
+  "margin_safety.risk_gate": "רשות הסיכון יכולה לחסום פתיחת שורט",
+  "margin_safety.caps_on_fresh_px": "תקרות ההפסד נבדקות על מחיר חי טרי גם כשהתוכנית ישנה או שאיכות הנתונים חסומה (אלה חוסמים רק פתיחת שורט חדש)",
+  "margin_safety.plan_wait": "אחרי הפעלה מחדש לא מחליטים דבר מתוך התוכנית (וגם לא סוגרים בגלל נעילת כלל המעבדה) עד שמגיעה תוכנית",
+  "margin_safety.read_fail_close_s": "קריאת getPositions שנכשלה סוגרת את השורט רק אחרי שהקריאות נכשלות כך וכך שניות ברצף (0 = מיד, כמו ב-9.9.2)",
+  "margin_safety.read_fail_close_n": "... ורק אחרי לפחות כך וכך קריאות כושלות ברצף",
+  "data.funding_pin_complete": "יום מימון חסר או חלקי לא ידוע (לא 0) ולא ננעל עד שהוא שלם",
+  "data.funding_unknown_closes_gate": "מימון של אתמול לא ידוע: קניית הטווח של התאום סגורה היום",
+  "data.gap_backfill": "בהפעלה, חורים בדקות מתמלאים מ-REST",
+  "data.gap_backfill_days": "כמה ימים אחורה ממלאים חורים",
+  "data.gap_backfill_max_calls": "לכל היותר כך וכך קריאות REST למילוי",
+  "data.ws_minute_merge": "עסקה מאוחרת של דקה קודמת מעדכנת את הנר של אותה דקה (לא פותחת אותו מחדש)",
+  "data.clock_check": "בדיקת שעון המחשב מול כותרת Date של השרת",
+  "data.clock_pause_s": "שעון שסוטה יותר מזה (שניות) חוסם את התוכנית, והחשבונות לא שולחים פקודות חדשות",
+  "data.clock_correct_bar": "שעון הנר הולך לפי שעון השרת (שעון שמקדים לא מחליט על דקה שלא נגמרה)",
+  "data.dq_candles_max_s": "נר אחרון ישן מזה (שניות) חוסם את התוכנית",
+  "data.onchain_live": "9.9.5: מופעל. אחרי סוף הקובץ הקפוא (2026-05-23) הליבה קוראת את נתוני ה-on-chain החיים מ-Coin Metrics (cm_live.csv), רק כשמבחן ההתאמה עבר (99% מהימים ומעלה; על הנתונים שלך: 100% מ-5,257 ימים). false = הקובץ הקפוא בלבד, ואחרי סופו מצב מופחת",
+  "data.onchain_check_days": "כמה ימים בודקים את ההתאמה של cm_live (0 = כל החפיפה)",
+  "rules.no_value_floor_without_mvrv": "כלל NF, כבוי (נכשל): כש-MVRV חסר, אין רצפה ותקרה מ-value_percentile",
+  "rules.bid_choice_mean3q": "כלל B2, כבוי (נכשל): בחירת הגדרת קניית הטווח לפי ממוצע הציון ב-3 תחילות רבעון, בתאום לכסף האמיתי",
+  "engine_safety.rt_lock": "לכל זוג עמלות רשומה משלו לתאום, תחת נעילה (Q12)",
+  "engine_safety.halt_parallel": "עצירה כללית: דגל העצירה של כל החשבונות נדלק קודם, ואז כל חשבון נעצר בתהליכון משלו (לא אחד אחרי השני)",
+  "engine_safety.margin_px_live": "המנוע מעביר לבוט המרג'ין את מחיר Bitstamp החי",
+  "engine_safety.f_fresh": "V5-V7 והעבודות שאחרי הנר קוראים את התחזית של הנר הזה גם כש-V4 נכשל",
+  "engine_safety.pre_money_label": "נר שנכשל לפני מסלול הכסף שומר את התווית שלו בדף",
+  "engine_safety.fail_counts_end": "מונה הנרות שנכשלו ברצף מתאפס רק אחרי שכל הנר רץ",
+  "engine_safety.decision_log": "רישום ההחלטות (state/decisions) עם שרשרת גיבוב",
+  "engine_safety.money_path_alert_s": "התראה כשמסלול הכסף לוקח יותר מזה (שניות)",
+  "engine_safety.fsync_writes": "כתיבת קבצי מצב עם fsync (לא נקטעים בכיבוי)",
+  "engine_safety.tg_queue_max": "אורך מרבי של תור הודעות הטלגרם",
+  "engine_safety.tg_retry": "הודעת טלגרם שנכשלה נשלחת שוב",
+  "engine_safety.ws_coalesce": "הודעת טלגרם אחת לכל ניתוק של המחיר החי (לא אחת לכל ניסיון חיבור)",
+  "engine_safety.ws_down_alert_s": "ההודעה על הניתוק נשלחת אחרי כך וכך שניות של ניתוק",
+  "engine_safety.cancel_on_exit": "ביציאה מסודרת (שדרוג, כיבוי) הפקודות של הבוט מבוטלות ומאומתות",
+  "engine_safety.exit_cancel_wait_s": "כמה שניות מחכים לאישור הביטולים ביציאה",
+  "research_safety.loop.respect_user": "המעגל לא מדליק ולא מציע מסלול שכיבית או השהית",
+  "research_safety.loop.total_cap": "total_usd חל על כל החשבונות יחד",
+  "research_safety.loop.limits": "max_day_loss_usd ו-max_dd_pct נאכפים על שרוולי הקציר האמיתיים",
+  "research_safety.loop.promote_phrase": "קידום לכסף אמיתי הוא הצעה בלבד; כסף זז רק עם המשפט שוב",
+  "research_safety.loop.mtm_pause": "\"הוכח לא רווחי\" סופר מנות פתוחות במחיר הנוכחי",
+  "research_safety.loop.rules_v7": "כלל המועמד משווה מול V7 ודורש t>=2 על 56 יום לפחות",
+  "research_safety.loop.registry_check": "R3 מחושב מחדש במחיר הנוכחי לפני קידום",
+  "research_safety.registry.recheck": "recheck(\"R3\") מסמן מחדש את המנות הפתוחות במחיר הנוכחי",
+  "research_safety.registry.caveats": "הסתייגויות ל-R6b, R24b, R52b ו-R41 בדף ובסיכום ל-AI",
+  "research_safety.lab.dsr_normal": "DSR עם המכנה הנכון",
+  "research_safety.lab.sr_var_trials": "השונות של ה-Sharpe נמדדת על פני הניסיונות",
+  "research_safety.lab.no_exec_promote": "משפחת \"exec\" לא מקודמת",
+  "research_safety.lab.n_eff": "מספר הניסיונות האפקטיבי מוצג",
+  "research_safety.harness.leak_k1": "בדיקת ההצצה לעתיד משווה iloc[:k+1]",
+  "research_safety.harness.canary": "אורקל \"קנרית\" חייב להיכשל קודם",
+  "research_safety.harness.gates": "הצוות האדום, הרגישות והמקור השני מחליטים ב-gate()",
+  "research_safety.factory.gates": "אותם שערים מחליטים ב-promote() של המפעל",
+  "research_safety.factory.decay": "CUSUM יומי מול מה שהמבחן הבטיח; התראה מורידה שלב",
+  "research_safety.factory.structured_ideas": "רעיונות ממנוע הטעויות עם תבנית ופרמטרים",
+  "research_safety.factory.decay_stops_experiment": "כלל מסחר, כבוי: התראת שחיקה עוצרת גם את הכסף של ניסוי חי",
+  "research_safety.learning.vs_promise": "לולאת הלמידה משווה למה שהמבחן הבטיח (לא להחזקה)",
+  "research_safety.missed.real_reasons": "סיבות פספוס מהשערים של אותו רגע",
+  "research_safety.missed.shadow_fills": "מילויי צל נספרים",
+  "research_safety.missed.whynot_swing": "\"למה לא\" מראה את השערים האמיתיים של התנודה",
+  "research_safety.forecasts.at_horizon": "R53 נבדק באופק שלו",
+  "research_safety.forecasts.tercile": "טווח R53 לכל שליש תנודתיות (צל)",
+  "research_safety.forecasts.rolling": "כיול מתגלגל של R62",
+  "research_safety.forecasts.nested": "טווחים מקוננים בין אופקים",
+  "research_safety.forecasts.at": "השורות של R53 נבדקות מהדקה של המחיר שלהן, באותו אופק כמו הטווח",
+  "research_safety.forecasts.conditional": "לכל מודל: התקבצות ההחטאות (החטאה אחרי החטאה) ושגיאת תקן שמתחשבת בחפיפה",
+  "research_safety.forecasts.metrics": "PIT ו-CRPS ב-predlog",
+  "research_safety.learner.onchain_cut": "הלומד מוריד עמודות on-chain אחרי סוף הקובץ הקפוא",
+  "risk.on": "רשות הסיכון רצה בכל נר (מקטינה או חוסמת בלבד)",
+  "risk.max_btc_exposure_pct": "תקרת חשיפה כוללת לביטקוין באחוזים (100 = בלי תקרה בפועל)",
+  "risk.max_btc_usd": "תקרת חשיפה בדולרים (0 = כבוי)",
+  "risk.max_account_share_pct": "החלק המרבי של כל חשבון מההון",
+  "risk.dd_block": "תקציב הירידה (מותאם להפקדות ומשיכות) חוסם כניסות. כבוי: לא נבדק מראש, ובהיסטוריה נתקע במזומן מ-2018 (KNOWN_LIMITS)",
+  "risk.dd_warn_pct": "ירידה שמביאה אזהרה (%)",
+  "risk.dd_block_pct": "כשהמתג dd_block דלוק: ירידה שחוסמת כניסות חדשות (%)",
+  "risk.dd_release_pct": "כשהמתג dd_block דלוק: החסימה מוסרת מעל ירידה זו (%)",
+  "risk.max_step_move": "שינוי הון בנר אחד שהמחיר לא מסביר, גדול מחלק זה (למשל משיכה שלא זוהתה), לא נספר בירידה",
+  "risk.dq_block": "נתונים חסומים חוסמים כניסות",
+  "risk.degraded_size_factor": "גודל קנייה כשהנתונים מופחתים (1 = בלי שינוי)",
+  "risk.plan_max_age_s": "גיל תוכנית מרבי בבדיקה לפי בקשה (שניות)",
+  "allocator.on": "המקצה מחשב תקרות לשרוולים",
+  "allocator.enforce": "כלל מסחר, כבוי: התקרות נאכפות (אחרת צל בלבד)",
+  "allocator.caps": "תקרה לכל שרוול כחלק מהחשבון (1 = בלי תקרה)",
+  "allocator.order": "סדר העדיפות של השרוולים",
+  "allocator.corr_min_days": "ימים מינימליים לתיקון המתאם",
+  "state.on": "מצב השוק נרשם",
+  "state.enforce": "כלל ביצוע, כבוי: מצב השוק משנה גודל פרוסה, תדירות תמחור וחלק מהמזומן (היעדים לא משתנים)",
+  "state.price_age_s": "בלי עסקה חיה מ-Bitstamp יותר מזה (שניות): מצב \"נתונים פגומים\"",
+  "state.dislocation_pct": "פער מחירים בין בורסות שנחשב \"מנותק\" (%)",
+  "state.crash_pit": "אחוזון של תנועה שנחשבת קריסה",
+  "state.crash_pct": "ירידה שנחשבת קריסה (%)",
+  "state.turbulent_pct": "אחוזון תנודתיות של \"סוער\"",
+  "state.calm_pct": "אחוזון תנודתיות של \"רגוע\"",
+  "state.extreme_pit": "אחוזון של תנועה קיצונית",
+  "state.hold_min": "דקות מינימום במצב לפני החלפה",
+  "state.exec": "הגדרות הביצוע לכל מצב: slice (חלק מהפקודה), reprice_minutes, max_cash_share; חלות רק עם state.enforce",
+  "surprise.on": "מוניטור הציפייה מול המציאות (PIT של R53 ו-R62)",
+  "surprise.alert": "התראת טלגרם על הפתעה",
+  "surprise.alert_pit": "אחוזון שמביא התראה",
+  "surprise.extreme_pit": "אחוזון של \"קיצוני\" (D1 משתמש בהפתעת 4 שעות מתחת ל-5%)",
+  "surprise.cooldown_h": "שעות בין התראות",
+  "surprise.keep_days": "ימים ביומן",
+  "analog.on": "דף \"מצבים דומים\" (הקשר בלבד, לא עבר מבחן)",
+  "analog.start_delay_s": "שניות אחרי ההפעלה עד החישוב הראשון"
+ },
+ "_doc_9.9.4": {
+  "engine_safety.merge_fast": "איחוד היסטוריית הדקות עם הדקות החיות בהעתקה אחת במקום ארבע או חמש; אותה תוצאה בדיוק. כבוי = האיחוד של 9.9.3",
+  "engine_safety.replace_retry": "ב-Windows: כשתוכנה אחרת (אנטי-וירוס, Excel) תופסת קובץ לרגע, החלפת הקובץ מנסה שוב כמה פעמים במשך כ-2 שניות",
+  "live.safety.dd_flow_adjusted": "הירידה המרבית של החשבון בלי הפקדות ומשיכות (משיכה של רבע מהחשבון היא לא ירידה של 25%)",
+  "live.safety.test_sell_fallback": "בדיקת החיבור בלי דולרים פנויים: מכירת בדיקה בכפול המחיר (לא יכולה להתמלא) ומבוטלת מיד, במקום כישלון",
+  "jobs.full_size": "עבודות כבדות תמיד בגודל מלא: כשהזיכרון קצר הן ממתינות לרגע מתאים, לפי סדר חשיבות, או רצות מקובץ הדפדוף בעדיפות נמוכה; אף פעם לא בגודל מופחת. כבוי = 8.2 (גודל מופחת במקום המתנה)",
+  "jobs.wait_money_path": "עבודה כבדה לא מתחילה בזמן שנתיב הכסף של הנר רץ (עד 10 דקות), ומתחילה כשהוא מסתיים"
+ },
+ "_doc_9.9.5": {
+  "data.onchain_live": "מופעל כברירת מחדל. בהתקנה קיימת שבה הערך עדיין false (ברירת המחדל הישנה) הוא מועבר ל-true פעם אחת (state/migr_995.json). false שתקבע אחר כך נשאר",
+  "engine_safety.onchain_default_migrate": "ההעברה החד-פעמית של onchain_live ל-true. כבוי = config.json לא נוגע",
+  "engine_safety.onchain_expected_change": "כשמקור נתוני ה-on-chain משתנה בכוונה (הקובץ הקפוא מול הקפוא + חי, או ש-Coin Metrics תיקן או השלים ימים שהחלטות עבר קראו, כלומר עד יומיים לפני ההכנה הקודמת; היום החדש שמגיע כל יום אינו שינוי), הודעת מידע אחת במקום ההתראה 'החלטות קודמות השתנו'. בנר שבו חשבון משווה עם הנתונים החדשים, כל שינוי שלו נכנס להודעה. הציפייה נגמרת אחרי 6 שעות של ריצה (שינה של המחשב לא נספרת). כבוי = ההתראה של 9.9.4",
+  "live.safety.twin_guard": "עותק נוסף של הבוט על אותו חשבון (תיקייה ישנה שעוד רצה, הפעלה אוטומטית, מחשב אחר עם אותם מפתחות): הפקודות שלו לא מבוטלות, העותק הזה עוצר ומודיע. חידוש: סוגרים את העותק השני ומקלידים את המשפט (או מחליפים מצב). אז כל הפקודות שנשארו מהעותק הסגור מבוטלות כרגיל. החלפת מצב שנכשלה לא משנה דבר, והעצירה נשארת. כבוי = 9.9.4 (כל עותק ביטל את הפקודות של השני)",
+  "live.safety.twin_slack_s": "פקודה נחשבת של עותק אחר רק אם נשלחה יותר מכך שניות אחרי שהעותק הזה עלה (הפרשי שעון)",
+  "engine_safety.dvol_bands": "פס 80% לפי התנודתיות המשתמעת (DVOL) ל-7 ול-30 יום בדף הטווחים ובהקשר של המוח: השיטה שעברה את המבחן C11. לתצוגה בלבד",
+  "engine_safety.reconcile_same_onchain": "בדיקת ההתאמה מול הקובץ הרשמי (כל יומיים) מריצה את הקוד הקפוא על אותם נתוני on-chain שהליבה קראה (הקפוא ואחריו cm_live, כפי שההכנה האחרונה קראה), מול עותק של הספרים החיים מאותו רגע. כבוי = הקובץ הקפוא בלבד, ואז אחרי המעבר היא תמיד 'לא תואם'",
+  "engine_safety.days_close_fix": "יום נחשב שלם רק כשהדקות הגיעו לסופו, והסגירה של שני הימים האחרונים נלקחת מהדקות (בין חצות להכנה היומית הייתה סגירה של 00:05)",
+  "engine_safety.margin_window_day_lock": "חלון השורט של חשבון המרג'ין, ועצת השורט בחשבון הספוט, נקבעים בתוכנית הראשונה של כל יום החלטה ונשארים כך עד ההחלטה הבאה (גם אחרי הפעלה מחדש באותו יום), כמו יעד הליבה של הכסף האמיתי. כשחשבון הספוט הראשי כבוי, המרג'ין משתמש רק בנעילה שכבר נקבעה באותו יום. כך מעבר של מקור ה-on-chain באמצע היום לא פותח ולא סוגר שורט אמיתי באמצע היום. כבוי = כמו 9.9.4 (החלון זז מיד)",
+  "engine_safety.d_newday_bar": "בהכנה של יום חדש (גם הראשונה אחרי הפעלה מחדש), כשהשורות האחרונות של חשבון D הן בנר של 00:00, הן לא נכללות בבדיקה שלו באותו נר: שער הקצירה שלו חושב מהשורה החלקית של ההכנה הקודמת (סגירה של 00:05, וה-on-chain של יום קודם שעוד לא הגיע), וההכנה החדשה מחשבת אותה מחדש. כבוי = כמו 9.9.4",
+  "live.safety.div_rebase": "הפער מול התאום על נייר בלי הקפיצה של התאום כשמקור ה-on-chain השתנה בכוונה (החשבון האמיתי החזיק את היעד הקודם). הקפיצה נמדדת רק מול הפער של הצעד הקודם, כשגם הצעד וגם התוכנית שהוא נמדד מולה מלפני עד 15 דקות; אחרי הפסקה, או אחרי זמן בלי תוכנית חדשה מהמנוע, היא נשארת בפער שמוצג. התחלה חדשה של החשבון מתחילה בלי קיזוז. כבוי = 9.9.4"
+ },
+ "_doc_9.9.22": {
+  "engine_safety.super": "מנוע-העל ומה שמזין אותו (פעם ביום, בתהליך משלו): כרטיסי המחקרים, רשת החלונות והאופקים, ביקורת התחזיות, רישום 'מה היה ידוע אז', עלות פקודה מההקלטות, מצב השוק מול העבר שלו, חשבונות הזירה על כל המטבעות, והצעות מודל השפה. לא שולח פקודות ולא משנה כסף.",
+  "futures_test": "רשת הניסוי של בורסת החוזים (כסף מדומה, פקודות אמיתיות). כבוי. כדי להפעיל: מפתח שנוצר באתר רשת הניסוי בקובץ secrets/futures_test_keys.json ({\"key\": ..., \"secret\": ...}), ואז enabled: true. base רשאי להיות רק כתובת של רשת ניסוי; כתובת אחרת נדחית. account_usd: כמה מהיתרה המדומה לנהל (null = הכול). max_order_usd, max_gross_usd, max_orders: תקרות.",
+  "ideas": "בלי מתג: מודל השפה מציע חשבונות לזירה פעם בשבוע רק כשיש מפתח של Anthropic (secrets/anthropic_key.json). בלי מפתח הוא לא עושה כלום."
+ },
+ "_doc_9.9.21": {
+  "engine_safety.replay": "מכונת הזמן: הזירה והמסלולים מורצים על העבר יום אחרי יום, כל חלק רואה רק מה שהיה ידוע באותו יום. נייר בלבד, עם מצב משלה (state/replay_arena); לא נוגעת בזירה החיה.",
+  "replay": "start: מאיזה יום להריץ את הזירה. vault_days: כמה ימים אחרונים נעולים בכספת (לא מורצים עד שפותחים אותה, פעם אחת לכל גרסה). budget_s: כמה שניות בכל שעה מותר להרצת הזירה להתקדם.",
+  "replay_vault": "פתיחת הכספת: בדף למידה, עם המשפט 'פתח כספת'. כל פתיחה נרשמת לתמיד ומעלה את הרף."
+ },
+ "_doc_9.9.20": {
+  "engine_safety.multi": "מסלולי המטבעות על נייר: 15 מטבעות, ארבעה מסלולים (מגמה, דירוג, מימון, מהיר) ומקצה שמחלק ביניהם. פעם בשעה, בתהליך משלו. שום פקודה לא נשלחת ואין מפתח.",
+  "multi": "paper_usd: גודל חשבון הנייר (כל סכום). fee_perp, fee_spot, slip: העמלה וההחלקה לכל שינוי פוזיציה (ברירת מחדל 0.05%, 0.1%, 0.02%). min_order_usd: מינימום פקודה, לסימון פוזיציות קטנות מדי. symbols: רשימת מטבעות אחרת (null = 15 המטבעות שבקוד).",
+  "multi_data": "ההיסטוריה (נרות שעה ודמי מימון של החוזים הרציפים) יורדת לבד מ-data.binance.vision אל data/coins, כמה אלפי קבצים קטנים בריצה הראשונה. המסלולים מתחילים כשיש 3 מטבעות ו-400 ימים."
+ },
+ "_doc_9.9.19": {
+  "engine_safety.margin_paper_auto": "חשבון מרג'ין שנמצא בשלב קריאה עובר לבד לנייר (שום דבר אמיתי): השורט של V7 במחיר של CEX.IO, עם העמלה והריבית היומית. כבוי = נשאר בקריאה.",
+  "margin_auto_live": "בלי מתג משלו: המעבר מנייר לכסף אמיתי לבד קורה רק כשכל אלה נכונים: נתת אישור מראש (המשפט של המרג'ין, פעם אחת, בדף החשבון), כל המנעולים של חשבון המרג'ין פתוחים (כולל שמות הפעולות ופוזיציית הבדיקה), הרשומה על נייר טובה (14 ימים, 3 שורטים שנסגרו, לא מפסיד), המעטפת פעילה עם \"מרג'ין\" מסומן, והסולם ברמה 2. הכניסה בחצי מהגודל; גודל מלא אחרי 14 ימים בלי הפסד.",
+  "arena_data": "בלי מתג חדש (engine_safety.arena): הזירה קוראת 11 סדרות שאינן מחיר, מתוך מה שהבוט כבר אוסף ב-data/collect, כל אחת רק מהיום שאחרי התאריך שלה. סדרה שחסרה פשוט לא משתתפת.",
+  "arena_compose": "בלי מתג חדש: סוג החשבון שהזירה מרכיבה בעצמה (כניסה, מסנן לפי מצב השוק, יציאה, צד אחד או שניים). כ-15 אלף צירופים."
+ },
+ "_doc_9.9.18": {
+  "engine_safety.arena": "הזירה: 48 חשבונות נייר על נרות של שעה, משמונה סוגי חשיבה (מגמה, טווח, פריצה, שלושה מצבים, גודל לפי שקט, קנייה בנפילה, נגד קיצון, שעות השבוע), כל אחד רשאי להיות קנוי, בחוץ או בשורט. כל יום החלשים יוצאים, החזקים מקבלים ילדים וצירופים, וחדשים נכנסים. השופט: רק ימים שלא שימשו לבחירה, רף שעולה עם מספר החשבונות שנוסו, ו-14 ימים חיים. נייר בלבד. כבוי = 9.9.17.",
+  "live.safety.manage_manual": "ההחלטה שלך: ביטקוין בתת-החשבון שהבוט לא קנה (פקודה מהאתר, פקודה ישנה שהתמלאה) מנוהל על ידי הליבה כמו שלה: כשהיעד של V7 הוא 0% הוא נמכר עם השאר. הודעה נשלחת בכל פעם שזה קורה. כבוי = 9.9.17: הבוט לא נוגע במה שלא קנה.",
+  "diversity": "בלי מתג: מדד הגיוון. אילו חשבונות נייר הם העתקים זה של זה, כמה חשבונות עצמאיים יש באמת, ומה כל אחד מוסיף מעבר ל-V7.",
+  "margin_prepare": "בלי מתג חדש (engine_safety.margin_find): כשהמפתח הקיים עובד מול המרג'ין, נוצר חשבון מרג'ין בשלב קריאה בלבד. שורט בכסף אמיתי נשאר מאחורי המנעולים והמשפט של חשבון המרג'ין."
+ },
+ "_doc_9.9.17": {
+  "engine_safety.pace": "הבוט מודד כמה זמן נר לוקח במחשב הזה. כשנר לוקח יותר מ-90 שניות, חשבונות הביקורת על נייר (שלוש ריצות מלאות נוספות של V7) והמועמד V8 מחושבים כל 15 דקות; מעל 150 שניות, פעם בשעה. במחשב מהיר הכול רץ בכל נר. מסלול הכסף לא משתנה. כבוי = בכל נר.",
+  "engine_safety.exec_auto": "ההחלטה שלך: זמן ההמתנה של לימיט משתנה לבד כשמחקר הביצוע מוצא חלופה זולה במובהק (t של 2- ומטה, על אירועים שלא נראו), וחוזר כשהמילויים האמיתיים מאז עלו יותר. לא פועל במצב לימיט בלבד. כבוי = תמיד chase_max_hours.",
+  "engine_safety.margin_find": "פעם ביום, כשאין מפתח מרג'ין: המפתח הקיים של החשבון נבדק, בקריאה בלבד, מול ממשק המרג'ין. אם הוא עובד, הוא נשמר גם כמפתח המרג'ין. שום פוזיציה לא נפתחת. הבוט לא יכול ליצור מפתח: CEX.IO יוצרת מפתחות רק באתר שלה.",
+  "v7lab": "בלי מתג: ארבעה שדרוגים של יעד הליבה של V7 נבדקים במבחן שנכתב מראש, פעם ב-90 יום, במחקר שרץ לבד. התוצאה בדף \"למידה\".",
+  "tradeplan": "בלי מתג: תוכנית הצעדים של החשבון, על נייר: מה כל חלק רוצה עכשיו, בסדר שבו המזומן מחולק, העלות של כל צעד והתנגשויות. לא שולחת ולא משנה פקודות."
+ },
+ "_doc_9.9.16": {
+  "one": "ההחלטה האחת על כסף אמיתי (ההחלטה שלך: עכשיו). mode: real / paper / off. max_stake: החלק המרבי מהצעד (0 עד 1). cap_pts: כמה נקודות מותר לה לפגר אחרי V7 מהשיא שלה לפני שהחלק יורד ל-0 (ביחס לתנודתיות של 2% ביום; הגבול גדל וקטן עם התנודתיות, בין חצי לכפול). אפשר לערוך גם מהדף \"למידה\".",
+  "engine_safety.bar_cache": "נרות 5 הדקות והנרות היומיים לא נבנים מחדש מכל הדקות בכל נר: רק הימים האחרונים נבנים, עם אותה פונקציה קפואה, ומחוברים לחלק השמור. זהה עד הביט; פעם ביום נבנה הכול בדרך הישנה ומושווה. כבוי = 9.9.15.",
+  "merge_view_gaps": "בלי מתג חדש (engine_safety.merge_view): המאגר האחד עובד גם כשבקובץ ההיסטוריה חסרות דקות. ב-9.9.12 הוא כבה את עצמו במקרה הזה, וזה מה שקרה במחשב שלך.",
+  "small_core": "בלי מתג: כשצעד שלם של V7 (25%) קטן מחצי המינימום של הבורסה, הדף וההודעה אומרים שהליבה לא יכולה לסחור וכמה הון חסר."
+ },
+ "_doc_9.9.15": {
+  "engine_safety.combined_after_learner": "התחזית המשולבת מחושבת שוב מיד אחרי שהשכבה הלומדת של היום מסיימת. עד 9.9.14 היא קראה תמיד את הפלט של אתמול. כשהשכבה הלומדת לא רצה יותר מ-3 ימים, התחזית המשולבת יוצאת מהלוח. כבוי = 9.9.14.",
+  "live.auto_halt": "מה קורה כשהבוט מוצא בעיה לבד (היתרה בבורסה לא תואמת לספרים, פקודה שהוא לא שלח, עותק נוסף על אותו חשבון, השווי מתחת לרצפת הציפייה). \"warn\" (ברירת המחדל מ-9.9.15, לפי החלטתך): אזהרה אחת שאפשר לבטל, שום פקודה לא מבוטלת והמסחר ממשיך. \"stop\": עצירה, כמו עד 9.9.14. אפשר להחליף גם מהדף \"כסף אמיתי\". עצירה שאתה לחצת בעצמך נשארת עצירה.",
+  "live.safety.halt_phrases": "האם שחרור עצירה דורש הקלדת משפט. ברירת המחדל: לא במצב warn (הכפתור \"המשך מסחר\" מספיק), כן במצב stop.",
+  "overrides": "בלי מתג: כל השהיה וכל חסימת כניסות (הבורסה לא עונה, אין מחיר חי, תוכנית ישנה, איכות הנתונים, מחיר רחוק, תקרת פקודות יומית, רשות הסיכון, שעון המחשב, מצב הפקודות, תקרת ההפסד של הקציר) אפשר לבטל מהדף ל-24 שעות, ולהחזיר."
+ },
+ "_doc_9.9.14": {
+  "engine_safety.autoresearch": "המחקר שרץ לבד: תור אחד של שאלות שהבוט מעלה על עצמו (פספוס למחקר, שכנים של רעיון שעבר, חלק שמנצח בסתירות, מחקר הביצוע, משפחה שנחלשה). שאלה אחת נענית ביום בכלים שכבר יש לבוט, בלי מודל חיצוני ובלי מפתח, וסיכום אחד נשלח בשבוע. הוא לא מזיז כסף ולא משנה כלל; הכי הרבה, מוסיף רעיון לתור הבדיקות של המפעל. כבוי = 9.9.13.",
+  "one_decision": "בלי מתג משלה (engine_safety.consensus): \"ההחלטה האחת\" היא חשבון נייר: היעד של V7, צעד אחד למעלה או למטה כששאר החלקים נוטים יחד, במשקל שהרשומה של כל חלק הרוויחה. נשפטת במעגל מול V7, 56 ימים קדימה.",
+  "execlearn": "בלי מתג: מחקר הביצוע (כמה זמן פקודה מחכה כלימיט) רץ על נייר, פעם ב-30 יום או אחרי 20 מילויים חדשים. הוא ממליץ בלבד; chase_max_hours משתנה רק אם תשנה אותו."
+ },
+ "_doc_9.9.13": {
+  "research_safety.loop.ladder": "סולם האוטונומיה. המתג רק מאפשר אותו: הרמה מתחילה ב-0, ורק אתה מעלה אותה. רמה 2 (הלולאה מעלה לבד בצעדים של 25%, 50%, 100% בתוך המעטפת) דורשת מעטפת פעילה והמשפט \"אני מאשר אוטונומיה במעטפת\". כבוי = אי אפשר לבחור רמה 2.",
+  "research_safety.loop.factory_families": "כל רעיון של מפעל היתרונות נשפט במעגל מול V7 (היומן שלו על נייר, עם שחזור הכלל שלו כנקודת פתיחה). רעיון שנכשל ומקדים את V7 חוזר לתור הבדיקות של המפעל. כבוי = 9.9.12.",
+  "engine_safety.consensus": "לוח אחד של מה שכל חלק חושב עכשיו (V7, התחזית המשולבת, מנוע 4 השעות, המוחות), גילוי סתירות באותו אופק, רישום יומי ובדיקה מי צדק. נכתב גם לרשומת ההחלטות ולהקשר של המוחות. לא משנה אף החלטה. כבוי = 9.9.12."
+ },
+ "_doc_9.9.12": {
+  "engine_safety.merge_view": "היסטוריית הדקות במאגר אחד: כל נר כותב רק את הדקות החיות ומקבל מבט על המאגר, במקום עותק חדש של כל ההיסטוריה (כ-360MB) בכל נר. המסגרת שהנר מקבל זהה עד הביט האחרון. כבוי = 9.9.11: עותק בכל נר.",
+  "loop_more_seeds": "בלי מתג חדש (research_safety.loop.seed_history): גם הקציר השעתי והמוח הרציף מקבלים נקודת פתיחה משחזור. משפחה בלי שחזור מציגה מעמד זמני מהיום החי השביעי, ופסק הדין שלה מגיע לבד ב-56 ימים."
+ },
+ "_doc_9.9.11": {
+  "research_safety.loop.seed_history": "נקודת פתיחה מההיסטוריה (כלל L3): משפחה שאפשר לשחזר את הכלל שלה על העבר (V7, החזקה, V7 עם שורט במרג'ין, קציר הטווח) מקבלת את 365 הימים שלפני היום החי הראשון שלה, פעם אחת. אחרי זה נדרשים 14 ימים חיים (לא 56), הסף הוא t של 2.5 (לא 2) כי פסק הדין נבדק כל שבוע, והימים החיים לבדם לא יכולים לסתור את ההיסטוריה (t מעל ‎-1). כבוי = כלל L2 של 9.9.3.",
+  "live.safety.core_resize_on_budget": "שינוי בתקציב או במצב של קציר הטווח מחשב מיד מחדש את גודל הליבה (קניית ליבה פתוחה מבוטלת ונשלחת בגודל החדש). כבוי = 9.9.10: רק בהחלטה היומית הבאה.",
+  "jobs.aging": "משימה כבדה שלא רצה יום שלם עולה בתור בצעד אחד לכל יום (עד 3), כדי שמשימות הלמידה לא יידחקו שוב ושוב במחשב עם משבצת אחת. כבוי = סדר קבוע.",
+  "limit_only_cost": "בלי מתג: במצב \"לימיט בלבד\" הדף \"כסף אמיתי\" אומר כמה ההמתנה מעבר ל-4 שעות עלתה או חסכה בדולרים."
+ },
+ "_doc_9.9.10": {
+  "live.safety.own_capital": "ההון שהתוכנית חלה עליו לא כולל דולרים שמוחזקים בפקודות שהבוט לא שלח (צמד אחר, פקודה מהאתר). כבוי = 9.9.9: הבוט תכנן גם על כסף נעול",
+  "live.safety.no_min_flip": "פער קטן מהמינימום לא מעוגל לפקודה שמבטלת את הפקודה האחרונה של הליבה מ-3 הימים האחרונים. כבוי = 9.9.9: קנייה ומכירה לסירוגין בגודל המינימום",
+  "live.safety.hv_reject_backoff": "קניית קציר שהבורסה דחתה מחכה 10, 20, 40 ואז 60 דקות. כבוי = כל 10 דקות",
+  "engine_safety.one_instance": "עותק אחד של הבוט במחשב, מכל תיקייה. עותק שני נעצר עם הודעה. כבוי = 9.9.9",
+  "engine_safety.onchain_mode_alert": "הודעה אחת כשהליבה עוברת למצב מופחת כי נתוני ה-on-chain התיישנו, ואחת כשהיא חוזרת. כבוי = 9.9.9: בלי הודעה.",
+  "engine_safety.onchain_wait_start": "אחרי הפעלה בתיקייה חדשה, עד שעתיים, הכסף האמיתי לא מקבל החלטה של V7 שחושבה בלי נתוני ה-on-chain החיים (שעוד נאספים). כבוי = 9.9.9: יום אחד ביעד של מצב מופחת"
+ },
+ "_doc_9.9.9": {
+  "engine_safety.liveness_watch": "שומר החיות של משימות הלמידה: כל דקה נבדק מתי כל משימה כתבה לאחרונה. הודעה אחת כשמשימה נעצרת (לא כתבה 3 מחזורים) ואחת כשהיא חוזרת. הטבלה בדף \"לולאת הלמידה\" ובייצוא. לא עוצר ולא משנה שום משימה"
+ },
+ "_doc_9.9.8": {
+  "live.safety.core_retry": "קניית ליבה שבוטלה בעצירה, נדחתה 3 פעמים או נכשלה ב-5 ניסיונות נשלחת שוב (מיד כשהמסחר ממשיך, או אחרי שעה). כבוי = 9.9.7: אבדה עד ההחלטה היומית הבאה",
+  "live.safety.under_target_alert": "הודעה אחת ביום כשהליבה מתחת ליעד של V7 ביותר מ-10% מההון שלה (ומהמינימום) במשך 6 שעות, עם הסיבה",
+  "live.safety.hv_test_alert": "הודעה אחת כשקציר הטווח רץ בכסף אמיתי והמבחן שלו (R3) לא עובר במחיר של היום. הבוט לא מכבה את הקציר לבד"
+ },
+ "_doc_9.9.7": {
+  "engine_safety.tls_os_check": "אישורי האבטחה של כל אתר (HTTPS) נבדקים כמו שהדפדפן בודק: Windows עצמה בודקת, ומורידה אישור שחסר (truststore). אם הבדיקה הזו נכשלת, ניסיון אחד עם אישורי המחשב ועוד הרשימה של certifi. הבדיקה לעולם לא כבויה. כבוי = 9.9.6 (בדיקת Python בלבד: באותו מחשב שבו Coin Metrics נכשל ב-CERTIFICATE_VERIFY_FAILED)"
+ },
+ "_doc_9.9.6": {
+  "scen.enabled": "מנוע התרחישים (9.9.6): לפני כל תנועה של הליבה ולפני כל קניית טווח, תוכנית לעלייה, לירידה ולדשדוש, השוואה בין הפעולות על אותם מסלולי מחיר, והחלטה עם סיבה, ביומן data/scen/decisions.jsonl ובדף 'תרחישים'. כבוי = 9.9.5",
+  "scen.shadow": "המתכנן רץ בצל לצד הכלל הקיים של כל חשבון אמיתי, בתהליכון משלו. הוא לא משנה, לא מעכב ולא חוסם שום פקודה. הכסף האמיתי עובר למתכנן רק אחרי שהמבחן C13 ומסחר מדומה חי עוברים, ובמשפט שלך (לא בגרסה הזו)",
+  "scen.paper": "מסחר מדומה חי: הכללים הקיימים (V1) והמתכנן (V4) זה לצד זה על הדקות החיות, כל אחד מ-1,000$, עם האותות של V7 של כל יום (data/scen/paper.pkl)",
+  "scen.model": "המודל שהמתכנן מחליט לפיו: F1 (מסלולי עבר אמיתיים מהשנתיים האחרונות, מותאמים לתנודתיות של עכשיו) או F0 (הליכה מקרית גאוסית, המודל הקיים). שניהם מוצגים בדף",
+  "scen.paths": "מספר המסלולים בכל החלטה (זרע קבוע לפי זמן ההחלטה, כך שאפשר לחשב אותה שוב בדיוק)",
+  "scen.risk.max_potential_pct": "תקרת החשיפה האפשרית: BTC מוחזק ועוד כל לימיט קנייה פתוח ועוד הפקודה החדשה, באחוז מהחשבון",
+  "scen.risk.loss_budget_pct": "עסקת רשות (מסחר בטווח, או קניית טווח בגרסה אחרת מזו של V7): התוצאה ב-5% הגרועים לא מתחת לאחוז הזה מהחשבון",
+  "scen.risk.dd_stop_pct": "אחרי הפסד של עסקאות רשות מעבר לאחוז הזה ב-30 יום: בלי כניסת רשות חדשה, רק יציאות",
+  "scen.risk.optional_budget_pct": "החלק מהחשבון שעסקאות רשות יכולות להשתמש בו",
+  "scen.risk.min_free_usd": "מזומן פנוי מינימלי אחרי כל פעולה",
+  "live.safety.fills_monotonic": "הכמות שהתמלאה בפקודה לא יורדת לעולם: תמונת מצב ישנה שמגיעה אחרי חדשה לא משנה דבר ולא פותחת מחדש פקודה סגורה (ב-9.9.5 המילוי הבא נספר אז פעמיים). כבוי = 9.9.5",
+  "live.safety.sync_gate": "צעד שבו קריאת הפקודות מהבורסה נכשלה לא שולח קנייה חדשה (יציאות ממשיכות). הצעד הבא שקורא אותן מסיר את החסימה. אם החסימה נמשכת יותר מ-10 דקות נשלחת התראה אחת. כבוי = 9.9.5",
+  "live.safety.sync_isolate": "כשהחיפוש של פקודה אחת בבורסה נכשל, רק היא מחכה, ושאר הפקודות ממשיכות להתעדכן. אחרי 30 כישלונות ברצף (בערך 5 דקות) היא נחשבת 'לא נמצאה': הקניות לא נחסמות בגללה, והיא מטופלת כאבודה (ביטול לפי המזהה ומעקב 24 שעות) כשהיא בת 15 דקות. כבוי = 9.9.5 (כישלון אחד עצר את כל ההתאמה)",
+  "live.safety.scen_shadow": "המתכנן רץ בצל לפני פקודת ליבה ולפני קניית טווח (רק רישום). כבוי = בלי רישום"
+ },
+ "futures_test": {
+  "enabled": false,
+  "base": "https://testnet.binancefuture.com",
+  "account_usd": null,
+  "max_order_usd": 2000,
+  "max_gross_usd": 20000,
+  "max_orders": 20
+ },
+ "replay": {
+  "start": "2018-01-01",
+  "vault_days": 365,
+  "budget_s": 600
+ },
+ "multi": {
+  "paper_usd": 10000,
+  "fee_perp": 0.0005,
+  "fee_spot": 0.001,
+  "slip": 0.0002,
+  "min_order_usd": 10,
+  "symbols": null
+ },
+ "one": {
+  "mode": "real",
+  "max_stake": 1.0,
+  "cap_pts": 3.0
+ },
+ "jobs": {
+  "full_size": true,
+  "aging": true,
+  "wait_money_path": true
+ },
+ "scen": {
+  "enabled": true,
+  "shadow": true,
+  "paper": true,
+  "model": "F1",
+  "paths": 500,
+  "risk": {
+   "max_potential_pct": 100.0,
+   "loss_budget_pct": 1.0,
+   "dd_stop_pct": 3.0,
+   "optional_budget_pct": 10.0,
+   "min_free_usd": 0.0
+  }
+ },
+ "hist28": {
+  "on": true,
+  "path": null,
+  "repair": false,
+  "repair_windows": 20,
+  "crosscheck_days": 30,
+  "basis": true,
+  "verify_blocks": null,
+  "start_delay_s": 300,
+  "weekly_delay_s": 3600
+ },
+ "costs": {
+  "fee_side": null,
+  "book_days": 14,
+  "min_book_rows": 500,
+  "use_p90": false
+ },
+ "measure28": {
+  "on": true,
+  "targets": true,
+  "missed": true,
+  "params": null
+ },
+ "learn28": {
+  "on": true,
+  "consensus": true,
+  "params": null
+ },
+ "gap28": {
+  "on": true,
+  "days": 30
+ },
+ "backup": {
+  "full": true,
+  "record_days": 14,
+  "auto_record_days": 2,
+  "snapshot_days": 14
+ },
+ "lessons": {
+  "on": true,
+  "mode": "c",
+  "min_n": 30,
+  "shadow_min_n": 20,
+  "shadow_min_days": 14,
+  "block_share_alert": 0.5
+ },
+ "stamp": {
+  "on": true
+ },
+ "research28": {
+  "on": true
+ },
+ "unified": {
+  "on": true
+ },
+ "_doc_9.9.24": {
+  "_": "הסבר לכל מתג שנוסף ב-9.9.24 (רק הסבר: הבוט לא קורא את החלק הזה). כל מתג דלוק כברירת מחדל, וכיבוי שלו מחזיר את ההתנהגות של 9.9.23. שום מתג כאן לא משנה לבדו פקודה בכסף אמיתי: במצב הלקחים c (ברירת המחדל) החשבון האמיתי מתנהג כמו ב-9.9.23.",
+  "hist28": "המאגר המלא: כל נרות הדקה ב-data/hist/btc.sqlite ו-27 טווחים שנגזרים מהם. on: כבוי = אין מאגר, והדפים החדשים אומרים זאת. path: מיקום אחר לקובץ (כונן עם מקום). repair: למלא דקות חסרות מ-Bitstamp (רשת; כבוי כברירת מחדל). repair_windows: כמה חלונות חסרים בכל ריצה. crosscheck_days: כמה ימים אחרונים מוצלבים מול הדקות של המנוע. basis: השוואה מול Binance ו-CEX.IO בבדיקה השבועית. verify_blocks: כמה גושים נבדקים בבדיקה השבועית (ריק = הכול). start_delay_s, weekly_delay_s: כמה לחכות אחרי ההפעלה.",
+  "costs": "פונקציית העלות האחת של הקוד החדש. fee_side: עמלה לצד כשבר (0.0025 = 0.25%); ריק = מה ששולם בפועל בחשבון, ואם אין, 0.25%. book_days, min_book_rows: כמה ימי הקלטה של ספר הפקודות נדרשים כדי שההחלקה תהיה \"נמדדת\" ולא \"מונחת\". use_p90: אחוזון 90 של ההחלקה במקום החציון.",
+  "measure28": "האחוז הנמדד: ברוטו, נטו, בר-מימוש (פעם ביום, בתהליך משלו). on: כבוי = אין מדידה, והיעדים הקבועים של 9.9.23 נשארים לבדם. targets: היעד הנמדד מוזרק לתוכנית לצד היעד הקבוע (נייר מיד; כסף אמיתי רק אחרי לחיצה על הלקח שלו). missed: הכלל הנמדד מוצג בדוח הפספוסים לצד הכלל הקבוע. params: לשינוי כללי המדידה (לא מומלץ: הם נרשמו מראש ב-research_9.9.24/PREREG.md).",
+  "learn28": "הלומד על 28 הטווחים (פעם ביום). on: כבוי = אין טבלאות. consensus: השורות שלו מופיעות בלוח \"מה כל חלק חושב\", בלי הצבעה. כבוי = הלוח של 9.9.23.",
+  "gap28": "פער הביצוע ופנקס השערים (פעם ביום). days: כמה ימים אחורה.",
+  "lessons": "מעגל הטעויות. on: כבוי = אין לקחים, והתוכנית לא מקבלת מהם דבר. mode: נקודת הפתיחה בלבד; אחרי זה הבחירה היא בלחיצה בדף (a: לקח מהדק חל מיד גם בכסף אמיתי; c: כל לקח רץ קודם בצל). min_n: כמה מקרים נדרשים כדי שלקח ייבדק. shadow_min_n, shadow_min_days: כמה מקרים וימים בצל לפני \"מוכן\". block_share_alert: התראה כשלקחים חוסמים יותר מהחלק הזה של הנרות בשבוע.",
+  "stamp": "חותמת האמון והמוכנות. on: כבוי = אין חותמת בתוכנית ובפקודות. החותמת מתעדת ואינה חוסמת.",
+  "research28": "המחקר השבועי: חלונות מתגלגלים, מבנה נר ומפקד המהלכים. כבד (קורא את כל הדקות), רץ בתהליך משלו.",
+  "unified": "התמונה המאוחדת: נבנית פעם ביום ובלחיצה. כבוי = רק בלחיצה.",
+  "live.safety.gate_codes": "כל דילוג, השהיה והקטנה נכתבים גם עם קוד השער לקובץ blocks/YYYY-MM.jsonl בתיקיית החשבון. רישום בלבד. כבוי = 9.9.23.",
+  "live.safety.lessons_gate": "החשבון קורא את plan.lessons: חסימת כניסה או גודל קטן יותר לקנייה חדשה, אף פעם לא יותר ואף פעם לא מכירה. ריק עד שלקח בתוקף. כבוי = החשבון מתעלם מלקחים.",
+  "live.safety.stamp_orders": "החותמת והלקחים שבתוקף נשמרים עם רישום כל פקודה. רישום בלבד. כבוי = 9.9.23.",
+  "live.safety.meas_paper": "היעד, העצירה והזמן הנמדדים רצים על הנייר לצד הקבועים של מסלול התנודה והקציר, ושניהם נרשמים. כסף אמיתי לוקח אותם רק אחרי שקידמת את הלקח שלהם בלחיצה. כבוי = 9.9.23: רק הקבועים.",
+  "live.safety.hv_n_sticky": "קציר טווח: מספר המנות משתנה רק כשהמחיר יוצא מטווח של 0.5%. בחשבון האמיתי (8-9.12) המחיר נע על הגבול בין 3 ל-4 מנות, גודל המנה התהפך בין 12.5$ ל-16.6$ וכל פקודת קנייה בוטלה ונשלחה מחדש כעבור כ-80 שניות. כבוי = 9.9.23.",
+  "live.safety.hv_cap_keep": "קציר טווח: כשהתקרה היומית של פקודות הקציר לא מאפשרת לשלוח פקודה מחדש ברמה החדשה, הפקודה הקיימת נשארת בבורסה במקום להתבטל. כבוי = 9.9.23.",
+  "live.safety.fee_measured": "V0.02: העמלה היא מה שהיתרה הראתה שנלקח. כל מילוי נבדק מול קריאת היתרה הבאה; עמלה שהבורסה לקחה ולא דיווחה נרשמת. maker (פקודה שנחה) ו-taker (פקודה שחוצה) בנפרד. כבוי = V0.01.",
+  "live.safety.fee_min_fills": "כמה מילויים מאומתים צריך לפני שעמלה נמדדת מחליפה את המוצהרת (2).",
+  "live.safety.post_only_rest": "פקודות שנחות בספר (קציר, קניית טווח, תנודה) נשלחות post-only, אחרי שבדיקת סוגי הפקודות הראתה שהבורסה מקבלת את הדגל. כבוי = V0.01.",
+  "live.safety.churn_alert": "אזהרה כשמסלול מבטל 6 פקודות ומעלה בשעה בלי אף מילוי (קנייה-וביטול). כבוי = V0.01.",
+  "live.safety.cancel_log": "כל ביטול עם הסיבה שלו בקובץ cancels.csv של החשבון. כבוי = V0.01.",
+  "live.safety.alloc_warn": "תקציב קציר שמשאיר לליבה פחות ממה שהיא צריכה כדי לסחור עונה באזהרה. כבוי = V0.01.",
+  "backup.full": "V0.02: הגיבוי כולל כל מה שהבוט יצר (כל תיקייה תחת data חוץ מהמידע הציבורי), וההקלטות ומכונת הזמן של הימים האחרונים. כבוי = V0.01: state, data/collect ו-learn בלבד.",
+  "backup.record_days": "כמה ימים של הקלטות ספר הפקודות בגיבוי שמורידים (14).",
+  "backup.auto_record_days": "כמה ימים של הקלטות בגיבוי היומי האוטומטי (2), כדי ש-14 גיבויים לא ימלאו את הדיסק.",
+  "backup.snapshot_days": "כמה ימים של מכונת הזמן בגיבוי (14).",
+  "authority": "V0.02: הסמכות לשפר את הכסף האמיתי. נדלקת ונכבית בלחיצה בדפים חשבון אמיתי ומעגל (לא בקובץ הזה). כשהיא פעילה: מעטפת של כל החשבון, עצירה בירידה של 20% מהשיא או 5% ביום; מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 מושהה והכסף שלו עובר לליבה; מועמד בלולאה עולה בהדרגה; לקח מוכן מקודם; מוח ה-AI מקבל סמכות כשהוא מועמד; אלוף מבין המשפחות שאין להן מסלול מזיז את יעד הליבה עד 25% ביום."
+ },
+ "continuity": {
+  "_doc": "V0.03: a new version in a new folder continues the previous folder by itself (auto: its bot is stopped first, state/data/learn/keys/settings are moved here, real money stays as it was, the Windows autostart is pointed here); merge: the history of older folders, of the package baseline and of backup or export zips you add is joined (only added, never replaced); basepoint_after_s: the baseline point of each version is written this long after the first start.",
+  "auto": true,
+  "merge": true,
+  "basepoint_after_s": 600
+ },
+ "consent": {
+  "_doc": "V0.03: no typed phrases. click: an ordinary action is approved by a click in a confirm window; a critical one (sell everything, real money on, margin with real money, keys in a file, going on after a halt or a second copy, deleting an account) by a window that shows what will happen and opens its button after 3 seconds, with a one-time ticket good for ticket_s seconds. false = the typed phrases exactly as before.",
+  "click": true,
+  "ticket_s": 60
+ },
+ "news": {
+  "_doc": "V0.03: the automatic news source. Free RSS feeds are read every every_s seconds; each headline is sorted by keywords (hack, exchange halt, ban, regulation, ETF, macro, sharp move) and kept once. They go to the events page and the AI brain as context only: no rule and no order changes because of them. A severe one (hack, withdrawals halted, ban) is also sent as a message.",
+  "on": true,
+  "every_s": 3600,
+  "feeds": [
+   "https://www.coindesk.com/arc/outboundfeeds/rss/",
+   "https://cointelegraph.com/rss",
+   "https://decrypt.co/feed"
+  ]
+ },
+ "reports": {
+  "_doc": "V0.04: weekly: once a week (on the loop's weekly decision day) a Telegram report: the real rating since the baseline point, the loop families and the board's parts closest to a verdict (live days, days still needed, t), and what the authority did this week. false = no weekly report (the daily report is unchanged).",
+  "weekly": true
+ },
+ "_doc_V0.04": {
+  "engine_safety.seed_v7_family": "נקודת פתיחה מההיסטוריה גם ל-V8 (הליבה השמרנית) ולחשבונות הביקורת V7n, V7s ו-V6c: 380 הימים האחרונים מאותו קוד קפוא שהמנוע כבר מריץ מ-2016. פסק הדין שלהם מגיע אחרי 14 ימים חיים במקום 56. הכלל של הלולאה לא משתנה: 14 ימים חיים שלא סותרים את ההיסטוריה (t חי ≥ -1) ו-t ≥ 2.5 מול V7, ומסלול לכסף רק למי שעבר את המבחן שנרשם לו מראש. כבוי = V0.03 (56 ימים).",
+  "reports.weekly": "דוח שבועי בטלגרם: הדירוג האמיתי מאז נקודת הבסיס, מי הכי קרוב לפסק דין, ומה הסמכות עשתה. כבוי = אין דוח שבועי.",
+  "board_alive": "בלי מתג: תחום החיזוי בדירוג סופר גם מקור בלוח הקונצנזוס שהרשומה החיה שלו מנצחת את שיעור הבסיס: לפחות 30 מקרים בלתי תלויים (מקרים חופפים של שבוע וחודש נספרים בחלקם), ממוצע חיובי ו-t מעל הרף לפי מספר המקורות. מקור שלא מנבא לא נספר.",
+  "post_only_quiet": "בלי מתג: פקודה שנשלחה post-only ונדחתה כי המחיר זז (היא הייתה חוצה את הספר) נספרת, בלי הודעה, ונשלחת שוב בצעד הבא. דחייה מכל סיבה אחרת (יתרה, מינימום) נשלחת כהודעה כמו קודם."
+ },
+ "profit": {
+  "_doc": "V0.05: what the real account's profit is measured against. bench: 'v7n' = the same frozen V7 decisions without the interest on idle cash that paper V7 is credited and a CEX.IO account does not earn (the fair one); 'v7' = V7 as it is. real_earns_interest: true if your idle dollars do earn interest somewhere, and then V7 as it is is the fair benchmark.",
+  "bench": "v7n",
+  "real_earns_interest": false
+ },
+ "magnitude": {
+  "_doc": "V0.05: the size of the next move, not its direction (HAR on the daily volatility). Written down each day before its outcome and graded; alive only with its history, the vault (research_V0.05) and 14 live forecasts. Context for the AI brain, the stamp, the risk page and the forecasts page; a separate line of at most 2 points in the rating; it changes no order.",
+  "on": true
+ },
+ "crowd": {
+  "_doc": "V0.05: two positioning parts on the board with no vote: against the crowd (the long/short ratio of all Binance accounts) and the top traders against the crowd. Graded forward like every part; they vote only if the board's own record shows they beat the base rate.",
+  "on": true
+ },
+ "_doc_V0.05": {
+  "profit.bench": "תחום הרווח מודד את החשבון האמיתי מול V7 בלי הריבית על המזומן (v7n): אותן החלטות קפואות, בלי ריבית שהחשבון ב-CEX.IO לא מקבל. עד V0.04 לא נשמר לחשבון האמיתי t בכלל, ותחום הרווח נשאר 2 לתמיד. v7 = מול V7 כמו שהוא (מוצג תמיד לידו, בלי נקודות).",
+  "engine_safety.attrib": "לאן הולך הכסף מול V7: כל יום, ההפרש בין החשבון ל-V7 מפורק לריבית של V7, חשיפה שונה לביטקוין (הקציר, ליבה שלא יכולה לעקוב), עמלות ושאר. בדפים חשבון אמיתי ומוכנות ובדוח השבועי. לא משנה שום פקודה. כבוי = אין פירוק.",
+  "magnitude": "חיזוי גודל התנועה (לא הכיוון): התנודתיות של מחר ושל 7 הימים הבאים מול החציון של 60 הימים. mag_1d עבר את הכספת (t=5.59); mag_7d לא (t=1.95). נספר בדירוג רק אחרי 14 תחזיות חיות, עד 2 נקודות, בשורה נפרדת. כבוי = לא נספר.",
+  "crowd": "שני מקורות בלוח בלי קול: נגד הקהל, והסוחרים הגדולים מול הקהל. לפני הכספת הכי עקבי מעשרה מדדים, אבל רחוק מהרף; בכספת לא עבר (t=-0.99). נשפט קדימה. כבוי = לא בלוח."
+ }
+}

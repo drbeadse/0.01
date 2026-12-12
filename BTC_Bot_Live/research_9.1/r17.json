@@ -1,0 +1,421 @@
+{
+ "R17": {
+  "1m": {
+   "2022+": {
+    "bars": 2551846,
+    "ac1": -0.0067,
+    "mean_abs_bp": 4.2,
+    "momentum": {
+     "n": 2551845,
+     "mean_bp": 0.056,
+     "t": 9.57,
+     "breakeven_fee_pct": 0.0003
+    },
+    "reversal": {
+     "n": 2551845,
+     "mean_bp": -0.056,
+     "t": -9.57,
+     "breakeven_fee_pct": -0.0003
+    },
+    "after_big": {
+     "n": 140387,
+     "mean_bp": 0.043,
+     "t": 1.65,
+     "breakeven_fee_pct": 0.0002,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 1.04,
+     "0.1%": 9.27,
+     "0.05%": 29.26,
+     "0%": 140.67
+    }
+   },
+   "2018-2021": {
+    "bars": 2103840,
+    "ac1": -0.0565,
+    "mean_abs_bp": 7.53,
+    "momentum": {
+     "n": 2103839,
+     "mean_bp": -0.669,
+     "t": -36.28,
+     "breakeven_fee_pct": -0.0033
+    },
+    "reversal": {
+     "n": 2103839,
+     "mean_bp": 0.669,
+     "t": 36.28,
+     "breakeven_fee_pct": 0.0033
+    },
+    "after_big": {
+     "n": 102060,
+     "mean_bp": 1.919,
+     "t": 22.05,
+     "breakeven_fee_pct": 0.0096,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 6.67,
+     "0.1%": 41.85,
+     "0.05%": 103.09,
+     "0%": 352.16
+    }
+   },
+   "passed": {
+    "momentum": false,
+    "reversal": false,
+    "after_big": false
+   }
+  },
+  "5m": {
+   "2022+": {
+    "bars": 510370,
+    "ac1": -0.0136,
+    "mean_abs_bp": 9.66,
+    "momentum": {
+     "n": 510369,
+     "mean_bp": -0.046,
+     "t": -2.08,
+     "breakeven_fee_pct": -0.0002
+    },
+    "reversal": {
+     "n": 510369,
+     "mean_bp": 0.046,
+     "t": 2.08,
+     "breakeven_fee_pct": 0.0002
+    },
+    "after_big": {
+     "n": 27652,
+     "mean_bp": 0.137,
+     "t": 4.98,
+     "breakeven_fee_pct": 0.0007,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 2.54,
+     "0.1%": 14.8,
+     "0.05%": 33.47,
+     "0%": 92.18
+    }
+   },
+   "2018-2021": {
+    "bars": 420768,
+    "ac1": -0.0287,
+    "mean_abs_bp": 15.6,
+    "momentum": {
+     "n": 420767,
+     "mean_bp": -0.778,
+     "t": -19.56,
+     "breakeven_fee_pct": -0.0039
+    },
+    "reversal": {
+     "n": 420767,
+     "mean_bp": 0.778,
+     "t": 19.56,
+     "breakeven_fee_pct": 0.0039
+    },
+    "after_big": {
+     "n": 18660,
+     "mean_bp": 1.514,
+     "t": 4.88,
+     "breakeven_fee_pct": 0.0076,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 9.38,
+     "0.1%": 36.71,
+     "0.05%": 68.29,
+     "0%": 140.33
+    }
+   },
+   "passed": {
+    "momentum": false,
+    "reversal": false,
+    "after_big": false
+   }
+  },
+  "15m": {
+   "2022+": {
+    "bars": 170124,
+    "ac1": 0.0058,
+    "mean_abs_bp": 16.7,
+    "momentum": {
+     "n": 170123,
+     "mean_bp": -0.022,
+     "t": -0.37,
+     "breakeven_fee_pct": -0.0001
+    },
+    "reversal": {
+     "n": 170123,
+     "mean_bp": 0.022,
+     "t": 0.37,
+     "breakeven_fee_pct": 0.0001
+    },
+    "after_big": {
+     "n": 8786,
+     "mean_bp": 1.438,
+     "t": -1.05,
+     "breakeven_fee_pct": 0.0072,
+     "side": "follow"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 3.47,
+     "0.1%": 14.04,
+     "0.05%": 25.6,
+     "0%": 50.21
+    }
+   },
+   "2018-2021": {
+    "bars": 140256,
+    "ac1": -0.0102,
+    "mean_abs_bp": 26.11,
+    "momentum": {
+     "n": 140255,
+     "mean_bp": -0.483,
+     "t": -4.46,
+     "breakeven_fee_pct": -0.0024
+    },
+    "reversal": {
+     "n": 140255,
+     "mean_bp": 0.483,
+     "t": 4.46,
+     "breakeven_fee_pct": 0.0024
+    },
+    "after_big": {
+     "n": 6132,
+     "mean_bp": 1.727,
+     "t": 0.4,
+     "breakeven_fee_pct": 0.0086,
+     "side": "follow"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 8.98,
+     "0.1%": 25.56,
+     "0.05%": 39.65,
+     "0%": 62.76
+    }
+   },
+   "passed": {
+    "momentum": false,
+    "reversal": false,
+    "after_big": false
+   }
+  },
+  "60m": {
+   "2022+": {
+    "bars": 42531,
+    "ac1": -0.009,
+    "mean_abs_bp": 33.47,
+    "momentum": {
+     "n": 42530,
+     "mean_bp": -0.206,
+     "t": -0.87,
+     "breakeven_fee_pct": -0.001
+    },
+    "reversal": {
+     "n": 42530,
+     "mean_bp": 0.206,
+     "t": 0.87,
+     "breakeven_fee_pct": 0.001
+    },
+    "after_big": {
+     "n": 2307,
+     "mean_bp": 1.119,
+     "t": -1.16,
+     "breakeven_fee_pct": 0.0056,
+     "side": "follow"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 3.57,
+     "0.1%": 8.72,
+     "0.05%": 12.31,
+     "0%": 17.45
+    }
+   },
+   "2018-2021": {
+    "bars": 35064,
+    "ac1": -0.0269,
+    "mean_abs_bp": 51.11,
+    "momentum": {
+     "n": 35063,
+     "mean_bp": -1.659,
+     "t": -3.8,
+     "breakeven_fee_pct": -0.0083
+    },
+    "reversal": {
+     "n": 35063,
+     "mean_bp": 1.659,
+     "t": 3.8,
+     "breakeven_fee_pct": 0.0083
+    },
+    "after_big": {
+     "n": 1717,
+     "mean_bp": 3.56,
+     "t": 0.66,
+     "breakeven_fee_pct": 0.0178,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 6.25,
+     "0.1%": 11.81,
+     "0.05%": 15.03,
+     "0%": 19.16
+    }
+   },
+   "passed": {
+    "momentum": false,
+    "reversal": false,
+    "after_big": false
+   }
+  },
+  "240m": {
+   "2022+": {
+    "bars": 10633,
+    "ac1": 0.0006,
+    "mean_abs_bp": 67.94,
+    "momentum": {
+     "n": 10632,
+     "mean_bp": 0.028,
+     "t": 0.02,
+     "breakeven_fee_pct": 0.0001
+    },
+    "reversal": {
+     "n": 10632,
+     "mean_bp": -0.028,
+     "t": -0.02,
+     "breakeven_fee_pct": -0.0001
+    },
+    "after_big": {
+     "n": 614,
+     "mean_bp": 1.985,
+     "t": 0.18,
+     "breakeven_fee_pct": 0.0099,
+     "side": "follow"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 2.24,
+     "0.1%": 3.65,
+     "0.05%": 4.33,
+     "0%": 5.13
+    }
+   },
+   "2018-2021": {
+    "bars": 8766,
+    "ac1": -0.0333,
+    "mean_abs_bp": 103.5,
+    "momentum": {
+     "n": 8765,
+     "mean_bp": -2.413,
+     "t": -1.38,
+     "breakeven_fee_pct": -0.0121
+    },
+    "reversal": {
+     "n": 8765,
+     "mean_bp": 2.413,
+     "t": 1.38,
+     "breakeven_fee_pct": 0.0121
+    },
+    "after_big": {
+     "n": 479,
+     "mean_bp": 8.867,
+     "t": 0.95,
+     "breakeven_fee_pct": 0.0443,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 2.94,
+     "0.1%": 4.17,
+     "0.05%": 4.73,
+     "0%": 5.33
+    }
+   },
+   "passed": {
+    "momentum": false,
+    "reversal": false,
+    "after_big": false
+   }
+  },
+  "1440m": {
+   "2022+": {
+    "bars": 1773,
+    "ac1": -0.0281,
+    "mean_abs_bp": 180.78,
+    "momentum": {
+     "n": 1772,
+     "mean_bp": 1.622,
+     "t": 0.26,
+     "breakeven_fee_pct": 0.0081
+    },
+    "reversal": {
+     "n": 1772,
+     "mean_bp": -1.622,
+     "t": -0.26,
+     "breakeven_fee_pct": -0.0081
+    },
+    "after_big": {
+     "n": 81,
+     "mean_bp": 22.559,
+     "t": 0.53,
+     "breakeven_fee_pct": 0.1128,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 0.7,
+     "0.1%": 0.84,
+     "0.05%": 0.89,
+     "0%": 0.94
+    }
+   },
+   "2018-2021": {
+    "bars": 1461,
+    "ac1": -0.0906,
+    "mean_abs_bp": 278.53,
+    "momentum": {
+     "n": 1460,
+     "mean_bp": -21.967,
+     "t": -2.02,
+     "breakeven_fee_pct": -0.1098
+    },
+    "reversal": {
+     "n": 1460,
+     "mean_bp": 21.967,
+     "t": 2.02,
+     "breakeven_fee_pct": 0.1098
+    },
+    "after_big": {
+     "n": 76,
+     "mean_bp": 108.734,
+     "t": 1.84,
+     "breakeven_fee_pct": 0.5437,
+     "side": "fade"
+    },
+    "moves_per_day_above_cost": {
+     "0.25%": 0.79,
+     "0.1%": 0.9,
+     "0.05%": 0.93,
+     "0%": 0.97
+    }
+   },
+   "passed": {
+    "momentum": false,
+    "reversal": false,
+    "after_big": false
+   }
+  }
+ },
+ "R18x": {
+  "plain": {
+   "final": 1369.3,
+   "max_dd": -47.8,
+   "closed": 306,
+   "open": 20
+  },
+  "gated": {
+   "final": 1314.4,
+   "max_dd": -48.2,
+   "closed": 284,
+   "open": 20
+  },
+  "share_hours_gate_open": 0.37
+ }
+}

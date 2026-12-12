@@ -1,0 +1,106 @@
+[
+ {
+  "name": "real needs the account in live mode first",
+  "ok": true
+ },
+ {
+  "name": "account live on the mock",
+  "ok": true
+ },
+ {
+  "name": "real needs the typed phrase",
+  "ok": true
+ },
+ {
+  "name": "a budget above the free dollars is refused",
+  "ok": true
+ },
+ {
+  "name": "real with a 60$ budget and the phrase",
+  "ok": true
+ },
+ {
+  "name": "a resting buy at the first level (2% under the anchor 70000)",
+  "ok": true
+ },
+ {
+  "name": "lots: 60$ with a 10$ minimum allows 5 lots of 12$",
+  "ok": true
+ },
+ {
+  "name": "the core does not count the sleeve money",
+  "ok": true
+ },
+ {
+  "name": "other sleeves do not see its unspent cash",
+  "ok": true
+ },
+ {
+  "name": "price trades through the level: one lot from the real fill",
+  "ok": true
+ },
+ {
+  "name": "its sell rests at the target +4% (2 x vol)",
+  "ok": true
+ },
+ {
+  "name": "the next buy rests 2% under the lot",
+  "ok": true
+ },
+ {
+  "name": "books match the exchange (no balance halt)",
+  "ok": true
+ },
+ {
+  "name": "target reached: the lot is sold, profit after both fees",
+  "ok": true
+ },
+ {
+  "name": "the sleeve cash grew",
+  "ok": true
+ },
+ {
+  "name": "flat again: the anchor follows the high, a new resting buy 2% under 71400",
+  "ok": true
+ },
+ {
+  "name": "a pause keeps the resting buy (8.0 guard pauses must not cancel the ladder in a fast fall)",
+  "ok": true
+ },
+ {
+  "name": "gate closed: the resting buy is cancelled, reason shown",
+  "ok": true
+ },
+ {
+  "name": "a second lot after the gate opens",
+  "ok": true
+ },
+ {
+  "name": "off with an open lot becomes paused (the lot keeps its sell)",
+  "ok": true
+ },
+ {
+  "name": "paused: sell stays, no buy",
+  "ok": true
+ },
+ {
+  "name": "sell-all needs the word",
+  "ok": true
+ },
+ {
+  "name": "sell-all: the lot is sold at the market",
+  "ok": true
+ },
+ {
+  "name": "loss cap: below the floor no new buys, with the reason",
+  "ok": true
+ },
+ {
+  "name": "shadow: a paper lot at the level, no order sent",
+  "ok": true
+ },
+ {
+  "name": "shadow: the paper lot is sold at its target",
+  "ok": true
+ }
+]

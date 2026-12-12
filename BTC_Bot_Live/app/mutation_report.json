@@ -1,0 +1,724 @@
+{
+ "n": 78,
+ "caught": 78,
+ "missed": [],
+ "rows": [
+  {
+   "file": "multi.py",
+   "he": "המסלול המהיר מחליט על נר שעוד לא נסגר",
+   "test": "test_v9920.py",
+   "caught": true,
+   "by": [
+    "2g. the hourly track decides on a closed candle: the position of an hour does not dep"
+   ]
+  },
+  {
+   "file": "multi.py",
+   "he": "מסלול יומי משתמש בסגירה של אותו יום",
+   "test": "test_v9920.py",
+   "caught": true,
+   "by": [
+    "2a. no track looks ahead: changing the last 300 hours of prices and funding changes n"
+   ]
+  },
+  {
+   "file": "multi.py",
+   "he": "בלי עלות על שינוי פוזיציה",
+   "test": "test_v9920.py",
+   "caught": true,
+   "by": [
+    "2d. costs are charged on every change of position: every variant earns less with them"
+   ]
+  },
+  {
+   "file": "multi.py",
+   "he": "דמי המימון בסימן הפוך",
+   "test": "test_v9920.py",
+   "caught": true,
+   "by": [
+    "2f. a long contract position pays the funding when it is positive (1.4756, 1.9527)"
+   ]
+  },
+  {
+   "file": "multi.py",
+   "he": "בחירת הגרסה רואה את ימי השיפוט",
+   "test": "test_v9920.py",
+   "caught": true,
+   "by": [
+    "3b. the variant of each track is chosen on the FIT days only: other HOLD days do not "
+   ]
+  },
+  {
+   "file": "multi.py",
+   "he": "המקצה משקלל יום לפי אותו יום",
+   "test": "test_v9920.py",
+   "caught": true,
+   "by": [
+    "3c. the allocator: weights add to one, no track gets more than half, the calmer of tw"
+   ]
+  },
+  {
+   "file": "multi.py",
+   "he": "בקרת הסיכון רואה את היום עצמו",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "10b. a portfolio wilder than the target is made smaller, from the days before only ",
+    "10c. ... today's result does not change today's size "
+   ]
+  },
+  {
+   "file": "replay.py",
+   "he": "ההליכה קדימה בוחרת עם כל ההיסטוריה",
+   "test": "test_v9921.py",
+   "caught": true,
+   "by": [
+    "1b. the variant of a month is chosen from the days before the month only {'month': '2",
+    "1i. the walk itself: changing the last 420 days changes no choice and no recorded day"
+   ]
+  },
+  {
+   "file": "replay.py",
+   "he": "ההליכה נכנסת לכספת",
+   "test": "test_v9921.py",
+   "caught": true,
+   "by": [
+    "1a. the walk stops before the vault: none of the last 365 days is in it (Timestamp('2"
+   ]
+  },
+  {
+   "file": "replay.py",
+   "he": "הכספת נפתחת שוב ושוב",
+   "test": "test_v9921.py",
+   "caught": true,
+   "by": [
+    "4d. it opens once per version of the bot ",
+    "4e. the openings are kept for good, and a new version may open once more "
+   ]
+  },
+  {
+   "file": "replay.py",
+   "he": "פוזיציה של יום מרוויחה את אותו יום",
+   "test": "test_v9921.py",
+   "caught": true,
+   "by": [
+    "3f. the report: a position decided on a day earns the next day, with the cost of each"
+   ]
+  },
+  {
+   "file": "replay.py",
+   "he": "שער ההצצה חלש מכדי לתפוס",
+   "test": "test_v9921.py",
+   "caught": true,
+   "by": [
+    "1e. the gate catches a track that looks ahead {'part': 'tracks', 'he': 'מסלולי המטבעו"
+   ]
+  },
+  {
+   "file": "superaudit.py",
+   "he": "הסף של אות נקבע גם מימי השיפוט",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "1l. the thresholds of a signal come from FIT only: changing the judged days changes n"
+   ]
+  },
+  {
+   "file": "superaudit.py",
+   "he": "מקרים חופפים נספרים פעמיים",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "1k. cases that share a holding time are not counted twice "
+   ]
+  },
+  {
+   "file": "superaudit.py",
+   "he": "הרשת קוראת את ימי הכספת",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "1f. the vault days are not read: changing them changes no verdict ",
+    "1l. the thresholds of a signal come from FIT only: changing the judged days changes n"
+   ]
+  },
+  {
+   "file": "futx.py",
+   "he": "פקודה יוצאת לכתובת של כסף אמיתי",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "8f. a real-money address is refused before any request leaves None"
+   ]
+  },
+  {
+   "file": "futx.py",
+   "he": "המפתח נשאר בהודעת שגיאה",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "8e. a rejected order is recorded with the venue's reason, and the key and the secret "
+   ]
+  },
+  {
+   "file": "futx.py",
+   "he": "תקרת הפוזיציה הכוללת לא נאכפת",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "8g. the caps hold: one order is cut to its cap, and a whole position above its cap se"
+   ]
+  },
+  {
+   "file": "ideas.py",
+   "he": "הצעה עם חלק לא מוכר נכנסת לזירה",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "9a. an idea is kept only when every part of it is one of the arena's own values; the ",
+    "9c. with a key: the model is shown the allowed values, its answer is checked, and wha"
+   ]
+  },
+  {
+   "file": "pit.py",
+   "he": "רישום היום נדרס",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "4a. the day's values are written once a day ",
+    "4b. a value the source changed afterwards is found, and the copy of the day is kept {"
+   ]
+  },
+  {
+   "file": "regime.py",
+   "he": "המצב של היום נמדד מול עצמו",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": [
+    "6e. the usual range comes from the days before the month that is measured: a wild mon"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "המינימום שנלמד מהבורסה לא נכנס לשימוש",
+   "test": "test_v9923.py",
+   "caught": true,
+   "by": [
+    "1a. a learned minimum counts when it is above the published one, and only then ",
+    "1b. the smallest order in dollars follows it "
+   ]
+  },
+  {
+   "file": "arena.py",
+   "he": "הצעה מסוג לא קיים נכנסת לזירה",
+   "test": "test_v9922.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "tf28.py",
+   "he": "שבוע בלי ההזזה ליום שני",
+   "test": "test_v9924a_tf28.py",
+   "caught": true,
+   "by": [
+    "2a. for tfengine's nine frames the candles are tfengine's candles {'1m': True, '5m': ",
+    "2b. bounds is the exact inverse of cid for all 28 (every minute lies in its candle; t"
+   ]
+  },
+  {
+   "file": "histstore.py",
+   "he": "יום שהשתנה בדיסק לא מתגלה",
+   "test": "test_v9924b_store.py",
+   "caught": true,
+   "by": [
+    "4a. one flipped bit in one day is caught by that day's hash: verify fails and names t"
+   ]
+  },
+  {
+   "file": "candlex.py",
+   "he": "הקצה הראשון מונח מצבע הנר",
+   "test": "test_v9924c_candlex.py",
+   "caught": true,
+   "by": [
+    "5a. a green candle that made its HIGH first: measured as high first; the old walk (lo"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "היעד נספר בדקת המילוי עצמה",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "3a. a buy limit 1% under the open is filled in the first minute that trades under it ",
+    "3b. so at 1% under the open a 2% target counts as missed although the fill minute pri"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "האחוז נבחר גם על תקופת המבחן",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "2a. step 3: the percentage chosen in the fit period, its lower bound there, and its m",
+    "2g. too few candles is \"not decided\", never alive; overlapping windows count as the w"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "המדידה קוראת את ימי הכספת",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "5b. the last 365 days are in the vault and are not read: fit + hold end a year before",
+    "5f. the long frames are also measured on rolling windows with their honest sample siz"
+   ]
+  },
+  {
+   "file": "measure.py",
+   "he": "הבדיקה במחירי CEX.IO לא מושכת אחוז שנכשל",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "5v4. the lower of the two decides: positive on the venue -> the percent stays and the",
+    "5v5. end to end: a frame that passed on the long history is run again on the venue's "
+   ]
+  },
+  {
+   "file": "costs.py",
+   "he": "העלות בלי עמלת היציאה",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "1a. with nothing measured: 0.25% in + 0.25% out = 0.50%, plus the assumed slippage of",
+    "1c. an order that rests at its price pays the fee only; one that takes the market pay"
+   ]
+  },
+  {
+   "file": "gapaudit.py",
+   "he": "מה-שהיה-קורה קורא את דקת החסימה עצמה",
+   "test": "test_v9924e_gap.py",
+   "caught": true,
+   "by": [
+    "4a. a blocked buy with no measured percent: in at the open of the first minute after ",
+    "4c. nothing at or before the block's minute and nothing after the horizon is read: ga"
+   ]
+  },
+  {
+   "file": "lessons.py",
+   "he": "מכפיל גודל מעל 1 מסווג כמהדק",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "1a. tighten = an entry block, a size factor from 0 to 1, a higher required edge; ever"
+   ]
+  },
+  {
+   "file": "lessons.py",
+   "he": "לקח גודל בלי התקרה של 1",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "4y. a size lesson can never make a buy larger: a factor of 2.5 that reached the state"
+   ]
+  },
+  {
+   "file": "lessons.py",
+   "he": "לקח מקודם בלי לחיצה של המשתמש (ובלי הסמכות שהפעלת)",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "4x. nothing in lessons.py sets the status \"promoted\" but promote(), and only the user",
+    "5a. promote without by=\"user\" is refused; with it the lesson is promoted "
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "כפתור העקיפה לא מרים חסימת לקח",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "11b. the user's override lifts the lesson's block: the buy goes 0"
+   ]
+  },
+  {
+   "file": "learn28.py",
+   "he": "הלומד רואה את הנר שהוא מנבא",
+   "test": "test_v9924f_lessons.py",
+   "caught": true,
+   "by": [
+    "10b2. the forecast written at the close of candle i does not know the outcome of cand"
+   ]
+  },
+  {
+   "file": "stamp.py",
+   "he": "חותמת גבוהה על מדגם קטן מדי",
+   "test": "test_v9924d_measure.py",
+   "caught": true,
+   "by": [
+    "6b2. a high t on 6 independent candles earns no evidence points and no sample points:"
+   ]
+  },
+  {
+   "file": "unified.py",
+   "he": "התמונה המאוחדת \"שלמה\" גם כשחסר בה דבר",
+   "test": "test_v9924g_stamp_unified.py",
+   "caught": true,
+   "by": [
+    "2a. a view a page reads is not in the snapshot: not ok, the page and the view are nam",
+    "2b. a view that failed when it was collected ({error}) is not \"there\" ['page:alpha: ה"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "קציר: מספר המנות מתהפך על הגבול (קנייה-וביטול)",
+   "test": "test_v9924i_hvchurn.py",
+   "caught": true,
+   "by": [
+    "the same prices: no buy is cancelled (39, [('blha180000002000037', 'buy', 0.0002703, ",
+    "the same prices: three buys sent (depth 3), not 40 40"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "קציר: ביטול בתקרה היומית בלי אפשרות לשלוח מחדש",
+   "test": "test_v9924i_hvchurn.py",
+   "caught": true,
+   "by": [
+    "at the cap the resting buys stay on the book ([], ['blha180000002000032', 'blha180000",
+    "...and the gate is written with its code ['hv_daycap']"
+   ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "V0.01 נחשבת ישנה מ-9.9.24 והשדרוג נחסם",
+   "test": "test_v001_version.py",
+   "caught": true,
+   "by": [
+    "2a. V0.01 is later than every old version ",
+    "3a. 9.9.24 -> V0.05 is an upgrade: the old folder now runs V0.05 (2, ['בתיקייה ההיא ג"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "עמלה: כל חלון \"מאומת\" בלי לבדוק את השארית",
+   "test": "test_v002_fee.py",
+   "caught": true,
+   "by": [
+    "2a. the hidden fee is found from the balance in each window {'ok': 3, 'hidden': 0, 'u",
+    "2b. it is booked: each fill now carries 0.25% and is checked [(0.0, True), (0.0, True"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "עמלה: עמלת ה-maker מחליפה גם את ה-taker",
+   "test": "test_v002_fee.py",
+   "caught": true,
+   "by": [
+    "1c. the maker fee is measured: 0%, from 2 checked fills; the taker fee stays the decl",
+    "5a. costs.build: the maker fee measured (0), the taker fee declared (0.25%) (0.0, 0.0"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "עמלה: מילוי עם 0 שלא נבדק נספר כמדידה",
+   "test": "test_v002_fee.py",
+   "caught": true,
+   "by": [
+    "5g. three fills that read 0 and were never checked against the balance are no measure"
+   ]
+  },
+  {
+   "file": "tools.py",
+   "he": "גיבוי: כל ימי ההקלטה בלי סינון",
+   "test": "test_v002_backup.py",
+   "caught": true,
+   "by": [
+    "1d. the recordings of the last 14 days only (days 0, 1, 5, 13 in; 20 and 60 out) ['da",
+    "1e. the time machine of the last 14 days only ['state/snapshots/2026-10-13.jsonl.gz',"
+   ]
+  },
+  {
+   "file": "tools.py",
+   "he": "גיבוי: שחזור מוחק את ההקלטות הישנות",
+   "test": "test_v002_backup.py",
+   "caught": true,
+   "by": [
+    "2c. this computer's older recordings and time machine days stay (merged, not replaced"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "התראת קנייה-וביטול שלא נדלקת",
+   "test": "test_v002_ops.py",
+   "caught": true,
+   "by": [
+    "1a. the harvest's buy-and-cancel loop raises a warning (6 cancels or more in an hour,"
+   ]
+  },
+  {
+   "file": "authority.py",
+   "he": "סמכות: השהיה ביום הראשון בלי 3 ימים",
+   "test": "test_v002_authority.py",
+   "caught": true,
+   "by": [
+    "2a. days 1 and 2: counted, the harvest still in real money ('paused', {'main': 0})",
+    "2b. day 3: paused (lots keep their sells), the free cash taken off its budget, the co"
+   ]
+  },
+  {
+   "file": "authority.py",
+   "he": "סמכות: הקפאה שלא חוסמת קידומים",
+   "test": "test_v002_authority.py",
+   "caught": true,
+   "by": [
+    "4b. frozen: no promotion and no AI authority "
+   ]
+  },
+  {
+   "file": "authority.py",
+   "he": "הליבה עוקבת בלי תקרת 25% ליום",
+   "test": "test_v002_connect.py",
+   "caught": true,
+   "by": [
+    "1g. the champion goes to 0: the core comes down at most 25% a day (from 90% to 65%) {"
+   ]
+  },
+  {
+   "file": "scorecard.py",
+   "he": "דירוג: רווח עולה בלי 30 ימים חיים",
+   "test": "test_v002_connect.py",
+   "caught": true,
+   "by": [
+    "4c. profit does not rise without 30 live days, whatever the t "
+   ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "המשכיות: העברה בלי לעצור את הבוט הישן",
+   "test": "test_v003_continue.py",
+   "caught": true,
+   "by": [
+    "2a. the old bot does not stop: nothing moves, the page is told to close its window (p",
+    "3a. the old bot was asked to stop first []"
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "איחוד: תפר בלי הכפלה",
+   "test": "test_v003_lineage.py",
+   "caught": true,
+   "by": [
+    "1c. the older piece is scaled so it meets the first day here: the seam day is a zero "
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "איחוד: קובצי pickle נקראים",
+   "test": "test_v003_lineage.py",
+   "caught": true,
+   "by": [
+    "1m. never read: pickles (also inside folders that are copied: learn/, data/), keys, s"
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "איחוד: יום חופף נכנס פעמיים",
+   "test": "test_v003_lineage.py",
+   "caught": true,
+   "by": [
+    "1a. the loop: each family gets the days before its first day here (7.12 and 8.12), no",
+    "1b. nothing here changed: the current days are exactly as they were ([['2026-12-09', "
+   ]
+  },
+  {
+   "file": "consent.py",
+   "he": "אישור: אסימון מתקבל פעמיים",
+   "test": "test_v003_consent.py",
+   "caught": true,
+   "by": [
+    "3b. used too soon (a script's double click): refused, and the ticket is gone ",
+    "3d. good once "
+   ]
+  },
+  {
+   "file": "consent.py",
+   "he": "אישור: פעולה קריטית בלחיצה בלבד",
+   "test": "test_v003_consent.py",
+   "caught": true,
+   "by": [
+    "2b. a critical action: a click is NOT enough (it needs its window and ticket); its ol",
+    "3f. through ok(): the right ticket after 2 seconds passes; an unknown string does not"
+   ]
+  },
+  {
+   "file": "consent.py",
+   "he": "אישור: אסימון בלי שתי השניות",
+   "test": "test_v003_consent.py",
+   "caught": true,
+   "by": [
+    "3b. used too soon (a script's double click): refused, and the ticket is gone "
+   ]
+  },
+  {
+   "file": "scorecard.py",
+   "he": "דירוג: התשתית בכותרת",
+   "test": "test_v003_basepoint.py",
+   "caught": true,
+   "by": [
+    "3a. the real rating is the five trading areas only; infrastructure (data, research, s"
+   ]
+  },
+  {
+   "file": "basepoint.py",
+   "he": "נקודת בסיס נדרסת",
+   "test": "test_v003_basepoint.py",
+   "caught": true,
+   "by": [
+    "1g. on request a new point is written beside it (a new file) "
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "מנוע מהיר: המטמון לא מתחלף בשנה חדשה",
+   "test": "test_v003_incremental.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "פקודות הפוכות לא מוחזקות",
+   "test": "test_v003_models.py",
+   "caught": true,
+   "by": [
+    "4a. two sleeves crossing the book in opposite directions in the same cycle: the later"
+   ]
+  },
+  {
+   "file": "news.py",
+   "he": "חדשות: ישות XML נקראת",
+   "test": "test_v003_models.py",
+   "caught": true,
+   "by": [
+    "3d. a feed that declares an entity (a possible bomb) or is too large is not parsed "
+   ]
+  },
+  {
+   "file": "gbm28.py",
+   "he": "מודל: מתאמן גם על שנים מאוחרות",
+   "test": "test_v003_models.py",
+   "caught": true,
+   "by": [
+    "1c. no peek: changing a later year changes no earlier year of either record (each yea"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "נקודת פתיחה: V8 ובקרות לא נכנסים לעבודה",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "consensus.py",
+   "he": "הלוח: מקור חי בלי 30 מקרים",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "consensus.py",
+   "he": "הלוח: מקרים חופפים נספרים כבלתי תלויים",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "consensus.py",
+   "he": "הלוח: בלי שיעור הבסיס",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "דחיית post-only שולחת הודעה",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "דוח שבועי נשלח יותר מפעם בשבוע",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "loop.py",
+   "he": "החשבון האמיתי בלי t (תחום הרווח תקוע)",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "1a. the real account now has a t (until V0.04 none: the rating read None and the prof"
+   ]
+  },
+  {
+   "file": "loop.py",
+   "he": "הרווח מול V7 עם הריבית במקום המדד ההוגן",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "1b. against V7 without interest a copy of V7 is about even; against V7 as it is the i",
+    "1c. the fair benchmark is named, with why "
+   ]
+  },
+  {
+   "file": "attrib.py",
+   "he": "הפירוק: החשיפה של סוף היום במקום תחילתו",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "2b. a day V7 holds bitcoin and the account does not: the whole gap is the different s",
+    "2d. the parts add up to the gap exactly, every day; the costliest part over the perio"
+   ]
+  },
+  {
+   "file": "magnitude.py",
+   "he": "גודל התנועה: ההתאמה רואה תוויות שעוד לא נגמרו",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "3b. no look-ahead: tripling every volatility after a day changes no forecast made bef"
+   ]
+  },
+  {
+   "file": "magnitude.py",
+   "he": "גודל התנועה חי בלי כספת",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "3e. without the vault nothing is alive (the vault is opened once, by the research) "
+   ]
+  },
+  {
+   "file": "scorecard.py",
+   "he": "שורת גודל התנועה בלי תקרה",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "3g. in the rating: a separate line, at most 2 points, apart from direction "
+   ]
+  },
+  {
+   "file": "crowd.py",
+   "he": "נגד הקהל בסימן הפוך",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "4a. the crowd unusually long: against the crowd leans down for the next 7 days; the t"
+   ]
+  }
+ ],
+ "made": "2026-12-12",
+ "secs": 1326
+}

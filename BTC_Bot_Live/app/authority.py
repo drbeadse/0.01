@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""V0.02: the authority. The user's request (12.12): "give the system authority to improve the real money and the range harvest
+toward the goal", chosen as: full, inside an envelope of the whole account, frozen at a 20% drawdown.
+
+One click turns it on (the page asks once; no phrase, as the user chose for the lessons), one click turns all of it off at once.
+What it may do, and only this:
+  lower   a real sleeve whose own test does not hold at today's price (route_check, R3 for the harvest) on 3 days in a row, while the
+          loop's standing against V7 is negative (t < 0), is paused: its open lots keep their sell orders, its resting buy is
+          cancelled, and its free cash goes back to the account, where the core of V7 takes it (core_resize_on_budget). Every day after
+          that, cash a sold lot brings back is freed the same way. Allowed also while frozen: it only takes risk away.
+  raise   the loop's own ladder (loop.py, level 2), inside the envelope, in steps of 25%, 50% and 100%, only for a family the loop
+          calls a candidate whose route's test holds today, and never a route the user did not confirm once (unchanged rules; the
+          authority stands in for the level-2 phrase).
+  lessons the error loop in mode a (a tightening lesson is in force at once); a lesson that finished its shadow ("ready") is promoted.
+  AI      when the loop calls the AI family a candidate, its authority over the core target is turned on (every lock of AUTH_SAFE stays).
+  core    the champion (core_follow, loop.py): set by the engine from the loop's candidates, inside this authority only.
+Freeze  a drawdown of 20% from the account's peak (time-weighted, deposits and withdrawals left out) or a loss of 5% in one day freezes
+        every raise, promotion and new authority; lowering goes on. Only the user's click lifts it.
+Every action is written to the loop's decisions (family 'authority'), sent as a message, and shown on the live and loop pages.
+Nothing here places an order; each action goes through the account's own setters, with all their checks."""
+import time
+import pandas as pd
+
+LIMITS = dict(max_dd_pct=20., max_day_loss_pct=5., strike_days=3)
+
+
+def t_of(v):
+    """the loop's standing of a family against V7: the full verdict's t, else the interim one, else the starting point's from history"""
+    v = v or {}
+    for k in ('vs_bench', 'interim', 'start'):
+        x = v.get(k)
+        if isinstance(x, dict) and x.get('t') is not None:
+            try: return float(x['t'])
+            except Exception: pass
+    return None
+
+
+class Authority:
+    def __init__(self, loop, notify=None, log=None, clock=time.time, limits=None):
+        self.loop = loop; self.notify = notify or (lambda t: None); self.log = log or (lambda *a: None); self.clock = clock
+        self.lim = dict(LIMITS, **(limits or {}))
+
+    @property
+    def A(self):
+        return self.loop.st.setdefault('authority', dict(on=False, at=None, peak=None, prev=None, last_day=None, frozen=None, strikes={}, demoted={}, actions=[]))
+
+    def _ts(self): return time.strftime('%Y-%m-%d %H:%M', time.localtime(self.clock()))
+
+    def _act(self, action, text, done=True, push=True, **k):
+        a = dict(t=self._ts(), family='authority', action=action, done=done, text=text, **k); A = self.A
+        A['actions'] = (A.get('actions') or [])[-49:] + [a]
+        with self.loop.lock: self.loop.st['decisions'].append(a); self.loop.st['decisions'] = self.loop.st['decisions'][-300:]
+        if push: self.notify('סמכות: ' + text)
+        self.log('authority', action, text); return a
+
+    # ---- the click
+    def set(self, on, equity=None, lessons=None, aib=None):
+        """on=True with the account's equity now: the envelope (the whole account, 20% drawdown, 5% a day), the ladder's level 2,
+        the lessons in mode a. on=False: all of it off at once (nothing is sold by that)."""
+        from loop import ENV_CONFIRM, AUTO_CONFIRM
+        A = self.A
+        if on:
+            eq = float(equity or 0.)
+            if eq < 10: return dict(ok=False, error='צריך שווי של 10$ לפחות בחשבון האמיתי כדי לקבוע מעטפת')
+            r = self.loop.set_envelope(True, total_usd=round(eq, 2), per_family_usd=round(eq, 2), max_day_loss_usd=round(eq * self.lim['max_day_loss_pct'] / 100, 2),
+                                       max_dd_pct=self.lim['max_dd_pct'], allowed=['harvest'], confirm=ENV_CONFIRM)
+            if not r.get('ok'): return r
+            r = self.loop.set_autonomy(2, confirm=AUTO_CONFIRM)
+            if not r.get('ok'): return r
+            if lessons is not None:
+                lessons.authority_on = True
+                try: lessons.set_mode('a', by='authority')
+                except Exception: pass
+            A.update(on=True, at=self._ts(), peak=None, prev=None, last_day=None, frozen=None, strikes={}, equity_at_on=round(eq, 2))
+            self._act('on', f'הסמכות פעילה: מעטפת של כל החשבון ({eq:.2f}$), עצירה בירידה של {self.lim["max_dd_pct"]:g}% מהשיא או {self.lim["max_day_loss_pct"]:g}% ביום. '
+                            'מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 יושהה והכסף שלו יעבור לליבה; מועמד בלולאה יעלה בהדרגה; לקחים מוכנים יקודמו.')
+        else:
+            self.loop.set_autonomy(0); self.loop.set_envelope(False)
+            if lessons is not None:
+                lessons.authority_on = False
+                try: lessons.set_mode('c', by='authority')
+                except Exception: pass
+            if A.get('ai_by_authority') and aib is not None:
+                try: aib.set_authority(False)
+                except Exception: pass
+            A.update(on=False, at=self._ts(), frozen=None, ai_by_authority=False)
+            self._act('off', 'הסמכות כובתה: המעטפת, סולם האוטונומיה ומצב a של הלקחים כבויים. שום דבר לא נמכר בגלל זה; מסלול שהושהה נשאר מושהה עד שתחזיר אותו.')
+        self.loop.save(); return dict(ok=True, authority=self.view())
+
+    def release(self):
+        """the user lifts a freeze"""
+        from loop import AUTO_CONFIRM
+        A = self.A
+        if not A.get('frozen'): return dict(ok=False, error='הסמכות לא קפואה')
+        A['frozen'] = None; A['peak'] = None
+        if A.get('on'): self.loop.set_autonomy(2, confirm=AUTO_CONFIRM)
+        self._act('release', 'שחררת את ההקפאה: הסמכות חוזרת לפעול, והשיא נמדד מעכשיו'); self.loop.save(); return dict(ok=True, authority=self.view())
+
+    # ---- once a day, after the loop's verdicts
+    def daily(self, bots, day, ratio=None, equity=None, lessons=None, aib=None, route_ok=None, routes=None):
+        """bots: {name: LiveBot}; ratio: the real account's time-weighted growth (LiveBot.perf_ratio); route_ok(route): True or why not."""
+        A = self.A
+        if not A.get('on'):
+            if A.get('gates') and (routes or {}).get('gates'):              # V0.03: the authority is off: the enforcement it turned on goes off too
+                (routes or {})['gates'](False); A['gates'] = None; self.loop.save()
+            return []
+        acts = []; vv = self.loop.st.get('verdicts') or {}; first = A.get('last_day') != day
+        # 1. the freeze: a drawdown from the peak, or one day's loss
+        if ratio is not None and first:
+            r = float(ratio); pk = max(float(A.get('peak') or r), r); dd = (1 - r / pk) * 100 if pk > 0 else 0.; prev = A.get('prev')
+            dl = (r / float(prev) - 1) * 100 if prev else 0.; A.update(peak=pk, prev=r, dd_pct=round(dd, 2), day_pct=round(dl, 2))
+            if not A.get('frozen') and (dd >= self.lim['max_dd_pct'] or dl <= -self.lim['max_day_loss_pct']):
+                A['frozen'] = dict(t=self._ts(), why=f'ירידה של {dd:.1f}% מהשיא' if dd >= self.lim['max_dd_pct'] else f'הפסד של {-dl:.1f}% ביום')
+                self.loop.st.setdefault('autonomy', {})['level'] = 0          # no raise while frozen (the envelope stays on: the loop's level 1 still lowers)
+                acts.append(self._act('frozen', f"הסמכות קפואה: {A['frozen']['why']}. אין הגדלות ואין קידומים עד שתשחרר בדף; הקטנת סיכון ממשיכה."))
+        if equity is not None and float(equity) >= 10 and (self.loop.st.get('envelope') or {}).get('on'):
+            E = self.loop.st['envelope']; E['total_usd'] = E['per_family_usd'] = round(float(equity), 2); E['max_day_loss_usd'] = round(float(equity) * self.lim['max_day_loss_pct'] / 100, 2)
+        # 2. lower: a real harvest whose test does not hold today and that stands behind V7
+        hv_t = t_of(vv.get('hv_shadow'))
+        for n, b in (bots or {}).items():
+            try:
+                h = b.st.get('harvest') or {}; mode = h.get('mode'); S = A.setdefault('strikes', {}); D = A.setdefault('demoted', {})
+                if mode == 'real':
+                    rc = route_ok('harvest') if route_ok else True
+                    bad = rc is not True and hv_t is not None and hv_t < 0
+                    if first: S[n] = int(S.get(n) or 0) + 1 if bad else 0
+                    if bad and S[n] >= int(self.lim['strike_days']):
+                        r1 = b.set_harvest('paused'); cut = b.hv_reserved(); bi = float(((h.get('real') or {}).get('budget_in')) or 0.); r2 = None
+                        if r1.get('ok') and cut >= .01: r2 = b.set_harvest(budget=max(bi - cut, 0.))
+                        ok = bool(r1.get('ok'))
+                        if ok: D[n] = day; S[n] = 0; self.loop.st.setdefault('loop_paused', {})[n] = day
+                        acts.append(self._act('demote', f"קציר טווח ({n}) הושהה: המבחן שלו לא מחזיק {int(self.lim['strike_days'])} ימים ({rc}), והעמידה שלו מול V7 t={hv_t:.2f}. "
+                                                        f"המנות הפתוחות נשארות עם פקודות המכירה; {cut:.2f}$ פנויים עוברים לליבה." if ok else f"השהיית הקציר ({n}) נכשלה: {r1.get('error')}",
+                                              done=ok, account=n))
+                    elif bad: acts.append(self._act('strike', f"קציר טווח ({n}): המבחן לא מחזיק היום ({rc}), t={hv_t:.2f} מול V7. יום {S[n]} מתוך {int(self.lim['strike_days'])} לפני השהיה.", done=False, push=False, account=n))
+                elif mode == 'paused' and n in D:
+                    cut = b.hv_reserved(); bi = float(((h.get('real') or {}).get('budget_in')) or 0.)
+                    if cut >= .01:                                       # a lot sold since: its cash goes to the core too
+                        r2 = b.set_harvest(budget=max(bi - cut, 0.))
+                        if r2.get('ok'): acts.append(self._act('release_cash', f'קציר טווח ({n}): {cut:.2f}$ ממנה שנמכרה עוברים לליבה', push=False, account=n))
+            except Exception as e: acts.append(self._act('error', f'{n}: {type(e).__name__}: {str(e)[:120]}', done=False, push=False))
+        # 3. while not frozen: the lessons that finished their shadow, and the AI when the loop calls it a candidate
+        if not A.get('frozen'):
+            if lessons is not None:
+                for lid, L in list((lessons.st.get('lessons') or {}).items()):
+                    if L.get('status') == 'ready' and L.get('kind') != 'report':
+                        r = lessons.promote(lid, by='authority')
+                        if r.get('ok'): acts.append(self._act('promote_lesson', f"לקח {lid} קודם: {str(L.get('text'))[:140]}"))
+            if aib is not None and (vv.get('ai') or {}).get('verdict') == 'מועמד לקידום' and not (aib.st.get('authority') or {}).get('on'):
+                try:
+                    from aibrain import CONFIRM_AI
+                    r = aib.set_authority(True, confirm=CONFIRM_AI, loop_verdict='מועמד לקידום')
+                    if r.get('ok'): A['ai_by_authority'] = True; acts.append(self._act('ai_on', 'מוח ה-AI מועמד בלולאה: הסמכות שלו על יעד הליבה הופעלה (כל המנעולים שלו נשארים)'))
+                except Exception: pass
+        # 4. connect: the families that have no way to real money of their own (V0.02, section 5)
+        try: acts += self._connect(vv, day, routes or {}, bool(A.get('frozen')), first)
+        except Exception as e: acts.append(self._act('error', f'connect: {type(e).__name__}: {str(e)[:120]}', done=False, push=False))
+        A['last_day'] = day; self.loop.save(); return acts
+
+    def _connect(self, vv, day, routes, frozen, first):
+        """core_follow: the loop's best candidate without a route drives the core's target (the engine applies it: champion_target);
+        V8 (core_conservative), a factory idea (the small-money experiment) and the hourly harvest variants (the real harvest takes
+        their gate) by their own routes. A new one only when not frozen; one that is no longer a candidate for 14 days is undone."""
+        A = self.A; acts = []; cand = {f for f, v in vv.items() if v.get('verdict') == 'מועמד לקידום'}
+        def age(d0):
+            try: return (pd.Timestamp(day) - pd.Timestamp(d0)).days
+            except Exception: return 0
+        # the champion (core_follow): one step of 25%, 50%, 100% of the way from V7's target to its own, a week apart
+        C = A.get('champion'); ch = self.loop.champion() if hasattr(self.loop, 'champion') else None
+        if C:
+            if C['f'] in cand:
+                C['off'] = 0
+                if not frozen and age(C['since']) >= 7 and int(C['step']) < 3: C.update(step=int(C['step']) + 1, since=day); acts.append(self._act('follow_step', f"הליבה עוקבת אחרי {C['f']}: שלב {C['step']} מתוך 3"))
+            elif first:
+                C['off'] = int(C.get('off') or 0) + 1
+                if C['off'] >= 14: A['champion'] = None; acts.append(self._act('follow_off', f"{C['f']} כבר לא מועמד 14 ימים: יעד הליבה חוזר ל-V7"))
+        elif ch and not frozen:
+            A['champion'] = dict(f=ch[0], t=round(ch[1], 2), step=1, since=day, off=0)
+            acts.append(self._act('follow_on', f"{ch[0]} מועמד בלולאה (t={ch[1]:.2f} מול V7): יעד הליבה זז 25% מהדרך אל היעד שלו, ועוד צעד כל שבוע (עד 25% שינוי ביום)"))
+        # V8, the conservative core
+        if routes.get('core_mode'):
+            if 'v7v' in cand and not A.get('cons') and not frozen:
+                r = routes['core_mode']('conservative')
+                if r.get('ok'): A['cons'] = dict(since=day, off=0); acts.append(self._act('cons_on', 'V8 (ליבה שמרנית) מועמד בלולאה: הליבה עברה למצב השמרני'))
+            elif A.get('cons') and 'v7v' not in cand and first:
+                A['cons']['off'] = int(A['cons'].get('off') or 0) + 1
+                if A['cons']['off'] >= 14:
+                    r = routes['core_mode']('v7'); A['cons'] = None; acts.append(self._act('cons_off', 'V8 כבר לא מועמד 14 ימים: הליבה חזרה ל-V7', done=bool(r.get('ok'))))
+        # a factory idea: the small-money experiment, a quarter of the envelope (10$ at least)
+        if routes.get('experiment') and not frozen and not A.get('experiment'):
+            for f in sorted(x for x in cand if x.startswith('fx_')):
+                bud = max(10., round(float((self.loop.st.get('envelope') or {}).get('per_family_usd') or 0.) * .25, 2))
+                r = routes['experiment'](f[3:], bud)
+                if r.get('ok'): A['experiment'] = dict(f=f, since=day, budget=bud); acts.append(self._act('experiment', f"{f} מועמד בלולאה: ניסוי בכסף קטן, {bud:.2f}$ (תקרת הפסד 20%)")); break
+                acts.append(self._act('experiment_blocked', f"{f} מועמד, אבל הניסוי לא התחיל: {r.get('error')}", done=False, push=False)); break
+        # V0.03 (9.9.3.C5.12): the allocator's and the market state's enforcement in real money, while the loop calls the allocator a candidate
+        if routes.get('gates'):
+            if 'alloc' in cand and not A.get('gates') and not frozen:
+                r = routes['gates'](True)
+                if r.get('ok'): A['gates'] = dict(since=day, off=0); acts.append(self._act('gates_on', 'המקצה מועמד בלולאה: האכיפה של המקצה ושל מצב השוק נדלקה בכסף האמיתי (רק מקטינה או חוסמת כניסות)'))
+            elif A.get('gates'):
+                if 'alloc' in cand: A['gates']['off'] = 0; routes['gates'](True)
+                elif first:
+                    A['gates']['off'] = int(A['gates'].get('off') or 0) + 1
+                    if A['gates']['off'] >= 14: routes['gates'](False); A['gates'] = None; acts.append(self._act('gates_off', 'המקצה כבר לא מועמד 14 ימים: האכיפה כבתה'))
+                else: routes['gates'](True)                                 # after a restart the switches come back from the authority's state
+        # the hourly harvest variants: the real harvest takes the variant's gate
+        hv = next((f for f in ('hv_h_dir4e', 'hv_h_dir4') if f in cand), None)
+        if hv and not frozen and A.get('hv_variant') != hv: A['hv_variant'] = hv; A['hv_off'] = 0; acts.append(self._act('hv_variant', f"{hv} מועמד בלולאה: קציר הטווח האמיתי קונה רק כשהשער של {hv} פתוח"))
+        elif A.get('hv_variant') and A['hv_variant'] not in cand and first:
+            A['hv_off'] = int(A.get('hv_off') or 0) + 1
+            if A['hv_off'] >= 14: acts.append(self._act('hv_variant_off', f"{A['hv_variant']} כבר לא מועמד 14 ימים: הקציר חוזר לשער הרגיל")); A['hv_variant'] = None
+        return acts
+
+    def champion_target(self, v7_target, exposure_of, now=None):
+        """the real core's target when a champion leads: V7's target moved step x (its exposure - V7's), at most 0.25 from the target the
+        day before (as AUTH_SAFE.max_step of the AI brain); None when there is none, the authority is off or frozen, or no exposure is known."""
+        A = self.A; C = A.get('champion')
+        if not A.get('on') or A.get('frozen') or not C or v7_target is None: return None
+        ex = exposure_of(C['f'])
+        if ex is None: return None
+        steps = (.25, .5, 1.); share = steps[max(0, min(2, int(C['step']) - 1))]
+        raw = float(v7_target) + share * (float(ex) - float(v7_target)); day = time.strftime('%Y-%m-%d', time.gmtime(now if now is not None else self.clock()))
+        if C.get('applied_day') != day: C['base'] = float(C['applied']) if C.get('applied') is not None else float(v7_target); C['applied_day'] = day
+        tgt = max(0., min(1., max(C['base'] - .25, min(C['base'] + .25, raw)))); C['applied'] = round(tgt, 4)
+        return dict(target=round(tgt, 4), family=C['f'], step=int(C['step']), share=share, exposure=round(float(ex), 4), v7=round(float(v7_target), 4), raw=round(raw, 4))
+
+    def harvest_gate(self, gate, dir_gate):
+        """the real harvest's gate when an hourly variant leads: its own gate and the variant's (dir_gate(variant) -> bool or None)"""
+        A = self.A
+        if not A.get('on') or not A.get('hv_variant'): return gate
+        g = dir_gate(A['hv_variant'])
+        return bool(gate) and bool(g) if g is not None else gate
+
+    def view(self):
+        A = dict(self.A); A['actions'] = (A.get('actions') or [])[-10:][::-1]; A['limits'] = self.lim; return A

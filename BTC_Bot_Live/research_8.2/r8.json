@@ -1,0 +1,68 @@
+{
+ "base": {
+  "final": 1277.94,
+  "max_dd": -47.2,
+  "closed": 276,
+  "open": 20,
+  "mean_closed_pct": 4.159,
+  "t_closed": 47.96,
+  "lock_exits": 0,
+  "years": {
+   "2022": -41.33,
+   "2023": 99.59,
+   "2024": 17.76,
+   "2025": 3.35,
+   "2026": -12.6
+  },
+  "mean_all_pct": 2.054,
+  "t_all": 4.29
+ },
+ "lock_a0.5": {
+  "final": 1162.34,
+  "max_dd": -47.4,
+  "closed": 505,
+  "open": 20,
+  "mean_closed_pct": 1.875,
+  "t_closed": 18.48,
+  "lock_exits": 290,
+  "years": {
+   "2022": -41.88,
+   "2023": 97.61,
+   "2024": 14.13,
+   "2025": -0.37,
+   "2026": -13.1
+  },
+  "mean_all_pct": 0.774,
+  "t_all": 2.88,
+  "verdict": {
+   "final_higher": false,
+   "years_better": 0,
+   "lot_mean_t_ok": true,
+   "passed": false
+  }
+ },
+ "lock_a0.75": {
+  "final": 1229.23,
+  "max_dd": -47.2,
+  "closed": 357,
+  "open": 20,
+  "mean_closed_pct": 2.989,
+  "t_closed": 25.25,
+  "lock_exits": 106,
+  "years": {
+   "2022": -41.46,
+   "2023": 97.77,
+   "2024": 17.0,
+   "2025": 1.63,
+   "2026": -12.79
+  },
+  "mean_all_pct": 1.388,
+  "t_all": 3.67,
+  "verdict": {
+   "final_higher": false,
+   "years_better": 0,
+   "lot_mean_t_ok": true,
+   "passed": false
+  }
+ }
+}

@@ -1,0 +1,110 @@
+[
+ {
+  "name": "user PC numbers (657 MB free, 5981 MB commit): the daily brain runs, part from the page file",
+  "ok": true
+ },
+ {
+  "name": "the learning layer too (1200 MB estimate)",
+  "ok": true
+ },
+ {
+  "name": "8.2: below 250 MB physical free it still runs, at the minimal size, with the reason",
+  "ok": true
+ },
+ {
+  "name": "8.2: commit almost exhausted: runs at half size (and a MemoryError is retried smaller)",
+  "ok": true
+ },
+ {
+  "name": "plenty of RAM: runs in RAM",
+  "ok": true
+ },
+ {
+  "name": "8.2: nothing waits any more: with 200 MB free it runs at the minimal size",
+  "ok": true
+ },
+ {
+  "name": "Heavy.run actually runs it and records the mode",
+  "ok": true
+ },
+ {
+  "name": "memory(): commit headroom reported (test override)",
+  "ok": true
+ },
+ {
+  "name": "file ui.css is in the package",
+  "ok": true
+ },
+ {
+  "name": "file ui.js is in the package",
+  "ok": true
+ },
+ {
+  "name": "file charts.js is in the package",
+  "ok": true
+ },
+ {
+  "name": "file vendor/lightweight-charts.js is in the package",
+  "ok": true
+ },
+ {
+  "name": "file vendor/LICENSE-lightweight-charts.txt is in the package",
+  "ok": true
+ },
+ {
+  "name": "file vendor/NOTICE.txt is in the package",
+  "ok": true
+ },
+ {
+  "name": "lightweight-charts is the real library (> 100 KB)",
+  "ok": true
+ },
+ {
+  "name": "every page (46) has one top bar",
+  "ok": true
+ },
+ {
+  "name": "every page loads ui.css, ui.js, charts.js and help.js",
+  "ok": true
+ },
+ {
+  "name": "orders.html: the 8.1 blocks are there",
+  "ok": true
+ },
+ {
+  "name": "history.html: the 8.1 blocks are there",
+  "ok": true
+ },
+ {
+  "name": "live.html: the 8.1 blocks are there",
+  "ok": true
+ },
+ {
+  "name": "index.html: the 8.1 blocks are there",
+  "ok": true
+ },
+ {
+  "name": "every inline script and the shared scripts parse (node --check)",
+  "ok": true
+ },
+ {
+  "name": "archive: the archived harvest order is listed once",
+  "ok": true
+ },
+ {
+  "name": "exchange history: the JASMY-USD order made on the site is listed, open, from the site",
+  "ok": true
+ },
+ {
+  "name": "an order already listed is not repeated",
+  "ok": true
+ },
+ {
+  "name": "requirements: ח31-ח38 are in the registry",
+  "ok": true
+ },
+ {
+  "name": "ח31 shows the harvest shadow state",
+  "ok": true
+ }
+]
