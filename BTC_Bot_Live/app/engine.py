@@ -72,7 +72,7 @@ try:
 except Exception as _e: print('migration failed:',type(_e).__name__,_e); MIGRATED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
 if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
 conf=json.load(open(CFG,encoding='utf-8')); PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
-import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGT, attrib as ATR, crowd as CRW, markouts as MKO
+import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGT, attrib as ATR, crowd as CRW, markouts as MKO, trials as TRLM, seqtest as SQT, venueagg as VAG, aisuper as AIS
 LINEAGE=None
 try:      # V0.03 (continuity.merge): the history of earlier folders, of the package's baseline and of staged backup zips, added before anything reads state
     if (conf.get('continuity') or {}).get('merge',True) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)):
@@ -130,6 +130,16 @@ FREEZE={'arena':('הזירה ומחולל הכללים','אף אלוף לא עב
         'analog':('מצבים דומים כמקור חי','נכשלו בלוח (analog_1d/7d); נשארים הקשר בלבד'),
         'margin_live':("שלב הכסף האמיתי של המרג'ין",'אין חשבון מרג׳ין מאומת; השורט נשאר על נייר')}
 FRZ=lambda k: bool(cfgv('freeze',k,True))
+# V0.06: the engine switches V0.06 added (default on), for the safety page; a change made there (with its reason) is kept in
+# state/engine_safety_set.json and applied over config.json at every start
+ENGINE_V006=dict(paper_daily='חשבונות הנייר פעם ביום',one_paper_v006='ההחלטה האחת בנייר עד בחירה מחדש',onchain_hold='החזקת היעד בתקלת on-chain',
+                 halt_entry_v006='מעבר חד-פעמי למצב עצירה entry',spot_bench_v006='המדד הספוטי v7ns',real_twr='מדד החשבון האמיתי משוקלל זמן',one_clean_voters='בלי מצביעים שנכשלו',
+                 stall_prep='שומר התקיעה גם בהכנה',stall_tg='טלגרם לפני הפעלה מחדש',backup_in_jobs='הגיבוי בתור העבודות',markouts='markouts ודוח עלויות',
+                 venue_agg='אגרגטים של הספר',venue_health='בריאות הזירה',data_alerts='התראות נתונים',gov_delay='השהיית 24 שעות לשינוי שמגדיל סיכון',
+                 decision_meta='גרסה ו-hash בכל החלטה',board_failed_zero='משקל 0 למקור שנכשל',aisuper='המפקח (Claude)')
+try:
+    for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
+except Exception: pass
 try: MGN.FROZEN_LIVE=FRZ('margin_live')
 except Exception: pass
 def frozen_view():
@@ -137,6 +147,7 @@ def frozen_view():
     return dict(ok=True,items=[dict(key=k_,he=v_[0],why=v_[1],frozen=FRZ(k_)) for k_,v_ in FREEZE.items()],how='להפשרה: config.json, "freeze": {"<מפתח>": false}, והפעלה מחדש')
 import tf28 as TF28, histstore as HST, candlex as CDX, costs as CST, measure as MSR, stamp as STM, gapaudit as GAP, lessons as LSN, learn28 as L28, unified as UNI     # 9.9.24: the 28 frames, the full history, measured percents, the gap audit, the error loop, the stamp, the unified snapshot
 import tlsfix as TLSF, liveness as LIV, loopseed as LSD, mergebuf as MGB, barcache as BCH, v7lab as VLB, tradeplan as TPL, constants as KST, arena as ARN, diversity as DIV, consensus as CNS, execlearn as XL, autoresearch as ARS
+CNS.FAILED_ZERO=bool(ES('board_failed_zero',True))      # V0.06: a part whose record is clearly worse than a coin loses its floor weight
 TLS_MODE=TLSF.install(bool(ES('tls_os_check')))     # 9.9.7: HTTPS certificates checked as the operating system does (see tlsfix.py), before any thread opens a connection
 def migrate_995():
     """9.9.5, once per install (state/migr_995.json): data.onchain_live was false by default up to 9.9.4, and an upgrade keeps the user's
@@ -784,6 +795,14 @@ def halt_v006(b_):
     if b_.st.get('halt_mode') or (b_.cfg.get('auto_halt') not in (None,'warn')): b_.save(); return False
     b_.st['halt_mode']='entry'; b_.save(); log('halt mode',b_.name,'warn -> entry (V0.06)'); return True
 SUP=HLT.Supervisor(log=lambda *a: log(*a)); LOOP=LP.Loop(HOME,log=lambda *a: log(*a),notify=lambda t: tg(t),cfg=RSF('loop')); BRN=BSH.Brain(HOME,log=lambda *a: log(*a)); ANA=AN.Analyst(HOME,log=lambda *a: log(*a)); BHX={'h':None}; AIB=AB.AIBrain(HOME,log=lambda *a: log(*a)); P9=PM.Engine(HOME,log=lambda *a: log(*a))
+TRL=TRLM.Trials(HOME)      # V0.06: the one register of trials, and the forward vault
+try:
+    TRL.backfill(); TRL.make_vault(TRLM.FORWARD['name'],TRLM.FORWARD['start'],TRLM.FORWARD['spec'],TRLM.FORWARD['every'],TRLM.FORWARD['first_eval'])
+    for f_,m_ in LP.FAM.items(): TRL.add('family','loop',f_,'loop',key=f'family|{f_}',note=str(m_.get('test') or '')[:200])
+    for s_ in ('mag_1d','mag_7d'): TRL.add('test','magnitude',s_,'magnitude',key=f'test|magnitude|{s_}')
+except Exception as e_: log('trials',repr(e_)[:200])
+AISUP=AIS.Supervisor(HOME,key_path=AIB.key_path,log=lambda *a: log(*a),cfg=conf.get('aisuper'),trials=TRL,notify=lambda t: tg(t))      # V0.06: the supervisor (Claude through the API; reads only)
+if 'rules_l4' not in (RSF('loop') or {}): LOOP.cfg['rules_l4']=str(cfgv('loop','rules','L4')).upper()=='L4'      # V0.06: the loop's rules L4 (anytime-valid, fixed evaluation dates, a ramp)
 LOOP.real_bench='v7' if cfgv('profit','real_earns_interest',False) else ('v7ns' if str(cfgv('profit','bench','v7ns'))=='v7n' and ES('spot_bench_v006') else str(cfgv('profit','bench','v7ns')))      # V0.06: v7n kept V7's short, which a spot account cannot hold      # V0.05: the real account against V7 without the interest it cannot earn
 import authority as AUT
 AUTH=AUT.Authority(LOOP,notify=lambda t: tg(t),log=lambda *a: log(*a))      # V0.02: the authority the user turns on (authority.py)
@@ -1458,7 +1477,7 @@ def swing_job(I_,px):
             set_(_s1_open=op['t']); tg(f"תנודות (נייר): נכנס לקנייה ב-{op['entry']:,.0f}$, יעד {op['tp']:,.0f}$, עצירה {op['sl']:,.0f}$, עד {op['until']} UTC. סיכוי לפי המודל {op['p']}%.")
     except Exception: log('swing',traceback.format_exc()[-500:])
     finally: SWL.release()
-CTRL={'v7n':('V7 בלי ריבית',dict(no_rf=True)),'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.)),'v7s':('ליבה + שורט (בלי קניית טווח)',dict(share=0.)),'v6c':('ליבה + ריבית (בלי קניית טווח ובלי שורט)',dict(share=0.,short=0.))}
+CTRL={'v7n':('V7 בלי ריבית',dict(no_rf=True)),'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.)),'v7q':('V7 ספוטי עם קניית טווח ברבע גודל (מבחן 4 של V0.06)',dict(no_rf=True,short=0.,share=.25)),'v7s':('ליבה + שורט (בלי קניית טווח)',dict(share=0.)),'v6c':('ליבה + ריבית (בלי קניית טווח ובלי שורט)',dict(share=0.,short=0.))}
 def ctrl_step(key,r,px,bar_t,run):
     # control accounts for attribution: same frozen V7 code with one part switched off; their own ledger, baseline and integrity check
     led=f'{HOME}/state/ledger_{key}.csv'; bf=f'{HOME}/state/baseline_{key}.json'; L_=r['L']; ch=None
@@ -2186,6 +2205,8 @@ def replay():
     if RPX['r'] is None:
         import replay as RPL
         RPX['r']=RPL.Replay(HOME,log=lambda *a: log(*a),version=PKG.replace('BTC_Bot_Live_v','').replace('.zip',''))
+        try: RPX['r'].trials=TRL      # V0.06: its vault openings are counted
+        except Exception: pass
     return RPX['r']
 def replay_inputs():
     h_=BHX.get('h'); h_=h_.iloc[:-1] if h_ is not None and len(h_)>24*500 else None
@@ -2801,6 +2822,15 @@ def heartbeat_loop():
                 except Exception as e: log('auto backup failed',type(e).__name__)
         try: ops_ping()
         except Exception: pass
+        try: gov_tick()
+        except Exception: log('governance',traceback.format_exc()[-300:])
+        try: venue_meta_daily()
+        except Exception: pass
+        try: venue_health_hourly()
+        except Exception: log('venue health',traceback.format_exc()[-300:])
+        h_=time.strftime('%Y-%m-%d %H',time.gmtime())
+        if AISX['h']!=h_ and time.time()-STARTED>900 and ES('aisuper',True):
+            AISX['h']=h_; JOBS.thread('aisuper',aisuper_job,wait=600,tries=0)
         try: slo_daily()
         except Exception: log('slo',traceback.format_exc()[-300:])
         try:
@@ -2886,6 +2916,7 @@ def cycle_end(status,err=None):
              risk=CYC.get('risk'),state={k_:(CYC.get('state') or {}).get(k_) for k_ in ('state','why','enforce')} if CYC.get('state') else None,
              v7_target=tw.get('v7_target'),ai_target=tw.get('core_target') if tw.get('ai') else None,one_target=tw.get('core_target') if tw.get('one') else None,one_stake=(tw.get('one') or {}).get('stake'),consensus=CNS.digest(CNB.get('board')),paper_v7_target=(S.get('v7') or {}).get('target'),px=S.get('price'),plans=plans,version=PKG)
     if err: rec['error']=str(err).strip().splitlines()[-1][:300]
+    if ES('decision_meta',True): rec['code']=PKG; rec['cfg']=CFG_SHA      # V0.06: what code and which settings made this decision (as-of)
     try: pace_note(rec['total_s']); rec['pace']=PACE['mode']
     except Exception: pass
     DLOG[0].append(jclean(rec))
@@ -3129,7 +3160,8 @@ def mainloop():
             try: rk_=risk_run(px,dq_)
             except Exception: log('risk authority',traceback.format_exc()[-300:])
             CYC['state']=stx_; CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None; tk('risk')
-            extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra(),**ref_extra())      # V0.06: ref (other venues' mids), usd_ils (for the orders' record)      # 9.9.24: lessons, stamp, realizable (read from memory)
+            extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra())      # 9.9.24: lessons, stamp, realizable (read from memory)
+            extra_.update(ref_extra())                 # V0.06: ref (other venues' mids) and usd_ils, for the orders' record (livebot._life)      # 9.9.24: lessons, stamp, realizable (read from memory)
             c=core=lots=0.; Vd_=None; ch=None; tv=None; act=[]; closed=openl=None; led=pd.DataFrame(); t3=None; V3=V4v=V5v=V6v=V7v=None; car=None; ch3=ch4=ch5=ch6=None
             money_ok=True
             if (ACCTS or MARG) and SIMRT is not None:
@@ -3349,7 +3381,7 @@ def mainloop():
                     if rv_ and rv_.get('alert') and alerted!=pr['day']: alerted=pr['day']; tg('בדיקה עצמית: '+' '.join(rv_['notes']))
                     JOBS.thread('expect',daily_expect,m,pr,I_,Fb,r7['days'],wait=1800)
                     JOBS.thread('brain',brain_job,m,pr,I_,Fb,wait=1800)
-                    JOBS.thread('loop',loop_job,pr,r7,px,wait=1800); JOBS.thread('markouts',markouts_job,wait=1800,tries=0); JOBS.thread('obmodel',OBM.run,HOME,harvest_fee()*100,wait=1800,tries=0)
+                    JOBS.thread('loop',loop_job,pr,r7,px,wait=1800); JOBS.thread('markouts',markouts_job,wait=1800,tries=0); JOBS.thread('venue_agg',venue_agg_job,wait=1800,tries=0); JOBS.thread('obmodel',OBM.run,HOME,harvest_fee()*100,wait=1800,tries=0)
                     if conf.get('reconcile',True) and rec_d[0]!=pr['day']: rec_d[0]=pr['day']; JOBS.thread('reconcile',daily_reconcile,run['v7_start'],wait=3600)
                 with L: s_=dict(forecast=S.get('forecast'),skill=S.get('skill'),ranges=S.get('ranges'),review=S.get('review'),a=acct(S.get('v7'),px))
                 set_(plan=PL.make_plan(px,s_['a'],s_['ranges'],pr['cons'],pr['pend'],s_['forecast'],s_['skill'],o7),corrections=PL.corrections(r7['choices'],s_['review'],A.state,Fb))
@@ -3840,6 +3872,200 @@ def markouts_job():
             wk_=time.strftime('%G-%V',time.gmtime())
             if n_=='main' and time.gmtime().tm_wday==0 and MKX['week']!=wk_ and rep_.get('sent'): MKX['week']=wk_; tg('🧾 '+MKO.text(rep_))
         except Exception: log('markouts',n_,traceback.format_exc()[-300:])
+def _cfg_sha():
+    """the settings that make decisions, hashed (the keys, tokens and chat ids left out)"""
+    try:
+        c_={k_:v_ for k_,v_ in conf.items() if not any(w_ in str(k_).lower() for w_ in ('token','secret','key','chat','password','port'))}
+        return hashlib.sha256(json.dumps(c_,sort_keys=True,default=str).encode('utf-8')).hexdigest()[:16]
+    except Exception: return None
+CFG_SHA=_cfg_sha()
+VMX={'day':None}
+def venue_meta_daily():
+    """V0.06 (as-of): once a UTC day, what the exchange said about the pair and the fee (state/venue_meta.jsonl), so a study of a past day
+    uses the minimum, tick, lot and fee that were in force that day"""
+    d_=time.strftime('%Y-%m-%d',time.gmtime())
+    if VMX['day']==d_: return
+    b_=ACCTS.get('main') or LVB
+    if not b_ or b_.st.get('mode')=='off': return
+    VMX['day']=d_
+    try:
+        lim_=b_.venue.limits() if getattr(b_,'venue',None) is not None else None
+        r_=dict(day=d_,limits=getattr(lim_,'raw',None),fee_stated=((b_.st.get('fee_daily') or [{}])[-1] or {}).get('raw'),fees=b_.st.get('fees'),order_types={k_:(b_.st.get('order_types') or {}).get(k_) for k_ in ('post_only','stop_limit')},gtd=b_.st.get('gtd'),code=PKG)
+        with open(f'{HOME}/state/venue_meta.jsonl','a',encoding='utf-8') as f_: f_.write(json.dumps(r_,ensure_ascii=False,default=str)+'\n')
+    except Exception as e_: log('venue meta',repr(e_)[:200])
+GOVP=f'{HOME}/state/governance.json'
+def gov_delay_on(): return bool(ES('gov_delay',True)) and float(cfgv('governance','delay_h',24))>0
+def _gov_load():
+    try: return json.load(open(GOVP,encoding='utf-8'))
+    except Exception: return dict(pending={},done=[])
+def _gov_save(G_):
+    os.makedirs(os.path.dirname(GOVP),exist_ok=True); json.dump(G_,open(GOVP+'.tmp','w',encoding='utf-8'),ensure_ascii=False,indent=1); os.replace(GOVP+'.tmp',GOVP)
+def gov_request(kind,he,args,check=None,err=None):
+    """V0.06 (the research's risk governance): a change the user makes by hand that raises risk (the harvest in real money, the AI brain's
+    authority; the one-decision in real money keeps its own clock) takes effect 24 hours later (governance.delay_h) and can be cancelled
+    before; a change that lowers risk applies at once. The approval is checked now; nothing is changed now."""
+    if check is not None and not check(): return dict(ok=False,error=err or 'צריך אישור')
+    G_=_gov_load(); h_=float(cfgv('governance','delay_h',24)); now=time.time()
+    G_['pending'][kind]=dict(kind=kind,he=he,args=args,asked=round(now),at=round(now+h_*3600),asked_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now)),at_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+h_*3600)))
+    _gov_save(G_); override_note('*','gov_request',dict(kind=kind,at=G_['pending'][kind]['at_s']),dict(ok=True))
+    tg(f"⏳ {he}: נכנס לתוקף ב-{G_['pending'][kind]['at_s']} UTC (עוד {h_:g} שעות). אפשר לבטל עד אז בדף בקרה.")
+    return dict(ok=True,pending=True,at=G_['pending'][kind]['at_s'],note=f'{he}: מגדיל סיכון, לכן נכנס לתוקף בעוד {h_:g} שעות ({G_["pending"][kind]["at_s"]} UTC). אפשר לבטל עד אז.')
+def gov_cancel(kind,why):
+    G_=_gov_load(); p_=G_['pending'].pop(kind,None)
+    if p_: G_['done']=(G_.get('done') or [])[-49:]+[dict(p_,result='בוטל',why=why,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))]; _gov_save(G_); override_note('*','gov_cancel',dict(kind=kind,why=why),dict(ok=True))
+    return dict(ok=True,cancelled=bool(p_))
+def gov_tick():
+    """apply the delayed changes that came due (called every minute)"""
+    G_=_gov_load(); due_=[k_ for k_,p_ in G_['pending'].items() if time.time()>=float(p_.get('at') or 0)]
+    for k_ in due_:
+        p_=G_['pending'].pop(k_); a_=p_.get('args') or {}; r_=dict(ok=False,error='לא מוכר')
+        try:
+            if k_=='ai_authority': r_=AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
+            elif k_.startswith('harvest_real:'):
+                b_=ACCTS.get(a_.get('acct') or 'main') or LVB
+                r_=b_.set_harvest(mode='real',budget=a_.get('budget'),confirm=CNSN.CLICK,max_loss_pct=a_.get('max_loss_pct'),depth=a_.get('depth')) if b_ else dict(ok=False,error='אין חשבון')
+        except Exception as e_: r_=dict(ok=False,error=repr(e_)[:160])
+        G_['done']=(G_.get('done') or [])[-49:]+[dict(p_,result='הופעל' if (r_ or {}).get('ok') else 'נכשל',error=(r_ or {}).get('error'),t=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))]
+        tg(f"{'✅' if (r_ or {}).get('ok') else '⚠️'} {p_.get('he')}: {'נכנס לתוקף' if (r_ or {}).get('ok') else 'לא הופעל: '+str((r_ or {}).get('error'))}")
+    if due_: _gov_save(G_)
+    return due_
+def capital_view():
+    """V0.06 (the research: deposits are the main growth lever; the cliff): the real account's value against the cliff (about $52, where a
+    25-point step of V7 is under the exchange minimum) and the comfortable level ($130: a 10% step is $13), the months to it at
+    monthly_deposit, the deposits so far, and the time-weighted return (deposits not counted as profit)"""
+    b_=ACCTS.get('main') or LVB
+    if not b_: return dict(ok=False,text='אין חשבון אמיתי')
+    try:
+        q_=b_.last_quote or {}; bal_=b_.last_bal or {}; px_=float(q_.get('mid') or 0)
+        eq_=float((bal_.get('USD') or {}).get('total') or 0)+float((bal_.get('BTC') or {}).get('total') or 0)*px_
+        cliff_=52.; good_=130.; dep_=float(conf.get('monthly_deposit') or 0)
+        flows_=[f_ for f_ in (b_.st.get('flows') or []) if isinstance(f_,dict)]; dsum_=round(sum(float(f_.get('usd') or 0) for f_ in flows_),2)
+        twr_=None
+        try: twr_=round((float(b_.perf_ratio(eq_))-1)*100,2) if eq_ else None
+        except Exception: pass
+        mo_=None if eq_>=good_ else (round((good_-eq_)/dep_,1) if dep_>0 else None)
+        t_=(f"שווי {eq_:.2f}$. הצוק: כ-{cliff_:.0f}$ (מתחתיו הליבה לא יכולה לעקוב אחרי צעד של V7). רמה נוחה: {good_:.0f}$ (צעד של 10% = 13$). "
+            +(f"בהפקדה של {dep_:g}$ בחודש: עוד כ-{mo_} חודשים." if mo_ is not None else ('מעל הרמה הנוחה.' if eq_>=good_ else 'לא הוגדרה הפקדה חודשית (monthly_deposit).'))
+            +(f" הפקדות ומשיכות עד עכשיו: {dsum_:+.2f}$." if flows_ else '')+(f" תשואה משוקללת בזמן (בלי ההפקדות): {twr_:+.2f}%." if twr_ is not None else ''))
+        return dict(ok=True,equity=round(eq_,2),cliff=cliff_,good=good_,monthly_deposit=dep_,months_to_good=mo_,deposits=dsum_,twr_pct=twr_,text=t_)
+    except Exception as e_: return dict(ok=False,text='לא חושב: '+type(e_).__name__)
+def safety_switches_view():
+    """V0.06: every safety switch, its default and its value now (the executor's cfg.safety and the engine's V0.06 switches)"""
+    b_=ACCTS.get('main') or LVB; rows=[]
+    if b_:
+        ss_=(b_.st.get('safety_set') or {})
+        for k_,d_ in sorted(LB_DEF_SAFETY().items()): rows.append(dict(scope='live',key=k_,default=d_,now=b_.safe(k_,d_),set=ss_.get(k_),v006=False))
+        for k_,(d_,he_) in LV.V006_SAFE.items(): rows.append(dict(scope='live',key=k_,default=d_,now=b_.safe(k_,d_),set=ss_.get(k_),he=he_,v006=True))
+    try: es_=json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8'))
+    except Exception: es_={}
+    for k_,he_ in ENGINE_V006.items(): rows.append(dict(scope='engine',key=k_,default=True,now=bool(ES(k_,True)),set=es_.get(k_),he=he_,v006=True))
+    return dict(ok=True,rows=rows,changed=[r_ for r_ in rows if r_['now']!=r_['default']],note='כיבוי מתג בטיחות דורש סיבה ונרשם ביומן העקיפות; הדלקה חלה מיד.')
+def LB_DEF_SAFETY(): return dict(LV.DEF.get('safety') or {})
+def safety_switch_set(b):
+    sc_=str(b.get('scope') or 'live'); k_=str(b.get('key') or ''); v_=b.get('value'); why_=str(b.get('reason') or '').strip()
+    if sc_=='engine':
+        if k_ not in ENGINE_V006: return dict(ok=False,error='מתג לא מוכר')
+        v_=bool(v_); cur_=bool(ES(k_,True))
+        if cur_ and not v_ and len(why_)<4: return dict(ok=False,error='כיבוי מתג בטיחות דורש סיבה')
+        p_=f'{HOME}/state/engine_safety_set.json'
+        try: S_=json.load(open(p_,encoding='utf-8'))
+        except Exception: S_={}
+        S_[k_]=dict(v=v_,was=cur_,reason=why_[:200],t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())); wjson(p_,S_); conf.setdefault('engine_safety',{})[k_]=v_
+        r_=dict(ok=True,key=k_,value=v_,was=cur_)
+    else:
+        b_=ACCTS.get(str(b.get('acct') or 'main')) or LVB
+        if not b_: return dict(ok=False,error='אין חשבון')
+        r_=b_.set_safety(k_,v_,why_)
+    override_note(str(b.get('acct') or 'main'),'safety_switch',dict(scope=sc_,key=k_,value=v_,reason=why_[:200]),r_)
+    if r_.get('ok') and r_.get('was') is True and r_.get('value') is False: tg(f"⚠️ מתג בטיחות כובה: {k_} ({sc_}). סיבה: {why_[:160]}")
+    return r_
+def gov_view(): G_=_gov_load(); return dict(ok=True,on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=list(G_['pending'].values()),done=(G_.get('done') or [])[-10:][::-1])
+def override_note(acct,what,args,r):
+    """V0.06: the journal of the user's overrides and the safety changes (state/overrides.jsonl)"""
+    try:
+        with open(f'{HOME}/state/overrides.jsonl','a',encoding='utf-8') as f_: f_.write(json.dumps(dict(t=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime()),acct=acct,what=what,args=args,ok=bool((r or {}).get('ok',True))),ensure_ascii=False,default=str)+'\n')
+    except Exception: pass
+VHX={'h':None,'fday':None}
+def venue_agg_job():
+    """V0.06: the recorder's closed days reduced to per-minute rows, kept for good (venueagg.py)"""
+    if not ES('venue_agg',True): return
+    try:
+        a_=VAG.aggregate(HOME)
+        if a_: log('book aggregates',a_)
+    except Exception: log('book aggregates',traceback.format_exc()[-300:])
+def venue_health_hourly():
+    """V0.06: one line an hour of the venues' health (venueagg.health_row), and the money path's data alerts once a day"""
+    h_=time.strftime('%Y-%m-%d %H',time.gmtime())
+    if VHX['h']!=h_ and ES('venue_health',True):
+        VHX['h']=h_; bn_=(getattr(REC[0],'book_now',None) or {}) if REC[0] else {}
+        api_=None
+        try: api_=LVB.venue.health() if (LVB and getattr(LVB,'venue',None) is not None) else None
+        except Exception: pass
+        VAG.health_row(HOME,bn_,api_)
+    d_=time.strftime('%Y-%m-%d',time.gmtime())
+    if VHX['fday']!=d_ and time.gmtime().tm_hour>=1:
+        VHX['fday']=d_; y_=(dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=1)).strftime('%Y-%m-%d')
+        G_=(rjson(f'{HOME}/state/funding_gate.json',{}) or {}).get(y_)
+        if G_ and G_.get('closed_only_unknown') and ES('data_alerts',True): tg(f"⚠️ נתונים: ה-funding של Binance ל-{y_} לא ידוע, וגם הזירות האחרות לא הספיקו להכריע: שער קניית הטווח נסגר רק בגלל זה.")
+AISX={'h':None}
+def _brief(x_,n_=1500):
+    s_=json.dumps(x_,ensure_ascii=False,default=str); return x_ if len(s_)<=n_ else s_[:n_]+'…'
+def aisuper_dossier():
+    """V0.06: what the supervisor reads, built from the bot's own records only (no keys, no account ids, no personal data)"""
+    D_=dict(version=PKG,made=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))
+    def put(k_,fn_,n_=2500):
+        try: D_[k_]=_brief(fn_(),n_)
+        except Exception as e_: D_[k_]=f'לא נקרא: {type(e_).__name__}'
+    put('rating',lambda: {k_:v_ for k_,v_ in (goal_view() or {}).items() if k_ in ('total','areas','real','infra','why','t_vs_v7','t_vs_v7_raw')},3000)
+    put('capital',lambda: {k_:v_ for k_,v_ in capital_view().items() if k_!='text'})
+    put('attribution',lambda: (attrib_view() or {}).get('windows') or attrib_view(),2500)
+    put('costs_week',lambda: (costs_week_view() or {}).get('report'),2000)
+    put('slo',lambda: (slo_view() or {}).get('rows',[])[-7:],1500)
+    put('loop',lambda: {f_:dict(v=v_.get('verdict'),t=(v_.get('vs_bench') or {}).get('t'),gap=(v_.get('vs_bench') or {}).get('gap_pts'),days=v_.get('days'),l4={k_:(v_.get('l4') or {}).get(k_) for k_ in ('e','mean_bp','passed','futile','ramp')} if v_.get('l4') else None) for f_,v_ in (LOOP.st.get('verdicts') or {}).items()},4000)
+    put('trials',lambda: {k_:v_ for k_,v_ in trials_view().items() if k_ in ('n','n_all','families','vault_opens','other_registers','loop_best')},1500)
+    def acct_():
+        b_=ACCTS.get('main') or LVB; st_=b_.st if b_ else {}
+        return dict(mode=st_.get('mode'),halts=[dict(kind=h_.get('kind'),reason=str(h_.get('reason'))[:120],entry_only=h_.get('entry_only')) for h_ in (st_.get('halts') or [])],
+                    pauses=list((st_.get('pauses') or {}).keys()),warnings=list((st_.get('warnings') or {}).keys()),harvest=(st_.get('harvest') or {}).get('mode'),
+                    order_types=st_.get('order_types'),exec_verify={k_:(st_.get('exec_verify') or {}).get(k_) for k_ in ('t','post_only','taker_rate')},
+                    events=[dict(t=e_.get('t'),kind=e_.get('kind'),text=str(e_.get('text'))[:160]) for e_ in (st_.get('events') or [])[-25:] if e_.get('kind') in ('halt','warn','reject','error','pause','test')])
+    put('account',acct_,3000)
+    put('data',lambda: dict(onchain=(OCK.get('info') or {}),funding_gate=dict(list((rjson(f'{HOME}/state/funding_gate.json',{}) or {}).items())[-5:]),frozen=[x_['key'] for x_ in frozen_view()['items'] if x_['frozen']]),1500)
+    put('magnitude',lambda: {k_:v_ for k_,v_ in (magnitude_view() or {}).items() if k_ in ('alive','now','record','why')},1200)
+    put('governance',lambda: gov_view(),800)
+    return D_
+def aisuper_anomaly():
+    """V0.06: an anomaly worth an immediate review, or None"""
+    try:
+        r_=((slo_view() or {}).get('rows') or [])[-1:]
+        if r_ and ((r_[0].get('money_p95_s') or 0)>90 or (r_[0].get('no_decision') or 0)>24 or (r_[0].get('restarts') or 0)>=2): return 'שורת השירות: '+json.dumps(r_[0],ensure_ascii=False)
+        b_=ACCTS.get('main') or LVB
+        if b_ and any(h_.get('kind')=='kill' for h_ in (b_.st.get('halts') or [])): return 'מתג העצירה האוטומטי נדלק'
+        rep_=(costs_week_view() or {}).get('report') or {}
+        if rep_.get('vs_assumed_bps') is not None and rep_['vs_assumed_bps']<-20: return f"עלות הביצוע גבוהה מההנחה ב-{-rep_['vs_assumed_bps']} נ״ב לצד"
+    except Exception: pass
+    return None
+def aisuper_job():
+    try:
+        r_=AISUP.tick(aisuper_dossier,aisuper_anomaly())
+        if r_: log('aisuper',{k_:(v_ or {}).get('ok') for k_,v_ in r_.items()})
+    except Exception: log('aisuper',traceback.format_exc()[-300:])
+def trials_view():
+    """V0.06: the register of trials, with what the other registers tried (the arena's accounts, the factory's ideas, the lessons) and the
+    deflation of the loop's best standing: its t after Harvey-Liu for every trial in its family"""
+    v_=TRL.view(); ex_={}
+    try: ex_['arena_tested']=int(arena().st.get('tested') or 0)
+    except Exception: pass
+    try: ex_['factory_ideas']=len((fac().st.get('ideas') or {}))
+    except Exception: pass
+    try: ex_['lessons']=len(x28_loop().st.get('lessons') or {})
+    except Exception: pass
+    v_['other_registers']=ex_; v_['n_all']=int(v_.get('n') or 0)+sum(ex_.values())
+    try:
+        vv_=LOOP.st.get('verdicts') or {}; best_=max(((f_,(v_x.get('vs_bench') or {}).get('t')) for f_,v_x in vv_.items() if (v_x.get('vs_bench') or {}).get('t') is not None),key=lambda z: z[1],default=None)
+        if best_: v_['loop_best']=dict(family=best_[0],**TRLM.Trials.haircut(best_[1],max(TRL.count('loop'),len(vv_))))
+    except Exception: pass
+    return v_
 def costs_week_view():
     b_=ACCTS.get('main') or LVB
     if not b_: return dict(ok=False,why='אין חשבון')
@@ -3871,7 +4097,7 @@ def real_index(b_):
     fl=sum(float(f.get('usd') or 0) for f in (b_.st.get('flows') or []) if float(f.get('t') or 0)>t0)
     return float(eq)-fl
 SEEDABLE=('v7','hold','v7m','v7m_half','hv_shadow','hv_h','brain')      # 9.9.12: the plain hourly harvest and the continuous brain too
-SEEDABLE_V7=('v7v','v7n','v7ns','v7s','v6c')        # V0.04: V8 and the V7 control accounts: the same frozen code replayed from 2016 (their verdict at 14 live days, not 56)
+SEEDABLE_V7=('v7v','v7n','v7ns','v7q','v7s','v6c')        # V0.04: V8 and the V7 control accounts: the same frozen code replayed from 2016 (their verdict at 14 live days, not 56)
 def v7_family_hist(f_):
     """V0.04: the daily value of V8 (v7v) or a V7 control account (CTRL) over all history from 2016: the same frozen call the live account
     makes, as the history page and the portfolio study already run it (hist=True: no pinning). For the loop's starting point."""
@@ -3920,7 +4146,7 @@ def loop_seed(pr,r7,day):
 def loop_job(pr,r7,px):
     """8.2: one row a day for every family, the verdicts, and on Mondays the decisions (inside the envelope, else proposals)."""
     day=pr['day']; s=snapshot(); vals={}
-    for k in ('v7','v7n','v7ns','v7v','v7s','v6c','v6','v5','v4','v3','d','s1'):
+    for k in ('v7','v7n','v7ns','v7q','v7v','v7s','v6c','v6','v5','v4','v3','d','s1'):
         a_=s.get(k)
         if isinstance(a_,dict) and a_.get('value'): vals[k]=a_['value']
     vals['hold']=px
@@ -4339,7 +4565,7 @@ def machine_view():
     v=health_view(); v['supervisor']=SUP.view(); v['profile']=HLT.machine_profile(HOME); return v
 def snapshot(hist=False):
     with L: s=dict(S)
-    p=s['price']; s['v7']=acct(s.get('v7'),p); s['v7s']=acct(s.get('v7s'),p); s['v7v']=acct(s.get('v7v'),p); s['s1']=acct(s.get('s1'),p); s['v7n']=acct(s.get('v7n'),p); s['v7ns']=acct(s.get('v7ns'),p)
+    p=s['price']; s['v7']=acct(s.get('v7'),p); s['v7s']=acct(s.get('v7s'),p); s['v7v']=acct(s.get('v7v'),p); s['s1']=acct(s.get('s1'),p); s['v7n']=acct(s.get('v7n'),p); s['v7ns']=acct(s.get('v7ns'),p); s['v7q']=acct(s.get('v7q'),p)
     try:
         pf_=json.load(open(PFF,encoding='utf-8')) if os.path.exists(PFF) else None; vals={k:s[k]['value'] for k in ('v7n','v7v','s1') if isinstance(s.get(k),dict) and s[k].get('value') is not None}
         pv=BR.pf_value(pf_,vals) if p else None
@@ -4376,7 +4602,7 @@ def hist_get(start):
         return b
 HALLC={'busy':set(),'err':{}}
 HALL_KEYS=[('v7','V7 (ראשי)','ליבת V3, קניית טווח, ריבית ושורט של 50% כשיעד הליבה 25% או פחות'),('v7v','V8 מועמד','V7 עם יעד ליבה שקטן כשהתנודתיות גבוהה, בלי ריבית'),
-           ('v7n','V7 בלי ריבית','V7 בלי ריבית על מזומן'),('v7ns','V7 ספוטי','V7 בלי ריבית ובלי שורט: המדד של החשבון האמיתי'),('v7s','V7 בלי קניית טווח','ליבה, ריבית ושורט'),('v6c','V7 בלי טווח ושורט','ליבה וריבית'),('v6','V6','ליבה, קניית טווח וריבית'),
+           ('v7n','V7 בלי ריבית','V7 בלי ריבית על מזומן'),('v7ns','V7 ספוטי','V7 בלי ריבית ובלי שורט: המדד של החשבון האמיתי'),('v7q','V7 ספוטי, רבע קניית טווח','מבחן 4 של V0.06: קניית הטווח ברבע מהגודל, נשפט בצל לפי הירידה'),('v7s','V7 בלי קניית טווח','ליבה, ריבית ושורט'),('v6c','V7 בלי טווח ושורט','ליבה וריבית'),('v6','V6','ליבה, קניית טווח וריבית'),
            ('v5','V5','ליבה וקניית טווח שבוחרת הגדרות כל רבעון'),('v4','V4','ליבה וקניית טווח בהגדרה קבועה'),('v3','V3 ליבה','יעד חשיפה יומי של המוח בלבד'),
            ('hv','קציר טווח (מסלול 8.1)','מנות של D לבד, בעמלה של החשבון, בלי ליבה'),('d','D','המנוע הישן: גל ראשי ומנות קציר'),('hold','החזקה','קנייה ביום הראשון והחזקה')]
 CANC={}
@@ -4463,7 +4689,7 @@ def hist_all_build(start):
     except Exception: log('hist all v3',traceback.format_exc()[-200:])
     for k_,fn in (('v4',lambda: decide_v4(m,pr,start,I_)),('v5',lambda: decide_v5(m,pr,start,I_,F)),
                   ('v6',lambda: W6.simulate(I_,start=start,capital=PARAM['capital'],F=F,trips=(pr['v5_trips'] if EXCH=='binance' else pr.get('v6_trips') or pr.setdefault('v6_trips',W6.replay(W6.Z.Prep(I_,F),EXCH))),rf=W6.load_rf(RFX),exchange=EXCH)),
-                  ('v7',lambda: decide_v7(m,pr,start,I_,F,hist=True)),('v7n',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True)),('v7ns',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.)),('v7s',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.)),
+                  ('v7',lambda: decide_v7(m,pr,start,I_,F,hist=True)),('v7n',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True)),('v7ns',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.)),('v7q',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.,share=.25)),('v7s',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.)),
                   ('v6c',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.,short=0.)),('v7v',lambda: decide_v7vt(m,pr,start,I_,F,hist=True))):
         try: S_[k_]=eq_of(fn())
         except Exception: log('hist all',k_,traceback.format_exc()[-200:])
@@ -4564,6 +4790,7 @@ ACC={'v7':(LED7,LOG7,'v7','V7: החשבון הראשי. ליבת V3, קניית 
      'v6c':(f'{HOME}/state/ledger_v6c.csv',LOGC,'v6c','ביקורת: V7 בלי קניית טווח ובלי שורט (ליבה וריבית). ההפרש מ-v7s הוא תרומת השורט.'),
      'v7n':(f'{HOME}/state/ledger_v7n.csv',LOGN,'v7n','V7 בדיוק, בלי ריבית על מזומן. כך רואים כמה הבוט מרוויח מהמסחר בלבד.'),
      'v7ns':(f'{HOME}/state/ledger_v7ns.csv',LOGNS,'v7ns','V7 בלי ריבית ובלי שורט (V0.06): מה שחשבון ספוט ב-CEX.IO יכול לעשות. המדד של תחום הרווח.'),
+     'v7q':(f'{HOME}/state/ledger_v7q.csv',LOGNS,'v7q','V7 ספוטי עם קניית טווח ברבע גודל (V0.06, מבחן 4): פחות כסף ממתין בקניית הטווח, יותר בליבה. נשפט בצל לפי הירידה מהשיא.'),
      'v7v':(LEDV,LOGV,'v7v','V8 מועמד (בלי ריבית): V7 עם יעד ליבה שקטן כשהתנודתיות גבוהה (יעד תנודתיות 40%). עבר בדיקה שנקבעה מראש ב-11.11.2026: מ-2022 שארפ 1.23 מול 1.16, ירידה מרבית 28.3% מול 30.0%, ו-93% מהשווי הסופי של V7.'),
      's1':(LEDS1,LOGS1,'s1','תנודות קצרות: קנייה כשהמודל נותן 65% ומעלה, יעד 5% ועצירה 5%, עד 7 ימים. עבר את הכללים שנקבעו מראש (מ-2022: ‏109 עסקאות, ממוצע +0.85% אחרי עלויות, t ‏2.06), אבל שביר.')}
 ACH={}
@@ -5620,7 +5847,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/safety_switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)
@@ -5721,6 +5948,22 @@ class H(BaseHTTPRequestHandler):
                 b_,m_=TL.make_backup(HOME,PKG,include_keys=True); log('backup downloaded',m_['files'],'files',round(len(b_)/1e6,2),'MB','with keys (phrase typed)')
                 fn_=f'BTC_Bot_Backup_{dt.datetime.now().strftime("%Y%m%d_%H%M")}_WITH_KEYS.zip'
                 return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="{fn_}"'})
+            if self.path.startswith('/api/aisuper/'):                # V0.06: the supervisor: a question, a review now, a proposal to the pre-registration queue
+                a_=self.path.split('?')[0].rsplit('/',1)[-1]
+                if a_=='ask': return self.send_(J(AISUP.ask(b.get('q'),aisuper_dossier())),jt)
+                if a_=='review': return self.send_(J(AISUP.review_now(aisuper_dossier(),'manual')),jt)
+                if a_=='promote': return self.send_(J(AISUP.promote(str(b.get('id') or ''))),jt)
+                if a_=='cfg':
+                    if b.get('on') is not None: AISUP.cfg['on']=bool(b.get('on'))
+                    if b.get('budget_usd_month') is not None:
+                        try: AISUP.cfg['budget_usd_month']=max(0.,min(50.,float(b.get('budget_usd_month'))))
+                        except Exception: pass
+                    return self.send_(J(dict(ok=True,cfg=AISUP.cfg)),jt)
+                return self.send_(J({'ok':False,'error':'פעולה לא מוכרת'}),jt)
+            if self.path.startswith('/api/safety_switch'):           # V0.06: a safety switch set on the control page (off needs a reason)
+                return self.send_(J(safety_switch_set(b)),jt)
+            if self.path.startswith('/api/governance/cancel'):       # V0.06: a delayed change that raises risk, cancelled before it applies (lowers risk: at once)
+                return self.send_(J(gov_cancel(str(b.get('kind') or ''),'בוטל בדף בקרה')),jt)
             if self.path.startswith('/api/consent/ticket'):          # V0.03: step 1 of a critical action: the preview and a one-time ticket
                 k_=str(b.get('kind') or '')
                 if k_ not in CNSN.KINDS: return self.send_(J({'ok':False,'error':'פעולה לא מוכרת'}),jt)
@@ -5847,7 +6090,12 @@ class H(BaseHTTPRequestHandler):
                     h_=next((x for x in ANA.st['hypotheses'] if x['id']==b.get('id')),None); ok_=bool(h_) and RT.validate(json.loads(h_['rule']) if h_ else None)[0] if h_ else False
                     r={'ok':bool(ok_ and book_add(h_,'אימצת בעצמך'))}; r.update({} if r['ok'] else {'error':'הכלל לא נמצא, לא תקין, או כבר בספר'})
                 elif a=='drop_rule': AIB.st['book']=[x for x in AIB.st.get('book',[]) if x['id']!=b.get('id')]; AIB.save(); r={'ok':True}
-                elif a=='authority': r=AIB.set_authority(bool(b.get('on')),b.get('confirm'),((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
+                elif a=='authority':
+                    if bool(b.get('on')) and gov_delay_on() and not b.get('_gov'):
+                        r=gov_request('ai_authority','מוח AI מקבל סמכות על יעד הליבה',dict(on=True,confirm=b.get('confirm')),check=lambda: CNSN.ok('ai_authority',b.get('confirm')),err=consent_err('ai_authority'))
+                    else:
+                        if not bool(b.get('on')): gov_cancel('ai_authority','כובה')
+                        r=AIB.set_authority(bool(b.get('on')),b.get('confirm'),((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
                 elif a=='rule':
                     ok_,err_,R_=RT.validate(b.get('rule'))
                     if not ok_: r={'ok':False,'error':err_}
@@ -5924,8 +6172,10 @@ class H(BaseHTTPRequestHandler):
             elif a=='halt': bot.halt('manual','עצירה ידנית מהדף'); r={'ok':True}
             elif a=='resume': r=bot.resume(b.get('kind'),b.get('confirm'))
             elif a=='dismiss_warning': r=bot.dismiss_warning(b.get('kind'),b.get('hours') or 24)       # 9.9.15: a warning is dismissed, a stop is overridden, the mode is chosen
-            elif a=='override': r=bot.override(str(b.get('key') or ''),b.get('hours') or 24,off=bool(b.get('off')))
-            elif a=='halt_mode': r=bot.set_halt_mode(str(b.get('mode') or ''))
+            elif a=='override':
+                r=bot.override(str(b.get('key') or ''),b.get('hours') or 24,off=bool(b.get('off'))); override_note(bot.name,'override',dict(key=b.get('key'),hours=b.get('hours'),off=bool(b.get('off'))),r)
+            elif a=='halt_mode':
+                r=bot.set_halt_mode(str(b.get('mode') or '')); override_note(bot.name,'halt_mode',dict(mode=b.get('mode')),r)
             elif a=='swing': r=bot.set_swing(bool(b.get('on')),b.get('confirm'))
             elif a=='test': r=bot.test_connection(trade=bool(b.get('trade',True)))
             elif a=='test_margin': r=bot.test_margin()
@@ -5939,7 +6189,13 @@ class H(BaseHTTPRequestHandler):
             elif a=='add_flow': r=bot.add_flow(b.get('usd'),b.get('when'),str(b.get('note') or ''))
             elif a=='remove_flow': r=bot.remove_flow(str(b.get('id') or ''))
             elif a=='cancel_foreign': r=bot.cancel_foreign(str(b.get('key') or ''),confirm=consent_ok('cancel_foreign',b))
-            elif a=='harvest': r=bot.set_harvest(mode=b.get('mode'),budget=b.get('budget'),confirm=b.get('confirm'),max_loss_pct=b.get('max_loss_pct'),shadow_budget=b.get('shadow_budget'),depth=b.get('depth'))
+            elif a=='harvest':
+                if b.get('mode')=='real' and gov_delay_on() and not b.get('_gov') and ((bot.st.get('harvest') or {}).get('mode')!='real'):
+                    r=gov_request('harvest_real:'+bot.name,'קציר טווח בכסף אמיתי',dict(acct=bot.name,mode='real',budget=b.get('budget'),confirm=True,max_loss_pct=b.get('max_loss_pct'),depth=b.get('depth')),
+                                  check=lambda: CNSN.ok('harvest_real',b.get('confirm')),err=consent_err('harvest_real'))
+                else:
+                    if b.get('mode') and b.get('mode')!='real': gov_cancel('harvest_real:'+bot.name,'הקציר הועבר ל-'+str(b.get('mode')))
+                    r=bot.set_harvest(mode=b.get('mode'),budget=b.get('budget'),confirm=CNSN.CLICK if b.get('_gov') else b.get('confirm'),max_loss_pct=b.get('max_loss_pct'),shadow_budget=b.get('shadow_budget'),depth=b.get('depth'))
             elif a=='harvest_sell_all': r=bot.hv_sell_all(b.get('confirm'))
             elif a=='holds':
                 with bot.lock: bot._holds_check(bot.last_bal,force=True); bot._publish(bot.last_quote)

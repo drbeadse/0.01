@@ -505,6 +505,10 @@ def vault_once(store, summ, replay, C=None, P=None):
     P = dict(P0, **(P or {})); C = C or CO.from_view((summ or {}).get('costs'))
     if not summ or not summ.get('ok'): return dict(ok=False, why='אין מדידה')
     if replay is None or not replay.can_open(): return dict(ok=False, why='הכספת כבר נפתחה בגרסה הזאת: היא נפתחת פעם אחת לגרסה')
+    tr_ = getattr(replay, 'trials', None)            # V0.06: counted in the one register of trials
+    if tr_ is not None:
+        try: tr_.add('vault_open', 'vault_2025', f'vault opened by the measured-percent study, version {getattr(replay, "version", "?")}', 'measure', status='ran', key=f'measure|{getattr(replay, "version", "?")}')
+        except Exception: pass
     last = int(summ['last_min']); v0 = last + 1 - P['vault_days'] * 1440; rows = []
     for name, f in (summ.get('frames') or {}).items():
         for u, x in (((f or {}).get('real') or {}).get('open') or {}).items():

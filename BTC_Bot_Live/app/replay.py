@@ -202,7 +202,12 @@ class Replay:
             import multi as M
             R = M.run(C, F, MP); full = walk(R, 0)['T']; v = full.iloc[-P['vault_days']:] if len(full) > P['vault_days'] else full.iloc[0:0]; need = t_required(M.N_JUDGED + len(self.st['opens']) + 1)
             res['tracks'] = dict(t_required=need, days=int(len(v)), rows=[dict(track=tr, label=M.LABEL[tr], **stats(v[tr].values), passed=bool(stats(v[tr].values)['t'] >= need)) for tr in v.columns])
-        self.st['opens'].append(res); self.save(); return dict(ok=True, result=res)
+        self.st['opens'].append(res); self.save()
+        tr_ = getattr(self, 'trials', None)          # V0.06: every opening of the vault is a trial in the one register (trials.py)
+        if tr_ is not None:
+            try: tr_.add('vault_open', 'vault_2025', f'vault opened by the replay, version {self.version}', 'replay', status='ran', key=f'replay|{self.version}|{len(self.st["opens"])}')
+            except Exception: pass
+        return dict(ok=True, result=res)
 
     # ---- one run of everything that is cheap; the arena replay continues with its budget
     def step(self, h=None, extra=None, C=None, F=None, P=None, MP=None, live=None, live_var=None):

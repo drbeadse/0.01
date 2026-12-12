@@ -24,6 +24,49 @@ def get(u, as_text=False):
     return b.decode('utf-8', 'replace') if as_text else json.loads(b)
 
 
+SEEN_MAX_BYTES = 8 * 1024 * 1024
+NON_PIT = ('metrics_daily.csv',)          # V0.06: series re-fetched for every day each time (Binance's daily metrics): their past rows may change
+
+
+def seen_scan(d, now=None):
+    """V0.06 (point in time, the research): for every series file in data/collect, the first time each row's key was seen and a hash of the
+    row as it was then (data/collect/_seen/<file>.jsonl: t_seen, key, sha). A row whose content changes later is written again with
+    revised=True, so a study can use only what was known on its date and can count the revisions. Small files only; never raises."""
+    import hashlib
+    now = time.time() if now is None else now; sd = os.path.join(d, '_seen'); os.makedirs(sd, exist_ok=True)
+    stp = os.path.join(sd, '_state.json')
+    try: S = json.load(open(stp, encoding='utf-8'))
+    except Exception: S = {}
+    changed = False
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith('.csv'): continue
+        p = os.path.join(d, fn)
+        try:
+            mt = os.path.getmtime(p)
+            if os.path.getsize(p) > SEEN_MAX_BYTES or S.get(fn, {}).get('mt') == mt: continue
+            known_p = os.path.join(sd, fn + '.keys.json')
+            try: K = json.load(open(known_p, encoding='utf-8'))
+            except Exception: K = {}
+            out = []
+            with open(p, encoding='utf-8', errors='replace') as f:
+                f.readline()
+                for line in f:
+                    line = line.rstrip('\n')
+                    if not line: continue
+                    k = line.split(',', 1)[0]; h = hashlib.sha256(line.encode('utf-8')).hexdigest()[:16]
+                    if k not in K: K[k] = h; out.append(dict(t_seen=round(now), key=k, sha=h))
+                    elif K[k] != h: K[k] = h; out.append(dict(t_seen=round(now), key=k, sha=h, revised=True))
+            if out:
+                with open(os.path.join(sd, fn + '.jsonl'), 'a', encoding='utf-8') as f_:
+                    for r in out: f_.write(json.dumps(r) + '\n')
+                json.dump(K, open(known_p + '.tmp', 'w', encoding='utf-8')); os.replace(known_p + '.tmp', known_p)
+            S[fn] = dict(mt=mt, rows=len(K), revised=int(S.get(fn, {}).get('revised') or 0) + sum(1 for r in out if r.get('revised')), non_pit=fn in NON_PIT); changed = True
+        except Exception: continue
+    if changed:
+        json.dump(S, open(stp + '.tmp', 'w', encoding='utf-8')); os.replace(stp + '.tmp', stp)
+    return S
+
+
 class Collector(threading.Thread):
     def __init__(self, home, run_cfg=None):
         super().__init__(daemon=True)
@@ -360,6 +403,9 @@ class Collector(threading.Thread):
                 except Exception as e:
                     st = {**st, 'ok': False, 'err': f'{type(e).__name__}: {str(e)[:120]}'}; self.next[n] = now + min(per, 300)
                 with self.L: self.status[n] = st
+                if st.get('ok'):
+                    try: seen_scan(self.dir)
+                    except Exception: pass
             time.sleep(1)
 
     def snapshot(self):

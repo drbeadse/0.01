@@ -220,6 +220,8 @@ class Authority:
         ex = exposure_of(C['f'])
         if ex is None: return None
         steps = (.25, .5, 1.); share = steps[max(0, min(2, int(C['step']) - 1))]
+        rp = (((getattr(self.loop, 'st', None) or {}).get('verdicts') or {}).get(C['f']) or {}).get('l4', {}).get('ramp')
+        if rp is not None and getattr(self.loop, 'cfg', {}).get('rules_l4'): share = min(share, float(rp))      # V0.06: rules L4's capital ramp (10%, 25%, 50% of the way)
         raw = float(v7_target) + share * (float(ex) - float(v7_target)); day = time.strftime('%Y-%m-%d', time.gmtime(now if now is not None else self.clock()))
         if C.get('applied_day') != day: C['base'] = float(C['applied']) if C.get('applied') is not None else float(v7_target); C['applied_day'] = day
         tgt = max(0., min(1., max(C['base'] - .25, min(C['base'] + .25, raw)))); C['applied'] = round(tgt, 4)

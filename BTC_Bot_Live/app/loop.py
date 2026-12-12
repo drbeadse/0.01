@@ -90,6 +90,7 @@ FAM = {
     'v7n': dict(label='V7 בלי ריבית', test='כמו V7', passed=True, route=None),
     'v7v': dict(label='V8 מועמד: ליבה שמרנית', test='R1: לא עבר כתחליף; מקטין ירידות מעט ומרוויח פחות', passed=False, route='core_conservative'),
     'v7s': dict(label='V7 בלי קניית טווח', test='ביקורת', passed=False, route=None),
+    'v7q': dict(label='V7 ספוטי, קניית טווח ברבע גודל (צל, מבחן 4)', test='research_V0.06 מבחן 4: ירידה ו-CVaR נמוכים מ-V7 הספוטי, ותשואה שנתית לא פחות מנקודה מתחתיו; נשפט קדימה מול v7ns', passed=True, route=None),
     'v7ns': dict(label='V7 ספוטי (בלי ריבית ובלי שורט)', test='המדד של החשבון האמיתי', passed=True, route=None),
     'v6c': dict(label='ליבה בלבד (המדד)', test='המדד של הלולאה', passed=True, route=None),
     'v6': dict(label='V6', test='גרסה קודמת', passed=False, route=None), 'v5': dict(label='V5', test='גרסה קודמת', passed=False, route=None),
@@ -119,10 +120,22 @@ RULES_L2 = dict(version='L2', written='2026-11-19', min_days=56, t_min=2., promo
                 window_days=365, pending_days=14)
 RULES_L3 = dict(version='L3', written='2026-12-02', min_days=56, live_min=14, t_min=2.5, live_t_floor=-1., promote_dd_pts=2., demote_lots=20, demote_days=56, bench='v7',
                 week_day=0, window_days=365, pending_days=14, seed_days=365, seed_min=60)
+# V0.06 (the research, package 4): L4 is L3 read the way a test read every day must be read. On top of L3's verdict: (1) promotion only on
+# fixed evaluation dates, every 28 days from the forward vault's first one (between them a standing is provisional and moves nothing);
+# (2) the live record alone, separate from the seed, must pass an anytime-valid test (seqtest.py: mixture SPRT at alpha 0.05) against
+# the benchmark, and a family whose confidence sequence can no longer reach zero is stopped for futility; (3) money comes in steps,
+# 10%, 25%, 50% of the way (one step per evaluation date while the test holds), not all at once; (4) only the families with a reason to
+# be judged are judged (ACTIVE); the rest are kept and recorded but archived. Switch: research_safety.loop.rules_l4 (the engine: loop.rules).
+RULES_L4 = dict(version='L4', written='2026-12-12', first_eval='2027-01-10', every_days=28, alpha=.05, mix_r=.1, min_live=28, ramp=(.10, .25, .50),
+                active=('v7v', 'hv_shadow', 'one', 'ai', 'alloc', 'planner', 'v7s', 'v7q', 'hv_h_dir4e'),
+                why_active=dict(v7v='V8: has a route (the conservative core) and passed its pre-registered test', hv_shadow='the harvest\'s own route: is it worth money at all',
+                                one='the one-decision: forward test 8 of the research', ai='the AI brain: forward-only by design', alloc='the allocator: has a route (the gates)',
+                                planner='the planner with lessons: the only order planner with a forward record', v7s='V7 without the range buy: what the range buy adds',
+                                v7q='research test 4: the range buy at a quarter size (judged by drawdown)', hv_h_dir4e='the hourly harvest variant with a route (the harvest gate)'))
 AUTO_CONFIRM = 'אני מאשר אוטונומיה במעטפת'
 LADDER = dict(steps=(.25, .5, 1.), step_days=14, off_weeks=2, written='2026-12-02')
 SAFE_DEF = dict(ladder=True, respect_user=True, total_cap=True, limits=True, promote_phrase=True, mtm_pause=True, rules_v7=True, registry_check=True, seed_history=True,
-                follow_candidates=True)      # V0.06: a family with no route of its own can be a candidate too (the champion the core follows, under the authority)
+                follow_candidates=True, rules_l4=False)      # V0.06 (rules_l4: the engine turns it on, loop.rules 'L4'): a family with no route of its own can be a candidate too (the champion the core follows, under the authority)
 SAFE_OFF = {k: False for k in SAFE_DEF}
 REG_OF = {'hv_shadow': 'R3', 'v7m_half': 'R6b', 'v7m': 'R6', 'v7v': 'R1'}     # the registry test behind each family's 'passed'
 
@@ -278,7 +291,7 @@ class Loop:
         return bud if ok else 0.
 
     # V0.02: which family may drive the real core (core_follow, under the authority only)
-    FOLLOW_NOT = ('hold', 'real', 'v7', 'v6c', 'mt_alloc', 'v7ns')
+    FOLLOW_NOT = ('hold', 'real', 'v7', 'v6c', 'mt_alloc', 'v7ns', 'v7q')
 
     def champion(self):
         """The candidate family (the loop's own verdict 'מועמד לקידום') that has no route of its own and whose daily exposure is recorded,
@@ -462,8 +475,71 @@ class Loop:
                 else: v.update(verdict='פועל כרגיל' if meta['route'] else 'מדד', why=f"t={ts} מול V7 על {vb['n']} ימים ({vb['gap_pts']:+.1f} נקודות); קידום רק מ-t={R['t_min']:g}")
             out[f] = v
         self._hv_real(out, harvest_lots, harvest_capped, books, day)
+        if self.cfg.get('rules_l4'):
+            try: self._l4(out, day or self.st.get('last_day'))
+            except Exception as e_: self.log('loop L4', repr(e_)[:200])
         with self.lock: self.st['verdicts'] = out; self.save()
         return out
+
+    def _excess(self, f, bench):
+        """the family's daily excess return over the benchmark on its live days (the seed is not in it)"""
+        s = self.series(f)
+        if len(s) < 3 or len(bench) < 3: return []
+        j = pd.concat([s, bench], axis=1, join='inner').dropna()
+        if len(j) < 3: return []
+        r = j.pct_change().dropna(); return [float(a - b) for a, b in zip(r.iloc[:, 0], r.iloc[:, 1]) if np.isfinite(a) and np.isfinite(b)]
+
+    def _maxdd(self, s):
+        if len(s) < 2: return None
+        v = s.astype(float); return round(float((v / v.cummax() - 1).min() * 100), 2)
+
+    def eval_due(self, day, R4=None):
+        """the latest fixed evaluation date on or before `day`, and the next one"""
+        import datetime as dt
+        R4 = R4 or RULES_L4; d0 = dt.date.fromisoformat(R4['first_eval']); d = dt.date.fromisoformat(str(day)[:10]); step = dt.timedelta(days=int(R4['every_days']))
+        if d < d0: return None, d0.isoformat()
+        k = (d - d0).days // int(R4['every_days']); last = d0 + k * step; return last.isoformat(), (last + step).isoformat()
+
+    def _l4(self, out, day):
+        """V0.06: rules L4 over L3's verdicts (see RULES_L4)"""
+        import seqtest as SQ
+        R4 = RULES_L4; R = self.rules; bench = self.series(R['bench']); L4 = self.st.setdefault('l4', {}); fams = L4.setdefault('fam', {})
+        due, nxt = self.eval_due(day, R4); first_eval = bool(due and L4.get('last_eval') != due)
+        if first_eval: L4['last_eval'] = due
+        for f, v in out.items():
+            if f == R['bench'] or v.get('verdict') == 'מדד' or f == 'hv_real': continue
+            x = self._excess(f, bench); j = SQ.judge(x, R4['alpha'], R4['mix_r'], 0., R4['min_live'])
+            F = fams.setdefault(f, dict(ramp=0., since=None, archived=False))
+            active = f in R4['active'] or f.startswith('fx_')
+            v['l4'] = dict(j, active=active, ramp=F['ramp'], eval=due, next_eval=nxt)
+            if f == 'v7q':                     # research test 4: judged by its drawdown against the spot V7
+                v['l4'].update(dd=self._maxdd(self.series(f)), dd_bench=self._maxdd(self.series('v7ns')))
+            if not active:
+                if v.get('verdict') in ('מועמד לקידום', 'פועל כרגיל', 'אוסף נתונים', 'נשאר בצל'):
+                    v['verdict_l3'] = v.get('verdict'); v.update(verdict='ארכיון', why='L4: נרשם ונמדד, לא נשפט כל יום (רק 5 עד 10 משפחות עם סיבה נשפטות). ' + str(v.get('why') or '')[:160])
+                continue
+            if j.get('futile') and v.get('verdict') != 'מועמד לקידום':
+                F['archived'] = True; F['ramp'] = 0.
+                v['verdict_l3'] = v.get('verdict'); v.update(verdict='ארכיון', why=f"L4: עצירה בגלל חוסר תוחלת: הגבול העליון של רצף הביטחון ({j['hi_bp']:+.2f} נ״ב ליום) מתחת לאפס על {j['n']} ימים חיים")
+                continue
+            if v.get('verdict') == 'מועמד לקידום':
+                if first_eval:
+                    if j.get('passed'):
+                        st_ = list(R4['ramp']); F['ramp'] = next((r for r in st_ if r > F['ramp'] + 1e-9), st_[-1]); F['since'] = F['since'] or due
+                    else: F['ramp'] = 0.
+                if F['ramp'] <= 0:
+                    v['verdict_l3'] = 'מועמד לקידום'
+                    why_ = (f"L4: עבר את L3, אבל {('המבחן הרציף על הימים החיים לא עבר (e=' + str(j.get('e')) + ', הרף ' + str(j.get('bar')) + ')') if j.get('e') is not None else 'אין מספיק ימים חיים'}"
+                            if first_eval else f"L4: מעמד זמני; קידום רק בתאריך הערכה (הבא: {nxt})")
+                    v.update(verdict='מועמד זמני', why=why_ + '. ' + str(v.get('why') or '')[:160])
+                else: v['l4']['ramp'] = F['ramp']; v['why'] = f"L4: מועמד בשלב {int(F['ramp'] * 100)}% מהדרך (מאז {F['since']}). " + str(v.get('why') or '')[:200]
+            elif first_eval and F['ramp'] > 0: F['ramp'] = 0.
+        L4['t'] = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))
+
+    def l4_view(self):
+        R4 = RULES_L4; vv = self.st.get('verdicts') or {}; due, nxt = self.eval_due(time.strftime('%Y-%m-%d', time.gmtime(self.clock())), R4)
+        return dict(on=bool(self.cfg.get('rules_l4')), rules=dict(R4, active=list(R4['active'])), last_eval=(self.st.get('l4') or {}).get('last_eval'), next_eval=nxt,
+                    families={f: v.get('l4') for f, v in vv.items() if v.get('l4')})
 
     def _hv_real(self, out, harvest_lots, harvest_capped, books, day):
         """The real harvest route: proven unprofitable (9.9.3: with the open lots marked to market), its own loss cap, or the envelope's limits."""

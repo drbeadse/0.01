@@ -33,6 +33,12 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <button class="p" onclick="bDecide()">החלט עכשיו</button><button onclick="bPrev()">הצג מה המוח קורא</button><span class="m" id="b_msg"></span></div>
 <pre class="j" id="b_pv" style="display:none"></pre>
 <div class="g" id="b_cards"></div><div id="b_chart"></div>
+<h2>המפקח: Claude דרך ה-API (V0.06, קורא בלבד)</h2>
+<div class="c w"><div class="m" id="sv_s">נטען…</div>
+<div class="row"><input id="sv_q" style="width:60%" aria-label="שאלה למפקח" placeholder="שאלה למפקח על המערכת (למשל: מה עולה לחשבון הכי הרבה כסף השבוע?)"><button onclick="svAsk()">שאל</button><button onclick="svReview()">סקירה עכשיו</button></div>
+<div class="m" id="sv_a" style="white-space:pre-wrap"></div>
+<h3>הסקירות האחרונות</h3><div id="sv_rv" class="m"></div>
+<h3>הצעות (השערות; לא מופעלות)</h3><table><thead><tr><th>מתי</th><th>הצעה</th><th>השערה ותוכנית בדיקה</th><th>מצב</th><th></th></tr></thead><tbody id="sv_p"></tbody></table></div>
 <h2>החלטות המוח</h2><div class="c w"><table><thead><tr><th>מתי</th><th>מקור</th><th>מחיר</th><th>ביטקוין</th><th>שורט</th><th>קציר</th><th>ציפייה</th><th>מה קרה</th><th>למה</th></tr></thead><tbody id="b_dec"></tbody></table></div>
 <h2>הכלים של המוח: שאל את הבוט</h2>
 <div class="c"><div class="m">לפני שהוא מחליט, Claude יכול להריץ בדיקות על הנתונים של הבוט: לבדוק כלל מול ההיסטוריה, לשאול מה הסיכוי שהמחיר ייגע ברמה, לראות מה קרה בעבר לפקודת לימיט מסוימת, לחפש במרשם המחקרים, לקרוא את לוח האירועים, את הרשומה של כל משפחה ואת מאגר הניסיון. כל כלי רק קורא ומחשב: אף אחד מהם לא שולח פקודה, לא משנה הגדרה ולא רואה מפתח. אפשר להריץ את אותם כלים כאן בעצמך.</div>
@@ -158,4 +164,13 @@ async function bRule(){let r;try{r=JSON.parse($('b_rule').value)}catch(e){$('b_m
 async function bAuth(on){let c=null;if(on){c=await approve('ai_authority');if(!c)return}const j=await post2('/api/aibrain/authority',{on,confirm:c});$('b_msg').textContent=j.ok?(on?'למוח יש סמכות':'הסמכות חזרה ל-V7'):'לא בוצע: '+(j.error||'');bLoad()}
 bLoad();setInterval(bLoad,60000);
 load();setInterval(load,60000);
+
+async function svLoad(){try{const v=await (await fetch('/api/aisuper',{cache:'no-store'})).json();const E=id=>document.getElementById(id);
+ E('sv_s').textContent=(v.available?('מחובר ('+v.model+'). ':'לא מחובר: '+(v.why||'')+'. '))+'הוצאה החודש '+(v.spent_month||0).toFixed(2)+'$ מתוך תקרה של '+v.budget+'$. '+(v.batch?'סקירה שבועית בעיבוד. ':'')+(v.last_error?'שגיאה אחרונה: '+v.last_error+'. ':'')+v.note;
+ const R=E('sv_rv');R.replaceChildren();(v.reviews||[]).forEach(r=>{const d=document.createElement('div');d.textContent=r.t+' · '+(r.kind)+': '+(r.ok?(r.summary||''):('לא נקראה: '+(r.why||'')))+((r.findings||[]).length?' · ממצאים: '+r.findings.map(f=>'['+f.severity+'] '+f.text).join(' | '):'');R.appendChild(d)});
+ const T=E('sv_p');T.replaceChildren();(v.proposals||[]).forEach(p=>{const tr=document.createElement('tr');[p.t,p.title,p.hypothesis+' · בדיקה: '+p.test_plan,p.state=='queued'?'בתור הרישום-מראש':'הוצעה'].forEach(x=>{const td=document.createElement('td');td.className='wrap';td.textContent=x;tr.appendChild(td)});
+  const td=document.createElement('td');if(p.state!=='queued'){const b=document.createElement('button');b.textContent='לתור הרישום-מראש';b.onclick=async()=>{await post2('/api/aisuper/promote',{id:p.id});svLoad()};td.appendChild(b)}tr.appendChild(td);T.appendChild(tr)})}catch(e){}}
+async function svAsk(){const q=document.getElementById('sv_q').value.trim();if(!q)return;const a=document.getElementById('sv_a');a.textContent='שואל…';const r=await post2('/api/aisuper/ask',{q});a.textContent=r.ok?(r.answer+(r.proposals?'\n('+r.proposals+' הצעות נרשמו כהשערות)':'')):('לא נענה: '+(r.error||''));svLoad()}
+async function svReview(){if(!confirm('סקירה עכשיו עולה עד כ-0.30$ מתוך התקרה החודשית. להמשיך?'))return;const a=document.getElementById('sv_a');a.textContent='סוקר…';const r=await post2('/api/aisuper/review',{});a.textContent=r.ok?((r.review||{}).summary||''):('לא בוצע: '+(r.error||''));svLoad()}
+svLoad();setInterval(svLoad,120000);
 </script></body></html>

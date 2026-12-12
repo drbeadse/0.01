@@ -454,6 +454,14 @@ def fee_model_from(st, measured=False, min_n=2):
                 source='מילויים אמיתיים' if obs is not None else ('הבורסה' if st.get('fees') else 'ברירת מחדל 0.25%'))
 
 
+# V0.06: the switches V0.06 added to cfg['safety'] (read with their default inline; listed here for the safety page and the docs)
+V006_SAFE = dict(core_v006=(True, 'ליבה נאמנה ל-V7: רצועה, מינימום אפקטיבי, שארית, התראת צוק'), min_buffer=(1.1, 'מכפיל המינימום האפקטיבי של הליבה'),
+                 core_band=(.02, 'רצועת הליבה (חלק מהשווי), כמו V7 הקפוא'), core_band_min_usd=(10., 'רצועת הליבה המינימלית בדולרים'),
+                 cliff_alert_usd=(60., 'התראה יומית כשהשווי מתחת לזה'), chase_gtd=(True, 'פקודת ליבה ממתינה עם תפוגה בבורסה (GTD)'), chase_gtd_h=(2., 'שעות התפוגה'),
+                 fill_piece_px=(True, 'מילוי חלקי: כל חלק במחיר שלו'), fee_daily=(True, 'קריאה יומית של העמלה המוצהרת'), kill_switch=(True, 'מתג עצירה אוטומטי'),
+                 kill_orders_h=(12, 'פקודות בשעה שמפעילות את מתג העצירה'), kill_rejects_30m=(5, 'דחיות ב-30 דקות שמפעילות את מתג העצירה'),
+                 orders_life=(True, 'יומן מחזור החיים של כל פקודה'), quote_policy=('current', "מדיניות הציטוט: current, או inside_peg (נרשמת בצל)"))
+
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
         # 7.8: several accounts. 'main' keeps the paths of earlier versions; another account has its own state folder and keys file
@@ -465,6 +473,8 @@ class LiveBot:
         self.lock = threading.RLock(); self.plan = None; self.venue = None; self.public = None; self.stop = False; self.depth_fn = None   # 9.9: side -> BTC within 0.1% (set by the engine from the recorder)
         self.curves = load_curve(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard_curve.json'))
         self.st = self._load(); self._halt_now = None; self._streak = 0; self.plan_at = None; self._sync_ok = True
+        for k_, x_ in (self.st.get('safety_set') or {}).items():      # V0.06: a switch the user set on the safety page (with its reason) outlives a restart
+            self.cfg.setdefault('safety', {})[k_] = x_.get('v')
         self._boot = clock(); self._my_cids = set(); self._twin_after = self._boot     # 9.9.5: this process's start and the order ids it sent (safety.twin_guard)
         self.status = {}; self._need_bal = False; self.last_bal = None; self.last_quote = None; self._bal_t = 0; self._streak = 0
         if not self.st.get('flows_v80') and self.st.get('started_at') and os.path.exists(f'{self.dir}/equity.csv'):
@@ -2173,6 +2183,20 @@ class LiveBot:
                 try: self._fee_daily(v)
                 except Exception: self.log('live fee daily', traceback.format_exc()[-300:])
             self._short(q); self._equity_log(q); self._publish(q); self.save()
+
+    def set_safety(self, key, value, reason=''):
+        """V0.06 (the safety page): one switch of cfg['safety'] set by the user. Turning a safety switch off needs a reason; every change is
+        kept with its reason and time (state: safety_set) and outlives a restart."""
+        known = set((DEF.get('safety') or {}).keys()) | set(V006_SAFE)
+        if key not in known: return dict(ok=False, error='מתג לא מוכר')
+        cur = self.safe(key, (DEF.get('safety') or {}).get(key, V006_SAFE.get(key, (None,))[0]))
+        if isinstance(cur, bool) or isinstance(value, bool): value = bool(value)
+        if cur is True and value is False and len(str(reason or '').strip()) < 4: return dict(ok=False, error='כיבוי מתג בטיחות דורש סיבה (לפחות כמה מילים)')
+        with self.lock:
+            self.cfg.setdefault('safety', {})[key] = value
+            self.st.setdefault('safety_set', {})[key] = dict(v=value, was=cur, reason=str(reason or '')[:200], t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())))
+            self._event('safety', f"מתג בטיחות {key}: {cur} → {value}" + (f" (סיבה: {str(reason)[:120]})" if reason else ''), push=value is False and cur is True); self.save()
+        return dict(ok=True, key=key, value=value, was=cur)
 
     def _life(self, rec, ev, **kw):
         """V0.06 (safety.orders_life, the research: an order's whole life is the raw material of every cost and markout study): one line per

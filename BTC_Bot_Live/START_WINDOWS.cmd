@@ -25,10 +25,16 @@ echo Installing components...
 "%PY%" -m pip install --no-warn-script-location -r requirements.txt
 if errorlevel 1 goto fail
 :run
+rem V0.06: the supervisor (Claude through the API) needs the official anthropic library; an install that already runs gets it once,
+rem and the bot starts without it if this fails (no internet): the supervisor then shows that it is not installed
+"%PY%" -c "import anthropic" 2>nul
+if errorlevel 1 "%PY%" -m pip install --no-warn-script-location "anthropic==2.20.0"
 rem the engine opens the browser itself once it has a port (8765, or the next free one if another program holds 8765)
 set "BOT_OPEN=1"
 if /i "%~1"=="/quiet" set "BOT_OPEN=0"
 set /a RESTARTS=0
+rem V0.06: the guardian, a small process of its own: if the engine stops deciding for 20 minutes it cancels the bot's resting buys
+if exist "%HERE%runtime\python\pythonw.exe" start "" "%HERE%runtime\python\pythonw.exe" app\guardian.py
 :loop
 "%PY%" app\engine.py
 set "CODE=%errorlevel%"

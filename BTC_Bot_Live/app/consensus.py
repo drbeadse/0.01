@@ -122,13 +122,21 @@ def digest(board):
 ONE = dict(written='2026-12-02', step=.25, need=.5, prior=30, floor=.1, cost=.003, groups=('short', 'week'))
 
 
+FAILED_ZERO = True          # V0.06; the engine sets it from engine_safety.board_failed_zero
+
+
 def weights(record, mult=None):
     """How much each part counts in the one decision: a floor for everyone, plus what its graded record earned: (right - wrong) over
     (n + 30), never below zero. A part with no record yet counts the floor; 30 graded leans all right would count about 0.6.
     9.9.24: mult = {src: factor} from a lesson the user promoted (lessons.py); None (the default) is exactly the rule above."""
     w = {}
     for r in record or []:
-        w[r['src']] = round(ONE['floor'] + max(0., (float(r.get('right') or 0) - float(r.get('wrong') or 0)) / (float(r.get('n') or 0) + ONE['prior'])), 4)
+        fl = ONE['floor']
+        # V0.06 (FAILED_ZERO): a part whose graded record is already worse than a coin by enough to count (30 cases, more wrong than
+        # right by at least 2 standard errors) loses the floor: it no longer pulls the decision at all
+        n_ = float(r.get('n') or 0); d_ = float(r.get('right') or 0) - float(r.get('wrong') or 0)
+        if FAILED_ZERO and n_ >= 30 and d_ < -2. * (n_ ** .5): fl = 0.
+        w[r['src']] = round(fl + max(0., d_ / (n_ + ONE['prior'])), 4)
     for k, m in (mult or {}).items():
         try: w[k] = round(max(0., w.get(k, ONE['floor']) * float(m)), 4)
         except Exception: pass
