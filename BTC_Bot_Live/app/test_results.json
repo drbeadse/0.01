@@ -309,9 +309,149 @@
   "fail": 0,
   "secs": 4.1
  },
- "_made": "2026-12-12 15:38 UTC",
- "_total": 2160,
+ "test_v992_safety.py": {
+  "pass": 56,
+  "fail": 0,
+  "secs": 13.6
+ },
+ "test_v993_ai_clamp.py": {
+  "pass": 18,
+  "fail": 0,
+  "secs": 0.2
+ },
+ "test_v993_allocator.py": {
+  "pass": 23,
+  "fail": 0,
+  "secs": 19.0
+ },
+ "test_v993_analog.py": {
+  "pass": 19,
+  "fail": 0,
+  "secs": 9.2
+ },
+ "test_v993_c5_engine.py": {
+  "pass": 30,
+  "fail": 0,
+  "secs": 5.7
+ },
+ "test_v993_c7_spot.py": {
+  "pass": 21,
+  "fail": 0,
+  "secs": 0.8
+ },
+ "test_v993_cexapi.py": {
+  "pass": 36,
+  "fail": 0,
+  "secs": 3.6
+ },
+ "test_v993_cid.py": {
+  "pass": 8,
+  "fail": 0,
+  "secs": 3.5
+ },
+ "test_v993_data.py": {
+  "pass": 45,
+  "fail": 0,
+  "secs": 65.8
+ },
+ "test_v993_decisions.py": {
+  "pass": 15,
+  "fail": 0,
+  "secs": 2.5
+ },
+ "test_v993_engine_http.py": {
+  "pass": 39,
+  "fail": 0,
+  "secs": 13.2
+ },
+ "test_v993_evaluate.py": {
+  "pass": 12,
+  "fail": 0,
+  "secs": 2.2
+ },
+ "test_v993_exec.py": {
+  "pass": 30,
+  "fail": 0,
+  "secs": 6.6
+ },
+ "test_v993_flows.py": {
+  "pass": 17,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_v993_forecasts.py": {
+  "pass": 28,
+  "fail": 0,
+  "secs": 23.4
+ },
+ "test_v993_harvest.py": {
+  "pass": 34,
+  "fail": 0,
+  "secs": 1.0
+ },
+ "test_v993_lab.py": {
+  "pass": 16,
+  "fail": 0,
+  "secs": 2.2
+ },
+ "test_v993_loop.py": {
+  "pass": 36,
+  "fail": 0,
+  "secs": 14.9
+ },
+ "test_v993_margin.py": {
+  "pass": 46,
+  "fail": 0,
+  "secs": 4.1
+ },
+ "test_v993_margin_c7.py": {
+  "pass": 26,
+  "fail": 0,
+  "secs": 0.3
+ },
+ "test_v993_missed.py": {
+  "pass": 11,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_v993_research.py": {
+  "pass": 32,
+  "fail": 0,
+  "secs": 1.8
+ },
+ "test_v993_risk.py": {
+  "pass": 61,
+  "fail": 0,
+  "secs": 22.7
+ },
+ "test_v993_rules.py": {
+  "pass": 13,
+  "fail": 0,
+  "secs": 2.8
+ },
+ "test_v993_spot_stop.py": {
+  "pass": 29,
+  "fail": 0,
+  "secs": 13.4
+ },
+ "test_v993_state.py": {
+  "pass": 32,
+  "fail": 0,
+  "secs": 12.6
+ },
+ "test_v993_surprise.py": {
+  "pass": 18,
+  "fail": 0,
+  "secs": 3.8
+ },
+ "test_v993_swing_rules.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 13.6
+ },
+ "_made": "2026-12-12 15:42 UTC",
+ "_total": 2933,
  "_failed": 1,
- "_files": 62,
+ "_files": 90,
  "_timeouts": []
 }
