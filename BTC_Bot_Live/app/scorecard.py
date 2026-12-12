@@ -392,7 +392,8 @@ def goal_rating(x):
     (the books match the exchange), equity, misallocated_usd (money in a real sleeve whose test does not hold today), core_too_small,
     store_ok (the full-history store verified), backup_full, record_days, registry_bad (tests whose files are bad), super_age_days,
     alive_sources (forecast sources the learner calls alive), fmap_calibrated (R24 holds), jobs_alive (all learning jobs alive),
-    jobs_total, lessons_promoted, loop_candidates, tests_total, tests_failed, mut_n, mut_caught, live_days, t_vs_v7, ret_vs_v7_pts."""
+    jobs_total, lessons_promoted, loop_candidates, tests_total, tests_failed, mut_n, mut_caught, live_days, t_vs_v7, ret_vs_v7_pts;
+    V0.05: t_vs_v7 against the fair benchmark (profit_bench, default v7n), t_vs_v7_raw against V7 as it is, alive_magnitude."""
     g = lambda k, d=None: x.get(k, d); A = {}
     def area(k, parts, need):
         s = round(max(0., min(10., sum(p[1] for p in parts))), 1); A[k] = dict(score=s, parts=[dict(what=p[0], points=p[1]) for p in parts], raise_by=need if s < 8 else None)
@@ -408,7 +409,8 @@ def goal_rating(x):
     sa = g('super_age_days')
     area('research', [('רישום מראש וכספת (קיימים בקוד)', 4.), ('המרשם בלי קבצים פגומים', 3. if not g('registry_bad') else 0.), ('מנוע העל רץ השבוע', 3. if sa is not None and sa <= 8 else 0.)],
          'להריץ את מנוע העל ולתקן מבחן שהקובץ שלו פגום')
-    area('prediction', [('בסיס', 2.), ('מקורות חיים (מנבאים יותר טוב משיעור הבסיס)', min(6., 2. * int(g('alive_sources') or 0))), ('מפת העתיד מכוילת (R24)', 2. if g('fmap_calibrated') else 0.)],
+    area('prediction', [('בסיס', 2.), ('מקורות חיים (מנבאים יותר טוב משיעור הבסיס)', min(6., 2. * int(g('alive_sources') or 0))), ('מפת העתיד מכוילת (R24)', 2. if g('fmap_calibrated') else 0.),
+                        ('גודל התנועה: מקורות חיים (עד 2; גודל, לא כיוון)', min(2., 2. * int(g('alive_magnitude') or 0)))],
          'רק מקור שמוכיח בזמן אמת שהוא מנבא יותר טוב משיעור הבסיס מעלה את זה; קוד לא יכול לייצר אותו')
     jt = int(g('jobs_total') or 0)
     area('learning', [('משימות הלמידה חיות', 3. * (int(g('jobs_alive') or 0) / jt) if jt else 0.), ('לקחים שקודמו', min(3., 1.5 * int(g('lessons_promoted') or 0))),
@@ -417,9 +419,13 @@ def goal_rating(x):
     tt = int(g('tests_total') or 0); mn = int(g('mut_n') or 0)
     area('safety', [('בדיקות עוברות', 6. * (1 - int(g('tests_failed') or 0) / tt) if tt else 0.), ('שבירות מכוונות נתפסו', 4. * int(g('mut_caught') or 0) / mn if mn else 0.)],
          'כל הבדיקות עוברות וכל שבירה נתפסת')
-    ld = int(g('live_days') or 0); t = g('t_vs_v7')
-    if ld < 30 or t is None: area('profit', [('פחות מ-30 ימים חיים או בלי t מול V7: לא הוכח', 2.)], f'רווח מוכח: 30 ימים חיים לפחות ו-t חיובי מול V7 (עכשיו {ld} ימים)')
-    else: area('profit', [('t מול V7 על הימים החיים', max(0., min(10., 5. + 2.5 * float(t))))], 'יתרון מוכח מול V7')
+    ld = int(g('live_days') or 0); t = g('t_vs_v7'); tr = g('t_vs_v7_raw'); fb = g('profit_bench')
+    # V0.05: t_vs_v7 is the fair one (V7 without the interest on idle cash the account cannot earn, unless profit.bench says otherwise);
+    # V7 as it is is shown beside it with no points, so the interest is visible and does not decide
+    vs = 'V7 בלי ריבית' if fb in (None, 'v7n') else 'V7'
+    raw_ = [] if tr is None or fb in ('v7',) else [(f'להשוואה: מול V7 כמו שהוא (עם ריבית על המזומן), t={float(tr):.2f}', 0.)]
+    if ld < 30 or t is None: area('profit', [(f'פחות מ-30 ימים חיים או בלי t מול {vs}: לא הוכח', 2.)] + raw_, f'רווח מוכח: 30 ימים חיים לפחות ו-t חיובי מול {vs} (עכשיו {ld} ימים)')
+    else: area('profit', [(f't מול {vs} על הימים החיים (קובע)', max(0., min(10., 5. + 2.5 * float(t))))] + raw_, f'יתרון מוכח מול {vs}')
     tot = round(sum(a['score'] for a in A.values()) / len(A), 1)
     # V0.03: the real rating is the five areas that ARE the trading (execution, allocation, prediction, learning and decisions, profit);
     # data, research and safety are infrastructure that code alone fills, shown apart and not averaged into the headline

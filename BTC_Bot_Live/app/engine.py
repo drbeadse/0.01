@@ -72,7 +72,7 @@ try:
 except Exception as _e: print('migration failed:',type(_e).__name__,_e); MIGRATED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
 if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
 conf=json.load(open(CFG,encoding='utf-8')); PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
-import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2
+import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGN, attrib as ATR, crowd as CRW
 LINEAGE=None
 try:      # V0.03 (continuity.merge): the history of earlier folders, of the package's baseline and of staged backup zips, added before anything reads state
     if (conf.get('continuity') or {}).get('merge',True) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)):
@@ -725,6 +725,7 @@ RFX=f'{HOME}/data/collect/fred_DTB3.csv'
 PARAM=dict(mode='D',capital=1000.,fee=.001,slip=.0005,th=.2,cap=.1,capd=.1,gate=.8)
 ACM=ACX.Accounts(HOME); ACCTS={}; MARG={}
 SUP=HLT.Supervisor(log=lambda *a: log(*a)); LOOP=LP.Loop(HOME,log=lambda *a: log(*a),notify=lambda t: tg(t),cfg=RSF('loop')); BRN=BSH.Brain(HOME,log=lambda *a: log(*a)); ANA=AN.Analyst(HOME,log=lambda *a: log(*a)); BHX={'h':None}; AIB=AB.AIBrain(HOME,log=lambda *a: log(*a)); P9=PM.Engine(HOME,log=lambda *a: log(*a))
+LOOP.real_bench='v7' if cfgv('profit','real_earns_interest',False) else str(cfgv('profit','bench','v7n'))      # V0.05: the real account against V7 without the interest it cannot earn
 import authority as AUT
 AUTH=AUT.Authority(LOOP,notify=lambda t: tg(t),log=lambda *a: log(*a))      # V0.02: the authority the user turns on (authority.py)
 TL.BACKUP_CFG.update({k_:v_ for k_,v_ in (conf.get('backup') or {}).items() if k_ in TL.BACKUP_CFG})      # V0.02: the full backup (config.json "backup")
@@ -741,6 +742,7 @@ RA=RSK.Authority(HOME,cfg=conf.get('risk'),log=lambda *a: log(*a),notify=lambda 
 SMC=SMX.Machine(HOME,cfg=conf.get('state'),log=lambda *a: log(*a)); SPM=SPX.Monitor(HOME,cfg=conf.get('surprise'),notify=lambda t: tg(t),log=lambda *a: log(*a)); C5={'corr_day':None}
 import news as NWS
 NEWS=NWS.News(HOME,cfg=conf.get('news'),log=lambda *a: log(*a),notify=lambda t: tg(t))      # V0.03: the automatic news source (context only)
+MAGN=MGN.Magnitude(HOME,log=lambda *a: log('magnitude',*a))      # V0.05: the size of the next move (not its direction)
 def news_loop():
     while True:
         try: n_=NEWS.poll(); (log('news',len(n_),'new') if n_ else None)
@@ -1932,6 +1934,7 @@ def consensus_sources():
     add(lambda: L28.sources(x28_l28()) if cfgv('learn28','consensus',True) else [])
     add(lambda: GB28.sources(x28_file('state/gbm28.json','gbm28')) if cfgv('models28','consensus',True) else [])      # V0.03: the new models, graded rows without a vote
     add(lambda: AN2.sources(x28_file('state/analog2.json','analog2')) if cfgv('models28','consensus',True) else [])      # 9.9.24: one row per frame whose table has enough cases now (novote: graded like every source, votes only after a promoted lesson)
+    add(lambda: CRW.sources(f'{HOME}/data/collect/metrics_daily.csv') if cfgv('crowd','on',True) else [])      # V0.05: against the crowd, and the top traders against it (no vote)
     return out
 ONEX={'p':None}; RSX={'r':None}
 def one_paper():
@@ -3269,6 +3272,10 @@ def ai_ctx():
     except Exception: pass
     try: mk['v7_core_target']=round(float(CUR['r7']['days'].target.iloc[-1]),4)          # 9.1: V7's own target today, also when no real account is on
     except Exception: pass
+    try:                                                                                 # V0.05: the size of the next move (not its direction), and whether it is alive
+        mg_=(x28_file('state/magnitude.json','magnitude') or {}).get('sources') or {}
+        if mg_: mk['move_size_forecast']={k_:dict(p_above_median=(v_.get('today') or {}).get('p'),expected_vol_pct=(v_.get('today') or {}).get('pred_pct'),median_vol_pct=(v_.get('today') or {}).get('thr_pct'),alive=v_.get('alive'),days=v_.get('h')) for k_,v_ in mg_.items()}
+    except Exception: pass
     try:                                                                                 # 9.2: V7's own short as a share of its account (the local brain takes half: R6b)
         D7_=CUR['r7']['days']; sb_=float(D7_.short_btc.iloc[-1] or 0); mk['v7_short_frac']=round(min(1.,max(0.,sb_*float(mk.get('price') or 0)/float(D7_.value.iloc[-1]))),4) if sb_>0 else 0.
     except Exception: pass
@@ -3570,6 +3577,28 @@ def ruletest_job(hid,rule):
         if out.get('passed'): book_add(h_,'עבר את המבחן של הבוט')
         ANA.save()
     return out
+def attrib_daily(day,px,exps):
+    """V0.05 (attrib.py): the main account's holdings at the day's close, then the breakdown of its gap to V7 (interest, a different share
+    of bitcoin, fees, the rest) over 7 days, 30 days and all, written to state/attrib.json"""
+    b_=ACCTS.get('main') or LVB
+    if not b_ or not px: return None
+    st_=b_.status or {}; bal_=st_.get('balances') or {}; eq_=st_.get('equity'); btc_=float(((bal_.get('BTC') or {}).get('total')) or 0.)
+    fees_=0.
+    try:
+        j_=pd.read_csv(f'{b_.dir}/journal.csv',usecols=['t','kind','fee'])
+        fees_=float(pd.to_numeric(j_[(j_.kind.astype(str).str.contains('fill'))&(j_.t.astype(str).str[:10]==str(day)[:10])].fee,errors='coerce').fillna(0).sum())
+    except Exception: pass
+    R_=(b_.st.get('harvest') or {}).get('real') or {}; hvc_=float(R_.get('cash') or 0.) if (b_.st.get('harvest') or {}).get('mode') in ('real','paused') else 0.
+    try: small_=(b_.explain(b_.last_quote or {}) or {}).get('state')=='too_small'
+    except Exception: small_=None
+    x7_=exps.get('v7'); ATR.snapshot(f'{HOME}/state/attrib_days.jsonl',day,eq_,btc_,px,b_.hv_btc(),hvc_,None if x7_ is None else float(x7_)/100.,fees_,small_)
+    v_=ATR.build(ATR.read(f'{HOME}/state/attrib_days.jsonl'),LOOP.series('real'),LOOP.series('v7'),LOOP.series('v7n'))
+    v_['made']=round(time.time()); AIO.write_json(f'{HOME}/state/attrib.json',v_)
+    return v_
+def attrib_view():
+    if not ES('attrib'): return dict(ok=False,off=True,why='הפירוק כבוי בהגדרות (engine_safety.attrib)')
+    v_=x28_file('state/attrib.json','attrib') or {}
+    return dict(v_,ok=bool(v_.get('ok')),note=v_.get('note') or 'הפירוק מתחיל מהיום שבו V0.05 רצה: צריך שני ימים עם צילום של החשבון בסוף היום.')
 def real_index(b_):
     """The real account's value without the money that came in or went out after the loop started (so a deposit is not a gain)."""
     st_=b_.status or {}; eq=st_.get('equity')
@@ -3693,6 +3722,9 @@ def loop_job(pr,r7,px):
         if sh0 and sh0.get('value') and sh0.get('btc') is not None and px: exps['hv_shadow']=float(sh0['btc'])*px/float(sh0['value'])*100
     except Exception: log('loop exposures',traceback.format_exc()[-300:])
     LOOP.record(day,vals,exps)
+    if ES('attrib'):
+        try: attrib_daily(day,px,exps)                    # V0.05: where the real account's money went against V7
+        except Exception: log('attrib',traceback.format_exc()[-300:])
     try: consensus_daily(day)                             # 9.9.13 (track 4): the board of the day, and the grades of older days
     except Exception: log('consensus',traceback.format_exc()[-300:])
     try:                                                   # 9.9.18: the arena's meta account and its best account are families of the loop (forward only)
@@ -3868,6 +3900,14 @@ def weekly_report(force=False):
         acts_=[a_ for a_ in (LOOP.st.get('decisions') or []) if a_.get('family')=='authority' and str(a_.get('t') or '')>=time.strftime('%Y-%m-%d',time.gmtime(time.time()-7*86400))]
         L_.append(f"הסמכות השבוע: {len(acts_)} פעולות" + (': '+'; '.join(str(a_.get('text'))[:80] for a_ in acts_[-3:]) if acts_ else '.'))
     except Exception: pass
+    try:                                                  # V0.05: where the real account's money went against V7 this week
+        at_=ATR.text(attrib_view(),'7')
+        if at_: L_.append(at_)
+    except Exception: pass
+    try:                                                  # V0.05: the size of tomorrow's move (not its direction)
+        mg_=((x28_file('state/magnitude.json','magnitude') or {}).get('sources') or {}).get('mag_1d') or {}
+        if mg_.get('today'): L_.append(f"תנודתיות צפויה מחר: {mg_['today'].get('pred_pct')}% (החציון {mg_['today'].get('thr_pct')}%); המקור {'חי' if mg_.get('alive') else 'עוד לא חי'}.")
+    except Exception: pass
     msg_='\n'.join(L_)
     try: tg(msg_)
     except Exception: pass
@@ -3941,6 +3981,7 @@ def goal_view():
         except Exception: pass
         return len(a_)
     put('alive_sources',alive_)
+    put('alive_magnitude',lambda: len((x28_file('state/magnitude.json','magnitude') or {}).get('alive') or []) if cfgv('magnitude','on',True) else 0)      # V0.05: size, not direction; at most 2 points
     put('fmap_calibrated',lambda: 'R24' in (lambda s_: s_.get('passed_now_ids',s_.get('passed_ids')) or [])(REG.summary()))
     def jobs_():
         r_=(LVW.view() or {}).get('rows') or []; x_['jobs_total']=len(r_); return sum(1 for z_ in r_ if z_.get('state')=='alive')
@@ -3954,6 +3995,8 @@ def goal_view():
         m_=json.load(open(f'{HOME}/app/mutation_report.json',encoding='utf-8')); x_['mut_caught']=int(m_.get('caught') or 0); return int(m_.get('n') or 0)
     put('mut_n',mut_)
     put('t_vs_v7',lambda: AUT.t_of(vv_.get('real')))
+    put('t_vs_v7_raw',lambda: ((vv_.get('real') or {}).get('vs_bench_v7') or {}).get('t'))           # V0.05: against V7 as it is, shown beside the fair one
+    put('profit_bench',lambda: (vv_.get('real') or {}).get('bench_of'))
     return dict(SCX.goal_rating(x_),inputs=x_)
 def authority_set(action):
     b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}; ls_=x28_loop() if cfgv('lessons','on',True) else None
@@ -4629,6 +4672,16 @@ def models28_job():
     out_['gbm28']=(GB28.run(d_,extra=ex_,out_path=f'{HOME}/state/gbm28.json') or {}).get('verdict')
     out_['analog2']=(AN2.run(d_,extra=ex_,out_path=f'{HOME}/state/analog2.json') or {}).get('verdict')
     return dict(ok=True,**out_)
+def magnitude_job():
+    """V0.05, daily: the size of the next move (magnitude.py). The days' volatility from the store (kept by day), today's forecasts written
+    before their outcome, the history, the vault and the live record graded; alive only with all three (research_V0.05/PREREG.md)"""
+    S_=x28_store()
+    if S_ is None: return None
+    D_=MGN.daily_rv(S_,f'{HOME}/state/magnitude_rv.csv'); r_=MAGN.run(D_)
+    return dict(ok=bool(r_.get('ok')),alive=r_.get('alive'),why=r_.get('why'))
+def magnitude_view():
+    v_=x28_file('state/magnitude.json','magnitude') or {}
+    return dict(v_,ok=bool(v_.get('ok')),note=v_.get('note') or 'חיזוי גודל התנועה עוד לא רץ (רץ פעם ביום בשרשרת היומית)')
 def models_view():
     g_=x28_file('state/gbm28.json','gbm28') or {}; a_=x28_file('state/analog2.json','analog2') or {}
     pick=lambda v_: {k_:v_.get(k_) for k_ in ('ok','made','verdict','alive','hold','fit','bar','today','years','note','why')}
@@ -4696,7 +4749,7 @@ def fee_watch(ready_=True):
     return key_
 def x28_daily():
     """the daily chain, in the order the parts feed each other: measure, learn, gap, lessons, the snapshot. One heavy job at a time."""
-    for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('models28',models28_job,'models28'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
+    for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('models28',models28_job,'models28'),('magnitude',magnitude_job,'magnitude'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
         if cfgv(sec_,'on',True):
             try: JOBS.run(nm_,fn_,wait=3600,tries=0)
             except Exception: log(nm_,traceback.format_exc()[-300:])
@@ -4806,7 +4859,8 @@ def lessons_view():
 def stamp_view():
     e_=x28_extra(); s_=e_.get('stamp')
     if not s_: return dict(ok=False,why='החותמת כבויה בהגדרות (stamp.on)' if not cfgv('stamp','on',True) else 'החותמת עוד לא חושבה')
-    return dict(ok=True,stamp=s_,since=X28.get('since'),grades=STM.HE,sleeve_tf=STM.SLEEVE_TF,realizable=e_.get('realizable'),lessons=e_.get('lessons'),
+    mg_={k_:dict(today=v_.get('today'),alive=v_.get('alive')) for k_,v_ in ((x28_file('state/magnitude.json','magnitude') or {}).get('sources') or {}).items()}      # V0.05: context, not part of the grade
+    return dict(ok=True,stamp=s_,since=X28.get('since'),grades=STM.HE,sleeve_tf=STM.SLEEVE_TF,realizable=e_.get('realizable'),lessons=e_.get('lessons'),move_size=mg_,
                 note='החותמת מתעדת ואינה חוסמת: היא מוצמדת לכל פקודה ונכנסת ליומן. חסימה היא רק דרך לקח במעגל הטעויות.')
 def unified_view(): return dict(UNI.view(HOME),jobs=x28_jobs_view())
 def x28_digest():
@@ -5300,7 +5354,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/verdicts',verdicts_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)

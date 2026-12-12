@@ -161,14 +161,16 @@ class Collector(threading.Thread):
 
     def j_vision(self):
         """Daily Binance metric files: open interest, top-trader and taker ratios. Resumable; a missing day is remembered for this session."""
-        p = f'{self.dir}/metrics_daily.csv'; d = pd.read_csv(p) if os.path.exists(p) else pd.DataFrame(columns=['t', 'oi', 'oiv', 'top', 'taker', 'n']); have = set(d.t.astype('int64')); end = pd.Timestamp.now(tz='UTC').floor('D') - pd.Timedelta(days=2); rows = []
+        p = f'{self.dir}/metrics_daily.csv'; d = pd.read_csv(p) if os.path.exists(p) else pd.DataFrame(columns=['t', 'oi', 'oiv', 'top', 'taker', 'n', 'crowd'])
+        if 'crowd' not in d.columns: d['crowd'] = np.nan          # V0.05: the long/short ratio of all accounts (the crowd); older days are fetched again for it
+        have = set(d.t[d.crowd.notna()].astype('int64')); end = pd.Timestamp.now(tz='UTC').floor('D') - pd.Timedelta(days=2); rows = []
         miss = [x for x in pd.date_range(pd.Timestamp('2021-12-01', tz='UTC'), end) if int(x.timestamp() * 1000) not in have and x not in self.vmiss]
         for x in miss[:150]:
             try: b = get_bytes(f"{U['vision']}/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-{x:%Y-%m-%d}.zip")
             except urllib.error.HTTPError as e:
                 if e.code == 404: self.vmiss.add(x); continue
                 raise
-            z = zipfile.ZipFile(io.BytesIO(b)); m = pd.read_csv(z.open(z.namelist()[0])); rows.append((int(x.timestamp() * 1000), float(m.sum_open_interest.iloc[-1]), float(m.sum_open_interest_value.iloc[-1]), float(m.sum_toptrader_long_short_ratio.mean()), float(m.sum_taker_long_short_vol_ratio.mean()), int(len(m)))); time.sleep(.12)
+            z = zipfile.ZipFile(io.BytesIO(b)); m = pd.read_csv(z.open(z.namelist()[0])); rows.append((int(x.timestamp() * 1000), float(m.sum_open_interest.iloc[-1]), float(m.sum_open_interest_value.iloc[-1]), float(m.sum_toptrader_long_short_ratio.mean()), float(m.sum_taker_long_short_vol_ratio.mean()), int(len(m)), float(m.count_long_short_ratio.mean()) if 'count_long_short_ratio' in m else np.nan)); time.sleep(.12)
         if rows:
             d = pd.concat([d, pd.DataFrame(rows, columns=d.columns)]).drop_duplicates('t', keep='last').sort_values('t'); d.to_csv(p + '.tmp', index=False); os.replace(p + '.tmp', p)
         if len(miss) > 150: self.next['vision_metrics'] = time.time() + 15

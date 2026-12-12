@@ -105,6 +105,13 @@ input,select{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--
 <div class="w"><table><tbody id="router"></tbody></table></div></div></div>
 <div class="c w" style="margin-top:8px"><div class="m">עלות מסחר אמיתית ב-30 הימים האחרונים: החלקה מול מחיר האמצע כששלחנו, העמלה, וכמה מולא כמייקר, מול ההנחה של התאום.</div><table><thead><tr><th>מילויים</th><th>סכום $</th><th>החלקה (נק' בסיס)</th><th>עמלה (נק' בסיס)</th><th>מייקר %</th><th>עלות כוללת (נק' בסיס)</th><th>הנחת התאום (נק' בסיס)</th></tr></thead><tbody id="costs"></tbody></table></div>
 
+<h2>לאן הולך הכסף מול V7 (V0.05)</h2>
+<div class="c w"><div class="m" id="atnote">—</div><table><thead><tr><th>תקופה</th><th>מול V7</th><th>הריבית של V7</th><th>חשיפה שונה</th><th>עמלות</th><th>שאר</th><th>הכי יקר</th></tr></thead><tbody id="attab"></tbody></table></div>
+<script>(function(){const g=id=>document.getElementById(id);const f=x=>x==null?'—':((x>0?'+':'')+Number(x).toFixed(2));
+async function L(){let D;try{D=await (await fetch('/api/attrib',{cache:'no-store'})).json()}catch(e){return}if(!D)return;g('atnote').textContent=(D.note||D.why||'')+' המספרים בנקודות של החשבון.';
+ const T=g('attab');T.replaceChildren();const W=D.windows||{};[['7','7 ימים'],['30','30 ימים'],['all','הכול']].forEach(([k,he])=>{const x=W[k];if(!x)return;const tr=document.createElement('tr');
+ [he+' ('+x.days+')',f(x.gap),f(-x.interest),f(x.exposure),f(-x.costs),f(x.rest),x.worst_he].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});T.appendChild(tr)})}
+L();setInterval(L,300000)})();</script>
 <h2>2 · החשבון: יתרות, רווח ושווי לאורך זמן</h2>
 <div class="g2"><div class="c w"><table><tbody id="bal"></tbody></table></div><div class="c"><svg id="ch" viewBox="0 0 800 170" preserveAspectRatio="none"></svg><div class="l">כחול: שווי החשבון האמיתי. אפור: אם היית מחזיק ביטקוין מההתחלה.</div></div></div>
 

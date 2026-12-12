@@ -26,6 +26,9 @@ button.p{background:#1e88e5;color:#fff;border-color:#1e88e5}button.r{background:
 <div class="c w" style="margin-top:8px"><table><thead><tr><th>אופק</th><th>מצב שוק</th><th>תחזיות</th><th>Brier</th><th>מיומנות %</th><th>מסקנה</th></tr></thead><tbody id="bst"></tbody></table></div>
 <h2>איכות תנודה (חי)</h2>
 <div class="c w"><table><thead><tr><th>גודל</th><th>תחזיות</th><th>Brier</th><th>Brier נאיבי</th><th>מיומנות %</th><th>נאמר %</th><th>קרה %</th><th>ממתינות</th><th>מסקנה</th></tr></thead><tbody id="swq"></tbody></table></div>
+<h2>גודל התנועה (V0.05: כמה, לא לאן)</h2>
+<div class="m" id="magnote">חוזה אם התנודתיות של מחר, ושל 7 הימים הבאים, תהיה מעל החציון של 60 הימים. לא אומר לאן המחיר יזוז, ולכן לבד הוא לא מרוויח.</div>
+<div class="c w"><table><thead><tr><th>מקור</th><th>סיכוי שיהיה מעל החציון</th><th>תנודתיות צפויה %</th><th>החציון %</th><th>היסטוריה מחוץ למדגם</th><th>כספת</th><th>חי: ציונים</th><th>מצב</th></tr></thead><tbody id="mag"></tbody></table></div>
 <h2>טווחים ורמות נגיעה</h2>
 <div class="c w"><table><thead><tr><th>חלון זמן</th><th>הגדרה</th><th>חלון</th><th>חלונות</th><th>סטייה ממוצעת (נק')</th><th>רמות: נאמר → קרה</th></tr></thead><tbody id="rng"></tbody></table></div>
 <h2>טווח החשבון (מונטה קרלו)</h2>
@@ -59,5 +62,10 @@ function draw(){if(!O)return;const w=$('win').value;
  const H=O.history||{},hr=[];(H.dir||[]).forEach(x=>hr.push(['כיוון',x.h+' ימים',x.since,x.n,`פגיעה ${n(x.hit,1)}%, מיומנות מול הבסיס ${n(x.skill_vs_base,1)}%`,x.verdict]));(H.range||[]).forEach(x=>hr.push(['טווח',`${x.rule} ${SET[x.set]||x.set}`,x.since,x.windows,`סטייה ${n(x.gap,2)} נק' (365 יום: ${n(x.gap365,2)})`,x.verdict]));
  (H.mc||[]).forEach(x=>hr.push(['טווח החשבון',x.h+' ימים','',x.n,`כיסוי ${n(x.coverage,1)}%`,x.verdict]));Object.entries(O.swq_history||{}).forEach(([k,v])=>{if(v&&v.n)hr.push(['איכות תנודה',n(k*100,0)+'%','2018',v.n,`Brier ${n(v.brier,4)} מול ${n(v.brier_dir_only,4)} לכיוון בלבד`,(v.score||{}).verdict])});
  rows('hist',hr,(t,r)=>r.forEach((v,i)=>td(t,v,i==4?'wrap':'')),6)}
-load();setInterval(load,60000);
+async function loadMag(){let M=null;try{M=await (await fetch('/api/magnitude')).json()}catch(e){return}
+ if(M&&M.note)$('magnote').textContent=M.note;const S=Object.entries((M&&M.sources)||{});
+ rows('mag',S,(t,[k,v])=>{const T=v.today||{},H=v.history||{},L=v.live||{},V=v.vault;td(t,v.he||k);td(t,T.p==null?'—':n(T.p*100,0)+'%');td(t,n(T.pred_pct,2));td(t,n(T.thr_pct,2));
+  td(t,H.t==null?'—':`${n(H.hit*100,1)}% מול ${n(H.base*100,1)}%, t=${n(H.t,2)}`);td(t,V?(V.passed?`עברה (t=${n(V.t,2)})`:`לא עברה (t=${n(V.t,2)})`):'עוד לא');
+  td(t,`${L.n||0} (צריך ${v.need==null?'—':v.need} עוד)`);td(t,v.alive?'חי':(v.why||'—'),v.alive?'up':'')},8)}
+load();loadMag();setInterval(load,60000);setInterval(loadMag,300000);
 </script></body></html>

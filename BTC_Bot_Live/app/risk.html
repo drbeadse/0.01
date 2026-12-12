@@ -31,6 +31,7 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <h2>הפסקה של 3 ימים בנפילה הגדולה של כל שנה (R54)</h2><div class="c w"><table><thead><tr><th>שנה</th><th>הנפילה התחילה</th><th>הנפילה</th><th>V7 שינה יעד בחלון</th><th>סוף שנה רגיל</th><th>סוף שנה עם הפסקה</th><th>העלות</th></tr></thead><tbody id="out"></tbody></table></div>
 <h2>אם חלון לחץ חוזר עכשיו</h2><div class="c w"><table><thead><tr><th>חלון</th><th>נפילת המחיר</th><th>החשבון בנקודה הנמוכה</th><th>הפסד</th><th>בסוף החלון</th></tr></thead><tbody id="now"></tbody></table><div class="m" id="bud"></div></div>
 <h2>זיהוי שחיקה</h2><div class="c w"><table><thead><tr><th>שרוול</th><th>ימים</th><th>ממוצע יומי מול המדד שלו</th><th>מה המבחן הבטיח</th><th>CUSUM</th><th>סף</th><th>מצב</th></tr></thead><tbody id="dec"></tbody></table><div class="m">מ-9.9.3 כל שרוול נמדד מול מה שהמבחן שלו הבטיח (V7 מול החזקה, הקציר מול מזומן, השורט בחצי גודל מול V7), כל יום ולא רק כשהדף נפתח. אזעקה = הסכום חצה את הסף ב-30 הימים האחרונים. על רעש בלי שינוי זה קורה בכ-3% מחלונות של 30 יום; ירידה של רבע סטייה ביום נתפסת תוך 180 יום ב-73% מהמקרים.</div></div>
+<h2>התנודתיות הצפויה (V0.05, גודל ולא כיוון)</h2><div class="c w"><div class="m" id="magrisk">—</div></div>
 <h2>עמלה ועלות</h2><div class="c w"><table><thead><tr><th>מה</th><th>ערך</th></tr></thead><tbody id="fee"></tbody></table><div class="m" id="tier"></div></div>
 <h2>עומק ופיצול</h2><div class="c w"><div class="m" id="dp"></div></div>
 <h2>מי מוביל (9.9.1)</h2><div class="c w"><table><thead><tr><th>ראשון</th><th>שני</th><th>ימים</th><th>השהיה עם המתאם הגבוה</th><th>מתאם</th><th>מתאם בלי השהיה</th><th>זז ראשון בתנועות</th><th>פסק דין</th></tr></thead><tbody id="ll"></tbody></table><div class="m" id="lln"></div></div>
@@ -68,6 +69,9 @@ const c=$('cards');c.replaceChildren();const B=D.budget||{};card(c,'ירידה �
   const d=E.depth_now;$('dp').textContent=d&&d.ask_btc_0_1!=null?('בספר של CEX.IO עכשיו: '+f(d.ask_btc_0_1,4)+' BTC בתוך 0.1% מהמחיר. פקודה של 1,000$: '+((d.example_1000||[]).length)+' חלקים. כלל: פקודה מעל '+((E.depth_rule||{}).share_pct||25)+'% מהעומק מקוצצת (רק פקודות ליבה, והשאר נשלח בסבבים הבאים; רק כש"פיצול לפי עומק" מסומן בדף החשבון האמיתי). השעות הנזילות: '+((E.hours||{}).best||'')):'עוד אין נתוני ספר מהמקליט. השעות הנזילות: '+((E.hours||{}).best||'');
   const G=E.f3||{};$('f3').textContent=(G.verdict||G.state||'')+(G.n?(' · '+G.n+' פקודות, רווח ממוצע '+f(G.mean_gain_pct,4)+'%, t '+(G.t==null?'—':f(G.t,2))):'')+'. הכלל נכתב מראש (PREREG_b חלק n): אחרי 200 פקודות שנעצרו, רווח ממוצע חיובי עם t מעל 2.4.'}).catch(()=>{});}
 load();setInterval(load,60000);
+async function loadMagRisk(){try{const M=await (await fetch('/api/magnitude',{cache:'no-store'})).json();const s=(M.sources||{}).mag_1d,w=(M.sources||{}).mag_7d;if(!s||!s.today){$('magrisk').textContent=M.note||'—';return}
+ const f=x=>x==null?'—':Number(x).toFixed(2);$('magrisk').textContent=`מחר: תנודתיות צפויה ${f(s.today.pred_pct)}% (החציון של 60 הימים ${f(s.today.thr_pct)}%), סיכוי ${Math.round((s.today.p||0)*100)}% שתהיה מעל החציון`+(w&&w.today?` · 7 ימים: ${f(w.today.pred_pct)}%`:'')+` · ${s.alive?'מקור חי':'עוד לא חי: '+(s.why||'')}. להצגה בלבד: לא משנה שום פקודה או תקרה.`}catch(e){}}
+loadMagRisk();setInterval(loadMagRisk,300000);
 </script><script>
 async function load991(){
  try{const E=await (await fetch('/api/execution',{cache:'no-store'})).json();const SF=E.shortfall||{},CP=E.cost_plan||{};

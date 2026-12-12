@@ -39,7 +39,13 @@ async function vLoad(){let D;try{D=await (await fetch('/api/verdicts',{cache:'no
  const F=g('vfam');F.replaceChildren();(D.families||[]).filter(x=>x.verdict!='מדד').forEach(x=>row(F,[x.label,x.verdict,x.days,x.need,x.seeded?('כן'+(x.seed_t!=null?' (t='+x.seed_t+')':'')):'לא',x.t,x.left?x.due:'עכשיו']));
  const S=g('vsrc');S.replaceChildren();(D.sources||[]).forEach(x=>row(S,[x.label,x.independent,x.need,(x.edge_pts>0?'+':'')+x.edge_pts+' נק\'',x.t,x.bar,x.verdict]));
  if(!(D.sources||[]).length)row(S,['הלוח עוד לא בדק אף מקור (צריך ימים שעברו את האופק שלהם)'])}
-vLoad();setInterval(vLoad,120000)})();</script></section>
+vLoad();setInterval(vLoad,120000)})();</script></section><section id="attrsec"><h2>לאן הולך הכסף מול V7</h2><div class="m" id="anote"></div>
+<div class="c w"><table><thead><tr><th>תקופה</th><th>ימים</th><th>החשבון מול V7</th><th>הריבית של V7</th><th>חשיפה שונה</th><th>עמלות</th><th>שאר</th><th>הכי יקר</th><th>בקציר (ממוצע)</th></tr></thead><tbody id="atab"></tbody></table></div>
+<script>(function(){const g=id=>document.getElementById(id);const f=x=>x==null?'—':((x>0?'+':'')+Number(x).toFixed(2));
+async function aLoad(){let D;try{D=await (await fetch('/api/attrib',{cache:'no-store'})).json()}catch(e){return}if(!D)return;g('anote').textContent=D.note||D.why||'';
+ const T=g('atab');T.replaceChildren();const W=D.windows||{};[['7','7 ימים'],['30','30 ימים'],['all','הכול']].forEach(([k,he])=>{const x=W[k];if(!x)return;const tr=document.createElement('tr');
+ [he,x.days,f(x.gap),f(-x.interest),f(x.exposure),f(-x.costs),f(x.rest),x.worst_he+' ('+f(x.worst_pts)+')',x.hv_share_avg+'%'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});T.appendChild(tr)})}
+aLoad();setInterval(aLoad,300000)})();</script></section>
 <script>
 (function(){const g=id=>document.getElementById(id);
 async function goalLoad(){let D;try{D=await (await fetch('/api/goal',{cache:'no-store'})).json()}catch(e){return}if(!D||!D.ok)return;

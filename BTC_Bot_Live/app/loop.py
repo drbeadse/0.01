@@ -162,6 +162,7 @@ class Loop:
         self.rules = (RULES_L3 if self.cfg['seed_history'] else RULES_L2) if self.cfg['rules_v7'] else RULES
         self.test_check = None      # 9.9.3: fn(test id) -> dict(passed=True/False/None, why) from registry.recheck (set by the engine)
         self.route_check = None     # 9.9.3: fn(route) -> dict(ok, why): the route's test recomputed before a promotion is accepted
+        self.real_bench = 'v7n'     # V0.05 (profit.bench): what the real account is measured against; the engine sets it from the config
         try: self.st = json.load(open(self.path, encoding='utf-8'))
         except Exception: self.st = {}
         for k, v in (('ledger', {}), ('verdicts', {}), ('decisions', []), ('misses', []), ('envelope', dict(ENV_DEF)), ('last_day', None), ('last_week', None), ('explore', {}),
@@ -365,6 +366,20 @@ class Loop:
         return dict(n=int(n), t=None if t is None else round(t, 2), gap_pts=round((a.iloc[-1] / a.iloc[0] - c.iloc[-1] / c.iloc[0]) * 100, 2),
                     dd_pct=round(float((a / a.cummax() - 1).min() * 100), 2), bench_dd_pct=round(float((c / c.cummax() - 1).min() * 100), 2))
 
+    def _real_standing(self, v, s, bench, R):
+        """V0.05: the real account against a fair benchmark. Until V0.04 its verdict ('benchmark') kept no t at all, and the rating's profit area
+        stayed at 2 whatever the account did. The fair benchmark is the same frozen V7 without the interest on idle cash that paper V7 is
+        credited and a CEX.IO account does not earn (v7n: the same decisions, t=-21 against V7 over 380 days for that interest alone).
+        real_bench='v7' (profit.bench, or an account that earns interest) measures against V7 as it is. Both are kept; vs_bench is the fair one."""
+        fb = self.real_bench if self.real_bench in self.st['ledger'] else R['bench']
+        fair = bench if fb == R['bench'] else self.series(fb)
+        raw = self.vs_bench(s, bench, R['window_days']); vb = self.vs_bench(s, fair, R['window_days']) if len(fair) else raw
+        if vb and vb.get('t') is not None: v['vs_bench'] = vb; v['vs_bench_pts'] = vb.get('gap_pts')
+        if raw and raw.get('t') is not None: v['vs_bench_v7'] = raw
+        v['bench_of'] = fb
+        v['fair_why'] = ('V7 בלי הריבית על המזומן: אותן החלטות קפואות, בלי ריבית שהחשבון ב-CEX.IO לא מקבל' if fb == 'v7n' else
+                         'V7 כמו שהוא' if fb == R['bench'] else f'המשפחה {fb}')
+
     def _passed(self, f, meta):
         """The family's 'passed its test': the static verdict, unless the engine's registry recheck says it does not hold today."""
         p = bool(meta.get('passed')); r = None
@@ -416,6 +431,7 @@ class Loop:
             vb = None if f == R['bench'] else self.vs_bench(self.series_seeded(f) if has_seed else s, bench_x if has_seed else bench, R['window_days'])
             if f == R['bench'] or f in ('hold', 'real') or f.startswith('real_'):
                 v.update(verdict='מדד', why='המדד של הלולאה' if f == R['bench'] else 'להשוואה')
+                if f == 'real' or f.startswith('real_'): self._real_standing(v, s, bench, R)
             elif has_seed and int(vl.get('n') or 0) < int(R['live_min']):
                 s0_ = v['start']; t0_ = '—' if s0_.get('t') is None else f"{s0_['t']:.2f}"
                 v.update(verdict='אוסף נתונים', why=f"{int(vl.get('n') or 0)} מתוך {R['live_min']} ימי אישור חיים. נקודת הפתיחה מההיסטוריה: t={t0_} מול V7 על {s0_.get('days')} ימים ({(s0_.get('gap_pts') or 0):+.1f} נקודות)")
