@@ -3207,6 +3207,7 @@ class LiveBot:
         if self.safe('core_v006', True):
             self._cliff_check(eq)
             band = max(float(self.safe('core_band', .02)) * eq, float(self.safe('core_band_min_usd', 10.)))
+            if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); return      # on target (also 0%): nothing to say
             if abs(gap) < band:
                 # V0.06: the frozen V7 does not trade a change under 2% of the account or under $10 (reverse_bot_v7.py); the live core rebalanced
                 # every daily drift, at the exchange minimum, and so traded more than the V7 it follows

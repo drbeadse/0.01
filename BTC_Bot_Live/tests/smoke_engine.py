@@ -23,6 +23,7 @@ shutil.copytree(f'{PKG}/app', f'{home}/app'); shutil.copytree(f'{PKG}/frozen', f
 for d in ('data/historical', 'data/updates', 'state', 'secrets'): os.makedirs(f'{home}/{d}', exist_ok=True)
 cfg = json.load(open(f'{PKG}/config.example.json', encoding='utf-8'))
 cfg.update(port=PORT, record=False, record_binance=False, record_cex=False, record_liq=False, verify_on_start=False, lab_on=False, eth=False, reconcile=False)
+cfg['news'] = dict(cfg.get('news') or {}, on=False)                  # V0.06: no outside RSS from a test run
 cfg.setdefault('engine_safety', {})['onchain_wait_start'] = False   # 9.9.10: a fresh home has no cm_live; the smoke checks the twin, not the 2-hour wait
 json.dump(cfg, open(f'{home}/config.json', 'w'), indent=1)
 now = int(time.time()) // 60 * 60; t0 = now - 400 * 86400; cut = now - 2 * 86400

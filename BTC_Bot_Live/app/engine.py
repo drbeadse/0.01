@@ -2153,7 +2153,7 @@ def super_job():
     SPX['busy']=True
     try:
         fc_=conf.get('futures_test') or {}
-        if fc_.get('enabled') and not FRZ('futx') and MTX['m'] is not None and MTX['m'].targets:
+        if fc_.get('enabled') and MTX['m'] is not None and MTX['m'].targets and not FRZ('futx'):      # V0.06: frozen by default
             r_=futx().run(MTX['m'].targets,MTX['m'].prices,enabled=True)
             if r_.get('sent') or r_.get('rejected') or r_.get('why'): log('futures test','sent',len(r_.get('sent') or []),'rejected',len(r_.get('rejected') or []),r_.get('why') or '')
         d_=time.strftime('%Y-%m-%d',time.gmtime())
@@ -3263,7 +3263,7 @@ def mainloop():
                 # 9.9.19: V5 and V6 are earlier versions of V7 (the diversity measure: copies of each other). On a slow computer they are
                 # recomputed every 15 minutes or once an hour, and marked to the price in between; on a fast one, every bar. V7 needs V5's
                 # trips of the day, so the first bar of every day always runs them.
-                old_now=pace_due('old',bar,day=pday_) or 'v5_trips' not in pr
+                old_now=pace_due('old',bar) or 'v5_trips' not in pr if pday_ is None else (pace_due('old',bar,day=pday_) or 'v5_trips' not in pr)      # V0.06: once per preparation (paper_daily)
                 if not old_now: raise PaceSkip()
                 r5=decide_v5(m,pr,run['v5_start'],I_,Fb); L5=r5['L']; ch5=None
                 if prev5 is not None and len(prev5):
@@ -3324,7 +3324,7 @@ def mainloop():
                 if SCN is not None and not FRZ('scen_bar'): SCN.on_bar(m,scen_signals(r7))
             except Exception: log('scenario engine',traceback.format_exc()[-300:])
             if conf.get('lab_on',True): JOBS.thread('lab_step',lab_step,m,tries=0,exclusive=False)
-            ctrl_now=pace_due('ctrl',bar,day=pday_)                  # 9.9.17: on a slow computer the control accounts (three more full V7 runs) and the V8 candidate run once an hour, not every bar
+            ctrl_now=pace_due('ctrl',bar) if pday_ is None else pace_due('ctrl',bar,day=pday_)                  # 9.9.17: on a slow computer the control accounts (three more full V7 runs) and the V8 candidate run once an hour, not every bar
             try:
                 cv={}; ex_c=oc_expected('ctrl')
                 for k_,(nm_,kw_) in (CTRL.items() if ctrl_now else ()):

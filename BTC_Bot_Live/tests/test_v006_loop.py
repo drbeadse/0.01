@@ -21,7 +21,7 @@ check('1b. switch engine_safety.paper_daily off: the pace of V0.05 (every bar on
 E.conf['engine_safety']['paper_daily'] = True
 check('1c. D, V3 and V4 skip to the marked value (their holdings x the price); V5, V6, the controls and V8 by the same preparation count; V7 itself every bar',
       "if not paper_now and 'd' in PXD: raise PaceSkip()" in src and "if not paper_now and 'v3' in PXD: raise PaceSkip()" in src and "if not paper_now and 'v4' in PXD: raise PaceSkip()" in src
-      and "old_now=pace_due('old',bar,day=pday_)" in src and "ctrl_now=pace_due('ctrl',bar,day=pday_)" in src and "r7=decide_v7(m,pr,run['v7_start'],I_,Fb)" in src)
+      and "pace_due('old',bar,day=pday_)" in src and "pace_due('ctrl',bar,day=pday_)" in src and "r7=decide_v7(m,pr,run['v7_start'],I_,Fb)" in src)
 check('1d. the data time and the phase still move every bar (they were set inside V3\'s block)', "set_(data_until=str(m.index[-1])[:16],closed=closed,open_lots=openl,phase='פעיל'," in src.split("except PaceSkip:\n                # V0.06: the hours between")[1][:900])
 
 # ---- 2. the freezes

@@ -30,6 +30,7 @@ bot.stop = True
 
 # ---------------------------------------------------------------- 2. no flip-flop of minimum-size orders
 reset(usd=94., btc=.0001875); bot, pushed = live_bot(); steps(bot, 1)            # holds 12$ of BTC in 106$
+bot.cfg['safety'] = dict(bot.cfg.get('safety') or {}, core_v006=False)          # V0.06: the 9.9.10 rule under the rounding of 8.0 (V0.06's band of 2%, at least 10$, keeps a 6.7$ gap anyway: test_v006_money)
 bot.st['core']['btc'] = .0001875; bot.st['core']['last_trade'] = dict(side='buy', t=bot.clock() - 3600)
 bot.set_plan(plan(.05, 'd1')); steps(bot, 2)                                       # the target asks for 5.3$: a gap of -6.7$ (between half the minimum and the minimum)
 sold = [o for o in MK.ST['sent'] if str(o.get('clientOrderId', '')).startswith('blco')]; why = bot.st['core'].get('gap_why') or ''

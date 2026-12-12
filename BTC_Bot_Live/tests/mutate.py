@@ -79,8 +79,8 @@ MUT = [
     ('engine.py', '    if last_==wk_ and not force: return None\n', '    pass\n', 'test_v004.py', 'דוח שבועי נשלח יותר מפעם בשבוע'),
     # V0.05: the profit area measured against a fair benchmark, where the money goes, the size of the next move, the crowd
     ('loop.py', "                if f == 'real' or f.startswith('real_'): self._real_standing(v, s, bench, R)\n", '', 'test_v005.py', 'החשבון האמיתי בלי t (תחום הרווח תקוע)'),
-    ('loop.py', "        fb = self.real_bench if self.real_bench in self.st['ledger'] else R['bench']", "        fb = R['bench']", 'test_v005.py', 'הרווח מול V7 עם הריבית במקום המדד ההוגן'),
-    ('attrib.py', "exposure = (sp['x_real'] - sp['x_v7']) * r_btc", "exposure = (sd['x_real'] - sd['x_v7']) * r_btc", 'test_v005.py', 'הפירוק: החשיפה של סוף היום במקום תחילתו'),
+    ('loop.py', "        fb = next((x for x in (self.real_bench, 'v7n') if x in self.st['ledger']), R['bench'])", "        fb = R['bench']", 'test_v005.py', 'הרווח מול V7 עם הריבית במקום המדד ההוגן'),      # V0.06: the line names v7ns first
+    ('attrib.py', "exposure = (sp['x_real'] - (sp['x_v7ns'] if spot else sp['x_v7'])) * r_btc", "exposure = (sd['x_real'] - (sd['x_v7ns'] if spot else sd['x_v7'])) * r_btc", 'test_v005.py', 'הפירוק: החשיפה של סוף היום במקום תחילתו'),      # V0.06: against the spot V7
     ('magnitude.py', '        n = i - h                                                    # rows whose label ended by row i (the fit day)', '        n = i                                                        # rows whose label ended by row i (the fit day)', 'test_v005.py', 'גודל התנועה: ההתאמה רואה תוויות שעוד לא נגמרו'),
     ('magnitude.py', "            ok_v = bool(vt and vt.get('passed'))", '            ok_v = True', 'test_v005.py', 'גודל התנועה חי בלי כספת'),
     ('scorecard.py', "min(2., 2. * int(g('alive_magnitude') or 0))", "2. * int(g('alive_magnitude') or 0)", 'test_v005.py', 'שורת גודל התנועה בלי תקרה'),

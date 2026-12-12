@@ -1,6 +1,6 @@
 {
- "n": 78,
- "caught": 78,
+ "n": 94,
+ "caught": 94,
  "missed": [],
  "rows": [
   {
@@ -120,7 +120,8 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "1l. the thresholds of a signal come from FIT only: changing the judged days changes n"
+    "1l. the thresholds of a signal come from FIT only: changing the judged days changes n",
+    "11b. the test network runs only when the user turned it on in the settings "
    ]
   },
   {
@@ -129,7 +130,8 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "1k. cases that share a holding time are not counted twice "
+    "1k. cases that share a holding time are not counted twice ",
+    "11b. the test network runs only when the user turned it on in the settings "
    ]
   },
   {
@@ -148,7 +150,8 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "8f. a real-money address is refused before any request leaves None"
+    "8f. a real-money address is refused before any request leaves None",
+    "11b. the test network runs only when the user turned it on in the settings "
    ]
   },
   {
@@ -157,7 +160,8 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "8e. a rejected order is recorded with the venue's reason, and the key and the secret "
+    "8e. a rejected order is recorded with the venue's reason, and the key and the secret ",
+    "11b. the test network runs only when the user turned it on in the settings "
    ]
   },
   {
@@ -166,7 +170,8 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "8g. the caps hold: one order is cut to its cap, and a whole position above its cap se"
+    "8g. the caps hold: one order is cut to its cap, and a whole position above its cap se",
+    "11b. the test network runs only when the user turned it on in the settings "
    ]
   },
   {
@@ -195,7 +200,8 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "6e. the usual range comes from the days before the month that is measured: a wild mon"
+    "6e. the usual range comes from the days before the month that is measured: a wild mon",
+    "11b. the test network runs only when the user turned it on in the settings "
    ]
   },
   {
@@ -374,7 +380,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (39, [('blha180000002000037', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (38, [('blha180000002000045', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -384,7 +390,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000032', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000013', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -395,7 +401,7 @@
    "caught": true,
    "by": [
     "2a. V0.01 is later than every old version ",
-    "3a. 9.9.24 -> V0.05 is an upgrade: the old folder now runs V0.05 (2, ['בתיקייה ההיא ג"
+    "3a. 9.9.24 -> V0.06 is an upgrade: the old folder now runs V0.06 (2, ['בתיקייה ההיא ג"
    ]
   },
   {
@@ -717,8 +723,128 @@
    "by": [
     "4a. the crowd unusually long: against the crowd leans down for the next 7 days; the t"
    ]
+  },
+  {
+   "file": "engine.py",
+   "he": "מודול המרג׳ין נדרס שוב בשם של מודול גודל התנועה",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "היעד לא מוחזק בתקלת on-chain (מכירה מלאה)",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "השער סגור למרות שיש גיבוי funding",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "מצב entry שמבטל גם את המכירות",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "הליבה בלי רצועה (מאזנת כל סחף)",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "v7ns עם שורט",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "מדד החשבון האמיתי שסופר הפקדה כרווח",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "חלק של מילוי חלקי במחיר הממוצע",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "seqtest.py",
+   "he": "מבחן רציף בלי עצירת חוסר-תוחלת",
+   "test": "test_v006_loop.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "trials.py",
+   "he": "הצעה שלא רצה נספרת כניסיון",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "trials.py",
+   "he": "פתיחת כספת שלא נספרה",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "magnitude.py",
+   "he": "look-ahead: תכונת \"סוף שבוע\" שקוראת את התנודתיות של מחר",
+   "test": "test_v006_lookahead.py",
+   "caught": true,
+   "by": [
+    "1b. mag_1d_cal: the probability and the forecast range up to a day do not change when",
+    "1c. the HAR features (and the calendar flags) of a day use that day and before only "
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "מתג עצירה שלא חוסם",
+   "test": "test_v006_money.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "replayvenue.py",
+   "he": "replay שממלא בלי תור",
+   "test": "test_v006_exec.py",
+   "caught": true,
+   "by": [
+    "3b. seller volume eats the queue first, then fills it in pieces (0 after 0.3 BTC trad"
+   ]
+  },
+  {
+   "file": "aisuper.py",
+   "he": "המפקח בלי תקרת עלות",
+   "test": "test_v006_ai.py",
+   "caught": true,
+   "by": [
+    "2e. the monthly cap is checked before a call against the most it could cost: no call "
+   ]
+  },
+  {
+   "file": "loop.py",
+   "he": "L4 שמקדם בין תאריכי ההערכה",
+   "test": "test_v006_loop.py",
+   "caught": true,
+   "by": []
   }
  ],
  "made": "2026-12-12",
- "secs": 1326
+ "secs": 1312,
+ "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב"
 }
