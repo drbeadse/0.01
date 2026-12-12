@@ -74,7 +74,7 @@ hm = tempfile.mkdtemp(); os.makedirs(os.path.join(hm, 'state')); M = MG.Magnitud
 blk = (np.arange(1400) // 25) % 2; Dc = pd.DataFrame(dict(c=100., rv=np.where(blk == 1, .04, .01) * np.exp(np.random.default_rng(2).normal(0, .1, 1400))), index=Dc.index)   # calm and wild spells
 vault_ok = dict(mag_1d=dict(passed=True, t=5.), mag_7d=dict(passed=True, t=3.))
 o1 = M.run(Dc.iloc[:1300], vault=vault_ok)
-check('3c. today\'s forecast is written once, before its outcome; no source is alive without 14 live forecasts', len(M.read()) == 2 and not o1['alive'] and M.run(Dc.iloc[:1300], vault=vault_ok) and len(M.read()) == 2)
+check('3c. today\'s forecast is written once, before its outcome; no source is alive without 14 live forecasts', len(M.read()) == len(MG.SPEC['sources']) + len(getattr(MG, 'CTX_SOURCES', {})) and not o1['alive'] and M.run(Dc.iloc[:1300], vault=vault_ok) and len(M.read()) == len(MG.SPEC['sources']) + len(getattr(MG, 'CTX_SOURCES', {})))      # V0.06: and the context source
 for k in range(1301, 1322): M.run(Dc.iloc[:k], vault=vault_ok)
 o2 = M.run(Dc.iloc[:1322], vault=vault_ok); s1 = o2['sources']['mag_1d']
 check('3d. with history + vault + 14 live forecasts that do not contradict it, mag_1d is alive', 'mag_1d' in o2['alive'] and s1['live']['n'] >= 14, (s1['live'], s1['why']))

@@ -21,9 +21,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'      # the bot's own Windows runtime (START_WINDOWS.cmd: 3.12.7); numpy 2.5 needs 3.12
       - run: python -m pip install -r requirements.txt
-      - run: python app/checkrun.py
+      - id: run
+        run: python app/checkrun.py
       - name: results
-        if: always()
+        if: always() && steps.run.outcome != 'skipped'      # the file in the repository is the last run's: read it only after this run wrote it
         run: python -c "import json;d=json.load(open('app/test_results.json'));print(d['_total'],'passed',d['_failed'],'failed',d.get('_timeouts'));raise SystemExit(1 if d['_failed'] or d.get('_timeouts') else 0)"

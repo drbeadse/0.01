@@ -92,7 +92,7 @@ T = [1_800_000_000.]; P = [70000.]
 def clock(): return T[0]
 def quote(): p = P[0]; return dict(bid=p - 5, ask=p + 5, last=p, t=T[0])
 h3 = tempfile.mkdtemp(); os.makedirs(f'{h3}/state')
-b3 = LB.LiveBot(h3, cfg=dict(poll_sec=1), notify=lambda m: None, clock=clock, sim_quote=quote, log=lambda *a: None)
+b3 = LB.LiveBot(h3, cfg=dict(poll_sec=1, safety=dict(core_v006=False)), notify=lambda m: None, clock=clock, sim_quote=quote, log=lambda *a: None)      # V0.06: the rounding to one minimum order of 8.0 (the band of V0.06 is tested in test_v006_money)
 b3.set_mode('shadow', usd=60.)
 iso = lambda t: time.strftime('%Y-%m-%d %H:%M:%S+00:00', time.gmtime(t))
 plan = dict(t=iso(T[0]), px=P[0], twin=dict(value=60., capital=60., core_target=.05, decision_day='2027-01-15', bid=dict(state=0)), swing=None, short=dict(window=False))

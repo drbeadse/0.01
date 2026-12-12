@@ -25,7 +25,7 @@ check('live refused without keys', not bot.set_mode('live').get('ok'))
 plan = dict(t=iso(T[0]), px=P[0], twin=dict(value=100., capital=100., core_target=.5, decision_day='2027-01-15', bid=dict(state=0)), swing=dict(p=.5, at=iso(T[0]), theta=.65), short=dict(window=False))
 bot.set_plan(plan); adv(10)
 ch = bot._chase_of('core'); check('core chase created', ch is not None, ch)
-o = bot.st['orders'][ch['cid']]; check('core limit at best bid (maker)', o['price'] >= P[0] - 5 and o['tif'] == 'GTC', o)
+o = bot.st['orders'][ch['cid']]; check('core limit at best bid (maker)', o['price'] >= P[0] - 5 and o['tif'] in ('GTC', 'GTD'), o)      # V0.06: GTD (the exchange ends it if the bot is down)
 LOW[0] = P[0] - 30; adv(10)
 check('core filled ~50%', abs(bot.st['core']['btc'] * P[0] / bot.equity(bot.last_quote, bot.venue.balances()) - .5) < .02, bot.st['core'])
 check('reconcile ok', bot.st['reconcile']['ok'], bot.st['reconcile'])
@@ -91,7 +91,7 @@ bot.st['limit_only'] = True
 plan = dict(t=iso(T[0]), px=P[0], twin=dict(value=100., capital=100., core_target=.5, decision_day='2027-02-01', bid=dict(state=0)), swing=None, short=dict(window=False)); bot.set_plan(plan)
 for i in range(24): P[0] += 30; adv(15 * 60)       # price runs away for 6 hours
 ords = [r for r in bot.st['orders'].values() if r['sleeve'] == 'core']
-check('limit-only: never a marketable order for the core', all(r['tif'] == 'GTC' for r in ords), [r['tif'] for r in ords])
+check('limit-only: never a marketable order for the core', all(r['tif'] in ('GTC', 'GTD') for r in ords), [r['tif'] for r in ords])
 check('limit-only: still chasing', bot._chase_of('core') is not None)
 LOW[0] = P[0] - 200; adv(10); check('limit-only: fills when price comes back', bot.st['core']['btc'] > 0)
 bot.st['limit_only'] = False
