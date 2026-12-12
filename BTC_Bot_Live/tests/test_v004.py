@@ -15,7 +15,7 @@ import consensus as CNS, loop as LP, authority as AUT
 home = make_home(dict(verify_on_start=False, record=False, lab_on=False, eth=False, reconcile=False, news=dict(on=False)))
 E = import_engine(home); E.tg = lambda *a, **k: SENT.append(a[0] if a else ''); SENT = []
 check('1a. V8 and the V7 control accounts can be seeded (switch engine_safety.seed_v7_family, default on); the others that depend on a model or on live results cannot',
-      set(E.SEEDABLE_V7) == {'v7v', 'v7n', 'v7s', 'v6c', 'v7ns', 'v7q'} and not ({'planner', 'ai', 'ai_local', 'alloc', 'one'} & set(E.SEEDABLE + E.SEEDABLE_V7)) and E.ES('seed_v7_family'))
+      set(E.SEEDABLE_V7) == {'v7v', 'v7n', 'v7s', 'v6c', 'v7ns', 'v7q', 'v7z'} and not ({'planner', 'ai', 'ai_local', 'alloc', 'one'} & set(E.SEEDABLE + E.SEEDABLE_V7)) and E.ES('seed_v7_family'))
 src = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
 check('1b. their history is the same frozen call the live account makes, from 2016, without pinning (as the history page)',
       "decide_v7vt(m_,pr_,'2016-01-01',I_,F_,hist=True) if f_=='v7v' else decide_v7(m_,pr_,'2016-01-01',I_,F_,hist=True,**CTRL[f_][1])" in src and "hist_[f_]=s_[s_.index.isin(d.index[ok_])].iloc[-380:]" in src

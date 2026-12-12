@@ -23,6 +23,9 @@ import numpy as np, pandas as pd
 SPEC = dict(version='M1', written='2026-12-12', start='2016-01-01', median_days=60, refit_rows=90, min_train=730, live_min=14, live_t_floor=-1.,
             sources=dict(mag_1d=dict(h=1, he='התנודתיות של מחר מעל החציון של 60 הימים'),
                          mag_7d=dict(h=7, he='התנודתיות של 7 הימים הבאים מעל החציון של 60 הימים')))
+# V0.06: context sources (research_V0.06 test 6): logged and graded forward like the others, weight 0, never 'alive' here and outside the
+# count of sources that sets the bar (adding one does not move the bar the vault was opened with)
+CTX_SOURCES = dict(mag_1d_cal=dict(h=1, cal=True, he='התנודתיות של מחר מעל החציון, עם לוח השבוע (סוף שבוע, יום שני): מבחן 6 של V0.06, הקשר בלבד'))
 # the vault's one verdict per source (research_V0.05/out/vault.json, opened once on 2026-12-12 17:43 UTC; the bar 2.17 = four targets weighed before it)
 VAULT = {'mag_1d': {'passed': True, 't': 5.59, 'edge_pts': 13.81, 'hit': 0.6713, 'base': 0.5331, 'n': 362, 'independent': 362.0, 'since': '2025-12-12', 'until': '2026-12-08'}, 'mag_7d': {'passed': False, 't': 1.95, 'edge_pts': 12.92, 'hit': 0.6685, 'base': 0.5393, 'n': 356, 'independent': 50.9, 'since': '2025-12-12', 'until': '2026-12-02'}}
 COLS = ('rv1', 'rv5', 'rv22')
@@ -64,9 +67,12 @@ def _frame(old):
     return d[(d.c > 0) & (d.rv > 0)]
 
 
-def features(D):
+def features(D, cal=False):
     rv = D.rv
-    return pd.DataFrame(dict(rv1=np.log(rv), rv5=np.log(rv.rolling(5).mean()), rv22=np.log(rv.rolling(22).mean())), index=D.index)
+    X = pd.DataFrame(dict(rv1=np.log(rv), rv5=np.log(rv.rolling(5).mean()), rv22=np.log(rv.rolling(22).mean())), index=D.index)
+    if cal:          # V0.06 (research_V0.06 test 6 passed: weekend and Monday): is tomorrow a weekend day, is tomorrow a Monday (known today)
+        dw = pd.Series(D.index.dayofweek, index=D.index); X['wknd'] = ((dw + 1) % 7 >= 5).astype(float); X['mon'] = (dw == 6).astype(float)
+    return X
 
 
 def target(D, h):
@@ -87,11 +93,11 @@ def _logit(A, y, iters=100):
     return w
 
 
-def walk(D, h):
+def walk(D, h, cal=False):
     """Out-of-sample probabilities for every row from min_train on (refit every refit_rows rows, labels known by then only), and the HAR
     forecast of the next h days' volatility (least squares on the log), for display. The rows start at SPEC['start'] and the first row with
     all features: a later day never changes an earlier forecast."""
-    X = features(D); y, thr, now = target(D, h)
+    X = features(D, cal); y, thr, now = target(D, h)
     ok = X.notna().all(1) & thr.notna() & (X.index >= pd.Timestamp(SPEC['start'], tz='UTC'))
     X, y, thr, now = X[ok], y[ok], thr[ok], now[ok]
     p = pd.Series(np.nan, index=X.index); pred = pd.Series(np.nan, index=X.index); N = len(X); R = SPEC['refit_rows']
@@ -173,6 +179,20 @@ class Magnitude:
             out['sources'][src] = dict(he=meta['he'], h=h, today=today, history=hist, vault=vt, live=live, alive=alive,
                                        need=max(0, SPEC['live_min'] - int(live['n'])), why='; '.join(why) if why else 'חי: היסטוריה, כספת ו-14 ימים חיים')
             if alive: out['alive'].append(src)
+        out['context'] = {}
+        for src, meta in CTX_SOURCES.items():
+            try:
+                h = meta['h']; W = walk(D, h, cal=True); last = W.index[-1]
+                today = dict(day=str(last.date()), p=None if not np.isfinite(W.p.iloc[-1]) else round(float(W.p.iloc[-1]), 4), h=h, pred_pct=None if not np.isfinite(W.pred.iloc[-1]) else round(float(W.pred.iloc[-1]) * 100, 3))
+                if today['p'] is not None: self.write_today(src, today)
+                L = logged[logged.src == src] if len(logged) else pd.DataFrame()
+                first_live = pd.Timestamp(L.day.min(), tz='UTC') if len(L) else pd.Timestamp(last.date(), tz='UTC') + pd.Timedelta(days=1)
+                hist = grade(W[W.index < first_live], h)
+                if len(L):
+                    lv = pd.DataFrame(dict(p=L.p.astype(float).values), index=pd.to_datetime(L.day.values).tz_localize('UTC')); lv['y'] = W.y.reindex(lv.index).values; live = grade(lv, h)
+                else: live = dict(n=0, independent=0., t=None)
+                out['context'][src] = dict(he=meta['he'], today=today, history=hist, live=live, weight=0)
+            except Exception as e: out['context'][src] = dict(error=str(e)[:160])
         out['note'] = 'חוזה כמה המחיר יזוז, לא לאן. לבד הוא לא מרוויח: הוא הקשר למוח, לחותמת ולכרטיס הסיכון, ובדירוג הוא שורה נפרדת עד 2 נקודות.'
         os.makedirs(os.path.dirname(self.out), exist_ok=True)
         with open(self.out + '.tmp', 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False, indent=1, default=str)

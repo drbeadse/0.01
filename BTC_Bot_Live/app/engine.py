@@ -1477,7 +1477,7 @@ def swing_job(I_,px):
             set_(_s1_open=op['t']); tg(f"תנודות (נייר): נכנס לקנייה ב-{op['entry']:,.0f}$, יעד {op['tp']:,.0f}$, עצירה {op['sl']:,.0f}$, עד {op['until']} UTC. סיכוי לפי המודל {op['p']}%.")
     except Exception: log('swing',traceback.format_exc()[-500:])
     finally: SWL.release()
-CTRL={'v7n':('V7 בלי ריבית',dict(no_rf=True)),'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.)),'v7q':('V7 ספוטי עם קניית טווח ברבע גודל (מבחן 4 של V0.06)',dict(no_rf=True,short=0.,share=.25)),'v7s':('ליבה + שורט (בלי קניית טווח)',dict(share=0.)),'v6c':('ליבה + ריבית (בלי קניית טווח ובלי שורט)',dict(share=0.,short=0.))}
+CTRL={'v7n':('V7 בלי ריבית',dict(no_rf=True)),'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.)),'v7q':('V7 ספוטי עם קניית טווח ברבע גודל (מבחן 4 של V0.06)',dict(no_rf=True,short=0.,share=.25)),'v7z':('V7 ספוטי בלי קניית טווח (מבחן 4 של V0.06)',dict(no_rf=True,short=0.,share=0.)),'v7s':('ליבה + שורט (בלי קניית טווח)',dict(share=0.)),'v6c':('ליבה + ריבית (בלי קניית טווח ובלי שורט)',dict(share=0.,short=0.))}
 def ctrl_step(key,r,px,bar_t,run):
     # control accounts for attribution: same frozen V7 code with one part switched off; their own ledger, baseline and integrity check
     led=f'{HOME}/state/ledger_{key}.csv'; bf=f'{HOME}/state/baseline_{key}.json'; L_=r['L']; ch=None
@@ -4097,7 +4097,7 @@ def real_index(b_):
     fl=sum(float(f.get('usd') or 0) for f in (b_.st.get('flows') or []) if float(f.get('t') or 0)>t0)
     return float(eq)-fl
 SEEDABLE=('v7','hold','v7m','v7m_half','hv_shadow','hv_h','brain')      # 9.9.12: the plain hourly harvest and the continuous brain too
-SEEDABLE_V7=('v7v','v7n','v7ns','v7q','v7s','v6c')        # V0.04: V8 and the V7 control accounts: the same frozen code replayed from 2016 (their verdict at 14 live days, not 56)
+SEEDABLE_V7=('v7v','v7n','v7ns','v7q','v7z','v7s','v6c')        # V0.04: V8 and the V7 control accounts: the same frozen code replayed from 2016 (their verdict at 14 live days, not 56)
 def v7_family_hist(f_):
     """V0.04: the daily value of V8 (v7v) or a V7 control account (CTRL) over all history from 2016: the same frozen call the live account
     makes, as the history page and the portfolio study already run it (hist=True: no pinning). For the loop's starting point."""
@@ -4146,7 +4146,7 @@ def loop_seed(pr,r7,day):
 def loop_job(pr,r7,px):
     """8.2: one row a day for every family, the verdicts, and on Mondays the decisions (inside the envelope, else proposals)."""
     day=pr['day']; s=snapshot(); vals={}
-    for k in ('v7','v7n','v7ns','v7q','v7v','v7s','v6c','v6','v5','v4','v3','d','s1'):
+    for k in ('v7','v7n','v7ns','v7q','v7z','v7v','v7s','v6c','v6','v5','v4','v3','d','s1'):
         a_=s.get(k)
         if isinstance(a_,dict) and a_.get('value'): vals[k]=a_['value']
     vals['hold']=px
@@ -4565,7 +4565,7 @@ def machine_view():
     v=health_view(); v['supervisor']=SUP.view(); v['profile']=HLT.machine_profile(HOME); return v
 def snapshot(hist=False):
     with L: s=dict(S)
-    p=s['price']; s['v7']=acct(s.get('v7'),p); s['v7s']=acct(s.get('v7s'),p); s['v7v']=acct(s.get('v7v'),p); s['s1']=acct(s.get('s1'),p); s['v7n']=acct(s.get('v7n'),p); s['v7ns']=acct(s.get('v7ns'),p); s['v7q']=acct(s.get('v7q'),p)
+    p=s['price']; s['v7']=acct(s.get('v7'),p); s['v7s']=acct(s.get('v7s'),p); s['v7v']=acct(s.get('v7v'),p); s['s1']=acct(s.get('s1'),p); s['v7n']=acct(s.get('v7n'),p); s['v7ns']=acct(s.get('v7ns'),p); s['v7q']=acct(s.get('v7q'),p); s['v7z']=acct(s.get('v7z'),p)
     try:
         pf_=json.load(open(PFF,encoding='utf-8')) if os.path.exists(PFF) else None; vals={k:s[k]['value'] for k in ('v7n','v7v','s1') if isinstance(s.get(k),dict) and s[k].get('value') is not None}
         pv=BR.pf_value(pf_,vals) if p else None
@@ -4602,7 +4602,7 @@ def hist_get(start):
         return b
 HALLC={'busy':set(),'err':{}}
 HALL_KEYS=[('v7','V7 (ראשי)','ליבת V3, קניית טווח, ריבית ושורט של 50% כשיעד הליבה 25% או פחות'),('v7v','V8 מועמד','V7 עם יעד ליבה שקטן כשהתנודתיות גבוהה, בלי ריבית'),
-           ('v7n','V7 בלי ריבית','V7 בלי ריבית על מזומן'),('v7ns','V7 ספוטי','V7 בלי ריבית ובלי שורט: המדד של החשבון האמיתי'),('v7q','V7 ספוטי, רבע קניית טווח','מבחן 4 של V0.06: קניית הטווח ברבע מהגודל, נשפט בצל לפי הירידה'),('v7s','V7 בלי קניית טווח','ליבה, ריבית ושורט'),('v6c','V7 בלי טווח ושורט','ליבה וריבית'),('v6','V6','ליבה, קניית טווח וריבית'),
+           ('v7n','V7 בלי ריבית','V7 בלי ריבית על מזומן'),('v7ns','V7 ספוטי','V7 בלי ריבית ובלי שורט: המדד של החשבון האמיתי'),('v7q','V7 ספוטי, רבע קניית טווח','מבחן 4 של V0.06: קניית הטווח ברבע מהגודל, נשפט בצל לפי הירידה'),('v7z','V7 ספוטי בלי קניית טווח','מבחן 4 של V0.06: בלי קניית טווח, נשפט בצל לפי הירידה'),('v7s','V7 בלי קניית טווח','ליבה, ריבית ושורט'),('v6c','V7 בלי טווח ושורט','ליבה וריבית'),('v6','V6','ליבה, קניית טווח וריבית'),
            ('v5','V5','ליבה וקניית טווח שבוחרת הגדרות כל רבעון'),('v4','V4','ליבה וקניית טווח בהגדרה קבועה'),('v3','V3 ליבה','יעד חשיפה יומי של המוח בלבד'),
            ('hv','קציר טווח (מסלול 8.1)','מנות של D לבד, בעמלה של החשבון, בלי ליבה'),('d','D','המנוע הישן: גל ראשי ומנות קציר'),('hold','החזקה','קנייה ביום הראשון והחזקה')]
 CANC={}
@@ -4689,7 +4689,7 @@ def hist_all_build(start):
     except Exception: log('hist all v3',traceback.format_exc()[-200:])
     for k_,fn in (('v4',lambda: decide_v4(m,pr,start,I_)),('v5',lambda: decide_v5(m,pr,start,I_,F)),
                   ('v6',lambda: W6.simulate(I_,start=start,capital=PARAM['capital'],F=F,trips=(pr['v5_trips'] if EXCH=='binance' else pr.get('v6_trips') or pr.setdefault('v6_trips',W6.replay(W6.Z.Prep(I_,F),EXCH))),rf=W6.load_rf(RFX),exchange=EXCH)),
-                  ('v7',lambda: decide_v7(m,pr,start,I_,F,hist=True)),('v7n',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True)),('v7ns',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.)),('v7q',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.,share=.25)),('v7s',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.)),
+                  ('v7',lambda: decide_v7(m,pr,start,I_,F,hist=True)),('v7n',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True)),('v7ns',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.)),('v7q',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.,share=.25)),('v7z',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.,share=0.)),('v7s',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.)),
                   ('v6c',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.,short=0.)),('v7v',lambda: decide_v7vt(m,pr,start,I_,F,hist=True))):
         try: S_[k_]=eq_of(fn())
         except Exception: log('hist all',k_,traceback.format_exc()[-200:])
@@ -4790,6 +4790,7 @@ ACC={'v7':(LED7,LOG7,'v7','V7: החשבון הראשי. ליבת V3, קניית 
      'v6c':(f'{HOME}/state/ledger_v6c.csv',LOGC,'v6c','ביקורת: V7 בלי קניית טווח ובלי שורט (ליבה וריבית). ההפרש מ-v7s הוא תרומת השורט.'),
      'v7n':(f'{HOME}/state/ledger_v7n.csv',LOGN,'v7n','V7 בדיוק, בלי ריבית על מזומן. כך רואים כמה הבוט מרוויח מהמסחר בלבד.'),
      'v7ns':(f'{HOME}/state/ledger_v7ns.csv',LOGNS,'v7ns','V7 בלי ריבית ובלי שורט (V0.06): מה שחשבון ספוט ב-CEX.IO יכול לעשות. המדד של תחום הרווח.'),
+     'v7z':(f'{HOME}/state/ledger_v7z.csv',LOGNS,'v7z','V7 ספוטי בלי קניית טווח (V0.06, מבחן 4: עבר לפני הכספת ובכספת, ירידה ו-CVaR נמוכים מהמלא באותה תשואה). נשפט בצל.'),
      'v7q':(f'{HOME}/state/ledger_v7q.csv',LOGNS,'v7q','V7 ספוטי עם קניית טווח ברבע גודל (V0.06, מבחן 4): פחות כסף ממתין בקניית הטווח, יותר בליבה. נשפט בצל לפי הירידה מהשיא.'),
      'v7v':(LEDV,LOGV,'v7v','V8 מועמד (בלי ריבית): V7 עם יעד ליבה שקטן כשהתנודתיות גבוהה (יעד תנודתיות 40%). עבר בדיקה שנקבעה מראש ב-11.11.2026: מ-2022 שארפ 1.23 מול 1.16, ירידה מרבית 28.3% מול 30.0%, ו-93% מהשווי הסופי של V7.'),
      's1':(LEDS1,LOGS1,'s1','תנודות קצרות: קנייה כשהמודל נותן 65% ומעלה, יעד 5% ועצירה 5%, עד 7 ימים. עבר את הכללים שנקבעו מראש (מ-2022: ‏109 עסקאות, ממוצע +0.85% אחרי עלויות, t ‏2.06), אבל שביר.')}

@@ -100,6 +100,7 @@ class ReplayVenue(LB.SimVenue):
         if cid in self.ords: return dict(self.ords[cid])
         o = dict(cid=cid, side=side, type=otype, qty=qty, price=price, tif=tif, expire=expire_ms, status='open', filled=0., quote=0., avg=None, fee=0., quote_spent=0., t=self.now,
                  reject=None, stop=None, armed=False, queue=0.)
+        hu, hb = self._holds()                              # what the orders already resting hold (not this one)
         self.ords[cid] = o; self.placed.append((self.now, cid, side, price, qty))
         bid, ask, bq, aq = r[1], r[2], (r[3] or 0.), (r[4] or 0.)
         self.day_n[d] = self.day_n.get(d, 0) + 1
@@ -109,7 +110,6 @@ class ReplayVenue(LB.SimVenue):
             o.update(status='rejected', reject=f'minOrderAmountCcy1 check failed: amount {qty} is less than minOrderAmountCcy1 {self.lim.base_min}'); return dict(o)
         cross = otype == 'Market' or (side == 'buy' and price >= ask) or (side == 'sell' and price <= bid)
         if extra.get('postOnly') and otype == 'Limit' and cross: o.update(status='rejected', reject='post-only order would take liquidity'); return dict(o)
-        hu, hb = self._holds()
         if side == 'buy' and qty * ref * (1 + max(self.fm, self.ft)) > self.bal['USD'] - hu + 1e-9: o.update(status='rejected', reject='Insufficient funds'); return dict(o)
         if side == 'sell' and qty > self.bal['BTC'] - hb + 1e-12: o.update(status='rejected', reject='Insufficient funds'); return dict(o)
         if cross:

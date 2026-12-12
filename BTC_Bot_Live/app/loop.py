@@ -90,6 +90,7 @@ FAM = {
     'v7n': dict(label='V7 בלי ריבית', test='כמו V7', passed=True, route=None),
     'v7v': dict(label='V8 מועמד: ליבה שמרנית', test='R1: לא עבר כתחליף; מקטין ירידות מעט ומרוויח פחות', passed=False, route='core_conservative'),
     'v7s': dict(label='V7 בלי קניית טווח', test='ביקורת', passed=False, route=None),
+    'v7z': dict(label='V7 ספוטי בלי קניית טווח (צל, מבחן 4)', test='research_V0.06 מבחן 4 עבר לפני הכספת ובכספת (ירידה ו-CVaR נמוכים מ-V7 הספוטי המלא, תשואה לא פחות מנקודה מתחתיו); נשפט קדימה מול v7ns', passed=True, route=None),
     'v7q': dict(label='V7 ספוטי, קניית טווח ברבע גודל (צל, מבחן 4)', test='research_V0.06 מבחן 4: ירידה ו-CVaR נמוכים מ-V7 הספוטי, ותשואה שנתית לא פחות מנקודה מתחתיו; נשפט קדימה מול v7ns', passed=True, route=None),
     'v7ns': dict(label='V7 ספוטי (בלי ריבית ובלי שורט)', test='המדד של החשבון האמיתי', passed=True, route=None),
     'v6c': dict(label='ליבה בלבד (המדד)', test='המדד של הלולאה', passed=True, route=None),
@@ -127,11 +128,11 @@ RULES_L3 = dict(version='L3', written='2026-12-02', min_days=56, live_min=14, t_
 # 10%, 25%, 50% of the way (one step per evaluation date while the test holds), not all at once; (4) only the families with a reason to
 # be judged are judged (ACTIVE); the rest are kept and recorded but archived. Switch: research_safety.loop.rules_l4 (the engine: loop.rules).
 RULES_L4 = dict(version='L4', written='2026-12-12', first_eval='2027-01-10', every_days=28, alpha=.05, mix_r=.1, min_live=28, ramp=(.10, .25, .50),
-                active=('v7v', 'hv_shadow', 'one', 'ai', 'alloc', 'planner', 'v7s', 'v7q', 'hv_h_dir4e'),
+                active=('v7v', 'hv_shadow', 'one', 'ai', 'alloc', 'planner', 'v7s', 'v7q', 'v7z', 'hv_h_dir4e'),
                 why_active=dict(v7v='V8: has a route (the conservative core) and passed its pre-registered test', hv_shadow='the harvest\'s own route: is it worth money at all',
                                 one='the one-decision: forward test 8 of the research', ai='the AI brain: forward-only by design', alloc='the allocator: has a route (the gates)',
                                 planner='the planner with lessons: the only order planner with a forward record', v7s='V7 without the range buy: what the range buy adds',
-                                v7q='research test 4: the range buy at a quarter size (judged by drawdown)', hv_h_dir4e='the hourly harvest variant with a route (the harvest gate)'))
+                                v7q='research test 4: the range buy at a quarter size (judged by drawdown)', v7z='research test 4: no range buy (passed before and in the vault; judged by drawdown)', hv_h_dir4e='the hourly harvest variant with a route (the harvest gate)'))
 AUTO_CONFIRM = 'אני מאשר אוטונומיה במעטפת'
 LADDER = dict(steps=(.25, .5, 1.), step_days=14, off_weeks=2, written='2026-12-02')
 SAFE_DEF = dict(ladder=True, respect_user=True, total_cap=True, limits=True, promote_phrase=True, mtm_pause=True, rules_v7=True, registry_check=True, seed_history=True,
@@ -291,7 +292,7 @@ class Loop:
         return bud if ok else 0.
 
     # V0.02: which family may drive the real core (core_follow, under the authority only)
-    FOLLOW_NOT = ('hold', 'real', 'v7', 'v6c', 'mt_alloc', 'v7ns', 'v7q')
+    FOLLOW_NOT = ('hold', 'real', 'v7', 'v6c', 'mt_alloc', 'v7ns', 'v7q', 'v7z')
 
     def champion(self):
         """The candidate family (the loop's own verdict 'מועמד לקידום') that has no route of its own and whose daily exposure is recorded,
@@ -512,7 +513,7 @@ class Loop:
             F = fams.setdefault(f, dict(ramp=0., since=None, archived=False))
             active = f in R4['active'] or f.startswith('fx_')
             v['l4'] = dict(j, active=active, ramp=F['ramp'], eval=due, next_eval=nxt)
-            if f == 'v7q':                     # research test 4: judged by its drawdown against the spot V7
+            if f in ('v7q', 'v7z'):            # research test 4: judged by its drawdown against the spot V7
                 v['l4'].update(dd=self._maxdd(self.series(f)), dd_bench=self._maxdd(self.series('v7ns')))
             if not active:
                 if v.get('verdict') in ('מועמד לקידום', 'פועל כרגיל', 'אוסף נתונים', 'נשאר בצל'):
