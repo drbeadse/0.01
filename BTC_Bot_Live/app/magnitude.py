@@ -23,8 +23,8 @@ import numpy as np, pandas as pd
 SPEC = dict(version='M1', written='2026-12-12', start='2016-01-01', median_days=60, refit_rows=90, min_train=730, live_min=14, live_t_floor=-1.,
             sources=dict(mag_1d=dict(h=1, he='התנודתיות של מחר מעל החציון של 60 הימים'),
                          mag_7d=dict(h=7, he='התנודתיות של 7 הימים הבאים מעל החציון של 60 הימים')))
-# the vault's one verdict per source (research_V0.05/out/vault.json); None = not opened yet, and then nothing is alive
-VAULT = {}
+# the vault's one verdict per source (research_V0.05/out/vault.json, opened once on 2026-12-12 17:43 UTC; the bar 2.17 = four targets weighed before it)
+VAULT = {'mag_1d': {'passed': True, 't': 5.59, 'edge_pts': 13.81, 'hit': 0.6713, 'base': 0.5331, 'n': 362, 'independent': 362.0, 'since': '2025-12-12', 'until': '2026-12-08'}, 'mag_7d': {'passed': False, 't': 1.95, 'edge_pts': 12.92, 'hit': 0.6685, 'base': 0.5393, 'n': 356, 'independent': 50.9, 'since': '2025-12-12', 'until': '2026-12-02'}}
 COLS = ('rv1', 'rv5', 'rv22')
 
 
