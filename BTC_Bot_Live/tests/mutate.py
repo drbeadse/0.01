@@ -85,6 +85,23 @@ MUT = [
     ('magnitude.py', "            ok_v = bool(vt and vt.get('passed'))", '            ok_v = True', 'test_v005.py', 'גודל התנועה חי בלי כספת'),
     ('scorecard.py', "min(2., 2. * int(g('alive_magnitude') or 0))", "2. * int(g('alive_magnitude') or 0)", 'test_v005.py', 'שורת גודל התנועה בלי תקרה'),
     ('crowd.py', 'lc = -1 if zc >= CUT else (1 if zc <= -CUT else 0)', 'lc = 1 if zc >= CUT else (-1 if zc <= -CUT else 0)', 'test_v005.py', 'נגד הקהל בסימן הפוך'),
+    # V0.06
+    ('engine.py', "magnitude as MGT, attrib as ATR", "magnitude as MGN, attrib as ATR", 'test_v006_money.py', 'מודול המרג׳ין נדרס שוב בשם של מודול גודל התנועה'),
+    ('engine.py', "    if mode_=='reduced' and a_.get('target') is not None:", "    if False:", 'test_v006_money.py', 'היעד לא מוחזק בתקלת on-chain (מכירה מלאה)'),
+    ('engine.py', "    return dict(value=float(np.median(vals)),n=len(vals)) if len(vals)>=2 else None", "    return None", 'test_v006_money.py', 'השער סגור למרות שיש גיבוי funding'),
+    ('livebot.py', "                if cancel: self._cancel_all_bot(reason, keep=lambda r: r.get('side') == 'sell')", "                if cancel: self._cancel_all_bot(reason)", 'test_v006_money.py', 'מצב entry שמבטל גם את המכירות'),
+    ('livebot.py', "            if abs(gap) < band:", "            if False:", 'test_v006_money.py', 'הליבה בלי רצועה (מאזנת כל סחף)'),
+    ('engine.py', "'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.))", "'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True))", 'test_v006_money.py', 'v7ns עם שורט'),
+    ('engine.py', "            pr_=b_.perf_ratio(float(eq))", "            pr_=float(eq)/float(b_.st.get('start_equity') or eq)", 'test_v006_money.py', 'מדד החשבון האמיתי שסופר הפקדה כרווח'),
+    ('livebot.py', "                    if p_ > 0 and (not px or abs(p_ / px - 1) < .2): px = p_       # a piece far from the average is a data error: the average stays", "                    pass", 'test_v006_money.py', 'חלק של מילוי חלקי במחיר הממוצע'),
+    ('seqtest.py', "                futile=bool(n >= min_n and hi < min_effect),", "                futile=False,", 'test_v006_loop.py', 'מבחן רציף בלי עצירת חוסר-תוחלת'),
+    ('trials.py', "            if r.get('status') == 'proposed': continue", "            pass", 'test_v006_research.py', 'הצעה שלא רצה נספרת כניסיון'),
+    ('trials.py', "    dict(kind='vault_open', family='vault_2025', name='vault opened: V0.03", "    dict(kind='research', family='vault_2025', name='vault opened: V0.03", 'test_v006_research.py', 'פתיחת כספת שלא נספרה'),
+    ('magnitude.py', "        dw = pd.Series(D.index.dayofweek, index=D.index); X['wknd'] = ((dw + 1) % 7 >= 5).astype(float); X['mon'] = (dw == 6).astype(float)", "        dw = pd.Series(D.index.dayofweek, index=D.index); X['wknd'] = (rv.shift(-1) < rv).astype(float); X['mon'] = (dw == 6).astype(float)", 'test_v006_lookahead.py', 'look-ahead: תכונת "סוף שבוע" שקוראת את התנודתיות של מחר'),
+    ('livebot.py', "        if len(placed) > n_h: why = f'{len(placed)} פקודות של הבוט בשעה האחרונה (התקרה {n_h})'", "        if False: why = ''", 'test_v006_money.py', 'מתג עצירה שלא חוסם'),
+    ('replayvenue.py', "            if q_ > 0: eat = min(q_, v); o['queue'] = q_ - eat; v -= eat", "            pass", 'test_v006_exec.py', 'replay שממלא בלי תור'),
+    ('aisuper.py', "        return self.spent() + worst <= cap + 1e-9, round(worst, 4), cap", "        return True, round(worst, 4), cap", 'test_v006_ai.py', 'המפקח בלי תקרת עלות'),
+    ('loop.py', "                if F['ramp'] <= 0:\n                    v['verdict_l3'] = 'מועמד לקידום'", "                if False:\n                    v['verdict_l3'] = 'מועמד לקידום'", 'test_v006_loop.py', 'L4 שמקדם בין תאריכי ההערכה'),
 ]
 
 

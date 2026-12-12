@@ -109,7 +109,7 @@ check('4d. the collector keeps the crowd\'s ratio and fetches older days again f
 
 # ---- 5. switches and wiring
 cx = json.load(open(os.path.join(here, '..', 'config.example.json'), encoding='utf-8'))
-check('5a. the settings are in config.example.json and explained', cx.get('profit', {}).get('bench') == 'v7n' and cx['profit'].get('real_earns_interest') is False and cx.get('magnitude', {}).get('on') is True
+check('5a. the settings are in config.example.json and explained', cx.get('profit', {}).get('bench') in ('v7n', 'v7ns') and cx['profit'].get('real_earns_interest') is False and cx.get('magnitude', {}).get('on') is True
       and cx.get('crowd', {}).get('on') is True and cx['engine_safety'].get('attrib') is True and all(k in cx.get('_doc_V0.05', {}) for k in ('profit.bench', 'magnitude', 'engine_safety.attrib', 'crowd')))
 home = make_home(dict(verify_on_start=False, record=False, lab_on=False, eth=False, reconcile=False, news=dict(on=False)))
 E = import_engine(home); E.tg = lambda *a, **k: None

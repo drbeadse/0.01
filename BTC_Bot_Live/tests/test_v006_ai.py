@@ -104,6 +104,18 @@ check('3b. requirements pin the official SDK; START_WINDOWS installs it on an ex
       'anthropic==' in open(os.path.join(here, '..', 'requirements.txt')).read() and 'import anthropic' in open(os.path.join(here, '..', 'START_WINDOWS.cmd'), encoding='utf-8').read())
 check('3c. the AI page has the supervisor: ask, review now, the proposals with the button to the pre-registration queue', all(x in open(os.path.join(APP, 'ai.html'), encoding='utf-8').read() for x in ("/api/aisuper/ask", "/api/aisuper/review", "/api/aisuper/promote")))
 
+import re, subprocess, shutil as _sh
+nd = _sh.which('node')
+if nd:
+    bad = []
+    for f_ in ('ai.html', 'control.html', 'risk.html', 'live.html'):
+        for i_, js_ in enumerate(re.findall(r'<script>(.*?)</script>', open(os.path.join(APP, f_), encoding='utf-8').read(), re.S)):
+            tf = os.path.join(tmp(), f'{f_}_{i_}.js'); open(tf, 'w', encoding='utf-8').write(js_)
+            r_ = subprocess.run([nd, '--check', tf], capture_output=True, text=True)
+            if r_.returncode: bad.append((f_, r_.stderr.strip().splitlines()[-1:]))
+    check('3d. the scripts of the pages V0.06 changed parse (node --check)', not bad, bad)
+else: check('3d. (node is not installed here: the page scripts are parsed by the browser smoke run)', True)
+
 # ---- 4. the guardian
 g = tmp(); now = time.time()
 open(g + '/state/heartbeat.csv', 'w').write(f'{int(now - 30 * 60)}\n'); os.makedirs(g + '/state/live')

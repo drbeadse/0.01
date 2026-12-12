@@ -45,3 +45,16 @@
   (בלי מפתחות). המפתחות עצמם נמצאים רק ב-secrets; אם אינך צריך אותם, בטל אותם גם באתר של CEX.IO.
 
 זה אינו ייעוץ השקעות.
+
+V0.06: שלושה דברים חדשים שאפשר להגדיר
+1. שומר חיצוני (heartbeat), מומלץ: פתח בדיקה חינמית באתר כמו healthchecks.io, העתק את כתובת ה-ping (https://...) ל-config.json:
+   "ops": {"heartbeat_url": "https://..."}. הבוט שולח ping כל 5 דקות כשההחלטה טרייה. אם הבוט, המחשב או האינטרנט נופלים, האתר
+   ישלח לך הודעה.
+2. המפקח (Claude דרך ה-API): START_WINDOWS.cmd מתקין את הספרייה anthropic פעם אחת. המפתח: אם שמרת מפתח בדף מוח AI, הוא משמש
+   גם כאן. אחרת אפשר להריץ במחשב
+       ant auth login   # or set ANTHROPIC_API_KEY
+   התקרה החודשית ב-config.json: aisuper.budget_usd_month (ברירת מחדל 2$). aisuper.on=false מכבה.
+   אם Claude Code שלך מזהיר ש-/login שלו פג, הרץ /login לפני ההמשך: אחרת הוא עלול לעבור להתחברות הזו בלי לשאול.
+3. בדיקה אוטומטית ב-GitHub (CI): הקובץ .github/workflows/tests.yml מריץ את כל הבדיקות בכל push למאגר. בלי מפתחות ובלי אינטרנט
+   מעבר לשרתים מדומים.
+ריצה ארוכה לפני שמגדילים סכום: python tests\soak_engine.py 24 (24 שעות; הדוח ב-tests\soak_report.json).

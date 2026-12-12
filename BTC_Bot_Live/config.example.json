@@ -164,7 +164,9 @@
   "clock_correct_bar": true,
   "dq_candles_max_s": 900,
   "onchain_live": true,
-  "onchain_check_days": 0
+  "onchain_check_days": 0,
+  "funding_fallback": true,
+  "onchain_hold_days": 3
  },
  "rules": {
   "no_value_floor_without_mvrv": false,
@@ -214,7 +216,25 @@
   "autoresearch": true,
   "combined_after_learner": true,
   "seed_v7_family": true,
-  "attrib": true
+  "attrib": true,
+  "paper_daily": true,
+  "one_paper_v006": true,
+  "onchain_hold": true,
+  "halt_entry_v006": true,
+  "spot_bench_v006": true,
+  "real_twr": true,
+  "one_clean_voters": true,
+  "stall_prep": true,
+  "stall_tg": true,
+  "backup_in_jobs": true,
+  "markouts": true,
+  "venue_agg": true,
+  "venue_health": true,
+  "data_alerts": true,
+  "gov_delay": true,
+  "decision_meta": true,
+  "board_failed_zero": true,
+  "aisuper": true
  },
  "research_safety": {
   "loop": {
@@ -798,8 +818,8 @@
   "post_only_quiet": "בלי מתג: פקודה שנשלחה post-only ונדחתה כי המחיר זז (היא הייתה חוצה את הספר) נספרת, בלי הודעה, ונשלחת שוב בצעד הבא. דחייה מכל סיבה אחרת (יתרה, מינימום) נשלחת כהודעה כמו קודם."
  },
  "profit": {
-  "_doc": "V0.05: what the real account's profit is measured against. bench: 'v7n' = the same frozen V7 decisions without the interest on idle cash that paper V7 is credited and a CEX.IO account does not earn (the fair one); 'v7' = V7 as it is. real_earns_interest: true if your idle dollars do earn interest somewhere, and then V7 as it is is the fair benchmark.",
-  "bench": "v7n",
+  "_doc": "V0.05/V0.06: what the real account's profit is measured against. bench: 'v7ns' (V0.06) = the same frozen V7 decisions with no interest on idle cash and no short sleeve: what a CEX.IO spot account can do (the fair one); 'v7n' (V0.05) kept V7's short, which a spot account cannot hold, and now reads v7ns; 'v7' = V7 as it is. real_earns_interest: true if your idle dollars do earn interest somewhere, and then V7 as it is is the fair benchmark.",
+  "bench": "v7ns",
   "real_earns_interest": false
  },
  "magnitude": {
@@ -815,5 +835,71 @@
   "engine_safety.attrib": "לאן הולך הכסף מול V7: כל יום, ההפרש בין החשבון ל-V7 מפורק לריבית של V7, חשיפה שונה לביטקוין (הקציר, ליבה שלא יכולה לעקוב), עמלות ושאר. בדפים חשבון אמיתי ומוכנות ובדוח השבועי. לא משנה שום פקודה. כבוי = אין פירוק.",
   "magnitude": "חיזוי גודל התנועה (לא הכיוון): התנודתיות של מחר ושל 7 הימים הבאים מול החציון של 60 הימים. mag_1d עבר את הכספת (t=5.59); mag_7d לא (t=1.95). נספר בדירוג רק אחרי 14 תחזיות חיות, עד 2 נקודות, בשורה נפרדת. כבוי = לא נספר.",
   "crowd": "שני מקורות בלוח בלי קול: נגד הקהל, והסוחרים הגדולים מול הקהל. לפני הכספת הכי עקבי מעשרה מדדים, אבל רחוק מהרף; בכספת לא עבר (t=-0.99). נשפט קדימה. כבוי = לא בלוח."
+ },
+ "freeze": {
+  "_doc": "V0.06: parts frozen because they have no route to the goal or no test behind them; the code stays. false brings one back (and restart).",
+  "arena": true,
+  "multi": true,
+  "futx": true,
+  "ideas": true,
+  "scen_bar": true,
+  "analog": true,
+  "margin_live": true
+ },
+ "ops": {
+  "_doc": "V0.06: heartbeat_url = an outside dead-man watcher (for example a free check at healthchecks.io): the bot pings it every 5 minutes while its decision is fresh; when the pings stop, the watcher alerts you. Empty = off. https only.",
+  "heartbeat_url": ""
+ },
+ "governance": {
+  "_doc": "V0.06: a change you make by hand that raises risk (the harvest in real money, the AI brain's authority, the one-decision in real money) takes effect delay_h hours later and can be cancelled on the control page; lowering risk applies at once.",
+  "delay_h": 24
+ },
+ "loop": {
+  "_doc": "V0.06: the loop's rules. 'L4' = L3 plus fixed evaluation dates every 28 days, an anytime-valid test of the live days (it stays valid when read every day), a futility stop, a capital ramp of 10/25/50% and 5-10 active families; 'L3' = V0.05.",
+  "rules": "L4"
+ },
+ "aisuper": {
+  "_doc": "V0.06: the supervisor: Claude (claude-opus-5-5) through the Anthropic API, with the official anthropic library. It reads a dossier the bot builds from its records, reviews weekly (Batch API, half price) and on an anomaly, answers your questions on the AI page, and writes proposals as hypotheses only: weight 0 in money. The key: the one saved on the AI page, else `ant auth login` or ANTHROPIC_API_KEY. budget_usd_month caps the spend (checked before each call).",
+  "on": true,
+  "budget_usd_month": 2.0,
+  "weekly": true,
+  "week_day": 6,
+  "events": true,
+  "event_max_per_day": 1,
+  "review_max_tokens": 12000,
+  "ask_max_tokens": 4000,
+  "review_effort": "high",
+  "ask_effort": "medium",
+  "fallbacks": true,
+  "batch": true
+ },
+ "guardian": {
+  "_doc": "V0.06: a small separate process (START_WINDOWS.cmd starts it): when the engine stops deciding for stall_min minutes, or stops altogether, it cancels the bot's resting buys (sells and stops stay) and sends Telegram. dry = only record what it would cancel.",
+  "on": true,
+  "stall_min": 20,
+  "dry": false
+ },
+ "tax": {
+  "_doc": "V0.06: usd_ils = a dollar-shekel rate for the orders' record (the value of each order in shekels, for your tax report). Empty: data/collect/usd_ils.csv (t,rate) if you keep one, else not recorded.",
+  "usd_ils": null
+ },
+ "_doc_V0.06": {
+  "engine_safety.one_paper_v006": "ההחלטה האחת מזיזה כסף אמיתי רק אחרי שבחרת בה מחדש ב-V0.06, ו-24 שעות אחרי הבחירה. עד V0.05 היא רצה בכסף בלי מבחן, ושגיאה במיזוג ההגדרות כיבתה אותה בשקט.",
+  "engine_safety.onchain_hold": "כשנתוני ה-on-chain ישנים, הליבה מחזיקה את היעד המלא האחרון עד 3 ימים, במקום למכור הכול (25.11 ו-1.12.2026).",
+  "data.funding_fallback": "כש-funding של Binance חסר, שער קניית הטווח מחליט לפי החציון של Bybit, OKX ו-Deribit.",
+  "live.auto_halt": "ברירת מחדל חדשה: entry. כשהיתרה לא תואמת, יש פקודה לא מוכרת או עותק שני: קניות נחסמות ומכירות ממשיכות. stop ו-warn נשארים. מעבר חד-פעמי (engine_safety.halt_entry_v006) רק אם לא בחרת בעצמך.",
+  "live.safety.core_v006": "ליבה נאמנה ל-V7 הקפוא: רצועה של 2% (לפחות 10$), מינימום אפקטיבי פי 1.1, בלי שארית שאי אפשר למכור, והתראת צוק מתחת ל-60$.",
+  "profit.bench": "v7ns: V7 בלי ריבית ובלי שורט. v7n של V0.05 השאיר את השורט, שחשבון ספוט לא יכול להחזיק. זו הייתה טעות שלי ב-V0.05, ותוקנה.",
+  "engine_safety.real_twr": "מדד החשבון האמיתי משוקלל זמן: הפקדה לא נספרת כרווח.",
+  "engine_safety.paper_daily": "חשבונות הנייר (D, V3 עד V6, הביקורת, V8) פעם ביום אחרי ההכנה, ומסומנים לפי המחיר בנרות שביניהם. V7 בכל נר.",
+  "freeze": "חלקים בלי מסלול למטרה מוקפאים, והסיבה מופיעה בדף בקרה.",
+  "ops.heartbeat_url": "שומר חיצוני: ping כל 5 דקות כשההחלטה טרייה.",
+  "live.safety.kill_switch": "יותר מ-12 פקודות בשעה, או 5 דחיות ב-30 דקות: קניות נחסמות ל-30 דקות.",
+  "live.safety.orders_life": "יומן מחזור החיים של כל פקודה, markouts, ודוח עלויות שבועי.",
+  "live.safety.quote_policy": "current (ברירת מחדל), או inside_peg, שנרשמת בצל לכל פקודה עד שיוכח שהיא טובה יותר.",
+  "loop.rules": "L4: פסק דין רק בתאריכי הערכה קבועים, מבחן שתקף גם כשקוראים אותו כל יום, רמפת הון וגיזום.",
+  "governance.delay_h": "שינוי ידני שמעלה סיכון נכנס לתוקף אחרי 24 שעות.",
+  "aisuper": "המפקח (Claude דרך ה-API): סקירה שבועית ושאלות. משקל 0 בכסף, ותקרת עלות חודשית.",
+  "guardian": "תהליך שומר נפרד: אם המנוע תקוע 20 דקות, הוא מבטל את קניות הבוט."
  }
 }
