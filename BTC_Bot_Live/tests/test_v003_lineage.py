@@ -35,7 +35,7 @@ def folder(days, start_value, version, live_rows, extra=None, source_only=False)
         import datetime as dt_
         W(f, 'data/record/2025-11-01_book10s.csv.gz', b'old'); W(f, f"data/record/{(dt_.date.today() - dt_.timedelta(days=2)).isoformat()}_book10s.csv.gz", b'new')
         W(f, 'data/forward/f4.jsonl', '{"x":1}\n')
-        W(f, 'state/secret.pkl', b'never read'); W(f, 'secrets/cex_keys.json', '{"key":"k"}'); W(f, 'config.json', '{"telegram_token":"t"}'); W(f, 'state/token.txt', 'theirs')
+        W(f, 'state/secret.pkl', b'never read'); W(f, 'learn/oos.pkl', b'never read'); W(f, 'data/forward/model.pkl', b'never read'); W(f, 'secrets/cex_keys.json', '{"key":"k"}'); W(f, 'config.json', '{"telegram_token":"t"}'); W(f, 'state/token.txt', 'theirs')
     for k, v in (extra or {}).items(): W(f, k, v)
     return f
 
@@ -68,7 +68,7 @@ check('1k. lessons join by their key with a new id; one the user promoted in the
       len(ls) == 2 and any(x.get('key') == 'k-9.9.23' and x['status'] == 'ready' and x['id'] == 'L2' and x.get('imported') for x in ls.values()), ls)
 check('1l. result folders and recent recordings that are not here are copied (a recording older than 14 days is not)', os.path.exists(os.path.join(cur, 'data', 'forward', 'f4.jsonl')) and not os.path.exists(os.path.join(cur, 'data', 'record', '2025-11-01_book10s.csv.gz'))
       and len(os.listdir(os.path.join(cur, 'data', 'record'))) == 1, os.listdir(os.path.join(cur, 'data')))
-check('1m. never read: pickles, keys, settings, the page token', not os.path.exists(os.path.join(cur, 'state', 'secret.pkl')) and not os.path.exists(os.path.join(cur, 'secrets')) and not os.path.exists(os.path.join(cur, 'config.json')) and not os.path.exists(os.path.join(cur, 'state', 'token.txt')))
+check('1m. never read: pickles (also inside folders that are copied: learn/, data/), keys, settings, the page token', not os.path.exists(os.path.join(cur, 'state', 'secret.pkl')) and not os.path.exists(os.path.join(cur, 'learn', 'oos.pkl')) and not os.path.exists(os.path.join(cur, 'data', 'forward', 'model.pkl')) and not os.path.exists(os.path.join(cur, 'secrets')) and not os.path.exists(os.path.join(cur, 'config.json')) and not os.path.exists(os.path.join(cur, 'state', 'token.txt')))
 src = run['sources'][0]
 check('1n. the run says what each source added, with its version', src['version'] == '9.9.23' and src['total'] > 0 and src['added'].get('state/loop.json') == 5 and not src['added'].get('_errors'), src)      # 2 days x 2 families + 1 decision
 

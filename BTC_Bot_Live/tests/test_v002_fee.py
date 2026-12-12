@@ -51,18 +51,18 @@ check('3b. a fill with fee 0 that was never checked does not count: the declared
 
 # ---- 4. the fills from before the check, from equity.csv (the real account's numbers of 10.12)
 h = tempfile.mkdtemp(prefix='t002f_'); HOMES.append(h); d = f'{h}/state/live'; os.makedirs(d)
-t0 = 1796890165; tf = '2026-12-10 08:11:38'; import calendar, time as _t; tfs = calendar.timegm(_t.strptime(tf, '%Y-%m-%d %H:%M:%S'))
+t0 = 1796890165; tf = '2026-12-10 09:00:00'; import calendar, time as _t; tfs = calendar.timegm(_t.strptime(tf, '%Y-%m-%d %H:%M:%S'))
 with open(f'{d}/equity.csv', 'w', newline='') as f_:
     w = csv.writer(f_); w.writerow(['t', 'equity', 'usd', 'btc', 'price', 'start_equity'])
-    w.writerow([tfs - 200, 56.0105, 56.0105, 0., 48400., 56.0105]); w.writerow([tfs + 100, 55.9, 39.3856, .00034362, 48300., 56.0105])
+    w.writerow([tfs - 200, 80., 80., 0., 50100., 80.]); w.writerow([tfs + 100, 80., 60., .0004, 50000., 80.])
 with open(f'{d}/journal.csv', 'w', newline='') as f_:
     w = csv.writer(f_); w.writerow(['t', 'mode', 'kind', 'sleeve', 'side', 'qty', 'price', 'usd', 'fee', 'cid', 'note', 'cycle'])
-    w.writerow([tf, 'live', 'fill', 'harvest', 'buy', '0.00034362', '48381.3', '16.62', '0.0', 'blha1', '', ''])
-json.dump(dict(mode='live', orders={'blha1': dict(cid='blha1', sleeve='harvest', side='buy', type='Limit', qty=.00034362, price=48381.4, mid=50416.6, status='filled', final=True)},
-               costs=[dict(t=tfs, sleeve='harvest', side='buy', qty=.00034362, px=48381.3, fee=0., fee_rate=0., mode='live', cid='blha1')]), open(f'{d}/state.json', 'w'))
+    w.writerow([tf, 'live', 'fill', 'harvest', 'buy', '0.0004', '50000.0', '20.0', '0.0', 'blha1', '', ''])
+json.dump(dict(mode='live', orders={'blha1': dict(cid='blha1', sleeve='harvest', side='buy', type='Limit', qty=.0004, price=50000.1, mid=52000., status='filled', final=True)},
+               costs=[dict(t=tfs, sleeve='harvest', side='buy', qty=.0004, px=50000., fee=0., fee_rate=0., mode='live', cid='blha1')]), open(f'{d}/state.json', 'w'))
 B = LB.LiveBot(h, cfg=dict(poll_sec=1), log=lambda *a: None)
 c = B.st['costs'][-1]
-check('4a. the real fill of 10.12 (56.0105 -> 39.3856$, 0 -> 0.00034362 BTC at 48,381.3$) is checked: fee 0, a resting order',
+check('4a. a fill already there before V0.02 (a made-up account: 80 -> 60$, 0 -> 0.0004 BTC at 50,000$) is checked: fee 0, a resting order',
       c.get('fee_verified') is True and c.get('rest') is True and (B.st.get('fee_backfill') or {}).get('ok') == 1, (c, B.st.get('fee_backfill')))
 B2 = LB.LiveBot(h, cfg=dict(poll_sec=1), log=lambda *a: None)
 check('4b. the backfill runs once', B2.st.get('fee_backfill', {}).get('t') == B.st.get('fee_backfill', {}).get('t'))
@@ -75,8 +75,8 @@ check('5b. a resting order pays the maker fee and no slippage; one that takes th
 check('5c. switch off: no maker fee, the old numbers (0.5% for two resting orders)', Co.fee_maker is None and abs(Co.rest_both(100) - (Co.fee_in + Co.fee_out)) < 1e-12)
 check('5d. the saved file keeps the maker fee', CST.from_view(Cm.view()).fee_maker == 0. and CST.from_view(Co.view()).fee_maker is None)
 check('5e. the sensitivity sweep with another fee prices both sides with it', Cm.with_(fee_side=.001).fee_maker is None and Cm.with_(slip_mult=2.).fee_maker == 0.)
-jr = pd.DataFrame([dict(t='2026-12-10 08:11:38', kind='fill', sleeve='harvest', side='buy', qty=.00034362, price=48381.3, usd=16.62, fee=0.),
-                   dict(t='2026-12-11 03:00:46', kind='fill', sleeve='harvest', side='buy', qty=.00036299, price=46377.8, usd=16.83, fee=0.)])
+jr = pd.DataFrame([dict(t='2026-12-10 09:00:00', kind='fill', sleeve='harvest', side='buy', qty=.0004, price=50000., usd=20., fee=0.),
+                   dict(t='2026-12-11 04:00:00', kind='fill', sleeve='harvest', side='buy', qty=.00045, price=48000., usd=21.6, fee=0.)])
 v0 = ERR.build(h, journals={'main': jr}, fee=.0025); v1 = ERR.build(h, journals={'main': jr}, fee=0., fee_verified=dict(maker_measured=True, maker=0.))
 c0 = [c.get('title') for c in (v0.get('execution') or {}).get('causes') or []]; c1 = [c.get('title') for c in (v1.get('execution') or {}).get('causes') or []]
 check('5f. the error engine: unchecked 0 = "fee unknown" (as 9.9.4); checked 0 = a fee paid of 0%, no cause', ERR.CAUSES['fee_unknown'][0] in c0 and ERR.CAUSES['fee_unknown'][0] not in c1

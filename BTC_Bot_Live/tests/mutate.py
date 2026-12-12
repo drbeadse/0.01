@@ -56,6 +56,20 @@ MUT = [
     ('authority.py', "        if not A.get('frozen'):\n            if lessons is not None:", '        if True:\n            if lessons is not None:', 'test_v002_authority.py', 'סמכות: הקפאה שלא חוסמת קידומים'),
     ('authority.py', "        tgt = max(0., min(1., max(C['base'] - .25, min(C['base'] + .25, raw)))); C['applied'] = round(tgt, 4)", "        tgt = max(0., min(1., raw)); C['applied'] = round(tgt, 4)", 'test_v002_connect.py', 'הליבה עוקבת בלי תקרת 25% ליום'),
     ('scorecard.py', "    if ld < 30 or t is None: area('profit'", "    if t is None: area('profit'", 'test_v002_connect.py', 'דירוג: רווח עולה בלי 30 ימים חיים'),
+    # V0.03: continuity, the history merge, approvals without typing, the real rating, the fast prep, the planner, the news, the models
+    ('upgrade.py', '    r = stop(src, log, wait_s)\n', '    r = None\n', 'test_v003_continue.py', 'המשכיות: העברה בלי לעצור את הבוט הישן'),
+    ('lineage.py', '            add = [[r[0], round(float(r[1]) * k, 6)] + list(r[2:]) for r in old]', '            add = [[r[0], round(float(r[1]), 6)] + list(r[2:]) for r in old]', 'test_v003_lineage.py', 'איחוד: תפר בלי הכפלה'),
+    ('lineage.py', "SKIP = re.compile(r'(\\.pkl$|", "SKIP = re.compile(r'(", 'test_v003_lineage.py', 'איחוד: קובצי pickle נקראים'),
+    ('lineage.py', '            d0 = str(cur[0][0])[:10]; old = [r for r in rows if str(r[0])[:10] < d0]', '            d0 = str(cur[0][0])[:10]; old = [r for r in rows if str(r[0])[:10] <= d0]', 'test_v003_lineage.py', 'איחוד: יום חופף נכנס פעמיים'),
+    ('consent.py', '        _T.pop(tok, None)\n', '        pass\n', 'test_v003_consent.py', 'אישור: אסימון מתקבל פעמיים'),
+    ('consent.py', '    if K[2]:\n        r = isinstance(g, str)', '    if False:\n        r = isinstance(g, str)', 'test_v003_consent.py', 'אישור: פעולה קריטית בלחיצה בלבד'),
+    ('consent.py', "    return v[1] + float(CFG['min_wait_s']) <= now <= v[2]", '    return now <= v[2]', 'test_v003_consent.py', 'אישור: אסימון בלי שתי השניות'),
+    ('scorecard.py', "    real = round(sum(A[k]['score'] for k in REAL_AREAS) / len(REAL_AREAS), 1);", '    real = tot;', 'test_v003_basepoint.py', 'דירוג: התשתית בכותרת'),
+    ('basepoint.py', "    while os.path.exists(p): p = f'{base}_{i}.json'; i += 1", '    pass', 'test_v003_basepoint.py', 'נקודת בסיס נדרסת'),
+    ('engine.py', '    key_=f"{int(b5.index[-1].year)}|', '    key_=f"', 'test_v003_incremental.py', 'מנוע מהיר: המטמון לא מתחלף בשנה חדשה'),
+    ('livebot.py', "            if opp:\n                self.st['net_held']", "            if False:\n                self.st['net_held']", 'test_v003_models.py', 'פקודות הפוכות לא מוחזקות'),
+    ('news.py', "    if '<!DOCTYPE' in head or '<!ENTITY' in raw.decode('utf-8', 'replace').upper(): return []", '    pass', 'test_v003_models.py', 'חדשות: ישות XML נקראת'),
+    ('gbm28.py', '        tr = (X.index.year < Y) & ok & y.notna() & (X.index <= end)', '        tr = (X.index.year != Y) & ok & y.notna() & (X.index <= end)', 'test_v003_models.py', 'מודל: מתאמן גם על שנים מאוחרות'),
 ]
 
 

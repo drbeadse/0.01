@@ -86,10 +86,10 @@ def study_c(S, m=None):
     m = minutes(S) if m is None else m; c = m.close; bars = {1: c}
     for tf in (5, 15, 60, 240, 1440): bars[tf] = c.resample(f'{tf}min', label='right', closed='right').last().dropna()
     g = SA.grid(bars); put('C_grid.json', g)
-    cells = g.get('cells') or []; cnt = {}
-    for x in cells:
-        for v, vv in (x.get('verdicts') or {}).items(): cnt.setdefault(v, {}).setdefault(vv, 0); cnt[v][vv] += 1
-    log('grid', len(cells), 'cells', cnt); return g
+    cnt = {}
+    for x in g.get('all') or []:
+        for v in ('cex', 'perp'): vv = (x.get(v) or {}).get('verdict'); cnt.setdefault(v, {}).setdefault(vv, 0); cnt[v][vv] += 1
+    log('grid', g.get('cells'), 'cells', cnt); return g
 
 
 def study_de(S, which):

@@ -22,9 +22,11 @@ g = GB.run(d); a = AN2.run(d)
 check('1a. gbm28: a record year by year, each year\'s model fitted only on the years before it; the hold and fit scores against the base rate',
       g['ok'] and len(g['years']) >= 4 and all(v['n'] > 300 for v in g['years'].values()) and g['hold'] and g['fit'] and g['bar'] == GB.t_required(1), {k: g.get(k) for k in ('years', 'hold')})
 check('1b. analog2: the same record by the 100 nearest earlier days', a['ok'] and len(a['years']) >= 4 and a['hold'] and a['k'] == 100)
-d2 = d.copy(); d2.iloc[-200:, d2.columns.get_loc('c')] *= 1.7
-g2 = GB.run(d2); a2 = AN2.run(d2); first = sorted(g['years'])[0]
-check('1c. no peek: changing the last 200 days changes no earlier year of either record', g2['years'][first] == g['years'][first] and a2['years'][first] == a['years'][first])
+first = sorted(g['years'])[0]; mid_ = d.index.year == int(sorted(g['years'])[-2])        # a later year that is inside the training range (not the vault)
+d2 = d.copy(); d2.loc[mid_, ['o', 'h', 'l', 'c']] *= np.linspace(1., 1.8, int(mid_.sum()))[:, None]
+g2 = GB.run(d2); a2 = AN2.run(d2)
+check('1c. no peek: changing a later year changes no earlier year of either record (each year learns only from the years before it)',
+      g2['years'][first] == g['years'][first] and a2['years'][first] == a['years'][first] and g2['years'] != g['years'], (first, g['years'][first], g2['years'][first]))
 check('1d. a verdict by the registered gate, and today\'s forecast as a chance', g['verdict'] in ('חי', 'לא חי') and 0 < g['today']['p_up'] < 1 and 0 < a['today']['p_up'] < 1)
 src = GB.sources(g, now=pd.Timestamp(g['today']['day'], tz='UTC').timestamp() + 3600) + AN2.sources(a, now=pd.Timestamp(a['today']['day'], tz='UTC').timestamp() + 3600)
 check('1e. both go to the board as graded rows WITHOUT a vote', [x['src'] for x in src] == ['gbm28', 'analog2'] and all(x['novote'] and x['kind'] == 'prob' and x['h'] == 24. for x in src), src)

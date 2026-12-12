@@ -1,0 +1,746 @@
+{
+ "costs": {
+  "ok": true,
+  "at": 1797076671,
+  "fee_in": 0.0025,
+  "fee_out": 0.0025,
+  "fee_src": "מוצהר 0.25% (taker)",
+  "fee_maker": 0.0,
+  "fee_maker_src": "נמדד מהיתרה: 0%",
+  "slip_measured": false,
+  "slip_src": "מונח: אין הקלטה של ספר הפקודות",
+  "days_recorded": 0,
+  "slip": {
+   "10": 0.0005,
+   "100": 0.0005,
+   "1000": 0.0005,
+   "10000": 0.0015
+  },
+  "table": [
+   {
+    "usd": 10.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.05,
+    "limit_exit_pct": 0.3,
+    "market_exit_pct": 0.6,
+    "rest_both_pct": 0.0,
+    "cost_usd_limit_exit": 0.03,
+    "assumed": true
+   },
+   {
+    "usd": 100.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.05,
+    "limit_exit_pct": 0.3,
+    "market_exit_pct": 0.6,
+    "rest_both_pct": 0.0,
+    "cost_usd_limit_exit": 0.3,
+    "assumed": true
+   },
+   {
+    "usd": 1000.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.05,
+    "limit_exit_pct": 0.3,
+    "market_exit_pct": 0.6,
+    "rest_both_pct": 0.0,
+    "cost_usd_limit_exit": 3.0,
+    "assumed": true
+   },
+   {
+    "usd": 10000.0,
+    "fee_in_pct": 0.25,
+    "fee_out_pct": 0.25,
+    "slip_side_pct": 0.15,
+    "limit_exit_pct": 0.4,
+    "market_exit_pct": 0.8,
+    "rest_both_pct": 0.0,
+    "cost_usd_limit_exit": 40.0,
+    "assumed": true
+   }
+  ],
+  "base_round_trip_pct": 0.5,
+  "note": "עלות הלוך ושוב = עמלת כניסה + עמלת יציאה + החלקה לפי גודל הפקודה. פקודה שנחה במחיר (לימיט) משלמת עמלה בלבד; פקודה שלוקחת את השוק משלמת גם החלקה. ההחלקה כאן מונחת (אין הקלטה של ספר הפקודות): כל מספר שנשען עליה מסומן \"מונח\"."
+ },
+ "summary": {
+  "frames": {
+   "1m": {
+    "open": {
+     "realizable": null,
+     "p": 0.0016,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4812,
+     "hold_mean": -0.4359,
+     "hold_t": -1916.86,
+     "hold_n": 525600
+    },
+    "pull": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    }
+   },
+   "5m": {
+    "open": {
+     "realizable": null,
+     "p": 0.0019,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4206,
+     "hold_mean": -0.3727,
+     "hold_t": -748.82,
+     "hold_n": 105120
+    },
+    "pull": {
+     "realizable": null,
+     "p": 0.1257,
+     "d": 0.3544,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0197,
+     "hold_mean": -0.006,
+     "hold_t": -32.02,
+     "hold_n": 105120
+    }
+   },
+   "10m": {
+    "open": {
+     "realizable": null,
+     "p": 0.0044,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4112,
+     "hold_mean": -0.3615,
+     "hold_t": -490.84,
+     "hold_n": 52560
+    },
+    "pull": {
+     "realizable": null,
+     "p": 0.1567,
+     "d": 0.497,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0194,
+     "hold_mean": -0.0058,
+     "hold_t": -18.92,
+     "hold_n": 52560
+    }
+   },
+   "15m": {
+    "open": {
+     "realizable": null,
+     "p": 0.0001,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4002,
+     "hold_mean": -0.3443,
+     "hold_t": -420.87,
+     "hold_n": 35040
+    },
+    "pull": {
+     "realizable": null,
+     "p": 0.1645,
+     "d": 0.611,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0203,
+     "hold_mean": -0.0049,
+     "hold_t": -12.27,
+     "hold_n": 35040
+    }
+   },
+   "30m": {
+    "open": {
+     "realizable": null,
+     "p": 0.0137,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4095,
+     "hold_mean": -0.3536,
+     "hold_t": -228.9,
+     "hold_n": 17520
+    },
+    "pull": {
+     "realizable": null,
+     "p": 0.286,
+     "d": 0.87,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0226,
+     "hold_mean": -0.0062,
+     "hold_t": -8.05,
+     "hold_n": 17520
+    }
+   },
+   "1h": {
+    "open": {
+     "realizable": null,
+     "p": 0.0104,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4046,
+     "hold_mean": -0.3398,
+     "hold_t": -154.13,
+     "hold_n": 8760
+    },
+    "pull": {
+     "realizable": null,
+     "p": 0.3038,
+     "d": 1.2298,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0256,
+     "hold_mean": -0.0065,
+     "hold_t": -4.96,
+     "hold_n": 8760
+    }
+   },
+   "2h": {
+    "open": {
+     "realizable": null,
+     "p": 0.0409,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4135,
+     "hold_mean": -0.3462,
+     "hold_t": -75.95,
+     "hold_n": 4380
+    },
+    "pull": {
+     "realizable": null,
+     "p": 0.8467,
+     "d": 1.7661,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0289,
+     "hold_mean": -0.0045,
+     "hold_t": -1.89,
+     "hold_n": 4380
+    }
+   },
+   "3h": {
+    "open": {
+     "realizable": null,
+     "p": 0.0099,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4186,
+     "hold_mean": -0.329,
+     "hold_t": -80.97,
+     "hold_n": 2920
+    },
+    "pull": {
+     "realizable": null,
+     "p": 1.2683,
+     "d": 2.2017,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0324,
+     "hold_mean": -0.0053,
+     "hold_t": -1.41,
+     "hold_n": 2920
+    }
+   },
+   "4h": {
+    "open": {
+     "realizable": null,
+     "p": 0.0933,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4166,
+     "hold_mean": -0.3566,
+     "hold_t": -35.44,
+     "hold_n": 2190
+    },
+    "pull": {
+     "realizable": null,
+     "p": 1.0383,
+     "d": 2.5331,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.0312,
+     "hold_mean": -0.003,
+     "hold_t": -0.63,
+     "hold_n": 2190
+    }
+   },
+   "6h": {
+    "open": {
+     "realizable": null,
+     "p": 0.1272,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4333,
+     "hold_mean": -0.3513,
+     "hold_t": -24.2,
+     "hold_n": 1460
+    },
+    "pull": {
+     "realizable": null,
+     "p": 1.8582,
+     "d": 3.1313,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו בתקופת המבחן לא חיובי",
+     "fit_lb": -0.0312,
+     "hold_mean": -0.0019,
+     "hold_t": -0.28,
+     "hold_n": 1460
+    }
+   },
+   "10h": {
+    "open": {
+     "realizable": null,
+     "p": 0.0886,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4379,
+     "hold_mean": -0.3467,
+     "hold_t": -18.53,
+     "hold_n": 876
+    },
+    "pull": {
+     "realizable": null,
+     "p": 3.1314,
+     "d": 4.0614,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 0.13 מתחת לרף 3.85",
+     "fit_lb": -0.0328,
+     "hold_mean": 0.0013,
+     "hold_t": 0.13,
+     "hold_n": 876
+    }
+   },
+   "12h": {
+    "open": {
+     "realizable": null,
+     "p": 0.1152,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4657,
+     "hold_mean": -0.3386,
+     "hold_t": -15.13,
+     "hold_n": 730
+    },
+    "pull": {
+     "realizable": null,
+     "p": 2.7222,
+     "d": 4.5392,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 0.04 מתחת לרף 3.85",
+     "fit_lb": -0.0359,
+     "hold_mean": 0.0005,
+     "hold_t": 0.04,
+     "hold_n": 730
+    }
+   },
+   "1d": {
+    "open": {
+     "realizable": null,
+     "p": 12.9092,
+     "d": null,
+     "verdict": "מת",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו שלילי גם בגבול העליון",
+     "fit_lb": -0.4606,
+     "hold_mean": -0.6061,
+     "hold_t": -5.15,
+     "hold_n": 365
+    },
+    "pull": {
+     "realizable": null,
+     "p": 1.8314,
+     "d": 6.4623,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 1.35 מתחת לרף 3.85",
+     "fit_lb": -0.047,
+     "hold_mean": 0.0196,
+     "hold_t": 1.35,
+     "hold_n": 365
+    }
+   },
+   "2d": {
+    "open": {
+     "realizable": null,
+     "p": 33.0879,
+     "d": null,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו בתקופת המבחן לא חיובי",
+     "fit_lb": -0.3832,
+     "hold_mean": -0.6149,
+     "hold_t": -2.66,
+     "hold_n": 182
+    },
+    "pull": {
+     "realizable": null,
+     "p": 7.641,
+     "d": 9.469,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 2.02 מתחת לרף 3.85",
+     "fit_lb": -0.0545,
+     "hold_mean": 0.0611,
+     "hold_t": 2.02,
+     "hold_n": 182
+    }
+   },
+   "3d": {
+    "open": {
+     "realizable": null,
+     "p": 33.6023,
+     "d": null,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו בתקופת המבחן לא חיובי",
+     "fit_lb": -0.2043,
+     "hold_mean": -0.6123,
+     "hold_t": -1.81,
+     "hold_n": 122
+    },
+    "pull": {
+     "realizable": null,
+     "p": 7.9344,
+     "d": 11.4592,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 1.36 מתחת לרף 3.85",
+     "fit_lb": -0.0416,
+     "hold_mean": 0.0999,
+     "hold_t": 1.36,
+     "hold_n": 122
+    }
+   },
+   "1w": {
+    "open": {
+     "realizable": null,
+     "p": 39.2825,
+     "d": null,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו בתקופת המבחן לא חיובי",
+     "fit_lb": 0.3186,
+     "hold_mean": -0.6768,
+     "hold_t": -0.91,
+     "hold_n": 52
+    },
+    "pull": {
+     "realizable": null,
+     "p": 4.8097,
+     "d": 17.6884,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 1.00 מתחת לרף 3.85",
+     "fit_lb": -0.0012,
+     "hold_mean": 0.0925,
+     "hold_t": 1.0,
+     "hold_n": 52
+    }
+   },
+   "2w": {
+    "open": {
+     "realizable": null,
+     "p": 40.0259,
+     "d": null,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 0.40 מתחת לרף 3.85",
+     "fit_lb": 0.7956,
+     "hold_mean": 0.6151,
+     "hold_t": 0.4,
+     "hold_n": 40
+    },
+    "pull": {
+     "realizable": null,
+     "p": 5.5385,
+     "d": 16.516,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 1.65 מתחת לרף 3.85",
+     "fit_lb": -0.1285,
+     "hold_mean": 0.3267,
+     "hold_t": 1.65,
+     "hold_n": 40
+    }
+   },
+   "3w": {
+    "open": {
+     "realizable": null,
+     "p": 69.6232,
+     "d": null,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 1.65 מתחת לרף 3.85",
+     "fit_lb": 0.9635,
+     "hold_mean": 3.2256,
+     "hold_t": 1.65,
+     "hold_n": 40
+    },
+    "pull": {
+     "realizable": null,
+     "p": 9.0424,
+     "d": 33.5886,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: הממוצע נטו בתקופת המבחן לא חיובי",
+     "fit_lb": 0.1765,
+     "hold_mean": 0.0,
+     "hold_t": 0.0,
+     "hold_n": 40
+    }
+   },
+   "1M": {
+    "open": {
+     "realizable": null,
+     "p": 69.0102,
+     "d": null,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 1.62 מתחת לרף 3.85",
+     "fit_lb": 1.3594,
+     "hold_mean": 3.8331,
+     "hold_t": 1.62,
+     "hold_n": 40
+    },
+    "pull": {
+     "realizable": null,
+     "p": 13.3337,
+     "d": 21.73,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 1.88 מתחת לרף 3.85",
+     "fit_lb": 0.2644,
+     "hold_mean": 0.752,
+     "hold_t": 1.88,
+     "hold_n": 40
+    }
+   },
+   "2M": {
+    "open": {
+     "realizable": null,
+     "p": 100.1889,
+     "d": null,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 2.49 מתחת לרף 3.85",
+     "fit_lb": -1.4107,
+     "hold_mean": 12.981,
+     "hold_t": 2.49,
+     "hold_n": 40
+    },
+    "pull": {
+     "realizable": null,
+     "p": 4.7221,
+     "d": 30.5551,
+     "verdict": "מעניין",
+     "why": "אין אחוז בר-מימוש: t בתקופת המבחן 2.08 מתחת לרף 3.85",
+     "fit_lb": 0.2096,
+     "hold_mean": 0.4722,
+     "hold_t": 2.08,
+     "hold_n": 40
+    }
+   },
+   "4M": {
+    "open": {
+     "realizable": null,
+     "p": 34.9831,
+     "d": null,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": -3.089,
+     "hold_mean": 9.6862,
+     "hold_t": 1.48,
+     "hold_n": 21
+    },
+    "pull": {
+     "realizable": null,
+     "p": 27.2621,
+     "d": 30.7673,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": 0.0671,
+     "hold_mean": 0.2317,
+     "hold_t": 0.1,
+     "hold_n": 21
+    }
+   },
+   "6M": {
+    "open": {
+     "realizable": null,
+     "p": 23.1103,
+     "d": null,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": -3.0773,
+     "hold_mean": 12.404,
+     "hold_t": 1.84,
+     "hold_n": 14
+    },
+    "pull": {
+     "realizable": null,
+     "p": 1.9175,
+     "d": 7.7567,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": 0.9383,
+     "hold_mean": 1.5066,
+     "hold_t": 6.9,
+     "hold_n": 14
+    }
+   },
+   "1Y": {
+    "open": {
+     "realizable": null,
+     "p": 37.4461,
+     "d": null,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": -17.0439,
+     "hold_mean": 6.6987,
+     "hold_t": 0.34,
+     "hold_n": 7
+    },
+    "pull": {
+     "realizable": null,
+     "p": 593.6747,
+     "d": 60.45,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": -3.7237,
+     "hold_mean": -6.1321,
+     "hold_t": -1.31,
+     "hold_n": 7
+    }
+   },
+   "2Y": {
+    "open": {
+     "realizable": null,
+     "p": 35.9795,
+     "d": null,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": -42.5094,
+     "hold_mean": -7.489,
+     "hold_t": -0.31,
+     "hold_n": 3
+    },
+    "pull": {
+     "realizable": null,
+     "p": 35.9795,
+     "d": 30.483,
+     "verdict": "לא הוכרע",
+     "why": "אין אחוז בר-מימוש: מעט מדי נרות",
+     "fit_lb": -21.3747,
+     "hold_mean": 35.9795,
+     "hold_t": 0.0,
+     "hold_n": 3
+    }
+   },
+   "3Y": {
+    "open": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    },
+    "pull": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    }
+   },
+   "4Y": {
+    "open": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    },
+    "pull": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    }
+   },
+   "6Y": {
+    "open": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    },
+    "pull": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    }
+   },
+   "8Y": {
+    "open": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    },
+    "pull": {
+     "realizable": null,
+     "p": null,
+     "d": null,
+     "verdict": null,
+     "why": null,
+     "fit_lb": null,
+     "hold_mean": null,
+     "hold_t": null,
+     "hold_n": null
+    }
+   }
+  },
+  "realizable": [],
+  "headline": "אין אחוז בר-מימוש באף טווח: בכל טווח, אחרי עמלה והחלקה, התוצאה לא עברה את הרף בתקופת המבחן."
+ }
+}

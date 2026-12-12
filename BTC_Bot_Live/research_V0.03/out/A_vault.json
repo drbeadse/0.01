@@ -1,0 +1,12 @@
+{
+ "ok": true,
+ "result": {
+  "version": "0.03",
+  "at": "2026-12-12 12:02",
+  "n": 1,
+  "kind": "measure28",
+  "scored": 0,
+  "passed": 0,
+  "rows": []
+ }
+}

@@ -44,7 +44,7 @@ for d in ('data/historical','data/updates','state','learn'): os.makedirs(f'{HOME
 WS=os.environ.get('BOT_WS_URL','wss://ws.bitstamp.net'); REST=os.environ.get('BOT_REST_URL','https://www.bitstamp.net/api/v2/ohlc/btcusd/')
 GH=os.environ.get('BOT_GH_BASE','https://api.github.com/repos/ff137/bitstamp-btcusd-minute-data/contents')
 LIVE=f'{HOME}/data/live_1min.csv'; CFG=f'{HOME}/config.json'; RUN=f'{HOME}/state/run.json'; LED=f'{HOME}/state/ledger.csv'; LEDP=f'{HOME}/state/ledger_prep.json'; LOG=f'{HOME}/state/history.csv'; LED3=f'{HOME}/state/ledger_v3.csv'; LOG3=f'{HOME}/state/history_v3.csv'; BF3=f'{HOME}/state/baseline_v3.json'; LED4=f'{HOME}/state/ledger_v4.csv'; LOG4=f'{HOME}/state/history_v4.csv'; BF4=f'{HOME}/state/baseline_v4.json'; LED5=f'{HOME}/state/ledger_v5.csv'; LOG5=f'{HOME}/state/history_v5.csv'; BF5=f'{HOME}/state/baseline_v5.json'; JRN=f'{HOME}/state/journal.csv'; LED6=f'{HOME}/state/ledger_v6.csv'; LOG6=f'{HOME}/state/history_v6.csv'; BF6=f'{HOME}/state/baseline_v6.json'; LABF=f'{HOME}/state/lab.json'
-PKG='BTC_Bot_Live_v0.02.zip'                 # V0.02 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
+PKG='BTC_Bot_Live_v0.03.zip'                 # V0.03 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
 LOGC=f'{HOME}/state/history_controls.csv'
 LOGN=f'{HOME}/state/history_v7n.csv'; PFF=f'{HOME}/state/pf.json'; LOGV=f'{HOME}/state/history_v7v.csv'; LEDV=f'{HOME}/state/ledger_v7v.csv'; LOGS1=f'{HOME}/state/history_s1.csv'; LEDS1=f'{HOME}/state/ledger_s1.csv'; S1F=f'{HOME}/state/s1_start.txt'
 LED7=f'{HOME}/state/ledger_v7.csv'; LOG7=f'{HOME}/state/history_v7.csv'; BF7=f'{HOME}/state/baseline_v7.json'; PINR=f'{HOME}/state/pinned_rate.csv'; PINF=f'{HOME}/state/pinned_funding.csv'
@@ -1101,6 +1101,22 @@ def onchain_check_job(d):
         tg(f"on-chain: מבחן ההתאמה של cm_live {'עבר' if r_.get('ok') else 'נכשל'} ({r_.get('match_pct')}% מתוך {r_.get('n_days')} ימים). "+('הליבה מקבלת מעכשיו את נתוני ה-on-chain החיים.' if r_.get('ok') else 'הליבה נשארת במצב מופחת.'))
     except Exception: log('on-chain check',traceback.format_exc()[-400:])
     finally: OCK['busy']=False
+WALKF=f'{HOME}/state/walk_cache.json'; WALKC={}
+def walk_cached(b5,vol5,may5,day,nd,cap_usd,fee,cap,ts):
+    """V0.03 (engine_safety.prep_walk_cache; the engine that computes only what is new): D's harvest choice of every year comes from
+    the years before it only, so within one year the frozen harvest_walk gives the same choices every day (checked on the real minutes:
+    the same with the history cut on 10.6, 20.11 and 8.12.2026). It is computed once a year (or when the fee, the capital, the cap or
+    the start change), not in every daily prep: about 27 seconds of the prep on the build machine, more on a small one."""
+    if not ES('prep_walk_cache'): return M.harvest_walk(b5,vol5,may5,day,nd,cap_usd,fee,cap,ts)
+    key_=f"{int(b5.index[-1].year)}|{float(fee):.6f}|{float(cap_usd):.4f}|{float(cap):.4f}|{pd.Timestamp(ts).isoformat()}|{int(b5.index[0].value)}"
+    if not WALKC:
+        try: WALKC.update(json.load(open(WALKF,encoding='utf-8')))
+        except Exception: pass
+    if WALKC.get('key')==key_ and WALKC.get('choices') is not None: return None,[tuple(x_) for x_ in WALKC['choices']]
+    r_=M.harvest_walk(b5,vol5,may5,day,nd,cap_usd,fee,cap,ts)
+    try: WALKC.clear(); WALKC.update(key=key_,choices=[[int(v_) if i_==0 else float(v_) for i_,v_ in enumerate(x_)] for x_ in r_[1]],made=time.strftime('%Y-%m-%d %H:%M')); wjson(WALKF,WALKC)
+    except Exception: pass
+    return r_
 def prep(m,start):
     p=PARAM; d=M.bars(m,'1D'); d.index=d.index-pd.Timedelta(days=1); idx=d.index
     cm,oci=cm_frame(); oc_mode_alert(OCK.get('info'),oci); OCK['info']=oci; OCK['cm_used']=cm if oci.get('source')=='frozen+cm_live' else None; OCK['prep_t']=time.time()      # 9.9.5: for the reconcile
@@ -1109,7 +1125,7 @@ def prep(m,start):
     lr=np.log(d.close).diff(); vol=lr.rolling(30,min_periods=30).std(); may=d.close/d.close.rolling(200,min_periods=200).mean()
     b5=M.bars(m,'5min'); dt_=idx+pd.Timedelta(days=1); vol5=pd.Series(vol.values,index=dt_).reindex(b5.index,method='ffill').values; may5=pd.Series(may.values,index=dt_).reindex(b5.index,method='ffill').values
     day=np.clip(np.searchsorted(idx.values,(b5.index-pd.Timedelta(seconds=1)).floor('D').values),0,len(idx)-1)
-    _,choices=M.harvest_walk(b5,vol5,may5,day,len(idx),p['capital']/2,p['fee'],p['cap'],ts)
+    _,choices=walk_cached(b5,vol5,may5,day,len(idx),p['capital']/2,p['fee'],p['cap'],ts)
     g=M.meta_gate(d,F,idx[0].strftime('%Y-%m-%d'),p['gate'])
     hv=None
     try: hv=harvest_params(b5,vol5,may5,day,len(idx))
