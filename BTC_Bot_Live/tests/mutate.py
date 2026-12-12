@@ -68,9 +68,12 @@ def main():
         if t.count(a) != 1: res.append(dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({t.count(a)})')); shutil.rmtree(d, ignore_errors=True); continue
         open(p, 'w', encoding='utf-8').write(t.replace(a, b)); mr = os.path.join(d, 'app', 'mutation_report.json')
         if not os.path.exists(mr): json.dump(dict(n=len(MUT), caught=len(MUT), missed=[]), open(mr, 'w'))
-        r = subprocess.run([py, '-X', 'utf8', os.path.join(d, 'tests', test)], capture_output=True, text=True, timeout=1500, env=dict(os.environ, BOT_HALT_MODE='stop'))
-        failed = [l[5:90] for l in r.stdout.splitlines() if l.startswith('FAIL ')]; res.append(dict(file=f, he=he, test=test, caught=bool(r.returncode != 0), by=failed[:2]))
-        print(('CAUGHT ' if r.returncode != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True); shutil.rmtree(d, ignore_errors=True)
+        try:
+            r = subprocess.run([py, '-X', 'utf8', os.path.join(d, 'tests', test)], capture_output=True, text=True, timeout=2400, env=dict(os.environ, BOT_HALT_MODE='stop', BOT_NO_CONTINUE='1'))
+            rc, so = r.returncode, r.stdout
+        except subprocess.TimeoutExpired: rc, so = 124, 'FAIL timeout (a broken loop is caught too)'
+        failed = [l[5:90] for l in so.splitlines() if l.startswith('FAIL ')]; res.append(dict(file=f, he=he, test=test, caught=bool(rc != 0), by=failed[:2]))
+        print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True); shutil.rmtree(d, ignore_errors=True)
     out = dict(n=len(res), caught=sum(1 for x in res if x['caught']), missed=[x['he'] for x in res if not x['caught']], rows=res, made=time.strftime('%Y-%m-%d', time.gmtime()), secs=round(time.time() - t0))
     json.dump(out, open(os.path.join(ROOT, 'app', 'mutation_report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print('caught', out['caught'], 'of', out['n'], 'missed', out['missed'])
 

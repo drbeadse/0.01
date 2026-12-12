@@ -382,7 +382,9 @@ class Alerts:
 # here before any result (12.12.2026), from facts the bot holds. The total is their mean. Nothing in it is an opinion: where a fact is
 # missing the area says so and scores low. "Profit" cannot rise without a t against V7 from at least 30 live days.
 GOAL_AREAS = (('execution', 'ביצוע'), ('allocation', 'הקצאה'), ('data', 'נתונים'), ('research', 'מחקר'), ('prediction', 'חיזוי'),
-              ('learning', 'למידה'), ('safety', 'בטיחות'), ('profit', 'רווח'))
+              ('learning', 'החלטות ולמידה'), ('safety', 'בטיחות'), ('profit', 'רווח'))
+REAL_AREAS = ('execution', 'allocation', 'prediction', 'learning', 'profit')      # V0.03: the headline
+INFRA_AREAS = ('data', 'research', 'safety')
 
 
 def goal_rating(x):
@@ -419,8 +421,12 @@ def goal_rating(x):
     if ld < 30 or t is None: area('profit', [('פחות מ-30 ימים חיים או בלי t מול V7: לא הוכח', 2.)], f'רווח מוכח: 30 ימים חיים לפחות ו-t חיובי מול V7 (עכשיו {ld} ימים)')
     else: area('profit', [('t מול V7 על הימים החיים', max(0., min(10., 5. + 2.5 * float(t))))], 'יתרון מוכח מול V7')
     tot = round(sum(a['score'] for a in A.values()) / len(A), 1)
-    low = sorted(((k, a['score']) for k, a in A.items()), key=lambda z: z[1])[:3]
+    # V0.03: the real rating is the five areas that ARE the trading (execution, allocation, prediction, learning and decisions, profit);
+    # data, research and safety are infrastructure that code alone fills, shown apart and not averaged into the headline
+    real = round(sum(A[k]['score'] for k in REAL_AREAS) / len(REAL_AREAS), 1); infra = round(sum(A[k]['score'] for k in INFRA_AREAS) / len(INFRA_AREAS), 1)
+    low = sorted(((k, a['score']) for k, a in A.items() if k in REAL_AREAS), key=lambda z: z[1])[:3]
     he = dict(GOAL_AREAS)
-    return dict(ok=True, total=tot, target=8., areas={k: dict(A[k], he=he[k]) for k, _ in GOAL_AREAS}, order=[k for k, _ in GOAL_AREAS],
+    return dict(ok=True, real=real, infra=infra, total=tot, target=8., real_areas=list(REAL_AREAS), infra_areas=list(INFRA_AREAS),
+                areas={k: dict(A[k], he=he[k], kind='real' if k in REAL_AREAS else 'infra') for k, _ in GOAL_AREAS}, order=[k for k, _ in GOAL_AREAS],
                 lowest=[dict(key=k, he=he[k], score=s, raise_by=A[k]['raise_by']) for k, s in low],
-                note='הדירוג מחושב מנתונים, בנוסחאות שנכתבו מראש. חיזוי ורווח עולים רק מראיות בזמן אמת; הם לא עולים מעצם כתיבת קוד.')
+                note='הדירוג האמיתי הוא ממוצע חמשת התחומים שהם המסחר עצמו; התשתית (נתונים, מחקר, בטיחות) מוצגת לחוד, כי קוד לבדו ממלא אותה. חיזוי, החלטות ורווח עולים רק מראיות בזמן אמת, ורק כשהימים נצברים ברצף.')

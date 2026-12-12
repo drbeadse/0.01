@@ -37,6 +37,19 @@ import hashlib, json, math, os, time
 import numpy as np, pandas as pd
 import harness as HN, learning as LRN
 
+
+def _consent(kind, given):
+    """V0.03: approvals without typing (consent.py): a click, or a one-time ticket for a critical action; the old phrase still works"""
+    try:
+        import consent as CNSN; return CNSN.ok(kind, given)
+    except Exception: return False
+
+
+def _consent_err(kind):
+    try:
+        import consent as CNSN; return CNSN.err(kind)
+    except Exception: return 'צריך אישור'
+
 SAFE = dict(gates=True, decay=True, structured_ideas=True)
 DECAY_MIN_DAYS = 21
 
@@ -409,7 +422,7 @@ class Factory:
         i = self.st['ideas'].get(idea_id_)
         if not i: return dict(ok=False, error='אין רעיון כזה')
         if i['state'] not in ('candidate', 'experiment'): return dict(ok=False, error='רק רעיון במצב "מועמד לניסוי" (עבר מבחן ו-56 ימים בנייר) יכול לקבל ניסוי בכסף')
-        if (confirm or '').strip() != EXPERIMENT_CONFIRM: return dict(ok=False, error=f'צריך להקליד: {EXPERIMENT_CONFIRM}')
+        if not _consent('experiment', confirm): return dict(ok=False, error=_consent_err('experiment'))
         try: b = float(budget_usd); lc = float(loss_cap_pct)
         except Exception: return dict(ok=False, error='תקציב או תקרת הפסד לא תקינים')
         if not (10 <= b <= 500): return dict(ok=False, error='תקציב ניסוי: 10$ עד 500$')

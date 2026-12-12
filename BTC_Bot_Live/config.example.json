@@ -763,5 +763,26 @@
   "backup.auto_record_days": "כמה ימים של הקלטות בגיבוי היומי האוטומטי (2), כדי ש-14 גיבויים לא ימלאו את הדיסק.",
   "backup.snapshot_days": "כמה ימים של מכונת הזמן בגיבוי (14).",
   "authority": "V0.02: הסמכות לשפר את הכסף האמיתי. נדלקת ונכבית בלחיצה בדפים חשבון אמיתי ומעגל (לא בקובץ הזה). כשהיא פעילה: מעטפת של כל החשבון, עצירה בירידה של 20% מהשיא או 5% ביום; מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 מושהה והכסף שלו עובר לליבה; מועמד בלולאה עולה בהדרגה; לקח מוכן מקודם; מוח ה-AI מקבל סמכות כשהוא מועמד; אלוף מבין המשפחות שאין להן מסלול מזיז את יעד הליבה עד 25% ביום."
+ },
+ "continuity": {
+  "_doc": "V0.03: a new version in a new folder continues the previous folder by itself (auto: its bot is stopped first, state/data/learn/keys/settings are moved here, real money stays as it was, the Windows autostart is pointed here); merge: the history of older folders, of the package baseline and of backup or export zips you add is joined (only added, never replaced); basepoint_after_s: the baseline point of each version is written this long after the first start.",
+  "auto": true,
+  "merge": true,
+  "basepoint_after_s": 600
+ },
+ "consent": {
+  "_doc": "V0.03: no typed phrases. click: an ordinary action is approved by a click in a confirm window; a critical one (sell everything, real money on, margin with real money, keys in a file, going on after a halt or a second copy, deleting an account) by a window that shows what will happen and opens its button after 3 seconds, with a one-time ticket good for ticket_s seconds. false = the typed phrases exactly as before.",
+  "click": true,
+  "ticket_s": 60
+ },
+ "news": {
+  "_doc": "V0.03: the automatic news source. Free RSS feeds are read every every_s seconds; each headline is sorted by keywords (hack, exchange halt, ban, regulation, ETF, macro, sharp move) and kept once. They go to the events page and the AI brain as context only: no rule and no order changes because of them. A severe one (hack, withdrawals halted, ban) is also sent as a message.",
+  "on": true,
+  "every_s": 3600,
+  "feeds": [
+   "https://www.coindesk.com/arc/outboundfeeds/rss/",
+   "https://cointelegraph.com/rss",
+   "https://decrypt.co/feed"
+  ]
  }
 }

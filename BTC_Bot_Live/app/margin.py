@@ -17,6 +17,19 @@ Every action sends a Telegram message. Keys stay in secrets/ on this computer.""
 import json, os, re, threading, time, traceback
 import cexapi as CX
 
+
+def _consent(kind, given):
+    """V0.03: approvals without typing (consent.py): a click, or a one-time ticket for a critical action; the old phrase still works"""
+    try:
+        import consent as CNSN; return CNSN.ok(kind, given)
+    except Exception: return False
+
+
+def _consent_err(kind):
+    try:
+        import consent as CNSN; return CNSN.err(kind)
+    except Exception: return 'צריך אישור'
+
 # 8.2: discovering the margin action names on the user's own account. Each candidate name is sent once with NO parameters (no pair,
 # no amount, no side, no id): an action that exists answers that a parameter is missing; one that does not exist answers 'unknown'.
 # Without an amount nothing can be opened, without an id nothing can be closed, and names that could act on everything or move money
@@ -224,7 +237,7 @@ class MarginBot:
         with self.lock:
             if not (confirm or '').strip():
                 self.st['auto'] = dict(self.st.get('auto') or {}, approved=None); self._ev('stage', 'האישור מראש למעבר אוטומטי לכסף אמיתי בוטל', push=True); self.save(); return dict(ok=True, approved=None)
-            if (confirm or '').strip() != CONFIRM_MARGIN: return dict(ok=False, error=f'הקלד בדיוק: {CONFIRM_MARGIN}')
+            if not _consent('margin_pre', confirm): return dict(ok=False, error=_consent_err('margin_pre'))
             ts = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); self.st['auto'] = dict(self.st.get('auto') or {}, approved=ts)
             self._ev('stage', 'אישרת מראש: החשבון יעבור לכסף אמיתי לבד כשכל המנעולים פתוחים והרשומה על נייר טובה מספיק. שום דבר לא נפתח עכשיו.', push=True); self.save(); return dict(ok=True, approved=ts)
 
@@ -282,7 +295,7 @@ class MarginBot:
             if stage == 'live':
                 bad = [c for c in self.checks() if not c['ok']]
                 if bad: return dict(ok=False, error='נעול: ' + '; '.join(f"{c['name']} ({c['detail']})" for c in bad))
-                if (confirm or '').strip() != CONFIRM_MARGIN: return dict(ok=False, error=f'הקלד בדיוק: {CONFIRM_MARGIN}')
+                if not _consent('margin_live', confirm): return dict(ok=False, error=_consent_err('margin_live'))
             if stage == 'paper' and not self.st.get('paper'):
                 self.st['paper'] = dict(usd=float(self.cfg['paper_usd']), start=float(self.cfg['paper_usd']), short_btc=0., entry=None, opened=None, fees=0., rollover=0., trades=[], equity=[])
             if stage == 'live': self.st['live']['leaving'] = None
@@ -324,7 +337,7 @@ class MarginBot:
     def test_position(self, confirm, amount=.0002, px=None):
         """Opens the smallest short and closes it at once, through the configured actions. Needs the margin confirmation."""
         with self.lock:
-            if (confirm or '').strip() != CONFIRM_MARGIN: return dict(ok=False, error=f'הקלד בדיוק: {CONFIRM_MARGIN}')
+            if not _consent('margin_test', confirm): return dict(ok=False, error=_consent_err('margin_test'))
             a = self.cfg['actions']; api = self.api()
             if not api: return dict(ok=False, error='אין מפתח מרג\'ין')
             if not (a.get('open') and a.get('close')): return dict(ok=False, error='חסרים שמות הפעולות לפתיחה וסגירה')
@@ -351,7 +364,7 @@ class MarginBot:
     def discover(self, confirm, names=None, sleep=1.2):
         """8.2: which margin actions exist on this account, without opening, changing or closing anything (see DISCOVER_CONFIRM above)."""
         with self.lock:
-            if (confirm or '').strip() != DISCOVER_CONFIRM: return dict(ok=False, error=f'הקלד בדיוק: {DISCOVER_CONFIRM}', need_confirm=DISCOVER_CONFIRM)
+            if not _consent('margin_discover', confirm): return dict(ok=False, error=_consent_err('margin_discover'), need_confirm=DISCOVER_CONFIRM)
             api = self.api()
             if not api: return dict(ok=False, error="אין מפתח מרג'ין")
             try: li0 = self.rows(api.positions())

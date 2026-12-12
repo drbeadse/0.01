@@ -241,9 +241,146 @@ def stop_running(folder, out=print, wait_s=60):
     return False
 
 
+# ---- V0.03: a new folder continues the previous one by itself (continuity.auto)
+MOVE = ('state', 'data', 'learn', 'secrets', 'config.json')                # what an in-place upgrade keeps; the new folder has its own runtime
+MOVED_NOTE = 'MOVED_TO.txt'
+NO_CONTINUE = 'NO_AUTO_CONTINUE.txt'                                       # written after a move back: this folder does not continue by itself again
+
+
+def _startup_file():
+    a = os.environ.get('APPDATA')
+    return os.path.join(a, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'BTC_Bot_Live.cmd') if a else None
+
+
+def repoint_autostart(old_root, new_root):
+    """The Windows autostart file (INSTALL_AUTOSTART.cmd) starts one folder. If it starts the old one, it now starts the new one, so the
+    old copy does not come back at the next login. Returns True when it was changed, False when it starts another folder, None without one."""
+    p = _startup_file()
+    if not p or not os.path.isfile(p): return None
+    try: t = open(p, encoding='utf-8', errors='replace').read()
+    except Exception: return None
+    o = os.path.abspath(old_root).rstrip('\\/'); n = os.path.abspath(new_root).rstrip('\\/')
+    if o.lower() not in t.lower(): return False
+    i = t.lower().index(o.lower()); t = t[:i] + n + t[i + len(o):]
+    open(p + '.tmp', 'w', encoding='utf-8').write(t); os.replace(p + '.tmp', p); return True
+
+
+def continue_candidates(home):
+    """Earlier installs this folder can continue: they hold state, were not moved already, and are not of a later version than this one."""
+    me = version_of(home); out = []
+    for d in find_installs(home):
+        f = d['folder']
+        if not os.path.isfile(os.path.join(f, 'state', 'run.json')) or os.path.exists(os.path.join(f, MOVED_NOTE)): continue
+        if me and vkey(d['version']) > vkey(me): continue
+        out.append(d)
+    return out
+
+
+def stage_continue(home, src):
+    p = os.path.join(home, 'state', 'continue_from.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S')), open(p, 'w', encoding='utf-8'))
+    return dict(ok=True, staged=True)
+
+
+def _merge_config(home, src_cfg):
+    """the earlier folder's settings, plus the keys this version adds (as upgrade_in_place)"""
+    try:
+        c = json.load(open(src_cfg, encoding='utf-8')); ex = json.load(open(os.path.join(home, 'config.example.json'), encoding='utf-8'))
+        added = [k for k in ex if k not in c]
+        for k in added: c[k] = ex[k]
+        if added: json.dump(c, open(src_cfg, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        return added
+    except Exception: return []
+
+
+def auto_continue(home, log=print, stop=None, wait_s=60):
+    """V0.03, at start before anything reads state. When this folder has no state of its own (or a continue was staged from the page),
+    the most recently active earlier install is continued: its bot is asked to stop first (as UPGRADE.cmd), then its state, data, learn,
+    secrets and config.json are MOVED here (no gigabytes copied; the old folder keeps no keys, so it cannot trade if it starts again), the
+    real-money mode stays as it was, the Windows autostart is pointed here, and MOVED_TO.txt in the old folder says where everything went.
+    An old bot that cannot be stopped: nothing moves, the page asks to close its window (pending). Returns a description, or None."""
+    stop = stop or stop_running
+    sp = os.path.join(home, 'state', 'continue_from.json'); staged = None
+    if os.path.exists(sp):
+        try: staged = json.load(open(sp, encoding='utf-8'))
+        except Exception: staged = None
+    if not staged and os.path.exists(os.path.join(home, 'state', 'run.json')): return None
+    if staged: src = staged.get('src'); ver = version_of(src) if src else None
+    else:
+        L = continue_candidates(home)
+        if not L: return None
+        src = L[0]['folder']; ver = L[0]['version']
+    if not src or not os.path.isfile(os.path.join(src, 'state', 'run.json')):
+        if staged: os.remove(sp)
+        return dict(ok=False, error='התיקייה הקודמת לא נמצאה או שאין בה מצב')
+    r = stop(src, log, wait_s)
+    if r is False: return dict(ok=False, pending=True, src=src, version=ver, error='הבוט בתיקייה הקודמת עדיין רץ ולא נעצר. סגור את החלון שלו ולחץ "המשך מהתיקייה הקודמת".')
+    stamp = time.strftime('%Y%m%d_%H%M%S'); aside = None; moved = []
+    sh = os.path.join(home, 'state')
+    if os.path.isdir(sh):
+        if os.listdir(sh): aside = os.path.join(home, f'state_before_continue_{stamp}'); shutil.move(sh, aside)
+        else: os.rmdir(sh)
+    for d in MOVE:
+        a = os.path.join(src, d); b = os.path.join(home, d)
+        if not os.path.exists(a): continue
+        if os.path.exists(b):
+            keep = os.path.join(home, f'{d}_before_continue_{stamp}'); shutil.move(b, keep)
+        shutil.move(a, b); moved.append(d)
+    for f in ('port.txt', 'continue_from.json', 'token.txt', 'verify.json'):
+        try: os.remove(os.path.join(home, 'state', f))
+        except Exception: pass
+    if aside and os.path.exists(os.path.join(aside, 'port.txt')): shutil.copy2(os.path.join(aside, 'port.txt'), os.path.join(home, 'state', 'port.txt'))
+    added = _merge_config(home, os.path.join(home, 'config.json')) if 'config.json' in moved else []
+    auto = repoint_autostart(src, home)
+    note = (f'המצב, הנתונים, הלמידה, המפתחות וההגדרות של התיקייה הזו הועברו ב-{time.strftime("%Y-%m-%d %H:%M")} אל:\n{os.path.abspath(home)}\n'
+            f'שם הבוט ממשיך (גרסה {version_of(home)}). כדי להחזיר: python app/upgrade.py --move-back בתיקייה החדשה.\n')
+    try: open(os.path.join(src, MOVED_NOTE), 'w', encoding='utf-8').write(note)
+    except Exception: pass
+    info = dict(ok=True, src=os.path.abspath(src), version=ver, moved=moved, kept_aside=os.path.basename(aside) if aside else None, autostart=auto,
+                config_added=added, live_kept=True, at=time.strftime('%Y-%m-%d %H:%M:%S'))
+    p = os.path.join(home, 'state', 'continued.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(info, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    record_install(home, upgraded_from=ver); log('continued', json.dumps(info, ensure_ascii=False)); return info
+
+
+def move_back(home, log=print, stop=None):
+    """Undo auto_continue: the state goes back to the folder it came from (this bot must be stopped: the command line, or the page's
+    button that stages it for the next start)."""
+    try: info = json.load(open(os.path.join(home, 'state', 'continued.json'), encoding='utf-8'))
+    except Exception: return dict(ok=False, error='התיקייה הזו לא המשיכה תיקייה קודמת')
+    src = info.get('src')
+    if not src or not os.path.isdir(src): return dict(ok=False, error='התיקייה הקודמת לא נמצאה')
+    back = []
+    for d in info.get('moved') or []:
+        a = os.path.join(home, d); b = os.path.join(src, d)
+        if not os.path.exists(a): continue
+        if os.path.exists(b): shutil.move(b, b + f'_before_moveback_{time.strftime("%Y%m%d_%H%M%S")}')
+        shutil.move(a, b); back.append(d)
+    try: os.remove(os.path.join(src, MOVED_NOTE))
+    except Exception: pass
+    repoint_autostart(home, src)
+    try: os.remove(os.path.join(src, 'state', 'continued.json'))
+    except Exception: pass
+    log('moved back', back); return dict(ok=True, src=src, moved_back=back)
+
+
+def continue_on(home):
+    """the switch, read before config.json exists (the first start of a new folder reads the example's default)"""
+    if os.environ.get('BOT_NO_CONTINUE') == '1' or os.path.exists(os.path.join(home, NO_CONTINUE)): return False
+    if sys.platform != 'win32' and os.environ.get('BOT_CONTINUE_ANY_OS') != '1': return False    # tests and Linux builds: only when asked
+    for f in ('config.json', 'config.example.json'):
+        try: return bool((json.load(open(os.path.join(home, f), encoding='utf-8')).get('continuity') or {}).get('auto', True))
+        except Exception: continue
+    return True
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--to'); ap.add_argument('--list', action='store_true'); ap.add_argument('--yes', action='store_true')
+    ap.add_argument('--move-back', action='store_true')
     a = ap.parse_args(); here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if a.move_back:
+        if stop_running(here) is False: print('הבוט בתיקייה הזו עדיין רץ. סגור את החלון שלו ונסה שוב.'); sys.exit(3)
+        r = move_back(here); print(json.dumps(r, ensure_ascii=False)); sys.exit(0 if r.get('ok') else 2)
     if a.list or not a.to:
         L = find_installs(here)
         if not L: print('לא נמצאו התקנות קודמות ליד התיקייה הזו.'); sys.exit(0 if a.list else 2)

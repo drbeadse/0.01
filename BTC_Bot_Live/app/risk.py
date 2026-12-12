@@ -30,6 +30,19 @@ Every decision is written to the decision record (engine cycle_end, field 'risk'
 changes, to state/risk_log.jsonl. Switches: config.json "risk" (DEF below); risk.on false = no decision at all (9.9.2/C4 behaviour)."""
 import json, math, os, threading, time
 
+
+def _consent(kind, given):
+    """V0.03: approvals without typing (consent.py): a click, or a one-time ticket for a critical action; the old phrase still works"""
+    try:
+        import consent as CNSN; return CNSN.ok(kind, given)
+    except Exception: return False
+
+
+def _consent_err(kind):
+    try:
+        import consent as CNSN; return CNSN.err(kind)
+    except Exception: return 'צריך אישור'
+
 DEF = dict(on=True, max_btc_exposure_pct=100., max_btc_usd=0., max_account_share_pct=100., dd_block=False, dd_warn_pct=25., dd_block_pct=35.,
            dd_release_pct=30., max_step_move=.2, dq_block=True, degraded_size_factor=1., plan_max_age_s=900, log_max_lines=20000)
 RESET_CONFIRM = 'אני מאפס את שיא רשות הסיכון'
@@ -190,7 +203,7 @@ class Authority:
 
     def reset_peak(self, group, confirm=None):
         """The owner restarts the drawdown measure of a group from now (the block, if any, ends). Needs its phrase."""
-        if (confirm or '').strip() != RESET_CONFIRM: return dict(ok=False, error=f'צריך להקליד: {RESET_CONFIRM}', need_confirm=RESET_CONFIRM)
+        if not _consent('risk_reset', confirm): return dict(ok=False, error=_consent_err('risk_reset'), need_confirm=RESET_CONFIRM)
         with self.lock:
             G = self.st['groups'].get(group)
             if not G: return dict(ok=False, error='אין קבוצה כזאת')

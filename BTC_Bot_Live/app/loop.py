@@ -65,10 +65,26 @@ before any live result of it:
 import json, os, threading, time, math
 import numpy as np, pandas as pd
 
+
+def _consent(kind, given):
+    """V0.03: approvals without typing (consent.py): a click, or a one-time ticket for a critical action; the old phrase still works"""
+    try:
+        import consent as CNSN; return CNSN.ok(kind, given)
+    except Exception: return False
+
+
+def _consent_err(kind):
+    try:
+        import consent as CNSN; return CNSN.err(kind)
+    except Exception: return 'צריך אישור'
+
 ENV_CONFIRM = 'אני מאשר מעטפת תקציב'
 RULES = dict(version='L1', written='2026-11-14', min_days=28, miss_pts=3., promote_vs_bench_pts=-1., promote_dd_pts=2., demote_lots=20, demote_days=56,
              bench='v6c', week_day=0)
 # research verdicts (pre-registered tests, research_8.1 and research_8.2); 'route' = a way to real money exists in this version
+# V0.03 (lineage): a family whose rule changed in a version takes no loop day from an older version when the history of earlier folders
+# is merged ({family: the version its current rule starts at}). A change to a family's rule adds it here in the version that makes it.
+FAM_SINCE = {}
 FAM = {
     'v7': dict(label='V7 (נייר, עם שורט)', test='אומץ ב-7.x; השורט שלו נכשל בשער הירידה במבחן R6 בעלויות מרג\'ין', passed=True, route='core'),
     'v7n': dict(label='V7 בלי ריבית', test='כמו V7', passed=True, route=None),
@@ -209,7 +225,7 @@ class Loop:
             if lv == 2:
                 if not self.cfg.get('ladder'): return dict(ok=False, error='סולם האוטונומיה כבוי בהגדרות (research_safety.loop.ladder)')
                 if not self.st['envelope'].get('on'): return dict(ok=False, error='קודם מפעילים מעטפת תקציב: הסולם פועל רק בתוכה')
-                if (confirm or '').strip() != AUTO_CONFIRM: return dict(ok=False, error=f'הקלד בדיוק: {AUTO_CONFIRM}', need_confirm=AUTO_CONFIRM)
+                if not _consent('autonomy', confirm): return dict(ok=False, error=_consent_err('autonomy'), need_confirm=AUTO_CONFIRM)
             A['level'] = 2 if lv == 2 else 0; A['confirmed_at'] = ts if lv == 2 else None
             self.st['decisions'].append(dict(t=ts, family='autonomy', action=f'level_{lv}', done=True, text={2: 'סולם האוטונומיה: הלולאה רשאית להעלות לבד בצעדים, בתוך המעטפת', 1: 'סולם האוטונומיה: העלאה רק במשפט שלך', 0: 'סולם האוטונומיה: העלאה רק במשפט שלך'}[lv]))
             self.save(); return dict(ok=True, autonomy=A, level=self.level())
@@ -583,8 +599,8 @@ class Loop:
             if not p or p.get('state') != 'waiting': return dict(ok=False, error='אין הצעה ממתינה כזו (או שפג תוקפה)')
             try: import livebot as _LB; hvp = _LB.HV_CONFIRM
             except Exception: hvp = None
-            c = (confirm or '').strip()
-            if c not in tuple(x for x in (ENV_CONFIRM, hvp) if x): return dict(ok=False, error=f'הקלד שוב את משפט הקציר ({hvp}) או את משפט המעטפת ({ENV_CONFIRM})', need_confirm=hvp or ENV_CONFIRM)
+            c = confirm.strip() if isinstance(confirm, str) else confirm
+            if not (_consent('route_accept', c) or (hvp and c == hvp)): return dict(ok=False, error=_consent_err('route_accept'), need_confirm=hvp or ENV_CONFIRM)
             E = self.st['envelope']
             if not (E.get('on') and p.get('route') in E.get('allowed', [])): return dict(ok=False, error='המעטפת כבויה או שהמסלול לא בתוכה')
             vd_ = ((self.st.get('verdicts') or {}).get(p.get('family')) or {}).get('verdict')
@@ -603,10 +619,10 @@ class Loop:
             if h.get('mode') == 'real': p['state'] = 'done'; self.save(); return dict(ok=False, error='המסלול כבר בכסף אמיתי')
             bud = min(float(p.get('budget') or 0), self._budget(bots))
             if bud < 10: return dict(ok=False, error='לא נשארה יתרה במעטפת (total_usd חל על כל החשבונות יחד)')
-            r = b.set_harvest('real', budget=bud, confirm=c if c == hvp else None)
+            r = b.set_harvest('real', budget=bud, confirm=c if c not in (None, '', ENV_CONFIRM) else None)     # V0.03: the harvest phrase, or the user's click on this route
             ts = time.strftime('%Y-%m-%d %H:%M', time.localtime(self.clock()))
             self.st['decisions'].append(dict(t=ts, family=p.get('family'), account=p.get('account'), action='promoted' if r.get('ok') else 'promote_failed', budget=bud, done=bool(r.get('ok')),
-                                             text=('אישרת במשפט: ' + p.get('why', '')) if r.get('ok') else str(r.get('error'))))
+                                             text=('אישרת: ' + p.get('why', '')) if r.get('ok') else str(r.get('error'))))
             if r.get('ok'): p['state'] = 'accepted'; p['accepted_at'] = ts; p['budget'] = bud; self.st.get('loop_paused', {}).pop(p.get('account'), None)
             self.save()
         if r.get('ok'): self.notify(f"מעגל סגור: אישרת קידום של קציר הטווח לכסף אמיתי ({p.get('account')}), {bud:.0f}$")
@@ -620,7 +636,7 @@ class Loop:
 
     def set_envelope(self, on, total_usd=0., per_family_usd=0., max_day_loss_usd=0., max_dd_pct=20., allowed=(), confirm=None):
         with self.lock:
-            if on and (confirm or '').strip() != ENV_CONFIRM: return dict(ok=False, error=f'הקלד בדיוק: {ENV_CONFIRM}')
+            if on and not _consent('envelope', confirm): return dict(ok=False, error=_consent_err('envelope'))
             ok_f = [a for a in (allowed or []) if a in ('harvest', 'margin')]      # 9.9.19: margin (the short of V7) may be put inside the envelope
             if on and not ok_f: return dict(ok=False, error='בחר לפחות מסלול אחד (קציר טווח או מרג\'ין)')
             if on and not (float(total_usd) >= 10 and float(per_family_usd) >= 10): return dict(ok=False, error='סכום כולל וסכום למסלול: לפחות 10 דולר')

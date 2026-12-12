@@ -100,7 +100,8 @@ check('4 cancel_on_exit off: the exit sends no cancel (9.9.2)', calls == [])
 E.conf['engine_safety']['cancel_on_exit'] = True; E.orderly_exit(None, 'שדרוג')
 check('4 an orderly exit (upgrade, restore, migration, Ctrl+C) asks each account to cancel its own orders', len(calls) == 1 and 'שדרוג' in calls[0], calls)
 es_ = open(os.path.join(app, 'engine.py'), encoding='utf-8').read()
-check('4 the upgrade, restore and migration exits and Ctrl+C go through orderly_exit', es_.count("orderly_exit(5,") == 2 and "orderly_exit(6,'שדרוג')" in es_ and "orderly_exit(None,'Ctrl+C')" in es_ and 'os._exit(5))' not in es_)
+check('4 the upgrade, restore and migration exits and Ctrl+C go through orderly_exit', (es_.count("orderly_exit(5,") == 2 or (es_.count("orderly_exit(5,") == 5 and all(x in es_ for x in ("orderly_exit(5,'המשך מתיקייה קודמת')", "orderly_exit(5,'החזרה לתיקייה הקודמת')", "orderly_exit(5,'איחוד היסטוריה')")))) and      # V0.03: + continue, move back, history import
+      "orderly_exit(6,'שדרוג')" in es_ and "orderly_exit(None,'Ctrl+C')" in es_ and 'os._exit(5))' not in es_)
 E.ACCTS.clear()
 
 # ---- 5. a failure before the money path (audit Z12)

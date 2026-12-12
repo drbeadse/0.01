@@ -60,7 +60,7 @@ import numpy as np, pandas as pd
 
 COST = .003; CARRY_H = .00005; HOLD_DAYS = 180; HIST_DAYS = 1150; POP = 48; LIVE_MIN_DAYS = 14; STATE_K = .75
 HORIZONS = (24, 168, 720); STATE_HE = {1: 'עלייה', -1: 'ירידה', 0: 'דשדוש'}; HZ_HE = {24: 'יום', 168: 'שבוע', 720: 'חודש'}
-KIND_HE = dict(value='שווי על השרשרת', mood='נגד הפחד והחמדנות', crowd='נגד הקהל בחוזים', flow='זרימה לבורסות', macro='מניות ודולר', compose='הרכבה של הזירה', trend='מגמה', range='טווח', breakout='פריצה', regime3='שלושה מצבים', volcalm='גודל לפי שקט', dip='קנייה בנפילה', fade='נגד קיצון', clock='שעות השבוע', meta='המנוע שמעל המנועים')
+KIND_HE = dict(gen='כלל שהזירה מחוללת בעצמה', value='שווי על השרשרת', mood='נגד הפחד והחמדנות', crowd='נגד הקהל בחוזים', flow='זרימה לבורסות', macro='מניות ודולר', compose='הרכבה של הזירה', trend='מגמה', range='טווח', breakout='פריצה', regime3='שלושה מצבים', volcalm='גודל לפי שקט', dip='קנייה בנפילה', fade='נגד קיצון', clock='שעות השבוע', meta='המנוע שמעל המנועים')
 GRID = dict(
     trend=dict(n=(24, 48, 96, 168, 336, 720), k=(.5, .75, 1., 1.5), short=(0, 1)),
     range=dict(n=(24, 48, 96, 168, 336), a=(.75, 1., 1.5, 2.), k=(.75, 1., 1.5), short=(0, 1)),
@@ -73,14 +73,18 @@ GRID = dict(
     # 9.9.19: kinds that read something other than the price (each needs its series; see NEEDS)
     value=dict(a=(.5, 1., 1.5), short=(0, 1)), mood=dict(a=(.5, 1., 1.5), short=(0, 1)), crowd=dict(src=('fund', 'top', 'taker'), a=(1., 1.5, 2.), short=(0, 1)),
     flow=dict(a=(1., 1.5, 2.), short=(0, 1)), macro=dict(a=(.5, 1., 1.5), short=(0, 1)),
+    # V0.03 (9.9.17, 9.9.19: "building blocks the arena writes itself"): a rule generated from primitives, not one of the written entries
+    gen=dict(p1=('z', 'state', 'pos', 'x:fng', 'x:fund', 'x:oi'), n1=(12, 24, 48, 168, 336), t1=(-1.5, -.5, .5, 1.5), join=('and', 'or'),
+             p2=('z', 'state', 'pos', 'vol', 'x:fng', 'x:fund'), n2=(24, 168, 720), t2=(-1., 0., 1.), hold=(24, 72, 168), short=(0, 1)),
     # ... and the kind the arena puts together by itself
     compose=dict(entry=('mom', 'rev', 'brk', 'dipx', 'calm', 'cheap', 'fear', 'crowdx', 'riskon', 'outflow', 'oiup'), n=(12, 24, 48, 168, 336), th=(.5, 1., 1.5),
-                 filt=('any', 'with_week', 'not_against_month', 'range_week', 'with_day', 'lowvol', 'highvol'), exit=('time', 'flip', 'state'), hold=(24, 72, 168), short=(0, 1)),
+                 filt=('any', 'with_week', 'not_against_month', 'range_week', 'with_day', 'lowvol', 'highvol', 'fear_zone', 'greed_zone', 'crowd_calm', 'risk_on'), exit=('time', 'flip', 'state'), hold=(24, 72, 168), short=(0, 1)),
 )
 NEEDS = dict(value=('mvrv',), mood=('fng',), flow=('exflow',), macro=('spx', 'dxy'), crowd=())
 ENTRY_NEEDS = dict(cheap='mvrv', fear='fng', crowdx='fund', riskon='spx', outflow='exflow', oiup='oi')
+FILT_NEEDS = dict(fear_zone='fng', greed_zone='fng', crowd_calm='fund', risk_on='spx')      # V0.03 (9.9.18.5): filters that read something other than the price
 ENTRY_HE = dict(mom='מומנטום', rev='היפוך אחרי תנועה', brk='פריצת ערוץ', dipx='נפילה חדה', calm='שוק שקט', cheap='זול על השרשרת', fear='פחד', crowdx='הקהל בצד השני', riskon='מניות עולות ודולר יורד', outflow='מטבעות יוצאים מהבורסות', oiup='פוזיציות פתוחות גדלות')
-FILT_HE = dict(any='בכל מצב', with_week='רק עם מגמת השבוע', not_against_month='לא נגד מגמת החודש', range_week='רק בדשדוש שבועי', with_day='רק עם מגמת היום', lowvol='רק בתנודתיות נמוכה', highvol='רק בתנודתיות גבוהה')
+FILT_HE = dict(any='בכל מצב', with_week='רק עם מגמת השבוע', not_against_month='לא נגד מגמת החודש', range_week='רק בדשדוש שבועי', with_day='רק עם מגמת היום', lowvol='רק בתנודתיות נמוכה', highvol='רק בתנודתיות גבוהה', fear_zone='רק כשהפחד גבוה מהרגיל', greed_zone='רק כשתאוות הבצע גבוהה מהרגיל', crowd_calm='רק כשהמימון נמוך מהרגיל', risk_on='רק כשמניות ארה"ב מעל הרגיל')
 EXIT_HE = dict(time='יציאה אחרי זמן קבוע', flip='יציאה באות ההפוך', state='יציאה כשהמצב נגמר')
 
 
@@ -175,8 +179,34 @@ def position(M, g):
     elif k == 'compose':
         pos = _compose(M, p, 1)
         if sh: pos = np.clip(pos - _compose(M, p, -1), -1., 1.)
+    elif k == 'gen':
+        pos = _gen(M, p, 1)
+        if sh: pos = np.clip(pos - _gen(M, p, -1), -1., 1.)
     else: pos = np.zeros(M.T)
     pos = np.nan_to_num(np.asarray(pos, dtype=float)); pos[:800] = 0.; return np.clip(pos, -1., 1.)
+
+
+def _prim(M, name, n):
+    """V0.03: one primitive of a generated rule, as a number at every bar (known at that bar)"""
+    if name == 'z': return M.z(n)
+    if name == 'state': return M.state(n).astype(float)
+    if name == 'pos':                                              # the place of the close in its range of n bars, -1 (low) to 1 (high)
+        hi = M.roll('max', n); lo = M.roll('min', n)
+        with np.errstate(invalid='ignore', divide='ignore'): return 2. * (M.c - lo) / (hi - lo) - 1.
+    if name == 'vol': return M.volt.astype(float) - 1.
+    if name.startswith('x:'):
+        x = M.x.get(name[2:]); return np.full(M.T, np.nan) if x is None else x
+    return np.full(M.T, np.nan)
+
+
+def _gen(M, p, side):
+    """V0.03: a generated rule: (primitive 1 against its threshold) and/or (primitive 2 against its), mirrored for the short side, held
+    for its hours. A series that is not here gives no entry (the account does nothing and is culled)."""
+    with np.errstate(invalid='ignore'):
+        a = _prim(M, p['p1'], int(p['n1'])) * side; b = _prim(M, p['p2'], int(p['n2'])) * side
+        A = np.nan_to_num(a > float(p['t1'])).astype(bool); B = np.nan_to_num(b > float(p['t2'])).astype(bool)
+        on = (A & B) if p['join'] == 'and' else (A | B)
+    return pd.Series(on.astype(float)).rolling(int(p['hold']), min_periods=1).max().values
 
 
 def _entry(M, e, n, th, side):
@@ -203,6 +233,11 @@ def _filter(M, f, side):
     if f == 'with_day': return M.state(24) == side
     if f == 'lowvol': return M.volt == 0
     if f == 'highvol': return M.volt == 2
+    if f in FILT_NEEDS:                                            # V0.03: a series an hour late, as a z-score; without it the filter lets nothing through
+        x = M.x.get(FILT_NEEDS[f])
+        if x is None: return np.zeros(M.T, dtype=bool)
+        with np.errstate(invalid='ignore'):
+            return np.nan_to_num(x < -1.) .astype(bool) if f == 'fear_zone' else np.nan_to_num(x > 1.).astype(bool) if f == 'greed_zone' else np.nan_to_num(x < 0.).astype(bool) if f == 'crowd_calm' else np.nan_to_num(x > 0.).astype(bool)
     return np.ones(M.T, dtype=bool)
 
 
@@ -237,6 +272,8 @@ def gid(g): return g['kind'] + ':' + ','.join(f'{k}={_fv(g["p"][k])}' for k in s
 
 def describe(g):
     p = g['p']
+    if g['kind'] == 'gen':
+        return f"כלל מחולל: {p['p1']}({p['n1']}) > {p['t1']:g} {'וגם' if p['join'] == 'and' else 'או'} {p['p2']}({p['n2']}) > {p['t2']:g}, החזקה {p['hold']} שעות" + (', גם שורט' if p.get('short') else '')
     if g['kind'] == 'compose':
         return (f"הרכבה: {ENTRY_HE[p['entry']]} ({p['n']} שעות, סף {p['th']:g}), {FILT_HE[p['filt']]}, " + (f"יציאה אחרי {p['hold']} שעות" if p['exit'] == 'time' else EXIT_HE[p['exit']]) + (', גם שורט' if p.get('short') else ''))
     return KIND_HE.get(g['kind'], g['kind']) + ' (' + ', '.join(f'{k}={_fv(v)}' for k, v in sorted(p.items())) + ')'
@@ -250,6 +287,8 @@ def random_genome(rng, kind=None, M=None, weights=None):
     p = {k: v[int(rng.integers(len(v)))] for k, v in GRID[kind].items()}
     if kind == 'compose' and M is not None:
         ok = [e for e in GRID['compose']['entry'] if ENTRY_NEEDS.get(e) is None or ENTRY_NEEDS[e] in M.have]; p['entry'] = ok[int(rng.integers(len(ok)))]
+        if FILT_NEEDS.get(p['filt']) and FILT_NEEDS[p['filt']] not in M.have:          # V0.03: a filter whose series is not here is drawn again
+            okf = [f for f in GRID['compose']['filt'] if FILT_NEEDS.get(f) is None or FILT_NEEDS[f] in M.have]; p['filt'] = okf[int(rng.integers(len(okf)))]
     if kind == 'crowd' and M is not None:
         ok = [s for s in GRID['crowd']['src'] if s in M.have]; p['src'] = ok[int(rng.integers(len(ok)))] if ok else p['src']
     return dict(kind=kind, p=p)

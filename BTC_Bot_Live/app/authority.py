@@ -100,7 +100,10 @@ class Authority:
     def daily(self, bots, day, ratio=None, equity=None, lessons=None, aib=None, route_ok=None, routes=None):
         """bots: {name: LiveBot}; ratio: the real account's time-weighted growth (LiveBot.perf_ratio); route_ok(route): True or why not."""
         A = self.A
-        if not A.get('on'): return []
+        if not A.get('on'):
+            if A.get('gates') and (routes or {}).get('gates'):              # V0.03: the authority is off: the enforcement it turned on goes off too
+                (routes or {})['gates'](False); A['gates'] = None; self.loop.save()
+            return []
         acts = []; vv = self.loop.st.get('verdicts') or {}; first = A.get('last_day') != day
         # 1. the freeze: a drawdown from the peak, or one day's loss
         if ratio is not None and first:
@@ -190,6 +193,17 @@ class Authority:
                 r = routes['experiment'](f[3:], bud)
                 if r.get('ok'): A['experiment'] = dict(f=f, since=day, budget=bud); acts.append(self._act('experiment', f"{f} מועמד בלולאה: ניסוי בכסף קטן, {bud:.2f}$ (תקרת הפסד 20%)")); break
                 acts.append(self._act('experiment_blocked', f"{f} מועמד, אבל הניסוי לא התחיל: {r.get('error')}", done=False, push=False)); break
+        # V0.03 (9.9.3.C5.12): the allocator's and the market state's enforcement in real money, while the loop calls the allocator a candidate
+        if routes.get('gates'):
+            if 'alloc' in cand and not A.get('gates') and not frozen:
+                r = routes['gates'](True)
+                if r.get('ok'): A['gates'] = dict(since=day, off=0); acts.append(self._act('gates_on', 'המקצה מועמד בלולאה: האכיפה של המקצה ושל מצב השוק נדלקה בכסף האמיתי (רק מקטינה או חוסמת כניסות)'))
+            elif A.get('gates'):
+                if 'alloc' in cand: A['gates']['off'] = 0; routes['gates'](True)
+                elif first:
+                    A['gates']['off'] = int(A['gates'].get('off') or 0) + 1
+                    if A['gates']['off'] >= 14: routes['gates'](False); A['gates'] = None; acts.append(self._act('gates_off', 'המקצה כבר לא מועמד 14 ימים: האכיפה כבתה'))
+                else: routes['gates'](True)                                 # after a restart the switches come back from the authority's state
         # the hourly harvest variants: the real harvest takes the variant's gate
         hv = next((f for f in ('hv_h_dir4e', 'hv_h_dir4') if f in cand), None)
         if hv and not frozen and A.get('hv_variant') != hv: A['hv_variant'] = hv; A['hv_off'] = 0; acts.append(self._act('hv_variant', f"{hv} מועמד בלולאה: קציר הטווח האמיתי קונה רק כשהשער של {hv} פתוח"))

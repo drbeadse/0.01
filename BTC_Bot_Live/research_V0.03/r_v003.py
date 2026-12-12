@@ -3,7 +3,7 @@ writes research_V0.03/out/. No network, no key, no account data. Usage: python r
 import os, sys, json, time
 import numpy as np, pandas as pd
 here = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(here); sys.path.insert(0, os.path.join(ROOT, 'app')); sys.path.insert(0, os.path.join(ROOT, 'frozen'))
-import histstore as HS, costs as CO, measure as ME, replay as RP, superaudit as SA
+import histstore as HS, costs as CO, measure as ME, replay as RP, superaudit as SA, gbm28 as GB, analog2 as AN2
 OUT = os.path.join(here, 'out')
 def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
 def put(name, v):
@@ -92,11 +92,19 @@ def study_c(S, m=None):
     log('grid', len(cells), 'cells', cnt); return g
 
 
-def main(home=None, which=('A', 'B', 'C')):
+def study_de(S, which):
+    d = GB.daily_from_store(S); out = {}
+    if 'D' in which: out['D'] = GB.run(d); put('D_gbm28.json', out['D']); log('gbm28', out['D'].get('verdict'), out['D'].get('hold'))
+    if 'E' in which: out['E'] = AN2.run(d); put('E_analog2.json', out['E']); log('analog2', out['E'].get('verdict'), out['E'].get('hold'))
+    return out
+
+
+def main(home=None, which=('A', 'B', 'C', 'D', 'E')):
     home = home or ROOT; S = HS.Store(HS.path_of(home), ro=True); T = {}; t0 = time.time(); m = None
     if 'B' in which or 'C' in which: m = minutes(S); log('minutes', len(m))
-    for k, fn in (('A', lambda: study_a(S)), ('B', lambda: study_b(S, m)), ('C', lambda: study_c(S, m))):
-        if k not in which: continue
+    for k, fn in (('A', lambda: study_a(S)), ('B', lambda: study_b(S, m)), ('C', lambda: study_c(S, m)), ('DE', lambda: study_de(S, which))):
+        if k == 'DE' and not ({'D', 'E'} & set(which)): continue
+        if k != 'DE' and k not in which: continue
         t = time.time()
         try: fn()
         except Exception as e:
@@ -106,5 +114,5 @@ def main(home=None, which=('A', 'B', 'C')):
 
 
 if __name__ == '__main__':
-    a = sys.argv[1:]; home = a[0] if a and os.path.isdir(a[0]) else None; which = [x for x in a if x in ('A', 'B', 'C')] or ['A', 'B', 'C']
+    a = sys.argv[1:]; home = a[0] if a and os.path.isdir(a[0]) else None; which = [x for x in a if x in ('A', 'B', 'C', 'D', 'E')] or ['A', 'B', 'C', 'D', 'E']
     main(home, which)

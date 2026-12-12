@@ -1,0 +1,135 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>בקרה · בוט ביטקוין</title>
+<style>
+:root{color-scheme:light dark;--c:#8884}
+body{font-family:Segoe UI,Arial,sans-serif;margin:0;padding:16px;background:Canvas;color:CanvasText;max-width:1400px}
+h1{font-size:20px;margin:0 0 4px}.m{font-size:13px;opacity:.75}h2{font-size:15px;margin:18px 0 8px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.c{border:1px solid var(--c);border-radius:8px;padding:12px}.k{font-size:22px;font-variant-numeric:tabular-nums}.l{font-size:12px;opacity:.75}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:5px 6px;border-bottom:1px solid var(--c);text-align:start;white-space:nowrap}
+th{position:sticky;top:0;background:Canvas}.w{overflow-x:auto}.wrap{white-space:normal;min-width:180px}
+.bad{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}.warn{color:#b26a00;font-weight:600}.up{color:#2e7d32}.dn{color:#c62828}
+button,select,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #8886;background:Canvas;color:CanvasText}button{cursor:pointer}
+button.p{background:#1e88e5;color:#fff;border-color:#1e88e5}button.r{background:#c62828;color:#fff;border-color:#c62828}
+.b{margin:10px 0;padding:10px;border-radius:8px;background:#c6282822;display:none}
+.topnav{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0 10px;margin:0 0 10px;border-bottom:1px solid #8884}.topnav .brand{font-weight:600;font-size:14px;margin-left:14px}.topnav a{padding:6px 12px;border-radius:6px;text-decoration:none;color:CanvasText;font-size:14px;border:1px solid transparent}.topnav a:hover{border-color:#8886}.topnav a.on{background:#1e88e5;color:#fff}.topnav .sp{flex:1}.topnav .note{font-size:12px;opacity:.7}
+.grp{border:1px solid #8884;border-radius:10px;margin:12px 0;padding:0 12px 6px}.grp>summary{cursor:pointer;font-size:16px;font-weight:600;padding:10px 0;list-style:none}.grp>summary::before{content:'▸ ';opacity:.6}.grp[open]>summary::before{content:'▾ '}.grp>summary .gd{font-size:12px;font-weight:400;opacity:.7;margin-right:8px}.jump{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.jump a{font-size:13px;padding:4px 10px;border:1px solid #8884;border-radius:14px;text-decoration:none;color:CanvasText}
+
+.lv{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}.lv.ok{background:#2e7d3222}.lv.info{background:#8882;color:CanvasText;font-weight:400}.lv.warn{background:#b26a0022}.lv.bad{background:#c6282822}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}.head .big{font-size:18px;font-weight:600}
+ul.v{margin:4px 0;padding-inline-start:18px}ul.v li{margin:3px 0;font-size:14px}.act{font-size:12px;opacity:.8}
+pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashed #8886;border-radius:8px;padding:10px;max-height:420px;overflow:auto}
+
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#8882}.pill.ok{background:#2e7d3222;color:#2e7d32}.pill.bad{background:#c6282822;color:#c62828}.pill.warn{background:#b26a0022;color:#b26a00}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}pre.j{white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px;max-height:380px;overflow:auto;border:1px dashed #8886;border-radius:8px;padding:8px}
+</style></head><body>
+<!--NAV--><link rel="stylesheet" href="/ui.css"><header class="appbar" id="appbar" role="banner" data-nogl="1"><a class="brand" href="/"><span class="logo">₿</span>בוט ביטקוין <span class="ver" id="ui-ver">V0.02</span></a><a class="top" href="/" data-p="/">סקירה</a><a class="top" href="/live" data-p="/live">חשבון אמיתי</a><a class="top" href="/ai" data-p="/ai">מוח AI</a><a class="top" href="/plan" data-p="/plan">תוכנית</a><a class="top" href="/future" data-p="/future">מפת עתיד</a><a class="top" href="/orders" data-p="/orders">פקודות</a><a class="top" href="/loop" data-p="/loop">מעגל</a><a class="top" href="/errors" data-p="/errors">טעויות</a><a class="top" href="/lessons" data-p="/lessons">לקחים</a><a class="top" href="/portfolio" data-p="/portfolio">מנהל תיק</a><a class="top" href="/factory" data-p="/factory">מפעל</a><a class="top" href="/ready" data-p="/ready">מוכנות</a><a class="top" href="/control" data-p="/control">בקרה</a><details class="grp"><summary>מסחר</summary><div class="menu"><a href="/portfolio" data-p="/portfolio">מנהל התיק<span>7 השאלות, השרוולים, הסיכון והתוכנית</span></a><a href="/live" data-p="/live">חשבון אמיתי<span>הליבה, קציר טווח, פקודות פתוחות ובטיחות</span></a><a href="/orders" data-p="/orders">היסטוריית פקודות<span>כל הפקודות של כל החשבונות, עם גרף וסינון</span></a><a href="/plan" data-p="/plan">תוכנית קדימה<span>רמות, פקודות ותרחישים לכל מחיר</span></a><a href="/scenarios" data-p="/scenarios">תרחישים<span>עלייה, ירידה ודשדוש לפני כל החלטה, ומסחר מדומה חי</span></a><a href="/future" data-p="/future">מפת העתיד<span>טווחי מחיר וחשבון ל-30 יום, והסיכוי לכל פקודה</span></a><a href="/missed" data-p="/missed">פספוסים<span>כל תנועה של 0.51% ומה הבוט עשה</span></a><a href="/opps" data-p="/opps">הזדמנויות<span>ספירת התנועות שמכסות עמלה</span></a></div></details><details class="grp"><summary>מחקר ולמידה</summary><div class="menu"><a href="/factory" data-p="/factory">מפעל היתרונות<span>רעיון, רישום מראש, מבחן, נייר, ניסוי</span></a><a href="/targets" data-p="/targets">יעדים ותוכנית מקוננת<span>E1-E3, T1-T3, ביטול, וטווח השעה</span></a><a href="/playbook" data-p="/playbook">מצבי שוק<span>שישה מצבים, מה כל משפחה עשתה בהם</span></a><a href="/risk" data-p="/risk">סיכון וביצוע<span>מבחני לחץ, תקציב ירידה, עמלה, עומק, F3</span></a><a href="/learning" data-p="/learning">לולאת הלמידה<span>תחקירים, דוח שבועי, שרשרת סיבה, סורק</span></a><a href="/analog" data-p="/analog">מצבים דומים<span>הקשר בלבד: 100 המצבים הדומים בעבר</span></a><a href="/lessons" data-p="/lessons">מעגל הטעויות<span>כל טעות והחמצה הופכות ללקח: צל, ראיות, קידום בלחיצה</span></a><a href="/gap" data-p="/gap">פער ביצוע<span>היכן אבדה כל הזדמנות, וכמה כל שער חסך והחמיץ</span></a><a href="/measure" data-p="/measure">אחוז נמדד<span>ברוטו, נטו אחרי עמלה, ובר-מימוש, ב-28 טווחים</span></a></div></details><details class="grp"><summary>חשבונות</summary><div class="menu"><a href="/" data-p="/">סקירה<span>המצב עכשיו בדף אחד</span></a><a href="/accounts" data-p="/accounts">חשבונות נייר<span>כל גרסה כחשבון נפרד</span></a><a href="/monitor" data-p="/monitor">ניטור<span>החשבון הראשי על נייר, רגע אחר רגע</span></a><a href="/perf" data-p="/perf">ביצועים<span>תשואה, ירידה מרבית ועלויות</span></a><a href="/scorecard" data-p="/scorecard">ציון<span>בריאות, אמינות וביצוע</span></a></div></details><details class="grp"><summary>ניתוח</summary><div class="menu"><a href="/audit" data-p="/audit">בדיקה ודירוג<span>ציון לכל חלק, תפיסה, תנודות קטנות</span></a><a href="/registry" data-p="/registry">מרשם המחקרים<span>כל מבחן, השער שלו והתוצאה</span></a><a href="/errors" data-p="/errors">מנוע הטעויות<span>איפה הבוט טעה, בכמה ולמה</span></a><a href="/timeframes" data-p="/timeframes">כל טווחי הזמן<span>משניות עד שנה, לפי נר ובלי נר</span></a><a href="/steps" data-p="/steps">מדרגות<span>מגמות קטנות ומדרגות בכל הטווחים</span></a><a href="/engine9" data-p="/engine9">מנוע ניבוי ותכנון<span>מסלול, כיוון, פקודות ולקחים</span></a><a href="/loop" data-p="/loop">מעגל סגור<span>כל שיטה נמדדת ונשפטת</span></a><a href="/ai" data-p="/ai">מוח AI ואנליסט<span>מחליט, מבקר ולומד</span></a><a href="/history" data-p="/history">היסטוריה<span>כל החשבונות על ההיסטוריה מ-2012</span></a><a href="/timemachine" data-p="/timemachine">מכונת זמן<span>כל רגע בעבר, השוואה ו"מה אם"</span></a><a href="/forecasts" data-p="/forecasts">תחזיות<span>טווחים וסיכויים</span></a><a href="/swings" data-p="/swings">תנודות<span>מודל התנודות הקצרות</span></a><a href="/lab" data-p="/lab">מעבדה<span>כללים שנבדקים על כל הדקות</span></a><a href="/hist28" data-p="/hist28">היסטוריה מלאה<span>כל נרות הדקה ו-28 טווחי הזמן, בלי איבוד דיוק</span></a><a href="/candlex" data-p="/candlex">מבנה נר<span>שיא או שפל קודם, ופירוק אב, בן ונכד</span></a></div></details><details class="grp"><summary>מערכת</summary><div class="menu"><a href="/machine" data-p="/machine">מחשב ומשאבים<span>זיכרון, עבודות ותהליכים</span></a><a href="/safety" data-p="/safety">בטיחות וסיכון<span>רשות הסיכון, תקרות, מצב השוק, הפתעות</span></a><a href="/data" data-p="/data">נתונים<span>מקורות, הקלטה ובדיקות</span></a><a href="/requirements" data-p="/requirements">דרישות<span>כל בקשה והמצב החי שלה</span></a><a href="/ready" data-p="/ready">מוכנות<span>מה מוכן, מה מחכה ומה לעשות</span></a><a href="/control" data-p="/control">בקרה<span>כל ההרשאות והפעולות במקום אחד, בלי הקלדה</span></a><a href="/tools" data-p="/tools">גיבוי וייצוא<span>גיבוי, ייצוא אליי, טלגרם</span></a><a href="/unified" data-p="/unified">תמונת מערכת<span>ייצוא מאוחד עם בדיקת שלמות</span></a><a href="/help" data-p="/help">הסברים<span>מילון מונחים</span></a></div></details><span class="sp"></span><span class="chip" id="ui-px" title="מחיר">BTC —</span><span class="chip" id="ui-mode" title="החשבון האמיתי">—</span><button class="iconbtn" id="ui-theme" title="ערכת צבעים" aria-label="ערכת צבעים"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header><script src="/ui.js" defer></script><script src="/charts.js" defer></script><script src="/help.js" defer></script><script src="/consent.js" defer></script><!--/NAV-->
+<h1>בקרה: כל ההרשאות והפעולות במקום אחד</h1>
+<div class="m">אין יותר הקלדת משפטים. פעולה רגילה: לחיצה וחלון אישור. פעולה קריטית (מכירת הכול, כסף אמיתי, מרג'ין, מפתחות, המשך אחרי עצירה): חלון שמראה בדיוק מה יקרה, בכסף ובכמויות, והכפתור "אשר" נפתח אחרי 3 שניות. כל אישור תקף לפעם אחת ולפעולה אחת. כיבוי הוא תמיד לחיצה אחת.</div>
+<div class="b" id="err"></div>
+<div class="row"><button class="r" id="alloff">כבה את כל הכסף האמיתי (כל החשבונות והמרג'ין)</button><span class="m" id="msg"></span></div>
+<div class="g" id="cards"></div>
+<section id="authcard"></section>
+<div id="groups"></div>
+<h2>המשכיות בין גרסאות</h2>
+<div class="c"><div id="cont" class="m"></div><div class="row" id="contbtn"></div>
+<div class="row"><b>ייבוא היסטוריה מקובץ גיבוי או ייצוא:</b> <input type="file" id="linf" accept=".zip"><button id="linb">הוסף את ההיסטוריה שבקובץ</button><span class="m" id="linm"></span></div>
+<div class="m">האיחוד רק מוסיף: ימים, שורות ורשומות שאין כאן. שום דבר קיים לא משתנה, והבוט מופעל מחדש אחרי הייבוא.</div></div>
+<h2>50 האישורים האחרונים</h2>
+<div class="c w"><table><thead><tr><th>מתי</th><th>פעולה</th><th>איך</th></tr></thead><tbody id="log"></tbody></table></div>
+<script>
+const $=id=>document.getElementById(id);
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+let TK=null,ACCT='main',M=null;async function token(){TK=(document.querySelector('meta[name=bot-token]')||{}).content||null}
+async function p2(u,b){if(!TK)await token();const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':TK},body:JSON.stringify(b||{})});if(r.status==403){await token();return {ok:false,error:'נחסם, רענן את הדף'}}return await r.json()}
+const lp=(a,b)=>p2('/api/live/'+a+'?acct='+ACCT,Object.assign({acct:ACCT},b||{}));
+const mp=(a,b)=>p2('/api/margin/'+a+'?acct='+(M||''),Object.assign({acct:M},b||{}));
+const HOW={phrase:'משפט',click:'לחיצה',ticket:'חלון אישור'};
+/* what each action does when turned on, off, or run; a link where the choice needs that page (which rule, which idea, which order) */
+const A={
+ live_on:{on:c=>lp('mode',{mode:'live',confirm:c}),off:()=>lp('mode',{mode:'off'})},
+ harvest_real:{on:c=>p2('/api/live/harvest?acct='+ACCT,{acct:ACCT,mode:'real',confirm:c}),off:()=>p2('/api/live/harvest?acct='+ACCT,{acct:ACCT,mode:'shadow'}),offtxt:'העבר לצל'},
+ swing:{on:c=>lp('swing',{on:true,confirm:c}),off:()=>lp('swing',{on:false})},
+ lab_rule:{off:()=>lp('risk',{lab_rules:[]}),link:'/live',offtxt:'הסר את כל הכללים'},
+ experiment:{link:'/factory'},
+ envelope:{off:()=>p2('/api/loop/envelope',{on:false}),link:'/loop'},
+ route_accept:{link:'/loop'},
+ autonomy:{on:c=>p2('/api/loop/autonomy',{level:2,confirm:c}),off:()=>p2('/api/loop/autonomy',{level:0})},
+ ai_authority:{on:c=>p2('/api/aibrain/authority',{on:true,confirm:c}),off:()=>p2('/api/aibrain/authority',{on:false})},
+ margin_live:{on:c=>mp('stage',{stage:'live',confirm:c}),off:()=>mp('stage',{stage:'read'})},
+ margin_pre:{on:c=>mp('pre_approve',{confirm:c}),off:()=>mp('pre_approve',{confirm:''})},
+ margin_discover:{run:c=>mp('discover',{confirm:c}),runtxt:'גלה'},
+ margin_test:{run:c=>mp('test_position',{confirm:c}),runtxt:'פתח וסגור'},
+ resume:{run:c=>lp('resume',{confirm:c}),runtxt:'המשך'},
+ twin:{run:c=>lp('resume',{kind:'twin',confirm:c}),runtxt:'המשך'},
+ risk_reset:{run:c=>p2('/api/safety/risk_reset',{group:'live',confirm:c}),runtxt:'אפס'},
+ cancel_foreign:{link:'/live'},
+ continue:{run:c=>p2('/api/tools/continue',{confirm:c}),runtxt:'המשך מהתיקייה הקודמת'},
+ move_back:{run:c=>p2('/api/tools/move_back',{confirm:c}),runtxt:'החזר'},
+ migrate:{link:'/live'},
+ backup_keys:{link:'/tools'},
+ account_remove:{link:'/live'},
+ liquidate:{run:c=>lp('liquidate',{confirm:c}),runtxt:'מכור הכול עכשיו',red:true},
+ harvest_sell_all:{run:c=>p2('/api/live/harvest_sell_all?acct='+ACCT,{acct:ACCT,confirm:c}),runtxt:'מכור את המנות',red:true},
+};
+function stateText(k,s){
+ if(!s)return '—';if(s.error)return 'לא נקרא ('+s.error+')';
+ if(k=='live_on')return s.on?'דלוק':'כבוי ('+(s.state||'off')+')';
+ if(k=='harvest_real')return (s.on?'בכסף אמיתי':(s.state||'כבוי'))+(s.budget!=null?' · תקציב '+s.budget+'$':'');
+ if(k=='lab_rule')return s.on?('פעילים: '+(s.rules||[]).join(', ')):'אין';
+ if(k=='experiment')return s.on?('פעיל: '+s.id):'אין';
+ if(k=='route_accept')return s.waiting?s.waiting+' ממתינות':'אין הצעות';
+ if(k=='autonomy')return 'רמה '+(s.level||0);
+ if(k.startsWith('margin_')&&s.exists===false)return "אין חשבון מרג'ין";
+ if(k=='margin_live')return s.on?'כסף אמיתי':(s.state||'—');
+ if(k=='margin_discover')return s.done?'נבדק':'לא נבדק';
+ if(k=='resume'||k=='twin')return (s.active||[]).length?('עצירה פעילה: '+s.active.map(x=>x.reason).join('; ')):'אין עצירה';
+ if(k=='continue')return (s.candidates||[]).length?('אפשר להמשיך מ: '+s.candidates.map(x=>x.version+' ('+x.name+')').join(', ')):'אין תיקייה קודמת עם מצב';
+ if(k=='move_back')return s.possible?'אפשר להחזיר':'התיקייה הזו לא המשיכה תיקייה קודמת';
+ if(k=='account_remove')return 'חשבונות: '+(s.accounts||[]).join(', ');
+ if(k=='harvest_sell_all')return (s.lots||0)+' מנות פתוחות';
+ if(k=='liquidate')return s.on?'המסחר האמיתי דלוק':'המסחר האמיתי כבוי';
+ if('on' in s)return s.on?'דלוק':'כבוי';
+ return '';
+}
+async function act(k,mode,he){
+ const a=A[k];$('msg').textContent='';let c=null,r=null;
+ if(mode=='off'){r=await a.off()}
+ else{c=await approve(k);if(!c)return;r=await (mode=='on'?a.on(c):a.run(c))}
+ $('msg').textContent=r&&r.ok!==false?(he+': בוצע'):(he+': לא בוצע'+(r&&r.error?' · '+r.error:''));$('msg').className='m '+(r&&r.ok!==false?'ok':'bad');setTimeout(load,800)
+}
+function draw(J){
+ const K=J.consent.kinds,S=J.state||{},G=$('groups');G.replaceChildren();ACCT=J.acct||'main';
+ J.consent.groups.forEach(g=>{
+  const ks=Object.keys(K).filter(k=>K[k].group==g.key);if(!ks.length)return;
+  G.appendChild(el('h2',null,g.he));const w=el('div','c w'),t=el('table'),hd=el('thead'),hr=el('tr');['פעולה','מצב עכשיו','','מה זה עושה'].forEach(x=>hr.appendChild(el('th',null,x)));hd.appendChild(hr);t.appendChild(hd);const tb=el('tbody');
+  ks.forEach(k=>{const a=A[k]||{},s=S[k]||{},tr=el('tr'),n=el('td');n.appendChild(el('b',null,K[k].he));if(K[k].critical)n.appendChild(el('span','pill bad',' קריטית'));tr.appendChild(n);
+   tr.appendChild(el('td','wrap',stateText(k,s)));const td=el('td');
+   const on=('on' in s)?s.on:null;
+   if(a.on&&!on){const b=el('button','p','הפעל');b.onclick=()=>act(k,'on',K[k].he);td.appendChild(b)}
+   if(a.off&&on!==false){const b=el('button',null,a.offtxt||'כבה');b.onclick=()=>act(k,'off',K[k].he);td.appendChild(b)}
+   if(a.run){const b=el('button',a.red?'r':null,a.runtxt||'בצע');b.onclick=()=>act(k,'run',K[k].he);td.appendChild(b)}
+   if(a.link){const l=el('a',null,'לדף');l.href=a.link;l.style.marginInlineStart='8px';td.appendChild(l)}
+   tr.appendChild(td);tr.appendChild(el('td','wrap m',K[k].what));tb.appendChild(tr)});
+  t.appendChild(tb);w.appendChild(t);G.appendChild(w)});
+ const L=$('log');L.replaceChildren();(J.log||[]).forEach(x=>{const tr=el('tr');[x.t,x.he||x.kind,HOW[x.how]||x.how].forEach(v=>tr.appendChild(el('td',null,v)));L.appendChild(tr)});
+ if(!(J.log||[]).length){const tr=el('tr'),td=el('td','m','אין עדיין אישורים');td.colSpan=3;tr.appendChild(td);L.appendChild(tr)}
+ const C=$('cards');C.replaceChildren();[['הכסף האמיתי',(S.live_on||{}).on?'דלוק':'כבוי'],['קציר טווח',stateText('harvest_real',S.harvest_real)],['סמכות במעטפת',J.authority&&J.authority.on?(J.authority.frozen?'קפואה':'פעילה'):'כבויה'],['מצב הלקחים',J.lessons_mode||'—'],['אישורים אחרונים',(J.log||[]).length]].forEach(([l,v])=>{const d=el('div','c');d.appendChild(el('div','l',l));d.appendChild(el('div','k',String(v)));C.appendChild(d)});
+}
+async function cont(){
+ try{const j=await (await fetch('/api/lineage',{cache:'no-store'})).json();const c=j.continued,m=j.merged||[];
+  const t=[];if(c&&c.ok)t.push('התיקייה הזו ממשיכה את '+c.src+' (גרסה '+c.version+') מ-'+c.at+'. הועברו: '+(c.moved||[]).join(', ')+'. הכסף האמיתי נשאר כפי שהיה.');
+  else if(c&&c.pending)t.push('יש תיקייה קודמת להמשיך ממנה, אבל הבוט שם עדיין רץ: סגור את החלון שלו ולחץ "המשך מהתיקייה הקודמת".');
+  else t.push(j.auto?'גרסה חדשה בתיקייה חדשה ממשיכה לבד את התיקייה הקודמת (עוצרת את הבוט הישן ומעבירה את המצב).':'ההמשכיות האוטומטית פועלת ב-Windows.');
+  if(m.length)t.push('היסטוריה שאוחדה: '+m.map(x=>x.name+' ('+(x.version||'?')+', '+x.total+' רשומות)').join('; ')+'.');
+  const d=j.loop_days||{};if(d.v7!=null)t.push('ימים בלולאה עכשיו: '+d.v7+'.');
+  if((j.waiting||[]).length)t.push('ממתינים לאיחוד בהפעלה הבאה: '+j.waiting.map(x=>x.name).join(', ')+'.');
+  $('cont').textContent=t.join(' ')}catch(e){$('cont').textContent='לא נקרא'}
+}
+$('alloff').onclick=async()=>{if(!confirm('לכבות את כל הכסף האמיתי? המסחר נעצר בכל החשבונות ובמרג׳ין. שום דבר לא נמכר.'))return;const r=await lp('halt_all',{});$('msg').textContent=r&&r.ok!==false?'כל הכסף האמיתי נעצר':'לא בוצע: '+((r||{}).error||'');load()};
+$('linb').onclick=async()=>{const f=$('linf').files[0];if(!f){$('linm').textContent='בחר קובץ גיבוי או ייצוא (zip)';return}if(!confirm('להוסיף את ההיסטוריה שבקובץ '+f.name+'? הבוט יופעל מחדש. שום דבר קיים לא ישתנה.'))return;if(!TK)await token();$('linm').textContent='שולח…';
+ const r=await fetch('/api/lineage/import',{method:'POST',headers:{'Content-Type':'application/zip','X-Bot-Token':TK},body:f});const j=await r.json().catch(()=>({ok:false,error:'הבוט לא ענה'}));$('linm').textContent=j.ok?('התקבל ('+j.files+' קבצים). הבוט מופעל מחדש ומאחד.'):(j.error||'לא התקבל')};
+async function load(){try{const r=await fetch('/api/control',{cache:'no-store'});const J=await r.json();if(!J.ok){$('err').style.display='block';$('err').textContent=J.error||'לא נקרא';return}$('err').style.display='none';M=J.margin||null;draw(J);cont()}catch(e){$('err').style.display='block';$('err').textContent='אין קשר למנוע'}}
+load();setInterval(load,15000);
+</script>
+<script src="/auth.js" defer></script>
+</body></html>

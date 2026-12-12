@@ -15,6 +15,19 @@ A model that has read about bitcoin's past cannot be tested fairly on that past,
 import json, os, re, time, threading, math, ipaddress
 import urllib.request, urllib.parse
 
+
+def _consent(kind, given):
+    """V0.03: approvals without typing (consent.py): a click, or a one-time ticket for a critical action; the old phrase still works"""
+    try:
+        import consent as CNSN; return CNSN.ok(kind, given)
+    except Exception: return False
+
+
+def _consent_err(kind):
+    try:
+        import consent as CNSN; return CNSN.err(kind)
+    except Exception: return 'צריך אישור'
+
 CONFIRM_AI = 'אני מאשר מוח AI בכסף אמיתי'
 API = 'https://api.anthropic.com/v1/messages'
 AUTH_SAFE = dict(claude_only=True, stale=True, grace_h=6, max_age_h=72, paper_conds=True, max_step=.25,      # 9.9.2: see real_target
@@ -450,7 +463,7 @@ class AIBrain:
                 self.st['authority'] = dict(on=False, at=None); self.save(); return dict(ok=True, authority=self.st['authority'])
             if loop_verdict != 'מועמד לקידום':
                 return dict(ok=False, error='המעגל הסגור עוד לא קבע שהמוח מועמד לקידום (לפחות 56 ימים בצל, לא גרוע מהליבה, ירידה לא גרועה ביותר מ-2 נקודות). עד אז הוא בצל.')
-            if (confirm or '').strip() != CONFIRM_AI: return dict(ok=False, error=f'הקלד בדיוק: {CONFIRM_AI}', need_confirm=CONFIRM_AI)
+            if not _consent('ai_authority', confirm): return dict(ok=False, error=_consent_err('ai_authority'), need_confirm=CONFIRM_AI)
             self.st['authority'] = dict(on=True, at=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))); self.save(); return dict(ok=True, authority=self.st['authority'])
 
     def _rt_note(self, now, v):

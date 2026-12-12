@@ -30,7 +30,7 @@ STARVE_H = 3.
 # full_size off = the 8.2 policy (smaller sizes instead of waiting), kept for the tests and as a switch.
 PRIO = {'reconcile': 0, 'verify': 1, 'snap': 1, 'brain': 2, 'expect': 2, 'learner': 3, 'path9_train': 3, 'loop': 3, 'swing': 4, 'opps': 4,
         'missed': 5, 'hist_all': 5, 'lab_job': 6, 'lab': 6, 'lab_step': 6, 'allhz_build': 6, 'ruletest': 7, 'obmodel': 7, 'eth': 8,
-        'hist28': 4, 'hist28_build': 4, 'lessons28': 5, 'gap28': 6, 'measure28': 6, 'learn28': 7, 'unified28': 8, 'hist28_verify': 8, 'research28': 8}      # 9.9.24
+        'hist28': 4, 'hist28_build': 4, 'lessons28': 5, 'gap28': 6, 'measure28': 6, 'learn28': 7, 'models28': 7, 'unified28': 8, 'hist28_verify': 8, 'research28': 8}      # 9.9.24
 WAIT_RECHECK_S = 120.
 MONEY_WAIT_MAX_S = 600.
 
@@ -99,11 +99,11 @@ class Heavy:
     NAMES = {'learner': 'השכבה הלומדת', 'reconcile': 'התאמת החשבון היומית', 'lab': 'מעבדת הכללים', 'lab_step': 'צעד המעבדה', 'swing': 'מודל התנודות',
              'opps': 'ספירת ההזדמנויות', 'expect': 'הציפייה היומית', 'brain': 'המוח היומי', 'eth': 'נתוני ETH', 'lab_job': 'המעבדה היומית',
              'verify': 'בדיקת הנתונים', 'missed': 'דוח הפספוסים', 'snap': 'תמונות המצב', 'hist_all': 'היסטוריה של כל החשבונות', 'loop': 'המעגל הסגור', 'brain_shadow': 'המוח הרציף (צל)', 'ruletest': 'בדיקת כלל חדש', 'path9_train': 'אימון מנוע הניבוי', 'obmodel': 'ניתוח ספר הפקודות המוקלט', 'allhz_build': 'כל הטווחים (בנייה יומית)',
-             'hist28': 'המאגר המלא: דקות חדשות ו-28 הטווחים', 'hist28_build': 'המאגר המלא: בנייה ראשונה', 'hist28_verify': 'המאגר המלא: בדיקה שבועית', 'measure28': 'ברוטו, נטו ובר-מימוש (28 טווחים)', 'learn28': 'הלומד על 28 הטווחים',
+             'models28': 'שני מודלי הניבוי החדשים (עצים ומצבים דומים 2)', 'hist28': 'המאגר המלא: דקות חדשות ו-28 הטווחים', 'hist28_build': 'המאגר המלא: בנייה ראשונה', 'hist28_verify': 'המאגר המלא: בדיקה שבועית', 'measure28': 'ברוטו, נטו ובר-מימוש (28 טווחים)', 'learn28': 'הלומד על 28 הטווחים',
              'gap28': 'פער הזדמנות מול ביצוע', 'lessons28': 'מעגל הטעויות', 'research28': 'מבנה הנרות (שבועי)', 'unified28': 'תמונת מערכת מאוחדת'}
     EST_MB = {'learner': 1200., 'reconcile': 600., 'lab': 500., 'lab_job': 500., 'swing': 400., 'opps': 400., 'expect': 300., 'brain': 400., 'eth': 150.,
               'lab_step': 150., 'verify': 150., 'missed': 200., 'snap': 50., 'hist_all': 500., 'loop': 150., 'brain_shadow': 250., 'ruletest': 150., 'path9_train': 400., 'obmodel': 300., 'allhz_build': 700.,
-              'hist28': 250., 'hist28_build': 600., 'hist28_verify': 500., 'measure28': 900., 'learn28': 500., 'gap28': 300., 'lessons28': 100., 'research28': 800., 'unified28': 200.}
+              'hist28': 250., 'hist28_build': 600., 'hist28_verify': 500., 'measure28': 900., 'learn28': 500., 'models28': 300., 'gap28': 300., 'lessons28': 100., 'research28': 800., 'unified28': 200.}
 
     def __init__(self, home, log=None, mem_fn=memory, full_size=False, busy_fn=None, aging=True):
         self.home = home; self.log = log or (lambda *a: None); self.mem_fn = mem_fn

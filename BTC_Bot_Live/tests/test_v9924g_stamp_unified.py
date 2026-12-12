@@ -103,7 +103,7 @@ check('4e. ok is computed from the list of what is missing, in one place', src_u
 
 # ---------------------------------------------------------------- the real package
 eng = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read(); pages = U.pages_of(eng); NEW = ['hist28', 'candlex', 'measure', 'gap', 'lessons', 'unified']
-check('5a. the engine serves 44 pages, the six new ones last, and every one has its file', len(pages) == 44 and pages[-6:] == NEW and all(os.path.exists(os.path.join(APP, p + '.html')) for p in pages), (len(pages), pages[-8:]))
+check('5a. the engine serves 44 pages, the six new ones last, and every one has its file (V0.03: + the control page, last)', ((len(pages) == 44 and pages[-6:] == NEW) or (len(pages) == 45 and pages[-7:-1] == NEW and pages[-1] == 'control')) and all(os.path.exists(os.path.join(APP, p + '.html')) for p in pages), (len(pages), pages[-8:]))
 files = sorted(f[:-5] for f in os.listdir(APP) if f.endswith('.html'))
 check('5b. no page file the engine does not serve', sorted(pages + ['index']) == files, set(files) ^ set(pages + ['index']))
 navs = {}

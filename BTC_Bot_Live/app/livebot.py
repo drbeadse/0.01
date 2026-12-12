@@ -19,6 +19,19 @@ import cexapi as CX
 import harvest as HV
 import execution as EXE
 
+
+def _consent(kind, given):
+    """V0.03: approvals without typing (consent.py): a click, or a one-time ticket for a critical action; the old phrase still works"""
+    try:
+        import consent as CNSN; return CNSN.ok(kind, given)
+    except Exception: return False
+
+
+def _consent_err(kind):
+    try:
+        import consent as CNSN; return CNSN.err(kind)
+    except Exception: return 'צריך אישור'
+
 PAIR = 'BTC-USD'
 CONFIRM = 'אני מאשר מסחר בכסף אמיתי'
 DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minutes=15, chase_max_hours=4, max_orders_per_day=30,
@@ -63,6 +76,7 @@ DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minut
                        unique_cid=True,           # a new order or chase id is drawn again while it equals one already held (9.9.2: two orders in one millisecond could share an id 1 time in 90)
                        # 9.9.3 batch C5 (audit v2 stages 5.1/5.2, adaptive C): the engine's new plan fields, read defensively
                        risk_gate=True,            # plan['risk'] (the Risk Authority): an entry block and a smaller size for new buys; never more, never a sale
+                       net_orders=True,           # V0.03: two sleeves crossing the book in opposite directions in one cycle: the later one is held
                        alloc_gate=True,           # plan['alloc'] sleeve caps, applied only when the engine marks them enforced (allocator.enforce, default off)
                        state_exec=True,           # plan['state'] execution settings, applied only when the engine marks them enforced (state.enforce, default off)
                        # 9.9.3 batch C7 (review of 9.9.3): fixes of the 9.9.3 safety layer itself, on by default; each one off = 9.9.3 before C7
@@ -654,7 +668,7 @@ class LiveBot:
             if mode == 'live':
                 k = self.keys()
                 if not (k.get('key') and k.get('secret') and self.account()): return dict(ok=False, error='חסרים מפתח, סוד או מזהה תת-חשבון')
-                if (confirm or '').strip() != CONFIRM: return dict(ok=False, error=f'כדי להפעיל כסף אמיתי הקלד בדיוק: {CONFIRM}')
+                if not _consent('live_on', confirm): return dict(ok=False, error=_consent_err('live_on'), need_confirm=CONFIRM)
                 try: RealVenue(self.api_factory(k['key'], k['secret']), self.account(), self.st.get('limits')).balances()
                 except Exception as e: return dict(ok=False, error=f'לא ניתן לקרוא את היתרה בתת-החשבון: {e}')
             self._cancel_all_bot('החלפת מצב')
@@ -902,14 +916,14 @@ class LiveBot:
             had = bool(self.st['halts'])
             if self.safe('resume_needs_kind', True):
                 # 9.9.2: a balance or unknown-order halt means the books and the exchange disagree; it is lifted only with its phrase
-                ok_hard = (confirm or '').strip() == RESUME_CONFIRM; ok_twin = (confirm or '').strip() == TWIN_CONFIRM
+                ok_hard = _consent('resume', confirm); ok_twin = _consent('twin', confirm)
                 if not self.safe('halt_phrases', self.halt_mode() == 'stop'): ok_hard = ok_twin = True      # 9.9.15: every halt is lifted by the button alone (the phrases only in stop mode)
                 lift = lambda h: (kind is None or h['kind'] == kind) and (h['kind'] not in HALT_HARD or (ok_twin if h['kind'] == 'twin' else ok_hard))
                 kept = [h for h in self.st['halts'] if not lift(h)]
                 if had and len(kept) == len(self.st['halts']) and any(h['kind'] in HALT_HARD for h in kept):
                     if any(h['kind'] == 'twin' for h in kept):
-                        return dict(ok=False, error=f'העצירה היא בגלל עותק נוסף של הבוט על אותו חשבון. סגור את העותק השני ואז הקלד בדיוק: {TWIN_CONFIRM}', need_confirm=TWIN_CONFIRM)
-                    return dict(ok=False, error=f'העצירה היא בגלל אי-התאמה ליתרה או פקודה לא מוכרת. בדוק את היתרה בבורסה ואז הקלד בדיוק: {RESUME_CONFIRM}', need_confirm=RESUME_CONFIRM)
+                        return dict(ok=False, error=f'העצירה היא בגלל עותק נוסף של הבוט על אותו חשבון. סגור את העותק השני ואז אשר בלחיצה ({TWIN_CONFIRM})', need_confirm=TWIN_CONFIRM)
+                    return dict(ok=False, error=f'העצירה היא בגלל אי-התאמה ליתרה או פקודה לא מוכרת. בדוק את היתרה בבורסה ואז אשר בלחיצה ({RESUME_CONFIRM})', need_confirm=RESUME_CONFIRM)
                 if any(h['kind'] == 'twin' for h in self.st['halts']) and not any(h['kind'] == 'twin' for h in kept): self._twin_lifted()
                 self.st['halts'] = kept
             else:
@@ -1225,7 +1239,7 @@ class LiveBot:
 
     def liquidate(self, confirm):
         with self.lock:
-            if (confirm or '').strip() != 'מכור הכול': return dict(ok=False, error='הקלד: מכור הכול')
+            if not _consent('liquidate', confirm): return dict(ok=False, error=_consent_err('liquidate'))
             self.halt('manual', 'מכירת חירום לבקשתך', cancel=True)
             try:
                 b = self.venue.balances(); q = self.venue.quote(); lim = self.venue.limits(); qty = lim.qty(b['BTC']['total'] - b['BTC']['hold'])
@@ -1409,7 +1423,7 @@ class LiveBot:
         days of paper). Only in an account other than the main one, only after the phrase, only inside the budget; the loss cap ends it."""
         with self.lock:
             if self.name == 'main': return dict(ok=False, error='ניסוי רק בחשבון נפרד (תת-חשבון עם מפתחות משלו), לא בחשבון הראשי')
-            if (confirm or '').strip() != EXP_CONFIRM: return dict(ok=False, error=f'צריך להקליד: {EXP_CONFIRM}')
+            if not _consent('experiment', confirm): return dict(ok=False, error=_consent_err('experiment'))
             if eligible is not None and idea_id not in eligible: return dict(ok=False, error='הרעיון לא במצב "מועמד לניסוי"')
             try: b = float(budget_usd); lc = float(loss_cap_pct)
             except Exception: return dict(ok=False, error='תקציב או תקרה לא תקינים')
@@ -1440,7 +1454,7 @@ class LiveBot:
         """9.9.2: the swing sleeve in real money (and shadow) needs its own phrase; off at once, without a phrase. An open swing lot is
         still managed (target, stop, time exit) when it is turned off; only new entries stop."""
         with self.lock:
-            if on and (confirm or '').strip() != SWING_CONFIRM: return dict(ok=False, error=f'התנודה הקצרה לא נבדקה במרשם המחקרים ונבדקה בעמלה נמוכה מזו של החשבון. כדי להפעיל הקלד בדיוק: {SWING_CONFIRM}', need_confirm=SWING_CONFIRM)
+            if on and not _consent('swing', confirm): return dict(ok=False, error=f'התנודה הקצרה לא נבדקה במרשם המחקרים ונבדקה בעמלה נמוכה מזו של החשבון. ' + _consent_err('swing'), need_confirm=SWING_CONFIRM)
             self.st['swing_ok'] = dict(on=bool(on), t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())))
             self._event('swing', 'תנודה קצרה: ' + ('הופעלה עם המשפט' if on else 'כבויה לכניסות חדשות'), push=True); self.save(); self._publish(self.last_quote)
             return dict(ok=True, swing_ok=self.st['swing_ok'])
@@ -1645,6 +1659,20 @@ class LiveBot:
                 and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') == 'accepted_unproven':
             extra = {'postOnly': True}
         cy_ = (self.st['chases'].get(chase or '') or {}).get('cycle') or self._cycle()
+        # V0.03 (safety.net_orders; 9.9.17 "one planner that decides"): two sleeves that cross the book in opposite directions in the same
+        # decision cycle would pay the taker fee twice and leave the exposure where it was. The later one is held for this cycle, with its
+        # gate code; the books of each sleeve are untouched (it sends again in the next cycle if it still wants to). Exits that must go out
+        # (liquidation, a forced order, a manual one) are never held.
+        if not rec.get('rest') and not force and sleeve not in ('liq', 'test', 'manual') and self.safe('net_orders', True):
+            X = getattr(self, '_cross', None)
+            if not X or X.get('cy') != cy_: X = self._cross = dict(cy=cy_, L=[])
+            opp = next((x for x in X['L'] if x[0] != sleeve and x[1] != side), None)
+            if opp:
+                self.st['net_held'] = int(self.st.get('net_held') or 0) + 1
+                self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה הוחזקה במחזור הזה, כי {SLEEVE_HE.get(opp[0], opp[0])} שלח בו פקודה הפוכה שחוצה את המחיר '
+                                    f'(שתי עמלות taker בלי שינוי בחשיפה). תישלח במחזור הבא אם עדיין צריך.', code='net_conflict', ctx=dict(sleeve=sleeve, side=side, want_usd=round(float(qty) * float(price or (self.last_quote or {}).get('mid') or 0), 2), parts=[opp[0]]))
+                return None
+            X['L'].append((sleeve, side, qty))
         if cy_: rec['cycle'] = cy_                                        # 9.9.3: the engine's decision cycle that this order serves
         arr_ = (self.st['chases'].get(chase or '') or {}).get('mid0')
         if arr_: rec['arr'] = arr_                                        # 9.9.3: the mid when the chase began (implementation shortfall)
@@ -2290,7 +2318,7 @@ class LiveBot:
                 if mode == 'real':
                     if self.st.get('mode') != 'live': return dict(ok=False, error='החשבון לא במצב "כסף אמיתי". הפעל קודם את החשבון עצמו.')
                     if not h.get('confirmed'):
-                        if (confirm or '').strip() != HV_CONFIRM: return dict(ok=False, error=f'כדי להפעיל בכסף אמיתי צריך להקליד: {HV_CONFIRM}', need_confirm=HV_CONFIRM)
+                        if not _consent('harvest_real', confirm): return dict(ok=False, error=_consent_err('harvest_real'), need_confirm=HV_CONFIRM)
                         h['confirmed'] = True
                     if not h.get('budget'): return dict(ok=False, error='קבע יתרה למסלול (בדולרים) לפני ההפעלה')
                     lim = self.venue.limits() if self.venue else None; mn = lim.min_usd(px) if (lim and px) else 12.5
@@ -2338,7 +2366,7 @@ class LiveBot:
     def hv_sell_all(self, confirm):
         """Sells every open real lot now (a marketable limit), on the user's request."""
         with self.lock:
-            if (confirm or '').strip() != 'מכור': return dict(ok=False, error='כדי למכור את כל המנות הקלד: מכור')
+            if not _consent('harvest_sell_all', confirm): return dict(ok=False, error=_consent_err('harvest_sell_all'))
             h = self._hv(); R = h.get('real') or {}; n = 0
             for lot in R.get('lots') or []:
                 rec = self.st['orders'].get(lot.get('sell_cid') or '')
@@ -3351,8 +3379,8 @@ class LiveBot:
         with self.lock:
             if k.get('lab_rules') is not None and self.safe('lab_needs_confirm', True):
                 new_ = [str(x) for x in k['lab_rules'] if str(x) not in set(self.cfg.get('lab_rules') or [])]
-                if new_ and (confirm or '').strip() != LAB_CONFIRM:     # 9.9.2: removing a rule needs no phrase, adding one does
-                    return dict(ok=False, error=f'הוספת כלל מעבדה לכסף אמיתי ({", ".join(new_[:3])}) דורשת את המשפט: {LAB_CONFIRM}', need_confirm=LAB_CONFIRM)
+                if new_ and not _consent('lab_rule', confirm):     # 9.9.2: removing a rule needs no phrase, adding one does
+                    return dict(ok=False, error=f'הוספת כלל מעבדה לכסף אמיתי ({", ".join(new_[:3])}) דורשת אישור בלחיצה ({LAB_CONFIRM})', need_confirm=LAB_CONFIRM)
             for n_, lo, hi in (('risk_dial', .05, 1.), ('max_equity_usd', 0., 1e9), ('max_order_usd', 0., 1e9), ('lab_trial_share', 0., .5), ('reprice_minutes', 1., 240.)):
                 if k.get(n_) is not None:
                     try: self.cfg[n_] = min(hi, max(lo, float(k[n_])))

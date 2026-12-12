@@ -124,7 +124,8 @@ check('4c. the unified snapshot downloads as one ZIP (same guards as every GET):
 # ---------------------------------------------------------------- 5. the unified snapshot of the real engine
 C = (top.get('completeness') or {}); miss = C.get('missing') or ['no snapshot']
 unexplained = [m for m in miss if 'סיבת דילוג' in m or 'לא מגיש' in m or 'אין קובץ לדף' in m or m.startswith('lesson:') or m.startswith('order:') or m.startswith('module:')]
-check('5a. in the real engine no page view and no GET route is outside the snapshot without a written reason; no page without a file; no lesson without a source', not unexplained and C.get('counts', {}).get('pages') == 44 and C['counts']['routes'] >= 80 and C['counts']['page_views'] >= 70, (unexplained[:6], C.get('counts')))
+check('5a. in the real engine no page view and no GET route is outside the snapshot without a written reason; no page without a file; no lesson without a source', not unexplained and C.get('counts', {}).get('pages') in (44, 45) and      # V0.03: + the control page
+      C['counts']['routes'] >= 80 and C['counts']['page_views'] >= 70, (unexplained[:6], C.get('counts')))
 failed = [m for m in miss if 'נכשלה' in m]; f_urls = sorted({m.split('התצוגה ')[1].split(' ')[0] for m in failed}); direct = {u: get(u)[1] for u in f_urls}
 check('5b. a view that failed when it was collected is named, and the check is truthful: asked directly, each one answers only an error (a part that did not come up in this idle engine); none is a view of 9.9.24',
       all(isinstance(v, dict) and set(v) == {'error'} for v in direct.values()) and not [u for u in f_urls if any(x in u for x in ('hist28', 'measure', 'gap', 'lessons', 'stamp', 'unified', 'candlex'))], direct)

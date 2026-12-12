@@ -55,13 +55,60 @@ try:
     if os.path.isfile(f'{HOME}/restore/pending.zip') and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)): RESTORED=TL.apply_pending_restore(HOME,PKG,print)
 except Exception as _e: print('restore failed:',type(_e).__name__,_e)
 import upgrade as UPG
-MIGRATED=None
+MIGRATED=None; CONTINUED=None
+if os.path.isfile(f'{HOME}/state/move_back.flag'):       # V0.03: the page asked to give the state back to the folder it came from
+    try:
+        os.remove(f'{HOME}/state/move_back.flag'); _mb=UPG.move_back(HOME,print); print('move back:',_mb)
+        if _mb.get('ok'):
+            open(f'{HOME}/{UPG.NO_CONTINUE}','w',encoding='utf-8').write('הוחזר לתיקייה הקודמת; התיקייה הזו לא ממשיכה לבד.\n'); sys.exit(6)
+    except SystemExit: raise
+    except Exception as _e: print('move back failed:',type(_e).__name__,_e)
+try:      # V0.03 (continuity.auto): a new folder continues the previous one by itself (its bot is stopped first; real money stays as it was)
+    if UPG.continue_on(HOME) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)): CONTINUED=UPG.auto_continue(HOME,print)
+except Exception as _e: print('continue failed:',type(_e).__name__,_e); CONTINUED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
 try:
     if not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)): MIGRATED=UPG.apply_migration(HOME,print)
     UPG.record_install(HOME)
 except Exception as _e: print('migration failed:',type(_e).__name__,_e); MIGRATED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
 if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
 conf=json.load(open(CFG,encoding='utf-8')); PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
+import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2
+LINEAGE=None
+try:      # V0.03 (continuity.merge): the history of earlier folders, of the package's baseline and of staged backup zips, added before anything reads state
+    if (conf.get('continuity') or {}).get('merge',True) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)):
+        LINEAGE=LIN.merge_all(HOME,print,since=LP.FAM_SINCE,srcs=LIN.sources(HOME,folders=UPG.continue_on(HOME)))
+except Exception as _e: print('lineage failed:',type(_e).__name__,_e); LINEAGE=dict(error=f'{type(_e).__name__}: {_e}'[:200])
+import consent as CNSN
+CNSN.CFG.update({k_:v_ for k_,v_ in (conf.get('consent') or {}).items() if k_ in CNSN.CFG}); CNSN.LOG_PATH=f'{HOME}/state/consent_log.jsonl'      # V0.03: approvals without typing
+def consent_ok(kind,b):
+    """V0.03: the action's approval from a request body: a click, a one-time ticket (critical actions), or the old phrase"""
+    return CNSN.ok(kind,(b or {}).get('confirm'))
+def consent_err(kind): return CNSN.err(kind)
+def consent_preview(kind,b):
+    """V0.03: what a critical action will do, in numbers, for the confirm window (computed now, from the account's own figures)"""
+    acct_=str((b or {}).get('acct') or 'main'); bot_=None
+    try: bot_=ACCTS.get(acct_) or LVB
+    except Exception: pass
+    out_=[]
+    try:
+        q_=(bot_.last_quote if bot_ else None) or {}; bal_=(bot_.last_bal if bot_ else None) or {}; px_=float(q_.get('mid') or 0)
+        btc_=float((bal_.get('BTC') or {}).get('total') or 0); usd_=float((bal_.get('USD') or {}).get('total') or 0)
+        if kind=='liquidate': out_.append(f'יימכרו {btc_:.8f} BTC, כ-{btc_*px_:,.2f}$ במחיר {px_:,.1f}$, במחיר השוק; המסחר ייעצר.')
+        elif kind=='harvest_sell_all':
+            L_=((bot_.st.get('harvest') or {}).get('real') or {}).get('lots') or []; q__=sum(float(l_.get('q') or 0) for l_ in L_)
+            out_.append(f'יימכרו {len(L_)} מנות של הקציר, {q__:.8f} BTC, כ-{q__*px_:,.2f}$, במחיר השוק; הקציר יושהה.')
+        elif kind=='live_on': out_.append(f'בחשבון: {usd_:,.2f}$ ו-{btc_:.8f} BTC (שווי כ-{usd_+btc_*px_:,.2f}$). הבוט ישלח פקודות אמיתיות בתוך התקציבים של כל מסלול.')
+        elif kind in ('resume','twin'):
+            H_=[h_ for h_ in (bot_.st.get('halts') or []) if (h_.get('kind')=='twin')==(kind=='twin')]
+            out_.append('העצירות שיוסרו: '+('; '.join(f"{h_.get('kind')}: {str(h_.get('reason'))[:120]}" for h_ in H_) or 'אין כרגע עצירה כזו'))
+        elif kind=='account_remove': out_.append(f"החשבון '{str((b or {}).get('name') or '')[:40]}' יוסר מהבוט, וקובץ המפתחות שלו יימחק מהתיקייה.")
+        elif kind=='backup_keys': out_.append('הקובץ יכלול את מפתחות הבורסה. שמור אותו רק במקום שלך; מי שמחזיק בו יכול לסחור בחשבון.')
+        elif kind.startswith('margin_'):
+            m_=(MARG.get(acct_) or next(iter(MARG.values()),None)) if MARG else None
+            out_.append(f"חשבון המרג'ין: {str(getattr(m_,'name',acct_))}. שורט במינוף: ההפסד יכול לעבור את הסכום בחשבון המרג'ין." if m_ else "אין חשבון מרג'ין מוגדר.")
+    except Exception as e_: out_.append(f'לא חושב: {type(e_).__name__}')
+    K_=CNSN.KINDS.get(kind) or ('?','?',False,None,'')
+    return dict(what=K_[4],lines=out_)
 def cfgv(sec,key,default):
     """9.9.3: one switch of config.json (section 'data', 'rules' or 'engine_safety'); a missing section or key gives the default."""
     try:
@@ -692,6 +739,13 @@ LOOP.route_check=_route_check
 AIL=AB.AIBrain(HOME,log=lambda *a: log(*a),state='ailocal.json'); AIL.st['cfg'].update(on=True,mode='local',every_h=4); AIB.st.setdefault('book',[])
 RA=RSK.Authority(HOME,cfg=conf.get('risk'),log=lambda *a: log(*a),notify=lambda t: tg(t)); ALLOC=ALCR.Allocator(HOME,cfg=conf.get('allocator'),log=lambda *a: log(*a))     # 9.9.3 batch C5
 SMC=SMX.Machine(HOME,cfg=conf.get('state'),log=lambda *a: log(*a)); SPM=SPX.Monitor(HOME,cfg=conf.get('surprise'),notify=lambda t: tg(t),log=lambda *a: log(*a)); C5={'corr_day':None}
+import news as NWS
+NEWS=NWS.News(HOME,cfg=conf.get('news'),log=lambda *a: log(*a),notify=lambda t: tg(t))      # V0.03: the automatic news source (context only)
+def news_loop():
+    while True:
+        try: n_=NEWS.poll(); (log('news',len(n_),'new') if n_ else None)
+        except Exception: log('news',traceback.format_exc()[-300:])
+        time.sleep(max(600.,float((conf.get('news') or {}).get('every_s',3600))))
 UEV=EVT.UserEvents(HOME); FMC={'t':0,'view':None,'key':None}; EVC={'day':None,'clock':None}; P9.oc_fn=lambda: onchain_live()
 def acct_cfg(name):
     """An account's executor settings: config.json's "live" section, then the account's own settings from the page."""
@@ -1859,7 +1913,9 @@ def consensus_sources():
         o_=arena().out or {}; m_=o_.get('meta') or {}
         return dict(src='arena_meta',label='הזירה: המנוע שמעל המנועים',kind='exposure',h=24,value=(1. if m_.get('pos_now',0)>.25 else 0. if m_.get('pos_now',0)<-.25 else .25),note=m_.get('follows')) if m_.get('champion') else None
     add(arn_)
-    add(lambda: L28.sources(x28_l28()) if cfgv('learn28','consensus',True) else [])      # 9.9.24: one row per frame whose table has enough cases now (novote: graded like every source, votes only after a promoted lesson)
+    add(lambda: L28.sources(x28_l28()) if cfgv('learn28','consensus',True) else [])
+    add(lambda: GB28.sources(x28_file('state/gbm28.json','gbm28')) if cfgv('models28','consensus',True) else [])      # V0.03: the new models, graded rows without a vote
+    add(lambda: AN2.sources(x28_file('state/analog2.json','analog2')) if cfgv('models28','consensus',True) else [])      # 9.9.24: one row per frame whose table has enough cases now (novote: graded like every source, votes only after a promoted lesson)
     return out
 ONEX={'p':None}; RSX={'r':None}
 def one_paper():
@@ -1898,6 +1954,12 @@ ARX={'a':None,'t':0,'busy':False}; DVX={'v':None,'t':0}
 def arena():
     if ARX['a'] is None: ARX['a']=ARN.Arena(HOME,log=lambda *a: log(*a))
     return ARX['a']
+def arena_book_status(need_days=60):
+    """V0.03 (9.9.19.6): the CEX.IO order book as an arena filter needs years of recordings to be judged; today the bot holds days.
+    Said with the count, and the filter waits until the recordings reach need_days."""
+    try: days_=sorted({f_[:10] for f_ in os.listdir(f'{HOME}/data/record') if f_[:4].isdigit() and 'book10s' in f_})
+    except Exception: days_=[]
+    return dict(days=len(days_),need=need_days,ready=len(days_)>=need_days,status=('מוכן' if len(days_)>=need_days else f'לא מספיק היסטוריה: {len(days_)} ימי הקלטה של ספר הפקודות מתוך {need_days}'))
 def arena_job():
     """9.9.18: the arena, once an hour on the hourly bars: the judge, the meta account, the plans; breeding once a day."""
     if ARX['busy'] or not ES('arena'): return
@@ -2735,6 +2797,7 @@ def mainloop():
         X7['fc']=FCX.Forecasts(HOME,log=log); X7['lab']=LBX.Lab(HOME,log=log,notify=tg,cfg=dict(conf.get('lab') or {},safety=RSF('lab'))); X7["sw"]=SWLV.Swings(HOME,log=log,rec=REC[0],forecasts=X7['fc'],extra=sw_context)
     except Exception as e_: log('lab failed to start',traceback.format_exc()[-400:])
     SUP.keep('websocket',ws_thread)
+    if (conf.get('news') or {}).get('on',True): SUP.keep('news',news_loop)      # V0.03
     if os.path.exists(RUN): run=json.load(open(RUN,encoding='utf-8'))
     else:
         now=pd.Timestamp.now(tz='UTC'); run={'start':(now.floor('D')-pd.Timedelta(days=1)).strftime('%Y-%m-%d'),'first_launch':str(now)}; wjson(RUN,run)
@@ -2755,6 +2818,7 @@ def mainloop():
     X7['accounts_started']=True
     v_=VF.load(HOME)
     if conf.get('verify_on_start',True) and (v_ is None or v_.get('version')!=PKG): threading.Timer(90.,verify_job).start()     # once per version, after the streams settle
+    threading.Timer(float(cfgv('continuity','basepoint_after_s',600)),basepoint_job).start()     # V0.03: the baseline point, once per version, after the loop and the accounts are up
     pr=None;prevl=None;need=False; load_learned(); oc_restore(); ledp_=[None]
     if os.path.exists(LED): prevl=pd.read_csv(LED,parse_dates=['time'])
     prevN=len(prevl) if prevl is not None else 0; baseline=None; bf=f'{HOME}/state/baseline.json'; lastb=None
@@ -2850,6 +2914,8 @@ def mainloop():
             tk('live_plan'); money_done=True; money_path_done(bar,money_ok)
             try: tradeplan_now(True)                   # 9.9.17: the step plan of this bar, counted (paper)
             except Exception: pass
+            try: xp_real_fills()                       # V0.03: every real fill also goes to the experience store (9.0.5)
+            except Exception: log('experience fills',traceback.format_exc()[-300:])
             if money_ok: set_(decision_time=dt.datetime.now(dt.timezone.utc).isoformat()[:19],phase='פעיל')
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
                 led,closed,openl=decide(m,pr)
@@ -3229,6 +3295,8 @@ def ai_ctx():
     except Exception: cn_=None
     try: d99['x28']=x28_digest()                             # 9.9.24: measured percents, the learner of the 28 frames, the gap audit, the lessons, the stamp
     except Exception: d99['x28']=None
+    try: d99['news']=[{k_:r_.get(k_) for k_ in ('t','source','he','severity','title')} for r_ in NEWS.recent(12)]     # V0.03: the news, context only
+    except Exception: d99['news']=None
     return dict(consensus=cn_,market=mk,plan=pl,forecasts=fc,research=res,families=fam,account=acc,harvest=hv,engine9=e9,rulebook=bk,events=ev_,registry=REG.digest(),future=fut,errors=er_,portfolio=pm_,steps=st_,
                 horizons=hz_,horizons_lines=hz_lines,dvol_bands=dvb_,ranking=rk_,**d99)
 def ai_decide(force=False):
@@ -3268,7 +3336,7 @@ def events_view():
     try:
         r_=r9y('R25') or {}; fl=r_.get('fed_days')
     except Exception: pass
-    ck_=event_clock(); return dict(EVT.view(None,UEV.rows,None,fl),clock=ck_,clock_now=EVT.clock_at(ck_))
+    ck_=event_clock(); return dict(EVT.view(None,UEV.rows,None,fl),clock=ck_,clock_now=EVT.clock_at(ck_),news=NEWS.view())      # V0.03: the news (context only)
 def fmap_orders(b_,px):
     """Every resting order whose chance of being reached the map should give: the harvest's buys and sells, and the account's open orders."""
     out=[]
@@ -3676,7 +3744,97 @@ def auth_routes(b_):
         r_=b_.set_experiment(id_,bud_,20.,LV.EXP_CONFIRM,eligible=[i_['id'] for i_ in fac().eligible()])
         if r_.get('ok'): fac().set_experiment(str(id_),bud_,20.,FAC.EXPERIMENT_CONFIRM)
         return r_
-    return dict(core_mode=lambda m_: b_.set_core_mode(m_),experiment=exp_) if b_ else {}
+    def gates_(on_):                                       # V0.03: the allocator's and the market state's enforcement (allocator.enforce, state.enforce:
+        ALLOC.cfg['enforce']=bool(on_); SMC.cfg['enforce']=bool(on_); return dict(ok=True)      # they only shrink or block entries; the executors' alloc_gate/state_exec stay on)
+    return dict(core_mode=lambda m_: b_.set_core_mode(m_),experiment=exp_,gates=gates_) if b_ else {}
+PKGV=PKG.replace('BTC_Bot_Live_v','').replace('.zip','')          # V0.03: the version as text ('0.03')
+XPF=f'{HOME}/state/experience_fills.json'
+def xp_real_fills():
+    """V0.03 (9.0.5): the experience store had forecasts, plans, outcomes and AI decisions, but not the real fills. Each new live fill of
+    every account (its cost record: sleeve, side, size, price, fee, whether it rested in the book) is written once, as kind 'real_order'."""
+    try: seen_=set(json.load(open(XPF,encoding='utf-8')))
+    except Exception: seen_=None
+    new_=[]
+    for n_,b_ in list(ACCTS.items()):
+        for c_ in list((b_.st.get('costs') or [])):
+            if c_.get('mode')!='live' or not c_.get('cid'): continue
+            k_=f"{n_}:{c_['cid']}:{c_.get('t')}"
+            if seen_ is None: new_.append(k_); continue          # the first run: only mark
+            if k_ in seen_: continue
+            P9.xp('real_order',account=n_,sleeve=c_.get('sleeve'),side=c_.get('side'),qty=c_.get('qty'),px=c_.get('px'),fee=c_.get('fee'),fee_rate=c_.get('fee_rate'),
+                  rest=c_.get('rest'),fee_verified=c_.get('fee_verified'),cid=c_.get('cid'),at=c_.get('t')); new_.append(k_)
+    if seen_ is None: wjson(XPF,sorted(new_)[-2000:]); return 0          # the first run marks what is there (no flood of old fills)
+    if new_: wjson(XPF,sorted(seen_|set(new_))[-2000:])
+    return len(new_)
+def basepoint_extra():
+    """V0.03: what only the running engine knows, for the baseline point: the rating, the registry, the real account"""
+    out_={}
+    try:
+        g_=goal_view(); out_['rating']=dict(total=g_.get('total'),real=g_.get('real'),infra=g_.get('infra'),areas={k_:(v_ or {}).get('score') for k_,v_ in (g_.get('areas') or {}).items()})
+    except Exception: pass
+    try:
+        s_=REG.summary(); out_['research']=dict(passed=s_.get('passed_now_ids',s_.get('passed_ids')),bad=s_.get('bad'))
+    except Exception: pass
+    try:
+        b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}
+        if b_: out_['equity']=round(float(b_.equity(q_)),4) if q_ else None; out_['fee']={k_:v_ for k_,v_ in (b_.fee_model() or {}).items() if k_ in ('rate','maker','taker','source','observed')}
+    except Exception: pass
+    out_['continued']=CONTINUED; return out_
+def basepoint_job(force=False):
+    try:
+        d_=BPT.write(HOME,PKGV,basepoint_extra(),once_per_version=not force)
+        if d_: log('basepoint written',PKGV,d_.get('loop_max_days'),'loop days'); return d_
+    except Exception: log('basepoint',traceback.format_exc()[-300:])
+    return None
+def basepoint_view():
+    now_=BPT.build(HOME,PKGV,basepoint_extra())
+    return dict(ok=True,points=[dict(file=p_.get('_file'),version=p_.get('version'),day=p_.get('day'),loop_max_days=p_.get('loop_max_days'),rating=p_.get('rating'),coverage=p_.get('coverage')) for p_ in BPT.points(HOME)],
+                since=BPT.since(HOME,now_),now=dict(coverage=now_.get('coverage'),loop_max_days=now_.get('loop_max_days'),rating=now_.get('rating'),live=now_.get('live')))
+def lineage_view():
+    try: cand_=[dict(idx=x_['idx'],name=x_['name'],version=x_['version'],last_active=x_.get('last_active')) for x_ in UPG.continue_candidates(HOME)]
+    except Exception: cand_=[]
+    cont_=None
+    try: cont_=json.load(open(f'{HOME}/state/continued.json',encoding='utf-8'))
+    except Exception: pass
+    return dict(LIN.view(HOME),continued=cont_ or CONTINUED,last_run=LINEAGE,candidates=cand_,auto=UPG.continue_on(HOME) or sys.platform=='win32')
+def control_view():
+    """V0.03: the "control" page: every action that used to need a typed phrase, its state now, and the last approvals"""
+    S_={}
+    def put(k_,fn_):
+        try: S_[k_]=fn_()
+        except Exception as e_: S_[k_]=dict(error=type(e_).__name__)
+    b_=ACCTS.get('main') or LVB; st_=(b_.st if b_ else None) or {}; h_=st_.get('harvest') or {}; H_=st_.get('halts') or []
+    put('live_on',lambda: dict(on=st_.get('mode')=='live',state=st_.get('mode') or 'off'))
+    put('harvest_real',lambda: dict(on=h_.get('mode')=='real',state=h_.get('mode') or 'off',budget=h_.get('budget')))
+    put('swing',lambda: dict(on=bool((st_.get('swing_ok') or {}).get('on'))))
+    put('lab_rule',lambda: dict(on=bool((b_.cfg.get('lab_rules') if b_ else None)),rules=list((b_.cfg.get('lab_rules') or []) if b_ else [])))
+    put('experiment',lambda: dict(on=(st_.get('experiment') or {}).get('state')=='on',id=(st_.get('experiment') or {}).get('id')))
+    put('envelope',lambda: dict(on=bool((LOOP.st.get('envelope') or {}).get('on'))))
+    put('route_accept',lambda: dict(waiting=sum(1 for p_ in (LOOP.st.get('pending') or {}).values() if p_.get('state')=='waiting')))
+    put('autonomy',lambda: dict(on=LOOP.level()>0,level=LOOP.level()))
+    put('ai_authority',lambda: dict(on=bool((AIB.st.get('authority') or {}).get('on'))))
+    m_=next(iter(MARG.values()),None) if MARG else None
+    put('margin_live',lambda: dict(on=bool(m_ and m_.st.get('stage')=='live'),state=(m_.st.get('stage') if m_ else None),exists=bool(m_)))
+    put('margin_pre',lambda: dict(on=bool(m_ and (m_.st.get('auto') or {}).get('approved')),exists=bool(m_)))
+    put('margin_discover',lambda: dict(done=bool(m_ and m_.st.get('discovery')),exists=bool(m_)))
+    put('margin_test',lambda: dict(exists=bool(m_)))
+    put('resume',lambda: dict(active=[dict(kind=x_.get('kind'),reason=str(x_.get('reason'))[:160]) for x_ in H_ if x_.get('kind') in ('balance','unknown')]))
+    put('twin',lambda: dict(active=[dict(kind='twin',reason=str(x_.get('reason'))[:160]) for x_ in H_ if x_.get('kind')=='twin']))
+    put('risk_reset',lambda: dict())
+    put('cancel_foreign',lambda: dict())
+    put('continue',lambda: dict(candidates=[dict(idx=x_['idx'],name=x_['name'],version=x_['version']) for x_ in UPG.continue_candidates(HOME)]))
+    put('move_back',lambda: dict(possible=os.path.exists(f'{HOME}/state/continued.json')))
+    put('migrate',lambda: dict())
+    put('backup_keys',lambda: dict())
+    put('account_remove',lambda: dict(accounts=list(ACCTS.keys())))
+    put('liquidate',lambda: dict(on=st_.get('mode')=='live'))
+    put('harvest_sell_all',lambda: dict(lots=len((h_.get('real') or {}).get('lots') or [])))
+    au_=LOOP.st.get('authority') or {}
+    ls_=None
+    try: ls_=x28_loop().st.get('mode')
+    except Exception: pass
+    return dict(ok=True,consent=CNSN.kinds_view(),state=S_,log=CNSN.log_tail(50),authority=dict(on=bool(au_.get('on')),frozen=au_.get('frozen')),lessons_mode=ls_,
+                continued=CONTINUED,acct='main' if 'main' in ACCTS else (next(iter(ACCTS),None)),margin=(next(iter(MARG),None) if MARG else None))
 def influence_view():
     """V0.02: every part and every loop family, its channel to money, what it does now and what it needs (unified.influence)"""
     fam_=dict(LP.FAM)
@@ -4370,6 +4528,31 @@ def learn28_job():
     S_=x28_store()
     if S_ is None or not cfgv('learn28','on',True): return None
     r_=L28.run(S_,CST.load(HOME),out_dir=f'{HOME}/state/learn28',P=(conf.get('learn28') or {}).get('params'),log=lambda *a: log(*a)); return dict(ok=r_.get('ok'),alive=r_.get('alive'),secs=r_.get('sec'))
+def models_extra():
+    """the non-price series the models may read, a day late (what the bot collects): fear and greed, the Binance funding rate"""
+    ex_={}
+    try:
+        fg_=pd.read_csv(f'{HOME}/data/collect/fear_greed.csv'); tc_=[c_ for c_ in fg_.columns if 'time' in c_.lower() or 'date' in c_.lower()][0]; vc_=[c_ for c_ in fg_.columns if c_!=tc_ and pd.api.types.is_numeric_dtype(fg_[c_])][0]
+        ex_['fear_greed']=pd.Series(fg_[vc_].values,index=pd.to_datetime(fg_[tc_],utc=True,errors='coerce')).dropna()
+    except Exception: pass
+    try:
+        fb_=pd.read_csv(f'{HOME}/data/collect/funding_binance.csv'); tc_=[c_ for c_ in fb_.columns if 'time' in c_.lower()][0]; vc_=[c_ for c_ in fb_.columns if 'rate' in c_.lower()][0]
+        s_=pd.Series(fb_[vc_].astype(float).values,index=pd.to_datetime(fb_[tc_],utc=True,errors='coerce',unit='ms' if pd.api.types.is_numeric_dtype(fb_[tc_]) else None)).dropna(); ex_['funding']=s_.resample('1D').mean()
+    except Exception: pass
+    return ex_
+def models28_job():
+    """V0.03, daily: the two new forecasting models (gbm28: gradient-boosted trees; analog2: nearest days by candle shape), walk-forward,
+    graded against the base rate; their forecasts go to the board without a vote (research_V0.03/PREREG.md section 6)"""
+    S_=x28_store()
+    if S_ is None: return None
+    d_=GB28.daily_from_store(S_); ex_=models_extra() if cfgv('models28','non_price',True) else None; out_={}
+    out_['gbm28']=(GB28.run(d_,extra=ex_,out_path=f'{HOME}/state/gbm28.json') or {}).get('verdict')
+    out_['analog2']=(AN2.run(d_,extra=ex_,out_path=f'{HOME}/state/analog2.json') or {}).get('verdict')
+    return dict(ok=True,**out_)
+def models_view():
+    g_=x28_file('state/gbm28.json','gbm28') or {}; a_=x28_file('state/analog2.json','analog2') or {}
+    pick=lambda v_: {k_:v_.get(k_) for k_ in ('ok','made','verdict','alive','hold','fit','bar','today','years','note','why')}
+    return dict(ok=True,gbm28=pick(g_),analog2=pick(a_),note='שני מודלי ניבוי חדשים (V0.03), נבדקים מחוץ למדגם מול שיעור הבסיס; בלוח כשורות נמדדות בלי קול.')
 def gap28_job():
     """Daily, after the missed report: every gate's ledger (what it missed, what it saved) and where each opportunity was lost"""
     S_=x28_store()
@@ -4433,7 +4616,7 @@ def fee_watch(ready_=True):
     return key_
 def x28_daily():
     """the daily chain, in the order the parts feed each other: measure, learn, gap, lessons, the snapshot. One heavy job at a time."""
-    for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
+    for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('models28',models28_job,'models28'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
         if cfgv(sec_,'on',True):
             try: JOBS.run(nm_,fn_,wait=3600,tries=0)
             except Exception: log(nm_,traceback.format_exc()[-300:])
@@ -4951,7 +5134,7 @@ class H(BaseHTTPRequestHandler):
                 o_=scorecard_view(); return self.send_(J({'text':SCX.report_text(o_,dict(report_extra(SCC.get('snap') or {}),title='תצוגה מקדימה')),'hour':RPT[0].hour if RPT[0] else None}),jt)
             if self.path.startswith('/api/glossary'): return self.send_(open(f'{HOME}/app/glossary.json','rb').read(),jt)
             if self.path.startswith('/help.js'): return self.send_(open(f'{HOME}/app/help.js','rb').read(),'application/javascript; charset=utf-8')
-            if self.path.split('?')[0] in ('/ui.css','/ui.js','/charts.js','/x28.js','/auth.js','/vendor/lightweight-charts.js'):      # 8.1: design system and charts, all local (no internet needed)
+            if self.path.split('?')[0] in ('/ui.css','/ui.js','/charts.js','/x28.js','/auth.js','/consent.js','/vendor/lightweight-charts.js'):      # 8.1: design system and charts, all local (no internet needed)
                 f_=self.path.split('?')[0].lstrip('/'); ct_='text/css; charset=utf-8' if f_.endswith('.css') else 'application/javascript; charset=utf-8'
                 return self.send_(open(f'{HOME}/app/{f_}','rb').read(),ct_,{'Cache-Control':'max-age=300'})
             if self.path.startswith('/api/tools/backups'): return self.send_(J(TL.list_backups(HOME)),jt)
@@ -5012,7 +5195,7 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/super'): return self.send_(J(super_view()),jt)
             if self.path.startswith('/api/replay'): return self.send_(J(replay_view()),jt)
             if self.path.startswith('/api/multi'): return self.send_(J(multi_view()),jt)
-            if self.path.startswith('/api/arena'): return self.send_(J(dict(arena().view(),diversity=diversity_view())),jt)
+            if self.path.startswith('/api/arena'): return self.send_(J(dict(arena().view(),diversity=diversity_view(),book=arena_book_status())),jt)
             if self.path.startswith('/api/research'): return self.send_(J(dict(research().view(),execlearn=XL.load(HOME),one=one_paper().view())),jt)
             if self.path.startswith('/api/loop'): return self.send_(J(dict(LOOP.view(),brain=BRN.view(),research=research_verdicts())),jt)
             if self.path.startswith('/api/plan'):
@@ -5037,7 +5220,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)
@@ -5061,7 +5244,7 @@ class H(BaseHTTPRequestHandler):
                 b_=bot_of(self.path)
                 return self.send_(J(dict(b_.status or {},available=True,plan_t=(b_.plan or {}).get('t'),accounts=[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]) if b_ else {'available':False,'accounts':[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]}),jt)
             pth=self.path.split('?')[0].split('#')[0]
-            for k in ('monitor','history','accounts','live','orders','perf','help','tools','opps','data','lab','swings','forecasts','scorecard','timemachine','missed','requirements','plan','loop','ai','machine','engine9','audit','future','registry','errors','timeframes','portfolio','steps','factory','targets','playbook','risk','learning','ready','safety','analog','scenarios')+('hist28','candlex','measure','gap','lessons','unified'):
+            for k in ('monitor','history','accounts','live','orders','perf','help','tools','opps','data','lab','swings','forecasts','scorecard','timemachine','missed','requirements','plan','loop','ai','machine','engine9','audit','future','registry','errors','timeframes','portfolio','steps','factory','targets','playbook','risk','learning','ready','safety','analog','scenarios')+('hist28','candlex','measure','gap','lessons','unified')+('control',):
                 if pth=='/'+k or pth.startswith('/'+k+'/') or pth=='/'+k+'.html': return self.send_(page_html(k),ht)
             if pth=='/' or pth.startswith('/index'): return self.send_(page_html('index'),ht)
             self.send_error(404)
@@ -5095,6 +5278,18 @@ class H(BaseHTTPRequestHandler):
                     log('restore staged',r['info'].get('manifest',{}).get('created'),r['info'].get('files'),'files; restarting to apply')
                     threading.Timer(2.,lambda: orderly_exit(5,'שחזור')).start()
                 return self.send_(J(r),jt)
+            if self.path.startswith('/api/lineage/import'):        # V0.03: a backup or export zip whose history is added at the next start (nothing here is replaced)
+                if not okorg or self.headers.get('X-Bot-Token')!=TOKEN or (self.headers.get('Content-Type') or '') not in ('application/zip','application/x-zip-compressed','application/octet-stream'): self.send_response(403); self.end_headers(); return
+                n=int(self.headers.get('Content-Length') or 0)
+                if n<=0 or n>TL.MAX_RESTORE: return self.send_(J({'ok':False,'error':'גודל קובץ לא תקין'}),jt)
+                buf=bytearray()
+                while len(buf)<n:
+                    ch=self.rfile.read(min(1<<20,n-len(buf)))
+                    if not ch: break
+                    buf+=ch
+                r=LIN.stage_zip(HOME,bytes(buf))
+                if r.get('ok'): log('lineage import staged',r.get('name')); threading.Timer(2.,lambda: orderly_exit(5,'איחוד היסטוריה')).start()
+                return self.send_(J(dict(r,restart=bool(r.get('ok')))),jt)
             if not okorg or self.headers.get('X-Bot-Token')!=TOKEN or 'application/json' not in (self.headers.get('Content-Type') or ''): self.send_response(403); self.end_headers(); return
             n=int(self.headers.get('Content-Length') or 0); b=json.loads(self.rfile.read(min(n,20000)) or b'{}') if n else {}
             if self.path.startswith('/api/safety/risk_run'):                 # 9.9.3 batch C5: the Risk Authority on demand (also into the plans already there)
@@ -5118,14 +5313,32 @@ class H(BaseHTTPRequestHandler):
                 log('stopping on request (upgrade)'); threading.Timer(1.,lambda: orderly_exit(6,'שדרוג')).start(); return self.send_(J({'ok':True}),jt)
             if self.path.split('?')[0] in ('/api/tools/backup','/api/tools/backupfile'):
                 # 9.9.3 (audit I1/Z14): a backup that holds the keys: POST, the token, and the phrase typed by the user
-                if (b.get('confirm') or '').strip()!=KEYS_PHRASE: return self.send_(J({'ok':False,'error':f'הקלד: {KEYS_PHRASE}','need_confirm':KEYS_PHRASE}),jt)
+                if not consent_ok('backup_keys',b): return self.send_(J({'ok':False,'error':consent_err('backup_keys'),'need_confirm':KEYS_PHRASE}),jt)
                 if self.path.split('?')[0]=='/api/tools/backupfile':
                     nm_=str(b.get('name') or ''); b_=TL.read_backup_file(HOME,nm_)
                     if b_ is None: self.send_error(404); return
-                    log('saved backup downloaded with the phrase',nm_[:60]); return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="{os.path.basename(nm_)}"'})
+                    log('saved backup downloaded with the keys (approved)',nm_[:60]); return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="{os.path.basename(nm_)}"'})
                 b_,m_=TL.make_backup(HOME,PKG,include_keys=True); log('backup downloaded',m_['files'],'files',round(len(b_)/1e6,2),'MB','with keys (phrase typed)')
                 fn_=f'BTC_Bot_Backup_{dt.datetime.now().strftime("%Y%m%d_%H%M")}_WITH_KEYS.zip'
                 return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="{fn_}"'})
+            if self.path.startswith('/api/consent/ticket'):          # V0.03: step 1 of a critical action: the preview and a one-time ticket
+                k_=str(b.get('kind') or '')
+                if k_ not in CNSN.KINDS: return self.send_(J({'ok':False,'error':'פעולה לא מוכרת'}),jt)
+                return self.send_(J(CNSN.ticket(k_,consent_preview(k_,b))),jt)
+            if self.path.startswith('/api/tools/continue'):          # V0.03: continue an earlier folder now (its bot stops; this one restarts)
+                L_=UPG.continue_candidates(HOME)
+                try: src_=next(x for x in L_ if x['idx']==int(b.get('idx',L_[0]['idx'] if L_ else -1)))
+                except Exception: return self.send_(J({'ok':False,'error':'לא נמצאה תיקייה קודמת להמשיך ממנה'}),jt)
+                if not consent_ok('continue',b): return self.send_(J({'ok':False,'error':consent_err('continue')}),jt)
+                if UPG.stop_running(src_['folder'],log,60) is False: return self.send_(J({'ok':False,'error':'הבוט בתיקייה ההיא עדיין רץ. סגור את החלון שלו ונסה שוב.'}),jt)
+                r_=UPG.stage_continue(HOME,src_['folder']); log('continue staged from',src_['folder']); threading.Timer(2.,lambda: orderly_exit(5,'המשך מתיקייה קודמת')).start()
+                return self.send_(J(dict(r_,restart=True)),jt)
+            if self.path.startswith('/api/tools/move_back'):         # V0.03: undo the continue (the state goes back to the folder it came from)
+                if not consent_ok('move_back',b): return self.send_(J({'ok':False,'error':consent_err('move_back')}),jt)
+                p_=f'{HOME}/state/continued.json'
+                if not os.path.exists(p_): return self.send_(J({'ok':False,'error':'התיקייה הזו לא המשיכה תיקייה קודמת'}),jt)
+                open(f'{HOME}/state/move_back.flag','w').write('1'); threading.Timer(2.,lambda: orderly_exit(5,'החזרה לתיקייה הקודמת')).start()
+                return self.send_(J(dict(ok=True,restart=True)),jt)
             if self.path.startswith('/api/tools/import_keys') or self.path.startswith('/api/tools/migrate'):
                 L_=UPG.find_installs(HOME)
                 try: src_=next(x for x in L_ if x['idx']==int(b.get('idx')))
@@ -5136,7 +5349,7 @@ class H(BaseHTTPRequestHandler):
                         for bb_ in list(ACCTS.values()):
                             with bb_.lock: bb_.public=None; bb_._build_venue(); bb_._publish(bb_.last_quote)
                     log('keys imported from',src_['version'],r_.get('copied')); return self.send_(J(r_),jt)
-                if (b.get('confirm') or '').strip()!='העבר': return self.send_(J({'ok':False,'error':'הקלד: העבר'}),jt)
+                if not consent_ok('migrate',b): return self.send_(J({'ok':False,'error':consent_err('migrate')}),jt)
                 if any(bb_.st.get('mode')=='live' for bb_ in ACCTS.values()): return self.send_(J({'ok':False,'error':'כבה קודם את המסחר האמיתי כאן'}),jt)
                 r_=UPG.stage_migration(HOME,src_['folder']); log('migration staged from',src_['folder']); threading.Timer(2.,lambda: orderly_exit(5,'העברה')).start()
                 return self.send_(J(dict(r_,restart=True)),jt)
@@ -5170,7 +5383,7 @@ class H(BaseHTTPRequestHandler):
                     if r.get('ok'): build_accounts(start=bool(X7.get('accounts_started')))
                 elif a=='remove':
                     n_=str(b.get('name') or ''); bb=ACCTS.get(n_); mb=MARG.get(n_)
-                    if (b.get('confirm') or '').strip()!='מחק': r={'ok':False,'error':'הקלד: מחק'}
+                    if not consent_ok('account_remove',b): r={'ok':False,'error':consent_err('account_remove')}
                     elif bb is not None and bb.st.get('mode')!='off': r={'ok':False,'error':'כבה קודם את המסחר בחשבון'}
                     elif mb is not None and mb.st.get('stage')=='live': r={'ok':False,'error':'צא קודם ממצב כסף אמיתי'}
                     else:
@@ -5324,7 +5537,7 @@ class H(BaseHTTPRequestHandler):
             elif a=='cancel': r=bot.cancel_order(str(b.get('cid') or ''))
             elif a=='add_flow': r=bot.add_flow(b.get('usd'),b.get('when'),str(b.get('note') or ''))
             elif a=='remove_flow': r=bot.remove_flow(str(b.get('id') or ''))
-            elif a=='cancel_foreign': r=bot.cancel_foreign(str(b.get('key') or ''),confirm=(str(b.get('confirm') or '').strip()=='בטל'))
+            elif a=='cancel_foreign': r=bot.cancel_foreign(str(b.get('key') or ''),confirm=consent_ok('cancel_foreign',b))
             elif a=='harvest': r=bot.set_harvest(mode=b.get('mode'),budget=b.get('budget'),confirm=b.get('confirm'),max_loss_pct=b.get('max_loss_pct'),shadow_budget=b.get('shadow_budget'),depth=b.get('depth'))
             elif a=='harvest_sell_all': r=bot.hv_sell_all(b.get('confirm'))
             elif a=='holds':
