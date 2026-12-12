@@ -1719,7 +1719,9 @@ class LiveBot:
         self._journal(kind='place', sleeve=sleeve, side=side, qty=qty, price=price or '', usd=round(qty * (price or ref), 2), cid=cid, cycle=rec.get('cycle') or '',
                       note=f'{otype} {rec["tif"] or ""}' + (f' mid={float(mid0):.2f}' if mid0 else '') + (f' arr={float(rec["arr"]):.2f}' if rec.get('arr') else ''))
         if rec['status'] == 'rejected':
-            self._event('reject', f"{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה נדחתה ({o.get('reject')})", push=True, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+            po_ = 'post-only' in str(o.get('reject') or '').lower() or 'post only' in str(o.get('reject') or '').lower()      # V0.04: a post-only refusal is the price moving, not an error: counted, no message
+            if po_: self.st.setdefault('post_only', dict(sent=0, rejected=0, maker=0, taker=0)); self.st['post_only']['rejected_quiet'] = int(self.st['post_only'].get('rejected_quiet') or 0) + 1
+            self._event('reject', f"{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה נדחתה ({o.get('reject')})" + (' · תישלח שוב בצעד הבא' if po_ else ''), push=not po_, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
             lm = self.venue.learn_min(o.get('reject')) if hasattr(self.venue, 'learn_min') else None
             if lm:
                 unit = 'BTC' if lm[0] == 'baseMin' else '$'

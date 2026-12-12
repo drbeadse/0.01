@@ -22,6 +22,49 @@ MOVE = .005           # the move a lean must get to be called right (two sides o
 MOVE_VOL = .25        # 9.9.17: ... and at least a quarter of the move the day's volatility makes normal over the group's horizon
 
 
+ALIVE_MIN_INDEP = 30  # V0.04: independent graded cases a part needs before the board can call it alive
+
+
+def _t_required(n):
+    import math
+    return round(math.sqrt(2 * math.log(max(2, n))) + .5, 2)
+
+
+def alive(records, min_indep=ALIVE_MIN_INDEP):
+    """V0.04: which parts the board's own forward record shows to predict better than the base rate.
+    records: the rows of state/consensus.jsonl (Board.read()). For every graded group of a day the outcome is: up (the price rose more
+    than the move it needs), down, or neither. The base rate of a lean is how often that outcome happened over ALL graded days of the
+    group (a part that always says "up" in a rising market is not skill). For each lean of a part: hit (1/0) minus that base rate.
+    Leans on overlapping horizons are not independent: the count of independent cases is n x 24 / the group's horizon in hours (a weekly
+    lean made every day counts one in seven). Alive: at least min_indep independent cases, a mean above 0, and t (on the independent
+    count) at least t_required(number of parts judged), the bar that rises with every part tried. Returns {src: row} and the alive list."""
+    graded = []
+    for r in records or []:
+        g = r.get('graded') or {}
+        for x in r.get('rows') or []:
+            ret = g.get(x.get('group'))
+            if ret is None or not x.get('lean'): continue
+            mv = need_move(x['group'], r.get('vol_pct'))
+            graded.append((x['src'], x.get('label') or x['src'], x['group'], 1 if x['lean'] > 0 else -1, 1 if ret > mv else (-1 if ret < -mv else 0)))
+    base = {}
+    for grp in {x[2] for x in graded}:
+        oc = [x[4] for x in graded if x[2] == grp]; base[grp] = {1: sum(1 for o in oc if o == 1) / len(oc), -1: sum(1 for o in oc if o == -1) / len(oc)}
+    by = {}
+    for src, label, grp, side, out in graded:
+        b = by.setdefault(src, dict(src=src, label=label, d=[], w=[]))
+        b['d'].append((1. if out == side else 0.) - base[grp][side]); b['w'].append(min(1., 24. / GRADE_H[grp]))
+    bar = _t_required(len(by)); rows = {}
+    for src, b in by.items():
+        n = len(b['d']); ind = sum(b['w']); m = sum(b['d']) / n if n else 0.
+        sd = (sum((v - m) ** 2 for v in b['d']) / (n - 1)) ** .5 if n > 1 else 0.
+        t = m / (sd / ind ** .5) if n > 1 and sd > 0 and ind > 0 else None
+        ok = bool(ind >= min_indep and m > 0 and t is not None and t >= bar)
+        rows[src] = dict(src=src, label=b['label'], n=n, independent=round(ind, 1), edge_pts=round(m * 100, 2), t=None if t is None else round(t, 2), bar=bar, alive=ok,
+                         need=max(0, int(round(min_indep - ind))), verdict='חי' if ok else ('לא הוכרע' if ind < min_indep else 'לא חי'))
+    return dict(rows=rows, alive=sorted(k for k, v in rows.items() if v['alive']), bar=bar, judged=len(rows), base=base,
+                rule=f'מקור חי: לפחות {min_indep} מקרים בלתי תלויים, ממוצע מעל שיעור הבסיס, ו-t מעל הרף שעולה עם מספר המקורות')
+
+
 def need_move(group, vol_pct=None):
     """The move a lean needs to count as right: 0.5%, or a quarter of the usual move over the horizon when that is more. In a wild
     market 0.5% over a month is noise; the same bar for every market would call noise a hit."""

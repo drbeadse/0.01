@@ -70,6 +70,13 @@ MUT = [
     ('livebot.py', "            if opp:\n                self.st['net_held']", "            if False:\n                self.st['net_held']", 'test_v003_models.py', 'פקודות הפוכות לא מוחזקות'),
     ('news.py', "    if '<!DOCTYPE' in head or '<!ENTITY' in raw.decode('utf-8', 'replace').upper(): return []", '    pass', 'test_v003_models.py', 'חדשות: ישות XML נקראת'),
     ('gbm28.py', '        tr = (X.index.year < Y) & ok & y.notna() & (X.index <= end)', '        tr = (X.index.year != Y) & ok & y.notna() & (X.index <= end)', 'test_v003_models.py', 'מודל: מתאמן גם על שנים מאוחרות'),
+    # V0.04: starting points for V8 and the controls, the board's alive parts, a quiet post-only refusal, the weekly report
+    ('engine.py', "(f_ in SEEDABLE_V7 and ES('seed_v7_family'))", 'False', 'test_v004.py', 'נקודת פתיחה: V8 ובקרות לא נכנסים לעבודה'),
+    ('consensus.py', '        ok = bool(ind >= min_indep and m > 0 and t is not None and t >= bar)', '        ok = bool(m > 0 and t is not None and t >= bar)', 'test_v004.py', 'הלוח: מקור חי בלי 30 מקרים'),
+    ('consensus.py', "b['w'].append(min(1., 24. / GRADE_H[grp]))", "b['w'].append(1.)", 'test_v004.py', 'הלוח: מקרים חופפים נספרים כבלתי תלויים'),
+    ('consensus.py', "b['d'].append((1. if out == side else 0.) - base[grp][side])", "b['d'].append((1. if out == side else 0.) - .5)", 'test_v004.py', 'הלוח: בלי שיעור הבסיס'),
+    ('livebot.py', "push=not po_, code='exch_reject'", "push=True, code='exch_reject'", 'test_v004.py', 'דחיית post-only שולחת הודעה'),
+    ('engine.py', '    if last_==wk_ and not force: return None\n', '    pass\n', 'test_v004.py', 'דוח שבועי נשלח יותר מפעם בשבוע'),
 ]
 
 

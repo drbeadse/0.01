@@ -3578,11 +3578,18 @@ def real_index(b_):
     fl=sum(float(f.get('usd') or 0) for f in (b_.st.get('flows') or []) if float(f.get('t') or 0)>t0)
     return float(eq)-fl
 SEEDABLE=('v7','hold','v7m','v7m_half','hv_shadow','hv_h','brain')      # 9.9.12: the plain hourly harvest and the continuous brain too
+SEEDABLE_V7=('v7v','v7n','v7s','v6c')        # V0.04: V8 and the V7 control accounts: the same frozen code replayed from 2016 (their verdict at 14 live days, not 56)
+def v7_family_hist(f_):
+    """V0.04: the daily value of V8 (v7v) or a V7 control account (CTRL) over all history from 2016: the same frozen call the live account
+    makes, as the history page and the portfolio study already run it (hist=True: no pinning). For the loop's starting point."""
+    m_,pr_,I_,F_=CUR['m'],CUR['pr'],CUR['I'],CUR['F']
+    r_=decide_v7vt(m_,pr_,'2016-01-01',I_,F_,hist=True) if f_=='v7v' else decide_v7(m_,pr_,'2016-01-01',I_,F_,hist=True,**CTRL[f_][1])
+    v_=r_['days']['value'].astype(float); return v_[np.isfinite(v_.values)&(v_.values>0)]
 def loop_seed(pr,r7,day):
     """9.9.11 (track 2): the families whose rule can be replayed on history get the last 365 days before their first live day (loopseed.py,
     loop.Loop.seed). Runs only while a seedable family of the ledger has no seed yet; a seed is never rewritten."""
     if LOOP.rules.get('version')!='L3': return 0
-    led_=LOOP.st['ledger']; have_=LOOP.st.get('seed') or {}; want_=[f_ for f_ in led_ if (f_ in SEEDABLE or f_.startswith('hv_shadow_') or f_.startswith('fx_')) and f_ not in have_]
+    led_=LOOP.st['ledger']; have_=LOOP.st.get('seed') or {}; want_=[f_ for f_ in led_ if (f_ in SEEDABLE or (f_ in SEEDABLE_V7 and ES('seed_v7_family')) or f_.startswith('hv_shadow_') or f_.startswith('fx_')) and f_ not in have_]
     if not want_: return 0
     t0=time.time(); d=pr['d']; ok_=(d.index+pd.Timedelta(days=1))<=pd.Timestamp.now(tz='UTC'); hv_=None
     if any(f_.startswith('hv_shadow') or f_=='hv_h' for f_ in want_):
@@ -3612,6 +3619,9 @@ def loop_seed(pr,r7,day):
                 i_=fac().st['ideas'].get(f_[3:]); cl_=d.close[ok_].astype(float)
                 if i_: hist_[f_]=HNS.run(FAC.TEMPLATES[i_['template']]['fn'](cl_,**i_['params']),cl_).iloc[-380:]
             except Exception: why_[f_]=traceback.format_exc()[-120:]
+    for f_ in [x_ for x_ in want_ if x_ in SEEDABLE_V7]:
+        try: s_=v7_family_hist(f_); hist_[f_]=s_[s_.index.isin(d.index[ok_])].iloc[-380:]
+        except Exception: why_[f_]=traceback.format_exc()[-120:]
     n_=LOOP.seed({f_:hist_[f_] for f_ in want_ if f_ in hist_},day)
     log('loop seed',n_,'families from history',[f_ for f_ in want_ if f_ in hist_],'failed' if why_ else '',why_ or '',round(time.time()-t0,1),'s'); return n_
 def loop_job(pr,r7,px):
@@ -3730,6 +3740,9 @@ def loop_job(pr,r7,px):
     lw_=LOOP.st.get('last_week'); late_=lw_ is None or (pd.Timestamp(day)-pd.Timestamp(lw_)).days>=7
     br_=bool(((LOOP.st.get('verdicts') or {}).get('hv_real') or {}).get('limits',{}).get('breach')) and bool((LOOP.st.get('envelope') or {}).get('on'))
     if lw_!=day and (pd.Timestamp(day).dayofweek==LP.RULES['week_day'] or late_ or br_): LOOP.decide(bots=ACCTS,day=day)
+    if pd.Timestamp(day).dayofweek==LP.RULES['week_day'] and cfgv('reports','weekly',True):      # V0.04: the weekly report (once a week)
+        try: weekly_report()
+        except Exception: log('weekly report',traceback.format_exc()[-300:])
     try:
         if ANA.due(): ANA.ask(analyst_digest())
     except Exception: log('analyst',traceback.format_exc()[-300:])
@@ -3813,6 +3826,52 @@ def lineage_view():
     try: cont_=json.load(open(f'{HOME}/state/continued.json',encoding='utf-8'))
     except Exception: pass
     return dict(LIN.view(HOME),continued=cont_ or CONTINUED,last_run=LINEAGE,candidates=cand_,auto=UPG.continue_on(HOME) or sys.platform=='win32')
+def verdicts_view(now=None):
+    """V0.04: how far each piece of evidence is from its verdict: every loop family (live days, the days it needs: 14 with a starting point
+    from history, else its own minimum; the provisional t against V7) and every part of the board (independent graded cases, the 30 it
+    needs, its t against the bar). An estimate of the day of the verdict assumes one more day of evidence each day."""
+    now_=pd.Timestamp(now or time.time(),unit='s',tz='UTC').normalize(); R_=LOOP.rules; fam_=[]
+    for f_,v_ in (LOOP.st.get('verdicts') or {}).items():
+        st_=v_.get('start') or {}; seeded_=bool(st_)
+        have_=int(st_.get('live_days') or 0) if seeded_ else int(v_.get('days') or 0)
+        need_=int(R_.get('live_min',14)) if seeded_ else int(max(R_.get('min_days',56),(LOOP.meta(f_) or {}).get('min_days',R_.get('min_days',56))))
+        tt_=((v_.get('vs_bench') or {}).get('t')) if v_.get('vs_bench') else (v_.get('interim') or {}).get('t')
+        left_=max(0,need_-have_)
+        fam_.append(dict(f=f_,label=v_.get('label') or f_,verdict=v_.get('verdict'),days=have_,need=need_,left=left_,seeded=seeded_,t=tt_,seed_t=st_.get('t'),
+                         due=None if v_.get('verdict') in ('מדד',) else str((now_+pd.Timedelta(days=left_)).date())))
+    fam_.sort(key=lambda x_: (x_['verdict']=='מדד',x_['left'],x_['f']))
+    src_=[]
+    try:
+        A_=CNS.alive(consensus_log().read())
+        for k_,r_ in A_['rows'].items():
+            src_.append(dict(r_,days_left=None if not r_['need'] else int(r_['need'])))
+        src_.sort(key=lambda x_: (not x_['alive'],x_['need'],-(x_['t'] or -99)))
+    except Exception: A_={}
+    return dict(ok=True,families=fam_,sources=src_,board_bar=A_.get('bar'),rule_families=f"משפחה עם נקודת פתיחה מההיסטוריה: {R_.get('live_min',14)} ימים חיים; בלעדיה: {R_.get('min_days',56)} ימים או יותר",
+                rule_sources=A_.get('rule'),note='כל פסק דין כאן נשען על ימים שנצברים ברצף. מ-V0.03 הם לא נמחקים בהתקנה חדשה.')
+WEEKF=f'{HOME}/state/weekly_report.json'
+def weekly_report(force=False):
+    """V0.04: once a week (Monday, after the loop's day): the real rating and what changed since the baseline point, the families and the
+    board's parts closest to a verdict, and what the authority did this week. One message."""
+    wk_=time.strftime('%G-W%V',time.gmtime())
+    try: last_=json.load(open(WEEKF,encoding='utf-8')).get('week')
+    except Exception: last_=None
+    if last_==wk_ and not force: return None
+    g_=goal_view(); b_=basepoint_view().get('since') or {}; v_=verdicts_view()
+    L_=[f"דוח שבועי ({wk_}): הדירוג האמיתי {g_.get('real')} מתוך 10 (תשתית {g_.get('infra')})."]
+    if b_.get('ok') and (b_.get('rating_real') or {}).get('was') is not None: L_.append(f"מאז נקודת הבסיס ({b_['base']['day']}): {b_['rating_real']['was']} ← {b_['rating_real']['now']}; ימי הלולאה {b_['loop_max_days']['was']} ← {b_['loop_max_days']['now']}.")
+    near_=[x_ for x_ in v_['families'] if x_['verdict']!='מדד'][:4]
+    if near_: L_.append('הכי קרובים לפסק דין: '+'; '.join(f"{x_['label']}: {x_['days']} מתוך {x_['need']} ימים"+(f", t={x_['t']}" if x_['t'] is not None else '') for x_ in near_)+'.')
+    al_=[x_ for x_ in v_['sources'] if x_.get('alive')]
+    L_.append(('מקורות שמנבאים טוב משיעור הבסיס (בזמן אמת): '+', '.join(x_['label'] for x_ in al_)) if al_ else 'עדיין אין מקור שמנבא טוב משיעור הבסיס בזמן אמת.')
+    try:
+        acts_=[a_ for a_ in (LOOP.st.get('decisions') or []) if a_.get('family')=='authority' and str(a_.get('t') or '')>=time.strftime('%Y-%m-%d',time.gmtime(time.time()-7*86400))]
+        L_.append(f"הסמכות השבוע: {len(acts_)} פעולות" + (': '+'; '.join(str(a_.get('text'))[:80] for a_ in acts_[-3:]) if acts_ else '.'))
+    except Exception: pass
+    msg_='\n'.join(L_)
+    try: tg(msg_)
+    except Exception: pass
+    wjson(WEEKF,dict(week=wk_,t=time.strftime('%Y-%m-%d %H:%M'),text=msg_)); return msg_
 def control_view():
     """V0.03: the "control" page: every action that used to need a typed phrase, its state now, and the last approvals"""
     S_={}
@@ -3876,7 +3935,12 @@ def goal_view():
     put('record_days',lambda: len(EXE.recorded_days(f'{HOME}/data/record')) if os.path.isdir(f'{HOME}/data/record') else 0)
     put('registry_bad',lambda: len(REG.summary().get('bad') or []))
     put('super_age_days',lambda: (time.time()-os.path.getmtime(f'{HOME}/state/superaudit.json'))/86400)
-    put('alive_sources',lambda: (lambda a_: len(a_) if isinstance(a_,(list,tuple,dict)) else int(a_ or 0))((x28_l28() or {}).get('alive')))
+    def alive_():                                        # V0.04: the learner's alive frames and the board's alive parts (its own forward record), together
+        a_=(x28_l28() or {}).get('alive'); a_=set(a_) if isinstance(a_,(list,tuple,dict)) else set()
+        try: x_['board_alive']=CNS.alive(consensus_log().read()); a_|={f'board:{k_}' for k_ in x_['board_alive']['alive']}
+        except Exception: pass
+        return len(a_)
+    put('alive_sources',alive_)
     put('fmap_calibrated',lambda: 'R24' in (lambda s_: s_.get('passed_now_ids',s_.get('passed_ids')) or [])(REG.summary()))
     def jobs_():
         r_=(LVW.view() or {}).get('rows') or []; x_['jobs_total']=len(r_); return sum(1 for z_ in r_ if z_.get('state')=='alive')
@@ -5236,7 +5300,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/verdicts',verdicts_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)

@@ -31,7 +31,15 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <h2>הבדיקות</h2><div class="c w"><table><thead><tr><th>בדיקה</th><th>מצב</th><th class="wrap">פירוט</th><th class="wrap">מה לעשות</th></tr></thead><tbody id="ck"></tbody></table></div>
 <h2>הנתיבים לכסף והמשפטים</h2><div class="c w"><table><thead><tr><th class="wrap">נתיב</th><th class="wrap">המשפט</th><th>מצב</th></tr></thead><tbody id="rt"></tbody></table></div>
 <h2>מבחני קדימה</h2><div class="c w"><table><thead><tr><th>מבחן</th><th class="wrap">מצב</th></tr></thead><tbody id="fw"></tbody></table></div>
-<!--X28--><section id="x28card" data-x28="ready"></section><script src="/x28.js" defer></script><!--/X28--><section id="goalsec"><h2>דירוג מול המטרה (הבוט מחשב אותו בעצמו)</h2><div class="m" id="goalnote"></div><div class="g" id="goalcards"></div><div class="c w"><table><thead><tr><th>תחום</th><th>ציון</th><th class="wrap">מה נתן נקודות</th><th class="wrap">מה יעלה אותו ל-8</th></tr></thead><tbody id="goalrows"></tbody></table></div></section>
+<!--X28--><section id="x28card" data-x28="ready"></section><script src="/x28.js" defer></script><!--/X28--><section id="goalsec"><h2>דירוג מול המטרה (הבוט מחשב אותו בעצמו)</h2><div class="m" id="goalnote"></div><div class="g" id="goalcards"></div><div class="c w"><table><thead><tr><th>תחום</th><th>ציון</th><th class="wrap">מה נתן נקודות</th><th class="wrap">מה יעלה אותו ל-8</th></tr></thead><tbody id="goalrows"></tbody></table></div></section><section id="verdsec"><h2>ימים עד פסק דין</h2><div class="m" id="vnote"></div>
+<div class="c w"><table><thead><tr><th>משפחה בלולאה</th><th>פסק דין עכשיו</th><th>ימים</th><th>צריך</th><th>נקודת פתיחה</th><th>t מול V7</th><th>פסק דין בערך</th></tr></thead><tbody id="vfam"></tbody></table></div>
+<div class="c w" style="margin-top:10px"><table><thead><tr><th>מקור בלוח</th><th>מקרים בלתי תלויים</th><th>עוד</th><th>מעל שיעור הבסיס</th><th>t</th><th>רף</th><th>מצב</th></tr></thead><tbody id="vsrc"></tbody></table></div>
+<script>(function(){const g=id=>document.getElementById(id);function row(t,v){const tr=document.createElement('tr');v.forEach(x=>{const td=document.createElement('td');td.textContent=x==null?'—':x;tr.appendChild(td)});t.appendChild(tr)}
+async function vLoad(){let D;try{D=await (await fetch('/api/verdicts',{cache:'no-store'})).json()}catch(e){return}if(!D||!D.ok)return;g('vnote').textContent=(D.rule_families||'')+' · '+(D.rule_sources||'')+'. '+(D.note||'');
+ const F=g('vfam');F.replaceChildren();(D.families||[]).filter(x=>x.verdict!='מדד').forEach(x=>row(F,[x.label,x.verdict,x.days,x.need,x.seeded?('כן'+(x.seed_t!=null?' (t='+x.seed_t+')':'')):'לא',x.t,x.left?x.due:'עכשיו']));
+ const S=g('vsrc');S.replaceChildren();(D.sources||[]).forEach(x=>row(S,[x.label,x.independent,x.need,(x.edge_pts>0?'+':'')+x.edge_pts+' נק\'',x.t,x.bar,x.verdict]));
+ if(!(D.sources||[]).length)row(S,['הלוח עוד לא בדק אף מקור (צריך ימים שעברו את האופק שלהם)'])}
+vLoad();setInterval(vLoad,120000)})();</script></section>
 <script>
 (function(){const g=id=>document.getElementById(id);
 async function goalLoad(){let D;try{D=await (await fetch('/api/goal',{cache:'no-store'})).json()}catch(e){return}if(!D||!D.ok)return;
