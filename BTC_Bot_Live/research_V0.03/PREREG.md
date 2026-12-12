@@ -44,3 +44,14 @@ the harvest's target. If B holds at 0%, the harvest's route test (R3) is recheck
 A fee of 0% removes the cost barrier but creates no edge: in a market without direction a pair of resting orders makes about 0 on
 average. The likely answers: A "maybe" for the 'pull' variant in some frames, "no" for 'open'; B better at 0% than at 0.25% but not
 necessarily passing; C fewer cells dead, few or none alive.
+
+## 6. Added before their first run (2026-12-12): two new forecasting models (9.9.17)
+D. gbm28 (app/gbm28.py): the chance that tomorrow's daily close is above today's, from shallow gradient-boosted trees on the daily
+   candles' returns, range, inner structure, place in the 7 and 30 day range, volatility, distance to the 50 and 200 day averages and the
+   weekday. Walk-forward by year (each year's model fitted only on the years before it, at least 3). Fit = the years before the hold year.
+E. analog2 (app/analog2.py): the share of the 100 nearest past days (same features, standardised on the training years, neighbours only
+   from earlier years) whose next day closed higher.
+The gate, the same for both and fixed here: the Brier score against the base rate of the same past; "alive" only when the hold year's
+skill (1 - brier / brier_base) is above 0 with t >= t_required(1) = 1.68 over its days AND the fit years' skill is above 0. The vault
+year is not scored. Whatever the verdict, each goes to the board as a graded row WITHOUT a vote (novote); weight only through the
+board's own forward record and a promoted lesson. Expected, written before: both "not alive" (daily direction is close to a coin flip).
