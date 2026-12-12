@@ -105,6 +105,7 @@ function draw(J){
   ks.forEach(k=>{const a=A[k]||{},s=S[k]||{},tr=el('tr'),n=el('td');n.appendChild(el('b',null,K[k].he));if(K[k].critical)n.appendChild(el('span','pill bad',' קריטית'));tr.appendChild(n);
    tr.appendChild(el('td','wrap',stateText(k,s)));const td=el('td');
    const on=('on' in s)?s.on:null;
+   if(s.exists===false){td.appendChild(el('span','m','אין חשבון'));tr.appendChild(td);tr.appendChild(el('td','wrap m',K[k].what));tb.appendChild(tr);return}
    if(a.on&&!on){const b=el('button','p','הפעל');b.onclick=()=>act(k,'on',K[k].he);td.appendChild(b)}
    if(a.off&&on!==false){const b=el('button',null,a.offtxt||'כבה');b.onclick=()=>act(k,'off',K[k].he);td.appendChild(b)}
    if(a.run){const b=el('button',a.red?'r':null,a.runtxt||'בצע');b.onclick=()=>act(k,'run',K[k].he);td.appendChild(b)}
