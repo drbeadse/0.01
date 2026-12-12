@@ -8,7 +8,7 @@ minutes, the real account's value log, the ledgers, the event list) and marked "
 import os, json, gzip, time, glob, threading, csv, io, bisect, datetime as dt
 
 DAY = lambda t: time.strftime('%Y-%m-%d', time.gmtime(t))
-PAPER = ('v7', 'v7s', 'v7v', 'v7n', 's1', 'v6c', 'v6', 'v5', 'v4', 'v3', 'd', 'pf')
+PAPER = ('v7', 'v7s', 'v7v', 'v7n', 'v7ns', 's1', 'v6c', 'v6', 'v5', 'v4', 'v3', 'd', 'pf')
 
 
 def _r(x, d=2):

@@ -83,6 +83,7 @@ input,select{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--
 <div class="row"><button onclick="test(true)">בדיקת חיבור (רשות)</button><span class="m">רצה לבד בכל הפעלה. קנייה במחצית המחיר בגודל המינימום, מבוטלת מיד.</span></div>
 <div class="w"><table><tbody id="tst"></tbody></table></div>
 <div class="row"><button onclick="post('test_order_types',{})">בדיקת סוגי פקודות (Stop Limit, post-only)</button><span class="m">שתי פקודות בגודל המינימום שלא יכולות להתבצע (טריגר בכפול מהמחיר, ומחיר במחצית), מבוטלות מיד. צריך כ-25$ פנויים.</span></div>
+<div class="row"><button onclick="approve('verify_exec').then(c=>{if(c)post('verify_execution',{confirm:c})})">אימות ביצוע (post-only ועמלת taker)</button><span class="m">V0.06: שתי פקודות אמיתיות בגודל המינימום, 3 עד 10 סנט. מוכיח ש-post-only נאכף (פקודה שחוצה את המחיר נדחית) ומודד את עמלת ה-taker בפועל. הרץ קודם את בדיקת סוגי הפקודות.</span></div>
 <div class="w"><table><tbody id="otp"></tbody></table></div>
 <details><summary class="m">חשבון מרג'ין חדש של CEX.IO (קריאה בלבד בגרסה זו)</summary><div class="m">מפתח שנוצר בחשבון המרג'ין (trade.cex.io), הרשאות Read ו-Trade בלבד. בגרסה הזו הבוט רק קורא פוזיציות; פתיחה אמיתית תיפתח רק אחרי קידום כלל במעבדה, אישורך, ואישור נפרד.</div><div class="row"><input id="mk" placeholder="Margin API key" style="width:200px" autocomplete="off"><input id="ms" placeholder="Margin secret" type="password" style="width:200px" autocomplete="new-password"><button onclick="saveMargin()">שמור</button><button onclick="post('test_margin_api',{})">בדוק גישה (getPositions)</button></div><div class="m" id="mat"></div></details>
 <details><summary class="m">מרג'ין ישן לשורט (ניסיוני, בדיקה לקריאה בלבד)</summary><div class="row"><input id="lu" placeholder="User ID" style="width:130px"><input id="lk" placeholder="Legacy key" style="width:170px"><input id="ls" placeholder="Legacy secret" type="password" style="width:170px"><button onclick="saveLegacy()">שמור</button><button onclick="post('test_margin',{})">בדוק גישה</button></div><div class="m" id="mt"></div></details></div>
@@ -106,7 +107,7 @@ input,select{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--
 <div class="c w" style="margin-top:8px"><div class="m">עלות מסחר אמיתית ב-30 הימים האחרונים: החלקה מול מחיר האמצע כששלחנו, העמלה, וכמה מולא כמייקר, מול ההנחה של התאום.</div><table><thead><tr><th>מילויים</th><th>סכום $</th><th>החלקה (נק' בסיס)</th><th>עמלה (נק' בסיס)</th><th>מייקר %</th><th>עלות כוללת (נק' בסיס)</th><th>הנחת התאום (נק' בסיס)</th></tr></thead><tbody id="costs"></tbody></table></div>
 
 <h2>לאן הולך הכסף מול V7 (V0.05)</h2>
-<div class="c w"><div class="m" id="atnote">—</div><table><thead><tr><th>תקופה</th><th>מול V7</th><th>הריבית של V7</th><th>חשיפה שונה</th><th>עמלות</th><th>שאר</th><th>הכי יקר</th></tr></thead><tbody id="attab"></tbody></table></div>
+<div class="c w"><div class="m" id="atnote">—</div><table><thead><tr><th>תקופה</th><th>מול V7</th><th>הריבית של V7</th><th>השורט של V7</th><th>חשיפה שונה</th><th>עמלות</th><th>שאר</th><th>הכי יקר</th></tr></thead><tbody id="attab"></tbody></table></div>
 <h2>2 · החשבון: יתרות, רווח ושווי לאורך זמן</h2>
 <div class="g2"><div class="c w"><table><tbody id="bal"></tbody></table></div><div class="c"><svg id="ch" viewBox="0 0 800 170" preserveAspectRatio="none"></svg><div class="l">כחול: שווי החשבון האמיתי. אפור: אם היית מחזיק ביטקוין מההתחלה.</div></div></div>
 
@@ -186,7 +187,7 @@ input,select{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--
 <!--X28--><section id="x28card" data-x28="live"></section><script src="/x28.js" defer></script><!--/X28--><script>(function(){const g=id=>document.getElementById(id);const f=x=>x==null?'—':((x>0?'+':'')+Number(x).toFixed(2));
 async function L(){let D;try{D=await (await fetch('/api/attrib',{cache:'no-store'})).json()}catch(e){return}if(!D)return;g('atnote').textContent=(D.note||D.why||'')+' המספרים בנקודות של החשבון.';
  const T=g('attab');T.replaceChildren();const W=D.windows||{};[['7','7 ימים'],['30','30 ימים'],['all','הכול']].forEach(([k,he])=>{const x=W[k];if(!x)return;const tr=document.createElement('tr');
- [he+' ('+x.days+')',f(x.gap),f(-x.interest),f(x.exposure),f(-x.costs),f(x.rest),x.worst_he].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});T.appendChild(tr)})}
+ [he+' ('+x.days+')',f(x.gap),f(-x.interest),f(-(x.short||0)),f(x.exposure),f(-x.costs),f(x.rest),x.worst_he].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});T.appendChild(tr)})}
 L();setInterval(L,300000)})();</script><section id="authcard"></section><script src="/auth.js" defer></script>
 <script>
 const $=id=>document.getElementById(id);let S=null,TK=null;const f=(x,d=2)=>x==null||x!==x?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});

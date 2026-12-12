@@ -220,6 +220,8 @@ class OnePaper:
         if mode is not None:
             if mode not in ('off', 'paper', 'real'): return dict(ok=False, error='off, paper או real')
             r['mode'] = mode
+            if mode == 'real': r.setdefault('real_since_v006', round(time.time()))      # V0.06: real money only on a choice made on V0.06 or later, in force 24 hours after it (engine.one_route)
+            else: r.pop('real_since_v006', None)
         try:
             if max_stake is not None: r['max_stake'] = min(1., max(0., float(max_stake)))
             if cap_pts is not None: r['cap_pts'] = min(20., max(.5, float(cap_pts))); r['resume_pts'] = r['cap_pts'] / 2

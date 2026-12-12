@@ -112,6 +112,7 @@ DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minut
 BREAKEVEN = {'broker': .12, 'margin': .10}   # % per day at which the V7 short stops adding money (round 7, 2022+)
 HALT_BLOCK = ('manual', 'balance', 'unknown', 'twin')    # stop everything (9.9.5: 'twin' = another copy of the bot trades this account)
 HALT_ENTRY = ('expect',)                          # no new entries, exits allowed
+ENTRY_HALT_S = 1800                               # V0.06: an entry-only block (mode 'entry') ends 30 minutes after its cause was last seen
 # 9.9.15 (the user's decision, 2026-12-02): nothing the bot finds by itself stops trading. A halt the bot would raise by itself (books
 # and exchange disagree, an order it did not send, another copy on the account, the expectation floor) is a WARNING the user can
 # dismiss; every pause and every entry block can be overridden from the page. 'stop' (live.auto_halt or BOT_HALT_MODE) = 9.9.14.
@@ -244,7 +245,8 @@ class RealVenue:
         return dict(cid=x.get('clientOrderId'), oid=x.get('orderId'), side=(x.get('side') or '').lower(), type=x.get('orderType'), status=norm_status(x.get('status')), raw_status=x.get('status'), qty=_f(x.get('requestedAmountCcy1') or x.get('amountCcy1')),
                     filled=_f(x.get('executedAmountCcy1'), 0.) or 0., quote=_f(x.get('executedAmountCcy2'), 0.) or 0., avg=_f(x.get('averagePrice')), fee=_f(x.get('feeAmount'), 0.) or 0.,
                     fee_ccy=x.get('feeCurrency'), price=_f(x.get('price')), reject=x.get('rejectReason') or x.get('orderRejectReason'), expire=CX.parse_expire(x.get('expireTime')),
-                    created=RealVenue._created(x))
+                    created=RealVenue._created(x),
+                    fee_raw={k: x.get(k) for k in x if 'fee' in str(k).lower() or 'commission' in str(k).lower()} or None)      # V0.06: every fee field as the exchange sent it (a promo fee balance shows here)
 
     @staticmethod
     def _created(x):
@@ -770,12 +772,12 @@ class LiveBot:
     # ---------- 9.9.15: warnings instead of automatic halts, and an override for every stop
     def halt_mode(self):
         m = self.st.get('halt_mode') or os.environ.get('BOT_HALT_MODE') or self.cfg.get('auto_halt') or 'warn'
-        return 'stop' if m == 'stop' else 'warn'
+        return m if m in ('stop', 'entry') else 'warn'       # V0.06: 'entry' = an automatic halt blocks new buys only; exits go on
 
     def set_halt_mode(self, mode):
         with self.lock:
-            if mode not in ('warn', 'stop'): return dict(ok=False, error='warn או stop')
-            self.st['halt_mode'] = mode; self._event('mode', 'מה שהבוט מוצא לבד: ' + ('אזהרה בלבד, המסחר ממשיך' if mode == 'warn' else 'עוצר את המסחר (כמו עד 9.9.14)'), push=True)
+            if mode not in ('warn', 'stop', 'entry'): return dict(ok=False, error='warn, entry או stop')
+            self.st['halt_mode'] = mode; self._event('mode', 'מה שהבוט מוצא לבד: ' + ('אזהרה בלבד, המסחר ממשיך' if mode == 'warn' else 'חוסם קניות חדשות, יציאות מותרות' if mode == 'entry' else 'עוצר את המסחר (כמו עד 9.9.14)'), push=True)
             if mode == 'warn': self._halts_to_warnings()
             self.save(); return dict(ok=True, halt_mode=mode)
 
@@ -852,6 +854,16 @@ class LiveBot:
         if kind in HALT_AUTO and self.halt_mode() == 'warn':
             with self.lock: self._warn(kind, reason)
             return
+        if kind in HALT_AUTO and self.halt_mode() == 'entry':
+            # V0.06 (the research: the books and the exchange disagree, an order the bot did not send, another copy): new buys are blocked
+            # and the bot's resting buys are cancelled; sells and exits go on. The block ends 30 minutes after the cause was last seen.
+            with self.lock:
+                self._warn(kind, reason); h_ = next((h for h in self.st['halts'] if h['kind'] == kind and h.get('entry_only')), None)
+                if h_: h_['last'] = self.clock(); return
+                self.st['halts'].append(dict(kind=kind, reason=reason, t=self.clock(), last=self.clock(), entry_only=True))
+                if cancel: self._cancel_all_bot(reason, keep=lambda r: r.get('side') == 'sell')
+                self._event('halt', f'חסימת קניות: {reason} (מכירות ויציאות ממשיכות)', push=True); self.save()
+            return
         # 9.9.2: the flag is set before waiting for the lock, so a step that is busy on the network places nothing new after this moment
         if kind in HALT_BLOCK: self._halt_now = (kind, reason)
         with self.lock:
@@ -918,7 +930,7 @@ class LiveBot:
                 # 9.9.2: a balance or unknown-order halt means the books and the exchange disagree; it is lifted only with its phrase
                 ok_hard = _consent('resume', confirm); ok_twin = _consent('twin', confirm)
                 if not self.safe('halt_phrases', self.halt_mode() == 'stop'): ok_hard = ok_twin = True      # 9.9.15: every halt is lifted by the button alone (the phrases only in stop mode)
-                lift = lambda h: (kind is None or h['kind'] == kind) and (h['kind'] not in HALT_HARD or (ok_twin if h['kind'] == 'twin' else ok_hard))
+                lift = lambda h: (kind is None or h['kind'] == kind) and (h.get('entry_only') or h['kind'] not in HALT_HARD or (ok_twin if h['kind'] == 'twin' else ok_hard))
                 kept = [h for h in self.st['halts'] if not lift(h)]
                 if had and len(kept) == len(self.st['halts']) and any(h['kind'] in HALT_HARD for h in kept):
                     if any(h['kind'] == 'twin' for h in kept):
@@ -995,7 +1007,7 @@ class LiveBot:
         if not has: return ('אין מפתחות CEX.IO בתיקייה הזו של הבוט (secrets). אם התקנת גרסה חדשה בתיקייה חדשה, העתק את תיקיית secrets מהתיקייה הקודמת, '
                             'או השתמש בכפתור "ייבא מפתחות מהתיקייה הקודמת", או הזן אותם כאן. אחרי זה בחר מצב.')
         if self.st['mode'] == 'off': return 'המסחר האמיתי כבוי. כדי להפעיל: בחר "הצללה" או "כסף אמיתי" (עם משפט האישור).'
-        if self.st['halts']: return 'עצירה פעילה: ' + '; '.join(h['reason'] for h in self.st['halts'])[:300]
+        if self._hard(): return 'עצירה פעילה: ' + '; '.join(h['reason'] for h in self._hard())[:300]
         if getattr(self, '_gate_since', None) and self.clock() - self._gate_since > 60 and self.safe('sync_gate', True):
             return 'קריאת הפקודות מהבורסה נכשלת מאז ' + time.strftime('%H:%M', time.gmtime(self._gate_since)) + ' UTC: קניות חדשות ממתינות עד שהיא תצליח. יציאות ממשיכות.'
         return None
@@ -1393,6 +1405,63 @@ class LiveBot:
         with self.lock: self.st['order_types'] = res; self._event('test', 'בדיקת סוגי פקודות: Stop Limit ' + {True: 'נתמך', False: 'לא נתמך', None: 'לא נבדק'}[res['stop_limit']] + ', post-only ' + {'accepted_unproven': 'התקבל (לא הוכח)', False: 'לא נתמך', None: 'לא נבדק'}[res['post_only']]); self.save()
         return res
 
+    def verify_execution(self):
+        """V0.06 (the research: two economic assumptions never proven). Two deliberate orders at the exchange minimum, about 3-10 cents in all:
+        1. post-only: a post-only BUY at the ask (it would take liquidity). Rejected = the flag works ('proven'); filled = the exchange ignores
+           it (the router stops sending it, and the fill shows the taker fee); resting = not proven either way (cancelled).
+        2. taker fee: one IOC buy at the minimum, then one IOC sell of the same amount: the fee of each as the exchange reports it, with every
+           fee field it sent (a promotional fee balance shows there). The current fee from the exchange's own endpoint is read too."""
+        k = self.keys(); out = []
+        if not (k.get('key') and k.get('secret') and self.account()): return dict(ok=False, steps=[dict(step='מפתחות', ok=False, detail='חסרים מפתח, סוד או מזהה תת-חשבון')])
+        api = self.api_factory(k['key'], k['secret']); rv = RealVenue(api, self.account(), self.st.get('limits'))
+        try: q = rv.quote(); L_ = rv.limits(); bal = rv.balances()
+        except Exception as e: return dict(ok=False, steps=[dict(step='מחיר ומגבלות', ok=False, detail=str(e)[:200])])
+        try: fee_now = rv.fee()
+        except Exception as e: fee_now = dict(error=str(e)[:120])
+        qty = L_.qty(max(L_.base_min, L_.quote_min / q['ask']) * 1.1)
+        if bal['USD']['total'] - bal['USD']['hold'] < qty * q['ask'] * 1.01: return dict(ok=False, steps=[dict(step='דולרים', ok=False, detail=f'אין מספיק דולרים פנויים ({qty * q["ask"]:.2f}$)')])
+        def send(name, side, price, tif, extra=None, q_=None):
+            q_ = q_ or qty; cid = f'blver{int(self.clock() * 1000)}{len(out)}'; self._my_cids.add(cid)
+            try:
+                d = api.new_order(self.account(), cid, side, 'Limit', amount_base=f'{q_:.{L_.bp}f}', price=f'{price:.{L_.pp}f}', tif=tif, extra=extra) or {}
+            except Exception as e:
+                return dict(step=name, status='error', http=getattr(e, 'http', None), detail=str(e)[:200])
+            if str(d.get('status') or '').upper() == 'REJECTED': return dict(step=name, status='rejected', detail=str(d.get('rejectReason'))[:200])
+            time.sleep(1.)
+            try: o2 = (api.orders(self.account(), client_id=cid) or [{}])[0]
+            except Exception: o2 = {}
+            filled = float(o2.get('executedAmountCcy1') or 0); quote = float(o2.get('executedAmountCcy2') or 0); fee = float(o2.get('feeAmount') or 0)
+            if not filled:
+                try: api.cancel(cid)
+                except Exception: pass
+            raw = {kk: o2.get(kk) for kk in o2 if 'fee' in str(kk).lower() or 'commission' in str(kk).lower()}
+            return dict(step=name, status='filled' if filled else 'resting', filled=filled, quote=quote, fee=fee, fee_ccy=o2.get('feeCurrency'),
+                        rate=round(fee / quote, 6) if quote and str(o2.get('feeCurrency') or 'USD').upper() in ('USD', 'USDT', 'USDC') else None, fee_raw=raw or None)
+        po = send('post-only שחוצה את המחיר', 'BUY', L_.px_buy(q['ask']), 'GTC', {'postOnly': True}); out.append(po)
+        prior = (self.st.get('order_types') or {}).get('post_only')
+        refused = po['status'] == 'rejected' or (po['status'] == 'error' and po.get('http') in (400, 422))
+        # a refusal proves the flag only when the same flag was accepted on an order that could not cross (the 7.6 test), or the reason names it
+        post_only = ('proven' if refused and (prior in ('accepted_unproven', 'proven') or 'post' in str(po.get('detail') or '').lower()) else
+                     'refused_unclear' if refused else 'ignored' if po['status'] == 'filled' else 'unproven')
+        def back(b_):                                      # sell back what was bought (less a fee taken in BTC)
+            q2 = L_.qty(b_['filled'] - (b_['fee'] if str(b_.get('fee_ccy') or '').upper() == 'BTC' else 0.))
+            return send('מכירה חזרה (taker)', 'SELL', L_.px_sell(q['bid'] * .997), 'IOC', q_=q2) if q2 >= L_.base_min - 1e-12 else dict(step='מכירה חזרה', status='skipped', detail=f'נשאר {q2:.8f} BTC, מתחת למינימום')
+        if po['status'] == 'filled': out.append(back(po))   # it bought at the ask: that fill is a taker fill
+        else:
+            b_ = send('קנייה מיידית (taker)', 'BUY', L_.px_buy(q['ask'] * 1.003), 'IOC'); out.append(b_)
+            if b_['status'] == 'filled': out.append(back(b_))
+        rates = [x['rate'] for x in out if x.get('status') == 'filled' and x.get('rate') is not None]
+        res = dict(t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())), post_only=post_only, taker_rate=round(sum(rates) / len(rates), 6) if rates else None,
+                   fee_endpoint=fee_now, steps=out, ok=bool(out))
+        with self.lock:
+            ot = dict(self.st.get('order_types') or {})
+            if post_only == 'proven': ot['post_only'] = 'proven'
+            elif post_only == 'ignored': ot['post_only'] = False
+            self.st['order_types'] = ot; self.st['exec_verify'] = res; self._need_bal = True
+            self._event('test', f"אימות ביצוע: post-only {dict(proven='עובד (נדחה כשחצה)', ignored='לא נאכף (התמלא)', unproven='לא הוכרע', refused_unclear='נדחה בלי הוכחה שהדגל עצמו מוכר — הרץ קודם את בדיקת סוגי הפקודות')[post_only]}; עמלת taker " +
+                        ('לא נמדדה' if res['taker_rate'] is None else f"{res['taker_rate'] * 100:.3f}%"), push=True); self.save()
+        return res
+
     def test_margin(self):
         """Read-only check of the legacy margin API (open positions). Nothing is opened."""
         k = self.keys(); m = CX.LegacyMargin(k.get('legacy_uid'), k.get('legacy_key'), k.get('legacy_secret'))
@@ -1494,10 +1563,15 @@ class LiveBot:
             return MC.near(pd.Timestamp(self.clock(), unit='s', tz='UTC'), self.home, before_h=float(g.get('before_min', 30)) / 60, after_h=float(g.get('after_min', 30)) / 60)
         except Exception: return None
 
+    def _hard(self):
+        """V0.06: the halts that stop trading (an entry-only block of mode 'entry' does not)"""
+        return [h for h in self.st['halts'] if not h.get('entry_only')]
+
     def blocked(self, entry=False, sleeve=None):
-        hs = [h['kind'] for h in self.st['halts']]
+        hs = [h['kind'] for h in self.st['halts'] if not h.get('entry_only')]
+        he = [h['kind'] for h in self.st['halts'] if h.get('entry_only') and self.clock() - float(h.get('last') or h.get('t') or 0) < ENTRY_HALT_S]      # V0.06
         if any(k in HALT_BLOCK for k in hs) or any(not self._ov('pause_' + k) for k in self.st['pauses']): return True      # 9.9.15: a pause the user overrode does not block
-        return entry and (any(k in HALT_ENTRY for k in hs) or (self._risk_block_why() is not None and not self._ov('risk')) or (bool(self.st.get('dq_entry')) and not self._ov('dq_entry'))
+        return entry and (any(k in HALT_ENTRY for k in hs) or bool(he) or (self._risk_block_why() is not None and not self._ov('risk')) or (bool(self.st.get('dq_entry')) and not self._ov('dq_entry'))
                           or (not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'))
                           or (sleeve is not None and self._lesson_block(sleeve) is not None))       # 9.9.24: a lesson in force (entries of that sleeve only)
 
@@ -1551,7 +1625,7 @@ class LiveBot:
 
     def _entry_code(self, sleeve=None):
         """The gate code (gapaudit.GATES) of the reason _entry_why gives, in the same order."""
-        hs = [h['kind'] for h in self.st['halts']]; hb = next((k for k in hs if k in HALT_BLOCK), None)
+        hs = [h['kind'] for h in self._hard()]; hb = next((k for k in hs if k in HALT_BLOCK), None)
         if any(k in HALT_ENTRY for k in hs): return 'halt_expect'
         if self._risk_block_why(): return 'risk_block'
         if self.st.get('dq_entry'): return 'dq_entry'
@@ -1626,7 +1700,7 @@ class LiveBot:
                     q2 = lim.qty(sl_[0]['usd'] / ref0)
                     if 0 < q2 < qty: qty = q2; self.st['split_n'] = int(self.st.get('split_n') or 0) + 1
             except Exception: pass
-        if any(h['kind'] in HALT_BLOCK for h in self.st['halts']) and sleeve != 'liq': return None
+        if any(h['kind'] in HALT_BLOCK for h in self._hard()) and sleeve != 'liq': return None
         if getattr(self, '_halt_now', None) and sleeve != 'liq': return None          # 9.9.2: a stop pressed while this step was busy
         if sleeve != 'liq' and self.clock() < float(getattr(self, '_exit_until', 0) or 0): return None      # 9.9.3 batch C7: the orderly exit is under way
         if side == 'buy' and sleeve not in ('liq', 'test', 'manual') and not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True):
@@ -1656,7 +1730,7 @@ class LiveBot:
         # and the order's arrival cannot turn it into a taker. Only after the order-type test showed the exchange takes the flag; an order
         # that crosses on purpose (the price ran through the level) is sent as before.
         if extra is None and rec.get('rest') and sleeve in ('harvest', 'bid', 'swing') and tif in ('GTC', 'GTD') and self.safe('post_only_rest', True) \
-                and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') == 'accepted_unproven':
+                and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven'):
             extra = {'postOnly': True}
         cy_ = (self.st['chases'].get(chase or '') or {}).get('cycle') or self._cycle()
         # V0.03 (safety.net_orders; 9.9.17 "one planner that decides"): two sleeves that cross the book in opposite directions in the same
@@ -1711,7 +1785,7 @@ class LiveBot:
         if o.get('gtd_fallback'):
             rec['tif'] = 'GTC'; rec['note'] = 'GTD לא התקבל; הבוט יבטל בעצמו בזמן התפוגה'
             if not self.st.get('_gtd_warned'): self.st['_gtd_warned'] = True; self._event('warn', 'הבורסה לא קיבלה פקודות עם תפוגה (GTD). הבוט שולח GTC ומבטל בעצמו בזמן התפוגה.', push=True)
-        ea = o.get('expire') if isinstance(self.venue, RealVenue) else None        # (the simulator keeps its own expiry in ms)
+        ea = o.get('expire') if isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue) else None        # (the simulator keeps its own expiry in ms, also when a test dresses it as the real venue)
         if expire_ms and ea and not o.get('gtd_fallback') and abs(ea - expire_ms / 1000.) > 300:
             if hasattr(self.venue, 'gtd'): self.venue.gtd = False
             self._event('warn', f'הבורסה רשמה תפוגה שונה ב-{(ea - expire_ms / 1000.) / 60:+.0f} דקות ממה שנשלח. מעכשיו הבוט שולח GTC ומבטל בעצמו בזמן.', push=True)
@@ -1759,8 +1833,19 @@ class LiveBot:
         if delta <= 1e-12 and fee_d > 1e-9 and new > 0 and self.safe('late_fee', True): self._late_fee(rec, fee_d)    # 9.9.3: a fee shown a poll after its fill
         if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done') and delta <= 1e-12: rec['hv_done'] = True; self._hv_final(rec)
         if rec['final'] and new > 0 and not rec.get('filled_at'): rec['filled_at'] = self.clock()
+        if o.get('fee_raw'): rec['fee_raw'] = o['fee_raw']
         if delta > 1e-12:
-            px = o.get('avg') or rec.get('price') or 0.; self._apply_fill(rec, delta, px, fee_d); self._need_bal = True
+            px = o.get('avg') or rec.get('price') or 0.
+            if self.safe('fill_piece_px', True) and o.get('quote'):
+                # V0.06: each new piece of a partial fill at its own price (the change of the cumulative quote over the change of the
+                # cumulative amount); until V0.05 every piece was booked at the order's average so far
+                q0 = rec.get('quote_seen')
+                if q0 is None and new - delta <= 1e-12: q0 = 0.
+                if q0 is not None:
+                    p_ = (float(o['quote']) - float(q0)) / delta
+                    if p_ > 0 and (not px or abs(p_ / px - 1) < .2): px = p_       # a piece far from the average is a data error: the average stays
+            if o.get('quote'): rec['quote_seen'] = float(o['quote'])
+            self._apply_fill(rec, delta, px, fee_d); self._need_bal = True
             if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)
 
     def _maker_of(self, fr):
@@ -1817,7 +1902,7 @@ class LiveBot:
         elif s == 'liq': pass
         try:                                                             # 7.8: what each fill really cost against the price when it was sent
             fr = fee / (delta * px) if delta * px > 0 else None; mk_ = self._maker_of(fr)
-            self.st['costs'] = (self.st['costs'] + [dict(t=round(self.clock()), sleeve=s, side=rec['side'], qty=round(delta, 8), px=round(px, 2), mid=rec.get('mid'), fee=round(fee, 6),
+            self.st['costs'] = (self.st['costs'] + [dict(t=round(self.clock()), sleeve=s, side=rec['side'], qty=round(delta, 8), px=round(px, 2), mid=rec.get('mid'), fee=round(fee, 6), fee_raw=rec.get('fee_raw'),
                                                         fee_rate=None if fr is None else round(fr, 6), maker=mk_, post_only=bool(rec.get('post_only')), mode=self.st.get('mode'),
                                                         cid=rec.get('cid'), arr=rec.get('arr'), cycle=rec.get('cycle'), rest=rec.get('rest'))])[-1000:]
             if rec.get('post_only') and mk_ is not None: self.st['post_only']['maker' if mk_ else 'taker'] = self.st['post_only'].get('maker' if mk_ else 'taker', 0) + 1
@@ -1894,7 +1979,7 @@ class LiveBot:
         """9.9.2: while a blocking halt is on, every order of the bot that is not final gets its cancel again until the exchange shows it
         final: after a failed cancel at once, after a sent one that is still open after 60 seconds. Reports once when all are confirmed."""
         if not self.safe('cancel_verify', True) or self.venue is None: return
-        if not any(h['kind'] in HALT_BLOCK for h in self.st['halts']): return
+        if not any(h['kind'] in HALT_BLOCK for h in self._hard()): return
         left = self._cancel_targets(); bo = self.safe('lost_cancel_backoff', True)
         for rec in left:
             if rec.get('lost') and bo:
@@ -2017,6 +2102,10 @@ class LiveBot:
         with self.lock:
             if self.st['mode'] == 'off' or self.venue is None: self._block('acct_off' if self.st['mode'] == 'off' else 'acct_no_keys', every=86400.); self._publish(None); return
             if self.halt_mode() == 'warn' and any(h.get('kind') in HALT_AUTO for h in self.st['halts']): self._halts_to_warnings(); self.save()      # 9.9.15
+            if self.halt_mode() == 'entry' and any(h.get('kind') in HALT_AUTO and not h.get('entry_only') for h in self.st['halts']):      # V0.06: a stop kept from 'stop' mode becomes an entry-only block
+                for h in self.st['halts']:
+                    if h.get('kind') in HALT_AUTO: h['entry_only'] = True; h['last'] = self.clock()
+                self._halt_now = None; self.save()
             v = self.venue
             try: q = v.quote(); self.last_quote = q
             except Exception as e:
@@ -2054,7 +2143,7 @@ class LiveBot:
             except CX.CexError as e: self._api_fail(e)
             except Exception: self.log('live harvest', traceback.format_exc()[-600:])
             self._hv_lo = self._hv_hi = None
-            if not any(h['kind'] in HALT_BLOCK for h in self.st['halts']):
+            if not any(h['kind'] in HALT_BLOCK for h in self._hard()):
                 for name, fn in (('core', self._core), ('bid', self._bid), ('swing', self._swing), ('lab', self._lab)):
                     if self.cfg['sleeves'].get(name, True):
                         try: fn(q)
@@ -2063,7 +2152,7 @@ class LiveBot:
                 try: self._chases(q)
                 except CX.CexError as e: self._api_fail(e)
                 except Exception: self.log('live chases', traceback.format_exc()[-500:])
-            else: self._block('halt_' + str(next(h['kind'] for h in self.st['halts'] if h['kind'] in HALT_BLOCK)), 'עצירה: ' + ' · '.join(str(h.get('reason') or h['kind']) for h in self.st['halts'])[:200])
+            else: self._block('halt_' + str(next(h['kind'] for h in self._hard() if h['kind'] in HALT_BLOCK)), 'עצירה: ' + ' · '.join(str(h.get('reason') or h['kind']) for h in self._hard())[:200])
             if isinstance(v, RealVenue): self.st['gtd'] = dict(mode=v.api.expire_mode, ok=v.gtd)
             try:
                 if self.st['mode'] == 'live' and not self.st.get('flows_v80'): self.reconstruct_flows()
@@ -2071,7 +2160,26 @@ class LiveBot:
                 self._holds_check(self.last_bal)
                 if self.st['mode'] == 'live': self.exchange_history()
             except Exception: self.log('live flows/holds', traceback.format_exc()[-400:])
+            if self.st['mode'] == 'live' and isinstance(v, RealVenue) and self.safe('fee_daily', True):
+                try: self._fee_daily(v)
+                except Exception: self.log('live fee daily', traceback.format_exc()[-300:])
             self._short(q); self._equity_log(q); self._publish(q); self.save()
+
+    def _fee_daily(self, v):
+        """V0.06: the account's fee as the exchange states it, read once a UTC day and kept (60 days). The 0% maker fee measured from fills
+        may come from a promotional fee balance; a change in the stated fee is told at once (the paper and the costs follow the measured fee)."""
+        day = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); fd = self.st.setdefault('fee_daily', [])
+        if fd and fd[-1].get('day') == day: return
+        if not hasattr(v.api, 'prv'): return
+        d = v.api.prv('get_my_current_fee', {'pairs': [PAIR]}) or {}
+        x = ((d.get('tradingFee') or {}).get(PAIR)) or {}
+        raw = {k: x.get(k) for k in x} if isinstance(x, dict) else {'value': str(x)[:80]}
+        extra = {k: d.get(k) for k in d if k != 'tradingFee' and ('fee' in str(k).lower() or 'balance' in str(k).lower())}
+        row = dict(day=day, raw=raw, extra=extra or None, percent=_f(raw.get('percent')))
+        prev = next((r for r in reversed(fd) if r.get('percent') is not None), None)
+        fd.append(row); del fd[:-60]
+        if prev is not None and row['percent'] is not None and abs(row['percent'] - prev['percent']) > 1e-9:
+            self._event('warn', f"העמלה שהבורסה מצהירה עליה השתנתה: {prev['percent']}% → {row['percent']}%. העלות הנמדדת מהמילויים ממשיכה לקבוע; בדוק את דף העלויות", push=True, code='fee_changed')
 
     def _pending_mode_step(self):
         """9.9.3 (Z9): a mode change that waits for the exchange to confirm the cancels. Returns True when the mode was changed."""
@@ -2105,7 +2213,7 @@ class LiveBot:
                     if g_ is None: continue                                 # 9.9.6: the lookup failed this step; nothing is decided on this order
                     if o_ is not None:
                         rec['lost'] = False; self._update(rec, o_); self._event('warn', f"פקודה {cid} שנרשמה כאבודה נמצאה בבורסה ({o_.get('status')}); הספרים עודכנו", push=True)
-                        if not rec.get('final') and any(h['kind'] in HALT_BLOCK for h in self.st['halts']): self._cancel(rec, resend=True)
+                        if not rec.get('final') and any(h['kind'] in HALT_BLOCK for h in self._hard()): self._cancel(rec, resend=True)
                     elif self.clock() - float(rec.get('lost_t') or rec['placed']) > 86400:
                         rec['lost'] = False
                         if self.safe('lost_cancel_backoff', True): self._event('warn', f'פקודה {cid} לא נמצאה בבורסה 24 שעות; הבוט מפסיק לחפש אותה. בדוק באתר שאינה פתוחה.', push=True)
@@ -2904,7 +3012,7 @@ class LiveBot:
                     continue
                 t = lim.tick; spread = q['ask'] - q['bid']
                 p = (q['bid'] + t if spread > 2 * t else q['bid']) if ch['side'] == 'buy' else (q['ask'] - t if spread > 2 * t else q['ask'])
-                p = lim.px_buy(p) if ch['side'] == 'buy' else lim.px_sell(p); tif = 'GTC'
+                p = lim.px_buy(p) if ch['side'] == 'buy' else lim.px_sell(p); tif = 'GTD' if self.safe('chase_gtd', True) else 'GTC'      # V0.06: the exchange ends a resting order the bot can no longer manage (the bot down)
             if ch['side'] == 'buy':
                 usd = self.free_usd(exclude=k); left = lim.qty(min(left, usd / (p * 1.003)))
                 if not lim.ok(left, p):
@@ -2917,8 +3025,9 @@ class LiveBot:
                 # a smaller slice of the chase per order (the chase sends the rest after it fills); never below the exchange minimum
                 s_ = lim.qty(max(ch['qty'] * sl_, lim.min_usd(p) * 1.02 / p))
                 if 0 < s_ < left: left = s_
-            po = tif == 'GTC' and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') == 'accepted_unproven'   # 7.8: only if the exchange accepted the flag
-            rec = self._place(ch['sleeve'], ch['side'], left, p, tif=tif, chase=k, force=ch['urgent'], extra={'postOnly': True} if po else None)
+            po = tif in ('GTC', 'GTD') and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven')   # 7.8: only if the exchange accepted the flag (V0.06: or a deliberate order proved it)
+            rec = self._place(ch['sleeve'], ch['side'], left, p, tif=tif, chase=k, force=ch['urgent'], extra={'postOnly': True} if po else None,
+                              expire_ms=int((self.clock() + float(self.safe('chase_gtd_h', 2.)) * 3600) * 1000) if tif == 'GTD' else None)
             if rec:
                 ch['cid'] = rec['cid']; ch['last'] = self.clock(); ch['reprices'] = ch.get('reprices', -1) + 1
                 if tif == 'IOC': ch['ioc_tries'] = ch.get('ioc_tries', 0) + 1
@@ -2992,10 +3101,21 @@ class LiveBot:
             return
         c['pending'] = False; c.pop('blocked_why', None)
         if delta > 0 and self.blocked(entry=True, sleeve='core'): self._event('skip', f"ליבה: קנייה נדחתה ({self._entry_why('core')})", code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid'])); return
-        mn = lim.min_usd(q['mid']); gap = delta * q['mid']; c.update(gap_usd=round(gap, 2), gap_t=self.clock())
+        mn = lim.min_usd(q['mid']) * (float(self.safe('min_buffer', 1.1)) if self.safe('core_v006', True) else 1.)      # V0.06: a learned minimum can sit just under the real one
+        gap = delta * q['mid']; c.update(gap_usd=round(gap, 2), gap_t=self.clock())
+        if self.safe('core_v006', True):
+            self._cliff_check(eq)
+            band = max(float(self.safe('core_band', .02)) * eq, float(self.safe('core_band_min_usd', 10.)))
+            if abs(gap) < band:
+                # V0.06: the frozen V7 does not trade a change under 2% of the account or under $10 (reverse_bot_v7.py); the live core rebalanced
+                # every daily drift, at the exchange minimum, and so traded more than the V7 it follows
+                c.update(gap_why=f'ליבה: הפער ({abs(gap):.2f}$) קטן מהרצועה של V7 ({band:.2f}$): לא סוחרים, כמו V7', recheck_at=self.clock() + 3600); return
         if delta < 0 and c['btc'] * q['mid'] < mn:
             c.update(gap_usd=0., gap_why=f'ליבה: יש פחות מ-{mn:.0f}$ ביטקוין בליבה, אין מה למכור'); return
-        if abs(gap) >= mn: qty = abs(delta) if delta > 0 else min(-delta, c['btc'])
+        if abs(gap) >= mn:
+            qty = abs(delta) if delta > 0 else min(-delta, c['btc'])
+            if delta < 0 and self.safe('core_v006', True) and 0 < (c['btc'] - qty) * q['mid'] < 1.5 * mn:
+                qty = c['btc']        # V0.06: a sell that would leave less than 1.5 x the minimum sells it all (the rest could never be sold)
         elif abs(gap) >= .5 * mn:
             # 8.0: from half the minimum, one minimum-size order brings the core closer to the target than doing nothing (|gap - min| < |gap|)
             ls_ = c.get('last_trade') or {}
@@ -3024,6 +3144,13 @@ class LiveBot:
                 qty = q1
         self._scen('core', delta_btc=qty if delta > 0 else -qty, target_pct=float(c.get('target') or 0.) * 100, target_btc=want)
         self._new_chase('core', 'buy' if delta > 0 else 'sell', qty)
+
+    def _cliff_check(self, eq):
+        """V0.06: below about $52 a 25-point step of V7 is under the exchange minimum and the core cannot follow V7; a message a day under $60"""
+        lim_ = float(self.safe('cliff_alert_usd', 60.)); d_ = time.strftime('%Y-%m-%d', time.gmtime(self.clock()))
+        if eq and eq < lim_ and self.st.get('cliff_day') != d_:
+            self.st['cliff_day'] = d_
+            self._event('warn', f'שווי החשבון {eq:.2f}$, מתחת ל-{lim_:.0f}$. מתחת לכ-52$ צעד של 25% ב-V7 קטן מהמינימום של הבורסה והליבה לא יכולה לעקוב אחריו. הפקדה מרחיקה מהצוק.', push=True, code='cliff')
 
     def _scen(self, kind, **ctx):
         """9.9.6 (safety.scen_shadow): the scenario planner beside the existing rule, in its own thread (scenlive.Live.shadow): its plan, the
@@ -3336,11 +3463,11 @@ class LiveBot:
                            halts=self.st['halts'], pauses=self.st['pauses'], guard=self.st.get('guard'), reconcile=self.st.get('reconcile'), divergence_pct=self.st.get('divergence_pct'),
                            health=self.venue.health() if self.venue else None, events=self.st['events'][-60:][::-1], limits=getattr(self.venue.limits(), 'raw', None) if self.venue else self.st.get('limits'),
                            fees=self.st.get('fees'), twin=pl.get('twin'), plan_swing=pl.get('swing'), plan_short=pl.get('short'), decline=pl.get('decline'), plan_t=pl.get('t'),
-                           curves=dict(halt=(self.curves or {}).get('halt', {}).get('meaning'), warn=(self.curves or {}).get('warn', {}).get('meaning')), confirm_text=CONFIRM, breakeven=BREAKEVEN, cfg_short=self.cfg['short'], margin_test=self.st.get('margin_test'), margin_api_test=self.st.get('margin_api_test'), order_types=self.st.get('order_types'),
+                           curves=dict(halt=(self.curves or {}).get('halt', {}).get('meaning'), warn=(self.curves or {}).get('warn', {}).get('meaning')), confirm_text=CONFIRM, breakeven=BREAKEVEN, cfg_short=self.cfg['short'], margin_test=self.st.get('margin_test'), margin_api_test=self.st.get('margin_api_test'), order_types=self.st.get('order_types'), exec_verify=self.st.get('exec_verify'), fee_daily=(self.st.get('fee_daily') or [])[-7:],
                            manual=self.st['manual'], exchange_orders=self.st.get('exchange_orders'), stats=self._stats_cached(),
                            account=dict(name=self.name, label=self.label), risk=dict(dial=self.dial(), max_equity_usd=float(self.cfg.get('max_equity_usd') or 0), max_order_usd=float(self.cfg.get('max_order_usd') or 0), eq_used=self.eq_used(q) if q else None),
                            router=dict(reprice_minutes=float(self.cfg.get('reprice_minutes') or self.cfg['chase_minutes']), chase_max_hours=float(self.cfg['chase_max_hours']), event_guard=self.cfg.get('event_guard'), event_now=self.event_window(),
-                                       post_only=dict(self.st.get('post_only') or {}, on=bool(self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') == 'accepted_unproven')),
+                                       post_only=dict(self.st.get('post_only') or {}, on=bool(self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven'))),
                                        exchange_stop=bool(self.cfg.get('use_exchange_stop', True) and (self.st.get('order_types') or {}).get('stop_limit') is True), leftover=self.st.get('leftover')),
                            lab=dict(self.st['lab'], rules=self.cfg.get('lab_rules') or [], share=float(self.cfg.get('lab_trial_share', .1))), costs=self.cost_report(),
                            cfg_router=dict(use_post_only=bool(self.cfg.get('use_post_only', True)), use_exchange_stop=bool(self.cfg.get('use_exchange_stop', True)), exec_split=bool(self.cfg.get('exec_split')), split_n=int(self.st.get('split_n') or 0)),

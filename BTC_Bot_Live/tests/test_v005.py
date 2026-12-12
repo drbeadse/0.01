@@ -115,7 +115,7 @@ home = make_home(dict(verify_on_start=False, record=False, lab_on=False, eth=Fal
 E = import_engine(home); E.tg = lambda *a, **k: None
 src_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
 check('5b. the engine: the real account against v7n by default; the routes; the daily chain; the rating\'s inputs',
-      E.LOOP.real_bench == 'v7n' and "('/api/attrib',attrib_view)" in src_ and "('/api/magnitude',magnitude_view)" in src_ and "('magnitude',magnitude_job,'magnitude')" in src_
+      E.LOOP.real_bench == 'v7ns' and "('/api/attrib',attrib_view)" in src_ and "('/api/magnitude',magnitude_view)" in src_ and "('magnitude',magnitude_job,'magnitude')" in src_
       and "put('alive_magnitude'" in src_ and "put('t_vs_v7_raw'" in src_)
 a_ = E.attrib_daily('2026-12-11', 50000., {'v7': 60.})
 check('5c. the daily breakdown runs in a home with no real account balance yet (nothing to write, no error)', a_ is None or isinstance(a_, dict))

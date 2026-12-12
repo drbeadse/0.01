@@ -46,7 +46,7 @@ GH=os.environ.get('BOT_GH_BASE','https://api.github.com/repos/ff137/bitstamp-btc
 LIVE=f'{HOME}/data/live_1min.csv'; CFG=f'{HOME}/config.json'; RUN=f'{HOME}/state/run.json'; LED=f'{HOME}/state/ledger.csv'; LEDP=f'{HOME}/state/ledger_prep.json'; LOG=f'{HOME}/state/history.csv'; LED3=f'{HOME}/state/ledger_v3.csv'; LOG3=f'{HOME}/state/history_v3.csv'; BF3=f'{HOME}/state/baseline_v3.json'; LED4=f'{HOME}/state/ledger_v4.csv'; LOG4=f'{HOME}/state/history_v4.csv'; BF4=f'{HOME}/state/baseline_v4.json'; LED5=f'{HOME}/state/ledger_v5.csv'; LOG5=f'{HOME}/state/history_v5.csv'; BF5=f'{HOME}/state/baseline_v5.json'; JRN=f'{HOME}/state/journal.csv'; LED6=f'{HOME}/state/ledger_v6.csv'; LOG6=f'{HOME}/state/history_v6.csv'; BF6=f'{HOME}/state/baseline_v6.json'; LABF=f'{HOME}/state/lab.json'
 PKG='BTC_Bot_Live_v0.05.zip'                 # V0.05 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
 LOGC=f'{HOME}/state/history_controls.csv'
-LOGN=f'{HOME}/state/history_v7n.csv'; PFF=f'{HOME}/state/pf.json'; LOGV=f'{HOME}/state/history_v7v.csv'; LEDV=f'{HOME}/state/ledger_v7v.csv'; LOGS1=f'{HOME}/state/history_s1.csv'; LEDS1=f'{HOME}/state/ledger_s1.csv'; S1F=f'{HOME}/state/s1_start.txt'
+LOGN=f'{HOME}/state/history_v7n.csv'; LOGNS=f'{HOME}/state/history_v7ns.csv'; PFF=f'{HOME}/state/pf.json'; LOGV=f'{HOME}/state/history_v7v.csv'; LEDV=f'{HOME}/state/ledger_v7v.csv'; LOGS1=f'{HOME}/state/history_s1.csv'; LEDS1=f'{HOME}/state/ledger_s1.csv'; S1F=f'{HOME}/state/s1_start.txt'
 LED7=f'{HOME}/state/ledger_v7.csv'; LOG7=f'{HOME}/state/history_v7.csv'; BF7=f'{HOME}/state/baseline_v7.json'; PINR=f'{HOME}/state/pinned_rate.csv'; PINF=f'{HOME}/state/pinned_funding.csv'
 import tools as TL
 import opps as OPP
@@ -72,7 +72,7 @@ try:
 except Exception as _e: print('migration failed:',type(_e).__name__,_e); MIGRATED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
 if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
 conf=json.load(open(CFG,encoding='utf-8')); PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
-import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGN, attrib as ATR, crowd as CRW
+import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGT, attrib as ATR, crowd as CRW
 LINEAGE=None
 try:      # V0.03 (continuity.merge): the history of earlier folders, of the package's baseline and of staged backup zips, added before anything reads state
     if (conf.get('continuity') or {}).get('merge',True) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)):
@@ -102,6 +102,11 @@ def consent_preview(kind,b):
             H_=[h_ for h_ in (bot_.st.get('halts') or []) if (h_.get('kind')=='twin')==(kind=='twin')]
             out_.append('העצירות שיוסרו: '+('; '.join(f"{h_.get('kind')}: {str(h_.get('reason'))[:120]}" for h_ in H_) or 'אין כרגע עצירה כזו'))
         elif kind=='account_remove': out_.append(f"החשבון '{str((b or {}).get('name') or '')[:40]}' יוסר מהבוט, וקובץ המפתחות שלו יימחק מהתיקייה.")
+        elif kind=='verify_exec':
+            L__=bot_.venue.limits() if (bot_ and getattr(bot_,'venue',None) is not None and hasattr(bot_.venue,'limits')) else None
+            m__=L__.min_usd(px_)*1.1 if (L__ and px_) else None
+            out_.append(f"פקודה 1: קנייה post-only במחיר ה-ask (כ-{m__:.2f}$). אם הבורסה דוחה אותה, post-only מוכח; אם היא מתמלאת, הדגל לא נאכף והביטקוין נמכר מיד בחזרה." if m__ else 'פקודה 1: קנייה post-only במחיר ה-ask, בגודל המינימום.')
+            out_.append('פקודה 2 (אם הראשונה לא התמלאה): קנייה מיידית בגודל המינימום ומכירה מיידית בחזרה, למדידת עמלת ה-taker. העלות הצפויה: 3 עד 10 סנט.')
         elif kind=='backup_keys': out_.append('הקובץ יכלול את מפתחות הבורסה. שמור אותו רק במקום שלך; מי שמחזיק בו יכול לסחור בחשבון.')
         elif kind.startswith('margin_'):
             m_=(MARG.get(acct_) or next(iter(MARG.values()),None)) if MARG else None
@@ -166,6 +171,11 @@ MIGR995=migrate_995()          # 9.9.5: the on-chain data on, once (see migrate_
 def wjson(path,obj,**kw):
     """9.9.3 (audit I4): JSON written atomically and fsync'ed (engine_safety.fsync_writes; off = atomic replace without fsync)."""
     AIO.write_json(path,obj,fsync=bool(ES('fsync_writes')),**kw)
+def rjson(path,default=None):
+    """V0.06: a JSON file, or default when it is missing or unreadable"""
+    try:
+        with open(path,encoding='utf-8') as f_: return json.load(f_)
+    except Exception: return default
 def set_(**k):
     with L: S.update(k)
 TGB=os.environ.get('BOT_TG_BASE','https://api.telegram.org').rstrip('/')        # 7.9: the tests point this at a local mock
@@ -479,6 +489,26 @@ def funding_known(f_,med,day):
     """Is the funding of this day known (in the series) and its 365-day median computed?"""
     try: return bool(day in f_.index and f_[day]==f_[day] and day in med.index and med[day]==med[day])
     except Exception: return False
+def funding_fallback_day(day):
+    """V0.06 (data.funding_fallback): one day's funding from the other venues the collector already keeps (data/collect/funding_bybit.csv
+    and funding_okx.csv: per 8 h; funding_deribit.csv: per hour), each summed over the UTC day when the day is complete (3 events of 8 h,
+    or 20 hourly rows), then their median. At least 2 venues, else None (the gate stays closed, as before)."""
+    d0=pd.Timestamp(day).tz_localize('UTC') if pd.Timestamp(day).tzinfo is None else pd.Timestamp(day); d1=d0+pd.Timedelta(days=1); vals=[]
+    for nm_,need_ in (('bybit',3),('okx',3),('deribit',20)):
+        p_=f'{HOME}/data/collect/funding_{nm_}.csv'
+        try:
+            x_=pd.read_csv(p_); t_=pd.to_datetime(x_.t.astype('int64'),unit='ms',utc=True); k_=(t_>=d0)&(t_<d1)
+            if int(k_.sum())>=need_: vals.append(float(pd.to_numeric(x_.rate[k_],errors='coerce').sum()))
+        except Exception: pass
+    return dict(value=float(np.median(vals)),n=len(vals)) if len(vals)>=2 else None
+def funding_unknown_note(day,fb_,med_):
+    """V0.06: every day the range buy's gate met an unknown Binance funding, and whether the other venues decided it (state/funding_gate.json)"""
+    p_=f'{HOME}/state/funding_gate.json'; G_=rjson(p_,{}) or {}; k_=str(pd.Timestamp(day).date())
+    if k_ in G_: return
+    G_[k_]=dict(fallback=None if fb_ is None else round(fb_['value'],8),venues=None if fb_ is None else fb_['n'],median=None if med_ is None else round(med_,8),
+               closed=bool(fb_ is None or med_ is None or fb_['value']>=med_),closed_only_unknown=bool(fb_ is None or med_ is None))
+    try: wjson(p_,dict(sorted(G_.items())[-400:]))
+    except Exception: pass
 def decide_rt(m,pr,I_,F,start,capital,short=0.,roll=0.,pcost=.001,bot=None):
     bot=bot or LVB; fee=(bot.st.get('fees') or [.0025,.0025]) if bot else [.0025,.0025]; nm,fp,key=rt_exchange(fee); trips=rt_trips(pr,I_,F,nm,key)
     fu=pinned_funding(W7.load_funding(collected=FUNDX),PINF_RT,start[:10]); allow,gd,f_,med=funding_gate(fu,I_['b5'].index)
@@ -488,7 +518,13 @@ def decide_rt(m,pr,I_,F,start,capital,short=0.,roll=0.,pcost=.001,bot=None):
         # Only today's bars change; every past day keeps the gate it had, so the twin's history is the same.
         bix=I_['b5'].index; td=np.asarray(bix.floor('D')>=y_+pd.Timedelta(days=1))
         unk='המימון של אתמול לא ידוע (חסר, חלקי או בלי חציון), ולכן קניית הטווח סגורה היום'
-        if td.any(): allow=np.array(allow,dtype=bool,copy=True); allow[td]=False
+        fb_=funding_fallback_day(y_) if cfgv('data','funding_fallback',True) else None
+        mv_=None if y_ not in med.index or med[y_]!=med[y_] else float(med[y_])
+        if fb_ is not None and mv_ is not None:           # V0.06: Binance's day is missing: the median of Bybit, OKX and Deribit for the same day decides
+            unk=f"המימון של Binance לאתמול חסר; לפי החציון של {fb_['n']} בורסות אחרות ({fb_['value']*100:.4f}%) מול החציון השנתי ({mv_*100:.4f}%)"
+            if fb_['value']>=mv_ and td.any(): allow=np.array(allow,dtype=bool,copy=True); allow[td]=False
+        elif td.any(): allow=np.array(allow,dtype=bool,copy=True); allow[td]=False
+        funding_unknown_note(y_,fb_,mv_)
     rf=pd.Series([0.],index=[pd.Timestamp('2010-01-01',tz='UTC')])
     fs=pd.Series(-roll,index=pd.DatetimeIndex(I_['idx'])-pd.Timedelta(days=1)) if short>0 else fu
     r=SIMRT(allow,I_,start=start,capital=capital,F=F,trips=trips,rf=rf,exchange=nm,funding=fs,short=short,perp_cost=pcost)
@@ -724,8 +760,16 @@ else: PFP,PFM=W6.EXCHANGES[EXCH_CFG],None; EXCH=EXCH_CFG
 RFX=f'{HOME}/data/collect/fred_DTB3.csv'
 PARAM=dict(mode='D',capital=1000.,fee=.001,slip=.0005,th=.2,cap=.1,capd=.1,gate=.8)
 ACM=ACX.Accounts(HOME); ACCTS={}; MARG={}
+def halt_v006(b_):
+    """V0.06 (engine_safety.halt_entry_v006, the research's recommendation): once, an account with no mode of its own chosen on the page
+    and no BOT_HALT_MODE moves from 'warn' to 'entry': what the bot finds by itself (books and exchange disagree, an order it did not
+    send, another copy) blocks new buys; exits go on. The page sets any mode back; that choice is kept."""
+    if not ES('halt_entry_v006') or b_.st.get('halt_v006') or os.environ.get('BOT_HALT_MODE'): return False
+    b_.st['halt_v006']=True
+    if b_.st.get('halt_mode') or (b_.cfg.get('auto_halt') not in (None,'warn')): b_.save(); return False
+    b_.st['halt_mode']='entry'; b_.save(); log('halt mode',b_.name,'warn -> entry (V0.06)'); return True
 SUP=HLT.Supervisor(log=lambda *a: log(*a)); LOOP=LP.Loop(HOME,log=lambda *a: log(*a),notify=lambda t: tg(t),cfg=RSF('loop')); BRN=BSH.Brain(HOME,log=lambda *a: log(*a)); ANA=AN.Analyst(HOME,log=lambda *a: log(*a)); BHX={'h':None}; AIB=AB.AIBrain(HOME,log=lambda *a: log(*a)); P9=PM.Engine(HOME,log=lambda *a: log(*a))
-LOOP.real_bench='v7' if cfgv('profit','real_earns_interest',False) else str(cfgv('profit','bench','v7n'))      # V0.05: the real account against V7 without the interest it cannot earn
+LOOP.real_bench='v7' if cfgv('profit','real_earns_interest',False) else ('v7ns' if str(cfgv('profit','bench','v7ns'))=='v7n' and ES('spot_bench_v006') else str(cfgv('profit','bench','v7ns')))      # V0.06: v7n kept V7's short, which a spot account cannot hold      # V0.05: the real account against V7 without the interest it cannot earn
 import authority as AUT
 AUTH=AUT.Authority(LOOP,notify=lambda t: tg(t),log=lambda *a: log(*a))      # V0.02: the authority the user turns on (authority.py)
 TL.BACKUP_CFG.update({k_:v_ for k_,v_ in (conf.get('backup') or {}).items() if k_ in TL.BACKUP_CFG})      # V0.02: the full backup (config.json "backup")
@@ -742,7 +786,7 @@ RA=RSK.Authority(HOME,cfg=conf.get('risk'),log=lambda *a: log(*a),notify=lambda 
 SMC=SMX.Machine(HOME,cfg=conf.get('state'),log=lambda *a: log(*a)); SPM=SPX.Monitor(HOME,cfg=conf.get('surprise'),notify=lambda t: tg(t),log=lambda *a: log(*a)); C5={'corr_day':None}
 import news as NWS
 NEWS=NWS.News(HOME,cfg=conf.get('news'),log=lambda *a: log(*a),notify=lambda t: tg(t))      # V0.03: the automatic news source (context only)
-MAGN=MGN.Magnitude(HOME,log=lambda *a: log('magnitude',*a))      # V0.05: the size of the next move (not its direction)
+MAGN=MGT.Magnitude(HOME,log=lambda *a: log('magnitude',*a))      # V0.06: MGT (V0.05 named it MGN and so hid margin's MGN: no margin account could start)      # V0.05: the size of the next move (not its direction)
 def news_loop():
     while True:
         try: n_=NEWS.poll(); (log('news',len(n_),'new') if n_ else None)
@@ -770,6 +814,8 @@ def build_accounts(start=False):
         try:
             if a['kind']=='spot' and a['name'] not in ACCTS:
                 ACCTS[a['name']]=LV.LiveBot(HOME,cfg=acct_cfg(a['name']),notify=notify_for(a['label'],False),log=log,name=a['name'],label=a['label']); ACCTS[a['name']].depth_fn=lambda side: book_depth(side); ACCTS[a['name']].scen=SCN
+                try: halt_v006(ACCTS[a['name']])
+                except Exception: log('halt v006',traceback.format_exc()[-200:])
                 if start: threading.Thread(target=ACCTS[a['name']].run,name='live_'+a['name'],daemon=True).start()
             if a['kind']=='margin' and a['name'] not in MARG:
                 MARG[a['name']]=MGN.MarginBot(HOME,name=a['name'],cfg=ACM.settings(a['name']),notify=tg,log=log,label=a['label'])
@@ -1273,6 +1319,26 @@ def margin_day_lock(day,tg,key='margin',create=True):
         try: wjson(MWF,{k_:v_ for k_,v_ in MWL.items() if isinstance(v_,dict)})
         except Exception: pass
     return tg
+OCH_PATH=lambda: f'{HOME}/state/core_hold.json'
+def oc_hold(name,oc_,tg_,dday,now=None):
+    """V0.06 (engine_safety.onchain_hold): the real core's target from full on-chain data is kept per account; while the prep runs in
+    reduced mode (Coin Metrics older than 3 days, a failed check, a new folder) the real core holds that last full-data target instead of
+    the reduced one, for at most data.onchain_hold_days (3). Then it takes the reduced target with a loud message, so a feed that is gone
+    for good does not freeze the core. From 2 days of age a message a day. Returns (target to use, hold info or None)."""
+    now=time.time() if now is None else now; H_=rjson(OCH_PATH(),{}) or {}; a_=H_.get(name) or {}; mode_=oc_.get('mode'); age_=oc_.get('age_days')
+    if age_ is not None and float(age_)>=2 and H_.get('_alert_day')!=time.strftime('%Y-%m-%d',time.gmtime(now)):
+        H_['_alert_day']=time.strftime('%Y-%m-%d',time.gmtime(now)); tg(f"⚠️ נתוני ה-on-chain (Coin Metrics) בני {float(age_):.1f} ימים. הליבה האמיתית מחזיקה את היעד האחרון מנתונים מלאים (עד {cfgv('data','onchain_hold_days',3)} ימים)."); wjson(OCH_PATH(),H_)
+    if mode_=='full' and tg_ is not None:
+        if a_.get('target')!=tg_ or a_.get('day')!=dday: H_[name]=dict(target=float(tg_),day=dday,t=round(now)); wjson(OCH_PATH(),H_)
+        return tg_,None
+    if mode_=='reduced' and a_.get('target') is not None:
+        held_d=(now-float(a_.get('t') or now))/86400.
+        if held_d<=float(cfgv('data','onchain_hold_days',3)):
+            return float(a_['target']),dict(held=True,target=float(a_['target']),reduced_target=tg_,since=a_.get('day'),held_days=round(held_d,2),why='נתוני on-chain חסרים או ישנים: מוחזק היעד האחרון מנתונים מלאים')
+        if not a_.get('released'):
+            a_['released']=round(now); H_[name]=a_; wjson(OCH_PATH(),H_); tg(f"⚠️ נתוני ה-on-chain חסרים יותר מ-{cfgv('data','onchain_hold_days',3)} ימים: הליבה עוברת ליעד של המצב המופחת ({(tg_ or 0)*100:.0f}%).")
+        return tg_,dict(held=False,released=True,reduced_target=tg_,why='ההחזקה הסתיימה: יעד המצב המופחת')
+    return tg_,None
 def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     """Everything one executor needs, from the frozen code and the swing model; the executor decides nothing on its own."""
     st_=LVB.st; t0=st_.get('started_at'); cap=LVB.capital()        # 8.0: start value plus deposits minus withdrawals
@@ -1287,11 +1353,15 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     start=(pd.Timestamp(t0,unit='s',tz='UTC').floor('D')-pd.Timedelta(days=1)).strftime('%Y-%m-%d'); r=decide_rt(m,pr,I_,F,start,float(cap),bot=LVB)
     o=r['order']; D=r['days']; tv=W7.value_now(r,px); tg_=None; dday=None
     if len(D): tg_=D.target.dropna(); dday=str(tg_.index[-1].date()) if len(tg_) else None; tg_=float(tg_.iloc[-1]) if len(tg_) else None
+    hold_=None
+    if ES('onchain_hold') and oc_.get('on'):              # V0.06: stale on-chain data never moves real money (25.11 and 1.12: sold everything, bought back next day)
+        try: tg_,hold_=oc_hold(LVB.name,oc_,tg_,dday)
+        except Exception: log('onchain hold',traceback.format_exc()[-300:])
     try:
         dd_=pr['d'].close; ok_=(dd_.index+pd.Timedelta(days=1))<=pd.Timestamp.now(tz='UTC'); rv_=float(np.log(dd_[ok_]).diff().rolling(20,min_periods=15).std().iloc[-1]*np.sqrt(365))
         cons_=round(min(1.,.40/rv_),2) if rv_>0 else 1.
     except Exception: cons_=1.
-    twin=dict(value=tv,capital=float(cap),start=start,core_target=tg_,v7_target=tg_,decision_day=dday,v7_day=dday,gate=r.get('gate'),cons_scale=cons_,basis=OCK.get('basis'),
+    twin=dict(value=tv,capital=float(cap),start=start,core_target=tg_,v7_target=tg_,decision_day=dday,v7_day=dday,gate=r.get('gate'),cons_scale=cons_,basis=OCK.get('basis'),onchain_hold=hold_,
               bid=dict(state=o['state'],level=o['level'],notional=o['notional'],placed=o['placed_or_filled'],hold_days=(o.get('setting') or {}).get('hold_days'),vol_ratio=o.get('vol_ratio'),vol_needed=o.get('vol_needed'),qty=o.get('qty'),entry=o.get('entry')),
               cash=r['cash'],btc=r['btc']+r['bid_btc'],actions=[{'t':str(x.time)[:16],'track':x.track,'side':x.side,'price':round(x.price,2),'usd':round(x.usd,2)} for x in r['L'].tail(12).itertuples()][::-1])
     if LVB.name=='main':
@@ -1373,7 +1443,7 @@ def swing_job(I_,px):
             set_(_s1_open=op['t']); tg(f"תנודות (נייר): נכנס לקנייה ב-{op['entry']:,.0f}$, יעד {op['tp']:,.0f}$, עצירה {op['sl']:,.0f}$, עד {op['until']} UTC. סיכוי לפי המודל {op['p']}%.")
     except Exception: log('swing',traceback.format_exc()[-500:])
     finally: SWL.release()
-CTRL={'v7n':('V7 בלי ריבית',dict(no_rf=True)),'v7s':('ליבה + שורט (בלי קניית טווח)',dict(share=0.)),'v6c':('ליבה + ריבית (בלי קניית טווח ובלי שורט)',dict(share=0.,short=0.))}
+CTRL={'v7n':('V7 בלי ריבית',dict(no_rf=True)),'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.)),'v7s':('ליבה + שורט (בלי קניית טווח)',dict(share=0.)),'v6c':('ליבה + ריבית (בלי קניית טווח ובלי שורט)',dict(share=0.,short=0.))}
 def ctrl_step(key,r,px,bar_t,run):
     # control accounts for attribution: same frozen V7 code with one part switched off; their own ledger, baseline and integrity check
     led=f'{HOME}/state/ledger_{key}.csv'; bf=f'{HOME}/state/baseline_{key}.json'; L_=r['L']; ch=None
@@ -1935,6 +2005,9 @@ def consensus_sources():
     add(lambda: GB28.sources(x28_file('state/gbm28.json','gbm28')) if cfgv('models28','consensus',True) else [])      # V0.03: the new models, graded rows without a vote
     add(lambda: AN2.sources(x28_file('state/analog2.json','analog2')) if cfgv('models28','consensus',True) else [])      # 9.9.24: one row per frame whose table has enough cases now (novote: graded like every source, votes only after a promoted lesson)
     add(lambda: CRW.sources(f'{HOME}/data/collect/metrics_daily.csv') if cfgv('crowd','on',True) else [])      # V0.05: against the crowd, and the top traders against it (no vote)
+    if ES('one_clean_voters'):      # V0.06: parts that failed their test (analog, scenarios) and 'plan' parts (they can only lean up) are graded with no vote
+        for x_ in out:
+            if x_.get('kind')=='plan' or str(x_.get('src') or '').startswith(('analog_','scen')): x_['novote']=True
     return out
 ONEX={'p':None}; RSX={'r':None}
 def one_paper():
@@ -1953,8 +2026,10 @@ def one_route(tg_):
     """9.9.16 (the user's decision 'now'): the one decision on real money. The real core's target = V7's target moved by stake x step
     (consensus.stake: evidence x conviction, 0 when it fell 3 points behind V7). None when the route is not 'real' or there is no step."""
     if not ES('consensus') or tg_ is None: return None
-    P_=one_paper(); r_=dict(CNS.ROUTE,**(conf.get('one') or {}),**(P_.st.get('route') or {}))
+    P_=one_paper(); r_={**CNS.ROUTE,**(conf.get('one') or {}),**(P_.st.get('route') or {})}      # V0.06: one merge (the same key given twice as keyword arguments raised TypeError, swallowed: the route died in silence)
     if r_.get('mode')!='real': return None
+    rs_=(P_.st.get('route') or {}).get('real_since_v006')
+    if ES('one_paper_v006') and not (rs_ and time.time()-float(rs_)>=float(cfgv('governance','delay_h',24))*3600): return None      # V0.06: no test stands behind it: real money only after the user chooses it again on V0.06 (risk up: in force 24 hours later)
     if time.time()-ONEX.get('rec_t',0)>600: ONEX['rec']=consensus_log().record(); ONEX['rec_t']=time.time()
     d_=CNS.one(consensus_now(),float(tg_),ONEX.get('rec'),mult=x28_mult()); vd_=(LOOP.st.get('verdicts') or {}).get('one') or {}
     t_=((vd_.get('vs_bench') or {}).get('t') if vd_.get('vs_bench') else (vd_.get('interim') or {}).get('t'))
@@ -2125,7 +2200,7 @@ def diversity_view():
     """9.9.18: which accounts are really different, from the hourly values the paper accounts write (diversity.py); cached 15 minutes."""
     if DVX['v'] is not None and time.time()-DVX['t']<900: return DVX['v']
     fr=[]
-    for f_,cols_ in (('history_v7.csv',('v7','v6','v3','d','hold')),('history_v5.csv',('v5','v4')),('history_controls.csv',('v7s','v6c')),('history_v7n.csv',('v7n',)),('history_v7v.csv',('v7v',))):
+    for f_,cols_ in (('history_v7.csv',('v7','v6','v3','d','hold')),('history_v5.csv',('v5','v4')),('history_controls.csv',('v7s','v6c')),('history_v7n.csv',('v7n',)),('history_v7ns.csv',('v7ns',)),('history_v7v.csv',('v7v',))):
         try:
             x_=pd.read_csv(f'{HOME}/state/{f_}'); x_.index=pd.to_datetime(x_['t'],utc=True); fr.append(x_[[c_ for c_ in cols_ if c_ in x_.columns]])
         except Exception: continue
@@ -2336,12 +2411,18 @@ def learning_view():
 def book_depth(side):
     """BTC within 0.1% on the side an order takes, from the recorder's CEX.IO book (None when there is no recent book)."""
     try:
-        bk=((REC[0].view(time.time()) if REC[0] else {}) or {}).get('cex_book')
+        bk=cex_book_now()
         return EXE.depth_from_book(bk,side) if bk else None
     except Exception: return None
+def cex_book_now(max_age_s=120):
+    """V0.06: the recorder's latest CEX.IO book metrics (book_now['cex']), when fresh. Until V0.05 this called Recorder.view(t), which takes
+    no argument, and read a key it does not have: the depth split of large orders never ran."""
+    if not REC[0]: return None
+    bk=(getattr(REC[0],'book_now',None) or {}).get('cex')
+    return bk if bk and time.time()-float(bk.get('t') or 0)<=max_age_s else None
 def execution_view():
     fm=LVB.fee_model() if LVB else None; bk=None
-    try: bk=((REC[0].view(time.time()) if REC[0] else {}) or {}).get('cex_book')
+    try: bk=cex_book_now()
     except Exception: bk=None
     try: fa=FA.summary()
     except Exception: fa=None
@@ -3069,6 +3150,8 @@ def mainloop():
                 set_(**cv)
                 a_=cv.get('v7n')
                 if a_: pd.DataFrame([{'t':str(m.index[-1]),'v7n':W7.value_now({'cash':a_['cash'],'btc':a_['btc'],'bid_btc':0.,'short_btc':a_['short_btc'],'short_entry':a_['short_entry']},px),'v7':V7v,'px':px}]).to_csv(LOGN,mode='a',header=not os.path.exists(LOGN),index=False)
+                a_=cv.get('v7ns')                          # V0.06: the spot benchmark of the real account (no interest, no short)
+                if a_: pd.DataFrame([{'t':str(m.index[-1]),'v7ns':W7.value_now({'cash':a_['cash'],'btc':a_['btc'],'bid_btc':0.,'short_btc':a_['short_btc'],'short_entry':a_['short_entry']},px),'v7':V7v,'px':px}]).to_csv(LOGNS,mode='a',header=not os.path.exists(LOGNS),index=False)
             except Exception: log('control accounts',traceback.format_exc()[-400:])
             if SIMVT is not None and ctrl_now:
                 try:
@@ -3591,8 +3674,8 @@ def attrib_daily(day,px,exps):
     R_=(b_.st.get('harvest') or {}).get('real') or {}; hvc_=float(R_.get('cash') or 0.) if (b_.st.get('harvest') or {}).get('mode') in ('real','paused') else 0.
     try: small_=(b_.explain(b_.last_quote or {}) or {}).get('state')=='too_small'
     except Exception: small_=None
-    x7_=exps.get('v7'); ATR.snapshot(f'{HOME}/state/attrib_days.jsonl',day,eq_,btc_,px,b_.hv_btc(),hvc_,None if x7_ is None else float(x7_)/100.,fees_,small_)
-    v_=ATR.build(ATR.read(f'{HOME}/state/attrib_days.jsonl'),LOOP.series('real'),LOOP.series('v7'),LOOP.series('v7n'))
+    x7_=exps.get('v7'); xs_=exps.get('v7ns'); ATR.snapshot(f'{HOME}/state/attrib_days.jsonl',day,eq_,btc_,px,b_.hv_btc(),hvc_,None if x7_ is None else float(x7_)/100.,fees_,small_,v7ns_exposure=None if xs_ is None else float(xs_)/100.)
+    v_=ATR.build(ATR.read(f'{HOME}/state/attrib_days.jsonl'),LOOP.series('real'),LOOP.series('v7'),LOOP.series('v7n'),v7ns=LOOP.series('v7ns'))
     v_['made']=round(time.time()); AIO.write_json(f'{HOME}/state/attrib.json',v_)
     return v_
 def attrib_view():
@@ -3603,11 +3686,24 @@ def real_index(b_):
     """The real account's value without the money that came in or went out after the loop started (so a deposit is not a gain)."""
     st_=b_.status or {}; eq=st_.get('equity')
     if not eq: return None
+    if ES('real_twr'):
+        # V0.06: time-weighted (livebot.perf_ratio: each flow at the value just before it). Subtracting the flows (9.9.x) measured the
+        # gain on a deposit against a base without it, so the days after a deposit looked better than they were. The index is anchored to
+        # the last value already in the loop's ledger, so the switch day has no jump.
+        try:
+            pr_=b_.perf_ratio(float(eq))
+            if pr_ and pr_>0:
+                A_=LOOP.st.setdefault('real_twr_anchor',{})
+                if b_.name not in A_:
+                    L_=(LOOP.st.get('ledger') or {}).get('real' if b_.name=='main' else f'real_{b_.name}') or []
+                    A_[b_.name]=(float(L_[-1][1])/pr_) if L_ else float(eq)/pr_
+                return float(A_[b_.name])*pr_
+        except Exception: log('real twr',traceback.format_exc()[-200:])
     t0=LOOP.st.setdefault('real_t0',{}).setdefault(b_.name,time.time())
     fl=sum(float(f.get('usd') or 0) for f in (b_.st.get('flows') or []) if float(f.get('t') or 0)>t0)
     return float(eq)-fl
 SEEDABLE=('v7','hold','v7m','v7m_half','hv_shadow','hv_h','brain')      # 9.9.12: the plain hourly harvest and the continuous brain too
-SEEDABLE_V7=('v7v','v7n','v7s','v6c')        # V0.04: V8 and the V7 control accounts: the same frozen code replayed from 2016 (their verdict at 14 live days, not 56)
+SEEDABLE_V7=('v7v','v7n','v7ns','v7s','v6c')        # V0.04: V8 and the V7 control accounts: the same frozen code replayed from 2016 (their verdict at 14 live days, not 56)
 def v7_family_hist(f_):
     """V0.04: the daily value of V8 (v7v) or a V7 control account (CTRL) over all history from 2016: the same frozen call the live account
     makes, as the history page and the portfolio study already run it (hist=True: no pinning). For the loop's starting point."""
@@ -3656,7 +3752,7 @@ def loop_seed(pr,r7,day):
 def loop_job(pr,r7,px):
     """8.2: one row a day for every family, the verdicts, and on Mondays the decisions (inside the envelope, else proposals)."""
     day=pr['day']; s=snapshot(); vals={}
-    for k in ('v7','v7n','v7v','v7s','v6c','v6','v5','v4','v3','d','s1'):
+    for k in ('v7','v7n','v7ns','v7v','v7s','v6c','v6','v5','v4','v3','d','s1'):
         a_=s.get(k)
         if isinstance(a_,dict) and a_.get('value'): vals[k]=a_['value']
     vals['hold']=px
@@ -3937,6 +4033,7 @@ def control_view():
     put('twin',lambda: dict(active=[dict(kind='twin',reason=str(x_.get('reason'))[:160]) for x_ in H_ if x_.get('kind')=='twin']))
     put('risk_reset',lambda: dict())
     put('cancel_foreign',lambda: dict())
+    put('verify_exec',lambda: dict(**{k_:(st_.get('exec_verify') or {}).get(k_) for k_ in ('t','post_only','taker_rate')},post_only_state=(st_.get('order_types') or {}).get('post_only')))
     put('continue',lambda: dict(candidates=[dict(idx=x_['idx'],name=x_['name'],version=x_['version']) for x_ in UPG.continue_candidates(HOME)]))
     put('move_back',lambda: dict(possible=os.path.exists(f'{HOME}/state/continued.json')))
     put('migrate',lambda: dict())
@@ -4074,7 +4171,7 @@ def machine_view():
     v=health_view(); v['supervisor']=SUP.view(); v['profile']=HLT.machine_profile(HOME); return v
 def snapshot(hist=False):
     with L: s=dict(S)
-    p=s['price']; s['v7']=acct(s.get('v7'),p); s['v7s']=acct(s.get('v7s'),p); s['v7v']=acct(s.get('v7v'),p); s['s1']=acct(s.get('s1'),p); s['v7n']=acct(s.get('v7n'),p)
+    p=s['price']; s['v7']=acct(s.get('v7'),p); s['v7s']=acct(s.get('v7s'),p); s['v7v']=acct(s.get('v7v'),p); s['s1']=acct(s.get('s1'),p); s['v7n']=acct(s.get('v7n'),p); s['v7ns']=acct(s.get('v7ns'),p)
     try:
         pf_=json.load(open(PFF,encoding='utf-8')) if os.path.exists(PFF) else None; vals={k:s[k]['value'] for k in ('v7n','v7v','s1') if isinstance(s.get(k),dict) and s[k].get('value') is not None}
         pv=BR.pf_value(pf_,vals) if p else None
@@ -4111,7 +4208,7 @@ def hist_get(start):
         return b
 HALLC={'busy':set(),'err':{}}
 HALL_KEYS=[('v7','V7 (ראשי)','ליבת V3, קניית טווח, ריבית ושורט של 50% כשיעד הליבה 25% או פחות'),('v7v','V8 מועמד','V7 עם יעד ליבה שקטן כשהתנודתיות גבוהה, בלי ריבית'),
-           ('v7n','V7 בלי ריבית','V7 בלי ריבית על מזומן'),('v7s','V7 בלי קניית טווח','ליבה, ריבית ושורט'),('v6c','V7 בלי טווח ושורט','ליבה וריבית'),('v6','V6','ליבה, קניית טווח וריבית'),
+           ('v7n','V7 בלי ריבית','V7 בלי ריבית על מזומן'),('v7ns','V7 ספוטי','V7 בלי ריבית ובלי שורט: המדד של החשבון האמיתי'),('v7s','V7 בלי קניית טווח','ליבה, ריבית ושורט'),('v6c','V7 בלי טווח ושורט','ליבה וריבית'),('v6','V6','ליבה, קניית טווח וריבית'),
            ('v5','V5','ליבה וקניית טווח שבוחרת הגדרות כל רבעון'),('v4','V4','ליבה וקניית טווח בהגדרה קבועה'),('v3','V3 ליבה','יעד חשיפה יומי של המוח בלבד'),
            ('hv','קציר טווח (מסלול 8.1)','מנות של D לבד, בעמלה של החשבון, בלי ליבה'),('d','D','המנוע הישן: גל ראשי ומנות קציר'),('hold','החזקה','קנייה ביום הראשון והחזקה')]
 CANC={}
@@ -4198,7 +4295,7 @@ def hist_all_build(start):
     except Exception: log('hist all v3',traceback.format_exc()[-200:])
     for k_,fn in (('v4',lambda: decide_v4(m,pr,start,I_)),('v5',lambda: decide_v5(m,pr,start,I_,F)),
                   ('v6',lambda: W6.simulate(I_,start=start,capital=PARAM['capital'],F=F,trips=(pr['v5_trips'] if EXCH=='binance' else pr.get('v6_trips') or pr.setdefault('v6_trips',W6.replay(W6.Z.Prep(I_,F),EXCH))),rf=W6.load_rf(RFX),exchange=EXCH)),
-                  ('v7',lambda: decide_v7(m,pr,start,I_,F,hist=True)),('v7n',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True)),('v7s',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.)),
+                  ('v7',lambda: decide_v7(m,pr,start,I_,F,hist=True)),('v7n',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True)),('v7ns',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.)),('v7s',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.)),
                   ('v6c',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.,short=0.)),('v7v',lambda: decide_v7vt(m,pr,start,I_,F,hist=True))):
         try: S_[k_]=eq_of(fn())
         except Exception: log('hist all',k_,traceback.format_exc()[-200:])
@@ -4298,6 +4395,7 @@ ACC={'v7':(LED7,LOG7,'v7','V7: החשבון הראשי. ליבת V3, קניית 
      'v7s':(f'{HOME}/state/ledger_v7s.csv',LOGC,'v7s','ביקורת: V7 בלי קניית טווח (ליבה, ריבית ושורט). ההפרש מ-V7 הוא תרומת קניית הטווח.'),
      'v6c':(f'{HOME}/state/ledger_v6c.csv',LOGC,'v6c','ביקורת: V7 בלי קניית טווח ובלי שורט (ליבה וריבית). ההפרש מ-v7s הוא תרומת השורט.'),
      'v7n':(f'{HOME}/state/ledger_v7n.csv',LOGN,'v7n','V7 בדיוק, בלי ריבית על מזומן. כך רואים כמה הבוט מרוויח מהמסחר בלבד.'),
+     'v7ns':(f'{HOME}/state/ledger_v7ns.csv',LOGNS,'v7ns','V7 בלי ריבית ובלי שורט (V0.06): מה שחשבון ספוט ב-CEX.IO יכול לעשות. המדד של תחום הרווח.'),
      'v7v':(LEDV,LOGV,'v7v','V8 מועמד (בלי ריבית): V7 עם יעד ליבה שקטן כשהתנודתיות גבוהה (יעד תנודתיות 40%). עבר בדיקה שנקבעה מראש ב-11.11.2026: מ-2022 שארפ 1.23 מול 1.16, ירידה מרבית 28.3% מול 30.0%, ו-93% מהשווי הסופי של V7.'),
      's1':(LEDS1,LOGS1,'s1','תנודות קצרות: קנייה כשהמודל נותן 65% ומעלה, יעד 5% ועצירה 5%, עד 7 ימים. עבר את הכללים שנקבעו מראש (מ-2022: ‏109 עסקאות, ממוצע +0.85% אחרי עלויות, t ‏2.06), אבל שביר.')}
 ACH={}
@@ -4677,7 +4775,7 @@ def magnitude_job():
     before their outcome, the history, the vault and the live record graded; alive only with all three (research_V0.05/PREREG.md)"""
     S_=x28_store()
     if S_ is None: return None
-    D_=MGN.daily_rv(S_,f'{HOME}/state/magnitude_rv.csv'); r_=MAGN.run(D_)
+    D_=MGT.daily_rv(S_,f'{HOME}/state/magnitude_rv.csv'); r_=MAGN.run(D_)
     return dict(ok=bool(r_.get('ok')),alive=r_.get('alive'),why=r_.get('why'))
 def magnitude_view():
     v_=x28_file('state/magnitude.json','magnitude') or {}
@@ -5665,6 +5763,7 @@ class H(BaseHTTPRequestHandler):
             elif a=='test_margin': r=bot.test_margin()
             elif a=='test_margin_api': r=bot.test_margin_api()
             elif a=='test_order_types': r=bot.test_order_types()
+            elif a=='verify_execution': r=bot.verify_execution() if consent_ok('verify_exec',b) else dict(ok=False,error=consent_err('verify_exec'))     # V0.06: two deliberate minimum orders
             elif a=='rebase': r=bot.rebase()
             elif a=='liquidate': r=bot.liquidate(b.get('confirm'))
             elif a=='order': r=bot.manual_order(b.get('side'),b.get('kind'),b.get('usd'),b.get('btc'),b.get('price'))

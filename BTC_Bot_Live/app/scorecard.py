@@ -422,7 +422,7 @@ def goal_rating(x):
     ld = int(g('live_days') or 0); t = g('t_vs_v7'); tr = g('t_vs_v7_raw'); fb = g('profit_bench')
     # V0.05: t_vs_v7 is the fair one (V7 without the interest on idle cash the account cannot earn, unless profit.bench says otherwise);
     # V7 as it is is shown beside it with no points, so the interest is visible and does not decide
-    vs = 'V7 בלי ריבית' if fb in (None, 'v7n') else 'V7'
+    vs = 'V7 ספוטי (בלי ריבית ובלי שורט)' if fb in (None, 'v7ns') else 'V7 בלי ריבית' if fb == 'v7n' else 'V7'      # V0.06: the spot benchmark
     raw_ = [] if tr is None or fb in ('v7',) else [(f'להשוואה: מול V7 כמו שהוא (עם ריבית על המזומן), t={float(tr):.2f}', 0.)]
     if ld < 30 or t is None: area('profit', [(f'פחות מ-30 ימים חיים או בלי t מול {vs}: לא הוכח', 2.)] + raw_, f'רווח מוכח: 30 ימים חיים לפחות ו-t חיובי מול {vs} (עכשיו {ld} ימים)')
     else: area('profit', [(f't מול {vs} על הימים החיים (קובע)', max(0., min(10., 5. + 2.5 * float(t))))] + raw_, f'יתרון מוכח מול {vs}')

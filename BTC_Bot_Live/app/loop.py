@@ -90,6 +90,7 @@ FAM = {
     'v7n': dict(label='V7 בלי ריבית', test='כמו V7', passed=True, route=None),
     'v7v': dict(label='V8 מועמד: ליבה שמרנית', test='R1: לא עבר כתחליף; מקטין ירידות מעט ומרוויח פחות', passed=False, route='core_conservative'),
     'v7s': dict(label='V7 בלי קניית טווח', test='ביקורת', passed=False, route=None),
+    'v7ns': dict(label='V7 ספוטי (בלי ריבית ובלי שורט)', test='המדד של החשבון האמיתי', passed=True, route=None),
     'v6c': dict(label='ליבה בלבד (המדד)', test='המדד של הלולאה', passed=True, route=None),
     'v6': dict(label='V6', test='גרסה קודמת', passed=False, route=None), 'v5': dict(label='V5', test='גרסה קודמת', passed=False, route=None),
     'v4': dict(label='V4', test='גרסה קודמת', passed=False, route=None), 'v3': dict(label='V3 ליבה', test='גרסה קודמת', passed=False, route=None),
@@ -120,7 +121,8 @@ RULES_L3 = dict(version='L3', written='2026-12-02', min_days=56, live_min=14, t_
                 week_day=0, window_days=365, pending_days=14, seed_days=365, seed_min=60)
 AUTO_CONFIRM = 'אני מאשר אוטונומיה במעטפת'
 LADDER = dict(steps=(.25, .5, 1.), step_days=14, off_weeks=2, written='2026-12-02')
-SAFE_DEF = dict(ladder=True, respect_user=True, total_cap=True, limits=True, promote_phrase=True, mtm_pause=True, rules_v7=True, registry_check=True, seed_history=True)
+SAFE_DEF = dict(ladder=True, respect_user=True, total_cap=True, limits=True, promote_phrase=True, mtm_pause=True, rules_v7=True, registry_check=True, seed_history=True,
+                follow_candidates=True)      # V0.06: a family with no route of its own can be a candidate too (the champion the core follows, under the authority)
 SAFE_OFF = {k: False for k in SAFE_DEF}
 REG_OF = {'hv_shadow': 'R3', 'v7m_half': 'R6b', 'v7m': 'R6', 'v7v': 'R1'}     # the registry test behind each family's 'passed'
 
@@ -162,7 +164,7 @@ class Loop:
         self.rules = (RULES_L3 if self.cfg['seed_history'] else RULES_L2) if self.cfg['rules_v7'] else RULES
         self.test_check = None      # 9.9.3: fn(test id) -> dict(passed=True/False/None, why) from registry.recheck (set by the engine)
         self.route_check = None     # 9.9.3: fn(route) -> dict(ok, why): the route's test recomputed before a promotion is accepted
-        self.real_bench = 'v7n'     # V0.05 (profit.bench): what the real account is measured against; the engine sets it from the config
+        self.real_bench = 'v7ns'    # V0.05 (profit.bench): what the real account is measured against; the engine sets it from the config (V0.06: the spot benchmark)
         try: self.st = json.load(open(self.path, encoding='utf-8'))
         except Exception: self.st = {}
         for k, v in (('ledger', {}), ('verdicts', {}), ('decisions', []), ('misses', []), ('envelope', dict(ENV_DEF)), ('last_day', None), ('last_week', None), ('explore', {}),
@@ -276,7 +278,7 @@ class Loop:
         return bud if ok else 0.
 
     # V0.02: which family may drive the real core (core_follow, under the authority only)
-    FOLLOW_NOT = ('hold', 'real', 'v7', 'v6c', 'mt_alloc')
+    FOLLOW_NOT = ('hold', 'real', 'v7', 'v6c', 'mt_alloc', 'v7ns')
 
     def champion(self):
         """The candidate family (the loop's own verdict 'מועמד לקידום') that has no route of its own and whose daily exposure is recorded,
@@ -371,13 +373,13 @@ class Loop:
         stayed at 2 whatever the account did. The fair benchmark is the same frozen V7 without the interest on idle cash that paper V7 is
         credited and a CEX.IO account does not earn (v7n: the same decisions, t=-21 against V7 over 380 days for that interest alone).
         real_bench='v7' (profit.bench, or an account that earns interest) measures against V7 as it is. Both are kept; vs_bench is the fair one."""
-        fb = self.real_bench if self.real_bench in self.st['ledger'] else R['bench']
+        fb = next((x for x in (self.real_bench, 'v7n') if x in self.st['ledger']), R['bench'])      # V0.06: the spot benchmark; until it has days, V7 without interest
         fair = bench if fb == R['bench'] else self.series(fb)
         raw = self.vs_bench(s, bench, R['window_days']); vb = self.vs_bench(s, fair, R['window_days']) if len(fair) else raw
         if vb and vb.get('t') is not None: v['vs_bench'] = vb; v['vs_bench_pts'] = vb.get('gap_pts')
         if raw and raw.get('t') is not None: v['vs_bench_v7'] = raw
         v['bench_of'] = fb
-        v['fair_why'] = ('V7 בלי הריבית על המזומן: אותן החלטות קפואות, בלי ריבית שהחשבון ב-CEX.IO לא מקבל' if fb == 'v7n' else
+        v['fair_why'] = ('V7 בלי ריבית ובלי שורט: מה שחשבון ספוט ב-CEX.IO יכול לעשות' if fb == 'v7ns' else 'V7 בלי הריבית על המזומן: אותן החלטות קפואות, בלי ריבית שהחשבון ב-CEX.IO לא מקבל' if fb == 'v7n' else
                          'V7 כמו שהוא' if fb == R['bench'] else f'המשפחה {fb}')
 
     def _passed(self, f, meta):
@@ -429,7 +431,7 @@ class Loop:
                     v['start'] = dict(days=st_.get('n'), t=st_.get('t'), gap_pts=st_.get('gap_pts'), dd_pct=st_.get('dd_pct'), bench_dd_pct=st_.get('bench_dd_pct'),
                                       until=self.st['seed'][f].get('until'), live_days=int(vl.get('n') or 0), live_t=vl.get('t'), live_gap_pts=vl.get('gap_pts'))
             vb = None if f == R['bench'] else self.vs_bench(self.series_seeded(f) if has_seed else s, bench_x if has_seed else bench, R['window_days'])
-            if f == R['bench'] or f in ('hold', 'real') or f.startswith('real_'):
+            if f == R['bench'] or f in ('hold', 'real', 'v7ns') or f.startswith('real_'):
                 v.update(verdict='מדד', why='המדד של הלולאה' if f == R['bench'] else 'להשוואה')
                 if f == 'real' or f.startswith('real_'): self._real_standing(v, s, bench, R)
             elif has_seed and int(vl.get('n') or 0) < int(R['live_min']):
@@ -453,8 +455,10 @@ class Loop:
                     if t is not None and t >= R['t_min']:
                         v.update(verdict='פספוס לחקירה', why=f"נכשל במבחן אבל מקדים את V7 במובהק (t={ts} על {vb['n']} ימים, {vb['gap_pts']:+.1f} נקודות): נכנס לסבב המחקר הבא")
                     else: v.update(verdict='נשאר בצל', why='נכשל במבחן שנרשם מראש' + ('; הבדיקה מחדש על הנתונים של היום נכשלה' if chk and chk.get('passed') is False else ''))
-                elif meta['route'] and t is not None and t >= R['t_min'] and vb['dd_pct'] >= vb['bench_dd_pct'] - R['promote_dd_pts']:
-                    v.update(verdict='מועמד לקידום', why=f"עבר מבחן, מקדים את V7 במובהק: t={ts} על {vb['n']} ימים ({vb['gap_pts']:+.1f} נקודות), ירידה {vb['dd_pct']:.1f}% מול {vb['bench_dd_pct']:.1f}%")
+                elif (meta['route'] or (self.cfg.get('follow_candidates', True) and f not in self.FOLLOW_NOT and not f.startswith(('hv_', 'fx_')))) and t is not None and t >= R['t_min'] and vb['dd_pct'] >= vb['bench_dd_pct'] - R['promote_dd_pts']:
+                    # V0.06: until V0.05 only a family with a route could be a candidate, and the champion (core_follow) looks only at families
+                    # without one, so the core could never follow anything
+                    v.update(verdict='מועמד לקידום', why=f"עבר מבחן, מקדים את V7 במובהק: t={ts} על {vb['n']} ימים ({vb['gap_pts']:+.1f} נקודות), ירידה {vb['dd_pct']:.1f}% מול {vb['bench_dd_pct']:.1f}%" + ('' if meta['route'] else ' · בלי מסלול משלו: הליבה יכולה לעקוב אחריו (תחת הסמכות)'))
                 else: v.update(verdict='פועל כרגיל' if meta['route'] else 'מדד', why=f"t={ts} מול V7 על {vb['n']} ימים ({vb['gap_pts']:+.1f} נקודות); קידום רק מ-t={R['t_min']:g}")
             out[f] = v
         self._hv_real(out, harvest_lots, harvest_capped, books, day)

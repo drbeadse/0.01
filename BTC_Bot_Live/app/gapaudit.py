@@ -57,6 +57,10 @@ GATES = dict(
     hv_daycap=_g('קציר טווח: תקרת הפקודות היומית', 'budget'), hv_btc_held=_g('קציר טווח: הביטקוין מוחזק בפקודה אחרת', 'budget'),
     churn=_g('קנייה-וביטול: פקודות שבוטלו בלי מילוי (V0.02)', 'rule'),
     net_conflict=_g('פקודה הוחזקה: מסלול אחר שלח באותו מחזור פקודה הפוכה שחוצה את המחיר (V0.03)', 'rule'),
+    # V0.06
+    core_band=_g('ליבה: הפער מ-V7 בתוך רצועת 2% (כמו V7 הקפוא)', 'rule'), cliff=_g('השווי קרוב לצוק: צעד של V7 קטן מהמינימום של הבורסה', 'exchange'),
+    fee_changed=_g('העמלה שהבורסה מצהירה עליה השתנתה', 'exchange'), halt_entry=_g('עצירת כניסות בלבד (יציאות מותרות)', 'risk'),
+    kill_switch=_g('מתג עצירה אוטומטי: פעילות חריגה (פקודות, דחיות, יתרה או פער מחיר)', 'risk'), onchain_hold=_g('נתוני on-chain ישנים: היעד המלא האחרון מוחזק', 'data'),
     # the engine's own gates (read from the minute snapshots; the executor never sees them)
     cost_gate=_g('שער העלות: התנועה הצפויה קטנה מעלות סבב', 'model'), loop_shadow=_g('שיטה במעגל רצה בצל בלבד', 'model'),
     # the error loop

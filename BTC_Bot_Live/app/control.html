@@ -63,6 +63,7 @@ const A={
  twin:{run:c=>lp('resume',{kind:'twin',confirm:c}),runtxt:'המשך'},
  risk_reset:{run:c=>p2('/api/safety/risk_reset',{group:'live',confirm:c}),runtxt:'אפס'},
  cancel_foreign:{link:'/live'},
+ verify_exec:{run:c=>lp('verify_execution',{confirm:c}),runtxt:'הרץ פעם אחת'},
  continue:{run:c=>p2('/api/tools/continue',{confirm:c}),runtxt:'המשך מהתיקייה הקודמת'},
  move_back:{run:c=>p2('/api/tools/move_back',{confirm:c}),runtxt:'החזר'},
  migrate:{link:'/live'},
@@ -82,6 +83,7 @@ function stateText(k,s){
  if(k.startsWith('margin_')&&s.exists===false)return "אין חשבון מרג'ין";
  if(k=='margin_live')return s.on?'כסף אמיתי':(s.state||'—');
  if(k=='margin_discover')return s.done?'נבדק':'לא נבדק';
+ if(k=='verify_exec')return s.t?('נבדק '+s.t+': post-only '+({proven:'מוכח',ignored:'לא נאכף',unproven:'לא הוכרע',refused_unclear:'לא הוכרע'}[s.post_only]||'—')+(s.taker_rate!=null?' · taker '+(s.taker_rate*100).toFixed(3)+'%':'')):('לא נבדק'+(s.post_only_state?' · מצב post-only: '+s.post_only_state:''));
  if(k=='resume'||k=='twin')return (s.active||[]).length?('עצירה פעילה: '+s.active.map(x=>x.reason).join('; ')):'אין עצירה';
  if(k=='continue')return (s.candidates||[]).length?('אפשר להמשיך מ: '+s.candidates.map(x=>x.version+' ('+x.name+')').join(', ')):'אין תיקייה קודמת עם מצב';
  if(k=='move_back')return s.possible?'אפשר להחזיר':'התיקייה הזו לא המשיכה תיקייה קודמת';
