@@ -21,7 +21,7 @@ def run(E, rounds=3):
 
 
 # ---- 1. the churn warning, on the real account's prices with the V0.01 behaviour (hv_n_sticky off)
-E = env(hv_n_sticky=False, hv_cap_keep=False); run(E); b = E.bot
+E = env(hv_n_sticky=False, hv_cap_keep=False, kill_switch=False); run(E); b = E.bot      # V0.06: the kill switch (on by default) blocks this loop's buys; tested in test_v006_exec
 W = b.st.get('warnings') or {}
 check('1a. the harvest\'s buy-and-cancel loop raises a warning (6 cancels or more in an hour, no fill)', 'churn_harvest' in W and 'קנייה-וביטול' in W['churn_harvest']['reason'], list(W))
 check('1b. it is a warning: the account keeps trading, nothing halted', not E.halts() and b.st['mode'] == 'live')

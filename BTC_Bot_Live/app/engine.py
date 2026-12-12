@@ -72,7 +72,7 @@ try:
 except Exception as _e: print('migration failed:',type(_e).__name__,_e); MIGRATED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
 if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
 conf=json.load(open(CFG,encoding='utf-8')); PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
-import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGT, attrib as ATR, crowd as CRW
+import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGT, attrib as ATR, crowd as CRW, markouts as MKO
 LINEAGE=None
 try:      # V0.03 (continuity.merge): the history of earlier folders, of the package's baseline and of staged backup zips, added before anything reads state
     if (conf.get('continuity') or {}).get('merge',True) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)):
@@ -120,6 +120,21 @@ def cfgv(sec,key,default):
         v=(conf.get(sec) or {}).get(key,default); return default if v is None else v
     except Exception: return default
 ES=lambda k,d=True: cfgv('engine_safety',k,d)      # safety and correctness switches of the engine (default on)
+# V0.06 (the research: one decision path, a light loop): parts with no route to the goal or no test behind them are frozen. The code stays;
+# config.json "freeze": {"<key>": false} brings one back. A section of its own, so a config.json that names engine_safety.arena true still freezes it.
+FREEZE={'arena':('הזירה ומחולל הכללים','אף אלוף לא עבר את הכספת; מאות כללים בכל שעה עולים במעבד ובזיכרון במחשב של 4GB'),
+        'multi':('מטבעות נוספים וחוזים על נייר','לא ספוט ביטקוין ואין להם מסלול לכסף; הורדת אלפי קבצים'),
+        'futx':('רשת הבדיקה של החוזים','דורשת מפתח בדיקה, ואין לה קשר למטרה של חשבון ספוט'),
+        'ideas':('רעיונות ממודל שפה לזירה','הזירה מוקפאת; המפקח (aisuper) מחליף אותם בהצעות שנרשמות כהשערות'),
+        'scen_bar':('מנוע התרחישים בכל נר','לא עבר מבחן; נשאר רק הצל של הליבה'),
+        'analog':('מצבים דומים כמקור חי','נכשלו בלוח (analog_1d/7d); נשארים הקשר בלבד'),
+        'margin_live':("שלב הכסף האמיתי של המרג'ין",'אין חשבון מרג׳ין מאומת; השורט נשאר על נייר')}
+FRZ=lambda k: bool(cfgv('freeze',k,True))
+try: MGN.FROZEN_LIVE=FRZ('margin_live')
+except Exception: pass
+def frozen_view():
+    """V0.06: what is frozen, why, and how to bring it back"""
+    return dict(ok=True,items=[dict(key=k_,he=v_[0],why=v_[1],frozen=FRZ(k_)) for k_,v_ in FREEZE.items()],how='להפשרה: config.json, "freeze": {"<מפתח>": false}, והפעלה מחדש')
 import tf28 as TF28, histstore as HST, candlex as CDX, costs as CST, measure as MSR, stamp as STM, gapaudit as GAP, lessons as LSN, learn28 as L28, unified as UNI     # 9.9.24: the 28 frames, the full history, measured percents, the gap audit, the error loop, the stamp, the unified snapshot
 import tlsfix as TLSF, liveness as LIV, loopseed as LSD, mergebuf as MGB, barcache as BCH, v7lab as VLB, tradeplan as TPL, constants as KST, arena as ARN, diversity as DIV, consensus as CNS, execlearn as XL, autoresearch as ARS
 TLS_MODE=TLSF.install(bool(ES('tls_os_check')))     # 9.9.7: HTTPS certificates checked as the operating system does (see tlsfix.py), before any thread opens a connection
@@ -2056,7 +2071,7 @@ def arena_book_status(need_days=60):
     return dict(days=len(days_),need=need_days,ready=len(days_)>=need_days,status=('מוכן' if len(days_)>=need_days else f'לא מספיק היסטוריה: {len(days_)} ימי הקלטה של ספר הפקודות מתוך {need_days}'))
 def arena_job():
     """9.9.18: the arena, once an hour on the hourly bars: the judge, the meta account, the plans; breeding once a day."""
-    if ARX['busy'] or not ES('arena'): return
+    if ARX['busy'] or not ES('arena') or FRZ('arena'): return
     h_=BHX.get('h')
     if h_ is None or len(h_)<24*400: return
     ARX['busy']=True
@@ -2075,7 +2090,7 @@ MTX={'c':None,'m':None,'busy':False,'t':0}
 def multi_job():
     """9.9.20: several coins, several tracks, on paper (coins.py, multi.py). In its own thread, once an hour: first the missing history
     files (public, resumable), then every track over the whole history, the judge, and one more hour of the live record."""
-    if MTX['busy'] or not ES('multi'): return
+    if MTX['busy'] or not ES('multi') or FRZ('multi'): return
     MTX['busy']=True
     try:
         import coins as CNZ, multi as MLT
@@ -2119,7 +2134,7 @@ def super_job():
     SPX['busy']=True
     try:
         fc_=conf.get('futures_test') or {}
-        if fc_.get('enabled') and MTX['m'] is not None and MTX['m'].targets:
+        if fc_.get('enabled') and not FRZ('futx') and MTX['m'] is not None and MTX['m'].targets:
             r_=futx().run(MTX['m'].targets,MTX['m'].prices,enabled=True)
             if r_.get('sent') or r_.get('rejected') or r_.get('why'): log('futures test','sent',len(r_.get('sent') or []),'rejected',len(r_.get('rejected') or []),r_.get('why') or '')
         d_=time.strftime('%Y-%m-%d',time.gmtime())
@@ -2143,14 +2158,14 @@ def super_job():
             hc_=h_['close'].iloc[:-1]; hc_=hc_.set_axis(hc_.index.tz_localize(None)) if hc_.index.tz is not None else hc_
             ro_=part('regime',lambda: SPX['reg'].step(hc_,C_ if C_ is not None and len(C_) else None))
             if ro_ and ro_.get('unusual') and SPX.get('reg_told')!=ro_.get('day'): SPX['reg_told']=ro_.get('day'); tg('🌡 מצב שוק חריג: '+', '.join(m_['he'] for m_ in ro_['measures'] if m_['far'])+'. אזהרה בלבד; שום פוזיציה לא משתנה.')
-        if MTX['c'] is not None and arena().st.get('pop'):
+        if not FRZ('arena') and MTX['c'] is not None and arena().st.get('pop'):
             fr_={}
             for s_ in MTX['c'].universe:
                 k_=MTX['c']._read(s_,'1h')
                 if len(k_)>=24*500: fr_[s_]=ARXC.coin_frame(k_)
             SPX['ax']=part('arena on coins',lambda: ARXC.run(fr_,arena().st['pop'],int(arena().st.get('tested') or 0)))
         I_=SPX['ideas']
-        if I_.due() and ES('arena'):
+        if I_.due() and ES('arena') and not FRZ('arena') and not FRZ('ideas'):
             ao_=arena().out or {}
             r_=part('ideas',lambda: I_.ask(ARN_.GRID['compose'],dict(market=ao_.get('market'),lessons=ao_.get('lessons'),top=[x_['text'] for x_ in (ao_.get('profit') or [])[:8]],kinds=ao_.get('kinds'))))
             got_=I_.take()
@@ -2414,6 +2429,24 @@ def book_depth(side):
         bk=cex_book_now()
         return EXE.depth_from_book(bk,side) if bk else None
     except Exception: return None
+def ref_extra():
+    """V0.06: what every plan carries for the order record (livebot._life): the Binance and Bitstamp mids from the recorder when fresh, and
+    the dollar-shekel rate when the user keeps one (config.json tax.usd_ils, or data/collect/usd_ils.csv: t,rate). Never raises."""
+    out={}
+    try:
+        R_=(getattr(REC[0],'book_now',None) or {}) if REC[0] else {}; ref_={}
+        for v_ in ('binance','bitstamp'):
+            b_=R_.get(v_)
+            if b_ and time.time()-float(b_.get('t') or 0)<=120 and b_.get('bid') and b_.get('ask'): ref_[v_]=round((float(b_['bid'])+float(b_['ask']))/2,2)
+        if ref_: out['ref']=ref_
+    except Exception: pass
+    try:
+        r_=cfgv('tax','usd_ils',None)
+        if r_ is None and os.path.exists(f'{HOME}/data/collect/usd_ils.csv'):
+            r_=float(open(f'{HOME}/data/collect/usd_ils.csv',encoding='utf-8').read().strip().splitlines()[-1].split(',')[-1])
+        if r_: out['usd_ils']=float(r_)
+    except Exception: pass
+    return out
 def cex_book_now(max_age_s=120):
     """V0.06: the recorder's latest CEX.IO book metrics (book_now['cex']), when fresh. Until V0.05 this called Recorder.view(t), which takes
     no argument, and read a key it does not have: the depth split of large orders never ran."""
@@ -2671,6 +2704,83 @@ def liveness_off():
     if not cfgv('scen','enabled',True) or not cfgv('scen','paper',True): off.append('scen')
     if not conf.get('lab_on',True): off.append('lab')
     return off
+PHT={'ph':None,'t':time.time()}
+def auto_backup_job():
+    try:
+        r_=TL.auto_backup(HOME,PKG)
+        if r_: log('auto backup',r_)
+    except Exception as e: log('auto backup failed',type(e).__name__)
+HBP={'t':0,'last':None}
+def ops_ping():
+    """V0.06 (ops.heartbeat_url): a dead-man ping every 5 minutes to an outside watcher (healthchecks.io or the like), sent only while the
+    decision is fresh (under 15 minutes old). When the bot, the computer or the internet stops, the pings stop and the watcher alerts."""
+    u_=str(cfgv('ops','heartbeat_url','') or '').strip()
+    if not u_ or not u_.startswith('https://') or time.time()-HBP['t']<300: return
+    dtm=S.get('decision_time')
+    if not dtm: return
+    age_=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(dtm).replace(tzinfo=dt.timezone.utc)).total_seconds()
+    if age_>900: return
+    HBP['t']=time.time()
+    def go():
+        try: urllib.request.urlopen(urllib.request.Request(u_,headers={'User-Agent':'btc-bot-live'}),timeout=10).read(64); HBP['last']=dict(t=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime()),ok=True)
+        except Exception as e_: HBP['last']=dict(t=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime()),ok=False,error=type(e_).__name__)
+    threading.Thread(target=go,daemon=True).start()
+SLO={'day':None}
+def slo_daily(force_day=None):
+    """V0.06: one line a day in state/slo.jsonl for the day before (UTC): the money path's p50/p95 seconds, the bars that had no decision,
+    the restarts (stall exits), the memory peak and the paper stages' time. Read from the decision record (state/decisions)."""
+    d_=force_day or (dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=1)).strftime('%Y-%m-%d')
+    if SLO['day']==d_ and not force_day: return None
+    if not force_day and dt.datetime.now(dt.timezone.utc).hour<1: return None
+    SLO['day']=d_; p_=f'{HOME}/state/slo.jsonl'
+    try:
+        if not force_day and os.path.exists(p_) and any(json.loads(x_).get('day')==d_ for x_ in open(p_,encoding='utf-8').read().splitlines()[-5:] if x_.strip()): return None
+    except Exception: pass
+    rows=[]
+    try:
+        for x_ in open(f'{HOME}/state/decisions/{d_[:7]}.jsonl',encoding='utf-8'):
+            try:
+                r_=json.loads(x_)
+                if str(r_.get('bar') or '')[:10]==d_: rows.append(r_)
+            except Exception: pass
+    except Exception: pass
+    ms_=sorted(float(r_['money_s']) for r_ in rows if r_.get('money_s') is not None)
+    q_=lambda a,p: None if not a else round(a[min(len(a)-1,int(p*(len(a)-1)+.5))],2)
+    bars={int(r_.get('cycle_id','')[9:11] or 0)*12+int(r_.get('cycle_id','')[11:13] or 0)//5 for r_ in rows if r_.get('money_ok')}
+    st_=[]
+    try: st_=[json.loads(x_) for x_ in open(f'{HOME}/state/stall.jsonl',encoding='utf-8') if x_.strip()]
+    except Exception: pass
+    mem_=None
+    try:
+        import resource as RS_; mem_=round(RS_.getrusage(RS_.RUSAGE_SELF).ru_maxrss/1024.)
+    except Exception: pass
+    paper_=sorted(sum(float((r_.get('stages') or {}).get(k_) or 0) for k_ in ('D','V3','V4','V5','V6')) for r_ in rows)
+    rec=dict(day=d_,bars=len(rows),money_p50_s=q_(ms_,.5),money_p95_s=q_(ms_,.95),no_decision=max(0,288-len(bars)) if rows else None,
+             money_fail=sum(1 for r_ in rows if r_.get('money_ok') is False),restarts=sum(1 for x_ in st_ if str(x_.get('t') or '')[:10]==d_),
+             mem_peak_mb=mem_,paper_p95_s=q_(paper_,.95),paper_daily=bool(ES('paper_daily')))
+    try:
+        with open(p_,'a',encoding='utf-8') as f_: f_.write(json.dumps(rec,ensure_ascii=False)+'\n')
+    except Exception: pass
+    if not force_day and rows and ((rec['money_p95_s'] or 0)>60 or (rec['no_decision'] or 0)>12 or rec['restarts']): tg(f"📉 שורת השירות של {d_}: נתיב הכסף p95 {rec['money_p95_s']} שנ', נרות בלי החלטה {rec['no_decision']}, הפעלות מחדש {rec['restarts']}")
+    return rec
+def slo_view():
+    try: L_=[json.loads(x_) for x_ in open(f'{HOME}/state/slo.jsonl',encoding='utf-8').read().splitlines()[-30:] if x_.strip()]
+    except Exception: L_=[]
+    return dict(ok=True,rows=L_,heartbeat=dict(url_set=bool(str(cfgv('ops','heartbeat_url','') or '').strip()),last=HBP['last']))
+def stall_exit(why):
+    """V0.06: the stall guard's exit: a Telegram message first (sent directly, with a short timeout: the queue thread dies with the process),
+    a line in state/stall.jsonl, then exit so START_WINDOWS.cmd starts the bot again"""
+    log('stall:',why,'restarting')
+    try:
+        with open(f'{HOME}/state/stall.jsonl','a',encoding='utf-8') as f_: f_.write(json.dumps(dict(t=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime()),why=why,phase=S.get('phase'),decision_time=S.get('decision_time')),ensure_ascii=False)+'\n')
+    except Exception: pass
+    if ES('stall_tg',True) and conf.get('telegram_token') and conf.get('telegram_chat_id'):
+        try:
+            t_=threading.Thread(target=tg_send,args=(f'⚠️ הבוט נתקע ומופעל מחדש: {why}. הפקודות בבורסה נשארות; פקודות ממתינות של הליבה פוקעות לבד (GTD).',),daemon=True); t_.start(); t_.join(8)
+        except Exception: pass
+    try: flush_rec()
+    except Exception: pass
+    time.sleep(2); os._exit(2)
 def heartbeat_loop():
     nb=0; no_=0
     while True:
@@ -2683,16 +2793,26 @@ def heartbeat_loop():
             JOBS.thread('opps',opps_job,wait=1800)
         if time.time()>nb and time.time()-STARTED>600:
             nb=time.time()+3600
-            try:
-                r_=TL.auto_backup(HOME,PKG)
-                if r_: log('auto backup',r_)
-            except Exception as e: log('auto backup failed',type(e).__name__)
+            if ES('backup_in_jobs',True): JOBS.thread('auto_backup',auto_backup_job,wait=600,tries=0)       # V0.06: in its own slot; it held the heartbeat (and the stall guard) while it zipped
+            else:
+                try:
+                    r_=TL.auto_backup(HOME,PKG)
+                    if r_: log('auto backup',r_)
+                except Exception as e: log('auto backup failed',type(e).__name__)
+        try: ops_ping()
+        except Exception: pass
+        try: slo_daily()
+        except Exception: log('slo',traceback.format_exc()[-300:])
         try:
             # stall guard: no 5-minute bar processed for 45 minutes while running means something hangs; exit so START_WINDOWS.cmd restarts
             with L: dtm=S.get('decision_time'); ph=S.get('phase'); ltt=S.get('last_trade_time')
             # only when trades still arrive (so the internet works) but the decision loop does not move
             if dtm and ph=='פעיל' and ltt and time.time()-ltt<300 and time.time()-STARTED>3600 and (dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(dtm).replace(tzinfo=dt.timezone.utc)).total_seconds()>2700:
-                log('no new bar for 45 minutes, restarting'); flush_rec(); time.sleep(2); os._exit(2)
+                stall_exit('לא עובד נר חדש כבר 45 דקות (המסחר ממשיך להגיע, אבל לולאת ההחלטות לא זזה)')
+            # V0.06: a daily preparation that hangs (the phase stays 'preparing' for 45 minutes) is a stall too (9.9.24 saw 141-334 s; 45 min is a hang)
+            if ES('stall_prep',True):
+                if PHT.get('ph')!=ph: PHT.update(ph=ph,t=time.time())
+                if str(ph or '').startswith('מכין') and time.time()-PHT['t']>2700 and time.time()-STARTED>3600: stall_exit('ההכנה היומית תקועה 45 דקות')
         except Exception: pass
 SF={}; SFN={}
 def stage_fail(name,trace,money=False,where=None):
@@ -2732,13 +2852,21 @@ def plan_brief(p,mode=None):
                 alloc_would=(p.get('alloc') or {}).get('would_cap') if isinstance(p.get('alloc'),dict) else None)
 class PaceSkip(Exception): pass
 PACE={'ema':None,'last':{},'mode':'every bar'}
+PXD={}                     # V0.06: the last daily run of each paper account (D, V3, V4), marked to the price on the bars in between
+PPR={'pr':None,'n':0}      # V0.06: the number of the daily preparation (a new pr object = a new preparation)
 def pace_note(total_s):
     """9.9.17: how long a bar takes on THIS computer (a moving average over about 12 bars), and what follows from it. Nothing about the
     money path changes with it: only how often the paper control accounts are recomputed. A fast computer runs everything every bar."""
     e_=PACE['ema']; PACE['ema']=float(total_s) if e_ is None else .85*e_+.15*float(total_s)
     PACE['mode']='every bar' if PACE['ema']<90 else ('every 15 minutes' if PACE['ema']<150 else 'every hour')
-def pace_due(name,bar):
-    """True when a paced part should run on this bar: always on a fast computer or with engine_safety.pace off; else every 3rd or 12th bar."""
+def pace_due(name,bar,day=None):
+    """True when a paced part should run on this bar: always on a fast computer or with engine_safety.pace off; else every 3rd or 12th bar.
+    V0.06 (engine_safety.paper_daily, default on): with `day` (the number of the daily preparation) a paper account runs once per preparation:
+    the first bar after it (and after a same-day re-preparation), and is marked to the price on the other bars. Its decisions are daily."""
+    if day is not None and ES('paper_daily'):
+        dd_=PACE.setdefault('day',{})
+        if dd_.get(name)!=day: dd_[name]=day; PACE['last'][name]=bar; return True
+        return False
     if not ES('pace'): return True
     every_={'every bar':1,'every 15 minutes':3,'every hour':12}[PACE['mode']]; last_=PACE['last'].get(name)
     if every_==1 or last_ is None or bar-last_>=every_*300-1: PACE['last'][name]=bar; return True
@@ -3001,7 +3129,7 @@ def mainloop():
             try: rk_=risk_run(px,dq_)
             except Exception: log('risk authority',traceback.format_exc()[-300:])
             CYC['state']=stx_; CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None; tk('risk')
-            extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra())      # 9.9.24: lessons, stamp, realizable (read from memory)
+            extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra(),**ref_extra())      # V0.06: ref (other venues' mids), usd_ils (for the orders' record)      # 9.9.24: lessons, stamp, realizable (read from memory)
             c=core=lots=0.; Vd_=None; ch=None; tv=None; act=[]; closed=openl=None; led=pd.DataFrame(); t3=None; V3=V4v=V5v=V6v=V7v=None; car=None; ch3=ch4=ch5=ch6=None
             money_ok=True
             if (ACCTS or MARG) and SIMRT is not None:
@@ -3017,7 +3145,11 @@ def mainloop():
             try: xp_real_fills()                       # V0.03: every real fill also goes to the experience store (9.0.5)
             except Exception: log('experience fills',traceback.format_exc()[-300:])
             if money_ok: set_(decision_time=dt.datetime.now(dt.timezone.utc).isoformat()[:19],phase='פעיל')
+            if PPR['pr'] is not pr: PPR['pr']=pr; PPR['n']+=1
+            pday_=PPR['n'] if ES('paper_daily') else None
+            paper_now=pace_due('paper',bar,day=pday_) if pday_ is not None else True
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
+                if not paper_now and 'd' in PXD: raise PaceSkip()
                 led,closed,openl=decide(m,pr)
                 if (S.get('error') or '').startswith('החלטות קודמות'): set_(error=None)   # 7.0: the message shows the current state, not an old one
                 ch=None
@@ -3037,11 +3169,17 @@ def mainloop():
                     baseline={'time':str(m.index[-1]),'price':px,'value':Vd_}; wjson(bf,baseline)
                 tgt=pr['E'].dropna(); tv=float(tgt.iloc[-1]*100) if len(tgt) else None
                 act=[{'t':str(x.time)[:16],'track':HE[x.track],'side':HE[x.side],'price':round(x.price,2),'usd':round(x.usd,2)} for x in led.tail(30).itertuples()][::-1]
+                PXD['d']=dict(c=c,core=core,lots=lots,tv=tv,act=act,closed=closed,openl=openl,ch=ch,n=len(led))
                 pd.DataFrame([{'t':str(m.index[-1]),'value':Vd_,'hold':baseline['value']*px/baseline['price'],'px':px}]).to_csv(LOG,mode='a',header=not os.path.exists(LOG),index=False)
+            except PaceSkip:
+                x_=PXD['d']; c,core,lots,tv,act,closed,openl,ch=(x_[k_] for k_ in ('c','core','lots','tv','act','closed','openl','ch')); Vd_=c+(core+lots)*px
+                try: pd.DataFrame([{'t':str(m.index[-1]),'value':Vd_,'hold':baseline['value']*px/baseline['price'],'px':px}]).to_csv(LOG,mode='a',header=not os.path.exists(LOG),index=False)
+                except Exception: pass
             except Exception: stage_fail('D',traceback.format_exc())
             tk('D')
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
                 # V3 core: the main account
+                if not paper_now and 'v3' in PXD: raise PaceSkip()
                 r3=decide_v3(m,pr,run['v3_start'],I_); L3=r3['L']; ch3=None
                 if prev3 is not None and len(prev3):
                     n_=L3.iloc[:len(prev3)]; p_=prev3.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
@@ -3058,10 +3196,22 @@ def mainloop():
                 set_(data_until=str(m.index[-1])[:16],closed=closed,open_lots=openl,phase='פעיל',
                      d=dict(cash=c,btc=core+lots,actions=act,target=tv,integrity=ch,baseline=baseline,n=len(led)),v3=dict(cash=c3,btc=b3,actions=act3,target=t3,integrity=ch3,baseline=base3,n=len(L3)))
                 pd.DataFrame([{'t':str(m.index[-1]),'v3':V3,'d':Vd_,'hold':base3['value']*px/base3['price'],'carry':car,'px':px}]).to_csv(LOG3,mode='a',header=not os.path.exists(LOG3),index=False)
+                PXD['v3']=dict(c3=c3,b3=b3,t3=t3,act3=act3,ch3=ch3,n=len(L3))
+            except PaceSkip:
+                # V0.06: the hours between the daily runs: the same holdings marked to the price; the data time and the phase still move every bar
+                x_=PXD['v3']; c3,b3,t3,act3,ch3=(x_[k_] for k_ in ('c3','b3','t3','act3','ch3')); V3=c3+b3*px
+                car=None
+                try: car=C[0].live['carry']['paper']['value']
+                except Exception: pass
+                set_(data_until=str(m.index[-1])[:16],closed=closed,open_lots=openl,phase='פעיל',
+                     d=dict(cash=c,btc=core+lots,actions=act,target=tv,integrity=ch,baseline=baseline,n=(PXD.get('d') or {}).get('n')),v3=dict(cash=c3,btc=b3,actions=act3,target=t3,integrity=ch3,baseline=base3,n=x_['n'],daily=True))
+                try: pd.DataFrame([{'t':str(m.index[-1]),'v3':V3,'d':Vd_,'hold':base3['value']*px/base3['price'],'carry':car,'px':px}]).to_csv(LOG3,mode='a',header=not os.path.exists(LOG3),index=False)
+                except Exception: pass
             except Exception: stage_fail('V3',traceback.format_exc())
             tk('V3')
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
                 # V4: the main account = the same core plus the range bid on idle cash
+                if not paper_now and 'v4' in PXD: raise PaceSkip()
                 r4=decide_v4(m,pr,run['v4_start'],I_,F_); L4=r4['L']; ch4=None
                 if prev4 is not None and len(prev4):
                     n_=L4.iloc[:len(prev4)]; p_=prev4.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
@@ -3072,6 +3222,8 @@ def mainloop():
                     base4={'time':str(m.index[-1]),'price':px,'value':V4v}; wjson(BF4,base4)
                 act4=[{'t':str(x.time)[:16],'track':HE[x.track],'side':HE[x.side],'price':round(x.price,2),'usd':round(x.usd,2)} for x in L4.tail(30).itertuples()][::-1]
                 o4=r4['order']; set_(v4=dict(cash=c4,btc=b4,actions=act4,target=t3,integrity=ch4,baseline=base4,n=len(L4),order=o4,trips=len(r4['RT'])))
+                PXD['v4']=dict(c4=c4,b4=b4)
+            except PaceSkip: c4,b4=PXD['v4']['c4'],PXD['v4']['b4']; V4v=c4+b4*px
             except Exception: stage_fail('V4',traceback.format_exc())
             tk('V4'); Fb=F_ if ES('f_fresh') else r4['F']        # 9.9.3 (audit Z13/A1): V5-V7 and the jobs after the bar read this bar's forecast even when V4 failed
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
@@ -3079,7 +3231,7 @@ def mainloop():
                 # 9.9.19: V5 and V6 are earlier versions of V7 (the diversity measure: copies of each other). On a slow computer they are
                 # recomputed every 15 minutes or once an hour, and marked to the price in between; on a fast one, every bar. V7 needs V5's
                 # trips of the day, so the first bar of every day always runs them.
-                old_now=pace_due('old',bar) or 'v5_trips' not in pr
+                old_now=pace_due('old',bar,day=pday_) or 'v5_trips' not in pr
                 if not old_now: raise PaceSkip()
                 r5=decide_v5(m,pr,run['v5_start'],I_,Fb); L5=r5['L']; ch5=None
                 if prev5 is not None and len(prev5):
@@ -3137,10 +3289,10 @@ def mainloop():
             if 'V7' in SF: raise RuntimeError('V7 failed this bar: '+SF['V7'].strip().splitlines()[-1][:200])     # what follows reads V7's result
             CUR.update(m=m,pr=pr,I=I_,F=F_,day=pr['day'],r7=r7)
             try:                                       # 9.9.6: the scenario engine (its own thread; it can never stop or slow this loop)
-                if SCN is not None: SCN.on_bar(m,scen_signals(r7))
+                if SCN is not None and not FRZ('scen_bar'): SCN.on_bar(m,scen_signals(r7))
             except Exception: log('scenario engine',traceback.format_exc()[-300:])
             if conf.get('lab_on',True): JOBS.thread('lab_step',lab_step,m,tries=0,exclusive=False)
-            ctrl_now=pace_due('ctrl',bar)                  # 9.9.17: on a slow computer the control accounts (three more full V7 runs) and the V8 candidate run once an hour, not every bar
+            ctrl_now=pace_due('ctrl',bar,day=pday_)                  # 9.9.17: on a slow computer the control accounts (three more full V7 runs) and the V8 candidate run once an hour, not every bar
             try:
                 cv={}; ex_c=oc_expected('ctrl')
                 for k_,(nm_,kw_) in (CTRL.items() if ctrl_now else ()):
@@ -3148,9 +3300,9 @@ def mainloop():
                     if a_['integrity'] not in (None,0) and not ex_c: set_(error=f'החלטות קודמות של חשבון הביקורת {k_} השתנו')
                 if ex_c and ctrl_now: oc_consume('ctrl')
                 set_(**cv)
-                a_=cv.get('v7n')
+                a_=cv.get('v7n') or (S.get('v7n') if (not ctrl_now and ES('paper_daily')) else None)      # V0.06: marked to the price between the daily runs
                 if a_: pd.DataFrame([{'t':str(m.index[-1]),'v7n':W7.value_now({'cash':a_['cash'],'btc':a_['btc'],'bid_btc':0.,'short_btc':a_['short_btc'],'short_entry':a_['short_entry']},px),'v7':V7v,'px':px}]).to_csv(LOGN,mode='a',header=not os.path.exists(LOGN),index=False)
-                a_=cv.get('v7ns')                          # V0.06: the spot benchmark of the real account (no interest, no short)
+                a_=cv.get('v7ns') or (S.get('v7ns') if (not ctrl_now and ES('paper_daily')) else None)      # V0.06: marked to the price between the daily runs                          # V0.06: the spot benchmark of the real account (no interest, no short)
                 if a_: pd.DataFrame([{'t':str(m.index[-1]),'v7ns':W7.value_now({'cash':a_['cash'],'btc':a_['btc'],'bid_btc':0.,'short_btc':a_['short_btc'],'short_entry':a_['short_entry']},px),'v7':V7v,'px':px}]).to_csv(LOGNS,mode='a',header=not os.path.exists(LOGNS),index=False)
             except Exception: log('control accounts',traceback.format_exc()[-400:])
             if SIMVT is not None and ctrl_now:
@@ -3166,7 +3318,7 @@ def mainloop():
             h1_=m.index[-1].floor('1h')
             if BHX.get('t')!=h1_:
                 BHX['t']=h1_; threading.Thread(target=arena_job,name='arena',daemon=True).start(); threading.Thread(target=multi_job,name='multi',daemon=True).start(); threading.Thread(target=replay_job,name='replay',daemon=True).start(); threading.Thread(target=super_job,name='super',daemon=True).start(); JOBS.thread('brain_shadow',brain_shadow_job,m,tries=0,exclusive=False); JOBS.thread('rc99_hourly',rc99_hourly,m,tries=0,exclusive=False)
-                if cfgv('analog','on',True) and time.time()-STARTED>float(cfgv('analog','start_delay_s',900)): JOBS.thread('analog',analog_job,m,tries=0)     # 9.9.3 batch C5 (proposal G), context only
+                if cfgv('analog','on',True) and not FRZ('analog') and time.time()-STARTED>float(cfgv('analog','start_delay_s',900)): JOBS.thread('analog',analog_job,m,tries=0)     # 9.9.3 batch C5 (proposal G), context only
             b4_=m.index[-1].floor('4h')
             if SW_[0]!=b4_: SW_[0]=b4_; JOBS.thread('swing',swing_job,I_,px,wait=600,tries=2)      # 9.9.8: waits for the slot (on a one-slot PC it lost the slot to 'analog' every time and never ran)
             if o7['state']==1 and bid_prev!=1: A.ev('bid_on',f"תנודתיות צפויה גבוהה (פי {o7['vol_ratio']}). פקודת קנייה על נייר ב-{o7['level']:,.0f}$",True,3600)
@@ -3197,7 +3349,7 @@ def mainloop():
                     if rv_ and rv_.get('alert') and alerted!=pr['day']: alerted=pr['day']; tg('בדיקה עצמית: '+' '.join(rv_['notes']))
                     JOBS.thread('expect',daily_expect,m,pr,I_,Fb,r7['days'],wait=1800)
                     JOBS.thread('brain',brain_job,m,pr,I_,Fb,wait=1800)
-                    JOBS.thread('loop',loop_job,pr,r7,px,wait=1800); JOBS.thread('obmodel',OBM.run,HOME,harvest_fee()*100,wait=1800,tries=0)
+                    JOBS.thread('loop',loop_job,pr,r7,px,wait=1800); JOBS.thread('markouts',markouts_job,wait=1800,tries=0); JOBS.thread('obmodel',OBM.run,HOME,harvest_fee()*100,wait=1800,tries=0)
                     if conf.get('reconcile',True) and rec_d[0]!=pr['day']: rec_d[0]=pr['day']; JOBS.thread('reconcile',daily_reconcile,run['v7_start'],wait=3600)
                 with L: s_=dict(forecast=S.get('forecast'),skill=S.get('skill'),ranges=S.get('ranges'),review=S.get('review'),a=acct(S.get('v7'),px))
                 set_(plan=PL.make_plan(px,s_['a'],s_['ranges'],pr['cons'],pr['pend'],s_['forecast'],s_['skill'],o7),corrections=PL.corrections(r7['choices'],s_['review'],A.state,Fb))
@@ -3678,6 +3830,22 @@ def attrib_daily(day,px,exps):
     v_=ATR.build(ATR.read(f'{HOME}/state/attrib_days.jsonl'),LOOP.series('real'),LOOP.series('v7'),LOOP.series('v7n'),v7ns=LOOP.series('v7ns'))
     v_['made']=round(time.time()); AIO.write_json(f'{HOME}/state/attrib.json',v_)
     return v_
+MKX={'week':None}
+def markouts_job():
+    """V0.06: the markouts of every account's orders (markouts.py), daily; the week's cost report every Monday to Telegram"""
+    if not ES('markouts',True): return
+    for n_,b_ in list(ACCTS.items()):
+        try:
+            r_=MKO.run(b_.dir,HOME,px_at=px_at_m); rep_=MKO.report(b_.dir)
+            wk_=time.strftime('%G-%V',time.gmtime())
+            if n_=='main' and time.gmtime().tm_wday==0 and MKX['week']!=wk_ and rep_.get('sent'): MKX['week']=wk_; tg('🧾 '+MKO.text(rep_))
+        except Exception: log('markouts',n_,traceback.format_exc()[-300:])
+def costs_week_view():
+    b_=ACCTS.get('main') or LVB
+    if not b_: return dict(ok=False,why='אין חשבון')
+    try: rep_=json.load(open(f'{b_.dir}/cost_report.json',encoding='utf-8'))
+    except Exception: rep_=None
+    return dict(ok=bool(rep_),report=rep_,text=MKO.text(rep_) if rep_ else 'הדוח הראשון נכתב אחרי היום הראשון עם פקודות',why=None if rep_ else 'עדיין אין דוח')
 def attrib_view():
     if not ES('attrib'): return dict(ok=False,off=True,why='הפירוק כבוי בהגדרות (engine_safety.attrib)')
     v_=x28_file('state/attrib.json','attrib') or {}
@@ -5452,7 +5620,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)
@@ -5720,7 +5888,7 @@ class H(BaseHTTPRequestHandler):
                 mb=MARG.get(str(b.get('acct') or _q(self.path,'acct') or ''))
                 if mb is None: return self.send_(J({'ok':False,'error':'אין חשבון מרג\'ין כזה'}),jt)
                 a=self.path.split('/api/margin/')[-1].split('?')[0]
-                if a=='stage': r=mb.set_stage(b.get('stage'),b.get('confirm'))
+                if a=='stage': r=dict(ok=False,error="שלב הכסף האמיתי של המרג'ין מוקפא ב-V0.06 (freeze.margin_live): "+FREEZE['margin_live'][1]) if (b.get('stage')=='live' and FRZ('margin_live')) else mb.set_stage(b.get('stage'),b.get('confirm'))
                 elif a=='pre_approve': r=mb.pre_approve(b.get('confirm'))            # 9.9.19: consent, once, to go to real money by itself when ready
                 elif a=='keys': r=mb.save_keys(b.get('key'),b.get('secret'))
                 elif a=='config':

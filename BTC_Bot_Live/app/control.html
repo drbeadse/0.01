@@ -34,6 +34,9 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <div class="c"><div id="cont" class="m"></div><div class="row" id="contbtn"></div>
 <div class="row"><b>ייבוא היסטוריה מקובץ גיבוי או ייצוא:</b> <input type="file" id="linf" accept=".zip"><button id="linb">הוסף את ההיסטוריה שבקובץ</button><span class="m" id="linm"></span></div>
 <div class="m">האיחוד רק מוסיף: ימים, שורות ורשומות שאין כאן. שום דבר קיים לא משתנה, והבוט מופעל מחדש אחרי הייבוא.</div></div>
+<h2>מוקפא ב-V0.06, ושורת השירות היומית</h2>
+<div class="c w"><table><thead><tr><th>חלק</th><th>מצב</th><th>למה</th></tr></thead><tbody id="frz"></tbody></table><div class="m" id="frzh"></div>
+<table style="margin-top:10px"><thead><tr><th>יום</th><th>נתיב הכסף p50 / p95 (שנ')</th><th>נרות בלי החלטה</th><th>הפעלות מחדש</th><th>זיכרון (MB)</th></tr></thead><tbody id="slo"></tbody></table><div class="m" id="hb"></div></div>
 <h2>50 האישורים האחרונים</h2>
 <div class="c w"><table><thead><tr><th>מתי</th><th>פעולה</th><th>איך</th></tr></thead><tbody id="log"></tbody></table></div>
 <script>
@@ -132,7 +135,13 @@ $('alloff').onclick=async()=>{if(!confirm('לכבות את כל הכסף האמ�
 $('linb').onclick=async()=>{const f=$('linf').files[0];if(!f){$('linm').textContent='בחר קובץ גיבוי או ייצוא (zip)';return}if(!confirm('להוסיף את ההיסטוריה שבקובץ '+f.name+'? הבוט יופעל מחדש. שום דבר קיים לא ישתנה.'))return;if(!TK)await token();$('linm').textContent='שולח…';
  const r=await fetch('/api/lineage/import',{method:'POST',headers:{'Content-Type':'application/zip','X-Bot-Token':TK},body:f});const j=await r.json().catch(()=>({ok:false,error:'הבוט לא ענה'}));$('linm').textContent=j.ok?('התקבל ('+j.files+' קבצים). הבוט מופעל מחדש ומאחד.'):(j.error||'לא התקבל')};
 async function load(){try{const r=await fetch('/api/control',{cache:'no-store'});const J=await r.json();if(!J.ok){$('err').style.display='block';$('err').textContent=J.error||'לא נקרא';return}$('err').style.display='none';M=J.margin||null;draw(J);cont()}catch(e){$('err').style.display='block';$('err').textContent='אין קשר למנוע'}}
-load();setInterval(load,15000);
+async function frz(){
+ try{const f=await (await fetch('/api/frozen',{cache:'no-store'})).json(),T=$('frz');T.replaceChildren();(f.items||[]).forEach(x=>{const tr=el('tr');tr.appendChild(el('td',null,x.he));tr.appendChild(el('td',x.frozen?'m':'ok',x.frozen?'מוקפא':'פעיל'));tr.appendChild(el('td','wrap m',x.why));T.appendChild(tr)});$('frzh').textContent=f.how||'';
+  const s=await (await fetch('/api/slo',{cache:'no-store'})).json(),S=$('slo');S.replaceChildren();(s.rows||[]).slice(-7).reverse().forEach(r=>{const tr=el('tr');[r.day,(r.money_p50_s??'—')+' / '+(r.money_p95_s??'—'),r.no_decision??'—',r.restarts??0,r.mem_peak_mb??'—'].forEach(v=>tr.appendChild(el('td',null,String(v))));S.appendChild(tr)});
+  if(!(s.rows||[]).length){const tr=el('tr'),td=el('td','m','השורה הראשונה נכתבת אחרי יום מלא');td.colSpan=5;tr.appendChild(td);S.appendChild(tr)}
+  const h=s.heartbeat||{};$('hb').textContent=h.url_set?('heartbeat חיצוני: מוגדר'+(h.last?(' · אחרון '+h.last.t+(h.last.ok?' (נשלח)':' (נכשל: '+h.last.error+')')):'')):'heartbeat חיצוני לא מוגדר (ops.heartbeat_url ב-config.json; ההסבר ב-INSTALL)'}catch(e){}
+}
+load();frz();setInterval(load,15000);setInterval(frz,120000);
 </script>
 <script src="/auth.js" defer></script>
 </body></html>

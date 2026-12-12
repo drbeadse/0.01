@@ -76,6 +76,8 @@ DEF = dict(stage='read', leverage=1, allow_2x=False, paper_usd=100., short_share
 STAGE_HE = {'read': 'קריאה בלבד', 'paper': 'נייר', 'live': 'כסף אמיתי'}
 
 
+FROZEN_LIVE = False        # V0.06: set by the engine from config.json freeze.margin_live (default frozen); the ladder cannot go live either
+
 class MarginBot:
     def __init__(self, home, name='margin', cfg=None, notify=None, log=None, clock=time.time, api_factory=None, keys_file=None, label=None):
         self.home = home; self.name = name; self.label = label or name; self.dir = f'{home}/state/margin_{name}'; os.makedirs(self.dir, exist_ok=True)
@@ -292,6 +294,7 @@ class MarginBot:
     def set_stage(self, stage, confirm=None):
         with self.lock:
             if stage not in STAGE_HE: return dict(ok=False, error='שלב לא מוכר')
+            if stage == 'live' and FROZEN_LIVE: return dict(ok=False, error="שלב הכסף האמיתי של המרג'ין מוקפא (V0.06, freeze.margin_live)")
             if stage == 'live':
                 bad = [c for c in self.checks() if not c['ok']]
                 if bad: return dict(ok=False, error='נעול: ' + '; '.join(f"{c['name']} ({c['detail']})" for c in bad))

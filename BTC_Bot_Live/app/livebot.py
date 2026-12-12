@@ -1763,8 +1763,10 @@ class LiveBot:
         self.st['orders'][cid] = rec
         if sleeve == 'harvest': self.st['hv_day'][d] += 1
         else: self.st['day'][d] += 1
+        t_send = time.time()
         try:
             o = self.venue.place(cid, side, otype, qty, price, tif, expire_ms, extra=extra)
+            rec['ack_ms'] = round((time.time() - t_send) * 1000)
             if extra and extra.get('postOnly'): rec['post_only'] = True; self.st['post_only']['sent'] = self.st['post_only'].get('sent', 0) + 1
             if extra and extra.get('stopPrice'): rec['stop'] = float(extra['stopPrice'])
         except CX.CexError as e:
@@ -1782,6 +1784,7 @@ class LiveBot:
                 self._journal(kind='reject', sleeve=sleeve, side=side, qty=qty, price=price or '', cid=cid, cycle=rec.get('cycle') or '', note=str(e)[:120]); return rec
             rec.update(status='unknown', note=str(e)[:160]); self._event('error', f'שליחת פקודה נכשלה: {e}'); return rec      # no answer: resolved later by clientOrderId
         self._update(rec, o); rec['note'] = o.get('reject')
+        self._life(rec, 'sent', status=rec.get('status'), alt_px=rec.get('alt_px'), ack_ms=rec.get('ack_ms'), post_only=bool(rec.get('post_only')), rest=rec.get('rest'), tif=rec.get('tif'), otype=otype, reject=o.get('reject'))
         if o.get('gtd_fallback'):
             rec['tif'] = 'GTC'; rec['note'] = 'GTD לא התקבל; הבוט יבטל בעצמו בזמן התפוגה'
             if not self.st.get('_gtd_warned'): self.st['_gtd_warned'] = True; self._event('warn', 'הבורסה לא קיבלה פקודות עם תפוגה (GTD). הבוט שולח GTC ומבטל בעצמו בזמן התפוגה.', push=True)
@@ -1846,7 +1849,10 @@ class LiveBot:
                     if p_ > 0 and (not px or abs(p_ / px - 1) < .2): px = p_       # a piece far from the average is a data error: the average stays
             if o.get('quote'): rec['quote_seen'] = float(o['quote'])
             self._apply_fill(rec, delta, px, fee_d); self._need_bal = True
+            self._life(rec, 'fill', qty=round(delta, 8), px=round(float(px), 2), fee_usd=round(fee_d, 6), fee_raw=o.get('fee_raw'), maker=rec.get('rest'), cum=round(new, 8))
             if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)
+        if rec.get('final') and not rec.get('life_final'):
+            rec['life_final'] = True; self._life(rec, 'final', status=rec.get('status'), filled=round(new, 8), avg=rec.get('avg'), fee=rec.get('fee'), note=str(rec.get('note') or o.get('reject') or '')[:160] or None)
 
     def _maker_of(self, fr):
         """Maker or taker from a fill's fee rate. 9.9.3: against the declared pair (below the middle of maker and taker = maker); with one
@@ -1920,6 +1926,7 @@ class LiveBot:
         if rec.get('cancel_req') and not resend: return
         try:
             self.venue.cancel(rec['cid']); first_ = not rec.get('cancel_req'); rec['cancel_req'] = True; rec['cancel_t'] = self.clock(); rec.pop('cancel_err', None)
+            if first_: self._life(rec, 'cancel_req', why=str(why or rec.get('cancel_why') or '')[:120] or None, age_s=round(self.clock() - float(rec.get('placed') or self.clock())))
             if first_:
                 try: self._cancel_note(rec, why or rec.get('cancel_why') or ('פקודה שנעלמה ממעקב' if rec.get('lost') else 'ביטול'))
                 except Exception: pass
@@ -2135,6 +2142,8 @@ class LiveBot:
                 try: self._flows_check(q, self.last_bal)
                 except Exception: self.log('live flows', traceback.format_exc()[-400:])
             self._guards(q)
+            try: self._kill_check()
+            except Exception: self.log('live kill switch', traceback.format_exc()[-300:])
             if self.st.get('liq_pending'):
                 try: self._liq_followup(q)
                 except Exception as e: self._api_fail(e) if isinstance(e, CX.CexError) else self.log('live liq', traceback.format_exc()[-400:])
@@ -2164,6 +2173,50 @@ class LiveBot:
                 try: self._fee_daily(v)
                 except Exception: self.log('live fee daily', traceback.format_exc()[-300:])
             self._short(q); self._equity_log(q); self._publish(q); self.save()
+
+    def _life(self, rec, ev, **kw):
+        """V0.06 (safety.orders_life, the research: an order's whole life is the raw material of every cost and markout study): one line per
+        event of each order of the bot in <account>/orders_life.jsonl: sent (with the book at the decision: bid, ask, spread, the Bitstamp
+        price the engine gave, the time the exchange took to answer), fill (each piece: amount, price, fee, every raw fee field, maker or taker),
+        cancel request (why, age) and final (status, filled, average, fee). The value in shekels for tax is added when the engine knows the rate
+        (plan field 'usd_ils'). A record only: a failure here changes nothing."""
+        try:
+            if not self.safe('orders_life', True): return
+            now = float(self.clock()); q = self.last_quote or {}
+            r = dict(t=round(now, 3), ts=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now)), ev=ev, cid=rec.get('cid'), sleeve=rec.get('sleeve'), side=rec.get('side'),
+                     qty=rec.get('qty'), price=rec.get('price'), mode=self.st.get('mode'), cycle=rec.get('cycle'))
+            if ev == 'sent':
+                bid, ask = _f(q.get('bid')), _f(q.get('ask'))
+                pl_ = getattr(self, 'px_live', None) or (None, None)
+                r.update(bid=bid, ask=ask, spread_bps=round((ask - bid) / ((ask + bid) / 2) * 1e4, 2) if bid and ask else None, mid=q.get('mid'), quote_age_s=round(now - float(q.get('t') or now), 1),
+                         bitstamp=_f(pl_[0]) if pl_ and pl_[0] else None, bitstamp_age_s=round(now - float(pl_[1]), 1) if pl_ and pl_[1] else None,
+                         binance=_f(((self.plan or {}).get('ref') or {}).get('binance')), arr=rec.get('arr'))
+                ils = _f((self.plan or {}).get('usd_ils'))
+                if ils and rec.get('price') and rec.get('qty'): r['ils'] = round(float(rec['price']) * float(rec['qty']) * ils, 2)
+            r.update({k: v for k, v in kw.items() if v is not None})
+            d = self.dir; os.makedirs(d, exist_ok=True)
+            with open(f'{d}/orders_life.jsonl', 'a', encoding='utf-8') as f_: f_.write(json.dumps(r, ensure_ascii=False, default=str) + '\n')
+        except Exception: pass
+
+    def _kill_check(self):
+        """V0.06 (safety.kill_switch, the research's automatic stop): activity no plan of this bot makes (more than 12 orders of the bot in an
+        hour, or 5 refusals in 30 minutes) blocks new buys for 30 minutes and sends a message; sells and exits go on. The price far from
+        Bitstamp and a balance that does not match the books have their own guards (pause 'price', the balance check)."""
+        if not self.safe('kill_switch', True) or self.st.get('mode') != 'live': return
+        now = float(self.clock()); O = self.st.get('orders') or {}
+        placed = [r for r in O.values() if not r.get('external') and now - float(r.get('placed') or 0) <= 3600]
+        rej = [r for r in placed if r.get('status') == 'rejected' and now - float(r.get('placed') or 0) <= 1800]
+        n_h, n_r = int(self.safe('kill_orders_h', 12)), int(self.safe('kill_rejects_30m', 5)); why = None
+        if len(placed) > n_h: why = f'{len(placed)} פקודות של הבוט בשעה האחרונה (התקרה {n_h})'
+        elif len(rej) >= n_r: why = f'{len(rej)} פקודות נדחו ב-30 הדקות האחרונות (הסף {n_r})'
+        h_ = next((h for h in self.st['halts'] if h['kind'] == 'kill'), None)
+        if why is None:
+            if h_ and now - float(h_.get('last') or h_['t']) > ENTRY_HALT_S: self.st['halts'] = [h for h in self.st['halts'] if h is not h_]; self._event('resume', 'מתג העצירה האוטומטי: הפעילות חזרה לרגיל, הקניות חוזרות')
+            return
+        if h_: h_['last'] = now; return
+        self.st['halts'].append(dict(kind='kill', reason='מתג עצירה אוטומטי: ' + why, t=now, last=now, entry_only=True))
+        self._cancel_all_bot('מתג עצירה אוטומטי', keep=lambda r: r.get('side') == 'sell')
+        self._event('halt', f'מתג עצירה אוטומטי: {why}. קניות חדשות חסומות ל-30 דקות; מכירות ויציאות ממשיכות', push=True, code='kill_switch')
 
     def _fee_daily(self, v):
         """V0.06: the account's fee as the exchange states it, read once a UTC day and kept (60 days). The 0% maker fee measured from fills
@@ -2972,6 +3025,27 @@ class LiveBot:
                                       mid0=(self.last_quote or {}).get('mid'), cycle=self._cycle() or None)        # 9.9.3: the mid when the chase began, the decision cycle
         return cid
 
+    def _quote_alt(self, ch, q, lim):
+        """V0.06 (live.safety.quote_policy, the research's test 9): the resting price of the 'inside_peg' policy, recorded beside each chase
+        order (orders_life 'alt_px') so the two can be compared on the replay venue and then forward, order against order:
+        one tick inside the spread, never through the reference mid (Binance/Bitstamp from the engine) less 1 bp, and moving toward the
+        far side as the waiting time runs out (half the spread at the end). None when there is no book."""
+        try:
+            bid, ask, t = float(q['bid']), float(q['ask']), float(lim.tick)
+            if not (bid > 0 and ask > bid): return None
+            ref = [float(v) for v in ((self.plan or {}).get('ref') or {}).values() if v]
+            refm = sum(ref) / len(ref) if ref else None
+            u = min(1., max(0., (self.clock() - float(ch.get('start') or self.clock())) / max(self._wait_h() * 3600, 1.)))
+            room = max(ask - bid - 2 * t, 0.)
+            if ch['side'] == 'buy':
+                p = bid + t + u * room * .5
+                if refm: p = min(p, refm * (1 - 1e-4))
+                return min(p, ask - t) if ask - t > bid else bid
+            p = ask - t - u * room * .5
+            if refm: p = max(p, refm * (1 + 1e-4))
+            return max(p, bid + t) if bid + t < ask else ask
+        except Exception: return None
+
     def _chases(self, q):
         lim = self.venue.limits(); limit_only = bool(self.st.get('limit_only'))
         ex_ = self._state_exec()                    # 9.9.3 batch C5: the market state's execution settings (only when enforced)
@@ -2980,6 +3054,7 @@ class LiveBot:
         try: sl_ = self._num01(ex_.get('slice', 1.)) if ex_ else 1.
         except Exception: sl_ = 1.
         for k, ch in list(self.st['chases'].items()):
+            alt_ = None
             rec = self.st['orders'].get(ch.get('cid') or '')
             left = lim.qty(ch['qty'] - ch.get('filled', 0.))
             if ch['side'] == 'sell':
@@ -3012,6 +3087,8 @@ class LiveBot:
                     continue
                 t = lim.tick; spread = q['ask'] - q['bid']
                 p = (q['bid'] + t if spread > 2 * t else q['bid']) if ch['side'] == 'buy' else (q['ask'] - t if spread > 2 * t else q['ask'])
+                alt_ = self._quote_alt(ch, q, lim)          # V0.06: the price the 'inside_peg' policy would send (shadow; it sends it only when chosen)
+                if alt_ is not None and self.safe('quote_policy', 'current') == 'inside_peg': p = alt_
                 p = lim.px_buy(p) if ch['side'] == 'buy' else lim.px_sell(p); tif = 'GTD' if self.safe('chase_gtd', True) else 'GTC'      # V0.06: the exchange ends a resting order the bot can no longer manage (the bot down)
             if ch['side'] == 'buy':
                 usd = self.free_usd(exclude=k); left = lim.qty(min(left, usd / (p * 1.003)))
@@ -3026,7 +3103,7 @@ class LiveBot:
                 s_ = lim.qty(max(ch['qty'] * sl_, lim.min_usd(p) * 1.02 / p))
                 if 0 < s_ < left: left = s_
             po = tif in ('GTC', 'GTD') and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven')   # 7.8: only if the exchange accepted the flag (V0.06: or a deliberate order proved it)
-            rec = self._place(ch['sleeve'], ch['side'], left, p, tif=tif, chase=k, force=ch['urgent'], extra={'postOnly': True} if po else None,
+            rec = self._place(ch['sleeve'], ch['side'], left, p, tif=tif, chase=k, force=ch['urgent'], extra={'postOnly': True} if po else None, meta=dict(alt_px=round(alt_, 2)) if alt_ is not None else None,
                               expire_ms=int((self.clock() + float(self.safe('chase_gtd_h', 2.)) * 3600) * 1000) if tif == 'GTD' else None)
             if rec:
                 ch['cid'] = rec['cid']; ch['last'] = self.clock(); ch['reprices'] = ch.get('reprices', -1) + 1

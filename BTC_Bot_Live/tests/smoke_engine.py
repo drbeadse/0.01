@@ -96,6 +96,26 @@ try:
         if FAIL == 'PLAN' and logtxt().count('bar part failed live_plan') >= 2: break
         if FAIL == 'PRE' and logtxt().count('bar part failed pre_money') >= 2: break
         time.sleep(10)
+    SOAK = float(os.environ.get('SMOKE_SOAK_S') or 0)
+    if SOAK > 0:
+        # V0.06 (tests/soak_engine.py): keep the engine running, sample its memory and the decision record, and fail over the memory cap
+        cap_mb = float(os.environ.get('SOAK_CAP_MB') or 3072); samples = []; t_s = time.time()
+        while time.time() - t_s < SOAK and eng.poll() is None:
+            try:
+                rss = next(int(x.split()[1]) for x in open(f'/proc/{eng.pid}/status') if x.startswith('VmRSS')) / 1024.
+            except Exception: rss = None
+            samples.append(dict(t=round(time.time() - t_s), rss_mb=None if rss is None else round(rss, 1))); time.sleep(30)
+        dr = sorted(os.listdir(f'{home}/state/decisions')) if os.path.isdir(f'{home}/state/decisions') else []
+        rr = [json.loads(x) for f_ in dr for x in open(f'{home}/state/decisions/{f_}', encoding='utf-8') if x.strip()]
+        ms = sorted(float(x['money_s']) for x in rr if x.get('money_s') is not None); q = lambda p: ms[min(len(ms) - 1, int(p * (len(ms) - 1) + .5))] if ms else None
+        mx = max([s_['rss_mb'] for s_ in samples if s_['rss_mb'] is not None] or [0])
+        rep = dict(seconds=SOAK, bars=len(rr), ok_bars=sum(1 for x in rr if x.get('status') in ('ok', 'partial')), money_p50_s=q(.5), money_p95_s=q(.95), rss_max_mb=mx, rss_first_mb=(samples[0]['rss_mb'] if samples else None),
+                   rss_last_mb=(samples[-1]['rss_mb'] if samples else None), failed_parts=sorted(set(l.split('bar part failed ')[1].split()[0] for l in logtxt().splitlines() if 'bar part failed ' in l)), alive=eng.poll() is None)
+        json.dump(dict(rep, samples=samples), open(os.environ.get('SOAK_OUT') or os.path.join(HERE, 'soak_report.json'), 'w'), indent=1)
+        print('SOAK', json.dumps(rep), flush=True)
+        check('soak: the engine is alive at the end', rep['alive'], rep)
+        check(f'soak: memory under {cap_mb:.0f} MB', mx < cap_mb, rep)
+        check('soak: bars kept being decided', rep['ok_bars'] >= max(1, int(SOAK / 300) - 2), rep)
     st = get('/api/state')[1] or {}; lv = get('/api/live')[1] or {}; L = logtxt()
     cn = get('/api/consensus')[1] or {}; lp = get('/api/loop')[1] or {}
     check('9.9.13: the board of what every part thinks is built by the real engine (V7 at least), and the loop page gets the autonomy rung (0 with no envelope)',
