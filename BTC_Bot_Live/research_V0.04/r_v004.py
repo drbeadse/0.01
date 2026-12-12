@@ -33,6 +33,7 @@ def engine_on_real_minutes():
     m0 = E.merge_base(E.load_base()); mm = E.merged(m0, int(m0.index[-1].timestamp()) + 60)
     pr = E.prep(mm, (mm.index[-1].floor('D') - pd.Timedelta(days=3)).strftime('%Y-%m-%d'))
     I_ = E.light_I(mm, pr); F_ = E.W4.forecast(I_['b5'], '1d'); log('minutes', len(mm), 'until', mm.index[-1])
+    E.CUR.update(m=mm, pr=pr, I=I_, F=F_)          # what a cycle leaves for the daily jobs (v7_family_hist reads it)
     return home, E, mm, pr, I_, F_
 
 
