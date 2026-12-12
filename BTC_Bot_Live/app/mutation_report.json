@@ -1,6 +1,6 @@
 {
- "n": 65,
- "caught": 65,
+ "n": 71,
+ "caught": 71,
  "missed": [],
  "rows": [
   {
@@ -299,8 +299,8 @@
    "test": "test_v9924e_gap.py",
    "caught": true,
    "by": [
-    "1a. every skip and every pause the executor writes carries a gate code (30, [\"self._e",
-    "4a. a blocked buy with no measured percent: in at the open of the first minute after "
+    "4a. a blocked buy with no measured percent: in at the open of the first minute after ",
+    "4c. nothing at or before the block's minute and nothing after the horizon is read: ga"
    ]
   },
   {
@@ -374,7 +374,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (39, [('blha180000002000064', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (39, [('blha180000002000061', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -384,7 +384,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000027', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000061', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -395,7 +395,7 @@
    "caught": true,
    "by": [
     "2a. V0.01 is later than every old version ",
-    "3a. 9.9.24 -> V0.03 is an upgrade: the old folder now runs V0.03 (2, ['בתיקייה ההיא ג"
+    "3a. 9.9.24 -> V0.04 is an upgrade: the old folder now runs V0.04 (2, ['בתיקייה ההיא ג"
    ]
   },
   {
@@ -610,8 +610,50 @@
    "by": [
     "1c. no peek: changing a later year changes no earlier year of either record (each yea"
    ]
+  },
+  {
+   "file": "engine.py",
+   "he": "נקודת פתיחה: V8 ובקרות לא נכנסים לעבודה",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "consensus.py",
+   "he": "הלוח: מקור חי בלי 30 מקרים",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "consensus.py",
+   "he": "הלוח: מקרים חופפים נספרים כבלתי תלויים",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "consensus.py",
+   "he": "הלוח: בלי שיעור הבסיס",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "דחיית post-only שולחת הודעה",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "דוח שבועי נשלח יותר מפעם בשבוע",
+   "test": "test_v004.py",
+   "caught": true,
+   "by": []
   }
  ],
  "made": "2026-12-12",
- "secs": 1384
+ "secs": 1296
 }

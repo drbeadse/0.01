@@ -159,9 +159,139 @@
   "fail": 0,
   "secs": 0.6
  },
- "_made": "2026-12-12 15:24 UTC",
- "_total": 933,
+ "test_v90.py": {
+  "pass": 30,
+  "fail": 0,
+  "secs": 185.2
+ },
+ "test_v91.py": {
+  "pass": 58,
+  "fail": 0,
+  "secs": 86.3
+ },
+ "test_v92.py": {
+  "pass": 95,
+  "fail": 0,
+  "secs": 10.4
+ },
+ "test_v93.py": {
+  "pass": 64,
+  "fail": 0,
+  "secs": 2.3
+ },
+ "test_v94.py": {
+  "pass": 49,
+  "fail": 0,
+  "secs": 0.9
+ },
+ "test_v99.py": {
+  "pass": 158,
+  "fail": 0,
+  "secs": 8.7
+ },
+ "test_v991.py": {
+  "pass": 63,
+  "fail": 0,
+  "secs": 13.3
+ },
+ "test_v9910.py": {
+  "pass": 13,
+  "fail": 0,
+  "secs": 28.2
+ },
+ "test_v9911.py": {
+  "pass": 24,
+  "fail": 0,
+  "secs": 13.8
+ },
+ "test_v9912.py": {
+  "pass": 14,
+  "fail": 0,
+  "secs": 3.4
+ },
+ "test_v9913.py": {
+  "pass": 26,
+  "fail": 0,
+  "secs": 0.4
+ },
+ "test_v9914.py": {
+  "pass": 21,
+  "fail": 0,
+  "secs": 0.4
+ },
+ "test_v9915.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 50.0
+ },
+ "test_v9916.py": {
+  "pass": 18,
+  "fail": 0,
+  "secs": 7.1
+ },
+ "test_v9917.py": {
+  "pass": 21,
+  "fail": 0,
+  "secs": 2.4
+ },
+ "test_v9918.py": {
+  "pass": 23,
+  "fail": 0,
+  "secs": 57.3
+ },
+ "test_v9919.py": {
+  "pass": 20,
+  "fail": 0,
+  "secs": 5.3
+ },
+ "test_v9920.py": {
+  "pass": 34,
+  "fail": 0,
+  "secs": 5.9
+ },
+ "test_v9921.py": {
+  "pass": 33,
+  "fail": 0,
+  "secs": 53.9
+ },
+ "test_v9922.py": {
+  "pass": 56,
+  "fail": 0,
+  "secs": 3.3
+ },
+ "test_v9923.py": {
+  "pass": 11,
+  "fail": 0,
+  "secs": 5.8
+ },
+ "test_v9924a_tf28.py": {
+  "pass": 25,
+  "fail": 0,
+  "secs": 11.3
+ },
+ "test_v9924b_store.py": {
+  "pass": 31,
+  "fail": 0,
+  "secs": 55.5
+ },
+ "test_v9924c_candlex.py": {
+  "pass": 38,
+  "fail": 0,
+  "secs": 7.7
+ },
+ "test_v9924d_measure.py": {
+  "pass": 49,
+  "fail": 0,
+  "secs": 59.8
+ },
+ "test_v9924e_gap.py": {
+  "pass": 52,
+  "fail": 0,
+  "secs": 4.4
+ },
+ "_made": "2026-12-12 15:36 UTC",
+ "_total": 1981,
  "_failed": 0,
- "_files": 32,
+ "_files": 58,
  "_timeouts": []
 }
