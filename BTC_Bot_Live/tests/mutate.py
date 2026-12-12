@@ -77,6 +77,14 @@ MUT = [
     ('consensus.py', "b['d'].append((1. if out == side else 0.) - base[grp][side])", "b['d'].append((1. if out == side else 0.) - .5)", 'test_v004.py', 'הלוח: בלי שיעור הבסיס'),
     ('livebot.py', "push=not po_, code='exch_reject'", "push=True, code='exch_reject'", 'test_v004.py', 'דחיית post-only שולחת הודעה'),
     ('engine.py', '    if last_==wk_ and not force: return None\n', '    pass\n', 'test_v004.py', 'דוח שבועי נשלח יותר מפעם בשבוע'),
+    # V0.05: the profit area measured against a fair benchmark, where the money goes, the size of the next move, the crowd
+    ('loop.py', "                if f == 'real' or f.startswith('real_'): self._real_standing(v, s, bench, R)\n", '', 'test_v005.py', 'החשבון האמיתי בלי t (תחום הרווח תקוע)'),
+    ('loop.py', "        fb = self.real_bench if self.real_bench in self.st['ledger'] else R['bench']", "        fb = R['bench']", 'test_v005.py', 'הרווח מול V7 עם הריבית במקום המדד ההוגן'),
+    ('attrib.py', "exposure = (sp['x_real'] - sp['x_v7']) * r_btc", "exposure = (sd['x_real'] - sd['x_v7']) * r_btc", 'test_v005.py', 'הפירוק: החשיפה של סוף היום במקום תחילתו'),
+    ('magnitude.py', '        n = i - h                                                    # rows whose label ended by row i (the fit day)', '        n = i                                                        # rows whose label ended by row i (the fit day)', 'test_v005.py', 'גודל התנועה: ההתאמה רואה תוויות שעוד לא נגמרו'),
+    ('magnitude.py', "            ok_v = bool(vt and vt.get('passed'))", '            ok_v = True', 'test_v005.py', 'גודל התנועה חי בלי כספת'),
+    ('scorecard.py', "min(2., 2. * int(g('alive_magnitude') or 0))", "2. * int(g('alive_magnitude') or 0)", 'test_v005.py', 'שורת גודל התנועה בלי תקרה'),
+    ('crowd.py', 'lc = -1 if zc >= CUT else (1 if zc <= -CUT else 0)', 'lc = 1 if zc >= CUT else (-1 if zc <= -CUT else 0)', 'test_v005.py', 'נגד הקהל בסימן הפוך'),
 ]
 
 

@@ -213,7 +213,8 @@
   "consensus": true,
   "autoresearch": true,
   "combined_after_learner": true,
-  "seed_v7_family": true
+  "seed_v7_family": true,
+  "attrib": true
  },
  "research_safety": {
   "loop": {
@@ -795,5 +796,24 @@
   "reports.weekly": "דוח שבועי בטלגרם: הדירוג האמיתי מאז נקודת הבסיס, מי הכי קרוב לפסק דין, ומה הסמכות עשתה. כבוי = אין דוח שבועי.",
   "board_alive": "בלי מתג: תחום החיזוי בדירוג סופר גם מקור בלוח הקונצנזוס שהרשומה החיה שלו מנצחת את שיעור הבסיס: לפחות 30 מקרים בלתי תלויים (מקרים חופפים של שבוע וחודש נספרים בחלקם), ממוצע חיובי ו-t מעל הרף לפי מספר המקורות. מקור שלא מנבא לא נספר.",
   "post_only_quiet": "בלי מתג: פקודה שנשלחה post-only ונדחתה כי המחיר זז (היא הייתה חוצה את הספר) נספרת, בלי הודעה, ונשלחת שוב בצעד הבא. דחייה מכל סיבה אחרת (יתרה, מינימום) נשלחת כהודעה כמו קודם."
+ },
+ "profit": {
+  "_doc": "V0.05: what the real account's profit is measured against. bench: 'v7n' = the same frozen V7 decisions without the interest on idle cash that paper V7 is credited and a CEX.IO account does not earn (the fair one); 'v7' = V7 as it is. real_earns_interest: true if your idle dollars do earn interest somewhere, and then V7 as it is is the fair benchmark.",
+  "bench": "v7n",
+  "real_earns_interest": false
+ },
+ "magnitude": {
+  "_doc": "V0.05: the size of the next move, not its direction (HAR on the daily volatility). Written down each day before its outcome and graded; alive only with its history, the vault (research_V0.05) and 14 live forecasts. Context for the AI brain, the stamp, the risk page and the forecasts page; a separate line of at most 2 points in the rating; it changes no order.",
+  "on": true
+ },
+ "crowd": {
+  "_doc": "V0.05: two positioning parts on the board with no vote: against the crowd (the long/short ratio of all Binance accounts) and the top traders against the crowd. Graded forward like every part; they vote only if the board's own record shows they beat the base rate.",
+  "on": true
+ },
+ "_doc_V0.05": {
+  "profit.bench": "תחום הרווח מודד את החשבון האמיתי מול V7 בלי הריבית על המזומן (v7n): אותן החלטות קפואות, בלי ריבית שהחשבון ב-CEX.IO לא מקבל. עד V0.04 לא נשמר לחשבון האמיתי t בכלל, ותחום הרווח נשאר 2 לתמיד. v7 = מול V7 כמו שהוא (מוצג תמיד לידו, בלי נקודות).",
+  "engine_safety.attrib": "לאן הולך הכסף מול V7: כל יום, ההפרש בין החשבון ל-V7 מפורק לריבית של V7, חשיפה שונה לביטקוין (הקציר, ליבה שלא יכולה לעקוב), עמלות ושאר. בדפים חשבון אמיתי ומוכנות ובדוח השבועי. לא משנה שום פקודה. כבוי = אין פירוק.",
+  "magnitude": "חיזוי גודל התנועה (לא הכיוון): התנודתיות של מחר ושל 7 הימים הבאים מול החציון של 60 הימים. mag_1d עבר את הכספת (t=5.59); mag_7d לא (t=1.95). נספר בדירוג רק אחרי 14 תחזיות חיות, עד 2 נקודות, בשורה נפרדת. כבוי = לא נספר.",
+  "crowd": "שני מקורות בלוח בלי קול: נגד הקהל, והסוחרים הגדולים מול הקהל. לפני הכספת הכי עקבי מעשרה מדדים, אבל רחוק מהרף; בכספת לא עבר (t=-0.99). נשפט קדימה. כבוי = לא בלוח."
  }
 }
