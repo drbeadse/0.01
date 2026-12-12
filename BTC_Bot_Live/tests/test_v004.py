@@ -83,4 +83,7 @@ check('4b. the weekly report: the real rating, the families nearest a verdict, t
       m and 'הדירוג האמיתי' in m and 'הכי קרובים לפסק דין' in m and 'שיעור הבסיס' in m and m2 is None and SENT and SENT[-1] == m, m)
 rd = open(os.path.join(APP, 'ready.html'), encoding='utf-8').read()
 check('4c. the readiness page shows the table, and the engine serves it', "fetch('/api/verdicts'" in rd and "('/api/verdicts',verdicts_view)" in src and 'weekly_report()' in src)
+cx = json.load(open(os.path.join(here, '..', 'config.example.json'), encoding='utf-8'))
+check('5. the switches are in config.example.json, on, and explained', cx['engine_safety'].get('seed_v7_family') is True and cx['reports'].get('weekly') is True
+      and all(k in cx.get('_doc_V0.04', {}) for k in ('engine_safety.seed_v7_family', 'reports.weekly', 'board_alive', 'post_only_quiet')))
 done()

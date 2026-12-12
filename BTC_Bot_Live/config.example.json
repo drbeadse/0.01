@@ -212,7 +212,8 @@
   "margin_find": true,
   "consensus": true,
   "autoresearch": true,
-  "combined_after_learner": true
+  "combined_after_learner": true,
+  "seed_v7_family": true
  },
  "research_safety": {
   "loop": {
@@ -784,5 +785,15 @@
    "https://cointelegraph.com/rss",
    "https://decrypt.co/feed"
   ]
+ },
+ "reports": {
+  "_doc": "V0.04: weekly: once a week (on the loop's weekly decision day) a Telegram report: the real rating since the baseline point, the loop families and the board's parts closest to a verdict (live days, days still needed, t), and what the authority did this week. false = no weekly report (the daily report is unchanged).",
+  "weekly": true
+ },
+ "_doc_V0.04": {
+  "engine_safety.seed_v7_family": "נקודת פתיחה מההיסטוריה גם ל-V8 (הליבה השמרנית) ולחשבונות הביקורת V7n, V7s ו-V6c: 380 הימים האחרונים מאותו קוד קפוא שהמנוע כבר מריץ מ-2016. פסק הדין שלהם מגיע אחרי 14 ימים חיים במקום 56. הכלל של הלולאה לא משתנה: 14 ימים חיים שלא סותרים את ההיסטוריה (t חי ≥ -1) ו-t ≥ 2.5 מול V7, ומסלול לכסף רק למי שעבר את המבחן שנרשם לו מראש. כבוי = V0.03 (56 ימים).",
+  "reports.weekly": "דוח שבועי בטלגרם: הדירוג האמיתי מאז נקודת הבסיס, מי הכי קרוב לפסק דין, ומה הסמכות עשתה. כבוי = אין דוח שבועי.",
+  "board_alive": "בלי מתג: תחום החיזוי בדירוג סופר גם מקור בלוח הקונצנזוס שהרשומה החיה שלו מנצחת את שיעור הבסיס: לפחות 30 מקרים בלתי תלויים (מקרים חופפים של שבוע וחודש נספרים בחלקם), ממוצע חיובי ו-t מעל הרף לפי מספר המקורות. מקור שלא מנבא לא נספר.",
+  "post_only_quiet": "בלי מתג: פקודה שנשלחה post-only ונדחתה כי המחיר זז (היא הייתה חוצה את הספר) נספרת, בלי הודעה, ונשלחת שוב בצעד הבא. דחייה מכל סיבה אחרת (יתרה, מינימום) נשלחת כהודעה כמו קודם."
  }
 }
