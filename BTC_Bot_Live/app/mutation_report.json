@@ -1,6 +1,6 @@
 {
- "n": 42,
- "caught": 42,
+ "n": 52,
+ "caught": 52,
  "missed": [],
  "rows": [
   {
@@ -323,11 +323,11 @@
   },
   {
    "file": "lessons.py",
-   "he": "לקח מקודם בלי לחיצה של המשתמש",
+   "he": "לקח מקודם בלי לחיצה של המשתמש (ובלי הסמכות שהפעלת)",
    "test": "test_v9924f_lessons.py",
    "caught": true,
    "by": [
-    "4x. nothing in lessons.py sets the status \"promoted\" but promote() ",
+    "4x. nothing in lessons.py sets the status \"promoted\" but promote(), and only the user",
     "5a. promote without by=\"user\" is refused; with it the lesson is promoted "
    ]
   },
@@ -374,7 +374,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (39, [('blha180000002000052', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (39, [('blha180000002000086', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -384,7 +384,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000015', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000075', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -395,10 +395,104 @@
    "caught": true,
    "by": [
     "2a. V0.01 is later than every old version ",
-    "3a. 9.9.24 -> V0.01 is an upgrade: the old folder now runs V0.01 (2, ['בתיקייה ההיא ג"
+    "3a. 9.9.24 -> V0.02 is an upgrade: the old folder now runs V0.02 (2, ['בתיקייה ההיא ג"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "עמלה: כל חלון \"מאומת\" בלי לבדוק את השארית",
+   "test": "test_v002_fee.py",
+   "caught": true,
+   "by": [
+    "2a. the hidden fee is found from the balance in each window {'ok': 3, 'hidden': 0, 'u",
+    "2b. it is booked: each fill now carries 0.25% and is checked [(0.0, True), (0.0, True"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "עמלה: עמלת ה-maker מחליפה גם את ה-taker",
+   "test": "test_v002_fee.py",
+   "caught": true,
+   "by": [
+    "1c. the maker fee is measured: 0%, from 2 checked fills; the taker fee stays the decl",
+    "5a. costs.build: the maker fee measured (0), the taker fee declared (0.25%) (0.0, 0.0"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "עמלה: מילוי עם 0 שלא נבדק נספר כמדידה",
+   "test": "test_v002_fee.py",
+   "caught": true,
+   "by": [
+    "5g. three fills that read 0 and were never checked against the balance are no measure"
+   ]
+  },
+  {
+   "file": "tools.py",
+   "he": "גיבוי: כל ימי ההקלטה בלי סינון",
+   "test": "test_v002_backup.py",
+   "caught": true,
+   "by": [
+    "1d. the recordings of the last 14 days only (days 0, 1, 5, 13 in; 20 and 60 out) ['da",
+    "1e. the time machine of the last 14 days only ['state/snapshots/2026-10-13.jsonl.gz',"
+   ]
+  },
+  {
+   "file": "tools.py",
+   "he": "גיבוי: שחזור מוחק את ההקלטות הישנות",
+   "test": "test_v002_backup.py",
+   "caught": true,
+   "by": [
+    "2c. this computer's older recordings and time machine days stay (merged, not replaced"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "התראת קנייה-וביטול שלא נדלקת",
+   "test": "test_v002_ops.py",
+   "caught": true,
+   "by": [
+    "1a. the harvest's buy-and-cancel loop raises a warning (6 cancels or more in an hour,"
+   ]
+  },
+  {
+   "file": "authority.py",
+   "he": "סמכות: השהיה ביום הראשון בלי 3 ימים",
+   "test": "test_v002_authority.py",
+   "caught": true,
+   "by": [
+    "2a. days 1 and 2: counted, the harvest still in real money ('paused', {'main': 0})",
+    "2b. day 3: paused (lots keep their sells), the free cash taken off its budget, the co"
+   ]
+  },
+  {
+   "file": "authority.py",
+   "he": "סמכות: הקפאה שלא חוסמת קידומים",
+   "test": "test_v002_authority.py",
+   "caught": true,
+   "by": [
+    "4b. frozen: no promotion and no AI authority "
+   ]
+  },
+  {
+   "file": "authority.py",
+   "he": "הליבה עוקבת בלי תקרת 25% ליום",
+   "test": "test_v002_connect.py",
+   "caught": true,
+   "by": [
+    "1g. the champion goes to 0: the core comes down at most 25% a day (from 90% to 65%) {"
+   ]
+  },
+  {
+   "file": "scorecard.py",
+   "he": "דירוג: רווח עולה בלי 30 ימים חיים",
+   "test": "test_v002_connect.py",
+   "caught": true,
+   "by": [
+    "4c. profit does not rise without 30 live days, whatever the t "
    ]
   }
  ],
  "made": "2026-12-12",
- "secs": 1052
+ "secs": 1139
 }

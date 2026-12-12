@@ -81,6 +81,11 @@ v0 = ERR.build(h, journals={'main': jr}, fee=.0025); v1 = ERR.build(h, journals=
 c0 = [c.get('title') for c in (v0.get('execution') or {}).get('causes') or []]; c1 = [c.get('title') for c in (v1.get('execution') or {}).get('causes') or []]
 check('5f. the error engine: unchecked 0 = "fee unknown" (as 9.9.4); checked 0 = a fee paid of 0%, no cause', ERR.CAUSES['fee_unknown'][0] in c0 and ERR.CAUSES['fee_unknown'][0] not in c1
       and (v1['execution'] or {}).get('fee_paid_pct') == 0., (c0, c1, v1.get('execution')))
+uc = [dict(t=f'2026-12-1{i} 08:00:00', sleeve='harvest', side='buy', qty=.0003, px=48000., fee=0., fee_rate=0., mode='live', cid=f'u{i}', rest=True) for i in range(3)]
+Fu = LB.fee_measured(dict(fees=[.0025, .0025], costs=uc), 2)
+Fv = LB.fee_measured(dict(fees=[.0025, .0025], costs=[dict(c, fee_verified=True) for c in uc]), 2)
+check('5g. three fills that read 0 and were never checked against the balance are no measurement: the maker fee stays the declared 0.25%',
+      Fu['maker_measured'] is False and Fu['n_maker'] == 0 and abs(Fu['maker'] - .0025) < 1e-12 and Fv['maker_measured'] is True and Fv['maker'] == 0., (Fu, Fv))
 
 # ---- 6. post-only for resting orders, only after the order-type test accepted it
 E = env(0.); b = E.bot; b.st['order_types'] = dict(post_only='accepted_unproven'); E.step(2)
