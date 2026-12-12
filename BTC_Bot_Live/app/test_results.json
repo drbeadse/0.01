@@ -47,6 +47,26 @@
   "pass": 13,
   "fail": 0
  },
+ "test_v002_authority.py": {
+  "pass": 20,
+  "fail": 0
+ },
+ "test_v002_backup.py": {
+  "pass": 20,
+  "fail": 0
+ },
+ "test_v002_connect.py": {
+  "pass": 28,
+  "fail": 0
+ },
+ "test_v002_fee.py": {
+  "pass": 24,
+  "fail": 0
+ },
+ "test_v002_ops.py": {
+  "pass": 16,
+  "fail": 0
+ },
  "test_v80_account.py": {
   "pass": 28,
   "fail": 0
@@ -339,8 +359,8 @@
   "pass": 35,
   "fail": 0
  },
- "_made": "2026-12-12 03:48 UTC",
- "_total": 3001,
+ "_made": "2026-12-12 09:12 UTC",
+ "_total": 3109,
  "_failed": 0,
- "_files": 85
+ "_files": 90
 }
