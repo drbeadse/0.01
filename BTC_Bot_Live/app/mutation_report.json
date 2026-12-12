@@ -1,6 +1,6 @@
 {
- "n": 71,
- "caught": 71,
+ "n": 78,
+ "caught": 78,
  "missed": [],
  "rows": [
   {
@@ -374,7 +374,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (39, [('blha180000002000061', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (39, [('blha180000002000037', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -384,7 +384,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000061', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000032', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -395,7 +395,7 @@
    "caught": true,
    "by": [
     "2a. V0.01 is later than every old version ",
-    "3a. 9.9.24 -> V0.04 is an upgrade: the old folder now runs V0.04 (2, ['בתיקייה ההיא ג"
+    "3a. 9.9.24 -> V0.05 is an upgrade: the old folder now runs V0.05 (2, ['בתיקייה ההיא ג"
    ]
   },
   {
@@ -652,8 +652,73 @@
    "test": "test_v004.py",
    "caught": true,
    "by": []
+  },
+  {
+   "file": "loop.py",
+   "he": "החשבון האמיתי בלי t (תחום הרווח תקוע)",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "1a. the real account now has a t (until V0.04 none: the rating read None and the prof"
+   ]
+  },
+  {
+   "file": "loop.py",
+   "he": "הרווח מול V7 עם הריבית במקום המדד ההוגן",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "1b. against V7 without interest a copy of V7 is about even; against V7 as it is the i",
+    "1c. the fair benchmark is named, with why "
+   ]
+  },
+  {
+   "file": "attrib.py",
+   "he": "הפירוק: החשיפה של סוף היום במקום תחילתו",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "2b. a day V7 holds bitcoin and the account does not: the whole gap is the different s",
+    "2d. the parts add up to the gap exactly, every day; the costliest part over the perio"
+   ]
+  },
+  {
+   "file": "magnitude.py",
+   "he": "גודל התנועה: ההתאמה רואה תוויות שעוד לא נגמרו",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "3b. no look-ahead: tripling every volatility after a day changes no forecast made bef"
+   ]
+  },
+  {
+   "file": "magnitude.py",
+   "he": "גודל התנועה חי בלי כספת",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "3e. without the vault nothing is alive (the vault is opened once, by the research) "
+   ]
+  },
+  {
+   "file": "scorecard.py",
+   "he": "שורת גודל התנועה בלי תקרה",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "3g. in the rating: a separate line, at most 2 points, apart from direction "
+   ]
+  },
+  {
+   "file": "crowd.py",
+   "he": "נגד הקהל בסימן הפוך",
+   "test": "test_v005.py",
+   "caught": true,
+   "by": [
+    "4a. the crowd unusually long: against the crowd leans down for the next 7 days; the t"
+   ]
   }
  ],
  "made": "2026-12-12",
- "secs": 1296
+ "secs": 1326
 }
