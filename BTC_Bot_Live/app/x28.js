@@ -131,7 +131,7 @@
       var s = r.stamp || {}; td(when(r.placed)); td(r.acct); td(r.side === 'buy' ? 'קנייה' : r.side === 'sell' ? 'מכירה' : r.side || '—'); td(SL[r.sleeve] || r.sleeve || '—'); td(num(r.usd, 2)); td(r.status || '—');
       td(r.stamp ? pill(s.grade || 'D', GCLS[s.grade] || 'dn') : 'בלי', r.stamp ? '' : 'm'); td(r.stamp ? num(s.score, 0) : '—'); td(r.stamp ? pct(s.edge_net, 3) : '—'); td(s.tf || '—'); td((r.lessons || []).join(', ') || '—');
     }, 'עוד לא נשלחה פקודה בחשבון אמיתי');
-    note(box, (O.stamped || 0) + ' מתוך ' + (O.n || 0) + ' הפקודות השמורות נושאות חותמת. פקודה שנשלחה לפני 9.9.24 היא בלי חותמת, והסיבה כתובה בתמונת המערכת.');
+    note(box, (O.stamped || 0) + ' מתוך ' + (O.n || 0) + ' הפקודות השמורות נושאות חותמת. פקודה שנשלחה לפני שהחותמת נוספה היא בלי חותמת, והסיבה כתובה בתמונת המערכת.');
   };
   B.mode = function (box, D) {
     var L = D.lessons || {}; h3(box, 'איך לקחים מגיעים לכסף אמיתי: בחירה בלחיצה', '/lessons');
@@ -148,7 +148,7 @@
     note(box, 'בלי משפט אישור: לחיצה אחת. לקח לא נוגע במכירות וביציאות ולא עוצר את הבוט; כל לקח אפשר לכבות בלחיצה, ויש כפתור עקיפה. קידום של לקח מרחיב הוא תמיד בלחיצה נפרדת בדף "מעגל הטעויות".');
   };
   B.parts = function (box, D) {
-    var P = D.parts || {}, J = D.jobs || {}; h3(box, 'מצב החלקים של 9.9.24', '/unified', 'תמונת מערכת');
+    var P = D.parts || {}, J = D.jobs || {}; h3(box, 'מצב חלקי המדידה, הלקחים והחותמת', '/unified', 'תמונת מערכת');
     var rows = [['היסטוריה מלאה (28 טווחים)', P.hist, '/hist28', function (p) { return p.never ? 'עוד לא נבנה' : num(p.minutes, 0) + ' דקות, עד ' + (p.last || '—'); }], ['אחוז נמדד: ברוטו, נטו, בר-מימוש', P.measure, '/measure', function (p) { return p.never ? 'עוד לא רץ' : (p.alive || []).length + ' טווחים עם אחוז בר-מימוש מתוך ' + (p.frames || 28); }],
       ['הלומד על 28 הטווחים', P.learn28, '/measure', function (p) { return p.never ? 'עוד לא רץ' : (p.alive || []).length + ' טווחים שהתחזית שלהם עברה את הרף'; }], ['מבנה נר', P.candlex, '/candlex', function (p) { return p.never ? 'הסטטיסטיקה השבועית עוד לא רצה' : 'סטטיסטיקה ל-' + p.frames + ' טווחים'; }],
       ['פער ביצוע ופנקס שערים', P.gap, '/gap', function (p) { return p.never ? 'עוד לא נבנה' : (p.n || 0) + ' הזדמנויות, נתפסו ' + pct(p.capture_pct, 1) + ' · ' + (p.gates || 0) + ' קודי שערים'; }],
@@ -162,7 +162,7 @@
     var rd = (L.list || []).filter(function (x) { return x.status === 'ready'; }), seeds = (L.list || []).filter(function (x) { return x.src === 'gap' && (x.status === 'proposed' || x.status === 'shadow' || x.status === 'advice'); });
     table(box, ['לקח', 'מה הוא יעשה', 'מסלול', 'ראיות (n, t)', 'מה נמצא'], rd, function (x, td) { td(x.id); td(EFF[x.effect] || x.effect); td(SL[x.sleeve] || x.sleeve || 'הכול'); td((x.n == null ? '—' : x.n) + ', ' + (x.t == null ? '—' : num(x.t, 2))); td(x.text, 'wrap'); }, 'אין כרגע לקח שעבר את תקופת הצל ומחכה לקידום');
     table(box, ['רעיון מפנקס השערים', 'קוד השער', 'מצב', 'מה נמצא'], seeds, function (x, td) { td(x.id); td(x.code || '—', 'm'); td((L.status_he || {})[x.status] || x.status); td(x.text, 'wrap'); }, G.ok ? 'פנקס השערים לא מצא שער שעלה יותר ממה שחסך' : 'דוח הפער עוד לא נבנה');
-    note(box, 'הבדיקות של 9.9.24 בדף המוכנות הן למידע בלבד: הן לא משנות את ההחלטה "מוכן" של המערכת הקיימת.');
+    note(box, 'הבדיקות של המדידה, הלקחים והחותמת בדף המוכנות הן למידע בלבד: הן לא משנות את ההחלטה "מוכן" של המערכת הקיימת.');
   };
   B.unified = function (box, D) {
     var U = (D.parts || {}).unified || {}; h3(box, 'תמונת מערכת מאוחדת (Unified System Snapshot)', '/unified');
@@ -180,10 +180,10 @@
     note(box, 'הסדר בין השיא לשפל נמדד מהדקות שבתוך הנר, לא מונח מצבע הנר. העמודה "כלל צבע הנר צדק" מראה כמה פעמים ההנחה הישנה הייתה נכונה.');
   };
   B.words = function (box, D) {
-    h3(box, 'המילים של 9.9.24'); table(box, ['מילה', 'מה היא אומרת'], D.glossary || [], function (r, td) { td(r[0]); td(r[1], 'wrap'); });
+    h3(box, 'המילים של המדידה, הלקחים והחותמת'); table(box, ['מילה', 'מה היא אומרת'], D.glossary || [], function (r, td) { td(r[0]); td(r[1], 'wrap'); });
   };
   B.ai = function (box, D) {
-    h3(box, 'מה מוח ה-AI קורא מ-9.9.24', '/measure'); note(box, 'בהקשר של כל החלטה: תקציר המדידה (ברוטו, נטו, בר-מימוש), הלומד על 28 הטווחים, פער הביצוע, מעגל הטעויות והחותמת של כל מסלול. ולשאלות: חמישה כלים חדשים: history_full (נרות מכל טווח), measured (מדידת טווח), gap, lessons, candle_inside (מה נר עשה בפנים).');
+    h3(box, 'מה מוח ה-AI קורא מהמדידה, מהלקחים ומהחותמת', '/measure'); note(box, 'בהקשר של כל החלטה: תקציר המדידה (ברוטו, נטו, בר-מימוש), הלומד על 28 הטווחים, פער הביצוע, מעגל הטעויות והחותמת של כל מסלול. ולשאלות: חמישה כלים חדשים: history_full (נרות מכל טווח), measured (מדידת טווח), gap, lessons, candle_inside (מה נר עשה בפנים).');
   };
   var KINDS = {
     overview: ['order', 'stamp', 'loop', 'hist', ['gates', { last: false }], 'parts'], live: ['mode', 'loop', 'inforce', 'stamp', 'orders', 'gates', 'targets'], ai: ['ai', 'order', ['frames', { alive: true }], 'loop', 'gap', 'parts'],
@@ -192,7 +192,7 @@
   };
   var host = null;
   function draw(D) {
-    host.textContent = ''; var kind = host.getAttribute('data-x28') || 'overview', h = el('h2', null, 'מדידה, לקחים וחותמת (9.9.24)'); host.appendChild(h);
+    host.textContent = ''; var kind = host.getAttribute('data-x28') || 'overview', h = el('h2', null, 'מדידה, לקחים וחותמת'); host.appendChild(h);
     var card = el('div', 'c x28'); host.appendChild(card);
     var links = el('div', 'm'); links.appendChild(document.createTextNode('הדפים המלאים: '));
     [['/hist28', 'היסטוריה מלאה'], ['/candlex', 'מבנה נר'], ['/measure', 'אחוז נמדד'], ['/gap', 'פער ביצוע'], ['/lessons', 'מעגל הטעויות'], ['/unified', 'תמונת מערכת']].forEach(function (x, i) { if (i) links.appendChild(document.createTextNode(' · ')); var a = el('a', null, x[1]); a.href = x[0]; links.appendChild(a); });
@@ -200,8 +200,8 @@
     (KINDS[kind] || KINDS.overview).forEach(function (b) { var name = typeof b === 'string' ? b : b[0], opt = typeof b === 'string' ? null : b[1]; try { B[name](card, D, opt); } catch (e) { note(card, 'החלק "' + name + '" לא הוצג: ' + e.message, 'bad'); } });
   }
   function load() {
-    fetch('/api/x28', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (D) { if (D && D.ok) draw(D); else { host.textContent = ''; host.appendChild(el('div', 'm', 'החלקים של 9.9.24 עוד לא עלו.')); } })
-      .catch(function () { if (!host.firstChild) host.appendChild(el('div', 'm', 'הבוט לא ענה לכרטיס של 9.9.24.')); });
+    fetch('/api/x28', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (D) { if (D && D.ok) draw(D); else { host.textContent = ''; host.appendChild(el('div', 'm', 'חלקי המדידה, הלקחים והחותמת עוד לא עלו.')); } })
+      .catch(function () { if (!host.firstChild) host.appendChild(el('div', 'm', 'הבוט לא ענה לכרטיס של המדידה, הלקחים והחותמת.')); });
   }
   ready(function () { host = document.getElementById('x28card'); if (!host) return; load(); setInterval(function () { if (!document.hidden && !host.querySelector('button:disabled')) load(); }, 120000); });
   window.X28 = { blocks: Object.keys(B), kinds: KINDS };

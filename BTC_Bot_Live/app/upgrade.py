@@ -31,7 +31,11 @@ def version_of(folder):
 
 
 def vkey(v):
-    try: return tuple(int(x) for x in str(v).split('.'))
+    """The order of versions. V0.01 started a new numbering after 9.9.24, so a version of the new series ('0.01', '0.02', ...) is later
+    than any of the old one (7.x to 9.9.24): series 1 against series 0. Within a series the numbers are compared part by part, as before."""
+    try:
+        p = tuple(int(x) for x in str(v).lstrip('Vv').split('.'))
+        return ((1,) if p and p[0] == 0 else (0,)) + p
     except Exception: return (0,)
 
 

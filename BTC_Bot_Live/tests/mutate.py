@@ -46,6 +46,7 @@ MUT = [
     ('unified.py', "    return dict(ok=not missing, missing=missing,", "    return dict(ok=True, missing=missing,", 'test_v9924g_stamp_unified.py', 'התמונה המאוחדת "שלמה" גם כשחסר בה דבר'),
     ('livebot.py', "            if min(ns) <= int(k_) <= max(ns): N = int(k_)", "            if False: N = int(k_)", 'test_v9924i_hvchurn.py', 'קציר: מספר המנות מתהפך על הגבול (קנייה-וביטול)'),
     ('livebot.py', "        if n < int(self.cfg.get('harvest_orders_per_day') or 40): return True", "        return True", 'test_v9924i_hvchurn.py', 'קציר: ביטול בתקרה היומית בלי אפשרות לשלוח מחדש'),
+    ('upgrade.py', "        return ((1,) if p and p[0] == 0 else (0,)) + p", "        return p", 'test_v001_version.py', 'V0.01 נחשבת ישנה מ-9.9.24 והשדרוג נחסם'),
 ]
 
 

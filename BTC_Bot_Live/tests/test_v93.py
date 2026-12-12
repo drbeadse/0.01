@@ -175,16 +175,16 @@ eng = open(os.path.join(app, 'engine.py'), encoding='utf-8').read()
 import events as EVT; evs = list(EVT.FED) if isinstance(EVT.FED, (list, tuple)) else str(EVT.FED).split()
 check('engine: the Fed dates reach the error engine as dates (the live run found a .split() on a list)', "events=list(EVT.FED) if isinstance(EVT.FED,(list,tuple)) else str(EVT.FED).split()" in eng and len(evs) > 30 and all(pd.Timestamp(x) for x in evs))
 check('engine: the error engine runs after grading, the day correction is graded live, the lead and the gap journal run daily, routes and tools',
-      all(x in eng for x in ("PKG='BTC_Bot_Live_v9.", "errors_job(cl,I_)", "PLG.dir_c2_rows(", "vals['mom_w']", "TFE.gap_journal(", "'/api/errors'", "'/api/timeframes'", "if name=='errors':", "if name=='timeframes':",
+      all(x in eng for x in (("PKG='BTC_Bot_Live_v9." if "PKG='BTC_Bot_Live_v9." in eng else "PKG='BTC_Bot_Live_v0.0"), "errors_job(cl,I_)", "PLG.dir_c2_rows(", "vals['mom_w']", "TFE.gap_journal(", "'/api/errors'", "'/api/timeframes'", "if name=='errors':", "if name=='timeframes':",
                                 "'registry','errors','timeframes'", "errors=er_", "xl['dir1d_c2']")))
 for p_ in ('errors', 'timeframes'):
     s_ = open(os.path.join(app, p_ + '.html'), encoding='utf-8').read(); ids_ = set(re.findall(r'id="([^"]+)"', s_)); used = set(re.findall(r"\$\('([^']+)'\)", s_)) | set(re.findall(r"rows\('([^']+)'", s_)) | set(re.findall(r"empty\('([^']+)'", s_))
     missing = sorted(u for u in used if u not in ids_)
-    check(f'page {p_}: every element its script uses exists; the menu has both new pages; version 9.x', not missing and 'href="/errors"' in s_ and 'href="/timeframes"' in s_ and 'id="ui-ver">9.' in s_, missing)
+    check(f'page {p_}: every element its script uses exists; the menu has both new pages; version 9.x', not missing and 'href="/errors"' in s_ and 'href="/timeframes"' in s_ and ('id="ui-ver">9.' in s_ or 'id="ui-ver">V0.' in s_), missing)
 mon = open(os.path.join(app, 'monitor.html'), encoding='utf-8').read(); check('monitor: the corrected day forecast is shown under the combined forecast', 'id="cbc"' in mon and 's.shrink1d' in mon)
 ids = [r_[0] for r_ in RQ.R]; check('requirements: rows 72 to 79 for 9.3, 79 in all, no duplicates', all(f'ח{i}' in ids for i in range(72, 80)) and len(ids) == len(set(ids)) >= 79 and all('test_v93.py' in r_[5] for r_ in RQ.R if r_[0] in [f'ח{i}' for i in range(72, 80)]))
 G = json.load(open(os.path.join(app, 'glossary.json'), encoding='utf-8')); terms = {a for x in G['entries'] for a in [x['term']] + x.get('aliases', [])}
-check('glossary 9.3: the new pages\' words are explained', str(G['version']).startswith('9.') and all(t in terms for t in ('מנוע הטעויות', 'כל טווחי הזמן', 'מקדם המשיכה', 'מרחק מהכיול', 'הזיגזג החי', 'יומן הפערים הקטנים', 'מומנטום על נר שבוע: נייר, מבחן קדימה מול V7')))
+check('glossary 9.3: the new pages\' words are explained', str(G['version']).startswith(('9.', 'V0.')) and all(t in terms for t in ('מנוע הטעויות', 'כל טווחי הזמן', 'מקדם המשיכה', 'מרחק מהכיול', 'הזיגזג החי', 'יומן הפערים הקטנים', 'מומנטום על נר שבוע: נייר, מבחן קדימה מול V7')))
 rd = open(os.path.join(home0, 'README.txt'), encoding='utf-8').read(); ch = open(os.path.join(home0, 'CHECKLIST.txt'), encoding='utf-8').read()
 check('README and CHECKLIST: 9.3 with what passed, what did not, and what waits', 'גרסה 9.3' in rd and 'R41' in rd and 'R33' in rd and 'F1' in rd and '9.3.13' in ch and '[חלקי]' in ch.split('9.3.1 ')[-1])
 print('\nFAILED:', len(fails)); [print(' -', f) for f in fails]; sys.exit(1 if fails else 0)

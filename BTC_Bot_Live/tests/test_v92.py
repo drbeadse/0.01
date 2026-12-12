@@ -227,7 +227,7 @@ e0 = OBM.extra(tempfile.mkdtemp()); check('recordings: no recordings at all is s
 
 # ---- 13. the engine, the requirements and the pages
 eng = open(os.path.join(app, 'engine.py'), encoding='utf-8').read()
-check('engine: registry, events, map of the future, tools, allocator, the half-size family and the on-chain source are wired', all(x in eng for x in ("PKG='BTC_Bot_Live_v9.", "'/api/future'", "'/api/events'", "'/api/registry'", "'/api/events/'",
+check('engine: registry, events, map of the future, tools, allocator, the half-size family and the on-chain source are wired', all(x in eng for x in (("PKG='BTC_Bot_Live_v9." if "PKG='BTC_Bot_Live_v9." in eng else "PKG='BTC_Bot_Live_v0.0"), "'/api/future'", "'/api/events'", "'/api/registry'", "'/api/events/'",
       "a=='tool'", 'tool_fn=ai_tool', "vals['v7m_half']", 'size=.5', 'ALC.step(', "'gated_e','hv_h_dir4e'", 'P9.oc_fn=', 'fmap_track(day,px)', "mk['v7_short_frac']", 'registry=REG.digest()', "'future','registry'", "'local_url','local_model'")))
 tools_in_engine = re.findall(r"if name=='([a-z_]+)'", eng) + [x for grp in re.findall(r"if name in \(([^)]*)\):", eng) for x in re.findall(r"'([a-z_]+)'", grp)]   # 9.9: also `if name in ('a','b'):`
 check('engine: every tool the model is offered is implemented', set(t['name'] for t in AB.TOOLS) <= set(tools_in_engine), sorted(set(t['name'] for t in AB.TOOLS) - set(tools_in_engine)))
@@ -235,7 +235,7 @@ check('engine: a tool can only read and compute (no order, no setting, no key in
 ids = [r_[0] for r_ in RQ.R]; check('requirements: rows 63 to 71 of 9.2, no duplicates', all(f'ח{i}' in ids for i in range(63, 72)) and len(ids) == len(set(ids)) >= 71, len(ids))
 for p_ in ('future', 'registry', 'plan', 'ai', 'audit', 'engine9'):
     s_ = open(os.path.join(app, p_ + '.html'), encoding='utf-8').read(); idl = set(re.findall(r"\$\('([a-zA-Z_0-9]+)'\)", s_)); missing = [i for i in idl if f'id="{i}"' not in s_]
-    check(f'page {p_}: every element its script uses exists; the menu has the map and the registry; version 9.2', not missing and 'href="/future"' in s_ and 'href="/registry"' in s_ and 'id="ui-ver">9.' in s_, missing)
+    check(f'page {p_}: every element its script uses exists; the menu has the map and the registry; version 9.2', not missing and 'href="/future"' in s_ and 'href="/registry"' in s_ and ('id="ui-ver">9.' in s_ or 'id="ui-ver">V0.' in s_), missing)
 rd = open(os.path.join(home0, 'README.txt'), encoding='utf-8').read(); ch = open(os.path.join(home0, 'CHECKLIST.txt'), encoding='utf-8').read()
 check('README and CHECKLIST: 9.2 with what passed and what did not', ('גרסה 9.2' in rd or 'חדש ב-9.2' in rd) and 'R6b' in rd and 'R25b' in rd and 'R22' in rd and '9.2.22' in ch and '[לא בוצע]' in ch.split('גרסה 9.2')[-1])
 print('ALL PASSED' if not fails else 'SOME FAILED'); sys.exit(1 if fails else 0)

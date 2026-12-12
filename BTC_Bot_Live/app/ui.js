@@ -42,7 +42,7 @@
           md.innerHTML = '<span class="dot"></span>' + m + (d.equity != null ? ' · <b>' + Number(d.equity).toFixed(2) + '$</b>' : '') + (d.harvest && d.harvest !== 'off' ? ' · קציר: ' + ({ real: 'אמיתי', shadow: 'צל', paused: 'מושהה' }[d.harvest] || d.harvest) : '');
           md.className = 'chip ' + (d.mode === 'live' ? 'live' : d.mode === 'shadow' ? 'paper' : '');
         }
-        if (vv && d.version) vv.textContent = d.version;
+        if (vv && d.version) vv.textContent = /^0\./.test(d.version) ? 'V' + d.version : d.version;      // V0.01: the new numbering shows as V0.01
       }).catch(function () { if (px) px.className = 'chip'; });
     }
     var bk = document.createElement('span'); bk.className = 'chip'; bk.id = 'ui-books'; bk.title = 'שני ספרים: החשבון האמיתי בדולרים, בביטקוין ומול קו הסל (חצי-חצי מההתחלה)'; bk.textContent = '₿/$ —';
