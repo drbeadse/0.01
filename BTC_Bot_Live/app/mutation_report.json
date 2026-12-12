@@ -1,6 +1,6 @@
 {
- "n": 52,
- "caught": 52,
+ "n": 65,
+ "caught": 65,
  "missed": [],
  "rows": [
   {
@@ -299,8 +299,8 @@
    "test": "test_v9924e_gap.py",
    "caught": true,
    "by": [
-    "4a. a blocked buy with no measured percent: in at the open of the first minute after ",
-    "4c. nothing at or before the block's minute and nothing after the horizon is read: ga"
+    "1a. every skip and every pause the executor writes carries a gate code (30, [\"self._e",
+    "4a. a blocked buy with no measured percent: in at the open of the first minute after "
    ]
   },
   {
@@ -374,7 +374,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (39, [('blha180000002000086', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (39, [('blha180000002000064', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -384,7 +384,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000075', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000027', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -395,7 +395,7 @@
    "caught": true,
    "by": [
     "2a. V0.01 is later than every old version ",
-    "3a. 9.9.24 -> V0.02 is an upgrade: the old folder now runs V0.02 (2, ['בתיקייה ההיא ג"
+    "3a. 9.9.24 -> V0.03 is an upgrade: the old folder now runs V0.03 (2, ['בתיקייה ההיא ג"
    ]
   },
   {
@@ -491,8 +491,127 @@
    "by": [
     "4c. profit does not rise without 30 live days, whatever the t "
    ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "המשכיות: העברה בלי לעצור את הבוט הישן",
+   "test": "test_v003_continue.py",
+   "caught": true,
+   "by": [
+    "2a. the old bot does not stop: nothing moves, the page is told to close its window (p",
+    "3a. the old bot was asked to stop first []"
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "איחוד: תפר בלי הכפלה",
+   "test": "test_v003_lineage.py",
+   "caught": true,
+   "by": [
+    "1c. the older piece is scaled so it meets the first day here: the seam day is a zero "
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "איחוד: קובצי pickle נקראים",
+   "test": "test_v003_lineage.py",
+   "caught": true,
+   "by": [
+    "1m. never read: pickles (also inside folders that are copied: learn/, data/), keys, s"
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "איחוד: יום חופף נכנס פעמיים",
+   "test": "test_v003_lineage.py",
+   "caught": true,
+   "by": [
+    "1a. the loop: each family gets the days before its first day here (7.12 and 8.12), no",
+    "1b. nothing here changed: the current days are exactly as they were ([['2026-12-09', "
+   ]
+  },
+  {
+   "file": "consent.py",
+   "he": "אישור: אסימון מתקבל פעמיים",
+   "test": "test_v003_consent.py",
+   "caught": true,
+   "by": [
+    "3b. used too soon (a script's double click): refused, and the ticket is gone ",
+    "3d. good once "
+   ]
+  },
+  {
+   "file": "consent.py",
+   "he": "אישור: פעולה קריטית בלחיצה בלבד",
+   "test": "test_v003_consent.py",
+   "caught": true,
+   "by": [
+    "2b. a critical action: a click is NOT enough (it needs its window and ticket); its ol",
+    "3f. through ok(): the right ticket after 2 seconds passes; an unknown string does not"
+   ]
+  },
+  {
+   "file": "consent.py",
+   "he": "אישור: אסימון בלי שתי השניות",
+   "test": "test_v003_consent.py",
+   "caught": true,
+   "by": [
+    "3b. used too soon (a script's double click): refused, and the ticket is gone "
+   ]
+  },
+  {
+   "file": "scorecard.py",
+   "he": "דירוג: התשתית בכותרת",
+   "test": "test_v003_basepoint.py",
+   "caught": true,
+   "by": [
+    "3a. the real rating is the five trading areas only; infrastructure (data, research, s"
+   ]
+  },
+  {
+   "file": "basepoint.py",
+   "he": "נקודת בסיס נדרסת",
+   "test": "test_v003_basepoint.py",
+   "caught": true,
+   "by": [
+    "1g. on request a new point is written beside it (a new file) "
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "מנוע מהיר: המטמון לא מתחלף בשנה חדשה",
+   "test": "test_v003_incremental.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "פקודות הפוכות לא מוחזקות",
+   "test": "test_v003_models.py",
+   "caught": true,
+   "by": [
+    "4a. two sleeves crossing the book in opposite directions in the same cycle: the later"
+   ]
+  },
+  {
+   "file": "news.py",
+   "he": "חדשות: ישות XML נקראת",
+   "test": "test_v003_models.py",
+   "caught": true,
+   "by": [
+    "3d. a feed that declares an entity (a possible bomb) or is too large is not parsed "
+   ]
+  },
+  {
+   "file": "gbm28.py",
+   "he": "מודל: מתאמן גם על שנים מאוחרות",
+   "test": "test_v003_models.py",
+   "caught": true,
+   "by": [
+    "1c. no peek: changing a later year changes no earlier year of either record (each yea"
+   ]
   }
  ],
  "made": "2026-12-12",
- "secs": 1139
+ "secs": 1384
 }

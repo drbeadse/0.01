@@ -34,7 +34,7 @@ for k in M.kinds():
     for _ in range(6 if k == 'compose' else 2):
         g = AR.random_genome(r3, k, M); p1 = AR.position(M, g); p2 = AR.position(M2, g)
         if not np.allclose(p1[:-24 * 23], p2[:-24 * 23]) or p1.min() < -1 or p1.max() > 1: bad.append(AR.gid(g))
-check('1d. no look-ahead in the data kinds and in the composed kind: changing the last 20 days of every series and the last 300 prices changes no position before them', not bad and len(M.kinds()) == 14, bad[:3])
+check('1d. no look-ahead in the data kinds and in the composed kind: changing the last 20 days of every series and the last 300 prices changes no position before them', not bad and (len(M.kinds()) == 14 or (len(M.kinds()) == 15 and 'gen' in M.kinds())), bad[:3])      # V0.03: + the rules the arena generates (gen), checked here too
 # ---------------------------------------------------------------- 2. the kind the arena puts together, the lessons, the hourly cull
 sp = sum(int(np.prod([len(v) for v in AR.GRID[k].values()])) for k in M.kinds()); ids = {AR.gid(AR.random_genome(r3, 'compose', M)) for _ in range(300)}; g = AR.random_genome(r3, 'compose', M0)
 check('2a. the composed kind: an entry, a filter by the market\'s state, an exit, one side or two; thousands of different accounts, described in words; without data only the price entries are drawn',

@@ -1669,8 +1669,8 @@ class LiveBot:
             opp = next((x for x in X['L'] if x[0] != sleeve and x[1] != side), None)
             if opp:
                 self.st['net_held'] = int(self.st.get('net_held') or 0) + 1
-                self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה הוחזקה במחזור הזה, כי {SLEEVE_HE.get(opp[0], opp[0])} שלח בו פקודה הפוכה שחוצה את המחיר '
-                                    f'(שתי עמלות taker בלי שינוי בחשיפה). תישלח במחזור הבא אם עדיין צריך.', code='net_conflict', ctx=dict(sleeve=sleeve, side=side, want_usd=round(float(qty) * float(price or (self.last_quote or {}).get('mid') or 0), 2), parts=[opp[0]]))
+                why_ = f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה הוחזקה במחזור הזה, כי {SLEEVE_HE.get(opp[0], opp[0])} שלח בו פקודה הפוכה שחוצה את המחיר (שתי עמלות taker בלי שינוי בחשיפה). תישלח במחזור הבא אם עדיין צריך.'
+                self._event('skip', why_, code='net_conflict', ctx=dict(sleeve=sleeve, side=side, want_usd=round(float(qty) * float(price or (self.last_quote or {}).get('mid') or 0), 2), parts=[opp[0]]))
                 return None
             X['L'].append((sleeve, side, qty))
         if cy_: rec['cycle'] = cy_                                        # 9.9.3: the engine's decision cycle that this order serves

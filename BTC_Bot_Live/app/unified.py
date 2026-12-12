@@ -28,7 +28,7 @@ SKIP_WHY = (('/api/tools', 'כלים: הורדה או פעולה, לא תצוג�
 ALIAS = {'/api/perf': 'perf', '/api/orders': 'orders', '/api/opps': 'opps', '/api/data': 'data', '/api/lab': 'lab', '/api/swings': 'swings', '/api/forecasts': 'forecasts', '/api/whynot': 'whynot',
          '/api/accounts': 'accounts', '/api/scorecard': 'scorecard', '/api/health': 'health', '/api/requirements': 'requirements', '/api/missed': 'missed', '/api/installs': 'installs', '/api/liveness': 'liveness'}
 PARTS = (('hist28', 'state/hist28.json', 'המאגר המלא ו-28 הטווחים'), ('costs', 'state/costs.json', 'פונקציית העלות'), ('measure', 'state/measure/summary.json', 'ברוטו, נטו ובר-מימוש'),
-         ('learn28', 'state/learn28/summary.json', 'הלומד על 28 הטווחים'), ('models28', 'state/gbm28.json', 'מודלי הניבוי החדשים'), ('candlex', 'state/candlex/summary.json', 'מבנה הנרות'), ('gap', 'state/gap/latest.json', 'פער הזדמנות מול ביצוע'),
+         ('learn28', 'state/learn28/summary.json', 'הלומד על 28 הטווחים'), ('candlex', 'state/candlex/summary.json', 'מבנה הנרות'), ('gap', 'state/gap/latest.json', 'פער הזדמנות מול ביצוע'),
          ('lessons', 'state/lessons/lessons.json', 'מעגל הטעויות'), ('stamp', 'state/stamp.json', 'חותמת האמון'))
 DATA_OUT = ('historical', 'updates', 'record', 'hist')              # public or large: listed with their size, never copied
 ORDER_DAYS = 30
