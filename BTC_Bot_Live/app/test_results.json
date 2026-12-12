@@ -289,9 +289,29 @@
   "fail": 0,
   "secs": 4.4
  },
- "_made": "2026-12-12 15:36 UTC",
- "_total": 1981,
- "_failed": 0,
- "_files": 58,
+ "test_v9924f_lessons.py": {
+  "pass": 54,
+  "fail": 0,
+  "secs": 95.7
+ },
+ "test_v9924g_stamp_unified.py": {
+  "pass": 47,
+  "fail": 1,
+  "secs": 0.8
+ },
+ "test_v9924h_engine.py": {
+  "pass": 56,
+  "fail": 0,
+  "secs": 29.1
+ },
+ "test_v9924i_hvchurn.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 4.1
+ },
+ "_made": "2026-12-12 15:38 UTC",
+ "_total": 2160,
+ "_failed": 1,
+ "_files": 62,
  "_timeouts": []
 }
