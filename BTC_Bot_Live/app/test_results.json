@@ -4,9 +4,484 @@
   "fail": 0,
   "secs": 0.7
  },
- "_made": "2026-12-12 13:18 UTC",
- "_total": 57,
+ "test_cexapi.py": {
+  "pass": 31,
+  "fail": 0,
+  "secs": 74.8
+ },
+ "test_gtd.py": {
+  "pass": 33,
+  "fail": 0,
+  "secs": 127.6
+ },
+ "test_lab.py": {
+  "pass": 46,
+  "fail": 0,
+  "secs": 11.5
+ },
+ "test_livebot.py": {
+  "pass": 39,
+  "fail": 0,
+  "secs": 2.7
+ },
+ "test_macro.py": {
+  "pass": 17,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_opps.py": {
+  "pass": 18,
+  "fail": 0,
+  "secs": 1.6
+ },
+ "test_recorder.py": {
+  "pass": 34,
+  "fail": 0,
+  "secs": 8.3
+ },
+ "test_scorecard.py": {
+  "pass": 68,
+  "fail": 0,
+  "secs": 0.1
+ },
+ "test_swings.py": {
+  "pass": 28,
+  "fail": 0,
+  "secs": 5.6
+ },
+ "test_tools.py": {
+  "pass": 45,
+  "fail": 0,
+  "secs": 4.5
+ },
+ "test_v001_version.py": {
+  "pass": 13,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_v002_authority.py": {
+  "pass": 20,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_v002_backup.py": {
+  "pass": 20,
+  "fail": 0,
+  "secs": 0.1
+ },
+ "test_v002_connect.py": {
+  "pass": 28,
+  "fail": 0,
+  "secs": 0.4
+ },
+ "test_v002_fee.py": {
+  "pass": 25,
+  "fail": 0,
+  "secs": 2.5
+ },
+ "test_v002_ops.py": {
+  "pass": 16,
+  "fail": 0,
+  "secs": 2.4
+ },
+ "test_v003_basepoint.py": {
+  "pass": 11,
+  "fail": 0,
+  "secs": 0.1
+ },
+ "test_v003_consent.py": {
+  "pass": 25,
+  "fail": 0,
+  "secs": 2.7
+ },
+ "test_v003_continue.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 0.1
+ },
+ "test_v003_incremental.py": {
+  "pass": 7,
+  "fail": 0,
+  "secs": 2.7
+ },
+ "test_v003_lineage.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_v003_models.py": {
+  "pass": 28,
+  "fail": 0,
+  "secs": 5.4
+ },
+ "test_v80_account.py": {
+  "pass": 28,
+  "fail": 0,
+  "secs": 4.3
+ },
+ "test_v80_machine.py": {
+  "pass": 42,
+  "fail": 0,
+  "secs": 1.7
+ },
+ "test_v81_harvest.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 5.2
+ },
+ "test_v81_live_harvest.py": {
+  "pass": 26,
+  "fail": 0,
+  "secs": 180.7
+ },
+ "test_v81_pages.py": {
+  "pass": 27,
+  "fail": 0,
+  "secs": 2.1
+ },
+ "test_v82.py": {
+  "pass": 76,
+  "fail": 0,
+  "secs": 5.6
+ },
+ "test_v821.py": {
+  "pass": 11,
+  "fail": 0,
+  "secs": 54.1
+ },
+ "test_v83.py": {
+  "pass": 32,
+  "fail": 0,
+  "secs": 0.7
+ },
+ "test_v90.py": {
+  "pass": 30,
+  "fail": 0,
+  "secs": 66.5
+ },
+ "test_v91.py": {
+  "pass": 58,
+  "fail": 0,
+  "secs": 84.4
+ },
+ "test_v92.py": {
+  "pass": 95,
+  "fail": 0,
+  "secs": 11.3
+ },
+ "test_v93.py": {
+  "pass": 64,
+  "fail": 0,
+  "secs": 2.6
+ },
+ "test_v94.py": {
+  "pass": 49,
+  "fail": 0,
+  "secs": 0.9
+ },
+ "test_v99.py": {
+  "pass": 158,
+  "fail": 0,
+  "secs": 9.1
+ },
+ "test_v991.py": {
+  "pass": 63,
+  "fail": 0,
+  "secs": 13.5
+ },
+ "test_v9910.py": {
+  "pass": 13,
+  "fail": 0,
+  "secs": 28.2
+ },
+ "test_v9911.py": {
+  "pass": 24,
+  "fail": 0,
+  "secs": 13.9
+ },
+ "test_v9912.py": {
+  "pass": 14,
+  "fail": 0,
+  "secs": 3.8
+ },
+ "test_v9913.py": {
+  "pass": 26,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_v9914.py": {
+  "pass": 21,
+  "fail": 0,
+  "secs": 0.5
+ },
+ "test_v9915.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 50.0
+ },
+ "test_v9916.py": {
+  "pass": 18,
+  "fail": 0,
+  "secs": 7.4
+ },
+ "test_v9917.py": {
+  "pass": 21,
+  "fail": 0,
+  "secs": 2.5
+ },
+ "test_v9918.py": {
+  "pass": 23,
+  "fail": 0,
+  "secs": 56.9
+ },
+ "test_v9919.py": {
+  "pass": 20,
+  "fail": 0,
+  "secs": 5.7
+ },
+ "test_v9920.py": {
+  "pass": 34,
+  "fail": 0,
+  "secs": 6.6
+ },
+ "test_v9921.py": {
+  "pass": 33,
+  "fail": 0,
+  "secs": 61.2
+ },
+ "test_v9922.py": {
+  "pass": 56,
+  "fail": 0,
+  "secs": 3.8
+ },
+ "test_v9923.py": {
+  "pass": 11,
+  "fail": 0,
+  "secs": 5.7
+ },
+ "test_v9924a_tf28.py": {
+  "pass": 25,
+  "fail": 0,
+  "secs": 13.7
+ },
+ "test_v9924b_store.py": {
+  "pass": 31,
+  "fail": 0,
+  "secs": 69.0
+ },
+ "test_v9924c_candlex.py": {
+  "pass": 38,
+  "fail": 0,
+  "secs": 7.4
+ },
+ "test_v9924d_measure.py": {
+  "pass": 49,
+  "fail": 0,
+  "secs": 61.2
+ },
+ "test_v9924e_gap.py": {
+  "pass": 52,
+  "fail": 0,
+  "secs": 4.3
+ },
+ "test_v9924f_lessons.py": {
+  "pass": 54,
+  "fail": 0,
+  "secs": 95.7
+ },
+ "test_v9924g_stamp_unified.py": {
+  "pass": 48,
+  "fail": 0,
+  "secs": 0.9
+ },
+ "test_v9924h_engine.py": {
+  "pass": 56,
+  "fail": 0,
+  "secs": 28.9
+ },
+ "test_v9924i_hvchurn.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 5.0
+ },
+ "test_v992_safety.py": {
+  "pass": 56,
+  "fail": 0,
+  "secs": 13.7
+ },
+ "test_v993_ai_clamp.py": {
+  "pass": 18,
+  "fail": 0,
+  "secs": 0.2
+ },
+ "test_v993_allocator.py": {
+  "pass": 23,
+  "fail": 0,
+  "secs": 18.9
+ },
+ "test_v993_analog.py": {
+  "pass": 19,
+  "fail": 0,
+  "secs": 10.3
+ },
+ "test_v993_c5_engine.py": {
+  "pass": 30,
+  "fail": 0,
+  "secs": 6.0
+ },
+ "test_v993_c7_spot.py": {
+  "pass": 21,
+  "fail": 0,
+  "secs": 0.8
+ },
+ "test_v993_cexapi.py": {
+  "pass": 36,
+  "fail": 0,
+  "secs": 3.5
+ },
+ "test_v993_cid.py": {
+  "pass": 8,
+  "fail": 0,
+  "secs": 3.5
+ },
+ "test_v993_data.py": {
+  "pass": 45,
+  "fail": 0,
+  "secs": 65.9
+ },
+ "test_v993_decisions.py": {
+  "pass": 15,
+  "fail": 0,
+  "secs": 2.9
+ },
+ "test_v993_engine_http.py": {
+  "pass": 39,
+  "fail": 0,
+  "secs": 13.6
+ },
+ "test_v993_evaluate.py": {
+  "pass": 12,
+  "fail": 0,
+  "secs": 2.3
+ },
+ "test_v993_exec.py": {
+  "pass": 30,
+  "fail": 0,
+  "secs": 6.6
+ },
+ "test_v993_flows.py": {
+  "pass": 17,
+  "fail": 0,
+  "secs": 0.6
+ },
+ "test_v993_forecasts.py": {
+  "pass": 28,
+  "fail": 0,
+  "secs": 28.8
+ },
+ "test_v993_harvest.py": {
+  "pass": 34,
+  "fail": 0,
+  "secs": 1.1
+ },
+ "test_v993_lab.py": {
+  "pass": 16,
+  "fail": 0,
+  "secs": 2.8
+ },
+ "test_v993_loop.py": {
+  "pass": 36,
+  "fail": 0,
+  "secs": 17.1
+ },
+ "test_v993_margin.py": {
+  "pass": 46,
+  "fail": 0,
+  "secs": 4.5
+ },
+ "test_v993_margin_c7.py": {
+  "pass": 26,
+  "fail": 0,
+  "secs": 0.3
+ },
+ "test_v993_missed.py": {
+  "pass": 11,
+  "fail": 0,
+  "secs": 0.4
+ },
+ "test_v993_research.py": {
+  "pass": 32,
+  "fail": 0,
+  "secs": 2.0
+ },
+ "test_v993_risk.py": {
+  "pass": 61,
+  "fail": 0,
+  "secs": 22.7
+ },
+ "test_v993_rules.py": {
+  "pass": 13,
+  "fail": 0,
+  "secs": 3.6
+ },
+ "test_v993_spot_stop.py": {
+  "pass": 29,
+  "fail": 0,
+  "secs": 13.5
+ },
+ "test_v993_state.py": {
+  "pass": 32,
+  "fail": 0,
+  "secs": 12.6
+ },
+ "test_v993_surprise.py": {
+  "pass": 18,
+  "fail": 0,
+  "secs": 4.3
+ },
+ "test_v993_swing_rules.py": {
+  "pass": 22,
+  "fail": 0,
+  "secs": 13.7
+ },
+ "test_v994.py": {
+  "pass": 60,
+  "fail": 0,
+  "secs": 15.1
+ },
+ "test_v995.py": {
+  "pass": 96,
+  "fail": 0,
+  "secs": 567.8
+ },
+ "test_v996.py": {
+  "pass": 63,
+  "fail": 0,
+  "secs": 289.1
+ },
+ "test_v997.py": {
+  "pass": 15,
+  "fail": 0,
+  "secs": 11.5
+ },
+ "test_v998.py": {
+  "pass": 24,
+  "fail": 0,
+  "secs": 49.8
+ },
+ "test_v999.py": {
+  "pass": 14,
+  "fail": 0,
+  "secs": 0.2
+ },
+ "test_verify.py": {
+  "pass": 35,
+  "fail": 0,
+  "secs": 4.5
+ },
+ "_made": "2026-12-12 13:59 UTC",
+ "_total": 3225,
  "_failed": 0,
- "_files": 1,
+ "_files": 96,
  "_timeouts": []
 }
