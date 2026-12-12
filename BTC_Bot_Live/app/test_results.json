@@ -295,9 +295,10 @@
   "secs": 95.7
  },
  "test_v9924g_stamp_unified.py": {
-  "pass": 47,
-  "fail": 1,
-  "secs": 0.8
+  "pass": 48,
+  "fail": 0,
+  "secs": 0.9,
+  "rerun": "after the menu version pin was extended to V0.04"
  },
  "test_v9924h_engine.py": {
   "pass": 56,
@@ -449,9 +450,44 @@
   "fail": 0,
   "secs": 13.6
  },
- "_made": "2026-12-12 15:42 UTC",
- "_total": 2933,
- "_failed": 1,
- "_files": 90,
+ "test_v994.py": {
+  "pass": 60,
+  "fail": 0,
+  "secs": 14.1
+ },
+ "test_v995.py": {
+  "pass": 96,
+  "fail": 0,
+  "secs": 569.5
+ },
+ "test_v996.py": {
+  "pass": 63,
+  "fail": 0,
+  "secs": 289.7
+ },
+ "test_v997.py": {
+  "pass": 15,
+  "fail": 0,
+  "secs": 11.9
+ },
+ "test_v998.py": {
+  "pass": 24,
+  "fail": 0,
+  "secs": 49.8
+ },
+ "test_v999.py": {
+  "pass": 14,
+  "fail": 0,
+  "secs": 0.1
+ },
+ "test_verify.py": {
+  "pass": 35,
+  "fail": 0,
+  "secs": 4.5
+ },
+ "_made": "2026-12-12 15:58 UTC",
+ "_total": 3241,
+ "_failed": 0,
+ "_files": 97,
  "_timeouts": []
 }
