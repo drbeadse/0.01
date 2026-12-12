@@ -1,6 +1,6 @@
 {
- "n": 41,
- "caught": 41,
+ "n": 42,
+ "caught": 42,
  "missed": [],
  "rows": [
   {
@@ -374,7 +374,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (39, [('blha180000002000067', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (39, [('blha180000002000052', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -384,11 +384,21 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000044', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000015', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
+   ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "V0.01 נחשבת ישנה מ-9.9.24 והשדרוג נחסם",
+   "test": "test_v001_version.py",
+   "caught": true,
+   "by": [
+    "2a. V0.01 is later than every old version ",
+    "3a. 9.9.24 -> V0.01 is an upgrade: the old folder now runs V0.01 (2, ['בתיקייה ההיא ג"
    ]
   }
  ],
- "made": "2026-12-09",
- "secs": 1195
+ "made": "2026-12-12",
+ "secs": 1052
 }
