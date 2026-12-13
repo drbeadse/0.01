@@ -184,7 +184,7 @@ check('7d. the consensus multiplier is None until a weight lesson is promoted (t
 srcs = []
 try: srcs = E.L28.sources(E.x28_l28())
 except Exception as e_: srcs = [repr(e_)]
-check('8a. the learner\'s forecasts are rows of the board "what each part thinks", graded and WITHOUT a vote', isinstance(srcs, list) and all(isinstance(r, dict) and r.get('novote') is True and str(r.get('key') or r.get('id') or '').startswith('tf28') for r in srcs), srcs[:2])
+check('8a. the learner\'s forecasts are rows of the board "what each part thinks", graded and WITHOUT a vote', isinstance(srcs, list) and all(isinstance(r, dict) and r.get('novote') is True and str(r.get('src') or r.get('key') or r.get('id') or '').startswith('tf28') for r in srcs), srcs[:2])      # V0.07: the board rows name their source in 'src' (an empty list passed by itself)
 import aibrain as AIBM
 dg = E.x28_digest(); tl = {t['name'] for t in AIBM.TOOLS}
 at = {k: E.ai_tool(k, a) for k, a in (('history_full', dict(tf='h3', limit=3)), ('measured', dict(tf='d1')), ('gap', {}), ('lessons', {}), ('candle_inside', dict(tf='h1')))} if hasattr(E, 'ai_tool') else {}
