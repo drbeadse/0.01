@@ -102,6 +102,11 @@ MUT = [
     ('replayvenue.py', "            if q_ > 0: eat = min(q_, v); o['queue'] = q_ - eat; v -= eat", "            pass", 'test_v006_exec.py', 'replay שממלא בלי תור'),
     ('aisuper.py', "        return self.spent() + worst <= cap + 1e-9, round(worst, 4), cap", "        return True, round(worst, 4), cap", 'test_v006_ai.py', 'המפקח בלי תקרת עלות'),
     ('loop.py', "                if F['ramp'] <= 0:\n                    v['verdict_l3'] = 'מועמד לקידום'", "                if False:\n                    v['verdict_l3'] = 'מועמד לקידום'", 'test_v006_loop.py', 'L4 שמקדם בין תאריכי ההערכה'),
+    # V0.07: the supervisor's tools
+    ('aisuper.py', "                why = _valid(b.name, getattr(b, 'input', None))", "                why = None", 'test_v007_aitools.py', 'כלי של המפקח רץ על קלט שלא נבדק'),
+    ('aisuper.py', "            if sr in ('refusal', 'max_tokens'): return msg, used, None            # _parse reports it; no tool of this turn runs", "            if sr == 'max_tokens': return msg, used, None", 'test_v007_aitools.py', 'כלי רץ בתור שסורב'),
+    ('aisuper.py', "            if not b_ok: return None, used, f'התקרה החודשית ({cap:g}$) עצרה את הסבב {r + 1} (הוצאו {self.spent():.2f}$)'", "            pass", 'test_v007_aitools.py', 'סבבי כלים בלי בדיקת התקרה'),
+    ('engine.py', "    try: return json.loads(scrub(json.dumps(out,ensure_ascii=False,default=str)))", "    try: return json.loads(json.dumps(out,ensure_ascii=False,default=str))", 'test_v007_aitools.py', 'תוצאת כלי בלי ניקוי מפתחות'),
 ]
 
 

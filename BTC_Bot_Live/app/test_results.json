@@ -58,7 +58,8 @@
  "test_v001_version.py": {
   "pass": 13,
   "fail": 0,
-  "secs": 0.2
+  "secs": 0.2,
+  "second_pass": true
  },
  "test_v002_authority.py": {
   "pass": 20,
@@ -93,7 +94,8 @@
  "test_v003_consent.py": {
   "pass": 25,
   "fail": 0,
-  "secs": 2.6
+  "secs": 2.8,
+  "second_pass": true
  },
  "test_v003_continue.py": {
   "pass": 22,
@@ -124,13 +126,13 @@
  "test_v005.py": {
   "pass": 28,
   "fail": 0,
-  "secs": 3.7,
+  "secs": 3.4,
   "second_pass": true
  },
  "test_v006_ai.py": {
   "pass": 29,
   "fail": 0,
-  "secs": 2.4,
+  "secs": 1.9,
   "second_pass": true
  },
  "test_v006_exec.py": {
@@ -238,12 +240,13 @@
  "test_v99.py": {
   "pass": 158,
   "fail": 0,
-  "secs": 8.7
+  "secs": 8.2,
+  "second_pass": true
  },
  "test_v991.py": {
   "pass": 63,
   "fail": 0,
-  "secs": 12.7,
+  "secs": 11.9,
   "second_pass": true
  },
  "test_v9910.py": {
@@ -543,9 +546,15 @@
   "fail": 0,
   "secs": 4.3
  },
- "_made": "2026-12-12 23:42 UTC",
- "_total": 3428,
+ "test_v007_aitools.py": {
+  "pass": 23,
+  "fail": 0,
+  "secs": 3.9,
+  "second_pass": true
+ },
+ "_made": "2026-12-13 04:24 UTC",
+ "_total": 3451,
  "_failed": 0,
- "_files": 105,
+ "_files": 106,
  "_timeouts": []
 }

@@ -1,6 +1,6 @@
 {
- "n": 94,
- "caught": 94,
+ "n": 98,
+ "caught": 98,
  "missed": [],
  "rows": [
   {
@@ -842,9 +842,37 @@
    "test": "test_v006_loop.py",
    "caught": true,
    "by": []
+  },
+  {
+   "file": "aisuper.py",
+   "he": "כלי של המפקח רץ על קלט שלא נבדק",
+   "test": "test_v007_aitools.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "aisuper.py",
+   "he": "כלי רץ בתור שסורב",
+   "test": "test_v007_aitools.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "aisuper.py",
+   "he": "סבבי כלים בלי בדיקת התקרה",
+   "test": "test_v007_aitools.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "תוצאת כלי בלי ניקוי מפתחות",
+   "test": "test_v007_aitools.py",
+   "caught": true,
+   "by": []
   }
  ],
  "made": "2026-12-12",
  "secs": 1312,
- "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב"
+ "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב; V0.07: ארבע שבירות של כלי המפקח נוספו והורצו"
 }

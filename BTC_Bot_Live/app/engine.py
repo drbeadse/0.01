@@ -44,7 +44,7 @@ for d in ('data/historical','data/updates','state','learn'): os.makedirs(f'{HOME
 WS=os.environ.get('BOT_WS_URL','wss://ws.bitstamp.net'); REST=os.environ.get('BOT_REST_URL','https://www.bitstamp.net/api/v2/ohlc/btcusd/')
 GH=os.environ.get('BOT_GH_BASE','https://api.github.com/repos/ff137/bitstamp-btcusd-minute-data/contents')
 LIVE=f'{HOME}/data/live_1min.csv'; CFG=f'{HOME}/config.json'; RUN=f'{HOME}/state/run.json'; LED=f'{HOME}/state/ledger.csv'; LEDP=f'{HOME}/state/ledger_prep.json'; LOG=f'{HOME}/state/history.csv'; LED3=f'{HOME}/state/ledger_v3.csv'; LOG3=f'{HOME}/state/history_v3.csv'; BF3=f'{HOME}/state/baseline_v3.json'; LED4=f'{HOME}/state/ledger_v4.csv'; LOG4=f'{HOME}/state/history_v4.csv'; BF4=f'{HOME}/state/baseline_v4.json'; LED5=f'{HOME}/state/ledger_v5.csv'; LOG5=f'{HOME}/state/history_v5.csv'; BF5=f'{HOME}/state/baseline_v5.json'; JRN=f'{HOME}/state/journal.csv'; LED6=f'{HOME}/state/ledger_v6.csv'; LOG6=f'{HOME}/state/history_v6.csv'; BF6=f'{HOME}/state/baseline_v6.json'; LABF=f'{HOME}/state/lab.json'
-PKG='BTC_Bot_Live_v0.06.zip'                 # V0.06 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
+PKG='BTC_Bot_Live_v0.07.zip'                 # V0.07 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
 LOGC=f'{HOME}/state/history_controls.csv'
 LOGN=f'{HOME}/state/history_v7n.csv'; LOGNS=f'{HOME}/state/history_v7ns.csv'; PFF=f'{HOME}/state/pf.json'; LOGV=f'{HOME}/state/history_v7v.csv'; LEDV=f'{HOME}/state/ledger_v7v.csv'; LOGS1=f'{HOME}/state/history_s1.csv'; LEDS1=f'{HOME}/state/ledger_s1.csv'; S1F=f'{HOME}/state/s1_start.txt'
 LED7=f'{HOME}/state/ledger_v7.csv'; LOG7=f'{HOME}/state/history_v7.csv'; BF7=f'{HOME}/state/baseline_v7.json'; PINR=f'{HOME}/state/pinned_rate.csv'; PINF=f'{HOME}/state/pinned_funding.csv'
@@ -802,6 +802,7 @@ try:
     for s_ in ('mag_1d','mag_7d'): TRL.add('test','magnitude',s_,'magnitude',key=f'test|magnitude|{s_}')
 except Exception as e_: log('trials',repr(e_)[:200])
 AISUP=AIS.Supervisor(HOME,key_path=AIB.key_path,log=lambda *a: log(*a),cfg=conf.get('aisuper'),trials=TRL,notify=lambda t: tg(t))      # V0.06: the supervisor (Claude through the API; reads only)
+AISUP.tool_fn=lambda n_,i_: aisuper_tool(n_,i_)      # V0.07: its read-only tools
 if 'rules_l4' not in (RSF('loop') or {}): LOOP.cfg['rules_l4']=str(cfgv('loop','rules','L4')).upper()=='L4'      # V0.06: the loop's rules L4 (anytime-valid, fixed evaluation dates, a ramp)
 LOOP.real_bench='v7' if cfgv('profit','real_earns_interest',False) else ('v7ns' if str(cfgv('profit','bench','v7ns'))=='v7n' and ES('spot_bench_v006') else str(cfgv('profit','bench','v7ns')))      # V0.06: v7n kept V7's short, which a spot account cannot hold      # V0.05: the real account against V7 without the interest it cannot earn
 import authority as AUT
@@ -4050,6 +4051,12 @@ def aisuper_job():
         r_=AISUP.tick(aisuper_dossier,aisuper_anomaly())
         if r_: log('aisuper',{k_:(v_ or {}).get('ok') for k_,v_ in r_.items()})
     except Exception: log('aisuper',traceback.format_exc()[-300:])
+    try:                                       # V0.07: the log's new problems, read by the supervisor once a day when there are any
+        L_=log_new_problems()
+        if L_ and AISUP.cfg.get('on',True) and AISUP.available()[0]:
+            r_=AISUP.triage(L_,aisuper_dossier())
+            if r_: log('aisuper triage',r_.get('ok'),r_.get('error') or '')
+    except Exception: log('aisuper triage',traceback.format_exc()[-300:])
 def trials_view():
     """V0.06: the register of trials, with what the other registers tried (the arena's accounts, the factory's ideas, the lessons) and the
     deflation of the loop's best standing: its t after Harvey-Liu for every trial in its family"""
@@ -4066,6 +4073,105 @@ def trials_view():
         if best_: v_['loop_best']=dict(family=best_[0],**TRLM.Trials.haircut(best_[1],max(TRL.count('loop'),len(vv_))))
     except Exception: pass
     return v_
+def _jl_tail(p_,n_=400):
+    try:
+        with open(p_,'rb') as f_:
+            f_.seek(0,2); sz_=f_.tell(); f_.seek(max(0,sz_-n_*1200)); L_=f_.read().decode('utf-8','replace').splitlines()[-n_:]
+        out_=[]
+        for x_ in L_:
+            try: out_.append(json.loads(x_))
+            except Exception: pass
+        return out_
+    except Exception: return []
+def aisuper_tool(name,inp):
+    """V0.07: the supervisor's tools (aisuper.TOOLS). Each reads this computer's records only, returns a small dict, and changes nothing;
+    the result is scrubbed of every key and token before it leaves (engine.scrub)."""
+    inp=inp or {}; cl=lambda v,a,b,d: max(a,min(b,int(v if isinstance(v,(int,float)) and not isinstance(v,bool) else d)))
+    b_=ACCTS.get('main') or LVB; out=None
+    if name=='decision_records':
+        days=cl(inp.get('days'),1,14,1); t0=time.time()-days*86400; R_=[]
+        for m_ in sorted({time.strftime('%Y-%m',time.gmtime(time.time()-k_*86400)) for k_ in range(days+1)}): R_+=_jl_tail(f'{HOME}/state/decisions/{m_}.jsonl',days*300+50)
+        R_=[r_ for r_ in R_ if str(r_.get('bar') or '')>=time.strftime('%Y-%m-%dT%H:%M',time.gmtime(t0))]
+        if inp.get('only_problems'): R_=[r_ for r_ in R_ if r_.get('status') not in ('ok','partial') or (r_.get('money_s') or 0)>30 or r_.get('fails')]
+        ms_=sorted(float(r_['money_s']) for r_ in R_ if r_.get('money_s') is not None)
+        out=dict(n=len(R_),money_p50_s=ms_[len(ms_)//2] if ms_ else None,money_max_s=ms_[-1] if ms_ else None,statuses={s_:sum(1 for r_ in R_ if r_.get('status')==s_) for s_ in {r_.get('status') for r_ in R_}},
+                 rows=[dict(bar=r_.get('bar'),status=r_.get('status'),money_s=r_.get('money_s'),slow=sorted((r_.get('stages') or {}).items(),key=lambda z: -float(z[1] or 0))[:3],fails=r_.get('fails') or None,
+                            plans={k_:{x_:(v_ or {}).get(x_) for x_ in ('core_target','mode','risk')} for k_,v_ in (r_.get('plans') or {}).items()},code=r_.get('code')) for r_ in R_[-40:]])
+    elif name=='orders_life':
+        days=cl(inp.get('days'),1,30,3); sl_=str(inp.get('sleeve') or 'all'); t0=time.time()-days*86400
+        L_=[r_ for r_ in _jl_tail(f'{b_.dir}/orders_life.jsonl',4000) if float(r_.get('t') or 0)>=t0 and (sl_=='all' or r_.get('sleeve')==sl_)] if b_ else []
+        ev_={e_:sum(1 for r_ in L_ if r_.get('ev')==e_) for e_ in ('sent','fill','cancel_req','final')}
+        fin_={s_:sum(1 for r_ in L_ if r_.get('ev')=='final' and r_.get('status')==s_) for s_ in ('filled','cancelled','expired','rejected')}
+        alt_=[(r_.get('price'),r_.get('alt_px')) for r_ in L_ if r_.get('ev')=='sent' and r_.get('alt_px') and r_.get('price')]
+        out=dict(days=days,sleeve=sl_,events=ev_,final=fin_,shadow_quote_diff_bps=round(sum((float(a_)/float(p_)-1)*1e4 for p_,a_ in alt_)/len(alt_),2) if alt_ else None,last=L_[-30:])
+    elif name=='cost_report':
+        rep_=None
+        try: rep_=json.load(open(f'{b_.dir}/cost_report.json',encoding='utf-8')) if b_ else None
+        except Exception: pass
+        out=dict(report=rep_,text=MKO.text(rep_) if rep_ else 'אין עדיין דוח',markouts_last=_jl_tail(f'{b_.dir}/markouts.jsonl',20)[-12:] if b_ else [])
+    elif name=='account_events':
+        k_=str(inp.get('kind') or 'problems'); n_=cl(inp.get('n'),1,80,30); E_=list((b_.st.get('events') or []) if b_ else [])
+        sets_=dict(problems=('halt','warn','reject','error','pause','resume','safety'),trades=('fill','order','core','bid','harvest','swing','test'))
+        if k_!='all': E_=[e_ for e_ in E_ if e_.get('kind') in sets_.get(k_,())]
+        out=dict(kind=k_,events=[dict(t=e_.get('t'),kind=e_.get('kind'),text=str(e_.get('text'))[:240]) for e_ in E_[-n_:]],
+                 halts=[dict(kind=h_.get('kind'),reason=str(h_.get('reason'))[:160],entry_only=h_.get('entry_only')) for h_ in ((b_.st.get('halts') or []) if b_ else [])],
+                 pauses=list(((b_.st.get('pauses') or {}) if b_ else {}).keys()),mode=(b_.st.get('mode') if b_ else None))
+    elif name=='loop_family':
+        k_=str(inp.get('key') or ''); v_=(LOOP.st.get('verdicts') or {}).get(k_)
+        if not v_: out=dict(error='אין משפחה כזו',keys=sorted((LOOP.st.get('verdicts') or {}).keys()))
+        else:
+            s_=LOOP.series(k_); out=dict(key=k_,**{x_:v_.get(x_) for x_ in ('label','verdict','why','days','vs_bench','start','interim','l4','m7','m28','m90','verdict_l3','test')},
+                                         last=[[str(i_.date()) if hasattr(i_,'date') else str(i_),round(float(x_),4)] for i_,x_ in list(s_.items())[-10:]] if len(s_) else [])
+    elif name=='attribution': out=attrib_view()
+    elif name=='service_health':
+        out=dict(slo=(slo_view().get('rows') or [])[-14:],stalls=_jl_tail(f'{HOME}/state/stall.jsonl',20)[-10:],guardian=_jl_tail(f'{HOME}/state/guardian.jsonl',20)[-10:],
+                 venue=_jl_tail(f'{HOME}/state/venue_health.jsonl',48)[-24:],heartbeat=(slo_view().get('heartbeat')),jobs=(JOBS.view() if hasattr(JOBS,'view') else None))
+    elif name=='data_health':
+        seen_={}
+        try: seen_=json.load(open(f'{HOME}/data/collect/_seen/_state.json',encoding='utf-8'))
+        except Exception: pass
+        col_=None
+        try: col_=C[0].snapshot() if C[0] is not None else None
+        except Exception: pass
+        out=dict(onchain=OCK.get('info'),onchain_hold=rjson(OCH_PATH(),{}),funding_gate=dict(list((rjson(f'{HOME}/state/funding_gate.json',{}) or {}).items())[-10:]),
+                 collector=col_,revisions={k_:dict(rows=v_.get('rows'),revised=v_.get('revised'),non_pit=v_.get('non_pit')) for k_,v_ in seen_.items()},venue_meta=_jl_tail(f'{HOME}/state/venue_meta.jsonl',5))
+    elif name=='trials_register':
+        f_=str(inp.get('family') or ''); v_=trials_view(); R_=[r_ for r_ in TRL.rows() if not f_ or r_.get('family')==f_]
+        out=dict(n=v_.get('n'),n_all=v_.get('n_all'),families=v_.get('families'),vault_opens=v_.get('vault_opens'),loop_best=v_.get('loop_best'),other_registers=v_.get('other_registers'),rows=R_[-40:])
+    elif name=='log_search':
+        pat_=str(inp.get('pattern') or '')[:80]; n_=cl(inp.get('n'),1,60,30)
+        if len(pat_)<2: out=dict(error='טקסט קצר מדי')
+        else:
+            L_=[]
+            for p_ in (f'{HOME}/state/engine.log.1',f'{HOME}/state/engine.log'):
+                try:
+                    with open(p_,encoding='utf-8',errors='replace') as f_: L_+=[x_.rstrip()[:300] for x_ in f_ if pat_ in x_]
+                except Exception: pass
+            out=dict(pattern=pat_,matches=len(L_),lines=L_[-n_:])
+    elif name=='safety_state':
+        sw_=safety_switches_view(); out=dict(changed=sw_.get('changed'),governance=gov_view(),frozen=[x_['key'] for x_ in frozen_view()['items'] if x_['frozen']],overrides=_jl_tail(f'{HOME}/state/overrides.jsonl',30)[-20:])
+    elif name=='research_registry': out=ai_tool('research',dict(query=str(inp.get('query') or '')[:120]))
+    else: out=dict(error='כלי לא מוכר')
+    try: return json.loads(scrub(json.dumps(out,ensure_ascii=False,default=str)))
+    except Exception: return dict(error='התוצאה לא נקראה')
+LOGX={'off':None}
+def log_new_problems():
+    """V0.07: the engine log's new problem lines since the last look (errors, failures, tracebacks), scrubbed; the first look starts at the end"""
+    p_=f'{HOME}/state/engine.log'
+    try:
+        sz_=os.path.getsize(p_)
+        if LOGX['off'] is None or sz_<LOGX['off']: LOGX['off']=max(0,sz_-200000) if LOGX['off'] is None else 0
+        with open(p_,'rb') as f_: f_.seek(LOGX['off']); txt_=f_.read().decode('utf-8','replace')
+        LOGX['off']=sz_
+    except Exception: return []
+    keys_=('Traceback','Error','error','failed','FAIL','not answer','timed out','לא ענה','נכשל')
+    L_=[x_.strip()[:300] for x_ in txt_.splitlines() if any(k_ in x_ for k_ in keys_)]
+    seen_=set(); out_=[]
+    for x_ in L_:
+        k_=x_[20:120]
+        if k_ in seen_: continue
+        seen_.add(k_); out_.append(x_)
+    return [scrub(x_) for x_ in out_[-80:]]
 def costs_week_view():
     b_=ACCTS.get('main') or LVB
     if not b_: return dict(ok=False,why='אין חשבון')
@@ -5955,11 +6061,9 @@ class H(BaseHTTPRequestHandler):
                 if a_=='review': return self.send_(J(AISUP.review_now(aisuper_dossier(),'manual')),jt)
                 if a_=='promote': return self.send_(J(AISUP.promote(str(b.get('id') or ''))),jt)
                 if a_=='cfg':
-                    if b.get('on') is not None: AISUP.cfg['on']=bool(b.get('on'))
-                    if b.get('budget_usd_month') is not None:
-                        try: AISUP.cfg['budget_usd_month']=max(0.,min(50.,float(b.get('budget_usd_month'))))
-                        except Exception: pass
-                    return self.send_(J(dict(ok=True,cfg=AISUP.cfg)),jt)
+                    r_=AISUP.set_cfg(**{k_:b.get(k_) for k_ in ('on','tools','triage','budget_usd_month')}); override_note('*','aisuper_cfg',{k_:b.get(k_) for k_ in ('on','tools','triage','budget_usd_month')},r_)
+                    return self.send_(J(r_),jt)
+                if a_=='prereg': return self.send_(J(AISUP.draft_prereg(str(b.get('id') or ''),aisuper_dossier())),jt)
                 return self.send_(J({'ok':False,'error':'פעולה לא מוכרת'}),jt)
             if self.path.startswith('/api/switch_set'):           # V0.06: a safety switch set on the control page (off needs a reason)
                 return self.send_(J(safety_switch_set(b)),jt)

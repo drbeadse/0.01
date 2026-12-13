@@ -871,7 +871,11 @@
   "review_effort": "high",
   "ask_effort": "medium",
   "fallbacks": true,
-  "batch": true
+  "batch": true,
+  "tools": true,
+  "tool_rounds": 6,
+  "triage": true,
+  "triage_max_per_day": 1
  },
  "guardian": {
   "_doc": "V0.06: a small separate process (START_WINDOWS.cmd starts it): when the engine stops deciding for stall_min minutes, or stops altogether, it cancels the bot's resting buys (sells and stops stay) and sends Telegram. dry = only record what it would cancel.",
@@ -901,5 +905,10 @@
   "governance.delay_h": "שינוי ידני שמעלה סיכון נכנס לתוקף אחרי 24 שעות.",
   "aisuper": "המפקח (Claude דרך ה-API): סקירה שבועית ושאלות. משקל 0 בכסף, ותקרת עלות חודשית.",
   "guardian": "תהליך שומר נפרד: אם המנוע תקוע 20 דקות, הוא מבטל את קניות הבוט."
+ },
+ "_doc_V0.07": {
+  "aisuper.tools": "המפקח פותח בעצמו 12 כלים לקריאה בלבד: יומן ההחלטות, מחזור החיים של הפקודות, העלויות, אירועי החשבון, משפחה בלולאה, הפירוק מול V7, השירות, הנתונים, רישום הניסיונות, חיפוש בלוג, מתגי הבטיחות ומרשם המחקרים. עד tool_rounds סבבים; כל סבב נספר בתקרה החודשית. false = התיק בלבד, כמו V0.06.",
+  "aisuper.triage": "פעם ביום, כשיש שורות שגיאה חדשות ביומן המנוע, המפקח קורא אותן ומסביר מה הן, מה עולה כסף ומה לתקן. ממצא חמור נשלח בטלגרם.",
+  "prereg": "הצעה שהכנסת לתור הרישום-מראש: בלחיצה המפקח כותב טיוטת רישום מראש ב-research_queue/. אני מריץ אותה בגרסה הבאה."
  }
 }
