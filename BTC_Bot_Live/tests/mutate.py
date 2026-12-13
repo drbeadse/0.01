@@ -117,6 +117,10 @@ MUT = [
     ('livebot.py', "            f.update(kind='פער פתיחה', gap_h=round((float(t) - ref_t) / 3600., 1))", "            pass", 'test_v008_safety.py', 'פער פתיחה נרשם כמשיכה'),
     ('livebot.py', "        if ev_ in ('ignored', 'proven') and self.safe('post_only_keep_verdict', True):", "        if False:", 'test_v008_safety.py', 'בדיקת סוגי פקודות מחזירה post-only שלא נאכף'),
     ('lineage.py', "        if live_ok or not LIVE_RE.match(rel): safe_(union_csv, home, src, rel, key, rep)", "        safe_(union_csv, home, src, rel, key, rep)", 'test_v008_safety.py', 'קובצי חשבון אמיתי ממוזגים מחשבון אחר'),
+    # V0.09: the harvest after a long fall
+    ('livebot.py', "            px_lv = float(q['ask'])", "            pass", 'test_v008_safety.py', 'רמת קציר מעל המחיר בגודל לפי הרמה (מתחת למינימום)'),
+    ('livebot.py', "        elif self.safe('hv_test_gate', True) and (tn_ := self._hv_test_now()) and tn_.get('passed') is False:", "        elif False:", 'test_v008_safety.py', 'קציר קונה כשהמבחן שלו נכשל'),
+    ('livebot.py', "        if self.clock() - float(h['blocked_since']) < wait_h * 3600 or free < .5: return None", "        return None", 'test_v008_safety.py', 'הכסף של קציר תקוע לא חוזר לליבה'),
     ('lineage.py', "                    out += ins; added += len(ins); tail *= k2; b[1] = round(float(b[1]) * k2, 6)", "                    out += ins; added += len(ins)", 'test_v008_safety.py', 'מילוי פער בלי לשמור על התשואה ביום התפר'),
 ]
 

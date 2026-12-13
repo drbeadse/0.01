@@ -245,6 +245,43 @@ b3.st['core'].update(target=0., day='2026-11-29', gap_why='ליבה: פער של
 cs = b3.explain(b3.last_quote)
 check('F11. the core decision of 29.11 shows as old, not as today\'s gap (the 13.12 screenshot)', cs.get('state') == 'stale_decision' and '2026-11-29' in cs['text'], cs)
 
+# ---- I. the harvest after a long fall (13.12, V0.08 running: "next buy 58,257$" with the price at 47,880$, and no buy ever)
+def hv_bot(cfg=None):
+    reset(btc=0.0, usd=76.); b = new_bot(cfg); go_live(b)
+    b.venue.learned['baseMin'] = 0.00026; b.venue._lim = None; steps(b, 1)      # the minimum CEX.IO enforced on the real account (it named it in a refusal)
+    L = HV.Ladder(cash=30., fee=.0025); L.anchor = 62068.05
+    b.st['harvest'] = dict(LB.HV_DEF, mode='real', budget=30., confirmed=True, real=dict(L.dump(), budget_in=30.), shadow=None)
+    b.set_plan(dict(t='x', px=47880., harvest=dict(vol=.045, gate=True, k=1., m=2., widen=1.))); b.test_check = lambda k_: dict(passed=True, why='')
+    with MK.LK: MK.ST['px_fix'] = 47880.
+    return b
+def hv_buys():
+    with MK.LK: return [o for o in MK.ST['orders'].values() if str(o['clientOrderId']).startswith('blha') and o['side'] == 'BUY']
+bI = hv_bot(); steps(bI, 3); bs_ = hv_buys()
+check('I1. the level (59,275$, from the 62,068$ anchor of 26.11) is above the price: the harvest buys now, priced and sized at the market, above the minimum',
+      len(bs_) >= 1 and float(bs_[0]['price']) < 48000 and float(bs_[0]['amountCcy1']) >= 0.00026, (bs_[:1], bI.st['harvest'].get('no_buy')))
+bJ = hv_bot(dict(safety=dict(hv_px_market=False))); steps(bJ, 3)
+check('I3. switch off (safety.hv_px_market false): sized at the level, under the minimum, no buy (V0.07)', not hv_buys() and 'מינימום' in str(bJ.st['harvest'].get('no_buy')), bJ.st['harvest'].get('no_buy'))
+bK = hv_bot(); bK.test_check = lambda k_: dict(passed=False, why='ממוצע 0.02% למנה, t=0.02 < 2.4'); steps(bK, 3)
+check('I4. the harvest\'s own pre-registered test fails at today\'s price: no new real buy, and the page says why',
+      not hv_buys() and 'R3' in str(bK.st['harvest'].get('no_buy')), bK.st['harvest'].get('no_buy'))
+hv_ = bK.hv_view(bK.last_quote)
+check('I2. with no lot and the level above the price the page says "now, at the market", not a level 10,000$ above it (13.12: "next buy 58,257$")',
+      hv_['real'].get('next_now') is True and hv_['real'].get('next_level') > 50000, hv_['real'])
+bK.test_check = lambda k_: dict(passed=True, why=''); steps(bK, 3)
+check('I5. when the test holds again the buys come back by themselves', len(hv_buys()) >= 1, bK.st['harvest'].get('no_buy'))
+# I7-I9: the harvest's free cash goes back to the core of V7 when the harvest cannot buy for a lasting reason (the replay of the real
+# state of 13.12: 46$ of a 91$ account held by a harvest that could not buy; the core of V7 traded 45$)
+bL = hv_bot(); bL.test_check = lambda k_: dict(passed=False, why='t=0.02 < 2.4'); steps(bL, 2); eq0 = float(bL.eq_used(bL.last_quote) or 0)
+bL.st['harvest']['blocked_since'] = bL.clock() - 25 * 3600; bL.st['harvest']['blocked_kind'] = 'test'; steps(bL, 2); eq1 = float(bL.eq_used(bL.last_quote) or 0)
+check('I7. the test fails for 24 hours: the free cash (30$) goes back to the core, the budget becomes what the lots hold, and it says so',
+      bL.st['harvest'].get('budget') is not None and float(bL.st['harvest']['budget']) < 1. and eq1 > eq0 + 25 and any('הוחזרו לליבה' in e.get('text', '') for e in (bL.st['harvest'].get('events') or [])) , (bL.st['harvest'].get('budget'), eq0, eq1))
+bM = hv_bot(); bM.set_harvest('paused'); steps(bM, 1); bM.st['harvest']['blocked_since'] = bM.clock() - 2 * 3600; bM.st['harvest']['blocked_kind'] = 'paused'; steps(bM, 2)
+check('I8. paused for an hour: the same (13.12: the paused harvest still held 46$)', float(bM.st['harvest'].get('budget') or 0) < 1., bM.st['harvest'].get('budget'))
+bN = hv_bot(dict(safety=dict(hv_release=False))); bN.set_harvest('paused'); steps(bN, 1); bN.st['harvest']['blocked_since'] = bN.clock() - 48 * 3600; bN.st['harvest']['blocked_kind'] = 'paused'; steps(bN, 2)
+check('I9. switch off (safety.hv_release false): the money stays with the harvest (V0.08)', float(bN.st['harvest'].get('budget') or 0) >= 29.9, bN.st['harvest'].get('budget'))
+check('I6. after a merge of another series\' account files the starting point restarts once by itself, and the page code reads "now"',
+      "LVB.st['perf_auto_lineage']=1" in E and 'R.next_now' in open(os.path.join(APP, 'live.html'), encoding='utf-8').read())
+
 # ---- G. the safe pickle, the twin history, the account history of a newer family
 T = tempfile.mkdtemp(); pk = os.path.join(T, 'oos.pkl')
 open(pk, 'wb').write(b'\x80\x04\x95\x1a\x00\x00\x00\x00\x00\x00\x00\x8c\x0e_loss_missing_\x94\x8c\x01X\x94\x93\x94.')

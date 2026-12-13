@@ -473,7 +473,12 @@ V008_SAFE = dict(stale_hold_s=(900, 'פקודה של הבוט שלא בספרי�
                  gap_flow=(True, 'פער ביתרה אחרי הפסקה ארוכה נרשם כ"פער פתיחה", לא כהפקדה או משיכה'), gap_flow_h=(12, 'שעות בלי קריאת יתרה שנחשבות הפסקה ארוכה'),
                  perf_restart_auto=(True, 'נקודת התחלה חדשה לביצועים אחרי המשך מתיקייה מסדרה אחרת או מתיקייה שלא פעלה 3 ימים'),
                  perf_restart_archive=(True, 'בנקודת התחלה חדשה: יומן השווי ורשומת התאום מתחילים מחדש (הישנים נשמרים בצד)'),
-                 post_only_keep_verdict=(True, 'בדיקת סוגי הפקודות לא מבטלת ממצא של אימות הביצוע (post-only לא נאכף)'))
+                 post_only_keep_verdict=(True, 'בדיקת סוגי הפקודות לא מבטלת ממצא של אימות הביצוע (post-only לא נאכף)'),
+                 hv_test_gate=(True, 'קציר בכסף אמיתי: אין קניות חדשות כשהמבחן שנקבע מראש לא עובר במחיר של היום (המנות הפתוחות נשארות)'),
+                 hv_px_market=(True, 'קציר: רמה מעל המחיר נקנית במחיר השוק, בגודל לפי מחיר השוק'),
+                 hv_release=(True, 'הכסף הפנוי של קציר שלא יכול לקנות (מושהה שעה, או המבחן נכשל 24 שעות) חוזר לליבה של V7'),
+                 hv_release_h=(24., 'שעות של מבחן נכשל לפני שהכסף חוזר לליבה'), hv_release_paused_h=(1., 'שעות של השהיה לפני שהכסף חוזר לליבה'),
+                 cliff_names_harvest=(True, 'התראת הצוק אומרת שזה ההון של הליבה, וכמה שמור לקציר'))
 V006_SAFE.update(V008_SAFE)          # the safety page and set_safety list them with V0.06's
 
 class LiveBot:
@@ -2761,6 +2766,11 @@ class LiveBot:
         elif not gate: no = 'השער היומי סגור'; nc = 'hv_gate_closed'
         elif lv is None: no = 'אין תנודתיות'; nc = 'hv_no_vol'
         elif N <= len(L.lots): no = f'כל {N} המנות פתוחות'; nc = 'hv_all_lots'
+        elif self.safe('hv_test_gate', True) and (tn_ := self._hv_test_now()) and tn_.get('passed') is False:
+            # V0.08 (the goal: money only in routes whose test holds): no NEW real buy while the pre-registered test of the harvest fails at
+            # today's price (13.12: t=0.02 < 2.4, and the page still showed a next buy). The open lots keep their sells; buys come back by
+            # themselves when the test holds again. Off: V0.07 (a warning only).
+            no = f"המבחן שנקבע מראש (R3) לא עובר במחיר של היום ({tn_.get('why')}). המנות הפתוחות נשארות עם פקודת המכירה; הקניות יחזרו לבד כשהמבחן יעבור"; nc = 'hv_test_fail'
         elif amt < mn * 1.0: no = f'אין מספיק מזומן במסלול למנה ({amt:.2f}$ מול מינימום {mn:.2f}$)'; nc = 'hv_no_cash'
         elif any(x['kind'] in HALT_BLOCK + HALT_ENTRY for x in self.st['halts']): no = 'עצירה של החשבון'; nc = self._entry_code('harvest')
         elif self._risk_block_why(): no = self._risk_block_why(); nc = 'risk_block'            # 9.9.3 batch C5: the Risk Authority's entry block
@@ -2777,7 +2787,13 @@ class LiveBot:
         if self._pauses():                           # a pause (API, price check, order cap) keeps the resting buy; nothing new is sent
             h['no_buy'] = 'השהיה: ' + ' · '.join(self._pauses().values()); self._block('pause_' + str(next(iter(self._pauses()))), 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
         h['no_buy'] = None
-        price = lim.px_buy(lv); qty = lim.qty(amt / (price * (1 + fee)))
+        px_lv = lv
+        if self.safe('hv_px_market', True) and q.get('ask') and lv >= float(q['ask']):
+            # V0.08: the level is above the market (a flat ladder's anchor is the highest price since its last lot: 62,068$ from 26.11, the price
+            # 47,880$ on 13.12). The rule buys now; the order is priced and SIZED at the market. Sized at the level, 15$ became 0.000257 BTC,
+            # under the exchange's 0.00026 minimum, and the harvest was stuck with "the lot is under the minimum" for good.
+            px_lv = float(q['ask'])
+        price = lim.px_buy(px_lv); qty = lim.qty(amt / (price * (1 + fee)))
         if not lim.ok(qty, price): h['no_buy'] = f'המנה ({qty * price:.2f}$) מתחת למינימום של הבורסה'; self._block('exch_min', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=qty * price); R.update(L.dump()); return
         if rec and not rec.get('final'):
             # 8.1: re-priced only when the level moved by more than 0.5% (a rising anchor would otherwise re-send it on every new high);
@@ -2881,6 +2897,7 @@ class LiveBot:
             st = HV.stats(L.closed, L.lots, px, L.fee) if px else None
             return dict(cash=round(L.cash, 4), value=None if not px else round(L.value(px), 4), budget=D.get('budget_in') or (h.get('shadow_budget') if not real else None), lots=lots, n_allowed=N,
                         next_level=None if lv is None else round(lv, 1), next_size=None if not px else round(L.buy_size(px, N or 0), 2), anchor=None if L.anchor is None else round(L.anchor, 1),
+                        next_now=bool(lv is not None and px and lv >= px),          # V0.08: the level is above the price: the rule buys now, at the market
                         closed=[dict(c, t0=time.strftime('%d.%m %H:%M', time.gmtime(float(c['t0']))) if isinstance(c.get('t0'), (int, float)) else c.get('t0'), t1=time.strftime('%d.%m %H:%M', time.gmtime(float(c['t1']))) if isinstance(c.get('t1'), (int, float)) else c.get('t1'),
                                      pnl=round(c['pnl'] * 100, 3)) for c in L.closed[-50:]][::-1],
                         stats=st, started=None if not D.get('started') else time.strftime('%Y-%m-%d %H:%M', time.gmtime(D['started'])),
@@ -3006,6 +3023,8 @@ class LiveBot:
                 self.st['div_raw'] = round(dv, 4); self.st['div_raw_t'] = now_; self.st['div_raw_pa'] = pa_; dv -= float(self.st.get('div_offset') or 0.)
             self.st['divergence_pct'] = round(dv, 2)
             if abs(dv) > float(self.cfg['divergence_alert_pct']) and self.st.get('_div') != d: self.st['_div'] = d; self._event('warn', f'פער של {dv:+.1f} נקודות מול התאום על נייר', push=True)
+        try: self._hv_release()
+        except Exception: self.log('live hv release', traceback.format_exc()[-300:])
         if self.safe('hv_test_alert', True) and (self.st.get('harvest') or {}).get('mode') == 'real':
             # 9.9.8: real harvest whose own test no longer holds on today's price: said once when it changes (nothing is switched off: your choice)
             tn = self._hv_test_now()
@@ -3367,11 +3386,42 @@ class LiveBot:
         self._scen('core', delta_btc=qty if delta > 0 else -qty, target_pct=float(c.get('target') or 0.) * 100, target_btc=want)
         self._new_chase('core', 'buy' if delta > 0 else 'sell', qty)
 
+    def _hv_release(self):
+        """V0.09 (safety.hv_release): the harvest's free cash goes back to the core of V7 (the tested route) when the harvest cannot take a new
+        real buy for a reason that lasts: paused for hv_release_paused_h hours, or its own pre-registered test failing at today's price for
+        hv_release_h hours. 13.12 (the real state replayed): 46$ of a 91$ account were held by a harvest that could not buy, and the core of V7
+        traded 45$. The open lots keep their sells; the budget becomes what the lots hold, and giving it back is one click on the page.
+        Until V0.08 only the authority did this, after 3 days, and only when it was on."""
+        if not self.safe('hv_release', True): return None
+        h = self.st.get('harvest') or {}; R = h.get('real') or {}
+        if h.get('mode') not in ('real', 'paused') or not R: h.pop('blocked_since', None); return None
+        paused = h.get('mode') == 'paused'; failing = 'R3' in str(h.get('no_buy') or '') and h.get('mode') == 'real'
+        if not (paused or failing): h.pop('blocked_since', None); h.pop('blocked_kind', None); return None
+        kind = 'paused' if paused else 'test'
+        if h.get('blocked_kind') != kind: h['blocked_since'] = self.clock(); h['blocked_kind'] = kind
+        wait_h = float(self.safe('hv_release_paused_h', 1.) if paused else self.safe('hv_release_h', 24.))
+        free = self.hv_reserved()
+        if self.clock() - float(h['blocked_since']) < wait_h * 3600 or free < .5: return None
+        bi = float(R.get('budget_in') or h.get('budget') or 0.); new_b = round(max(bi - free, 0.), 2)
+        r = self.set_harvest(budget=new_b)
+        if r.get('ok'):
+            why = 'הוא מושהה' if paused else 'המבחן שלו (R3) לא עובר במחיר של היום'
+            self._hv_ev('release', f'קציר טווח: {free:.2f}$ שלא שימשו לקניות ({why}, {wait_h:g} שעות ומעלה) הוחזרו לליבה של V7. המנות הפתוחות נשארות עם פקודת המכירה; '
+                                   f'התקציב עכשיו {new_b:.2f}$. להחזיר תקציב: בדף הזה.', push=True)
+            h['blocked_since'] = self.clock(); h['released'] = dict(t=self.clock(), usd=round(free, 2), why=kind)
+        return r
+
     def _cliff_check(self, eq):
         """V0.06: below about $52 a 25-point step of V7 is under the exchange minimum and the core cannot follow V7; a message a day under $60"""
         lim_ = float(self.safe('cliff_alert_usd', 60.)); d_ = time.strftime('%Y-%m-%d', time.gmtime(self.clock()))
         if eq and eq < lim_ and self.st.get('cliff_day') != d_:
             self.st['cliff_day'] = d_
+            hr_ = self.hv_reserved()
+            if hr_ >= .01 and self.safe('cliff_names_harvest', True):
+                # V0.09: the value here is the core's (the account less the harvest's money); 13.12 said "the account is 45.16$" of a 91$ account
+                self._event('warn', f'ההון של הליבה {eq:.2f}$, מתחת ל-{lim_:.0f}$: עוד {hr_:.2f}$ שמורים לקציר הטווח. מתחת לכ-52$ צעד של 25% ב-V7 קטן מהמינימום של הבורסה '
+                            'והליבה לא יכולה לעקוב אחריו. הקטנת התקציב של הקציר, או הפקדה, מרחיקות מהצוק.', push=True, code='cliff')
+                return
             self._event('warn', f'שווי החשבון {eq:.2f}$, מתחת ל-{lim_:.0f}$. מתחת לכ-52$ צעד של 25% ב-V7 קטן מהמינימום של הבורסה והליבה לא יכולה לעקוב אחריו. הפקדה מרחיקה מהצוק.', push=True, code='cliff')
 
     def _scen(self, kind, **ctx):

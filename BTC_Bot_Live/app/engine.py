@@ -44,7 +44,7 @@ for d in ('data/historical','data/updates','state','learn'): os.makedirs(f'{HOME
 WS=os.environ.get('BOT_WS_URL','wss://ws.bitstamp.net'); REST=os.environ.get('BOT_REST_URL','https://www.bitstamp.net/api/v2/ohlc/btcusd/')
 GH=os.environ.get('BOT_GH_BASE','https://api.github.com/repos/ff137/bitstamp-btcusd-minute-data/contents')
 LIVE=f'{HOME}/data/live_1min.csv'; CFG=f'{HOME}/config.json'; RUN=f'{HOME}/state/run.json'; LED=f'{HOME}/state/ledger.csv'; LEDP=f'{HOME}/state/ledger_prep.json'; LOG=f'{HOME}/state/history.csv'; LED3=f'{HOME}/state/ledger_v3.csv'; LOG3=f'{HOME}/state/history_v3.csv'; BF3=f'{HOME}/state/baseline_v3.json'; LED4=f'{HOME}/state/ledger_v4.csv'; LOG4=f'{HOME}/state/history_v4.csv'; BF4=f'{HOME}/state/baseline_v4.json'; LED5=f'{HOME}/state/ledger_v5.csv'; LOG5=f'{HOME}/state/history_v5.csv'; BF5=f'{HOME}/state/baseline_v5.json'; JRN=f'{HOME}/state/journal.csv'; LED6=f'{HOME}/state/ledger_v6.csv'; LOG6=f'{HOME}/state/history_v6.csv'; BF6=f'{HOME}/state/baseline_v6.json'; LABF=f'{HOME}/state/lab.json'
-PKG='BTC_Bot_Live_v0.08.zip'                 # V0.08 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
+PKG='BTC_Bot_Live_v0.09.zip'                 # V0.09 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
 LOGC=f'{HOME}/state/history_controls.csv'
 LOGN=f'{HOME}/state/history_v7n.csv'; LOGNS=f'{HOME}/state/history_v7ns.csv'; PFF=f'{HOME}/state/pf.json'; LOGV=f'{HOME}/state/history_v7v.csv'; LEDV=f'{HOME}/state/ledger_v7v.csv'; LOGS1=f'{HOME}/state/history_s1.csv'; LEDS1=f'{HOME}/state/ledger_s1.csv'; S1F=f'{HOME}/state/s1_start.txt'
 LED7=f'{HOME}/state/ledger_v7.csv'; LOG7=f'{HOME}/state/history_v7.csv'; BF7=f'{HOME}/state/baseline_v7.json'; PINR=f'{HOME}/state/pinned_rate.csv'; PINF=f'{HOME}/state/pinned_funding.csv'
@@ -4091,6 +4091,19 @@ def perf_restart_auto():
     """V0.08 (safety.perf_restart_auto): after continuing a folder of another series, or one that had not run for 3 days, the profit of the
     old folder's start (its deposits, its other bot's trades, the opening gap) is not this bot's: one new starting point, once per continue."""
     if not LVB or LVB.st.get('mode')!='live' or not LVB.safe('perf_restart_auto',True) or not LVB.last_bal or not (LVB.last_quote or {}).get('mid'): return
+    if not LVB.st.get('perf_from') and LVB.st.get('perf_auto_lineage')!=1:
+        # V0.08: the real account's files already hold rows merged from installs of another series (V0.07 merged four 9.15.x folders; V0.08
+        # continued that folder, and the page showed a 50% drawdown that no account had): one new starting point, once
+        try:
+            fr_=[v_ for v_ in (LIN.load(HOME).get('merged') or {}).values() if v_.get('kind')=='folder' and not UPG.known_lineage(v_.get('version'))
+                 and any(str(k_).startswith('state/live/') for k_ in (v_.get('added') or {}))]
+        except Exception: fr_=[]
+        LVB.st['perf_auto_lineage']=1
+        if fr_:
+            why_='יומן החשבון כולל שורות שמוזגו מהתקנות מסדרה אחרת ('+', '.join(sorted({str(v_.get('version')) for v_ in fr_}))+')'
+            r_=LVB.perf_restart(why=why_,auto=True)
+            if r_.get('ok'): (LOOP.st.get('real_twr_anchor') or {}).pop(LVB.name,None); log('perf restart auto',why_)
+            return
     try: c_=json.load(open(f'{HOME}/state/continued.json',encoding='utf-8'))
     except Exception: return
     if not c_.get('ok') or LVB.st.get('perf_auto_for')==c_.get('at'): return
