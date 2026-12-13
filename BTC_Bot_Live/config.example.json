@@ -107,7 +107,15 @@
    "post_only_rest": true,
    "churn_alert": true,
    "cancel_log": true,
-   "alloc_warn": true
+   "alloc_warn": true,
+   "stale_hold_s": 900,
+   "old_fill_guard": true,
+   "old_fill_h": 24,
+   "gap_flow": true,
+   "gap_flow_h": 12,
+   "perf_restart_auto": true,
+   "perf_restart_archive": true,
+   "post_only_keep_verdict": true
   },
   "rules": {
    "bid_no_buy_core0": false,
@@ -234,7 +242,9 @@
   "gov_delay": true,
   "decision_meta": true,
   "board_failed_zero": true,
-  "aisuper": true
+  "aisuper": true,
+  "twins_guard": true,
+  "dd_flow_adjusted": true
  },
  "research_safety": {
   "loop": {
@@ -790,7 +800,8 @@
   "_doc": "V0.03: a new version in a new folder continues the previous folder by itself (auto: its bot is stopped first, state/data/learn/keys/settings are moved here, real money stays as it was, the Windows autostart is pointed here); merge: the history of older folders, of the package baseline and of backup or export zips you add is joined (only added, never replaced); basepoint_after_s: the baseline point of each version is written this long after the first start.",
   "auto": true,
   "merge": true,
-  "basepoint_after_s": 600
+  "basepoint_after_s": 600,
+  "lineage_foreign": false
  },
  "consent": {
   "_doc": "V0.03: no typed phrases. click: an ordinary action is approved by a click in a confirm window; a critical one (sell everything, real money on, margin with real money, keys in a file, going on after a halt or a second copy, deleting an account) by a window that shows what will happen and opens its button after 3 seconds, with a one-time ticket good for ticket_s seconds. false = the typed phrases exactly as before.",
@@ -910,5 +921,16 @@
   "aisuper.tools": "המפקח פותח בעצמו 12 כלים לקריאה בלבד: יומן ההחלטות, מחזור החיים של הפקודות, העלויות, אירועי החשבון, משפחה בלולאה, הפירוק מול V7, השירות, הנתונים, רישום הניסיונות, חיפוש בלוג, מתגי הבטיחות ומרשם המחקרים. עד tool_rounds סבבים; כל סבב נספר בתקרה החודשית. false = התיק בלבד, כמו V0.06.",
   "aisuper.triage": "פעם ביום, כשיש שורות שגיאה חדשות ביומן המנוע, המפקח קורא אותן ומסביר מה הן, מה עולה כסף ומה לתקן. ממצא חמור נשלח בטלגרם.",
   "prereg": "הצעה שהכנסת לתור הרישום-מראש: בלחיצה המפקח כותב טיוטת רישום מראש ב-research_queue/. אני מריץ אותה בגרסה הבאה."
+ },
+ "_doc_V0.08": {
+  "continuity": "V0.08: תיקייה חדשה ממשיכה לבד רק כשהבחירה ברורה: ההתקנה האחרונה שפעלה היא מהסדרה הזו (V0.x, או עד 9.9.24), פעלה ב-3 הימים האחרונים, ואין עוד התקנה שפעלה בזמן הזה. אחרת דף בקרה שואל, עם כל המועמדות. החיפוש יורד עד שלוש רמות (Desktop, Downloads, Documents). lineage_foreign false: התקנה מסדרה אחרת (למשל 9.15.x) לא ממוזגת להיסטוריה.",
+  "engine_safety.twins_guard": "כל 10 דקות: התקנות אחרות במחשב. בוט נוסף שרץ עם מפתח של אותו תת-חשבון חוסם קניות חדשות (עצירת twin) ושולח הודעה. התקנות רדומות עם מפתחות אפשר להעביר להסגר בדף בקרה.",
+  "engine_safety.dd_flow_adjusted": "הירידה מהשיא של תקציב הירידה מחושבת בלי הפקדות ומשיכות, שורה אחת לכל נר, ורק מאז נקודת ההתחלה הנוכחית (ב-13.12 הוצגה ירידה שלא הייתה).",
+  "live.safety.stale_hold_s": "פקודה של הבוט שלא בספרים לא מבוטלת ב-15 הדקות הראשונות אחרי הפעלה: אולי היא של התקנה אחרת. 0 = מבוטלת מיד, כמו V0.07.",
+  "live.safety.old_fill_guard": "מילוי של פקודה מהרצה קודמת, שנשלחה לפני יותר מ-old_fill_h שעות, נרשם רק אם היתרה בבורסה מכילה אותו (ב-13.12 נרשמו שתי מנות שבוט אחר כבר מכר, והפסד שלא היה).",
+  "live.safety.gap_flow": "שינוי ביתרה אחרי gap_flow_h שעות בלי קריאת יתרה נרשם כ\"פער פתיחה\", לא כהפקדה או משיכה. הוא עדיין לא נספר ברווח.",
+  "live.safety.perf_restart_auto": "אחרי המשך מתיקייה מסדרה אחרת או מתיקייה שלא פעלה 3 ימים: נקודת התחלה חדשה לביצועים, פעם אחת. perf_restart_archive: יומן השווי ורשומת התאום מתחילים מחדש, והישנים נשמרים בצד.",
+  "live.safety.post_only_keep_verdict": "אחרי שפקודה שחוצה את המחיר הוכיחה ש-post-only לא נאכף, בדיקת סוגי הפקודות לא מחזירה אותו.",
+  "startup_audit": "בדיקת פתיחה בדף בקרה: מאיפה הגיע המצב, מה מוזג, מה הוחזק, הספרים מול הבורסה, ופעולה אחת מומלצת."
  }
 }

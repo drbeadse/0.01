@@ -44,7 +44,7 @@ for d in ('data/historical','data/updates','state','learn'): os.makedirs(f'{HOME
 WS=os.environ.get('BOT_WS_URL','wss://ws.bitstamp.net'); REST=os.environ.get('BOT_REST_URL','https://www.bitstamp.net/api/v2/ohlc/btcusd/')
 GH=os.environ.get('BOT_GH_BASE','https://api.github.com/repos/ff137/bitstamp-btcusd-minute-data/contents')
 LIVE=f'{HOME}/data/live_1min.csv'; CFG=f'{HOME}/config.json'; RUN=f'{HOME}/state/run.json'; LED=f'{HOME}/state/ledger.csv'; LEDP=f'{HOME}/state/ledger_prep.json'; LOG=f'{HOME}/state/history.csv'; LED3=f'{HOME}/state/ledger_v3.csv'; LOG3=f'{HOME}/state/history_v3.csv'; BF3=f'{HOME}/state/baseline_v3.json'; LED4=f'{HOME}/state/ledger_v4.csv'; LOG4=f'{HOME}/state/history_v4.csv'; BF4=f'{HOME}/state/baseline_v4.json'; LED5=f'{HOME}/state/ledger_v5.csv'; LOG5=f'{HOME}/state/history_v5.csv'; BF5=f'{HOME}/state/baseline_v5.json'; JRN=f'{HOME}/state/journal.csv'; LED6=f'{HOME}/state/ledger_v6.csv'; LOG6=f'{HOME}/state/history_v6.csv'; BF6=f'{HOME}/state/baseline_v6.json'; LABF=f'{HOME}/state/lab.json'
-PKG='BTC_Bot_Live_v0.07.zip'                 # V0.07 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
+PKG='BTC_Bot_Live_v0.08.zip'                 # V0.08 (the series V0.01 started after 9.9.24; upgrade.vkey orders it after every 9.x)
 LOGC=f'{HOME}/state/history_controls.csv'
 LOGN=f'{HOME}/state/history_v7n.csv'; LOGNS=f'{HOME}/state/history_v7ns.csv'; PFF=f'{HOME}/state/pf.json'; LOGV=f'{HOME}/state/history_v7v.csv'; LEDV=f'{HOME}/state/ledger_v7v.csv'; LOGS1=f'{HOME}/state/history_s1.csv'; LEDS1=f'{HOME}/state/ledger_s1.csv'; S1F=f'{HOME}/state/s1_start.txt'
 LED7=f'{HOME}/state/ledger_v7.csv'; LOG7=f'{HOME}/state/history_v7.csv'; BF7=f'{HOME}/state/baseline_v7.json'; PINR=f'{HOME}/state/pinned_rate.csv'; PINF=f'{HOME}/state/pinned_funding.csv'
@@ -76,7 +76,7 @@ import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitud
 LINEAGE=None
 try:      # V0.03 (continuity.merge): the history of earlier folders, of the package's baseline and of staged backup zips, added before anything reads state
     if (conf.get('continuity') or {}).get('merge',True) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)):
-        LINEAGE=LIN.merge_all(HOME,print,since=LP.FAM_SINCE,srcs=LIN.sources(HOME,folders=UPG.continue_on(HOME)))
+        LINEAGE=LIN.merge_all(HOME,print,since=LP.FAM_SINCE,srcs=LIN.sources(HOME,folders=UPG.continue_on(HOME),foreign=bool((conf.get('continuity') or {}).get('lineage_foreign',False))))
 except Exception as _e: print('lineage failed:',type(_e).__name__,_e); LINEAGE=dict(error=f'{type(_e).__name__}: {_e}'[:200])
 import consent as CNSN
 CNSN.CFG.update({k_:v_ for k_,v_ in (conf.get('consent') or {}).items() if k_ in CNSN.CFG}); CNSN.LOG_PATH=f'{HOME}/state/consent_log.jsonl'      # V0.03: approvals without typing
@@ -132,7 +132,7 @@ FREEZE={'arena':('הזירה ומחולל הכללים','אף אלוף לא עב
 FRZ=lambda k: bool(cfgv('freeze',k,True))
 # V0.06: the engine switches V0.06 added (default on), for the safety page; a change made there (with its reason) is kept in
 # state/engine_safety_set.json and applied over config.json at every start
-ENGINE_V006=dict(paper_daily='חשבונות הנייר פעם ביום',one_paper_v006='ההחלטה האחת בנייר עד בחירה מחדש',onchain_hold='החזקת היעד בתקלת on-chain',
+ENGINE_V006=dict(twins_guard='V0.08: בוט נוסף עם מפתח של אותו חשבון חוסם קניות',dd_flow_adjusted='V0.08: תקציב הירידה בלי הפקדות ומשיכות, מאז נקודת ההתחלה',paper_daily='חשבונות הנייר פעם ביום',one_paper_v006='ההחלטה האחת בנייר עד בחירה מחדש',onchain_hold='החזקת היעד בתקלת on-chain',
                  halt_entry_v006='מעבר חד-פעמי למצב עצירה entry',spot_bench_v006='המדד הספוטי v7ns',real_twr='מדד החשבון האמיתי משוקלל זמן',one_clean_voters='בלי מצביעים שנכשלו',
                  stall_prep='שומר התקיעה גם בהכנה',stall_tg='טלגרם לפני הפעלה מחדש',backup_in_jobs='הגיבוי בתור העבודות',markouts='markouts ודוח עלויות',
                  venue_agg='אגרגטים של הספר',venue_health='בריאות הזירה',data_alerts='התראות נתונים',gov_delay='השהיית 24 שעות לשינוי שמגדיל סיכון',
@@ -1449,7 +1449,10 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     try: al_=ALLOC.plan_for(LVB,px,(extra or {}).get('cycle_id'),plan=dict(twin=twin,lab=labt,experiment=ex_))     # 9.9.3 batch C5: the sleeve caps (shadow unless allocator.enforce)
     except Exception: log('allocator',LVB.name,traceback.format_exc()[-300:])
     LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {})))
-    pd.DataFrame([{'t':str(m.index[-1]),'twin':tv,'real':(LVB.status or {}).get('equity'),'px':px}]).to_csv(f'{LVB.dir}/history_twin.csv',mode='a',header=not os.path.exists(f'{LVB.dir}/history_twin.csv'),index=False)
+    if HTW.get(LVB.name)!=str(m.index[-1]):      # V0.08: the same bar is written once (a second plan of one bar duplicated its row, and a later reindex failed)
+        HTW[LVB.name]=str(m.index[-1])
+        pd.DataFrame([{'t':str(m.index[-1]),'twin':tv,'real':(LVB.status or {}).get('equity'),'px':px}]).to_csv(f'{LVB.dir}/history_twin.csv',mode='a',header=not os.path.exists(f'{LVB.dir}/history_twin.csv'),index=False)
+HTW={}
 def s1_start():
     if os.path.exists(S1F): return open(S1F).read().strip()
     t=pd.Timestamp.now(tz='UTC').floor('5min').strftime('%Y-%m-%d %H:%M'); open(S1F,'w').write(t); return t
@@ -1571,7 +1574,8 @@ def combined_refresh():
     opens, before the learner of that day, so until 9.9.14 the combined forecast always read yesterday's learner output (a day late)."""
     pr=CUR.get('pr'); I_=CUR.get('I'); old=S.get('combined') or {}
     if pr is None or I_ is None or not os.path.exists(f'{HOME}/learn/oos.pkl'): return None
-    dc=complete_days(pr,I_); day=str(dc.index[-1].date()); st=pickle.load(open(f'{HOME}/learn/oos.pkl','rb'))
+    dc=complete_days(pr,I_); day=str(dc.index[-1].date()); st=AIO.load_pickle_safe(f'{HOME}/learn/oos.pkl',dict,log)      # V0.08: an unreadable cache is set aside, not a failure
+    if not st.get('oos'): return None
     comb=SCR.combined(dc.close,st.get('oos') or {},V.confirm(I_['E0'],5))
     set_(combined=dict(old,day=day,rows=comb,refreshed=time.strftime('%Y-%m-%d %H:%M',time.gmtime()),oos_age_days=oos_age_days())); CNB['t']=0; log('combined forecast refreshed after the learner',day); return comb
 def learner_then_combined(day):
@@ -1585,7 +1589,7 @@ def daily_expect(m,pr,I_,F,days7):
     dc=complete_days(pr,I_); day=str(dc.index[-1].date()); cl=dc.close
     va=days7.value[days7.index.isin(dc.index)]; comb=None; cal=cal30=None
     try:
-        st=pickle.load(open(f'{HOME}/learn/oos.pkl','rb')) if os.path.exists(f'{HOME}/learn/oos.pkl') else {'oos':{}}
+        st=AIO.load_pickle_safe(f'{HOME}/learn/oos.pkl',lambda: {'oos':{}},log)     # V0.08: an unreadable cache (another scikit-learn) is set aside and rebuilt
         comb=SCR.combined(cl,st.get('oos') or {},V.confirm(I_['E0'],5)); set_(combined=dict(day=day,rows=comb,note='שילוב של שש תחזיות. המשקל של כל אחת עולה כשהיא צדקה לאחרונה ויורד כשטעתה (ניקוד לוגריתמי, רק על תוצאות שכבר ידועות). הציון הוא מול שיעור הבסיס על 365 הימים האחרונים.'))
         PLG.add(HOME,PLG.dir_rows(day,float(cl.iloc[-1]),comb))
         try:                                                # 9.3: the correction that passed R41 (C2), graded live beside the raw forecast
@@ -1834,8 +1838,19 @@ def account_dd(days7=None):
     try:
         p_=f'{LVB.dir}/history_twin.csv' if LVB else None
         if p_ and os.path.exists(p_):
-            h_=pd.to_numeric(pd.read_csv(p_)['real'],errors='coerce').dropna(); h_=h_[h_>0]
-            if len(h_)>=2: return round(float(h_.iloc[-1]/h_.cummax().iloc[-1]-1)*100,2),'החשבון האמיתי'
+            if ES('dd_flow_adjusted',True):
+                # V0.08: without the deposits and withdrawals (as the executor's own drawdown since 9.9.4), one row per bar, and only since the
+                # account's current start: on 13.12 a transfer out of the account and rows merged from other installs read as a deep drawdown
+                h_=pd.read_csv(p_,usecols=['t','real']); h_['t']=pd.to_datetime(h_['t'],utc=True,errors='coerce'); h_['real']=pd.to_numeric(h_['real'],errors='coerce')
+                h_=h_.dropna(); h_=h_[h_.real>0].drop_duplicates('t',keep='last').set_index('t').sort_index()
+                s0_=max(float(LVB.st.get('started_at') or 0),float(LVB.st.get('perf_from') or 0)) if LVB else 0.
+                if s0_: h_=h_[h_.index>=pd.Timestamp(float(s0_),unit='s',tz='UTC')]
+                fl_=[(float(f_['t']),float(f_['usd'])) for f_ in (LVB.st.get('flows') or []) if f_.get('t') is not None and f_.get('usd')] if LVB else []
+                r_=BKS.without_flows(h_.real,fl_) if len(h_) else h_.real
+                if len(r_)>=2: return round(float(r_.iloc[-1]/r_.cummax().iloc[-1]-1)*100,2),'החשבון האמיתי'
+            else:
+                h_=pd.to_numeric(pd.read_csv(p_)['real'],errors='coerce').dropna(); h_=h_[h_>0]
+                if len(h_)>=2: return round(float(h_.iloc[-1]/h_.cummax().iloc[-1]-1)*100,2),'החשבון האמיתי'
         d7=days7 if days7 is not None else ((CUR.get('r7') or {}).get('days'))
         if d7 is not None and 'value' in d7:
             v_=pd.to_numeric(d7['value'],errors='coerce').dropna()
@@ -2829,6 +2844,8 @@ def heartbeat_loop():
         except Exception: pass
         try: venue_health_hourly()
         except Exception: log('venue health',traceback.format_exc()[-300:])
+        try: twins_tick(); perf_restart_auto()
+        except Exception: pass
         h_=time.strftime('%Y-%m-%d %H',time.gmtime())
         if AISX['h']!=h_ and time.time()-STARTED>900 and ES('aisuper',True):
             AISX['h']=h_; JOBS.thread('aisuper',aisuper_job,wait=600,tries=0)
@@ -4046,6 +4063,107 @@ def aisuper_anomaly():
         if rep_.get('vs_assumed_bps') is not None and rep_['vs_assumed_bps']<-20: return f"עלות הביצוע גבוהה מההנחה ב-{-rep_['vs_assumed_bps']} נ״ב לצד"
     except Exception: pass
     return None
+TWX=dict(t=0.,busy=False,res=None,told=0.)
+def _installs_rows(L_):
+    mine_=set(UPG.key_fps(HOME).values())
+    return [dict(idx=d_['idx'],name=d_['name'],folder=d_['folder'],version=d_['version'],lineage=d_.get('lineage'),running=bool(d_.get('running')),has_keys=bool(d_.get('has_keys')),
+                 live_mode=d_.get('live_mode'),last_active=d_.get('last_active'),same_key=bool(mine_&set((d_.get('key_fp') or {}).values())),moved=bool(d_.get('moved')),
+                 quarantined=bool(d_.get('quarantined'))) for d_ in L_]
+def twins_tick(force=False):
+    """V0.08 (engine_safety.twins_guard): every 10 minutes, the other installs on this computer. One that runs now with a key of the same
+    sub-account is a second bot on this balance: the executor blocks new buys (the 'twin' halt, in the halt mode set) and you get a message.
+    The list is also what the control page shows (dormant installs with keys can be put in quarantine there)."""
+    if not ES('twins_guard',True) or TWX['busy'] or (not force and time.time()-TWX['t']<600): return
+    TWX['busy']=True; TWX['t']=time.time()
+    def run_():
+        try:
+            L_=UPG.find_installs(HOME); r_=UPG.twins_check(HOME,L_); TWX['res']=dict(t=time.time(),rows=_installs_rows(L_),twins=[d_['name'] for d_ in r_['twins']],dormant=[d_['name'] for d_ in r_['dormant']])
+            if r_['twins'] and LVB and LVB.st.get('mode')=='live':
+                d_=r_['twins'][0]
+                why_=(f"עותק נוסף של הבוט רץ עכשיו במחשב הזה עם מפתח של אותו חשבון: {d_['name']} (גרסה {d_['version']}). "
+                      'שני בוטים על אותה יתרה מבטלים זה לזה פקודות וסופרים את אותו כסף פעמיים. סגור אותו או העבר את המפתחות שלו להסגר בדף בקרה.')
+                LVB.halt('twin',why_)
+                if time.time()-TWX['told']>3600: TWX['told']=time.time(); tg('⚠️ '+why_)
+        except Exception: log('twins',traceback.format_exc()[-300:])
+        finally: TWX['busy']=False
+    threading.Thread(target=run_,daemon=True).start()
+def perf_restart_auto():
+    """V0.08 (safety.perf_restart_auto): after continuing a folder of another series, or one that had not run for 3 days, the profit of the
+    old folder's start (its deposits, its other bot's trades, the opening gap) is not this bot's: one new starting point, once per continue."""
+    if not LVB or LVB.st.get('mode')!='live' or not LVB.safe('perf_restart_auto',True) or not LVB.last_bal or not (LVB.last_quote or {}).get('mid'): return
+    try: c_=json.load(open(f'{HOME}/state/continued.json',encoding='utf-8'))
+    except Exception: return
+    if not c_.get('ok') or LVB.st.get('perf_auto_for')==c_.get('at'): return
+    fr_=not UPG.known_lineage(c_.get('version')); idle_=float(c_.get('idle_days') or 0)
+    LVB.st['perf_auto_for']=c_.get('at')
+    if not (fr_ or idle_>UPG.MAX_IDLE_DAYS): return
+    why_=f"המשך מתיקייה {'מסדרה אחרת' if fr_ else f'שלא פעלה {idle_:.0f} ימים'} (גרסה {c_.get('version')})"
+    r_=LVB.perf_restart(why=why_,auto=True)
+    if r_.get('ok'): (LOOP.st.get('real_twr_anchor') or {}).pop(LVB.name,None); log('perf restart auto',why_)
+def startup_audit():
+    """V0.08: one answer after a start, instead of fifteen scattered events (13.12): where the state came from, what history was merged
+    (and whether the real account's part was left out), other installs, unknown orders held, old fills not booked, opening gaps, the books
+    against the exchange, how old the core decision is, caches rebuilt. Verdict ok / warn / bad, and the one action that fits."""
+    it=[]; act=None; b0=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(STARTED)); add=lambda lv,t: it.append(dict(level=lv,text=t))
+    cj=None
+    try: cj=json.load(open(f'{HOME}/state/continued.json',encoding='utf-8'))
+    except Exception: pass
+    if isinstance(CONTINUED,dict) and CONTINUED.get('ask'): add('warn','הבוט לא המשיך לבד תיקייה קודמת ('+'; '.join(CONTINUED.get('why') or [])+'): בחר בטבלת ההתקנות מאיזו תיקייה להמשיך.')
+    elif isinstance(CONTINUED,dict) and CONTINUED.get('ok'):
+        fr_=not UPG.known_lineage(CONTINUED.get('version')); idle_=float(CONTINUED.get('idle_days') or 0)
+        add('warn' if (fr_ or idle_>UPG.MAX_IDLE_DAYS) else 'ok',f"המצב הגיע מ-{CONTINUED.get('src')} (גרסה {CONTINUED.get('version')}"+(', סדרה אחרת' if fr_ else '')+(f', לא פעלה {idle_:.1f} ימים' if idle_ else '')+').')
+        if fr_ or idle_>UPG.MAX_IDLE_DAYS: act='perf_restart'
+    for s_ in ((LINEAGE or {}).get('sources') or []) if isinstance(LINEAGE,dict) else []:
+        a_=s_.get('added') or {}
+        add('info',f"היסטוריה שמוזגה: {s_.get('name')} ({s_.get('version') or '?'}), {s_.get('total',0)} רשומות"+(' — בלי קובצי החשבון האמיתי (חשבון אחר או לא מאומת)' if a_.get('_live_skipped') else ''))
+    try:
+        iv_=installs_view()
+        if iv_.get('twins'): add('bad','בוט נוסף רץ עכשיו עם מפתח של אותו חשבון: '+', '.join(iv_['twins'])+'. סגור אותו או העבר את המפתחות שלו להסגר.'); act=act or 'quarantine'
+        if iv_.get('dormant'): add('warn','התקנות עם מפתחות ומוגדרות לכסף אמיתי שלא רצות (יסחרו אם יופעלו): '+', '.join(iv_['dormant'])+'.'); act=act or 'quarantine'
+    except Exception: pass
+    if LVB:
+        ev_=[e_ for e_ in LVB.st.get('events') or [] if str(e_.get('t') or '')>=b0]
+        n_=lambda w_: sum(1 for e_ in ev_ if w_ in str(e_.get('text') or ''))
+        if n_('לא מבוטלת ב-'): add('warn',f"{n_('לא מבוטלת ב-')} פקודות של הבוט שלא בספרים הוחזקו בלי ביטול ב-15 הדקות הראשונות.")
+        if n_('מלפני ההפעלה') : add('info',f"{n_('מלפני ההפעלה')} פקודות ישנות של הבוט טופלו (קושרו או בוטלו).")
+        if n_('מילוי ישן'): add('warn',f"{n_('מילוי ישן')} מילויים ישנים לא נרשמו בספרים כי היתרה לא מכילה אותם."); act=act or 'perf_restart'
+        if n_('פער פתיחה'): add('warn','שינוי ביתרה אחרי הפסקה ארוכה נרשם כפער פתיחה (לא כהפקדה או משיכה).'); act=act or 'perf_restart'
+        rc_=LVB.st.get('reconcile') or {}
+        if rc_: add('ok' if rc_.get('ok') else 'bad',f"הביטקוין בבורסה {rc_.get('exchange_btc')} מול הספרים {rc_.get('books_btc')}: "+('תואם.' if rc_.get('ok') else 'לא תואם (בדף החשבון: "יישר את הספרים").'))
+        hl_=[h_.get('kind') for h_ in LVB.st.get('halts') or []]
+        if hl_: add('warn','חסימות פעילות: '+', '.join(hl_)+'.')
+        try:
+            ex_=LVB.explain()
+            if ex_.get('state')=='stale_decision': add('warn',ex_.get('text'))
+        except Exception: pass
+        if LVB.st.get('perf_from') and LVB.st['perf_from']>=STARTED and act=='perf_restart': act=None
+    import glob as _gl8; inc_=_gl8.glob(f'{HOME}/learn/*.incompatible')+_gl8.glob(f'{HOME}/state/**/*.incompatible',recursive=True)
+    if inc_: add('info',f'{len(inc_)} קובצי מטמון מגרסה אחרת לא נקראו והם נבנים מחדש (נשמרו בצד בשם .incompatible).')
+    lv_=[x_['level'] for x_ in it]; verdict='bad' if 'bad' in lv_ else 'warn' if 'warn' in lv_ else 'ok'
+    act_he=dict(perf_restart='לחץ "נקודת התחלה חדשה לביצועים": הרווח, התשואה והשיא יימדדו מעכשיו, בלי ההיסטוריה המעורבת.',
+                quarantine='בטבלת ההתקנות: "העבר מפתחות להסגר" להתקנות האחרות.').get(act)
+    return dict(ok=True,verdict=verdict,since=b0,items=it,action=act,action_he=act_he)
+def installs_view():
+    """V0.08: every install the bot found on this computer, which runs, which holds a key of this account, and a pending choice of where to continue from."""
+    r_=TWX.get('res')
+    if r_ is None or time.time()-r_.get('t',0)>900:
+        L_=UPG.find_installs(HOME); c_=UPG.twins_check(HOME,L_); r_=dict(t=time.time(),rows=_installs_rows(L_),twins=[d_['name'] for d_ in c_['twins']],dormant=[d_['name'] for d_ in c_['dormant']])
+        TWX['res']=r_
+    ask_=cont_=None
+    try: ask_=json.load(open(f'{HOME}/state/{UPG.ASK_FILE}',encoding='utf-8')) if not UPG.key_fps(HOME) else None     # asked only while this folder has no keys
+    except Exception: pass
+    try: cont_=json.load(open(f'{HOME}/state/continued.json',encoding='utf-8'))
+    except Exception: pass
+    origin_=None
+    if cont_ and cont_.get('ok'):
+        fr_=not UPG.known_lineage(cont_.get('version'))
+        newer_=[x_ for x_ in r_['rows'] if x_['folder']!=cont_.get('src') and x_.get('last_active') and not x_.get('moved') and str(x_['last_active'])>str(cont_.get('at') or '')[:16]]
+        origin_=dict(src=cont_.get('src'),version=cont_.get('version'),at=cont_.get('at'),foreign=fr_,
+                     text=(f"התיקייה הזו ממשיכה את {cont_.get('src')} (גרסה {cont_.get('version')})"+(': גרסה מסדרה אחרת, ייתכן שהמצב שלה לא מתאים. ' if fr_ else '. ')))
+    msgs_=[]
+    if r_['twins']: msgs_.append('בוט נוסף רץ עכשיו עם מפתח של אותו חשבון: '+', '.join(r_['twins'])+'. סגור אותו או העבר את המפתחות שלו להסגר.')
+    if r_['dormant']: msgs_.append('התקנות שלא רצות אבל מחזיקות מפתחות ומוגדרות לכסף אמיתי (יסחרו אם יופעלו, למשל בהפעלה האוטומטית): '+', '.join(r_['dormant'])+'.')
+    return dict(ok=True,rows=r_['rows'],twins=r_['twins'],dormant=r_['dormant'],ask=ask_,origin=origin_,msgs=msgs_,checked=time.strftime('%Y-%m-%d %H:%M',time.localtime(r_['t'])))
 def aisuper_job():
     try:
         r_=AISUP.tick(aisuper_dossier,aisuper_anomaly())
@@ -4536,6 +4654,9 @@ def control_view():
     put('verify_exec',lambda: dict(**{k_:(st_.get('exec_verify') or {}).get(k_) for k_ in ('t','post_only','taker_rate')},post_only_state=(st_.get('order_types') or {}).get('post_only')))
     put('continue',lambda: dict(candidates=[dict(idx=x_['idx'],name=x_['name'],version=x_['version']) for x_ in UPG.continue_candidates(HOME)]))
     put('move_back',lambda: dict(possible=os.path.exists(f'{HOME}/state/continued.json')))
+    put('quarantine_keys',lambda: dict(dormant=(TWX.get('res') or {}).get('dormant') or [],twins=(TWX.get('res') or {}).get('twins') or []))
+    put('stop_other',lambda: dict(running=[r_['name'] for r_ in ((TWX.get('res') or {}).get('rows') or []) if r_.get('running')]))
+    put('perf_restart',lambda: dict(last=((LVB.st.get('perf_segments') or [{}])[-1].get('to') if LVB and LVB.st.get('perf_segments') else None)))
     put('migrate',lambda: dict())
     put('backup_keys',lambda: dict())
     put('account_remove',lambda: dict(accounts=list(ACCTS.keys())))
@@ -4936,6 +5057,7 @@ def account(name):
             m_=os.path.getmtime(lg)
             if ACH.get(name,(0,))[0]!=m_:
                 hd=pd.read_csv(lg,usecols=lambda c_:c_ in ('t',col,'hold','px'))
+                if col not in hd.columns: hd=pd.DataFrame(columns=['t',col,'hold'])       # V0.08: a family added later (v7q, v7z) has no column in an older file yet
                 if 'hold' not in hd and 'px' in hd and len(hd): v0_=hd[col].dropna(); hd['hold']=(float(v0_.iloc[0])*hd.px/float(hd.px[v0_.index[0]])) if len(v0_) else None   # 7.3: v7n's file has no hold column
                 hd=hd[['t',col,'hold']]; k_=max(1,len(hd)//600); ACH[name]=(m_,[dict(t=str(r.t),v=None if r[1]!=r[1] else round(float(r[1]),2),h=None if r.hold!=r.hold else round(float(r.hold),2)) for r in hd.iloc[::k_].itertuples(index=False)],len(hd))
             hist=ACH[name][1]; npt=ACH[name][2]
@@ -5921,7 +6043,9 @@ class H(BaseHTTPRequestHandler):
                     s_=snapshot(); return self.send_(J(BD.build(s_,(LVB.status or {}) if LVB else {})),jt)
                 return self.send_(J({'error':'לא מוכר'}),jt)
             if self.path.startswith('/api/installs'):
-                L_=UPG.find_installs(HOME); return self.send_(J(dict(installs=L_,continuity=UPG.continuity(HOME,L_),migrated=MIGRATED,me=dict(version=PKG,folder=os.path.basename(HOME)))),jt)
+                L_=UPG.find_installs(HOME); iv_=installs_view()      # V0.08: the key fingerprints stay inside the bot; the page gets same_key only
+                return self.send_(J(dict(installs=[{k_:v_ for k_,v_ in d_.items() if k_!='key_fp'} for d_ in L_],continuity=UPG.continuity(HOME,L_),migrated=MIGRATED,me=dict(version=PKG,folder=os.path.basename(HOME)),
+                                         **{k_:iv_.get(k_) for k_ in ('rows','twins','dormant','ask','origin','msgs','checked')})),jt)
             if self.path.startswith('/api/margin'):
                 mb=MARG.get(_q(self.path,'acct') or '')
                 return self.send_(J(dict(mb.status or {},available=True) if mb else {'available':False,'accounts':[a['name'] for a in ACM.list() if a['kind']=='margin']}),jt)
@@ -5954,7 +6078,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/control',control_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)
@@ -6073,13 +6197,25 @@ class H(BaseHTTPRequestHandler):
                 k_=str(b.get('kind') or '')
                 if k_ not in CNSN.KINDS: return self.send_(J({'ok':False,'error':'פעולה לא מוכרת'}),jt)
                 return self.send_(J(CNSN.ticket(k_,consent_preview(k_,b))),jt)
+            if self.path.startswith('/api/installs/quarantine') or self.path.startswith('/api/installs/stop'):     # V0.08: another install on this computer
+                L_=UPG.find_installs(HOME)
+                try: src_=next(x for x in L_ if x['idx']==int(b.get('idx')))
+                except Exception: return self.send_(J({'ok':False,'error':'ההתקנה לא נמצאה (רענן את הדף)'}),jt)
+                if self.path.startswith('/api/installs/quarantine'):
+                    if not consent_ok('quarantine_keys',b): return self.send_(J({'ok':False,'error':consent_err('quarantine_keys')}),jt)
+                    r_=UPG.quarantine_keys(HOME,src_['folder']); log('keys quarantined',src_['name'],r_.get('moved')); TWX['t']=0.; TWX['res']=None
+                    return self.send_(J(r_),jt)
+                if not consent_ok('stop_other',b): return self.send_(J({'ok':False,'error':consent_err('stop_other')}),jt)
+                r_=UPG.stop_running(src_['folder'],log,30); TWX['t']=0.; TWX['res']=None
+                return self.send_(J(dict(ok=r_ is not False,stopped=r_,error=None if r_ is not False else 'הבוט ההוא לא עצר: סגור את החלון שלו')),jt)
             if self.path.startswith('/api/tools/continue'):          # V0.03: continue an earlier folder now (its bot stops; this one restarts)
                 L_=UPG.continue_candidates(HOME)
                 try: src_=next(x for x in L_ if x['idx']==int(b.get('idx',L_[0]['idx'] if L_ else -1)))
                 except Exception: return self.send_(J({'ok':False,'error':'לא נמצאה תיקייה קודמת להמשיך ממנה'}),jt)
                 if not consent_ok('continue',b): return self.send_(J({'ok':False,'error':consent_err('continue')}),jt)
                 if UPG.stop_running(src_['folder'],log,60) is False: return self.send_(J({'ok':False,'error':'הבוט בתיקייה ההיא עדיין רץ. סגור את החלון שלו ונסה שוב.'}),jt)
-                r_=UPG.stage_continue(HOME,src_['folder']); log('continue staged from',src_['folder']); threading.Timer(2.,lambda: orderly_exit(5,'המשך מתיקייה קודמת')).start()
+                # V0.08: a folder that already continued another one gives that one its state back first (back_first)
+                r_=UPG.stage_continue(HOME,src_['folder'],back_first=os.path.exists(f'{HOME}/state/continued.json')); log('continue staged from',src_['folder']); threading.Timer(2.,lambda: orderly_exit(5,'המשך מתיקייה קודמת')).start()
                 return self.send_(J(dict(r_,restart=True)),jt)
             if self.path.startswith('/api/tools/move_back'):         # V0.03: undo the continue (the state goes back to the folder it came from)
                 if not consent_ok('move_back',b): return self.send_(J({'ok':False,'error':consent_err('move_back')}),jt)
@@ -6287,6 +6423,9 @@ class H(BaseHTTPRequestHandler):
             elif a=='test_margin_api': r=bot.test_margin_api()
             elif a=='test_order_types': r=bot.test_order_types()
             elif a=='verify_execution': r=bot.verify_execution() if consent_ok('verify_exec',b) else dict(ok=False,error=consent_err('verify_exec'))     # V0.06: two deliberate minimum orders
+            elif a=='perf_restart':      # V0.08: a new starting point for the profit (nothing is sent); the loop's real index is anchored again, so its ledger has no jump
+                r=bot.perf_restart(b.get('confirm')) if consent_ok('perf_restart',b) else dict(ok=False,error=consent_err('perf_restart'))
+                if r.get('ok'): (LOOP.st.get('real_twr_anchor') or {}).pop(bot.name,None)
             elif a=='rebase': r=bot.rebase()
             elif a=='liquidate': r=bot.liquidate(b.get('confirm'))
             elif a=='order': r=bot.manual_order(b.get('side'),b.get('kind'),b.get('usd'),b.get('btc'),b.get('price'))

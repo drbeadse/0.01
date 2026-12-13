@@ -15,7 +15,7 @@ Three ways, all keep keys only on this computer and never print them:
 
 Command line (UPGRADE.cmd):  python app/upgrade.py --to "<old folder>"  [--yes]
                              python app/upgrade.py --list"""
-import os, sys, re, json, shutil, time, glob, argparse
+import os, sys, re, json, shutil, time, glob, argparse, hashlib
 
 PROGRAM = ('app', 'frozen', 'tests')                                   # folders that belong to the program, replaced on upgrade
 PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'CHECK.cmd', 'HISTORY.cmd',
@@ -54,9 +54,79 @@ def describe(folder):
     run = None
     try: run = json.load(open(os.path.join(folder, 'state', 'run.json'), encoding='utf-8'))
     except Exception: pass
+    hbf = os.path.join(folder, 'state', 'heartbeat.csv')
+    beat = os.path.getmtime(hbf) if os.path.exists(hbf) else None
     return dict(folder=os.path.abspath(folder), name=os.path.basename(os.path.dirname(os.path.abspath(folder))) + '/' + os.path.basename(os.path.abspath(folder)), version=v,
                 key_files=sec, has_keys=bool(sec), live_mode=mode, live_started=started, v7_start=(run or {}).get('v7_start'),
-                last_active=None if hb is None else time.strftime('%Y-%m-%d %H:%M', time.localtime(hb)), last_active_t=hb)
+                last_active=None if hb is None else time.strftime('%Y-%m-%d %H:%M', time.localtime(hb)), last_active_t=hb,
+                running=bool(beat and time.time() - beat <= RUNNING_S),           # V0.08: its decision heartbeat is fresh (a bar every 5 minutes)
+                lineage='known' if known_lineage(v) else 'foreign', key_fp=key_fps(folder),
+                moved=os.path.exists(os.path.join(folder, MOVED_NOTE)), quarantined=bool(glob.glob(os.path.join(folder, 'secrets_quarantine_*'))))
+
+
+# ---- V0.08: every install on this computer, which of them runs, and which hold keys of the same account
+# Why: on 13.12 V0.07 continued an install of another series (9.15.10) that had been idle for 14 days, because the install that really
+# ran until a minute before (9.9.22 in Desktop\<a folder>\BTC_Bot_Live_v9.9.22\BTC_Bot_Live, three levels down) was never found. It then
+# cancelled that install's resting harvest sell as 'stale', booked fills of 3.12 that another bot had already sold, and counted a phantom loss.
+RUNNING_S = 15 * 60
+LAST_OLD = '9.9.24'                                                         # the last version of the old numbering of this series
+SKIP_DIRS = {'runtime', 'data', 'state', 'learn', 'secrets', 'node_modules', '.git', '__pycache__', 'appdata', 'windows', 'program files',
+             'program files (x86)', 'programdata', '$recycle.bin', 'backups', 'restore', 'baseline', 'frozen', 'app', 'tests', 'site-packages', 'lib'}
+
+
+def known_lineage(v):
+    """V0.08: a version of this series: the new numbering (0.x), or the old one up to 9.9.24 (7.x, 8.x, 9.0 to 9.9.24). A higher old number
+    (9.15.10 on 13.12) is another series: its state files look alike but are not the same, so it is never continued without asking."""
+    try: k = vkey(v)
+    except Exception: return False
+    if not v or v == '?': return False
+    return k[0] == 1 or (k[0] == 0 and len(k) > 1 and k <= vkey(LAST_OLD))
+
+
+def key_fps(folder):
+    """V0.08: a short fingerprint of each key file (sha256 of the API key and the sub-account id, 12 characters). Two folders with the same
+    fingerprint trade the same sub-account. The key itself is never printed, stored or sent."""
+    out = {}
+    for p in sorted(glob.glob(os.path.join(folder, 'secrets', 'cex_keys*.json'))):
+        try:
+            k = json.load(open(p, encoding='utf-8')); key = str(k.get('key') or '')
+            if key: out[os.path.basename(p)] = hashlib.sha256((key + '|' + str(k.get('account_id') or '')).encode()).hexdigest()[:12]
+        except Exception: continue
+    return out
+
+
+def user_roots():
+    """Where people unzip the bot: Desktop, Downloads, Documents (and their OneDrive copies). BOT_INSTALL_ROOTS (os.pathsep-separated)
+    replaces the list (tests). Only on Windows by default: a Linux build or a test run looks only next to its own folder."""
+    env = os.environ.get('BOT_INSTALL_ROOTS')
+    if env is not None: return [p for p in env.split(os.pathsep) if p]
+    if sys.platform != 'win32': return []
+    h = os.path.expanduser('~'); out = []
+    for n in ('Desktop', 'Downloads', 'Documents', os.path.join('OneDrive', 'Desktop'), os.path.join('OneDrive', 'Documents')):
+        p = os.path.join(h, n)
+        if os.path.isdir(p): out.append(p)
+    return out
+
+
+def deep_scan(roots, depth=3, max_entries=300, budget_s=4.0, skip=()):
+    """Bot folders (app/engine.py inside) up to `depth` levels under each root, without going into a bot folder or a heavy folder."""
+    t0 = time.time(); found = []; seen = set(os.path.abspath(x) for x in skip)
+    def walk(d, lv):
+        if lv > depth or time.time() - t0 > budget_s: return
+        try: names = sorted(os.listdir(d))[:max_entries]
+        except Exception: return
+        for n in names:
+            if n.lower() in SKIP_DIRS or n.startswith('.'): continue
+            c = os.path.join(d, n)
+            if not os.path.isdir(c): continue
+            a = os.path.abspath(c)
+            if os.path.isfile(os.path.join(a, 'app', 'engine.py')):
+                if a not in seen: seen.add(a); found.append(a)
+                continue
+            walk(c, lv + 1)
+    for r in roots:
+        if os.path.isdir(r): walk(r, 1)
+    return found
 
 
 def find_installs(home, max_entries=400):
@@ -64,18 +134,50 @@ def find_installs(home, max_entries=400):
     me = os.path.abspath(home); seen = set(); out = []
     parent = os.path.dirname(me); grand = os.path.dirname(parent)
     roots = [parent, grand]
+    cands = []
     for r in roots:
         try: names = sorted(os.listdir(r))[:max_entries]
         except Exception: continue
         for n in names:
-            for c in (os.path.join(r, n), os.path.join(r, n, 'BTC_Bot_Live')):
-                a = os.path.abspath(c)
-                if a == me or a in seen or not os.path.isfile(os.path.join(a, 'app', 'engine.py')): continue
-                seen.add(a); d = describe(a)
-                if d and d['version'] not in (None, '?'): out.append(d)       # only folders that are really a bot of a known version
+            for c in (os.path.join(r, n), os.path.join(r, n, 'BTC_Bot_Live')): cands.append(os.path.abspath(c))
+    # V0.08: deeper, where people unzip (a folder in a folder in the Desktop was missed on 13.12), and the grandparent three levels down on Windows
+    deep_roots = user_roots() + ([grand] if (sys.platform == 'win32' or os.environ.get('BOT_DEEP_SCAN') == '1') else [])
+    try: cands += deep_scan(deep_roots, skip=(me,)) if deep_roots else []
+    except Exception: pass
+    for a in cands:
+        if a == me or a in seen or not os.path.isfile(os.path.join(a, 'app', 'engine.py')): continue
+        seen.add(a); d = describe(a)
+        if d and d['version'] not in (None, '?'): out.append(d)       # only folders that are really a bot of a known version
     out.sort(key=lambda d: (d['last_active_t'] or 0), reverse=True); out = out[:12]
     for i, d in enumerate(out): d['idx'] = i
     return out
+
+
+def quarantine_keys(home, folder):
+    """V0.08: the key files of another install are moved aside in that same folder (secrets_quarantine_<time>/), so it cannot trade if it
+    starts again (autostart, a double click). Nothing is deleted; moving the files back undoes it. Never this folder's own keys."""
+    if os.path.abspath(folder) == os.path.abspath(home): return dict(ok=False, error='אלה המפתחות של הבוט הזה')
+    if not os.path.isfile(os.path.join(folder, 'app', 'engine.py')): return dict(ok=False, error='זו לא תיקייה של הבוט')
+    fs = sorted(glob.glob(os.path.join(folder, 'secrets', 'cex_keys*.json')))
+    if not fs: return dict(ok=False, error='אין בתיקייה ההיא קבצי מפתחות')
+    dst = os.path.join(folder, f'secrets_quarantine_{time.strftime("%Y%m%d_%H%M%S")}'); os.makedirs(dst, exist_ok=True); moved = []
+    for p in fs: shutil.move(p, os.path.join(dst, os.path.basename(p))); moved.append(os.path.basename(p))
+    try:
+        open(os.path.join(dst, 'README.txt'), 'w', encoding='utf-8').write(
+            f'המפתחות של התיקייה הזו הועברו לכאן ב-{time.strftime("%Y-%m-%d %H:%M")} מהבוט שבתיקייה:\n{os.path.abspath(home)}\n'
+            'כדי שהבוט הזה לא יסחר על אותו חשבון אם יופעל שוב. כדי להחזיר: להעביר את הקבצים בחזרה לתיקייה secrets.\n')
+    except Exception: pass
+    return dict(ok=True, moved=moved, to=os.path.basename(dst))
+
+
+def twins_check(home, installs=None):
+    """V0.08: other installs on this computer next to this one. twins: running now with a key of the same sub-account (two bots on one
+    balance); dormant: not running, holding keys and set to real money (they trade if started); foreign: of another series."""
+    mine = set(key_fps(home).values()); L = installs if installs is not None else find_installs(home)
+    twins = [d for d in L if d.get('running') and mine & set((d.get('key_fp') or {}).values())]
+    other_run = [d for d in L if d.get('running') and d not in twins]
+    dormant = [d for d in L if not d.get('running') and d.get('has_keys') and d.get('live_mode') == 'live' and not d.get('moved')]
+    return dict(twins=twins, running_other=other_run, dormant=dormant, n=len(L), same_key=[d for d in L if mine & set((d.get('key_fp') or {}).values())])
 
 
 def import_keys(home, src, overwrite=False):
@@ -276,10 +378,39 @@ def continue_candidates(home):
     return out
 
 
-def stage_continue(home, src):
+def stage_continue(home, src, back_first=False):
+    """back_first (V0.08): this folder already continued another one; its state goes back there first, then `src` is continued."""
     p = os.path.join(home, 'state', 'continue_from.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
-    json.dump(dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S')), open(p, 'w', encoding='utf-8'))
+    json.dump(dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S'), back_first=bool(back_first)), open(p, 'w', encoding='utf-8'))
+    try: os.remove(os.path.join(home, 'state', ASK_FILE))
+    except Exception: pass
     return dict(ok=True, staged=True)
+
+
+ASK_FILE = 'continue_ask.json'
+MAX_IDLE_DAYS = 3
+
+
+def continue_decision(home, now=None, max_idle_days=None):
+    """V0.08: may this new folder continue an earlier one by itself? Only when the choice is clear: the most recently active candidate is
+    of this series (known_lineage), was active in the last max_idle_days (its orders and fills were its own until then, not another bot's),
+    and no other install was active in that time. Otherwise the page asks, with every candidate (continue_ask.json). Returns
+    dict(auto, src, version, why, candidates) or None when there is nothing to continue."""
+    now = now or time.time(); md = float(MAX_IDLE_DAYS if max_idle_days is None else max_idle_days)
+    L = continue_candidates(home)
+    if not L: return None
+    best = L[0]; why = []
+    if best.get('lineage') != 'known': why.append(f"גרסה {best['version']} אינה מהסדרה הזו (V0.x או עד 9.9.24): קובצי המצב שלה נראים דומים אבל אינם זהים")
+    age_d = (now - best['last_active_t']) / 86400. if best.get('last_active_t') else None
+    if age_d is None or age_d > md: why.append(f"התיקייה לא פעלה {'זמן לא ידוע' if age_d is None else f'{age_d:.1f} ימים'}: פקודות ומילויים מאז אולי טופלו על ידי בוט אחר")
+    # another install active in that time makes it unclear only when it runs now, or is a version at least as new as the chosen one (V0.07
+    # active a minute ago and 9.9.22 stopped on the same day: V0.07 is the clear choice)
+    recent = [d for d in find_installs(home) if d['folder'] != best['folder'] and d.get('last_active_t') and now - d['last_active_t'] <= md * 86400 and not d.get('moved')
+              and (d.get('running') or vkey(d['version']) >= vkey(best['version']))]
+    if recent: why.append('עוד התקנה פעלה בימים האחרונים: ' + ', '.join(f"{d['name']} (גרסה {d['version']})" for d in recent[:3]))
+    cand = [dict(idx=d['idx'], name=d['name'], folder=d['folder'], version=d['version'], lineage=d.get('lineage'), last_active=d.get('last_active'),
+                 running=d.get('running'), has_keys=d.get('has_keys'), live_mode=d.get('live_mode')) for d in L]
+    return dict(auto=not why, src=best['folder'], version=best['version'], why=why, candidates=cand)
 
 
 def _merge_config(home, src_cfg):
@@ -305,14 +436,32 @@ def auto_continue(home, log=print, stop=None, wait_s=60):
         try: staged = json.load(open(sp, encoding='utf-8'))
         except Exception: staged = None
     if not staged and os.path.exists(os.path.join(home, 'state', 'run.json')): return None
-    if staged: src = staged.get('src'); ver = version_of(src) if src else None
+    if staged:
+        src = staged.get('src'); ver = version_of(src) if src else None
+        if staged.get('back_first') and os.path.exists(os.path.join(home, 'state', 'continued.json')):
+            # V0.08: the folder this one continued gets its state back first, so nothing of it is left aside here under a _before_continue name
+            prev = None
+            try: prev = json.load(open(os.path.join(home, 'state', 'continued.json'), encoding='utf-8')).get('src')
+            except Exception: pass
+            if prev and os.path.abspath(prev) != os.path.abspath(src or ''):
+                mb = move_back(home, log, stop=stop); log('moved back before continuing another folder', json.dumps(mb, ensure_ascii=False))
+                if mb.get('ok'):
+                    os.makedirs(os.path.join(home, 'state'), exist_ok=True)
+                    json.dump(staged, open(sp, 'w', encoding='utf-8'))
     else:
-        L = continue_candidates(home)
-        if not L: return None
-        src = L[0]['folder']; ver = L[0]['version']
+        dec = continue_decision(home)
+        if not dec: return None
+        if not dec['auto']:
+            # V0.08: an unclear choice is asked, not guessed: this folder starts on its own (no keys, nothing trades) and the page shows the candidates
+            os.makedirs(os.path.join(home, 'state'), exist_ok=True)
+            json.dump(dict(dec, at=time.strftime('%Y-%m-%d %H:%M:%S')), open(os.path.join(home, 'state', ASK_FILE), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            log('continue asked', json.dumps(dict(src=dec['src'], why=dec['why']), ensure_ascii=False))
+            return dict(ok=False, ask=True, src=dec['src'], version=dec['version'], why=dec['why'], error='לא ברור מאיזו תיקייה להמשיך: בחר בדף בקרה')
+        src = dec['src']; ver = dec['version']
     if not src or not os.path.isfile(os.path.join(src, 'state', 'run.json')):
         if staged: os.remove(sp)
         return dict(ok=False, error='התיקייה הקודמת לא נמצאה או שאין בה מצב')
+    d0 = describe(src) or {}; idle = round((time.time() - d0['last_active_t']) / 86400., 2) if d0.get('last_active_t') else None     # V0.08: how long it had not run
     r = stop(src, log, wait_s)
     if r is False: return dict(ok=False, pending=True, src=src, version=ver, error='הבוט בתיקייה הקודמת עדיין רץ ולא נעצר. סגור את החלון שלו ולחץ "המשך מהתיקייה הקודמת".')
     stamp = time.strftime('%Y%m%d_%H%M%S'); aside = None; moved = []
@@ -337,7 +486,7 @@ def auto_continue(home, log=print, stop=None, wait_s=60):
     try: open(os.path.join(src, MOVED_NOTE), 'w', encoding='utf-8').write(note)
     except Exception: pass
     info = dict(ok=True, src=os.path.abspath(src), version=ver, moved=moved, kept_aside=os.path.basename(aside) if aside else None, autostart=auto,
-                config_added=added, live_kept=True, at=time.strftime('%Y-%m-%d %H:%M:%S'))
+                config_added=added, live_kept=True, at=time.strftime('%Y-%m-%d %H:%M:%S'), idle_days=idle, lineage='known' if known_lineage(ver) else 'foreign')
     p = os.path.join(home, 'state', 'continued.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
     json.dump(info, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     record_install(home, upgraded_from=ver); log('continued', json.dumps(info, ensure_ascii=False)); return info

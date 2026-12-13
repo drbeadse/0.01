@@ -21,7 +21,9 @@ def core_plan(target=.5, day='2026-11-22'):
 def bl_sent(n0): return [x['clientOrderId'] for x in MK.ST['sent'][n0:] if str(x.get('clientOrderId') or '').startswith('bl') and not str(x.get('clientOrderId')).startswith('bltest')]
 def live_bot(cfg=None):
     home = tempfile.mkdtemp(); os.makedirs(f'{home}/state'); pushed = []
-    b = LB.LiveBot(home, cfg=dict(dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), **(cfg or {})), notify=lambda m: pushed.append(m), log=lambda *a: None)
+    # V0.08: these checks are of the twin guard and the stale cancel, so the 15-minute hold of an unknown order is off here (tested in test_v008_safety)
+    c_ = dict(dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), **(cfg or {})); c_['safety'] = dict(dict(stale_hold_s=0), **(c_.get('safety') or {}))
+    b = LB.LiveBot(home, cfg=c_, notify=lambda m: pushed.append(m), log=lambda *a: None)
     b.save_keys(MK.KEY, MK.SECRET, 'sub1'); b.set_plan(dict(PLAN))
     b.set_mode('live', LB.CONFIRM); t_ = getattr(b, '_test_thread', None); (t_.join(30) if t_ else None); b.set_plan(dict(PLAN))
     return b, pushed
@@ -86,7 +88,7 @@ bot.stop = True
 
 # a copy that was off: leftovers of a copy closed meanwhile are stale when it turns live
 reset(); home_off = tempfile.mkdtemp(); os.makedirs(f'{home_off}/state')
-b_off = LB.LiveBot(home_off, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), notify=lambda m: None, log=lambda *a: None); b_off.save_keys(MK.KEY, MK.SECRET, 'sub1')
+b_off = LB.LiveBot(home_off, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01, safety=dict(stale_hold_s=0)), notify=lambda m: None, log=lambda *a: None); b_off.save_keys(MK.KEY, MK.SECRET, 'sub1')
 b_off._boot -= 3600; b_off._twin_after = b_off._boot
 c_lo = cid_at('blha', b_off._boot + 1200)                         # sent by the old copy 20 minutes after this one started, while this one was off
 with MK.LK: MK.ST['orders'][c_lo] = order(c_lo, 'BUY', .0002, 30000.)
@@ -101,7 +103,7 @@ reset(); bot, pushed = live_bot(); home_r = bot.home; bot._boot -= 2000; bot._tw
 c_t1 = cid_at('blbi', bot._boot + 600)                             # the other copy's order, 23 minutes ago
 with MK.LK: MK.ST['orders'][c_t1] = order(c_t1, 'BUY', .0003, 31000.)
 steps(bot); bot.stop = True
-b2 = LB.LiveBot(home_r, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), notify=lambda m: None, log=lambda *a: None)
+b2 = LB.LiveBot(home_r, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01, safety=dict(stale_hold_s=0)), notify=lambda m: None, log=lambda *a: None)
 c_t2 = cid_at('blha', b2._boot - 30)                               # the other copy sent this 30 s before the restart
 with MK.LK: MK.ST['orders'][c_t2] = order(c_t2, 'SELL', .0001, 95000.)
 b2.set_plan(dict(PLAN)); steps(b2)

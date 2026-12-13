@@ -2,7 +2,7 @@
 the disk, and only then replaces the old file (os.replace is atomic on Windows and POSIX); on POSIX the folder entry is synced too.
 A crash or a power cut during the write leaves either the old file or the new one, never half of one (9.9.1 wrote run.json, the
 baselines and harvest_params.json in place, so a cut left an empty or broken file that the next start could not read)."""
-import json, os
+import json, os, pickle, time
 
 
 def write_bytes(path, data, fsync=True):
@@ -50,3 +50,20 @@ def install_replace_retry(on=True):
     """Replaces os.replace by replace_retry (on) or restores it (off). Returns whether the wrapper is in place."""
     os.replace = replace_retry if on else _REPLACE0
     return os.replace is replace_retry
+
+
+def load_pickle_safe(path, default=None, log=None):
+    """V0.08: a cache pickle of the bot's own folder, or `default()` when it cannot be read. 13.12: learn/oos.pkl came from an install of another
+    series built with another scikit-learn ('No module named _loss'), and the combined forecast and the learner failed at every start. An
+    unreadable file is renamed to <name>.incompatible (kept, not deleted) so the next run rebuilds it instead of failing again."""
+    mk = default if callable(default) else (lambda: default)
+    if not os.path.exists(path): return mk()
+    try:
+        with open(path, 'rb') as f: return pickle.load(f)
+    except (ModuleNotFoundError, ImportError, AttributeError, EOFError, pickle.UnpicklingError, ValueError, TypeError, IndexError, KeyError, MemoryError) as e:
+        try: os.replace(path, path + '.incompatible')
+        except Exception: pass
+        if log:
+            try: log('cache not readable, rebuilt', os.path.basename(path), f'{type(e).__name__}: {e}'[:160])
+            except Exception: pass
+        return mk()

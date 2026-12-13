@@ -1,6 +1,6 @@
 {
- "n": 98,
- "caught": 98,
+ "n": 108,
+ "caught": 108,
  "missed": [],
  "rows": [
   {
@@ -870,9 +870,102 @@
    "test": "test_v007_aitools.py",
    "caught": true,
    "by": []
+  },
+  {
+   "file": "upgrade.py",
+   "he": "התקנה מסדרה אחרת נחשבת לסדרה הזו",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "A1. this series: 0.x, 7.x, 8.x, 9.0 to 9.9.24; another series: 9.15.10, and nothing f",
+    "C2. only the idle install of another series: not by itself, with both reasons (anothe"
+   ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "חיפוש התקנות רק רמה אחת למטה",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "B1. the install three levels down is found (V0.07 looked one level down and missed it"
+   ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "המשך לבד מתיקייה רדומה או מסדרה אחרת",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "C2. only the idle install of another series: not by itself, with both reasons (anothe",
+    "C3. auto_continue then asks: nothing moved, continue_ask.json lists the candidate, th"
+   ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "בוט נוסף על אותו חשבון לא מזוהה",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "D1. a running install with a key of the same sub-account is a twin; an idle one set t"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "פקודה לא מוכרת מבוטלת מיד אחרי הפעלה",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "F1. an unknown order with the bot's prefix is left alone in the first 15 minutes (it "
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "מילוי ישן שהיתרה לא מכילה נרשם כמנה",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "F3. a fill of 10 days ago that the balance does not hold makes no lot and no loss, an",
+    "F4. the same old fill when its BTC is on the exchange is booked as before (a lot with"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "פער פתיחה נרשם כמשיכה",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "F6. a balance change after 14 days without a balance read is an \"opening gap\", not a "
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "בדיקת סוגי פקודות מחזירה post-only שלא נאכף",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "F9. after \"post-only not enforced\" (a crossing order filled), the order-type test lea"
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "קובצי חשבון אמיתי ממוזגים מחשבון אחר",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "H1. a baseline that says live_ok false: its forecasts are merged, the real account's "
+   ]
+  },
+  {
+   "file": "lineage.py",
+   "he": "מילוי פער בלי לשמור על התשואה ביום התפר",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "H6. every day keeps its own return: inside the gap the source's, the seam day the sou"
+   ]
   }
  ],
- "made": "2026-12-12",
+ "made": "2026-12-13",
  "secs": 1312,
- "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב; V0.07: ארבע שבירות של כלי המפקח נוספו והורצו"
+ "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב; V0.07: ארבע שבירות של כלי המפקח נוספו והורצו; V0.08: 10 שבירות של ההפעלה הבטוחה נוספו והורצו"
 }

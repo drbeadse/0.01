@@ -70,7 +70,13 @@ def fit(h,lim,drop_oc=False):
     if drop_oc: use[OCI]=False                                                   # 9.9.3: no on-chain columns after the file ends
     return use,C(**kw).fit(X[ok][:,use],(y[ok]>0).astype(int)),[R(loss='quantile',quantile=q,**kw).fit(X[ok][:,use],y[ok]) for q in (.1,.5,.9)]
 Q=pd.date_range(pd.Timestamp('2016-01-01',tz='UTC'),today+pd.Timedelta(days=92),freq='QS'); qkey=Q[Q<=today][-1]
-st=pickle.load(open(cache,'rb')) if os.path.exists(cache) else {'oos':{h:{} for h in HOR},'models':{},'done':[]}
+st={'oos':{h:{} for h in HOR},'models':{},'done':[]}
+if os.path.exists(cache):
+    try: st=pickle.load(open(cache,'rb'))
+    except Exception as e_:       # V0.08: a cache from another scikit-learn ('No module named _loss', 13.12) is set aside and rebuilt, not a failure every day
+        try: os.replace(cache,cache+'.incompatible')
+        except Exception: pass
+        print('learner cache not readable, rebuilt:',type(e_).__name__,str(e_)[:120])
 if OC_CUT: invalidate(st,CM_LAST,Q,f'cut:{CM_LAST}')
 for a_,b_ in zip(Q[:-1],Q[1:]):
     if a_>today: break

@@ -18,7 +18,8 @@ def reset(extra=()):
         MK.ST['orders']['blha179469381191850'] = order('blha179469381191850', 'SELL', LOT, TP)
         for o in extra: MK.ST['orders'][o['clientOrderId']] = o
 def bot_with_lot(home):
-    b = LB.LiveBot(home, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), notify=lambda m: None, log=lambda *a: None); b.save_keys(MK.KEY, MK.SECRET, 'sub1')
+    # V0.08: these checks are of the stale cancel itself, so the 15-minute hold of an unknown order (on by default) is off here; the hold is tested in test_v008_safety
+    b = LB.LiveBot(home, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01, safety=dict(stale_hold_s=0)), notify=lambda m: None, log=lambda *a: None); b.save_keys(MK.KEY, MK.SECRET, 'sub1')
     L = HV.Ladder(cash=.0376, fee=.0025); lot = L.open_lot('2026-11-14 20:13', 64293.6, LOT * 64293.6 * 1.0025, .02, 2.)
     lot.update(q=LOT, ent=64293.6, tp=TP, sell_cid='blha179469381191850'); L.cash = .0376
     b.st['harvest'] = dict(LB.HV_DEF, mode='real', budget=15., confirmed=True, real=dict(L.dump(), budget_in=15.), shadow=None)

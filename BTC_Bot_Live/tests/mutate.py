@@ -107,6 +107,17 @@ MUT = [
     ('aisuper.py', "            if sr in ('refusal', 'max_tokens'): return msg, used, None            # _parse reports it; no tool of this turn runs", "            if sr == 'max_tokens': return msg, used, None", 'test_v007_aitools.py', 'כלי רץ בתור שסורב'),
     ('aisuper.py', "            if not b_ok: return None, used, f'התקרה החודשית ({cap:g}$) עצרה את הסבב {r + 1} (הוצאו {self.spent():.2f}$)'", "            pass", 'test_v007_aitools.py', 'סבבי כלים בלי בדיקת התקרה'),
     ('engine.py', "    try: return json.loads(scrub(json.dumps(out,ensure_ascii=False,default=str)))", "    try: return json.loads(json.dumps(out,ensure_ascii=False,default=str))", 'test_v007_aitools.py', 'תוצאת כלי בלי ניקוי מפתחות'),
+    # V0.08: what the 13.12 start showed
+    ('upgrade.py', "    return k[0] == 1 or (k[0] == 0 and len(k) > 1 and k <= vkey(LAST_OLD))", "    return True", 'test_v008_safety.py', 'התקנה מסדרה אחרת נחשבת לסדרה הזו'),
+    ('upgrade.py', "    try: cands += deep_scan(deep_roots, skip=(me,)) if deep_roots else []", "    try: cands += []", 'test_v008_safety.py', 'חיפוש התקנות רק רמה אחת למטה'),
+    ('upgrade.py', "    return dict(auto=not why, src=best['folder'],", "    return dict(auto=True, src=best['folder'],", 'test_v008_safety.py', 'המשך לבד מתיקייה רדומה או מסדרה אחרת'),
+    ('upgrade.py', "    twins = [d for d in L if d.get('running') and mine & set((d.get('key_fp') or {}).values())]", "    twins = []", 'test_v008_safety.py', 'בוט נוסף על אותו חשבון לא מזוהה'),
+    ('livebot.py', "        if hold_s > 0 and self.clock() - max(self._boot, self._twin_after) < hold_s:", "        if False:", 'test_v008_safety.py', 'פקודה לא מוכרת מבוטלת מיד אחרי הפעלה'),
+    ('livebot.py', "            if self._old_fill_unsupported(rec, delta, old_):", "            if False:", 'test_v008_safety.py', 'מילוי ישן שהיתרה לא מכילה נרשם כמנה'),
+    ('livebot.py', "            f.update(kind='פער פתיחה', gap_h=round((float(t) - ref_t) / 3600., 1))", "            pass", 'test_v008_safety.py', 'פער פתיחה נרשם כמשיכה'),
+    ('livebot.py', "        if ev_ in ('ignored', 'proven') and self.safe('post_only_keep_verdict', True):", "        if False:", 'test_v008_safety.py', 'בדיקת סוגי פקודות מחזירה post-only שלא נאכף'),
+    ('lineage.py', "        if live_ok or not LIVE_RE.match(rel): safe_(union_csv, home, src, rel, key, rep)", "        safe_(union_csv, home, src, rel, key, rep)", 'test_v008_safety.py', 'קובצי חשבון אמיתי ממוזגים מחשבון אחר'),
+    ('lineage.py', "                    out += ins; added += len(ins); tail *= k2; b[1] = round(float(b[1]) * k2, 6)", "                    out += ins; added += len(ins)", 'test_v008_safety.py', 'מילוי פער בלי לשמור על התשואה ביום התפר'),
 ]
 
 

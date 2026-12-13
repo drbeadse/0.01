@@ -250,10 +250,46 @@ def merge_loop(home, src, rep, since=None):
             add = [list(r) for r in rows]; L1[f] = add; seam = None
         n += len(add); pv = prov.setdefault(f, {}); pv.setdefault('days_from', {}); pv['days_from'][str(src.version)] = pv['days_from'].get(str(src.version), 0) + len(add)
         if seam: pv.setdefault('seams', []).append(seam)
+    # V0.08: days missing INSIDE this folder's range (13.12: the ledger had 24-29.11 and then 13.12; 9.9.22 had every day between)
+    if GAP_FILL: n += _fill_gaps(C, S, since, src, prov)
     dk = {json.dumps(d, sort_keys=True, ensure_ascii=False) for d in C.get('decisions') or []}
     extra = [d for d in S.get('decisions') or [] if json.dumps(d, sort_keys=True, ensure_ascii=False) not in dk]
     if extra: C['decisions'] = sorted((C.get('decisions') or []) + extra, key=_tof); n += len(extra)
     if n: _w(p, json.dumps(C, ensure_ascii=False)); rep['state/loop.json'] = rep.get('state/loop.json', 0) + n
+    return n
+
+
+GAP_FILL = True
+
+
+def _fill_gaps(C, S, since, src, prov):
+    """V0.08: for each family, the days a source has between two days of this folder's ledger. The inserted piece is scaled so it starts
+    from this folder's value on the day before the gap (the source must have that day), and this folder's days after the gap are scaled
+    to continue from the inserted piece: every day keeps its own return, and no family gets a jump at either seam. The real account's
+    anchor of the time-weighted index (real_twr_anchor) is scaled with its tail, so the next day has no jump either."""
+    L1 = C.get('ledger') or {}; n = 0; anc = C.get('real_twr_anchor') or {}
+    for f, rows in (S.get('ledger') or {}).items():
+        cur = L1.get(f) or []
+        if len(cur) < 2 or not rows: continue
+        s_ = (since or {}).get(f)
+        if s_ and src.version and _vkey(src.version) < _vkey(s_): continue
+        sb = {str(r[0])[:10]: r for r in rows}; out = [list(cur[0])]; tail = 1.; added = 0
+        for b in cur[1:]:
+            a = out[-1]; da, db = str(a[0])[:10], str(b[0])[:10]; b = [b[0], float(b[1]) * tail] + list(b[2:])
+            gap = sorted(d for d in sb if da < d < db)
+            if gap and da in sb:
+                try: k = float(a[1]) / float(sb[da][1])
+                except Exception: k = None
+                if k and k > 0:
+                    ins = [[sb[d][0], round(float(sb[d][1]) * k, 6)] + list(sb[d][2:]) for d in gap]
+                    nxt = float(sb[db][1]) * k if db in sb else float(ins[-1][1])
+                    k2 = nxt / float(b[1]) if float(b[1]) else 1.
+                    out += ins; added += len(ins); tail *= k2; b[1] = round(float(b[1]) * k2, 6)
+            out.append(b)
+        if added:
+            L1[f] = out; n += added; pv = prov.setdefault(f, {}); pv.setdefault('gap_days_from', {}); pv['gap_days_from'][str(src.version)] = pv['gap_days_from'].get(str(src.version), 0) + added
+            ak = 'main' if f == 'real' else (f[5:] if f.startswith('real_') else None)        # the anchors are kept by account name
+            if ak and ak in anc and tail > 0: anc[ak] = float(anc[ak]) * tail
     return n
 
 
@@ -319,9 +355,15 @@ def copy_absent(home, src, prefix, rep, days=None):
     return n
 
 
-def merge_source(home, src, since=None, record_days=RECORD_DAYS):
-    """everything one source adds; returns the report"""
+LIVE_RE = re.compile(r'^state/(live|reconcile)/')
+
+
+def merge_source(home, src, since=None, record_days=RECORD_DAYS, live_ok=True):
+    """everything one source adds; returns the report. live_ok False (V0.08): nothing of the real account (its journal, value log, twin
+    record, the exchange's order history, the fills' costs) comes from this source: it may be another account (13.12: the merged value log
+    held rows of three or four sources, and the drawdown budget read a drawdown that no account had)."""
     rep = {}
+    if not live_ok: rep['_live_skipped'] = 1
     def safe_(fn, *a):
         try: fn(*a)
         except Exception as e: rep.setdefault('_errors', []).append(f'{getattr(fn, "__name__", "?")} {a[-2] if len(a) > 2 else ""}: {type(e).__name__}: {str(e)[:120]}')
@@ -330,14 +372,17 @@ def merge_source(home, src, since=None, record_days=RECORD_DAYS):
         for rel in src.glob(pat):
             if rel.endswith('history_twin.csv'): continue
             safe_(chain_csv, home, src, rel, rep)
-    for rel, key in UNION_CSV.items(): safe_(union_csv, home, src, rel, key, rep)
+    for rel, key in UNION_CSV.items():
+        if live_ok or not LIVE_RE.match(rel): safe_(union_csv, home, src, rel, key, rep)
     for pat, key in UNION_CSV_GLOB.items():
         for rel in src.glob(pat): safe_(union_csv, home, src, rel, key, rep)
     for pat in UNION_LINES:
         for rel in src.glob(pat): safe_(union_lines, home, src, rel, rep)
     for pat, key in UNION_JSONL.items():
-        for rel in src.glob(pat): safe_(union_jsonl, home, src, rel, key, rep)
-    safe_(merge_exchange, home, src, rep); safe_(merge_costs, home, src, rep); safe_(merge_lessons, home, src, rep)
+        for rel in src.glob(pat):
+            if live_ok or not LIVE_RE.match(rel): safe_(union_jsonl, home, src, rel, key, rep)
+    if live_ok: safe_(merge_exchange, home, src, rep); safe_(merge_costs, home, src, rep)
+    safe_(merge_lessons, home, src, rep)
     for d in COPY_DAYS: safe_(copy_absent, home, src, d, rep, record_days)
     for d in COPY_ALL: safe_(copy_absent, home, src, d, rep)
     for part in sorted({r.split('/')[1] for r in src.files('data') if r.count('/') >= 2}):
@@ -358,9 +403,10 @@ def save(home, L):
     _w(os.path.join(home, 'state', 'lineage.json'), json.dumps(L, ensure_ascii=False, indent=1))
 
 
-def sources(home, active_minutes=30, folders=True):
+def sources(home, active_minutes=30, folders=True, foreign=False):
     """the package's baseline folders, earlier installs that still hold state (and are not running now; folders=False leaves them out,
-    as in the tests), and zips the user staged"""
+    as in the tests), and zips the user staged. V0.08: an install of another series (9.15.x on 13.12) is not a source unless foreign=True
+    (continuity.lineage_foreign): its files look alike but its rules and its account may not be this one's."""
     out = []
     for d in sorted(glob.glob(os.path.join(home, 'baseline', '*'))):
         if os.path.isdir(os.path.join(d, 'state')): out.append(('baseline', d))
@@ -369,12 +415,29 @@ def sources(home, active_minutes=30, folders=True):
         for x in (UPG.find_installs(home) if folders else []):
             f = x['folder']
             if not os.path.isfile(os.path.join(f, 'state', 'run.json')) or os.path.exists(os.path.join(f, UPG.MOVED_NOTE)): continue
+            if not foreign and x.get('lineage') == 'foreign': continue
             hb = [os.path.getmtime(os.path.join(f, 'state', q)) for q in ('heartbeat.csv', 'history.csv') if os.path.exists(os.path.join(f, 'state', q))]
             if hb and time.time() - max(hb) < active_minutes * 60: continue          # a bot still running there: its files are being written
             out.append(('folder', f))
     except Exception: pass
     for z in sorted(glob.glob(os.path.join(home, 'restore', 'lineage', '*.zip'))): out.append(('zip', z))
     return out
+
+
+def live_ok_for(home, kind, src):
+    """V0.08: may this source's real-account files join this folder's? A bot folder: only when it holds a key of the same sub-account (or
+    this folder has no keys yet: it is then continuing that account). A baseline of the package: only when its baseline.json says live_ok
+    (a baseline built from another account's export says false). A zip the user chose: yes (the user's own choice)."""
+    try:
+        if kind == 'folder':
+            import upgrade as UPG
+            mine = set(UPG.key_fps(home).values()); theirs = set(UPG.key_fps(src.path).values())
+            return (not mine) or bool(mine & theirs)
+        if kind == 'baseline':
+            b = json.loads(src.read('baseline.json', raw=True) or b'{}')
+            return bool(b.get('live_ok', True))
+    except Exception: return False
+    return True
 
 
 def merge_all(home, log=print, since=None, srcs=None, force=False):
@@ -385,7 +448,7 @@ def merge_all(home, log=print, since=None, srcs=None, force=False):
         except Exception as e: run['sources'].append(dict(kind=kind, path=path, error=f'{type(e).__name__}: {e}'[:160])); continue
         sg = s.sig()
         if not force and sg in L['merged']: continue
-        rep = merge_source(home, s, since)
+        rep = merge_source(home, s, since, live_ok=live_ok_for(home, kind, s))
         info = dict(kind=kind, path=s.path, name=os.path.basename(s.path), version=s.version, added=rep, total=sum(v for k, v in rep.items() if not k.startswith('_')), at=_now())
         L['merged'][sg] = info; run['sources'].append(info); log('lineage', kind, os.path.basename(s.path), s.version, info['total'])
     if run['sources']: L['runs'] = (L.get('runs') or [])[-19:] + [run]; save(home, L)

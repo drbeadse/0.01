@@ -51,7 +51,7 @@ def account(history_twin_csv, start=None, flows='auto'):
         h = pd.read_csv(history_twin_csv, usecols=['t', 'real', 'px']).dropna(); h['t'] = pd.to_datetime(h['t'], utc=True); h = h[(h.real > 0) & (h.px > 0)]
         if start: h = h[h.t >= pd.Timestamp(start, tz='UTC')]
         if len(h) < 2: return dict(ok=False, why='רק נקודה אחת ברשומה')
-        h = h.set_index('t')
+        h = h.set_index('t'); h = h[~h.index.duplicated(keep='last')].sort_index()      # V0.08: a bar written twice (a restart; 9.9.22's file had two) is one row
         fl = _flows_of(history_twin_csv) if flows == 'auto' else list(flows or [])
         raw_live = float(h.real.iloc[-1])
         if fl: h = h.assign(real=without_flows(h.real, fl))

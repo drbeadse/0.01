@@ -429,11 +429,16 @@ def fee_measured(st, min_n=2):
         if not (c.get('fee_verified') or float(c.get('fee') or 0.) > 0): continue
         if c.get('rest') is True: mk.append(float(c['fee_rate']))
         elif c.get('rest') is False: tk.append(float(c['fee_rate']))
+    ev = st.get('exec_verify') or {}; n_ev = 0
+    if (ev.get('balance_check') or {}).get('ok'):
+        # V0.08: the deliberate taker fills of the execution check, when their balance check held (a reported 0 is then a measured 0)
+        for x in ev.get('steps') or []:
+            if x.get('status') == 'filled' and x.get('rate') is not None: tk.append(float(x['rate'])); n_ev += 1
     m_ = _median(mk) if len(mk) >= int(min_n) else None; t_ = _median(tk) if len(tk) >= int(min_n) else None
     return dict(maker=float(dec[0]) if m_ is None else round(m_, 6), taker=float(dec[-1]) if t_ is None else round(t_, 6), n_maker=len(mk), n_taker=len(tk),
                 maker_measured=m_ is not None, taker_measured=t_ is not None, declared=[float(dec[0]), float(dec[-1])],
                 src_maker=f'נמדד מהיתרה ({len(mk)} מילויים)' if m_ is not None else ('הבורסה (מוצהר)' if st.get('fees') else 'ברירת מחדל 0.25%'),
-                src_taker=f'נמדד מהיתרה ({len(tk)} מילויים)' if t_ is not None else ('הבורסה (מוצהר)' if st.get('fees') else 'ברירת מחדל 0.25%'),
+                src_taker=(f'נמדד מהיתרה ({len(tk)} מילויים' + (f', {n_ev} מאימות הביצוע' if n_ev else '') + ')') if t_ is not None else ('הבורסה (מוצהר)' if st.get('fees') else 'ברירת מחדל 0.25%'), n_taker_verify=n_ev,
                 check=st.get('fee_check'))
 
 
@@ -461,6 +466,15 @@ V006_SAFE = dict(core_v006=(True, 'ליבה נאמנה ל-V7: רצועה, מינ
                  fill_piece_px=(True, 'מילוי חלקי: כל חלק במחיר שלו'), fee_daily=(True, 'קריאה יומית של העמלה המוצהרת'), kill_switch=(True, 'מתג עצירה אוטומטי'),
                  kill_orders_h=(12, 'פקודות בשעה שמפעילות את מתג העצירה'), kill_rejects_30m=(5, 'דחיות ב-30 דקות שמפעילות את מתג העצירה'),
                  orders_life=(True, 'יומן מחזור החיים של כל פקודה'), quote_policy=('current', "מדיניות הציטוט: current, או inside_peg (נרשמת בצל)"))
+# V0.08: what the 13.12 start of V0.07 showed (it continued a folder idle for 14 days: it cancelled another install's resting sell as 'stale',
+# booked fills of 3.12 that another bot had sold long before, and called the opening gap a withdrawal)
+V008_SAFE = dict(stale_hold_s=(900, 'פקודה של הבוט שלא בספרים לא מבוטלת ב-15 הדקות הראשונות (אולי היא של עותק אחר)'),
+                 old_fill_guard=(True, 'מילוי ישן של פקודה מלפני ההפעלה נרשם רק אם היתרה בבורסה מכילה אותו'), old_fill_h=(24, 'כמה שעות פקודה צריכה להיות ישנה כדי להיבדק כך'),
+                 gap_flow=(True, 'פער ביתרה אחרי הפסקה ארוכה נרשם כ"פער פתיחה", לא כהפקדה או משיכה'), gap_flow_h=(12, 'שעות בלי קריאת יתרה שנחשבות הפסקה ארוכה'),
+                 perf_restart_auto=(True, 'נקודת התחלה חדשה לביצועים אחרי המשך מתיקייה מסדרה אחרת או מתיקייה שלא פעלה 3 ימים'),
+                 perf_restart_archive=(True, 'בנקודת התחלה חדשה: יומן השווי ורשומת התאום מתחילים מחדש (הישנים נשמרים בצד)'),
+                 post_only_keep_verdict=(True, 'בדיקת סוגי הפקודות לא מבטלת ממצא של אימות הביצוע (post-only לא נאכף)'))
+V006_SAFE.update(V008_SAFE)          # the safety page and set_safety list them with V0.06's
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -979,6 +993,16 @@ class LiveBot:
                         ('הסיבה: אין הון רשום לחשבון (שווי התחלתי והפקדות). הפקד, או רשום הפקדה בטבלת "כסף שנכנס ויצא".' if not cap else 'התוכנית הראשונה מגיעה עם הנר הבא של 5 דקות.')))
         t = c.get('target')
         if t is None: return dict(o, state='no_target', text='ממתין להחלטה היומית הראשונה של V7.')
+        try:
+            # V0.08: against the engine's own decision day when the plan carries one (the core's record lagging the plan is the fault), else the clock
+            day_t = lambda d_: time.mktime(time.strptime(str(d_)[:10], '%Y-%m-%d')) - time.timezone
+            ref_ = day_t(tw['decision_day']) if tw.get('decision_day') else self.clock()
+            age_d = (ref_ - day_t(c['day'])) / 86400. if c.get('day') else 0.
+        except Exception: age_d = 0.
+        if age_d > 2.5:
+            # V0.08: a core decision days old (13.12: 29.11's, carried over from another install) is not shown as today's gap
+            return dict(o, state='stale_decision', day=c.get('day'), text=f"ההחלטה האחרונה של הליבה היא מיום {c.get('day')}, לפני {age_d:.0f} ימים: הליבה מחכה להחלטה של היום מהמנוע (אחרי ההכנה היומית). "
+                        'אם ההודעה הזו נשארת יותר משעה, ההחלטה היומית לא מגיעה: ראה "בריאות" ו"יומן".')
         try: eq = float(self.eq_used(q) or 0.)
         except Exception: eq = 0.
         try: mn = float(self.venue.limits().min_usd(px))
@@ -1034,11 +1058,20 @@ class LiveBot:
     def _record_flow(self, usd, t, how, note='', eq=None):
         f = dict(id=f'f{int(t)}{len(self.st["flows"])}', t=int(t), when=time.strftime('%Y-%m-%d %H:%M', time.gmtime(t)), usd=round(float(usd), 2),
                  kind='הפקדה' if usd > 0 else 'משיכה', how=how, note=note)
+        ref_t = float((self.st.get('flow_ref') or {}).get('t') or 0.)
+        if self.safe('gap_flow', True) and ref_t and float(t) - ref_t > float(self.safe('gap_flow_h', 12) or 12) * 3600:
+            # V0.08: the balance changed while no balance was read for hours (the bot did not run, or another bot ran on this account):
+            # the change is kept out of the profit as before, but it is not called a deposit or a withdrawal (13.12: a 'withdrawal' of
+            # was the gap between an install idle since 29.11 and the account two weeks later)
+            f.update(kind='פער פתיחה', gap_h=round((float(t) - ref_t) / 3600., 1))
         if eq is not None: f['eq_before'] = round(float(eq) - float(usd), 4)        # 9.9.3: the value just before it, for the time-weighted return
         if any(abs(x['t'] - f['t']) < 600 and abs(x['usd'] - f['usd']) < .02 for x in self.st['flows']): return None
         self.st['flows'].append(f); self.st['flows'].sort(key=lambda x: x['t'])
         if usd > 0 and self.safe('core_retry', True) and (self.st.get('core') or {}).get('target') is not None:
             self.st['core']['pending'] = True        # 9.9.9: a deposit is invested by the core at once (9.9.8: only at the next daily decision)
+        if f.get('gap_h') is not None:
+            self._event('flow', f"פער פתיחה של {f['usd']:+.2f}$ אחרי {f['gap_h']:.0f} שעות בלי קריאת יתרה ({how}). זו לא בהכרח הפקדה או משיכה: אולי העברה, ואולי עסקאות של בוט אחר על החשבון. "
+                        'הרווח מחושב בלעדיו. אם אתה רוצה למדוד מעכשיו בלבד: "נקודת התחלה חדשה לביצועים" בדף בקרה.', push=True); return f
         self._event('flow', f"{f['kind']} של {abs(f['usd']):.2f}$ נרשמה ({how}). הרווח מחושב בלעדיה, וההון של התאום מתעדכן.", push=True); return f
 
     def net_flows(self): return round(sum(f['usd'] for f in self.st.get('flows') or []), 2)
@@ -1412,7 +1445,12 @@ class LiveBot:
         res = dict(t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())), steps=out, stop_limit=next((x['ok'] for x in out if x['step'].startswith('Stop')), None),
                    post_only=('accepted_unproven' if next((x['ok'] for x in out if x['step'].startswith('Post')), None) else next((x['ok'] for x in out if x['step'].startswith('Post')), None)))
         res['ok'] = all(x['ok'] is not False for x in out) if out else False
-        with self.lock: self.st['order_types'] = res; self._event('test', 'בדיקת סוגי פקודות: Stop Limit ' + {True: 'נתמך', False: 'לא נתמך', None: 'לא נבדק'}[res['stop_limit']] + ', post-only ' + {'accepted_unproven': 'התקבל (לא הוכח)', False: 'לא נתמך', None: 'לא נבדק'}[res['post_only']]); self.save()
+        ev_ = (self.st.get('exec_verify') or {}).get('post_only')
+        if ev_ in ('ignored', 'proven') and self.safe('post_only_keep_verdict', True):
+            # V0.08: a deliberate crossing order already decided it (13.12: 'ignored' at 06:28, then two clicks on this weaker test at 06:28
+            # and 06:29 set it back to 'accepted_unproven', so post-only was trusted again). An order that was only accepted proves nothing more.
+            res['post_only'] = 'proven' if ev_ == 'proven' else False; res['post_only_from'] = 'exec_verify'
+        with self.lock: self.st['order_types'] = res; self._event('test', 'בדיקת סוגי פקודות: Stop Limit ' + {True: 'נתמך', False: 'לא נתמך', None: 'לא נבדק'}[res['stop_limit']] + ', post-only ' + {'accepted_unproven': 'התקבל (לא הוכח)', False: 'לא נתמך' if not res.get('post_only_from') else 'לא נאכף (לפי אימות הביצוע)', 'proven': 'מוכח (לפי אימות הביצוע)', None: 'לא נבדק'}[res['post_only']]); self.save()
         return res
 
     def verify_execution(self):
@@ -1445,7 +1483,7 @@ class LiveBot:
                 try: api.cancel(cid)
                 except Exception: pass
             raw = {kk: o2.get(kk) for kk in o2 if 'fee' in str(kk).lower() or 'commission' in str(kk).lower()}
-            return dict(step=name, status='filled' if filled else 'resting', filled=filled, quote=quote, fee=fee, fee_ccy=o2.get('feeCurrency'),
+            return dict(step=name, side=side, status='filled' if filled else 'resting', filled=filled, quote=quote, fee=fee, fee_ccy=o2.get('feeCurrency'),
                         rate=round(fee / quote, 6) if quote and str(o2.get('feeCurrency') or 'USD').upper() in ('USD', 'USDT', 'USDC') else None, fee_raw=raw or None)
         po = send('post-only שחוצה את המחיר', 'BUY', L_.px_buy(q['ask']), 'GTC', {'postOnly': True}); out.append(po)
         prior = (self.st.get('order_types') or {}).get('post_only')
@@ -1461,8 +1499,20 @@ class LiveBot:
             b_ = send('קנייה מיידית (taker)', 'BUY', L_.px_buy(q['ask'] * 1.003), 'IOC'); out.append(b_)
             if b_['status'] == 'filled': out.append(back(b_))
         rates = [x['rate'] for x in out if x.get('status') == 'filled' and x.get('rate') is not None]
+        bchk = None
+        try:
+            # V0.08: the fills checked against the balance (as fee_measured does for the bot's own fills): a reported 0 counts as a measured 0 only
+            # when the dollars and the bitcoin moved by exactly the filled amounts (a fee the exchange did not report would show as a shortfall)
+            time.sleep(1.); bal2 = rv.balances(); fl_ = [x for x in out if x.get('status') == 'filled']
+            if fl_:
+                eu = sum((x['quote'] if x.get('side') == 'SELL' else -x['quote']) - (x['fee'] if str(x.get('fee_ccy') or 'USD').upper() != 'BTC' else 0.) for x in fl_)
+                eb = sum((-x['filled'] if x.get('side') == 'SELL' else x['filled']) - (x['fee'] if str(x.get('fee_ccy') or '').upper() == 'BTC' else 0.) for x in fl_)
+                ru = (bal2['USD']['total'] - bal['USD']['total']) - eu; rb = (bal2['BTC']['total'] - bal['BTC']['total']) - eb; mid_ = float(q.get('mid') or q['ask'])
+                val = ru + rb * mid_; traded = sum(x['quote'] for x in fl_)
+                bchk = dict(ok=abs(val) <= max(.005, .0005 * traded), residual_usd=round(val, 6), traded_usd=round(traded, 4), n=len(fl_))
+        except Exception as e: bchk = dict(ok=False, error=f'{type(e).__name__}')
         res = dict(t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())), post_only=post_only, taker_rate=round(sum(rates) / len(rates), 6) if rates else None,
-                   fee_endpoint=fee_now, steps=out, ok=bool(out))
+                   fee_endpoint=fee_now, steps=out, ok=bool(out), balance_check=bchk)
         with self.lock:
             ot = dict(self.st.get('order_types') or {})
             if post_only == 'proven': ot['post_only'] = 'proven'
@@ -1858,6 +1908,16 @@ class LiveBot:
                     p_ = (float(o['quote']) - float(q0)) / delta
                     if p_ > 0 and (not px or abs(p_ / px - 1) < .2): px = p_       # a piece far from the average is a data error: the average stays
             if o.get('quote'): rec['quote_seen'] = float(o['quote'])
+            if self._old_fill_unsupported(rec, delta, old_):
+                # V0.08: a fill of an order from before this start, long ago, that the balance does not hold (13.12: two harvest buys of 3.12,
+                # left open by an install that stopped on 29.11, filled while another bot ran and was sold by it; V0.07 made lots of them and
+                # booked a loss that never happened in this bot). Nothing goes into the books; the event says why.
+                rec['old_fill'] = dict(qty=round(delta, 8), px=round(float(px or 0), 2), seen=self.clock())
+                sent_ = time.strftime('%Y-%m-%d', time.gmtime(float(rec.get('created') or rec.get('placed') or self.clock())))
+                self._event('fix', f"מילוי ישן של פקודה מלפני ההפעלה ({'קנייה' if rec['side'] == 'buy' else 'מכירה'} {delta:.8f} BTC ב-{float(px or 0):,.1f}$, נשלחה ב-{sent_}) "
+                            'לא נרשם בספרים: היתרה בבורסה לא מכילה אותו, כנראה עותק אחר של הבוט כבר טיפל בו.', push=True)
+                if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)     # no lot (nothing filled in its books)
+                return
             self._apply_fill(rec, delta, px, fee_d); self._need_bal = True
             self._life(rec, 'fill', qty=round(delta, 8), px=round(float(px), 2), fee_usd=round(fee_d, 6), fee_raw=o.get('fee_raw'), maker=rec.get('rest'), cum=round(new, 8))
             if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)
@@ -2375,6 +2435,18 @@ class LiveBot:
             rec.update(hv_lot=lot['id'], note='פקודת המכירה של המנה מלפני ההפעלה'); lot['sell_cid'] = cid; R.update(L.dump())
             self.st['orders'][cid] = rec; self._hv_ev('relink', f'קציר טווח: פקודת המכירה של מנה {lot["id"]} ({lot["q"]:.8f} BTC ב-{float(o.get("price") or 0):,.1f}) נמצאה בבורסה וחוברה חזרה למנה')
             return True
+        hold_s = float(self.safe('stale_hold_s', 900) or 0)
+        if hold_s > 0 and self.clock() - max(self._boot, self._twin_after) < hold_s:
+            # V0.08: in the first minutes after a start (or after real money is turned on) an unknown order with the bot's prefix is left alone: it
+            # may be a leftover of this bot, or the resting order of another install that ran until a minute ago (13.12: V0.07 cancelled 9.9.22's
+            # harvest sell). Nothing is booked for it; the twin check of the other installs has these minutes to speak first.
+            hs = self.st.setdefault('stale_hold', {})
+            if cid not in hs:
+                hs[cid] = self.clock()
+                self._event('external', f"פקודה של הבוט שלא בספרים ({'קנייה' if rec['side'] == 'buy' else 'מכירה'} {float(rec['qty'] or 0):.8f}) נמצאה בבורסה. "
+                            f"היא לא מבוטלת ב-{int(hold_s // 60)} הדקות הראשונות: אם רץ עכשיו עותק אחר של הבוט, היא שלו. אחר כך היא תבוטל כפקודה ישנה.")
+            return True
+        (self.st.get('stale_hold') or {}).pop(cid, None)
         self.st['orders'][cid] = rec; self._cancel(rec)
         self._event('cancel', f"פקודה של הבוט מלפני ההפעלה ({'קנייה' if rec['side'] == 'buy' else 'מכירה'} {float(rec['qty'] or 0):.8f}) בוטלה; המסלול שלה יציב אותה מחדש אם צריך")
         return True
@@ -3004,6 +3076,54 @@ class LiveBot:
         m_ = re.match(r'^bl[a-z]{2}(\d{13})\d{2,}$', str(cid or ''))
         return int(m_.group(1)) / 1000. if m_ else None
 
+    def _books_btc(self):
+        """V0.08: the BTC every sleeve's books hold (as the reconciliation counts it)."""
+        return (float(self.st['core'].get('btc') or 0.) + self.st['bid'].get('lot', 0.) + self.st['swing'].get('lot', 0.) + self.st['manual'].get('lot', 0.) +
+                self.st['lab'].get('lot', 0.) + self.hv_btc() + self.hv_pending_btc())
+
+    def _old_fill_unsupported(self, rec, delta, old_):
+        """V0.08 (safety.old_fill_guard): the first fill seen of an order sent by an earlier run more than old_fill_h hours ago, when a fresh
+        balance does not show it (a buy whose BTC is not there, a sell whose BTC is still there). Fills of this run are never questioned."""
+        if not self.safe('old_fill_guard', True) or old_ > 1e-12 or not self.venue: return False
+        placed = float(rec.get('placed') or 0.); created = float(rec.get('created') or placed or 0.)
+        if not placed or placed >= self._boot - 60: return False
+        if self.clock() - min(placed, created or placed) < float(self.safe('old_fill_h', 24) or 24) * 3600: return False
+        try:
+            b = self.last_bal
+            if not b or self.clock() - float(self._bal_t or 0) > 120: b = self.venue.balances(); self.last_bal = b; self._bal_t = self.clock()
+            ex = float(b['BTC']['total'])
+        except Exception: return False
+        books = self._books_btc(); tol = max(1e-8, .02 * delta)
+        return (ex + tol < books + delta) if rec.get('side') == 'buy' else (ex - tol > books - delta)
+
+    def perf_restart(self, confirm=None, why='ביקשת', auto=False):
+        """V0.08: a new starting point for the profit, the time-weighted return and the peak: the start value is the value now, and the
+        deposits and withdrawals so far are kept aside (perf_segments). Nothing is sent to the exchange and no book changes."""
+        with self.lock:
+            if not auto and not _consent('perf_restart', confirm): return dict(ok=False, error=_consent_err('perf_restart'))
+            q = self.last_quote or {}; b = self.last_bal
+            if not b or not q.get('mid'): return dict(ok=False, error='אין עדיין יתרה ומחיר מהבורסה')
+            eq = self.equity(q, b); seg = self.st.setdefault('perf_segments', [])
+            seg.append(dict(frm=self.st.get('perf_from') or self.st.get('started_at'), to=self.clock(), start_equity=self.st.get('start_equity'), flows=list(self.st.get('flows') or []), equity_end=round(eq, 4), why=why))
+            del seg[:-10]
+            self.st['start_equity'] = round(eq, 6); self.st['start_price'] = q['mid']; self.st['perf_from'] = self.clock(); self.st['flows'] = []
+            self.st['flow_ref'] = dict(usd=b['USD']['total'], btc=b['BTC']['total'], t=self.clock())
+            g = self.st.get('governance')
+            if isinstance(g, dict): g.update(peak=eq, reference_equity=eq, day_start=eq, current_adjusted=eq, drawdown_pct=0.)
+            moved_ = []
+            if self.safe('perf_restart_archive', True):
+                # V0.08: the value log and the twin record start again too (13.12: they held rows merged from three or four installs and two
+                # accounts); the old files stay next to them under _before_<time>
+                stamp_ = time.strftime('%Y%m%d_%H%M%S', time.gmtime(self.clock()))
+                for n_ in ('equity.csv', 'history_twin.csv'):
+                    p_ = os.path.join(self.dir, n_)
+                    if os.path.exists(p_):
+                        try: os.replace(p_, os.path.join(self.dir, n_[:-4] + f'_before_{stamp_}.csv')); moved_.append(n_)
+                        except Exception: pass
+            seg[-1]['archived'] = moved_
+            self._event('mode', f'נקודת התחלה חדשה לביצועים ({why}): השווי {eq:.2f}$ הוא נקודת הפתיחה. הקודם נשמר בצד; שום פקודה לא נשלחה.', push=True); self.save()
+            return dict(ok=True, start_equity=round(eq, 2))
+
     def _twin_lifted(self):
         """9.9.5: a twin halt is removed (the phrase, \"המשך מסחר\" without resume_needs_kind, or a mode change). From now on an order of the
         other copy is a leftover of a closed copy: every one already seen (st['twin_ext'], not only the last 50 the page shows) leaves ext_seen,
@@ -3531,7 +3651,8 @@ class LiveBot:
             for z in ('bought_usd', 'sold_usd', 'fees', 'cost', 'realized', 'unrealized'): o[z] = None if o[z] is None else round(o[z], 2)
         se = self.st.get('start_equity'); eq = self.equity(q, self.last_bal) if q else None; sp = self.st.get('start_price'); hist = []
         try:
-            with open(f'{self.dir}/equity.csv', encoding='utf-8') as f: hist = [(int(r['t']), float(r['equity']), float(r['price'])) for r in csv.DictReader(f) if int(r['t']) >= t0 - 1]
+            t1_ = max(float(t0 or 0), float(self.st.get('perf_from') or 0))      # V0.08: the drawdown since the last new starting point
+            with open(f'{self.dir}/equity.csv', encoding='utf-8') as f: hist = [(int(r['t']), float(r['equity']), float(r['price'])) for r in csv.DictReader(f) if int(r['t']) >= t1_ - 1]
         except Exception: pass
         dd = None
         if hist:

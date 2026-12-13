@@ -107,7 +107,8 @@ check('4b. the table exists in loop.py and names only real families', isinstance
 b0 = tempfile.mkdtemp(); TMP.append(b0); os.makedirs(os.path.join(b0, 'baseline', '2026-12-11', 'state'))
 check('5a. the package\'s baseline folder is a source; earlier folders only when asked (the tests never read a neighbour)', LN.sources(b0, folders=False) == [('baseline', os.path.join(b0, 'baseline', '2026-12-11'))])
 eng = open(os.path.join(here, '..', 'app', 'engine.py'), encoding='utf-8').read()
+# V0.08: the call adds foreign=... (continuity.lineage_foreign), so its start is what is checked
 check('5b. the engine merges at start, after the continuation and before anything reads state, with the families\' table',
-      eng.index("LINEAGE=LIN.merge_all(HOME,print,since=LP.FAM_SINCE,srcs=LIN.sources(HOME,folders=UPG.continue_on(HOME)))") < eng.index('SUP=HLT.Supervisor(') and "('/api/lineage',lineage_view)" in eng and "self.path.startswith('/api/lineage/import')" in eng)
+      eng.index("LINEAGE=LIN.merge_all(HOME,print,since=LP.FAM_SINCE,srcs=LIN.sources(HOME,folders=UPG.continue_on(HOME)") < eng.index('SUP=HLT.Supervisor(') and "('/api/lineage',lineage_view)" in eng and "self.path.startswith('/api/lineage/import')" in eng)
 for t in TMP: shutil.rmtree(t, ignore_errors=True)
 print(f'FAILED {len(fails)}: {fails}' if fails else 'FAILED: 0'); sys.exit(1 if fails else 0)
