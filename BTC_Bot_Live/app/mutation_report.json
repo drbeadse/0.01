@@ -1,6 +1,6 @@
 {
- "n": 108,
- "caught": 108,
+ "n": 111,
+ "caught": 111,
  "missed": [],
  "rows": [
   {
@@ -956,6 +956,36 @@
    ]
   },
   {
+   "file": "livebot.py",
+   "he": "רמת קציר מעל המחיר בגודל לפי הרמה (מתחת למינימום)",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "I1. the level (59,275$, from the 62,068$ anchor of 26.11) is above the price: the har",
+    "I5. when the test holds again the buys come back by themselves המנה (14.96$) מתחת למי"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "קציר קונה כשהמבחן שלו נכשל",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "I4. the harvest's own pre-registered test fails at today's price: no new real buy, an",
+    "I2. with no lot and the level above the price the page says \"now, at the market\", not"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "הכסף של קציר תקוע לא חוזר לליבה",
+   "test": "test_v008_safety.py",
+   "caught": true,
+   "by": [
+    "I7. the test fails for 24 hours: the free cash (30$) goes back to the core, the budge",
+    "I8. paused for an hour: the same (13.12: the paused harvest still held 46$) 30.0"
+   ]
+  },
+  {
    "file": "lineage.py",
    "he": "מילוי פער בלי לשמור על התשואה ביום התפר",
    "test": "test_v008_safety.py",
@@ -967,5 +997,5 @@
  ],
  "made": "2026-12-13",
  "secs": 1312,
- "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב; V0.07: ארבע שבירות של כלי המפקח נוספו והורצו; V0.08: 10 שבירות של ההפעלה הבטוחה נוספו והורצו"
+ "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב; V0.07: ארבע שבירות של כלי המפקח נוספו והורצו; V0.08: 10 שבירות של ההפעלה הבטוחה נוספו והורצו; V0.08: 13 שבירות של ההפעלה הבטוחה נוספו והורצו"
 }
