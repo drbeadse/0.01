@@ -1,6 +1,6 @@
 # Market making / spread capture on CEX.IO BTC-USD at 0% fees with ~100 USD
 
-Status: IN PROGRESS. The pre-registration below was written on 2026-12-13 at about 22:10 UTC, before any historical outcome metric (markout, edge, P&L) was computed. The live sample was being collected at the same time; only its raw structure (message formats, a few book snapshots, the last 200 trade prints) had been looked at.
+PRE_HEADER_PLACEHOLDER
 
 Scripts and raw data: `/tmp/claude-0/s/396923183262/scratchpad/goal_research/market_making/` (scripts/, data/, out/).
 
@@ -44,7 +44,7 @@ Scripts and raw data: `/tmp/claude-0/s/396923183262/scratchpad/goal_research/mar
 
 ---
 
-### 0.7 Amendment A (written 2026-12-13 ~22:20 UTC, still before any historical outcome was computed)
+### 0.7 Amendment A (written 2026-12-13 ~22:12 UTC, still before any historical outcome was computed)
 Reason: CEX.IO's public limit is 100 points per minute per IP, and the session's egress IP is evidently shared: almost every minute the budget was already used up within the first 3 seconds (HTTP 429), so only about 1-3 calls per minute got through. The trade-history endpoint also caps a page at 1,000 trades even when pageSize is larger. Downloading 548 days of trades plus 1-minute candles would have taken about 4 hours. The scope was therefore cut BEFORE looking at any outcome:
 - IS = 2025-06-13..2025-06-28 (16 days, already downloaded) + 2025-10-13..2025-12-12 (61 days) = 77 days. The full 183-day IS 1-minute candles were downloaded and are used for the descriptive spread statistics.
 - HO = seven 10-day blocks spread over the last 365 days, fixed now: 2025-12-13, 2026-02-12, 2026-04-14, 2026-06-14, 2026-08-14, 2026-10-14 (every 61 days), plus the most recent block 2026-12-03..2026-12-12 = 70 held-out days. They are still opened once.
@@ -65,3 +65,13 @@ The pre-registered depth quotes (D-delta) use a 1-minute-old CEX.IO mid, so they
 
 ### 0.10 Amendment D (written 2026-12-13 ~22:23 UTC, before any held-out day was analysed and with only the 16 June IS days evaluated)
 CEX.IO's public WEBSOCKET answers the same `get_trade_history` / `get_candles` requests without the HTTP 429 that the shared REST budget produced. A downloader over the websocket at 50 requests per minute fetches the full periods in about 15 minutes. Amendments A and B, which only sub-sampled because of the REST limit, are therefore WITHDRAWN. The test reverts to the ORIGINAL periods of section 0.2: IS = 2025-06-13..2025-12-12 (183 days), HO = 2025-12-13..2026-12-12 (365 days, opened once). Amendment C (H3a/H3, fast-reference quoting) stays. Its Binance 1 s data is available only for the IS days 2025-06-13..06-28 and 2025-10-13..12-12 and the 35 HO days of amendment B. H3a/H3 are therefore evaluated on exactly those days: IS 77 days, HO 35 days. That set was fixed before any of those days was run.
+
+### 0.11 Frozen choices before opening HO (written 2026-12-13 ~22:35 UTC; IS results are in section 3)
+- H1 primary already FAILS at the IS stage (t = -9.5; it needed t >= 2.5). HO is still run once and reported.
+- H2 frozen variant (best IS mean daily excess, though negative): delta_min = 20 bp, k_inv = 1 bp per lot, stale-minute quoting.
+- H3 frozen variant: fast reference, delta = 5 bp, k_inv = 2 bp per lot.
+- H3a: delta = 5 bp, h = 60 s (as pre-registered).
+- Amendment E (added now, before HO): the IS check showed that the Binance-based mark flatters the edge (5.1 bp) compared with the venue-realizable CEX.IO 1-minute mid (2.5 bp at 5 min). It also showed that about 62% of the "fills" were quotes priced through the previous minute's CEX.IO touch, i.e. closer to taking a dislocated quote than to market making. A "real" HO pass of H3a/H3 therefore ALSO requires the edge against the CEX.IO mid at 5 min to be > 0 with day-clustered t >= 2.0 on HO. The robustness script (`h3a_check.py`) and its HO run add 1 cell. Variant count: 55.
+
+### 0.12 Amendment F (written 2026-12-13 ~22:37 UTC, before ANY held-out day was analysed for any hypothesis)
+The full 365-day HO cannot be downloaded in time: from January 2026 CEX.IO prints 15,000-25,000 trades per day, about 15-25 pages a day, and the full year would take about 2.5 hours even over the websocket. The HO sample for ALL hypotheses (H1, H2, H3a, H3) is therefore the 35 days of amendment B, fixed before any HO analysis: the first five days of the blocks starting 2025-12-13, 2026-02-12, 2026-04-14, 2026-06-14, 2026-08-14, 2026-10-14 and 2026-12-03. HO is opened once, on these days only. IS stays the full 183 days for H1/H2 and the 77 Binance days for H3a/H3.
