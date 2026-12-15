@@ -75,3 +75,44 @@ CEX.IO's public WEBSOCKET answers the same `get_trade_history` / `get_candles` r
 
 ### 0.12 Amendment F (written 2026-12-13 ~22:37 UTC, before ANY held-out day was analysed for any hypothesis)
 The full 365-day HO cannot be downloaded in time: from January 2026 CEX.IO prints 15,000-25,000 trades per day, about 15-25 pages a day, and the full year would take about 2.5 hours even over the websocket. The HO sample for ALL hypotheses (H1, H2, H3a, H3) is therefore the 35 days of amendment B, fixed before any HO analysis: the first five days of the blocks starting 2025-12-13, 2026-02-12, 2026-04-14, 2026-06-14, 2026-08-14, 2026-10-14 and 2026-12-03. HO is opened once, on these days only. IS stays the full 183 days for H1/H2 and the 77 Binance days for H3a/H3.
+
+
+---
+
+## R2-0. RUN 2 PRE-REGISTRATION (written 2026-12-15, about 22:06 UTC, before any Run-2 outcome was computed)
+
+Context. Run 1 (2026-12-13) ran the pre-registered tests of section 0 and opened 35 held-out (HO) days. Its write-up was never assembled into this file; it is assembled below, unchanged except for formatting. Run 2 adds three things and changes nothing in Run 1's frozen rules.
+
+Data-integrity check done BEFORE this pre-registration (not an outcome test): the meaning of CEX.IO's trade `side`. On 2025-08-01..10 and 2025-11-01..10, SELL prints sat a median 1.07 / 3.36 bp BELOW the minute-open mid and BUY prints 0.22 / 1.84 bp ABOVE it; 99.6-99.8% of SELL prints were at or below the minute's best-bid high. `side` is the TAKER side, as Run 1 assumed (script `run2/scripts/sidecheck.py`).
+
+### R2-L. Live sample 2 (descriptive; no pass/fail)
+- Collected 2026-12-15 from about 22:03:30 UTC for 65 minutes (a Tuesday, 17:03 New York time). CEX.IO public websocket (book snapshot + increments, every trade), CEX.IO REST book every 5 s (cross-check), Bitstamp REST ticker every 1 s, Bitstamp REST book every 3 s and trades every 20 s (Bitstamp's websocket host is blocked by the session proxy).
+- Measures: quoted spread distribution (ticks, bp), top-of-book size, depth within 1/5/10/20 bp, wide-spread episodes, trade arrival rate and sizes, taker side split, share of prints at the best price, fill probability of a static quote placed every 5 s at the best bid/ask (back of the visible queue) and one tick inside (front of a new level; not possible when the spread is 1 tick) at 10/60/300 s, and maker markouts at 1/10/60/300 s against the CEX.IO mid and the Bitstamp mid, for actual prints and for hypothetical fills.
+- Quoting simulation on the sample (100 USD account, 50% BTC start, lot 0.00026 BTC, q >= 0 and cash >= 0):
+  - reference: (a) CEX.IO mid; (b) Bitstamp mid x trailing 10-minute median CEX/Bitstamp basis (the fastest external reference reachable here);
+  - half-spread: join the touch, 2, 5, 10, 20 bp, never crossing the visible opposite touch (post-only emulated);
+  - inventory skew k_inv in {0, 2} bp per lot (A-S style reservation price);
+  - re-quote every 2 s; a new quote is live 1 s after the decision (latency);
+  - fills, conservative queue: a print fills us only after the visible size that was ahead of us at our price has traded (cancels never move us forward); a print through our price fills us; when the opposite touch moves to or through our resting price we are filled at our price (pick-off);
+  - fees 0%, 0.10%, 0.25% per side. Output: P&L vs the static 50% hold, per hour and scaled per day, fills, inventory range, drawdown, 60 s markout per fill.
+  - 2 x 5 x 2 = 20 variants. Descriptive only: one hour cannot test anything; no variant is "selected".
+
+### R2-H. HO-2: an extension of the held-out confirmation on days never opened
+- Today's held-out window is the last 365 days, 2025-12-15..2026-12-14. Run 1 opened 35 of them (five-day blocks). HO-2 = every 8th day from 2025-12-19 to 2026-12-11 that is not one of Run 1's 35 days, plus the two complete days after Run 1 (2026-12-13, 2026-12-14): 43 days, listed in `run2/ho2_days.txt` (weekdays balanced: 6-7 of each). Opened once.
+- Only Run 1's frozen rules are run. No new selection on HO-2.
+  - T1 = H1 primary (penny-in-front touch quote, edge at 5 min vs CEX.IO 1-minute mid, daily P&L of a 0.00026 BTC lot). Pass: mean > 0 with day-clustered t >= 2.3.
+  - T2 = H3 frozen (fast reference Binance(t-2 s) x 6 h basis, delta 5 bp, k_inv 2 bp/lot, 100 USD account). Pass needs BOTH (i) mean daily excess over the 50% hold > 0 with t >= 2.3, AND (ii) the amendment-E realizable check: edge of the same 5 bp fills against the CEX.IO mid at 5 min > 0 with t >= 2.3.
+  - t >= 2.3 is Bonferroni for 2 confirmations at one-sided 2.5% (2.24, rounded up).
+  - Also reported, not tested: the share of T2 fills whose price crossed the previous-minute CEX.IO touch, per-day prints, spreads, fee stress at 0.10% and 0.25%, and the pooled 35 + 43 = 78 HO days.
+- If T2 fails, the fast-reference lead is closed for good at this venue and account size.
+
+### R2-C. Variant count
+Run 1: 55 counted (about 60 with sensitivity runs). Run 2 adds 20 live simulation variants + 2 HO-2 confirmations = 77 counted.
+
+### R2-A. Amendment (written 2026-12-15, about 22:20 UTC, after T1/T2 on HO-2 and before any data of the days below was downloaded)
+Observation that motivates it (from days already opened): the touch edge turned POSITIVE on the most recent opened days. It was +4.02 bp in Run 1's 2026-12-03 block and +2.5 bp (notional-weighted) on HO-2's last four days (2026-11-20, 11-28, 12-13, 12-14). Meanwhile flow fell to about 330 prints and 3.4 BTC a day. Hypothesis: the round-lot latency arbitrageurs have left and the remaining flow is retail, as in June 2025.
+- R2-H3 test days: the 21 days from 2026-11-15 to 2026-12-12 that neither Run 1 nor HO-2 opened (2026-11-15..19, 11-21..27, 11-29..12-02, 12-08..12-12). Opened once.
+- Primary: P1 touch, edge at 5 min against the CEX.IO mid, daily P&L of a 0.00026 BTC lot > 0 with day-clustered t >= 2.4 (Bonferroni for 3 Run-2 tests).
+- Mechanism check (reported, not tested): Binance BTCUSDT move in the maker's direction from 30 s to 1 s before each CEX.IO taker event (Run 1: -3.35 bp IS, -1.94 bp HO); share of round-lot events; prints and BTC per day.
+- Whatever the result, P1 is the optimistic front-of-queue model. The live simulation with a conservative queue decides whether a positive touch edge is reachable by a newcomer behind the pegged liquidity provider.
+- Variant count: 77 + 1 = 78.
