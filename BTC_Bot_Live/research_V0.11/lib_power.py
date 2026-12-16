@@ -11,7 +11,9 @@ World construction (fixed here, before any outcome; written beside every arm in 
     are in units of the reference's mean loss. sigma_rel is calibrated from the published V0.06 test 6 add-on results (research_V0.06/
     out/t6_har.json: per-day SD of the QLIKE differential ~0.077 absolute for 6 HAR add-ons) over the reference QLIKE level 0.25 implied
     by 2.5 (log-vol residual SD s ~0.33-0.38, QLIKE ~2s^2): sigma_rel = 0.31 for an add-on to the HAR, 0.62 (twice) for a distinct
-    forecaster or combination, and per-metric multiples written per arm (tail tick loss, interval score, CRPS, Brier);
+    forecaster or combination; for the other loss metrics (tick loss, interval score, CRPS) sigma_rel is carried over by the ratio of
+    that metric's relative differential noise to QLIKE's on the same benchmark-only pair (har5_cal vs har5_cal_bc on daily returns with
+    Gaussian quantiles, bands and CRPS from each sigma-hat), computed by b_L.py and written beside every arm;
   * probability arms: a logistic world p_t = expit(a + b x_t), x AR(1) 0.9, y ~ Bernoulli(p_t); b set so that the arm's skill equals delta*;
   * crash arms: non-overlapping H-day blocks, events Bernoulli with the registry's base rate, each flag active on 10% of blocks (top
     decile), log-odds +beta on active blocks (rule a: beta = 0.4); the arm's model is the true model, Layer 0 the base rate;
@@ -23,6 +25,8 @@ World construction (fixed here, before any outcome; written beside every arm in 
   * family gates: StepM / SPA by the critical value of the max of m equicorrelated (rho 0.5) normal statistics (the arm is the strongest
     member, so its step-down adjusted p is the first step's); Holm by p * m; DSR through trials.Trials.dsr with N of 2.9 and var_sr = 1/n
     (the floor; the measured cross-arm variance exists only after the runs); PBO by CSCV (16 blocks) with the other members null.
+Arms whose simulated world and pass rule are identical (for example the isotonic and Platt arms of one source) share their random
+numbers (seed = a hash of the spec), so their labels cannot differ by Monte Carlo noise alone.
 Every 'better' condition is planted at delta*, non-inferiority margins at no change, coverage, calibration and independence at their
 correct value. MaxDD bars (descriptive) and other sized descriptive bars are evaluated on the point estimate in the planted world and are
 not planted separately: this can only lower the power (more arms descriptive-shadow), the conservative direction."""

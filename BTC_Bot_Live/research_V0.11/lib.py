@@ -132,8 +132,9 @@ class Register:
         return key
 
     def update(self, key, status, sr=None, n=None, note=None):
+        """a status line (ran, passed, failed) under the trial's own key, so trials.count() counts the trial once"""
         r0 = next(r for r in self.T.rows() if r.get('key', '').split('|rerun')[0] == key and r.get('status') == 'registered')
-        return self.T.add(r0['kind'], r0['family'], r0['name'], 'research', status=status, sr=sr, n=n, note=note, key=f'{key}|{status}|{len(self.T.rows())}')
+        return self.T.add(r0['kind'], r0['family'], r0['name'], 'research', status=status, sr=sr, n=n, note=note, key=key)
 
     def vault_open(self, batch):
         return self.T.add('vault_open', 'vault_2025', f'vault opened: research_V0.11 {batch}', 'research', status='ran', key=f'vault_open|research_V0.11|{batch}')
