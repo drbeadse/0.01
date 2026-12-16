@@ -1453,7 +1453,8 @@ class LiveBot:
         dollars now less the reference, the booked fills and late fees) to st['usd_drift'], the running exchange_usd - (start + flows + fill
         cash - fees). A residual the fee check explained ('ok', or 'hidden': booked as a fee) adds nothing. A window whose bitcoin does not
         match its booked fills (a fill seen in the balance before the order poll books it) is carried to the next windows until it does (the
-        fill's booking brings it back), at most 3 windows. A warning only (_guards): nothing is blocked."""
+        fill's booking brings it back): at most 3 windows, or while an order's outcome is still unknown (sent with no answer, or lost for less
+        than 2 hours), then its dollars count. A warning only (_guards): nothing is blocked."""
         if flowed: self.st.pop('usd_carry', None); return          # the deposit or withdrawal took the window's residual
         try: lot = float(self.venue.limits().lot)
         except Exception: lot = 1e-8
@@ -1461,8 +1462,15 @@ class LiveBot:
         if kind == 'hidden': ru -= float(((self.st.get('fee_check') or {}).get('last') or {}).get('residual') or 0.)      # booked as a late fee
         elif kind == 'ok' and abs(rb) <= tb: ru = 0.                                                                    # within the fee check's tolerance
         c = self.st.get('usd_carry') or {}; cu = float(c.get('u') or 0.) + ru; cb = float(c.get('b') or 0.) + rb; n = int(c.get('n') or 0) + 1
-        if abs(cb) > tb and n <= 3: self.st['usd_carry'] = dict(u=round(cu, 6), b=round(cb, 10), n=n); return
+        if abs(cb) > tb and (n <= 3 or (n <= 240 and self._unresolved())): self.st['usd_carry'] = dict(u=round(cu, 6), b=round(cb, 10), n=n); return
         self.st.pop('usd_carry', None); self.st['usd_drift'] = round(float(self.st.get('usd_drift') or 0.) + cu, 6)
+
+    def _unresolved(self):
+        """V0.11 (S0-09): an order of the bot whose outcome is not known yet (sent with no answer, or lost less than 2 hours ago): its fill may
+        still be booked, so a window whose bitcoin does not match waits for it"""
+        now = self.clock()
+        return any((not r.get('final') and r.get('status') in ('sent', 'unknown')) or ((r.get('lost') or r.get('status') == 'lost') and now - float(r.get('lost_t') or r.get('placed') or 0.) < 7200)
+                   for r in self.st['orders'].values() if not r.get('external'))
 
     def fee_backfill(self):
         """V0.02: once, for fills from before the check: each live fill of the journal with a reading of equity.csv before it and after it
@@ -3877,7 +3885,7 @@ class LiveBot:
             if abs(ud_) > max(.25, .002 * float(self.equity(q, b) or 0.)) and self.st.get('_usd_drift_day') != d:
                 self.st['_usd_drift_day'] = d
                 self._event('warn', f'הדולרים בבורסה שונים מהספרים של הבוט ב-{ud_:+.2f}$: עמלה שלא נרשמה, העברה קטנה, או עסקה מחוץ לבוט. המסחר ממשיך. '
-                            'אם זו הפקדה או משיכה: רשום אותה בדף, או "יישר ספרים ליתרה".', push=True, code='usd_drift', ctx=dict(sleeve='*', side='*'))
+                            'אם זו הפקדה או משיכה: רשום אותה בדף, ו"יישר ספרים ליתרה" מאפס את הפער.', push=True, code='usd_drift', ctx=dict(sleeve='*', side='*'))
         if self.safe('hv_cash_cap', True): self._hv_cash_check(b, pending)
         eq = self.equity(q, b); se = self.st.get('start_equity'); st0 = self.st.get('started_at')
         r = self.perf_ratio(eq) if (eq and se) else None              # 9.9.3 (N6): deposits and withdrawals are not gains or losses

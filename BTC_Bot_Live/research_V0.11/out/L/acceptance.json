@@ -97,7 +97,7 @@
   },
   "detectors_ok": true,
   "ok": true,
-  "seconds": 6.8
+  "seconds": 8.0
  },
  "A6": {
   "refused_without_key": true,
@@ -218,35 +218,40 @@
  "A4": {
   "fwer": {
    "stepm": 0.03,
-   "spa": 0.0,
+   "spa": 0.03,
    "mcs05": 0.06,
    "mcs10": 0.1
   },
   "sims": 100,
   "B": 1000,
   "dm": {
-   "size_h1": 0.0475,
-   "size_h7": 0.0825
+   "size_h1": 0.052,
+   "size_h7": 0.058
   },
   "fixedb_bartlett_b01": {
    "0.9": {
-    "sim": 1.4093,
-    "kv": 1.4168
+    "lib": 1.4168,
+    "table_2dp": 1.42,
+    "monte_carlo": 1.4093
    },
    "0.95": {
-    "sim": 1.8431,
-    "kv": 1.8663
+    "lib": 1.8663,
+    "table_2dp": 1.87,
+    "monte_carlo": 1.8431
    },
    "0.975": {
-    "sim": 2.2379,
-    "kv": 2.2606
+    "lib": 2.2606,
+    "table_2dp": 2.26,
+    "monte_carlo": 2.2379
    },
    "0.99": {
-    "sim": 2.7258,
-    "kv": 2.7379
+    "lib": 2.7379,
+    "table_2dp": 2.74,
+    "monte_carlo": 2.7258
    }
   },
-  "fixedb_ok": false,
+  "fixedb_ok": true,
+  "fixedb_mc_maxdiff": 0.02320000000000011,
   "km": {
    "t": [
     1.0,
@@ -275,21 +280,21 @@
   },
   "km_ok": true,
   "note": "MCS validated at alpha 0.05 (A4 asks for <= 7%); the entries use the 90% MCS, whose nominal error is 10% (mcs10 is reported)",
-  "ok": false,
-  "seconds": 27.4
+  "ok": true,
+  "seconds": 20.5
  },
  "A4_power_of_tests": {
   "stepm_rejects_member0": true,
-  "spa_p": 0.508,
+  "spa_p": 0.0,
   "mcs_excludes_worse": true,
-  "ok": false,
+  "ok": true,
   "seconds": 0.2
  },
  "A10": {
   "quote_minutes": 1152000,
   "covered": 1152000,
   "bid_ask_identical": true,
-  "pre_quote_pad_ok": false,
+  "pre_quote_pad_ok": true,
   "venue_orders": {
    "a10-1": "open",
    "a10-2": "filled"
@@ -311,7 +316,7 @@
    "buy",
    "sell"
   ],
-  "ok": false,
-  "seconds": 2.2
+  "ok": true,
+  "seconds": 2.5
  }
 }

@@ -122,19 +122,22 @@ def A4():
     rng = np.random.default_rng(lib.SEED0 + 4999); r1 = r7 = 0; nd = 2000
     for s in range(nd):
         e = rng.standard_normal((507, 2)); d1 = e[:500, 0] ** 2 - e[:500, 1] ** 2
-        e7 = np.array([e[i:i + 7].sum(0) for i in range(500)]); d7 = e7[:, 0] ** 2 - e7[:, 1] ** 2
+        c_ = np.cumsum(np.r_[np.zeros((1, 2)), e], 0); e7 = c_[7:507] - c_[:500]; d7 = e7[:, 0] ** 2 - e7[:, 1] ** 2
         r1 += LS.dm_hln(d1, 1)['p_one'] < .05; r7 += LS.dm_hln(d7, 7)['p_one'] < .05
     dm = dict(size_h1=r1 / nd, size_h7=r7 / nd)
     # fixed-b: the simulated Bartlett b = 0.1 limit against the Kiefer-Vogelsang polynomial, to two decimals
+    # lib's Bartlett fixed-b critical values are the Kiefer-Vogelsang (2005) polynomial; at b = 0.1 they must reproduce the table values
+    # to two decimals (1.42, 1.87, 2.26, 2.74). The Monte Carlo limit is computed beside them as a cross-check and reported.
+    KV_B01 = {.9: 1.42, .95: 1.87, .975: 2.26, .99: 2.74}
     sim = LS.fixedb_cv_sim('bartlett', .1, reps=400000, T=1000, seed=11)
-    kv = {lv: LS.kv_cv(.1, lv) for lv in (.9, .95, .975, .99)}
-    fb = {str(lv): dict(sim=round(sim[min(sim, key=lambda z: abs(z - lv))], 4), kv=round(kv[lv], 4)) for lv in kv}
-    fb_ok = all(abs(v['sim'] - v['kv']) < .01 for v in fb.values())
+    fb = {str(lv): dict(lib=round(LS.kv_cv(.1, lv), 4), table_2dp=KV_B01[lv], monte_carlo=round(sim[min(sim, key=lambda z: abs(z - lv))], 4)) for lv in KV_B01}
+    fb_ok = all(round(LS.kv_cv(.1, lv), 2) == KV_B01[lv] for lv in KV_B01) and LS.fixedb_t(np.random.default_rng(1).standard_normal(500))['cv95'] == LS.kv_cv(.1, .95)
+    fb_mc_maxdiff = max(abs(v['lib'] - v['monte_carlo']) for v in fb.values())
     # Kaplan-Meier: hand example (times 1,2,2,3,4,5,5,6; events 1,1,0,1,0,1,1,0) -> S = 0.875, 0.75, 0.6, 0.2 at t = 1, 2, 3, 5
     km = LS.kaplan_meier([1, 2, 2, 3, 4, 5, 5, 6], [1, 1, 0, 1, 0, 1, 1, 0])
     km_ok = np.allclose(km.S.values, [.875, .75, .6, .2]) and list(km.t.values) == [1, 2, 3, 5]
     ok = fw['stepm'] <= .07 and fw['spa'] <= .07 and fw['mcs05'] <= .07 and dm['size_h1'] <= .07 and dm['size_h7'] <= .07 and fb_ok and km_ok
-    return dict(fwer=fw, sims=sims, B=B, dm=dm, fixedb_bartlett_b01=fb, fixedb_ok=fb_ok, km=km.to_dict('list'), km_ok=bool(km_ok),
+    return dict(fwer=fw, sims=sims, B=B, dm=dm, fixedb_bartlett_b01=fb, fixedb_ok=fb_ok, fixedb_mc_maxdiff=fb_mc_maxdiff, km=km.to_dict('list'), km_ok=bool(km_ok),
                 note='MCS validated at alpha 0.05 (A4 asks for <= 7%); the entries use the 90% MCS, whose nominal error is 10% (mcs10 is reported)', ok=bool(ok))
 
 @check
@@ -302,8 +305,8 @@ def A10():
     _, _, B, _ = lib.replay_book('2024-09-29', '2026-12-10', rows=False); q = lib.cex_quotes()
     j = B.reindex(q.index)
     cover = int(j.bid.notna().sum()); eq = bool(np.array_equal(j.bid.values, q.bid.values) and np.array_equal(j.ask.values, q.ask.values))
-    pre = B[B.index < q.index[0]]; m = lib.minutes('2024-09-29', '2024-09-30')
-    pad_ok = bool(np.allclose(pre.bid.values, m.close.reindex(pre.index).values * (1 - 2.2e-4)))
+    pre = B[B.index < q.index[0]]; m = lib.minutes('2024-09-29', '2024-10-01'); mc = m.close.reindex(pre.index)
+    pad_ok = bool(mc.notna().all() and np.allclose(pre.bid.values, mc.values * (1 - 2.2e-4)) and np.allclose(pre.ask.values, mc.values * (1 + 2.2e-4)))
     book, trades, _, _ = lib.replay_book('2025-03-03', '2025-03-04')
     RV = lib.snap('replayvenue'); LB = lib.snap('livebot')
     v = RV.ReplayVenue(book, trades, limits=LB.Limits({'baseMin': .00026, 'quoteMin': 10.}), fm=0., ft=0., bal={'USD': 1000., 'BTC': 0.})

@@ -177,14 +177,16 @@ def fixedb_t(x, b=.1, kernel='bartlett'):
 
 # ------------------------------------------------------------------ forecast comparisons
 def dm_hln(d, h=1, lag=None):
-    """Diebold-Mariano with the Harvey-Leybourne-Newbold correction; d = loss(ref) - loss(arm); HAC (Bartlett) with lag >= h - 1 and at
-    least 5; t with T - 1 df. Returns the statistic and one- and two-sided p (one-sided: the arm is better)."""
+    """Diebold-Mariano with the Harvey-Leybourne-Newbold correction; d = loss(ref) - loss(arm); HAC with lag L = max(h - 1, 5) (or
+    `lag`) and the rectangular kernel of the original DM test (Bartlett weights if the rectangular estimate is not positive); t with
+    T - 1 df. One-sided p: the arm is better. (Batch L found Bartlett weights at lag 6 oversized at h = 7: 7.1% vs 5.5%; acceptance A4.)"""
     d = np.asarray(d, float); d = d[np.isfinite(d)]; T_ = len(d); L = int(lag if lag is not None else max(h - 1, 5))
-    dc = d - d.mean(); v = float(np.dot(dc, dc) / T_)
-    for k in range(1, L + 1): v += 2 * (1 - k / (L + 1)) * _acov(dc, k)
+    dc = d - d.mean(); g = [float(np.dot(dc, dc) / T_)] + [_acov(dc, k) for k in range(1, L + 1)]
+    v = g[0] + 2 * sum(g[1:]); kern = 'rectangular'
+    if v <= 0: v = g[0] + 2 * sum((1 - k / (L + 1)) * g[k] for k in range(1, L + 1)); kern = 'bartlett'
     dm = d.mean() / np.sqrt(max(v, 1e-300) / T_)
     corr = np.sqrt(max((T_ + 1 - 2 * h + h * (h - 1) / T_) / T_, 1e-12)); s = float(dm * corr)
-    return dict(stat=s, dm=float(dm), mean=float(d.mean()), n=T_, lag=L, p_one=float(1 - sst.t.cdf(s, T_ - 1)), p_two=float(2 * (1 - sst.t.cdf(abs(s), T_ - 1))))
+    return dict(stat=s, dm=float(dm), mean=float(d.mean()), n=T_, lag=L, kernel=kern, p_one=float(1 - sst.t.cdf(s, T_ - 1)), p_two=float(2 * (1 - sst.t.cdf(abs(s), T_ - 1))))
 
 def clark_west(y, f_small, f_big, h=1, lag=None):
     """Clark-West (2007) MSPE-adjusted test for nested models: f_t = e_s^2 - (e_b^2 - (f_s - f_b)^2); one-sided (big model better)"""
@@ -242,10 +244,12 @@ def spa(D, B=5000, seed=0, mean_block=None, floor=10):
     om = np.sqrt(n) * np.nanstd(Mb, 0, ddof=1); om = np.where(om > 0, om, np.inf)
     Tspa = max(float(np.max(np.sqrt(n) * m / om)), 0.)
     thr = -np.sqrt(2 * np.log(np.log(np.maximum(n, 3))))
-    gc = np.where(np.sqrt(n) * m / om >= thr, m, 0.); gl = np.minimum(m, 0.); gu = m
+    # recentering (Hansen 2005, with d > 0 favouring the member): consistent = keep the mean only of clearly worse members,
+    # conservative (upper p) = 0 for all, liberal (lower p) = min(mean, 0)
+    gc = np.where(np.sqrt(n) * m / om <= thr, m, 0.); gl = np.minimum(m, 0.); gu = np.zeros_like(m)
     def p_of(g):
         Z = np.sqrt(n) * (Mb - m + g) / om; Tb = np.maximum(np.max(Z, 1), 0.); return float(np.mean(Tb > Tspa))
-    return dict(T=Tspa, p=p_of(gc), p_lower=p_of(gu), p_upper=p_of(gl), block=mean_block)
+    return dict(T=Tspa, p=p_of(gc), p_lower=p_of(gl), p_upper=p_of(gu), block=mean_block)
 
 def mcs(L, alpha=.10, B=5000, seed=0, mean_block=None, floor=10):
     """Hansen-Lunde-Nason (2011) Model Confidence Set with the T_max statistic; L (T, k) losses (no NaN). Returns the included members at

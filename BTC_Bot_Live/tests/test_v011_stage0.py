@@ -587,6 +587,7 @@ def s07():
     rt_ = b_._place('harvest', 'sell', 0.0003, round(q_['ask'] * 1.02, 1)); rh_ = b_._place('harvest', 'buy', 0.0003, round(q_['bid'] * .98, 1))
     check('S0-07b. the harvest\'s cap of 40 reached: a lot\'s take-profit sell is placed, a new harvest buy is refused (hv_daycap) (V0.10: the sell was refused until midnight)', ok_rec(rt_) and rh_ is None, (rt_ and rt_.get('status'), rh_))
     for on_ in (True, False):
+        if clock() % 86400 > 86400 - 900: CLK[0] += 1200          # (B4: the test clock is days ahead by now; these 14 steps must not cross 00:00 UTC, a new day of the cap)
         b_ = bot2(safety=None if on_ else dict(daycap_decisions=False), chase_max_hours=2.); d_ = b_._count_today(); b_.st['day'][d_] = 29
         with MK.LK: n0_ = len(MK.ST['sent'])
         b_._new_chase('core', 'buy', 0.0003)
@@ -930,6 +931,13 @@ def s09():
     steps1(b_, 5, dt=31.); ud_ = b_.st.get('usd_drift'); w_ = len(wn(b_)); r_ = b_.rebase()
     check('S0-09d. a trade outside the books (10$ for 0.0002 BTC, no order): carried for 3 windows, then its dollars are drift (-10$) and warned; "align the books" (rebase) starts them again',
           abs(float(ud_ or 0.) + 10.) < .02 and w_ == 1 and r_.get('ok') and 'usd_drift' not in b_.st and 'usd_carry' not in b_.st, (ud_, w_, r_, b_.st.get('usd_drift')))
+    b_ = bot2(usd=80.); steps1(b_, 1); c9_ = 'blco%d01' % int(clock() * 1000)
+    b_.st['orders'][c9_] = dict(cid=c9_, sleeve='core', side='buy', type='Limit', qty=0.0002, price=50000., tif='GTC', placed=clock(), status='unknown', filled=0., avg=None, fee=0., final=False, chase=None, cancel_req=False)
+    with MK.LK: MK.ST['bal']['USD'] -= 10.; MK.ST['bal']['BTC'] += 0.0002          # as if that order (sent, no answer) had filled
+    steps1(b_, 6, dt=31.); n6_ = (b_.st.get('usd_carry') or {}).get('n'); ud6_ = b_.st.get('usd_drift'); w6_ = len(wn(b_))
+    b_.st['orders'][c9_].update(status='cancelled', final=True, lost=False); steps1(b_, 1, dt=31.)
+    check('S0-09d2. ...while an order\'s outcome is unknown (sent with no answer, then lost) the unmatched window keeps waiting for its booking (6 windows, no drift, no warning); once it is '
+          'resolved without a fill the dollars are drift', (n6_ or 0) >= 6 and not ud6_ and w6_ == 0 and abs(float(b_.st.get('usd_drift') or 0.) + 10.) < .02, (n6_, ud6_, w6_, b_.st.get('usd_drift')))
     off_ = dict(usd_reconcile=False, hidden_fee_strict=False); b_, r_, C0_, C1_ = e21(off_); b2_, ev2_ = e15(off_)
     check('S0-09e. switches live.safety.usd_reconcile and hidden_fee_strict off: V0.10 (the 0.05$ booked as a hidden fee on the fill; 0.40$ vanish with no warning and no dollar books)',
           int(C1_.get('hidden') or 0) == int(C0_.get('hidden') or 0) + 1 and float(r_.get('fee_hidden') or 0) > .04 and not ev2_ and 'usd_drift' not in b2_.st and 'usd_drift' not in rc3(b2_),
