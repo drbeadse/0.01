@@ -91,7 +91,21 @@ D6.6 (detector calibration). Streams: V7ns excess over hold, daily and hourly, 2
 
 Seeds: SEED0 + 600 + k for D6.k (SeedSequence([seed, world, chunk]) inside). Parallelism: at most 2 worker processes.
 Ported code: the D5 helpers (sb_idx, fixed-b statistics; b_D5.py), the loop rules (goal_research/self_loop/scripts/e2_loop.py), the PYS
-recursion (cusumActMgr.R), river's DDM (river/drift/binary/ddm.py as downloaded for the methodology verification)."""
+recursion (cusumActMgr.R), river's DDM (river/drift/binary/ddm.py as downloaded for the methodology verification).
+
+Fix round after the adversarial verification (2026-12-16; the text above is left as it was fixed before the run; RESULTS_D6.md
+'Verification log' and D-D6-13 to D-D6-16 list the changes):
+(1) D-D6-13. The exposure in force on day t is exposure[t] of the frozen engine (the day's rebalance trades at its first 5-minute bar and
+  exposure[t] is written at the day's last bar; D5's A/A used the same, lag 0, corr(exposure_t x R_t, V7ns r_t) = 0.9925). The main run
+  and the D-D6-11 rerun used exposure[t-1] ('e_prev', corr 0.966), which mis-specified D6.1's placebo pairs (every D6.1 arm in the
+  placebo world) and D6.6's V7ns excess streams. published() now gives 'e_force' (lag EXPO_LAG = 0); every D6.1 and D6.6 arm was rerun
+  as a counted variant trial (2.9, 2.14). The pair worlds of D6.1 and the entries D6.2-D6.5 do not use the exposure.
+(2) D-D6-16. Arm (c)'s decision is the placebo false-pass bar AND (a)'s days condition, as written above ("inherits (a)'s days"); the
+  report code had applied the false-pass part only.
+(3) D-D6-14. One convention for "<= 5%" across D6: the Monte Carlo point estimate against the nominal 5% (BAR5), the PREREG's literal text
+  and volatility_regimes-H9's "<= the nominal 5%"; D6.1's pre-run band 0.0543 (BAND5) is printed beside it.
+(4) D-D6-15. D6.1's "every one of the 6 primary cells" reading is listed as an interpretation; the pooled-cell result is printed beside it,
+  for information only."""
 import os, sys
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS'): os.environ.setdefault(_v, '1')
 sys.dont_write_bytecode = True
@@ -115,6 +129,8 @@ CHUNK = 2_500
 T_BOX = 730
 LOOKS26 = np.arange(28, 729, 28)
 BAND5 = 0.05 + 1.96 * np.sqrt(.05 * .95 / R_RUNS)          # 0.0543, the upper Monte Carlo band of 5% (D5)
+BAR5 = 0.05                                                 # D-D6-14: one convention across D6, the point estimate against the nominal 5%
+EXPO_LAG = 0                                                # D-D6-13: exposure[t] is the exposure in force on day t (the first runs used 1)
 ENTRY = {'D6.1': 'methodology-H4', 'D6.2': 'methodology-H5', 'D6.3': 'methodology-H9', 'D6.4': 'methodology-H10',
          'D6.5': 'continuous_learning-H10V', 'D6.6': 'continuous_learning-H11V'}
 # counted arms (2.9: deterministic entries are registered one per entry, more where arms are listed)
@@ -212,14 +228,25 @@ def published(key):
     out['switch'] = str(sw.date())
     b = E.bench('V7ns', 85., 'cex0')['days']
     e = b.exposure.loc[:S_END]
-    out['e_prev'] = e.shift(1).reindex(idx).values               # exposure in force during day t
+    out['e_force'] = e.shift(EXPO_LAG).reindex(idx).values       # exposure in force on day t (D-D6-13: lag 0, as D5)
+    out['e_prev'] = e.shift(1).reindex(idx).values               # the first runs' mis-aligned exposure (exposure[t-1]); kept for the record
+    out['v7ns_r'] = r['V7ns'].values                             # engine V7ns daily return (the alignment check of D-D6-13)
     out['close'] = close.loc[:S_END]
     return out
 
-def placebo_pairs(e_prev, R, n_draws, seed):
+def alignment_check(pub):
+    """corr(exposure x R, engine V7ns return) at the alignment in use and at lag 1 (D-D6-13); inputs only, no outcome"""
+    out = {}
+    for nm in ('e_force', 'e_prev'):
+        e = pub[nm]; m = np.isfinite(e) & np.isfinite(pub['R']) & np.isfinite(pub['v7ns_r'])
+        out[nm] = float(np.corrcoef(e[m] * pub['R'][m], pub['v7ns_r'][m])[0, 1])
+    return out
+
+def placebo_pairs(e_force, R, n_draws, seed):
     """A/A placebo of D5 (methodology-H16V): V7ns reconstructed as exposure x BTC return against the same with each exposure change delayed
-    by one day with probability 1/2; returns (n_draws, T) placebo differences, each demeaned on its active days"""
-    rng = np.random.default_rng(seed); e = np.nan_to_num(e_prev); R = np.nan_to_num(R)
+    by one day with probability 1/2; returns (n_draws, T) placebo differences, each demeaned on its active days. e_force = the exposure in
+    force on day t (D-D6-13)"""
+    rng = np.random.default_rng(seed); e = np.nan_to_num(e_force); R = np.nan_to_num(R)
     chg = np.r_[False, np.abs(np.diff(e)) > 1e-9]; out = np.empty((n_draws, len(e)))
     for i in range(n_draws):
         dl = chg & (rng.random(len(e)) < .5); e2 = np.where(dl, np.r_[e[0], e[:-1]], e)
@@ -903,8 +930,9 @@ DET = dict(ADWIN=lambda X: adwin_run(X, .002, 32, 5, 10, 5000), PH=lambda X: ph_
            PH0=lambda X: ph_run(X, .005, 50., 1., 30))
 
 def d66_streams(pub, key):
-    """daily and hourly V7ns excess over hold, raw and sigma-hat-standardized, with the exposure in force"""
-    idx = pub['index']; e = pub['e_prev']; R = pub['R']; sig = pub['sig']
+    """daily and hourly V7ns excess over hold, raw and sigma-hat-standardized, with the exposure in force (D-D6-13: exposure[t] on day t and
+    on every hour of day t)"""
+    idx = pub['index']; e = pub['e_force']; R = pub['R']; sig = pub['sig']
     ok = np.isfinite(e) & np.isfinite(R) & np.isfinite(sig)
     xd = np.where(ok, (np.nan_to_num(e) - 1) * np.nan_to_num(R), 0.); xd[np.abs(xd) < 1e-15] = 0.
     ad = np.abs(np.nan_to_num(e) - 1) > 1e-9
@@ -957,7 +985,10 @@ def d66_task(task):
 def d61_inputs(key):
     """the D6.1 tasks exactly as main() builds them (same inputs and seeds), for the counted rerun of D-D6-11"""
     pub = published(key); sig, R = pub['sig'], np.nan_to_num(pub['R']); tasks = []; meta = {}
-    pl, chg = placebo_pairs(pub['e_prev'], R, 20, SEEDS['D6.1'] + 99)
+    pl, chg = placebo_pairs(pub['e_force'], R, 20, SEEDS['D6.1'] + 99)
+    meta['placebo'] = dict(draws=len(pl), exposure_change_share=chg, sd=float(pl.std()), zero_share=float((pl == 0).mean()),
+                           block=float(max(10., LS.politis_white(pl[0]))))
+    meta['alignment'] = alignment_check(pub)
     pl_bases = {arm: np.empty_like(pl) for arm in ('raw', 'a', 'b')}
     for i in range(len(pl)):
         bb, _, _ = d61_bases(pl[i], sig, R)

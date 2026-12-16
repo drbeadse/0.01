@@ -2024,7 +2024,7 @@ def hold8(b_, secs):
     threading.Thread(target=h_, daemon=True).start(); in_.wait(5)
 def s27e():
     sw('ops_task_limit_s', .3); HANG = threading.Event(); CALLS = []; n0_ = len(SENT)
-    hbl_, _ = loop8('heartbeat_loop', venue_health_hourly=lambda: HANG.wait(), gov_tick=lambda: CALLS.append('gov'))
+    hbl_, _ = loop8('heartbeat_loop', venue_health_hourly=lambda: HANG.wait(30), gov_tick=lambda: CALLS.append('gov'))      # every wait is bounded: a break never hangs the test
     hbp_, _ = loop8('pulse_loop'); REAL_SLEEP8(2.)
     check('S0-27d. a minute task that never returns (venue health here): the heartbeat goes on, from its own thread (V0.10: one heartbeat, then none)',
           hbp_ is not None and len(hbp_) >= 10 and len(hbl_) <= 1, dict(pulse=hbp_ and len(hbp_), heartbeat_loop=len(hbl_)))
@@ -2037,7 +2037,7 @@ def s27e():
     stop8()
     # heartbeat_loop itself stuck (inline, outside the tasks): the pulse keeps the heartbeat and says it once, and once more when it moves
     sw('hb_loop_alert_s', .5); HANG3 = threading.Event(); E.HBL.update(t=None, late=None) if hasattr(E, 'HBL') else None; n1_ = len(SENT)
-    hbl3_, _ = loop8('heartbeat_loop', JOBS=_ty8.SimpleNamespace(thread=lambda *a, **k: HANG3.wait()))
+    hbl3_, _ = loop8('heartbeat_loop', JOBS=_ty8.SimpleNamespace(thread=lambda *a, **k: HANG3.wait(30)))
     hbp3_, _ = loop8('pulse_loop'); REAL_SLEEP8(1.6); k3_ = len(hbp3_ or []); late_ = (E.ops_view().get('_heartbeat_loop') or {}).get('late') if hasattr(E, 'ops_view') else None
     s3_ = [t_ for t_ in SENT[n1_:] if 'לולאת משימות הרקע' in t_]
     HANG3.set(); REAL_SLEEP8(.6); s4_ = [t_ for t_ in SENT[n1_:] if 'לולאת משימות הרקע' in t_]
@@ -2060,7 +2060,7 @@ def s27e():
         E.ACCTS.clear(); E.ACCTS.update(acc0_); E._gov_save(G0_)
     # ops_call: a copy still running is not run beside itself when the switch is turned off; tasks V0.10 ran silently stay silent
     if hasattr(E, 'ops_call'):
-        sw('ops_task_limit_s', .2); ev_ = threading.Event(); E.ops_call('b8_t', ev_.wait); ran_ = []
+        sw('ops_task_limit_s', .2); ev_ = threading.Event(); E.ops_call('b8_t', lambda: ev_.wait(5)); ran_ = []
         sw('ops_isolated', False); E.ops_call('b8_t', lambda: ran_.append(1)); a_ = list(ran_); ev_.set(); REAL_SLEEP8(.2); E.ops_call('b8_t', lambda: ran_.append(1)); sw('ops_isolated', None)
         def bad8(): raise RuntimeError('mock')
         m0_ = len(LOG8); E.ops_call('b8_q', bad8, quiet=True); q_ = [l_ for l_ in LOG8[m0_:] if l_.startswith('b8_q')]; E.ops_call('b8_nq', bad8); nq_ = [l_ for l_ in LOG8[m0_:] if l_.startswith('b8_nq')]
@@ -2069,7 +2069,7 @@ def s27e():
     else: check('S0-27l. ops_call exists (V0.10: no)', False)
     # off: V0.10's loop (the heartbeat between the tasks, the tasks inline)
     sw('hb_pulse', False); sw('ops_isolated', False); HANG2 = threading.Event()
-    hbo_, _ = loop8('heartbeat_loop', venue_health_hourly=lambda: HANG2.wait()); hpo_, _ = loop8('pulse_loop'); REAL_SLEEP8(1.); HANG2.set()
+    hbo_, _ = loop8('heartbeat_loop', venue_health_hourly=lambda: HANG2.wait(30)); hpo_, _ = loop8('pulse_loop'); REAL_SLEEP8(1.); HANG2.set()
     check('S0-27i. (guard) engine_safety.hb_pulse and ops_isolated false: V0.10 (heartbeat_loop writes the heartbeat and it stops while a task hangs; the pulse writes nothing)',
           len(hbo_) == 1 and (hpo_ is None or len(hpo_) == 0), (len(hbo_), hpo_ and len(hpo_)))
     stop8(); sw('hb_pulse', None); sw('ops_isolated', None); sw('ops_task_limit_s', None)
