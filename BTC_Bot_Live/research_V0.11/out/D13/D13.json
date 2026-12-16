@@ -3,8 +3,8 @@
  "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
  "keys": {
   "D13.1": "60d4445a7ee7c134455dbd8feb6e6f7f67b60eebaca9211c375387ec9bd1703b",
-  "D13.2": "f5feb869141b97822044401cecfd753e72eafab15582a9178d2ee04de588b47e",
-  "D13.3": "3b58892baf154bf07ed3db4ddd38666c87e2e9a4cbafce014025dd51ca1ece59",
+  "D13.2": "6d702683dbcb56ee56f6ac7da1d46d3654445113e92df7f21dca6cf1c355f464",
+  "D13.3": "b2fbc352bd605fb644983f661dbb50136eaf1ec0c27242ffbae17c89266dbca6",
   "D13.4": "fad21623092fb9d7a49f85bcf6e4f4a85e06d7ddd469e4babd8e75eb0d63e2a0"
  },
  "started": "2026-12-16 18:11:44",
@@ -1800,14 +1800,1606 @@
     "rv5_vs_lib_days": 4782
    },
    "secs": 6.8
+  },
+  "D13.2": {
+   "params": {
+    "K1": 603,
+    "K5": 270,
+    "q": 0.05,
+    "window": [
+     "2018-01-01",
+     "2025-12-08"
+    ],
+    "cex_window": [
+     "2024-09-30",
+     "2025-12-08"
+    ],
+    "tol_min": 5
+   },
+   "jumps": {
+    "bitstamp_1m": {
+     "tested": 4174560,
+     "bh_threshold_p": 0.0006500167826211697,
+     "detections": 54272,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 364,
+       "share_days": 0.99726,
+       "jumps": 6459,
+       "neg_share_count": 0.521133,
+       "neg_share_size": 0.507491,
+       "skew_signed": 0.179493,
+       "median_abs_bp": 38.599441
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 5672,
+       "neg_share_count": 0.525564,
+       "neg_share_size": 0.545057,
+       "skew_signed": 0.84669,
+       "median_abs_bp": 34.866182
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 4834,
+       "neg_share_count": 0.518204,
+       "neg_share_size": 0.544113,
+       "skew_signed": -0.017046,
+       "median_abs_bp": 35.597694
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 5084,
+       "neg_share_count": 0.466562,
+       "neg_share_size": 0.469211,
+       "skew_signed": -0.208393,
+       "median_abs_bp": 42.396717
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 7379,
+       "neg_share_count": 0.503998,
+       "neg_share_size": 0.490893,
+       "skew_signed": 0.178206,
+       "median_abs_bp": 27.541329
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 9203,
+       "neg_share_count": 0.493969,
+       "neg_share_size": 0.507345,
+       "skew_signed": 0.063752,
+       "median_abs_bp": 15.868464
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 8031,
+       "neg_share_count": 0.504171,
+       "neg_share_size": 0.511876,
+       "skew_signed": -0.343789,
+       "median_abs_bp": 21.816764
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 342,
+       "share_days": 1.0,
+       "jumps": 7610,
+       "neg_share_count": 0.501051,
+       "neg_share_size": 0.50154,
+       "skew_signed": -0.062622,
+       "median_abs_bp": 16.802607
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2898,
+      "share_days": 0.999655,
+      "neg_share_count": 0.503962,
+      "neg_share_size": 0.509486,
+      "skew_signed": 0.143773
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.094587,
+      "2019": 0.082255,
+      "2020": 0.036872,
+      "2021": 0.010533,
+      "2022": 0.077203,
+      "2023": 0.131758,
+      "2024": 0.063301,
+      "2025": 0.058999
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.0,
+      "2019": 0.0,
+      "2020": 0.0,
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "bitstamp_5m": {
+     "tested": 834912,
+     "bh_threshold_p": 0.0006363248852188314,
+     "detections": 10630,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 338,
+       "share_days": 0.926027,
+       "jumps": 1294,
+       "neg_share_count": 0.548686,
+       "neg_share_size": 0.530432,
+       "skew_signed": 0.461483,
+       "median_abs_bp": 95.667543
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 331,
+       "share_days": 0.906849,
+       "jumps": 1222,
+       "neg_share_count": 0.520458,
+       "neg_share_size": 0.550557,
+       "skew_signed": -0.130441,
+       "median_abs_bp": 73.058937
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 331,
+       "share_days": 0.904372,
+       "jumps": 1259,
+       "neg_share_count": 0.521843,
+       "neg_share_size": 0.551822,
+       "skew_signed": -0.019536,
+       "median_abs_bp": 68.78914
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 316,
+       "share_days": 0.865753,
+       "jumps": 1102,
+       "neg_share_count": 0.480944,
+       "neg_share_size": 0.488072,
+       "skew_signed": -0.533578,
+       "median_abs_bp": 94.129209
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 341,
+       "share_days": 0.934247,
+       "jumps": 1486,
+       "neg_share_count": 0.512113,
+       "neg_share_size": 0.498119,
+       "skew_signed": 0.247718,
+       "median_abs_bp": 65.063218
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 328,
+       "share_days": 0.89863,
+       "jumps": 1605,
+       "neg_share_count": 0.511526,
+       "neg_share_size": 0.514696,
+       "skew_signed": 0.291283,
+       "median_abs_bp": 43.653996
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 320,
+       "share_days": 0.874317,
+       "jumps": 1407,
+       "neg_share_count": 0.52452,
+       "neg_share_size": 0.538763,
+       "skew_signed": -0.192729,
+       "median_abs_bp": 53.136957
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 295,
+       "share_days": 0.862573,
+       "jumps": 1255,
+       "neg_share_count": 0.491633,
+       "neg_share_size": 0.490725,
+       "skew_signed": -0.080838,
+       "median_abs_bp": 43.995516
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2600,
+      "share_days": 0.896861,
+      "neg_share_count": 0.514581,
+      "neg_share_size": 0.521813,
+      "skew_signed": -0.060282
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.013185,
+      "2019": 0.007572,
+      "2020": 0.003216,
+      "2021": 0.000875,
+      "2022": 0.016828,
+      "2023": 0.029994,
+      "2024": 0.00924,
+      "2025": 0.007858
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.0,
+      "2019": 0.0,
+      "2020": 0.0,
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "binance_1m": {
+     "tested": 4173147,
+     "bh_threshold_p": 0.0006162172886854515,
+     "detections": 51436,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 363,
+       "share_days": 0.994521,
+       "jumps": 6411,
+       "neg_share_count": 0.503666,
+       "neg_share_size": 0.479566,
+       "skew_signed": 0.372696,
+       "median_abs_bp": 37.974821
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 5843,
+       "neg_share_count": 0.513435,
+       "neg_share_size": 0.538422,
+       "skew_signed": -0.391655,
+       "median_abs_bp": 29.28824
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 6015,
+       "neg_share_count": 0.501912,
+       "neg_share_size": 0.535928,
+       "skew_signed": 0.195047,
+       "median_abs_bp": 29.198897
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 4818,
+       "neg_share_count": 0.455791,
+       "neg_share_size": 0.45998,
+       "skew_signed": -0.268696,
+       "median_abs_bp": 42.183356
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 6404,
+       "neg_share_count": 0.482823,
+       "neg_share_size": 0.47079,
+       "skew_signed": -0.069784,
+       "median_abs_bp": 27.979187
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 8499,
+       "neg_share_count": 0.485234,
+       "neg_share_size": 0.501616,
+       "skew_signed": -0.408992,
+       "median_abs_bp": 16.000281
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 6708,
+       "neg_share_count": 0.50328,
+       "neg_share_size": 0.512733,
+       "skew_signed": -0.568908,
+       "median_abs_bp": 23.154244
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 342,
+       "share_days": 1.0,
+       "jumps": 6738,
+       "neg_share_count": 0.500445,
+       "neg_share_size": 0.502685,
+       "skew_signed": -0.637788,
+       "median_abs_bp": 17.774702
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2897,
+      "share_days": 0.99931,
+      "neg_share_count": 0.493973,
+      "neg_share_size": 0.498735,
+      "skew_signed": -0.042561
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.025367,
+      "2019": 0.010276,
+      "2020": 0.00606,
+      "2021": 0.003181,
+      "2022": 0.003455,
+      "2023": 0.048238,
+      "2024": 0.026131,
+      "2025": 0.03388
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.004897,
+      "2019": 0.003356,
+      "2020": 0.002376,
+      "2021": 0.001889,
+      "2022": 0.0,
+      "2023": 0.000152,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "binance_5m": {
+     "tested": 834777,
+     "bh_threshold_p": 0.0006292440887652594,
+     "detections": 10507,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 332,
+       "share_days": 0.909589,
+       "jumps": 1320,
+       "neg_share_count": 0.540152,
+       "neg_share_size": 0.501532,
+       "skew_signed": 0.484698,
+       "median_abs_bp": 91.428214
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 329,
+       "share_days": 0.90137,
+       "jumps": 1210,
+       "neg_share_count": 0.522314,
+       "neg_share_size": 0.548542,
+       "skew_signed": -0.193278,
+       "median_abs_bp": 68.1376
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 332,
+       "share_days": 0.907104,
+       "jumps": 1275,
+       "neg_share_count": 0.505882,
+       "neg_share_size": 0.54751,
+       "skew_signed": 0.750634,
+       "median_abs_bp": 65.29689
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 314,
+       "share_days": 0.860274,
+       "jumps": 1093,
+       "neg_share_count": 0.463861,
+       "neg_share_size": 0.475504,
+       "skew_signed": -0.444645,
+       "median_abs_bp": 94.18398
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 339,
+       "share_days": 0.928767,
+       "jumps": 1433,
+       "neg_share_count": 0.507327,
+       "neg_share_size": 0.492852,
+       "skew_signed": 0.139931,
+       "median_abs_bp": 65.592862
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 322,
+       "share_days": 0.882192,
+       "jumps": 1554,
+       "neg_share_count": 0.513514,
+       "neg_share_size": 0.520374,
+       "skew_signed": -0.91948,
+       "median_abs_bp": 44.939824
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 317,
+       "share_days": 0.86612,
+       "jumps": 1387,
+       "neg_share_count": 0.519106,
+       "neg_share_size": 0.535424,
+       "skew_signed": -0.397958,
+       "median_abs_bp": 53.357606
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 289,
+       "share_days": 0.845029,
+       "jumps": 1235,
+       "neg_share_count": 0.495547,
+       "neg_share_size": 0.491272,
+       "skew_signed": -1.034456,
+       "median_abs_bp": 44.755826
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2574,
+      "share_days": 0.887892,
+      "neg_share_count": 0.509565,
+      "neg_share_size": 0.51309,
+      "skew_signed": 0.057845
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.009592,
+      "2019": 0.004975,
+      "2020": 0.003121,
+      "2021": 0.00214,
+      "2022": 0.000304,
+      "2023": 0.005166,
+      "2024": 0.002505,
+      "2025": 0.002579
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.006277,
+      "2019": 0.003349,
+      "2020": 0.002362,
+      "2021": 0.001874,
+      "2022": 0.0,
+      "2023": 0.000152,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "cex_1m": {
+     "tested": 624960,
+     "bh_threshold_p": 0.0011669933008521067,
+     "detections": 14587,
+     "by_year": {
+      "2024": {
+       "days": 92,
+       "jump_days": 92,
+       "share_days": 1.0,
+       "jumps": 2056,
+       "neg_share_count": 0.488813,
+       "neg_share_size": 0.48626,
+       "skew_signed": -1.214839,
+       "median_abs_bp": 20.686637
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 342,
+       "share_days": 1.0,
+       "jumps": 12531,
+       "neg_share_count": 0.507461,
+       "neg_share_size": 0.50478,
+       "skew_signed": -0.055305,
+       "median_abs_bp": 12.781573
+      }
+     },
+     "total": {
+      "days": 434,
+      "jump_days": 434,
+      "share_days": 1.0,
+      "neg_share_count": 0.504833,
+      "neg_share_size": 0.501184,
+      "skew_signed": -0.386409
+     },
+     "zero_return_share_by_year": {
+      "2024": 0.014047,
+      "2025": 0.111306
+     },
+     "empty_bin_share_by_year": {
+      "2024": 3.8e-05,
+      "2025": 4e-06
+     }
+    },
+    "cex_5m": {
+     "tested": 124954,
+     "bh_threshold_p": 0.000924018350220121,
+     "detections": 2311,
+     "by_year": {
+      "2024": {
+       "days": 92,
+       "jump_days": 83,
+       "share_days": 0.902174,
+       "jumps": 376,
+       "neg_share_count": 0.457447,
+       "neg_share_size": 0.464542,
+       "skew_signed": -0.736117,
+       "median_abs_bp": 49.188274
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 310,
+       "share_days": 0.906433,
+       "jumps": 1935,
+       "neg_share_count": 0.49509,
+       "neg_share_size": 0.489855,
+       "skew_signed": -0.084714,
+       "median_abs_bp": 35.250246
+      }
+     },
+     "total": {
+      "days": 434,
+      "jump_days": 393,
+      "share_days": 0.90553,
+      "neg_share_count": 0.488966,
+      "neg_share_size": 0.484805,
+      "skew_signed": -0.239468
+     },
+     "zero_return_share_by_year": {
+      "2024": 0.006501,
+      "2025": 0.045596
+     },
+     "empty_bin_share_by_year": {
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    }
+   },
+   "data_quality": {
+    "bitstamp_zero_volume_minute_share": 0.025646
+   },
+   "coincidence": {
+    "bitstamp_vs_binance_1m": {
+     "window": [
+      "2018-01-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 54272,
+     "jumps_b": 51436,
+     "share_a_seen_on_b": 0.78582,
+     "share_b_seen_on_a": 0.821915,
+     "days_both": 2899,
+     "joint_jump_days": 2881,
+     "joint_jump_day_rate": 0.993791
+    },
+    "cex_vs_bitstamp_1m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 14587,
+     "jumps_b": 9783,
+     "share_a_seen_on_b": 0.66854,
+     "share_b_seen_on_a": 0.861086,
+     "days_both": 434,
+     "joint_jump_days": 434,
+     "joint_jump_day_rate": 1.0
+    },
+    "cex_vs_binance_1m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 14587,
+     "jumps_b": 8306,
+     "share_a_seen_on_b": 0.652979,
+     "share_b_seen_on_a": 0.931134,
+     "days_both": 434,
+     "joint_jump_days": 434,
+     "joint_jump_day_rate": 1.0
+    },
+    "bitstamp_vs_binance_5m": {
+     "window": [
+      "2018-01-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 10630,
+     "jumps_b": 10507,
+     "share_a_seen_on_b": 0.867827,
+     "share_b_seen_on_a": 0.876844,
+     "days_both": 2899,
+     "joint_jump_days": 2475,
+     "joint_jump_day_rate": 0.853743
+    },
+    "cex_vs_bitstamp_5m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 2311,
+     "jumps_b": 1584,
+     "share_a_seen_on_b": 0.67936,
+     "share_b_seen_on_a": 0.930556,
+     "days_both": 434,
+     "joint_jump_days": 367,
+     "joint_jump_day_rate": 0.845622
+    },
+    "cex_vs_binance_5m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 2311,
+     "jumps_b": 1554,
+     "share_a_seen_on_b": 0.674167,
+     "share_b_seen_on_a": 0.944659,
+     "days_both": 434,
+     "joint_jump_days": 364,
+     "joint_jump_day_rate": 0.83871
+    }
+   },
+   "sentinel": {
+    "theta_star": 11.5,
+    "rule": "smallest grid value with single-venue alarm days <= 1% for Bitstamp (vs Binance), Binance (vs Bitstamp) and CEX.IO (vs both)",
+    "at_theta_star": {
+     "single_bitstamp": 0.009659,
+     "single_binance": 0.006899,
+     "single_cex": 0.0,
+     "two_venue_day_rate": 0.052087,
+     "joint_jump_day_rate_5m": 0.853743
+    },
+    "theta_match_joint_rate": {
+     "theta": 3.0,
+     "two_venue_day_rate": 0.708175
+    },
+    "days_bitstamp_binance": 2899,
+    "days_cex": 434,
+    "table": [
+     {
+      "theta": 3.0,
+      "single_bitstamp": 0.278717,
+      "single_binance": 0.259055,
+      "single_cex": 0.133641,
+      "two_venue_bitstamp_binance": 0.708175,
+      "two_venue_cex": 0.631336
+     },
+     {
+      "theta": 3.5,
+      "single_bitstamp": 0.187651,
+      "single_binance": 0.167644,
+      "single_cex": 0.103687,
+      "two_venue_bitstamp_binance": 0.589514,
+      "two_venue_cex": 0.476959
+     },
+     {
+      "theta": 4.0,
+      "single_bitstamp": 0.149707,
+      "single_binance": 0.121421,
+      "single_cex": 0.078341,
+      "two_venue_bitstamp_binance": 0.480855,
+      "two_venue_cex": 0.361751
+     },
+     {
+      "theta": 4.5,
+      "single_bitstamp": 0.103139,
+      "single_binance": 0.088306,
+      "single_cex": 0.048387,
+      "two_venue_bitstamp_binance": 0.395654,
+      "two_venue_cex": 0.292627
+     },
+     {
+      "theta": 5.0,
+      "single_bitstamp": 0.086237,
+      "single_binance": 0.06761,
+      "single_cex": 0.039171,
+      "two_venue_bitstamp_binance": 0.326664,
+      "two_venue_cex": 0.235023
+     },
+     {
+      "theta": 5.5,
+      "single_bitstamp": 0.064505,
+      "single_binance": 0.049672,
+      "single_cex": 0.029954,
+      "two_venue_bitstamp_binance": 0.273888,
+      "two_venue_cex": 0.179724
+     },
+     {
+      "theta": 6.0,
+      "single_bitstamp": 0.047258,
+      "single_binance": 0.041739,
+      "single_cex": 0.025346,
+      "two_venue_bitstamp_binance": 0.229044,
+      "two_venue_cex": 0.140553
+     },
+     {
+      "theta": 6.5,
+      "single_bitstamp": 0.043808,
+      "single_binance": 0.03277,
+      "single_cex": 0.011521,
+      "two_venue_bitstamp_binance": 0.190755,
+      "two_venue_cex": 0.112903
+     },
+     {
+      "theta": 7.0,
+      "single_bitstamp": 0.031045,
+      "single_binance": 0.023801,
+      "single_cex": 0.009217,
+      "two_venue_bitstamp_binance": 0.164884,
+      "two_venue_cex": 0.092166
+     },
+     {
+      "theta": 7.5,
+      "single_bitstamp": 0.029665,
+      "single_binance": 0.018282,
+      "single_cex": 0.006912,
+      "two_venue_bitstamp_binance": 0.143498,
+      "two_venue_cex": 0.073733
+     },
+     {
+      "theta": 8.0,
+      "single_bitstamp": 0.024491,
+      "single_binance": 0.016902,
+      "single_cex": 0.006912,
+      "two_venue_bitstamp_binance": 0.124181,
+      "two_venue_cex": 0.064516
+     },
+     {
+      "theta": 8.5,
+      "single_bitstamp": 0.017937,
+      "single_binance": 0.014143,
+      "single_cex": 0.004608,
+      "two_venue_bitstamp_binance": 0.110038,
+      "two_venue_cex": 0.052995
+     },
+     {
+      "theta": 9.0,
+      "single_bitstamp": 0.017592,
+      "single_binance": 0.012418,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.09486,
+      "two_venue_cex": 0.050691
+     },
+     {
+      "theta": 9.5,
+      "single_bitstamp": 0.020697,
+      "single_binance": 0.011728,
+      "single_cex": 0.002304,
+      "two_venue_bitstamp_binance": 0.082442,
+      "two_venue_cex": 0.043779
+     },
+     {
+      "theta": 10.0,
+      "single_bitstamp": 0.017592,
+      "single_binance": 0.011038,
+      "single_cex": 0.002304,
+      "two_venue_bitstamp_binance": 0.073819,
+      "two_venue_cex": 0.041475
+     },
+     {
+      "theta": 10.5,
+      "single_bitstamp": 0.015523,
+      "single_binance": 0.011038,
+      "single_cex": 0.002304,
+      "two_venue_bitstamp_binance": 0.063815,
+      "two_venue_cex": 0.036866
+     },
+     {
+      "theta": 11.0,
+      "single_bitstamp": 0.012073,
+      "single_binance": 0.010348,
+      "single_cex": 0.006912,
+      "two_venue_bitstamp_binance": 0.057951,
+      "two_venue_cex": 0.025346
+     },
+     {
+      "theta": 11.5,
+      "single_bitstamp": 0.009659,
+      "single_binance": 0.006899,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.052087,
+      "two_venue_cex": 0.020737
+     },
+     {
+      "theta": 12.0,
+      "single_bitstamp": 0.008279,
+      "single_binance": 0.005519,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.049327,
+      "two_venue_cex": 0.020737
+     },
+     {
+      "theta": 15.0,
+      "single_bitstamp": 0.007589,
+      "single_binance": 0.004829,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.028631,
+      "two_venue_cex": 0.011521
+     },
+     {
+      "theta": 20.0,
+      "single_bitstamp": 0.003794,
+      "single_binance": 0.00276,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.013453,
+      "two_venue_cex": 0.002304
+     },
+     {
+      "theta": 25.0,
+      "single_bitstamp": 0.00276,
+      "single_binance": 0.001725,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.008279,
+      "two_venue_cex": 0.0
+     },
+     {
+      "theta": 30.0,
+      "single_bitstamp": 0.001035,
+      "single_binance": 0.002415,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.004829,
+      "two_venue_cex": 0.0
+     },
+     {
+      "theta": 40.0,
+      "single_bitstamp": 0.00069,
+      "single_binance": 0.00069,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.002415,
+      "two_venue_cex": 0.0
+     },
+     {
+      "theta": 50.0,
+      "single_bitstamp": 0.000345,
+      "single_binance": 0.00138,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.00069,
+      "two_venue_cex": 0.0
+     }
+    ],
+    "sigma_source": "har5_cal_bc 1-day (2.5), first forecast for 2018-01-01; slot shares: Bitstamp trailing 365 days"
+   },
+   "secs": 18.7
+  },
+  "D13.3": {
+   "inventory": [
+    {
+     "source": "v7 (core target)",
+     "where": "engine.consensus_sources; frozen reverse_bot_v2.features, v3.build",
+     "kind": "exposure, 30 days",
+     "inputs": "Coin Metrics daily rows into the daily decision",
+     "current_join": "a = cm.reindex(px.index).shift(1): day D reads row D-1; traded at D+1 00:05",
+     "strict": "row D-1 completes about D 02:00-06:00 UTC (AssetCompletionTime); late rows violate",
+     "status": "recomputed"
+    },
+    {
+     "source": "comb1 / comb7 / comb30 (combined direction)",
+     "where": "engine.combined_refresh, app/learner.py, selfcorr.combined",
+     "kind": "prob, 1/7/30 days",
+     "inputs": "Coin Metrics daily rows (learner uses M.features, the core's join)",
+     "current_join": "same join as the core (row D-1 at the close of D)",
+     "strict": "same as the core",
+     "status": "not run: the learning layer (learner.py, data/updates, learn/oos.pkl) is outside the batch-L snapshot and its inputs are owner-PC files"
+    },
+    {
+     "source": "p9_dir0 (4-hour engine)",
+     "where": "pathmodel.features, Engine (P9)",
+     "kind": "prob, 4 hours",
+     "inputs": "minutes into hourly bars",
+     "current_join": "features(h).shift(1): an hour reads bars that closed before it opens",
+     "strict": "strict by construction (no daily input)",
+     "status": "recomputed"
+    },
+    {
+     "source": "p9_dir0e (4-hour engine, rich model)",
+     "where": "pathmodel.features_rich, onchain_frame",
+     "kind": "prob, 4 hours",
+     "inputs": "Coin Metrics daily rows into hourly decisions",
+     "current_join": "onchain_frame: row D usable from D+2 00:00 (index + 2 days, ffill to hours)",
+     "strict": "row D completes about D+1 03:00; late rows violate",
+     "status": "recomputed"
+    },
+    {
+     "source": "ai, ai_local (AI and local brain)",
+     "where": "aibrain.AIBrain",
+     "kind": "exposure, 1 day",
+     "inputs": "everything the bot shows (LLM context)",
+     "current_join": "not a feature join",
+     "strict": "not assessable",
+     "status": "not run: no reproducible history (model calls, owner key)"
+    },
+    {
+     "source": "brain (continuous brain)",
+     "where": "brainshadow.features",
+     "kind": "plan, 4 hours",
+     "inputs": "hourly bars only",
+     "current_join": "f.shift(1)",
+     "strict": "no daily or on-chain input",
+     "status": "out of scope (no cross-timeframe daily input)"
+    },
+    {
+     "source": "planner",
+     "where": "pathmodel plans (P9)",
+     "kind": "plan, 4 hours",
+     "inputs": "hourly bars only",
+     "current_join": "features(h).shift(1)",
+     "strict": "no daily or on-chain input",
+     "status": "out of scope (no cross-timeframe daily input)"
+    },
+    {
+     "source": "scen4 / scen24 (scenario engine)",
+     "where": "scenlive / scen",
+     "kind": "prob, 4 and 24 hours",
+     "inputs": "minutes only",
+     "current_join": "minute windows",
+     "strict": "no daily or on-chain input",
+     "status": "out of scope (no cross-timeframe daily input)"
+    },
+    {
+     "source": "analog_1d / 7d / 30d",
+     "where": "analog.py",
+     "kind": "prob, 1-30 days",
+     "inputs": "minute bars into hourly and daily grids",
+     "current_join": "bars labelled <= T - 1 minute only",
+     "strict": "strict by construction",
+     "status": "out of scope (explicit as-of cut on minutes)"
+    },
+    {
+     "source": "arena_meta",
+     "where": "arena.py, arenadata.hourly_z",
+     "kind": "exposure, 1 day",
+     "inputs": "11 daily series into hourly decisions",
+     "current_join": "value of day D used from D+1 00:00 (2 days for FRED series)",
+     "strict": "Coin Metrics rows (mvrv, exflow) complete about D+1 02:00-06:00: the first hours of every day read a row not yet published",
+     "status": "not run: inputs include the fear-and-greed index (alternative.me, not reachable, 2.1) and the account population is state-dependent"
+    },
+    {
+     "source": "tf28_<frame> (28-frame learner)",
+     "where": "learn28.py, tf28.py",
+     "kind": "prob, next candle",
+     "inputs": "minutes into the frame's own candles",
+     "current_join": "closed candles of the same frame",
+     "strict": "no cross-frame join",
+     "status": "out of scope (no cross-timeframe join)"
+    },
+    {
+     "source": "gbm28",
+     "where": "gbm28.features / run",
+     "kind": "prob, 1 day",
+     "inputs": "daily candles; funding and fear-and-greed daily series",
+     "current_join": "extra.reindex(day, ffill).shift(1): day D reads D-1",
+     "strict": "funding of D-1 is published by D-1 16:00; strict = current",
+     "status": "recomputed (without fear-and-greed: not reachable, 2.1)"
+    },
+    {
+     "source": "analog2",
+     "where": "analog2.run (gbm28 features)",
+     "kind": "prob, 1 day",
+     "inputs": "as gbm28",
+     "current_join": "as gbm28",
+     "strict": "as gbm28",
+     "status": "recomputed (without fear-and-greed)"
+    },
+    {
+     "source": "crowd_contra, top_vs_crowd",
+     "where": "crowd.py, collector.metrics_daily",
+     "kind": "prob, 7 days",
+     "inputs": "Binance daily metrics files into daily decisions",
+     "current_join": "docstring and history: day D reads row D-1",
+     "strict": "the collector fetches a day's file only from two days later (row D-2 at day D)",
+     "status": "recomputed"
+    },
+    {
+     "source": "mag_1d, mag_7d, mag_1d_cal (+ HAR level)",
+     "where": "magnitude.py (snapshot)",
+     "kind": "prob, 1 and 7 days; HAR level",
+     "inputs": "1-minute returns into daily RV",
+     "current_join": "rv of the complete UTC day t, forecast for t+1 (daily prep)",
+     "strict": "strict by construction",
+     "status": "recomputed"
+    },
+    {
+     "source": "swing (selected setup, board row \"swing\")",
+     "where": "swing.features",
+     "kind": "prob, setup long 5% / 7 days",
+     "inputs": "funding daily sum and the core's daily target into 4-hour decisions",
+     "current_join": "day = floor(hour) - 1 day for every 4-hour close",
+     "strict": "the 00:00 close reads the core target of the day that just closed, published at 00:05",
+     "status": "recomputed"
+    },
+    {
+     "source": "direction / cost_gate (aware horizons)",
+     "where": "aware.py",
+     "kind": "prob, 1 minute to 4 hours",
+     "inputs": "live trades and book",
+     "current_join": "live only",
+     "strict": "no daily input",
+     "status": "out of scope (live inputs, owner PC)"
+    },
+    {
+     "source": "ranges (calibrated ranges)",
+     "where": "rangemodel.py, selfcorr",
+     "kind": "coverage band",
+     "inputs": "returns",
+     "current_join": "future window from t+1",
+     "strict": "coverage forecast, no base rate",
+     "status": "out of scope (no hit-rate source; bands are B7.5's)"
+    },
+    {
+     "source": "bid (range bid funding gate)",
+     "where": "engine.funding_gate",
+     "kind": "rule",
+     "inputs": "funding daily into the day's bids",
+     "current_join": "day D reads D-1 (shift(1, freq=D))",
+     "strict": "strict (events of D-1 are known by D-1 16:00)",
+     "status": "static check only (a rule, no forecast)"
+    }
+   ],
+   "sources": {
+    "mag_1d": {
+     "current": {
+      "n": 2899,
+      "hit": 0.678855,
+      "base": 0.541911,
+      "skill_pts": 13.694377,
+      "brier": 0.211309,
+      "brier_skill": 0.148784,
+      "qlike_har_level": 0.250997,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "strict": {
+      "n": 2899,
+      "hit": 0.678855,
+      "base": 0.541911,
+      "skill_pts": 13.694377,
+      "brier": 0.211309,
+      "brier_skill": 0.148784,
+      "qlike_har_level": 0.250997,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "delta_hit_pts": 0.0,
+     "delta_qlike_pct": 0.0
+    },
+    "mag_7d": {
+     "current": {
+      "n": 2893,
+      "hit": 0.647079,
+      "base": 0.541998,
+      "skill_pts": 10.508123,
+      "brier": 0.223486,
+      "brier_skill": 0.099705,
+      "qlike_har_level": 0.196683,
+      "span": [
+       "2017-12-31",
+       "2025-12-01"
+      ]
+     },
+     "strict": {
+      "n": 2893,
+      "hit": 0.647079,
+      "base": 0.541998,
+      "skill_pts": 10.508123,
+      "brier": 0.223486,
+      "brier_skill": 0.099705,
+      "qlike_har_level": 0.196683,
+      "span": [
+       "2017-12-31",
+       "2025-12-01"
+      ]
+     },
+     "delta_hit_pts": 0.0,
+     "delta_qlike_pct": 0.0
+    },
+    "mag_1d_cal": {
+     "current": {
+      "n": 2899,
+      "hit": 0.701276,
+      "base": 0.541911,
+      "skill_pts": 15.93653,
+      "brier": 0.200092,
+      "brier_skill": 0.193967,
+      "qlike_har_level": 0.22903,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "strict": {
+      "n": 2899,
+      "hit": 0.701276,
+      "base": 0.541911,
+      "skill_pts": 15.93653,
+      "brier": 0.200092,
+      "brier_skill": 0.193967,
+      "qlike_har_level": 0.22903,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "delta_hit_pts": 0.0,
+     "delta_qlike_pct": 0.0
+    },
+    "har5_cal_bc (RV5 reference)": {
+     "current": {
+      "qlike": 0.301423,
+      "n": 2899
+     },
+     "strict": {
+      "qlike": 0.301423,
+      "n": 2899,
+      "note": "same RV5 days (A3c identity; strict = current)"
+     },
+     "delta_qlike_pct": 0.0
+    },
+    "v7 (core target)": {
+     "current": {
+      "graded_days": 3600,
+      "leans": 3414,
+      "hit": 0.507909,
+      "base": 0.459343,
+      "skill": 0.048565,
+      "base_up": 0.477778,
+      "base_down": 0.320833
+     },
+     "strict": {
+      "graded_days": 3600,
+      "leans": 3414,
+      "hit": 0.507909,
+      "base": 0.459343,
+      "skill": 0.048565,
+      "base_up": 0.477778,
+      "base_down": 0.320833
+     },
+     "days_target_differs": 0,
+     "delta_hit_pts": 0.0
+    },
+    "p9_dir0 (4-hour engine)": {
+     "current": {
+      "n": 87117,
+      "hit": 0.541043,
+      "base": 0.517086,
+      "skill_pts": 2.395629,
+      "brier": 0.24806,
+      "brier_skill": 0.006601
+     },
+     "strict": {
+      "n": 87117,
+      "hit": 0.541043,
+      "base": 0.517086,
+      "skill_pts": 2.395629,
+      "brier": 0.24806,
+      "brier_skill": 0.006601,
+      "note": "identical inputs (no daily input): strict = current"
+     },
+     "delta_hit_pts": 0.0,
+     "fits": 40
+    },
+    "p9_dir0e (4-hour engine, rich model)": {
+     "current": {
+      "n": 87117,
+      "hit": 0.537978,
+      "base": 0.517086,
+      "skill_pts": 2.089144,
+      "brier": 0.248482,
+      "brier_skill": 0.004911
+     },
+     "strict": {
+      "n": 87117,
+      "hit": 0.540205,
+      "base": 0.517086,
+      "skill_pts": 2.311834,
+      "brier": 0.247881,
+      "brier_skill": 0.007319
+     },
+     "delta_hit_pts": 0.2227,
+     "hours_with_unpublished_row": 346,
+     "hours_differing_features": 104640,
+     "fits": {
+      "dir0": 40,
+      "dir0e_cur": 40,
+      "dir0e_str": 40,
+      "dir0e_str_reused": 0
+     },
+     "protocol": "quarterly expanding refits from 2016-01-01, training rows from 2014-01-01 to 72 hours before the refit"
+    },
+    "gbm28": {
+     "current": {
+      "n": 3629,
+      "hit": 0.534031,
+      "base": 0.524662,
+      "skill_pts": 0.936897,
+      "brier": 0.252002,
+      "brier_skill": -0.010466
+     },
+     "strict": {
+      "n": 3629,
+      "hit": 0.534031,
+      "base": 0.524662,
+      "skill_pts": 0.936897,
+      "brier": 0.252002,
+      "brier_skill": -0.010466,
+      "note": "identical inputs: strict = current"
+     },
+     "delta_hit_pts": 0.0,
+     "features": [
+      "r1",
+      "r3",
+      "r7",
+      "r14",
+      "r30",
+      "range1",
+      "body1",
+      "high_first",
+      "dip_in",
+      "pos7",
+      "pos30",
+      "vol7",
+      "vol30",
+      "volr",
+      "ma50",
+      "ma200",
+      "wd"
+     ],
+     "funding_dropped": true,
+     "rows_with_unpublished_input": 0
+    },
+    "analog2": {
+     "current": {
+      "n": 3629,
+      "hit": 0.539267,
+      "base": 0.524662,
+      "skill_pts": 1.460457,
+      "brier": 0.25024,
+      "brier_skill": -0.003403
+     },
+     "strict": {
+      "n": 3629,
+      "hit": 0.539267,
+      "base": 0.524662,
+      "skill_pts": 1.460457,
+      "brier": 0.25024,
+      "brier_skill": -0.003403,
+      "note": "identical inputs: strict = current"
+     },
+     "delta_hit_pts": 0.0,
+     "features": [
+      "r1",
+      "r3",
+      "r7",
+      "r14",
+      "r30",
+      "range1",
+      "body1",
+      "high_first",
+      "dip_in",
+      "pos7",
+      "pos30",
+      "vol7",
+      "vol30",
+      "volr",
+      "ma50",
+      "ma200"
+     ],
+     "funding_dropped": true,
+     "rows_with_unpublished_input": 0
+    },
+    "crowd_contra": {
+     "current": {
+      "graded_days": 3623,
+      "leans": 694,
+      "hit": 0.413545,
+      "base": 0.368601,
+      "skill": 0.044944,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1513
+     },
+     "strict": {
+      "graded_days": 3623,
+      "leans": 694,
+      "hit": 0.412104,
+      "base": 0.368601,
+      "skill": 0.043503,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1512
+     },
+     "delta_hit_pts": -0.1441
+    },
+    "top_vs_crowd": {
+     "current": {
+      "graded_days": 3623,
+      "leans": 701,
+      "hit": 0.406562,
+      "base": 0.376114,
+      "skill": 0.030448,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1513
+     },
+     "strict": {
+      "graded_days": 3623,
+      "leans": 701,
+      "hit": 0.393723,
+      "base": 0.376114,
+      "skill": 0.017609,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1512
+     },
+     "delta_hit_pts": -1.2839
+    },
+    "swing (selected setup long 5% / 7 d, LR)": {
+     "current": {
+      "n": 19537,
+      "hit": 0.527717,
+      "base": 0.515125,
+      "skill_pts": 1.259149,
+      "brier": 0.257042,
+      "brier_skill": -0.029109
+     },
+     "strict": {
+      "n": 19537,
+      "hit": 0.527,
+      "base": 0.515125,
+      "skill_pts": 1.18749,
+      "brier": 0.257059,
+      "brier_skill": -0.029176
+     },
+     "delta_hit_pts": -0.0717,
+     "rows_core_differs": 144,
+     "rows_scored": 21733,
+     "protocol": "swing.walk_forward (LR, yearly from 2017, trained on trades that ended before the year), setup SEL long 5% / 7 days"
+    }
+   },
+   "cm_publication": {
+    "q99_lag_days": 1.427112,
+    "median_lag_days": 1.17169,
+    "max_lag_days": 5.932986,
+    "n_first_published": 1922,
+    "n_backfilled": 4428,
+    "late_rows": [
+     "2024-08-14",
+     "2024-08-15",
+     "2024-08-16",
+     "2024-08-17",
+     "2025-05-01",
+     "2025-05-02",
+     "2025-05-03"
+    ]
+   },
+   "magnitude_inputs": {
+    "minutes_excluded_by_strict_cut": 0,
+    "days_common": 5551,
+    "max_rel_diff_rv_float": 0.0,
+    "note": "strict daily rv uses every minute whose close + 1 minute is before the daily prep at t+1 00:05; when no minute is excluded the strict inputs are the current ones (float rounding of a second summation is not a difference)"
+   },
+   "v7_affected_days": [
+    "2021-02-18",
+    "2021-02-19",
+    "2021-02-20",
+    "2021-02-21",
+    "2021-02-22",
+    "2021-02-23",
+    "2021-02-24",
+    "2021-02-25",
+    "2024-08-15",
+    "2024-08-16",
+    "2024-08-17",
+    "2024-08-18",
+    "2025-05-02",
+    "2025-05-03",
+    "2025-05-04"
+   ],
+   "v7_neutral_build_max_abs_diff": 0.0,
+   "v7_builds": [
+    {
+     "unpublished_rows": [
+      "2021-02-17",
+      "2021-02-18",
+      "2021-02-19",
+      "2021-02-20",
+      "2021-02-21",
+      "2021-02-22",
+      "2021-02-23",
+      "2021-02-24"
+     ],
+     "decision_days": [
+      "2021-02-18",
+      "2021-02-19",
+      "2021-02-20",
+      "2021-02-21",
+      "2021-02-22",
+      "2021-02-23",
+      "2021-02-24",
+      "2021-02-25"
+     ],
+     "e0_current": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.75,
+      0.5
+     ],
+     "e0_strict": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "unpublished_rows": [
+      "2024-08-14",
+      "2024-08-15",
+      "2024-08-16",
+      "2024-08-17"
+     ],
+     "decision_days": [
+      "2024-08-15",
+      "2024-08-16",
+      "2024-08-17",
+      "2024-08-18"
+     ],
+     "e0_current": [
+      0.5,
+      0.5,
+      0.5,
+      0.0
+     ],
+     "e0_strict": [
+      0.5,
+      0.5,
+      0.5,
+      0.0
+     ]
+    },
+    {
+     "unpublished_rows": [
+      "2025-05-01",
+      "2025-05-02",
+      "2025-05-03"
+     ],
+     "decision_days": [
+      "2025-05-02",
+      "2025-05-03",
+      "2025-05-04"
+     ],
+     "e0_current": [
+      1.0,
+      1.0,
+      0.5
+     ],
+     "e0_strict": [
+      1.0,
+      1.0,
+      0.5
+     ]
+    }
+   ],
+   "verdict": {
+    "mag_1d": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "mag_7d": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "mag_1d_cal": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "har5_cal_bc (RV5 reference)": {
+     "abs_delta_hit_pts": null,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "v7 (core target)": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "p9_dir0 (4-hour engine)": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "p9_dir0e (4-hour engine, rich model)": {
+     "abs_delta_hit_pts": 0.2227,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "gbm28": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "analog2": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "crowd_contra": {
+     "abs_delta_hit_pts": 0.1441,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "top_vs_crowd": {
+     "abs_delta_hit_pts": 1.2839,
+     "abs_delta_qlike_pct": null,
+     "no_leak": false,
+     "data_fault": true
+    },
+    "swing (selected setup long 5% / 7 d, LR)": {
+     "abs_delta_hit_pts": 0.0717,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    }
+   },
+   "no_leak_all_run": false,
+   "secs": 248.1
   }
  },
- "errors": {
-  "D13.2": "Traceback (most recent call last):\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 939, in main\n    res['entries'][e] = fn(); res['entries'][e]['secs'] = round(time.time() - t1, 1); R.update(keys[e], 'ran', note='D13 run')\n                        ~~^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 935, in <lambda>\n    for e, fn in (('D13.4', lambda: run_D134(keys['D13.4'])), ('D13.1', lambda: run_D131(keys['D13.1'])), ('D13.2', lambda: run_D132(keys['D13.2'])),\n                                                                                                                            ~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 577, in run_D132\n    by_year=jump_summary(jt, jr, yrs), total=dict(days=int(len(obs_days)), jump_days=int(len(np.unique(jt // 1440))),\n            ~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 248, in jump_summary\n    d = pd.DataFrame(dict(t=t_min, r=r)); d['day'] = d.t // 1440; d['year'] = pd.to_datetime(d.day * 86400, unit='s', utc=True).year\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/generic.py\", line 6194, in __getattr__\n    return object.__getattribute__(self, name)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAttributeError: 'Series' object has no attribute 'year'\n",
-  "D13.3": "ison: <DatetimeArray>\n['2011-08-19 00:00:00+00:00', '2011-08-20 00:00:00+00:00',\n '2011-08-21 00:00:00+00:00', '2011-08-22 00:00:00+00:00',\n '2011-08-23 00:00:00+00:00', '2011-08-24 00:00:00+00:00',\n '2011-08-25 00:00:00+00:00', '2011-08-26 00:00:00+00:00',\n '2011-08-27 00:00:00+00:00', '2011-08-28 00:00:00+00:00',\n ...\n '2025-11-30 00:00:00+00:00', '2025-12-01 00:00:00+00:00',\n '2025-12-02 00:00:00+00:00', '2025-12-03 00:00:00+00:00',\n '2025-12-04 00:00:00+00:00', '2025-12-05 00:00:00+00:00',\n '2025-12-06 00:00:00+00:00', '2025-12-07 00:00:00+00:00',\n '2025-12-08 00:00:00+00:00', '2025-12-09 00:00:00+00:00']\nLength: 5227, dtype: datetime64[us, UTC]\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 939, in main\n    res['entries'][e] = fn(); res['entries'][e]['secs'] = round(time.time() - t1, 1); R.update(keys[e], 'ran', note='D13 run')\n                        ~~^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 936, in <lambda>\n    ('D13.3', lambda: run_D133(keys['D13.3'], keys['D13.3']))):\n                      ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 783, in run_D133\n    out['sources'].update(run_g28(w0, w1))\n                          ~~~~~~~^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 852, in run_g28\n    late = (pd.to_datetime(src_day) + pd.Timedelta(hours=16, minutes=1) > dec) & src_day.notna()\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/common.py\", line 85, in new_method\n    return method(self, other)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arraylike.py\", line 58, in __gt__\n    return self._cmp_method(other, operator.gt)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/series.py\", line 6735, in _cmp_method\n    res_values = ops.comparison_op(lvalues, rvalues, op)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/array_ops.py\", line 341, in comparison_op\n    res_values = op(lvalues, rvalues)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/common.py\", line 85, in new_method\n    return method(self, other)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arraylike.py\", line 58, in __gt__\n    return self._cmp_method(other, operator.gt)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arrays/datetimelike.py\", line 995, in _cmp_method\n    return invalid_comparison(self, other, op)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/invalid.py\", line 55, in invalid_comparison\n    raise TypeError(f\"Invalid comparison between dtype={left.dtype} and {typ}\")\nTypeError: Invalid comparison between dtype=datetime64[us] and DatetimeArray\n"
- },
+ "errors": {},
  "final_status": {
-  "D13.1": "failed"
+  "D13.1": "failed",
+  "D13.3": "failed"
  },
- "secs": 246.4
+ "secs": 246.4,
+ "reruns": [
+  {
+   "entry": "D13.2",
+   "key": "6d702683dbcb56ee56f6ac7da1d46d3654445113e92df7f21dca6cf1c355f464",
+   "first_key": "f5feb869141b97822044401cecfd753e72eafab15582a9178d2ee04de588b47e",
+   "note": "rerun after crash fixes (D-D13-1: jump_summary .dt.year; run_g28 tz-aware comparison); the crashed run produced no result for this entry",
+   "crash": "le \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 248, in jump_summary\n    d = pd.DataFrame(dict(t=t_min, r=r)); d['day'] = d.t // 1440; d['year'] = pd.to_datetime(d.day * 86400, unit='s', utc=True).year\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/generic.py\", line 6194, in __getattr__\n    return object.__getattribute__(self, name)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAttributeError: 'Series' object has no attribute 'year'\n",
+   "t": "2026-12-16 18:17:57"
+  },
+  {
+   "entry": "D13.3",
+   "key": "b2fbc352bd605fb644983f661dbb50136eaf1ec0c27242ffbae17c89266dbca6",
+   "first_key": "3b58892baf154bf07ed3db4ddd38666c87e2e9a4cbafce014025dd51ca1ece59",
+   "note": "rerun after crash fixes (D-D13-1: jump_summary .dt.year; run_g28 tz-aware comparison); the crashed run produced no result for this entry",
+   "crash": "/local/lib/python3.13/site-packages/pandas/core/arraylike.py\", line 58, in __gt__\n    return self._cmp_method(other, operator.gt)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arrays/datetimelike.py\", line 995, in _cmp_method\n    return invalid_comparison(self, other, op)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/invalid.py\", line 55, in invalid_comparison\n    raise TypeError(f\"Invalid comparison between dtype={left.dtype} and {typ}\")\nTypeError: Invalid comparison between dtype=datetime64[us] and DatetimeArray\n",
+   "t": "2026-12-16 18:17:57"
+  }
+ ],
+ "secs_rerun_2": 267.1
 }
