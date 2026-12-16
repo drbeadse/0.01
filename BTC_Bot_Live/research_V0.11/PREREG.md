@@ -96,10 +96,10 @@ All paths are relative to `/home/user/0.01/BTC_Bot_Live/`. The store is always o
 | S0 backcast | 2011-08-18 to 2013-12-31 | **kill-only** replication rung (L2) for daily-horizon BTC logic; 0.25% cost stress; zero-volume minutes common, so no intraday logic |
 | S1 discovery | 2014-01-01 to 2021-12-31 | first evaluation window |
 | S2 validation | 2022-01-01 to 2025-12-08 | second evaluation window |
-| S3 contaminated year (old vault) | 2025-12-09 to 2026-12-08 (2026-12-09 for quote data) | **kill-only**: opened more than 10 times, so it is in-sample for every question. A candidate that passed S1 and S2 is rejected if its S3 effect has the opposite sign and lies more than 1 standard error from zero. S3 can never make a test pass. Any batch that reads S3 outcomes counts one `vault_open` trial |
+| S3 contaminated year (old vault) | 2025-12-09 to 2026-12-08 (2026-12-09 for quote data) | **kill-only**: opened more than 10 times, so it is in-sample for every question. A candidate that passed S1 and S2 is rejected if its S3 effect has the opposite sign and lies more than 1 standard error from zero. S3 can never make a test pass, and no pass bar, fit, threshold or held-out sample may use S3 data. Where an entry's signal or event never occurs in S3 (for example no top-decile funding day), its S3 check is recorded **"S3 kill not applicable"**; the entry is then judged on S1 and S2 alone and is never described as having survived S3. Any batch that reads S3 outcomes counts one `vault_open` trial |
 | FV forward vault | from 2026-12-13 | closed; used only by the forward plan (2.10) |
 
-Sources with shorter histories use these fixed windows (S3 as above in every case):
+Sources with shorter histories use these fixed windows (S3 as above unless the row says otherwise; every S1 and S2 below ends on or before 2025-12-08):
 
 | source | S1 | S2 |
 |---|---|---|
@@ -108,9 +108,16 @@ Sources with shorter histories use these fixed windows (S3 as above in every cas
 | Deribit DVOL hourly (2021-03-24) | 2021-03-24 to 2023-12-31 | 2024-01-01 to 2025-12-08 |
 | Binance BVOL (2023-06-20) | 2023-06-20 to 2024-09-30 | 2024-10-01 to 2025-12-08 |
 | Coin Metrics (to 2026-05-23) | standard S1 | standard S2; S3 = 2025-12-09 to 2026-05-23 |
-| CEX.IO quotes (2024-09-30) | first 60% of events in time order (fit) | last 40% (held out); the post-2026-11-21 regime is reported as its own slice |
+| CEX.IO quotes (2024-09-30) and public trade prints (2024-10-01), and every event set scored on them | **fit**: 2024-09-30 to 2025-06-30 (273 days) | **held out**: 2025-07-01 to 2025-12-08 (161 days). S3 = 2025-12-09 to 2026-12-09: kill-only and descriptive, with the post-2026-11-21 slice reported as its own descriptive slice |
 
-All models are refit only on data before each forecast date (expanding windows unless an entry says otherwise), so S1 and S2 are both out of sample in the forecasting sense; the split protects against selection, not fitting. An entry that names its own sub-splits (for example 2022-10-01 for on-chain data, or November 2021 for the intraday-concentration break) applies them in addition.
+**CEX.IO split by date, not by event count.** The quote file covers 801 days and S3 starts on its day 435, so the earlier "last 40% of events" would have fallen entirely inside S3. Events are therefore split by the dates above. The 66 events of research V0.04 (2022-01 to 2026-11; 39 of them were used for selection in V0.04) count toward a pass only up to 2025-12-08; later ones are S3 (descriptive and kill-only). Thresholds that were set while the S3 episodes of 2026-10-29/30 and 2026-11-21 were in view (the 40 bp and 50 bp of the venue guards, B5.6, and the ±20 bp / 50 bp of the slow alarm, D3.2) are labelled **S3-informed**: their evaluation uses only pre-S3 data, S3 episodes never count as detections or as support, and a pre-listed sensitivity grid is reported beside them (it never selects).
+
+All models are refit only on data known before each forecast origin (expanding windows unless an entry says otherwise), so S1 and S2 are both out of sample in the forecasting sense; the split protects against selection, not fitting. An entry that names its own sub-splits (for example 2022-10-01 for on-chain data, or November 2021 for the intraday-concentration break) applies them in addition, and every such sub-sample ends on or before 2025-12-08 unless it is an S3 slice.
+
+**Horizon rule (label closure and purge).** It binds every forecast, label or update with a horizon H > 0: E7/F7 (H = 7 days), E30/F30 (30), B2.2 (1 and 3 months), B2.3 (90 days), B2.4 (30 days), the 5- and 7-day targets and bands of B7, the hourly bands of B7.5, the touch horizons of B7.6 (up to 7 days), the 4-hour censoring of B5.2 and the W-minute drifts of B5.1.
+1. **Origins end H before the window.** The last forecast origin scored in a window (S1, S2, S3, or any sub-window an entry names) is window_end − H, so each scored outcome closes inside its window. Forecasts made in the last H days of S2 are not scored in S2 and are not carried into S3.
+2. **Only closed pairs train (embargo = H).** Every refit, online update, recalibration or combiner weight uses only forecast-outcome pairs whose horizon closed at or before the refit time, as `magnitude.walk` does (`n = i − h`). This binds the expanding Platt of B1.3 and of M*, the quarterly logistic of B2.3, the isotonic and Platt recalibration of B7.3, the B7.4 combiners (beta-transformed pool, inverse-CRPS weights, the last-90-day winner), the ACI and PID updates of B7.5 (a miss is used only once its band's horizon has closed), the walk-forward touch logistic of B7.6, the tail models of B7.2, the hazard model of B5.2, the D_nf regression of B5.1, and the expanding base rates and Layer 0 of 2.7 (an event enters the base rate only once its horizon has closed). lib.py enforces it: every fit takes the refit time and drops pairs whose outcome time is later (acceptance check A7).
+3. **Purge at boundaries.** Rule 1 purges H days of origins at the S1/S2 boundary and at the S2/S3 boundary; a later window starts scoring at its own first day, and fitting across a boundary is allowed only through rule 2.
 
 ### 2.4 Evidence ladder (methodology-R3)
 
@@ -123,8 +130,9 @@ Every entry states its rung on success: L0 mechanism; L1 in-sample screen (this 
 - **V7** (frozen, with short and interest): reference only.
 - **Hold**: BTC bought at the first daily close of the window, no further cost.
 - **Base rate**: the expanding (past-only) frequency of the event or target.
-- **Forecast benchmarks**: `mag_1d_cal` (HAR with weekend and Monday terms, `magnitude.walk(D, 1, cal=True)`) for volatility; **Layer 0** (2.7) for crash probabilities.
-- **V0.10 behaviour**: the live rules as coded in V0.10, e.g. the maker-first core execution with a 4-hour fallback ("h4"), and the account envelope (20% drawdown freeze, 5% daily loss, 3 strike days).
+- **Forecast benchmarks (volatility).** `har5_cal` = the `mag_1d_cal` spec (`magnitude.features(D, cal=True)`: log rv, log 5-day and 22-day means, weekend and Monday terms; least squares on the log of the h-day volatility; refit every 90 rows from 730 rows; label-closed by n = i − h; rows from 2016-01-01) refitted on the RV5 target of 2.2. Its level forecast exp(ŷ), like `walk().pred`, is a median forecast: with a log-volatility residual SD s it under-predicts the variance by a factor of about exp(−2s²) (about 20-25% for typical residuals), and QLIKE punishes under-prediction, so an unbiased arm could clear a QLIKE bar on the bias alone. The **reference that every F-VOL and F-DIST arm must beat** is therefore `har5_cal_bc` = `har5_cal` with a walk-forward Duan smearing correction: variance forecast = exp(2ŷ) × the mean of exp(2ê) over the current fit's rows (ê the in-fit log residuals, label-closed per 2.3). Every log-linear arm and every add-on model gets the same correction, so no arm wins by the correction alone. `har5_cal` (uncorrected), the measured s and the smearing factor per refit, and the bot's own `mag_1d_cal` on rv1 are reported beside it. "HAR σ̂" anywhere in this file means √(the `har5_cal_bc` 1-day variance forecast).
+- **Forecast benchmark (crash probabilities)**: **Layer 0** (2.7).
+- **V0.10 behaviour**: the live rules as coded in V0.10: the maker-first core execution with a 4-hour fallback ("h4"); the envelope's loss limits on the **real harvest sleeves only** (`app/loop.py::hv_limits` and `_hv_real`: a daily loss above 5% of the account equity set at switch-on, or a 20% drawdown of the harvest books marked to market with flows taken out, pauses the harvest route and blocks promotion); the 3-strike-day demotion of a real sleeve (`app/authority.py`: its test fails 3 days in a row while the loop's standing against V7 is negative; its resting buy is cancelled and its free cash goes back to the core); and the authority freeze (a 20% drawdown of the whole account from its time-weighted peak, or a 5% loss in a day, freezes every raise, promotion and new authority; lowering goes on; only the owner lifts it). **None of these cuts core exposure or locks cash.**
 
 ### 2.6 Costs, minimum order, account sizes
 
@@ -137,8 +145,8 @@ Every entry states its rung on success: L0 mechanism; L1 in-sample screen (this 
 ### 2.7 Crash definitions (frozen before any predictor is conditioned on outcomes)
 
 - Events (crash_tail_model §1 and R1): **E7** 7-day minimum return ≤ −1.0 σ (vol-scaled), **E30** ≤ −1.5 σ over 30 days, **F7** ≤ −10% within 7 days, **F30** ≤ −20% within 30 days, on daily closes (2.2). Declustering: an event day starting within H days (H = the horizon) of the previous one belongs to the same episode. The registry is built and hashed in batch L (`out/crash_registry.csv`, `out/crash_registry.sha256`) with the borderline set (events within ±0.25% of a threshold) listed, and checked by gap_verify_added_direction_notes-H4.
-- **Layer 0** (benchmark): for F-events, filtered historical simulation (HAR σ̂ × empirical standardized residuals, expanding); for E-events, the expanding base rate × (σ̂ / trailing-365-day σ). For non-BTC assets without intraday data, σ̂ = EWMA (λ = 0.94) of daily returns.
-- **Flags** (each a binary at its own expanding 90th percentile, lagged one day, sign fixed a priori): F1 carry extreme; F2 leverage build-up; F3 run-up/explosiveness; F4 calm compression. Combination: logit P = logit P0 + β × (number of active flags), **β = +0.4 per flag, fixed, nothing fitted on BTC**. Online recalibration (expanding Platt) is part of the model only where crash_tail_model-H8 says so.
+- **Layer 0** (benchmark): for F-events, filtered historical simulation (HAR σ̂ of 2.5 × empirical standardized residuals, expanding); for E-events, the expanding base rate × (σ̂ / trailing-365-day σ), the base rate counting only events whose horizon had closed (2.3). For non-BTC assets without intraday data, σ̂ = EWMA (λ = 0.94) of daily returns.
+- **Flags** (each a binary at its own expanding 90th percentile, lagged one day, sign fixed a priori): F1 carry extreme; F2 leverage build-up; F3 run-up/explosiveness; F4 calm compression. Combination: logit P = logit P0 + β × (number of active flags), **β = +0.4 per flag, fixed, nothing fitted on BTC**. **A flag whose input does not exist on a day** (funding or premium before 2020, open interest before 2020-09, the basis before its first quarterly contract, DVOL before 2021-03-24, Binance trade counts before 2017-08-17) **is 0 on that day**, in research and in the live monitor; the expanding percentile starts on the input's first day, and a flag cannot be active before its input has 365 days of history (0 until then). Online recalibration (expanding Platt, label-closed per 2.3) is part of the model only where crash_tail_model-H8 says so.
 - **States**: Amber = P above 1.25 × base rate; Red = P above 2 × base rate.
 
 ### 2.8 Statistics
@@ -149,7 +157,8 @@ Every entry states its rung on success: L0 mechanism; L1 in-sample screen (this 
 - **Forecast comparisons**: Diebold-Mariano with the Harvey-Leybourne-Newbold correction and HAC (lag ≥ horizon − 1, at least 5); non-overlapping targets where the entry says so; **Model Confidence Set** (Hansen-Lunde-Nason, T_max statistic, 90%, stationary bootstrap) for horse races with three or more arms. QLIKE for variance forecasts, CRPS (2 × mean pinball over 99 quantiles) and interval score for distributions, log score (primary) and Brier with reliability/resolution for probabilities.
 - **Multiple testing**: within each family, the **studentized Romano-Wolf StepM** with the stationary bootstrap (primary, FWER 5%), with **Holm** on the same p-values as a reported cross-check. Families that claim "something beats V7ns" (F-RISK, F-SLEEVE, F-SHORT, F-MULTI) first pass a **Hansen SPA** gate: no member passes if the family's SPA p ≥ 0.10. Across families no further alpha split is made, because no pass touches money and every pass needs L3 forward confirmation; the family-gate p-values are reported with a Holm adjustment across families as a disclosure.
 - **Hurdles**: a claim that a rule raises return vs V7ns must also show |t| ≥ 3.0 (one pre-registered mechanism, Harvey-Liu-Zhu); t ≥ 3.8 if the rule came out of a grid or LLM-generated search (Chordia-Goyal-Saretto). This PREREG has no grids: every arm is listed and counted.
-- **Deflated Sharpe**: for every Sharpe claim, `trials.Trials.dsr(sr, n, N, skew, kurt)` with N = this family's count in the research register plus the same family's `trials.BACKFILL` entries, and the measured skew and kurtosis.
+- **Seen ideas.** An arm whose idea was already tested on the same pre-vault data (research V0.06 tests 6 and 7, the C11 DVOL band, the core-shape gate) is labelled **seen** in its entry. Its earlier trials are counted (2.9), and its primary statistic (the DM t, or the bootstrap t of its Δlog-score or log ratio) must reach **t ≥ 3.8** in addition to the entry's own bar, whatever its metric. Seen arms: B2.1 (flag F1), B2.4 (B), B7.1 (e) and (j1, which cannot pass at all), B9.3 (1); B4.3 is the core-shape blend shape and carries that family's PBO and N instead.
+- **Deflated Sharpe**: for every Sharpe claim, `trials.Trials.dsr(sr, n, N, skew, kurt)` with N = this family's count in the research register plus the same family's `trials.BACKFILL` entries plus the earlier trials named in 2.9 for seen entries (no double count with BACKFILL), and the measured skew and kurtosis.
 - **PBO** (CSCV, 16 blocks) wherever four or more arms are compared on performance.
 - **Power**: each entry states its effective sample. A test whose power for the stated effect is below 50% is labelled **descriptive**: its pass can create a forward shadow or a weight-0 source, never a guard default.
 - **Packages**: `arch`, `statsmodels`, `lifelines`, `lightgbm` and `river` are not installed. lib.py implements MCS, StepM, SPA, DM-HLN, fixed-b HAC, Kaplan-Meier and the river default detectors itself, each validated in batch L against a published worked example or a known closed form. Every "GBM" arm in this file is `sklearn.ensemble.HistGradientBoostingRegressor` (or `...Classifier`) with fixed settings: `max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=50, l2_regularization=1.0, early_stopping=False, random_state=0`. No hyperparameter search anywhere.
@@ -164,20 +173,23 @@ Every entry states its rung on success: L0 mechanism; L1 in-sample screen (this 
 
 **Families and planned trial counts** (arms as listed in the entries):
 
-| family | members | planned arms |
-|---|---|---|
-| F-CRASH (crash probability and tail-shape forecasts) | crash_tail_model-H1, -H2, -H4, -H5, -H8; derivatives_positioning-H12V; onchain_valuation-H1; sentiment_attention_news-H2; books_crypto-H13V (tail arm) | 21 |
-| F-SLEEVE (sleeve risk vs always-on / ungated) | crash_tail_model-H6; tricks_lore-H4; sizing_risk_drawdown-H6; seasonality_calendar-H4 (event-guard arm) | 11 |
-| F-RISK (core overlays vs V7ns) | sizing_risk_drawdown-H1, -H3; trend_momentum-H1; crash_tail_model-H7 | 9 (+4 descriptive component runs) |
-| F-FALLBACK (reduced-mode value input) | books_crypto-H11V | 3 |
-| F-CORECLAIM (descriptive) | methodology-H6 | 6 procedures |
-| F-EXEC (execution cost and fill models) | execution_small-H1, -H2, -H3; microstructure_orderflow-H4, -H6; venue_counterparty_risk-H2 | 12 |
-| F-SHORT (short leg vs core-only) | venue_decision_integrated-H1; volatility_regimes-H4 | 6 |
-| F-VOL (point volatility forecasts vs `mag_1d_cal`) | volatility_regimes-H1; onchain_valuation-H13V; seasonality_calendar-H4, -H16V; books_crypto-H13V; microstructure_orderflow-H11V; sentiment_attention_news-H1; forward_data_plan-H2 | 33 |
-| F-DIST (distributions, bands, probabilities) | volatility_regimes-H3; forecast_science-H1, -H2, -H4, -H6 | 28 |
-| F-MULTI (multi-coin trend at matched risk) | multi_asset-H1V, -H2V | 2 |
-| deterministic (no alpha, counted) | the 77 deterministic entries | one per entry (more where arms are listed) |
-| **total statistical arms** | 40 test_now entries | **125** (+4 descriptive component runs, +6 core-claim procedures) |
+| family | members | planned arms | earlier or choice trials added to N (2.8; no series, so not in StepM/SPA) |
+|---|---|---|---|
+| F-CRASH (crash probability and tail-shape forecasts) | crash_tail_model-H1, -H2, -H4, -H5, -H8; derivatives_positioning-H12V; onchain_valuation-H1; sentiment_attention_news-H2; books_crypto-H13V (tail arm) | 21 | 2: research V0.06 test 7 (funding and premium 7-day means as a tail signal) for B2.1 (F1) and B2.4 (B) |
+| F-SLEEVE (sleeve risk vs always-on / ungated / unpaused) | crash_tail_model-H6; tricks_lore-H4, -H7; sizing_risk_drawdown-H6; seasonality_calendar-H4 (event-guard arm) | 15 (+1 descriptive replay) | 9: the M* composition choices (B3) |
+| F-RISK (core overlays vs V7ns) | sizing_risk_drawdown-H1; trend_momentum-H1; crash_tail_model-H7 | 6 (+4 descriptive component runs) | for B4.3: the core-shape gate's 21 counted variants and the 44 earlier core trials it lists; for B3.2's M* arm: the same 9 composition choices |
+| F-FALLBACK (reduced-mode value input) | books_crypto-H11V | 3 | |
+| F-CORECLAIM (descriptive) | methodology-H6 | 6 procedures | |
+| F-EXEC (execution cost and fill models) | execution_small-H1, -H2, -H3; microstructure_orderflow-H4, -H6; venue_counterparty_risk-H2 | 12 | |
+| F-SHORT (short leg vs core-only) | volatility_regimes-H4 | 2 | |
+| F-VOL (point volatility forecasts vs `har5_cal_bc`) | volatility_regimes-H1; onchain_valuation-H13V; seasonality_calendar-H4, -H16V; books_crypto-H13V; microstructure_orderflow-H11V; sentiment_attention_news-H1; forward_data_plan-H2 | 33 | 8: research V0.06 test 6's five failed HAR candidates (jump, abs funding, OI change, crowd long/short, TxCnt change) for B7.1 (e, j1) and B8.1; C11's three DVOL-band horizons (1, 7, 30 days) for B9.3 (1) |
+| F-DIST (distributions, bands, probabilities) | volatility_regimes-H3; forecast_science-H1, -H2, -H4, -H6 | 28 | |
+| F-MULTI (multi-coin trend at matched risk) | multi_asset-H1V, -H2V | 2 | |
+| descriptive (counted, no alpha, no family gate) | venue_decision_integrated-H1 (B6.1, 4 runs); the crash-buy replay of B4.2 (1) | 5 | |
+| deterministic (no alpha, counted) | the 77 deterministic entries | one per entry (more where arms are listed) | |
+| **total statistical arms** | 40 test_now entries | **122** (+4 descriptive component runs, +6 core-claim procedures, +5 descriptive runs) | |
+
+Earlier and choice trials are registered with `kind='variant'` and a note naming their source (V0.06 test 6, V0.06 test 7, C11, the core-shape gate, "M* composition"), unless `trials.BACKFILL` already holds them.
 
 ### 2.10 Forward-vault plan
 
@@ -202,6 +214,7 @@ Applied to every test_now entry that passes S1 and S2, where the entry marks the
 ### 2.12 Consequences
 
 - **Pass** creates, as the entry says: a shadow family in the loop judged on the vault dates (2.10); a weight-0 source; a guard default switched **in shadow** (real use needs the owner's approval and the 24-hour wait); or a model adopted for research (cost or fill models).
+- **Live parameters: shadow default plus an owner proposal, never a live change.** No outcome of this PREREG changes a live parameter by itself. Wherever an entry says that a result "sets", "switches", "feeds", "adopts", "raises" or "becomes the default or rule" for something the live bot uses (sleeve loss budgets, the short leg's liquidation buffer, bands, collars and the σ̂ source behind them, the decision feed, the warm-up, deposit deployment, the grading of sources (it feeds the authority and promotions), drift and change detectors and their thresholds, order expiry, money rules, custody sweeps, the rollback detector), the result produces only (i) a **shadow default** computed and logged beside the live value, and (ii) a **written proposal to the owner** with its evidence rung (2.4). The live value changes only after the owner's explicit approval, and a change that raises risk or loosens a limit also waits 24 hours (charter). Until L3 forward confirmation, a proposal can never loosen a conservative interim value (for example the interim loss budget max(1.5 × Gaussian ES99, 2-year historical ES99) of volatility_regimes-R5): the proposal is the stricter of the old and the new value. No entry may weaken an operational fuse (the freeze on raises, promotions and new authority; money-rule halts; "exits always pass"), and no entry may create a guard that blocks or delays an exposure-reducing sell (D9.1). Entries B1.4, B4.2, B7.1-B7.3, B9.1, D1.1, D1.2, D3.1, D5.2, D6.5, D6.6, D10.1, D10.6, D11.1-D11.5 restate this where they apply; where an entry's wording seems to say more, this bullet wins.
 - **Fail** is written in RESULTS.md and in the register as it came out; no variant of a failed test is retried in V0.11. Reopening needs a new mechanism and a new PREREG.
 - **Not run** (a gate failed or data is unavailable) is recorded as "not run" with its reason; no data or method is substituted.
 - **Descriptive** entries change nothing by themselves; they inform owner communication or another entry, as stated.
@@ -222,7 +235,7 @@ Any departure from this file (a data defect, a bug found after a run) is logged 
 **Contents.**
 1. Paths, the windows of 2.3, seeds, the trial wrapper of 2.9, and the logged download helper of 2.1.
 2. The loaders of 2.1, plus: `binance_klines(symbol, interval, market, start, end)` from the monthly zips on data.binance.vision (`market` in spot, futures/um, futures/cm; keeps number of trades and taker-buy volume); quarterly futures enumeration (coin-margined `BTCUSD_YYMMDD`, USDT-margined `BTCUSDT_YYMMDD`, front contract by calendar, roll 7 days before expiry); `bvol()` (Binance BVOL index files, from 2023-06-20); `deribit_dvol(resolution)` (public `get_volatility_index_data`, paged); `fred(series_id)` (`fredgraph.csv`); `cex_trades(day0, day1)` (trade.cex.io public trade history, from 2024-10-01); `hl_funding()`, `kraken_funding()`, `okx_funding()`, `okx_lending()` (ports of `extra/short_leg_small_venue/code/dl_*.py` and `fund_series.py`).
-3. Daily frames: `daily_close(kind='engine'|'utc0')`, `rv_daily()` (`magnitude.daily_rv`, cache in `research_V0.11/cache/`), `har_benchmark(h)` = `magnitude.walk(D, h, cal=True)` for h = 1 and 7 (the `mag_1d_cal` spec).
+3. Daily frames: `daily_close(kind='engine'|'utc0')`, `rv1_daily()` (`magnitude.daily_rv`: 1-minute RV, cache in `research_V0.11/cache/`), `rv5_daily()` (the RV5 target of 2.2), `har_benchmark(h, target='rv5', smear=True)` for h = 1 and 7: the `mag_1d_cal` spec refitted on the target, `smear=False` giving `har5_cal` and `smear=True` giving `har5_cal_bc` (2.5), printing the residual SD s and the smearing factor at each refit; `closed_pairs(t_refit, origins, horizon)`, the label-closure filter of 2.3 that every fit in lib calls.
 4. Engine: a port of `goal_research/vol_core/lib.py` (source transformation of the frozen engine with every pattern counted; band, minimum and target hook `X['f']`), the input build of `vol_core/build_inputs.py` (I, F, trips written to `research_V0.11/cache/`), and four new hooks that are neutral by default: (i) `bid_mask`, a daily 0/1 multiplier on range-bid buys; (ii) the price-dependent minimum max(10 USD, 0.00026 BTC × price); (iii) a value-percentile override for reduced-mode variants (port of `goal_research/core_risk_shape/scripts/onchain_build.py`, the C9b patch); (iv) a deposit stream (port of `synth/verify_added_direction_notes/code/dep_full.py`). The short-leg engine is a port of `extra/short_leg_small_venue/code/ilib_r.py` (`neutral_X`, `run_i`, X layout).
 5. Benchmark series (2.5) at 85, 250 and 1,000 USD and at `cex0`, `cex10`, `cex25`: V7ns, v7z, v7q, V7, hold; saved to `research_V0.11/cache/bench_*.pkl` with their SHA-256.
 6. Sleeve simulators: ports of `goal_research/zero_fee_edge/` (`load.py`, `sims.py`, `rules.py`: the crash-buy, −4% in 60 minutes, exit at +1% or after 240 minutes; the no-stop ladder, EMA-1440, g 2%, K 5) and `goal_research/vol_core/rangebid.py`; the harvest-ladder arithmetic of `tests/test_v81_harvest.py` (read, not modified).
@@ -233,10 +246,13 @@ Any departure from this file (a data defect, a bug found after a run) is logged 
 **Acceptance checks.** All must pass; otherwise no batch runs and RESULTS.md records why.
 - A1. With neutral hooks the hooked engine reproduces the frozen engine's daily values exactly (max relative difference < 1e-9); `bid_mask` of all ones reproduces V7ns and all zeros reproduces v7z exactly.
 - A2. V7ns, 2014-01-01 to 2025-12-08, 1,000 USD, `cex0`: CAGR within ±2 points of 71% and MaxDD within ±1.5 points of −65.5% (charter section 3). If `extra/goal_feasibility/out/series.pkl` still exists, the 85 USD V7ns daily returns correlate ≥ 0.999 with its `V7ns` series on common days.
-- A3. `rv_daily()` matches `data/research_cache/rv.csv` on common days (median absolute relative difference < 1%).
+- A3. `rv1_daily()` matches `data/research_cache/rv.csv` (the cache of `magnitude.daily_rv`, 1-minute RV) on common days (median absolute relative difference < 1%).
+- A3b. `har_benchmark(h, target='rv1', smear=False)` reproduces `magnitude.walk(D, h, cal=True).pred` for h = 1 and 7 (max relative difference < 1e-9), which pins the port of the spec before it is refitted on RV5.
+- A3c. `rv5_daily()` from the minute closes matches the sum of squared returns of the store's 5-minute frame, where the store has one (median absolute relative difference < 1%).
 - A4. On 100 null simulations of 20 correlated zero-mean series, StepM, SPA and MCS keep the familywise error ≤ 7% (Monte Carlo tolerance) and DM-HLN keeps size ≤ 7%; fixed-b critical values reproduce the Kiefer-Vogelsang table at b = 0.1 to two decimals; Kaplan-Meier matches a hand-computed example.
 - A5. gap_verify_added_direction_notes-H4 (below).
 - A6. The trial wrapper refuses an unregistered call (a unit test in `research_V0.11/test_lib.py`).
+- A7. Label closure (2.3): a unit test feeds every fit function in lib a pair whose outcome closes after the refit time and checks that it is dropped; a scorer given an origin later than window_end − H raises.
 
 **L.1 gap_verify_added_direction_notes-H4 (deterministic): crash-registry robustness.** Episode counts and V7ns capture ratios change by at most 1 episode and at most 0.03 median capture across three pinned daily-close definitions: the engine's last 5-minute bar, the Bitstamp 00:00 UTC close, and the crash note's close file (`extra/crash_tail_model/out/btc_daily_close.csv`, if present). Data: Bitstamp minutes 2014-01-01 to 2026-12-08. Output: counts per event definition and era, median capture, sum-of-log capture. Pass: both tolerances met. Fail: the registry is kept on the engine close and the borderline set (±0.25% of a threshold) is printed beside every crash result. Consequence: the registry hash is frozen for all crash entries.
 
@@ -244,7 +260,7 @@ Any departure from this file (a data defect, a bug found after a run) is logged 
 
 ## 4. Batch B1: crash model, price/vol and implied-vol layers
 
-Shared data: `lib.fred()` for NASDAQCOM (1971+), NIKKEI225 (1949+), DCOILWTICO (1986+), SP500 (FRED's 10-year window), VIXCLS, VXNCLS (2001+), OVXCLS (2007+); Binance spot daily klines for the alt block ETH, LTC, XRP, BNB, ADA, BCH, LINK, TRX (2018-06 onward, the crash note's transfer block); BTC daily closes and HAR σ̂ (`lib.har_benchmark`); Deribit DVOL daily (2021-03-24+) and Binance BVOL (2023-06-20+); the crash registry (2.7). Traditional assets use trailing-EWMA σ̂ (2.7). Family F-CRASH. Holm across the pooled traditional-market tests of this batch (H1, H2, H5); StepM across the BTC members of F-CRASH in B1 and B2 (Δlog-score vs Layer 0, date-cluster stationary bootstrap).
+Shared data: `lib.fred()` for NASDAQCOM (1971+), NIKKEI225 (1949+), DCOILWTICO (1986+), SP500 (FRED's 10-year window), VIXCLS, VXNCLS (2001+), OVXCLS (2007+); Binance spot daily klines for the alt block ETH, LTC, XRP, BNB, ADA, BCH, LINK, TRX (2018-06 onward, the crash note's transfer block); BTC daily closes and HAR σ̂ (`har5_cal_bc`, 2.5); Deribit DVOL daily (2021-03-24+) and Binance BVOL (2023-06-20+); the crash registry (2.7). Traditional assets use trailing-EWMA σ̂ (2.7). Every origin and recalibration obeys the horizon rule of 2.3 (H = 7 or 30 days). Family F-CRASH. Holm across the pooled traditional-market tests of this batch (H1, H2, H5); StepM across the BTC members of F-CRASH in B1 and B2 (Δlog-score vs Layer 0, date-cluster stationary bootstrap).
 
 ### B1.1 crash_tail_model-H1: the price-and-vol fragility layer transfers across assets (test_now)
 - **Merged:** volatility_regimes-H6 (calm compression and vol-of-vol).
@@ -257,7 +273,7 @@ Shared data: `lib.fred()` for NASDAQCOM (1971+), NIKKEI225 (1949+), DCOILWTICO (
 - **Trials.** 2 (F3+F4 layer; F4b arm).
 - **Checks.** (a) placebo: flags shifted by random 30-365 days; (b) BTC S0 sign, reported.
 - **Power.** About 300 pooled traditional clusters (powered); BTC has 24 E30 episodes (sign and calibration only).
-- **Pass →** the layer enters the crash model M* used by B3 and the weight-0 crash monitor (crash_tail_model-R6), scored on the vault dates. **Fail →** the layer is dropped; M* uses the flags that pass in B1-B2, or Layer 0 alone.
+- **Pass →** the layer enters the passed-layers model M* (B3's second counted arm) and the weight-0 crash monitor (crash_tail_model-R6), scored on the vault dates. **Fail →** the layer is dropped from M*; M* uses the flags that pass in B1-B2, or Layer 0 alone. Either way, B3's primary gate model M0 contains F3 and F4, fixed a priori (B3).
 
 ### B1.2 crash_tail_model-H2: implied-vol / VRP layer, two-sided (test_now)
 - **Merged:** derivatives_positioning-H4.
@@ -273,7 +289,7 @@ Shared data: `lib.fred()` for NASDAQCOM (1971+), NIKKEI225 (1949+), DCOILWTICO (
 - **Pass →** the IV term enters M* with the pooled sign, and DVOL is logged as a crash-monitor input. **Fail →** IV stays out of the crash model.
 
 ### B1.3 crash_tail_model-H8: calibration under regime shift (test_now)
-- **Statement.** Layer 0 with online recalibration (expanding Platt on past forecasts and outcomes) stays calibrated after the ETF break: reliability slope within [0.7, 1.3] and calibration-in-the-large within ±25% of the observed rate, in every BTC era (2014-17, 2018-21, 2022-23, 2024-01-11 onward); Layer 0 without recalibration does not.
+- **Statement.** Layer 0 with online recalibration (expanding Platt on past forecast-outcome pairs whose horizon had closed by the refit time, 2.3; refit monthly) stays calibrated after the ETF break: reliability slope within [0.7, 1.3] and calibration-in-the-large within ±25% of the observed rate, in every BTC era (2014-17, 2018-21, 2022-23, 2024-01-11 onward); Layer 0 without recalibration does not.
 - **Sources.** crash_tail_model §1 (F7 rate 13.5% → 7.1%, E30 8.6% → 12.2% after the ETFs); Gibbs-Candès ACI.
 - **Data.** BTC 2014-01-01 to 2025-12-08 (S3 reported) and the pooled traditional markets by decade.
 - **Metric.** Calibration slope and intercept, observed/predicted ratio per era, for E7, E30, F7 and F30.
@@ -292,23 +308,25 @@ Shared data: `lib.fred()` for NASDAQCOM (1971+), NIKKEI225 (1949+), DCOILWTICO (
 - **Pass (two-sided).** Ratio CI entirely below 1 → a "do not de-risk after a flush" guard is supported; CI containing 1 → no extra risk (the flush is not counted as a crash flag); CI entirely above 1 → the guard is rejected and the trigger becomes a candidate flag for a later PREREG.
 - **Trials.** 4 (two triggers × E7, E30).
 - **Power.** Pooled traditional triggers in the hundreds; BTC OI flushes few (descriptive for BTC).
-- **Pass (below 1) →** a shadow guard that blocks non-urgent core de-risking sells for 4 hours after a flush is logged beside the core (no effect on real orders). **Other outcomes →** recorded; nothing changes.
+- **Pass (below 1) →** an advisory note "post-flush: de-risking not urgent" is logged beside the core in shadow; it has no effect on any order, real or paper. It can never become a guard that blocks or delays a de-risking sell: "exits always pass" (D9.1, 2.12) is an invariant, and the earlier wording here (a shadow guard that blocks non-urgent de-risking sells for 4 hours) contradicted it. Any delay rule would need its own PREREG and the owner's approval. **Other outcomes →** recorded; nothing changes.
 
 ---
 
 ## 5. Batch B2: crash model, crypto flags and the Crypto Carry replication
 
-Shared data: Binance funding (`data/research_cache/funding/`, 2020-01+), premium index (`.../premium/`), open interest (`.../metrics/`, 2020-09+), quarterly futures daily klines (lib enumeration; 2020-09+), Binance spot daily klines with number of trades (BTCUSDT, 2017-08+), Coin Metrics MVRV and supply (`frozen/cm_btc.csv`, lag 1 day), BTC daily closes and σ̂, the crash registry. Windows: the 2020 row of 2.3 for derivative inputs, the standard S1/S2 for Coin Metrics and Binance counts. Family F-CRASH (StepM across BTC members with B1; Holm cross-check).
+Shared data: Binance funding (`data/research_cache/funding/`, 2020-01+), premium index (`.../premium/`), open interest (`.../metrics/`, 2020-09+), quarterly futures daily klines (lib enumeration; 2020-09+), Binance spot daily klines with number of trades (BTCUSDT, 2017-08+), Coin Metrics MVRV and supply (`frozen/cm_btc.csv`, lag 1 day), BTC daily closes and σ̂, the crash registry. Windows: the 2020 row of 2.3 for derivative inputs, the standard S1/S2 for Coin Metrics and Binance counts; origins and refits obey the horizon rule of 2.3 (H = 7 and 30 days, 1 and 3 months in B2.2, 90 days in B2.3, 30 days in B2.4). Missing inputs give flag = 0 (2.7). Family F-CRASH (StepM across BTC members with B1; Holm cross-check).
 
 ### B2.1 crash_tail_model-H4: unified crypto crash model (test_now)
 - **Merged:** derivatives_positioning-H1 (flag F1), derivatives_positioning-H7 (flag F2).
 - **Statement.** Layer 0 plus F1 carry extreme (annualized front-quarter basis, or the 30-day mean of funding as the pre-declared second proxy when the basis is missing, in its expanding top decile) plus F2 leverage build-up (30-day change of open interest in BTC terms minus the 30-day price change, in its expanding top decile), with β = +0.4 per active flag, gives better-calibrated P(F7) and P(F30) than Layer 0 on BTC and ETH pooled.
 - **Sources.** BIS WP 1087 (Schmeling-Schrimpf-Todorov); derivatives_positioning §1, §6; Amberdata/K33 (weak).
+- **Seen (F1).** F1's funding proxy re-tests the tail signal of research V0.06 test 7 on the same pre-vault data (P(drop ≥ 10% in 30 days) in the top decile: premium 7-day mean 64.7% vs 33.2%, t = 2.81; funding 7-day mean t = 1.10). That test failed because the old vault had no top-decile day. Its 2 trials are counted in F-CRASH (2.9) and the seen hurdle t ≥ 3.8 applies (2.8).
 - **Data.** As above, BTC 2020-09+, ETH OI 2021-12+.
 - **Metric.** Δlog-score vs Layer 0 per event; Brier reliability by era; date-cluster bootstrap.
 - **Benchmark.** Layer 0 (with recalibration if B1.3 passes).
-- **Pass.** Δlog-score CI excluding 0 and calibration-slope CI covering 1, in both 2020-09 to 2023-12 and 2024-01 to 2025-12-08.
-- **Trials.** 2 (F7, F30).
+- **Pass.** Δlog-score CI excluding 0 and calibration-slope CI covering 1, in both 2020-09 to 2023-12 and 2024-01 to 2025-12-08 (origins per 2.3), **and** the pooled date-cluster-bootstrap t of Δlog-score over both sub-windows ≥ 3.8 (seen hurdle).
+- **S3.** If F1 is never active in S3 (as funding and premium were not in V0.06 test 7), F1's own S3 check is recorded "S3 kill not applicable" (2.3); the S3 kill still applies to F2 and to the combined model where flags are active.
+- **Trials.** 2 (F7, F30), plus the 2 earlier V0.06 test 7 trials in N.
 - **Power.** About 25-40 date clusters: expected underpowered (labelled descriptive unless the pooled CI is decisive).
 - **Pass →** F1 and F2 enter M*. **Fail →** they stay out; the crash monitor logs them at weight 0.
 
@@ -316,7 +334,7 @@ Shared data: Binance funding (`data/research_cache/funding/`, 2020-01+), premium
 - **Merged:** crash_tail_model-H3.
 - **Statement.** A high standardized annualized front-quarter basis predicts more negative realized skewness of daily spot returns over the next 1 and 3 months, and lower spot returns, after the paper's sample (from 2022-02).
 - **Sources.** BIS WP 1087 (2023), Table 8 (OKEx skew −0.21*** at 1 month, −0.14*** at 3 months; returns −0.05***, −0.14***).
-- **Data.** Coin-margined and USDT-margined quarterly klines (front quarter, roll 7 days before expiry) → annualized basis, standardized on an expanding window; BTC daily closes; **evaluation 2022-02-01 to 2025-12-08** (S3 kill-only); ETH as a kill-only sign check.
+- **Data.** Coin-margined and USDT-margined quarterly klines (front quarter, roll 7 days before expiry) → annualized basis, standardized on an expanding window; BTC daily closes; **evaluation origins 2022-02-01 to 2025-12-08 − h** (the 1-month and 3-month windows close by 2025-12-08, 2.3; S3 kill-only on the same rule); ETH as a kill-only sign check.
 - **Metric.** Regression of the next-1-month and next-3-month realized skewness (and return) on the basis, sampled on non-overlapping windows; HAC (Newey-West lag ≥ horizon in days) plus a block bootstrap; for overlapping long horizons the t is divided by √h (Hjalmarsson) as a cross-check.
 - **Benchmark.** Zero slope.
 - **Pass (replicates).** Same sign as the paper and p < 0.05 after Holm, for skewness at 1 or 3 months. The return regressions are reported and counted in the same Holm family as the failed funding/premium core filter (they cannot pass on their own).
@@ -327,7 +345,7 @@ Shared data: Binance funding (`data/research_cache/funding/`, 2020-01+), premium
 ### B2.3 onchain_valuation-H1: valuation as a tail-risk predictor (test_now)
 - **Statement.** An adaptive MVRV-Z (one fixed spec: 2-year trailing σ) plus the distance of price from realized price (CapMrktCurUSD / CapMVRVCur) predicts P(peak-to-trough drawdown ≥ 30% within the next 90 days) better than the base rate and better than the same model on price-only inputs (Mayer multiple, drawdown from the all-time high).
 - **Sources.** Glassnode MVRV x Mayer bands; Grobys et al. 2026; onchain_valuation §1 (tail use untried).
-- **Data.** Coin Metrics + BTC daily closes, 2014-01-01 to 2026-05-23 (S3 = 2025-12-09 to 2026-05-23); logistic refit quarterly, walk-forward.
+- **Data.** Coin Metrics + BTC daily closes, origins 2014-01-01 to 2026-05-23 (S3 origins = 2025-12-09 to 2026-05-23); logistic refit quarterly, walk-forward, on rows whose 90-day outcome window had closed by the refit date (embargo 90 days, 2.3); the last S1 and S2 origins are 90 days before each window's end.
 - **Metric.** Brier skill score and AUC; block bootstrap with 90-day blocks.
 - **Benchmarks.** (a) base rate; (b) the price-only logistic.
 - **Pass.** BSS > 0 against both benchmarks with p < 0.05 after StepM/Holm in F-CRASH, in S1 and S2; effective N (non-overlapping 90-day windows, about 55) reported.
@@ -339,13 +357,15 @@ Shared data: Binance funding (`data/research_cache/funding/`, 2020-01+), premium
 - **Merged:** sentiment_attention_news-H13V (attention × carry joint flag).
 - **Statement.** (A) A top-decile 30-day return together with top-decile abnormal Binance trade count (log trade count orthogonalized to lagged RV and lagged volume, expanding) raises P(drawdown ≥ 15% within 30 days) beyond the same high-return days without the attention spike. (B) The joint flag "top-decile abnormal trade count and top-decile funding or premium" (both lagged a day) raises it beyond either single flag.
 - **Sources.** Da-Engelberg-Gao 2011; Kristoufek 2013/2015; Garcia et al. 2014; BIS WP 1087.
-- **Data.** Binance spot BTCUSDT daily klines (number of trades), Bitstamp closes; (A) 2017-08 to 2025-12-08, (B) 2020-01 to 2025-12-08.
+- **Seen ((B)).** The funding-or-premium half of the joint flag re-tests research V0.06 test 7 on the same pre-vault data (B2.1); its earlier trials are counted once in F-CRASH (2.9), and (B) carries the seen hurdle t ≥ 3.8 (2.8). (A) is not seen.
+- **Data.** Binance spot BTCUSDT daily klines (number of trades), Bitstamp closes; origins (A) 2017-08 to 2025-12-08 − 30 days, (B) 2020-01 to 2025-12-08 − 30 days (2.3).
 - **Metric.** Conditional probability ratio vs the base rate and vs the matched comparison group; 30-day block bootstrap.
 - **Benchmark.** Base rate; (A) the high-return/no-spike group; (B) the larger single-flag ratio.
-- **Pass.** Ratio ≥ 1.5 with CI excluding 1 in both S1 and S2 (and, for B, above the larger single-flag ratio).
+- **Pass.** Ratio ≥ 1.5 with CI excluding 1 in both S1 and S2 (and, for B, above the larger single-flag ratio, with the bootstrap t of the log ratio ≥ 3.8 pooled over S1 and S2).
+- **S3.** If a flag has no active day in S3, its S3 check is recorded "S3 kill not applicable" (2.3).
 - **Trials.** 2.
 - **Power.** Few flag episodes (descriptive unless the CI is decisive).
-- **Pass →** the flag enters M* (β = +0.4). A V7ns size cap on flag days is **not** tested here; it would need a later PREREG. **Fail →** recorded.
+- **Pass →** the flag enters M* (β = +0.4), not M0. A V7ns size cap on flag days is **not** tested here; it would need a later PREREG. **Fail →** recorded.
 
 ---
 
