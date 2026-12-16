@@ -93,8 +93,8 @@ w = (A or {}).get('windows') or {}; w7 = w.get('7') or w.get(7) or next(iter(w.v
 check('7c. the attribution has a short component (V7 without interest minus V7 without interest and short)', 'short' in ATR.KEYS and isinstance(w7, dict) and 'short' in w7, w7)
 
 # ---- 8. the time-weighted real index
-class FB:
-    name = 'main'; st = dict(flows=[]); status = dict(equity=200.)
+class FB:      # V0.10: with its start value (200$): a plain value / start ratio would count the deposit below as a gain (the mutation of 8 is caught)
+    name = 'main'; st = dict(flows=[], start_equity=200.); status = dict(equity=200.)
     def perf_ratio(self, eq): return 1.10
 E.LOOP.st.pop('real_twr_anchor', None); E.LOOP.st.setdefault('ledger', {})['real'] = [['2026-12-01', 100.]]
 v1 = E.real_index(FB()); FB.status = dict(equity=400.)                    # a deposit doubled the money; perf_ratio is unchanged

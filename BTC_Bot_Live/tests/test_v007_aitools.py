@@ -57,9 +57,11 @@ check('2c. a refused turn with a tool call in it: the tool never runs', calls ==
 S, fc = sup([Msg([tool('t%d' % k, 'cost_report', {})], 'tool_use') for k in range(3)] + [Msg([text(json.dumps(ANS, ensure_ascii=False))], 'end_turn')], tool_rounds=3)
 S.tool_fn = lambda n, i: {}; r = S.review_now({'d': 1})
 check('2d. the last allowed round is sent with tool_choice none, so it must answer', r['ok'] and fc.sent[-1].get('tool_choice') == {'type': 'none'} and len(fc.sent) == 4)
-S, fc = sup([Msg([tool('t%d' % k, 'cost_report', {})], 'tool_use') for k in range(6)], budget_usd_month=.1)
+# V0.10: a cap the review itself fits in (0.40$ >= its worst case of 0.39$), so it starts and a later round is stopped (with 0.10$ the review was
+# refused before its first round, and the check of each round was never reached)
+S, fc = sup([Msg([tool('t%d' % k, 'cost_report', {})], 'tool_use') for k in range(6)], budget_usd_month=.4)
 S.tool_fn = lambda n, i: {'big': 'x' * 6000}; r = S.review_now({'d': 1})
-check('2e. the monthly cap is checked before every round: the review stops when the next round could pass it', not r['ok'] and 'התקרה' in str(r.get('error')) and S.spent() <= .1 + 1e-9, (r.get('error'), S.spent()))
+check('2e. the monthly cap is checked before every round: the review stops when the next round could pass it', not r['ok'] and 'עצרה את הסבב' in str(r.get('error')) and 1 < len(fc.sent) < 6 and S.spent() <= .4 + 1e-9, (r.get('error'), len(fc.sent), S.spent()))
 S, fc = sup([Msg([text(json.dumps(ANS, ensure_ascii=False))], 'end_turn')], tools=False); S.tool_fn = lambda n, i: {}
 S.review_now({'d': 1}); check('2f. tools off: one call with the dossier only (as V0.06)', 'tools' not in fc.sent[0])
 
