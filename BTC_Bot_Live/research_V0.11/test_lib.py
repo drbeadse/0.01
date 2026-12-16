@@ -4,6 +4,7 @@ A5 (gap_verify_added_direction_notes-H4) and the power table of A9 are run by b_
 Each check returns dict(ok=bool, ...); the results go to out/L/acceptance.json (merged by name)."""
 import os, sys, json, time, re, glob, tempfile
 sys.dont_write_bytecode = True
+os.environ.setdefault('OMP_NUM_THREADS', '2'); os.environ.setdefault('OPENBLAS_NUM_THREADS', '2'); os.environ.setdefault('NUMBA_NUM_THREADS', '2')   # at most 2 cores
 import numpy as np, pandas as pd
 import lib, lib_engine as LE, lib_stats as LS
 

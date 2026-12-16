@@ -6,6 +6,9 @@ batch's results. Stages (run in this order; 'power' may run as two parts in para
    python3 b_L.py merge        power.csv + power.sha256, proposal list
    python3 b_L.py downloads    one small request per downloader (logged)
    python3 b_L.py report       acceptance summary and RESULTS_L.md
+ Fix round (verifier findings, before any B batch): sleeves (benchmark-only sleeve P&L templates for B3.4 / B8.2 guard, registered as
+ infrastructure), sleeve_check (IF-HAC vs bootstrap t on sleeve worlds), power 0 2 / power 1 2 / merge (the whole table again), refcheck
+ (reference numbers, no label), bookkeeping (the D-L5 dry run counted), l1rerun (L.1 under the final code, counted), report.
 Outputs: out/ (prereg.sha256, app_snapshot.sha256, port_provenance.csv, trials.jsonl, downloads.jsonl, crash_registry.csv/.sha256,
 bench.sha256, power.csv/.sha256) and out/L/ (acceptance.json, L1.json, spans.csv, switch.json, templates.pkl, power parts, RESULTS_L.md)."""
 import os, sys, json, time, pickle, glob

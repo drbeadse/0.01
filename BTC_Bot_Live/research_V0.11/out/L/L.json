@@ -122,7 +122,7 @@
  "power_sha256": "3f87e980fbe0b32d5fe807ec4d9326c07b01d102aac9d8e18247535fd4f09532",
  "power_first_sha256": "d18041ec9c4b9a4223e2612f608093bb66529d8c45dd9ea070bcf78ff6ae2276",
  "proposal_list_sha256": "79fa348fa6f2c6de36144fd6b3f0ff8071eefc0f266226e538b4011c276ab507",
- "L1_rerun_identical": null,
+ "L1_rerun_identical": true,
  "A5_reading": "needs the owner's confirmation before B1 or B2 run",
  "guarded_entry_points": 32,
  "verification_log": [
@@ -166,7 +166,7 @@
    "n": "7",
    "severity": "minor",
    "finding": "Register and blinding bookkeeping: the D-L5 dry run was not counted; D-L12 rewrote two lines in place; L.1's key hashes code edited after the run.",
-   "outcome": "Fixed: the dry run is now a counted rerun (one appended line, D-L5); the in-place rewrite is disclosed in D-L12 and the fix round only appended; L.1 was rerun once under the final code as a registered, counted rerun (D-L17): not run."
+   "outcome": "Fixed: the dry run is now a counted rerun (one appended line, D-L5); the in-place rewrite is disclosed in D-L12 and the fix round only appended; L.1 was rerun once under the final code as a registered, counted rerun (D-L17): identical to the first run."
   },
   {
    "n": "8",

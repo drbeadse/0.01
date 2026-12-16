@@ -97,7 +97,7 @@
   },
   "detectors_ok": true,
   "ok": true,
-  "seconds": 7.9
+  "seconds": 7.2
  },
  "A6": {
   "guarded_entry_points": [
@@ -168,7 +168,7 @@
   "modules_outside_snapshot": [],
   "app_on_sys_path": false,
   "ok": true,
-  "seconds": 0.1
+  "seconds": 0.2
  },
  "A9_dsr": {
   "raises_without_var_sr": true,
@@ -214,12 +214,12 @@
   "bid_mask_zeros_vs_v7z": 0.0,
   "deposit_hook_vs_frozen_monthly": 0.0,
   "ok": true,
-  "seconds": 35.0
+  "seconds": 32.3
  },
  "A1_value_percentile_hook": {
   "max_abs_E0_diff": 0.0,
   "ok": true,
-  "seconds": 57.0
+  "seconds": 60.5
  },
  "A2": {
   "cagr": 71.44199899689234,
@@ -233,7 +233,7 @@
   "corr_ok": true,
   "series_pkl": "present (compared with the fixed 10 USD minimum it was built with; the price-dependent minimum is reported beside it)",
   "ok": true,
-  "seconds": 8.2
+  "seconds": 4.9
  },
  "A2b": {
   "first_target_day": "2011-08-19",
@@ -251,7 +251,7 @@
   "median_abs_rel": 0.0,
   "p99_abs_rel": 2.1904425363319337e-16,
   "ok": true,
-  "seconds": 2.8
+  "seconds": 2.1
  },
  "A4": {
   "fwer": {
@@ -321,14 +321,14 @@
   "km_ok": true,
   "note": "MCS validated at alpha 0.05 (A4 asks for <= 7%); the entries use the 90% MCS, whose nominal error is 10% (mcs10 is reported)",
   "ok": true,
-  "seconds": 15.8
+  "seconds": 15.9
  },
  "A4_power_of_tests": {
   "stepm_rejects_member0": true,
   "spa_p": 0.0,
   "mcs_excludes_worse": true,
   "ok": true,
-  "seconds": 0.1
+  "seconds": 0.2
  },
  "A10": {
   "quote_minutes": 1152000,
@@ -357,7 +357,7 @@
    "sell"
   ],
   "ok": true,
-  "seconds": 1.8
+  "seconds": 1.9
  },
  "A9_power_table": {
   "rows": 131,
