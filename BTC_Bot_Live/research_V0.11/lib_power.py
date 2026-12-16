@@ -22,9 +22,16 @@ World construction (fixed here, before any outcome; written beside every arm in 
     overlays; (V7 - V7ns)/2 for the short leg; V7 - V7ns for multi-coin); the arm = benchmark + noise with its lower tail scaled about the
     5% quantile so that its CVaR 5% is delta* better than the benchmark's, mean restored (2.8 rule c); ΔCVaR's t uses the influence-
     function HAC SE (asymptotically the paired-bootstrap t; batch L compares the two on 20 worlds and reports the ratio);
+    The tracking noise is batch L's a-priori addition to 2.8 rule c (which names only the scaled tail): its size decides the labels of the
+    money arms, so out/power.csv prints beside each the power with the noise at half and at zero size (reference only; D-L14);
+  * sleeve arms (B3.4, B8.2's guard; batch L fix round): the benchmark is the arm's own sleeve (the no-stop crash-buy and ladder at both fee
+    levels, the ungated harvest sleeve) from benchmark-only runs of the L.6 simulators in S1 + S2; tracking noise only on the sleeve's
+    active days, scaled to the B3.1 world's relative size; the rest as the money arms (sim_sleeve);
   * family gates: StepM / SPA by the critical value of the max of m equicorrelated (rho 0.5) normal statistics (the arm is the strongest
     member, so its step-down adjusted p is the first step's); Holm by p * m; DSR through trials.Trials.dsr with N of 2.9 and var_sr = 1/n
-    (the floor; the measured cross-arm variance exists only after the runs); PBO by CSCV (16 blocks) with the other members null.
+    (the floor; the measured cross-arm variance exists only after the runs); PBO by CSCV (16 blocks) with the other members null. DSR and
+    PBO use the same S2 world that met the window conditions (fix round; the first version drew fresh worlds for them).
+  * every power is printed with its Monte Carlo SE sqrt(p (1 - p) / worlds) (out/power.csv, mc_se).
 Arms whose simulated world and pass rule are identical (for example the isotonic and Platt arms of one source) share their random
 numbers (seed = a hash of the spec), so their labels cannot differ by Monte Carlo noise alone.
 Every 'better' condition is planted at delta*, non-inferiority margins at no change, coverage, calibration and independence at their
@@ -74,7 +81,7 @@ def _ma(e, h):
 
 # ------------------------------------------------------------------ simulators
 def dm_t(d, h):
-    r = LS.dm_hln(d, h); return r['stat'], r['p_one']
+    r = LS._dm_hln(d, h); return r['stat'], r['p_one']
 
 def sim_mean(A, delta, rng):
     """forecast mean-loss arms. Returns True if the arm's full pass rule is met in this world."""
@@ -156,7 +163,7 @@ def sim_crash(A, delta, rng):
             if tstat(d) < 1.96: return False
         elif d.mean() <= 0: return False
         if A.get('calib'):
-            try: cs = LS.calib_slope(pa, y)
+            try: cs = LS._calib_slope(pa, y)
             except Exception: return False
             if not (.7 <= cs['slope'] <= 1.3) or cs['ci90'][1] < 1 or cs['ci90'][0] > 1: return False
     if A.get('pooled_hurdle'):
@@ -171,7 +178,7 @@ def sim_calib2(A, delta, rng):
     def cell(n, p0):
         z = rng.standard_normal(n); p = np.clip(p0 * np.exp(.5 * z - .125), 1e-4, .95); y = (rng.random(n) < p).astype(float)
         if y.sum() < 2 or y.sum() > n - 2: return False
-        try: cs = LS.calib_slope(p, y)
+        try: cs = LS._calib_slope(p, y)
         except Exception: return False
         return bool(.7 <= cs['slope'] <= 1.3 and abs(cs['obs_pred'] - 1) <= .25)
     if not all(cell(n, p0) for n, p0 in A['btc_cells']): return False
@@ -272,8 +279,8 @@ def sim_cov(A, delta, rng):
         n = W['n']
         for (rate, lo, hi, nb) in A.get('exceed', []):     # exceedance rate at its nominal; nb non-overlapping blocks per window (horizon)
             m = max(10, int(n / nb)); h = (rng.random(m) < rate).astype(int)
-            if LS.kupiec(h, rate)['p'] <= .05: return False
-            c = LS.christoffersen(h, rate)
+            if LS._kupiec(h, rate)['p'] <= .05: return False
+            c = LS._christoffersen(h, rate)
             if c['p_ind'] <= .05: return False
             x = h.sum(); a_, b_ = sst.beta.ppf(.05, x, m - x + 1) if x > 0 else 0., sst.beta.ppf(.95, x + 1, m - x)
             if not (a_ >= lo and b_ <= hi): return False
@@ -283,7 +290,7 @@ def sim_cov(A, delta, rng):
                 c = (rng.random(m) < cov).mean()
                 if abs(c - cov) > tol: return False
         if A.get('band'):                                   # B7.5: P(miss after miss) <= 22% with 90% upper <= 25%; LR_ind p > .05; coverage CI in [78, 82]
-            miss = (rng.random(n) < .2).astype(int); c = LS.christoffersen(miss, .2)
+            miss = (rng.random(n) < .2).astype(int); c = LS._christoffersen(miss, .2)
             n1 = c['n11'] + c['n10']; q = c['p_hit_after_hit']; up = q + 1.645 * np.sqrt(max(q * (1 - q), 1e-9) / max(n1, 1))
             if not (q <= .22 and up <= .25 and c['p_ind'] > .05): return False
             cv = 1 - miss.mean(); se = np.sqrt(cv * (1 - cv) / n)
@@ -352,23 +359,23 @@ def money_conditions(A, ra, rb, rng, delta):
     if A.get('pnl_ni'):            # sleeve mean P&L non-inferior: lower 95% bound of the mean difference >= -10% |mean of the benchmark|
         d = ra - rb; lb = d.mean() - 1.645 * d.std(ddof=1) / np.sqrt(len(d))
         if lb < -.1 * abs(rb.mean()): return False
-    d = np.minimum(rb, 0) ** 2 - np.minimum(ra, 0) ** 2; td = LS.fixedb_t(d)['t'] if len(d) < 6000 else _lrv_t(d)
+    d = np.minimum(rb, 0) ** 2 - np.minimum(ra, 0) ** 2; td = LS._fixedb_t(d)['t'] if len(d) < 6000 else _lrv_t(d)
     m = A.get('fam_m', 1)
     if m > 1 and A.get('spa', True) and td < c_max(m, .10): return False
     if m > 1 and td < c_max(m, .05): return False
     return True
 
 def sim_money(A, delta, rng):
-    out = []
+    last = None
     for W in A['windows']:
         n = W['n']; ra, rb = _money_window(A, n, delta, rng)
         if not money_conditions(A, ra, rb, rng, delta): return False
-        if A.get('fees2'):              # the second fee level: correlated world (noise rho 0.9)
+        if A.get('fees2'):              # the second fee level: the same benchmark draw, noise correlated 0.9 with the first level's
             rb2, eps2 = _money_draw(n, rng, A.get('noise', 'gate'), A.get('noise_scale', 1.))
             ra2 = _plant(rb, .9 * (ra - rb - (ra - rb).mean()) + np.sqrt(1 - .81) * (eps2 - eps2.mean()), delta) if delta > 0 else rb + eps2
             if not money_conditions(A, ra2, rb, rng, delta): return False
         if A.get('v7z'):                # B3.1: CAGR >= v7z's (planted +2 points), and risk no worse than v7z's or Calmar better
-            _, epz = _money_draw(n, rng, 'gate'); z = ra + (epz - epz.mean()); z = z - z.mean() + ra.mean() - .02 / 365
+            _, epz = _money_draw(n, rng, 'gate', A.get('noise_scale', 1.)); z = ra + (epz - epz.mean()); z = z - z.mean() + ra.mean() - .02 / 365
             if LS.cagr(ra) < LS.cagr(z): return False
             if not ((LS.maxdd(ra) >= LS.maxdd(z) and LS.cvar(ra) >= LS.cvar(z)) or LS.calmar(ra) > LS.calmar(z)): return False
         if A.get('calmar_line'):        # B4.1: Calmar better than the fixed-fraction line at equal MaxDD (planted +2 CAGR points)
@@ -379,13 +386,15 @@ def sim_money(A, delta, rng):
         if A.get('precision'):          # B3.2: Red-day precision >= 0.48 (planted 0.52 = expit(logit(0.33) + 2 x 0.4))
             nr = max(1, int(n * A['precision'][1])); k = rng.binomial(nr, A['precision'][0])
             if k / nr < .48: return False
-        out.append(ra.mean() - rb.mean())
+        last = (ra, rb)
+    # DSR and PBO on the same draws as the last window (S2) that met the window conditions (batch L fix round; the first version drew
+    # fresh, independent worlds for them, which understated the joint power)
     if A.get('dsr'):
-        rb, eps = _money_draw(A['windows'][-1]['n'], rng, A.get('noise', 'gate'), A.get('noise_scale', 1.)); ra = _plant(rb, eps, delta) if delta > 0 else rb + eps
+        ra, rb = last
         d = np.minimum(rb, 0) ** 2 - np.minimum(ra, 0) ** 2; m = LS.sr_moments(d)
         if LS.dsr(m['sr'], m['n'], A['dsr'], m['skew'], m['kurt'], 1. / m['n']) < .95: return False
     if A.get('pbo'):
-        n = A['pbo'][1]; k = A['pbo'][0]; rb, eps = _money_draw(n, rng, A.get('noise', 'gate'), A.get('noise_scale', 1.)); ra = _plant(rb, eps, delta) if delta > 0 else rb + eps
+        k, n = A['pbo']; ra, rb = last if len(last[1]) == n else _money_window(A, n, delta, rng)
         M = [np.minimum(rb, 0) ** 2 - np.minimum(ra, 0) ** 2]
         for _ in range(k - 1):
             _, e2 = _money_draw(n, rng, A.get('noise', 'gate'), A.get('noise_scale', 1.)); r2 = rb + e2 - e2.mean(); M.append(np.minimum(rb, 0) ** 2 - np.minimum(r2, 0) ** 2)
@@ -396,6 +405,55 @@ def sim_money(A, delta, rng):
     if A.get('stress'):                 # B6.2: 2018-2019 under funding stresses not reversed
         ra, rb = _money_window(A, A['stress'], delta, rng)
         if LS.cvar(ra) - LS.cvar(rb) <= 0: return False
+    return True
+
+# ---- sleeve worlds (B3.4, B8.2's guard; batch L fix round, verifier finding 1): the benchmark is the arm's own sleeve, not the V7ns account.
+# TPL['sleeve'][name] holds the no-stop / ungated sleeve's daily P&L per fee level ('f0' = 0% + the 2 bp spread, 'f25' = 0.25%), its active
+# days (a position held or a trade closed), the standardized (v7z - V7ns) tracking noise on the same calendar days ('g') and kappa_<fee>, the
+# scale that gives the arm's tracking noise (on active days only) the same size relative to its benchmark as in B3.1's world
+# (SD(v7z - V7ns) / SD(V7ns)). Sleeves of one group share their days (crash-buy and ladder 2014-2025; harvest 2018-2025).
+def _sleeve_idx(T, n, rng):
+    L_ = len(T['g']); p = 1 / T['block']; idx = np.empty(n, np.int64); t = 0
+    while t < n:
+        s0 = rng.integers(L_); L = min(rng.geometric(p), n - t); idx[t:t + L] = (s0 + np.arange(L)) % L_; t += L
+    return idx
+
+def _sleeve_world(A, s, fee, idx, delta, rng, idx2=None):
+    T = TPL['sleeve'][s]; rb = np.asarray(T[fee], float)[idx]; g = np.asarray(T['g'], float)
+    gg = g[idx] if idx2 is None else .9 * g[idx] + np.sqrt(1 - .81) * g[idx2]
+    eps = A.get('noise_scale', 1.) * T['kappa_' + fee] * np.asarray(T['act'], float)[idx] * gg
+    ra = _plant(rb, eps, delta) if delta > 0 else rb + eps - eps.mean()
+    return ra, rb
+
+def sim_sleeve(A, delta, rng):
+    """sleeve-level money arms: every sleeve in A['sleeves'] must pass (the stricter reading, D-L10) at every fee level in A['fees'], in
+    every window; conditions as money_conditions (CVaR t >= 3.8 and its cut, P&L non-inferiority, MaxDD where the entry names it, the
+    F-SLEEVE gate on the sleeve's own d_t); DSR and PBO on the S2 world of each sleeve; S3 sign on a fresh 365-day world"""
+    S = A['sleeves']; last = {}
+    for W in A['windows']:
+        n = W['n']; idx = _sleeve_idx(TPL['sleeve'][S[0]], n, rng); idx2 = _sleeve_idx(TPL['sleeve'][S[0]], n, rng)
+        for s in S:
+            for j, fee in enumerate(A['fees']):
+                ra, rb = _sleeve_world(A, s, fee, idx, delta, rng, None if j == 0 else idx2)
+                if not money_conditions(A, ra, rb, rng, delta): return False
+                if j == 0: last[s] = (ra, rb, idx)
+    for s in S:
+        ra, rb, idx = last[s]
+        if A.get('dsr'):
+            d = np.minimum(rb, 0) ** 2 - np.minimum(ra, 0) ** 2; m = LS.sr_moments(d)
+            if LS.dsr(m['sr'], m['n'], A['dsr'], m['skew'], m['kurt'], 1. / m['n']) < .95: return False
+        if A.get('pbo'):
+            k, n = A['pbo']; M = [np.minimum(rb, 0) ** 2 - np.minimum(ra, 0) ** 2]
+            T = TPL['sleeve'][s]; act = np.asarray(T['act'], float)[idx]; g = np.asarray(T['g'], float); kap = A.get('noise_scale', 1.) * T['kappa_' + A['fees'][0]]
+            for _ in range(k - 1):     # the other members null: the same benchmark days, independent tracking noise on its active days
+                e2 = kap * act * g[_sleeve_idx(T, len(rb), rng)]; r2 = rb + e2 - e2.mean()
+                M.append(np.minimum(rb, 0) ** 2 - np.minimum(r2, 0) ** 2)
+            if _pbo_fast(np.array(M).T) >= .25: return False
+    if A.get('s3'):
+        idx = _sleeve_idx(TPL['sleeve'][S[0]], A['s3'], rng)
+        for s in S:
+            ra, rb = _sleeve_world(A, s, A['fees'][0], idx, delta, rng)
+            if LS.cvar(ra) - LS.cvar(rb) <= 0: return False
     return True
 
 _COMB = {}
@@ -413,8 +471,8 @@ def sim_fallback(A, delta, rng):
     difference has the tracking noise of the gate template; t >= 3.8 on its mean in S1 and S2, recovers >= 50% of the gap (point),
     DSR >= 0.95 with F-FALLBACK's N"""
     for W in A['windows']:
-        n = W['n']; _, eps = _money_draw(n, rng, 'gate'); d = delta / 100 / 365 + (eps - eps.mean())
-        t = LS.fixedb_t(d)['t']
+        n = W['n']; _, eps = _money_draw(n, rng, 'gate', A.get('noise_scale', 1.)); d = delta / 100 / 365 + (eps - eps.mean())
+        t = LS._fixedb_t(d)['t']
         if t < 3.8 or d.mean() * 365 * 100 < .5 * A['gap']: return False
         if A.get('holm_m', 1) > 1 and (1 - sst.norm.cdf(t)) * A['holm_m'] >= .05: return False
         m = LS.sr_moments(d)
@@ -422,7 +480,8 @@ def sim_fallback(A, delta, rng):
     return True
 
 SIM = dict(mean=sim_mean, prob=sim_prob, crash=sim_crash, calib=sim_calib2, ratio=sim_ratio, slope=sim_slope, spearman=sim_spearman, bp=sim_bp,
-           mae=sim_mae, ibs=sim_ibs, fillratio=sim_fillratio, cov=sim_cov, money=sim_money, fallback=sim_fallback)
+           mae=sim_mae, ibs=sim_ibs, fillratio=sim_fillratio, cov=sim_cov, money=sim_money, fallback=sim_fallback, sleeve=sim_sleeve)
+MONEY_SIMS = ('money', 'fallback', 'sleeve')      # the worlds with a tracking-noise scale (noise sensitivity columns of out/power.csv)
 
 # ------------------------------------------------------------------ the arms (124) of sections 4-13
 def _win(*ns, h=1): return [dict(n=n, h=h) for n in ns]
@@ -502,12 +561,15 @@ def build_arms(rates, mratio=None):
         for gt in ('A', 'B'):
             arm(arm=f'B3.3-{sl}-{gt}', entry='B3.3', hyp='tricks_lore-H4', family='F-SLEEVE', windows=_win(S1n, S2n), fam_m=16, fees2=True, maxdd_cut=.30, dsr=DSR_N['F_SLEEVE'], pbo=(16, S2n), s3=365, proposal=True,
                 bar='excess >= ungated, MaxDD >= 30% smaller, account CVaR t>=3.8, at 0%+2bp and 0.25%, S1 and S2; SPA/StepM', noise='gate', world='as B3.1 (account level); the second fee level a rho-0.9 correlated world', **money)
+    sw = ("the no-stop sleeve's own daily P&L (fraction of the sleeve; L.6 sims on Bitstamp minutes, 2014-01-02..2025-12-08, no minimum order, no B5.3 haircut), "
+          "crash-buy and ladder (both must pass), at 0% + 2 bp and 0.25% on the same days; tracking noise = (v7z - V7ns) noise on the sleeve's active days, "
+          "scaled to the B3.1 world's relative size SD(v7z - V7ns)/SD(V7ns), rho 0.9 across fee levels; lower tail scaled, mean restored; family gate, DSR and PBO on the sleeve's own d_t")
     for st in ('delayed_stop', 'cooldown', 'dd_stop'):
-        arm(arm=f'B3.4-{st}', entry='B3.4', hyp='sizing_risk_drawdown-H6', family='F-SLEEVE', sim='money', rule='c', source='2.8 rule c: 1.5 x the sized CVaR bar (20%) = 30%', delta=.30, unit='CVaR 5% cut (fraction)', engine=True,
-            windows=_win(S1n, S2n), fam_m=16, fees2=True, cvar_cut=.20, pnl_ni=True, maxdd_better=False, cagr_ni=False, dsr=DSR_N['F_SLEEVE'], pbo=(16, S2n), s3=365, proposal=True,
+        arm(arm=f'B3.4-{st}', entry='B3.4', hyp='sizing_risk_drawdown-H6', family='F-SLEEVE', sim='sleeve', rule='c', source='2.8 rule c: 1.5 x the sized CVaR bar (20%) = 30%', delta=.30, unit='CVaR 5% cut (fraction)', engine=True,
+            sleeves=['crashbuy', 'ladder'], fees=['f0', 'f25'], windows=_win(S1n, S2n), fam_m=16, cvar_cut=.20, pnl_ni=True, maxdd_better=False, cagr_ni=False, dsr=DSR_N['F_SLEEVE'], pbo=(16, S2n), s3=365, proposal=True,
             extra_gate=.10 if st == 'cooldown' else None, noise='gate',
-            bar='CVaR cut >= 20% (p<0.05, t>=3.8), mean P&L non-inferior (margin 10%), S1 and S2, both fees; SPA/StepM' + ('; runs only if the runs test p<0.10 (independence planted: 10%)' if st == 'cooldown' else ''),
-            world='as B3.1 on sleeve-level P&L')
+            bar='CVaR cut >= 20% (p<0.05, t>=3.8), mean P&L non-inferior (one-sided 95% lower bound >= -10% |no-stop mean|), S1 and S2, both fees, crash-buy and ladder; SPA/StepM' + ('; runs only if the runs test p<0.10 (independence planted: 10%)' if st == 'cooldown' else ''),
+            world=sw)
     # ---------------- B4 (F-RISK, F-SLEEVE, F-FALLBACK)
     arm(arm='B4.1-A', entry='B4.1', hyp='sizing_risk_drawdown-H1', family='F-RISK', windows=_win(S2n), fam_m=6, calmar_line=True, dsr=DSR_N['F_RISK'], pbo=(6, S2n), s3=365, label_apriori='descriptive-shadow (a priori, 2.12)',
         bar='S2 only: MaxDD & CVaR better at CAGR >= V7ns-1, Calmar above the fixed-fraction line; CVaR t>=3.8; SPA/StepM; DSR', noise='gate', world='as B3.1', **money)
@@ -612,8 +674,11 @@ def build_arms(rates, mratio=None):
     for a_ in ('cpi', 'fomc', 'fomc_next'):
         arm(arm=f'B8.2-{a_}', entry='B8.2', hyp='seasonality_calendar-H4', delta=.03, unit='relative QLIKE gain', source='2.8 rule c: 3% lower loss', p_bar=.05, holm_m=3, windows=_win(W_F1 - 1, S2n - 1), s3=365,
             bar='p < 0.05/3 with the same sign in S1 and S2 (must hold in S2); StepM', world='add-on: sigma_rel 0.31', **ad)
-    arm(arm='B8.2-guard', entry='B8.2', hyp='seasonality_calendar-H4', family='F-SLEEVE', windows=_win(W_F1, S2n), fam_m=16, pnl_ni=True, dsr=DSR_N['F_SLEEVE'], pbo=(16, S2n), s3=365, proposal=True, noise='gate',
-        gated_by=['B8.2-cpi', 'B8.2-fomc', 'B8.2-fomc_next'], bar='runs only if a dummy passes; sleeve CVaR lower (p<0.05, t>=3.8), MaxDD lower, P&L lost <= 10%; F-SLEEVE gate', world='as B3.1', **money)
+    arm(arm='B8.2-guard', entry='B8.2', hyp='seasonality_calendar-H4', family='F-SLEEVE', sim='sleeve', rule='c', source='2.8 rule c: risk claim, CVaR 5% 15% lower, mean restored', delta=.15, unit='CVaR 5% improvement (fraction)', engine=True,
+        sleeves=['harvest'], fees=['f0'], windows=_win(W_F1, S2n), fam_m=16, pnl_ni=True, maxdd_better=True, cagr_ni=False, dsr=DSR_N['F_SLEEVE'], pbo=(16, S2n), s3=365, proposal=True, noise='gate',
+        gated_by=['B8.2-cpi', 'B8.2-fomc', 'B8.2-fomc_next'], bar='runs only if a dummy passes; sleeve CVaR lower (p<0.05, t>=3.8), MaxDD lower, P&L lost <= 10% (one-sided 95% lower bound, 2.8 margins); F-SLEEVE gate',
+        world=("the ungated range-harvest sleeve's own daily return (frozen harvest arithmetic on the engine's 5-minute bars, 1,000 USD budget, fixed 10 USD minimum, 0% fee, "
+               "2018-01-01..2025-12-08); tracking noise = (v7z - V7ns) noise on its active days at the B3.1 world's relative size; lower tail scaled, mean restored"))
     arm(arm='B8.3-holiday', entry='B8.3', hyp='seasonality_calendar-H16V', delta=.03, unit='relative QLIKE gain', source='2.8 rule c', p_bar=.05, holm_m=2,
         windows=[dict(n=days('2021-11-01', '2025-12-08') - 1), dict(n=days('2018-01-01', '2021-10-31'), stepm=False)], t_min=1.645, bar='beats 95% of 1,000 pseudo-holidays (~ one-sided 5%), DM p<0.05/2 post-2021-11 and same sign before; StepM', world='add-on', **ad)
     arm(arm='B8.3-dst', entry='B8.3', hyp='seasonality_calendar-H16V', delta=.03, unit='relative QLIKE gain (hourly)', source='2.8 rule c', p_bar=.05, holm_m=2,
@@ -679,7 +744,7 @@ def nonrejection_rows(seed=lib.SEED0 + 1100, worlds=2000):
             rej = 0
             for _ in range(worlds):
                 h = (rng.random(W_S2) < p1).astype(int)
-                rej += (LS.kupiec(h, p0)['p'] < .05) if test == 'kupiec' else (LS.christoffersen(h, p0)['p_cc'] < .05)
+                rej += (LS._kupiec(h, p0)['p'] < .05) if test == 'kupiec' else (LS._christoffersen(h, p0)['p_cc'] < .05)
             rows.append(dict(kind='nonrejection', arm=f'B7.2-{test}-{lv}', entry='B7.2', family='F-DIST', misspecification=f'exceedance rate {p1:.1%} instead of {p0:.1%} (S2, 1 day)', power_at_misspec=rej / worlds))
     # B7.5: LR_ind against P(miss after miss) = 30% (80% bands: unconditional miss 20%)
     for hz, n in (('1h', 35000), ('4h', 8760), ('1d', W_S2)):
@@ -688,7 +753,7 @@ def nonrejection_rows(seed=lib.SEED0 + 1100, worlds=2000):
             m = np.zeros(n, int); m[0] = rng.random() < .2; p01 = (.2 - .2 * .3) / .8
             u = rng.random(n)
             for t in range(1, n): m[t] = u[t] < (.3 if m[t - 1] else p01)
-            rej += LS.christoffersen(m, .2)['p_ind'] < .05
+            rej += LS._christoffersen(m, .2)['p_ind'] < .05
         rows.append(dict(kind='nonrejection', arm=f'B7.5-LRind-{hz}', entry='B7.5', family='F-DIST', misspecification='P(miss after miss) = 30% (80% band)', power_at_misspec=rej / (worlds if n < 20000 else 300)))
     return rows
 
@@ -701,10 +766,18 @@ def run_power(worlds=1000, engine_worlds=200, mde_grid=(.25, .5, .75, 1., 1.5, 2
             base.update(power_at_delta=np.nan, power_at_bar=np.nan, mde80=np.nan, worlds=0, label=A.get('label'))
             rows.append(base); continue
         W = engine_worlds if A.get('engine') else worlds; seed = _spec_seed(A)
-        p = _arm_power(A, A['delta'], W, seed)
-        if A.get('after'): p *= float(np.prod([P.get(a, 0.) for a in A['after']]))
-        if A.get('gated_by'): p *= 1 - np.prod([1 - P.get(a, 0.) for a in A['gated_by']])
+        def _dep(q):
+            if A.get('after'): q *= float(np.prod([P.get(a, 0.) for a in A['after']]))
+            if A.get('gated_by'): q *= 1 - np.prod([1 - P.get(a, 0.) for a in A['gated_by']])
+            return q
+        p = _dep(_arm_power(A, A['delta'], W, seed))
         P[A['arm']] = p
+        extra = dict(mc_se=round(float(np.sqrt(max(p * (1 - p), 0.) / W)), 4))
+        if A['sim'] in MONEY_SIMS:      # reference only (D-L14): the same worlds with the tracking noise at half and at zero size
+            extra['power_noise_half'] = round(_dep(_arm_power(dict(A, noise_scale=.5), A['delta'], W, seed)), 4)
+            extra['power_noise_zero'] = round(_dep(_arm_power(dict(A, noise_scale=0.), A['delta'], W, seed)), 4)
+        if A['sim'] == 'sleeve' and len(A['sleeves']) > 1:     # reference only: each sleeve alone
+            extra['power_detail'] = json.dumps({s_: round(_dep(_arm_power(dict(A, sleeves=[s_]), A['delta'], W, seed)), 4) for s_ in A['sleeves']})
         # power at the bar (reference only)
         bar_eff = A.get('bar_effect', _bar_effect(A))
         pb = _arm_power(A, bar_eff, max(100, W // 4), seed + 7) if bar_eff is not None else np.nan
@@ -725,8 +798,8 @@ def run_power(worlds=1000, engine_worlds=200, mde_grid=(.25, .5, .75, 1., 1.5, 2
         lab = A.get('label_apriori')
         if lab is None: lab = 'powered' if p >= .5 else 'descriptive-shadow'
         if A.get('delta') is not None and bar_eff is not None and A['delta'] is not None and abs(A['delta']) <= abs(bar_eff) and A['rule'] == 'b': lab = 'descriptive-shadow (delta* not above the bar)'
-        base.update(power_at_delta=round(p, 4), power_at_bar=round(pb, 4) if pb == pb else np.nan, mde80=mde, mde_grid=json.dumps([(g, round(q, 3)) for g, q in grid]), worlds=W, label=lab)
-        rows.append(base); log(f"{A['arm']:28s} power {p:.3f} bar {pb if pb == pb else float('nan'):.3f} mde80 {mde:.4g} [{lab}] {time.time() - t0:.1f}s")
+        base.update(power_at_delta=round(p, 4), power_at_bar=round(pb, 4) if pb == pb else np.nan, mde80=mde, mde_grid=json.dumps([(g, round(q, 3)) for g, q in grid]), worlds=W, label=lab, **extra)
+        rows.append(base); log(f"{A['arm']:28s} power {p:.3f} (se {extra['mc_se']:.3f}) bar {pb if pb == pb else float('nan'):.3f} mde80 {mde:.4g} [{lab}] {extra.get('power_noise_half', '')} {extra.get('power_noise_zero', '')} {extra.get('power_detail', '')} {time.time() - t0:.1f}s")
     rows += nonrejection_rows()
     return pd.DataFrame(rows)
 
@@ -740,7 +813,7 @@ def _bar_effect(A):
     """the effect size at the arm's own pass bar (power there is for reference only)"""
     s = A['sim']
     if s == 'mean': return A.get('gain_bar') if A.get('gain_bar') is not None else 0.
-    if s in ('money',): return A.get('cvar_cut') or 0.
+    if s in ('money', 'sleeve'): return A.get('cvar_cut') or 0.
     if s == 'fallback': return .5 * A['gap']
     if s == 'crash': return 0.
     if s == 'prob': return 1e-9

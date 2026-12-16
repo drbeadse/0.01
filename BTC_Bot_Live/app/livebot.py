@@ -121,7 +121,8 @@ WARN_HE = dict(balance='היתרה בבורסה לא תואמת לספרי הב�
 WARN_RISK = dict(balance='הבוט ממשיך לסחור לפי ספרים שאולי לא נכונים: הוא עלול לקנות או למכור כמות שגויה.', unknown='הפקודות האלה נשארות בבורסה ויכולות להתמלא; הבוט לא מנהל אותן.',
                  twin='אם באמת רץ עותק שני, שניהם סוחרים על אותו כסף ועלולים לשלוח פקודות כפולות.', expect='הבוט ממשיך לפתוח כניסות חדשות למרות שהמציאות גרועה ממה שהמודל ציפה.')
 OVERRIDES = dict(pause_api='הבורסה לא עונה', pause_feed='אין מחיר חי', pause_plan='התוכנית מהמנוע ישנה', pause_dq='איכות הנתונים', pause_price='מחיר CEX.IO רחוק מ-Bitstamp', pause_daycap='תקרת הפקודות היומית',
-                 risk='רשות הסיכון חוסמת כניסות', dq_entry='שעון המחשב לא מדויק', sync='מצב הפקודות בבורסה לא אושר', hv_stop='תקרת ההפסד של קציר הטווח', lessons='לקח ממעגל הטעויות חוסם כניסות')
+                 risk='רשות הסיכון חוסמת כניסות', dq_entry='שעון המחשב לא מדויק', sync='מצב הפקודות בבורסה לא אושר', hv_stop='תקרת ההפסד של קציר הטווח', lessons='לקח ממעגל הטעויות חוסם כניסות',
+                 pause_guards='בדיקות הבטיחות של הצעד נכשלו')      # V0.11 (S0-16, safety.guards_failclosed)
 SLEEVE_HE = {'core': 'ליבה', 'bid': 'קניית טווח', 'swing': 'תנודה קצרה', 'test': 'בדיקה', 'liq': 'מכירת חירום', 'manual': 'ידני', 'lab': 'כלל מהמעבדה', 'harvest': 'קציר טווח', 'stale': 'פקודה ישנה של הבוט'}
 HV_CONFIRM = 'אני מאשר קציר טווח בכסף אמיתי'
 # V0.10: the reason codes of set_harvest / hv_real_why refusals (the answer's 'code'), so a caller decides by the code and not by matching the
@@ -587,7 +588,23 @@ V006_SAFE.update(hv_release_v2=(True, 'קציר שלא יכול לקנות: המ
                  usd_reconcile=(True, 'הדולרים בבורסה מושווים לספרים: פער שלא מוסבר נצבר (usd_drift) ומעל 0.25$ יש אזהרה פעם ביום (לא חוסם). כבוי = V0.10'),
                  hidden_fee_strict=(True, 'עמלה נסתרת נרשמת רק כשצד הביטקוין של החלון תואם והעמלה סבירה (עד פי 1.25 מעמלת ה-taker); אחרת היא פער דולרים. כבוי = V0.10'),
                  div_core_only=(True, 'הפער מול התאום על נייר נמדד על החלק של V7 בלבד (הליבה וקניית הטווח), בלי הרווח של הקציר או הכסף שלו. כבוי = V0.10'))
-HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait')      # V0.11 (S0-05): reasons that pass by themselves (no release)
+# V0.11 (stage 0, batch B5: S0-15, S0-16 of the audits). Each one off = V0.10 exactly.
+# S0-15: the executor swallowed an error in a plan part with 'except: pass' and allowed the order: a lessons field it could not read gave no
+# block, a size factor it could not read gave the full size, an enforced allocator cap it could not read gave no cap, and a fill whose cost
+# record failed left no trace. plan_parts_gate: a lessons part the executor cannot read, or one the engine marks failed (plan parts.lessons),
+# blocks new entries of the sleeves other than the core (code lessons_error; the 'lessons' override and lessons_gate still lift it); a size
+# factor that is not a number is 0 for those sleeves; an enforced allocator cap that is not a number is a cap of 0 for those sleeves (the
+# core keeps V7's size); a cost record that fails is counted (st costs_err, shown in status) with a message on the 1st and every 50th.
+# S0-16: one exception in the guards (the books against the exchange, the freshness pauses) aborted every step: no harvest, no core, no
+# chases, no save and no page, silently. guards_failclosed: the guards' exception pauses new orders (pause guards, code pause_guards; forced
+# exits still go) and the step goes on to save and publish; the pause ends when the guards pass again. step_fail_alert_n: that many failed
+# steps in a row (0 = never) send one message and mark status executor 'failing' (at most once an hour); the next good step says the money
+# path works again. Every good step stamps <account folder>/step_ok (at most every 30 s), which the guardian watches (guardian.watch_executor),
+# and st['applied'] records the last plan applied (its cycle id).
+V006_SAFE.update(plan_parts_gate=(True, 'חלק של התוכנית שלא נקרא (לקחים, גודל, תקרת המקצה) לא מתיר את הפקודה: הוא חוסם כניסות חדשות במסלולים שאינם הליבה. כבוי = V0.10'),
+                 guards_failclosed=(True, 'שגיאה בבדיקות הבטיחות של הצעד משהה פקודות חדשות (יציאות מאולצות ממשיכות) והצעד ממשיך לשמור ולהציג. כבוי = V0.10'),
+                 step_fail_alert_n=(3, 'אחרי כמה צעדים כושלים ברצף נשלחת הודעה שנתיב הכסף לא עובד (0 = אף פעם)'))
+HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait', 'lessons_error')      # V0.11 (S0-05): reasons that pass by themselves (no release); B5: a lessons part that failed is not the harvest's
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -2016,7 +2033,7 @@ class LiveBot:
         ps = self._pauses() if pauses else {}
         if ps: return ('pause_' + str(next(iter(ps))), 'השהיה: ' + ' · '.join(ps.values()))
         lb = self._lesson_block(sleeve) if sleeve else None
-        if lb: return ('lesson_block', lb['why'])
+        if lb: return (lb.get('code') or 'lesson_block', lb['why'])
         return None
 
     def _prune_entry_halts(self):
@@ -2076,6 +2093,13 @@ class LiveBot:
             return min(1., max(0., v)) if v == v else 1.
         except Exception: return 1.
 
+    @staticmethod
+    def _f01(x):
+        """V0.11 (S0-15): a factor from 0 to 1, or None when it is not a number (NaN or text)"""
+        try: v = float(x)
+        except Exception: return None
+        return min(1., max(0., v)) if v == v else None
+
     # ---------- 9.9.24: the error loop's lessons (lessons.py). The engine sends only lessons that are in force; a missing or broken field changes nothing.
     def _lessons(self, raw=False):
         """plan['lessons'] when the engine marks it enforced, else None. raw: also while the user's override holds (for the list of stops)."""
@@ -2085,14 +2109,35 @@ class LiveBot:
 
     def _lesson_block(self, sleeve):
         """A lesson in force that blocks new buys of this sleeve: dict(id, why), or None. It never touches a sale or an exit, never stops the
-        account, and the user's override 'lessons' lifts it."""
+        account, and the user's override 'lessons' lifts it.
+        V0.11 (S0-15, safety.plan_parts_gate): a lessons part that cannot be read (an error here), or one the engine marks failed (plan
+        parts.lessons), blocks the new buys of every sleeve but the core (code lessons_error); V0.10 swallowed the error and allowed the buy."""
+        if not self.safe('plan_parts_gate', True):
+            try:
+                L = self._lessons()
+                if not L or not sleeve: return None
+                for b in L.get('blocks') or []:
+                    if isinstance(b, dict) and b.get('sleeve') in (sleeve, '*'): return dict(id=b.get('id'), why=f"לקח {b.get('id') or ''}: {b.get('why') or 'אין כניסות חדשות'}")
+            except Exception: pass
+            return None
+        if not sleeve: return None
         try:
             L = self._lessons()
-            if not L or not sleeve: return None
-            for b in L.get('blocks') or []:
-                if isinstance(b, dict) and b.get('sleeve') in (sleeve, '*'): return dict(id=b.get('id'), why=f"לקח {b.get('id') or ''}: {b.get('why') or 'אין כניסות חדשות'}")
-        except Exception: pass
+            if L:
+                for b in L.get('blocks') or []:
+                    if isinstance(b, dict) and b.get('sleeve') in (sleeve, '*'):
+                        if b.get('id') == 'lessons_error': return self._lessons_error(sleeve, b.get('why'))
+                        return dict(id=b.get('id'), why=f"לקח {b.get('id') or ''}: {b.get('why') or 'אין כניסות חדשות'}")
+            pa = (self.plan or {}).get('parts')
+            if isinstance(pa, dict) and pa.get('lessons') == 'failed': return self._lessons_error(sleeve, 'המנוע לא הצליח לקרוא את מעגל הטעויות בנר הזה')
+        except Exception as e: return self._lessons_error(sleeve, f'החלק של הלקחים בתוכנית לא נקרא ({type(e).__name__})')
         return None
+
+    def _lessons_error(self, sleeve, why=None):
+        """V0.11 (S0-15): the fail-closed answer when the lessons part failed: a block for every sleeve but the core, under the lessons switch
+        and the user's override 'lessons' like any lesson"""
+        if sleeve == 'core' or not self.safe('lessons_gate', True) or self._ov('lessons'): return None
+        return dict(id='lessons_error', code='lessons_error', why='מעגל הטעויות לא נקרא: ' + str(why or 'אין כניסות חדשות במסלולים שאינם הליבה')[:160])
 
     def _relaxed(self, code):
         """True when a lesson the user promoted lifts this rule gate (gapaudit.GATES marks the few gates that may be lifted)."""
@@ -2140,13 +2185,17 @@ class LiveBot:
             try: mb = float(r['max_buy_usd']) if r.get('max_buy_usd') is not None else None
             except Exception: mb = None
             if mb is not None and mb == mb and u > max(mb, 0.): u = max(mb, 0.); notes.append(f'רשות הסיכון: עד {u:.2f}$'); cuts.append('risk_max_buy')
+        pg_ = self.safe('plan_parts_gate', True)     # V0.11 (S0-15): a part that cannot be read is no reason for more (fail-closed, never the core)
         try:
             # 9.9.24: a lesson in force makes a new buy of its sleeve smaller (a factor from 0 to 1, so never more)
             Ls = self._lessons(); sz = (Ls or {}).get('size')
             if isinstance(sz, dict):
-                f = min(self._num01(sz.get(sleeve, 1.)), self._num01(sz.get('*', 1.)))
+                if pg_ and sleeve != 'core' and any(self._f01(sz.get(k_, 1.)) is None for k_ in (sleeve, '*')): f = 0.     # a factor that is not a number
+                else: f = min(self._num01(sz.get(sleeve, 1.)), self._num01(sz.get('*', 1.)))
                 if f < 1.: u *= f; notes.append(f'מעגל הטעויות: גודל ×{f:g}'); cuts.append('lesson_size')
-        except Exception: pass
+            elif pg_ and sz is not None and sleeve != 'core': u = 0.; notes.append('מעגל הטעויות: הגודל בתוכנית לא נקרא'); cuts.append('lesson_size')
+        except Exception:
+            if pg_ and sleeve != 'core': u = 0.; notes.append('מעגל הטעויות: הגודל בתוכנית לא נקרא'); cuts.append('lesson_size')
         a = self._plan_part('alloc', 'alloc_gate')
         if a and a.get('enforce') is True:
             cu = ((a.get('caps_usd') or {}) if isinstance(a.get('caps_usd'), dict) else {}).get(sleeve)
@@ -2154,10 +2203,12 @@ class LiveBot:
                 cu = float(cu) if cu is not None else None
                 if cu is not None and cu == cu:
                     q = self.last_quote or {}; px = float(q.get('mid') or 0)
-                    held = {'core': self.st['core'].get('btc', 0.), 'bid': self.st['bid'].get('lot', 0.), 'swing': self.st['swing'].get('lot', 0.), 'lab': self.st['lab'].get('lot', 0.)}.get(sleeve)
+                    if pg_: held = float(((self.st['core'].get('btc', 0.)) if sleeve == 'core' else (self.st[sleeve].get('lot', 0.))) or 0.) if sleeve in ('core', 'bid', 'swing', 'lab') else None      # this sleeve's only
+                    else: held = {'core': self.st['core'].get('btc', 0.), 'bid': self.st['bid'].get('lot', 0.), 'swing': self.st['swing'].get('lot', 0.), 'lab': self.st['lab'].get('lot', 0.)}.get(sleeve)
                     room = max(cu - (held or 0.) * px, 0.) if held is not None and px > 0 else max(cu, 0.)
                     if u > room: u = room; notes.append(f'מקצה: תקרת {SLEEVE_HE.get(sleeve, sleeve)} {cu:.2f}$'); cuts.append('alloc_cap')
-            except Exception: pass
+            except Exception:
+                if pg_ and sleeve != 'core': u = 0.; notes.append(f'מקצה: התקרה של {SLEEVE_HE.get(sleeve, sleeve)} בתוכנית לא נקראה'); cuts.append('alloc_cap')
         ex = self._state_exec()
         if ex is not None:
             cs = self._num01(ex.get('max_cash_share', 1.))
@@ -2251,6 +2302,7 @@ class LiveBot:
         # is not refused by it (V0.10: once 30 orders were counted every order of every sleeve waited for midnight)
         sf_ = side == 'sell' and self.safe('daycap_sells_free', True)
         ps_ = {k: v for k, v in self._pauses().items() if not (sf_ and k == 'daycap')}
+        if side == 'sell' and 'guards' in ps_ and self.safe('guards_failclosed', True): ps_.pop('guards')      # V0.11 (S0-16): the guards' pause holds new buys only; a sale reduces risk
         if ps_ and not force:
             if self.st.get('_pause_note') != tuple(ps_): self.st['_pause_note'] = tuple(ps_); self._event('skip', 'פקודה נדחתה: ' + ' · '.join(ps_.values()), code='pause_' + str(next(iter(ps_))), ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return None
@@ -2529,7 +2581,8 @@ class LiveBot:
                                                         fee_rate=None if fr is None else round(fr, 6), maker=mk_, post_only=bool(rec.get('post_only')), mode=self.st.get('mode'),
                                                         cid=rec.get('cid'), arr=rec.get('arr'), cycle=rec.get('cycle'), rest=rec.get('rest'))])[-1000:]
             if rec.get('post_only') and mk_ is not None: self.st['post_only']['maker' if mk_ else 'taker'] = self.st['post_only'].get('maker' if mk_ else 'taker', 0) + 1
-        except Exception: pass
+        except Exception as e_:
+            if self.safe('plan_parts_gate', True): self._costs_err(e_)       # V0.11 (S0-15): counted and said, not lost in silence
         self.st.setdefault('churn_fill', {})[s] = self.clock()                 # V0.02: a fill of this sleeve (the churn count needs none in the hour)
         if self.st.get('mode') == 'live':                                # 9.9.3: known fills, for the deposit/withdrawal check
             self.st.setdefault('flow_fills', []).append((-sign * delta * px - fee, sign * delta, rec.get('cid'), delta * px))      # V0.02: and which fill, of what value
@@ -2541,6 +2594,14 @@ class LiveBot:
         if jq is None: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(delta, 8), price=round(px, 2), usd=round(delta * px, 2), fee=round(fee, 4), cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
         elif jq > 1e-12: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(jq, 8), price=round(px, 2), usd=round(jq * px, 2), fee=round(fee * jq / delta, 4) if delta > 0 else 0., cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
         self._event('fill', f"{SLEEVE_HE.get(s, s)}: {'קנייה' if sign > 0 else 'מכירה'} {delta:.6f} BTC ב-{px:,.1f}$", push=jq is None or jq > 1e-12)
+
+    def _costs_err(self, e):
+        """V0.11 (S0-15, safety.plan_parts_gate): a fill whose cost record (the fee and the slippage the measured fee is learned from) could not
+        be written: counted in st['costs_err'] (n, t, last; shown in status), with a message on the 1st and every 50th. The fill itself is booked."""
+        c = self.st.get('costs_err') if isinstance(self.st.get('costs_err'), dict) else {}
+        c['n'] = int(c.get('n') or 0) + 1; c['t'] = round(self.clock()); c['last'] = f'{type(e).__name__}: {e}'[:160]; self.st['costs_err'] = c
+        if c['n'] == 1 or c['n'] % 50 == 0:
+            self._event('warn', f"רישום העלות של מילוי נכשל ({c['n']} פעמים): {c['last']}. המילוי נרשם בספרים, אבל העמלה והחלקה שלו חסרות במדידה", push=True)
 
     def _cancel(self, rec, resend=False, why=None):
         if rec.get('final') and not rec.get('lost'): return
@@ -2745,9 +2806,61 @@ class LiveBot:
     def run(self):
         while not self.stop:
             t0 = time.time()
-            try: self.step()
-            except Exception: self.log('live step', traceback.format_exc()[-600:])
+            try: self.step(); self._step_good()                   # V0.11 (S0-16): the step's health (step_ok, executor failing / working again)
+            except Exception: self._step_bad(traceback.format_exc())
             time.sleep(max(1., float(self.cfg['poll_sec']) - (time.time() - t0)))
+
+    def _step_good(self):
+        """V0.11 (S0-16): a step that ran to its end. Stamps <account folder>/step_ok (its time; at most every 30 s) and st['step_ok'] (a record,
+        always), which the guardian reads (guardian.watch_executor); when the steps had been failing, one message says the money path works again."""
+        self._step_fails = 0
+        with self.lock:
+            try:
+                if time.time() - float(getattr(self, '_step_ok_t', 0) or 0) >= 30:
+                    self._step_ok_t = time.time(); p_ = f'{self.dir}/step_ok'; open(p_, 'a').close(); os.utime(p_, None); self.st['step_ok'] = round(self.clock())
+            except Exception: pass
+            xf_ = self.st.pop('executor_failing', None)
+            if xf_ is None: return
+            self.status = dict(self.status or {}, executor='ok'); [self.status.pop(k_, None) for k_ in ('executor_error', 'executor_since', 'executor_fails')]
+            try: self._event('resume', f"נתיב הכסף חזר לעבוד: הצעדים של החשבון {self.label} רצים שוב", push=False)
+            except Exception: pass
+        if isinstance(xf_, dict) and xf_.get('told'):
+            try: self.notify(f"✅ {self.label}: נתיב הכסף חזר לעבוד (הצעדים של המבצע רצים שוב)")
+            except Exception: pass
+
+    def _step_bad(self, tb):
+        """V0.11 (S0-16): a step that raised (V0.10: one log line, every step, and nothing else). After safety.step_fail_alert_n (3) in a row
+        (0 = never): st['executor_failing'] and status executor 'failing' (with the error, since when and how many), saved; one message,
+        at most once an hour (a step that fails, passes once and fails again does not send another)."""
+        self.log('live step', tb[-600:]); self._step_fails = int(getattr(self, '_step_fails', 0) or 0) + 1
+        try: n_ = int(float(self.safe('step_fail_alert_n', 3) or 0))
+        except (TypeError, ValueError): n_ = 3
+        if n_ <= 0 or self._step_fails < n_: return
+        err_ = (tb.strip().splitlines() or [''])[-1][:200]
+        with self.lock:
+            xf_ = self.st.get('executor_failing')
+            if isinstance(xf_, dict): xf_.update(n=self._step_fails, error=err_)
+            else:
+                xf_ = self.st['executor_failing'] = dict(since=round(self.clock()), error=err_, n=self._step_fails, told=False)
+                if time.time() - float(self.st.get('_xf_told') or 0) >= 3600:
+                    self.st['_xf_told'] = round(time.time()); xf_['told'] = True
+                    try: self.notify(f"⚠️ {self.label}: נתיב הכסף לא עובד: {self._step_fails} צעדים של המבצע נכשלו ברצף ({err_}). אין פקודות חדשות, אין יציאות, והמצב לא נשמר עד שזה יתוקן.")
+                    except Exception: pass
+            self.status = dict(self.status or {}, executor='failing', executor_error=xf_.get('error'), executor_since=xf_.get('since'), executor_fails=xf_.get('n'))
+            try: self.save()
+            except Exception: pass
+
+    def _guards_safe(self, q):
+        """V0.11 (S0-16, safety.guards_failclosed): the guards in their own try. An exception pauses new orders (pause 'guards', code
+        pause_guards; forced exits and sales still go) and the step goes on to save and publish; the pause ends when the guards pass again.
+        V0.10: the exception aborted the whole step, every step (no harvest, no core, no chases, no save, no page), with no message."""
+        try: self._guards(q)
+        except Exception as e:
+            self.log('live guards', traceback.format_exc()[-600:]); why_ = f'בדיקות הבטיחות של הצעד נכשלו ({type(e).__name__}): אין פקודות קנייה חדשות עד שהן יעברו'
+            if 'guards' not in self.st['pauses']: self.st['pauses']['guards'] = why_; self._event('pause', why_, push=True, code='pause_guards')
+            return False
+        if 'guards' in self.st['pauses']: self.st['pauses'].pop('guards'); self._event('resume', 'בדיקות הבטיחות של הצעד עוברות שוב', push=True)
+        return True
 
     def step(self):
         with self.lock:
@@ -2791,7 +2904,8 @@ class LiveBot:
                 # 9.9.3: deposits and withdrawals are found before the guards, so the expectation floor never takes a withdrawal for a loss
                 try: self._flows_check(q, self.last_bal)
                 except Exception: self.log('live flows', traceback.format_exc()[-400:])
-            self._guards(q)
+            if self.safe('guards_failclosed', True): self._guards_safe(q)      # V0.11 (S0-16)
+            else: self._guards(q)
             try: self._kill_check()
             except Exception: self.log('live kill switch', traceback.format_exc()[-300:])
             if self.st.get('liq_pending'):
@@ -2822,6 +2936,10 @@ class LiveBot:
             if self.st['mode'] == 'live' and isinstance(v, RealVenue) and self.safe('fee_daily', True):
                 try: self._fee_daily(v)
                 except Exception: self.log('live fee daily', traceback.format_exc()[-300:])
+            try:                                         # V0.11 (S0-16): the last plan this step applied (a record: the decision log keeps it per bar)
+                cid_ = (self.plan or {}).get('cycle_id')
+                if cid_ and (self.st.get('applied') or {}).get('cycle') != cid_: self.st['applied'] = dict(cycle=cid_, t=round(self.clock()), plan_t=(self.plan or {}).get('t'))
+            except Exception: pass
             self._short(q); self._equity_log(q); self._publish(q); self.save()
 
     def set_safety(self, key, value, reason=''):
@@ -4812,6 +4930,11 @@ class LiveBot:
                                        rules=self.cfg.get('rules'), fees_known=self.st.get('fees_known'), cycle=self._cycle() or None, flows_prev=len(self.st.get('flows_prev') or []),
                                        dq_entry=self.st.get('dq_entry')))
         if self.safe('fit_min', True): self.status['dormant'] = dict(self.st.get('dormant') or {})      # V0.11 (S0-08): the sleeves under the exchange minimum
+        # V0.11 (S0-15, S0-16): the cost records that failed, the last plan applied, and whether the steps fail (status executor)
+        if self.st.get('costs_err'): self.status['costs_err'] = dict(self.st['costs_err'])
+        if self.st.get('applied'): self.status['applied'] = dict(self.st['applied'])
+        xf_ = self.st.get('executor_failing')
+        self.status.update(executor='failing' if xf_ else 'ok', step_ok=self.st.get('step_ok'), **({'executor_error': xf_.get('error'), 'executor_since': xf_.get('since'), 'executor_fails': xf_.get('n')} if isinstance(xf_, dict) else {}))
 
     def cost_report(self, days=30):
         """7.8: what trading really cost on this account (live fills, last `days` days): slippage against the mid price when each order

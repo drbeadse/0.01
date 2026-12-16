@@ -73,13 +73,16 @@ GATES = dict(
     sleeve_dormant=_g('מסלול רדום: הגודל שלו מתחת למינימום של הבורסה בגודל החשבון הזה', 'budget'), bid_retry=_g('קניית טווח: ההצבה לא יצאה, תנוסה שוב באותו חלון', 'exchange'),
     # V0.11 (stage 0, B4): the dollars on the exchange differ from the bot's dollar books by more than max(0.25$, 0.2% of the value) (S0-09,
     # live.safety.usd_reconcile). A warning written to the ledger; it stops and cuts nothing
-    usd_drift=_g('הדולרים בבורסה שונים מהספרים של הבוט (אזהרה בלבד)', 'risk'))
+    usd_drift=_g('הדולרים בבורסה שונים מהספרים של הבוט (אזהרה בלבד)', 'risk'),
+    # V0.11 (stage 0, B5): the guards of a step raised, so new buys wait until they pass again (S0-16, live.safety.guards_failclosed); the
+    # lessons part of the plan could not be read, so the sleeves other than the core take no new entries (S0-15, live.safety.plan_parts_gate)
+    pause_guards=_g('השהיה: בדיקות הבטיחות של הצעד נכשלו', 'data', 'pause_guards'), lessons_error=_g('מעגל הטעויות לא נקרא: אין כניסות חדשות במסלולים שאינם הליבה', 'lesson', 'lessons'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',
                 exit_early='נכנס ויצא מוקדם מדי', exit_late='נכנס ויצא מאוחר מדי', captured='נתפס')
 # the sentences of the versions before the codes (events and the missed report's reasons) -> the same codes, first match wins
-_TEXT = (('לא בוצע: התנודה הקצרה בכסף אמיתי כבויה', 'swing_needs_confirm'), ('ממתינה למשפט שלה', 'swing_needs_confirm'), ('רק עם safety.swing_real', 'swing_paper_only'), ('מתחת לסף', 'swing_below_theta'), ('האות ישן', 'swing_stale'),
+_TEXT = (('בדיקות הבטיחות של הצעד נכשלו', 'pause_guards'), ('מעגל הטעויות לא נקרא', 'lessons_error'), ('לא בוצע: התנודה הקצרה בכסף אמיתי כבויה', 'swing_needs_confirm'), ('ממתינה למשפט שלה', 'swing_needs_confirm'), ('רק עם safety.swing_real', 'swing_paper_only'), ('מתחת לסף', 'swing_below_theta'), ('האות ישן', 'swing_stale'),
          ('המזומן שמור לקניית הטווח', 'swing_cash_reserved'), ('כלל A1', 'rule_a1_core0'), ('כלל A2', 'rule_a2_cap'), ('כלל D1', 'rule_d1_surprise'), ('קנייה ממתינה עד אחרי', 'event_window'),
          ('אין מספיק דולרים פנויים', 'no_cash'), ('תקציב הקריאות', 'api_budget'), ('מתחת למינימום של הבורסה', 'exch_min'), ('הבורסה דחתה', 'exch_reject'), ('הפקודה נדחתה', 'exch_reject'),
          ('לא מעגלים לפקודה', 'core_min_flip'), ('נצבר; יבוצע כשיגיע', 'core_gap_small'), ('הקנייה הוקטנה', 'size_cut'), ('הסכום הוקטן', 'size_cut'), ('רצפת הציפייה', 'halt_expect'), ('רשות הסיכון', 'risk_block'),

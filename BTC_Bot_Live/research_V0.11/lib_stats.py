@@ -124,7 +124,10 @@ def newey_west(x, lag=None):
     return dict(mean=float(x.mean()), se=float(se), t=t, p_one=float(1 - sst.norm.cdf(t)), p_two=float(2 * (1 - sst.norm.cdf(abs(t)))), lag=L)
 
 # Kiefer-Vogelsang (2005) fixed-b critical values for the Bartlett kernel: cv(b) = a0 + a1 b + a2 b^2 + a3 b^3 (right tail)
-KV_BARTLETT = {.90: (1.2816, 1.3040, .5135, -.3386), .95: (1.6449, 2.1859, .3142, -.3427), .975: (1.9600, 2.9694, .4160, -.5324), .99: (2.3263, 4.0571, .6551, -.6704)}
+KV_BARTLETT = {.90: (1.2816, 1.3040, .5135, -.3386), .95: (1.6449, 2.1859, .3142, -.3427), .975: (1.9600, 2.9694, .4160, -.5324), .99: (2.3263, 4.1618, .5368, -.9077)}
+# (batch L fix round, verifier finding: the 99% row was first written from a wrong recollection as (4.0571, .6551, -.6704); corrected to the
+#  Kiefer-Vogelsang (2005) Bartlett row as recalled independently by the verifier and by batch L; the simulated fixed-b limit sits
+#  0.02 below the polynomial at 95%, 97.5% and, with this row, 99% alike (test_lib.A4). The paper could not be re-read here: D-L4.)
 
 def kv_cv(b, level=.95):
     a = KV_BARTLETT[level]; return a[0] + a[1] * b + a[2] * b ** 2 + a[3] * b ** 3
@@ -191,7 +194,7 @@ def dm_hln(d, h=1, lag=None):
 def clark_west(y, f_small, f_big, h=1, lag=None):
     """Clark-West (2007) MSPE-adjusted test for nested models: f_t = e_s^2 - (e_b^2 - (f_s - f_b)^2); one-sided (big model better)"""
     y, fs, fb = (np.asarray(v, float) for v in (y, f_small, f_big))
-    f = (y - fs) ** 2 - ((y - fb) ** 2 - (fs - fb) ** 2); r = newey_west(f, lag if lag is not None else max(h - 1, 5))
+    f = (y - fs) ** 2 - ((y - fb) ** 2 - (fs - fb) ** 2); r = _newey_west(f, lag if lag is not None else max(h - 1, 5))
     return dict(stat=r['t'], p_one=r['p_one'], mean=r['mean'], n=len(f))
 
 def qlike(rv, f):
@@ -419,7 +422,7 @@ def christoffersen(hits, p):
     p01 = n01 / max(n00 + n01, 1); p11 = n11 / max(n10 + n11, 1); p1 = (n01 + n11) / max(n00 + n01 + n10 + n11, 1)
     def ll(n0, n1, q): return (n0 * np.log(1 - q) if n0 and q < 1 else 0.) + (n1 * np.log(q) if n1 and q > 0 else 0.)
     lr_ind = -2 * (ll(n00 + n10, n01 + n11, p1) - ll(n00, n01, p01) - ll(n10, n11, p11))
-    lr_pof = kupiec(h.astype(bool), p)['lr']; lr_cc = lr_pof + lr_ind
+    lr_pof = _kupiec(h.astype(bool), p)['lr']; lr_cc = lr_pof + lr_ind
     return dict(lr_ind=float(lr_ind), p_ind=float(1 - sst.chi2.cdf(lr_ind, 1)), lr_cc=float(lr_cc), p_cc=float(1 - sst.chi2.cdf(lr_cc, 2)), p_hit_after_hit=p11, n11=n11, n10=n10)
 
 def acerbi_szekely_z2(x, var, es, alpha, sampler=None, B=2000, seed=0):
@@ -579,7 +582,7 @@ def wf_logit(origins, X, y, H, refits):
 
 def wf_platt(origins, p, y, H, refits):
     """expanding Platt recalibration on label-closed pairs"""
-    return wf_logit(origins, logit(p)[:, None], y, H, refits)
+    return _wf_logit(origins, logit(p)[:, None], y, H, refits)
 
 def wf_isotonic(origins, p, y, H, refits):
     o = pd.DatetimeIndex(origins); p = np.asarray(p, float); y = np.asarray(y, float); out = np.full(len(o), np.nan)
@@ -607,4 +610,23 @@ def wf_quantile_pool(origins, z, H, q):
         if k.sum() >= 30: out[i] = np.quantile(z[k], q)
     return out
 
+# ------------------------------------------------------------------ the trial wrapper on the evaluation entry points (2.9, methodology-R7, A6)
+# PREREG 2.9: "lib.py wraps every backtest and forecast-evaluation entry point; a call without a registered key raises". The backtest entry
+# points are lib_engine's (run, run_short, sleeve_crashbuy, sleeve_ladder, harvest_sleeve, rangebid_pair); lib.py guards har_benchmark and
+# scored(); here every fit, test and comparison that evaluates a forecast or a return/cost series is guarded (batch L fix round: the first
+# version guarded only the backtests). Call them with key=<the arm's registered key>. The unguarded implementations are kept as
+# _<name> for lib's own composition, lib_power's synthetic worlds and test_lib's validations only; a batch module that reaches for them
+# (or for __wrapped__) is refused by lib.audit_raw_calls(), which lib.check_snapshot() runs on every batch script.
+GUARDED_NAMES = ('paired_boot', 'ledoit_wolf_sharpe', 'fixedb_t', 'newey_west', 'dm_hln', 'clark_west', 'stepm', 'spa', 'mcs', 'pbo_cscv', 'corp', 'calib_slope',
+                 'delong', 'kupiec', 'christoffersen', 'acerbi_szekely_z2', 'kaplan_meier', 'cluster_boot',
+                 'wf_ols', 'wf_logit', 'wf_platt', 'wf_isotonic', 'wf_base_rate', 'wf_quantile_pool')
+
+def _guard_entry_points():
+    import lib
+    g = globals()
+    for n in GUARDED_NAMES:
+        if getattr(g[n], 'guarded', False): continue
+        g['_' + n] = g[n]; g[n] = lib.guarded(g[n])
+
+_guard_entry_points()
 FIT_FUNCTIONS = dict(wf_ols=wf_ols, wf_logit=wf_logit, wf_platt=wf_platt, wf_isotonic=wf_isotonic, wf_base_rate=wf_base_rate, wf_quantile_pool=wf_quantile_pool)

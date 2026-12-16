@@ -169,13 +169,13 @@ def setup():
     ce = LE.engine_close(); cm_ = lib.daily_close('engine'); j = pd.concat([ce.rename('a'), cm_.rename('b')], axis=1).dropna()
     res['daily_close_engine_vs_minutes'] = dict(n=int(len(j)), max_abs_diff=float((j.a - j.b).abs().max()))
     # the switch date (2.5) and the HAR refits
-    har1 = lib.har_benchmark(1, 'rv5', True); sig, sw = lib.sigma_hat(ce[ce.index <= lib.LAST_FULL], har1)
+    har1 = lib.har_benchmark(1, 'rv5', True, key=K); sig, sw = lib.sigma_hat(ce[ce.index <= lib.LAST_FULL], har1)
     e = lib.ewma_sigma(ce); h = np.sqrt(har1.var_bc); m = (e.index >= sw) & (e.index < sw + pd.Timedelta(days=365))
     ratio = (h.reindex(e.index[m]) / e[m]).dropna()
     res['switch'] = dict(switch_date=str(sw.date()), ratio_har_over_ewma_365d=dict(median=float(ratio.median()), mean=float(ratio.mean()), p10=float(ratio.quantile(.1)), p90=float(ratio.quantile(.9))),
                          ewma_day_before=float(e[e.index < sw].iloc[-1]), har_first=float(h.dropna().iloc[0]))
     pd.DataFrame(har1.attrs['refits']).to_csv(os.path.join(OUTL, 'har5_cal_bc_refits_h1.csv'), index=False)
-    har7 = lib.har_benchmark(7, 'rv5', True); pd.DataFrame(har7.attrs['refits']).to_csv(os.path.join(OUTL, 'har5_cal_bc_refits_h7.csv'), index=False)
+    har7 = lib.har_benchmark(7, 'rv5', True, key=K); pd.DataFrame(har7.attrs['refits']).to_csv(os.path.join(OUTL, 'har5_cal_bc_refits_h7.csv'), index=False)
     log('switch', sw)
     # the crash registry (2.7, L.8)
     Rg = lib.crash_registry(ce); p = os.path.join(lib.OUT, 'crash_registry.csv'); Rg.to_csv(p, float_format='%.10g')
@@ -188,9 +188,9 @@ def setup():
     L1 = l1(V85, V1000); jdump(L1, 'L1.json'); res['L1_pass'] = L1['pass']; log('L.1', L1['pass'])
     R.update(keys['L1'], 'ran', n=sum(v for k, v in L1['counts'].items() if k.startswith('engine')))
     R.update(keys['L1'], 'passed' if L1['pass'] else 'failed', note=json.dumps({k: v['ok'] for k, v in L1['tolerance'].items()}))
-    setup_tail(res, har1, Rg, ce, V85, t0)
+    setup_tail(res, har1, Rg, ce, V85, t0, K)
 
-def setup_tail(res, har1, Rg, ce, V85, t0):
+def setup_tail(res, har1, Rg, ce, V85, t0, K=None):
     import lib_engine as LE, lib_stats as LS, lib_power as LP
     # templates of the power worlds: benchmark-only series, pre-S3 (2.8 L.11)
     pre = lambda s: s[(s.index >= lib.T('2014-01-01')) & (s.index <= lib.S2[1])]
@@ -234,7 +234,7 @@ def setup_tail(res, har1, Rg, ce, V85, t0):
     rng = np.random.default_rng(lib.SEED0 + 77); cmp_ = []
     for w in range(20):
         rb, eps = LP._money_draw(LP.W_S2, rng); ra = LP._plant(rb, eps, .15)
-        t_if = LP._dcvar_t(ra, rb)[0]; pb = LS.paired_boot(ra, rb, 'cvar', B=1000, seed=w)
+        t_if = LP._dcvar_t(ra, rb)[0]; pb = LS.paired_boot(ra, rb, 'cvar', B=1000, seed=w, key=K)
         cmp_.append((t_if, pb['t']))
     cmp_ = np.array(cmp_); res['if_vs_bootstrap_t'] = dict(median_ratio=float(np.median(cmp_[:, 0] / cmp_[:, 1])), pairs=cmp_.round(3).tolist())
     # arms, spans
@@ -260,10 +260,11 @@ def setup_resume():
     import lib_engine as LE
     t0 = time.time(); res = dict(prereg_sha256=lib.check_prereg(), snapshot_ok=lib.check_snapshot(), resumed=True)
     R = lib.register(); res['keys'] = {r['name'][:40]: r['key'][:16] for r in R.T.rows() if r.get('family') in ('infrastructure', 'deterministic') and r.get('status') == 'registered'}
+    K = next(r['key'] for r in R.T.rows() if r.get('family') == 'infrastructure' and r.get('status') == 'registered')
     I = LE.inputs()['I']; C9 = LE.reduced_inputs('C9b'); res['c9b_E0_equal_share'] = float((C9['E0'].reindex(I['idx']) == I['E0']).mean())
     ce = LE.engine_close(); cm_ = lib.daily_close('engine'); j = pd.concat([ce.rename('a'), cm_.rename('b')], axis=1).dropna()
     res['daily_close_engine_vs_minutes'] = dict(n=int(len(j)), max_abs_diff=float((j.a - j.b).abs().max()))
-    har1 = lib.har_benchmark(1, 'rv5', True); sig, sw = lib.sigma_hat(ce[ce.index <= lib.LAST_FULL], har1)
+    har1 = lib.har_benchmark(1, 'rv5', True, key=K); sig, sw = lib.sigma_hat(ce[ce.index <= lib.LAST_FULL], har1)
     e = lib.ewma_sigma(ce); h = np.sqrt(har1.var_bc); m = (e.index >= sw) & (e.index < sw + pd.Timedelta(days=365))
     ratio = (h.reindex(e.index[m]) / e[m]).dropna()
     res['switch'] = dict(switch_date=str(sw.date()), ratio_har_over_ewma_365d=dict(median=float(ratio.median()), mean=float(ratio.mean()), p10=float(ratio.quantile(.1)), p90=float(ratio.quantile(.9))),
@@ -275,7 +276,94 @@ def setup_resume():
     res['L1_pass'] = json.load(open(os.path.join(OUTL, 'L1.json')))['pass']
     res['provenance'] = pd.read_csv(os.path.join(lib.OUT, 'port_provenance.csv')).to_dict('records')
     V85 = LE.bench('V7ns', 85., 'cex0')['days'].value
-    setup_tail(res, har1, Rg, ce, V85, t0)
+    setup_tail(res, har1, Rg, ce, V85, t0, K)
+
+# ------------------------------------------------------------------ fix round (verifier findings): sleeve templates, bookkeeping, L.1 rerun
+def sleeves():
+    """verifier finding 1: the power worlds of B3.4 and B8.2's guard are built from the arm's own sleeve, not the V7ns account. Benchmark-only
+    runs (no arm is run) in S1 + S2 only (2014-01-01..2025-12-08; harvest from 2018-01-01): the no-stop crash-buy and ladder of L.6 at 0% + the
+    2 bp spread and at 0.25% (fraction of the sleeve, no minimum order), and the ungated range-harvest sleeve (1,000 USD budget, fixed 10 USD
+    minimum, 0% fee). Registered once as infrastructure. Writes the templates into out/L/templates.pkl (key 'sleeve') and a summary to
+    out/L/sleeve_templates.json."""
+    import lib_engine as LE, lib_stats as LS
+    t0 = time.time(); lib.check_prereg(); lib.check_snapshot(); R = lib.register()
+    K = R.register('infrastructure', 'batch L fix round: benchmark-only sleeve P&L for the power worlds of B3.4 and B8.2 guard (not a hypothesis test)',
+                   dict(batch='L', stage='sleeves', sleeves=['crashbuy no stop', 'ladder no stop', 'harvest ungated'], fees=[0., .0025]), ('2014-01-01', '2025-12-08'), CODE, kind='research',
+                   note='infrastructure of batch L (fix round, verifier finding 1); benchmarks only, S1 + S2')
+    log('registered', K[:16])
+    # the (v7z - V7ns) tracking noise with its dates, as in setup_tail
+    pre = lambda x: x[(x.index >= lib.T('2014-01-01')) & (x.index <= lib.S2[1])]
+    rn = pre(LE.bench('V7ns', 85., 'cex0')['days'].value).pct_change().dropna(); rz = pre(LE.bench('v7z', 85., 'cex0')['days'].value).pct_change().dropna()
+    j = pd.concat([rn.rename('n'), rz.rename('z')], axis=1).dropna(); gate = (j.z - j.n); rel_te = float(gate.std() / j.n.std())
+    out, summ = {}, dict(rel_te=rel_te, gate_sd=float(gate.std()), v7ns_sd=float(j.n.std()))
+    def finish(name, days, fees, act):
+        df = pd.DataFrame({f: v for f, v in fees.items()}, index=days); df['act'] = act.astype(float)
+        df = df.join(gate.rename('g'), how='inner'); df = df[(df.index >= lib.T('2014-01-01')) & (df.index <= lib.S2[1])]
+        g = (df.g - df.g.mean()) / df.g.std(); T_ = dict(g=g.values, act=df.act.values, days=df.index)
+        blk = max(10., lib_politis(df[list(fees)[0]].values), lib_politis(df.g.values))
+        T_['block'] = float(blk)
+        for f in fees:
+            x = df[f].values; T_[f] = x; T_['kappa_' + f] = float(rel_te * x.std() / (df.act.values * g.values).std())
+            summ[f'{name}|{f}'] = dict(days=int(len(x)), first=str(df.index[0].date()), last=str(df.index[-1].date()), active_share=float(df.act.mean()), mean=float(x.mean()), sd=float(x.std()),
+                                       mean_over_sd=float(x.mean() / x.std()), cvar5=float(LS.cvar(x)),
+                                       ni_margin_over_bound_S2=float(.1 * abs(x.mean()) / (1.645 * rel_te * x.std() / np.sqrt(1438))), ni_margin_over_bound_S1=float(.1 * abs(x.mean()) / (1.645 * rel_te * x.std() / np.sqrt(2922))),
+                                       kappa=T_['kappa_' + f], block=T_['block'])
+        out[name] = T_
+    D = LE.MinuteData('2014-01-01', '2025-12-09'); i0, i1 = 0, len(D.c)
+    fees = {'f0': 0., 'f25': .0025}; cb, ld = {}, {}
+    for f, fee in fees.items():
+        cb[f] = LE.sleeve_crashbuy(D, i0, i1, fee=fee, key=K); ld[f] = LE.sleeve_ladder(D, i0, i1, fee=fee, key=K)
+        summ[f'crashbuy|{f}|trades'] = int(len(cb[f]['trades'])); summ[f'ladder|{f}|buys'] = ld[f]['buys']
+        log('sleeves', f, len(cb[f]['trades']), ld[f]['buys'])
+    days = cb['f0']['days']
+    act_cb = (cb['f0']['exposure'] > 0) | (cb['f0']['pnl'] != 0) | (cb['f25']['pnl'] != 0)
+    finish('crashbuy', days, {f: cb[f]['pnl'] for f in fees}, act_cb)
+    lr = {f: ld[f]['equity'] / np.r_[1., ld[f]['equity'][:-1]] - 1 for f in fees}
+    act_ld = (ld['f0']['exposure'] > 0) | (lr['f0'] != 0)
+    finish('ladder', ld['f0']['days'], lr, act_ld)
+    del D
+    # the range-harvest sleeve, ungated, on the engine's 5-minute bars (right-labelled), vol5 = the previous day's 30-day SD (frozen convention)
+    I = LE.inputs()['I']; b5 = I['b5']; b5 = b5[(b5.index > lib.T('2018-01-01')) & (b5.index <= lib.T('2025-12-09'))]
+    vol5 = pd.Series(I['vol'].values, index=I['dt']).reindex(b5.index, method='ffill').values
+    hv = LE.harvest_sleeve(b5, vol5, np.ones(len(b5), bool), 1000., fee=0., key=K)
+    d0 = (b5.index[0] - pd.Timedelta(seconds=1)).floor('D'); hd = pd.DatetimeIndex([d0 + pd.Timedelta(days=int(k)) for k in range(len(hv['eq']))])
+    eq = pd.Series(hv['eq'], index=hd).ffill(); hr = (eq / eq.shift(1).fillna(1000.) - 1).values
+    summ['harvest|lots_closed'] = int(len(hv['pnl'])); summ['harvest|open_at_end'] = int(hv['open'])
+    finish('harvest', hd, {'f0': hr}, hr != 0)
+    TPLD = pickle.load(open(os.path.join(OUTL, 'templates.pkl'), 'rb')); TPLD['sleeve'] = out; TPLD['sleeve_rel_te'] = rel_te
+    pickle.dump(TPLD, open(os.path.join(OUTL, 'templates.pkl'), 'wb'))
+    summ['seconds'] = round(time.time() - t0, 1); summ['key'] = K
+    jdump(summ, 'sleeve_templates.json'); log('sleeve templates written', summ['seconds'])
+
+def lib_politis(x):
+    import lib_stats as LS
+    return float(LS.politis_white(np.asarray(x, float)))
+
+def bookkeeping():
+    """verifier finding 7: the D-L5 dry run of L.1 (a temporary register, numbers printed before the registered run) is counted now as a
+    rerun of L.1 (2.9: reruns are counted). Appends one line; rewrites nothing."""
+    R = lib.register(); rows = R.T.rows()
+    k = next(r['key'] for r in rows if r.get('name', '').startswith('L.1 ') and r.get('status') == 'registered' and '|rerun' not in r['key'])
+    kk = f'{k}|rerun-dryrun-DL5'
+    if not any(r.get('key') == kk for r in rows):
+        R.T.add('variant', 'deterministic', 'L.1 gap_verify_added_direction_notes-H4: crash-registry robustness', 'research', status='ran', key=kk,
+                note='rerun: the D-L5 dry run of L.1 (temporary register, 2026-12-16, before the registered run; its numbers were printed); counted in the batch L fix round (verifier finding 7)')
+    log('bookkeeping done')
+
+def l1_rerun():
+    """L.1 once more under the final code of the fix round (registered as a counted rerun; the first registered key hashes lib.py and
+    lib_engine.py as they were before D-L12/D-L13, verifier finding 7). Deterministic: must equal out/L/L1.json."""
+    import lib_engine as LE
+    lib.check_prereg(); lib.check_snapshot(); R = lib.register()
+    k = R.register('deterministic', 'L.1 gap_verify_added_direction_notes-H4: crash-registry robustness', dict(entry='L.1', closes=['engine', 'utc0', 'note file'], rerun='final code of the fix round'),
+                   ('2014-01-01', '2026-12-08'), CODE, kind='variant', note='rerun: L.1 under the final code of the batch L fix round (verifier finding 7); counted')
+    V85 = LE.bench('V7ns', 85., 'cex0')['days'].value; V1000 = LE.bench('V7ns', 1000., 'cex0')['days'].value
+    L1 = l1(V85, V1000); old = json.load(open(os.path.join(OUTL, 'L1.json')))
+    same = json.dumps(L1, sort_keys=True, default=str) == json.dumps(old, sort_keys=True, default=str)
+    L1['identical_to_first_run'] = bool(same); L1['key'] = k; jdump(L1, 'L1_rerun.json')
+    R.update(k, 'ran', n=sum(v for kk, v in L1['counts'].items() if kk.startswith('engine')))
+    R.update(k, 'passed' if L1['pass'] else 'failed', note=json.dumps({kk: v['ok'] for kk, v in L1['tolerance'].items()}) + f' identical_to_first_run={same}')
+    log('L.1 rerun', L1['pass'], 'identical', same)
 
 def power(part=0, parts=1):
     import lib_power as LP
@@ -475,4 +563,7 @@ if __name__ == '__main__':
     elif st == 'merge': merge()
     elif st == 'downloads': downloads()
     elif st == 'report': report()
+    elif st == 'sleeves': sleeves()
+    elif st == 'bookkeeping': bookkeeping()
+    elif st == 'l1rerun': l1_rerun()
 

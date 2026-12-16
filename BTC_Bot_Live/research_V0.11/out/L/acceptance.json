@@ -97,23 +97,57 @@
   },
   "detectors_ok": true,
   "ok": true,
-  "seconds": 7.1
+  "seconds": 7.9
  },
  "A6": {
+  "guarded_entry_points": [
+   "lib.har_benchmark",
+   "lib.scored",
+   "lib_engine.harvest_sleeve",
+   "lib_engine.rangebid_pair",
+   "lib_engine.run",
+   "lib_engine.run_short",
+   "lib_engine.sleeve_crashbuy",
+   "lib_engine.sleeve_ladder",
+   "lib_stats.acerbi_szekely_z2",
+   "lib_stats.calib_slope",
+   "lib_stats.christoffersen",
+   "lib_stats.clark_west",
+   "lib_stats.cluster_boot",
+   "lib_stats.corp",
+   "lib_stats.delong",
+   "lib_stats.dm_hln",
+   "lib_stats.fixedb_t",
+   "lib_stats.kaplan_meier",
+   "lib_stats.kupiec",
+   "lib_stats.ledoit_wolf_sharpe",
+   "lib_stats.mcs",
+   "lib_stats.newey_west",
+   "lib_stats.paired_boot",
+   "lib_stats.pbo_cscv",
+   "lib_stats.spa",
+   "lib_stats.stepm",
+   "lib_stats.wf_base_rate",
+   "lib_stats.wf_isotonic",
+   "lib_stats.wf_logit",
+   "lib_stats.wf_ols",
+   "lib_stats.wf_platt",
+   "lib_stats.wf_quantile_pool"
+  ],
+  "n_guarded": 32,
   "refused_without_key": true,
   "refused_unregistered_key": true,
-  "ran_after_register": true,
+  "not_refused": [],
+  "ran_backtest_after_register": true,
+  "ran_forecast_after_register": true,
   "rerun_registered_again": true,
-  "guarded_entry_points": [
-   "run",
-   "run_short",
-   "sleeve_crashbuy",
-   "sleeve_ladder",
-   "harvest_sleeve",
-   "rangebid_pair"
-  ],
+  "audit": {
+   "bad": "refused: probe_bad.py bypasses the trial wrapper (PREREG 2.9): line 5: from lib_stats import _stepm; line 4: .__wrapped__; line 2: ._run; line 3: ._dm_hln",
+   "good": "passed",
+   "b_L.py": "passed"
+  },
   "ok": true,
-  "seconds": 1.5
+  "seconds": 1.6
  },
  "A7": {
   "wf_ols": true,
@@ -125,6 +159,7 @@
   "closed_pairs": true,
   "har_rows": "fit on rows [0, i - h), as magnitude.walk (checked exactly by A3b)",
   "scorer_raises": true,
+  "scored_drops_late_origins": true,
   "ok": true,
   "seconds": 0.2
  },
@@ -139,7 +174,7 @@
   "raises_without_var_sr": true,
   "value": 0.5026,
   "equals_trials_dsr": true,
-  "calls": 7,
+  "calls": 8,
   "calls_without_var_sr": [],
   "ok": true,
   "seconds": 0.0
@@ -205,8 +240,11 @@
   "usable_days": 866,
   "s0_checks": "run",
   "first_E_bar": "2011-08-18 00:00:00+00:00",
+  "first_ml_day": "2011-10-01",
+  "s0_days_with_ml": 823,
+  "note": "before first_ml_day the S0 target is the trend rule alone (the engine fallback); the S0 span with the full target is s0_days_with_ml",
   "ok": true,
-  "seconds": 1.5
+  "seconds": 4.5
  },
  "A3c": {
   "common_days": 5551,
@@ -245,13 +283,15 @@
     "monte_carlo": 2.2379
    },
    "0.99": {
-    "lib": 2.7379,
-    "table_2dp": 2.74,
+    "lib": 2.7469,
+    "table_2dp": 2.75,
     "monte_carlo": 2.7258
    }
   },
   "fixedb_ok": true,
   "fixedb_mc_maxdiff": 0.02320000000000011,
+  "fixedb_mc_ok": true,
+  "fixedb_first_99_row_at_b01": 2.7379,
   "km": {
    "t": [
     1.0,

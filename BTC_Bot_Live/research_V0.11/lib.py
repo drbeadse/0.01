@@ -5,7 +5,9 @@ table of L.11 is lib_power.py. `lib.<name>` forwards to those modules for names 
 Rules this file enforces (PREREG 2.1, 2.3, 2.9, 2.13):
   * the store is opened read-only (sqlite uri mode=ro through histstore.Store(..., ro=True)); frozen/ is only read; app/ is never
     imported: every bot module comes from the batch-L snapshot in cache/app_snapshot (A8);
-  * every backtest and forecast-evaluation entry point needs a registered trial key (Register.require, A6);
+  * every backtest and forecast-evaluation entry point needs a registered trial key (Register.require, A6): the engine and sleeve
+    backtests of lib_engine, har_benchmark() and scored() here, and the fits, tests and comparisons of lib_stats (lib_stats.GUARDED_NAMES);
+    lib.GUARDED lists them all, and check_snapshot() refuses a batch script that calls their unguarded _<name> versions (audit_raw_calls);
   * every walk-forward fit uses closed_pairs() (label closure, 2.3 rule 2; A7) and every scorer checks origins <= window_end - H (rule 1);
   * downloads only from the allowed public hosts, logged in out/downloads.jsonl (URL, UTC time, bytes, SHA-256).
 No git, no network except dl(); nothing here places an order."""
@@ -75,6 +77,7 @@ def check_snapshot():
     have = snapshot_hashes()
     bad = sorted(p for p in set(want) | set(have) if want.get(p) != have.get(p))
     if bad: raise RuntimeError(f'app snapshot differs from out/app_snapshot.sha256: {bad}')
+    audit_raw_calls()                              # the running batch script must not bypass the trial wrapper (2.9; batch L fix round)
     return True
 
 def _snap_path():
@@ -145,12 +148,60 @@ def register():
     if _REG is None: _REG = Register()
     return _REG
 
+GUARDED = {}                                       # 'module.name' -> the guarded entry point (filled as lib, lib_engine and lib_stats load)
+
 def guarded(fn):
     """wrap a backtest or forecast-evaluation entry point: it refuses to run without a registered key (methodology-R7, A6)"""
     def w(*a, key=None, **k):
         register().require(key); return fn(*a, **k)
     w.__name__ = fn.__name__; w.__doc__ = fn.__doc__; w.__wrapped__ = fn; w.guarded = True
+    GUARDED[f'{fn.__module__}.{fn.__name__.lstrip("_")}'] = w
     return w
+
+def all_guarded():
+    """every guarded entry point of lib, lib_engine and lib_stats (imports the two modules so that their wrappers are registered)"""
+    importlib.import_module('lib_engine'); importlib.import_module('lib_stats')
+    return dict(GUARDED)
+
+class temp_register:
+    """a throw-away register (scratch) for unit tests and for development on synthetic series (2.13); never for a run on real data"""
+    def __enter__(self):
+        import tempfile
+        global _REG
+        d = os.path.join(SCRATCH, 'rL'); os.makedirs(d, exist_ok=True); self.dir = tempfile.mkdtemp(prefix='rv011_tmpreg_', dir=d)
+        self.old = _REG; _REG = Register(os.path.join(self.dir, 'trials.jsonl')); return _REG
+    def __exit__(self, *exc):
+        global _REG
+        _REG = self.old
+        import shutil; shutil.rmtree(self.dir, ignore_errors=True)
+        return False
+
+# files of batch L itself that may use the unguarded implementations: the lib modules, the power table's synthetic worlds and the unit
+# tests of the lib (b_L.py is audited like any batch script)
+AUDIT_EXEMPT = ('lib.py', 'lib_engine.py', 'lib_stats.py', 'lib_power.py', 'test_lib.py')
+
+def raw_names():
+    return {'_' + n.split('.', 1)[1] for n in all_guarded()}
+
+def audit_raw_calls(path=None, force=False):
+    """refuse a batch script that bypasses the trial wrapper: any attribute access or import of an unguarded _<name> of a guarded entry
+    point, any use of __wrapped__, or of lib_stats.RAW. path None = the running script (__main__), when it lives in research_V0.11.
+    Returns the list of findings (empty) or raises UnregisteredTrial."""
+    import ast
+    if path is None:
+        m = sys.modules.get('__main__'); path = getattr(m, '__file__', None)
+        if not path: return []
+    path = os.path.abspath(path)
+    if not force and (os.path.dirname(path) != HERE or os.path.basename(path) in AUDIT_EXEMPT): return []
+    raw = raw_names(); bad = []
+    tree = ast.parse(open(path, encoding='utf-8').read(), filename=path)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and (node.attr in raw or node.attr in ('__wrapped__', 'RAW')):
+            bad.append(f'line {node.lineno}: .{node.attr}')
+        elif isinstance(node, ast.ImportFrom) and node.module in ('lib', 'lib_engine', 'lib_stats'):
+            bad += [f'line {node.lineno}: from {node.module} import {a.name}' for a in node.names if a.name in raw or a.name == '*']
+    if bad: raise UnregisteredTrial(f'{os.path.basename(path)} bypasses the trial wrapper (PREREG 2.9): ' + '; '.join(bad[:10]))
+    return bad
 
 # ------------------------------------------------------------------ the logged download helper (2.1)
 ALLOWED_HOSTS = ('data.binance.vision', 'www.bitstamp.net', 'trade.cex.io', 'fred.stlouisfed.org', 'www.deribit.com', 'api.hyperliquid.xyz',
@@ -513,8 +564,8 @@ def check_origins(origins, H, window_end, unit='D'):
     if len(o) and o.max() > lim: raise ValueError(f'origin {o.max()} is later than window_end - H = {lim} (2.3 rule 1)')
     return True
 
-def scored(series, window, H):
-    """the part of a per-origin series scored in a window: origins in [window start, window end - H]"""
+def _scored(series, window, H):
+    """the part of a per-origin series scored in a window: origins in [window start, window end - H] (guarded as scored(..., key=))"""
     a, b = window; lim = b - pd.Timedelta(int(H), 'D'); s = series[(series.index >= a) & (series.index <= lim)]
     check_origins(s.index, H, b); return s
 
@@ -532,7 +583,7 @@ def _walk_lstsq(Xv, yv, origin_rows, h, refit_rows, min_train, smear):
         log.append(dict(row=i, n=int(kl.sum()), s=sd, smear=sm)); i += refit_rows
     return pred, fac, s_, fit_at, log
 
-def har_benchmark(h=1, target='rv5', smear=True, cal=True, start=None):
+def _har_benchmark(h=1, target='rv5', smear=True, cal=True, start=None):
     """the mag_1d_cal spec (magnitude.features(D, cal=True): log rv, log 5- and 22-day means, weekend and Monday terms; least squares on
     the log of the h-day volatility; refit every 90 rows from 730 rows; label-closed by n = i - h; rows from SPEC['start'] = 2016-01-01)
     refitted on `target` ('rv5' or 'rv1'). Returns per origin day: logvol (y-hat), var_unc = exp(2 y-hat) (har5_cal), smear (mean of
@@ -556,6 +607,9 @@ def har_benchmark(h=1, target='rv5', smear=True, cal=True, start=None):
     out.attrs['refits'] = log
     return out
 
+scored = guarded(_scored)
+har_benchmark = guarded(_har_benchmark)
+
 def ewma_sigma(close, lam=.94):
     """EWMA sigma-hat (lambda 0.94) of daily log returns of the daily close; the value at t uses returns through t (known at the end of t)"""
     r = np.log(close).diff()
@@ -566,11 +620,11 @@ def ewma_sigma(close, lam=.94):
         v[i] = s2
     return pd.Series(np.sqrt(v), index=close.index, name='ewma_sigma')
 
-def sigma_hat(close=None, har=None):
+def sigma_hat(close=None, har=None, key=None):
     """BTC 'HAR sigma-hat' of 2.5: the EWMA sigma-hat before the switch date (the first har5_cal_bc 1-day forecast), the har5_cal_bc
     sigma-hat from it on. The value on origin day t is the forecast for day t+1 made at the end of t. Returns (series, switch date)."""
     close = daily_close('engine') if close is None else close
-    har = har_benchmark(1, 'rv5', True) if har is None else har
+    har = har_benchmark(1, 'rv5', True, key=key) if har is None else har
     e = ewma_sigma(close); h = np.sqrt(har.var_bc.dropna())
     sw = h.index[0]; s = e.copy(); s[s.index >= sw] = h.reindex(s.index[s.index >= sw]).values
     return s, sw

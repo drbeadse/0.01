@@ -155,6 +155,10 @@ ENGINE_V006.update(gov_own_acct='V0.10: בקשה ממתינה לקציר בכס�
 ENGINE_V006.update(gov_ai_atomic='V0.11: בקשה ממתינה לסמכות של מוח AI מופעלת ונרשמת בצעד אחד; ביטול בזמן ההפעלה מחזיר את הסמכות למצבה הקודם, ותשובת הביטול נכונה',
                    gov_halt_warn_follows='V0.11: האזהרה "המסחר בחשבון עצור עכשיו" על בקשת קציר מוצגת רק כש-gov_stop_ends פועל (כשהוא כבוי הבקשה כן מופעלת בזמן עצירה)',
                    gov_page_pre_check='V0.11: הבדיקה של הדף "חשבון אמיתי" (אין יתרה) לפני בקשת קציר בכסף אמיתי פועלת רק כש-gov_pre_check פועל')
+# V0.11 (stage 0, batch B5: S0-13, S0-14, S0-15, S0-16 of the audits), each with its own switch (off = V0.10's behaviour)
+ENGINE_V006.update(failclosed_parts='V0.11: חלק בטיחות של התוכנית שנכשל (איכות הנתונים, מצב השוק, רשות הסיכון, הלקחים, המקצה) לא נעלם ממנה: הוא חוסם כניסות חדשות, עם התראה',
+                   onchain_hold_failsafe='V0.11: כתיבה של קובץ ההחזקה שנכשלה לא מוותרת על החזקת היעד, וקובץ שלא נקרא לא משחרר את היעד המופחת (הליבה שומרת את היעד שלה)',
+                   simrt_money_fail='V0.11: כשהתאום לכסף האמיתי לא נטען, הנר נרשם ככשל של נתיב הכסף עם התראה (לא כנר שהוחלט)')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
 except Exception: pass
@@ -478,8 +482,13 @@ def make_rt(W7_):
     if RT_HOOKS['b2']: src=src.replace(c_,"g, sc, _ = (choose_mean3q if _RT_B2() else Z.choose)(T, a, Z.CONFIG['min_trips'])",1)
     ns=dict(W7_.__dict__); ns.update(choose_mean3q=choose_mean3q,_RT_B2=lambda: bool(RUL('bid_choice_mean3q',False)))
     exec(compile(src,'simulate_rt','exec'),ns); return ns['simulate_rt']
+SIMRT_ERR=[None]
 try: SIMRT=make_rt(W7)
-except Exception as e_: SIMRT=None; print('real-money twin disabled:',e_)
+except Exception as e_:
+    SIMRT=None; SIMRT_ERR[0]=f'{type(e_).__name__}: {e_}'[:200]; print('real-money twin disabled:',e_)
+    if ES('simrt_money_fail',True):               # V0.11 (S0-16): said once at the start (each bar with an account that trades is then a money-path failure)
+        try: tg('⚠️ התאום לכסף האמיתי (SIMRT) לא נטען בהפעלה: אין תוכניות לכסף האמיתי עד שהבוט יופעל מחדש. '+SIMRT_ERR[0][:150])
+        except Exception: pass
 def funding_gate(fu,index):
     # round 7: the range buy is skipped on day D when day D-1's funding was at or above its trailing 365-day median (120 days minimum)
     f_=fu.copy(); f_.index=pd.DatetimeIndex(f_.index).normalize(); f_=f_[~f_.index.duplicated(keep='last')].sort_index()
@@ -1329,21 +1338,26 @@ SWL=threading.Lock(); CTX4H=[None]
 def live_plan(m,pr,I_,F,px,bar,extra=None,risk=None):
     """7.8: a plan for every spot account (each from its own start and capital, at its own fees), and one for each margin account.
     9.9.3 batch C5: risk = {account: the Risk Authority's decision} goes into that account's plan as plan['risk']."""
-    ex_of=lambda n_: extra if risk is None else dict(extra or {},risk=risk.get(n_))
-    labt=None
+    labt=None; lab_p_='ok' if X7.get('lab') is not None else 'off'
     try: labt=X7['lab'].targets_now() if X7.get('lab') is not None else []
-    except Exception: labt=[]
+    except Exception: labt=[]; lab_p_='failed'          # no targets: nothing to buy (V0.11: recorded in the plan's parts)
+    if isinstance((extra or {}).get('parts'),dict): extra=dict(extra,parts=dict(extra['parts'],lab=lab_p_))
+    ex_of=lambda n_: extra if risk is None else dict(extra or {},risk=risk.get(n_))
     bad_=[]
     for n_,bot in list(ACCTS.items()):
         try: live_plan_one(bot,m,pr,I_,F,px,bar,labt,extra=ex_of(n_))
         except Exception: log('live plan',n_,traceback.format_exc()[-400:]); bad_.append((n_,traceback.format_exc()))
     if MARG:
         tw=((LVB.plan or {}).get('twin') or {}) if LVB else {}; tg_=tw.get('v7_target',tw.get('core_target'))     # 9.9.2: the short window follows V7, never the AI's target
-        if tg_ is None:
+        # V0.11 (S0-14): the main core keeps its target because its on-chain hold could not be read: the short window stays closed (no
+        # paper V7 fallback, no day lock made from the reduced target)
+        hold_err_=bool(ES('onchain_hold_failsafe',True) and (tw.get('onchain_hold') or {}).get('error') and tw.get('core_target') is None)
+        if hold_err_: tg_=None
+        elif tg_ is None:
             t3_=(S.get('v7') or {}).get('target'); tg_=None if t3_ is None else float(t3_)/100
         # the decision day's lock comes from the main twin's V7 target. Without a twin (the main account off) the fallback above is the paper
         # V7's newest target, which belongs to the next decision, so it only reads a lock made earlier that day and never makes one (as 9.9.4)
-        tg_=margin_day_lock(tw.get('v7_day'),tg_) if tw.get('v7_day') else margin_day_lock((pr or {}).get('day'),tg_,create=False)
+        if not hold_err_: tg_=margin_day_lock(tw.get('v7_day'),tg_) if tw.get('v7_day') else margin_day_lock((pr or {}).get('day'),tg_,create=False)
         sh=[r for r in (labt or []) if r.get('short')]
         for n_,mb in MARG.items():
             try: mb.set_plan(dict(t=str(m.index[-1]),px=px,window=bool(tg_ is not None and tg_<=.25),core_target=tg_,lab=sh,lab_approved_short=bool(sh),**(ex_of(n_) or {})))
@@ -1373,11 +1387,67 @@ def margin_day_lock(day,tg,key='margin',create=True):
         except Exception: pass
     return tg
 OCH_PATH=lambda: f'{HOME}/state/core_hold.json'
-def oc_hold(name,oc_,tg_,dday,now=None):
+OCHM={'H':None,'alert_day':None,'rel':{}}       # V0.11 (S0-14): the last core_hold.json read or written, kept in memory
+def _och_read():
+    """V0.11 (S0-14): core_hold.json as (dict, readable). A missing file is ({}, True); a file that exists and cannot be read (or is not an
+    object) gives the copy kept in memory, or None when there is none, and False."""
+    p_=OCH_PATH()
+    if not os.path.exists(p_): return {},True
+    try:
+        with open(p_,encoding='utf-8') as f_: H_=json.load(f_)
+    except Exception: H_=None
+    if isinstance(H_,dict): OCHM['H']=json.loads(json.dumps(H_)); return H_,True
+    return (json.loads(json.dumps(OCHM['H'])) if isinstance(OCHM['H'],dict) else None),False
+def _och_write(H_):
+    """V0.11 (S0-14): kept in memory first, then written; a write that fails is logged and never raises (it no longer throws away a hold
+    that was already decided)."""
+    OCHM['H']=json.loads(json.dumps(H_))
+    try: wjson(OCH_PATH(),H_); return True
+    except Exception: log('onchain hold write',traceback.format_exc()[-300:]); return False
+def oc_hold(name,oc_,tg_,dday,now=None,kept_day=None):
     """V0.06 (engine_safety.onchain_hold): the real core's target from full on-chain data is kept per account; while the prep runs in
     reduced mode (Coin Metrics older than 3 days, a failed check, a new folder) the real core holds that last full-data target instead of
     the reduced one, for at most data.onchain_hold_days (3). Then it takes the reduced target with a loud message, so a feed that is gone
-    for good does not freeze the core. From 2 days of age a message a day. Returns (target to use, hold info or None)."""
+    for good does not freeze the core. From 2 days of age a message a day. Returns (target to use, hold info or None).
+    V0.11 (S0-14, engine_safety.onchain_hold_failsafe): the read, the decision and the writes are apart. A write that fails (the file locked
+    by an antivirus or the Explorer preview) no longer raises out of a decided hold (V0.10: the caller kept the reduced target, 0% on
+    25.11 and 1.12, and the core sold everything for the day); the day's age alert is kept in memory too (one a day, also while the file is
+    locked). A file that exists and cannot be read is not 'no stored target': the copy in memory is used, and with none, in reduced mode,
+    the target is None (the core keeps its target and its BTC; hold.error, a money-path alert) until the core's own decision day (kept_day)
+    is older than onchain_hold_days, then the reduced target is released as usual. Nothing is written over a file that could not be read.
+    Off = V0.10 (oc_hold_v006)."""
+    if not ES('onchain_hold_failsafe',True): return oc_hold_v006(name,oc_,tg_,dday,now)
+    now=time.time() if now is None else now; H_,ok_=_och_read(); H_=H_ if isinstance(H_,dict) else {}; known_=ok_ or isinstance(OCHM['H'],dict)
+    a_=H_.get(name) or {}; mode_=oc_.get('mode'); age_=oc_.get('age_days'); day_=time.strftime('%Y-%m-%d',time.gmtime(now)); hd_=float(cfgv('data','onchain_hold_days',3))
+    if H_.get('_alert_day')==day_: OCHM['alert_day']=day_
+    if age_ is not None and float(age_)>=2 and OCHM['alert_day']!=day_:
+        OCHM['alert_day']=day_; tg(f"⚠️ נתוני ה-on-chain (Coin Metrics) בני {float(age_):.1f} ימים. הליבה האמיתית מחזיקה את היעד האחרון מנתונים מלאים (עד {cfgv('data','onchain_hold_days',3)} ימים).")
+        if ok_: H_['_alert_day']=day_; _och_write(H_)
+    if mode_=='full' and tg_ is not None:
+        if a_.get('target')!=tg_ or a_.get('day')!=dday: H_[name]=dict(target=float(tg_),day=dday,t=round(now)); _och_write(H_)
+        return tg_,None
+    if mode_=='reduced' and a_.get('target') is not None:
+        held_d=(now-float(a_.get('t') or now))/86400.
+        if held_d<=hd_:
+            return float(a_['target']),dict(held=True,target=float(a_['target']),reduced_target=tg_,since=a_.get('day'),held_days=round(held_d,2),why='נתוני on-chain חסרים או ישנים: מוחזק היעד האחרון מנתונים מלאים')
+        if not a_.get('released') and OCHM['rel'].get(name)!=a_.get('t'):
+            OCHM['rel'][name]=a_.get('t'); a_=dict(a_,released=round(now)); H_[name]=a_
+            if ok_: _och_write(H_)
+            else: OCHM['H']=json.loads(json.dumps(H_))
+            tg(f"⚠️ נתוני ה-on-chain חסרים יותר מ-{cfgv('data','onchain_hold_days',3)} ימים: הליבה עוברת ליעד של המצב המופחת ({(tg_ or 0)*100:.0f}%).")
+        return tg_,dict(held=False,released=True,reduced_target=tg_,why='ההחזקה הסתיימה: יעד המצב המופחת')
+    if mode_=='reduced' and not known_:
+        # the stored hold cannot be read and none is kept in memory: whether a full-data target is held is unknown
+        try: kd_=(now-pd.Timestamp(str(kept_day),tz='UTC').timestamp())/86400. if kept_day else None
+        except Exception: kd_=None
+        if kd_ is not None and kd_>hd_+1:
+            if OCHM['rel'].get(name)!='unread:'+str(kept_day):
+                OCHM['rel'][name]='unread:'+str(kept_day); tg(f"⚠️ קובץ ההחזקה של הליבה (core_hold.json) לא נקרא, ונתוני ה-on-chain חסרים: היעד של הליבה לא השתנה מאז {kept_day}, יותר מ-{hd_:g} ימים. הליבה עוברת ליעד של המצב המופחת ({(tg_ or 0)*100:.0f}%).")
+            return tg_,dict(held=False,released=True,reduced_target=tg_,error=True,why='קובץ ההחזקה לא נקרא; ההחזקה הסתיימה אחרי ימי ההחזקה')
+        return None,dict(held=True,target=None,reduced_target=tg_,error=True,since=kept_day,why='קובץ ההחזקה של הליבה (core_hold.json) לא נקרא, ונתוני ה-on-chain חסרים: הליבה שומרת את היעד שלה')
+    return tg_,None
+def oc_hold_v006(name,oc_,tg_,dday,now=None):
+    """V0.10's on-chain hold (engine_safety.onchain_hold_failsafe off): a write that fails raises out of it."""
     now=time.time() if now is None else now; H_=rjson(OCH_PATH(),{}) or {}; a_=H_.get(name) or {}; mode_=oc_.get('mode'); age_=oc_.get('age_days')
     if age_ is not None and float(age_)>=2 and H_.get('_alert_day')!=time.strftime('%Y-%m-%d',time.gmtime(now)):
         H_['_alert_day']=time.strftime('%Y-%m-%d',time.gmtime(now)); tg(f"⚠️ נתוני ה-on-chain (Coin Metrics) בני {float(age_):.1f} ימים. הליבה האמיתית מחזיקה את היעד האחרון מנתונים מלאים (עד {cfgv('data','onchain_hold_days',3)} ימים)."); wjson(OCH_PATH(),H_)
@@ -1406,15 +1476,34 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     start=(pd.Timestamp(t0,unit='s',tz='UTC').floor('D')-pd.Timedelta(days=1)).strftime('%Y-%m-%d'); r=decide_rt(m,pr,I_,F,start,float(cap),bot=LVB)
     o=r['order']; D=r['days']; tv=W7.value_now(r,px); tg_=None; dday=None
     if len(D): tg_=D.target.dropna(); dday=str(tg_.index[-1].date()) if len(tg_) else None; tg_=float(tg_.iloc[-1]) if len(tg_) else None
-    hold_=None
+    hold_=None; tg_raw_=tg_; pp_=dict((extra or {}).get('parts') or {})      # V0.11: this account's own copy of the plan's parts (the bar's dict is shared)
     if ES('onchain_hold') and oc_.get('on'):              # V0.06: stale on-chain data never moves real money (25.11 and 1.12: sold everything, bought back next day)
-        try: tg_,hold_=oc_hold(LVB.name,oc_,tg_,dday)
-        except Exception: log('onchain hold',traceback.format_exc()[-300:])
+        if ES('onchain_hold_failsafe',True):
+            # V0.11 (S0-14): oc_hold no longer raises on a write; any other error keeps the stored full-data target (memory) or no target at
+            # all (the core keeps its target and its BTC), never the reduced one, with a money-path alert
+            try: tg_,hold_=oc_hold(LVB.name,oc_,tg_,dday,kept_day=(st_.get('core') or {}).get('day'))
+            except Exception:
+                tb_=traceback.format_exc(); log('onchain hold',tb_[-300:])
+                if oc_.get('mode')!='full':
+                    a_=((OCHM.get('H') or {}).get(LVB.name) or {}) if isinstance(OCHM.get('H'),dict) else {}
+                    if a_.get('target') is not None and (time.time()-float(a_.get('t') or 0))/86400.<=float(cfgv('data','onchain_hold_days',3)): tg_=float(a_['target'])
+                    else: tg_=None
+                    hold_=dict(held=True,target=tg_,reduced_target=tg_raw_,error=True,why='ההחזקה של היעד נכשלה: '+tb_.strip().splitlines()[-1][:120])
+                else: hold_=dict(error=True,why='ההחזקה של היעד נכשלה: '+tb_.strip().splitlines()[-1][:120])
+                tb_h_=tb_
+            else: tb_h_=str((hold_ or {}).get('why') or '')
+            if hold_ and hold_.get('error') and not hold_.get('released'):
+                stage_fail('onchain_hold',tb_h_ or 'onchain hold',money=True,he='ההחזקה של יעד הליבה בתקלת on-chain לא נקראה: הליבה שומרת את היעד שלה' if tg_ is None else 'ההחזקה של יעד הליבה נכשלה: מוחזק היעד האחרון מנתונים מלאים')
+            pp_['hold']='ok' if not hold_ else ('error' if hold_.get('error') else ('held' if hold_.get('held') else 'released'))
+        else:
+            try: tg_,hold_=oc_hold_v006(LVB.name,oc_,tg_,dday)
+            except Exception: log('onchain hold',traceback.format_exc()[-300:])
+    hold_err_=bool(hold_ and hold_.get('error') and tg_ is None)     # V0.11 (S0-14): no V7 target for real money this bar (the core keeps its own)
     try:
         dd_=pr['d'].close; ok_=(dd_.index+pd.Timedelta(days=1))<=pd.Timestamp.now(tz='UTC'); rv_=float(np.log(dd_[ok_]).diff().rolling(20,min_periods=15).std().iloc[-1]*np.sqrt(365))
         cons_=round(min(1.,.40/rv_),2) if rv_>0 else 1.
     except Exception: cons_=1.
-    twin=dict(value=tv,capital=float(cap),start=start,core_target=tg_,v7_target=tg_,decision_day=dday,v7_day=dday,gate=r.get('gate'),cons_scale=cons_,basis=OCK.get('basis'),onchain_hold=hold_,
+    twin=dict(value=tv,capital=float(cap),start=start,core_target=tg_,v7_target=tg_ if not hold_err_ else tg_raw_,decision_day=dday,v7_day=dday,gate=r.get('gate'),cons_scale=cons_,basis=OCK.get('basis'),onchain_hold=hold_,
               bid=dict(state=o['state'],level=o['level'],notional=o['notional'],placed=o['placed_or_filled'],hold_days=(o.get('setting') or {}).get('hold_days'),vol_ratio=o.get('vol_ratio'),vol_needed=o.get('vol_needed'),qty=o.get('qty'),entry=o.get('entry')),
               cash=r['cash'],btc=r['btc']+r['bid_btc'],actions=[{'t':str(x.time)[:16],'track':x.track,'side':x.side,'price':round(x.price,2),'usd':round(x.usd,2)} for x in r['L'].tail(12).itertuples()][::-1])
     if LVB.name=='main':
@@ -1422,14 +1511,14 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
             if AIB.check_authority(((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')):     # 9.9.2: authority ends when the verdict changes
                 tg('מוח AI: הסמכות על הכסף האמיתי בוטלה אוטומטית, כי פסק הדין של המעגל הסגור השתנה. V7 מחליט.'); log('ai authority revoked by the loop verdict')
         except Exception: log('ai authority check',traceback.format_exc()[-300:])
-    rt_=AIB.real_target(base=tg_) if LVB.name=='main' else None
+    rt_=AIB.real_target(base=tg_) if LVB.name=='main' and not hold_err_ else None
     ch_=None
-    if not rt_ and LVB.name=='main':                      # V0.02: the champion of the loop drives the core, under the authority the user turned on
+    if not rt_ and LVB.name=='main' and not hold_err_:    # V0.02: the champion of the loop drives the core, under the authority the user turned on
         try: ch_=AUTH.champion_target(tg_,loop_exposure)
         except Exception: log('champion',traceback.format_exc()[-300:])
     if rt_: twin.update(core_target=rt_['target'],decision_day=rt_['decision'],ai=True,ai_raw=rt_.get('raw'),ai_clamped=rt_.get('clamped'))
     elif ch_: twin.update(core_target=ch_['target'],champion=ch_)
-    elif LVB.name=='main':                                # 9.9.16: the one decision on real money (not together with the AI brain's authority)
+    elif LVB.name=='main' and not hold_err_:              # 9.9.16: the one decision on real money (not together with the AI brain's authority)
         try:
             on_=one_route(tg_)
             if on_: twin.update(core_target=on_['target'],one=on_)
@@ -1464,8 +1553,17 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
             ex_=dict(id=xid,target=fac().experiment_target(xid,dd2[ok2].astype(float)),day=dday)
         except Exception: log('experiment plan',traceback.format_exc()[-300:])
     al_=None
-    try: al_=ALLOC.plan_for(LVB,px,(extra or {}).get('cycle_id'),plan=dict(twin=twin,lab=labt,experiment=ex_))     # 9.9.3 batch C5: the sleeve caps (shadow unless allocator.enforce)
-    except Exception: log('allocator',LVB.name,traceback.format_exc()[-300:])
+    try:
+        al_=ALLOC.plan_for(LVB,px,(extra or {}).get('cycle_id'),plan=dict(twin=twin,lab=labt,experiment=ex_))     # 9.9.3 batch C5: the sleeve caps (shadow unless allocator.enforce)
+        pp_['alloc']='off' if al_ is None else ('ok' if al_.get('enforce') else 'shadow')
+    except Exception:
+        tb_=traceback.format_exc(); log('allocator',LVB.name,tb_[-300:]); pp_['alloc']='failed'
+        if ES('failclosed_parts',True) and bool((getattr(ALLOC,'cfg',None) or {}).get('enforce')):
+            # V0.11 (S0-15): an enforced allocator that failed caps the sleeves other than the core at 0 (the core stays uncapped, as V7); V0.10
+            # left the caps out, so every sleeve bought without them
+            al_=dict(v=1,enforce=True,failed=True,caps_usd={s_:0. for s_ in X28_SLV},why='המקצה נכשל בנר הזה: '+tb_.strip().splitlines()[-1][:120])
+            stage_fail('alloc',tb_,money=True,he='המקצה (שנאכף) נכשל בנר הזה: אין קניות חדשות במסלולים שאינם הליבה')
+    if pp_ or isinstance((extra or {}).get('parts'),dict): pp_['as_of']=pp_.get('as_of') or round(time.time()); extra=dict(extra or {},parts=pp_)
     LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {})))
     if HTW.get(LVB.name)!=str(m.index[-1]):      # V0.08: the same bar is written once (a second plan of one bar duplicated its row, and a later reindex failed)
         HTW[LVB.name]=str(m.index[-1])
@@ -2890,16 +2988,17 @@ def heartbeat_loop():
                 if str(ph or '').startswith('מכין') and time.time()-PHT['t']>2700 and time.time()-STARTED>3600: stall_exit('ההכנה היומית תקועה 45 דקות')
         except Exception: pass
 SF={}; SFN={}
-def stage_fail(name,trace,money=False,where=None):
+def stage_fail(name,trace,money=False,where=None,he=None):
     """9.9.2: one part of the bar failed. Logged with its trace, shown on the page, and sent to Telegram (the real-money path at once,
     a paper account when it fails 3 bars in a row), instead of only a line in the log. 9.9.3: 'pre_money' = the bar failed before the
-    plan for real money was made (where = the last stage that finished); it is alerted as a money-path failure."""
+    plan for real money was made (where = the last stage that finished); it is alerted as a money-path failure. V0.11 (S0-13..S0-16): he = what
+    the page and the message say instead of "the plan was not built" (a safety part failed and the plan was built with its block in place)."""
     SF[name]=trace[-600:]; SFN[name]=SFN.get(name,0)+1; log('bar part failed',name,trace[-600:])
-    set_(error=f'חלק מהנר נכשל: {name}' if not money else 'התוכנית לכסף האמיתי לא נבנתה בנר הזה (המבצע ממתין לתוכנית חדשה)')
+    set_(error=he if he else (f'חלק מהנר נכשל: {name}' if not money else 'התוכנית לכסף האמיתי לא נבנתה בנר הזה (המבצע ממתין לתוכנית חדשה)'))
     try: CYC.setdefault('fails',{})[name]=trace.strip().splitlines()[-1][:300]
     except Exception: pass
     pre_=f'כשל לפני נתיב הכסף (אחרי השלב {where or "תחילת הנר"}): ' if name=='pre_money' else ''
-    if (money and (SFN[name] in (1,3) or SFN[name]%12==0)) or (not money and SFN[name] in (3,30,300)): tg(('⚠️ התוכנית לכסף האמיתי לא נבנתה: '+pre_ if money else f'⚠️ חשבון הנייר {name} נכשל {SFN[name]} נרות: ')+trace.strip().splitlines()[-1][:200])
+    if (money and (SFN[name] in (1,3) or SFN[name]%12==0)) or (not money and SFN[name] in (3,30,300)): tg((('⚠️ '+he+': ' if he else '⚠️ התוכנית לכסף האמיתי לא נבנתה: ')+pre_ if money else f'⚠️ חשבון הנייר {name} נכשל {SFN[name]} נרות: ')+trace.strip().splitlines()[-1][:200])
 import decisions as DCL
 DLOG=[None]; CYC={}; MPA={'t':0}
 def cycle_start(bar):
@@ -2924,7 +3023,8 @@ def plan_brief(p,mode=None):
                 ai=bool(tw.get('ai')),value=tw.get('value'),bid=dict(state=b_.get('state'),level=b_.get('level'),notional=b_.get('notional')) if b_ else None,gate=tw.get('gate'),
                 swing=p.get('swing'),short_window=(sh or {}).get('window') if isinstance(sh,dict) else p.get('window'),dq_blocked=[x.get('k') for x in ((p.get('dq') or {}).get('blocked') or [])],
                 risk={k_:(p.get('risk') or {}).get(k_) for k_ in ('block_entries','size_factor','max_buy_usd','why')} if isinstance(p.get('risk'),dict) else None,
-                alloc_would=(p.get('alloc') or {}).get('would_cap') if isinstance(p.get('alloc'),dict) else None)
+                alloc_would=(p.get('alloc') or {}).get('would_cap') if isinstance(p.get('alloc'),dict) else None,
+                **({'parts':{k_:v_ for k_,v_ in p['parts'].items() if v_!='ok'}} if isinstance(p.get('parts'),dict) else {}))      # V0.11 (S0-13): the parts not 'ok'
 class PaceSkip(Exception): pass
 PACE={'ema':None,'last':{},'mode':'every bar'}
 PXD={}                     # V0.06: the last daily run of each paper account (D, V3, V4), marked to the price on the bars in between
@@ -2961,6 +3061,11 @@ def cycle_end(status,err=None):
              risk=CYC.get('risk'),state={k_:(CYC.get('state') or {}).get(k_) for k_ in ('state','why','enforce')} if CYC.get('state') else None,
              v7_target=tw.get('v7_target'),ai_target=tw.get('core_target') if tw.get('ai') else None,one_target=tw.get('core_target') if tw.get('one') else None,one_stake=(tw.get('one') or {}).get('stake'),consensus=CNS.digest(CNB.get('board')),paper_v7_target=(S.get('v7') or {}).get('target'),px=S.get('price'),plans=plans,version=PKG)
     if err: rec['error']=str(err).strip().splitlines()[-1][:300]
+    if CYC.get('parts'): rec['parts']=CYC['parts']                          # V0.11 (S0-13): which part of the plan was made, failed or is off
+    try:
+        ap_={n_:(b_.st.get('applied') or {}).get('cycle') for n_,b_ in list(ACCTS.items()) if b_.st.get('mode') in ('live','shadow')}      # V0.11 (S0-16): the last plan each executor applied
+        if ap_: rec['applied']=ap_
+    except Exception: pass
     if ES('decision_meta',True): rec['code']=PKG; rec['cfg']=CFG_SHA      # V0.06: what code and which settings made this decision (as-of)
     try: pace_note(rec['total_s']); rec['pace']=PACE['mode']
     except Exception: pass
@@ -2970,7 +3075,40 @@ def cycle_end(status,err=None):
 def dq_record(m,q_off,bar,pr):
     """9.9.3 (stage 1.6): the data-quality record attached to every plan: the age and state of the price, the candles, funding, on-chain
     and the clock. 'blocked' lists what makes this bar's plan unfit to trade on (the executors pause new orders while it is not empty):
-    a clock off by more than data.clock_pause_s (30 s), or candles older than data.dq_candles_max_s (900 s)."""
+    a clock off by more than data.clock_pause_s (30 s), or candles older than data.dq_candles_max_s (900 s).
+    V0.11 (S0-13, engine_safety.failclosed_parts): the parts that only inform (the price age, the candles' flat minutes and start fill,
+    funding, on-chain) are each read in their own try: an error there is written in the record (errors, funding.error) and blocks nothing.
+    In V0.10 a counter that only fills funding.complete raised out of the whole record, and the stale-candle pause went with it. Only the
+    candle age can still raise (the bar then pauses new orders: dq_error); a clock check that raises is an entry-only block (k 'clock',
+    the executor's dq_clock_entry_only: sales go on), as a clock found off is. Off = V0.10 (dq_record_v010)."""
+    if not ES('failclosed_parts',True): return dq_record_v010(m,q_off,bar,pr)
+    n_=time.time(); bl=[]; er_={}
+    def part_(k_,f_,d_=None):
+        try: return f_()
+        except Exception as e_: er_[k_]=f'{type(e_).__name__}: {e_}'[:160]; return d_
+    pa=part_('price',lambda: (None if not S.get('last_trade_rx') else round(n_-float(S.get('last_trade_rx')),1)))
+    ca=round(clock_now()-(float(m.index[-1].timestamp())+60),1); cmax=float(DQF('dq_candles_max_s',900) or 0)
+    if cmax>0 and ca>cmax: bl.append(dict(k='candles',why=f'הנר האחרון בנתונים בן {ca/60:.0f} דקות'))
+    lim=float(DQF('clock_pause_s',30) or 0); off=None
+    try: off=clock_offset()
+    except Exception as e_:
+        er_['clock']=f'{type(e_).__name__}: {e_}'[:160]
+        if DQF('clock_check') and lim>0: bl.append(dict(k='clock',why=f'בדיקת שעון המחשב מול השרת נכשלה ({type(e_).__name__}): אין כניסות חדשות עד שהיא תעבוד'))
+    if DQF('clock_check') and lim>0 and off is not None and abs(off)>lim:
+        bl.append(dict(k='clock',why=f"שעון המחשב {'מקדים' if off<0 else 'מאחר'} ב-{abs(off):.0f} שניות מול השרת (מותר עד {lim:.0f}). סנכרן את השעון"))
+    y_=pd.Timestamp.now(tz='UTC').normalize()-pd.Timedelta(days=1); ev=part_('funding',lambda: int(funding_counts().get(y_,0)))
+    fu_=dict(day=str(y_.date()),events=ev,complete=None if ev is None else ev>=3,unknown_closes_gate=bool(DQF('funding_unknown_closes_gate')))
+    if 'funding' in er_: fu_['error']=er_['funding']
+    oc=part_('onchain',lambda: {k_:((pr or {}).get('onchain') or OCK.get('info') or {}).get(k_) for k_ in ('on','source','mode','last','age_days','why')},{})
+    fo=S.get('data_fill') or {}
+    fl_=part_('flat',lambda: int(MFL[0])); sf_=part_('start_fill',lambda: {k_:fo.get(k_) for k_ in ('holes','filled','still_missing')} if fo else None)
+    out=dict(t=dt.datetime.now(dt.timezone.utc).isoformat()[:19],price=dict(age_s=pa,ws=S.get('ws')),
+             candles=dict(last=str(m.index[-1])[:16],age_s=ca,official=q_off is None,official_why=q_off,flat_minutes=fl_,start_fill=sf_),
+             funding=fu_,onchain=oc,clock=dict(offset_s=off,checked=bool(DQF('clock_check')),limit_s=lim),blocked=bl,ok=not bl)
+    if er_: out['errors']=er_
+    return out
+def dq_record_v010(m,q_off,bar,pr):
+    """V0.10's data-quality record (engine_safety.failclosed_parts off): one function, so an error in any part raises out of all of it."""
     n_=time.time(); bl=[]; lt=S.get('last_trade_rx'); pa=None if not lt else round(n_-float(lt),1)
     ca=round(clock_now()-(float(m.index[-1].timestamp())+60),1); cmax=float(DQF('dq_candles_max_s',900) or 0)
     if cmax>0 and ca>cmax: bl.append(dict(k='candles',why=f'הנר האחרון בנתונים בן {ca/60:.0f} דקות'))
@@ -3073,6 +3211,74 @@ def ANG_view(full=False):
     if full: return dict(r_,ready=True,error=ANGX.get('err'))
     h_=(r_.get('grids') or {}).get('hourly') or {}
     return dict(label=r_.get('label'),ready=True,made=r_.get('made'),at=h_.get('at'),distinct_days=h_.get('distinct_days'),d1=(h_.get('outcomes') or {}).get('1d'),error=ANGX.get('err'))
+def bar_safety(m,q,bar,pr,px):
+    """V0.11 (S0-13): step 0 of the bar, the lines mainloop ran inline in V0.10 (moved here unchanged): the data-quality record, the
+    downside surprise, the market state and the Risk Authority, before the plans. Returns (dq, surprise, state, risk, parts): parts names
+    each of the three safety parts 'ok', 'failed' or 'off'. V0.10 logged a failure and left the field out of the plan, which the executor
+    reads as 'no restriction' (the stale-candle pause and the authority's entry block were lost, with no alert). engine_safety.failclosed_parts
+    (default on): a failed data-quality check gives a plan that pauses new orders (dq_error; sales and forced exits go on), a failed market
+    state blocks new cash while the state is enforced, a failed Risk Authority blocks new entries of every account (sales go on); each is a
+    money-path alert (stage_fail). Off = V0.10 (logged only). The parts record is made either way."""
+    fc_=bool(ES('failclosed_parts',True)); parts={}; dq_=None; sp_=None; lst_=lambda tb_: tb_.strip().splitlines()[-1][:160]
+    try: dq_=dq_record(m,q,bar,pr); parts['dq']='ok'
+    except Exception:
+        tb_=traceback.format_exc(); log('data quality',tb_[-300:]); parts['dq']='failed'
+        if fc_:
+            dq_=dict(t=dt.datetime.now(dt.timezone.utc).isoformat()[:19],blocked=[dict(k='dq_error',why='בדיקת איכות הנתונים נכשלה: '+lst_(tb_))],ok=False,error=lst_(tb_))
+            stage_fail('dq',tb_,money=True,he='בדיקת איכות הנתונים נכשלה בנר הזה: אין פקודות חדשות; מכירות מאולצות ויציאות ממשיכות')
+    try: sp_=surprise_now(m,bar)
+    except Exception: log('surprise',traceback.format_exc()[-300:])
+    CYC['dq']=dq_; CYC['surprise']=sp_; tk('dq')
+    rk_=None; stx_=None; sp_=c5_surprise(m,bar,sp_); CYC['surprise']=sp_
+    try: stx_=SMC.step(sp_,dq_,quotes_now(),px,ws_ok=S.get('ws')=='מחובר',cycle_id=CYC['id']); parts['state']='ok'
+    except Exception:
+        tb_=traceback.format_exc(); log('market state',tb_[-300:]); parts['state']='failed'
+        if fc_ and bool((getattr(SMC,'cfg',None) or {}).get('enforce')):
+            stx_=dict(state='unknown',enforce=True,exec=dict(max_cash_share=0.,state_he='לא ידוע'),why='מצב השוק לא חושב בנר הזה: '+lst_(tb_),failed=True)
+            stage_fail('state',tb_,money=True,he='מצב השוק לא חושב בנר הזה (והוא נאכף): אין מזומן לקניות חדשות; מכירות ממשיכות')
+    try: rk_=risk_run(px,dq_); parts['risk']='ok' if rk_ is not None else 'off'
+    except Exception:
+        tb_=traceback.format_exc(); log('risk authority',tb_[-300:]); parts['risk']='failed'
+        if fc_:
+            w_=['רשות הסיכון לא רצה בנר הזה ('+lst_(tb_)[:100]+'): אין כניסות חדשות']
+            rk_=dict(on=True,groups={},failed=True,accounts={n_:RSK.clamp_decision(dict(block_entries=True,why=w_)) for n_ in list(ACCTS)+list(MARG)})
+            stage_fail('risk',tb_,money=True,he='רשות הסיכון לא רצה בנר הזה: אין כניסות חדשות בשום חשבון; מכירות ויציאות ממשיכות')
+    CYC['state']=stx_
+    if fc_:
+        try: CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None
+        except Exception: CYC['risk']=None; log('risk brief',traceback.format_exc()[-300:])
+    else: CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None
+    tk('risk')
+    return dq_,sp_,stx_,rk_,parts
+def money_trades():
+    """V0.11 (S0-16): an account whose plan moves money or would: a spot account live or in shadow, a margin account in its live stage"""
+    try: return any(b_.st.get('mode') in ('live','shadow') for b_ in list(ACCTS.values())) or any(mb_.st.get('stage')=='live' for mb_ in list(MARG.values()))
+    except Exception: return True
+def money_plans(m,pr,I_,F_,px,bar,extra_,rk_):
+    """The real-money block of the bar (mainloop's lines, moved here unchanged in V0.11): a plan for every account, the failed ones alerted.
+    Returns money_ok (False when the main account got no plan: the stall guard watches it). V0.11 (S0-16, engine_safety.simrt_money_fail):
+    when the real-money twin (SIMRT) did not load, no plan can be made; V0.10 skipped the block and called the bar decided (money_ok True,
+    decision_time set, no alert). Now, with an account that trades (live or shadow, or a margin account in its live stage), it is a failed
+    money path with an alert, and decision_time is not set (the executors' plan-age pause then stops their new orders)."""
+    money_ok=True
+    if (ACCTS or MARG) and SIMRT is not None:
+        try:
+            bad_=live_plan(m,pr,I_,F_,px,bar,extra=extra_,risk=(rk_ or {}).get('accounts') if rk_ and rk_.get('on') else None) or []
+            if bad_:
+                stage_fail('live_plan','; '.join(f"{n_}: {t_.strip().splitlines()[-1][:160]}" for n_,t_ in bad_),money=True)
+                money_ok=not any(n_=='main' for n_,_ in bad_)       # the stall guard watches the main account's plan
+        except Exception: money_ok=False; stage_fail('live_plan',traceback.format_exc(),money=True)
+    elif SIMRT is None and ES('simrt_money_fail',True) and money_trades():
+        money_ok=False; stage_fail('live_plan','SIMRT: '+str(SIMRT_ERR[0] or 'not loaded'),money=True,he='התאום לכסף האמיתי (SIMRT) לא נטען: אין תוכנית לכסף האמיתי')
+    return money_ok
+def plan_parts(bar_parts=None):
+    """V0.11 (S0-13, S0-15): plan['parts'], how complete this bar's plan is: the safety parts of the bar (bar_safety) and the parts of
+    x28_extra (lessons, stamp, realizable; X28['parts']), each 'ok', 'failed', 'off' or 'stale', with as_of (when they were made). Each
+    account's plan gets its own copy (live_plan_one adds alloc, hold and lab). A record for the executor and the decision record."""
+    out=dict(bar_parts or {})
+    try: out.update({k_:v_ for k_,v_ in (X28.get('parts') or {}).items()})
+    except Exception: pass
+    out['as_of']=round(time.time()); return out
 def fail_counts_reset():
     for k_ in [k_ for k_ in SFN if k_ not in SF]: SFN[k_]=0                       # counts are of bars in a row
 def mainloop():
@@ -3192,30 +3398,14 @@ def mainloop():
             # (set after V3) hid that from the stall guard. decision_time is now set only once the plan for real money was made.
             px=float(m.close.iloc[-1]); I_=light_I(m,pr); tk('light_I'); F_=W4.forecast(I_['b5'],'1d'); tk('forecast')
             # 9.9.3 (stage 1.6, 2.1, D1 hook): every plan carries the decision cycle id, the data-quality record and the downside-surprise flag
-            dq_=None; sp_=None
-            try: dq_=dq_record(m,q,bar,pr)
-            except Exception: log('data quality',traceback.format_exc()[-300:])
-            try: sp_=surprise_now(m,bar)
-            except Exception: log('surprise',traceback.format_exc()[-300:])
-            CYC['dq']=dq_; CYC['surprise']=sp_; tk('dq')
-            # 9.9.3 batch C5: the surprise monitor (PIT of the last 1h/4h/1d moves), the market state and the Risk Authority, before the plans
-            rk_=None; stx_=None; sp_=c5_surprise(m,bar,sp_); CYC['surprise']=sp_
-            try: stx_=SMC.step(sp_,dq_,quotes_now(),px,ws_ok=S.get('ws')=='מחובר',cycle_id=CYC['id'])
-            except Exception: log('market state',traceback.format_exc()[-300:])
-            try: rk_=risk_run(px,dq_)
-            except Exception: log('risk authority',traceback.format_exc()[-300:])
-            CYC['state']=stx_; CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None; tk('risk')
+            # 9.9.3 batch C5: the surprise monitor (PIT of the last 1h/4h/1d moves), the market state and the Risk Authority, before the plans.
+            # V0.11 (S0-13): these lines live in bar_safety (a part that fails no longer leaves its field out of the plan: engine_safety.failclosed_parts)
+            dq_,sp_,stx_,rk_,bparts_=bar_safety(m,q,bar,pr,px)
             extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra())      # 9.9.24: lessons, stamp, realizable (read from memory)
+            extra_['parts']=plan_parts(bparts_); CYC['parts']=extra_['parts']      # V0.11 (S0-13, S0-15): which part of the plan was made, failed or is off
             extra_.update(ref_extra())                 # V0.06: ref (other venues' mids) and usd_ils, for the orders' record (livebot._life)      # 9.9.24: lessons, stamp, realizable (read from memory)
             c=core=lots=0.; Vd_=None; ch=None; tv=None; act=[]; closed=openl=None; led=pd.DataFrame(); t3=None; V3=V4v=V5v=V6v=V7v=None; car=None; ch3=ch4=ch5=ch6=None
-            money_ok=True
-            if (ACCTS or MARG) and SIMRT is not None:
-                try:
-                    bad_=live_plan(m,pr,I_,F_,px,bar,extra=extra_,risk=(rk_ or {}).get('accounts') if rk_ and rk_.get('on') else None) or []
-                    if bad_:
-                        stage_fail('live_plan','; '.join(f"{n_}: {t_.strip().splitlines()[-1][:160]}" for n_,t_ in bad_),money=True)
-                        money_ok=not any(n_=='main' for n_,_ in bad_)       # the stall guard watches the main account's plan
-                except Exception: money_ok=False; stage_fail('live_plan',traceback.format_exc(),money=True)
+            money_ok=money_plans(m,pr,I_,F_,px,bar,extra_,rk_)      # V0.11 (S0-16): the money block, moved unchanged (and a twin that did not load is a failure)
             tk('live_plan'); money_done=True; money_path_done(bar,money_ok)
             try: tradeplan_now(True)                   # 9.9.17: the step plan of this bar, counted (paper)
             except Exception: pass
@@ -5511,10 +5701,76 @@ def x28_mult():
     """the consensus weights a promoted lesson changes (lessons.py: effect 'weight_mult'); None = the weights of 9.9.23, bit for bit"""
     try: return (((X28.get('extra') or {}).get('lessons') or {}).get('weights') or None) or None
     except Exception: return None
+X28_SLV=('bid','swing','harvest','lab')        # V0.11 (S0-15): the sleeves a failed lessons part blocks (never the core: V7's own route)
+def x28_lessons_failed(why):
+    """V0.11 (S0-15): the lessons part of the plan when the error loop could not be read: new entries of the sleeves other than the core are
+    blocked (one block per sleeve, never '*', so V7's core is never touched), nothing is made bigger or lifted (no size, relax, weights or
+    targets). The executor shows it as code lessons_error; the user's override 'lessons' lifts it, like any lesson."""
+    w_='מעגל הטעויות לא נקרא ('+str(why or '').strip()[:100]+'): אין כניסות חדשות במסלולים שאינם הליבה'
+    return dict(mode='failed',enforce=True,failed=True,blocks=[dict(id='lessons_error',sleeve=s_,why=w_) for s_ in X28_SLV],size={},min_edge={},relax=[],weights={},targets={},ids=[],
+                at=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))
+def x28_lessons_alert(why):
+    if time.time()-float(X28.get('lerr_tg') or 0)>=3600:
+        X28['lerr_tg']=time.time(); tg('⚠️ מעגל הטעויות לא נקרא בנר הזה: אין כניסות חדשות בקניית הטווח, בתנודה, בקציר ובמעבדה (הליבה של V7 והמכירות ממשיכות). '+str(why or '').strip()[:160])
 def x28_extra(force=False):
     """What every account's plan carries from 9.9.24: lessons (the error loop's part: entry blocks, size factors, the rule gates a
     promoted lesson lifts), stamp (the confidence stamp per sleeve and order size), realizable (the measured percent per frame).
-    Built at most once a minute from saved summaries; never raises: an empty dict leaves the plan exactly as 9.9.23 made it."""
+    Built at most once a minute from saved summaries; never raises: an empty dict leaves the plan exactly as 9.9.23 made it.
+    V0.11 (S0-15, engine_safety.failclosed_parts): the summary, the stamp, the lessons and the realizable percents are each made in their
+    own try (V0.10: one try, so a summary of the wrong shape dropped every lesson in force, silently). A lessons part that fails (or a
+    lessons.json that exists and cannot be read) gives the fail-closed part (x28_lessons_failed) with a message at most once an hour; a
+    failed stamp leaves the lessons resolved against the last good stamp. The outer error returns the last extra only while it is younger
+    than engine_safety.x28_max_age_s (900 s; 0 = no limit, V0.10), else the fail-closed part. X28['parts'] says which part was made.
+    Off = V0.10 (x28_extra_v010)."""
+    if not ES('failclosed_parts',True): return x28_extra_v010(force)
+    try:
+        now=time.time()
+        if not force and X28['extra'] is not None and now-X28['extra_t']<60: return X28['extra']
+        with X28L:
+            out={}; P_={}; summ=None; lp=None; st_=None; ok_=False
+            try: summ=x28_summ()
+            except Exception: log('x28 summary',traceback.format_exc()[-300:]); summ=None; P_['summary']='failed'
+            if cfgv('stamp','on',True):
+                try: ok_=bool((x28_file('state/hist28.json','hist') or {}).get('ok')); st_=STM.for_plan(summ,store_ok=ok_); P_['stamp']='ok'; X28['stamp_last']=st_
+                except Exception: log('x28 stamp',traceback.format_exc()[-300:]); st_=None; P_['stamp']='failed'
+            else: P_['stamp']='off'
+            if cfgv('lessons','on',True):
+                try:
+                    lo_=x28_loop(); lp=lo_.plan(st_ if P_.get('stamp')!='failed' else X28.get('stamp_last'))
+                    if getattr(lo_,'load_error',None): raise RuntimeError('state/lessons/lessons.json: '+str(lo_.load_error)[:120])
+                    P_['lessons']='ok'
+                except Exception:
+                    tb_=traceback.format_exc(); log('x28 lessons',tb_[-300:]); P_['lessons']='failed'; lp=x28_lessons_failed(tb_.strip().splitlines()[-1]); x28_lessons_alert(tb_.strip().splitlines()[-1])
+                out['lessons']=lp
+            else: P_['lessons']='off'
+            if st_ is not None:
+                if lp and lp.get('blocks') and P_.get('lessons')=='ok':
+                    try: st_=STM.for_plan(summ,store_ok=ok_,lessons=lp)
+                    except Exception: log('x28 stamp lessons',traceback.format_exc()[-300:])
+                out['stamp']=st_
+                if X28['since'] is None: X28['since']=(x28_file('state/stamp.json','stampf') or {}).get('since') or round(now)
+                if now-X28['stamp_w']>600:
+                    X28['stamp_w']=now
+                    try: AIO.write_json(f'{HOME}/state/stamp.json',dict(ok=True,at=st_.get('at'),since=X28['since'],best=st_.get('best'),worst=st_.get('worst'),by_sleeve=st_.get('by_sleeve'),sizes=st_.get('sizes')),fsync=False)
+                    except Exception: pass
+            if isinstance(summ,dict) and summ.get('ok'):
+                try: out['realizable']=x28_realizable(summ); P_['realizable']='ok'
+                except Exception: log('x28 realizable',traceback.format_exc()[-300:]); P_['realizable']='failed'
+            elif P_.get('summary')!='failed': P_['realizable']='none'
+            P_['lessons_as_of']=round(now)
+            X28.update(extra=out,extra_t=now,parts=P_); return out
+    except Exception:
+        tb_=traceback.format_exc(); log('x28 extra',tb_[-300:])
+        try:
+            mx_=float(ES('x28_max_age_s',900) or 0); ex_=X28.get('extra'); age_=time.time()-float(X28.get('extra_t') or 0)
+            if ex_ is not None and (mx_<=0 or age_<mx_): X28['parts']=dict(X28.get('parts') or {},stale_s=round(age_)); return ex_
+            out=dict(lessons=x28_lessons_failed(tb_.strip().splitlines()[-1])) if cfgv('lessons','on',True) else {}
+            x28_lessons_alert(tb_.strip().splitlines()[-1])
+            X28.update(extra=out,extra_t=time.time(),parts=dict(lessons='failed' if out else 'off',stamp='failed',realizable='failed',lessons_as_of=round(time.time())))
+            return out
+        except Exception: return X28.get('extra') or {}
+def x28_extra_v010(force=False):
+    """V0.10's x28_extra (engine_safety.failclosed_parts off): one try; on an error the last extra, of any age, or {}."""
     try:
         now=time.time()
         if not force and X28['extra'] is not None and now-X28['extra_t']<60: return X28['extra']

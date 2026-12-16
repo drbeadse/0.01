@@ -75,8 +75,16 @@ class Loop:
 
     # ---------- persistence
     def _load(self):
+        # V0.11 (S0-15): a lessons.json that exists and cannot be read is not 'no lessons': load_error says so (the engine then blocks the
+        # entries of the sleeves other than the core, with a message), and the file is copied aside before the next save writes over it
+        self.load_error = None
         try: s = json.load(open(self.path, encoding='utf-8'))
-        except Exception: s = {}
+        except FileNotFoundError: s = {}
+        except Exception as e:
+            s = {}; self.load_error = f'{type(e).__name__}: {e}'[:200]
+            try:
+                with open(self.path, 'rb') as f_, open(self.path + '.bad-' + time.strftime('%Y%m%d%H%M%S', time.gmtime()), 'wb') as g_: g_.write(f_.read())
+            except Exception: pass
         s.setdefault('mode', self.cfg['mode'] if self.cfg['mode'] in ('a', 'c') else 'c'); s.setdefault('lessons', {}); s.setdefault('seq', 0); s.setdefault('log', []); s.setdefault('alerts', []); s.setdefault('mode_by', 'ברירת מחדל')
         return s
 

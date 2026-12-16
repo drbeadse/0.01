@@ -8,6 +8,7 @@ import numpy as np, pandas as pd
 import lib, lib_engine as LE, lib_stats as LS
 
 RES = {}
+KEY = None          # a key in a throw-away register, set by main() for each check: the guarded entry points refuse to run without one
 def check(fn):
     RES[fn.__name__] = fn; return fn
 
@@ -71,8 +72,24 @@ def A2b():
     first = tg.index[0] if len(tg) else None
     span = int((lib.S0[1] - first).days) + 1 if first is not None else 0
     E = r['E'].dropna() if hasattr(r['E'], 'dropna') else None
+    # the first day the target's ML part (frozen reverse_bot_v2.gal_targets, quarterly refits needing 400 history rows, 300 labels and two
+    # classes) is active: before it the target is the trend rule alone (E = (rule + ml.fillna(rule)) / 2 in reverse_bot_v3.build)
+    M = LE.W7.V.M; I = LE.inputs()['I']; idx = I['idx']
+    cm = pd.read_csv(os.path.join(lib.FROZEN, 'cm_btc.csv'), parse_dates=['time']).set_index('time'); cm.index = cm.index.tz_localize('UTC')
+    pre = cm.PriceUSD.dropna(); pre = pre[pre.index < idx[0]]; px = pd.concat([pre, I['d'].close])
+    first_ml = None
+    for a in pd.date_range(pd.Timestamp(idx[0].strftime('%Y-%m-%d'), tz='UTC'), px.index[-1] + pd.Timedelta(days=92), freq='QS'):
+        hist = px[px.index < a]
+        if len(hist) < 400: continue
+        y = M.labels(hist.values, .2); ok_ = ~np.isnan(y)
+        if ok_.sum() < 300 or len(set(y[ok_])) < 2: continue
+        seg = idx[idx >= a]
+        if len(seg): first_ml = seg[0]; break
+    ml_span = int((lib.S0[1] - first_ml).days) + 1 if first_ml is not None else 0
     return dict(first_target_day=str(first.date()) if first is not None else None, usable_days=span, s0_checks='run' if span >= 365 else 'not run: S0 too short for the warm-up',
-                first_E_bar=str(E.index[0]) if E is not None and len(E) else None, ok=True)
+                first_E_bar=str(E.index[0]) if E is not None and len(E) else None, first_ml_day=str(first_ml.date()) if first_ml is not None else None,
+                s0_days_with_ml=ml_span, note='before first_ml_day the S0 target is the trend rule alone (the engine fallback); the S0 span with the full target is s0_days_with_ml',
+                ok=True)
 
 # ------------------------------------------------------------------ A3, A3b, A3c: realized volatility and the HAR port
 @check
@@ -86,7 +103,7 @@ def A3():
 def A3b():
     MG = lib.snap('magnitude'); D = lib.rv1_daily(); out = {}
     for h in (1, 7):
-        w = MG.walk(D, h, cal=True).pred.dropna(); hb = lib.har_benchmark(h, 'rv1', smear=False).pred.reindex(w.index)
+        w = MG.walk(D, h, cal=True).pred.dropna(); hb = lib.har_benchmark(h, 'rv1', smear=False, key=KEY).pred.reindex(w.index)
         out[f'h{h}_max_rel'] = _rel(w.values, hb.values); out[f'h{h}_n'] = int(len(w))
     out['ok'] = out['h1_max_rel'] < 1e-9 and out['h7_max_rel'] < 1e-9
     return out
@@ -113,9 +130,9 @@ def A4():
     sims = 100; B = 1000; rej = dict(stepm=0, spa=0, mcs05=0, mcs10=0)
     for s in range(sims):
         rng = np.random.default_rng(lib.SEED0 + 4000 + s); D = _null_family(rng)
-        if LS.stepm(D, B=B, seed=s, mean_block=10)['reject'].any(): rej['stepm'] += 1
-        if LS.spa(D, B=B, seed=s, mean_block=10)['p'] < .05: rej['spa'] += 1
-        Lx = 1. + _null_family(rng); m = LS.mcs(Lx, alpha=.05, B=B, seed=s, mean_block=10)
+        if LS.stepm(D, B=B, seed=s, mean_block=10, key=KEY)['reject'].any(): rej['stepm'] += 1
+        if LS.spa(D, B=B, seed=s, mean_block=10, key=KEY)['p'] < .05: rej['spa'] += 1
+        Lx = 1. + _null_family(rng); m = LS.mcs(Lx, alpha=.05, B=B, seed=s, mean_block=10, key=KEY)
         rej['mcs05'] += int(len(m['included']) < 20); rej['mcs10'] += int(np.sum(m['p'] < .10) > 0)
     fw = {k: v / sims for k, v in rej.items()}
     # DM-HLN size: 2,000 null pairs of correlated losses, h = 1 and 7 (overlapping 7-day targets)
@@ -123,29 +140,34 @@ def A4():
     for s in range(nd):
         e = rng.standard_normal((507, 2)); d1 = e[:500, 0] ** 2 - e[:500, 1] ** 2
         c_ = np.cumsum(np.r_[np.zeros((1, 2)), e], 0); e7 = c_[7:507] - c_[:500]; d7 = e7[:, 0] ** 2 - e7[:, 1] ** 2
-        r1 += LS.dm_hln(d1, 1)['p_one'] < .05; r7 += LS.dm_hln(d7, 7)['p_one'] < .05
+        r1 += LS.dm_hln(d1, 1, key=KEY)['p_one'] < .05; r7 += LS.dm_hln(d7, 7, key=KEY)['p_one'] < .05
     dm = dict(size_h1=r1 / nd, size_h7=r7 / nd)
     # fixed-b: the simulated Bartlett b = 0.1 limit against the Kiefer-Vogelsang polynomial, to two decimals
     # lib's Bartlett fixed-b critical values are the Kiefer-Vogelsang (2005) polynomial; at b = 0.1 they must reproduce the table values
     # to two decimals (1.42, 1.87, 2.26, 2.74). The Monte Carlo limit is computed beside them as a cross-check and reported.
-    KV_B01 = {.9: 1.42, .95: 1.87, .975: 2.26, .99: 2.74}
+    # batch L fix round: the 99% row of the polynomial was corrected (lib_stats.KV_BARTLETT, D-L4), so the 99% table value is 2.75. The
+    # table values come from the same recollection as the polynomial (a circular check, as the verifier noted); the independent check is
+    # the simulated fixed-b limit: |polynomial - limit| <= 0.03 at every level (the limit sits about 0.02 below at 95-99%).
+    KV_B01 = {.9: 1.42, .95: 1.87, .975: 2.26, .99: 2.75}
     sim = LS.fixedb_cv_sim('bartlett', .1, reps=400000, T=1000, seed=11)
     fb = {str(lv): dict(lib=round(LS.kv_cv(.1, lv), 4), table_2dp=KV_B01[lv], monte_carlo=round(sim[min(sim, key=lambda z: abs(z - lv))], 4)) for lv in KV_B01}
-    fb_ok = all(round(LS.kv_cv(.1, lv), 2) == KV_B01[lv] for lv in KV_B01) and LS.fixedb_t(np.random.default_rng(1).standard_normal(500))['cv95'] == LS.kv_cv(.1, .95)
-    fb_mc_maxdiff = max(abs(v['lib'] - v['monte_carlo']) for v in fb.values())
+    fb_ok = all(round(LS.kv_cv(.1, lv), 2) == KV_B01[lv] for lv in KV_B01) and LS.fixedb_t(np.random.default_rng(1).standard_normal(500), key=KEY)['cv95'] == LS.kv_cv(.1, .95)
+    fb_mc_maxdiff = max(abs(v['lib'] - v['monte_carlo']) for v in fb.values()); fb_mc_ok = fb_mc_maxdiff <= .03
+    fb_old99 = round(2.3263 + 4.0571 * .1 + .6551 * .01 - .6704 * .001, 4)    # the first version's 99% row, for the record
     # Kaplan-Meier: hand example (times 1,2,2,3,4,5,5,6; events 1,1,0,1,0,1,1,0) -> S = 0.875, 0.75, 0.6, 0.2 at t = 1, 2, 3, 5
-    km = LS.kaplan_meier([1, 2, 2, 3, 4, 5, 5, 6], [1, 1, 0, 1, 0, 1, 1, 0])
+    km = LS.kaplan_meier([1, 2, 2, 3, 4, 5, 5, 6], [1, 1, 0, 1, 0, 1, 1, 0], key=KEY)
     km_ok = np.allclose(km.S.values, [.875, .75, .6, .2]) and list(km.t.values) == [1, 2, 3, 5]
-    ok = fw['stepm'] <= .07 and fw['spa'] <= .07 and fw['mcs05'] <= .07 and dm['size_h1'] <= .07 and dm['size_h7'] <= .07 and fb_ok and km_ok
-    return dict(fwer=fw, sims=sims, B=B, dm=dm, fixedb_bartlett_b01=fb, fixedb_ok=fb_ok, fixedb_mc_maxdiff=fb_mc_maxdiff, km=km.to_dict('list'), km_ok=bool(km_ok),
+    ok = fw['stepm'] <= .07 and fw['spa'] <= .07 and fw['mcs05'] <= .07 and dm['size_h1'] <= .07 and dm['size_h7'] <= .07 and fb_ok and fb_mc_ok and km_ok
+    return dict(fwer=fw, sims=sims, B=B, dm=dm, fixedb_bartlett_b01=fb, fixedb_ok=fb_ok, fixedb_mc_maxdiff=fb_mc_maxdiff, fixedb_mc_ok=fb_mc_ok, fixedb_first_99_row_at_b01=fb_old99,
+                km=km.to_dict('list'), km_ok=bool(km_ok),
                 note='MCS validated at alpha 0.05 (A4 asks for <= 7%); the entries use the 90% MCS, whose nominal error is 10% (mcs10 is reported)', ok=bool(ok))
 
 @check
 def A4_power_of_tests():
     """the same family tests detect a planted effect (a known-direction sanity check of the joint tests)"""
     rng = np.random.default_rng(lib.SEED0 + 4100); D = _null_family(rng); D[:, 0] += .25
-    st = LS.stepm(D, B=1000, seed=1, mean_block=10); sp = LS.spa(D, B=1000, seed=1, mean_block=10)
-    Lx = 1. + _null_family(rng); Lx[:, 0] += .4; m = LS.mcs(Lx, alpha=.10, B=1000, seed=1, mean_block=10)
+    st = LS.stepm(D, B=1000, seed=1, mean_block=10, key=KEY); sp = LS.spa(D, B=1000, seed=1, mean_block=10, key=KEY)
+    Lx = 1. + _null_family(rng); Lx[:, 0] += .4; m = LS.mcs(Lx, alpha=.10, B=1000, seed=1, mean_block=10, key=KEY)
     ok = bool(st['reject'][0]) and sp['p'] < .05 and (0 not in m['included'])
     return dict(stepm_rejects_member0=bool(st['reject'][0]), spa_p=sp['p'], mcs_excludes_worse=bool(0 not in m['included']), ok=ok)
 
@@ -162,7 +184,7 @@ def stats_closed_forms():
     # DeLong AUC equals the Mann-Whitney U / (m n)
     y = rng.random(400) < .3; p = rng.random(400) + .3 * y
     from scipy.stats import mannwhitneyu
-    U = mannwhitneyu(p[y], p[~y]).statistic; d = LS.delong(y, p)
+    U = mannwhitneyu(p[y], p[~y]).statistic; d = LS.delong(y, p, key=KEY)
     out['delong_auc'] = dict(delong=d['auc'], mw=float(U / (y.sum() * (~y).sum())), ok=abs(d['auc'] - U / (y.sum() * (~y).sum())) < 1e-12)
     # PAV equals sklearn's isotonic regression
     from sklearn.isotonic import IsotonicRegression
@@ -176,17 +198,17 @@ def stats_closed_forms():
     # interval score: worked example (l=0, u=1, alpha 0.2: y=1.5 -> 1 + 10*0.5 = 6; y=0.5 -> 1)
     out['interval_score'] = dict(ok=bool(np.allclose(LS.interval_score([1.5, .5, -.1], [0, 0, 0], [1, 1, 1], .2), [6., 1., 2.])))
     # Kupiec and Christoffersen: hand-computed example
-    h = np.array([0] * 90 + [1] * 10); k = LS.kupiec(h, .05); lr = -2 * (90 * np.log(.95) + 10 * np.log(.05) - 90 * np.log(.9) - 10 * np.log(.1))
-    c = LS.christoffersen(h, .05)
+    h = np.array([0] * 90 + [1] * 10); k = LS.kupiec(h, .05, key=KEY); lr = -2 * (90 * np.log(.95) + 10 * np.log(.05) - 90 * np.log(.9) - 10 * np.log(.1))
+    c = LS.christoffersen(h, .05, key=KEY)
     out['kupiec'] = dict(lr=k['lr'], hand=float(lr), ok=abs(k['lr'] - lr) < 1e-9)
     out['christoffersen'] = dict(p_hit_after_hit=c['p_hit_after_hit'], ok=abs(c['p_hit_after_hit'] - 1.) < 1e-12 and c['lr_ind'] > 0)
     # PBO: pure noise ~ 0.5; one strong arm ~ 0
     M0 = rng.standard_normal((1600, 8)); M1 = M0.copy(); M1[:, 0] += .3
-    p0, p1 = LS.pbo_cscv(M0)['pbo'], LS.pbo_cscv(M1)['pbo']
+    p0, p1 = LS.pbo_cscv(M0, key=KEY)['pbo'], LS.pbo_cscv(M1, key=KEY)['pbo']
     out['pbo'] = dict(noise=p0, signal=p1, ok=.2 < p0 < .8 and p1 < .05)
     # Ledoit-Wolf: equal Sharpe (same distribution, independent) -> p not small; HAC SE close to the iid closed form (Memmel)
     a = rng.standard_normal(1500) * .01 + .0005; b = rng.standard_normal(1500) * .01 + .0005
-    lw = LS.ledoit_wolf_sharpe(a, b, B=300, block=5, seed=1)
+    lw = LS.ledoit_wolf_sharpe(a, b, B=300, block=5, seed=1, key=KEY)
     sr1, sr2 = a.mean() / a.std(), b.mean() / b.std(); se_iid = np.sqrt((2 + .5 * (sr1 ** 2 + sr2 ** 2)) / 1500)
     out['ledoit_wolf'] = dict(se_hac=lw['se_ann'] / np.sqrt(365), se_iid=float(se_iid), p_two=lw['p_two'], ok=abs(lw['se_ann'] / np.sqrt(365) / se_iid - 1) < .25)
     # Politis-White: an iid series gets a short block, an AR(0.9) series a long one
@@ -195,7 +217,7 @@ def stats_closed_forms():
     out['politis_white'] = dict(iid=LS.politis_white(e), ar09=LS.politis_white(ar), ok=LS.politis_white(e) < 3 and LS.politis_white(ar) > 10)
     # paired bootstrap: identical series -> est 0, p ~ 0.5 not significant; a shrunk lower tail -> significant
     r = LS.synth_returns(rng, 1500) if hasattr(LS, 'synth_returns') else rng.standard_t(4, 1500) * .02
-    pb0 = LS.paired_boot(r, r, 'cvar', B=500, seed=1, mean_block=10); rr = np.where(r < 0, r * .7, r); pb1 = LS.paired_boot(rr, r, 'cvar', B=500, seed=1, mean_block=10)
+    pb0 = LS.paired_boot(r, r, 'cvar', B=500, seed=1, mean_block=10, key=KEY); rr = np.where(r < 0, r * .7, r); pb1 = LS.paired_boot(rr, r, 'cvar', B=500, seed=1, mean_block=10, key=KEY)
     out['paired_boot'] = dict(same_est=pb0['est'], shrunk_t=pb1['t'], shrunk_p=pb1['p'], ok=pb0['est'] == 0 and pb1['p'] < .05)
     # river detectors: no alarm on a constant stream, an alarm after a step
     det = {}
@@ -214,23 +236,46 @@ def stats_closed_forms():
 # ------------------------------------------------------------------ A6: the trial wrapper refuses an unregistered call
 @check
 def A6():
-    tmp = tempfile.mkdtemp(prefix='rv011_reg_', dir=os.path.join(lib.SCRATCH, 'rL')); old = lib._REG
-    try:
-        lib._REG = lib.Register(os.path.join(tmp, 'trials.jsonl'))
-        refused_none = refused_bad = False
-        try: LE.run('cex0', short=0., no_rf=True, capital=85.)
-        except lib.UnregisteredTrial: refused_none = True
-        try: LE.sleeve_ladder(None, 0, 1, key='0' * 64)
-        except lib.UnregisteredTrial: refused_bad = True
-        k = lib._REG.register('test_family', 'A6 unit test', dict(x=1), ('2014-01-01', '2014-02-01'))
-        r = LE.run('cex0', short=0., no_rf=True, capital=85., start='2025-01-01', key=k); ran = len(r['days']) > 0
-        k2 = lib._REG.register('test_family', 'A6 unit test', dict(x=1), ('2014-01-01', '2014-02-01'))
-        rerun_counted = k2 == k and any(x.get('note') == 'rerun' for x in lib._REG.T.rows())
-        guarded = [n for n in ('run', 'run_short', 'sleeve_crashbuy', 'sleeve_ladder', 'harvest_sleeve', 'rangebid_pair') if getattr(getattr(LE, n), 'guarded', False)]
-    finally:
-        lib._REG = old
-    return dict(refused_without_key=refused_none, refused_unregistered_key=refused_bad, ran_after_register=ran, rerun_registered_again=rerun_counted,
-                guarded_entry_points=guarded, ok=refused_none and refused_bad and ran and rerun_counted and len(guarded) == 6)
+    """the trial wrapper (2.9, methodology-R7): every backtest and forecast-evaluation entry point of lib, lib_engine and lib_stats refuses a
+    call without a key and with an unregistered key, runs after registration, a rerun is registered again; a batch script that reaches
+    for the unguarded implementations is refused by lib.audit_raw_calls (run by check_snapshot)"""
+    out = {}
+    G = lib.all_guarded()
+    with lib.temp_register() as R:
+        refused_none, refused_bad = {}, {}
+        for nm, f in sorted(G.items()):
+            try: f(); refused_none[nm] = False
+            except lib.UnregisteredTrial: refused_none[nm] = True
+            except Exception: refused_none[nm] = False
+            try: f(key='0' * 64); refused_bad[nm] = False
+            except lib.UnregisteredTrial: refused_bad[nm] = True
+            except Exception: refused_bad[nm] = False
+        k = R.register('test_family', 'A6 unit test', dict(x=1), ('2014-01-01', '2014-02-01'))
+        r = LE.run('cex0', short=0., no_rf=True, capital=85., start='2025-01-01', key=k); ran_backtest = len(r['days']) > 0
+        d = np.random.default_rng(1).standard_normal(300) + .2
+        ran_forecast = LS.dm_hln(d, 1, key=k)['stat'] > 0 and bool(np.isfinite(lib.scored(pd.Series(d, index=pd.date_range('2022-01-01', periods=300, tz='UTC')), lib.S2, 1, key=k)).all())
+        k2 = R.register('test_family', 'A6 unit test', dict(x=1), ('2014-01-01', '2014-02-01'))
+        rerun_counted = k2 == k and any(x.get('note') == 'rerun' for x in R.T.rows())
+    # the audit of batch scripts: a script with raw calls is refused, a clean one passes, b_L.py passes
+    tmp = tempfile.mkdtemp(prefix='rv011_audit_', dir=os.path.join(lib.SCRATCH, 'rL'))
+    bad_src = "import lib, lib_engine as LE, lib_stats as LS\nr = LE._run('cex0')\nt = LS._dm_hln([1, 2], 1)\nf = LS.dm_hln.__wrapped__\nfrom lib_stats import _stepm\n"
+    good_src = "import lib, lib_stats as LS\nk = lib.register().register('F-VOL', 'x', {}, ())\nt = LS.dm_hln([1., 2., 3.], 1, key=k)\n"
+    found = {}
+    for nm, src in (('bad', bad_src), ('good', good_src)):
+        fp = os.path.join(tmp, f'probe_{nm}.py'); open(fp, 'w').write(src)
+        try: lib.audit_raw_calls(fp, force=True); found[nm] = 'passed'
+        except lib.UnregisteredTrial as e: found[nm] = 'refused: ' + str(e)[:300]
+    try: lib.audit_raw_calls(os.path.join(lib.HERE, 'b_L.py')); found['b_L.py'] = 'passed'
+    except lib.UnregisteredTrial as e: found['b_L.py'] = 'refused: ' + str(e)[:200]
+    import shutil; shutil.rmtree(tmp, ignore_errors=True)
+    out.update(guarded_entry_points=sorted(G), n_guarded=len(G), refused_without_key=all(refused_none.values()), refused_unregistered_key=all(refused_bad.values()),
+               not_refused=[n for n in G if not (refused_none[n] and refused_bad[n])], ran_backtest_after_register=ran_backtest, ran_forecast_after_register=bool(ran_forecast),
+               rerun_registered_again=rerun_counted, audit=found)
+    want = {'lib.har_benchmark', 'lib.scored', 'lib_engine.run', 'lib_engine.run_short', 'lib_engine.sleeve_crashbuy', 'lib_engine.sleeve_ladder', 'lib_engine.harvest_sleeve',
+            'lib_engine.rangebid_pair'} | {'lib_stats.' + n for n in LS.GUARDED_NAMES}
+    out['ok'] = (set(G) == want and out['refused_without_key'] and out['refused_unregistered_key'] and ran_backtest and bool(ran_forecast) and rerun_counted
+                 and found['bad'].startswith('refused') and found['good'] == 'passed' and found['b_L.py'] == 'passed')
+    return out
 
 # ------------------------------------------------------------------ A7: label closure
 @check
@@ -242,14 +287,14 @@ def A7():
         # a pair whose outcome closes after the first refit time: origin = refit - H + 1 day; give it an absurd label
         a = arr.copy(); i = int(np.flatnonzero(days == refits[0] - pd.Timedelta(days=H_ - 1))[0]); a[i] = 1e6 if a.dtype.kind == 'f' else a[i]; return a, i
     yp, i = poison(y, H)
-    p0, _ = LS.wf_ols(days, X, y, H, refits); p1, _ = LS.wf_ols(days, X, yp, H, refits)
+    p0, _ = LS.wf_ols(days, X, y, H, refits, key=KEY); p1, _ = LS.wf_ols(days, X, yp, H, refits, key=KEY)
     m = (days >= refits[0]) & (days < refits[1]); out['wf_ols'] = bool(np.allclose(p0[m], p1[m]))
     yb = (y > 0).astype(float); ybp = yb.copy(); ybp[i] = 1 - yb[i]
-    q0 = LS.wf_logit(days, X, yb, H, refits); q1 = LS.wf_logit(days, X, ybp, H, refits); out['wf_logit'] = bool(np.allclose(q0[m], q1[m]))
-    pp = 1 / (1 + np.exp(-X[:, 0])); out['wf_platt'] = bool(np.allclose(LS.wf_platt(days, pp, yb, H, refits)[m], LS.wf_platt(days, pp, ybp, H, refits)[m]))
-    out['wf_isotonic'] = bool(np.allclose(LS.wf_isotonic(days, pp, yb, H, refits)[m], LS.wf_isotonic(days, pp, ybp, H, refits)[m]))
-    b0 = LS.wf_base_rate(days, yb, H); b1 = LS.wf_base_rate(days, ybp, H); j = int(np.flatnonzero(days == refits[0])[0]); out['wf_base_rate'] = bool(b0[j] == b1[j])
-    zq = y.copy(); zq2 = zq.copy(); zq2[i] = -1e6; out['wf_quantile_pool'] = bool(LS.wf_quantile_pool(days, zq, H, .01)[j] == LS.wf_quantile_pool(days, zq2, H, .01)[j])
+    q0 = LS.wf_logit(days, X, yb, H, refits, key=KEY); q1 = LS.wf_logit(days, X, ybp, H, refits, key=KEY); out['wf_logit'] = bool(np.allclose(q0[m], q1[m]))
+    pp = 1 / (1 + np.exp(-X[:, 0])); out['wf_platt'] = bool(np.allclose(LS.wf_platt(days, pp, yb, H, refits, key=KEY)[m], LS.wf_platt(days, pp, ybp, H, refits, key=KEY)[m]))
+    out['wf_isotonic'] = bool(np.allclose(LS.wf_isotonic(days, pp, yb, H, refits, key=KEY)[m], LS.wf_isotonic(days, pp, ybp, H, refits, key=KEY)[m]))
+    b0 = LS.wf_base_rate(days, yb, H, key=KEY); b1 = LS.wf_base_rate(days, ybp, H, key=KEY); j = int(np.flatnonzero(days == refits[0])[0]); out['wf_base_rate'] = bool(b0[j] == b1[j])
+    zq = y.copy(); zq2 = zq.copy(); zq2[i] = -1e6; out['wf_quantile_pool'] = bool(LS.wf_quantile_pool(days, zq, H, .01, key=KEY)[j] == LS.wf_quantile_pool(days, zq2, H, .01, key=KEY)[j])
     # closed_pairs itself: a pair is usable iff origin + H <= refit
     out['closed_pairs'] = bool(lib.closed_pairs(days[10], days[[2, 3, 4]], 7).tolist() == [True, True, False])
     # the HAR port: magnitude's row rule fits rows [0, i - h): the label of row i - h closes after the fit day
@@ -258,9 +303,9 @@ def A7():
     raised = False
     try: lib.check_origins(pd.DatetimeIndex([lib.T('2025-12-05')]), 7, lib.S2[1])
     except ValueError: raised = True
-    out['scorer_raises'] = raised
+    out['scorer_raises'] = raised; out['scored_drops_late_origins'] = bool(len(lib.scored(pd.Series(1., index=pd.date_range('2025-11-20', '2025-12-08', tz='UTC')), lib.S2, 7, key=KEY)) == 12)
     covered = set(LS.FIT_FUNCTIONS)
-    out['ok'] = all(out[k] for k in covered) and out['closed_pairs'] and raised
+    out['ok'] = all(out[k] for k in covered) and out['closed_pairs'] and raised and out['scored_drops_late_origins']
     return out
 
 # ------------------------------------------------------------------ A8: the snapshot
@@ -320,13 +365,17 @@ def A10():
                 book_cols=list(RV.BOOK_COLS), trade_cols=list(RV.TRADE_COLS), ok=eq and cover == len(q) and pad_ok and accepted)
 
 def main(names=None):
+    global KEY
     p = os.path.join(lib.OUT, 'L', 'acceptance.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
     try: old = json.load(open(p))
     except Exception: old = {}
     for n, fn in RES.items():
         if names and n not in names: continue
         t0 = time.time()
-        try: r = fn()
+        try:
+            with lib.temp_register() as TR_:
+                KEY = TR_.register('unit_test', f'test_lib.{n}', dict(check=n), ())
+                r = fn()
         except Exception as e:
             import traceback; r = dict(ok=False, error=repr(e), trace=traceback.format_exc()[-2000:])
         r['seconds'] = round(time.time() - t0, 1); old[n] = r

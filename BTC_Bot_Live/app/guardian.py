@@ -10,14 +10,20 @@ it cancels the bot's resting BUY orders on the exchange (the ones that add risk;
 once per episode, and sends a Telegram message. When the engine decides bars again, the episode ends; the engine then places again what
 its plan still wants. It never places an order and never sells.
 
-Settings (config.json "guardian"): on (true), stall_min (20), dry (false: true only records what it would cancel).
+V0.11 (S0-16, guardian.watch_executor, default on): each live account's executor stamps <its folder>/step_ok after every step that ran to
+its end (at most every 30 s). When that stamp is older than stall_min while the engine itself is alive (its steps raise every time, or the
+executor hangs), the guardian cancels that account's resting buys the same way, once per episode per account, with a message. A stamp is
+judged only once it was written after the engine's last start (state/port.txt), since after a start the executors begin only when the
+history is loaded. Off = V0.10 (the engine's heartbeat and decisions only).
+
+Settings (config.json "guardian"): on (true), stall_min (20), dry (false: true only records what it would cancel), watch_executor (true).
 One guardian per folder (state/guardian.lock); it ends when the folder was moved to a newer version (MOVED_TO.txt) or state/guardian.stop
 exists. Its record: state/guardian.jsonl."""
 import json, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__)); HOME = os.environ.get('BOT_HOME') or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-DEF = dict(on=True, stall_min=20, dry=False, every_s=60)
+DEF = dict(on=True, stall_min=20, dry=False, every_s=60, watch_executor=True)
 
 
 def _now(): return time.time()
@@ -65,6 +71,18 @@ def live_accounts(home):
     return out
 
 
+def step_ok_at(folder):
+    """V0.11 (S0-16): when this account's executor last finished a step (the mtime of its step_ok stamp); None when it never wrote one"""
+    try: return os.path.getmtime(os.path.join(folder, 'step_ok'))
+    except OSError: return None
+
+
+def engine_started(home):
+    """V0.11 (S0-16): when the engine last started (state/port.txt is written once at each start, before the executors run); None = unknown"""
+    try: return os.path.getmtime(os.path.join(home, 'state', 'port.txt'))
+    except OSError: return None
+
+
 def risky(o):
     """an order of the bot that adds risk: a buy the bot sent (clientOrderId 'bl...'); sells, stops and website orders stay"""
     cid = str(o.get('clientOrderId') or o.get('cid') or ''); side = str(o.get('side') or '').upper()
@@ -75,7 +93,7 @@ def risky(o):
 class Guardian:
     def __init__(self, home=HOME, cfg=None, api_factory=None, notify=None, clock=_now):
         self.home = home; self.cfg = dict(DEF); self.cfg.update({k: v for k, v in (cfg or {}).items() if k in DEF}); self.clock = clock
-        self.api_factory = api_factory; self.notify = notify; self.episode = None
+        self.api_factory = api_factory; self.notify = notify; self.episode = None; self.xep = {}      # V0.11: the executor episodes, per account
 
     def _conf(self):
         try: return json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
@@ -112,12 +130,48 @@ class Guardian:
         if dc is not None and now - dc > lim + 300: return f'המנוע חי אבל לא החליט על נר {int((now - dc) / 60)} דקות (לולאת ההחלטות תקועה)'
         return None
 
+    def exec_stalled(self, folder):
+        """V0.11 (S0-16): None, or why this live account's executor looks stalled: its step_ok stamp is older than stall_min, and it was
+        written at least once since the engine last started (an older stamp right after a start says nothing: the executors begin later)"""
+        t = step_ok_at(folder); st0 = engine_started(self.home)
+        if t is None or st0 is None or t < st0: return None
+        age = self.clock() - t
+        if age > float(self.cfg['stall_min']) * 60: return f'המבצע של החשבון לא סיים צעד {int(age / 60)} דקות (שגיאה בכל צעד, או שהוא תקוע), והמנוע עצמו חי'
+        return None
+
+    def _exec_watch(self):
+        """V0.11 (S0-16, watch_executor): the executor of each live account, while the engine is alive; once per episode per account"""
+        out = []
+        for name, d, kf in live_accounts(self.home):
+            why = self.exec_stalled(d)
+            if why is None:
+                if self.xep.get(name) is not None: self._rec(ev='resumed', acct=name, since=self.xep.pop(name), what='executor')
+                continue
+            if self.xep.get(name) is not None: continue
+            self.xep[name] = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); done = []
+            try: k = json.load(open(kf, encoding='utf-8'))
+            except Exception: k = {}
+            if not (k.get('key') and k.get('secret') and k.get('account_id')): self._rec(ev='no_keys', acct=name); continue
+            try:
+                api = self._api(k['key'], k['secret']); opn = [o for o in (api.orders(k['account_id']) or []) if risky(o)]
+                for o in opn:
+                    cid = o.get('clientOrderId') or o.get('cid')
+                    if not self.cfg.get('dry'):
+                        try: api.cancel(cid)
+                        except Exception as e: self._rec(ev='cancel_failed', acct=name, cid=cid, error=str(e)[:160]); continue
+                    done.append((name, cid))
+            except Exception as e: self._rec(ev='error', acct=name, error=str(e)[:200])
+            self._rec(ev='stall', what='executor', acct=name, why=why, cancelled=done, dry=bool(self.cfg.get('dry')))
+            self._tg(f"🛡 השומר ({name}): {why}. " + (f"{'היו מבוטלות' if self.cfg.get('dry') else 'בוטלו'} {len(done)} פקודות קנייה של הבוט; מכירות ופקודות הגנה נשארו." if done else 'לא היו פקודות קנייה פתוחות של הבוט.'))
+            out.append(dict(acct=name, why=why, cancelled=done))
+        return dict(executor=out) if out else None
+
     def step(self):
         if not self.cfg.get('on', True): return None
         why = self.stalled()
         if why is None:
             if self.episode is not None: self._rec(ev='resumed', since=self.episode); self.episode = None
-            return None
+            return self._exec_watch() if self.cfg.get('watch_executor', True) else None      # V0.11 (S0-16)
         if self.episode is not None: return None                  # once per episode
         self.episode = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); done = []
         for name, d, kf in live_accounts(self.home):
