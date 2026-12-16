@@ -1879,10 +1879,11 @@ class LiveBot:
         # each is sent, booked to the core when they fill, under the account's lock so no step runs between them), and none is sent while the
         # account is stopped. V0.10 sent them beside the books: a sell-back that failed left BTC no book knew (a balance mismatch, orphan BTC).
         vb_ = bool(self.safe('verify_books', True)) and self.st.get('mode') == 'live' and isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue)
-        if vb_ and (any(h['kind'] in HALT_BLOCK for h in self._hard()) or getattr(self, '_halt_now', None) or self.clock() < float(getattr(self, '_exit_until', 0) or 0)):
-            return dict(ok=False, steps=[dict(step='עצירה', ok=False, detail='המסחר בחשבון עצור: אימות הביצוע לא שולח פקודות עכשיו')])
         with (self.lock if vb_ else threading.Lock()):
-            return self._verify_run(k, vb_)
+            # fix round: the stop is checked once the lock is held (a stop pressed while this call waited for a step is seen)
+            if vb_ and (any(h['kind'] in HALT_BLOCK for h in self._hard()) or getattr(self, '_halt_now', None) or self.clock() < float(getattr(self, '_exit_until', 0) or 0)):
+                return dict(ok=False, steps=[dict(step='עצירה', ok=False, detail='המסחר בחשבון עצור: אימות הביצוע לא שולח פקודות עכשיו')])
+            return self._verify_run(k, vb_ and self.st.get('mode') == 'live')
 
     def _verify_run(self, k, vb_):
         out = []
@@ -2633,7 +2634,9 @@ class LiveBot:
             # V0.11 (S0-01, safety.verify_books): a fill of the execution check's test orders is the core's (if the sell-back fails, the core holds
             # the BTC and trades it to its target; V0.10 left it outside every book: orphan BTC and a balance mismatch)
             self.st['core']['btc'] = max(self.st['core']['btc'] + sign * delta, 0.); self.st['core']['pending'] = True
-        elif s in ('bid', 'swing'): self.st[s]['lot'] = max(self.st[s].get('lot', 0.) + sign * delta, 0.)
+        elif s in ('bid', 'swing'):
+            x_ = float(self.st[s].get('lot', 0.) or 0.) + sign * delta; self.st[s]['lot'] = max(x_, 0.)
+            if x_ < -1e-12 and sign < 0 and self.safe('lost_sell_book', True) and self._lost_sib(rec): self._sale_to_core(rec, -x_, px)     # V0.11 (B1 fix round)
         elif s in ('manual', 'stale'):                   # 8.2.1: an old order of the bot that fills before its cancel lands counts like a manual one
             if sign > 0:
                 self.st['manual']['lot'] += delta
@@ -2665,6 +2668,23 @@ class LiveBot:
         if jq is None: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(delta, 8), price=round(px, 2), usd=round(delta * px, 2), fee=round(fee, 4), cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
         elif jq > 1e-12: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(jq, 8), price=round(px, 2), usd=round(jq * px, 2), fee=round(fee * jq / delta, 4) if delta > 0 else 0., cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
         self._event('fill', f"{SLEEVE_HE.get(s, s)}: {'קנייה' if sign > 0 else 'מכירה'} {delta:.6f} BTC ב-{px:,.1f}$", push=jq is None or jq > 1e-12)
+
+    def _lost_sib(self, rec):
+        """V0.11 (B1 fix round): this sale, or another sale of the same harvest lot (or of the same range/swing sleeve), was declared lost (not
+        found on the exchange). A sale is never held while another is lost (an exit is never blocked), so both can fill."""
+        if rec.get('side') != 'sell': return False
+        if rec.get('lost_t'): return True
+        s = rec.get('sleeve'); lv = rec.get('hv_lot')
+        return any(r is not rec and r.get('lost_t') and r.get('side') == 'sell' and r.get('sleeve') == s and (s != 'harvest' or r.get('hv_lot') == lv) for r in self.st['orders'].values())
+
+    def _sale_to_core(self, rec, q, px):
+        """V0.11 (B1 fix round, safety.lost_sell_book): a sale filled after its lot was already sold (two sales went out because one was lost): the
+        BTC it sold was not the lot's any more, so it is booked against the core (the rest of the account), which then trades back to its target.
+        B1 dropped it: the books held BTC the exchange no longer had (a balance mismatch)."""
+        c = self.st['core']; b0 = float(c.get('btc') or 0.); t_ = min(b0, float(q)); c['btc'] = b0 - t_; c['pending'] = True
+        rec['sold_core'] = round(float(rec.get('sold_core') or 0.) + t_, 8)
+        self._event('fix', f"{SLEEVE_HE.get(rec.get('sleeve'), rec.get('sleeve'))}: מכירה {rec.get('cid')} התמלאה ({float(q):.8f} BTC ב-{float(px or 0):,.1f}$) אחרי שהמנה שלה כבר נמכרה "
+                    f"(מכירה קודמת לא נמצאה בבורסה ונשלחה שוב). {t_:.8f} BTC נרשמו כמכירה מהליבה, שחוזרת ליעד שלה.", push=True)
 
     def _costs_err(self, e):
         """V0.11 (S0-15, safety.plan_parts_gate): a fill whose cost record (the fee and the slippage the measured fee is learned from) could not
@@ -3235,6 +3255,12 @@ class LiveBot:
             elif s == 'bid' and rec.get('side') == 'buy' and rec.get('bid_window') and self.st['bid'].get('state') == 'idle':
                 self.st['bid'].update(state='resting', cid=cid, level=rec.get('price'), window=rec['bid_window'], last_window=rec['bid_window'], hold_days=int(rec.get('bid_hold') or 2),
                                       expire=float(rec.get('expire_at') or float(rec.get('placed') or self.clock()) + 86400)); how = 'bid'
+            elif (s == 'bid' and rec.get('side') == 'buy' and rec.get('bid_window') and self.st['bid'].get('state') == 'resting' and self.st['bid'].get('window') == rec['bid_window']
+                  and not live_(self.st['bid'].get('cid'))):
+                # fix round: the range buy placed again in its window (the exchange had cancelled the first) just before the crash: the range buy rests on it
+                o0_ = self.st['orders'].get(self.st['bid'].get('cid') or '')
+                if o0_ is not None: o0_['replaced'] = True
+                self.st['bid']['cid'] = cid; how = 'bid'
             elif s == 'swing' and rec.get('side') == 'sell' and self.st['swing'].get('state') == 'holding':
                 k_ = 'sl_cid' if (rec.get('type') == 'Stop Limit' or rec.get('stop')) else 'tp_cid'
                 if not live_(self.st['swing'].get(k_)): self.st['swing'][k_] = cid; how = 'swing'
@@ -3769,6 +3795,12 @@ class LiveBot:
                     done = not any(l['id'] == lot['id'] for l in L.lots)
                     got_ = (usd - fee - cost_) if self.safe('hv_partial_closed', True) else (usd - fee - (lot.get("amt", 0) if not done else 0))      # 9.9.3: the result of this part
                     self._hv_ev('sell', f'קציר טווח: מנה {lot["id"]} ' + ('נמכרה' if done else 'נמכרה חלקית') + f', {q:.6f} BTC ב-{px:,.1f}$, רווח {pnl*100:+.2f}% ({got_:+.4f}$ על החלק הזה)', push=True)
+                    if done and self.safe('lost_sell_book', True) and self._lost_sib(rec):
+                        # V0.11 (B1 fix round): the lot is sold; another sale of it that still works (sent while this one was lost) would sell BTC that is not the lot's
+                        for r_ in list(self.st['orders'].values()):
+                            if r_ is not rec and not r_.get('final') and r_.get('sleeve') == 'harvest' and r_.get('side') == 'sell' and r_.get('hv_lot') == lot['id']: self._cancel(r_, why='המנה כבר נמכרה במכירה שלא נמצאה קודם')
+            elif q > 1e-12 and self.safe('lost_sell_book', True) and self._lost_sib(rec):
+                self._sale_to_core(rec, q, usd / q)          # V0.11 (B1 fix round): the lot was already sold by the other sale (one of them was lost)
         R.update(L.dump())
 
     def _harvest(self, q):

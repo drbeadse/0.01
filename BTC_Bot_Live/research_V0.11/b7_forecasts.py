@@ -1038,6 +1038,7 @@ def corp_pooled(p, y, B=500, seed=0, level=.90, key=None):
         Sp = np.mean((p - yy) ** 2); Sr = np.mean((r - yy) ** 2); Sc = np.mean((yb - yy) ** 2)
         return Sp - Sr, Sc - Sr, Sc
     mcb, dsc, unc = dec(y); rng = np.random.default_rng(seed)
+    if B <= 0: return dict(mcb=float(mcb), dsc=float(dsc), unc=float(unc), mcb_band_hi=None, mcb_inside=None, B=0, n=len(p), n_unique=len(u))
     band = [dec((rng.random(len(p)) < p).astype(float))[0] for _ in range(B)]
     hi = float(np.quantile(band, level))
     return dict(mcb=float(mcb), dsc=float(dsc), unc=float(unc), mcb_band_hi=hi, mcb_inside=bool(mcb <= hi), B=B, n=len(p), n_unique=len(u))
@@ -1650,7 +1651,7 @@ def run_b76(D, K, AH, seed):
     for h in H_SUB + tuple(x * 1440 for x in H_DAY):
         sub = h < 1440
         if sub: R = b76_horizon(AH, h, True, c5, h5, l5, ts5, sp5, av5, K, seed)
-        else: R = b76_horizon(AH, h // 1440, False, E.close.values, E.high.values, E.low.values, tsd, spd, avd, K, seed)
+        else: R = b76_horizon(AH, h // 1440, False, E.close.values, E.high.values, E.low.values, E.index, spd, avd, K, seed)
         out['h'][h] = b76_eval(R, h, K, seed)
     return out
 

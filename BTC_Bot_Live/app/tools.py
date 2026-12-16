@@ -46,6 +46,14 @@ def _wbytes(path, data, atomic):
         raise
 
 
+def _sync_member(n):
+    """V0.11 (S0-17 fix round): the members a restore flushes to the disk one by one: the settings, the keys and the state files (state/*.json,
+    the executor's state.json and its older copies; not the time machine's snapshots). The rest (recordings, snapshots, results) is written
+    through a temporary file and a rename without a flush each: a flush per file made a full backup of thousands of files slow to restore."""
+    b = n.rsplit('/', 1)[-1]
+    return n == 'config.json' or n.startswith('secrets/') or (n.startswith('state/') and '/snapshots/' not in n and (b.endswith('.json') or '.json.' in b))
+
+
 def _wjson(path, obj, atomic, **kw):
     if not atomic: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return
     _wbytes(path, json.dumps(obj, **kw).encode('utf-8'), True)
@@ -238,7 +246,7 @@ def apply_pending_restore(home, version, log=print):
         if keep: os.makedirs(p, exist_ok=True); shutil.move(keep, os.path.join(p, 'snapshots'))
     for n in names:
         tgt = os.path.join(home, *n.split('/')); os.makedirs(os.path.dirname(tgt), exist_ok=True)
-        _wbytes(tgt, z.read(n), at_)
+        _wbytes(tgt, z.read(n), at_ and _sync_member(n))
     if 'config.json' in names:                              # a backup without keys keeps this computer's Telegram details
         try:
             c = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8'))
@@ -275,7 +283,7 @@ def apply_pending_restore(home, version, log=print):
             s.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='restore', text='שוחזר מגיבוי; כסף אמיתי במרג\'ין כבוי.'))
             _wjson(mp, s, at_, ensure_ascii=False, default=str)
         except Exception: pass
-    rec = dict(applied=dt.datetime.now(dt.timezone.utc).isoformat()[:19], backup_created=info['manifest'].get('created'), backup_version=info['manifest'].get('version'),
+    rec = dict(id=os.urandom(8).hex(), applied=dt.datetime.now(dt.timezone.utc).isoformat()[:19], backup_created=info['manifest'].get('created'), backup_version=info['manifest'].get('version'),
                files=info['files'], live_was=was, keys_included=info['has_keys'], saved_before=f'backups/before_restore_{stamp}.zip')
     _wjson(os.path.join(home, 'state', 'restored.json'), rec, at_, ensure_ascii=False)
     os.replace(pz, done)
