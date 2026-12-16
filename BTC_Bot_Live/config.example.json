@@ -143,7 +143,17 @@
    "risk_down_resize": true,
    "net_orders": true,
    "hv_reserve_nolock": true,
-   "hv_bad_value": true
+   "hv_bad_value": true,
+   "state_fsync": true,
+   "state_gens": true,
+   "state_gen_s": 300,
+   "state_unreadable_halt": true,
+   "wal_place": true,
+   "orphan_recover": true,
+   "verify_books": true,
+   "lost_hold": true,
+   "lost_hold_h": 2.0,
+   "lost_watch_days": 7
   },
   "rules": {
    "bid_no_buy_core0": false,
@@ -781,10 +791,12 @@
   "days": 30
  },
  "backup": {
+  "_doc": "V0.02: full = everything the bot made (record_days / snapshot_days of recordings and snapshots; auto_record_days in the daily automatic backup). V0.11 (S0-17): atomic_state (true) = a restore writes every extracted file and every state file it changes through a flushed temporary file and a rename, and turns real money off in the executor's older copies state.json.1/.2 too; false = V0.10.",
   "full": true,
   "record_days": 14,
   "auto_record_days": 2,
-  "snapshot_days": 14
+  "snapshot_days": 14,
+  "atomic_state": true
  },
  "lessons": {
   "on": true,
@@ -833,13 +845,14 @@
   "authority": "V0.02: הסמכות לשפר את הכסף האמיתי. נדלקת ונכבית בלחיצה בדפים חשבון אמיתי ומעגל (לא בקובץ הזה). כשהיא פעילה: מעטפת של כל החשבון, עצירה בירידה של 20% מהשיא או 5% ביום; מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 מושהה והכסף שלו עובר לליבה; מועמד בלולאה עולה בהדרגה; לקח מוכן מקודם; מוח ה-AI מקבל סמכות כשהוא מועמד; אלוף מבין המשפחות שאין להן מסלול מזיז את יעד הליבה עד 25% ביום."
  },
  "continuity": {
-  "_doc": "V0.03: a new version in a new folder continues the previous folder by itself (auto: its bot is stopped first, state/data/learn/keys/settings are moved here, real money stays as it was, the Windows autostart is pointed here); merge: the history of older folders, of the package baseline and of backup or export zips you add is joined (only added, never replaced); basepoint_after_s: the baseline point of each version is written this long after the first start. V0.11: need_idx (true) = with more than one earlier folder to continue from and none named, the continue route refuses and the page names one (as V0.10); false = V0.09: the first one is taken.",
+  "_doc": "V0.03: a new version in a new folder continues the previous folder by itself (auto: its bot is stopped first, state/data/learn/keys/settings are moved here, real money stays as it was, the Windows autostart is pointed here); merge: the history of older folders, of the package baseline and of backup or export zips you add is joined (only added, never replaced); basepoint_after_s: the baseline point of each version is written this long after the first start. V0.11: need_idx (true) = with more than one earlier folder to continue from and none named, the continue route refuses and the page names one (as V0.10); false = V0.09: the first one is taken. V0.11 (S0-17): atomic_state (true) = the state files a move or a continue writes (real money turned off, the staged move and continue, the merged settings) are written through a flushed temporary file and a rename, and turning real money off also turns it off in the executor's older copies state.json.1/.2; false = V0.10 (written in place).",
   "auto": true,
   "merge": true,
   "basepoint_after_s": 600,
   "lineage_foreign": false,
   "staged": true,
-  "need_idx": true
+  "need_idx": true,
+  "atomic_state": true
  },
  "consent": {
   "_doc": "V0.03: no typed phrases. click: an ordinary action is approved by a click in a confirm window; a critical one (sell everything, real money on, margin with real money, keys in a file, going on after a halt or a second copy, deleting an account) by a window that shows what will happen and opens its button after 3 seconds, with a one-time ticket good for ticket_s seconds. false = the typed phrases exactly as before.",
@@ -999,6 +1012,18 @@
   "engine_safety.gov_page_pre_check": "הבדיקה של הדף \"חשבון אמיתי\" לפני בקשת קציר בכסף אמיתי (אין יתרה: \"קבע יתרה\") פועלת רק כש-engine_safety.gov_pre_check פועל, כמו הבדיקה של השרת. כבוי = V0.10: הדף בודק תמיד.",
   "live.safety.hv_reserve_nolock": "הדקה של המנוע (בחוט פעימת הלב) לוקחת את הנעילה של חשבון רק כשהדולרים השמורים לבקשת קציר משתנים. בלי בקשה, או כשהסכום כבר שמור, היא לא ממתינה לצעד של החשבון (צעד איטי מול הבורסה עיכב את פעימת הלב). כבוי = V0.10: הנעילה של כל חשבון נלקחת כל דקה.",
   "live.safety.hv_bad_value": "תקרת הפסד, מספר רמות או יתרת צל של קציר הטווח שאינם מספר נדחים עם משפט (code bad_value) ושום ערך מהבקשה לא נקבע; בבקשה של 24 שעות הם נדחים כבר כשהיא נשלחת, ובקשה כזו שכבר ממתינה נכשלת בזמנה בלי ניסיונות חוזרים. כבוי = V0.10: התשובה 'ValueError', והבקשה של 24 שעות נכנסה לתור.",
-  "continuity.need_idx": "המשך מתיקייה קודמת כשיש כמה תיקיות ולא נבחרה אחת: נדחה, והדף מבקש לבחור (כמו V0.10). false = V0.09: התיקייה הראשונה ברשימה נבחרת."
+  "continuity.need_idx": "המשך מתיקייה קודמת כשיש כמה תיקיות ולא נבחרה אחת: נדחה, והדף מבקש לבחור (כמו V0.10). false = V0.09: התיקייה הראשונה ברשימה נבחרת.",
+  "live.safety.state_fsync": "S0-17: קובץ המצב של החשבון (state.json) נכתב לדיסק עד הסוף (fsync, וגם רשומת התיקייה) לפני שהוא מחליף את הקודם, כך שהפסקת חשמל או קריסה משאירות את הקובץ הישן או החדש ולא קובץ ריק או חצוי. כבוי = V0.10: כתיבה בלי fsync.",
+  "live.safety.state_gens": "S0-17: כל state_gen_s שניות (300) הקובץ הנוכחי נשמר כ-state.json.1 (והקודם כ-state.json.2), בקישור קשיח כך ש-state.json לעולם לא חסר. כשקובץ המצב לא קריא הטעינה נופלת לעותק הקודם ומודיעה; פקודות שנשלחו אחריו נבדקות מול הבורסה (live.safety.orphan_recover). עותק שנטען כי state.json חסר, או עותק ישן מהשחזור האחרון, עולה עם המסחר האמיתי כבוי. שחזור מגיבוי והעברה מתיקייה מכבים את המסחר האמיתי גם בעותקים. כבוי = V0.10: אין עותקים, וקובץ לא קריא נטען כחשבון ריק.",
+  "live.safety.state_gen_s": "S0-17: כל כמה שניות נשמר עותק קודם של קובץ המצב (ברירת מחדל 300).",
+  "live.safety.state_unreadable_halt": "S0-17: כשקבצי המצב קיימים ואף אחד מהם לא קריא, החשבון עולה כבוי עם עצירה ידנית (state_unreadable) והודעה, והקבצים הפגומים נשמרים בשם state.json.bad-<זמן>. כבוי = V0.10: חשבון ריק בשקט (בלי מנות, פקודות, הפקדות ובסיס רווח).",
+  "live.safety.wal_place": "S0-01: הספרים, עם הפקודה החדשה בתוכם, נכתבים לדיסק לפני שכל פקודה אמיתית נשלחת; כשאי אפשר לכתוב אותם קנייה חדשה לא נשלחת (code wal_fail), מכירה, פקודה מאולצת ומכירת חירום כן. פעם אחת אחרי הפעלה, פקודה פתוחה של הריצה הקודמת שאף מסלול לא מצביע עליה מחוברת חזרה למסלול שלה (המרדף, המנה של הקציר, רמת הקנייה של הקציר, החלון של קניית הטווח, היעד או העצירה של התנודה) ואחרת מבוטלת. פקודות ידניות, מכירת חירום ופקודות מהאתר לא נוגעים בהן. מילוי שכבר נרשם ביומן לפני קריסה לא נכתב בו פעם שנייה. כבוי = V0.10: הפקודה נשמרה רק בסוף הצעד, ואחרי קריסה היא לא הייתה מוכרת.",
+  "live.safety.orphan_recover": "S0-01: פעם אחת אחרי הפעלה, פקודה של הבוט שהתמלאה ולא נמצאת בספרים, ונשלחה בין הכתיבה האחרונה של הריצה הקודמת (פחות 120 שניות) לבין הרגע שבו היא נעצרה, נרשמת בספרים רק כשיתרה טרייה בבורסה מראה בדיוק אותה (בתוך הסובלנות של ההתאמה): במסלול שהמזהה שלה מציין (קנייה של קציר נעשית מנה, מכירה של קציר סוגרת את המנה בגודל שלה, אחרת הליבה, שסוחרת אחר כך ליעד). אחרת לא נרשם דבר והמזהים מופיעים באזהרה. כבוי = V0.10: מילוי כזה לא נרשם לעולם (ביטקוין שהספרים לא מכירים).",
+  "live.safety.verify_books": "S0-01: כשהחשבון בכסף אמיתי, שתי פקודות הבדיקה של אימות הביצוע נרשמות בספרים לפני השליחה, תחת הנעילה של החשבון, והמילוי שלהן שייך לליבה (אם המכירה חזרה נכשלת הליבה מחזיקה את הביטקוין וסוחרת אותו ליעד); בזמן עצירה הבדיקה לא שולחת פקודות. כבוי = V0.10: הפקודות נשלחו מחוץ לספרים.",
+  "live.safety.lost_hold": "S0-10: קנייה שלא נמצאה בבורסה 120 שניות (אבודה) עלולה עדיין להתמלא: המסלול שלה לא קונה שוב עד שהיא מתבררת, עד lost_hold_h שעות (הליבה קונה רק את מה שנשאר מעבר לה). מכירות ויציאות לא מוחזקות לעולם. פקודה אבודה נבדקת פעם בשעה עד lost_watch_days ימים ונשמרת בספרים עד אז; מילוי מאוחר של הליבה מחזיר אותה ליעד. כבוי = V0.10: המסלול קנה שוב מיד, והחיפוש נעצר אחרי 24 שעות.",
+  "live.safety.lost_hold_h": "S0-10: כמה שעות מסלול ממתין לקנייה אבודה לפני שהוא קונה שוב (ברירת מחדל 2).",
+  "live.safety.lost_watch_days": "S0-10: כמה ימים פקודה אבודה ממשיכה להיבדק מול הבורסה (ברירת מחדל 7; V0.10: יום אחד).",
+  "continuity.atomic_state": "S0-17: קבצי המצב שהעברה מתיקייה כותבת (כיבוי הכסף האמיתי, ההעברה וההמשך המתוכננים, ההגדרות הממוזגות) נכתבים בבת אחת (קובץ זמני שנכתב לדיסק ואז מחליף), והכיבוי חל גם על העותקים state.json.1/.2. false = V0.10: כתיבה במקום.",
+  "backup.atomic_state": "S0-17: שחזור מגיבוי כותב כל קובץ שהוא מחלץ וכל קובץ מצב שהוא משנה בבת אחת (עם fsync), ומכבה את הכסף האמיתי גם בעותקים state.json.1/.2. false = V0.10."
  }
 }

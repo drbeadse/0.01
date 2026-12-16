@@ -1643,6 +1643,17 @@ class LiveBot:
            fee field it sent (a promotional fee balance shows there). The current fee from the exchange's own endpoint is read too."""
         k = self.keys(); out = []
         if not (k.get('key') and k.get('secret') and self.account()): return dict(ok=False, steps=[dict(step='מפתחות', ok=False, detail='חסרים מפתח, סוד או מזהה תת-חשבון')])
+        # V0.11 (S0-01, safety.verify_books): with real money on, the two test orders go through the books (registered and written to disk before
+        # each is sent, booked to the core when they fill, under the account's lock so no step runs between them), and none is sent while the
+        # account is stopped. V0.10 sent them beside the books: a sell-back that failed left BTC no book knew (a balance mismatch, orphan BTC).
+        vb_ = bool(self.safe('verify_books', True)) and self.st.get('mode') == 'live' and isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue)
+        if vb_ and (any(h['kind'] in HALT_BLOCK for h in self._hard()) or getattr(self, '_halt_now', None) or self.clock() < float(getattr(self, '_exit_until', 0) or 0)):
+            return dict(ok=False, steps=[dict(step='עצירה', ok=False, detail='המסחר בחשבון עצור: אימות הביצוע לא שולח פקודות עכשיו')])
+        with (self.lock if vb_ else threading.Lock()):
+            return self._verify_run(k, vb_)
+
+    def _verify_run(self, k, vb_):
+        out = []
         api = self.api_factory(k['key'], k['secret']); rv = RealVenue(api, self.account(), self.st.get('limits'))
         try: q = rv.quote(); L_ = rv.limits(); bal = rv.balances()
         except Exception as e: return dict(ok=False, steps=[dict(step='מחיר ומגבלות', ok=False, detail=str(e)[:200])])
@@ -1651,18 +1662,33 @@ class LiveBot:
         qty = L_.qty(max(L_.base_min, L_.quote_min / q['ask']) * 1.1)
         if bal['USD']['total'] - bal['USD']['hold'] < qty * q['ask'] * 1.01: return dict(ok=False, steps=[dict(step='דולרים', ok=False, detail=f'אין מספיק דולרים פנויים ({qty * q["ask"]:.2f}$)')])
         def send(name, side, price, tif, extra=None, q_=None):
-            q_ = q_ or qty; cid = f'blver{int(self.clock() * 1000)}{len(out)}'; self._my_cids.add(cid)
+            q_ = q_ or qty; cid = f'blver{int(self.clock() * 1000)}{len(out)}'; self._my_cids.add(cid); rec = None
+            if vb_:
+                rec = dict(cid=cid, sleeve='test', verify=True, side=side.lower(), type='Limit', qty=q_, price=price, tif=tif, placed=self.clock(), status='sent', filled=0., avg=None, fee=0., final=False,
+                           chase=None, cancel_req=False, mid=q.get('mid'), note=name)
+                self.st['orders'][cid] = rec
+                try: self._persist()
+                except Exception as e:
+                    self.st['orders'].pop(cid, None); return dict(step=name, status='error', detail=f'הספרים לא נשמרו לפני השליחה ({type(e).__name__}); הפקודה לא נשלחה')
             try:
                 d = api.new_order(self.account(), cid, side, 'Limit', amount_base=f'{q_:.{L_.bp}f}', price=f'{price:.{L_.pp}f}', tif=tif, extra=extra) or {}
             except Exception as e:
+                if rec is not None:
+                    if getattr(e, 'not_sent', False) or (hasattr(e, 'definite') and e.definite()): rec.update(status='rejected', final=True, note=str(e)[:160])
+                    else: rec.update(status='unknown', note=str(e)[:160])          # no answer: resolved by its id at the next steps (booked if it filled)
                 return dict(step=name, status='error', http=getattr(e, 'http', None), detail=str(e)[:200])
-            if str(d.get('status') or '').upper() == 'REJECTED': return dict(step=name, status='rejected', detail=str(d.get('rejectReason'))[:200])
+            if str(d.get('status') or '').upper() == 'REJECTED':
+                if rec is not None: rec.update(status='rejected', final=True, note=str(d.get('rejectReason'))[:160])
+                return dict(step=name, status='rejected', detail=str(d.get('rejectReason'))[:200])
             time.sleep(1.)
             try: o2 = (api.orders(self.account(), client_id=cid) or [{}])[0]
             except Exception: o2 = {}
             filled = float(o2.get('executedAmountCcy1') or 0); quote = float(o2.get('executedAmountCcy2') or 0); fee = float(o2.get('feeAmount') or 0)
+            if rec is not None and o2: self._update(rec, RealVenue._o(o2))
             if not filled:
-                try: api.cancel(cid)
+                try:
+                    api.cancel(cid)
+                    if rec is not None and not rec.get('final'): rec.update(cancel_req=True, cancel_t=self.clock())
                 except Exception: pass
             raw = {kk: o2.get(kk) for kk in o2 if 'fee' in str(kk).lower() or 'commission' in str(kk).lower()}
             return dict(step=name, side=side, status='filled' if filled else 'resting', filled=filled, quote=quote, fee=fee, fee_ccy=o2.get('feeCurrency'),
@@ -2323,6 +2349,29 @@ class LiveBot:
         n = int(rec.get('lost_cancels') or 0); last = float(rec.get('cancel_t') or rec.get('lost_t') or 0)
         return self.clock() - last >= min(3600., 60. * 2 ** max(n - 1, 0))
 
+    def _lost_wait(self, rec):
+        """V0.11 (S0-10, safety.lost_hold): a BUY declared lost (not found on the exchange for 120 s) whose outcome is still unknown, for
+        lost_hold_h hours from then. V0.10 treated 'not visible' as 'not working': the sleeve bought again at once, and when the first order
+        showed up filled both were booked (two buys for one decision). Sells are never held (an exit is never blocked)."""
+        if not rec or rec.get('side') != 'buy' or not (rec.get('lost') or rec.get('status') == 'lost') or not self.safe('lost_hold', True): return False
+        return self.clock() - float(rec.get('lost_t') or rec.get('placed') or 0.) < float(self.safe('lost_hold_h', 2.) or 0.) * 3600
+
+    def _lost_held(self, sleeve):
+        """V0.11 (S0-10): the BTC of this sleeve's lost buys still waiting. By sleeve, not by chase: a chase replaced meanwhile (a new daily target,
+        a halt that cleared the chases) must not send it again either."""
+        return sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('sleeve') == sleeve and self._lost_wait(r))
+
+    def _late_fill(self, rec, f0):
+        """V0.11 (S0-10): a lost order of the core found filled later: the core trades back to its target (its books now hold the fill)"""
+        if self.safe('lost_hold', True) and rec.get('sleeve') == 'core' and float(rec.get('filled') or 0.) > f0 + 1e-12: self.st['core']['pending'] = True
+
+    def _late_keep(self, cid):
+        """V0.11 (S0-10): a lost order still looked up (lost, or late_watch within lost_watch_days) is kept in the books (not archived or deleted
+        after 3 days), so a fill that shows up late is booked."""
+        r = (self.st.get('orders') or {}).get(cid) or {}
+        if not (r.get('lost') or r.get('late_watch')) or not self.safe('lost_hold', True): return False
+        return self.clock() - float(r.get('lost_t') or r.get('placed') or 0.) <= float(self.safe('lost_watch_days', 7) or 0) * 86400
+
     def _chases_gone(self, why):
         """9.9.3 (N10): a chase that ends without filling all of it is recorded with what the unfilled part would have cost against the mid
         when the chase began (positive = the price moved away, so not trading cost money)."""
@@ -2427,6 +2476,11 @@ class LiveBot:
             self._sync_fail = False
             try: self._sync(); self._scan_external(); self._sync_ok = not self._sync_fail
             except Exception as e: self._api_fail(e); self._sync_ok = False
+            if self._sync_ok and not getattr(self, '_booted', True):
+                self._booted = True                       # V0.11 (S0-01): once per process, after the first sync that read every order
+                if self.safe('wal_place', True) and isinstance(v, RealVenue) and not isinstance(v, SimVenue):
+                    try: self._boot_relink()
+                    except Exception: self.log('live relink', traceback.format_exc()[-400:])
             if self._sync_ok: self._gate_since = None; self.st.pop('_gate_noted', None)
             elif self.safe('sync_gate', True):
                 self._gate_since = getattr(self, '_gate_since', None) or self.clock()
@@ -2584,12 +2638,29 @@ class LiveBot:
                     rec['lost_check'] = self.clock(); o_, g_ = self._order_lookup(cid, rec)
                     if g_ is None: continue                                 # 9.9.6: the lookup failed this step; nothing is decided on this order
                     if o_ is not None:
+                        f0_ = float(rec.get('filled') or 0.)
                         rec['lost'] = False; self._update(rec, o_); self._event('warn', f"פקודה {cid} שנרשמה כאבודה נמצאה בבורסה ({o_.get('status')}); הספרים עודכנו", push=True)
+                        self._late_fill(rec, f0_)
                         if not rec.get('final') and any(h['kind'] in HALT_BLOCK for h in self._hard()): self._cancel(rec, resend=True)
                     elif self.clock() - float(rec.get('lost_t') or rec['placed']) > 86400:
                         rec['lost'] = False
-                        if self.safe('lost_cancel_backoff', True): self._event('warn', f'פקודה {cid} לא נמצאה בבורסה 24 שעות; הבוט מפסיק לחפש אותה. בדוק באתר שאינה פתוחה.', push=True)
+                        lw_ = self.safe('lost_hold', True) and float(self.safe('lost_watch_days', 7) or 0) > 1       # V0.11 (S0-10): looked up once an hour until lost_watch_days
+                        if lw_: rec['late_watch'] = True
+                        if self.safe('lost_cancel_backoff', True): self._event('warn', f'פקודה {cid} לא נמצאה בבורסה 24 שעות; הבוט מפסיק לחפש אותה. בדוק באתר שאינה פתוחה.'
+                                                                              + (f" (הבוט עוד בודק אותה פעם בשעה עד {float(self.safe('lost_watch_days', 7)):g} ימים; מילוי מאוחר יירשם)" if lw_ else ''), push=True)
                 continue
+            if rec.get('late_watch'):
+                # V0.11 (S0-10, safety.lost_hold): an order not found for 24 hours is still looked up once an hour until lost_watch_days (V0.10 stopped
+                # at 24 hours, and a fill that showed up later was never booked: BTC the books did not know). Found: booked like any fill.
+                if not self.safe('lost_hold', True) or self.clock() - float(rec.get('lost_t') or rec['placed']) > float(self.safe('lost_watch_days', 7) or 0) * 86400: rec['late_watch'] = False
+                elif self.clock() - float(rec.get('lost_check') or 0) >= 3600:
+                    rec['lost_check'] = self.clock(); o_, g_ = self._order_lookup(cid, rec)
+                    if o_ is not None:
+                        f0_ = float(rec.get('filled') or 0.); rec['late_watch'] = False; self._update(rec, o_)
+                        self._event('warn', f"פקודה {cid} שלא נמצאה בבורסה יותר מיום נמצאה ({o_.get('status')}, בוצעו {float(rec.get('filled') or 0):.8f} BTC); הספרים עודכנו", push=True)
+                        self._late_fill(rec, f0_)
+                        if not rec.get('final') and any(h['kind'] in HALT_BLOCK for h in self._hard()): self._cancel(rec, resend=True)
+                if rec.get('final'): continue
             if rec.get('final'):
                 if (self.safe('late_fee', True) and float(rec.get('filled') or 0) > 0 and not float(rec.get('fee_seen') or 0) and int(rec.get('fee_polls') or 0) < 3
                         and self.clock() - float(rec.get('fee_poll_t') or rec.get('filled_at') or rec['placed']) >= 30 and self.clock() - float(rec['placed']) < 86400):
@@ -2642,6 +2713,110 @@ class LiveBot:
         if rec.get('adopted') or rec.get('external'): since = float(rec.get('first_seen') or rec['placed']) - 7 * 86400
         return dict(since=since, created=rec['created']) if rec.get('created') else dict(since=since)
 
+    def _boot_relink(self):
+        """V0.11 (S0-01, safety.wal_place): once after a start. The books are written before each order is sent, but its sleeve points to it only
+        after the exchange answers; a crash in between leaves an order the books know that no sleeve points to, and the sleeve would send another
+        (two harvest buys, two range buys). The first sync has already looked every order up by its id, so what is still open here is linked back
+        to its sleeve where the order itself says where it belongs (the chase it was sent for, the harvest lot it sells, the harvest buy's level,
+        the range buy's window, the swing's target or stop), and cancelled otherwise (its sleeve places it again; a fill before the cancel is
+        booked as usual). The page's manual orders, the emergency sale, test orders and orders of the website are never touched."""
+        h = self.st.get('harvest') or {}; R = h.get('real') or {}; done_ = []; gone_ = []
+        live_ = lambda c_: c_ and (self.st['orders'].get(c_) or {}).get('final') is False
+        for cid, rec in list(self.st['orders'].items()):
+            if rec.get('final') or rec.get('external') or rec.get('adopted') or rec.get('sleeve') in ('manual', 'liq', 'test', 'stale'): continue
+            if float(rec.get('placed') or 0.) >= self._boot - 1 or self._referenced(cid): continue
+            s = rec.get('sleeve'); how = None; ch = self.st['chases'].get(rec.get('chase') or '')
+            if ch is not None:
+                if not live_(ch.get('cid')): ch['cid'] = cid; how = 'chase'
+            elif s == 'harvest' and R and rec.get('side') == 'sell' and rec.get('hv_lot') is not None:
+                L = HV.Ladder(state=R); lot = next((l for l in L.lots if l['id'] == rec['hv_lot']), None)
+                if lot is not None and not live_(lot.get('sell_cid')): lot['sell_cid'] = cid; R.update(L.dump()); how = 'harvest_sell'
+            elif s == 'harvest' and R and rec.get('side') == 'buy' and rec.get('hv_lv') is not None:
+                if not live_((h.get('buy') or {}).get('cid')): h['buy'] = dict(cid=cid, lv=rec['hv_lv'], price=rec.get('price'), qty=rec.get('qty'), t=rec.get('placed')); how = 'harvest_buy'
+            elif s == 'bid' and rec.get('side') == 'buy' and rec.get('bid_window') and self.st['bid'].get('state') == 'idle':
+                self.st['bid'].update(state='resting', cid=cid, level=rec.get('price'), window=rec['bid_window'], last_window=rec['bid_window'], hold_days=int(rec.get('bid_hold') or 2),
+                                      expire=float(rec.get('expire_at') or float(rec.get('placed') or self.clock()) + 86400)); how = 'bid'
+            elif s == 'swing' and rec.get('side') == 'sell' and self.st['swing'].get('state') == 'holding':
+                k_ = 'sl_cid' if (rec.get('type') == 'Stop Limit' or rec.get('stop')) else 'tp_cid'
+                if not live_(self.st['swing'].get(k_)): self.st['swing'][k_] = cid; how = 'swing'
+            if how: rec['relinked'] = how; done_.append(cid); self._life(rec, 'relink', how=how)
+            else: self._cancel(rec, why='אחרי הפעלה: פקודה של הריצה הקודמת שאף מסלול לא מצביע עליה'); gone_.append(cid)
+        if done_ or gone_:
+            self._event('fix', 'אחרי ההפעלה: ' + (f"{len(done_)} פקודות של הריצה הקודמת חוברו חזרה למסלול שלהן ({', '.join(done_[:3])})" if done_ else '')
+                        + ('; ' if done_ and gone_ else '') + (f"{len(gone_)} פקודות שאף מסלול לא מצביע עליהן בוטלו ({', '.join(gone_[:3])}); המסלול יציב אותן מחדש אם צריך" if gone_ else ''))
+        return dict(linked=done_, cancelled=gone_)
+
+    def _orphan_scan(self, arch):
+        """V0.11 (S0-01, safety.orphan_recover): once after a start, filled orders with the bot's prefix in the exchange's archive that the books never
+        saw (a sale whose write before sending failed, or orders sent after the copy the books were read from: state_gens). Only orders sent
+        between the previous run's last write less 120 s and the moment it stopped (that write plus state_gen_s plus two polls, or the time of the
+        unreadable file it left) count: an order of another install during a long stop is not this run's. They are booked only when a fresh
+        balance shows exactly them (exchange BTC less the books = their fills, within the reconciliation's tolerance), each into the sleeve its id
+        names (a harvest buy becomes a lot paid by the ladder, a harvest sale closes the lot of its size, a range or swing sale its lot; anything
+        else the core, which then trades to its target), and the balance is compared again afterwards. Otherwise nothing is booked, the ids are
+        set aside and a warning names them. Returns what it did (None while it waits for the orders in flight)."""
+        if getattr(self, '_orphan_done', True) or not self.safe('orphan_recover', True): return None
+        ps_ = _f(getattr(self, '_prev_saved_at', None)); st0 = _f(self.st.get('started_at'))
+        if not ps_ or self.st.get('mode') != 'live' or not st0 or st0 >= self._boot - 1: self._orphan_done = True; return None
+        r_ = getattr(self, '_restored', None) or {}
+        hi = ps_ + float(self.safe('state_gen_s', 300) or 300) + 2 * float(self.cfg.get('poll_sec') or 10)
+        if r_.get('bad_mtime'): hi = max(hi, float(r_['bad_mtime']) + 2 * float(self.cfg.get('poll_sec') or 10))
+        lo = ps_ - 120.; hi = min(hi, self._boot)
+        known = set(self.st['orders']) | set(self.st['ext_seen']) | set(getattr(self, '_boot_cids', ()) or ()) | set(self._my_cids)
+        cand = []
+        for x in arch or []:
+            o = RealVenue._o(x); c = str(o.get('cid') or '')
+            if not c.startswith('bl') or c in known or float(o.get('filled') or 0.) <= 0: continue
+            ts_ = self._cid_time(c) or _f(o.get('created'))
+            if not ts_ or not (lo <= ts_ <= hi) or self._twin_of(o, archive=True): continue
+            cand.append((o, ts_))
+        if not cand: self._orphan_done = True; return dict(booked=[], refused=[])
+        if any(not r.get('final') and r.get('status') in ('sent', 'unknown') for r in self.st['orders'].values()): return None
+        try: b = self.venue.balances(); q = self.venue.quote()
+        except Exception: return None
+        self.last_bal = b; self._bal_t = self.clock()
+        lim = self.venue.limits(); ex = float(b['BTC']['total']); books = self._books_btc()
+        tol = max(lim.lot * 3, ex * float(self.cfg['reconcile_tolerance_pct']) / 100, 1. / float(q['mid']))
+        h = self.st.get('harvest') or {}; R = h.get('real') or {}; lots_ = [dict(l) for l in (R.get('lots') or [])]
+        hold = dict(core=float(self.st['core'].get('btc') or 0.), manual=float(self.st['manual'].get('lot') or 0.), bid=float(self.st['bid'].get('lot') or 0.), swing=float(self.st['swing'].get('lot') or 0.), lab=float(self.st['lab'].get('lot') or 0.))
+        plan = []; ok = True; S = 0.
+        for o, ts_ in sorted(cand, key=lambda z: z[1]):
+            c = o['cid']; f_ = float(o['filled']); side = o.get('side'); pre = c[2:4]
+            net = f_ - (float(o.get('fee') or 0.) if (o.get('fee_ccy') or '').upper() == 'BTC' and side == 'buy' else 0.)
+            sl = 'core'; extra = {}
+            if side == 'buy':
+                if pre == 'ha' and R: sl = 'harvest'
+                elif pre == 'ma': sl = 'manual'
+                if sl in hold: hold[sl] += net
+                S += net
+            else:
+                own = dict(bi='bid', sw='swing', la='lab', ma='manual').get(pre)
+                lot = next((l for l in lots_ if pre == 'ha' and abs(float(l['q']) - f_) <= 1e-8 and not l.get('_used')), None)
+                if lot is not None: lot['_used'] = True; sl = 'harvest'; extra = dict(hv_lot=lot['id'])
+                elif own == 'manual' and hold['manual'] + hold['core'] >= f_ - 1e-9: sl = 'manual'; m_ = min(hold['manual'], f_); hold['manual'] -= m_; hold['core'] -= f_ - m_
+                elif own in ('bid', 'swing', 'lab') and hold[own] >= f_ - 1e-9: sl = own; hold[own] -= f_
+                elif hold['core'] >= f_ - 1e-9: hold['core'] -= f_
+                else: ok = False
+                S -= f_
+            plan.append((o, ts_, sl, extra))
+        gap_ = ex - books
+        if not ok or abs(gap_ - S) > tol:
+            ids_ = [o['cid'] for o, *_ in plan]
+            self.st['ext_seen'] = (self.st['ext_seen'] + ids_)[-500:]; self._orphan_done = True
+            self._event('warn', f"נמצאו {len(ids_)} פקודות מילוי של הבוט מלפני ההפעלה שלא בספרים ({', '.join(ids_[:3])}), אבל היתרה בבורסה לא מראה בדיוק אותן "
+                        f"(הפער {gap_:+.8f} BTC, המילויים {S:+.8f}). לא נרשם דבר; בדוק את היתרה באתר.", push=True)
+            return dict(booked=[], refused=ids_)
+        booked = []
+        for o, ts_, sl, extra in plan:
+            rec = dict(cid=o['cid'], sleeve=sl, side=o.get('side') or 'buy', type=o.get('type'), qty=o.get('qty') or o.get('filled'), price=o.get('price'), tif=None, placed=ts_, status='sent', filled=0.,
+                       avg=None, fee=0., final=False, chase=None, cancel_req=False, recovered=True, created=o.get('created'), first_seen=self.clock(), note='נרשמה אחרי הפעלה: לא הייתה בספרים', **extra)
+            self.st['orders'][o['cid']] = rec; self._update(rec, o); booked.append(o['cid'])
+            if sl == 'core': self.st['core']['pending'] = True
+        after_ = self._books_btc(); self._orphan_done = True; self._need_bal = True
+        self._event('fix', f"נרשמו בספרים {len(booked)} פקודות של הבוט שהתמלאו לפני ההפעלה ולא נשמרו ({', '.join(booked[:3])}); היתרה בבורסה הראתה בדיוק אותן."
+                    + ('' if abs(ex - after_) <= tol else f' אבל אחרי הרישום הספרים ({after_:.8f}) עדיין לא תואמים לבורסה ({ex:.8f}): בדוק.'), push=True)
+        return dict(booked=booked, refused=[])
+
     def _adopt(self, o, baseline=False):
         """An order placed outside the bot (on the website): tracked under the manual lot so the books keep matching the exchange."""
         cid = o['cid']
@@ -2692,6 +2867,9 @@ class LiveBot:
         self.st['_ext_scan'] = self.clock(); t0 = self.st.get('started_at') or self.clock()
         try: arch = self.venue.api.orders(self.venue.account, archived=True, pair=PAIR, since_ms=int((t0 - 60) * 1000)) or []
         except Exception: return
+        if not getattr(self, '_orphan_done', True):
+            try: self._orphan_scan(arch)                 # V0.11 (S0-01): own fills the books never saw
+            except Exception: self._orphan_done = True; self.log('live orphan scan', traceback.format_exc()[-400:])
         self.st['exchange_orders'] = [dict(cid=x.get('clientOrderId'), side=(x.get('side') or '').lower(), type=x.get('orderType'), status=norm_status(x.get('status')), qty=_f(x.get('requestedAmountCcy1') or x.get('amountCcy1')),
                                            filled=_f(x.get('executedAmountCcy1'), 0.), avg=_f(x.get('averagePrice')), fee=_f(x.get('feeAmount'), 0.), t=x.get('serverCreateTimestamp'), mine=(x.get('clientOrderId') in self.st['orders'] or str(x.get('clientOrderId') or '').startswith('bl'))) for x in arch[:200]]
         for x in arch:
@@ -2737,7 +2915,9 @@ class LiveBot:
     def _referenced(self, cid):
         h = self.st.get('harvest') or {}; R = h.get('real') or {}
         if (h.get('buy') or {}).get('cid') == cid or any(l.get('sell_cid') == cid for l in R.get('lots') or []) or any(d.get('cid') == cid for d in h.get('deep') or []): return True
-        return any(self.st[s].get(k) == cid for s in ('bid', 'swing') for k in ('cid', 'tp_cid')) or any(ch.get('cid') == cid for ch in self.st['chases'].values())
+        ks_ = ('cid', 'tp_cid', 'sl_cid') if self.safe('wal_place', True) else ('cid', 'tp_cid')          # V0.11 (S0-01): the swing's exchange stop too
+        if any(self.st[s].get(k) == cid for s in ('bid', 'swing') for k in ks_) or any(ch.get('cid') == cid for ch in self.st['chases'].values()): return True
+        return self._late_keep(cid)                                                                 # V0.11 (S0-10)
 
     # ---------- 8.1: range harvest (the frozen D HARVEST lots) with its own budget, in shadow and in real money
     def _hv(self):
@@ -3147,6 +3327,11 @@ class LiveBot:
         elif self.st.get('dq_entry'): no = 'איכות הנתונים: ' + str(self.st['dq_entry']); nc = 'dq_entry'      # 9.9.3 batch C7: the PC clock is off (entries only)
         elif self.safe('hv_cash_cap', True) and self.clock() < float(h.get('buy_backoff_until') or 0): no = 'הבורסה דחתה את הקנייה האחרונה; ממתין 10 דקות'; nc = 'hv_backoff'
         elif self._lesson_block('harvest'): no = self._lesson_block('harvest')['why']; nc = 'lesson_block'      # 9.9.24: a lesson in force (new buys only; the lots keep their sells)
+        if not no and self.safe('lost_hold', True) and any(r_.get('sleeve') == 'harvest' and self._lost_wait(r_) for r_ in self.st['orders'].values()):
+            # V0.11 (S0-10): a harvest buy was not found on the exchange and may still fill; nothing new is bought until it is resolved (up to
+            # lost_hold_h hours). The resting orders and the lots' sells stay as they are.
+            h['no_buy'] = 'הקנייה הקודמת לא נמצאה בבורסה; ממתין שתתברר'; h['no_buy_code'] = 'lost_wait'
+            self._block('lost_wait', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
         if no:
             h['no_buy'] = no; self._block(nc, 'קציר טווח: אין קנייה חדשה (' + str(no) + ')', sleeve='harvest', side='buy', want_usd=amt)
             if rec and not rec.get('final'): self._cancel(rec, why=f'קציר: אין קנייה חדשה ({no})')
@@ -3615,6 +3800,14 @@ class LiveBot:
                 at_best = (ch['side'] == 'buy' and rec['price'] >= q['bid']) or (ch['side'] == 'sell' and rec['price'] <= q['ask'])
                 if (stale and not at_best) or (not limit_only and not ch['market'] and self.clock() - ch['start'] >= self._wait_h() * 3600): self._cancel(rec)
                 continue
+            if ch['side'] == 'buy' and self.safe('lost_hold', True):
+                held_ = self._lost_held(ch['sleeve'])           # V0.11 (S0-10): this sleeve's buy that was not found may still fill
+                if held_ > 1e-12:
+                    left = lim.qty(max(left - held_, 0.))
+                    if not lim.ok(left, q['mid']):
+                        if ch.get('lost_note') != round(held_, 8):
+                            ch['lost_note'] = round(held_, 8); self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: קנייה קודמת ({held_:.8f} BTC) לא נמצאה בבורסה; לא קונים שוב עד שתתברר (עד {float(self.safe('lost_hold_h', 2.)):g} שעות)", code='lost_wait', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=held_ * q['mid']))
+                        continue
             if not lim.ok(left, q['mid']):
                 if left > 0 and ch['sleeve'] == 'core': lo_ = self.st['leftover']; lo_[f"core_{ch['side']}"] = round(lo_.get(f"core_{ch['side']}", 0.) + left, 8)
                 self._chase_end(ch, 'שארית מתחת למינימום'); del self.st['chases'][k]; self._done_chase(ch); continue
@@ -3713,6 +3906,13 @@ class LiveBot:
             want = et[0] * et[1] / q['mid']
         else: want = c['target'] * self.core_scale() * self.dial() * eq / q['mid']
         delta = want - c['btc']; lim = self.venue.limits()
+        if delta > 1e-12 and self.safe('lost_hold', True) and (lh_ := self._lost_held('core')) > 1e-12:
+            # V0.11 (S0-10, safety.lost_hold): a core buy not found on the exchange may still fill; a new move buys only what is left beyond it,
+            # and waits (pending stays on) while that is under the minimum. A sale is never held.
+            if (delta - lh_) * q['mid'] < lim.min_usd(q['mid']):
+                if c.get('lost_note') != round(lh_, 8): c['lost_note'] = round(lh_, 8); self._event('skip', f'ליבה: קנייה קודמת ({lh_:.8f} BTC) לא נמצאה בבורסה; הקנייה הבאה ממתינה שתתברר', code='lost_wait', ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
+                c['pending'] = True; return
+            delta -= lh_
         if delta > 0 and self.blocked(entry=True, sleeve='core') and self.safe('keep_pending_on_pause', True):
             # 9.9.2: the buy waits (pending stays on) and runs when the block ends; 9.9.1 dropped it until the next daily target and blamed the floor
             why = self._entry_why('core')
@@ -3846,7 +4046,7 @@ class LiveBot:
                 w_ts = _ts(w); exp = (w_ts + 86400 - 120) * 1000 if w_ts else (now + 86400 - 120) * 1000
                 if exp <= now * 1000 + 60000: self._block('bid_expired', 'קניית טווח: החלון נגמר לפני שהפקודה הוצבה', sleeve='bid', side='buy', want_usd=usd); return
                 self._scen('bid', level=level, usd=usd, window_s=max(exp / 1000. - now, 60.), hold_days=int(tb.get('hold_days') or 2))
-                rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp)
+                rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp, meta=dict(bid_window=w, bid_hold=int(tb.get('hold_days') or 2)) if self.safe('wal_place', True) else None)
                 if rec and rec['status'] not in ('rejected',): b.update(state='resting', cid=rec['cid'], level=level, window=w, expire=exp / 1000, hold_days=int(tb.get('hold_days') or 2)); self._event('bid', f'קניית טווח הוצבה: {qty:.6f} BTC ב-{level:,.1f}$ עד {time.strftime("%d.%m %H:%M", time.gmtime(exp/1000))} UTC', push=True)
             return
         rec = self.st['orders'].get(b.get('cid') or '')

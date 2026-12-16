@@ -21,6 +21,46 @@ PROGRAM = ('app', 'frozen', 'tests')                                   # folders
 PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'CHECK.cmd', 'HISTORY.cmd',
                  'README.txt', 'CHECKLIST.txt', 'INSTALL.txt', 'CHANGELOG.txt', 'KNOWN_LIMITS.txt', 'PRIVACY.txt', 'DISCLAIMER.txt', 'requirements.txt', 'config.example.json')
 KEEP = ('state', 'data', 'learn', 'secrets', 'config.json', 'runtime', 'restore', 'OPEN_BOT.url')
+# V0.11 (stage 0, S0-17): the state files this module writes (turning real money off after a move, the staged move and continue, the merged
+# settings) are written atomically (a temporary file flushed to the disk, then renamed), and turning real money off also turns it off in the
+# executor's older copies state.json.1/.2 (live.safety.state_gens), so a fallback to one of them never trades. config.json
+# "continuity": {"atomic_state": false}, or ATOMIC_STATE = False here, gives V0.10 (json.dump in place). Written without importing atomicio:
+# UPGRADE.cmd runs this file with python -I, where the app folder is not on the import path.
+ATOMIC_STATE = True
+
+
+def _atomic(home):
+    """V0.11: continuity.atomic_state of this folder's config.json (on unless it says false)"""
+    if not ATOMIC_STATE: return False
+    try: return (json.load(open(os.path.join(home, 'config.json'), encoding='utf-8')).get('continuity') or {}).get('atomic_state', True) is not False
+    except Exception: return True
+
+
+def _wjson(path, obj, atomic, **kw):
+    """V0.11: json.dump to path; atomic: through a flushed temporary file and a rename (a crash leaves the old file or the new one)"""
+    if not atomic: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return
+    tmp = f'{path}.tmp{os.getpid()}'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(obj, f, **kw); f.flush(); os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try: os.remove(tmp)
+        except OSError: pass
+        raise
+
+
+def _gens_off(state_json, atomic):
+    """V0.11: real money off in the executor's older copies of this state file too (state.json.1/.2); returns how many were changed"""
+    n = 0
+    if not atomic: return 0
+    for g in (state_json + '.1', state_json + '.2'):
+        try:
+            if not os.path.isfile(g): continue
+            s = json.load(open(g, encoding='utf-8'))
+            if isinstance(s, dict) and s.get('mode') == 'live': s['mode'] = 'off'; s['resume_live'] = True; _wjson(g, s, True, ensure_ascii=False, default=str); n += 1
+        except Exception: pass
+    return n
 
 
 def version_of(folder):
@@ -195,7 +235,7 @@ def import_keys(home, src, overwrite=False):
 
 def stage_migration(home, src):
     p = os.path.join(home, 'state', 'migrate_from.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
-    json.dump(dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S')), open(p, 'w', encoding='utf-8'))
+    _wjson(p, dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S')), _atomic(home))
     return dict(ok=True, staged=True)
 
 
@@ -211,18 +251,19 @@ def _copytree(a, b):
 
 def turn_live_off(state_dir):
     """After moving history the real-money executors start OFF (as after a restore): the user turns them on again knowingly."""
-    n = 0
+    n = 0; at_ = _atomic(os.path.dirname(os.path.abspath(state_dir)))
     for p in glob.glob(os.path.join(state_dir, 'live*', 'state.json')):
         try:
             st = json.load(open(p, encoding='utf-8'))
             if st.get('mode') == 'live':
                 st['mode'] = 'off'; st['resume_live'] = True; st.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='mode', text='הועבר מתיקייה קודמת: המסחר האמיתי כובה. הפעל מחדש כשאתה מוכן.'))
-                json.dump(st, open(p, 'w', encoding='utf-8'), ensure_ascii=False); n += 1
+                _wjson(p, st, at_, ensure_ascii=False); n += 1
         except Exception: pass
+        _gens_off(p, at_)
     for p in glob.glob(os.path.join(state_dir, 'margin*', 'state.json')):
         try:
             st = json.load(open(p, encoding='utf-8'))
-            if st.get('stage') == 'live': st['stage'] = 'read'; json.dump(st, open(p, 'w', encoding='utf-8'), ensure_ascii=False); n += 1
+            if st.get('stage') == 'live': st['stage'] = 'read'; _wjson(p, st, at_, ensure_ascii=False); n += 1
         except Exception: pass
     return n
 
@@ -381,7 +422,7 @@ def continue_candidates(home):
 def stage_continue(home, src, back_first=False):
     """back_first (V0.08): this folder already continued another one; its state goes back there first, then `src` is continued."""
     p = os.path.join(home, 'state', 'continue_from.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
-    json.dump(dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S'), back_first=bool(back_first)), open(p, 'w', encoding='utf-8'))
+    _wjson(p, dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S'), back_first=bool(back_first)), _atomic(home))
     try: os.remove(os.path.join(home, 'state', ASK_FILE))
     except Exception: pass
     return dict(ok=True, staged=True)
@@ -419,7 +460,7 @@ def _merge_config(home, src_cfg):
         c = json.load(open(src_cfg, encoding='utf-8')); ex = json.load(open(os.path.join(home, 'config.example.json'), encoding='utf-8'))
         added = [k for k in ex if k not in c]
         for k in added: c[k] = ex[k]
-        if added: json.dump(c, open(src_cfg, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        if added: _wjson(src_cfg, c, _atomic(home), ensure_ascii=False, indent=1)
         return added
     except Exception: return []
 

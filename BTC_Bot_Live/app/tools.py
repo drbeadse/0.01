@@ -25,6 +25,32 @@ TEXT_EXT = ('.csv', '.json', '.log', '.txt', '.md', '.jsonl')
 def _now(): return dt.datetime.now().strftime('%Y%m%d_%H%M')
 
 
+# V0.11 (stage 0, S0-17): a restore writes every file it extracts and every state file it changes atomically (a temporary file flushed to the
+# disk, then renamed; V0.10 wrote the state files in place and the extracted ones without a flush), and real money is turned off in the
+# executor's older copies state.json.1/.2 too (live.safety.state_gens), so a fallback to one of them never trades. config.json
+# "backup": {"atomic_state": false}, or ATOMIC_STATE = False here, gives V0.10. (Read from config.json itself: a restore runs before the
+# engine reads its settings.)
+ATOMIC_STATE = True
+
+
+def _wbytes(path, data, atomic):
+    tmp = f'{path}.tmp'
+    try:
+        with open(tmp, 'wb') as fh:
+            fh.write(data)
+            if atomic: fh.flush(); os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try: os.remove(tmp)
+        except OSError: pass
+        raise
+
+
+def _wjson(path, obj, atomic, **kw):
+    if not atomic: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return
+    _wbytes(path, json.dumps(obj, **kw).encode('utf-8'), True)
+
+
 def _full(): return bool(BACKUP_CFG.get('full', True))
 
 
@@ -177,6 +203,7 @@ def apply_pending_restore(home, version, log=print):
     old_conf = {}
     try: old_conf = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8'))
     except Exception: pass
+    at_ = ATOMIC_STATE and (old_conf.get('backup') or {}).get('atomic_state', True) is not False if isinstance(old_conf, dict) else ATOMIC_STATE      # V0.11 (S0-17)
     tops = set()
     for n in names:
         p_ = n.split('/')
@@ -193,14 +220,13 @@ def apply_pending_restore(home, version, log=print):
         if keep: os.makedirs(p, exist_ok=True); shutil.move(keep, os.path.join(p, 'snapshots'))
     for n in names:
         tgt = os.path.join(home, *n.split('/')); os.makedirs(os.path.dirname(tgt), exist_ok=True)
-        with open(tgt + '.tmp', 'wb') as fh: fh.write(z.read(n))
-        os.replace(tgt + '.tmp', tgt)
+        _wbytes(tgt, z.read(n), at_)
     if 'config.json' in names:                              # a backup without keys keeps this computer's Telegram details
         try:
             c = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8'))
             for k in ('telegram_token', 'telegram_chat_id'):
                 if not c.get(k) and old_conf.get(k): c[k] = old_conf[k]
-            json.dump(c, open(os.path.join(home, 'config.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            _wjson(os.path.join(home, 'config.json'), c, at_, ensure_ascii=False, indent=1)
         except Exception: pass
     was = None                                              # real trading is always off after a restore: two computers must never trade one sub-account
     import glob as _g
@@ -211,18 +237,24 @@ def apply_pending_restore(home, version, log=print):
             if lp == os.path.join(home, 'state', 'live', 'state.json'): was = s.get('mode')
             s['mode'] = 'off'
             s.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='restore', text=f'שוחזר מגיבוי מ-{info["manifest"].get("created")}. המסחר האמיתי כבוי עד הפעלה מחדש.'))
-            json.dump(s, open(lp, 'w', encoding='utf-8'), ensure_ascii=False, default=str)
+            _wjson(lp, s, at_, ensure_ascii=False, default=str)
         except Exception: pass
+        for g_ in ((lp + '.1', lp + '.2') if at_ else ()):              # V0.11 (S0-17): the older copies too
+            try:
+                if not os.path.isfile(g_): continue
+                s = json.load(open(g_, encoding='utf-8'))
+                if isinstance(s, dict) and s.get('mode') != 'off': s['mode'] = 'off'; _wjson(g_, s, True, ensure_ascii=False, default=str)
+            except Exception: pass
     for mp in sorted(_g.glob(os.path.join(home, 'state', 'margin_*', 'state.json'))):                                                     # and every margin account back to reading
         try:
             s = json.load(open(mp, encoding='utf-8'))
             if s.get('stage') == 'live': s['stage'] = 'read'
             s.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='restore', text='שוחזר מגיבוי; כסף אמיתי במרג\'ין כבוי.'))
-            json.dump(s, open(mp, 'w', encoding='utf-8'), ensure_ascii=False, default=str)
+            _wjson(mp, s, at_, ensure_ascii=False, default=str)
         except Exception: pass
     rec = dict(applied=dt.datetime.now(dt.timezone.utc).isoformat()[:19], backup_created=info['manifest'].get('created'), backup_version=info['manifest'].get('version'),
                files=info['files'], live_was=was, keys_included=info['has_keys'], saved_before=f'backups/before_restore_{stamp}.zip')
-    json.dump(rec, open(os.path.join(home, 'state', 'restored.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    _wjson(os.path.join(home, 'state', 'restored.json'), rec, at_, ensure_ascii=False)
     os.replace(pz, done)
     try: os.remove(os.path.join(home, 'restore', 'pending.json'))
     except OSError: pass
