@@ -23,9 +23,9 @@
   "har_first": 0.09091558980713006
  },
  "registry": {
-  "rows": 5593,
+  "rows": 5592,
   "first": "2011-08-18",
-  "last": "2026-12-09",
+  "last": "2026-12-08",
   "borderline_counts": {
    "E7": 65,
    "E30": 12,
@@ -339,5 +339,5 @@
   "open_interest": "2021-09-01",
   "binance_spot_minutes": "2018-08-17"
  },
- "seconds": 7.3
+ "seconds": 6.8
 }

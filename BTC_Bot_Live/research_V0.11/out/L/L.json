@@ -1,0 +1,117 @@
+{
+ "acceptance": {
+  "A1": true,
+  "A2": true,
+  "A2b": true,
+  "A3": true,
+  "A3b": true,
+  "A3c": true,
+  "A4": true,
+  "A5": true,
+  "A6": true,
+  "A7": true,
+  "A8": true,
+  "A9": true,
+  "A10": true
+ },
+ "L1_pass": false,
+ "L1_tolerance": {
+  "E7": {
+   "counts": [
+    112,
+    112,
+    112
+   ],
+   "count_range": 0,
+   "median_capture": [
+    0.6478166347038699,
+    0.6367439798223751,
+    0.6367439798223751
+   ],
+   "capture_range": 0.011072654881494781,
+   "ok": true
+  },
+  "E30": {
+   "counts": [
+    23,
+    24,
+    24
+   ],
+   "count_range": 1,
+   "median_capture": [
+    0.5885825559940436,
+    0.6277480929134804,
+    0.6277480929134804
+   ],
+   "capture_range": 0.039165536919436805,
+   "ok": false
+  },
+  "F7": {
+   "counts": [
+    95,
+    94,
+    94
+   ],
+   "count_range": 1,
+   "median_capture": [
+    0.6787471332340028,
+    0.6898022301999157,
+    0.6898022301999157
+   ],
+   "capture_range": 0.011055096965912892,
+   "ok": true
+  },
+  "F30": {
+   "counts": [
+    32,
+    33,
+    33
+   ],
+   "count_range": 1,
+   "median_capture": [
+    0.6767320634481535,
+    0.668135379622365,
+    0.668135379622365
+   ],
+   "capture_range": 0.008596683825788487,
+   "ok": true
+  }
+ },
+ "switch": {
+  "switch_date": "2017-12-31",
+  "ratio_har_over_ewma_365d": {
+   "median": 1.0409317325452474,
+   "mean": 1.0811736046263611,
+   "p10": 0.8416964356508783,
+   "p90": 1.3599757186799164
+  },
+  "ewma_day_before": 0.06928636800635588,
+  "har_first": 0.09091558980713006
+ },
+ "labels": {
+  "descriptive-shadow": 82,
+  "powered": 23,
+  "descriptive-shadow (a priori, 2.12)": 9,
+  "report-only (no pass rule)": 4,
+  "cannot pass (report-only)": 3,
+  "kill-only check (no pass rule)": 2,
+  "decision rule (no test)": 1
+ },
+ "proposal_stays": 4,
+ "proposal_rows": 44,
+ "deviations": [
+  "D-L1",
+  "D-L2",
+  "D-L3",
+  "D-L4",
+  "D-L5",
+  "D-L6",
+  "D-L7",
+  "D-L8",
+  "D-L9",
+  "D-L10",
+  "D-L12",
+  "D-L13",
+  "D-L11"
+ ]
+}

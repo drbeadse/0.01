@@ -188,11 +188,13 @@ def daily_value(r, end=None):
     e = r['days'].value
     return e[e.index <= (lib.LAST_FULL if end is None else lib.T(end))]
 
-def engine_close():
-    """the engine's daily close: P.C at the last 5-minute bar of each I['day'] (synth/verify_added_direction_notes/code/eng.py::daily_close)"""
+def engine_close(end=None):
+    """the engine's daily close: P.C at the last 5-minute bar of each I['day'] (synth/verify_added_direction_notes/code/eng.py::daily_close),
+    up to LAST_FULL (the store's 2026-12-09 is a partial day) unless `end` is given"""
     B = inputs(); day = np.asarray(B['I']['day']); C = np.asarray(B['P'].C, dtype=float)
     last = pd.Series(np.arange(len(day))).groupby(day).max()
-    return pd.Series(C[last.values], index=B['I']['idx'][last.index.values])
+    s = pd.Series(C[last.values], index=B['I']['idx'][last.index.values])
+    return s[s.index <= (lib.LAST_FULL if end is None else lib.T(end))]
 
 # ------------------------------------------------------------------ 5. benchmark series (2.5, L.5)
 BENCH = dict(V7ns=dict(short=0., no_rf=True), v7z=dict(short=0., no_rf=True, share=0.), v7q=dict(short=0., no_rf=True, share=.25), V7=dict(short=None, no_rf=False))

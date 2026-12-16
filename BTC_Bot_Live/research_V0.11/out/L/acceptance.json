@@ -4,7 +4,7 @@
   "median_abs_rel": 1.0687024997959792e-15,
   "max_abs_rel": 4.450508501969985e-14,
   "ok": true,
-  "seconds": 1.7
+  "seconds": 0.0
  },
  "A3b": {
   "h1_max_rel": 0.0,
@@ -12,7 +12,7 @@
   "h7_max_rel": 0.0,
   "h7_n": 3265,
   "ok": true,
-  "seconds": 0.1
+  "seconds": 0.2
  },
  "stats_closed_forms": {
   "bartlett_partial_sums": {
@@ -97,7 +97,7 @@
   },
   "detectors_ok": true,
   "ok": true,
-  "seconds": 8.0
+  "seconds": 7.1
  },
  "A6": {
   "refused_without_key": true,
@@ -113,7 +113,7 @@
    "rangebid_pair"
   ],
   "ok": true,
-  "seconds": 4.5
+  "seconds": 1.5
  },
  "A7": {
   "wf_ols": true,
@@ -133,7 +133,7 @@
   "modules_outside_snapshot": [],
   "app_on_sys_path": false,
   "ok": true,
-  "seconds": 0.2
+  "seconds": 0.1
  },
  "A9_dsr": {
   "raises_without_var_sr": true,
@@ -179,12 +179,12 @@
   "bid_mask_zeros_vs_v7z": 0.0,
   "deposit_hook_vs_frozen_monthly": 0.0,
   "ok": true,
-  "seconds": 26.5
+  "seconds": 26.1
  },
  "A1_value_percentile_hook": {
   "max_abs_E0_diff": 0.0,
   "ok": true,
-  "seconds": 27.8
+  "seconds": 34.4
  },
  "A2": {
   "cagr": 71.44199899689234,
@@ -198,7 +198,7 @@
   "corr_ok": true,
   "series_pkl": "present (compared with the fixed 10 USD minimum it was built with; the price-dependent minimum is reported beside it)",
   "ok": true,
-  "seconds": 5.7
+  "seconds": 4.5
  },
  "A2b": {
   "first_target_day": "2011-08-19",
@@ -213,7 +213,7 @@
   "median_abs_rel": 0.0,
   "p99_abs_rel": 2.1904425363319337e-16,
   "ok": true,
-  "seconds": 4.8
+  "seconds": 2.1
  },
  "A4": {
   "fwer": {
@@ -281,14 +281,14 @@
   "km_ok": true,
   "note": "MCS validated at alpha 0.05 (A4 asks for <= 7%); the entries use the 90% MCS, whose nominal error is 10% (mcs10 is reported)",
   "ok": true,
-  "seconds": 20.5
+  "seconds": 15.8
  },
  "A4_power_of_tests": {
   "stepm_rejects_member0": true,
   "spa_p": 0.0,
   "mcs_excludes_worse": true,
   "ok": true,
-  "seconds": 0.2
+  "seconds": 0.1
  },
  "A10": {
   "quote_minutes": 1152000,
@@ -317,7 +317,7 @@
    "sell"
   ],
   "ok": true,
-  "seconds": 2.5
+  "seconds": 1.8
  },
  "A9_power_table": {
   "rows": 131,

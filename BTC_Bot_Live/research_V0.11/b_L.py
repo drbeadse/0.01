@@ -246,6 +246,14 @@ def setup_tail(res, har1, Rg, ce, V85, t0):
     res['seconds'] = round(time.time() - t0, 1)
     jdump(res, 'setup.json'); log('setup done', res['seconds'])
 
+def registry():
+    """rebuild the crash registry from the engine close up to LAST_FULL (D-L13); nothing is registered"""
+    import lib_engine as LE
+    ce = LE.engine_close(); Rg = lib.crash_registry(ce); p = os.path.join(lib.OUT, 'crash_registry.csv'); Rg.to_csv(p, float_format='%.10g')
+    open(os.path.join(lib.OUT, 'crash_registry.sha256'), 'w').write(f'{lib.sha256_file(p)}  out/crash_registry.csv\n')
+    border = {ev: [str(d.date()) for d in Rg.index[(Rg[ev + '_border'] == 1) & (Rg.index >= lib.T('2014-01-01'))]] for ev in ('E7', 'E30', 'F7', 'F30')}
+    jdump(border, 'registry_borderline.json'); log('registry rebuilt', Rg.index[-1])
+
 def setup_resume():
     """the tail of setup after a crash in it: re-computes the switch date, reads the registry and L.1 outputs already written, and runs
     the templates onward; nothing is registered again and L.1 is not re-run"""
@@ -353,6 +361,7 @@ DEVIATIONS = [
     ('D-L9', 'Power table: approximations', "L.11's worlds are fixed in lib_power.py's docstring and written beside every arm in out/power.csv. Shortcuts in the simulation (not in any arm's own test): StepM and SPA by the critical value of the max of m equicorrelated (rho 0.5) normals (the arm is the family's strongest member); Delta-CVaR's t by the influence-function HAC SE (checked against the 1,000-draw paired bootstrap on 20 planted worlds: median t ratio 1.02); the MCS condition of B7.1 and B7.4 by its two-model equivalent (DM p < 0.05); DSR with var_sr at its floor 1/n (the measured cross-arm variance exists only after the runs); 1,000 worlds (200 for engine-based money arms), MDE80 from a coarser grid (150 / 60 worlds a point). The QLIKE noise scale is calibrated on the published V0.06 test 6 add-on results; tick loss, interval score and CRPS carry it over by their noise ratio to QLIKE on the benchmark-only pair har5_cal / har5_cal_bc (out/L/setup.json, templates.metric_ratio). Development of the table changed its world parameters before it was hashed (first draft: a priori tick-loss sigma_rel 3.0 and interval-score 1.5; independent seeds per arm); no arm outcome existed at any point. Other noise scales without any calibration are a priori and written per arm (for example B5.1's 60 bp per event). Sized descriptive MaxDD bars are not planted separately, which can only lower the power (more arms descriptive-shadow)."),
     ('D-L10', 'Interpretations in the power table', 'Where an entry is ambiguous the stricter reading was taken and written into the bar text of out/power.csv: B7.1 and B9.2 must hold at 1 and 7 days; B9.1 stage 2 needs both stage-1 tests; B7.3 needs MCB inside its 90% band (probability 0.9 under calibration); B1.3 needs every BTC era x event cell; B2.2 return arms and B7.1 j1 cannot pass; B2.2 ETH arms are kill-only; B3.1 range-bid report, B4.2 (b) and B7.4 (ii), (iv), (v) have no pass rule of their own.'),
     ('D-L12', 'Register key of status lines', "The first Register.update wrote each status line (ran, failed) under a new key, which trials.count() would count as separate trials. Fixed in lib.py (status lines share the trial's key) and the two L.1 status lines already written in out/trials.jsonl were rewritten to the trial's key (noted in each line). No other line was touched."),
+    ('D-L13', 'Registry end day', "The registry was first written from the engine close including 2026-12-09, a partial day in the store (minutes to 04:43 UTC). It was rebuilt the same hour from closes up to 2026-12-08 (lib_engine.engine_close now stops at LAST_FULL), before any batch used it; the hash in out/crash_registry.sha256 is the rebuilt file's. L.1 always used closes up to 2026-12-08. The benchmark pickles also end with the partial 2026-12-09 row: every consumer must cut at 2026-12-08 (lib_engine.daily_value does)."),
     ('D-L11', 'L.1 close definitions', "The 00:00 UTC close (last minute stamped on the day) and the crash note's close file (the store's 1d frame) agree exactly; the engine close is the close of the minute stamped 00:00 of the next day (the last minute of the engine's right-closed bin), one minute later."),
 ]
 
@@ -385,7 +394,8 @@ def report():
               f"Episode counts move by at most 1 for every definition, but the E30 median V7ns capture moves by {L1['tolerance']['E30']['capture_range']:.3f} (> 0.03) between the engine close and the other two closes (one borderline E30 episode more on the 00:00 close). Pre-registered consequence applied: **the registry is kept on the engine close (out/crash_registry.csv, hash in out/crash_registry.sha256) and its borderline set (+-0.25% of a threshold, out/L/registry_borderline.json) must be printed beside every crash result.**"),
               "- **How A5 is read.** L.1 has its own fail branch (keep the engine-close registry, print the borderline set beside every crash result). That branch could never apply if A5 required an L.1 pass, so A5 is read as satisfied by running L.1 and applying its pre-registered consequence. If the owner reads A5 as requiring an L.1 pass, every later batch is blocked by this result; this is flagged, not decided silently.",
               f"- **Power table (L.11):** {int((P.kind == 'arm').sum())} arms written to out/power.csv with out/power.sha256 before any B batch. Labels: " + ', '.join(f"{k} {v}" for k, v in P[P.kind == 'arm'].label.value_counts().items()) + '.',
-              f"- **Proposal list of 2.8 (i) after the cut:** {int(PL.stays.sum())} of {len(PL)} rows stay (out/L/proposal_list.csv); arms labelled descriptive-shadow leave it.",
+              f"- **Proposal list of 2.8 (i) after the cut:** {int(PL[~PL.entry.isin(['D1.1', 'D11.4'])].stays.sum())} of {int((~PL.entry.isin(['D1.1', 'D11.4'])).sum())} statistical proposal arms stay ({', '.join(PL[PL.stays & ~PL.entry.isin(['D1.1', 'D11.4'])].arm)}); every other one is descriptive-shadow at its effect of interest and leaves the list. D1.1 (11 cells) and D11.4 (5 arms) are deterministic p-value rules outside the power table and stay (out/L/proposal_list.csv).",
+              "- **What the power table says.** No money arm (F-RISK, F-SLEEVE, F-SHORT, F-MULTI, F-FALLBACK) reaches 50% power at its effect of interest: the t >= 3.8 hurdle on Delta-CVaR in S2 (1,438 days) is met about 40% of the time at a 15% CVaR improvement with the published v7z - V7ns tracking noise, and the other conditions (v7z CAGR, MaxDD bars, DSR, PBO, both fee levels) cut it further. Their passes, if any, can create only forward shadow families. Powered arms are mostly add-ons to the HAR (B8), B7.5's 1-h and 4-h bands, B7.6, B9.3 (3), B5.3, B5.5 and B1.4's pooled 3-sigma-drop E30 arm.",
               f"- **Switch date (2.5):** {S['switch']['switch_date']} (the first har5_cal_bc 1-day forecast is made at the end of that day). HAR / EWMA sigma-hat over the next 365 days: median {S['switch']['ratio_har_over_ewma_365d']['median']:.3f} (p10 {S['switch']['ratio_har_over_ewma_365d']['p10']:.2f}, p90 {S['switch']['ratio_har_over_ewma_365d']['p90']:.2f}); EWMA on the day before {S['switch']['ewma_day_before']:.4f}, first HAR {S['switch']['har_first']:.4f} (daily).",
               f"- **Vault:** batch L reads S3 outcomes (benchmarks and the registry run to 2026-12-08), so one vault_open trial is counted (vault_2025).", '',
               '## Acceptance checks', '', '| check | result | ok |', '|---|---|---|']
@@ -424,6 +434,11 @@ def report():
     lines += ['## Spans of the joint tests (2.8)', '', 'Per family and window, members and the union (dates as the entries write them; per-arm sample sizes in out/L/spans_by_arm.csv):', '']
     for fam, d in FAMILY_SPANS.items():
         lines.append(f"- **{fam}**: S1 members: {'; '.join(d['S1'])}. S1 union {d['S1_union']}. S2: {d['S2']}. PBO: {d['PBO']}.")
+    lines += ['', '## What lib provides to the later batches', '',
+              "- **lib.py**: paths and the windows of 2.3 (lib.WINDOWS, S0-S3), seeds (seed_of), the snapshot import (snap, check_snapshot: every batch calls it first), check_prereg, the register (register(), Register.register / require / update / vault_open; guarded entry points refuse unregistered keys), dl() for the allowed hosts; loaders minutes, binance_minutes, cex_quotes, daily_closes_ext, frame, cm(lag_days=1), rf, funding, funding_daily, metrics, premium; downloads binance_klines (asset ids split on reuse), quarterly_contracts / front_quarter / quarterly_klines, bvol, deribit_dvol, fred, cex_trades, hl_funding, kraken_funding, okx_funding (never a backtest input), okx_lending; daily frames daily_close(kind), rv1_daily, rv5_daily, har_benchmark(h, target, smear), ewma_sigma, sigma_hat (switch date), closed_pairs, check_origins, scored; the registry (crash_events, decluster, crash_registry, EVENTS); synthetic(); replay_book().",
+              "- **lib_engine.py**: run(ex, X, short, no_rf, capital, start, frozen, min_rule, inp, key=...) with hooks X['f'] (target), band/minabs/minfrac/minbtc (hook ii: the price-dependent minimum is the default below 1,000 USD), bid_mask (hook i), dep (hook iv; deposit_bars, monthly_deposits) and reduced_inputs(name, vp) (hook iii, C9b and value-percentile overrides); bench(name, capital, ex) for the L.5 series (cut at 2026-12-08); bar_of_day, scale_fn, engine_close; sleeves MinuteData, sleeve_crashbuy, sleeve_ladder (zero_fee_edge rules, minimum hook), harvest_sleeve (the frozen harvest arithmetic with the minimum hook), rangebid_pair; the short-leg engine run_short with neutral_X and the X layout of ilib_r.",
+              "- **lib_stats.py**: politis_white, sb_indices, paired_boot (cagr, maxdd, cvar, sharpe, mean), metrics, ledoit_wolf_sharpe, lrv, newey_west, fixedb_t (KV critical values), dm_hln, clark_west, qlike, crps_quantiles, interval_score, stepm, spa, mcs, holm, bh, dsr (var_sr required), var_sr_floor, sr_moments, pbo_cscv, log_score, brier, brier_decomp, pav, corp, calib_slope, logistic_fit, delong, kupiec, christoffersen, acerbi_szekely_z2, exact_poisson_lower, kaplan_meier, date_clusters, cluster_boot, the river-default detectors (ADWIN, PageHinkley, KSWIN, DDM, EDDM), GBM settings, and the label-closed walk-forward fits wf_ols, wf_logit, wf_platt, wf_isotonic, wf_base_rate, wf_quantile_pool.",
+              "- **lib_power.py**: the arms table (build_arms) and simulators behind out/power.csv; D5b can reuse the money-world generators."]
     lines += ['', '## Other outputs', '',
               f"- Daily close: the minute-based engine convention equals the engine's own (I['day'], P.C) on {S['daily_close_engine_vs_minutes']['n']} days (max abs diff {S['daily_close_engine_vs_minutes']['max_abs_diff']}).",
               f"- Crash registry (2.7): {S['registry']['rows']} origins {S['registry']['first']}..{S['registry']['last']} (windows past the data end are not scored); events E7, E30, F7, F30 and the mirror M30, episode ids, borderline marks.",
@@ -433,7 +448,7 @@ def report():
               f"- Downloads (L.2): one small request per downloader, out/L/downloads_smoke.json: " + (', '.join(f"{k.split(' ')[0]} {'ok' if v.get('ok') else 'FAILED'}" for k, v in DS.items() if isinstance(v, dict)) if DS else 'not run') + '.', '']
     # deviations
     lines += ['## Deviations (2.14)', '']
-    lines += [f'- **{a} {b}.** {c}' for a, b, c in DEVIATIONS]
+    lines += [f'- **{a} {b}.** {c}' for a, b, c in sorted(DEVIATIONS, key=lambda d: int(d[0].split('L')[1]))]
     # trials
     lines += ['', '## Trial records (2.9)', '', 'out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::count_vault). Batch L registered:', '', '| kind | family | name | status | key (first 16) |', '|---|---|---|---|---|']
     agg = {}
@@ -455,6 +470,7 @@ if __name__ == '__main__':
     st = sys.argv[1] if len(sys.argv) > 1 else 'setup'
     if st == 'setup': setup()
     elif st == 'resume': setup_resume()
+    elif st == 'registry': registry()
     elif st == 'power': power_entries(int(sys.argv[2]), int(sys.argv[3]))
     elif st == 'merge': merge()
     elif st == 'downloads': downloads()
