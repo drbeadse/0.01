@@ -81,8 +81,9 @@ for flag in (False, True):
     else:
         check('K9 the harvest claim is cut to the dollars that exist; the core keeps its BTC', b.st['core']['btc'] >= btc0 - 1e-8 and E.R()['cash'] <= b.venue.bal['USD'] + .5, (btc0, b.st['core']['btc'], E.R()['cash'], b.venue.bal['USD']))
         check('K9 the cut lowers the budget too (no false loss)', E.R()['budget_in'] < 200 and abs((E.R()['cash'] - E.R()['budget_in'])) < 1., (E.R()['cash'], E.R()['budget_in']))
-for flag in (False, True):
-    E = Env(safety=dict(hv_cash_cap=flag)); b = E.bot; E.plan['harvest']['gate'] = False; E.harvest_on(100.); E.step(2)
+for flag in (False, True, None):
+    # 9.9.2 had no kill switch (V0.06 added it, and since V0.11 it stops the harvest's buys too: live.safety.one_gate); None = 9.9.2's switch with the kill switch on
+    E = Env(safety=dict(hv_cash_cap=bool(flag), **(dict(kill_switch=False) if flag is False else {}))); b = E.bot; E.plan['harvest']['gate'] = False; E.harvest_on(100.); E.step(2)
     b.venue.bal['USD'] -= 100.; b.venue.bal['USD'] = max(b.venue.bal['USD'], 0.)
     b.st['harvest']['real']['cash'] = 100.; E.plan['harvest']['gate'] = True
     if flag: b.st['harvest']['real']['cash'] = 100.
@@ -93,7 +94,8 @@ for flag in (False, True):
         return o
     b.venue.place = refuse; n0 = len(E.msgs); E.step(60)
     rej = [o for o in b.st['orders'].values() if o['sleeve'] == 'harvest' and o['status'] == 'rejected']
-    if not flag: check('K9 9.9.2: a refused harvest buy is sent again every step with push messages', len(rej) >= 30, len(rej))
+    if flag is False: check('K9 9.9.2: a refused harvest buy is sent again every step with push messages', len(rej) >= 30, len(rej))
+    elif flag is None: check('V0.11: with hv_cash_cap off, the kill switch (5 refusals in 30 minutes) now stops the refused harvest buys as well', 5 <= len(rej) <= 6 and any(h['kind'] == 'kill' for h in b.st['halts']), (len(rej), b.st['halts']))
     else: check('K9 a refused harvest buy waits 10 minutes; a few messages, not one per step', len(rej) <= 2 and len(E.msgs) - n0 <= 4, (len(rej), E.msgs[n0:]))
 
 # ---- K9: a fee reported one poll late (e9_fee_lag)

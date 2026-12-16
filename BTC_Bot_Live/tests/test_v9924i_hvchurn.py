@@ -29,13 +29,19 @@ check('the boundary of the export is where the code puts it', abs(BND - 47134.4)
       HV.Ladder(cash=50.).n_allowed(47130., LB.Limits({'baseMin': '0.00026'}).min_usd(47130.)) == 4 and
       HV.Ladder(cash=50.).n_allowed(47140., LB.Limits({'baseMin': '0.00026'}).min_usd(47140.)) == 3)
 
-# ---- the export, reproduced: switch off = 9.9.23
-E = env(hv_n_sticky=False, hv_cap_keep=False); run_export(E)
+# ---- the export, reproduced: switch off = 9.9.23 (which had no kill switch: V0.06 added it, and since V0.11 it stops the harvest's buys too)
+E = env(hv_n_sticky=False, hv_cap_keep=False, kill_switch=False); run_export(E)
 n_off = len(cancels(E)); sizes = sorted({round(o[2] * o[3], 1) for o in E.hv_orders()})
 check('9.9.23: the buys are cancelled again and again on 0.05% moves', n_off >= 20, n_off)
 check('9.9.23: two sizes, 12.5$ and 16.6$, as in the export', any(abs(s - 12.5) < .3 for s in sizes) and any(abs(s - 16.6) < .3 for s in sizes), sizes)
 open_off = [o for o in E.hv_orders() if o[5] == 'open']
 check('9.9.23: the daily cap of 40 is reached', E.bot.st['hv_day'].get(E.bot._count_today(), 0) >= 40, E.bot.st.get('hv_day'))
+# V0.11 (S0-02, live.safety.one_gate): the kill switch's block (more than 12 orders of the bot in an hour) stops the harvest's new buys too;
+# until V0.10 the harvest ignored it and churned on to its cap of 40
+E = env(hv_n_sticky=False, hv_cap_keep=False); run_export(E); n_k = E.bot.st['hv_day'].get(E.bot._count_today(), 0)
+E2 = env(hv_n_sticky=False, hv_cap_keep=False, one_gate=False); run_export(E2); n_k2 = E2.bot.st['hv_day'].get(E2.bot._count_today(), 0)
+check('V0.11: with the kill switch on, the same churn is stopped by it before the cap (live.safety.one_gate; off = V0.10: the cap of 40 is reached)',
+      n_k < 40 and any(e['kind'] == 'halt' and 'מתג עצירה אוטומטי' in e['text'] for e in E.bot.st['events']) and n_k2 >= 40, (n_k, n_k2))
 
 # ---- switch on
 E = env(); run_export(E)
