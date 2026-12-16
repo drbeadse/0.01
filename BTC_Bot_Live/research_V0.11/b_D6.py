@@ -982,6 +982,21 @@ def d66_task(task):
 # =====================================================================================================================================
 # 8. worker dispatch
 # =====================================================================================================================================
+def d66_tasks(pub, key, dev=False):
+    """the D6.6 tasks (bootstrap and design runs, daily and hourly) as main() built them; used by main() and the D-D6-13 rerun"""
+    st = d66_streams(pub, key); d66_meta = {}; tasks = []
+    for fq, (nP, T) in (('daily', (2000, 7300)), ('hourly', (200, 87_600))):
+        s = st[fq]; x, z = s['x'], s['z']
+        sd_x = float(x.std()); p_raw = float((x < -sd_x).mean()); p_std = float((z < -1).mean())
+        blk = max(10., LS.politis_white(x)); d66_meta[fq] = dict(n=len(x), sd_x=sd_x, sd_z=float(z.std()), zero_share=float((x == 0).mean()), block=blk,
+                                                                     err_rate_raw=p_raw, err_rate_std=p_std)
+        if dev: nP, T = 4, min(T, 20_000)
+        tasks.append(dict(entry='D6.6', name=f'{fq}|boot', wid=(1 if fq == 'daily' else 2), kind='boot', paths=nP, T=T, P=dict(x=x, z=z, block=blk, sd_x=sd_x)))
+        tasks.append(dict(entry='D6.6', name=f'{fq}|design', wid=(3 if fq == 'daily' else 4), kind='design', paths=nP, T=T, scale=1., ddm_p=dict(raw=p_raw, std=p_std)))
+        tasks.append(dict(entry='D6.6', name=f'{fq}|design_own_raw', wid=(5 if fq == 'daily' else 6), kind='design', paths=nP, T=T, scale=sd_x))
+        tasks.append(dict(entry='D6.6', name=f'{fq}|design_own_std', wid=(7 if fq == 'daily' else 8), kind='design', paths=nP, T=T, scale=float(z.std())))
+    return tasks, d66_meta
+
 def d61_inputs(key):
     """the D6.1 tasks exactly as main() builds them (same inputs and seeds), for the counted rerun of D-D6-11"""
     pub = published(key); sig, R = pub['sig'], np.nan_to_num(pub['R']); tasks = []; meta = {}
@@ -1133,7 +1148,7 @@ def main(dev=False):
     tasks = []
     # D6.1 worlds
     b5, d5c = d5_bounds(); log['d61_bounds'] = b5.tolist()
-    pl, chg_share = placebo_pairs(pub['e_prev'], R, 20, SEEDS['D6.1'] + 99)
+    pl, chg_share = placebo_pairs(pub['e_force'], R, 20, SEEDS['D6.1'] + 99)
     pl_bases = {arm: np.empty_like(pl) for arm in ('raw', 'a', 'b')}
     for i in range(len(pl)):
         bb, _, _ = d61_bases(pl[i], sig, R)
@@ -1185,17 +1200,7 @@ def main(dev=False):
         tasks.append(dict(entry='D6.5', name=nm, wid=wi + 1, kind='pair', P=dict(x=pr['x'], act=pr['act'], sd=pr['sd'], pact=pr['pact'], h_note=h_note, x_s1=x1, x_s2=x2)))
     tasks.append(dict(entry='D6.5', name='iid', wid=9, kind='iid', P=dict(h_note=h_note)))
     # D6.6 streams
-    st = d66_streams(pub, K['D6.6']); d66_meta = {}
-    for fq, (nP, T) in (('daily', (2000, 7300)), ('hourly', (200, 87_600))):
-        s = st[fq]; x, z = s['x'], s['z']
-        sd_x = float(x.std()); p_raw = float((x < -sd_x).mean()); p_std = float((z < -1).mean())
-        blk = max(10., LS.politis_white(x)); d66_meta[fq] = dict(n=len(x), sd_x=sd_x, sd_z=float(z.std()), zero_share=float((x == 0).mean()), block=blk,
-                                                                     err_rate_raw=p_raw, err_rate_std=p_std)
-        if dev: nP, T = 4, min(T, 20_000)
-        tasks.append(dict(entry='D6.6', name=f'{fq}|boot', wid=(1 if fq == 'daily' else 2), kind='boot', paths=nP, T=T, P=dict(x=x, z=z, block=blk, sd_x=sd_x)))
-        tasks.append(dict(entry='D6.6', name=f'{fq}|design', wid=(3 if fq == 'daily' else 4), kind='design', paths=nP, T=T, scale=1., ddm_p=dict(raw=p_raw, std=p_std)))
-        tasks.append(dict(entry='D6.6', name=f'{fq}|design_own_raw', wid=(5 if fq == 'daily' else 6), kind='design', paths=nP, T=T, scale=sd_x))
-        tasks.append(dict(entry='D6.6', name=f'{fq}|design_own_std', wid=(7 if fq == 'daily' else 8), kind='design', paths=nP, T=T, scale=float(z.std())))
+    t66, d66_meta = d66_tasks(pub, K['D6.6'], dev); tasks += t66
     log['d66_meta'] = d66_meta
     print(f'{len(tasks)} tasks', flush=True)
 
@@ -1222,6 +1227,12 @@ if __name__ == '__main__':
         b_D6_report.report(out); os.remove(os.path.join(lib.SCRATCH, 'd6_raw.pkl')); raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'rerun61':
         b_D6_report.rerun61(); raise SystemExit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'rerun13':
+        b_D6_report.rerun13(); raise SystemExit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'report13':
+        b_D6_report.report13(); raise SystemExit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'render':
+        b_D6_report.render(); raise SystemExit(0)
     out = main()
     import pickle
     raw = os.path.join(lib.SCRATCH, 'd6_raw.pkl')                     # scratch copy so that a reporting error never forces a rerun

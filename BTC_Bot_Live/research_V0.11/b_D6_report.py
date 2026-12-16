@@ -34,8 +34,12 @@ def mc_se(p, n): return float(np.sqrt(max(p * (1 - p), 1e-12) / n))
 
 # ------------------------------------------------------------------------------------------------------------------- D6.1
 def summarize_61(res, bnd):
+    """D6.1 summaries and decisions. Fix round (verification): (c) = the placebo false-pass bar AND (a)'s days condition (D-D6-16; the
+    docstring fixed before the run says "(c) ... inherits (a)'s days"); '<= 5%' = the point estimate against 0.05 (D-D6-14; the pre-run band
+    0.0543 is printed beside); the pooled-cell reading of the days condition is printed for information only (D-D6-15)."""
     out = {'worlds': {}}
     arms = ('raw', 'a', 'b')
+    days = {}                                                     # (world, arm, cfg) -> (days designed, days at equal fp), for the pooled reading
     for w, R in res.items():
         W = {}
         fp_raw = float((M.days_to_pass(R[('raw', 'null')], bnd) < np.inf).mean())
@@ -46,18 +50,20 @@ def summarize_61(res, bnd):
             A = dict(fp_designed=fp, fp_se=mc_se(fp, len(Tn)), c_equal_fp=c, fp_at_c=float((M.days_to_pass(Tn, bnd, c) < np.inf).mean()), cells={})
             for cfg in sorted(k[1] for k in R if k[0] == arm and k[1] != 'null'):
                 Tp = R[(arm, cfg)].astype(np.float64)
-                d1 = M.days_to_pass(Tp, bnd); dc = M.days_to_pass(Tp, bnd, c)
+                d1 = M.days_to_pass(Tp, bnd); dc = M.days_to_pass(Tp, bnd, c); days[(w, arm, cfg)] = (d1, dc)
                 A['cells'][cfg] = dict(median_days_designed=M.med_days(d1), power730_designed=float((d1 < np.inf).mean()),
                                        median_days_equal_fp=M.med_days(dc), power730_equal_fp=float((dc < np.inf).mean()),
                                        q25_days_equal_fp=float(np.quantile(dc, .25)))
             W[arm] = A
         out['worlds'][w] = W
-    # decisions (arms a and b; c = a on the placebo pairs)
+    # decisions (arms a and b; c = a's statistic on the placebo pairs plus a's days condition)
     dec = {}
     pair_w = [w for w in ('v7z', 'v7q', 'V7') if w in out['worlds']]
+    fp_worlds = [w for w in pair_w + ['placebo'] if w in out['worlds']]
     for arm in ('a', 'b'):
-        fp_ok = all(out['worlds'][w][arm]['fp_designed'] <= M.BAND5 for w in pair_w + ['placebo'] if w in out['worlds'])
-        cells = []
+        fps = {w: out['worlds'][w][arm]['fp_designed'] for w in fp_worlds}
+        fp_ok = all(v <= M.BAR5 for v in fps.values()); fp_ok_band = all(v <= M.BAND5 for v in fps.values())
+        cells = []; pr, pa = [], []
         for w in pair_w:
             for ed in ('CM', 'CS'):
                 raw = out['worlds'][w]['raw']['cells']; arm_c = out['worlds'][w][arm]['cells']
@@ -65,12 +71,33 @@ def summarize_61(res, bnd):
                 mr = raw[f'{ed}{ir}']['median_days_designed']; ma = arm_c[f'{ed}{ir}']['median_days_equal_fp']
                 ok = bool(np.isfinite(mr) and np.isfinite(ma) and ma <= .9 * mr)
                 cells.append(dict(world=w, edge=ed, ir=ir, raw_median=mr, arm_median_equal_fp=ma, ratio=(ma / mr if np.isfinite(mr) and np.isfinite(ma) else None), ok=ok))
-        dec[arm] = dict(fp_ok=fp_ok, cells=cells, faster_all=all(c['ok'] for c in cells), passed=bool(fp_ok and all(c['ok'] for c in cells)))
+                pr.append(days[(w, 'raw', f'{ed}{ir}')][0]); pa.append(days[(w, arm, f'{ed}{ir}')][1])
+        # D-D6-15, for information only: the days condition read on all paths of the 6 primary cells pooled, and the median of the 6 cell ratios
+        mpr, mpa = M.med_days(np.concatenate(pr)), M.med_days(np.concatenate(pa))
+        rats = [c['ratio'] for c in cells if c['ratio'] is not None]
+        pooled = dict(raw_median=mpr, arm_median_equal_fp=mpa, ratio=(mpa / mpr if np.isfinite(mpr) and np.isfinite(mpa) else None),
+                      ok=bool(np.isfinite(mpr) and np.isfinite(mpa) and mpa <= .9 * mpr),
+                      median_cell_ratio=(float(np.median(rats)) if len(rats) == len(cells) else None),
+                      median_cell_ratio_ok=bool(len(rats) == len(cells) and float(np.median(rats)) <= .9))
+        faster_all = all(c['ok'] for c in cells)
+        dec[arm] = dict(fp=fps, fp_ok=fp_ok, fp_ok_band=fp_ok_band, cells=cells, faster_all=faster_all, passed=bool(fp_ok and faster_all),
+                        passed_band=bool(fp_ok_band and faster_all), pooled_info=pooled,
+                        passed_pooled_info=bool(fp_ok and pooled['ok']))
     pl = out['worlds'].get('placebo', {})
-    dec['c'] = dict(placebo_fp=pl.get('a', {}).get('fp_designed'), passed=bool(pl.get('a', {}).get('fp_designed', 1.) <= M.BAND5),
-                    placebo_fp_raw=pl.get('raw', {}).get('fp_designed'), placebo_fp_b=pl.get('b', {}).get('fp_designed'))
+    fpc = pl.get('a', {}).get('fp_designed', 1.)
+    days_ok = bool(dec.get('a', {}).get('faster_all', False))
+    dec['c'] = dict(placebo_fp=pl.get('a', {}).get('fp_designed'), fp_ok=bool(fpc <= M.BAR5), fp_ok_band=bool(fpc <= M.BAND5),
+                    days_ok_from_a=days_ok, passed=bool(fpc <= M.BAR5 and days_ok), passed_band=bool(fpc <= M.BAND5 and days_ok),
+                    placebo_fp_raw=pl.get('raw', {}).get('fp_designed'), placebo_fp_b=pl.get('b', {}).get('fp_designed'),
+                    rule="placebo false pass of (a)'s statistic <= 5% AND (a)'s days condition (D6.1: >= 10% fewer days at equal false pass)")
     out['decision'] = dec
     return out
+
+def redecide_c(s61):
+    """the corrected (c) decision (D-D6-16) for a stored D6.1 summary of a superseded run (main run, D-D6-11 rerun): its placebo false pass of
+    (a) against 0.05 and the band, and its own (a) days condition"""
+    d = s61['decision']; fpc = d['c']['placebo_fp']; days_ok = bool(d['a'].get('faster_all', all(c['ok'] for c in d['a']['cells'])))
+    return dict(placebo_fp=fpc, fp_ok=bool(fpc <= M.BAR5), fp_ok_band=bool(fpc <= M.BAND5), days_ok_from_a=days_ok, passed=bool(fpc <= M.BAR5 and days_ok))
 
 # ------------------------------------------------------------------------------------------------------------------- D6.2
 def summarize_62(res):
@@ -431,3 +458,94 @@ def rerun61():
     for a, v in k61.items(): keys[('D6.1 rerun', a)] = v
     write_md(log, S, keys, REG)
     print('RESULTS_D6.md rewritten with the D6.1 rerun', flush=True)
+
+
+# ------------------------------------------------------------------------------------------------------------------- fix round (verification)
+RAW13 = os.path.join(lib.SCRATCH, 'd6_raw13.pkl')
+
+def rerun13():
+    """D-D6-13: the counted rerun of every D6.1 and D6.6 arm after the exposure-alignment fix (2.14): D6.1's placebo world and D6.6's
+    streams used exposure[t-1] in the main run and the D-D6-11 rerun. D6.2-D6.5 do not use the exposure and are not run again."""
+    import multiprocessing as mp, pickle
+    lib.check_prereg(); lib.check_snapshot()
+    REG = lib.register(); window = (str(M.S_START.date()), str(M.S_END.date())); kk = {}
+    code_h = {os.path.basename(p): lib.sha256_file(p) for p in M.code_files()}
+    for e in ('D6.1', 'D6.6'):
+        for a in M.ARMS[e]:
+            cfg = dict(entry=e, hyp=M.ENTRY[e], arm=a, runs=(M.R_RUNS if e == 'D6.1' else '2000 x 7300 daily, 200 x 87600 hourly'), seed=M.SEEDS[e],
+                       rerun='D-D6-13', expo_lag=M.EXPO_LAG, worlds='published v7z/v7q/V7 - V7ns (85 USD, cex0) bootstrap; placebo pairs; V7ns excess streams; see b_D6.py docstring')
+            kk[(e, a)] = REG.register('deterministic', f"{e} {M.ENTRY[e]} [{a}]: batch D6 rerun after the D-D6-13 fix (exposure alignment)", cfg, window, M.code_files(),
+                                      kind='variant', note='rerun of every D6.1 and D6.6 arm after the D-D6-13 exposure-alignment fix (counted, 2.9 and 2.14)')
+    print('registered the D-D6-13 rerun:', len(kk), 'variant trials', flush=True)
+    t0 = time.time()
+    tasks61, meta61 = M.d61_inputs(kk[('D6.1', M.ARMS['D6.1'][0])])
+    pub = M.published(kk[('D6.6', M.ARMS['D6.6'][0])])
+    tasks66, meta66 = M.d66_tasks(pub, kk[('D6.6', M.ARMS['D6.6'][0])])
+    print('alignment check', meta61['alignment'], flush=True)
+    tasks = sorted(tasks66, key=lambda t: -t['paths'] * t['T'] * (3 if t['kind'] == 'boot' else 1))[:2] + tasks61 + sorted(tasks66, key=lambda t: -t['paths'] * t['T'] * (3 if t['kind'] == 'boot' else 1))[2:]
+    res61, res66 = {}, {}
+    with mp.get_context('fork').Pool(2) as pool:
+        for kind, r, dt in pool.imap_unordered(M.run_task, tasks):
+            (res61 if kind == 'D6.1' else res66)[r[0]] = r[1]; print(f'  done {kind} {r[0]} {dt:.0f}s', flush=True)
+    raw = dict(keys={f'{e}|{a}': k for (e, a), k in kk.items()}, meta61=meta61, meta66=meta66, res61=res61, res66=res66,
+               t=time.strftime('%Y-%m-%d %H:%M:%S'), elapsed_s=time.time() - t0, code_sha256=code_h)
+    pickle.dump(raw, open(RAW13, 'wb'), protocol=5)                 # scratch copy so that a reporting error never forces a rerun
+    report13()
+
+def report13():
+    """summaries, register updates, correcting status lines and D6.json for the D-D6-13 rerun (from the scratch pickle of the run)"""
+    import pickle
+    lib.check_prereg(); lib.check_snapshot()
+    raw = pickle.load(open(RAW13, 'rb')); REG = lib.register()
+    kk = {tuple(k.split('|', 1)): v for k, v in raw['keys'].items()}
+    bnd, _ = M.d5_bounds(); s61 = summarize_61(raw['res61'], bnd); s66 = summarize_66(raw['res66'], raw['meta66'])
+    D = json.load(open(os.path.join(M.OUTD, 'D6.json'))); log = _unj(D['log']); S = _unj(D['summary'])
+    if 'rerun13' not in log:
+        S['D61_rerun61'] = S['D61']; S['D66_first_run'] = S['D66']; log['d66_meta_first_run'] = log.get('d66_meta')
+    S['D61'] = s61; S['D66'] = s66; log['d66_meta'] = raw['meta66']
+    for k in ('D61_first_run', 'D61_rerun61'): S[k]['decision']['c_corrected'] = redecide_c(S[k])
+    # pair worlds do not use the exposure: the same seeds must give the same numbers as the D-D6-11 rerun
+    same = {}
+    for w in ('v7z', 'v7q', 'V7'):
+        a_, b_ = S['D61_rerun61']['worlds'][w], s61['worlds'][w]
+        same[w] = bool(all(abs(a_[arm]['fp_designed'] - b_[arm]['fp_designed']) < 1e-12 and abs(a_[arm]['c_equal_fp'] - b_[arm]['c_equal_fp']) < 1e-9 and
+                           all(a_[arm]['cells'][c]['median_days_equal_fp'] == b_[arm]['cells'][c]['median_days_equal_fp'] for c in b_[arm]['cells']) for arm in ('raw', 'a', 'b')))
+    n66 = int(sum(Sx['n_obs'] for Sx in s66['streams'].values()))
+    log['rerun13'] = dict(keys=raw['keys'], t=raw['t'], elapsed_s=raw['elapsed_s'], d61_meta=raw['meta61'], d66_meta=raw['meta66'],
+                          code_sha256=raw['code_sha256'], pair_worlds_identical_to_rerun61=same, n_obs_d66=n66)
+    # register (2.9): ran, then passed / failed, with n
+    def up(k, ok, note, n):
+        REG.update(k, 'ran', n=n); REG.update(k, 'passed' if ok else 'failed', n=n, note=note)
+    d1 = s61['decision']
+    up(kk[('D6.1', 'a vol-scaled')], d1['a']['passed'], 'rerun (D-D6-13): decision rule of D6.1', M.R_RUNS)
+    up(kk[('D6.1', 'b beta-adjusted')], d1['b']['passed'], 'rerun (D-D6-13): decision rule of D6.1', M.R_RUNS)
+    up(kk[('D6.1', 'c sigma-standardized placebo')], d1['c']['passed'],
+       f"rerun (D-D6-13): placebo false pass of (a) {d1['c']['placebo_fp']:.4f} (<= 0.05: {d1['c']['fp_ok']}); days component = (a)'s: {d1['c']['days_ok_from_a']} (D-D6-16)", M.R_RUNS)
+    for det, nm in (('ADWIN', 'ADWIN'), ('PH', 'PH'), ('DDM', 'DDM'), ('PH0', 'PH no-forgetting')):
+        for arm in ('raw', 'std'):
+            rows = [s66['streams'][fq]['rows'][f'{det}|{arm}'] for fq in s66['streams']]
+            ok = all(r['in_band'] for r in rows) if arm == 'std' else all(r['outside_band'] for r in rows)
+            up(kk[('D6.6', f'{nm} {arm}')], ok, 'rerun (D-D6-13); ' + ('std: ratio in [0.7, 1.5]' if arm == 'std' else 'raw: ratio outside [0.7, 1.5]') + ' (daily, hourly): ' +
+               ', '.join(fmt(r['ratio'], 2) if r['ratio'] is not None else (r['note'] or 'n/a') for r in rows), n66)
+    # correcting status lines (verification): (c) of the main run and of the D-D6-11 rerun; n of the main run's D6.6 rows
+    for k, nm in ((log['keys']['D6.1|c sigma-standardized placebo'], 'main run'), (log['rerun61']['keys']['c sigma-standardized placebo'], 'D-D6-11 rerun')):
+        dc = S['D61_first_run' if nm == 'main run' else 'D61_rerun61']['decision']['c_corrected']
+        REG.update(k, 'failed', n=M.R_RUNS, note=f"correction (verification, D-D6-16): (c) needs (a)'s days condition, not met in the {nm}; its placebo false pass {dc['placebo_fp']:.4f} was also in the mis-aligned placebo world (D-D6-13); the earlier 'passed' line is void")
+    n66_first = int(sum(Sx['n_obs'] for Sx in S['D66_first_run']['streams'].values()))
+    for a in M.ARMS['D6.6']:
+        REG.update(log['keys'][f'D6.6|{a}'], 'archived', n=n66_first, note=f"superseded by the counted D-D6-13 rerun (exposure alignment); n = {n66_first} bootstrap observations (daily + hourly), filled in by the verification fix round")
+    json.dump(_j(dict(log=log, summary=S)), open(os.path.join(M.OUTD, 'D6.json'), 'w'), indent=1)
+    os.remove(RAW13)
+    render()
+
+def render():
+    """rewrite RESULTS_D6.md from the stored D6.json; records the hashes of the code that rendered it (D-D6-12)"""
+    D = json.load(open(os.path.join(M.OUTD, 'D6.json'))); log = _unj(D['log']); S = _unj(D['summary'])
+    log.setdefault('renders', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S'), code_sha256={os.path.basename(p): lib.sha256_file(p) for p in M.code_files()[:2]}))
+    json.dump(_j(dict(log=log, summary=S)), open(os.path.join(M.OUTD, 'D6.json'), 'w'), indent=1)
+    keys = {tuple(k.split('|', 1)): v for k, v in log['keys'].items()}
+    for a, v in log.get('rerun61', {}).get('keys', {}).items(): keys[('D6.1 rerun (D-D6-11)', a)] = v
+    for ea, v in log.get('rerun13', {}).get('keys', {}).items():
+        e, a = ea.split('|', 1); keys[(f'{e} rerun (D-D6-13)', a)] = v
+    write_md(log, S, keys, lib.register())
+    print('RESULTS_D6.md rendered', flush=True)
