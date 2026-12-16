@@ -4,8 +4,9 @@ the web sources; no internet, no keys, no real orders), driven in Chromium throu
 
 Checks:
   /live 8.1   the real-money confirmation is there and is asked (also after the harvest was real once and was paused: confirmed=true in state,
-              where V0.09 hid the row and the mode button sent no approval), accepting it sends the approval, and the answer is shown: refused
-              (no budget: said now, not 24 hours later), waiting with its time (the 24-hour governance), the same time on a second click
+              where V0.09 hid the row and the mode button sent no approval), accepting it sends the approval, and the answer is shown: with no
+              budget the page says so before the approval window and sends nothing (the server refuses it too, not 24 hours later), waiting
+              with its time (the 24-hour governance), the same time on a second click
               (the clock is not restarted), applied when it comes due, cancelled (the panel at once, the history names the page); a saved mode
               or budget does not jump back on screen. The default capital (no capital cap): the core spends the free dollars on BTC first, the
               request is still accepted, its budget is set aside while it waits (the core frees it), and it applies when it comes due.
@@ -17,6 +18,9 @@ Checks:
               and one that comes due while the trading is stopped is not applied and says why (the row too); the sale with the account
               off is refused cleanly, with no halt left and an approval window that says so; the resume refusal names the click, not the
               old phrase; the approval window of "real money on" shows the real balance right after the keys are saved.
+  round 4     (the final verifier) the harvest with no budget is refused on /live before the approval window (nothing sent; the server
+              refuses it too); a due request that is tried again every minute is shown as retrying, why and until when, on /live (the
+              harvest panel) and on /control (the row and the governance table).
 Prints PASS/FAIL lines and "FAILED: N"; exit 1 on a failure. "SKIP: playwright/chromium not available" (exit 0) without Node Playwright.
 Ports 8811 (engine), 8911 (Bitstamp mock), 9011 (CEX.IO mock), 9111 (web mock); V009UI_PORT moves them."""
 import sys, os, json, time, math, shutil, tempfile, subprocess, threading, gzip, urllib.request, re, signal
@@ -126,7 +130,7 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
   }
   const modalOpen = () => page.evaluate(() => !!document.querySelector('div[style*="z-index: 9999"]'));
   try {
-    if (phase === 'live1a' || phase === 'live1' || phase === 'live2') {
+    if (phase === 'live1a' || phase === 'live1' || phase === 'live1r' || phase === 'live2') {
       await page.goto(B + '/live', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => { try { return !!(S && S.harvest); } catch (e) { return false; } }, null, { timeout: 90000 }); await sleep(1500);
       const hv = () => page.evaluate(() => { const v = id => { const e = document.getElementById(id); return e ? { text: e.textContent, cls: e.className, shown: !!(e.offsetWidth || e.offsetHeight) } : null; };
         return { lit: ([...document.querySelectorAll('#hv_modes button')].find(b => b.className === 'on') || {}).textContent, budget: document.getElementById('hv_budget').value,
@@ -155,13 +159,16 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
         let n0 = R.posts.length; await modeBtn('צל').click(); const ps = await lastPost('/api/live/harvest', n0);
         await sleep(1200); const s1 = await hv();
         check('live: the mode button "צל" is saved and lit at once', ps && ps.json && ps.json.ok && s1.lit === 'צל', { post: ps, s1 });
-        // the approval button with no budget: asked, sent with the approval, refused now with the reason (V0.09: accepted, failed a day later)
+        // the approval button with no budget (V0.10, the final verifier): the page says to set the budget before the approval window opens, and
+        // sends nothing (the first round opened the window and showed the server's refusal after the click); the server still refuses it
         check('live: the button "הפעל בכסף אמיתי" is shown while the harvest is not in real money', (s1.confirm_row || {}).shown, s1);
-        let d0 = R.dialogs.length; await clearMsg(); n0 = R.posts.length; await page.locator('#hv_real_btn').click(); const p0 = await lastPost('/api/live/harvest', n0); const m0 = await msgDone();
-        const dl0 = R.dialogs.slice(d0);
-        check('live: "הפעל בכסף אמיתי" asks for the approval and says the change waits 24 hours', dl0.length === 1 && /24/.test(dl0[0].text), dl0);
-        check('live: the approval is sent with the request', p0 && JSON.parse(p0.body).confirm === 'אישור בלחיצה' && JSON.parse(p0.body).mode === 'real', p0);
-        check('live: with no budget it is refused now, and the page shows why', p0 && p0.json && p0.json.ok === false && /קבע יתרה/.test(p0.json.error || '') && /קבע יתרה/.test(m0 || ''), { post: p0, msg: m0 });
+        let d0 = R.dialogs.length; await clearMsg(); n0 = R.posts.length; await page.locator('#hv_real_btn').click(); await sleep(1200);
+        const m0 = await page.textContent('#hv_msg'), c0 = await page.getAttribute('#hv_msg', 'class'), dl0 = R.dialogs.slice(d0), p0 = R.posts.slice(n0).filter(p => p.url.includes('/api/live/harvest'));
+        check('live: with no budget "הפעל בכסף אמיתי" says to set the budget first, before any approval window; nothing is sent', !dl0.length && !p0.length && /קבע יתרה/.test(m0 || '') && /bad/.test(c0 || ''), { dialogs: dl0, posts: p0, msg: m0, cls: c0 });
+        d0 = R.dialogs.length; await clearMsg(); n0 = R.posts.length; await modeBtn('כסף אמיתי').click(); await sleep(1200); const m0b = await page.textContent('#hv_msg');
+        check('live: ...and so does the mode button "כסף אמיתי"', R.dialogs.length === d0 && !R.posts.slice(n0).some(p => p.url.includes('/api/live/harvest')) && /קבע יתרה/.test(m0b || ''), { dialogs: R.dialogs.slice(d0), msg: m0b });
+        const sv0 = await page.evaluate(() => post2('/api/live/harvest?acct=main', { acct: 'main', mode: 'real', confirm: 'אישור בלחיצה' }).catch(e => ({ exc: String(e) })));
+        check('live: the server still refuses real money with no budget, with the reason (a page that is out of date)', sv0 && sv0.ok === false && /קבע יתרה/.test(sv0.error || '') && !sv0.pending, sv0);
         // the budget: saved and not overwritten by the old value
         await page.fill('#hv_budget', '30'); n0 = R.posts.length; await page.locator('button', { hasText: 'עדכן יתרה' }).click(); const pb = await lastPost('/api/live/harvest', n0);
         await sleep(1000); const b1 = (await hv()).budget; await sleep(3500); const b2 = (await hv()).budget;
@@ -179,6 +186,16 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
         await clearMsg(); n0 = R.posts.length; await modeBtn('כסף אמיתי').click(); const p2 = await lastPost('/api/live/harvest', n0); const m2 = await msgDone();
         check('live: a second click keeps the same time (the clock is not restarted) and says so', p2 && p2.json && p2.json.already && p2.json.at === at && (m2 || '').includes(at), { post: p2, msg: m2 });
         R.at = at;
+      }
+      if (phase === 'live1r') {
+        // V0.10 (the final verifier): a due request that is tried again every minute (the state gov_tick writes) is shown as retrying, why, and until when
+        await page.locator('#harvest').scrollIntoViewIfNeeded(); const s = await hv(); s.cancel = await page.evaluate(() => { const e = document.getElementById('hv_gov_cancel'); return !!(e && (e.offsetWidth || e.offsetHeight)); });
+        check('live: a due request that retries is shown in the harvest panel: retrying every minute, why, until when, its dollars still set aside, a cancel button',
+              (s.gov_row || {}).shown && s.cancel && /מנסה שוב כל דקה עד \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test((s.gov || {}).text) && /גדולה מהדולרים הפנויים/.test((s.gov || {}).text) && /שמורים/.test((s.gov || {}).text) && /warn/.test((s.gov || {}).cls), s);
+        await page.goto(B + '/control', { waitUntil: 'domcontentloaded' }); await page.waitForSelector('#groups table tbody tr', { timeout: 60000 }); await sleep(2500);
+        const c = await page.evaluate(() => { const tr = [...document.querySelectorAll('#groups tbody tr')].find(t => (t.children[0].querySelector('b') || {}).textContent === 'קציר טווח בכסף אמיתי'); return { row: tr ? tr.children[1].textContent : null, gov: (document.getElementById('gov') || {}).innerText }; });
+        check('control: the harvest row and the governance table say the due request is retrying, why, and until when',
+              /עוד לא הופעל/.test(c.row || '') && /מנסה שוב כל דקה עד/.test(c.row || '') && /גדולה מהדולרים הפנויים/.test(c.row || '') && /מנסה שוב כל דקה עד/.test(c.gov || ''), c);
       }
       if (phase === 'live2') {
         await page.locator('#harvest').scrollIntoViewIfNeeded(); const s0 = await waitFor(async () => { const s = await hv(); return s.lit === 'כסף אמיתי' ? s : null; }, 10000);
@@ -203,9 +220,9 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
         check('live: off, lit at once', po && po.json && po.json.ok && s4.lit === 'כבוי', { post: po, s4 });
         const spent = await waitFor(async () => { const u = await usdFree(); return u != null && u < 30 ? String(u) : null; }, 120000, 2000);
         check('live: after "off" the core bought with the harvest\'s dollars (under 30$ free)', spent != null, await usdFree());
-        d0 = R.dialogs.length; await clearMsg(); n0 = R.posts.length; await modeBtn('כסף אמיתי').click(); const p5 = await lastPost('/api/live/harvest', n0); const m5 = await msgDone();
+        d0 = R.dialogs.length; await clearMsg(); n0 = R.posts.length; await page.locator('#hv_real_btn').click(); const p5 = await lastPost('/api/live/harvest', n0); const m5 = await msgDone();
         await sleep(800); const s5 = await hv(); const at5 = p5 && p5.json && p5.json.at;
-        check('live: a new request with the dollars in BTC is asked, accepted and waiting with its time, the budget set aside and said',
+        check('live: a new request with the dollars in BTC ("הפעל בכסף אמיתי", the budget set) is asked, accepted and waiting with its time, the budget set aside and said',
               R.dialogs.length - d0 === 1 && p5 && p5.json && p5.json.ok && p5.json.pending && p5.json.reserve >= 30 && at5 && (m5 || '').includes(at5) && /שמורים/.test(m5) && (s5.gov || {}).text.includes(at5), { post: p5, msg: m5, s5, dialogs: R.dialogs.slice(d0) });
         await clearMsg(); n0 = R.posts.length; await page.locator('#hv_gov_cancel').click(); const pc2 = await lastPost('/api/governance/cancel', n0); await msgDone();
         const st6 = await api('/api/live?acct=main');
@@ -423,6 +440,15 @@ try:
         G = get('/api/governance'); p_ = next((p for p in G.get('pending') or [] if p.get('kind') == 'harvest_real:main'), None)
         check('server: one waiting request for the harvest, with the time the page showed (two clicks, one clock)', p_ and at and p_.get('at_s') == at, (G, at))
         if p_:
+            # V0.10: the pages show a due request that retries (gov_tick writes tries, last_error, until_s into the waiting request; written here
+            # while it is not due yet, so the state is fixed while the pages are read), then the request is as it was
+            gp = os.path.join(home, 'state', 'governance.json'); g = json.load(open(gp, encoding='utf-8')); t9 = int(time.time())
+            g['pending']['harvest_real:main'].update(tries=2, last_code='no_room', last_error='היתרה שביקשת (30.00$) גדולה מהדולרים הפנויים (29.45$).', retry_since=t9, retry_until=t9 + 1800,
+                                                     until_s=time.strftime('%Y-%m-%d %H:%M', time.gmtime(t9 + 1800)), last_try_s=time.strftime('%Y-%m-%d %H:%M', time.gmtime(t9)))
+            json.dump(g, open(gp, 'w', encoding='utf-8'), ensure_ascii=False); drive('live1r')
+            g = json.load(open(gp, encoding='utf-8'))
+            for k9 in ('tries', 'last_code', 'last_error', 'retry_since', 'retry_until', 'until_s', 'last_try_s'): g['pending']['harvest_real:main'].pop(k9, None)
+            json.dump(g, open(gp, 'w', encoding='utf-8'), ensure_ascii=False)
             # while it waits, the budget is set aside: the core (which had spent the dollars) frees them and does not spend them again
             t_ = time.time(); fr = None; lv = {}
             while time.time() - t_ < 200:

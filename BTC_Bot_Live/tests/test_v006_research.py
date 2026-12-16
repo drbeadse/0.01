@@ -130,15 +130,15 @@ check('5s. the emergency sale ends a waiting harvest request inside the sale (be
 # POST /api/live/harvest {mode:'real', _gov:true} skipped the 24 hours and passed the approval (confirm=CLICK), and /api/aibrain/authority
 # {on:true, _gov:true} skipped the 24 hours. Driven through the real engine routes (the engine's HTTP server, with its token), on a real
 # executor (livebot.LiveBot, no keys: nothing can be sent) that is live with 100$ free, so a bypass would really turn the harvest on.
-import http.client, threading
+import http.client, threading, re
 CLICK = E.CNSN.CLICK
 def mk_bot(name, usd=100., btc=0., budget=30.):          # a fresh executor (its own state folder emptied first: the engine's 'main' saved its halts there)
     import shutil; shutil.rmtree(f'{home}/state/live' if name == 'main' else f'{home}/state/live_{name}', ignore_errors=True)
     b_ = E.LV.LiveBot(home, name=name, notify=lambda m: None, log=lambda *a: None)
     b_.st['mode'] = 'live'; b_.last_quote = dict(mid=70000., bid=69990., ask=70010.); b_.last_bal = {'USD': dict(total=usd, hold=0.), 'BTC': dict(total=btc, hold=0.)}
     b_.set_harvest(budget=budget); return b_
-port_ = 18500 + os.getpid() % 400; E.S['port'] = port_; E.TOKEN = 'tok010' + 'y' * 26
-srv_ = E.Srv(('127.0.0.1', port_), E.H); threading.Thread(target=srv_.serve_forever, daemon=True).start()
+srv_ = E.Srv(('127.0.0.1', 0), E.H); port_ = srv_.server_address[1]; E.S['port'] = port_; E.TOKEN = 'tok010' + 'y' * 26       # a free port the system picks
+threading.Thread(target=srv_.serve_forever, daemon=True).start()
 def post(path, obj):
     c = http.client.HTTPConnection('127.0.0.1', port_, timeout=30)
     c.request('POST', path, body=json.dumps(obj).encode(), headers={'Content-Type': 'application/json', 'X-Bot-Token': E.TOKEN}); r = c.getresponse(); b_ = r.read(); c.close()
@@ -192,8 +192,9 @@ check('5aa. the pages read it: /live (gov_harvest.pending: tries, last_error, un
 lv_ = open(os.path.join(APP, 'live.html'), encoding='utf-8').read(); ct_ = open(os.path.join(APP, 'control.html'), encoding='utf-8').read()
 check('5ab. ...and show it: the /live harvest panel and the /control row and governance table say it is retrying, why, and until when',
       'P.tries?' in lv_ and 'P.last_error' in lv_ and 'P.until_s' in lv_ and 's.retry?' in ct_ and 's.retry.until_s' in ct_ and 'p.tries?' in ct_ and 'p.last_error' in ct_)
-E.gov_tick(); P2 = (E._gov_load()['pending'] or {}).get('harvest_real:main') or {}
-check('5ac. the next minute it is tried again (2), the same window', P2.get('tries') == 2 and P2.get('retry_until') == P1.get('retry_until') and rb.hv_reserve() > 30, P2)
+E.gov_tick(); P2 = (E._gov_load()['pending'] or {}).get('harvest_real:main') or {}; ra_ = req(rb)
+check('5ac. the next minute it is tried again (2), the same window; a second click says it is retrying (not "takes effect at" a past time)',
+      P2.get('tries') == 2 and P2.get('retry_until') == P1.get('retry_until') and rb.hv_reserve() > 30 and ra_.get('already') and 'מנסה להפעיל אותו כל דקה' in (ra_.get('note') or ''), (P2, ra_))
 settle(rb, q1); E.gov_tick(); d1 = last(); h1 = rb.st['harvest']
 check('5ad. once the chase settled it applies: the harvest is in real money with its budget, nothing waits, nothing is set aside twice',
       d1.get('result') == 'הופעל' and h1.get('mode') == 'real' and abs(float((h1.get('real') or {}).get('budget_in') or 0) - 30.) < 1e-6 and not E.gov_of('harvest_real:main')['pending'] and rb.hv_reserve() == 0., (d1, h1.get('mode'), rb.hv_reserve()))
@@ -205,7 +206,7 @@ check('5ae. with live.safety.hv_reserve_chase on (default) the same chase leaves
 rb = mk_bot('main'); E.ACCTS['main'] = rb; rb.cfg.setdefault('safety', {})['hv_reserve_chase'] = False; req(rb); chase_in(rb); due('harvest_real:main'); E.gov_tick()
 G_ = E._gov_load(); G_['pending']['harvest_real:main']['retry_since'] = time.time() - 31 * 60; E._gov_save(G_); n0 = len(SENT); E.gov_tick(); d3 = last()
 check('5af. after governance.retry_min (30) minutes it fails with the last reason and the tries; the dollars set aside go back to the core',
-      d3.get('result') == 'נכשל' and 'גדולה מהדולרים הפנויים' in (d3.get('error') or '') and '30 דקות' in (d3.get('error') or '') and d3.get('code') == 'no_room' and rb.hv_reserve() == 0.
+      d3.get('result') == 'נכשל' and 'גדולה מהדולרים הפנויים' in (d3.get('error') or '') and re.search(r'נוסה שוב כל דקה במשך 3\d דקות, 2 ניסיונות', d3.get('error') or '') and d3.get('code') == 'no_room' and rb.hv_reserve() == 0.
       and not E.gov_of('harvest_real:main')['pending'] and any('לא הופעל' in str(s_) for s_ in SENT[n0:]), (d3, rb.hv_reserve()))
 # (d) a hard halt is refused at once, as before (not tried again)
 rb = mk_bot('main'); E.ACCTS['main'] = rb; rb.cfg.setdefault('safety', {})['hv_reserve_chase'] = False; req(rb); chase_in(rb); rb.st['halts'] = [dict(kind='manual', reason='בדיקה')]; due('harvest_real:main'); E.gov_tick(); d4 = last()

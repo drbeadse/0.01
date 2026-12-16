@@ -3956,6 +3956,9 @@ def gov_request(kind,he,args,check=None,err=None,pre=None):
             n_=G_['pending'][kind]=dict(kind=kind,he=he,args=args,asked=round(now),at=round(now+h_*3600),asked_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now)),at_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+h_*3600)))
             _gov_save(G_)
     if p_:
+        if p_.get('tries'):          # V0.10: it came due and is tried again every minute (gov_tick): said as it is, not "takes effect at" a past time
+            return dict(ok=True,pending=True,already=True,kind=kind,at=p_.get('at_s'),asked=p_.get('asked_s'),
+                        note=f'{he}: כבר ממתין מ-{p_.get("asked_s")}. הזמן שלו הגיע ב-{p_.get("at_s")} UTC, והבוט מנסה להפעיל אותו כל דקה עד {p_.get("until_s")} UTC ({p_.get("last_error") or ""}). אפשר לבטל בדף בקרה.')
         return dict(ok=True,pending=True,already=True,kind=kind,at=p_.get('at_s'),asked=p_.get('asked_s'),
                     note=f'{he}: כבר ממתין מ-{p_.get("asked_s")} ונכנס לתוקף ב-{p_.get("at_s")} UTC. לחיצה נוספת לא מתחילה את 24 השעות מחדש. אפשר לבטל עד אז בדף בקרה.')
     override_note('*','gov_request',dict(kind=kind,at=n_['at_s']),dict(ok=True)); _hv_reserve_sync()
@@ -4039,7 +4042,7 @@ def gov_tick():
                               last_error=str(err_)[:400],last_code=r_.get('code'),last_try_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(t_)))
                 else:
                     G_['pending'].pop(k_)
-                    if not ok_ and c_.get('tries'): err_=f"{err_} (נוסה שוב כל דקה במשך {rm_:g} דקות, {int(c_['tries'])+1} ניסיונות)"
+                    if not ok_ and c_.get('tries'): err_=f"{err_} (נוסה שוב כל דקה במשך {max(round((t_-first_)/60),1)} דקות, {int(c_['tries'])+1} ניסיונות)"
                     G_['done']=(G_.get('done') or [])[-49:]+[dict(c_,result='הופעל' if ok_ else 'נכשל',error=None if ok_ else err_,code=r_.get('code'),t=time.strftime('%Y-%m-%d %H:%M',time.gmtime(t_)))]
                 _gov_save(G_)
         if gone_:
