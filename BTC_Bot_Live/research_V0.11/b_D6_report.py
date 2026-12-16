@@ -258,22 +258,39 @@ def report(out):
     write_md(log, summary, keys, REG)
     print('RESULTS_D6.md written', flush=True)
 
+def _h12(d, f): return (d or {}).get(f, '?')[:12]
+
+def _ratio_txt(r):
+    if r is None: return 'n/a'
+    if r['ratio'] is not None: return fmt(r['ratio'], 2)
+    if r.get('ratio_lower') is not None: return f"> {r['ratio_lower']:.1f} (no realized alarm)"
+    if r.get('ratio_upper') is not None: return f"< {r['ratio_upper']:.2f} (no design alarm)"
+    return 'not estimable'
+
 def write_md(log, S, keys, REG):
     L = []; A = L.append
     s61, s62, s63, s64, s65, s66 = S['D61'], S['D62'], S['D63'], S['D64'], S['D65'], S['D66']
+    r61, r13 = log.get('rerun61'), log.get('rerun13'); rend = (log.get('renders') or [{}])[-1]
     A('# RESULTS_D6: batch D6, forward-test machinery B (research_V0.11)\n')
     A(f"PREREG.md SHA-256 {log['prereg_sha256']} (unchanged; out/prereg.sha256). Run started {log['t_start']}, ended {log['t_end']} (UTC on this machine), "
       f"{log['elapsed_s'] / 60:.0f} minutes with 2 worker processes. Code: b_D6.py, b_D6_report.py; lib.py, lib_stats.py, lib_engine.py, lib_power.py of batch L (unchanged). "
       f"No B batch has run; no outcome of any later batch is used. Every input ends on 2025-12-08 (S3 is not read), so no vault_open trial." +
-      (f" D6.1 was rerun in full after a bug fix (D-D6-11) at {log['rerun61']['t']} as 3 counted variant trials; its numbers below are the rerun's." if log.get('rerun61') else '') + "\n")
+      (f" D6.1 was rerun in full after a bug fix (D-D6-11) at {r61['t']} as 3 counted variant trials." if r61 else '') +
+      (f" After the adversarial verification, every D6.1 and D6.6 arm was rerun after the exposure-alignment fix (D-D6-13) at {r13['t']} as 11 counted variant trials; "
+       f"**the D6.1 and D6.6 numbers below are the D-D6-13 rerun's**; D6.2-D6.5 are the main run's (they do not use the exposure)." if r13 else '') +
+      (f" This file was rendered at {rend.get('t')} by b_D6.py {_h12(rend.get('code_sha256'), 'b_D6.py')} and b_D6_report.py {_h12(rend.get('code_sha256'), 'b_D6_report.py')} (SHA-256, first 12 hex; D-D6-12)." if rend else '') + "\n")
     d1, d2, d4, d5, d6 = s61['decision'], s62['decision'], s64['decision'], s65['decision'], s66['decision']
     A('## Verdict\n')
     A('| entry | decision rule met | consequence |'); A('|---|---|---|')
     A(f"| D6.1 methodology-H4 (a) vol-scaled excess | {fmt(d1['a']['passed'])} | " + ('reported next to the raw test in the vault' if d1['a']['passed'] else 'not reported as a faster test (rule not met)') + ' |')
     A(f"| D6.1 methodology-H4 (b) beta-adjusted skill test | {fmt(d1['b']['passed'])} | " + ('reported next to the raw money test in the vault' if d1['b']['passed'] else 'not reported as a faster test (rule not met)') + ' |')
-    A(f"| D6.1 (c) volatility_regimes-H9: sigma-standardized differences on placebo pairs | {fmt(d1['c']['passed'])} | placebo false pass {fmt(d1['c']['placebo_fp'])} (bar <= {M.BAND5:.4f}) |")
+    dc = d1['c']
+    A(f"| D6.1 (c) volatility_regimes-H9: sigma-standardized differences (placebo false-pass part and (a)'s days part) | {fmt(dc['passed'])} | " +
+      ('the sigma-standardized test is reported next to the raw test in the vault' if dc['passed'] else
+       f"rule not met (D-D6-16): false-pass part, the placebo false pass of (a)'s statistic, {fmt(dc['placebo_fp'], 4)} (<= 0.05: {fmt(dc['fp_ok'])}); days part = (a)'s: {'met' if dc['days_ok_from_a'] else 'not met'}. "
+       "**The sigma-standardized test is not reported next to the raw test in the vault, and no later batch may cite (c) as a reason to do so.**") + ' |')
     A(f"| D6.2 methodology-H5 (StepM vs Holm) | {fmt(d2['stepm_stays_primary'])} | **{'StepM stays primary' if d2['stepm_stays_primary'] else 'Holm becomes primary in every family of this PREREG (automatic, pre-specified)'}** |")
-    A(f"| D6.3 methodology-H9 (contamination discount) | descriptive | null 95th percentile of the best annualized SR {s63['primary']['best_sr_q95']:.2f} and best t {s63['primary']['best_t_q95']:.2f} (K = {M.K_PRIMARY}); out/D6/contamination_discount.json, printed beside every S3 number |")
+    A(f"| D6.3 methodology-H9 (contamination discount) | descriptive | null 95th percentile of the best annualized SR {s63['primary']['best_sr_q95']:.2f} and best t {s63['primary']['best_t_q95']:.2f} (K = {M.K_PRIMARY}; K = {M.K_DEDUP}: {s63['primary']['dedup']['best_t_q95']:.2f}; K = 300: {s63['primary']['k300']['best_t_q95']:.2f}); out/D6/contamination_discount.json, printed beside every S3 number with its sensitivity rows |")
     A(f"| D6.4 methodology-H10 (program error rates) | {fmt(d4['verdicts_stand'])} | written gate: FDR {fmt(d4['written_FDR'])}, FWER {fmt(d4['written_FWER'])}; " +
       ('verdicts stand as written' if d4['verdicts_stand'] else f"**the tighter gate of D6.4 applies to every family** (its FDR {fmt(d4['tight_FDR'])}" + ('; **every pass is descriptive-only**' if d4['descriptive_only'] else '') + ')') + ' |')
     A(f"| D6.5 continuous_learning-H10V (harm CUSUM) | {fmt(d5['both_in_band'])} | " + (f"the {'PYS replica' if d5['proposed'] == 'pys' else 'note design'} is proposed as the loop's automatic-rollback detector (shadow first, owner approval, 2.12)" if d5['proposed'] in ('pys', 'note') else 'no detector is proposed: ' + ('PYS replica ' if not d5['pys_in_band'] else '') + ('and ' if (not d5['pys_in_band'] and not d5['note_in_band']) else '') + ('note design ' if not d5['note_in_band'] else '') + 'outside ARL0 x [0.7, 1.5]') + ' |')
@@ -283,14 +300,20 @@ def write_md(log, S, keys, REG):
     A(f"Inputs: published pairs over {log['inputs']['n_days']} days 2014-01-01..2025-12-08 (85 USD, cex0): " +
       '; '.join(f"{k} SD {v['sd']:.5f}, active share {v['pact']:.3f}, PW block x {v['block_x']:.1f}, d {v['block_d']:.1f}" for k, v in log['inputs']['pairs'].items()) +
       f". HAR sigma-hat switch date {log['inputs']['switch_date']}. Validation before the run (synthetic data, guarded lib calls): {json.dumps({k: v for k, v in log['validation'].items() if not isinstance(v, list)})}; "
-      f"ADWIN lib vs numba alarm counts {log['validation']['adwin_lib_vs_numba']}; Page-Hinkley {log['validation']['ph_lib_vs_numba']}; DDM river transcription vs numba {log['validation']['ddm_river_vs_numba']} (lib_stats.DDM on the same streams: {log['validation']['ddm_lib_counts']}); PYS R transcription vs numba (alarms, first) {log['validation']['pys_ref_vs_numba']}.\n")
+      f"ADWIN lib vs numba alarm counts {log['validation']['adwin_lib_vs_numba']}; Page-Hinkley {log['validation']['ph_lib_vs_numba']}; DDM river transcription vs numba {log['validation']['ddm_river_vs_numba']} (lib_stats.DDM on the same streams: {log['validation']['ddm_lib_counts']}); PYS R transcription vs numba (alarms, first) {log['validation']['pys_ref_vs_numba']}." +
+      (f" Exposure alignment (D-D6-13): corr(exposure x BTC return, engine V7ns return) {r13['d61_meta']['alignment']['e_force']:.4f} with exposure[t] (used now, as D5) and {r13['d61_meta']['alignment']['e_prev']:.4f} with exposure[t-1] (the main run and the D-D6-11 rerun)." if r13 else '') + "\n")
 
     # ---------------- D6.1
     A('## D6.1 methodology-H4 (+ volatility_regimes-H9): variance reduction\n')
     A(f"Promotion test: D5's choice (tLD, fixed-b Bartlett b = 0.1, 26 looks, alpha 0.05; boundaries {', '.join(f'{v:.2f}' for v in log['d61_bounds'][:3])} ... {', '.join(f'{v:.2f}' for v in log['d61_bounds'][-3:])}), no futility, no floor. 10,000 paths per world. "
       f"'equal fp' = the arm's boundaries scaled by c so its null false pass equals the raw test's in that world. Days: median over all paths (never = no pass within 728 days).\n")
+    pm = (r13 or {}).get('d61_meta', {}).get('placebo')
     for w, W in s61['worlds'].items():
-        A(f"**World {w}**" + (f" (full-sample intercept of x on R {log['d61_meta'][w]['alpha_full']:.2e}, slope {log['d61_meta'][w]['beta_full']:.3f})" if w in log.get('d61_meta', {}) else ' (placebo pairs: V7ns vs itself with random 1-day delays, 20 draws)'))
+        if w in log.get('d61_meta', {}):
+            A(f"**World {w}** (full-sample intercept of x on R {log['d61_meta'][w]['alpha_full']:.2e}, slope {log['d61_meta'][w]['beta_full']:.3f})")
+        else:
+            A(f"**World {w}** (placebo pairs: V7ns rebuilt as the exposure in force on day t (exposure[t], D-D6-13) x BTC return, against the same with each exposure change delayed one day with probability 1/2; 20 draws" +
+              (f"; exposure changes on {pm['exposure_change_share']:.3f} of days, placebo SD {pm['sd']:.5f}, zero share {pm['zero_share']:.3f}" if pm else '') + ')')
         A('')
         A('| arm | false pass as designed (SE) | c at equal fp | ' + ' | '.join(f'{c}: median days designed / equal fp (power 730)' for c in sorted(W['raw']['cells'])) + ' |')
         A('|---|---|---|' + '---|' * len(W['raw']['cells']))
@@ -298,22 +321,39 @@ def write_md(log, S, keys, REG):
             A(f"| {arm} | {fmt(R['fp_designed'], 4)} ({fmt(R['fp_se'], 4)}) | {fmt(R['c_equal_fp'])} | " +
               ' | '.join(f"{fmt(R['cells'][c]['median_days_designed'], 0)} / {fmt(R['cells'][c]['median_days_equal_fp'], 0)} ({fmt(R['cells'][c]['power730_equal_fp'], 2)})" for c in sorted(R['cells'])) + ' |')
         A('')
+    if r13 and r13.get('pair_worlds_identical_to_rerun61'):
+        A("Pair worlds v7z, v7q and V7 do not use the exposure; with the same seeds they reproduce the D-D6-11 rerun exactly: " +
+          ', '.join(f"{w} {fmt(v)}" for w, v in r13['pair_worlds_identical_to_rerun61'].items()) + '.\n')
     for arm in ('a', 'b'):
         D = d1[arm]
-        A(f"Decision {arm}: false pass <= {M.BAND5:.4f} everywhere: {fmt(D['fp_ok'])}; primary cells (median days at equal fp vs raw): " +
+        A(f"Decision {arm}: (i) false pass <= 0.05 in every world (point estimate, D-D6-14): {fmt(D['fp_ok'])} (" + ', '.join(f"{w} {v:.4f}" for w, v in D['fp'].items()) +
+          f"; with the pre-run band {M.BAND5:.4f}: {fmt(D['fp_ok_band'])}); (ii) at least 10% fewer median days at equal fp than raw in every one of the 6 primary cells (D-D6-15): " +
           '; '.join(f"{c['world']} {c['edge']} IR {c['ir']}: {fmt(c['arm_median_equal_fp'], 0)} vs {fmt(c['raw_median'], 0)} (ratio {fmt(c['ratio'], 2)}, {'ok' if c['ok'] else 'no'})" for c in D['cells']) +
-          f" -> **{'met' if D['passed'] else 'not met'}**.\n")
-    A(f"(c) placebo false pass: (a) {fmt(d1['c']['placebo_fp'], 4)}, raw {fmt(d1['c']['placebo_fp_raw'], 4)}, (b) {fmt(d1['c']['placebo_fp_b'], 4)} -> **{'met' if d1['c']['passed'] else 'not met'}**.\n")
-    if 'D61_first_run' in S:
-        f1 = S['D61_first_run']
-        A('**First run (superseded by the counted rerun above; D-D6-11).** The first registered run had no guard for degenerate windows: arm (b)\'s null '
-          'subtracts the full-sample intercept on every day, so a window made only of structural-zero days becomes a small constant, the OLS '
-          'residuals are floating-point dust and the intercept t ran to about 1e15. Its numbers, for the record (false pass as designed / c at equal fp):\n')
-        A('| world | raw | a | b |'); A('|---|---|---|---|')
-        for w, W in f1['worlds'].items():
-            A(f"| {w} | " + ' | '.join(f"{fmt(W[a]['fp_designed'], 4)} / {fmt(W[a]['c_equal_fp'], 3) if (isinstance(W[a]['c_equal_fp'], float) and W[a]['c_equal_fp'] < 1e6) else ('%.3g' % W[a]['c_equal_fp'])}" for a in ('raw', 'a', 'b')) + ' |')
-        A(f"\nFirst-run decisions: (a) {'met' if f1['decision']['a']['passed'] else 'not met'}, (b) {'met' if f1['decision']['b']['passed'] else 'not met'}, (c) {'met' if f1['decision']['c']['passed'] else 'not met'} "
-          f"(placebo false pass of (a) {fmt(f1['decision']['c']['placebo_fp'], 4)}). Arms raw and (a) never meet the degenerate case (their zero days stay exactly 0, so such a window has variance 0 and t = 0 in both runs).\n")
+          f" -> **{'met' if D['passed'] else 'not met'}**" + ('' if D['passed'] == D['passed_band'] else f" (with the band: {'met' if D['passed_band'] else 'not met'})") + '.\n')
+        pi = D['pooled_info']
+        A(f"For information only (D-D6-15; not the rule): all paths of the 6 primary cells pooled, {arm} {fmt(pi['arm_median_equal_fp'], 0)} vs raw {fmt(pi['raw_median'], 0)} median days (ratio {fmt(pi['ratio'], 2)}, 10% fewer: {fmt(pi['ok'])}); "
+          f"median of the 6 cell ratios {fmt(pi['median_cell_ratio'], 2)} (<= 0.9: {fmt(pi['median_cell_ratio_ok'])}); the pooled reading with (i) would be {'met' if D['passed_pooled_info'] else 'not met'}.\n")
+    A(f"Decision (c) volatility_regimes-H9 (the sigma-standardized statistic of (a) on placebo pairs; D6.1's rule has two parts, false pass <= 5% and >= 10% fewer days): "
+      f"false-pass part: placebo false pass of (a) {fmt(dc['placebo_fp'], 4)} (<= 0.05: {fmt(dc['fp_ok'])}; band: {fmt(dc['fp_ok_band'])}) [raw {fmt(dc['placebo_fp_raw'], 4)}, (b) {fmt(dc['placebo_fp_b'], 4)}, for reference]; "
+      f"days part = (a)'s (the same statistic): {'met' if dc['days_ok_from_a'] else 'not met'} -> **{'met' if dc['passed'] else 'not met'}** (D-D6-16). "
+      "volatility_regimes-H9's own CI-width metric (>= 20% narrower) is replaced in the PREREG by D6.1's days metric and is not measured here.\n")
+    # superseded runs
+    runs = [(nm, S[k]) for nm, k in (('main run', 'D61_first_run'), ('D-D6-11 rerun', 'D61_rerun61')) if k in S] + [('D-D6-13 rerun (current)', s61)]
+    if len(runs) > 1:
+        A("**Superseded runs (for the record).** The main run had no guard for degenerate windows: arm (b)'s null subtracts the full-sample intercept on every day, so a window made only of structural-zero days became a small constant, "
+          "the OLS residuals were floating-point dust and the intercept t ran to about 1e15 (D-D6-11). The main run and the D-D6-11 rerun also built the placebo pairs with exposure[t-1] (D-D6-13). False pass as designed / c at equal fp:\n")
+        A('| world | run | raw | a | b |'); A('|---|---|---|---|---|')
+        for w in s61['worlds']:
+            for nm, Sx in runs:
+                if w not in Sx['worlds']: continue
+                W = Sx['worlds'][w]
+                A(f"| {w} | {nm} | " + ' | '.join(f"{fmt(W[a]['fp_designed'], 4)} / " + (f"{W[a]['c_equal_fp']:.3f}" if W[a]['c_equal_fp'] < 1e6 else f"{W[a]['c_equal_fp']:.3g}") for a in ('raw', 'a', 'b')) + ' |')
+        A('')
+        for nm, Sx in runs[:-1]:
+            dd = Sx['decision']; cc = dd.get('c_corrected', {})
+            A(f"- {nm}: (a) {'met' if dd['a']['passed'] else 'not met'}, (b) {'met' if dd['b']['passed'] else 'not met'}, (c) recorded {'met' if dd['c']['passed'] else 'not met'}"
+              + (f", corrected **{'met' if cc.get('passed') else 'not met'}** (D-D6-16: placebo false pass of (a) {fmt(cc.get('placebo_fp'), 4)}, days part = (a)'s: {'met' if cc.get('days_ok_from_a') else 'not met'})" if cc else '') + '.')
+        A("\nArms raw and (a) never meet the degenerate case of D-D6-11 (their zero days stay exactly 0, so such a window has variance 0 and t = 0 in every run).\n")
 
     # ---------------- D6.2
     A('## D6.2 methodology-H5: StepM vs Holm on the 143 loop rules\n')
@@ -326,7 +366,7 @@ def write_md(log, S, keys, REG):
     for ir, C in s62['configs'].items():
         for p, v in C.items():
             A(f"| {'null' if ir == '0.0' else 'IR ' + ir} | {p} | {fmt(v['fwer'])} | {fmt(v['fdr'])} | {fmt(v['power']) if v['power'] is not None else '-'} | {fmt(v['mean_false'], 2)} | {fmt(v['mean_true'], 2)} |")
-    A(f"\nDecision: StepM FWER (max over configurations) {fmt(d2['fwer_max']['stepm'])} (<= 0.05: {fmt(d2['fwer_max']['stepm'] <= .05)}); pooled power StepM {fmt(d2['power_pooled']['stepm'])} vs Holm {fmt(d2['power_pooled']['holm'])} "
+    A(f"\nDecision: StepM FWER (max over configurations) {fmt(d2['fwer_max']['stepm'])} (<= 0.05, the point estimate as fixed before the run and the one convention of D-D6-14: {fmt(d2['fwer_max']['stepm'] <= .05)}); pooled power StepM {fmt(d2['power_pooled']['stepm'])} vs Holm {fmt(d2['power_pooled']['holm'])} "
       f"(ratio {fmt(d2['ratio_stepm_holm'], 2)}, bar 1.2) -> **{'StepM stays primary' if d2['stepm_stays_primary'] else 'Holm becomes primary in every family (automatic)'}**. The pre-registered expectation was a small gain (Schultzberg 2026).\n")
 
     # ---------------- D6.3
@@ -339,7 +379,7 @@ def write_md(log, S, keys, REG):
     pr = s63['primary']
     A(f"\n**Discount (primary, the largest over the 9 worlds, K = {M.K_PRIMARY}): best annualized SR {pr['best_sr_q95']:.2f}, best t {pr['best_t_q95']:.2f} (Newey-West t {pr['best_tnw_q95']:.2f}).** "
       f"De-duplicated K = {M.K_DEDUP}: SR {pr['dedup']['best_sr_q95']:.2f}, t {pr['dedup']['best_t_q95']:.2f}; K = 300: SR {pr['k300']['best_sr_q95']:.2f}, t {pr['k300']['best_t_q95']:.2f}. "
-      'An S3 statistic below the discount is "consistent with selection noise".\n')
+      'An S3 statistic below the discount is "consistent with selection noise". The K = 78 and K = 300 rows are sensitivities of the test count (D-D6-5) and are printed beside the discount wherever it is used.\n')
     A('Published old-vault results against the discount (t statistics as published; they are of different kinds and are compared only as written):\n')
     A('| result | t | above the discount t? |'); A('|---|---|---|')
     for nm, v, _ in PUBLISHED_OLD_VAULT: A(f"| {nm} | {v:.2f} | {fmt(v > pr['best_t_q95'])} |")
@@ -354,7 +394,7 @@ def write_md(log, S, keys, REG):
         v = s64[k]; g, p = k.split('|')
         A(f"| {g} | {p} | {fmt(v['fwer_null'])} | {fmt(v['fwer_planted'])} | {fmt(v['fdr_planted'])} | {fmt(v['FWER'])} | {fmt(v['FDR'])} | {fmt(v['power_ir05'])} | {fmt(v['power_ir10'])} | {v['null_worlds_with_pass']} of {v['n_null']} |")
     A(f"\nPer-family pass rate of null arms in null worlds (gate as written, {d4['primary']}): " + ', '.join(f"{f} {v:.4f}" for f, v in sorted(s64[f"written|{d4['primary']}"]['fam_null_pass_rate'].items())) + '.\n')
-    A(f"Decision: FDR <= 10% and FWER <= 5% for the gate as written: **{'met: verdicts stand as written' if d4['verdicts_stand'] else 'not met: the tighter gate (t >= 3.8 for every member, family FWER 1%, SPA p < 0.05) applies to every family'}**" +
+    A(f"Decision: FDR <= 10% and FWER <= 5% for the gate as written (point estimates, D-D6-14): **{'met: verdicts stand as written' if d4['verdicts_stand'] else 'not met: the tighter gate (t >= 3.8 for every member, family FWER 1%, SPA p < 0.05) applies to every family'}**" +
       ('' if d4['verdicts_stand'] else f"; tighter-gate FDR {fmt(d4['tight_FDR'])} -> " + ('**every pass of this PREREG is labelled descriptive-only**' if d4['descriptive_only'] else 'passes keep their labels under the tighter gate')) + '.\n')
 
     # ---------------- D6.5
@@ -371,6 +411,7 @@ def write_md(log, S, keys, REG):
 
     # ---------------- D6.6
     A('## D6.6 continuous_learning-H11V (+ -H2): detector calibration needs standardization\n')
+    if r13: A("Streams built with the exposure in force on day t = exposure[t] (D-D6-13), on the day and on each of its hours. Numbers of the D-D6-13 rerun; the main run's (exposure[t-1]) follow the tables.\n")
     for fq, Sx in s66['streams'].items():
         m = Sx['meta'] or {}
         A(f"**{fq}** ({Sx['n_obs']:,} bootstrap observations; stream: {m.get('n', 0):,} observations, SD raw {m.get('sd_x', float('nan')):.5f}, SD standardized {m.get('sd_z', float('nan')):.3f}, zero share {m.get('zero_share', float('nan')):.3f}, block {m.get('block', float('nan')):.1f}; "
@@ -382,49 +423,132 @@ def write_md(log, S, keys, REG):
         dd = d6['per_stream'][fq]
         A(f"\n{fq}: standardized in band for ADWIN, PH, DDM: {fmt(dd['std_all_in_band'])}; raw outside the band for {dd['raw_outside_count']} of 3 -> {'met' if dd['met'] else 'not met'}.\n")
     A(f"Decision (daily and hourly): **{'met' if d6['met'] else 'not met'}**.\n")
+    if 'D66_first_run' in S:
+        f6 = S['D66_first_run']
+        A("**Superseded run (main run, exposure[t-1]; D-D6-13).** Realized / design ARL0 ratio, main run vs D-D6-13 rerun (own-scale ratio in brackets):\n")
+        A('| detector | input | daily: main run | daily: D-D6-13 | hourly: main run | hourly: D-D6-13 |'); A('|---|---|---|---|---|---|')
+        for k in s66['streams']['daily']['rows']:
+            d_, a_ = k.split('|'); cells = []
+            for fq in ('daily', 'hourly'):
+                for Sx in (f6, s66):
+                    r = Sx['streams'].get(fq, {}).get('rows', {}).get(k)
+                    cells.append(_ratio_txt(r) + (f" [{fmt(r['ratio_own_scale'], 2)}]" if r and r.get('ratio_own_scale') is not None else ''))
+            A(f"| {d_ if d_ != 'PH0' else 'PH without forgetting'} | {a_} | " + ' | '.join(cells) + ' |')
+        A('\nStreams, main run vs D-D6-13: ' + '; '.join(f"{fq} SD standardized {(f6['streams'][fq]['meta'] or {}).get('sd_z', float('nan')):.3f} vs {(s66['streams'][fq]['meta'] or {}).get('sd_z', float('nan')):.3f}, "
+                                                        f"DDM error rate raw {(f6['streams'][fq]['meta'] or {}).get('err_rate_raw', float('nan')):.3f} vs {(s66['streams'][fq]['meta'] or {}).get('err_rate_raw', float('nan')):.3f}, standardized {(f6['streams'][fq]['meta'] or {}).get('err_rate_std', float('nan')):.3f} vs {(s66['streams'][fq]['meta'] or {}).get('err_rate_std', float('nan')):.3f}" for fq in s66['streams'] if fq in f6['streams']) +
+          f". Main-run decision: {'met' if f6['decision']['met'] else 'not met'}; D-D6-13: {'met' if d6['met'] else 'not met'}.\n")
 
     # ---------------- notes on reading (facts from the tables above; no decision is changed by them)
     A('## Notes on reading the results\n')
     from scipy import stats as _sst
     nf = int(round(s62['configs']['0.0']['stepm']['fwer'] * s62['seeds']))
-    A(f"- D6.2: StepM's FWER estimate in the unplanted worlds is {s62['configs']['0.0']['stepm']['fwer']:.3f} ({nf} of {s62['seeds']} seeds); a procedure whose true FWER is exactly 5% shows {nf} or more in {1 - _sst.binom.cdf(nf - 1, s62['seeds'], .05):.2f} of such experiments, so the evidence that lib's StepM is oversized is weak. The rule is on the point estimate, so the pre-specified switch to Holm applies. StepM found {d2['ratio_stepm_holm']:.2f}x Holm's planted edges.")
+    band200 = .05 + 1.96 * np.sqrt(.05 * .95 / s62['seeds'])
+    A(f"- D6.2: StepM's FWER estimate in the unplanted worlds is {s62['configs']['0.0']['stepm']['fwer']:.3f} ({nf} of {s62['seeds']} seeds); a procedure whose true FWER is exactly 5% shows {nf} or more in {1 - _sst.binom.cdf(nf - 1, s62['seeds'], .05):.2f} of such experiments, so this run alone is weak evidence that lib's StepM is oversized "
+      f"(the verifier's independent run gave {17 / 200:.3f}, 17 of 200). The rule is on the point estimate (D-D6-14), so the pre-specified switch to Holm applies; a Monte Carlo band at {s62['seeds']} seeds ({band200:.3f}) would have kept StepM, and that reading is not used. StepM found {d2['ratio_stepm_holm']:.2f}x Holm's planted edges.")
     A(f"- D6.4: with the primary family test ({d4['primary']}) no null world produced a pass, and the program's power is small: {s64[f'written|' + d4['primary']]['power_ir05']:.3f} at IR 0.5 and {s64[f'written|' + d4['primary']]['power_ir10']:.3f} at IR 1.0 (share of planted arms passing), in line with batch L's power table (most arms descriptive-shadow). The gate stack is conservative, not leaky, in these worlds.")
     A("- D6.5: the published family-minus-V7ns series are exactly 0 on 57-70% of days. An EWMA sigma decays during a zero run and the next non-zero day becomes a very large standardized value, so the note's design with its Gaussian threshold alarms every 7-10 months (ARL0 228-296 days against 1,825; on i.i.d. data it is 0.87 x design). The PYS replica meets its ARL0 only because its threshold is recalibrated on the same series (h 1,700-5,100 against 33 on i.i.d. data); that makes its median delay at IR -3 one to two years, and calibrated on S1 and run on S2 its ARL0 is 0.63 to 17 x design. Neither arm is a usable automatic-rollback detector on these streams as specified.")
-    A("- D6.6: the river defaults never alarm on return-scale raw inputs (ADWIN, PH). After sigma-hat standardization the ratios to the unit-scale design are still outside the band for every detector; against an i.i.d. Gaussian at the standardized stream's own SD (0.79 daily, 0.76 hourly, lowered by the 42% of days on which V7ns is fully invested and the excess is 0) PH is inside the band (0.84, 0.93), ADWIN and DDM are not (residual clustering and, hourly, intraday seasonality that a daily sigma-hat / sqrt 24 does not remove).")
+    parts = []
+    for fq, Sx in s66['streams'].items():
+        rw = Sx['rows']; m = Sx['meta'] or {}
+        raw_never = [d for d in ('ADWIN', 'PH', 'PH0') if rw[f'{d}|raw']['alarms'] == 0]
+        parts.append(f"{fq}: raw inputs never alarm for {', '.join(x if x != 'PH0' else 'PH without forgetting' for x in raw_never) or 'no detector'}; standardized ratios to the unit-scale design " +
+                     ', '.join(f"{d if d != 'PH0' else 'PH without forgetting'} {_ratio_txt(rw[f'{d}|std'])}" for d in ('ADWIN', 'PH', 'PH0', 'DDM')) +
+                     f"; against an i.i.d. Gaussian at the standardized stream's own SD ({m.get('sd_z', float('nan')):.2f}; the excess is exactly 0 on {m.get('zero_share', float('nan')):.0%} of the {'days' if fq == 'daily' else 'hours'}, when V7ns is fully invested) " +
+                     ', '.join(f"{d if d != 'PH0' else 'PH without forgetting'} {fmt(rw[f'{d}|std']['ratio_own_scale'], 2)}" for d in ('ADWIN', 'PH', 'PH0')) +
+                     " (inside the band: " + (', '.join(d if d != 'PH0' else 'PH without forgetting' for d in ('ADWIN', 'PH', 'PH0') if rw[f'{d}|std']['ratio_own_scale'] is not None and .7 <= rw[f'{d}|std']['ratio_own_scale'] <= 1.5) or 'none') + ')')
+    A("- D6.6 (D-D6-13 numbers): " + '. '.join(parts) + '. The own-scale ratios are secondary and decide nothing.')
     A("- Trial statuses: for D6.6 a raw arm's 'passed' means its ratio is outside the band as the rule requires, a standardized arm's 'passed' means inside the band; D6.4's 'tighter gate' status records whether its FDR is <= 10%, and that gate is not applied because the gate as written met the rule.\n")
     # ---------------- deviations
     A('## Deviations and interpretations (2.14)\n')
-    for t in DEVIATIONS: A(f'- {t}')
+    for t in deviations(log, S): A(f'- {t}')
+    A('')
+    # ---------------- verification log
+    A('## Verification log (adversarial verification of D6, fix round)\n')
+    for t in verification_log(log, S): A(f'- {t}')
     A('')
     # ---------------- trial records
     A('## Trial records (2.9)\n')
     A('out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::count_vault). Batch D6 registered 17 counted trials in family deterministic (one per listed arm) and updated each to ran and passed / failed; '
-      'the 17 keys of the aborted first start are archived (D-D6-10); the D6.1 rerun (D-D6-11) adds 3 counted variant trials (rows "D6.1 rerun"):\n')
-    A('| entry | arm | key (first 16) | final status |'); A('|---|---|---|---|')
+      'the 17 keys of the aborted first start are archived (D-D6-10); the D6.1 rerun (D-D6-11) added 3 counted variant trials; the D-D6-13 rerun added 11 (3 D6.1, 8 D6.6). '
+      "Correcting status lines of the fix round: the (c) keys of the main run and of the D-D6-11 rerun got a 'failed' line (D-D6-16); the 8 D6.6 keys of the main run got an 'archived' line with n (superseded by the D-D6-13 rerun; D-D6-17). "
+      'sr is empty on every D6 row (a deterministic arm has no t or Sharpe; D-D6-17). Every key stays counted.\n')
+    A('| entry | arm | key (first 16) | final status | n |'); A('|---|---|---|---|---|')
     rows = REG.T.rows()
     for (e, a), k in keys.items():
         st = [r for r in rows if r.get('key') == k]
-        A(f"| {e} | {a} | {k[:16]} | {st[-1]['status'] if st else '?'} |")
+        nn_ = next((r['n'] for r in reversed(st) if r.get('n') is not None), None)
+        A(f"| {e} | {a} | {k[:16]} | {st[-1]['status'] if st else '?'} | {nn_ if nn_ is not None else '-'} |")
     A('\nNo vault_open trial (no S3 outcome was read).\n')
     A('## Files\n')
     A('- research_V0.11/b_D6.py, b_D6_report.py')
-    A('- out/D6/D6.json (all numbers and the run log), out/D6/RESULTS_D6.md, out/D6/contamination_discount.json (D6.3, for 2.11 e), out/D6/program_fdr.json (D6.4, for every family verdict), out/D6/family_test_primary.json (D6.2)')
+    A('- out/D6/D6.json (all numbers and the run log; summary.D61 and summary.D66 are the D-D6-13 rerun, summary.D61_first_run, D61_rerun61 and D66_first_run the superseded runs; log.renders holds the code hashes of every rendering), out/D6/RESULTS_D6.md, out/D6/contamination_discount.json (D6.3, for 2.11 e), out/D6/program_fdr.json (D6.4, for every family verdict), out/D6/family_test_primary.json (D6.2)')
     open(os.path.join(M.OUTD, 'RESULTS_D6.md'), 'w').write('\n'.join(L) + '\n')
 
-DEVIATIONS = [
+def deviations(log, S):
+    d1 = S['D61']['decision']
+    same_band = all(d1[a]['passed'] == d1[a].get('passed_band', d1[a]['passed']) for a in ('a', 'b', 'c'))
+    runs_c = [S[k]['decision'].get('c_corrected', S[k]['decision']['c']) for k in ('D61_first_run', 'D61_rerun61') if k in S] + [d1['c']]
+    c_txt = ("(a)'s days condition is not met in any run, so (c) is not met in every run. " if not any(c.get('days_ok_from_a') for c in runs_c)
+             else "(c)'s corrected decision per run is printed in the D6.1 section. ")
+    r13 = log.get('rerun13') or {}; al = (r13.get('d61_meta') or {}).get('alignment') or {}
+    ren = log.get('renders') or []
+    h = lambda d, f: (d or {}).get(f, '?')[:12]
+    same = r13.get('pair_worlds_identical_to_rerun61') or {}
+    return [
     'D-D6-1 Seeds. 2.8 says seed = 20261216 + the entry number; the D entries have no single number, so D6.k uses 20261216 + 600 + k (D5 used + 5 for its batch).',
     "D-D6-2 Demeaning. The published pairs are demeaned on their active (non-zero) days, as D5 did, so the structural zero days (family and V7ns in the same position) stay exactly 0; plain demeaning would turn 57-70% of the days into a small constant. Planted effects on those series are put on the active days, scaled by 1/p_active (D5's D-D5-2).",
-    "D-D6-3 D6.1. 'Pass' = D5's promotion test as D5 chose it (tLD), without futility and floor; 'equal false pass' = a constant multiple of each arm's boundaries; arm (c) is read as the false-positive check of the sigma-standardized statistic on placebo pairs (it merges volatility_regimes-H9, whose statistic is (a)'s); each arm runs on its own centred null; arm (b)'s null removes the full-sample intercept on every day. The decision cells (IR 2, IR 3 where the raw median is not reached) were fixed before the run.",
+    "D-D6-3 D6.1. 'Pass' = D5's promotion test as D5 chose it (tLD), without futility and floor; 'equal false pass' = a constant multiple of each arm's boundaries; arm (c) merges volatility_regimes-H9, whose statistic is (a)'s: it is (a)'s statistic on the placebo pairs, judged by both parts of D6.1's rule, its placebo false pass <= 5% and (a)'s days condition (the docstring fixed before the run says '(c) inherits (a)'s days'; the report code of the main run applied the first part only: D-D6-16); each arm runs on its own centred null; arm (b)'s null removes the full-sample intercept on every day. The decision cells (IR 2, IR 3 where the raw median is not reached) were fixed before the run.",
     "D-D6-4 D6.2. The loop rules are rebuilt on lib's engine close and lib's V7ns at 1,000 USD (the loop used goal_research/competitive's daily close and vol_core's V7ns); IR 0.5 and IR 1.0 are run as two configurations on the same 14 planted rules (not mixed in one world); StepM is lib's procedure, vectorized and checked against lib.stepm; Holm/BH/BY use the marginal bootstrap p-values of the same draws (with 5,000 draws a p-value is a multiple of 0.0002).",
-    "D-D6-5 D6.3. The PREREG adds 'the three earlier uncounted openings at their recorded counts' to the four counted openings; app/trials.py and research_V0.06/RESULTS.md say those three are 9.9.24, V0.03 and V0.05 themselves (counted later in BACKFILL). The literal reading (K = 145, the larger discount) is primary; the de-duplicated K = 78 is printed beside it. V0.03 counts its 2 R3 lot tests (its 28-frame cells had no proposal alive in the vault). The openings by the goal_research studies (self_loop, zero_fee_edge, vol_targeted_core, competitive, market_making; self_improving_loop.md) are not in the PREREG list; K = 300 is printed as a sensitivity. The tests of a year share one common factor at the pre-set correlation; they are modelled as return-difference series (annualized SR and t), although the recorded openings scored different statistics.",
+    "D-D6-5 D6.3. The PREREG adds 'the three earlier uncounted openings at their recorded counts' to the four counted openings; app/trials.py and research_V0.06/RESULTS.md say those three are 9.9.24, V0.03 and V0.05 themselves (counted later in BACKFILL). The literal reading (K = 145, the larger discount, counting those three twice) is primary; the de-duplicated K = 78 is printed beside it. V0.03 counts its 2 R3 lot tests (its 28-frame cells and the 324-cell grid of that opening had no proposal alive in the vault and are not counted). The openings by the goal_research studies (self_loop, zero_fee_edge, vol_targeted_core, competitive, market_making; self_improving_loop.md) are not in the PREREG list; K = 300 is printed as a sensitivity. The tests of a year share one common factor at the pre-set correlation; they are modelled as return-difference series (annualized SR and t), although the recorded openings scored different statistics.",
     "D-D6-6 D6.4 is a model of the gate stack, not a rerun of every entry's own conditions: each arm is a studentized mean of a synthetic loss-differential series with its sample size and horizon; the entries' own extra conditions (CVaR and MaxDD bars, CAGR margins, calibration slopes, coverage) are not modelled (they can only remove passes, so the measured FWER and FDR are upper bounds in that respect); families are independent (the conservative direction for a union); the 7 non-passable arms are members that never pass; Holm members (2.8) get their own bootstrap p-values and Holm at the family level, separately from the StepM members (2.8 names no split); the tighter gate's 1% also applies to the Holm members; sub-daily arms (B7.5 1 h and 4 h) are capped at 2,922 observations; arms with fewer than 200 observations in a window are spread over the window as event samples; extra sub-windows (window ids 2 and 3 of spans_by_arm.csv) are not modelled; DSR uses the S2 series (as L.11).",
     "D-D6-7 D6.5. The PYS replica follows cusumActMgr.R on the daily difference x_t instead of monthly log excess returns, with lambda 0.10 / 0.20 per day as written; harm good IR 0 and bad IR -2 put its reference at -1; the note's design uses lambda 0.94 (2.5's EWMA) and PYS's initial sigma; sigma is floored at 1e-12 (a zero day gives IR 0). ARL0 is the renewal estimate (days / alarms) with the restart rule; harm is present from day 1. The PREREG's mean block of 10 days is used (not Politis-White).",
-    "D-D6-9 D6.3 draws its null years with lib.synthetic's construction vectorized (b_D6.synth_fast: the same standardization, stationary bootstrap and common-factor mixing; a different random stream), because 90,000 calls of lib.synthetic with 300 series each would take about an hour; a check on 200 draws matched lib.synthetic's SD, cross-correlation and kurtosis. D6.4 calls lib.synthetic itself.",
+    "D-D6-8 D6.6. 'V7ns excess returns' = V7ns over hold, built as (exposure in force - 1) x BTC return for days and hours, with the exposure in force on day t = the frozen engine's exposure[t] (the day's rebalance trades at its first 5-minute bar), on the day and on each of its 24 hours; corr(exposure[t] x R_t, the engine's V7ns return) = " + (f"{al['e_force']:.4f}" if al else '0.9925') + ", the alignment of D5's A/A (corrected wording: the main run used exposure[t-1], corr " + (f"{al['e_prev']:.4f}" if al else '0.966') + ", and cited D5's 0.9925, which belongs to exposure[t]: D-D6-13). sigma-hat standardization = the forecast SD of the excess, |e - 1| x HAR sigma-hat (hourly / sqrt 24); design ARL0 = i.i.d. N(0, 1) for ADWIN and PH (the defaults' unit scale; own-scale Gaussian printed beside), i.i.d. Bernoulli at the stream's error rate for DDM; DDM's binary stream is 'a large loss' (raw below -SD, standardized below -1), since the excess series has no natural binary error stream. ADWIN and PH are lib_stats' forms (lib's ADWIN checks every split of an exact window capped at 5,000 points; river's ADWIN compresses the window into exponential buckets and adjusts m by the minimum window, which this machine cannot read: the ADWIN numbers describe lib's form). DDM follows river's source (checks from n > 30); lib_stats.DDM checks from n >= 30, a one-step difference: a corrected copy is in b_D6.py (lib.py is not edited) and both counts are printed in the validation line.",
+    "D-D6-9 D6.3 draws its null years with lib.synthetic's construction vectorized (b_D6.synth_fast: the same standardization, stationary bootstrap and common-factor mixing; a different random stream), because 90,000 calls of lib.synthetic with 300 series each would take about an hour; a check on 200 draws matched lib.synthetic's SD, cross-correlation and kurtosis. The verifier's re-derivation with lib.synthetic itself (V7 | rho 0.3, K = 145) gave 2.57 and 2.68 on 4,000 and 1,500 years against 2.59 here; D6.4 calls lib.synthetic itself.",
     "D-D6-10 Aborted first attempt. The first registered start stopped while building the D6.6 inputs (pandas 3 keeps this index at a non-nanosecond resolution, so the epoch-day arithmetic in d66_streams failed) after registering its 17 trials and running the synthetic validation, before any world ran; no result was computed or printed. The day and hour arithmetic was fixed, the 17 orphaned keys were closed as archived (they stay counted, 2.9) and the batch was started again under new keys (the code hash changed).",
-    "D-D6-11 Bug found after the first run, D6.1 rerun (2.14). Arm (b)'s null (the full-sample intercept removed on every day) turns a window of structural-zero days into a small constant; the OLS residuals of such a window are floating-point dust and the fixed-b intercept t ran to about 1e15 (first run: placebo false pass of (b) 0.081 and an equal-fp constant of 2e15). Fix: a window whose long-run variance is below 1e-12 x its mean square has t = 0 (b_D6.REL_V, in both t functions; it cannot bind on raw and (a), whose zero days stay exactly 0). All D6.1 arms were rerun on the same inputs and seeds as counted variant trials; the rerun's numbers are the result, the first run's are printed for the record. The fix was found by its impossible value (an equal-fp constant of 2e15), not chosen for an outcome; the first run's decisions for D6.1 are printed beside the rerun's.",
-    "D-D6-12 Code edited after the main run. b_D6.py gained the D-D6-11 guard (used only by D6.1's t functions; D6.2-D6.6 never call them, so their results stand as run) and the rerun path; b_D6_report.py gained the rerun section, the header line and the reading notes, and RESULTS_D6.md was rewritten from the stored D6.json without running any world again. The 17 keys of the main run hash the code as it ran (its SHA-256 values are in D6.json log.code_sha256); the 3 rerun keys hash the edited code (log.rerun61.code_sha256).",
-    "D-D6-8 D6.6. 'V7ns excess returns' = V7ns over hold, built as (exposure in force - 1) x BTC return for days and hours (D5's A/A showed exposure x return correlates 0.9925 with the engine's V7ns); sigma-hat standardization = the forecast SD of the excess, |e - 1| x HAR sigma-hat (hourly / sqrt 24); design ARL0 = i.i.d. N(0, 1) for ADWIN and PH (the defaults' unit scale; own-scale Gaussian printed beside), i.i.d. Bernoulli at the stream's error rate for DDM; DDM's binary stream is 'a large loss' (raw below -SD, standardized below -1), since the excess series has no natural binary error stream. ADWIN and PH are lib_stats' forms (lib's ADWIN checks every split of an exact window capped at 5,000 points; river's ADWIN compresses the window into exponential buckets and adjusts m by the minimum window, which this machine cannot read: the ADWIN numbers describe lib's form). DDM follows river's source (checks from n > 30); lib_stats.DDM checks from n >= 30, a one-step difference: a corrected copy is in b_D6.py (lib.py is not edited) and both counts are printed in the validation line.",
-]
+    "D-D6-11 Bug found after the first run, D6.1 rerun (2.14). Arm (b)'s null (the full-sample intercept removed on every day) turns a window of structural-zero days into a small constant; the OLS residuals of such a window are floating-point dust and the fixed-b intercept t ran to about 1e15 (first run: placebo false pass of (b) 0.081 and an equal-fp constant of 2e15). Fix: a window whose long-run variance is below 1e-12 x its mean square has t = 0 (b_D6.REL_V, in both t functions; it cannot bind on raw and (a), whose zero days stay exactly 0). All D6.1 arms were rerun on the same inputs and seeds as counted variant trials. The fix was found by its impossible value (an equal-fp constant of 2e15), not chosen for an outcome. That rerun is itself superseded by D-D6-13; both earlier runs are printed for the record.",
+    "D-D6-12 Code edited after the main run (provenance; extended in the fix round). SHA-256 (first 12 hex) of b_D6.py / b_D6_report.py: main run (its 17 keys) " + f"{h(log.get('code_sha256'), 'b_D6.py')} / {h(log.get('code_sha256'), 'b_D6_report.py')}" +
+    "; D-D6-11 rerun (its 3 keys) " + f"{h((log.get('rerun61') or {}).get('code_sha256'), 'b_D6.py')} / {h((log.get('rerun61') or {}).get('code_sha256'), 'b_D6_report.py')}" +
+    "; after that rerun b_D6_report.py was edited once more without its hash being recorded (baee0b2e1666; it wrote no trial line and ran no world) and that version rendered the RESULTS_D6.md of 19:59, which this file replaces; "
+    "fix round (verification): the D-D6-13 rerun's 11 keys hash " + f"{h(r13.get('code_sha256'), 'b_D6.py')} / {h(r13.get('code_sha256'), 'b_D6_report.py')}" +
+    "; every rendering of this file now appends its hashes to D6.json log.renders (" + '; '.join(f"{x.get('t')}: {h(x.get('code_sha256'), 'b_D6.py')} / {h(x.get('code_sha256'), 'b_D6_report.py')}" for x in ren) + "; the last is this file). "
+    "Edits after the main run: b_D6.py gained the D-D6-11 guard (used only by D6.1's t functions), the rerun paths, the exposure fix (D-D6-13: published, placebo_pairs, d66_streams, d61_inputs, d66_tasks) and the fix-round paragraph of its docstring (the pre-run text is unchanged); b_D6_report.py gained the rerun sections, the corrected D6.1 decision code (D-D6-14 to D-D6-16), the reading notes and the verification log. D6.2-D6.5 never call the changed code paths, so their results stand as run.",
+    "D-D6-13 Exposure alignment bug (found by the verification), D6.1 and D6.6 rerun (2.14). published() set the exposure in force on day t to exposure[t-1]; in the frozen engine exposure[t] is already in force on day t (the day's rebalance trades at its first 5-minute bar and exposure[t] is written at its last bar). Check on the inputs: corr(exposure x R, engine V7ns return) " +
+    (f"{al['e_force']:.4f} with exposure[t] and {al['e_prev']:.4f} with exposure[t-1]" if al else '0.9925 with exposure[t] and 0.966 with exposure[t-1]') + " (D6.json log.rerun13.d61_meta.alignment; D5's A/A used exposure[t]). The bug mis-specified D6.1's placebo pairs (every arm's placebo world) and D6.6's daily and hourly V7ns excess streams; D6.1's pair worlds and D6.2-D6.5 do not use the exposure. "
+    "Fix: exposure[t] (b_D6.EXPO_LAG = 0). Every D6.1 arm (3) and every D6.6 arm (8) was rerun on the same seeds as 11 counted variant trials" + (f" at {r13.get('t')}" if r13 else '') + "; the D6.1 pair worlds reproduce the D-D6-11 rerun exactly (" + (', '.join(f"{w} {'yes' if v else 'no'}" for w, v in same.items()) or 'n/a') + "). "
+    "The fix follows the engine's definition and D5's alignment; it was not chosen for an outcome. The superseded numbers are printed beside the new ones.",
+    "D-D6-14 One convention for '<= 5%' across D6 (verification). The PREREG writes 'false pass <= 5%' (D6.1), 'FWER <= 5%' (D6.2, D6.4) and 'FDR <= 10%' (D6.4), and volatility_regimes-H9 writes '<= the nominal 5%'. The one convention: the Monte Carlo point estimate against the nominal value. D6.2 and D6.4 used it as fixed before the run; D6.1's pre-run text used D5's band 0.0543 (the upper Monte Carlo band of 5% at 10,000 runs); D6.1 now uses 0.05 and prints the band beside it" + ("; every D6.1 decision is the same under both. " if same_band else "; **a D6.1 decision differs between the two** (both are printed; the one convention decides). ") +
+    "A band at D6.2's own 200 seeds would be 0.080, which would put StepM's 0.070 inside and keep StepM primary (power ratio 1.36 >= 1.2); that reading is not used, because D6.2's rule was fixed on the point estimate before the run (and the verifier's independent run gave StepM 0.085, 17 of 200, above even 0.080). The switch to Holm stands.",
+    "D-D6-15 Interpretation of D6.1's days condition: '>= 10% fewer median days at equal false pass in every one of the 6 primary cells (3 published pairs x 2 edge types at IR 2)'. The PREREG and methodology-H4 do not say 'in every world'; this reading was written in b_D6.py's docstring before the run, and it decides (a) (v7z and v7q ratios 0.75-0.79, V7 1.00). "
+    "Beside it, for information only, the pooled reading (median days on all paths of the 6 cells pooled) and the median of the 6 cell ratios are printed; the verdict as pre-specified stands.",
+    "D-D6-16 D6.1 (c) relabelled (verification). (c) is (a)'s statistic on the placebo pairs, so it is judged by both parts of D6.1's rule: placebo false pass <= 5% and (a)'s days condition; the report code of the main run and of the D-D6-11 rerun applied the false-pass part only and recorded (c) 'passed'. " + c_txt + "summarize_61 now applies both parts; the two earlier (c) keys got a correcting 'failed' line in out/trials.jsonl; the D-D6-13 (c) trial carries the corrected rule. No later batch may read (c) as a reason to report the sigma-standardized test next to the raw test in the vault.",
+    "D-D6-17 Trial fields (2.9). sr = 'its t or Sharpe': a deterministic arm of D6 has neither, so sr is left empty on every D6 row (as D5 did) and each row's note carries its decision statistic. n = paths (D6.1: 10,000 per world), seeds or worlds (D6.2: 200; D6.4: 100), null years (D6.3: 10,000), bootstrap observations (D6.5: 2,000 x 7,300; D6.6: daily + hourly bootstrap observations, 32,120,000). The main run's D6.6 rows had no n; they got an 'archived' line with n when the D-D6-13 rerun superseded them.",
+    ]
+
+def verification_log(log, S):
+    s61 = S['D61']; d1 = s61['decision']; dc = d1['c']
+    f1 = S.get('D61_first_run', {}); fr = S.get('D61_rerun61', {})
+    r13 = log.get('rerun13') or {}; al = (r13.get('d61_meta') or {}).get('alignment') or {}
+    plw = s61['worlds'].get('placebo', {}); plo = fr.get('worlds', {}).get('placebo', {})
+    s66, f66 = S['D66'], S.get('D66_first_run')
+    def ph(Sx, fq, k): return _ratio_txt(Sx['streams'][fq]['rows'][k]) if Sx and fq in Sx['streams'] else 'n/a'
+    rend = (log.get('renders') or [{}])[-1]
+    a_cells = '; '.join(f"{c['world']} {c['edge']} {fmt(c['ratio'], 2)}" for c in d1['a']['cells'])
+    pa, pb = d1['a']['pooled_info'], d1['b']['pooled_info']
+    return [
+    f"1 (serious) D6.1 (c) verdict did not follow the rule. **Fixed.** (c) is now judged by both parts of D6.1's rule (D-D6-16): placebo false pass of (a)'s statistic {fmt(dc['placebo_fp'], 4)} (<= 0.05: {fmt(dc['fp_ok'])}) and (a)'s days condition ({'met' if dc['days_ok_from_a'] else 'not met'}; (a)'s cell ratios {a_cells}) -> **{'met' if dc['passed'] else 'not met'}**; "
+    f"also not met in the main run and the D-D6-11 rerun (corrected decisions printed in the D6.1 section). The verdict table, the summary and the trial records are corrected (a 'failed' line on the two earlier (c) keys; the D-D6-13 (c) trial is '{'passed' if dc['passed'] else 'failed'}'), with the sentence that no later batch may cite (c) as a reason to report the sigma-standardized test beside the raw one. "
+    f"On the fragility of the false-pass part: the verifier's draws in the mis-aligned world (0.045-0.060) are superseded; in the corrected world it is {fmt(dc['placebo_fp'], 4)} (SE {fmt(plw.get('a', {}).get('fp_se'), 4)}), read against 0.05 (D-D6-14).",
+    f"2 (serious) Off-by-one exposure alignment. **Confirmed and fixed** (D-D6-13): corr(exposure x R, engine V7ns return) {al.get('e_force', float('nan')):.4f} at lag 0 vs {al.get('e_prev', float('nan')):.4f} at lag 1 on this machine. Every D6.1 arm and every D6.6 arm rerun on the same seeds as 11 counted variant trials. "
+    f"D6.1 placebo false pass (raw / a / b): mis-aligned {fmt(plo.get('raw', {}).get('fp_designed'), 4)} / {fmt(plo.get('a', {}).get('fp_designed'), 4)} / {fmt(plo.get('b', {}).get('fp_designed'), 4)} -> corrected {fmt(plw.get('raw', {}).get('fp_designed'), 4)} / {fmt(plw.get('a', {}).get('fp_designed'), 4)} / {fmt(plw.get('b', {}).get('fp_designed'), 4)}; pair worlds unchanged (identical). "
+    f"D6.6 PH std ratio daily {ph(f66, 'daily', 'PH|std')} -> {ph(s66, 'daily', 'PH|std')}, hourly {ph(f66, 'hourly', 'PH|std')} -> {ph(s66, 'hourly', 'PH|std')}; ADWIN std daily {ph(f66, 'daily', 'ADWIN|std')} -> {ph(s66, 'daily', 'ADWIN|std')}, hourly {ph(f66, 'hourly', 'ADWIN|std')} -> {ph(s66, 'hourly', 'ADWIN|std')}; DDM std daily {ph(f66, 'daily', 'DDM|std')} -> {ph(s66, 'daily', 'DDM|std')}, hourly {ph(f66, 'hourly', 'DDM|std')} -> {ph(s66, 'hourly', 'DDM|std')}. "
+    f"Verdicts: D6.1 (a) {'met' if d1['a']['passed'] else 'not met'}, (b) {'met' if d1['b']['passed'] else 'not met'}, (c) {'met' if dc['passed'] else 'not met'}; D6.6 {'met' if s66['decision']['met'] else 'not met'} (main run: {'met' if f66 and f66['decision']['met'] else 'not met'}). D-D6-8's wording is corrected.",
+    f"3 (minor) 'every one of the 6 cells' reading not listed. **Fixed** (D-D6-15): listed as an interpretation fixed before the run; the pooled reading is printed for information: (a) {fmt(pa['arm_median_equal_fp'], 0)} vs raw {fmt(pa['raw_median'], 0)} days pooled (ratio {fmt(pa['ratio'], 2)}; 10% fewer: {fmt(pa['ok'])}), median cell ratio {fmt(pa['median_cell_ratio'], 2)}; "
+    f"(b) {fmt(pb['arm_median_equal_fp'], 0)} vs {fmt(pb['raw_median'], 0)} (ratio {fmt(pb['ratio'], 2)}; {fmt(pb['ok'])}), median cell ratio {fmt(pb['median_cell_ratio'], 2)}. The verdicts as pre-specified stand.",
+    "4 (minor) '<= 5%' read two ways. **Fixed** (D-D6-14): one convention for D6, the point estimate against the nominal value; D6.1 now uses 0.05 with the pre-run band 0.0543 printed beside (" + ('no D6.1 decision changes' if all(d1[a]['passed'] == d1[a].get('passed_band', d1[a]['passed']) for a in ('a', 'b', 'c')) else 'a D6.1 decision differs between the two; both are printed') + "); D6.2 unchanged (0.070 > 0.05; a band at 200 seeds, 0.080, would have kept StepM and is not used, as disclosed). The switch to Holm stands.",
+    f"5 (minor) Provenance and trial fields. **Fixed**: D-D6-12 now lists every code hash, including the unrecorded b_D6_report.py baee0b2e1666 that rendered the superseded 19:59 file, and every rendering appends its hashes to D6.json log.renders (this file: b_D6.py {_h12(rend.get('code_sha256'), 'b_D6.py')}, b_D6_report.py {_h12(rend.get('code_sha256'), 'b_D6_report.py')}). "
+    "n: the D-D6-13 D6.6 rows carry n (32,120,000 bootstrap observations); the main run's D6.6 rows got an 'archived' line with n. sr: **not filled, with reason** (D-D6-17): a deterministic D6 arm has no t or Sharpe, as in D5; the decision statistic is in each row's note.",
+    "6 (minor) D6.3 test counts. **No change needed**: K = 145 (literal, counts the three uncounted openings twice, the conservative choice) stays primary with K = 78 and K = 300 printed beside it; D-D6-5 now also says that V0.03's 324-cell grid is not counted. The verifier's re-derivation with lib.synthetic itself (2.57 and 2.68 against 2.59 for V7 | rho 0.3; 2.29 against 2.34 for v7z | 0.3) is within the Monte Carlo spread of the different random streams (D-D6-9).",
+    ]
 
 
 def rerun61():
@@ -498,7 +622,8 @@ def report13():
     lib.check_prereg(); lib.check_snapshot()
     raw = pickle.load(open(RAW13, 'rb')); REG = lib.register()
     kk = {tuple(k.split('|', 1)): v for k, v in raw['keys'].items()}
-    bnd, _ = M.d5_bounds(); s61 = summarize_61(raw['res61'], bnd); s66 = summarize_66(raw['res66'], raw['meta66'])
+    res61 = {w: raw['res61'][w] for w in ('v7z', 'v7q', 'V7', 'placebo') if w in raw['res61']}
+    bnd, _ = M.d5_bounds(); s61 = summarize_61(res61, bnd); s66 = summarize_66(raw['res66'], raw['meta66'])
     D = json.load(open(os.path.join(M.OUTD, 'D6.json'))); log = _unj(D['log']); S = _unj(D['summary'])
     if 'rerun13' not in log:
         S['D61_rerun61'] = S['D61']; S['D66_first_run'] = S['D66']; log['d66_meta_first_run'] = log.get('d66_meta')
