@@ -90,7 +90,7 @@ MUT = [
     ('engine.py', "    if mode_=='reduced' and a_.get('target') is not None:", "    if False:", 'test_v006_money.py', 'היעד לא מוחזק בתקלת on-chain (מכירה מלאה)'),
     ('engine.py', "    return dict(value=float(np.median(vals)),n=len(vals)) if len(vals)>=2 else None", "    return None", 'test_v006_money.py', 'השער סגור למרות שיש גיבוי funding'),
     ('livebot.py', "                if cancel: self._cancel_all_bot(reason, keep=lambda r: r.get('side') == 'sell')", "                if cancel: self._cancel_all_bot(reason)", 'test_v006_money.py', 'מצב entry שמבטל גם את המכירות'),
-    ('livebot.py', "            if abs(gap) < band:", "            if False:", 'test_v006_money.py', 'הליבה בלי רצועה (מאזנת כל סחף)'),
+    ('livebot.py', "            if abs(gap) < band and short_ <= .01:", "            if False:", 'test_v006_money.py', 'הליבה בלי רצועה (מאזנת כל סחף)'),      # V0.10: the line gained the reserve's shortfall
     ('engine.py', "'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.))", "'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True))", 'test_v006_money.py', 'v7ns עם שורט'),
     ('engine.py', "            pr_=b_.perf_ratio(float(eq))", "            pr_=float(eq)/float(b_.st.get('start_equity') or eq)", 'test_v006_money.py', 'מדד החשבון האמיתי שסופר הפקדה כרווח'),
     ('livebot.py', "                    if p_ > 0 and (not px or abs(p_ / px - 1) < .2): px = p_       # a piece far from the average is a data error: the average stays", "                    pass", 'test_v006_money.py', 'חלק של מילוי חלקי במחיר הממוצע'),
@@ -137,6 +137,9 @@ def main():
     py = sys.executable; res = []; t0 = time.time()
     for f, a, b, test, he in MUT:
         d = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, 'app'), os.path.join(d, 'app')); shutil.copytree(here, os.path.join(d, 'tests')); shutil.copy(os.path.join(ROOT, 'config.example.json'), d)
+        # V0.10: and frozen/ (read only): the engine tests (eng993.make_home: test_v004, test_v006_money/_loop/_research, test_v007_aitools, ...) copy it
+        # into their bot folder. Without it they stopped at the copy before any check, and every break they were meant to notice counted as caught.
+        shutil.copytree(os.path.join(ROOT, 'frozen'), os.path.join(d, 'frozen'), ignore=shutil.ignore_patterns('__pycache__'))
         if os.path.exists(os.path.join(ROOT, 'HISTORY.cmd')): shutil.copy(os.path.join(ROOT, 'HISTORY.cmd'), d)
         p = os.path.join(d, 'app', f); t = open(p, encoding='utf-8').read()
         if t.count(a) != 1: res.append(dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({t.count(a)})')); shutil.rmtree(d, ignore_errors=True); continue

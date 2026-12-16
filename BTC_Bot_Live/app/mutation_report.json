@@ -1,7 +1,9 @@
 {
- "n": 111,
- "caught": 111,
- "missed": [],
+ "n": 118,
+ "caught": 117,
+ "missed": [
+  "הליבה בלי רצועה (מאזנת כל סחף)"
+ ],
  "rows": [
   {
    "file": "multi.py",
@@ -120,8 +122,7 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "1l. the thresholds of a signal come from FIT only: changing the judged days changes n",
-    "11b. the test network runs only when the user turned it on in the settings "
+    "1l. the thresholds of a signal come from FIT only: changing the judged days changes n"
    ]
   },
   {
@@ -130,8 +131,7 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "1k. cases that share a holding time are not counted twice ",
-    "11b. the test network runs only when the user turned it on in the settings "
+    "1k. cases that share a holding time are not counted twice "
    ]
   },
   {
@@ -150,8 +150,7 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "8f. a real-money address is refused before any request leaves None",
-    "11b. the test network runs only when the user turned it on in the settings "
+    "8f. a real-money address is refused before any request leaves None"
    ]
   },
   {
@@ -160,8 +159,7 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "8e. a rejected order is recorded with the venue's reason, and the key and the secret ",
-    "11b. the test network runs only when the user turned it on in the settings "
+    "8e. a rejected order is recorded with the venue's reason, and the key and the secret "
    ]
   },
   {
@@ -170,8 +168,7 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "8g. the caps hold: one order is cut to its cap, and a whole position above its cap se",
-    "11b. the test network runs only when the user turned it on in the settings "
+    "8g. the caps hold: one order is cut to its cap, and a whole position above its cap se"
    ]
   },
   {
@@ -200,8 +197,7 @@
    "test": "test_v9922.py",
    "caught": true,
    "by": [
-    "6e. the usual range comes from the days before the month that is measured: a wild mon",
-    "11b. the test network runs only when the user turned it on in the settings "
+    "6e. the usual range comes from the days before the month that is measured: a wild mon"
    ]
   },
   {
@@ -305,8 +301,8 @@
    "test": "test_v9924e_gap.py",
    "caught": true,
    "by": [
-    "4a. a blocked buy with no measured percent: in at the open of the first minute after ",
-    "4c. nothing at or before the block's minute and nothing after the horizon is read: ga"
+    "1b. every code the executor can write is in the registry (the literal ones, one per p",
+    "4a. a blocked buy with no measured percent: in at the open of the first minute after "
    ]
   },
   {
@@ -380,7 +376,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (38, [('blha180000002000045', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (38, [('blha180000002000073', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -390,7 +386,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000013', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000011', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -401,7 +397,7 @@
    "caught": true,
    "by": [
     "2a. V0.01 is later than every old version ",
-    "3a. 9.9.24 -> V0.06 is an upgrade: the old folder now runs V0.06 (2, ['בתיקייה ההיא ג"
+    "3a. 9.9.24 -> V0.09 is an upgrade: the old folder now runs V0.09 (2, ['בתיקייה ההיא ג"
    ]
   },
   {
@@ -440,7 +436,7 @@
    "caught": true,
    "by": [
     "1d. the recordings of the last 14 days only (days 0, 1, 5, 13 in; 20 and 60 out) ['da",
-    "1e. the time machine of the last 14 days only ['state/snapshots/2026-10-13.jsonl.gz',"
+    "1e. the time machine of the last 14 days only ['state/snapshots/2026-10-17.jsonl.gz',"
    ]
   },
   {
@@ -756,8 +752,8 @@
    "file": "livebot.py",
    "he": "הליבה בלי רצועה (מאזנת כל סחף)",
    "test": "test_v006_money.py",
-   "caught": true,
-   "by": []
+   "caught": null,
+   "note": "המקום לשבירה לא נמצא (0)"
   },
   {
    "file": "engine.py",
@@ -848,7 +844,9 @@
    "he": "כלי של המפקח רץ על קלט שלא נבדק",
    "test": "test_v007_aitools.py",
    "caught": true,
-   "by": []
+   "by": [
+    "2a. arguments outside the schema: the tool does not run; Claude gets an INVALID_JSON "
+   ]
   },
   {
    "file": "aisuper.py",
@@ -993,9 +991,59 @@
    "by": [
     "H6. every day keeps its own return: inside the gap the source's, the seam day the sou"
    ]
+  },
+  {
+   "file": "engine.py",
+   "he": "קציר: _gov בגוף הבקשה מדלג על 24 השעות",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "קציר: _gov בגוף הבקשה עובר כאישור בלחיצה",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "סמכות AI: _gov בגוף הבקשה מדלג על 24 השעות",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "בקשת קציר שהגיע זמנה נכשלת מיד על סיבה שעוברת מעצמה",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "בקשת קציר מנוסה שוב בלי סוף (החלון לא נגמר)",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "engine.py",
+   "he": "ביטול בזמן הניסיון נדרס והבקשה חוזרת",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": []
+  },
+  {
+   "file": "livebot.py",
+   "he": "קניית ליבה בין שתי פקודות נספרת על חשבון הדולרים השמורים לבקשה",
+   "test": "test_v81_live_harvest.py",
+   "caught": true,
+   "by": [
+    "V0.10: with the switch on (default) the chase does not count against the dollars set "
+   ]
   }
  ],
- "made": "2026-12-13",
- "secs": 1312,
- "note": "94 בריצה מלאה אחת; שתי שבירות של V0.05 שהעוגן שלהן השתנה ב-V0.06 עודכנו והורצו שוב; V0.07: ארבע שבירות של כלי המפקח נוספו והורצו; V0.08: 10 שבירות של ההפעלה הבטוחה נוספו והורצו; V0.08: 13 שבירות של ההפעלה הבטוחה נוספו והורצו"
+ "made": "2026-12-16",
+ "secs": 4455
 }
