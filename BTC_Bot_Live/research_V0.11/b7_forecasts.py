@@ -339,3 +339,1180 @@ def covariates(D):
     X['prem'] = prd.reindex(X.index); X['aprem'] = X.prem.abs()
     cm_end = cmf['TxCnt'].dropna().index.max() if 'TxCnt' in cmf else None
     return X, cm_end
+
+# ===================================================================================================================== evaluation helpers
+def wmask(idx, win, H, unit='D'):
+    """origins scored in window [a, b] (2.3 rule 1): a <= t <= b - H (days) or, for sub-day origins (unit 'h' / 'min'), t + H <= b + 1 day"""
+    idx = pd.DatetimeIndex(idx); a, b = win
+    if unit == 'D':
+        m = np.asarray((idx >= a) & (idx <= b - pd.Timedelta(int(H), 'D')))
+        if m.any(): lib.check_origins(idx[m], H, b)
+    else:
+        end = b + pd.Timedelta(days=1); m = np.asarray((idx >= a) & (idx + pd.Timedelta(int(H), unit) <= end))
+        if m.any(): lib.check_origins(idx[m], H, end, unit)
+    return m
+
+def fb_ci(x, key, level=.90):
+    """mean of a dependent series with its fixed-b HAC (b = 0.1) two-sided CI (the KV critical value at (1+level)/2), 2.8"""
+    x = np.asarray(x, float); x = x[np.isfinite(x)]
+    if len(x) < 10: return dict(mean=float(np.mean(x)) if len(x) else None, lo=None, hi=None, se=None, n=len(x))
+    r = LS.fixedb_t(x, key=key); cv = LS.kv_cv(.1, (1 + level) / 2)
+    return dict(mean=r['mean'], lo=r['mean'] - cv * r['se'], hi=r['mean'] + cv * r['se'], se=r['se'], n=len(x), cv=cv)
+
+def fb_upper_p(x, margin, key):
+    """non-inferiority: H0 mean(x) >= margin vs mean(x) < margin (fixed-b HAC, b = 0.1); p from the simulated fixed-b limit and the one-sided
+    95% upper bound of the mean (KV critical value)"""
+    x = np.asarray(x, float); x = x[np.isfinite(x)]
+    r = LS.fixedb_t(margin - x, key=key)
+    ub = float(np.mean(x) + LS.kv_cv(.1, .95) * r['se'])
+    return dict(p=float(r['p_one']), ub=ub, mean=float(np.mean(x)), t=float(r['t']), n=len(x))
+
+def p_less(x, margin, key):
+    """p of H0: mean(x) >= margin (one-sided, small p = mean below margin): fixed-b t of (margin - x)"""
+    x = np.asarray(x, float); x = x[np.isfinite(x)]
+    r = LS.fixedb_t(margin - x, key=key)
+    return float(r['p_one'])
+
+def jsafe(o):
+    if isinstance(o, dict): return {str(k): jsafe(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [jsafe(v) for v in o]
+    if isinstance(o, (np.floating, float)):
+        v = float(o); return v if np.isfinite(v) else None
+    if isinstance(o, (np.integer,)): return int(o)
+    if isinstance(o, (np.bool_,)): return bool(o)
+    if isinstance(o, np.ndarray): return jsafe(o.tolist())
+    if isinstance(o, (pd.Timestamp,)): return str(o)
+    return o
+
+# ===================================================================================================================== B7.1 volatility forecasters
+def har_frame(D, rvs, h, cal=True, start='2016-01-01'):
+    """magnitude.features / target on a (c, rv) frame: rows as lib._har_benchmark (X complete, thr known, from 2016-01-01)"""
+    MG = lib.snap('magnitude')
+    Dd = pd.DataFrame(dict(c=D.G.c, rv=rvs)).dropna(); Dd = Dd[(Dd.c > 0) & (Dd.rv > 0)]
+    X = MG.features(Dd, cal); y, thr, now = MG.target(Dd, h)
+    ok = X.notna().all(1) & thr.notna() & (X.index >= T(start))
+    return X[ok], now[ok]
+
+def walk_ols(Xv, yv, h, refit=REFIT, min_train=MINTRAIN, smear=True, resid=False):
+    """lib._walk_lstsq's arithmetic (fit on rows [0, i-h), refit every 90 rows from 730) with the fit's residuals kept (QRS needs them)"""
+    N = len(Xv); pred = np.full(N, np.nan); fac = np.full(N, np.nan); fit_at = np.full(N, -1, np.int64); R = {}
+    i = min_train
+    while i < N:
+        n = i - h; A = np.c_[np.ones(n), Xv[:n]]; kl = np.isfinite(yv[:n]) & np.all(np.isfinite(A), 1)
+        wl = np.linalg.lstsq(A[kl], yv[:n][kl], rcond=None)[0]; e = yv[:n][kl] - A[kl] @ wl
+        te = slice(i, min(i + refit, N)); B = np.c_[np.ones(te.stop - te.start), Xv[te]]
+        pred[te] = B @ wl; fac[te] = float(np.mean(np.exp(2 * e))) if smear else 1.; fit_at[te] = i
+        if resid: R[i] = e
+        i += refit
+    return pred, fac, fit_at, R
+
+def ref_har(D, h, smear=True):
+    X, now = har_frame(D, np.sqrt(D.G.rv5), h)
+    ly = np.log(now.shift(-h)).values
+    pred, fac, s_, fit_at, lg = lib._walk_lstsq(X.values, ly, None, h, REFIT, MINTRAIN, smear)
+    out = pd.DataFrame(dict(logvol=pred, var_unc=np.exp(2 * pred), smear=fac, s=s_, fit_row=fit_at), index=X.index)
+    out['var_bc'] = out.var_unc * out.smear; out['realized'] = (now.shift(-h) ** 2).values; out['ly'] = ly
+    out.attrs['refits'] = lg
+    return out, X, now
+
+def sigma_hat_h(D, h, ref=None):
+    """2.5: the h-day sigma-hat: sqrt(har5_cal_bc h-day variance) from the switch date, EWMA sigma x sqrt(h) before (per day of D.P)"""
+    if ref is None: ref = ref_har(D, h)[0]
+    e = lib.ewma_sigma(D.P) * math.sqrt(h)
+    hv = np.sqrt(ref.var_bc.dropna()); sw = hv.index[0]
+    s = e.copy(); m = s.index >= sw; s[m] = hv.reindex(s.index[m]).values
+    return s, sw
+
+def rolling_vol_mean(v, w): return v.rolling(w).mean()
+
+def b71_features(D, rows, cov=None):
+    """per-arm regressors on the reference's rows (log-vol scale, as magnitude.features): dict arm -> DataFrame"""
+    G = D.G; dw = pd.Series(G.index.dayofweek, index=G.index)
+    wk = ((dw + 1) % 7 >= 5).astype(float); mo = (dw == 6).astype(float)
+    def har3(v):  # v: a volatility-type series (sqrt of a variance)
+        return pd.DataFrame(dict(d=np.log(v), w=np.log(v.rolling(5).mean()), m=np.log(v.rolling(22).mean())))
+    F = {}
+    rv1 = D.rv1.rv.reindex(G.index)
+    F['b'] = pd.concat([har3(rv1), pd.DataFrame(dict(wknd=wk, mon=mo))], axis=1)
+    sv = np.sqrt(G.rv5); base = pd.concat([har3(sv), pd.DataFrame(dict(wknd=wk, mon=mo))], axis=1)
+    q = np.sqrt(G.rq) / G.rv5
+    F['c'] = base.assign(hq=q * np.log(sv))
+    F['d'] = pd.DataFrame(dict(dp=np.log(np.sqrt(np.maximum(G.rsp, 1e-14))), dn=np.log(np.sqrt(np.maximum(G.rsn, 1e-14))), w=base.w, m=base.m, wknd=wk, mon=mo))
+    sc = np.sqrt(np.maximum(G.C, 1e-14)); Jp = G.J * 1e4
+    F['e'] = pd.DataFrame(dict(cd=np.log(sc), cw=np.log(sc.rolling(5).mean()), cm=np.log(sc.rolling(22).mean()),
+                               jd=np.log1p(Jp), jw=np.log1p(Jp.rolling(5).mean()), jm=np.log1p(Jp.rolling(22).mean()), wknd=wk, mon=mo))
+    gk = np.sqrt(np.maximum(G.gk, 1e-14))
+    F['k'] = pd.concat([har3(gk), pd.DataFrame(dict(wknd=wk, mon=mo))], axis=1)
+    if cov is not None:
+        tgt = (dw + 1) % 7; wd = pd.DataFrame({f'wd{j}': (tgt == j).astype(float) for j in range(6)})
+        Z = pd.concat([har3(sv), wd, cov[['dl_tx', 'dl_adr', 'dl_oi', 'fund', 'afund', 'prem', 'aprem']]], axis=1)
+        F['j2'] = Z.copy()
+        Z1 = Z.copy(); af = Z1.fund.notna().astype(float); ao = Z1.dl_oi.notna().astype(float)
+        for c_ in ('fund', 'afund', 'prem', 'aprem'): Z1[c_] = Z1[c_].fillna(0.)
+        Z1['dl_oi'] = Z1.dl_oi.fillna(0.); Z1['av_fund'] = af; Z1['av_oi'] = ao
+        F['j1'] = Z1
+    return {k: v.reindex(rows) for k, v in F.items()}
+
+# ---------------------------------------------------------------- GARCH(1,1) and EGARCH(1,1) (Gaussian QML, returns in percent)
+@njit(cache=False)
+def _garch_ll(x, r, s0):
+    mu = x[0]; om = x[1]; al = x[2]; be = x[3]; v = s0; ll = 0.
+    for t in range(len(r)):
+        e = r[t] - mu
+        if v <= 1e-12: v = 1e-12
+        ll += -0.5 * (math.log(2. * math.pi) + math.log(v) + e * e / v)
+        v = om + al * e * e + be * v
+    return ll
+
+@njit(cache=False)
+def _garch_filter(x, r, s0):
+    """v[t] = the conditional variance of r[t] given r[:t]; returns v (len n+1: the last is the one-step forecast after r[n-1])"""
+    mu = x[0]; om = x[1]; al = x[2]; be = x[3]; n = len(r); v = np.empty(n + 1); v[0] = s0
+    for t in range(n):
+        e = r[t] - mu; v[t + 1] = om + al * e * e + be * v[t]
+    return v
+
+def garch_fit(r):
+    r = np.asarray(r, float); s0 = float(r.var()); m = float(r.mean())
+    def f(x):
+        if x[2] + x[3] >= .9999: return 1e10
+        v = -_garch_ll(np.asarray(x), r, s0); return v if np.isfinite(v) else 1e10
+    bnds = [(-2., 2.), (1e-6, 10 * s0), (0., .5), (0., .9999)]; best = None
+    for al in (.03, .08, .15):
+        for be in (.80, .90, .95):
+            if al + be >= .999: continue
+            x0 = np.array([m, max(s0 * (1 - al - be), 1e-4), al, be])
+            try: res = sopt.minimize(f, x0, method='L-BFGS-B', bounds=bnds, options=dict(maxiter=2000))
+            except Exception: continue
+            if best is None or res.fun < best.fun: best = res
+    x = best.x
+    return dict(x=x, ll=-float(best.fun), s0=s0, persistence=float(x[2] + x[3]))
+
+# EGARCH likelihood, exact score and invertibility check: ported from b_D13.py (_eg_ll_score, _eg_filter_check; batch D13 fix round)
+@njit(cache=False)
+def _eg_ll_score(x, r, s0):
+    mu = x[0]; om = x[1]; al = x[2]; ga = x[3]; be = x[4]; n = len(r); ll = np.empty(n); G = np.zeros((n, 5)); lv = s0; c = math.sqrt(2. / math.pi)
+    D = np.zeros(5); dz = np.zeros(5)
+    for t in range(n):
+        if lv > 50.:
+            lv = 50.; D[:] = 0.
+        if lv < -50.:
+            lv = -50.; D[:] = 0.
+        e = math.exp(-lv / 2.); z = (r[t] - mu) * e; ll[t] = -0.5 * (math.log(2. * math.pi) + lv + z * z)
+        for i in range(5): dz[i] = -0.5 * z * D[i]
+        dz[0] -= e
+        for i in range(5): G[t, i] = -0.5 * D[i] - z * dz[i]
+        sg = 1. if z > 0 else (-1. if z < 0 else 0.); k = al * sg + ga
+        Dn0 = k * dz[0] + be * D[0]; Dn1 = 1. + k * dz[1] + be * D[1]; Dn2 = (abs(z) - c) + k * dz[2] + be * D[2]
+        Dn3 = z + k * dz[3] + be * D[3]; Dn4 = lv + k * dz[4] + be * D[4]
+        D[0] = Dn0; D[1] = Dn1; D[2] = Dn2; D[3] = Dn3; D[4] = Dn4
+        lv = om + al * (abs(z) - c) + ga * z + be * lv
+    return ll, G
+
+@njit(cache=False)
+def _eg_filter_check(x, r, s0):
+    mu = x[0]; om = x[1]; al = x[2]; ga = x[3]; be = x[4]; n = len(r); lv = s0; c = math.sqrt(2. / math.pi); acc = 0.; hit = 0
+    for t in range(n):
+        if lv > 50.:
+            lv = 50.; hit = 1
+        if lv < -50.:
+            lv = -50.; hit = 1
+        z = (r[t] - mu) / math.exp(lv / 2.); d = abs(be - .5 * (al * abs(z) + ga * z))
+        acc += math.log(d if d > 1e-300 else 1e-300)
+        lv = om + al * (abs(z) - c) + ga * z + be * lv
+    return acc / n, hit
+
+@njit(cache=False)
+def _eg_filter(x, r, s0):
+    """lv[t] = log conditional variance of r[t]; len n+1 (the last = the one-step forecast)"""
+    mu = x[0]; om = x[1]; al = x[2]; ga = x[3]; be = x[4]; n = len(r); lv = np.empty(n + 1); lv[0] = s0; c = math.sqrt(2. / math.pi)
+    for t in range(n):
+        l = lv[t]
+        if l > 50.: l = 50.
+        if l < -50.: l = -50.
+        z = (r[t] - mu) / math.exp(l / 2.); lv[t + 1] = om + al * (abs(z) - c) + ga * z + be * l
+    return lv
+
+EG_BOUNDS = [(-5., 5.), (-5., 5.), (-1., 2.), (-1., 1.), (-.999, .999)]
+
+def egarch_fit(r):
+    r = np.asarray(r, float); s0 = math.log(r.var()); m = float(r.mean())
+    def fg(x):
+        ll, G = _eg_ll_score(np.asarray(x, float), r, s0); v = -ll.sum()
+        return (v, -G.sum(0)) if np.isfinite(v) else (1e12, np.zeros(5))
+    best = None; n_adm = 0
+    for al in (.05, .15, .3):
+        for ga in (-.1, 0., .1):
+            for be in (.85, .95, .99):
+                x0 = np.clip(np.array([m, (1 - be) * s0, al, ga, be]), [b[0] for b in EG_BOUNDS], [b[1] for b in EG_BOUNDS])
+                try: res = sopt.minimize(fg, x0, jac=True, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=3000))
+                except Exception: continue
+                if not np.isfinite(res.fun) or res.fun >= 1e12 or np.max(np.abs(res.x - x0)) < 1e-7: continue
+                ly, hit = _eg_filter_check(res.x, r, s0)
+                if ly >= 0 or hit: continue
+                n_adm += 1
+                if best is None or res.fun < best.fun: best = res
+    if best is None: return dict(ok=False, s0=s0)
+    return dict(ok=True, x=best.x, ll=-float(best.fun), s0=s0, n_admissible=n_adm)
+
+def garch_forecasts(D, rows, h, kind, seed):
+    """walk-forward GARCH / EGARCH h-day variance forecasts (fraction^2) on the reference rows; refit at rows 730, 820, ... on returns
+    from 2016-01-01 to the refit row's day"""
+    c = D.G.c; r_all = np.log(c).diff() * 100.
+    r_all = r_all[r_all.index >= T('2016-01-01')]
+    N = len(rows); out = np.full(N, np.nan); fits = []; rng = np.random.default_rng(seed); Z = rng.standard_normal((2000, max(h - 1, 1)))
+    pos = r_all.index.get_indexer(rows)
+    i = MINTRAIN
+    while i < N:
+        te = np.arange(i, min(i + REFIT, N)); d_fit = rows[i]
+        rf = r_all[r_all.index <= d_fit].values
+        last = rows[te[-1]]; rr = r_all[r_all.index <= last].values
+        if kind == 'g':
+            fit = garch_fit(rf); x = fit['x']; v = _garch_filter(x, rr, fit['s0'])
+            # v[k] = variance of r_all[k] given the past; the forecast made at the end of day t (index p) for day t+1 is v[p+1]
+            vb = v[pos[te] + 1]; pers = x[2] + x[3]; ubar = x[1] / max(1 - pers, 1e-6)
+            tot = np.zeros(len(te))
+            for k in range(1, h + 1): tot += ubar + pers ** (k - 1) * (vb - ubar)
+            out[te] = tot / 1e4
+            fits.append(dict(row=int(i), day=str(d_fit.date()), mu=x[0], omega=x[1], alpha=x[2], beta=x[3], persistence=pers, ll=fit['ll'],
+                             ratio_rv5_r2=float(D.G.rv5[(D.G.index >= T('2016-01-01')) & (D.G.index <= d_fit)].mean() / np.mean((rf / 100) ** 2))))
+        else:
+            fit = egarch_fit(rf)
+            if not fit['ok']:
+                fits.append(dict(row=int(i), day=str(d_fit.date()), ok=False)); i += REFIT; continue
+            x = fit['x']; lv = _eg_filter(x, rr, fit['s0']); l1 = lv[pos[te] + 1]
+            tot = np.exp(l1)
+            if h > 1:
+                cst = math.sqrt(2 / math.pi); L = np.repeat(l1[:, None], Z.shape[0], 1)
+                for k in range(1, h):
+                    z = Z[:, k - 1][None, :]; L = x[1] + x[2] * (np.abs(z) - cst) + x[3] * z + x[4] * np.clip(L, -50, 50)
+                    tot = tot + np.exp(L).mean(1)
+            out[te] = tot / 1e4
+            fits.append(dict(row=int(i), day=str(d_fit.date()), ok=True, mu=x[0], omega=x[1], alpha=x[2], gamma=x[3], beta=x[4], ll=fit['ll'], n_admissible=fit['n_admissible'],
+                             ratio_rv5_r2=float(D.G.rv5[(D.G.index >= T('2016-01-01')) & (D.G.index <= d_fit)].mean() / np.mean((rf / 100) ** 2))))
+        i += REFIT
+    return out, fits
+
+# ---------------------------------------------------------------- BOA (Wintenberger 2017, multiple learning rates), delayed feedback
+def boa(F, rv, h, disc=.99):
+    """F (n, K) variance forecasts on consecutive rows, rv (n,) the realized h-day variance; the loss of row s enters at row s + h.
+    Gradient trick on QLIKE: expert loss g * f_j with g = dQLIKE/df at the combined forecast. Returns the combined forecast and weights."""
+    n, K = F.shape; pi = np.full(K, 1. / K); Lc = np.zeros(K); V = np.zeros(K); E = 0.; eta = None
+    pred = np.full(n, np.nan); W = np.full((n, K), np.nan)
+    for t in range(n):
+        s = t - h
+        if s >= 0 and np.isfinite(pred[s]) and np.isfinite(rv[s]) and np.all(np.isfinite(F[s])):
+            g = (1. / pred[s]) * (1. - rv[s] / pred[s]); r = g * (pred[s] - F[s])          # regret of each expert (linearized)
+            E = max(E, float(np.max(np.abs(r))))
+            V = disc * V + r * r
+            et0 = eta if eta is not None else np.minimum(1. / (2 * E), np.sqrt(np.log(K) / np.maximum(V, 1e-300)))
+            Lc = disc * Lc + (-r + et0 * r * r)
+            eta = np.minimum(1. / (2 * E), np.sqrt(np.log(K) / np.maximum(V, 1e-300)))
+        if not np.all(np.isfinite(F[t])): continue
+        if eta is None: w = pi.copy()
+        else:
+            lw = np.log(pi) + np.log(eta) - eta * Lc; lw -= lw.max(); w = np.exp(lw); w /= w.sum()
+        W[t] = w; pred[t] = float(w @ F[t])
+    return pred, W
+
+# ---------------------------------------------------------------- GBM (2.8 settings) on log RV5
+def walk_gbm(X, ylogvar, h):
+    from sklearn.ensemble import HistGradientBoostingRegressor as HGB
+    Xv = np.asarray(X, float); N = len(Xv); pred = np.full(N, np.nan); fac = np.full(N, np.nan)
+    i = MINTRAIN
+    while i < N:
+        n = i - h; k = np.isfinite(ylogvar[:n])
+        m = HGB(**LS.GBM).fit(Xv[:n][k], ylogvar[:n][k]); e = ylogvar[:n][k] - m.predict(Xv[:n][k])
+        te = slice(i, min(i + REFIT, N)); pred[te] = m.predict(Xv[te]); fac[te] = float(np.mean(np.exp(e)))
+        i += REFIT
+    return pred, fac
+
+def b71_forecasts(D, h, cov=None, seed=0, arms=None):
+    """all B7.1 variance forecasts at horizon h on the reference rows: dict name -> array; plus the frame of the reference"""
+    ref, X, now = ref_har(D, h, True)
+    rows = ref.index; ly = ref.ly.values
+    F = b71_features(D, rows, cov)
+    f = dict(ref=ref.var_bc.values, har5_cal=ref.var_unc.values); info = dict(refits=ref.attrs['refits'])
+    want = set(arms or ['b', 'c', 'd', 'e', 'g', 'g2', 'k', 'h', 'i', 'j1', 'j2'])
+    need = set(want)
+    if want & {'h', 'i'}: need |= {'b', 'c', 'd', 'e', 'g', 'k'}
+    for a in ('b', 'c', 'd', 'e', 'k', 'j1'):
+        if a in need and a in F:
+            pred, fac, fit_at, _ = walk_ols(F[a].values, ly, h); f[a] = np.exp(2 * pred) * fac
+            info[f'smear_{a}'] = [float(x) for x in pd.Series(fac).dropna().unique()]
+    if 'g' in need: f['g'], info['fits_g'] = garch_forecasts(D, rows, h, 'g', seed)
+    if 'g2' in need: f['g2'], info['fits_g2'] = garch_forecasts(D, rows, h, 'eg', seed)
+    if want & {'h', 'i'}:
+        M = np.c_[f['b'], f['c'], f['d'], f['e'], f['g'], f['k']]
+        f['h'] = M.mean(1)
+        f['i'], Wb = boa(M, ref.realized.values, h)
+        info['boa_weights_last'] = dict(zip(['b', 'c', 'd', 'e', 'g', 'k'], [float(x) for x in Wb[np.flatnonzero(np.all(np.isfinite(Wb), 1))[-1]]]))
+        info['boa_weights_mean'] = dict(zip(['b', 'c', 'd', 'e', 'g', 'k'], [float(x) for x in np.nanmean(Wb, 0)]))
+    if 'j2' in need and 'j2' in F:
+        pj, fj = walk_gbm(F['j2'].values, 2 * ly, h); f['j2'] = np.exp(pj) * fj
+        info['smear_j2'] = [float(x) for x in pd.Series(fj).dropna().unique()]
+    return f, ref, info
+
+def mag1dcal_var(D, rows):
+    """the bot's mag_1d_cal HAR level on rv1 (walk().pred, no correction), squared, as a 1-day variance (level mismatch: reported only)"""
+    MG = lib.snap('magnitude'); W = MG.walk(D.rv1, 1, cal=True)
+    return (W.pred ** 2).reindex(rows).values
+
+def eval_race(f, realized, rows, names, win, h, key_of, seed, ref='ref', mcs_names=None, mcs_key=None):
+    """QLIKE / MSE log, relative gain, DM-HLN vs the reference and the MCS on the common scored origins of a window"""
+    m = wmask(rows, win, h) & np.isfinite(realized) & np.isfinite(f[ref])
+    for a in names: m &= np.isfinite(f[a])
+    out = dict(n=int(m.sum()), window=[str(win[0].date()), str(win[1].date())], arms={})
+    if m.sum() < 30: out['note'] = 'too few origins'; return out
+    rv = realized[m]; ql = {a: LS.qlike(rv, f[a][m]) for a in [ref] + list(names)}
+    ms = {a: (np.log(rv) - np.log(f[a][m])) ** 2 for a in [ref] + list(names)}
+    out['ref_qlike'] = float(ql[ref].mean()); out['ref_mse_log'] = float(ms[ref].mean())
+    for a in names:
+        d = ql[ref] - ql[a]; dm = LS.dm_hln(d, h=h, key=key_of(a))
+        out['arms'][a] = dict(qlike=float(ql[a].mean()), gain=float(1 - ql[a].mean() / ql[ref].mean()), mse_log=float(ms[a].mean()),
+                              mse_gain=float(1 - ms[a].mean() / ms[ref].mean()), dm_stat=dm['stat'], dm_p=dm['p_one'], d_mean=float(d.mean()))
+    mn = mcs_names if mcs_names is not None else [ref] + list(names)
+    L = np.c_[[ql[a] for a in mn]].T
+    mc = LS.mcs(L, alpha=.10, B=5000, seed=seed, key=mcs_key)
+    out['mcs'] = dict(included=[mn[i] for i in range(len(mn)) if mc['p'][i] >= .10], p=dict(zip(mn, [float(x) for x in mc['p']])), block=mc['block'])
+    out['_d'] = {a: pd.Series(ql[ref] - ql[a], index=rows[m]) for a in names}
+    out['_ql'] = {a: pd.Series(ql[a], index=rows[m]) for a in [ref] + list(names)}
+    return out
+
+def run_b71(D, K, cov, cm_end, seed, binance_fn=None):
+    log('B7.1: forecasts')
+    R = dict(h={}, info={})
+    key_of = lambda a: K[f'B7.1-{a}']
+    for h in (1, 7):
+        f, ref, info = b71_forecasts(D, h, cov, seed)
+        rows = ref.index; rv = ref.realized.values
+        if cm_end is not None:
+            for a in ('j1', 'j2'): f[a] = np.where(rows <= cm_end + pd.Timedelta(days=1), f[a], np.nan)
+        if h == 1: f['mag_1d_cal_rv1'] = mag1dcal_var(D, rows)
+        res = dict(windows={}, j_windows={}, n_rows=len(rows), first_forecast=str(rows[np.flatnonzero(np.isfinite(f['ref']))[0]].date()))
+        main = B71_FULL
+        for w, win in WIN.items():
+            e = eval_race(f, rv, rows, main, win, h, key_of, seed + h, mcs_key=K['B7.1-b'])
+            # reported beside: har5_cal (uncorrected) and the bot's mag_1d_cal on rv1, vs the reference, on the same origins
+            m = wmask(rows, win, h) & np.isfinite(rv) & np.isfinite(f['ref'])
+            for a in main: m &= np.isfinite(f[a])
+            for extra in ('har5_cal', 'mag_1d_cal_rv1'):
+                if extra in f and m.sum() > 30 and np.all(np.isfinite(f[extra][m])):
+                    q = LS.qlike(rv[m], f[extra][m]); e.setdefault('reported', {})[extra] = dict(qlike=float(q.mean()), gain=float(1 - q.mean() / LS.qlike(rv[m], f['ref'][m]).mean()))
+            sm = ref.smear.values[m]; s_ = ref.s.values[m]
+            e['ref_smear_mean'] = float(np.nanmean(sm)) if m.any() else None; e['ref_s_mean'] = float(np.nanmean(s_)) if m.any() else None
+            res['windows'][w] = e
+        jw = dict(S1=J_S1, S2=S2, S3=(S3[0], min(S3[1], cm_end) if cm_end is not None else S3[1]))
+        for w, win in jw.items():
+            e = eval_race(f, rv, rows, ['j1', 'j2'], win, h, key_of, seed + 10 + h, mcs_key=K['B7.1-j2'])
+            if e.get('n', 0) >= 30:
+                m = wmask(rows, win, h) & np.isfinite(rv) & np.isfinite(f['ref']) & np.isfinite(f['j1']) & np.isfinite(f['j2'])
+                d = LS.qlike(rv[m], f['j1'][m]) - LS.qlike(rv[m], f['j2'][m]); dm = LS.dm_hln(d, h=h, key=K['B7.1-j2'])
+                e['j2_vs_j1'] = dict(d_mean=float(d.mean()), dm_stat=dm['stat'], dm_p=dm['p_one'], gain=float(d.mean() / LS.qlike(rv[m], f['j1'][m]).mean()))
+            res['j_windows'][w] = e
+        # PBO over the 9 full-span arms on S1 + S2 (CSCV, 16 blocks; performance = -QLIKE)
+        m = (wmask(rows, S1, h) | wmask(rows, S2, h)) & np.isfinite(rv)
+        for a in main: m &= np.isfinite(f[a])
+        Mx = np.c_[[-LS.qlike(rv[m], f[a][m]) for a in main]].T
+        res['pbo'] = dict(pbo=LS.pbo_cscv(Mx, 16, key=K['B7.1-b'])['pbo'], n=int(m.sum()), arms=main)
+        res['info'] = info; res['_f'] = f; res['_rows'] = rows; res['_rv'] = rv
+        R['h'][h] = res
+    R['cm_end'] = str(cm_end) if cm_end is not None else None
+    # mag_1d hit rate vs its base rate (secondary metric): magnitude.grade on the windows (the binary source on rv1)
+    MG = lib.snap('magnitude'); W1 = MG.walk(D.rv1, 1)
+    R['mag_1d_hit'] = {w: MG.grade(W1[wmask(W1.index, win, 1)], 1) for w, win in WIN.items()}
+    return R
+
+# ===================================================================================================================== B7.2 tail models (VaR, ES)
+TAUS2 = (.01, .025, .975, .99)
+TAUS2_LIT = (.05, .10, .90, .95)
+CELLS2 = [('L', .01), ('L', .025), ('R', .99), ('R', .975)]
+
+def wf_schedule(N, h, refit=REFIT, min_train=MINTRAIN):
+    """(fit row i, training rows [0, i - h), block [i, i + refit)) on consecutive daily rows"""
+    out = []; i = min_train
+    while i < N: out.append((i, i - h, slice(i, min(i + refit, N)))); i += refit
+    return out
+
+def t_quant_es(df, loc, sc, tau):
+    x = sst.t.ppf(tau, df); f = sst.t.pdf(x, df)
+    if tau < .5: es = -(df + x * x) / (df - 1) * f / tau
+    else: es = (df + x * x) / (df - 1) * f / (1 - tau)
+    return loc + sc * x, loc + sc * es
+
+def gpd_fit(exc):
+    """GPD (xi, beta) by ML (scipy, loc 0); xi capped at 0.95 so that the ES exists"""
+    try:
+        xi, _, be = sst.genpareto.fit(exc, floc=0.)
+        if not (np.isfinite(xi) and np.isfinite(be) and be > 0): raise ValueError
+    except Exception:
+        m = exc.mean(); v = exc.var(); xi = .5 * (1 - m * m / v); be = .5 * m * (m * m / v + 1)
+    return float(min(xi, .95)), float(be)
+
+def evt_tail(L, p_tail=.075):
+    """McNeil-Frey on losses L (larger = worse): threshold u = the 92.5% quantile, GPD on the excesses"""
+    L = np.asarray(L, float); L = L[np.isfinite(L)]; n = len(L); u = float(np.quantile(L, 1 - p_tail)); exc = L[L > u] - u; k = len(exc)
+    xi, be = gpd_fit(exc)
+    return dict(u=u, xi=xi, beta=be, k=k, n=n)
+
+def evt_var_es(t, p):
+    """VaR and ES of the losses at tail probability p (< k/n)"""
+    u, xi, be, k, n = t['u'], t['xi'], t['beta'], t['k'], t['n']; a = n / k * p
+    var = u - be * math.log(a) if abs(xi) < 1e-8 else u + be / xi * (a ** (-xi) - 1)
+    es = var / (1 - xi) + (be - xi * u) / (1 - xi)
+    return var, es
+
+def evt_cdf_loss(t, Lsorted, x):
+    """P(L <= x) for a component: empirical below the threshold, GPD above (vectorized over x)"""
+    x = np.asarray(x, float); n = t['n']; k = t['k']; u = t['u']; xi = t['xi']; be = t['beta']
+    emp = np.searchsorted(Lsorted, x, side='right') / n
+    y = np.maximum(x - u, 0.)
+    tail = 1 - k / n * (np.maximum(1 + xi * y / be, 1e-300) ** (-1 / xi) if abs(xi) > 1e-8 else np.exp(-y / be))
+    return np.where(x > u, tail, emp)
+
+def hmm2_fit(x, iters=200, tol=1e-8):
+    """2-state Gaussian HMM by EM (scaled forward-backward); returns params and the smoothed state probabilities"""
+    x = np.asarray(x, float); n = len(x); v = x.var(); mu = np.array([0., 0.]); var = np.array([.5 * v, 2. * v])
+    A = np.array([[.95, .05], [.10, .90]]); p0 = np.array([.8, .2]); llp = -np.inf
+    for it in range(iters):
+        B = np.exp(-.5 * (x[:, None] - mu) ** 2 / var) / np.sqrt(2 * np.pi * var) + 1e-300
+        al = np.empty((n, 2)); c = np.empty(n); a = p0 * B[0]; c[0] = a.sum(); al[0] = a / c[0]
+        for t in range(1, n):
+            a = (al[t - 1] @ A) * B[t]; c[t] = a.sum(); al[t] = a / c[t]
+        be = np.empty((n, 2)); be[-1] = 1.
+        for t in range(n - 2, -1, -1):
+            be[t] = (A @ (B[t + 1] * be[t + 1])) / c[t + 1]
+        g = al * be; g /= g.sum(1, keepdims=True)
+        xi_ = (al[:-1, :, None] * A[None] * (B[1:] * be[1:])[:, None, :]) / c[1:, None, None]
+        A = xi_.sum(0) / g[:-1].sum(0)[:, None]; A /= A.sum(1, keepdims=True); p0 = g[0]
+        w = g.sum(0); mu = (g * x[:, None]).sum(0) / w; var = np.maximum((g * (x[:, None] - mu) ** 2).sum(0) / w, 1e-6)
+        ll = np.log(c).sum()
+        if abs(ll - llp) < tol: break
+        llp = ll
+    s = int(np.argmax(var))
+    return dict(mu=mu, var=var, A=A, p0=p0, stress=s, ll=float(ll), iters=it + 1), g
+
+def hmm2_filter(x, P):
+    """filtered state probabilities with fixed parameters (NaN observations skipped: the prediction step only)"""
+    mu, var, A = P['mu'], P['var'], P['A']; n = len(x); al = np.empty((n, 2)); a = P['p0'].copy()
+    for t in range(n):
+        if np.isfinite(x[t]):
+            b = np.exp(-.5 * (x[t] - mu) ** 2 / var) / np.sqrt(2 * np.pi * var) + 1e-300; a = a * b; a /= a.sum()
+        al[t] = a; a = a @ A
+    return al
+
+def mix_quantile(comps, w_s, tau, lo=-60., hi=60.):
+    """quantile at tau of the mixture w_s F_stress + (1 - w_s) F_calm of z; comps = (stress, calm), each a dict with the two EVT tails and
+    the sorted pool; vectorized over w_s"""
+    w_s = np.asarray(w_s, float); a = np.full(len(w_s), lo); b = np.full(len(w_s), hi)
+    def F(cp, x):
+        # P(z <= x): left tail by the loss L = -z, right tail by z, empirical in between
+        zs = cp['z']; n = len(zs); emp = np.searchsorted(zs, x, side='right') / n
+        tl, tr = cp['L'], cp['R']
+        yl = np.maximum(-x - tl['u'], 0.); Fl = tl['k'] / n * np.maximum(1 + tl['xi'] * yl / tl['beta'], 1e-300) ** (-1 / tl['xi'])
+        yr = np.maximum(x - tr['u'], 0.); Fr = 1 - tr['k'] / n * np.maximum(1 + tr['xi'] * yr / tr['beta'], 1e-300) ** (-1 / tr['xi'])
+        return np.where(-x > tl['u'], Fl, np.where(x > tr['u'], Fr, emp))
+    for _ in range(60):
+        m = (a + b) / 2; v = w_s * F(comps[0], m) + (1 - w_s) * F(comps[1], m)
+        le = v < tau; a = np.where(le, m, a); b = np.where(le, b, m)
+    return (a + b) / 2
+
+def evt_comp(z):
+    zs = np.sort(z[np.isfinite(z)]); return dict(z=zs, L=evt_tail(-zs), R=evt_tail(zs), n=len(zs))
+
+def b72_inputs(D):
+    """daily rows from 2014: engine-close h-day returns, sigma-hat (h = 1, 5, 7), CQR features"""
+    P = D.P[D.P.index >= T('2014-01-01')]; idx = P.index; lp = np.log(P.values)
+    Gd = D.G.reindex(idx)
+    sv = np.sqrt(Gd.rv5)
+    dw = pd.Series(idx.dayofweek, index=idx)
+    out = dict(idx=idx, r={}, sig={}, sw={}, refs={}, Xq={})
+    base = pd.DataFrame(dict(sd=sv, sw_=sv.rolling(5).mean(), sm=sv.rolling(22).mean(), sp=np.sqrt(Gd.rsp), sn=np.sqrt(Gd.rsn)), index=idx)
+    for h in (1, 5, 7):
+        r = np.full(len(idx), np.nan); r[:-h] = lp[h:] - lp[:-h]; out['r'][h] = r
+        ref = ref_har(D, h)[0]; out['refs'][h] = ref
+        s, sw = sigma_hat_h(D, h, ref); out['sig'][h] = s.reindex(idx).values; out['sw'][h] = str(sw.date())
+        wk = sum(((dw + j) % 7 >= 5).astype(float) for j in range(1, h + 1)) / h
+        out['Xq'][h] = base.assign(wk=wk.values)
+    return out
+
+def b72_models(D, I, seed, cov=None, horizons=((1, 'all'), (5, 'nocqr'), (7, 'cqr'))):
+    """walk-forward quantiles and ES of the h-day return per arm and benchmark. Returns {h: {model: dict(q=(n,4), es=(n,4), qz=...)}}"""
+    from sklearn.ensemble import HistGradientBoostingRegressor as HGB
+    idx = I['idx']; N = len(idx); res = {}; diag = {}
+    for h, which in horizons:
+        r = I['r'][h]; sg = I['sig'][h]; z = r / sg; Xq = I['Xq'][h]
+        M = {}; dg = dict(fits=[])
+        sched = wf_schedule(N, h)
+        def new(): return dict(q=np.full((N, 4), np.nan), es=np.full((N, 4), np.nan))
+        # benchmarks: Gaussian x sigma-hat and historical 2-year simulation (every row)
+        g = new(); zq = sst.norm.ppf(TAUS2)
+        g['q'] = sg[:, None] * zq[None]; esz = np.array([-sst.norm.pdf(zq[0]) / .01, -sst.norm.pdf(zq[1]) / .025, sst.norm.pdf(zq[2]) / .025, sst.norm.pdf(zq[3]) / .01])
+        g['es'] = sg[:, None] * esz[None]; M['gauss'] = g
+        hs = new()
+        for t in range(N):
+            a = max(0, t - 730); b = t - h + 1       # origins s in [t - 730, t - h]: closed by the end of day t
+            if b - a < 250: continue
+            x = r[a:b]; x = x[np.isfinite(x)]
+            if len(x) < 250: continue
+            q = np.quantile(x, TAUS2); hs['q'][t] = q
+            hs['es'][t] = [x[x <= q[0]].mean(), x[x <= q[1]].mean(), x[x >= q[2]].mean(), x[x >= q[3]].mean()]
+        M['hist'] = hs
+        if which in ('all', 'nocqr'):
+            mt, me, mh = new(), new(), new(); hmm_log = []
+            z1 = I['r'][1] / I['sig'][1]                       # 1-day residuals: obs of day t+1 = z1[t]
+            obs = np.r_[np.nan, z1[:-1]]                        # obs[t] = the standardized return observed on day t
+            for i, n_tr, blk in sched:
+                zp = z[:n_tr]; zp = zp[np.isfinite(zp)]
+                if len(zp) < 250: continue
+                # Student t (location-scale, ML)
+                df, loc, sc = sst.t.fit(zp); df = max(df, 2.05)
+                qs, es = zip(*[t_quant_es(df, loc, sc, tau) for tau in TAUS2])
+                mt['q'][blk] = sg[blk, None] * np.array(qs)[None]; mt['es'][blk] = sg[blk, None] * np.array(es)[None]
+                # EVT (McNeil-Frey) per tail
+                tl = evt_tail(-zp); tr = evt_tail(zp)
+                vl1, el1 = evt_var_es(tl, .01); vl2, el2 = evt_var_es(tl, .025); vr2, er2 = evt_var_es(tr, .025); vr1, er1 = evt_var_es(tr, .01)
+                me['q'][blk] = sg[blk, None] * np.array([-vl1, -vl2, vr2, vr1])[None]; me['es'][blk] = sg[blk, None] * np.array([-el1, -el2, er2, er1])[None]
+                # EVT with a 2-state HMM stress probability
+                ob = obs[1:i]; okb = np.isfinite(ob)              # 1-day obs of days 1..i-1 (label-closed at the refit, n = i - h)
+                P_, gam = hmm2_fit(ob[okb])
+                st_day = np.full(N, -1); dd = np.arange(1, i)[okb]; st_day[dd] = np.argmax(gam, 1)
+                sidx = np.arange(n_tr); first = sidx + 1                     # the first day of the window of origin s
+                stt = np.where(first < N, st_day[np.minimum(first, N - 1)], -1)
+                zz = z[:n_tr]; ok = np.isfinite(zz) & (stt >= 0)
+                comps = []
+                for s_ in (P_['stress'], 1 - P_['stress']):
+                    zc = zz[ok & (stt == s_)]
+                    comps.append(evt_comp(zc) if len(zc) >= 100 else evt_comp(zz[ok]))
+                al = hmm2_filter(obs, P_)                         # al[t] uses obs through day t
+                pred = al @ P_['A']                               # state probabilities for day t + 1
+                ws = pred[blk, P_['stress']]
+                qv = np.c_[[mix_quantile(comps, ws, tau) for tau in TAUS2]].T
+                mh['q'][blk] = sg[blk, None] * qv
+                esv = np.zeros((len(ws), 4))
+                for j, tau in enumerate(TAUS2):
+                    if tau < .5: us = tau * (np.arange(20) + .5) / 20
+                    else: us = 1 - (1 - tau) * (np.arange(20) + .5) / 20
+                    esv[:, j] = np.mean(np.c_[[mix_quantile(comps, ws, u) for u in us]], 0)
+                mh['es'][blk] = sg[blk, None] * esv
+                hmm_log.append(dict(row=int(i), day=str(idx[i].date()), stress_var=float(P_['var'][P_['stress']]), calm_var=float(P_['var'][1 - P_['stress']]),
+                                    p_stay_stress=float(P_['A'][P_['stress'], P_['stress']]), n_stress=int((stt[ok] == P_['stress']).sum()), n=int(ok.sum()), iters=P_['iters']))
+                dg['fits'].append(dict(row=int(i), day=str(idx[i].date()), t_df=float(df), t_loc=float(loc), t_scale=float(sc), evt_L=dict(xi=tl['xi'], beta=tl['beta'], u=tl['u'], k=tl['k']),
+                                       evt_R=dict(xi=tr['xi'], beta=tr['beta'], u=tr['u'], k=tr['k'])))
+            M['t'], M['evt'], M['evt_hmm'] = mt, me, mh; dg['hmm'] = hmm_log
+            # quantile GBM on the CQR inputs (not conformalized)
+            mq = new(); Xv = Xq.values
+            for i, n_tr, blk in sched:
+                k = np.isfinite(r[:n_tr]) & np.all(np.isfinite(Xv[:n_tr]), 1)
+                if k.sum() < 500: continue
+                okp = np.all(np.isfinite(Xv[blk]), 1)
+                for j, tau in enumerate(TAUS2):
+                    mdl = HGB(loss='quantile', quantile=tau, **LS.GBM).fit(Xv[:n_tr][k], r[:n_tr][k])
+                    qq = np.full(blk.stop - blk.start, np.nan); qq[okp] = mdl.predict(Xv[blk][okp]); mq['q'][blk, j] = qq
+            M['qgbm'] = mq
+        if which in ('all', 'cqr'):
+            for nm, Xc in (('cqr', Xq), ('cqr_fund', Xq.assign(fund=cov['fund'].reindex(idx).fillna(0.).values if cov is not None else 0.,
+                                                                 afund=cov['afund'].reindex(idx).fillna(0.).values if cov is not None else 0.,
+                                                                 av=(cov['fund'].reindex(idx).notna().astype(float).values if cov is not None else 0.)))):
+                if nm == 'cqr_fund' and cov is None: continue
+                Xv = Xc.values; levs = TAUS2 + TAUS2_LIT
+                raw = np.full((N, len(levs)), np.nan)
+                for i, n_tr, blk in sched:
+                    k = np.isfinite(r[:n_tr]) & np.all(np.isfinite(Xv[:n_tr]), 1)
+                    if k.sum() < 500: continue
+                    okp = np.all(np.isfinite(Xv[blk]), 1)
+                    for j, tau in enumerate(levs):
+                        b_ = qr_fit(Xv[:n_tr][k], r[:n_tr][k], tau)
+                        qq = np.full(blk.stop - blk.start, np.nan); qq[okp] = qr_predict(b_, Xv[blk][okp]); raw[blk, j] = qq
+                adj = conformal_shift(raw, r, h, levs)
+                mc = new(); mc['q'] = adj[:, :4]; mc['q_lit'] = adj[:, 4:]; mc['q_raw'] = raw
+                M[nm] = mc
+        res[h] = M; diag[h] = dg
+    return res, diag
+
+def conformal_shift(raw, y, h, levs, min_n=250, window=None):
+    """per-level conformal shift: at origin t, the label-closed out-of-sample scores e_s = y_s - q_s (s <= t - h); lower levels add the
+    floor((n+1) tau)-th smallest score, upper levels the ceil((n+1) tau)-th (window: only the last `window` scores)"""
+    import bisect
+    N, m = raw.shape; out = np.full((N, m), np.nan); lists = [[] for _ in range(m)]; fifo = [[] for _ in range(m)]
+    for t in range(N):
+        s = t - h
+        if s >= 0 and np.isfinite(y[s]):
+            for j in range(m):
+                if np.isfinite(raw[s, j]):
+                    e = y[s] - raw[s, j]; bisect.insort(lists[j], e); fifo[j].append(e)
+                    if window and len(fifo[j]) > window:
+                        old = fifo[j].pop(0); del lists[j][bisect.bisect_left(lists[j], old)]
+        for j in range(m):
+            if not np.isfinite(raw[t, j]): continue
+            L = lists[j]; n = len(L)
+            if n < min_n: continue
+            tau = levs[j]
+            k = int(math.floor((n + 1) * tau)) if tau < .5 else int(math.ceil((n + 1) * tau))
+            k = min(max(k, 1), n); out[t, j] = raw[t, j] + L[k - 1]
+    return out
+
+def b72_eval(I, MOD, K, seed):
+    """per horizon, model and window: coverage, independence, rate CI, tick loss, DM vs both benchmarks, MCS, ES test"""
+    idx = I['idx']; out = {}
+    names_h = {1: ['t', 'evt', 'evt_hmm', 'cqr', 'qgbm'], 5: ['t', 'evt', 'evt_hmm', 'qgbm'], 7: ['cqr']}
+    for h, names in names_h.items():
+        r = I['r'][h]; M = MOD[h]; oh = {}
+        for w, win in list(WIN.items()) + [('F1', FUND_WIN['S1']), ('F2', FUND_WIN['S2'])]:
+            if w in ('F1', 'F2') and h not in (1, 7): continue
+            nm = names + (['cqr_fund'] if (w in ('F1', 'F2') and 'cqr' in names and 'cqr_fund' in M) else [])
+            m = wmask(idx, win, h) & np.isfinite(r)
+            for a in nm + ['gauss', 'hist']: m &= np.all(np.isfinite(M[a]['q']), 1)
+            n = int(m.sum()); ow = dict(n=n, window=[str(win[0].date()), str(win[1].date())], cells={})
+            if n < 100: ow['note'] = 'too few origins'; oh[w] = ow; continue
+            rr = r[m]; pos = np.flatnonzero(m); nov = np.arange(0, n, h)        # non-overlapping subsample for h > 1
+            for ci, (side, tau) in enumerate(CELLS2):
+                j = TAUS2.index(tau); cell = dict(); L = {}
+                for a in nm + ['gauss', 'hist']:
+                    q = M[a]['q'][m, j]; hit = (rr < q) if side == 'L' else (rr > q)
+                    pnom = tau if side == 'L' else 1 - tau
+                    sub = hit if h == 1 else hit[nov]
+                    ku = LS.kupiec(sub, pnom, key=K['B7.2-t']); ch = LS.christoffersen(sub.astype(int), pnom, key=K['B7.2-t'])
+                    ci_ = fb_ci(hit.astype(float), K['B7.2-t'])
+                    tick = LS.pinball(rr, q, tau); L[a] = tick
+                    c = dict(rate=float(hit.mean()), n_hits=int(hit.sum()), rate_ci90=[ci_['lo'], ci_['hi']], kupiec_p=ku['p'], lr_ind_p=ch['p_ind'], lr_cc_p=ch['p_cc'],
+                             n_test=int(len(sub)), hits_test=int(sub.sum()), tick=float(tick.mean()))
+                    if 'es' in M[a] and np.all(np.isfinite(M[a]['es'][m, j])):
+                        es = M[a]['es'][m, j]
+                        if side == 'L': z2 = 1 - np.sum(rr * hit / es) / (n * pnom)
+                        else: z2 = 1 - np.sum((-rr) * hit / (-es)) / (n * pnom)
+                        c['es_z2'] = float(z2)
+                    cell[a] = c
+                for a in nm:
+                    for b in ('gauss', 'hist'):
+                        d = L[b] - L[a]; dm = LS.dm_hln(d, h=h, key=K.get(f'B7.2-{a}', K['B7.2-cqr']))
+                        cell[a][f'dm_vs_{b}'] = dict(stat=dm['stat'], p=dm['p_one'], d_mean=float(d.mean()), gain=float(d.mean() / L[b].mean()))
+                mn = nm + ['gauss', 'hist']
+                mc = LS.mcs(np.c_[[L[a] for a in mn]].T, alpha=.10, B=5000, seed=seed + 7 * h + ci, key=K['B7.2-t'])
+                cell['_mcs'] = dict(included=[mn[i] for i in range(len(mn)) if mc['p'][i] >= .10], p=dict(zip(mn, [float(x) for x in mc['p']])))
+                ow['cells'][f'{side}{tau}'] = cell
+            ow['_tick'] = {a: sum(LS.pinball(rr, M[a]['q'][m, TAUS2.index(tau)], tau) for _, tau in CELLS2) for a in nm + ['gauss', 'hist']}
+            # literal CQR levels 5/10/90/95: per-side coverage (reported)
+            if 'cqr' in nm and 'q_lit' in M['cqr']:
+                ql = M['cqr']['q_lit'][m]; ow['cqr_literal_coverage'] = {str(tau): float(np.mean(rr < ql[:, j]) if tau < .5 else np.mean(rr > ql[:, j])) for j, tau in enumerate(TAUS2_LIT)}
+            oh[w] = ow
+        out[h] = oh
+    return out
+
+def b72_es_tests(I, MOD, K, seed, B=2000):
+    """Acerbi-Szekely Z2 with p by simulation from each arm's own predictive tail (non-overlapping origins for h > 1), S1 and S2"""
+    idx = I['idx']; out = {}; rng0 = np.random.default_rng(seed)
+    for h, names in {1: ['gauss', 't', 'evt', 'evt_hmm', 'hist'], 5: ['gauss', 't', 'evt', 'evt_hmm', 'hist']}.items():
+        r = I['r'][h]; M = MOD[h]; oh = {}
+        for w, win in (('S1', S1), ('S2', S2)):
+            m = wmask(idx, win, h) & np.isfinite(r)
+            for a in names: m &= np.all(np.isfinite(M[a]['q']), 1) & np.all(np.isfinite(M[a]['es']), 1)
+            pos = np.flatnonzero(m)[::h]; rr = r[pos]; ow = {}
+            for (side, tau) in CELLS2:
+                j = TAUS2.index(tau); pnom = tau if side == 'L' else 1 - tau
+                for a in names:
+                    q = M[a]['q'][pos, j]; es = M[a]['es'][pos, j]
+                    x = rr if side == 'L' else -rr; v = q if side == 'L' else -q; e_ = es if side == 'L' else -es
+                    # the arm's predictive tail beyond VaR as an exponential-type tail matched to (VaR, ES): x = v - (v - e) * Exp(1) mean-matched
+                    def sampler(rng, n, v=v, e_=e_, pnom=pnom):
+                        u = rng.random(n); tail = u < pnom
+                        out_ = v + 1.0 * np.abs(v) + 1.
+                        return np.where(tail, v + (e_ - v) * rng.exponential(1., n), out_)
+                    zt = LS.acerbi_szekely_z2(x, v, e_, pnom, sampler=sampler, B=B, seed=int(rng0.integers(1 << 30)), key=K['B7.2-t'])
+                    ow.setdefault(f'{side}{tau}', {})[a] = dict(z2=zt['z2'], p=zt['p'], n=len(pos))
+            oh[w] = ow
+        out[h] = oh
+    return out
+
+# ===================================================================================================================== corrected CORP (ties pooled)
+def corp_pooled(p, y, B=500, seed=0, level=.90, key=None):
+    """CORP Brier decomposition (Dimitriadis-Gneiting-Jordan 2021) with the PAV recalibration as a function of p (tied forecasts pooled):
+    S = MCB - DSC + UNC; MCB's consistency band from outcomes resampled under calibration (y* ~ Bernoulli(p)), `level` quantile.
+    Corrects lib_stats.corp, whose PAV runs over the sorted sequence without pooling ties (D-B7-3)."""
+    lib.register().require(key)
+    from sklearn.isotonic import isotonic_regression
+    p = np.asarray(p, float); y = np.asarray(y, float); u, inv = np.unique(p, return_inverse=True); cnt = np.bincount(inv).astype(float)
+    def dec(yy):
+        sy = np.bincount(inv, weights=yy); fit = isotonic_regression(sy / cnt, sample_weight=cnt, increasing=True)
+        r = fit[inv]; yb = yy.mean()
+        Sp = np.mean((p - yy) ** 2); Sr = np.mean((r - yy) ** 2); Sc = np.mean((yb - yy) ** 2)
+        return Sp - Sr, Sc - Sr, Sc
+    mcb, dsc, unc = dec(y); rng = np.random.default_rng(seed)
+    band = [dec((rng.random(len(p)) < p).astype(float))[0] for _ in range(B)]
+    hi = float(np.quantile(band, level))
+    return dict(mcb=float(mcb), dsc=float(dsc), unc=float(unc), mcb_band_hi=hi, mcb_inside=bool(mcb <= hi), B=B, n=len(p), n_unique=len(u))
+
+# ===================================================================================================================== B7.3 magnitude sources
+B73_SRC = dict(mag_1d=(1, False), mag_7d=(7, False), mag_1d_cal=(1, True))
+
+def run_b73(D, K, seed):
+    log('B7.3: magnitude sources')
+    MG = lib.snap('magnitude'); out = {}
+    for s, (h, cal) in B73_SRC.items():
+        W = MG.walk(D.rv1, h, cal); idx = W.index; p = W.p.values; y = W.y.values
+        clim = W.y.shift(h).rolling(60, min_periods=60).mean().values
+        ok = np.isfinite(p) & np.isfinite(y)
+        closed_n = pd.Series(ok.astype(int), index=idx).shift(h).fillna(0).cumsum().values   # pairs closed by the end of day t (s <= t - h)
+        first = idx[np.flatnonzero(closed_n >= 180)[0]]
+        refits = pd.date_range(first, idx[-1], freq='90D')
+        oo = idx[ok]
+        iso = np.full(len(idx), np.nan); pl = np.full(len(idx), np.nan)
+        iso[ok] = LS.wf_isotonic(oo, p[ok], y[ok], h, refits, key=K[f'B7.3-{s}-isotonic'])
+        pl[ok] = LS.wf_platt(oo, p[ok], y[ok], h, refits, key=K[f'B7.3-{s}-platt'])
+        F = dict(raw=p, isotonic=iso, platt=pl, clim=clim); res = dict(h=h, cal=cal, first_recal=str(first.date()), windows={})
+        for w, win in WIN.items():
+            m = wmask(idx, win, h) & np.isfinite(y)
+            for v in F.values(): m &= np.isfinite(v)
+            n = int(m.sum()); ow = dict(n=n)
+            if n < 100: ow['note'] = 'too few origins'; res['windows'][w] = ow; continue
+            yy = y[m]; bs = {k: (v[m] - yy) ** 2 for k, v in F.items()}; lsc = {k: -LS.log_score(v[m], yy) for k, v in F.items()}
+            ow['base_rate'] = float(yy.mean()); ow['bs'] = {k: float(v.mean()) for k, v in bs.items()}
+            for k in ('raw', 'isotonic', 'platt'):
+                kk = K[f'B7.3-{s}-isotonic'] if k != 'platt' else K[f'B7.3-{s}-platt']
+                d = bs['clim'] - bs[k]; dm = LS.dm_hln(d, h=h, key=kk)
+                dl = lsc['clim'] - lsc[k]; dml = LS.dm_hln(dl, h=h, key=kk)
+                cp = corp_pooled(F[k][m], yy, B=500, seed=seed + h, key=kk)
+                cl = LS.corp(F[k][m], yy, 'brier', B=500, seed=seed + h, key=kk)
+                ow[k] = dict(bss=float(1 - bs[k].mean() / bs['clim'].mean()), dm_stat=dm['stat'], dm_p=dm['p_one'], lss=float(1 - lsc[k].mean() / lsc['clim'].mean()),
+                             dm_log_stat=dml['stat'], dm_log_p=dml['p_one'], corp=cp, corp_lib=dict(mcb=cl['mcb'], dsc=cl['dsc'], unc=cl['unc'], mcb_band_hi=cl['mcb_band_hi'], mcb_inside=cl['mcb_inside']))
+            res['windows'][w] = ow
+        out[s] = res
+    return out
+
+# ===================================================================================================================== quantile regression (dual LP, HiGHS dual simplex)
+def qr_fit(X, y, tau):
+    """linear quantile regression with intercept: the dual LP (Koenker) min -y'a s.t. X'a = (1 - tau) X'1, 0 <= a <= 1; beta = -the
+    equality marginals (checked equal to the primal on development data)"""
+    Xc = np.c_[np.ones(len(X)), X]
+    r = sopt.linprog(-y, A_eq=Xc.T, b_eq=(1 - tau) * Xc.sum(0), bounds=(0, 1), method='highs-ds')
+    if r.status != 0: raise RuntimeError(f'QR LP status {r.status}')
+    return -r.eqlin.marginals
+
+def qr_predict(beta, X): return beta[0] + np.asarray(X) @ beta[1:]
+
+# ===================================================================================================================== B7.4 distributional horse race
+GRID = np.round(np.arange(1, 100) / 100., 2)
+B74_MEMBERS = ['a', 'b', 'c', 'd', 'e']
+B74_RACE = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'ii', 'iii', 'iv', 'v']
+B74_COUNTED = ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'ii', 'iii', 'iv', 'v']
+
+def qcdf(Q, x):
+    """CDF of the distribution with quantiles Q at GRID (piecewise linear) and exponential tails of mass 1% each; vectorized over x"""
+    sL = max(Q[1] - Q[0], 1e-12); sR = max(Q[98] - Q[97], 1e-12)
+    x = np.asarray(x, float)
+    mid = np.interp(x, Q, GRID)
+    return np.where(x < Q[0], .01 * np.exp((x - Q[0]) / sL), np.where(x > Q[98], 1 - .01 * np.exp(-(x - Q[98]) / sR), mid))
+
+def qpdf(Q, x):
+    sL = max(Q[1] - Q[0], 1e-12); sR = max(Q[98] - Q[97], 1e-12); x = np.asarray(x, float)
+    k = np.clip(np.searchsorted(Q, x, side='right') - 1, 0, 97); dq = np.maximum(Q[k + 1] - Q[k], 1e-12)
+    return np.where(x < Q[0], .01 / sL * np.exp((x - Q[0]) / sL), np.where(x > Q[98], .01 / sR * np.exp(-(x - Q[98]) / sR), .01 / dq))
+
+def strict(Q):
+    Q = np.sort(np.asarray(Q, float)); return Q + 1e-10 * np.arange(len(Q))
+
+def pool_quantiles(Qs, w, taus=GRID, beta_ab=None):
+    """quantiles of the linear pool sum_j w_j F_j (optionally beta-transformed: G = B_ab(H)) at levels taus"""
+    xs = np.unique(np.concatenate([np.r_[Q[0] - 8 * max(Q[1] - Q[0], 1e-9), Q, Q[98] + 8 * max(Q[98] - Q[97], 1e-9)] for Q in Qs]))
+    H = sum(wj * qcdf(Q, xs) for wj, Q in zip(w, Qs)); H = np.maximum.accumulate(H) + 1e-13 * np.arange(len(H))
+    lev = taus if beta_ab is None else sst.beta.ppf(taus, beta_ab[0], beta_ab[1])
+    return np.interp(lev, H, xs)
+
+def b74_inputs(D):
+    P = D.P[D.P.index >= T('2014-01-01')]; idx = P.index; lp = np.log(P.values); lr = np.r_[np.nan, np.diff(lp)]
+    Gd = D.G.reindex(idx); sv = np.sqrt(Gd.rv5)
+    I = dict(idx=idx, lr=lr, y={}, sig={}, rvh={}, Xd=pd.DataFrame(dict(sd=sv, sw=sv.rolling(5).mean(), sm=sv.rolling(22).mean()), index=idx).values)
+    I['v30'] = pd.Series(lr).rolling(30, min_periods=15).std().values           # allhz _vol on daily bars (the bar included)
+    I['ewma'] = lib.ewma_sigma(P).values
+    rv5 = Gd.rv5.values
+    for h in (1, 7):
+        y = np.full(len(idx), np.nan); y[:-h] = lp[h:] - lp[:-h]; I['y'][h] = y
+        I['sig'][h] = sigma_hat_h(D, h)[0].reindex(idx).values
+        cs = np.r_[0., np.cumsum(np.nan_to_num(rv5))]; rvh = np.full(len(idx), np.nan); rvh[:-h] = cs[h + 1:] - cs[1:-h] if h > 0 else np.nan
+        I['rvh'][h] = rvh
+    I['sig1'] = I['sig'][1]
+    return I
+
+def fhs_member(AH, vals_scale, y, h, win, min_n, end_shift=0):
+    """allhz FHS: standardized h-day moves z_s = y_s / scale_s; at origin J the quantiles (GRID) of the samples that ended (end = s + h +
+    end_shift <= J) within the last `win` rows (allhz.walk_forward_q, the snapshot), times scale_J"""
+    N = len(y); ok = np.isfinite(y) & np.isfinite(vals_scale) & (vals_scale > 0); s = np.flatnonzero(ok)
+    z = y[s] / vals_scale[s]; end = s + h + end_shift
+    J = np.arange(N)
+    Qz = AH.walk_forward_q(z.astype(np.float64), end.astype(np.int64), J.astype(np.int64), GRID, min_n, win)
+    return Qz * vals_scale[:, None]
+
+def qr_member(I, h, levels=GRID, rolling=None):
+    """99 linear quantile regressions of the h-day return on sigma d/w/m; walk-forward (rows from 2014, refit every 90 from 730, rows
+    [0, i - h) or the last `rolling` of them); predictions sorted (rearrangement, Chernozhukov et al. 2010)"""
+    y = I['y'][h]; X = I['Xd']; N = len(y); out = np.full((N, len(levels)), np.nan)
+    for i, n_tr, blk in wf_schedule(N, h):
+        a = 0 if rolling is None else max(0, n_tr - rolling)
+        k = np.isfinite(y[a:n_tr]) & np.all(np.isfinite(X[a:n_tr]), 1)
+        if k.sum() < 300: continue
+        Xt = X[a:n_tr][k]; yt = y[a:n_tr][k]; okp = np.all(np.isfinite(X[blk]), 1)
+        for j, tau in enumerate(levels):
+            b = qr_fit(Xt, yt, tau); qq = np.full(blk.stop - blk.start, np.nan); qq[okp] = qr_predict(b, X[blk][okp]); out[blk, j] = qq
+    return out
+
+def b74_members(D, I, AH, h):
+    y = I['y'][h]; N = len(y); M = {}
+    M['a'] = fhs_member(AH, I['v30'], y, h, 730, 60)
+    M['b'] = fhs_member(AH, I['sig'][h], y, h, 730, 60)
+    M['c'] = fhs_member(AH, I['ewma'] * math.sqrt(h), y, h, 365, 250, end_shift=1)
+    raw = qr_member(I, h); M['d'] = np.sort(raw, 1)
+    M['e'] = np.sort(conformal_shift(raw, y, h, list(GRID)), 1)
+    rawr = qr_member(I, h, rolling=730); M['h'] = np.sort(conformal_shift(rawr, y, h, list(GRID), window=365), 1)
+    # (g) QRS: exp(HAR log-vol forecast + the current fit's log-vol residuals) x u, u = r / sqrt(realized h-day RV5) (label-closed pool)
+    ref, X, now = ref_har(D, h, smear=False); ly = ref.ly.values
+    pred, fac, fit_at, Rs = walk_ols(X.values, ly, h, smear=False, resid=True)
+    if np.nanmax(np.abs(pred - ref.logvol.values)) > 1e-9: raise RuntimeError('QRS log-vol forecast differs from the reference walk')
+    yhat = pd.Series(pred, index=ref.index).reindex(I['idx']).values; fa = pd.Series(fit_at, index=ref.index).reindex(I['idx']).values
+    u = y / np.sqrt(I['rvh'][h]); g = np.full((N, 99), np.nan); ue = (np.arange(200) + .5) / 200; ee = (np.arange(100) + .5) / 100
+    import bisect
+    pool = []
+    for t in range(N):
+        s = t - h
+        if s >= 0 and np.isfinite(u[s]): bisect.insort(pool, float(u[s]))
+        if not np.isfinite(yhat[t]) or len(pool) < 250 or fa[t] < 0: continue
+        uq = np.quantile(np.asarray(pool), ue); eq = np.quantile(Rs[int(fa[t])], ee)
+        prod = (np.exp(yhat[t] + eq)[:, None] * uq[None, :]).ravel()
+        g[t] = np.quantile(prod, GRID)
+    M['g'] = g
+    return M
+
+def b74_combiners(M, y, h):
+    """f = (i) equal-weight quantile average; (ii) linear pool; (iii) BLP (ML, refit every 90 days from 365 closed pairs); (iv) inverse-CRPS
+    weights shrunk 50% (expanding, label-closed, from 30 pairs); (v) last-90-day winner. All over members a-e."""
+    N = len(y); mem = B74_MEMBERS; ok = np.all([np.all(np.isfinite(M[m]), 1) for m in mem], 0)
+    Qm = {m: np.where(ok[:, None], M[m], np.nan) for m in mem}
+    out = {k: np.full((N, 99), np.nan) for k in ('f', 'ii', 'iii', 'iv', 'v')}
+    out['f'][ok] = np.mean([Qm[m][ok] for m in mem], 0)
+    for t in np.flatnonzero(ok):
+        out['ii'][t] = pool_quantiles([strict(Qm[m][t]) for m in mem], [.2] * 5)
+    C = np.c_[[np.where(ok, LS.crps_quantiles(np.nan_to_num(y), np.nan_to_num(Qm[m])), np.nan) for m in mem]].T     # (N, 5)
+    C[~np.isfinite(y)] = np.nan
+    # (iv) and (v): label-closed CRPS of the members (an origin s enters at t = s + h)
+    cs = np.zeros(5); cn = 0; hist = []; wlog = []
+    for t in range(N):
+        s = t - h
+        if s >= 0 and ok[s] and np.all(np.isfinite(C[s])): cs += C[s]; cn += 1; hist.append(C[s])
+        if not ok[t]: continue
+        if cn >= 30:
+            w = 1. / (cs / cn); w = w / w.sum(); w = .5 * w + .5 / 5
+            out['iv'][t] = np.sum([w[j] * Qm[m][t] for j, m in enumerate(mem)], 0)
+        if len(hist) >= 90:
+            j = int(np.argmin(np.mean(hist[-90:], 0))); out['v'][t] = Qm[mem[j]][t]
+    # (iii) beta-transformed linear pool (Ranjan-Gneiting 2010), ML on the label-closed pairs
+    Fy = np.full((N, 5), np.nan); fy = np.full((N, 5), np.nan)
+    for t in np.flatnonzero(ok & np.isfinite(y)):
+        for j, m in enumerate(mem):
+            Q = strict(Qm[m][t]); Fy[t, j] = qcdf(Q, y[t]); fy[t, j] = qpdf(Q, y[t])
+    closed = pd.Series((ok & np.isfinite(y)).astype(int)).shift(h).fillna(0).cumsum().values
+    first = np.flatnonzero(closed >= 365); params = []
+    if len(first):
+        i = first[0]; th = np.r_[0., 0., np.zeros(4)]
+        while i < N:
+            tr = np.flatnonzero(ok[:i - h] & np.isfinite(y[:i - h]))
+            Fa, fa_ = np.clip(Fy[tr], 1e-9, 1 - 1e-9), np.maximum(fy[tr], 1e-300)
+            def nll(th):
+                a, b = np.exp(th[0]), np.exp(th[1]); lw = np.r_[th[2:], 0.]; w = np.exp(lw - lw.max()); w /= w.sum()
+                H = np.clip(Fa @ w, 1e-12, 1 - 1e-12); hh = fa_ @ w
+                return -np.sum(sst.beta.logpdf(H, a, b) + np.log(hh))
+            r_ = sopt.minimize(nll, th, method='L-BFGS-B', bounds=[(-3, 3), (-3, 3)] + [(-8, 8)] * 4)
+            th = r_.x; a, b = np.exp(th[0]), np.exp(th[1]); lw = np.r_[th[2:], 0.]; w = np.exp(lw - lw.max()); w /= w.sum()
+            params.append(dict(row=int(i), a=float(a), b=float(b), w=[float(x) for x in w], n=len(tr)))
+            for t in range(i, min(i + REFIT, N)):
+                if ok[t]: out['iii'][t] = pool_quantiles([strict(Qm[m][t]) for m in mem], w, beta_ab=(a, b))
+            i += REFIT
+    return out, dict(blp=params)
+
+def berkowitz(pit):
+    z = sst.norm.ppf(np.clip(pit, 1e-6, 1 - 1e-6)); z0, z1 = z[:-1], z[1:]
+    Xr = np.c_[np.ones(len(z0)), z0]; b = np.linalg.lstsq(Xr, z1, rcond=None)[0]; e = z1 - Xr @ b; s2 = e.var()
+    ll_u = -.5 * len(z1) * (np.log(2 * np.pi * s2) + 1); ll_r = -.5 * np.sum(np.log(2 * np.pi) + z1 ** 2)
+    lr = 2 * (ll_u - ll_r); return dict(lr=float(lr), p=float(1 - sst.chi2.cdf(lr, 3)), rho=float(b[1]), mean=float(b[0]), var=float(s2))
+
+def run_b74(D, K, AH, seed, I=None):
+    log('B7.4: distributional race')
+    I = I or b74_inputs(D); idx = I['idx']; out = dict(h={})
+    for h in (1, 7):
+        log(f'B7.4: members h={h}')
+        M = b74_members(D, I, AH, h); y = I['y'][h]
+        Cb, cinfo = b74_combiners(M, y, h); M.update(Cb)
+        res = dict(windows={}, combiners=cinfo)
+        crps = {a: np.where(np.all(np.isfinite(M[a]), 1) & np.isfinite(y), LS.crps_quantiles(np.nan_to_num(y), np.nan_to_num(M[a])), np.nan) for a in B74_RACE}
+        for w, win in WIN.items():
+            m = wmask(idx, win, h) & np.isfinite(y) & np.isfinite(I['sig1'])
+            for a in B74_RACE: m &= np.isfinite(crps[a])
+            n = int(m.sum()); ow = dict(n=n, arms={})
+            if n < 100: ow['note'] = 'too few origins'; res['windows'][w] = ow; continue
+            yy = y[m]; sg = I['sig1'][m]; t1, t2 = np.quantile(sg, [1 / 3, 2 / 3]); terc = np.digitize(sg, [t1, t2])
+            nov = np.arange(0, n, h)
+            for a in B74_RACE:
+                Q = M[a][m]; c = crps[a][m]
+                cov80 = (yy >= Q[:, 9]) & (yy <= Q[:, 89]); cov50 = (yy >= Q[:, 24]) & (yy <= Q[:, 74])
+                is80 = LS.interval_score(yy, Q[:, 9], Q[:, 89], .2); is50 = LS.interval_score(yy, Q[:, 24], Q[:, 74], .5)
+                pit = np.array([qcdf(strict(Q[i]), yy[i]) for i in range(n)])
+                bk = berkowitz(pit[nov])
+                ow['arms'][a] = dict(crps=float(c.mean()), is80=float(is80.mean()), is50=float(is50.mean()), cov80=float(cov80.mean()), cov50=float(cov50.mean()),
+                                     cov80_terc=[float(cov80[terc == k].mean()) for k in range(3)], pit_var=float(pit.var()), pit_mean=float(pit.mean()), berkowitz=bk)
+                if a != 'a':
+                    d = crps['a'][m] - c; dm = LS.dm_hln(d, h=h, key=K.get(f'B7.4-{a}', K['B7.4-b']))
+                    ow['arms'][a].update(gain_vs_a=float(d.mean() / crps['a'][m].mean()), dm_stat=dm['stat'], dm_p=dm['p_one'])
+            L = np.c_[[crps[a][m] for a in B74_RACE]].T
+            mc = LS.mcs(L, alpha=.10, B=5000, seed=seed + h, key=K['B7.4-b'])
+            ow['mcs'] = dict(included=[B74_RACE[i] for i in range(len(B74_RACE)) if mc['p'][i] >= .10], p=dict(zip(B74_RACE, [float(x) for x in mc['p']])))
+            ow['_crps'] = {a: pd.Series(crps[a][m], index=idx[m]) for a in B74_RACE}
+            res['windows'][w] = ow
+        # combiner rule: best single member (a-e) by S1 mean CRPS; S2 non-inferiority and better than the median member
+        s1 = res['windows']['S1']; s2 = res['windows']['S2']; cr = {}
+        if 'arms' in s1 and s1['arms'] and 'arms' in s2 and s2['arms']:
+            best = min(B74_MEMBERS, key=lambda a: s1['arms'][a]['crps'])
+            med_val = np.median([s2['arms'][a]['crps'] for a in B74_MEMBERS]); med = min(B74_MEMBERS, key=lambda a: abs(s2['arms'][a]['crps'] - med_val))
+            m2 = wmask(idx, S2, h) & np.isfinite(y)
+            for a in B74_RACE: m2 &= np.isfinite(crps[a])
+            for cmb in ('f', 'iii'):
+                kk = K[f'B7.4-{cmb}']
+                dif = crps[cmb][m2] - crps[best][m2]; ni = fb_upper_p(dif, .01 * crps[best][m2].mean(), kk)
+                dmm = LS.dm_hln(crps[med][m2] - crps[cmb][m2], h=h, key=kk)
+                cr[cmb] = dict(best_member=best, median_member=med, ni_ub=ni['ub'], ni_margin=.01 * float(crps[best][m2].mean()), ni_p=ni['p'], ni_met=bool(ni['ub'] <= .01 * crps[best][m2].mean()),
+                               vs_median_dm_stat=dmm['stat'], vs_median_dm_p=dmm['p_one'], vs_median_gain=float(1 - crps[cmb][m2].mean() / crps[med][m2].mean()))
+        res['combiner_rule'] = cr
+        # PBO over the 11 counted arms, S1 + S2
+        m = (wmask(idx, S1, h) | wmask(idx, S2, h)) & np.isfinite(y)
+        for a in B74_RACE: m &= np.isfinite(crps[a])
+        res['pbo'] = dict(pbo=LS.pbo_cscv(np.c_[[-crps[a][m] for a in B74_COUNTED]].T, 16, key=K['B7.4-b'])['pbo'], n=int(m.sum()))
+        res['_M'] = {a: M[a] for a in B74_RACE}; res['_y'] = y
+        out['h'][h] = res
+    out['_idx'] = idx
+    return out
+
+# ===================================================================================================================== B7.5 bands: R53, tercile, ACI, PID
+@njit(cache=False)
+def _fw_add(tree, i, d):
+    n = len(tree) - 1
+    while i <= n:
+        tree[i] += d; i += i & (-i)
+
+@njit(cache=False)
+def _fw_kth(tree, k, top):
+    n = len(tree) - 1; idx = 0; step = top
+    while step > 0:
+        if idx + step <= n and tree[idx + step] < k:
+            idx += step; k -= tree[idx]
+        step //= 2
+    return idx
+
+@njit(cache=False)
+def _fw_q(tree, srt, m, p, top):
+    pos = p * (m - 1); lo = int(math.floor(pos)); fr = pos - lo
+    v0 = srt[_fw_kth(tree, lo + 1, top)]
+    if fr == 0. or lo + 2 > m: return v0
+    v1 = srt[_fw_kth(tree, lo + 2, top)]
+    return v0 + fr * (v1 - v0)
+
+@njit(cache=False)
+def _r53_static(rank, srt, end, terc_s, J, terc_J, win, min_n, min_pool):
+    """per origin J: R53 q10, q50, q90 of the pool (samples with end in (J - win, J]), and the tercile band q10, q90 (pool of samples whose
+    origin had the same vol tercile as J; NaN with fewer than min_pool)"""
+    n = len(rank); tree = np.zeros(n + 1, np.int64); tt = np.zeros((3, n + 1), np.int64); cnt = np.zeros(3, np.int64)
+    top = 1
+    while top * 2 <= n: top *= 2
+    out = np.full((len(J), 5), np.nan); p = 0; q = 0; m = 0
+    for c in range(len(J)):
+        while p < n and end[p] <= J[c]:
+            _fw_add(tree, rank[p] + 1, 1); m += 1
+            if terc_s[p] >= 0:
+                _fw_add(tt[terc_s[p]], rank[p] + 1, 1); cnt[terc_s[p]] += 1
+            p += 1
+        while q < p and end[q] <= J[c] - win:
+            _fw_add(tree, rank[q] + 1, -1); m -= 1
+            if terc_s[q] >= 0:
+                _fw_add(tt[terc_s[q]], rank[q] + 1, -1); cnt[terc_s[q]] -= 1
+            q += 1
+        if m >= min_n:
+            out[c, 0] = _fw_q(tree, srt, m, .1, top); out[c, 1] = _fw_q(tree, srt, m, .5, top); out[c, 2] = _fw_q(tree, srt, m, .9, top)
+            k = terc_J[c]
+            if k >= 0 and cnt[k] >= min_pool:
+                out[c, 3] = _fw_q(tt[k], srt, cnt[k], .1, top); out[c, 4] = _fw_q(tt[k], srt, cnt[k], .9, top)
+    return out
+
+@njit(cache=False)
+def _aci(rank, srt, end, J, zJ, h_steps, win, min_n, alpha, gamma):
+    """plain ACI (Gibbs-Candes 2021) on the R53 pool: band levels alpha_t/2 and 1 - alpha_t/2 (clipped to [0, 1]); the miss of origin c enters
+    the update once its horizon closed (J[c] + h_steps <= J[now])"""
+    n = len(rank); tree = np.zeros(n + 1, np.int64); top = 1
+    while top * 2 <= n: top *= 2
+    nJ = len(J); lo = np.full(nJ, np.nan); hi = np.full(nJ, np.nan); miss = np.zeros(nJ, np.int8); at = np.full(nJ, np.nan)
+    p = 0; q = 0; m = 0; a = alpha; nxt = 0
+    for c in range(nJ):
+        while nxt < c and J[nxt] + h_steps <= J[c]:
+            if np.isfinite(lo[nxt]): a = a + gamma * (alpha - miss[nxt])
+            nxt += 1
+        while p < n and end[p] <= J[c]:
+            _fw_add(tree, rank[p] + 1, 1); m += 1; p += 1
+        while q < p and end[q] <= J[c] - win:
+            _fw_add(tree, rank[q] + 1, -1); m -= 1; q += 1
+        if m < min_n or not np.isfinite(zJ[c]): continue
+        pl = min(max(a / 2., 0.), 1.); ph = min(max(1. - a / 2., 0.), 1.)
+        if ph < pl: ph = pl
+        lo[c] = _fw_q(tree, srt, m, pl, top); hi[c] = _fw_q(tree, srt, m, ph, top); at[c] = a
+        miss[c] = 1 if (zJ[c] < lo[c] or zJ[c] > hi[c]) else 0
+    return lo, hi, miss, at
+
+@njit(cache=False)
+def _pid(J, zJ, cJ, q0, sigJ, wkJ, h_steps, alpha, eta, KI, Csat, every, min_pairs, use_sc):
+    """conformal PID (Angelopoulos-Candes-Tibshirani 2023) on the score s = |z - c|: q = qt + integrator + scorecast; delayed feedback"""
+    nJ = len(J); q = np.full(nJ, np.nan); miss = np.zeros(nJ, np.int8); sc = np.zeros(nJ); s = np.abs(zJ - cJ)
+    XtX = np.zeros((6, 6)); Xty = np.zeros(6); beta = np.zeros(6); active = False; npairs = 0
+    qt = q0; E = 0.; nup = 0; integ = 0.; nxt = 0; m1 = 0.; m2 = 0.; m3 = 0.
+    X = np.zeros((nJ, 6))
+    for c in range(nJ):
+        while nxt < c and J[nxt] + h_steps <= J[c]:
+            if np.isfinite(q[nxt]):
+                err = float(miss[nxt]); qt += eta * (err - alpha); E += err - alpha; nup += 1
+                arg = E * math.log(nup + 1.) / (Csat * (nup + 1.))
+                lim = math.pi / 2 * .999
+                if arg > lim: arg = lim
+                if arg < -lim: arg = -lim
+                integ = KI * math.tan(arg)
+                m3 = m2; m2 = m1; m1 = err
+                if use_sc and np.isfinite(s[nxt]):
+                    x = X[nxt]
+                    for i in range(6):
+                        Xty[i] += x[i] * s[nxt]
+                        for j in range(6): XtX[i, j] += x[i] * x[j]
+                    npairs += 1
+                    if npairs >= min_pairs and (npairs % every == 0 or not active):
+                        A = XtX + 1e-8 * np.eye(6); beta = np.linalg.solve(A, Xty)
+                        if not active:
+                            mean_sc = 0.
+                            for i in range(6): mean_sc += XtX[0, i] * beta[i]
+                            qt -= mean_sc / npairs; active = True
+            nxt += 1
+        X[c, 0] = 1.; X[c, 1] = 100. * sigJ[c]; X[c, 2] = m1; X[c, 3] = m2; X[c, 4] = m3; X[c, 5] = wkJ[c]
+        if not np.isfinite(zJ[c]) or not np.isfinite(cJ[c]): continue
+        sh = 0.
+        if active:
+            for i in range(6): sh += X[c, i] * beta[i]
+        sc[c] = sh; qq = qt + integ + sh
+        if qq < 0.: qq = 0.
+        q[c] = qq; miss[c] = 1 if s[c] > qq else 0
+    return q, miss, sc, beta
+
+def hourly_series(D):
+    lab, c, hi, lo, has = D.H
+    r = np.r_[0., np.diff(np.log(c))]
+    s2 = float(np.var(r[:500])); sg = np.empty(len(r))
+    for i, x in enumerate(r): s2 = .94 * s2 + .06 * x * x; sg[i] = math.sqrt(s2)
+    ts = pd.to_datetime(lab * 60, unit='s', utc=True)
+    return dict(lab=lab, c=c, r=r, sg=sg, ts=ts)
+
+def band_metrics(y_lo_hi, miss, sig, key, alpha=.2, ref_is=None):
+    lo, hi, yv = y_lo_hi
+    isc = LS.interval_score(yv, lo, hi, alpha); cov = 1 - miss.astype(float)
+    ch = LS.christoffersen(miss.astype(int), alpha, key=key); n11, n10 = ch['n11'], ch['n10']; n1 = n11 + n10
+    pmm = n11 / n1 if n1 else np.nan
+    cp_hi = float(sst.beta.ppf(.95, n11 + 1, n10)) if n1 else np.nan; cp_lo = float(sst.beta.ppf(.05, n11, n10 + 1)) if n11 > 0 else 0.
+    p_pmm = float(sst.binom.cdf(n11, n1, .25)) if n1 else 1.
+    ci = fb_ci(cov, key)
+    p_tost = max(float(LS.fixedb_t(cov - .78, key=key)['p_one']), p_less(cov, .82, key))
+    t1, t2 = np.quantile(sig, [1 / 3, 2 / 3]); terc = np.digitize(sig, [t1, t2])
+    out = dict(n=len(miss), coverage=float(cov.mean()), cov_ci90=[ci['lo'], ci['hi']], p_miss_after_miss=pmm, pmm_ci90=[cp_lo, cp_hi], n11=n11, n10=n10,
+               p_pmm_below25=p_pmm, lr_ind_p=ch['p_ind'], lr_cc_p=ch['p_cc'], p_cov_tost=p_tost, is_mean=float(isc.mean()),
+               cov_terc=[float(cov[terc == k].mean()) for k in range(3)], miss_lo=float(np.mean(yv < lo)), miss_hi=float(np.mean(yv > hi)))
+    if ref_is is not None:
+        ni = fb_upper_p(isc - ref_is, .01 * ref_is.mean(), key)
+        out.update(is_vs_r53=float(isc.mean() / ref_is.mean() - 1), is_ni_ub=ni['ub'], is_ni_margin=float(.01 * ref_is.mean()), is_ni_p=ni['p'], is_ni_met=bool(ni['ub'] <= .01 * ref_is.mean()))
+    return out, isc
+
+def run_b75_band(HS, RM, h, daily, K, key):
+    """one horizon: R53, tercile, ACI and PID bands on the hourly series; evaluation origins non-overlapping"""
+    lab, r, sg, ts = HS['lab'], HS['r'], HS['sg'], HS['ts']; N = len(r)
+    cs = np.r_[0., np.cumsum(r)]; fut = np.full(N, np.nan); fut[:N - h] = cs[h + 1:N + 1] - cs[1:N - h + 1]
+    z = fut / (sg * math.sqrt(h))
+    terc = RM.vol_terciles(sg, 1)
+    s_idx = np.flatnonzero(np.isfinite(z)); vals = z[s_idx]; end = s_idx + h + 2
+    order = np.argsort(vals, kind='stable'); rank = np.empty(len(vals), np.int64); rank[order] = np.arange(len(vals)); srt = vals[order]
+    if daily: Jo = np.flatnonzero((lab % 1440) == 0)
+    else: Jo = np.arange(N)
+    Jo = Jo[Jo >= 24 * 120]
+    st = _r53_static(rank, srt, end.astype(np.int64), terc[s_idx].astype(np.int64), Jo.astype(np.int64), terc[Jo].astype(np.int64), 24 * 365, 2000, 500)
+    zJ = z[Jo]
+    lo_a, hi_a, miss_a, at = _aci(rank, srt, end.astype(np.int64), Jo.astype(np.int64), zJ, h, 24 * 365, 2000, .2, .005)
+    wk = (ts[Jo].dayofweek >= 5).astype(float)
+    Tn = len(Jo); KI = 10.; Csat = 2 / math.pi * (math.ceil(math.log(Tn) * KI) - 1 / math.log(Tn))
+    eta = .005 / (2 * sst.norm.pdf(sst.norm.ppf(.9)))
+    q0 = np.nanmedian((st[:, 2] - st[:, 0]) / 2)
+    first_ok = np.flatnonzero(np.isfinite(st[:, 0]))[0]; q0 = float((st[first_ok, 2] - st[first_ok, 0]) / 2)
+    qp, miss_p, scst, beta = _pid(Jo.astype(np.int64), zJ, st[:, 1], q0, sg[Jo], wk, h, .2, eta, KI, Csat, 1 if daily else 24, 200 if daily else 1000, True)
+    B = dict(J=Jo, ts=ts[Jo], z=zJ, sig=sg[Jo] * math.sqrt(h), r53=(st[:, 0], st[:, 2]), terc=(st[:, 3], st[:, 4]), aci=(lo_a, hi_a), aci_alpha=at,
+             pid=(st[:, 1] - qp, st[:, 1] + qp), pid_q=qp, pid_sc=scst, pid_beta=beta, params=dict(eta=eta, KI=KI, Csat=Csat, T=Tn, q0=q0))
+    return B
+
+def run_b75(D, K, RM, seed):
+    log('B7.5: bands')
+    HS = hourly_series(D); out = dict(params={})
+    for arm, h, daily, sub in (('1h', 1, False, 1), ('4h', 4, False, 4), ('1d', 24, True, 1)):
+        key = K[f'B7.5-{arm}']; B = run_b75_band(HS, RM, h, daily, K, key)
+        ok = np.all(np.isfinite(np.c_[B['r53'][0], B['r53'][1], B['terc'][0], B['terc'][1], B['aci'][0], B['aci'][1], B['pid'][0], B['z']]), 1)
+        sel = ok.copy()
+        if sub > 1: sel &= (B['J'] % sub) == 0                       # 4 h: origins at 00, 04, ..., 20 UTC (lab in hours from midnight)
+        res = dict(params=B['params'], pid_beta=[float(x) for x in B['pid_beta']], windows={})
+        for w, win in WIN.items():
+            m = sel & wmask(B['ts'], win, h, unit='h')
+            if m.sum() < 100: res['windows'][w] = dict(n=int(m.sum()), note='too few origins'); continue
+            sgm = B['sig'][m]; yv = B['z'][m] * sgm
+            bands = {nm: (B[nm][0][m] * sgm, B[nm][1][m] * sgm) for nm in ('r53', 'terc', 'aci', 'pid')}
+            ow = {}; ref_is = None
+            for nm in ('r53', 'terc', 'aci', 'pid'):
+                lo, hi = bands[nm]; miss = ((yv < lo) | (yv > hi)).astype(np.int8)
+                mt, isc = band_metrics((lo, hi, yv), miss, sgm, key, ref_is=ref_is if nm != 'r53' else None)
+                if nm == 'r53': ref_is = isc
+                ow[nm] = mt
+            ow['n'] = int(m.sum()); res['windows'][w] = ow
+        out[arm] = res
+    out['daily-hl'] = run_b75_daily(D, K['B7.5-daily-hl'])
+    return out
+
+def run_b75_daily(D, key):
+    """next-day high-low band by ACI (gamma 0.005) around the close with the HAR sigma-hat; benchmarks k x sigma_HAR, k x sigma_EWMA"""
+    E = D.E[D.E.index >= T('2014-01-01')]; idx = E.index; P = E.close.values
+    hi1 = np.r_[E.high.values[1:], np.nan]; lo1 = np.r_[E.low.values[1:], np.nan]
+    sh = sigma_hat_h(D, 1)[0].reindex(idx).values; se = lib.ewma_sigma(D.P).reindex(idx).values
+    exc = np.maximum(np.log(P / lo1), np.log(hi1 / P))
+    s_h = exc / sh; s_e = exc / se; N = len(idx)
+    q = np.full(N, np.nan); miss = np.zeros(N, np.int8); a = .2; alog = np.full(N, np.nan)
+    for t in range(N):
+        if t >= 1 and np.isfinite(q[t - 1]): a = a + .005 * (.2 - miss[t - 1])      # origin t-1 closed at the end of day t
+        pool = s_h[max(0, t - 365):t]; pool = pool[np.isfinite(pool)]          # origins t-365..t-1 (closed by the end of day t)
+        if len(pool) < 250 or not np.isfinite(sh[t]): continue
+        lev = min(max(1 - a, 0.), 1.); q[t] = np.quantile(pool, lev); alog[t] = a
+        if np.isfinite(s_h[t]): miss[t] = 1 if s_h[t] > q[t] else 0
+    km = (idx >= DAILY_HL_K[0]) & (idx <= DAILY_HL_K[1]) & np.isfinite(s_h) & np.isfinite(s_e)
+    kH = float(np.quantile(s_h[km], .8)); kE = float(np.quantile(s_e[km], .8))
+    ly = np.log(lo1 / P); hy = np.log(hi1 / P)
+    def isc(width_half):
+        return 2 * width_half + 10 * np.maximum(-width_half - ly, 0.) + 10 * np.maximum(hy - width_half, 0.)
+    arms = dict(aci=q * sh, kHAR=kH * sh, kEWMA=kE * se)
+    res = dict(kHAR=kH, kEWMA=kE, windows={}, years={})
+    base = np.isfinite(ly) & np.isfinite(hy) & np.isfinite(q) & np.isfinite(sh) & np.isfinite(se)
+    for w, win in WIN.items():
+        m = base & wmask(idx, win, 1)
+        if m.sum() < 100: res['windows'][w] = dict(n=int(m.sum())); continue
+        ow = dict(n=int(m.sum()))
+        IS = {k: isc(v[m]) for k, v in arms.items()}
+        for k, v in arms.items():
+            mi_lo = ly[m] < -v[m]; mi_hi = hy[m] > v[m]; mi = mi_lo | mi_hi
+            ow[k] = dict(is_mean=float(IS[k].mean()), coverage=float(1 - mi.mean()), miss_lo=float(mi_lo.mean()), miss_hi=float(mi_hi.mean()),
+                         lr_ind_p=LS.christoffersen(mi.astype(int), .2, key=key)['p_ind'])
+        for b in ('kHAR', 'kEWMA'):
+            dm = LS.dm_hln(IS[b] - IS['aci'], h=1, key=key); ow['aci'][f'dm_vs_{b}'] = dict(stat=dm['stat'], p=dm['p_one'], gain=float(1 - IS['aci'].mean() / IS[b].mean()))
+        res['windows'][w] = ow
+    for yr in range(2018, 2027):
+        m = base & (idx.year == yr) & (idx <= (S2[1] - pd.Timedelta(days=1) if yr <= 2025 else S3[1] - pd.Timedelta(days=1)))
+        if m.sum() < 30: continue
+        res['years'][yr] = {k: float(1 - np.mean((ly[m] < -v[m]) | (hy[m] > v[m]))) for k, v in arms.items()}
+        res['years'][yr]['n'] = int(m.sum())
+    return res
