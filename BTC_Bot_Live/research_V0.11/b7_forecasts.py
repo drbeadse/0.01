@@ -560,7 +560,7 @@ def garch_forecasts(D, rows, h, kind, seed):
     """walk-forward GARCH / EGARCH h-day variance forecasts (fraction^2) on the reference rows; refit at rows 730, 820, ... on returns
     from 2016-01-01 to the refit row's day"""
     c = D.G.c; r_all = np.log(c).diff() * 100.
-    r_all = r_all[r_all.index >= T('2016-01-01')]
+    r_all = r_all[r_all.index >= T('2016-01-01')].dropna()
     N = len(rows); out = np.full(N, np.nan); fits = []; rng = np.random.default_rng(seed); Z = rng.standard_normal((2000, max(h - 1, 1)))
     pos = r_all.index.get_indexer(rows)
     i = MINTRAIN
@@ -579,8 +579,12 @@ def garch_forecasts(D, rows, h, kind, seed):
                              ratio_rv5_r2=float(D.G.rv5[(D.G.index >= T('2016-01-01')) & (D.G.index <= d_fit)].mean() / np.mean((rf / 100) ** 2))))
         else:
             fit = egarch_fit(rf)
+            carried = False
             if not fit['ok']:
-                fits.append(dict(row=int(i), day=str(d_fit.date()), ok=False)); i += REFIT; continue
+                prev = next((q for q in reversed(fits) if q.get('ok')), None)
+                if prev is None:
+                    fits.append(dict(row=int(i), day=str(d_fit.date()), ok=False)); i += REFIT; continue
+                fit = dict(ok=True, x=np.array([prev['mu'], prev['omega'], prev['alpha'], prev['gamma'], prev['beta']]), s0=math.log(rf.var()), ll=None, n_admissible=0); carried = True
             x = fit['x']; lv = _eg_filter(x, rr, fit['s0']); l1 = lv[pos[te] + 1]
             tot = np.exp(l1)
             if h > 1:
@@ -589,7 +593,7 @@ def garch_forecasts(D, rows, h, kind, seed):
                     z = Z[:, k - 1][None, :]; L = x[1] + x[2] * (np.abs(z) - cst) + x[3] * z + x[4] * np.clip(L, -50, 50)
                     tot = tot + np.exp(L).mean(1)
             out[te] = tot / 1e4
-            fits.append(dict(row=int(i), day=str(d_fit.date()), ok=True, mu=x[0], omega=x[1], alpha=x[2], gamma=x[3], beta=x[4], ll=fit['ll'], n_admissible=fit['n_admissible'],
+            fits.append(dict(row=int(i), day=str(d_fit.date()), ok=True, carried=carried, mu=x[0], omega=x[1], alpha=x[2], gamma=x[3], beta=x[4], ll=fit['ll'], n_admissible=fit['n_admissible'],
                              ratio_rv5_r2=float(D.G.rv5[(D.G.index >= T('2016-01-01')) & (D.G.index <= d_fit)].mean() / np.mean((rf / 100) ** 2))))
         i += REFIT
     return out, fits
@@ -2091,7 +2095,7 @@ def run_b72(D, K, seed, cov):
 
 # ===================================================================================================================== outputs
 def strip(o):
-    if isinstance(o, dict): return {k: strip(v) for k, v in o.items() if not (isinstance(k, str) and k.startswith('_'))}
+    if isinstance(o, dict): return {k: strip(v) for k, v in o.items() if not (isinstance(k, str) and k.startswith('_') and k != '_mcs')}
     if isinstance(o, list): return [strip(v) for v in o]
     return o
 

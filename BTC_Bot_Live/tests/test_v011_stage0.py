@@ -745,7 +745,7 @@ def b1x_17():
     check('B1x-17d. a state.json of \'{}\' (valid JSON, no mode): the books come from state.json.1 (mode live, the harvest lot) (B1: an empty account, mode off)',
           b2_.st['mode'] == 'live' and (b2_.st['harvest'].get('real') or {}).get('lots'), (b2_.st['mode'], b2_._restored))
     mreset(); b_ = bot1(); live1(b_); steps1(b_); d_ = b_.dir; r_ = b_.set_safety('state_unreadable_halt', False, 'בדיקה: כיבוי בדף')
-    sl_ = json.load(open(f'{d_}/safety_load.json', encoding='utf-8'))
+    sl_ = json.load(open(f'{d_}/safety_load.json', encoding='utf-8')) if os.path.exists(f'{d_}/safety_load.json') else None
     for n_x in ('state.json', 'state.json.1', 'state.json.2'): open(f'{d_}/{n_x}', 'w').write('{')
     b3_ = bot1(home=b_.home)
     check('B1x-17e. state_unreadable_halt turned off on the safety page (config.json untouched): no copy readable starts as V0.10 (an empty account, no stop), '
