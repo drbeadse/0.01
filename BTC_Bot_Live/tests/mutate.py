@@ -247,6 +247,20 @@ MUT = [
     ('livebot.py', "        if sleeve == 'core' and self.safe('lessons_no_core', True): return None", '        if False: return None', 'test_v011_stage0.py', "S0-20: המבצע חוסם את קניית הליבה בגלל חסימת '*' בתוכנית שמורה או ישנה"),
     ('authority.py', "        xa = bool(self.lim.get('expand_auto')); props = {}", '        xa = True; props = {}', 'test_v002_authority.py', 'S0-21: הסמכות מפעילה לבד את מוח ה-AI על יעד הליבה (עם משפט ההסכמה שהיא מספקת) ומקדמת לקח מרחיב'),
     ('engine.py', "            elif k_.startswith('authority:'): r_=authority_apply(k_.split(':',1)[1],a_)", '            elif False: pass', 'test_v011_stage0.py', 'S0-21: אישור שלך להצעה של הסמכות לא מופעל כשמגיע זמנו'),
+    # V0.11 stage 0, B7 (S0-22, S0-23, S0-24, S0-25)
+    ('engine.py', "    STARTLK['lock']=ILK.acquire(HOME,wait_s=10 if __name__=='__main__' else 0)", "    STARTLK['lock']=ILK.UNAVAILABLE", 'test_v011_stage0.py', 'S0-22: הפעלה שנייה של אותה תיקייה מזיזה את המצב של העותק שרץ (אין נעילת תיקייה)'),
+    ('engine.py', "    if STARTLK['guard']=='held' and not UPG.handoff_pending(HOME):", '    if False:', 'test_v011_stage0.py', 'S0-22: בוט אחר במחשב מחזיק את השומר, וההפעלה משחזרת וממזגת לפני שהיא יוצאת'),
+    ('upgrade.py', '        why = _may_move(src, r, staged)', '        why = None', 'test_v011_stage0.py', 'S0-23: בוט קודם עסוק שלא ענה מועבר מתחתיו'),
+    ('upgrade.py', "        if st == 'open': return 'port'", "        if False: return 'port'", 'test_v011_stage0.py', 'S0-23: הפורט הפתוח של בוט עסוק לא נבדק'),
+    ('upgrade.py', '            os.rename(b, a)\n', '            pass\n', 'test_v011_stage0.py', 'S0-23: העברה שנכשלה באמצע לא מוחזרת (חצי פה וחצי שם)'),
+    ('lineage.py', '            c = _continued_src(home); return bool(c) and c == os.path.abspath(src.path)', '            return True', 'test_v011_stage0.py', 'S0-24: תיקייה בלי מפתחות מקבלת את קובצי החשבון האמיתי של כל החשבונות'),
+    ('lineage.py', '            if mine: return mine == UPG.key_fps(src.path).get(LIVE_FP_FILE)', '            if mine: return bool(set(UPG.key_fps(home).values()) & set(UPG.key_fps(src.path).values()))', 'test_v011_stage0.py', 'S0-24: מפתח של חשבון משני מכניס את יומן השווי של חשבון ראשי אחר'),
+    ('lineage.py', "        if not real_ok and _real_fam(f): rep['_real_skipped'] = 1; continue", '        pass', 'test_v011_stage0.py', "S0-24: משפחות ה-'real' של חשבון אחר נכנסות לפנקס המעגל"),
+    ('lineage.py', '        if not real_ok and isinstance(S, dict):', '        if False:', 'test_v011_stage0.py', 'S0-24: תיקייה חדשה מקבלת את המעטפת והאוטונומיה של חשבון אחר (אישור לכסף אמיתי)'),
+    ('tools.py', "                if fp_: man['key_fp'] = fp_", '                pass', 'test_v011_stage0.py', 'S0-24: גיבוי בלי טביעת האצבע של החשבון: קובצי החשבון האמיתי שלו לא חוזרים'),
+    ('lineage.py', '        if chains_ and pat in RECOMPUTED: continue', '        pass', 'test_v011_stage0.py', 'S0-25: הפנקסים המחושבים מחדש ממוזגים (התראת שלמות שגויה בנר הראשון)'),
+    ('lineage.py', '            if chains_ and pat in CHAINED: safe_(import_chain, home, src, rel, rep); continue', '            pass', 'test_v011_stage0.py', 'S0-25: רשומת ההחלטות של תיקייה אחרת נשזרת לשרשרת של התיקייה הזו (verify נכשל)'),
+    ('liveness.py', '                if skip and root == p: dirs[:] = [d for d in dirs if d not in skip]', '                pass', 'test_v011_stage0.py', 'S0-25: רשומת החלטות מיובאת נראית כעבודה של המנוע (חיות שגויה)'),
 ]
 
 
