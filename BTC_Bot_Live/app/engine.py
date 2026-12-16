@@ -1518,7 +1518,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
         except Exception: log('champion',traceback.format_exc()[-300:])
     if rt_: twin.update(core_target=rt_['target'],decision_day=rt_['decision'],ai=True,ai_raw=rt_.get('raw'),ai_clamped=rt_.get('clamped'))
     elif ch_: twin.update(core_target=ch_['target'],champion=ch_)
-    elif LVB.name=='main' and not hold_err_:              # 9.9.16: the one decision on real money (not together with the AI brain's authority)
+    elif LVB.name=='main':                                # 9.9.16: the one decision on real money (not together with the AI brain's authority; V0.11: with no V7 target, hold_err_, one_route gives none)
         try:
             on_=one_route(tg_)
             if on_: twin.update(core_target=on_['target'],one=on_)

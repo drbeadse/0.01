@@ -271,10 +271,10 @@ def board_grade(lean, ret, mv):
                 skill=r6((hit - bs).mean() if len(hit) else np.nan), base_up=r6(base[1]), base_down=r6(base[-1]))
 
 def call_grade(p, y):
-    """hit rate of the call p >= 0.5 against the base rate max(mean y, 1 - mean y) of the same rows (magnitude.grade, gbm28._score)"""
+    """hit rate of the call p > 0.5 against the base rate max(mean y, 1 - mean y) of the same rows (magnitude.grade)"""
     p = np.asarray(p, float); y = np.asarray(y, float); k = np.isfinite(p) & np.isfinite(y); p = p[k]; y = y[k]
     if not len(y): return dict(n=0)
-    hit = float(((p >= .5).astype(float) == y).mean()) if 0 else float(((p > .5).astype(float) == y).mean())
+    hit = float(((p > .5).astype(float) == y).mean())
     base = float(max(y.mean(), 1 - y.mean())); bb = float(((y.mean() - y) ** 2).mean()); bm = float(((p - y) ** 2).mean())
     return dict(n=int(len(y)), hit=r6(hit), base=r6(base), skill_pts=r6((hit - base) * 100), brier=r6(bm), brier_skill=r6(1 - bm / bb if bb > 0 else np.nan))
 
@@ -552,7 +552,7 @@ def run_D131(key):
 def run_D132(key_har):
     out = dict(params=dict(K1=603, K5=270, q=.05, window=['2018-01-01', '2025-12-08'], cex_window=['2024-09-30', '2025-12-08'], tol_min=5))
     w0, w1 = T('2018-01-01'), WEND; c0, c1 = T('2024-09-30'), WEND
-    load = dict(bitstamp=(T('2017-11-01'), w1 + pd.Timedelta(days=1)), binance=(T('2017-11-01'), w1 + pd.Timedelta(days=1)), cex=(T('2024-09-30'), c1 + pd.Timedelta(days=1)))
+    load = dict(bitstamp=(T('2016-12-01'), w1 + pd.Timedelta(days=1)), binance=(T('2017-11-01'), w1 + pd.Timedelta(days=1)), cex=(T('2024-09-30'), c1 + pd.Timedelta(days=1)))
     span = dict(bitstamp=(w0, w1), binance=(w0, w1), cex=(T('2024-10-01'), c1))       # CEX: its first day is warm-up for the local window
     J = {}; G5 = {}; data_q = {}
     for v in ('bitstamp', 'binance', 'cex'):
@@ -694,20 +694,24 @@ def run_D133(key, key_har):
     # previous day's last close
     lc = np.log(c); r = np.r_[np.nan, np.diff(lc)]; day = em // 1440; close_t = (em + 1) * 60 + 60
     prep = ((day + 1) * 86400) + 300; okm = close_t <= prep
+    inwin = (day >= day_of(w0) - 60) & (day <= day_of(w1))
     dd = pd.DataFrame(dict(day=day, r2=r ** 2, c=c, ok=okm)); dd = dd[dd.ok]
     gs = dd.groupby('day').agg(rv=('r2', lambda v: np.sqrt(np.nansum(v))), c=('c', 'last'))
     gs.index = pd.to_datetime(gs.index.values * 86400, unit='s', utc=True); Ds = gs[(gs.c > 0) & (gs.rv > 0)]
-    j = D.index.intersection(Ds.index); first = Ds.index[1]
-    out['magnitude_inputs'] = dict(days_common=int(len(j)), max_rel_diff_rv=r6(float((np.abs(D.rv[j] - Ds.rv[j]) / D.rv[j])[j >= first].max())))
-    Ds = D.copy() if out['magnitude_inputs']['max_rel_diff_rv'] == 0 else Ds
+    j = D.index.intersection(Ds.index); j = j[j >= Ds.index[1]]
+    out['magnitude_inputs'] = dict(minutes_excluded_by_strict_cut=int((~okm[inwin]).sum()), days_common=int(len(j)),
+                                   max_rel_diff_rv_float=r6(float((np.abs(D.rv[j] - Ds.rv[j]) / D.rv[j]).max())),
+                                   note='strict daily rv uses every minute whose close + 1 minute is before the daily prep at t+1 00:05; when no minute is '
+                                        'excluded the strict inputs are the current ones (float rounding of a second summation is not a difference)')
+    Ds = D if out['magnitude_inputs']['minutes_excluded_by_strict_cut'] == 0 else Ds
     for name, h, cal in (('mag_1d', 1, False), ('mag_7d', 7, False), ('mag_1d_cal', 1, True)):
         res = {}
         for lab, DD in (('current', D), ('strict', Ds)):
-            Wk = MG.walk(DD[DD.index <= w1], h, cal); Wk = Wk[(Wk.index >= w0) & (Wk.index <= w1 - pd.Timedelta(days=h))]
+            Wf = MG.walk(DD[DD.index <= w1], h, cal); Wf['real'] = Wf.now.shift(-h) ** 2
+            Wk = Wf[(Wf.index >= w0) & (Wf.index <= w1 - pd.Timedelta(days=h))]
             g = call_grade(Wk.p.values, Wk.y.values)
-            q = Wk.dropna(subset=['pred']); real = (q.now.shift(-h) ** 2).reindex(q.index)
-            mq = np.isfinite(real.values) & (real.values > 0)
-            g['qlike_har_level'] = r6(float(np.mean(LS.qlike(real.values[mq], (q.pred.values[mq]) ** 2)))) if mq.any() else None
+            q = Wk.dropna(subset=['pred', 'real']); q = q[q.real > 0]
+            g['qlike_har_level'] = r6(float(np.mean(LS.qlike(q.real.values, q.pred.values ** 2)))) if len(q) else None
             g['span'] = [str(Wk.p.dropna().index[0].date()), str(Wk.p.dropna().index[-1].date())]; res[lab] = g
         res['delta_hit_pts'] = r6((res['strict']['hit'] - res['current']['hit']) * 100)
         res['delta_qlike_pct'] = r6((res['strict']['qlike_har_level'] / res['current']['qlike_har_level'] - 1) * 100) if res['current'].get('qlike_har_level') else None
@@ -737,8 +741,15 @@ def run_D133(key, key_har):
             p0 = os.path.join(TMP, 'cm_neutral.csv'); raw.to_csv(p0, index=False)
             En = V.build(None, None, p0, None, tfs=())['E0']; jn = En.index.intersection(E0.index)
             out['v7_neutral_build_max_abs_diff'] = r6(float((En[jn] - E0[jn]).abs().max()))
-            groups = {}
-            for D_, miss in affected: groups.setdefault(miss, []).append(D_)
+            if out['v7_neutral_build_max_abs_diff'] != 0:                 # compare like with like: the current value of an affected day from the same build path
+                for D_, _ in affected: E0[D_] = En[D_]
+            # one build per late batch: rows completed together; for a decision day D the batch rows dated >= D do not enter its features
+            groups = []
+            for D_, miss in affected:
+                s = set(miss); hit = [g_ for g_ in groups if g_['rows'] & s]
+                if hit: hit[0]['rows'] |= s; hit[0]['days'].append(D_)
+                else: groups.append(dict(rows=s, days=[D_]))
+            groups = {tuple(sorted(g_['rows'])): g_['days'] for g_ in groups}
             for miss, Ds_ in groups.items():
                 x = raw.copy(); tt = pd.to_datetime(x['time'], utc=True); miss_set = set(miss)
                 bad = tt.isin(list(miss_set)).values; last_ok = np.flatnonzero((~bad) & (tt < min(miss_set)).values)[-1]
@@ -778,10 +789,8 @@ def run_D133(key, key_har):
     verdict = {}
     for s, x in out['sources'].items():
         dh = x.get('delta_hit_pts'); dq = x.get('delta_qlike_pct')
-        if 'parts' in x:
-            dh = max((abs(p.get('delta_hit_pts') or 0) for p in x['parts'].values()), default=0)
         leak = (dh is not None and abs(dh) >= .5) or (dq is not None and abs(dq) >= 1.)
-        drop = (x.get('delta_hit_pts') is not None and x['delta_hit_pts'] <= -.5) or (dq is not None and dq >= 1.)
+        drop = (dh is not None and dh <= -.5) or (dq is not None and dq >= 1.)                 # strict worse: the current join used information too early
         verdict[s] = dict(abs_delta_hit_pts=r6(abs(dh)) if dh is not None else None, abs_delta_qlike_pct=r6(abs(dq)) if dq is not None else None,
                           no_leak=not leak, data_fault=bool(drop))
     out['verdict'] = verdict
@@ -819,7 +828,7 @@ def run_p9(cm, av, w0, w1):
         if same: P['dir0e_str'][te] = P['dir0e_cur'][te]; nfit['dir0e_str_reused'] += 1
         else: M2s = pm_fit2(Xs[tr], y[tr]); P['dir0e_str'][te] = pm_predict2(M2s, Xs[te]); nfit['dir0e_str'] += 1
         base_tr['dir0e_str'][te] = y[tr].mean()
-    sc = (H >= w0) & (H <= w1 + pd.Timedelta(hours=19))              # origins end 4 hours before the window's end (2.3)
+    sc = (H >= w0) & (H <= w1 + pd.Timedelta(hours=20))              # origins end 4 hours before the window's end (2.3)
     res = {}
     g0 = call_grade_ge(P['dir0'][sc], y[sc])
     res['p9_dir0 (4-hour engine)'] = dict(current=g0, strict=dict(g0, note='identical inputs (no daily input): strict = current'), delta_hit_pts=0., fits=nfit['dir0'])
@@ -877,25 +886,22 @@ def run_crowd(w0, w1, close, vol_pct):
     return res
 
 def run_swing(I, Ec, w0, w1):
-    b5 = I['b5']; b5 = b5[b5.index <= w1 + pd.Timedelta(days=8)]
+    b5 = I['b5']; b5 = b5[b5.index <= w1 + pd.Timedelta(days=1)]            # outcomes of scored rows close by the window's end (2.3)
     fu = lib.funding().rate.resample('1D').sum()
     core = pd.Series(Ec.values, index=I['idx'])
     Fc = sw_features(b5, fu, core)
-    shift = ((Fc.index.hour == 0)).astype(int)                       # the 00:00 close: the core's target of the day that just closed is published at 00:05
-    Fs = sw_features(b5, fu, core, core_day_shift=None)
-    Fs['core'] = sw_features(b5, fu, core, core_day_shift=np.r_[shift.values if False else np.zeros(0, int)])['core'] if False else Fs['core']
     h_idx = sw_hourly(b5).index
-    full_shift = pd.Series(0, index=h_idx); full_shift[h_idx.hour == 0] = 1
-    Fs2 = sw_features(b5, fu, core, core_day_shift=full_shift.values)
-    Fc = Fc[Fc.index >= T('2013-01-01')]; Fs2 = Fs2[Fs2.index >= T('2013-01-01')]
+    shift = (h_idx.hour == 0).astype(int)                            # the 00:00 close: the core target of the day that just closed is published at 00:05
+    Fs = sw_features(b5, fu, core, core_day_shift=shift)
+    Fc = Fc[Fc.index >= T('2013-01-01')]; Fs = Fs[Fs.index >= T('2013-01-01')]
     O = sw_outcomes(b5, Fc.index, .05, 7, 1)
-    last_year = w1.year
-    pc, yc = sw_walk_lr(Fc, O, last_year); ps, ys = sw_walk_lr(Fs2, O, last_year)
+    pc, yc = sw_walk_lr(Fc, O, w1.year); ps, ys = sw_walk_lr(Fs, O, w1.year)
     sc = (Fc.index >= w0) & (Fc.index <= w1 - pd.Timedelta(days=7))
     gc = call_grade_ge(pc[sc].values, yc[sc].values); gs = call_grade_ge(ps[sc].values, ys[sc].values)
-    diff_rows = int((~((Fc['core'] == Fs2['core']) | (Fc['core'].isna() & Fs2['core'].isna())))[sc].sum())
+    diff_rows = int((~((Fc['core'] == Fs['core']) | (Fc['core'].isna() & Fs['core'].isna())))[sc].sum())
     return {'swing (selected setup long 5% / 7 d, LR)': dict(current=gc, strict=gs, delta_hit_pts=r6((gs['hit'] - gc['hit']) * 100),
-                                                          rows_core_differs=diff_rows, rows_scored=int(sc.sum()))}
+                                                          rows_core_differs=diff_rows, rows_scored=int(sc.sum()),
+                                                          protocol='swing.walk_forward (LR, yearly from 2017, trained on trades that ended before the year), setup SEL long 5% / 7 days')}
 
 # ====================================================================================================================== register, run, write
 def code_files():
