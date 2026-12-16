@@ -97,6 +97,34 @@ check('5m. a waiting harvest request sets its budget aside in its account (reque
       c1[-1:] == [(True, 25.)] and c2[-1:] == [(True, 25.)] and c3[-1:] == [(False, None)], (c1, c2, c3))
 check('5n. the cancel route says on which page the request was cancelled, and answers with the request\'s state',
       "{'live':'בוטל בדף חשבון אמיתי'}.get(str(b.get('where') or ''),'בוטל בדף בקרה')" in src_ and "r_['gov']=gov_of(k_)" in src_)
+# V0.10 (the verifier, round 3): the AI authority is checked when asked; the emergency sale and "turn off all real money" end a waiting harvest
+# request; a harvest request is not applied while the account's trading is stopped
+check('5o. the AI authority: what set_authority refuses when due (not a promotion candidate) is refused when asked, by the same check',
+      E.AIB.authority_block(None) and '56' in E.AIB.authority_block('נשאר בצל') and E.AIB.authority_block('מועמד לקידום') is None
+      and "pre=lambda: AIB.authority_block(((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))" in src_, E.AIB.authority_block(None))
+class _H:
+    def __init__(s, halts=()): s.calls = []; s.halts = list(halts); s.name = 'zz'
+    def hv_set_reserve(s, on, budget=None): s.calls.append(('reserve', on))
+    def halt(s, kind, why, **k): s.calls.append(('halt', kind)); s.halts.append(dict(kind=kind, reason=why))
+    def flag_halt(s, kind, why): s.calls.append(('flag', kind))
+    def _hard(s): return [h for h in s.halts if not h.get('entry_only')]
+    def set_harvest(s, **k): s.calls.append(('set_harvest', k.get('mode'))); return dict(ok=True)
+fh_ = _H(); E.ACCTS['zz'] = fh_; mg_ = dict(E.MARG); E.MARG.clear()
+E.gov_request('harvest_real:zz', 'x', dict(acct='zz', budget=25.), check=lambda: True)
+ha_ = E.halt_all('בדיקה', wait_s=5); d_ = (E._gov_load().get('done') or [])[-1]
+check('5p. "turn off all real money" ends a waiting harvest request (V0.09 applied it 24 hours later under the halt)',
+      ha_.get('zz') == 'עצר' and 'harvest_real:zz' not in E._gov_load()['pending'] and d_.get('kind') == 'harvest_real:zz' and d_.get('result') == 'בוטל' and d_.get('why') == 'בדיקה', (ha_, d_))
+E.gov_request('harvest_real:zz', 'x', dict(acct='zz', budget=25.), check=lambda: True); G_ = E._gov_load(); G_['pending']['harvest_real:zz']['at'] = time.time() - 1; E._gov_save(G_)
+E.gov_tick(); d_ = (E._gov_load().get('done') or [])[-1]
+check('5q. a harvest request that comes due while the account\'s trading is stopped is not applied, and says why',
+      d_.get('result') == 'נכשל' and 'עצור' in (d_.get('error') or '') and ('set_harvest', 'real') not in fh_.calls, (d_, fh_.calls))
+fh_.halts = []; E.gov_request('harvest_real:zz', 'x', dict(acct='zz', budget=25.), check=lambda: True); G_ = E._gov_load(); G_['pending']['harvest_real:zz']['at'] = time.time() - 1; E._gov_save(G_)
+E.gov_tick(); d_ = (E._gov_load().get('done') or [])[-1]
+check('5r. ...and with no halt it is applied as before', d_.get('result') == 'הופעל' and ('set_harvest', 'real') in fh_.calls, (d_, fh_.calls))
+E.ACCTS.pop('zz', None); E.MARG.update(mg_)
+check('5s. the emergency sale ends a waiting harvest request inside the sale (before its halt), and an account that is off is refused before anything',
+      "bot.liquidate(b.get('confirm'),before=lambda: cx_.update(gov_cancel('harvest_real:'+bot.name,'מכירת חירום')))" in src_
+      and "if self.venue is None: return dict(ok=False, error=self.LIQ_OFF)" in open(os.path.join(APP, 'livebot.py'), encoding='utf-8').read())
 
 # ---- 6. the board
 rec = [dict(src='bad', n=100, right=30, wrong=70), dict(src='coin', n=100, right=50, wrong=50), dict(src='new', n=5, right=1, wrong=4)]

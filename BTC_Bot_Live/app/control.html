@@ -71,7 +71,7 @@ function answer(he,r){      /* what the server really did: done, waiting (with i
  if(r.ok===false)return [he+': לא בוצע · '+(r.error||(r.steps||[]).filter(x=>x&&x.ok===false).map(x=>x.step+': '+(x.detail||'')).join('; ')||'שגיאה לא ידועה'),'bad'];
  if(r.pending)return [he+': ממתין, ייכנס לתוקף ב-'+r.at+' UTC'+(r.already?' (כבר ממתין מ-'+r.asked+'; לחיצה נוספת לא מתחילה את 24 השעות מחדש)':'')
   +'. השינוי מגדיל סיכון, ולכן לא חל מיד: עד אז הוא לא פועל'+(r.reserve?', ו-'+r.reserve+'$ שמורים לו (הליבה לא קונה בהם, ואם צריך מוכרת ביטקוין כדי לפנות אותם)':'')
-  +'. אפשר לבטל עד אז בטבלה "שינויים שמגדילים סיכון וממתינים 24 שעות" למטה.','warn'];
+  +'. אפשר לבטל עד אז בטבלה "שינויים שמגדילים סיכון וממתינים 24 שעות" למטה.'+(r.warning?' '+r.warning:''),'warn'];
  if(Array.isArray(r.lifted)&&!r.lifted.length)return [he+': לא הייתה עצירה פעילה מהסוג הזה, ולכן לא השתנה דבר'+(r.note?' · '+r.note:''),'warn'];
  if(r.restart)return [he+': בוצע. הבוט מופעל מחדש (הדף יתחבר שוב בעוד כחצי דקה)','ok'];
  let x=he+': בוצע';if(Array.isArray(r.lifted))x+=' · הוסרה עצירה: '+r.lifted.map(k=>HK[k]||k).join(', ')+((r.halts||[]).length?' · נשארו: '+r.halts.map(k=>HK[k]||k).join(', '):'');
@@ -90,7 +90,7 @@ const A={
  envelope:{off:()=>p2('/api/loop/envelope',{on:false}),link:'/loop'},
  route_accept:{link:'/loop'},
  autonomy:{on:c=>p2('/api/loop/autonomy',{level:2,confirm:c}),off:()=>p2('/api/loop/autonomy',{level:0})},
- ai_authority:{on:c=>p2('/api/aibrain/authority',{on:true,confirm:c}),off:()=>p2('/api/aibrain/authority',{on:false}),ask:s=>s.delay_h?govAsk('סמכות למוח AI על יעד הליבה',s):null},
+ ai_authority:{on:c=>p2('/api/aibrain/authority',{on:true,confirm:c}),off:()=>p2('/api/aibrain/authority',{on:false}),ask:s=>s.delay_h?govAsk('סמכות למוח AI על יעד הליבה',s):null,pre:s=>s.block||null},
  margin_live:{on:c=>mp('stage',{stage:'live',confirm:c}),off:()=>mp('stage',{stage:'read'})},
  margin_pre:{on:c=>mp('pre_approve',{confirm:c}),off:()=>mp('pre_approve',{confirm:''})},
  margin_discover:{run:c=>mp('discover',{confirm:c}),runtxt:'גלה'},
@@ -110,7 +110,7 @@ const A={
  migrate:{link:'/live'},
  backup_keys:{link:'/tools'},
  account_remove:{link:'/live'},
- liquidate:{run:c=>lp('liquidate',{confirm:c}),runtxt:'מכור הכול עכשיו',red:true},
+ liquidate:{run:c=>lp('liquidate',{confirm:c}),runtxt:'מכור הכול עכשיו',red:true,pre:s=>s.block||null},
  harvest_sell_all:{run:c=>p2('/api/live/harvest_sell_all?acct='+ACCT,{acct:ACCT,confirm:c}),runtxt:'מכור את המנות',red:true},
 };
 function stateText(k,s){
@@ -118,7 +118,7 @@ function stateText(k,s){
  if(k=='live_on')return s.on?'דלוק'+haltTxt(s):'כבוי ('+(s.state||'off')+')';
  if(k=='harvest_real')return (HVM[s.state]||s.state||'כבוי')+(s.budget!=null?' · תקציב '+s.budget+'$':' · לא נקבעה יתרה')+(s.pending?' · ממתין לכסף אמיתי: ייכנס לתוקף ב-'+s.pending+' UTC (ביטול בטבלה למטה)':'')+(s.reserve?' · '+s.reserve+'$ שמורים לו עד אז (הליבה לא משתמשת בהם)':'')
   +(s.last&&s.last.result=='נכשל'&&!s.pending?' · הבקשה מ-'+s.last.asked_s+' לא הופעלה: '+(s.last.error||''):'');
- if(k=='ai_authority')return (s.on?'דלוק':'כבוי')+(s.pending?' · ממתין: ייכנס לתוקף ב-'+s.pending+' UTC (ביטול בטבלה למטה)':'')+(s.last&&s.last.result=='נכשל'&&!s.pending?' · הבקשה הקודמת לא הופעלה: '+(s.last.error||''):'');
+ if(k=='ai_authority')return (s.on?'דלוק':'כבוי')+(!s.on&&!s.pending&&s.block?' · עוד לא אפשרי: '+s.block:'')+(s.pending?' · ממתין: ייכנס לתוקף ב-'+s.pending+' UTC (ביטול בטבלה למטה)':'')+(s.last&&s.last.result=='נכשל'&&!s.pending?' · הבקשה הקודמת לא הופעלה: '+(s.last.error||''):'');
  if(k=='risk_reset'){const g=Object.entries(s.groups||{});return g.length?g.map(([n,v])=>(n=='live'?'כסף אמיתי':(n=='shadow'?'צל':n))+': '+v.dd_pct+'% מהשיא'+(v.blocked?' (כניסות חסומות)':'')).join(' · '):'אין עדיין שיא לאפס: רשות הסיכון מתחילה למדוד אחרי ההחלטה הראשונה על חשבון דלוק'}
  if(k=='lab_rule')return s.on?('פעילים: '+(s.rules||[]).join(', ')):'אין';
  if(k=='experiment')return s.on?('פעיל: '+s.id):'אין';
@@ -134,7 +134,7 @@ function stateText(k,s){
  if(k=='account_remove')return 'חשבונות: '+(s.accounts||[]).join(', ');
  if(k=='harvest_sell_all')return (s.lots||0)+' מנות פתוחות';
  if(k=='perf_restart')return s.since?('הרווח נמדד מ-'+s.since+' UTC'+(s.start_equity!=null?' · שווי הפתיחה '+(+s.start_equity).toFixed(2)+'$':'')+(s.restarts?' · נקודות התחלה קודמות: '+s.restarts:'')):'עוד לא נמדד (החשבון לא הופעל)';
- if(k=='liquidate')return s.on?'המסחר האמיתי דלוק'+haltTxt(s):'המסחר האמיתי כבוי';
+ if(k=='liquidate')return s.on?'המסחר האמיתי דלוק'+haltTxt(s):(s.state=='shadow'?'הצללה: המכירה על נייר בלבד':'המסחר האמיתי כבוי: אין דרך למכור דרך הבוט');
  if('on' in s)return s.on?'דלוק':'כבוי';
  return '';
 }

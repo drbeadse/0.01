@@ -86,5 +86,24 @@ sh = b2.status['harvest']['shadow']
 check('shadow: a paper lot at the level, no order sent', len(sh['lots']) == 1 and abs(sh['lots'][0]['ent'] - 68600.) < .2 and len(MK.ST['orders']) == n0, (sh['lots'], len(MK.ST['orders']) - n0))
 setpx(71400.); steps(b2, 2); sh = b2.status['harvest']['shadow']
 check('shadow: the paper lot is sold at its target', not sh['lots'] and sh['closed'] and sh['closed'][0]['pnl'] > 3.4, sh['closed'][:1])
+# V0.10 (the verifier, round 3): a waiting request whose missing dollars are under the core's V7 band (max(2% of the value, 10$)): the core
+# at 70% holds 28$ of BTC and 12$ free; a 13$ request sets 13.07$ aside, the core's gap is 9.15$ (< 10$), so it did not sell and the request
+# failed when due ("bigger than the free dollars"). Now the core sells the missing dollars (a minimum-size sell), once the switch allows it.
+reset(usd=12., btc=28. / 70000., px=70000.); home3 = tempfile.mkdtemp(); os.makedirs(f'{home3}/state')
+b3 = LB.LiveBot(home3, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), notify=lambda m: None, log=lambda *a: None); b3.save_keys(MK.KEY, MK.SECRET, 'sub1'); BOTS[:] = [b3]
+r = b3.set_mode('live', LB.CONFIRM); t_ = getattr(b3, '_test_thread', None); (t_.join(30) if t_ else None)
+P3 = dict(PLAN, twin=dict(value=40., capital=40., core_target=.7, decision_day='2027-01-15', bid=dict(state=0))); b3.set_plan(dict(P3)); steps(b3, 3)
+sells = lambda: [x for x in MK.ST['orders'].values() if x['side'] == 'SELL' and not x['clientOrderId'].startswith('blha')]
+s0 = len(sells()); e3 = b3.hv_real_check(13.)
+b3.cfg.setdefault('safety', {})['hv_reserve_band'] = False; b3.set_harvest(budget=13.); b3.hv_set_reserve(True); steps(b3, 3); s1 = len(sells()); sh1 = b3.hv_reserve_short()
+check('V0.10: the case: the request fits (the core\'s BTC counts), the core is on its 70% target and the missing dollars are under its band; with the switch off the core does not sell',
+      r.get('ok') and e3 is None and s1 == s0 and 0 < sh1 < 10 and abs(b3.st['core'].get('gap_usd') or 0) < 10, (r, e3, s0, s1, sh1, b3.st['core'].get('gap_usd'), b3.st['core'].get('gap_why')))
+b3.cfg['safety']['hv_reserve_band'] = True; b3.st['core']['pending'] = True; steps(b3, 2); s2 = len(sells())
+with MK.LK: MK.ST['px_fix'] = 70300.
+b3.set_plan(dict(P3, px=70300.)); steps(b3, 4)         # the price rises through the core's resting sell: it fills
+check('V0.10: with the switch on (the default) the core sells to free the missing dollars (the gap rounded up to one minimum-size sell), and the request has its dollars when it comes due',
+      s2 > s1 and b3.hv_reserve_short() < .01 and b3.hv_real_check(13., wait=False) is None, (s1, s2, b3.hv_reserve_short(), b3.free_usd(exclude='harvest'), b3.hv_real_check(13., wait=False), b3.st['core'].get('gap_why')))
+r = b3.set_harvest(mode='real', confirm=LB.HV_CONFIRM)
+check('V0.10: ...and it applies (V0.09 and the first fix: "bigger than the free dollars")', r.get('ok') and r['harvest']['mode'] == 'real', r.get('error'))
 json.dump(R, open(os.path.join(here, 'last_v81_live_harvest.json'), 'w'), ensure_ascii=False, indent=1)
 print('passed', len(R) - len(fails), 'of', len(R)); sys.exit(1 if fails else 0)

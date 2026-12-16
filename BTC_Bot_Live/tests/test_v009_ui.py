@@ -12,6 +12,11 @@ Checks:
   /control    every button gets an answer the page shows (a note on screen, the row, the line at the top): done, waiting with its time,
               nothing to do, or the server's error; the halts after "turn off all real money" are shown (the rows and the top card); the
               performance row shows from when it measures; no page errors, no refused POST.
+  round 3     (the verifier) the AI authority that cannot apply when due is refused when asked, on the page and on the server; a waiting
+              harvest request ends with "turn off all real money" and with the emergency sale (nothing is set aside again after the sale),
+              and one that comes due while the trading is stopped is not applied and says why (the row too); the sale with the account
+              off is refused cleanly, with no halt left and an approval window that says so; the resume refusal names the click, not the
+              old phrase; the approval window of "real money on" shows the real balance right after the keys are saved.
 Prints PASS/FAIL lines and "FAILED: N"; exit 1 on a failure. "SKIP: playwright/chromium not available" (exit 0) without Node Playwright.
 Ports 8811 (engine), 8911 (Bitstamp mock), 9011 (CEX.IO mock), 9111 (web mock); V009UI_PORT moves them."""
 import sys, os, json, time, math, shutil, tempfile, subprocess, threading, gzip, urllib.request, re, signal
@@ -137,6 +142,8 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
         n0 = R.posts.length; await page.locator('button', { hasText: 'הפעל מסחר אמיתי' }).first().click(); const md = await confirmModal(10000);
         const pm = await lastPost('/api/live/mode', n0);
         check('live: real money on through its approval window', md && pm && pm.json && pm.json.ok && /^tk_/.test(JSON.parse(pm.body).confirm || ''), pm);
+        const tkl = R.posts.slice(n0).find(p => p.url.includes('/api/consent/ticket')); const tl = ((((tkl || {}).json || {}).preview || {}).lines || []).join(' ');
+        check('live: right after the keys are saved, the approval window shows the account\'s real balance (100$ in the mock; V0.09 said 0$)', /בחשבון: 100\.00\$/.test(tl), tkl);
         check('live: the account is live', await waitFor(async () => (await api('/api/live?acct=main')).mode === 'live', 30000, 1000));
       }
       if (phase === 'live1') {
@@ -205,7 +212,7 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
         check('live: cancelled again, the dollars set aside go back to the core', pc2 && pc2.json && pc2.json.cancelled && !(st6.harvest || {}).reserve, { post: pc2, reserve: (st6.harvest || {}).reserve });
       }
     }
-    if (phase === 'control') {
+    if (/^control/.test(phase)) {
       await page.goto(B + '/control', { waitUntil: 'domcontentloaded' }); await page.waitForSelector('#groups table tbody tr', { timeout: 60000 }); await sleep(2500);
       const clearToast = () => page.evaluate(() => { const t = document.getElementById('toast'); t.textContent = ''; t.style.display = 'none'; });
       const toastDone = ms => waitFor(() => page.evaluate(() => { const t = document.getElementById('toast'); const x = t.textContent; return x && !x.endsWith('שולח…') && t.style.display !== 'none' ? { text: x, cls: t.className } : null; }), ms || 20000);
@@ -225,6 +232,7 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
       const rows = () => page.evaluate(() => [...document.querySelectorAll('#groups tbody tr')].map(tr => ({ label: (tr.children[0].querySelector('b') || {}).textContent, state: tr.children[1].textContent, btns: [...tr.children[2].querySelectorAll('button')].map(b => b.textContent) })).filter(r => r.label));
       const rowBtn = (label, text) => page.locator('#groups tbody tr', { has: page.locator('td:nth-child(1) b', { hasText: new RegExp('^' + esc(label) + '$') }) }).locator('td:nth-child(3) button', { hasText: new RegExp('^' + esc(text) + '$') });
       const rowOf = async label => (await rows()).find(r => r.label === label);
+      if (phase === 'control') {
       const R0 = await rows(); R.rows_before = R0; let n = 0;
       for (const r of R0) {
         const done = new Set();
@@ -243,25 +251,32 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
             if (p) check(`control: "${b}" in "${r.label}": a change that waits 24 hours says so, with its time (not "done")`, c.answer.text.includes(p.json.at) && !/: בוצע/.test(c.answer.text) && /warn/.test(c.answer.cls) && (c.row_after || '').includes(p.json.at), { answer: c.answer, row: c.row_after, post: p });
             const e = c.posts.find(x => x.json && x.json.ok === false);
             if (e) check(`control: "${b}" in "${r.label}": the server's refusal is shown with its reason`, c.answer.text.includes('לא בוצע') && (e.json.error ? c.answer.text.includes(e.json.error) : !/שגיאה לא ידועה/.test(c.answer.text)) && /bad/.test(c.answer.cls), { answer: c.answer, post: e });
+            if (r.label === 'קציר טווח בכסף אמיתי' && b === 'הפעל') {
+              // checked here: the emergency sale further down the page ends a waiting request (V0.10)
+              const hr = await rowOf('קציר טווח בכסף אמיתי');
+              check('control: the harvest row shows the waiting request, its time and the dollars set aside', hr && /ממתין לכסף אמיתי: ייכנס לתוקף ב-\d{4}-\d\d-\d\d \d\d:\d\d/.test(hr.state) && /שמורים לו/.test(hr.state) && !hr.btns.includes('הפעל'), hr);
+              check('control: its approval says it waits 24 hours and that the budget is set aside, and so does the answer', c.dialogs.length === 1 && /24/.test(c.dialogs[0]) && /שמורה/.test(c.dialogs[0]) && /שמורים לו/.test((c.answer || {}).text || ''), { dialogs: c.dialogs, answer: c.answer });
+              await page.evaluate(() => gov()); await sleep(1200);
+              const gtxt = await page.locator('#gov').innerText();
+              check('control: the governance table lists the waiting harvest request right away', /קציר טווח בכסף אמיתי/.test(gtxt), gtxt);
+              const gb = page.locator('#gov button', { hasText: /^בטל$/ });
+              if (await gb.count()) {
+                const c2 = await press('governance / בטל', gb);
+                check('control: "בטל" in the governance table gets an answer the page shows', c2.answer && /בוטל/.test(c2.answer.text) && c2.posts.every(p => p.status === 200), c2);
+              } else check('control: a "בטל" button in the governance table', false, gtxt);
+            }
           }
         }
       }
       check('control: the row buttons were found and pressed', n >= 12, R0);
-      const hr = await rowOf('קציר טווח בכסף אמיתי');
-      check('control: the harvest row shows the waiting request, its time and the dollars set aside', hr && /ממתין לכסף אמיתי: ייכנס לתוקף ב-\d{4}-\d\d-\d\d \d\d:\d\d/.test(hr.state) && /שמורים לו/.test(hr.state) && !hr.btns.includes('הפעל'), hr);
-      const hc = R.clicks.find(c => c.id === 'קציר טווח בכסף אמיתי / הפעל');
-      check('control: its approval says it waits 24 hours and that the budget is set aside, and so does the answer', hc && hc.dialogs.length === 1 && /24/.test(hc.dialogs[0]) && /שמורה/.test(hc.dialogs[0]) && /שמורים לו/.test((hc.answer || {}).text || ''), hc && { dialogs: hc.dialogs, answer: hc.answer });
+      const ai = R.clicks.find(c => c.id === 'סמכות למוח AI / הפעל');
+      check('control: "הפעל" for the AI authority says at once why it cannot be given now (not a promotion candidate); no approval asked, nothing queued (V0.09: "takes effect in 24 h", then failed)',
+            ai && ai.answer && /מועמד לקידום/.test(ai.answer.text) && /bad/.test(ai.answer.cls) && !ai.dialogs.length && !ai.posts.length, ai);
+      const air = await rowOf('סמכות למוח AI');
+      check('control: the AI authority row says it is not possible yet, and why', air && /עוד לא אפשרי/.test(air.state) && /56/.test(air.state), air);
       const pr0 = R0.find(r => r.label === 'נקודת התחלה חדשה לביצועים'), pr1 = await rowOf('נקודת התחלה חדשה לביצועים');
       check('control: the row "נקודת התחלה חדשה לביצועים" shows from when the profit is measured, and the click changes it', pr0 && /נמדד מ-/.test(pr0.state) && pr1 && /נמדד מ-/.test(pr1.state) && pr1.state !== pr0.state, { pr0, pr1 });
-      // the governance table: the waiting changes and their cancel buttons
       await page.evaluate(() => gov()); await sleep(1200);
-      const gtxt = await page.locator('#gov').innerText();
-      check('control: the governance table lists the waiting harvest request right away', /קציר טווח בכסף אמיתי/.test(gtxt), gtxt);
-      for (let i = 0; i < 4; i++) {
-        const b = page.locator('#gov button', { hasText: /^בטל$/ }); if (!(await b.count())) break;
-        const c = await press('governance / בטל ' + i, b);
-        check('control: "בטל" in the governance table gets an answer the page shows', c.answer && /בוטל/.test(c.answer.text) && c.posts.every(p => p.status === 200), c);
-      }
       const gd = await page.locator('#govd').innerText();
       check('control: the earlier requests and their results are listed (cancelled, applied, failed and why)', /בוטל/.test(gd) && /הופעל/.test(gd), gd);
       // turn off all real money: the halts are shown, then the resume lifts them and says what it lifted
@@ -307,6 +322,56 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
       if (ae.ok) {
         c = await press('authority off', page.locator('#authcard button', { hasText: /^כבה את הסמכות$/ }), { answer: authMsg });
         check('control: the authority card\'s off button gets an answer', c.answer && /כבה את הסמכות: בוצע/.test(c.answer.text), c);
+      }
+      }
+      // V0.10 (the verifier, round 3): a waiting harvest request ends with "turn off all real money" and with the emergency sale, and is not
+      // applied while the trading is stopped; the sale with the account off is refused cleanly; the resume refusal names the click
+      const newest = async kind => ((await api('/api/governance')).done || []).find(d => d.kind === kind) || {};
+      const hvReq = async tag => {
+        const c = await press('harvest ' + tag, rowBtn('קציר טווח בכסף אמיתי', 'הפעל')); const p = c.posts.find(x => x.url.includes('/api/live/harvest'));
+        check(`control2 (${tag}): "הפעל" in the harvest row: waiting with its time, and the page says so`, p && p.json && p.json.pending && c.answer && c.answer.text.includes(p.json.at) && /warn/.test(c.answer.cls), c);
+        return { c, p };
+      };
+      if (phase === 'control2') {
+        await hvReq('before "turn off all"');
+        let c = await press('alloff 2', page.locator('#alloff')); let d = await newest('harvest_real:main'); let g = await api('/api/governance');
+        check('control2: "כבה את כל הכסף האמיתי" ends the waiting harvest request (V0.09 applied it later under the halt)',
+              c.answer && /נעצר/.test(c.answer.text) && !(g.pending || []).some(p => p.kind === 'harvest_real:main') && d.result === 'בוטל' && /עצירה כללית/.test(d.why || ''), { answer: c.answer, d, pending: g.pending });
+        await page.evaluate(() => load()); await sleep(1500); const hr = await rowOf('קציר טווח בכסף אמיתי');
+        check('control2: ... and the harvest row no longer says it waits', hr && !/ממתין לכסף אמיתי/.test(hr.state) && hr.btns.includes('הפעל'), hr);
+        c = await press('resume after alloff 2', rowBtn('המשך אחרי עצירה', 'המשך'));
+        check('control2: "המשך" lifts the halt', c.answer && /הוסרה עצירה/.test(c.answer.text), c);
+        await hvReq('before the emergency sale');
+        c = await press('liquidate with a request waiting', rowBtn('מכירת חירום של כל הביטקוין', 'מכור הכול עכשיו'));
+        const pl = c.posts.find(x => x.url.includes('/api/live/liquidate')); d = await newest('harvest_real:main'); g = await api('/api/governance');
+        check('control2: the emergency sale sells, ends the waiting harvest request, and the page says so',
+              pl && pl.json && pl.json.ok && /בוטלה/.test(pl.json.note || '') && /בוטלה/.test((c.answer || {}).text || '') && !(g.pending || []).some(p => p.kind === 'harvest_real:main') && d.result === 'בוטל' && d.why === 'מכירת חירום', { c, d, pending: g.pending });
+        await sleep(1500); const st = await api('/api/live?acct=main'); const ev = ((st.harvest || {}).events || []);       // newest first
+        const iB = ev.findIndex(e => /חזרו לליבה/.test(e.text || '')), iR = ev.findIndex(e => /שמורים לבקשה/.test(e.text || ''));
+        check('control2: the sale gave the dollars set aside back, and nothing is set aside for the harvest after it (V0.09: "30.00$ שמורים לבקשה" right after the sale)',
+              iB >= 0 && iR > iB && !(st.harvest || {}).reserve && (st.harvest || {}).mode === 'off', { iB, iR, ev: ev.slice(0, 6), reserve: (st.harvest || {}).reserve, mode: (st.harvest || {}).mode });
+        const r3 = await hvReq('while the trading is stopped');
+        check('control2: a request made while the trading is stopped says it will not apply while it is stopped', /עצור/.test(((r3.p || {}).json || {}).note || '') && /עצור/.test((r3.c.answer || {}).text || ''), r3.c);
+        R.asked3 = r3.p && r3.p.json && r3.p.json.asked;
+      }
+      if (phase === 'control3') {
+        const hr = await rowOf('קציר טווח בכסף אמיתי');
+        check('control3: the harvest row says the request was not applied because the trading is stopped', hr && /לא הופעלה/.test(hr.state) && /עצור/.test(hr.state), hr);
+        let c = await press('real money off', rowBtn('המסחר בכסף אמיתי', 'כבה'));
+        check('control3: real money off', c.answer && /: בוצע/.test(c.answer.text), c);
+        await page.evaluate(() => load()); await sleep(1500); const lq = await rowOf('מכירת חירום של כל הביטקוין');
+        check('control3: with the account off the emergency-sale row says there is nothing to sell through', lq && /כבוי/.test(lq.state), lq);
+        c = await press('liquidate with the account off', rowBtn('מכירת חירום של כל הביטקוין', 'מכור הכול עכשיו'));
+        check('control3: "מכור הכול עכשיו" with the account off says why at once; no approval window, nothing sent', c.answer && /לא בוצע/.test(c.answer.text) && /לא במצב "כסף אמיתי"/.test(c.answer.text) && !c.modal && !c.posts.length, c);
+        // the server as well (a page that is out of date, or /live): the approval window says so, the refusal is clean, and no halt is left
+        const sv = await page.evaluate(async () => { const t = await p2('/api/consent/ticket', { kind: 'liquidate' }); await new Promise(r => setTimeout(r, 3300));
+          const l = await p2('/api/live/liquidate?acct=main', { acct: 'main', confirm: t.ticket }); const s = await (await fetch('/api/live?acct=main', { cache: 'no-store' })).json(); return { t, l, halts: s.halts, mode: s.mode }; });
+        check('control3: server: with the account off the approval window of the sale says nothing will be sold (V0.09 promised the sale)', /לא במצב "כסף אמיתי"/.test((((sv.t || {}).preview || {}).lines || []).join(' ')), sv.t);
+        check('control3: server: the sale with the account off is refused with the reason (V0.09: \'NoneType\' object has no attribute \'balances\'), and no halt is left',
+              sv.l && sv.l.ok === false && /לא במצב "כסף אמיתי"/.test(sv.l.error || '') && !/NoneType/.test(sv.l.error || '') && sv.mode === 'off' && !(sv.halts || []).length, sv);
+        c = await press('resume with the account off', rowBtn('המשך אחרי עצירה', 'המשך')); const pr = c.posts.find(x => x.url.includes('/api/live/resume'));
+        check('control3: "המשך" with the account off says how to turn it on, by a click in the approval window (not "the approval phrase")',
+              pr && pr.json && pr.json.ok === false && /חלון האישור/.test(pr.json.error || '') && !/משפט/.test(pr.json.error || '') && c.answer && c.answer.text.includes(pr.json.error), c);
       }
     }
   } catch (e) { check('the driver ran to the end (' + phase + ')', false, String((e && e.stack) || e).slice(0, 1500)); }
@@ -375,6 +440,29 @@ try:
             check('server: when it came due it was applied (the dollars were there), the harvest is in real money, nothing is set aside twice', dn and dn.get('result') == 'הופעל' and h_.get('mode') == 'real' and h_.get('confirmed') is True and not h_.get('reserve'), (dn, h_.get('mode'), h_.get('confirmed'), h_.get('reserve')))
             if dn and dn.get('result') == 'הופעל': drive('live2')
         drive('control', timeout=420)
+        C2 = drive('control2', timeout=200); a3 = C2.get('asked3')
+        gp = os.path.join(home, 'state', 'governance.json'); g = json.load(open(gp, encoding='utf-8'))
+        if 'harvest_real:main' in g.get('pending') or {}:
+            g['pending']['harvest_real:main']['at'] = int(time.time()) - 1; json.dump(g, open(gp, 'w', encoding='utf-8'), ensure_ascii=False)      # it comes due now
+            t_ = time.time(); dn = None
+            while time.time() - t_ < 100:
+                dn = next((d for d in (get('/api/governance').get('done') or []) if d.get('kind') == 'harvest_real:main'), None)
+                if dn and dn.get('asked_s') == a3 and dn.get('result') in ('הופעל', 'נכשל'): break
+                time.sleep(2)
+            h_ = get('/api/live?acct=main').get('harvest') or {}
+            check('server: a harvest request that comes due while the trading is stopped (after the sale) is not applied, and says why',
+                  dn and dn.get('asked_s') == a3 and dn.get('result') == 'נכשל' and 'עצור' in (dn.get('error') or '') and h_.get('mode') != 'real', (dn, a3, h_.get('mode')))
+        else: check('server: the request made while the trading is stopped is waiting', False, g.get('pending'))
+        drive('control3', timeout=200)
+        A_ = None
+        try:      # the AI authority asked directly (a page that is out of date): refused now, nothing waits 24 hours
+            tk_ = re.search(r'name="bot-token" content="([^"]+)"', urllib.request.urlopen(B + '/control', timeout=30).read().decode('utf-8')).group(1)
+            rq_ = urllib.request.Request(B + '/api/aibrain/authority', json.dumps(dict(on=True, confirm='אישור בלחיצה')).encode(), {'Content-Type': 'application/json', 'X-Bot-Token': tk_})
+            A_ = json.loads(urllib.request.urlopen(rq_, timeout=30).read())
+        except Exception as e: A_ = dict(exc=repr(e))
+        G_ = get('/api/governance')
+        check('server: the AI authority asked while the brain is not a promotion candidate is refused now with the reason, nothing waits (V0.09: pending, failed 24 h later)',
+              A_ and A_.get('ok') is False and 'מועמד לקידום' in (A_.get('error') or '') and not A_.get('pending') and not any(p.get('kind') == 'ai_authority' for p in G_.get('pending') or []), (A_, G_.get('pending')))
         L = logtxt(); hp = [l for l in L.splitlines() if re.match(r'^\d\d:\d\d:\d\d http (post|Traceback)', l) or re.match(r'^\d\d:\d\d:\d\d http ', l)]
         check('the engine log has no failed page request (http / http post)', not hp, hp[:5])
 finally:

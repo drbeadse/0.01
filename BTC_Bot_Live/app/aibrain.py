@@ -457,12 +457,20 @@ class AIBrain:
         return out
 
     # ---- authority over the real core
+    @staticmethod
+    def authority_block(loop_verdict):
+        """V0.10: why the authority cannot be given now (None = it can). The engine's 24-hour governance asks this before it queues the
+        request, so a request that cannot apply is refused when it is made (V0.09 queued it, and it failed 24 hours later)."""
+        if loop_verdict != 'מועמד לקידום':
+            return 'המעגל הסגור עוד לא קבע שהמוח מועמד לקידום (לפחות 56 ימים בצל, לא גרוע מהליבה, ירידה לא גרועה ביותר מ-2 נקודות). עד אז הוא בצל.'
+        return None
+
     def set_authority(self, on, confirm=None, loop_verdict=None):
         with self.lock:
             if not on:
                 self.st['authority'] = dict(on=False, at=None); self.save(); return dict(ok=True, authority=self.st['authority'])
-            if loop_verdict != 'מועמד לקידום':
-                return dict(ok=False, error='המעגל הסגור עוד לא קבע שהמוח מועמד לקידום (לפחות 56 ימים בצל, לא גרוע מהליבה, ירידה לא גרועה ביותר מ-2 נקודות). עד אז הוא בצל.')
+            e_ = self.authority_block(loop_verdict)
+            if e_: return dict(ok=False, error=e_)
             if not _consent('ai_authority', confirm): return dict(ok=False, error=_consent_err('ai_authority'), need_confirm=CONFIRM_AI)
             self.st['authority'] = dict(on=True, at=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))); self.save(); return dict(ok=True, authority=self.st['authority'])
 

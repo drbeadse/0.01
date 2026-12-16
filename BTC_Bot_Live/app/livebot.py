@@ -480,6 +480,9 @@ V008_SAFE = dict(stale_hold_s=(900, 'פקודה של הבוט שלא בספרי�
                  hv_release_h=(24., 'שעות של מבחן נכשל לפני שהכסף חוזר לליבה'), hv_release_paused_h=(1., 'שעות של השהיה לפני שהכסף חוזר לליבה'),
                  cliff_names_harvest=(True, 'התראת הצוק אומרת שזה ההון של הליבה, וכמה שמור לקציר'))
 V006_SAFE.update(V008_SAFE)          # the safety page and set_safety list them with V0.06's
+# V0.10: while a request to turn the harvest to real money waits, the core frees the dollars it still lacks even under the V7 band (a shortfall
+# under max(2% of the value, 10$) was never sold, so the request failed when it came due: "bigger than the free dollars")
+V006_SAFE.update(hv_reserve_band=(True, 'בקשה ממתינה לקציר בכסף אמיתי: הליבה מפנה את הדולרים שחסרים לה גם מתחת לרצועה של V7'))
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -539,6 +542,14 @@ class LiveBot:
                     margin=m(k.get('margin_key', '')), margin_secret=bool(k.get('margin_secret')))
 
     def account(self): return self.keys().get('account_id') or self.cfg.get('account_id') or ''
+
+    def real_balances(self):
+        """V0.10: the real sub-account's balances for an approval window: the last read while live, else one read now with the keys (right
+        after the keys are saved nothing has read them, and in shadow last_bal is the paper's; the window said 0$ while the account held 100$)."""
+        if self.st.get('mode') == 'live' and self.last_bal: return self.last_bal
+        k = self.keys()
+        if not (k.get('key') and k.get('secret') and self.account()): return None
+        return RealVenue(self.api_factory(k['key'], k['secret']), self.account(), self.st.get('limits')).balances()
 
     def _load(self):
         try: s = json.load(open(f'{self.dir}/state.json', encoding='utf-8'))
@@ -1047,7 +1058,8 @@ class LiveBot:
         k = self.keys(); has = bool(k.get('key') and k.get('secret') and self.account())
         if not has: return ('אין מפתחות CEX.IO בתיקייה הזו של הבוט (secrets). אם התקנת גרסה חדשה בתיקייה חדשה, העתק את תיקיית secrets מהתיקייה הקודמת, '
                             'או השתמש בכפתור "ייבא מפתחות מהתיקייה הקודמת", או הזן אותם כאן. אחרי זה בחר מצב.')
-        if self.st['mode'] == 'off': return 'המסחר האמיתי כבוי. כדי להפעיל: בחר "הצללה" או "כסף אמיתי" (עם משפט האישור).'
+        # V0.10: no typing since V0.03: the approval is a click in its window (the text still sent people to "the phrase")
+        if self.st['mode'] == 'off': return 'המסחר האמיתי כבוי. כדי להפעיל: בחר "הצללה" או "כסף אמיתי" ואשר בחלון האישור שנפתח (לחיצה, בלי הקלדה).'
         if self._hard(): return 'עצירה פעילה: ' + '; '.join(h['reason'] for h in self._hard())[:300]
         if getattr(self, '_gate_since', None) and self.clock() - self._gate_since > 60 and self.safe('sync_gate', True):
             return 'קריאת הפקודות מהבורסה נכשלת מאז ' + time.strftime('%H:%M', time.gmtime(self._gate_since)) + ' UTC: קניות חדשות ממתינות עד שהיא תצליח. יציאות ממשיכות.'
@@ -1299,9 +1311,20 @@ class LiveBot:
             self.st['start_equity'] = eq if not old else old + (eq - self.equity(q, b)); self.st['halts'] = [h for h in self.st['halts'] if h['kind'] != 'balance']
             self._event('rebase', 'הספרים יושרו ליתרה בבורסה'); self.save(); return dict(ok=True)
 
-    def liquidate(self, confirm):
+    LIQ_OFF = ('החשבון לא במצב "כסף אמיתי", ולכן הבוט לא מחובר למסחר בו ולא מכר דבר (גם לא נעצר דבר). '
+               'כדי למכור: הפעל קודם "כסף אמיתי" ואז מכור, או מכור באתר CEX.IO.')
+
+    def liquidate(self, confirm, before=None):
+        """before: called with the lock held once the sale goes ahead (the engine ends a waiting request to turn the harvest to real money there,
+        so no step in between sets its dollars aside again)"""
         with self.lock:
             if not _consent('liquidate', confirm): return dict(ok=False, error=_consent_err('liquidate'))
+            # V0.10: with the account off there is no venue to sell through (self.venue is None): V0.09 added the halt, then answered with a raw
+            # exception ('NoneType' object has no attribute 'balances') and sold nothing, while the approval window had promised the sale
+            if self.venue is None: return dict(ok=False, error=self.LIQ_OFF)
+            if before is not None:
+                try: before()
+                except Exception: self.log('liquidate before', traceback.format_exc()[-300:])
             self.halt('manual', 'מכירת חירום לבקשתך', cancel=True)
             try:
                 b = self.venue.balances(); q = self.venue.quote(); lim = self.venue.limits(); qty = lim.qty(b['BTC']['total'] - b['BTC']['hold'])
@@ -1312,7 +1335,8 @@ class LiveBot:
                     self._hv_liquidate(q); self.st['liq_pending'] = dict(t=self.clock(), n=0)
                 for s in ('bid', 'swing'): self.st[s].update(state='idle', lot=0.)
                 self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.; self._chases_gone('מכירת חירום'); self.st['chases'] = {}; self.save(); return dict(ok=True)
-            except Exception as e: return dict(ok=False, error=str(e))
+            except Exception as e:      # V0.10: said with what is true now (the trading stays stopped), not as a bare exception
+                return dict(ok=False, halted=True, error=f'מכירת החירום לא הושלמה ({type(e).__name__}: {str(e)[:160]}). המסחר עצור (עצירה ידנית); בדוק באתר CEX.IO ונסה שוב.')
 
     def _hv_liquidate(self, q):
         h = self._hv(); R = h.get('real')
@@ -2565,6 +2589,13 @@ class LiveBot:
         try: return max(float(b or 0.), 0.) * (1 + 2 * self._hv_fee())
         except Exception: return 0.
 
+    def hv_reserve_short(self):
+        """V0.10: the dollars a waiting harvest request still lacks: what is set aside for it (hv_reserve) less the free dollars no other sleeve
+        holds (what set_harvest will compare its budget with when the request comes due). 0 when nothing waits or the dollars are there."""
+        rv = self.hv_reserve()
+        if rv <= 0 or not self.last_bal: return 0.
+        return max(rv - self.free_usd(exclude='harvest'), 0.)
+
     def hv_set_reserve(self, on, budget=None):
         """V0.10: a request to turn the harvest to real money waits (on) or ended (applied, cancelled, failed: off). The core is sized again now."""
         with self.lock:
@@ -3421,11 +3452,13 @@ class LiveBot:
         if delta > 0 and self.blocked(entry=True, sleeve='core'): self._event('skip', f"ליבה: קנייה נדחתה ({self._entry_why('core')})", code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid'])); return
         mn = lim.min_usd(q['mid']) * (float(self.safe('min_buffer', 1.1)) if self.safe('core_v006', True) else 1.)      # V0.06: a learned minimum can sit just under the real one
         gap = delta * q['mid']; c.update(gap_usd=round(gap, 2), gap_t=self.clock())
+        # V0.10: a sell that frees dollars a waiting harvest request still lacks is not held back by the band or the minimum's rounding rules
+        short_ = self.hv_reserve_short() if (delta < 0 and gap < -.01 and self.safe('hv_reserve_band', True)) else 0.
         if self.safe('core_v006', True):
             self._cliff_check(eq)
             band = max(float(self.safe('core_band', .02)) * eq, float(self.safe('core_band_min_usd', 10.)))
             if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); return      # on target (also 0%): nothing to say
-            if abs(gap) < band:
+            if abs(gap) < band and short_ <= .01:
                 # V0.06: the frozen V7 does not trade a change under 2% of the account or under $10 (reverse_bot_v7.py); the live core rebalanced
                 # every daily drift, at the exchange minimum, and so traded more than the V7 it follows
                 c.update(gap_why=f'ליבה: הפער ({abs(gap):.2f}$) קטן מהרצועה של V7 ({band:.2f}$): לא סוחרים, כמו V7', recheck_at=self.clock() + 3600); return
@@ -3435,10 +3468,10 @@ class LiveBot:
             qty = abs(delta) if delta > 0 else min(-delta, c['btc'])
             if delta < 0 and self.safe('core_v006', True) and 0 < (c['btc'] - qty) * q['mid'] < 1.5 * mn:
                 qty = c['btc']        # V0.06: a sell that would leave less than 1.5 x the minimum sells it all (the rest could never be sold)
-        elif abs(gap) >= .5 * mn:
+        elif abs(gap) >= .5 * mn or short_ > .01:
             # 8.0: from half the minimum, one minimum-size order brings the core closer to the target than doing nothing (|gap - min| < |gap|)
             ls_ = c.get('last_trade') or {}
-            if self.safe('no_min_flip', True) and ls_.get('side') and ls_['side'] != ('buy' if delta > 0 else 'sell') and self.clock() - float(ls_.get('t') or 0) < 3 * 86400:
+            if short_ <= .01 and self.safe('no_min_flip', True) and ls_.get('side') and ls_['side'] != ('buy' if delta > 0 else 'sell') and self.clock() - float(ls_.get('t') or 0) < 3 * 86400:
                 # 9.9.10: a gap under the minimum is not rounded up to an order that undoes the core's last trade of the last 3 days
                 # (real account, 14.11-2.12: 10 of 19 core fills were minimum-size, 11 of 18 reversed the one before within 36 hours)
                 why = f'ליבה: פער של {abs(gap):.2f}$ קטן מהמינימום ({mn:.0f}$), והפקודה האחרונה של הליבה הייתה בכיוון ההפוך: לא מעגלים לפקודה שמבטלת אותה (נבדק כל שעה)'
