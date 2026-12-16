@@ -173,7 +173,20 @@ MUT = [
     ('livebot.py', "        if seen and self.safe('state_unreadable_halt', True):", "        if False:", 'test_v011_stage0.py', 'S0-17: כשאף עותק לא קריא החשבון עולה ריק בשקט, בלי עצירה'),
     ('livebot.py', "            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_", "            after_restore = False", 'test_v011_stage0.py', 'S0-17: קובץ מצב בכסף אמיתי ישן מהשחזור עולה בכסף אמיתי'),
     ('upgrade.py', "    if not atomic: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return", "    if True: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return", 'test_v011_stage0.py', 'S0-17: כיבוי הכסף האמיתי אחרי העברה כותב את קובץ המצב במקום (כתיבה שנקטעה משאירה קובץ שבור)'),
-    ('tools.py', "        for g_ in ((lp + '.1', lp + '.2') if at_ else ()):", "        for g_ in ():", 'test_v011_stage0.py', 'S0-17: שחזור משאיר את העותק הקודם של קובץ המצב בכסף אמיתי'),
+    ('tools.py', "        for g_ in ((lp + '.1', lp + '.2') if at_ else ()):", "        for g_ in ():", 'test_v011_stage0.py', 'S0-17: שחזור משאיר את העותק הקודם של קובץ המצב בכסף אמיתי'),    # V0.11 stage 0, B2 (S0-02, S0-07, S0-11)
+    ('livebot.py', "(g_ := self._entry_gate('harvest', pauses=False, sync=False))", '(g_ := None)', 'test_v011_stage0.py', 'S0-02: הקציר לא עובר בשער הכניסה (מתג העצירה לא חוסם את הקניות שלו)'),
+    ('livebot.py', "            if self.safe('prune_entry_halts', True) and self._prune_entry_halts(): self.save()     # V0.11 (S0-02)", '            pass', 'test_v011_stage0.py', 'S0-02: חסימת קניות שהסתיימה נשארת ברשימת העצירות לתמיד'),
+    ('livebot.py', "        fe = next((h for h in self.st['halts'] if self._entry_fresh(h)), None)", "        fe = next((h for h in self.st['halts'] if h.get('entry_only')), None)", 'test_v011_stage0.py', 'S0-02: חסימת קניות שהסתיימה ממשיכה לחסום (השער לא בודק את 30 הדקות)'),
+    ('livebot.py', "            if self.safe('expect_lift', False): self._expect_lift(r, wf)", '            pass', 'test_v011_stage0.py', 'S0-02: המתג expect_lift לא מסיר את עצירת רצפת הציפייה במצב stop'),
+    ('livebot.py', "        ps_ = {k: v for k, v in self._pauses().items() if not (sf_ and k == 'daycap')}", '        ps_ = self._pauses()', 'test_v011_stage0.py', 'S0-07: ההשהיה של תקרת הפקודות היומית עוצרת מכירה של V7 ויציאות עד חצות'),
+    ('livebot.py', "(self._sell_cap(int(self.cfg['max_orders_per_day'])) if sf_ else int(self.cfg['max_orders_per_day']))", "int(self.cfg['max_orders_per_day'])", 'test_v011_stage0.py', 'S0-07: תקרת הפקודות היומית דוחה מכירה שמורידה סיכון'),
+    ('livebot.py', 'hc_ = self._sell_cap(hc_) if sf_ else hc_', 'hc_ = hc_', 'test_v011_stage0.py', 'S0-07: התקרה של הקציר דוחה את מכירת היעד של מנה חדשה'),
+    ('livebot.py', '        return int(math.ceil(n * x)) if x > 0 else 10 ** 9', '        return 10 ** 9', 'test_v011_stage0.py', 'S0-07: מכירות בלי שום תקרה יומית (לולאה של מכירה שנדחית לא נעצרת)'),
+    ('livebot.py', "        rep_ = ch_ is not None and ch_.get('day_n') == d", '        rep_ = False', 'test_v011_stage0.py', 'S0-07: כל תמחור מחדש של מרדף נספר ונדחה בתקרה היומית'),
+    ('livebot.py', "        twe_ = kind == 'twin' and self.halt_mode() == 'warn' and self.safe('twin_entry_always', True)", '        twe_ = False', 'test_v011_stage0.py', 'S0-11: במצב אזהרה עותק נוסף של הבוט על החשבון הוא רק אזהרה (קניות כפולות)'),
+    ('livebot.py', "        return not (h.get('kind') == 'twin' and h.get('entry_only') and self.safe('twin_entry_always', True))", '        return True', 'test_v011_stage0.py', 'S0-11: הצעד הבא הופך את חסימת העותק הנוסף לאזהרה'),
+    ('livebot.py', '        elif twe_: self._twin_fresh(t)', '        elif False: pass', 'test_v011_stage0.py', 'S0-11: פקודה חדשה של העותק השני לא מחדשת את החסימה (היא נגמרת כשהוא עוד רץ)'),
+    ('livebot.py', "        halted_ = any(h['kind'] == 'twin' and not (twe_ and h.get('entry_only')) for h in self.st['halts'])", "        halted_ = any(h['kind'] == 'twin' for h in self.st['halts'])", 'test_v011_stage0.py', 'S0-11: בזמן חסימת עותק נוסף פקודה ישנה של הבוט עצמו נלקחת לעותק השני ולא מבוטלת'),
 ]
 
 

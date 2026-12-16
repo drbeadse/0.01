@@ -104,10 +104,15 @@ bot.venue.bal['BTC'] += .001; bot._bal_t = 0
 for _ in range(4): adv(31)
 check('outside BTC deposit halts', any(h['kind'] == 'balance' for h in bot.st['halts']), bot.st.get('reconcile'))
 r = bot.rebase(); adv(31); check('rebase clears the mismatch', r['ok'] and not any(h['kind'] == 'balance' for h in bot.st['halts']) and bot.st['reconcile']['ok'], bot.st.get('reconcile'))
-# daily order cap
-bot.cfg['max_orders_per_day'] = bot.st['day'].get(bot._count_today(), 0) + 1; plan['twin'].update(core_target=1., decision_day='2027-02-03'); bot.set_plan(plan)
+# daily order cap. V0.11 (S0-07, live.safety.daycap_decisions): a chase is one decision; it counts once a day, and its re-prices are neither counted
+# nor refused (until V0.10 the chase's first re-price hit the cap here and paused). A new decision at the cap is refused and pauses, as before
+d_cap = bot._count_today(); n_cap = bot.st['day'].get(d_cap, 0); o_cap = set(bot.st['orders'])
+bot.cfg['max_orders_per_day'] = n_cap + 1; plan['twin'].update(core_target=1., decision_day='2027-02-03'); bot.set_plan(plan)
 for _ in range(10): P[0] += 50; adv(16 * 60)
-check('daily cap pauses', 'daycap' in bot.st['pauses'], bot.st['pauses'])
+co_cap = [r for c, r in bot.st['orders'].items() if c not in o_cap and r['sleeve'] == 'core']
+check('daily cap: a chase that took the last slot is re-priced, counted once, and nothing pauses', len(co_cap) >= 2 and 'daycap' not in bot.st['pauses'] and bot.st['day'].get(d_cap, n_cap + 1) == n_cap + 1, (len(co_cap), bot.st['day'], bot.st['pauses']))
+r_cap = bot._place('core', 'buy', .0002, P[0] * .9)
+check('daily cap pauses', r_cap is None and 'daycap' in bot.st['pauses'], bot.st['pauses'])
 bot.cfg['max_orders_per_day'] = 30; adv(86400)
 check('daily cap lifts next day', 'daycap' not in bot.st['pauses'], bot.st['pauses'])
 # emergency sale

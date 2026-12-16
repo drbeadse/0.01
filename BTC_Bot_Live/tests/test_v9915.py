@@ -27,11 +27,15 @@ reset(); bot, pushed = live_bot(); steps(bot, 1)
 check('1a. the default is warn (the user\'s decision); the page and the settings can choose stop', bot.halt_mode() == 'warn' and bot.set_halt_mode('x')['ok'] is False)
 for k in LB.HALT_AUTO: bot.halt(k, f'בדיקה {k}')
 W = bot.st.get('warnings') or {}; n_push = sum(1 for m in pushed if 'אזהרה (המסחר ממשיך)' in m)
-check('1b. the four things the bot finds by itself (balance, an order it did not send, another copy, the expectation floor) raise a warning each, with the risk of going on, and NO halt',
-      set(W) == set(LB.HALT_AUTO) and not bot.st['halts'] and n_push == 4 and not bot.blocked() and not bot.blocked(entry=True) and all(LB.WARN_RISK[k] in ' '.join(pushed) for k in LB.HALT_AUTO), (list(W), bot.st['halts'], n_push))
+# V0.11 (S0-11, live.safety.twin_entry_always): another copy of the bot on the account is the one finding that blocks new buys in warn mode too
+# (two bots sizing their buys on one balance buy twice); sells and exits go on, and "המשך מסחר" lifts it with no phrase
+check('1b. the four things the bot finds by itself (balance, an order it did not send, another copy, the expectation floor) raise a warning each, with the risk of going on; '
+      'balance, unknown and expect raise NO halt, and another copy (V0.11) only an entry-only block: nothing stops, new buys wait',
+      set(W) == set(LB.HALT_AUTO) and [(h['kind'], bool(h.get('entry_only'))) for h in bot.st['halts']] == [('twin', True)] and n_push == 4 and not bot.blocked() and bot.blocked(entry=True)
+      and all(LB.WARN_RISK[k] in ' '.join(pushed) for k in LB.HALT_AUTO), (list(W), bot.st['halts'], n_push))
 bot.halt('twin', 'שוב'); check('1c. the same warning is not sent again while it stands', sum(1 for m in pushed if 'אזהרה (המסחר ממשיך)' in m) == 4)
-bot.set_plan(plan(.5, 'd1')); steps(bot, 2)
-check('1d. trading goes on under the warnings: the core sends its order', len(core_orders()) >= 1, len(core_orders()))
+rt_ = bot.resume(kind='twin'); bot.set_plan(plan(.5, 'd1')); steps(bot, 2)
+check('1d. trading goes on under the warnings: the core sends its order (once "המשך מסחר" lifted the twin block, with no phrase)', rt_['ok'] and not bot.st['halts'] and len(core_orders()) >= 1, (rt_, len(core_orders())))
 r = bot.dismiss_warning('twin'); bot.halt('twin', 'מיד אחרי'); w2 = 'twin' in (bot.st.get('warnings') or {})
 check('1e. a warning is dismissed with one press, and the same kind is quiet for a day', r['ok'] and not w2 and set(bot.st['warnings']) == {'balance', 'unknown', 'expect'})
 bot.st['warn_snooze']['twin'] = bot.clock() - 1; bot.halt('twin', 'אחרי יום'); check('1f. ... and after that day a new finding warns again', 'twin' in bot.st['warnings'])
@@ -44,8 +48,17 @@ bot.stop = True
 reset(); bot, pushed = live_bot(); steps(bot, 1)
 bot.st['halts'] = [dict(kind='twin', reason='עותק נוסף של הבוט שולח פקודות לאותו חשבון', t=bot.clock() - 3600), dict(kind='balance', reason='הביטקוין בבורסה לא תואם', t=bot.clock() - 60)]
 b0 = bot.blocked(); bot.set_plan(plan(.5, 'd1')); steps(bot, 2)
-check('2a. a twin or balance halt stored by 9.9.14 (the user\'s case: it stayed after a new key and a new sub-account) becomes a warning at the next step, with no phrase, and the account trades',
-      b0 and not bot.st['halts'] and set(bot.st['warnings']) == {'twin', 'balance'} and bot.st['warnings']['twin'].get('was_halt') and not bot.blocked() and len(core_orders()) >= 1, (bot.st['halts'], list(bot.st.get('warnings') or {})))
+check('2a. a twin or balance halt stored by 9.9.14 (the user\'s case: it stayed after a new key and a new sub-account) stops nothing at the next step, with no phrase: the balance halt '
+      'becomes a warning, the twin halt an entry-only block (V0.11, live.safety.twin_entry_always), so no new buy goes out yet',
+      b0 and [(h['kind'], bool(h.get('entry_only'))) for h in bot.st['halts']] == [('twin', True)] and set(bot.st['warnings']) == {'balance'} and bot.st['warnings']['balance'].get('was_halt')
+      and not bot.blocked() and bot.blocked(entry=True) and len(core_orders()) == 0, (bot.st['halts'], list(bot.st.get('warnings') or {}), len(core_orders())))
+r2b = bot.resume(); steps(bot, 2)
+check('2b. ...and "המשך מסחר" lifts the twin block with no phrase, and the account trades', r2b['ok'] and not bot.st['halts'] and not bot.blocked() and len(core_orders()) >= 1, (r2b, bot.st['halts'], len(core_orders())))
+reset(); bot, pushed = live_bot(safety=dict(twin_entry_always=False)); steps(bot, 1)
+bot.st['halts'] = [dict(kind='twin', reason='עותק נוסף של הבוט שולח פקודות לאותו חשבון', t=bot.clock() - 3600), dict(kind='balance', reason='הביטקוין בבורסה לא תואם', t=bot.clock() - 60)]
+bot.set_plan(plan(.5, 'd1')); steps(bot, 2)
+check('2c. switch live.safety.twin_entry_always off: as 9.9.15 (both become warnings, and the account trades)',
+      not bot.st['halts'] and set(bot.st['warnings']) == {'twin', 'balance'} and bot.st['warnings']['twin'].get('was_halt') and not bot.blocked() and len(core_orders()) >= 1, (bot.st['halts'], list(bot.st.get('warnings') or {})))
 bot.stop = True
 
 # ---------------------------------------------------------------- 3. stop mode = 9.9.14, and every halt is lifted by the button

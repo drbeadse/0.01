@@ -623,10 +623,14 @@ def s11():
     check('S0-11e. the other copy closed and left its orders resting (a take-profit sell): 31 minutes after its last new order the block ends by itself, the orders still rest',
           'twin' not in kinds(b_) and mstat(ca_) == 'NEW' and mstat(cb_) == 'NEW' and not b_.blocked(entry=True, sleeve='core'), (kinds(b_), mstat(ca_), mstat(cb_)))
     # this copy's own leftover from before its start, found while an entry-only twin block holds, is still handled as stale
-    b_ = bot2(); b_.st['halt_mode'] = 'warn'; b_.halt('twin', 'עותק נוסף של הבוט (בדיקה)')
-    cl_ = mord(f'blco{int((b_._boot - 3600) * 1000)}37', 'BUY', 0.0002, round(b_.last_quote['bid'] * .9, 1)); b_._boot -= 2000; b_._twin_after -= 2000; steps1(b_, 2)
-    check('S0-11f. an order of this bot sent an hour before this copy started, found while the twin block holds, is cancelled as stale and is not taken for the other copy\'s '
-          '(V0.10, entry-only twin block: kept as the other copy\'s for good, unmanaged)', mstat(cl_) == 'CANCELLED' and cl_ not in (b_.st.get('twin_ext') or []), (mstat(cl_), b_.st.get('twin_ext')))
+    fx_ = []
+    for hm_ in ('entry', 'warn'):
+        b_ = bot2(); b_.st['halt_mode'] = hm_; b_.halt('twin', 'עותק נוסף של הבוט (בדיקה)')
+        cl_ = mord(f'blco{int((b_._boot - 3600) * 1000)}37', 'BUY', 0.0002, round(b_.last_quote['bid'] * .9, 1)); b_._boot -= 2000; b_._twin_after -= 2000; steps1(b_, 2)
+        fx_.append((hm_, mstat(cl_), cl_ in (b_.st.get('twin_ext') or []), [(h['kind'], bool(h.get('entry_only'))) for h in b_.st['halts']]))
+        with MK.LK: MK.ST['orders'].pop(cl_, None)
+    check('S0-11f. an order of this bot sent an hour before this copy started, found while an entry-only twin block holds (mode entry, and warn), is cancelled as stale and is not taken for '
+          'the other copy\'s, and the block holds (V0.10, mode entry: kept as the other copy\'s for good, unmanaged)', all(x_[1] == 'CANCELLED' and not x_[2] and x_[3] == [('twin', True)] for x_ in fx_), fx_)
     b_ = bot2(safety=dict(twin_entry_always=False)); b_.st['halt_mode'] = 'warn'; b_.halt('twin', 'עותק נוסף של הבוט (בדיקה)')
     check('S0-11d. switch live.safety.twin_entry_always off: V0.10 (warn mode: a warning only, no block)', not b_.st['halts'] and 'twin' in (b_.st.get('warnings') or {}) and not b_.blocked(entry=True, sleeve='core'), (kinds(b_), list(b_.st.get('warnings') or {})))
     b_.st['halts'] = [dict(kind='twin', reason='עותק', t=clock() - 60)]; b_.cfg['safety']['twin_entry_always'] = True; steps1(b_, 1)
