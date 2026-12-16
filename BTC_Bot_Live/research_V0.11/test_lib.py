@@ -294,7 +294,8 @@ def A9_power_table():
     p = os.path.join(lib.OUT, 'power.csv'); h = os.path.join(lib.OUT, 'power.sha256')
     if not (os.path.exists(p) and os.path.exists(h)): return dict(ok=False, why='power.csv not written yet')
     P = pd.read_csv(p); want = open(h).read().split()[0]
-    import lib_power as LP
+    import lib_power as LP, pickle
+    T_ = pickle.load(open(os.path.join(lib.OUT, 'L', 'templates.pkl'), 'rb')); LP.build_arms(T_['rates'], T_['metric_ratio'])
     arms = set(a['arm'] for a in LP.ARMS); have = set(P.arm[P.kind == 'arm'])
     return dict(rows=int(len(P)), arms=len(have), missing=sorted(arms - have), hash_ok=lib.sha256_file(p) == want, nonrejection_rows=int((P.kind == 'nonrejection').sum()),
                 ok=lib.sha256_file(p) == want and arms == have and len(arms) == 124)

@@ -167,7 +167,7 @@ def dl(url, name=None, post=None, refresh=False, timeout=120):
     if os.path.exists(p) and not refresh: return p
     os.makedirs(os.path.dirname(p), exist_ok=True)
     data = None if post is None else json.dumps(post).encode()
-    req = urllib.request.Request(url, data=data, headers={'User-Agent': 'research-client/1.0', **({'Content-Type': 'application/json'} if data else {})})
+    req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'} if data else {})   # urllib's default User-Agent (FRED refuses unknown ones)
     last = None
     for k in range(4):
         try:
@@ -326,7 +326,7 @@ def split_assets(x, symbol):
     if not len(x): x['asset_id'] = []; return x
     gap = x.index.to_series().diff().dt.total_seconds().fillna(0) / 86400
     jump = (x.close / x.close.shift(1) - 1).abs().fillna(0)
-    step = pd.Timedelta(pd.infer_freq(x.index[:10]) or '1D').total_seconds() / 86400 if len(x) > 10 else 1.
+    step = float(np.median(np.diff(x.index.asi8)) / 86400e9) if len(x) > 2 else 1.
     new = (gap >= 30) | ((gap > 1.5 * step) & (jump > .9))
     x = x.copy(); x['asset_id'] = [f'{symbol}#{k}' for k in new.cumsum().values]; return x
 

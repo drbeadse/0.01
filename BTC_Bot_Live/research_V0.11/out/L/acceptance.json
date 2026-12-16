@@ -139,7 +139,7 @@
   "raises_without_var_sr": true,
   "value": 0.5026,
   "equals_trials_dsr": true,
-  "calls": 5,
+  "calls": 7,
   "calls_without_var_sr": [],
   "ok": true,
   "seconds": 0.0
@@ -318,5 +318,14 @@
   ],
   "ok": true,
   "seconds": 2.5
+ },
+ "A9_power_table": {
+  "rows": 131,
+  "arms": 124,
+  "missing": [],
+  "hash_ok": true,
+  "nonrejection_rows": 7,
+  "ok": true,
+  "seconds": 0.0
  }
 }

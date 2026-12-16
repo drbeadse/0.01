@@ -298,7 +298,7 @@ def merge():
     T = pickle.load(open(os.path.join(OUTL, 'templates.pkl'), 'rb')); LP.build_arms(T['rates'], T['metric_ratio'])
     P = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(os.path.join(OUTL, 'power_part*.csv')))], ignore_index=True)
     order = {A['arm']: i for i, A in enumerate(LP.ARMS)}
-    P['order'] = P.arm.map(order).fillna(1000 + np.arange(len(P))); P = P.sort_values(['order', 'arm']).drop(columns=['order', 'part'])
+    P['order'] = P.arm.map(order).fillna(pd.Series(1000 + np.arange(len(P)), index=P.index)); P = P.sort_values(['order', 'arm']).drop(columns=['order', 'part'])
     P = P.drop_duplicates(['kind', 'arm'])
     p = os.path.join(lib.OUT, 'power.csv'); P.to_csv(p, index=False, float_format='%.6g')
     open(os.path.join(lib.OUT, 'power.sha256'), 'w').write(f'{lib.sha256_file(p)}  out/power.csv\n')
@@ -374,7 +374,7 @@ def report():
            ('A6', 'the trial wrapper refuses a call without a key and with an unregistered key; runs after registration; a rerun is registered again', A('A6')),
            ('A7', 'label closure: every walk-forward fit drops a pair whose outcome closes after the refit time; the scorer raises on an origin later than window_end - H', A('A7')),
            ('A8', 'snapshot present, hashes match out/app_snapshot.sha256, every bot import resolves to the snapshot, app/ not on sys.path', A('A8')),
-           ('A9', f"power.csv: {ACC.get('A9_power_table', {}).get('arms', '?')} arms + {ACC.get('A9_power_table', {}).get('nonrejection_rows', '?')} non-rejection rows, hash matches; dsr refuses a call without var_sr and every .dsr( call passes it", A('A9_power_table') and A('A9_dsr')),
+           ('A9', f"power.csv: {ACC.get('A9_power_table', {}).get('arms', '?')} arms + {ACC.get('A9_power_table', {}).get('nonrejection_rows', '?')} non-rejection rows, hash matches; dsr refuses a call without var_sr and every dsr call in the code passes it", A('A9_power_table') and A('A9_dsr')),
            ('A10', f"replay book reproduces alt_day bid/ask on all {ACC['A10']['quote_minutes']:,} quote minutes, Bitstamp close +- 2.2 bp before; app/replayvenue.py (snapshot) accepts it (post-only at the bid rests, a marketable buy fills)", A('A10'))]
     lines = ['# RESULTS_L: batch L, the shared library (research_V0.11)', '',
              f"PREREG.md SHA-256 {S['prereg_sha256']} (unchanged; out/prereg.sha256). Run {time.strftime('%Y-%m-%d', time.gmtime())}. Code: lib.py, lib_engine.py, lib_stats.py, lib_power.py, test_lib.py, b_L.py.", '',
