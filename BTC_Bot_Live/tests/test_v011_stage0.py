@@ -1973,10 +1973,10 @@ def s27g():
     h_ = gh8(DECIDED, hb_age_s=25 * 60); rest8(); M8.clear(); g_ = G8(h_); r1_ = g_.step(); r2_ = g_.step(); ev_ = [x_.get('ev') for x_ in grec8(h_)]
     check('S0-27a. heartbeat 25 minutes old while every bar of the last 30 minutes got its plan for real money: nothing cancelled, one "heartbeat_only" record and one message '
           '(V0.10: the healthy engine\'s resting buy was cancelled)', r1_ is None and r2_ is None and mstat('blco_t8') == 'NEW' and ev_ == ['heartbeat_only'] and len(M8) == 1, (r1_, ev_, M8))
-    h_ = gh8([line8(k, 'ok', True, w=1800 + 300 * k) for k in range(2)], hb_age_s=21 * 60)
+    h_ = gh8([line8(k, 'ok', True, w=1800 + 300 * k) for k in range(1, -1, -1)], hb_age_s=21 * 60)
     check('S0-27b. (guard) a real stop (heartbeat 21 minutes old and the last plan 30 minutes old) is found at the same time as V0.10 (stall_min after the heartbeat)',
           'דופק' in str(G8(h_).stalled()), G8(h_).stalled())
-    h_ = gh8([line8(k, 'ok', True, w=1050 + 300 * k, off=1050 + 300 * k) for k in range(4)], hb_age_s=21 * 60); rest8(); M8.clear(); r_ = G8(h_).step()
+    h_ = gh8([line8(k, 'ok', True, w=1050 + 300 * k, off=1050 + 300 * k) for k in range(3, -1, -1)], hb_age_s=21 * 60); rest8(); M8.clear(); r_ = G8(h_).step()
     check('S0-27b2. (guard) a dead engine whose last plan was written after its last heartbeat (a slow pass before the crash, or the exchange\'s clock ahead): no excuse once that plan '
           'is 17 minutes old; the buy is cancelled, no "heartbeat_only"',
           r_ is not None and 'דופק' in r_['why'] and mstat('blco_t8') == 'CANCELLED' and 'heartbeat_only' not in [x_.get('ev') for x_ in grec8(h_)], (r_, grec8(h_)))
