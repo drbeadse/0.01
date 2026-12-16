@@ -508,6 +508,11 @@ V006_SAFE.update(risk_down_resize=(True, 'הורדת חוגת הסיכון או 
 # minutes of retries with its dollars set aside). Off = V0.10.
 V006_SAFE.update(hv_reserve_nolock=(True, 'הדקה של המנוע לוקחת את הנעילה של החשבון רק כשהדולרים השמורים לבקשת קציר משתנים. כבוי = V0.10'),
                  hv_bad_value=(True, 'תקרת הפסד, מספר רמות או יתרת צל שאינם מספר נדחים עם משפט (code bad_value), גם בבקשה של 24 שעות. כבוי = V0.10'))
+# V0.11 (B0 fix round): hv_refuse_whole: a set_harvest that is refused (any code: bad_budget, no_free, cut_max, no_room, not_live, below_min, ...)
+# or raises leaves the harvest as it was before the call; V0.10 had already set the values read before the refusal (the max loss, the depth,
+# the paper budget and ladder, the budget, and the real ladder's cash), in memory, saved by the next step. The approval given (confirmed) and
+# the events stay. Off = V0.10.
+V006_SAFE.update(hv_refuse_whole=(True, 'בקשת קציר שנדחתה (מכל סיבה) לא משנה דבר: ערכים שנקראו לפני הדחייה (תקרת הפסד, רמות, יתרה, מזומן הסולם) חוזרים למה שהיו. כבוי = V0.10'))
 # V0.11 (stage 0, batch B1: S0-01, S0-10, S0-17 of the audits). Each one off = V0.10 exactly.
 # S0-17: state.json was written every step with no fsync and no older copy, and an unreadable file loaded as an empty account (mode off, no lots,
 # no orders, no alert). state_fsync: the file is flushed to the disk before its rename; state_gens: state.json.1/.2 (one every state_gen_s
@@ -3473,7 +3478,28 @@ class LiveBot:
 
     def set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None):
         """Modes: off (nothing), shadow (paper lots on live CEX.IO prices), real (orders), paused (real lots keep their sells, no new buys).
-        real needs the account in live mode and the typed phrase once. The budget comes out of the free dollars of the sub-account."""
+        real needs the account in live mode and the typed phrase once. The budget comes out of the free dollars of the sub-account.
+        V0.11 (B0 fix round, live.safety.hv_refuse_whole; off = V0.10): a request that is refused, or raises, changes nothing: the harvest goes
+        back to how it was before the call (the approval given and the events stay). Every refusal comes before any order is cancelled or saved,
+        so only the values in memory needed it: V0.10 kept those read before the refusal (a max loss sent with a budget that is not a number;
+        a budget raise, the real ladder's cash included, sent with mode real on an account that is not live), and the next step saved them."""
+        with self.lock:
+            snap_ = copy.deepcopy(self._hv()) if self.safe('hv_refuse_whole', True) else None
+            try: r_ = self._set_harvest(mode, budget, confirm, max_loss_pct, shadow_budget, depth)
+            except BaseException:
+                if snap_ is not None: self._hv_unrefuse(snap_)
+                raise
+            if snap_ is not None and not (r_ or {}).get('ok'): self._hv_unrefuse(snap_)
+            return r_
+
+    def _hv_unrefuse(self, snap):
+        """V0.11 (live.safety.hv_refuse_whole): the harvest back to snap (taken by set_harvest before the request), in place (whoever holds
+        st['harvest'] sees it), keeping the approval given (confirmed, as V0.10) and the events"""
+        h = self._hv(); keep_ = {k: h[k] for k in ('confirmed', 'events') if k in h}
+        h.clear(); h.update(snap); h.update(keep_)
+
+    def _set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None):
+        """set_harvest's body (V0.10's set_harvest, unchanged)"""
         with self.lock:
             h = self._hv(); q = self.last_quote or {}; px = q.get('mid'); fee = self._hv_fee()
             if self.safe('hv_bad_value', True):           # V0.11: every value checked before any is set (live.safety.hv_bad_value; off = V0.10)

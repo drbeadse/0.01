@@ -237,7 +237,7 @@ def load_real():
     cq = pd.concat([b[['open', 'high', 'low', 'close']].add_prefix('bid_').rename(columns=lambda s: s.replace('open', 'o').replace('high', 'h').replace('low', 'l').replace('close', 'c')),
                     a[['open', 'high', 'low', 'close']].add_prefix('ask_').rename(columns=lambda s: s.replace('open', 'o').replace('high', 'h').replace('low', 'l').replace('close', 'c'))], axis=1)
     cq = cq[~cq.index.duplicated(keep='last')].sort_index()
-    dclose = lib.daily_close('engine', day1=S3_END)
+    dclose = lib.daily_close('engine', day1='2026-12-08')
     bnm = lib.binance_minutes(T('2024-09-01'), GRID1)
     bday = bnm.groupby(bnm.index.floor('D')).agg(high=('high', 'max'), low=('low', 'min'), close=('close', 'last'), n=('close', 'size'))
     D = build_ds(bs, bn, cq, dclose, E, binance_daily=bday)
@@ -432,7 +432,7 @@ def policy_stats(R, sel, rule, seed, haircut=None):
     if rule != 'LPB':
         cf = X[f'h4_{rule}_cost_fill'].values; cn = X[f'h4_{rule}_cost_nf'].values
         out['leg_fill_mean'] = float(np.nansum(np.where(pf4 > 0, X[f'h4_{rule}_fill_part'].values, 0.)) / max(pf4.sum(), 1e-12))
-        out['leg_nf_mean'] = float(np.sum((1 - pf4) * cn) / max((1 - pf4).sum(), 1e-12)) if (1 - pf4).sum() > 1e-12 else np.nan
+        out['leg_nf_mean'] = float(np.sum((1 - pf4) * cn) / (1 - pf4).sum()) if (1 - pf4).sum() > 1e-6 else np.nan
         out['leg_fill_contrib'] = float(np.nansum(X[f'h4_{rule}_fill_part'].values) / n); out['leg_nf_contrib'] = float(np.sum((1 - pf4) * cn) / n)
         out['h4_minutes'] = float(X[f'h4_{rule}_minutes'].mean())
     # g* = -mean(d) / P_fill, with a day-block CI
@@ -1006,7 +1006,9 @@ def compute(D, K, workers=2):
     """every arm of B5 in one pass (no interim printing of outcomes); returns the raw results"""
     import importlib
     XL = lib.snap('execlearn')
-    res = dict(meta=dict(source=getattr(D, 'source', 'synthetic'), n_events=int(len(D.events)), events_by_window=dict(D.events.win.value_counts()),
+    v4 = D.events[D.events.v004]
+    res = dict(meta=dict(source=getattr(D, 'source', 'synthetic'), n_events=int(len(D.events)), events_by_window={k: int(v) for k, v in D.events.win.value_counts().items()},
+                         v004_reproduced=bool(len(v4) == 66 and len(v4) and str(v4.day.min())[:10] == '2022-01-05' and str(v4.day.max())[:10] == '2026-11-21'),
                          v004_events=int(D.events.v004.sum()), v004_first=str(D.events[D.events.v004].day.min()) if D.events.v004.any() else None,
                          v004_last=str(D.events[D.events.v004].day.max()) if D.events.v004.any() else None))
     # ---- B5.3 first (its decision governs B5.1's maker legs) and B5.2 (same orders)
@@ -1089,8 +1091,9 @@ def family(res):
         return 'survives S3 (same sign)' if np.sign(s3val) == sign and s3val != 0 else 'killed in S3 (opposite sign or zero)'
     # B5.1 policy
     pol = r51['policy']; ok = pol['rule_met'] and adj.get('B5.1-policy', 1) < .05
-    s3 = pol['s3_means'].get('R1')
-    V['B5.1-policy'] = dict(rule_met=pol['rule_met'], holm_adj_p=adj.get('B5.1-policy'), passed=bool(ok), s3=s3k(ok, None if s3 is None else -s3, 1))
+    s3v = [pol['s3_means'].get(r) for r, x in pol['per_rule'].items() if x['met'] and pol['s3_means'].get(r) is not None]
+    s3 = -max(s3v) if s3v else None             # every met rule must keep immediate - h4 < 0 in S3
+    V['B5.1-policy'] = dict(rule_met=pol['rule_met'], holm_adj_p=adj.get('B5.1-policy'), passed=bool(ok), s3=s3k(ok, s3, 1))
     for W in DNF_W:
         d = r51['dnf'][W]; arm = f'B5.1-Dnf-W{W}'
         if not d.get('testable'):

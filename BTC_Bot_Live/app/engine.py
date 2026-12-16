@@ -187,7 +187,7 @@ ENGINE_V006.update(gov_own_acct='V0.10: בקשה ממתינה לקציר בכס�
                    gov_pre_check='V0.10: בקשה שלא תוכל להיכנס לתוקף (החשבון לא בכסף אמיתי, אין יתרה, חסרים דולרים; מוח AI שלא מועמד לקידום) נדחית מיד, לא אחרי 24 שעות',
                    gov_keep_clock='V0.10: לחיצה נוספת על בקשה שכבר ממתינה לא מתחילה את 24 השעות מחדש')
 # V0.11 (stage 0, what the V0.10 final verifier left open), each with its own switch (off = V0.10's behaviour)
-ENGINE_V006.update(gov_ai_atomic='V0.11: בקשה ממתינה לסמכות של מוח AI מופעלת ונרשמת בצעד אחד; ביטול בזמן ההפעלה מחזיר את הסמכות למצבה הקודם, ותשובת הביטול נכונה',
+ENGINE_V006.update(gov_ai_atomic='V0.11: בקשה ממתינה לסמכות של מוח AI מופעלת ונרשמת בצעד אחד; ביטול בזמן ההפעלה, או שמירה שנכשלה, מחזירים את הסמכות למצבה הקודם, ותשובת הביטול נכונה',
                    gov_halt_warn_follows='V0.11: האזהרה "המסחר בחשבון עצור עכשיו" על בקשת קציר מוצגת רק כש-gov_stop_ends פועל (כשהוא כבוי הבקשה כן מופעלת בזמן עצירה)',
                    gov_page_pre_check='V0.11: הבדיקה של הדף "חשבון אמיתי" (אין יתרה) לפני בקשת קציר בכסף אמיתי פועלת רק כש-gov_pre_check פועל')
 # V0.11 (stage 0, batch B5: S0-13, S0-14, S0-15, S0-16 of the audits), each with its own switch (off = V0.10's behaviour)
@@ -4501,11 +4501,16 @@ def _gov_ai_apply(k_,p_):
     A cancel from another thread either comes first (nothing is applied: 'gone') or finds nothing waiting (cancelled: false). One made from
     inside the apply finds the lock open (it is reentrant), so the request is read again after the apply and, when it is gone, the authority
     goes back to how it was. V0.10 applied it outside any lock: a cancel during the apply answered "cancelled" while the authority was turned
-    on anyway, and Telegram then told the user to move the harvest."""
+    on anyway, and Telegram then told the user to move the harvest.
+    And when set_authority itself raises (its save of the brain's file failed after it had turned the authority on in memory, which is what
+    real_target reads), the authority goes back to how it was before the error goes on: the minute records the request as failed and Telegram
+    says "not applied", so the authority is not left on (V0.10 left it on in memory until the next restart)."""
     with GOV_LK:
         if not _gov_same(k_,p_): return dict(ok=False,code='gone',error='הבקשה בוטלה בינתיים')
         was_=dict(AIB.st.get('authority') or dict(on=False,at=None))
-        r_=AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')) or {}
+        try: r_=AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')) or {}
+        except Exception:
+            _gov_ai_undo(was_); raise          # set_authority's own save failed: not applied, so not left on in memory either
         if not r_.get('ok'): return r_
         try:
             G_=_gov_load(); c1_=(G_.get('pending') or {}).get(k_)
@@ -4515,8 +4520,13 @@ def _gov_ai_apply(k_,p_):
         _gov_ai_undo(was_)
         return dict(ok=False,code='gone',undone=True,error='הבקשה בוטלה בזמן ההפעלה; הסמכות של מוח AI חזרה למצבה הקודם')
 def _gov_ai_undo(was_):
-    """V0.11: the AI brain's authority back to was_ (the request was cancelled during its apply, or could not be recorded)"""
-    with AIB.lock: AIB.st['authority']=was_; AIB.save()
+    """V0.11: the AI brain's authority back to was_ (the request was cancelled during its apply, or could not be recorded, or set_authority's
+    own save failed). Memory first (real_target reads it); a save that fails too is logged and does not hide the first error: the brain's
+    file follows memory at its next save (step_plans saves every hour)."""
+    with AIB.lock:
+        AIB.st['authority']=dict(was_)
+        try: AIB.save()
+        except Exception as e_: log('governance','ai authority undo: save failed',repr(e_)[:160])
     log('governance','ai authority back to',bool(was_.get('on')))
 def gov_tick():
     """apply the delayed changes that came due (called every minute).
