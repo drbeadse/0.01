@@ -34,6 +34,38 @@ COPY_DAYS = ('data/record', 'state/snapshots')                     # day folders
 COPY_ALL = ('state/missed', 'learn')                               # day or result files that are only added
 DATA_SKIP = {'historical', 'updates', 'official', 'eth', 'coins', 'hist', 'collect', 'record'}   # public data downloads again; collect: the live folder's own
 RECORD_DAYS = 14
+# V0.11 (stage 0, S0-25: continuity.safe_chains, default on): the paper ledgers (state/ledger*.csv) are recomputed by the engine from this
+# account's own start at the first bar, so a merged row only made that bar's comparison differ (a false "N previous decisions changed"
+# alarm); and the decision record (state/decisions/YYYY-MM.jsonl) is a hash chain: lines of another folder interleaved by time cut it at
+# the first foreign line (decisions.verify failed). Now the ledgers are not merged, and another folder's record is kept as it is under
+# state/decisions/imported/<that folder>/ (it verifies on its own; this folder's chain readers list only the top-level month files).
+# Off ("continuity": {"safe_chains": false}): V0.10 (both unioned).
+RECOMPUTED = ('state/ledger_*.csv', 'state/ledger.csv')
+CHAINED = ('state/decisions/*.jsonl',)
+IMPORTED = 'state/decisions/imported'
+# V0.11 (stage 0, S0-24: continuity.live_strict, default on): the real account's files (state/live/*: the main account's journal, value
+# log, twin record, the exchange's order history and the fills' costs; and the loop's 'real' families) come from a source only when it
+# is the same main account: this folder's main key file (secrets/cex_keys.json) has the same fingerprint as the source's, or this folder
+# has no main key and the source is the folder it continued (state/continued.json), or a backup zip whose manifest holds the same main
+# fingerprint. Until V0.10 a folder with no keys yet took every source's (a main account and a sub-account: one value log of both, a
+# drawdown no account had). The loop's approvals and control state (envelope, autonomy, pending, ...) come only with the same account.
+# Off ("continuity": {"live_strict": false}): V0.10.
+LIVE_FP_FILE = 'cex_keys.json'                                     # the main account's key file: state/live/ is that account's folder
+REAL_KEYS = ('real_twr_anchor', 'hv_books')                        # the real account's figures beside the ledger's 'real' families
+CONTROL_KEYS = ('envelope', 'autonomy', 'pending', 'loop_paused', 'seed', 'authority')   # approvals to move real money, and the loop's control
+
+
+def _cfg(home, key, default=True):
+    """continuity.<key> of this folder: config.json, else config.example.json"""
+    for f in ('config.json', 'config.example.json'):
+        try:
+            v = (json.load(open(os.path.join(home, f), encoding='utf-8')).get('continuity') or {}).get(key, default)
+            return default if v is None else bool(v)
+        except Exception: continue
+    return default
+
+
+def _real_fam(f): return f == 'real' or str(f).startswith('real_')
 
 
 def _now(): return time.strftime('%Y-%m-%d %H:%M:%S')
@@ -221,8 +253,10 @@ def _vkey(v):
     except Exception: return (0,)
 
 
-def merge_loop(home, src, rep, since=None):
-    """the loop's ledger: each family gets the days before its first day here (scaled at the seam); the weekly decisions log is joined"""
+def merge_loop(home, src, rep, since=None, real_ok=True):
+    """the loop's ledger: each family gets the days before its first day here (scaled at the seam); the weekly decisions log is joined.
+    real_ok False (V0.11, continuity.live_strict): not the real account's families ('real', 'real_*') nor its figures, and on a first copy
+    not the approvals and control state either (the loop starts them from its defaults)"""
     b = src.read('state/loop.json')
     if not b: return 0
     try: S = json.loads(b)
@@ -231,10 +265,15 @@ def merge_loop(home, src, rep, since=None):
     try: C = json.load(open(p, encoding='utf-8'))
     except Exception: C = None
     if C is None:
+        if not real_ok and isinstance(S, dict):
+            S = {k: v for k, v in S.items() if k not in REAL_KEYS and k not in CONTROL_KEYS}
+            if isinstance(S.get('ledger'), dict): S['ledger'] = {f: v for f, v in S['ledger'].items() if not _real_fam(f)}
+            rep['_real_skipped'] = 1
         _w(p, json.dumps(S, ensure_ascii=False)); rep['state/loop.json'] = sum(len(v or []) for v in (S.get('ledger') or {}).values()); return rep['state/loop.json']
     since = since or {}; n = 0; L1 = C.setdefault('ledger', {}); prov = C.setdefault('lineage', {})
     for f, rows in (S.get('ledger') or {}).items():
         if not rows: continue
+        if not real_ok and _real_fam(f): rep['_real_skipped'] = 1; continue
         s_ = since.get(f)
         if s_ and src.version and _vkey(src.version) < _vkey(s_): prov.setdefault(f, {}).setdefault('refused', []).append(dict(version=src.version, why=f'הכלל של המשפחה השתנה בגרסה {s_}')); continue
         cur = L1.get(f) or []
@@ -251,7 +290,7 @@ def merge_loop(home, src, rep, since=None):
         n += len(add); pv = prov.setdefault(f, {}); pv.setdefault('days_from', {}); pv['days_from'][str(src.version)] = pv['days_from'].get(str(src.version), 0) + len(add)
         if seam: pv.setdefault('seams', []).append(seam)
     # V0.08: days missing INSIDE this folder's range (13.12: the ledger had 24-29.11 and then 13.12; 9.9.22 had every day between)
-    if GAP_FILL: n += _fill_gaps(C, S, since, src, prov)
+    if GAP_FILL: n += _fill_gaps(C, S, since, src, prov, real_ok)
     dk = {json.dumps(d, sort_keys=True, ensure_ascii=False) for d in C.get('decisions') or []}
     extra = [d for d in S.get('decisions') or [] if json.dumps(d, sort_keys=True, ensure_ascii=False) not in dk]
     if extra: C['decisions'] = sorted((C.get('decisions') or []) + extra, key=_tof); n += len(extra)
@@ -262,7 +301,7 @@ def merge_loop(home, src, rep, since=None):
 GAP_FILL = True
 
 
-def _fill_gaps(C, S, since, src, prov):
+def _fill_gaps(C, S, since, src, prov, real_ok=True):
     """V0.08: for each family, the days a source has between two days of this folder's ledger. The inserted piece is scaled so it starts
     from this folder's value on the day before the gap (the source must have that day), and this folder's days after the gap are scaled
     to continue from the inserted piece: every day keeps its own return, and no family gets a jump at either seam. The real account's
@@ -271,6 +310,7 @@ def _fill_gaps(C, S, since, src, prov):
     for f, rows in (S.get('ledger') or {}).items():
         cur = L1.get(f) or []
         if len(cur) < 2 or not rows: continue
+        if not real_ok and _real_fam(f): continue          # V0.11: another account's real days (and its anchor) stay out
         s_ = (since or {}).get(f)
         if s_ and src.version and _vkey(src.version) < _vkey(s_): continue
         sb = {str(r[0])[:10]: r for r in rows}; out = [list(cur[0])]; tail = 1.; added = 0
@@ -358,16 +398,36 @@ def copy_absent(home, src, prefix, rep, days=None):
 LIVE_RE = re.compile(r'^state/(live|reconcile)/')
 
 
-def merge_source(home, src, since=None, record_days=RECORD_DAYS, live_ok=True):
+def _tag(src):
+    """a source's folder under state/decisions/imported/: the folder that holds it (every install's own folder is named BTC_Bot_Live), and
+    8 characters of its path's hash (two folders of the same name stay apart)"""
+    p = os.path.abspath(src.path); base = os.path.basename(p)
+    if base == 'BTC_Bot_Live' or not base: base = os.path.basename(os.path.dirname(p)) or 'source'
+    return re.sub(r'[^A-Za-z0-9_.-]', '_', base)[:40] + '_' + hashlib.sha1(p.encode('utf-8')).hexdigest()[:8]
+
+
+def import_chain(home, src, rel, rep):
+    """V0.11 (S0-25): another folder's decision record as it is (its own hash chain), under state/decisions/imported/<source>/, never
+    inside this folder's chain. The same bytes again: nothing; other bytes: replaced (the source's chain is the record)."""
+    b = src.read(rel)
+    if not b: return 0
+    dst = f'{IMPORTED}/{_tag(src)}/{rel.split("/")[-1]}'; p = os.path.join(home, *dst.split('/'))
+    if os.path.exists(p) and open(p, 'rb').read() == b: return 0
+    n = sum(1 for l in b.splitlines() if l.strip()); _w(p, b); rep[dst] = rep.get(dst, 0) + n; return n
+
+
+def merge_source(home, src, since=None, record_days=RECORD_DAYS, live_ok=True, real_ok=True, safe_chains=None):
     """everything one source adds; returns the report. live_ok False (V0.08): nothing of the real account (its journal, value log, twin
     record, the exchange's order history, the fills' costs) comes from this source: it may be another account (13.12: the merged value log
-    held rows of three or four sources, and the drawdown budget read a drawdown that no account had)."""
-    rep = {}
+    held rows of three or four sources, and the drawdown budget read a drawdown that no account had). real_ok False (V0.11): nor the loop's
+    'real' families and figures (merge_all passes live_ok under continuity.live_strict). safe_chains (V0.11, None = continuity.safe_chains):
+    the recomputed paper ledgers are not merged and the decision record is imported beside this folder's chain (import_chain)."""
+    rep = {}; chains_ = _cfg(home, 'safe_chains', True) if safe_chains is None else bool(safe_chains)
     if not live_ok: rep['_live_skipped'] = 1
     def safe_(fn, *a):
         try: fn(*a)
         except Exception as e: rep.setdefault('_errors', []).append(f'{getattr(fn, "__name__", "?")} {a[-2] if len(a) > 2 else ""}: {type(e).__name__}: {str(e)[:120]}')
-    safe_(merge_loop, home, src, rep, since)
+    safe_(merge_loop, home, src, rep, since, real_ok)
     for pat in CHAIN_CSV:
         for rel in src.glob(pat):
             if rel.endswith('history_twin.csv'): continue
@@ -375,12 +435,15 @@ def merge_source(home, src, since=None, record_days=RECORD_DAYS, live_ok=True):
     for rel, key in UNION_CSV.items():
         if live_ok or not LIVE_RE.match(rel): safe_(union_csv, home, src, rel, key, rep)
     for pat, key in UNION_CSV_GLOB.items():
+        if chains_ and pat in RECOMPUTED: continue
         for rel in src.glob(pat): safe_(union_csv, home, src, rel, key, rep)
     for pat in UNION_LINES:
         for rel in src.glob(pat): safe_(union_lines, home, src, rel, rep)
     for pat, key in UNION_JSONL.items():
         for rel in src.glob(pat):
+            if chains_ and pat in CHAINED: safe_(import_chain, home, src, rel, rep); continue
             if live_ok or not LIVE_RE.match(rel): safe_(union_jsonl, home, src, rel, key, rep)
+    if chains_: safe_(copy_absent, home, src, IMPORTED, rep)          # the chains a source had imported itself (its own sources) travel too
     if live_ok: safe_(merge_exchange, home, src, rep); safe_(merge_costs, home, src, rep)
     safe_(merge_lessons, home, src, rep)
     for d in COPY_DAYS: safe_(copy_absent, home, src, d, rep, record_days)
@@ -424,7 +487,36 @@ def sources(home, active_minutes=30, folders=True, foreign=False):
     return out
 
 
-def live_ok_for(home, kind, src):
+def _continued_src(home):
+    try: return os.path.abspath(json.load(open(os.path.join(home, 'state', 'continued.json'), encoding='utf-8')).get('src') or '') or None
+    except Exception: return None
+
+
+def live_ok_for(home, kind, src, strict=None):
+    """V0.11 (continuity.live_strict; strict None = the switch): may this source's real-account files join this folder's? They are the
+    main account's (state/live/), so the main key files are compared. A bot folder: only when its main key has this folder's main key's
+    fingerprint, or this folder has no main key and the source is the folder it continued (state/continued.json). A baseline of the
+    package: when its baseline.json says live_ok. A zip: only a backup whose manifest key_fp holds this folder's main fingerprint (an
+    export, or a backup of V0.10 or before, has none: its real-account files stay out). Off: V0.10 (_live_ok_v010)."""
+    strict = _cfg(home, 'live_strict', True) if strict is None else bool(strict)
+    if not strict: return _live_ok_v010(home, kind, src)
+    try:
+        import upgrade as UPG
+        mine = UPG.key_fps(home).get(LIVE_FP_FILE)
+        if kind == 'folder':
+            if mine: return mine == UPG.key_fps(src.path).get(LIVE_FP_FILE)
+            c = _continued_src(home); return bool(c) and c == os.path.abspath(src.path)
+        if kind == 'baseline':
+            b = json.loads(src.read('baseline.json', raw=True) or b'{}')
+            return bool(b.get('live_ok', True))
+        if kind == 'zip':
+            m = json.loads(src.read('backup_manifest.json', raw=True) or b'{}'); fp = m.get('key_fp') if isinstance(m, dict) else None
+            return bool(mine) and isinstance(fp, dict) and fp.get(LIVE_FP_FILE) == mine
+    except Exception: return False
+    return False
+
+
+def _live_ok_v010(home, kind, src):
     """V0.08: may this source's real-account files join this folder's? A bot folder: only when it holds a key of the same sub-account (or
     this folder has no keys yet: it is then continuing that account). A baseline of the package: only when its baseline.json says live_ok
     (a baseline built from another account's export says false). A zip the user chose: yes (the user's own choice)."""
@@ -442,13 +534,14 @@ def live_ok_for(home, kind, src):
 
 def merge_all(home, log=print, since=None, srcs=None, force=False):
     """at start (before anything reads state): every source not merged yet. Returns the run's report."""
-    L = load(home); run = dict(t=_now(), sources=[])
+    L = load(home); run = dict(t=_now(), sources=[]); strict = _cfg(home, 'live_strict', True)
     for kind, path in (srcs if srcs is not None else sources(home)):
         try: s = Source(path)
         except Exception as e: run['sources'].append(dict(kind=kind, path=path, error=f'{type(e).__name__}: {e}'[:160])); continue
         sg = s.sig()
         if not force and sg in L['merged']: continue
-        rep = merge_source(home, s, since, live_ok=live_ok_for(home, kind, s))
+        lok = live_ok_for(home, kind, s, strict=strict)
+        rep = merge_source(home, s, since, live_ok=lok, real_ok=lok if strict else True)       # V0.11: the loop's real families follow live_ok, every kind
         info = dict(kind=kind, path=s.path, name=os.path.basename(s.path), version=s.version, added=rep, total=sum(v for k, v in rep.items() if not k.startswith('_')), at=_now())
         L['merged'][sg] = info; run['sources'].append(info); log('lineage', kind, os.path.basename(s.path), s.version, info['total'])
     if run['sources']: L['runs'] = (L.get('runs') or [])[-19:] + [run]; save(home, L)

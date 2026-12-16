@@ -4,7 +4,7 @@
  "keys": {
   "D13.1": "60d4445a7ee7c134455dbd8feb6e6f7f67b60eebaca9211c375387ec9bd1703b",
   "D13.2": "6d702683dbcb56ee56f6ac7da1d46d3654445113e92df7f21dca6cf1c355f464",
-  "D13.3": "b2fbc352bd605fb644983f661dbb50136eaf1ec0c27242ffbae17c89266dbca6",
+  "D13.3": "e942a5646db25ab548958d681056e15108acd27ff4b5fa64bdf5586f32b96197",
   "D13.4": "fad21623092fb9d7a49f85bcf6e4f4a85e06d7ddd469e4babd8e75eb0d63e2a0"
  },
  "started": "2026-12-16 18:11:44",
@@ -3000,20 +3000,24 @@
      },
      "strict": {
       "n": 87117,
-      "hit": 0.540205,
+      "hit": 0.53776,
       "base": 0.517086,
-      "skill_pts": 2.311834,
-      "brier": 0.247881,
-      "brier_skill": 0.007319
+      "skill_pts": 2.067335,
+      "brier": 0.24848,
+      "brier_skill": 0.004917
      },
-     "delta_hit_pts": 0.2227,
-     "hours_with_unpublished_row": 346,
-     "hours_differing_features": 104640,
+     "delta_hit_pts": -0.0218,
+     "hours_with_unpublished_row": 166,
+     "hours_differing_features": 166,
+     "late_hours_by_month": {
+      "2024-08": 95,
+      "2025-05": 71
+     },
      "fits": {
       "dir0": 40,
       "dir0e_cur": 40,
-      "dir0e_str": 40,
-      "dir0e_str_reused": 0
+      "dir0e_str": 6,
+      "dir0e_str_reused": 34
      },
      "protocol": "quarterly expanding refits from 2016-01-01, training rows from 2014-01-01 to 72 hours before the refit"
     },
@@ -3171,8 +3175,8 @@
     "q99_lag_days": 1.427112,
     "median_lag_days": 1.17169,
     "max_lag_days": 5.932986,
-    "n_first_published": 1922,
-    "n_backfilled": 4428,
+    "n_first_published": 1913,
+    "n_backfilled": 4437,
     "late_rows": [
      "2024-08-14",
      "2024-08-15",
@@ -3190,14 +3194,6 @@
     "note": "strict daily rv uses every minute whose close + 1 minute is before the daily prep at t+1 00:05; when no minute is excluded the strict inputs are the current ones (float rounding of a second summation is not a difference)"
    },
    "v7_affected_days": [
-    "2021-02-18",
-    "2021-02-19",
-    "2021-02-20",
-    "2021-02-21",
-    "2021-02-22",
-    "2021-02-23",
-    "2021-02-24",
-    "2021-02-25",
     "2024-08-15",
     "2024-08-16",
     "2024-08-17",
@@ -3208,48 +3204,6 @@
    ],
    "v7_neutral_build_max_abs_diff": 0.0,
    "v7_builds": [
-    {
-     "unpublished_rows": [
-      "2021-02-17",
-      "2021-02-18",
-      "2021-02-19",
-      "2021-02-20",
-      "2021-02-21",
-      "2021-02-22",
-      "2021-02-23",
-      "2021-02-24"
-     ],
-     "decision_days": [
-      "2021-02-18",
-      "2021-02-19",
-      "2021-02-20",
-      "2021-02-21",
-      "2021-02-22",
-      "2021-02-23",
-      "2021-02-24",
-      "2021-02-25"
-     ],
-     "e0_current": [
-      0.5,
-      0.5,
-      0.5,
-      0.5,
-      0.5,
-      0.5,
-      0.75,
-      0.5
-     ],
-     "e0_strict": [
-      0.5,
-      0.5,
-      0.5,
-      0.5,
-      0.5,
-      0.5,
-      0.5,
-      0.5
-     ]
-    },
     {
      "unpublished_rows": [
       "2024-08-14",
@@ -3337,7 +3291,7 @@
      "data_fault": false
     },
     "p9_dir0e (4-hour engine, rich model)": {
-     "abs_delta_hit_pts": 0.2227,
+     "abs_delta_hit_pts": 0.0218,
      "abs_delta_qlike_pct": null,
      "no_leak": true,
      "data_fault": false
@@ -3374,7 +3328,7 @@
     }
    },
    "no_leak_all_run": false,
-   "secs": 248.1
+   "secs": 182.5
   }
  },
  "errors": {},
@@ -3399,7 +3353,16 @@
    "note": "rerun after crash fixes (D-D13-1: jump_summary .dt.year; run_g28 tz-aware comparison); the crashed run produced no result for this entry",
    "crash": "/local/lib/python3.13/site-packages/pandas/core/arraylike.py\", line 58, in __gt__\n    return self._cmp_method(other, operator.gt)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arrays/datetimelike.py\", line 995, in _cmp_method\n    return invalid_comparison(self, other, op)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/invalid.py\", line 55, in invalid_comparison\n    raise TypeError(f\"Invalid comparison between dtype={left.dtype} and {typ}\")\nTypeError: Invalid comparison between dtype=datetime64[us] and DatetimeArray\n",
    "t": "2026-12-16 18:17:57"
+  },
+  {
+   "entry": "D13.3",
+   "key": "e942a5646db25ab548958d681056e15108acd27ff4b5fa64bdf5586f32b96197",
+   "first_key": "b2fbc352bd605fb644983f661dbb50136eaf1ec0c27242ffbae17c89266dbca6",
+   "note": "second rerun of D13.3 after fixes D-D13-9: the p9 strict on-chain join lost its time zone (all-NaN strict features) and the Coin Metrics backfill test counted the 2021-02-16..25 rows of the backfill batch as late first publications; the first rerun's D13.3 result is superseded",
+   "crash": "",
+   "t": "2026-12-16 18:26:02"
   }
  ],
- "secs_rerun_2": 267.1
+ "secs_rerun_2": 267.1,
+ "secs_rerun_3": 182.8
 }

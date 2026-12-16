@@ -81,9 +81,11 @@ check('C4b. installing V0.08 now: V0.07 (active, newest) is continued by itself;
 # back_first: this folder continued B; continuing C gives B its state back first
 R4 = tempfile.mkdtemp(); D4 = os.path.join(R4, 'Desktop'); os.environ['BOT_INSTALL_ROOTS'] = D4
 B_ = bot(D4, 'B/BTC_Bot_Live', '0.07', keys=('KB', 's'), active=NOW - 600); A_ = bot(D4, 'A/BTC_Bot_Live', '0.08', state=False)
-ra = UPG.auto_continue(A_, log=lambda *a: None, stop=lambda *a: None)
+# V0.11 (S0-23, continuity.safe_move): B and C were active 10 and 5 minutes ago, so a bot that did not answer (None) may still run and is not
+# moved; this check is about back_first, so their bots stop for sure (True)
+ra = UPG.auto_continue(A_, log=lambda *a: None, stop=lambda *a: True)
 C_ = bot(D4, 'C/BTC_Bot_Live', '0.06', keys=('KC', 's'), active=NOW - 300)
-UPG.stage_continue(A_, C_, back_first=True); rc = UPG.auto_continue(A_, log=lambda *a: None, stop=lambda *a: None)
+UPG.stage_continue(A_, C_, back_first=True); rc = UPG.auto_continue(A_, log=lambda *a: None, stop=lambda *a: True)
 check('C5. continuing another folder after a continue: the first folder gets its state and keys back, this one holds the new one',
       ra and ra.get('ok') and rc and rc.get('ok') and os.path.exists(os.path.join(B_, 'state', 'run.json')) and os.path.exists(os.path.join(B_, 'secrets', 'cex_keys.json'))
       and json.load(open(os.path.join(A_, 'secrets', 'cex_keys.json')))['key'] == 'KC' and not os.path.exists(os.path.join(C_, 'state')), (ra, rc))

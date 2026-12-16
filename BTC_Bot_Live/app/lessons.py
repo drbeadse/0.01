@@ -21,8 +21,11 @@ Life:  proposed -> (evidence: n >= min_n and t >= the bar for the number of less
        ready -> promoted ONLY by promote(id, by='user'): a click on the page. Nothing in this file promotes by itself.
        in force (active, promoted) and its own record turns significantly against it -> a proposal to retire; retiring is a click.
 The mode is chosen with a click (no phrase). A lesson never touches a sale or an exit, never stops the account, and the executor's
-override 'lessons' lifts every block. The executor only reads plan(): entry blocks, size factors (0..1), the few rule gates a promoted
-lesson may lift (gapaudit.RELAXABLE), weight multipliers for the consensus (after promotion) and which measured targets are promoted.
+override 'lessons' lifts every block. V0.11 (S0-20, lessons.core_exempt, default on): a lesson never touches the core either. The core is
+V7's tested route, not a learnable sleeve: '*' means the four other sleeves, and a block, size or min_edge lesson on the core is kept and
+listed but never in the plan (V0.10: a '*' min_edge lesson with no measured edge blocked V7's own core buys).
+The executor only reads plan(): entry blocks, size factors (0..1), the few rule gates a promoted lesson may lift (gapaudit.RELAXABLE),
+weight multipliers for the consensus (after promotion) and which measured targets are promoted.
 "Not twice": a new failure of a signature whose lesson is already in force raises repeat.count and an alert."""
 import os, json, time, math
 
@@ -31,7 +34,8 @@ EXPAND = ('gate_relax', 'weight_mult', 'target')
 STATUS_HE = dict(proposed='הוצע', shadow='בצל', ready='מוכן לקידום', active='בתוקף (מצב a)', promoted='בתוקף (קידמת)', retired='פרש', advice='לקריאה')
 KIND_HE = dict(tighten='מהדק', expand='מרחיב', report='דיווח')
 SRC_HE = dict(gap='פער ביצוע', errors='טעויות עסקה', missed='פספוסים', loop='מעגל', measure='מדידה', test='בדיקות', factory='מפעל', twin='תאום נמדד', opps='הזדמנויות')
-DEF = dict(mode='c', min_n=30, shadow_min_n=20, shadow_min_days=14, max_samples=3000, block_share_alert=.5)
+DEF = dict(mode='c', min_n=30, shadow_min_n=20, shadow_min_days=14, max_samples=3000, block_share_alert=.5, core_exempt=True)
+NONCORE = ('bid', 'swing', 'harvest', 'lab')      # V0.11 (S0-20): what '*' means while core_exempt is on (never the core: V7's own route)
 RELAXABLE = ('event_window', 'rule_a1_core0', 'rule_a2_cap', 'rule_d1_surprise')        # the same four as gapaudit.RELAXABLE (the test holds them equal)
 SLEEVES = ('core', 'bid', 'swing', 'harvest', 'lab', '*')
 
@@ -302,9 +306,10 @@ class Loop:
         factors; expanding ones count ONLY when promoted (a click): the rule gates they lift, the consensus weights, the measured
         targets. min_edge is resolved here against the confidence stamp: a sleeve whose measured net edge is not above the lesson's
         minimum gets an entry block. enforce is False when nothing is in force, so the executor does exactly what 9.9.23 did."""
-        blocks = []; size = {}; relax = []; weights = {}; targets = {}; ids = []; edge = {}
+        blocks = []; size = {}; relax = []; weights = {}; targets = {}; ids = []; edge = {}; cx = bool(self.cfg.get('core_exempt', True))
         for L in self.in_force():
             e = L['effect']; v = L.get('value'); sl = L.get('sleeve') or '*'
+            if cx and L['kind'] == 'tighten' and sl == 'core': continue        # V0.11 (S0-20): kept and listed, never in the core's plan
             if L['kind'] == 'tighten':
                 if e == 'block_entry': blocks.append(dict(id=L['id'], sleeve=sl, why=L['text'][:120])); ids.append(L['id'])
                 elif e == 'size_mult':
@@ -315,7 +320,7 @@ class Loop:
                     try: m = float(v or 0.)
                     except Exception: m = 0.
                     edge[sl] = max(edge.get(sl, m), m); ids.append(L['id'])
-                    for s_ in ([sl] if sl != '*' else ['core', 'bid', 'swing', 'harvest', 'lab']):
+                    for s_ in ([sl] if sl != '*' else (list(NONCORE) if cx else ['core', 'bid', 'swing', 'harvest', 'lab'])):
                         en = _stamp_edge(stamp, s_)
                         if en is None or en <= m: blocks.append(dict(id=L['id'], sleeve=s_, why=f"אין יתרון נטו נמדד מעל {m:g}% במסלול הזה ({'אין אחוז בר-מימוש' if en is None else f'{en}%'})"))
             elif L['kind'] == 'expand' and L['status'] == 'promoted':
@@ -326,6 +331,12 @@ class Loop:
                         except Exception: pass
                     ids.append(L['id'])
                 elif e == 'target' and v in SLEEVES: targets[v] = True; ids.append(L['id'])
+        if cx:      # V0.11 (S0-20): a '*' block or size factor is one per sleeve but the core (the executor matches '*' for the core too)
+            blocks = [dict(b, sleeve=s_) for b in blocks for s_ in ((NONCORE) if b['sleeve'] == '*' else (b['sleeve'],))]
+            for d_, agg_ in ((size, min), (edge, max)):
+                if '*' in d_:
+                    f_ = d_.pop('*')
+                    for s_ in NONCORE: d_[s_] = agg_(d_.get(s_, f_), f_)
         return dict(mode=self.st['mode'], enforce=bool(blocks or size or relax), blocks=blocks, size=size, min_edge=edge, relax=sorted(set(relax)), weights=weights, targets=targets, ids=sorted(set(ids), key=lambda x: int(x[1:])),
                     at=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())))
 

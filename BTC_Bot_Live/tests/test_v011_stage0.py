@@ -21,7 +21,14 @@ B5 (S0-13, S0-14, S0-15, S0-16): a safety part of the plan that fails (data qual
 allocator) blocks instead of vanishing, with a money-path alert; the on-chain hold survives a locked or unreadable core_hold.json (the core keeps
 its target, never the reduced one by accident); the executor's 'except: pass' on plan parts fails closed for the sleeves other than the core; a
 step whose guards raise pauses new buys and still saves, failing steps are told, the guardian watches each executor's step_ok, and a twin that
-did not load is a money-path failure. The engine's own functions and the same executors and mock."""
+did not load is a money-path failure. The engine's own functions and the same executors and mock.
+B6 (S0-18, S0-19, S0-20, S0-21): a paper V5 that fails on a prep's first bar no longer takes the rest of the bar with it; the frozen arena is not
+replayed every hour (and parts frozen on purpose are not 'stale'); a lesson never touches V7's core; the authority lowers risk by itself and
+proposes what raises it (the AI's authority, the champion, an expanding lesson), applied only after your click and the 24-hour delay.
+B7 (S0-22, S0-23, S0-24, S0-25): one engine per bot folder (engine.lock) and the computer-wide guard taken before anything reads or writes state;
+an earlier bot that did not answer is moved only when nothing says it still runs, as one transaction that a crash cannot split; a folder's
+real-account files come only from the same main account; the recomputed paper ledgers and the hash-chained decision record are not mixed.
+Real engine starts in throwaway folders, and this package's upgrade.py and lineage.py on mock folders with mock keys and amounts."""
 import os, sys, json, time, threading, http.client, shutil
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'
@@ -1285,6 +1292,580 @@ check('B5. the new switches: live.safety (V006_SAFE) and engine_safety (ENGINE_V
       and 'engine_safety.x28_max_age_s' in dv5_ and cx5_['guardian'].get('watch_executor') is True and 'guardian.watch_executor' in dv5_ and GD5.DEF.get('watch_executor') is True
       and 'pause_guards' in GA1.GATES and 'pause_guards' in LB.OVERRIDES and 'lessons_error' in GA1.GATES,
       [k_ for k_, v_ in LSW5.items() if cx5_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv5_] + [k_ for k_ in ESW5 if cx5_['engine_safety'].get(k_) is not True])
+
+# ======================================================================================================================================
+# B6 (S0-18, S0-19, S0-20, S0-21): the paper accounts V5 and V6 after a failed run, the frozen arena replayed every hour, a lesson on V7's core,
+# and the authority that raised risk by itself (the AI's consent phrase it supplied, outside the 24-hour governance delay). The real engine's
+# own code (the V5/V6 lines of mainloop compiled as they are, replay_job, liveness_off, the authority's routes and gov_tick), lessons.Loop, and
+# real executors against the mock CEX.IO; every amount is a mock value. Each check fails on V0.10 and passes on the fix; each switch off gives
+# V0.10 back (checked too).
+import inspect as _insp, textwrap as _tw, lessons as LS6
+
+# ---- B6 / S0-18 (engine F9): NameError in the V5/V6 PaceSkip path skipped the rest of the bar
+def s18():
+    s_ = _insp.getsource(E.mainloop); iv5_ = s_.index('# V5: the main account'); i0_ = s_.rfind('\n', 0, s_.rfind('try:     # 9.9.2', 0, iv5_)) + 1; i1_ = s_.find('\n', s_.index("tk('V6')", i0_)) + 1
+    body_ = _tw.dedent(s_[i0_:i1_])           # the V5 and V6 blocks of mainloop exactly as they are, run as one function
+    exec(compile('def bar_v56(m,pr,run,I_,Fb,px,bar,pday_,prev5,N5,base5,prev6,N6,base6,t3):\n    V5v=V6v=None\n' + _tw.indent(body_, '    ') + '    return V5v,V6v\n', 'mainloop-v5v6', 'exec'), E.__dict__)
+    cols_ = ['time', 'track', 'side', 'price', 'btc', 'usd']
+    def ok5(m, pr, start, I_, F, *a): pr.setdefault('v5_trips', {}); return dict(L=pd.DataFrame(columns=cols_), cash=50., btc=.001, bid_btc=0., order=None, RT=[], choices=[], interest=0.)
+    def bad5(m, pr, start, I_, F, *a): pr.setdefault('v5_trips', {}); return dict(L=pd.DataFrame(columns=cols_))     # as decide_v5: the trips first, then the ledger write fails
+    sv_ = dict(decide_v5=E.decide_v5, decide_v6=E.decide_v6, LED5=E.LED5, LED6=E.LED6)
+    M6 = mins5(1); bar_ = int(M6.index[-1].timestamp()); px_ = 48500.
+    a_ = dict(m=M6, pr=dict(day='2026-12-15'), run=dict(v5_start='2026-01-01', v6_start='2026-01-01'), I_=None, Fb=None, px=px_, bar=bar_, pday_=7, prev5=None, N5=0, base5=None, prev6=None, N6=0, base6=None, t3=None)
+    def bar(i, px=px_):
+        E.SF.clear(); E.CYC['stages'] = {}
+        try: return E.bar_v56(**dict(a_, bar=bar_ + 300 * i, px=px)), None
+        except Exception as e_: return None, e_
+    try:
+        E.decide_v6 = lambda m, pr, start, I_, F, *a: dict(ok5(m, pr, start, I_, F), cash=40.); E.LED6 = f'{home}/state/ledger_v6_b6.csv'
+        def fresh(): E.PXD.pop('v5', None); E.PXD.pop('v6', None); E.PACE.setdefault('day', {}).pop('old', None); a_['pr'] = dict(day='2026-12-15')
+        fresh(); E.decide_v5 = bad5; E.LED5 = f'{home}/no_such_dir/ledger_v5.csv'
+        r1_, e1_ = bar(0); sf1_ = sorted(E.SF); r2_, e2_ = bar(1); sf2_ = sorted(E.SF)
+        E.decide_v5 = ok5; E.LED5 = f'{home}/state/ledger_v5_b6.csv'; r3_, e3_ = bar(2); r4_, e4_ = bar(3, px=50000.)
+        check('S0-18a. V5 fails on the first bar of a prep (its ledger cannot be written): on the next bar of the same prep the block returns, V5 is tried again and reported (stage_fail V5), V6 is marked from its own '
+              'last run (V0.10: UnboundLocalError out of the V5 block: V6, paper V7, CUR, the history and the daily jobs skipped until the next prep)',
+              e1_ is None and 'V5' in sf1_ and e2_ is None and 'V5' in sf2_ and r2_[1] == 40. + .001 * px_ and 'v6' in E.PXD, (e1_, sf1_, e2_, sf2_, r2_))
+        check('S0-18b. once V5 runs again it is kept (PXD v5) and the bars after it in the prep are marked to the price from it',
+              e3_ is None and e4_ is None and 'v5' in E.PXD and r3_[0] == 50. + .001 * px_ and abs(r4_[0] - (50. + .001 * 50000.)) < 1e-9 and r4_[1] == 40. + .001 * 50000., (e3_, e4_, r3_, r4_))
+        sw('pace_skip_pxd', False); fresh(); E.decide_v5 = bad5; E.LED5 = f'{home}/no_such_dir/ledger_v5.csv'; bar(0); r5_, e5_ = bar(1); sw('pace_skip_pxd', None)
+        check('S0-18c. switch engine_safety.pace_skip_pxd off: V0.10 (the second bar raises NameError out of the block)', isinstance(e5_, NameError), repr(e5_))
+    finally:
+        sw('pace_skip_pxd', None); restore5(E, sv_); E.PXD.pop('v5', None); E.PXD.pop('v6', None); E.SF.clear(); E.__dict__.pop('bar_v56', None)
+sect('S0-18', s18)
+
+
+# ---- B6 / S0-19 (engine F15): the frozen arena was still replayed every hour for up to 600 s
+def s19():
+    ix_ = pd.date_range(pd.Timestamp('2018-01-01', tz='UTC'), pd.Timestamp.now(tz='UTC').floor('h'), freq='1h')
+    c_ = 15000. * np.exp(np.cumsum(np.random.default_rng(1).normal(0, .006, len(ix_))))
+    h0_ = E.BHX.get('h'); rc0_ = E.conf.get('replay'); fz0_ = dict(E.conf.get('freeze') or {})
+    def fresh():
+        E.RPX.update(r=None, busy=False)
+        for f_ in ('state/replay.json',): shutil.rmtree(f'{home}/{f_}', ignore_errors=True) if os.path.isdir(f'{home}/{f_}') else (os.path.exists(f'{home}/{f_}') and os.remove(f'{home}/{f_}'))
+    def rows(): r_ = E.replay(); return len(r_.st.get('arena') or []), [g_.get('part') for g_ in (r_.st.get('gates') or {}).get('parts', [])]
+    try:
+        E.BHX['h'] = pd.DataFrame(dict(open=c_, high=c_ * 1.002, low=c_ * .998, close=c_, volume=1.), index=ix_)
+        E.conf['replay'] = dict(start='2018-01-01', vault_days=365, budget_s=2)        # 600 s in config.example.json
+        fresh(); t0_ = time.time(); E.replay_job(); dt1_ = time.time() - t0_; n1_, g1_ = rows()
+        check('S0-19a. the arena frozen (freeze.arena, the default): the hourly replay steps no arena day and runs no arena gate, in no time (V0.10: day after day for budget_s, every hour, and gate_arena daily)',
+              E.FRZ('arena') and n1_ == 0 and 'arena' not in g1_ and dt1_ < 2., (n1_, g1_, round(dt1_, 2)))
+        sw('replay_follows_freeze', False); fresh(); E.replay_job(); n2_, g2_ = rows(); sw('replay_follows_freeze', None)
+        check('S0-19b. switch engine_safety.replay_follows_freeze off: V0.10 (the frozen arena replayed: arena rows and its gate)', n2_ > 0 and 'arena' in g2_, (n2_, g2_))
+        E.conf.setdefault('freeze', {})['arena'] = False; fresh(); E.replay_job(); n3_, g3_ = rows(); E.conf['freeze'] = dict(fz0_)
+        check('S0-19c. the arena unfrozen by the user (freeze.arena false): replayed as before', n3_ > 0 and 'arena' in g3_, (n3_, g3_))
+        lo_ = set(E.liveness_off()); sw('replay_follows_freeze', False); lo0_ = set(E.liveness_off()); sw('replay_follows_freeze', None)
+        check('S0-19d. parts frozen on purpose are not reported "stale" (the arena, the replay that the arena\'s hourly save kept fresh, the coins, the scenario engine); switch off: V0.10',
+              {'arena', 'replay', 'multi', 'scen'} <= lo_ and not ({'arena', 'replay', 'multi'} & lo0_), (sorted(lo_), sorted(lo0_)))
+    finally:
+        sw('replay_follows_freeze', None); E.BHX['h'] = h0_; E.conf['freeze'] = fz0_
+        if rc0_ is None: E.conf.pop('replay', None)
+        else: E.conf['replay'] = rc0_
+        fresh()
+sect('S0-19', s19)
+
+
+# ---- B6 / S0-20 (learning F3): a '*' min_edge lesson blocked V7's own core buys
+def s20():
+    def loop6(**cfg):
+        h_ = tempfile.mkdtemp(prefix='b6l_'); B1H.append(h_); L_ = LS6.Loop(h_, cfg=cfg)
+        L_.feed_measure(dict(since='2026-12-01', rows=[dict(tf='1h', usd=100, holds=False, p=.4, mean_net=-.1, n=40, promised=.4)]))      # mock: a measured percent that did not hold
+        L_.observe('errors', 'errors:x:core', 'size_mult', .5, 'core', 'mock: core lots lose'); L_.observe('errors', 'errors:x:*', 'size_mult', .5, '*', 'mock: lots of an unknown track lose')
+        L_.observe('gap', 'gap:blk', 'block_entry', None, '*', 'mock: every entry'); L_.observe('gap', 'gap:core', 'block_entry', None, 'core', 'mock: core entries')
+        for x_ in L_.st['lessons'].values(): x_['status'] = 'promoted'
+        return L_
+    P_ = loop6().plan(stamp=None); sl_ = sorted({b_['sleeve'] for b_ in P_['blocks']})
+    check('S0-20a. a \'*\' min_edge lesson with no measured edge (every frame today), a \'*\' block and a core block, all in force: entry blocks for bid, swing, harvest and lab, never the core, and never \'*\' '
+          '(V0.10: core, bid, swing, harvest and lab, plus \'*\' and core blocks: V7\'s core buy waited)', sl_ == ['bid', 'harvest', 'lab', 'swing'] and P_['enforce'] is True, sl_)
+    check('S0-20b. a size lesson on the core is kept and listed but not in the plan; a \'*\' size lesson is a factor for the four other sleeves (V0.10: core 0.5 and \'*\' 0.5, applied to the core)',
+          P_['size'] == {s_: .5 for s_ in ('bid', 'swing', 'harvest', 'lab')} and 'core' not in P_['min_edge'] and '*' not in P_['min_edge'], (P_['size'], P_['min_edge']))
+    P0_ = loop6(core_exempt=False).plan(stamp=None); sl0_ = sorted({b_['sleeve'] for b_ in P0_['blocks']})
+    check('S0-20c. switch lessons.core_exempt off: V0.10 (the core and \'*\' blocked, the core and \'*\' size factors)', 'core' in sl0_ and '*' in sl0_ and P0_['size'] == {'core': .5, '*': .5}, (sl0_, P0_['size']))
+    # the executor (live on the mock): a plan of V0.10 (a '*' block, a '*' size of 0, a core block) and a core target of 50% on an empty core
+    LZ = dict(mode='a', enforce=True, blocks=[dict(id='L1', sleeve='*', why='mock'), dict(id='L2', sleeve='core', why='mock')], size={'*': 0., 'core': 0.}, relax=[], ids=['L1', 'L2'])
+    b_ = bot2(sleeves=True); steps1(b_, 2, plan=dict(PLAN1, cycle_id='c20', twin=twin5(), lessons=LZ))
+    check('S0-20d. the executor given such a plan still buys V7\'s core (its whole size); the other sleeves stay blocked (V0.10: the core buy waited on the lesson)',
+          len(mbuys()) == 1 and b_._lesson_block('core') is None and b_.blocked(entry=True, sleeve='bid') and b_._entry_usd('core', 50.)[0] == 50. and b_._entry_usd('bid', 50.)[0] == 0., (mbuys(), b_.st['core'].get('blocked_why')))
+    b0_ = bot2(sleeves=True, safety=dict(lessons_no_core=False)); steps1(b0_, 2, plan=dict(PLAN1, cycle_id='c20o', twin=twin5(), lessons=LZ))
+    check('S0-20e. switch live.safety.lessons_no_core off: V0.10 (no core buy, the core\'s size cut to 0)', not mbuys() and b0_._lesson_block('core') is not None and b0_._entry_usd('core', 50.)[0] == 0., mbuys())
+    b1_ = bot2(sleeves=True, btc=.0006); steps1(b1_, 2, plan=dict(PLAN1, cycle_id='c20s', twin=twin5(0.), lessons=LZ))
+    check('S0-20f. a lesson never touches a sale: under the same plan V7\'s core sells (100% -> 0%)', [q_ for _, q_ in msells()] == [.0006] and not mbuys(), msells())
+sect('S0-20', s20)
+
+
+# ---- B6 / S0-21 (learning F28): the authority gave the AI authority over the real core with the AI's consent phrase it supplied itself
+def s21():
+    k0_ = {k_: json.loads(json.dumps(E.LOOP.st.get(k_), default=str)) for k_ in ('authority', 'verdicts', 'ledger')}; lp_ = E.x28_loop(); ls0_ = json.loads(json.dumps(lp_.st, default=str)); lo0_ = getattr(lp_, 'authority_on', False)
+    acc0_ = dict(E.ACCTS); day_ = time.strftime('%Y-%m-%d', time.gmtime()); SA6 = E.AIB.set_authority
+    def setup():
+        SA6(False); E.ACCTS.clear()
+        for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_.startswith('authority:') or k_ == 'ai_authority']: E.gov_cancel(k_, 'בדיקה')
+        E.LOOP.st['authority'] = dict(on=True, at='x', peak=None, prev=None, last_day=None, frozen=None, strikes={}, demoted={}, actions=[]); lp_.authority_on = True      # as AUTH.set(True) leaves it
+        E.LOOP.st['verdicts'] = {'ai': dict(verdict='מועמד לקידום'), 'brain': dict(verdict='מועמד לקידום', vs_bench=dict(t=2.8))}
+        E.LOOP.st['ledger'] = dict(E.LOOP.st.get('ledger') or {}, brain=[['2026-12-10', 1000., 80.], ['2026-12-11', 1010., 80.]])
+        lp_.st['lessons'] = {'L71': dict(id='L71', key='gap:event_window', src='gap', kind='expand', effect='gate_relax', value='event_window', status='ready', text='mock: lifting the event-window gate would have helped',
+                                         sleeve='*', tf=None, code=None, created=0, samples={}, evidence={}, shadow={}, repeat={}, events=[], seen=1)}
+    try:
+        setup(); E.auth_sync(); n0_ = len(SENT); acts_ = E.AUTH.daily({}, day_, aib=E.AIB, lessons=lp_, routes={}); pr_ = E.AUTH.A.get('proposals') or {}
+        check('S0-21a. the loop calls the AI a candidate and a gate-lifting lesson is ready: the authority does neither by itself; it proposes both (on the card, one message each) and nothing waits in the governance list '
+              '(V0.10: the AI\'s authority over the real core turned on with the phrase the authority supplied, the gate lifted, no 24 hours)',
+              not (E.AIB.st.get('authority') or {}).get('on') and lp_.st['lessons']['L71']['status'] == 'ready' and {'ai', 'lesson:L71', 'follow'} <= set(pr_) and not E.AUTH.A.get('champion')
+              and not [k_ for k_ in (E._gov_load().get('pending') or {}) if k_.startswith('authority:') or k_ == 'ai_authority'] and sum('סמכות:' in t_ for t_ in SENT[n0_:]) == 3, (sorted(pr_), SENT[n0_:]))
+        r1_ = post('/api/loop/authority', dict(action='approve', kind='follow', confirm=CLICK)); r2_ = post('/api/loop/authority', dict(action='approve', kind='lesson:L71', confirm=CLICK))
+        r3_ = post('/api/loop/authority', dict(action='approve', kind='ai', confirm=CLICK)); r4_ = post('/api/loop/authority', dict(action='approve', kind='nope', confirm=CLICK))
+        check('S0-21b. your click on a proposal is a request of 24 hours (the AI\'s is the AI page\'s own request); nothing changes now; an unknown proposal is refused',
+              r1_.get('pending') and r2_.get('pending') and r3_.get('pending') and r4_.get('ok') is False and pend('authority:follow') and pend('authority:lesson:L71') and pend('ai_authority')
+              and not E.AUTH.A.get('champion') and lp_.st['lessons']['L71']['status'] == 'ready' and not (E.AIB.st.get('authority') or {}).get('on'), (r1_, r2_, r3_, r4_))
+        for k_ in ('authority:follow', 'authority:lesson:L71', 'ai_authority'): due(k_)
+        E.gov_tick(); c_ = E.AUTH.champion_target(.5, lambda f_: .8)
+        check('S0-21c. when they come due they apply: the champion approved and the core moves 25% of the way (57.5%), the lesson promoted (the gate lifted), the AI\'s authority on; each recorded as applied',
+              (E.AUTH.A.get('champion') or {}).get('approved') is True and c_ and abs(c_['target'] - .575) < 1e-9 and lp_.st['lessons']['L71']['status'] == 'promoted' and (E.AIB.st.get('authority') or {}).get('on')
+              and last('authority:follow').get('result') == 'הופעל' and last('authority:lesson:L71').get('result') == 'הופעל', (E.AUTH.A.get('champion'), c_, last('authority:follow'), last('authority:lesson:L71')))
+        setup(); E.AUTH.daily({}, day_, aib=E.AIB, lessons=lp_, routes={}); post('/api/loop/authority', dict(action='approve', kind='follow', confirm=CLICK))
+        E.LOOP.st['authority']['frozen'] = dict(t='x', why='mock'); due('authority:follow'); E.gov_tick(); fz_ = dict(last('authority:follow')); E.LOOP.st['authority']['frozen'] = None
+        post('/api/loop/authority', dict(action='approve', kind='follow', confirm=CLICK)); r5_ = post('/api/loop/authority', dict(action='off'))
+        check('S0-21d. checked again when due: frozen meanwhile, it is not applied; turning the authority off cancels the approvals it waits on',
+              fz_.get('result') == 'נכשל' and not E.AUTH.A.get('champion') and r5_.get('ok') and not pend('authority:follow') and last('authority:follow').get('result') == 'בוטל', (fz_, r5_, last('authority:follow')))
+        setup(); sw('authority_reduce_only', False); E.auth_sync(); acts0_ = E.AUTH.daily({}, day_, aib=E.AIB, lessons=lp_, routes={}); iv_ = E.influence_view(); sw('authority_reduce_only', None); E.auth_sync()
+        check('S0-21e. switch engine_safety.authority_reduce_only off: V0.10 (the AI\'s authority on at once with the phrase the authority supplies, the champion followed, the lesson promoted, no proposals)',
+              (E.AIB.st.get('authority') or {}).get('on') and E.AUTH.A.get('champion') and lp_.st['lessons']['L71']['status'] == 'promoted' and not E.AUTH.A.get('proposals')
+              and any(a_.get('action') == 'ai_on' for a_ in acts0_), [a_.get('action') for a_ in acts0_])
+        setup(); E.AUTH.daily({}, day_, aib=E.AIB, lessons=lp_, routes={}); br_ = next(r_ for r_ in E.influence_view()['rows'] if r_['key'] == 'brain'); br0_ = next(r_ for r_ in iv_['rows'] if r_['key'] == 'brain')
+        check('S0-21f. the influence map says a candidate waits for your approval and moves no money yet; switch off: V0.10 (it moves money now)',
+              not br_['moves_money_now'] and 'האישור שלך' in (br_.get('needs') or '') and br0_['moves_money_now'], (br_, br0_))
+        js_ = open(os.path.join(APP, 'auth.js'), encoding='utf-8').read()
+        c_ = http.client.HTTPConnection('127.0.0.1', port_, timeout=30); c_.request('GET', '/api/loop'); la_ = (json.loads(c_.getresponse().read()) or {}).get('authority') or {}; c_.close()
+        check('S0-21g. the authority card (/api/loop) has the proposals and says the authority only lowers risk by itself; it shows each with an approve button that posts its kind with the click approval',
+              la_.get('reduce_only') is True and {'ai', 'follow', 'lesson:L71'} <= set(la_.get('proposals') or {}) and "action: action, kind: kind, confirm: 'אישור בלחיצה'" in js_ and "btn('אשר: '" in js_
+              and 'Object.keys(props)' in js_ and 'A.reduce_only' in js_, (la_.get('reduce_only'), list(la_.get('proposals') or {})))
+    finally:
+        sw('authority_reduce_only', None); E.auth_sync(); SA6(False); E.ACCTS.clear(); E.ACCTS.update(acc0_)
+        for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_.startswith('authority:') or k_ == 'ai_authority']: E.gov_cancel(k_, 'בדיקה')
+        for k_, v_ in k0_.items():
+            if v_ is None: E.LOOP.st.pop(k_, None)
+            else: E.LOOP.st[k_] = v_
+        lp_.st = ls0_; lp_.authority_on = lo0_; lp_.save()
+sect('S0-21', s21)
+
+# ---- B6: the switches are in config.example.json, on, explained in _doc_V0.11 (and in their sections), and on the safety page
+cx6_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv6_ = cx6_.get('_doc_V0.11') or {}; ESW6 = ('pace_skip_pxd', 'replay_follows_freeze', 'authority_reduce_only')
+check('B6. the new switches: engine_safety (ENGINE_V006) pace_skip_pxd, replay_follows_freeze, authority_reduce_only; lessons.core_exempt (lessons.DEF, the section\'s _doc); live.safety.lessons_no_core (V006_SAFE); '
+      'all on in config.example.json and explained in _doc_V0.11',
+      all(cx6_['engine_safety'].get(k_) is True and k_ in E.ENGINE_V006 and ('engine_safety.' + k_) in dv6_ for k_ in ESW6) and cx6_['lessons'].get('core_exempt') is True and LS6.DEF.get('core_exempt') is True
+      and 'core_exempt' in (cx6_['lessons'].get('_doc') or '') and 'lessons.core_exempt' in dv6_ and cx6_['live']['safety'].get('lessons_no_core') is True and LB.V006_SAFE.get('lessons_no_core', (None,))[0] is True
+      and 'live.safety.lessons_no_core' in dv6_, [k_ for k_ in ESW6 if cx6_['engine_safety'].get(k_) is not True or ('engine_safety.' + k_) not in dv6_])
+
+# ======================================================================================================================================
+# B7 (S0-22, S0-23, S0-24, S0-25): the start-up and the continuity. One engine per bot folder (engine.lock) and the computer-wide guard
+# before anything reads or writes state; an earlier bot that did not answer is moved only when nothing says it still runs, as one
+# transaction that a crash cannot split; a folder's real-account files come only from the same main account; the recomputed paper ledgers
+# and the hash-chained decision record are not mixed. Real engine starts (python app/engine.py of this package in a throwaway folder
+# without frozen/, so a start that gets past the start-up stops at the frozen check with 7) and this package's upgrade.py and lineage.py.
+# Mock folders, mock keys and mock amounts only. Each check fails on V0.10 and passes on the fix; each switch off gives V0.10 back.
+import subprocess, socket, errno as _en7, glob as _gl7, csv as _csv7
+from http.server import BaseHTTPRequestHandler as _BH7, ThreadingHTTPServer as _TS7
+UP7 = E.UPG; LN7 = E.LIN; T7 = []; ENG7 = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
+def tmp7(): d_ = tempfile.mkdtemp(prefix='b7_'); T7.append(d_); return d_
+def W7(root, rel, data):
+    p_ = os.path.join(root, *rel.split('/')); os.makedirs(os.path.dirname(p_), exist_ok=True)
+    open(p_, 'wb' if isinstance(data, bytes) else 'w', **({} if isinstance(data, bytes) else dict(encoding='utf-8'))).write(data); return p_
+def hold7(folder):
+    """the test's own OS lock on <folder>/engine.lock (fcntl / msvcrt directly, not instlock): an engine of V0.11 running in that folder"""
+    fh_ = open(os.path.join(folder, 'engine.lock'), 'a+')
+    try:
+        if os.name == 'nt':
+            import msvcrt; fh_.seek(0); msvcrt.locking(fh_.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl; fcntl.flock(fh_.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: fh_.close(); raise
+    return fh_
+def can_lock7(folder):
+    try: hold7(folder).close(); return True
+    except OSError: return False
+def age7(p_, s_):
+    t_ = time.time() - s_; os.utime(p_, (t_, t_))
+def busy7():
+    """a bot that runs but is too busy to answer: its port accepts connections (the kernel does that) and never answers HTTP"""
+    s_ = socket.socket(); s_.bind(('127.0.0.1', 0)); s_.listen(16); cs_ = []
+    def acc_():
+        while True:
+            try: c_, _ = s_.accept(); cs_.append(c_)
+            except Exception: return
+    threading.Thread(target=acc_, daemon=True).start(); return s_, s_.getsockname()[1]
+def closed_port7():
+    s_ = socket.socket(); s_.bind(('127.0.0.1', 0)); p_ = s_.getsockname()[1]; s_.close(); return p_
+def bf7(root, name, version, state=True, keys=None, hb_age=3600, port=None, cfg=None):
+    """a bot folder as test_v003_continue's: app/engine.py with its version, a state with a real account (mock), optional keys"""
+    f_ = os.path.join(root, name, 'BTC_Bot_Live'); W7(f_, 'app/engine.py', f"PKG='BTC_Bot_Live_v{version}.zip'\n")
+    W7(f_, 'config.example.json', json.dumps(dict(port=8765, continuity=dict(auto=True))))
+    if state:
+        W7(f_, 'state/run.json', json.dumps(dict(start='2026-12-09', v7_start='2026-12-08'))); W7(f_, 'state/live/state.json', json.dumps(dict(mode='live', orders={})))
+        W7(f_, 'data/record/2026-12-10_book10s.csv.gz', b'x' * 100); W7(f_, 'learn/forecasts.csv', 'made,h\n2026-12-09,1\n')
+        W7(f_, 'config.json', json.dumps(dict(cfg or {}, port=8770, mine=True))); W7(f_, 'state/heartbeat.csv', '1796842080\n')
+        for q_ in ('heartbeat.csv', 'run.json'): age7(os.path.join(f_, 'state', q_), hb_age)
+        if port: W7(f_, 'state/port.txt', str(port))
+    if keys: W7(f_, 'secrets/cex_keys.json', json.dumps(dict(key=keys[0], secret='s', account_id=keys[1])))
+    return f_
+def where7(old_, new_): return {d_: ('new' if os.path.exists(os.path.join(new_, d_)) else '') + ('old' if os.path.exists(os.path.join(old_, d_)) else '') for d_ in UP7.MOVE}
+def stay7(old_, new_):
+    """nothing moved: every part is still in the old folder, and the new one holds none of it (its own state, if any, is its own)"""
+    return all(os.path.exists(os.path.join(old_, d_)) for d_ in UP7.MOVE) and not os.path.exists(os.path.join(new_, 'state', 'run.json')) and not any(os.path.exists(os.path.join(new_, d_)) for d_ in ('data', 'learn', 'secrets', 'config.json'))
+NL7 = lambda *a: None
+
+
+# ---- B7 / S0-22 (engine F34): the start-up changes state before the single-instance guard
+def eng_home7(cfg=None, parent=None):
+    """a throwaway bot folder with this package's app/ and config.example.json, no frozen/ (a start past the start-up stops with 7)"""
+    h_ = os.path.join(parent or tmp7(), 'new', 'BTC_Bot_Live'); os.makedirs(h_)
+    shutil.copytree(APP, h_ + '/app', ignore=shutil.ignore_patterns('__pycache__')); shutil.copy(os.path.join(APP, '..', 'config.example.json'), h_ + '/config.example.json')
+    if cfg: json.dump(cfg, open(h_ + '/config.json', 'w', encoding='utf-8'))
+    return h_
+def stage_mig7(h_):
+    """this folder's state (an open order of the copy that runs) and a migration staged from another folder (what a second copy applied)"""
+    W7(h_, 'state/run.json', json.dumps(dict(v7_start='2026-12-10'))); W7(h_, 'state/live/state.json', json.dumps(dict(mode='off', orders={'blFIRST1': dict(side='buy', status='open')})))
+    src_ = tmp7(); W7(src_, 'state/run.json', json.dumps(dict(v7_start='2026-11-01'))); W7(h_, 'state/migrate_from.json', json.dumps(dict(src=src_, version='0.08')))
+def run7(h_, extra=None, drop=(), code=None, timeout=300):
+    env_ = {k_: v_ for k_, v_ in os.environ.items() if k_ != 'BOT_TEST_BASE'}
+    env_.update(BOT_HOME=h_, BOT_PORT='9', BOT_NO_CONTINUE='1', BOT_MULTI='1', BOT_OPEN='0', PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1', BOT_WS_URL='ws://127.0.0.1:9',
+                BOT_REST_URL='http://127.0.0.1:9/x', BOT_INSTALL_ROOTS='')
+    env_.update(extra or {})
+    for k_ in drop: env_.pop(k_, None)
+    a_ = [sys.executable, '-X', 'utf8', h_ + '/app/engine.py'] if code is None else [sys.executable, '-X', 'utf8', '-c', code]
+    p_ = subprocess.run(a_, env=env_, cwd=h_, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+    return p_.returncode, (p_.stdout + p_.stderr)
+def mig7(h_): return bool(_gl7.glob(h_ + '/state_before_migrate_*')) or not os.path.exists(h_ + '/state/migrate_from.json')
+def guard7():
+    """the computer-wide guard as another bot holds it: (socket we hold or None, held by someone)"""
+    g_ = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try: g_.bind(('127.0.0.1', 58765)); g_.listen(1); return g_, True
+    except OSError: g_.close(); return None, True
+def s22():
+    # S1: this folder's engine.lock is held (the copy that runs): the second start ends with 3 and touches nothing
+    h_ = eng_home7(); stage_mig7(h_); run0_ = open(h_ + '/state/run.json').read(); lk_ = hold7(h_)
+    try: rc_, out_ = run7(h_)
+    finally: lk_.close()
+    check('S0-22a. a second start of a folder whose engine runs (engine.lock held) ends with 3 before anything: the staged migration is not applied, the running copy\'s state and order stay (V0.10: 7, state moved aside)',
+          rc_ == 3 and not mig7(h_) and open(h_ + '/state/run.json').read() == run0_ and 'blFIRST1' in open(h_ + '/state/live/state.json').read() and 'engine.lock' in out_, (rc_, out_[-600:]))
+    # S2: the lock is free: the start goes on as before (the migration applied), and the OS frees the lock when the process ends
+    h2_ = eng_home7(); stage_mig7(h2_); rc2_, out2_ = run7(h2_)
+    check('S0-22b. with the folder free the start goes on as before (migration applied, stops at the frozen check with 7), and engine.lock is free once the process ended',
+          rc2_ == 7 and mig7(h2_) and os.path.isfile(h2_ + '/engine.lock') and can_lock7(h2_), (rc2_, out2_[-600:]))
+    # S3: the switch off gives V0.10 (no lock: the second copy applies the migration under the running one)
+    h3_ = eng_home7(cfg=dict(engine_safety=dict(startup_lock=False))); stage_mig7(h3_); lk_ = hold7(h3_)
+    try: rc3_, out3_ = run7(h3_)
+    finally: lk_.close()
+    check('S0-22c. engine_safety.startup_lock false: V0.10 (no folder lock: the start applies the staged migration although engine.lock is held)', rc3_ == 7 and mig7(h3_), (rc3_, out3_[-400:]))
+    # S4: the engine imported as a module (evaluate.py baseline, a wrapper) in a folder whose bot runs: it stops before any change
+    h4_ = eng_home7(); stage_mig7(h4_); lk_ = hold7(h4_)
+    try: rc4_, out4_ = run7(h4_, code=f"import os,sys; os.environ['BOT_HOME']={h4_!r}; sys.path.insert(0,{h4_ + '/app'!r}); sys.argv=['engine.py']; import engine")
+    finally: lk_.close()
+    check('S0-22d. an import of the engine in a folder whose bot runs (evaluate.py) stops before it changes anything (V0.10: it applied the migration)', rc4_ not in (0, 7) and not mig7(h4_), (rc4_, out4_[-400:]))
+    check('S0-22e. the engine imported here (this test) holds its own folder\'s lock for its life: a start of that folder now would end with 3',
+          getattr(E, 'STARTLK', {}).get('on') is True and E.STARTLK.get('lock') not in (None, E.ILK.UNAVAILABLE) and not can_lock7(home), getattr(E, 'STARTLK', None))
+    # a lock file that cannot be opened (here: engine.lock is a folder; a read-only folder on a PC): told, and the start goes on as V0.10
+    h5_ = eng_home7(); stage_mig7(h5_); os.makedirs(h5_ + '/engine.lock'); rc5_, out5_ = run7(h5_)
+    check('S0-22f. engine.lock that cannot be opened: the start says so and goes on as V0.10 (it is not refused: 7, the migration applied); held() answers None (the port and heartbeat decide)',
+          rc5_ == 7 and mig7(h5_) and 'could not be opened' in out5_ and hasattr(E, 'ILK') and E.ILK.held(h5_) is None, (rc5_, out5_[-400:]))
+    # a continue cut by a power cut (its journal says 'moving'): the next start undoes it right after the folder lock, before anything reads state
+    h8_ = eng_home7(); s8_ = tmp7(); W7(s8_, 'state/run.json', json.dumps(dict(v7_start='2026-11-01'))); W7(s8_, 'learn/x.txt', 'x')
+    pl8_ = [[os.path.join(s8_, 'state'), os.path.join(h8_, 'state')], [os.path.join(s8_, 'learn'), os.path.join(h8_, 'learn')]]
+    os.rename(*pl8_[0]); json.dump(dict(status='moving', src=s8_, t=time.time() - 5, plan=pl8_, done=[pl8_[0]]), open(h8_ + '/continue_tx.json', 'w'))
+    rc8_, out8_ = run7(h8_); tx8_ = json.load(open(h8_ + '/continue_tx.json')) if os.path.exists(h8_ + '/continue_tx.json') else {}
+    check('S0-22j. a continue cut in the middle (journal "moving") is undone at the next start before anything reads state: the earlier folder has its parts back (V0.10: left split)',
+          rc8_ == 7 and os.path.isfile(s8_ + '/state/run.json') and os.path.isfile(s8_ + '/learn/x.txt') and tx8_.get('status') == 'rolled_back' and 'continue recovery' in out8_, (rc8_, tx8_.get('status'), out8_[-400:]))
+    # S5: the computer-wide guard is held by another bot, this folder has its own state (nothing to hand over): ends with 3 before the restore
+    g_, _ = guard7()
+    try:
+        h6_ = eng_home7(); W7(h6_, 'state/run.json', json.dumps(dict(v7_start='2026-12-10'))); W7(h6_, 'restore/pending.zip', b'PK not a real backup')
+        rc6_, out6_ = run7(h6_, drop=('BOT_MULTI',))
+    finally:
+        if g_: g_.close()
+    check('S0-22g. another bot on this computer holds the guard and there is nothing to hand over: the start ends with 3 before the restore (restore/pending.zip untouched; V0.10: the restore ran first)',
+          rc6_ == 3 and os.path.isfile(h6_ + '/restore/pending.zip') and open(h6_ + '/restore/pending.zip', 'rb').read() == b'PK not a real backup', (rc6_, out6_[-500:]))
+    # S6: the V0.03 flow under the early guard: the new folder (no state) stops the old bot, which held the guard, and continues it
+    g_ = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try: g_.bind(('127.0.0.1', 58765)); g_.listen(1); gok_ = True
+    except OSError: g_.close(); gok_ = False
+    if gok_:
+        par_ = tmp7(); hn_ = eng_home7(parent=par_)
+        class FH_(_BH7):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                b_ = b'{"ok":true,"bot":"BTC_Bot_Live"}'; self.send_response(200); self.send_header('Content-Length', str(len(b_))); self.end_headers(); self.wfile.write(b_)
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get('Content-Length') or 0)); b_ = b'{"ok":true}'
+                self.send_response(200); self.send_header('Content-Length', str(len(b_))); self.end_headers(); self.wfile.write(b_)
+                if self.path.startswith('/api/tools/shutdown'):
+                    def off_():
+                        time.sleep(.5); g_.close(); fs_.shutdown(); fs_.server_close()
+                    threading.Thread(target=off_, daemon=True).start()
+        fs_ = _TS7(('127.0.0.1', 0), FH_); threading.Thread(target=fs_.serve_forever, daemon=True).start()
+        old_ = bf7(par_, 'old', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=30, port=fs_.server_address[1]); W7(old_, 'state/token.txt', 'tok')
+        try: rc7_, out7_ = run7(hn_, extra=dict(BOT_CONTINUE_ANY_OS='1'), drop=('BOT_MULTI', 'BOT_NO_CONTINUE'))
+        finally:
+            try: g_.close(); fs_.shutdown(); fs_.server_close()
+            except Exception: pass
+        check('S0-22h. the V0.03 flow still works under the early guard: the new folder stops the old bot (which held the guard), continues it, and goes on (7)',
+              rc7_ == 7 and os.path.isfile(hn_ + '/state/continued.json') and os.path.isfile(hn_ + '/state/run.json') and not os.path.exists(old_ + '/state'), (rc7_, out7_[-700:]))
+    else: print('SKIP S0-22h: 127.0.0.1:58765 is held by another program here')
+    i_ = lambda s_: ENG7.index(s_)
+    check('S0-22i. in engine.py the folder lock, the recovery of a cut continue and the early guard come before numpy and before the restore, the continue, the migration and the history merge; one_instance() keeps the early guard',
+          i_('ILK.acquire(HOME') < i_('UPG.recover_tx(HOME') < i_("STARTLK['guard']=ILK.guard()") < i_('import numpy as np') < i_('TL.apply_pending_restore(HOME') < i_('CONTINUED=UPG.auto_continue(HOME,print)')
+          < i_('MIGRATED=UPG.apply_migration(HOME,print)') < i_('LINEAGE=LIN.merge_all(HOME') and i_('UPG.recover_tx(HOME') < i_("for d in ('data/historical','data/updates','state','learn'): os.makedirs")
+          and 'if ILK.GUARD[0] is not None: GUARD[0]=ILK.GUARD[0]; return True' in ENG7)
+sect('S0-22', s22)
+
+
+# ---- B7 / S0-23 (engine F35): auto_continue moves a running bot's folders when its ping times out, with no rollback
+def s23():
+    os.environ['BOT_INSTALL_ROOTS'] = ''; rs0_ = getattr(UP7, 'REQUIRE_STOPPED', False); TXF7 = getattr(UP7, 'TX_FILE', 'continue_tx.json')
+    try:
+        # A1: the source runs but is busy: its port accepts connections, the ping gets no answer
+        r_ = tmp7(); srv_b, pb_ = busy7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=30, port=pb_); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        try: a1_ = UP7.auto_continue(new_, log=NL7, wait_s=3)
+        finally: srv_b.close()
+        check('S0-23a. a source that runs but is busy (its port accepts connections, the ping got no answer) is not moved: pending, everything stays in the old folder (V0.10: moved from under it)',
+              a1_ and a1_.get('pending') and a1_.get('alive') == 'port' and set(where7(old_, new_).values()) == {'old'} and not os.path.exists(new_ + '/state/run.json'), (a1_, where7(old_, new_)))
+        # A1b: closed by hand a minute ago (nothing listens, heartbeat fresh): pending, and the next start continues by itself (staged)
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=60, port=closed_port7()); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        a1b_ = UP7.auto_continue(new_, log=NL7, wait_s=3); st_ = json.load(open(new_ + '/state/continue_from.json')) if os.path.exists(new_ + '/state/continue_from.json') else {}
+        check('S0-23b. a source whose heartbeat is a minute old (closed by hand, or busy starting) is not moved; the continue is staged, so the next start retries it (it does not become a fresh start for good)',
+              a1b_ and a1b_.get('pending') and a1b_.get('alive') == 'heartbeat' and a1b_.get('retry') is True and stay7(old_, new_) and st_.get('src') == os.path.abspath(old_), (a1b_, st_))
+        # A2: a source of V0.11 whose engine.lock is held (no port.txt, heartbeat an hour old)
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False); lk_ = hold7(old_)
+        try: a2_ = UP7.auto_continue(new_, log=NL7, stop=lambda *a: None)
+        finally: lk_.close()
+        check('S0-23c. a source whose engine.lock is held (its engine runs) is not moved even with no port and an old heartbeat: pending (lock)',
+              a2_ and a2_.get('pending') and a2_.get('alive') == 'lock' and set(where7(old_, new_).values()) == {'old'}, a2_)
+        # a free engine.lock is the answer only where that folder takes it (engine_safety.startup_lock); the port is asked in every case
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=60, cfg=dict(engine_safety=dict(startup_lock=False))); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        W7(old_, 'engine.lock', '1 x\n'); a2b_ = UP7.auto_continue(new_, log=NL7, stop=lambda *a: None)
+        r2_ = tmp7(); old2_ = bf7(r2_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=60); new2_ = bf7(r2_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        W7(old2_, 'engine.lock', '1 x\n'); a2c_ = UP7.auto_continue(new2_, log=NL7, stop=lambda *a: None)
+        check('S0-23d. a free engine.lock of a folder whose lock is switched off says nothing (its fresh heartbeat keeps it pending); of a folder that takes its lock it is the answer (moved)',
+              a2b_ and a2b_.get('alive') == 'heartbeat' and stay7(old_, new_) and a2c_ and a2c_.get('ok') is True and set(where7(old2_, new2_).values()) == {'new'}, (a2b_, a2c_))
+        # A3: stopped an hour ago, nothing listens: continued as before, the journal removed
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600, port=closed_port7()); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        a3_ = UP7.auto_continue(new_, log=NL7, wait_s=3)
+        check('S0-23e. a source stopped an hour ago is continued as before: every part moved, MOVED_TO.txt written, no journal left',
+              a3_ and a3_.get('ok') is True and set(a3_['moved']) == set(UP7.MOVE) and set(where7(old_, new_).values()) == {'new'} and os.path.isfile(old_ + '/' + UP7.MOVED_NOTE)
+              and not os.path.exists(new_ + '/' + TXF7), a3_)
+        # A4: a rename fails in the middle (Windows: a file open in learn/): every part goes back, this folder's own state too
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        W7(new_, 'state/continue_from.json', json.dumps(dict(src=old_))); W7(new_, 'state/mine.json', '"own fresh state"')
+        rn0_, ct0_ = os.rename, shutil.copytree; bad_ = os.path.join(old_, 'learn')
+        def rn_(a, b, *k, **kw):
+            if os.path.abspath(a) == bad_: raise PermissionError(13, 'The process cannot access the file because it is being used by another process', a)
+            return rn0_(a, b, *k, **kw)
+        def ct_(a, b, *k, **kw):
+            if os.path.abspath(a) == bad_: raise PermissionError(13, 'in use', a)
+            return ct0_(a, b, *k, **kw)
+        os.rename, shutil.copytree = rn_, ct_
+        try:
+            try: a4_ = UP7.auto_continue(new_, log=NL7, stop=lambda *a: True)
+            except Exception as e_: a4_ = dict(exception=f'{type(e_).__name__}: {e_}'[:120])
+        finally: os.rename, shutil.copytree = rn0_, ct0_
+        tx_ = json.load(open(new_ + '/' + TXF7)) if os.path.exists(new_ + '/' + TXF7) else {}
+        check('S0-23f. a rename that fails in the middle puts every part back where it was (and this folder\'s own state back), the journal says rolled_back, no MOVED_TO.txt (V0.10: an exception and a split)',
+              a4_.get('ok') is False and a4_.get('pending') and all(os.path.exists(os.path.join(old_, d_)) for d_ in UP7.MOVE) and not any(os.path.exists(os.path.join(new_, d_)) for d_ in ('data', 'learn', 'secrets', 'config.json'))
+              and os.path.isfile(new_ + '/state/mine.json') and not _gl7.glob(new_ + '/*_before_continue_*')
+              and tx_.get('status') == 'rolled_back' and not os.path.exists(old_ + '/' + UP7.MOVED_NOTE), (a4_, where7(old_, new_), tx_.get('status')))
+        # A4b: another drive (a rename cannot move it): refused cleanly with the reason
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        def rx_(a, b, *k, **kw):
+            if os.path.abspath(a).startswith(os.path.abspath(old_) + os.sep): raise OSError(_en7.EXDEV, 'Invalid cross-device link', a)
+            return rn0_(a, b, *k, **kw)
+        os.rename = rx_
+        try:
+            try: a4b_ = UP7.auto_continue(new_, log=NL7, stop=lambda *a: True)
+            except Exception as e_: a4b_ = dict(exception=f'{type(e_).__name__}: {e_}'[:120])
+        finally: os.rename = rn0_
+        check('S0-23g. a new folder on another drive: nothing moves, the page says to put the new folder on the same drive', a4b_.get('pending') and 'כונן אחר' in (a4b_.get('error') or '') and set(where7(old_, new_).values()) == {'old'}, a4b_)
+        # A5: a journal left 'moving' (a crash or a power cut in the middle): undone at the next start
+        def plan7(old_, new_, stamp_='X'):
+            st_ = []; sh_ = os.path.join(new_, 'state')
+            if os.path.isdir(sh_) and os.listdir(sh_): st_.append((sh_, os.path.join(new_, f'state_before_continue_{stamp_}')))
+            for d_ in UP7.MOVE:
+                a_, b_ = os.path.join(old_, d_), os.path.join(new_, d_)
+                if not os.path.exists(a_): continue
+                if os.path.exists(b_) and not (d_ == 'state' and st_): st_.append((b_, os.path.join(new_, f'{d_}_before_continue_{stamp_}')))
+                st_.append((a_, b_))
+            return st_
+        rec_ = getattr(UP7, 'recover_tx', None); res5_ = {}
+        for case_ in ('recorded', 'makedirs', 'unrecorded'):
+            r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+            if case_ == 'makedirs': W7(new_, 'state/run.json', '{"mine": 1}'); W7(new_, 'learn/own.txt', 'own')
+            pl_ = plan7(old_, new_); tx_ = dict(status='moving', src=old_, t=time.time(), plan=[list(x) for x in pl_], done=[])
+            json.dump(tx_, open(os.path.join(new_, 'continue_tx.json'), 'w'))
+            n_ = {'recorded': 2, 'makedirs': 1, 'unrecorded': 3}[case_]
+            for k_, (a_, b_) in enumerate(pl_[:n_]):
+                rn0_(a_, b_)
+                if case_ != 'unrecorded' or k_ < 2: tx_['done'].append([a_, b_]); json.dump(tx_, open(os.path.join(new_, 'continue_tx.json'), 'w'))
+            if case_ == 'makedirs':          # the next start makes these before anything (V0.10's engine, line 'os.makedirs'): empty folders
+                for d_ in ('data/historical', 'data/updates', 'state', 'learn'): os.makedirs(os.path.join(new_, d_), exist_ok=True)
+            out_ = rec_(new_, NL7) if rec_ else None
+            res5_[case_] = (out_, where7(old_, new_), os.path.isfile(new_ + '/state/run.json') if case_ == 'makedirs' else None,
+                            os.path.isfile(new_ + '/learn/own.txt') if case_ == 'makedirs' else None, sorted(x for x in os.listdir(new_) if '_before_continue_' in x))
+        ok5_ = lambda c_, own_=False: ((res5_[c_][0] or {}).get('recovered') and (res5_[c_][0] or {}).get('status') == 'rolled_back' and not res5_[c_][4]
+                                       and (all('old' in v_ for v_ in res5_[c_][1].values()) and res5_[c_][2] and res5_[c_][3] if own_ else set(res5_[c_][1].values()) == {'old'}))
+        check('S0-23h. a continue cut by a crash (journal "moving") is undone at the next start: every part back in the old folder', bool(rec_) and ok5_('recorded'), res5_.get('recorded'))
+        check('S0-23i. also after the next start made its empty folders first, with this folder\'s own state set aside (it comes back)', bool(rec_) and ok5_('makedirs', True), res5_.get('makedirs'))
+        check('S0-23j. also when the power failed between a rename and its record (the plan is undone from the disk, not only the recorded steps)', bool(rec_) and ok5_('unrecorded'), res5_.get('unrecorded'))
+        # A6: the switch off gives V0.10 (the busy source is moved)
+        r_ = tmp7(); srv_b, pb_ = busy7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=30, port=pb_); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        W7(new_, 'config.example.json', json.dumps(dict(port=8765, continuity=dict(auto=True, safe_move=False))))
+        try: a6_ = UP7.auto_continue(new_, log=NL7, wait_s=3)
+        finally: srv_b.close()
+        check('S0-23k. continuity.safe_move false: V0.10 (the busy source is moved, no journal)', a6_ and a6_.get('ok') is True and set(where7(old_, new_).values()) == {'new'} and not os.path.exists(new_ + '/' + TXF7), a6_)
+        # A7: the page's confirmed stop (staged): continues at once although the heartbeat is fresh; not when the source ran again since
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=30, port=closed_port7()); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        W7(new_, 'state/continue_from.json', json.dumps(dict(src=os.path.abspath(old_), stopped=True, stopped_t=time.time())))
+        a7_ = UP7.auto_continue(new_, log=NL7, wait_s=3)
+        r2_ = tmp7(); old2_ = bf7(r2_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=30, port=closed_port7()); new2_ = bf7(r2_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        W7(new2_, 'state/continue_from.json', json.dumps(dict(src=os.path.abspath(old2_), stopped=True, stopped_t=time.time() - 60)))
+        for q_ in ('heartbeat.csv', 'run.json'): age7(os.path.join(old2_, 'state', q_), 20)        # written 40 s after the page's stop: it runs again
+        a7b_ = UP7.auto_continue(new2_, log=NL7, wait_s=3)
+        check('S0-23l. a stop the page confirmed (staged with the continue) moves at once although the heartbeat is fresh; a source that ran again after that stop is not moved',
+              a7_ and a7_.get('ok') is True and set(where7(old_, new_).values()) == {'new'} and a7b_ and a7b_.get('pending') and stay7(old2_, new2_), (a7_, a7b_))
+        # the page's continue route records whether the stop is sure (stop_confirmed), with the staged continue
+        r_ = tmp7(); srv_b, pb_ = busy7(); ob_ = bf7(r_, 'b', '0.09', hb_age=30, port=pb_); oc_ = bf7(r_, 'c', '0.09', hb_age=30, port=closed_port7()); ol_ = bf7(r_, 'l', '0.09', hb_age=30); lk_ = hold7(ol_)
+        scf_ = getattr(UP7, 'stop_confirmed', lambda f_, r_: None)
+        try: sc_ = (scf_(ob_, None), scf_(oc_, None), scf_(ol_, None), scf_(ob_, True), scf_(oc_, False))
+        finally: srv_b.close(); lk_.close()
+        try: UP7.stage_continue(r_, oc_, stopped=True); sj_ = json.load(open(os.path.join(r_, 'state', 'continue_from.json')))
+        except TypeError: sj_ = {}
+        check('S0-23m. the page\'s continue: a stop is sure when the bot said so, or it did not answer and neither its lock nor its port says it runs; the route stages it with the continue',
+              sc_ == (False, True, False, True, False) and sj_.get('stopped') is True and abs(sj_.get('stopped_t', 0) - time.time()) < 60
+              and 'r_s=UPG.stop_running(src_[' in ENG7 and 'stopped=st_)' in ENG7 and "UPG.stop_confirmed(src_['folder'],r_s) if cfgv('continuity','safe_move',True) else None" in ENG7, (sc_, sj_))
+        # REQUIRE_STOPPED (the engine found the computer-wide guard held): only a confirmed stop moves
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        UP7.REQUIRE_STOPPED = True
+        try: a8_ = UP7.auto_continue(new_, log=NL7, stop=lambda *a: None)
+        finally: UP7.REQUIRE_STOPPED = rs0_
+        check('S0-23n. when another bot holds the computer-wide guard, a source that did not answer is not moved (only a confirmed stop is)', a8_ and a8_.get('pending') and a8_.get('alive') == 'unconfirmed' and set(where7(old_, new_).values()) == {'old'}, a8_)
+        # the move back: not into a folder whose bot runs again; as one transaction
+        r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        a9_ = UP7.auto_continue(new_, log=NL7, stop=lambda *a: True); W7(old_, 'state/heartbeat.csv', '1\n')        # the old folder was started again
+        mb_ = UP7.move_back(new_, NL7); shutil.rmtree(old_ + '/state'); mb2_ = UP7.move_back(new_, NL7)
+        check('S0-23o. move back: not into a folder whose bot was started again (pending); once it is not running, every part goes back as one transaction',
+              a9_.get('ok') and mb_.get('ok') is False and mb_.get('pending') and mb2_.get('ok') is True and set(where7(old_, new_).values()) == {'old'} and not os.path.exists(new_ + '/' + TXF7), (mb_, mb2_))
+        # UPGRADE.cmd: upgrade_in_place does not replace the program of a bot that did not answer but still runs
+        r_ = tmp7(); srv_b, pb_ = busy7(); oi_ = bf7(r_, 'old', '0.09', hb_age=30, port=pb_); ni_ = bf7(r_, 'new', '0.10', state=False); outs_ = []
+        try: ui_ = UP7.upgrade_in_place(ni_, oi_, yes=True, out=outs_.append)
+        finally: srv_b.close()
+        check('S0-23p. UPGRADE.cmd: the program of an old bot that did not answer but still runs (its port accepts connections) is not replaced (3)', ui_ == 3 and open(oi_ + '/app/engine.py').read() == "PKG='BTC_Bot_Live_v0.09.zip'\n", (ui_, outs_[-2:]))
+        # UPGRADE.cmd runs upgrade.py with python -I (the app folder is not on the import path): the liveness check still sees engine.lock
+        r_ = tmp7(); src_ = bf7(r_, 'old', '0.09', state=False); tree_ = os.path.join(r_, 'new', 'BTC_Bot_Live'); os.makedirs(tree_)
+        shutil.copytree(APP, tree_ + '/app', ignore=shutil.ignore_patterns('__pycache__')); W7(tree_, 'state/run.json', '{}'); W7(tree_, 'learn/x.txt', 'x')
+        W7(tree_, 'state/continued.json', json.dumps(dict(src=os.path.abspath(src_), moved=['state', 'learn']))); lk_ = hold7(tree_)
+        try: p_ = subprocess.run([sys.executable, '-I', tree_ + '/app/upgrade.py', '--move-back'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120, cwd=r_, env=dict(os.environ, BOT_INSTALL_ROOTS=''))
+        finally: lk_.close()
+        check('S0-23q. python -I app/upgrade.py --move-back (UPGRADE.cmd) loads the lock check without an import error and refuses while this folder\'s engine runs (3, nothing moved)',
+              p_.returncode == 3 and 'Error' not in p_.stderr and os.path.isfile(tree_ + '/state/run.json') and not os.path.exists(src_ + '/state'), (p_.returncode, p_.stdout[-300:], p_.stderr[-300:]))
+        # the startup audit tells a continue that waits
+        c0_ = E.CONTINUED; E.CONTINUED = dict(ok=False, pending=True, alive='heartbeat', error='הבוט בתיקייה הקודמת כנראה עדיין רץ')
+        try:
+            au_ = [x_ for x_ in E.startup_audit().get('items') or [] if 'ממתין' in x_.get('text', '')]
+            sw('safe_move', False, sec='continuity'); au0_ = [x_ for x_ in E.startup_audit().get('items') or [] if 'ממתין' in x_.get('text', '')]
+        finally: sw('safe_move', None, sec='continuity'); E.CONTINUED = c0_
+        check('S0-23r. the startup audit tells a continue that waits (warn); switch off: V0.10 (nothing)', len(au_) == 1 and au_[0]['level'] == 'warn' and not au0_, (au_, au0_))
+    finally:
+        os.environ.pop('BOT_INSTALL_ROOTS', None); UP7.REQUIRE_STOPPED = rs0_
+sect('S0-23', s23)
+
+
+# ---- B7 / S0-24 (engine F32): a keyless new folder merges the real-account files of every known-series folder
+def eq7(t0_, base_, n_=5): return 't,equity,usd,btc,price,start_equity\n' + ''.join(f'{t0_ + 3600 * i},{base_ + i},{base_ + i},0,60000,{base_}\n' for i in range(n_))
+def acct7(root_, name_, key_, base_, t0_, cid_):
+    f_ = bf7(root_, name_, '0.09', keys=key_, hb_age=7200)
+    W7(f_, 'state/live/equity.csv', eq7(t0_, base_)); W7(f_, 'state/predictions.csv', f'key,made\nk_{name_},2026-12-01\n')
+    W7(f_, 'state/live/journal.csv', f't,mode,kind,sleeve,side,qty,price,usd,fee,cid,note,cycle\n2026-12-01 1{len(name_) % 10}:00:00,live,fill,core,buy,0.001,60000,60,0,{cid_},,\n'); return f_
+def rows7(h_, rel_='state/live/equity.csv'):
+    p_ = os.path.join(h_, *rel_.split('/'))
+    return list(_csv7.DictReader(open(p_, encoding='utf-8'))) if os.path.exists(p_) else []
+def s24():
+    r_ = tmp7(); A_ = acct7(r_, 'main', ('MOCKKEY-A', 'sub-main'), 1000, 1796000000, 'blMAIN1'); B_ = acct7(r_, 'subacct', ('MOCKKEY-B', 'sub-2'), 56, 1796001800, 'blSUB1')
+    N_ = bf7(r_, 'n', '0.10', state=False); run_ = LN7.merge_all(N_, log=NL7, srcs=[('folder', A_), ('folder', B_)])
+    pr_ = open(os.path.join(N_, 'state', 'predictions.csv')).read()
+    check('S0-24a. a folder with no keys takes no account\'s real-account files (value log, journal) from two folders of two accounts; the rest (forecasts) is merged (V0.10: both accounts in one value log, a 94% drawdown)',
+          not rows7(N_) and not rows7(N_, 'state/live/journal.csv') and all((s_.get('added') or {}).get('_live_skipped') == 1 for s_ in run_['sources']) and 'k_main' in pr_ and 'k_subacct' in pr_, run_)
+    # B2: the loop's 'real' families of another account (a home with its own loop.json)
+    r_ = tmp7(); A_ = bf7(r_, 'main', '0.09', keys=('MOCKKEY-A', 'sub-main'), hb_age=7200)
+    W7(A_, 'state/loop.json', json.dumps(dict(ledger=dict(v7=[['2026-12-01', 1000.], ['2026-12-02', 1010.]], real=[['2026-12-01', 1000.], ['2026-12-02', 990.]]))))
+    N_ = bf7(r_, 'n', '0.10', state=False, keys=('MOCKKEY-B', 'sub-2'))
+    W7(N_, 'state/loop.json', json.dumps(dict(ledger=dict(v7=[['2026-12-09', 1000.]], real=[['2026-12-09', 56.]]))))
+    LN7.merge_all(N_, log=NL7, srcs=[('folder', A_)]); L_ = json.load(open(os.path.join(N_, 'state', 'loop.json')))
+    check('S0-24b. another account\'s real days do not join this folder\'s loop ledger (its "real" family unchanged), while the paper families get the earlier days (V0.10: merged even with live_ok false)',
+          L_['ledger']['real'] == [['2026-12-09', 56.]] and len(L_['ledger']['v7']) == 3, L_['ledger'])
+    # B2b: a fresh folder (no loop.json yet, as at the first start): not the real family, its anchor, nor the approvals to move real money
+    W7(A_, 'state/loop.json', json.dumps(dict(ledger=dict(v7=[['2026-12-01', 1000.], ['2026-12-02', 1010.]], real=[['2026-12-01', 1000.], ['2026-12-02', 990.]], real_sub=[['2026-12-01', 5.]]),
+                                         real_twr_anchor=dict(main=990.), envelope=dict(on=True, total_usd=500, per_family_usd=100), autonomy=dict(level=2, confirmed_at='2026-12-01'), hv_books=[['2026-12-01', 1., 1., 1., 0.]])))
+    N2_ = bf7(r_, 'n2', '0.10', state=False, keys=('MOCKKEY-B', 'sub-2')); LN7.merge_all(N2_, log=NL7, srcs=[('folder', A_)]); L2_ = json.load(open(os.path.join(N2_, 'state', 'loop.json')))
+    check('S0-24c. a fresh folder of another account gets the paper families only: not the real families, the real index anchor, the harvest books, the envelope or the autonomy (V0.10: a copy of all of it, real money approved)',
+          'v7' in L2_['ledger'] and not any(f_ == 'real' or f_.startswith('real_') for f_ in L2_['ledger']) and not any(k_ in L2_ for k_ in ('real_twr_anchor', 'envelope', 'autonomy', 'hv_books')), L2_)
+    # B3, B4: the same main account (by key), or the folder this one continued (no keys here yet)
+    r_ = tmp7(); A_ = acct7(r_, 'main', ('MOCKKEY-A', 'sub-main'), 1000, 1796000000, 'blMAIN1'); B_ = acct7(r_, 'subacct', ('MOCKKEY-B', 'sub-2'), 56, 1796001800, 'blSUB1')
+    N_ = bf7(r_, 'n', '0.10', state=False, keys=('MOCKKEY-A', 'sub-main')); LN7.merge_all(N_, log=NL7, srcs=[('folder', A_), ('folder', B_)])
+    N4_ = bf7(r_, 'n4', '0.10', state=False); W7(N4_, 'state/continued.json', json.dumps(dict(src=os.path.abspath(A_)))); LN7.merge_all(N4_, log=NL7, srcs=[('folder', A_), ('folder', B_)])
+    check('S0-24d. the same main account (by its key) gets its own real-account rows and not the other account\'s; a folder with no keys gets those of the folder it continued only',
+          [float(x['equity']) for x in rows7(N_)] == [1000. + i for i in range(5)] and [x['cid'] for x in rows7(N_, 'state/live/journal.csv')] == ['blMAIN1']
+          and [float(x['equity']) for x in rows7(N4_)] == [1000. + i for i in range(5)], (rows7(N_)[:2], rows7(N4_)[:2]))
+    # B5: a backup carries the main key's fingerprint; its real-account files go only into a folder of the same main account
+    zb_, man_ = E.TL.make_backup(A_, 'x'); zp_ = os.path.join(tmp7(), 'backup_main.zip'); open(zp_, 'wb').write(zb_)
+    kf_ = man_.get('key_fp') or {}; ha_ = bf7(r_, 'za', '0.10', state=False, keys=('MOCKKEY-A', 'sub-main')); hb_ = bf7(r_, 'zb', '0.10', state=False, keys=('MOCKKEY-B', 'sub-2')); hn_ = bf7(r_, 'zn', '0.10', state=False)
+    for h_ in (ha_, hb_, hn_): LN7.merge_all(h_, log=NL7, srcs=[('zip', zp_)])
+    check('S0-24e. a backup says which main account it is (key_fp: 12-character fingerprints, never a key); its value log joins a folder of that account only (not another account, not a folder with no keys)',
+          isinstance(kf_, dict) and len(kf_.get('cex_keys.json') or '') == 12 and 'MOCKKEY-A' not in json.dumps(man_) and len(rows7(ha_)) == 5 and not rows7(hb_) and not rows7(hn_), (kf_, len(rows7(ha_)), len(rows7(hb_)), len(rows7(hn_))))
+    # B7: a home that trades main=A and a second account sub=B: a folder whose MAIN account is B gives no state/live/* (that is main's folder)
+    r_ = tmp7(); H_ = bf7(r_, 'h', '0.10', state=False, keys=('MOCKKEY-A', 'sub-main')); W7(H_, 'secrets/cex_keys_sub.json', json.dumps(dict(key='MOCKKEY-B', secret='s', account_id='sub-2')))
+    W7(H_, 'state/live/equity.csv', eq7(1796000000, 1000, 3)); S_ = acct7(r_, 'subfolder', ('MOCKKEY-B', 'sub-2'), 56, 1796001800, 'blSUB1')
+    LN7.merge_all(H_, log=NL7, srcs=[('folder', S_)])
+    check('S0-24f. main account A plus a second account B here: a folder whose main account is B adds nothing to the main account\'s value log (V0.10: any key in common was enough)',
+          [float(x['equity']) for x in rows7(H_)] == [1000., 1001., 1002.], [x['equity'] for x in rows7(H_)])
+    # B6: the switch off gives V0.10 (a folder with no keys takes both accounts' rows)
+    r_ = tmp7(); A_ = acct7(r_, 'main', ('MOCKKEY-A', 'sub-main'), 1000, 1796000000, 'blMAIN1'); B_ = acct7(r_, 'subacct', ('MOCKKEY-B', 'sub-2'), 56, 1796001800, 'blSUB1')
+    N_ = bf7(r_, 'n', '0.10', state=False); W7(N_, 'config.json', json.dumps(dict(continuity=dict(live_strict=False)))); LN7.merge_all(N_, log=NL7, srcs=[('folder', A_), ('folder', B_)])
+    W7(A_, 'config.json', json.dumps(dict(port=8770, continuity=dict(live_strict=False)))); zb0_, man0_ = E.TL.make_backup(A_, 'x')
+    check('S0-24g. continuity.live_strict false: V0.10 (a folder with no keys takes both accounts\' rows; a backup has no key_fp)', len(rows7(N_)) == 10 and 'key_fp' not in man0_, len(rows7(N_)))
+sect('S0-24', s24)
+
+
+# ---- B7 / S0-25 (engine F33): the history merge interleaves hash-chained decision records and merges recomputed paper ledgers
+def s25():
+    import decisions as DCL7, liveness as LVN7
+    def two7(cfg_=None):
+        r_ = tmp7(); cur_ = bf7(r_, 'cur', '0.10', keys=('MOCKKEY-A', 'sub1'), hb_age=0, cfg=cfg_); old_ = bf7(r_, 'old', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=7200)
+        for h_, t0_, tag_ in ((old_, 1796900000, 'old'), (cur_, 1796900150, 'cur')):       # the two folders decided interleaved bars (the old one ran until this one started)
+            T_ = [t0_]; dl_ = DCL7.DecisionLog(h_, fsync=False, clock=lambda: T_[0])
+            for i in range(6): dl_.append(dict(cycle_id=f'{tag_}{i}', bar=T_[0], t=T_[0])); T_[0] += 300
+        hd_ = 'time,track,side,price,btc,usd\n'
+        W7(old_, 'state/ledger_v7.csv', hd_ + '2026-12-01 00:05:00+00:00,CORE,BUY,60000,0.01,600\n2026-12-03 00:05:00+00:00,CORE,SELL,61000,0.005,305\n')
+        W7(cur_, 'state/ledger_v7.csv', hd_ + '2026-12-09 00:05:00+00:00,CORE,BUY,62000,0.008,496\n')
+        return cur_, old_, hd_
+    cur_, old_, hd_ = two7(); v0_ = (DCL7.verify(cur_)['ok'], DCL7.verify(old_)['ok'])
+    rep_ = LN7.merge_source(cur_, LN7.Source(old_), live_ok=True); v_ = DCL7.verify(cur_)
+    check('S0-25a. after a merge this folder\'s decision record still verifies (6 lines, its own chain); V0.10: interleaved, "the chain was cut"', v0_ == (True, True) and v_['ok'] is True and v_['n'] == 6, (v0_, v_))
+    im_ = _gl7.glob(os.path.join(cur_, 'state', 'decisions', 'imported', '*', '2026-12.jsonl')); e_ = tmp7()
+    if len(im_) == 1: W7(e_, 'state/decisions/2026-12.jsonl', open(im_[0], 'rb').read())
+    check('S0-25b. the other folder\'s record is kept as it is under state/decisions/imported/<folder>/, and verifies on its own', len(im_) == 1 and DCL7.verify(e_)['ok'] is True and DCL7.verify(e_)['n'] == 6, (im_, DCL7.verify(e_)))
+    check('S0-25c. the recomputed paper ledger (ledger_v7.csv) keeps exactly this folder\'s rows (no false "previous decisions changed" at the first bar)',
+          open(os.path.join(cur_, 'state', 'ledger_v7.csv')).read() == hd_ + '2026-12-09 00:05:00+00:00,CORE,BUY,62000,0.008,496\n' and not any('ledger' in k_ for k_ in rep_), rep_)
+    rd_ = DCL7.DecisionLog(cur_, fsync=False).read(100)
+    check('S0-25d. the decision record reads only this folder\'s lines (the imported one stays aside)', len(rd_) == 6 and all(str(x_.get('cycle_id')).startswith('cur') for x_ in rd_), len(rd_))
+    # the liveness of the decision record counts this engine's own lines, not the record the merge imported
+    fut_ = time.time() + 3600; os.utime(im_[0], (fut_, fut_)) if im_ else None; own_ = os.path.getmtime(os.path.join(cur_, 'state', 'decisions', '2026-12.jsonl'))
+    st_on_ = LVN7._stamp(cur_, 'state/decisions'); W7(cur_, 'config.json', json.dumps(dict(continuity=dict(safe_chains=False)))); st_off_ = LVN7._stamp(cur_, 'state/decisions')
+    check('S0-25e. the liveness of the decision record is this engine\'s own file, not the imported one; switch off: V0.10 (sub-folders count)', bool(im_) and st_on_ == own_ and st_off_ == fut_, (st_on_, own_, st_off_))
+    cur2_, old2_, _ = two7(cfg_=dict(continuity=dict(safe_chains=False))); LN7.merge_source(cur2_, LN7.Source(old2_), live_ok=True)
+    check('S0-25f. continuity.safe_chains false: V0.10 (the chains are interleaved and verify fails; the ledger rows are merged)',
+          DCL7.verify(cur2_)['ok'] is False and open(os.path.join(cur2_, 'state', 'ledger_v7.csv')).read().count('\n') == 4, DCL7.verify(cur2_))
+sect('S0-25', s25)
+
+# ---- B7: the switches are in config.example.json, on, explained in _doc_V0.11 and in their sections, and on the safety page (ENGINE_V006)
+cx7_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv7_ = cx7_.get('_doc_V0.11') or {}; cd7_ = cx7_['continuity'].get('_doc') or ''
+check('B7. the new switches: engine_safety.startup_lock (ENGINE_V006); continuity.safe_move, live_strict, safe_chains; all on in config.example.json, explained in _doc_V0.11 and in the continuity section',
+      cx7_['engine_safety'].get('startup_lock') is True and 'startup_lock' in E.ENGINE_V006 and 'engine_safety.startup_lock' in dv7_
+      and all(cx7_['continuity'].get(k_) is True and ('continuity.' + k_) in dv7_ and k_ in cd7_ for k_ in ('safe_move', 'live_strict', 'safe_chains')), [k_ for k_ in ('safe_move', 'live_strict', 'safe_chains') if ('continuity.' + k_) not in dv7_])
+for d_ in T7: shutil.rmtree(d_, ignore_errors=True)
 
 mks_.shutdown(); mks_.server_close()
 for h_ in B1H: shutil.rmtree(h_, ignore_errors=True)

@@ -81,11 +81,13 @@ def published():
     out['rv_q90'] = float(np.quantile(s.values, .9))
     return out
 
-def active_demean(x):
-    """subtract the mean on the active (non-zero) days only, so that the structural zero days stay exactly 0 and the mean is 0"""
-    x = np.asarray(x, float).copy(); a = x != 0
-    if a.any(): x[a] -= x.sum() / a.sum()
-    return x
+def prop_demean(x):
+    """zero-mean version of a difference series that keeps every structural feature: x - mean(x) |x| / mean(|x|). Zero days stay 0,
+    dust-level days stay dust, no day changes sign; up-days and down-days are rescaled by (1 -+ mean/mean|x|) so that the mean is 0.
+    (Run 1 subtracted the mean from the active days only; that moved dust-level and interest-only days by the same constant and made
+    artificial same-sign runs: D-D5-17.)"""
+    x = np.asarray(x, float); m = np.abs(x).mean()
+    return x - x.mean() * np.abs(x) / m if m > 0 else x.copy()
 
 def aa_kappa(aa, draws=200, seed=SEED + 900, q=28):
     """A/A placebo (methodology-H16V, merged in D5.2): V7ns reconstructed as exposure_t x BTC return_t vs V7ns with each exposure change
@@ -142,13 +144,13 @@ def lib_synth_paths(base, n, T, k, rho, mean_block, seeds, snap):
     out[np.abs(out) < snap] = 0.
     return out
 
-def plant(X, mu, p_act):
-    """add a drift whose expected daily value is mu: on every day (p_act None) or, where the world keeps structural zero days, on the
-    active (non-zero) days only, scaled by 1/p_act (deviation D-D5-2: a constant drift on days where family and twin hold identical
-    positions is impossible and makes zero-variance windows)"""
+def plant(X, mu, mabs):
+    """add a drift whose expected daily value is mu: on every day (mabs None: the synthetic worlds, as section 19 writes) or, where the
+    world keeps the structure of a published difference series (zero and dust days), in proportion to each day's magnitude,
+    mu |x| / mean|x| (D-D5-2, D-D5-17: a family can only differ from its twin on days its positions differ, and by as much as they differ)"""
     if mu == 0: return X
-    if p_act is None: return X + mu
-    return X + (mu / p_act) * (X != 0)
+    if mabs is None: return X + mu
+    return X + (mu / mabs) * np.abs(X)
 
 # =====================================================================================================================================
 # 3. vectorized statistics (checked against lib's guarded fixedb_t and newey_west before the run)
@@ -389,17 +391,17 @@ def single_world(spec, P):
     for ch in range(R_RUNS // CHUNK):
         rng = np.random.default_rng(np.random.SeedSequence([SEED, wid, ch]))
         if kind == 'synth':
-            X0 = gen_synth(spec['dist'], CHUNK, T_DAYS, rng); sd = 1.; pact = None
+            X0 = gen_synth(spec['dist'], CHUNK, T_DAYS, rng); sd = 1.; mabs = None
             ridx = sb_idx(CHUNK, T_DAYS, len(P['rv']), P['rv_block'], rng); RV = P['rv'][ridx]
         else:
             src = P['xsrc'][spec['pair']]; idx = sb_idx(CHUNK, T_DAYS, len(src), spec['block'], rng)
-            X0 = src[idx]; RV = P['rv'][idx]; sd = spec['sd']; pact = spec['pact']
+            X0 = src[idx]; RV = P['rv'][idx]; sd = spec['sd']; mabs = spec['mabs']
         volday = first_true(RV > P['rv_q90'], T_DAYS) + 1                           # first day of a top-decile RV day (T+1: none)
         volok = (LOOKS26[None, :] >= volday[:, None])
         part = {}
         for L in spec['levels']:
             mu = L * sd / np.sqrt(365.) if not isinstance(L, str) else float(L[1:]) / 100. / 365.   # 'p-5' = -5 points a year
-            X = plant(X0, mu, pact); tag = f'{L}'
+            X = plant(X0, mu, mabs); tag = f'{L}'
             promo = (not isinstance(L, str)) and L >= 0
             if promo:
                 M26, SE26 = look_stats(X, LOOKS26, ('iid', 'aa', 'weekly') + FFT_KINDS, P['kappa'])
@@ -473,11 +475,13 @@ def joint_world(spec, P):
             Z = lib_synth_paths(P['pairs']['v7z']['x'], CHUNK, T_DAYS, 2, spec['rho'], P['pairs']['v7z']['block'], seeds, P['pairs']['v7z']['snap'])
             X0 = Z[0]; D0 = Z[1] * spec['dscale']
             ridx = sb_idx(CHUNK, T_DAYS, len(P['rv']), P['rv_block'], rng); RV = P['rv'][ridx]
+        mx = spec['mabs_x'] if spec['kind'] == 'pair' else float(np.abs(X0).mean())       # synthetic: the world's mean |x| (2,500 x 730 values)
+        md = spec['mabs_d'] if spec['kind'] == 'pair' else float(np.abs(D0).mean())
         volday = first_true(RV > P['rv_q90'], T_DAYS) + 1
         volok = (LOOKS26[None, :] >= volday[:, None]); lookok = np.arange(26)[None, :] >= FLOOR_LOOK - 1
         part = {}
         for dx in (0., -0.01):
-            X = plant(X0, dx / 365., spec['pact_x'])
+            X = plant(X0, dx / 365., mx)
             Mx, SEx = look_stats(X, LOOKS26, ('fbB1',)); ann = 365 * Mx
             ucb = 365 * (Mx + KV95_B1 * np.where(np.isfinite(SEx['fbB1']), SEx['fbB1'], 0.))
             harm_look = first_true(ucb < -0.01, 26)
@@ -486,7 +490,7 @@ def joint_world(spec, P):
             kill = dict(bet=bet_first(np.ascontiguousarray(Y), np.log(20.), 10, 6., 28, 0.), wr=wr_first(Y))
             n_, m_, v_, _, _ = running(Y); kill['msprt'] = msprt_first(msprt_loge(n_, m_, v_, .1), m_, n_, 20.)
             for IR in (0, 1, 2, 3):
-                D = plant(D0, IR * spec['sd_d'] / np.sqrt(365.), spec['pact_d'])
+                D = plant(D0, IR * spec['sd_d'] / np.sqrt(365.), md)
                 Md, SEd = look_stats(D, LOOKS26, ('fbB1',)); td = tstat(Md, SEd['fbB1'])
                 tag = f'{IR}|{dx}'
                 for (sk, design, cand), bnd in P['bounds'].items():
@@ -512,7 +516,7 @@ def multi_world(spec, P):
     for ch in range(R_RUNS // CHUNK):
         seeds = _seeds(wid, ch, CHUNK)
         Z = lib_synth_paths(pr['x'], CHUNK, T_DAYS, m, rho, pr['block'], seeds, pr['snap'])
-        pact = 1 - pr['zero_share'] ** 2                                # a mixed day is 0 only when both bootstrap draws are 0
+        mabs0 = float(np.abs(Z[0]).mean())                              # the world's mean |x| (2,500 x 730 values)
         Tn = []
         for j in range(m):
             M_, SE_ = look_stats(Z[j], LOOKS26, ('fbB1',)); Tn.append(tstat(M_, SE_['fbB1']))
@@ -520,7 +524,7 @@ def multi_world(spec, P):
             mu = IR * pr['sd'] / np.sqrt(365.)
             if IR == 0: T0 = Tn[0]
             else:
-                M_, SE_ = look_stats(plant(Z[0], mu, pact), LOOKS26, ('fbB1',)); T0 = tstat(M_, SE_['fbB1'])
+                M_, SE_ = look_stats(plant(Z[0], mu, mabs0), LOOKS26, ('fbB1',)); T0 = tstat(M_, SE_['fbB1'])
             TT = [T0] + Tn[1:]
             for cand in ('tLD', 'tLD56', 'zCal'):
                 Btab = P['bounds_multi'][cand]                          # Btab[i] = bounds at alpha / i, i = 1..m
@@ -604,8 +608,13 @@ def main(dev=False):
     window = (str(S_START.date()), str(S_END.date()))
     cfg_common = dict(runs=R_RUNS, days=T_DAYS, seed=SEED, looks=LOOKS26.tolist(), worlds='published v7z/v7q/V7 - V7ns (85 USD, cex0) bootstrap; lib.synthetic rho 0.3/0.6/0.9; iid, t3, GARCH, AR(0.2)')
     keys = {}
+    prior = sorted({r0['key'] for r0 in REG.T.rows() if 'batch D5 (forward-test machinery A)' in r0.get('name', '') and r0.get('status') in ('passed', 'failed')})
     for e, h in ENTRY.items():
-        keys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A)', dict(cfg_common, entry=e), window, code_files)
+        if prior:   # a complete earlier run exists: this one is a bug-fix rerun (2.14), registered as a counted variant (2.9)
+            keys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A)', dict(cfg_common, entry=e), window, code_files,
+                                   kind='variant', note='rerun after the world-construction bug fix D-D5-17 (2.14); run 1 kept in out/D5/run1')
+        else:
+            keys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A)', dict(cfg_common, entry=e), window, code_files)
     K = keys['D5.4']
     log = dict(prereg_sha256=prereg, seqtest_snapshot_sha256=st_hash, seqtest_app_sha256_at_run=st_app_hash, keys=keys, aborted_keys=aborted,
                code_sha256={os.path.basename(p): lib.sha256_file(p) for p in code_files}, t_start=time.strftime('%Y-%m-%d %H:%M:%S'))
@@ -615,10 +624,11 @@ def main(dev=False):
     pub = published()
     pairs = {}
     for nm, pr in pub['pairs'].items():
-        x = active_demean(pr['x']); d = active_demean(pr['d'])
+        x = prop_demean(pr['x']); d = prop_demean(pr['d'])
         bx = max(10., LS.politis_white(pr['x'])); bd = max(10., LS.politis_white(pr['d']))
         pairs[nm] = dict(x=x, d=d, block=bx, block_joint=max(bx, bd), sd=float(np.std(pr['x'])), sd_d=float(np.std(pr['d'])),
                          pact=float((pr['x'] != 0).mean()), pact_d=float((pr['d'] != 0).mean()), snap=1e-12 * float(np.std(pr['x'])),
+                         mabs=float(np.abs(x).mean()), mabs_d=float(np.abs(d).mean()), demean_ratio=float(abs(pr['x'].mean()) / np.abs(pr['x']).mean()),
                          raw_mean_x=float(pr['x'].mean()), raw_mean_d=float(pr['d'].mean()), zero_share=float((pr['x'] == 0).mean()))
     aa = aa_kappa(pub['aa'])
     rv_block = float(min(max(10., LS.politis_white(pub['rv'])), 200.))
@@ -699,7 +709,7 @@ def main(dev=False):
     # ---------------------------------------------------------------- validation before the run (no evaluation world is touched)
     val = {}
     rngv = np.random.default_rng(SEED + 800)
-    Xv = np.vstack([rngv.standard_normal((5, T_DAYS)), plant(pairs['v7z']['x'][sb_idx(5, T_DAYS, len(pairs['v7z']['x']), pairs['v7z']['block'], rngv)], 1e-4, pairs['v7z']['pact'])])
+    Xv = np.vstack([rngv.standard_normal((5, T_DAYS)), plant(pairs['v7z']['x'][sb_idx(5, T_DAYS, len(pairs['v7z']['x']), pairs['v7z']['block'], rngv)], 1e-4, pairs['v7z']['mabs'])])
     dmax = 0.; nskip = 0
     for n in (28, 364, 728):
         m, se = stats_at(Xv, n, FFT_KINDS)
@@ -757,15 +767,14 @@ def main(dev=False):
         wid += 1; tasks.append(('single', dict(id=wid, name=dist, kind='synth', dist=dist, levels=promo + harm), P))
     for nm in ('v7z', 'v7q', 'V7'):
         wid += 1; pr = pairs[nm]
-        tasks.append(('single', dict(id=wid, name=f'bs_{nm}', kind='boot', pair=nm, block=pr['block'], sd=pr['sd'], pact=pr['pact'],
+        tasks.append(('single', dict(id=wid, name=f'bs_{nm}', kind='boot', pair=nm, block=pr['block'], sd=pr['sd'], mabs=pr['mabs'],
                                      levels=promo + harm + ['p-1', 'p-5', 'p-20']), P))
     for nm in ('v7z', 'v7q', 'V7'):
         wid += 1; pr = pairs[nm]
-        tasks.append(('joint', dict(id=wid, name=f'J_{nm}', kind='pair', pair=nm, block=pr['block_joint'], sd_d=pr['sd_d'], pact_d=pr['pact_d'], pact_x=pr['pact']), P))
+        tasks.append(('joint', dict(id=wid, name=f'J_{nm}', kind='pair', pair=nm, block=pr['block_joint'], sd_d=pr['sd_d'], mabs_d=pr['mabs_d'], mabs_x=pr['mabs']), P))
     for rho in (0.3, 0.6, 0.9):
         wid += 1; pr = pairs['v7z']
-        tasks.append(('joint', dict(id=wid, name=f'J_syn_{rho}', kind='syn', rho=rho, dscale=pr['sd_d'] / pr['sd'], sd_d=pr['sd_d'], pact_d=1 - pr['zero_share'] ** 2,
-                                    pact_x=1 - pr['zero_share'] ** 2), P))
+        tasks.append(('joint', dict(id=wid, name=f'J_syn_{rho}', kind='syn', rho=rho, dscale=pr['sd_d'] / pr['sd'], sd_d=pr['sd_d']), P))
     for m in (2, 4):
         for rho in (0.3, 0.6, 0.9):
             wid += 1; tasks.append(('multi', dict(id=wid, name=f'M_{m}_{rho}', m=m, rho=rho), P))

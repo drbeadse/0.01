@@ -41,7 +41,9 @@ def folder(days, start_value, version, live_rows, extra=None, source_only=False)
 
 
 # the current folder: 9.9.24 from 9.12; an older one: 9.9.23 from 7.12 to 9.12 (one overlapping day)
-cur = folder(['2026-12-09', '2026-12-10', '2026-12-11'], 1000., '9.9.24', [('2026-12-10 08:11:38', 'blha1'), ('2026-12-11 03:00:46', 'blha2')])
+# V0.11 (S0-24, continuity.live_strict): the real account's files come only from a folder of the same main account, so this folder holds the
+# same key as the older one (1g-1i check the merge by that key; a folder with no keys takes them only from the folder it continued)
+cur = folder(['2026-12-09', '2026-12-10', '2026-12-11'], 1000., '9.9.24', [('2026-12-10 08:11:38', 'blha1'), ('2026-12-11 03:00:46', 'blha2')], extra={'secrets/cex_keys.json': '{"key":"k"}'})
 old = folder(['2026-12-07', '2026-12-08', '2026-12-09'], 1000., '9.9.23', [('2026-12-08 10:00:00', 'blx9'), ('2026-12-10 08:11:38', 'blha1')], source_only=True)
 v7_before = J(cur, 'state/loop.json')['ledger']['v7']
 run = LN.merge_all(cur, log=lambda *a: None, srcs=[('folder', old)])
@@ -60,15 +62,19 @@ check('1g. the real account\'s journal: the older fill is added once, the fill b
 st = J(cur, 'state/live/state.json')
 check('1h. the fills\' costs (the measured fee reads them): the older live fill joins by cid, without a double', sorted(c['cid'] for c in st['costs']) == ['blha1', 'blha2', 'blx9'] and st['mode'] == 'live')
 check('1i. the exchange\'s order history joins by order id', sorted(J(cur, 'state/live/exchange_history.json')['rows']) == ['blha1', 'blha2', 'blx9'])
-check('1j. append-only records (forecasts, events, the board, decisions) get the older rows, sorted by time',
+import glob as _gl
+_imp = _gl.glob(os.path.join(cur, 'state', 'decisions', 'imported', '*', '2026-12.jsonl'))
+# V0.11 (S0-25, continuity.safe_chains): the decision record is a hash chain, so the older folder's lines are kept as they are beside it
+# (state/decisions/imported/<folder>/), not interleaved into this folder's chain
+check('1j. append-only records (forecasts, events, the board) get the older rows, sorted by time; the decision record keeps its own lines and the older one is imported beside it',
       R(cur, 'state/predictions.csv').count('\n') == 6 and R(cur, 'state/events.csv').splitlines()[0].startswith('2026-12-07') and R(cur, 'state/consensus.jsonl').count('\n') == 5
-      and R(cur, 'state/decisions/2026-12.jsonl').count('\n') == 5)
+      and R(cur, 'state/decisions/2026-12.jsonl').count('\n') == 3 and len(_imp) == 1 and open(_imp[0], encoding='utf-8').read().count('\n') == 3, (R(cur, 'state/decisions/2026-12.jsonl').count('\n'), _imp))
 ls = J(cur, 'state/lessons/lessons.json')['lessons']
 check('1k. lessons join by their key with a new id; one the user promoted in the old folder comes back "ready" (promoting is a click)',
       len(ls) == 2 and any(x.get('key') == 'k-9.9.23' and x['status'] == 'ready' and x['id'] == 'L2' and x.get('imported') for x in ls.values()), ls)
 check('1l. result folders and recent recordings that are not here are copied (a recording older than 14 days is not)', os.path.exists(os.path.join(cur, 'data', 'forward', 'f4.jsonl')) and not os.path.exists(os.path.join(cur, 'data', 'record', '2025-11-01_book10s.csv.gz'))
       and len(os.listdir(os.path.join(cur, 'data', 'record'))) == 1, os.listdir(os.path.join(cur, 'data')))
-check('1m. never read: pickles (also inside folders that are copied: learn/, data/), keys, settings, the page token', not os.path.exists(os.path.join(cur, 'state', 'secret.pkl')) and not os.path.exists(os.path.join(cur, 'learn', 'oos.pkl')) and not os.path.exists(os.path.join(cur, 'data', 'forward', 'model.pkl')) and not os.path.exists(os.path.join(cur, 'secrets')) and not os.path.exists(os.path.join(cur, 'config.json')) and not os.path.exists(os.path.join(cur, 'state', 'token.txt')))
+check('1m. never read: pickles (also inside folders that are copied: learn/, data/), keys, settings, the page token', not os.path.exists(os.path.join(cur, 'state', 'secret.pkl')) and not os.path.exists(os.path.join(cur, 'learn', 'oos.pkl')) and not os.path.exists(os.path.join(cur, 'data', 'forward', 'model.pkl')) and os.listdir(os.path.join(cur, 'secrets')) == ['cex_keys.json'] and R(cur, 'secrets/cex_keys.json') == '{"key":"k"}' and not os.path.exists(os.path.join(cur, 'config.json')) and not os.path.exists(os.path.join(cur, 'state', 'token.txt')))
 src = run['sources'][0]
 check('1n. the run says what each source added, with its version', src['version'] == '9.9.23' and src['total'] > 0 and src['added'].get('state/loop.json') == 5 and not src['added'].get('_errors'), src)      # 2 days x 2 families + 1 decision
 

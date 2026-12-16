@@ -133,19 +133,53 @@ def _eg_ll(x, r, s0):
 
 EG_BOUNDS = [(-5., 5.), (-5., 5.), (-1., 2.), (-1., 1.), (-.999, .999)]
 
+EG_LO = np.array([b[0] for b in EG_BOUNDS]); EG_HI = np.array([b[1] for b in EG_BOUNDS])
+EG_SEED = lib.seed_of(1391)                           # random EGARCH starts (fix round, D-D13-11); separate from the bootstrap stream
+
+def _eg_starts(m, sd, s0, rng, n_rand=120):
+    """starting vectors: a grid of persistence / size / sign with omega set so that the unconditional log variance is the sample's
+    (omega = (1 - b) s0), the four starts of the first run, and n_rand seeded random draws inside the bounds"""
+    S = [(m, (1 - be) * s0, al, ga, be) for al in (.05, .1, .2, .35) for ga in (-.15, -.05, 0., .05, .15) for be in (.6, .85, .95, .99)]
+    S += [(m, .05 * s0, .1, 0., .95), (m, .1 * s0, .2, .05, .9), (m, .02 * s0, .05, -.05, .98), (m, .3 * s0, .15, 0., .7)]
+    for _ in range(n_rand):
+        be = rng.uniform(-.3, .995)
+        S.append((m + rng.normal(0., .2 * sd), (1 - be) * s0 + rng.normal(0., .3), rng.uniform(-.2, 1.2), rng.uniform(-.4, .4), be))
+    return [np.clip(np.array(x, float), EG_LO, EG_HI) for x in S]
+
 def egarch_fit(r):
-    """EGARCH(1,1) with a constant mean, Gaussian QMLE on returns in percent; returns g (asymmetry), its robust SE, z, p (two-sided) and the fit"""
+    """EGARCH(1,1) with a constant mean, Gaussian QMLE on returns in percent; returns g (asymmetry), its robust SE, z, p (two-sided) and the fit.
+    Fix round (D-D13-11): the first run used 4 L-BFGS-B starts and kept the lowest res.fun, and in 3 Bitstamp years that was not the maximum
+    (one 'fit' was an unmoved start). Now: 204 starts (a grid of 80, the 4 earlier ones, 120 seeded random ones), a result equal to its own
+    start is rejected (the optimizer did not move), the 5 best distinct optima are polished by Nelder-Mead and L-BFGS-B again, the best
+    polished one is kept, and the number of starts that reach it (within 0.01 log-likelihood) and the largest absolute score at it are
+    reported."""
     r = np.asarray(r, float) * 100.; r = r[np.isfinite(r)]; n = len(r)
     if n < 100: return dict(ok=False, why='fewer than 100 returns', n=n)
     s0 = math.log(r.var()); m = r.mean(); f = lambda x: -_eg_ll(x, r, s0).sum()
-    starts = [(m, .05 * s0, .1, 0., .95), (m, .1 * s0, .2, .05, .9), (m, .02 * s0, .05, -.05, .98), (m, .3 * s0, .15, 0., .7)]
-    best = None
+    rng = np.random.default_rng(EG_SEED); starts = _eg_starts(m, float(r.std()), s0, rng)
+    found = []; n_unmoved = 0
     for x0 in starts:
-        x0 = np.clip(np.array(x0, float), [b[0] for b in EG_BOUNDS], [b[1] for b in EG_BOUNDS])
-        try: res = sopt.minimize(f, x0, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=2000))
+        try: res = sopt.minimize(f, x0, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=5000))
         except Exception: continue
-        if np.isfinite(res.fun) and (best is None or res.fun < best.fun): best = res
-    if best is None: return dict(ok=False, why='no start converged', n=n)
+        if not np.isfinite(res.fun): continue
+        if np.max(np.abs(res.x - x0)) < 1e-7: n_unmoved += 1; continue          # unmoved: not an optimum, rejected
+        found.append(res)
+    if not found: return dict(ok=False, why='no start moved to an optimum', n=n, n_starts=len(starts), n_unmoved=n_unmoved)
+    found.sort(key=lambda q: q.fun); polished = []
+    for q in found:
+        if len(polished) >= 5: break
+        if any(np.max(np.abs(q.x - p0.x)) < 1e-3 for p0 in polished): continue
+        polished.append(q)
+    best = None
+    for q in polished:
+        try:
+            nm = sopt.minimize(f, q.x, method='Nelder-Mead', bounds=EG_BOUNDS, options=dict(maxiter=40000, maxfev=40000, xatol=1e-9, fatol=1e-11, adaptive=True))
+            lb = sopt.minimize(f, nm.x, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=5000))
+        except Exception: continue
+        cand = lb if (np.isfinite(lb.fun) and lb.fun <= nm.fun) else nm
+        if cand.fun > q.fun: cand = q
+        if best is None or cand.fun < best.fun: best = cand
+    n_reach = int(sum(1 for q in found if q.fun <= best.fun + .01))
     x = best.x.copy(); k = len(x); h = 1e-4 * np.maximum(1., np.abs(x))
     llv = lambda y: _eg_ll(y, r, s0)
     Hm = np.zeros((k, k)); L0 = llv(x).sum()
@@ -162,8 +196,12 @@ def egarch_fit(r):
     except np.linalg.LinAlgError: se = np.nan
     at_bound = [EG_BOUNDS[i] for i in range(k) if abs(x[i] - EG_BOUNDS[i][0]) < 1e-6 or abs(x[i] - EG_BOUNDS[i][1]) < 1e-6]
     zz = x[3] / se if se and np.isfinite(se) and se > 0 else np.nan
-    return dict(ok=bool(np.isfinite(zz)), n=n, mu=x[0], omega=x[1], alpha=x[2], gamma=x[3], beta=x[4], se=se, z=zz,
-                p=float(2 * sst.norm.sf(abs(zz))) if np.isfinite(zz) else np.nan, ll=float(L0), converged=bool(best.success), at_bound=len(at_bound) > 0)
+    is_start = any(np.max(np.abs(x - x0)) < 1e-7 for x0 in starts)
+    free = [i for i in range(k) if not (abs(x[i] - EG_BOUNDS[i][0]) < 1e-6 or abs(x[i] - EG_BOUNDS[i][1]) < 1e-6)]
+    score_max = float(np.max(np.abs(G.sum(0)[free]))) if free else 0.
+    return dict(ok=bool(np.isfinite(zz) and not is_start), n=n, mu=x[0], omega=x[1], alpha=x[2], gamma=x[3], beta=x[4], se=se, z=zz,
+                p=float(2 * sst.norm.sf(abs(zz))) if np.isfinite(zz) else np.nan, ll=float(L0), converged=bool(getattr(best, 'success', False)),
+                at_bound=len(at_bound) > 0, equals_start=bool(is_start), n_starts=len(starts), n_unmoved=n_unmoved, n_reach_best=n_reach, score_max=score_max)
 
 def lrv_mat(Vm, M, kind):
     """long-run covariance of the rows of Vm (T x k, mean zero by construction): Bartlett weights 1 - j/M ('fb', fixed-b M = bT) or
@@ -472,7 +510,9 @@ def cm_avail(cm):
     row's date); otherwise (the February-2021 backfill) the row's date + the 99th percentile of the measured lag of 2021-03-01..2026-05-23"""
     lag = (cm._ct - cm.index.to_series()).dt.total_seconds() / 86400
     near = (cm.index >= T('2021-03-01')) & (cm.index <= T('2026-05-23')) & (lag <= 10)
-    q99 = float(np.nanpercentile(lag[near], 99)); real = lag <= 10
+    # the backfill batch: every row completed before 2021-02-27 00:00 (rows dated up to 2021-02-25, completed together on 2021-02-26);
+    # (first rerun fix, D-D13-9: an earlier "completed within 10 days" test counted the batch's last ten rows as late first publications)
+    q99 = float(np.nanpercentile(lag[near], 99)); real = (lag <= 10) & (cm._ct >= T('2021-02-27'))
     av = pd.Series(np.where(real, cm._ct, cm.index + pd.to_timedelta(q99, unit='D')), index=cm.index)
     av = pd.to_datetime(av, utc=True)
     return av, dict(q99_lag_days=r6(q99), median_lag_days=r6(float(np.nanmedian(lag[near]))), max_lag_days=r6(float(np.nanmax(lag[near]))),
@@ -814,8 +854,11 @@ def run_p9(cm, av, w0, w1):
         j = jc[i]
         while j in avs.index and avs[j] > H[i]: j = j - pd.Timedelta(days=1)
         js.iloc[i] = j
-    oc_str = oc_rows.reindex(pd.DatetimeIndex(js.values)).set_axis(H)
+    oc_str = oc_rows.reindex(pd.DatetimeIndex(js)).set_axis(H)          # (D-D13-9: DatetimeIndex(js.values) dropped the time zone and gave all-NaN rows)
     F0 = pm_features(h); Fc = pm_features_rich(h, oc_cur); Fs = pm_features_rich(h, oc_str)
+    dif = ~np.all((Fc.values == Fs.values) | (np.isnan(Fc.values) & np.isnan(Fs.values)), 1)
+    outside = int((dif & ~np.isin(np.arange(len(H)), late_h)).sum())
+    if outside: raise RuntimeError(f'strict and current on-chain features differ on {outside} hours whose row was published: the strict join is wrong')
     O = h.open.values.astype(float); C = h.close.values.astype(float); y = pm_dir_label(O, C, 4)
     ok = np.all(np.isfinite(F0.values[:, :15]), 1)
     refits = pd.date_range(w0, w1, freq='QS', tz='UTC')
@@ -838,7 +881,8 @@ def run_p9(cm, av, w0, w1):
     res['p9_dir0 (4-hour engine)'] = dict(current=g0, strict=dict(g0, note='identical inputs (no daily input): strict = current'), delta_hit_pts=0., fits=nfit['dir0'])
     gc = call_grade_ge(P['dir0e_cur'][sc], y[sc]); gs = call_grade_ge(P['dir0e_str'][sc], y[sc])
     res['p9_dir0e (4-hour engine, rich model)'] = dict(current=gc, strict=gs, delta_hit_pts=r6((gs['hit'] - gc['hit']) * 100),
-                                                       hours_with_unpublished_row=int(len(late_h)), hours_differing_features=int((~np.all((Xc == Xs) | (np.isnan(Xc) & np.isnan(Xs)), 1)).sum()),
+                                                       hours_with_unpublished_row=int(len(late_h)), hours_differing_features=int(dif.sum()),
+                                                       late_hours_by_month={str(k): int(v) for k, v in pd.Series(H[late_h].strftime('%Y-%m')).value_counts().sort_index().items()},
                                                        fits=nfit, protocol='quarterly expanding refits from 2016-01-01, training rows from 2014-01-01 to 72 hours before the refit')
     return res
 

@@ -89,7 +89,11 @@ check('3h. the paper short keeps running beside the real one, so the two can be 
 # ---------------------------------------------------------------- 4. the earlier versions on a slow computer
 blk = eng.split("old_now=pace_due('old',bar) or 'v5_trips' not in pr")[1].split("tk('V6')")[0]
 check('4. V5 and V6 (copies of each other by the diversity measure) are paced like the control accounts on a slow computer, always run on the first bar of a day (V7 needs their trips), and are marked to the price in between; V7 itself is never paced',
-      'except PaceSkip: V5v=c5+b5_*px' in blk and 'except PaceSkip: V6v=c6+b6_*px' in blk and blk.count('if not old_now: raise PaceSkip()') == 2 and 'PaceSkip' not in eng.split("tk('V6')")[1].split("tk('V7')")[0])
+      # V0.11 (S0-18, engine_safety.pace_skip_pxd): marked to the price only after a run of this process succeeded (as V4), from PXD; off = V0.10's expressions
+      "if not old_now and ('v5' in PXD or not ES('pace_skip_pxd',True)): raise PaceSkip()" in blk and "if not old_now and ('v6' in PXD or not ES('pace_skip_pxd',True)): raise PaceSkip()" in blk
+      and "except PaceSkip: V5v=PXD['v5']['c5']+PXD['v5']['b5']*px if ES('pace_skip_pxd',True) and 'v5' in PXD else c5+b5_*px" in blk
+      and "except PaceSkip: V6v=PXD['v6']['c6']+PXD['v6']['b6']*px if ES('pace_skip_pxd',True) and 'v6' in PXD else c6+b6_*px" in blk
+      and "PXD['v5']=dict(c5=c5,b5=b5_)" in blk and "PXD['v6']=dict(c6=c6,b6=b6_)" in blk and 'PaceSkip' not in eng.split("tk('V6')")[1].split("tk('V7')")[0])
 cx = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8'))
 check('5. the switch is in config.example.json, on, and explained', cx['engine_safety'].get('margin_paper_auto') is True and all(k in cx.get('_doc_9.9.19', {}) for k in ('engine_safety.margin_paper_auto', 'margin_auto_live', 'arena_data', 'arena_compose')))
 print('ALL PASS' if not fails else f'FAILED: {len(fails)}: ' + ' | '.join(fails))

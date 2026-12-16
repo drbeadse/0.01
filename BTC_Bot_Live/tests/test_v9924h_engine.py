@@ -144,6 +144,7 @@ check('5f. the saved views of 9.9.24 are in the snapshot; the ones that need a p
 st0, _ = post('/api/lessons/mode', dict(mode='a'), tok='wrong'); st1, r1 = post('/api/lessons/mode', dict(mode='a')); st2, r2 = post('/api/lessons/mode', dict(mode='b'))
 check('6a. the mode is one POST with the page\'s token: refused without it, accepted with it and NO phrase, a wrong value refused', st0 == 403 and st1 == 200 and r1.get('ok') is True and r1.get('mode') == 'a' and r1.get('applies') and (r2.get('ok') is False) and get('/api/lessons')[1]['mode'] == 'a', (st0, st1, r1, r2))
 LP = E.x28_loop(); now = time.time(); import random; rr = random.Random(1)
+LP.cfg['core_exempt'] = False      # V0.11 (S0-20): 6b-6d put a lesson on the core: lessons.core_exempt off (V0.10); on: tests/test_v011_stage0.py, B6
 a_id = LP.observe('errors', 'errors:late_exit:core', 'size_mult', .5, 'core', 'מנות הליבה מפסידות', samples=[(f'a{i}', now - (60 - i) * 3600., .01 + rr.uniform(-.003, .003)) for i in range(60)])
 t_id = LP.observe('twin', 'twin:target:swing', 'target', 'swing', 'swing', 'יעד נמדד טוב מהקבוע', samples=[(f't{i}', now - (60 - i) * 3600., .008 + rr.uniform(-.002, .002)) for i in range(60)])
 LP.cycle(); e_a = E.x28_extra(force=True); stt = {x['id']: x for x in LP.view()['lessons']}
@@ -153,6 +154,7 @@ st1, r1 = post('/api/lessons/off', dict(id=a_id)); e_b = E.x28_extra()
 check('6c. a lesson is turned off with a click, and the plan part is rebuilt at once (not after the minute of cache)', st1 == 200 and r1.get('ok') and e_b['lessons']['size'] == {} and e_b['lessons']['enforce'] is False, (r1, e_b['lessons']))
 st1, r1 = post('/api/lessons/on', dict(id=a_id)); st2, r2 = post('/api/lessons/mode', dict(mode='c')); e_c = E.x28_extra()
 check('6d. back to mode c: nothing is in force (the real account does what 9.9.23 did)', r1.get('ok') and r2.get('ok') and r2['mode'] == 'c' and e_c['lessons']['enforce'] is False and not e_c['lessons']['size'] and not e_c['lessons']['blocks'], e_c['lessons'])
+LP.cfg['core_exempt'] = True
 st1, r1 = post('/api/lessons/promote', dict(id='nope')); st2, r2 = post('/api/lessons/seen', dict()); st3, r3 = post('/api/hist28/run', dict(job='nope')); st4, _ = post('/api/hist28/run', dict(job='gap28'), tok='x')
 check('6e. promote of an unknown lesson, and an unknown job, are refused with a reason; a job needs the token', r1.get('ok') is False and st3 == 200 and r3.get('ok') is False and st4 == 403 and st2 == 200, (r1, r3, st4))
 st5, r5 = post('/api/hist28/run', dict(job='gap28')); t_w = time.time()

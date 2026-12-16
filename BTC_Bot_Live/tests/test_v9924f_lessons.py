@@ -39,7 +39,9 @@ L2, T2 = loop(); c0 = L2.observe('errors', 'k', 'size_mult', .5, 'core', 'מעט
 check('2c. too few events, or a t under the bar for the number of lessons tried: the lesson stays "proposed"', all(x['status'] == 'proposed' for x in v2['lessons']) and v2['bar'] == LS.t_required(1), [(x['status'], x['evidence']) for x in v2['lessons']])
 
 # ---------------------------------------------------------------- 3. mode a: chosen with a click, no phrase
-L, T = loop(); r_bad = L.set_mode('a', by='engine'); r_x = L.set_mode('b', by='user'); r_ok = L.set_mode('a', by='user')
+# V0.11 (S0-20): sections 3, 4 and 8a put a lesson on the CORE; they run with lessons.core_exempt off (V0.10: a lesson reached the core).
+# With it on (the default) a lesson never touches the core: tests/test_v011_stage0.py, B6.
+L, T = loop(core_exempt=False); r_bad = L.set_mode('a', by='engine'); r_x = L.set_mode('b', by='user'); r_ok = L.set_mode('a', by='user')
 check('3a. the mode is chosen by the user with one call (no phrase); a wrong value or another caller is refused', r_ok == dict(ok=True, mode='a') and not r_bad['ok'] and not r_x['ok'] and 'confirm' not in LS.Loop.set_mode.__code__.co_varnames and L.view()['mode_by'] == 'בחרת')
 a = L.observe('errors', 'errors:x:core', 'size_mult', .5, 'core', 'מנות הליבה מפסידות', samples=good('a', T[0])); b = L.observe('gap', 'gap:rule_a1_core0', 'gate_relax', 'rule_a1_core0', '*', 'כלל A1 עולה כסף', samples=good('b', T[0]))
 k = L.observe('gap', 'gap:block', 'block_entry', None, 'bid', 'חסימת קניית טווח', samples=good('k', T[0])); v = L.cycle(); st = {x['id']: x for x in v['lessons']}; p = L.plan()
@@ -50,7 +52,7 @@ check('3d. back to c: the lessons mode a put in force go back to shadow, and the
 
 # ---------------------------------------------------------------- 4. 1,000 days without a click
 for mode in ('c', 'a'):
-    L, T = loop(mode); ids = []
+    L, T = loop(mode, core_exempt=False); ids = []
     for d in range(1000):
         T[0] += DAY
         ids = [L.observe('gap', 'gap:event_window', 'gate_relax', 'event_window', '*', 'חלון אירוע עולה כסף', samples=[(f'e{d}_{i}', T[0] - i * 600., .01 + .001 * ((d + i) % 5)) for i in range(3)]),
@@ -109,7 +111,7 @@ Lr = LS.Loop(L.home, clock=lambda: T[0]); va, vb = L.view(), Lr.view()
 check('7d. the loop is on disk: a new process sees the same mode, lessons, counters and log', va['mode'] == vb['mode'] and [(y['id'], y['status'], y['repeat'], y['n_samples']) for y in va['lessons']] == [(y['id'], y['status'], y['repeat'], y['n_samples']) for y in vb['lessons']] and len(vb['log']) == len(va['log']))
 
 # ---------------------------------------------------------------- 8. min_edge against the stamp, and the feeds
-L, T = loop('a'); e = L.observe('measure', 'measure:1d:100', 'min_edge', 0., 'core', 'האחוז הנמדד לא מחזיק', samples=good('m', T[0])); L.cycle()
+L, T = loop('a', core_exempt=False); e = L.observe('measure', 'measure:1d:100', 'min_edge', 0., 'core', 'האחוז הנמדד לא מחזיק', samples=good('m', T[0])); L.cycle()
 stp = lambda edge: dict(by_sleeve=dict(core=dict(tf='1d', by_size={'100': dict(edge_net=edge, grade='B')})))
 p_none = L.plan(stamp=stp(None)); p_neg = L.plan(stamp=stp(-.1)); p_pos = L.plan(stamp=stp(.3)); p_no = L.plan()
 check('8a. min_edge: the sleeve is blocked while the stamp has no measured net edge above the minimum, and free when it has one', [bool(x['blocks']) for x in (p_none, p_neg, p_pos, p_no)] == [True, True, False, True] and p_pos['min_edge'] == {'core': 0.} and p_none['blocks'][0]['sleeve'] == 'core')
@@ -192,7 +194,7 @@ def steps(b, n=2):
 def plan(tg, day, **k): return dict(t='x', px=64000., twin=dict(value=106., capital=106., core_target=tg, decision_day=day, bid=dict(state=0)), short=dict(window=False), **k)
 def sent(side=None): return [o for o in list(MK.ST['orders'].values()) if str(o.get('clientOrderId', '')).startswith('blco') and (side is None or str(o.get('side', '')).lower() == side)]
 LSN = lambda **k: dict(dict(mode='a', enforce=True, blocks=[], size={}, relax=[], ids=['L1']), **k)
-reset(); bot, H = live_bot(); steps(bot, 1)
+reset(); bot, H = live_bot(safety=dict(lessons_no_core=False)); steps(bot, 1)      # V0.11 (S0-20): a lesson on the core is V0.10 (live.safety.lessons_no_core off)
 bot.set_plan(plan(.5, 'd1', lessons=LSN(blocks=[dict(id='L1', sleeve='core', why='מנות הליבה מפסידות')]))); steps(bot, 2)
 lines = [json.loads(x) for f in os.listdir(f'{H}/state/live/blocks') for x in open(f'{H}/state/live/blocks/{f}', encoding='utf-8')]; stp_ = [s for s in bot.stops() if s['key'] == 'lessons']
 check('11a. a lesson in force blocks the core buy: no order, the reason names the lesson, the ledger line says lesson_block, and the stops table shows it with a cancel button', not sent() and bot.blocked(entry=True, sleeve='core') and not bot.blocked(entry=True) and not bot.blocked(entry=True, sleeve='bid')
@@ -203,7 +205,7 @@ bot.override('lessons', off=True)
 reset(usd=20., btc=.002); bot, H = live_bot(); steps(bot, 1); bot.st['core']['btc'] = .002
 bot.set_plan(plan(0., 'd2', lessons=LSN(blocks=[dict(id='L1', sleeve='*', why='הכול חסום'), dict(id='L2', sleeve='core', why='גם')], size={'*': 0., 'core': 0.}))); steps(bot, 3)
 check('11c. a lesson never touches a sale: with every entry blocked and every size at zero, the core still sells down to its target', len(sent('sell')) >= 1 and not sent('buy'), (len(sent('sell')), len(sent('buy'))))
-reset(); bot, H = live_bot(); steps(bot, 1); bot.set_plan(plan(.5, 'd1', lessons=LSN(size={'core': .5}))); bot.last_quote = bot.venue.quote()
+reset(); bot, H = live_bot(safety=dict(lessons_no_core=False)); steps(bot, 1); bot.set_plan(plan(.5, 'd1', lessons=LSN(size={'core': .5}))); bot.last_quote = bot.venue.quote()
 u_half, nt = bot._entry_usd('core', 80.); u_bid, _ = bot._entry_usd('bid', 80.); bot.set_plan(plan(.5, 'd1', lessons=LSN(size={'core': 3., '*': 7.}))); u_big, _ = bot._entry_usd('core', 80.)
 bot.set_plan(plan(.5, 'd1', lessons=LSN(size={'*': .25, 'core': .5}))); u_min, _ = bot._entry_usd('core', 80.); bot.set_plan(plan(.5, 'd1')); u_none, _ = bot._entry_usd('core', 80.)
 check('11d. a size factor makes its sleeve\'s new buy smaller (the smaller of the sleeve\'s and the general one); a factor above 1 does nothing: never more than without lessons', u_half == 40. and u_bid == 80. and u_big == 80. and u_min == 20. and u_none == 80. and bot._cut_parts == [] and 'מעגל הטעויות' in nt[0])

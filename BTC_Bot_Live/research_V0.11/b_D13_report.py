@@ -37,9 +37,11 @@ def main():
              f'two-venue alarm days {f(s["at_theta_star"]["two_venue_day_rate"], 2, True)} against a measured joint-jump-day rate of {f(s["at_theta_star"]["joint_jump_day_rate_5m"], 2, True)} (Lee-Mykland with FDR, 5-minute, Bitstamp and Binance within 5 minutes).' if s['theta_star'] is not None else '.'))
     if c:
         faults = [k for k, v in c['verdict'].items() if v['data_fault']]; leaks = [k for k, v in c['verdict'].items() if not v['no_leak']]
-        w(f'- **D13.3 ml_forecasting-H14V: ' + ('no leak in any source that was recomputed' if c['no_leak_all_run'] else f'leak beyond the rule in {leaks}') + '.** '
-          + (f'Data faults (strict alignment worse by the rule): {faults}. ' if faults else '')
-          + f'{len(c["verdict"])} source rows recomputed under current and strict alignment; the other board sources are classified in the inventory (not run, with reasons, or out of scope because they join no daily or on-chain input). '
+        w(f'- **D13.3 ml_forecasting-H14V: ' + ('no leak in any source that was recomputed' if c['no_leak_all_run'] else f'the rule fails for {", ".join(leaks)}') + '.** '
+          + (''.join(f'{k}: hit rate {f(c["sources"][k]["current"]["hit"], 2, True)} under the current join, {f(c["sources"][k]["strict"]["hit"], 2, True)} under the strict one (d {f(c["sources"][k]["delta_hit_pts"], 2)} points); '
+                     for k in leaks))
+          + (f'logged as a data fault and re-graded on the strict record ({", ".join(faults)}). ' if faults else '')
+          + f'{len(c["verdict"])} source rows recomputed under current and strict alignment; every other one is within the tolerance. The other board sources are classified in the inventory (not run, with reasons, or out of scope because they join no daily or on-chain input). '
           'One timing violation was found in code that could not be scored here: the arena reads Coin Metrics rows from 00:00 of the next day, before they are published (see D13.3).')
     if d:
         w(f'- **D13.4 onchain_valuation-H14V: flagged ' + (', '.join(d['flagged']) if d['flagged'] else 'none') + '.** Rule: KS p < 0.01 on 30-day changes (and the 7-day net-flow feature). '
@@ -73,6 +75,10 @@ def main():
         for Y, x in sorted(a['years'].items(), key=lambda t: int(t[0])):
             w(f'| {Y} | {", ".join(x["bitstamp_sig"]) or "-"} | {f(x["bitstamp_shows"])} | {f(x["binance_same_sign"]) if x["binance_same_sign"] is not None else "n/a"} | {f(x["shows"])} | {f(x["binance_shows_alone"]) if x["binance_shows_alone"] is not None else "n/a"} |')
         w('')
+        lev = {v: [r['year'] for r in a['venues'][v] if r['year'] <= 2025 and sum(r['leverage_sig'].values()) >= 2] for v in ('bitstamp', 'binance')}
+        w(f'Observation (descriptive, no rule attached): years in which at least 2 of 3 estimators show the equity-type leverage sign (negative shocks raise volatility) with a two-sided 5% test: '
+          f'Bitstamp {lev["bitstamp"] or "none"}, Binance {lev["binance"] or "none"}; 2026 (S3) shows it in 3 of 3 on Bitstamp. Over 2014-2026 the significant signs in these data point to the leverage effect more often than to the inverted one; '
+          'the significant inverted signs (the SHAR contrast in 2023 on both venues, the correlation in 2017 on Bitstamp and in 2019 on Binance) are isolated single estimators.\n')
         n_sign = {v: sum(1 for r in a['venues'][v] if 2015 <= r['year'] <= 2025 and r['n_inverted_sign'] >= 2) for v in ('bitstamp', 'binance')}
         w(f'Reference (not the rule): years 2015-2025 with at least 2 of 3 point estimates of the inverted sign, regardless of significance: Bitstamp {n_sign["bitstamp"]}, Binance {n_sign["binance"]} (of the years each covers). '
           f'2026 (S3, reported only): Bitstamp {a["s3_2026"]["bitstamp"]["n_inverted_sig"]} significantly inverted estimators, Binance {a["s3_2026"]["binance"]["n_inverted_sig"]}. '
@@ -129,6 +135,13 @@ def main():
             w(f'| {r["theta"]:.2f} | {f(r["single_bitstamp"], 2, True)} | {f(r["single_binance"], 2, True)} | {f(r["single_cex"], 2, True)} | {f(r["two_venue_bitstamp_binance"], 2, True)} | {f(r["two_venue_cex"], 2, True)} |')
         w('')
         w('Consequence (2.12): the threshold is a shadow default for the V0.11 R4 sentinel; the live bot has no such alarm yet, so there is no live value to compare; it changes nothing live without the owner\'s approval and the 24-hour wait.\n')
+        w('**How to read the jump counts.** With the test as fixed (no intraday-periodicity filter, Gaussian local null, BH over millions of returns), detections fall on about 100% of days at 1 minute and about 85-93% at 5 minutes, '
+          'with signs split close to 50/50 and near-zero skew. That is far above Scaillet et al.\'s one jump day a week (Mt. Gox, 2011-2013) and above Saef et al.\'s 66% of days. BH adapts its threshold to the number of rejections '
+          '(here p below about 6e-4, |z| above about 3.4), so heavy-tailed diffusive moves and the intraday volatility pattern are counted as jumps; the counts describe how often the local-Gaussian null fails, not how often '
+          'discrete jumps occur. Consequences: (i) the joint-jump-day rate (85% at 5 minutes) cannot serve as the target for two-venue "real jump" alarms: the best match sits at the floor of the threshold grid (3.0) and is '
+          'reported for reference only; (ii) the operative output for R4 is the single-venue threshold, which does not depend on the jump test; (iii) about a third of CEX.IO\'s 1- and 5-minute detections have no detection '
+          'on Bitstamp within 5 minutes (and likewise on Binance), against about 12-21% for Bitstamp and Binance with each other: venue-specific quote noise of the kind the R4 fault branch is meant to catch. A periodicity-filtered test '
+          '(for example Boudt-Croux-Laurent weights) would be the natural follow-up; it is not run here because it was not pre-registered.\n')
     # ------------------------------------------------------------------ D13.3
     if c:
         w('## D13.3 ml_forecasting-H14V: look-ahead audit of feature alignment\n')
@@ -181,6 +194,10 @@ def main():
         w('')
         w('Levels differ by construction (hash rate, supply and activity grow), so the rule reads only changes. Plain KS assumes independent draws; 30-day changes overlap, '
           'which makes the plain p far too small; the effective-sample p (n/30, n/7) is printed for reference and does not change the rule.\n')
+        neff = [t['name'] for t in d['tests'] if t['kind'] != 'level' and t.get('p_eff_ref') is not None and t['p_eff_ref'] < .01]
+        w(f'**How to read the flags.** The two samples are also two eras, so a KS difference cannot be laid on the backfill alone: supply growth halves at each halving (2020-05, 2024-04), which shifts SplyCur\'s 30-day change '
+          f'whatever the publication status, and hash-rate and activity growth differ between 2018-2021 and 2021-2026. With the effective sample size only {", ".join(neff) if neff else "none"} remain below 0.01. '
+          'The flags trigger the pre-registered consequence (report the 2021-03+ subsample beside the full one), which B8.1 already requires; stage 2 of the hypothesis (refit the core without a flagged column) is not part of this PREREG.\n')
     # ------------------------------------------------------------------ deviations
     w('## Deviations and interpretations (2.14)\n')
     for line in DEVIATIONS: w(f'- {line}')
@@ -226,6 +243,16 @@ DEVIATIONS = [
     '**D-D13-7 D13.4 details.** 30-day changes are log changes (as the core\'s features), both ends in the same sample; the effective-sample KS p and the tail shares are '
     'reference columns from the hypothesis\'s note, not part of the PREREG rule.',
     '**D-D13-8 Download location (as D-L1).** No download was needed for D13 (all inputs on disk).',
+    '**D-D13-9 Second fix and rerun of D13.3.** Reading the first rerun\'s D13.3 output showed two implementation errors against the module\'s own pre-run specification: '
+    '(a) the p9 strict on-chain join built its index with DatetimeIndex(values), which dropped the time zone, so every strict on-chain feature was NaN (all 104,640 hours '
+    'differed, and the "strict" rich model was in fact a model without on-chain inputs; it scored d hit +0.22 points); (b) the publication-time rule counted rows dated '
+    '2021-02-16..2021-02-25, which were completed in the backfill batch of 2021-02-26, as late first publications, whereas the docstring gives backfill rows the imputed '
+    'time (in the first rerun this added 8 v7 decision days, with E0 changed on one day, 2021-02-24, and the confirmed target on none). Both were fixed (the strict join '
+    'now also checks that features differ only on hours whose row was unpublished), verified on synthetic data with a planted late batch, and D13.3 was rerun in full as a '
+    'second counted variant. Results that do not use these lines (magnitude, HAR, gbm28, analog2, crowd, swing) are reproduced exactly; the first rerun\'s D13.3 status line '
+    '(failed, on top_vs_crowd) stays in the register and is superseded by the second; its output is not kept (its numbers that differ are quoted here).',
+    '**D-D13-10 Tolerance rule, not a test.** D13.3\'s rule is a fixed tolerance (|d hit| < 0.5 point), not a significance test. For the crowd sources, about 700 leans of '
+    '7 days (about 100 independent weeks) carry a sampling SE of several points, so a difference of about 1 point is within noise; the rule is applied as written regardless.',
 ]
 
 if __name__ == '__main__':

@@ -240,6 +240,13 @@ MUT = [
     ('guardian.py', "            return self._exec_watch() if self.cfg.get('watch_executor', True) else None      # V0.11 (S0-16)", "            return None", 'test_v011_stage0.py', 'S0-16: השומר לא רואה מבצע תקוע כשהמנוע חי'),
     ('guardian.py', "        if t is None or st0 is None or t < st0: return None", "        if t is None: return None", 'test_v011_stage0.py', 'S0-16: השומר מבטל קניות אחרי כל הפעלה (חותמת מלפני ההפעלה)'),
     ('engine.py', "    elif SIMRT is None and ES('simrt_money_fail',True) and money_trades():", "    elif False:", 'test_v011_stage0.py', 'S0-16: תאום שלא נטען: הנר נחשב כמוחלט בלי תוכנית לכסף האמיתי'),
+    # V0.11 stage 0, B6 (S0-18, S0-19, S0-20, S0-21)
+    ('engine.py', "                if not old_now and ('v5' in PXD or not ES('pace_skip_pxd',True)): raise PaceSkip()", '                if not old_now: raise PaceSkip()', 'test_v011_stage0.py', 'S0-18: V5 שנכשל בנר הראשון של הכנה מפיל בנר הבא את שאר הנר (V6, V7 על נייר, ההיסטוריה והעבודות היומיות)'),
+    ('engine.py', "        if ES('replay_follows_freeze',True) and FRZ('arena'):\n            h_=None", '        if False:\n            h_=None', 'test_v011_stage0.py', 'S0-19: מכונת הזמן מריצה את הזירה המוקפאת כל שעה עד 600 שניות'),
+    ('lessons.py', "(list(NONCORE) if cx else ['core', 'bid', 'swing', 'harvest', 'lab'])", "['core', 'bid', 'swing', 'harvest', 'lab']", 'test_v011_stage0.py', "S0-20: לקח min_edge על '*' בלי יתרון נמדד חוסם את קניות הליבה של V7"),
+    ('livebot.py', "        if sleeve == 'core' and self.safe('lessons_no_core', True): return None", '        if False: return None', 'test_v011_stage0.py', "S0-20: המבצע חוסם את קניית הליבה בגלל חסימת '*' בתוכנית שמורה או ישנה"),
+    ('authority.py', "        xa = bool(self.lim.get('expand_auto')); props = {}", '        xa = True; props = {}', 'test_v002_authority.py', 'S0-21: הסמכות מפעילה לבד את מוח ה-AI על יעד הליבה (עם משפט ההסכמה שהיא מספקת) ומקדמת לקח מרחיב'),
+    ('engine.py', "            elif k_.startswith('authority:'): r_=authority_apply(k_.split(':',1)[1],a_)", '            elif False: pass', 'test_v011_stage0.py', 'S0-21: אישור שלך להצעה של הסמכות לא מופעל כשמגיע זמנו'),
 ]
 
 

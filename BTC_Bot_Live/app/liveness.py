@@ -45,15 +45,26 @@ PARTS = [
 STATE_HE = dict(alive='חי', stale='נעצר', never='לא רץ אף פעם', starting='מתחיל', missing='אין קובץ')
 
 
+def _not_own(home, rel):
+    """V0.11 (S0-25, continuity.safe_chains): sub-folders under rel that hold another folder's records, not this bot's work: the decision
+    records the history merge imported (state/decisions/imported/). Off: none (V0.10)."""
+    if rel != 'state/decisions': return ()
+    for f in ('config.json', 'config.example.json'):
+        try: return ('imported',) if (json.load(open(os.path.join(home, f), encoding='utf-8')).get('continuity') or {}).get('safe_chains', True) is not False else ()
+        except Exception: continue
+    return ('imported',)
+
+
 def _stamp(home, rel):
     """The newest write under rel (a file, or the newest file of a folder, one level of sub-folders). None when there is nothing."""
     p = os.path.join(home, rel)
     try:
         if os.path.isfile(p): return os.path.getmtime(p)
         if os.path.isdir(p):
-            best = None
+            best = None; skip = _not_own(home, rel)
             for root, dirs, files in os.walk(p):
                 if root[len(p):].count(os.sep) > 1: dirs[:] = []
+                if skip and root == p: dirs[:] = [d for d in dirs if d not in skip]
                 for f in files:
                     try: t = os.path.getmtime(os.path.join(root, f))
                     except OSError: continue

@@ -8,3 +8,6 @@ config.json
 runtime/
 backups/
 restore/
+engine.lock
+continue_tx.json
+continue_tx.json.tmp

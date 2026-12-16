@@ -13,13 +13,15 @@ class AIStub:
         s.calls.append((on, confirm, loop_verdict)); s.st['authority'] = dict(on=bool(on)); return dict(ok=True)
 
 
-def world(route_ok=False, t=-2.11):
+def world(route_ok=False, t=-2.11, limits=dict(expand_auto=True)):
+    # V0.11 (S0-21): sections 1-5 are V0.02's authority that raises by itself (expand_auto True = engine_safety.authority_reduce_only off,
+    # V0.10 exactly); section 6 is the default since V0.11 (limits=None: it lowers risk by itself, a raise is a proposal you approve)
     E = Env(usd=56., px=47100.); b = E.bot; E.harvest_on(50.); E.step(3)
     L = LP.Loop(E.home, log=lambda *a: None, notify=lambda t: None, clock=E.clock)
     L.st['verdicts']['hv_shadow'] = dict(verdict='אוסף נתונים', route='harvest', start=dict(t=t, days=364))
     L.route_check = lambda route: dict(ok=route_ok, why=None if route_ok else 't=-0.01 < 2.4')
     ls = LSN.Loop(E.home); msgs = []
-    A = AUT.Authority(L, notify=msgs.append, log=lambda *a: None, clock=E.clock)
+    A = AUT.Authority(L, notify=msgs.append, log=lambda *a: None, clock=E.clock, limits=limits)
     return E, b, L, ls, A, msgs
 
 
@@ -81,6 +83,35 @@ check('4e. only your click lifts the freeze; the ladder back to level 2', r['ok'
 r = A.set(False, lessons=ls, aib=ai)
 check('5a. one click turns all of it off: envelope, ladder, lessons back to c, the AI authority it gave', r['ok'] and not L.st['envelope']['on'] and L.level() == 0 and ls.st['mode'] == 'c' and not ai.st['authority']['on'])
 check('5b. nothing is sold by that: the paused harvest stays paused, its lots keep their sells', b.st['harvest']['mode'] == 'paused')
+
+# ---- 6. V0.11 (S0-21): the default: the authority lowers risk by itself; what raises it is a proposal you approve (through the governance
+# delay in the engine: tests/test_v011_stage0.py, B6). V0.10 turned on the AI brain's authority over the core with the AI's consent phrase it
+# supplied itself, promoted expanding lessons (a rule gate lifted) and raised the ladder to level 2, with no click and no 24 hours.
+E9, b9, L9, ls9, A9, m9 = world(limits=None); r = A9.set(True, equity=56., lessons=ls9)
+check('6a. on: the envelope and the lessons in mode a, but the ladder is NOT raised to level 2 (V0.10: level 2 with the phrase it supplied); the message says raises are proposed to you',
+      r['ok'] and AUT.LIMITS['expand_auto'] is False and A9.lim['expand_auto'] is False and L9.st['envelope']['on'] and L9.level() == 1 and ls9.st['mode'] == 'a' and 'תוצע לך' in m9[-1], (L9.level(), m9[-1:]))
+LT = ls9.st['lessons']; LT['L91'] = dict(L5['Lx'], id='L91', status='ready'); LT['L92'] = dict(L5['Lx'], id='L92', kind='expand', effect='gate_relax', value='event_window', sleeve='*', status='ready')
+ai9 = AIStub(); L9.st['verdicts']['ai'] = dict(verdict='מועמד לקידום'); n9 = len(m9); acts = days(A9, b9, L9, ls9, 1, start=6, aib=ai9)
+check('6b. the AI the loop calls a candidate does NOT get its authority by itself: set_authority is never called; one "ai_proposed" record, one message, on the card (V0.10: on, with the phrase it supplied)',
+      ai9.calls == [] and not ai9.st['authority']['on'] and not A9.A.get('ai_by_authority') and [a['action'] for a in acts].count('ai_proposed') == 1 and 'ai' in A9.A['proposals']
+      and sum('מוח ה-AI' in m for m in m9[n9:]) == 1 and any(p['kind'] == 'ai' for p in A9.view()['proposals']), (ai9.calls, [a['action'] for a in acts], m9[n9:]))
+check('6c. a ready TIGHTENING lesson is still promoted by the authority; a ready EXPANDING one (a rule gate lifted) stays ready and is proposed (V0.10: promoted, the gate lifted in real money)',
+      LT['L91']['status'] == 'promoted' and LT['L92']['status'] == 'ready' and 'lesson:L92' in A9.A['proposals'] and 'event_window' not in ls9.plan()['relax'], (LT['L91']['status'], LT['L92']['status'], list(A9.A['proposals'])))
+acts = days(A9, b9, L9, ls9, 1, start=7, aib=ai9)
+check('6d. the next day the same proposals stand, with no second message (told again after 7 days)', not [a for a in acts if a['action'].endswith('_proposed')] and set(A9.A['proposals']) == {'ai', 'lesson:L92'}, [a['action'] for a in acts])
+r_ = A9.apply('lesson:L92', lessons=ls9)
+check('6e. your approval (apply, once the governance delay has passed) promotes the expanding lesson; the proposal leaves the list', r_['ok'] and LT['L92']['status'] == 'promoted' and 'lesson:L92' not in A9.A['proposals']
+      and 'event_window' in ls9.plan()['relax'], (r_, LT['L92']['status']))
+A9.A['frozen'] = dict(t='x', why='בדיקה'); rf_ = A9.apply('lesson:L91', lessons=ls9); days(A9, b9, L9, ls9, 1, start=8, aib=ai9)
+check('6f. frozen: an approval that comes due is not applied, and the proposals are withdrawn', not rf_['ok'] and not A9.A.get('proposals'), (rf_, A9.A.get('proposals')))
+L9.st['autonomy']['level'] = 0; rr_ = A9.release()
+check('6g. lifting a freeze does not raise the ladder to level 2 (V0.10 did)', rr_['ok'] and L9.level() == 1, L9.level())
+days(A9, b9, L9, ls9, 1, start=9, aib=ai9); A9.set(False, lessons=ls9, aib=ai9)
+check('6h. turned off: its proposals go with it', 'proposals' not in A9.A and not A9.view().get('proposals'))
+E10, b10, L10, ls10, A10, _ = world(); A10.set(True, equity=56., lessons=ls10); ai10 = AIStub(); L10.st['verdicts']['ai'] = dict(verdict='מועמד לקידום'); days(A10, b10, L10, ls10, 1, start=6, aib=ai10)
+check('6i. expand_auto True (engine_safety.authority_reduce_only off): V0.10 exactly: level 2, the AI on with the phrase it supplies, no proposals on the card',
+      L10.level() == 2 and ai10.st['authority']['on'] and ai10.calls and not A10.A.get('proposals') and 'proposals' not in A10.view() and 'reduce_only' not in A10.view())
+
 eng = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'engine.py'), encoding='utf-8').read()
 check('5c. the engine: the route, the daily call before the weekly decision, the lessons flag after a restart, the card on the live and loop pages',
       "self.path.startswith('/api/loop/authority')" in eng and 'authority_daily(day)' in eng and eng.find('authority_daily(day)  ') < eng.find('LOOP.decide(bots=ACCTS,day=day)')

@@ -54,6 +54,16 @@ def _wjson(path, obj, atomic, **kw):
 def _full(): return bool(BACKUP_CFG.get('full', True))
 
 
+def _cont(home, key, default=True):
+    """V0.11: continuity.<key> of that folder (config.json, else config.example.json); a missing key gives the default"""
+    for f in ('config.json', 'config.example.json'):
+        try:
+            v = (json.load(open(os.path.join(home, f), encoding='utf-8')).get('continuity') or {}).get(key, default)
+            return default if v is None else bool(v)
+        except Exception: continue
+    return default
+
+
 def _backup_dirs(home):
     """the folders a backup carries: V0.01's three, or (backup.full) state, learn and every folder under data/ that is not public"""
     if not _full(): return list(BACKUP_DIRS)
@@ -145,6 +155,14 @@ def make_backup(home, version, include_keys=False, conf=None, record_days=None, 
                        left_out=dict(public=pub, older_days={k: dict(v, why=f'ימים ישנים מ-{rd_ if k == "data/record" else sd_} הימים האחרונים: נשארים במחשב, ונשמרים בהעתקת התיקייה כולה') for k, v in left.items()},
                                      program='הקוד, הדפים והבדיקות: באים מקובץ ההתקנה', keys=None if include_keys else 'המפתחות: רק כשמבקשים גיבוי עם מפתחות'))
         else: man.update(full=False)
+        # V0.11 (stage 0, S0-24, continuity.live_strict): the fingerprint of each key file of this folder (12 characters, never a key), so the
+        # history merge brings a backup's real-account files only into a folder of the same main account; off: V0.10 (none)
+        if _cont(home, 'live_strict'):
+            try:
+                import upgrade as UPG_
+                fp_ = UPG_.key_fps(home)
+                if fp_: man['key_fp'] = fp_
+            except Exception: pass
         z.writestr('backup_manifest.json', json.dumps(man, ensure_ascii=False, indent=1))
     return buf.getvalue(), man
 

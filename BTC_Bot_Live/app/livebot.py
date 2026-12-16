@@ -604,6 +604,11 @@ V006_SAFE.update(hv_release_v2=(True, 'קציר שלא יכול לקנות: המ
 V006_SAFE.update(plan_parts_gate=(True, 'חלק של התוכנית שלא נקרא (לקחים, גודל, תקרת המקצה) לא מתיר את הפקודה: הוא חוסם כניסות חדשות במסלולים שאינם הליבה. כבוי = V0.10'),
                  guards_failclosed=(True, 'שגיאה בבדיקות הבטיחות של הצעד משהה פקודות חדשות (יציאות מאולצות ממשיכות) והצעד ממשיך לשמור ולהציג. כבוי = V0.10'),
                  step_fail_alert_n=(3, 'אחרי כמה צעדים כושלים ברצף נשלחת הודעה שנתיב הכסף לא עובד (0 = אף פעם)'))
+# V0.11 (stage 0, batch B6: S0-20 of the audits). Off = V0.10 exactly.
+# S0-20: a '*' lesson matched the core (a min_edge lesson with no measured edge, which is every frame today, kept V7's core buy waiting), and a
+# '*' or 'core' size factor cut it. lessons_no_core: the executor's own guard for cached or older plans (the engine's lessons.core_exempt makes
+# plans with no core lesson): a lesson never blocks or shrinks a core buy. Sales and exits were never touched.
+V006_SAFE.update(lessons_no_core=(True, 'לקח לא חוסם ולא מקטין קנייה של הליבה של V7 (גם חסימה או מכפיל של "*" בתוכנית שמורה או ישנה). כבוי = V0.10'))
 HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait', 'lessons_error')      # V0.11 (S0-05): reasons that pass by themselves (no release); B5: a lessons part that failed is not the harvest's
 
 class LiveBot:
@@ -2111,7 +2116,10 @@ class LiveBot:
         """A lesson in force that blocks new buys of this sleeve: dict(id, why), or None. It never touches a sale or an exit, never stops the
         account, and the user's override 'lessons' lifts it.
         V0.11 (S0-15, safety.plan_parts_gate): a lessons part that cannot be read (an error here), or one the engine marks failed (plan
-        parts.lessons), blocks the new buys of every sleeve but the core (code lessons_error); V0.10 swallowed the error and allowed the buy."""
+        parts.lessons), blocks the new buys of every sleeve but the core (code lessons_error); V0.10 swallowed the error and allowed the buy.
+        V0.11 (S0-20, safety.lessons_no_core): a lesson never blocks the core (V7's own route), also a '*' block or a core block of a cached or
+        older plan (V0.10 matched '*' for the core: a min_edge lesson with no measured edge kept V7's core buy waiting)."""
+        if sleeve == 'core' and self.safe('lessons_no_core', True): return None
         if not self.safe('plan_parts_gate', True):
             try:
                 L = self._lessons()
@@ -2188,7 +2196,8 @@ class LiveBot:
         pg_ = self.safe('plan_parts_gate', True)     # V0.11 (S0-15): a part that cannot be read is no reason for more (fail-closed, never the core)
         try:
             # 9.9.24: a lesson in force makes a new buy of its sleeve smaller (a factor from 0 to 1, so never more)
-            Ls = self._lessons(); sz = (Ls or {}).get('size')
+            # V0.11 (S0-20, safety.lessons_no_core): never the core's (V7's own route; V0.10 applied '*' and 'core' factors to it)
+            Ls = None if sleeve == 'core' and self.safe('lessons_no_core', True) else self._lessons(); sz = (Ls or {}).get('size')
             if isinstance(sz, dict):
                 if pg_ and sleeve != 'core' and any(self._f01(sz.get(k_, 1.)) is None for k_ in (sleeve, '*')): f = 0.     # a factor that is not a number
                 else: f = min(self._num01(sz.get(sleeve, 1.)), self._num01(sz.get('*', 1.)))

@@ -14,6 +14,37 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from types import SimpleNamespace as NS
 HOME=os.environ.setdefault('BOT_HOME',os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+# V0.11 (stage 0, S0-22: engine_safety.startup_lock, default on): one engine per bot folder, taken before anything reads or writes state.
+# Until V0.10 the only guard was one_instance() in __main__, after the restore, the move back, the continue, the migration, the history
+# merge and the executors' saves had run: a second copy of this folder (the autostart next to a double click, while the first copy was
+# too busy to answer its 1.5 s ping) moved the running copy's state aside, or saved an older state.json over its newer order. Now
+# HOME/engine.lock (an OS lock the OS frees when the process ends) is taken here: a second start of this folder exits with 3, and an
+# import of the engine (evaluate.py, a wrapper) takes it too or stops. A lock file that cannot be opened (a read-only folder) is told and
+# the start goes on as V0.10. Off: no lock, one_instance() in __main__ only (V0.10). Stdlib modules only above numpy.
+import instlock as ILK, upgrade as UPG
+STARTLK=dict(on=ILK.on(HOME),lock=None,guard=None)
+if STARTLK['on'] and (__name__=='__main__' or not os.environ.get('BOT_TEST_BASE')):
+    STARTLK['lock']=ILK.acquire(HOME,wait_s=10 if __name__=='__main__' else 0)
+    if STARTLK['lock'] is None:
+        if __name__=='__main__':
+            print('This bot folder already runs (engine.lock is held by another copy of the bot). Close the other window first.',flush=True)
+            ILK.open_page(HOME); sys.exit(3)
+        raise SystemExit('The bot runs in this folder now (engine.lock is held): import the engine from a copy of the folder (evaluate.py, tools).')
+    if STARTLK['lock']==ILK.UNAVAILABLE: print('engine.lock could not be opened in this folder: the start goes on without the folder lock (as V0.10).',flush=True)
+try:      # V0.11 (S0-23, continuity.safe_move): a continue or a move back that a crash or a power cut cut in the middle is undone first
+    _rtx=UPG.recover_tx(HOME,print,min_age_s=0 if STARTLK['lock'] not in (None,ILK.UNAVAILABLE) else 600)
+    if _rtx: print('continue recovery:',json.dumps(_rtx,ensure_ascii=False))
+except Exception as _e: print('continue recovery failed:',type(_e).__name__,_e)
+# the computer-wide guard of one_instance() (another bot on this computer, maybe from an older folder) is taken here too, before anything
+# reads state. Held by another bot: this start ends now, unless it must stop that bot first (a staged continue, or the automatic continue
+# of a folder without state: the V0.03 flow); then only a confirmed stop moves anything (UPG.REQUIRE_STOPPED), and the start goes on only
+# once the guard is free (after the continue below).
+if STARTLK['on'] and __name__=='__main__' and ILK.guard_applies(HOME):
+    STARTLK['guard']=ILK.guard()
+    if STARTLK['guard']=='held' and not UPG.handoff_pending(HOME):
+        print('Another copy of the bot is already running on this computer (maybe from an older folder). Close it first: Task Manager, python.exe. Two copies share one account and one memory.',flush=True)
+        sys.exit(3)
+    UPG.REQUIRE_STOPPED=STARTLK['guard']=='held'
 import numpy as np,pandas as pd,websockets
 from aware import Aware
 from collector import Collector
@@ -68,6 +99,10 @@ try:      # V0.03 (continuity.auto): a new folder continues the previous one by 
     # false, or not on Windows); until V0.09 the bot restarted, said it continues, and nothing moved
     if (UPG.continue_on(HOME) or UPG.continue_staged(HOME)) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)): CONTINUED=UPG.auto_continue(HOME,print)
 except Exception as _e: print('continue failed:',type(_e).__name__,_e); CONTINUED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
+if STARTLK.get('guard')=='held':          # V0.11 (S0-22): the other bot on this computer must have exited before this start goes on
+    if not ILK.guard_wait(60):
+        print('Another copy of the bot is still running on this computer (maybe from an older folder). Close it first: Task Manager, python.exe.',flush=True); sys.exit(3)
+    STARTLK['guard']='ok'
 try:
     if not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)): MIGRATED=UPG.apply_migration(HOME,print)
     UPG.record_install(HOME)
@@ -159,6 +194,13 @@ ENGINE_V006.update(gov_ai_atomic='V0.11: בקשה ממתינה לסמכות של
 ENGINE_V006.update(failclosed_parts='V0.11: חלק בטיחות של התוכנית שנכשל (איכות הנתונים, מצב השוק, רשות הסיכון, הלקחים, המקצה) לא נעלם ממנה: הוא חוסם כניסות חדשות, עם התראה',
                    onchain_hold_failsafe='V0.11: כתיבה של קובץ ההחזקה שנכשלה לא מוותרת על החזקת היעד, וקובץ שלא נקרא לא משחרר את היעד המופחת (הליבה שומרת את היעד שלה)',
                    simrt_money_fail='V0.11: כשהתאום לכסף האמיתי לא נטען, הנר נרשם ככשל של נתיב הכסף עם התראה (לא כנר שהוחלט)')
+# V0.11 (stage 0, batch B6: S0-18, S0-19, S0-21 of the audits), each with its own switch (off = V0.10's behaviour)
+ENGINE_V006.update(pace_skip_pxd='V0.11: V5 ו-V6 על נייר מסומנים למחיר בין ההרצות רק אחרי הרצה שהצליחה (V5 שנכשל לא מפיל את שאר הנר: הוא מנוסה שוב ומדווח)',
+                   replay_follows_freeze='V0.11: מכונת הזמן לא מריצה את הזירה המוקפאת כל שעה, וחלק שהוקפא בכוונה לא מדווח כ"נעצר"',
+                   authority_reduce_only='V0.11: הסמכות פועלת לבד רק כדי להקטין סיכון; מוח AI, הליבה שעוקבת אחרי אלוף, ניסוי ולקח מרחיב הם הצעה שאתה מאשר (24 שעות)')
+# V0.11 (stage 0, batch B7: S0-22 of the audits), with its own switch (off = V0.10's behaviour). Read at the top of this file by instlock.on (config.json,
+# then config.example.json, then this page's override in state/engine_safety_set.json): a change takes effect at the next start.
+ENGINE_V006.update(startup_lock='V0.11: מנוע אחד לכל תיקיית בוט (engine.lock), נלקח לפני שמשהו קורא או כותב מצב; הפעלה שנייה של אותה תיקייה יוצאת מיד, והשומר של המחשב נלקח לפני השחזור, ההמשך, ההעברה והאיחוד (משתנה בהפעלה הבאה)')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
 except Exception: pass
@@ -833,7 +875,12 @@ AISUP.tool_fn=lambda n_,i_: aisuper_tool(n_,i_)      # V0.07: its read-only tool
 if 'rules_l4' not in (RSF('loop') or {}): LOOP.cfg['rules_l4']=str(cfgv('loop','rules','L4')).upper()=='L4'      # V0.06: the loop's rules L4 (anytime-valid, fixed evaluation dates, a ramp)
 LOOP.real_bench='v7' if cfgv('profit','real_earns_interest',False) else ('v7ns' if str(cfgv('profit','bench','v7ns'))=='v7n' and ES('spot_bench_v006') else str(cfgv('profit','bench','v7ns')))      # V0.06: v7n kept V7's short, which a spot account cannot hold      # V0.05: the real account against V7 without the interest it cannot earn
 import authority as AUT
-AUTH=AUT.Authority(LOOP,notify=lambda t: tg(t),log=lambda *a: log(*a))      # V0.02: the authority the user turns on (authority.py)
+AUTH=AUT.Authority(LOOP,notify=lambda t: tg(t),log=lambda *a: log(*a),limits=dict(expand_auto=not ES('authority_reduce_only',True)))      # V0.02: the authority the user turns on (authority.py)
+def auth_sync():
+    """V0.11 (S0-21, engine_safety.authority_reduce_only, default on): the authority acts by itself only to lower risk; what raises it (the AI's
+    authority, the champion the core follows, the experiment, an expanding lesson) is a proposal the user approves through the governance
+    delay. Read at every call, so the safety page's switch applies at once. Off = V0.10 (expand_auto: it raises by itself)."""
+    AUTH.lim['expand_auto']=not bool(ES('authority_reduce_only',True))
 TL.BACKUP_CFG.update({k_:v_ for k_,v_ in (conf.get('backup') or {}).items() if k_ in TL.BACKUP_CFG})      # V0.02: the full backup (config.json "backup")
 REG.SAFE.update({k_:bool(v_) for k_,v_ in RSF('registry').items() if k_ in REG.SAFE})          # 9.9.3 batch C4: recheck and caveats
 for M_,sec_ in ((HNS,'harness'),(FAC,'factory'),(LRN,'learning'),(MS,'missed'),(RGM,'forecasts'),(HZM,'forecasts'),(PLG,'forecasts')): M_.SAFE.update({k_:bool(v_) for k_,v_ in RSF(sec_).items() if k_ in M_.SAFE})
@@ -2355,6 +2402,13 @@ def replay_job():
     RPX['busy']=True
     try:
         h_,ex_,C_,F_,MP_=replay_inputs(); rc_=conf.get('replay') or {}; P_={k_:rc_[k_] for k_ in ('start','vault_days','budget_s') if rc_.get(k_) is not None}
+        # V0.11 (S0-19, engine_safety.replay_follows_freeze): the frozen arena (freeze.arena, the default) is not replayed here either. V0.10 froze
+        # arena_job but this second driver of the same code still stepped a full Arena day by day for budget_s (600 s) every hour, and gate_arena
+        # daily, beside the money path on a 4 GB PC. With no hourly bars Replay.step skips both; with nothing else to do (the coins are frozen
+        # too) the hour is skipped (the replay page keeps its last saved state; a vault opening is still a separate click)
+        if ES('replay_follows_freeze',True) and FRZ('arena'):
+            h_=None
+            if C_ is None: return
         ms_=MTX['m'].st if MTX['m'] is not None else {}
         o_=replay().step(h_,ex_,C_,F_,P_,MP_,live=ms_.get('live'),live_var=ms_.get('live_var')); RPX['t']=time.time(); pr_=o_.get('arena_progress') or {}
         if pr_.get('stepped'): log('replay','arena days',pr_.get('stepped'),'left',pr_.get('left'),'to',pr_.get('last'),pr_.get('secs'),'s','gates failed',o_.get('gates_failed'))
@@ -2865,6 +2919,12 @@ def liveness_off():
     off=[]
     if not cfgv('scen','enabled',True) or not cfgv('scen','paper',True): off.append('scen')
     if not conf.get('lab_on',True): off.append('lab')
+    if ES('replay_follows_freeze',True):
+        # V0.11 (S0-19): a part frozen on purpose (freeze.*) is not "stale": its stamp stops by design. The replay writes state/replay.json from
+        # the arena's hourly save, so with the arena frozen it is written only at the coins' daily gate (or not at all): not watched either
+        if FRZ('arena'): off+=['arena','replay']
+        if FRZ('multi'): off.append('multi')
+        if FRZ('scen_bar') and 'scen' not in off: off.append('scen')
     return off
 PHT={'ph':None,'t':time.time()}
 def auto_backup_job():
@@ -3027,7 +3087,7 @@ def plan_brief(p,mode=None):
                 **({'parts':{k_:v_ for k_,v_ in p['parts'].items() if v_!='ok'}} if isinstance(p.get('parts'),dict) else {}))      # V0.11 (S0-13): the parts not 'ok'
 class PaceSkip(Exception): pass
 PACE={'ema':None,'last':{},'mode':'every bar'}
-PXD={}                     # V0.06: the last daily run of each paper account (D, V3, V4), marked to the price on the bars in between
+PXD={}                     # V0.06: the last daily run of each paper account (D, V3, V4; V0.11: V5 and V6), marked to the price on the bars in between
 PPR={'pr':None,'n':0}      # V0.06: the number of the daily preparation (a new pr object = a new preparation)
 def pace_note(total_s):
     """9.9.17: how long a bar takes on THIS computer (a moving average over about 12 bars), and what follows from it. Nothing about the
@@ -3501,7 +3561,10 @@ def mainloop():
                 # recomputed every 15 minutes or once an hour, and marked to the price in between; on a fast one, every bar. V7 needs V5's
                 # trips of the day, so the first bar of every day always runs them.
                 old_now=pace_due('old',bar) or 'v5_trips' not in pr if pday_ is None else (pace_due('old',bar,day=pday_) or 'v5_trips' not in pr)      # V0.06: once per preparation (paper_daily)
-                if not old_now: raise PaceSkip()
+                # V0.11 (S0-18, engine_safety.pace_skip_pxd): skip only after a run of this process succeeded (as V4); V0.10 skipped on the pace alone,
+                # and the handler read c5/b5_ that exist only after a success, so a V5 that failed on the first bar of a prep raised NameError on the
+                # next bar out of this block (V6, paper V7, CUR, the history and the daily jobs were skipped until the next prep)
+                if not old_now and ('v5' in PXD or not ES('pace_skip_pxd',True)): raise PaceSkip()
                 r5=decide_v5(m,pr,run['v5_start'],I_,Fb); L5=r5['L']; ch5=None
                 if prev5 is not None and len(prev5):
                     n_=L5.iloc[:len(prev5)]; p_=prev5.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
@@ -3512,12 +3575,13 @@ def mainloop():
                     base5={'time':str(m.index[-1]),'price':px,'value':V5v}; wjson(BF5,base5)
                 act5=[{'t':str(x.time)[:16],'track':HE[x.track],'side':HE[x.side],'price':round(x.price,2),'usd':round(x.usd,2)} for x in L5.tail(30).itertuples()][::-1]
                 o5=r5['order']; set_(v5=dict(cash=c5,btc=b5_,actions=act5,target=t3,integrity=ch5,baseline=base5,n=len(L5),order=o5,trips=len(r5['RT'])),choices=r5['choices'][-8:])
-            except PaceSkip: V5v=c5+b5_*px
+                PXD['v5']=dict(c5=c5,b5=b5_)
+            except PaceSkip: V5v=PXD['v5']['c5']+PXD['v5']['b5']*px if ES('pace_skip_pxd',True) and 'v5' in PXD else c5+b5_*px
             except Exception: stage_fail('V5',traceback.format_exc())
             tk('V5')
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
                 # V6: the main account = V5 decisions, interest on idle cash, fees of the exchange set in config.json
-                if not old_now: raise PaceSkip()
+                if not old_now and ('v6' in PXD or not ES('pace_skip_pxd',True)): raise PaceSkip()      # V0.11 (S0-18): as V5
                 r6=decide_v6(m,pr,run['v6_start'],I_,Fb); L6=r6['L']; ch6=None
                 if prev6 is not None and len(prev6):
                     n_=L6.iloc[:len(prev6)]; p_=prev6.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
@@ -3528,11 +3592,12 @@ def mainloop():
                     base6={'time':str(m.index[-1]),'price':px,'value':V6v}; wjson(BF6,base6)
                 act6=[{'t':str(x.time)[:16],'track':HE[x.track],'side':HE[x.side],'price':round(x.price,2),'usd':round(x.usd,2)} for x in L6.tail(30).itertuples()][::-1]
                 o6=r6['order']; set_(v6=dict(cash=c6,btc=b6_,actions=act6,target=t3,integrity=ch6,baseline=base6,n=len(L6),order=o6,trips=len(r6['RT']),interest=r6['interest']),choices=r6['choices'][-8:])
+                PXD['v6']=dict(c6=c6,b6=b6_)
                 if MONTHLY>0:
                     try:
                         rd=decide_v6(m,pr,run['v6_start'],I_,Fb,MONTHLY); vd_=float(rd['eq'].iloc[-1]); end_=pd.Timestamp(bar,unit='s',tz='UTC'); pxs=rd['cash']+(rd['btc']+rd['bid_btc'])*px; set_(v6d=dict(value=pxs,deposited=rd['deposited'],irr=W6.irr(rd['flows'],pxs,end_),monthly=MONTHLY))
                     except Exception: log('deposits',traceback.format_exc()[-300:])
-            except PaceSkip: V6v=c6+b6_*px
+            except PaceSkip: V6v=PXD['v6']['c6']+PXD['v6']['b6']*px if ES('pace_skip_pxd',True) and 'v6' in PXD else c6+b6_*px
             except Exception: stage_fail('V6',traceback.format_exc())
             tk('V6')
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
@@ -4305,6 +4370,7 @@ def gov_tick():
             # V0.11: the AI authority applied and recorded in one step (_gov_ai_apply; engine_safety.gov_ai_atomic, off = V0.10)
             if k_=='ai_authority': r_=_gov_ai_apply(k_,p_) if ES('gov_ai_atomic',True) else AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
             elif k_.startswith('harvest_real:'): r_=_gov_harvest_apply(k_,p_)
+            elif k_.startswith('authority:'): r_=authority_apply(k_.split(':',1)[1],a_)      # V0.11 (S0-21): an approved proposal of the authority
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         r_=r_ or {}; ok_=bool(r_.get('ok')); t_=time.time()
         if ok_ and r_.get('recorded'):          # V0.10: applied and recorded in one step under the account's lock (_gov_harvest_apply)
@@ -4506,6 +4572,8 @@ def startup_audit():
     try: cj=json.load(open(f'{HOME}/state/continued.json',encoding='utf-8'))
     except Exception: pass
     if isinstance(CONTINUED,dict) and CONTINUED.get('ask'): add('warn','הבוט לא המשיך לבד תיקייה קודמת ('+'; '.join(CONTINUED.get('why') or [])+'): בחר בטבלת ההתקנות מאיזו תיקייה להמשיך.')
+    elif isinstance(CONTINUED,dict) and CONTINUED.get('pending') and cfgv('continuity','safe_move',True):      # V0.11 (S0-23): a continue that waits is told
+        add('warn','ההמשך מהתיקייה הקודמת ממתין: '+str(CONTINUED.get('error') or '')[:300])
     elif isinstance(CONTINUED,dict) and CONTINUED.get('ok'):
         fr_=not UPG.known_lineage(CONTINUED.get('version')); idle_=float(CONTINUED.get('idle_days') or 0)
         add('warn' if (fr_ or idle_>UPG.MAX_IDLE_DAYS) else 'ok',f"המצב הגיע מ-{CONTINUED.get('src')} (גרסה {CONTINUED.get('version')}"+(', סדרה אחרת' if fr_ else '')+(f', לא פעלה {idle_:.1f} ימים' if idle_ else '')+').')
@@ -4893,6 +4961,7 @@ def loop_job(pr,r7,px):
 def authority_daily(day):
     """V0.02: once a day, after the loop's verdicts: the authority's freeze check, lowering, released cash, ready lessons and the AI"""
     if not (LOOP.st.get('authority') or {}).get('on'): return []
+    auth_sync()
     b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}
     eq_=b_.equity(q_) if b_ and q_ else None; r_=b_.perf_ratio(eq_) if b_ and eq_ is not None else None
     ls_=x28_loop() if cfgv('lessons','on',True) else None
@@ -5082,7 +5151,9 @@ def influence_view():
     fam_=dict(LP.FAM)
     for f_ in (LOOP.st.get('verdicts') or {}):
         if f_ not in fam_: fam_[f_]=LOOP.meta(f_,dict(label=f_))
-    return dict(ok=True,**UNI.influence(fam_,LOOP.st.get('verdicts'),LOOP.st.get('authority'),[p_[0] for p_ in LIV.PARTS]+['costs','stamp','candlex']))
+    au_=LOOP.st.get('authority')
+    if ES('authority_reduce_only',True): au_=dict(au_ or {},reduce_only=True,ai_on=bool((AIB.st.get('authority') or {}).get('on')))      # V0.11 (S0-21): what waits on your approval
+    return dict(ok=True,**UNI.influence(fam_,LOOP.st.get('verdicts'),au_,[p_[0] for p_ in LIV.PARTS]+['costs','stamp','candlex']))
 def goal_view():
     """V0.02: the rating against the goal, from the facts the bot holds (scorecard.goal_rating); each input on its own, a missing one scores low"""
     x_={}; b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}; vv_=LOOP.st.get('verdicts') or {}
@@ -5125,12 +5196,46 @@ def goal_view():
     put('t_vs_v7_raw',lambda: ((vv_.get('real') or {}).get('vs_bench_v7') or {}).get('t'))           # V0.05: against V7 as it is, shown beside the fair one
     put('profit_bench',lambda: (vv_.get('real') or {}).get('bench_of'))
     return dict(SCX.goal_rating(x_),inputs=x_)
-def authority_set(action):
+def authority_set(action,kind=None,confirm=None):
+    auth_sync()
     b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}; ls_=x28_loop() if cfgv('lessons','on',True) else None
     if action=='on': return AUTH.set(True,equity=b_.equity(q_) if b_ and q_ else None,lessons=ls_,aib=AIB)
-    if action=='off': return AUTH.set(False,lessons=ls_,aib=AIB)
+    if action=='off':
+        for k_ in list((_gov_load().get('pending') or {})):          # V0.11 (S0-21): turning the authority off cancels the approvals it waits on
+            if k_.startswith('authority:'): gov_cancel(k_,'הסמכות כובתה')
+        return AUTH.set(False,lessons=ls_,aib=AIB)
     if action=='release': return AUTH.release()
+    if action=='approve': return authority_approve(str(kind or ''),confirm)
     return dict(ok=False,error='פעולה לא מוכרת')
+def loop_view_auth():
+    """/api/loop: the loop's view; V0.11 (S0-21): its authority card says the authority only lowers risk by itself (engine_safety.authority_reduce_only)"""
+    v_=LOOP.view()
+    if ES('authority_reduce_only',True): v_['authority']=dict(v_.get('authority') or {},reduce_only=True)
+    return v_
+def authority_approve(kind,confirm=None):
+    """V0.11 (S0-21): the user's click on a proposal of the authority (the card on the live, loop and control pages). It raises risk, so it
+    takes effect after the governance delay (24 hours, cancellable on the control page; at once when the delay is off) and the authority
+    checks it again then (AUTH.apply). The AI's authority is the AI page's own request (the same 24 hours and the same check)."""
+    P_=((LOOP.st.get('authority') or {}).get('proposals') or {}).get(kind)
+    if not P_: return dict(ok=False,error='אין הצעה כזו של הסמכות עכשיו (אולי היא כבר לא בתוקף)')
+    if kind=='ai':
+        vd_=((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')
+        if not gov_delay_on(): return AIB.set_authority(True,confirm,vd_)
+        r_=gov_request('ai_authority','מוח AI מקבל סמכות על יעד הליבה',dict(on=True,confirm=confirm),check=lambda: CNSN.ok('ai_authority',confirm),err=consent_err('ai_authority'),pre=lambda: AIB.authority_block(vd_))
+        r_['gov']=gov_of('ai_authority'); return r_
+    if not CNSN.ok('route_accept',confirm): return dict(ok=False,error=consent_err('route_accept'),need_confirm=True)
+    a_=dict(kind=kind,f=P_.get('f'),id=P_.get('id'))
+    if not gov_delay_on(): return authority_apply(kind,a_)
+    he_='הסמכות: '+str(P_.get('he') or kind)+(f" ({P_.get('f')})" if P_.get('f') else (f" ({P_.get('id')})" if P_.get('id') else ''))
+    return gov_request('authority:'+kind,he_,a_,pre=lambda: None if (LOOP.st.get('authority') or {}).get('on') and not (LOOP.st.get('authority') or {}).get('frozen') else 'הסמכות כבויה או קפואה')
+def authority_apply(kind,args):
+    """V0.11 (S0-21): an approved proposal of the authority, applied now (gov_tick when it comes due), checked again by AUTH.apply"""
+    auth_sync(); b_=ACCTS.get('main') or LVB; ls_=x28_loop() if cfgv('lessons','on',True) else None
+    r_=AUTH.apply(kind,args,lessons=ls_,routes=auth_routes(b_) if b_ else {})
+    if r_.get('ok') and str(kind).startswith('lesson:'):
+        try: x28_extra(force=True)
+        except Exception: pass
+    return r_
 def analyst_view():
     """The built-in analysis (no outside service): where the real account's change came from, who would have been better, decision grades."""
     out=dict(ANA.view())
@@ -6530,7 +6635,7 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/multi'): return self.send_(J(multi_view()),jt)
             if self.path.startswith('/api/arena'): return self.send_(J(dict(arena().view(),diversity=diversity_view(),book=arena_book_status())),jt)
             if self.path.startswith('/api/research'): return self.send_(J(dict(research().view(),execlearn=XL.load(HOME),one=one_paper().view())),jt)
-            if self.path.startswith('/api/loop'): return self.send_(J(dict(LOOP.view(),brain=BRN.view(),research=research_verdicts())),jt)
+            if self.path.startswith('/api/loop'): return self.send_(J(dict(loop_view_auth(),brain=BRN.view(),research=research_verdicts())),jt)
             if self.path.startswith('/api/plan'):
                 try: return self.send_(J(plan_view()),jt)
                 except Exception as e_: log('plan view',traceback.format_exc()[-400:]); return self.send_(J({'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
@@ -6694,9 +6799,13 @@ class H(BaseHTTPRequestHandler):
                 except Exception: return self.send_(J({'ok':False,'error':'לא נמצאה תיקייה קודמת להמשיך ממנה'}),jt)
                 if UPG.staged_on(HOME) and not UPG.staged_continue_allowed(): return self.send_(J({'ok':False,'error':'ההמשכיות כבויה בהפעלה הזו (BOT_NO_CONTINUE=1), ולכן ההמשך לא היה מתבצע אחרי ההפעלה מחדש'}),jt)
                 if not consent_ok('continue',b): return self.send_(J({'ok':False,'error':consent_err('continue')}),jt)
-                if UPG.stop_running(src_['folder'],log,60) is False: return self.send_(J({'ok':False,'error':'הבוט בתיקייה ההיא עדיין רץ. סגור את החלון שלו ונסה שוב.'}),jt)
+                r_s=UPG.stop_running(src_['folder'],log,60)
+                if r_s is False: return self.send_(J({'ok':False,'error':'הבוט בתיקייה ההיא עדיין רץ. סגור את החלון שלו ונסה שוב.'}),jt)
+                # V0.11 (S0-23, continuity.safe_move): whether that bot is stopped for sure goes with the staged continue, so the restart moves its
+                # parts at once (a bot that did not answer and may still run is not moved: the restart waits for it)
+                st_=UPG.stop_confirmed(src_['folder'],r_s) if cfgv('continuity','safe_move',True) else None
                 # V0.08: a folder that already continued another one gives that one its state back first (back_first)
-                r_=UPG.stage_continue(HOME,src_['folder'],back_first=os.path.exists(f'{HOME}/state/continued.json')); log('continue staged from',src_['folder']); threading.Timer(2.,lambda: orderly_exit(5,'המשך מתיקייה קודמת')).start()
+                r_=UPG.stage_continue(HOME,src_['folder'],back_first=os.path.exists(f'{HOME}/state/continued.json'),stopped=st_); log('continue staged from',src_['folder']); threading.Timer(2.,lambda: orderly_exit(5,'המשך מתיקייה קודמת')).start()
                 return self.send_(J(dict(r_,restart=True)),jt)
             if self.path.startswith('/api/tools/move_back'):         # V0.03: undo the continue (the state goes back to the folder it came from)
                 if not consent_ok('move_back',b): return self.send_(J({'ok':False,'error':consent_err('move_back')}),jt)
@@ -6780,7 +6889,7 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/one'):                       # 9.9.16: the user manages the one decision's real route
                 r=one_paper().set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts')); log('one route set',b.get('mode'),b.get('max_stake'),b.get('cap_pts'),r.get('ok')); return self.send_(J(r),jt)
             if self.path.startswith('/api/loop/authority'):           # V0.02: the authority, on / off / release a freeze (one click; the page asks once)
-                r=authority_set(str(b.get('action') or '')); log('authority',b.get('action'),'ok' if r.get('ok') else r.get('error')); return self.send_(J(r),jt)
+                r=authority_set(str(b.get('action') or ''),b.get('kind'),b.get('confirm')); log('authority',b.get('action'),b.get('kind') or '','ok' if r.get('ok') else r.get('error')); return self.send_(J(r),jt)
             if self.path.startswith('/api/loop/autonomy'):            # 9.9.13: the highest rung of the autonomy ladder (2 = raises by itself, with its phrase)
                 r=LOOP.set_autonomy(b.get('level'),b.get('confirm')); log('autonomy',b.get('level'),'ok' if r.get('ok') else r.get('error')); return self.send_(J(r),jt)
             if self.path.startswith('/api/loop/accept'):              # 9.9.3 (K3): a pending promotion, accepted with the phrase typed again
@@ -7028,7 +7137,9 @@ def one_instance():
     """9.9.10: one bot per computer, whatever folder it runs from. A second copy (an old folder still running, the autostart next to a
     manual start) doubled the memory on a 4 GB PC and traded the same account; when the first copy was too busy to answer on its port, the
     second took the next port and ran beside it. The guard is a local socket the first copy holds for its whole life. Off:
-    engine_safety.one_instance false. Not used under the tests' mock servers."""
+    engine_safety.one_instance false. Not used under the tests' mock servers. V0.11 (S0-22, engine_safety.startup_lock): taken at the
+    start of the file already (instlock.guard), before anything read state; this keeps that socket."""
+    if ILK.GUARD[0] is not None: GUARD[0]=ILK.GUARD[0]; return True
     if not ES('one_instance') or os.environ.get('BOT_TEST_BASE') or os.environ.get('BOT_MULTI')=='1': return True
     import socket
     try:

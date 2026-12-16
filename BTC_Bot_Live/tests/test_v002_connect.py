@@ -12,12 +12,14 @@ T = [1_850_000_000.]
 def clock(): return T[0]
 
 
-def world(cands=('brain',), t=(2.8,), expo=(80.,)):
+def world(cands=('brain',), t=(2.8,), expo=(80.,), limits=dict(expand_auto=True)):
+    # V0.11 (S0-21): sections 1-2 are V0.02's authority that raises by itself (expand_auto True = engine_safety.authority_reduce_only off,
+    # V0.10 exactly); section 5 is the default since V0.11 (limits=None)
     h = tempfile.mkdtemp(prefix='t002c_'); os.makedirs(f'{h}/state', exist_ok=True)
     L = LP.Loop(h, log=lambda *a: None, notify=lambda t_: None, clock=clock)
     for f, tt, ex in zip(cands, t, expo):
         L.st['verdicts'][f] = dict(verdict='מועמד לקידום', vs_bench=dict(t=tt)); L.st['ledger'][f] = [['2026-12-10', 1000., ex], ['2026-12-11', 1010., ex]]
-    A = AUT.Authority(L, notify=lambda t_: None, log=lambda *a: None, clock=clock); A.A.update(on=True); L.st['envelope'] = dict(on=True, per_family_usd=56., total_usd=56.)
+    A = AUT.Authority(L, notify=lambda t_: None, log=lambda *a: None, clock=clock, limits=limits); A.A.update(on=True); L.st['envelope'] = dict(on=True, per_family_usd=56., total_usd=56.)
     return L, A
 
 
@@ -93,4 +95,33 @@ check('4f. the engine: /api/influence and /api/goal, the champion in the core ta
       and 'ch_=AUTH.champion_target(tg_,loop_exposure)' in eng and 'harvest=auth_harvest(x28_harvest(harvest_inputs(pr)))' in eng and 'routes=auth_routes(b_)' in eng)
 pages = {f: open(os.path.join(here, '..', 'app', f), encoding='utf-8').read() for f in ('unified.html', 'scorecard.html', 'ready.html')}
 check('4g. the pages: the map on the unified page, the rating on the scorecard and ready pages', "fetch('/api/influence'" in pages['unified.html'] and all("fetch('/api/goal'" in pages[f] for f in ('scorecard.html', 'ready.html')))
+
+# ---- 5. V0.11 (S0-21): the default: the champion the core follows and the factory's experiment are proposals you approve (through the
+# governance delay in the engine: tests/test_v011_stage0.py, B6); V8's conservative core, a harvest variant's gate and the allocator's and the
+# market state's enforcement stay automatic (they lower risk or only shrink and block entries)
+calls5 = []; gates5 = []
+routes5 = dict(core_mode=lambda m: calls5.append(('core', m)) or dict(ok=True), experiment=lambda i, b: calls5.append(('exp', i, b)) or dict(ok=True), gates=lambda on: gates5.append(on) or dict(ok=True))
+L7, A7 = world(('brain', 'v7v', 'fx_I57de6286', 'hv_h_dir4', 'alloc'), (2.8, 2.6, 2.7, 2.8, 2.5), (80., 40., 40., 40., 40.), limits=None); run(A7, L7, '2026-12-01', routes5)
+check('5a. the loop\'s champion is a proposal, not a champion: no core target from it (V0.10: the core followed it at once)',
+      A7.A.get('champion') is None and A7.champion_target(.5, lambda f: .8, now=T[0]) is None and (A7.A.get('proposals') or {}).get('follow', {}).get('f') == 'brain', (A7.A.get('champion'), A7.A.get('proposals')))
+check('5b. the factory idea\'s experiment is a proposal: none started', not [c for c in calls5 if c[0] == 'exp'] and (A7.A['proposals'].get('experiment') or {}).get('f') == 'fx_I57de6286', calls5)
+check('5c. what lowers risk is still automatic: V8\'s conservative core, the harvest variant\'s AND gate, the allocator\'s and the market state\'s enforcement',
+      ('core', 'conservative') in calls5 and A7.A.get('hv_variant') == 'hv_h_dir4' and gates5 == [True] and A7.A.get('gates'), (calls5, gates5, A7.A.get('hv_variant')))
+r7 = A7.apply('follow', dict(f='brain'), day='2026-12-02'); c7 = A7.champion_target(.5, lambda f: .8, now=T[0])
+check('5d. your approval (apply, once the delay has passed): the champion, approved, and the core moves 25% of the way, at most 25% a day (as V0.10)',
+      r7['ok'] and A7.A['champion']['approved'] is True and abs(c7['target'] - .575) < 1e-9 and 'follow' not in A7.A['proposals'], (r7, c7))
+r8 = A7.apply('experiment', dict(f='fx_I57de6286'), routes=routes5)
+check('5e. ...and the experiment, a quarter of the envelope (14$)', r8['ok'] and ('exp', 'I57de6286', 14.) in calls5 and A7.A['experiment']['f'] == 'fx_I57de6286', (r8, calls5))
+L7.st['verdicts']['brain']['verdict'] = 'אוסף נתונים'; r9 = A7.apply('follow', dict(f='brain'))
+check('5f. an approval of a family that is no longer a candidate when it comes due is refused', not r9['ok'], r9)
+L8, A8 = world(limits=None); A8.A['champion'] = dict(f='brain', t=2.8, step=1, since='2026-11-01', off=0); run(A8, L8, '2026-12-01'); c8 = A8.champion_target(.5, lambda f: .8, now=T[0])
+check('5g. a champion of V0.10 (no approval) is kept with its target (no jump back to V7), but does not step up without your approval; its next steps are proposed',
+      A8.A['champion']['step'] == 1 and c8 is not None and (A8.A.get('proposals') or {}).get('follow', {}).get('f') == 'brain', (A8.A['champion'], c8, A8.A.get('proposals')))
+A8.apply('follow', dict(f='brain')); run(A8, L8, '2026-12-02')
+check('5h. approved: its steps go on, a week apart', A8.A['champion']['step'] == 2 and A8.A['champion']['approved'] is True, A8.A['champion'])
+cnd5 = {'brain': dict(verdict='מועמד לקידום', vs_bench=dict(t=2.8))}
+b5 = next(r for r in UNI.influence(LP.FAM, cnd5, dict(on=True, reduce_only=True), part_keys)['rows'] if r['key'] == 'brain')
+b6 = next(r for r in UNI.influence(LP.FAM, cnd5, dict(on=True, reduce_only=True, champion=dict(f='brain', approved=True)), part_keys)['rows'] if r['key'] == 'brain')
+check('5i. the influence map (engine_safety.authority_reduce_only on): a candidate moves no money until you approve it, and says so; once approved it does (3d is the switch off: V0.10)',
+      not b5['moves_money_now'] and 'האישור שלך' in (b5['needs'] or '') and b6['moves_money_now'] and b6['needs'] is None, (b5, b6))
 print(f'FAILED {len(fails)}: {fails}' if fails else 'FAILED: 0'); sys.exit(1 if fails else 0)

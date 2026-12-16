@@ -362,12 +362,18 @@ def influence(fam, verdicts=None, authority=None, part_keys=None):
                  'להיות מועמד בלולאה' + ('' if on else ' + סמכות פעילה') + (' (הסמכות קפואה)' if fr else ''))
         elif f == 'hv_shadow': need = None if cand else 'להיות מועמד בלולאה (מבחן R3 מחזיק היום ו-t מול V7)'
         else: need = None
+        # V0.11 (S0-21, the engine passes reduce_only under engine_safety.authority_reduce_only): the authority no longer raises by itself. The
+        # champion the core follows, a factory idea's experiment and the AI's authority move money only once you approved them (24 hours)
+        if A.get('reduce_only') and need is None and cand and on and not fr and (ch == 'follow' or f.startswith('fx_') or f == 'ai'):
+            C = A.get('champion') or {}; X = A.get('experiment') or {}
+            given = (C.get('f') == f) if ch == 'follow' else ((X.get('f') == f) if f.startswith('fx_') else bool(A.get('ai_on')))
+            if not given: need = 'האישור שלך בכרטיס הסמכות (נכנס לתוקף 24 שעות אחרי האישור)'
         t = None
         for kk in ('vs_bench', 'interim', 'start'):
             x = v.get(kk)
             if isinstance(x, dict) and x.get('t') is not None: t = x['t']; break
         rows.append(dict(kind='family', key=f, label=m.get('label', f), channel=ch, channel_he=CHANNEL_HE[ch], how=how, verdict=v.get('verdict'), t=t, needs=need,
-                         moves_money_now=bool(cand and on and not fr and ch in ('follow', 'route'))))
+                         moves_money_now=bool(cand and on and not fr and ch in ('follow', 'route') and need is None)))
     by = {}
     for r in rows: by[r['channel']] = by.get(r['channel'], 0) + 1
     unmapped = [r['key'] for r in rows if r['how'] == 'לא ממופה']
