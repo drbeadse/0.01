@@ -765,11 +765,15 @@ def main(dev=False):
             results[name] = out; timing[name] = dt
             print(f'  done {name} {dt:.0f}s', flush=True)
     log['timing_s'] = timing
-    return dict(log=log, results=results, P=P, keys=keys, REG=REG, pairs=pairs, aa=aa, rs=rs, t_start=t_start)
+    return dict(log=log, results=results, P=P, keys=keys, REG=REG, pairs=pairs, aa=aa, rs=rs, t_start=t_start, pub_index=pub['index'])
 
 if __name__ == '__main__':
     import b_D5_report
     if len(sys.argv) > 1 and sys.argv[1] == 'dev':
         raise SystemExit('development runs use b_D5_dev.py (temp register, synthetic worlds only)')
     out = main()
+    import pickle
+    raw = os.path.join(lib.SCRATCH, 'd5_raw.pkl')                     # scratch copy so that a reporting error never forces a rerun
+    pickle.dump({k: v for k, v in out.items() if k != 'REG'}, open(raw, 'wb'), protocol=5)
     b_D5_report.report(out)
+    os.remove(raw)

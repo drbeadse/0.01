@@ -245,7 +245,7 @@ def coincident(ta, tb, tol=5):
 def jump_summary(t_min, r, days_obs):
     """per-year table of detected jumps: t_min = end-minute stamps of the jump returns, r = the returns, days_obs = Series of observed days per year"""
     out = {}
-    d = pd.DataFrame(dict(t=t_min, r=r)); d['day'] = d.t // 1440; d['year'] = pd.to_datetime(d.day * 86400, unit='s', utc=True).year
+    d = pd.DataFrame(dict(t=t_min, r=r)); d['day'] = d.t // 1440; d['year'] = pd.to_datetime(d.day * 86400, unit='s', utc=True).dt.year
     for yr, nd in days_obs.items():
         x = d[d.year == yr]; a = np.abs(x.r.values); neg = x.r.values < 0
         out[int(yr)] = dict(days=int(nd), jump_days=int(x.day.nunique()), share_days=r6(x.day.nunique() / nd if nd else np.nan), jumps=int(len(x)),
@@ -785,17 +785,21 @@ def run_D133(key, key_har):
     out['sources'].update(run_crowd(w0, w1, close, vol_pct))
     # ---------- swing
     out['sources'].update(run_swing(I, Ec, w0, w1))
-    # rule
+    out['verdict'] = d133_verdict(out['sources'])
+    out['no_leak_all_run'] = all(v['no_leak'] for v in out['verdict'].values())
+    return out
+
+def d133_verdict(sources):
+    """the rule of D13.3: |d hit rate| < 0.5 point and |d QLIKE| < 1% = no leak; a drop under strict alignment (hit lower by 0.5 point or
+    more, QLIKE higher by 1% or more) is a data fault (the current join used information too early) and the source is re-graded"""
     verdict = {}
-    for s, x in out['sources'].items():
+    for s, x in sources.items():
         dh = x.get('delta_hit_pts'); dq = x.get('delta_qlike_pct')
         leak = (dh is not None and abs(dh) >= .5) or (dq is not None and abs(dq) >= 1.)
-        drop = (dh is not None and dh <= -.5) or (dq is not None and dq >= 1.)                 # strict worse: the current join used information too early
+        drop = (dh is not None and dh <= -.5) or (dq is not None and dq >= 1.)
         verdict[s] = dict(abs_delta_hit_pts=r6(abs(dh)) if dh is not None else None, abs_delta_qlike_pct=r6(abs(dq)) if dq is not None else None,
                           no_leak=not leak, data_fault=bool(drop))
-    out['verdict'] = verdict
-    out['no_leak_all_run'] = all(v['no_leak'] for v in verdict.values())
-    return out
+    return verdict
 
 def run_p9(cm, av, w0, w1):
     m = lib.minutes(T('2014-01-01'), w1 + pd.Timedelta(days=2)); h = pm_hourly(m[['open', 'high', 'low', 'close', 'volume']])
@@ -849,7 +853,7 @@ def run_g28(w0, w1):
     Xs = Xc.copy(); pub = fd.index + pd.Timedelta(hours=16, minutes=1); dec = d.index + pd.Timedelta(days=1)
     used = pd.Series(fd.reindex(d.index.normalize(), method='ffill').shift(1).values, index=d.index)
     src_day = pd.Series(pd.Series(fd.index, index=fd.index).reindex(d.index.normalize(), method='ffill').shift(1).values, index=d.index)
-    late = (pd.to_datetime(src_day) + pd.Timedelta(hours=16, minutes=1) > dec) & src_day.notna()
+    late = (pd.to_datetime(src_day, utc=True) + pd.Timedelta(hours=16, minutes=1) > pd.Series(dec, index=d.index)) & src_day.notna()
     res = {}
     for kind in ('gbm28', 'analog2'):
         R, cols = g28_walk(Xc, y, kind, w1)
@@ -926,14 +930,26 @@ def register_all():
         a, b = WINDOWS[e]; keys[e] = R.register('deterministic', NAMES[e], CONFIG[e], (str(a.date()), str(b.date())), code_files())
     return R, keys
 
-def main():
+def main(only=None, rerun_note=None):
+    """only=None: the registered run of all four entries. only=[...]: a counted rerun of those entries after a bug fix (2.14, 2.9): each is
+    registered again (kind variant, with the note) and its result replaces the crashed one in out/D13/D13.json; the other entries stay."""
     t0 = time.time(); lib.check_prereg(); lib.check_snapshot()
     os.makedirs(OUTD, exist_ok=True); os.makedirs(TMP, exist_ok=True)
-    R, keys = register_all()
-    R.vault_open(BATCH)                                              # D13.1 reports 2026 (S3) and D13.4 reads Coin Metrics rows of S3
-    res = dict(batch=BATCH, prereg_sha256=lib.check_prereg(), keys=keys, started=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), entries={}, errors={})
-    for e, fn in (('D13.4', lambda: run_D134(keys['D13.4'])), ('D13.1', lambda: run_D131(keys['D13.1'])), ('D13.2', lambda: run_D132(keys['D13.2'])),
-                  ('D13.3', lambda: run_D133(keys['D13.3'], keys['D13.3']))):
+    if only is None:
+        R, keys = register_all()
+        R.vault_open(BATCH)                                          # D13.1 reports 2026 (S3) and D13.4 reads Coin Metrics rows of S3
+        res = dict(batch=BATCH, prereg_sha256=lib.check_prereg(), keys=keys, started=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), entries={}, errors={})
+    else:
+        res = json.load(open(os.path.join(OUTD, 'D13.json'))); R = lib.register(); keys = dict(res['keys'])
+        for e in only:
+            a, b = WINDOWS[e]; keys[e] = R.register('deterministic', NAMES[e], CONFIG[e], (str(a.date()), str(b.date())), code_files(), kind='variant', note=rerun_note)
+            res.setdefault('reruns', []).append(dict(entry=e, key=keys[e], first_key=res['keys'][e], note=rerun_note, crash=(res['errors'].pop(e, '') or '')[-600:],
+                                                    t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())))
+        res['keys'] = keys
+    plan = (('D13.4', lambda: run_D134(keys['D13.4'])), ('D13.1', lambda: run_D131(keys['D13.1'])), ('D13.2', lambda: run_D132(keys['D13.2'])),
+            ('D13.3', lambda: run_D133(keys['D13.3'], keys['D13.3'])))
+    for e, fn in plan:
+        if only is not None and e not in only: continue
         t1 = time.time()
         try:
             res['entries'][e] = fn(); res['entries'][e]['secs'] = round(time.time() - t1, 1); R.update(keys[e], 'ran', note='D13 run')
@@ -942,16 +958,19 @@ def main():
         print(e, 'done', round(time.time() - t1, 1), 's', flush=True)
     st = {}
     x = res['entries'].get('D13.1')
-    if x: st['D13.1'] = 'passed' if x['rationale'] == 'present' else 'failed'
+    if x and (only is None or 'D13.1' in only) and 'D13.1' not in res['errors']: st['D13.1'] = 'passed' if x['rationale'] == 'present' else 'failed'
     x = res['entries'].get('D13.3')
-    if x: st['D13.3'] = 'passed' if x['no_leak_all_run'] else 'failed'
+    if x and (only is None or 'D13.3' in only) and 'D13.3' not in res['errors']: st['D13.3'] = 'passed' if x['no_leak_all_run'] else 'failed'
     for e, s in st.items(): R.update(keys[e], s, note={'D13.1': 'passed = inverted asymmetry shown in some year 2015-2025; failed = rationale absent',
                                                     'D13.3': 'passed = no leak in every source run; failed = a leak in at least one'}[e])
-    res['final_status'] = st; res['secs'] = round(time.time() - t0, 1)
+    res.setdefault('final_status', {}).update(st); res['secs' if only is None else f'secs_rerun_{len(res.get("reruns", []))}'] = round(time.time() - t0, 1)
     json.dump(res, open(os.path.join(OUTD, 'D13.json'), 'w'), indent=1, default=str)
     shutil.rmtree(TMP, ignore_errors=True)
     print('D13 finished', res['secs'], 's; errors:', list(res['errors']), flush=True)
     return res
 
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) > 2 and sys.argv[1] == 'rerun':
+        main(only=[a for a in sys.argv[2:] if a.startswith('D13.')], rerun_note=os.environ.get('D13_RERUN_NOTE', 'rerun after a bug fix (2.14)'))
+    else:
+        main()

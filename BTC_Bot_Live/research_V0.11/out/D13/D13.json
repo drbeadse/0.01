@@ -1,0 +1,1813 @@
+{
+ "batch": "D13",
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+ "keys": {
+  "D13.1": "60d4445a7ee7c134455dbd8feb6e6f7f67b60eebaca9211c375387ec9bd1703b",
+  "D13.2": "f5feb869141b97822044401cecfd753e72eafab15582a9178d2ee04de588b47e",
+  "D13.3": "3b58892baf154bf07ed3db4ddd38666c87e2e9a4cbafce014025dd51ca1ece59",
+  "D13.4": "fad21623092fb9d7a49f85bcf6e4f4a85e06d7ddd469e4babd8e75eb0d63e2a0"
+ },
+ "started": "2026-12-16 18:11:44",
+ "entries": {
+  "D13.4": {
+   "samples": {
+    "backfilled": {
+     "rows": 1127,
+     "first": "2018-01-01",
+     "last": "2021-01-31"
+    },
+    "first": {
+     "rows": 1910,
+     "first": "2021-03-01",
+     "last": "2026-05-23"
+    }
+   },
+   "completion": {
+    "backfilled_completion_months": [
+     "2021-02"
+    ],
+    "first_lag_days_max": 5.932986,
+    "first_lag_days_median": 1.17169
+   },
+   "tests": [
+    {
+     "name": "CapMVRVCur",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.279236,
+     "p": 3.558965315268721e-49,
+     "p_eff_ref": 2.2254336491437056e-49,
+     "share_beyond_1_99_ref": 0.018325,
+     "median_backfilled": 1.561847,
+     "median_first": 1.841094
+    },
+    {
+     "name": "CapMVRVCur",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.137738,
+     "p": 6.328337614737608e-12,
+     "p_eff_ref": 0.7250230440525963,
+     "share_beyond_1_99_ref": 0.0,
+     "median_backfilled": 0.014566,
+     "median_first": -0.013458
+    },
+    {
+     "name": "AdrActCnt",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.226684,
+     "p": 2.0435268593285084e-32,
+     "p_eff_ref": 1.6910947132963855e-32,
+     "share_beyond_1_99_ref": 0.009424,
+     "median_backfilled": 740918.0,
+     "median_first": 844899.5
+    },
+    {
+     "name": "AdrActCnt",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.074685,
+     "p": 0.0008223377308044001,
+     "p_eff_ref": 0.9983654309608949,
+     "share_beyond_1_99_ref": 0.004787,
+     "median_backfilled": 0.005162,
+     "median_first": -0.004949
+    },
+    {
+     "name": "HashRate",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.89591,
+     "p": 0.0,
+     "p_eff_ref": 0.0,
+     "share_beyond_1_99_ref": 0.902618,
+     "median_backfilled": 66020895.935346,
+     "median_first": 436868920.709677
+    },
+    {
+     "name": "HashRate",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.105021,
+     "p": 4.1228598503714455e-07,
+     "p_eff_ref": 0.9386150760204033,
+     "share_beyond_1_99_ref": 0.019149,
+     "median_backfilled": 0.063245,
+     "median_first": 0.035927
+    },
+    {
+     "name": "TxTfrCnt",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.509871,
+     "p": 1.4049278687071067e-168,
+     "p_eff_ref": 1.8883595334851761e-171,
+     "share_beyond_1_99_ref": 0.220942,
+     "median_backfilled": 681037.0,
+     "median_first": 863507.0
+    },
+    {
+     "name": "TxTfrCnt",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.038075,
+     "p": 0.25929459198760685,
+     "p_eff_ref": 0.9999999999982688,
+     "share_beyond_1_99_ref": 0.031915,
+     "median_backfilled": 0.014368,
+     "median_first": 0.007343
+    },
+    {
+     "name": "FlowInExNtv",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.206789,
+     "p": 5.1641152672913434e-27,
+     "p_eff_ref": 4.559114334664415e-27,
+     "share_beyond_1_99_ref": 0.036649,
+     "median_backfilled": 31946.367528,
+     "median_first": 26270.899012
+    },
+    {
+     "name": "FlowInExNtv",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.028923,
+     "p": 0.5949060910679039,
+     "p_eff_ref": 1.0,
+     "share_beyond_1_99_ref": 0.027128,
+     "median_backfilled": 0.010286,
+     "median_first": -0.007693
+    },
+    {
+     "name": "FlowOutExNtv",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.177584,
+     "p": 5.2696098485423377e-20,
+     "p_eff_ref": 4.9672992078330983e-20,
+     "share_beyond_1_99_ref": 0.033508,
+     "median_backfilled": 31473.083316,
+     "median_first": 26249.792544
+    },
+    {
+     "name": "FlowOutExNtv",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.025165,
+     "p": 0.7600331395776431,
+     "p_eff_ref": 1.0,
+     "share_beyond_1_99_ref": 0.025532,
+     "median_backfilled": 0.032678,
+     "median_first": 0.007578
+    },
+    {
+     "name": "SplyCur",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 1.0,
+     "p": 0.0,
+     "p_eff_ref": 0.0,
+     "share_beyond_1_99_ref": 1.0,
+     "median_backfilled": 17824867.323315,
+     "median_first": 19511383.658673
+    },
+    {
+     "name": "SplyCur",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.843579,
+     "p": 0.0,
+     "p_eff_ref": 6.452745604215964e-19,
+     "share_beyond_1_99_ref": 0.446277,
+     "median_backfilled": 0.003112,
+     "median_first": 0.001392
+    },
+    {
+     "name": "ex_flow (7-day net flow / supply)",
+     "kind": "feature7",
+     "n_backfilled": 1121,
+     "n_first": 1904,
+     "ks": 0.172056,
+     "p": 1.0192630765073005e-18,
+     "p_eff_ref": 0.004387645017307986,
+     "share_beyond_1_99_ref": 0.026786,
+     "median_backfilled": 0.000219,
+     "median_first": -6.6e-05
+    }
+   ],
+   "flagged": [
+    "CapMVRVCur",
+    "AdrActCnt",
+    "HashRate",
+    "SplyCur",
+    "ex_flow (7-day net flow / supply)"
+   ],
+   "rule": "a column with KS p < 0.01 on its 30-day changes (or the 7-day net-flow feature) is flagged; B8.1 and any V7ns ex_flow analysis report the 2021-03+ subsample beside the full one",
+   "secs": 0.2
+  },
+  "D13.1": {
+   "venues": {
+    "bitstamp": [
+     {
+      "year": 2014,
+      "start": "2014-01-01",
+      "end": "2014-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.191307,
+       "omega": 0.005901,
+       "alpha": 0.033637,
+       "gamma": -0.048433,
+       "beta": 0.997691,
+       "se": 0.09106,
+       "z": -0.531878,
+       "p": 0.59481,
+       "ll": -996.864576,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        8.506386,
+        -1.115347,
+        1.688936,
+        0.268014,
+        0.156851
+       ],
+       "est": -2.804283,
+       "se_fb": 0.729398,
+       "t_fb": -3.844652,
+       "se_nw": 0.979393,
+       "t_nw": -2.863288,
+       "cv_fb": 2.260568,
+       "p_nw": 0.004193
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.164545,
+       "lo": -0.303114,
+       "hi": 0.006736,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2015,
+      "start": "2015-01-01",
+      "end": "2015-12-31",
+      "n_days": 362,
+      "egarch": {
+       "ok": true,
+       "n": 361,
+       "mu": 0.064883,
+       "omega": 0.263016,
+       "alpha": 0.2,
+       "gamma": 0.05,
+       "beta": 0.9,
+       "se": 0.072277,
+       "z": 0.69178,
+       "p": 0.489075,
+       "ll": -932.804791,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 360,
+       "beta": [
+        9.132201,
+        0.602653,
+        0.394718,
+        -0.031169,
+        0.158648
+       ],
+       "est": 0.207936,
+       "se_fb": 1.102548,
+       "t_fb": 0.188596,
+       "se_nw": 1.090665,
+       "t_nw": 0.190651,
+       "cv_fb": 2.260568,
+       "p_nw": 0.848799
+      },
+      "corr": {
+       "n": 359,
+       "est": 0.098199,
+       "lo": -0.016105,
+       "hi": 0.245097,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2016,
+      "start": "2016-01-01",
+      "end": "2016-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.318972,
+       "omega": 0.222705,
+       "alpha": 0.434435,
+       "gamma": 0.022553,
+       "beta": 0.908102,
+       "se": 0.093454,
+       "z": 0.241325,
+       "p": 0.809303,
+       "ll": -806.652855,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.065678,
+        1.172337,
+        -0.17894,
+        0.136287,
+        0.203571
+       ],
+       "est": 1.351278,
+       "se_fb": 1.048337,
+       "t_fb": 1.288973,
+       "se_nw": 1.083922,
+       "t_nw": 1.246655,
+       "cv_fb": 2.260568,
+       "p_nw": 0.212524
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.090327,
+       "lo": -0.018555,
+       "hi": 0.211498,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2017,
+      "start": "2017-01-01",
+      "end": "2017-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.750862,
+       "omega": 0.238486,
+       "alpha": 0.356791,
+       "gamma": -0.021983,
+       "beta": 0.929657,
+       "se": 0.054154,
+       "z": -0.405924,
+       "p": 0.684798,
+       "ll": -1066.950109,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        11.524969,
+        0.795528,
+        -0.064198,
+        0.054098,
+        0.344778
+       ],
+       "est": 0.859726,
+       "se_fb": 0.716521,
+       "t_fb": 1.199861,
+       "se_nw": 0.697661,
+       "t_nw": 1.232297,
+       "cv_fb": 2.260568,
+       "p_nw": 0.217838
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.122437,
+       "lo": 0.023006,
+       "hi": 0.212435,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2018,
+      "start": "2018-01-01",
+      "end": "2018-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.415271,
+       "omega": 0.115172,
+       "alpha": 0.089932,
+       "gamma": -0.089771,
+       "beta": 0.961392,
+       "se": 0.041816,
+       "z": -2.146817,
+       "p": 0.031808,
+       "ll": -1032.71055,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.832262,
+        -0.312464,
+        1.613094,
+        0.0924,
+        0.174821
+       ],
+       "est": -1.925557,
+       "se_fb": 0.7335,
+       "t_fb": -2.625164,
+       "se_nw": 0.763549,
+       "t_nw": -2.52185,
+       "cv_fb": 2.260568,
+       "p_nw": 0.011674
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.047111,
+       "lo": -0.133707,
+       "hi": 0.03799,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2019,
+      "start": "2019-01-01",
+      "end": "2019-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.089536,
+       "omega": 0.770368,
+       "alpha": 0.323654,
+       "gamma": -0.000572,
+       "beta": 0.709494,
+       "se": 0.094072,
+       "z": -0.006083,
+       "p": 0.995147,
+       "ll": -975.275174,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        4.786414,
+        0.407671,
+        0.060586,
+        0.407197,
+        0.046637
+       ],
+       "est": 0.347085,
+       "se_fb": 0.436427,
+       "t_fb": 0.795287,
+       "se_nw": 0.428838,
+       "t_nw": 0.809361,
+       "cv_fb": 2.260568,
+       "p_nw": 0.418308
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.061039,
+       "lo": -0.031037,
+       "hi": 0.146988,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2020,
+      "start": "2020-01-01",
+      "end": "2020-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.409063,
+       "omega": 0.189829,
+       "alpha": 0.082053,
+       "gamma": -0.181781,
+       "beta": 0.933107,
+       "se": 0.123388,
+       "z": -1.473246,
+       "p": 0.140685,
+       "ll": -1010.550774,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.257219,
+        -2.549511,
+        3.561494,
+        0.091782,
+        0.124928
+       ],
+       "est": -6.111005,
+       "se_fb": 1.543222,
+       "t_fb": -3.9599,
+       "se_nw": 1.620185,
+       "t_nw": -3.771794,
+       "cv_fb": 2.260568,
+       "p_nw": 0.000162
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.043366,
+       "lo": -0.090201,
+       "hi": 0.239428,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2021,
+      "start": "2021-01-01",
+      "end": "2021-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.101525,
+       "omega": 0.088482,
+       "alpha": 0.065874,
+       "gamma": -0.045477,
+       "beta": 0.969388,
+       "se": 0.028398,
+       "z": -1.601412,
+       "p": 0.109286,
+       "ll": -1039.058906,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        9.30951,
+        0.436958,
+        -0.040297,
+        0.435187,
+        -0.003024
+       ],
+       "est": 0.477255,
+       "se_fb": 0.292915,
+       "t_fb": 1.629327,
+       "se_nw": 0.376971,
+       "t_nw": 1.266027,
+       "cv_fb": 2.260568,
+       "p_nw": 0.205503
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.027265,
+       "lo": -0.070767,
+       "hi": 0.116009,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2022,
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.284644,
+       "omega": 0.967211,
+       "alpha": 0.415297,
+       "gamma": -0.285495,
+       "beta": 0.597447,
+       "se": 0.102921,
+       "z": -2.773926,
+       "p": 0.005538,
+       "ll": -937.984469,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.53713,
+        -0.063224,
+        1.377175,
+        0.080771,
+        -0.024858
+       ],
+       "est": -1.440399,
+       "se_fb": 0.557502,
+       "t_fb": -2.583664,
+       "se_nw": 0.514986,
+       "t_nw": -2.796965,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005159
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.01931,
+       "lo": -0.112162,
+       "hi": 0.083476,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2023,
+      "start": "2023-01-01",
+      "end": "2023-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.141535,
+       "omega": 1.403787,
+       "alpha": 0.412889,
+       "gamma": 0.196944,
+       "beta": 0.134373,
+       "se": 0.109766,
+       "z": 1.794219,
+       "p": 0.072778,
+       "ll": -805.584264,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.904514,
+        0.809757,
+        -0.185436,
+        0.188546,
+        0.116201
+       ],
+       "est": 0.995193,
+       "se_fb": 0.377796,
+       "t_fb": 2.634206,
+       "se_nw": 0.359884,
+       "t_nw": 2.76532,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005687
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.040862,
+       "lo": -0.037558,
+       "hi": 0.118896,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2024,
+      "start": "2024-01-01",
+      "end": "2024-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.220621,
+       "omega": 0.264909,
+       "alpha": 0.182542,
+       "gamma": -0.019339,
+       "beta": 0.872796,
+       "se": 0.052616,
+       "z": -0.367553,
+       "p": 0.713207,
+       "ll": -887.17673,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        3.695643,
+        -0.078765,
+        0.621512,
+        0.12657,
+        0.122373
+       ],
+       "est": -0.700277,
+       "se_fb": 0.627175,
+       "t_fb": -1.116558,
+       "se_nw": 0.60366,
+       "t_nw": -1.160052,
+       "cv_fb": 2.260568,
+       "p_nw": 0.246028
+      },
+      "corr": {
+       "n": 365,
+       "est": -0.019191,
+       "lo": -0.118143,
+       "hi": 0.072253,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2025,
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.030537,
+       "omega": 0.124785,
+       "alpha": 0.187448,
+       "gamma": -0.072456,
+       "beta": 0.923247,
+       "se": 0.050669,
+       "z": -1.429969,
+       "p": 0.152726,
+       "ll": -790.037137,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.754245,
+        -0.194235,
+        0.624987,
+        0.453919,
+        0.011726
+       ],
+       "est": -0.819221,
+       "se_fb": 0.759541,
+       "t_fb": -1.078574,
+       "se_nw": 0.746926,
+       "t_nw": -1.09679,
+       "cv_fb": 2.260568,
+       "p_nw": 0.272733
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.072276,
+       "lo": -0.182729,
+       "hi": 0.040332,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2026,
+      "start": "2026-01-01",
+      "end": "2026-12-08",
+      "n_days": 342,
+      "egarch": {
+       "ok": true,
+       "n": 342,
+       "mu": -0.142857,
+       "omega": 0.898559,
+       "alpha": 0.413771,
+       "gamma": -0.223599,
+       "beta": 0.485564,
+       "se": 0.094403,
+       "z": -2.368565,
+       "p": 0.017857,
+       "ll": -771.095166,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 341,
+       "beta": [
+        0.847639,
+        0.000966,
+        1.553015,
+        -0.226011,
+        0.386526
+       ],
+       "est": -1.552048,
+       "se_fb": 0.243996,
+       "t_fb": -6.360952,
+       "se_nw": 0.360911,
+       "t_nw": -4.300369,
+       "cv_fb": 2.260568,
+       "p_nw": 1.7e-05
+      },
+      "corr": {
+       "n": 341,
+       "est": -0.073425,
+       "lo": -0.144644,
+       "hi": -0.00401,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": true
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     }
+    ],
+    "binance": [
+     {
+      "year": 2017,
+      "start": "2017-08-18",
+      "end": "2017-12-31",
+      "n_days": 136,
+      "egarch": {
+       "ok": true,
+       "n": 135,
+       "mu": 1.088934,
+       "omega": 1.002307,
+       "alpha": 0.349099,
+       "gamma": -0.119504,
+       "beta": 0.717724,
+       "se": 0.119995,
+       "z": -0.995914,
+       "p": 0.319292,
+       "ll": -422.192582,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 114,
+       "beta": [
+        21.069237,
+        -0.442597,
+        1.070599,
+        0.035268,
+        0.393413
+       ],
+       "est": -1.513196,
+       "se_fb": 1.061155,
+       "t_fb": -1.42599,
+       "se_nw": 1.060782,
+       "t_nw": -1.426491,
+       "cv_fb": 2.260568,
+       "p_nw": 0.153727
+      },
+      "corr": {
+       "n": 134,
+       "est": 0.036501,
+       "lo": -0.128113,
+       "hi": 0.173718,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2018,
+      "start": "2018-01-01",
+      "end": "2018-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.427848,
+       "omega": 0.082677,
+       "alpha": 0.075349,
+       "gamma": -0.082314,
+       "beta": 0.971975,
+       "se": 0.037699,
+       "z": -2.183444,
+       "p": 0.029003,
+       "ll": -1028.673799,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        2.679561,
+        -0.082672,
+        1.108427,
+        0.045757,
+        0.308514
+       ],
+       "est": -1.191099,
+       "se_fb": 0.300085,
+       "t_fb": -3.969205,
+       "se_nw": 0.42563,
+       "t_nw": -2.798439,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005135
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.024456,
+       "lo": -0.103835,
+       "hi": 0.055855,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2019,
+      "start": "2019-01-01",
+      "end": "2019-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.145132,
+       "omega": 0.783948,
+       "alpha": 0.342482,
+       "gamma": -0.01631,
+       "beta": 0.698243,
+       "se": 0.095326,
+       "z": -0.171093,
+       "p": 0.864151,
+       "ll": -964.666599,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.466993,
+        0.805454,
+        0.086173,
+        0.219718,
+        0.08269
+       ],
+       "est": 0.719281,
+       "se_fb": 0.322475,
+       "t_fb": 2.230504,
+       "se_nw": 0.324315,
+       "t_nw": 2.217844,
+       "cv_fb": 2.260568,
+       "p_nw": 0.026566
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.08964,
+       "lo": 0.000726,
+       "hi": 0.167939,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2020,
+      "start": "2020-01-01",
+      "end": "2020-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.396589,
+       "omega": 0.198793,
+       "alpha": 0.081762,
+       "gamma": -0.191275,
+       "beta": 0.929963,
+       "se": 0.126427,
+       "z": -1.512927,
+       "p": 0.130298,
+       "ll": -1009.834714,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.054013,
+        -1.984548,
+        3.298341,
+        0.063127,
+        0.060663
+       ],
+       "est": -5.282889,
+       "se_fb": 0.691819,
+       "t_fb": -7.636232,
+       "se_nw": 0.731183,
+       "t_nw": -7.225123,
+       "cv_fb": 2.260568,
+       "p_nw": 0.0
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.046432,
+       "lo": -0.083346,
+       "hi": 0.24364,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2021,
+      "start": "2021-01-01",
+      "end": "2021-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.115291,
+       "omega": 0.087007,
+       "alpha": 0.063162,
+       "gamma": -0.045331,
+       "beta": 0.969771,
+       "se": 0.02813,
+       "z": -1.611492,
+       "p": 0.107072,
+       "ll": -1038.277649,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        10.975711,
+        0.238896,
+        -0.010815,
+        0.453039,
+        0.002505
+       ],
+       "est": 0.249711,
+       "se_fb": 0.249328,
+       "t_fb": 1.001534,
+       "se_nw": 0.363437,
+       "t_nw": 0.687082,
+       "cv_fb": 2.260568,
+       "p_nw": 0.492031
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.035957,
+       "lo": -0.065966,
+       "hi": 0.125474,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2022,
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.283135,
+       "omega": 0.965756,
+       "alpha": 0.417358,
+       "gamma": -0.284568,
+       "beta": 0.597077,
+       "se": 0.104527,
+       "z": -2.722436,
+       "p": 0.00648,
+       "ll": -936.867436,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.800228,
+        0.047237,
+        1.2293,
+        0.08126,
+        -0.032698
+       ],
+       "est": -1.182062,
+       "se_fb": 0.61517,
+       "t_fb": -1.921523,
+       "se_nw": 0.546944,
+       "t_nw": -2.161212,
+       "cv_fb": 2.260568,
+       "p_nw": 0.030679
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.018274,
+       "lo": -0.11423,
+       "hi": 0.087171,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2023,
+      "start": "2023-01-01",
+      "end": "2023-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.138805,
+       "omega": 1.432103,
+       "alpha": 0.416323,
+       "gamma": 0.199064,
+       "beta": 0.115398,
+       "se": 0.10968,
+       "z": 1.81495,
+       "p": 0.069532,
+       "ll": -805.013709,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.221603,
+        0.758268,
+        -0.093579,
+        0.091829,
+        -0.02664
+       ],
+       "est": 0.851847,
+       "se_fb": 0.290291,
+       "t_fb": 2.934464,
+       "se_nw": 0.288716,
+       "t_nw": 2.950465,
+       "cv_fb": 2.260568,
+       "p_nw": 0.003173
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.053514,
+       "lo": -0.03321,
+       "hi": 0.132633,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2024,
+      "start": "2024-01-01",
+      "end": "2024-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.226342,
+       "omega": 0.264842,
+       "alpha": 0.183531,
+       "gamma": -0.020776,
+       "beta": 0.871968,
+       "se": 0.052922,
+       "z": -0.392583,
+       "p": 0.694628,
+       "ll": -884.38003,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        4.100886,
+        0.043757,
+        0.442433,
+        0.125784,
+        0.110273
+       ],
+       "est": -0.398677,
+       "se_fb": 0.730507,
+       "t_fb": -0.545754,
+       "se_nw": 0.682826,
+       "t_nw": -0.583863,
+       "cv_fb": 2.260568,
+       "p_nw": 0.559312
+      },
+      "corr": {
+       "n": 365,
+       "est": -0.017998,
+       "lo": -0.118918,
+       "hi": 0.084748,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2025,
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.031478,
+       "omega": 0.132883,
+       "alpha": 0.192077,
+       "gamma": -0.072625,
+       "beta": 0.917674,
+       "se": 0.051639,
+       "z": -1.406412,
+       "p": 0.159602,
+       "ll": -788.138487,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        2.617493,
+        0.339736,
+        -0.018902,
+        0.381482,
+        0.003185
+       ],
+       "est": 0.358638,
+       "se_fb": 0.435221,
+       "t_fb": 0.824037,
+       "se_nw": 0.445912,
+       "t_nw": 0.80428,
+       "cv_fb": 2.260568,
+       "p_nw": 0.421235
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.055509,
+       "lo": -0.176581,
+       "hi": 0.05996,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2026,
+      "start": "2026-01-01",
+      "end": "2026-11-30",
+      "n_days": 334,
+      "egarch": {
+       "ok": true,
+       "n": 334,
+       "mu": -0.111056,
+       "omega": 0.532011,
+       "alpha": 0.367467,
+       "gamma": -0.126398,
+       "beta": 0.679164,
+       "se": 0.075892,
+       "z": -1.665501,
+       "p": 0.095813,
+       "ll": -735.031628,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 333,
+       "beta": [
+        1.097218,
+        -0.100164,
+        1.446236,
+        0.104065,
+        0.050024
+       ],
+       "est": -1.5464,
+       "se_fb": 0.509776,
+       "t_fb": -3.033488,
+       "se_nw": 0.491124,
+       "t_nw": -3.148694,
+       "cv_fb": 2.260568,
+       "p_nw": 0.00164
+      },
+      "corr": {
+       "n": 333,
+       "est": -0.079217,
+       "lo": -0.15267,
+       "hi": 9e-06,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     }
+    ]
+   },
+   "years": {
+    "2015": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": null
+    },
+    "2016": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": null
+    },
+    "2017": {
+     "bitstamp_sig": [
+      "corr"
+     ],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2018": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2019": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2020": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2021": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2022": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2023": {
+     "bitstamp_sig": [
+      "shar"
+     ],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2024": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2025": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    }
+   },
+   "shown_years": [],
+   "rationale": "absent",
+   "s3_2026": {
+    "bitstamp": {
+     "n_inverted_sig": 0,
+     "shows": false
+    },
+    "binance": {
+     "n_inverted_sig": 0,
+     "shows": false
+    }
+   },
+   "checks": {
+    "rv5_vs_lib_max_rel": 0.0,
+    "rv5_vs_lib_days": 4782
+   },
+   "secs": 6.8
+  }
+ },
+ "errors": {
+  "D13.2": "Traceback (most recent call last):\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 939, in main\n    res['entries'][e] = fn(); res['entries'][e]['secs'] = round(time.time() - t1, 1); R.update(keys[e], 'ran', note='D13 run')\n                        ~~^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 935, in <lambda>\n    for e, fn in (('D13.4', lambda: run_D134(keys['D13.4'])), ('D13.1', lambda: run_D131(keys['D13.1'])), ('D13.2', lambda: run_D132(keys['D13.2'])),\n                                                                                                                            ~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 577, in run_D132\n    by_year=jump_summary(jt, jr, yrs), total=dict(days=int(len(obs_days)), jump_days=int(len(np.unique(jt // 1440))),\n            ~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 248, in jump_summary\n    d = pd.DataFrame(dict(t=t_min, r=r)); d['day'] = d.t // 1440; d['year'] = pd.to_datetime(d.day * 86400, unit='s', utc=True).year\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/generic.py\", line 6194, in __getattr__\n    return object.__getattribute__(self, name)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAttributeError: 'Series' object has no attribute 'year'\n",
+  "D13.3": "ison: <DatetimeArray>\n['2011-08-19 00:00:00+00:00', '2011-08-20 00:00:00+00:00',\n '2011-08-21 00:00:00+00:00', '2011-08-22 00:00:00+00:00',\n '2011-08-23 00:00:00+00:00', '2011-08-24 00:00:00+00:00',\n '2011-08-25 00:00:00+00:00', '2011-08-26 00:00:00+00:00',\n '2011-08-27 00:00:00+00:00', '2011-08-28 00:00:00+00:00',\n ...\n '2025-11-30 00:00:00+00:00', '2025-12-01 00:00:00+00:00',\n '2025-12-02 00:00:00+00:00', '2025-12-03 00:00:00+00:00',\n '2025-12-04 00:00:00+00:00', '2025-12-05 00:00:00+00:00',\n '2025-12-06 00:00:00+00:00', '2025-12-07 00:00:00+00:00',\n '2025-12-08 00:00:00+00:00', '2025-12-09 00:00:00+00:00']\nLength: 5227, dtype: datetime64[us, UTC]\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 939, in main\n    res['entries'][e] = fn(); res['entries'][e]['secs'] = round(time.time() - t1, 1); R.update(keys[e], 'ran', note='D13 run')\n                        ~~^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 936, in <lambda>\n    ('D13.3', lambda: run_D133(keys['D13.3'], keys['D13.3']))):\n                      ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 783, in run_D133\n    out['sources'].update(run_g28(w0, w1))\n                          ~~~~~~~^^^^^^^^\n  File \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 852, in run_g28\n    late = (pd.to_datetime(src_day) + pd.Timedelta(hours=16, minutes=1) > dec) & src_day.notna()\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/common.py\", line 85, in new_method\n    return method(self, other)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arraylike.py\", line 58, in __gt__\n    return self._cmp_method(other, operator.gt)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/series.py\", line 6735, in _cmp_method\n    res_values = ops.comparison_op(lvalues, rvalues, op)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/array_ops.py\", line 341, in comparison_op\n    res_values = op(lvalues, rvalues)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/common.py\", line 85, in new_method\n    return method(self, other)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arraylike.py\", line 58, in __gt__\n    return self._cmp_method(other, operator.gt)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arrays/datetimelike.py\", line 995, in _cmp_method\n    return invalid_comparison(self, other, op)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/invalid.py\", line 55, in invalid_comparison\n    raise TypeError(f\"Invalid comparison between dtype={left.dtype} and {typ}\")\nTypeError: Invalid comparison between dtype=datetime64[us] and DatetimeArray\n"
+ },
+ "final_status": {
+  "D13.1": "failed"
+ },
+ "secs": 246.4
+}

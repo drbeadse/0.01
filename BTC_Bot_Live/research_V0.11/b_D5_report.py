@@ -44,18 +44,34 @@ def gpass(arr, h_look=25, fut=True, K=26):
     return ok, fc
 
 def within(days, h): return np.asarray(days) <= h
+
+def classify(pr, fu, hl, kd):
+    """the first event in time of a family's 730-day box: promotion at look pr (if eligible), return-harm-bound stop at look hl,
+    futility stop at look fu, e-process kill on day kd (looks 0..25, 26 = none; kd 731 = none). Ties: a stop on the day of an eligible
+    promotion wins (safety actions first); kill before harm before futility."""
+    big = 10 ** 6
+    tp = np.where(pr < 26, D.LOOKS26[np.minimum(pr, 25)], big); th = np.where(hl < 26, D.LOOKS26[np.minimum(hl, 25)], big)
+    tf = np.where(fu < 26, D.LOOKS26[np.minimum(fu, 25)], big); tk = np.where(kd <= 730, kd, big)
+    stop = np.minimum(np.minimum(th, tf), tk)
+    promo = (tp < big) & (tp < stop)
+    kill = ~promo & (tk < big) & (tk <= th) & (tk <= tf)
+    harm = ~promo & ~kill & (th < big) & (th <= tf)
+    futs = ~promo & ~kill & ~harm & (tf < big)
+    return promo, harm, futs, kill, tp
 def cmed(days): return float(np.median(np.minimum(np.asarray(days, float), 731.)))
 def med_pass(days, ok): return float(np.median(np.asarray(days)[ok])) if ok.any() else None
 def pse(a, b):
     d = a.astype(float) - b.astype(float); return float(d.std(ddof=1) / np.sqrt(len(d)))
 
-def binom_band(p, R=D.R_RUNS, K=26, level=.05):
-    q = level / (2 * K)
+def binom_band(p, R=None, K=26, level=.05):
+    R = R or D.R_RUNS; q = level / (2 * K)
     if p <= 0: return 0, 0
     return int(sst.binom.ppf(q, R, p)), int(sst.binom.isf(q, R, p))
 
 # =====================================================================================================================================
 def summarize(out):
+    global BANDU
+    BANDU = 0.05 + 1.96 * np.sqrt(.05 * .95 / D.R_RUNS)               # the run count actually used
     res, P, log = out['results'], out['P'], out['log']
     S = {}
     spend = D.ld_spend(D.LOOKS26 / 728., D.ALPHA)
@@ -229,11 +245,7 @@ def summarize(out):
                     for dx in (0.0, -0.01):
                         arr = r[f'risk|{cand}|{a}|{IR}|{dx}'].astype(int); icr, pr, fu, hl = arr
                         kd = r[f'kill|{hp}|{IR}|{dx}'].astype(int)
-                        prd = D.LOOKS26[np.minimum(pr, 25)]; hld = D.LOOKS26[np.minimum(hl, 25)]; fud = D.LOOKS26[np.minimum(fu, 25)]
-                        promo = (pr < 26) & (pr < fu) & (pr < hl) & (kd > prd)
-                        harm = (hl < 26) & (hl <= np.minimum(fu, 26)) & ~promo & (kd > hld) & ((pr >= hl) | (pr == 26))
-                        futs = (fu < 26) & (fu < hl) & ~promo & (kd > fud)
-                        kill = within(kd, 730) & ~promo & ~harm & ~futs
+                        promo, harm, futs, kill, prd = classify(pr, fu, hl, kd)
                         row[f'{cand}|{a}|{IR}|{dx}'] = dict(promote365=float((promo & (prd <= 365)).mean()), promote730=float(promo.mean()),
                                                            med_day=med_pass(prd, promo), harm_stop=float(harm.mean()), futility_stop=float(futs.mean()),
                                                            e_kill=float(kill.mean()), i_crossed=float((icr < 26).mean()),
@@ -247,10 +259,10 @@ def summarize(out):
             for a in D.ALPHAS:
                 for IR in (0, 1, 2, 3):
                     ok, fu = r[f'ret|{cand}|{a}|{IR}'].astype(int)
-                    kd = r[f'{hp}|{IR}'].astype(int); okd = D.LOOKS26[np.minimum(ok, 25)]
-                    promo = (ok < 26) & (ok < fu) & (kd > okd)
+                    kd = r[f'{hp}|{IR}'].astype(int)
+                    promo, _, futs, kill, okd = classify(ok, fu, np.full_like(ok, 26), kd)
                     row[f'{cand}|{a}|{IR}'] = dict(promote365=float((promo & (okd <= 365)).mean()), promote730=float(promo.mean()), med_day=med_pass(okd, promo),
-                                                   futility_stop=float(((fu < 26) & ~promo).mean()), e_kill=float((within(kd, 730) & ~promo).mean()))
+                                                   futility_stop=float(futs.mean()), e_kill=float(kill.mean()))
         row['vol_after_196'] = float((r['volday'] > 196).mean())
         oc_ret[w] = row
     S['OC'] = dict(risk=oc_risk, ret=oc_ret, boundary=sel, harm_process=hp)
@@ -262,7 +274,7 @@ def summarize(out):
     S['multi'] = mf
     # descriptive: in-sample history of the first top-decile RV day after a start (market data 2014-01-01..2025-12-08)
     rv = P['rv']; q = P['rv_q90']; hi = np.flatnonzero(rv > q); N = len(rv)
-    starts = np.arange(0, N - 730); nxt = hi[np.searchsorted(hi, starts + 1)] if len(hi) else None
+    starts = np.arange(0, N - 730)
     delay = []
     for s in starts:
         j = np.searchsorted(hi, s + 1)
@@ -291,8 +303,6 @@ def prior_check():
 # =====================================================================================================================================
 def report(out, outdir=None):
     outdir = outdir or D.OUTD; os.makedirs(outdir, exist_ok=True)
-    pub_index = D.published()['index']
-    out['pub_index'] = pub_index
     S = summarize(out); S['prior_check'] = prior_check()
     log = out['log']; keys = out['keys']; REG = out['REG']
     choices = dict(
@@ -306,19 +316,28 @@ def report(out, outdir=None):
         return_harm_bound='365 x (mean + 1.866 x fixed-b SE) < -0.01 at any look', alpha_split='alpha / m (Bonferroni), Maurer-Bretz equal recycling',
         boundaries_t_scale={f'{a}': out['P']['bounds'][('fbB1', 'L26', S['D5.5']['selected'])][a].tolist() for a in D.ALPHAS},
         looks_days=D.LOOKS26.tolist(), worlds='D5 joint worlds J_v7z, J_v7q, J_V7, J_syn_0.3/0.6/0.9 (seeds SeedSequence([20261221, id, chunk]))')
-    json.dump(choices, open(os.path.join(outdir, 'D5_choices.json'), 'w'), indent=1, default=float)
-    json.dump(dict(summary=S, log=log), open(os.path.join(outdir, 'D5.json'), 'w'), indent=1, default=lambda o: o.tolist() if hasattr(o, 'tolist') else float(o) if isinstance(o, (np.floating,)) else str(o))
+    md = render(S, out, choices)                                       # render first: nothing is written or registered if it fails
+    json.dump(choices, open(os.path.join(outdir, 'D5_choices.json'), 'w'), indent=1, default=_conv)
+    json.dump(dict(summary=S, log=log), open(os.path.join(outdir, 'D5.json'), 'w'), indent=1, default=_conv)
+    open(os.path.join(outdir, 'RESULTS_D5.md'), 'w').write(md)
     # register: ran, then passed / failed by each entry's decision rule (D5-OC has no decision rule)
     for e in ('D5.1', 'D5.2', 'D5.3', 'D5.4', 'D5.5', 'D5.6'):
         REG.update(keys[e], 'ran', n=D.R_RUNS)
-        REG.update(keys[e], 'passed' if S[e]['passed'] else 'failed', n=D.R_RUNS, note=json.dumps(dict(decision=S[e].get('decision', S[e].get('valid')), selected=S[e].get('selected')), default=str)[:900])
+        REG.update(keys[e], 'passed' if S[e]['passed'] else 'failed', n=D.R_RUNS, note=json.dumps(dict(decision=S[e].get('decision', S[e].get('valid')), selected=S[e].get('selected')), default=_conv)[:900])
     REG.update(keys['D5-OC'], 'ran', n=D.R_RUNS, note='operating characteristics of the 2.10 promotion rules; no decision rule')
-    md = render(S, out, choices)
-    open(os.path.join(outdir, 'RESULTS_D5.md'), 'w').write(md)
     print('written', outdir, flush=True)
     return S
 
 # =====================================================================================================================================
+def _conv(o):
+    if isinstance(o, np.bool_): return bool(o)
+    if isinstance(o, np.integer): return int(o)
+    if isinstance(o, np.floating): return float(o)
+    if hasattr(o, 'tolist'): return o.tolist()
+    return str(o)
+
+def jd(o): return json.dumps(o, default=_conv)
+
 def render(S, out, choices):
     log = out['log']; P = out['P']; L = []
     A = L.append
@@ -345,7 +364,7 @@ def render(S, out, choices):
         A(f"| {nm} | {inp['n_days']} | {pr['zero_share']:.3f} | {pr['sd']:.5f} | {pr['block']:.1f} | {pr['block_joint']:.1f} | {pr['sd_d']:.6f} | {pr['pact_d']:.3f} | {pr['raw_mean_x']:.6f} |")
     aa = inp['aa']
     A(f"\nA/A placebo (H16V): reconstructed V7ns (exposure x BTC return) correlates {aa['corr_reconstruction']:.4f} with the engine's V7ns; exposure changes on {aa['change_day_share']:.3f} of days; variance ratios of the placebo difference VR(7) {aa['VR7']:.3f}, VR(28) {aa['VR28']:.3f} (= kappa), VR(91) {aa['VR91']:.3f} ({aa['draws']} placebo draws).")
-    A(f"Top-decile RV threshold (sigma_RV5, 2014-01-01..2025-12-08): {inp['rv_q90']:.5f}; RV block {inp['rv_block']:.1f}. r* (Johari eq. 12 as read in the note, tau = 0.1/day, alpha 0.05): {inp['rstar']['365']['r']:.4f} (M = 365), {inp['rstar']['730']['r']:.4f} (M = 730).\n")
+    A(f"Top-decile RV threshold (sigma_RV5, 2014-01-01..2025-12-08): {inp['rv_q90']:.5f}; RV block {inp['rv_block']:.1f}. r* (Johari eq. 12 as read in the note, tau = 0.1/day, alpha 0.05): {inp['rstar'][365]['r']:.4f} (M = 365), {inp['rstar'][730]['r']:.4f} (M = 730).\n")
     val = log['validation']
     A('Validation before the run: vectorized t vs lib.fixedb_t / lib_stats.lrv / lib.newey_west max abs diff %.1e (%d zero-variance windows skipped); daily NW variance vs lib %.1e; mSPRT vs seqtest.judge max rel diff of e %.1e, pass decisions agree: %s; LD-OBF boundaries with known variance (200,000 paths): 26 looks overall %.4f, power IR 1/2/3 %s (gsd.py: 0.390/0.865/0.994); 13 looks overall %.4f, power %s (gsd.py: 0.249/0.618/0.900); fixed-b b = 0.1 exact 95%% quantile at n = 728: %.3f (KV polynomial %.3f).\n'
       % (val['vectorized_t_vs_lib_max_abs_diff'], val['vectorized_t_skipped_zero_variance_windows'], val['nw_daily_vs_lib_max_rel_diff'], val['msprt_vs_seqtest_judge']['max_rel_diff_e'], val['msprt_vs_seqtest_judge']['pass_agree'],
@@ -381,7 +400,7 @@ def render(S, out, choices):
         for IR in (1, 2, 3):
             x = S['D5.1']['worlds'][w][f'IR{IR}']
             A(f"| {w} | {IR} | {f3(x['gst730_pw365'])} / {f3(x['gst730_pw730'])} ({x['gst730_med_day']}) | {f3(x['gst365_pw365'])} ({x['gst365_med_day']}) | {f3(x['msprt20_pw365'])} / {f3(x['msprt20_pw730'])} ({x['msprt20_med_day']}) | {f3(x['msprt4_pw365'])} | {f3(x['msprt5_pw730'])} | {f3(x['msprt_sizeadj_pw365'])} / {f3(x['msprt_sizeadj_pw730'])} | {x['diff730']:+.3f} ({2 * x['diff730_se']:.3f}) |")
-    A(f"\nDecision worlds: {json.dumps(S['D5.1']['decision'])}. **Rule met: {S['D5.1']['passed']}.**\n")
+    A(f"\nDecision worlds: {jd(S['D5.1']['decision'])}. **Rule met: {S['D5.1']['passed']}.**\n")
     # D5.2
     A('## D5.2 methodology-H2 (merged -H16V): variance validity (null false pass)\n')
     A(f"A/A kappa = {S['D5.2']['kappa']['kappa']:.3f}. Fixed tests: normal critical value for iid, NW lag 10 and A/A; Student t for weekly sums; KV for fixed-b. GST: LD-OBF z boundaries for iid, NW and A/A, Student-mapped for weekly sums and iid_tStud, {S['D5.5']['selected']} for fixed-b; with futility. mSPRT: daily (weekly sums read weekly), r = 0.1.\n")
@@ -391,7 +410,7 @@ def render(S, out, choices):
         x = S['D5.2']['worlds'][w]
         for k in ('iid', 'iid_tStud', 'nw10', 'weekly', 'aa', 'fbB1'):
             A(f'| {w} | {k} | ' + ' | '.join(f3(x.get(f'{c}|{k}')) for c, _ in cols) + ' |')
-    A(f"\nPer test type (decision worlds = the three bootstraps): {json.dumps(S['D5.2']['decision'])}. **Rule met: {S['D5.2']['passed']}.**\n")
+    A(f"\nPer test type (decision worlds = the three bootstraps): {jd(S['D5.2']['decision'])}. **Rule met: {S['D5.2']['passed']}.**\n")
     # D5.3
     A('## D5.3 methodology-H3: e-processes for harm and kill (harm direction, kill at e >= 20 from day 28)\n')
     A('bet = betting e-process (B_t = 6 x running SD of the past, burn-in 10 days); betor = the C4 version with the known SD (synthetic worlds only); hm = the shipped mSPRT mirrored (plug-in, r = 0.1); wr = Wang-Ramdas scale-invariant t e-process (c = 100). Kill within 365 / 730 days; median day censored at 731.\n')
@@ -408,24 +427,24 @@ def render(S, out, choices):
     A(f"\nDecision worlds {S['D5.3']['decision_worlds']}: betting valid {S['D5.3']['valid_bet']}, at least as fast {S['D5.3']['fast_bet']}; Wang-Ramdas valid {S['D5.3']['valid_wr']}. **Harm e-process of 2.10: {S['D5.3']['selected']}.**\n")
     # D5.4
     A('## D5.4 methodology-H14V: fixed-b HAC\n')
-    fc = S['D5.4']['fixed_cv']['730']
+    fc = S['D5.4']['fixed_cv'][730]
     A(f"Fixed-horizon one-sided 95% critical values: Bartlett b 0.1 {fc['fbB1']:.3f}, b 0.2 {fc['fbB2']:.3f} (KV polynomial, as lib); QS b 0.1 {fc['fbQ1']:.3f}, b 0.2 {fc['fbQ2']:.3f} (simulated limit, n = 1,000); NW lag 10 1.645; weekly sums Student t. GST: LD-OBF boundaries mapped to each statistic.\n")
     A('| world | statistic | fixed 365: fp / IR1 / IR2 | fixed 730: fp / IR1 / IR2 | GST fp 365 / 730 | GST power 730 IR1 / IR2 |\n|---|---|---|---|---|---|')
     for w in SINGLE:
         x = S['D5.4']['worlds'][w]
         for k in ('fbB1', 'fbB2', 'fbQ1', 'fbQ2', 'nw10', 'weekly'):
             A(f"| {w} | {k} | {f3(x[f'fix365|{k}|fp'])} / {f3(x[f'fix365|{k}|IR1'])} / {f3(x[f'fix365|{k}|IR2'])} | {f3(x[f'fix730|{k}|fp'])} / {f3(x[f'fix730|{k}|IR1'])} / {f3(x[f'fix730|{k}|IR2'])} | {f3(x[f'gst|{k}|fp365'])} / {f3(x[f'gst|{k}|fp730'])} | {f3(x[f'gst|{k}|IR1'])} / {f3(x[f'gst|{k}|IR2'])} |")
-    A(f"\nDecision worlds: {json.dumps(S['D5.4']['decision'])}. **Rule met: {S['D5.4']['passed']}.**\n")
+    A(f"\nDecision worlds: {jd(S['D5.4']['decision'])}. **Rule met: {S['D5.4']['passed']}.**\n")
     # D5.6
     A('## D5.6 methodology-H17V: mSPRT mixing scale\n')
-    A(f"r* = {S['D5.6']['rstar'][365]:.4f} (365 days), {S['D5.6']['rstar'][730]:.4f} (730 days) vs r = 0.1. Anytime version e >= 20; calibrated version: threshold for 5% within the horizon on an independent iid-normal sample ({json.dumps({k: round(v, 3) for k, v in S['D5.6']['cal_thr'].items()})}).\n")
+    A(f"r* = {S['D5.6']['rstar'][365]:.4f} (365 days), {S['D5.6']['rstar'][730]:.4f} (730 days) vs r = 0.1. Anytime version e >= 20; calibrated version: threshold for 5% within the horizon on an independent iid-normal sample ({jd({k: round(v, 3) for k, v in S['D5.6']['cal_thr'].items()})}).\n")
     A('| world | horizon | direction | fp r=0.1 / r* (e>=20) | power IR 1/2/3 r=0.1 | power IR 1/2/3 r* | gain (anytime) | gain (calibrated) |\n|---|---|---|---|---|---|---|---|')
     for w, row in S['D5.6']['worlds'].items():
         for h in (365, 730):
             for direc in ('promo', 'harm'):
                 x = row[f'{h}|{direc}']
                 A(f"| {w} | {h} | {direc} | {f3(x['r01_e20']['fp'])} / {f3(x['rstar_e20']['fp'])} | {'/'.join(f3(x['r01_e20']['pw'][k]) for k in (1, 2, 3))} | {'/'.join(f3(x['rstar_e20']['pw'][k]) for k in (1, 2, 3))} | {x['gain_anytime']:+.3f} | {x['gain_calibrated']:+.3f} |")
-    A(f"\nMean gain over cells: anytime {json.dumps({k: round(v, 4) for k, v in S['D5.6']['mean_gain_anytime'].items()})}, calibrated {json.dumps({k: round(v, 4) for k, v in S['D5.6']['mean_gain_calibrated'].items()})}; r* valid in every null cell: {S['D5.6']['valid']}. **Rule met: {S['D5.6']['passed']}.**")
+    A(f"\nMean gain over cells: anytime {jd({k: round(v, 4) for k, v in S['D5.6']['mean_gain_anytime'].items()})}, calibrated {jd({k: round(v, 4) for k, v in S['D5.6']['mean_gain_calibrated'].items()})}; r* valid in every null cell: {S['D5.6']['valid']}. **Rule met: {S['D5.6']['passed']}.**")
     pc = S['prior_check']
     A(f"Plausibility check of r* (the typeset equation could not be read, D-D5-6): with the daily effect drawn from the prior |N(0, 0.1^2)| on iid normal paths, the anytime mSPRT's power within M is highest at r = {pc[365]['argmax_power']} (M = 365) and r = {pc[730]['argmax_power']} (M = 730); E[min(T, M)] is smallest at r = {pc[365]['argmin_stop']} and {pc[730]['argmin_stop']} (grid 0.05-0.25; out/D5/D5.json).\n")
     # OC
@@ -457,5 +476,5 @@ def render(S, out, choices):
             x = S['multi'][name]
             A(f"| {m} | {rho} | {cand} | {f3(x[f'{cand}|0']['fwer_or_nullfam'])} | {'/'.join(f3(x[f'{cand}|{k}']['fwer_or_nullfam']) for k in (1, 2, 3))} | {'/'.join(f3(x[f'{cand}|{k}']['power_fam0']) for k in (1, 2, 3))} |")
     fh = S['floor_history']
-    A(f"\nMarket history (descriptive, 2014-01-01..2025-12-08; not an outcome): of {fh['starts']} possible start days, {fh['share_starts_no_episode_by_196']:.3f} had no day with sigma_RV5 above the in-sample 90th percentile within their first 196 days and {fh['share_no_episode_by_730']:.3f} none within 730 days; by start year: {json.dumps({k: round(v, 3) for k, v in fh['share_by_year'].items()})}. With the whole-sample threshold the floor's volatility condition binds mainly in calm, later years (see Deviations D-D5-7).\n")
+    A(f"\nMarket history (descriptive, 2014-01-01..2025-12-08; not an outcome): of {fh['starts']} possible start days, {fh['share_starts_no_episode_by_196']:.3f} had no day with sigma_RV5 above the in-sample 90th percentile within their first 196 days and {fh['share_no_episode_by_730']:.3f} none within 730 days; by start year: {jd({k: round(v, 3) for k, v in fh['share_by_year'].items()})}. With the whole-sample threshold the floor's volatility condition binds mainly in calm, later years (see Deviations D-D5-7).\n")
     return '\n'.join(L)
