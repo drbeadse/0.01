@@ -270,13 +270,13 @@ check('I2. with no lot and the level above the price the page says "now, at the 
 bK.test_check = lambda k_: dict(passed=True, why=''); steps(bK, 3)
 check('I5. when the test holds again the buys come back by themselves', len(hv_buys()) >= 1, bK.st['harvest'].get('no_buy'))
 # I7-I9: the harvest's free cash goes back to the core of V7 when the harvest cannot buy for a lasting reason (the replay of the real
-# state of 13.12: 46$ of a 91$ account held by a harvest that could not buy; the core of V7 traded 45$)
+# state of 13.12: about half of the account held by a harvest that could not buy; the core of V7 traded the rest)
 bL = hv_bot(); bL.test_check = lambda k_: dict(passed=False, why='t=0.02 < 2.4'); steps(bL, 2); eq0 = float(bL.eq_used(bL.last_quote) or 0)
 bL.st['harvest']['blocked_since'] = bL.clock() - 25 * 3600; bL.st['harvest']['blocked_kind'] = 'test'; steps(bL, 2); eq1 = float(bL.eq_used(bL.last_quote) or 0)
 check('I7. the test fails for 24 hours: the free cash (30$) goes back to the core, the budget becomes what the lots hold, and it says so',
       bL.st['harvest'].get('budget') is not None and float(bL.st['harvest']['budget']) < 1. and eq1 > eq0 + 25 and any('הוחזרו לליבה' in e.get('text', '') for e in (bL.st['harvest'].get('events') or [])) , (bL.st['harvest'].get('budget'), eq0, eq1))
 bM = hv_bot(); bM.set_harvest('paused'); steps(bM, 1); bM.st['harvest']['blocked_since'] = bM.clock() - 2 * 3600; bM.st['harvest']['blocked_kind'] = 'paused'; steps(bM, 2)
-check('I8. paused for an hour: the same (13.12: the paused harvest still held 46$)', float(bM.st['harvest'].get('budget') or 0) < 1., bM.st['harvest'].get('budget'))
+check('I8. paused for an hour: the same (13.12: the paused harvest still held about half of the account)', float(bM.st['harvest'].get('budget') or 0) < 1., bM.st['harvest'].get('budget'))
 bN = hv_bot(dict(safety=dict(hv_release=False))); bN.set_harvest('paused'); steps(bN, 1); bN.st['harvest']['blocked_since'] = bN.clock() - 48 * 3600; bN.st['harvest']['blocked_kind'] = 'paused'; steps(bN, 2)
 check('I9. switch off (safety.hv_release false): the money stays with the harvest (V0.08)', float(bN.st['harvest'].get('budget') or 0) >= 29.9, bN.st['harvest'].get('budget'))
 check('I6. after a merge of another series\' account files the starting point restarts once by itself, and the page code reads "now"',

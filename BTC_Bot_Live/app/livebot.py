@@ -3551,8 +3551,8 @@ class LiveBot:
     def _hv_release(self):
         """V0.09 (safety.hv_release): the harvest's free cash goes back to the core of V7 (the tested route) when the harvest cannot take a new
         real buy for a reason that lasts: paused for hv_release_paused_h hours, or its own pre-registered test failing at today's price for
-        hv_release_h hours. 13.12 (the real state replayed): 46$ of a 91$ account were held by a harvest that could not buy, and the core of V7
-        traded 45$. The open lots keep their sells; the budget becomes what the lots hold, and giving it back is one click on the page.
+        hv_release_h hours. 13.12 (the real state replayed): about half of the account was held by a harvest that could not buy, and the core of V7
+        traded only the other half. The open lots keep their sells; the budget becomes what the lots hold, and giving it back is one click on the page.
         Until V0.08 only the authority did this, after 3 days, and only when it was on."""
         if not self.safe('hv_release', True): return None
         h = self.st.get('harvest') or {}; R = h.get('real') or {}
@@ -3580,7 +3580,7 @@ class LiveBot:
             self.st['cliff_day'] = d_
             hr_ = self.hv_reserved()
             if hr_ >= .01 and self.safe('cliff_names_harvest', True):
-                # V0.09: the value here is the core's (the account less the harvest's money); 13.12 said "the account is 45.16$" of a 91$ account
+                # V0.09: the value here is the core's (the account less the harvest's money); 13.12 showed the core's value as the account's value while about half of the account was held by the harvest
                 self._event('warn', f'ההון של הליבה {eq:.2f}$, מתחת ל-{lim_:.0f}$: עוד {hr_:.2f}$ שמורים לקציר הטווח. מתחת לכ-52$ צעד של 25% ב-V7 קטן מהמינימום של הבורסה '
                             'והליבה לא יכולה לעקוב אחריו. הקטנת התקציב של הקציר, או הפקדה, מרחיקות מהצוק.', push=True, code='cliff')
                 return
