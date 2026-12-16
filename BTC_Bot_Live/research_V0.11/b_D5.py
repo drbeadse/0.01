@@ -311,7 +311,8 @@ def ld_bounds(info, alpha):
             h = int(8 * np.sqrt(dI) / DX) + 1; kx = np.arange(-h, h + 1) * DX
             dens = np.convolve(dens, sst.norm.pdf(kx, 0., np.sqrt(dI)) * DX, mode='same')
         target = ld_spend(I, alpha) - spent
-        tail = np.cumsum(dens[::-1])[::-1] * DX                     # mass at or above each grid point
+        tail = np.cumsum(dens[::-1])[::-1] * DX - dens * DX / 2    # trapezoid: the mass above each grid point (the rectangle sum
+                                                                   # placed every cut half a cell too high: overall 0.0494, D-D5-16)
         if target <= 0 or target < tail[-1]: c = x[-1]; b = np.inf
         else:
             i = np.searchsorted(-tail, -target)                   # first grid index with tail <= target
@@ -588,16 +589,26 @@ def main(dev=False):
     os.makedirs(OUTD, exist_ok=True)
     prereg = lib.check_prereg(); lib.check_snapshot()
     st_mod, st_hash, st_app_hash = snapshot_seqtest()
-    code_files = [os.path.abspath(__file__), os.path.join(HERE, 'lib.py'), os.path.join(HERE, 'lib_stats.py'), os.path.join(HERE, 'lib_engine.py'),
-                  os.path.join(SNAPD5, 'seqtest.py')]
+    code_files = [os.path.abspath(__file__), os.path.join(HERE, 'b_D5_report.py'), os.path.join(HERE, 'lib.py'), os.path.join(HERE, 'lib_stats.py'),
+                  os.path.join(HERE, 'lib_engine.py'), os.path.join(SNAPD5, 'seqtest.py')]
     REG = lib.register()
+    # an earlier attempt of this batch that was stopped before completion leaves keys with only a 'registered' line: close them as
+    # archived (they stay counted, 2.9) before the new registration (D-D5-16)
+    rows = REG.T.rows(); aborted = []
+    for r0 in rows:
+        if r0.get('status') == 'registered' and 'batch D5 (forward-test machinery A)' in r0.get('name', ''):
+            k0 = r0['key']
+            if not any(r1.get('key') == k0 and r1.get('status') != 'registered' for r1 in rows):
+                REG.update(k0, 'archived', note='aborted attempt: stopped by batch D5 after 2 of 19 worlds (iid, t3) to fix the boundary recursion (D-D5-16); no result printed or inspected; superseded by the rerun')
+                aborted.append(k0)
     window = (str(S_START.date()), str(S_END.date()))
     cfg_common = dict(runs=R_RUNS, days=T_DAYS, seed=SEED, looks=LOOKS26.tolist(), worlds='published v7z/v7q/V7 - V7ns (85 USD, cex0) bootstrap; lib.synthetic rho 0.3/0.6/0.9; iid, t3, GARCH, AR(0.2)')
     keys = {}
     for e, h in ENTRY.items():
         keys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A)', dict(cfg_common, entry=e), window, code_files)
     K = keys['D5.4']
-    log = dict(prereg_sha256=prereg, seqtest_snapshot_sha256=st_hash, seqtest_app_sha256_at_run=st_app_hash, keys=keys, t_start=time.strftime('%Y-%m-%d %H:%M:%S'))
+    log = dict(prereg_sha256=prereg, seqtest_snapshot_sha256=st_hash, seqtest_app_sha256_at_run=st_app_hash, keys=keys, aborted_keys=aborted,
+               code_sha256={os.path.basename(p): lib.sha256_file(p) for p in code_files}, t_start=time.strftime('%Y-%m-%d %H:%M:%S'))
     print('registered', {k: v[:12] for k, v in keys.items()}, flush=True)
 
     # ---------------------------------------------------------------- inputs from the published series
