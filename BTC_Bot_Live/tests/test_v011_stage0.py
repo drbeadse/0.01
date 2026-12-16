@@ -33,7 +33,10 @@ B8 (S0-26, S0-27): the guardian counts a bar as decided only when the account's 
 bars, by when the line was written, read back past 16 KB and into last month's file), and a stale heartbeat is no stall while fresh plans
 for real money are written after it stopped; the engine's heartbeat comes from a thread of its own (which also watches heartbeat_loop), each
 minute task runs in its own thread with a limit, and the minute's reserve sync no longer waits out an executor's lock. The real guardian.py
-against the mock CEX.IO and fake clients per account, and the engine's own loop code with stub tasks."""
+against the mock CEX.IO and fake clients per account, and the engine's own loop code with stub tasks.
+B9 (RISK-1, RISK-2, RISK-3: the report's section 2.ב): the one decision's real route only lowers the core's exposure below V7 until your click came
+through the 24 hours (and never by more than the approval covers); the margin ladder no longer moves to real money or to full size by itself; every
+HTTP route and code path that can raise real-money exposure is classified and driven (no approval or a forged body flag changes nothing)."""
 import os, sys, json, time, threading, http.client, shutil
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'
@@ -2084,6 +2087,279 @@ try: sect('S0-27 engine', s27e)
 finally:
     stop8(); E.log = LOG8_0
 for h_ in G8H: shutil.rmtree(h_, ignore_errors=True)
+
+# ======================================================================================================================================
+# B9 (RISK-1, RISK-2, RISK-3: the competitive-research report's section 2.ב, "no new rule trades real money without your approval").
+# RISK-1: the one decision's real route (mode 'real' by default, a stake floor that evidence cannot remove) stepped ABOVE V7 with no approval
+# on record; now it only lowers the core's exposure below V7 until the user's click came through the 24-hour governance, and never by more
+# than the approval covers. RISK-2: the margin ladder (auto_live) moved a paper account to real money and a half-size one to full size by
+# itself, with only freeze.margin_live in the way; now it says the step is ready and the step is the user's click. RISK-3: every HTTP route
+# and every code path that can raise real-money exposure is listed (a new one fails here until it is classified) and each is driven: no
+# approval or a forged body flag changes nothing, the approval it needs (the consent click or ticket, and the 24 hours where configured)
+# does, and no automatic path raises by itself. The real engine (its HTTP routes with its token), real executors and margin accounts with
+# no keys or fake ones (nothing can be sent), mock amounts only. Each check fails on V0.10 and passes on the fix; each switch off gives V0.10.
+import tempfile as _tf9, re as _re9
+T9 = []
+P9 = E.one_paper(); ST9 = json.loads(json.dumps(P9.st, default=str)); CN9 = E.consensus_now; OX9 = dict(E.ONEX); ONE9 = json.loads(json.dumps(E.conf.get('one'), default=str)) if 'one' in E.conf else KeyError
+LEAN9 = [1]
+def board9(): return dict(rows=[dict(src='comb1', label='c1', group='short', lean=LEAN9[0]), dict(src='comb7', label='c7', group='week', lean=LEAN9[0])])
+def route9(mode='real', aged=True, **k):
+    """the route as a body {mode: ...} leaves it (V0.06's 24-hour clock already passed when aged), no approval, a fresh route_now"""
+    r_ = dict(mode=mode, **k)
+    if mode == 'real' and aged: r_['real_since_v006'] = round(time.time() - 25 * 3600)
+    P9.st['route'] = r_; P9.st['route_now'] = {}; P9.st.pop('rel_dd_pts', None)
+def age9(): P9.st['route']['real_since_v006'] = round(time.time() - 25 * 3600)
+def tgt9(lean=1, fresh=False):
+    """the real core target the one route gives V7's 50% when the voting parts lean up (1) or down (-1); None = V7 decides"""
+    LEAN9[0] = lean; E.ONEX.update(rec=[], rec_t=time.time())
+    if fresh: P9.st['route_now'] = {}
+    r_ = E.one_route(.5); return None if r_ is None else r_['target']
+def gone9():
+    for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_ == 'one_real']: E.gov_cancel(k_, 'בדיקה')
+def apv9(): return E.CNS.approved(P9.st.get('route'))
+
+
+# ---- B9 / RISK-1: the one decision's real route steps above V7 with no approval on record
+def r1():
+    E.consensus_now = board9; gone9(); E.conf.setdefault('one', {}).update(mode='real', max_stake=1., cap_pts=3.)
+    try:
+        route9(); r0_ = post('/api/one', dict(mode='real')); age9(); up_ = tgt9(1); rn_ = dict(P9.st.get('route_now') or {}); dn_ = tgt9(-1)
+        check('RISK-1a. the one decision in mode real with no approval on record (a body {mode: real}, its V0.06 clock passed) and the parts leaning up: the real core target is not raised above V7\'s 50% '
+              '(V0.10: 62.5%: the stake floor that evidence cannot remove moved real money up with no approval)',
+              r0_.get('ok') and up_ is None and rn_.get('raw_target') == .625 and rn_.get('down_only') is True, (r0_, up_, rn_))
+        check('RISK-1b. (guard) ...a step below V7 still lowers it (37.5%): without an approval the route only reduces exposure', dn_ == .375, dn_)
+        a1_ = post('/api/one', dict(approve=True)); a2_ = post('/api/one', dict(approve=True, _gov=True, confirm=False, approved=dict(t=1, how='gov', max_stake=1, cap_pts=20)))
+        a3_ = post('/api/one', dict(mode='real', approved=dict(t=1, how='gov', max_stake=1, cap_pts=20), _gov=True)); age9(); u0_ = tgt9(1, fresh=True)
+        check('RISK-1c. asking for steps above V7 without the click approval is refused (need_confirm); a body that names an approval or "_gov" writes nothing and nothing waits; the target stays at V7\'s '
+              '(V0.10: /api/one has no approval at all)',
+              a1_.get('ok') is False and a1_.get('need_confirm') and a2_.get('ok') is False and a3_.get('ok') and apv9() is None and not pend('one_real') and u0_ is None, (a1_, a2_, a3_, u0_))
+        route9(max_stake=.4); n0_ = len(SENT); a4_ = post('/api/one', dict(approve=True, confirm=CLICK)); lg_ = E.CNSN.log_tail(5); u1_ = tgt9(1, fresh=True)
+        check('RISK-1d. with the click approval: a request that takes effect after the governance delay (24 h, cancellable on the control page, one Telegram message); nothing changes now; '
+              'the approval is in the consent log',
+              a4_.get('pending') and pend('one_real') and apv9() is None and u1_ is None and any(x_.get('kind') == 'one_real' and x_.get('how') == 'click' for x_ in lg_)
+              and sum('צעד מעל V7' in t_ for t_ in SENT[n0_:]) == 1 and (a4_.get('gov') or {}).get('pending'), (a4_, lg_[:2], SENT[n0_:]))
+        due('one_real'); E.gov_tick(); ap_ = apv9(); u2_ = tgt9(1, fresh=True)
+        check('RISK-1e. when it comes due it applies and is recorded (how: gov, when asked, the stake and limit it covers); a step above V7 now goes through, at most the approved stake (40%: 55%)',
+              ap_ and ap_.get('how') == 'gov' and ap_.get('max_stake') == .4 and ap_.get('cap_pts') == 3. and ap_.get('asked') and last('one_real').get('result') == 'הופעל' and u2_ == .55, (ap_, last('one_real'), u2_))
+        post('/api/one', dict(max_stake=1)); E.conf['one']['max_stake'] = 1.; u3_ = tgt9(1, fresh=True); rn3_ = dict(P9.st.get('route_now') or {})
+        check('RISK-1f. a larger stake set after the approval (on the page, or in config.json) does not widen it: still 55% (V0.10 and the switch off: 62.5%)', u3_ == .55 and rn3_.get('approved_cap') is True, (u3_, rn3_))
+        post('/api/one', dict(mode='paper')); g1_ = apv9(); post('/api/one', dict(mode='real')); age9(); u4_ = tgt9(1, fresh=True)
+        post('/api/one', dict(approve=True, confirm=CLICK)); p5_ = pend('one_real'); r5_ = post('/api/one', dict(approve=False))
+        check('RISK-1g. leaving real ends the approval at once (back in real the route only lowers again); approve: false cancels a waiting request at once (lowering risk applies at once)',
+              g1_ is None and u4_ is None and p5_ and r5_.get('ok') and r5_.get('cancelled') is True and not pend('one_real') and last('one_real').get('result') == 'בוטל', (g1_, u4_, p5_, r5_))
+        post('/api/one', dict(approve=True, confirm=CLICK)); p6_ = dict(E._gov_load()['pending']['one_real']); E.gov_cancel('one_real', 'בדיקה'); r6_ = E._gov_one_apply('one_real', p6_)
+        post('/api/one', dict(approve=True, confirm=CLICK)); OA9 = E.one_apply
+        def oa_nested(*a, **k): E.gov_cancel('one_real', 'בוטל בזמן ההפעלה'); return OA9(*a, **k)
+        E.one_apply = oa_nested; due('one_real'); n1_ = len(SENT); E.gov_tick(); E.one_apply = OA9
+        check('RISK-1h. a request cancelled before its minute applies nothing; one cancelled during its apply leaves no approval and no "applied" message (as the AI authority\'s, gov_ai_atomic)',
+              r6_.get('code') == 'gone' and apv9() is None and last('one_real').get('result') == 'בוטל' and not any('נכנס לתוקף' in t_ for t_ in SENT[n1_:]), (r6_, apv9(), last('one_real'), SENT[n1_:]))
+        sw('delay_h', 0, 'governance'); route9(); a8_ = post('/api/one', dict(approve=True, confirm=CLICK)); ap8_ = apv9(); a9_ = post('/api/one', dict(approve=True)); sw('delay_h', None, 'governance')
+        check('RISK-1i. with the governance delay off (governance.delay_h 0) the click applies at once (how: click); without it still refused',
+              a8_.get('ok') and ap8_ and ap8_.get('how') == 'click' and a9_.get('ok') is False, (a8_, ap8_, a9_))
+        sw('one_down_only', False); route9(); up0_ = tgt9(1, fresh=True); a7_ = post('/api/one', dict(approve=True)); P9.st['route']['approved'] = dict(t=1, how='gov', max_stake=.4, cap_pts=3.); up1_ = tgt9(1, fresh=True)
+        v0_ = E.one_view(); sw('one_down_only', None)
+        check('RISK-1j. switch engine_safety.one_down_only off: V0.10 exactly (62.5% with no approval and with a smaller one; /api/one ignores approve and answers ok; the view as V0.10\'s)',
+              up0_ == .625 and up1_ == .625 and a7_.get('ok') is True and not pend('one_real') and 'down_only' not in v0_ and 'gov' not in v0_, (up0_, up1_, a7_, sorted(v0_)))
+        route9(); vw_ = E.one_view(); cv_ = (E.control_view().get('state') or {}).get('one_real') or {}
+        lh_ = open(os.path.join(APP, 'learning.html'), encoding='utf-8').read(); ch_ = open(os.path.join(APP, 'control.html'), encoding='utf-8').read()
+        cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv_ = cx_.get('_doc_V0.11') or {}; K_ = E.CNSN.KINDS.get('one_real') or ()
+        check('RISK-1k. the pages: the learning page says the route only lowers until you approve, with the approve and cancel buttons (the shared approval window); the control page has the approval '
+              '(on, off, the 24 h question); the switch is on the safety page (ENGINE_V006), on in config.example.json and explained in _doc_V0.11 and in the "one" section; the approval is an ordinary click of the "real" group',
+              vw_.get('down_only') is True and 'gov' in vw_ and "approve('one_real')" in lh_ and 'oneApprove(true)' in lh_ and 'oneApprove(false)' in lh_ and 'one_real:{on:' in ch_ and "k=='one_real'" in ch_
+              and 'one_down_only' in E.ENGINE_V006 and cx_['engine_safety'].get('one_down_only') is True and 'engine_safety.one_down_only' in dv_ and 'one_down_only' in (cx_['one'].get('_doc') or '')
+              and bool(K_) and K_[1] == 'real' and K_[2] is False and cv_.get('down_only') is True and 'on' in cv_, (sorted(vw_), K_, cv_))
+    finally:
+        E.consensus_now = CN9; E.ONEX.clear(); E.ONEX.update(OX9); gone9(); sw('one_down_only', None); sw('delay_h', None, 'governance')
+        P9.st = json.loads(json.dumps(ST9)); P9._save()
+        if ONE9 is KeyError: E.conf.pop('one', None)
+        else: E.conf['one'] = ONE9
+sect('RISK-1', r1)
+
+
+# ---- B9 / RISK-2: the margin ladder moves a paper account to real money (and half size to full) by itself
+MG9 = E.MGN; FZ9 = MG9.FROZEN_LIVE; CLK9 = [1_800_000_000.]
+class Api9:
+    def positions(self, pair=None): return []
+def mb9(safety=None):
+    """a margin account with every lock open (fake keys and API: nothing can be sent), a good paper record and the advance approval"""
+    h_ = _tf9.mkdtemp(prefix='b9m_'); T9.append(h_); os.makedirs(h_ + '/state'); os.makedirs(h_ + '/secrets'); told_ = []
+    m_ = MG9.MarginBot(h_, name='margin', cfg=dict(deposit_usd=100., safety=dict(safety or {})), notify=told_.append, log=lambda *a: None, clock=lambda: CLK9[0], api_factory=lambda k, s: Api9())
+    m_.save_keys('k', 's'); m_.set_stage('paper'); m_.cfg['actions'] = dict(open='openPosition', close='closePosition', positions='getPositions'); m_.st['actions_verified'] = True
+    m_.st['positions'] = dict(ok=True, detail='0'); m_.set_plan(dict(px=50000., window=False, lab_approved_short=True))
+    m_.paper_record = lambda: dict(days=15., shorts=3, closed=3, pnl_pct=1.2, dd_pct=-.8, fees=.1, rollover=.1)
+    m_.pre_approve(MG9.CONFIRM_MARGIN); return m_, told_
+def r2():
+    MG9.FROZEN_LIVE = False          # the user lifted freeze.margin_live: the freeze is no longer what stands in the way
+    try:
+        m1_, t1_ = mb9(); s1_ = m1_.auto_status(); a1_ = m1_.auto_live(); a1b_ = m1_.auto_live()
+        check('RISK-2a. margin with the freeze lifted, every lock open, the advance approval given and a good paper record: the ladder (an automatic path) does not move it to real money; '
+              'it says once that it is ready and that the move is your click (V0.10: live by itself, at half size)',
+              s1_['ready'] and a1_.get('action') == 'ready' and a1b_.get('action') == 'ready' and m1_.st['stage'] == 'paper' and sum('לא עובר לבד' in t_ for t_ in t1_) == 1 and s1_.get('down_only') is True,
+              (a1_, a1b_, m1_.st['stage'], t1_))
+        r2n_ = m1_.set_stage('live', True); r2p_ = m1_.set_stage('live', 'tk_forged'); tk_ = E.CNSN.ticket('margin_live')['ticket']; time.sleep(2.1); r2y_ = m1_.set_stage('live', tk_)
+        check('RISK-2b. the move is yours: confirm true or a forged ticket in the body is refused (real margin is a critical approval: a one-time ticket from the approval window); the ticket moves it '
+              '(full size, as V0.10\'s own click)', r2n_.get('ok') is False and r2p_.get('ok') is False and r2y_.get('ok') and m1_.st['stage'] == 'live' and not (m1_.st.get('auto') or {}).get('scale'), (r2n_, r2p_, r2y_))
+        m3_, t3_ = mb9(); m3_.st['stage'] = 'live'; m3_.st['auto'].update(scale=.5, since=CLK9[0] - 15 * 86400); m3_.live_equity = lambda px: 101.
+        m3_.set_plan(dict(px=50000., window=True, core_target=0., lab_approved_short=True)); a3_ = m3_.auto_live(); a3b_ = m3_.auto_live(); w3_ = m3_.wanted()[0]
+        check('RISK-2c. a short the V0.10 ladder opened at half size, 14 days in real money without a loss: the ladder does not raise it to full size by itself (it stays at 25% of the account) '
+              'and says so once (V0.10: full size by itself)',
+              a3_.get('action') == 'hold' and a3b_.get('action') == 'hold' and m3_.st['auto'].get('scale') == .5 and abs(w3_ - .25) < 1e-9 and sum('חצי הגודל נשאר' in t_ for t_ in t3_) == 1, (a3_, w3_, t3_))
+        m4_, t4_ = mb9(safety=dict(auto_down_only=False)); a4_ = m4_.auto_live()
+        m5_, t5_ = mb9(safety=dict(auto_down_only=False)); m5_.st['stage'] = 'live'; m5_.st['auto'].update(scale=.5, since=CLK9[0] - 15 * 86400); m5_.live_equity = lambda px: 101.; a5_ = m5_.auto_live()
+        check('RISK-2d. switch margin_safety.auto_down_only off: V0.10 (live by itself at half size; full size after 14 days)', a4_ == dict(action='live', scale=.5) and m4_.st['stage'] == 'live' and a5_ == dict(action='full'), (a4_, a5_))
+        MG9.FROZEN_LIVE = True; m6_, _ = mb9(safety=dict(auto_down_only=False)); a6_ = m6_.auto_live()
+        cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv_ = cx_.get('_doc_V0.11') or {}; lv_ = open(os.path.join(APP, 'live.html'), encoding='utf-8').read()
+        check('RISK-2e. (guard) with the freeze in place nothing goes live either way; the switch is in margin.DEF and config.example.json (margin_safety, on), explained there and in _doc_V0.11; the margin page says the ladder does not move by itself',
+              a6_.get('action') == 'failed' and m6_.st['stage'] == 'paper' and MG9.DEF['safety'].get('auto_down_only') is True and cx_['margin_safety'].get('auto_down_only') is True
+              and 'margin_safety.auto_down_only' in dv_ and 'RISK-2' in (cx_['margin_safety'].get('_doc_auto_down_only') or '') and 'AU.down_only' in lv_, (a6_, m6_.st['stage']))
+    finally:
+        MG9.FROZEN_LIVE = FZ9
+sect('RISK-2', r2)
+
+
+# ---- B9 / RISK-3: every route and code path that can raise real-money exposure, and what each needs
+# The POST routes of the engine and their actions, each classified: raise = what it needs (a consent kind; +gov: the 24-hour governance;
+# phrase: a typed phrase); manual = the user's own setting or order on the page (no rule: recorded in its own journal); lower = it only
+# lowers, stops or cancels; none = no effect on real money (paper, research, data, reading, reports, keys, the books). A new route fails here.
+RT9 = {
+    '/api/live/mode': 'raise:live_on', '/api/live/harvest': 'raise:harvest_real+gov:harvest_real', '/api/live/swing': 'raise:swing', '/api/live/risk': 'raise:lab_rule|manual',
+    '/api/live/experiment': 'raise:experiment', '/api/live/core_mode': 'raise:experiment|lower', '/api/live/resume': 'raise:resume', '/api/one': 'raise:one_real+gov:one_real',
+    '/api/aibrain/authority': 'raise:ai_authority+gov:ai_authority', '/api/loop/envelope': 'raise:envelope', '/api/loop/autonomy': 'raise:autonomy', '/api/loop/accept': 'raise:route_accept',
+    '/api/loop/authority': 'raise:route_accept+gov:authority', '/api/margin/stage': 'raise:margin_live', '/api/margin/pre_approve': 'raise:margin_pre', '/api/margin/test_position': 'raise:margin_test',
+    '/api/margin/config': 'raise:phrase', '/api/safety/risk_reset': 'raise:risk_reset', '/api/margin/discover': 'none:margin_discover',
+    '/api/live/order': 'manual', '/api/live/override': 'manual', '/api/live/dismiss_warning': 'manual', '/api/live/halt_mode': 'manual', '/api/switch_set': 'manual', '/api/lessons/promote': 'manual',
+    '/api/lessons/on': 'manual', '/api/lessons/mode': 'manual', '/api/lab/approve': 'manual', '/api/live/limit_only': 'manual', '/api/margin/resume': 'manual',
+    '/api/live/halt': 'lower', '/api/live/halt_all': 'lower', '/api/live/liquidate': 'lower', '/api/live/harvest_sell_all': 'lower', '/api/live/experiment_stop': 'lower', '/api/live/cancel': 'lower',
+    '/api/live/cancel_foreign': 'lower', '/api/governance/cancel': 'lower', '/api/loop/reject': 'lower', '/api/lessons/off': 'lower', '/api/aibrain/drop_rule': 'lower',
+}
+for k_ in ('/api/tools/restore', '/api/lineage/import', '/api/safety/risk_run', '/api/lessons/', '/api/lessons/seen', '/api/hist28/run', '/api/tools/shutdown', '/api/tools/backupfile', '/api/aisuper/',
+           '/api/aisuper/ask', '/api/aisuper/review', '/api/aisuper/promote', '/api/aisuper/cfg', '/api/aisuper/prereg', '/api/consent/ticket', '/api/installs/quarantine', '/api/installs/stop',
+           '/api/tools/continue', '/api/tools/move_back', '/api/tools/import_keys', '/api/tools/migrate', '/api/missed/run', '/api/report/', '/api/report/test', '/api/report/settings', '/api/verify',
+           '/api/accounts/', '/api/accounts/add', '/api/accounts/remove', '/api/replay', 'action:open_vault', 'action:restart_arena', '/api/exec_auto', '/api/loop/run', '/api/events/', '/api/events/add',
+           '/api/events/drop', '/api/audit/obmodel', '/api/engine9/train', '/api/aibrain/', '/api/aibrain/cfg', '/api/aibrain/tool', '/api/aibrain/decide', '/api/aibrain/relay', '/api/aibrain/note',
+           '/api/aibrain/adopt', '/api/aibrain/rule', '/api/analyst/', '/api/analyst/key', '/api/analyst/cfg', '/api/analyst/ask', '/api/analyst/hypothesis', '/api/factory/', '/api/factory/idea',
+           '/api/factory/test', '/api/margin/', '/api/margin/keys', '/api/margin/read', '/api/live/keys', '/api/live/test', '/api/live/test_margin', '/api/live/test_margin_api', '/api/live/test_order_types',
+           '/api/live/verify_execution', '/api/live/perf_restart', '/api/live/rebase', '/api/live/add_flow', '/api/live/remove_flow', '/api/live/holds'):
+    RT9.setdefault(k_, 'none')
+# The code paths that call a setter able to raise real-money exposure, each with what stands in its way (file, function, setter).
+CP9 = {
+    ('authority.py', 'set', 'set_envelope'): 'the authority on/off (the user\'s click): the envelope at level 1 only lowers; level 2 only with authority.expand_auto (off: S0-21)',
+    ('authority.py', 'set', 'set_autonomy'): 'level 2 only with authority.expand_auto (off by default, S0-21); off sets 0',
+    ('authority.py', 'set', 'set_mode'): 'lessons mode a/c: a tightening lesson in force, an expanding one in shadow',
+    ('authority.py', 'set', 'set_authority'): 'off only (the AI authority the authority itself turned on, when turned off)',
+    ('authority.py', 'release', 'set_autonomy'): 'level 2 only with authority.expand_auto (S0-21)',
+    ('authority.py', 'daily', 'set_harvest'): 'pause and budget cut only (lower)',
+    ('authority.py', 'daily', 'promote'): 'tightening lessons only; an expanding one is a proposal (engine_safety.authority_reduce_only, S0-21)',
+    ('authority.py', 'daily', 'set_authority'): 'only with authority.expand_auto (off: a proposal, S0-21)',
+    ('authority.py', 'apply', 'promote'): 'an approved proposal: route_accept click + governance authority:<kind> (S0-21)',
+    ('engine.py', 'one_set', 'set_route'): 'mode/stake/limit: never above V7 without the approval (engine_safety.one_down_only, RISK-1)',
+    ('engine.py', 'one_apply', 'approve'): 'one_real click + governance one_real (RISK-1)',
+    ('engine.py', 'margin_auto', 'set_stage'): "'paper' only (engine_safety.margin_paper_auto)",
+    ('engine.py', 'margin_prepare', 'set_stage'): "'paper' only",
+    ('engine.py', '_gov_harvest_apply', 'set_harvest'): 'harvest_real click + governance harvest_real:<acct>',
+    ('engine.py', '_gov_ai_apply', 'set_authority'): 'ai_authority click + governance ai_authority',
+    ('engine.py', 'gov_tick', 'set_authority'): 'ai_authority click + governance (engine_safety.gov_ai_atomic off)',
+    ('engine.py', 'exp_', 'set_experiment'): 'auth_routes, the authority\'s experiment route: only an approved proposal (S0-21)',
+    ('engine.py', 'gates_', 'set_core_mode'): "auth_routes, the authority's core-mode route: 'conservative' lowers; 'experiment' needs an experiment on",
+    ('engine.py', 'authority_approve', 'set_authority'): 'ai_authority click (governance off)',
+    ('engine.py', 'do_POST', 'set_mode'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_stage'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'promote'): 'the HTTP routes (RT9)',
+    ('engine.py', 'do_POST', 'approve'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_envelope'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_autonomy'): 'the HTTP routes (RT9)',
+    ('engine.py', 'do_POST', 'accept'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_authority'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_core_mode'): 'the HTTP routes (RT9)',
+    ('engine.py', 'do_POST', 'set_experiment'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_risk'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_swing'): 'the HTTP routes (RT9)',
+    ('engine.py', 'do_POST', 'set_harvest'): 'the HTTP routes (RT9)',
+    ('factory.py', 'step', 'promote'): 'the factory\'s own pipeline (paper): no real money',
+    ('livebot.py', '_hv_release', 'set_harvest'): 'release of the harvest\'s cash to the core (lower)',
+    ('loop.py', '_ladder', 'set_harvest'): 'level 2 only: the envelope (envelope click) + autonomy level 2 (autonomy click) + a harvest confirmed once (harvest_real click); a standing approval',
+    ('loop.py', 'decide', 'set_harvest'): "pause (lower); 'real' only with research_safety.loop.promote_phrase off (on: a proposal accepted with route_accept)",
+    ('loop.py', 'accept', 'set_harvest'): 'route_accept click',
+    ('margin.py', 'auto_live', 'set_stage'): 'never with margin_safety.auto_down_only (RISK-2); V0.10: margin_pre ticket + every lock + FROZEN_LIVE',
+}
+SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk')
+def routes9():
+    s_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read(); i_ = s_.index('    def do_POST(self):'); j_ = s_.index('\nKA=[None]', i_); out_ = []; cur_ = None
+    for ln_ in s_[i_:j_].split('\n'):
+        for m_ in _re9.finditer(r"self\.path(?:\.split\('\?'\)\[0\])?(?:\.startswith\(|==)'(/api/[^']*)'", ln_):
+            out_.append(m_.group(1))
+            if m_.group(1).endswith('/'): cur_ = m_.group(1)
+        m_ = _re9.search(r"split\('(/api/[a-z0-9_]+/)'\)", ln_)
+        if m_: cur_ = m_.group(1)
+        for m_ in _re9.finditer(r"\b(?:a|a_)==\s*'([a-z0-9_]+)'", ln_): out_.append((cur_ or '?') + m_.group(1))
+        for m_ in _re9.finditer(r"b\.get\('action'\)==\s*'([a-z0-9_]+)'", ln_): out_.append('action:' + m_.group(1))
+    return set(out_)
+def paths9():
+    out_ = set(); pat_ = _re9.compile(r"\.(" + '|'.join(SET9) + r")\(")
+    for f_ in sorted(os.listdir(APP)):
+        if not f_.endswith('.py'): continue
+        fn_ = '<module>'
+        for ln_ in open(os.path.join(APP, f_), encoding='utf-8').read().split('\n'):
+            m_ = _re9.match(r"( {0,4})def (\w+)\(", ln_)
+            if m_: fn_ = m_.group(2)
+            for m_ in pat_.finditer(ln_): out_.add((f_, fn_, m_.group(1)))
+    return out_
+def r3():
+    rs_ = routes9(); ps_ = paths9()
+    check('RISK-3a. every POST route of the engine and each of its actions is classified (raise: the approval it needs; manual: the user\'s own setting or order; lower; none): none is missing, none is stale',
+          rs_ == set(RT9), dict(new=sorted(rs_ - set(RT9)), stale=sorted(set(RT9) - rs_)))
+    rk_ = {k_: v_ for k_, v_ in RT9.items() if v_.startswith('raise:')}; kinds_ = {v_.split(':', 1)[1].split('+')[0].split('|')[0] for v_ in rk_.values()} - {'phrase'}
+    gov_ = {v_.split('+gov:')[1] for v_ in rk_.values() if '+gov:' in v_}
+    check('RISK-3b. each route that can raise real money needs an approval kind of the consent registry (the margin 2x leverage: its typed phrase), and the 24-hour governance where it is configured '
+          '(the harvest in real money, the AI\'s authority, the authority\'s proposals, the one decision above V7)',
+          kinds_ <= set(E.CNSN.KINDS) and gov_ == {'harvest_real', 'ai_authority', 'authority', 'one_real'} and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
+          dict(kinds=sorted(kinds_ - set(E.CNSN.KINDS)), gov=gov_))
+    check('RISK-3c. every code path that calls a setter able to raise real-money exposure is listed with what stands in its way: none is missing, none is stale (the one route\'s set_route and approve, the margin ladder)',
+          ps_ == set(CP9), dict(new=sorted(ps_ - set(CP9)), stale=sorted(set(CP9) - ps_)))
+    # driven: no approval, or a forged body flag, changes nothing; the approval does (and waits the 24 hours where configured)
+    FX = dict(_gov=True, force=True, by='authority', approved=True, skip_gov=True)
+    acc0_ = dict(E.ACCTS); b_ = mk_bot('rk'); b_.st['harvest']['confirmed'] = False; E.ACCTS['main'] = b_; lp_ = E.x28_loop(); vs0_ = E.LOOP.st.get('verdicts'); au0_ = dict(E.AIB.st.get('authority') or {})
+    env0_ = json.loads(json.dumps(E.LOOP.st.get('envelope'), default=str)); aut0_ = json.loads(json.dumps(E.LOOP.st.get('autonomy'), default=str))
+    try:
+        for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_ in ('harvest_real:rk', 'ai_authority', 'one_real') or k_.startswith('authority:')]: E.gov_cancel(k_, 'בדיקה')
+        h1_ = post('/api/live/harvest?acct=rk', dict(acct='rk', mode='real', budget=20)); h2_ = post('/api/live/harvest?acct=rk', dict(acct='rk', mode='real', budget=20, **FX))
+        hm_ = b_.st['harvest'].get('mode'); hp_ = pend('harvest_real:rk')
+        h3_ = post('/api/live/harvest?acct=rk', dict(acct='rk', mode='real', budget=20, confirm=CLICK, **FX)); hm3_ = b_.st['harvest'].get('mode'); E.gov_cancel('harvest_real:rk', 'בדיקה')
+        check('RISK-3d. the harvest in real money: no approval, or a body with "_gov", "force", "by", "approved", changes nothing and nothing waits; with the click it waits the 24 hours (the forged flags skip nothing)',
+              h1_.get('ok') is False and h2_.get('ok') is False and hm_ != 'real' and not hp_ and h3_.get('pending') and hm3_ != 'real', (h1_, h2_, h3_))
+        E.LOOP.st['verdicts'] = dict(vs0_ or {}, ai=dict(verdict='מועמד לקידום')); E.AIB.set_authority(False)
+        i1_ = post('/api/aibrain/authority', dict(on=True, **FX)); ia_ = bool((E.AIB.st.get('authority') or {}).get('on')); i2_ = post('/api/aibrain/authority', dict(on=True, confirm=CLICK, **FX))
+        ib_ = bool((E.AIB.st.get('authority') or {}).get('on')); ip_ = pend('ai_authority'); E.gov_cancel('ai_authority', 'בדיקה')
+        check('RISK-3e. the AI\'s authority over the real core: no approval (forged flags too) is refused; with the click it waits the 24 hours, nothing on now',
+              i1_.get('ok') is False and not ia_ and i2_.get('pending') and ip_ and not ib_, (i1_, i2_))
+        s1_ = post('/api/live/swing?acct=rk', dict(acct='rk', on=True, **FX)); s2_ = post('/api/live/risk?acct=rk', dict(acct='rk', lab_rules=['mock_rule'], **FX))
+        x1_ = post('/api/live/experiment?acct=rk', dict(acct='rk', id='mock_idea', budget_usd=20, loss_cap_pct=20, **FX)); c1_ = post('/api/live/core_mode?acct=rk', dict(acct='rk', mode='experiment', **FX))
+        check('RISK-3f. the swing, a lab rule and an experiment with real money, and the core in experiment mode: no approval (forged flags too) is refused and nothing changes',
+              s1_.get('ok') is False and s2_.get('ok') is False and x1_.get('ok') is False and c1_.get('ok') is False and not (b_.st.get('swing_ok') or {}).get('on') and 'mock_rule' not in (b_.cfg.get('lab_rules') or [])
+              and not b_.st.get('experiment') and b_.st.get('core_mode', 'v7') != 'experiment', (s1_, s2_, x1_, c1_))
+        E.LOOP.st['envelope'] = dict(env0_ or {}, on=False); l1_ = post('/api/loop/envelope', dict(on=True, total_usd=50, per_family_usd=50, max_day_loss_usd=5, max_dd_pct=20, allowed=['harvest'], **FX))
+        le_ = bool((E.LOOP.st.get('envelope') or {}).get('on')); E.LOOP.st['envelope'] = dict(env0_ or {}, on=True); l2_ = post('/api/loop/autonomy', dict(level=2, **FX)); la_ = E.LOOP.level()
+        l3_ = post('/api/loop/accept', dict(id='nope', **FX)); l4_ = post('/api/loop/authority', dict(action='approve', kind='ai', **FX))
+        check('RISK-3g. the loop\'s envelope, autonomy level 2, a route\'s acceptance and the authority\'s proposals: no approval (forged flags too) changes nothing',
+              l1_.get('ok') is False and not le_ and l2_.get('ok') is False and la_ < 2 and l3_.get('ok') is False and l4_.get('ok') is False and not pend('ai_authority'), (l1_, l2_, l3_, l4_))
+        mh_ = _tf9.mkdtemp(prefix='b9m_'); T9.append(mh_); os.makedirs(mh_ + '/state'); os.makedirs(mh_ + '/secrets'); E.MARG['b9'] = mb_ = MG9.MarginBot(mh_, name='b9', cfg=dict(deposit_usd=100.), notify=lambda t: None, log=lambda *a: None, api_factory=lambda k, s: Api9())
+        mb_.set_stage('paper'); m1_ = post('/api/margin/stage?acct=b9', dict(acct='b9', stage='live', confirm=True, **FX)); fz_ = MG9.FROZEN_LIVE; MG9.FROZEN_LIVE = False; sw('margin_live', False, 'freeze')
+        m2_ = post('/api/margin/stage?acct=b9', dict(acct='b9', stage='live', confirm=True, **FX)); m3_ = post('/api/margin/pre_approve?acct=b9', dict(acct='b9', confirm=True, **FX))
+        m4_ = post('/api/margin/config?acct=b9', dict(acct='b9', leverage=2, allow_2x=True, **FX)); m5_ = post('/api/margin/test_position?acct=b9', dict(acct='b9', confirm=True, **FX))
+        sw('margin_live', None, 'freeze'); MG9.FROZEN_LIVE = fz_
+        check('RISK-3h. margin with real money: frozen by default; with the freeze lifted, a body with confirm true (forged flags too) does not go live, pre-approve or open a test position '
+              '(critical approvals: a one-time ticket), and 2x leverage needs its own phrase', m1_.get('ok') is False and m2_.get('ok') is False and m3_.get('ok') is False and m4_.get('ok') is False
+              and m5_.get('ok') is False and mb_.st['stage'] == 'paper' and not (mb_.st.get('auto') or {}).get('approved') and int(mb_.cfg.get('leverage') or 1) == 1, (m1_, m2_, m3_, m4_, m5_))
+        E.MARG.pop('b9', None)
+        src_ = open(os.path.join(APP, 'livebot.py'), encoding='utf-8').read(); sm_ = src_.split('    def set_mode(self, mode')[1].split('\n    def ')[0]
+        check('RISK-3i. real money on (live_on) and going on after a stop (resume, twin) are critical approvals (a one-time ticket; confirm true is not one); set_mode asks before it changes the mode',
+              E.CNSN.critical('live_on') and E.CNSN.critical('resume') and E.CNSN.critical('twin') and E.CNSN.ok('live_on', True) is False and E.CNSN.ok('resume', True) is False
+              and "_consent('live_on', confirm)" in sm_ and sm_.index("_consent('live_on', confirm)") < sm_.index("self._cancel_all_bot("), sm_[:200])
+        # the automatic paths: none raises by itself
+        lz_ = lp_.promote('L_none', by='authority') if not getattr(lp_, 'authority_on', False) else dict(ok=False, error='authority on in this run')
+        lz2_ = lp_.promote('L_none', by=None)
+        aa_ = E.AUTH.lim.get('expand_auto'); ar_ = bool(E.ES('authority_reduce_only', True)); lv2_ = E.LOOP.set_autonomy(2, confirm=None)
+        check('RISK-3j. the automatic paths: a lesson is promoted only by your click (the authority without your authority on, or anyone else, is refused); the authority raises nothing by itself '
+              '(authority_reduce_only on, expand_auto off: S0-21 drives it); the ladder\'s level 2 needs your autonomy approval; the one route and the margin ladder: RISK-1a, RISK-2a',
+              lz_.get('ok') is False and lz2_.get('ok') is False and not aa_ and ar_ and lv2_.get('ok') is False and E.LOOP.cfg.get('promote_phrase', True) is not False, (lz_, lz2_, aa_, ar_, lv2_))
+    finally:
+        E.ACCTS.clear(); E.ACCTS.update(acc0_); E.LOOP.st['verdicts'] = vs0_; E.AIB.st['authority'] = au0_; E.AIB.save(); E.MARG.pop('b9', None)
+        E.LOOP.st['envelope'] = env0_; E.LOOP.st['autonomy'] = aut0_
+        for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_ in ('harvest_real:rk', 'ai_authority', 'one_real') or k_.startswith('authority:')]: E.gov_cancel(k_, 'בדיקה')
+sect('RISK-3', r3)
+for h_ in T9: shutil.rmtree(h_, ignore_errors=True)
 
 mks_.shutdown(); mks_.server_close()
 for h_ in B1H: shutil.rmtree(h_, ignore_errors=True)

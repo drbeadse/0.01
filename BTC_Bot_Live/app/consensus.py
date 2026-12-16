@@ -195,6 +195,24 @@ def route_target(v7_target, decision, st):
     return round(x, 4)
 
 
+# V0.11 (stage 0, RISK-1; engine_safety.one_down_only, default on): the route's mode defaults to 'real' and its stake has a floor
+# (e_min x c_min = 12.5% of a step) that evidence cannot remove, so a step ABOVE V7 could move real money with no approval of the user on
+# record. Without an approval record the real route only LOWERS the core's exposure against V7's own spot target (V7ns: V7 without the
+# short, the target the spot account follows); a step above V7 needs the user's click and the governance delay (engine.one_set), and
+# then never more than the stake and the limit the approval covers. Off: V0.10.
+def approved(route):
+    """The user's approval record of the real route's steps above V7, or None. It is written only by approve() when a request made with
+    the click approval came due (engine.one_apply); config.json and the page's mode, stake and limit never write it."""
+    a = (route or {}).get('approved')
+    return a if isinstance(a, dict) and a.get('t') and a.get('how') else None
+
+
+def down_only(target, v7_target):
+    """V0.11 (RISK-1): the route's target with no approval record: never above V7's own (a step below V7 stays as it is)."""
+    if target is None or v7_target is None: return target
+    return round(min(float(target), float(v7_target)), 4)
+
+
 class OnePaper:
     """The paper account of the one decision: one row a day, the exposure decided yesterday earns today's move, 0.3% on every change."""
     def __init__(self, home):
@@ -222,19 +240,37 @@ class OnePaper:
         return dict(value=s.get('value'), exposure=s.get('exposure'), start=s.get('start'), days=len(h), last=s.get('last'), differ_days=sum(1 for x in h if x[3] is not None and abs(x[2] - x[3]) > 1e-9), rule=ONE,
                     rel=s.get('rel'), rel_dd_pts=s.get('rel_dd_pts'), route=dict(ROUTE, **(s.get('route') or {})), route_now=s.get('route_now'))
 
-    def set_route(self, mode=None, max_stake=None, cap_pts=None):
-        """The user manages the real route: off / paper / real, the largest stake (0..1) and the points it may fall behind V7."""
+    def set_route(self, mode=None, max_stake=None, cap_pts=None, down_only=False):
+        """The user manages the real route: off / paper / real, the largest stake (0..1) and the points it may fall behind V7.
+        V0.11 (RISK-1, down_only: engine_safety.one_down_only): leaving 'real' also ends the approval record of steps above V7 (lowering
+        risk applies at once); a larger stake or limit does not widen an approval (engine.one_route holds a step above V7 to what the
+        approval covers)."""
         r = dict(self.st.get('route') or {})
         if mode is not None:
             if mode not in ('off', 'paper', 'real'): return dict(ok=False, error='off, paper או real')
             r['mode'] = mode
             if mode == 'real': r.setdefault('real_since_v006', round(time.time()))      # V0.06: real money only on a choice made on V0.06 or later, in force 24 hours after it (engine.one_route)
-            else: r.pop('real_since_v006', None)
+            else:
+                r.pop('real_since_v006', None)
+                if down_only: r.pop('approved', None)
         try:
             if max_stake is not None: r['max_stake'] = min(1., max(0., float(max_stake)))
             if cap_pts is not None: r['cap_pts'] = min(20., max(.5, float(cap_pts))); r['resume_pts'] = r['cap_pts'] / 2
         except Exception: return dict(ok=False, error='מספר לא תקין')
         self.st['route'] = r; self._save(); return dict(ok=True, route=dict(ROUTE, **r))
+
+    def approve(self, rec):
+        """V0.11 (RISK-1): the user's approval of steps above V7 came due (engine.one_apply): the route is real (its V0.06 clock counted from
+        when the user asked, unless it ran already) and the record says when it was asked and applied, how, and the largest stake and
+        limit it covers."""
+        r = dict(self.st.get('route') or {}); r['mode'] = 'real'
+        r.setdefault('real_since_v006', round(float(rec.get('asked') or time.time())))
+        r['approved'] = dict(rec); self.st['route'] = r; self._save(); return dict(ok=True, route=dict(ROUTE, **r))
+
+    def revoke(self):
+        """V0.11 (RISK-1): the approval of steps above V7 ends now (lowers risk: at once); the route goes on lowering only."""
+        r = dict(self.st.get('route') or {}); had = r.pop('approved', None) is not None
+        self.st['route'] = r; self._save(); return dict(ok=True, revoked=had, route=dict(ROUTE, **r))
 
     def _save(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)

@@ -204,6 +204,8 @@ ENGINE_V006.update(startup_lock='V0.11: מנוע אחד לכל תיקיית בו
 # V0.11 (stage 0, batch B8: S0-27 of the audits), each with its own switch (off = V0.10's behaviour)
 ENGINE_V006.update(hb_pulse='V0.11: הדופק (heartbeat.csv, מה שהשומר קורא) נכתב מחוט משלו; חוט משימות הרקע שנתקע לא נראה כמנוע מת, והדופק מודיע כשהוא לא מתקדם 10 דקות',
                    ops_isolated='V0.11: כל משימת רקע של הדקה (הממשל, החיות, בריאות הזירה, התאומים, שורת השירות) בחוט משלה עם מגבלת זמן; משימה תקועה מדווחת פעם אחת ולא מעכבת את האחרות, והדקה לא ממתינה יותר מ-5 שניות לנעילה של חשבון')
+# V0.11 (stage 0, batch B9: RISK-1 of the audits, the report's section 2.ב), with its own switch (off = V0.10's behaviour)
+ENGINE_V006.update(one_down_only='V0.11: ההחלטה האחת בכסף אמיתי רק מורידה את החשיפה מתחת ל-V7 בלי אישור שלך; צעד מעל V7 רק אחרי לחיצה ו-24 שעות, ולא יותר מהחלק והגבול שאישרת')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
 except Exception: pass
@@ -2254,12 +2256,94 @@ def one_route(tg_):
     except Exception: pass
     s_=CNS.stake(d_,t_,P_.st.get('rel_dd_pts'),bool((P_.st.get('route_now') or {}).get('stopped')),r_,vol_pct=vp_)
     out_=dict(target=CNS.route_target(tg_,d_,s_),v7=round(float(tg_),4),step=d_.get('step') if d_ else 0.,score=d_.get('score') if d_ else None,**s_)
+    if ES('one_down_only',True): one_down(out_,tg_,d_,t_,P_,r_,vp_)      # V0.11 (RISK-1): no step above V7 without the user's approval on record
     prev_=P_.st.get('route_now') or {}
     if (prev_.get('target'),prev_.get('stopped'))!=(out_['target'],out_['stopped']):
         P_.st['route_now']=dict(out_,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())); P_._save()
         if out_['target']!=out_['v7'] or prev_.get('target') not in (None,prev_.get('v7')) or out_['stopped']!=bool(prev_.get('stopped')):
             m_=f"🎯 ההחלטה האחת (כסף אמיתי): יעד הליבה {out_['target']*100:.0f}% (V7: {out_['v7']*100:.0f}%). {out_['why']}"; log('one route',m_); tg(m_)
     return out_ if out_['target'] is not None and abs(out_['target']-out_['v7'])>1e-9 else None
+def one_down(out_,tg_,d_,t_,P_,r_,vp_):
+    """V0.11 (stage 0, RISK-1; engine_safety.one_down_only, default on; off = V0.10). The route defaults to 'real' and its stake has a floor
+    (12.5% of a step even with negative evidence), so a step ABOVE V7 moved real money with no approval of the user on record (a body
+    {mode: 'real'}, or config.json's "one"). Without the approval record (consensus.approved: written only when the user's click came
+    through the governance delay, one_apply) the target is never above V7's own spot target: a step below V7 still lowers exposure. With
+    it, a step above V7 is never larger than the stake and the limit the approval covers (a larger stake or limit set later, or in
+    config.json, does not widen it). out_ is changed in place."""
+    ap_=CNS.approved(P_.st.get('route')); out_['down_only']=ap_ is None
+    if out_.get('target') is None: return out_
+    if ap_ is None:
+        if out_['target']>float(tg_)+1e-12:
+            out_.update(raw_target=out_['target'],target=CNS.down_only(out_['target'],tg_),why=str(out_.get('why') or '')+' · רק הורדה מתחת ל-V7: צעד מעל V7 בכסף אמיתי רק אחרי האישור שלך (דף "למידה")')
+        return out_
+    if out_['target']>float(tg_)+1e-12:
+        try: ms_=min(float(r_.get('max_stake') or 0.),float(ap_.get('max_stake'))); cp_=min(float(r_.get('cap_pts') or 0.),float(ap_.get('cap_pts')))
+        except Exception: ms_=cp_=0.
+        if not ms_>0: ms_=0.
+        c_=dict(r_,max_stake=ms_,cap_pts=cp_ if cp_>0 else .5,resume_pts=(cp_ if cp_>0 else .5)/2)
+        s2_=CNS.stake(d_,t_,P_.st.get('rel_dd_pts'),bool((P_.st.get('route_now') or {}).get('stopped')),c_,vol_pct=vp_); t2_=CNS.route_target(tg_,d_,s2_)
+        if t2_ is not None and t2_<out_['target']-1e-12: out_.update(raw_target=out_['target'],target=max(float(tg_),t2_),approved_cap=True)
+    return out_
+def one_view():
+    """the one decision for the pages (/api/research, the research row); V0.11 (RISK-1): with engine_safety.one_down_only on, also whether
+    the real route may only lower, its approval record, and the request that waits for it (off: V0.10's view)"""
+    v_=one_paper().view()
+    if not ES('one_down_only',True): return v_
+    ap_=CNS.approved(one_paper().st.get('route'))
+    return dict(v_,down_only=ap_ is None,approved=ap_,gov=gov_of('one_real'))
+def one_set(b):
+    """9.9.16: the user manages the one decision's real route (/api/one: mode, the largest stake, the limit behind V7).
+    V0.11 (stage 0, RISK-1; engine_safety.one_down_only, default on; off = V0.10: set_route only). The mode, stake and limit are set as
+    before, but they never let the route step above V7 by themselves (one_down). approve: true asks for steps above V7: it raises risk,
+    so it needs the click approval (consent 'one_real') and takes effect after the governance delay (24 hours, cancellable on the control
+    page; at once when the delay is off); it covers the route's stake and limit as they are when asked. approve: false, or a mode other
+    than 'real', ends the approval and a waiting request at once (lowering risk)."""
+    if not ES('one_down_only',True): return one_paper().set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts'))
+    P_=one_paper()
+    if 'approve' in b and not b.get('approve'):
+        cx_=gov_cancel('one_real','ביטלת את האישור'); r_=P_.revoke(); r_['cancelled']=bool(cx_.get('cancelled')); r_['gov']=gov_of('one_real'); return r_
+    if b.get('mode') is not None or b.get('max_stake') is not None or b.get('cap_pts') is not None:
+        r_=P_.set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts'),down_only=True)
+        if not r_.get('ok'): return r_
+        if b.get('mode') is not None and b.get('mode')!='real':
+            cx_=gov_cancel('one_real','ההחלטה האחת הועברה ל-'+str(b.get('mode'))); r_['cancelled']=bool(cx_.get('cancelled'))
+            return dict(r_,gov=gov_of('one_real'))
+    else: r_=dict(ok=True)
+    if not b.get('approve'): return dict(r_,gov=gov_of('one_real'),down_only=CNS.approved(P_.st.get('route')) is None)
+    rt_={**CNS.ROUTE,**(conf.get('one') or {}),**(P_.st.get('route') or {})}
+    a_=dict(max_stake=float(rt_.get('max_stake') or 0.),cap_pts=float(rt_.get('cap_pts') or 0.))
+    if not gov_delay_on():
+        if not CNSN.ok('one_real',b.get('confirm')): return dict(ok=False,error=consent_err('one_real'),need_confirm=True)
+        r_=one_apply(a_,asked=time.time(),how='click'); r_['gov']=gov_of('one_real'); return r_
+    r_=gov_request('one_real','ההחלטה האחת: צעד מעל V7 בכסף אמיתי',a_,check=lambda: CNSN.ok('one_real',b.get('confirm')),err=consent_err('one_real'),
+                   pre=lambda: None if ES('consensus') else 'ההחלטה האחת כבויה (engine_safety.consensus)')
+    r_['gov']=gov_of('one_real'); return r_
+def one_apply(a_,asked=None,gid=None,how='gov'):
+    """V0.11 (RISK-1): the approval of steps above V7 is written (consensus.OnePaper.approve): when it was asked and applied, how (gov:
+    the click and the 24 hours; click: the delay is off), and the largest stake and limit it covers"""
+    try: ms_=min(1.,max(0.,float(a_.get('max_stake')))); cp_=min(20.,max(.5,float(a_.get('cap_pts'))))
+    except Exception: return dict(ok=False,code='bad_args',error='מספר לא תקין')
+    rec_=dict(t=round(time.time()),asked=round(float(asked or time.time())),how=how,id=gid,max_stake=ms_,cap_pts=cp_,
+              t_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))
+    r_=one_paper().approve(rec_); log('one route approved',how,ms_,cp_)
+    return r_
+def _gov_one_apply(k_,p_):
+    """V0.11 (RISK-1): a due request for steps above V7 is applied and recorded in one step under the governance lock (as the AI authority's,
+    _gov_ai_apply): a cancel from another thread comes first (nothing applied) or finds nothing waiting; one that lands inside takes the
+    approval back"""
+    with GOV_LK:
+        if not _gov_same(k_,p_): return dict(ok=False,code='gone',error='הבקשה בוטלה בינתיים')
+        if not ES('one_down_only',True): return dict(ok=False,code='off',error='engine_safety.one_down_only כבוי: אין צורך באישור')
+        P_=one_paper(); was_=(P_.st.get('route') or {}).get('approved')
+        r_=one_apply(p_.get('args') or {},asked=p_.get('asked'),gid=p_.get('id'),how='gov')
+        if not r_.get('ok'): return r_
+        G_=_gov_load(); c_=(G_.get('pending') or {}).get(k_)
+        if _gov_is(c_,p_): _gov_close(G_,k_,c_,True,None,None,time.time()); _gov_save(G_); return dict(r_,recorded=True)
+        rr_=dict(P_.st.get('route') or {})
+        if was_: rr_['approved']=was_
+        else: rr_.pop('approved',None)
+        P_.st['route']=rr_; P_._save()
+        return dict(ok=False,code='gone',undone=True,error='הבקשה בוטלה בזמן ההפעלה; האישור לא נרשם')
 ARX={'a':None,'t':0,'busy':False}; DVX={'v':None,'t':0}
 def arena():
     if ARX['a'] is None: ARX['a']=ARN.Arena(HOME,log=lambda *a: log(*a))
@@ -2470,7 +2554,7 @@ def margin_prepare():
     build_accounts(start=True); mb_=MARG.get('margin')
     if mb_ is not None:
         mb_.save_keys(k_['margin_key'],k_['margin_secret']); mb_.set_stage('paper')      # 9.9.19: paper at once, so it starts to learn
-    m_="מרג'ין: נוצר חשבון מרג'ין עם המפתח הקיים, והוא רץ על נייר (השורט של V7, בעלויות של CEX.IO). הוא יעבור לכסף אמיתי לבד כשהרשומה על נייר טובה, המנעולים פתוחים, ונתת אישור מראש. מה שחסר מופיע בדף המרג'ין."
+    m_="מרג'ין: נוצר חשבון מרג'ין עם המפתח הקיים, והוא רץ על נייר (השורט של V7, בעלויות של CEX.IO). "+("כשהרשומה על נייר טובה והמנעולים פתוחים הוא יגיד שהוא מוכן; המעבר לכסף אמיתי הוא הלחיצה שלך (V0.11)." if mb_ is not None and mb_.safe('auto_down_only',True) else "הוא יעבור לכסף אמיתי לבד כשהרשומה על נייר טובה, המנעולים פתוחים, ונתת אישור מראש.")+" מה שחסר מופיע בדף המרג'ין."      # V0.11 (RISK-2)
     log('margin account prepared'); tg(m_); return dict(ok=True,text=m_)
 def research():
     if RSX['r'] is None: RSX['r']=ARS.Research(HOME,log=lambda *a: log(*a))
@@ -2600,7 +2684,7 @@ def learning_view():
     except Exception: ex['fails']=None
     for k_,fn_ in (('super',super_view),('replay',replay_view),('multi',multi_view),('arena',lambda: arena().view()),('diversity',diversity_view),('tradeplan',lambda: dict(now=tradeplan_now(),tally=TPX['t'].view() if TPX['t'] is not None else None)),('constants',KST.view),('pace',lambda: dict(PACE,bar_cache=BARC.stats if BARC else None,merge_view=bool(MBUF.get('buf')),merge_fallbacks=MBUF.get('fallbacks',0))),
                    ('v7lab',lambda: json.load(open(f'{HOME}/state/v7lab.json',encoding='utf-8')) if os.path.exists(f'{HOME}/state/v7lab.json') else None),
-                   ('one',lambda: one_paper().view()),('research',lambda: research().view()),('execlearn',lambda: XL.load(HOME))):      # 9.9.14
+                   ('one',one_view),('research',lambda: research().view()),('execlearn',lambda: XL.load(HOME))):      # 9.9.14
         try: ex[k_]=fn_()
         except Exception: ex[k_]=None
     try: ex['liveness']=LVW.view()
@@ -4452,6 +4536,7 @@ def gov_tick():
             if k_=='ai_authority': r_=_gov_ai_apply(k_,p_) if ES('gov_ai_atomic',True) else AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
             elif k_.startswith('harvest_real:'): r_=_gov_harvest_apply(k_,p_)
             elif k_.startswith('authority:'): r_=authority_apply(k_.split(':',1)[1],a_)      # V0.11 (S0-21): an approved proposal of the authority
+            elif k_=='one_real': r_=_gov_one_apply(k_,p_)      # V0.11 (RISK-1): the user's approval of the one decision's steps above V7
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         r_=r_ or {}; ok_=bool(r_.get('ok')); t_=time.time()
         if ok_ and r_.get('recorded'):          # V0.10: applied and recorded in one step under the account's lock (_gov_harvest_apply)
@@ -5191,6 +5276,9 @@ def control_view():
     put('swing',lambda: dict(on=bool((st_.get('swing_ok') or {}).get('on'))))
     put('lab_rule',lambda: dict(on=bool((b_.cfg.get('lab_rules') if b_ else None)),rules=list((b_.cfg.get('lab_rules') or []) if b_ else [])))
     put('experiment',lambda: dict(on=(st_.get('experiment') or {}).get('state')=='on',id=(st_.get('experiment') or {}).get('id')))
+    go_=gov_of('one_real')      # V0.11 (RISK-1): the one decision's steps above V7 (engine_safety.one_down_only)
+    put('one_real',lambda: dict(on=bool(CNS.approved(one_paper().st.get('route'))),down_only=bool(ES('one_down_only',True)),pending=(go_.get('pending') or {}).get('at_s'),last=go_.get('last'),
+                                delay_h=go_.get('delay_h') if go_.get('on') else 0))
     put('envelope',lambda: dict(on=bool((LOOP.st.get('envelope') or {}).get('on'))))
     put('route_accept',lambda: dict(waiting=sum(1 for p_ in (LOOP.st.get('pending') or {}).values() if p_.get('state')=='waiting')))
     put('autonomy',lambda: dict(on=LOOP.level()>0,level=LOOP.level()))
@@ -6715,7 +6803,7 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/replay'): return self.send_(J(replay_view()),jt)
             if self.path.startswith('/api/multi'): return self.send_(J(multi_view()),jt)
             if self.path.startswith('/api/arena'): return self.send_(J(dict(arena().view(),diversity=diversity_view(),book=arena_book_status())),jt)
-            if self.path.startswith('/api/research'): return self.send_(J(dict(research().view(),execlearn=XL.load(HOME),one=one_paper().view())),jt)
+            if self.path.startswith('/api/research'): return self.send_(J(dict(research().view(),execlearn=XL.load(HOME),one=one_view())),jt)
             if self.path.startswith('/api/loop'): return self.send_(J(dict(loop_view_auth(),brain=BRN.view(),research=research_verdicts())),jt)
             if self.path.startswith('/api/plan'):
                 try: return self.send_(J(plan_view()),jt)
@@ -6968,7 +7056,7 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/exec_auto'):                 # 9.9.17: the user takes the automatic waiting time back, or looks for a margin key now
                 r=(LVB.clear_exec_auto('ביטלת מהדף') if b.get('clear') else LVB.find_margin_key() if b.get('margin') else {'ok':False}) if LVB else {'ok':False}; return self.send_(J(r),jt)
             if self.path.startswith('/api/one'):                       # 9.9.16: the user manages the one decision's real route
-                r=one_paper().set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts')); log('one route set',b.get('mode'),b.get('max_stake'),b.get('cap_pts'),r.get('ok')); return self.send_(J(r),jt)
+                r=one_set(b); log('one route set',b.get('mode'),b.get('max_stake'),b.get('cap_pts'),'approve' if b.get('approve') else ('revoke' if 'approve' in b else ''),r.get('ok')); return self.send_(J(r),jt)      # V0.11 (RISK-1): one_set
             if self.path.startswith('/api/loop/authority'):           # V0.02: the authority, on / off / release a freeze (one click; the page asks once)
                 r=authority_set(str(b.get('action') or ''),b.get('kind'),b.get('confirm')); log('authority',b.get('action'),b.get('kind') or '','ok' if r.get('ok') else r.get('error')); return self.send_(J(r),jt)
             if self.path.startswith('/api/loop/autonomy'):            # 9.9.13: the highest rung of the autonomy ladder (2 = raises by itself, with its phrase)

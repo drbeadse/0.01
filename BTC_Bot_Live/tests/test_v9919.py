@@ -57,7 +57,9 @@ check('2f. the engine reads the series once a day and hands them to the arena; t
 class Api:
     def positions(self, pair=None): return []
 mh = tempfile.mkdtemp(); os.makedirs(f'{mh}/state'); os.makedirs(f'{mh}/secrets', exist_ok=True); clock = [1_800_000_000.]; told = []
-mb = MG.MarginBot(mh, name='margin', cfg=dict(deposit_usd=100.), notify=told.append, log=lambda *a: None, clock=lambda: clock[0], api_factory=lambda k, s: Api())
+# V0.11 (stage 0, RISK-2): the ladder of 9.9.19 below is V0.10's, with margin_safety.auto_down_only off (on by default: the ladder no longer moves to real
+# money or to full size by itself; tests/test_v011_stage0.py B9 drives that)
+mb = MG.MarginBot(mh, name='margin', cfg=dict(deposit_usd=100., safety=dict(auto_down_only=False)), notify=told.append, log=lambda *a: None, clock=lambda: clock[0], api_factory=lambda k, s: Api())
 mb.save_keys('k', 's'); r = mb.set_stage('paper'); s0 = mb.auto_status()
 check('3a. paper needs no lock: the account runs on paper at once; the list says everything between it and real money, and which of it only the user can do', r.get('ok') and mb.st['stage'] == 'paper' and not s0['ready'] and any('אישור מראש' in x for x in s0['yours']) and any('פוזיציית בדיקה' in x for x in s0['missing']), s0['missing'])
 pxv = [60000.]

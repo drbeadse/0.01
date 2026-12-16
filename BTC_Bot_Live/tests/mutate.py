@@ -274,6 +274,15 @@ MUT = [
     ('engine.py', "            elif not lk_.acquire(timeout=wait): log('harvest reserve',n_,'executor busy: next minute'); continue", "            elif not lk_.acquire(): continue", 'test_v011_stage0.py', 'S0-27: הדקה מחכה לנעילה של חשבון לאורך כל צעד איטי מול הבורסה'),
     ('engine.py', "    if now-t_>float(ES('hb_loop_alert_s',600) or 600):", "    if False:", 'test_v011_stage0.py', 'S0-27: לולאת משימות הרקע תקועה ואף אחד לא יודע (הדופק ממשיך)'),
     ('engine.py', "        if r_ and r_['th'].is_alive(): return None\n        return fn(*a)", "        return fn(*a)", 'test_v011_stage0.py', 'S0-27: כיבוי ops_isolated מריץ משימה ליד העותק התקוע שלה'),
+    # V0.11 stage 0, B9 (RISK-1, RISK-2, RISK-3: the report's section 2.ב)
+    ('consensus.py', "    return round(min(float(target), float(v7_target)), 4)", "    return round(float(target), 4)", 'test_v011_stage0.py', 'RISK-1: ההחלטה האחת מעלה את יעד הליבה מעל V7 בכסף אמיתי בלי אישור'),
+    ('engine.py', "    if ES('one_down_only',True): one_down(out_,tg_,d_,t_,P_,r_,vp_)", "    if False: one_down(out_,tg_,d_,t_,P_,r_,vp_)", 'test_v011_stage0.py', 'RISK-1: המסלול לכסף אמיתי לא בודק רשומת אישור (רצפת החלק מזיזה כסף למעלה)'),
+    ('engine.py', "check=lambda: CNSN.ok('one_real',b.get('confirm'))", "check=lambda: True", 'test_v011_stage0.py', 'RISK-1: בקשה לצעד מעל V7 בלי אישור בלחיצה נרשמת'),
+    ('engine.py', "        if t2_ is not None and t2_<out_['target']-1e-12: out_.update(", "        if False: out_.update(", 'test_v011_stage0.py', 'RISK-1: חלק גדול יותר שנקבע אחרי האישור מרחיב אותו'),
+    ('consensus.py', "                if down_only: r.pop('approved', None)", "                pass", 'test_v011_stage0.py', 'RISK-1: יציאה ממצב real משאירה את האישור לצעד מעל V7'),
+    ('margin.py', "            if self.safe('auto_down_only', True): return self._auto_hold(A, s, au, now)", "            if False: return self._auto_hold(A, s, au, now)", 'test_v011_stage0.py', "RISK-2: הסולם מעביר את המרג'ין לכסף אמיתי לבד"),
+    ('livebot.py', "            if on and not _consent('swing', confirm):", "            if False:", 'test_v011_stage0.py', 'RISK-3: התנודה הקצרה עוברת לכסף אמיתי בלי אישור'),
+    ('engine.py', "check=lambda: CNSN.ok('harvest_real',b.get('confirm'))", "check=lambda: True", 'test_v011_stage0.py', 'RISK-3: בקשה לקציר בכסף אמיתי בלי אישור בלחיצה נרשמת'),
 ]
 
 
