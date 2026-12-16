@@ -507,6 +507,28 @@ V006_SAFE.update(risk_down_resize=(True, 'הורדת חוגת הסיכון או 
 # minutes of retries with its dollars set aside). Off = V0.10.
 V006_SAFE.update(hv_reserve_nolock=(True, 'הדקה של המנוע לוקחת את הנעילה של החשבון רק כשהדולרים השמורים לבקשת קציר משתנים. כבוי = V0.10'),
                  hv_bad_value=(True, 'תקרת הפסד, מספר רמות או יתרת צל שאינם מספר נדחים עם משפט (code bad_value), גם בבקשה של 24 שעות. כבוי = V0.10'))
+# V0.11 (stage 0, batch B1: S0-01, S0-10, S0-17 of the audits). Each one off = V0.10 exactly.
+# S0-17: state.json was written every step with no fsync and no older copy, and an unreadable file loaded as an empty account (mode off, no lots,
+# no orders, no alert). state_fsync: the file is flushed to the disk before its rename; state_gens: state.json.1/.2 (one every state_gen_s
+# seconds) and the loader falls back to them; state_unreadable_halt: when no copy can be read the account starts with a manual stop and a message.
+# S0-01: an order was kept only in memory until the end of the step, so a crash after the send forgot it (its fill left BTC the books never knew).
+# wal_place: the books are written before each real order is sent (a new buy is refused when they cannot be), and once after a start an order of
+# the previous run that no sleeve points to is linked back to it, or cancelled; orphan_recover: a filled order of the bot the books never saw,
+# sent just before the previous run stopped, is booked when a fresh balance shows exactly it; verify_books: the execution check's two test
+# orders go through the books (their BTC is the core's if the sell-back fails).
+# S0-10: an order not found for 120 s was declared lost and its sleeve bought again at once, so a late fill doubled the buy. lost_hold: no new
+# buy of that sleeve for lost_hold_h hours while a lost buy is unresolved (sells and exits are never held); a lost order is looked up for
+# lost_watch_days days (V0.10: 24 hours), and a late fill of the core makes the core trade back to its target.
+V006_SAFE.update(state_fsync=(True, 'קובץ המצב נכתב לדיסק (fsync) לפני ההחלפה, כך שהפסקת חשמל לא משאירה קובץ ריק. כבוי = V0.10'),
+                 state_gens=(True, 'שני עותקים קודמים של קובץ המצב (state.json.1/.2), והטעינה נופלת אליהם כשהקובץ לא קריא. כבוי = V0.10'),
+                 state_gen_s=(300, 'כל כמה שניות נשמר עותק קודם של קובץ המצב'),
+                 state_unreadable_halt=(True, 'כשאף עותק של קובץ המצב לא קריא: החשבון עולה עם עצירה ידנית והודעה, לא כחשבון ריק. כבוי = V0.10'),
+                 wal_place=(True, 'הספרים נכתבים לדיסק לפני שליחת כל פקודה אמיתית, ואחרי הפעלה פקודה של הריצה הקודמת מחוברת חזרה למסלול שלה. כבוי = V0.10'),
+                 orphan_recover=(True, 'מילוי של פקודת הבוט שלא נרשם לפני שהבוט נעצר נרשם בספרים, רק כשהיתרה בבורסה מראה בדיוק אותו. כבוי = V0.10'),
+                 verify_books=(True, 'שתי פקודות הבדיקה של אימות הביצוע נרשמות בספרים (הביטקוין שלהן שייך לליבה). כבוי = V0.10'),
+                 lost_hold=(True, 'קנייה שלא נמצאה בבורסה: המסלול לא קונה שוב עד שתתברר (עד lost_hold_h שעות); מכירות ויציאות לא נעצרות. כבוי = V0.10'),
+                 lost_hold_h=(2.0, 'כמה שעות מסלול ממתין לקנייה שלא נמצאה לפני שהוא קונה שוב'),
+                 lost_watch_days=(7, 'כמה ימים הבוט ממשיך לחפש פקודה שלא נמצאה (V0.10: יום אחד)'))
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -522,6 +544,11 @@ class LiveBot:
         for k_, x_ in (self.st.get('safety_set') or {}).items():      # V0.06: a switch the user set on the safety page (with its reason) outlives a restart
             self.cfg.setdefault('safety', {})[k_] = x_.get('v')
         self._boot = clock(); self._my_cids = set(); self._twin_after = self._boot     # 9.9.5: this process's start and the order ids it sent (safety.twin_guard)
+        # V0.11 (S0-01): what the books held when this process started (the previous run's last write, its orders and their fills)
+        self._prev_saved_at = self.st.get('saved_at'); self._boot_cids = set(self.st.get('orders') or {}); self._booted = False; self._orphan_done = False
+        self._boot_filled = {c_: float((r_ or {}).get('filled') or 0.) for c_, r_ in (self.st.get('orders') or {}).items()}
+        try: self._boot_notes()                      # V0.11 (S0-17): the books came from an older copy, or none could be read
+        except Exception: pass
         self.status = {}; self._need_bal = False; self.last_bal = None; self.last_quote = None; self._bal_t = 0; self._streak = 0
         if not self.st.get('flows_v80') and self.st.get('started_at') and os.path.exists(f'{self.dir}/equity.csv'):
             try: self.reconstruct_flows(); self.save()          # 8.0: also when trading is off (after an upgrade or a move), so the page is right at once
@@ -576,8 +603,11 @@ class LiveBot:
         return RealVenue(self.api_factory(k['key'], k['secret']), self.account(), self.st.get('limits')).balances()
 
     def _load(self):
-        try: s = json.load(open(f'{self.dir}/state.json', encoding='utf-8'))
-        except Exception: s = {}
+        self._restored = None; self._bad_state = []; self._unreadable = None
+        if self.safe('state_gens', True) or self.safe('state_unreadable_halt', True): s = self._load_gens()       # V0.11 (S0-17)
+        else:
+            try: s = json.load(open(f'{self.dir}/state.json', encoding='utf-8'))
+            except Exception: s = {}
         s.setdefault('mode', 'off'); s.setdefault('limit_only', bool(self.cfg.get('limit_only'))); s.setdefault('halts', []); s.setdefault('pauses', {})
         s.setdefault('orders', {}); s.setdefault('chases', {}); s.setdefault('day', {}); s.setdefault('events', []); s.setdefault('test', None)
         s.setdefault('ext_seen', [])
@@ -591,12 +621,109 @@ class LiveBot:
             s.setdefault(k, v)
         return s
 
+    def _load_gens(self):
+        """V0.11 (S0-17, safety.state_gens / state_unreadable_halt): state.json, else its older copies state.json.1 and .2 (state_gens). A copy
+        is good when it is JSON and a dict. V0.10 read an unreadable state.json as {} (an empty account: mode off, no lots, no orders, no flows,
+        and no word of it). A copy used because state.json was unreadable keeps its mode (the power-cut case; the orders sent after it are looked
+        up on the exchange: orphan_recover); one used because state.json was missing, or one older than a restore (state/restored.json), starts
+        with real money off. When files exist and none can be read: an empty account with a manual stop (state_unreadable_halt) and a message
+        after the start; the unreadable files are kept, renamed state.json.bad-<time>, before anything is written."""
+        names = ['state.json'] + (['state.json.1', 'state.json.2'] if self.safe('state_gens', True) else [])
+        seen = []
+        for n_ in names:
+            f_ = f'{self.dir}/{n_}'
+            if not os.path.exists(f_): continue
+            seen.append(n_)
+            try:
+                with open(f_, encoding='utf-8') as fh_: x_ = json.load(fh_)
+            except Exception: x_ = None
+            if not isinstance(x_, dict): self._bad_state.append(n_); continue
+            if n_ != 'state.json':
+                mt_ = os.path.getmtime(f_); miss_ = 'state.json' not in seen
+                rp_ = os.path.join(self.home, 'state', 'restored.json')
+                after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_
+                off_ = (miss_ or after_restore) and x_.get('mode') == 'live'
+                if off_: x_['mode'] = 'off'; x_['resume_live'] = True
+                bad_mt = None
+                try: bad_mt = os.path.getmtime(f'{self.dir}/state.json') if not miss_ else None
+                except OSError: pass
+                self._restored = dict(name=n_, t=mt_, missing=miss_, forced_off=off_, after_restore=after_restore, bad_mtime=bad_mt, saved_at=x_.get('saved_at'))
+            return x_
+        if seen and self.safe('state_unreadable_halt', True):
+            self._unreadable = list(seen)
+            why = ('קובץ המצב לא קריא (state_unreadable): ' + ', '.join(seen) + '. החשבון עלה כבוי ועצור, בלי ספרים. שחזר מגיבוי (דף גיבוי וייצוא) או בדוק את הקבצים; '
+                   'הקבצים הפגומים נשמרו בשם state.json.bad-<זמן>.')
+            return dict(halts=[dict(kind='manual', reason=why, t=self.clock())])
+        return {}
+
+    def _boot_notes(self):
+        """V0.11 (S0-17): what the start found, said once after the books are loaded (with a push)."""
+        r = self._restored
+        if r:
+            when_ = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(float(r['t'])))
+            txt = (f"קובץ המצב {'חסר' if r.get('missing') else 'לא היה קריא'}: הספרים נקראו מהעותק {r['name']} מ-{when_} UTC. "
+                   'פקודות שנשלחו אחריו נבדקות מול הבורסה (מילוי שהיתרה מראה נרשם).')
+            if r.get('forced_off'): txt += ' המסחר האמיתי כובה' + (' (העותק ישן מהשחזור האחרון)' if r.get('after_restore') else '') + ': הפעל מחדש כשאתה מוכן.'
+            self._event('fix', txt, push=True)
+        if self._unreadable: self._event('error', str(self.st['halts'][0].get('reason') if self.st.get('halts') else 'state_unreadable'), push=True)
+
+    def _persist(self):
+        """V0.11 (S0-17 and S0-01): the state file written as one durable step. state_fsync: the data reaches the disk (flush + fsync, and the
+        folder entry on POSIX) before the rename, so a power cut leaves the old file or the new one, never an empty one (V0.10 renamed an
+        unflushed file). state_gens: every state_gen_s seconds the current file becomes state.json.1 (and .1 becomes .2) by a hard link (a copy
+        where links do not work), so state.json itself is never missing. orphan_recover: the write time is kept (saved_at). Unreadable files
+        found at the start are renamed state.json.bad-<time> before the first write. Both switches off = V0.10's write exactly."""
+        with self.lock:
+            p = f'{self.dir}/state.json'; fs = bool(self.safe('state_fsync', True)); gens = bool(self.safe('state_gens', True))
+            if self.safe('orphan_recover', True): self.st['saved_at'] = self.clock()
+            if not fs and not gens and not getattr(self, '_bad_state', None):
+                json.dump(self.st, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, default=str); os.replace(p + '.tmp', p); return
+            bad_ = list(getattr(self, '_bad_state', None) or [])
+            rot = gens and os.path.exists(p) and 'state.json' not in bad_ and self.clock() - float(self.st.get('_gen_t') or 0) >= float(self.safe('state_gen_s', 300) or 300)
+            g0 = self.st.get('_gen_t')
+            if rot: self.st['_gen_t'] = self.clock()
+            try: data = json.dumps(self.st, ensure_ascii=False, default=str).encode('utf-8')      # serialised first: a failure leaves every file as it was
+            except Exception:
+                if rot: self.st['_gen_t'] = g0
+                raise
+            if bad_:
+                stamp_ = time.strftime('%Y%m%d_%H%M%S', time.gmtime(self.clock()))
+                for n_ in bad_:
+                    try: os.replace(f'{self.dir}/{n_}', f'{self.dir}/{n_}.bad-{stamp_}')
+                    except OSError: pass
+                self._bad_state = []
+            if rot:
+                try:
+                    if os.path.exists(p + '.1'): os.replace(p + '.1', p + '.2')
+                    t1 = p + '.1.tmp'
+                    if os.path.exists(t1): os.remove(t1)
+                    try: os.link(p, t1)
+                    except (OSError, AttributeError, NotImplementedError):
+                        with open(p, 'rb') as a_, open(t1, 'wb') as b_: b_.write(a_.read())
+                    os.replace(t1, p + '.1')
+                except Exception as e: self.log('live state copy', f'{type(e).__name__}: {e}'[:200])
+            try:
+                with open(p + '.tmp', 'wb') as f_:
+                    f_.write(data); f_.flush()
+                    if fs: os.fsync(f_.fileno())
+                os.replace(p + '.tmp', p)
+            except BaseException:
+                try: os.remove(p + '.tmp')
+                except OSError: pass
+                raise
+            if fs and os.name != 'nt':
+                try:
+                    fd_ = os.open(self.dir, os.O_RDONLY)
+                    try: os.fsync(fd_)
+                    finally: os.close(fd_)
+                except OSError: pass
+
     def save(self):
         with self.lock:
             if isinstance(self.venue, SimVenue): self.st['sim'] = self.venue.dump()
-            self.st['events'] = self.st['events'][-300:]; p = f'{self.dir}/state.json'
+            self.st['events'] = self.st['events'][-300:]
             self._xp_scan(); self._archive_orders()
-            json.dump(self.st, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, default=str); os.replace(p + '.tmp', p)
+            self._persist()
 
     def _archive_orders(self, keep=300, age_days=3.):
         """8.1: final orders older than a few days move to orders_archive.jsonl (the orders page reads both), so state.json stays small
