@@ -134,5 +134,29 @@
  {
   "name": "shadow: the paper lot is sold at its target",
   "ok": true
+ },
+ {
+  "name": "V0.10: the case: the request fits (the core's BTC counts), the core is on its 70% target and the missing dollars are under its band; with the switch off the core does not sell",
+  "ok": true
+ },
+ {
+  "name": "V0.10: with the switch on (the default) the core sells to free the missing dollars (the gap rounded up to one minimum-size sell), and the request has its dollars when it comes due",
+  "ok": true
+ },
+ {
+  "name": "V0.10: ...and it applies (V0.09 and the first fix: \"bigger than the free dollars\")",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the refusals carry their code: not live, no budget, no room for the budget, under one exchange minimum; set_harvest answers with the same codes",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the case, with the switch off (V0.09's count): the chase between orders takes part of the dollars set aside, and the due request is refused with code no_room",
+  "ok": true
+ },
+ {
+  "name": "V0.10: with the switch on (default) the chase does not count against the dollars set aside (its own next order is sized without them), and the request applies",
+  "ok": true
  }
 ]

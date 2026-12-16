@@ -339,6 +339,8 @@ async function hvSet(b){$('hv_msg').textContent='שולח…';$('hv_msg').classN
 /* V0.10: real money always asks here, and says when it takes effect: the server asks for the approval on every request that goes through
    the 24-hour governance, and until V0.09 the button "כסף אמיתי" sent none and the approval row was hidden once the harvest had been real */
 function hvReal(){const G=(S&&S.gov_harvest)||{},d=G.on?G.delay_h:0,H=(S&&S.harvest)||{};
+ /* V0.10: with no budget the server refuses (קבע יתרה); said here before the approval window opens, not after the click (the server check stays) */
+ if(!(+H.budget>0)){$('hv_msg').textContent='קבע יתרה למסלול (בדולרים) לפני ההפעלה: כתוב סכום ב"יתרה למסלול $" ולחץ "עדכן יתרה". לא נשלח דבר.';$('hv_msg').className='m bad';try{$('hv_budget').focus()}catch(e){}return}
  approve('harvest_real','קציר טווח בכסף אמיתי? קניות במדרגות ומכירה ביעד, ביתרה שקבעת ('+hvn(H.budget||0)+'$).'+(d?' השינוי מגדיל סיכון, ולכן ייכנס לתוקף '+d+' שעות אחרי האישור. עד אז המסלול לא קונה, והיתרה שמורה לו: הליבה לא קונה בה, ואם צריך היא מוכרת ביטקוין כדי לפנות אותה. אפשר לבטל כאן או בדף בקרה, והיתרה חוזרת לליבה.':''))
   .then(c=>{if(c)hvSet({mode:'real',confirm:c});else{$('hv_msg').textContent='בוטל, לא נשלח דבר';$('hv_msg').className='m'}})}
 async function hvGovCancel(){const p=((S&&S.gov_harvest)||{}).pending;if(!p)return;let r;try{r=await post2('/api/governance/cancel',{kind:p.kind,where:'live'})}catch(e){r={ok:false,error:'אין קשר למנוע'}}
@@ -353,7 +355,8 @@ function hvRender(){if(!S||!S.harvest)return;const H=S.harvest,R=H.real||{},Sh=H
  const G=S.gov_harvest||{},P=G.pending,La=G.last,fl=!P&&La&&La.result==='נכשל'&&H.mode!=='real';
  $('hv_confirm_row').style.display=(H.mode!=='real'&&!P)?'':'none';$('hv_real_note').textContent=G.on?`מגדיל סיכון: נכנס לתוקף ${G.delay_h} שעות אחרי האישור, ואפשר לבטל עד אז`:'';
  $('hv_gov_row').style.display=(P||fl)?'':'none';$('hv_gov_cancel').style.display=P?'':'none';$('hv_gov').className=P?'warn':'bad';
- $('hv_gov').textContent=P?`ממתין: הקציר עובר לכסף אמיתי ב-${P.at_s} UTC (אושר ב-${P.asked_s} UTC). עד אז המסלול לא קונה${H.reserve?`, ו-${hvn(H.reserve)}$ שמורים לו (הליבה לא משתמשת בהם)`:''}. אפשר לבטל כאן או בדף בקרה.`:(fl?`הבקשה מ-${La.asked_s} לא הופעלה (${La.t}): ${La.error||''}`:'');
+ $('hv_gov').textContent=P?(P.tries?`הגיע הזמן (${P.at_s} UTC), אבל הקציר עוד לא עבר לכסף אמיתי: ${P.last_error||''} הבוט מנסה שוב כל דקה עד ${P.until_s} UTC (ניסיון ${P.tries})${H.reserve?`, ו-${hvn(H.reserve)}$ נשארים שמורים לו`:''}. אפשר לבטל כאן או בדף בקרה.`
+  :`ממתין: הקציר עובר לכסף אמיתי ב-${P.at_s} UTC (אושר ב-${P.asked_s} UTC). עד אז המסלול לא קונה${H.reserve?`, ו-${hvn(H.reserve)}$ שמורים לו (הליבה לא משתמשת בהם)`:''}. אפשר לבטל כאן או בדף בקרה.`):(fl?`הבקשה מ-${La.asked_s} לא הופעלה (${La.t}): ${La.error||''}`:'');
  const st=R.stats||{},ss=Sh.stats||{};
  $('hv_k').innerHTML=hvkpi('מצב',M[H.mode]||H.mode,H.since?'מאז '+H.since:'')+hvkpi('שווי המסלול (אמיתי)',R.value!=null?hvn(R.value)+'$':'—',R.budget?`יתרה שהוקצתה ${hvn(R.budget)}$`:'',R.pnl_usd>0?'up':R.pnl_usd<0?'dn':'')
   +hvkpi('רווח (אמיתי)',R.pnl_usd!=null?(R.pnl_usd>=0?'+':'')+hvn(R.pnl_usd,4)+'$':'—',st.closed!=null?`${st.closed} נסגרו · ${st.open} פתוחות`:'',R.pnl_usd>0?'up':R.pnl_usd<0?'dn':'')

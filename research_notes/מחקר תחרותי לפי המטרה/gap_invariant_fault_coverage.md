@@ -148,3 +148,23 @@ the window minus the clean twin's <= 1 AND zero steps in which an exposure-reduc
 - The mock and the replay venue fill differently from CEX.IO (no queue on the mock, minute resolution on the replay). Their false-alarm
   rates are lower bounds on the noise of a real exchange for the book invariants.
 - O2 and F42 can only be detected by a checker that runs outside the executor step; the harness runs it from the outside.
+
+### 0.8 Freeze record (written 2026-12-16 01:45 UTC, after the in-sample runs, before any held-out run)
+Implementation corrections made after the first harness runs and before tuning (each re-run on the in-sample data, none uses held-out data):
+1. O4 now honours the W2 rule's typed reasons literally ("no typed reason (user halt, pending order)", 4.2 W2). First version: none;
+   second: any core chase; final ("typed2"): a live core order, or a chase that placed an order in the last 30 minutes, or a manual halt.
+   A chase that cannot place (a cap, a pause) is not a typed reason (found on E23: the blocked chase hid the stuck sell from O4).
+2. Scenario repairs: injected harvest lots are made with the ladder's own `open_lot` (hand-made lots lacked `ent` and made `_harvest`
+   raise every step); E03b uses a USD-denominated minimum and a closed daily gate (with the BTC minimum the resting buy fills on the way down
+   and the stuck state never forms); E06 uses a 37.6$ gap (3 slices of 12.53$ < 12.61$); E26 raises the refusal as an HTTP 422 exception;
+   E28 refuses the sell-back through the bot's own api factory; the I7b check counts a filled unknown order only for 24 h after its fill.
+3. Oracle signatures for clean-run classification: unbooked fill, unknown open order (after a kill), BTC-charged sell fee, deposit not
+   recorded, exit blocked by a pause or cap while a sell chase exists, and "account too small for one V7 step" (O3 is then a true statement).
+4. I7a (write-ahead) is excluded from detection credit and from false-alarm counts: it fires on every order in both trees (the code has no
+   write-ahead), so it cannot discriminate; reported separately.
+
+**Frozen variant (selection rule of 0.4 applied to in-sample replay 62.1 weeks + state machine 35.2 weeks, 4 fee settings x 261 examples):
+tol = 0.25 USD, g = 2 consecutive checks, collar c = 1.003, X = 1 h, N = 3, o = 0.** 144 of 216 variants met <= 0.5 false alerts/week;
+all variants with g = 1 failed (2.70-2.73/week, almost all I2 transients while a deposit waits for its second balance read).
+In-sample pooled rate of the frozen variant: 0.144 false alerts per account-week (replay 2 O4 / 62.1 weeks; machine 6 I6 + 3 I9 + 3 O4 /
+35.2 weeks). Held-out data (replay 2025-12-09..2026-12-09 and the state machine with seed 20261216) have not been run yet.

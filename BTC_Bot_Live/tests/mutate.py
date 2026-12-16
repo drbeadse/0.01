@@ -122,6 +122,14 @@ MUT = [
     ('livebot.py', "        elif self.safe('hv_test_gate', True) and (tn_ := self._hv_test_now()) and tn_.get('passed') is False:", "        elif False:", 'test_v008_safety.py', 'קציר קונה כשהמבחן שלו נכשל'),
     ('livebot.py', "        if self.clock() - float(h['blocked_since']) < wait_h * 3600 or free < .5: return None", "        return None", 'test_v008_safety.py', 'הכסף של קציר תקוע לא חוזר לליבה'),
     ('lineage.py', "                    out += ins; added += len(ins); tail *= k2; b[1] = round(float(b[1]) * k2, 6)", "                    out += ins; added += len(ins)", 'test_v008_safety.py', 'מילוי פער בלי לשמור על התשואה ביום התפר'),
+    # V0.10: the request's body cannot skip the governance or the approval; a due harvest request that fails for a reason that clears by itself is retried
+    ('engine.py', "if b.get('mode')=='real' and gov_delay_on() and ((bot", "if b.get('mode')=='real' and gov_delay_on() and not b.get('_gov') and ((bot", 'test_v006_research.py', 'קציר: _gov בגוף הבקשה מדלג על 24 השעות'),
+    ('engine.py', "confirm=b.get('confirm'),max_loss_pct=b.get('max_loss_pct'),shadow_budget", "confirm=CNSN.CLICK if b.get('_gov') else b.get('confirm'),max_loss_pct=b.get('max_loss_pct'),shadow_budget", 'test_v006_research.py', 'קציר: _gov בגוף הבקשה עובר כאישור בלחיצה'),
+    ('engine.py', "if bool(b.get('on')) and gov_delay_on():", "if bool(b.get('on')) and gov_delay_on() and not b.get('_gov'):", 'test_v006_research.py', 'סמכות AI: _gov בגוף הבקשה מדלג על 24 השעות'),
+    ('livebot.py', "HV_CLEARS = frozenset(('no_room', 'no_free', 'below_min'))", "HV_CLEARS = frozenset()", 'test_v006_research.py', 'בקשת קציר שהגיע זמנה נכשלת מיד על סיבה שעוברת מעצמה'),
+    ('engine.py', "                if again_ and t_<until_:", "                if again_:", 'test_v006_research.py', 'בקשת קציר מנוסה שוב בלי סוף (החלון לא נגמר)'),
+    ('engine.py', "G_=_gov_load(); c_=G_['pending'].get(k_)", "G_=_gov_load(); c_=G_['pending'].setdefault(k_,dict(p_))", 'test_v006_research.py', 'ביטול בזמן הניסיון נדרס והבקשה חוזרת'),
+    ('livebot.py', "            if rv_ > 0: res = min(res, max(b['USD']['total'] - b['USD']['hold'] - rv_, 0.))", "            pass", 'test_v81_live_harvest.py', 'קניית ליבה בין שתי פקודות נספרת על חשבון הדולרים השמורים לבקשה'),
 ]
 
 

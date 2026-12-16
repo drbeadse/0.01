@@ -105,5 +105,24 @@ check('V0.10: with the switch on (the default) the core sells to free the missin
       s2 > s1 and b3.hv_reserve_short() < .01 and b3.hv_real_check(13., wait=False) is None, (s1, s2, b3.hv_reserve_short(), b3.free_usd(exclude='harvest'), b3.hv_real_check(13., wait=False), b3.st['core'].get('gap_why')))
 r = b3.set_harvest(mode='real', confirm=LB.HV_CONFIRM)
 check('V0.10: ...and it applies (V0.09 and the first fix: "bigger than the free dollars")', r.get('ok') and r['harvest']['mode'] == 'real', r.get('error'))
+# V0.10 (the final verifier): the refusals carry a code (the governance retries by it, not by the Hebrew text), and a core buy chase between two
+# orders when a waiting request comes due: counted at ask x 1.01 for its whole size it ate the 0.5% cushion of the dollars set aside, and
+# set_harvest refused "bigger than the free dollars" while the exchange showed them free. Its next order is sized without them (free_usd of the
+# chase), so it no longer counts against them (live.safety.hv_reserve_chase; off = V0.09's count).
+reset(usd=100., btc=0., px=70000.); home4 = tempfile.mkdtemp(); os.makedirs(f'{home4}/state')
+b4 = LB.LiveBot(home4, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), notify=lambda m: None, log=lambda *a: None); b4.save_keys(MK.KEY, MK.SECRET, 'sub1'); BOTS[:] = [b4]
+w0 = b4.hv_real_why(30.); r = b4.set_mode('live', LB.CONFIRM); t_ = getattr(b4, '_test_thread', None); (t_.join(30) if t_ else None); b4.set_plan(dict(PLAN)); steps(b4, 1)
+w1, w2, w3 = b4.hv_real_why(0.), b4.hv_real_why(5000.), b4.hv_real_why(5.); w4 = b4.set_harvest(mode='real')
+check('V0.10: the refusals carry their code: not live, no budget, no room for the budget, under one exchange minimum; set_harvest answers with the same codes',
+      (w0 or {}).get('code') == 'not_live' and (w1 or {}).get('code') == 'no_budget' and (w2 or {}).get('code') == 'no_room' and (w3 or {}).get('code') == 'below_min' and b4.hv_real_why(30.) is None
+      and w4.get('code') in ('need_confirm', 'no_budget') and set(('no_room', 'no_free', 'below_min')) == set(LB.HV_CLEARS) and not (LB.HV_CLEARS & {'not_live', 'need_confirm', 'no_budget'}), (w0, w1, w2, w3, w4))
+b4.set_harvest(budget=30.); b4.hv_set_reserve(True); rv4 = b4.hv_reserve(); q4 = b4.eq_used(b4.last_quote) / b4.last_quote['mid']
+b4.st['chases']['c1'] = dict(id='c1', sleeve='core', side='buy', qty=q4, filled=0., cid=None, start=b4.clock(), urgent=False, market=False)       # between two orders: none on the exchange
+b4.cfg.setdefault('safety', {})['hv_reserve_chase'] = False; fo = b4.free_usd(exclude='harvest'); ro = b4.set_harvest(mode='real', confirm=LB.HV_CONFIRM)
+check('V0.10: the case, with the switch off (V0.09\'s count): the chase between orders takes part of the dollars set aside, and the due request is refused with code no_room',
+      fo < 30. and not ro['ok'] and ro.get('code') == 'no_room' and 'גדולה מהדולרים הפנויים' in ro['error'] and b4.st['harvest']['mode'] != 'real', (fo, rv4, ro))
+b4.cfg['safety']['hv_reserve_chase'] = True; fn = b4.free_usd(exclude='harvest'); fc = b4.free_usd(exclude='c1'); rn = b4.set_harvest(mode='real', confirm=LB.HV_CONFIRM)
+check('V0.10: with the switch on (default) the chase does not count against the dollars set aside (its own next order is sized without them), and the request applies',
+      abs(fn - rv4) < .01 and fc <= 100. - rv4 + .01 and rn['ok'] and rn['harvest']['mode'] == 'real' and b4.free_usd(exclude='c1') <= 100. - 30. + .01, (fn, rv4, fc, rn.get('error'), b4.free_usd(exclude='c1')))
 json.dump(R, open(os.path.join(here, 'last_v81_live_harvest.json'), 'w'), ensure_ascii=False, indent=1)
 print('passed', len(R) - len(fails), 'of', len(R)); sys.exit(1 if fails else 0)

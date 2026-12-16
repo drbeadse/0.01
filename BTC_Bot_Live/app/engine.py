@@ -3931,6 +3931,13 @@ def _gov_load():
     except Exception: return dict(pending={},done=[])
 def _gov_save(G_):
     os.makedirs(os.path.dirname(GOVP),exist_ok=True); json.dump(G_,open(GOVP+'.tmp','w',encoding='utf-8'),ensure_ascii=False,indent=1); os.replace(GOVP+'.tmp',GOVP)
+GOV_LK=threading.RLock()       # V0.10: one writer of governance.json at a time (a request, a cancel, the minute's apply); never held while an account's lock is taken
+def gov_retry_min():
+    """V0.10 (governance.retry_min, minutes; 0 = V0.09: one attempt): how long a due request to turn the harvest to real money is tried again,
+    every minute, while it fails for a reason that can clear by itself (the answer's code in LV.HV_CLEARS: the dollars are still in a core
+    chase between two orders or in the core's BTC, the exchange minimum moved with the price). A stopped account is refused at once, as before."""
+    try: return max(float(cfgv('governance','retry_min',30) or 0),0.)
+    except Exception: return 0.
 def gov_request(kind,he,args,check=None,err=None,pre=None):
     """V0.06 (the research's risk governance): a change the user makes by hand that raises risk (the harvest in real money, the AI brain's
     authority; the one-decision in real money keeps its own clock) takes effect 24 hours later (governance.delay_h) and can be cancelled
@@ -3942,26 +3949,32 @@ def gov_request(kind,he,args,check=None,err=None,pre=None):
     if pre is not None:
         e_=pre()
         if e_: return dict(ok=False,error=f'{he}: {e_}')
-    G_=_gov_load(); h_=float(cfgv('governance','delay_h',24)); now=time.time(); p_=G_['pending'].get(kind)
+    h_=float(cfgv('governance','delay_h',24)); now=time.time()
+    with GOV_LK:
+        G_=_gov_load(); p_=G_['pending'].get(kind)
+        if not p_:
+            n_=G_['pending'][kind]=dict(kind=kind,he=he,args=args,asked=round(now),at=round(now+h_*3600),asked_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now)),at_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+h_*3600)))
+            _gov_save(G_)
     if p_:
         return dict(ok=True,pending=True,already=True,kind=kind,at=p_.get('at_s'),asked=p_.get('asked_s'),
                     note=f'{he}: כבר ממתין מ-{p_.get("asked_s")} ונכנס לתוקף ב-{p_.get("at_s")} UTC. לחיצה נוספת לא מתחילה את 24 השעות מחדש. אפשר לבטל עד אז בדף בקרה.')
-    G_['pending'][kind]=dict(kind=kind,he=he,args=args,asked=round(now),at=round(now+h_*3600),asked_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now)),at_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+h_*3600)))
-    _gov_save(G_); override_note('*','gov_request',dict(kind=kind,at=G_['pending'][kind]['at_s']),dict(ok=True)); _hv_reserve_sync()
-    tg(f"⏳ {he}: נכנס לתוקף ב-{G_['pending'][kind]['at_s']} UTC (עוד {h_:g} שעות). אפשר לבטל עד אז בדף בקרה.")
-    return dict(ok=True,pending=True,kind=kind,at=G_['pending'][kind]['at_s'],asked=G_['pending'][kind]['asked_s'],
-                note=f'{he}: מגדיל סיכון, לכן נכנס לתוקף בעוד {h_:g} שעות ({G_["pending"][kind]["at_s"]} UTC). אפשר לבטל עד אז בדף בקרה.')
+    override_note('*','gov_request',dict(kind=kind,at=n_['at_s']),dict(ok=True)); _hv_reserve_sync()
+    tg(f"⏳ {he}: נכנס לתוקף ב-{n_['at_s']} UTC (עוד {h_:g} שעות). אפשר לבטל עד אז בדף בקרה.")
+    return dict(ok=True,pending=True,kind=kind,at=n_['at_s'],asked=n_['asked_s'],
+                note=f'{he}: מגדיל סיכון, לכן נכנס לתוקף בעוד {h_:g} שעות ({n_["at_s"]} UTC). אפשר לבטל עד אז בדף בקרה.')
 def gov_of(kind):
     """V0.10: the request of one kind as a page shows it: waiting (with its time) and the last result (applied, failed and why, cancelled)"""
     G_=_gov_load(); last_=next((d_ for d_ in reversed(G_.get('done') or []) if d_.get('kind')==kind),None)
     return dict(on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=G_['pending'].get(kind),
-                last=last_ and {k_:last_.get(k_) for k_ in ('kind','he','asked_s','at_s','result','error','why','t')})
+                last=last_ and {k_:last_.get(k_) for k_ in ('kind','he','asked_s','at_s','result','error','why','t','tries')})
 def gov_cancel(kind,why,sync=True):
     """sync=False: the dollars set aside for a harvest request are given back at the next minute (gov_tick), not now (halt_all: no account's
     lock is waited for before the halts)"""
-    G_=_gov_load(); p_=G_['pending'].pop(kind,None)
+    with GOV_LK:
+        G_=_gov_load(); p_=G_['pending'].pop(kind,None)
+        if p_: G_['done']=(G_.get('done') or [])[-49:]+[dict(p_,result='בוטל',why=why,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))]; _gov_save(G_)
     if p_:
-        G_['done']=(G_.get('done') or [])[-49:]+[dict(p_,result='בוטל',why=why,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))]; _gov_save(G_); override_note('*','gov_cancel',dict(kind=kind,why=why),dict(ok=True))
+        override_note('*','gov_cancel',dict(kind=kind,why=why),dict(ok=True))
         tg(f"✖️ {p_.get('he')}: בוטל ({why})")
         if sync: _hv_reserve_sync()
     return dict(ok=True,cancelled=bool(p_))
@@ -3976,25 +3989,68 @@ def _hv_reserve_sync():
         p_=P_.get('harvest_real:'+n_)
         try: b_.hv_set_reserve(bool(p_),(p_.get('args') or {}).get('budget') if p_ else None)
         except Exception as e_: log('harvest reserve',n_,repr(e_)[:200])
+def _gov_same(k_,p_):
+    """V0.10: the request p_ of kind k_ is still the one that waits (not cancelled, not replaced by a new request) in governance.json"""
+    c_=(_gov_load().get('pending') or {}).get(k_); return bool(c_) and c_.get('asked')==p_.get('asked')
+def _gov_harvest_apply(k_,p_):
+    a_=p_.get('args') or {}; b_=ACCTS.get(a_.get('acct') or 'main') or LVB
+    if not b_: return dict(ok=False,code='no_account',error='אין חשבון')
+    lk_=getattr(b_,'lock',None)
+    with (lk_ if lk_ is not None else _NoLock()):
+        # V0.10: under the account's lock: the emergency sale ends a waiting request inside its own lock (liquidate's before), so a request
+        # it ended is not applied after the sale; and the halt is read where no step can add one in between
+        if not _gov_same(k_,p_): return dict(ok=False,code='gone',error='הבקשה בוטלה בינתיים')
+        hh_=b_._hard()
+        # V0.10: not while the account's trading is stopped (the emergency sale, "turn off all real money", a halt for safety): until V0.09
+        # the harvest turned to real money under the halt, and its money came back after the sale had turned it off. Not tried again.
+        if hh_: return dict(ok=False,code='halt',error='המסחר בחשבון עצור ('+'; '.join(str(h_.get('reason') or h_.get('kind'))[:80] for h_ in hh_)+'), ולכן הקציר לא עבר לכסף אמיתי. אחרי "המשך" אפשר לבקש שוב.')
+        return b_.set_harvest(mode='real',budget=a_.get('budget'),confirm=CNSN.CLICK,max_loss_pct=a_.get('max_loss_pct'),depth=a_.get('depth'))
+class _NoLock:
+    def __enter__(self): return self
+    def __exit__(self,*a): return False
 def gov_tick():
-    """apply the delayed changes that came due (called every minute)"""
-    G_=_gov_load(); due_=[k_ for k_,p_ in G_['pending'].items() if time.time()>=float(p_.get('at') or 0)]
-    for k_ in due_:
-        p_=G_['pending'].pop(k_); a_=p_.get('args') or {}; r_=dict(ok=False,error='לא מוכר')
+    """apply the delayed changes that came due (called every minute).
+    V0.10: a due request to turn the harvest to real money that fails for a reason that can clear by itself (the answer's code in
+    LV.HV_CLEARS, or an error) stays waiting, with its dollars set aside, and is tried again every minute for governance.retry_min minutes
+    from its first attempt (0 = V0.09: one attempt); the pages say it is retrying and why; then it fails with the last reason. Until V0.09 a
+    core chase between two orders at that minute refused it, and the user had to ask again and wait another 24 hours. Each request is
+    applied outside the governance lock and written back only while it is still the one that waits, so a cancel made during the attempt
+    stands (V0.09's save at the end of the minute could bring back a request cancelled meanwhile)."""
+    now=time.time()
+    with GOV_LK: due_=[(k_,dict(p_)) for k_,p_ in _gov_load()['pending'].items() if now>=float(p_.get('at') or 0)]
+    rm_=gov_retry_min()
+    for k_,p_ in due_:
+        a_=p_.get('args') or {}; r_=dict(ok=False,error='לא מוכר')
         try:
             if k_=='ai_authority': r_=AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
-            elif k_.startswith('harvest_real:'):
-                b_=ACCTS.get(a_.get('acct') or 'main') or LVB; hh_=b_._hard() if b_ else []
-                # V0.10: not while the account's trading is stopped (the emergency sale, "turn off all real money", a halt for safety): until V0.09
-                # the harvest turned to real money under the halt, and its money came back after the sale had turned it off
-                if hh_: r_=dict(ok=False,error='המסחר בחשבון עצור ('+'; '.join(str(h_.get('reason') or h_.get('kind'))[:80] for h_ in hh_)+'), ולכן הקציר לא עבר לכסף אמיתי. אחרי "המשך" אפשר לבקש שוב.')
-                else: r_=b_.set_harvest(mode='real',budget=a_.get('budget'),confirm=CNSN.CLICK,max_loss_pct=a_.get('max_loss_pct'),depth=a_.get('depth')) if b_ else dict(ok=False,error='אין חשבון')
-        except Exception as e_: r_=dict(ok=False,error=repr(e_)[:160])
-        G_['done']=(G_.get('done') or [])[-49:]+[dict(p_,result='הופעל' if (r_ or {}).get('ok') else 'נכשל',error=(r_ or {}).get('error'),t=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))]
-        tg(f"{'✅' if (r_ or {}).get('ok') else '⚠️'} {p_.get('he')}: {'נכנס לתוקף' if (r_ or {}).get('ok') else 'לא הופעל: '+str((r_ or {}).get('error'))}")
-    if due_: _gov_save(G_)
+            elif k_.startswith('harvest_real:'): r_=_gov_harvest_apply(k_,p_)
+        except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
+        r_=r_ or {}; ok_=bool(r_.get('ok')); t_=time.time()
+        again_=(not ok_ and rm_>0 and k_.startswith('harvest_real:') and (r_.get('code') in LV.HV_CLEARS or r_.get('code')=='error'))
+        tries_=None; gone_=False; err_=r_.get('error')
+        with GOV_LK:
+            G_=_gov_load(); c_=G_['pending'].get(k_)
+            if not c_ or c_.get('asked')!=p_.get('asked'): gone_=True          # cancelled while it was tried: the cancel stands
+            else:
+                first_=float(c_.get('retry_since') or t_); until_=first_+rm_*60
+                if again_ and t_<until_:
+                    tries_=int(c_.get('tries') or 0)+1
+                    c_.update(retry_since=round(first_),retry_until=round(until_),until_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(until_)),tries=tries_,
+                              last_error=str(err_)[:400],last_code=r_.get('code'),last_try_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(t_)))
+                else:
+                    G_['pending'].pop(k_)
+                    if not ok_ and c_.get('tries'): err_=f"{err_} (נוסה שוב כל דקה במשך {rm_:g} דקות, {int(c_['tries'])+1} ניסיונות)"
+                    G_['done']=(G_.get('done') or [])[-49:]+[dict(c_,result='הופעל' if ok_ else 'נכשל',error=None if ok_ else err_,code=r_.get('code'),t=time.strftime('%Y-%m-%d %H:%M',time.gmtime(t_)))]
+                _gov_save(G_)
+        if gone_:
+            if ok_: tg(f"⚠️ {p_.get('he')}: הופעל בזמן שהבקשה בוטלה. אם לא רצית אותו: העבר את הקציר למצב אחר בדף \"חשבון אמיתי\".")
+            continue
+        if tries_ is not None:
+            if tries_==1: tg(f"⏳ {p_.get('he')}: הגיע הזמן, אבל עוד לא הופעל ({err_}). הבוט מנסה שוב כל דקה עד {time.strftime('%H:%M',time.gmtime(until_))} UTC, והדולרים נשארים שמורים לו.")
+            continue
+        tg(f"{'✅' if ok_ else '⚠️'} {p_.get('he')}: {'נכנס לתוקף' if ok_ else 'לא הופעל: '+str(err_)}")
     _hv_reserve_sync()
-    return due_
+    return [k_ for k_,_ in due_]
 def capital_view():
     """V0.06 (the research: deposits are the main growth lever; the cliff): the real account's value against the cliff (about $52, where a
     25-point step of V7 is under the exchange minimum) and the comfortable level ($130: a 10% step is $13), the months to it at
@@ -4699,7 +4755,9 @@ def control_view():
     gh_=gov_of('harvest_real:'+(b_.name if b_ else 'main')); ga_=gov_of('ai_authority')
     put('live_on',lambda: dict(on=st_.get('mode')=='live',state=st_.get('mode') or 'off',halts=hl_))
     put('harvest_real',lambda: dict(on=h_.get('mode')=='real',state=h_.get('mode') or 'off',budget=h_.get('budget'),pending=(gh_.get('pending') or {}).get('at_s'),last=gh_.get('last'),delay_h=gh_.get('delay_h') if gh_.get('on') else 0,
-                                    reserve=(round(b_.hv_reserve(),2) or None) if b_ else None))
+                                    reserve=(round(b_.hv_reserve(),2) or None) if b_ else None,
+                                    # V0.10: a due request that is tried again every minute (gov_tick): why it has not applied yet, and until when
+                                    retry=(lambda p_: dict(tries=p_.get('tries'),error=p_.get('last_error'),until_s=p_.get('until_s')) if p_.get('tries') else None)(gh_.get('pending') or {})))
     put('swing',lambda: dict(on=bool((st_.get('swing_ok') or {}).get('on'))))
     put('lab_rule',lambda: dict(on=bool((b_.cfg.get('lab_rules') if b_ else None)),rules=list((b_.cfg.get('lab_rules') or []) if b_ else [])))
     put('experiment',lambda: dict(on=(st_.get('experiment') or {}).get('state')=='on',id=(st_.get('experiment') or {}).get('id')))
