@@ -131,6 +131,21 @@ MUT = [
     ('engine.py', "                if again_ and t_<until_:", "                if again_:", 'test_v006_research.py', 'בקשת קציר מנוסה שוב בלי סוף (החלון לא נגמר)'),
     ('engine.py', "G_=_gov_load(); c_=G_['pending'].get(k_)", "G_=_gov_load(); c_=G_['pending'].setdefault(k_,dict(p_))", 'test_v006_research.py', 'ביטול בזמן הניסיון נדרס והבקשה חוזרת'),
     ('livebot.py', "            if rv_ > 0: res = min(res, max(b['USD']['total'] - b['USD']['hold'] - rv_, 0.))", "            pass", 'test_v81_live_harvest.py', 'קניית ליבה בין שתי פקודות נספרת על חשבון הדולרים השמורים לבקשה'),
+    # V0.10 (the adversarial verifier, round 1): the request's own account, a cancel during the attempt, the reserve's switch, two sales at once
+    ('engine.py', "        b_=ACCTS.get(n_) or (LVB if n_=='main' else None)", "        b_=ACCTS.get(n_) or LVB", 'test_v006_research.py', 'בקשת קציר של חשבון שהוסר מופעלת בחשבון הראשי'),
+    ('engine.py', "                                cx_=gov_cancel('harvest_real:'+n_,'החשבון הוסר')", "                                cx_=dict(cancelled=False)", 'test_v006_research.py', 'הסרת חשבון משאירה את בקשת הקציר שלו ממתינה'),
+    ('engine.py', "        try: ks_=[k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith('harvest_real:')]", "        try: ks_=[]", 'test_v006_research.py', 'עצירה כללית משאירה בקשה של חשבון שהוסר'),
+    ('engine.py', "        if lk_ is not None and not _gov_same(k_,p_): return dict(ok=False,code='gone',error='הבקשה בוטלה בינתיים')", "        pass", 'test_v006_research.py', 'בקשה שבוטלה בזמן ההמתנה לנעילה מופעלת'),
+    ('engine.py', "            if _gov_is(c_,p_):", "            if True:", 'test_v006_research.py', 'ביטול בזמן הניסיון משאיר את הקציר בכסף אמיתי'),
+    ('engine.py', "        if sync and _gov_acct(kind): _hv_reserve_sync(_gov_acct(kind))", "        if sync: _hv_reserve_sync()", 'test_v006_research.py', 'מכירת חירום ממתינה לנעילה של חשבון אחר (תקיעה)'),
+    ('engine.py', "        if p0_: return _gov_already(he,kind,p0_)", "        pass", 'test_v006_research.py', 'לחיצה שנייה על בקשה ממתינה עונה "לא בוצע" כשהבדיקה נכשלת לרגע'),
+    ('engine.py', "    keep_=bool(ES('gov_keep_clock',True))", "    keep_=True", 'test_v006_research.py', 'המתג gov_keep_clock לא מחזיר את V0.09'),
+    ('engine.py', "    if pre is not None and ES('gov_pre_check',True):", "    if pre is not None:", 'test_v006_research.py', 'המתג gov_pre_check לא מחזיר את V0.09'),
+    ('livebot.py', "        if not r or not self._hv_new_ladder(h) or not self.safe('hv_reserve', True): return 0.", "        if not r or not self._hv_new_ladder(h): return 0.", 'test_v006_research.py', 'המתג hv_reserve לא מבטל את שמירת הדולרים'),
+    ('livebot.py', "            if self.venue is None and self.safe('liq_off_refuse', True): return dict(ok=False, error=self.LIQ_OFF)", "            if self.venue is None: return dict(ok=False, error=self.LIQ_OFF)", 'test_v006_research.py', 'המתג liq_off_refuse לא מחזיר את V0.09'),
+    ('livebot.py', "            if self.safe('risk_down_resize', True) and (self.dial() < was_[0]", "            if (self.dial() < was_[0]", 'test_v006_research.py', 'המתג risk_down_resize לא מחזיר את V0.09'),
+    ('livebot.py', "            except (TypeError, ValueError): return dict(code='bad_budget'", "            except ZeroDivisionError: return dict(code='bad_budget'", 'test_v006_research.py', 'יתרה שאינה מספר עונה ValueError'),
+    ('upgrade.py', "    return staged_on(home) and staged_continue_allowed()", "    return staged_continue_allowed()", 'test_v003_continue.py', 'המתג continuity.staged לא מחזיר את V0.09'),
 ]
 
 

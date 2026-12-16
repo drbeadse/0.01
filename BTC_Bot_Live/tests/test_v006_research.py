@@ -123,8 +123,8 @@ E.gov_tick(); d_ = (E._gov_load().get('done') or [])[-1]
 check('5r. ...and with no halt it is applied as before', d_.get('result') == 'הופעל' and ('set_harvest', 'real') in fh_.calls, (d_, fh_.calls))
 E.ACCTS.pop('zz', None); E.MARG.update(mg_)
 check('5s. the emergency sale ends a waiting harvest request inside the sale (before its halt), and an account that is off is refused before anything',
-      "bot.liquidate(b.get('confirm'),before=lambda: cx_.update(gov_cancel('harvest_real:'+bot.name,'מכירת חירום')))" in src_
-      and "if self.venue is None: return dict(ok=False, error=self.LIQ_OFF)" in open(os.path.join(APP, 'livebot.py'), encoding='utf-8').read())
+      "bf_=(lambda: cx_.update(gov_cancel('harvest_real:'+bot.name,'מכירת חירום'))) if ES('gov_stop_ends',True) else None" in src_ and "r=bot.liquidate(b.get('confirm'),before=bf_)" in src_
+      and "if self.venue is None and self.safe('liq_off_refuse', True): return dict(ok=False, error=self.LIQ_OFF)" in open(os.path.join(APP, 'livebot.py'), encoding='utf-8').read())
 
 # V0.10 (the final verifier of the buttons fix): the request's body can never carry the governance bypass or the click approval. Until V0.09
 # POST /api/live/harvest {mode:'real', _gov:true} skipped the 24 hours and passed the approval (confirm=CLICK), and /api/aibrain/authority
@@ -228,6 +228,126 @@ rb = mk_bot('main'); E.ACCTS['main'] = rb; rb.cfg.setdefault('safety', {})['hv_r
 check('5aj. governance.retry_min 0: one attempt, failed at once (V0.09)', d7.get('result') == 'נכשל' and 'גדולה מהדולרים הפנויים' in (d7.get('error') or '') and not d7.get('tries') and not E.gov_of('harvest_real:main')['pending'], d7)
 if rm0_ is None: gv_.pop('retry_min', None)
 else: gv_['retry_min'] = rm0_
+# V0.10 (the adversarial verifier, round 1): the account of a request, a cancel during the attempt, the reserve's own switch, two emergency
+# sales at once, a second click while the check fails, a budget that is not a number, and the switches that give V0.09 back
+lvb0_ = E.LVB; es_cfg_ = E.conf.setdefault('engine_safety', {}); es_old_ = {}; mg_ = dict(E.MARG); E.MARG.clear()
+def sw(k, v):           # an engine switch for the next lines; None = back to what it was
+    if v is None:
+        if k in es_old_: o_ = es_old_.pop(k); (es_cfg_.pop(k, None) if o_ is KeyError else es_cfg_.__setitem__(k, o_))
+        return
+    es_old_.setdefault(k, es_cfg_.get(k, KeyError)); es_cfg_[k] = v
+def main_bot():
+    b_ = mk_bot('main'); E.ACCTS['main'] = b_; E.LVB = b_; return b_
+# (g) the account of the request
+rb = main_bot(); zb = mk_bot('zz'); E.ACCTS['zz'] = zb
+rz = E.gov_request('harvest_real:zz', 'קציר טווח בכסף אמיתי (חשבון zz)', dict(acct='zz', mode='real', budget=30., confirm=True), check=lambda: True)
+zb.st['mode'] = 'off'; E.ACCTS.pop('zz', None); due('harvest_real:zz'); E.gov_tick(); dz = last('harvest_real:zz')
+check('5ak. a due harvest request of an account that is gone is not applied to the main account (it fell back to it, with the click given for the other account): failed, code no_account',
+      rz.get('pending') and (rb.st.get('harvest') or {}).get('mode') != 'real' and dz.get('result') == 'נכשל' and dz.get('code') == 'no_account' and 'zz' in (dz.get('error') or ''),
+      (rz, (rb.st.get('harvest') or {}).get('mode'), dz))
+ra_ = post('/api/accounts/add', dict(name='zr', label='zr', kind='spot')); zr = E.ACCTS.get('zr')
+zr.st['mode'] = 'live'; zr.last_quote = dict(mid=70000., bid=69990., ask=70010.); zr.last_bal = {'USD': dict(total=100., hold=0.), 'BTC': dict(total=0., hold=0.)}; zr.set_harvest(budget=30.)
+rq_ = post('/api/live/harvest?acct=zr', dict(acct='zr', mode='real', confirm=CLICK)); p_zr = pend('harvest_real:zr')
+zr.st['mode'] = 'off'; rr_ = post('/api/accounts/remove', dict(name='zr', confirm='מחק')); dr_ = last('harvest_real:zr')
+check('5al. removing an account (the route) ends its waiting harvest request, and says so; the request names its account in the table and in Telegram',
+      ra_.get('ok') and rq_.get('pending') and p_zr and rr_.get('ok') and not pend('harvest_real:zr') and dr_.get('result') == 'בוטל' and dr_.get('why') == 'החשבון הוסר'
+      and 'בוטלה' in (rr_.get('note') or '') and '(חשבון zr)' in (dr_.get('he') or ''), (ra_, rq_, rr_, dr_))
+E.gov_request('harvest_real:gone1', 'x', dict(acct='gone1', budget=25.), check=lambda: True); E.halt_all('בדיקה', wait_s=5)
+check('5am. "turn off all real money" ends every waiting harvest request, also one of an account that is no longer there', not pend('harvest_real:gone1') and last('harvest_real:gone1').get('result') == 'בוטל', last('harvest_real:gone1'))
+# (h) the reserve has its own switch (live.safety.hv_reserve; off = V0.09: nothing is set aside)
+rb = main_bot(); rb.cfg.setdefault('safety', {})['hv_reserve'] = False; q_ = rb.last_quote; eq0_ = rb.eq_used(q_); fr0_ = rb.free_usd(); req(rb)
+off1_ = (rb.hv_reserve(), 'reserve' in rb.st['harvest'], round(rb.eq_used(q_) - eq0_, 9), round(rb.free_usd() - fr0_, 9))
+rb.cfg['safety']['hv_reserve'] = True; E.gov_tick(); on_ = (rb.hv_reserve(), rb.eq_used(q_))
+rb.cfg['safety']['hv_reserve'] = False; now_ = (rb.hv_reserve(), round(rb.eq_used(q_) - eq0_, 9), 'reserve' in rb.st['harvest']); E.gov_tick(); off2_ = (rb.hv_reserve(), 'reserve' in rb.st['harvest']); E.gov_cancel('harvest_real:main', 'test')
+check('5an. live.safety.hv_reserve off: a waiting request sets nothing aside (V0.09: the core plans with the whole account, the other sleeves keep the dollars); on: set aside at the next minute; off again: given back at once, the record cleared at the next minute',
+      off1_ == (0., False, 0., 0.) and on_[0] > 30. and on_[1] < eq0_ - 30. and now_ == (0., 0., True) and off2_ == (0., False), (off1_, on_, eq0_, now_, off2_))
+# (i) a cancel, or "turn off all real money", during the attempt
+rb = main_bot(); req(rb); due('harvest_real:main'); sh_ = rb.set_harvest; cx_box = {}
+def sh_cancel2(**k):
+    cx_box.update(E.gov_cancel('harvest_real:main', 'בוטל בזמן הניסיון')); return sh_(**k)
+rb.set_harvest = sh_cancel2; n0 = len(SENT); E.gov_tick(); rb.set_harvest = sh_; d8 = last(); h8 = rb.st['harvest']
+check('5ao. a cancel made during the attempt (it takes no account lock) is honoured: the harvest goes back to how it was before any step ran, so the cancel\'s "cancelled" is true; no "applied" message',
+      cx_box.get('cancelled') is True and h8.get('mode') != 'real' and not h8.get('real') and rb.hv_reserve() == 0. and d8.get('result') == 'בוטל' and not E.gov_of('harvest_real:main')['pending']
+      and any('חזר למצבו הקודם' in str(e_.get('text')) for e_ in h8.get('events') or []) and not any('נכנס לתוקף' in str(s_) or 'הופעל בזמן' in str(s_) for s_ in SENT[n0:]),
+      (cx_box, h8.get('mode'), bool(h8.get('real')), d8, SENT[n0:]))
+rb = main_bot(); req(rb); due('harvest_real:main'); sh_ = rb.set_harvest; sw('halt_parallel', False)
+def sh_halt(**k):
+    E.halt_all('כבה את כל הכסף האמיתי (בדיקה)'); return sh_(**k)
+rb.set_harvest = sh_halt; E.gov_tick(); rb.set_harvest = sh_; sw('halt_parallel', None)
+check('5ap. "turn off all real money" pressed during the attempt: the harvest is not left in real money behind the halt (it traded on the next resume)',
+      rb.st['harvest'].get('mode') != 'real' and any(h_['kind'] == 'manual' for h_ in rb.st['halts']) and last().get('result') == 'בוטל', (rb.st['harvest'].get('mode'), rb.st['halts'], last()))
+rb = main_bot(); req(rb); due('harvest_real:main'); nd0_ = len(E._gov_load().get('done') or []); E.gov_tick(); nd1_ = len(E._gov_load().get('done') or []); ca_ = E.gov_cancel('harvest_real:main', 'מאוחר מדי'); d9 = last()
+check('5aq. a cancel after the request applied finds nothing waiting and says so (cancelled: false); the harvest is in real money, recorded once as applied',
+      ca_.get('cancelled') is False and rb.st['harvest'].get('mode') == 'real' and d9.get('result') == 'הופעל' and nd1_ == nd0_ + 1 and len(E._gov_load().get('done') or []) == nd1_, (ca_, d9, rb.st['harvest'].get('mode'), nd0_, nd1_))
+class _GateLock:          # the account's lock, held by a step: gov_tick waits at it until go
+    def __init__(s): s.entered = threading.Event(); s.go = threading.Event()
+    def __enter__(s): s.entered.set(); s.go.wait(20); return s
+    def __exit__(s, *a): return False
+class _F(_H):
+    def __init__(s): _H.__init__(s); s.name = 'zf'; s.lock = _GateLock()
+    def hv_snapshot(s): return {}
+    def hv_restore(s, snap, why): s.calls.append(('restore', why))
+ff_ = _F(); E.ACCTS['zf'] = ff_; E.gov_request('harvest_real:zf', 'x', dict(acct='zf', budget=25.), check=lambda: True); due('harvest_real:zf')
+th_ = threading.Thread(target=E.gov_tick, daemon=True); th_.start(); ent_ = ff_.lock.entered.wait(10)
+E.gov_cancel('harvest_real:zf', 'בוטל בזמן ההמתנה לנעילה'); ff_.lock.go.set(); th_.join(20); E.ACCTS.pop('zf', None)
+check('5ar. a request cancelled while gov_tick waits for its account\'s lock is not applied: it is checked again under the lock (_gov_same)',
+      ent_ and not th_.is_alive() and ('set_harvest', 'real') not in ff_.calls and last('harvest_real:zf').get('result') == 'בוטל', (ent_, ff_.calls, last('harvest_real:zf')))
+# (j) two emergency sales at the same moment: the sale ends its own request without taking another account's lock
+class _VenueDown:
+    def balances(s): raise RuntimeError('הבורסה לא עונה (בדיקה)')
+    def quote(s): raise RuntimeError('x')
+    def limits(s): raise RuntimeError('x')
+    def cancel(s, *a, **k): raise RuntimeError('x')
+d1_ = mk_bot('d1'); d2_ = mk_bot('d2'); E.ACCTS['d1'] = d1_; E.ACCTS['d2'] = d2_; d1_.venue = _VenueDown()
+for n_ in ('d1', 'd2'): E.gov_request('harvest_real:' + n_, 'x', dict(acct=n_, mode='real', budget=30., confirm=True), check=lambda: True)
+held_ = threading.Event(); free_ = threading.Event(); lq_ = {}
+def hold_d2():
+    with d2_.lock: held_.set(); free_.wait(30)
+def do_liq(): lq_['r'] = post('/api/live/liquidate?acct=d1', dict(acct='d1', confirm='מכור הכול'))
+threading.Thread(target=hold_d2, daemon=True).start(); held_.wait(5)
+tl_ = threading.Thread(target=do_liq, daemon=True); tl_.start(); tl_.join(8); back_ = not tl_.is_alive(); free_.set(); tl_.join(30)
+check('5as. the emergency sale ends its own account\'s waiting request without waiting for another account\'s lock (two sales at once, each holding its own lock, waited for each other for good)',
+      back_ and not pend('harvest_real:d1') and pend('harvest_real:d2') and 'בוטלה' in ((lq_.get('r') or {}).get('note') or ''), (back_, lq_))
+E.gov_cancel('harvest_real:d2', 'test'); E.ACCTS.pop('d1', None); E.ACCTS.pop('d2', None)
+# (k) a second click while the request-time check fails for a moment; a budget that is not a number
+E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True); r9_ = E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True, pre=lambda: 'הבדיקה נכשלת לרגע')
+check('5at. a second click on a request that already waits says so, even when the request-time check fails at that moment (it answered "not done" in red while the request went on waiting)',
+      r9_.get('ok') and r9_.get('already') and pend('ai_authority'), r9_)
+E.gov_cancel('ai_authority', 'test')
+rb = main_bot(); rbb_ = post('/api/live/harvest?acct=main', dict(acct='main', mode='real', confirm=CLICK, budget='abc')); rbs_ = post('/api/live/harvest?acct=main', dict(acct='main', budget='abc'))
+check('5au. a budget that is not a number is refused with a sentence (it answered a bare "ValueError"), and nothing waits',
+      rbb_.get('ok') is False and 'אינה מספר' in (rbb_.get('error') or '') and not pend('harvest_real:main') and rbs_.get('ok') is False and 'אינה מספר' in (rbs_.get('error') or ''), (rbb_, rbs_))
+# (l) the switches give V0.09 back
+sw('gov_keep_clock', False); E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True); a1_ = E._gov_load()['pending']['ai_authority']['asked']; time.sleep(1.1)
+r10_ = E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True); a2_ = E._gov_load()['pending']['ai_authority']['asked']; sw('gov_keep_clock', None); E.gov_cancel('ai_authority', 'test')
+blk_on_ = (E.control_view()['state'].get('ai_authority') or {}).get('block')
+sw('gov_pre_check', False); r11_ = E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True, pre=lambda: 'לא יעבור'); p11_ = pend('ai_authority')
+blk_off_ = (E.control_view()['state'].get('ai_authority') or {}).get('block'); sw('gov_pre_check', None); E.gov_cancel('ai_authority', 'test')
+sw('gov_stop_ends', False); E.gov_request('harvest_real:gone2', 'x', dict(acct='gone2', budget=25.), check=lambda: True); E.halt_all('בדיקה', wait_s=5); p12_ = pend('harvest_real:gone2'); sw('gov_stop_ends', None); E.gov_cancel('harvest_real:gone2', 'test')
+ra2_ = post('/api/accounts/add', dict(name='zs', label='zs', kind='spot')); sw('gov_own_acct', False); E.gov_request('harvest_real:zs', 'x', dict(acct='zs', budget=25.), check=lambda: True)
+rr2_ = post('/api/accounts/remove', dict(name='zs', confirm='מחק')); p13_ = pend('harvest_real:zs'); sw('gov_own_acct', None); E.gov_cancel('harvest_real:zs', 'test')
+check('5av. the engine switches give V0.09 back: gov_keep_clock off restarts the clock, gov_pre_check off queues a request that fails the check (and /control does not block the AI authority), gov_stop_ends off leaves a request after the stop, gov_own_acct off leaves a removed account\'s request',
+      a2_ > a1_ and not r10_.get('already') and r11_.get('ok') and p11_ and blk_on_ and blk_off_ is None and p12_ and ra2_.get('ok') and rr2_.get('ok') and p13_, (a1_, a2_, r10_, r11_, p11_, blk_on_, blk_off_, p12_, ra2_, rr2_, p13_))
+rb = main_bot(); sw('gov_apply_lock', False); req(rb); due('harvest_real:main'); sh_ = rb.set_harvest
+def sh_cancel3(**k):
+    E.gov_cancel('harvest_real:main', 'test'); return sh_(**k)
+rb.set_harvest = sh_cancel3; n0 = len(SENT); E.gov_tick(); rb.set_harvest = sh_; sw('gov_apply_lock', None)
+check('5aw. gov_apply_lock off: as before (applied without the account lock: a cancel during the attempt leaves it applied, and Telegram says so)',
+      rb.st['harvest'].get('mode') == 'real' and any('הופעל בזמן שהבקשה בוטלה' in str(s_) for s_ in SENT[n0:]), (rb.st['harvest'].get('mode'), SENT[n0:]))
+lb_ = mk_bot('lq'); lb_.st['mode'] = 'off'; l1_ = lb_.liquidate('מכור הכול'); h1_ = list(lb_.st['halts'])
+lb_.cfg.setdefault('safety', {})['liq_off_refuse'] = False; l2_ = lb_.liquidate('מכור הכול'); h2_ = list(lb_.st['halts'])
+check('5ax. live.safety.liq_off_refuse: on, the sale of an account that is off is refused before anything (no halt added); off, V0.09 (the halt is added, then the sale fails)',
+      l1_.get('ok') is False and l1_.get('error') == lb_.LIQ_OFF and not h1_ and l2_.get('ok') is False and any(h_['kind'] == 'manual' for h_ in h2_), (l1_, h1_, l2_, h2_))
+rk_ = mk_bot('rk'); rk_.st['core']['pending'] = False; rk_.set_risk(risk_dial=.5); pk1_ = rk_.st['core'].get('pending')
+rk_.cfg.setdefault('safety', {})['risk_down_resize'] = False; rk_.st['core']['pending'] = False; rk_.set_risk(risk_dial=.25); pk2_ = rk_.st['core'].get('pending')
+check('5ay. live.safety.risk_down_resize: on, a lower dial sizes the core again at once; off, V0.09 (at the next daily decision)', pk1_ is True and not pk2_, (pk1_, pk2_))
+cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv_ = cx_.get('_doc_V0.10') or {}
+check('5az. the switches are in config.example.json, on, and explained (also hv_reserve_band and the older V0.06 ones the file lacked)',
+      all(cx_['live']['safety'].get(k_) == d_ for k_, (d_, _) in E.LV.V006_SAFE.items()) and all(cx_['engine_safety'].get(k_) is True for k_ in ('gov_own_acct', 'gov_apply_lock', 'gov_stop_ends', 'gov_pre_check', 'gov_keep_clock'))
+      and all(k_ in E.ENGINE_V006 for k_ in ('gov_own_acct', 'gov_apply_lock', 'gov_stop_ends', 'gov_pre_check', 'gov_keep_clock')) and cx_['continuity'].get('staged') is True
+      and all(('live.safety.' + k_) in dv_ for k_ in ('hv_reserve', 'hv_reserve_band', 'hv_reserve_chase', 'liq_off_refuse', 'risk_down_resize')) and all(('engine_safety.' + k_) in dv_ for k_ in ('gov_own_acct', 'gov_apply_lock', 'gov_stop_ends', 'gov_pre_check', 'gov_keep_clock')),
+      sorted(k_ for k_, (d_, _) in E.LV.V006_SAFE.items() if cx_['live']['safety'].get(k_) != d_))
+E.LVB = lvb0_; E.MARG.update(mg_)
 E.ACCTS.pop('main', None); (E.ACCTS.__setitem__('main', main0_) if main0_ is not None else None); srv_.shutdown(); srv_.server_close()
 
 # ---- 6. the board

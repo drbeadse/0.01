@@ -122,7 +122,26 @@
    "hv_release_h": 24,
    "hv_release_paused_h": 1,
    "cliff_names_harvest": true,
-   "hv_reserve_chase": true
+   "hv_reserve_chase": true,
+   "core_v006": true,
+   "min_buffer": 1.1,
+   "core_band": 0.02,
+   "core_band_min_usd": 10.0,
+   "cliff_alert_usd": 60.0,
+   "chase_gtd": true,
+   "chase_gtd_h": 2.0,
+   "fill_piece_px": true,
+   "fee_daily": true,
+   "kill_switch": true,
+   "kill_orders_h": 12,
+   "kill_rejects_30m": 5,
+   "orders_life": true,
+   "quote_policy": "current",
+   "hv_reserve_band": true,
+   "hv_reserve": true,
+   "liq_off_refuse": true,
+   "risk_down_resize": true,
+   "net_orders": true
   },
   "rules": {
    "bid_no_buy_core0": false,
@@ -251,7 +270,12 @@
   "board_failed_zero": true,
   "aisuper": true,
   "twins_guard": true,
-  "dd_flow_adjusted": true
+  "dd_flow_adjusted": true,
+  "gov_own_acct": true,
+  "gov_apply_lock": true,
+  "gov_stop_ends": true,
+  "gov_pre_check": true,
+  "gov_keep_clock": true
  },
  "research_safety": {
   "loop": {
@@ -808,7 +832,8 @@
   "auto": true,
   "merge": true,
   "basepoint_after_s": 600,
-  "lineage_foreign": false
+  "lineage_foreign": false,
+  "staged": true
  },
  "consent": {
   "_doc": "V0.03: no typed phrases. click: an ordinary action is approved by a click in a confirm window; a critical one (sell everything, real money on, margin with real money, keys in a file, going on after a halt or a second copy, deleting an account) by a window that shows what will happen and opens its button after 3 seconds, with a one-time ticket good for ticket_s seconds. false = the typed phrases exactly as before.",
@@ -946,5 +971,20 @@
   "live.safety.hv_px_market": "רמת קנייה של הקציר שנמצאת מעל המחיר (אחרי ירידה ארוכה בלי מנה) נקנית במחיר השוק, ובגודל לפי מחיר השוק. עד V0.08 הגודל חושב לפי הרמה, והמנה יצאה מתחת למינימום של הבורסה, כך שהקציר נתקע.",
   "live.safety.hv_release": "הכסף הפנוי של קציר שלא יכול לקנות חוזר לליבה של V7: אחרי hv_release_paused_h שעות של השהיה, או hv_release_h שעות של מבחן שנכשל. המנות הפתוחות נשארות.",
   "live.safety.cliff_names_harvest": "התראת הצוק אומרת שזה ההון של הליבה, וכמה שמור לקציר (13.12: \"שווי החשבון 45$\" בחשבון של 91$)."
+ },
+ "_doc_V0.10": {
+  "live.safety.hv_reserve": "בקשה ממתינה להעביר את קציר הטווח לכסף אמיתי: היתרה שלה שמורה לה עד שהיא נכנסת לתוקף. הליבה לא מתכננת איתה (ואם צריך מוכרת ביטקוין כדי לפנות אותה) והמסלולים האחרים לא מוציאים אותה; ביטול מחזיר אותה לליבה. כבוי = V0.09: שום דבר לא נשמר, והבקשה יכולה להיכשל כשהיא מגיעה.",
+  "live.safety.hv_reserve_band": "בקשה ממתינה לקציר בכסף אמיתי: הליבה מפנה את הדולרים שעוד חסרים לה גם כשהפער קטן מהרצועה של V7 או מהמינימום. כבוי = לא מפנים מתחת לרצועה.",
+  "live.safety.hv_reserve_chase": "בקשה ממתינה לקציר בכסף אמיתי: קנייה של הליבה שנמצאת בין שתי פקודות לא נספרת על חשבון הדולרים השמורים לבקשה. כבוי = נספרת במלואה.",
+  "live.safety.liq_off_refuse": "מכירת חירום בחשבון שאינו במצב \"כסף אמיתי\" (אין דרך למכור) נדחית לפני הכול, בלי להוסיף עצירה, וחלון האישור אומר זאת. כבוי = V0.09: נוספת עצירה ואז המכירה נכשלת.",
+  "live.safety.risk_down_resize": "הורדת חוגת הסיכון או תקרת ההון ($) מקטינה את הליבה מיד. העלאה ממתינה להחלטה היומית, כמו קודם. כבוי = V0.09: גם הורדה ממתינה להחלטה היומית.",
+  "engine_safety.gov_own_acct": "בקשה ממתינה להעביר קציר לכסף אמיתי מופעלת רק בחשבון שלה. אם החשבון הוסר היא נכשלת (no_account) ולא עוברת לחשבון הראשי, והסרת חשבון מבטלת את הבקשה שלו. כבוי = V0.09.",
+  "engine_safety.gov_apply_lock": "בקשה שהגיע זמנה מופעלת תחת הנעילה של החשבון. ביטול, או \"כבה את כל הכסף האמיתי\", שמגיע בזמן הניסיון מחזיר את הקציר למצבו הקודם לפני שנשלחת פקודה; ביטול אחרי שהבקשה הופעלה עונה שלא היה מה לבטל. כבוי = V0.09.",
+  "engine_safety.gov_stop_ends": "מכירת חירום ו\"כבה את כל הכסף האמיתי\" מבטלות בקשה ממתינה לקציר בכסף אמיתי, ובקשה שהגיע זמנה כשהמסחר בחשבון עצור לא מופעלת. כבוי = V0.09.",
+  "engine_safety.gov_pre_check": "בקשה שמגדילה סיכון ולא תוכל להיכנס לתוקף (קציר: החשבון לא בכסף אמיתי, אין יתרה, חסרים דולרים; מוח AI: לא מועמד לקידום) נדחית מיד עם הסיבה, ולא נכשלת אחרי 24 שעות. כבוי = V0.09.",
+  "engine_safety.gov_keep_clock": "לחיצה נוספת על בקשה שכבר ממתינה לא מתחילה את 24 השעות מחדש, ועונה שהיא כבר ממתינה. כבוי = V0.09: כל לחיצה מתחילה את השעון מחדש.",
+  "continuity.staged": "המשך מתיקייה קודמת שבחרת בדף בקרה מתבצע בהפעלה הבאה גם כשההמשך האוטומטי כבוי. false = V0.09: רק כשההמשך האוטומטי פועל.",
+  "governance.retry_min": "בקשה שהגיע זמנה להעביר את קציר הטווח לכסף אמיתי ונכשלה מסיבה שיכולה להיעלם לבד (הדולרים עוד בפקודה של הליבה בין שני ניסיונות, המינימום של הבורסה זז עם המחיר) נשארת ממתינה, עם הדולרים השמורים לה, ומנוסה שוב כל דקה במשך retry_min דקות (ברירת מחדל 30); אחר כך היא נכשלת עם הסיבה האחרונה. הדפים \"חשבון אמיתי\" ובקרה מראים שהיא מנוסה שוב, למה ועד מתי. 0 = ניסיון אחד, כמו V0.09.",
+  "live.safety": "הקובץ מפרט עכשיו גם את המתגים של V0.06 שחסרו בו (core_v006, min_buffer, core_band, core_band_min_usd, cliff_alert_usd, chase_gtd, chase_gtd_h, fill_piece_px, fee_daily, kill_switch, kill_orders_h, kill_rejects_30m, orders_life, quote_policy, net_orders), בערכי ברירת המחדל שהבוט כבר השתמש בהם: שום התנהגות לא משתנה."
  }
 }

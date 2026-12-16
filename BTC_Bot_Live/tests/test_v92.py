@@ -227,7 +227,7 @@ e0 = OBM.extra(tempfile.mkdtemp()); check('recordings: no recordings at all is s
 
 # ---- 13. the engine, the requirements and the pages
 eng = open(os.path.join(app, 'engine.py'), encoding='utf-8').read()
-check('engine: registry, events, map of the future, tools, allocator, the half-size family and the on-chain source are wired', all(x in eng for x in (("PKG='BTC_Bot_Live_v9." if "PKG='BTC_Bot_Live_v9." in eng else "PKG='BTC_Bot_Live_v0.0"), "'/api/future'", "'/api/events'", "'/api/registry'", "'/api/events/'",
+check('engine: registry, events, map of the future, tools, allocator, the half-size family and the on-chain source are wired', all(x in eng for x in (("PKG='BTC_Bot_Live_v9." if "PKG='BTC_Bot_Live_v9." in eng else "PKG='BTC_Bot_Live_v0."), "'/api/future'", "'/api/events'", "'/api/registry'", "'/api/events/'",
       "a=='tool'", 'tool_fn=ai_tool', "vals['v7m_half']", 'size=.5', 'ALC.step(', "'gated_e','hv_h_dir4e'", 'P9.oc_fn=', 'fmap_track(day,px)', "mk['v7_short_frac']", 'registry=REG.digest()', "'future','registry'", "'local_url','local_model'")))
 tools_in_engine = re.findall(r"if name=='([a-z_]+)'", eng) + [x for grp in re.findall(r"if name in \(([^)]*)\):", eng) for x in re.findall(r"'([a-z_]+)'", grp)]   # 9.9: also `if name in ('a','b'):`
 check('engine: every tool the model is offered is implemented', set(t['name'] for t in AB.TOOLS) <= set(tools_in_engine), sorted(set(t['name'] for t in AB.TOOLS) - set(tools_in_engine)))

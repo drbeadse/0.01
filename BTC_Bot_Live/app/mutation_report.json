@@ -1,9 +1,7 @@
 {
- "n": 118,
- "caught": 117,
- "missed": [
-  "הליבה בלי רצועה (מאזנת כל סחף)"
- ],
+ "n": 132,
+ "caught": 132,
+ "missed": [],
  "rows": [
   {
    "file": "multi.py",
@@ -302,7 +300,7 @@
    "caught": true,
    "by": [
     "1b. every code the executor can write is in the registry (the literal ones, one per p",
-    "4a. a blocked buy with no measured percent: in at the open of the first minute after "
+    "1f. the executor imports what it imported before (the ledger is written with the stan"
    ]
   },
   {
@@ -376,7 +374,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (38, [('blha180000002000073', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (38, [('blha180000002000042', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -386,7 +384,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000011', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000094', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -584,7 +582,10 @@
    "he": "מנוע מהיר: המטמון לא מתחלף בשנה חדשה",
    "test": "test_v003_incremental.py",
    "caught": true,
-   "by": []
+   "by": [
+    "1e. a new year computes again (its choice is made from the year that just ended) ",
+    "1f. switch off: computed every day, as before "
+   ]
   },
   {
    "file": "livebot.py",
@@ -618,42 +619,55 @@
    "he": "נקודת פתיחה: V8 ובקרות לא נכנסים לעבודה",
    "test": "test_v004.py",
    "caught": true,
-   "by": []
+   "by": [
+    "1b. their history is the same frozen call the live account makes, from 2016, without "
+   ]
   },
   {
    "file": "consensus.py",
    "he": "הלוח: מקור חי בלי 30 מקרים",
    "test": "test_v004.py",
    "caught": true,
-   "by": []
+   "by": [
+    "2b. fewer than 30 independent cases: \"not decided\", with how many are missing ",
+    "2c. weekly leans made every day overlap: 100 of them count about 14 independent cases"
+   ]
   },
   {
    "file": "consensus.py",
    "he": "הלוח: מקרים חופפים נספרים כבלתי תלויים",
    "test": "test_v004.py",
    "caught": true,
-   "by": []
+   "by": [
+    "2c. weekly leans made every day overlap: 100 of them count about 14 independent cases"
+   ]
   },
   {
    "file": "consensus.py",
    "he": "הלוח: בלי שיעור הבסיס",
    "test": "test_v004.py",
    "caught": true,
-   "by": []
+   "by": [
+    "2a. a part that beats the base rate with enough independent cases is alive; a coin an"
+   ]
   },
   {
    "file": "livebot.py",
    "he": "דחיית post-only שולחת הודעה",
    "test": "test_v004.py",
    "caught": true,
-   "by": []
+   "by": [
+    "3a. a post-only refusal: counted, no message to the user, said to be sent again ({'se"
+   ]
   },
   {
    "file": "engine.py",
    "he": "דוח שבועי נשלח יותר מפעם בשבוע",
    "test": "test_v004.py",
    "caught": true,
-   "by": []
+   "by": [
+    "4b. the weekly report: the real rating, the families nearest a verdict, the board, th"
+   ]
   },
   {
    "file": "loop.py",
@@ -732,70 +746,91 @@
    "he": "היעד לא מוחזק בתקלת on-chain (מכירה מלאה)",
    "test": "test_v006_money.py",
    "caught": true,
-   "by": []
+   "by": [
+    "3b. reduced mode the next day: the last full target (50%) is held, not the reduced 0%",
+    "3c. after the hold days: the reduced target, with a message (0.0, None)"
+   ]
   },
   {
    "file": "engine.py",
    "he": "השער סגור למרות שיש גיבוי funding",
    "test": "test_v006_money.py",
    "caught": true,
-   "by": []
+   "by": [
+    "4a. the day's funding from the other venues: the median of their daily sums (bybit .0"
+   ]
   },
   {
    "file": "livebot.py",
    "he": "מצב entry שמבטל גם את המכירות",
    "test": "test_v006_money.py",
    "caught": true,
-   "by": []
+   "by": [
+    "5d. the bot's resting buys are cancelled; its sells stay {'blcoTEST': 'cancelled', 'b"
+   ]
   },
   {
    "file": "livebot.py",
    "he": "הליבה בלי רצועה (מאזנת כל סחף)",
    "test": "test_v006_money.py",
-   "caught": null,
-   "note": "המקום לשבירה לא נמצא (0)"
+   "caught": true,
+   "by": [
+    "6c. a 0.5% target ($5) stays inside the band: no order {'btc': 0.0, 'target': 0.005, "
+   ]
   },
   {
    "file": "engine.py",
    "he": "v7ns עם שורט",
    "test": "test_v006_money.py",
    "caught": true,
-   "by": []
+   "by": [
+    "7a. v7ns is V7 with no interest and no short; v7q the same with a quarter of the rang"
+   ]
   },
   {
    "file": "engine.py",
    "he": "מדד החשבון האמיתי שסופר הפקדה כרווח",
    "test": "test_v006_money.py",
    "caught": true,
-   "by": []
+   "by": [
+    "8. the real index follows the time-weighted ratio, anchored to the ledger's last valu"
+   ]
   },
   {
    "file": "livebot.py",
    "he": "חלק של מילוי חלקי במחיר הממוצע",
    "test": "test_v006_money.py",
    "caught": true,
-   "by": []
+   "by": [
+    "10. each piece at its own price: 0.001 at 59,000 then 0.001 at 61,000 (not both at th"
+   ]
   },
   {
    "file": "seqtest.py",
    "he": "מבחן רציף בלי עצירת חוסר-תוחלת",
    "test": "test_v006_loop.py",
    "caught": true,
-   "by": []
+   "by": [
+    "4a. the anytime-valid test: no excess does not pass; a large excess passes; a clearly"
+   ]
   },
   {
    "file": "trials.py",
    "he": "הצעה שלא רצה נספרת כניסיון",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "1c. a proposal that never ran does not count; once it runs it does "
+   ]
   },
   {
    "file": "trials.py",
    "he": "פתיחת כספת שלא נספרה",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "1a. the engine writes the trials made before the register once: the old vault was ope"
+   ]
   },
   {
    "file": "magnitude.py",
@@ -812,7 +847,9 @@
    "he": "מתג עצירה שלא חוסם",
    "test": "test_v006_money.py",
    "caught": true,
-   "by": []
+   "by": [
+    "14a. more than 12 orders of the bot in an hour: buys are blocked for 30 minutes, with"
+   ]
   },
   {
    "file": "replayvenue.py",
@@ -837,7 +874,9 @@
    "he": "L4 שמקדם בין תאריכי ההערכה",
    "test": "test_v006_loop.py",
    "caught": true,
-   "by": []
+   "by": [
+    "4d. between the evaluation dates an L3 candidate is only provisional: it moves nothin"
+   ]
   },
   {
    "file": "aisuper.py",
@@ -853,21 +892,27 @@
    "he": "כלי רץ בתור שסורב",
    "test": "test_v007_aitools.py",
    "caught": true,
-   "by": []
+   "by": [
+    "2c. a refused turn with a tool call in it: the tool never runs {'ok': False, 'error':"
+   ]
   },
   {
    "file": "aisuper.py",
    "he": "סבבי כלים בלי בדיקת התקרה",
    "test": "test_v007_aitools.py",
    "caught": true,
-   "by": []
+   "by": [
+    "2e. the monthly cap is checked before every round: the review stops when the next rou"
+   ]
   },
   {
    "file": "engine.py",
    "he": "תוצאת כלי בלי ניקוי מפתחות",
    "test": "test_v007_aitools.py",
    "caught": true,
-   "by": []
+   "by": [
+    "4c. the log search finds the line, and the key in it is removed before it leaves {'pa"
+   ]
   },
   {
    "file": "upgrade.py",
@@ -997,42 +1042,60 @@
    "he": "קציר: _gov בגוף הבקשה מדלג על 24 השעות",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "5u. route: {mode:\"real\", _gov:true} with the click approval waits its 24 hours like a",
+    "5v. route, the 24-hour delay switched off: {mode:\"real\", _gov:true} with no approval "
+   ]
   },
   {
    "file": "engine.py",
    "he": "קציר: _gov בגוף הבקשה עובר כאישור בלחיצה",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "5v. route, the 24-hour delay switched off: {mode:\"real\", _gov:true} with no approval ",
+    "5x. no route of the engine reads a governance flag from the request's body "
+   ]
   },
   {
    "file": "engine.py",
    "he": "סמכות AI: _gov בגוף הבקשה מדלג על 24 השעות",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "5w. route: the AI authority with _gov:true is not applied: no approval -> refused; wi",
+    "5x. no route of the engine reads a governance flag from the request's body "
+   ]
   },
   {
    "file": "livebot.py",
    "he": "בקשת קציר שהגיע זמנה נכשלת מיד על סיבה שעוברת מעצמה",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "5z. ...the due request is not failed: it still waits, its dollars stay set aside, and",
+    "5aa. the pages read it: /live (gov_harvest.pending: tries, last_error, until_s) and /"
+   ]
   },
   {
    "file": "engine.py",
    "he": "בקשת קציר מנוסה שוב בלי סוף (החלון לא נגמר)",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "5af. after governance.retry_min (30) minutes it fails with the last reason and the tr",
+    "5ag. a due request while the account's trading is stopped is refused at once with its"
+   ]
   },
   {
    "file": "engine.py",
    "he": "ביטול בזמן הניסיון נדרס והבקשה חוזרת",
    "test": "test_v006_research.py",
    "caught": true,
-   "by": []
+   "by": [
+    "5ai. a cancel made during the attempt stands (the minute's save does not bring the re",
+    "5aj. governance.retry_min 0: one attempt, failed at once (V0.09) {'kind': 'harvest_re"
+   ]
   },
   {
    "file": "livebot.py",
@@ -1042,8 +1105,136 @@
    "by": [
     "V0.10: with the switch on (default) the chase does not count against the dollars set "
    ]
+  },
+  {
+   "file": "engine.py",
+   "he": "בקשת קציר של חשבון שהוסר מופעלת בחשבון הראשי",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5ak. a due harvest request of an account that is gone is not applied to the main acco"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "הסרת חשבון משאירה את בקשת הקציר שלו ממתינה",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5al. removing an account (the route) ends its waiting harvest request, and says so; t"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "עצירה כללית משאירה בקשה של חשבון שהוסר",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5am. \"turn off all real money\" ends every waiting harvest request, also one of an acc"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "בקשה שבוטלה בזמן ההמתנה לנעילה מופעלת",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5ar. a request cancelled while gov_tick waits for its account's lock is not applied: "
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "ביטול בזמן הניסיון משאיר את הקציר בכסף אמיתי",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5ao. a cancel made during the attempt (it takes no account lock) is honoured: the har",
+    "5ap. \"turn off all real money\" pressed during the attempt: the harvest is not left in"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "מכירת חירום ממתינה לנעילה של חשבון אחר (תקיעה)",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5as. the emergency sale ends its own account's waiting request without waiting for an"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "לחיצה שנייה על בקשה ממתינה עונה \"לא בוצע\" כשהבדיקה נכשלת לרגע",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5at. a second click on a request that already waits says so, even when the request-ti"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "המתג gov_keep_clock לא מחזיר את V0.09",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5av. the engine switches give V0.09 back: gov_keep_clock off restarts the clock, gov_"
+   ]
+  },
+  {
+   "file": "engine.py",
+   "he": "המתג gov_pre_check לא מחזיר את V0.09",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5av. the engine switches give V0.09 back: gov_keep_clock off restarts the clock, gov_"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "המתג hv_reserve לא מבטל את שמירת הדולרים",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5an. live.safety.hv_reserve off: a waiting request sets nothing aside (V0.09: the cor"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "המתג liq_off_refuse לא מחזיר את V0.09",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5s. the emergency sale ends a waiting harvest request inside the sale (before its hal",
+    "5ax. live.safety.liq_off_refuse: on, the sale of an account that is off is refused be"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "המתג risk_down_resize לא מחזיר את V0.09",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5ay. live.safety.risk_down_resize: on, a lower dial sizes the core again at once; off"
+   ]
+  },
+  {
+   "file": "livebot.py",
+   "he": "יתרה שאינה מספר עונה ValueError",
+   "test": "test_v006_research.py",
+   "caught": true,
+   "by": [
+    "5au. a budget that is not a number is refused with a sentence (it answered a bare \"Va"
+   ]
+  },
+  {
+   "file": "upgrade.py",
+   "he": "המתג continuity.staged לא מחזיר את V0.09",
+   "test": "test_v003_continue.py",
+   "caught": true,
+   "by": [
+    "5e. continuity.staged false: a continue staged on the page is not applied by itself ("
+   ]
   }
  ],
  "made": "2026-12-16",
- "secs": 4455
+ "secs": 4596
 }

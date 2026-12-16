@@ -518,11 +518,20 @@ def staged_continue_allowed():
     return os.environ.get('BOT_NO_CONTINUE') != '1'
 
 
+def staged_on(home):
+    """V0.10 (continuity.staged, default true): a continue staged on the control page is applied at start by itself; false = V0.09 (only
+    when continue_on() is true). Read before config.json exists, as continue_on."""
+    for f in ('config.json', 'config.example.json'):
+        try: return bool((json.load(open(os.path.join(home, f), encoding='utf-8')).get('continuity') or {}).get('staged', True))
+        except Exception: continue
+    return True
+
+
 def continue_staged(home):
     """V0.10: the user asked on the control page to continue a folder (continue_from.json): applied at start even when the automatic
     continue is off (after a move back, continuity.auto false, or not on Windows). Until V0.09 that request was applied only when
-    continue_on() was true, so the page restarted the bot, said it continues, and nothing moved."""
-    return staged_continue_allowed() and os.path.isfile(os.path.join(home, 'state', 'continue_from.json'))
+    continue_on() was true, so the page restarted the bot, said it continues, and nothing moved. continuity.staged false: as V0.09."""
+    return staged_on(home) and staged_continue_allowed() and os.path.isfile(os.path.join(home, 'state', 'continue_from.json'))
 
 
 def continue_on(home):

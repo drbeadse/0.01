@@ -175,7 +175,7 @@ eng = open(os.path.join(app, 'engine.py'), encoding='utf-8').read()
 import events as EVT; evs = list(EVT.FED) if isinstance(EVT.FED, (list, tuple)) else str(EVT.FED).split()
 check('engine: the Fed dates reach the error engine as dates (the live run found a .split() on a list)', "events=list(EVT.FED) if isinstance(EVT.FED,(list,tuple)) else str(EVT.FED).split()" in eng and len(evs) > 30 and all(pd.Timestamp(x) for x in evs))
 check('engine: the error engine runs after grading, the day correction is graded live, the lead and the gap journal run daily, routes and tools',
-      all(x in eng for x in (("PKG='BTC_Bot_Live_v9." if "PKG='BTC_Bot_Live_v9." in eng else "PKG='BTC_Bot_Live_v0.0"), "errors_job(cl,I_)", "PLG.dir_c2_rows(", "vals['mom_w']", "TFE.gap_journal(", "'/api/errors'", "'/api/timeframes'", "if name=='errors':", "if name=='timeframes':",
+      all(x in eng for x in (("PKG='BTC_Bot_Live_v9." if "PKG='BTC_Bot_Live_v9." in eng else "PKG='BTC_Bot_Live_v0."), "errors_job(cl,I_)", "PLG.dir_c2_rows(", "vals['mom_w']", "TFE.gap_journal(", "'/api/errors'", "'/api/timeframes'", "if name=='errors':", "if name=='timeframes':",
                                 "'registry','errors','timeframes'", "errors=er_", "xl['dir1d_c2']")))
 for p_ in ('errors', 'timeframes'):
     s_ = open(os.path.join(app, p_ + '.html'), encoding='utf-8').read(); ids_ = set(re.findall(r'id="([^"]+)"', s_)); used = set(re.findall(r"\$\('([^']+)'\)", s_)) | set(re.findall(r"rows\('([^']+)'", s_)) | set(re.findall(r"empty\('([^']+)'", s_))

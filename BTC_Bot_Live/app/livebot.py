@@ -14,7 +14,7 @@ Guards: halt on balance mismatch, unknown orders or a manual stop; pause on API 
 stop new entries (exits allowed) when the account falls below the expectation floor (guard_curve.json).
 Modes: off, shadow (paper fills on live CEX.IO prices, no orders), live (real orders). Live needs keys, a passed connection
 test and a typed confirmation."""
-import re, json, os, time, math, threading, traceback, random, csv, calendar
+import re, json, os, time, math, threading, traceback, random, csv, calendar, copy
 import cexapi as CX
 import harvest as HV
 import execution as EXE
@@ -127,7 +127,7 @@ HV_CONFIRM = 'אני מאשר קציר טווח בכסף אמיתי'
 # V0.10: the reason codes of set_harvest / hv_real_why refusals (the answer's 'code'), so a caller decides by the code and not by matching the
 # Hebrew text. HV_CLEARS: the reasons that can clear by themselves within minutes (the dollars are still in the core's chase or BTC, the
 # exchange minimum moved with the price); the 24-hour governance tries a due request again while one of them holds (governance.retry_min).
-HV_CODES = ('bad_mode', 'not_live', 'need_confirm', 'no_budget', 'no_room', 'no_free', 'cut_max', 'below_min')
+HV_CODES = ('bad_mode', 'not_live', 'need_confirm', 'no_budget', 'bad_budget', 'no_room', 'no_free', 'cut_max', 'below_min')
 HV_CLEARS = frozenset(('no_room', 'no_free', 'below_min'))
 EXP_CONFIRM = 'אני מאשר ניסוי בכסף קטן'                                  # 9.9: the small-money experiment (factory.py), its own phrase
 SWING_CONFIRM = 'אני מאשר תנודה קצרה בכסף אמיתי'                         # 9.9.2: the swing sleeve's own phrase
@@ -491,6 +491,15 @@ V006_SAFE.update(hv_reserve_band=(True, 'בקשה ממתינה לקציר בכס
 # V0.10: a core buy chase between two orders does not count against the dollars set aside for a waiting harvest request (its next order is
 # sized without them), so the request is not refused when it comes due while the chase is between orders (free_usd)
 V006_SAFE.update(hv_reserve_chase=(True, 'בקשה ממתינה לקציר בכסף אמיתי: קנייה של הליבה שבין שתי פקודות לא נספרת על חשבון הדולרים השמורים לבקשה'))
+# V0.10: the dollars of a waiting request to turn the harvest to real money are set aside while it waits (hv_reserve: the core plans without
+# them and sells BTC to free them, the other sleeves do not spend them). Off = V0.09: nothing is set aside (hv_reserve_band and
+# hv_reserve_chase then do nothing either)
+V006_SAFE.update(hv_reserve=(True, 'בקשה ממתינה לקציר בכסף אמיתי: היתרה שלה שמורה לה עד שהיא נכנסת לתוקף (הליבה לא משתמשת בה). כבוי = V0.09'))
+# V0.10: the emergency sale of an account that is off (no venue to sell through) is refused before anything; off = V0.09 (the halt is added,
+# then the sale fails)
+V006_SAFE.update(liq_off_refuse=(True, 'מכירת חירום בחשבון כבוי נדחית לפני הכול (אין דרך למכור), בלי להוסיף עצירה. כבוי = V0.09'))
+# V0.10: a lower risk dial or a lower capital cap sizes the core again at once; off = V0.09 (at the next daily decision)
+V006_SAFE.update(risk_down_resize=(True, 'הורדת חוגת הסיכון או תקרת ההון מקטינה את הליבה מיד, לא בהחלטה היומית הבאה. כבוי = V0.09'))
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -553,7 +562,7 @@ class LiveBot:
 
     def real_balances(self):
         """V0.10: the real sub-account's balances for an approval window: the last read while live, else one read now with the keys (right
-        after the keys are saved nothing has read them, and in shadow last_bal is the paper's; the window said 0$ while the account held 100$)."""
+        after the keys are saved nothing has read them, and in shadow last_bal is the paper's; the window said 0$ while the account held dollars)."""
         if self.st.get('mode') == 'live' and self.last_bal: return self.last_bal
         k = self.keys()
         if not (k.get('key') and k.get('secret') and self.account()): return None
@@ -1329,7 +1338,7 @@ class LiveBot:
             if not _consent('liquidate', confirm): return dict(ok=False, error=_consent_err('liquidate'))
             # V0.10: with the account off there is no venue to sell through (self.venue is None): V0.09 added the halt, then answered with a raw
             # exception ('NoneType' object has no attribute 'balances') and sold nothing, while the approval window had promised the sale
-            if self.venue is None: return dict(ok=False, error=self.LIQ_OFF)
+            if self.venue is None and self.safe('liq_off_refuse', True): return dict(ok=False, error=self.LIQ_OFF)
             if before is not None:
                 try: before()
                 except Exception: self.log('liquidate before', traceback.format_exc()[-300:])
@@ -2592,7 +2601,7 @@ class LiveBot:
         with hv_set_reserve): the budget it will take, with the fee of selling BTC to free it. The core does not plan with them and the other
         sleeves do not spend them (eq_used, free_usd), so they are there when the request comes due. 0 when nothing waits."""
         h = self.st.get('harvest') or {}; r = h.get('reserve')
-        if not r or not self._hv_new_ladder(h): return 0.
+        if not r or not self._hv_new_ladder(h) or not self.safe('hv_reserve', True): return 0.
         b = r.get('budget') if r.get('budget') is not None else h.get('budget')
         try: return max(float(b or 0.), 0.) * (1 + 2 * self._hv_fee())
         except Exception: return 0.
@@ -2607,7 +2616,8 @@ class LiveBot:
     def hv_set_reserve(self, on, budget=None):
         """V0.10: a request to turn the harvest to real money waits (on) or ended (applied, cancelled, failed: off). The core is sized again now."""
         with self.lock:
-            h = self._hv(); old = h.get('reserve'); new = dict(budget=None if budget is None else max(0., float(budget))) if on and self._hv_new_ladder(h) else None
+            h = self._hv(); old = h.get('reserve')
+            new = dict(budget=None if budget is None else max(0., float(budget))) if on and self._hv_new_ladder(h) and self.safe('hv_reserve', True) else None
             if (old or None) == new: return False
             if new: h['reserve'] = new
             else: h.pop('reserve', None)
@@ -2616,6 +2626,21 @@ class LiveBot:
             self._hv_ev('reserve', f'קציר טווח: {float(b_ or 0):.2f}$ שמורים לבקשה להפעיל בכסף אמיתי; הליבה לא משתמשת בהם עד שהיא נכנסת לתוקף' if new
                         else 'קציר טווח: הבקשה להפעיל בכסף אמיתי הסתיימה; הדולרים ששמרו לה חזרו לליבה')
             self.save()
+            try: self._publish(self.last_quote)
+            except Exception: pass
+            return True
+
+    def hv_snapshot(self):
+        """V0.10: the harvest's state as it is now, so a change made under the lock can be undone before any step runs (hv_restore): the
+        engine's governance applies a due request this way, and undoes it when the request was cancelled during the attempt"""
+        with self.lock: return copy.deepcopy(self._hv())
+
+    def hv_restore(self, snap, why):
+        """V0.10: the harvest back to snap (hv_snapshot), its events kept and the undo added; the core is sized again"""
+        with self.lock:
+            ev = list(self._hv().get('events') or []); h = copy.deepcopy(snap); h['events'] = ev; self.st['harvest'] = h
+            if self.safe('core_resize_on_budget', True): self.st['core']['pending'] = True
+            self._hv_ev('mode', why, push=True); self.save()
             try: self._publish(self.last_quote)
             except Exception: pass
             return True
@@ -2641,7 +2666,9 @@ class LiveBot:
                 h['shadow_budget'] = float(shadow_budget)
                 if h.get('shadow') and not (h['shadow'].get('lots')): h['shadow'] = None          # a fresh paper ladder with the new size
             if budget is not None:
-                budget = max(0., float(budget)); fx_ = self.safe('hv_budget_fix', True)
+                try: budget = max(0., float(budget))
+                except (TypeError, ValueError): return dict(ok=False, code='bad_budget', error='היתרה שנשלחה אינה מספר: כתוב סכום בדולרים')      # V0.10: not a bare 'ValueError'
+                fx_ = self.safe('hv_budget_fix', True)
                 # 9.9.3 (K8): free_usd(exclude='harvest') already holds the sleeve's unspent cash; 9.9.2 added hv_reserved() on top, counting it twice
                 free = self.free_usd() if fx_ else self.free_usd(exclude='harvest') + (self.hv_reserved() if h.get('real') else 0.)
                 if h.get('real') and h['mode'] in ('real', 'paused'):
@@ -2650,7 +2677,7 @@ class LiveBot:
                     cut_max = self.hv_reserved() if fx_ else float(R.get('cash') or 0.)          # 9.9.3: not the money on a resting buy
                     if add < 0 and -add > cut_max + 1e-9: return dict(ok=False, code='cut_max', error=f'אפשר להקטין עד {cut_max:.2f}$: השאר כבר במנות פתוחות' + (' או בפקודת קנייה שממתינה בבורסה' if fx_ else ''))
                     R['cash'] = float(R.get('cash') or 0.) + add; R['budget_in'] = budget
-                elif h.get('reserve') and self._hv_new_ladder(h):
+                elif h.get('reserve') and self._hv_new_ladder(h) and self.safe('hv_reserve', True):
                     e_ = self._hv_budget_room(budget, wait=True)          # V0.10: a waiting request takes the new budget when it comes due
                     if e_: return dict(ok=False, code='no_room', error=e_)
                 h['budget'] = budget
@@ -2708,7 +2735,10 @@ class LiveBot:
         with self.lock:
             h = self._hv(); q = self.last_quote or {}; px = q.get('mid')
             if self.st.get('mode') != 'live': return dict(code='not_live', error='החשבון לא במצב "כסף אמיתי". הפעל קודם את החשבון עצמו.')
-            bud = h.get('budget') if budget is None else max(0., float(budget))
+            try: bud = h.get('budget') if budget is None else max(0., float(budget))
+            except (TypeError, ValueError): return dict(code='bad_budget', error='היתרה שנשלחה אינה מספר: כתוב סכום בדולרים')
+            # without the dollars set aside (live.safety.hv_reserve off) the core does not free them by then: only the free dollars count
+            wait = wait and bool(self.safe('hv_reserve', True))
             if not bud: return dict(code='no_budget', error='קבע יתרה למסלול (בדולרים) לפני ההפעלה (בדף "חשבון אמיתי", קציר טווח: "עדכן יתרה")')
             if self._hv_new_ladder(h):
                 lim = self.venue.limits() if self.venue else None; mn = lim.min_usd(px) if (lim and px) else 12.5
@@ -2720,7 +2750,7 @@ class LiveBot:
     def _hv_budget_room(self, bud, wait=True):
         """V0.10: is there room for a new harvest budget of bud dollars? The free dollars, and with wait also the core's BTC (the dollars set
         aside for a waiting request are taken out of the core's capital, so the core sells to free them before it comes due). None = room;
-        else the reason, with where the dollars are and what to do (V0.09 said only "bigger than the free dollars (0.05$)")."""
+        else the reason, with where the dollars are and what to do (V0.09 said only that it is bigger than the free dollars)."""
         q = self.last_quote or {}; px = float(q.get('mid') or 0.)
         free = self.free_usd(exclude='harvest'); core_usd = float(self.st['core'].get('btc') or 0.) * px
         for ch in self.st['chases'].values():           # and the dollars its resting buy holds (a maker order can wait minutes before it fills)
@@ -3921,7 +3951,7 @@ class LiveBot:
                     try: self.cfg[n_] = min(hi, max(lo, float(k[n_])))
                     except Exception: return dict(ok=False, error=f'ערך לא תקין: {n_}')
             cap0_, cap1_ = was_[1], float(self.cfg.get('max_equity_usd') or 0)
-            if self.dial() < was_[0] or (cap1_ > 0 and (cap0_ <= 0 or cap1_ < cap0_)):
+            if self.safe('risk_down_resize', True) and (self.dial() < was_[0] or (cap1_ > 0 and (cap0_ <= 0 or cap1_ < cap0_))):
                 # V0.10: a lower exposure or capital cap applies now (the core is sized again at once, as for the harvest's budget in 9.9.11),
                 # not at the next daily decision; the harvest's refusal "bigger than the free dollars" points here. A higher one waits as before.
                 self.st['core']['pending'] = True

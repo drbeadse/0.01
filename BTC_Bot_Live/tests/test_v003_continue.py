@@ -88,6 +88,11 @@ st5 = (UPG.continue_on(n4), UPG.continue_staged(n4)); os.environ['BOT_NO_CONTINU
 os.remove(os.path.join(n4, UPG.NO_CONTINUE)); os.environ.pop('BOT_NO_CONTINUE', None)
 if _nc is not None: os.environ['BOT_NO_CONTINUE'] = _nc
 check('5d. a continue staged on the page is applied even with the automatic continue off, but not under BOT_NO_CONTINUE=1', st5 == (False, True) and st5n is False, (st5, st5n))
+# V0.10 (the adversarial verifier): continuity.staged false gives V0.09 back (a staged continue waits for the automatic one)
+_nc = os.environ.pop('BOT_NO_CONTINUE', None); cj_ = os.path.join(n4, 'config.json'); open(cj_, 'w').write(json.dumps(dict(continuity=dict(staged=False))))
+st6 = UPG.continue_staged(n4); os.remove(cj_); st6b = UPG.continue_staged(n4)
+if _nc is not None: os.environ['BOT_NO_CONTINUE'] = _nc
+check('5e. continuity.staged false: a continue staged on the page is not applied by itself (V0.09); true (the default): it is', st6 is False and st6b is True, (st6, st6b))
 r4 = UPG.auto_continue(n4, log=lambda *a: None, stop=stop_ok)
 check('5c. a continue staged from the page (after the first start made a fresh state): the fresh state is kept aside, the old one comes',
       r4 and r4['ok'] and r4['kept_aside'] and os.path.isfile(os.path.join(n4, 'state', 'run.json')) and not os.path.exists(os.path.join(n4, 'state', 'continue_from.json')), r4)
