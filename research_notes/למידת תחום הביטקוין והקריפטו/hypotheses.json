@@ -2,6 +2,7 @@
  "meta": {
   "written": "2026-12-16",
   "by": "hypothesis architect (research stage 3), before any test of research_V0.11 runs",
+  "revised": "2026-12-16, after the adversarial review of the PREREG (charter stage 4), before any run; see PREREG.md section 29 (Review log)",
   "charter": "research_notes/למידת תחום הביטקוין והקריפטו/00_charter.md",
   "prereg": "BTC_Bot_Live/research_V0.11/PREREG.md",
   "status_values": {
@@ -29,11 +30,11 @@
    "L": "Shared library lib.py (loaders, V7ns benchmark series, statistics, trial register, frozen crash registry)",
    "B1": "Crash model: price/vol and implied-vol layers, cross-asset, calibration, post-crash state",
    "B2": "Crash model: crypto flags (carry, leverage, valuation, attention) and the Crypto Carry replication",
-   "B3": "Crash gating of short-vol sleeves, sleeve risk controls, and the core partial cut",
-   "B4": "Core risk overlays and core claim on the V7ns engine (Kelly cap, envelope, blend, reduced-mode fallback)",
-   "B5": "Execution fidelity on CEX.IO quotes (immediate vs maker, fill model, proxy bias, delay cost, spread model, stale guard)",
-   "B6": "Short leg at real venues (single-venue screen, vol-scaled short, ADL, lot rules, split friction)",
-   "B7": "Volatility, distribution and band forecasts (horse race, tail model, scoring, conformal bands, touch probabilities)",
+   "B3": "Crash gating of short-vol sleeves (a-priori gate M0 primary, passed-layers M* second), sleeve risk controls, and the core partial cut",
+   "B4": "Core risk overlays and core claim on the V7ns engine (Kelly cap, firing audit of the coded sleeve limits, blend as an observation record of the core-shape family, reduced-mode fallback)",
+   "B5": "Execution fidelity on CEX.IO quotes (immediate vs maker, fill model, proxy bias, delay cost, spread model, stale guard); fit 2024-09-30 to 2025-06-30, held out 2025-07-01 to 2025-12-08, S3 descriptive",
+   "B6": "Short leg at real venues (descriptive single-venue recomputation, vol-scaled short, ADL, lot rules, split friction)",
+   "B7": "Volatility, distribution and band forecasts on the single target RV5 against the bias-corrected HAR reference (horse race, tail model, scoring, conformal bands, touch probabilities)",
    "B8": "HAR add-ons from data on disk (on-chain, calendar events, NYSE/DST, signed USDT peg)",
    "B9": "HAR add-ons from new public downloads (spread/order-flow proxies, residual attention, intraday DVOL/BVOL)",
    "B10": "Multi-asset trend at matched risk (diagnostic gate, two-coin, top-10 basket, integer rounding)",
@@ -51,6 +52,20 @@
    "D12": "Pre-registered diagnostics: core and trend",
    "D13": "Pre-registered diagnostics: data integrity and gates",
    "D14": "Pre-registered diagnostics: on-chain pruning and timing luck"
+  },
+  "review_2026_12_16": {
+   "issues_fixed": 8,
+   "summary": [
+    "1 S3 contamination in CEX.IO work: split by date (fit 2024-09-30 to 2025-06-30, held out to 2025-12-08), S3 kill-only and descriptive; B8.1 sub-samples end 2025-12-08; S3-informed thresholds labelled",
+    "2 Horizon rule: origins end H before each window; refits use label-closed pairs only (embargo H); purge at boundaries",
+    "3 B4.1 arm A: SR prior and sigma from S1 only, evaluated in S2 only",
+    "4 B3: a-priori gate M0 primary, passed-layers M* second arm, 9 composition choices counted, missing input = flag 0, M*_S1 in S1",
+    "5 F-VOL/F-DIST: rv1 is 1-minute RV; single target RV5; reference har5_cal_bc with walk-forward Duan smearing",
+    "6 Seen ideas: B4.3 core-shape family PBO and N; B7.1 j1 baseline only, (e) seen; B9.3 (1), B2.1 F1, B2.4 (B), B8.1 TxTfrCnt seen with t >= 3.8 and earlier trials counted; B6.1 descriptive; S3 kill not applicable where S3 has no events",
+    "7 B4.2: the V0.10 envelope as coded; core-with-deposits comparison dropped; sleeve firing audit (host tricks_lore-H7; sizing_risk_drawdown-H3 merged); the freeze on raises and promotions may not be loosened",
+    "8 Live parameters: shadow default plus owner proposal only; never looser than conservative interim values before L3; B1.4 guard is advisory and never blocks exits"
+   ],
+   "note": "The review text received was cut off inside issue 8; no minor issues were received."
   }
  },
  "hypotheses": [
@@ -361,7 +376,7 @@
    "evidence": "grade P; sources: Carver 2020-03 (expected SR table; optimal risk = SR; half-Kelly); Carver 2022-06 (Kelly fails for skewed returns); MacLean-Thorp-Ziemba (2× Kelly → zero growth); Harvey-Liu; Harvey-Liu-Zhu (t > 3)",
    "requires": "none for the diagnostic; the margin branch would need CEX.IO margin and owner approval, but is expected not to trigger",
    "status": "merged",
-   "reason": "Its three pre-registered SR priors become the diagnostic arm (A) of sizing_risk_drawdown-H1; margin branch dropped. Tested within sizing_risk_drawdown-H1 (batch B4).",
+   "reason": "Its three pre-registered SR priors become the diagnostic arm (A) of sizing_risk_drawdown-H1; margin branch dropped. Tested within sizing_risk_drawdown-H1 (batch B4). Prior (ii) (Harvey-Liu) is now estimated on S1 only and arm A is evaluated in S2 only (PREREG section 29).",
    "merged_into": "sizing_risk_drawdown-H1",
    "batch": "B4",
    "testable_now_per_note": "yes",
@@ -546,7 +561,7 @@
    "evidence": "grade P; sources: river source (defaults above); OPTWIN (high false-positive rates); own S2",
    "requires": "none",
    "status": "deterministic",
-   "reason": "Detector false-alarm calibration (raw river defaults vs sigma-standardized inputs) in bootstrap worlds.",
+   "reason": "Detector false-alarm calibration (raw river defaults vs sigma-standardized inputs) in bootstrap worlds. Revised 2026-12-16 (PREREG section 29): its consequence is a shadow default plus an owner proposal; nothing live changes without the owner's approval (PREREG 2.12).",
    "batch": "D6",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/continuous_learning.md line 475 (verification addendum)"
@@ -619,7 +634,7 @@
    "evidence": "grade P / ?; sources: derivatives_positioning-H1/H7 (same family); BIS WP 1087; Amberdata/K33 (weak)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Risk: the unified crypto crash model (Layer 0 + carry and leverage flags) with fixed beta; the input to the sleeve gate.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): the unified crypto crash model (Layer 0 + carry and leverage flags, fixed beta). Flag F1 is labelled seen (it re-tests V0.06 test 7's funding/premium tail signal on the same pre-vault data): V0.06 test 7's 2 trials are counted in F-CRASH and the pooled Delta log-score needs t >= 3.8; if F1 is never active in S3, its S3 check is \"S3 kill not applicable\". Enters M* (B3's second arm), not the a-priori gate M0.",
    "batch": "B2",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 420"
@@ -631,7 +646,7 @@
    "evidence": "grade P; sources: Brunnermeier-Nagel-Pedersen (\"losses reduce future crash risk\"); Goetzmann-Kim; arXiv 2607.27070; derivatives_positioning-H6",
    "requires": "none",
    "status": "test_now",
-   "reason": "Risk/execution: whether post-crash and post-flush states carry extra crash risk decides the 'do not sell into the flush' guard.",
+   "reason": "Risk/execution: whether post-crash and post-flush states carry extra crash risk decides the 'do not sell into the flush' guard. Revised 2026-12-16 (PREREG section 29): a \"below 1\" result creates only an advisory note with no effect on any order; it can never block or delay a de-risking sell (\"exits always pass\", D9.1).",
    "batch": "B1",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 421"
@@ -643,7 +658,7 @@
    "evidence": "grade P; sources: vol_targeted_core.md (v7z: MaxDD −49.0% vs −65.5%); volatility_regimes-H5",
    "requires": "none",
    "status": "test_now",
-   "reason": "Crash gating of short-vol sleeves (top priority): Amber/Red pause of range-buy and ladder bids vs always-on and always-off (v7z).",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): crash gating of short-vol sleeves. Primary arms use M0, fixed a priori (Layer 0 + F3 + F4, beta 0.4), whatever B1 shows; the passed-layers M* is a second counted arm, judged in full in S2 and as M*_S1 (inputs that exist in 2014) in S1; the 9 M* composition choices are counted as F-SLEEVE trials; a missing input means flag = 0.",
    "batch": "B3",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 422"
@@ -655,7 +670,7 @@
    "evidence": "grade ?; sources: Break-even analysis here (p* = 0.48 for −20%/30d windows vs base 0.33); BIS carry; failures of vol targeting and the brake",
    "requires": "none",
    "status": "test_now",
-   "reason": "Risk: one pre-registered core partial cut on Red, with the break-even precision in the pass rule; run only if a crash model passes (expected [N]; closes the question).",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): one pre-registered core partial cut on Red with the break-even precision in the pass rule; the M0 (a-priori) arm always runs, the M* arm only if a crash input passed and M* differs from M0 (expected [N]; closes the question).",
    "batch": "B3",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 423"
@@ -667,7 +682,7 @@
    "evidence": "grade E (method) / P; sources: Base-rate shift here (F7 rate 13.5% → 7.1%; E30 rate 8.6% → 12.2% post-ETF); Gibbs-Candès ACI; volatility_regimes-H2",
    "requires": "none",
    "status": "test_now",
-   "reason": "Safety requirement for any live crash monitor: calibration under the post-ETF base-rate shift, with and without online recalibration.",
+   "reason": "Safety requirement for any live crash monitor: calibration under the post-ETF base-rate shift, with and without online recalibration. Revised 2026-12-16 (PREREG section 29): the expanding Platt uses only forecast-outcome pairs whose horizon had closed by the refit time.",
    "batch": "B1",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 424"
@@ -679,7 +694,7 @@
    "evidence": "grade [E] equities / [P] BTC (S1: immediate wins 95.4% of 108 windows, median DCA cost 1.8%); sources: Rozeff 1994; JWM 2016; Hayley 2014; S1 here",
    "requires": "none",
    "status": "deterministic",
-   "reason": "Deposit policy horse race (immediate vs DCA vs dip/deadline vs value averaging vs sigma tranching) on the full engine: a policy simulation, already reproduced at 95.4% (gap_verify Q6).",
+   "reason": "Deposit policy horse race (immediate vs DCA vs dip/deadline vs value averaging vs sigma tranching) on the full engine: a policy simulation, already reproduced at 95.4% (gap_verify Q6). Revised 2026-12-16 (PREREG section 29): its consequence is a shadow default plus an owner proposal; nothing live changes without the owner's approval (PREREG 2.12).",
    "batch": "D1",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/deposits_custody_tax.md line 321"
@@ -691,7 +706,7 @@
    "evidence": "grade [P] (S2: lump wins 72.2%, median ratio 1.187, 10th pct 0.858; BTC buckets 20-50%: 40.6% lump wins, n=32 overlapping); sources: Rozeff 1994; JAI 2026; Live Bitcoin News (via tricks_lore); S2 here",
    "requires": "none",
    "status": "deterministic",
-   "reason": "Large one-off deposit (lump vs 12-month DCA, with one conditional split): deposit-policy simulation.",
+   "reason": "Large one-off deposit (lump vs 12-month DCA, with one conditional split): deposit-policy simulation. Revised 2026-12-16 (PREREG section 29): its consequence is a shadow default plus an owner proposal; nothing live changes without the owner's approval (PREREG 2.12).",
    "batch": "D1",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/deposits_custody_tax.md line 322"
@@ -764,7 +779,7 @@
    "evidence": "grade P; sources: Schmeling-Schrimpf-Todorov (BIS WP 1087 / Management Science 2026); BSIC on post-ETF decay",
    "requires": "none",
    "status": "merged",
-   "reason": "The carry-extreme crash flag is flag F1 of the unified model. Tested within crash_tail_model-H4 (batch B2).",
+   "reason": "The carry-extreme crash flag is flag F1 of the unified model. Tested within crash_tail_model-H4 (batch B2). Labelled seen (V0.06 test 7), PREREG section 29.",
    "merged_into": "crash_tail_model-H4",
    "batch": "B2",
    "testable_now_per_note": "yes",
@@ -815,7 +830,7 @@
    "evidence": "grade P (weak, mixed); sources: CF Benchmarks BVXS washouts (n=7: median +5.5% 1m, +10% 3m, but −28.6%/−19.6% after November 2025)",
    "requires": "none",
    "status": "merged",
-   "reason": "The washout guard is the action the post-crash state test would support; tested through crash_tail_model-H5's state ratio, not as a separate core rule. Tested within crash_tail_model-H5 (batch B1).",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): the washout idea is tested through crash_tail_model-H5's state ratio; its action can only be an advisory note, never a guard that blocks or delays a de-risking sell (\"exits always pass\", D9.1). Tested within crash_tail_model-H5 (batch B1).",
    "merged_into": "crash_tail_model-H5",
    "batch": "B1",
    "testable_now_per_note": "yes",
@@ -902,7 +917,7 @@
    "evidence": "grade P (in-sample, 2019-2022); sources: Schmeling-Schrimpf-Todorov, BIS WP 1087 (2023), Table 8 (skew −0.21*/−0.14* OKEx; returns −0.05*/−0.14* OKEx; CME weaker)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Genuine post-publication test (2022-02 to 2025-12) of a peer-reviewed crash-skew result on free Binance quarterlies; sets the prior of the carry flag.",
+   "reason": "Genuine post-publication test (2022-02 to 2025-12) of a peer-reviewed crash-skew result on free Binance quarterlies; sets the prior of the carry flag. Revised 2026-12-16 (PREREG section 29): origins end 1 and 3 months before 2025-12-08 (2.3).",
    "batch": "B2",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/derivatives_positioning.md line 407 (verification addendum)"
@@ -926,7 +941,7 @@
    "evidence": "grade P (internal, in-sample, n = 27 held-out); sources: research_V0.04/RESULTS.md B (27.2 vs 3.98 bp at 25 bp taker); execlearn.py (stale 0.15%/0.25% defaults); Almgren-Chriss, Harris 1998, Handa-Schwartz 1996 [bg]; V0.05 smart entry",
    "requires": "none",
    "status": "test_now",
-   "reason": "Execution fidelity: at measured 0/0 fees, immediate collared execution vs the maker-first chase decides the core's default execution policy.",
+   "reason": "Execution fidelity: at measured 0/0 fees, immediate collared execution vs the maker-first chase decides the core's default execution policy. Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; fit/early window = events before 2025-07-01, held out = 2025-07-01 to 2025-12-08; V0.04 events after 2025-12-08 and all S3 events are descriptive and kill-only.",
    "batch": "B5",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/execution_small.md line 382"
@@ -938,7 +953,7 @@
    "evidence": "grade P; sources: Lo-MacKinlay-Zhang 2002; Maglaras-Moallemi-Wang 2022; Arroyo et al. 2023; Avellaneda-Stoikov [bg]",
    "requires": "none for the screen; forward-data for validation (FillAudit levels, real fills)",
    "status": "test_now",
-   "reason": "Execution fidelity: a calibrated fill-probability model for minimum-size limits on CEX.IO, feeding H1 and the sleeves.",
+   "reason": "Execution fidelity: a calibrated fill-probability model for minimum-size limits on CEX.IO, feeding H1 and the sleeves. Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; fit 2024-09-30 to 2025-06-30, held out 2025-07-01 to 2025-12-08; the post-2026-11-21 dummy is dropped and that slice is descriptive.",
    "batch": "B5",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/execution_small.md line 383"
@@ -950,7 +965,7 @@
    "evidence": "grade P; sources: Lo-MacKinlay-Zhang 2002; Bitstamp 80.2% vs CEX.IO 75.1%; live 6/158 vs 100% simulated",
    "requires": "none for the proxy arms; forward-data for the live arm",
    "status": "test_now",
-   "reason": "Execution fidelity: the bias of minute-bar fill proxies; its decision rule forces a haircut on every maker-policy result.",
+   "reason": "Execution fidelity: the bias of minute-bar fill proxies; its decision rule forces a haircut on every maker-policy result. Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; the decision ratio uses 2024-09-30 to 2025-12-08; S3 descriptive.",
    "batch": "B5",
    "testable_now_per_note": "yes (proxy arms) / no (live arm)",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/execution_small.md line 384"
@@ -1207,7 +1222,7 @@
    "evidence": "grade E (method) / P (BTC); sources: Gneiting-Raftery 2007; Dimitriadis-Gneiting-Jordan 2021; repo magnitude.py (hit-rate grade)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Uses of volatility forecasts: proper scoring and recalibration of the live magnitude sources (mag_1d, mag_7d, mag_1d_cal) that already feed the board.",
+   "reason": "Uses of volatility forecasts: proper scoring and recalibration of the live magnitude sources (mag_1d, mag_7d, mag_1d_cal) that already feed the board. Revised 2026-12-16 (PREREG section 29): a proper-score grading runs in shadow; switching the live grading (it feeds the authority and promotions) is an owner proposal; recalibration is label-closed.",
    "batch": "B7",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/forecast_science.md line 308"
@@ -1219,7 +1234,7 @@
    "evidence": "grade P; sources: Gneiting-Ranjan 2011 (CRPS from quantiles); Romano et al. 2019; Chernozhukov et al. 2010; Lichtendahl et al. 2013; repo allhz.py 1% grid",
    "requires": "none",
    "status": "test_now",
-   "reason": "Uses of volatility forecasts: which distributional forecast sets the sleeves' bands and the risk card (CRPS horse race, with H13V and H3 arms).",
+   "reason": "Uses of volatility forecasts: which distributional forecast sets the sleeves' bands and the risk card (CRPS horse race, with H13V and H3 arms). Revised 2026-12-16 (PREREG section 29): every combiner weight and fit uses only forecasts whose outcome had closed (2.3).",
    "batch": "B7",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/forecast_science.md line 309"
@@ -1244,7 +1259,7 @@
    "evidence": "grade E (method) / P (BTC); sources: Angelopoulos-Candès-Tibshirani 2023; Gibbs-Candès 2021; Christoffersen 1998; repo rangemodel.py (P(miss after miss) 24-29%)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Uses of volatility forecasts: conformal control of band misses (miss clustering 24-29% in rangemodel).",
+   "reason": "Uses of volatility forecasts: conformal control of band misses (miss clustering 24-29% in rangemodel). Revised 2026-12-16 (PREREG section 29): ACI/PID updates use a miss only once its band's horizon has closed (2.3).",
    "batch": "B7",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/forecast_science.md line 311"
@@ -1418,7 +1433,7 @@
    "evidence": "grade P; sources: dvolband.py C11 result; FRL 2026 hourly-options paper (numbers unverified); measured hourly DVOL from 2021-03-24",
    "requires": "none (Deribit public API, reachable here and on the PC)",
    "status": "test_now",
-   "reason": "Uses of volatility forecasts with new, reachable data (Deribit hourly DVOL 2021-03+, Binance BVOL 2023-06+); materially different from C11 by the intraday timing.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): intraday DVOL timing, labelled seen: it re-times DVOL after C11's 1-day near miss (about 2% vs a 3% bar) on overlapping data, so C11's 3 horizon trials are counted in F-VOL and arm (1) needs HLN DM t >= 3.8. The HAR is har5_cal_bc on RV5.",
    "batch": "B9",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/forward_data_plan.md line 516"
@@ -1695,7 +1710,7 @@
    "evidence": "grade P; sources: Q2 table (+6.3 to +7.0 raw, +1.4 to +1.7 central); gap study S1 p = 0.118",
    "requires": "other venue (to act); nothing to test",
    "status": "test_now",
-   "reason": "Short leg / venue: the single-venue screen on one set of assumptions (core-only plus the short at HL and OKX, Earn arm, CEX.IO Margin A+).",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): descriptive recomputation of the gap study (Q1-Q2: +6.3 to +7.0 raw, S1 p = 0.118) on the same data; the earlier +3-point bar was set knowing the raw outcome, so B6.1 has no pass bar, no SPA gate and no F-SHORT trial (4 runs in family \"descriptive\"). The numbers go to the venue decision table.",
    "batch": "B6",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/gap_venue_decision_integrated.md line 378"
@@ -1918,7 +1933,7 @@
    "evidence": "grade P; sources: gap study (S1 at 0.10 %); venue_execution.md fees; charter (0 % fee worth ~5 pts)",
    "requires": "other-venue; owner approval",
    "status": "merged",
-   "reason": "Single-venue migration is rebuilt on one set of assumptions in venue_decision_integrated-H1. Tested within venue_decision_integrated-H1 (batch B6).",
+   "reason": "Single-venue migration is rebuilt on one set of assumptions in venue_decision_integrated-H1. Tested within venue_decision_integrated-H1 (batch B6). (B6.1 is now a descriptive recomputation, PREREG section 29.)",
    "merged_into": "venue_decision_integrated-H1",
    "batch": "B6",
    "testable_now_per_note": "yes",
@@ -2335,7 +2350,7 @@
    "evidence": "grade E (on major venues) / ? (CEX.IO); sources: Brauneis et al. (JBF 2021); zero_fee_edge (flat 2 bp assumption)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Execution fidelity of every backtest: whether candle spread estimators can replace the flat 2 bp cost model before 2024-09.",
+   "reason": "Execution fidelity of every backtest: whether candle spread estimators can replace the flat 2 bp cost model before 2024-09. Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; fit 2024-09-30 to 2025-06-30, held out 2025-07-01 to 2025-12-08; S3 descriptive.",
    "batch": "B5",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/microstructure_orderflow.md line 399"
@@ -2741,7 +2756,7 @@
    "evidence": "grade [P]; sources: Glassnode MVRV×Mayer risk bands; Grobys et al. 2026; earlier data-sources report (\"tail test untried\")",
    "requires": "none (spot-cexio)",
    "status": "test_now",
-   "reason": "Risk: valuation as a tail predictor (not direction), against both the base rate and a price-only model; Coin Metrics to 2026-05.",
+   "reason": "Risk: valuation as a tail predictor (not direction), against both the base rate and a price-only model; Coin Metrics to 2026-05. Revised 2026-12-16 (PREREG section 29): the quarterly logistic trains only on rows whose 90-day outcome had closed (embargo 90 days); the last origin of each window is 90 days before its end.",
    "batch": "B2",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/onchain_valuation.md line 333"
@@ -2887,7 +2902,7 @@
    "evidence": "grade [P]; sources: Gao and Fam 2026 (DM 2.79 / 4.83 at 1 day; worse at 14 days); arXiv 2411.06327 (net inflows, intraday, in-sample daily β −7.7); SOC-Mamba 2026 (gains in stress)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Uses of volatility forecasts: on-chain add-ons to HAR at 1 day (Gao-Fam out-of-sample evidence), with the non-backfilled 2021-03+ subsample.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): on-chain add-ons to the RV5 HAR at 1 day (Gao-Fam out-of-sample evidence), against har5_cal_bc; every sub-sample (split at 2022-10-01, and 2021-03+) ends on 2025-12-08, and 2025-12-09 to 2026-05-23 is kill-only. The TxTfrCnt add-on is labelled seen (V0.06 test 6 TxCnt change) with t >= 3.8.",
    "batch": "B8",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/onchain_valuation.md line 412 (verification addendum)"
@@ -2960,7 +2975,7 @@
    "evidence": "grade [P] (documented bug class; untested here); sources: Freqtrade recursive-analysis.md",
    "requires": "none",
    "status": "deterministic",
-   "reason": "Warm-up invariance of V7ns decisions: a deterministic recomputation check.",
+   "reason": "Warm-up invariance of V7ns decisions: a deterministic recomputation check. Revised 2026-12-16 (PREREG section 29): its consequence is a shadow default plus an owner proposal; nothing live changes without the owner's approval (PREREG 2.12).",
    "batch": "D10",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/oss_bots_architecture.md line 372"
@@ -3337,7 +3352,7 @@
    "evidence": "grade ?; sources: Blended-index idea (Winklevoss family, unverified)",
    "requires": "none",
    "status": "deterministic",
-   "reason": "Robustness of V7ns decisions to a blended multi-venue feed: deterministic recomputation.",
+   "reason": "Robustness of V7ns decisions to a blended multi-venue feed: deterministic recomputation. Revised 2026-12-16 (PREREG section 29): its consequence is a shadow default plus an owner proposal; nothing live changes without the owner's approval (PREREG 2.12).",
    "batch": "D11",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/patents_formal.md line 199"
@@ -3860,7 +3875,7 @@
    "evidence": "grade P/?; sources: Da-Engelberg-Gao 2011; Baker-Wurgler 2006; Kristoufek 2013/2015; Chen-Hafner 2019",
    "requires": "none",
    "status": "test_now",
-   "reason": "Risk: euphoria-with-attention as a crash flag (with the attention x carry joint arm of H13V).",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): euphoria-with-attention crash flag (A) and the attention x carry joint flag (B). (B) is labelled seen (its funding/premium half re-tests V0.06 test 7) and needs t >= 3.8 on the log ratio; S3 checks with no active flag day are \"S3 kill not applicable\". A passing flag enters M*, not M0.",
    "batch": "B2",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/sentiment_attention_news.md line 243"
@@ -3995,7 +4010,7 @@
    "evidence": "grade P; sources: BIS WP 1087 / Management Science 2026 (high carry predicts crashes; carry driven by small investors' attention); Garcia et al. 2014 (search spikes precede drastic declines); Kristoufek 2013 (attention amplifies busts)",
    "requires": "none (Binance klines; data/research_cache/ funding and premium, 2020+)",
    "status": "merged",
-   "reason": "The attention x carry joint flag is a counted arm of H2 (2020-01+). Tested within sentiment_attention_news-H2 (batch B2).",
+   "reason": "The attention x carry joint flag is a counted arm of H2 (2020-01+). Tested within sentiment_attention_news-H2 (batch B2). Labelled seen (V0.06 test 7) with the t >= 3.8 hurdle, PREREG section 29.",
    "merged_into": "sentiment_attention_news-H2",
    "batch": "B2",
    "testable_now_per_note": "yes",
@@ -4056,7 +4071,7 @@
    "evidence": "grade P; sources: §4 single-venue runs (+3.2 to +7.0 IS, unstable)",
    "requires": "other venue; owner approval",
    "status": "merged",
-   "reason": "Replaced by the integrated single-venue screen. Tested within venue_decision_integrated-H1 (batch B6).",
+   "reason": "Replaced by the integrated single-venue screen. Tested within venue_decision_integrated-H1 (batch B6). (B6.1 is now a descriptive recomputation, PREREG section 29.)",
    "merged_into": "venue_decision_integrated-H1",
    "batch": "B6",
    "testable_now_per_note": "yes",
@@ -4106,7 +4121,7 @@
    "evidence": "grade E (math) / P (BTC); sources: Baker-McHale 2013; MacLean-Thorp-Ziemba; Chan; Carver; Derivations 1-2",
    "requires": "none",
    "status": "test_now",
-   "reason": "Risk: walk-forward shrunk-Kelly cap on the core's 'in' exposure, with the SR-prior diagnostic (books_systematic-H1V) and the fat-tail check (H9V).",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): walk-forward shrunk-Kelly cap on the core (arms B, C from 2017). Arm A (Harvey-Liu SR prior) now estimates SR and sigma on S1 (2014-2021) only and is evaluated in S2 only (it was look-ahead: fixed from 2014 with 2014-2025 estimates), labelled descriptive. Carver's external 0.24 stays in the in-sample diagnostic (books_systematic-H1V); fat-tail check H9V.",
    "batch": "B4",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/sizing_risk_drawdown.md line 426"
@@ -4129,8 +4144,9 @@
    "idea": "Deposit-funded envelope audit in total-wealth terms. Compare V7ns with (a) no account envelope, (b) the current envelope (20% DD freeze, 5% daily loss, 3 strike days), (c) fixed 0.75, (d) Grossman-Zhou α = 0.65. Monthly deposits of 10/25/50 USD from an 85 USD start. Adds the deposit lens to tricks_lore-H7.",
    "evidence": "grade P; sources: Derivation 5; synthetic MC (cash-lock); earlier note (time-weighted measurement)",
    "requires": "deposits (scenario)",
-   "status": "test_now",
-   "reason": "Risk and deposits: the account envelope (20% DD freeze, 5% daily loss, 3 strikes) audited in total-wealth terms with deposits; can switch a guard default (tricks_lore-H7 merged).",
+   "status": "merged",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): its premise does not match the code: the V0.10 envelope never cuts core exposure or locks cash (app/authority.py, app/loop.py hv_limits), so the core-with-deposits comparison of (a) no envelope vs (b) the envelope is degenerate and is dropped, with policies (c) and (d). The remaining live question, the sleeve firing audit, runs as tricks_lore-H7 (batch B4, entry B4.2).",
+   "merged_into": "tricks_lore-H7",
    "batch": "B4",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/sizing_risk_drawdown.md line 428"
@@ -4217,7 +4233,7 @@
    "evidence": "grade P; sources: Zarattini et al. 2025; Carver; internal R3/R5 results; 2022-2026 OOS study",
    "requires": "none",
    "status": "test_now",
-   "reason": "Risk via forecast combination: a fixed 50/50 blend of V7ns with the literature trend ensemble (published parameters, exact Zarattini rule from H1V).",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): kept as an observation record of the core-shape blend family (it is the C6/C8 shape, whose family failed on PBO 0.66-0.78). A pass also needs the family PBO over C0-C10 plus this blend < 0.25 and DSR >= 0.95 with the core-shape trials (21 variants, 44 earlier core trials) in N; otherwise it is recorded beside C8 with no shadow family.",
    "batch": "B4",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/trend_momentum.md line 152"
@@ -4451,9 +4467,8 @@
    "idea": "Audit of the existing envelope limits (20% drawdown, 5% daily loss, 3 strike days) and a volatility-scaled alternative (daily limit = 2.5 × the current exposure's daily σ from HAR; drawdown soft/hard at 10%/20% as in risk_sizing_growth.md). How often would each have fired, and what did each cost or save?",
    "evidence": "grade [?]/[P]; sources: FTMO (5%/10%, floating losses count); pod practice (5%/7.5%); Kaminski & Lo; local drawdown-brake failure",
    "requires": "none",
-   "status": "merged",
-   "reason": "Envelope audit, including the volatility-scaled alternative, runs inside sizing_risk_drawdown-H3. Tested within sizing_risk_drawdown-H3 (batch B4).",
-   "merged_into": "sizing_risk_drawdown-H3",
+   "status": "test_now",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): host of B4.2. Firing audit of the sleeve limits as coded in V0.10 (envelope loss limits on the real harvest sleeves, 3 strike days) against no pause, and the volatility-scaled alternative; 2 trials in F-SLEEVE plus a descriptive crash-buy replay. No outcome may loosen the authority freeze on raises and promotions (an operational fuse). sizing_risk_drawdown-H3 merged.",
    "batch": "B4",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/tricks_lore.md line 285"
@@ -4526,7 +4541,7 @@
    "evidence": "grade P (0 false alarms in 801 days, in-sample); sources: QFE 2026 (Bitfinex premium = fiat redemption risk); Moore et al. 2018; own data (max abs daily median 5.4 bp)",
    "requires": "none (public data); forward logging on the owner's PC",
    "status": "deterministic",
-   "reason": "Slow solvency-signature alarm: false-alarm rate on the 801 days and detection of injected gaps (guard calibration).",
+   "reason": "Slow solvency-signature alarm: false-alarm rate on the 801 days and detection of injected gaps (guard calibration). Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; its thresholds are S3-informed: false alarms counted on 2024-09-30 to 2025-12-08 only; the real test is the forward 180 days.",
    "batch": "D3",
    "testable_now_per_note": "yes (false alarms); no (detection)",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/venue_counterparty_risk.md line 394"
@@ -4538,7 +4553,7 @@
    "evidence": "grade P; sources: microstructure_orderflow-R5/H4; own episodes (2026-10-29 close at +94 bp)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Execution fidelity and venue risk: the calibrated stale/offset guard on decision days (patents_formal-H2 merged).",
+   "reason": "Execution fidelity and venue risk: the calibrated stale/offset guard on decision days (patents_formal-H2 merged). Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; its 40/50 bp thresholds are S3-informed: judged on pre-S3 events only (one guard firing before S3), with a sensitivity grid that never selects; S3 episodes never count.",
    "batch": "B5",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/venue_counterparty_risk.md line 395"
@@ -4586,7 +4601,7 @@
    "evidence": "grade P (E for HAR itself); sources: Corsi 2009; Bergsli et al.; HSE (log RV); GitHub HARQ/Realized-GARCH replications; Liu-Patton-Sheppard (5-min RV); Patton 2011 (QLIKE); JFEC 2024 periodicity",
    "requires": "none",
    "status": "test_now",
-   "reason": "Uses of volatility forecasts: one pre-set forecaster horse race (HAR variants, GARCH, combinations, online aggregation, GBM arm) that every vol use reads.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): one pre-set forecaster horse race on the single target RV5 (variance of 5-minute returns) against the bias-corrected reference har5_cal_bc (the mag_1d_cal spec refitted on RV5 with walk-forward Duan smearing). Arm j1 bundles the failed V0.06 test 6 candidates and is only j2's baseline (cannot pass); arm (e) HAR-CJ re-uses the failed jump term and is labelled seen (t >= 3.8); the 5 V0.06 trials are counted in F-VOL.",
    "batch": "B7",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/volatility_regimes.md line 266"
@@ -4611,7 +4626,7 @@
    "evidence": "grade E (method) / P for BTC; sources: McNeil-Frey 2000; Bayesian EVT BTC (99% VaR ≈ −13.6%, ES ≈ −22.1%); Ardia et al. (MSGARCH VaR); Mallela-Leonelli (crash dependence)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Risk: a calibrated tail model (VaR/ES) for the risk card, sleeve loss budgets and liquidation buffers.",
+   "reason": "Risk: a calibrated tail model (VaR/ES) for the risk card, sleeve loss budgets and liquidation buffers. Revised 2026-12-16 (PREREG section 29): sleeve loss budgets and the liquidation buffer change only as a shadow value plus an owner proposal, never looser than the interim budget max(1.5 x Gaussian ES99, 2-year historical ES99) before L3.",
    "batch": "B7",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/volatility_regimes.md line 268"
