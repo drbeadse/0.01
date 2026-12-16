@@ -12,7 +12,7 @@ Written 2026-12-16 by the hypothesis architect (research stage 3 of the charter)
 | status (hypotheses.json) | count | where in this file |
 |---|---|---|
 | test_now (statistical tests on data) | 40 | sections 4-13, one entry each |
-| deterministic (simulations, guard checks under injected faults, outcome-free diagnostics) | 77 | sections 4-27, compact entries |
+| deterministic (simulations, guard checks under injected faults, outcome-free diagnostics) | 77 | sections 3 (L.1), 9 (B6.3-B6.5), 13 (B10.1, B10.4) and 14-26 |
 | merged into a selected or listed hypothesis | 114 | named under their host entry ("merged:") or in hypotheses.json |
 | forward_only | 52 | not run here; see section 2.10 for what the forward plan records |
 | closed_failed | 11 | not run |
@@ -20,7 +20,7 @@ Written 2026-12-16 by the hypothesis architect (research stage 3 of the charter)
 | system (V0.11 systems design) | 25 | not run here; handed to the V0.11 design |
 | **total** | **380** | |
 
-Selection order for the 40 tests, as the task set it: risk; execution fidelity; deposits (all deposit items turned out deterministic); venue risk; crash gating of short-vol sleeves; the short leg; uses of volatility forecasts; then other items with real evidence. Ideas that repeat a failure listed in charter section 3 or in research V0.03-V0.06 without a materially new use were closed; ideas outside the cap were marked low_value with a reason.
+Selection order for the 40 tests (fixed for this research stage): risk; execution fidelity; deposits (all deposit items turned out deterministic); venue risk; crash gating of short-vol sleeves; the short leg; uses of volatility forecasts; then other items with real evidence. Ideas that repeat a failure listed in charter section 3 or in research V0.03-V0.06 without a materially new use were closed; ideas outside the cap were marked low_value with a reason.
 
 ## 1. Batches at a glance
 
@@ -176,7 +176,7 @@ Every entry states its rung on success: L0 mechanism; L1 in-sample screen (this 
 | F-DIST (distributions, bands, probabilities) | volatility_regimes-H3; forecast_science-H1, -H2, -H4, -H6 | 28 |
 | F-MULTI (multi-coin trend at matched risk) | multi_asset-H1V, -H2V | 2 |
 | deterministic (no alpha, counted) | the 77 deterministic entries | one per entry (more where arms are listed) |
-| **total statistical arms** | 40 test_now entries | **131** (+4 descriptive, +6 core-claim procedures) |
+| **total statistical arms** | 40 test_now entries | **125** (+4 descriptive component runs, +6 core-claim procedures) |
 
 ### 2.10 Forward-vault plan
 
@@ -636,7 +636,7 @@ Shared data: Bitstamp minutes → 5-minute returns and daily RV (`rv_daily()`), 
 - **Pass →** the winner is logged as the weight-0 band source for the sleeves and the risk card. **Fail →** (a) stays.
 
 ### B7.5 forecast_science-H4: conformal PID control of band misses (test_now)
-- **Merged:** volatility_regimes-H2 (plain ACI as a benchmark), ml_forecasting-H5 and -H11V (the daily high-low band arm).
+- **Merged:** volatility_regimes-H2 (plain ACI as a benchmark), ml_forecasting-H5 and ml_forecasting-H11V (the daily high-low band arm).
 - **Statement.** A conformal PID controller with a scorecaster (integrator + quantile tracking + a linear model of the next nonconformity score on σ̂, the last 3 miss flags and weekend) removes the miss clustering of the bot's 1-hour, 4-hour and 1-day 80% bands (P(miss after miss) 24-29% in rangemodel).
 - **Sources.** Angelopoulos-Candès-Tibshirani 2023; Gibbs-Candès 2021; Christoffersen 1998.
 - **Data.** Bitstamp 5-minute data 2018-2025-12-08 (S1 = 2018-2021, S2 = 2022-2025-12-08). Daily-band arm: next-day high-low band by ACI (γ = 0.005) around the HAR forecast, 2016-2025 with halves 2016-2020 and 2021-2025-12-08.
@@ -716,7 +716,7 @@ Shared design: each add-on is added on its own to the `mag_1d_cal` HAR (log-vari
 Shared design as in B8. Downloads (L.2): Binance spot BTCUSDT 1-minute and daily klines with taker-buy volume and number of trades (2017-08+); Deribit BTC DVOL hourly (2021-03-24+); Binance BVOL (2023-06-20+). If a download fails, the entry is "not run: data unavailable".
 
 ### B9.1 microstructure_orderflow-H11V: spread proxies, then an order-flow block (test_now)
-- **Merged:** microstructure_orderflow-H1, -H2.
+- **Merged:** microstructure_orderflow-H1, microstructure_orderflow-H2.
 - **Statement.** Stage 1: range-based spread proxies (Abdi-Ranaldo and Corwin-Schultz, daily from Bitstamp minute OHLC) add to `mag_1d` and the HAR when log volume and absolute return are already in the baseline. Stage 2, only after a stage-1 pass: an order-flow block (VPIN with exact taker sign and bulk-classified, Roll, Kyle λ, Amihud, from Binance 1-minute klines) adds further.
 - **Sources.** Pindza 2026; Brauneis et al. 2021; Andersen-Bondarenko 2014 ([N] for VPIN after controls).
 - **Data.** Bitstamp minutes 2014-2025-12-08 (stage 1); Binance BTCUSDT 1-minute klines 2017-08 to 2025-12-08 (stage 2).
@@ -866,9 +866,9 @@ Null worlds for D5 and D6: stationary bootstrap (Politis-White block length) of 
 
 **D6.4 methodology-H10: calibration of this program's own error rates.** 50 null worlds (candidate-minus-benchmark series demeaned) and 50 planted worlds (10% of the test_now arms of F-VOL, F-DIST, F-SLEEVE and F-RISK get planted effects at IR 0.5 and 1.0, or the equivalent QLIKE gain), run through this PREREG's gate stack (S1 and S2 rule, StepM/Holm, SPA gate, DSR, S3 kill). Metric: program FDR, FWER, power. Decision rule: FDR ≤ 10% and FWER ≤ 5% → verdicts stand as written; otherwise every family verdict in RESULTS.md carries the measured FDR and no pass creates a shadow until an amendment tightens the gate.
 
-**D6.5 continuous_learning-H10V: harm CUSUM, replicated first.** Arms: the Philips-Yashchin-Stein replica (winsorized EWMA tracking-error σ, λ 0.10 and 0.20, reference at the midpoint of good and bad IR, threshold recalibrated by block bootstrap to ARL0 = 5 years, PYS restart rule) vs the note's design (plain EWMA σ, reference IR −2). Null: stationary bootstrap (mean block 10 days) of demeaned daily family-minus-V7ns series; planted IR −2, −3, −5. Decision rule: both arms within ARL0 × [0.7, 1.5] of design; the arm with the lower median delay at IR −3 becomes the loop's automatic-rollback detector (V0.11).
+**D6.5 continuous_learning-H10V: harm CUSUM, replicated first.** Merged: continuous_learning-H1. Arms: the Philips-Yashchin-Stein replica (winsorized EWMA tracking-error σ, λ 0.10 and 0.20, reference at the midpoint of good and bad IR, threshold recalibrated by block bootstrap to ARL0 = 5 years, PYS restart rule) vs the note's design (plain EWMA σ, reference IR −2). Null: stationary bootstrap (mean block 10 days) of demeaned daily family-minus-V7ns series; planted IR −2, −3, −5. Decision rule: both arms within ARL0 × [0.7, 1.5] of design; the arm with the lower median delay at IR −3 becomes the loop's automatic-rollback detector (V0.11).
 
-**D6.6 continuous_learning-H11V: detector calibration needs standardization.** river's defaults implemented exactly (ADWIN δ 0.002, clock 32; Page-Hinkley δ 0.005, λ 50, α 0.9999, two-sided, min 30; DDM 2σ/3σ where a binary error stream exists) on raw vs σ̂-standardized inputs; block-bootstrapped daily and hourly V7ns excess returns 2014-2025-12-08. Metric: realized / design ARL0. Decision rule: standardized ratios within [0.7, 1.5] for all detectors and raw ratios outside that band for at least 2 of 3 → every drift detector in the bot standardizes its input (V0.11 rule).
+**D6.6 continuous_learning-H11V: detector calibration needs standardization.** Merged: continuous_learning-H2. river's defaults implemented exactly (ADWIN δ 0.002, clock 32; Page-Hinkley δ 0.005, λ 50, α 0.9999, two-sided, min 30; DDM 2σ/3σ where a binary error stream exists) on raw vs σ̂-standardized inputs; block-bootstrapped daily and hourly V7ns excess returns 2014-2025-12-08. Metric: realized / design ARL0. Decision rule: standardized ratios within [0.7, 1.5] for all detectors and raw ratios outside that band for at least 2 of 3 → every drift detector in the bot standardizes its input (V0.11 rule).
 
 ## 21. D7: monitors and simulator calibration
 
