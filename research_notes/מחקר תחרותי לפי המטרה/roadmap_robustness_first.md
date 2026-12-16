@@ -121,3 +121,65 @@ H-F1 (V1/R, Holm over 3, plus CAGR >= 4% and MaxDD >= -5%): **all three pass in-
 MaxDD under 1%). Gating (FA1, FA2) does not beat always-on: it skips mostly days with small positive funding and pays entry costs.
 Two venues with a 1 USD transfer per rebalance lose money at 85 USD at every cost level: the transfers (about 45-60 of them) cost more
 than the funding earned on ~42 USD.
+
+### B.2 FUND held-out year (2025-12-09..2026-11-30, fresh 85 USD; opened once 2026-12-16 ~02:52 UTC, flag `out/FUND_HO_OPENED`)
+Funding over the HO: mean 3.5%/yr, median 4.3%/yr, negative on 19.9% of days (the 2026 compression the web sources describe).
+
+| rule | setup | cost | return % | USD on 85 | Sharpe | MaxDD % | NW t | days in |
+|---|---|---|---|---|---|---|---|---|
+| FA0 always on | V1 | R | **+1.56** | **+1.33** | 6.94 | -0.27 | 4.96 | 100% |
+| FA0 | V1 | Z / S10 / S25 | +1.74 / +1.50 / +1.15 | +1.48 / +1.28 / +0.98 | | -0.23 / -0.28 / -0.36 | | |
+| FA1 carry.py | V1 | R | +0.04 | +0.03 | 0.36 | -0.11 | 0.42 | 7% |
+| FA2 sign | V1 | R | +0.58 | +0.49 | 1.48 | -1.02 | 1.10 | 78% |
+| FA2 | V1 | S25 | -1.93 | -1.64 | | -3.20 | | |
+| FA0 / FA1 / FA2 | V2 two venues | R | -5.61 / -2.30 / -19.32 | -4.78 / -1.96 / -16.46 | | -5.6 / -2.3 / -19.0 | | |
+
+**Verdict on FUND, as registered:** FA0, FA1 and FA2 pass H-F1 in-sample, and FA0 (always on, one venue) also meets the "base" conditions
+(HO return > 0, MaxDD > -5%). FA1 and FA2 are barely positive on the HO and FA2 turns negative at 0.25%. So the carry is *real and
+low-risk* as modelled, but *small*: 6.6%/yr on the account in 2020-2025 (a funding-rich period: 2021 alone was +16.5%) and 1.6%/yr in
+the 2026 year, i.e. **+1.3 to +6.6 USD a year on 85 USD**. With two venues and a 1 USD transfer per rebalance it loses money at this
+size. And a feasibility gate the model cannot see: the perp leg on 85 USD is ~42 USD of notional, under the 100 USDT minimum notional
+that Binance has set for BTCUSDT perpetuals since 2023-11 (and Bybit's help-center example), so on those venues the base cannot be
+opened at all until the account is about 200 USD (100 spot + 100 margin at 1x). See section 3, item 1.
+
+### B.3 REG in-sample (2017-01-01..2025-12-08; written 2026-12-16 ~03:05 UTC before the REG held-out year was opened)
+Run log `roadmap_rf/out/reg_is.json` (`scripts/reg.py is`). One fix before any REG number was seen: RS1c asked the carry for days
+before 2020 (no funding data); it now starts the carry series on 2020-01-01, as A.4 says ("days before 2020: cash").
+
+Regime shares (detector of A.4): SIDEWAYS 51.7% of days, TREND_UP 30.8%, TREND_DOWN 17.6%.
+
+D-R1, mean daily return in bp (Sharpe) by the regime known at the start of the day, cost Z:
+
+| mechanism | TREND_UP (1,004 d) | SIDEWAYS (1,686 d) | TREND_DOWN (574 d) |
+|---|---|---|---|
+| BH | 37.5 (1.97) | 11.9 (0.65) | **17.4 (0.79)** |
+| V7ns | 37.6 (2.17) | 11.8 (0.90) | 22.3 (1.39) |
+| TR trend long/flat | 37.5 (1.97) | 10.7 (0.71) | -0.1 (flat by construction) |
+| LAD 1% ungated | 7.1 (1.34) | 4.3 (0.70) | 2.2 (0.57) |
+| LAD 2% ungated | 6.8 (1.58) | 4.9 (0.93) | 2.1 (0.51) |
+| LADg 1% (new lots only sideways) | 4.9 (1.04) | 3.8 (0.52) | 3.7 (0.58) |
+| LADg 2% | 2.9 (0.76) | 4.8 (0.85) | 3.0 (0.47) |
+
+Whole IS (Z / S10 / S25):
+
+| | CAGR % | Sharpe | MaxDD % | exposure |
+|---|---|---|---|---|
+| V7ns | 88.7 / 82.6 / 83.1 | 1.43 / 1.38 / 1.41 | -65.5 / -65.9 / -58.8 | |
+| BH | 66.2 | 1.08 | -83.4 | 1.00 |
+| TR | 59.9 / 58.7 / 56.9 | 1.12 / 1.11 / 1.09 | -67.3 | 0.62 |
+| LAD 1% | 16.7 / 14.4 / 10.0 | 0.86 / 0.71 / 0.48 | -31.7 / -36.3 / -46.1 | 0.20 |
+| LADg 1% | 13.0 / 11.2 / 7.8 | 0.64 / 0.54 / 0.40 | -42.5 / -47.0 / -55.8 | 0.25 |
+| LAD 2% | 18.1 / 17.0 / 15.1 | 1.04 / 0.95 / 0.80 | -24.7 / -25.8 / -29.6 | 0.16 |
+| LADg 2% | 13.1 / 12.2 / 10.7 | 0.74 / 0.67 / 0.57 | -33.6 / -35.9 / -39.9 | 0.20 |
+| RS1 (UP trend, SIDEWAYS gated ladder, DOWN cash) | 52.2 / 46.5 / 37.9 | 1.22 / 1.13 / 0.97 | -59.1 / -62.2 / -66.8 | 0.42 |
+| RS1c (DOWN -> carry) | 50.7 / 44.9 / 36.5 | 1.20 / 1.10 / 0.95 | -61.1 / -64.1 / -68.4 | 0.42 |
+
+- **H-R1 FAILS.** Gating the grid to sideways days LOWERS its return: -2.5%/yr (g 1%, NW t -0.54) and -4.0%/yr (g 2%, t -0.98) at Z;
+  the same sign at S10 and S25. The ladder earns most per day in TREND_UP, not in SIDEWAYS (it is a long-biased dip buyer: its lots
+  are sold on the way up). Gating also made the drawdowns DEEPER (-42.5% vs -31.7%): the gated ladder's lots bought late in a sideways
+  stretch are the ones carried into the next fall.
+- **H-R2 FAILS.** RS1 vs V7ns: dSharpe -0.21 [90% -0.59, +0.14], p 0.82; CAGR -36 points a year; MaxDD 6.4 points shallower at Z but
+  8 points deeper at S25. The carry version (RS1c) is slightly worse than RS1 (switching costs; funding is lowest in down-trends).
+- **The detector itself carries no direction information:** BTC's mean return on TREND_DOWN days (17 bp/day) is above its SIDEWAYS
+  mean (12 bp/day). This repeats every earlier direction test of the repository. A "regime detector that decides which mechanism is
+  active" has, in this test, nothing to decide on.
