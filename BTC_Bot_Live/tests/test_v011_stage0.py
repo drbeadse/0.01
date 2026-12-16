@@ -100,15 +100,19 @@ E.AIB.set_authority = sa_nested; n0 = len(SENT); E.gov_tick(); E.AIB.set_authori
 check('R1a. a cancel of the AI-authority request made during its apply is honoured: the authority goes back to off, the cancel\'s "cancelled" is true, '
       'and no "applied" or harvest message is sent (V0.10: the authority was turned on anyway, and Telegram told to move the harvest)',
       bx_.get('cancelled') is True and not au() and d1_.get('result') == 'בוטל' and not any('הופעל' in s_ or 'הקציר' in s_ or 'נכנס לתוקף' in s_ for s_ in s1_), (bx_, au(), d1_, s1_))
-ai_req(); ent_ = threading.Event(); cx_ = {}
+ai_req(); ent_ = threading.Event(); cx_ = {}; pid2_ = E._gov_load()['pending']['ai_authority']['id']
 def sa_slow(on, confirm=None, loop_verdict=None):
     ent_.set(); time.sleep(.8); return SA0(on, confirm, loop_verdict)
 def do_cancel():
-    ent_.wait(10); cx_.update(E.gov_cancel('ai_authority', 'בוטל בדף בקרה'))
+    ent_.wait(10); t0_ = time.time(); cx_.update(E.gov_cancel('ai_authority', 'בוטל בדף בקרה')); cx_['dt'] = round(time.time() - t0_, 2)
 E.AIB.set_authority = sa_slow; th_ = threading.Thread(target=do_cancel, daemon=True); th_.start(); n0 = len(SENT); E.gov_tick(); th_.join(10); E.AIB.set_authority = SA0
-s2_ = SENT[n0:]; d2_ = last('ai_authority')
-check('R1b. a cancel from another thread during the apply gets a true answer: "cancelled" with the authority off, or "not waiting" with the authority on and recorded as applied (V0.10: "cancelled" while the authority went on)',
-      not th_.is_alive() and ((cx_.get('cancelled') is True and not au()) or (cx_.get('cancelled') is False and au() and d2_.get('result') == 'הופעל')) and not any('הקציר' in s_ for s_ in s2_), (cx_, au(), d2_, s2_))
+s2_ = SENT[n0:]; r2_ = [d_.get('result') for d_ in (E._gov_load().get('done') or []) if d_.get('id') == pid2_]
+# B0 fix round: the apply and its record are one step under the governance lock, so a cancel from another thread that comes while set_authority
+# runs waits for it, then finds nothing waiting and says so; without the lock it answered "cancelled" and the apply was undone after the fact
+check('R1b. a cancel from another thread during the apply waits for the apply (the governance lock), then answers truly: not waiting (cancelled false), the authority on, '
+      'recorded once as applied, "נכנס לתוקף" and nothing about the harvest (V0.10: "cancelled" while the authority went on)',
+      not th_.is_alive() and cx_.get('cancelled') is False and (cx_.get('dt') or 0) >= .5 and au() and r2_ == ['הופעל']
+      and any('נכנס לתוקף' in s_ for s_ in s2_) and not any('הקציר' in s_ for s_ in s2_), (cx_, au(), r2_, s2_))
 ai_req(); n0 = len(SENT); E.gov_tick(); d3_ = last('ai_authority')
 check('R1c. with no cancel a due AI-authority request applies as before: the authority on, recorded once as applied, "נכנס לתוקף" in Telegram',
       au() and d3_.get('result') == 'הופעל' and not pend('ai_authority') and any('נכנס לתוקף' in s_ for s_ in SENT[n0:]), (au(), d3_, SENT[n0:]))
@@ -119,6 +123,53 @@ E.LOOP.st['verdicts'] = dict(vs0_ or {}, ai=dict(verdict='מועמד לקידו�
 sw('gov_ai_atomic', False); ai_req(); E.AIB.set_authority = sa_nested; n0 = len(SENT); E.gov_tick(); E.AIB.set_authority = SA0; sw('gov_ai_atomic', None); s5_ = SENT[n0:]
 check('R1e. switch engine_safety.gov_ai_atomic off: V0.10 exactly (the cancel during the apply leaves the authority on, with V0.10\'s message)',
       au() and any('הופעל בזמן שהבקשה בוטלה' in s_ and 'העבר את הקציר' in s_ for s_ in s5_), (au(), s5_))
+# B0 fix round: a cancel between the minute's due list and the apply; a save that fails after the apply; set_authority's own save failing
+ai_req(); calls6_ = []; cf6_ = {}; RM0 = E.gov_retry_min
+def sa_count(on, confirm=None, loop_verdict=None):
+    calls6_.append(on); return SA0(on, confirm, loop_verdict)
+def rm_cancel():          # gov_tick asks this right after it read the due list, before it applies any
+    cf6_.update(E.gov_cancel('ai_authority', 'בוטל רגע לפני ההפעלה')); return RM0()
+E.AIB.set_authority = sa_count; E.gov_retry_min = rm_cancel; n0 = len(SENT)
+try: E.gov_tick()
+finally: E.gov_retry_min = RM0; E.AIB.set_authority = SA0
+s6_ = SENT[n0:]
+check('R1f. a cancel that lands after the minute read its due list and before the apply: nothing is applied, not even for a moment (set_authority is not called), '
+      'the cancel says "cancelled", no "applied" message (V0.10: applied anyway, "הופעל בזמן שהבקשה בוטלה")',
+      cf6_.get('cancelled') is True and calls6_ == [] and not au() and last('ai_authority').get('result') == 'בוטל' and not any('הופעל' in s_ or 'נכנס לתוקף' in s_ for s_ in s6_), (cf6_, calls6_, au(), s6_))
+ai_req(); GS0 = E._gov_save; gsn_ = [0]
+def gs_once(G_):
+    gsn_[0] += 1
+    if gsn_[0] == 1: raise OSError('mock: disk full')
+    return GS0(G_)
+E._gov_save = gs_once; n0 = len(SENT)
+try: E.gov_tick(); ex7_ = None
+except Exception as e_: ex7_ = repr(e_)
+finally: E._gov_save = GS0
+s7_ = SENT[n0:]; d7_ = last('ai_authority')
+check('R1g. the governance file cannot be saved once, right after the apply: the authority goes back to off, the request is recorded as failed with the error, '
+      'Telegram says "not applied" (V0.10: gov_tick raised, with the authority on and the request still waiting)',
+      ex7_ is None and gsn_[0] >= 2 and not au() and d7_.get('result') == 'נכשל' and 'disk full' in str(d7_.get('error')) and not pend('ai_authority') and any('לא הופעל' in s_ for s_ in s7_),
+      (ex7_, au(), d7_, s7_))
+def ai_save_fails():
+    """a due AI-authority request whose set_authority cannot save the brain's file once (it turned the authority on in memory first)"""
+    ai_req(); svn_ = [0]; SV0_ = E.AIB.save
+    def sv_once():
+        svn_[0] += 1
+        if svn_[0] == 1: raise OSError('mock: disk full')
+        return SV0_()
+    E.AIB.save = sv_once; n_ = len(SENT)
+    try: E.gov_tick(); ex_ = None
+    except Exception as e_: ex_ = repr(e_)
+    finally: E.AIB.__dict__.pop('save', None)
+    return ex_, au(), last('ai_authority'), SENT[n_:], svn_[0]
+ex8_, au8_, d8_, s8_, n8_ = ai_save_fails()
+check('R1h. set_authority\'s own save fails (the authority already on in memory, which real_target reads): the authority goes back to off in memory, the request is recorded '
+      'as failed with the error, Telegram says "not applied" (V0.10: the authority stayed on in memory while governance said "failed" and Telegram "not applied")',
+      ex8_ is None and n8_ >= 2 and not au8_ and d8_.get('result') == 'נכשל' and 'disk full' in str(d8_.get('error')) and not pend('ai_authority') and any('לא הופעל' in s_ for s_ in s8_),
+      (ex8_, au8_, d8_, s8_))
+sw('gov_ai_atomic', False); ex9_, au9_, d9_, s9_, n9_ = ai_save_fails(); sw('gov_ai_atomic', None)
+check('R1i. switch engine_safety.gov_ai_atomic off: V0.10 exactly (the save fails, the authority stays on in memory, the request recorded as failed)',
+      ex9_ is None and au9_ and d9_.get('result') == 'נכשל', (ex9_, au9_, d9_))
 SA0(False); E.LOOP.st['verdicts'] = vs0_
 
 # ---- B0 / V010-R2: the minute's governance tick took every account's lock (hv_set_reserve locked before its no-change check)
@@ -177,7 +228,33 @@ ok_ = post('/api/live/harvest?acct=h4', dict(acct='h4', max_loss_pct='33', depth
 check('R4e. numbers (also as text) are taken as before', ok_.get('ok') and H4().get('max_loss_pct') == 33. and H4().get('depth') == 2, (ok_, H4().get('max_loss_pct'), H4().get('depth')))
 h4_.cfg['safety']['hv_bad_value'] = False; v4_ = post('/api/live/harvest?acct=h4', dict(acct='h4', max_loss_pct='abc')); h4_.cfg['safety'].pop('hv_bad_value', None)
 check('R4f. switch live.safety.hv_bad_value off: V0.10 exactly (a bare "ValueError")', v4_ == {'ok': False, 'error': 'ValueError'}, v4_)
-E.ACCTS.pop('h4', None)
+# B0 fix round: a number too big for its cast (OverflowError: a depth of Infinity, a max loss of 10^400) is a bad value too
+ml5_ = H4().get('max_loss_pct'); dp5_ = H4().get('depth')
+o1_ = post('/api/live/harvest?acct=h4', dict(acct='h4', depth=float('inf'))); o2_ = post('/api/live/harvest?acct=h4', dict(acct='h4', max_loss_pct=10 ** 400))
+o3_ = post('/api/live/harvest?acct=h4', dict(acct='h4', mode='real', confirm=CLICK, depth=float('inf'))); p5_ = pend('harvest_real:h4'); E.gov_cancel('harvest_real:h4', 'test')
+check('R4g. a value too big for its cast (a depth of Infinity, a max loss of 10^400: OverflowError) answers code bad_value with a sentence and changes nothing; the 24-hour request '
+      'with one is refused when asked (V0.10: a bare "OverflowError", and the request queued)',
+      all(v_.get('ok') is False and v_.get('code') == 'bad_value' for v_ in (o1_, o2_)) and o3_.get('ok') is False and 'אינו' in (o3_.get('error') or '') and not p5_
+      and H4().get('max_loss_pct') == ml5_ and H4().get('depth') == dp5_, (o1_, o2_, o3_, p5_))
+# B0 fix round: a request refused for any reason leaves nothing of itself (live.safety.hv_refuse_whole); V0.10 kept what it had read before the refusal
+ml6_ = H4().get('max_loss_pct'); b6_ = post('/api/live/harvest?acct=h4', dict(acct='h4', max_loss_pct=44, budget='zz')); ml6b_ = H4().get('max_loss_pct')
+h6_ = mk_bot('h6'); H6 = lambda: h6_.st['harvest']; r6a_ = h6_.set_harvest(mode='real', confirm=CLICK); c6_ = (H6()['real'].get('cash'), H6()['real'].get('budget_in'), H6().get('budget'))
+h6_.st['mode'] = 'shadow'; r6b_ = h6_.set_harvest(budget=40, mode='real', max_loss_pct=44, depth=3); c6b_ = (H6()['real'].get('cash'), H6()['real'].get('budget_in'), H6().get('budget'))
+check('R4h. a refused request changes nothing: a max loss sent with a budget that is not a number (bad_budget) is not set; a budget raise sent with mode real on an account that '
+      'is not live (not_live) leaves the real ladder\'s cash, its budget, the max loss and the depth as they were (V0.10: max loss 44, and the ladder had 10$ more cash on a refused request)',
+      b6_.get('code') == 'bad_budget' and ml6b_ == ml6_ != 44. and r6a_.get('ok') and r6b_.get('code') == 'not_live' and c6b_ == c6_ and H6().get('max_loss_pct') != 44. and H6().get('depth') != 3
+      and H6().get('confirmed') is True, (b6_, ml6b_, r6b_, c6_, c6b_, H6().get('max_loss_pct'), H6().get('depth')))
+h4_.cfg['safety']['hv_bad_value'] = False
+try: rx_ = h4_.set_harvest(max_loss_pct=27, depth='x')
+except Exception as e_: rx_ = dict(raised=type(e_).__name__)
+h4_.cfg['safety'].pop('hv_bad_value', None)
+check('R4i. ...also when it raises (live.safety.hv_bad_value off: V0.10\'s bare ValueError on the depth): the max loss read before it is not kept', rx_.get('raised') == 'ValueError' and H4().get('max_loss_pct') == ml6_, (rx_, H4().get('max_loss_pct'), ml6_))
+h6_.cfg['safety']['hv_refuse_whole'] = False; r6c_ = h6_.set_harvest(budget=40, mode='real'); c6c_ = (H6()['real'].get('cash'), H6()['real'].get('budget_in'), H6().get('budget'))
+h4_.cfg['safety']['hv_refuse_whole'] = False; b6d_ = post('/api/live/harvest?acct=h4', dict(acct='h4', max_loss_pct=44, budget='zz')); ml6d_ = H4().get('max_loss_pct')
+h6_.cfg['safety'].pop('hv_refuse_whole', None); h4_.cfg['safety'].pop('hv_refuse_whole', None)
+check('R4j. switch live.safety.hv_refuse_whole off: V0.10 exactly (the refused budget raise adds its 10$ to the ladder\'s cash; the max loss 44 is kept after bad_budget)',
+      r6c_.get('code') == 'not_live' and c6c_ == (c6_[0] + 10., 40., 40.) and b6d_.get('code') == 'bad_budget' and ml6d_ == 44., (r6c_, c6c_, b6d_, ml6d_))
+E.ACCTS.pop('h4', None); E.ACCTS.pop('h6', None)
 
 # ---- B0 / V010-R5: V0.10 changes with no switch back to V0.09 (the /live page's own budget check; the continue route; the minute's lock: R2)
 g1_ = E.gov_of('harvest_real:main'); sw('gov_pre_check', False); g2_ = E.gov_of('harvest_real:main'); sw('gov_page_pre_check', False); g3_ = E.gov_of('harvest_real:main')
@@ -195,7 +272,7 @@ check('R5d. continuity.need_idx off: V0.09 (the first folder is taken; this run 
 
 # ---- B0: the switches are in config.example.json, on, explained, and listed on the safety page
 cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv_ = cx_.get('_doc_V0.11') or {}
-ESW = ('gov_ai_atomic', 'gov_halt_warn_follows', 'gov_page_pre_check'); LSW = ('hv_reserve_nolock', 'hv_bad_value')
+ESW = ('gov_ai_atomic', 'gov_halt_warn_follows', 'gov_page_pre_check'); LSW = ('hv_reserve_nolock', 'hv_bad_value', 'hv_refuse_whole')
 check('B0. the new switches: engine_safety (also on the safety page), live.safety (V006_SAFE), continuity.need_idx; all on in config.example.json and explained in _doc_V0.11',
       all(cx_['engine_safety'].get(k_) is True and k_ in E.ENGINE_V006 and ('engine_safety.' + k_) in dv_ for k_ in ESW)
       and all(cx_['live']['safety'].get(k_) is True and E.LV.V006_SAFE.get(k_, (None,))[0] is True and ('live.safety.' + k_) in dv_ for k_ in LSW)
