@@ -2007,6 +2007,20 @@ class LiveBot:
         self.st['orders'][cid] = rec
         if sleeve == 'harvest': self.st['hv_day'][d] += 1
         else: self.st['day'][d] += 1
+        if self.safe('wal_place', True) and isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue):
+            # V0.11 (S0-01, safety.wal_place): the books, with this order in them, reach the disk before the order is sent, so a crash after the
+            # send cannot forget it (V0.10 wrote them only at the end of the step: the order was unknown after a restart and its fill left BTC the
+            # books never knew). When they cannot be written a new buy is not sent; a sale, a forced order and the emergency sale still go out.
+            try: self._persist()
+            except Exception as e_:
+                if side == 'buy' and not force and sleeve != 'liq':
+                    self.st['orders'].pop(cid, None)
+                    if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
+                    else: self.st['day'][d] = max(0, self.st['day'][d] - 1)
+                    why_ = f'{SLEEVE_HE.get(sleeve, sleeve)}: הקנייה לא נשלחה: לא ניתן היה לשמור את הספרים לפני השליחה ({type(e_).__name__}); תישלח כשהשמירה תצליח'
+                    self._event('skip', why_, code='wal_fail', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+                    return None
+                rec['wal_fail'] = f'{type(e_).__name__}'[:60]
         t_send = time.time()
         try:
             o = self.venue.place(cid, side, otype, qty, price, tif, expire_ms, extra=extra)
@@ -2102,8 +2116,9 @@ class LiveBot:
                             'לא נרשם בספרים: היתרה בבורסה לא מכילה אותו, כנראה עותק אחר של הבוט כבר טיפל בו.', push=True)
                 if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)     # no lot (nothing filled in its books)
                 return
-            self._apply_fill(rec, delta, px, fee_d); self._need_bal = True
-            self._life(rec, 'fill', qty=round(delta, 8), px=round(float(px), 2), fee_usd=round(fee_d, 6), fee_raw=o.get('fee_raw'), maker=rec.get('rest'), cum=round(new, 8))
+            jq_ = self._jr_take(rec, delta)              # V0.11 (S0-01): a fill journal.csv already holds is booked, not written a second time
+            self._apply_fill(rec, delta, px, fee_d, jq=jq_); self._need_bal = True
+            if jq_ is None or jq_ > 1e-12: self._life(rec, 'fill', qty=round(delta, 8), px=round(float(px), 2), fee_usd=round(fee_d, 6), fee_raw=o.get('fee_raw'), maker=rec.get('rest'), cum=round(new, 8))
             if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)
         if rec.get('final') and not rec.get('life_final'):
             rec['life_final'] = True; self._life(rec, 'final', status=rec.get('status'), filled=round(new, 8), avg=rec.get('avg'), fee=rec.get('fee'), note=str(rec.get('note') or o.get('reject') or '')[:160] or None)
@@ -2144,9 +2159,44 @@ class LiveBot:
         if self.st.get('mode') == 'live': self.st.setdefault('flow_fills', []).append((-fee, 0., rec.get('cid'), 0.))
         self._journal(kind='fee', sleeve=s, side=rec['side'], qty=0, price='', usd='', fee=round(fee, 6), cid=rec['cid'], cycle=rec.get('cycle') or '', note='עמלה שדווחה אחרי המילוי')
 
-    def _apply_fill(self, rec, delta, px, fee=0.):
+    def _jr_take(self, rec, delta):
+        """V0.11 (S0-01, safety.wal_place): the part of this new fill to write to journal.csv and orders_life.jsonl (None = all of it, as V0.10).
+        An order sent by an earlier run can have fills that run wrote to those files but never saved in the books: it stopped before the end of
+        its step (the books were written before the send, with nothing filled), or the books came from an older copy (state_gens). The fill
+        is booked again now (the books need it) but not written a second time (stats() and the cost report read the journal)."""
+        if not self.safe('wal_place', True) or float(rec.get('placed') or 0.) >= float(getattr(self, '_boot', 0.) or 0.) - 1: return None
+        J = self.__dict__.get('_jr_cred')
+        if J is None:
+            J = self._jr_cred = {}; bf_ = getattr(self, '_boot_filled', None) or {}
+            for c_, q_ in self._jr_sums().items(): J[c_] = q_ - float(bf_.get(c_) or 0.)
+        cid = rec.get('cid'); cr = float(J.get(cid) or 0.)
+        if cr <= 1e-12: return None
+        sk = min(delta, cr); J[cid] = cr - sk; left = delta - sk
+        return left if left > max(1e-12, .01 * delta) else 0.
+
+    def _jr_sums(self):
+        """V0.11: the BTC of the 'fill' rows of each order id in the last 4 MB of journal.csv"""
+        out = {}; p = f'{self.dir}/journal.csv'
+        try:
+            with open(p, encoding='utf-8', newline='') as f_: cols = next(csv.reader([f_.readline()]))
+            ic, ik, iq = cols.index('cid'), cols.index('kind'), cols.index('qty'); sz = os.path.getsize(p)
+            with open(p, 'rb') as f_:
+                if sz > 4_000_000: f_.seek(sz - 4_000_000)
+                f_.readline(); data = f_.read().decode('utf-8', 'replace')
+            for row in csv.reader(data.splitlines()):
+                if len(row) > max(ic, ik, iq) and row[ik] == 'fill' and row[ic]:
+                    try: out[row[ic]] = out.get(row[ic], 0.) + abs(float(row[iq] or 0.))
+                    except ValueError: pass
+        except Exception: pass
+        return out
+
+    def _apply_fill(self, rec, delta, px, fee=0., jq=None):
         s = rec['sleeve']; sign = 1 if rec['side'] == 'buy' else -1
         if s == 'core': self.st['core']['btc'] = max(self.st['core']['btc'] + sign * delta, 0.)
+        elif s == 'test' and rec.get('verify') and self.safe('verify_books', True):
+            # V0.11 (S0-01, safety.verify_books): a fill of the execution check's test orders is the core's (if the sell-back fails, the core holds
+            # the BTC and trades it to its target; V0.10 left it outside every book: orphan BTC and a balance mismatch)
+            self.st['core']['btc'] = max(self.st['core']['btc'] + sign * delta, 0.); self.st['core']['pending'] = True
         elif s in ('bid', 'swing'): self.st[s]['lot'] = max(self.st[s].get('lot', 0.) + sign * delta, 0.)
         elif s in ('manual', 'stale'):                   # 8.2.1: an old order of the bot that fills before its cancel lands counts like a manual one
             if sign > 0:
@@ -2172,8 +2222,9 @@ class LiveBot:
             self.st.setdefault('flow_fills', []).append((-sign * delta * px - fee, sign * delta, rec.get('cid'), delta * px))      # V0.02: and which fill, of what value
         ch = self.st['chases'].get(rec.get('chase') or '')
         if ch: ch['filled'] = ch.get('filled', 0.) + delta; ch['filled_usd'] = ch.get('filled_usd', 0.) + delta * px
-        self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(delta, 8), price=round(px, 2), usd=round(delta * px, 2), fee=round(fee, 4), cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
-        self._event('fill', f"{SLEEVE_HE.get(s, s)}: {'קנייה' if sign > 0 else 'מכירה'} {delta:.6f} BTC ב-{px:,.1f}$", push=True)
+        if jq is None: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(delta, 8), price=round(px, 2), usd=round(delta * px, 2), fee=round(fee, 4), cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
+        elif jq > 1e-12: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(jq, 8), price=round(px, 2), usd=round(jq * px, 2), fee=round(fee * jq / delta, 4) if delta > 0 else 0., cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
+        self._event('fill', f"{SLEEVE_HE.get(s, s)}: {'קנייה' if sign > 0 else 'מכירה'} {delta:.6f} BTC ב-{px:,.1f}$", push=jq is None or jq > 1e-12)
 
     def _cancel(self, rec, resend=False, why=None):
         if rec.get('final') and not rec.get('lost'): return

@@ -64,7 +64,10 @@ GATES = dict(
     # the engine's own gates (read from the minute snapshots; the executor never sees them)
     cost_gate=_g('שער העלות: התנועה הצפויה קטנה מעלות סבב', 'model'), loop_shadow=_g('שיטה במעגל רצה בצל בלבד', 'model'),
     # the error loop
-    lesson_block=_g('לקח חוסם כניסות', 'lesson', 'lessons'), lesson_size=_g('לקח: גודל מוקטן', 'lesson', 'lessons', kind='cut'))
+    lesson_block=_g('לקח חוסם כניסות', 'lesson', 'lessons'), lesson_size=_g('לקח: גודל מוקטן', 'lesson', 'lessons', kind='cut'),
+    # V0.11 (stage 0, B1): the books could not be written before a new buy (S0-01, live.safety.wal_place); a buy of the same sleeve was not
+    # found on the exchange and is still unresolved, so no new buy is sent until it is (S0-10, live.safety.lost_hold)
+    wal_fail=_g('הספרים לא נשמרו לפני שליחת קנייה: הקנייה לא נשלחה', 'data'), lost_wait=_g('קנייה קודמת של המסלול לא נמצאה בבורסה: ממתין שתתברר', 'exchange'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',
