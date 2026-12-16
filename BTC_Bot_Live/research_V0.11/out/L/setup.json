@@ -1,0 +1,337 @@
+{
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+ "snapshot_ok": true,
+ "resumed": true,
+ "keys": {
+  "batch L: benchmark series, acceptance ru": "e26d775b3aa394e9",
+  "L.1 gap_verify_added_direction_notes-H4:": "e9e27c65f7838cc3"
+ },
+ "c9b_E0_equal_share": 0.8135168961201502,
+ "daily_close_engine_vs_minutes": {
+  "n": 5592,
+  "max_abs_diff": 0.0
+ },
+ "switch": {
+  "switch_date": "2017-12-31",
+  "ratio_har_over_ewma_365d": {
+   "median": 1.0409317325452474,
+   "mean": 1.0811736046263611,
+   "p10": 0.8416964356508783,
+   "p90": 1.3599757186799164
+  },
+  "ewma_day_before": 0.06928636800635588,
+  "har_first": 0.09091558980713006
+ },
+ "registry": {
+  "rows": 5593,
+  "first": "2011-08-18",
+  "last": "2026-12-09",
+  "borderline_counts": {
+   "E7": 65,
+   "E30": 12,
+   "F7": 44,
+   "F30": 45
+  }
+ },
+ "L1_pass": false,
+ "provenance": [
+  {
+   "source": "scratch/goal_research/vol_core/lib.py",
+   "sha256": "71a92a7a3f1a36c2d99de2180488495995dfceb82fed897d10f15f61ec99f879",
+   "lib_function": "lib_engine: ENGINE_PATTERNS, SIM_PATTERNS, _make, _run/run, bar_of_day",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/vol_core/build_inputs.py",
+   "sha256": "0212b1b4a7cd41a325e0496656fe8161a6155a9adca594367324ce52629505e2",
+   "lib_function": "lib_engine.build_inputs",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/vol_core/common.py",
+   "sha256": "3081cdf3a374a21d6bb23a86c29eafa6bd06f3a8f82ebe71be54cbd9632d8769",
+   "lib_function": "lib_engine.load_frozen, lib.minutes, lib.funding",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/vol_core/rangebid.py",
+   "sha256": "2fe97602289fecfbe442d20f00bc4398847cc24d33d677fd1f37a09370e60e08",
+   "lib_function": "lib_engine.rangebid_pair",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/vol_core/run_is.py",
+   "sha256": "5093586338cdac0cc836466fa96c015eaeaaf7beaa245a10e94e26c712f0b328",
+   "lib_function": "lib_engine.scale_fn",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/vol_core/stats_lib.py",
+   "sha256": "4f4e14543261b1e569df4b336696bfd4d9789bead8bdf55544faa4d2c76009b2",
+   "lib_function": "lib_stats: sb_indices, metrics, paired_boot (rewritten)",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/core_risk_shape/scripts/onchain_build.py",
+   "sha256": "85ccda23d5e008d1a7ba70659b8c0f977915c63b0b713ec51d5bf65a93497649",
+   "lib_function": "lib_engine.reduced_inputs (hook iii, C9b patch)",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/synth/verify_added_direction_notes/code/dep_full.py",
+   "sha256": "611de837e038786fe9292ac9ca8ea059bedd28a14f34fcce0467532f5bc0be89",
+   "lib_function": "lib_engine.deposit_bars, monthly_deposits, SIM_PATTERNS dep (hook iv)",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/synth/verify_added_direction_notes/code/eng.py",
+   "sha256": "6c47c522dbf4466d2504a503f79c377d824d36b066ab81bfe466aac90169beab",
+   "lib_function": "lib_engine.engine_close",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/synth/verify_added_direction_notes/code/crash_verify.py",
+   "sha256": "259c11867bcf50507ddee624a5c222062ee54014936538f5f0412ebe5a6d40b6",
+   "lib_function": "lib.decluster; b_L capture (L.1)",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/extra/crash_tail_model/code/crashlib.py",
+   "sha256": "b80da68f6230e88b14e411ac4d47176c83df039ed4a1b3fdf3fdee99e1d0352f",
+   "lib_function": "lib.crash_events (re-specified to the exact formulas of PREREG 2.7)",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/zero_fee_edge/sims.py",
+   "sha256": "cd9b5f4cca73b33dd29fdc9e9773e17c46762731c50a62a0c28beaeb9b30530e",
+   "lib_function": "lib_engine: roll_std, sim_tp, sim_ladder (+ hook ii)",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/zero_fee_edge/rules.py",
+   "sha256": "8af6ba11322da1351c413cd02c9b4d35205379361e102e6bd6547853e85a3aa1",
+   "lib_function": "lib_engine: MinuteData, _sleeve_crashbuy, _sleeve_ladder",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/zero_fee_edge/load.py",
+   "sha256": "fb20de0ea2964cc3439afd5ee02c14298fba1307d030d0ad15e5203cd1c52751",
+   "lib_function": "lib.minutes, lib.cex_quotes",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/goal_research/zero_fee_edge/common.py",
+   "sha256": "1b0b270803bf49d1f3d1951fcbcda085f7b1f1fe79299d3188680cc07b351d2a",
+   "lib_function": "lib_engine: HALF, TT",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/extra/short_leg_small_venue/code/ilib_r.py",
+   "sha256": "742f213e94e35cb6ef82bc16b2d5d9c1e707cd9ca181dee896686387f305b0db",
+   "lib_function": "lib_engine: SHORT_PATTERNS, _make_short, short_bars, _run_short/run_short, neutral_X",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/extra/short_leg_small_venue/code/dl_funding.py",
+   "sha256": "4f835107aa52a925bb06e61f1458bb134eece5a88f95a0002faf47b1d2fb17ca",
+   "lib_function": "lib.hl_funding, lib.okx_funding",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/extra/short_leg_small_venue/code/dl_okx_lend.py",
+   "sha256": "49189488ff692e890704000cc5e374eab9d8aa319b87ac869845115dd45fe505",
+   "lib_function": "lib.okx_lending",
+   "status": "ported"
+  },
+  {
+   "source": "scratch/extra/short_leg_small_venue/code/fund_series.py",
+   "sha256": "a9b1f6349a4a6b024afa9b81fa576325513eaa50aa64b5906f9648f735910055",
+   "lib_function": "lib.funding_daily (daily sums convention)",
+   "status": "ported"
+  },
+  {
+   "source": "repo/research_V0.06/r_v006.py",
+   "sha256": "6969910936cea6c6372013326a7cd6ae6b1e33d87e70c385e06d4809d2ae20ce",
+   "lib_function": "lib.Register (count_vault pattern)",
+   "status": "ported"
+  },
+  {
+   "source": "repo/frozen/reverse_bot_v7.py",
+   "sha256": "33ca476ec094b1ba2f882fa637966d2efc0081cda10f16f08324df909f201174",
+   "lib_function": "imported read-only by lib_engine",
+   "status": "ported"
+  },
+  {
+   "source": "repo/tests/test_v81_harvest.py",
+   "sha256": "f4ffa7d4828bd0969986a9c5317cd095f41677c8f0d6df911a51631e30b126a4",
+   "lib_function": "lib_engine.harvest_engine (arithmetic; snapshot cache/tests_snapshot)",
+   "status": "ported"
+  }
+ ],
+ "templates": {
+  "qlike_diff_n": 2898,
+  "qlike_diff_sd": 0.5435654125366984,
+  "qlike_ref_level_measured": 0.30150777722760097,
+  "gate_noise_sd": 0.009401663160596553,
+  "short_noise_sd": 0.0031652626019268745,
+  "multi_noise_sd": 0.006330525203853749,
+  "rates": {
+   "E7": {
+    "S1": 0.14271012006861064,
+    "S1_blocks": 416,
+    "S2": 0.1474493361285814,
+    "S2_blocks": 204,
+    "era0": 0.12448418156808803,
+    "era0_blocks": 207,
+    "era1": 0.15887207702888584,
+    "era1_blocks": 207,
+    "era2": 0.11756569847856155,
+    "era2_blocks": 103,
+    "era3": 0.17800289435600578,
+    "era3_blocks": 98
+   },
+   "E30": {
+    "S1": 0.07780082987551867,
+    "S1_blocks": 96,
+    "S2": 0.061079545454545456,
+    "S2_blocks": 46,
+    "era0": 0.06778476589797344,
+    "era0_blocks": 47,
+    "era1": 0.0859538784067086,
+    "era1_blocks": 47,
+    "era2": 0.07142857142857142,
+    "era2_blocks": 23,
+    "era3": 0.05389221556886228,
+    "era3_blocks": 22
+   },
+   "F7": {
+    "S1": 0.16912521440823328,
+    "S1_blocks": 416,
+    "S2": 0.07896575821104122,
+    "S2_blocks": 204,
+    "era0": 0.156121045392022,
+    "era0_blocks": 207,
+    "era1": 0.18019257221458046,
+    "era1_blocks": 207,
+    "era2": 0.0954356846473029,
+    "era2_blocks": 103,
+    "era3": 0.060781476121562955,
+    "era3_blocks": 98
+   },
+   "F30": {
+    "S1": 0.21058091286307054,
+    "S1_blocks": 96,
+    "S2": 0.07457386363636363,
+    "S2_blocks": 46,
+    "era0": 0.19776380153738643,
+    "era0_blocks": 47,
+    "era1": 0.2124388539482879,
+    "era1_blocks": 47,
+    "era2": 0.12142857142857143,
+    "era2_blocks": 23,
+    "era3": 0.029940119760479042,
+    "era3_blocks": 22
+   },
+   "DD30_90": 0.20210772833723653,
+   "DD15_30": 0.2704387990762125
+  }
+ },
+ "if_vs_bootstrap_t": {
+  "median_ratio": 1.023740828307515,
+  "pairs": [
+   [
+    3.778,
+    3.62
+   ],
+   [
+    3.641,
+    3.703
+   ],
+   [
+    4.664,
+    4.48
+   ],
+   [
+    3.681,
+    3.736
+   ],
+   [
+    4.016,
+    3.786
+   ],
+   [
+    3.29,
+    3.27
+   ],
+   [
+    4.096,
+    3.313
+   ],
+   [
+    2.939,
+    3.198
+   ],
+   [
+    3.331,
+    3.088
+   ],
+   [
+    4.381,
+    4.144
+   ],
+   [
+    4.611,
+    4.662
+   ],
+   [
+    2.847,
+    2.942
+   ],
+   [
+    3.713,
+    3.794
+   ],
+   [
+    3.888,
+    3.568
+   ],
+   [
+    4.384,
+    4.537
+   ],
+   [
+    4.069,
+    4.163
+   ],
+   [
+    3.593,
+    2.995
+   ],
+   [
+    5.117,
+    4.908
+   ],
+   [
+    3.783,
+    3.494
+   ],
+   [
+    4.057,
+    4.118
+   ]
+  ]
+ },
+ "flag_inputs_first_day": {
+  "funding": "2020-01-01",
+  "premium": "2020-01-01",
+  "open_interest": "2020-09-01",
+  "binance_spot_minutes": "2017-08-17"
+ },
+ "flag_first_active": {
+  "funding": "2020-12-31",
+  "premium": "2020-12-31",
+  "open_interest": "2021-09-01",
+  "binance_spot_minutes": "2018-08-17"
+ },
+ "seconds": 7.0
+}

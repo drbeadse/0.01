@@ -188,12 +188,16 @@ def setup():
     L1 = l1(V85, V1000); jdump(L1, 'L1.json'); res['L1_pass'] = L1['pass']; log('L.1', L1['pass'])
     R.update(keys['L1'], 'ran', n=sum(v for k, v in L1['counts'].items() if k.startswith('engine')))
     R.update(keys['L1'], 'passed' if L1['pass'] else 'failed', note=json.dumps({k: v['ok'] for k, v in L1['tolerance'].items()}))
+    setup_tail(res, har1, Rg, ce, V85, t0)
+
+def setup_tail(res, har1, Rg, ce, V85, t0):
+    import lib_engine as LE, lib_stats as LS, lib_power as LP
     # templates of the power worlds: benchmark-only series, pre-S3 (2.8 L.11)
     pre = lambda s: s[(s.index >= lib.T('2014-01-01')) & (s.index <= lib.S2[1])]
     r_v7ns = pre(V85).pct_change().dropna(); r_v7z = pre(LE.bench('v7z', 85., 'cex0')['days'].value).pct_change().dropna(); r_v7 = pre(LE.bench('V7', 85., 'cex0')['days'].value).pct_change().dropna()
     jn = pd.concat([r_v7ns.rename('n'), r_v7z.rename('z'), r_v7.rename('v')], axis=1).dropna()
     q = har1[(har1.index >= lib.T('2018-01-01')) & (har1.index <= lib.S2[1] - pd.Timedelta(days=1))].dropna(subset=['realized', 'var_bc'])
-    qd = LS.qlike(q.realized, q.var_unc) - LS.qlike(q.realized, q.var_bc)
+    qd = pd.Series(LS.qlike(q.realized, q.var_unc) - LS.qlike(q.realized, q.var_bc), index=q.index)
     rates = {}
     for ev, e_ in lib.EVENTS.items():
         if ev == 'M30': continue
@@ -219,7 +223,7 @@ def setup():
     rng = np.random.default_rng(lib.SEED0 + 77); cmp_ = []
     for w in range(20):
         rb, eps = LP._money_draw(LP.W_S2, rng); ra = LP._plant(rb, eps, .15)
-        ia, _ = LP._cvar_if(ra); ib, _ = LP._cvar_if(rb); t_if = LP._lrv_t(ia - ib); pb = LS.paired_boot(ra, rb, 'cvar', B=1000, seed=w)
+        t_if = LP._dcvar_t(ra, rb)[0]; pb = LS.paired_boot(ra, rb, 'cvar', B=1000, seed=w)
         cmp_.append((t_if, pb['t']))
     cmp_ = np.array(cmp_); res['if_vs_bootstrap_t'] = dict(median_ratio=float(np.median(cmp_[:, 0] / cmp_[:, 1])), pairs=cmp_.round(3).tolist())
     # arms, spans
@@ -230,6 +234,29 @@ def setup():
     res['flag_inputs_first_day'] = fd; res['flag_first_active'] = {k: str((pd.Timestamp(v) + pd.Timedelta(days=365)).date()) for k, v in fd.items()}
     res['seconds'] = round(time.time() - t0, 1)
     jdump(res, 'setup.json'); log('setup done', res['seconds'])
+
+def setup_resume():
+    """the tail of setup after a crash in it: re-computes the switch date, reads the registry and L.1 outputs already written, and runs
+    the templates onward; nothing is registered again and L.1 is not re-run"""
+    import lib_engine as LE
+    t0 = time.time(); res = dict(prereg_sha256=lib.check_prereg(), snapshot_ok=lib.check_snapshot(), resumed=True)
+    R = lib.register(); res['keys'] = {r['name'][:40]: r['key'][:16] for r in R.T.rows() if r.get('family') in ('infrastructure', 'deterministic') and r.get('status') == 'registered'}
+    I = LE.inputs()['I']; C9 = LE.reduced_inputs('C9b'); res['c9b_E0_equal_share'] = float((C9['E0'].reindex(I['idx']) == I['E0']).mean())
+    ce = LE.engine_close(); cm_ = lib.daily_close('engine'); j = pd.concat([ce.rename('a'), cm_.rename('b')], axis=1).dropna()
+    res['daily_close_engine_vs_minutes'] = dict(n=int(len(j)), max_abs_diff=float((j.a - j.b).abs().max()))
+    har1 = lib.har_benchmark(1, 'rv5', True); sig, sw = lib.sigma_hat(ce[ce.index <= lib.LAST_FULL], har1)
+    e = lib.ewma_sigma(ce); h = np.sqrt(har1.var_bc); m = (e.index >= sw) & (e.index < sw + pd.Timedelta(days=365))
+    ratio = (h.reindex(e.index[m]) / e[m]).dropna()
+    res['switch'] = dict(switch_date=str(sw.date()), ratio_har_over_ewma_365d=dict(median=float(ratio.median()), mean=float(ratio.mean()), p10=float(ratio.quantile(.1)), p90=float(ratio.quantile(.9))),
+                         ewma_day_before=float(e[e.index < sw].iloc[-1]), har_first=float(h.dropna().iloc[0]))
+    Rg = pd.read_csv(os.path.join(lib.OUT, 'crash_registry.csv'), index_col=0, parse_dates=True)
+    assert lib.sha256_file(os.path.join(lib.OUT, 'crash_registry.csv')) == open(os.path.join(lib.OUT, 'crash_registry.sha256')).read().split()[0]
+    border = json.load(open(os.path.join(OUTL, 'registry_borderline.json')))
+    res['registry'] = dict(rows=int(len(Rg)), first=str(Rg.index[0].date()), last=str(Rg.index[-1].date()), borderline_counts={k: len(v) for k, v in border.items()})
+    res['L1_pass'] = json.load(open(os.path.join(OUTL, 'L1.json')))['pass']
+    res['provenance'] = pd.read_csv(os.path.join(lib.OUT, 'port_provenance.csv')).to_dict('records')
+    V85 = LE.bench('V7ns', 85., 'cex0')['days'].value
+    setup_tail(res, har1, Rg, ce, V85, t0)
 
 def power(part=0, parts=1):
     import lib_power as LP
@@ -302,9 +329,122 @@ def downloads():
     out['_total_bytes_in_download_cache'] = tot
     jdump(out, 'downloads_smoke.json')
 
+# ------------------------------------------------------------------ the report (RESULTS_L.md, L.json)
+DEVIATIONS = [
+    ('D-L1', 'Download cache location', 'PREREG 2.1 names research_V0.11/cache/ for downloads; the workflow running this batch requires public downloads to be cached under the session scratchpad (r2data/) as untrusted data. lib.dl() writes there and logs every file in out/downloads.jsonl (URL, UTC time, bytes, SHA-256). Engine inputs, benchmarks, the app snapshot and the RV caches are in research_V0.11/cache/ as written.'),
+    ('D-L2', 'DM-HLN kernel', 'Acceptance A4 found the first implementation (Bartlett weights at lag max(h-1, 5)) oversized at h = 7 (7.1-8.3% at 5%). lib.dm_hln now uses the rectangular kernel of the original Diebold-Mariano test at lag max(h-1, 5) (Bartlett if the estimate is not positive): size 5.2% (h = 1) and 5.8% (h = 7). Found and fixed before any outcome; 2.8 fixes only "HAC (lag >= horizon - 1, at least 5)", not the kernel.'),
+    ('D-L3', 'SPA recentering', 'The first SPA implementation recentered with the wrong inequality (a planted effect was not detected: p = 0.51). Fixed before any outcome (Hansen 2005: keep only clearly negative means); A4 and the planted-effect check pass after the fix.'),
+    ('D-L4', 'Fixed-b critical values', "lib uses the Kiefer-Vogelsang (2005) Bartlett polynomial (95% at b = 0.1: 1.866), which A4 checks against the table to two decimals. A Monte Carlo of the fixed-b limit (400,000 draws, T = 1,000; stable for T = 500-5,000) gives 1.843 at 95% (max difference 0.023 over the four levels). The paper could not be re-read from this machine; the coefficients are as recalled. The KV value is the larger (the conservative choice). fixedb_t's p-value comes from the simulated limit; its reject5 flag uses the KV value."),
+    ('D-L5', 'Dry run of L.1', 'To test the code path, L.1 was run once against a temporary register before the registered run, and its numbers were printed. No code or parameter was changed after it; the registered run (out/trials.jsonl) is the same deterministic computation.'),
+    ('D-L6', 'Setup crash and resume', "The registered setup stopped after L.1 on a type error in the template step (a numpy array used as a Series). The tail was re-run with 'b_L.py resume' without registering anything again and without re-running L.1 (its outputs were already written); the benchmarks and the registry were not rebuilt."),
+    ('D-L7', 'Infrastructure registration', "The trial wrapper refuses any engine call without a registered key, including batch L's own benchmark and acceptance runs. They run under one key registered in family 'infrastructure' (not an F-* family, not a hypothesis test); the A6 unit test uses a temporary register."),
+    ('D-L8', 'Earlier trials registered by batch L', "2.9's earlier trials that trials.BACKFILL does not hold are registered once here (kind 'variant'): C11's 3 DVOL-band horizons (F-VOL) and the core-shape gate's 21 + 44 core trials (in F-RISK and again in F-FALLBACK, as 2.8 counts them for every arm of both families). V0.06 tests 6 and 7 are in BACKFILL ('magnitude' n = 7, 'tail' n = 2) and are not registered again. The 9 M* composition choices are data-decided in B1-B2 and are left to batch B3. Later batches must not register these again."),
+    ('D-L9', 'Power table: approximations', "L.11's worlds are fixed in lib_power.py's docstring and written beside every arm in out/power.csv. Shortcuts in the simulation (not in any arm's own test): StepM and SPA by the critical value of the max of m equicorrelated (rho 0.5) normals (the arm is the family's strongest member); Delta-CVaR's t by the influence-function HAC SE (checked against the 1,000-draw paired bootstrap on 20 planted worlds: median t ratio 1.02); the MCS condition of B7.1 and B7.4 by its two-model equivalent (DM p < 0.05); DSR with var_sr at its floor 1/n (the measured cross-arm variance exists only after the runs); 1,000 worlds (200 for engine-based money arms), MDE80 from a coarser grid (150 / 60 worlds a point). Noise scales without a published calibration are a priori and written per arm (for example B5.1's 60 bp per event, B7.2's tick-loss sigma_rel 3.0, B7.5's interval-score sigma_rel 1.5). Sized descriptive MaxDD bars are not planted separately, which can only lower the power (more arms descriptive-shadow)."),
+    ('D-L10', 'Interpretations in the power table', 'Where an entry is ambiguous the stricter reading was taken and written into the bar text of out/power.csv: B7.1 and B9.2 must hold at 1 and 7 days; B9.1 stage 2 needs both stage-1 tests; B7.3 needs MCB inside its 90% band (probability 0.9 under calibration); B1.3 needs every BTC era x event cell; B2.2 return arms and B7.1 j1 cannot pass; B2.2 ETH arms are kill-only; B3.1 range-bid report, B4.2 (b) and B7.4 (ii), (iv), (v) have no pass rule of their own.'),
+    ('D-L11', 'L.1 close definitions', "The 00:00 UTC close (last minute stamped on the day) and the crash note's close file (the store's 1d frame) agree exactly; the engine close is the close of the minute stamped 00:00 of the next day (the last minute of the engine's right-closed bin), one minute later."),
+]
+
+def report():
+    S = json.load(open(os.path.join(OUTL, 'setup.json'))); L1 = json.load(open(os.path.join(OUTL, 'L1.json'))); ACC = json.load(open(os.path.join(OUTL, 'acceptance.json')))
+    B = json.load(open(os.path.join(OUTL, 'benchmarks.json'))); P = pd.read_csv(os.path.join(lib.OUT, 'power.csv')); PL = pd.read_csv(os.path.join(OUTL, 'proposal_list.csv'))
+    try: DS = json.load(open(os.path.join(OUTL, 'downloads_smoke.json')))
+    except Exception: DS = {}
+    R = lib.register(); rows = R.T.rows()
+    A = lambda k: ACC.get(k, {}).get('ok')
+    acc = [('A1', 'neutral hooks reproduce the frozen engine (max rel. diff 0.0 in 4 configurations, ledgers equal); bid_mask ones = V7ns, zeros = v7z; deposit hook = frozen monthly deposits; value-percentile identity patch leaves E0 unchanged', A('A1') and A('A1_value_percentile_hook')),
+           ('A2', f"V7ns 2014-01-01..2025-12-08, 1,000 USD, cex0: CAGR {ACC['A2']['cagr']:.2f}% (71 +- 2), MaxDD {ACC['A2']['maxdd']:.2f}% (-65.5 +- 1.5); 85 USD daily returns vs goal_feasibility series.pkl: corr {ACC['A2'].get('corr_85_fixed', float('nan')):.6f} (fixed 10 USD minimum) and {ACC['A2'].get('corr_85_price', float('nan')):.6f} (price-dependent minimum)", A('A2')),
+           ('A2b', f"S0 warm-up: first S0 day with a target {ACC['A2b']['first_target_day']}, usable S0 span {ACC['A2b']['usable_days']} days -> S0 checks {ACC['A2b']['s0_checks']}", A('A2b')),
+           ('A3', f"rv1_daily vs data/research_cache/rv.csv: {ACC['A3']['common_days']} days, median abs rel diff {ACC['A3']['median_abs_rel']:.1e}", A('A3')),
+           ('A3b', f"har_benchmark(h, 'rv1', smear=False) vs magnitude.walk(D, h, cal=True).pred: max rel diff {ACC['A3b']['h1_max_rel']:.1e} (h=1), {ACC['A3b']['h7_max_rel']:.1e} (h=7)", A('A3b')),
+           ('A3c', f"rv5_daily vs the store's 5m frame: {ACC['A3c']['common_days']} days, median abs rel diff {ACC['A3c']['median_abs_rel']:.1e}", A('A3c')),
+           ('A4', f"100 null worlds of 20 correlated series: FWER StepM {ACC['A4']['fwer']['stepm']:.2f}, SPA {ACC['A4']['fwer']['spa']:.2f}, MCS(alpha 0.05) {ACC['A4']['fwer']['mcs05']:.2f} (<= 0.07; MCS at 90%: {ACC['A4']['fwer']['mcs10']:.2f} vs nominal 0.10); DM-HLN size {ACC['A4']['dm']['size_h1']:.3f} (h=1), {ACC['A4']['dm']['size_h7']:.3f} (h=7); KV b=0.1 table to 2 decimals (MC cross-check max diff {ACC['A4'].get('fixedb_mc_maxdiff', float('nan')):.3f}, D-L4); Kaplan-Meier hand example", A('A4')),
+           ('A5', f"L.1 gap_verify_added_direction_notes-H4 ran: {'PASS' if L1['pass'] else 'FAIL'} (see below); its pre-registered consequence is applied", True),
+           ('A6', 'the trial wrapper refuses a call without a key and with an unregistered key; runs after registration; a rerun is registered again', A('A6')),
+           ('A7', 'label closure: every walk-forward fit drops a pair whose outcome closes after the refit time; the scorer raises on an origin later than window_end - H', A('A7')),
+           ('A8', 'snapshot present, hashes match out/app_snapshot.sha256, every bot import resolves to the snapshot, app/ not on sys.path', A('A8')),
+           ('A9', f"power.csv: {ACC.get('A9_power_table', {}).get('arms', '?')} arms + {ACC.get('A9_power_table', {}).get('nonrejection_rows', '?')} non-rejection rows, hash matches; dsr refuses a call without var_sr and every .dsr( call passes it", A('A9_power_table') and A('A9_dsr')),
+           ('A10', f"replay book reproduces alt_day bid/ask on all {ACC['A10']['quote_minutes']:,} quote minutes, Bitstamp close +- 2.2 bp before; app/replayvenue.py (snapshot) accepts it (post-only at the bid rests, a marketable buy fills)", A('A10'))]
+    lines = ['# RESULTS_L: batch L, the shared library (research_V0.11)', '',
+             f"PREREG.md SHA-256 {S['prereg_sha256']} (unchanged; out/prereg.sha256). Run {time.strftime('%Y-%m-%d', time.gmtime())}. Code: lib.py, lib_engine.py, lib_stats.py, lib_power.py, test_lib.py, b_L.py.", '',
+             '## Verdict', '']
+    allok = all(x[2] for x in acc)
+    lines += [f"- **Acceptance checks: {'all pass' if allok else 'NOT all pass'}** (table below). A1-A4 and A6-A10 pass. A5 is the run of L.1 itself.",
+              f"- **L.1 (gap_verify_added_direction_notes-H4): {'PASS' if L1['pass'] else 'FAIL'}.** " + ('Both tolerances met.' if L1['pass'] else
+              f"Episode counts move by at most 1 for every definition, but the E30 median V7ns capture moves by {L1['tolerance']['E30']['capture_range']:.3f} (> 0.03) between the engine close and the other two closes (one borderline E30 episode more on the 00:00 close). Pre-registered consequence applied: **the registry is kept on the engine close (out/crash_registry.csv, hash in out/crash_registry.sha256) and its borderline set (+-0.25% of a threshold, out/L/registry_borderline.json) must be printed beside every crash result.**"),
+              "- **How A5 is read.** L.1 has its own fail branch (keep the engine-close registry, print the borderline set beside every crash result). That branch could never apply if A5 required an L.1 pass, so A5 is read as satisfied by running L.1 and applying its pre-registered consequence. If the owner reads A5 as requiring an L.1 pass, every later batch is blocked by this result; this is flagged, not decided silently.",
+              f"- **Power table (L.11):** {int((P.kind == 'arm').sum())} arms written to out/power.csv with out/power.sha256 before any B batch. Labels: " + ', '.join(f"{k} {v}" for k, v in P[P.kind == 'arm'].label.value_counts().items()) + '.',
+              f"- **Proposal list of 2.8 (i) after the cut:** {int(PL.stays.sum())} of {len(PL)} rows stay (out/L/proposal_list.csv); arms labelled descriptive-shadow leave it.",
+              f"- **Switch date (2.5):** {S['switch']['switch_date']} (the first har5_cal_bc 1-day forecast is made at the end of that day). HAR / EWMA sigma-hat over the next 365 days: median {S['switch']['ratio_har_over_ewma_365d']['median']:.3f} (p10 {S['switch']['ratio_har_over_ewma_365d']['p10']:.2f}, p90 {S['switch']['ratio_har_over_ewma_365d']['p90']:.2f}); EWMA on the day before {S['switch']['ewma_day_before']:.4f}, first HAR {S['switch']['har_first']:.4f} (daily).",
+              f"- **Vault:** batch L reads S3 outcomes (benchmarks and the registry run to 2026-12-08), so one vault_open trial is counted (vault_2025).", '',
+              '## Acceptance checks', '', '| check | result | ok |', '|---|---|---|']
+    lines += [f'| {a} | {b} | {"yes" if c else "NO"} |' for a, b, c in acc]
+    lines += ['', 'Extra validations (test_lib.stats_closed_forms): DeLong AUC = Mann-Whitney exactly; PAV = sklearn isotonic; CRPS from 99 quantiles within 1% of the normal closed form; interval score, Kupiec, Christoffersen hand examples; PBO 0.70 on noise and 0.00 with one strong arm; Ledoit-Wolf HAC SE within 25% of the iid closed form; Politis-White short block on iid, long on AR(0.9); paired bootstrap; the river-default detectors (ADWIN, PageHinkley, KSWIN, DDM, EDDM) alarm within 400 points of a step (false alarms on a constant stream of 3,000 points: ' +
+              ', '.join(f"{k} {v['alarms_no_change']}" for k, v in ACC['stats_closed_forms']['detectors'].items()) + ').', '']
+    # L.1 table
+    lines += ['## L.1 gap_verify_added_direction_notes-H4 (deterministic): crash-registry robustness', '', 'Episodes 2014-01-01..2026-12-08 (declustered, 2.7) and V7ns capture (85 USD, cex0, price-dependent minimum; 1,000 USD in out/L/L1.json) per close definition:', '',
+              '| event | engine | 00:00 UTC | note file | count range | median capture (engine / 00:00 / note) | range | ok |', '|---|---|---|---|---|---|---|---|']
+    for ev, t in L1['tolerance'].items():
+        lines.append(f"| {ev} | {t['counts'][0]} | {t['counts'][1]} | {t['counts'][2] if len(t['counts']) > 2 else '-'} | {t['count_range']} | {' / '.join(f'{x:.3f}' for x in t['median_capture'])} | {t['capture_range']:.3f} | {'yes' if t['ok'] else 'no'} |")
+    lines += ['', 'Sum-of-log capture and per-era counts are in out/L/L1.json. Borderline origins since 2014 (+-0.25% of a threshold): ' + ', '.join(f"{k} {v}" for k, v in S['registry']['borderline_counts'].items()) + '.', '']
+    # benchmarks
+    lines += ['## Benchmark series (L.5)', '', 'Saved to cache/bench_<name>_<capital>_<cost>_2014-01-01.pkl (hashes in out/bench.sha256). Daily-return metrics, 2014-01-01..2025-12-08 (S1+S2); 85 and 250 USD use the price-dependent minimum, 1,000 USD the fixed 10 USD minimum; V7 is the frozen engine (short, interest):', '',
+              '| series | capital | cost | CAGR % | MaxDD % | CVaR 5% (daily, %) | Sharpe |', '|---|---|---|---|---|---|---|']
+    for k, v in B.items():
+        nm, cap, ex, wn = k.split('|')
+        if wn == 'S1+S2' and v and (ex in ('cex0', 'none') or nm == 'V7ns'):
+            lines.append(f"| {nm} | {cap} | {ex} | {v['cagr']:.2f} | {v['maxdd']:.2f} | {v['cvar5']:.2f} | {v['sharpe']:.2f} |")
+    lines += ['', 'S1, S2 and S3 separately, and every cost level, are in out/L/benchmarks.json.', '']
+    # power summary per family
+    lines += ['## Power table (L.11)', '', 'out/power.csv: per arm delta* with its rule and source, the bar, the world, power at delta* (1,000 worlds; 200 engine-based), power at the bar (reference only), MDE80 and the label; plus the non-rejection tests at their misspecification. Summary:', '',
+              '| family | arms | powered | descriptive-shadow | other (report-only, cannot pass, decision rule) |', '|---|---|---|---|---|']
+    Pa = P[P.kind == 'arm']
+    for fam, g in Pa.groupby('family', sort=False):
+        lines.append(f"| {fam} | {len(g)} | {int((g.label == 'powered').sum())} | {int(g.label.astype(str).str.startswith('descriptive-shadow').sum())} | {int((~g.label.astype(str).str.startswith(('powered', 'descriptive-shadow'))).sum())} |")
+    lines += ['', '| arm | delta* (rule) | power at delta* | power at bar | MDE80 | label |', '|---|---|---|---|---|---|']
+    for _, r in Pa.iterrows():
+        pw = '' if pd.isna(r.power_at_delta) else f'{r.power_at_delta:.3f}'; pb = '' if pd.isna(r.power_at_bar) else f'{r.power_at_bar:.3f}'; md = '' if pd.isna(r.mde80) else f'{r.mde80:.4g}'
+        ds = '' if pd.isna(r.delta_star) else f'{r.delta_star:.4g}'
+        lines.append(f"| {r.arm} | {ds} ({r.rule}) | {pw} | {pb} | {md} | {r.label} |")
+    lines += ['', 'Non-rejection tests at their named misspecification:', '', '| test | misspecification | power |', '|---|---|---|']
+    for _, r in P[P.kind == 'nonrejection'].iterrows(): lines.append(f'| {r.arm} | {r.misspecification} | {r.power_at_misspec:.3f} |')
+    lines += ['', 'The non-inferiority conditions (B3.4 P&L, B5.1 1 bp, B7.4 combiner 1%, B7.5 interval score 1%) are simulated inside their arms at no change.', '']
+    # spans, templates
+    lines += ['## Spans of the joint tests (2.8)', '', 'Per family and window, members and the union (dates as the entries write them; per-arm sample sizes in out/L/spans_by_arm.csv):', '']
+    for fam, d in FAMILY_SPANS.items():
+        lines.append(f"- **{fam}**: S1 members: {'; '.join(d['S1'])}. S1 union {d['S1_union']}. S2: {d['S2']}. PBO: {d['PBO']}.")
+    lines += ['', '## Other outputs', '',
+              f"- Daily close: the minute-based engine convention equals the engine's own (I['day'], P.C) on {S['daily_close_engine_vs_minutes']['n']} days (max abs diff {S['daily_close_engine_vs_minutes']['max_abs_diff']}).",
+              f"- Crash registry (2.7): {S['registry']['rows']} origins {S['registry']['first']}..{S['registry']['last']} (windows past the data end are not scored); events E7, E30, F7, F30 and the mirror M30, episode ids, borderline marks.",
+              f"- Reduced-mode inputs (hook iii, C9b): raw target equal to C0's on {S['c9b_E0_equal_share']:.1%} of days (the gate reported 79.8% for the confirmed target).",
+              f"- First day each flag input can be active (input + 365 days, 2.7): " + ', '.join(f"{k} {v}" for k, v in S['flag_first_active'].items()) + '. The quarterly-basis input starts with the first quarterly kline (B2 computes it).',
+              f"- Power templates (benchmark-only, pre-S3): QLIKE(har5_cal) - QLIKE(har5_cal_bc) {S['templates']['qlike_diff_n']} days; measured mean QLIKE of har5_cal_bc on RV5 {S['templates']['qlike_ref_level_measured']:.3f} (the table uses the a-priori 0.25 of 2.5); tracking noise SD (v7z - V7ns) {S['templates']['gate_noise_sd']:.4f}, (V7 - V7ns)/2 {S['templates']['short_noise_sd']:.4f}.",
+              f"- Downloads (L.2): one small request per downloader, out/L/downloads_smoke.json: " + (', '.join(f"{k.split(' ')[0]} {'ok' if v.get('ok') else 'FAILED'}" for k, v in DS.items() if isinstance(v, dict)) if DS else 'not run') + '.', '']
+    # deviations
+    lines += ['## Deviations (2.14)', '']
+    lines += [f'- **{a} {b}.** {c}' for a, b, c in DEVIATIONS]
+    # trials
+    lines += ['', '## Trial records (2.9)', '', 'out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::count_vault). Batch L registered:', '', '| kind | family | name | status | key (first 16) |', '|---|---|---|---|---|']
+    agg = {}
+    for r in rows:
+        if r['key'].startswith('earlier|'):
+            k = (r['kind'], r['family'], r['note']); agg[k] = agg.get(k, 0) + 1; continue
+        lines.append(f"| {r['kind']} | {r['family']} | {r['name']} | {r['status']} | {r['key'][:16]} |")
+    for (kd, fam, note), n in agg.items(): lines.append(f'| {kd} | {fam} | {n} lines: {note} | ran | earlier\\|... |')
+    lines += ['', '## Files', '', '- research_V0.11/lib.py, lib_engine.py, lib_stats.py, lib_power.py, test_lib.py, b_L.py',
+              '- out/prereg.sha256, app_snapshot.sha256, port_provenance.csv, trials.jsonl, downloads.jsonl, crash_registry.csv/.sha256, bench.sha256, power.csv/.sha256',
+              '- out/L/: acceptance.json, setup.json, L1.json, benchmarks.json, registry_borderline.json, family_spans.json, spans_by_arm.csv, proposal_list.csv, har5_cal_bc_refits_h1.csv / _h7.csv, templates.pkl, downloads_smoke.json, power_part*.csv, L.json',
+              '- cache/ (not committed): app_snapshot/, tests_snapshot/, I.pkl, F.pkl, trips.pkl, funding_binance.csv, reduced_C9b.pkl, rv1.csv, rv5.csv, fixedb_cv.json, bench_*.pkl', '']
+    open(os.path.join(OUTL, 'RESULTS_L.md'), 'w').write('\n'.join(lines))
+    jdump(dict(acceptance={a: bool(c) for a, b, c in acc}, L1_pass=L1['pass'], L1_tolerance=L1['tolerance'], switch=S['switch'], labels=Pa.label.value_counts().to_dict(),
+               proposal_stays=int(PL.stays.sum()), proposal_rows=len(PL), deviations=[d[0] for d in DEVIATIONS]), 'L.json')
+    log('report written')
+
 if __name__ == '__main__':
     st = sys.argv[1] if len(sys.argv) > 1 else 'setup'
     if st == 'setup': setup()
+    elif st == 'resume': setup_resume()
     elif st == 'power': power_entries(int(sys.argv[2]), int(sys.argv[3]))
     elif st == 'merge': merge()
     elif st == 'downloads': downloads()
+    elif st == 'report': report()
+

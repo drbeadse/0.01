@@ -185,6 +185,7 @@ def sim_ratio(A, delta, rng):
         for _ in range(200):
             k = rng.integers(0, ncl, ncl); s = cl_p[k].sum(); bs.append(cl_y[k].sum() / s if s > 0 else np.nan)
         bs = np.array(bs); lo, hi = np.nanpercentile(bs, 2.5), np.nanpercentile(bs, 97.5)
+        k = int(y.sum()); hi = max(hi, sst.chi2.ppf(.975, 2 * k + 2) / 2 / pred.sum())     # never tighter than the exact Poisson bound (0 events)
         if A['side'] == 'below':
             if not hi < 1: return False
         else:
@@ -302,6 +303,12 @@ def _cvar_if(r, a=.05):
     q = np.quantile(r, a); I = r <= q; es = r[I].mean()
     return (r * I - q * (I - a)) / a - es, es
 
+def _dcvar_t(ra, rb, lag=10):
+    """t of CVaR_a - CVaR_b with the influence-function HAC SE (Bartlett, lag 10)"""
+    ia, ea = _cvar_if(ra); ib, eb = _cvar_if(rb); x = ia - ib; n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
+    for k in range(1, lag + 1): v += 2 * (1 - k / (lag + 1)) * np.dot(xc[k:], xc[:-k]) / n
+    return (ea - eb) / np.sqrt(max(v, 1e-300) / n), ea, eb
+
 def _lrv_t(x, lag=10):
     x = np.asarray(x, float); n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
     for k in range(1, lag + 1): v += 2 * (1 - k / (lag + 1)) * np.dot(xc[k:], xc[:-k]) / n
@@ -330,7 +337,7 @@ def _money_window(A, n, delta, rng, ra_rb=None):
     return ra, rb
 
 def money_conditions(A, ra, rb, rng, delta):
-    ifa, ea = _cvar_if(ra); ifb, eb = _cvar_if(rb); t = _lrv_t(ifa - ifb)
+    t, ea, eb = _dcvar_t(ra, rb)
     if not (t >= 1.645 and t >= A.get('hurdle', 3.8)): return False
     if A.get('cvar_cut') and (ea - eb) / abs(eb) < A['cvar_cut']: return False
     if A.get('cagr_ni', True) and (LS.cagr(ra) - LS.cagr(rb)) * 100 < -1: return False
@@ -620,7 +627,7 @@ def build_arms(rates):
     arm(arm='B9.2-linear', entry='B9.2', hyp='sentiment_attention_news-H1', delta=.03, unit='relative QLIKE gain', source='2.8 rule c: 1.5 x the 2% bar', gain_bar=.02, t_min=2., windows=_win(W_F1 - 7, S2n - 7), horizons=[1, 7],
         bar='DM t >= 2 in S1 and S2 with QLIKE gain >= 2%; StepM', world='add-on', **ad)
     arm(arm='B9.2-gbm', entry='B9.2', hyp='sentiment_attention_news-H12V (merged)', delta=.03, unit='relative QLIKE gain (vs GBM without and vs HAR)', source='2.8 rule c: 3% lower loss', t_min=2.,
-        windows=_win(W_F1 - 7, S2n - 7, W_F1 - 7, S2n - 7), bar='DM t >= 2 against both the GBM without attention and the HAR in S1 and S2; StepM', world='GBM add-on (sigma_rel 0.31) against two benchmarks', **ad)
+        windows=_win(W_F1 - 7, S2n - 7, W_F1 - 7, S2n - 7), horizons=[1, 7], bar='DM t >= 2 against both the GBM without attention and the HAR in S1 and S2 (1 and 7 days); StepM', world='GBM add-on (sigma_rel 0.31) against two benchmarks', **ad)
     arm(arm='B9.3-1', entry='B9.3', hyp='forward_data_plan-H2', delta=.045, unit='relative QLIKE (and IS) gain', source='2.8 rule c: 1.5 x the 3% bar', gain_bar=.03, hurdle=3.8, seen=True,
         windows=[dict(n=days('2021-03-24', '2023-12-31')), dict(n=days('2024-01-01', '2025-12-08') - 1), dict(n=days('2021-03-24', '2023-12-31'), stepm=False), dict(n=days('2024-01-01', '2025-12-08') - 1, stepm=False)],
         bar='QLIKE gain >= 3% with HLN DM t >= 3.8 (seen) in both DVOL windows, and interval-score gain >= 3%', world='add-on; QLIKE and IS as two draws per window', **ad)
@@ -678,7 +685,7 @@ def nonrejection_rows(seed=lib.SEED0 + 1100, worlds=2000):
         rows.append(dict(kind='nonrejection', arm=f'B7.5-LRind-{hz}', entry='B7.5', family='F-DIST', misspecification='P(miss after miss) = 30% (80% band)', power_at_misspec=rej / (worlds if n < 20000 else 300)))
     return rows
 
-def run_power(worlds=1000, engine_worlds=200, mde_grid=(.25, .5, .75, 1., 1.5, 2., 3., 5.), mde_worlds=200, mde_worlds_engine=60, log=print):
+def run_power(worlds=1000, engine_worlds=200, mde_grid=(.25, .5, .75, 1., 1.5, 2., 3., 5.), mde_worlds=150, mde_worlds_engine=60, log=print):
     rows = []; P = {}
     for i, A in enumerate(ARMS):
         t0 = time.time(); base = dict(kind='arm', arm=A['arm'], entry=A['entry'], hyp=A.get('hyp'), family=A['family'], rule=A.get('rule'), source=A.get('source'), delta_star=A.get('delta'),
