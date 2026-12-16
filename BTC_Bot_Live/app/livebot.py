@@ -2059,6 +2059,18 @@ class LiveBot:
     def _count_today(self):
         d = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); self.st['day'] = {d: self.st['day'].get(d, 0)}; return d
 
+    def _sell_cap(self, n):
+        """V0.11 (S0-07, live.safety.daycap_sells_free): the daily cap n is for new exposure; sells have their own, daycap_sell_x times it (0 =
+        none). A runaway guard only (an exchange that refuses the same sell every step): V7's de-risking and the exits never reach it."""
+        try: x = float(self.safe('daycap_sell_x', 3.))
+        except (TypeError, ValueError): x = 3.
+        return int(math.ceil(n * x)) if x > 0 else 10 ** 9
+
+    def _day_undo(self, d, ch_):
+        """an order that was counted and never went out (not sent, or the books could not be written): not counted, and its chase not either"""
+        self.st['day'][d] = max(0, self.st['day'][d] - 1)
+        if ch_ is not None and ch_.get('day_n') == d: ch_.pop('day_n', None)
+
     def _place(self, sleeve, side, qty, price, otype='Limit', tif='GTC', expire_ms=None, force=False, chase=None, extra=None, meta=None):
         lim = self.venue.limits(); qty = lim.qty(qty); cap = float(self.cfg.get('max_order_usd') or 0); ref0 = price if price else (self.last_quote or {}).get('mid')
         if cap > 0 and ref0 and qty * ref0 > cap and sleeve not in ('liq', 'test'): qty = lim.qty(cap / ref0)        # 7.8: one order is at most max_order_usd; the chase sends the rest later
@@ -2077,18 +2089,27 @@ class LiveBot:
             if self.st.get('_sync_note') != int(self.clock() // 600):
                 self.st['_sync_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: מצב הפקודות בבורסה לא אושר בצעד הזה (קריאת הפקודות נכשלה); תישלח כשהקריאה תצליח', code='sync_unconfirmed', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return None
-        if self._pauses() and not force:
-            if self.st.get('_pause_note') != tuple(self._pauses()): self.st['_pause_note'] = tuple(self._pauses()); self._event('skip', 'פקודה נדחתה: ' + ' · '.join(self._pauses().values()), code='pause_' + str(next(iter(self._pauses()))), ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
+        # V0.11 (S0-07, live.safety.daycap_sells_free): the daily cap's pause is for new exposure; a sell (V7's de-risking, an exit, a take-profit)
+        # is not refused by it (V0.10: once 30 orders were counted every order of every sleeve waited for midnight)
+        sf_ = side == 'sell' and self.safe('daycap_sells_free', True)
+        ps_ = {k: v for k, v in self._pauses().items() if not (sf_ and k == 'daycap')}
+        if ps_ and not force:
+            if self.st.get('_pause_note') != tuple(ps_): self.st['_pause_note'] = tuple(ps_); self._event('skip', 'פקודה נדחתה: ' + ' · '.join(ps_.values()), code='pause_' + str(next(iter(ps_))), ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return None
         ref = price if price else (self.last_quote or {}).get('mid')
         if not ref or not lim.ok(qty, ref): self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: {qty:.8f} BTC מתחת למינימום של הבורסה ({lim.min_usd(ref or 0):.2f}$)', code='exch_min', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref or 0))); return None
         d = self._count_today()
+        # V0.11 (S0-07, live.safety.daycap_decisions): a chase is one decision; its first order of the day is counted (and checked against the cap),
+        # its re-prices, immediate tries and re-sends are neither counted nor refused (V0.10 counted each one, so one chase could use 11 of 30)
+        ch_ = self.st['chases'].get(chase) if chase and self.safe('daycap_decisions', True) else None
+        rep_ = ch_ is not None and ch_.get('day_n') == d
         if sleeve == 'harvest':                     # 8.1: the harvest ladder has its own daily cap, so re-pricing its buy can never block the core
             hd = self.st.setdefault('hv_day', {}); hd[d] = hd.get(d, 0)
-            if not force and hd[d] >= int(self.cfg.get('harvest_orders_per_day') or 40):
-                if (self.st.get('harvest') or {}).get('_cap_noted') != d: self.st['harvest']['_cap_noted'] = d; self._hv_ev('pause', f'קציר טווח: הגיע לתקרה של {int(self.cfg.get("harvest_orders_per_day") or 40)} פקודות היום; ממשיך מחר', code='hv_daycap', ctx=dict(sleeve='harvest', side=side, want_usd=qty * ref))
+            hc_ = int(self.cfg.get('harvest_orders_per_day') or 40); hc_ = self._sell_cap(hc_) if sf_ else hc_       # V0.11 (S0-07): the cap of 40 is for its buys
+            if not force and hd[d] >= hc_:
+                if (self.st.get('harvest') or {}).get('_cap_noted') != d: self.st['harvest']['_cap_noted'] = d; self._hv_ev('pause', f'קציר טווח: הגיע לתקרה של {hc_} פקודות היום; ממשיך מחר', code='hv_daycap', ctx=dict(sleeve='harvest', side=side, want_usd=qty * ref))
                 return None
-        elif not force and self.st['day'][d] >= int(self.cfg['max_orders_per_day']): self.st['pauses']['daycap'] = 'הגעה לתקרת הפקודות היומית'; self._event('pause', 'תקרת פקודות יומית', code='pause_daycap', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref)); return None
+        elif not force and not rep_ and self.st['day'][d] >= (self._sell_cap(int(self.cfg['max_orders_per_day'])) if sf_ else int(self.cfg['max_orders_per_day'])): self.st['pauses']['daycap'] = 'הגעה לתקרת הפקודות היומית'; self._event('pause', 'תקרת פקודות יומית', code='pause_daycap', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref)); return None
         cid = self._new_id(f"bl{sleeve[:2]}", self.st['orders'])
         rec = dict(cid=cid, sleeve=sleeve, side=side, type=otype, qty=qty, price=price, tif=tif, placed=self.clock(), status='sent', filled=0., avg=None, fee=0., final=False, chase=chase, cancel_req=False,
                    expire_at=(float(expire_ms) / 1000.) if expire_ms else None, mid=(self.last_quote or {}).get('mid'))     # 7.3: mid price when sent, for the execution report
@@ -2136,7 +2157,9 @@ class LiveBot:
         except Exception: pass
         self.st['orders'][cid] = rec
         if sleeve == 'harvest': self.st['hv_day'][d] += 1
-        else: self.st['day'][d] += 1
+        elif not rep_:
+            self.st['day'][d] += 1
+            if ch_ is not None: ch_['day_n'] = d          # V0.11 (S0-07): this chase is counted for today
         if self.safe('wal_place', True) and isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue):
             # V0.11 (S0-01, safety.wal_place): the books, with this order in them, reach the disk before the order is sent, so a crash after the
             # send cannot forget it (V0.10 wrote them only at the end of the step: the order was unknown after a restart and its fill left BTC the
@@ -2146,7 +2169,7 @@ class LiveBot:
                 if side == 'buy' and not force and sleeve != 'liq':
                     self.st['orders'].pop(cid, None)
                     if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
-                    else: self.st['day'][d] = max(0, self.st['day'][d] - 1)
+                    elif not rep_: self._day_undo(d, ch_)
                     why_ = f'{SLEEVE_HE.get(sleeve, sleeve)}: הקנייה לא נשלחה: לא ניתן היה לשמור את הספרים לפני השליחה ({type(e_).__name__}); תישלח כשהשמירה תצליח'
                     self._event('skip', why_, code='wal_fail', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                     return None
@@ -2163,7 +2186,7 @@ class LiveBot:
                 # the sleeve asks again at a later step (9.9.2 recorded it 'unknown', then 'lost', and searched for it for 24 hours)
                 self.st['orders'].pop(cid, None)
                 if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
-                else: self.st['day'][d] = max(0, self.st['day'][d] - 1)
+                elif not rep_: self._day_undo(d, ch_)
                 if self.st.get('_notsent_note') != d + str(int(self.clock() // 600)):
                     self.st['_notsent_note'] = d + str(int(self.clock() // 600)); self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה לא נשלחה (תקציב הקריאות לבורסה לדקה זו נגמר); תישלח שוב בצעד הבא', code='api_budget', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                 return None
@@ -3834,7 +3857,10 @@ class LiveBot:
         if not self.safe('twin_guard', True): return False
         cid = str(o.get('cid') or '')
         if cid in self._my_cids: return False
-        halted_ = any(h['kind'] == 'twin' for h in self.st['halts'])
+        # V0.11 (S0-11, live.safety.twin_entry_always): an entry-only twin block uses the time rule too, so this copy's own leftovers from
+        # before its start are still handled as stale (they would otherwise be kept as the other copy's, and keep the block alive)
+        twe_ = self.safe('twin_entry_always', True)
+        halted_ = any(h['kind'] == 'twin' and not (twe_ and h.get('entry_only')) for h in self.st['halts'])
         t = self._cid_time(cid) or o.get('created')
         try: t = float(t)
         except (TypeError, ValueError): t = None
@@ -3851,7 +3877,20 @@ class LiveBot:
         why = ('עותק נוסף של הבוט שולח פקודות לאותו חשבון בבורסה (פקודה ' + cid + ' נשלחה ב-' + time.strftime('%Y-%m-%d %H:%M', time.gmtime(t)) +
                ' UTC, אחרי שהעותק הזה עלה, ולא ממנו). סגור את העותק השני (תיקייה ישנה, הפעלה אוטומטית, מחשב אחר עם אותם מפתחות) ואז הקלד: ' + TWIN_CONFIRM)
         if not any(h['kind'] == 'twin' for h in self.st['halts']): self.halt('twin', why)
+        elif twe_: self._twin_fresh(t)
         return True
+
+    def _twin_fresh(self, t):
+        """V0.11 (S0-11, live.safety.twin_entry_always): an order of the other copy sent after its entry-only block was last refreshed is new
+        evidence that it still runs, so the block's 30 minutes start again. Orders that merely rest are no evidence (a closed copy leaves its
+        take-profit sells and stops on the exchange): the block then ends 30 minutes after the last new order (live.safety.prune_entry_halts).
+        engine.twins_tick refreshes it too, every 10 minutes while a copy on this computer runs (halt('twin'))."""
+        h_ = next((h for h in self.st['halts'] if h.get('kind') == 'twin' and h.get('entry_only')), None)
+        if h_ is None: return False
+        try: t = float(t)
+        except (TypeError, ValueError): t = self.clock()
+        if t <= float(h_.get('last') or h_.get('t') or 0) - float(self.safe('twin_slack_s', 120) or 0): return False
+        h_['last'] = self.clock(); return True
 
     def _new_chase(self, sleeve, side, qty, urgent=False):
         cid = self._new_id('ch', self.st['chases'])
