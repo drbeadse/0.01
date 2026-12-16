@@ -24,6 +24,9 @@ bare = [ln.strip()[:90] for ln in sites for m in re.finditer(r"self\._(?:event|h
 check('1a. every skip and every pause the executor writes carries a gate code', len(sites) >= 25 and not bare, (len(sites), bare[:3]))
 lit = set(re.findall(r"(?<![a-z_])code='([a-z0-9_]+)'", lb)) | set(re.findall(r"self\._block\('([a-z0-9_]+)'", lb)) | set(re.findall(r"nc = '([a-z0-9_]+)'", lb)) | set(re.findall(r"cuts\.append\('([a-z0-9_]+)'\)", lb))
 lit = {c for c in lit if not c.endswith('_')}
+# V0.10: the reason codes of a refused set_harvest / hv_real_why (LB.HV_CODES, the answer's 'code' to its caller) are not gates the executor
+# writes as a skip or a pause; they are left out here (the codes such an answer can carry are declared in LB.HV_CODES)
+hvc_ = set(getattr(LB, 'HV_CODES', ())); lit = lit - hvc_
 dyn = {'pause_' + k for k in re.findall(r"st\['pauses'\]\['(\w+)'\] = ", lb)} | {'halt_' + k for k in LB.HALT_BLOCK + LB.HALT_ENTRY} | {'halt_other'}
 check('1b. every code the executor can write is in the registry (the literal ones, one per pause, one per halt)', lit and not (lit | dyn) - set(GA.GATES), sorted((lit | dyn) - set(GA.GATES)))
 check('1c. the registry: a Hebrew name, a known layer and a kind for every gate; an override key is one the executor has', len(GA.GATES) >= 50 and all(g['he'] and g['layer'] in GA.L_HE and g['kind'] in ('block', 'cut') and (g['override'] is None or g['override'] in LB.OVERRIDES) for g in GA.GATES.values()))
@@ -31,7 +34,7 @@ check('1d. only rule gates may be lifted by a promoted lesson, and only the four
       and set(re.findall(r"_relaxed\('([a-z0-9_]+)'\)", lb)) == set(GA.RELAXABLE))
 check('1e. every override key of a pause has its gate, and the lessons override exists', all(k in GA.GATES for k in LB.OVERRIDES if k.startswith('pause_')) and 'lessons' in LB.OVERRIDES and GA.GATES['lesson_block']['override'] == 'lessons')
 imp = [ln for ln in lb.split('\n') if re.match(r'^(import|from) ', ln)]
-check('1f. the executor imports what it imported before (the ledger is written with the standard library; gapaudit is not loaded by the money path)', imp in (['import re, json, os, time, math, threading, traceback, random, csv', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE'], ['import re, json, os, time, math, threading, traceback, random, csv, calendar', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE']), imp)      # V0.02: + calendar (standard library, the fee backfill)
+check('1f. the executor imports what it imported before (the ledger is written with the standard library; gapaudit is not loaded by the money path)', imp in (['import re, json, os, time, math, threading, traceback, random, csv', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE'], ['import re, json, os, time, math, threading, traceback, random, csv, calendar', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE'], ['import re, json, os, time, math, threading, traceback, random, csv, calendar, copy', 'import cexapi as CX', 'import harvest as HV', 'import execution as EXE']), imp)      # V0.02: + calendar (standard library, the fee backfill); V0.10: + copy (standard library, hv_snapshot)
 ga = src('gapaudit.py')
 check('1g. gapaudit has no network code and sends nothing', not re.search(r'urllib|http\.client|socket|requests|websocket|cexapi', ga) and '.place(' not in ga)
 check('1h. the three switches exist and are on by default; off = 9.9.23', all(LB.DEF['safety'].get(k) is True for k in ('gate_codes', 'lessons_gate', 'stamp_orders', 'meas_paper')))
