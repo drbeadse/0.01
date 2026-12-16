@@ -413,9 +413,11 @@ try:
             except Exception: pass
         eng = spawn([sys.executable, '-X', 'utf8', f'{home}/app/engine.py'], 'engine_stdout_2.txt', cwd=home); LOGN[0] = 'engine_stdout_2.txt'
         t_ = time.time(); up = False
-        while time.time() - t_ < 240 and eng.poll() is None:
-            try: up = get('/api/live?acct=main').get('mode') == 'live'; break
-            except Exception: time.sleep(1)
+        while time.time() - t_ < 240 and eng.poll() is None:       # the page server can answer before the executor has loaded its state
+            try:
+                if get('/api/live?acct=main').get('mode') == 'live': up = True; break
+            except Exception: pass
+            time.sleep(1)
         check('the engine restarted with the account still live', up, logtxt()[-2000:])
         L1 = drive('live1'); at = L1.get('at')
         G = get('/api/governance'); p_ = next((p for p in G.get('pending') or [] if p.get('kind') == 'harvest_real:main'), None)
