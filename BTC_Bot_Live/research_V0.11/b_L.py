@@ -213,13 +213,24 @@ def setup_tail(res, har1, Rg, ce, V85, t0):
         W = swv(lc[1:], H); mn = W.min(1) - lc[:len(W)]; s = pd.Series(np.expm1(mn) <= thr, index=c.index[:len(W)]); s = s[s.index >= lib.T('2014-01-01')]
         return float(s.mean())
     rates['DD30_90'] = dd_rate(90, -.30); rates['DD15_30'] = dd_rate(30, -.15)
+    # metric noise ratios: the per-day SD of the loss differential (relative to the mean loss) of the benchmark-only pair har5_cal vs
+    # har5_cal_bc, for each metric, over the same for QLIKE (used to carry the published QLIKE calibration over to other metrics)
+    from scipy.stats import norm as _N
+    rr = np.log(ce).diff().shift(-1).reindex(q.index); su, sb = np.sqrt(q.var_unc), np.sqrt(q.var_bc); okm = rr.notna()
+    def _ratio(lu, lb): x = (lu - lb)[okm]; return float(x.std() / lb[okm].mean())
+    base_q = _ratio(LS.qlike(q.realized, q.var_unc), LS.qlike(q.realized, q.var_bc)); mr = {}
+    for a_ in (.01, .025):
+        tick = lambda qq: np.maximum(a_ * (rr - qq), (a_ - 1) * (rr - qq)); mr[f'tick{a_}'] = _ratio(tick(_N.ppf(a_) * su), tick(_N.ppf(a_) * sb)) / base_q
+    z_ = _N.ppf(.9); mr['IS80'] = _ratio(LS.interval_score(rr, -z_ * su, z_ * su, .2), LS.interval_score(rr, -z_ * sb, z_ * sb, .2)) / base_q
+    def _crps(y, s): u = y / s; return s * (u * (2 * _N.cdf(u) - 1) + 2 * _N.pdf(u) - 1 / np.sqrt(np.pi))
+    mr['crps'] = _ratio(_crps(rr, su), _crps(rr, sb)) / base_q
     TPLD = dict(qlike_diff=qd.values, bench=jn.n.values, gate_noise=(jn.z - jn.n).values, short_noise=((jn.v - jn.n) / 2).values, multi_noise=(jn.v - jn.n).values, rates=rates,
-                qlike_ref_level=float(LS.qlike(q.realized, q.var_bc).mean()))
+                qlike_ref_level=float(LS.qlike(q.realized, q.var_bc).mean()), metric_ratio=mr)
     pickle.dump(TPLD, open(os.path.join(OUTL, 'templates.pkl'), 'wb'))
     res['templates'] = dict(qlike_diff_n=len(qd), qlike_diff_sd=float(qd.std()), qlike_ref_level_measured=TPLD['qlike_ref_level'], gate_noise_sd=float(TPLD['gate_noise'].std()),
-                            short_noise_sd=float(TPLD['short_noise'].std()), multi_noise_sd=float(TPLD['multi_noise'].std()), rates=rates)
+                            short_noise_sd=float(TPLD['short_noise'].std()), multi_noise_sd=float(TPLD['multi_noise'].std()), rates=rates, metric_ratio=mr)
     # the IF-HAC t of Delta-CVaR against the paired-bootstrap t on 20 planted worlds (validation of the power shortcut)
-    LP.set_templates(**{k: v for k, v in TPLD.items() if k not in ('rates', 'qlike_ref_level')})
+    LP.set_templates(**{k: v for k, v in TPLD.items() if k not in ('rates', 'qlike_ref_level', 'metric_ratio')})
     rng = np.random.default_rng(lib.SEED0 + 77); cmp_ = []
     for w in range(20):
         rb, eps = LP._money_draw(LP.W_S2, rng); ra = LP._plant(rb, eps, .15)
@@ -227,7 +238,7 @@ def setup_tail(res, har1, Rg, ce, V85, t0):
         cmp_.append((t_if, pb['t']))
     cmp_ = np.array(cmp_); res['if_vs_bootstrap_t'] = dict(median_ratio=float(np.median(cmp_[:, 0] / cmp_[:, 1])), pairs=cmp_.round(3).tolist())
     # arms, spans
-    LP.build_arms(rates); S = spans(LP.ARMS); S.to_csv(os.path.join(OUTL, 'spans_by_arm.csv'), index=False)
+    LP.build_arms(rates, mr); S = spans(LP.ARMS); S.to_csv(os.path.join(OUTL, 'spans_by_arm.csv'), index=False)
     jdump(FAMILY_SPANS, 'family_spans.json')
     # first day each flag input can be active (input's first day + 365, 2.7; B2 shared)
     fd = dict(funding=str(lib.funding().index[0].date()), premium=str(lib.premium().index[0].date()), open_interest=str(lib.metrics().index[0].date()), binance_spot_minutes=str(lib.binance_minutes(17395, 17400).index[0].date()))
@@ -261,7 +272,7 @@ def setup_resume():
 def power(part=0, parts=1):
     import lib_power as LP
     T = pickle.load(open(os.path.join(OUTL, 'templates.pkl'), 'rb'))
-    LP.set_templates(**{k: v for k, v in T.items() if k not in ('rates', 'qlike_ref_level')}); LP.build_arms(T['rates'])
+    LP.set_templates(**{k: v for k, v in T.items() if k not in ('rates', 'qlike_ref_level', 'metric_ratio')}); LP.build_arms(T['rates'], T['metric_ratio'])
     idx = [i for i in range(len(LP.ARMS)) if i % parts == part]
     keep = list(LP.ARMS); LP.ARMS[:] = [keep[i] for i in idx]
     # arms whose power depends on others (B9.1-s2, B8.2-guard) are computed in the part that holds their parents (all of an entry in one part)
@@ -272,7 +283,7 @@ def power_entries(part, parts):
     """deterministic split by entry, so that dependent arms stay with their parents"""
     import lib_power as LP
     T = pickle.load(open(os.path.join(OUTL, 'templates.pkl'), 'rb'))
-    LP.set_templates(**{k: v for k, v in T.items() if k not in ('rates', 'qlike_ref_level')}); LP.build_arms(T['rates'])
+    LP.set_templates(**{k: v for k, v in T.items() if k not in ('rates', 'qlike_ref_level', 'metric_ratio')}); LP.build_arms(T['rates'], T['metric_ratio'])
     ents = sorted({A['entry'] for A in LP.ARMS}); cost = {e: sum((40 if A.get('engine') else 10) for A in LP.ARMS if A['entry'] == e and A.get('sim')) for e in ents}
     order = sorted(ents, key=lambda e: -cost[e]); load = [0] * parts; own = {}
     for e in order:
@@ -284,7 +295,7 @@ def power_entries(part, parts):
 
 def merge():
     import lib_power as LP
-    T = pickle.load(open(os.path.join(OUTL, 'templates.pkl'), 'rb')); LP.build_arms(T['rates'])
+    T = pickle.load(open(os.path.join(OUTL, 'templates.pkl'), 'rb')); LP.build_arms(T['rates'], T['metric_ratio'])
     P = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(os.path.join(OUTL, 'power_part*.csv')))], ignore_index=True)
     order = {A['arm']: i for i, A in enumerate(LP.ARMS)}
     P['order'] = P.arm.map(order).fillna(1000 + np.arange(len(P))); P = P.sort_values(['order', 'arm']).drop(columns=['order', 'part'])

@@ -425,10 +425,13 @@ def _win(*ns, h=1): return [dict(n=n, h=h) for n in ns]
 ARMS = []
 def arm(**k): ARMS.append(k)
 
-def build_arms(rates):
+def build_arms(rates, mratio=None):
     """rates: event base rates and episode counts from the crash registry (S1, S2 blocks), set by b_L.py before any outcome"""
     ARMS.clear()
     S1n, S2n = W_S1, W_S2
+    MR = mratio or dict(tick0_01=1., IS80=1., crps=1.)
+    MR = {k.replace('.', '_'): v for k, v in MR.items()}
+    q_tick, q_is, q_crps = MR['tick0_01'], MR['IS80'], MR['crps']
     # ---------------- B1 (F-CRASH)
     e30 = rates['E30']; e7 = rates['E7']; f7 = rates['F7']; f30 = rates['F30']
     common = dict(family='F-CRASH', sim='crash', rule='a', source='2.7: beta = +0.4 per active flag, fixed a priori', delta=.4, unit='log-odds per active flag')
@@ -562,8 +565,8 @@ def build_arms(rates):
     for a_ in ('t', 'evt', 'evt_hmm', 'cqr', 'qgbm'):
         arm(arm=f'B7.2-{a_}', entry='B7.2', hyp='volatility_regimes-H3', sim='cov', rule='c (coverage planted correct; tick loss: 3% lower where the bar is only lower)', source='2.8 rule c', delta=.03, unit='relative tick-loss gain',
             windows=_win(W_F1, S2n), exceed=[(.01, .005, .02, 1), (.01, .005, .02, 1), (.025, .0125, .0375, 1), (.025, .0125, .0375, 1), (.01, .005, .02, 5), (.01, .005, .02, 5), (.025, .0125, .0375, 5), (.025, .0125, .0375, 5)],
-            loss_delta=True, sigma_rel=3., n_bench=2, proposal=True, bar='Kupiec & Christoffersen p>0.05 both tails, 99% and 97.5%, 1 and 5 days, exceedance-rate 90% CI inside the margins, lower tick loss than both benchmarks (StepM), S1 and S2',
-            world='exceedances Bernoulli at nominal; tick-loss differential sigma_rel 3.0 (a priori: driven by rare exceedances)', **fd)
+            loss_delta=True, sigma_rel=.62 * q_tick, n_bench=2, proposal=True, bar='Kupiec & Christoffersen p>0.05 both tails, 99% and 97.5%, 1 and 5 days, exceedance-rate 90% CI inside the margins, lower tick loss than both benchmarks (StepM), S1 and S2',
+            world=f'exceedances Bernoulli at nominal; tick-loss differential sigma_rel 0.62 x {q_tick:.3f} (the 1%-tick / QLIKE noise ratio of the benchmark pair)', **fd)
     for src in ('mag_1d', 'mag_7d', 'mag_1d_cal'):
         for m in ('isotonic', 'platt'):
             h = 7 if src == 'mag_7d' else 1
@@ -572,24 +575,24 @@ def build_arms(rates):
                 bar='BSS > 0 with DM p<0.05 in S1 and S2; recalibrated MCB inside the 90% band (P = 0.9 under calibration) and DSC not lower by > 5%', world='logistic world, base 0.5, non-overlapping h-day blocks', **fd)
     for a_ in ('b', 'c', 'd', 'e', 'f', 'g', 'h'):
         arm(arm=f'B7.4-{a_}', entry='B7.4', hyp='forecast_science-H2', sim='cov', rule='c', source='2.8 rule c: 3% lower CRPS where the bar is only better', delta=.03, unit='relative CRPS gain vs (a)',
-            windows=_win(W_F1, S2n), tercile_cov=[(.8, .02, 3), (.8, .02, 3)], loss_delta=True, sigma_rel=.62, n_bench=1,
-            bar='in the MCS while (a) is not, DM p<0.05 vs (a) in S1 and S2, 80% coverage within +-2 points in each tercile (1 and 7 days), StepM', world='coverage Bernoulli at 80%; CRPS differential sigma_rel 0.62', **fd)
+            windows=_win(W_F1, S2n), tercile_cov=[(.8, .02, 3), (.8, .02, 3)], loss_delta=True, sigma_rel=.62 * q_crps, n_bench=1,
+            bar='in the MCS while (a) is not, DM p<0.05 vs (a) in S1 and S2, 80% coverage within +-2 points in each tercile (1 and 7 days), StepM', world=f'coverage Bernoulli at 80%; CRPS differential sigma_rel 0.62 x {q_crps:.3f} (CRPS / QLIKE noise ratio)', **fd)
     arm(arm='B7.4-iii', entry='B7.4', hyp='forecast_science-H3 (merged)', sim='cov', rule='c (non-inferiority at no change; better than the median member at 3%)', source='2.8', delta=.03, unit='relative CRPS gain vs the median member',
-        windows=_win(S2n), loss_delta=True, sigma_rel=.62, n_bench=1, ni_extra=True,
-        bar='non-inferior to the best member (95% upper bound <= 1%, planted at no change) and better than the median member (DM p<0.05) in S2', world='CRPS differential vs median member sigma_rel 0.62; vs best member 0.31 at no change', **fd)
+        windows=_win(S2n), loss_delta=True, sigma_rel=.62 * q_crps, n_bench=1, ni_extra=.31 * q_crps,
+        bar='non-inferior to the best member (95% upper bound <= 1%, planted at no change) and better than the median member (DM p<0.05) in S2', world=f'CRPS differential vs the median member sigma_rel 0.62 x {q_crps:.3f}; vs the best member 0.31 x {q_crps:.3f} at no change', **fd)
     for a_ in ('ii', 'iv', 'v'):
         arm(arm=f'B7.4-{a_}', entry='B7.4', hyp='forecast_science-H3 (merged)', family='F-DIST', sim=None, rule='-', source='-', delta=None, unit='-', bar='none: graded prediction / no pass rule of its own',
             label='report-only (no pass rule)', world='-')
     for hz, n_ in (('1h', 35000), ('4h', 8760)):
         arm(arm=f'B7.5-{hz}', entry='B7.5', hyp='forecast_science-H4', sim='cov', rule='c (independence and coverage planted correct; IS non-inferior at no change)', source='2.8', delta=0., unit='(correct)',
-            windows=[dict(n=n_), dict(n=n_)], band=True, loss_delta=True, sigma_rel=1.5, ni_margin=.01, n_bench=1, proposal=True,
-            bar='P(miss|miss) <= 22% (90% upper <= 25%), LR_ind p>0.05, coverage 90% CI in [78%, 82%], IS not worse than R53 by > 1%, both windows', world='misses Bernoulli 20%; IS differential sigma_rel 1.5 at no change', **fd)
+            windows=[dict(n=n_), dict(n=n_)], band=True, loss_delta=True, sigma_rel=.62 * q_is, ni_margin=.01, n_bench=1, proposal=True,
+            bar='P(miss|miss) <= 22% (90% upper <= 25%), LR_ind p>0.05, coverage 90% CI in [78%, 82%], IS not worse than R53 by > 1%, both windows', world=f'misses Bernoulli 20%; IS differential sigma_rel 0.62 x {q_is:.3f} (IS / QLIKE noise ratio) at no change', **fd)
     arm(arm='B7.5-1d', entry='B7.5', hyp='forecast_science-H4', sim='cov', rule='c (independence and coverage planted correct; IS non-inferior at no change)', source='2.8', delta=0., unit='(correct)',
-        windows=_win(W_F1, S2n), band=True, loss_delta=True, sigma_rel=1.5, ni_margin=.01, n_bench=1, proposal=True,
+        windows=_win(W_F1, S2n), band=True, loss_delta=True, sigma_rel=.62 * q_is, ni_margin=.01, n_bench=1, proposal=True,
         bar='as the 1-h band, daily', world='as above, daily', **fd)
     arm(arm='B7.5-daily-hl', entry='B7.5', hyp='ml_forecasting-H5/H11V (merged)', sim='cov', rule='c', source='2.8 rule c: 3% lower interval score', delta=.03, unit='relative IS gain',
-        windows=_win(W_F1, S2n), loss_delta=True, sigma_rel=1.5, n_bench=2, yearly_cov=True, proposal=True,
-        bar='IS better than both benchmarks (DM p<0.05) in both halves, coverage error <= 2 points every year', world='IS differential sigma_rel 1.5; yearly coverage Bernoulli at 80%', **fd)
+        windows=_win(W_F1, S2n), loss_delta=True, sigma_rel=.62 * q_is, n_bench=2, yearly_cov=True, proposal=True,
+        bar='IS better than both benchmarks (DM p<0.05) in both halves, coverage error <= 2 points every year', world=f'IS differential sigma_rel 0.62 x {q_is:.3f}; yearly coverage Bernoulli at 80%', **fd)
     for a_ in ('allhz', 'logistic'):
         arm(arm=f'B7.6-{a_}', entry='B7.6', hyp='forecast_science-H6', sim='prob', rule='c', source='2.8 rule c: BSS 0.03 where the bar is only better', delta=.03, unit='Brier skill', base=.5,
             windows=[dict(n=W_F1 * 2, h=1), dict(n=S2n * 2, h=1)], p_bar=.05, extra_prob=.9 * (.9 if a_ == 'allhz' else 1.), holm_m=3 if a_ == 'allhz' else 1,
@@ -633,9 +636,9 @@ def build_arms(rates):
         bar='QLIKE gain >= 3% with HLN DM t >= 3.8 (seen) in both DVOL windows, and interval-score gain >= 3%', world='add-on; QLIKE and IS as two draws per window', **ad)
     arm(arm='B9.3-2', entry='B9.3', hyp='forward_data_plan-H2', delta=.03, unit='relative QLIKE gain', source='2.8 rule c: 1.5 x the 2% bar', gain_bar=.02, p_bar=.05, windows=[dict(n=120), dict(n=433)],
         label_apriori='descriptive-shadow (a priori, 2.12)', bar='QLIKE gain >= 2% with DM p<0.05 (BVOL from 2024-06)', world='add-on', **ad)
-    arm(arm='B9.3-3', entry='B9.3', hyp='forward_data_plan-H2', delta=.03, unit='relative CRPS / IS gain (7-day blocks)', source='2.8 rule c: 3% lower loss', p_bar=.05, sigma_rel=.62,
+    arm(arm='B9.3-3', entry='B9.3', hyp='forward_data_plan-H2', delta=.03, unit='relative CRPS / IS gain (7-day blocks)', source='2.8 rule c: 3% lower loss', p_bar=.05, sigma_rel=.62 * max(q_is, q_crps),
         windows=[dict(n=(days('2021-03-24', '2023-12-31') // 7) * 7, h=7), dict(n=(days('2024-01-01', '2025-12-08') // 7) * 7, h=7)], two_bench=True,
-        bar='beats HAR-FHS and DVOL-FHS (DM p<0.05) over non-overlapping 7-day blocks', world='distinct forecaster sigma_rel 0.62', **{k: v for k, v in ad.items() if k != 'sigma_rel'})
+        bar='beats HAR-FHS and DVOL-FHS (DM p<0.05) over non-overlapping 7-day blocks', world=f'distinct forecaster sigma_rel 0.62 x {max(q_is, q_crps):.3f} (the larger of the IS and CRPS ratios)', **{k: v for k, v in ad.items() if k != 'sigma_rel'})
     # ---------------- B10 (F-MULTI)
     for a_, bm in (('D', 'BTC R5'), ('V', 'V7ns')):
         arm(arm=f'B10.2-{a_}', entry='B10.2', hyp='multi_asset-H1V', family='F-MULTI', windows=_win(days('2018-07-01', '2021-12-31'), S2n), fam_m=3, fees2=True, maxdd_pts=3, dsr=DSR_N['F_MULTI'], s3=365, noise='multi',
@@ -659,7 +662,7 @@ def _arm_power(A, delta, worlds, seed):
             if r and A.get('extra_gate') is not None: r = rng.random() < A['extra_gate']
             if r and A.get('sub_nonneg'): r = all(rng.random() < .5 for _ in range(A['sub_nonneg']))
             if r and A.get('ni_extra'):     # B7.4 (iii): non-inferiority to the best member at no change, margin 1%, S2
-                n = A['windows'][0]['n']; e = _std_draw('qlike_diff', n, rng); d = .31 * e
+                n = A['windows'][0]['n']; e = _std_draw('qlike_diff', n, rng); d = A['ni_extra'] * e
                 r = (-(d.mean()) + 1.645 * d.std(ddof=1) / np.sqrt(n)) <= .01
         ok += bool(r)
     return ok / worlds
@@ -693,7 +696,7 @@ def run_power(worlds=1000, engine_worlds=200, mde_grid=(.25, .5, .75, 1., 1.5, 2
         if A.get('sim') is None:
             base.update(power_at_delta=np.nan, power_at_bar=np.nan, mde80=np.nan, worlds=0, label=A.get('label'))
             rows.append(base); continue
-        W = engine_worlds if A.get('engine') else worlds; seed = lib.SEED0 + 1000 + i
+        W = engine_worlds if A.get('engine') else worlds; seed = _spec_seed(A)
         p = _arm_power(A, A['delta'], W, seed)
         if A.get('after'): p *= float(np.prod([P.get(a, 0.) for a in A['after']]))
         if A.get('gated_by'): p *= 1 - np.prod([1 - P.get(a, 0.) for a in A['gated_by']])
@@ -703,10 +706,15 @@ def run_power(worlds=1000, engine_worlds=200, mde_grid=(.25, .5, .75, 1., 1.5, 2
         pb = _arm_power(A, bar_eff, max(100, W // 4), seed + 7) if bar_eff is not None else np.nan
         # MDE80
         mw = mde_worlds_engine if A.get('engine') else mde_worlds; grid = []
-        for g in (mde_grid if A.get('delta') else ()):
-            grid.append((g, _arm_power(A, A['delta'] * g, mw, seed + 13 + int(g * 100))))
-            if grid[-1][1] >= .8 and g >= 1.: break
+        below = A.get('sim') == 'ratio' and A.get('side') == 'below'
+        for g in ((.95, .9, .85, .8, 2 / 3, .6, .5, .4, .3) if below else (mde_grid if A.get('delta') else ())):
+            grid.append((g, _arm_power(A, g if below else A['delta'] * g, mw, seed + 13 + int(g * 100))))
+            if not below and grid[-1][1] >= .8 and g >= 1.: break
         mde = np.nan
+        if below:
+            for (g0, p0), (g1, p1) in zip(grid[:-1], grid[1:]):
+                if p0 < .8 <= p1: mde = g0 + (g1 - g0) * (.8 - p0) / max(p1 - p0, 1e-9); break
+            grid = []
         for (g0, p0), (g1, p1) in zip(grid[:-1], grid[1:]):
             if p0 < .8 <= p1: mde = (g0 + (g1 - g0) * (.8 - p0) / max(p1 - p0, 1e-9)) * A['delta']; break
         if np.isnan(mde) and grid and grid[0][1] >= .8: mde = grid[0][0] * A['delta']
@@ -717,6 +725,12 @@ def run_power(worlds=1000, engine_worlds=200, mde_grid=(.25, .5, .75, 1., 1.5, 2
         rows.append(base); log(f"{A['arm']:28s} power {p:.3f} bar {pb if pb == pb else float('nan'):.3f} mde80 {mde:.4g} [{lab}] {time.time() - t0:.1f}s")
     rows += nonrejection_rows()
     return pd.DataFrame(rows)
+
+_DESCR = ('arm', 'entry', 'hyp', 'rule', 'source', 'unit', 'bar', 'bar_text', 'world', 'seen', 'proposal', 'label', 'label_apriori', 'after', 'gated_by')
+def _spec_seed(A):
+    """common random numbers: arms whose simulated worlds and pass rules are identical get the same draws (and the same power)"""
+    spec = json.dumps({k: v for k, v in A.items() if k not in _DESCR}, sort_keys=True, default=str)
+    return lib.SEED0 + int(hashlib.sha256(spec.encode()).hexdigest()[:8], 16) % 10 ** 6
 
 def _bar_effect(A):
     """the effect size at the arm's own pass bar (power there is for reference only)"""
