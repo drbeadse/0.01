@@ -12,7 +12,11 @@ counts once; another copy of the bot on the account blocks new buys in warn mode
 B3 (S0-03, S0-04, S0-08): the user's manual lot through a mode change and the emergency sale (counted once, and gone with the BTC); a cap of one
 order under the exchange minimum (sells and forced exits go out, set_risk refuses it, the harvest's resting buy is not re-sent under a cap); sizes
 under the minimum checked at the order's own price with the fee (the harvest typed hv_no_cash, the depth split, dormant sleeves on the page) and
-a refused range buy tried again in its window. The same executors and mock."""
+a refused range buy tried again in its window. The same executors and mock.
+B4 (S0-05, S0-06, S0-09, S0-12): the harvest's release of the money it cannot use (the cash itself, once, by the reason's gate code, the budget kept
+at what the open lots cost); one formula for the free dollars (the buys sent since the last balance read, a partly filled harvest buy counted once,
+a harvest in shadow with real lots); the dollar books (usd_drift, a warning) and a hidden fee only when it is plausible; the gap from the paper twin
+on V7's own part once money outside V7 is seen. The same executors and mock."""
 import os, sys, json, time, threading, http.client, shutil
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'
@@ -771,12 +775,12 @@ def s08():
                   and (f2_.get('win_try') or {}).get('n') == 2 and 'win_try' not in f3_, (f1_, f2_, f3_))
         else:
             check('S0-08f. switch live.safety.bid_window_retry off: V0.10 (the refused range buy used its window; no second try)', b1_.get('last_window') == w_ and n2_ == 1, (b1_, n2_))
-    sw3_ = dict(fit_min=False)
+    sw3_ = dict(fit_min=False, hv_release_v2=False)          # (B4: the release's switch stores the harvest's gate code too)
     b_ = bot2(safety=sw3_, usd=80., btc=0.0003); hv_real(b_, 10.02, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; steps1(b_, 2); h_ = b_.st['harvest']
     b2_ = bot2(safety=sw3_, usd=80., exec_split=True); b2_.venue.learned['baseMin'] = 0.00026; b2_.venue.learned['baseMin_t'] = time.time(); b2_.venue._lim = None; b2_.depth_fn = lambda side: 0.0002
     r_ = b2_._place('core', 'buy', 0.000516, b2_.last_quote['bid'])
     b3_ = bot2(safety=sw3_, usd=45., lab_rules=['r1']); b3_.cfg['sleeves']['lab'] = True; steps1(b3_, 3, plan=dict(PLAN1, lab=[dict(id='r1', target=1.)]))
-    check('S0-08g. switch live.safety.fit_min off: V0.10 (the harvest\'s lot written as exch_min with no code, the split cut under the minimum and refused, the lab silent with no dormant record)',
+    check('S0-08g. switch live.safety.fit_min off (and hv_release_v2, which keeps the gate code too): V0.10 (the harvest\'s lot written as exch_min with no code, the split cut under the minimum and refused, the lab silent with no dormant record)',
           'exch_min' in [x_['code'] for x_ in blk3(b_)] and 'no_buy_code' not in h_ and r_ is None and not b3_.st.get('dormant') and not blk3(b3_, 'sleeve_dormant') and 'dormant' not in b3_.status,
           (h_.get('no_buy'), r_, b3_.st.get('dormant')))
 sect('S0-08', s08)
@@ -787,6 +791,202 @@ LSW3 = dict(manual_reset=True, cap_min_floor=True, fit_min=True, bid_window_retr
 check('B3. the new switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; the gate codes sleeve_dormant, bid_retry registered',
       all(cx3_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv3_ for k_, v_ in LSW3.items()) and 'sleeve_dormant' in GA1.GATES and 'bid_retry' in GA1.GATES,
       [k_ for k_, v_ in LSW3.items() if cx3_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv3_])
+
+
+# ======================================================================================================================================
+# B4 (S0-05, S0-06, S0-09, S0-12): the harvest's release of money it cannot use, the free dollars every sleeve sizes from, the dollar books and
+# hidden fees, and the gap from the paper twin. The same real executors against the mock CEX.IO; every amount is a mock value. Each check fails
+# on V0.10 and passes on the fix; each switch off gives V0.10 back (checked too). Each section sets the halt mode itself where it matters.
+def ev4(b_, s_): return [e_ for e_ in (b_.st['harvest'].get('events') or []) if s_ in e_.get('text', '')]
+def lot4(q=0.0003, amt=15., ent=48500. * 1.03, tp=60000.): return [dict(id=1, t=clock(), q=q, ent=ent, lv=ent, tp=tp, amt=amt, vol=.02)]
+def shadow4(safety=None):
+    """mock 80$ and 0.0003 BTC; the harvest holds the BTC as a real lot (cost 14.60$) and 30$ of real cash (budget 45$), then goes to shadow"""
+    b_ = bot2(safety=safety, usd=80., btc=0.0003); b_.st['core']['btc'] = 0.; hv_real(b_, 30., lots=lot4(amt=14.6, ent=48000.))
+    b_.st['harvest']['real']['budget_in'] = 45.; b_.st['harvest']['budget'] = 45.; r_ = b_.set_harvest(mode='shadow'); steps1(b_, 1)
+    return b_, r_, b_.hv_reserved(), b_.free_usd()
+
+
+# ---- B4 / S0-05 (E02 + E03): the harvest's release of the money it cannot use
+def s05():
+    def e02(safety=None):
+        """a paused harvest in profit: budget 46$, cash 48$, paused for 2 hours; the release, then the same an hour later"""
+        b_ = bot2(safety=safety, usd=80.); hv_real(b_, 48.); h_ = b_.st['harvest']; h_['real']['budget_in'] = 46.; h_['budget'] = 46.; h_['mode'] = 'paused'
+        h_['blocked_since'] = clock() - 7200; h_['blocked_kind'] = 'paused'; b_.st['core']['pending'] = False
+        b_._hv_release(); c1_ = h_['real']['cash']; bi1_ = h_['real']['budget_in']; p1_ = b_.st['core']['pending']
+        b_.st['core']['pending'] = False; CLK[0] += 3700; b_._hv_release()
+        return b_, c1_, bi1_, p1_, h_['real']['cash'], b_.st['core']['pending'], len(ev4(b_, 'הוחזרו'))
+    def lcap(safety=None):
+        """a real harvest with 40$ whose loss cap stops its buys, 26 hourly steps"""
+        b_ = bot2(safety=safety, usd=80.); b_.st['halt_mode'] = 'entry'; hv_real(b_, 40.); b_.st['harvest']['stop_buys'] = 'תקרת ההפסד (בדיקה)'
+        for _ in range(26): steps1(b_, 1, dt=3600.)
+        return b_
+    b_, c1_, bi1_, p1_, c2_, p2_, n_ = e02()
+    check('S0-05a. a paused harvest in profit (budget 46$, cash 48$): the release moves all 48$ to the core once (cash 0, budget 0, the core sized again); an hour later nothing '
+          'moves, nothing is said and the core\'s chase is not restarted (V0.10: 2.00$ of profit left behind, "returned" again every hour with core.pending set again)',
+          c1_ < .01 and bi1_ == 0. and p1_ and abs(c2_ - c1_) < 1e-9 and not p2_ and n_ == 1, (c1_, bi1_, p1_, c2_, p2_, n_))
+    b_ = lcap(); h_ = b_.st['harvest']; ev_ = ev4(b_, 'הוחזרו')
+    check('S0-05b. the loss cap stops the harvest\'s buys for 26 hours: its 40$ go back to the core once, by the gate code (hv_stop), and the message names the reason '
+          '(V0.10: only a message with the letters "R3" released, so the 40$ stayed for good)', h_['real']['cash'] < .5 and len(ev_) == 1 and h_.get('no_buy_code') == 'hv_stop'
+          and (h_.get('released') or {}).get('why') == 'other' and 'תקרת ההפסד' in ev_[0]['text'], (h_['real']['cash'], h_.get('no_buy_code'), h_.get('released'), len(ev_)))
+    b_ = bot2(usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; b_.st['core']['btc'] = 0.; hv_real(b_, 10.02, lots=lot4()); R_ = b_.st['harvest']['real']; R_['budget_in'] = 20.; b_.st['harvest']['budget'] = 20.
+    for _ in range(27): steps1(b_, 1, dt=3600.)
+    check('S0-05c. no cash for a lot at the order\'s price (10.02$, hv_no_cash) for 26 hours: released, and the budget becomes what the open lot cost (15$, so its loss cap still means '
+          'something), not budget - cash (9.98$); the lot keeps its take-profit sell (V0.10: never released)', R_['cash'] < .5 and R_['budget_in'] == 15. and (b_.st['harvest'].get('released') or {}).get('why') == 'other'
+          and len(ev4(b_, 'הוחזרו')) == 1 and len(R_.get('lots') or []) == 1 and len(mopen('blha', 'SELL')) == 1, (R_['cash'], R_['budget_in'], b_.st['harvest'].get('released'), mopen('blha')))
+    b_, r_, hr_, fu_ = shadow4()
+    for _ in range(3): steps1(b_, 1, dt=1800.)
+    h_ = b_.st['harvest']; ev_ = ev4(b_, 'הוחזרו')
+    check('S0-05d. a harvest moved to shadow while it holds a real lot: its 30$ of real cash count as paused and go back to the core after an hour; it stays in shadow and the lot stays '
+          '(V0.10: never released, the cash idle for good)', r_.get('ok') and h_['real']['cash'] < .5 and h_['mode'] == 'shadow' and len(h_['real'].get('lots') or []) == 1 and len(ev_) == 1
+          and 'לא בכסף אמיתי' in ev_[0]['text'] and h_['real']['budget_in'] == 15., (h_['real']['cash'], h_['mode'], h_['real'].get('budget_in'), [e_['text'][:80] for e_ in ev_]))
+    b_ = bot2(usd=80.); b_.st['halt_mode'] = 'entry'; hv_real(b_, 40.)
+    for _ in range(26): b_.st['harvest']['buy_backoff_until'] = clock() + 7200; steps1(b_, 1, dt=3600.)
+    check('S0-05e. a reason that passes by itself (the backoff after a refused buy, kept 26 hours here) releases nothing', b_.st['harvest']['real']['cash'] > 39.9
+          and b_.st['harvest'].get('no_buy_code') == 'hv_backoff' and not ev4(b_, 'הוחזרו'), (b_.st['harvest']['real']['cash'], b_.st['harvest'].get('no_buy_code')))
+    b_ = bot2(usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; b_.st['core']['btc'] = 0.; hv_real(b_, 10.02, lots=lot4()); b_.st['harvest']['real']['budget_in'] = 20.; steps1(b_, 1)
+    c0_ = b_.st['harvest'].get('no_buy_code')
+    for _ in range(27): steps1(b_, 1, dt=3600., plan=dict(PLAN1, px=52000.))          # the price check pauses new orders (CEX.IO 7% from the reference) for 27 hours
+    check('S0-05e2. a pause after a lasting reason (no cash for a lot, then the price-check pause for 27 hours): the code becomes the pause\'s, so nothing is released',
+          c0_ == 'hv_no_cash' and b_.st['harvest'].get('no_buy_code') == 'pause_price' and b_.st['harvest']['real']['cash'] > 10. and not ev4(b_, 'הוחזרו'), (c0_, b_.st['harvest'].get('no_buy_code'), b_.st['harvest']['real']['cash']))
+    L_ = [b_._hv_lasting(c_) for c_ in ('hv_stop', 'hv_no_cash', 'exch_min', 'hv_test_fail', 'halt_balance', 'risk_block', 'halt_entry')]
+    N_ = [b_._hv_lasting(c_) for c_ in (None, 'hv_all_lots', 'hv_gate_closed', 'hv_no_vol', 'pause_api', 'hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait')]
+    b_.cfg['safety']['hv_release_gate'] = True; G_ = [b_._hv_lasting(c_) for c_ in ('hv_gate_closed', 'hv_no_vol', 'hv_all_lots')]
+    check('S0-05f. lasting: the loss cap, no cash, the minimum, the test, a halt, the Risk Authority; not lasting: a full ladder (it works), a pause, a backoff, the daily cap, an unconfirmed '
+          'sync, a lost order; a closed D gate or missing volatility only with live.safety.hv_release_gate (off by default)', all(L_) and not any(N_) and G_ == [True, True, False], (L_, N_, G_))
+    b_ = bot2(usd=80.); hv_real(b_, 48.); b_.st['harvest']['real']['budget_in'] = 46.; b_.set_harvest('paused'); b_.st['core']['pending'] = False
+    r1_ = b_.hv_release_cash(); p1_ = b_.st['core']['pending']; b_.st['core']['pending'] = False; r2_ = b_.hv_release_cash()
+    import authority as AU4
+    check('S0-05g. one helper moves the cash (the release and the authority\'s demotion): all 48$, the budget 0, the core sized again; a second call moves nothing and does not touch the core',
+          r1_.get('ok') and r1_.get('usd') == 48. and b_.st['harvest']['real']['cash'] < .01 and b_.st['harvest']['real']['budget_in'] == 0. and p1_ and r2_.get('ok') is False
+          and not b_.st['core']['pending'] and AU4._rel_v2(b_) and open(os.path.join(APP, 'authority.py'), encoding='utf-8').read().count('b.hv_release_cash(cut) if _rel_v2(b)') == 2, (r1_, r2_))
+    b_, c1_, bi1_, p1_, c2_, p2_, n_ = e02(dict(hv_release_v2=False)); b2_ = lcap(dict(hv_release_v2=False))
+    check('S0-05h. switch live.safety.hv_release_v2 off: V0.10 (2.00$ of profit left behind and "returned" again an hour later with core.pending; the loss cap never releases)',
+          abs(c1_ - 2.) < 1e-6 and n_ == 2 and p2_ and b2_.st['harvest']['real']['cash'] > 39.9 and not AU4._rel_v2(b2_), (c1_, n_, p2_, b2_.st['harvest']['real']['cash']))
+sect('S0-05', s05)
+
+
+# ---- B4 / S0-06 (E07 + E08 + E31): the free dollars every sleeve sizes its buys from
+def s06():
+    def e07(safety=None):
+        """a real harvest with 40$ of 80$ sends its buy (13.30$, resting) after this step's balance read"""
+        b_ = bot2(safety=safety, usd=80.); hv_real(b_, 40.); steps1(b_, 1)
+        rec_ = b_.st['orders'].get((b_.st['harvest'].get('buy') or {}).get('cid') or '')
+        fr_ = b_.venue.balances(); return b_, rec_, b_.free_usd(), fr_['USD']['total'] - fr_['USD']['hold'] - b_.hv_reserved()
+    b_, rec_, fu_, tf_ = e07()
+    check('S0-06a. right after the harvest\'s buy (13.30$), before the next balance read: the other sleeves\' free dollars are the true ones (40.00$) '
+          '(V0.10: 53.33$, from a balance read before the buy, so their buys were refused for missing funds)', rec_ is not None and not rec_.get('final') and abs(fu_ - tf_) < .05 and abs(fu_ - 40.) < .05,
+          (fu_, tf_, rec_ and rec_.get('status')))
+    Q_, P_ = float(rec_['qty']), float(rec_['price'])
+    with MK.LK: MK.fill(MK.ST['orders'][rec_['cid']], round(Q_ / 2, 8), P_)
+    steps1(b_, 1, dt=31.); r2_ = b_.st['orders'][rec_['cid']]
+    check('S0-06b. that buy half filled on the exchange (booked, a fresh balance read): the other sleeves\' free dollars stay 80$ - 40$ (the spent half counted once, the open half held) '
+          '(V0.10: the spent half counted twice, 6.6$ short)', 0 < float(r2_.get('filled') or 0) < Q_ and not r2_.get('final') and abs(b_.free_usd() - 40.) < .05,
+          (r2_.get('filled'), r2_.get('status'), b_.free_usd(), b_.hv_reserved()))
+    b_, r_, hr_, fu_ = shadow4()
+    check('S0-06c. a harvest in shadow with a real lot and 30$ of real cash: that cash is the harvest\'s (hv_reserved 30$), not free for the other sleeves (50$ of 80$) '
+          '(V0.10: hv_reserved 0 and 80$ free, while the core\'s equity already left it out)', r_.get('ok') and abs(hr_ - 30.) < .01 and fu_ <= 50.01, (r_.get('ok'), hr_, fu_))
+    b_, rec_, fu_, tf_ = e07(); k1_ = rec_.get('bal_n'); b2_ = bot1(home=b_.home); steps1(b2_, 1)
+    check('S0-06d. a buy is stamped with the process and the balance read it was sent after; after a restart that resting buy is in the new read and not counted again',
+          str(k1_).startswith(b_._bal_id + '.') and b2_._bal_id != b_._bal_id and b2_._unbooked_buys() < .01 and abs(b2_.free_usd() - 40.) < .05, (k1_, b2_._bal_key(), b2_._unbooked_buys(), b2_.free_usd()))
+    b_, rec_, fu_, tf_ = e07(dict(one_free_usd=False)); b3_, r3_, hr3_, fu3_ = shadow4(dict(one_free_usd=False))
+    check('S0-06e. switch live.safety.one_free_usd off: V0.10 (53.33$ free right after the harvest\'s buy; a harvest in shadow with a real lot holds nothing: 80$ free)',
+          fu_ > tf_ + 10 and 'bal_n' not in rec_ and hr3_ == 0. and fu3_ > 79.9, (fu_, tf_, hr3_, fu3_))
+sect('S0-06', s06)
+
+
+# ---- B4 / S0-09 (E15 + E21): the dollar books and the hidden fee
+def s09():
+    def e21(safety=None):
+        """an IOC core buy filled (its 0.25% fee reported), then 0.05$ leave the account in the same balance window"""
+        b_ = bot2(safety=safety, usd=80.); steps1(b_, 1); q_ = b_.last_quote
+        rec_ = b_._place('core', 'buy', 0.0003, round(q_['ask'] * 1.003, 1), tif='IOC'); b_._sync()
+        with MK.LK: MK.ST['bal']['USD'] -= 0.05
+        C0_ = dict(b_.st.get('fee_check') or {}); steps1(b_, 1); return b_, b_.st['orders'][rec_['cid']], C0_, dict(b_.st.get('fee_check') or {})
+    def e15(safety=None):
+        """0.40$ leave the account with no fill (under the 0.50$ flow threshold), then 3 balance reads"""
+        b_ = bot2(safety=safety, usd=80.); steps1(b_, 1)
+        with MK.LK: MK.ST['bal']['USD'] -= 0.40
+        n0_ = len(b_.st['events']); steps1(b_, 3, dt=31.); return b_, [e_['text'] for e_ in b_.st['events'][n0_:] if e_['kind'] in ('flow', 'warn', 'halt')]
+    def wn(b_, n0_=0): return [e_ for e_ in b_.st['events'][n0_:] if 'הדולרים בבורסה שונים' in e_['text']]
+    b_, r_, C0_, C1_ = e21()
+    check('S0-09a. a 0.05$ withdrawal in the window of a core fill: not a hidden fee of the bot\'s fill ("unclear": 0.59% implied against the 0.25% taker rate), and the 0.05$ are in the '
+          'dollar books (usd_drift -0.05$) (V0.10: booked as a hidden exchange fee on the fill, which moved the measured fee rate)',
+          int(C1_.get('unclear') or 0) == int(C0_.get('unclear') or 0) + 1 and int(C1_.get('hidden') or 0) == int(C0_.get('hidden') or 0) and not r_.get('fee_hidden')
+          and abs(float(b_.st.get('usd_drift') or 0.) + .05) < .005, (C1_, r_.get('fee_hidden'), b_.st.get('usd_drift')))
+    b_, ev_ = e15(); rc_ = rc3(b_); ln_ = blk3(b_, 'usd_drift')
+    check('S0-09b. 0.40$ vanish with no fill: the dollar books show -0.40$ (reconcile.usd_drift), one warning and one line in the block ledger (code usd_drift); nothing is halted or paused '
+          '(V0.10: no flow, no warning, no dollar check at all)', abs(float(b_.st.get('usd_drift') or 0) + .4) < .005 and rc_.get('usd_drift') == -0.4 and len(ev_) == 1 and '-0.40' in ev_[0]
+          and len(ln_) == 1 and not b_.st['halts'] and not b_.st['pauses'], (b_.st.get('usd_drift'), rc_, ev_, len(ln_), b_.st['halts'], b_.st['pauses']))
+    steps1(b_, 3, dt=31.)
+    check('S0-09b2. ...said once a day (3 more balance reads: no second warning)', len(wn(b_)) == 1, len(wn(b_)))
+    b_ = bot2(usd=80.); steps1(b_, 1); px_ = round(b_.last_quote['bid'] * .99, 1); r_ = b_._place('core', 'buy', 0.0003, px_); steps1(b_, 1, dt=31.)
+    with MK.LK: MK.fill(MK.ST['orders'][r_['cid']], 0.0003, px_)
+    b_.last_bal = b_.venue.balances(); b_._bal_n += 1; b_._bal_t = clock(); b_._flows_check(b_.last_quote, b_.last_bal); c_ = dict(b_.st.get('usd_carry') or {})       # the balance before the order poll
+    n0_ = len(b_.st['events']); steps1(b_, 3, dt=31.)
+    check('S0-09c. a resting buy whose fill the balance shows before the order poll books it: that window is carried to the next one (the booking brings it back): no drift and no warning '
+          '(a plain dollar residual per window would warn of -14.5$ here)', c_.get('n') == 1 and abs(float(b_.st.get('usd_drift') or 0.)) < .02 and not wn(b_, n0_), (c_, b_.st.get('usd_drift')))
+    b_ = bot2(usd=80.); steps1(b_, 1)
+    with MK.LK: MK.ST['bal']['USD'] -= 10.; MK.ST['bal']['BTC'] += 0.0002          # a trade outside the bot's books (no order of its own)
+    steps1(b_, 5, dt=31.); ud_ = b_.st.get('usd_drift'); w_ = len(wn(b_)); r_ = b_.rebase()
+    check('S0-09d. a trade outside the books (10$ for 0.0002 BTC, no order): carried for 3 windows, then its dollars are drift (-10$) and warned; "align the books" (rebase) starts them again',
+          abs(float(ud_ or 0.) + 10.) < .02 and w_ == 1 and r_.get('ok') and 'usd_drift' not in b_.st and 'usd_carry' not in b_.st, (ud_, w_, r_, b_.st.get('usd_drift')))
+    off_ = dict(usd_reconcile=False, hidden_fee_strict=False); b_, r_, C0_, C1_ = e21(off_); b2_, ev2_ = e15(off_)
+    check('S0-09e. switches live.safety.usd_reconcile and hidden_fee_strict off: V0.10 (the 0.05$ booked as a hidden fee on the fill; 0.40$ vanish with no warning and no dollar books)',
+          int(C1_.get('hidden') or 0) == int(C0_.get('hidden') or 0) + 1 and float(r_.get('fee_hidden') or 0) > .04 and not ev2_ and 'usd_drift' not in b2_.st and 'usd_drift' not in rc3(b2_),
+          (C1_, r_.get('fee_hidden'), ev2_, b2_.st.get('usd_drift')))
+sect('S0-09', s09)
+
+
+# ---- B4 / S0-12 (E38): the gap from the paper twin
+def s12():
+    def tw4(px=48500.): return dict(PLAN1, px=px, twin=dict(value=100., capital=100., core_target=0., decision_day='2099-01-01', bid=dict(state=0)))
+    def setpx(p_):
+        with MK.LK: MK.ST['px_fix'] = p_
+    def divev(b_, n0_): return [e_['text'] for e_ in b_.st['events'][n0_:] if 'פער של' in e_['text']]
+    def hv12(safety=None):
+        """mock 51.50$ and 0.001 BTC at 48,500$ (100$): the harvest holds the BTC as a lot (cost 48.50$) and 1.50$; the core holds dollars only, as the flat twin does"""
+        b_ = bot2(safety=safety, usd=51.5, btc=0.001); b_.st['core']['btc'] = 0.
+        hv_real(b_, 1.5, lots=lot4(q=0.001, amt=48.5, ent=48500., tp=70000.)); b_.st['harvest']['real']['budget_in'] = 50.; b_.st['harvest']['budget'] = 50.
+        b_.st['start_equity'] = 100.; b_.st['flows'] = []; b_.st.pop('_div', None); steps1(b_, 1, plan=tw4()); return b_
+    def core12(safety=None, hv=True):
+        """the core holds 0.001 BTC (48.50$) of 100$, a paused harvest 20$ of the dollars; the price falls 10% against a flat twin"""
+        b_ = bot2(safety=safety, usd=51.5, btc=0.001)
+        if hv: hv_real(b_, 20.); b_.st['harvest']['mode'] = 'paused'
+        b_.st['start_equity'] = 100.; b_.st['flows'] = []; b_.st.pop('_div', None); steps1(b_, 1, plan=tw4())
+        setpx(43650.); n0_ = len(b_.st['events']); steps1(b_, 2, dt=31., plan=tw4(43650.)); return b_, divev(b_, n0_)
+    b_ = hv12(); d0_ = b_.st.get('divergence_pct'); setpx(53350.); n0_ = len(b_.st['events']); steps1(b_, 2, dt=31., plan=tw4(53350.)); d1_ = b_.st.get('divergence_pct'); ev1_ = divev(b_, n0_)
+    check('S0-12a. the harvest\'s lot gains 4.85$ (+10%) while the core holds dollars as the flat twin does: the gap from the twin stays 0, no alert '
+          '(V0.10: the whole account against V7: +4.9 points and "פער של +4.9 נקודות מול התאום על נייר")', d0_ is not None and abs(float(d0_)) < .2 and d1_ is not None and abs(float(d1_)) < .2 and not ev1_
+          and b_.st.get('divergence_core') is True, (d0_, d1_, ev1_))
+    s_ = b_.hv_sell_all('מכור'); steps1(b_, 4, dt=31., plan=tw4(53350.)); nl_ = len(b_.st['harvest']['real'].get('lots') or []); o_ = b_.set_harvest(mode='off')
+    b_.st.pop('_div', None); n0_ = len(b_.st['events']); steps1(b_, 3, dt=31., plan=tw4(53350.)); d2_ = b_.st.get('divergence_pct')
+    check('S0-12a2. then the harvest sells its lot and is turned off (no money outside V7 any more): the core-only gap stays in use, so the harvest\'s result does not come back as a jump '
+          '(a switch back to the whole account would show +4.6 points and the alert)', s_.get('ok') and nl_ == 0 and o_.get('ok') and b_.st['harvest']['mode'] == 'off'
+          and d2_ is not None and abs(float(d2_)) < .2 and not divev(b_, n0_), (s_, nl_, b_.st['harvest']['mode'], d2_, divev(b_, n0_)))
+    b_, ev_ = core12()
+    check('S0-12b. the core\'s own 0.001 BTC falls 10% (4.85$ of the 80$ it plans on) against a flat twin while a paused harvest holds 20$: the gap is -6.1 points (the core alone) and the alert '
+          'says so (V0.10: -4.9, the harvest\'s idle cash diluting it)', abs(float(b_.st.get('divergence_pct') or 0) + 6.06) < .3 and ev_ and 'ליבה בלבד' in ev_[0], (b_.st.get('divergence_pct'), ev_))
+    b_, ev_ = core12(hv=False)
+    check('S0-12c. with no money outside V7 the gap is the whole account\'s, exactly as V0.10 (-4.85), not marked core-only', abs(float(b_.st.get('divergence_pct') or 0) + 4.85) < .01 and ev_
+          and 'ליבה בלבד' not in ev_[0] and not (b_.st.get('core_idx') or {}).get('on') and not b_.st.get('divergence_core'), (b_.st.get('divergence_pct'), ev_, b_.st.get('core_idx')))
+    b_ = bot2(usd=80.); hv_real(b_, 20.); b_.st['harvest']['mode'] = 'paused'; b_.st['start_equity'] = 80.; b_.st['flows'] = []; steps1(b_, 1, plan=tw4())
+    r_ = b_._place('core', 'buy', 0.001, round(b_.last_quote['ask'] * 1.01, 1), tif='IOC'); steps1(b_, 2, dt=31., plan=tw4()); fp_ = float(r_.get('avg') or r_['price'])
+    w_ = (0.001 * (48500. - fp_) - float(r_.get('fee') or 0.)) / 60. * 100
+    check('S0-12e. a core buy (IOC) filled inside an interval: its cost against the mid (the half spread and the fee, about 0.13$ of the 60$ the core plans on) is in the core\'s gap '
+          '(about -0.2 point; a fill left out of the index would show 0)', ok_rec(r_) and float(r_.get('filled') or 0) > 0 and abs(float(b_.st.get('divergence_pct') or 0) - w_) < .03 and w_ < -.15,
+          (b_.st.get('divergence_pct'), w_, r_.get('status')))
+    b_ = hv12(dict(div_core_only=False)); setpx(53350.); n0_ = len(b_.st['events']); steps1(b_, 2, dt=31., plan=tw4(53350.))
+    check('S0-12d. switch live.safety.div_core_only off: V0.10 (the harvest\'s +4.85$ is a +4.9-point gap with the alert; no core index kept)',
+          abs(float(b_.st.get('divergence_pct') or 0) - 4.85) < .05 and divev(b_, n0_) and 'core_idx' not in b_.st, (b_.st.get('divergence_pct'), divev(b_, n0_)))
+    setpx(48500.)
+sect('S0-12', s12)
+
+# ---- B4: the switches are in config.example.json (live.safety), explained in _doc_V0.11, and on the safety page (V006_SAFE); the gate code is registered
+cx4_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv4_ = cx4_.get('_doc_V0.11') or {}
+LSW4 = dict(hv_release_v2=True, hv_release_gate=False, one_free_usd=True, usd_reconcile=True, hidden_fee_strict=True, div_core_only=True)
+check('B4. the new switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; the gate code usd_drift registered',
+      all(cx4_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv4_ for k_, v_ in LSW4.items()) and 'usd_drift' in GA1.GATES,
+      [k_ for k_, v_ in LSW4.items() if cx4_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv4_])
 
 mks_.shutdown(); mks_.server_close()
 for h_ in B1H: shutil.rmtree(h_, ignore_errors=True)
