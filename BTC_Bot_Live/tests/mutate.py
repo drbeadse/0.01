@@ -155,6 +155,25 @@ MUT = [
     ('livebot.py', "        w_ = self.hv_values_why(max_loss_pct, depth)\n        return w_['error'] if w_ else None", "        return None", 'test_v011_stage0.py', 'קציר: בקשה של 24 שעות עם ערך שאינו מספר נכנסת לתור'),
     ('engine.py', "pre_check=bool(ES('gov_pre_check',True)) or not ES('gov_page_pre_check',True),", "", 'test_v011_stage0.py', 'הדף "חשבון אמיתי" בודק יתרה גם כש-gov_pre_check כבוי'),
     ('engine.py', " and cfgv('continuity','need_idx',True)", "", 'test_v011_stage0.py', 'המשך מתיקייה: אין מתג שמחזיר את V0.09 (התיקייה הראשונה)'),
+    # V0.11 stage 0, B1 (S0-01, S0-10, S0-17)
+    ('livebot.py', "        if self.safe('wal_place', True) and isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue):", "        if False:", 'test_v011_stage0.py', 'S0-01: הפקודה נשמרת בספרים רק בסוף הצעד (קריסה אחרי השליחה משאירה ביטקוין שהספרים לא מכירים)'),
+    ('livebot.py', "                if side == 'buy' and not force and sleeve != 'liq':\n                    self.st['orders'].pop(cid, None)", "                if False:\n                    self.st['orders'].pop(cid, None)", 'test_v011_stage0.py', 'S0-01: קנייה נשלחת גם כשהספרים לא נשמרו לפני השליחה'),
+    ('livebot.py', "                if not live_((h.get('buy') or {}).get('cid')): h['buy'] = dict(cid=cid,", "                if False: h['buy'] = dict(cid=cid,", 'test_v011_stage0.py', 'S0-01: אחרי הפעלה קניית הקציר של הריצה הקודמת מבוטלת ונשלחת מחדש במקום לחבור חזרה לסולם'),
+    ('livebot.py', "        ks_ = ('cid', 'tp_cid', 'sl_cid') if self.safe('wal_place', True) else ('cid', 'tp_cid')", "        ks_ = ('cid', 'tp_cid')", 'test_v011_stage0.py', 'S0-01: החיבור אחרי הפעלה מבטל את העצירה של התנודה בבורסה'),
+    ('livebot.py', "            try: self._orphan_scan(arch)                 # V0.11 (S0-01): own fills the books never saw", "            try: pass", 'test_v011_stage0.py', 'S0-01: מילוי של פקודת הבוט שלא נשמר לפני העצירה לא נרשם לעולם'),
+    ('livebot.py', "        if not ok or abs(gap_ - S) > tol:", "        if not ok:", 'test_v011_stage0.py', 'S0-01: מילוי יתום נרשם גם כשהיתרה בבורסה מראה משהו אחר'),
+    ('livebot.py', "        elif s == 'test' and rec.get('verify') and self.safe('verify_books', True):", "        elif False:", 'test_v011_stage0.py', 'S0-01: הביטקוין של פקודות אימות הביצוע לא בשום ספר'),
+    ('livebot.py', "            jq_ = self._jr_take(rec, delta)", "            jq_ = None", 'test_v011_stage0.py', 'S0-01: מילוי שכבר נכתב ביומן לפני קריסה נכתב בו פעם שנייה'),
+    ('livebot.py', "                held_ = self._lost_held(ch['sleeve'])", "                held_ = 0.", 'test_v011_stage0.py', 'S0-10: פקודה אבודה: המרדף קונה שוב מיד (שתי קניות להחלטה אחת)'),
+    ('livebot.py', "        if delta > 1e-12 and self.safe('lost_hold', True) and (lh_ := self._lost_held('core')) > 1e-12:", "        if False:", 'test_v011_stage0.py', 'S0-10: יעד יומי חדש בזמן שקנייה של הליבה אבודה שולח את כל המהלך שוב'),
+    ('livebot.py', "        if not no and self.safe('lost_hold', True) and any(r_.get('sleeve') == 'harvest' and self._lost_wait(r_) for r_ in self.st['orders'].values()):", "        if False:", 'test_v011_stage0.py', 'S0-10: הקציר קונה שוב מיד כשהקנייה הקודמת שלו אבודה'),
+    ('livebot.py', "        return self._late_keep(cid)", "        return False", 'test_v011_stage0.py', 'S0-10: פקודה אבודה נמחקת מהספרים ביום השלישי, ומילוי מאוחר שלה לא נרשם'),
+    ('livebot.py', "                    if fs: os.fsync(f_.fileno())", "                    pass", 'test_v011_stage0.py', 'S0-17: קובץ המצב מוחלף בלי fsync (הפסקת חשמל משאירה קובץ ריק)'),
+    ('livebot.py', "        names = ['state.json'] + (['state.json.1', 'state.json.2'] if self.safe('state_gens', True) else [])", "        names = ['state.json']", 'test_v011_stage0.py', 'S0-17: קובץ מצב לא קריא נטען כחשבון ריק במקום מהעותק הקודם'),
+    ('livebot.py', "        if seen and self.safe('state_unreadable_halt', True):", "        if False:", 'test_v011_stage0.py', 'S0-17: כשאף עותק לא קריא החשבון עולה ריק בשקט, בלי עצירה'),
+    ('livebot.py', "            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_ + 1", "            after_restore = False", 'test_v011_stage0.py', 'S0-17: קובץ מצב בכסף אמיתי ישן מהשחזור עולה בכסף אמיתי'),
+    ('upgrade.py', "    if not atomic: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return", "    if True: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return", 'test_v011_stage0.py', 'S0-17: כיבוי הכסף האמיתי אחרי העברה כותב את קובץ המצב במקום (כתיבה שנקטעה משאירה קובץ שבור)'),
+    ('tools.py', "        for g_ in ((lp + '.1', lp + '.2') if at_ else ()):", "        for g_ in ():", 'test_v011_stage0.py', 'S0-17: שחזור משאיר את העותק הקודם של קובץ המצב בכסף אמיתי'),
 ]
 
 

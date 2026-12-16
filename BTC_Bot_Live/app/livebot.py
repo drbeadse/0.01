@@ -2193,7 +2193,7 @@ class LiveBot:
         An order sent by an earlier run can have fills that run wrote to those files but never saved in the books: it stopped before the end of
         its step (the books were written before the send, with nothing filled), or the books came from an older copy (state_gens). The fill
         is booked again now (the books need it) but not written a second time (stats() and the cost report read the journal)."""
-        if not self.safe('wal_place', True) or float(rec.get('placed') or 0.) >= float(getattr(self, '_boot', 0.) or 0.) - 1: return None
+        if not self.safe('wal_place', True) or not (rec.get('cid') in (getattr(self, '_boot_cids', None) or ()) or rec.get('recovered')): return None
         J = self.__dict__.get('_jr_cred')
         if J is None:
             J = self._jr_cred = {}; bf_ = getattr(self, '_boot_filled', None) or {}
@@ -2727,7 +2727,7 @@ class LiveBot:
         live_ = lambda c_: c_ and (self.st['orders'].get(c_) or {}).get('final') is False
         for cid, rec in list(self.st['orders'].items()):
             if rec.get('final') or rec.get('external') or rec.get('adopted') or rec.get('sleeve') in ('manual', 'liq', 'test', 'stale'): continue
-            if float(rec.get('placed') or 0.) >= self._boot - 1 or self._referenced(cid): continue
+            if cid not in (getattr(self, '_boot_cids', None) or ()) or self._referenced(cid): continue          # only what the previous run left
             s = rec.get('sleeve'); how = None; ch = self.st['chases'].get(rec.get('chase') or '')
             if ch is not None:
                 if not live_(ch.get('cid')): ch['cid'] = cid; how = 'chase'

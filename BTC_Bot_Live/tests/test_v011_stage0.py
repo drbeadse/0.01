@@ -183,11 +183,15 @@ def clock(): return CLK[0]
 def mreset(usd=80., btc=0., px=48500.):
     with MK.LK: MK.ST.update(orders={}, sent=[], fills=[], bal={'USD': usd, 'BTC': btc}, foreign=[], do429=0, only_spaced=False, strict_types=True, px_fix=px, real_base_min=None, fail=0, orders_fail=0)
 PLAN1 = dict(t='x', px=48500., harvest=dict(vol=.02, gate=True, k=1., m=2., widen=1.), short=dict(window=False))
+def api1(k, s):
+    a_ = CXm.CexSpot(k, s, public=PUB_, private=PRV_)
+    for bk_ in (a_.prv_bucket, a_.pub_bucket): bk_.cap = bk_.tokens = 1e6          # the test clock runs hours in seconds: the per-minute call budget would only add waits
+    return a_
 def bot1(home=None, safety=None, sleeves=False, **cfg):
     if home is None: home = tempfile.mkdtemp(prefix='b1_'); B1H.append(home)
     c = dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01, sleeves=dict(core=sleeves, bid=False, swing=False, lab=False)); c.update(cfg)
     if safety: c['safety'] = dict(safety)
-    b_ = LB.LiveBot(home, cfg=c, notify=NOTES.append, log=lambda *a: None, clock=clock, api_factory=lambda k, s: CXm.CexSpot(k, s, public=PUB_, private=PRV_))
+    b_ = LB.LiveBot(home, cfg=c, notify=NOTES.append, log=lambda *a: None, clock=clock, api_factory=api1)
     if not b_.keys().get('key'): b_.save_keys(MK.KEY, MK.SECRET, 'sub1')
     b_.set_plan(dict(PLAN1)); return b_
 def live1(b_):
@@ -232,12 +236,12 @@ def s01a():
     b2_ = bot1(home=b_.home, safety=dict(wal_place=False, orphan_recover=False)); steps1(b2_, 4)
     check('S0-01f. switches live.safety.wal_place and orphan_recover off: V0.10 exactly (the order unknown after the restart, core 0, the exchange holds 0.0003)',
           b2_.st['core']['btc'] < 1e-12 and cid_ not in b2_.st['orders'] and mbtc() > 2e-4 and not rec_ok(b2_), (b2_.st['core']['btc'], b2_.st.get('reconcile')))
-    mreset(); b_ = bot1(); live1(b_); steps1(b_)
+    mreset(btc=0.0003); b_ = bot1(); live1(b_); steps1(b_)
     def boom(*a, **k): raise OSError('disk full (test)')
     p0_ = b_._persist; b_._persist = boom
     try:
         rb_ = b_._place('core', 'buy', 0.0003, b_.last_quote['ask'] * 1.003, tif='IOC')
-        rs_ = b_._place('core', 'sell', 0.0002, b_.last_quote['bid'] * .997, tif='IOC')
+        rs_ = b_._place('core', 'sell', 0.00025, b_.last_quote['bid'] * .997, tif='IOC')
     finally: b_._persist = p0_
     check('S0-01g. books that cannot be written before a send: a new buy is not sent (skip with code wal_fail); a sale still goes out',
           rb_ is None and not mopen('blco', 'BUY') and not [f_ for f_ in MK.ST.get('fills', []) if f_[1] == 'BUY'] and rs_ is not None and rs_.get('wal_fail')
@@ -249,16 +253,16 @@ sect('S0-01a', s01a)
 def s01b():
     mreset(); b_ = bot1(); live1(b_); steps1(b_)
     k_ = b_._new_chase('core', 'buy', 0.0003); b_._chases(b_.last_quote)          # rests on the mock; the process stops before its save
-    b2_ = bot1(home=b_.home); steps1(b2_, 3)
+    o0_ = mopen('blco'); b2_ = bot1(home=b_.home); steps1(b2_, 3)
     op_ = mopen('blco'); ch_ = b2_.st['chases'].get(k_) or {}
-    check('S0-01b. a resting chase order sent before a crash: after the restart exactly one core order rests and the chase points to it (V0.10: the chase was lost and its order held as unknown)',
-          len(op_) == 1 and ch_.get('cid') == op_[0], (op_, ch_))
+    check('S0-01b. a resting chase order sent before a crash: after the restart that same order still rests, alone, and the chase points to it (V0.10: the chase was lost and its order held as unknown)',
+          len(o0_) == 1 and op_ == o0_ and ch_.get('cid') == op_[0], (o0_, op_, ch_))
     mreset(); b_ = bot1(); live1(b_); steps1(b_); hv_real(b_, 40.); b_.save()
     b_._harvest(b_.last_quote)                                                      # the harvest's buy goes out; the process stops before its save
-    b2_ = bot1(home=b_.home); steps1(b2_, 2)
+    h0_ = mopen('blha', 'BUY'); b2_ = bot1(home=b_.home); steps1(b2_, 2)
     hb_ = mopen('blha', 'BUY'); h2_ = (b2_.st['harvest'].get('buy') or {}).get('cid')
-    check('S0-01c. a harvest buy sent before a crash: after the restart exactly one harvest buy rests, linked back to the ladder (V0.10: two, the first held 15 minutes as unknown)',
-          len(hb_) == 1 and h2_ == hb_[0], (hb_, h2_))
+    check('S0-01c. a harvest buy sent before a crash: after the restart that same buy still rests, alone, linked back to the ladder (V0.10: two, the first held 15 minutes as unknown)',
+          len(h0_) == 1 and hb_ == h0_ and h2_ == hb_[0], (h0_, hb_, h2_))
     mreset(usd=80., btc=0.0003); MK.ST['strict_types'] = False; b_ = bot1(); live1(b_); steps1(b_)
     mo_ = b_.manual_order('buy', 'limit', usd=15., price=b_.last_quote['mid'] * .9)
     b_.st['core']['btc'] = 0.; b_.st['swing'].update(state='holding', lot=0.0003, entry=48500., tp=51000., sl=46000., until=clock() + 86400, tp_cid=None)
@@ -357,14 +361,17 @@ def s10():
     # the core sleeve on: a new daily target during the hold must not send the whole move again (the hold is by sleeve, not by chase)
     mreset(); b_ = bot1(sleeves=True); live1(b_); steps1(b_)
     tgt_ = 0.0003 * 48500. / b_.eq_used(b_.last_quote); pl1_ = dict(PLAN1, twin=dict(core_target=tgt_, decision_day='2099-01-01'))
-    H_, undo = lost_patch(400)
+    H_, undo = lost_patch(400); mid_ = None
     try:
         steps1(b_, 1, plan=pl1_)
-        for i_ in range(18): steps1(b_, 1, dt=30., plan=dict(pl1_, twin=dict(core_target=tgt_, decision_day='2099-01-02')) if i_ >= 6 else pl1_)
+        for i_ in range(18):
+            steps1(b_, 1, dt=30., plan=dict(pl1_, twin=dict(core_target=tgt_, decision_day='2099-01-02')) if i_ >= 6 else pl1_)
+            if i_ == 9: mid_ = (dict(b_.st['chases']), bool(b_.st['core'].get('pending')), clock() < H_['until'])
     finally: undo()
     nb_ = len({f_[0] for f_ in blco_fills() if f_[1] == 'BUY'})
-    check('S0-10c. the core on, a new daily target while its buy is lost: no second buy; when the first shows up filled the core holds 0.0003 (V0.10: the new chase sent the whole move again)',
-          nb_ == 1 and abs(b_.st['core']['btc'] - 0.0003) < 1e-9, (blco_fills(), b_.st['core']['btc'], b_.st['core']))
+    check('S0-10c. the core on, a new daily target while its buy is lost: no new core chase while it is unresolved (the move waits, pending), no second buy, and when the first '
+          'shows up filled the core holds 0.0003 (V0.10: the new chase sent the whole move again)',
+          mid_ is not None and not mid_[0] and mid_[1] and mid_[2] and nb_ == 1 and abs(b_.st['core']['btc'] - 0.0003) < 1e-9, (mid_, blco_fills(), b_.st['core']['btc'], b_.st['core']))
     # the late watch: an order still not shown after 24 hours is kept and looked up hourly; a fill shown on day 4 is booked
     mreset(); b_ = bot1(); live1(b_); steps1(b_)
     H_, undo = lost_patch(4 * 86400)
@@ -376,16 +383,32 @@ def s10():
         CLK[0] = H_['until'] + 1; steps1(b_, 1, dt=3600.)
     finally: undo()
     o_ = b_.st['orders'].get(H_['cid']) or {}
+    fnd_ = any(H_['cid'] in e_['text'] and 'נמצאה' in e_['text'] for e_ in b_.st['events'][-8:])
+    # the harvest: no new buy while one of its buys is lost; a lost SALE never holds anything (an exit is never blocked)
+    def hv_lost(sw=None):
+        mreset(); b_ = bot1(safety=sw); live1(b_); steps1(b_); hv_real(b_, 40.)
+        b_.st['orders']['blha100000000000011'] = dict(cid='blha100000000000011', sleeve='harvest', side='buy', qty=0.0003, price=47000., filled=0., status='lost', final=True, lost=True, lost_t=clock() - 200, placed=clock() - 400)
+        b_._harvest(b_.last_quote); return b_
+    hb_ = hv_lost()
+    check('S0-10e. the harvest: no new buy while its previous buy is lost and unresolved (no_buy lost_wait; V0.10 bought again at once)', not mopen('blha', 'BUY') and hb_.st['harvest'].get('no_buy_code') == 'lost_wait', (mopen('blha'), hb_.st['harvest'].get('no_buy')))
+    hb_ = hv_lost(dict(lost_hold=False))
+    check('S0-10f. switch live.safety.lost_hold off: V0.10 (the harvest buys again at once)', len(mopen('blha', 'BUY')) == 1, mopen('blha'))
+    check('S0-10g. a lost sale never holds its sleeve (an exit is never blocked), and a lost buy holds for lost_hold_h hours only',
+          not hb_._lost_wait(dict(side='sell', lost=True, lost_t=clock())) and bot1()._lost_wait(dict(side='buy', lost=True, lost_t=clock() - 3600))
+          and not bot1()._lost_wait(dict(side='buy', lost=True, lost_t=clock() - 2.1 * 3600)))
     check('S0-10d. not shown for 24 hours: still looked up (late_watch), kept in the books past 3 days, and its fill shown on day 4 is booked; the core is asked to trade back to its target '
           '(V0.10: the search stopped at 24 hours, the order was deleted on day 3 and the BTC never booked)',
-          lw_ and kept_ and o_.get('status') == 'filled' and abs(b_.st['core']['btc'] - 0.0003) < 1e-9 and b_.st['core'].get('pending'), (lw_, kept_, o_.get('status'), b_.st['core']))
+          lw_ and kept_ and fnd_ and abs(b_.st['core']['btc'] - 0.0003) < 1e-9 and b_.st['core'].get('pending') and len(jrows(b_, H_['cid'])) == 1, (lw_, kept_, fnd_, o_.get('status'), b_.st['core'], len(jrows(b_, H_['cid']))))
 sect('S0-10', s10)
 
 
 # ---- B1 / S0-17 (F28 + F29): the state file
 def s17():
+    import stat as _stat
     mreset(); b_ = bot1(); live1(b_); steps1(b_); n_ = [0]; f0_ = LB.os.fsync
-    def cnt(fd): n_[0] += 1; return f0_(fd)
+    def cnt(fd):
+        if _stat.S_ISREG(os.fstat(fd).st_mode): n_[0] += 1          # the file itself (the folder entry is synced too, not counted)
+        return f0_(fd)
     LB.os.fsync = cnt
     try: b_.save()
     finally: LB.os.fsync = f0_
@@ -407,8 +430,9 @@ def s17():
     for n_x in ('state.json', 'state.json.1', 'state.json.2'): open(f'{d_}/{n_x}', 'w').write('{')
     b4_ = bot1(home=b_.home, safety=dict(state_gens=False, state_unreadable_halt=False))
     check('S0-17e. switches live.safety.state_gens and state_unreadable_halt off: V0.10 (an empty account, no stop)', b4_.st['mode'] == 'off' and not b4_.st['halts'], b4_.st['halts'])
-    os.remove(f'{d_}/state.json'); json.dump(dict(mode='live', orders={}), open(f'{d_}/state.json.1', 'w')); b5_ = bot1(home=b_.home)
-    check('S0-17f. state.json missing and an older copy in live mode: the books are read from it with real money off (a deleted file is not resumed live)', b5_.st['mode'] == 'off' and b5_.st.get('resume_live'), b5_.st['mode'])
+    os.remove(f'{d_}/state.json'); json.dump(dict(mode='live', orders={}, core=dict(btc=0.0003, target=None, day=None, pending=False)), open(f'{d_}/state.json.1', 'w')); b5_ = bot1(home=b_.home)
+    check('S0-17f. state.json missing and an older copy in live mode: the books are read from it (core 0.0003) with real money off (a deleted file is not resumed live)',
+          b5_.st['mode'] == 'off' and b5_.st.get('resume_live') and abs(b5_.st['core']['btc'] - 0.0003) < 1e-9, (b5_.st['mode'], b5_.st['core']))
     mreset(); b_ = bot1(safety=dict(state_fsync=False, state_gens=False)); live1(b_); steps1(b_); n_ = [0]
     LB.os.fsync = cnt
     try: CLK[0] += 301; b_.save(); CLK[0] += 301; b_.save()
