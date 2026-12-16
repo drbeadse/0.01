@@ -340,9 +340,9 @@
   "secs": 49.4
  },
  "test_v9924e_gap.py": {
-  "pass": 50,
-  "fail": 2,
-  "secs": 5.5
+  "pass": 52,
+  "fail": 0,
+  "secs": 5.6
  },
  "test_v9924f_lessons.py": {
   "pass": 54,
@@ -514,9 +514,34 @@
   "fail": 0,
   "secs": 583.1
  },
- "_made": "2026-12-16 09:47 UTC",
- "_total": 3566,
- "_failed": 2,
- "_files": 103,
+ "test_v996.py": {
+  "pass": 63,
+  "fail": 0,
+  "secs": 295.6
+ },
+ "test_v997.py": {
+  "pass": 15,
+  "fail": 0,
+  "secs": 11.6
+ },
+ "test_v998.py": {
+  "pass": 24,
+  "fail": 0,
+  "secs": 54.3
+ },
+ "test_v999.py": {
+  "pass": 14,
+  "fail": 0,
+  "secs": 0.2
+ },
+ "test_verify.py": {
+  "pass": 35,
+  "fail": 0,
+  "secs": 4.5
+ },
+ "_made": "2026-12-16 09:54 UTC",
+ "_total": 3719,
+ "_failed": 0,
+ "_files": 108,
  "_timeouts": []
 }
