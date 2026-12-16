@@ -529,6 +529,27 @@ V006_SAFE.update(state_fsync=(True, 'קובץ המצב נכתב לדיסק (fsyn
                  lost_hold=(True, 'קנייה שלא נמצאה בבורסה: המסלול לא קונה שוב עד שתתברר (עד lost_hold_h שעות); מכירות ויציאות לא נעצרות. כבוי = V0.10'),
                  lost_hold_h=(2.0, 'כמה שעות מסלול ממתין לקנייה שלא נמצאה לפני שהוא קונה שוב'),
                  lost_watch_days=(7, 'כמה ימים הבוט ממשיך לחפש פקודה שלא נמצאה (V0.10: יום אחד)'))
+# V0.11 (stage 0, batch B2: S0-02, S0-07, S0-11 of the audits). Each one off = V0.10 exactly.
+# S0-02: four places decided "may a new buy go out" with different halt filters; the harvest read every stored halt (an entry-only block that
+# had ended 30 minutes after its cause stopped its buys for good, while the core bought again), ignored the kill switch, and entry-only halts
+# were never removed. one_gate: one answer (_entry_gate) for blocked(), the skip messages and the harvest; prune_entry_halts: an entry-only
+# block whose cause was not seen for 30 minutes leaves the list; expect_lift (off: stop mode is the user's choice that an automatic halt waits
+# for him): a stop-mode expectation-floor halt is lifted after expect_lift_h hours with the value above the warning line.
+# S0-07: the daily cap of 30 orders, meant for new exposure, refused V7's de-risking sells and every exit (its pause blocked every sleeve until
+# midnight), the harvest's cap of 40 refused take-profit sells, and every re-price of one chase counted as a decision. daycap_sells_free: a sell
+# is not refused by the buy cap or its pause (sells have their own cap, daycap_sell_x times the daily cap; 0 = none); the harvest's cap is for
+# its buys; daycap_decisions: a chase counts once a day (its re-prices, immediate tries and re-sends are neither counted nor refused).
+# S0-11: in warn mode a second bot on the same account was only a warning, so both sized their buys on one balance. twin_entry_always: another
+# copy blocks new buys in every mode (sells and exits go on), until 30 minutes after its last NEW order (orders it left resting are no
+# evidence), or "המשך מסחר".
+V006_SAFE.update(one_gate=(True, 'שער אחד לקנייה חדשה בכל המסלולים: חסימת קניות שהסתיימה לא חוסמת את הקציר, ומתג העצירה חוסם גם אותו. כבוי = V0.10'),
+                 prune_entry_halts=(True, 'חסימת קניות שהסיבה שלה לא נראתה 30 דקות יוצאת מרשימת העצירות, עם הודעה. כבוי = V0.10'),
+                 expect_lift=(False, 'במצב stop: עצירת רצפת הציפייה מוסרת אחרי expect_lift_h שעות שהשווי מעל קו האזהרה (כבוי: ממתינה לך, כמו V0.10)'),
+                 expect_lift_h=(1.0, 'כמה שעות השווי צריך להיות מעל קו האזהרה כדי שעצירת רצפת הציפייה תוסר (expect_lift)'),
+                 daycap_sells_free=(True, 'תקרת הפקודות היומית חלה על קניות: מכירה (גם של V7 ושל יעד הקציר) לא נדחית בגללה. כבוי = V0.10'),
+                 daycap_sell_x=(3.0, 'תקרה נפרדת למכירות: פי כמה מתקרת הפקודות היומית (0 = בלי תקרה למכירות)'),
+                 daycap_decisions=(True, 'מרדף נספר פעם אחת ביום: תמחור מחדש, ניסיון מיידי ושליחה חוזרת לא נספרים בתקרה היומית. כבוי = V0.10'),
+                 twin_entry_always=(True, 'עותק נוסף של הבוט על החשבון חוסם קניות חדשות בכל מצב, גם במצב אזהרה (מכירות ויציאות ממשיכות). כבוי = V0.10'))
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -1019,12 +1040,25 @@ class LiveBot:
                     if k == 'balance': self._streak = 0
             self.save(); return dict(ok=True, warnings=W)
 
+    def _warn_conv(self, h):
+        """True for a stored halt that warn mode turns into a warning. V0.11 (S0-11, live.safety.twin_entry_always): an entry-only twin block
+        stays a block (another copy sizing its buys on the same balance doubles them)."""
+        if h.get('kind') not in HALT_AUTO: return False
+        return not (h.get('kind') == 'twin' and h.get('entry_only') and self.safe('twin_entry_always', True))
+
     def _halts_to_warnings(self):
         """Warn mode: a halt of an automatic kind that is still stored (raised by an earlier version, or before the mode changed) becomes a
-        warning, so the account trades again without a phrase."""
-        hs = [h for h in self.st.get('halts') or [] if h.get('kind') in HALT_AUTO]
+        warning, so the account trades again without a phrase. V0.11 (S0-11, live.safety.twin_entry_always): a twin halt becomes an entry-only
+        block instead (new buys wait, sells and exits go on), which ends 30 minutes after the other copy's last new order or with "המשך מסחר"."""
+        if self.safe('twin_entry_always', True):
+            for h in self.st.get('halts') or []:
+                if h.get('kind') == 'twin' and not h.get('entry_only'):
+                    h['entry_only'] = True; h['last'] = self.clock()
+                    if self._halt_now and self._halt_now[0] == 'twin': self._halt_now = None
+                    self._event('mode', 'עותק נוסף של הבוט על החשבון: העצירה הפכה לחסימת קניות חדשות בלבד (מכירות ויציאות ממשיכות)', push=True)
+        hs = [h for h in self.st.get('halts') or [] if self._warn_conv(h)]
         if not hs: return 0
-        self.st['halts'] = [h for h in self.st['halts'] if h.get('kind') not in HALT_AUTO]
+        self.st['halts'] = [h for h in self.st['halts'] if not any(h is x for x in hs)]
         for h in hs:
             if h['kind'] == 'twin': self._twin_lifted()
             self.st.setdefault('warnings', {})[h['kind']] = dict(kind=h['kind'], reason=h.get('reason'), t=h.get('t'), last=self.clock(), was_halt=True)
@@ -1050,10 +1084,13 @@ class LiveBot:
         return out
 
     def halt(self, kind, reason, cancel=True):
-        if kind in HALT_AUTO and self.halt_mode() == 'warn':
+        # V0.11 (S0-11, live.safety.twin_entry_always): another copy of the bot on this account is at least an entry block in every mode. In warn
+        # mode it was only a warning, so two bots sized their buys on one balance (double buys, exposure above V7); it now takes the entry branch
+        twe_ = kind == 'twin' and self.halt_mode() == 'warn' and self.safe('twin_entry_always', True)
+        if kind in HALT_AUTO and self.halt_mode() == 'warn' and not twe_:
             with self.lock: self._warn(kind, reason)
             return
-        if kind in HALT_AUTO and self.halt_mode() == 'entry':
+        if kind in HALT_AUTO and (self.halt_mode() == 'entry' or twe_):
             # V0.06 (the research: the books and the exchange disagree, an order the bot did not send, another copy): new buys are blocked
             # and the bot's resting buys are cancelled; sells and exits go on. The block ends 30 minutes after the cause was last seen.
             with self.lock:
@@ -1845,10 +1882,62 @@ class LiveBot:
         """V0.06: the halts that stop trading (an entry-only block of mode 'entry' does not)"""
         return [h for h in self.st['halts'] if not h.get('entry_only')]
 
+    def _entry_fresh(self, h):
+        """V0.06: an entry-only block holds until ENTRY_HALT_S (30 minutes) after its cause was last seen."""
+        return bool(h.get('entry_only')) and self.clock() - float(h.get('last') or h.get('t') or 0) < ENTRY_HALT_S
+
+    def _entry_gate(self, sleeve=None, pauses=True, sync=True):
+        """V0.11 (S0-02, live.safety.one_gate): the one answer to "may a NEW buy of this sleeve go out now": None, or (gate code, why) of the
+        first reason, in this order: a hard halt that stops everything, the stop-mode expectation floor, an entry-only block that still holds
+        (the kill switch's, or one of mode 'entry'), the Risk Authority, the PC clock, the order sync (sync=True), a pause (pauses=True), a
+        lesson in force (sleeve given). Overrides the user set are honoured. blocked(entry=True), _entry_code, _entry_why and the harvest all
+        read it: in V0.10 the harvest counted every STORED halt (an entry-only block that had ended 30 minutes after its cause still stopped
+        its buys while the core bought again) and ignored the kill switch's block, and _entry_why counted an expired expectation block."""
+        hs = self._hard()
+        hb = next((h for h in hs if h.get('kind') in HALT_BLOCK), None)
+        if hb is not None: return ('halt_' + str(hb['kind']), 'עצירה של החשבון')
+        if any(h.get('kind') in HALT_ENTRY for h in hs): return ('halt_expect', 'רצפת הציפייה')
+        fe = next((h for h in self.st['halts'] if self._entry_fresh(h)), None)
+        if fe is not None: return ('kill_switch' if fe.get('kind') == 'kill' else 'halt_entry', 'חסימת קניות: ' + str(fe.get('reason') or WARN_HE.get(fe.get('kind'), fe.get('kind'))))
+        rw = self._risk_block_why()
+        if rw and not self._ov('risk'): return ('risk_block', rw)
+        if self.st.get('dq_entry') and not self._ov('dq_entry'): return ('dq_entry', 'איכות הנתונים: ' + str(self.st['dq_entry']))
+        if sync and not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'): return ('sync_unconfirmed', 'מצב הפקודות בבורסה לא אושר בצעד הזה')
+        ps = self._pauses() if pauses else {}
+        if ps: return ('pause_' + str(next(iter(ps))), 'השהיה: ' + ' · '.join(ps.values()))
+        lb = self._lesson_block(sleeve) if sleeve else None
+        if lb: return ('lesson_block', lb['why'])
+        return None
+
+    def _prune_entry_halts(self):
+        """V0.11 (S0-02, live.safety.prune_entry_halts): an entry-only block whose cause was not seen for ENTRY_HALT_S (30 minutes) leaves the
+        list of halts, with one message per kind. V0.10 kept it for good: the page listed it as a stop, and the harvest read it as an account
+        halt. The kill switch keeps its own identical rule (_kill_check). A twin block leaves the other copy's seen orders as they are."""
+        gone = [h for h in self.st.get('halts') or [] if h.get('entry_only') and h.get('kind') != 'kill' and not self._entry_fresh(h)]
+        if not gone: return 0
+        self.st['halts'] = [h for h in self.st['halts'] if not any(h is g for g in gone)]
+        for k in dict.fromkeys(h.get('kind') for h in gone):
+            self._event('resume', f'חסימת הקניות הסתיימה: {WARN_HE.get(k, k)} לא נראה {ENTRY_HALT_S // 60} דקות. קניות חדשות מותרות שוב', push=True)
+        return len(gone)
+
+    def _expect_lift(self, r, wf):
+        """V0.11 (S0-02, live.safety.expect_lift, OFF by default: stop mode is the user's choice that an automatic halt waits for him): a
+        stop-mode expectation-floor halt is lifted after expect_lift_h hours with the value back above the WARNING line (above the halt line,
+        so it does not flap at it). Entry mode needs none (its block ends 30 minutes after the cause), warn mode stores none."""
+        h_ = next((h for h in self.st['halts'] if h.get('kind') == 'expect' and not h.get('entry_only')), None)
+        if h_ is None or r is None or wf is None or r < wf: self.st.pop('_expect_ok_since', None); return False
+        t0 = float(self.st.setdefault('_expect_ok_since', self.clock()))
+        try: need = max(0., float(self.safe('expect_lift_h', 1.)))
+        except (TypeError, ValueError): need = 1.
+        if self.clock() - t0 < need * 3600: return False
+        self.st['halts'] = [h for h in self.st['halts'] if h is not h_]; self.st.pop('_expect_ok_since', None)
+        self._event('resume', f'רצפת הציפייה: השווי מעל קו האזהרה כבר {need:g} שעות; כניסות חדשות מותרות שוב', push=True); return True
+
     def blocked(self, entry=False, sleeve=None):
         hs = [h['kind'] for h in self.st['halts'] if not h.get('entry_only')]
         he = [h['kind'] for h in self.st['halts'] if h.get('entry_only') and self.clock() - float(h.get('last') or h.get('t') or 0) < ENTRY_HALT_S]      # V0.06
         if any(k in HALT_BLOCK for k in hs) or any(not self._ov('pause_' + k) for k in self.st['pauses']): return True      # 9.9.15: a pause the user overrode does not block
+        if entry and self.safe('one_gate', True): return self._entry_gate(sleeve) is not None        # V0.11 (S0-02): the same answer as the harvest and the skip messages
         return entry and (any(k in HALT_ENTRY for k in hs) or bool(he) or (self._risk_block_why() is not None and not self._ov('risk')) or (bool(self.st.get('dq_entry')) and not self._ov('dq_entry'))
                           or (not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'))
                           or (sleeve is not None and self._lesson_block(sleeve) is not None))       # 9.9.24: a lesson in force (entries of that sleeve only)
@@ -1903,6 +1992,7 @@ class LiveBot:
 
     def _entry_code(self, sleeve=None):
         """The gate code (gapaudit.GATES) of the reason _entry_why gives, in the same order."""
+        if self.safe('one_gate', True): return (self._entry_gate(sleeve) or ('halt_other',))[0]       # V0.11 (S0-02)
         hs = [h['kind'] for h in self._hard()]; hb = next((k for k in hs if k in HALT_BLOCK), None)
         if any(k in HALT_ENTRY for k in hs): return 'halt_expect'
         if self._risk_block_why(): return 'risk_block'
@@ -1914,6 +2004,7 @@ class LiveBot:
 
     def _entry_why(self, sleeve=None):
         """Why new entries are blocked now (the expectation floor, the Risk Authority, a pause), for the skip messages."""
+        if self.safe('one_gate', True): return (self._entry_gate(sleeve) or (None, 'עצירה'))[1]       # V0.11 (S0-02): an expired entry-only 'expect' is no reason
         if any(h['kind'] in HALT_ENTRY for h in self.st['halts']): return 'רצפת הציפייה'
         rw = self._risk_block_why()
         if rw: return rw
@@ -2475,11 +2566,12 @@ class LiveBot:
     def step(self):
         with self.lock:
             if self.st['mode'] == 'off' or self.venue is None: self._block('acct_off' if self.st['mode'] == 'off' else 'acct_no_keys', every=86400.); self._publish(None); return
-            if self.halt_mode() == 'warn' and any(h.get('kind') in HALT_AUTO for h in self.st['halts']): self._halts_to_warnings(); self.save()      # 9.9.15
+            if self.halt_mode() == 'warn' and any(self._warn_conv(h) for h in self.st['halts']): self._halts_to_warnings(); self.save()      # 9.9.15 (V0.11 S0-11: a twin stays an entry block)
             if self.halt_mode() == 'entry' and any(h.get('kind') in HALT_AUTO and not h.get('entry_only') for h in self.st['halts']):      # V0.06: a stop kept from 'stop' mode becomes an entry-only block
                 for h in self.st['halts']:
                     if h.get('kind') in HALT_AUTO: h['entry_only'] = True; h['last'] = self.clock()
                 self._halt_now = None; self.save()
+            if self.safe('prune_entry_halts', True) and self._prune_entry_halts(): self.save()     # V0.11 (S0-02)
             v = self.venue
             try: q = v.quote(); self.last_quote = q
             except Exception as e:
@@ -3324,6 +3416,7 @@ class LiveBot:
             h['stop_buys'] = f'השווי של המסלול ({val:.2f}$) ירד מתחת לתקרת ההפסד ({floor_:.2f}$): אין קניות חדשות. המנות הפתוחות נשארות עם פקודת המכירה שלהן.'
             self._hv_ev('stop', 'קציר טווח: ' + h['stop_buys'], push=True, code='hv_stop', ctx=dict(sleeve='harvest', side='buy'))
         no = None; nc = None                        # 9.9.24: nc = the gate code of the reason (gapaudit.GATES)
+        og_ = self.safe('one_gate', True)           # V0.11 (S0-02): the halts, the Risk Authority, the clock and the lessons through the one entry gate
         if mode != 'real': no = 'מושהה' if mode == 'paused' else 'המסלול לא בכסף אמיתי'; nc = 'hv_paused' if mode == 'paused' else 'hv_not_real'
         elif h.get('stop_buys'): no = 'תקרת ההפסד'; nc = 'hv_stop'
         elif not gate: no = 'השער היומי סגור'; nc = 'hv_gate_closed'
@@ -3335,11 +3428,12 @@ class LiveBot:
             # themselves when the test holds again. Off: V0.07 (a warning only).
             no = f"המבחן שנקבע מראש (R3) לא עובר במחיר של היום ({tn_.get('why')}). המנות הפתוחות נשארות עם פקודת המכירה; הקניות יחזרו לבד כשהמבחן יעבור"; nc = 'hv_test_fail'
         elif amt < mn * 1.0: no = f'אין מספיק מזומן במסלול למנה ({amt:.2f}$ מול מינימום {mn:.2f}$)'; nc = 'hv_no_cash'
-        elif any(x['kind'] in HALT_BLOCK + HALT_ENTRY for x in self.st['halts']): no = 'עצירה של החשבון'; nc = self._entry_code('harvest')
-        elif self._risk_block_why(): no = self._risk_block_why(); nc = 'risk_block'            # 9.9.3 batch C5: the Risk Authority's entry block
-        elif self.st.get('dq_entry'): no = 'איכות הנתונים: ' + str(self.st['dq_entry']); nc = 'dq_entry'      # 9.9.3 batch C7: the PC clock is off (entries only)
+        elif og_ and (g_ := self._entry_gate('harvest', pauses=False, sync=False)): no = g_[1]; nc = g_[0]      # (pauses and the sync keep the resting buy: below and in _place)
+        elif not og_ and any(x['kind'] in HALT_BLOCK + HALT_ENTRY for x in self.st['halts']): no = 'עצירה של החשבון'; nc = self._entry_code('harvest')
+        elif not og_ and self._risk_block_why(): no = self._risk_block_why(); nc = 'risk_block'            # 9.9.3 batch C5: the Risk Authority's entry block
+        elif not og_ and self.st.get('dq_entry'): no = 'איכות הנתונים: ' + str(self.st['dq_entry']); nc = 'dq_entry'      # 9.9.3 batch C7: the PC clock is off (entries only)
         elif self.safe('hv_cash_cap', True) and self.clock() < float(h.get('buy_backoff_until') or 0): no = 'הבורסה דחתה את הקנייה האחרונה; ממתין 10 דקות'; nc = 'hv_backoff'
-        elif self._lesson_block('harvest'): no = self._lesson_block('harvest')['why']; nc = 'lesson_block'      # 9.9.24: a lesson in force (new buys only; the lots keep their sells)
+        elif not og_ and self._lesson_block('harvest'): no = self._lesson_block('harvest')['why']; nc = 'lesson_block'      # 9.9.24: a lesson in force (new buys only; the lots keep their sells)
         if not no and self.safe('lost_hold', True) and any(r_.get('sleeve') == 'harvest' and self._lost_wait(r_) for r_ in self.st['orders'].values()):
             # V0.11 (S0-10): a harvest buy was not found on the exchange and may still fill; nothing new is bought until it is resolved (up to
             # lost_hold_h hours). The resting orders and the lots' sells stay as they are.
@@ -3571,6 +3665,7 @@ class LiveBot:
             if hf is not None and r < hf and self.st.get('flow_cand') and self.safe('flows_in_guards', True): pass      # a deposit/withdrawal being confirmed: decide on the next read
             elif hf is not None and r < hf: self.halt('expect', f'השווי {eq:.2f}$ מתחת לרצפת הציפייה ({lvl(hf):.2f}$): המציאות גרועה ממה שהמודל מאפשר. אין כניסות חדשות; יציאות ממשיכות.', cancel=False)
             elif wf is not None and r < wf and self.st.get('_warned') != d: self.st['_warned'] = d; self._event('warn', f'אזהרה: השווי {eq:.2f}$ מתחת לקו האזהרה ({lvl(wf):.2f}$). המסחר ממשיך.', push=True)
+            if self.safe('expect_lift', False): self._expect_lift(r, wf)        # V0.11 (S0-02): off by default (stop mode waits for the user)
         tw = (pl.get('twin') or {})
         if eq and se and tw.get('value') and tw.get('capital'):
             dv = (r - tw['value'] / tw['capital']) * 100
