@@ -638,16 +638,17 @@ class LiveBot:
                 with open(f_, encoding='utf-8') as fh_: x_ = json.load(fh_)
             except Exception: x_ = None
             if not isinstance(x_, dict): self._bad_state.append(n_); continue
+            mt_ = os.path.getmtime(f_); miss_ = 'state.json' not in seen
+            rp_ = os.path.join(self.home, 'state', 'restored.json')
+            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_ + 1         # a live file older than the last restore (its 'off' was not written)
+            off_ = (after_restore or (miss_ and n_ != 'state.json')) and x_.get('mode') == 'live'
+            if off_: x_['mode'] = 'off'; x_['resume_live'] = True
             if n_ != 'state.json':
-                mt_ = os.path.getmtime(f_); miss_ = 'state.json' not in seen
-                rp_ = os.path.join(self.home, 'state', 'restored.json')
-                after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_
-                off_ = (miss_ or after_restore) and x_.get('mode') == 'live'
-                if off_: x_['mode'] = 'off'; x_['resume_live'] = True
                 bad_mt = None
                 try: bad_mt = os.path.getmtime(f'{self.dir}/state.json') if not miss_ else None
                 except OSError: pass
                 self._restored = dict(name=n_, t=mt_, missing=miss_, forced_off=off_, after_restore=after_restore, bad_mtime=bad_mt, saved_at=x_.get('saved_at'))
+            elif off_: self._restored = dict(name=n_, t=mt_, missing=False, forced_off=True, after_restore=True, primary=True)
             return x_
         if seen and self.safe('state_unreadable_halt', True):
             self._unreadable = list(seen)
@@ -659,6 +660,8 @@ class LiveBot:
     def _boot_notes(self):
         """V0.11 (S0-17): what the start found, said once after the books are loaded (with a push)."""
         r = self._restored
+        if r and r.get('primary'):
+            self._event('fix', 'קובץ המצב במצב כסף אמיתי ישן מהשחזור האחרון (הכיבוי שלו לא נכתב): המסחר האמיתי כובה. הפעל מחדש כשאתה מוכן.', push=True); r = None
         if r:
             when_ = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(float(r['t'])))
             txt = (f"קובץ המצב {'חסר' if r.get('missing') else 'לא היה קריא'}: הספרים נקראו מהעותק {r['name']} מ-{when_} UTC. "
