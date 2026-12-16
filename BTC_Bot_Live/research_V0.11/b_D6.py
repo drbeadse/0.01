@@ -159,10 +159,13 @@ def lrv_fb(xc):
     if n < 2: return g0
     return g0 + 2 * acov(xc)[:, 1:n] @ w_fb(n)
 
+REL_V = 1e-12          # D-D6-11: a window whose long-run variance is below 1e-12 x its mean square is degenerate (e.g. a constant
+                       # series): its t is 0, not a ratio of floating-point dust (the first D6.1 run gave arm (b) t values near 1e15 there)
+
 def t_mean_fb(X, n):
-    xn = X[:, :n]; m = xn.mean(1); v = lrv_fb(xn - m[:, None])
+    xn = X[:, :n]; m = xn.mean(1); v = lrv_fb(xn - m[:, None]); ms = (xn * xn).mean(1)
     with np.errstate(divide='ignore', invalid='ignore'):
-        t = np.where(v > 1e-300, m / np.sqrt(np.maximum(v, 1e-300) / n), 0.)
+        t = np.where((v > 1e-300) & (v > REL_V * ms), m / np.sqrt(np.maximum(v, 1e-300) / n), 0.)
     return t
 
 def t_icept_fb(X, R, n):
@@ -177,9 +180,9 @@ def t_icept_fb(X, R, n):
     with np.errstate(divide='ignore', invalid='ignore'):
         psi = e * (mr2[:, None] - mr[:, None] * r) / np.where(vr > 0, vr, np.inf)[:, None]
     psi = psi - psi.mean(1)[:, None]
-    v = lrv_fb(psi)
+    v = lrv_fb(psi); ms = (x * x).mean(1)
     with np.errstate(divide='ignore', invalid='ignore'):
-        t = np.where(v > 1e-300, alpha / np.sqrt(np.maximum(v, 1e-300) / n), 0.)
+        t = np.where((v > 1e-300) & (v > REL_V * ms), alpha / np.sqrt(np.maximum(v, 1e-300) / n), 0.)
     return t
 
 def d5_bounds():
@@ -951,6 +954,22 @@ def d66_task(task):
 # =====================================================================================================================================
 # 8. worker dispatch
 # =====================================================================================================================================
+def d61_inputs(key):
+    """the D6.1 tasks exactly as main() builds them (same inputs and seeds), for the counted rerun of D-D6-11"""
+    pub = published(key); sig, R = pub['sig'], np.nan_to_num(pub['R']); tasks = []; meta = {}
+    pl, chg = placebo_pairs(pub['e_prev'], R, 20, SEEDS['D6.1'] + 99)
+    pl_bases = {arm: np.empty_like(pl) for arm in ('raw', 'a', 'b')}
+    for i in range(len(pl)):
+        bb, _, _ = d61_bases(pl[i], sig, R)
+        for arm in bb: pl_bases[arm][i] = bb[arm]
+    for wi, nm in enumerate(('v7z', 'v7q', 'V7')):
+        x = pub['pairs'][nm]['x']; bases, act, m = d61_bases(x, sig, R); meta[nm] = m
+        tasks.append(dict(entry='D6.1', name=nm, wid=wi + 1, kind='pair', planted=True,
+                          P=dict(bases=bases, act=act, sig=sig, R=R, sd=float(np.std(x)), block=max(10., LS.politis_white(x)))))
+    tasks.append(dict(entry='D6.1', name='placebo', wid=9, kind='placebo', planted=False,
+                      P=dict(placebo_bases=pl_bases, placebo=pl, act=None, sig=sig, R=R, sd=float(pl.std()), block=max(10., LS.politis_white(pl[0])), bases=None)))
+    return tasks, meta
+
 def run_task(task):
     t0 = time.time(); kind = task['entry']
     if kind == 'D6.1': r = d61_world(task)
@@ -1170,6 +1189,8 @@ if __name__ == '__main__':
         lib.check_prereg(); lib.check_snapshot()
         out = pickle.load(open(os.path.join(lib.SCRATCH, 'd6_raw.pkl'), 'rb')); out['REG'] = lib.register()
         b_D6_report.report(out); os.remove(os.path.join(lib.SCRATCH, 'd6_raw.pkl')); raise SystemExit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'rerun61':
+        b_D6_report.rerun61(); raise SystemExit(0)
     out = main()
     import pickle
     raw = os.path.join(lib.SCRATCH, 'd6_raw.pkl')                     # scratch copy so that a reporting error never forces a rerun

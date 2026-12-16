@@ -17,6 +17,13 @@ study is the test procedure itself); they are checked against lib's guarded fixe
 key) and the shipped seqtest.judge (snapshotted read-only into cache/D5_snapshot) before the run. Ported pieces: the boundary recursion
 from the methodology verification script gsd.py (scratchpad verify/vsm/scripts, Armitage-McPherson-Rowe as in Jennison-Turnbull ch. 19);
 the C1/C2/C4 designs from scratchpad methodology/seqdesign.py, msprt_cal.py, betting.py (re-written, vectorized).
+
+Fix round (verification round 2, `python3 b_D5.py fix`): (F2, D-D5-18) the joint published-pair worlds planted the IR on d_t with the SD
+of the raw d instead of the SD of the world's own (demeaned) d, about 61x too large for v7z and v7q; fixed in joint_world (sd_d_w) and
+every arm rerun as a counted variant (2.14). (F1, D-D5-20) a null-construction sensitivity, registered as counted variants and post hoc
+(it selects nothing): the published-series worlds rebuilt with section 19's literal construction (constant demeaning after snapping
+dust-level days, constant drift) on the same bootstrap indices, and a tails table (two-sided sizes) for the sign-preserving, run-1
+active-shift and constant constructions.
 """
 import os, sys
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS'): os.environ.setdefault(_v, '1')
@@ -82,12 +89,30 @@ def published():
     return out
 
 def prop_demean(x):
-    """zero-mean version of a difference series that keeps every structural feature: x - mean(x) |x| / mean(|x|). Zero days stay 0,
-    dust-level days stay dust, no day changes sign; up-days and down-days are rescaled by (1 -+ mean/mean|x|) so that the mean is 0.
+    """sign-preserving zero-mean version of a difference series: x - mean(x) |x| / mean(|x|). Zero days stay 0, dust-level days stay
+    dust and no day changes sign, but up-days and down-days are rescaled by different factors (1 -+ mean/mean|x|), so the SHAPE of the
+    distribution changes: it does NOT keep every structural feature (the run-2 docstring said it did; corrected in the fix round, F1).
+    Skewness raw -> demeaned: x of v7z 1.71 -> 3.30, v7q 1.43 -> 3.05, V7 0.17 -> -1.01 (sign flipped); for a nearly one-signed series
+    (d_t of v7z and v7q, |mean|/mean|d| = 0.986) the dominant sign shrinks by 98.6% and the SD falls to 1.6% of the raw SD. The skew
+    it adds makes one-sided t tests conservative in one tail and liberal in the other (RESULTS_D5.md, construction sensitivity).
     (Run 1 subtracted the mean from the active days only; that moved dust-level and interest-only days by the same constant and made
-    artificial same-sign runs: D-D5-17.)"""
+    artificial same-sign runs: D-D5-17. This construction was chosen after run 1's results had been read: D-D5-17, D-D5-20.)"""
     x = np.asarray(x, float); m = np.abs(x).mean()
     return x - x.mean() * np.abs(x) / m if m > 0 else x.copy()
+
+DUST = 1e-5                                 # |x| below this on an active day: float residue or V7's interest-only days (D-D5-17)
+
+def const_demean(x, dust):
+    """section 19's literal construction (fix-round sensitivity, F1): dust-level days (mask `dust`, from x) set to 0, then the same constant
+    subtracted from every day (zero days become -mean; an all-zero window becomes a constant window)"""
+    v = np.asarray(x, float).copy(); v[dust] = 0.
+    return v - v.mean()
+
+def active_demean(x):
+    """run 1's construction (D-D5-17), rebuilt for the fix-round tails table only: the mean subtracted from the active (non-zero) days"""
+    v = np.asarray(x, float).copy(); act = v != 0
+    if act.any(): v[act] -= v.sum() / act.sum()
+    return v
 
 def aa_kappa(aa, draws=200, seed=SEED + 900, q=28):
     """A/A placebo (methodology-H16V, merged in D5.2): V7ns reconstructed as exposure_t x BTC return_t vs V7ns with each exposure change
@@ -147,7 +172,10 @@ def lib_synth_paths(base, n, T, k, rho, mean_block, seeds, snap):
 def plant(X, mu, mabs):
     """add a drift whose expected daily value is mu: on every day (mabs None: the synthetic worlds, as section 19 writes) or, where the
     world keeps the structure of a published difference series (zero and dust days), in proportion to each day's magnitude,
-    mu |x| / mean|x| (D-D5-2, D-D5-17: a family can only differ from its twin on days its positions differ, and by as much as they differ)"""
+    mu |x| / mean|x| (D-D5-2, D-D5-17: a family can only differ from its twin on days its positions differ, and by as much as they differ).
+    The proportional form is x (1 + c sign(x)) with c = mu / mean|x|: up-days grow by c, down-days shrink by c; with c >= 1 no day stays
+    negative and the planted world is degenerate (saturated). This is an effect that scales with each day's magnitude, not the constant
+    drift section 19 names (D-D5-2); c per world and IR is printed beside the power tables."""
     if mu == 0: return X
     if mabs is None: return X + mu
     return X + (mu / mabs) * np.abs(X)
@@ -394,7 +422,7 @@ def single_world(spec, P):
             X0 = gen_synth(spec['dist'], CHUNK, T_DAYS, rng); sd = 1.; mabs = None
             ridx = sb_idx(CHUNK, T_DAYS, len(P['rv']), P['rv_block'], rng); RV = P['rv'][ridx]
         else:
-            src = P['xsrc'][spec['pair']]; idx = sb_idx(CHUNK, T_DAYS, len(src), spec['block'], rng)
+            src = P[spec.get('src', 'xsrc')][spec['pair']]; idx = sb_idx(CHUNK, T_DAYS, len(src), spec['block'], rng)
             X0 = src[idx]; RV = P['rv'][idx]; sd = spec['sd']; mabs = spec['mabs']
         volday = first_true(RV > P['rv_q90'], T_DAYS) + 1                           # first day of a top-decile RV day (T+1: none)
         volok = (LOOKS26[None, :] >= volday[:, None])
@@ -463,12 +491,15 @@ def single_world(spec, P):
     return {k: np.concatenate(v, axis=-1) for k, v in res.items()}
 
 def joint_world(spec, P):
-    """the risk rule of 2.10 (a) on joint (d_t, x_t) worlds: d planted at IR 0, 1, 2, 3, the return difference at 0 or -1 point a year"""
+    """the risk rule of 2.10 (a) on joint (d_t, x_t) worlds: d planted at IR 0, 1, 2, 3, the return difference at 0 or -1 point a year.
+    The IR on d is scaled by the SD of the world's own d (spec['sd_d_w']): for the published pairs the SD of the demeaned d the bootstrap
+    draws from (run 2 used the raw d's SD, about 61x the sign-preserving world's for v7z and v7q: bug F2, D-D5-18); for the lib.synthetic
+    worlds the base SD x dscale, as before (it equals the synthetic d's SD within 0.5%)."""
     wid = spec['id']; res = {}
     for ch in range(R_RUNS // CHUNK):
         rng = np.random.default_rng(np.random.SeedSequence([SEED, wid, ch]))
         if spec['kind'] == 'pair':
-            pr = P['pairs'][spec['pair']]; idx = sb_idx(CHUNK, T_DAYS, len(pr['x']), spec['block'], rng)
+            pr = P[spec.get('src', 'pairs')][spec['pair']]; idx = sb_idx(CHUNK, T_DAYS, len(pr['x']), spec['block'], rng)
             X0, D0, RV = pr['x'][idx], pr['d'][idx], P['rv'][idx]
         else:
             seeds = _seeds(wid, ch, CHUNK)
@@ -490,7 +521,7 @@ def joint_world(spec, P):
             kill = dict(bet=bet_first(np.ascontiguousarray(Y), np.log(20.), 10, 6., 28, 0.), wr=wr_first(Y))
             n_, m_, v_, _, _ = running(Y); kill['msprt'] = msprt_first(msprt_loge(n_, m_, v_, .1), m_, n_, 20.)
             for IR in (0, 1, 2, 3):
-                D = plant(D0, IR * spec['sd_d'] / np.sqrt(365.), md)
+                D = plant(D0, IR * spec['sd_d_w'] / np.sqrt(365.), md)
                 Md, SEd = look_stats(D, LOOKS26, ('fbB1',)); td = tstat(Md, SEd['fbB1'])
                 tag = f'{IR}|{dx}'
                 for (sk, design, cand), bnd in P['bounds'].items():
@@ -503,6 +534,7 @@ def joint_world(spec, P):
                         part[f'risk|{cand}|{a}|{tag}'] = np.stack([icross, promo, fut, harm_look]).astype(np.int8)
                 for k, v in kill.items(): part[f'kill|{k}|{tag}'] = v.astype(np.int16)
         part['volday'] = volday.astype(np.int16)
+        part['mabs_xd'] = np.array([[np.nan if mx is None else mx], [np.nan if md is None else md]])   # per chunk (for c = mu / mean|.|)
         for k, v in part.items(): res.setdefault(k, []).append(v)
     return {k: np.concatenate(v, axis=-1) for k, v in res.items()}
 
@@ -544,25 +576,63 @@ def multi_world(spec, P):
                 a['fam0'] += int(passed[:, 0].sum()); a['n'] += CHUNK
     return acc
 
+TAIL_KINDS = ('iid', 'weekly', 'nw10', 'fbB1')
+
+def tails_world(spec, P):
+    """null-construction sensitivity (fix round, F1, D-D5-20): the stationary-bootstrap indices of the bs_<pair> world (same seeds, so the
+    same resampled days), applied to each construction of the demeaned source (P['tails_src'][pair]). Per construction: both tails of the
+    fixed tests (iid, weekly sums, NW lag 10, fixed-b b = 0.1) at 365 and 730 days, the fixed-b GST (tLD, 26 looks, no futility) crossing
+    upward and its mirror downward, look-1 crossings, the return harm bound of 2.10 at a zero return difference (365 x (mean + 1.866 SE)
+    < -1 point at any look), and the fixed-b t at the last look (quantiles). Null worlds only."""
+    wid = spec['id']; srcs = P['tails_src'][spec['pair']]; res = {}
+    bb = P['bounds'][('fbB1', 'L26', 'tLD')][ALPHA]
+    N = len(next(iter(srcs.values())))
+    for ch in range(R_RUNS // CHUNK):
+        rng = np.random.default_rng(np.random.SeedSequence([SEED, wid, ch]))
+        idx = sb_idx(CHUNK, T_DAYS, N, spec['block'], rng)
+        part = {}
+        for cname, src in srcs.items():
+            X0 = src[idx]
+            for n in (365, 730):
+                m, se = stats_at(X0, n, TAIL_KINDS)
+                for k in TAIL_KINDS:
+                    t = tstat(m, se[k]); cv = P['fixed_cv'][n][k]
+                    part[f'{cname}|fix|{k}|{n}|up'] = t >= cv; part[f'{cname}|fix|{k}|{n}|lo'] = t <= -cv
+            M26, SE26 = look_stats(X0, LOOKS26, ('fbB1',)); T26 = tstat(M26, SE26['fbB1'])
+            part[f'{cname}|gst_up'] = (T26 >= bb[None, :]).any(1); part[f'{cname}|gst_lo'] = (T26 <= -bb[None, :]).any(1)
+            part[f'{cname}|gst_look1_up'] = T26[:, 0] >= bb[0]; part[f'{cname}|gst_look1_lo'] = T26[:, 0] <= -bb[0]
+            ucb = 365 * (M26 + KV95_B1 * np.where(np.isfinite(SE26['fbB1']), SE26['fbB1'], 0.))
+            part[f'{cname}|harm_bound'] = (ucb < -0.01).any(1)
+            part[f'{cname}|t_last'] = T26[:, -1].astype(np.float32)
+        for k, v in part.items(): res.setdefault(k, []).append(v)
+    return {k: np.concatenate(v, axis=-1) for k, v in res.items()}
+
 def run_task(args):
     kind, spec, P = args
     t0 = time.time()
     if kind == 'single': out = single_world(spec, P)
     elif kind == 'joint': out = joint_world(spec, P)
+    elif kind == 'tails': out = tails_world(spec, P)
     else: out = multi_world(spec, P)
     return spec['name'], out, time.time() - t0
 
 # =====================================================================================================================================
 # 6. D5b (post-B, per family; NOT run by this batch)
 # =====================================================================================================================================
-def d5b_plan(family, P, choices, worlds=('J_v7z', 'J_v7q', 'J_V7', 'J_syn_0.3', 'J_syn_0.6', 'J_syn_0.9'), runs=R_RUNS):
+def d5b_plan(family, P, choices, worlds=None, runs=R_RUNS):
     """D5b (section 19): the power of a family's full promotion rule over its 730-day box at half its in-sample effect, its MDE at 80%
     power, its probability of a false harm stop at a zero return difference, and its forward-descriptive label. `family` = dict(name,
     claim='risk'|'return', mean_d (S1+S2 in-sample mean of d_t), ann_x (annualized mean daily return difference), alpha_share). It
     must run after the B batches that create families and before any family's vault record is hashed; it reads no forward data. The
     planted effect follows 2.10: risk: d at half its in-sample mean, x at its in-sample value if <= 0 else 0; return: x at half. The
     worlds are D5's (noise as in D5's worlds). Uses `choices` (out/D5/D5_choices.json) for the boundary method and the harm e-process.
-    Not called in this batch (no family exists)."""
+    Not called in this batch (no family exists).
+    Fix round: `worlds` has no default any more (run 2 defaulted to the published-pair joint worlds J_v7z/J_v7q/J_V7, which are
+    degenerate for d_t under the sign-preserving construction, A1/A2): which worlds and which null construction D5b uses is an owner or
+    architect decision (D5_choices.json, review). Any planted effect must be scaled by the SD of the world's own (demeaned) series,
+    not the raw series' SD (bug F2, D-D5-18), and a proportional plant saturates when c = mu / mean|.| >= 1."""
+    if worlds is None:
+        raise ValueError('D5b worlds must be named explicitly (open point A2 of RESULTS_D5.md; owner or architect decision)')
     raise NotImplementedError('D5b runs after the B batches that create shadow families (PREREG 2.10, section 19); this batch only '
                               'records the D5 choices it will use (out/D5/D5_choices.json).')
 
@@ -588,7 +658,12 @@ def snapshot_seqtest():
 def mc_se(p, n): return float(np.sqrt(max(p * (1 - p), 1e-12) / n))
 BAND = lambda p0, n=R_RUNS: p0 + 1.96 * np.sqrt(p0 * (1 - p0) / n)      # the MC band of a nominal rate (upper end)
 
-def main(dev=False):
+FIX_NOTE = ('fix round (verification round 2): every arm rerun after the joint-world planting-scale bug fix F2 (D-D5-18, 2.14); '
+            'D5.1-D5.6 code paths unchanged; run 2 kept in out/D5/run2')
+SENS_NOTE = ('null-construction sensitivity (fix round F1, D-D5-20): post hoc, reported only, selects nothing; section 19 literal '
+             'construction (constant demeaning after snapping dust days, constant drift) on the bs/J bootstrap indices, and a tails table')
+
+def main(dev=False, fix_round=False):
     t_start = time.time()
     os.makedirs(OUTD, exist_ok=True)
     prereg = lib.check_prereg(); lib.check_snapshot()
@@ -603,22 +678,31 @@ def main(dev=False):
         if r0.get('status') == 'registered' and 'batch D5 (forward-test machinery A)' in r0.get('name', ''):
             k0 = r0['key']
             if not any(r1.get('key') == k0 and r1.get('status') != 'registered' for r1 in rows):
-                REG.update(k0, 'archived', note='aborted attempt: stopped by batch D5 after 2 of 19 worlds (iid, t3) to fix the boundary recursion (D-D5-16); no result printed or inspected; superseded by the rerun')
+                REG.update(k0, 'archived', note=('aborted attempt of the fix round: stopped before completion; no result printed or inspected; superseded by the next attempt'
+                                                 if fix_round else 'aborted attempt: stopped by batch D5 after 2 of 19 worlds (iid, t3) to fix the boundary recursion (D-D5-16); no result printed or inspected; superseded by the rerun'))
                 aborted.append(k0)
     window = (str(S_START.date()), str(S_END.date()))
     cfg_common = dict(runs=R_RUNS, days=T_DAYS, seed=SEED, looks=LOOKS26.tolist(), worlds='published v7z/v7q/V7 - V7ns (85 USD, cex0) bootstrap; lib.synthetic rho 0.3/0.6/0.9; iid, t3, GARCH, AR(0.2)')
     keys = {}
     prior = sorted({r0['key'] for r0 in REG.T.rows() if 'batch D5 (forward-test machinery A)' in r0.get('name', '') and r0.get('status') in ('passed', 'failed')})
+    skeys = {}
     for e, h in ENTRY.items():
-        if prior:   # a complete earlier run exists: this one is a bug-fix rerun (2.14), registered as a counted variant (2.9)
+        if fix_round:   # the fix round: every arm rerun after bug fix F2 (2.14), plus the construction sensitivity; all counted variants (2.9)
+            keys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A)', dict(cfg_common, entry=e, fix_round='F2 joint-world sd_d_w'),
+                                   window, code_files, kind='variant', note=FIX_NOTE)
+            skeys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A), null-construction sensitivity',
+                                    dict(cfg_common, entry=e, sensitivity='constant demeaning (dust |x| < 1e-5 snapped), constant drift; tails: P, A, C, C0'),
+                                    window, code_files, kind='variant', note=SENS_NOTE)
+        elif prior:   # a complete earlier run exists: this one is a bug-fix rerun (2.14), registered as a counted variant (2.9)
             keys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A)', dict(cfg_common, entry=e), window, code_files,
                                    kind='variant', note='rerun after the world-construction bug fix D-D5-17 (2.14); run 1 kept in out/D5/run1')
         else:
             keys[e] = REG.register('deterministic', f'{e} {h}: batch D5 (forward-test machinery A)', dict(cfg_common, entry=e), window, code_files)
     K = keys['D5.4']
-    log = dict(prereg_sha256=prereg, seqtest_snapshot_sha256=st_hash, seqtest_app_sha256_at_run=st_app_hash, keys=keys, aborted_keys=aborted,
+    log = dict(prereg_sha256=prereg, seqtest_snapshot_sha256=st_hash, seqtest_app_sha256_at_run=st_app_hash, keys=keys, sens_keys=skeys, aborted_keys=aborted,
+               fix_round=bool(fix_round),
                code_sha256={os.path.basename(p): lib.sha256_file(p) for p in code_files}, t_start=time.strftime('%Y-%m-%d %H:%M:%S'))
-    print('registered', {k: v[:12] for k, v in keys.items()}, flush=True)
+    print('registered', {k: v[:12] for k, v in keys.items()}, {k: v[:12] for k, v in skeys.items()}, flush=True)
 
     # ---------------------------------------------------------------- inputs from the published series
     pub = published()
@@ -630,11 +714,27 @@ def main(dev=False):
                          pact=float((pr['x'] != 0).mean()), pact_d=float((pr['d'] != 0).mean()), snap=1e-12 * float(np.std(pr['x'])),
                          mabs=float(np.abs(x).mean()), mabs_d=float(np.abs(d).mean()), demean_ratio=float(abs(pr['x'].mean()) / np.abs(pr['x']).mean()),
                          raw_mean_x=float(pr['x'].mean()), raw_mean_d=float(pr['d'].mean()), zero_share=float((pr['x'] == 0).mean()))
+        pairs[nm]['sd_w'] = float(np.std(x)); pairs[nm]['sd_d_w'] = float(np.std(d))        # the world's own SD (F2: the IR scale for d)
+    # null-construction sensitivity (fix round F1): section 19's literal construction C (dust snapped, constant demeaning), its unsnapped
+    # form C0 (tails only), run 1's active shift A (tails only) and the registered sign-preserving P; descriptive moments of each
+    pairsC, xsrcC, tails_src, constr = {}, {}, {}, {}
+    for nm, pr in pub['pairs'].items():
+        dust = np.abs(pr['x']) < DUST
+        cx, cd = const_demean(pr['x'], dust), const_demean(pr['d'], dust)
+        pairsC[nm] = dict(x=cx, d=cd); xsrcC[nm] = cx
+        tails_src[nm] = dict(P=pairs[nm]['x'], A=active_demean(pr['x']), C=cx, C0=pr['x'] - pr['x'].mean())
+        def mom(v): return dict(sd=float(np.std(v)), skew=float(sst.skew(v)), mean_abs=float(np.abs(v).mean()), zero_share=float((v == 0).mean()))
+        constr[nm] = dict(dust_share_of_active=float((dust & (pr['x'] != 0)).sum() / max((pr['x'] != 0).sum(), 1)),
+                          x=dict(raw=mom(pr['x']), P=mom(pairs[nm]['x']), A=mom(tails_src[nm]['A']), C=mom(cx), C0=mom(tails_src[nm]['C0'])),
+                          d=dict(raw=mom(pr['d']), P=mom(pairs[nm]['d']), A=mom(active_demean(pr['d'])), C=mom(cd)),
+                          c_x_P={IR: IR * pairs[nm]['sd'] / np.sqrt(365.) / pairs[nm]['mabs'] for IR in (1, 2, 3)},
+                          c_d_P_fixed={IR: IR * pairs[nm]['sd_d_w'] / np.sqrt(365.) / pairs[nm]['mabs_d'] for IR in (1, 2, 3)},
+                          c_d_P_run2={IR: IR * pairs[nm]['sd_d'] / np.sqrt(365.) / pairs[nm]['mabs_d'] for IR in (1, 2, 3)})
     aa = aa_kappa(pub['aa'])
     rv_block = float(min(max(10., LS.politis_white(pub['rv'])), 200.))
     rs = {365: rstar(TAU_PRIOR, ALPHA, 365), 730: rstar(TAU_PRIOR, ALPHA, 730)}
     log['inputs'] = dict(pairs={k: {kk: vv for kk, vv in v.items() if kk not in ('x', 'd')} for k, v in pairs.items()}, aa=aa, rv_q90=pub['rv_q90'],
-                         rv_block=rv_block, rstar={h: dict(r=v[0], b=v[1]) for h, v in rs.items()}, n_days=len(pub['index']))
+                         rv_block=rv_block, rstar={h: dict(r=v[0], b=v[1]) for h, v in rs.items()}, n_days=len(pub['index']), constructions=constr)
     print('inputs', json.dumps(log['inputs'], default=float)[:1500], flush=True)
 
     # ---------------------------------------------------------------- boundaries
@@ -759,7 +859,8 @@ def main(dev=False):
 
     # ---------------------------------------------------------------- tasks
     P = dict(xsrc={k: v['x'] for k, v in pairs.items()}, pairs=pairs, rv=pub['rv'], rv_q90=pub['rv_q90'], rv_block=rv_block, kappa=aa['kappa'],
-             bounds=bounds, bounds_off=bounds_off, bounds_multi=bounds_multi, fixed_cv=fixed_cv, rstar={h: rs[h][0] for h in rs}, msprt_thr=msprt_thr)
+             bounds=bounds, bounds_off=bounds_off, bounds_multi=bounds_multi, fixed_cv=fixed_cv, rstar={h: rs[h][0] for h in rs}, msprt_thr=msprt_thr,
+             xsrcC=xsrcC, pairsC=pairsC, tails_src=tails_src)
     tasks = []
     promo, harm = [0, 1, 2, 3], [-1, -2, -3]
     wid = 0
@@ -771,13 +872,25 @@ def main(dev=False):
                                      levels=promo + harm + ['p-1', 'p-5', 'p-20']), P))
     for nm in ('v7z', 'v7q', 'V7'):
         wid += 1; pr = pairs[nm]
-        tasks.append(('joint', dict(id=wid, name=f'J_{nm}', kind='pair', pair=nm, block=pr['block_joint'], sd_d=pr['sd_d'], mabs_d=pr['mabs_d'], mabs_x=pr['mabs']), P))
+        tasks.append(('joint', dict(id=wid, name=f'J_{nm}', kind='pair', pair=nm, block=pr['block_joint'], sd_d=pr['sd_d'], sd_d_w=pr['sd_d_w'],
+                                    mabs_d=pr['mabs_d'], mabs_x=pr['mabs']), P))
     for rho in (0.3, 0.6, 0.9):
         wid += 1; pr = pairs['v7z']
-        tasks.append(('joint', dict(id=wid, name=f'J_syn_{rho}', kind='syn', rho=rho, dscale=pr['sd_d'] / pr['sd'], sd_d=pr['sd_d']), P))
+        tasks.append(('joint', dict(id=wid, name=f'J_syn_{rho}', kind='syn', rho=rho, dscale=pr['sd_d'] / pr['sd'], sd_d=pr['sd_d'], sd_d_w=pr['sd_d']), P))
     for m in (2, 4):
         for rho in (0.3, 0.6, 0.9):
             wid += 1; tasks.append(('multi', dict(id=wid, name=f'M_{m}_{rho}', m=m, rho=rho), P))
+    if fix_round:
+        # construction sensitivity (F1): the same world ids as bs_* and J_* (same bootstrap indices: paired with the registered worlds);
+        # constant drift (mabs None) scaled by the SD of the constructed series
+        wid0 = {t[1]['name']: t[1]['id'] for t in tasks}
+        for nm in ('v7z', 'v7q', 'V7'):
+            pr = pairs[nm]
+            tasks.append(('single', dict(id=wid0[f'bs_{nm}'], name=f'bsC_{nm}', kind='boot', src='xsrcC', pair=nm, block=pr['block'],
+                                         sd=float(np.std(xsrcC[nm])), mabs=None, levels=promo + harm + ['p-1', 'p-5', 'p-20']), P))
+            tasks.append(('joint', dict(id=wid0[f'J_{nm}'], name=f'JC_{nm}', kind='pair', src='pairsC', pair=nm, block=pr['block_joint'],
+                                        sd_d=float(np.std(pairsC[nm]['d'])), sd_d_w=float(np.std(pairsC[nm]['d'])), mabs_d=None, mabs_x=None), P))
+            tasks.append(('tails', dict(id=wid0[f'bs_{nm}'], name=f'tails_{nm}', pair=nm, block=pr['block']), P))
     if dev: tasks = [t for t in tasks if t[1]['name'] in dev]
     results = {}; timing = {}
     with mp.get_context('fork').Pool(2) as pool:
@@ -785,14 +898,27 @@ def main(dev=False):
             results[name] = out; timing[name] = dt
             print(f'  done {name} {dt:.0f}s', flush=True)
     log['timing_s'] = timing
-    return dict(log=log, results=results, P=P, keys=keys, REG=REG, pairs=pairs, aa=aa, rs=rs, t_start=t_start, pub_index=pub['index'])
+    return dict(log=log, results=results, P=P, keys=keys, skeys=skeys, REG=REG, pairs=pairs, aa=aa, rs=rs, t_start=t_start, pub_index=pub['index'])
 
 if __name__ == '__main__':
     import b_D5_report
     if len(sys.argv) > 1 and sys.argv[1] == 'dev':
         raise SystemExit('development runs use b_D5_dev.py (temp register, synthetic worlds only)')
-    out = main()
     import pickle
+    if len(sys.argv) > 1 and sys.argv[1] in ('fix', 'fix-report'):
+        # fix round (verification round 2): every arm rerun after F2 plus the construction sensitivity F1; 'fix-report' re-renders from the
+        # scratch pickle of a completed fix run (no new registration, no rerun)
+        raw = os.path.join(lib.SCRATCH, 'd5_fix_raw.pkl')
+        if sys.argv[1] == 'fix':
+            out = main(fix_round=True)
+            pickle.dump({k: v for k, v in out.items() if k != 'REG'}, open(raw, 'wb'), protocol=5)
+        else:
+            out = pickle.load(open(raw, 'rb'))
+        out['REG'] = lib.register()
+        b_D5_report.report_fix(out)
+        os.remove(raw)
+        raise SystemExit(0)
+    out = main()
     raw = os.path.join(lib.SCRATCH, 'd5_raw.pkl')                     # scratch copy so that a reporting error never forces a rerun
     pickle.dump({k: v for k, v in out.items() if k != 'REG'}, open(raw, 'wb'), protocol=5)
     b_D5_report.report(out)

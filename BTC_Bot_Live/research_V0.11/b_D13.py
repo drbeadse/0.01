@@ -133,8 +133,44 @@ def _eg_ll(x, r, s0):
 
 EG_BOUNDS = [(-5., 5.), (-5., 5.), (-1., 2.), (-1., 1.), (-.999, .999)]
 
+@njit(cache=False)
+def _eg_ll_score(x, r, s0):
+    """the log-likelihood terms of _eg_ll and their exact derivatives (n x 5) by the recursion D_t+1 = d lv_t+1 / d theta (fix round,
+    D-D13-11): dz_t = -exp(-lv_t/2) e_mu - z_t D_t / 2; dll_t = -D_t / 2 - z_t dz_t; D_t+1 = e_omega + (|z_t| - c) e_alpha + z_t e_gamma
+    + lv_t e_beta + (a sign(z_t) + g) dz_t + b D_t; D_0 = 0 (the start log variance is fixed); a step where the guard clips lv has D = 0"""
+    mu = x[0]; om = x[1]; al = x[2]; ga = x[3]; be = x[4]; n = len(r); ll = np.empty(n); G = np.zeros((n, 5)); lv = s0; c = math.sqrt(2. / math.pi)
+    D = np.zeros(5); dz = np.zeros(5)
+    for t in range(n):
+        if lv > 50.:
+            lv = 50.; D[:] = 0.
+        if lv < -50.:
+            lv = -50.; D[:] = 0.
+        e = math.exp(-lv / 2.); z = (r[t] - mu) * e; ll[t] = -0.5 * (math.log(2. * math.pi) + lv + z * z)
+        for i in range(5): dz[i] = -0.5 * z * D[i]
+        dz[0] -= e
+        for i in range(5): G[t, i] = -0.5 * D[i] - z * dz[i]
+        sg = 1. if z > 0 else (-1. if z < 0 else 0.); k = al * sg + ga
+        Dn0 = k * dz[0] + be * D[0]; Dn1 = 1. + k * dz[1] + be * D[1]; Dn2 = (abs(z) - c) + k * dz[2] + be * D[2]
+        Dn3 = z + k * dz[3] + be * D[3]; Dn4 = lv + k * dz[4] + be * D[4]
+        D[0] = Dn0; D[1] = Dn1; D[2] = Dn2; D[3] = Dn3; D[4] = Dn4
+        lv = om + al * (abs(z) - c) + ga * z + be * lv
+    return ll, G
 EG_LO = np.array([b[0] for b in EG_BOUNDS]); EG_HI = np.array([b[1] for b in EG_BOUNDS])
 EG_SEED = lib.seed_of(1391)                           # random EGARCH starts (fix round, D-D13-11); separate from the bootstrap stream
+
+@njit(cache=False)
+def _eg_filter_check(x, r, s0):
+    """the volatility filter's empirical Lyapunov exponent, mean_t log|d lv_t+1 / d lv_t| = mean_t log|b - (a|z_t| + g z_t)/2| along the
+    fitted path (the filter is invertible, i.e. forgets its start and is stable in the parameters, when this is < 0; Wintenberger 2013,
+    Straumann-Mikosch 2006), and whether the path reached the +-50 numerical guard of _eg_ll"""
+    mu = x[0]; om = x[1]; al = x[2]; ga = x[3]; be = x[4]; n = len(r); lv = s0; c = math.sqrt(2. / math.pi); acc = 0.; hit = 0
+    for t in range(n):
+        if lv > 50.: lv = 50.; hit = 1
+        if lv < -50.: lv = -50.; hit = 1
+        z = (r[t] - mu) / math.exp(lv / 2.); d = abs(be - .5 * (al * abs(z) + ga * z))
+        acc += math.log(d if d > 1e-300 else 1e-300)
+        lv = om + al * (abs(z) - c) + ga * z + be * lv
+    return acc / n, hit
 
 def _eg_starts(m, sd, s0, rng, n_rand=120):
     """starting vectors: a grid of persistence / size / sign with omega set so that the unconditional log variance is the sample's
@@ -146,62 +182,109 @@ def _eg_starts(m, sd, s0, rng, n_rand=120):
         S.append((m + rng.normal(0., .2 * sd), (1 - be) * s0 + rng.normal(0., .3), rng.uniform(-.2, 1.2), rng.uniform(-.4, .4), be))
     return [np.clip(np.array(x, float), EG_LO, EG_HI) for x in S]
 
+def _eg_derivs(x, r, s0):
+    """Hessian (5 x 5, central differences of the exact score, h = 1e-6 max(1, |x|), symmetrized) and the exact per-observation scores (n x 5)"""
+    x = np.asarray(x, float); k = len(x); h = 1e-6 * np.maximum(1., np.abs(x)); Hm = np.zeros((k, k))
+    for i in range(k):
+        e = np.zeros(k); e[i] = h[i]
+        Hm[:, i] = (_eg_ll_score(x + e, r, s0)[1].sum(0) - _eg_ll_score(x - e, r, s0)[1].sum(0)) / (2 * h[i])
+    Hm = (Hm + Hm.T) / 2; G = _eg_ll_score(x, r, s0)[1]
+    return Hm, G
+
+EG_NEWTON_TOL = .01     # a regular maximum: the Newton step to the stationary point is <= 0.01 Hessian standard errors in every free parameter
+
 def egarch_fit(r):
     """EGARCH(1,1) with a constant mean, Gaussian QMLE on returns in percent; returns g (asymmetry), its robust SE, z, p (two-sided) and the fit.
-    Fix round (D-D13-11): the first run used 4 L-BFGS-B starts and kept the lowest res.fun, and in 3 Bitstamp years that was not the maximum
-    (one 'fit' was an unmoved start). Now: 204 starts (a grid of 80, the 4 earlier ones, 120 seeded random ones), a result equal to its own
-    start is rejected (the optimizer did not move), the 5 best distinct optima are polished by Nelder-Mead and L-BFGS-B again, the best
-    polished one is kept, and the number of starts that reach it (within 0.01 log-likelihood) and the largest absolute score at it are
-    reported."""
+    Fix round (D-D13-11). The first run used 4 L-BFGS-B starts with finite-difference gradients and kept the lowest res.fun; in 3 Bitstamp
+    years that was not the maximum (one 'fit' was an unmoved start). Now: the exact score (_eg_ll_score) is the gradient; 204 starts (a grid
+    of 80, the 4 earlier ones, 120 seeded random ones); an end equal to its own start is rejected. An end is admissible only if the volatility
+    filter is invertible along the fitted path (empirical Lyapunov exponent < 0) and never reaches the +-50 guard: the QMLE is defined and
+    consistent only on the invertible region (Straumann-Mikosch 2006, Wintenberger 2013), and on synthetic EGARCH years (2.13) the
+    likelihood outside it has spurious maxima above every invertible one. The 5 best distinct admissible ends are polished (L-BFGS-B with
+    tight tolerances, then safeguarded Newton steps on the exact score, each kept only if the likelihood rises and the filter stays
+    invertible); the best polished point is the estimate. It is used only if it is a REGULAR maximum: the Hessian of the free parameters is
+    negative definite and the Newton step to the stationary point is at most EG_NEWTON_TOL Hessian standard errors. Otherwise the year's
+    EGARCH is 'not estimable' (ok = False; counted as not significant): on synthetic years such points sit near the edge of the invertible
+    region (Lyapunov exponent about -0.02..0), where the likelihood is rough and a sandwich SE has no meaning, and the regular maxima below
+    them can be remote local maxima; the best regular one among the polished points is reported as a reference only. Reported beside the
+    estimate: the starts whose end lies within 0.01 of it, the largest absolute score, the Lyapunov exponent, and the best non-admissible
+    end (reference only)."""
     r = np.asarray(r, float) * 100.; r = r[np.isfinite(r)]; n = len(r)
     if n < 100: return dict(ok=False, why='fewer than 100 returns', n=n)
-    s0 = math.log(r.var()); m = r.mean(); f = lambda x: -_eg_ll(x, r, s0).sum()
-    rng = np.random.default_rng(EG_SEED); starts = _eg_starts(m, float(r.std()), s0, rng)
-    found = []; n_unmoved = 0
-    for x0 in starts:
-        try: res = sopt.minimize(f, x0, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=5000))
-        except Exception: continue
-        if not np.isfinite(res.fun): continue
-        if np.max(np.abs(res.x - x0)) < 1e-7: n_unmoved += 1; continue          # unmoved: not an optimum, rejected
-        found.append(res)
-    if not found: return dict(ok=False, why='no start moved to an optimum', n=n, n_starts=len(starts), n_unmoved=n_unmoved)
-    found.sort(key=lambda q: q.fun); polished = []
-    for q in found:
-        if len(polished) >= 5: break
-        if any(np.max(np.abs(q.x - p0.x)) < 1e-3 for p0 in polished): continue
-        polished.append(q)
-    best = None
-    for q in polished:
+    s0 = math.log(r.var()); m = r.mean()
+    def fg(x):
+        ll, G = _eg_ll_score(np.asarray(x, float), r, s0); v = -ll.sum()
+        return (v, -G.sum(0)) if np.isfinite(v) else (1e12, np.zeros(5))
+    f = lambda x: fg(x)[0]
+    def inv_ok(x):
+        ly, hit = _eg_filter_check(np.asarray(x, float), r, s0); return bool(ly < 0. and hit == 0), float(ly)
+    def free_of(x): return [i for i in range(5) if not (abs(x[i] - EG_LO[i]) < 1e-6 or abs(x[i] - EG_HI[i]) < 1e-6)]
+    def newton_info(x):
+        Hm, G = _eg_derivs(x, r, s0); fr = free_of(x); S = G.sum(0)
+        if not fr: return True, np.zeros(5), Hm, G, 0.
+        Hf = Hm[np.ix_(fr, fr)]
         try:
-            nm = sopt.minimize(f, q.x, method='Nelder-Mead', bounds=EG_BOUNDS, options=dict(maxiter=40000, maxfev=40000, xatol=1e-9, fatol=1e-11, adaptive=True))
-            lb = sopt.minimize(f, nm.x, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=5000))
+            ev = np.linalg.eigvalsh(Hf); nd = bool(np.all(ev < 0))
+            if not nd: return False, None, Hm, G, np.inf
+            Ai = np.linalg.inv(-Hf); stp = np.zeros(5); stp[fr] = Ai @ S[fr]; seH = np.sqrt(np.diag(Ai))
+            return True, stp, Hm, G, float(np.max(np.abs(stp[fr]) / seH))
+        except np.linalg.LinAlgError: return False, None, Hm, G, np.inf
+    def polish(x):
+        try:
+            lb = sopt.minimize(fg, x, jac=True, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=10000, ftol=1e-15, gtol=1e-10))
+            if np.isfinite(lb.fun) and lb.fun <= f(x) and inv_ok(lb.x)[0]: x = lb.x.copy()
+        except Exception: pass
+        for _ in range(25):
+            nd, stp, _, _, ratio = newton_info(x)
+            if not nd or ratio <= 1e-4: break
+            t = 1.; moved = False
+            while t > 1e-6:
+                y = np.clip(x + t * stp, EG_LO, EG_HI)
+                if f(y) < f(x) and inv_ok(y)[0]: x = y; moved = True; break
+                t /= 2
+            if not moved: break
+        return x
+    rng = np.random.default_rng(EG_SEED); starts = _eg_starts(m, float(r.std()), s0, rng)
+    found = []; n_unmoved = 0; non_adm = []
+    for x0 in starts:
+        try: res = sopt.minimize(fg, x0, jac=True, method='L-BFGS-B', bounds=EG_BOUNDS, options=dict(maxiter=5000))
         except Exception: continue
-        cand = lb if (np.isfinite(lb.fun) and lb.fun <= nm.fun) else nm
-        if cand.fun > q.fun: cand = q
-        if best is None or cand.fun < best.fun: best = cand
-    n_reach = int(sum(1 for q in found if q.fun <= best.fun + .01))
-    x = best.x.copy(); k = len(x); h = 1e-4 * np.maximum(1., np.abs(x))
-    llv = lambda y: _eg_ll(y, r, s0)
-    Hm = np.zeros((k, k)); L0 = llv(x).sum()
-    for i in range(k):
-        for j in range(i, k):
-            ei = np.zeros(k); ej = np.zeros(k); ei[i] = h[i]; ej[j] = h[j]
-            v = (llv(x + ei + ej).sum() - llv(x + ei - ej).sum() - llv(x - ei + ej).sum() + llv(x - ei - ej).sum()) / (4 * h[i] * h[j])
-            Hm[i, j] = Hm[j, i] = v
-    G = np.zeros((n, k))
-    for i in range(k):
-        ei = np.zeros(k); ei[i] = h[i]; G[:, i] = (llv(x + ei) - llv(x - ei)) / (2 * h[i])
+        if not np.isfinite(res.fun) or res.fun >= 1e12: continue
+        if np.max(np.abs(res.x - x0)) < 1e-7: n_unmoved += 1; continue          # unmoved: not an optimum, rejected
+        if inv_ok(res.x)[0]: found.append((float(res.fun), res.x.copy(), bool(res.success)))
+        else: non_adm.append((float(res.fun), res.x.copy()))
+    if not found: return dict(ok=False, why='no start reached an invertible end', n=n, n_starts=len(starts), n_unmoved=n_unmoved, n_admissible=0)
+    found.sort(key=lambda q: q[0]); tried = []; pol = []
+    for q in found:                                     # the 5 best distinct invertible ends, each polished
+        if len(tried) >= 5: break
+        if any(np.max(np.abs(q[1] - p0)) < 1e-3 for p0 in tried): continue
+        tried.append(q[1]); y = polish(q[1].copy()); nd, _, _, _, ratio = newton_info(y); pol.append((f(y), y, q[2], bool(nd and ratio <= EG_NEWTON_TOL)))
+    best = min(pol, key=lambda q: q[0])
+    x = best[1].copy(); k = len(x)
+    nd, stp, Hm, G, ratio = newton_info(x); regular = bool(nd and ratio <= EG_NEWTON_TOL)
+    regs = [q for q in pol if q[3]]; rb = min(regs, key=lambda q: q[0]) if (regs and not regular) else None
+    if rb is not None:                                  # reference only: the best regular maximum among the polished ends (not used)
+        Hr, Gr = _eg_derivs(rb[1], r, s0)
+        try: Hri = np.linalg.inv(-Hr); Vr = Hri @ (Gr.T @ Gr) @ Hri; rb_z = float(rb[1][3] / np.sqrt(Vr[3, 3])) if Vr[3, 3] > 0 else None
+        except np.linalg.LinAlgError: rb_z = None
+    L0 = float(_eg_ll(x, r, s0).sum())
     try:
         Hi = np.linalg.inv(-Hm); V = Hi @ (G.T @ G) @ Hi; se = float(np.sqrt(V[3, 3])) if V[3, 3] > 0 else np.nan
     except np.linalg.LinAlgError: se = np.nan
     at_bound = [EG_BOUNDS[i] for i in range(k) if abs(x[i] - EG_BOUNDS[i][0]) < 1e-6 or abs(x[i] - EG_BOUNDS[i][1]) < 1e-6]
     zz = x[3] / se if se and np.isfinite(se) and se > 0 else np.nan
     is_start = any(np.max(np.abs(x - x0)) < 1e-7 for x0 in starts)
-    free = [i for i in range(k) if not (abs(x[i] - EG_BOUNDS[i][0]) < 1e-6 or abs(x[i] - EG_BOUNDS[i][1]) < 1e-6)]
-    score_max = float(np.max(np.abs(G.sum(0)[free]))) if free else 0.
-    return dict(ok=bool(np.isfinite(zz) and not is_start), n=n, mu=x[0], omega=x[1], alpha=x[2], gamma=x[3], beta=x[4], se=se, z=zz,
-                p=float(2 * sst.norm.sf(abs(zz))) if np.isfinite(zz) else np.nan, ll=float(L0), converged=bool(getattr(best, 'success', False)),
-                at_bound=len(at_bound) > 0, equals_start=bool(is_start), n_starts=len(starts), n_unmoved=n_unmoved, n_reach_best=n_reach, score_max=score_max)
+    fr = free_of(x); score_max = float(np.max(np.abs(G.sum(0)[fr]))) if fr else 0.; ly = inv_ok(x)[1]
+    n_reach = int(sum(1 for q in found if q[0] <= best[0] + .01))
+    nb = min(non_adm, key=lambda q: q[0], default=None)
+    return dict(ok=bool(np.isfinite(zz) and not is_start and regular), why=None if regular else 'not estimable: the best invertible point is not a regular maximum',
+                n=n, mu=x[0], omega=x[1], alpha=x[2], gamma=x[3], beta=x[4], se=se, z=zz,
+                p=float(2 * sst.norm.sf(abs(zz))) if np.isfinite(zz) else np.nan, ll=L0, converged=bool(best[2]), regular=regular, newton_ratio=ratio,
+                at_bound=len(at_bound) > 0, equals_start=bool(is_start), n_starts=len(starts), n_unmoved=n_unmoved, n_admissible=len(found),
+                n_reach_best=n_reach, score_max=score_max, lyapunov=ly, n_polished_regular=len(regs),
+                ref_regular_ll=(None if rb is None else -rb[0]), ref_regular_gamma=(None if rb is None else float(rb[1][3])), ref_regular_z=(None if rb is None else rb_z),
+                nonadmissible_best_ll=(None if nb is None else -nb[0]), nonadmissible_best_gamma=(None if nb is None else float(nb[1][3])),
+                nonadmissible_best_beta=(None if nb is None else float(nb[1][4])), nonadmissible_best_lyapunov=(None if nb is None else inv_ok(nb[1])[1]))
 
 def lrv_mat(Vm, M, kind):
     """long-run covariance of the rows of Vm (T x k, mean zero by construction): Bartlett weights 1 - j/M ('fb', fixed-b M = bT) or
@@ -221,6 +304,7 @@ def ols_contrast(y, X, cvec, b=.1, nw_lag=10):
     for kind, M in (('fb', b * Tn), ('nw', nw_lag)):
         Om = lrv_mat(Vm, M, kind); V = Qi @ Om @ Qi / Tn; se = float(np.sqrt(max(c @ V @ c, 1e-300))); out[f'se_{kind}'] = se; out[f't_{kind}'] = out['est'] / se
     out['cv_fb'] = float(LS.kv_cv(b, .975)); out['p_nw'] = float(2 * sst.norm.sf(abs(out['t_nw'])))
+    out['cv_fb_one'] = float(LS.kv_cv(b, .95))                       # one-sided 5% (reference reading only, fix round D-D13-3)
     return out
 
 def corr_boot(a, b, rng, B=5000, floor=10):
@@ -230,7 +314,8 @@ def corr_boot(a, b, rng, B=5000, floor=10):
     A = A - A.mean(1, keepdims=True); Bm = Bm - Bm.mean(1, keepdims=True)
     cs = (A * Bm).sum(1) / np.sqrt((A * A).sum(1) * (Bm * Bm).sum(1))
     est = float(np.corrcoef(a, b)[0, 1])
-    return dict(n=n, est=est, lo=float(np.percentile(cs, 2.5)), hi=float(np.percentile(cs, 97.5)), block=blk, B=B)
+    return dict(n=n, est=est, lo=float(np.percentile(cs, 2.5)), hi=float(np.percentile(cs, 97.5)), block=blk, B=B,
+                lo_one=float(np.percentile(cs, 5.)), hi_one=float(np.percentile(cs, 95.)))   # one-sided 5% bounds (reference only)
 
 def year_asym(day_df, year, rng, start=None, end=None):
     """the three estimators on the days of `year` (origins whose next day is inside the year, 2.3 rule 1)"""
@@ -256,6 +341,10 @@ def year_asym(day_df, year, rng, start=None, end=None):
     out['leverage_sig'] = dict(egarch=bool(eg.get('ok') and eg['gamma'] < 0 and eg['p'] < .05), shar=bool(np.isfinite(sh['t_fb']) and sh['t_fb'] < -sh['cv_fb']), corr=bool(cb['hi'] < 0))
     out['n_inverted_sig'] = int(eg_inv + sh_inv + co_inv); out['n_inverted_sign'] = int(sum(v > 0 for v in out['sign'].values()))
     out['shows'] = out['n_inverted_sig'] >= 2
+    # reference only (not the rule; fix round, D-D13-3): the same reading with one-sided 5% tests in the inverted direction
+    out['inverted_sig_one_sided_ref'] = dict(egarch=bool(eg.get('ok') and eg['gamma'] > 0 and sst.norm.sf(eg['z']) < .05),
+                                             shar=bool(np.isfinite(sh['t_fb']) and sh['t_fb'] > sh['cv_fb_one']), corr=bool(cb['lo_one'] > 0))
+    out['n_inverted_sig_one_sided_ref'] = int(sum(out['inverted_sig_one_sided_ref'].values()))
     return out
 
 # ====================================================================================================================== D13.2 estimators
@@ -585,6 +674,16 @@ def run_D131(key):
     out['years'] = years
     shown = [Y for Y, x in years.items() if x['shows']]
     out['shown_years'] = shown; out['rationale'] = 'present' if shown else 'absent'
+    # reference readings (not the rule; fix round, D-D13-3): one-sided 5% tests, and point signs only, each with the same Binance check
+    ref = {}
+    for lab, fn in (('one_sided_5pct', lambda r: [k for k, s_ in r['inverted_sig_one_sided_ref'].items() if s_]),
+                    ('point_sign', lambda r: [k for k, s_ in r['sign'].items() if s_ > 0])):
+        yrs_ = []
+        for Y in range(2015, 2026):
+            ks = fn(bs[Y])
+            if len(ks) >= 2 and (Y < 2018 or sum(1 for k in ks if bn[Y]['sign'][k] > 0) >= 2): yrs_.append(Y)
+        ref[lab] = dict(shown_years=yrs_, rationale='present' if yrs_ else 'absent')
+    out['reference_readings'] = ref
     out['s3_2026'] = dict(bitstamp=dict(n_inverted_sig=bs[2026]['n_inverted_sig'], shows=bs[2026]['shows']), binance=dict(n_inverted_sig=bn[2026]['n_inverted_sig'], shows=bn[2026]['shows']))
     out['checks'] = check
     return out
@@ -709,7 +808,7 @@ INVENTORY = [
     ('scen4 / scen24 (scenario engine)', 'scenlive / scen', 'prob, 4 and 24 hours', 'minutes only', 'minute windows', 'no daily or on-chain input', 'out of scope (no cross-timeframe daily input)'),
     ('analog_1d / 7d / 30d', 'analog.py', 'prob, 1-30 days', 'minute bars into hourly and daily grids', 'bars labelled <= T - 1 minute only', 'strict by construction', 'out of scope (explicit as-of cut on minutes)'),
     ('arena_meta', 'arena.py, arenadata.hourly_z', 'exposure, 1 day', '11 daily series into hourly decisions',
-     'value of day D used from D+1 00:00 (2 days for FRED series)', 'Coin Metrics rows (mvrv, exflow) complete about D+1 02:00-06:00: the first hours of every day read a row not yet published', 'not run: inputs include the fear-and-greed index (alternative.me, not reachable, 2.1) and the account population is state-dependent'),
+     'value of day D used from D+1 00:00 (2 days for FRED series)', 'Coin Metrics rows (mvrv, exflow) complete about D+1 02:00-06:00: the first hours of every day read a row not yet published; the Binance daily metrics (oi, taker, top from metrics_daily.csv) take the default 1-day lag (LAG.get(name, 1)) while the collector (j_vision) fetches a day\'s file only two days later, so the history reads row D-1 on day D where the live bot has row D-2 (the join that failed for top_vs_crowd)', 'not run: inputs include the fear-and-greed index (alternative.me, not reachable, 2.1) and the account population is state-dependent'),
     ('tf28_<frame> (28-frame learner)', 'learn28.py, tf28.py', 'prob, next candle', 'minutes into the frame\'s own candles', 'closed candles of the same frame', 'no cross-frame join', 'out of scope (no cross-timeframe join)'),
     ('gbm28', 'gbm28.features / run', 'prob, 1 day', 'daily candles; funding and fear-and-greed daily series', 'extra.reindex(day, ffill).shift(1): day D reads D-1', 'funding of D-1 is published by D-1 16:00; strict = current', 'recomputed (without fear-and-greed: not reachable, 2.1)'),
     ('analog2', 'analog2.run (gbm28 features)', 'prob, 1 day', 'as gbm28', 'as gbm28', 'as gbm28', 'recomputed (without fear-and-greed)'),
@@ -957,7 +1056,7 @@ def code_files():
             os.path.join(lib.SNAP, 'magnitude.py'), os.path.join(lib.SNAP, 'histstore.py'), os.path.join(lib.SNAP, 'trials.py')]
 
 CONFIG = {
-    'D13.1': dict(estimators=['EGARCH(1,1) gamma, Gaussian QMLE, sandwich SE', 'SHAR levels on RV5, b+ - b-, fixed-b HAC b=0.1', 'corr(r_t, dlogRV5_t+1), stationary bootstrap 5000'],
+    'D13.1': dict(estimators=['EGARCH(1,1) gamma, Gaussian QMLE on the invertible region (204 starts, unmoved rejected, Nelder-Mead polish; fix round D-D13-11), sandwich SE', 'SHAR levels on RV5, b+ - b-, fixed-b HAC b=0.1', 'corr(r_t, dlogRV5_t+1), stationary bootstrap 5000'],
                   shows='>=2 of 3 significantly inverted (two-sided 5%) on Bitstamp; Binance same point sign 2018-2025', years='2015-2025 (2014 and 2026 reported)', seed=SEED['D13.1']),
     'D13.2': dict(test='Lee-Mykland, K=603 (1m) / 270 (5m), BH q=0.05 per venue x frequency', venues=['bitstamp', 'binance', 'cex mid'], coincidence_min=5,
                   sentinel='z=|r5|/(har5_cal_bc sigma x sqrt(slot share)), grid 3..50 step 0.25, single-venue alarm days <= 1% every venue', seed=SEED['D13.2']),
@@ -974,6 +1073,16 @@ def register_all():
         a, b = WINDOWS[e]; keys[e] = R.register('deterministic', NAMES[e], CONFIG[e], (str(a.date()), str(b.date())), code_files())
     return R, keys
 
+def n_obs(e, x):
+    """n for the register's status lines (2.9; fix round, D-D13-12): D13.1 the Bitstamp days of 2015-2025 scored; D13.2 the Bitstamp-Binance days
+    of the sentinel; D13.3 the leans / calls scored over every recomputed source (current join); D13.4 the near-first-published rows"""
+    try:
+        if e == 'D13.1': return int(sum(r['n_days'] for r in x['venues']['bitstamp'] if 2015 <= r['year'] <= 2025))
+        if e == 'D13.2': return int(x['sentinel']['days_bitstamp_binance'])
+        if e == 'D13.3': return int(sum(int(v.get('current', {}).get('n', v.get('current', {}).get('leans', 0)) or 0) for v in x['sources'].values()))
+        if e == 'D13.4': return int(x['samples']['first']['rows'])
+    except Exception: return None
+
 def main(only=None, rerun_note=None):
     """only=None: the registered run of all four entries. only=[...]: a counted rerun of those entries after a bug fix (2.14, 2.9): each is
     registered again (kind variant, with the note) and its result replaces the crashed one in out/D13/D13.json; the other entries stay."""
@@ -986,6 +1095,8 @@ def main(only=None, rerun_note=None):
     else:
         res = json.load(open(os.path.join(OUTD, 'D13.json'))); R = lib.register(); keys = dict(res['keys'])
         for e in only:
+            if e in res['entries'] and e not in res['errors']:          # keep the superseded result beside the new one (fix round, D-D13-11)
+                res.setdefault('superseded', {})[f'{e}|{res["keys"][e][:16]}'] = res['entries'][e]
             a, b = WINDOWS[e]; keys[e] = R.register('deterministic', NAMES[e], CONFIG[e], (str(a.date()), str(b.date())), code_files(), kind='variant', note=rerun_note)
             res.setdefault('reruns', []).append(dict(entry=e, key=keys[e], first_key=res['keys'][e], note=rerun_note, crash=(res['errors'].pop(e, '') or '')[-600:],
                                                     t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())))
@@ -996,7 +1107,7 @@ def main(only=None, rerun_note=None):
         if only is not None and e not in only: continue
         t1 = time.time()
         try:
-            res['entries'][e] = fn(); res['entries'][e]['secs'] = round(time.time() - t1, 1); R.update(keys[e], 'ran', note='D13 run')
+            res['entries'][e] = fn(); res['entries'][e]['secs'] = round(time.time() - t1, 1); R.update(keys[e], 'ran', n=n_obs(e, res['entries'][e]), note='D13 run')
         except Exception:
             res['errors'][e] = traceback.format_exc()[-3000:]; R.update(keys[e], 'ran', note='D13 run: error, see out/D13/D13.json')
         print(e, 'done', round(time.time() - t1, 1), 's', flush=True)
@@ -1005,7 +1116,7 @@ def main(only=None, rerun_note=None):
     if x and (only is None or 'D13.1' in only) and 'D13.1' not in res['errors']: st['D13.1'] = 'passed' if x['rationale'] == 'present' else 'failed'
     x = res['entries'].get('D13.3')
     if x and (only is None or 'D13.3' in only) and 'D13.3' not in res['errors']: st['D13.3'] = 'passed' if x['no_leak_all_run'] else 'failed'
-    for e, s in st.items(): R.update(keys[e], s, note={'D13.1': 'passed = inverted asymmetry shown in some year 2015-2025; failed = rationale absent',
+    for e, s in st.items(): R.update(keys[e], s, n=n_obs(e, res['entries'][e]), note={'D13.1': 'passed = inverted asymmetry shown in some year 2015-2025; failed = rationale absent',
                                                     'D13.3': 'passed = no leak in every source run; failed = a leak in at least one'}[e])
     res.setdefault('final_status', {}).update(st); res['secs' if only is None else f'secs_rerun_{len(res.get("reruns", []))}'] = round(time.time() - t0, 1)
     json.dump(res, open(os.path.join(OUTD, 'D13.json'), 'w'), indent=1, default=str)

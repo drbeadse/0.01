@@ -1,0 +1,6 @@
+{
+ "primary": "holm",
+ "stepm_stays_primary": false,
+ "written": "2026-12-16 19:47:08",
+ "rule": "D6.2: StepM FWER <= 5% and power >= 1.2 x Holm -> StepM stays primary; otherwise Holm becomes primary in every family"
+}

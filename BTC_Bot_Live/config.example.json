@@ -320,7 +320,11 @@
   "pace_skip_pxd": true,
   "replay_follows_freeze": true,
   "authority_reduce_only": true,
-  "startup_lock": true
+  "startup_lock": true,
+  "hb_pulse": true,
+  "ops_isolated": true,
+  "ops_task_limit_s": 120,
+  "hb_loop_alert_s": 600
  },
  "research_safety": {
   "loop": {
@@ -976,11 +980,13 @@
   "triage_max_per_day": 1
  },
  "guardian": {
-  "_doc": "V0.06: a small separate process (START_WINDOWS.cmd starts it): when the engine stops deciding for stall_min minutes, or stops altogether, it cancels the bot's resting buys (sells and stops stay) and sends Telegram. dry = only record what it would cancel. V0.11: watch_executor = also each live account's executor (its step_ok stamp older than stall_min while the engine is alive: that account's resting buys are cancelled).",
+  "_doc": "V0.06: a small separate process (START_WINDOWS.cmd starts it): when the engine stops deciding for stall_min minutes, or stops altogether, it cancels the bot's resting buys (sells and stops stay) and sends Telegram. dry = only record what it would cancel. V0.11: watch_executor = also each live account's executor (its step_ok stamp older than stall_min while the engine is alive: that account's resting buys are cancelled). V0.11: money_ok = a bar counts as decided only when the account's plan for real money was made (it is in the line's plans; a line without plans: money_ok true), judged per live account by when the line was written, reading back past the newest 16 KB and into last month's file (false = V0.10: status ok or partial, the bar's label, the newest 16 KB only). hb_needs_decision = a stale heartbeat is no stall while every live account still gets a plan for real money written after the heartbeat stopped and within the last 11 minutes: one record and one message, nothing cancelled (false = V0.10: a stale heartbeat alone cancels).",
   "on": true,
   "stall_min": 20,
   "dry": false,
-  "watch_executor": true
+  "watch_executor": true,
+  "money_ok": true,
+  "hb_needs_decision": true
  },
  "tax": {
   "_doc": "V0.06: usd_ils = a dollar-shekel rate for the orders' record (the value of each order in shekels, for your tax report). Empty: data/collect/usd_ils.csv (t,rate) if you keep one, else not recorded.",
@@ -1096,6 +1102,12 @@
   "engine_safety.startup_lock": "S0-22: מנוע אחד לכל תיקיית בוט. הקובץ engine.lock בשורש התיקייה ננעל (נעילה של מערכת ההפעלה, משתחררת כשהתהליך נגמר, גם בקריסה) לפני שמשהו קורא או כותב מצב: שחזור, החזרה, המשך, העברה, איחוד היסטוריה והמבצעים. הפעלה שנייה של אותה תיקייה (הפעלה אוטומטית ליד לחיצה כפולה, כשהעותק הראשון עסוק ולא עונה) יוצאת מיד עם קוד 3 בלי לגעת בכלום, וייבוא של המנוע (evaluate.py) על תיקייה שהבוט רץ בה נעצר. גם השומר של המחשב (one_instance) נלקח לפני כל אלה; כשבוט אחר מחזיק אותו ההפעלה נגמרת, חוץ מהמשך מתיקייה קודמת שבו הבוט הקודם נעצר קודם (וההעברה רק אחרי עצירה מאושרת). קובץ נעילה שלא נפתח (תיקייה לקריאה בלבד) נאמר, וההפעלה ממשיכה כמו V0.10. משתנה בהפעלה הבאה. כבוי = V0.10: אין נעילה, והשומר נבדק רק אחרי כל אלה.",
   "continuity.safe_move": "S0-23: בוט קודם שלא ענה מועבר רק כששום דבר לא מראה שהוא עדיין רץ: הנעילה שלו (V0.11 ואילך), הפורט שלו שעדיין מקבל חיבורים (בוט עסוק), או פעימת לב מ-15 הדקות האחרונות; עצירה שאושרה עכשיו או בדף נחשבת. ההעברה היא פעולה אחת עם יומן (continue_tx.json בשורש התיקייה): שינוי שם לכל חלק, אף פעם לא העתקה ומחיקה; כל שגיאה, או קריסה באמצע, מחזירה את כל החלקים למקומם (גם בהפעלה הבאה). בוט שנסגר ביד לפני פחות מ-15 דקות: התיקייה מתחילה לבד וההמשך מתבצע בהפעלה הבאה. תיקייה חדשה בכונן אחר מהקודמת: נדחה עם הסבר. כבוי = V0.10: העברה אחרי פינג שלא נענה, בלי יומן ובלי דרך חזרה.",
   "continuity.live_strict": "S0-24: הקבצים של החשבון האמיתי (state/live: היומן, יומן השווי, התאום, היסטוריית הפקודות בבורסה, עלויות המילויים) והמשפחות 'real' של המעגל באים מתיקייה קודמת רק כשקובץ המפתח הראשי שלה (secrets/cex_keys.json) הוא של אותו חשבון ראשי (טביעת אצבע זהה), או כשלתיקייה הזו אין מפתח ראשי והיא המשיכה את התיקייה ההיא, או מגיבוי שהרשימה שלו מכילה את אותה טביעת אצבע (גיבויים כוללים עכשיו key_fp: 12 תווים, אף פעם לא מפתח). האישורים של המעגל (מעטפת, אוטונומיה, ממתינים) באים רק מאותו חשבון. כבוי = V0.10: תיקייה בלי מפתחות קיבלה את הקבצים של כל החשבונות.",
-  "continuity.safe_chains": "S0-25: הפנקסים של חשבונות הנייר (state/ledger*.csv), שהמנוע מחשב מחדש מההתחלה של החשבון הזה, לא ממוזגים; ורשומת ההחלטות של תיקייה אחרת נשמרת כמו שהיא ב-state/decisions/imported/<התיקייה>/ (שרשרת ה-hash שלה נבדקת לבד, והשרשרת של התיקייה הזו לא נקטעת). כבוי = V0.10: שניהם מאוחדים, decisions.verify נכשל והנר הראשון הרים התראת שלמות שגויה ('החלטות קודמות השתנו')."
+  "continuity.safe_chains": "S0-25: הפנקסים של חשבונות הנייר (state/ledger*.csv), שהמנוע מחשב מחדש מההתחלה של החשבון הזה, לא ממוזגים; ורשומת ההחלטות של תיקייה אחרת נשמרת כמו שהיא ב-state/decisions/imported/<התיקייה>/ (שרשרת ה-hash שלה נבדקת לבד, והשרשרת של התיקייה הזו לא נקטעת). כבוי = V0.10: שניהם מאוחדים, decisions.verify נכשל והנר הראשון הרים התראת שלמות שגויה ('החלטות קודמות השתנו').",
+  "guardian.money_ok": "S0-26: השומר סופר נר כמוחלט רק כשנבנתה בו התוכנית לכסף האמיתי של החשבון: החשבון מופיע ב-plans של השורה (החשבונות שהתוכנית שלהם נושאת את מזהה הנר), ובשורה בלי plans: money_ok אמת. כל חשבון בכסף אמיתי נבדק לפי הנרות שלו (חשבון שמקבל תוכניות לא נפגע מכך שהתוכנית של חשבון אחר נכשלת), לפי הזמן שבו השורה נכתבה במחשב הזה (written; התווית של הנר הולכת לפי השעון של הבורסה). כשהשורות האחרונות לא מכילות נר מוחלט הרשומה נקראת אחורה (גם אחרי 16 KB, וגם הקובץ של החודש הקודם) עד שנמצא אחד או עד stall_min ועוד 6 דקות אחורה. אחרי 25 דקות בלי תוכנית לכסף האמיתי, פקודות הקנייה של הבוט בחשבון הזה מבוטלות (מכירות ופקודות הגנה נשארות), פעם אחת לכל אירוע לכל חשבון, עם הודעה. כבוי = V0.10: נר 'partial' שהתוכנית לכסף האמיתי נכשלה בו נספר כמוחלט, נר 'failed' אחרי שהתוכניות נמסרו לא נספר, ורק 16 KB אחרונים של הקובץ האחרון נקראו ('אין שם' = 'אין תקיעה').",
+  "guardian.hb_needs_decision": "S0-27: דופק ישן מ-stall_min דקות אינו תקיעה כל עוד כל חשבון בכסף אמיתי עדיין מקבל תוכנית לכסף האמיתי שנכתבה אחרי שהדופק נעצר ובתוך 11 הדקות האחרונות (המנוע רץ; משימות הרקע שלו חלקו את החוט של הדופק עד V0.11). נרשם פעם אחת (heartbeat_only) ונשלחת הודעה אחת; שום דבר לא מבוטל. מנוע שנפל לא מקבל את ההקלה: התוכנית האחרונה שלו ישנה כמו הדופק האחרון שלו. כבוי = V0.10: דופק ישן לבדו מבטל את הקניות.",
+  "engine_safety.hb_pulse": "S0-27: הדופק (state/heartbeat.csv, מה שהשומר ומאתר ההתקנות קוראים) נכתב כל דקה מחוט משלו (pulse_loop, נשמר ומופעל מחדש כמו שאר הלולאות), ולא בין משימות הרקע של הדקה; משימה איטית (נעילה של חשבון שמוחזקת בזמן פניות ל-CEX.IO, הרשת, קובץ) כבר לא נראית כמנוע מת. הדופק גם בודק את לולאת משימות הרקע עצמה: כשהמעבר שלה ישן מ-hb_loop_alert_s שניות (600) נשלחת הודעה אחת (והמחסנית שלה ביומן), ועוד אחת כשהיא זזה שוב. כבוי = V0.10: לולאת משימות הרקע כותבת את הדופק, והחוט של הדופק לא עושה דבר.",
+  "engine_safety.ops_isolated": "S0-27: כל משימה של הדקה (בדיקת החיות, ops_ping, הממשל, נתוני הזירה, בריאות הזירה, התאומים והפעלה מחדש של מדד הביצועים, שורת השירות) רצה בחוט משלה, והלולאה מחכה לה עד ops_task_limit_s שניות (120). משימה שלא חזרה לא מורצת שוב עד שתחזור, ואחרי המגבלה נאמרת פעם אחת (ביומן עם המחסנית שלה, בטלגרם, ובדף שירות במשימות הרקע), ועוד פעם כשהיא חוזרת; שאר המשימות ושומר התקיעה ממשיכים. הסנכרון של הדולרים השמורים לבקשת קציר מהדקה מחכה עד 5 שניות לנעילה של חשבון כשהסכום משתנה, ואחרת מנסה שוב בדקה הבאה (בקשה וביטול עדיין מחכים לה). כבוי = V0.10: הכול רץ בתוך הלולאה, משימה תקועה עוצרת אותה, והדקה מחכה לנעילה של כל חשבון.",
+  "engine_safety.ops_task_limit_s": "S0-27: כמה שניות לולאת הדקה מחכה למשימת רקע לפני שהיא נאמרת כתקועה וממשיכה בלעדיה (ברירת מחדל 120).",
+  "engine_safety.hb_loop_alert_s": "S0-27: אחרי כמה שניות בלי מעבר של לולאת משימות הרקע הדופק מודיע עליה (ברירת מחדל 600)."
  }
 }

@@ -1,0 +1,43 @@
+{
+ "written": "2026-12-16 19:47:08",
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+ "entry": "D6.3 methodology-H9",
+ "use": "printed beside every S3 number (PREREG 2.11 e): an S3 annualized SR or t below these is consistent with selection noise",
+ "K": 145,
+ "openings": [
+  [
+   "9.9.24",
+   28
+  ],
+  [
+   "V0.03",
+   2
+  ],
+  [
+   "V0.05",
+   37
+  ],
+  [
+   "V0.06",
+   11
+  ],
+  [
+   "9.9.24 (uncounted, as recorded)",
+   28
+  ],
+  [
+   "V0.03 (uncounted, as recorded)",
+   2
+  ],
+  [
+   "V0.05 (uncounted, as recorded)",
+   37
+  ]
+ ],
+ "best_annualized_sr_null_q95": 2.594446059684841,
+ "best_t_null_q95": 2.5944460596848407,
+ "best_t_nw10_null_q95": 2.935016671003617,
+ "dedup_K": 78,
+ "dedup_best_sr_q95": 2.491885751927812,
+ "dedup_best_t_q95": 2.491885751927812
+}

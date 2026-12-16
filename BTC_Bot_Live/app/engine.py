@@ -201,6 +201,9 @@ ENGINE_V006.update(pace_skip_pxd='V0.11: V5 ו-V6 על נייר מסומנים �
 # V0.11 (stage 0, batch B7: S0-22 of the audits), with its own switch (off = V0.10's behaviour). Read at the top of this file by instlock.on (config.json,
 # then config.example.json, then this page's override in state/engine_safety_set.json): a change takes effect at the next start.
 ENGINE_V006.update(startup_lock='V0.11: מנוע אחד לכל תיקיית בוט (engine.lock), נלקח לפני שמשהו קורא או כותב מצב; הפעלה שנייה של אותה תיקייה יוצאת מיד, והשומר של המחשב נלקח לפני השחזור, ההמשך, ההעברה והאיחוד (משתנה בהפעלה הבאה)')
+# V0.11 (stage 0, batch B8: S0-27 of the audits), each with its own switch (off = V0.10's behaviour)
+ENGINE_V006.update(hb_pulse='V0.11: הדופק (heartbeat.csv, מה שהשומר קורא) נכתב מחוט משלו; חוט משימות הרקע שנתקע לא נראה כמנוע מת, והדופק מודיע כשהוא לא מתקדם 10 דקות',
+                   ops_isolated='V0.11: כל משימת רקע של הדקה (הממשל, החיות, בריאות הזירה, התאומים, שורת השירות) בחוט משלה עם מגבלת זמן; משימה תקועה מדווחת פעם אחת ולא מעכבת את האחרות, והדקה לא ממתינה יותר מ-5 שניות לנעילה של חשבון')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
 except Exception: pass
@@ -3003,12 +3006,79 @@ def stall_exit(why):
     try: flush_rec()
     except Exception: pass
     time.sleep(2); os._exit(2)
+HBL={'t':None,'th':None,'late':None}       # V0.11 (S0-27): when heartbeat_loop's pass began, its thread, and since when the pulse said it is late
+def pulse_loop(every_s=60):
+    """V0.11 (S0-27, engine_safety.hb_pulse, default on): the heartbeat line (state/heartbeat.csv: the guardian and the install finder read it)
+    from a thread that does nothing else. Until V0.11 heartbeat_loop wrote it between its ~10 minute tasks, so one slow task (an executor's
+    lock held across CEX.IO calls, the network, a file) stopped the heartbeat, and the guardian cancelled the resting buys of a healthy engine.
+    It also watches heartbeat_loop itself (hbl_watch), whose hang the heartbeat no longer shows. Off: heartbeat_loop writes it (V0.10)."""
+    while True:
+        if ES('hb_pulse',True):
+            OPS.heartbeat(HOME)
+            try: hbl_watch()
+            except Exception: pass
+        time.sleep(every_s)
+def _stack_of(th):
+    try:
+        fr_=sys._current_frames().get(th.ident) if th is not None else None
+        return ''.join(traceback.format_stack(fr_)[-6:])[-800:] if fr_ is not None else ''
+    except Exception: return ''
+def hbl_watch(now=None):
+    """V0.11 (S0-27): heartbeat_loop runs the stall guard, governance, the liveness and twin checks; with the pulse on, its hang no longer
+    stops the heartbeat. Said once (the log with its stack, Telegram) when its pass is older than engine_safety.hb_loop_alert_s (600 s), and
+    once when it moves again. Returns 'late' while it is."""
+    now=time.time() if now is None else now; t_=HBL.get('t')
+    if t_ is None: return None
+    if now-t_>float(ES('hb_loop_alert_s',600) or 600):
+        if HBL.get('late') is None:
+            HBL['late']=t_; log('heartbeat loop stuck',f'{now-t_:.0f}s',_stack_of(HBL.get('th')))
+            tg(f"⚠️ לולאת משימות הרקע של המנוע לא התקדמה {int((now-t_)/60)} דקות: שומר התקיעה, הממשל, בדיקת החיות ובדיקת התאומים לא רצים עכשיו. הדופק ממשיך להיכתב.")
+        return 'late'
+    if HBL.get('late') is not None: HBL['late']=None; log('heartbeat loop moving again'); tg('✅ לולאת משימות הרקע של המנוע חזרה לרוץ.')
+    return None
+OPST={}                                     # V0.11 (S0-27): the minute tasks' threads (ops_call): name -> thread, start, limit, stuck, calls
+def _ops_stuck(name,r_):
+    r_['stuck']=True; log('ops task stuck',name,f"{time.time()-r_['t']:.0f}s",_stack_of(r_.get('th')))
+    tg(f"⚠️ משימת הרקע '{name}' לא חזרה אחרי {time.time()-r_['t']:.0f} שניות. הדופק ושאר המשימות ממשיכים; היא לא תורץ שוב עד שתחזור.")
+def ops_call(name,fn,*a,quiet=False):
+    """V0.11 (S0-27, engine_safety.ops_isolated, default on): one minute task of heartbeat_loop, in a thread of its own, waited for at most
+    engine_safety.ops_task_limit_s (120 s). A task whose last call has not returned is not called again (the loop goes on without it); past its
+    limit it is said once (the log with its stack, Telegram, OPST for the page), and once more when it returns. Its exception is logged under
+    its name (quiet: not at all, as V0.10 did for that task). Off: called inline and its exception goes to the caller (V0.10), unless a copy
+    started while the switch was on has not returned yet (then it is not run beside it)."""
+    r_=OPST.get(name)
+    if not ES('ops_isolated',True):
+        if r_ and r_['th'].is_alive(): return None
+        return fn(*a)
+    now=time.time()
+    if r_ and r_['th'].is_alive():
+        if not r_.get('stuck') and now-r_['t']>r_['limit']: _ops_stuck(name,r_)
+        return None
+    if r_ and r_.get('stuck'): log('ops task returned',name,f"{now-r_['t']:.0f}s"); tg(f"✅ משימת הרקע '{name}' חזרה.")
+    try: lim=float(ES('ops_task_limit_s',120) or 120)
+    except Exception: lim=120.
+    def body():
+        try: fn(*a)
+        except Exception:
+            if not quiet: log(name,traceback.format_exc()[-300:])
+    th=threading.Thread(target=body,name='ops_'+name,daemon=True); OPST[name]=dict(th=th,t=now,limit=lim,stuck=False,n=(r_ or {}).get('n',0)+1)
+    th.start(); th.join(lim)
+    if th.is_alive() and not OPST[name].get('stuck'): _ops_stuck(name,OPST[name])
+    return None
+def _twins_perf(): twins_tick(); perf_restart_auto()
+def ops_view():
+    """V0.11 (S0-27): the minute tasks (running, seconds since their last start, stuck, calls) and heartbeat_loop's pass, for the page"""
+    out={n_:dict(running=r_['th'].is_alive(),since=round(time.time()-r_['t']),stuck=bool(r_.get('stuck')),n=r_.get('n')) for n_,r_ in list(OPST.items())}
+    if HBL.get('t') is not None: out['_heartbeat_loop']=dict(since=round(time.time()-HBL['t']),late=HBL.get('late') is not None)
+    return out
 def heartbeat_loop():
     nb=0; no_=0
     while True:
-        OPS.heartbeat(HOME); time.sleep(60)
+        HBL.update(t=time.time(),th=threading.current_thread())       # V0.11 (S0-27): this pass began (the pulse watches it)
+        if not ES('hb_pulse',True): OPS.heartbeat(HOME)                 # V0.11 (S0-27): with engine_safety.hb_pulse on, pulse_loop writes it
+        time.sleep(60)
         try:
-            if ES('liveness_watch'): LVW.step(STARTED,off=liveness_off())
+            if ES('liveness_watch'): ops_call('liveness',lambda: LVW.step(STARTED,off=liveness_off()))
         except Exception: log('liveness',traceback.format_exc()[-300:])
         if time.time()>no_: no_=time.time()+600; threading.Thread(target=scan_others,daemon=True).start()
         if CUR and not OPPS['busy'] and OPPS['day']!=CUR.get('day') and time.time()-STARTED>300:
@@ -3021,20 +3091,21 @@ def heartbeat_loop():
                     r_=TL.auto_backup(HOME,PKG)
                     if r_: log('auto backup',r_)
                 except Exception as e: log('auto backup failed',type(e).__name__)
-        try: ops_ping()
+        # V0.11 (S0-27, engine_safety.ops_isolated): each task in its own thread with a limit (ops_call); off: inline, as V0.10
+        try: ops_call('ops_ping',ops_ping,quiet=True)
         except Exception: pass
-        try: gov_tick()
+        try: ops_call('governance',gov_tick)
         except Exception: log('governance',traceback.format_exc()[-300:])
-        try: venue_meta_daily()
+        try: ops_call('venue meta',venue_meta_daily,quiet=True)
         except Exception: pass
-        try: venue_health_hourly()
+        try: ops_call('venue health',venue_health_hourly)
         except Exception: log('venue health',traceback.format_exc()[-300:])
-        try: twins_tick(); perf_restart_auto()
+        try: ops_call('twins',_twins_perf,quiet=True)      # twins_tick(); perf_restart_auto()
         except Exception: pass
         h_=time.strftime('%Y-%m-%d %H',time.gmtime())
         if AISX['h']!=h_ and time.time()-STARTED>900 and ES('aisuper',True):
             AISX['h']=h_; JOBS.thread('aisuper',aisuper_job,wait=600,tries=0)
-        try: slo_daily()
+        try: ops_call('slo',slo_daily)
         except Exception: log('slo',traceback.format_exc()[-300:])
         try:
             # stall guard: no 5-minute bar processed for 45 minutes while running means something hangs; exit so START_WINDOWS.cmd restarts
@@ -4267,18 +4338,28 @@ def gov_cancel(kind,why,sync=True):
         tg(f"✖️ {p_.get('he')}: בוטל ({why})")
         if sync and _gov_acct(kind): _hv_reserve_sync(_gov_acct(kind))
     return dict(ok=True,cancelled=bool(p_))
-def _hv_reserve_sync(only=None):
+def _hv_reserve_sync(only=None,wait=None):
     """V0.10: the budget of a request to turn the harvest to real money is set aside in its account while the request waits (LiveBot.hv_reserve:
     the core does not plan with it, the other sleeves do not spend it), and given back when it applies, is cancelled or fails. Until V0.09 the
     core spent those dollars a minute after the request, and it failed 24 hours later ("bigger than the free dollars"). Called on every
     request and cancel (only: that request's account) and every minute (gov_tick: every account, one lock at a time), so the accounts follow
-    governance.json."""
+    governance.json.
+    V0.11 (S0-27, engine_safety.ops_isolated): wait = seconds the minute tick waits for an account's lock when its reserve does change (a step
+    holding it through CEX.IO calls); past that the account is synced the next minute. None (a request, a cancel; the switch off): as V0.10."""
     P_=_gov_load().get('pending') or {}
     for n_,b_ in list(ACCTS.items()):
         if b_ is None or (only is not None and n_!=only): continue
-        p_=P_.get('harvest_real:'+n_)
-        try: b_.hv_set_reserve(bool(p_),(p_.get('args') or {}).get('budget') if p_ else None)
+        p_=P_.get('harvest_real:'+n_); on_=bool(p_); bud_=(p_.get('args') or {}).get('budget') if p_ else None
+        lk_=getattr(b_,'lock',None) if wait is not None else None
+        if lk_ is not None:
+            try: same_=bool(b_.safe('hv_reserve_nolock',True)) and bool(b_._hv_reserve_same(on_,bud_))      # nothing changes: no lock (V0.11 B0)
+            except Exception: same_=False
+            if same_: lk_=None
+            elif not lk_.acquire(timeout=wait): log('harvest reserve',n_,'executor busy: next minute'); continue
+        try: b_.hv_set_reserve(on_,bud_)
         except Exception as e_: log('harvest reserve',n_,repr(e_)[:200])
+        finally:
+            if lk_ is not None: lk_.release()
 def _gov_same(k_,p_):
     """V0.10: the request p_ of kind k_ is still the one that waits (not cancelled, not replaced by a new request) in governance.json"""
     c_=(_gov_load().get('pending') or {}).get(k_); return _gov_is(c_,p_)
@@ -4395,7 +4476,7 @@ def gov_tick():
             if tries_==1: tg(f"⏳ {p_.get('he')}: הגיע הזמן, אבל עוד לא הופעל ({err_}). הבוט מנסה שוב כל דקה עד {time.strftime('%H:%M',time.gmtime(until_))} UTC, והדולרים נשארים שמורים לו.")
             continue
         tg(f"{'✅' if ok_ else '⚠️'} {p_.get('he')}: {'נכנס לתוקף' if ok_ else 'לא הופעל: '+str(err_)}")
-    _hv_reserve_sync()
+    _hv_reserve_sync(wait=5. if ES('ops_isolated',True) else None)        # V0.11 (S0-27): a busy executor is synced the next minute
     return [k_ for k_,_ in due_]
 def capital_view():
     """V0.06 (the research: deposits are the main growth lever; the cliff): the real account's value against the cliff (about $52, where a
@@ -4708,7 +4789,7 @@ def aisuper_tool(name,inp):
     elif name=='attribution': out=attrib_view()
     elif name=='service_health':
         out=dict(slo=(slo_view().get('rows') or [])[-14:],stalls=_jl_tail(f'{HOME}/state/stall.jsonl',20)[-10:],guardian=_jl_tail(f'{HOME}/state/guardian.jsonl',20)[-10:],
-                 venue=_jl_tail(f'{HOME}/state/venue_health.jsonl',48)[-24:],heartbeat=(slo_view().get('heartbeat')),jobs=(JOBS.view() if hasattr(JOBS,'view') else None))
+                 venue=_jl_tail(f'{HOME}/state/venue_health.jsonl',48)[-24:],heartbeat=(slo_view().get('heartbeat')),jobs=(JOBS.view() if hasattr(JOBS,'view') else None),ops_tasks=ops_view())
     elif name=='data_health':
         seen_={}
         try: seen_=json.load(open(f'{HOME}/data/collect/_seen/_state.json',encoding='utf-8'))
@@ -7172,7 +7253,7 @@ if __name__=='__main__':
     print(f'Report page: http://127.0.0.1:{PORT}  (OPEN_BOT.url in the bot folder opens it)')
     if os.environ.get('BOT_OPEN')=='1': threading.Timer(2.,lambda: webbrowser.open(f'http://127.0.0.1:{PORT}/')).start()
     KA[0]=OPS.keep_awake()
-    for n_,f_ in (('heartbeat',heartbeat_loop),('px_feed',px_feed_loop),('snapshots',snap_loop),('missed',missed_loop),('x28',x28_sched)): SUP.keep(n_,f_)
+    for n_,f_ in (('pulse',pulse_loop),('heartbeat',heartbeat_loop),('px_feed',px_feed_loop),('snapshots',snap_loop),('missed',missed_loop),('x28',x28_sched)): SUP.keep(n_,f_)
     SUP.keep('telegram',tg_loop); RPT[0]=SCX.Reporter(HOME,conf.get("telegram_report_hour",6)); RPT[0].hour=int(RPT[0].st.get("hour",RPT[0].hour)); ALR[0]=SCX.Alerts(HOME); SUP.keep('report',report_loop); SUP.keep('selfcheck',selfcheck_loop)
     threading.Thread(target=srv.serve_forever,daemon=True).start(); log(f'report page: http://127.0.0.1:{PORT}')
     def guard():
