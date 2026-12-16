@@ -804,6 +804,7 @@ class LiveBot:
             txt = (f"קובץ המצב {'חסר' if r.get('missing') else 'לא היה קריא'}: הספרים נקראו מהעותק {r['name']} מ-{when_} UTC. "
                    'פקודות שנשלחו אחריו נבדקות מול הבורסה (מילוי שהיתרה מראה נרשם).')
             if r.get('forced_off'): txt += ' המסחר האמיתי כובה' + (' (העותק ישן מהשחזור האחרון)' if r.get('after_restore') else '') + ': הפעל מחדש כשאתה מוכן.'
+            elif getattr(self, '_gen_hold_t', None) is not None: txt += ' קניות חדשות ממתינות עד שהבדיקה הזו רצה (מכירות ממשיכות).'
             self._event('fix', txt, push=True)
         if self._unreadable: self._event('error', str(self.st['halts'][0].get('reason') if self.st.get('halts') else 'state_unreadable'), push=True)
 
@@ -2675,14 +2676,17 @@ class LiveBot:
         if rec.get('side') != 'sell': return False
         if rec.get('lost_t'): return True
         s = rec.get('sleeve'); lv = rec.get('hv_lot')
-        return any(r is not rec and r.get('lost_t') and r.get('side') == 'sell' and r.get('sleeve') == s and (s != 'harvest' or r.get('hv_lot') == lv) for r in self.st['orders'].values())
+        w_ = float(self.safe('lost_watch_days', 7) or 0) * 86400
+        return any(r is not rec and r.get('lost_t') and r.get('side') == 'sell' and r.get('sleeve') == s and (s != 'harvest' or r.get('hv_lot') == lv)
+                   and self.clock() - float(r['lost_t']) <= max(w_, 86400.) for r in self.st['orders'].values())
 
     def _sale_to_core(self, rec, q, px):
         """V0.11 (B1 fix round, safety.lost_sell_book): a sale filled after its lot was already sold (two sales went out because one was lost): the
         BTC it sold was not the lot's any more, so it is booked against the core (the rest of the account), which then trades back to its target.
         B1 dropped it: the books held BTC the exchange no longer had (a balance mismatch)."""
-        c = self.st['core']; b0 = float(c.get('btc') or 0.); t_ = min(b0, float(q)); c['btc'] = b0 - t_; c['pending'] = True
-        rec['sold_core'] = round(float(rec.get('sold_core') or 0.) + t_, 8)
+        c = self.st['core']; b0 = float(c.get('btc') or 0.); t_ = min(b0, float(q))
+        if t_ <= 1e-12: return                         # the core's books hold nothing (an earlier repair already took it off): nothing to book
+        c['btc'] = b0 - t_; c['pending'] = True; rec['sold_core'] = round(float(rec.get('sold_core') or 0.) + t_, 8)
         self._event('fix', f"{SLEEVE_HE.get(rec.get('sleeve'), rec.get('sleeve'))}: מכירה {rec.get('cid')} התמלאה ({float(q):.8f} BTC ב-{float(px or 0):,.1f}$) אחרי שהמנה שלה כבר נמכרה "
                     f"(מכירה קודמת לא נמצאה בבורסה ונשלחה שוב). {t_:.8f} BTC נרשמו כמכירה מהליבה, שחוזרת ליעד שלה.", push=True)
 
@@ -2792,7 +2796,8 @@ class LiveBot:
         until the backstop for own fills the books never saw has run (_orphan_done) or state_gen_hold_min minutes from the start"""
         t = getattr(self, '_gen_hold_t', None)
         if t is None: return False
-        if getattr(self, '_orphan_done', True) or not self.safe('state_gen_hold', True) or self.st.get('mode') != 'live' or self.clock() - t >= float(self.safe('state_gen_hold_min', 30) or 0) * 60:
+        if (getattr(self, '_orphan_done', True) or not self.safe('state_gen_hold', True) or self.st.get('mode') != 'live' or not self.safe('orphan_recover', True)
+                or not self.cfg.get('adopt_external', True) or self.clock() - t >= float(self.safe('state_gen_hold_min', 30) or 0) * 60):      # (no backstop to wait for)
             self._gen_hold_t = None; return False
         return True
 
@@ -3795,10 +3800,6 @@ class LiveBot:
                     done = not any(l['id'] == lot['id'] for l in L.lots)
                     got_ = (usd - fee - cost_) if self.safe('hv_partial_closed', True) else (usd - fee - (lot.get("amt", 0) if not done else 0))      # 9.9.3: the result of this part
                     self._hv_ev('sell', f'קציר טווח: מנה {lot["id"]} ' + ('נמכרה' if done else 'נמכרה חלקית') + f', {q:.6f} BTC ב-{px:,.1f}$, רווח {pnl*100:+.2f}% ({got_:+.4f}$ על החלק הזה)', push=True)
-                    if done and self.safe('lost_sell_book', True) and self._lost_sib(rec):
-                        # V0.11 (B1 fix round): the lot is sold; another sale of it that still works (sent while this one was lost) would sell BTC that is not the lot's
-                        for r_ in list(self.st['orders'].values()):
-                            if r_ is not rec and not r_.get('final') and r_.get('sleeve') == 'harvest' and r_.get('side') == 'sell' and r_.get('hv_lot') == lot['id']: self._cancel(r_, why='המנה כבר נמכרה במכירה שלא נמצאה קודם')
             elif q > 1e-12 and self.safe('lost_sell_book', True) and self._lost_sib(rec):
                 self._sale_to_core(rec, q, usd / q)          # V0.11 (B1 fix round): the lot was already sold by the other sale (one of them was lost)
         R.update(L.dump())
@@ -4528,11 +4529,14 @@ class LiveBot:
         if c.get('day') != day or c.get('target') is None:
             c.update(target=float(t), day=day, pending=True); self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy'))
         if self.safe('lost_hold', True):
-            # V0.11 (S0-10 fix round): a lost core buy that resolved (found, or its hold ended without it): the core looks at its target again, so a
-            # move made without it is completed (or a late fill traded back) now, not at the next daily target
-            lc_ = self._lost_cids('core')
-            if set(c.get('lost_cids') or ()) - set(lc_): c['pending'] = True
-            if lc_: c['lost_cids'] = lc_
+            # V0.11 (S0-10 fix round): a lost core buy that resolved (final: found filled or cancelled, or its hold ended without it): the core looks at
+            # its target again, so a move made without it is completed (or a late fill traded back) now, not at the next daily target. One found open
+            # again is watched until it is final (a new move beside it could buy twice).
+            lc_ = set(self._lost_cids('core')); tr_ = set(c.get('lost_cids') or ())
+            dn_ = {x_ for x_ in tr_ - lc_ if (self.st['orders'].get(x_) or {}).get('final', True)}
+            if dn_: c['pending'] = True
+            kp_ = sorted(lc_ | (tr_ - lc_ - dn_))
+            if kp_: c['lost_cids'] = kp_
             else: c.pop('lost_cids', None)
         if not c.get('pending'):
             # 8.0: a gap below the minimum is kept and looked at again every hour (price and value move), instead of waiting a whole day

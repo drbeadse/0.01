@@ -623,8 +623,10 @@ def walk_gbm(X, ylogvar, h):
     i = MINTRAIN
     while i < N:
         n = i - h; k = np.isfinite(ylogvar[:n])
-        m = HGB(**LS.GBM).fit(Xv[:n][k], ylogvar[:n][k]); e = ylogvar[:n][k] - m.predict(Xv[:n][k])
-        te = slice(i, min(i + REFIT, N)); pred[te] = m.predict(Xv[te]); fac[te] = float(np.mean(np.exp(e)))
+        # an input that does not exist in the training rows yet (all missing or constant) is left out of this fit
+        cols = [j for j in range(Xv.shape[1]) if len(np.unique(Xv[:n][k][:, j][np.isfinite(Xv[:n][k][:, j])])) >= 2]
+        m = HGB(**LS.GBM).fit(Xv[:n][k][:, cols], ylogvar[:n][k]); e = ylogvar[:n][k] - m.predict(Xv[:n][k][:, cols])
+        te = slice(i, min(i + REFIT, N)); pred[te] = m.predict(Xv[te][:, cols]); fac[te] = float(np.mean(np.exp(e)))
         i += REFIT
     return pred, fac
 
@@ -807,11 +809,11 @@ def mix_quantile(comps, w_s, tau, lo=-60., hi=60.):
     the sorted pool; vectorized over w_s"""
     w_s = np.asarray(w_s, float); a = np.full(len(w_s), lo); b = np.full(len(w_s), hi)
     def F(cp, x):
-        # P(z <= x): left tail by the loss L = -z, right tail by z, empirical in between
-        zs = cp['z']; n = len(zs); emp = np.searchsorted(zs, x, side='right') / n
+        # P(z <= x): left tail by the loss L = -z, right tail by z, the (posterior-weighted) empirical CDF in between
+        zs = cp['z']; k = np.searchsorted(zs, x, side='right'); emp = np.where(k > 0, cp['cw'][np.maximum(k - 1, 0)], 0.)
         tl, tr = cp['L'], cp['R']
-        yl = np.maximum(-x - tl['u'], 0.); Fl = tl['k'] / n * np.maximum(1 + tl['xi'] * yl / tl['beta'], 1e-300) ** (-1 / tl['xi'])
-        yr = np.maximum(x - tr['u'], 0.); Fr = 1 - tr['k'] / n * np.maximum(1 + tr['xi'] * yr / tr['beta'], 1e-300) ** (-1 / tr['xi'])
+        def g(y, t): return np.maximum(1 + t['xi'] * y / t['beta'], 1e-300) ** (-1 / t['xi']) if abs(t['xi']) > 1e-8 else np.exp(-y / t['beta'])
+        Fl = tl['share'] * g(np.maximum(-x - tl['u'], 0.), tl); Fr = 1 - tr['share'] * g(np.maximum(x - tr['u'], 0.), tr)
         return np.where(-x > tl['u'], Fl, np.where(x > tr['u'], Fr, emp))
     for _ in range(60):
         m = (a + b) / 2; v = w_s * F(comps[0], m) + (1 - w_s) * F(comps[1], m)
@@ -820,6 +822,29 @@ def mix_quantile(comps, w_s, tau, lo=-60., hi=60.):
 
 def evt_comp(z):
     zs = np.sort(z[np.isfinite(z)]); return dict(z=zs, L=evt_tail(-zs), R=evt_tail(zs), n=len(zs))
+
+def wquantile(x, w, q):
+    o = np.argsort(x); xs = x[o]; cw = np.cumsum(w[o]); cw = cw / cw[-1]
+    return float(xs[min(np.searchsorted(cw, q), len(xs) - 1)])
+
+def gpd_fit_w(y, w):
+    """GPD (xi, beta) on excesses y by weighted ML (loc 0); xi in [-0.5, 0.95]"""
+    xi0, be0 = gpd_fit(y)
+    def nll(th):
+        xi, lb = th; be = math.exp(lb); t = 1 + xi * y / be
+        if np.any(t <= 0): return 1e12
+        return -np.sum(w * (-lb - (1 + 1 / xi) * np.log(t))) if abs(xi) > 1e-8 else -np.sum(w * (-lb - y / be))
+    r_ = sopt.minimize(nll, [min(max(xi0, -.4), .9), math.log(be0)], method='L-BFGS-B', bounds=[(-.5, .95), (math.log(be0) - 5, math.log(be0) + 5)])
+    return float(r_.x[0]), float(math.exp(r_.x[1]))
+
+def evt_tail_w(L, w, p_tail=.075):
+    """posterior-weighted McNeil-Frey tail: u = the weighted 92.5% quantile of the losses, weighted GPD on the excesses; k/n = the weight share"""
+    u = wquantile(L, w, 1 - p_tail); m = L > u; xi, be = gpd_fit_w(L[m] - u, w[m])
+    return dict(u=u, xi=xi, beta=be, share=float(w[m].sum() / w.sum()))
+
+def evt_comp_w(z, w):
+    ok = np.isfinite(z) & (w > 0); z = z[ok]; w = w[ok]; o = np.argsort(z); zs = z[o]; ws = w[o]; cw = np.cumsum(ws) / ws.sum()
+    return dict(z=zs, cw=cw, L=evt_tail_w(-z, w), R=evt_tail_w(z, w), n=len(zs), weight=float(w.sum()))
 
 def b72_inputs(D):
     """daily rows from 2014: engine-close h-day returns, sigma-hat (h = 1, 5, 7), CQR features"""
@@ -877,14 +902,12 @@ def b72_models(D, I, seed, cov=None, horizons=((1, 'all'), (5, 'nocqr'), (7, 'cq
                 # EVT with a 2-state HMM stress probability
                 ob = obs[1:i]; okb = np.isfinite(ob)              # 1-day obs of days 1..i-1 (label-closed at the refit, n = i - h)
                 P_, gam = hmm2_fit(ob[okb])
-                st_day = np.full(N, -1); dd = np.arange(1, i)[okb]; st_day[dd] = np.argmax(gam, 1)
-                sidx = np.arange(n_tr); first = sidx + 1                     # the first day of the window of origin s
-                stt = np.where(first < N, st_day[np.minimum(first, N - 1)], -1)
-                zz = z[:n_tr]; ok = np.isfinite(zz) & (stt >= 0)
-                comps = []
-                for s_ in (P_['stress'], 1 - P_['stress']):
-                    zc = zz[ok & (stt == s_)]
-                    comps.append(evt_comp(zc) if len(zc) >= 100 else evt_comp(zz[ok]))
+                gday = np.full((N, 2), np.nan); dd = np.arange(1, i)[okb]; gday[dd] = gam      # smoothed state probabilities by day
+                first = np.minimum(np.arange(n_tr) + 1, N - 1)                               # the first day of the window of origin s
+                gs = gday[first]; zz = z[:n_tr]; ok = np.isfinite(zz) & np.all(np.isfinite(gs), 1)
+                # components weighted by the posterior state probability of each window's first day (soft, as EM: the mixture of the
+                # two components with the mean predicted probability reproduces the pooled distribution)
+                comps = [evt_comp_w(zz[ok], gs[ok, s_]) for s_ in (P_['stress'], 1 - P_['stress'])]
                 al = hmm2_filter(obs, P_)                         # al[t] uses obs through day t
                 pred = al @ P_['A']                               # state probabilities for day t + 1
                 ws = pred[blk, P_['stress']]
@@ -897,7 +920,8 @@ def b72_models(D, I, seed, cov=None, horizons=((1, 'all'), (5, 'nocqr'), (7, 'cq
                     esv[:, j] = np.mean(np.c_[[mix_quantile(comps, ws, u) for u in us]], 0)
                 mh['es'][blk] = sg[blk, None] * esv
                 hmm_log.append(dict(row=int(i), day=str(idx[i].date()), stress_var=float(P_['var'][P_['stress']]), calm_var=float(P_['var'][1 - P_['stress']]),
-                                    p_stay_stress=float(P_['A'][P_['stress'], P_['stress']]), n_stress=int((stt[ok] == P_['stress']).sum()), n=int(ok.sum()), iters=P_['iters']))
+                                    p_stay_stress=float(P_['A'][P_['stress'], P_['stress']]), stress_weight=float(gs[ok, P_['stress']].sum()), n=int(ok.sum()), iters=P_['iters'],
+                                    mean_pred_stress=float(np.mean(ws)), stress_xi_L=comps[0]['L']['xi'], calm_xi_L=comps[1]['L']['xi']))
                 dg['fits'].append(dict(row=int(i), day=str(idx[i].date()), t_df=float(df), t_loc=float(loc), t_scale=float(sc), evt_L=dict(xi=tl['xi'], beta=tl['beta'], u=tl['u'], k=tl['k']),
                                        evt_R=dict(xi=tr['xi'], beta=tr['beta'], u=tr['u'], k=tr['k'])))
             M['t'], M['evt'], M['evt_hmm'] = mt, me, mh; dg['hmm'] = hmm_log
@@ -1498,8 +1522,8 @@ def run_b75_daily(D, key):
     km = (idx >= DAILY_HL_K[0]) & (idx <= DAILY_HL_K[1]) & np.isfinite(s_h) & np.isfinite(s_e)
     kH = float(np.quantile(s_h[km], .8)); kE = float(np.quantile(s_e[km], .8))
     ly = np.log(lo1 / P); hy = np.log(hi1 / P)
-    def isc(width_half):
-        return 2 * width_half + 10 * np.maximum(-width_half - ly, 0.) + 10 * np.maximum(hy - width_half, 0.)
+    def isc(width_half, m):
+        return 2 * width_half + 10 * np.maximum(-width_half - ly[m], 0.) + 10 * np.maximum(hy[m] - width_half, 0.)
     arms = dict(aci=q * sh, kHAR=kH * sh, kEWMA=kE * se)
     res = dict(kHAR=kH, kEWMA=kE, windows={}, years={})
     base = np.isfinite(ly) & np.isfinite(hy) & np.isfinite(q) & np.isfinite(sh) & np.isfinite(se)
@@ -1507,7 +1531,7 @@ def run_b75_daily(D, key):
         m = base & wmask(idx, win, 1)
         if m.sum() < 100: res['windows'][w] = dict(n=int(m.sum())); continue
         ow = dict(n=int(m.sum()))
-        IS = {k: isc(v[m]) for k, v in arms.items()}
+        IS = {k: isc(v[m], m) for k, v in arms.items()}
         for k, v in arms.items():
             mi_lo = ly[m] < -v[m]; mi_hi = hy[m] > v[m]; mi = mi_lo | mi_hi
             ow[k] = dict(is_mean=float(IS[k].mean()), coverage=float(1 - mi.mean()), miss_lo=float(mi_lo.mean()), miss_hi=float(mi_hi.mean()),
@@ -1623,12 +1647,12 @@ def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_ev
             if sub: cols += [np.repeat(np.sin(2 * np.pi * hr / 24)[:, None], ostd.shape[1], 1), np.repeat(np.cos(2 * np.pi * hr / 24)[:, None], ostd.shape[1], 1)]
             return np.stack([x.ravel() for x in cols], 1)
         og = np.repeat(OFFS[None, :], nJ, 0); Xg = feats(og); yg = hit_gr.ravel()
-        od = np.repeat(ts[J].floor('D').values, len(OFFS))
-        refits = pd.date_range('2017-01-01', ts[J][-1], freq=fit_every, tz='UTC')
+        od = pd.DatetimeIndex(np.repeat(ts[J].floor('D').values, len(OFFS))).tz_localize('UTC')
+        refits = pd.date_range(T('2017-01-01'), ts[J][-1], freq=fit_every)
         pg, fits = wf_logit_warm(od, Xg, yg, Hd, refits, K['B7.6-logistic'])
         # predict the level events with the model active for each origin (the same coefficients by block)
         ol = -o / sk                                       # positive when the level lies beyond the price on its side
-        Xl = feats(ol); pl = np.full(Xl.shape[0], np.nan); odl = np.repeat(ts[J].floor('D').values, 3); odl = pd.DatetimeIndex(odl)
+        Xl = feats(ol); pl = np.full(Xl.shape[0], np.nan); odl = pd.DatetimeIndex(np.repeat(ts[J].floor('D').values, 3)).tz_localize('UTC')
         rf = list(refits) + [odl.max() + pd.Timedelta(days=1)]; fi = {f['refit']: f for f in fits}
         for a, bb in zip(rf[:-1], rf[1:]):
             f = fi.get(str(a.date()))

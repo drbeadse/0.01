@@ -7,7 +7,10 @@ its early check, the authority undone when a save fails (governance.json, or the
 (OverflowError), and a harvest request refused for any reason leaves nothing of itself (live.safety.hv_refuse_whole).
 Driven on the real engine (its HTTP routes, with its token) and real executors (livebot.LiveBot, no keys: nothing can be sent).
 B1 (S0-01, S0-10, S0-17): the executor's books through a crash after a send, an order the exchange does not show, and a state file that cannot
-be read; real executors in live mode against the mock CEX.IO (tests/mock_cex.py on a free port, mock amounts only).
+be read; real executors in live mode against the mock CEX.IO (tests/mock_cex.py on a free port, mock amounts only). Its fix round: a lost core buy
+left out once and the target looked at again when its hold ends, a late fill of a sale whose lot was already sold booked against the core, books read
+from an older copy with real money on (the archive read at once, buys wait for the backstop), '{}' no state, the safety page's load-time switches,
+the restore told by its id, one wal_fail message, the stop checked under the lock, the range buy's relink while resting, a restore's flushes.
 B2 (S0-02, S0-07, S0-11): one entry gate for every sleeve (an entry-only block that ended no longer stops the harvest, the kill switch stops it
 too) and the end of entry-only blocks; the daily order caps no longer refuse V7's de-risking sells, exits and take-profit sells, and a chase
 counts once; another copy of the bot on the account blocks new buys in warn mode too. The same executors and mock.
@@ -612,6 +615,206 @@ check('B1. the new switches: live.safety (V006_SAFE, the safety page) with their
       all(cx1_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv1_ for k_, v_ in LSW1.items())
       and cx1_['continuity'].get('atomic_state') is True and cx1_['backup'].get('atomic_state') is True and 'continuity.atomic_state' in dv1_ and 'backup.atomic_state' in dv1_
       and 'wal_fail' in GA1.GATES and 'lost_wait' in GA1.GATES, [k_ for k_, v_ in LSW1.items() if cx1_['live']['safety'].get(k_) != v_])
+
+
+# ---- B1 fix round: what an adversarial check of B1 found. Each check fails on B1 as it was and passes on the fix; each new switch off gives B1 back.
+def lost_pre(pre, hide_s):
+    """the first order of this prefix is accepted and filled by the mock, its answer is lost (a timeout), and the exchange hides it for hide_s seconds"""
+    H_ = dict(cid=None, until=0.); on_ = CXm.CexSpot.new_order; oo_ = CXm.CexSpot.orders
+    def new_to(self, account, cid, *a, **k):
+        d_ = on_(self, account, cid, *a, **k)
+        if str(cid).startswith(pre) and H_['cid'] is None:
+            with MK.LK:
+                o_ = MK.ST['orders'].get(cid)
+                if o_ and o_['status'] == 'NEW': MK.fill(o_, float(o_['amountCcy1']) - float(o_.get('executedAmountCcy1') or 0), float(o_['price']))
+            H_['cid'] = cid; H_['until'] = clock() + hide_s; raise CXm.CexError('timeout', retry=True)
+        return d_
+    def orders_h(self, *a, **k):
+        r_ = oo_(self, *a, **k)
+        if H_['cid'] and clock() < H_['until']: r_ = [x for x in (r_ or []) if x.get('clientOrderId') != H_['cid']]
+        return r_
+    CXm.CexSpot.new_order = new_to; CXm.CexSpot.orders = orders_h
+    def undo(): CXm.CexSpot.new_order = on_; CXm.CexSpot.orders = oo_
+    return H_, undo
+def nbuys(pre='blco'):
+    with MK.LK: return len({f_[0] for f_ in MK.ST.get('fills', []) if str(f_[0]).startswith(pre) and f_[1] == 'BUY'})
+def evtxt(b_, s_, n=15): return any(s_ in e_.get('text', '') for e_ in b_.st['events'][-n:])
+
+
+# S0-10: the core's lost buy is left out once (not by the core and again by its chase), and the core looks at its target again when the hold ends
+def b1x_10():
+    def run(sw=None):
+        mreset(usd=200.); b_ = bot1(sleeves=True, safety=sw); live1(b_); steps1(b_); b_.st['halt_mode'] = 'warn'
+        tgt_ = 0.0009 * 48500. / b_.eq_used(b_.last_quote); pl_ = dict(PLAN1, twin=dict(core_target=tgt_, decision_day='2099-01-01'))
+        lc_ = f'blco{int(clock() * 1000) - 200000}77'          # a core buy of 0.0003 declared lost (the exchange never shows it)
+        b_.st['orders'][lc_] = dict(cid=lc_, sleeve='core', side='buy', type='Limit', qty=0.0003, price=48500., filled=0., status='lost', final=True, lost=True, lost_t=clock(), lost_check=clock(), placed=clock() - 200, chase=None)
+        steps1(b_, 1, plan=pl_); steps1(b_, 10, dt=30., plan=pl_)
+        mid_ = (round(b_.st['core']['btc'], 8), len(b_.st['chases']), nbuys())
+        steps1(b_, 1, dt=2.1 * 3600, plan=pl_); steps1(b_, 10, dt=30., plan=pl_)
+        return b_, mid_
+    b_, mid_ = run()
+    check('B1x-10a. the core wants 0.0009 while a core buy of 0.0003 is lost: during the hold it buys the other 0.0006 once (one buy, the chase done) '
+          '(B1: the lost amount was left out twice, by the core and again by its chase: 0.0003 bought and the chase kept waiting)',
+          abs(mid_[0] - 0.0006) < 1e-8 and mid_[1] == 0 and mid_[2] == 1, mid_)
+    check('B1x-10b. ...and when the hold ends without the lost buy turning up, the core looks at its target again and buys the rest (0.0009 in all) '
+          '(B1: nothing set the core pending, it stayed 0.0003 under V7\'s target until the next daily target)',
+          abs(b_.st['core']['btc'] - 0.0009) < 5e-6, (b_.st['core'], b_.st['chases']))
+sect('B1x-10', b1x_10)
+
+
+# S0-10: a sale is never held while an earlier sale of the same lot is lost (an exit is never blocked), so both can fill; the books follow the exchange.
+# (A lot the user keeps outside the bot holds BTC too, so the 8.2.1 repair, which needs the core to hold all the exchange's BTC, does not apply.)
+def b1x_10s():
+    def run(b_first, sw=None):
+        mreset(usd=80., btc=0.0009); b_ = bot1(safety=sw); live1(b_); b_.st['halt_mode'] = 'warn'; steps1(b_)
+        b_.st['manual'].update(lot=0.0003, keep=0.0003); b_.st['core']['btc'] = 0.0003
+        hv_real(b_, 30., lots=[dict(id=1, t=clock(), q=0.0003, ent=48000., lv=48000., tp=60000., amt=14.6, vol=.02)]); b_.st['harvest']['mode'] = 'paused'
+        H_, undo = lost_pre('blha', 400); bs_ = []
+        try:
+            steps1(b_, 1)                                            # the lot's sale (A) fills at once on the exchange, its answer is lost, the exchange hides it
+            steps1(b_, 6, dt=30.)                                    # lost at 120 s: the lot is sent for sale again (B, resting at its target); never held
+            bs_ = [c_ for c_ in mopen('blha', 'SELL') if c_ != H_['cid']]
+            def fill_b():
+                if bs_:
+                    with MK.LK: o_ = MK.ST['orders'][bs_[0]]; MK.fill(o_, float(o_['amountCcy1']), float(o_['price']))
+            if b_first: fill_b(); steps1(b_, 1, dt=30.)
+            CLK[0] = H_['until'] + 1; steps1(b_, 2, dt=61.)          # A shows up filled
+            if not b_first: fill_b(); steps1(b_, 1, dt=30.)          # then B fills too
+            steps1(b_, 2, dt=61.)
+        finally: undo()
+        return b_, H_['cid'], bs_
+    b_, a_, bs_ = run(True)
+    check('B1x-10c. two sales of one harvest lot both filled (the first was lost, the second filled, then the first showed up): the late fill is booked against the core '
+          '(core 0, the kept lot 0.0003 = the exchange, reconcile ok, a message), not dropped (B1: the books kept 0.0003 BTC the exchange no longer had)',
+          len(bs_) == 1 and b_.st['core']['btc'] < 1e-9 and abs(mbtc() - 0.0003) < 1e-9 and rec_ok(b_) and (b_.st['orders'].get(a_) or {}).get('sold_core') and evtxt(b_, 'נרשמו כמכירה מהליבה', 40),
+          (bs_, b_.st['core'], mbtc(), b_.st.get('reconcile'), (b_.st['orders'].get(a_) or {}).get('status')))
+    b_, a_, bs_ = run(True, dict(lost_sell_book=False))
+    check('B1x-10d. switch live.safety.lost_sell_book off: B1 (the late fill is dropped: the core still says 0.0003, reconcile not ok)', len(bs_) == 1 and abs(b_.st['core']['btc'] - 0.0003) < 1e-9 and not rec_ok(b_), (b_.st['core'], mbtc(), b_.st.get('reconcile')))
+    b_, a_, bs_ = run(False)
+    check('B1x-10e. the lost sale shows up filled first (it closes the lot), then the second sale fills: the second is booked against the core (core 0, reconcile ok) '
+          '(B1: dropped, the books kept 0.0003 BTC the exchange no longer had)',
+          len(bs_) == 1 and b_.st['core']['btc'] < 1e-9 and abs(mbtc() - 0.0003) < 1e-9 and rec_ok(b_) and not (b_.st['harvest'].get('real') or {}).get('lots') and (b_.st['orders'].get(bs_[0]) or {}).get('sold_core'),
+          (bs_, b_.st['core'], mbtc(), b_.st.get('reconcile')))
+    def sw1(sw=None):
+        mreset(); b_ = bot1(safety=sw); live1(b_); steps1(b_); b_.st['core']['btc'] = 0.0006; b_.st['swing'].update(state='idle', lot=0.)
+        c_ = f'blsw{int(clock() * 1000) - 900000}31'
+        r_ = b_.st['orders'][c_] = dict(cid=c_, sleeve='swing', side='sell', type='Limit', qty=0.0003, price=50000., filled=0.0003, status='filled', final=True, lost_t=clock() - 600, placed=clock() - 900, chase=None)
+        b_._apply_fill(r_, 0.0003, 50000., 0.); return b_
+    b_ = sw1(); b2_ = sw1(dict(lost_sell_book=False))
+    check('B1x-10f. a swing sale that was lost fills after the swing\'s lot was already sold: booked against the core (0.0006 -> 0.0003, pending); switch off: B1 (dropped)',
+          abs(b_.st['core']['btc'] - 0.0003) < 1e-9 and b_.st['core'].get('pending') and abs(b2_.st['core']['btc'] - 0.0006) < 1e-9, (b_.st['core'], b2_.st['core']))
+sect('B1x-10s', b1x_10s)
+
+
+# S0-17 / S0-01: books read from an older copy with real money on: the archive is read at the first step and no new buy goes out before the backstop ran
+def b1x_gen():
+    def run(sw=None, sent_rec=False):
+        mreset(usd=200.); b_ = bot1(sleeves=True, safety=sw); live1(b_); steps1(b_); b_.st['halt_mode'] = 'warn'
+        tgt_ = 0.0003 * 48500. / b_.eq_used(b_.last_quote); pl_ = dict(PLAN1, twin=dict(core_target=tgt_, decision_day='2099-01-01'))
+        steps1(b_, 1, plan=pl_)                                      # the core's chase: its buy (A) rests
+        k_, ch_ = next(iter(b_.st['chases'].items())); a_ = ch_['cid']; ch_['urgent'] = True
+        if sent_rec:                                                 # an order still in flight in that copy (the backstop waits for it)
+            d0_ = f'blco{int(clock() * 1000)}55'; b_.st['orders'][d0_] = dict(cid=d0_, sleeve='core', side='sell', type='Limit', qty=0.0003, price=60000., filled=0., status='sent', final=False, placed=clock(), chase=None)
+        CLK[0] += 1; b_.st['_ext_scan'] = clock(); b_.save(); d_ = b_.dir
+        shutil.copy(f'{d_}/state.json', f'{d_}/state.json.1')        # the older copy: the chase and its resting buy, the archive just read
+        b_._cancel(b_.st['orders'][a_]); CLK[0] += 2
+        rb_ = b_._place('core', 'buy', 0.0003, b_.last_quote['ask'] * 1.003, tif='IOC', chase=k_); b_.st['chases'][k_]['cid'] = rb_['cid']; b_.save()      # its replacement (B) fills
+        open(f'{d_}/state.json', 'w').close(); CLK[0] += 1            # a power cut leaves state.json empty; the books come from state.json.1
+        b2_ = bot1(home=b_.home, sleeves=True, safety=sw); steps1(b2_, 1, plan=pl_)
+        one_ = (round(b2_.st['core']['btc'], 8), nbuys(), evtxt(b2_, 'הספרים נקראו מעותק קודם של קובץ המצב'))
+        steps1(b2_, 4, dt=70., plan=pl_)
+        return b2_, one_, rb_['cid']
+    b2_, one_, rb_ = run()
+    check('B1x-17a. books read from state.json.1 while a chase\'s replacement had filled after it: its fill is booked at the first step (the archive read at once), '
+          'no other buy (one buy in all, core 0.0003) (B1: the chase sent its buy again before the backstop: two buys)',
+          one_[0] == 0.0003 and one_[1] == 1 and nbuys() == 1 and abs(b2_.st['core']['btc'] - 0.0003) < 1e-9 and rb_ in b2_.st['orders'], (one_, nbuys(), b2_.st['core']))
+    b2_, one_, rb_ = run(sent_rec=True)
+    check('B1x-17b. ...and while the backstop still waits (an order in flight), new buys wait too (state_fallback, sells go on); once it ran: one buy, core 0.0003',
+          one_[1] == 1 and one_[2] and nbuys() == 1 and abs(b2_.st['core']['btc'] - 0.0003) < 1e-9, (one_, nbuys(), b2_.st['core']))
+    b2_, one_, rb_ = run(dict(state_gen_hold=False), sent_rec=True)
+    check('B1x-17c. switch live.safety.state_gen_hold off: B1 (the chase buys again at the first step: two buys)', one_[1] == 2, (one_, nbuys()))
+sect('B1x-17gen', b1x_gen)
+
+
+# S0-17: '{}' is no state; a switch the safety page set is read at the start; after a restore by its id, not by file times
+def b1x_17():
+    mreset(); b_ = bot1(); live1(b_); steps1(b_); d_ = b_.dir
+    hv_real(b_, 30., lots=[dict(id=1, t=clock(), q=0.0003, ent=48000., lv=48000., tp=50000., amt=14.6, vol=.02)]); b_.save()
+    shutil.copy(f'{d_}/state.json', f'{d_}/state.json.1'); open(f'{d_}/state.json', 'w').write('{}')
+    b2_ = bot1(home=b_.home)
+    check('B1x-17d. a state.json of \'{}\' (valid JSON, no mode): the books come from state.json.1 (mode live, the harvest lot) (B1: an empty account, mode off)',
+          b2_.st['mode'] == 'live' and (b2_.st['harvest'].get('real') or {}).get('lots'), (b2_.st['mode'], b2_._restored))
+    mreset(); b_ = bot1(); live1(b_); steps1(b_); d_ = b_.dir; r_ = b_.set_safety('state_unreadable_halt', False, 'בדיקה: כיבוי בדף')
+    sl_ = json.load(open(f'{d_}/safety_load.json', encoding='utf-8'))
+    for n_x in ('state.json', 'state.json.1', 'state.json.2'): open(f'{d_}/{n_x}', 'w').write('{')
+    b3_ = bot1(home=b_.home)
+    check('B1x-17e. state_unreadable_halt turned off on the safety page (config.json untouched): no copy readable starts as V0.10 (an empty account, no stop), '
+          'the page\'s value kept in safety_load.json (B1: the stop came anyway: the page\'s value lives inside the unreadable file)',
+          r_.get('ok') and sl_ == dict(state_unreadable_halt=False) and b3_.st['mode'] == 'off' and not b3_.st['halts'] and b3_.safe('state_unreadable_halt', True) is False, (r_, sl_, b3_.st['halts']))
+    hr_ = tempfile.mkdtemp(prefix='b1x_'); B1H.append(hr_); sr_ = os.path.join(hr_, 'state', 'live'); os.makedirs(sr_)
+    json.dump(dict(mode='live', orders={}), open(os.path.join(sr_, 'state.json'), 'w')); json.dump(dict(port=1), open(os.path.join(hr_, 'config.json'), 'w'))
+    zb_, _ = E.TL.make_backup(hr_, '0.11'); E.TL.stage_restore(hr_, zb_); rr_ = E.TL.apply_pending_restore(hr_, '0.11', log=lambda *a: None)
+    rp_ = os.path.join(hr_, 'state', 'restored.json'); rid_ = json.load(open(rp_, encoding='utf-8')).get('id')
+    b6_ = LB.LiveBot(hr_, notify=lambda m: None, log=lambda *a: None); m6_ = b6_.st['mode']; b6_.st['mode'] = 'live'; b6_.save()       # real money turned on again after the restore
+    rt_ = os.path.getmtime(rp_); os.utime(os.path.join(sr_, 'state.json'), (rt_ - 3600, rt_ - 3600))                                   # then the clock moved back
+    b7_ = LB.LiveBot(hr_, notify=lambda m: None, log=lambda *a: None)
+    check('B1x-17f. a live state file written after the restore but with an older file time (a clock moved back, a copy that does not keep times) stays live: '
+          'it carries the restore\'s id (restore_seen) (B1: real money turned off at the restart by the file times)',
+          rr_.get('ok') and rid_ and m6_ == 'off' and b7_.st['mode'] == 'live' and json.load(open(os.path.join(sr_, 'state.json'), encoding='utf-8')).get('restore_seen') == rid_, (rr_, rid_, m6_, b7_.st['mode']))
+    json.dump(dict(mode='live', orders={}, restore_seen='0123456789abcdef'), open(os.path.join(sr_, 'state.json'), 'w'))       # from before this restore, newer by its file time
+    b8_ = LB.LiveBot(hr_, notify=lambda m: None, log=lambda *a: None)
+    check('B1x-17g. ...and a live state file that saw another restore starts with real money off even when its file time is newer (B1: live, by the file times)', b8_.st['mode'] == 'off', b8_.st['mode'])
+    hf_ = tempfile.mkdtemp(prefix='b1f_'); B1H.append(hf_); os.makedirs(os.path.join(hf_, 'state', 'live')); os.makedirs(os.path.join(hf_, 'learn'))
+    json.dump(dict(mode='live', orders={}), open(os.path.join(hf_, 'state', 'live', 'state.json'), 'w')); json.dump(dict(port=1), open(os.path.join(hf_, 'config.json'), 'w'))
+    for i_ in range(5): open(os.path.join(hf_, 'learn', f'm{i_}.json'), 'w').write('{}')
+    zb_, _ = E.TL.make_backup(hf_, '0.11'); E.TL.stage_restore(hf_, zb_); W_ = []; w0_ = E.TL._wbytes
+    def wrec(path, data, atomic): W_.append((os.path.relpath(path, hf_).replace(os.sep, '/'), bool(atomic))); return w0_(path, data, atomic)
+    E.TL._wbytes = wrec
+    try: rr_ = E.TL.apply_pending_restore(hf_, '0.11', log=lambda *a: None)
+    finally: E.TL._wbytes = w0_
+    at_ = dict(W_); ln_ = [k_ for k_ in at_ if k_.startswith('learn/')]
+    check('B1x-17h. a restore flushes the state files one by one (fsync) and writes the other files without a flush each (B1: a flush per extracted file: a full backup restored slowly)',
+          rr_.get('ok') and at_.get('state/live/state.json') is True and len(ln_) == 5 and not any(at_[k_] for k_ in ln_), W_)
+sect('B1x-17', b1x_17)
+
+
+# S0-01: the small gaps (one wal_fail message per sleeve in 10 minutes, the stop checked under the lock, the range buy placed again while resting)
+def b1x_01():
+    mreset(btc=0.0003); b_ = bot1(); live1(b_); steps1(b_)
+    def boom(*a, **k): raise OSError('disk full (test)')
+    p0_ = b_._persist; b_._persist = boom; CLK[0] = (int(CLK[0] // 600) + 1) * 600 + 1
+    try:
+        for _ in range(3): b_._place('core', 'buy', 0.0003, b_.last_quote['ask'] * 1.003, tif='IOC'); CLK[0] += 5
+    finally: b_._persist = p0_
+    nw_ = sum(1 for e_ in b_.st['events'] if 'לא ניתן היה לשמור את הספרים' in e_['text'])
+    check('B1x-01a. books that cannot be written: three buys refused, one wal_fail message (once per sleeve in 10 minutes) (B1: one message per try, a chase tries every step)',
+          nw_ == 1 and not mopen('blco', 'BUY'), nw_)
+    mreset(); b_ = bot1(); live1(b_); steps1(b_); n0_ = len(MK.ST['sent']); out_ = {}
+    b_.lock.acquire()
+    try:
+        t_ = threading.Thread(target=lambda: out_.update(r=b_.verify_execution()), daemon=True); t_.start(); time.sleep(.5)      # a step holds the lock: the check waits
+        b_.st['halts'].append(dict(kind='manual', reason='test', t=clock()))                                                     # the account is stopped meanwhile
+    finally: b_.lock.release()
+    t_.join(60)
+    check('B1x-01b. a stop that comes while the execution check waits for the lock is seen: no order is sent (B1: the stop was read before the lock, both test orders went out)',
+          len(MK.ST['sent']) == n0_ and (out_.get('r') or {}).get('ok') is False, (len(MK.ST['sent']) - n0_, out_.get('r')))
+    wnd_ = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(clock())); plb_ = dict(PLAN1, twin=dict(value=1000., capital=1000., bid=dict(state=1, placed=wnd_, level=46000., notional=300., hold_days=2)))
+    mreset(); b_ = bot1(); b_.cfg['sleeves']['bid'] = True; live1(b_); steps1(b_); b_.plan = plb_; b_._bid(b_.last_quote); b_.save(); a_ = b_.st['bid'].get('cid')      # the range buy rests
+    with MK.LK: MK.ST['orders'][a_]['status'] = 'CANCELLED'                      # the exchange cancels it
+    CLK[0] += 1; b_._sync(); b_._bid(b_.last_quote); n_ = b_.st['bid'].get('cid')  # placed again in its window; the process stops before its save
+    b2_ = bot1(home=b_.home); b2_.cfg['sleeves']['bid'] = True; steps1(b2_, 2, plan=plb_)
+    check('B1x-01c. a range buy placed again in its window (the exchange had cancelled the first) just before a crash: after the restart that same buy still rests, alone, '
+          'and the range buy rests on it (B1: it was cancelled and placed a third time)',
+          a_ and n_ and n_ != a_ and mopen('blbi', 'BUY') == [n_] and b2_.st['bid'].get('cid') == n_ and b2_.st['bid'].get('state') == 'resting', (a_, n_, mopen('blbi', 'BUY'), b2_.st['bid']))
+sect('B1x-01', b1x_01)
+
+# ---- B1 fix round: the new switches (live.safety, V006_SAFE, _doc_V0.11) and the new gate code
+import gapaudit as GA1x
+cx1x_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv1x_ = cx1x_.get('_doc_V0.11') or {}
+LSW1X = dict(state_gen_hold=True, state_gen_hold_min=30, lost_sell_book=True)
+check('B1x. the fix round\'s switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; gate code state_fallback registered',
+      all(cx1x_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv1x_ for k_, v_ in LSW1X.items()) and 'state_fallback' in GA1x.GATES,
+      [k_ for k_, v_ in LSW1X.items() if cx1x_['live']['safety'].get(k_) != v_])
 
 
 # ======================================================================================================================================
