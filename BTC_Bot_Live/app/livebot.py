@@ -2029,6 +2029,11 @@ class LiveBot:
         arr_ = (self.st['chases'].get(chase or '') or {}).get('mid0')
         if arr_: rec['arr'] = arr_                                        # 9.9.3: the mid when the chase began (implementation shortfall)
         if meta: rec.update(meta)                                         # 8.1: what the sleeve needs when the order is final (it may be final at once)
+        if sleeve == 'bid' and side == 'buy' and self.safe('wal_place', True):
+            # V0.11 (S0-01): the range buy's window travels with the order, so the start-up relink can give it back to the range buy after a crash
+            b_ = self.st.get('bid') or {}; tb_ = ((self.plan or {}).get('twin') or {}).get('bid') or {}
+            w_ = b_.get('window') if b_.get('state') == 'resting' and b_.get('window') else tb_.get('placed')
+            if w_: rec['bid_window'] = w_; rec['bid_hold'] = int((b_.get('hold_days') if b_.get('state') == 'resting' else None) or tb_.get('hold_days') or 2)
         try:
             # 9.9.24 (safety.stamp_orders): the confidence stamp of this sleeve at this order size, and the lessons in force, kept with the order (a record only)
             sp_ = self._plan_part('stamp', 'stamp_orders'); u_ = qty * float(ref)
@@ -4054,7 +4059,7 @@ class LiveBot:
                 w_ts = _ts(w); exp = (w_ts + 86400 - 120) * 1000 if w_ts else (now + 86400 - 120) * 1000
                 if exp <= now * 1000 + 60000: self._block('bid_expired', 'קניית טווח: החלון נגמר לפני שהפקודה הוצבה', sleeve='bid', side='buy', want_usd=usd); return
                 self._scen('bid', level=level, usd=usd, window_s=max(exp / 1000. - now, 60.), hold_days=int(tb.get('hold_days') or 2))
-                rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp, meta=dict(bid_window=w, bid_hold=int(tb.get('hold_days') or 2)) if self.safe('wal_place', True) else None)
+                rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp)
                 if rec and rec['status'] not in ('rejected',): b.update(state='resting', cid=rec['cid'], level=level, window=w, expire=exp / 1000, hold_days=int(tb.get('hold_days') or 2)); self._event('bid', f'קניית טווח הוצבה: {qty:.6f} BTC ב-{level:,.1f}$ עד {time.strftime("%d.%m %H:%M", time.gmtime(exp/1000))} UTC', push=True)
             return
         rec = self.st['orders'].get(b.get('cid') or '')

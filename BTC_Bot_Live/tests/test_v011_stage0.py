@@ -270,6 +270,12 @@ def s01b():
     b2_ = bot1(home=b_.home); steps1(b2_, 2)
     check('S0-01h. after a restart the relink leaves a manual order of the page and the swing\'s exchange stop alone (both still rest, the stop still linked)',
           mo_.get('ok') and mo_['cid'] in mopen('blma') and sl_['cid'] in mopen('blsw') and b2_.st['swing'].get('sl_cid') == sl_['cid'], (mo_, mopen('blma'), mopen('blsw'), b2_.st['swing'].get('sl_cid')))
+    wnd_ = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(clock())); plb_ = dict(PLAN1, twin=dict(value=1000., capital=1000., bid=dict(state=1, placed=wnd_, level=46000., notional=300., hold_days=2)))
+    mreset(); b_ = bot1(); b_.cfg['sleeves']['bid'] = True; live1(b_); steps1(b_); b_.plan = plb_; b_._bid(b_.last_quote)          # the range buy rests; the process stops before its save
+    bb0_ = mopen('blbi', 'BUY'); b2_ = bot1(home=b_.home); b2_.cfg['sleeves']['bid'] = True; steps1(b2_, 2, plan=plb_)
+    bb_ = mopen('blbi', 'BUY')
+    check('S0-01n. a range buy sent before a crash: after the restart that same buy still rests, alone, and the range buy is resting on it in the same window (V0.10: placed a second time)',
+          len(bb0_) == 1 and bb_ == bb0_ and b2_.st['bid'].get('cid') == bb0_[0] and b2_.st['bid'].get('state') == 'resting' and b2_.st['bid'].get('last_window') == wnd_, (bb0_, bb_, b2_.st['bid']))
     mreset(); b_ = bot1(safety=dict(wal_place=False)); live1(b_); steps1(b_); k_ = b_._new_chase('core', 'buy', 0.0003); b_._chases(b_.last_quote)
     b2_ = bot1(home=b_.home, safety=dict(wal_place=False)); steps1(b2_, 2)
     check('S0-01i. switch live.safety.wal_place off: V0.10 (the chase and its order are not in the books after the restart)', k_ not in b2_.st['chases'] and not any(c_.startswith('blco') for c_ in b2_.st['orders']), list(b2_.st['orders']))
