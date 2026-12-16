@@ -35,6 +35,12 @@ def t_of(v):
     return None
 
 
+def _rel_v2(b):
+    """V0.11 (S0-05): the account moves the harvest's free cash itself (live.safety.hv_release_v2 on, and a LiveBot that has hv_release_cash)"""
+    try: return bool(hasattr(b, 'hv_release_cash') and b.safe('hv_release_v2', True))
+    except Exception: return False
+
+
 class Authority:
     def __init__(self, loop, notify=None, log=None, clock=time.time, limits=None):
         self.loop = loop; self.notify = notify or (lambda t: None); self.log = log or (lambda *a: None); self.clock = clock
@@ -126,7 +132,9 @@ class Authority:
                     if first: S[n] = int(S.get(n) or 0) + 1 if bad else 0
                     if bad and S[n] >= int(self.lim['strike_days']):
                         r1 = b.set_harvest('paused'); cut = b.hv_reserved(); bi = float(((h.get('real') or {}).get('budget_in')) or 0.); r2 = None
-                        if r1.get('ok') and cut >= .01: r2 = b.set_harvest(budget=max(bi - cut, 0.))
+                        # V0.11 (S0-05, live.safety.hv_release_v2): the free cash itself moves (bot.hv_release_cash); V0.10 set the budget to
+                        # max(budget - cash, 0), so a harvest in profit kept the profit and each later day 'moved' it again
+                        if r1.get('ok') and cut >= .01: r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))
                         ok = bool(r1.get('ok'))
                         if ok: D[n] = day; S[n] = 0; self.loop.st.setdefault('loop_paused', {})[n] = day
                         acts.append(self._act('demote', f"קציר טווח ({n}) הושהה: המבחן שלו לא מחזיק {int(self.lim['strike_days'])} ימים ({rc}), והעמידה שלו מול V7 t={hv_t:.2f}. "
@@ -136,7 +144,7 @@ class Authority:
                 elif mode == 'paused' and n in D:
                     cut = b.hv_reserved(); bi = float(((h.get('real') or {}).get('budget_in')) or 0.)
                     if cut >= .01:                                       # a lot sold since: its cash goes to the core too
-                        r2 = b.set_harvest(budget=max(bi - cut, 0.))
+                        r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))
                         if r2.get('ok'): acts.append(self._act('release_cash', f'קציר טווח ({n}): {cut:.2f}$ ממנה שנמכרה עוברים לליבה', push=False, account=n))
             except Exception as e: acts.append(self._act('error', f'{n}: {type(e).__name__}: {str(e)[:120]}', done=False, push=False))
         # 3. while not frozen: the lessons that finished their shadow, and the AI when the loop calls it a candidate

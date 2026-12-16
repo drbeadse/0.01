@@ -70,7 +70,10 @@ GATES = dict(
     wal_fail=_g('הספרים לא נשמרו לפני שליחת קנייה: הקנייה לא נשלחה', 'data'), lost_wait=_g('קנייה קודמת של המסלול לא נמצאה בבורסה: ממתין שתתברר', 'exchange'),
     # V0.11 (stage 0, B3): a sleeve whose size is under one order the exchange takes at this account size (S0-08, live.safety.fit_min); a range buy
     # refused or not sent is tried again in its window (S0-08, live.safety.bid_window_retry)
-    sleeve_dormant=_g('מסלול רדום: הגודל שלו מתחת למינימום של הבורסה בגודל החשבון הזה', 'budget'), bid_retry=_g('קניית טווח: ההצבה לא יצאה, תנוסה שוב באותו חלון', 'exchange'))
+    sleeve_dormant=_g('מסלול רדום: הגודל שלו מתחת למינימום של הבורסה בגודל החשבון הזה', 'budget'), bid_retry=_g('קניית טווח: ההצבה לא יצאה, תנוסה שוב באותו חלון', 'exchange'),
+    # V0.11 (stage 0, B4): the dollars on the exchange differ from the bot's dollar books by more than max(0.25$, 0.2% of the value) (S0-09,
+    # live.safety.usd_reconcile). A warning written to the ledger; it stops and cuts nothing
+    usd_drift=_g('הדולרים בבורסה שונים מהספרים של הבוט (אזהרה בלבד)', 'risk'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',
