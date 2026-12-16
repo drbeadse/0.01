@@ -4308,6 +4308,13 @@
     "n_s3_nonfill": 1,
     "nonfill_share_fit": 0.26618705035971224,
     "nonfill_share_held": 0.0,
+    "limit": "static join-the-touch, strict trade-through, no reprice (PREREG B5.1; fix round 1, D-B5-13)",
+    "chase_sensitivity": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 37,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 1
+    },
     "testable": false,
     "why": "non-fill events: 37 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
     "p": null
@@ -4319,30 +4326,51 @@
     "n_s3_nonfill": 1,
     "nonfill_share_fit": 0.17266187050359713,
     "nonfill_share_held": 0.0,
+    "limit": "static join-the-touch, strict trade-through, no reprice (PREREG B5.1; fix round 1, D-B5-13)",
+    "chase_sensitivity": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 24,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 1
+    },
     "testable": false,
     "why": "non-fill events: 24 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
     "p": null
    },
    "60": {
     "W": 60,
-    "n_fit_nonfill": 1,
+    "n_fit_nonfill": 11,
     "n_held_nonfill": 0,
-    "n_s3_nonfill": 0,
-    "nonfill_share_fit": 0.007194244604316547,
+    "n_s3_nonfill": 1,
+    "nonfill_share_fit": 0.07913669064748201,
     "nonfill_share_held": 0.0,
+    "limit": "static join-the-touch, strict trade-through, no reprice (PREREG B5.1; fix round 1, D-B5-13)",
+    "chase_sensitivity": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 1,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 0
+    },
     "testable": false,
-    "why": "non-fill events: 1 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "why": "non-fill events: 11 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
     "p": null
    },
    "240": {
     "W": 240,
-    "n_fit_nonfill": 0,
+    "n_fit_nonfill": 6,
     "n_held_nonfill": 0,
     "n_s3_nonfill": 0,
-    "nonfill_share_fit": 0.0,
+    "nonfill_share_fit": 0.04316546762589928,
     "nonfill_share_held": 0.0,
+    "limit": "static join-the-touch, strict trade-through, no reprice (PREREG B5.1; fix round 1, D-B5-13)",
+    "chase_sensitivity": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 0,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 0
+    },
     "testable": false,
-    "why": "non-fill events: 0 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "why": "non-fill events: 6 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
     "p": null
    }
   },
@@ -5723,14 +5751,14 @@
    "B5.1-Dnf-W60": {
     "rule_met": false,
     "testable": false,
-    "why": "non-fill events: 1 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "why": "non-fill events: 11 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
     "holm_adj_p": null,
     "passed": false
    },
    "B5.1-Dnf-W240": {
     "rule_met": false,
     "testable": false,
-    "why": "non-fill events: 0 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "why": "non-fill events: 6 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
     "holm_adj_p": null,
     "passed": false
    },
@@ -5892,6 +5920,156 @@
    "n": 7,
    "note": "rule not met",
    "key": "299a72bf237ab09d2e4add94cee320792317942f05c95ed3b8cc77eb76dee14e"
+  }
+ },
+ "fix_round_1": {
+  "when": "2026-12-16 22:02:31",
+  "what": "B5.1 rerun after the D_nf limit-policy fix (D-B5-13); B5.2-B5.6 carried from the registered run",
+  "keys": {
+   "B5.1-policy": "cc3695c0ab36ddd80927b9ad0e3a829529698a4add5dd25f5436375464d4535d",
+   "B5.1-Dnf-W5": "0bf67b04b6c3e784945455e049381ad1359fe2245dd2ccc093115685bc108796",
+   "B5.1-Dnf-W15": "e447356c2d52a589f9506d985416441e5dc8329e578e10289e97598fd3362c44",
+   "B5.1-Dnf-W60": "f8c6db0375a54d1914563d3df4d93f89fd93bfb4be6dc7c7c30fc207bbe3b3ac",
+   "B5.1-Dnf-W240": "8c6dee47336a85afd468671f38720c4e3e8239ffccc9263e418922d5cff52191"
+  },
+  "trial_status": {
+   "B5.1-policy": {
+    "status": "failed",
+    "sr": 0.7063700881222325,
+    "n": 139,
+    "note": "rule not met",
+    "key": "cc3695c0ab36ddd80927b9ad0e3a829529698a4add5dd25f5436375464d4535d"
+   },
+   "B5.1-Dnf-W5": {
+    "status": "failed",
+    "sr": null,
+    "n": 0,
+    "note": "non-fill events: 37 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "key": "0bf67b04b6c3e784945455e049381ad1359fe2245dd2ccc093115685bc108796"
+   },
+   "B5.1-Dnf-W15": {
+    "status": "failed",
+    "sr": null,
+    "n": 0,
+    "note": "non-fill events: 24 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "key": "e447356c2d52a589f9506d985416441e5dc8329e578e10289e97598fd3362c44"
+   },
+   "B5.1-Dnf-W60": {
+    "status": "failed",
+    "sr": null,
+    "n": 0,
+    "note": "non-fill events: 11 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "key": "f8c6db0375a54d1914563d3df4d93f89fd93bfb4be6dc7c7c30fc207bbe3b3ac"
+   },
+   "B5.1-Dnf-W240": {
+    "status": "failed",
+    "sr": null,
+    "n": 0,
+    "note": "non-fill events: 6 before 2025-07-01 (need >= 5), 0 held out (need >= 2)",
+    "key": "8c6dee47336a85afd468671f38720c4e3e8239ffccc9263e418922d5cff52191"
+   }
+  },
+  "archived": [
+   "73c8ef6d109135f8d129379c29a3849ce660772ad33368a0a2479112354e8302",
+   "306efb30e2ee8c3537dc08d500b3d75bc0125e5a92b296ca45601c8fd7a603f7",
+   "9727dcf0c481a5c56818da31660f5ed6214c99370011b84702ac97342612a7bf",
+   "20065311455061f3dbe57d03ae6e08f8789e71f86f984b8505f53f4fba10f6d9",
+   "f13b0d817a1f9a859cf75d7ba578b800d238318350eeab3742dd00944d1488de"
+  ],
+  "regression": {
+   "policy": [],
+   "validation_chase": [],
+   "validation_boot": [],
+   "family_non_dnf": [],
+   "holm_adj": [],
+   "verdicts_dnf_passed": {
+    "B5.1-Dnf-W5": [
+     false,
+     false
+    ],
+    "B5.1-Dnf-W15": [
+     false,
+     false
+    ],
+    "B5.1-Dnf-W60": [
+     false,
+     false
+    ],
+    "B5.1-Dnf-W240": [
+     false,
+     false
+    ]
+   }
+  },
+  "elapsed_s": 13.832908153533936,
+  "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+  "code_sha256": {
+   "b5_execution.py": "64a785644c38f3391622aa4a187cf63505dd379a3dbe5b91a13051c570460a43",
+   "b5_report.py": "ad19ce84c1c874ce5f85a2bf6a15f18a64373502e0cd29a04836419c9be60272",
+   "lib.py": "1bd103fe755d5289a70a0889a2b893557fdc2e7c64e3e4ee7ecb148cc4099c0c",
+   "lib_stats.py": "369b25b704717cecf093289f4e71683525703b6bb14ad3e6e861cb8ddf498ada",
+   "lib_engine.py": "0c0075eeccf5629afd56262e6ccae158b75a3df4f2ed2025a79f2c156c0e9b2a",
+   "lib_power.py": "825dadb0dd6a5fe66eb3c6fbbae41b92abd34985ad4b52eec78b620b8de84df1"
+  },
+  "dnf_nonfill": {
+   "5": {
+    "static": {
+     "fit": 37,
+     "held": 0,
+     "s3": 1
+    },
+    "chase": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 37,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 1
+    }
+   },
+   "15": {
+    "static": {
+     "fit": 24,
+     "held": 0,
+     "s3": 1
+    },
+    "chase": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 24,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 1
+    }
+   },
+   "60": {
+    "static": {
+     "fit": 11,
+     "held": 0,
+     "s3": 1
+    },
+    "chase": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 1,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 0
+    }
+   },
+   "240": {
+    "static": {
+     "fit": 6,
+     "held": 0,
+     "s3": 0
+    },
+    "chase": {
+     "policy": "maker-first chase, 15-minute reprice (the registered run; superseded)",
+     "n_fit_nonfill": 0,
+     "n_held_nonfill": 0,
+     "n_s3_nonfill": 0
+    }
+   }
+  },
+  "report_rerendered": {
+   "when": "2026-12-16 22:03:42",
+   "why": "H6 reading: the share of minutes on which the 1-tick rule is looser than the current 1 bp rule added",
+   "b5_report_sha256": "2de0870b245a613a792954ebd882bf26e0a44ab88fa7323b91a0669359888d8b",
+   "b5_execution_sha256": "55bc83357882211f8f1e50ad8740f025ae49631cb37b83bcd37c21ec97c66fdf"
   }
  }
 }

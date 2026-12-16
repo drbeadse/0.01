@@ -49,7 +49,9 @@ B5.1. Policies. immediate = a limit IOC at the touch collared to the composite +
   at 0/0). Pass as written (>= 2 of R1-R3 with mean <= 0 and 90% CI upper <= +1 bp before 2025-07-01, point <= 0 held out; and the
   held-out point <= 0 under the lower print bound). If B5.3 triggers the haircut, every maker leg is rerun with it before the verdict
   (order-level thinning: realized fill probability = H_join x the simulated one, the rest at the fallback) and the haircut versions decide.
-  D_nf (W = 5, 15, 60, 240): the same chase with wait W minutes under R1; on a non-fill D_nf = side x (close at W / p0 - 1) in bp;
+  D_nf (W = 5, 15, 60, 240): a static join-the-touch limit (posted at the decision at the Bitstamp open -+ the event's half-spread, the
+  chase's first post, never repriced) under strict trade-through R1 for W minutes (PREREG B5.1; fix round 1, see FIX ROUND 1 below: the
+  registered run used the 15-minute repricing chase here); on a non-fill D_nf = side x (close at W / p0 - 1) in bp;
   regressors: log spread (bp, 2 x half-spread), 1-hour RV of Bitstamp 1-minute log returns before the decision, trend-strength dummy =
   1 if |ln(C_{D-1} / C_{D-21})| >= sigma_D x sqrt(20) (engine daily closes; sigma_D the SD of daily log returns over the 365 days
   ending D-1, at least 255); OLS fitted once by lib_stats.wf_ols at 2025-07-01 on the non-fill events before it (closed pairs), applied
@@ -76,8 +78,10 @@ B5.3. The B5.2 orders placed 2024-09-30..2025-12-08: fill within 240 minutes und
   zero_fee_edge finalists (the sleeves that passed that study's in-sample screen: crash-buy -4%/60 min and -4%/240 min with +1% or 240
   min; ladders EMA-1440 g 2% K 5, EMA-60 g 2% K 5, EMA-60 g 1% K 5, no time stop) rerun on Bitstamp minutes 2014-01-02..2025-12-08 at
   0% + 2 bp with lib_engine's sleeve simulators under (a) touch = fill, (b) trade-through by >= 1 tick (Bitstamp tick 0.01 USD on days
-  with cent prices, 1 USD on days without), (c) next-bar fill (every execution price moved one minute later: one more bar of latency);
-  a sleeve survives if its total P&L keeps its sign and >= 50% of the current simulator's under (b) and (c). The range bid and the
+  with cent prices, 1 USD on days without), (c) every execution price moved one minute later (one extra minute of latency: NOT a stricter
+  fill rule, because the current simulator already fills on the next bar: entry at the minute after the signal, take-profit checked from
+  the minute after entry; fix round 1, D-B5-14); a sleeve survives if its total P&L keeps its sign and >= 50% of the current
+  simulator's under (b), the conservative rule ((c) printed beside as a latency sensitivity). The range bid and the
   harvest ladder are not rerun (not sleeves screened in a sleeve study; the range bid's frozen fill rule already needs a 5 bp
   trade-through).
 B5.4. Drift(h) = side x (Bitstamp open at the first minute >= t0 + h / p0 - 1) in bp, h = 5, 15, 60, 240, 720, 1440 minutes, events
@@ -112,6 +116,14 @@ FAMILY. D6.2 made Holm primary in every family (out/D6/family_test_primary.json)
   as the power table simulated it; B5.4: its drift rule), their Holm-adjusted p printed beside. S3 kill (2.3): a passing arm whose S3
   point estimate has the opposite sign (or zero) is killed. D6.4's program FDR is printed beside every family verdict, D6.3's
   contamination discount beside S3 numbers (2.11 e).
+FIX ROUND 1 (adversarial verifier, after the registered run; 'python3 b5_execution.py fix1'). (1) Bug D-B5-13: the D_nf arms simulated
+  the maker-first chase (15-minute reprice) instead of the PREREG's static join-the-touch limit with strict trade-through. Fixed in
+  b51_events (static_limit; the chase's fill flags are kept beside as dnfchase_fill_W, reported only). PREREG 2.14: every arm of the
+  affected entry (B5.1: policy + 4 D_nf) is rerun and the reruns are registered as counted variant trials (2.9); the original B5.1 rows get
+  an 'archived' line (superseded). The policy arm's code path is unchanged and its numbers are checked equal to the registered run. B5.2-B5.6
+  are not rerun (their code paths and inputs are unchanged); their numbers are carried from out/B5/B5.json. No second vault_open: the rerun
+  reads the same batch's S3 events, already counted. (2) D-B5-14: H6's (c) column relabelled as one extra minute of latency; survival
+  judged on (b) (report only, no rerun). (3) D-B5-15: B5.2's walk-forward fit scores cover 2024-11-01..2025-06-30 (report only).
 """
 import os, sys
 os.environ.setdefault('OMP_NUM_THREADS', '1'); os.environ.setdefault('OPENBLAS_NUM_THREADS', '1'); os.environ.setdefault('MKL_NUM_THREADS', '1')
@@ -313,6 +325,16 @@ def chase(side, o, h, l, c, wait_min, hs, rule='R1', p_acc=1.):
     pfill = 1. - surv
     return dict(cost=ef + surv * fb, p_fill=pfill, cost_fill=(ef / pfill if pfill > 0 else np.nan), cost_nf=fb, minutes=em_ + surv * end, fallback=fb, fill_part=ef)
 
+def static_limit(side, o, h, l, wait_min, hs):
+    """the D_nf limit of PREREG B5.1 (execution_small-H9V): join the touch at the decision (Bitstamp open -+ the event's half-spread, the
+    chase's first post), never repriced, strict trade-through (low < limit for a buy, high > limit for a sell; the caller passes the
+    flag-masked lows / highs, so flag-1 minutes never trade through), minutes 1..wait_min. Returns (filled, minute of the fill or None).
+    Fix round 1 (D-B5-13): the registered run used chase() here."""
+    lim = float(o[0]) * (1 - side * hs); end = int(min(len(o) - 1, wait_min))
+    for i in range(1, end + 1):
+        if (side > 0 and l[i] < lim) or (side < 0 and h[i] > lim): return True, i
+    return False, None
+
 def chase_cex(D, i, side, wait_min):
     """the chase on CEX.IO quotes (lower print bound): post at the bid (ask) open of the decision minute, reprice to the previous minute's
     close bid (ask) every 15 minutes, filled when the ask low < the posted buy price (bid high > the posted sell price), fallback at the
@@ -383,11 +405,13 @@ def b51_events(D, XL):
             ic = immediate_cex(D, i, side); r['imm_lpb'] = ic['cost']; r['imm_lpb_collar'] = ic['collar_bound']; r['imm_lpb_min'] = ic['minutes']
             for w, nm in ((240, 'h4'), (60, 'h1')):
                 s = chase_cex(D, i, side, w); r[f'{nm}_lpb_cost'] = s['cost']; r[f'{nm}_lpb_p_fill'] = s['p_fill']; r[f'{nm}_lpb_fallback'] = s['fallback']; r[f'{nm}_lpb_minutes'] = s['minutes']
-        # D_nf: the chase with wait W under R1; non-fill drift
+        # D_nf: the static join-the-touch limit under strict trade-through (PREREG B5.1; fix round 1, D-B5-13); non-fill drift.
+        # The registered run used the 15-minute repricing chase here: its fill flags are kept beside (reported only, never decide).
         for W in DNF_W:
-            s = chase(side, o, h, l, c, W, hs, 'R1')
-            r[f'dnf_fill_{W}'] = s['p_fill'] > 0
-            r[f'dnf_{W}'] = side * (c[W] / o[0] - 1) * BP if s['p_fill'] == 0 else np.nan
+            filled, kf = static_limit(side, o, h, l, W, hs)
+            r[f'dnf_fill_{W}'] = bool(filled); r[f'dnf_fillmin_{W}'] = kf if filled else np.nan
+            r[f'dnf_{W}'] = np.nan if filled else side * (c[W] / o[0] - 1) * BP
+            r[f'dnfchase_fill_{W}'] = chase(side, o, h, l, c, W, hs, 'R1')['p_fill'] > 0
         r['x_logspread'] = math.log(2 * hs * BP); r['x_rv1h'] = D.rv1h[i]; r['x_trend'] = trend_dummy(D, e.day)
         # V0.04 timing (descriptive): the same event at D + 1 day + 5 min, R1 h4 vs immediate at 0/0
         j = idx_of(D, e.time + pd.Timedelta(days=1))
@@ -494,7 +518,12 @@ def b51_dnf(R, keyW, seed):
         s3m = (R.win == 'S3').values & np.isfinite(y) & np.all(np.isfinite(X), 1)
         o = dict(W=W, n_fit_nonfill=int(fitm.sum()), n_held_nonfill=int(heldm.sum()), n_s3_nonfill=int(s3m.sum()),
                  nonfill_share_fit=float(np.mean(~R.loc[R.win == 'fit', f'dnf_fill_{W}'].values.astype(bool))) if (R.win == 'fit').any() else None,
-                 nonfill_share_held=float(np.mean(~R.loc[R.win == 'held', f'dnf_fill_{W}'].values.astype(bool))) if (R.win == 'held').any() else None)
+                 nonfill_share_held=float(np.mean(~R.loc[R.win == 'held', f'dnf_fill_{W}'].values.astype(bool))) if (R.win == 'held').any() else None,
+                 limit='static join-the-touch, strict trade-through, no reprice (PREREG B5.1; fix round 1, D-B5-13)')
+        if f'dnfchase_fill_{W}' in R:      # the registered run's (superseded) chase policy, same counting rule (finite regressors); reported only
+            nf_c = ~R[f'dnfchase_fill_{W}'].values.astype(bool); okx = np.all(np.isfinite(X), 1)
+            o['chase_sensitivity'] = dict(policy='maker-first chase, 15-minute reprice (the registered run; superseded)',
+                                          **{f'n_{w_.lower()}_nonfill': int(((R.win == w_).values & nf_c & okx).sum()) for w_ in ('fit', 'held', 'S3')})
         if fitm.sum() < 5 or heldm.sum() < 2:
             o.update(testable=False, why=f'non-fill events: {int(fitm.sum())} before 2025-07-01 (need >= 5), {int(heldm.sum())} held out (need >= 2)', p=np.nan)
             out[W] = o; continue
@@ -987,7 +1016,8 @@ def arm_config(arm):
     base = dict(arm=arm, batch='B5', boot=NB, seeds=SEEDS, collar_bp=10, hs_default_bp=2.2, events='bench_V7ns_85_cex0 target changes, decision D 00:05',
                 windows=dict(fit='<2025-07-01 (events) / 2024-09-30..2025-06-30 (quotes)', held='2025-07-01..2025-12-08', S3='2025-12-09..2026-12-08/09'),
                 prints='not run: trade.cex.io refused (403)')
-    if arm.startswith('B5.1'): base.update(rules=['R1', 'R2', 'R3 P=0.25', 'LPB'], dnf_W=list(DNF_W), dnf_regressors=['log spread bp', 'log rv1h', 'trend dummy 20d >= 1 sigma'])
+    if arm.startswith('B5.1'): base.update(rules=['R1', 'R2', 'R3 P=0.25', 'LPB'], dnf_W=list(DNF_W), dnf_regressors=['log spread bp', 'log rv1h', 'trend dummy 20d >= 1 sigma'],
+                                           dnf_limit='static join-the-touch, strict trade-through, no reprice (fix round 1, D-B5-13)')
     if arm == 'B5.2': base.update(deltas=list(DELTAS), hazard='LogisticRegression l2 C=1 lbfgs max_iter=1000', ibins=[1, 2, 3, '4-6', '7-12', '13-24', '25-48'], refits='monthly 2024-11..2025-12, pre-S3 model for S3')
     if arm == 'B5.3': base.update(arms=['a bitstamp trade-through', 'b cex strict quote crossing'], finalists=[f['id'] for f in FINALISTS], h6_rules=['touch', 'tick', 'nextbar'])
     if arm == 'B5.4': base.update(horizons=list(DRIFT_H), random_times=1000)
@@ -1135,8 +1165,95 @@ def main():
     res['code_sha256'] = {os.path.basename(p): lib.sha256_file(p) for p in code_files() if os.path.exists(p)}
     return res, REG
 
+FIX1_NOTE = ('fix round 1 (verifier): B5.1 rerun after the D_nf limit-policy bug fix D-B5-13 (2.14: every arm of the affected entry rerun, counted); '
+             'D_nf = the static join-the-touch limit of the PREREG (the registered run used the 15-minute repricing chase); policy code path unchanged')
+
+def intkeys(o):
+    """a JSON-loaded result with the integer keys of the run restored (W, horizons, delays, finalist ids are ints in memory)"""
+    if isinstance(o, dict): return {(int(k) if isinstance(k, str) and k.isdigit() else k): intkeys(v) for k, v in o.items()}
+    if isinstance(o, list): return [intkeys(v) for v in o]
+    return o
+
+def _same(a, b, tol=1e-9, path=''):
+    """recursive equality of two JSON-safe results (floats to a relative tolerance); returns the first differing paths"""
+    out = []
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b), key=str):
+            if k not in a or k not in b: out.append(f'{path}/{k} (missing)'); continue
+            out += _same(a[k], b[k], tol, f'{path}/{k}')
+    elif isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        if len(a) != len(b): out.append(f'{path} (length)')
+        else:
+            for i, (x, y) in enumerate(zip(a, b)): out += _same(x, y, tol, f'{path}[{i}]')
+    elif isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        if not (abs(a - b) <= tol * max(1., abs(a), abs(b))): out.append(f'{path} ({a} vs {b})')
+    elif a != b: out.append(f'{path} ({a!r} vs {b!r})')
+    return out
+
+def fix1():
+    """fix round 1: rerun B5.1 (all five arms, counted variants) after the D_nf limit-policy fix; carry B5.2-B5.6 from out/B5/B5.json"""
+    import b5_report
+    t0 = time.time()
+    prereg = lib.check_prereg(); lib.check_snapshot()
+    prior = json.load(open(os.path.join(OUTD, 'B5.json')))
+    if prior.get('fix_round_1'): raise SystemExit('fix round 1 already ran (out/B5/B5.json has fix_round_1); re-render with: python3 b5_execution.py fix1-report')
+    if prior['B5.3']['haircut_triggered']: raise RuntimeError('B5.3 triggered the haircut: B5.1 would be decided on the haircut legs; not this fix path')
+    REG = lib.register()
+    K1 = {}
+    for arm, entry, hyp in ARMS:
+        if entry == 'B5.1':
+            K1[arm] = REG.register('F-EXEC', f'{arm} {hyp}: batch B5 (execution fidelity on CEX.IO quotes)', dict(arm_config(arm), fix_round=1),
+                                   ('2016-01-01', '2026-12-09'), code_files(), kind='variant', note=FIX1_NOTE)
+    log('fix round 1: registered', len(K1), 'counted variant trials (B5.1)')
+    D = load_real()
+    XL = lib.snap('execlearn')
+    log('B5.1: events (fix round 1)')
+    R1, val = b51_events(D, XL)
+    r51 = dict(validation_chase_vs_execlearn=val)
+    r51['policy'] = b51_policy(R1, SEEDS['B5.1'], haircut=None)
+    r51['dnf'] = b51_dnf(R1, {W: K1[f'B5.1-Dnf-W{W}'] for W in DNF_W}, SEEDS['B5.1'] + 500)
+    x = R1.imm.values - R1['h4_R1_cost'].values; m = np.isfinite(x)
+    cb = LS.cluster_boot(lambda ix: float(np.mean(x[m][ix])), pd.DatetimeIndex(R1.day.values[m]).asi8, B=2000, seed=1, key=K1['B5.1-policy'])
+    mb = mean_boot(x[m], R1.day.values[m], B=2000, seed=2)
+    r51['validation_boot'] = dict(cluster_boot_se=cb['se'], mean_boot_se=mb.get('se'), rel_diff=abs(cb['se'] - mb['se']) / cb['se'] if cb['se'] else None)
+    # regression checks: the policy arm, both validations and every carried entry must equal the registered run
+    reg = dict(policy=_same(clean(r51['policy']), prior['B5.1']['policy']), validation_chase=_same(clean(val), prior['B5.1']['validation_chase_vs_execlearn']),
+               validation_boot=_same(clean(r51['validation_boot']), prior['B5.1']['validation_boot']))
+    res = intkeys({k: v for k, v in prior.items() if k != 'trial_status'})
+    res['trial_status'] = prior['trial_status']
+    res['B5.1'] = r51
+    res['family'] = family(res)
+    fam_old = prior['family']; fam_new = clean(res['family'])
+    reg['family_non_dnf'] = _same({k: v for k, v in fam_new['verdicts'].items() if 'Dnf' not in k}, {k: v for k, v in fam_old['verdicts'].items() if 'Dnf' not in k})
+    reg['holm_adj'] = _same(fam_new['holm_adj'], fam_old['holm_adj'])
+    reg['verdicts_dnf_passed'] = {k: (fam_old['verdicts'][k]['passed'], fam_new['verdicts'][k]['passed']) for k in fam_new['verdicts'] if 'Dnf' in k}
+    log('fix round 1 regression checks:', {k: (len(v) if isinstance(v, list) else v) for k, v in reg.items()})
+    # status lines of the reruns (ran, then passed / failed) and 'archived' lines on the superseded original B5.1 rows (2.9)
+    tr1 = b5_report.update_register(res, REG, keys=K1, arms=list(K1))
+    for arm in K1:
+        REG.update(prior['keys'][arm], 'archived', note=f'superseded by the counted fix-round-1 rerun (D-B5-13) under key {K1[arm][:16]}'
+                   + ('; the registered run simulated D_nf with the 15-minute repricing chase' if 'Dnf' in arm else '; numbers unchanged (policy code path unchanged)'))
+    res['frames'] = dict(R1=R1)
+    res['fix_round_1'] = dict(when=time.strftime('%Y-%m-%d %H:%M:%S'), what='B5.1 rerun after the D_nf limit-policy fix (D-B5-13); B5.2-B5.6 carried from the registered run',
+                              keys=K1, trial_status=tr1, archived=[prior['keys'][a] for a in K1], regression=reg, elapsed_s=time.time() - t0, prereg_sha256=prereg,
+                              code_sha256={os.path.basename(p): lib.sha256_file(p) for p in code_files() if os.path.exists(p)},
+                              dnf_nonfill={W: dict(static={w_: r51['dnf'][W][f'n_{w_}_nonfill'] for w_ in ('fit', 'held', 's3')},
+                                                   chase=r51['dnf'][W].get('chase_sensitivity')) for W in DNF_W})
+    pickle.dump(res, open(os.path.join(lib.SCRATCH, 'b5_fix1_raw.pkl'), 'wb'), protocol=5)
+    b5_report.write_fix1(res)
+    return res
+
 if __name__ == '__main__':
     import b5_report
+    if len(sys.argv) > 1 and sys.argv[1] == 'fix1':
+        fix1(); raise SystemExit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'fix1-report':
+        lib.check_prereg(); lib.check_snapshot()
+        res = pickle.load(open(os.path.join(lib.SCRATCH, 'b5_fix1_raw.pkl'), 'rb'))
+        res['fix_round_1']['report_rerendered'] = dict(when=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), why=(sys.argv[2] if len(sys.argv) > 2 else 'report text only'),
+                                                       b5_report_sha256=lib.sha256_file(os.path.join(HERE, 'b5_report.py')), b5_execution_sha256=lib.sha256_file(os.path.abspath(__file__)))
+        pickle.dump(res, open(os.path.join(lib.SCRATCH, 'b5_fix1_raw.pkl'), 'wb'), protocol=5)
+        b5_report.write_fix1(res); raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'dev':
         raise SystemExit('development runs use the scratch dev script (temp register, synthetic inputs only)')
     if len(sys.argv) > 1 and sys.argv[1] == 'report':

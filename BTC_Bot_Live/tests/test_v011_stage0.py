@@ -2,7 +2,9 @@
 own switch, and the switch off gives V0.10 back (checked here too).
 B0: the minor issues the V0.10 final verifier left open (V010-R1..R5): a cancel of the AI-authority request during its apply, the
 minute's governance tick waiting for every account's lock, the harvest request's halt warning with engine_safety.gov_stop_ends off,
-non-numeric harvest values, and V0.10 changes that had no switch back to V0.09.
+non-numeric harvest values, and V0.10 changes that had no switch back to V0.09. Its fix round: the AI apply proven to hold the governance lock and
+its early check, the authority undone when a save fails (governance.json, or the brain's own file inside set_authority), a value too big for its cast
+(OverflowError), and a harvest request refused for any reason leaves nothing of itself (live.safety.hv_refuse_whole).
 Driven on the real engine (its HTTP routes, with its token) and real executors (livebot.LiveBot, no keys: nothing can be sent).
 B1 (S0-01, S0-10, S0-17): the executor's books through a crash after a send, an order the exchange does not show, and a state file that cannot
 be read; real executors in live mode against the mock CEX.IO (tests/mock_cex.py on a free port, mock amounts only).

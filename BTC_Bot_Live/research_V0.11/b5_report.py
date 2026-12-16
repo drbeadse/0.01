@@ -6,6 +6,7 @@ import lib
 import b5_execution as B
 
 OUTD = B.OUTD
+POST_RUN_NOTES = ['', "- **V0.04 reproduction (descriptive validation).** research_V0.11/b5_v004_check.py reruns app/execlearn.study (snapshot) on the B5 event set with V0.04's own conventions (orders at D + 1 day + 5 min via execlearn.events_from_v7, half-spread 2.2 bp, maker 0, taker 0.25%, its 60/40 split). It reproduces V0.04's published part-B table exactly: 66 events (39 train / 27 test, 2022-01-06..2026-11-22); immediate 27.2 / 27.2 bp, 15-minute limit 6.43 / 12.72 bp, 1-hour and 4-hour limit 3.20 / 3.98 bp (train / test). Output: out/B5/B5_v004_reproduction.json. This confirms that (i) the B5 event set is V0.04's, and (ii) V0.04 simulated every core order one day after the engine's trade. At the engine's own time the same 66 events cost immediate 1.76 bp and h4 1.84 bp at 0/0 fees (R1, table above), against V0.04-timing 1.90 and 3.89.", '- **Reading of B5.4\'s outcome.** The pre-set rule has three branches and none applies: drift(1 h) is +2.55 bp but its 95% CI [-7.81, +13.24] includes 0 (so not "urgent", and B5.6 is not voided), and the 4-hour drift is +27.3 bp with a CI [+2.4, +53.0] that excludes 0 (so the "windows up to 4 h allowed" branch fails at 4 h). Waiting is not shown to cost anything up to 1 hour, but a later PREREG cannot treat 4-hour windows as free: core prices drift in the trade\'s direction by about 27 bp in 4 h, 66 bp in 12 h and 90 bp in 24 h (random times: +1.9, -14.2, -17.6 bp).', "- **Reading of B5.1's outcome.** At 0/0 fees the maker-first chase fills every core event within 4 hours under all three Bitstamp rules (P_fill = 1.000), so h4's cost is its drift and repricing cost. Before 2025-07-01 immediate is cheaper under R2 and R3 (-6.7 and -8.2 bp, 90% CIs below 0) and non-inferior under R1 (-0.84 bp, 90% CI upper +0.96 bp). The 5 held-out events go the other way under R1 and the lower print bound (+1.90 bp each), so the pre-set rule (>= 2 rules met and the held-out lower print bound <= 0) is not met: maker-first stays. g* before 2025-07-01: +0.84 bp (R1), +6.7 (R2), +8.2 (R3), -0.62 (quote-based lower bound, 10 events). The held-out window holds 5 events, so B5.1 is descriptive-shadow a priori whatever its outcome."]   # added after the registered run (no verdict depends on them); carried unchanged by fix round 1
 
 def f(x, nd=2, pct=False):
     if x is None: return 'n/a'
@@ -38,9 +39,9 @@ def t_of(mb):
     try: return float(mb['mean'] / mb['se']) if mb.get('se') and mb['se'] > 0 else None
     except Exception: return None
 
-def update_register(res, REG):
-    """ran, then passed or failed, under each arm's key (2.9)"""
-    K = res['keys']; V = res['family']['verdicts']; r51, r52, r53, r54, r55, r56 = (res[k] for k in ('B5.1', 'B5.2', 'B5.3', 'B5.4', 'B5.5', 'B5.6'))
+def update_register(res, REG, keys=None, arms=None):
+    """ran, then passed or failed, under each arm's key (2.9). keys / arms: the fix round's rerun keys and the arms it reran"""
+    K = keys or res['keys']; V = res['family']['verdicts']; r51, r52, r53, r54, r55, r56 = (res[k] for k in ('B5.1', 'B5.2', 'B5.3', 'B5.4', 'B5.5', 'B5.6'))
     pol = r51['policy']; dec = pol['windows'][pol['decided_on']]
     info = {}
     m = dec['fit']['R1']['diff']; info['B5.1-policy'] = (-t_of(m) if t_of(m) is not None else None, dec['fit']['R1']['n'])
@@ -59,6 +60,7 @@ def update_register(res, REG):
         x = r56[a]['windows']['pre_buys']; info[f'B5.6-{a}'] = (t_of(x), x.get('n', 0))
     out = {}
     for arm, (sr, n) in info.items():
+        if arms is not None and arm not in arms: continue
         v = V[arm]; k = K[arm]
         REG.update(k, 'ran', sr=sr if sr is not None and np.isfinite(sr) else None, n=n)
         if arm == 'B5.4':
@@ -107,6 +109,18 @@ def report(res, REG):
     tr = update_register(res, REG)
     res['trial_status'] = tr
     json.dump(B.clean({k: v for k, v in res.items() if k not in ('frames', 'orders_frame')}), open(os.path.join(OUTD, 'B5.json'), 'w'), indent=1, default=str)
+    render(res)
+
+def write_fix1(res, path=None):
+    """fix round 1 outputs: B5_1_events.csv (rerun), B5.json (B5.1 and the family replaced, fix_round_1 added) and RESULTS_B5.md; the other
+    out/B5 files are the registered run's and are not rewritten (their entries were not rerun)"""
+    if path is None:
+        res['frames']['R1'].to_csv(os.path.join(OUTD, 'B5_1_events.csv'), index=False, float_format='%.6g')
+        json.dump(B.clean({k: v for k, v in res.items() if k not in ('frames', 'orders_frame')}), open(os.path.join(OUTD, 'B5.json'), 'w'), indent=1, default=str)
+    render(res, path)
+
+def render(res, path=None):
+    tr = res['trial_status']; F1 = res.get('fix_round_1')
     PW = power_rows()
     fdr = json.load(open(os.path.join(lib.OUT, 'D6', 'program_fdr.json'))); cd = json.load(open(os.path.join(lib.OUT, 'D6', 'contamination_discount.json')))
     prim = json.load(open(os.path.join(lib.OUT, 'D6', 'family_test_primary.json')))
@@ -118,7 +132,14 @@ def report(res, REG):
     A(f"PREREG.md SHA-256 {res['prereg_sha256']} (checked unchanged before the run; out/prereg.sha256). Run {time.strftime('%Y-%m-%d')} (one registered run on real data; "
       f"code developed on synthetic series with a throw-away register, 2.13). Code: research_V0.11/b5_execution.py, b5_report.py (lib*.py of batch L unchanged). "
       f"Runtime {res['elapsed_s'] / 60:.1f} min, at most 2 worker processes.\n")
-    A('Family F-EXEC (12 counted arms). Primary family test: ' + prim['primary'] + ' (D6.2). '
+    if F1:
+        A(f"**Fix round 1** ({F1['when'][:10]}, after the adversarial verifier; see the Verification log at the end): B5.1 was rerun after a bug fix in its D_nf arms "
+          f"(D-B5-13: the registered run simulated the D_nf limit as the 15-minute repricing chase, not the PREREG's static join-the-touch limit). PREREG 2.14: all five B5.1 arms "
+          f"were rerun and registered as counted variant trials (2.9); the policy arm's numbers are {'unchanged (checked equal to the registered run)' if not F1['regression']['policy'] else 'NOT equal to the registered run (see fix_round_1.regression in B5.json)'}. B5.2-B5.6 were not rerun "
+          f"(code paths and inputs unchanged); their numbers are the registered run's. Two report-only corrections: D-B5-14 (oss_bots_architecture-H6 column (c)) and D-B5-15 "
+          f"(B5.2 fit-window scoring span). PREREG.md SHA-256 checked unchanged before the fix run ({F1['prereg_sha256'][:16]}...). Fix-run runtime {F1['elapsed_s'] / 60:.1f} min."
+          + (f" Report re-rendered from the fix run's results on {F1['report_rerendered']['when'][:16]} UTC ({F1['report_rerendered']['why']}; no rerun, no new trial)." if F1.get('report_rerendered') else '') + "\n")
+    A(('Family F-EXEC (12 arms; 17 counted trials with the 5 fix-round reruns of B5.1). ' if F1 else 'Family F-EXEC (12 counted arms). ') + 'Primary family test: ' + prim['primary'] + ' (D6.2). '
       f"Program error rates printed beside every family verdict (D6.4): FDR {fdr['gate_as_written']['FDR']:.3f}, FWER {fdr['gate_as_written']['FWER']:.3f} under the gate as written; verdicts stand: {f(fdr['verdicts_stand'])}; descriptive-only: {f(fdr['descriptive_only'])}.\n")
     # ---------------------------------------------------------------- verdict table
     A('## Verdicts\n')
@@ -204,14 +225,21 @@ def report(res, REG):
         A(f"V0.04 timing reproduction (descriptive, D + 1 day + 5 min, R1, 0/0 fees): 66 events immediate {f(v4.v004t_imm.mean())} bp, h4 {f(v4.v004t_h4.mean())} bp; the 27 unseen: immediate {f(v4[~v4.v004_seen].v004t_imm.mean())}, h4 {f(v4[~v4.v004_seen].v004t_h4.mean())}. "
           f"At the engine's own time the same 66 events give immediate {f(dec['v004_all66']['R1']['mean_imm'])}, h4 {f(dec['v004_all66']['R1']['mean_h4'])}.\n")
     A('**D_nf arms (execution_small-H9V):**\n')
-    A('| W (min) | non-fill share fit / held | n non-fill fit / held / S3 | testable | constant (bp) | coefficients (intercept, log spread, log RV1h, trend) | held MAE const / model | reduction | p (boot) | Holm over 4 | F-EXEC Holm | verdict |')
-    A('|---|---|---|---|---|---|---|---|---|---|---|---|')
+    has_ch = any(r51['dnf'][W].get('chase_sensitivity') for W in B.DNF_W)
+    A('D_nf limit: static join-the-touch at the decision (Bitstamp open minus (plus) the event\'s half-spread for a buy (sell)), never repriced, strict trade-through, flag-1 minutes never fill (PREREG B5.1)'
+      + ('; fix round 1 replaced the registered run\'s 15-minute repricing chase (D-B5-13), whose non-fill counts are printed in the last column (superseded, reported only).\n' if has_ch else '.\n'))
+    A('| W (min) | non-fill share fit / held | n non-fill fit / held / S3 | testable | constant (bp) | coefficients (intercept, log spread, log RV1h, trend) | held MAE const / model | reduction | p (boot) | Holm over 4 | F-EXEC Holm | verdict |'
+      + (' n non-fill fit / held / S3 under the registered run\'s chase (superseded) |' if has_ch else ''))
+    A('|---|---|---|---|---|---|---|---|---|---|---|---|' + ('---|' if has_ch else ''))
     for W in B.DNF_W:
         d = r51['dnf'][W]; vv = V[f'B5.1-Dnf-W{W}']; h = d.get('held') or {}
         co = d.get('coef'); cs_ = ', '.join(f(c_, 2) for c_ in co.values()) if co else 'n/a'
+        chs = d.get('chase_sensitivity') or {}
         A(f"| {W} | {f(d.get('nonfill_share_fit'), 3)} / {f(d.get('nonfill_share_held'), 3)} | {d['n_fit_nonfill']} / {d['n_held_nonfill']} / {d['n_s3_nonfill']} | {f(d.get('testable'))} | {f(d.get('const'))} | {cs_} | "
-          f"{f(h.get('mae_const'))} / {f(h.get('mae_model'))} | {f(h.get('reduction'), 1, True) if h else 'n/a'} | {fp(h.get('p_boot'))} | {fp(res['family']['dnf_holm4'].get(f'B5.1-Dnf-W{W}'))} | {fp(HA.get(f'B5.1-Dnf-W{W}'))} | {'PASS' if vv['passed'] else ('not testable' if not d.get('testable') else 'fail')} |")
-    A(f"\nD_nf pass needs W = 60 and 240: {'met' if res['family']['dnf_passes_60_240'] else 'not met'} -> {'the model' if res['family']['dnf_passes_60_240'] else 'H1 uses the constant'}.\n")
+          f"{f(h.get('mae_const'))} / {f(h.get('mae_model'))} | {f(h.get('reduction'), 1, True) if h else 'n/a'} | {fp(h.get('p_boot'))} | {fp(res['family']['dnf_holm4'].get(f'B5.1-Dnf-W{W}'))} | {fp(HA.get(f'B5.1-Dnf-W{W}'))} | {'PASS' if vv['passed'] else ('not testable' if not d.get('testable') else 'fail')} |"
+          + (f" {chs.get('n_fit_nonfill', 'n/a')} / {chs.get('n_held_nonfill', 'n/a')} / {chs.get('n_s3_nonfill', 'n/a')} |" if has_ch else ''))
+    A(f"\nD_nf pass needs W = 60 and 240: {'met' if res['family']['dnf_passes_60_240'] else 'not met'} -> {'the model' if res['family']['dnf_passes_60_240'] else 'H1 uses the constant'}."
+      + (' Every W has 0 held-out non-fill events under both the static limit and the chase (the held-out window holds 5 core events, all filled within 5 minutes), so no D_nf arm is testable and the verdict does not depend on the limit policy.' if has_ch and all(r51['dnf'][W]['n_held_nonfill'] == 0 for W in B.DNF_W) else '') + '\n')
     # ---------------------------------------------------------------- B5.2
     A('## B5.2 execution_small-H2: survival model of fill probability for minimum-size limits\n')
     A(f"Orders: {res['orders']['n']} hourly synthetic limits (2 sides x 5 deltas), by window {res['orders']['by_window']}. Refits: " +
@@ -249,10 +277,20 @@ def report(res, REG):
     sl = r53['sleeves']
     A('**oss_bots_architecture-H6 (zero_fee_edge finalists, 2014-01-02..2025-12-08, 0% + 2 bp; total P&L as a fraction of the sleeve, sum of daily P&L):**\n')
     if isinstance(sl, dict):
-        A('| finalist | current | (a) touch = fill | (b) >= 1 tick | (c) next bar | share kept (b) / (c) | survives (b) and (c) | trades current / (b) / (c) |'); A('|---|---|---|---|---|---|---|---|')
+        A('| finalist | current (1 bp trade-through, next-bar entry) | (a) touch = fill | (b) >= 1 tick (the stricter fill rule) | (c) one extra minute of latency (not a stricter fill rule) | share kept (b) / (c) | survives (b), the conservative rule | (c) keeps sign and >= 50% | trades current / (b) / (c) |'); A('|---|---|---|---|---|---|---|---|---|')
         for k, x in sl.items():
-            A(f"| {k} {x['label']} | {f(x['current']['total'], 4)} | {f(x['touch']['total'], 4)} | {f(x['tick']['total'], 4)} | {f(x['nextbar']['total'], 4)} | {f(x['tick'].get('share_of_current'), 2)} / {f(x['nextbar'].get('share_of_current'), 2)} | {f(x['survives_b_and_c'])} | {x['current']['trades']} / {x['tick']['trades']} / {x['nextbar']['trades']} |")
+            A(f"| {k} {x['label']} | {f(x['current']['total'], 4)} | {f(x['touch']['total'], 4)} | {f(x['tick']['total'], 4)} | {f(x['nextbar']['total'], 4)} | {f(x['tick'].get('share_of_current'), 2)} / {f(x['nextbar'].get('share_of_current'), 2)} | {f(x['tick'].get('survives'))} | {f(x['nextbar'].get('survives'))} | {x['current']['trades']} / {x['tick']['trades']} / {x['nextbar']['trades']} |")
         A('\nS1 / S2 split: ' + '; '.join(f"{k}: current {f(x['current']['S1'], 4)} / {f(x['current']['S2'], 4)}, (b) {f(x['tick']['S1'], 4)} / {f(x['tick']['S2'], 4)}, (c) {f(x['nextbar']['S1'], 4)} / {f(x['nextbar']['S2'], 4)}" for k, x in sl.items()) + '.\n')
+        A('Reading of the columns (fix round 1, D-B5-14). The current simulator already fills on the next bar: the crash-buy enters at the ask open of the minute after its signal '
+          'and checks its take-profit limit from the minute after entry (lib_engine.sim_tp), and the ladder posts its limits from an anchor of earlier minutes. So the PREREG\'s '
+          '"next-bar fill" condition is already the current simulator; column (c) moves every execution price one more minute later, which is pure latency, and it raised the P&L of '
+          'both crash-buy finalists (' + '; '.join(f"{k}: {f(x['current']['total'], 4)} -> {f(x['nextbar']['total'], 4)}" for k, x in sl.items() if 'crash-buy' in x['label']) + '). It is a latency sensitivity, not a stress test, and "(c) keeps sign and >= 50%" says little. '
+          'The stricter fill rule among the PREREG\'s three conditions is (b), trade-through by at least 1 tick, and survival is judged on it (PREREG B5.3: "survive the conservative rule"). '
+          'Note that (b) is stricter than (a) but not stricter than the current simulator\'s own fill rule (trade-through by 1 bp of the price), because 1 bp exceeds one tick '
+          'whenever the price is above 100 USD on cent-tick days and above 10,000 USD on 1-USD-tick days, which holds on every minute of 2014-01-02..2025-12-08 '
+          '(checked after the fix run on the Bitstamp minutes, descriptive: 72.1% of the minutes lie on cent-tick days and no 1-USD-tick minute is below 10,000 USD); '
+          'that is why (b) keeps 100% or more of the current P&L, and why none of the three PREREG conditions is stricter than the current simulator. '
+          f'No sleeve verdict of this batch depends on (c), and B5.3\'s haircut decision rests on the fill-rate ratio (a)/(b) = {f(r53["decision"]["pooled"]["ratio"], 3)} of the synthetic orders.\n')
     else: A(str(sl) + '\n')
     # ---------------------------------------------------------------- B5.4
     A('## B5.4 microstructure_orderflow-H4: the delay-cost curve of core trades (descriptive)\n')
@@ -325,21 +363,85 @@ def report(res, REG):
         ('D-B5-8', 'B5.2 hazard specification', 'interval effects as 7 piecewise-constant bins of the 48 five-minute intervals (not 48 dummies), hour as sin/cos, continuous features standardized on the training rows, max_iter 1000 for convergence (no search); side is not a covariate (the statement lists none).'),
         ('D-B5-9', 'B5.5 estimator reading', '"daily OHLC" taken literally (UTC-day bars of traded Bitstamp minutes, the two-day estimators with the pair (d-1, d) assigned to day d, half-spreads); the minute-pair version is a descriptive sensitivity only.'),
         ('D-B5-10', 'B5.6 details', 'stale = bid and ask unchanged inside the minute and versus the previous close for >= 15 consecutive minutes (venue_counterparty_risk Q3); gap and offset against the composite (median of three, CEX.IO included); a guard that does not fire leaves the buy identical to the benchmark; the post-clear IOC is re-sent each minute (cap 24 h); "decision event meets the guard condition" read for risk-adding buys (either side printed).'),
-        ('D-B5-11', 'oss_bots_architecture-H6 scope', 'the sleeves that passed a screen = the five zero_fee_edge finalists; next-bar fill = one more minute of latency on every execution price; the range bid (frozen engine, 5 bp trade-through already) and the harvest ladder are not rerun.'),
+        ('D-B5-11', 'oss_bots_architecture-H6 scope', 'the sleeves that passed a screen = the five zero_fee_edge finalists; column (c) = one extra minute of latency on every execution price, not a stricter fill rule (corrected in fix round 1, see D-B5-14); the range bid (frozen engine, 5 bp trade-through already) and the harvest ladder are not rerun.'),
         ('D-B5-12', 'D_nf testability', 'an arm needs >= 5 non-fill events before 2025-07-01 and >= 2 held out (a p-value needs two); otherwise "not testable" and H1 uses the constant.'),
     ]
+    if F1:
+        dn = r51['dnf']; cnt = lambda key, w_: ' / '.join(str((dn[W] if key == 'static' else (dn[W].get('chase_sensitivity') or {})).get(f'n_{w_}_nonfill', 'n/a')) for W in B.DNF_W)
+        devs += [
+            ('D-B5-13', 'D_nf limit policy (bug found after the run; fixed and rerun in fix round 1)',
+             'PREREG B5.1 specifies the D_nf arm as "a join-the-touch limit with strict trade-through". The registered run simulated it as the maker-first chase with wait W '
+             '(15-minute reprice), a choice stated only in the code docstring and not logged here. Repricing makes W = 60 and 240 fill almost always, so its non-fill counts understate '
+             f'what the specified policy gives: chase non-fills before 2025-07-01 {cnt("chase", "fit")} (W = 5 / 15 / 60 / 240), held out {cnt("chase", "held")}. Fix: the D_nf limit is now '
+             'posted once at the decision at the Bitstamp open minus (plus) the event\'s half-spread for a buy (sell), never repriced, filled on strict trade-through (flag-1 minutes never fill). '
+             f'Static-limit non-fills before 2025-07-01: {cnt("static", "fit")}; held out: {cnt("static", "held")}; S3: {cnt("static", "s3")} (the verifier\'s independent count: 37 / 24 / 11 / 6 '
+             'before 2025-07-01, 0 held out at every W). PREREG 2.14: all five B5.1 arms were rerun as counted variant trials (2.9) and the original B5.1 rows were marked archived (superseded). '
+             'Outcome: every held-out W still has 0 non-fill events, so each D_nf arm stays "not testable", counted as failed, and H1 uses the constant D_nf; the policy arm is unchanged '
+             f"(regression check against the registered run: {'equal' if not F1['regression']['policy'] else 'DIFFERS: ' + '; '.join(F1['regression']['policy'][:3])})."),
+            ('D-B5-14', 'oss_bots_architecture-H6 column (c) relabelled (report only, no rerun)',
+             'The current simulator already fills on the next bar (entry at the minute after the signal, exits checked from the minute after entry), so the registered column "(c) next bar", '
+             'which moves every execution price one more minute, is one extra minute of latency, not a stricter fill rule; it raised P&L for both crash-buy finalists. The column is now labelled so, '
+             'the stricter fill rule is stated to be (b) (trade-through by >= 1 tick), and survival is judged on (b) as PREREG B5.3 says ("survive the conservative rule"); every finalist survives (b), '
+             'as before. No registered verdict depends on (c); B5.3\'s haircut decision rests on the fill-rate ratio (a)/(b).'),
+            ('D-B5-15', 'B5.2 walk-forward fit-window scoring span (report only)',
+             f"The hazard model's first monthly refit is 2024-11-01, so the fit-window walk-forward scores cover orders placed 2024-11-01..2025-06-30 ({r52['fit'].get('n')} orders on {r52['fit'].get('days')} days); "
+             f"the orders of 2024-09-30..2024-10-31 ({res['orders']['by_window'].get('fit', 0) - (r52['fit'].get('n') or 0)} orders; the fit window has orders on 274 days) are training data only. "
+             'This follows from the walk-forward design (2.3) and was stated only in the code docstring. It changes no verdict: the IBS gain over KM is '
+             f"{f(r52['fit']['gain'], 1, True)} (fit) and {f(r52['held']['gain'], 1, True)} (held) against the 10% bar, and the 240-minute calibration slopes "
+             f"{f(r52['fit']['horizons'][240]['slope'])} / {f(r52['held']['horizons'][240]['slope'])} are far outside [0.8, 1.2]."),
+        ]
     for k, t_, d_ in devs: A(f"- **{k} {t_}.** {d_}")
     A('')
     # ---------------------------------------------------------------- trials
     A('## Trial records (2.9)\n')
-    A('out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::count_vault). Batch B5 registered 12 arms in F-EXEC before the run, then a ran line and a passed/failed line each, and one vault_open:\n')
+    A('out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::count_vault). Batch B5 registered 12 arms in F-EXEC before the run, then a ran line and a passed/failed line each, and one vault_open'
+      + ('; fix round 1 added 5 counted variant trials (the B5.1 reruns of D-B5-13), each with a ran line and a passed or failed line, and an archived line on each superseded original B5.1 row:\n' if F1 else ':\n'))
     A('| kind | family | arm | status | sr (t) | n | key (first 16) | note |'); A('|---|---|---|---|---|---|---|---|')
     for arm, x in tr.items():
-        A(f"| test | F-EXEC | {arm} | registered, ran, {x['status']} | {f(x['sr'], 3)} | {x['n']} | {x['key'][:16]} | {x['note']} |")
+        st = f"registered, ran, {x['status']}" + (', archived (superseded by the fix-round-1 rerun)' if F1 and arm in F1['keys'] else '')
+        A(f"| test | F-EXEC | {arm} | {st} | {f(x['sr'], 3)} | {x['n']} | {x['key'][:16]} | {x['note']} |")
     A('| vault_open | vault_2025 | vault opened: research_V0.11 B5 | ran | | | vault_open\\|resea | S3 outcomes read |')
+    if F1:
+        for arm, x in F1['trial_status'].items():
+            A(f"| variant | F-EXEC | {arm} (fix round 1 rerun) | registered, ran, {x['status']} | {f(x['sr'], 3)} | {x['n']} | {x['key'][:16]} | {x['note']} |")
+        A('\nThe fix round added no vault_open line: its rerun reads the S3 events of this batch, already counted once. F-EXEC N from batch B5: 12 arms + 5 reruns = 17 counted trials (trials.count counts each key once).')
     A('\nEarlier trials in F-EXEC\'s N (2.9): BACKFILL `execution` (V0.05 smart entry) is in trials.BACKFILL and is not registered again. No DSR is needed in F-EXEC (no money claim).\n')
     A('## Files\n')
-    A('- research_V0.11/b5_execution.py, b5_report.py')
-    A('- out/B5/: B5.json (every number), RESULTS_B5.md, B5_1_events.csv, B5_2_orders.csv.gz, B5_4_drift_events.csv, B5_5_daily.csv, B5_6_events.csv, B5_3_haircut.json, B5_5_cost_model.json')
-    open(os.path.join(OUTD, 'RESULTS_B5.md'), 'w').write('\n'.join(L) + '\n')
-    print('wrote', os.path.join(OUTD, 'RESULTS_B5.md'), flush=True)
+    A('- research_V0.11/b5_execution.py (registered run; fix round 1 via `python3 b5_execution.py fix1`), b5_report.py, b5_v004_check.py (post-run descriptive validation)')
+    A('- out/B5/: B5.json (every number; fix_round_1 holds the rerun keys, regression checks and code hashes), RESULTS_B5.md, B5_1_events.csv (rewritten by fix round 1), B5_2_orders.csv.gz, B5_4_drift_events.csv, B5_5_daily.csv, B5_6_events.csv, B5_3_haircut.json, B5_5_cost_model.json, B5_v004_reproduction.json'
+      + (' (all but B5.json, RESULTS_B5.md and B5_1_events.csv are the registered run\'s files, not rewritten by fix round 1)' if F1 else ''))
+    A('')
+    A('## Post-run notes (added after the registered run; no verdict depends on them)\n')
+    L.extend(POST_RUN_NOTES)
+    if F1:
+        rg = F1['regression']
+        A('')
+        A('## Verification log\n')
+        A('Adversarial verification of batch B5 (one round, three minor findings, no serious finding). Each finding and its outcome:\n')
+        A('| # | severity | finding | outcome |'); A('|---|---|---|---|')
+        dn = r51['dnf']
+        st_ = ' / '.join(str(dn[W]['n_fit_nonfill']) for W in B.DNF_W); sth = ' / '.join(str(dn[W]['n_held_nonfill']) for W in B.DNF_W)
+        chf = ' / '.join(str((dn[W].get('chase_sensitivity') or {}).get('n_fit_nonfill', 'n/a')) for W in B.DNF_W)
+        A(f"| 1 | minor | B5.1 D_nf arms (execution_small-H9V) simulated the 15-minute repricing chase, not the PREREG's static join-the-touch limit with strict trade-through; "
+          f"the choice was not logged under Deviations; it understates non-fills at W = 60 and 240. | **Fixed** (bug, D-B5-13). Code corrected to the PREREG policy (b5_execution.static_limit); "
+          f"B5.1's five arms rerun as counted variant trials (2.14, 2.9). Non-fills before 2025-07-01: static {st_} vs chase {chf} (W = 5 / 15 / 60 / 240); held out: static {sth}. "
+          + (f"Verdicts unchanged: every D_nf arm not testable (0 held-out non-fills), counted as failed, H1 uses the constant. " if all(dn[W]['n_held_nonfill'] == 0 for W in B.DNF_W) and not any(V[f'B5.1-Dnf-W{W}']['passed'] for W in B.DNF_W) else "D_nf verdicts: see the D_nf table. ")
+          + f"Policy arm regression check: {'equal to the registered run' if not rg['policy'] else 'differs'}; "
+          f"other verdicts and F-EXEC Holm p: {'unchanged' if not rg['family_non_dnf'] and not rg['holm_adj'] else 'changed'}. The verifier asked only for a deviation line; the code was fixed instead because the PREREG policy is implementable, so the departure was avoidable. |")
+        A("| 2 | minor | oss_bots_architecture-H6 column (c) 'next-bar fill' is one extra minute of latency, not a conservative fill rule (the simulator already fills on the next bar); it raised P&L for the crash-buy finalists, so 'survives (c)' says little. "
+          "| **Fixed** (report only, D-B5-14; D-B5-11 corrected). Column relabelled 'one extra minute of latency (not a stricter fill rule)'; the stricter rule is stated to be (b), trade-through by >= 1 tick, and survival is judged on (b); "
+          "also stated that (b) is not stricter than the current simulator's own 1 bp trade-through rule. No number changed; every finalist survives (b). |")
+        A(f"| 3 | minor | B5.2's fit-window walk-forward scores start at the first monthly refit, 2024-11-01 (242 of the fit window's days scored); not stated under Deviations. "
+          f"| **Fixed** (report only, D-B5-15). Deviation line added; verdict unaffected (IBS gains {f(r52['fit']['gain'], 1, True)} / {f(r52['held']['gain'], 1, True)} vs the 10% bar; 240-minute slopes {f(r52['fit']['horizons'][240]['slope'])} / {f(r52['held']['horizons'][240]['slope'])}). |")
+        A('')
+        def fv(arm):
+            x = V[arm]
+            if arm == 'B5.3': return x.get('decision')
+            if arm == 'B5.4': return 'descriptive, ' + r54['classification']
+            if x.get('passed'): return 'PASS'
+            if x.get('testable') is False: return 'not testable before S3' if arm == 'B5.6-guard' else 'not testable, counted as failed'
+            return 'fail'
+        A('Final arm verdicts after the fix round: ' + '; '.join(f"{arm} {fv(arm)}" for arm, _, _ in B.ARMS) + '.')
+    out = path or os.path.join(OUTD, 'RESULTS_B5.md')
+    open(out, 'w').write('\n'.join(L) + '\n')
+    print('wrote', out, flush=True)

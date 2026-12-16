@@ -2,7 +2,9 @@
 
 PREREG.md SHA-256 2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab (checked unchanged before the run; out/prereg.sha256). Run 2026-12-16 (one registered run on real data; code developed on synthetic series with a throw-away register, 2.13). Code: research_V0.11/b5_execution.py, b5_report.py (lib*.py of batch L unchanged). Runtime 1.4 min, at most 2 worker processes.
 
-Family F-EXEC (12 counted arms). Primary family test: holm (D6.2). Program error rates printed beside every family verdict (D6.4): FDR 0.000, FWER 0.000 under the gate as written; verdicts stand: yes; descriptive-only: no.
+**Fix round 1** (2026-12-16, after the adversarial verifier; see the Verification log at the end): B5.1 was rerun after a bug fix in its D_nf arms (D-B5-13: the registered run simulated the D_nf limit as the 15-minute repricing chase, not the PREREG's static join-the-touch limit). PREREG 2.14: all five B5.1 arms were rerun and registered as counted variant trials (2.9); the policy arm's numbers are unchanged (checked equal to the registered run). B5.2-B5.6 were not rerun (code paths and inputs unchanged); their numbers are the registered run's. Two report-only corrections: D-B5-14 (oss_bots_architecture-H6 column (c)) and D-B5-15 (B5.2 fit-window scoring span). PREREG.md SHA-256 checked unchanged before the fix run (2b8d6648194dc2bf...). Fix-run runtime 0.2 min. Report re-rendered from the fix run's results on 2026-12-16 22:03 UTC (H6 reading: the share of minutes on which the 1-tick rule is looser than the current 1 bp rule added; no rerun, no new trial).
+
+Family F-EXEC (12 arms; 17 counted trials with the 5 fix-round reruns of B5.1). Primary family test: holm (D6.2). Program error rates printed beside every family verdict (D6.4): FDR 0.000, FWER 0.000 under the gate as written; verdicts stand: yes; descriptive-only: no.
 
 ## Verdicts
 
@@ -105,14 +107,16 @@ V0.04 timing reproduction (descriptive, D + 1 day + 5 min, R1, 0/0 fees): 66 eve
 
 **D_nf arms (execution_small-H9V):**
 
-| W (min) | non-fill share fit / held | n non-fill fit / held / S3 | testable | constant (bp) | coefficients (intercept, log spread, log RV1h, trend) | held MAE const / model | reduction | p (boot) | Holm over 4 | F-EXEC Holm | verdict |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 5 | 0.266 / 0.000 | 37 / 0 / 1 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable |
-| 15 | 0.173 / 0.000 | 24 / 0 / 1 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable |
-| 60 | 0.007 / 0.000 | 1 / 0 / 0 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable |
-| 240 | 0.000 / 0.000 | 0 / 0 / 0 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable |
+D_nf limit: static join-the-touch at the decision (Bitstamp open minus (plus) the event's half-spread for a buy (sell)), never repriced, strict trade-through, flag-1 minutes never fill (PREREG B5.1); fix round 1 replaced the registered run's 15-minute repricing chase (D-B5-13), whose non-fill counts are printed in the last column (superseded, reported only).
 
-D_nf pass needs W = 60 and 240: not met -> H1 uses the constant.
+| W (min) | non-fill share fit / held | n non-fill fit / held / S3 | testable | constant (bp) | coefficients (intercept, log spread, log RV1h, trend) | held MAE const / model | reduction | p (boot) | Holm over 4 | F-EXEC Holm | verdict | n non-fill fit / held / S3 under the registered run's chase (superseded) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | 0.266 / 0.000 | 37 / 0 / 1 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable | 37 / 0 / 1 |
+| 15 | 0.173 / 0.000 | 24 / 0 / 1 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable | 24 / 0 / 1 |
+| 60 | 0.079 / 0.000 | 11 / 0 / 1 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable | 1 / 0 / 0 |
+| 240 | 0.043 / 0.000 | 6 / 0 / 0 | no | n/a | n/a | n/a / n/a | n/a | n/a | n/a | n/a | not testable | 0 / 0 / 0 |
+
+D_nf pass needs W = 60 and 240: not met -> H1 uses the constant. Every W has 0 held-out non-fill events under both the static limit and the chase (the held-out window holds 5 core events, all filled within 5 minutes), so no D_nf arm is testable and the verdict does not depend on the limit policy.
 
 ## B5.2 execution_small-H2: survival model of fill probability for minimum-size limits
 
@@ -192,15 +196,17 @@ decision = orders placed 2024-09-30..2025-12-08 (the decision rule's span). (b')
 
 **oss_bots_architecture-H6 (zero_fee_edge finalists, 2014-01-02..2025-12-08, 0% + 2 bp; total P&L as a fraction of the sleeve, sum of daily P&L):**
 
-| finalist | current | (a) touch = fill | (b) >= 1 tick | (c) next bar | share kept (b) / (c) | survives (b) and (c) | trades current / (b) / (c) |
-|---|---|---|---|---|---|---|---|
-| 167 crash-buy -4% in 60 min, +1% or 240 min | 4.6791 | 4.7063 | 4.6863 | 4.9878 | 1.00 / 1.07 | yes | 1025 / 1026 / 1069 |
-| 190 crash-buy -4% in 240 min, +1% or 240 min | 5.1183 | 5.1537 | 5.1537 | 5.3287 | 1.01 / 1.04 | yes | 1927 / 1936 / 1960 |
-| 267 ladder EMA-1440, g 2%, K 5, no stop | 4.3174 | 4.3180 | 4.3140 | 4.3134 | 1.00 / 1.00 | yes | 1104 / 1104 / 1103 |
-| 243 ladder EMA-60, g 2%, K 5, no stop | 2.5865 | 2.5905 | 2.5905 | 2.6465 | 1.00 / 1.02 | yes | 658 / 659 / 673 |
-| 239 ladder EMA-60, g 1%, K 5, no stop | 4.1429 | 4.2149 | 4.2109 | 4.2709 | 1.02 / 1.03 | yes | 2097 / 2131 / 2163 |
+| finalist | current (1 bp trade-through, next-bar entry) | (a) touch = fill | (b) >= 1 tick (the stricter fill rule) | (c) one extra minute of latency (not a stricter fill rule) | share kept (b) / (c) | survives (b), the conservative rule | (c) keeps sign and >= 50% | trades current / (b) / (c) |
+|---|---|---|---|---|---|---|---|---|
+| 167 crash-buy -4% in 60 min, +1% or 240 min | 4.6791 | 4.7063 | 4.6863 | 4.9878 | 1.00 / 1.07 | yes | yes | 1025 / 1026 / 1069 |
+| 190 crash-buy -4% in 240 min, +1% or 240 min | 5.1183 | 5.1537 | 5.1537 | 5.3287 | 1.01 / 1.04 | yes | yes | 1927 / 1936 / 1960 |
+| 267 ladder EMA-1440, g 2%, K 5, no stop | 4.3174 | 4.3180 | 4.3140 | 4.3134 | 1.00 / 1.00 | yes | yes | 1104 / 1104 / 1103 |
+| 243 ladder EMA-60, g 2%, K 5, no stop | 2.5865 | 2.5905 | 2.5905 | 2.6465 | 1.00 / 1.02 | yes | yes | 658 / 659 / 673 |
+| 239 ladder EMA-60, g 1%, K 5, no stop | 4.1429 | 4.2149 | 4.2109 | 4.2709 | 1.02 / 1.03 | yes | yes | 2097 / 2131 / 2163 |
 
 S1 / S2 split: 167: current 4.3675 / 0.3116, (b) 4.3747 / 0.3116, (c) 4.7114 / 0.2764; 190: current 4.6227 / 0.4956, (b) 4.6938 / 0.4600, (c) 4.9355 / 0.3933; 267: current 3.7855 / 0.5319, (b) 3.8015 / 0.5125, (c) 3.7895 / 0.5239; 243: current 2.3212 / 0.2654, (b) 2.3252 / 0.2654, (c) 2.3611 / 0.2853; 239: current 3.5897 / 0.5532, (b) 3.6497 / 0.5612, (c) 3.6977 / 0.5732.
+
+Reading of the columns (fix round 1, D-B5-14). The current simulator already fills on the next bar: the crash-buy enters at the ask open of the minute after its signal and checks its take-profit limit from the minute after entry (lib_engine.sim_tp), and the ladder posts its limits from an anchor of earlier minutes. So the PREREG's "next-bar fill" condition is already the current simulator; column (c) moves every execution price one more minute later, which is pure latency, and it raised the P&L of both crash-buy finalists (167: 4.6791 -> 4.9878; 190: 5.1183 -> 5.3287). It is a latency sensitivity, not a stress test, and "(c) keeps sign and >= 50%" says little. The stricter fill rule among the PREREG's three conditions is (b), trade-through by at least 1 tick, and survival is judged on it (PREREG B5.3: "survive the conservative rule"). Note that (b) is stricter than (a) but not stricter than the current simulator's own fill rule (trade-through by 1 bp of the price), because 1 bp exceeds one tick whenever the price is above 100 USD on cent-tick days and above 10,000 USD on 1-USD-tick days, which holds on every minute of 2014-01-02..2025-12-08 (checked after the fix run on the Bitstamp minutes, descriptive: 72.1% of the minutes lie on cent-tick days and no 1-USD-tick minute is below 10,000 USD); that is why (b) keeps 100% or more of the current P&L, and why none of the three PREREG conditions is stricter than the current simulator. No sleeve verdict of this batch depends on (c), and B5.3's haircut decision rests on the fill-rate ratio (a)/(b) = 1.026 of the synthetic orders.
 
 ## B5.4 microstructure_orderflow-H4: the delay-cost curve of core trades (descriptive)
 
@@ -318,20 +324,23 @@ Every S3 number above is printed next to the contamination discount of D6.3 (met
 - **D-B5-8 B5.2 hazard specification.** interval effects as 7 piecewise-constant bins of the 48 five-minute intervals (not 48 dummies), hour as sin/cos, continuous features standardized on the training rows, max_iter 1000 for convergence (no search); side is not a covariate (the statement lists none).
 - **D-B5-9 B5.5 estimator reading.** "daily OHLC" taken literally (UTC-day bars of traded Bitstamp minutes, the two-day estimators with the pair (d-1, d) assigned to day d, half-spreads); the minute-pair version is a descriptive sensitivity only.
 - **D-B5-10 B5.6 details.** stale = bid and ask unchanged inside the minute and versus the previous close for >= 15 consecutive minutes (venue_counterparty_risk Q3); gap and offset against the composite (median of three, CEX.IO included); a guard that does not fire leaves the buy identical to the benchmark; the post-clear IOC is re-sent each minute (cap 24 h); "decision event meets the guard condition" read for risk-adding buys (either side printed).
-- **D-B5-11 oss_bots_architecture-H6 scope.** the sleeves that passed a screen = the five zero_fee_edge finalists; next-bar fill = one more minute of latency on every execution price; the range bid (frozen engine, 5 bp trade-through already) and the harvest ladder are not rerun.
+- **D-B5-11 oss_bots_architecture-H6 scope.** the sleeves that passed a screen = the five zero_fee_edge finalists; column (c) = one extra minute of latency on every execution price, not a stricter fill rule (corrected in fix round 1, see D-B5-14); the range bid (frozen engine, 5 bp trade-through already) and the harvest ladder are not rerun.
 - **D-B5-12 D_nf testability.** an arm needs >= 5 non-fill events before 2025-07-01 and >= 2 held out (a p-value needs two); otherwise "not testable" and H1 uses the constant.
+- **D-B5-13 D_nf limit policy (bug found after the run; fixed and rerun in fix round 1).** PREREG B5.1 specifies the D_nf arm as "a join-the-touch limit with strict trade-through". The registered run simulated it as the maker-first chase with wait W (15-minute reprice), a choice stated only in the code docstring and not logged here. Repricing makes W = 60 and 240 fill almost always, so its non-fill counts understate what the specified policy gives: chase non-fills before 2025-07-01 37 / 24 / 1 / 0 (W = 5 / 15 / 60 / 240), held out 0 / 0 / 0 / 0. Fix: the D_nf limit is now posted once at the decision at the Bitstamp open minus (plus) the event's half-spread for a buy (sell), never repriced, filled on strict trade-through (flag-1 minutes never fill). Static-limit non-fills before 2025-07-01: 37 / 24 / 11 / 6; held out: 0 / 0 / 0 / 0; S3: 1 / 1 / 1 / 0 (the verifier's independent count: 37 / 24 / 11 / 6 before 2025-07-01, 0 held out at every W). PREREG 2.14: all five B5.1 arms were rerun as counted variant trials (2.9) and the original B5.1 rows were marked archived (superseded). Outcome: every held-out W still has 0 non-fill events, so each D_nf arm stays "not testable", counted as failed, and H1 uses the constant D_nf; the policy arm is unchanged (regression check against the registered run: equal).
+- **D-B5-14 oss_bots_architecture-H6 column (c) relabelled (report only, no rerun).** The current simulator already fills on the next bar (entry at the minute after the signal, exits checked from the minute after entry), so the registered column "(c) next bar", which moves every execution price one more minute, is one extra minute of latency, not a stricter fill rule; it raised P&L for both crash-buy finalists. The column is now labelled so, the stricter fill rule is stated to be (b) (trade-through by >= 1 tick), and survival is judged on (b) as PREREG B5.3 says ("survive the conservative rule"); every finalist survives (b), as before. No registered verdict depends on (c); B5.3's haircut decision rests on the fill-rate ratio (a)/(b).
+- **D-B5-15 B5.2 walk-forward fit-window scoring span (report only).** The hazard model's first monthly refit is 2024-11-01, so the fit-window walk-forward scores cover orders placed 2024-11-01..2025-06-30 (58040 orders on 242 days); the orders of 2024-09-30..2024-10-31 (7630 orders; the fit window has orders on 274 days) are training data only. This follows from the walk-forward design (2.3) and was stated only in the code docstring. It changes no verdict: the IBS gain over KM is 4.3% (fit) and 6.3% (held) against the 10% bar, and the 240-minute calibration slopes 0.54 / 0.45 are far outside [0.8, 1.2].
 
 ## Trial records (2.9)
 
-out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::count_vault). Batch B5 registered 12 arms in F-EXEC before the run, then a ran line and a passed/failed line each, and one vault_open:
+out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::count_vault). Batch B5 registered 12 arms in F-EXEC before the run, then a ran line and a passed/failed line each, and one vault_open; fix round 1 added 5 counted variant trials (the B5.1 reruns of D-B5-13), each with a ran line and a passed or failed line, and an archived line on each superseded original B5.1 row:
 
 | kind | family | arm | status | sr (t) | n | key (first 16) | note |
 |---|---|---|---|---|---|---|---|
-| test | F-EXEC | B5.1-policy | registered, ran, failed | 0.706 | 139 | 73c8ef6d109135f8 | rule not met |
-| test | F-EXEC | B5.1-Dnf-W5 | registered, ran, failed | n/a | 0 | 306efb30e2ee8c35 | non-fill events: 37 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
-| test | F-EXEC | B5.1-Dnf-W15 | registered, ran, failed | n/a | 0 | 9727dcf0c481a5c5 | non-fill events: 24 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
-| test | F-EXEC | B5.1-Dnf-W60 | registered, ran, failed | n/a | 0 | 20065311455061f3 | non-fill events: 1 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
-| test | F-EXEC | B5.1-Dnf-W240 | registered, ran, failed | n/a | 0 | f13b0d817a1f9a85 | non-fill events: 0 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+| test | F-EXEC | B5.1-policy | registered, ran, failed, archived (superseded by the fix-round-1 rerun) | 0.706 | 139 | 73c8ef6d109135f8 | rule not met |
+| test | F-EXEC | B5.1-Dnf-W5 | registered, ran, failed, archived (superseded by the fix-round-1 rerun) | n/a | 0 | 306efb30e2ee8c35 | non-fill events: 37 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+| test | F-EXEC | B5.1-Dnf-W15 | registered, ran, failed, archived (superseded by the fix-round-1 rerun) | n/a | 0 | 9727dcf0c481a5c5 | non-fill events: 24 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+| test | F-EXEC | B5.1-Dnf-W60 | registered, ran, failed, archived (superseded by the fix-round-1 rerun) | n/a | 0 | 20065311455061f3 | non-fill events: 1 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+| test | F-EXEC | B5.1-Dnf-W240 | registered, ran, failed, archived (superseded by the fix-round-1 rerun) | n/a | 0 | f13b0d817a1f9a85 | non-fill events: 0 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
 | test | F-EXEC | B5.2 | registered, ran, failed | 7.660 | 38600 | b473822c533b864d | rule not met |
 | test | F-EXEC | B5.3 | registered, ran, failed | -323.242 | 104310 | 61a3a43055da1e19 | decision rule: no haircut needed (pooled (a)/(b) = 1.026) |
 | test | F-EXEC | B5.4 | registered, ran, failed | 0.470 | 144 | c03fc6c210be52f8 | descriptive entry: no pre-set branch applies |
@@ -340,16 +349,36 @@ out/trials.jsonl (written through trials.Trials as research_V0.06/r_v006.py::cou
 | test | F-EXEC | B5.6-guard | registered, ran, failed | n/a | 7 | 6ce99f09d2af4f0e | not testable before S3: no pre-S3 risk-adding buy met the guard condition at its decision |
 | test | F-EXEC | B5.6-basis_window | registered, ran, failed | 0.810 | 7 | 299a72bf237ab09d | rule not met |
 | vault_open | vault_2025 | vault opened: research_V0.11 B5 | ran | | | vault_open\|resea | S3 outcomes read |
+| variant | F-EXEC | B5.1-policy (fix round 1 rerun) | registered, ran, failed | 0.706 | 139 | cc3695c0ab36ddd8 | rule not met |
+| variant | F-EXEC | B5.1-Dnf-W5 (fix round 1 rerun) | registered, ran, failed | n/a | 0 | 0bf67b04b6c3e784 | non-fill events: 37 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+| variant | F-EXEC | B5.1-Dnf-W15 (fix round 1 rerun) | registered, ran, failed | n/a | 0 | e447356c2d52a589 | non-fill events: 24 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+| variant | F-EXEC | B5.1-Dnf-W60 (fix round 1 rerun) | registered, ran, failed | n/a | 0 | f8c6db0375a54d19 | non-fill events: 11 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+| variant | F-EXEC | B5.1-Dnf-W240 (fix round 1 rerun) | registered, ran, failed | n/a | 0 | 8c6dee47336a85af | non-fill events: 6 before 2025-07-01 (need >= 5), 0 held out (need >= 2) |
+
+The fix round added no vault_open line: its rerun reads the S3 events of this batch, already counted once. F-EXEC N from batch B5: 12 arms + 5 reruns = 17 counted trials (trials.count counts each key once).
 
 Earlier trials in F-EXEC's N (2.9): BACKFILL `execution` (V0.05 smart entry) is in trials.BACKFILL and is not registered again. No DSR is needed in F-EXEC (no money claim).
 
 ## Files
 
-- research_V0.11/b5_execution.py, b5_report.py
-- out/B5/: B5.json (every number), RESULTS_B5.md, B5_1_events.csv, B5_2_orders.csv.gz, B5_4_drift_events.csv, B5_5_daily.csv, B5_6_events.csv, B5_3_haircut.json, B5_5_cost_model.json
+- research_V0.11/b5_execution.py (registered run; fix round 1 via `python3 b5_execution.py fix1`), b5_report.py, b5_v004_check.py (post-run descriptive validation)
+- out/B5/: B5.json (every number; fix_round_1 holds the rerun keys, regression checks and code hashes), RESULTS_B5.md, B5_1_events.csv (rewritten by fix round 1), B5_2_orders.csv.gz, B5_4_drift_events.csv, B5_5_daily.csv, B5_6_events.csv, B5_3_haircut.json, B5_5_cost_model.json, B5_v004_reproduction.json (all but B5.json, RESULTS_B5.md and B5_1_events.csv are the registered run's files, not rewritten by fix round 1)
 
 ## Post-run notes (added after the registered run; no verdict depends on them)
+
 
 - **V0.04 reproduction (descriptive validation).** research_V0.11/b5_v004_check.py reruns app/execlearn.study (snapshot) on the B5 event set with V0.04's own conventions (orders at D + 1 day + 5 min via execlearn.events_from_v7, half-spread 2.2 bp, maker 0, taker 0.25%, its 60/40 split). It reproduces V0.04's published part-B table exactly: 66 events (39 train / 27 test, 2022-01-06..2026-11-22); immediate 27.2 / 27.2 bp, 15-minute limit 6.43 / 12.72 bp, 1-hour and 4-hour limit 3.20 / 3.98 bp (train / test). Output: out/B5/B5_v004_reproduction.json. This confirms that (i) the B5 event set is V0.04's, and (ii) V0.04 simulated every core order one day after the engine's trade. At the engine's own time the same 66 events cost immediate 1.76 bp and h4 1.84 bp at 0/0 fees (R1, table above), against V0.04-timing 1.90 and 3.89.
 - **Reading of B5.4's outcome.** The pre-set rule has three branches and none applies: drift(1 h) is +2.55 bp but its 95% CI [-7.81, +13.24] includes 0 (so not "urgent", and B5.6 is not voided), and the 4-hour drift is +27.3 bp with a CI [+2.4, +53.0] that excludes 0 (so the "windows up to 4 h allowed" branch fails at 4 h). Waiting is not shown to cost anything up to 1 hour, but a later PREREG cannot treat 4-hour windows as free: core prices drift in the trade's direction by about 27 bp in 4 h, 66 bp in 12 h and 90 bp in 24 h (random times: +1.9, -14.2, -17.6 bp).
 - **Reading of B5.1's outcome.** At 0/0 fees the maker-first chase fills every core event within 4 hours under all three Bitstamp rules (P_fill = 1.000), so h4's cost is its drift and repricing cost. Before 2025-07-01 immediate is cheaper under R2 and R3 (-6.7 and -8.2 bp, 90% CIs below 0) and non-inferior under R1 (-0.84 bp, 90% CI upper +0.96 bp). The 5 held-out events go the other way under R1 and the lower print bound (+1.90 bp each), so the pre-set rule (>= 2 rules met and the held-out lower print bound <= 0) is not met: maker-first stays. g* before 2025-07-01: +0.84 bp (R1), +6.7 (R2), +8.2 (R3), -0.62 (quote-based lower bound, 10 events). The held-out window holds 5 events, so B5.1 is descriptive-shadow a priori whatever its outcome.
+
+## Verification log
+
+Adversarial verification of batch B5 (one round, three minor findings, no serious finding). Each finding and its outcome:
+
+| # | severity | finding | outcome |
+|---|---|---|---|
+| 1 | minor | B5.1 D_nf arms (execution_small-H9V) simulated the 15-minute repricing chase, not the PREREG's static join-the-touch limit with strict trade-through; the choice was not logged under Deviations; it understates non-fills at W = 60 and 240. | **Fixed** (bug, D-B5-13). Code corrected to the PREREG policy (b5_execution.static_limit); B5.1's five arms rerun as counted variant trials (2.14, 2.9). Non-fills before 2025-07-01: static 37 / 24 / 11 / 6 vs chase 37 / 24 / 1 / 0 (W = 5 / 15 / 60 / 240); held out: static 0 / 0 / 0 / 0. Verdicts unchanged: every D_nf arm not testable (0 held-out non-fills), counted as failed, H1 uses the constant. Policy arm regression check: equal to the registered run; other verdicts and F-EXEC Holm p: unchanged. The verifier asked only for a deviation line; the code was fixed instead because the PREREG policy is implementable, so the departure was avoidable. |
+| 2 | minor | oss_bots_architecture-H6 column (c) 'next-bar fill' is one extra minute of latency, not a conservative fill rule (the simulator already fills on the next bar); it raised P&L for the crash-buy finalists, so 'survives (c)' says little. | **Fixed** (report only, D-B5-14; D-B5-11 corrected). Column relabelled 'one extra minute of latency (not a stricter fill rule)'; the stricter rule is stated to be (b), trade-through by >= 1 tick, and survival is judged on (b); also stated that (b) is not stricter than the current simulator's own 1 bp trade-through rule. No number changed; every finalist survives (b). |
+| 3 | minor | B5.2's fit-window walk-forward scores start at the first monthly refit, 2024-11-01 (242 of the fit window's days scored); not stated under Deviations. | **Fixed** (report only, D-B5-15). Deviation line added; verdict unaffected (IBS gains 4.3% / 6.3% vs the 10% bar; 240-minute slopes 0.54 / 0.45). |
+
+Final arm verdicts after the fix round: B5.1-policy fail; B5.1-Dnf-W5 not testable, counted as failed; B5.1-Dnf-W15 not testable, counted as failed; B5.1-Dnf-W60 not testable, counted as failed; B5.1-Dnf-W240 not testable, counted as failed; B5.2 fail; B5.3 no haircut needed; B5.4 descriptive, no pre-set branch applies; B5.5-AR fail; B5.5-CS fail; B5.6-guard not testable before S3; B5.6-basis_window fail.
