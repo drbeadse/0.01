@@ -3087,7 +3087,8 @@ def dq_record(m,q_off,bar,pr):
         try: return f_()
         except Exception as e_: er_[k_]=f'{type(e_).__name__}: {e_}'[:160]; return d_
     pa=part_('price',lambda: (None if not S.get('last_trade_rx') else round(n_-float(S.get('last_trade_rx')),1)))
-    ca=round(clock_now()-(float(m.index[-1].timestamp())+60),1); cmax=float(DQF('dq_candles_max_s',900) or 0)
+    cn_=part_('clock',clock_now,time.time())       # the clock correction failing is the clock check's matter (below), not the candles'
+    ca=round(cn_-(float(m.index[-1].timestamp())+60),1); cmax=float(DQF('dq_candles_max_s',900) or 0)
     if cmax>0 and ca>cmax: bl.append(dict(k='candles',why=f'הנר האחרון בנתונים בן {ca/60:.0f} דקות'))
     lim=float(DQF('clock_pause_s',30) or 0); off=None
     try: off=clock_offset()

@@ -311,7 +311,11 @@ def sim_cov(A, delta, rng):
 
 # ---- money worlds
 def _cvar_if(r, a=.05):
-    q = np.quantile(r, a); I = r <= q; es = r[I].mean()
+    q = np.quantile(r, a); I = r <= q
+    k = int(np.ceil(a * len(r)))
+    if I.sum() > k + 1:        # ties at the quantile (sparse sleeve P&L, mostly zero days; fix round): the exact-count tail of LS.cvar
+        o = np.argsort(r, kind='mergesort'); I = np.zeros(len(r), bool); I[o[:k]] = True; q = r[o[k - 1]]
+    es = r[I].mean()
     return (r * I - q * (I - a)) / a - es, es
 
 def _dcvar_t(ra, rb, lag=10):
