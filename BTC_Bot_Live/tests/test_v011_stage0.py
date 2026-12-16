@@ -711,10 +711,10 @@ def s04():
           ok_rec(rt_) and float(rt_['qty']) * float(rt_['price']) >= 10. and float(rt_['qty']) < 0.0003 and ok_rec(rf_) and near3(rf_['qty'], 0.0003) and ry_ is None,
           (rt_ and (rt_['qty'], rt_['price'], rt_.get('status')), rf_ and (rf_['qty'], rf_.get('status')), ry_))
     d0_ = b_.dial(); r1_ = b_.set_risk(max_order_usd=1.); r2_ = b_.set_risk(risk_dial=.5, max_order_usd=5.); c_ = (b_.cfg.get('max_order_usd'), b_.dial())
-    r3_ = b_.set_risk(max_order_usd=0.); r4_ = b_.set_risk(max_order_usd=20.)
-    check('S0-04b. set_risk refuses a cap under the minimum (1$, 5$) with the minimum in the answer, before anything changes (the dial sent with it is not applied); 0 (no cap) and 20$ are taken',
-          r1_.get('ok') is False and '10.20' in str(r1_.get('error')) and r2_.get('ok') is False and c_ == (9., d0_) and r3_.get('ok') and r4_.get('ok') and b_.cfg.get('max_order_usd') == 20.,
-          (r1_, r2_, c_, r3_.get('ok'), r4_.get('ok')))
+    r3_ = b_.set_risk(max_order_usd=0.); r5_ = b_.set_risk(max_order_usd=10.2); r4_ = b_.set_risk(max_order_usd=20.)
+    check('S0-04b. set_risk refuses a cap under the minimum (1$, 5$) with the minimum in the answer, before anything changes (the dial sent with it is not applied); 0 (no cap), 10.20$ and 20$ are taken',
+          r1_.get('ok') is False and '10.20' in str(r1_.get('error')) and r2_.get('ok') is False and c_ == (9., d0_) and r3_.get('ok') and r5_.get('ok') and r4_.get('ok') and b_.cfg.get('max_order_usd') == 20.,
+          (r1_, r2_, c_, r3_.get('ok'), r5_.get('ok'), r4_.get('ok')))
     for on_ in (True, False):
         b_ = bot2(safety=None if on_ else dict(cap_min_floor=False), usd=80., max_order_usd=12.); hv_real(b_, 30.); n0_ = len(msent3('blha')); steps1(b_, 8, dt=10.); n_ = len(msent3('blha')) - n0_
         if on_:

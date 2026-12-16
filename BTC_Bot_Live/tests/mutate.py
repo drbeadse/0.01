@@ -194,7 +194,7 @@ MUT = [
     ('livebot.py', "m0_ = self.st.get('manual') or {}; lot = float(min(ext_, tot_))", "m0_ = self.st.get('manual') or {}; lot = 0.", 'test_v011_stage0.py', 'S0-03: אחרי מכירת חירום הביטקוין שמוחזק לפקודת מכירה מהאתר לא בשום ספר'),
     ('livebot.py', '        if force: return qty\n', '        if False: return qty\n', 'test_v011_stage0.py', 'S0-04: מכירה מאולצת (עצירה, יציאה דחופה) נחתכת בתקרת הפקודה'),
     ('livebot.py', '        return max(qc, min(qmin, qty))', '        return qc', 'test_v011_stage0.py', 'S0-04: תקרת פקודה מתחת למינימום דוחה כל מכירה, גם של V7 ושל יעד הקציר'),
-    ('livebot.py', '                if mn_ and mo_ < mn_ * 1.02:', '                if False:', 'test_v011_stage0.py', 'S0-04: ההגדרות מקבלות תקרת פקודה מתחת למינימום של הבורסה'),
+    ('livebot.py', '                if mn_ and mo_ < mn_ * 1.02 - 1e-6:', '                if False:', 'test_v011_stage0.py', 'S0-04: ההגדרות מקבלות תקרת פקודה מתחת למינימום של הבורסה'),
     ('livebot.py', "abs(float(rec['qty']) / qk_ - 1) <= .10", "abs(float(rec['qty']) / qty - 1) <= .10", 'test_v011_stage0.py', 'S0-04: תקרת פקודה שחותכת את קניית הקציר מבטלת ושולחת אותה מחדש כל צעד שני'),
     ('livebot.py', "        if not lim.ok(qty, price) and self.safe('fit_min', True):", '        if False:', 'test_v011_stage0.py', 'S0-08: קציר שהמנה שלו מתחת למינימום במחיר הקנייה נרשם כ"מתחת למינימום" בכל צעד, לא כ"אין מזומן"'),
     ('livebot.py', "                fm_ = self.safe('fit_min', True)\n", '                fm_ = False\n', 'test_v011_stage0.py', 'S0-08: החלוקה לפי עומק חותכת פקודה לחלק מתחת למינימום של הבורסה'),

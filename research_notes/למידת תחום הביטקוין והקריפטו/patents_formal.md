@@ -181,7 +181,7 @@ Adopt ideas, not patents. For this bot the value of the patent domain sits almos
   8. `(order OR trade) reconciliation ("write-ahead" OR journal OR "event log") (recovery OR failover) CPC=G06Q40/04`
   9. Espacenet with CN filings: `比特币 价格 预测` and `量化交易 机器人 网格`.
   For each hit, record number, assignee, priority year, status (granted / pending / expired / lapsed), claim 1 in plain words, and the transferable mechanism.
-- Israeli patent law's treatment of private non-commercial use was not checked. The owner's jurisdiction is not stated in the charter and was not assumed.
+- Patent law's treatment of private non-commercial use in the owner's jurisdiction was not checked. The owner's jurisdiction is not stated in the charter and was not assumed.
 
 ## Candidate hypotheses
 
@@ -319,7 +319,7 @@ Count: 45 verified patent documents (27 granted patents, 18 published applicatio
 - **Q4 prediction patents:** done (rows 31-36): pipelines only, no evidence. The out-of-sample link between exchange-flow spikes and BTC volatility is **not filled** here (OpenAlex returned nothing relevant; Semantic Scholar was rate-limited). It belongs to the on-chain note.
 - **Q5 reconciliation and recovery patents:** done (rows 37-43). TT's synthetic-order recovery and Coinbase's per-account dead-letter ordering are the most transferable.
 - **CEX.IO lookup by clientOrderId:** filled (yes, documented). The venue's de-duplication window is "a reasonable period of time", i.e. unspecified.
-- **Q6 legal:** patent statuses are now known (table). The Israeli private-use question is still not checked (no allowed source). The US and UK statutes (35 U.S.C. §§41, 154; UK PA 1977 s.60(5)(a)) and the Alice opinion text were not reachable: not found.
+- **Q6 legal:** patent statuses are now known (table). The private-use question for the owner's jurisdiction is still not checked (no allowed source; the jurisdiction is not assumed). The US and UK statutes (35 U.S.C. §§41, 154; UK PA 1977 s.60(5)(a)) and the Alice opinion text were not reachable: not found.
 - **Worklist query 9 (Espacenet, CN filings):** Espacenet is not reachable. The Chinese queries on Google Patents returned noise. Not filled.
 
 ### New or changed hypotheses

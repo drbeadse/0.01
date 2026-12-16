@@ -4652,8 +4652,8 @@ class LiveBot:
                 try: mo_ = float(k['max_order_usd'])
                 except Exception: return dict(ok=False, error='ערך לא תקין: max_order_usd')
                 mn_ = self._min_usd_now() if mo_ > 0 else None
-                if mn_ and mo_ < mn_ * 1.02:
-                    return dict(ok=False, error=f'תקרת פקודה אחת של {mo_:g}$ קטנה מהמינימום של הבורסה: לפחות {math.ceil(mn_ * 1.02 * 100) / 100:.2f}$, או 0 בלי תקרה')
+                if mn_ and mo_ < mn_ * 1.02 - 1e-6:
+                    return dict(ok=False, error=f'תקרת פקודה אחת של {mo_:g}$ קטנה מהמינימום של הבורסה: לפחות {math.ceil(mn_ * 1.02 * 100 - 1e-6) / 100:.2f}$, או 0 בלי תקרה')
             was_ = (self.dial(), float(self.cfg.get('max_equity_usd') or 0))
             for n_, lo, hi in (('risk_dial', .05, 1.), ('max_equity_usd', 0., 1e9), ('max_order_usd', 0., 1e9), ('lab_trial_share', 0., .5), ('reprice_minutes', 1., 240.)):
                 if k.get(n_) is not None:

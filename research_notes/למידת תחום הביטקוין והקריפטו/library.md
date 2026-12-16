@@ -7,7 +7,7 @@ Built 2026-12-16 (UTC) by the librarian pass of the domain research (charter `00
 - **Metadata is not reading.** Looking up a record to complete a reference did not count as reading it. The read status comes only from the notes and their addenda.
 - **Takeaways** are condensed from the citing note's own sentence (for the canon they are written by hand). When an addendum corrected a claim, the takeaway starts with "Addendum correction" and gives the addendum's text. Book canon takeaways are actionable principles for this bot.
 - **Sources named without any link** (classic papers cited from memory, canon books marked [bg]) are listed in Part C or in the canon, from the notes' own wording. Their reference details beyond what the note gives are from the librarian's background knowledge and are unverified.
-- **Privacy and jurisdiction.** No account data, amounts, order ids, folder names or personal details. The owner's jurisdiction is unknown and is not guessed: four country-specific tax pages cited in `out_of_box.md` (and one statute it names) are withheld from this public file (Part D). Vendor and venue pages that describe a venue's own regional entities stay, because they describe the venue, not the owner.
+- **Privacy and jurisdiction.** No account data, amounts, order ids, folder names or personal details. The owner's jurisdiction is unknown and is not guessed: four country-specific tax pages and one statute that an earlier version of `out_of_box.md` cited are withheld from this public file (Part D); that note now cites only the generic rule types of `gap_after_tax_goal_by_rule_type.md`. Vendor and venue pages that describe a venue's own regional entities stay, because they describe the venue, not the owner.
 - **Nothing was run** and nothing in `BTC_Bot_Live/app` was touched.
 
 **Legend.**
@@ -2163,7 +2163,7 @@ Classic papers that a note cites by author and year with no URL anywhere in the 
 
 ## Part D. Withheld from this public file
 
-- Four web pages and one statute cited in `out_of_box.md` (§ on tax, hypotheses out_of_box-H6/H7 and R3) describe one specific country's tax rules. The charter (§9) keeps any country-specific tax analysis out of the public repository, and the owner's jurisdiction is unknown and must not be guessed, so they are not listed here. They are counted in Part E under "withheld". If the owner asks for a country-specific analysis, it belongs in a private file on the owner's computer.
+- Four web pages and one statute that an earlier version of `out_of_box.md` cited (§ on tax, hypotheses out_of_box-H6/H7 and R3; removed from that note in the PREREG review, `BTC_Bot_Live/research_V0.11/PREREG.md` section 29) describe one specific country's tax rules. The charter (§9) keeps any country-specific tax analysis out of the public repository, and the owner's jurisdiction is unknown and must not be guessed, so they are not listed here. They are counted in Part E under "withheld". If the owner asks for a country-specific analysis, it belongs in a private file on the owner's computer.
 
 ## Part E. Counts
 
