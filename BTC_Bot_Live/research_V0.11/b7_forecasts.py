@@ -118,6 +118,7 @@ B7.6. allhz touch model (snapshot recipe): horizons 60, 120, 240, 360, 720 minut
   at every horizon in S1 and S2. Else the reflection rule (labelled).
 """
 import os, sys, json, time, math, pickle, shutil, hashlib, importlib, importlib.util, warnings
+for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMBA_NUM_THREADS'): os.environ.setdefault(_v, '1')   # 2 processes, 1 thread each
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0, HERE)
@@ -991,7 +992,7 @@ def b72_eval(I, MOD, K, seed):
                 mc = LS.mcs(np.c_[[L[a] for a in mn]].T, alpha=.10, B=5000, seed=seed + 7 * h + ci, key=K['B7.2-t'])
                 cell['_mcs'] = dict(included=[mn[i] for i in range(len(mn)) if mc['p'][i] >= .10], p=dict(zip(mn, [float(x) for x in mc['p']])))
                 ow['cells'][f'{side}{tau}'] = cell
-            ow['_tick'] = {a: sum(LS.pinball(rr, M[a]['q'][m, TAUS2.index(tau)], tau) for _, tau in CELLS2) for a in nm + ['gauss', 'hist']}
+            ow['_tick'] = {a: sum(LS.pinball(rr, M[a]['q'][m, TAUS2.index(tau)], tau) for _, tau in CELLS2) for a in nm + ['gauss', 'hist']}; ow['_idx'] = idx[m]
             # literal CQR levels 5/10/90/95: per-side coverage (reported)
             if 'cqr' in nm and 'q_lit' in M['cqr']:
                 ql = M['cqr']['q_lit'][m]; ow['cqr_literal_coverage'] = {str(tau): float(np.mean(rr < ql[:, j]) if tau < .5 else np.mean(rr > ql[:, j])) for j, tau in enumerate(TAUS2_LIT)}
@@ -1076,6 +1077,7 @@ def run_b73(D, K, seed):
                 cl = LS.corp(F[k][m], yy, 'brier', B=500, seed=seed + h, key=kk)
                 ow[k] = dict(bss=float(1 - bs[k].mean() / bs['clim'].mean()), dm_stat=dm['stat'], dm_p=dm['p_one'], lss=float(1 - lsc[k].mean() / lsc['clim'].mean()),
                              dm_log_stat=dml['stat'], dm_log_p=dml['p_one'], corp=cp, corp_lib=dict(mcb=cl['mcb'], dsc=cl['dsc'], unc=cl['unc'], mcb_band_hi=cl['mcb_band_hi'], mcb_inside=cl['mcb_inside']))
+            ow['_d'] = {k: pd.Series(bs['clim'] - bs[k], index=idx[m]) for k in ('isotonic', 'platt')}
             res['windows'][w] = ow
         out[s] = res
     return out
@@ -1466,12 +1468,14 @@ def run_b75(D, K, RM, seed):
             if m.sum() < 100: res['windows'][w] = dict(n=int(m.sum()), note='too few origins'); continue
             sgm = B['sig'][m]; yv = B['z'][m] * sgm
             bands = {nm: (B[nm][0][m] * sgm, B[nm][1][m] * sgm) for nm in ('r53', 'terc', 'aci', 'pid')}
-            ow = {}; ref_is = None
+            ow = {}; ref_is = None; iscs = {}
             for nm in ('r53', 'terc', 'aci', 'pid'):
                 lo, hi = bands[nm]; miss = ((yv < lo) | (yv > hi)).astype(np.int8)
                 mt, isc = band_metrics((lo, hi, yv), miss, sgm, key, ref_is=ref_is if nm != 'r53' else None)
                 if nm == 'r53': ref_is = isc
-                ow[nm] = mt
+                ow[nm] = mt; iscs[nm] = isc
+            ow['_dis'] = pd.Series(iscs['r53'] - iscs['pid'], index=B['ts'][m])
+            ow['_miss'] = pd.DataFrame({nm: ((yv < bands[nm][0]) | (yv > bands[nm][1])).astype(np.int8) for nm in bands}, index=B['ts'][m])
             ow['n'] = int(m.sum()); res['windows'][w] = ow
         out[arm] = res
     out['daily-hl'] = run_b75_daily(D, K['B7.5-daily-hl'])
@@ -1510,6 +1514,7 @@ def run_b75_daily(D, key):
                          lr_ind_p=LS.christoffersen(mi.astype(int), .2, key=key)['p_ind'])
         for b in ('kHAR', 'kEWMA'):
             dm = LS.dm_hln(IS[b] - IS['aci'], h=1, key=key); ow['aci'][f'dm_vs_{b}'] = dict(stat=dm['stat'], p=dm['p_one'], gain=float(1 - IS['aci'].mean() / IS[b].mean()))
+        ow['_dis'] = pd.Series(IS['kHAR'] - IS['aci'], index=idx[m])
         res['windows'][w] = ow
     for yr in range(2018, 2027):
         m = base & (idx.year == yr) & (idx <= (S2[1] - pd.Timedelta(days=1) if yr <= 2025 else S3[1] - pd.Timedelta(days=1)))
@@ -1888,3 +1893,285 @@ def fdist_family(V2, V3, V4, V5, V6, P2, P3, P4, P5, P6):
         nw = [n for n in names if not (w == 'S1' and n.endswith('|comb'))]          # the combiner rule names S2 only
         ps = [pv(n, w) for n in nw]; adj = LS.holm(ps); out[w] = dict(zip(nw, [float(x) for x in adj])); out[w + '_raw'] = dict(zip(nw, ps))
     return out, names
+
+# ===================================================================================================================== assembly
+def binance_check_fn(cov, seed, cache):
+    """B7.1 survivors only (2.11): the arm vs har5_cal_bc on Binance BTCUSDT RV5 (same construction), QLIKE gain sign in S1 (from the
+    Binance start, 2017-08-17) and S2 at h = 1 and 7"""
+    def f(a):
+        if 'D' not in cache:
+            BA = binance_arrays('2017-08-17'); DB = Data(); DB.G = grid5_daily(BA); DB.G = DB.G[DB.G.index <= T('2026-11-30')]
+            DB.rv1 = rv1_from_minutes(BA); DB.rv1 = DB.rv1[DB.rv1.index <= T('2026-11-30')]; cache['D'] = DB
+        DB = cache['D']; out = {}
+        for h in (1, 7):
+            fb, ref, _ = b71_forecasts(DB, h, cov, seed, arms=[a]); rows = ref.index; rv = ref.realized.values
+            for w, win in (('S1', (T('2017-08-17'), S1[1])), ('S2', S2)):
+                m = wmask(rows, win, h) & np.isfinite(rv) & np.isfinite(fb['ref']) & np.isfinite(fb[a])
+                if m.sum() < 30: out[f'{w}_h{h}'] = None; continue
+                out[f'{w}_h{h}'] = float(1 - LS.qlike(rv[m], fb[a][m]).mean() / LS.qlike(rv[m], fb['ref'][m]).mean())
+        vals = [v for v in out.values() if v is not None]
+        return dict(gains=out, same_sign=bool(vals and all(v > 0 for v in vals)))
+    return f
+
+def daily_mean(s):
+    s = pd.Series(s); return s.groupby(pd.DatetimeIndex(s.index).floor('D')).mean()
+
+def stepm_cross(series_by_member, key, seed, B=2000):
+    names = list(series_by_member); Df = pd.concat([daily_mean(series_by_member[n]).rename(n) for n in names], axis=1).sort_index()
+    if Df.shape[1] == 0 or len(Df) < 50: return None
+    r = LS.stepm(Df, B=B, seed=seed, key=key)
+    return dict(names=names, t=dict(zip(names, [float(x) for x in r['t']])), p_adj=dict(zip(names, [float(x) for x in r['p_adj']])), n_days=len(Df))
+
+def assemble(res, K, cov, seed):
+    lab = power_labels(); fdr = json.load(open(os.path.join(lib.OUT, 'D6', 'program_fdr.json')))
+    disc = json.load(open(os.path.join(lib.OUT, 'D6', 'contamination_discount.json')))
+    R71, R72, R73, R74, R75, R76 = (res[k] for k in ('B7.1', 'B7.2', 'B7.3', 'B7.4', 'B7.5', 'B7.6'))
+    cache = {}; V1, P1 = b71_verdicts(R71, binance_check_fn(cov, seed, cache))
+    V2, P2 = b72_verdicts(R72['eval'], R72['pbo']['pbo']); V3, P3 = b73_verdicts(R73); V4, P4 = b74_verdicts(R74); V5, P5 = b75_verdicts(R75); V6, P6 = b76_verdicts(R76)
+    fam, names = fdist_family(V2, V3, V4, V5, V6, P2, P3, P4, P5, P6)
+    def famok(n, wins=('S1', 'S2')): return all(fam[w].get(n, 1.) < .05 for w in wins if n in fam[w])
+    out = {}
+    for a, v in V1.items(): out[f'B7.1-{a}'] = v
+    for a, v in V2.items():
+        fo = famok(f'B7.2-{a}'); v['family_holm'] = {w: fam[w].get(f'B7.2-{a}') for w in ('S1', 'S2')}
+        v['s3'] = s3_status(v['rule_met'], fo, v['s3_tick_gains']); v['status'] = 'passed' if (v['rule_met'] and fo and v['s3'] and v['s3'].startswith('survived')) else 'failed'
+        out[f'B7.2-{a}'] = v
+    for a, v in V3.items():
+        fo = famok(f'B7.3-{a}'); v['family_holm'] = {w: fam[w].get(f'B7.3-{a}') for w in ('S1', 'S2')}
+        v['s3'] = s3_status(v['rule_met'], fo, [v['s3_bss']]); v['status'] = 'passed' if (v['rule_met'] and fo and v['s3'] and v['s3'].startswith('survived')) else 'failed'
+        out[f'B7.3-{a}'] = v
+    for a in ('b', 'c', 'd', 'e', 'f', 'g', 'h'):
+        v = V4[a]; fo = famok(f'B7.4-{a}'); v['family_holm'] = {w: fam[w].get(f'B7.4-{a}') for w in ('S1', 'S2')}
+        v['s3'] = s3_status(v['rule_met'], fo, v['s3_gain_vs_a']); cand = bool(v['rule_met'] and fo and v['s3'] and v['s3'].startswith('survived'))
+        v['candidate_rule_passed'] = cand
+        if a == 'f':
+            vc = V4['f|comb']; foc = famok('B7.4-f|comb', ('S2',)); vc['family_holm'] = dict(S2=fam['S2'].get('B7.4-f|comb'))
+            s3c = [R74['h'][h]['windows'].get('S3', {}).get('arms', {}).get('f', {}).get('gain_vs_a') for h in (1, 7)]
+            vc['passed'] = bool(vc['rule_met'] and foc); v['combiner_i'] = vc; cand = cand or vc['passed']
+        v['status'] = 'passed' if cand else 'failed'; out[f'B7.4-{a}'] = v
+    vc = V4['iii|comb']; foc = famok('B7.4-iii|comb', ('S2',)); vc['family_holm'] = dict(S2=fam['S2'].get('B7.4-iii|comb'))
+    vc['status'] = 'passed' if (vc['rule_met'] and foc) else 'failed'; out['B7.4-iii'] = vc
+    for a in ('ii', 'iv', 'v'): out[f'B7.4-{a}'] = dict(V4[a], status='failed')
+    for a, v in V5.items():
+        fo = famok(f'B7.5-{a}'); v['family_holm'] = {w: fam[w].get(f'B7.5-{a}') for w in ('S1', 'S2')}
+        if a == 'daily-hl': v['s3'] = s3_status(v['rule_met'], fo, v['s3_gains'])
+        else:
+            v['s3'] = None if not (v['rule_met'] and fo) else ('S3 kill not applicable' if v['s3'] is None else ('survived S3 (same side of every bound)' if v['s3']['same_side'] else 'killed in S3'))
+        v['status'] = 'passed' if (v['rule_met'] and fo and v['s3'] and v['s3'].startswith('survived')) else 'failed'
+        out[f'B7.5-{a}'] = v
+    for a, v in V6.items():
+        fo = famok(f'B7.6-{a}'); v['family_holm'] = {w: fam[w].get(f'B7.6-{a}') for w in ('S1', 'S2')}
+        v['s3'] = s3_status(v['rule_met'], fo, v['s3_bss']); v['status'] = 'passed' if (v['rule_met'] and fo and v['s3'] and v['s3'].startswith('survived')) else 'failed'
+        out[f'B7.6-{a}'] = v
+    for arm in out: out[arm]['power_label'] = lab.get(arm)
+    touch_rule = 'logistic model' if out['B7.6-logistic']['status'] == 'passed' else ('allhz FHS touch levels' if out['B7.6-allhz']['status'] == 'passed' else 'reflection rule (labelled)')
+    # cross-family Holm on proposals (2.8 (i)): only B7.5-1h and B7.5-4h of B7 remain on the list (L.11); D1.1 (11) and D11.4 (5) not run
+    prop = {}
+    for a in ('B7.5-1h', 'B7.5-4h'):
+        pa = max(fam['S1'].get(a, 1.), fam['S2'].get(a, 1.)); prop[a] = dict(family_adjusted_p=pa, bonferroni18=min(1., 18 * pa), passed_arm=out[a]['status'] == 'passed')
+    hp = LS.holm([prop[a]['family_adjusted_p'] for a in prop])
+    for a, x in zip(prop, hp): prop[a]['holm_within_b7'] = float(x); prop[a]['cross_family'] = ('met' if prop[a]['bonferroni18'] < .05 else ('not met' if x >= .05 else 'pending D1, D11'))
+    # StepM cross-checks (Holm is primary, D6.2)
+    sx = {}
+    for w in ('S1', 'S2'):
+        ser = {}
+        for h in (1, 7):
+            ev = R71['h'][h]['windows'][w]
+            for a in B71_FULL:
+                if a in ev.get('_d', {}): ser[f'{a}_h{h}'] = ev['_d'][a]
+            ej = R71['h'][h]['j_windows'][w]
+            if 'j2' in ej.get('_d', {}): ser[f'j2_h{h}'] = ej['_d']['j2']
+        sx[f'F-VOL_{w}'] = stepm_cross(ser, K['B7.1-b'], seed + 101)
+        ser = {}
+        e2 = R72['eval'][1].get(w, {})
+        if '_tick' in e2:
+            for a in ('t', 'evt', 'evt_hmm', 'cqr', 'qgbm'): ser[f'B7.2-{a}'] = pd.Series(e2['_tick']['gauss'] - e2['_tick'][a], index=e2['_idx'])
+        for s in B73_SRC:
+            for mth in ('isotonic', 'platt'):
+                o3 = R73[s]['windows'].get(w, {})
+                if '_d' in o3: ser[f'B7.3-{s}-{mth}'] = o3['_d'][mth]
+        o4 = R74['h'][1]['windows'].get(w, {})
+        if '_crps' in o4:
+            for a in B74_COUNTED: ser[f'B7.4-{a}'] = o4['_crps']['a'] - o4['_crps'][a]
+        for a in ('1h', '4h', '1d'):
+            o5 = R75[a]['windows'].get(w, {})
+            if '_dis' in o5: ser[f'B7.5-{a}'] = o5['_dis']
+        o5 = R75['daily-hl']['windows'].get(w, {})
+        if '_dis' in o5: ser['B7.5-daily-hl'] = o5['_dis']
+        o6 = R76['h'].get(1440, {}).get('windows', {}).get(w, {})
+        if '_d_allhz' in o6: ser['B7.6-allhz'] = o6['_d_allhz']['refl']; ser['B7.6-logistic'] = o6['_d_logit']
+        sx[f'F-DIST_{w}'] = stepm_cross(ser, K['B7.2-t'], seed + 102)
+    # DSR (reported; forecast arms' bars do not include it): B7.1 h = 1 and B7.4 h = 1 in S2
+    REG = lib.register(); TRr = REG.T.rows()
+    def fam_count(f): return len({r['key'].split('|rerun')[0] for r in TRr if r.get('family') == f and r.get('status') != 'proposed'})
+    dsr = {}
+    for fname, items, extra in (('F-VOL', [(a, R71['h'][1]['windows']['S2'].get('_d', {}).get(a)) for a in B71_FULL], 9),
+                                ('F-DIST', [(a, R74['h'][1]['windows']['S2'].get('_crps', {}).get('a') - R74['h'][1]['windows']['S2']['_crps'][a]) for a in B74_COUNTED] if '_crps' in R74['h'][1]['windows']['S2'] else [], 2)):
+        items = [(a, np.asarray(d, float)) for a, d in items if d is not None]
+        if not items: continue
+        srs = [x.mean() / x.std(ddof=1) for _, x in items]; n = min(len(x) for _, x in items); vs = LS.var_sr_floor(srs, n); N = fam_count(fname) + extra
+        for (a, x), sr in zip(items, srs):
+            mo = LS.sr_moments(x); dsr[f'{fname}:{a}'] = dict(sr=float(sr), n=len(x), N=N, var_sr=vs, dsr=LS.dsr(sr, len(x), N, mo['skew'], mo['kurt'], vs))
+    return dict(verdicts=out, fdist_holm=fam, fdist_names=names, fvol_p=P1, proposal_holm=prop, stepm_cross=sx, dsr=dsr, program_fdr=fdr,
+                contamination_discount=dict(best_annualized_sr_null_q95=disc['best_annualized_sr_null_q95'], best_t_null_q95=disc['best_t_null_q95'], K=disc['K']),
+                touch_rule=touch_rule, binance_cache=bool(cache))
+
+def arm_stat(res, arm):
+    """(sr = its t, n = observations) for the register (2.9)"""
+    e, a = arm.split('-', 1)
+    try:
+        if e == 'B7.1':
+            src = res['B7.1']['h'][1]['j_windows' if a in ('j1', 'j2') else 'windows']['S2']; x = src['arms'][a]; return x['dm_stat'], src['n']
+        if e == 'B7.2':
+            h = 7 if a == 'cqr' else 1; ow = res['B7.2']['eval'][h]['S2']; return ow['cells']['L0.01'][a]['dm_vs_gauss']['stat'], ow['n']
+        if e == 'B7.3':
+            s, m = a.rsplit('-', 1); ow = res['B7.3'][s]['windows']['S2']; return ow[m]['dm_stat'], ow['n']
+        if e == 'B7.4':
+            ow = res['B7.4']['h'][1]['windows']['S2']; return ow['arms'][a]['dm_stat'], ow['n']
+        if e == 'B7.5':
+            if a == 'daily-hl':
+                ow = res['B7.5']['daily-hl']['windows']['S2']; return ow['aci']['dm_vs_kHAR']['stat'], ow['n']
+            ow = res['B7.5'][a]['windows']['S2']; return None, ow['n']
+        if e == 'B7.6':
+            ow = res['B7.6']['h'][1440]['windows']['S2']
+            return (ow['allhz_vs_refl']['dm_stat'] if a == 'allhz' else ow['logit_vs_allhz']['dm_stat']), ow['n_origins']
+    except Exception: return None, None
+    return None, None
+
+def update_register(res, REG, K):
+    V = res['family']['verdicts']; out = {}
+    for arm, entry, hyp, fam in ARMS:
+        v = V[arm]; k = K[arm]; sr, n = arm_stat(res, arm)
+        sr = sr if (sr is not None and np.isfinite(sr)) else None
+        st = v.get('status', 'failed')
+        note = v.get('verdict') or ('rule met' if v.get('rule_met') else 'rule not met')
+        if v.get('rule_met') and st != 'passed': note += '; family Holm or S3 kill not met' if st == 'failed' else '; family Holm pending B8/B9'
+        if arm == 'B7.4-f' and v.get('combiner_i', {}).get('passed'): note += '; combiner (i) rule met'
+        REG.update(k, 'ran', sr=sr, n=n, note=(note if st == 'pending' else None))
+        if st in ('passed', 'failed'): REG.update(k, st, sr=sr, n=n, note=note)
+        out[arm] = dict(status=st if st != 'pending' else 'ran (pending)', sr=sr, n=n, note=note, key=k)
+    return out
+
+def run_b72(D, K, seed, cov):
+    log('B7.2: tail models')
+    I = b72_inputs(D)
+    MOD, diag = b72_models(D, I, seed, cov)
+    ev = b72_eval(I, MOD, K, seed)
+    es = b72_es_tests(I, MOD, K, seed)
+    idx = I['idx']; r = I['r'][1]; names = ['t', 'evt', 'evt_hmm', 'cqr', 'qgbm']
+    m = (wmask(idx, S1, 1) | wmask(idx, S2, 1)) & np.isfinite(r)
+    for a in names: m &= np.all(np.isfinite(MOD[1][a]['q']), 1)
+    Mx = np.c_[[-sum(LS.pinball(r[m], MOD[1][a]['q'][m, TAUS2.index(tau)], tau) for _, tau in CELLS2) for a in names]].T
+    pbo = dict(pbo=LS.pbo_cscv(Mx, 16, key=K['B7.2-t'])['pbo'], n=int(m.sum()), arms=names)
+    return dict(eval=ev, es=es, pbo=pbo, diag=diag, switch=I['sw'], _I=I, _MOD=MOD)
+
+# ===================================================================================================================== outputs
+def strip(o):
+    if isinstance(o, dict): return {k: strip(v) for k, v in o.items() if not (isinstance(k, str) and k.startswith('_'))}
+    if isinstance(o, list): return [strip(v) for v in o]
+    return o
+
+def write_files(res):
+    os.makedirs(OUTD, exist_ok=True)
+    R71 = res['B7.1']
+    for h in (1, 7):
+        f = R71['h'][h]['_f']; rows = R71['h'][h]['_rows']
+        df = pd.DataFrame({k: v for k, v in f.items()}, index=rows); df['realized'] = R71['h'][h]['_rv']
+        df.index.name = 'origin'; df.to_csv(os.path.join(OUTD, f'B7_1_forecasts_h{h}.csv.gz'), float_format='%.8g')
+    I = res['B7.2']['_I']; MOD = res['B7.2']['_MOD']; rows = []
+    for h in (1, 5, 7):
+        for a, M in MOD[h].items():
+            d = pd.DataFrame(M['q'], index=I['idx'], columns=[f'q{t}' for t in TAUS2]); d['model'] = a; d['h'] = h; d['r'] = I['r'][h]; d['sigma_hat'] = I['sig'][h]
+            rows.append(d.dropna(subset=[f'q{TAUS2[0]}']))
+    pd.concat(rows).rename_axis('origin').to_csv(os.path.join(OUTD, 'B7_2_var.csv.gz'), float_format='%.7g')
+    R74 = res['B7.4']; parts = []
+    for h in (1, 7):
+        y = R74['h'][h]['_y']; M = R74['h'][h]['_M']
+        d = pd.DataFrame({a: np.where(np.all(np.isfinite(M[a]), 1) & np.isfinite(y), LS.crps_quantiles(np.nan_to_num(y), np.nan_to_num(M[a])), np.nan) for a in B74_RACE}, index=R74['_idx'])
+        d['y'] = y; d['h'] = h; parts.append(d)
+    pd.concat(parts).rename_axis('origin').to_csv(os.path.join(OUTD, 'B7_4_crps.csv.gz'), float_format='%.7g')
+    parts = []
+    for a in ('1h', '4h', '1d'):
+        for w, ow in res['B7.5'][a]['windows'].items():
+            if '_miss' in ow: d = ow['_miss'].copy(); d['arm'] = a; d['window'] = w; parts.append(d)
+    if parts: pd.concat(parts).rename_axis('origin').to_csv(os.path.join(OUTD, 'B7_5_misses.csv.gz'))
+    with open(os.path.join(OUTD, 'B7.json'), 'w') as fh: json.dump(jsafe(strip(res)), fh, indent=1)
+
+# ===================================================================================================================== main
+def compute_heavy(D, K, AH, seed74, seed76, path):
+    """worker: B7.4 and B7.6 (written to a scratch pickle)"""
+    out = {'B7.4': run_b74(D, K, AH, seed74), 'B7.6': run_b76(D, K, AH, seed76)}
+    with open(path, 'wb') as f: pickle.dump(out, f, protocol=5)
+    return path
+
+def compute(D, K, mods, cov, cm_end, workers=2):
+    AH, RM = mods['allhz'], mods['rangemodel']
+    res = {}
+    path = os.path.join(lib.SCRATCH, 'b7_heavy_%d.pkl' % os.getpid())
+    if workers >= 2:
+        import multiprocessing as mp
+        ctx = mp.get_context('fork'); pool = ctx.Pool(1)
+        job = pool.apply_async(compute_heavy, (D, K, AH, SEEDS['B7.4'], SEEDS['B7.6'], path))
+    else: job = None; compute_heavy(D, K, AH, SEEDS['B7.4'], SEEDS['B7.6'], path)
+    res['B7.1'] = run_b71(D, K, cov, cm_end, SEEDS['B7.1'])
+    res['B7.3'] = run_b73(D, K, SEEDS['B7.3'])
+    res['B7.5'] = run_b75(D, K, RM, SEEDS['B7.5'])
+    res['B7.2'] = run_b72(D, K, SEEDS['B7.2'], cov)
+    if job is not None:
+        job.get(); pool.close(); pool.join()
+    with open(path, 'rb') as f: res.update(pickle.load(f))
+    os.remove(path)
+    return res
+
+def main():
+    global LOGF
+    t0 = time.time(); os.makedirs(OUTD, exist_ok=True); LOGF = os.path.join(OUTD, 'run_log.txt')
+    prereg = lib.check_prereg(); lib.check_snapshot()
+    mods, snaph = snapshot_bot_modules()
+    REG = lib.register(); K = register_all(REG); log('registered', len(K), 'trials')
+    D = build_data(True); cov, cm_end = covariates(D)
+    # the reference recomputed here must equal lib.har_benchmark exactly (h = 1, 7; smear and not)
+    chk = {}
+    for h in (1, 7):
+        for sm in (True, False):
+            a = ref_har(D, h, sm)[0]; b = lib.har_benchmark(h, 'rv5', sm, key=K['B7.1-b'])
+            j = a.index.intersection(b.index); x = a.var_bc.reindex(j).values; y = b.var_bc.reindex(j).values; ok = np.isfinite(x) & np.isfinite(y)
+            d = float(np.max(np.abs(x[ok] / y[ok] - 1))); chk[f'h{h}_smear{sm}'] = d
+            if d > 1e-10 or ok.sum() < 2000: raise RuntimeError(f'reference differs from lib.har_benchmark: {h} {sm} {d}')
+    D.checks['har_vs_lib'] = chk
+    res = compute(D, K, mods, cov, cm_end, workers=2)
+    REG.vault_open('B7')
+    res['family'] = assemble(res, K, cov, SEEDS['B7.1'])
+    res['keys'] = K; res['prereg_sha256'] = prereg; res['snapshot_B7'] = snaph; res['checks'] = D.checks; res['cm_end'] = str(cm_end)
+    res['code_sha256'] = {os.path.basename(p): lib.sha256_file(p) for p in code_files() if os.path.exists(p)}
+    res['elapsed_s'] = time.time() - t0
+    res['trial_status'] = update_register(res, REG, K)
+    with open(os.path.join(lib.SCRATCH, 'b7_raw.pkl'), 'wb') as f: pickle.dump(res, f, protocol=5)
+    write_files(res)
+    log('done', round(time.time() - t0), 's')
+    return res
+
+def dev(seed=7, quick=False):
+    """development run on synthetic minutes with a throw-away register (2.13); prints only synthetic numbers"""
+    global LOGF
+    LOGF = None
+    mods, _ = snapshot_bot_modules()
+    with lib.temp_register() as REG:
+        K = register_all(REG)
+        A = minute_arrays('2014-01-01'); As = synthetic_minutes(A, seed); del A
+        D = build_data(False, As); cov, cm_end = covariates(D)
+        res = compute(D, K, mods, cov, cm_end, workers=2)
+        res['family'] = assemble(res, K, cov, SEEDS['B7.1'])
+        with open(os.path.join(lib.SCRATCH, 'b7dev', 'dev_res.pkl'), 'wb') as f: pickle.dump(res, f, protocol=5)
+    return res
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == 'dev':
+        raise SystemExit('development runs use scratch/b7dev/dev_b7.py (temp register, synthetic minutes only)')
+    if len(sys.argv) > 1 and sys.argv[1] == 'report':
+        lib.check_prereg(); lib.check_snapshot()
+        import b7_report
+        res = pickle.load(open(os.path.join(lib.SCRATCH, 'b7_raw.pkl'), 'rb')); b7_report.report(res); raise SystemExit(0)
+    res = main()
+    import b7_report
+    b7_report.report(res)
