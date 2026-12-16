@@ -28,7 +28,12 @@ proposes what raises it (the AI's authority, the champion, an expanding lesson),
 B7 (S0-22, S0-23, S0-24, S0-25): one engine per bot folder (engine.lock) and the computer-wide guard taken before anything reads or writes state;
 an earlier bot that did not answer is moved only when nothing says it still runs, as one transaction that a crash cannot split; a folder's
 real-account files come only from the same main account; the recomputed paper ledgers and the hash-chained decision record are not mixed.
-Real engine starts in throwaway folders, and this package's upgrade.py and lineage.py on mock folders with mock keys and amounts."""
+Real engine starts in throwaway folders, and this package's upgrade.py and lineage.py on mock folders with mock keys and amounts.
+B8 (S0-26, S0-27): the guardian counts a bar as decided only when the account's plan for real money was made (each live account on its own
+bars, by when the line was written, read back past 16 KB and into last month's file), and a stale heartbeat is no stall while fresh plans
+for real money are written after it stopped; the engine's heartbeat comes from a thread of its own (which also watches heartbeat_loop), each
+minute task runs in its own thread with a limit, and the minute's reserve sync no longer waits out an executor's lock. The real guardian.py
+against the mock CEX.IO and fake clients per account, and the engine's own loop code with stub tasks."""
 import os, sys, json, time, threading, http.client, shutil
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'
@@ -1866,6 +1871,219 @@ check('B7. the new switches: engine_safety.startup_lock (ENGINE_V006); continuit
       cx7_['engine_safety'].get('startup_lock') is True and 'startup_lock' in E.ENGINE_V006 and 'engine_safety.startup_lock' in dv7_
       and all(cx7_['continuity'].get(k_) is True and ('continuity.' + k_) in dv7_ and k_ in cd7_ for k_ in ('safe_move', 'live_strict', 'safe_chains')), [k_ for k_ in ('safe_move', 'live_strict', 'safe_chains') if ('continuity.' + k_) not in dv7_])
 for d_ in T7: shutil.rmtree(d_, ignore_errors=True)
+
+# ======================================================================================================================================
+# B8 (S0-26, S0-27): the guardian counted a bar whose money path failed as decided (and read only the newest 16 KB of the newest month, by the
+# bar's label on the exchange's clock), and the heartbeat shared a thread with the engine's minute tasks (a slow task, or an executor's lock
+# held across CEX.IO calls, looked like a dead engine, and the guardian cancelled the buys of a healthy one). The real guardian.py against the
+# mock CEX.IO (a real CexSpot) and against fake exchange clients per account; the engine's own heartbeat_loop, pulse_loop, ops_call, hbl_watch
+# and gov_tick. Mock amounts only. Each check fails on V0.10 and passes on the fix unless it says it is a guard; each switch off gives V0.10.
+import types as _ty8
+NOW8 = time.time(); G8H = []; M8 = []; FAK8 = {}
+def B8_(k): return int(NOW8 // 300 * 300 - k * 300)
+def ISO8(t): return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
+def line8(k, status, money_ok, plans=None, pad=0, w=None, off=0):
+    """a decision line as cycle_end and DecisionLog.append write it (the fields the guardian reads): bar k bars ago (its label off seconds
+    ahead on the exchange's clock), written w seconds ago (default: 90 s after the bar, never after now); plans: the accounts whose plan
+    carries the bar's cycle id (default: main when money_ok, none otherwise)"""
+    b_ = B8_(k); wr_ = min(b_ + 90, NOW8 - 1) if w is None else NOW8 - w
+    pl_ = (('main',) if money_ok else ()) if plans is None else plans
+    r_ = dict(cycle_id=f'c8_{k}', bar=ISO8(b_ + off), written=ISO8(wr_), status=status, money_ok=money_ok, stages={'live_plan': .4},
+              fails={'live_plan': 'RuntimeError: mock'} if money_ok is False else {}, plans={n_: dict(t=ISO8(b_), cycle_id=f'c8_{k}') for n_ in pl_}, version='mock')
+    if pad: r_['pad'] = 'x' * pad
+    return r_
+def gh8(lines=(), hb_age_s=30, files=None, accts=(('main', 'live'),)):
+    """a guardian folder: the accounts (name, mode) with mock keys, the heartbeat hb_age_s old, decision lines in this month's file (or files)"""
+    h_ = tempfile.mkdtemp(prefix='b8g_'); G8H.append(h_)
+    for d_ in ('state/decisions', 'secrets'): os.makedirs(f'{h_}/{d_}', exist_ok=True)
+    for n_, mode_ in accts:
+        f_ = 'live' if n_ == 'main' else f'live_{n_}'; os.makedirs(f'{h_}/state/{f_}', exist_ok=True); json.dump(dict(mode=mode_), open(f'{h_}/state/{f_}/state.json', 'w'))
+        json.dump(dict(key=MK.KEY if n_ == 'main' else 'mockkey_' + n_, secret=MK.SECRET, account_id=MK.ACC), open(f'{h_}/secrets/' + ('cex_keys.json' if n_ == 'main' else f'cex_keys_{n_}.json'), 'w'))
+    open(f'{h_}/state/heartbeat.csv', 'w').write(f'{int(NOW8 - hb_age_s) // 60 * 60}\n')
+    for fn_, L_ in (files or {time.strftime('%Y-%m', time.gmtime(NOW8)) + '.jsonl': lines}).items():
+        open(f'{h_}/state/decisions/{fn_}', 'w').write(''.join(json.dumps(r_, sort_keys=True, separators=(',', ':')) + '\n' for r_ in L_))
+    return h_
+def G8(h_, fake=False, **cfg): return GD5.Guardian(h_, cfg=cfg, api_factory=fa8 if fake else api1, notify=M8.append, clock=lambda: NOW8)
+class FA8:
+    """a fake exchange client of one account (its key): a resting bot buy and a bot sell"""
+    def __init__(self): self.cancelled = []
+    def orders(self, acct): return [dict(clientOrderId='blco8', side='BUY', status='NEW'), dict(clientOrderId='blha8', side='SELL', status='NEW')]
+    def cancel(self, cid): self.cancelled.append(cid)
+def fa8(k, s): return FAK8.setdefault(k, FA8())
+def rest8():
+    """the bot's resting buy and its sell on the mock (mock amounts)"""
+    mreset(usd=80., btc=.002); mord('blco_t8', 'BUY', .0005, 40000.); mord('blha_t8', 'SELL', .0005, 99000.)
+def grec8(h_):
+    try: return [json.loads(l_) for l_ in open(f'{h_}/state/guardian.jsonl', encoding='utf-8') if l_.strip()]
+    except FileNotFoundError: return []
+MON8 = time.strftime('%Y-%m', time.gmtime(NOW8)) + '.jsonl'
+
+# ---- B8 / S0-26 (engine F7): a bar is decided only when the account's plan for real money was made
+def s26():
+    FAILING = [line8(12, 'ok', True)] + [line8(k, 'partial', False) for k in range(11, -1, -1)]          # an hour ago, then 55 minutes of live_plan failing
+    h_ = gh8(FAILING); rest8(); M8.clear(); r_ = G8(h_).step()
+    check('S0-26a. 55 minutes of "partial" bars whose plan for real money failed (money_ok false): a stall; the bot\'s resting buy is cancelled on the exchange, its sell stays '
+          '(V0.10: a partial bar counted as decided, nothing was cancelled)',
+          r_ is not None and ('main', 'blco_t8') in r_['cancelled'] and mstat('blco_t8') == 'CANCELLED' and mstat('blha_t8') == 'NEW' and 'לולאת ההחלטות' in r_['why'] and len(M8) == 1, (r_, M8))
+    rest8(); g0_ = G8(h_, money_ok=False)
+    check('S0-26b. guardian.money_ok false: V0.10 (a partial bar counts as decided; no stall, nothing cancelled)', g0_.stalled() is None and g0_.step() is None and mstat('blco_t8') == 'NEW', g0_.stalled())
+    h_ = gh8([line8(12, 'ok', True)] + [line8(k, 'partial', True) for k in range(11, -1, -1)])
+    check('S0-26c. (guard) "partial" bars where only a paper account failed (money_ok true, main in plans) are decided: no stall', G8(h_).stalled() is None, G8(h_).stalled())
+    h_ = gh8([line8(12, 'ok', True)] + [line8(k, 'failed', True) for k in range(11, -1, -1)])
+    check('S0-26d. bars that failed after the plans were delivered (status failed, money_ok true) are decided: no stall (V0.10: ignored, a false stall after 25 minutes)',
+          G8(h_).stalled() is None, G8(h_).stalled())
+    h_ = gh8([line8(60, 'ok', True)] + [line8(k, 'failed_pre_money', None, pad=600) for k in range(40, -1, -1)])
+    check('S0-26e. 41 failed bars after the last decided one (more than the 16 KB V0.10 read): a stall (V0.10: none in the tail = "no stall"); last_decision() by default is V0.10\'s',
+          os.path.getsize(f'{h_}/state/decisions/{MON8}') > 16384 and 'לולאת ההחלטות' in str(G8(h_).stalled()) and GD5.last_decision(h_) is None, (G8(h_).stalled(), GD5.last_decision(h_)))
+    pm_ = time.strftime('%Y-%m', time.gmtime(NOW8 - 40 * 86400)) + '.jsonl'
+    h_ = gh8(files={pm_: [line8(7, 'ok', True)], MON8: [line8(1, 'failed_pre_money', None), line8(0, 'failed_pre_money', None)]})
+    h2_ = gh8(files={pm_: [line8(1, 'ok', True)], MON8: [line8(0, 'failed_pre_money', None)]})
+    check('S0-26f. early on the 1st of a month: the last decided bar (30 minutes old) is in last month\'s file, this month\'s file has only failed bars: a stall; a fresh one there: none '
+          '(V0.10: this month\'s file only, None, no stall)', 'לולאת ההחלטות' in str(G8(h_).stalled()) and G8(h2_).stalled() is None, (G8(h_).stalled(), G8(h2_).stalled()))
+    h_ = gh8([line8(k, 'partial', False) for k in range(11, 0, -1)] + [line8(0, 'ok', True)])
+    check('S0-26g. (guard) one decided bar after the failures ends it', G8(h_).stalled() is None, G8(h_).stalled())
+    src_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
+    check('S0-26h. (guard) the contract the guardian reads: cycle_end writes money_ok and plans, money_path_done sets money_ok', "money_ok=CYC.get('money_ok')" in src_ and "CYC['money_ok']=bool(ok)" in src_ and ',plans=plans,' in src_)
+    # the exchange's clock: bar labels 40 minutes ahead of this computer (an offset the engine accepts), the last decided line written 30 minutes ago
+    h_ = gh8([line8(6, 'ok', True, w=1800, off=2400)] + [line8(k, 'failed_pre_money', None, off=2400) for k in range(5, -1, -1)])
+    check('S0-26i. the time of a line is when it was written on this computer (the bar\'s label follows the exchange\'s clock): decided 30 minutes ago with a label 40 minutes ahead is a stall '
+          '(V0.10: the label in the future looked fresh, no stall)', 'לולאת ההחלטות' in str(G8(h_).stalled()), G8(h_).stalled())
+    # each live account on its own bars: main's plan fails, x gets its plans
+    TWO = [line8(12, 'ok', True, plans=('main', 'x'))] + [line8(k, 'partial', False, plans=('x',)) for k in range(11, -1, -1)]
+    h_ = gh8(TWO, accts=(('main', 'live'), ('x', 'live'))); FAK8.clear(); M8.clear(); g_ = G8(h_, fake=True); r_ = g_.step(); r2_ = g_.step()
+    cm_ = list(fa8(MK.KEY, '').cancelled); cx_ = list(fa8('mockkey_x', '').cancelled)
+    check('S0-26j. two live accounts, main\'s plan for real money fails every bar and x gets its plans: only main\'s resting buy is cancelled (once), x\'s stays; the message names main '
+          '(V0.10: nothing cancelled)', r_ is not None and cm_ == ['blco8'] and cx_ == [] and r2_ is None and 'main' in r_['why'] and len(M8) == 1, (r_, cm_, cx_, r2_, M8))
+    open(f'{h_}/state/decisions/{MON8}', 'a').write(''.join(json.dumps(line8(k, 'failed_pre_money', None, w=60 - k)) + '\n' for k in range(3)))
+    open(f'{h_}/state/heartbeat.csv', 'a').write(f'{int(NOW8 + 30 * 60) // 60 * 60}\n'); g_.clock = lambda: NOW8 + 30 * 60      # 30 minutes on, the engine alive
+    r3_ = g_.step(); cx2_ = list(fa8('mockkey_x', '').cancelled)
+    open(f'{h_}/state/decisions/{MON8}', 'a').write(json.dumps(dict(line8(0, 'ok', True, plans=('main', 'x')), written=ISO8(NOW8 + 30 * 60 - 20))) + '\n'); r4_ = g_.step()
+    ev_ = [x_.get('ev') for x_ in grec8(h_)]
+    check('S0-26j2. ...when x\'s plans stop too, later in the same episode, x\'s buy is cancelled then (once per episode per account); a decided bar for both ends the episode',
+          r3_ is not None and cx2_ == ['blco8'] and r4_ is None and g_.episode is None and ev_ == ['stall', 'stall', 'resumed'], (r3_, cx2_, r4_, ev_))
+    PAPERMAIN = [line8(k, 'partial', False, plans=('x',)) for k in range(12, -1, -1)]
+    h_ = gh8(PAPERMAIN, accts=(('main', 'paper'), ('x', 'live'))); FAK8.clear(); r_ = G8(h_, fake=True).step()
+    check('S0-26k. (guard) main on paper whose plan keeps failing (money_ok false on every line) while the live account x gets its plans: no stall, x\'s buy stays',
+          r_ is None and fa8('mockkey_x', '').cancelled == [], (r_, fa8('mockkey_x', '').cancelled))
+sect('S0-26', s26)
+
+# ---- B8 / S0-27 (engine F8), the guardian: a stale heartbeat is no stall while fresh plans for real money are written
+def s27g():
+    DECIDED = [line8(k, 'ok', True) for k in range(6, -1, -1)]
+    h_ = gh8(DECIDED, hb_age_s=25 * 60); rest8(); M8.clear(); g_ = G8(h_); r1_ = g_.step(); r2_ = g_.step(); ev_ = [x_.get('ev') for x_ in grec8(h_)]
+    check('S0-27a. heartbeat 25 minutes old while every bar of the last 30 minutes got its plan for real money: nothing cancelled, one "heartbeat_only" record and one message '
+          '(V0.10: the healthy engine\'s resting buy was cancelled)', r1_ is None and r2_ is None and mstat('blco_t8') == 'NEW' and ev_ == ['heartbeat_only'] and len(M8) == 1, (r1_, ev_, M8))
+    h_ = gh8([line8(k, 'ok', True, w=1800 + 300 * k) for k in range(2)], hb_age_s=21 * 60)
+    check('S0-27b. (guard) a real stop (heartbeat 21 minutes old and the last plan 30 minutes old) is found at the same time as V0.10 (stall_min after the heartbeat)',
+          'דופק' in str(G8(h_).stalled()), G8(h_).stalled())
+    h_ = gh8([line8(k, 'ok', True, w=1050 + 300 * k, off=1050 + 300 * k) for k in range(4)], hb_age_s=21 * 60); rest8(); M8.clear(); r_ = G8(h_).step()
+    check('S0-27b2. (guard) a dead engine whose last plan was written after its last heartbeat (a slow pass before the crash, or the exchange\'s clock ahead): no excuse once that plan '
+          'is 17 minutes old; the buy is cancelled, no "heartbeat_only"',
+          r_ is not None and 'דופק' in r_['why'] and mstat('blco_t8') == 'CANCELLED' and 'heartbeat_only' not in [x_.get('ev') for x_ in grec8(h_)], (r_, grec8(h_)))
+    h_ = gh8(DECIDED, hb_age_s=25 * 60); rest8(); r_ = G8(h_, hb_needs_decision=False).step()
+    check('S0-27c. guardian.hb_needs_decision false: V0.10 (a stale heartbeat alone cancels the resting buy)', r_ is not None and mstat('blco_t8') == 'CANCELLED', r_)
+    h_ = gh8(DECIDED, hb_age_s=25 * 60, accts=(('main', 'live'), ('x', 'live'))); rest8(); r_ = G8(h_).step()
+    check('S0-27c2. (guard) the excuse needs a fresh plan for every live account: x got none, so the stale heartbeat cancels as in V0.10', r_ is not None and 'דופק' in r_['why'], r_)
+    cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv_ = cx_.get('_doc_V0.11') or {}
+    check('S0-26/27 switches. guardian.money_ok and guardian.hb_needs_decision: on in guardian.DEF and in config.example.json, explained in _doc_V0.11 and in the guardian section',
+          all(GD5.DEF.get(k_) is True and cx_['guardian'].get(k_) is True and ('guardian.' + k_) in dv_ and k_ in cx_['guardian'].get('_doc', '') for k_ in ('money_ok', 'hb_needs_decision')),
+          {k_: (GD5.DEF.get(k_), cx_['guardian'].get(k_)) for k_ in ('money_ok', 'hb_needs_decision')})
+sect('S0-27 guardian', s27g)
+
+# ---- B8 / S0-27 (engine F8), the engine: the heartbeat in a thread of its own; each minute task in its own thread with a limit
+REAL_SLEEP8 = time.sleep; STOPS8 = []; LOG8 = []; LOG8_0 = E.log
+def loop8(name, **over):
+    """the engine's own loop (E.<name>.__code__) in a thread, its globals copied with `over` put in: its sleep takes at most 0.05 s, OPS.heartbeat
+    is counted, the minute tasks are stubs (no network, no files, no exit). Returns (heartbeats, stop); stop.set() ends it at its next sleep."""
+    if not hasattr(E, name): return None, None
+    hb_ = []; stop_ = threading.Event(); STOPS8.append(stop_)
+    def sl_(x):
+        if stop_.is_set(): raise SystemExit
+        REAL_SLEEP8(min(x, .05))
+    no_ = lambda *a, **k: None
+    g_ = dict(E.__dict__)
+    g_.update(OPS=_ty8.SimpleNamespace(heartbeat=lambda h: hb_.append(time.time())), time=_ty8.SimpleNamespace(time=time.time, sleep=sl_, strftime=time.strftime, gmtime=time.gmtime),
+              LVW=_ty8.SimpleNamespace(step=no_), JOBS=_ty8.SimpleNamespace(thread=no_), scan_others=no_, ops_ping=no_, venue_meta_daily=no_, twins_tick=no_, perf_restart_auto=no_,
+              _twins_perf=no_, slo_daily=no_, gov_tick=no_, venue_health_hourly=no_, stall_exit=no_, STARTED=time.time() - 7200, CUR={})
+    g_.update(over); f_ = getattr(E, name)
+    threading.Thread(target=_ty8.FunctionType(f_.__code__, g_, name, f_.__defaults__), daemon=True).start(); return hb_, stop_
+def stop8():
+    for x_ in STOPS8: x_.set()
+    REAL_SLEEP8(.6)
+def logs8(s_): return [l_ for l_ in LOG8 if s_ in l_]
+class Bot8:
+    """an executor stand-in with a real lock (RLock, as LiveBot's) and the reserve call that takes it"""
+    def __init__(self): self.lock = threading.RLock(); self.calls = []
+    def hv_set_reserve(self, on, budget=None):
+        with self.lock: self.calls.append((on, budget))
+def hold8(b_, secs):
+    """a step holding the executor's lock for secs (another thread); returns when the lock is held"""
+    in_ = threading.Event()
+    def h_():
+        with b_.lock: in_.set(); REAL_SLEEP8(secs)
+    threading.Thread(target=h_, daemon=True).start(); in_.wait(5)
+def s27e():
+    sw('ops_task_limit_s', .3); HANG = threading.Event(); CALLS = []; n0_ = len(SENT)
+    hbl_, _ = loop8('heartbeat_loop', venue_health_hourly=lambda: HANG.wait(), gov_tick=lambda: CALLS.append('gov'))
+    hbp_, _ = loop8('pulse_loop'); REAL_SLEEP8(2.)
+    check('S0-27d. a minute task that never returns (venue health here): the heartbeat goes on, from its own thread (V0.10: one heartbeat, then none)',
+          hbp_ is not None and len(hbp_) >= 10 and len(hbl_) <= 1, dict(pulse=hbp_ and len(hbp_), heartbeat_loop=len(hbl_)))
+    st_ = SENT[n0_:]
+    check('S0-27e. ...the other minute tasks go on (governance called again and again), and the stuck task is said once (log with its stack, and Telegram); the page shows it',
+          CALLS.count('gov') >= 3 and sum('venue health' in t_ for t_ in st_) == 1 and bool(logs8('ops task stuck venue health')) and hasattr(E, 'ops_view') and (E.ops_view().get('venue health') or {}).get('stuck') is True,
+          dict(gov=CALLS.count('gov'), sent=[t_[:60] for t_ in st_], stuck=logs8('stuck')[:2]))
+    HANG.set(); REAL_SLEEP8(.6)
+    check('S0-27f. ...and once more when it returns (log and Telegram)', bool(logs8('ops task returned venue health')) and any('venue health' in t_ and '✅' in t_ for t_ in SENT[n0_:]), logs8('returned'))
+    stop8()
+    # heartbeat_loop itself stuck (inline, outside the tasks): the pulse keeps the heartbeat and says it once, and once more when it moves
+    sw('hb_loop_alert_s', .5); HANG3 = threading.Event(); E.HBL.update(t=None, late=None) if hasattr(E, 'HBL') else None; n1_ = len(SENT)
+    hbl3_, _ = loop8('heartbeat_loop', JOBS=_ty8.SimpleNamespace(thread=lambda *a, **k: HANG3.wait()))
+    hbp3_, _ = loop8('pulse_loop'); REAL_SLEEP8(1.6); k3_ = len(hbp3_ or []); late_ = (E.ops_view().get('_heartbeat_loop') or {}).get('late') if hasattr(E, 'ops_view') else None
+    s3_ = [t_ for t_ in SENT[n1_:] if 'לולאת משימות הרקע' in t_]
+    HANG3.set(); REAL_SLEEP8(.6); s4_ = [t_ for t_ in SENT[n1_:] if 'לולאת משימות הרקע' in t_]
+    check('S0-27k. heartbeat_loop stuck inline (its stall guard, governance and liveness stop): the pulse keeps writing and says it once (log with its stack, Telegram, the page), '
+          'and once more when it moves (V0.10 with the pulse: silent)',
+          k3_ >= 10 and len(s3_) == 1 and bool(logs8('heartbeat loop stuck')) and late_ is True and len(s4_) == 2 and 'חזרה' in s4_[-1], dict(pulse=k3_, sent=s3_, after=s4_, late=late_))
+    stop8(); sw('hb_loop_alert_s', None)
+    # the minute's reserve sync waits at most 5 s for an executor's lock (a step waiting on CEX.IO)
+    acc0_ = dict(E.ACCTS); G0_ = E._gov_load(); E._gov_save(dict(pending={}, done=[]))
+    try:
+        b_ = Bot8(); E.ACCTS.clear(); E.ACCTS['zz'] = b_
+        hold8(b_, 9.); t0_ = time.time(); E.gov_tick(); dt_ = time.time() - t0_
+        check('S0-27g. gov_tick does not wait out an executor that holds its lock (9 s here): it skips that account this minute and says so (V0.10: it waited the 9 s)',
+              dt_ < 7. and bool(logs8('executor busy')), dict(gov_tick_s=round(dt_, 2)))
+        REAL_SLEEP8(max(0., 9.3 - (time.time() - t0_))); n_ = len(b_.calls); E.gov_tick()
+        check('S0-27h. (guard) ...and syncs it the next minute when the lock is free', len(b_.calls) == n_ + 1 and b_.calls[-1] == (False, None), b_.calls)
+        sw('ops_isolated', False); hold8(b_, 1.5); t1_ = time.time(); E.gov_tick(); dt1_ = time.time() - t1_; sw('ops_isolated', None)
+        check('S0-27h2. engine_safety.ops_isolated false: V0.10 (the minute waits for the lock)', dt1_ >= 1.3, round(dt1_, 2))
+    finally:
+        E.ACCTS.clear(); E.ACCTS.update(acc0_); E._gov_save(G0_)
+    # ops_call: a copy still running is not run beside itself when the switch is turned off; tasks V0.10 ran silently stay silent
+    if hasattr(E, 'ops_call'):
+        sw('ops_task_limit_s', .2); ev_ = threading.Event(); E.ops_call('b8_t', ev_.wait); ran_ = []
+        sw('ops_isolated', False); E.ops_call('b8_t', lambda: ran_.append(1)); a_ = list(ran_); ev_.set(); REAL_SLEEP8(.2); E.ops_call('b8_t', lambda: ran_.append(1)); sw('ops_isolated', None)
+        def bad8(): raise RuntimeError('mock')
+        m0_ = len(LOG8); E.ops_call('b8_q', bad8, quiet=True); q_ = [l_ for l_ in LOG8[m0_:] if l_.startswith('b8_q')]; E.ops_call('b8_nq', bad8); nq_ = [l_ for l_ in LOG8[m0_:] if l_.startswith('b8_nq')]
+        check('S0-27l. engine_safety.ops_isolated turned off while a task\'s thread has not returned: not run beside it (then inline again); a task V0.10 ran silently logs nothing, '
+              'the others log under their name', a_ == [] and ran_ == [1] and q_ == [] and len(nq_) == 1, (a_, ran_, q_, nq_))
+    else: check('S0-27l. ops_call exists (V0.10: no)', False)
+    # off: V0.10's loop (the heartbeat between the tasks, the tasks inline)
+    sw('hb_pulse', False); sw('ops_isolated', False); HANG2 = threading.Event()
+    hbo_, _ = loop8('heartbeat_loop', venue_health_hourly=lambda: HANG2.wait()); hpo_, _ = loop8('pulse_loop'); REAL_SLEEP8(1.); HANG2.set()
+    check('S0-27i. (guard) engine_safety.hb_pulse and ops_isolated false: V0.10 (heartbeat_loop writes the heartbeat and it stops while a task hangs; the pulse writes nothing)',
+          len(hbo_) == 1 and (hpo_ is None or len(hpo_) == 0), (len(hbo_), hpo_ and len(hpo_)))
+    stop8(); sw('hb_pulse', None); sw('ops_isolated', None); sw('ops_task_limit_s', None)
+    src_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read(); cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv_ = cx_.get('_doc_V0.11') or {}
+    check('S0-27j. the pulse is started and kept like the other loops, the page shows the tasks; the switches are on the safety page (ENGINE_V006), on in config.example.json '
+          '(ops_task_limit_s 120, hb_loop_alert_s 600) and explained in _doc_V0.11; test_v008\'s pinned line is kept',
+          "('pulse',pulse_loop)" in src_ and 'ops_tasks=ops_view()' in src_ and 'twins_tick(); perf_restart_auto()' in src_ and all(k_ in E.ENGINE_V006 and cx_['engine_safety'].get(k_) is True for k_ in ('hb_pulse', 'ops_isolated'))
+          and cx_['engine_safety'].get('ops_task_limit_s') == 120 and cx_['engine_safety'].get('hb_loop_alert_s') == 600
+          and all(('engine_safety.' + k_) in dv_ for k_ in ('hb_pulse', 'ops_isolated', 'ops_task_limit_s', 'hb_loop_alert_s')))
+E.log = lambda *a, **k: LOG8.append(' '.join(str(x_) for x_ in a))
+try: sect('S0-27 engine', s27e)
+finally:
+    stop8(); E.log = LOG8_0
+for h_ in G8H: shutil.rmtree(h_, ignore_errors=True)
 
 mks_.shutdown(); mks_.server_close()
 for h_ in B1H: shutil.rmtree(h_, ignore_errors=True)

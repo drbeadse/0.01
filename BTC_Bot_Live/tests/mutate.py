@@ -261,6 +261,19 @@ MUT = [
     ('lineage.py', '        if chains_ and pat in RECOMPUTED: continue', '        pass', 'test_v011_stage0.py', 'S0-25: הפנקסים המחושבים מחדש ממוזגים (התראת שלמות שגויה בנר הראשון)'),
     ('lineage.py', '            if chains_ and pat in CHAINED: safe_(import_chain, home, src, rel, rep); continue', '            pass', 'test_v011_stage0.py', 'S0-25: רשומת ההחלטות של תיקייה אחרת נשזרת לשרשרת של התיקייה הזו (verify נכשל)'),
     ('liveness.py', '                if skip and root == p: dirs[:] = [d for d in dirs if d not in skip]', '                pass', 'test_v011_stage0.py', 'S0-25: רשומת החלטות מיובאת נראית כעבודה של המנוע (חיות שגויה)'),
+    # V0.11 stage 0, B8 (S0-26, S0-27)
+    ('guardian.py', "    return m is True or (m is None and r.get('status') == 'ok')", "    return r.get('status') in ('ok', 'partial')", 'test_v011_stage0.py', 'S0-26: השומר סופר נר שהתוכנית לכסף האמיתי נכשלה בו כמוחלט (לא מבטל קניות כשנתיב הכסף נכשל בכל נר)'),
+    ('guardian.py', "    if acct is not None and isinstance(p, dict) and p: return acct in p", "    if False: return acct in p", 'test_v011_stage0.py', 'S0-26: חשבון שמקבל תוכניות מבוטל בגלל שהתוכנית של חשבון אחר נכשלת'),
+    ('guardian.py', "    try: return _ts(r['written'])", "    try: return _ts(r['bar'])", 'test_v011_stage0.py', 'S0-26: השומר מודד לפי התווית של הנר (השעון של הבורסה): תוכנית ישנה נראית טרייה'),
+    ('guardian.py', "    try: fs = sorted((x for x in os.listdir(d) if x.endswith('.jsonl')), reverse=True)[:2]", "    try: fs = sorted((x for x in os.listdir(d) if x.endswith('.jsonl')), reverse=True)[:1]", 'test_v011_stage0.py', 'S0-26: ב-1 לחודש השומר לא קורא את הקובץ של החודש הקודם'),
+    ('guardian.py', "            if not self.cfg.get('money_ok', True): return None      # once per episode", "            return None      # once per episode", 'test_v011_stage0.py', 'S0-26: חשבון שהתוכניות שלו נעצרו באמצע אירוע פתוח לא מטופל'),
+    ('guardian.py', "            if hbx and all(scan[n][1] and scan[n][0] > hb + 60 and now - scan[n][0] <= HB_PROOF_S for n in names): self.hb_only", "            if hbx and all(scan[n][0] is not None and now - scan[n][0] <= lim for n in names): self.hb_only", 'test_v011_stage0.py', 'S0-27: מנוע שנפל מקבל הקלה על דופק ישן (התוכנית האחרונה שלו פחות מ-20 דקות), והקניות שלו לא מבוטלות'),
+    ('guardian.py', "            if hbx and all(", "            if False and all(", 'test_v011_stage0.py', 'S0-27: דופק ישן לבדו מבטל את הקניות של מנוע שעדיין בונה תוכנית בכל נר'),
+    ('engine.py', "        if ES('hb_pulse',True):\n            OPS.heartbeat(HOME)", "        if ES('hb_pulse',True):\n            pass", 'test_v011_stage0.py', 'S0-27: הדופק לא נכתב מהחוט שלו (משימה תקועה נראית כמנוע מת)'),
+    ('engine.py', "    th.start(); th.join(lim)", "    th.start(); th.join()", 'test_v011_stage0.py', 'S0-27: משימת רקע תקועה עוצרת את כל משימות הדקה'),
+    ('engine.py', "            elif not lk_.acquire(timeout=wait): log('harvest reserve',n_,'executor busy: next minute'); continue", "            elif not lk_.acquire(): continue", 'test_v011_stage0.py', 'S0-27: הדקה מחכה לנעילה של חשבון לאורך כל צעד איטי מול הבורסה'),
+    ('engine.py', "    if now-t_>float(ES('hb_loop_alert_s',600) or 600):", "    if False:", 'test_v011_stage0.py', 'S0-27: לולאת משימות הרקע תקועה ואף אחד לא יודע (הדופק ממשיך)'),
+    ('engine.py', "        if r_ and r_['th'].is_alive(): return None\n        return fn(*a)", "        return fn(*a)", 'test_v011_stage0.py', 'S0-27: כיבוי ops_isolated מריץ משימה ליד העותק התקוע שלה'),
 ]
 
 
