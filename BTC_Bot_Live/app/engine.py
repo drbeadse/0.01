@@ -6408,7 +6408,9 @@ class H(BaseHTTPRequestHandler):
                     r={'ok':bool(ok_ and book_add(h_,'אימצת בעצמך'))}; r.update({} if r['ok'] else {'error':'הכלל לא נמצא, לא תקין, או כבר בספר'})
                 elif a=='drop_rule': AIB.st['book']=[x for x in AIB.st.get('book',[]) if x['id']!=b.get('id')]; AIB.save(); r={'ok':True}
                 elif a=='authority':
-                    if bool(b.get('on')) and gov_delay_on() and not b.get('_gov'):
+                    # V0.10: the request's body decides nothing about the governance: until V0.09 a body flag '_gov' skipped the 24 hours here (no
+                    # page sent it; a due change is applied by gov_tick's own call to AIB.set_authority, not through this route)
+                    if bool(b.get('on')) and gov_delay_on():
                         # V0.10: what set_authority would refuse when it comes due (the loop has not made the brain a candidate) is refused now
                         r=gov_request('ai_authority','מוח AI מקבל סמכות על יעד הליבה',dict(on=True,confirm=b.get('confirm')),check=lambda: CNSN.ok('ai_authority',b.get('confirm')),err=consent_err('ai_authority'),
                                       pre=lambda: AIB.authority_block(((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')))
@@ -6517,7 +6519,10 @@ class H(BaseHTTPRequestHandler):
             elif a=='remove_flow': r=bot.remove_flow(str(b.get('id') or ''))
             elif a=='cancel_foreign': r=bot.cancel_foreign(str(b.get('key') or ''),confirm=consent_ok('cancel_foreign',b))
             elif a=='harvest':
-                if b.get('mode')=='real' and gov_delay_on() and not b.get('_gov') and ((bot.st.get('harvest') or {}).get('mode')!='real'):
+                # V0.10: the request's body decides nothing about the governance or the approval: until V0.09 a body flag '_gov' skipped the
+                # 24 hours AND passed the click approval (confirm=CLICK) for real money. No page sent it; a due request is applied by
+                # gov_tick's own call to bot.set_harvest, not through this route
+                if b.get('mode')=='real' and gov_delay_on() and ((bot.st.get('harvest') or {}).get('mode')!='real'):
                     r=gov_request('harvest_real:'+bot.name,'קציר טווח בכסף אמיתי',dict(acct=bot.name,mode='real',budget=b.get('budget'),confirm=True,max_loss_pct=b.get('max_loss_pct'),depth=b.get('depth')),
                                   check=lambda: CNSN.ok('harvest_real',b.get('confirm')),err=consent_err('harvest_real'),
                                   pre=lambda: bot.hv_real_check(budget=b.get('budget')))       # V0.10: what set_harvest would refuse when it comes due, refused now
@@ -6532,7 +6537,7 @@ class H(BaseHTTPRequestHandler):
                 else:
                     cx_=dict(cancelled=False)
                     if b.get('mode') and b.get('mode')!='real': cx_=gov_cancel('harvest_real:'+bot.name,'הקציר הועבר ל-'+str(b.get('mode')))
-                    r=bot.set_harvest(mode=b.get('mode'),budget=b.get('budget'),confirm=CNSN.CLICK if b.get('_gov') else b.get('confirm'),max_loss_pct=b.get('max_loss_pct'),shadow_budget=b.get('shadow_budget'),depth=b.get('depth'))
+                    r=bot.set_harvest(mode=b.get('mode'),budget=b.get('budget'),confirm=b.get('confirm'),max_loss_pct=b.get('max_loss_pct'),shadow_budget=b.get('shadow_budget'),depth=b.get('depth'))
                     if cx_.get('cancelled'): r['note']='הבקשה הממתינה להעביר את הקציר לכסף אמיתי בוטלה, כי בחרת מצב אחר.'      # V0.10: said, not silent
                     r['gov']=gov_of('harvest_real:'+bot.name)
             elif a=='harvest_sell_all': r=bot.hv_sell_all(b.get('confirm'))
