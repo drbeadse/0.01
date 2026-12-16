@@ -105,7 +105,10 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
    - A mechanism that can deny an entry ships in `shadow`: it logs "would deny" with its code in the gap ledger, so its cost is priced in USD against V7ns.
    - It moves to `on` only after a pre-registered false-alarm bound holds for at least 14 days, and the owner confirms.
    - Mechanisms that cannot deny an entry ship `on`. Examples: persisted guard state, lookup before resend, records.
-   - One owner decision is needed first: the owner chose `warn` on 2026-12-02. Do integrity breaches now **enforce** (REDUCING) instead of warn? See C2.
+   - The trading-state machine (M3) ships as a **record only**. It changes no order in any `halt_mode` until the owner decides two things.
+     - The owner chose `warn` on 2026-12-02. Do integrity breaches now **enforce** (REDUCING) instead of warn? See C2.
+     - What do the stop buttons mean (C9(a))?
+   - Whatever C2 says, the expectation floor never blocks the core's buys. It is a drawdown brake, [N] for the core (B.9).
 8. **Implementation batches (A.5).** Six batches of 3-6 mechanisms each:
    - B1 foundations;
    - B2 one gate and three states;
@@ -144,10 +147,14 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
    - Any safety input that raises, returns NaN or None, is stale or is "not ready" denies risk-adding orders and alerts.
    - It never yields a neutral value. Hummingbot's kill switch returns 0 while markets are not ready, and Freqtrade falls back to the proposed price on an exception (OSS addendum): both are fail-open patterns to avoid.
 3. **Exits are never blocked** (REL-R4; GIF: the L3 kill blocked a V7 exit for 355 minutes). The definition used everywhere below:
-   - An *exit* is a sell of BTC the bot holds, of at most min(the sleeve's book holding, the exchange's free BTC), that reduces exposure toward the V7ns target or closes a sleeve lot.
-   - Exits, protective orders, cancels and the owner's emergency sale skip every risk-adding check in every state.
-   - A rule may only (a) **re-price** an exit to a collar bound as a limit IOC, stepping the bound outward until it fills (M4), or (b) **delay** a non-urgent exit for at most a bounded time (L1 venue guard: at most 6 h, then a limit IOC at reference ± 10 bp; VEN-H2).
+   - An *exit* is a sell of BTC the bot holds that reduces exposure toward the V7ns target or closes a sleeve lot. Its size is at most min(the sleeve's book holding minus the sleeve's own open and stop sells, the exchange's free BTC). This is the exit projection of M2 check 6. It never includes the manual lot.
+   - Exits, protective orders, cancels and the owner's emergency sale skip every check in every state except `G_PAIR` and the physical venue limits (M2).
+   - A rule may only **re-price** an exit, never delay or deny it. The exit goes as a limit IOC at a collar or reference bound (M4).
+     - While it is unfilled, the bound steps outward once every `N_exit` minutes (PREREG; default 5), not every step.
+     - After `T_exit` (PREREG; default 60 minutes) from its first marketable attempt only band 1 applies.
+     - The L1 venue guard does **not** delay exits. Under L1 an exit goes at once as a limit IOC at the reference band (M4). Only risk-adding orders wait under L1.
    - The daily order cap already exempts sells (S0-07 `daycap_sells_free`). A cap below the exchange minimum can no longer block exits (S0-04 `cap_min_floor`).
+   - Exit attempts are counted for reporting only. They never feed a throttle that can raise a money-rule state: the M5 triggers and the kill-switch count exclude them (M5).
 4. **Enforce, do not warn, for integrity rules** (REL-R3; RTS 6 Art. 15(6)-(7): overrides only "on a temporary and exceptional basis", per trade, with the risk function's knowledge [E, draft text]).
    - Integrity rules are not overridable from the page: the collar, plan-bounded size, duplicate intent, stale data, config-hash mismatch and the non-BTC tripwire.
    - Other overrides are temporary, expiring, logged and owner-only, through consent tickets, and counted on the control page.
@@ -182,9 +189,23 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
 ### 0.3 Acceptance tests every mechanism must pass (beyond its own)
 1. **Off-equivalence.** With the switch `off`, the orders, the books and `state.json` are identical to stage 0:
    - on the mock CEX.IO scenarios of `tests/`;
-   - on a `ReplayVenue` day.
-2. **Shadow-equivalence.** With the switch `shadow`, the orders are identical to `off`. Only `would_*` records are added.
-3. **Exits-never-blocked property** (Hypothesis, random states): in every trading state and with every mechanism `on`, an exit as defined in §0.1-3 is sent within 2 steps unless a physical reason applies: below the exchange minimum while not selling everything, or no free BTC.
+   - on a `ReplayVenue` day;
+   - under **each** `halt_mode`: `warn`, `entry` and `stop`. CI forces `BOT_HALT_MODE: stop` (`.github/workflows/tests.yml`, C), while the owner runs `warn`. A test run only in stop mode never exercises the owner's path, so every equivalence test is parametrized over the three modes.
+2. **Shadow-equivalence.** With the switch `shadow`, the orders are identical to `off`, under each `halt_mode` as in item 1. Only `would_*` records are added.
+3. **Exits-never-blocked property** (Hypothesis, random states). In every state a mechanism can set, with every mechanism `on` (L1 and the collar included):
+   - an exit as defined in §0.1-3 has its first attempt sent within 2 steps;
+   - while it is unfilled, a live attempt exists at least once every `N_exit` minutes + 2 steps;
+   - from its first marketable attempt (an urgent exit, the IOC phase of a chase, a collar or L1 re-price) it is filled, or a physical reason applies, within `T_exit` + `N_exit` minutes;
+   - the maker-first phase of a non-urgent core chase is bounded by the chase's own `chase_max_hours` (PREREG cap).
+   
+   Physical reasons:
+   - below the exchange minimum while not selling everything;
+   - no free BTC;
+   - 20 active orders with no risk-adding order left to cancel;
+   - the points budget until the next calendar minute;
+   - no readable books to size the exit from (S0-17).
+   
+   The owner's own stop button keeps its stage-0 meaning until C9(a) (M3). It is the owner's choice, not a mechanism, so the property does not cover it.
 4. **No-risk-raise property.** No mechanism ever:
    - creates an order;
    - enlarges an order;
@@ -194,6 +215,10 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
    Tightening any threshold never allows an order the looser policy denied (the monotonicity idea from Cedar's analyzable policies, REL Q2).
 5. **Restart persistence.** Kill the process at a random line and restart after a delay from 1 s to 24 h. The mechanism's state is unchanged and no guard re-enables by itself (OSS-H9V).
 6. **Registry.** Every new code, switch and gate is declared: gapaudit `GATES`, the switch registry, and the `_doc` text in `config.example.json`. Every mutation entry listed below is in `tests/mutate.py` and caught.
+7. **Crash-day replay with every mechanism on.** The 2025-10-10 crash (CEX.IO up to −175 bp below Bitstamp for about 1.5 h) is replayed on a `ReplayVenue` minute replay with the executor's real chase. Every mechanism is `on`, `integrity_mode=reducing`, and the kill switch is active. Pass:
+   - the core's exits complete within the item-3 bound;
+   - no money-rule REDUCING is raised by exit attempts or by re-placements after a guard-caused cancel;
+   - the kill switch does not fire on exit attempts.
 
 ---
 
@@ -237,27 +262,41 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   - 15c3-5(c)(1)(i)-(ii): reject orders over capital thresholds and erroneous orders over price or size parameters, order by order or over a short period, or duplicative. These controls are "automated and applied on a pre-trade basis ... before orders are routed", measured "on the basis of exposure from orders entered" (Release 34-63241, PDF p. 38-39 [E]).
   - RTS 6 Art. 15(1) and **15(3)**: "shall immediately include all orders sent to a trading venue into their pre-trade limit calculation" [E, draft].
   - Knight ¶22: position limits "did not account for the firm's exposure from outstanding orders" [E].
-- **The checks, in order (the first denial wins; codes go to `gapaudit.GATES`).** Exits skip checks 2-12 (§0.1-3).
+- **The checks, in order (the first denial wins; codes go to `gapaudit.GATES`).**
+  - **Exits** (§0.1-3), protective orders, cancels and the emergency sale skip **every** check except 16 (`G_PAIR`) and the physical venue limits in 4 and 13. How those two apply to exits is written under each.
+  - In particular, exits skip 14 (clock) and 15 (envelope and approval). A pre-V0.11 real-money sleeve such as the harvest has no T4 record until T3's 30-day renewal. Without this, its take-profit and exit sells would be denied `G_NO_APPROVAL`.
+  - The collar (11) may re-price an exit (M4); it never denies one.
   1. **State.** The stage-0 entry gate (S0-02 `_entry_gate`) and the trading state (M3): `G_HALTED`, `G_REDUCING` (risk-adding only).
   2. **Plan completeness and freshness** for risk-adding orders. Every safety part must be present and `ok`: dq, risk, state, lessons, alloc, onchain age. These are the parts S0-13/S0-15 now write. The plan must be at most `plan_max_age_s` old, and the plan's code/config manifest hash must equal the approved manifest (T4). Codes: `G_PLAN_PART`, `G_PLAN_STALE`, `G_MANIFEST`.
   3. **Safety inputs fail closed.** Any exception, NaN or None inside the gate's context denies risk-adding orders: `G_SAFETY_INPUT` (OSS-H10V).
   4. **Exchange rules.** Precision; minimum = max(baseMin × price, quoteMin) × 1.10 for risk-adding orders; no raw Market order (CEX.IO market orders are IOC-only and can be partly executed "based on system constraints": EXE addendum). Codes: `G_EXCH_MIN`, `G_TYPE`. This builds on S0-04/S0-08 `fit_min`.
-  5. **Plan-bounded side and size, per sleeve** (REL-H1). The side must equal sign(sleeve target − projected holding). The quantity must be ≤ |target − projected| + 1 lot + rounding. Codes: `G_SIDE`, `G_SIZE`.
+     - **For exits** only precision and the plain venue minimum apply (no × 1.10 margin). A raw Market exit is converted to a limit IOC at the collar bound, never denied.
+  5. **Plan-bounded side and size, per sleeve** (REL-H1). A buy needs sleeve target − P_risk > 0 (check 6). Its quantity must be ≤ target − P_risk + 1 lot + rounding. Codes: `G_SIDE`, `G_SIZE`.
+     - A sell is an exit, sized by the exit projection (§0.1-3). A sell above the exit bound is cut to the bound, with `G_SIZE` logged. It is never denied whole.
      - At 85 USD one minimum lot is about 15-30% of equity, so a percentage value cap is useless. "Is this order explained by the plan?" carries the protection that value caps carry for large firms.
      - At 1,000 USD, add a per-order cap of at most 1.5 × the largest plan-explained order (REL Q7).
-  6. **In-flight counting** (REL-H14V). The projected holding = filled BTC + every open buy's remaining quantity (states sent, acknowledged, unknown, resting, partly filled) − every open sell's remaining quantity. Resting stop orders count at full size, because CEX.IO stop orders lock no balance (OSS-R9 [E]).
-  7. **Sleeve budget.** Sleeve holdings plus open buys ≤ the sleeve's approved budget (allocator caps; the harvest budget): `G_SLEEVE_BUDGET`.
+  6. **In-flight counting, two projections** (REL-H14V). They are separate because an unfilled sell may never fill.
+     - **P_risk, used by every risk-adding check (5, 7, 8, 9).** Filled BTC + the remaining quantity of every open buy (states sent, acknowledged, unknown, resting, partly filled), and every resting stop-buy at full size.
+       - No credit is given for unfilled sells. A resting take-profit or a core sell chase that is being cancelled still counts as held until it fills.
+       - Without this, a harvest lot's resting take-profit cancels the lot out of the harvest's projection. A cancelled core sell chase lets a buy toward a raised target through, and if the sell never fills the account overshoots. Check 9 would also let exposure pass the cap while take-profits rest above the market.
+       - This is the same rule as M6, which never subtracts sells. Nautilus reserves quantity only for position-*reducing* checks (OSS addendum [E]).
+     - **P_exit, used only to size exits.** Filled BTC − the remaining quantity of every open sell, resting stop-sells at full size. A new exit never offers BTC that is already offered.
+     - **Invariant, checked every step and before any new sell:** Σ resting stop-sell quantity ≤ the exchange's free BTC. That free figure still contains the stops' own quantity, because CEX.IO stops lock no balance. A stop beyond it would be rejected at trigger (OSS-R9 [E]). On a breach the newest stop-sell is cut or cancelled and an alert is sent. An exit is never held back for it.
+  7. **Sleeve budget.** P_risk of the sleeve ≤ the sleeve's approved budget (allocator caps; the harvest budget): `G_SLEEVE_BUDGET`.
   8. **Cash.** Free USD after **all** open buys ≥ notional × (1 + fee): `G_CASH`. It reuses S0-06 `one_free_usd`.
-  9. **Hard exposure cap.** Projected exposure after the order ≤ min(`risk.max_btc_exposure_pct`, `max_btc_usd`, `max_equity_usd`, venue cap): `G_EXPOSURE_CAP`.
+  9. **Hard exposure cap.** (P_risk + the order) × price ≤ min(`risk.max_btc_exposure_pct`, `max_btc_usd`, `max_equity_usd`, venue cap): `G_EXPOSURE_CAP`. Resting sells make no room under the cap until they fill.
   10. **Duplicate intent.** An order whose intent id (M8) already has a live attempt: `G_DUP_INTENT`.
   11. **Price.** The dual-band collar, the velocity hold and the stale-quote guard (M4): `G_COLLAR_TOUCH`, `G_COLLAR_REF`, `G_VELOCITY`, `G_STALE_QUOTE`.
   12. **Flow brake and conservation** (M5): `G_FLOW`, `G_CONSERVATION`.
-  13. **Venue limits.**
+  13. **Venue limits** (physical: they apply to exits too).
       - At most 20 active orders. Only "20 active taker orders" is in the visible CEX.IO docs; the "50 maker" figure is inside an HTML comment and is not authoritative (EXE addendum).
+        - **For an exit at the cap,** the gate cancels the oldest resting risk-adding order of the bot first, using the cancel reserve, and then sends the exit. It does not deny it.
+        - Only when none of the 20 is risk-adding is the exit physically blocked. That pages the owner.
       - Points: points used this minute + the call's cost ≤ 150 of 200, with 25 points reserved for cancels and cancel-all (5 points each). A breach locks the key, cancels included, until the next calendar minute (EXE-R4).
       - Exits may use the reserve. Codes: `G_OPEN_CAP`, `G_RATE`.
-  14. **Clock.** PC clock vs server more than 15 s off denies risk-adding orders, and more than 5 s alerts. The REST order timestamp window is 30 s and the WebSocket window 20 s (EXE-R5). Code: `G_CLOCK`.
-  15. **Envelope and approval.** The plan's target must have passed the Simplex envelope (M9). The sleeve's state needs a valid approval record (T3, T4). Codes: `G_ENVELOPE`, `G_NO_APPROVAL`.
+  14. **Clock** (risk-adding only). PC clock vs server more than 15 s off denies risk-adding orders, and more than 5 s alerts. The REST order timestamp window is 30 s and the WebSocket window 20 s (EXE-R5). Code: `G_CLOCK`.
+  15. **Envelope and approval** (risk-adding only). The plan's target must have passed the Simplex envelope (M9). The sleeve's state needs a valid approval record (T3, T4). Codes: `G_ENVELOPE`, `G_NO_APPROVAL`.
+      - A pre-V0.11 real-money route on T3's renewal list counts as approved until its renewal deadline. After the deadline, T3 demotes it to shadow, which needs no approval. Its exits continue either way.
   16. **Pair.** Any pair other than BTC-USD is denied, always: `G_PAIR` (SEC-R4, the thin-pair pump).
 - **Where it lives.**
   - New `app/pretrade.py`: `check(order, ctx) -> dict(allow, code, why, price, risk_adding, exit)`. It is pure: no network, no clock read (`ctx['now']`), no file access.
@@ -275,13 +314,23 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
 - **Acceptance tests** (`tests/test_v011_gate.py`):
   1. The exits-never-blocked and no-risk-raise properties (§0.3).
   2. In-flight: two core buys in the same cycle with a 0-30 s ack delay; the second is denied `G_SIZE`. The overshoot of (exposure including fills) over (target + 1 lot) is 0 (REL-H14V).
-  3. Fail-closed: the risk field set to None, NaN, raising, or a stale `as_of`. Buys are denied with the right code and sells pass (OSS-H10V; REL-H2).
-  4. Replay: frozen-engine V7ns daily targets 2014-2025 at 85, 250 and 1,000 USD with the 0.00026 BTC minimum and lot rounding.
+  3. **Unfilled sells are not credited** (Hypothesis). Random states hold resting take-profit sells above the market, a core sell chase in the middle of a cancel, and resting stop-sells. Then the target is raised.
+     - Every buy is sized from P_risk.
+     - If none of the sells ever fills, the overshoot over (target + 1 lot) is 0.
+     - Check 9 never lets P_risk exposure pass the cap.
+     - The stop-sell invariant holds after every step.
+  4. Fail-closed: the risk field set to None, NaN, raising, or a stale `as_of`. Buys are denied with the right code and sells pass (OSS-H10V; REL-H2).
+  5. Replay: frozen-engine V7ns daily targets 2014-2025 at 85, 250 and 1,000 USD with the 0.00026 BTC minimum and lot rounding.
      - 0 legitimate core orders denied.
      - At least 99% of injected order-level faults denied before send: 10× size, sign flip, duplicate send, stale target, an old rule re-activated by a flag (REL-H1).
      - 0 exits blocked.
-  5. Off and shadow equivalence on the mock and on a `ReplayVenue` day.
-  6. Every code emitted is in `gapaudit.GATES`.
+  6. **Minute replay of the real chase.** A daily-target replay cannot show the child orders of the executor's chase: re-prices, IOC tries, `_core_retry`, slices and post-only resends. So the same pass criteria also run on a `ReplayVenue` minute replay with the executor's real `_chases`. It uses Bitstamp minutes 2014-2026 and CEX.IO bid/ask where `alt_day` has it. Pass: 0 legitimate child orders denied by `G_SIZE` or `G_CONSERVATION` (M5).
+  7. Exits at the edges:
+     - a pre-V0.11 harvest lot with no T4 record sends its take-profit and exit sells;
+     - with 20 orders resting, an exit cancels the oldest resting risk-adding order and is sent within 2 steps;
+     - with the plan missing `plan['envelope']`, buys are denied and exits pass.
+  8. Off and shadow equivalence on the mock and on a `ReplayVenue` day, under each `halt_mode` (§0.3-1).
+  9. Every code emitted is in `gapaudit.GATES`.
 - **Mutation entries.**
   1. The projected holding ignores open buys.
   2. Every sell is classified as risk-adding (exits go through the risk checks).
@@ -289,45 +338,66 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   4. The size bound uses +10 lots.
   5. The cancel reserve is not kept in the points budget.
   6. `G_PAIR` accepts any pair.
+  7. Open sells are credited in the buy-side projection (P_risk subtracts resting sells): test 3 must fail.
+  8. Check 15 is applied to exits: the pre-V0.11 harvest case of test 7 must fail.
+  9. An exit at the open-order cap is denied `G_OPEN_CAP` instead of cancelling the oldest risk-adding order: test 7 must fail.
 - **Evidence.** REL-H1, H2, H14V, R1, R3, R4; OSS-R1, R3, R8, R11, H10V; PAT-R1; EXE-R4, R5, R10; MUL-R2, R3; 15c3-5 release [E]; RTS 6 Art. 15(3) [E, draft]; Knight ¶21-22 [E]; Nautilus RiskEngine: one gate, cancels bypass it, approved submissions reserve quantity [E]. Stage 0: S0-02, S0-04, S0-06, S0-08.
 
 #### M3. Trading states ACTIVE / REDUCING / HALTED, with kill and stop-entry from the page and the phone
 - **Purpose.** One explicit state per account and per sleeve, with cause codes. Every existing halt, pause and kill maps onto it. The owner gets the kill functionality RTS 6 Art. 12 asks for: a single decision withdraws all of the bot's orders or any subset (ESMA Q&A 16 [E]).
 - **Semantics.**
   - **ACTIVE:** every order passes through the gate.
-  - **REDUCING:** risk-adding orders are denied and resting risk-adding buys are cancelled, as `_kill_check` does now. Exits, protective sells, take-profits and cancels go on.
+  - **REDUCING** has two kinds. In both, exits, protective sells, take-profits and cancels go on.
+    - **Data-integrity causes** (stale feed, plan, sync, dq, L1): new risk-adding sends are held.
+      - Resting non-marketable buys that sit inside the collar by a **fresh** reference stay.
+      - They are cancelled only if no fresh reference exists or the collar moves past them.
+      - So a self-clearing data episode does not cancel a harvest ladder and then re-place it. The re-placements would feed the kill switch and the turnover cap (M5).
+    - **Money-rule causes:** risk-adding orders are denied and resting risk-adding buys are cancelled, as `_kill_check` does now.
   - **HALTED:**
-    - no strategy order, except exits sized from **exchange truth** (min of the exchange's free BTC and the V7ns-target reduction), at a collared price;
+    - no strategy order, except exits at a collared price, sized min(the exchange's free BTC, the reduction the **books'** core holding needs to reach the V7ns target, plus sleeve lots being closed). They are never sized from exchange truth alone, so the owner's manual lot is never sold;
     - the owner's emergency sale and cancels;
     - all bot buys cancelled, protective sells kept.
     
     Unlike Nautilus's HALTED, which denies even protective stops (OSS addendum [E]), this bot's HALTED never blocks an exit. That is the F24 lesson.
+  - **STOPPED (owner):** the existing stop button, mapped to its **current** meaning until the owner decides C9(a). A manual halt is in `HALT_BLOCK`: all bot orders are cancelled and only the emergency sale (`liq`) and cancels go out (`livebot._place`, C). Only the owner sets or lifts it.
   - **SHADOW** (sleeves only): the sleeve's intents are logged and its fills are simulated.
-- **Transitions.**
-  - **Automatic ACTIVE → REDUCING** on integrity causes:
+- **Transitions.** Every automatic transition below acts only when `enforce.states=on` **and** `enforce.integrity_mode=reducing` **and** the cause's own switch is `on`. Otherwise it is recorded as `would_transition` and the stage-0 path decides (§0.2).
+  - **Automatic ACTIVE → REDUCING (data-integrity causes):**
     - stale data or plan parts, sync unconfirmed, guard errors (S0-16);
-    - collar repeat, flow brake, headroom;
     - restart budget exhausted (3 restarts in 10 minutes; REL-H6);
-    - unexplained P&L (M10), envelope breach;
-    - venue L1/L2 (X4), the expectation floor.
+    - venue L1/L2 (X4).
+  - **Automatic ACTIVE → REDUCING (money-rule causes):**
+    - collar repeat, flow brake, conservation, turnover, headroom;
+    - unexplained P&L (M10), envelope breach.
+  - **Twin:** REDUCING with S0-11's own rules, never HALTED.
+    - It acts in every `integrity_mode`, because stage 0 already enforces it (`twin_entry_always`).
+    - New buys are blocked and exits are sized from this copy's **own books** only. Two copies sizing from one exchange truth would both sell the same reduction.
+    - It ends 30 minutes after the other copy's last *new* order, or with the owner's phrase.
   - **Automatic → HALTED** only on:
-    - a second instance on the account (twin);
     - the running code/config hash ≠ the approved manifest (T4; Knight lesson: halt first, roll back second, PAT addendum);
-    - books unreadable (S0-17 `state_unreadable_halt`);
     - the non-BTC tripwire (X7);
     - the owner's kill.
+  - **Books unreadable** (no generation of `state.json` readable): S0-17 stays exactly as it is. Real money is off with a manual stop (STOPPED).
+    - No strategy exit is sent. Nothing tells the bot which BTC is the owner's manual lot, so an exit sized from exchange truth could sell it.
+    - When an older generation is readable, exits are sized from it, never beyond its core holding.
+  - **Not a cause: the expectation floor.** It compares the account value with the start value against a bootstrap drawdown curve. The halt line in `guard_curve.json` is 0.52 of the start value at 365 days, 0.44 at 730 (`livebot.py` about 3680-3690, C). So it is a **drawdown entry brake**: [N] for the core (charter §3), and V7ns's MaxDD of −65.5% crosses it exactly where V7ns rebuys.
+    - It stays what it is today: a warning in `warn` mode (`HALT_ENTRY=('expect',)`).
+    - Under any M3 setting it may block **sleeve** entries only. It never blocks core buys, and it never makes a REDUCING or HALTED state. See B.9 and C2.
   - **Resume.**
     - A data-integrity REDUCING (stale feed, plan, sync, dq) resumes by itself when its cause has cleared for 15 minutes (default), **at most 2 automatic resumes per rolling 24 h**. The next one needs the owner. This is NYSE's cap on automatic re-enables (US 12,450,659 B2; PAT-H10V).
-    - Money-rule causes never resume by themselves; they need a consent ticket. These are the exposure cap, flow brake, headroom, unexplained P&L, tripwire and manifest. The `resume` kind already exists in `consent.py`.
-  - **Integrity mode.** The existing `halt_mode` (default `warn` since the owner's decision of 2026-12-02) becomes `enforce.integrity_mode` with the values `warn` (stage-0) and `reducing`.
-- **The owner's two buttons** (deferred E35):
+    - Money-rule causes never resume by themselves; they need a consent ticket. These are the exposure cap, flow brake, conservation, turnover, headroom, unexplained P&L, tripwire and manifest. The `resume` kind already exists in `consent.py`.
+  - **Integrity mode.** `enforce.integrity_mode` takes two values.
+    - `stage0` (default): the existing `halt_mode` decides exactly as now. That is `warn` since the owner's decision of 2026-12-02, or `entry` or `stop` if the owner picks them.
+    - `reducing`: the automatic transitions above act. The owner's `halt_mode` setting is kept and shown.
+- **The owner's two buttons** (deferred E35; they wait for C9(a)):
   - "Stop new trades, keep protective orders" = REDUCING.
   - "Stop and flatten" = HALTED plus the emergency sale, with a consent ticket.
+  - Until C9(a), the existing stop button stays STOPPED with its stage-0 meaning.
 - **Phone.**
   - Telegram inbound commands (none exist today: OSS grep found no `getUpdates`) for an allowed chat-id list only:
     - `/status`;
-    - `/stopentry` → REDUCING;
-    - `/kill` → HALTED and cancel all bot buys.
+    - `/stopentry` → REDUCING (only once `enforce.states=on`);
+    - `/kill` → today's stop (STOPPED) until C9(a), then HALTED and cancel all bot buys.
   - `/resume` and `/flatten` need a consent ticket from the page.
   - No command raises risk. So a stolen Telegram token can at worst stop entries (SEC-R10).
 - **Where it lives.**
@@ -336,19 +406,30 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   - The guardian reads it. The control page shows the state, its cause, since when, and the automatic resumes left.
   - Phone commands live in a small engine thread, using the priority outbox (X3).
 - **Switches.**
-  - `enforce.states`, default `on`. With `integrity_mode=warn` the orders equal stage 0; only the record and the display are new.
-  - `enforce.integrity_mode`, default `warn` (the owner's standing decision); recommended `reducing` (C2).
+  - `enforce.states`, default **`shadow`: a record only** until the owner decides C2 and C9(a).
+    - It computes the state the policy would assign, records it and shows it on the control page.
+    - The existing halt, pause, kill-switch, S0-11 and S0-17 paths decide every order exactly as at stage 0, in every `halt_mode`.
+    - It moves to `on` only after C9(a) is decided (what the stop buttons mean) and with the owner's confirmation.
+  - `enforce.integrity_mode`, default `stage0` (the owner's standing `warn` decision); recommended `reducing` (C2). It only matters once `enforce.states=on`.
   - OFF: no state record.
 - **May never.**
   - Transition automatically toward more risk, except the bounded automatic resume of data-integrity causes.
+  - Act on an automatic cause while `integrity_mode=stage0`.
   - Cancel protective sells in REDUCING.
-  - Block an exit in any state.
+  - Block an exit in any state a mechanism sets.
+  - Size an exit from exchange truth beyond the books' core holding, or sell the manual lot.
+  - Let the expectation floor block core buys.
   - Accept a phone command that raises risk.
 - **Acceptance tests** (`tests/test_v011_states.py`):
   - an exhaustive transition-table test;
-  - the exits-never-blocked property in all three states;
+  - off- and shadow-equivalence under `halt_mode` warn, entry and stop (§0.3-1). With `states=shadow` and with `states=on, integrity_mode=stage0` the orders equal stage 0 in all three, the twin and unreadable-books cases included;
+  - the exits-never-blocked property in REDUCING (both kinds) and HALTED;
+  - twin: the S0-11 entry block and its 30-minute refresh rule are unchanged. Each copy's exits are sized from its own books only;
+  - unreadable books (no generation readable): no strategy order. With a manual lot on the exchange, no sell ever exceeds the books' core holding;
+  - the expectation floor under every setting: core buys are never denied by it;
   - the F24 replay (`_guards` raises on every step): exposure is back within 1 lot in the exit direction within 15 minutes, with 0 blocked sells (REL-H6);
   - the third data-integrity episode within 24 h stays REDUCING until a consent ticket;
+  - a data-integrity REDUCING keeps resting non-marketable buys inside the collar. A money-rule REDUCING cancels them;
   - the state survives a restart (M7);
   - on the mock, `/kill` reaches venue-confirmed cancels within 30 s (roadmap V0.11 target).
 - **Mutation entries.**
@@ -357,6 +438,10 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   3. A money-rule cause resumes automatically.
   4. REDUCING cancels protective sells.
   5. `/resume` works without a ticket.
+  6. An automatic transition acts while `integrity_mode=stage0`: the warn-mode equivalence test must fail.
+  7. The expectation floor is an integrity cause that blocks core buys.
+  8. HALTED sizes exits from the exchange's free BTC alone: the manual-lot test must fail.
+  9. Twin goes to HALTED with exchange-truth exits: the two-copy test must fail.
 - **Evidence.**
   - OSS-R2, R14; PAT-R2 (with the NYSE re-enable cap); REL-R3, R4, H6.
   - Nautilus TradingState [E]; RTS 6 Art. 12, 15(2) (a throttle re-enabled by a designated person) and 15(6)-(7) [E, draft].
@@ -381,7 +466,7 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
     - on two venues, it is a real jump: the sleeves' resting buys are pulled for a cool-off (default 30 minutes).
     
     The core's decided trades are not held by a real jump.
-  - **Stale-quote guard = venue L1** (VEN Q5). Thresholds are fixed now, from 801 days of in-sample data in which CEX.IO never failed:
+  - **Stale-quote guard = venue L1** (VEN Q5). L1 is a data-integrity REDUCING of scope `quote` (M3). Thresholds are fixed now, from 801 days of in-sample data in which CEX.IO never failed:
     - L1a: CEX.IO bid and ask unchanged for ≥ 15 minutes **and** |gap| ≥ 40 bp against both references with the same sign: 12 runs, 5.5 a year;
     - L1b: hourly median |gap| > 50 bp: 5 episodes, 2.3 a year;
     - L1c: hourly median spread > 25 bp for ≥ 3 h: 2 episodes, 0.9 a year.
@@ -389,11 +474,15 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
     These counts reproduce exactly in GV Q3 [P].
   - **Under L1:**
     - no new resting orders, which would be free options for faster traders (MIC-R5);
-    - no marketable order against an unfavourable stale quote;
+    - no marketable risk-adding order against an unfavourable stale quote;
     - marking, P&L and risk triggers use the reference;
-    - a decided core trade waits for the guard to clear for at most 6 h, then goes as a limit IOC at the reference ± 10 bp (VEN-H2 protocol);
+    - a decided core **buy** (risk-adding) waits for the guard to clear for at most 6 h, then goes as a limit IOC at the reference + 10 bp (VEN-H2 protocol);
+    - **exits are not delayed.** A core sell toward the target is an exit (§0.1-3), and so is a sleeve exit. Each goes at once as a limit IOC at the reference band and then follows the exit re-price rule below. The PREREG version of VEN-H2 is therefore split: buys under the wait rule, sells under the exit rule;
     - a favourable stale quote may be taken only for a trade the core already decided, never to create a trade.
-  - **Exits under the collar** are never denied. They are re-priced to the collar bound as a limit IOC. While unfilled, the bound steps outward by a fixed step every N minutes: a bounded, stepwise chase, as in NYSE's collar step (CA 2,876,128 A1; PAT row 23). After at most 60 minutes only band 1 applies.
+  - **Exits under the collar** are never denied. They are re-priced to the collar bound as a limit IOC.
+    - While unfilled, the bound steps outward by a fixed step once every `N_exit` minutes (PREREG; default 5), **not every step**: a bounded, stepwise chase, as in NYSE's collar step (CA 2,876,128 A1; PAT row 23).
+    - After at most `T_exit` (default 60 minutes) only band 1 applies.
+    - An exit therefore makes at most 1 + `T_exit`/`N_exit` attempts (13 at the defaults), not one every 10-second step.
 - **Where it lives.**
   - New engine-side reference service `app/refprice.py`. It publishes `plan['ref']`: per-source price, `as_of` and the composite. The engine already sends a Binance reference.
   - The L1 detector extends `statemachine.py`, which already names a `dislocated` state at 1% but is record-only (`state.enforce` false), with the calibrated thresholds.
@@ -417,12 +506,15 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
     - at least 99% detection of price errors ≥ 1% and of stale quotes ≥ 30 minutes;
     - false alarms ≤ 0.1% of 5-minute and daily decision points;
     - the 2026-10-29 23:59 case does not execute at the stale quote;
-    - on the replay of the 2025-10-10 crash (CEX.IO up to −175 bp below Bitstamp for about 1.5 h), a core exit fills within the 60-minute stepwise bound.
+    - on the replay of the 2025-10-10 crash (CEX.IO up to −175 bp below Bitstamp for about 1.5 h), with **every mechanism on** (§0.3-7), a core exit fills within the `T_exit` stepwise bound and makes at most 1 + `T_exit`/`N_exit` attempts;
+    - an L1 episode with a pending exit: the exit's first attempt goes within 2 steps, and the M10(d) watchdog stays silent.
 - **Mutation entries.**
   1. The reference uses the CEX.IO mid alone.
   2. The velocity hold never checks the second venue (real jumps treated as glitches).
   3. An exit is denied instead of re-priced.
   4. The stale test drops the gap condition (12.3 a year → 111 a year of false alarms in VEN Q3).
+  5. L1 delays an exit like a risk-adding buy: the L1 exit test must fail.
+  6. The exit bound is re-priced every step instead of every `N_exit` minutes: the attempt-count test must fail.
 - **Evidence.**
   - PAT-H9V (CME EP 3 839 869 B1 dynamic band, US 12,586,129 B1 dual band, US 8,660,936 B1 velocity logic; Gemini US 11,423,482 B1 multi-venue reference); REL-H1.
   - VEN-R1, H2; MIC-R4, R5, H12V; VOL-R4; GV Q3.
@@ -431,13 +523,25 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
 #### M5. Send-versus-confirm flow brake and order-flow conservation
 - **Purpose.** Stop runaway loops that stay under absolute caps, and silent ack loss. In Knight, another part of the system knew the parent orders were filled, but "this information was not communicated" to the router, which kept sending (¶16 [E]). The SEC charged the lack of "a control to compare orders leaving SMARS with those that entered it" (¶21 [E]).
 - **Rules.**
-  - **(a) Flow brake** (PAT-H11V). EWMAs (half-life 10 minutes, default) of what the bot sends (orders and cancels) and of what the venue confirms (acks, fills, cancel confirmations). If there are at least 5 sends in the window and send/confirm > r (PREREG; default 3), or their co-movement breaks, the account goes REDUCING with an alert. This is a money-rule cause: no automatic resume.
-  - **(b) Conservation per intent** (REL-H15V).
-    - Σ quantity sent for one decision or intent id ≤ the intended quantity + 1 lot, and child orders ≤ k (default 8; re-prices count as children).
+  - **What the triggers count.** Exit attempts (§0.1-3) are counted for reporting only and feed none of (a)-(d). Re-placements after a guard-caused cancel do not count as new turnover in (c) or (d).
+    - Otherwise a crash-day exit, re-sent while unfilled, would push the account into a money-rule REDUCING with no automatic resume. Each IOC would count in the kill switch's 12 an hour (`_kill_check` counts sells today, C), in (b) and in (c).
+    - Exit loops stay bounded without these triggers. Exits are sized from P_exit (M2), the venue locks BTC on limit sells, the re-price cadence caps the attempts (M4), and M10 alerts above that cap.
+  - **(a) Flow brake** (PAT-H11V). EWMAs (half-life 10 minutes, default) of what the bot sends (risk-adding orders and cancels) and of what the venue confirms (acks, fills, cancel confirmations). If there are at least 5 sends in the window and send/confirm > r (PREREG; default 3), or their co-movement breaks, the account goes REDUCING with an alert. This is a money-rule cause: no automatic resume.
+  - **(b) Conservation per intent** (REL-H15V, adapted to how the executor chases).
+    - Each child of a chase is a **new order for the remaining quantity** after a cancel (`livebot._chases`, C). Σ quantity *sent* would therefore breach "intended + 1 lot" at the second re-price, and the 10-minute notional rule would be breached by the chase's own 5 IOC tries.
+    - So conservation counts **filled quantity + the live remaining quantity** of every non-terminal child, with unknown children at full size. Quantity confirmed cancelled or expired is excluded. The bound is filled + live ≤ intended quantity + 1 lot.
+    - **Child count ≤ k, with k derived from the code path, not chosen.** k ≥ 1 + 6 + ceil((wait_h·60 − 90)/60) + 5 + the `_core_retry` chases + slices (the market-state slice, `max_order_usd` and the depth split) + post-only re-sends.
+      - That is the first order, six 15-minute re-prices, hourly re-prices until `chase_max_hours`, and the 5 IOC tries.
+      - At the default `chase_max_hours` = 4 it is at least 15 before retries and slices. The old default k = 8 would have denied the core's own IOC fallback.
+      - `exec_auto` can change the wait, so k is computed from the live `wait_h`, or set to the p99.9 child count in `orders_life.jsonl` if that is larger, and written into PREREG.
     - On a breach, further risk-adding orders for that intent are denied: `G_CONSERVATION`.
-    - Per rolling 10 minutes, notional sent ≤ the planned change + 1 lot.
-  - **(c) Daily turnover** (PAT-H7). Orders and traded notional a day ≤ m × what the V7ns target change and the approved sleeves explain (default m = 2). Above it, the account goes REDUCING.
-  - **(d)** The existing kill switch (12 orders an hour, 5 refusals in 30 minutes) joins the same throttle family. Exits are counted but never denied.
+    - Per rolling 10 minutes, filled + live notional of risk-adding orders ≤ the planned change + 1 lot.
+  - **(c) Daily turnover** (PAT-H7). It is measured in **notional and decisions** (intents), not orders: re-prices and IOC tries are children of one decision.
+    - The cap is m × explained + k_lots × lot. Explained = the V7ns target change plus the approved sleeves' planned notional for the day (default m = 2; k_lots fixed in PREREG).
+    - The additive floor matters. On a day with no V7ns change a pure ratio is unbounded, so any re-price or ladder re-placement would trip a REDUCING that only the owner can lift.
+    - Above the cap, the account goes REDUCING (money-rule cause).
+  - **(d)** The existing kill switch (12 orders an hour, 5 refusals in 30 minutes) joins the same throttle family. With `enforce.flow_brake=on` its hourly count excludes exit attempts and re-placements after a guard-caused cancel. OFF keeps stage 0's count. Exits are never denied.
+  - **No cascade.** A data-integrity REDUCING keeps resting non-marketable buys inside the collar (M3). The automatic resume therefore has little to re-place, and what it does re-place is not counted as new turnover.
 - **Where it lives.**
   - `app/pretrade.py`. The flow state is updated from `_place` and `_update`, and persisted (M7).
   - The guardian computes (a) independently from the venue's order history. This is an out-of-band observer, the idea of Morgan Stanley US 10,796,366 B2 (in force: borrow the idea, not the claimed tap hardware).
@@ -455,21 +559,37 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   - every fault detected at least as fast as the H7 caps, and strictly faster in at least 80% of the injected loops;
   - the Knight-type fault blocked within 1 cycle;
   - at most 1 false brake per simulated year on clean V7ns plus sleeves at 85, 250 and 1,000 USD;
+  - **clean runs use a `ReplayVenue` minute replay of the executor's real chase**, not daily targets. That run is where re-prices, IOC tries, `_core_retry`, slices and post-only re-sends appear. Pass: 0 `G_CONSERVATION` denials of legitimate children;
+  - **the cascade scenario:** a 20-minute stale-feed REDUCING while a harvest ladder and a core chase rest, then the automatic resume. Pass: no money-rule REDUCING, no kill-switch block, turnover under the cap;
+  - a quiet day (no V7ns change) with sleeve re-prices only: no turnover REDUCING;
+  - the 2025-10-10 crash with every mechanism on (§0.3-7): the exit attempts trigger none of (a)-(d);
   - 0 exits blocked.
 - **Mutation entries.**
   1. Confirmations counted as sends (the ratio is always 1).
   2. Conservation ignores orders in the unknown state.
   3. The brake resumes by itself.
+  4. Conservation counts Σ quantity sent (cancelled quantity included): the clean chase replay must fail.
+  5. Exit attempts are counted in the kill switch or in (a)-(c): the crash-day test must fail.
+  6. The turnover cap has no additive floor: the quiet-day test must fail.
+  7. Re-placements after a guard-caused cancel count as new turnover: the cascade test must fail.
 - **Evidence.** PAT-H11V, H7; REL-H15V; Knight ¶16, ¶21 [E]; 15c3-5 "over a short period of time" [E]; RTS 6 Art. 15(1)(a), 15(2), 16 [E, draft]; `livebot._kill_check` (C).
 
 #### M6. Headroom kill threshold, the guardian as an independent second layer, and the cap on automatic resumes
 - **Purpose.** No single order can cross a hard cap, even when the out-of-band monitor lags. The guardian checks the exact orders on the venue against what the executor wrote it would send, not the executor's opinion of them.
 - **Rules.**
-  - **Hard caps H:** the account exposure cap, the venue cap and each sleeve budget.
-  - **In-line (M2):** deny if projected + order > H.
-  - **Out-of-band (guardian, every minute, its own exchange reader).** Exposure from exchange truth = BTC balance × mid + every open bot buy's remaining quantity at full size (stop orders included). If it is ≥ H − max_single_order, the account goes REDUCING and risk-adding resting orders are cancelled. max_single_order = the largest order the bot can send: max(1 lot, `max_order_usd`, the largest sleeve order).
+  - **Hard caps H that get headroom: only caps set below the physical spot limit.** These are the owner's caps (`risk.max_btc_exposure_pct` below 100, `max_btc_usd`, `max_equity_usd`), the venue cap (C6) and each sleeve budget.
+    - The default exposure cap is 100% (`risk.py` DEF, C). V7ns targets reach 100% (the frozen engine allows E5 up to 1.01, C).
+    - At 85 USD one lot is 15-30% of equity. "Exposure + open buys ≥ 100% − max_single_order" would then hold whenever V7ns is above about 70-85%. Every bull phase would become a money-rule REDUCING with no automatic resume, cancelling core buys.
+    - A spot account cannot pass 100% anyway, so headroom against that cap protects nothing and only costs. In-line check 9 still enforces it.
+  - **In-line (M2):** deny if P_risk + order > H.
+  - **Out-of-band (guardian, every minute, its own exchange reader).** Exposure from exchange truth = BTC balance × mid + every open bot buy's remaining quantity at full size (stop-buys included). No sell is subtracted.
+    - The guardian acts only if **both** hold: (i) that exposure is ≥ H − max_single_order for a headroom cap H; and (ii) it exceeds the **plan-explained exposure** by more than 1 lot.
+    - Plan-explained exposure = min(the V7ns target after the envelope, the caps) + the approved sleeves' holdings and open buys within their budgets (approval records, T4).
+    - Then the account goes REDUCING and risk-adding resting orders are cancelled.
+    - So a plan that sits at an owner cap by design is not a breach, while unexplained exposure near any cap is.
+    - max_single_order = the largest order the bot can send: max(1 lot, `max_order_usd`, the largest sleeve order).
     - This is Madison Tyler's "desired risk level minus the maximum risk one new order could add" (US 2012/0284158 A1, abandoned; PAT-H10V).
-  - **WAL comparison.** The guardian compares the venue's open and recently filled `bl` orders with the executor's write-ahead records (S0-01). These are the copy of exactly what was sent: the Fixnetix shadow map (US 11,599,944 B2) and the Bull clone check (US 2026/0300876 A1). A `bl` order with no record (GIF I7b) sends the account to REDUCING with an alert. With `twin` evidence it goes HALTED.
+  - **WAL comparison.** The guardian compares the venue's open and recently filled `bl` orders with the executor's write-ahead records (S0-01). These are the copy of exactly what was sent: the Fixnetix shadow map (US 11,599,944 B2) and the Bull clone check (US 2026/0300876 A1). A `bl` order with no record (GIF I7b) sends the account to REDUCING with an alert. With `twin` evidence it follows S0-11's twin rules (M3), not HALTED.
   - **Other guardian checks:** a collar re-check of resting orders against its own reference fetch, the open-order count, and the non-BTC tripwire (X7).
   - **The automatic-resume cap** is enforced together with M3.
 - **Where it lives.** `guardian.py`: a new `audit()` beside S0-26's `_step_engine()`. It shares `policy.LIMITS` (single policy) but has its own minimal implementation and its own inputs from the venue. N independent versions do not fail independently (Knight-Leveson 1986 [E]), so independence comes from **inputs**, not from rewriting the logic.
@@ -485,11 +605,14 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
     - stale-data episodes.
     
     Pass: 0 hard-cap breaches, ΔCAGR ≥ −0.1 point, at most 4 owner escalations a simulated year (PAT-H10V).
+  - **The ≤ 4 escalations a year bound is run with the default 100% cap** at 85, 250 and 1,000 USD, and again with an owner cap below 100% (for example 80%). The bull phases 2016-2017, 2020-2021 and 2023-2024 must not escalate.
   - **Independence:** the executor's books are corrupted (×2 BTC), and the guardian still computes the true exposure from the venue.
 - **Mutation entries.**
   1. The threshold is H instead of H − max_single_order.
   2. Stop orders are left out of exposure.
   3. The guardian reads `state.json` instead of the venue.
+  4. Headroom is applied to the physical 100% cap: the default-cap escalation test must fail.
+  5. The plan-explained condition (ii) is dropped: the owner-cap test must fail.
 - **Evidence.** PAT-H10V, R1(a)(b); REL-R1 (three points), R12; RTS 6 Art. 16(2) "an independent risk control function" [E, draft]; OSS-R9 (stop orders lock no balance, [E] CEX.IO docs).
 
 #### M7. Persisted guard state
@@ -535,14 +658,28 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   - S0-10 `lost_hold`: no new buy while a lost buy is unresolved.
   - S0-17: fsync and state generations.
 - **Rules.**
-  1. **Intent-derived client order ids, unique for all time** (REL-H8V).
-     - Format: `bl` + sleeve (2) + **decision time** in ms (13: the engine cycle, bar or chase start; not the wall clock at send) + leg (1) + attempt epoch (2). That is 20 characters, inside the 36 that ccxt's UUID ids use; the venue's exact limit must be checked in the docs.
-     - A restart that re-derives the same intent produces the same id.
-     - The send time is stored in the WAL record. Every function that parses time from a cid (`_cid_time`, `_own_stale`, the twin guard) reads the record instead.
+  1. **Client order ids that keep the send time and carry the intent, unique for all time** (REL-H8V, corrected).
+     - **Format:** `bl` + sleeve (2) + **send time** in ms (13: the wall clock when the attempt is created, as `_new_id` does today) + intent digest (4 digits) + attempt epoch (2).
+       - That is 23 characters, inside the 36 that ccxt's UUID ids use; the venue's exact limit must be checked in the docs.
+       - The digits after the 13-digit slot only lengthen the tail, so `_cid_time`'s pattern `^bl[a-z]{2}(\d{13})\d{2,}$` still parses the send time.
+     - **Why the 13-digit slot must stay the send time.** `_cid_time` is the only time source for orders that have **no record in this copy's books**: the other copy's orders (`_twin_of`, `_twin_fresh`), orphans (`_orphan_scan`) and leftovers (`_own_stale`). A record cannot replace it, because by definition those orders have none. A decision time in that slot can be hours before the send. Three effects follow:
+       - **`_twin_of`:** a twin's re-price child sent 3 h into its chase reads as older than this copy's start + `twin_slack_s`. It is taken for this copy's stale leftover and cancelled by `_own_stale` after the stale hold.
+       - **`_twin_fresh`:** it never refreshes the entry block, so the block lapses 30 minutes after the last "new" order while the other copy still buys. S0-11's double buys come back.
+       - **`_orphan_scan`:** a child sent inside the window [last write − 120 s, the stop] whose chase began earlier falls outside it. Its fill is never booked, and the balance check fires on books that miss it.
+     - **The intent id** (sleeve, decision time, leg) is derived deterministically. It is written into the WAL record before the send (S0-01), together with every attempt's cid and send time.
+       - A restart re-derives the intent id and finds its attempts through the WAL record and the venue lookup by cid.
+       - The cid itself need not be re-derivable, because correctness never rests on the venue's de-duplication (rule 2; the window-0 test).
+       - The 4-digit digest is the intent id's hash mod 10^4. It only helps a human and the lookup match a venue order to an intent; the WAL record resolves collisions.
   2. **Mandatory lookup before any resend.**
-     - Any resend, and any new attempt of an intent whose previous attempt is not terminal, first queries `get_my_orders` by clientOrderId (5 points) and the archive.
-     - After a no-answer, the identical request with the same id is resent only within seconds.
-     - A new id (epoch + 1) only after the previous attempt is terminal or confirmed absent (EXE-R2; OSS-R10).
+     - **(a) Risk-adding orders.**
+       - Any resend, and any new attempt of an intent whose previous attempt is not terminal, first queries `get_my_orders` by clientOrderId (5 points) and the archive.
+       - After a no-answer, the identical request with the same id is resent only within seconds.
+       - A new id (epoch + 1) only after the previous attempt is terminal or confirmed absent (EXE-R2; OSS-R10).
+     - **(b) Exits never wait on an unknown predecessor.** An exit attempt that stays "not found" for more than `N_unknown_exit` seconds (PREREG; default 120 s, the S0-10 lost threshold) gets **one** forced resend with a new epoch, sized min(the exit's remaining quantity, the exchange's free BTC).
+       - S0-10's `lost_hold` holds only buys, so without this an exit could wait without bound on a CEX.IO lookup lag.
+       - The venue locks BTC on limit sells, so the resend cannot sell BTC the account does not hold. If the lost attempt rests, its BTC is already locked and not free.
+       - The worst case is one extra exit quantity sold if both fill. The books record whichever fills arrive (S0-10's late watch keeps looking), and the core's next decision buys back through the gate.
+       - At most one forced resend per exit intent while its predecessor is unknown, so the over-sale is bounded by one exit quantity.
   3. **Start-up rebuild before any new order** (TT US 11,861,701 B2, active; PAT-H12V). Every open intent (a core target change, a chase, a sleeve action) is rebuilt from the venue's status by cid. Unresolved intents keep their sleeve on hold (S0-10).
   4. **Per-key ordering** (Coinbase US 2026/0169879 A1). A later fill or cancel event is never applied for an order whose earlier event failed to apply. It is quarantined and retried.
   5. **An explicit order-state machine** mirroring FIX OrdStatus (tag 39; FIX has 14 states and no "Unknown"). `Unknown` is a bot-only state. Any illegal transition raises an alarm. Unknown for more than N minutes sends that sleeve to REDUCING (PAT-R4).
@@ -553,18 +690,28 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   - `enforce.order_fsm`, default `shadow` (alarm only).
   - OFF: the stage-0 ids and resend logic.
 - **May never.**
-  - Send a second order for an intent whose predecessor is non-terminal or unknown.
+  - Send a second **risk-adding** order for an intent whose predecessor is non-terminal or unknown.
+  - Hold an exit on an unknown predecessor beyond `N_unknown_exit`, or force more than one resend of an exit while its predecessor is unknown.
   - Close a record on a timeout alone.
+  - Put anything but the send time into the 13-digit time slot of a cid.
 - **Acceptance tests** (`tests/test_v011_sendpath.py`):
   - mock CEX.IO with kill points at every line: before persist; after persist and before send; after send and before ack; after ack and before the fill record; in the middle of a cancel;
   - 10,000 randomized kill schedules, restart delays from seconds to days, and the mock's de-dup window ∈ {0, 1 min, 1 h, unlimited};
-  - pass: 0 duplicate exposures, 0 orphans and 0 unknown orders older than T **for every window, including 0** (REL-H8V; PAT-H12V);
-  - plus late fills after a cancel, and duplicated and reordered events.
+  - pass: 0 duplicate risk-adding exposures, 0 orphans and 0 unknown orders older than T **for every window, including 0** (REL-H8V; PAT-H12V);
+  - plus late fills after a cancel, and duplicated and reordered events;
+  - **id time slot, against the stage-0 readers:**
+    - another copy's re-price child sent 3 h into its chase is a twin, and it refreshes the S0-11 entry block;
+    - an orphan fill of a chase that began before the scan window is booked;
+    - this copy's own leftover from before its start is still handled as stale;
+  - a restart re-derives each open intent id and finds all its attempts through the WAL record;
+  - an exit whose attempt stays "not found" for `N_unknown_exit`: exactly one forced resend, sized from free BTC. Over-sale ≤ one exit quantity, and 0 sells beyond the exchange balance.
 - **Mutation entries.**
   1. A resend skips the lookup.
-  2. The id includes the wall clock at send (not re-derivable).
+  2. The cid's 13-digit slot carries the decision time instead of the send time: the twin and orphan tests must fail.
   3. A later event is applied after an earlier one failed.
   4. Unknown is closed on a timeout.
+  5. The intent id is drawn at random (not re-derivable): the restart test must fail.
+  6. An exit waits on an unknown predecessor like a risk-adding order: the forced-resend test must fail.
 - **Evidence.**
   - REL-H8V, R14 (R21 later); PAT-H12V, R3, R4; OSS-R8, R10; EXE-R2, R6.
   - CEX.IO docs (lookup by clientOrderId; de-dup "for a reasonable period of time") [E].
@@ -621,7 +768,13 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
     - every risk-adding order reaches a terminal state within T;
     - no `bl` buy is sent after HALTED until an owner resume event;
     - every daily decision is executed within X minutes;
-    - **exits were never blocked**: a step in which the books want an exit and none is sent within 2 steps, with no physical reason, pages the owner. This is the F24/E23/E25 class.
+    - **exits were never blocked.** It uses the same bounds as the §0.3-3 property, so the two can never disagree. With no physical reason, it pages the owner when any of these holds:
+      - the books want an exit and no first attempt is sent within 2 steps;
+      - no attempt is live within `N_exit` minutes + 2 steps while the exit is unfilled;
+      - the exit is not complete within `T_exit` + `N_exit` of its first marketable attempt.
+      
+      L1 does not delay exits (M4), so an L1 episode with a pending exit is not a page. This is the F24/E23/E25 class;
+    - **exit attempts above the cadence bound** (more than 1 + `T_exit`/`N_exit` per exit intent, or more than one forced resend in M8-2b) are an alert, never a denial. This replaces counting exits in the M5 throttles.
 - **Where it lives.**
   - New `app/monitors.py`: small state machines over `orders_life.jsonl`, the block records and the balance reads.
   - It runs in the engine's isolated ops thread (S0-27 `ops_isolated`). The guardian runs (d)'s HALTED check independently.
@@ -634,11 +787,13 @@ Every researcher and builder of V0.11 should read §0 first; Part A is the build
   - injected faults: duplicate fill, missed fill, wrong side, ×10 size, an unexpected fee, an unrecorded partial fill, a balance API returning stale values;
   - 100% of faults with more than 1% equity error detected within one cycle;
   - at most 1 false REDUCING per simulated year (PAT-H6);
-  - the missed and late decisions of the 22 primary faults alerted within 1 step (REL-H4V).
+  - the missed and late decisions of the 22 primary faults alerted within 1 step (REL-H4V);
+  - the exit watchdog and the §0.3-3 property agree on 10,000 random states, an L1 episode with a pending exit included: no page where the property passes, and a page wherever it fails.
 - **Mutation entries.**
   1. The residual ignores flows, so a deposit looks like P&L.
   2. The HALTED temporal monitor never fires.
   3. The exit watchdog skips steps with a pause.
+  4. The exit watchdog demands a new send every 2 steps: the L1 agreement test must fail.
 - **Evidence.** PAT-H6, R10; REL-R20, H4V, R4; RTS 6 Art. 17(3) [E]; Knight ¶16 [E]; GIF: the planned invariants caught 19 of 22 primary money faults in one step; the checker costs about 0.08 ms against a 5 ms executor step.
 
 ### A.2 Development-rule bots (pre-commit hooks and CI gates)
@@ -656,7 +811,7 @@ Common to all eight:
 - **Checks.**
   - **Blocking:**
     - gitleaks or detect-secrets, with a committed baseline of reviewed findings;
-    - custom rules for this repository: Telegram bot tokens (digits, a colon, 35 URL-safe characters); Anthropic keys (`sk-ant-` prefix); high-entropy strings assigned to names containing key, secret, token or password; the bot's client-order-id pattern (`bl` + two letters + 15 digits); literal values assigned to `account_id`; Windows user-profile paths; e-mail addresses; public IPv4 addresses;
+    - custom rules for this repository: Telegram bot tokens (digits, a colon, 35 URL-safe characters); Anthropic keys (`sk-ant-` prefix); high-entropy strings assigned to names containing key, secret, token or password; the bot's client-order-id pattern (`bl` + two letters + 15 or more digits: 15 today, 19 with M8's intent digest and epoch); literal values assigned to `account_id`; Windows user-profile paths; e-mail addresses; public IPv4 addresses;
     - any committed path under `state/`, `secrets/`, `data/`, `backups/`, `restore/`, `runtime/` or `config.json`. This adds to `.gitignore`, which a forced add can bypass.
   - **Report only:**
     - balance-like numbers next to account words in `research_notes/` and `reports/`;
@@ -1061,7 +1216,7 @@ Common to all eight:
 - **May never.**
   - Read secret contents for any check.
   - Probe Funds permissions beyond SEC-H2's harmless internal transfer.
-  - Block exits. S3's HALTED keeps exits allowed, sized from exchange truth.
+  - Block exits. S3's HALTED keeps exits allowed, sized as M3's HALTED sizes them: min(the exchange's free BTC, the books' core reduction to the V7ns target, plus sleeve lots being closed). Never from exchange truth alone, so the manual lot is never sold.
 - **Acceptance tests:**
   - S3 fires on a fixture balance in another coin and stays silent on BTC and USD with dust;
   - S11's CI test;
@@ -1108,8 +1263,8 @@ Common to all eight:
 | batch | content (3-6 items) | why this order | depends on | exit criteria (beyond the common ones) |
 |---|---|---|---|---|
 | **B1 Foundations** (no behaviour change) | M1 switch registry and policy-as-data; M7 persisted guard state; T4 audit log, approval records, manifest hash (record only); D1 privacy scanner; D2 frozen manifest; D6 test-suite gate (required check, count ratchet, upgrade fixtures) | Every later mechanism needs a declared switch, a persisted state and an audit trail; the scanners protect the public repo from the first commit | stage 0 | E45/E46 closed (`kill_orders_h=0` refused); 1,000 kill/restart cycles with 0 guard-state differences; the audit chain verifies; D1 and D2 block on their fixtures |
-| **B2 One gate, three states** | M2 pre-trade gate (`shadow`); M3 trading states (`on`, with `integrity_mode=warn` until C2), the two owner buttons and phone `/status /stopentry /kill`; M10 temporal monitors, including the exits-never-blocked watchdog (`shadow`); D3 switch coverage (`report`); D4 gate and fault-registry completeness | The gate and the states are the core of "money rules inside the bot"; the exit watchdog proves the main safety property while everything else is still in shadow | B1 | 0 legitimate core orders would-denied on the 2014-2025 replay at 85, 250 and 1,000 USD; ≥ 99% of injected order faults would-denied; the F24 replay keeps exits flowing; `/kill` to venue-confirmed cancel ≤ 30 s on the mock |
-| **B3 Price, flow and headroom** | M4 dual-band collar, velocity hold and stale-quote guard (`shadow`, arm from PREREG); M5 flow brake and conservation (`shadow`); M6 headroom and guardian audit (`shadow`), with the automatic-resume cap in M3; X4 venue ladder L1 (feeds M4) and L2/L3 alerts with the fee watchdog | They need the gate (B2) as their enforcement point, and the venue L1 thresholds are already calibrated (VEN Q5) | B2 | PAT-H9V, H10V, H11V and REL-H15V pass on their pre-registered data; L1a/L1b/L1c/L2a counts reproduce exactly (12/5/2/0) |
+| **B2 One gate, three states** | M2 pre-trade gate (`shadow`); M3 trading states (`shadow`: a record only until C2 and C9(a); `integrity_mode=stage0`), phone `/status` (the two owner buttons and `/stopentry` wait for C9(a)); M10 temporal monitors, including the exits-never-blocked watchdog (`shadow`); D3 switch coverage (`report`); D4 gate and fault-registry completeness | The gate and the states are the core of "money rules inside the bot"; the exit watchdog proves the main safety property while everything else is still in shadow | B1 | 0 legitimate core orders would-denied on the 2014-2025 replay at 85, 250 and 1,000 USD, and 0 legitimate chase children on the minute replay of the real chase; ≥ 99% of injected order faults would-denied; off- and shadow-equivalence under `halt_mode` warn, entry and stop; the F24 replay keeps exits flowing; `/kill` to venue-confirmed cancel ≤ 30 s on the mock |
+| **B3 Price, flow and headroom** | M4 dual-band collar, velocity hold and stale-quote guard (`shadow`, arm from PREREG); M5 flow brake and conservation (`shadow`); M6 headroom and guardian audit (`shadow`), with the automatic-resume cap in M3; X4 venue ladder L1 (feeds M4) and L2/L3 alerts with the fee watchdog | They need the gate (B2) as their enforcement point, and the venue L1 thresholds are already calibrated (VEN Q5) | B2 | PAT-H9V, H10V (with the default 100% cap), H11V and REL-H15V (k from the code path) pass on their pre-registered data; L1a/L1b/L1c/L2a counts reproduce exactly (12/5/2/0); the 2025-10-10 replay with every mechanism on (§0.3-7) and the M5 cascade scenario pass |
 | **B4 Crash-consistent send and the Simplex envelope** | M8 send path (`lookup_before_resend` on; `intent_ids` and `order_fsm` in `shadow`); M9 envelope (`on`, approval requirement); T1 per-rule controllers (`shadow`; loss budgets unset until C10); T5 harm monitors (`shadow`) | The send path closes the last money-losing class (E14 family) at its root; the envelope makes "learn safely" structural; controllers and harm monitors give each rule its own blast radius | B1, B2 | 0 duplicates, 0 orphans, 0 old unknowns under all 4 de-dup windows (REL-H8V, PAT-H12V); V7ns target bit-identical through the envelope with overrides off; a sleeve fault does not touch the core |
 | **B5 Ops, data and security bots** (no money path except S3) | X3 ops (heartbeat on step_ok, SLOs by event rate, alert budget and priority outbox, backups and the monthly restore drill); X1 data-quality and point-in-time monitor (`shadow`); X5 forward-data collectors (`on`); X6 runtime privacy scrubber (`on`); X7 security self-checks S1-S11 (warnings `on`, actions `shadow`) | Independent of B3/B4 and can run in parallel; several items have rolling deadlines (DVOL 1-minute retention about 186 days) or protect the owner now (S3, S10) | B1 | REL-H4V false-alert bounds; the first restore drill passes; retention alarms tested; S3 0 false alarms over its 30 days (SEC-H6) |
 | **B6 Rules as scheduled bots and development ratchets** | T2 scheduler (`shadow`, migrating jobs); T3 promotion pipeline (`on` for "no real money without a record" and automatic demotion); X2 research-hygiene enforcer (`on`); D5 diff-scoped mutation gate (`report`); D7 import contracts, error-handling ratchet, hash-locked dependencies (`block` on new violations) | Needs T1, T4 and M9; the dev ratchets are cheapest once the new modules exist; X2 must be on before the hypothesis tests of the research wave run | B4 (T3), B1 (X2, D7) | No path to real money without a ticket (exhaustive test); the old vault labelled exploratory; S7/S8 pass on the PC (SEC-H4: ≤ 10 min, ≤ 1 GB) |
@@ -1125,11 +1280,11 @@ Common to all eight:
 |---|---|---|---|
 | `enforce.registry` | on | `set_safety` accepts any value | no (refuses invalid settings) |
 | `enforce.gate` | shadow | no gate; stage-0 halt/pause/cap lines decide | yes |
-| `enforce.states` | on | no state record (orders unchanged while `integrity_mode=warn`) | no by itself |
-| `enforce.integrity_mode` | warn (owner decision 2026-12-02) | warnings only, as now | yes when set to `reducing` (C2) |
+| `enforce.states` | shadow (a record only until C2 and C9(a)) | no state record | no by itself; `on` needs C9(a) and the owner's confirmation |
+| `enforce.integrity_mode` | stage0 (the owner's `halt_mode`, `warn` since 2026-12-02) | the stage-0 halt paths decide, as now, in every `halt_mode` | yes when set to `reducing` with `states=on` (C2); never through the expectation floor on the core |
 | `enforce.collar` (+ `policy.collar_arm`) | shadow | the 2% `price_check_pct` pause; market state record-only | yes (exits are re-priced, never denied) |
-| `enforce.flow_brake` | shadow | the existing kill switch only | yes |
-| `enforce.headroom` | shadow | guardian stall check only | yes |
+| `enforce.flow_brake` | shadow | the existing kill switch only, with its stage-0 count (sells included) | yes (exit attempts never counted when `on`) |
+| `enforce.headroom` | shadow | guardian stall check only | yes (only below the physical 100% cap, and only for unexplained exposure) |
 | `enforce.guard_persist` | on | guards in memory where they are today | no (keeps blocks across restarts) |
 | `enforce.lookup_before_resend` | on | stage-0 resend logic | no |
 | `enforce.intent_ids` | shadow | time+random client ids | no |
@@ -1320,6 +1475,7 @@ Common to all eight:
 | item | evidence |
 |---|---|
 | Drawdown brake or price stops on the core; volatility targeting of the core; total-vol core scaling | charter §3 [N]; VOL-R1; BKS-R17 |
+| The expectation floor (`guard_curve.json`) enforcing on the core in any mode (as an M3 integrity cause, or as the entry block that `halt_mode` stop or entry makes of it today). It compares the account value with a bootstrap drawdown curve (halt line 0.52 of the start value at 365 days, 0.44 at 730), so it is a drawdown brake. It would stop V7ns's buys after deep falls (MaxDD −65.5%), exactly where V7ns rebuys. It stays a warning for the core and may block sleeve entries only | charter §3 [N]; `livebot.py` about 3680-3690 and `guard_curve.json` (C); M3 |
 | CPPI / TIPP / Grossman-Zhou floors on the core or the account | SIZ-R2 |
 | Volatility-timed or deep-learning execution for the core; OBI or micro-price placement | VOL-R9; EXE-R13; MIC (OBI 0.1-0.3 bp) |
 | ML, LLM or RL choosing direction or sitting in the money path; online "continual learning" that moves money | charter §3 [N]; MLF-R4; CL-R8; OSS-R17 |

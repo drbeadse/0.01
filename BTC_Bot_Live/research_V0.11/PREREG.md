@@ -1,6 +1,6 @@
 # research_V0.11: pre-registration
 
-Written 2026-12-16 by the hypothesis architect (research stage 3 of the charter), **before any test of this version runs**.
+Written 2026-12-16 by the hypothesis architect (research stage 3 of the charter), **before any test of this version runs**. Revised the same day after the adversarial review of this file (charter stage 4), still before any run and before the commit; every change and its reason is in the Review log (section 29).
 
 - **Status of this file.** It must be committed, and its SHA-256 written to `research_V0.11/out/prereg.sha256` by the first script of batch L, before any batch runs. Nothing may be run against outcome data before that commit. A later change is allowed only as a dated amendment at the end of this file, committed before the batch it affects runs; an amendment never touches a test whose outcome has been seen.
 - **Governing documents.** The charter (`research_notes/למידת תחום הביטקוין והקריפטו/00_charter.md`) wins over this file. The catalog of all 380 candidate hypotheses, with a status and a reason for each, is `research_notes/למידת תחום הביטקוין והקריפטו/hypotheses.json`. The method follows `methodology.md` and its verification addendum. Where a domain note and its verification addendum disagree, the addendum wins.
@@ -32,9 +32,9 @@ Batch L builds the shared library and must pass its acceptance checks before any
 | B1 | crash model: price/vol and implied-vol layers, cross-asset, calibration, post-crash state | T: crash_tail_model-H1, -H2, -H8, -H5 | L |
 | B2 | crash model: crypto flags and the Crypto Carry replication | T: crash_tail_model-H4, derivatives_positioning-H12V, onchain_valuation-H1, sentiment_attention_news-H2 | B1 |
 | B3 | crash gating of short-vol sleeves, sleeve risk controls, core partial cut | T: crash_tail_model-H6, -H7, tricks_lore-H4, sizing_risk_drawdown-H6 | B1, B2 |
-| B4 | core risk overlays and the core claim on the V7ns engine | T: sizing_risk_drawdown-H1, -H3, trend_momentum-H1, books_crypto-H11V, methodology-H6 | L |
-| B5 | execution fidelity on CEX.IO quotes | T: execution_small-H1, -H2, -H3, microstructure_orderflow-H4, -H6, venue_counterparty_risk-H2 | L |
-| B6 | short leg at real venues | T: venue_decision_integrated-H1, volatility_regimes-H4; D: short_leg_small_venue-H3, instruments_venues-H11V, -H12V | L, D13 (asymmetry gate) |
+| B4 | core risk overlays, the sleeve-limit firing audit and the core claim on the V7ns engine | T: sizing_risk_drawdown-H1, tricks_lore-H7 (sizing_risk_drawdown-H3 merged), trend_momentum-H1 (observation record of the core-shape blend family), books_crypto-H11V, methodology-H6 | L |
+| B5 | execution fidelity on CEX.IO quotes (fit and held-out windows end 2025-12-08) | T: execution_small-H1, -H2, -H3, microstructure_orderflow-H4, -H6, venue_counterparty_risk-H2 | L |
+| B6 | short leg at real venues | T: venue_decision_integrated-H1 (descriptive recomputation), volatility_regimes-H4; D: short_leg_small_venue-H3, instruments_venues-H11V, -H12V | L, D13 (asymmetry gate) |
 | B7 | volatility, distribution and band forecasts | T: volatility_regimes-H1, -H3, forecast_science-H1, -H2, -H4, -H6 | L |
 | B8 | HAR add-ons from data on disk | T: onchain_valuation-H13V, seasonality_calendar-H4, -H16V, books_crypto-H13V | B7 |
 | B9 | HAR add-ons from new public downloads | T: microstructure_orderflow-H11V, sentiment_attention_news-H1, forward_data_plan-H2 | B7 |
@@ -75,7 +75,7 @@ All paths are relative to `/home/user/0.01/BTC_Bot_Live/`. The store is always o
 | `data/research_cache/metrics/` | Binance BTCUSDT daily metrics zips (open interest, long/short ratios), 2020-09 onward | `metrics()` (5-minute rows) |
 | `data/research_cache/premium/` | Binance premium-index klines, 2020 onward | `premium()` |
 | `data/research_cache/rv.csv` | daily close, realized volatility, minute count | used only to cross-check `rv_daily()` |
-| `app/magnitude.py` | `daily_rv(S, cache_path, today_day)`, `walk(D, h, cal)`, `SPEC` (HAR spec M1, refit every 90 rows, min train 730) | imported read-only: the benchmark HAR and `mag_1d_cal` |
+| `app/magnitude.py` | `daily_rv(S, cache_path, today_day)` (rv = square root of the sum of squared **1-minute** log returns of the UTC day), `features(D, cal)`, `walk(D, h, cal)` (its `pred` = exp of a least-squares fit on log volatility, label-closed by `n = i - h`), `SPEC` (HAR spec M1, refit every 90 rows, min train 730) | imported read-only: the bot's own `mag_1d_cal` on 1-minute RV (reproduced exactly, acceptance A3b) and the spec that the research benchmark refits on the RV5 target (2.2, 2.5) |
 | `app/execlearn.py` | `simulate(side, o, h, l, c, wait_h, maker, taker, half_spread)` | imported read-only (always called with explicit maker/taker; its defaults 0.15%/0.25% are stale) |
 
 **Downloads** (public, no key) go to `research_V0.11/cache/`, which is never committed (data is not in git). Each download is logged in `out/downloads.jsonl` (URL, UTC time, bytes, SHA-256). Allowed hosts, as in charter section 9 and the methodology addendum: `data.binance.vision` (spot and futures klines, BVOL index files), `www.bitstamp.net`, `trade.cex.io` (public trade history), `fred.stlouisfed.org` (`graph/fredgraph.csv?id=...`), `www.deribit.com` (public API: `get_volatility_index_data`, expired-option candles), `api.hyperliquid.xyz` (funding history), `futures.kraken.com` (funding history), `www.okx.com` (public funding and lending history). ALFRED, DefiLlama, alternative.me, Google Trends, Wikimedia and CFTC are not reachable here; anything needing them is forward_only. If a named download fails, the test is recorded "not run: data unavailable"; no other source is substituted.
@@ -86,7 +86,8 @@ All paths are relative to `/home/user/0.01/BTC_Bot_Live/`. The store is always o
 
 - **Daily close** = the close of the last 5-minute bar of the UTC day (the frozen engine's convention, `I['day']` in `vol_core/lib.py`; pinned by gap_verify_added_direction_notes-H4). The 00:00 UTC minute close is the robustness variant.
 - **Decision time** of V7ns = the frozen engine's daily decision.
-- **Realized volatility** = sum of squared 5-minute log returns of the UTC day (`magnitude.daily_rv`), unless an entry says 1-minute.
+- **Realized volatility in the bot.** `magnitude.daily_rv` is the square root of the sum of squared **1-minute** log returns of the UTC day (called **rv1** here; the first return of a day runs from the previous day's last close). An earlier draft of this file called it 5-minute RV; that was wrong (its docstring and code use one-minute returns).
+- **The one target of every F-VOL and F-DIST entry: RV5.** RV5 = the sum of squared 5-minute log returns of the UTC day, from the Bitstamp minute closes sampled every 5 minutes (the first return of a day from the previous day's last 5-minute close), as a **variance**; σ_RV5 = √RV5. The h-day target is the sum of RV5 over the h days. RV5 is chosen because it is the standard low-noise proxy (Liu-Patton-Sheppard 2015) and the Bitstamp minutes carry zero-volume (flag 1) minutes that distort 1-minute sums. Every arm, add-on and benchmark of F-VOL and F-DIST forecasts this same quantity and is scored on it; rv1 enters only as a regressor where an entry says so. The bot's own binary sources (`mag_1d`, `mag_7d`, `mag_1d_cal`: "above the 60-day median of rv1") keep their rv1 definition where an entry scores them as the bot defines them (B7.3, B9.1's log-loss target).
 
 ### 2.3 Sample split (methodology §2 and addendum)
 
