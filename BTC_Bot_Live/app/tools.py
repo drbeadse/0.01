@@ -238,7 +238,12 @@ def apply_pending_restore(home, version, log=print):
             s['mode'] = 'off'
             s.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='restore', text=f'שוחזר מגיבוי מ-{info["manifest"].get("created")}. המסחר האמיתי כבוי עד הפעלה מחדש.'))
             _wjson(lp, s, at_, ensure_ascii=False, default=str)
-        except Exception: pass
+        except Exception:
+            if at_:
+                # V0.11 (S0-17): real money must be off after a restore. When 'off' cannot be written the restored file is set aside (kept,
+                # renamed); the executor then reads the older copy with real money off, or starts empty (V0.10: a half-written file)
+                try: os.replace(lp, lp + '.restore_failed')
+                except OSError: pass
         for g_ in ((lp + '.1', lp + '.2') if at_ else ()):              # V0.11 (S0-17): the older copies too
             try:
                 if not os.path.isfile(g_): continue

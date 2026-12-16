@@ -448,11 +448,16 @@ def s17():
         old_ = mod.json; mod.json = J_; return lambda: setattr(mod, 'json', old_)
     hm_ = tempfile.mkdtemp(prefix='b1u_'); B1H.append(hm_); sd_ = os.path.join(hm_, 'state', 'live'); os.makedirs(sd_)
     for n_x in ('state.json', 'state.json.1'): json.dump(dict(mode='live', orders={}), open(os.path.join(sd_, n_x), 'w'))
+    json.dump(dict(mode='live', orders={}, core=dict(btc=0.0003, target=None, day=None, pending=False)), open(os.path.join(sd_, 'state.json.2'), 'w'))
     raw_ = open(os.path.join(sd_, 'state.json'), 'rb').read(); un_ = torn(UPG)
     try: UPG.turn_live_off(os.path.join(hm_, 'state'))
     finally: un_()
-    check('S0-17h. a write that fails half way while real money is turned off after a move leaves state.json as it was (V0.10: a broken file, read as an empty account)',
-          open(os.path.join(sd_, 'state.json'), 'rb').read() == raw_, open(os.path.join(sd_, 'state.json'), 'rb').read()[:40])
+    mf_ = os.path.join(sd_, 'state.json.move_failed'); bm_ = LB.LiveBot(hm_, notify=lambda m: None, log=lambda *a: None)
+    check('S0-17h. a write that fails half way while real money is turned off after a move breaks no file: the live state is set aside whole (state.json.move_failed) '
+          'and the executor starts with real money off from the older copy (V0.10: a broken state.json, read as an empty account)',
+          not os.path.exists(os.path.join(sd_, 'state.json')) and open(mf_, 'rb').read() == raw_ and bm_.st['mode'] == 'off' and bm_.st.get('resume_live'),
+          (os.listdir(sd_), bm_.st['mode']))
+    os.replace(mf_, os.path.join(sd_, 'state.json')); os.remove(os.path.join(sd_, 'state.json.2')); json.dump(dict(mode='live', orders={}), open(os.path.join(sd_, 'state.json.1'), 'w'))
     UPG.turn_live_off(os.path.join(hm_, 'state'))
     m_ = [json.load(open(os.path.join(sd_, n_x))).get('mode') for n_x in ('state.json', 'state.json.1')]
     check('S0-17i. turning real money off after a move turns it off in the older copy too (V0.10: state.json.1 stayed live, and a fallback to it would trade)', m_ == ['off', 'off'], m_)
@@ -465,6 +470,20 @@ def s17():
     json.dump(dict(mode='live', orders={}), open(os.path.join(sr_, 'state.json'), 'w')); os.utime(os.path.join(sr_, 'state.json'), (time.time() - 3600, time.time() - 3600))
     b6_ = LB.LiveBot(hr_, notify=lambda m: None, log=lambda *a: None)
     check('S0-17k. a live state file older than the last restore (its mode-off write failed) starts with real money off', b6_.st['mode'] == 'off', b6_.st['mode'])
+    for n_x in ('state.json', 'state.json.1'): json.dump(dict(mode='live', orders={}), open(os.path.join(sr_, n_x), 'w'))
+    zb_, _ = TL.make_backup(hr_, '0.11'); TL.stage_restore(hr_, zb_)
+    class J2_:
+        load = staticmethod(json.load); loads = staticmethod(json.loads); dump = staticmethod(json.dump)
+        @staticmethod
+        def dumps(o, **k):
+            if isinstance(o, dict) and 'mode' in o: raise OSError('disk full (test)')
+            return json.dumps(o, **k)
+    oj_ = TL.json; TL.json = J2_
+    try: rr_ = TL.apply_pending_restore(hr_, '0.11', log=lambda *a: None)
+    finally: TL.json = oj_
+    b7_ = LB.LiveBot(hr_, notify=lambda m: None, log=lambda *a: None)
+    check('S0-17l. a restore whose mode-off write fails sets the restored live file aside (state.json.restore_failed) and the executor starts with real money off (V0.10: a half-written file)',
+          rr_.get('ok') and os.path.exists(os.path.join(sr_, 'state.json.restore_failed')) and b7_.st['mode'] == 'off', (rr_, os.listdir(sr_), b7_.st['mode']))
 sect('S0-17', s17)
 
 # ---- B1: the switches are in config.example.json (live.safety, on), explained in _doc_V0.11, and on the safety page (V006_SAFE); the gate codes are registered

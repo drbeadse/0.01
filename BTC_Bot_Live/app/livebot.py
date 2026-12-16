@@ -640,7 +640,7 @@ class LiveBot:
             if not isinstance(x_, dict): self._bad_state.append(n_); continue
             mt_ = os.path.getmtime(f_); miss_ = 'state.json' not in seen
             rp_ = os.path.join(self.home, 'state', 'restored.json')
-            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_ + 1         # a live file older than the last restore (its 'off' was not written)
+            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_              # a live file older than the last restore (its 'off' was not written)
             off_ = (after_restore or (miss_ and n_ != 'state.json')) and x_.get('mode') == 'live'
             if off_: x_['mode'] = 'off'; x_['resume_live'] = True
             if n_ != 'state.json':
@@ -2151,7 +2151,7 @@ class LiveBot:
                 if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)     # no lot (nothing filled in its books)
                 return
             jq_ = self._jr_take(rec, delta)              # V0.11 (S0-01): a fill journal.csv already holds is booked, not written a second time
-            self._apply_fill(rec, delta, px, fee_d, jq=jq_); self._need_bal = True
+            self._apply_fill(rec, delta, px, fee_d, **({} if jq_ is None else dict(jq=jq_))); self._need_bal = True
             if jq_ is None or jq_ > 1e-12: self._life(rec, 'fill', qty=round(delta, 8), px=round(float(px), 2), fee_usd=round(fee_d, 6), fee_raw=o.get('fee_raw'), maker=rec.get('rest'), cum=round(new, 8))
             if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)
         if rec.get('final') and not rec.get('life_final'):

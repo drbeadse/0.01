@@ -171,7 +171,7 @@ MUT = [
     ('livebot.py', "                    if fs: os.fsync(f_.fileno())", "                    pass", 'test_v011_stage0.py', 'S0-17: קובץ המצב מוחלף בלי fsync (הפסקת חשמל משאירה קובץ ריק)'),
     ('livebot.py', "        names = ['state.json'] + (['state.json.1', 'state.json.2'] if self.safe('state_gens', True) else [])", "        names = ['state.json']", 'test_v011_stage0.py', 'S0-17: קובץ מצב לא קריא נטען כחשבון ריק במקום מהעותק הקודם'),
     ('livebot.py', "        if seen and self.safe('state_unreadable_halt', True):", "        if False:", 'test_v011_stage0.py', 'S0-17: כשאף עותק לא קריא החשבון עולה ריק בשקט, בלי עצירה'),
-    ('livebot.py', "            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_ + 1", "            after_restore = False", 'test_v011_stage0.py', 'S0-17: קובץ מצב בכסף אמיתי ישן מהשחזור עולה בכסף אמיתי'),
+    ('livebot.py', "            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_", "            after_restore = False", 'test_v011_stage0.py', 'S0-17: קובץ מצב בכסף אמיתי ישן מהשחזור עולה בכסף אמיתי'),
     ('upgrade.py', "    if not atomic: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return", "    if True: json.dump(obj, open(path, 'w', encoding='utf-8'), **kw); return", 'test_v011_stage0.py', 'S0-17: כיבוי הכסף האמיתי אחרי העברה כותב את קובץ המצב במקום (כתיבה שנקטעה משאירה קובץ שבור)'),
     ('tools.py', "        for g_ in ((lp + '.1', lp + '.2') if at_ else ()):", "        for g_ in ():", 'test_v011_stage0.py', 'S0-17: שחזור משאיר את העותק הקודם של קובץ המצב בכסף אמיתי'),
 ]

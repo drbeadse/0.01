@@ -258,7 +258,13 @@ def turn_live_off(state_dir):
             if st.get('mode') == 'live':
                 st['mode'] = 'off'; st['resume_live'] = True; st.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='mode', text='הועבר מתיקייה קודמת: המסחר האמיתי כובה. הפעל מחדש כשאתה מוכן.'))
                 _wjson(p, st, at_, ensure_ascii=False); n += 1
-        except Exception: pass
+        except Exception:
+            if at_ and os.path.isfile(p):
+                # V0.11 (S0-17): real money must start off after a move. When 'off' cannot be written the file is set aside (kept, renamed);
+                # the executor then reads the older copy with real money off, or starts empty (V0.10: a half-written file)
+                try:
+                    if (json.load(open(p, encoding='utf-8')) or {}).get('mode') == 'live': os.replace(p, p + '.move_failed')
+                except Exception: pass
         _gens_off(p, at_)
     for p in glob.glob(os.path.join(state_dir, 'margin*', 'state.json')):
         try:
