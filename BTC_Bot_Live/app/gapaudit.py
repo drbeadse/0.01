@@ -68,6 +68,9 @@ GATES = dict(
     # V0.11 (stage 0, B1): the books could not be written before a new buy (S0-01, live.safety.wal_place); a buy of the same sleeve was not
     # found on the exchange and is still unresolved, so no new buy is sent until it is (S0-10, live.safety.lost_hold)
     wal_fail=_g('הספרים לא נשמרו לפני שליחת קנייה: הקנייה לא נשלחה', 'data'), lost_wait=_g('קנייה קודמת של המסלול לא נמצאה בבורסה: ממתין שתתברר', 'exchange'),
+    # V0.11 (B1 fix round): the books were read from an older copy of the state file, so no new buy until the orders sent after it were looked for
+    # on the exchange (live.safety.state_gen_hold)
+    state_fallback=_g('הספרים נקראו מעותק קודם של קובץ המצב: אין קנייה חדשה עד שהפקודות שנשלחו אחריו נבדקות', 'data'),
     # V0.11 (stage 0, B3): a sleeve whose size is under one order the exchange takes at this account size (S0-08, live.safety.fit_min); a range buy
     # refused or not sent is tried again in its window (S0-08, live.safety.bid_window_retry)
     sleeve_dormant=_g('מסלול רדום: הגודל שלו מתחת למינימום של הבורסה בגודל החשבון הזה', 'budget'), bid_retry=_g('קניית טווח: ההצבה לא יצאה, תנוסה שוב באותו חלון', 'exchange'),

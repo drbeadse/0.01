@@ -1690,3 +1690,201 @@ def b76_eval(R, h, K, seed):
         res['windows'][w] = ow
     res['logit_fits_last'] = dict(dn=R['dn']['fits'], up=R['up']['fits'], n_fits=R['dn']['n_fits'])
     return res
+
+# ===================================================================================================================== verdicts, family tests
+MARG = {.01: (.005, .02), .025: (.0125, .0375), .99: (.005, .02), .975: (.0125, .0375)}
+
+def power_labels():
+    P = pd.read_csv(os.path.join(lib.OUT, 'power.csv'))
+    P = P[P.kind == 'arm']
+    return {r.arm: r.label for r in P.itertuples()}
+
+def b71_verdicts(R, binance_check=None):
+    V = {}; p = {'S1': {}, 'S2': {}}
+    def src(a, h, w):
+        e = R['h'][h]['j_windows' if a in ('j1', 'j2') else 'windows'][w]; return e, e.get('arms', {}).get(a)
+    for w in ('S1', 'S2'):
+        for a in B71_PASSABLE:
+            ps = [(src(a, h, w)[1] or {}).get('dm_p', 1.) for h in (1, 7)]; p[w][a] = float(max(ps))
+    holm10 = {w: dict(zip(B71_PASSABLE, LS.holm([p[w][a] for a in B71_PASSABLE]))) for w in p}
+    bonf33 = {w: {a: min(1., FVOL_PLANNED * p[w][a]) for a in B71_PASSABLE} for w in p}
+    for a in B71_PASSABLE + ['j1']:
+        c = {}
+        for w in ('S1', 'S2'):
+            for h in (1, 7):
+                e, x = src(a, h, w); x = x or {}
+                inc = e.get('mcs', {}).get('included', [])
+                c[f'{w}_h{h}_mcs_in_ref_out'] = bool(a in inc and 'ref' not in inc)
+                c[f'{w}_h{h}_gain_ge_3pct'] = bool(x.get('gain', -9) >= .03)
+                if a == 'e': c[f'{w}_h{h}_seen_dm_t_ge_3.8'] = bool(x.get('dm_stat', 0) >= 3.8)
+                if a == 'j2':
+                    jj = e.get('j2_vs_j1', {}); c[f'{w}_h{h}_j2_beats_j1'] = bool(jj.get('dm_p', 1) < .05 and jj.get('d_mean', 0) > 0)
+        for h in (1, 7): c[f'pbo_h{h}_lt_0.5'] = bool(R['h'][h]['pbo']['pbo'] < .5)
+        v = dict(conditions=c)
+        if a == 'j1':
+            v.update(status='failed', verdict='cannot pass (j2 baseline only, PREREG B7.1)', rule_met=False); V[a] = v; continue
+        fam = 'met' if all(bonf33[w][a] < .05 for w in p) else ('not met' if any(holm10[w][a] >= .05 for w in p) else 'pending B8/B9')
+        v.update(family_p=dict(S1=p['S1'][a], S2=p['S2'][a]), holm_within_b71=dict(S1=holm10['S1'][a], S2=holm10['S2'][a]),
+                 bonferroni33=dict(S1=bonf33['S1'][a], S2=bonf33['S2'][a]), family=fam)
+        s3 = [(src(a, h, 'S3')[1] or {}).get('gain') for h in (1, 7)]
+        v['s3_gain'] = s3; rule = all(c.values())
+        v['rule_met'] = rule
+        if rule and fam != 'not met':
+            if any(g is None for g in s3): v['s3'] = 'S3 kill not applicable'
+            else: v['s3'] = 'survived S3 (same sign)' if all(g > 0 for g in s3) else 'killed in S3 (opposite sign or zero)'
+            if binance_check is not None: v['binance'] = binance_check(a)
+        ok = rule and fam == 'met' and v.get('s3', '').startswith('survived') and (v.get('binance', {}).get('same_sign', False))
+        pend = rule and fam == 'pending B8/B9' and v.get('s3', '').startswith('survived') and v.get('binance', {}).get('same_sign', False)
+        v['status'] = 'passed' if ok else ('pending' if pend else 'failed')
+        v['verdict'] = ('pass' if ok else ('rule met; family Holm pending B8/B9' if pend else ('fail: ' + ', '.join(k for k, x in c.items() if not x)[:400] if not rule
+                        else f"fail: family {fam}" if fam == 'not met' else f"fail: {v.get('s3')} / Binance {v.get('binance')}")))
+        V[a] = v
+    return V, p
+
+def b72_verdicts(R72, pbo):
+    V = {}; p = {'S1': {}, 'S2': {}}
+    arms_h = dict(t=(1, 5), evt=(1, 5), evt_hmm=(1, 5), qgbm=(1, 5), cqr=(1, 7))
+    for a, hs in arms_h.items():
+        c = {}; pw = {}
+        for w in ('S1', 'S2'):
+            pm = []
+            for h in hs:
+                ow = R72[h].get(w, {})
+                for cell, cv in ow.get('cells', {}).items():
+                    x = cv[a]; tau = float(cell[1:]); lo, hi = MARG[tau]
+                    pre = f'{w}_h{h}_{cell}'
+                    c[pre + '_kupiec'] = x['kupiec_p'] > .05; c[pre + '_lr_ind'] = x['lr_ind_p'] > .05; c[pre + '_lr_cc'] = x['lr_cc_p'] > .05
+                    c[pre + '_rate_ci_in_margin'] = bool(x['rate_ci90'][0] is not None and x['rate_ci90'][0] >= lo and x['rate_ci90'][1] <= hi)
+                    c[pre + '_tick_below_both'] = bool(x['tick'] < cv['gauss']['tick'] and x['tick'] < cv['hist']['tick'])
+                    inc = cv['_mcs']['included']; c[pre + '_mcs_in_bench_out'] = bool(a in inc and 'gauss' not in inc and 'hist' not in inc)
+                    pm += [x['dm_vs_gauss']['p'], x['dm_vs_hist']['p']]
+                if not ow.get('cells'): c[f'{w}_h{h}_evaluated'] = False
+            p[w][a] = float(max(pm)) if pm else 1.
+        c['pbo_lt_0.5'] = bool(pbo < .5)
+        s3 = []
+        for h in hs:
+            for cell, cv in R72[h].get('S3', {}).get('cells', {}).items():
+                s3 += [cv[a]['dm_vs_gauss']['gain'], cv[a]['dm_vs_hist']['gain']]
+        V[a] = dict(conditions=c, rule_met=bool(all(c.values())), s3_tick_gains=s3)
+    return V, p
+
+def b73_verdicts(R73):
+    V = {}; p = {'S1': {}, 'S2': {}}
+    for s in B73_SRC:
+        for mth in ('isotonic', 'platt'):
+            a = f'{s}-{mth}'; c = {}
+            for w in ('S1', 'S2'):
+                ow = R73[s]['windows'].get(w, {})
+                if 'raw' not in ow: c[f'{w}_evaluated'] = False; p[w][a] = 1.; continue
+                rw, rc = ow['raw'], ow[mth]
+                c[f'{w}_raw_bss_pos_dm'] = bool(rw['bss'] > 0 and rw['dm_p'] < .05)
+                c[f'{w}_recal_bss_pos_dm'] = bool(rc['bss'] > 0 and rc['dm_p'] < .05)
+                c[f'{w}_recal_mcb_in_band'] = bool(rc['corp']['mcb_inside'])
+                c[f'{w}_dsc_not_lower_5pct'] = bool(rc['corp']['dsc'] >= .95 * rw['corp']['dsc'])
+                p[w][a] = float(max(rw['dm_p'], rc['dm_p']))
+            s3 = R73[s]['windows'].get('S3', {}).get(mth, {}).get('bss')
+            V[a] = dict(conditions=c, rule_met=bool(all(c.values())), s3_bss=s3)
+    return V, p
+
+def b74_verdicts(R74):
+    V = {}; p = {'S1': {}, 'S2': {}}
+    for a in ('b', 'c', 'd', 'e', 'f', 'g', 'h'):
+        c = {}
+        for w in ('S1', 'S2'):
+            pm = []
+            for h in (1, 7):
+                ow = R74['h'][h]['windows'].get(w, {}); x = ow.get('arms', {}).get(a)
+                if not x: c[f'{w}_h{h}_evaluated'] = False; continue
+                inc = ow['mcs']['included']
+                c[f'{w}_h{h}_mcs_in_a_out'] = bool(a in inc and 'a' not in inc)
+                c[f'{w}_h{h}_dm_vs_a_p_lt_.05'] = bool(x['dm_p'] < .05)
+                c[f'{w}_h{h}_cov80_terciles_78_82'] = bool(all(.78 <= q <= .82 for q in x['cov80_terc']))
+                pm.append(x['dm_p'])
+            p[w][a] = float(max(pm)) if pm else 1.
+        for h in (1, 7): c[f'pbo_h{h}_lt_0.5'] = bool(R74['h'][h]['pbo']['pbo'] < .5)
+        s3 = [R74['h'][h]['windows'].get('S3', {}).get('arms', {}).get(a, {}).get('gain_vs_a') for h in (1, 7)]
+        V[a] = dict(conditions=c, rule_met=bool(all(c.values())), s3_gain_vs_a=s3)
+    for a in ('f', 'iii'):
+        c = {}; pm = []
+        for h in (1, 7):
+            cr = R74['h'][h].get('combiner_rule', {}).get(a)
+            if not cr: c[f'h{h}_evaluated'] = False; continue
+            c[f'S2_h{h}_noninferior_1pct'] = bool(cr['ni_met']); c[f'S2_h{h}_better_than_median_member'] = bool(cr['vs_median_dm_p'] < .05)
+            pm += [cr['ni_p'], cr['vs_median_dm_p']]
+        for h in (1, 7): c[f'pbo_h{h}_lt_0.5'] = bool(R74['h'][h]['pbo']['pbo'] < .5)
+        V[a + '|comb'] = dict(conditions=c, rule_met=bool(all(c.values())))
+        p['S2'][a + '|comb'] = float(max(pm)) if pm else 1.
+    for a in ('ii', 'iv', 'v'):
+        V[a] = dict(conditions={}, rule_met=False, note='report-only (no pass rule of its own)')
+    return V, p
+
+def b75_verdicts(R75):
+    V = {}; p = {'S1': {}, 'S2': {}}
+    for a in ('1h', '4h', '1d'):
+        c = {}
+        for w in ('S1', 'S2'):
+            ow = R75[a]['windows'].get(w, {}); x = ow.get('pid')
+            if not x: c[f'{w}_evaluated'] = False; p[w][a] = 1.; continue
+            c[f'{w}_pmm_le_22'] = bool(x['p_miss_after_miss'] <= .22); c[f'{w}_pmm_ci_hi_le_25'] = bool(x['pmm_ci90'][1] <= .25)
+            c[f'{w}_lr_ind_p_gt_.05'] = bool(x['lr_ind_p'] > .05)
+            c[f'{w}_cov_ci_in_78_82'] = bool(x['cov_ci90'][0] is not None and x['cov_ci90'][0] >= .78 and x['cov_ci90'][1] <= .82)
+            c[f'{w}_cov_point_79_81'] = bool(.79 <= x['coverage'] <= .81)
+            c[f'{w}_is_noninferior_1pct'] = bool(x['is_ni_met'])
+            p[w][a] = float(max(x['p_pmm_below25'], x['p_cov_tost'], x['is_ni_p']))
+        x3 = R75[a]['windows'].get('S3', {}).get('pid')
+        s3 = None if not x3 else dict(pmm=x3['p_miss_after_miss'], coverage=x3['coverage'], is_vs_r53=x3.get('is_vs_r53'),
+                                       same_side=bool(x3['p_miss_after_miss'] <= .25 and .78 <= x3['coverage'] <= .82 and x3.get('is_vs_r53', 1) <= .01))
+        V[a] = dict(conditions=c, rule_met=bool(all(c.values())), s3=s3)
+    d = R75['daily-hl']; c = {}
+    for w in ('S1', 'S2'):
+        ow = d['windows'].get(w, {}); x = ow.get('aci')
+        if not x: c[f'{w}_evaluated'] = False; p[w]['daily-hl'] = 1.; continue
+        c[f'{w}_is_better_than_kHAR'] = bool(x['dm_vs_kHAR']['p'] < .05 and x['dm_vs_kHAR']['gain'] > 0)
+        c[f'{w}_is_better_than_kEWMA'] = bool(x['dm_vs_kEWMA']['p'] < .05 and x['dm_vs_kEWMA']['gain'] > 0)
+        p[w]['daily-hl'] = float(max(x['dm_vs_kHAR']['p'], x['dm_vs_kEWMA']['p']))
+    for yr in range(2018, 2026):
+        cy = d['years'].get(yr, {}).get('aci'); c[f'year{yr}_cov_err_le_2pts'] = bool(cy is not None and abs(cy - .8) <= .02)
+    x3 = d['windows'].get('S3', {}).get('aci')
+    V['daily-hl'] = dict(conditions=c, rule_met=bool(all(c.values())), s3_gains=None if not x3 else [x3['dm_vs_kHAR']['gain'], x3['dm_vs_kEWMA']['gain']])
+    return V, p
+
+def b76_verdicts(R76):
+    V = {}; p = {'S1': {}, 'S2': {}}
+    ca, cl = {}, {}; pa = {'S1': [], 'S2': []}; pl = {'S1': [], 'S2': []}; s3a = []; s3l = []
+    for h, Rh in R76['h'].items():
+        for w in ('S1', 'S2'):
+            ow = Rh['windows'].get(w, {})
+            if 'bs' not in ow: ca[f'{w}_h{h}_evaluated'] = False; cl[f'{w}_h{h}_evaluated'] = False; continue
+            for b in ('refl', 'static', 'logit'):
+                x = ow[f'allhz_vs_{b}']; ca[f'{w}_h{h}_bss_vs_{b}_pos_dm'] = bool(x['bss'] > 0 and x['dm_p'] < .05); pa[w].append(x['dm_p'])
+            ca[f'{w}_h{h}_mcb_in_band'] = bool(ow['corp_allhz']['mcb_inside'])
+            x = ow['logit_vs_allhz']; cl[f'{w}_h{h}_brier_below_allhz_dm'] = bool(x['bss'] > 0 and x['dm_p'] < .05); pl[w].append(x['dm_p'])
+            cl[f'{w}_h{h}_mcb_in_band'] = bool(ow['corp_logit']['mcb_inside'])
+        o3 = Rh['windows'].get('S3', {})
+        if 'bs' in o3:
+            s3a += [o3[f'allhz_vs_{b}']['bss'] for b in ('refl', 'static', 'logit')]; s3l.append(o3['logit_vs_allhz']['bss'])
+    for w in ('S1', 'S2'):
+        p[w]['allhz'] = float(max(pa[w])) if pa[w] else 1.; p[w]['logistic'] = float(max(pl[w])) if pl[w] else 1.
+    V['allhz'] = dict(conditions=ca, rule_met=bool(all(ca.values())), s3_bss=s3a)
+    V['logistic'] = dict(conditions=cl, rule_met=bool(all(cl.values())), s3_bss=s3l)
+    return V, p
+
+def s3_status(rule_met, fam_ok, vals, kind='gain'):
+    if not (rule_met and fam_ok): return None
+    vals = [v for v in (vals or []) if v is not None]
+    if not vals: return 'S3 kill not applicable'
+    return 'survived S3 (same sign)' if all(v > 0 for v in vals) else 'killed in S3 (opposite sign or zero)'
+
+def fdist_family(V2, V3, V4, V5, V6, P2, P3, P4, P5, P6):
+    """Holm (primary, D6.2) over the F-DIST members with a pass rule, per window; f enters twice (candidate rule and combiner (i) rule)"""
+    names = ([f'B7.2-{a}' for a in V2] + [f'B7.3-{a}' for a in V3] + [f'B7.4-{a}' for a in ('b', 'c', 'd', 'e', 'f', 'g', 'h')] + ['B7.4-f|comb', 'B7.4-iii|comb']
+             + [f'B7.5-{a}' for a in ('1h', '4h', '1d', 'daily-hl')] + ['B7.6-allhz', 'B7.6-logistic'])
+    def pv(n, w):
+        e, a = n.split('-', 1)
+        d = {'B7.2': P2, 'B7.3': P3, 'B7.4': P4, 'B7.5': P5, 'B7.6': P6}[e]
+        return d[w].get(a, 1.)
+    out = {}
+    for w in ('S1', 'S2'):
+        nw = [n for n in names if not (w == 'S1' and n.endswith('|comb'))]          # the combiner rule names S2 only
+        ps = [pv(n, w) for n in nw]; adj = LS.holm(ps); out[w] = dict(zip(nw, [float(x) for x in adj])); out[w + '_raw'] = dict(zip(nw, ps))
+    return out, names

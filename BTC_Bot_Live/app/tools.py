@@ -29,7 +29,8 @@ def _now(): return dt.datetime.now().strftime('%Y%m%d_%H%M')
 # disk, then renamed; V0.10 wrote the state files in place and the extracted ones without a flush), and real money is turned off in the
 # executor's older copies state.json.1/.2 too (live.safety.state_gens), so a fallback to one of them never trades. config.json
 # "backup": {"atomic_state": false}, or ATOMIC_STATE = False here, gives V0.10. (Read from config.json itself: a restore runs before the
-# engine reads its settings.)
+# engine reads its settings.) Fix round: only the settings, the keys and the state files are flushed one by one (_sync_member; a flush per
+# file made a full backup slow to restore), and state/restored.json carries an id the executor compares instead of file times.
 ATOMIC_STATE = True
 
 
@@ -283,7 +284,7 @@ def apply_pending_restore(home, version, log=print):
             s.setdefault('events', []).append(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), kind='restore', text='שוחזר מגיבוי; כסף אמיתי במרג\'ין כבוי.'))
             _wjson(mp, s, at_, ensure_ascii=False, default=str)
         except Exception: pass
-    rec = dict(id=os.urandom(8).hex(), applied=dt.datetime.now(dt.timezone.utc).isoformat()[:19], backup_created=info['manifest'].get('created'), backup_version=info['manifest'].get('version'),
+    rec = dict(**(dict(id=os.urandom(8).hex()) if at_ else {}), applied=dt.datetime.now(dt.timezone.utc).isoformat()[:19], backup_created=info['manifest'].get('created'), backup_version=info['manifest'].get('version'),
                files=info['files'], live_was=was, keys_included=info['has_keys'], saved_before=f'backups/before_restore_{stamp}.zip')
     _wjson(os.path.join(home, 'state', 'restored.json'), rec, at_, ensure_ascii=False)
     os.replace(pz, done)
