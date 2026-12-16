@@ -3079,7 +3079,7 @@ def dq_record(m,q_off,bar,pr):
     V0.11 (S0-13, engine_safety.failclosed_parts): the parts that only inform (the price age, the candles' flat minutes and start fill,
     funding, on-chain) are each read in their own try: an error there is written in the record (errors, funding.error) and blocks nothing.
     In V0.10 a counter that only fills funding.complete raised out of the whole record, and the stale-candle pause went with it. Only the
-    candle age can still raise (the bar then pauses new orders: dq_error); a clock check that raises is an entry-only block (k 'clock',
+    candle age can still raise (the bar then blocks new entries: dq_error, bar_safety); a clock check that raises is an entry-only block (k 'clock',
     the executor's dq_clock_entry_only: sales go on), as a clock found off is. Off = V0.10 (dq_record_v010)."""
     if not ES('failclosed_parts',True): return dq_record_v010(m,q_off,bar,pr)
     n_=time.time(); bl=[]; er_={}
@@ -3217,7 +3217,8 @@ def bar_safety(m,q,bar,pr,px):
     downside surprise, the market state and the Risk Authority, before the plans. Returns (dq, surprise, state, risk, parts): parts names
     each of the three safety parts 'ok', 'failed' or 'off'. V0.10 logged a failure and left the field out of the plan, which the executor
     reads as 'no restriction' (the stale-candle pause and the authority's entry block were lost, with no alert). engine_safety.failclosed_parts
-    (default on): a failed data-quality check gives a plan that pauses new orders (dq_error; sales and forced exits go on), a failed market
+    (default on): a failed data-quality check gives a plan that blocks new entries (dq_error: the executor treats it like the clock, so V7's
+    sales, the take-profits and the exits go on), a failed market
     state blocks new cash while the state is enforced, a failed Risk Authority blocks new entries of every account (sales go on); each is a
     money-path alert (stage_fail). Off = V0.10 (logged only). The parts record is made either way."""
     fc_=bool(ES('failclosed_parts',True)); parts={}; dq_=None; sp_=None; lst_=lambda tb_: tb_.strip().splitlines()[-1][:160]
@@ -3226,7 +3227,7 @@ def bar_safety(m,q,bar,pr,px):
         tb_=traceback.format_exc(); log('data quality',tb_[-300:]); parts['dq']='failed'
         if fc_:
             dq_=dict(t=dt.datetime.now(dt.timezone.utc).isoformat()[:19],blocked=[dict(k='dq_error',why='בדיקת איכות הנתונים נכשלה: '+lst_(tb_))],ok=False,error=lst_(tb_))
-            stage_fail('dq',tb_,money=True,he='בדיקת איכות הנתונים נכשלה בנר הזה: אין פקודות חדשות; מכירות מאולצות ויציאות ממשיכות')
+            stage_fail('dq',tb_,money=True,he='בדיקת איכות הנתונים נכשלה בנר הזה: אין כניסות חדשות; מכירות ויציאות ממשיכות')
     try: sp_=surprise_now(m,bar)
     except Exception: log('surprise',traceback.format_exc()[-300:])
     CYC['dq']=dq_; CYC['surprise']=sp_; tk('dq')

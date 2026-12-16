@@ -1062,11 +1062,16 @@ def s13():
         check('S0-13e. switch engine_safety.failclosed_parts off: V0.10 (dq None, no risk, no failure recorded, no message; the parts record is still made)',
               dq0_ is None and rk0_ is None and not E.CYC.get('fails') and len(SENT) == n1_ and P0_.get('dq') == 'failed', (dq0_, rk0_, E.CYC.get('fails'), SENT[n1_:]))
         E.dq_record = sv_['dq_record']; E.RA.decide = rd_
-        # the executor with that plan: no buy (a core target of 50% on an empty core), the dq pause; the V0.10 plan (no dq, no risk) buys
+        # the executor with that plan: no buy (a core target of 50% on an empty core), an entry block; the V0.10 plan (no dq, no risk) buys
         p_ = dict(PLAN1, cycle_id='c13', twin=twin5(), dq=dq_, risk=rk_['accounts']['main'], parts=ex_['parts']); steps1(b_, 2, plan=p_)
-        check('S0-13c. the executor given that plan sends no buy and pauses on dq (sales and forced exits would still go)', not mbuys() and 'dq' in b_.st['pauses'], (mbuys(), b_.st['pauses']))
+        check('S0-13c. the executor given that plan sends no buy: the failed check blocks new entries (dq_entry, like the clock), it does not pause everything',
+              not mbuys() and 'איכות הנתונים נכשלה' in str(b_.st.get('dq_entry')) and 'dq' not in b_.st['pauses'], (mbuys(), b_.st.get('dq_entry'), b_.st['pauses']))
         b2_ = bot2(sleeves=True); steps1(b2_, 2, plan=dict(PLAN1, cycle_id='c13o', twin=twin5()))
         check('S0-13c2. ...while the plan V0.10 made in that bar (no dq, no risk) buys the core', len(mbuys()) == 1, mbuys())
+        b3_ = bot2(sleeves=True, btc=.0006); steps1(b3_, 2, plan=dict(p_, cycle_id='c13s', twin=twin5(0.)))
+        check('S0-13c3. under the same failed plan V7\'s core sells (100% -> 0%): a failed safety part never holds a de-risking sale', [q_ for _, q_ in msells()] == [.0006] and not mbuys(), (msells(), b3_.st['pauses']))
+        b4_ = bot2(sleeves=True, safety=dict(plan_parts_gate=False)); steps1(b4_, 2, plan=dict(p_, cycle_id='c13p'))
+        check('S0-13c4. switch live.safety.plan_parts_gate off: the executor of V0.10 reads dq_error as any other block (a full pause dq)', 'dq' in b4_.st['pauses'] and not mbuys(), b4_.st['pauses'])
     finally:
         restore5(E, sv_); E.RA.decide = rd_; E.ACCTS.clear(); E.ACCTS.update(acc0_); E.MARG.clear(); E.MARG.update(mg0_); E.SF.clear(); E.SFN.clear(); sw('failclosed_parts', None)
     src_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()

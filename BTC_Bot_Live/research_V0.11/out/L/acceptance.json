@@ -12,7 +12,7 @@
   "h7_max_rel": 0.0,
   "h7_n": 3265,
   "ok": true,
-  "seconds": 0.2
+  "seconds": 0.3
  },
  "stats_closed_forms": {
   "bartlett_partial_sums": {
@@ -219,7 +219,7 @@
  "A1_value_percentile_hook": {
   "max_abs_E0_diff": 0.0,
   "ok": true,
-  "seconds": 34.4
+  "seconds": 57.0
  },
  "A2": {
   "cagr": 71.44199899689234,
@@ -233,7 +233,7 @@
   "corr_ok": true,
   "series_pkl": "present (compared with the fixed 10 USD minimum it was built with; the price-dependent minimum is reported beside it)",
   "ok": true,
-  "seconds": 4.5
+  "seconds": 8.2
  },
  "A2b": {
   "first_target_day": "2011-08-19",
@@ -244,14 +244,14 @@
   "s0_days_with_ml": 823,
   "note": "before first_ml_day the S0 target is the trend rule alone (the engine fallback); the S0 span with the full target is s0_days_with_ml",
   "ok": true,
-  "seconds": 4.5
+  "seconds": 1.6
  },
  "A3c": {
   "common_days": 5551,
   "median_abs_rel": 0.0,
   "p99_abs_rel": 2.1904425363319337e-16,
   "ok": true,
-  "seconds": 2.1
+  "seconds": 2.8
  },
  "A4": {
   "fwer": {

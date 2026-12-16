@@ -3944,11 +3944,14 @@ class LiveBot:
             if self.safe('dq_clock_entry_only', True) and isinstance(bl, (list, tuple)):
                 # 9.9.3 batch C7 (review): the clock cause only. The exchange calls use their own measured offset and the bar clock is corrected,
                 # so a PC clock 31 s off is no reason to stop V7's sales, take-profits and exits: it blocks new entries (like the Risk Authority)
-                clk = [x for x in bl if isinstance(x, dict) and x.get('k') == 'clock']; bl = [x for x in bl if not (isinstance(x, dict) and x.get('k') == 'clock')]
+                # V0.11 (S0-13, safety.plan_parts_gate): a data-quality check that failed in the engine (k 'dq_error') blocks new entries the same
+                # way: what is unknown is whether to buy; V7's sales, the take-profits and the exits go on (never held by a failed check)
+                eo_ = ('clock', 'dq_error') if self.safe('plan_parts_gate', True) else ('clock',)
+                clk = [x for x in bl if isinstance(x, dict) and x.get('k') in eo_]; bl = [x for x in bl if not (isinstance(x, dict) and x.get('k') in eo_)]
                 cw = ' · '.join(str(x.get('why') or x.get('k')) for x in clk)
                 if cw and self.st.get('dq_entry') != cw:
                     new_ = not self.st.get('dq_entry'); self.st['dq_entry'] = cw
-                    if new_: self._event('pause', f'איכות הנתונים: {cw}. אין כניסות חדשות עד שהשעון יסונכרן; מכירות, יעדים ויציאות ממשיכים', push=True, code='dq_entry', ctx=dict(side='buy'))
+                    if new_: self._event('pause', f'איכות הנתונים: {cw}. אין כניסות חדשות עד ' + ('שהשעון יסונכרן' if all(x.get('k') == 'clock' for x in clk) else 'שהבדיקה תעבוד שוב') + '; מכירות, יעדים ויציאות ממשיכים', push=True, code='dq_entry', ctx=dict(side='buy'))
                 elif not cw and self.st.get('dq_entry'): self.st['dq_entry'] = None; self._event('resume', 'שעון המחשב תקין שוב: כניסות חדשות מותרות')
             elif self.st.get('dq_entry'): self.st['dq_entry'] = None
             why = ' · '.join(str((x or {}).get('why') or (x or {}).get('k') or x) for x in bl if x) if isinstance(bl, (list, tuple)) else ''

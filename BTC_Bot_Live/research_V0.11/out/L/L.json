@@ -112,6 +112,86 @@
   "D-L10",
   "D-L12",
   "D-L13",
+  "D-L14",
+  "D-L15",
+  "D-L16",
+  "D-L17",
+  "D-L18",
   "D-L11"
- ]
+ ],
+ "power_sha256": "3f87e980fbe0b32d5fe807ec4d9326c07b01d102aac9d8e18247535fd4f09532",
+ "power_first_sha256": "d18041ec9c4b9a4223e2612f608093bb66529d8c45dd9ea070bcf78ff6ae2276",
+ "proposal_list_sha256": "79fa348fa6f2c6de36144fd6b3f0ff8071eefc0f266226e538b4011c276ab507",
+ "L1_rerun_identical": null,
+ "A5_reading": "needs the owner's confirmation before B1 or B2 run",
+ "guarded_entry_points": 32,
+ "verification_log": [
+  {
+   "n": "1",
+   "severity": "serious",
+   "finding": "Power table: B3.4's arms (and B8.2's guard) were labelled in the V7ns account world, where B3.4's P&L non-inferiority bound cannot be met at no change; the world text said 'as B3.1 on sleeve-level P&L'.",
+   "outcome": "Fixed (D-L15). Benchmark-only runs of the no-stop crash-buy and ladder (both fees) and the ungated harvest sleeve in S1 + S2 (registered as infrastructure); the four rows rebuilt on the arms' own sleeve P&L (lib_power.sim_sleeve). New power at delta*: B3.4-delayed_stop 0.000, B3.4-cooldown 0.000, B3.4-dd_stop 0.000, B8.2-guard 0.000; labels unchanged (descriptive-shadow), now from the arms' own worlds. The 10% P&L margin is narrower than the sampling error in that world, and without it B3.4 would still be only 0.005 for delayed_stop and dd_stop (crashbuy alone 0.005, ladder alone 0.160) and 0.000 for the cooldown (its runs-test gate, 0.10, caps it), reference only (see the verdict). The verifier's 0.59 'without pnl_ni' was in the V7ns account world, not the sleeve's. out/power.csv, out/power.sha256, out/L/proposal_list.csv and out/L/proposal_list.sha256 rewritten before any B batch; logged as D-L15."
+  },
+  {
+   "n": "2",
+   "severity": "serious",
+   "finding": "The trial wrapper covered only the six backtest functions; no forecast-evaluation entry point was guarded, and this was not listed as a deviation.",
+   "outcome": "Fixed (D-L16). 32 guarded entry points: the 6 backtests, lib.har_benchmark and lib.scored, and 24 fits, tests and comparisons of lib_stats; check_snapshot() refuses a batch script that calls the unguarded versions (lib.audit_raw_calls). A6 extended to all of them and to the audit; acceptance rerun: pass."
+  },
+  {
+   "n": "3",
+   "severity": "minor",
+   "finding": "A5 is read as satisfied by running L.1 and applying its fail branch; that reading needs the owner.",
+   "outcome": "Open for the owner: flagged in the verdict; the owner confirms the A5 reading before B1 or B2 run. Batch L does not decide it."
+  },
+  {
+   "n": "4",
+   "severity": "minor",
+   "finding": "Every money arm's label depends on the a-priori tracking-noise scale, which 2.8 rule c does not name.",
+   "outcome": "Recorded as D-L14; out/power.csv and the table below print each money arm's power with the noise at half and at zero size. Labels stay on the hashed construction; at half noise 3 money arms would reach 50%, with no noise 4."
+  },
+  {
+   "n": "5",
+   "severity": "minor",
+   "finding": "sim_money drew DSR, PBO (and, partly, the second fee level) from fresh worlds instead of the world that passed.",
+   "outcome": "Fixed (D-L9): DSR and PBO now use the S2 world that met the window conditions; the second fee level keeps the same benchmark draw with noise correlated 0.9 (by design). All money arms recomputed; no label changed."
+  },
+  {
+   "n": "6",
+   "severity": "minor",
+   "finding": "Some labels sit within Monte Carlo error of the 50% line.",
+   "outcome": "Fixed: every power has its MC SE in out/power.csv (mc_se) and in the table below; the arms within 2 SE of 0.5 are listed under the table. Labels stay on the pre-registered number of worlds."
+  },
+  {
+   "n": "7",
+   "severity": "minor",
+   "finding": "Register and blinding bookkeeping: the D-L5 dry run was not counted; D-L12 rewrote two lines in place; L.1's key hashes code edited after the run.",
+   "outcome": "Fixed: the dry run is now a counted rerun (one appended line, D-L5); the in-place rewrite is disclosed in D-L12 and the fix round only appended; L.1 was rerun once under the final code as a registered, counted rerun (D-L17): not run."
+  },
+  {
+   "n": "8",
+   "severity": "minor",
+   "finding": "A4's fixed-b check is circular and the 99% coefficients may be off.",
+   "outcome": "Fixed as far as possible here (D-L4): the 99% row corrected to (4.1618, .5368, -.9077) (2.747 at b = 0.1 instead of 2.738); A4 now also requires the polynomial within 0.03 of the simulated limit at every level (max diff 0.023). The paper itself could not be read from this machine; re-check against it when possible. No decision used the 99% row."
+  },
+  {
+   "n": "9",
+   "severity": "minor",
+   "finding": "The 85 and 250 USD benchmark paths start in 2014, so their S2 numbers describe a grown account; the price-dependent minimum never binds on them.",
+   "outcome": "Stated (D-L18 and under the benchmark table): batches that need an 85 USD account in S2 start their own run at the window."
+  },
+  {
+   "n": "10",
+   "severity": "minor",
+   "finding": "A2b's first S0 target day is the engine's trend-rule fallback.",
+   "outcome": "Printed beside A2b: the ML part is active from 2011-10-01; the S0 span with the full target is 823 days, so 'S0 checks run' holds."
+  }
+ ],
+ "label_changes_fix_round": [],
+ "b34_b82_power": {
+  "B3.4-delayed_stop": 0.0,
+  "B3.4-cooldown": 0.0,
+  "B3.4-dd_stop": 0.0,
+  "B8.2-guard": 0.0
+ }
 }

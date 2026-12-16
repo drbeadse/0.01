@@ -231,6 +231,7 @@ MUT = [
     ('engine.py', "        if kd_ is not None and kd_>hd_+1:", "        if False:", 'test_v011_stage0.py', 'S0-14: קובץ החזקה שלא נקרא מקפיא את הליבה לתמיד'),
     ('engine.py', "P_['lessons']='failed'; lp=x28_lessons_failed(tb_.strip().splitlines()[-1]);", "P_['lessons']='failed'; lp={};", 'test_v011_stage0.py', 'S0-15: חלק הלקחים שנכשל נעלם מהתוכנית (אין חסימה)'),
     ('engine.py', "            if ex_ is not None and (mx_<=0 or age_<mx_):", "            if ex_ is not None:", 'test_v011_stage0.py', 'S0-15: לקחים ישנים מהזיכרון בלי הגבלת גיל אחרי בנייה שנכשלה'),
+    ('livebot.py', "                eo_ = ('clock', 'dq_error') if self.safe('plan_parts_gate', True) else ('clock',)", "                eo_ = ('clock',)", 'test_v011_stage0.py', 'S0-13: בדיקת איכות נתונים שנכשלה עוצרת גם את המכירות של V7'),
     ('livebot.py', "        except Exception as e: return self._lessons_error(sleeve, f'החלק של הלקחים בתוכנית לא נקרא ({type(e).__name__})')", "        except Exception as e: return None", 'test_v011_stage0.py', 'S0-15: חלק לקחים שהמבצע לא קורא מתיר כניסה'),
     ('livebot.py', "                if pg_ and sleeve != 'core': u = 0.; notes.append(f'מקצה: התקרה של", "                if False: u = 0.; notes.append(f'מקצה: התקרה של", 'test_v011_stage0.py', 'S0-15: תקרת מקצה שאינה מספר מתירה קנייה בגודל מלא'),
     ('lessons.py', "            s = {}; self.load_error = f'{type(e).__name__}: {e}'[:200]", "            s = {}", 'test_v011_stage0.py', 'S0-15: קובץ לקחים שלא נקרא נטען כ"אין לקחים" בשקט'),
