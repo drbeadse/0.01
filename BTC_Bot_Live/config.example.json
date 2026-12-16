@@ -121,7 +121,8 @@
    "hv_release": true,
    "hv_release_h": 24,
    "hv_release_paused_h": 1,
-   "cliff_names_harvest": true
+   "cliff_names_harvest": true,
+   "hv_reserve_chase": true
   },
   "rules": {
    "bid_no_buy_core0": false,
@@ -868,8 +869,9 @@
   "heartbeat_url": ""
  },
  "governance": {
-  "_doc": "V0.06: a change you make by hand that raises risk (the harvest in real money, the AI brain's authority, the one-decision in real money) takes effect delay_h hours later and can be cancelled on the control page; lowering risk applies at once.",
-  "delay_h": 24
+  "_doc": "V0.06: a change you make by hand that raises risk (the harvest in real money, the AI brain's authority, the one-decision in real money) takes effect delay_h hours later and can be cancelled on the control page; lowering risk applies at once. V0.10: retry_min = when a due request to turn the harvest to real money fails for a reason that can clear by itself (the dollars are still in a core order between two tries, the exchange minimum moved), it stays waiting with its dollars set aside and is tried again every minute for this many minutes, then fails with the last reason; 0 = one attempt, as V0.09.",
+  "delay_h": 24,
+  "retry_min": 30
  },
  "loop": {
   "_doc": "V0.06: the loop's rules. 'L4' = L3 plus fixed evaluation dates every 28 days, an anytime-valid test of the live days (it stays valid when read every day), a futility stop, a capital ramp of 10/25/50% and 5-10 active families; 'L3' = V0.05.",
