@@ -2838,8 +2838,8 @@ class LiveBot:
         if n_ <= 0 or self._step_fails < n_: return
         err_ = (tb.strip().splitlines() or [''])[-1][:200]
         with self.lock:
-            xf_ = self.st.get('executor_failing')
-            if isinstance(xf_, dict): xf_.update(n=self._step_fails, error=err_)
+            xf_ = self.st.get('executor_failing'); new_ = not isinstance(xf_, dict)
+            if not new_: xf_.update(n=self._step_fails, error=err_)
             else:
                 xf_ = self.st['executor_failing'] = dict(since=round(self.clock()), error=err_, n=self._step_fails, told=False)
                 if time.time() - float(self.st.get('_xf_told') or 0) >= 3600:
@@ -2847,8 +2847,9 @@ class LiveBot:
                     try: self.notify(f"⚠️ {self.label}: נתיב הכסף לא עובד: {self._step_fails} צעדים של המבצע נכשלו ברצף ({err_}). אין פקודות חדשות, אין יציאות, והמצב לא נשמר עד שזה יתוקן.")
                     except Exception: pass
             self.status = dict(self.status or {}, executor='failing', executor_error=xf_.get('error'), executor_since=xf_.get('since'), executor_fails=xf_.get('n'))
-            try: self.save()
-            except Exception: pass
+            if new_:                                     # once, when the episode starts (the page and a restart see it)
+                try: self.save()
+                except Exception: pass
 
     def _guards_safe(self, q):
         """V0.11 (S0-16, safety.guards_failclosed): the guards in their own try. An exception pauses new orders (pause 'guards', code

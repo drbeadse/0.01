@@ -1426,7 +1426,7 @@ def oc_hold(name,oc_,tg_,dday,now=None,kept_day=None):
     if mode_=='full' and tg_ is not None:
         if a_.get('target')!=tg_ or a_.get('day')!=dday: H_[name]=dict(target=float(tg_),day=dday,t=round(now)); _och_write(H_)
         return tg_,None
-    if mode_=='reduced' and a_.get('target') is not None:
+    if a_.get('target') is not None and mode_=='reduced':
         held_d=(now-float(a_.get('t') or now))/86400.
         if held_d<=hd_:
             return float(a_['target']),dict(held=True,target=float(a_['target']),reduced_target=tg_,since=a_.get('day'),held_days=round(held_d,2),why='נתוני on-chain חסרים או ישנים: מוחזק היעד האחרון מנתונים מלאים')

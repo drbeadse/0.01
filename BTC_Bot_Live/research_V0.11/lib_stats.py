@@ -2,6 +2,10 @@
 implemented here and validated in batch L (test_lib.py, acceptance A4). Ported pieces: the stationary bootstrap and the metric helpers of
 goal_research/vol_core/stats_lib.py (rewritten, vectorized); everything else is written from the cited papers.
 
+Trial wrapper (2.9, methodology-R7; batch L fix round): every fit, test and comparison named in GUARDED_NAMES (end of file) refuses a call
+without a registered key (call it with key=...); the unguarded implementations _<name> are for lib's own composition, lib_power's
+synthetic worlds and test_lib only (lib.audit_raw_calls refuses a batch script that uses them).
+
 Conventions: daily simple returns; CVaR 5% = the mean of the worst ceil(5% n) daily returns (a negative number; "better" = higher);
 loss differentials d_t = loss(benchmark) - loss(arm), so d > 0 favours the arm; one-sided tests are for the arm being better."""
 import math, json, os, itertools

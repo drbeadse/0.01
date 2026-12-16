@@ -87,7 +87,7 @@ MUT = [
     ('crowd.py', 'lc = -1 if zc >= CUT else (1 if zc <= -CUT else 0)', 'lc = 1 if zc >= CUT else (-1 if zc <= -CUT else 0)', 'test_v005.py', 'נגד הקהל בסימן הפוך'),
     # V0.06
     ('engine.py', "magnitude as MGT, attrib as ATR", "magnitude as MGN, attrib as ATR", 'test_v006_money.py', 'מודול המרג׳ין נדרס שוב בשם של מודול גודל התנועה'),
-    ('engine.py', "    if mode_=='reduced' and a_.get('target') is not None:", "    if False:", 'test_v006_money.py', 'היעד לא מוחזק בתקלת on-chain (מכירה מלאה)'),
+    ('engine.py', "    if a_.get('target') is not None and mode_=='reduced':", "    if False:", 'test_v006_money.py', 'היעד לא מוחזק בתקלת on-chain (מכירה מלאה)'),      # V0.11 (B5): the hold's line in oc_hold (V0.10's is oc_hold_v006)
     ('engine.py', "    return dict(value=float(np.median(vals)),n=len(vals)) if len(vals)>=2 else None", "    return None", 'test_v006_money.py', 'השער סגור למרות שיש גיבוי funding'),
     ('livebot.py', "                if cancel: self._cancel_all_bot(reason, keep=lambda r: r.get('side') == 'sell')", "                if cancel: self._cancel_all_bot(reason)", 'test_v006_money.py', 'מצב entry שמבטל גם את המכירות'),
     ('livebot.py', "            if abs(gap) < band and short_ <= .01:", "            if False:", 'test_v006_money.py', 'הליבה בלי רצועה (מאזנת כל סחף)'),      # V0.10: the line gained the reserve's shortfall
@@ -222,6 +222,23 @@ MUT = [
     ('livebot.py', "        return float(I['v']) if I.get('on') else None\n", "        return float(I['v']) if I.get('on') and self._outside_v7(mid) else None\n", 'test_v011_stage0.py', 'S0-12: כשהכסף של הקציר יוצא, הפער קופץ בתוצאה של הקציר (מעבר חזרה לכל החשבון)'),
     ('livebot.py', "            fl_ = self.st['core_idx'].setdefault('fills', []); fl_.append(", '            fl_ = []; fl_.append(', 'test_v011_stage0.py', 'S0-12: עלות של מילוי של הליבה לא נכנסת למדד שלה'),
     ('livebot.py', '        elif r is not None and self._outside_v7(mid): I.update(on=True, v=float(r), since=self.clock())', '        elif r is not None: I.update(on=True, v=float(r), since=self.clock())', 'test_v011_stage0.py', 'S0-12: בלי כסף מחוץ ל-V7 הפער לא זהה ל-V0.10'),
+    # V0.11 stage 0, B5 (S0-13, S0-14, S0-15, S0-16)
+    ('engine.py', "        if fc_:\n            dq_=dict(t=dt.datetime.now(dt.timezone.utc).isoformat()[:19],blocked=[dict(k='dq_error'", "        if False:\n            dq_=dict(t=dt.datetime.now(dt.timezone.utc).isoformat()[:19],blocked=[dict(k='dq_error'", 'test_v011_stage0.py', 'S0-13: בדיקת איכות הנתונים שנכשלה נעלמת מהתוכנית (המבצע קונה כאילו הכול תקין)'),
+    ('engine.py', "accounts={n_:RSK.clamp_decision(dict(block_entries=True,why=w_))", "accounts={n_:RSK.clamp_decision(dict(block_entries=False,why=w_))", 'test_v011_stage0.py', 'S0-13: רשות סיכון שנכשלה לא חוסמת כניסות'),
+    ('engine.py', "ev=part_('funding',lambda: int(funding_counts().get(y_,0)))", "ev=int(funding_counts().get(y_,0))", 'test_v011_stage0.py', 'S0-13: מונה המימון שנכשל מפיל את כל בדיקת איכות הנתונים (והשהיית הנר הישן איתה)'),
+    ('engine.py', "    if not ES('onchain_hold_failsafe',True): return oc_hold_v006(name,oc_,tg_,dday,now)", "    return oc_hold_v006(name,oc_,tg_,dday,now)", 'test_v011_stage0.py', 'S0-14: קובץ ההחזקה נעול: הליבה מקבלת את היעד המופחת ומוכרת הכול'),
+    ('engine.py', "        if ok_: H_['_alert_day']=day_; _och_write(H_)", "        H_['_alert_day']=day_; _och_write(H_)", 'test_v011_stage0.py', 'S0-14: כותבים על קובץ החזקה שלא נקרא, והתוכנית הבאה משחררת את היעד המופחת'),
+    ('engine.py', "        if kd_ is not None and kd_>hd_+1:", "        if False:", 'test_v011_stage0.py', 'S0-14: קובץ החזקה שלא נקרא מקפיא את הליבה לתמיד'),
+    ('engine.py', "P_['lessons']='failed'; lp=x28_lessons_failed(tb_.strip().splitlines()[-1]);", "P_['lessons']='failed'; lp={};", 'test_v011_stage0.py', 'S0-15: חלק הלקחים שנכשל נעלם מהתוכנית (אין חסימה)'),
+    ('engine.py', "            if ex_ is not None and (mx_<=0 or age_<mx_):", "            if ex_ is not None:", 'test_v011_stage0.py', 'S0-15: לקחים ישנים מהזיכרון בלי הגבלת גיל אחרי בנייה שנכשלה'),
+    ('livebot.py', "        except Exception as e: return self._lessons_error(sleeve, f'החלק של הלקחים בתוכנית לא נקרא ({type(e).__name__})')", "        except Exception as e: return None", 'test_v011_stage0.py', 'S0-15: חלק לקחים שהמבצע לא קורא מתיר כניסה'),
+    ('livebot.py', "                if pg_ and sleeve != 'core': u = 0.; notes.append(f'מקצה: התקרה של", "                if False: u = 0.; notes.append(f'מקצה: התקרה של", 'test_v011_stage0.py', 'S0-15: תקרת מקצה שאינה מספר מתירה קנייה בגודל מלא'),
+    ('lessons.py', "            s = {}; self.load_error = f'{type(e).__name__}: {e}'[:200]", "            s = {}", 'test_v011_stage0.py', 'S0-15: קובץ לקחים שלא נקרא נטען כ"אין לקחים" בשקט'),
+    ('livebot.py', "            if self.safe('guards_failclosed', True): self._guards_safe(q)      # V0.11 (S0-16)", "            if False: self._guards_safe(q)      # V0.11 (S0-16)", 'test_v011_stage0.py', 'S0-16: שגיאה בבדיקות הבטיחות עוצרת כל צעד בשקט (בלי שמירה ובלי דף)'),
+    ('livebot.py', "        if n_ <= 0 or self._step_fails < n_: return", "        return", 'test_v011_stage0.py', 'S0-16: צעדים שנכשלים ברצף בלי הודעה ובלי סטטוס'),
+    ('guardian.py', "            return self._exec_watch() if self.cfg.get('watch_executor', True) else None      # V0.11 (S0-16)", "            return None", 'test_v011_stage0.py', 'S0-16: השומר לא רואה מבצע תקוע כשהמנוע חי'),
+    ('guardian.py', "        if t is None or st0 is None or t < st0: return None", "        if t is None: return None", 'test_v011_stage0.py', 'S0-16: השומר מבטל קניות אחרי כל הפעלה (חותמת מלפני ההפעלה)'),
+    ('engine.py', "    elif SIMRT is None and ES('simrt_money_fail',True) and money_trades():", "    elif False:", 'test_v011_stage0.py', 'S0-16: תאום שלא נטען: הנר נחשב כמוחלט בלי תוכנית לכסף האמיתי'),
 ]
 
 
