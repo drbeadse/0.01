@@ -2,7 +2,7 @@
  "meta": {
   "written": "2026-12-16",
   "by": "hypothesis architect (research stage 3), before any test of research_V0.11 runs",
-  "revised": "2026-12-16, after the adversarial review of the PREREG (charter stage 4), in two rounds, before any run; see PREREG.md section 29 (Review log)",
+  "revised": "2026-12-16, after the adversarial review of the PREREG (charter stage 4), in three rounds, before any run; see PREREG.md section 29 (Review log)",
   "charter": "research_notes/למידת תחום הביטקוין והקריפטו/00_charter.md",
   "prereg": "BTC_Bot_Live/research_V0.11/PREREG.md",
   "status_values": {
@@ -642,7 +642,7 @@
    "evidence": "grade P / ?; sources: Greenwood-Shleifer-You 2019; Goetzmann-Manninen-Tyler 2026 (booms → volatility in both tails); Phillips-Shi-Yu 2015; volatility_regimes-H6; bot's 2020 drawdown from calm",
    "requires": "none (traditional data downloaded here; S&P 500 and gold optional on owner's PC)",
    "status": "test_now",
-   "reason": "Risk and crash gating: the price-and-vol fragility layer is the base of the sleeve gate; the only powered route is pooled traditional markets (about 300 clusters), now reachable through FRED. Round 2 of the PREREG review (PREREG.md section 29), issues 13, 15, 18: oil is Brent (DCOILBRENTEU; WTI went negative in 2020-04); each alt starts at its own first kline; BTC calibration slope is kill-only with the point estimate in [0.7, 1.3] and \"established\" only with the CI inside [0.7, 1.3].",
+   "reason": "Risk and crash gating: the price-and-vol fragility layer is the base of the sleeve gate; the only powered route is pooled traditional markets (about 300 clusters), now reachable through FRED. Round 2 of the PREREG review (PREREG.md section 29), issues 13, 15, 18: oil is Brent (DCOILBRENTEU; WTI went negative in 2020-04); each alt starts at its own first kline; BTC calibration slope is kill-only with the point estimate in [0.7, 1.3] and \"established\" only with the CI inside [0.7, 1.3]. Round 3 of the PREREG review (PREREG.md section 29), issues 2 and 4: before the switch date (the first har5_cal_bc forecast, about 2018-01-01) BTC's sigma-hat is the EWMA sigma-hat (lambda 0.94), and flags F4 and F4b use the EWMA sigma-hat for every asset in every window; power is computed at the effect of interest (beta 0.4), not at the bar.",
    "batch": "B1",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 417"
@@ -679,7 +679,7 @@
    "evidence": "grade P / ?; sources: derivatives_positioning-H1/H7 (same family); BIS WP 1087; Amberdata/K33 (weak)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): the unified crypto crash model (Layer 0 + carry and leverage flags, fixed beta). Flag F1 is labelled seen (it re-tests V0.06 test 7's funding/premium tail signal on the same pre-vault data): V0.06 test 7's 2 trials are counted in F-CRASH and the pooled Delta log-score needs t >= 3.8; if F1 is never active in S3, its S3 check is \"S3 kill not applicable\". Enters M* (B3's second arm), not the a-priori gate M0. Round 2 of the PREREG review (PREREG.md section 29), issues 11, 15: calibration slope kill-only with the point estimate in [0.7, 1.3]; the descriptive label is fixed by the batch-L power table before any run.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): the unified crypto crash model (Layer 0 + carry and leverage flags, fixed beta). Flag F1 is labelled seen (it re-tests V0.06 test 7's funding/premium tail signal on the same pre-vault data): V0.06 test 7's 2 trials are counted in F-CRASH and the pooled Delta log-score needs t >= 3.8; if F1 is never active in S3, its S3 check is \"S3 kill not applicable\". Enters M* (B3's second arm), not the a-priori gate M0. Round 2 of the PREREG review (PREREG.md section 29), issues 11, 15: calibration slope kill-only with the point estimate in [0.7, 1.3]; the descriptive label is fixed by the batch-L power table before any run. Round 3 of the PREREG review (PREREG.md section 29), issues 2, 6 and 11: one split, the 2020 row of PREREG 2.3 (S1 2020-09-01 to 2023-06-30, S2 2023-07-01 to 2025-12-08); power at the effect of interest; the label is descriptive-shadow if the power table says so.",
    "batch": "B2",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 420"
@@ -703,7 +703,7 @@
    "evidence": "grade P; sources: vol_targeted_core.md (v7z: MaxDD −49.0% vs −65.5%); volatility_regimes-H5",
    "requires": "none",
    "status": "test_now",
-   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): crash gating of short-vol sleeves. Primary arms use M0, fixed a priori (Layer 0 + F3 + F4, beta 0.4), whatever B1 shows; the passed-layers M* is a second counted arm, judged in full in S2 and as M*_S1 (inputs that exist in 2014) in S1; the 9 M* composition choices are counted as F-SLEEVE trials; a missing input means flag = 0. Round 2 of the PREREG review (PREREG.md section 29), issues 11, 14, 17: the gate covers range-bid buys only (bid_mask), not harvest-ladder bids; a pass also needs MaxDD and CVaR no worse than v7z (or a better Calmar), t >= 3.8 on dCVaR, SPA/StepM on the family loss (downside-semivariance differential), PBO < 0.25 and DSR >= 0.95.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): crash gating of short-vol sleeves. Primary arms use M0, fixed a priori (Layer 0 + F3 + F4, beta 0.4), whatever B1 shows; the passed-layers M* is a second counted arm, judged in full in S2 and as M*_S1 (inputs that exist in 2014) in S1; the 9 M* composition choices are counted as F-SLEEVE trials; a missing input means flag = 0. Round 2 of the PREREG review (PREREG.md section 29), issues 11, 14, 17: the gate covers range-bid buys only (bid_mask), not harvest-ladder bids; a pass also needs MaxDD and CVaR no worse than v7z (or a better Calmar), t >= 3.8 on dCVaR, SPA/StepM on the family loss (downside-semivariance differential), PBO < 0.25 and DSR >= 0.95. Round 3 of the PREREG review (PREREG.md section 29), issues 2, 4 and 7: M0 is the same rule in S1 and S2 but its Layer-0 sigma-hat is the EWMA sigma-hat before the switch date (about 2018-01-01); power at the effect of interest; each gate arm enters the cross-family Holm on proposals with its own family-adjusted p.",
    "batch": "B3",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/crash_tail_model.md line 422"
@@ -1304,7 +1304,7 @@
    "evidence": "grade E (method) / P (BTC); sources: Angelopoulos-Candès-Tibshirani 2023; Gibbs-Candès 2021; Christoffersen 1998; repo rangemodel.py (P(miss after miss) 24-29%)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Uses of volatility forecasts: conformal control of band misses (miss clustering 24-29% in rangemodel). Revised 2026-12-16 (PREREG section 29): ACI/PID updates use a miss only once its band's horizon has closed (2.3). Round 2 of the PREREG review (PREREG.md section 29), issue 15: coverage CI inside [78%, 82%] and P(miss after miss) upper bound <= 25%; power printed.",
+   "reason": "Uses of volatility forecasts: conformal control of band misses (miss clustering 24-29% in rangemodel). Revised 2026-12-16 (PREREG section 29): ACI/PID updates use a miss only once its band's horizon has closed (2.3). Round 2 of the PREREG review (PREREG.md section 29), issue 15: coverage CI inside [78%, 82%] and P(miss after miss) upper bound <= 25%; power printed. Round 3 of the PREREG review (PREREG.md section 29), issues 4 and 9: the daily-band arm runs 2018-01-01 to 2025-12-08 (halves 2018-2021, 2022-2025-12-08) and its fixed-k benchmark is fitted on 2018-2019, because the HAR sigma-hat starts about 2018-01-01; a band proposal is the stricter of the live and new values before L3, or needs t >= 3.8 if they cannot be ordered.",
    "batch": "B7",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/forecast_science.md line 311"
@@ -2127,7 +2127,7 @@
    "evidence": "grade P; sources: Lan-DeMets 1983; O'Brien-Fleming 1979; Johari et al.; Spotify (K); C1, C2",
    "requires": "none",
    "status": "deterministic",
-   "reason": "Promotion-test calibration (group-sequential vs mSPRT) in null and planted bootstrap worlds: simulation of the forward machinery. Round 2 of the PREREG review (PREREG.md section 29), issue 12: null and planted worlds use only series published before this PREREG and lib.synthetic(); the forward endpoint and power statements feed the vault spec (PREREG 2.10).",
+   "reason": "Promotion-test calibration (group-sequential vs mSPRT) in null and planted bootstrap worlds: simulation of the forward machinery. Round 2 of the PREREG review (PREREG.md section 29), issue 12: null and planted worlds use only series published before this PREREG and lib.synthetic(); the forward endpoint and power statements feed the vault spec (PREREG 2.10). Round 3 of the PREREG review (PREREG.md section 29), issues 3, 5 and 12: risk families are promoted on d_t plus a point-estimate return condition (>= -1 point a year) with a return harm bound; D5 computes the full rule's operating characteristics before any B batch, and the post-B step D5b the per-family power and MDE before any vault record is hashed; one vault record per family on a common 28-day grid, final look at the last grid date in the box.",
    "batch": "D5",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/methodology.md line 356"
@@ -2296,7 +2296,7 @@
    "evidence": "grade P; sources: Lan-DeMets 1983; Pocock 1977 (known variance); C1 vs exact recursion (Pocock 2.388 vs 2.320; naive 0.196 vs 0.187)",
    "requires": "none",
    "status": "deterministic",
-   "reason": "Group-sequential boundaries with estimated variance (simulation). Round 2 of the PREREG review (PREREG.md section 29), issue 12: null worlds use only series published before this PREREG and lib.synthetic().",
+   "reason": "Group-sequential boundaries with estimated variance (simulation). Round 2 of the PREREG review (PREREG.md section 29), issue 12: null worlds use only series published before this PREREG and lib.synthetic(). Round 3 of the PREREG review (PREREG.md section 29), issue 5: one amendment deadline for any boundary switch, before the first family's vault record is hashed.",
    "batch": "D5",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/methodology.md line 476 (verification addendum)"
@@ -3321,7 +3321,7 @@
    "evidence": "grade ?; sources: Execution / smart-routing patent theme (unverified); depends on the H1 basis measurement",
    "requires": "none",
    "status": "merged",
-   "reason": "Basis-aware timing of decided core trades is tested as the calibrated stale/offset execution guard. Tested within venue_counterparty_risk-H2 (batch B5).",
+   "reason": "Basis-aware timing of decided core trades is tested as the calibrated stale/offset execution guard. Tested within venue_counterparty_risk-H2 (batch B5). Round 3 of the PREREG review (PREREG.md section 29), issue 8: the basis window acts on risk-adding buys only.",
    "merged_into": "venue_counterparty_risk-H2",
    "batch": "B5",
    "testable_now_per_note": "yes",
@@ -3920,7 +3920,7 @@
    "evidence": "grade P/?; sources: Da-Engelberg-Gao 2011; Baker-Wurgler 2006; Kristoufek 2013/2015; Chen-Hafner 2019",
    "requires": "none",
    "status": "test_now",
-   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): euphoria-with-attention crash flag (A) and the attention x carry joint flag (B). (B) is labelled seen (its funding/premium half re-tests V0.06 test 7) and needs t >= 3.8 on the log ratio; S3 checks with no active flag day are \"S3 kill not applicable\". A passing flag enters M*, not M0. Round 2 of the PREREG review (PREREG.md section 29), issue 11: the descriptive label is fixed by the batch-L power table before any run.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): euphoria-with-attention crash flag (A) and the attention x carry joint flag (B). (B) is labelled seen (its funding/premium half re-tests V0.06 test 7) and needs t >= 3.8 on the log ratio; S3 checks with no active flag day are \"S3 kill not applicable\". A passing flag enters M*, not M0. Round 2 of the PREREG review (PREREG.md section 29), issue 11: the descriptive label is fixed by the batch-L power table before any run. Round 3 of the PREREG review (PREREG.md section 29), issues 2, 6 and 11: (A) S1 2018-08-17 to 2021-12-31, (B) S1 2021-01-01 to 2023-06-30, both S2 to 2025-12-08 (flags need 365 days of input); power at the effect of interest; the label is descriptive-shadow if the power table says so.",
    "batch": "B2",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/sentiment_attention_news.md line 243"
@@ -4129,7 +4129,7 @@
    "evidence": "grade P; sources: §5 (+1.6 gross ×0.9 in 2022-25)",
    "requires": "other venue (single-venue design)",
    "status": "deterministic",
-   "reason": "Yield on idle cash at OKX's historical lending rate net of expected counterparty loss: arithmetic (instruments_venues-H8 merged). Round 2 of the PREREG review (PREREG.md section 29), issue 17: adds arm (b), Hyperliquid single-venue carry on idle cash (UBTC spot + 1x perp short, HL funding from 2023-05-12, fees, hazard and UBTC peg-mark grid, 85 and 250 USD).",
+   "reason": "Yield on idle cash at OKX's historical lending rate net of expected counterparty loss: arithmetic (instruments_venues-H8 merged). Round 2 of the PREREG review (PREREG.md section 29), issue 17: adds arm (b), Hyperliquid single-venue carry on idle cash (UBTC spot + 1x perp short, HL funding from 2023-05-12, fees, hazard and UBTC peg-mark grid, 85 and 250 USD). Round 3 of the PREREG review (PREREG.md section 29), issue 10: arm (b) now pays B6.5's transfer fee (1, 3.6 or 7 USD) and conversion cost on every move between venues, with a 1-day delay, and models V7ns's cash calls (shortfall unwound, moved and the core buy delayed a day); decision cell hazard 2%, peg -5%, 3.6 USD, 0.10%.",
    "batch": "D4",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/short_leg_small_venue.md line 357"
@@ -4166,7 +4166,7 @@
    "evidence": "grade E (math) / P (BTC); sources: Baker-McHale 2013; MacLean-Thorp-Ziemba; Chan; Carver; Derivations 1-2",
    "requires": "none",
    "status": "test_now",
-   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): walk-forward shrunk-Kelly cap on the core (arms B, C from 2017). Arm A (Harvey-Liu SR prior) now estimates SR and sigma on S1 (2014-2021) only and is evaluated in S2 only (it was look-ahead: fixed from 2014 with 2014-2025 estimates), labelled descriptive. Carver's external 0.24 stays in the in-sample diagnostic (books_systematic-H1V); fat-tail check H9V. Round 2 of the PREREG review (PREREG.md section 29), issues 3, 11, 14: arm A Harvey-Liu N = F-RISK full N; CVaR inferential with t >= 3.8, MaxDD descriptive; also judged against v7z; DSR >= 0.95.",
+   "reason": "Revised 2026-12-16 after the PREREG review (PREREG.md section 29): walk-forward shrunk-Kelly cap on the core (arms B, C from 2017). Arm A (Harvey-Liu SR prior) now estimates SR and sigma on S1 (2014-2021) only and is evaluated in S2 only (it was look-ahead: fixed from 2014 with 2014-2025 estimates), labelled descriptive-shadow (PREREG 2.12; round 3, issue 6: it can create the shadow family v7k, never a guard default or a proposal). Carver's external 0.24 stays in the in-sample diagnostic (books_systematic-H1V); fat-tail check H9V. Round 2 of the PREREG review (PREREG.md section 29), issues 3, 11, 14: arm A Harvey-Liu N = F-RISK full N; CVaR inferential with t >= 3.8, MaxDD descriptive; also judged against v7z; DSR >= 0.95.",
    "batch": "B4",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/sizing_risk_drawdown.md line 426"
@@ -4598,7 +4598,7 @@
    "evidence": "grade P; sources: microstructure_orderflow-R5/H4; own episodes (2026-10-29 close at +94 bp)",
    "requires": "none",
    "status": "test_now",
-   "reason": "Execution fidelity and venue risk: the calibrated stale/offset guard on decision days (patents_formal-H2 merged). Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; its 40/50 bp thresholds are S3-informed: judged on pre-S3 events only (one guard firing before S3), with a sensitivity grid that never selects; S3 episodes never count. Round 2 of the PREREG review (PREREG.md section 29), issue 18: a pass of the basis-window arm (patents_formal-H2) is void if B5.4 finds the delay cost urgent.",
+   "reason": "Execution fidelity and venue risk: the calibrated stale/offset guard on decision days (patents_formal-H2 merged). Revised 2026-12-16 (PREREG section 29): CEX.IO data split by date; its 40/50 bp thresholds are S3-informed: judged on pre-S3 events only (one guard firing before S3), with a sensitivity grid that never selects; S3 episodes never count. Round 2 of the PREREG review (PREREG.md section 29), issue 18: a pass of the basis-window arm (patents_formal-H2) is void if B5.4 finds the delay cost urgent. Round 3 of the PREREG review (PREREG.md section 29), issues 6 and 8: both arms delay risk-adding buys only (sells are never delayed and are scored as descriptive); an urgent B5.4 voids a pass of either arm; labelled descriptive-shadow a priori (a pass is a shadow log, never a guard default or proposal).",
    "batch": "B5",
    "testable_now_per_note": "yes",
    "source": "research_notes/למידת תחום הביטקוין והקריפטו/venue_counterparty_risk.md line 395"
