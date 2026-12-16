@@ -131,7 +131,7 @@ No source gives a numeric frequency threshold for reclassification. The tests ar
   
   Hold has none of these. The asymmetric rows (B45|F20, B45|X20, M45|F20) are therefore the realistic downside, not an exotic one. [P]
 - **No-loss-offset** is a documented rule type that the PREREG missed. It is the most damaging one for V7ns, because V7ns makes many losing disposals (Q2). [P]
-- Deemed-return and wealth-type levies are neutral to the V7ns-vs-hold choice. Both pay the same share of value, so the ratio of terminal values does not change without deposits. They matter only through thresholds, which an 85 USD account is below in any system I saw (no figures quoted, by design). [P, arithmetic; confirmed numerically in Q2]
+- Deemed-return and wealth-type levies are neutral to the V7ns-vs-hold choice. Both pay the same share of value, so the ratio of terminal values does not change without deposits. They could matter through allowances or thresholds, which this note did not examine. [P, arithmetic; confirmed numerically in Q2]
 
 ### Gaps
 - The OECD survey's country tables, the IMF working paper's full text and the Bulletin article's text were not reachable. The counts above rest on one review table compiled from industry aggregators.
@@ -153,7 +153,7 @@ No source gives a numeric frequency threshold for reclassification. The tests ar
 
 **It is lost in two:** B45|X20 (−0.6; P 49%) and, from exact history, any no-loss-offset rule at 40%.
 
-With 25 USD/month, P(beat) falls below 50% in X40, RR, B45 and M45, because dollars weight the later years. In the pessimistic row V7ns trails hold after tax under every realization-based rule (−1 to −5 points a year).
+With 25 USD/month, P(beat) falls below 50% in X40, RR, B45 and M45, because dollars weight the later years. In the pessimistic row V7ns trails hold after tax under every realization-based rule (−0.4 to −4.8 points a year at 5 years).
 
 ### Cited Findings
 **Central (H1: BTC about 13-15%/yr, timing haircut 50%).** Each cell is no deposits / 25 USD a month. Gap = median of the paired after-tax CAGR difference, in points. Both portfolios are liquidated at the horizon. [P, computed, `run_all.json`]
