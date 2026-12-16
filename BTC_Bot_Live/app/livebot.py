@@ -535,6 +535,17 @@ V006_SAFE.update(state_fsync=(True, 'קובץ המצב נכתב לדיסק (fsyn
                  lost_hold=(True, 'קנייה שלא נמצאה בבורסה: המסלול לא קונה שוב עד שתתברר (עד lost_hold_h שעות); מכירות ויציאות לא נעצרות. כבוי = V0.10'),
                  lost_hold_h=(2.0, 'כמה שעות מסלול ממתין לקנייה שלא נמצאה לפני שהוא קונה שוב'),
                  lost_watch_days=(7, 'כמה ימים הבוט ממשיך לחפש פקודה שלא נמצאה (V0.10: יום אחד)'))
+# V0.11 (B1 fix round). Off = the B1 fix without it; with the B1 switches off too, V0.10 exactly.
+# state_gen_hold: after the books were read from an older copy (state.json.1/.2) with real money still on, the exchange's archive is read at the
+# first step (B1 waited for the 120 s timer saved in that copy) and no new buy goes out until the backstop for own fills the books never saw
+# (orphan_recover) has run, or state_gen_hold_min minutes passed (code state_fallback); sells and exits are never held. A chase read from the
+# copy could otherwise send again an order whose replacement had filled after the copy was written (extra exposure until the backstop ran).
+# lost_sell_book: a sale is never held while an earlier sale of the same lot is lost (an exit is never blocked), so both may fill; the fill that
+# finds its lot already sold (or its sleeve's lot empty) is booked against the core, which then trades back to its target (B1 dropped that fill:
+# the books held BTC the exchange no longer had).
+V006_SAFE.update(state_gen_hold=(True, 'אחרי שהספרים נקראו מעותק קודם של קובץ המצב והכסף האמיתי נשאר פועל: היסטוריית הפקודות בבורסה נקראת בצעד הראשון, ואין קנייה חדשה עד שנבדקו מילויים שלא בספרים (עד state_gen_hold_min דקות). מכירות ויציאות לא נעצרות. כבוי = בלי ההמתנה'),
+                 state_gen_hold_min=(30, 'כמה דקות לכל היותר קניות חדשות ממתינות אחרי טעינה מעותק קודם של קובץ המצב (state_gen_hold)'),
+                 lost_sell_book=(True, 'מכירה שנשלחה שוב כי הקודמת לא נמצאה בבורסה, ושתיהן התמלאו: המילוי שלא מוצא את המנה שלו נרשם על הליבה (הספרים תואמים לבורסה) והליבה חוזרת ליעד. כבוי = המילוי לא נרשם, כמו V0.10'))
 # V0.11 (stage 0, batch B2: S0-02, S0-07, S0-11 of the audits). Each one off = V0.10 exactly.
 # S0-02: four places decided "may a new buy go out" with different halt filters; the harvest read every stored halt (an entry-only block that
 # had ended 30 minutes after its cause stopped its buys for good, while the core bought again), ignored the kill switch, and entry-only halts
@@ -629,9 +640,15 @@ class LiveBot:
         self.st = self._load(); self._halt_now = None; self._streak = 0; self.plan_at = None; self._sync_ok = True
         for k_, x_ in (self.st.get('safety_set') or {}).items():      # V0.06: a switch the user set on the safety page (with its reason) outlives a restart
             self.cfg.setdefault('safety', {})[k_] = x_.get('v')
+        for k_, v_ in (getattr(self, '_load_sw', None) or {}).items(): self.cfg.setdefault('safety', {})[k_] = v_      # V0.11 (S0-17 fix round): the page's load-time switches (safety_load.json)
         self._boot = clock(); self._my_cids = set(); self._twin_after = self._boot     # 9.9.5: this process's start and the order ids it sent (safety.twin_guard)
         # V0.11 (S0-01): what the books held when this process started (the previous run's last write, its orders and their fills)
         self._prev_saved_at = self.st.get('saved_at'); self._boot_cids = set(self.st.get('orders') or {}); self._booted = False; self._orphan_done = False
+        r0_ = getattr(self, '_restored', None) or {}; self._gen_hold_t = None
+        if r0_.get('name') not in (None, 'state.json') and not r0_.get('forced_off') and self.st.get('mode') == 'live' and self.safe('state_gen_hold', True):
+            # V0.11 (B1 fix round, safety.state_gen_hold): the books came from an older copy with real money on: the exchange's archive is read at the
+            # first step (not when the copy's 120 s timer says) and new buys wait until the backstop for own fills has run (_gen_hold)
+            self.st['_ext_scan'] = 0; self._gen_hold_t = self._boot
         self._boot_filled = {c_: float((r_ or {}).get('filled') or 0.) for c_, r_ in (self.st.get('orders') or {}).items()}
         try: self._boot_notes()                      # V0.11 (S0-17): the books came from an older copy, or none could be read
         except Exception: pass
@@ -689,9 +706,29 @@ class LiveBot:
         if not (k.get('key') and k.get('secret') and self.account()): return None
         return RealVenue(self.api_factory(k['key'], k['secret']), self.account(), self.st.get('limits')).balances()
 
+    LOAD_SW = ('state_gens', 'state_unreadable_halt')
+
+    def _lsafe(self, k, d=True):
+        """V0.11 (S0-17 fix round): a switch read while the books are loaded. The safety page keeps its switches inside state.json (safety_set),
+        applied only after the load, so a state_gens or state_unreadable_halt the page set is also kept in safety_load.json beside it and read
+        here first (B1: turned off on the page, they still applied at the start; only config.json gave V0.10)."""
+        x = getattr(self, '_load_sw', None) or {}
+        return x[k] if k in x else self.safe(k, d)
+
+    def _load_sw_save(self):
+        """V0.11 (S0-17 fix round): the page's values of the load-time switches, beside the state file (written whole: a temporary file and a rename)"""
+        x = {k: v.get('v') for k, v in (self.st.get('safety_set') or {}).items() if k in self.LOAD_SW and isinstance(v, dict)}
+        p = f'{self.dir}/safety_load.json'
+        with open(p + '.tmp', 'w', encoding='utf-8') as f_: json.dump(x, f_)
+        os.replace(p + '.tmp', p); self._load_sw = x
+
     def _load(self):
-        self._restored = None; self._bad_state = []; self._unreadable = None
-        if self.safe('state_gens', True) or self.safe('state_unreadable_halt', True): s = self._load_gens()       # V0.11 (S0-17)
+        self._restored = None; self._bad_state = []; self._unreadable = None; self._load_sw = {}
+        try:
+            with open(f'{self.dir}/safety_load.json', encoding='utf-8') as f_: x_ = json.load(f_)
+            if isinstance(x_, dict): self._load_sw = {k: x_[k] for k in self.LOAD_SW if isinstance(x_.get(k), bool)}
+        except Exception: pass
+        if self._lsafe('state_gens', True) or self._lsafe('state_unreadable_halt', True): s = self._load_gens()       # V0.11 (S0-17)
         else:
             try: s = json.load(open(f'{self.dir}/state.json', encoding='utf-8'))
             except Exception: s = {}
@@ -710,13 +747,13 @@ class LiveBot:
 
     def _load_gens(self):
         """V0.11 (S0-17, safety.state_gens / state_unreadable_halt): state.json, else its older copies state.json.1 and .2 (state_gens). A copy
-        is good when it is JSON and a dict. V0.10 read an unreadable state.json as {} (an empty account: mode off, no lots, no orders, no flows,
+        is good when it is JSON and a dict with 'mode' (fix round: a '{}' is no state this bot wrote). V0.10 read an unreadable state.json as {} (an empty account: mode off, no lots, no orders, no flows,
         and no word of it). A copy used because state.json was unreadable keeps its mode (the power-cut case; the orders sent after it are looked
         up on the exchange: orphan_recover); one used because state.json was missing, or one older than a restore (state/restored.json), starts
         with real money off. When files exist and none can be read: an empty account with a manual stop (state_unreadable_halt) and a message
         after the start; the unreadable files are kept, renamed state.json.bad-<time>, before anything is written."""
-        names = ['state.json'] + (['state.json.1', 'state.json.2'] if self.safe('state_gens', True) else [])
-        seen = []
+        names = ['state.json'] + (['state.json.1', 'state.json.2'] if self._lsafe('state_gens', True) else [])
+        seen = []; rp_ = os.path.join(self.home, 'state', 'restored.json'); rid_ = self._restore_id(rp_)
         for n_ in names:
             f_ = f'{self.dir}/{n_}'
             if not os.path.exists(f_): continue
@@ -724,10 +761,14 @@ class LiveBot:
             try:
                 with open(f_, encoding='utf-8') as fh_: x_ = json.load(fh_)
             except Exception: x_ = None
-            if not isinstance(x_, dict): self._bad_state.append(n_); continue
+            if not isinstance(x_, dict) or 'mode' not in x_: self._bad_state.append(n_); continue        # fix round: '{}' is no state this bot wrote
             mt_ = os.path.getmtime(f_); miss_ = 'state.json' not in seen
-            rp_ = os.path.join(self.home, 'state', 'restored.json')
-            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_              # a live file older than the last restore (its 'off' was not written)
+            # a live file from before the last restore (its 'off' was not written). Fix round: by the restore's id the file carries (restore_seen,
+            # written from the first start after it), so a clock moved back or a copy that does not keep file times cannot turn real money off;
+            # the file times only for a file from before this check existed
+            if rid_ is not None and 'restore_seen' in x_: after_restore = rid_ != '' and x_.get('restore_seen') != rid_
+            else: after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_
+            if rid_ is not None: x_['restore_seen'] = rid_
             off_ = (after_restore or (miss_ and n_ != 'state.json')) and x_.get('mode') == 'live'
             if off_: x_['mode'] = 'off'; x_['resume_live'] = True
             if n_ != 'state.json':
@@ -737,12 +778,21 @@ class LiveBot:
                 self._restored = dict(name=n_, t=mt_, missing=miss_, forced_off=off_, after_restore=after_restore, bad_mtime=bad_mt, saved_at=x_.get('saved_at'))
             elif off_: self._restored = dict(name=n_, t=mt_, missing=False, forced_off=True, after_restore=True, primary=True)
             return x_
-        if seen and self.safe('state_unreadable_halt', True):
+        if seen and self._lsafe('state_unreadable_halt', True):
             self._unreadable = list(seen)
             why = ('קובץ המצב לא קריא (state_unreadable): ' + ', '.join(seen) + '. החשבון עלה כבוי ועצור, בלי ספרים. שחזר מגיבוי (דף גיבוי וייצוא) או בדוק את הקבצים; '
                    'הקבצים הפגומים נשמרו בשם state.json.bad-<זמן>.')
             return dict(halts=[dict(kind='manual', reason=why, t=self.clock())])
         return {}
+
+    @staticmethod
+    def _restore_id(rp):
+        """V0.11 (S0-17 fix round): the id of the last restore (state/restored.json): '' = none, None = the file cannot be read"""
+        if not os.path.exists(rp): return ''
+        try:
+            with open(rp, encoding='utf-8') as f_: r = json.load(f_)
+            return str(r.get('id') or f"{r.get('applied')}|{r.get('backup_created')}")
+        except Exception: return None
 
     def _boot_notes(self):
         """V0.11 (S0-17): what the start found, said once after the books are loaded (with a push)."""
@@ -2312,6 +2362,12 @@ class LiveBot:
             if self.st.get('_sync_note') != int(self.clock() // 600):
                 self.st['_sync_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: מצב הפקודות בבורסה לא אושר בצעד הזה (קריאת הפקודות נכשלה); תישלח כשהקריאה תצליח', code='sync_unconfirmed', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return None
+        if side == 'buy' and sleeve not in ('liq', 'test', 'manual') and self._gen_hold():
+            # V0.11 (B1 fix round, safety.state_gen_hold): the books came from an older copy of the state file; no new buy until the orders sent after
+            # it were looked for on the exchange (orphan_recover), or state_gen_hold_min minutes passed. Sells and exits go on.
+            if self.st.get('_gen_note') != int(self.clock() // 600):
+                self.st['_gen_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: הספרים נקראו מעותק קודם של קובץ המצב; קניות חדשות ממתינות עד שהפקודות שנשלחו אחריו נבדקות מול הבורסה (מכירות ממשיכות)', code='state_fallback', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
+            return None
         # V0.11 (S0-07, live.safety.daycap_sells_free): the daily cap's pause is for new exposure; a sell (V7's de-risking, an exit, a take-profit)
         # is not refused by it (V0.10: once 30 orders were counted every order of every sleeve waited for midnight)
         sf_ = side == 'sell' and self.safe('daycap_sells_free', True)
@@ -2396,7 +2452,8 @@ class LiveBot:
                     if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
                     elif not rep_: self._day_undo(d, ch_)
                     why_ = f'{SLEEVE_HE.get(sleeve, sleeve)}: הקנייה לא נשלחה: לא ניתן היה לשמור את הספרים לפני השליחה ({type(e_).__name__}); תישלח כשהשמירה תצליח'
-                    self._event('skip', why_, code='wal_fail', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+                    wk_ = (sleeve, int(self.clock() // 600))          # fix round: once per sleeve in 10 minutes (a chase tries every step)
+                    if getattr(self, '_wal_note', None) != wk_: self._wal_note = wk_; self._event('skip', why_, code='wal_fail', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                     return None
                 rec['wal_fail'] = f'{type(e_).__name__}'[:60]
         t_send = time.time()
@@ -2710,6 +2767,15 @@ class LiveBot:
             else:
                 ca['confirmed'] = True; self._event('cancel', f"כל הפקודות של הבוט בוטלו (אושר מול הבורסה, {ca.get('n')} פקודות): {ca.get('why')}", push=True)
 
+    def _gen_hold(self):
+        """V0.11 (B1 fix round, safety.state_gen_hold): True while new buys wait after the books were read from an older copy with real money on:
+        until the backstop for own fills the books never saw has run (_orphan_done) or state_gen_hold_min minutes from the start"""
+        t = getattr(self, '_gen_hold_t', None)
+        if t is None: return False
+        if getattr(self, '_orphan_done', True) or not self.safe('state_gen_hold', True) or self.st.get('mode') != 'live' or self.clock() - t >= float(self.safe('state_gen_hold_min', 30) or 0) * 60:
+            self._gen_hold_t = None; return False
+        return True
+
     def _lost_due(self, rec):
         n = int(rec.get('lost_cancels') or 0); last = float(rec.get('cancel_t') or rec.get('lost_t') or 0)
         return self.clock() - last >= min(3600., 60. * 2 ** max(n - 1, 0))
@@ -2721,10 +2787,16 @@ class LiveBot:
         if not rec or rec.get('side') != 'buy' or not (rec.get('lost') or rec.get('status') == 'lost') or not self.safe('lost_hold', True): return False
         return self.clock() - float(rec.get('lost_t') or rec.get('placed') or 0.) < float(self.safe('lost_hold_h', 2.) or 0.) * 3600
 
-    def _lost_held(self, sleeve):
+    def _lost_held(self, sleeve, skip=None):
         """V0.11 (S0-10): the BTC of this sleeve's lost buys still waiting. By sleeve, not by chase: a chase replaced meanwhile (a new daily target,
-        a halt that cleared the chases) must not send it again either."""
-        return sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('sleeve') == sleeve and self._lost_wait(r))
+        a halt that cleared the chases) must not send it again either. Fix round: skip = the lost buys a chase's size already left out (the core
+        makes its new chase without them), so they are not taken off a second time."""
+        sk_ = set(skip or ())
+        return sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for c_, r in self.st['orders'].items() if r.get('sleeve') == sleeve and c_ not in sk_ and self._lost_wait(r))
+
+    def _lost_cids(self, sleeve):
+        """V0.11 (S0-10 fix round): the ids of this sleeve's lost buys still waiting"""
+        return sorted(c_ for c_, r in self.st['orders'].items() if r.get('sleeve') == sleeve and self._lost_wait(r))
 
     def _late_fill(self, rec, f0):
         """V0.11 (S0-10): a lost order of the core found filled later: the core trades back to its target (its books now hold the fill)"""
@@ -2968,6 +3040,9 @@ class LiveBot:
         with self.lock:
             self.cfg.setdefault('safety', {})[key] = value
             self.st.setdefault('safety_set', {})[key] = dict(v=value, was=cur, reason=str(reason or '')[:200], t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())))
+            if key in self.LOAD_SW:
+                try: self._load_sw_save()           # V0.11 (S0-17 fix round): read at the next start before the state file itself
+                except Exception as e_: self.log('live safety_load', f'{type(e_).__name__}: {e_}'[:200])
             self._event('safety', f"מתג בטיחות {key}: {cur} → {value}" + (f" (סיבה: {str(reason)[:120]})" if reason else ''), push=value is False and cur is True); self.save()
         return dict(ok=True, key=key, value=value, was=cur)
 
@@ -4332,7 +4407,7 @@ class LiveBot:
                 if (stale and not at_best) or (not limit_only and not ch['market'] and self.clock() - ch['start'] >= self._wait_h() * 3600): self._cancel(rec)
                 continue
             if ch['side'] == 'buy' and self.safe('lost_hold', True):
-                held_ = self._lost_held(ch['sleeve'])           # V0.11 (S0-10): this sleeve's buy that was not found may still fill
+                held_ = self._lost_held(ch['sleeve'], skip=ch.get('lost_net'))           # V0.11 (S0-10): this sleeve's buy that was not found may still fill (fix round: once)
                 if held_ > 1e-12:
                     left = lim.qty(max(left - held_, 0.))
                     if not lim.ok(left, q['mid']):
@@ -4420,6 +4495,13 @@ class LiveBot:
         if t is None or day is None: return
         if c.get('day') != day or c.get('target') is None:
             c.update(target=float(t), day=day, pending=True); self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy'))
+        if self.safe('lost_hold', True):
+            # V0.11 (S0-10 fix round): a lost core buy that resolved (found, or its hold ended without it): the core looks at its target again, so a
+            # move made without it is completed (or a late fill traded back) now, not at the next daily target
+            lc_ = self._lost_cids('core')
+            if set(c.get('lost_cids') or ()) - set(lc_): c['pending'] = True
+            if lc_: c['lost_cids'] = lc_
+            else: c.pop('lost_cids', None)
         if not c.get('pending'):
             # 8.0: a gap below the minimum is kept and looked at again every hour (price and value move), instead of waiting a whole day
             if c.get('gap_usd') and abs(c['gap_usd']) > 0 and self.clock() >= c.get('recheck_at', 0) and not self._chase_of('core'): c['pending'] = True
@@ -4436,14 +4518,14 @@ class LiveBot:
             if et is None: c['pending'] = False; return
             want = et[0] * et[1] / q['mid']
         else: want = c['target'] * self.core_scale() * self.dial() * eq / q['mid']
-        delta = want - c['btc']; lim = self.venue.limits()
+        delta = want - c['btc']; lim = self.venue.limits(); lnet_ = None
         if delta > 1e-12 and self.safe('lost_hold', True) and (lh_ := self._lost_held('core')) > 1e-12:
             # V0.11 (S0-10, safety.lost_hold): a core buy not found on the exchange may still fill; a new move buys only what is left beyond it,
             # and waits (pending stays on) while that is under the minimum. A sale is never held.
             if (delta - lh_) * q['mid'] < lim.min_usd(q['mid']):
                 if c.get('lost_note') != round(lh_, 8): c['lost_note'] = round(lh_, 8); self._event('skip', f'ליבה: קנייה קודמת ({lh_:.8f} BTC) לא נמצאה בבורסה; הקנייה הבאה ממתינה שתתברר', code='lost_wait', ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
                 c['pending'] = True; return
-            delta -= lh_
+            delta -= lh_; lnet_ = self._lost_cids('core')          # fix round: the new chase is made without them (its own wait does not take them off again)
         if delta > 0 and self.blocked(entry=True, sleeve='core') and self.safe('keep_pending_on_pause', True):
             # 9.9.2: the buy waits (pending stays on) and runs when the block ends; 9.9.1 dropped it until the next daily target and blamed the floor
             why = self._entry_why('core')
@@ -4496,7 +4578,8 @@ class LiveBot:
                 if not lim.ok(q1, q['mid']): return
                 qty = q1
         self._scen('core', delta_btc=qty if delta > 0 else -qty, target_pct=float(c.get('target') or 0.) * 100, target_btc=want)
-        self._new_chase('core', 'buy' if delta > 0 else 'sell', qty)
+        k_ = self._new_chase('core', 'buy' if delta > 0 else 'sell', qty)
+        if lnet_ and delta > 0: self.st['chases'][k_]['lost_net'] = lnet_
 
     def _hv_release(self):
         """V0.09 (safety.hv_release): the harvest's free cash goes back to the core of V7 (the tested route) when the harvest cannot take a new

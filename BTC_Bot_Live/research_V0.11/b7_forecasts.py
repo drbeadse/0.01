@@ -1516,3 +1516,176 @@ def run_b75_daily(D, key):
         res['years'][yr] = {k: float(1 - np.mean((ly[m] < -v[m]) | (hy[m] > v[m]))) for k, v in arms.items()}
         res['years'][yr]['n'] = int(m.sum())
     return res
+
+# ===================================================================================================================== B7.6 touch probabilities
+H_SUB = (60, 120, 240, 360, 720)
+H_DAY = (1, 2, 3, 7)
+LEVELS = (.8, .5, .2)
+OFFS = np.round(np.arange(1, 13) * .25, 2)
+
+@njit(cache=False)
+def _touch_query(rank, srt, end, J, win, min_n, probs, thr_c, thr_v):
+    """pool = samples with end <= J (and end > J - win when win > 0); per J: quantiles at probs, counts of pool values <= each constant
+    threshold thr_c and <= each per-origin threshold thr_v[c, :], and the pool size"""
+    n = len(rank); tree = np.zeros(n + 1, np.int64); top = 1
+    while top * 2 <= n: top *= 2
+    nJ = len(J); Q = np.full((nJ, len(probs)), np.nan); Cc = np.full((nJ, len(thr_c)), np.nan); Cv = np.full((nJ, thr_v.shape[1]), np.nan); M = np.zeros(nJ, np.int64)
+    p = 0; q = 0; m = 0
+    pc = np.searchsorted(srt, thr_c, side='right')
+    for c in range(nJ):
+        while p < n and end[p] <= J[c]:
+            _fw_add(tree, rank[p] + 1, 1); m += 1; p += 1
+        if win > 0:
+            while q < p and end[q] <= J[c] - win:
+                _fw_add(tree, rank[q] + 1, -1); m -= 1; q += 1
+        M[c] = m
+        if m < min_n: continue
+        for k in range(len(probs)): Q[c, k] = _fw_q(tree, srt, m, probs[k], top)
+        for k in range(len(thr_c)):
+            i = pc[k]; s = 0
+            while i > 0:
+                s += tree[i]; i -= i & (-i)
+            Cc[c, k] = s
+        for k in range(thr_v.shape[1]):
+            x = thr_v[c, k]
+            if not np.isfinite(x): continue
+            i = np.searchsorted(srt, x, side='right'); s = 0
+            while i > 0:
+                s += tree[i]; i -= i & (-i)
+            Cv[c, k] = s
+    return Q, Cc, Cv, M
+
+def ranked(vals):
+    o = np.argsort(vals, kind='stable'); rk = np.empty(len(vals), np.int64); rk[o] = np.arange(len(vals)); return rk, vals[o].astype(np.float64)
+
+def wf_logit_warm(o_day, X, y, H_days, refits, key, iters=25):
+    """walk-forward logistic regression (Newton, warm-started from the previous fit) on label-closed rows (lib.closed_pairs: origin day +
+    H_days <= refit day); predicts the rows whose origin falls in [refit, next refit)"""
+    lib.register().require(key)
+    X = np.c_[np.ones(len(X)), np.asarray(X, float)]; y = np.asarray(y, float); pred = np.full(len(y), np.nan); b = np.zeros(X.shape[1]); fits = []
+    od = pd.DatetimeIndex(o_day); rf = list(pd.DatetimeIndex(refits)) + [od.max() + pd.Timedelta(days=1)]
+    okr = np.isfinite(y) & np.all(np.isfinite(X), 1)
+    for a, bb in zip(rf[:-1], rf[1:]):
+        k = lib.closed_pairs(a, od, H_days) & okr
+        if k.sum() < 200 or len(np.unique(y[k])) < 2: continue
+        Xk, yk = X[k], y[k]
+        for _ in range(iters):
+            z = 1 / (1 + np.exp(-np.clip(Xk @ b, -30, 30))); g = Xk.T @ (yk - z) - 1e-8 * b
+            Hm = (Xk * (z * (1 - z))[:, None]).T @ Xk + 1e-8 * np.eye(len(b)); st = np.linalg.solve(Hm, g); b = b + st
+            if np.max(np.abs(st)) < 1e-9: break
+        te = np.asarray((od >= a) & (od < bb)) & np.all(np.isfinite(X), 1)
+        pred[te] = 1 / (1 + np.exp(-np.clip(X[te] @ b, -30, 30))); fits.append(dict(refit=str(a.date()), n=int(k.sum()), beta=[float(x) for x in b]))
+    return pred, fits
+
+def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_every='90D'):
+    """one horizon: allhz touch levels and dense grid, the three benchmarks, outcomes; per side. Returns per-origin frames."""
+    if sub:
+        k = h_min // 5; w = 288; min_n = 200; win = 730 * 288
+        J = np.flatnonzero((ts.hour.values * 60 + ts.minute.values) % 60 == 0)
+        h_steps = h_min // 60; Hd = int(math.ceil(h_min / 1440))
+    else:
+        k = h_min; w = 30; min_n = 60; win = 730; J = np.arange(len(c)); h_steps = k; Hd = k
+    v = AH._vol(c, w); r, dn, up = AH._fwd(c, hi, lo, k)
+    ok = np.isfinite(dn) & np.isfinite(up) & np.isfinite(v) & (v > 0); s = np.flatnonzero(ok); end = (s + k).astype(np.int64)
+    ydn = dn / v; yup = up / v; sk = math.sqrt(k)
+    J = J[np.isfinite(v[J]) & (v[J] > 0)]
+    out = {}
+    for side in ('dn', 'up'):
+        sgn = 1. if side == 'dn' else -1.
+        vals = (ydn[s] if side == 'dn' else -yup[s]).astype(np.float64)        # 'up' negated: everything is a lower-tail query
+        rk, srt = ranked(vals)
+        Q, Cc, _, M = _touch_query(rk, srt, end, J.astype(np.int64), win, min_n, np.array(LEVELS, np.float64), (-OFFS * sk).astype(np.float64), np.zeros((len(J), 0)))
+        # level offsets in v units, signed so that a down level below the price is negative (up: the quantile of -yup at p = -(1-p) quantile of yup)
+        o = Q                                              # (nJ, 3): dn: Q_p(ydn); up: Q_p(-yup) = -Q_{1-p}(yup)
+        # static benchmark: expanding pool of raw excursions (log moves), same orientation
+        raw = (dn[s] if side == 'dn' else -up[s]).astype(np.float64); rk2, srt2 = ranked(raw)
+        thr_raw = o * v[J][:, None]
+        _, _, Cv2, M2 = _touch_query(rk2, srt2, end, J.astype(np.int64), 0, min_n, np.array([.5]), np.zeros(0), thr_raw)
+        yJ = (ydn[J] if side == 'dn' else -yup[J])
+        fin = np.isfinite(yJ) & (J + k < len(c))
+        hit_lv = (yJ[:, None] <= o).astype(float); hit_lv[~fin] = np.nan
+        p_all = np.broadcast_to(np.array(LEVELS), o.shape).astype(float)
+        refl = np.where(o >= 0, 1., np.minimum(1., 2 * sst.norm.cdf(-np.abs(o) / sk)))
+        stat = Cv2 / np.maximum(M2[:, None], 1)
+        grid_p = Cc / np.maximum(M[:, None], 1); hit_gr = (yJ[:, None] <= (-OFFS * sk)[None, :]).astype(float); hit_gr[~fin] = np.nan
+        # logistic (state-dependent): rows = the grid events of every origin; features: offset in sigma_h units, its square, log sigma_h,
+        # spread (bp), availability, sin/cos of the hour (sub-day)
+        nJ = len(J); lsig = np.log(v[J] * sk)
+        hr = ts[J].hour.values + ts[J].minute.values / 60.
+        def feats(ostd):
+            cols = [ostd, ostd ** 2, np.repeat(lsig[:, None], ostd.shape[1], 1), np.repeat(spread_bp[J][:, None], ostd.shape[1], 1), np.repeat(avail[J][:, None], ostd.shape[1], 1)]
+            if sub: cols += [np.repeat(np.sin(2 * np.pi * hr / 24)[:, None], ostd.shape[1], 1), np.repeat(np.cos(2 * np.pi * hr / 24)[:, None], ostd.shape[1], 1)]
+            return np.stack([x.ravel() for x in cols], 1)
+        og = np.repeat(OFFS[None, :], nJ, 0); Xg = feats(og); yg = hit_gr.ravel()
+        od = np.repeat(ts[J].floor('D').values, len(OFFS))
+        refits = pd.date_range('2017-01-01', ts[J][-1], freq=fit_every, tz='UTC')
+        pg, fits = wf_logit_warm(od, Xg, yg, Hd, refits, K['B7.6-logistic'])
+        # predict the level events with the model active for each origin (the same coefficients by block)
+        ol = -o / sk                                       # positive when the level lies beyond the price on its side
+        Xl = feats(ol); pl = np.full(Xl.shape[0], np.nan); odl = np.repeat(ts[J].floor('D').values, 3); odl = pd.DatetimeIndex(odl)
+        rf = list(refits) + [odl.max() + pd.Timedelta(days=1)]; fi = {f['refit']: f for f in fits}
+        for a, bb in zip(rf[:-1], rf[1:]):
+            f = fi.get(str(a.date()))
+            if f is None: continue
+            te = np.asarray((odl >= a) & (odl < bb)); bvec = np.array(f['beta'])
+            Xa = np.c_[np.ones(te.sum()), Xl[te]]; pl[te] = 1 / (1 + np.exp(-np.clip(Xa @ bvec, -30, 30)))
+        out[side] = dict(J=J, p_allhz=p_all, hit_lv=hit_lv, refl=refl, static=stat, logit=pl.reshape(nJ, 3), grid_p=grid_p, grid_hit=hit_gr,
+                         grid_refl=np.broadcast_to(np.minimum(1., 2 * sst.norm.cdf(-OFFS)), grid_p.shape), grid_logit=pg.reshape(nJ, len(OFFS)), fits=fits[-3:], n_fits=len(fits),
+                         ts=ts[J], h_steps=h_steps)
+    return out
+
+def run_b76(D, K, AH, seed):
+    log('B7.6: touch probabilities')
+    q = lib.cex_quotes() if D.real else None
+    out = dict(h={})
+    lab5, c5, h5, l5, _ = D.B5; ts5 = pd.to_datetime(lab5 * 60, unit='s', utc=True)
+    E = D.E[D.E.index >= T('2015-06-01')]; tsd = E.index + pd.Timedelta(days=1)          # the engine close of day D is the minute D+1 00:00
+    def spread_at(ts):
+        sp = np.full(len(ts), 4.4); av = np.zeros(len(ts))
+        if q is not None and len(q):
+            hs = q.half_spread; mi = pd.DatetimeIndex(ts); j = hs.reindex(mi).values      # quote minute stamped at the origin minute
+            okq = np.isfinite(j); sp[okq] = 2e4 * j[okq]; av[okq] = 1.
+        return sp, av
+    sp5, av5 = spread_at(ts5); spd, avd = spread_at(tsd)
+    for h in H_SUB + tuple(x * 1440 for x in H_DAY):
+        sub = h < 1440
+        if sub: R = b76_horizon(AH, h, True, c5, h5, l5, ts5, sp5, av5, K, seed)
+        else: R = b76_horizon(AH, h // 1440, False, E.close.values, E.high.values, E.low.values, tsd, spd, avd, K, seed)
+        out['h'][h] = b76_eval(R, h, K, seed)
+    return out
+
+def b76_eval(R, h, K, seed):
+    """per window: levels part (allhz p vs reflection, static, logistic), MCB bands; logistic vs allhz; dense grid reported"""
+    res = dict(windows={})
+    ts = R['dn']['ts']; hs = R['dn']['h_steps']; unit = 'min' if h < 1440 else 'D'; Hq = h if h < 1440 else h // 1440
+    for w, win in WIN.items():
+        m = wmask(ts, win, Hq, unit=unit)
+        A = {k: np.c_[R['dn'][k][m], R['up'][k][m]] for k in ('p_allhz', 'hit_lv', 'refl', 'static', 'logit')}
+        Gd = {k: np.c_[R['dn'][k][m], R['up'][k][m]] for k in ('grid_p', 'grid_hit', 'grid_refl', 'grid_logit')}
+        okr = np.all(np.isfinite(np.c_[A['p_allhz'], A['hit_lv'], A['refl'], A['static'], A['logit']]), 1)
+        n = int(okr.sum()); ow = dict(n_origins=n)
+        if n < 100: ow['note'] = 'too few origins'; res['windows'][w] = ow; continue
+        y = A['hit_lv'][okr]; bs = {k: ((A[k][okr] - y) ** 2) for k in ('p_allhz', 'refl', 'static', 'logit')}
+        ow['touch_rate_by_level'] = {f'{s}{lv}': float(np.mean(y[:, j + 3 * si])) for si, s in enumerate(('dn', 'up')) for j, lv in enumerate(LEVELS)}
+        ow['bs'] = {k: float(v.mean()) for k, v in bs.items()}
+        for b in ('refl', 'static', 'logit'):
+            d = (bs[b] - bs['p_allhz']).mean(1); dm = LS.dm_hln(d, h=hs, key=K['B7.6-allhz'])
+            ow[f'allhz_vs_{b}'] = dict(bss=float(1 - bs['p_allhz'].mean() / bs[b].mean()), dm_stat=dm['stat'], dm_p=dm['p_one'])
+        d = (bs['p_allhz'] - bs['logit']).mean(1); dm = LS.dm_hln(d, h=hs, key=K['B7.6-logistic'])
+        ow['logit_vs_allhz'] = dict(bss=float(1 - bs['logit'].mean() / bs['p_allhz'].mean()), dm_stat=dm['stat'], dm_p=dm['p_one'])
+        ow['corp_allhz'] = corp_pooled(A['p_allhz'][okr].ravel(), y.ravel(), B=500, seed=seed, key=K['B7.6-allhz'])
+        ow['corp_logit'] = corp_pooled(A['logit'][okr].ravel(), y.ravel(), B=200, seed=seed, key=K['B7.6-logistic'])
+        okg = np.all(np.isfinite(np.c_[Gd['grid_p'], Gd['grid_hit'], Gd['grid_logit']]), 1)
+        if okg.sum() >= 100:
+            yg = Gd['grid_hit'][okg]; bg = {k: ((Gd[k][okg] - yg) ** 2) for k in ('grid_p', 'grid_refl', 'grid_logit')}
+            gr = dict(n_origins=int(okg.sum()), bs={k: float(v.mean()) for k, v in bg.items()})
+            for b in ('grid_refl', 'grid_logit'):
+                dd = (bg[b] - bg['grid_p']).mean(1); dmg = LS.dm_hln(dd, h=hs, key=K['B7.6-allhz'])
+                gr[f'vs_{b}'] = dict(bss=float(1 - bg['grid_p'].mean() / bg[b].mean()), dm_stat=dmg['stat'], dm_p=dmg['p_one'])
+            cg = corp_pooled(Gd['grid_p'][okg].ravel(), yg.ravel(), B=0, seed=seed, key=K['B7.6-allhz'])
+            gr['corp'] = cg; ow['grid'] = gr
+        ow['_d_allhz'] = {b: pd.Series((bs[b] - bs['p_allhz']).mean(1), index=ts[m][okr]) for b in ('refl', 'static', 'logit')}
+        ow['_d_logit'] = pd.Series((bs['p_allhz'] - bs['logit']).mean(1), index=ts[m][okr])
+        res['windows'][w] = ow
+    res['logit_fits_last'] = dict(dn=R['dn']['fits'], up=R['up']['fits'], n_fits=R['dn']['n_fits'])
+    return res
