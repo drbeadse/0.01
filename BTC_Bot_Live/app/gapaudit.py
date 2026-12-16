@@ -67,7 +67,10 @@ GATES = dict(
     lesson_block=_g('לקח חוסם כניסות', 'lesson', 'lessons'), lesson_size=_g('לקח: גודל מוקטן', 'lesson', 'lessons', kind='cut'),
     # V0.11 (stage 0, B1): the books could not be written before a new buy (S0-01, live.safety.wal_place); a buy of the same sleeve was not
     # found on the exchange and is still unresolved, so no new buy is sent until it is (S0-10, live.safety.lost_hold)
-    wal_fail=_g('הספרים לא נשמרו לפני שליחת קנייה: הקנייה לא נשלחה', 'data'), lost_wait=_g('קנייה קודמת של המסלול לא נמצאה בבורסה: ממתין שתתברר', 'exchange'))
+    wal_fail=_g('הספרים לא נשמרו לפני שליחת קנייה: הקנייה לא נשלחה', 'data'), lost_wait=_g('קנייה קודמת של המסלול לא נמצאה בבורסה: ממתין שתתברר', 'exchange'),
+    # V0.11 (stage 0, B3): a sleeve whose size is under one order the exchange takes at this account size (S0-08, live.safety.fit_min); a range buy
+    # refused or not sent is tried again in its window (S0-08, live.safety.bid_window_retry)
+    sleeve_dormant=_g('מסלול רדום: הגודל שלו מתחת למינימום של הבורסה בגודל החשבון הזה', 'budget'), bid_retry=_g('קניית טווח: ההצבה לא יצאה, תנוסה שוב באותו חלון', 'exchange'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',

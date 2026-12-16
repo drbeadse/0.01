@@ -187,6 +187,22 @@ MUT = [
     ('livebot.py', "        return not (h.get('kind') == 'twin' and h.get('entry_only') and self.safe('twin_entry_always', True))", '        return True', 'test_v011_stage0.py', 'S0-11: הצעד הבא הופך את חסימת העותק הנוסף לאזהרה'),
     ('livebot.py', '        elif twe_: self._twin_fresh(t)', '        elif False: pass', 'test_v011_stage0.py', 'S0-11: פקודה חדשה של העותק השני לא מחדשת את החסימה (היא נגמרת כשהוא עוד רץ)'),
     ('livebot.py', "        halted_ = any(h['kind'] == 'twin' and not (twe_ and h.get('entry_only')) for h in self.st['halts'])", "        halted_ = any(h['kind'] == 'twin' for h in self.st['halts'])", 'test_v011_stage0.py', 'S0-11: בזמן חסימת עותק נוסף פקודה ישנה של הבוט עצמו נלקחת לעותק השני ולא מבוטלת'),
+    # V0.11 stage 0, B3 (S0-03, S0-04, S0-08)
+    ('livebot.py', "                    if self.safe('manual_reset', True): self._manual_restart(mode, b['BTC']['total'])      # V0.11 (S0-03)", '                    pass', 'test_v011_stage0.py', 'S0-03: אחרי החלפת מצב הביטקוין הידני שלך נספר פעמיים (בליבה ובמנה הידנית)'),
+    ('livebot.py', "        if mode == 'shadow': src = self.st.setdefault('manual_live', dict(self.st.get('manual') or {}))", "        if mode == 'shadow': src = {}", 'test_v011_stage0.py', 'S0-03: כסף אמיתי -> הצללה -> כסף אמיתי: המנה הידנית שלך הופכת לביטקוין של הליבה'),
+    ('livebot.py', "                if self.safe('manual_reset', True): self._manual_after_liq(b)          # V0.11 (S0-03): the manual lot and the lab's lots too", '                pass', 'test_v011_stage0.py', 'S0-03: אחרי "מכור הכול" המנה הידנית נשארת בספרים כשבבורסה 0'),
+    ('livebot.py', "m0_ = self.st.get('manual') or {}; lot = float(min(ext_, tot_))", "m0_ = self.st.get('manual') or {}; lot = 0.", 'test_v011_stage0.py', 'S0-03: אחרי מכירת חירום הביטקוין שמוחזק לפקודת מכירה מהאתר לא בשום ספר'),
+    ('livebot.py', '        if force: return qty\n', '        if False: return qty\n', 'test_v011_stage0.py', 'S0-04: מכירה מאולצת (עצירה, יציאה דחופה) נחתכת בתקרת הפקודה'),
+    ('livebot.py', '        return max(qc, min(qmin, qty))', '        return qc', 'test_v011_stage0.py', 'S0-04: תקרת פקודה מתחת למינימום דוחה כל מכירה, גם של V7 ושל יעד הקציר'),
+    ('livebot.py', '                if mn_ and mo_ < mn_ * 1.02:', '                if False:', 'test_v011_stage0.py', 'S0-04: ההגדרות מקבלות תקרת פקודה מתחת למינימום של הבורסה'),
+    ('livebot.py', "abs(float(rec['qty']) / qk_ - 1) <= .10", "abs(float(rec['qty']) / qty - 1) <= .10", 'test_v011_stage0.py', 'S0-04: תקרת פקודה שחותכת את קניית הקציר מבטלת ושולחת אותה מחדש כל צעד שני'),
+    ('livebot.py', "        if not lim.ok(qty, price) and self.safe('fit_min', True):", '        if False:', 'test_v011_stage0.py', 'S0-08: קציר שהמנה שלו מתחת למינימום במחיר הקנייה נרשם כ"מתחת למינימום" בכל צעד, לא כ"אין מזומן"'),
+    ('livebot.py', "                fm_ = self.safe('fit_min', True)\n", '                fm_ = False\n', 'test_v011_stage0.py', 'S0-08: החלוקה לפי עומק חותכת פקודה לחלק מתחת למינימום של הבורסה'),
+    ('livebot.py', "            if 0 < tgt * eq < mn_ * 1.02 and L.get('lot', 0.) * q['mid'] < mn_: self._dormant('lab', tgt * eq, mn_)", "            if 0 < tgt * eq < mn_ * 1.02 and L.get('lot', 0.) * q['mid'] < mn_: pass", 'test_v011_stage0.py', 'S0-08: כלל מעבדה קטן מהמינימום לא סוחר ולא אומר דבר'),
+    ('livebot.py', "        elif side == 'buy': self._dormant_clear(sleeve)    # V0.11 (S0-08): the sleeve buys again (its dormant record goes)", '        elif False: pass', 'test_v011_stage0.py', 'S0-08: מסלול שחזר לקנות נשאר מסומן רדום'),
+    ('livebot.py', "                elif self.safe('bid_window_retry', True): self._bid_retry(b, w, lw0_, rec, qty, level, now)", '                elif False: pass', 'test_v011_stage0.py', 'S0-08: קניית טווח שנדחתה פעם אחת מאבדת את החלון של כל היום'),
+    ('livebot.py', "                if wt_.get('w') == w and now < float(wt_.get('next') or 0) and self.safe('bid_window_retry', True): return      # V0.11 (S0-08): the next try comes later", '                pass', 'test_v011_stage0.py', 'S0-08: קניית טווח שנדחתה נשלחת שוב בכל צעד (דחיות שמפעילות את מתג העצירה)'),
+    ('livebot.py', "        if n >= 3 or 'insufficient' in nl or small:", '        if small:', 'test_v011_stage0.py', 'S0-08: קניית טווח שנדחתה מנוסה שוב בלי סוף, גם כשחסר כסף'),
 ]
 
 

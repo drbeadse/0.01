@@ -550,6 +550,23 @@ V006_SAFE.update(one_gate=(True, 'שער אחד לקנייה חדשה בכל ה�
                  daycap_sell_x=(3.0, 'תקרה נפרדת למכירות: פי כמה מתקרת הפקודות היומית (0 = בלי תקרה למכירות)'),
                  daycap_decisions=(True, 'מרדף נספר פעם אחת ביום: תמחור מחדש, ניסיון מיידי ושליחה חוזרת לא נספרים בתקרה היומית. כבוי = V0.10'),
                  twin_entry_always=(True, 'עותק נוסף של הבוט על החשבון חוסם קניות חדשות בכל מצב, גם במצב אזהרה (מכירות ויציאות ממשיכות). כבוי = V0.10'))
+# V0.11 (stage 0, batch B3: S0-03, S0-04, S0-08 of the audits). Each one off = V0.10 exactly.
+# S0-03: the two places that start the books again from the exchange (a mode change, the emergency sale) forgot the manual lot: off -> live
+# booked the user's kept BTC twice (core = all the BTC, plus the manual lot), and after "sell everything" the manual lot stayed with 0 BTC on the
+# exchange; both a balance mismatch for good (in mode entry a buy block). manual_reset: the manual lot comes out of the core's share at a mode
+# change (shadow keeps the live one aside and gives it back at the next live start), and after the emergency sale it is what the website's open
+# sells still hold.
+# S0-04: max_order_usd under the exchange minimum (set_risk took 1$) refused every order, stops and de-risking sells too. cap_min_floor: a sell is
+# never cut under one minimum order and a forced sell is not cut at all; set_risk refuses such a cap; the harvest's resting buy is compared with
+# the size the cap lets out (V0.10 cancelled and re-sent it every other step under a binding cap).
+# S0-08: sleeves sized first and checked against the minimum later, at another price and without the fee. fit_min: the harvest's lot under the
+# minimum at its own price is typed hv_no_cash (not exch_min every step) and its resting buy stays; the depth split never cuts under the
+# minimum; a sleeve whose size is under the minimum is recorded as dormant (page, one message a day, code sleeve_dormant). bid_window_retry: a
+# range buy refused or not sent is tried again in its window (up to 3 tries; V0.10 lost the whole day's window to one refusal).
+V006_SAFE.update(manual_reset=(True, 'החלפת מצב ומכירת חירום מתחילות את הספרים מהבורסה בלי לספור פעמיים את הביטקוין הידני שלך (וב"מכור הכול" לא משאירות אותו). כבוי = V0.10'),
+                 cap_min_floor=(True, 'תקרת פקודה אחת (max_order_usd) לא חותכת מכירה מתחת למינימום של הבורסה ולא חותכת מכירה מאולצת; תקרה מתחת למינימום נדחית. כבוי = V0.10'),
+                 fit_min=(True, 'גודל מתחת למינימום של הבורסה נבדק במחיר של הפקודה עם העמלה: קציר בלי מזומן למנה מסומן כך, ומסלול רדום מוצג פעם ביום. כבוי = V0.10'),
+                 bid_window_retry=(True, 'קניית טווח שנדחתה או לא נשלחה מנוסה שוב באותו חלון (עד 3 ניסיונות), במקום לאבד את החלון של היום. כבוי = V0.10'))
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -955,6 +972,7 @@ class LiveBot:
                     b = self.venue.balances(); self.st['start_equity'] = b['USD']['total'] + b['BTC']['total'] * q['mid']
                     # 8.2.1: the harvest ladder keeps its lots across a restart or a restore, so their BTC is not the core's (8.1-8.2 gave it to both)
                     self.st['core']['btc'] = max(b['BTC']['total'] - self.hv_btc(), 0.)
+                    if self.safe('manual_reset', True): self._manual_restart(mode, b['BTC']['total'])      # V0.11 (S0-03)
                     self.st['start_price'] = q['mid']
                 except Exception as e:
                     undo_(); return dict(ok=False, error=f'לא ניתן לקרוא יתרה ומחיר: {e}')
@@ -985,6 +1003,28 @@ class LiveBot:
                     self._test_thread = threading.Thread(target=self.test_connection, kwargs=dict(trade=True), daemon=True); self._test_thread.start()
             self._event('mode', {'off': 'כבוי', 'shadow': 'הצללה: מסחר מדומה על מחירי CEX.IO', 'live': 'כסף אמיתי הופעל'}[mode], push=True); self.save(); self._publish(self.last_quote)
             return dict(ok=True, mode=mode)
+
+    def _manual_restart(self, mode, total):
+        """V0.11 (S0-03, safety.manual_reset): a mode change starts the books again from the exchange, and the core took every BTC there less
+        the harvest's, while the manual lot (bought by the user on the bot's page, kept as his) stayed on top of it: 0.0003 + 0.0003 = 0.0006
+        on the exchange read as 0.0009 in the books after off -> live, a balance mismatch that never cleared (in mode entry a buy block for
+        good). The manual lot now comes out of the core's share, capped by what the exchange holds; the user's keep stays his. Shadow trades a
+        copy: the live manual dict waits in st['manual_live'] and comes back (capped) at the next live start, so live -> shadow -> live keeps it."""
+        if mode == 'shadow': src = self.st.setdefault('manual_live', dict(self.st.get('manual') or {}))
+        else:
+            src = self.st.pop('manual_live', None)
+            if src is None: src = self.st.get('manual') or {}
+        room = max(float(total or 0.) - self.hv_btc(), 0.); lot = min(max(float(src.get('lot') or 0.), 0.), room)
+        self.st['manual'] = dict(src, lot=lot, keep=min(max(float(src.get('keep') or 0.), 0.), lot))
+        self.st['core']['btc'] = max(room - lot, 0.)
+
+    def _manual_after_liq(self, b):
+        """V0.11 (S0-03, safety.manual_reset): after the emergency sale only the BTC that the website's own open sells still hold is left on the
+        exchange (keep_external: they are not cancelled); that is the manual lot now (it goes when they fill). V0.10 zeroed the core and the
+        range, swing and lab lots and left the manual lot as it was: books 0.0003 against 0 on the exchange for good. The lab's lots go too."""
+        ext_ = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('external') and not r.get('final') and r.get('side') == 'sell')
+        tot_ = float((((b or {}).get('BTC') or {}).get('total')) or 0.); m0_ = self.st.get('manual') or {}; lot = float(min(ext_, tot_))
+        self.st['manual'] = dict(m0_, lot=lot, keep=min(max(float(m0_.get('keep') or 0.), 0.), lot)); self.st['lab'].update(lot=0., lots={})
 
     def set_limit_only(self, on):
         with self.lock: self.st['limit_only'] = bool(on); self._event('mode', 'מצב limit בלבד ' + ('הופעל' if on else 'כובה')); self.save(); return dict(ok=True)
@@ -1530,7 +1570,9 @@ class LiveBot:
                     # phantom lots that bought again after resume), and BTC whose hold the exchange releases a little later is sold on the next steps
                     self._hv_liquidate(q); self.st['liq_pending'] = dict(t=self.clock(), n=0)
                 for s in ('bid', 'swing'): self.st[s].update(state='idle', lot=0.)
-                self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.; self._chases_gone('מכירת חירום'); self.st['chases'] = {}; self.save(); return dict(ok=True)
+                self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.
+                if self.safe('manual_reset', True): self._manual_after_liq(b)          # V0.11 (S0-03): the manual lot and the lab's lots too
+                self._chases_gone('מכירת חירום'); self.st['chases'] = {}; self.save(); return dict(ok=True)
             except Exception as e:      # V0.10: said with what is true now (the trading stays stopped), not as a bare exception
                 return dict(ok=False, halted=True, error=f'מכירת החירום לא הושלמה ({type(e).__name__}: {str(e)[:160]}). המסחר עצור (עצירה ידנית); בדוק באתר CEX.IO ונסה שוב.')
 
@@ -1565,6 +1607,7 @@ class LiveBot:
         else: self.st.pop('liq_pending', None); self._event('liq', 'מכירת חירום הושלמה: אין ביטקוין פנוי בחשבון')
         for s_ in ('bid', 'swing'): self.st[s_].update(state='idle', lot=0.)
         self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.
+        if self.safe('manual_reset', True): self._manual_after_liq(b)              # V0.11 (S0-03)
 
     def test_connection(self, trade=True):
         """Read: time, limits, fee, balances. Trade: a limit buy at half the price for the minimum size, cancelled at once."""
@@ -2071,15 +2114,63 @@ class LiveBot:
         self.st['day'][d] = max(0, self.st['day'][d] - 1)
         if ch_ is not None and ch_.get('day_n') == d: ch_.pop('day_n', None)
 
+    def _fit_min(self, usd, price, side='buy', fee=None, lim=None):
+        """V0.11 (S0-08, safety.fit_min): (qty, None) when `usd` makes an order the exchange takes at the order's own price (a buy with its fee),
+        else (None, why). Nothing is rounded up to the minimum: when the sleeve's own cash is what binds, a minimum order costs more than it has."""
+        lim = lim or self.venue.limits(); f_ = (float(self._hv_fee()) if fee is None else float(fee)) if side == 'buy' else 0.
+        q_ = lim.qty(float(usd) / (float(price) * (1 + f_)))
+        if lim.ok(q_, price): return q_, None
+        return None, (f'אין מספיק מזומן במסלול למנה: {float(usd):.2f}$ במחיר {float(price):,.1f}$' + (' עם העמלה' if f_ else '') +
+                      f' הם {q_ * float(price):.2f}$, מתחת למינימום של הבורסה ({lim.min_usd(price):.2f}$)')
+
+    def _dormant(self, sleeve, want_usd, min_usd):
+        """V0.11 (S0-08, safety.fit_min): a sleeve whose size is under one order the exchange takes cannot trade at this account size. V0.10
+        said nothing of it (the lab returned silently, the range buy and the swing wrote an exch_min skip, the harvest 'under the minimum' every
+        step): kept in st['dormant'][sleeve] for the page (status['dormant']) and written once a day as a skip (code sleeve_dormant). Cleared
+        when the sleeve places an order or its size reaches the minimum."""
+        if not self.safe('fit_min', True): return
+        D = self.st.setdefault('dormant', {}); o_ = D.get(sleeve) or {}; d_ = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); w_ = float(want_usd or 0.); m_ = float(min_usd or 0.)
+        D[sleeve] = dict(want=round(w_, 2), min=round(m_, 2), since=o_.get('since') or round(self.clock()), t=round(self.clock()), day=d_)
+        if o_.get('day') != d_:
+            self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: רדום. הגודל שלו ({w_:.2f}$) מתחת למינימום של הבורסה ({m_:.2f}$), ולכן הוא לא סוחר בגודל החשבון הזה', code='sleeve_dormant', ctx=dict(sleeve=sleeve, side='buy', want_usd=w_))
+
+    def _dormant_clear(self, sleeve):
+        D = self.st.get('dormant')
+        if D and sleeve in D: D.pop(sleeve, None)
+
+    def _cap_qty(self, qty, ref0, cap, lim, side='buy', force=False):
+        """7.8: the size of one order under max_order_usd (`cap`, already known to bind). V0.11 (S0-04, safety.cap_min_floor): V0.10 cut every
+        order but the emergency sale's to cap/price before the exchange's minimum was checked, so a cap under the minimum (set_risk took 1$)
+        refused every order of every sleeve, the stops, V7's de-risking sells and the take-profit sells too, on every step. Now a sell is never
+        cut under one order the exchange takes (its minimum + 2%, never more than what was asked), and a forced sell (a stop, an urgent exit, a
+        harvest lot sold now, the user's own sell from the page) is not cut at all: both only lower the exposure. A buy keeps the user's cap
+        (one under the minimum is refused, as before; set_risk no longer takes such a cap). Off = V0.10."""
+        qc = lim.qty(cap / ref0)
+        if not self.safe('cap_min_floor', True) or side != 'sell': return qc
+        if force: return qty
+        qmin = round(ceil_to(lim.min_usd(ref0) * 1.02 / ref0, lim.lot), lim.bp)
+        return max(qc, min(qmin, qty))
+
+    def _min_usd_now(self):
+        """V0.11 (S0-04): the exchange's minimum order in dollars at the last price (the venue's limits, else the ones kept in the books)."""
+        px_ = (self.last_quote or {}).get('mid') or (self.plan or {}).get('px')
+        if not px_: return None
+        try: lim_ = self.venue.limits() if self.venue is not None else Limits(self.st.get('limits'))
+        except Exception: lim_ = Limits(self.st.get('limits'))
+        return lim_.min_usd(float(px_))
+
     def _place(self, sleeve, side, qty, price, otype='Limit', tif='GTC', expire_ms=None, force=False, chase=None, extra=None, meta=None):
         lim = self.venue.limits(); qty = lim.qty(qty); cap = float(self.cfg.get('max_order_usd') or 0); ref0 = price if price else (self.last_quote or {}).get('mid')
-        if cap > 0 and ref0 and qty * ref0 > cap and sleeve not in ('liq', 'test'): qty = lim.qty(cap / ref0)        # 7.8: one order is at most max_order_usd; the chase sends the rest later
+        if cap > 0 and ref0 and qty * ref0 > cap and sleeve not in ('liq', 'test'): qty = self._cap_qty(qty, ref0, cap, lim, side, force)        # 7.8: one order is at most max_order_usd; the chase sends the rest later
         if self.cfg.get('exec_split') and ref0 and sleeve == 'core' and self.depth_fn is not None:     # 9.9: the depth split (execution.plan_order), core only (it re-sends its gap every cycle), only ever smaller
             try:
-                sl_ = EXE.plan_order(side, qty * ref0, float(ref0), self.depth_fn(side))
+                # V0.11 (S0-08, safety.fit_min): no slice under the exchange's minimum (MIN_SLICE_USD, 12.5$, can be under it: a 25$ buy was cut
+                # to 12.51$ against a learned 12.61$ minimum and refused every time); an order whose slice would be under it is sent whole
+                fm_ = self.safe('fit_min', True)
+                sl_ = EXE.plan_order(side, qty * ref0, float(ref0), self.depth_fn(side), **(dict(min_slice=max(EXE.MIN_SLICE_USD, lim.min_usd(ref0) * 1.05)) if fm_ else {}))
                 if len(sl_) > 1 and sl_[0]['usd'] < qty * ref0:
                     q2 = lim.qty(sl_[0]['usd'] / ref0)
-                    if 0 < q2 < qty: qty = q2; self.st['split_n'] = int(self.st.get('split_n') or 0) + 1
+                    if 0 < q2 < qty and (not fm_ or lim.ok(q2, ref0)): qty = q2; self.st['split_n'] = int(self.st.get('split_n') or 0) + 1
             except Exception: pass
         if any(h['kind'] in HALT_BLOCK for h in self._hard()) and sleeve != 'liq': return None
         if getattr(self, '_halt_now', None) and sleeve != 'liq': return None          # 9.9.2: a stop pressed while this step was busy
@@ -2214,6 +2305,7 @@ class LiveBot:
             if lm:
                 unit = 'BTC' if lm[0] == 'baseMin' else '$'
                 self._event('warn', f'המינימום של הבורסה בפועל הוא {lm[2]:g} {unit}, לא {lm[1]:g} כפי שהיא מפרסמת. מעכשיו הבוט משתמש ב-{lm[2]:g} ולא שולח פקודה קטנה ממנו.', push=True)
+        elif side == 'buy': self._dormant_clear(sleeve)    # V0.11 (S0-08): the sleeve buys again (its dormant record goes)
         return rec
 
     def _update(self, rec, o):
@@ -3464,6 +3556,7 @@ class LiveBot:
             self._block('lost_wait', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
         if no:
             h['no_buy'] = no; self._block(nc, 'קציר טווח: אין קנייה חדשה (' + str(no) + ')', sleeve='harvest', side='buy', want_usd=amt)
+            if self.safe('fit_min', True): h['no_buy_code'] = nc          # V0.11 (S0-08): the reason's gate code goes with it
             if rec and not rec.get('final'): self._cancel(rec, why=f'קציר: אין קנייה חדשה ({no})')
             for d_ in h.get('deep') or []:
                 rr = self.st['orders'].get(d_.get('cid') or '')
@@ -3472,6 +3565,7 @@ class LiveBot:
         if self._pauses():                           # a pause (API, price check, order cap) keeps the resting buy; nothing new is sent
             h['no_buy'] = 'השהיה: ' + ' · '.join(self._pauses().values()); self._block('pause_' + str(next(iter(self._pauses()))), 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
         h['no_buy'] = None
+        if self.safe('fit_min', True): h.pop('no_buy_code', None)
         px_lv = lv
         if self.safe('hv_px_market', True) and q.get('ask') and lv >= float(q['ask']):
             # V0.08: the level is above the market (a flat ladder's anchor is the highest price since its last lot: 62,068$ from 26.11, the price
@@ -3479,11 +3573,22 @@ class LiveBot:
             # under the exchange's 0.00026 minimum, and the harvest was stuck with "the lot is under the minimum" for good.
             px_lv = float(q['ask'])
         price = lim.px_buy(px_lv); qty = lim.qty(amt / (price * (1 + fee)))
+        if not lim.ok(qty, price) and self.safe('fit_min', True):
+            # V0.11 (S0-08, safety.fit_min): the gate above checks the cash against the minimum at the mid; the order is priced at the ask or the
+            # level and pays the fee, so 10.02$ of cash made a 9.99$ order the exchange refuses, written as exch_min every step. Typed now as no
+            # cash for a lot (hv_no_cash, the money the release can give back) and recorded as dormant; a resting buy that the exchange holds stays.
+            why_ = self._fit_min(amt, price, fee=fee, lim=lim)[1]; h['no_buy'] = why_; h['no_buy_code'] = 'hv_no_cash'
+            self._block('hv_no_cash', 'קציר טווח: ' + why_, sleeve='harvest', side='buy', want_usd=amt); self._dormant('harvest', qty * price, lim.min_usd(price)); R.update(L.dump()); return
         if not lim.ok(qty, price): h['no_buy'] = f'המנה ({qty * price:.2f}$) מתחת למינימום של הבורסה'; self._block('exch_min', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=qty * price); R.update(L.dump()); return
+        qk_ = qty; cap_ = float(self.cfg.get('max_order_usd') or 0)
+        if self.safe('cap_min_floor', True) and cap_ > 0 and qty * price > cap_:
+            # V0.11 (S0-04): the resting buy is compared with what _place sends under max_order_usd (V0.10 compared it with the uncut size, so a
+            # binding cap cancelled the buy and sent it again every other step, up to the harvest's daily cap)
+            qk_ = self._cap_qty(qty, price, cap_, lim, 'buy', False)
         if rec and not rec.get('final'):
             # 8.1: re-priced only when the level moved by more than 0.5% (a rising anchor would otherwise re-send it on every new high);
             # until then it rests up to 0.5% under the tested level, so it fills a little later and a little lower than the rule
-            if abs(float(rec.get('price') or 0) / price - 1) <= .005 and abs(float(rec['qty']) / qty - 1) <= .10:
+            if abs(float(rec.get('price') or 0) / price - 1) <= .005 and abs(float(rec['qty']) / qk_ - 1) <= .10:
                 R.update(L.dump()); self._hv_deep(h, R, vol, k, m, w, lim, fee, q['mid'], mn); return
             if not self._hv_room(rec, amt):
                 R.update(L.dump()); return                           # 9.9.24 (hv_cap_keep): the cap would not let the new level go out: the old one stays
@@ -4165,13 +4270,15 @@ class LiveBot:
         if b['state'] == 'idle':
             w = tb.get('placed')
             if tb.get('state') == 1 and w and w != b.get('last_window'):
+                wt_ = b.get('win_try') or {}
+                if wt_.get('w') == w and now < float(wt_.get('next') or 0) and self.safe('bid_window_retry', True): return      # V0.11 (S0-08): the next try comes later
                 gate_ = not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True)      # 9.9.6: a failed order read waits like a pause
                 if (self._pauses() or self.st.get('dq_entry') or gate_) and not any(h['kind'] in HALT_ENTRY for h in self.st['halts']) and self.safe('bid_window_pause_retry', True):
                     # 9.9.3 (Z13): a short pause (feed, plan, API, price check) at the moment the window opens no longer uses the day's window up
                     # (C7: nor does the clock's entry block)
                     if b.get('pause_note') != w: b['pause_note'] = w; self._event('skip', 'קניית טווח: ממתינה לסוף ההשהיה (' + ' · '.join(list(self._pauses().values()) + ([str(self.st['dq_entry'])] if self.st.get('dq_entry') else []) + (['מצב הפקודות בבורסה לא אושר בצעד הזה'] if gate_ else [])) + ')', code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy'))
                     return
-                b['last_window'] = w
+                lw0_ = b.get('last_window'); b['last_window'] = w
                 if self.blocked(entry=True, sleeve='bid'): self._event('skip', f"קניית טווח: לא הוצבה ({self._entry_why('bid')})", code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy')); return
                 tw_ = (self.plan or {}).get('twin') or {}; RL = self.cfg.get('rules') or {}
                 if RL.get('bid_no_buy_core0') and not self._relaxed('rule_a1_core0'):
@@ -4190,11 +4297,16 @@ class LiveBot:
                 u1_, nt_ = self._entry_usd('bid', usd)
                 if u1_ < usd - .01: self._event('bid', f'קניית טווח: הסכום הוקטן ל-{u1_:.2f}$ במקום {usd:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts)); usd = u1_
                 qty = lim.qty(usd / (level * 1.0026))
+                if self.safe('fit_min', True) and not lim.ok(qty, level):
+                    # V0.11 (S0-08): the range buy's share of this account is under one order the exchange takes: dormant (the window is used; V0.10
+                    # sent it anyway, to be refused as exch_min)
+                    self._dormant('bid', usd, lim.min_usd(level)); return
                 w_ts = _ts(w); exp = (w_ts + 86400 - 120) * 1000 if w_ts else (now + 86400 - 120) * 1000
                 if exp <= now * 1000 + 60000: self._block('bid_expired', 'קניית טווח: החלון נגמר לפני שהפקודה הוצבה', sleeve='bid', side='buy', want_usd=usd); return
                 self._scen('bid', level=level, usd=usd, window_s=max(exp / 1000. - now, 60.), hold_days=int(tb.get('hold_days') or 2))
                 rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp)
-                if rec and rec['status'] not in ('rejected',): b.update(state='resting', cid=rec['cid'], level=level, window=w, expire=exp / 1000, hold_days=int(tb.get('hold_days') or 2)); self._event('bid', f'קניית טווח הוצבה: {qty:.6f} BTC ב-{level:,.1f}$ עד {time.strftime("%d.%m %H:%M", time.gmtime(exp/1000))} UTC', push=True)
+                if rec and rec['status'] not in ('rejected',): b.update(state='resting', cid=rec['cid'], level=level, window=w, expire=exp / 1000, hold_days=int(tb.get('hold_days') or 2)); b.pop('win_try', None); self._event('bid', f'קניית טווח הוצבה: {qty:.6f} BTC ב-{level:,.1f}$ עד {time.strftime("%d.%m %H:%M", time.gmtime(exp/1000))} UTC', push=True)
+                elif self.safe('bid_window_retry', True): self._bid_retry(b, w, lw0_, rec, qty, level, now)
             return
         rec = self.st['orders'].get(b.get('cid') or '')
         if b['state'] == 'resting':
@@ -4218,6 +4330,24 @@ class LiveBot:
             if b.get('lot', 0.) <= lim.lot * 2 or not lim.ok(b['lot'], q['mid']):
                 if not self._merge_small('bid'): b.update(state='idle', lot=0. if b.get('lot', 0.) <= lim.lot * 2 else b['lot'])
             else: self._new_chase('bid', 'sell', b['lot'])
+
+    def _bid_retry(self, b, w, lw0, rec, qty, level, now):
+        """V0.11 (S0-08, safety.bid_window_retry): the range buy's window was marked used before the placement, so one refusal (a post-only
+        race, a minimum the exchange enforces above the published one, a send that did not go out) lost the whole daily window. A placement
+        that went nowhere is tried again in the same window: at the next step after a post-only race, else 10 minutes later, up to 3 tries.
+        A refusal for missing funds, or a size under a minimum learned from the refusal (dormant), uses the window as before."""
+        wt = b.get('win_try') or {}; n = (int(wt.get('n') or 0) if wt.get('w') == w else 0) + 1; note = str((rec or {}).get('note') or ''); nl = note.lower()
+        try: lim2 = self.venue.limits()
+        except Exception: lim2 = None
+        small = lim2 is not None and not lim2.ok(qty, level)
+        if n >= 3 or 'insufficient' in nl or small:
+            b.pop('win_try', None)                                       # the window stays used (last_window = w)
+            if small: self._dormant('bid', qty * level, lim2.min_usd(level))
+            return
+        po = 'post-only' in nl or 'post only' in nl or 'postonly' in nl
+        b['last_window'] = lw0; b['win_try'] = dict(w=w, n=n, next=now + (0. if po else 600.))
+        if wt.get('w') != w:                                             # one message per window
+            self._event('skip', f"קניית טווח: ההצבה לא יצאה ({note[:80] or 'לא נשלחה'}); תנוסה שוב באותו חלון, עד 3 ניסיונות", code='bid_retry', ctx=dict(sleeve='bid', side='buy', want_usd=qty * level))
 
     def _surprise_active(self):
         """9.9.3 (D1 hook): True within 24 hours of the plan's 'surprise' (a 4-hour move below R53's 5% level; the engine fills it, batch C3).
@@ -4305,7 +4435,7 @@ class LiveBot:
                 u1_, nt_ = self._entry_usd('swing', usd)
                 if u1_ < usd - .01: self._event('swing', f'תנודה קצרה: הסכום הוקטן ל-{u1_:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='swing', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts)); usd = u1_
                 qty = lim.qty(usd / (price * 1.0026))
-                if not lim.ok(qty, price): self._event('skip', f'תנודה קצרה: הסכום ({usd:.2f}$) מתחת למינימום של הבורסה', code='exch_min', ctx=dict(sleeve='swing', side='buy', want_usd=usd)); return
+                if not lim.ok(qty, price): self._dormant('swing', usd, lim.min_usd(price)); self._event('skip', f'תנודה קצרה: הסכום ({usd:.2f}$) מתחת למינימום של הבורסה', code='exch_min', ctx=dict(sleeve='swing', side='buy', want_usd=usd)); return
                 rec = self._place('swing', 'buy', qty, price, tif='GTD', expire_ms=(now + float(self.cfg['swing_entry_hours']) * 3600) * 1000)
                 if rec and rec['status'] != 'rejected': s.update(state='entry', cid=rec['cid'], p=p, lv=list(self._swing_levels(sw, True))); self._event('swing', f'תנודה קצרה: פקודת כניסה {qty:.6f} BTC ב-{price:,.1f}$ (סיכוי {p*100:.0f}%)', push=True)
             return
@@ -4370,6 +4500,11 @@ class LiveBot:
         else: L['capped'] = False
         want = tgt * eq / q['mid']; delta = want - L.get('lot', 0.)
         if self._chase_of('lab'): return
+        if self.safe('fit_min', True):
+            # V0.11 (S0-08): the lab's whole share under one order the exchange takes (10% of a 45$ account at 100%: 4.50$) never trades; V0.10 returned here in silence
+            mn_ = lim.min_usd(q['mid'])
+            if 0 < tgt * eq < mn_ * 1.02 and L.get('lot', 0.) * q['mid'] < mn_: self._dormant('lab', tgt * eq, mn_)
+            elif tgt * eq >= mn_ * 1.02: self._dormant_clear('lab')
         if abs(delta) * q['mid'] < max(lim.min_usd(q['mid']), eq * share * .1): return
         if delta > 0 and self.blocked(entry=True, sleeve='lab'): self._block(self._entry_code('lab'), 'כללי מעבדה: קנייה לא נשלחה (' + self._entry_why('lab') + ')', sleeve='lab', side='buy', want_usd=delta * q['mid']); return
         if delta > 0:
@@ -4482,6 +4617,7 @@ class LiveBot:
                                        swing_real=bool(self.safe('swing_real', False)), swing_paper=dict((self.st.get('swing_paper') or {}), trades=((self.st.get('swing_paper') or {}).get('trades') or [])[-10:]),
                                        rules=self.cfg.get('rules'), fees_known=self.st.get('fees_known'), cycle=self._cycle() or None, flows_prev=len(self.st.get('flows_prev') or []),
                                        dq_entry=self.st.get('dq_entry')))
+        if self.safe('fit_min', True): self.status['dormant'] = dict(self.st.get('dormant') or {})      # V0.11 (S0-08): the sleeves under the exchange minimum
 
     def cost_report(self, days=30):
         """7.8: what trading really cost on this account (live fills, last `days` days): slippage against the mid price when each order
@@ -4511,6 +4647,13 @@ class LiveBot:
                 new_ = [str(x) for x in k['lab_rules'] if str(x) not in set(self.cfg.get('lab_rules') or [])]
                 if new_ and not _consent('lab_rule', confirm):     # 9.9.2: removing a rule needs no phrase, adding one does
                     return dict(ok=False, error=f'הוספת כלל מעבדה לכסף אמיתי ({", ".join(new_[:3])}) דורשת אישור בלחיצה ({LAB_CONFIRM})', need_confirm=LAB_CONFIRM)
+            if k.get('max_order_usd') is not None and self.safe('cap_min_floor', True):
+                # V0.11 (S0-04): a cap of one order under the exchange's minimum refused every order (exits too); refused here, before anything changes
+                try: mo_ = float(k['max_order_usd'])
+                except Exception: return dict(ok=False, error='ערך לא תקין: max_order_usd')
+                mn_ = self._min_usd_now() if mo_ > 0 else None
+                if mn_ and mo_ < mn_ * 1.02:
+                    return dict(ok=False, error=f'תקרת פקודה אחת של {mo_:g}$ קטנה מהמינימום של הבורסה: לפחות {math.ceil(mn_ * 1.02 * 100) / 100:.2f}$, או 0 בלי תקרה')
             was_ = (self.dial(), float(self.cfg.get('max_equity_usd') or 0))
             for n_, lo, hi in (('risk_dial', .05, 1.), ('max_equity_usd', 0., 1e9), ('max_order_usd', 0., 1e9), ('lab_trial_share', 0., .5), ('reprice_minutes', 1., 240.)):
                 if k.get(n_) is not None:

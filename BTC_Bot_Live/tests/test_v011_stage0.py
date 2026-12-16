@@ -8,7 +8,11 @@ B1 (S0-01, S0-10, S0-17): the executor's books through a crash after a send, an 
 be read; real executors in live mode against the mock CEX.IO (tests/mock_cex.py on a free port, mock amounts only).
 B2 (S0-02, S0-07, S0-11): one entry gate for every sleeve (an entry-only block that ended no longer stops the harvest, the kill switch stops it
 too) and the end of entry-only blocks; the daily order caps no longer refuse V7's de-risking sells, exits and take-profit sells, and a chase
-counts once; another copy of the bot on the account blocks new buys in warn mode too. The same executors and mock."""
+counts once; another copy of the bot on the account blocks new buys in warn mode too. The same executors and mock.
+B3 (S0-03, S0-04, S0-08): the user's manual lot through a mode change and the emergency sale (counted once, and gone with the BTC); a cap of one
+order under the exchange minimum (sells and forced exits go out, set_risk refuses it, the harvest's resting buy is not re-sent under a cap); sizes
+under the minimum checked at the order's own price with the fee (the harvest typed hv_no_cash, the depth split, dormant sleeves on the page) and
+a refused range buy tried again in its window. The same executors and mock."""
 import os, sys, json, time, threading, http.client, shutil
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'
@@ -643,6 +647,147 @@ LSW2 = dict(one_gate=True, prune_entry_halts=True, expect_lift=False, expect_lif
 check('B2. the new switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; the gate codes kill_switch, halt_entry registered',
       all(cx2_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv2_ for k_, v_ in LSW2.items()) and 'kill_switch' in GA1.GATES and 'halt_entry' in GA1.GATES,
       [k_ for k_, v_ in LSW2.items() if cx2_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv2_])
+
+
+# ======================================================================================================================================
+# B3 (S0-03, S0-04, S0-08): the manual lot through a mode change and the emergency sale, max_order_usd under the exchange minimum, and sizes
+# under the minimum (the harvest's lot at the ask with the fee, the depth split, a sleeve too small for the account, a refused range buy). The
+# same real executors against the mock CEX.IO; every amount is a mock value. Each check fails on V0.10 and passes on the fix; each switch off
+# gives V0.10 back (checked too). Each section sets the halt mode itself (run_all: stop).
+import glob as _glob
+def blk3(b_, code=None):
+    out_ = []
+    for p_ in _glob.glob(f'{b_.dir}/blocks/*.jsonl'):
+        with open(p_, encoding='utf-8') as f_: out_ += [json.loads(l_) for l_ in f_ if l_.strip()]
+    return [x_ for x_ in out_ if code is None or x_.get('code') == code]
+def msent3(pre):
+    with MK.LK: return [s_['clientOrderId'] for s_ in MK.ST['sent'] if str(s_.get('clientOrderId') or '').startswith(pre)]
+def rc3(b_): return b_.st.get('reconcile') or {}
+def manual3(safety=None):
+    """mock 40$ and 0.0006 BTC; the books: core 0.0003 + the user's manual lot 0.0003 (kept, bought on the bot's page)"""
+    b_ = bot2(safety=safety, usd=40., btc=0.0006); b_.st['halt_mode'] = 'entry'; b_.st['core']['btc'] = 0.0003; b_.st['manual'] = dict(lot=0.0003, keep=0.0003); steps1(b_, 1); return b_
+def near3(a_, b_, tol=1e-9): return a_ is not None and b_ is not None and abs(float(a_) - float(b_)) <= tol
+
+
+# ---- B3 / S0-03 (E12 + E13): the manual lot through a mode change and the emergency sale
+def s03():
+    b_ = manual3(None); ok0_ = rec_ok(b_); b_.set_mode('off'); steps1(b_, 1); live1(b_); steps1(b_, 3); r_ = rc3(b_)
+    check('S0-03a. off -> live with the user\'s kept manual lot: the books equal the exchange (0.0006), the manual lot and its keep stay 0.0003 and the core holds the rest, no balance block '
+          '(V0.10: core = all the BTC plus the manual lot, books 0.0009 against 0.0006 and a balance block for good)',
+          ok0_ and near3(r_.get('books_btc'), 0.0006) and r_.get('ok') and near3(b_.st['manual']['lot'], 0.0003) and near3(b_.st['manual']['keep'], 0.0003) and near3(b_.st['core']['btc'], 0.0003) and 'balance' not in kinds(b_),
+          (r_, b_.st['manual'], b_.st['core']['btc'], kinds(b_)))
+    b_ = manual3(None); s_ = b_.set_mode('shadow'); steps1(b_, 1); sh_ = (dict(b_.st['manual']), b_.st['core']['btc'], dict(b_.st.get('manual_live') or {}))
+    live1(b_); steps1(b_, 3); r_ = rc3(b_)
+    check('S0-03b. live -> shadow -> live: the shadow copy does not count the manual lot twice, the live one waits aside and comes back: manual 0.0003 kept, core 0.0003, books = exchange',
+          s_.get('ok') and near3(sh_[0].get('lot'), 0.0003) and near3(sh_[1], 0.0003) and near3(sh_[2].get('keep'), 0.0003) and 'manual_live' not in b_.st
+          and near3(b_.st['manual']['lot'], 0.0003) and near3(b_.st['manual']['keep'], 0.0003) and near3(b_.st['core']['btc'], 0.0003) and r_.get('ok'), (s_, sh_, b_.st['manual'], r_))
+    b_ = manual3(None); b_.st['manual'] = dict(lot=0.0009, keep=0.0009); b_.set_mode('off'); live1(b_); steps1(b_, 2); r_ = rc3(b_)
+    check('S0-03f. a stale manual lot bigger than the exchange holds is capped by it at the next start (0.0009 -> 0.0006, the core 0), the books equal the exchange',
+          near3(b_.st['manual']['lot'], 0.0006) and b_.st['manual']['keep'] <= b_.st['manual']['lot'] + 1e-12 and near3(b_.st['core']['btc'], 0.) and r_.get('ok'), (b_.st['manual'], b_.st['core']['btc'], r_))
+    b_ = manual3(None); b_.st['lab']['lots'] = {'r1': 0.0001}; l_ = b_.liquidate('מכור הכול'); b_.st.pop('liq_pending', None); steps1(b_, 4); r_ = rc3(b_)
+    check('S0-03c. "sell everything": the exchange holds 0 BTC and so do the books: the manual lot is 0 (keep 0) and the lab\'s lots are gone, the reconciliation is ok '
+          '(V0.10: the 0.0003 manual lot stayed in the books, a mismatch for good)',
+          l_.get('ok') and mbtc() < 1e-9 and near3(b_.st['manual']['lot'], 0.) and near3(b_.st['manual'].get('keep'), 0.) and b_.st['lab'].get('lots') == {} and r_.get('ok'), (l_, mbtc(), b_.st['manual'], b_.st['lab'], r_))
+    b_ = bot2(usd=40., btc=0.0006); b_.st['halt_mode'] = 'entry'; b_.st['manual'] = dict(lot=0., keep=0.); q_ = b_.last_quote
+    w_ = mord('web4471', 'SELL', 0.0001, round(q_['ask'] * 1.5, 1)); steps1(b_, 2); ex_ = (b_.st['orders'].get(w_) or {}).get('external')
+    l_ = b_.liquidate('מכור הכול'); b_.st.pop('liq_pending', None); steps1(b_, 4); r_ = rc3(b_); st_ = mstat(w_)
+    check('S0-03d. a website sell holding 0.0001 BTC is kept by the emergency sale; that BTC is the manual lot afterwards, so the books equal the exchange '
+          '(V0.10: the core was zeroed and the held BTC was in no book: books 0 against 0.0001)', ex_ and st_ == 'NEW' and near3(mbtc(), 0.0001) and near3(b_.st['manual']['lot'], 0.0001) and r_.get('ok'),
+          (ex_, st_, mbtc(), b_.st['manual'], r_))
+    b_ = manual3(dict(manual_reset=False)); b_.set_mode('off'); live1(b_); steps1(b_, 3); r1_ = rc3(b_)
+    b_ = manual3(dict(manual_reset=False)); b_.liquidate('מכור הכול'); b_.st.pop('liq_pending', None); steps1(b_, 4); r2_ = rc3(b_)
+    check('S0-03e. switch live.safety.manual_reset off: V0.10 (off -> live books 0.0009 against 0.0006; after "sell everything" the manual lot stays and the reconciliation is not ok)',
+          near3(r1_.get('books_btc'), 0.0009) and not r1_.get('ok') and near3(b_.st['manual']['lot'], 0.0003) and not r2_.get('ok'), (r1_, b_.st['manual'], r2_))
+sect('S0-03', s03)
+
+
+# ---- B3 / S0-04 (E05): max_order_usd under the exchange minimum (mock minimum 10$)
+def s04():
+    b_ = bot2(usd=80., btc=0.0006, max_order_usd=9.); b_.st['pauses'] = {}; q_ = b_.last_quote
+    rt_ = b_._place('harvest', 'sell', 0.0003, round(q_['ask'] * 1.01, 1)); rf_ = b_._place('swing', 'sell', 0.0003, round(q_['bid'] * .99, 1), force=True)
+    ry_ = b_._place('core', 'buy', 0.0003, round(q_['bid'] * .95, 1))
+    check('S0-04a. cap 9$ under the 10$ minimum: a take-profit sell goes out as one minimum order (>= 10$), a forced exit goes out whole (0.0003), a buy keeps the user\'s cap (refused) '
+          '(V0.10: both sells refused as under the minimum on every step, stops and V7\'s de-risking sells included)',
+          ok_rec(rt_) and float(rt_['qty']) * float(rt_['price']) >= 10. and float(rt_['qty']) < 0.0003 and ok_rec(rf_) and near3(rf_['qty'], 0.0003) and ry_ is None,
+          (rt_ and (rt_['qty'], rt_['price'], rt_.get('status')), rf_ and (rf_['qty'], rf_.get('status')), ry_))
+    d0_ = b_.dial(); r1_ = b_.set_risk(max_order_usd=1.); r2_ = b_.set_risk(risk_dial=.5, max_order_usd=5.); c_ = (b_.cfg.get('max_order_usd'), b_.dial())
+    r3_ = b_.set_risk(max_order_usd=0.); r4_ = b_.set_risk(max_order_usd=20.)
+    check('S0-04b. set_risk refuses a cap under the minimum (1$, 5$) with the minimum in the answer, before anything changes (the dial sent with it is not applied); 0 (no cap) and 20$ are taken',
+          r1_.get('ok') is False and '10.20' in str(r1_.get('error')) and r2_.get('ok') is False and c_ == (9., d0_) and r3_.get('ok') and r4_.get('ok') and b_.cfg.get('max_order_usd') == 20.,
+          (r1_, r2_, c_, r3_.get('ok'), r4_.get('ok')))
+    for on_ in (True, False):
+        b_ = bot2(safety=None if on_ else dict(cap_min_floor=False), usd=80., max_order_usd=12.); hv_real(b_, 30.); n0_ = len(msent3('blha')); steps1(b_, 8, dt=10.); n_ = len(msent3('blha')) - n0_
+        if on_:
+            check('S0-04c. the harvest under a binding cap (12$, its lot 15$): one buy rests for 8 steps (V0.10 cancelled it and sent it again every other step: 4 buys in 8 steps)', n_ == 1 and len(mopen('blha', 'BUY')) == 1, (n_, mopen('blha')))
+        else: hc_ = n_
+    b_ = bot2(safety=dict(cap_min_floor=False), usd=80., btc=0.0006, max_order_usd=9.); b_.st['pauses'] = {}; q_ = b_.last_quote
+    rt_ = b_._place('harvest', 'sell', 0.0003, round(q_['ask'] * 1.01, 1)); rf_ = b_._place('swing', 'sell', 0.0003, round(q_['bid'] * .99, 1), force=True); r1_ = b_.set_risk(max_order_usd=1.)
+    check('S0-04d. switch live.safety.cap_min_floor off: V0.10 (both sells refused, set_risk takes 1$, the harvest\'s buy re-sent under the cap)', rt_ is None and rf_ is None and r1_.get('ok') and hc_ > 1, (rt_, rf_, r1_.get('ok'), hc_))
+sect('S0-04', s04)
+
+
+# ---- B3 / S0-08 (E04 + E06 + E09 + E10 + E26): sizes under the exchange minimum, sleeves dormant in silence, a refused range buy
+def s08():
+    LOT3 = lambda: [dict(id=1, t=clock(), q=0.0003, ent=48500. * 1.03, lv=48500. * 1.03, tp=60000., amt=15., vol=.02)]
+    b_ = bot2(usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; hv_real(b_, 10.02, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; steps1(b_, 3); h_ = b_.st['harvest']
+    bl_ = [x_['code'] for x_ in blk3(b_) if x_.get('sleeve') == 'harvest' and x_.get('side') == 'buy']
+    check('S0-08a. the harvest\'s cash (10.02$) covers the minimum at the mid but its order at the ask with the fee is 9.99$: typed as no cash for a lot (hv_no_cash), recorded dormant, no exch_min line '
+          '(V0.10: "the lot is under the minimum" as exch_min every step, money the release never saw)', h_.get('no_buy_code') == 'hv_no_cash' and 'hv_no_cash' in bl_ and 'exch_min' not in bl_
+          and (b_.st.get('dormant') or {}).get('harvest') and not mopen('blha', 'BUY') and 'harvest' in (b_.status.get('dormant') or {}), (h_.get('no_buy'), h_.get('no_buy_code'), bl_, b_.st.get('dormant')))
+    d0_ = 'harvest' in (b_.st.get('dormant') or {}); hv_real(b_, 10.10, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; n0_ = len(msent3('blha'))
+    steps1(b_, 1); ob_ = [c_ for c_ in msent3('blha')[n0_:] if (b_.st['orders'].get(c_) or {}).get('side') == 'buy']; r_ = b_.st['orders'].get(ob_[0]) if ob_ else {}
+    check('S0-08a2. ...with 10.10$ the same lot is sent (one BUY of at least 10$) and the dormant record goes', d0_ and len(ob_) == 1 and r_.get('side') == 'buy' and float(r_['qty']) * float(r_['price']) >= 10.
+          and b_.st['harvest'].get('no_buy_code') != 'hv_no_cash' and 'harvest' not in (b_.st.get('dormant') or {}), (ob_, r_ and (r_.get('qty'), r_.get('price')), b_.st['harvest'].get('no_buy'), b_.st.get('dormant')))
+    b_ = bot2(usd=80., exec_split=True); b_.st['halt_mode'] = 'entry'
+    b_.venue.learned['baseMin'] = 0.00026; b_.venue.learned['baseMin_t'] = time.time(); b_.venue._lim = None; b_.depth_fn = lambda side: 0.0002
+    r_ = b_._place('core', 'buy', 0.000516, b_.last_quote['bid'])
+    check('S0-08b. the depth split with a learned minimum (0.00026 BTC, 12.61$): a 25$ core buy is sent whole, not cut to a 12.51$ slice under the minimum (V0.10: refused every time)',
+          ok_rec(r_) and near3(r_['qty'], 0.000516), r_ and (r_.get('qty'), r_.get('status')))
+    b_ = bot2(usd=45., lab_rules=['r1']); b_.st['halt_mode'] = 'entry'; b_.cfg['sleeves']['lab'] = True; pl_ = dict(PLAN1, lab=[dict(id='r1', target=1.)]); steps1(b_, 3, plan=pl_)
+    dl_ = blk3(b_, 'sleeve_dormant'); d1_ = dict((b_.st.get('dormant') or {}).get('lab') or {}); sd_ = dict(b_.status.get('dormant') or {})
+    with MK.LK: MK.ST['bal']['USD'] = 300.
+    steps1(b_, 3, plan=pl_)
+    check('S0-08c. a lab rule at 100% on a 45$ account (its share 4.50$): dormant on the page and one sleeve_dormant line, no order; with 300$ the lab trades and the record goes '
+          '(V0.10: nothing traded and nothing said so)', d1_.get('want') == 4.5 and d1_.get('min') == 10. and len(dl_) == 1 and 'lab' in sd_ and 'lab' not in (b_.st.get('dormant') or {}) and len(msent3('blla')) >= 1,
+          (d1_, len(dl_), sd_, b_.st.get('dormant'), msent3('blla')))
+    w_ = time.strftime('%Y-%m-%dT%H:00:00', time.gmtime(clock()))
+    plb_ = dict(PLAN1, twin=dict(value=80., capital=80., core_target=0., decision_day='2099-01-01', bid=dict(state=1, placed=w_, level=48000., notional=20., hold_days=2)))
+    for on_ in (True, False):
+        b_ = bot2(safety=None if on_ else dict(bid_window_retry=False), usd=80.); b_.st['halt_mode'] = 'entry'; b_.cfg['sleeves']['bid'] = True; n0_ = len(msent3('blbi'))
+        with MK.LK: MK.ST['real_base_min'] = 0.01                     # the exchange refuses once, naming a minimum too big to be believed (not learned)
+        steps1(b_, 1, plan=plb_); b1_ = dict(b_.st['bid'])
+        with MK.LK: MK.ST['real_base_min'] = None
+        CLK[0] += 300; steps1(b_, 1, plan=plb_); n1_ = len(msent3('blbi')) - n0_
+        CLK[0] += 360; steps1(b_, 2, plan=plb_); n2_ = len(msent3('blbi')) - n0_; b2_ = dict(b_.st['bid'])
+        if on_:
+            check('S0-08d. a range buy refused once is tried again in its window 10 minutes later (not before), and the window is marked used only when it rests; one bid_retry line '
+                  '(V0.10: one refusal used up the whole day\'s window)', b1_.get('last_window') != w_ and (b1_.get('win_try') or {}).get('w') == w_ and n1_ == 1 and n2_ == 2
+                  and b2_.get('state') == 'resting' and b2_.get('last_window') == w_ and 'win_try' not in b2_ and len(blk3(b_, 'bid_retry')) == 1, (b1_, n1_, n2_, b2_))
+            bb_ = b_.st['bid']; bb_.update(state='idle', last_window=None); bb_.pop('win_try', None); w2_ = '2099-01-01T00:00:00'
+            b_._bid_retry(bb_, w2_, None, dict(status='rejected', note='Insufficient funds'), 0.0004, 48000., clock()); f1_ = dict(bb_); bb_['last_window'] = None
+            b_._bid_retry(bb_, w2_, None, dict(status='rejected', note='x'), 0.0004, 48000., clock()); b_._bid_retry(bb_, w2_, None, dict(status='rejected', note='x'), 0.0004, 48000., clock()); f2_ = dict(bb_)
+            b_._bid_retry(bb_, w2_, None, dict(status='rejected', note='x'), 0.0004, 48000., clock()); f3_ = dict(bb_)
+            check('S0-08e. ...a refusal for missing funds uses the window at once; other refusals are tried at most 3 times in a window, then it is used', 'win_try' not in f1_ and f1_.get('last_window') is None
+                  and (f2_.get('win_try') or {}).get('n') == 2 and 'win_try' not in f3_, (f1_, f2_, f3_))
+        else:
+            check('S0-08f. switch live.safety.bid_window_retry off: V0.10 (the refused range buy used its window; no second try)', b1_.get('last_window') == w_ and n2_ == 1, (b1_, n2_))
+    sw3_ = dict(fit_min=False)
+    b_ = bot2(safety=sw3_, usd=80., btc=0.0003); hv_real(b_, 10.02, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; steps1(b_, 2); h_ = b_.st['harvest']
+    b2_ = bot2(safety=sw3_, usd=80., exec_split=True); b2_.venue.learned['baseMin'] = 0.00026; b2_.venue.learned['baseMin_t'] = time.time(); b2_.venue._lim = None; b2_.depth_fn = lambda side: 0.0002
+    r_ = b2_._place('core', 'buy', 0.000516, b2_.last_quote['bid'])
+    b3_ = bot2(safety=sw3_, usd=45., lab_rules=['r1']); b3_.cfg['sleeves']['lab'] = True; steps1(b3_, 3, plan=dict(PLAN1, lab=[dict(id='r1', target=1.)]))
+    check('S0-08g. switch live.safety.fit_min off: V0.10 (the harvest\'s lot written as exch_min with no code, the split cut under the minimum and refused, the lab silent with no dormant record)',
+          'exch_min' in [x_['code'] for x_ in blk3(b_)] and 'no_buy_code' not in h_ and r_ is None and not b3_.st.get('dormant') and not blk3(b3_, 'sleeve_dormant') and 'dormant' not in b3_.status,
+          (h_.get('no_buy'), r_, b3_.st.get('dormant')))
+sect('S0-08', s08)
+
+# ---- B3: the switches are in config.example.json (live.safety), explained in _doc_V0.11, and on the safety page (V006_SAFE); the gate codes are registered
+cx3_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv3_ = cx3_.get('_doc_V0.11') or {}
+LSW3 = dict(manual_reset=True, cap_min_floor=True, fit_min=True, bid_window_retry=True)
+check('B3. the new switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; the gate codes sleeve_dormant, bid_retry registered',
+      all(cx3_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv3_ for k_, v_ in LSW3.items()) and 'sleeve_dormant' in GA1.GATES and 'bid_retry' in GA1.GATES,
+      [k_ for k_, v_ in LSW3.items() if cx3_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv3_])
+
 mks_.shutdown(); mks_.server_close()
 for h_ in B1H: shutil.rmtree(h_, ignore_errors=True)
 
