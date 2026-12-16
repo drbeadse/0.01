@@ -2132,31 +2132,51 @@ def compute_heavy(D, K, AH, seed74, seed76, path):
     with open(path, 'wb') as f: pickle.dump(out, f, protocol=5)
     return path
 
+_HEAVY = {}
+
+def _heavy_entry(path):
+    """forked worker (fork start method: D, K and the snapshot modules are inherited, never pickled)"""
+    compute_heavy(_HEAVY['D'], _HEAVY['K'], _HEAVY['AH'], SEEDS['B7.4'], SEEDS['B7.6'], path)
+
 def compute(D, K, mods, cov, cm_end, workers=2):
     AH, RM = mods['allhz'], mods['rangemodel']
     res = {}
     path = os.path.join(lib.SCRATCH, 'b7_heavy_%d.pkl' % os.getpid())
+    proc = None
     if workers >= 2:
         import multiprocessing as mp
-        ctx = mp.get_context('fork'); pool = ctx.Pool(1)
-        job = pool.apply_async(compute_heavy, (D, K, AH, SEEDS['B7.4'], SEEDS['B7.6'], path))
-    else: job = None; compute_heavy(D, K, AH, SEEDS['B7.4'], SEEDS['B7.6'], path)
+        _HEAVY.update(D=D, K=K, AH=AH)
+        proc = mp.get_context('fork').Process(target=_heavy_entry, args=(path,)); proc.start()
+    else: compute_heavy(D, K, AH, SEEDS['B7.4'], SEEDS['B7.6'], path)
     res['B7.1'] = run_b71(D, K, cov, cm_end, SEEDS['B7.1'])
     res['B7.3'] = run_b73(D, K, SEEDS['B7.3'])
     res['B7.5'] = run_b75(D, K, RM, SEEDS['B7.5'])
     res['B7.2'] = run_b72(D, K, SEEDS['B7.2'], cov)
-    if job is not None:
-        job.get(); pool.close(); pool.join()
+    if proc is not None:
+        proc.join()
+        if proc.exitcode != 0: raise RuntimeError(f'the B7.4/B7.6 worker failed (exit code {proc.exitcode})')
     with open(path, 'rb') as f: res.update(pickle.load(f))
     os.remove(path)
     return res
+
+RELAUNCH_NOTE = ('rerun after the first launch failed before any result (D-B7-11: the B7.4/B7.6 worker task could not be sent to a process pool, '
+                 'a module object cannot be pickled; the launcher now forks a process; no outcome was printed or written)')
+
+def first_launch_keys(REG):
+    rows = [r for r in REG.T.rows() if 'batch B7 (volatility, distribution and band forecasts)' in r.get('name', '') and r.get('kind') == 'test' and r.get('status') == 'registered']
+    return {r['name'].split(' ')[0]: r['key'] for r in rows}
 
 def main():
     global LOGF
     t0 = time.time(); os.makedirs(OUTD, exist_ok=True); LOGF = os.path.join(OUTD, 'run_log.txt')
     prereg = lib.check_prereg(); lib.check_snapshot()
     mods, snaph = snapshot_bot_modules()
-    REG = lib.register(); K = register_all(REG); log('registered', len(K), 'trials')
+    REG = lib.register(); K0 = first_launch_keys(REG)
+    if K0:      # the first launch registered the 39 arms and failed before any result: archive those lines, register the rerun (2.9)
+        for arm, k in K0.items(): REG.update(k, 'archived', note=RELAUNCH_NOTE)
+        K = register_all(REG, kind='variant', note=RELAUNCH_NOTE)
+    else: K = register_all(REG)
+    log('registered', len(K), 'trials', '(rerun of a failed launch; first-launch keys archived)' if K0 else '')
     D = build_data(True); cov, cm_end = covariates(D)
     # the reference recomputed here must equal lib.har_benchmark exactly (h = 1, 7; smear and not)
     chk = {}
@@ -2170,7 +2190,7 @@ def main():
     res = compute(D, K, mods, cov, cm_end, workers=2)
     REG.vault_open('B7')
     res['family'] = assemble(res, K, cov, SEEDS['B7.1'])
-    res['keys'] = K; res['prereg_sha256'] = prereg; res['snapshot_B7'] = snaph; res['checks'] = D.checks; res['cm_end'] = str(cm_end)
+    res['keys'] = K; res['first_launch_keys'] = K0; res['prereg_sha256'] = prereg; res['snapshot_B7'] = snaph; res['checks'] = D.checks; res['cm_end'] = str(cm_end)
     res['code_sha256'] = {os.path.basename(p): lib.sha256_file(p) for p in code_files() if os.path.exists(p)}
     res['elapsed_s'] = time.time() - t0
     res['trial_status'] = update_register(res, REG, K)
