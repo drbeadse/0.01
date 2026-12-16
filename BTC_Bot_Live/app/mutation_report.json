@@ -299,8 +299,8 @@
    "test": "test_v9924e_gap.py",
    "caught": true,
    "by": [
-    "1b. every code the executor can write is in the registry (the literal ones, one per p",
-    "1f. the executor imports what it imported before (the ledger is written with the stan"
+    "4a. a blocked buy with no measured percent: in at the open of the first minute after ",
+    "4c. nothing at or before the block's minute and nothing after the horizon is read: ga"
    ]
   },
   {
@@ -374,7 +374,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "the same prices: no buy is cancelled (38, [('blha180000002000042', 'buy', 0.0002703, ",
+    "the same prices: no buy is cancelled (38, [('blha180000002000018', 'buy', 0.0002703, ",
     "the same prices: three buys sent (depth 3), not 40 40"
    ]
   },
@@ -384,7 +384,7 @@
    "test": "test_v9924i_hvchurn.py",
    "caught": true,
    "by": [
-    "at the cap the resting buys stay on the book ([], ['blha180000002000094', 'blha180000",
+    "at the cap the resting buys stay on the book ([], ['blha180000002000010', 'blha180000",
     "...and the gate is written with its code ['hv_daycap']"
    ]
   },
@@ -395,7 +395,7 @@
    "caught": true,
    "by": [
     "2a. V0.01 is later than every old version ",
-    "3a. 9.9.24 -> V0.09 is an upgrade: the old folder now runs V0.09 (2, ['בתיקייה ההיא ג"
+    "3a. 9.9.24 -> V0.10 is an upgrade: the old folder now runs V0.10 (2, ['בתיקייה ההיא ג"
    ]
   },
   {
@@ -1236,5 +1236,5 @@
   }
  ],
  "made": "2026-12-16",
- "secs": 4596
+ "secs": 4737
 }
