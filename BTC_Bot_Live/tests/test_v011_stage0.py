@@ -359,7 +359,7 @@ def s10():
     b_, H_ = run(dict(lost_hold=False))
     check('S0-10b. switch live.safety.lost_hold off: V0.10 (two buys, core 0.0006)', len({f_[0] for f_ in blco_fills()}) == 2 and abs(b_.st['core']['btc'] - 0.0006) < 1e-9, (blco_fills(), b_.st['core']['btc']))
     # the core sleeve on: a new daily target during the hold must not send the whole move again (the hold is by sleeve, not by chase)
-    mreset(); b_ = bot1(sleeves=True); live1(b_); steps1(b_)
+    mreset(); b_ = bot1(sleeves=True); live1(b_); steps1(b_); b_.st['halt_mode'] = 'warn'          # (the hidden fill is a balance mismatch: a warning here, not a stop)
     tgt_ = 0.0003 * 48500. / b_.eq_used(b_.last_quote); pl1_ = dict(PLAN1, twin=dict(core_target=tgt_, decision_day='2099-01-01'))
     H_, undo = lost_patch(400); mid_ = None
     try:

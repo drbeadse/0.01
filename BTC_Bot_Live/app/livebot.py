@@ -679,6 +679,11 @@ class LiveBot:
         with self.lock:
             p = f'{self.dir}/state.json'; fs = bool(self.safe('state_fsync', True)); gens = bool(self.safe('state_gens', True))
             if self.safe('orphan_recover', True): self.st['saved_at'] = self.clock()
+            if not gens:                                  # turned off: no older copy is left behind to be loaded later as a stale fallback
+                for g_ in (p + '.1', p + '.2'):
+                    if os.path.exists(g_):
+                        try: os.remove(g_)
+                        except OSError: pass
             if not fs and not gens and not getattr(self, '_bad_state', None):
                 json.dump(self.st, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, default=str); os.replace(p + '.tmp', p); return
             bad_ = list(getattr(self, '_bad_state', None) or [])
