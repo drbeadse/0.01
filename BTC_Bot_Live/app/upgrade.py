@@ -513,6 +513,18 @@ def move_back(home, log=print, stop=None):
     log('moved back', back); return dict(ok=True, src=src, moved_back=back)
 
 
+def staged_continue_allowed():
+    """V0.10: may a continue staged from the page be applied at the next start? (not when the run says no continuity at all: the tests)"""
+    return os.environ.get('BOT_NO_CONTINUE') != '1'
+
+
+def continue_staged(home):
+    """V0.10: the user asked on the control page to continue a folder (continue_from.json): applied at start even when the automatic
+    continue is off (after a move back, continuity.auto false, or not on Windows). Until V0.09 that request was applied only when
+    continue_on() was true, so the page restarted the bot, said it continues, and nothing moved."""
+    return staged_continue_allowed() and os.path.isfile(os.path.join(home, 'state', 'continue_from.json'))
+
+
 def continue_on(home):
     """the switch, read before config.json exists (the first start of a new folder reads the example's default)"""
     if os.environ.get('BOT_NO_CONTINUE') == '1' or os.path.exists(os.path.join(home, NO_CONTINUE)): return False

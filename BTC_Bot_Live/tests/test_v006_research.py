@@ -66,6 +66,37 @@ check('5d. when its time comes it applies by itself, with a message', due == ['a
 check('5e. without an approval it is not even queued', not E.gov_request('ai_authority', 'x', {}, check=lambda: False, err='no')['ok'])
 O = [json.loads(x) for x in open(f'{home}/state/overrides.jsonl', encoding='utf-8')]
 check('5f. the overrides journal holds every request and cancel', {o['what'] for o in O} >= {'gov_request', 'gov_cancel'}, O)
+# V0.10 (the user's report on V0.09: no confirmation to click, the buttons do not really work)
+r0 = E.gov_request('ai_authority', 'x', {}, check=lambda: False, err='no')
+check('5g. a missing approval says so (need_confirm), so the page offers its approval button', r0.get('need_confirm') is True and r0['error'] == 'no', r0)
+r1 = E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True); G1 = E._gov_load()['pending']['ai_authority']
+time.sleep(1.1); r2 = E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True); G2 = E._gov_load()['pending']['ai_authority']
+check('5h. a second request of a waiting change keeps its clock (V0.09 started the 24 hours again on every click) and says so',
+      r2['ok'] and r2['pending'] and r2.get('already') and r2['at'] == r1['at'] and G2['asked'] == G1['asked'] and G2['at'] == G1['at'] and r1['at'] in r2['note'], (r1, r2, G1, G2))
+E.gov_cancel('ai_authority', 'test')
+r3 = E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True, pre=lambda: 'אין חשבון בכסף אמיתי')
+check('5i. a change that could not apply when it comes due is refused now, with the reason (V0.09 queued it and it failed a day later)',
+      not r3['ok'] and 'אין חשבון בכסף אמיתי' in r3['error'] and 'ai_authority' not in E._gov_load()['pending'], r3)
+gv = E.gov_of('harvest_real:main')
+check('5j. the pages read one kind: waiting, and the last result with its reason', set(gv) >= {'on', 'delay_h', 'pending', 'last'} and gv['pending'] is None, gv)
+ctl = E.control_view()['state']
+check('5k. the control view carries the waiting time and the last result of the harvest and the AI authority, the halts and the risk groups',
+      all(k in ctl['harvest_real'] for k in ('pending', 'last', 'delay_h')) and all(k in ctl['ai_authority'] for k in ('pending', 'last')) and 'halts' in ctl['live_on']
+      and 'halts' in ctl['liquidate'] and 'groups' in ctl['risk_reset'], {k: ctl.get(k) for k in ('harvest_real', 'ai_authority', 'live_on', 'risk_reset')})
+src_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
+check('5l. the harvest route checks the request against what set_harvest needs (hv_real_check) before it queues it, and says when a request is cancelled',
+      "pre=lambda: bot.hv_real_check(budget=b.get('budget'))" in src_ and "r['note']='הבקשה הממתינה להעביר את הקציר לכסף אמיתי בוטלה" in src_ and "gov_harvest=gov_of('harvest_real:'+b_.name)" in src_)
+# V0.10 (the verifier, round 2): the budget of a waiting harvest request is set aside in its account, on every request, cancel and minute
+class _B:
+    def __init__(s): s.calls = []
+    def hv_set_reserve(s, on, budget=None): s.calls.append((on, budget))
+fb_ = _B(); E.ACCTS['zz'] = fb_
+E.gov_request('harvest_real:zz', 'x', dict(acct='zz', budget=25.), check=lambda: True); c1 = list(fb_.calls)
+E.gov_tick(); c2 = list(fb_.calls); E.gov_cancel('harvest_real:zz', 'test'); c3 = list(fb_.calls); E.ACCTS.pop('zz', None)
+check('5m. a waiting harvest request sets its budget aside in its account (request, every minute) and gives it back when cancelled',
+      c1[-1:] == [(True, 25.)] and c2[-1:] == [(True, 25.)] and c3[-1:] == [(False, None)], (c1, c2, c3))
+check('5n. the cancel route says on which page the request was cancelled, and answers with the request\'s state',
+      "{'live':'בוטל בדף חשבון אמיתי'}.get(str(b.get('where') or ''),'בוטל בדף בקרה')" in src_ and "r_['gov']=gov_of(k_)" in src_)
 
 # ---- 6. the board
 rec = [dict(src='bad', n=100, right=30, wrong=70), dict(src='coin', n=100, right=50, wrong=50), dict(src='new', n=5, right=1, wrong=4)]

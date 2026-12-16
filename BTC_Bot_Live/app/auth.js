@@ -1,6 +1,7 @@
 /* V0.02: the authority card (authority.py), on the live and the loop pages. One element, <section id="authcard"></section>.
    It reads /api/loop (the authority's state) and posts /api/loop/authority with the page's token. Turning it on asks once. */
 (function () {
+  var LAST = null;      // V0.10: the last answer; the card is redrawn right after it, which erased it at once (the click looked like nothing)
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function tok() { var m = document.querySelector('meta[name=bot-token]'); return m ? m.content : ''; }
   function post(action) {
@@ -17,11 +18,11 @@
          : 'כבויה. כשהיא פעילה: מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 מושהה והכסף שלו עובר לליבה; מועמד בלולאה עולה בהדרגה (25%, 50%, 100%); לקח שסיים את הצל מקודם; מוח ה-AI מקבל סמכות כשהוא מועמד. כל פעולה נשלחת אליך.'));
     if (on && A.dd_pct != null) box.appendChild(el('div', 'm', 'ירידה מהשיא עכשיו: ' + A.dd_pct + '% · היום: ' + (A.day_pct || 0) + '%'));
     var row = el('div', 'row'); box.appendChild(row);
-    var msg = el('span', 'm');
+    var msg = el('span', LAST ? LAST.cls : 'm', LAST && Date.now() - LAST.at < 120000 ? LAST.t : '');
     function btn(t, action, ask, cls) {
       var b = el('button', cls || 's', t); b.onclick = function () {
-        if (ask && !confirm(ask)) return; msg.textContent = 'שולח…';
-        post(action).then(function (r) { msg.textContent = r.ok ? 'בוצע' : (r.error || 'לא בוצע'); load(host); });
+        if (ask && !confirm(ask)) { LAST = { t: t + ': בוטל, לא נשלח דבר', cls: 'm', at: Date.now() }; msg.textContent = LAST.t; return; } msg.textContent = 'שולח…';
+        post(action).then(function (r) { LAST = { t: t + ': ' + (r.ok ? 'בוצע' : 'לא בוצע · ' + (r.error || '')), cls: r.ok ? 'm ok' : 'm bad', at: Date.now() }; msg.textContent = LAST.t; msg.className = LAST.cls; load(host); });
       }; row.appendChild(b);
     }
     if (!on) btn('הפעל סמכות מלאה במעטפת', 'on', 'להפעיל את הסמכות? המערכת תוכל להשהות מסלול, להעביר כסף לליבה, לקדם לקחים ולהגדיל מועמדים בתוך מעטפת של כל החשבון, ותיעצר בירידה של 20%. כל פעולה תישלח אליך, ולחיצה אחת מכבה הכול.', 's p');

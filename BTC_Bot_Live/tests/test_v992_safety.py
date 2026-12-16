@@ -78,6 +78,9 @@ r = bot.resume(); kinds = [h['kind'] for h in bot.st['halts']]
 check('3 resume without a kind lifts the manual stop but not the balance halt', kinds == ['balance'], kinds)
 r = bot.resume('balance'); check('3 the balance halt needs its phrase', not r['ok'] and r.get('need_confirm') == LB.RESUME_CONFIRM, r)
 r = bot.resume('balance', LB.RESUME_CONFIRM); check('3 with the phrase it is lifted', r['ok'] and not bot.st['halts'], (r, bot.st['halts']))
+check('3 V0.10: the answer says what was lifted', r.get('lifted') == ['balance'], r)
+bot.halt('manual', 'me'); r = bot.resume('twin', LB.TWIN_CONFIRM)
+check('3 V0.10: with no halt of that kind the answer says nothing was lifted (the control page said "done")', r.get('ok') and r.get('lifted') == [] and r.get('halts') == ['manual'], r)
 b9 = mk(safety=dict(resume_needs_kind=False)); b9.halt('balance', 'm', cancel=False); b9.resume()
 check('3 switch off: 9.9.1 behaviour (resume clears everything)', not b9.st['halts'], b9.st['halts'])
 

@@ -81,6 +81,13 @@ check('5b. a folder that already has its own state does not continue anything', 
 root4 = tempfile.mkdtemp(); TMP.append(root4)
 o4 = bot_folder(root4, 'A', '9.9.23', live=True); n4 = bot_folder(root4, 'B', '0.03', live=None)
 os.makedirs(os.path.join(n4, 'state')); UPG.stage_continue(n4, o4)
+# V0.10: a continue the user staged on the page is applied at start even where the automatic one is off (a move back, continuity.auto false,
+# not Windows); V0.09 restarted the bot, said it continues, and moved nothing. BOT_NO_CONTINUE=1 (the test runners) still turns it off.
+_nc = os.environ.pop('BOT_NO_CONTINUE', None); open(os.path.join(n4, UPG.NO_CONTINUE), 'w').write('x')
+st5 = (UPG.continue_on(n4), UPG.continue_staged(n4)); os.environ['BOT_NO_CONTINUE'] = '1'; st5n = UPG.continue_staged(n4)
+os.remove(os.path.join(n4, UPG.NO_CONTINUE)); os.environ.pop('BOT_NO_CONTINUE', None)
+if _nc is not None: os.environ['BOT_NO_CONTINUE'] = _nc
+check('5d. a continue staged on the page is applied even with the automatic continue off, but not under BOT_NO_CONTINUE=1', st5 == (False, True) and st5n is False, (st5, st5n))
 r4 = UPG.auto_continue(n4, log=lambda *a: None, stop=stop_ok)
 check('5c. a continue staged from the page (after the first start made a fresh state): the fresh state is kept aside, the old one comes',
       r4 and r4['ok'] and r4['kept_aside'] and os.path.isfile(os.path.join(n4, 'state', 'run.json')) and not os.path.exists(os.path.join(n4, 'state', 'continue_from.json')), r4)
@@ -88,7 +95,7 @@ check('5c. a continue staged from the page (after the first start made a fresh s
 # ---- 6. the engine and the runners
 eng = open(os.path.join(here, '..', 'app', 'engine.py'), encoding='utf-8').read()
 check('6a. the engine continues before anything reads state, and only when the switch says so', eng.index('CONTINUED=UPG.auto_continue(HOME,print)') < eng.index('MIGRATED=UPG.apply_migration(HOME,print)') < eng.index('conf=json.load(open(CFG')
-      and 'if UPG.continue_on(HOME) and not TL.bot_running(' in eng)
+      and 'if (UPG.continue_on(HOME) or UPG.continue_staged(HOME)) and not TL.bot_running(' in eng)
 check('6b. the page can continue now, or move back (each restarts the bot)', "self.path.startswith('/api/tools/continue')" in eng and "self.path.startswith('/api/tools/move_back')" in eng and "consent_ok('continue',b)" in eng)
 ra = open(os.path.join(here, 'run_all.py'), encoding='utf-8').read(); ck = open(os.path.join(here, '..', 'app', 'checkrun.py'), encoding='utf-8').read(); mu = open(os.path.join(here, 'mutate.py'), encoding='utf-8').read()
 check('6c. the test runners never let a test folder continue another folder', "os.environ['BOT_NO_CONTINUE'] = '1'" in ra and "BOT_NO_CONTINUE='1'" in ck and "BOT_NO_CONTINUE='1'" in mu)

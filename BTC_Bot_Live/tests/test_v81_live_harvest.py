@@ -19,11 +19,31 @@ PLAN = dict(t='x', px=70000., harvest=dict(vol=.02, gate=True, k=1., m=2., widen
 reset(); home = tempfile.mkdtemp(); os.makedirs(f'{home}/state')
 bot = LB.LiveBot(home, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01), notify=lambda m: None, log=lambda *a: None); bot.save_keys(MK.KEY, MK.SECRET, 'sub1'); BOTS.append(bot)
 r = bot.set_harvest(mode='real', budget=60., confirm=LB.HV_CONFIRM); check('real needs the account in live mode first', not r['ok'] and 'כסף אמיתי' in r['error'], r)
+check('V0.10: the check the 24-hour governance makes first says the account is not live (nothing changed)', 'כסף אמיתי' in (bot.hv_real_check(60.) or '') and bot.st['harvest']['mode'] != 'real', bot.hv_real_check(60.))
 r = bot.set_mode('live', LB.CONFIRM); t_ = getattr(bot, '_test_thread', None); (t_.join(30) if t_ else None); check('account live on the mock', r.get('ok'), r)
 bot.set_plan(dict(PLAN)); steps(bot, 1)
 r = bot.set_harvest(mode='real', budget=60.); check('real needs the typed phrase', not r['ok'] and r.get('need_confirm') == LB.HV_CONFIRM, r)
 r = bot.set_harvest(mode='real', budget=500., confirm=LB.HV_CONFIRM); check('a budget above the free dollars is refused', not r['ok'], r)
-r = bot.set_harvest(budget=60.); r = bot.set_harvest(mode='real', confirm=LB.HV_CONFIRM); check('real with a 60$ budget and the phrase', r['ok'] and r['harvest']['mode'] == 'real', r.get('error'))
+# V0.10: the governance path asks this before it queues "real" for 24 hours (the refusals of set_harvest, said at the click, nothing changed)
+check('V0.10: hv_real_check: no budget, a budget above the free dollars, and a budget that fits', 'קבע יתרה' in (bot.hv_real_check(0.) or '') and 'גדולה מהדולרים הפנויים' in (bot.hv_real_check(500.) or '')
+      and bot.hv_real_check(60.) is None and bot.st['harvest']['mode'] != 'real', (bot.hv_real_check(0.), bot.hv_real_check(500.), bot.hv_real_check(60.)))
+r = bot.set_harvest(budget=60.)
+check('V0.10: a saved harvest setting is published at once (the page read the status of the 10-second step and showed the old value for 8-13 s)', r['ok'] and (bot.status.get('harvest') or {}).get('budget') == 60., (bot.status.get('harvest') or {}).get('budget'))
+# V0.10: a request that waits its 24 hours sets its budget aside (V0.09: the core spent the dollars a minute after the request, and it failed when due)
+q_ = bot.last_quote; eq0 = bot.eq_used(q_); f0 = bot.free_usd(); fh0 = bot.free_usd(exclude='harvest'); bot.st['core']['pending'] = False
+bot.hv_set_reserve(True); rv = bot.hv_reserve()
+check('V0.10: a waiting request sets its budget aside: out of the core\'s capital and of what other sleeves spend, not of the harvest\'s own; the core is sized again',
+      abs(rv - 60 * (1 + 2 * bot._hv_fee())) < 1e-6 and abs(bot.eq_used(q_) - (eq0 - rv)) < .01 and abs(bot.free_usd() - max(f0 - rv, 0)) < .01 and abs(bot.free_usd(exclude='harvest') - fh0) < .01
+      and bot.st['core']['pending'] is True and (bot.status.get('harvest') or {}).get('reserve') == round(rv, 2), (rv, eq0, bot.eq_used(q_), f0, bot.free_usd(), fh0, bot.free_usd(exclude='harvest')))
+r = bot.set_harvest(budget=5000.)
+check('V0.10: while it waits, a budget above the free dollars and the core\'s BTC together is refused, and the answer says how much can be asked', not r['ok'] and 'אפשר לבקש עד' in r['error'] and bot.st['harvest']['budget'] == 60., r)
+bot.st['core']['btc'] = 0.001; e1 = bot.hv_real_check(250.); bot.st['core']['btc'] = 0.; e2 = bot.hv_real_check(250.)
+check('V0.10: the check before a request counts the core\'s BTC (the core frees it while the request waits); without it the same budget is refused with where the dollars are',
+      e1 is None and e2 and 'גדולה מהדולרים הפנויים' in e2 and 'הליבה' in e2, (e1, e2))
+bot.st['core']['pending'] = False; bot.set_risk(max_equity_usd=150.); p1 = bot.st['core']['pending']; bot.st['core']['pending'] = False; bot.set_risk(max_equity_usd=0.); p2 = bot.st['core']['pending']
+check('V0.10: a lower capital cap sizes the core again now (the refusal points to it); removing the cap waits for the next decision as before', p1 is True and p2 is False, (p1, p2))
+r = bot.set_harvest(mode='real', confirm=LB.HV_CONFIRM); check('real with a 60$ budget and the phrase', r['ok'] and r['harvest']['mode'] == 'real', r.get('error'))
+check('V0.10: when it applies, the dollars set aside become the ladder\'s cash (nothing is set aside twice)', 'reserve' not in bot.st['harvest'] and bot.hv_reserve() == 0. and not bot.hv_set_reserve(False), bot.st['harvest'].get('reserve'))
 steps(bot, 2); h = bot.status['harvest']; o = [x for x in MK.ST['orders'].values() if x['clientOrderId'].startswith('blha')]
 check('a resting buy at the first level (2% under the anchor 70000)', len(o) == 1 and o[0]['side'] == 'BUY' and abs(float(o[0]['price']) - 68600.) < .2, [(x['side'], x['price'], x['amountCcy1']) for x in o])
 N = h['real']['n_allowed']; check('lots: 60$ with a 10$ minimum allows 5 lots of 12$', N == 5 and abs(h['real']['next_size'] - 12.) < .01, (N, h['real']['next_size']))

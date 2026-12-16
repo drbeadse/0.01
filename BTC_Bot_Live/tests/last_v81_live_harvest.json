@@ -4,6 +4,10 @@
   "ok": true
  },
  {
+  "name": "V0.10: the check the 24-hour governance makes first says the account is not live (nothing changed)",
+  "ok": true
+ },
+ {
   "name": "account live on the mock",
   "ok": true
  },
@@ -16,7 +20,35 @@
   "ok": true
  },
  {
+  "name": "V0.10: hv_real_check: no budget, a budget above the free dollars, and a budget that fits",
+  "ok": true
+ },
+ {
+  "name": "V0.10: a saved harvest setting is published at once (the page read the status of the 10-second step and showed the old value for 8-13 s)",
+  "ok": true
+ },
+ {
+  "name": "V0.10: a waiting request sets its budget aside: out of the core's capital and of what other sleeves spend, not of the harvest's own; the core is sized again",
+  "ok": true
+ },
+ {
+  "name": "V0.10: while it waits, a budget above the free dollars and the core's BTC together is refused, and the answer says how much can be asked",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the check before a request counts the core's BTC (the core frees it while the request waits); without it the same budget is refused with where the dollars are",
+  "ok": true
+ },
+ {
+  "name": "V0.10: a lower capital cap sizes the core again now (the refusal points to it); removing the cap waits for the next decision as before",
+  "ok": true
+ },
+ {
   "name": "real with a 60$ budget and the phrase",
+  "ok": true
+ },
+ {
+  "name": "V0.10: when it applies, the dollars set aside become the ladder's cash (nothing is set aside twice)",
   "ok": true
  },
  {
