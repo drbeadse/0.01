@@ -470,12 +470,13 @@ Revised three times the same day after a design review of Part A. Round 1 fixed 
   - **Not a cause: the expectation floor.** It compares the account value with the start value against a bootstrap drawdown curve. The halt line in `guard_curve.json` is 0.52 of the start value at 365 days, 0.44 at 730 (`livebot.py` about 3680-3690, C). So it is a **drawdown entry brake**: [N] for the core (charter §3), and V7ns's MaxDD of −65.5% crosses it exactly where V7ns rebuys.
     - While M3 is a record, it does exactly what stage 0 does. That is a warning in `warn` mode. In `stop` or `entry` mode stage 0 makes it an entry block (`HALT_ENTRY=('expect',)`) for every sleeve, the core included. That is the B.9 item, so C2 recommends keeping `halt_mode=warn`.
     - Once `enforce.states=on`, under either `integrity_mode` it may block **sleeve** entries only. It never blocks core buys, and it never makes a REDUCING or HALTED state. See B.9 and C2.
+    - So `states=on` always removes it from the core, `integrity_mode=stage0` included. That is the one deliberate place where `states=on, integrity_mode=stage0` differs from stage 0 (in `entry` and `stop` mode), and the equivalence test carves it out.
   - **Resume.**
     - A data-integrity REDUCING (stale feed, plan, sync, dq, L1a/L1b) resumes by itself when its cause has cleared for `T_clear` (default 15 minutes [?]), **at most `N_resume` automatic resumes per rolling 24 h** (default 2 [?]). The next one needs the owner.
       - The idea is NYSE's cap on automatic re-enables (US 12,450,659 B2). The patent caps the number but gives none (PAT addendum, row 13). The 2 and the 15 minutes are PAT-H10V's proposal, not evidence.
       - Before PREREG fixes them, the daily distribution of pause and would-REDUCING episodes is measured from `<account>/blocks/YYYY-MM.jsonl` and the gap ledger, M3's shadow records included. `N_resume` and `T_clear` are then chosen so that a normal day passes the cap at most about once a year. The 4 GB PC, with its sync, plan and feed pauses, is the case to measure: otherwise a third data episode on a normal day would leave the core unable to buy until the owner acts.
       - A value above 2 lets more resumes happen without the owner, so it is a risk-raising setting: it needs the owner's approval record and the 24-hour wait (§0.2).
-    - Money-rule causes never resume by themselves; they need a consent ticket. These are the exposure cap, flow brake, conservation, turnover, headroom, unexplained P&L, tripwire, manifest and `guard_fallback`. The `resume` kind already exists in `consent.py`.
+    - Money-rule causes never resume by themselves; they need a consent ticket. These are the exposure cap, flow brake, conservation, turnover, headroom, unexplained P&L, `balance`, `unknown`, tripwire, manifest and `guard_fallback`. `manifest_pending` ends with the owner's approval of the new manifest itself (T4). The `resume` kind already exists in `consent.py`.
   - **Integrity mode.** `enforce.integrity_mode` takes two values.
     - `stage0` (default): the existing `halt_mode` decides exactly as now. That is `warn` since the owner's decision of 2026-12-02, or `entry` or `stop` if the owner picks them.
     - `reducing`: the automatic transitions above act. The owner's `halt_mode` setting is kept and shown.
@@ -498,7 +499,7 @@ Revised three times the same day after a design review of Part A. Round 1 fixed 
 - **Switches.**
   - `enforce.states`, default **`shadow`: a record only** until the owner decides C2 and C9(a).
     - It computes the state the policy would assign, records it and shows it on the control page.
-    - The existing halt, pause, kill-switch, S0-11 and S0-17 paths decide every order exactly as at stage 0, in every `halt_mode`.
+    - The existing halt, pause, kill-switch, S0-11 and S0-17 paths decide every order exactly as at stage 0, in every `halt_mode`. That holds with `enforce.gate=on` too: check 1 reads those lines and applies them to exits as `_place` does (M2).
     - It moves to `on` only after C9(a) is decided (what the stop buttons mean) and with the owner's confirmation.
   - `enforce.integrity_mode`, default `stage0` (the owner's standing `warn` decision); recommended `reducing` (C2). It only matters once `enforce.states=on`.
   - OFF: no state record.
@@ -512,7 +513,7 @@ Revised three times the same day after a design review of Part A. Round 1 fixed 
   - Accept a phone command that raises risk.
 - **Acceptance tests** (`tests/test_v011_states.py`):
   - an exhaustive transition-table test;
-  - off- and shadow-equivalence under `halt_mode` warn, entry and stop (§0.3-1). With `states=shadow` and with `states=on, integrity_mode=stage0` the orders equal stage 0 in all three, the twin and unreadable-books cases included;
+  - off- and shadow-equivalence under `halt_mode` warn, entry and stop (§0.3-1). With `states=shadow` and with `states=on, integrity_mode=stage0` the orders equal stage 0 in all three, the twin and unreadable-books cases included. The one carve-out is under `states=on`: the expectation floor no longer blocks core buys in `entry` and `stop` mode (the next test);
   - the exits-never-blocked property in REDUCING (both kinds) and HALTED;
   - twin: the S0-11 entry block and its 30-minute refresh rule are unchanged. Each copy's exits are sized from its own books only;
   - unreadable books (no generation readable): no strategy order. With a manual lot on the exchange, no sell ever exceeds the books' core holding;
