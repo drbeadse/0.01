@@ -339,8 +339,9 @@ async function hvSet(b){$('hv_msg').textContent='שולח…';$('hv_msg').classN
 /* V0.10: real money always asks here, and says when it takes effect: the server asks for the approval on every request that goes through
    the 24-hour governance, and until V0.09 the button "כסף אמיתי" sent none and the approval row was hidden once the harvest had been real */
 function hvReal(){const G=(S&&S.gov_harvest)||{},d=G.on?G.delay_h:0,H=(S&&S.harvest)||{};
- /* V0.10: with no budget the server refuses (קבע יתרה); said here before the approval window opens, not after the click (the server check stays) */
- if(!(+H.budget>0)){$('hv_msg').textContent='קבע יתרה למסלול (בדולרים) לפני ההפעלה: כתוב סכום ב"יתרה למסלול $" ולחץ "עדכן יתרה". לא נשלח דבר.';$('hv_msg').className='m bad';try{$('hv_budget').focus()}catch(e){}return}
+ /* V0.10: with no budget the server refuses (קבע יתרה); said here before the approval window opens, not after the click (the server check stays).
+    V0.11: only while the server's check is on (G.pre_check: engine_safety.gov_pre_check, and gov_page_pre_check off keeps it always on) */
+ if(G.pre_check!==false&&!(+H.budget>0)){$('hv_msg').textContent='קבע יתרה למסלול (בדולרים) לפני ההפעלה: כתוב סכום ב"יתרה למסלול $" ולחץ "עדכן יתרה". לא נשלח דבר.';$('hv_msg').className='m bad';try{$('hv_budget').focus()}catch(e){}return}
  approve('harvest_real','קציר טווח בכסף אמיתי? קניות במדרגות ומכירה ביעד, ביתרה שקבעת ('+hvn(H.budget||0)+'$).'+(d?' השינוי מגדיל סיכון, ולכן ייכנס לתוקף '+d+' שעות אחרי האישור. עד אז המסלול לא קונה, והיתרה שמורה לו: הליבה לא קונה בה, ואם צריך היא מוכרת ביטקוין כדי לפנות אותה. אפשר לבטל כאן או בדף בקרה, והיתרה חוזרת לליבה.':''))
   .then(c=>{if(c)hvSet({mode:'real',confirm:c});else{$('hv_msg').textContent='בוטל, לא נשלח דבר';$('hv_msg').className='m'}})}
 async function hvGovCancel(){const p=((S&&S.gov_harvest)||{}).pending;if(!p)return;let r;try{r=await post2('/api/governance/cancel',{kind:p.kind,where:'live'})}catch(e){r={ok:false,error:'אין קשר למנוע'}}

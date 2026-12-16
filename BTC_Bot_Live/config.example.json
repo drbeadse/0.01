@@ -141,7 +141,9 @@
    "hv_reserve": true,
    "liq_off_refuse": true,
    "risk_down_resize": true,
-   "net_orders": true
+   "net_orders": true,
+   "hv_reserve_nolock": true,
+   "hv_bad_value": true
   },
   "rules": {
    "bid_no_buy_core0": false,
@@ -275,7 +277,10 @@
   "gov_apply_lock": true,
   "gov_stop_ends": true,
   "gov_pre_check": true,
-  "gov_keep_clock": true
+  "gov_keep_clock": true,
+  "gov_ai_atomic": true,
+  "gov_halt_warn_follows": true,
+  "gov_page_pre_check": true
  },
  "research_safety": {
   "loop": {
@@ -828,12 +833,13 @@
   "authority": "V0.02: הסמכות לשפר את הכסף האמיתי. נדלקת ונכבית בלחיצה בדפים חשבון אמיתי ומעגל (לא בקובץ הזה). כשהיא פעילה: מעטפת של כל החשבון, עצירה בירידה של 20% מהשיא או 5% ביום; מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 מושהה והכסף שלו עובר לליבה; מועמד בלולאה עולה בהדרגה; לקח מוכן מקודם; מוח ה-AI מקבל סמכות כשהוא מועמד; אלוף מבין המשפחות שאין להן מסלול מזיז את יעד הליבה עד 25% ביום."
  },
  "continuity": {
-  "_doc": "V0.03: a new version in a new folder continues the previous folder by itself (auto: its bot is stopped first, state/data/learn/keys/settings are moved here, real money stays as it was, the Windows autostart is pointed here); merge: the history of older folders, of the package baseline and of backup or export zips you add is joined (only added, never replaced); basepoint_after_s: the baseline point of each version is written this long after the first start.",
+  "_doc": "V0.03: a new version in a new folder continues the previous folder by itself (auto: its bot is stopped first, state/data/learn/keys/settings are moved here, real money stays as it was, the Windows autostart is pointed here); merge: the history of older folders, of the package baseline and of backup or export zips you add is joined (only added, never replaced); basepoint_after_s: the baseline point of each version is written this long after the first start. V0.11: need_idx (true) = with more than one earlier folder to continue from and none named, the continue route refuses and the page names one (as V0.10); false = V0.09: the first one is taken.",
   "auto": true,
   "merge": true,
   "basepoint_after_s": 600,
   "lineage_foreign": false,
-  "staged": true
+  "staged": true,
+  "need_idx": true
  },
  "consent": {
   "_doc": "V0.03: no typed phrases. click: an ordinary action is approved by a click in a confirm window; a critical one (sell everything, real money on, margin with real money, keys in a file, going on after a halt or a second copy, deleting an account) by a window that shows what will happen and opens its button after 3 seconds, with a one-time ticket good for ticket_s seconds. false = the typed phrases exactly as before.",
@@ -986,5 +992,13 @@
   "continuity.staged": "המשך מתיקייה קודמת שבחרת בדף בקרה מתבצע בהפעלה הבאה גם כשההמשך האוטומטי כבוי. false = V0.09: רק כשההמשך האוטומטי פועל.",
   "governance.retry_min": "בקשה שהגיע זמנה להעביר את קציר הטווח לכסף אמיתי ונכשלה מסיבה שיכולה להיעלם לבד (הדולרים עוד בפקודה של הליבה בין שני ניסיונות, המינימום של הבורסה זז עם המחיר) נשארת ממתינה, עם הדולרים השמורים לה, ומנוסה שוב כל דקה במשך retry_min דקות (ברירת מחדל 30); אחר כך היא נכשלת עם הסיבה האחרונה. הדפים \"חשבון אמיתי\" ובקרה מראים שהיא מנוסה שוב, למה ועד מתי. 0 = ניסיון אחד, כמו V0.09.",
   "live.safety": "הקובץ מפרט עכשיו גם את המתגים של V0.06 שחסרו בו (core_v006, min_buffer, core_band, core_band_min_usd, cliff_alert_usd, chase_gtd, chase_gtd_h, fill_piece_px, fee_daily, kill_switch, kill_orders_h, kill_rejects_30m, orders_life, quote_policy, net_orders), בערכי ברירת המחדל שהבוט כבר השתמש בהם: שום התנהגות לא משתנה."
+ },
+ "_doc_V0.11": {
+  "engine_safety.gov_ai_atomic": "בקשה ממתינה לתת למוח ה-AI סמכות על יעד הליבה מופעלת ונרשמת בצעד אחד. ביטול שמגיע בזמן ההפעלה מחזיר את הסמכות למצבה הקודם, ותשובת הביטול (\"בוטל\" או \"כבר לא היה ממתין\") נכונה; לא נשלחת הודעה שמדברת על הקציר. כבוי = V0.10: ביטול בזמן ההפעלה ענה \"בוטל\" והסמכות הופעלה בכל זאת.",
+  "engine_safety.gov_halt_warn_follows": "האזהרה \"המסחר בחשבון עצור עכשיו... היא לא תופעל\" על בקשה להעביר קציר לכסף אמיתי מוצגת רק כש-engine_safety.gov_stop_ends פועל. כשהוא כבוי בקשה שהגיע זמנה כן מופעלת בזמן עצירה, ולכן האזהרה הייתה שגויה. כבוי = V0.10: האזהרה מוצגת בכל מקרה.",
+  "engine_safety.gov_page_pre_check": "הבדיקה של הדף \"חשבון אמיתי\" לפני בקשת קציר בכסף אמיתי (אין יתרה: \"קבע יתרה\") פועלת רק כש-engine_safety.gov_pre_check פועל, כמו הבדיקה של השרת. כבוי = V0.10: הדף בודק תמיד.",
+  "live.safety.hv_reserve_nolock": "הדקה של המנוע (בחוט פעימת הלב) לוקחת את הנעילה של חשבון רק כשהדולרים השמורים לבקשת קציר משתנים. בלי בקשה, או כשהסכום כבר שמור, היא לא ממתינה לצעד של החשבון (צעד איטי מול הבורסה עיכב את פעימת הלב). כבוי = V0.10: הנעילה של כל חשבון נלקחת כל דקה.",
+  "live.safety.hv_bad_value": "תקרת הפסד, מספר רמות או יתרת צל של קציר הטווח שאינם מספר נדחים עם משפט (code bad_value) ושום ערך מהבקשה לא נקבע; בבקשה של 24 שעות הם נדחים כבר כשהיא נשלחת, ובקשה כזו שכבר ממתינה נכשלת בזמנה בלי ניסיונות חוזרים. כבוי = V0.10: התשובה 'ValueError', והבקשה של 24 שעות נכנסה לתור.",
+  "continuity.need_idx": "המשך מתיקייה קודמת כשיש כמה תיקיות ולא נבחרה אחת: נדחה, והדף מבקש לבחור (כמו V0.10). false = V0.09: התיקייה הראשונה ברשימה נבחרת."
  }
 }

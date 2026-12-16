@@ -146,6 +146,15 @@ MUT = [
     ('livebot.py', "            if self.safe('risk_down_resize', True) and (self.dial() < was_[0]", "            if (self.dial() < was_[0]", 'test_v006_research.py', 'המתג risk_down_resize לא מחזיר את V0.09'),
     ('livebot.py', "            except (TypeError, ValueError): return dict(code='bad_budget'", "            except ZeroDivisionError: return dict(code='bad_budget'", 'test_v006_research.py', 'יתרה שאינה מספר עונה ValueError'),
     ('upgrade.py', "    return staged_on(home) and staged_continue_allowed()", "    return staged_continue_allowed()", 'test_v003_continue.py', 'המתג continuity.staged לא מחזיר את V0.09'),
+    # V0.11 stage 0, B0 (what the V0.10 final verifier left open): V010-R1..R5
+    ('engine.py', "r_=_gov_ai_apply(k_,p_) if ES('gov_ai_atomic',True) else AIB", "r_=AIB", 'test_v011_stage0.py', 'סמכות AI: ביטול בזמן ההפעלה עונה "בוטל" והסמכות מופעלת בכל זאת'),
+    ('engine.py', "        _gov_ai_undo(was_)\n        return dict(ok=False,code='gone',undone=True", "        return dict(ok=False,code='gone',undone=True", 'test_v011_stage0.py', 'סמכות AI: ביטול מתוך ההפעלה משאיר את הסמכות פעילה'),
+    ('livebot.py', "        if self.safe('hv_reserve_nolock', True) and self._hv_reserve_same(on, budget): return False", "        pass", 'test_v011_stage0.py', 'הדקה של המנוע ממתינה לנעילה של כל חשבון גם כשאין מה לשנות'),
+    ('engine.py', " and (ES('gov_stop_ends',True) or not ES('gov_halt_warn_follows',True))", "", 'test_v011_stage0.py', 'אזהרת "המסחר עצור" על בקשת קציר גם כש-gov_stop_ends כבוי (והבקשה כן מופעלת)'),
+    ('livebot.py', "                bv_ = self.hv_values_why(max_loss_pct, depth, shadow_budget)\n                if bv_: return dict(ok=False, **bv_)", "                pass", 'test_v011_stage0.py', 'קציר: תקרת הפסד או מספר רמות שאינם מספר עונים ValueError'),
+    ('livebot.py', "        w_ = self.hv_values_why(max_loss_pct, depth)\n        return w_['error'] if w_ else None", "        return None", 'test_v011_stage0.py', 'קציר: בקשה של 24 שעות עם ערך שאינו מספר נכנסת לתור'),
+    ('engine.py', "pre_check=bool(ES('gov_pre_check',True)) or not ES('gov_page_pre_check',True),", "", 'test_v011_stage0.py', 'הדף "חשבון אמיתי" בודק יתרה גם כש-gov_pre_check כבוי'),
+    ('engine.py', " and cfgv('continuity','need_idx',True)", "", 'test_v011_stage0.py', 'המשך מתיקייה: אין מתג שמחזיר את V0.09 (התיקייה הראשונה)'),
 ]
 
 

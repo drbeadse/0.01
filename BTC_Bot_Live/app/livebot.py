@@ -127,7 +127,7 @@ HV_CONFIRM = 'אני מאשר קציר טווח בכסף אמיתי'
 # V0.10: the reason codes of set_harvest / hv_real_why refusals (the answer's 'code'), so a caller decides by the code and not by matching the
 # Hebrew text. HV_CLEARS: the reasons that can clear by themselves within minutes (the dollars are still in the core's chase or BTC, the
 # exchange minimum moved with the price); the 24-hour governance tries a due request again while one of them holds (governance.retry_min).
-HV_CODES = ('bad_mode', 'not_live', 'need_confirm', 'no_budget', 'bad_budget', 'no_room', 'no_free', 'cut_max', 'below_min')
+HV_CODES = ('bad_mode', 'not_live', 'need_confirm', 'no_budget', 'bad_budget', 'no_room', 'no_free', 'cut_max', 'below_min', 'bad_value')     # V0.11: + bad_value (live.safety.hv_bad_value)
 HV_CLEARS = frozenset(('no_room', 'no_free', 'below_min'))
 EXP_CONFIRM = 'אני מאשר ניסוי בכסף קטן'                                  # 9.9: the small-money experiment (factory.py), its own phrase
 SWING_CONFIRM = 'אני מאשר תנודה קצרה בכסף אמיתי'                         # 9.9.2: the swing sleeve's own phrase
@@ -500,6 +500,13 @@ V006_SAFE.update(hv_reserve=(True, 'בקשה ממתינה לקציר בכסף א
 V006_SAFE.update(liq_off_refuse=(True, 'מכירת חירום בחשבון כבוי נדחית לפני הכול (אין דרך למכור), בלי להוסיף עצירה. כבוי = V0.09'))
 # V0.10: a lower risk dial or a lower capital cap sizes the core again at once; off = V0.09 (at the next daily decision)
 V006_SAFE.update(risk_down_resize=(True, 'הורדת חוגת הסיכון או תקרת ההון מקטינה את הליבה מיד, לא בהחלטה היומית הבאה. כבוי = V0.09'))
+# V0.11 (stage 0, what the V0.10 final verifier left open): hv_reserve_nolock: the engine's minute (gov_tick, in the heartbeat thread) takes
+# the account's lock only when the dollars set aside for a harvest request change (V0.10 took every account's lock every minute, also with
+# nothing waiting, so a slow step held the heartbeat); hv_bad_value: a max loss, depth or shadow budget that is not a number is refused with
+# a sentence (code bad_value), also when a 24-hour request is made (V0.10: a bare 'ValueError', or a request that failed at due after 30
+# minutes of retries with its dollars set aside). Off = V0.10.
+V006_SAFE.update(hv_reserve_nolock=(True, 'הדקה של המנוע לוקחת את הנעילה של החשבון רק כשהדולרים השמורים לבקשת קציר משתנים. כבוי = V0.10'),
+                 hv_bad_value=(True, 'תקרת הפסד, מספר רמות או יתרת צל שאינם מספר נדחים עם משפט (code bad_value), גם בבקשה של 24 שעות. כבוי = V0.10'))
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -2613,8 +2620,19 @@ class LiveBot:
         if rv <= 0 or not self.last_bal: return 0.
         return max(rv - self.free_usd(exclude='harvest'), 0.)
 
+    def _hv_reserve_same(self, on, budget):
+        """V0.11 (live.safety.hv_reserve_nolock): would hv_set_reserve change nothing? Read without the account's lock and without creating
+        anything (the engine asks every minute for every account, in the heartbeat thread; V0.10 took the lock first, so a step holding it
+        through exchange calls held the heartbeat too). A change, or any doubt, goes on to the locked path, which checks again."""
+        try:
+            h = self.st.get('harvest') or {}; old = h.get('reserve')
+            new = dict(budget=None if budget is None else max(0., float(budget))) if on and self._hv_new_ladder(h) and self.safe('hv_reserve', True) else None
+            return (old or None) == new
+        except Exception: return False
+
     def hv_set_reserve(self, on, budget=None):
         """V0.10: a request to turn the harvest to real money waits (on) or ended (applied, cancelled, failed: off). The core is sized again now."""
+        if self.safe('hv_reserve_nolock', True) and self._hv_reserve_same(on, budget): return False       # V0.11: nothing changes, no lock taken
         with self.lock:
             h = self._hv(); old = h.get('reserve')
             new = dict(budget=None if budget is None else max(0., float(budget))) if on and self._hv_new_ladder(h) and self.safe('hv_reserve', True) else None
@@ -2660,6 +2678,9 @@ class LiveBot:
         real needs the account in live mode and the typed phrase once. The budget comes out of the free dollars of the sub-account."""
         with self.lock:
             h = self._hv(); q = self.last_quote or {}; px = q.get('mid'); fee = self._hv_fee()
+            if self.safe('hv_bad_value', True):           # V0.11: every value checked before any is set (live.safety.hv_bad_value; off = V0.10)
+                bv_ = self.hv_values_why(max_loss_pct, depth, shadow_budget)
+                if bv_: return dict(ok=False, **bv_)
             if max_loss_pct is not None: h['max_loss_pct'] = min(90., max(5., float(max_loss_pct)))
             if depth is not None: h['depth'] = max(1, min(3, int(depth)))          # 9.1: how many buy levels rest at once (1 = as tested)
             if shadow_budget is not None and float(shadow_budget) > 0:
@@ -2722,6 +2743,26 @@ class LiveBot:
             try: self._publish(self.last_quote)
             except Exception: self.log('harvest publish', traceback.format_exc()[-300:])
             return dict(ok=True, harvest=self.hv_view(self.last_quote), **({'warning': warn_} if warn_ else {}))
+
+    @staticmethod
+    def hv_values_why(max_loss_pct=None, depth=None, shadow_budget=None):
+        """V0.11 (live.safety.hv_bad_value): a harvest value that is not a number, with its sentence (code bad_value), or None. Each is read
+        as set_harvest reads it (float, int, float), so what it took before it still takes. V0.10's set_harvest raised a bare ValueError on
+        the first bad one (after setting the ones before it), and the 24-hour path queued such a request: at due it raised, and was retried
+        every minute for 30 minutes with its dollars set aside."""
+        for v_, cast_, he_ in ((max_loss_pct, float, 'תקרת ההפסד (%) שנשלחה אינה מספר: כתוב אחוז בין 5 ל-90'),
+                               (depth, int, 'מספר הרמות שנשלח אינו מספר שלם: כתוב 1, 2 או 3'),
+                               (shadow_budget, float, 'יתרת הצל שנשלחה אינה מספר: כתוב סכום בדולרים')):
+            if v_ is None: continue
+            try: cast_(v_)
+            except (TypeError, ValueError, OverflowError): return dict(code='bad_value', error=he_)
+        return None
+
+    def hv_value_check(self, max_loss_pct=None, depth=None):
+        """V0.11: the values of a 24-hour harvest request checked when it is made (the engine's pre=, with hv_real_check); None = fine"""
+        if not self.safe('hv_bad_value', True): return None
+        w_ = self.hv_values_why(max_loss_pct, depth)
+        return w_['error'] if w_ else None
 
     def hv_real_check(self, budget=None, wait=True):
         """V0.10: what set_harvest(mode='real') would refuse, checked without changing anything (the 24-hour governance path asks this

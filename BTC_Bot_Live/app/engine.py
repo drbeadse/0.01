@@ -151,6 +151,10 @@ ENGINE_V006.update(gov_own_acct='V0.10: בקשה ממתינה לקציר בכס�
                    gov_stop_ends='V0.10: מכירת חירום ו"כבה את כל הכסף האמיתי" מבטלות בקשה ממתינה לקציר בכסף אמיתי, ובקשה שהגיע זמנה לא מופעלת בזמן עצירה',
                    gov_pre_check='V0.10: בקשה שלא תוכל להיכנס לתוקף (החשבון לא בכסף אמיתי, אין יתרה, חסרים דולרים; מוח AI שלא מועמד לקידום) נדחית מיד, לא אחרי 24 שעות',
                    gov_keep_clock='V0.10: לחיצה נוספת על בקשה שכבר ממתינה לא מתחילה את 24 השעות מחדש')
+# V0.11 (stage 0, what the V0.10 final verifier left open), each with its own switch (off = V0.10's behaviour)
+ENGINE_V006.update(gov_ai_atomic='V0.11: בקשה ממתינה לסמכות של מוח AI מופעלת ונרשמת בצעד אחד; ביטול בזמן ההפעלה מחזיר את הסמכות למצבה הקודם, ותשובת הביטול נכונה',
+                   gov_halt_warn_follows='V0.11: האזהרה "המסחר בחשבון עצור עכשיו" על בקשת קציר מוצגת רק כש-gov_stop_ends פועל (כשהוא כבוי הבקשה כן מופעלת בזמן עצירה)',
+                   gov_page_pre_check='V0.11: הבדיקה של הדף "חשבון אמיתי" (אין יתרה) לפני בקשת קציר בכסף אמיתי פועלת רק כש-gov_pre_check פועל')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
 except Exception: pass
@@ -3990,7 +3994,9 @@ def gov_request(kind,he,args,check=None,err=None,pre=None):
 def gov_of(kind):
     """V0.10: the request of one kind as a page shows it: waiting (with its time) and the last result (applied, failed and why, cancelled)"""
     G_=_gov_load(); last_=next((d_ for d_ in reversed(G_.get('done') or []) if d_.get('kind')==kind),None)
-    return dict(on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=G_['pending'].get(kind),
+    # V0.11: pre_check: the /live page makes its own "set a budget first" check only while the server's (engine_safety.gov_pre_check) is on
+    # (engine_safety.gov_page_pre_check; off = V0.10: the page always checks)
+    return dict(on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=G_['pending'].get(kind),pre_check=bool(ES('gov_pre_check',True)) or not ES('gov_page_pre_check',True),
                 last=last_ and {k_:last_.get(k_) for k_ in ('kind','he','asked_s','at_s','result','error','why','t','tries')})
 def gov_cancel(kind,why,sync=True):
     """sync: the dollars set aside for a harvest request are given back now, in the request's own account only (V0.10: no other account's
@@ -4067,6 +4073,29 @@ def _gov_harvest_apply(k_,p_):
 class _NoLock:
     def __enter__(self): return self
     def __exit__(self,*a): return False
+def _gov_ai_apply(k_,p_):
+    """V0.11 (engine_safety.gov_ai_atomic; off = V0.10): a due request to give the AI brain authority is applied and recorded in one step,
+    under the governance lock (set_authority writes only the brain's own file: no account lock, no network, so a cancel waits microseconds).
+    A cancel from another thread either comes first (nothing is applied: 'gone') or finds nothing waiting (cancelled: false). One made from
+    inside the apply finds the lock open (it is reentrant), so the request is read again after the apply and, when it is gone, the authority
+    goes back to how it was. V0.10 applied it outside any lock: a cancel during the apply answered "cancelled" while the authority was turned
+    on anyway, and Telegram then told the user to move the harvest."""
+    with GOV_LK:
+        if not _gov_same(k_,p_): return dict(ok=False,code='gone',error='הבקשה בוטלה בינתיים')
+        was_=dict(AIB.st.get('authority') or dict(on=False,at=None))
+        r_=AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')) or {}
+        if not r_.get('ok'): return r_
+        try:
+            G_=_gov_load(); c1_=(G_.get('pending') or {}).get(k_)
+            if _gov_is(c1_,p_): _gov_close(G_,k_,c1_,True,None,r_.get('code'),time.time()); _gov_save(G_); return dict(r_,recorded=True)
+        except Exception:
+            _gov_ai_undo(was_); raise          # not recorded as applied: the authority is not left on
+        _gov_ai_undo(was_)
+        return dict(ok=False,code='gone',undone=True,error='הבקשה בוטלה בזמן ההפעלה; הסמכות של מוח AI חזרה למצבה הקודם')
+def _gov_ai_undo(was_):
+    """V0.11: the AI brain's authority back to was_ (the request was cancelled during its apply, or could not be recorded)"""
+    with AIB.lock: AIB.st['authority']=was_; AIB.save()
+    log('governance','ai authority back to',bool(was_.get('on')))
 def gov_tick():
     """apply the delayed changes that came due (called every minute).
     V0.10: a due request to turn the harvest to real money that fails for a reason that can clear by itself (the answer's code in
@@ -4081,7 +4110,8 @@ def gov_tick():
     for k_,p_ in due_:
         a_=p_.get('args') or {}; r_=dict(ok=False,error='לא מוכר')
         try:
-            if k_=='ai_authority': r_=AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
+            # V0.11: the AI authority applied and recorded in one step (_gov_ai_apply; engine_safety.gov_ai_atomic, off = V0.10)
+            if k_=='ai_authority': r_=_gov_ai_apply(k_,p_) if ES('gov_ai_atomic',True) else AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
             elif k_.startswith('harvest_real:'): r_=_gov_harvest_apply(k_,p_)
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         r_=r_ or {}; ok_=bool(r_.get('ok')); t_=time.time()
@@ -6400,7 +6430,8 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/tools/continue'):          # V0.03: continue an earlier folder now (its bot stops; this one restarts)
                 L_=UPG.continue_candidates(HOME)
                 # V0.10: with no folder named and more than one candidate the first one was taken (it could be the one running); now the page names it
-                if b.get('idx') is None and len(L_)>1: return self.send_(J({'ok':False,'error':'יש כמה תיקיות שאפשר להמשיך מהן: בחר אחת בטבלת ההתקנות ("המשך מכאן")'}),jt)
+                # V0.11: continuity.need_idx (default on = V0.10); off = V0.09: the first candidate is taken
+                if b.get('idx') is None and len(L_)>1 and cfgv('continuity','need_idx',True): return self.send_(J({'ok':False,'error':'יש כמה תיקיות שאפשר להמשיך מהן: בחר אחת בטבלת ההתקנות ("המשך מכאן")'}),jt)
                 try: src_=next(x for x in L_ if x['idx']==int(b.get('idx',L_[0]['idx'] if L_ else -1)))
                 except Exception: return self.send_(J({'ok':False,'error':'לא נמצאה תיקייה קודמת להמשיך ממנה'}),jt)
                 if UPG.staged_on(HOME) and not UPG.staged_continue_allowed(): return self.send_(J({'ok':False,'error':'ההמשכיות כבויה בהפעלה הזו (BOT_NO_CONTINUE=1), ולכן ההמשך לא היה מתבצע אחרי ההפעלה מחדש'}),jt)
@@ -6648,11 +6679,13 @@ class H(BaseHTTPRequestHandler):
                     # V0.10: the request names its account when it is not the main one (the governance table and Telegram showed only "the harvest")
                     r=gov_request('harvest_real:'+bot.name,'קציר טווח בכסף אמיתי'+('' if bot.name=='main' else f' (חשבון {bot.label})'),dict(acct=bot.name,mode='real',budget=b.get('budget'),confirm=True,max_loss_pct=b.get('max_loss_pct'),depth=b.get('depth')),
                                   check=lambda: CNSN.ok('harvest_real',b.get('confirm')),err=consent_err('harvest_real'),
-                                  pre=lambda: bot.hv_real_check(budget=b.get('budget')))       # V0.10: what set_harvest would refuse when it comes due, refused now
+                                  pre=lambda: bot.hv_real_check(budget=b.get('budget')) or bot.hv_value_check(max_loss_pct=b.get('max_loss_pct'),depth=b.get('depth')))       # V0.10: what set_harvest would refuse when it comes due, refused now (V0.11: also a max loss or depth that is not a number, live.safety.hv_bad_value)
                     rv_=bot.hv_reserve() if r.get('pending') else 0.
                     if rv_:      # V0.10: the budget is set aside while it waits (_hv_reserve_sync), and the page says so
                         r['reserve']=round(rv_,2); r['note']=(r.get('note') or '')+f' עד אז {rv_:.2f}$ שמורים לקציר: הליבה לא קונה בהם, ואם צריך היא מוכרת ביטקוין כדי לפנות אותם. ביטול מחזיר אותם לליבה.'
-                    if r.get('pending') and bot._hard():      # V0.10: said now: it is not applied while the trading is stopped (gov_tick)
+                    # V0.10: said now: it is not applied while the trading is stopped (gov_tick). V0.11: only while that is so (engine_safety.gov_stop_ends);
+                    # with it off a due request IS applied under the halt and the warning was false (engine_safety.gov_halt_warn_follows; off = V0.10)
+                    if r.get('pending') and bot._hard() and (ES('gov_stop_ends',True) or not ES('gov_halt_warn_follows',True)):
                         r['warning']='שים לב: המסחר בחשבון עצור עכשיו. אם הוא עדיין יהיה עצור כשהבקשה תגיע, היא לא תופעל; "המשך" מחדש את המסחר.'
                         r['note']=(r.get('note') or '')+' '+r['warning']
                     r['gov']=gov_of('harvest_real:'+bot.name)
