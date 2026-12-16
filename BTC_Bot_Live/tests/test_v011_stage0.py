@@ -5,7 +5,10 @@ minute's governance tick waiting for every account's lock, the harvest request's
 non-numeric harvest values, and V0.10 changes that had no switch back to V0.09.
 Driven on the real engine (its HTTP routes, with its token) and real executors (livebot.LiveBot, no keys: nothing can be sent).
 B1 (S0-01, S0-10, S0-17): the executor's books through a crash after a send, an order the exchange does not show, and a state file that cannot
-be read; real executors in live mode against the mock CEX.IO (tests/mock_cex.py on a free port, mock amounts only)."""
+be read; real executors in live mode against the mock CEX.IO (tests/mock_cex.py on a free port, mock amounts only).
+B2 (S0-02, S0-07, S0-11): one entry gate for every sleeve (an entry-only block that ended no longer stops the harvest, the kill switch stops it
+too) and the end of entry-only blocks; the daily order caps no longer refuse V7's de-risking sells, exits and take-profit sells, and a chase
+counts once; another copy of the bot on the account blocks new buys in warn mode too. The same executors and mock."""
 import os, sys, json, time, threading, http.client, shutil
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'
@@ -502,6 +505,140 @@ check('B1. the new switches: live.safety (V006_SAFE, the safety page) with their
       all(cx1_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv1_ for k_, v_ in LSW1.items())
       and cx1_['continuity'].get('atomic_state') is True and cx1_['backup'].get('atomic_state') is True and 'continuity.atomic_state' in dv1_ and 'backup.atomic_state' in dv1_
       and 'wal_fail' in GA1.GATES and 'lost_wait' in GA1.GATES, [k_ for k_, v_ in LSW1.items() if cx1_['live']['safety'].get(k_) != v_])
+
+
+# ======================================================================================================================================
+# B2 (S0-02, S0-07, S0-11): one entry gate for every sleeve and the end of entry-only blocks, the daily order caps and the exits, and another
+# copy of the bot on the account in warn mode. The same real executors against the mock CEX.IO; every amount is a mock value. Each check fails
+# on V0.10 and passes on the fix; each switch off gives V0.10 back (checked too). Each section sets the halt mode itself (run_all: stop).
+def bot2(safety=None, usd=80., btc=0., **cfg):
+    mreset(usd=usd, btc=btc); b_ = bot1(safety=safety, **cfg); live1(b_); steps1(b_)
+    if btc: b_.st['core']['btc'] = btc            # the books hold what the mock account holds (the reconciliation stays quiet)
+    return b_
+def mord(cid, side, q, p):
+    o_ = dict(clientOrderId=cid, symbol='BTC-USD', side=side, orderType='Limit', amountCcy1=f'{q:.8f}', price=f'{p:.1f}', timeInForce='GTC', orderId=str(900 + len(MK.ST['orders'])),
+              status='NEW', executedAmountCcy1=0., executedAmountCcy2=0., feeAmount=0., feeCurrency='USD', _exp=None, expireTime=None)
+    with MK.LK: MK.ST['orders'][cid] = o_
+    return cid
+def mstat(cid):
+    with MK.LK: return (MK.ST['orders'].get(cid) or {}).get('status')
+def kinds(b_): return [h['kind'] for h in b_.st['halts']]
+def ok_rec(r_): return bool(r_) and r_.get('status') != 'rejected'
+
+
+# ---- B2 / S0-02 (E01 + E33 + E34): the harvest stopped for good by an entry-only block that had ended; the kill switch did not stop it
+def s02():
+    b_ = bot2(); b_.st['halt_mode'] = 'entry'; hv_real(b_, 40.)
+    b_.halt('balance', 'בדיקה: הספרים והבורסה לא תואמים'); steps1(b_, 1); h_ = b_.st['harvest']
+    f1_ = (not mopen('blha', 'BUY'), h_.get('no_buy_code') if 'no_buy_code' in h_ else None, h_.get('no_buy'))
+    check('S0-02f. while an entry-only block of mode entry holds, the harvest sends no new buy either (the same gate as the core)', f1_[0] and b_.blocked(entry=True, sleeve='core'), f1_)
+    CLK[0] += 7200; steps1(b_, 2); h_ = b_.st['harvest']
+    check('S0-02a. mode entry, 2 hours after the cause of a balance block was last seen: the block is removed (with a message), the harvest has no reason and its buy rests on the exchange '
+          '(V0.10: the core bought again while the harvest stayed on "עצירה של החשבון" until the user pressed resume, and the block stayed listed)',
+          'balance' not in kinds(b_) and h_.get('no_buy') is None and len(mopen('blha', 'BUY')) == 1 and any('חסימת הקניות הסתיימה' in e_['text'] for e_ in b_.st['events'][-12:]),
+          (kinds(b_), h_.get('no_buy'), mopen('blha')))
+    b_ = bot2(); b_.st['halt_mode'] = 'entry'; hv_real(b_, 40.)
+    b_.st['halts'].append(dict(kind='kill', reason='מתג עצירה אוטומטי: בדיקה', t=clock(), last=clock(), entry_only=True)); steps1(b_, 1)
+    g_ = b_._entry_gate('harvest', pauses=False, sync=False)
+    check('S0-02b. a fresh kill-switch block stops the harvest\'s new buys too (code kill_switch), as it stops the core (V0.10: the core was blocked and the harvest placed a BUY)',
+          not mopen('blha', 'BUY') and g_ and g_[0] == 'kill_switch' and b_.st['harvest'].get('no_buy') and b_.blocked(entry=True, sleeve='core'), (mopen('blha'), g_, b_.st['harvest'].get('no_buy')))
+    b_.st['halts'] = [dict(kind='expect', reason='בדיקה', t=clock() - 7200, last=clock() - 7200, entry_only=True)]
+    w_ = b_._entry_why('core')
+    check('S0-02d. an entry-only expectation block that ended 2 hours ago is no reason any more: the gate is open and the skip text does not name the floor (V0.10: "רצפת הציפייה")',
+          b_._entry_gate('core') is None and not b_.blocked(entry=True, sleeve='core') and 'רצפת הציפייה' not in w_, (w_, b_.st['halts']))
+    # E33: a stop-mode expectation halt (live.safety.expect_lift, off by default: stop mode waits for the user)
+    for on_ in (True, False):
+        b_ = bot2(safety=dict(expect_lift=True) if on_ else None); b_.st['halt_mode'] = 'stop'; b_.st['started_at'] = clock() - 3 * 86400
+        b_.halt('expect', 'בדיקה: מתחת לרצפת הציפייה', cancel=False); steps1(b_, 1); CLK[0] += 3700; steps1(b_, 1); g2_ = b_.st.get('guard') or {}
+        if on_:
+            check('S0-02c. live.safety.expect_lift on, stop mode: an expectation halt is lifted after an hour with the value above the warning line, with a message, and core entries are allowed (V0.10: it stayed for days)',
+                  'expect' not in kinds(b_) and not b_.blocked(entry=True, sleeve='core') and g2_.get('ratio', 0) >= (g2_.get('warn_floor') or 9) and any('רצפת הציפייה: השווי מעל קו האזהרה' in e_['text'] for e_ in b_.st['events'][-8:]), (kinds(b_), g2_))
+        else:
+            check('S0-02g. expect_lift off (the default): the stop-mode expectation halt waits for the user, as in V0.10', 'expect' in kinds(b_) and b_.blocked(entry=True, sleeve='core'), kinds(b_))
+    b_ = bot2(safety=dict(one_gate=False, prune_entry_halts=False)); b_.st['halt_mode'] = 'entry'; hv_real(b_, 40.)
+    b_.halt('balance', 'בדיקה'); CLK[0] += 7200; steps1(b_, 2)
+    check('S0-02e. switches live.safety.one_gate and prune_entry_halts off: V0.10 (the balance block that ended is still listed and keeps the harvest on "עצירה של החשבון", no buy)',
+          'balance' in kinds(b_) and b_.st['harvest'].get('no_buy') == 'עצירה של החשבון' and not mopen('blha', 'BUY'), (kinds(b_), b_.st['harvest'].get('no_buy')))
+    b_.st['halts'] = [dict(kind='kill', reason='מתג עצירה אוטומטי: בדיקה', t=clock(), last=clock(), entry_only=True)]; steps1(b_, 1)
+    check('S0-02e2. ...and with only a fresh kill-switch block the harvest places its buy (V0.10)', len(mopen('blha', 'BUY')) == 1, mopen('blha'))
+sect('S0-02', s02)
+
+
+# ---- B2 / S0-07 (E23 + E24): the daily order caps and V7's de-risking sells, the exits, the harvest's take-profit sells, and a chase's re-prices
+def s07():
+    b_ = bot2(usd=40., btc=0.0012); d_ = b_._count_today(); b_.st['day'][d_] = 30; q_ = b_.last_quote
+    rs_ = b_._place('core', 'sell', 0.0003, round(q_['ask'] * 1.05, 1)); rb_ = b_._place('bid', 'sell', 0.0003, round(q_['ask'] * 1.06, 1))
+    ry_ = b_._place('core', 'buy', 0.0003, round(q_['bid'] * .95, 1)); p_ = 'daycap' in b_.st['pauses']
+    rs2_ = b_._place('core', 'sell', 0.0003, round(q_['ask'] * 1.07, 1))
+    check('S0-07a. 30 orders counted today: a core sell (V7 lowering exposure) and a range-buy exit still go out; a new buy is refused and pauses daycap; a sell placed under that pause still goes out '
+          '(V0.10: both sells refused, and the pause held every order of every sleeve until midnight)', ok_rec(rs_) and ok_rec(rb_) and ry_ is None and p_ and ok_rec(rs2_), (rs_ and rs_.get('status'), rb_ and rb_.get('status'), ry_, b_.st['pauses']))
+    b_.st['day'][d_] = 90; r9_ = b_._place('core', 'sell', 0.0003, round(q_['ask'] * 1.08, 1))
+    b_.cfg['safety']['daycap_sell_x'] = 0; r0_ = b_._place('core', 'sell', 0.0003, round(q_['ask'] * 1.09, 1))
+    check('S0-07e. sells keep a runaway cap of their own, daycap_sell_x (3) times the daily cap: the 91st order of the day, a sell, is refused; daycap_sell_x = 0 removes it', r9_ is None and ok_rec(r0_), (r9_, r0_ and r0_.get('status')))
+    b_ = bot2(usd=40., btc=0.0006); hv_real(b_, 30.); d_ = b_._count_today(); b_.st.setdefault('hv_day', {})[d_] = 40; q_ = b_.last_quote
+    rt_ = b_._place('harvest', 'sell', 0.0003, round(q_['ask'] * 1.02, 1)); rh_ = b_._place('harvest', 'buy', 0.0003, round(q_['bid'] * .98, 1))
+    check('S0-07b. the harvest\'s cap of 40 reached: a lot\'s take-profit sell is placed, a new harvest buy is refused (hv_daycap) (V0.10: the sell was refused until midnight)', ok_rec(rt_) and rh_ is None, (rt_ and rt_.get('status'), rh_))
+    for on_ in (True, False):
+        b_ = bot2(safety=None if on_ else dict(daycap_decisions=False), chase_max_hours=2.); d_ = b_._count_today(); b_.st['day'][d_] = 29
+        with MK.LK: n0_ = len(MK.ST['sent'])
+        b_._new_chase('core', 'buy', 0.0003)
+        for _ in range(14):
+            with MK.LK: MK.ST['px_fix'] += 25.
+            steps1(b_, 1, dt=7.)
+        with MK.LK: sent_ = [s_['clientOrderId'] for s_ in MK.ST['sent'][n0_:] if str(s_.get('clientOrderId') or '').startswith('blco')]
+        with MK.LK: MK.ST['px_fix'] = 48500.
+        if on_:
+            check('S0-07c. one core chase that took the last slot of the day (29 -> 30) is re-priced as the price runs: 6 orders or more, the day\'s count goes up by exactly 1 and nothing pauses '
+                  '(V0.10: every re-price counted, the first re-price hit the cap and the chase stood at a stale price with pause daycap)', len(sent_) >= 6 and b_.st['day'][d_] == 30 and 'daycap' not in b_.st['pauses'],
+                  (len(sent_), b_.st['day'], b_.st['pauses']))
+        else:
+            check('S0-07d. switch live.safety.daycap_decisions off: V0.10 (one order, then the re-price is refused and pauses daycap)', len(sent_) == 1 and 'daycap' in b_.st['pauses'], (len(sent_), b_.st['day'], b_.st['pauses']))
+    b_ = bot2(safety=dict(daycap_sells_free=False, daycap_decisions=False), usd=40., btc=0.0006); hv_real(b_, 30.); d_ = b_._count_today(); b_.st['day'][d_] = 30; b_.st.setdefault('hv_day', {})[d_] = 40; q_ = b_.last_quote
+    rs_ = b_._place('core', 'sell', 0.0003, round(q_['ask'] * 1.05, 1)); rt_ = b_._place('harvest', 'sell', 0.0003, round(q_['ask'] * 1.02, 1))
+    check('S0-07f. switches live.safety.daycap_sells_free and daycap_decisions off: V0.10 (the core sell refused with pause daycap, the harvest take-profit refused)', rs_ is None and rt_ is None and 'daycap' in b_.st['pauses'], (rs_, rt_))
+sect('S0-07', s07)
+
+
+# ---- B2 / S0-11 (E36): another copy of the bot on the same account, in warn mode
+def s11():
+    b_ = bot2(btc=0.0006); b_.st['halt_mode'] = 'warn'; q_ = b_.last_quote
+    ry_ = b_._place('core', 'buy', 0.0003, round(q_['bid'] * .95, 1)); rs_ = b_._place('core', 'sell', 0.0003, round(q_['ask'] * 1.05, 1))
+    b_.halt('twin', 'עותק נוסף של הבוט (בדיקה)')
+    hk_ = [(h['kind'], bool(h.get('entry_only'))) for h in b_.st['halts']]; bl_ = b_.blocked(entry=True, sleeve='core'); bx_ = b_.blocked()
+    rs2_ = b_._place('core', 'sell', 0.0003, round(q_['ask'] * 1.06, 1)); steps1(b_, 1)
+    check('S0-11a. warn mode: another copy on the account blocks new buys (an entry-only twin block, the bot\'s resting buy cancelled), sells go on and its resting sell stays; '
+          'the next step does not turn it into a warning (V0.10: a warning only, and both copies kept buying on one balance)',
+          hk_ == [('twin', True)] and bl_ and not bx_ and ok_rec(rs2_) and kinds(b_) == ['twin'] and mstat(ry_['cid']) == 'CANCELLED' and mstat(rs_['cid']) == 'NEW',
+          (hk_, bl_, bx_, kinds(b_), mstat(ry_['cid']), mstat(rs_['cid'])))
+    r_ = b_.resume()
+    check('S0-11c. "המשך מסחר" lifts it with no phrase (outside stop mode)', r_.get('ok') and not b_.st['halts'] and not b_.blocked(entry=True, sleeve='core'), (r_, kinds(b_)))
+    # the other copy's orders: a NEW one keeps the block, the ones it left resting when it closed do not
+    b_ = bot2(btc=0.0006); b_.st['halt_mode'] = 'warn'; q_ = b_.last_quote; CLK[0] += 200
+    ca_ = mord(f'blha{int(CLK[0] * 1000)}11', 'SELL', 0.0002, round(q_['ask'] * 1.05, 1)); steps1(b_, 1); h1_ = kinds(b_)
+    CLK[0] += 20 * 60; cb_ = mord(f'blco{int(CLK[0] * 1000)}12', 'BUY', 0.0002, round(q_['bid'] * .9, 1)); steps1(b_, 1)
+    CLK[0] += 20 * 60; steps1(b_, 1); h2_ = kinds(b_)
+    check('S0-11b. the other copy\'s orders (seen after this copy started) raise the block, and its NEW order 20 minutes later keeps it: 40 minutes after the first the block still holds; '
+          'neither order is cancelled (V0.10 warn mode: no block at all)', h1_ == ['twin'] and h2_ == ['twin'] and mstat(ca_) == 'NEW' and mstat(cb_) == 'NEW', (h1_, h2_, mstat(ca_), mstat(cb_)))
+    CLK[0] += 11 * 60; steps1(b_, 1)
+    check('S0-11e. the other copy closed and left its orders resting (a take-profit sell): 31 minutes after its last new order the block ends by itself, the orders still rest',
+          'twin' not in kinds(b_) and mstat(ca_) == 'NEW' and mstat(cb_) == 'NEW' and not b_.blocked(entry=True, sleeve='core'), (kinds(b_), mstat(ca_), mstat(cb_)))
+    # this copy's own leftover from before its start, found while an entry-only twin block holds, is still handled as stale
+    b_ = bot2(); b_.st['halt_mode'] = 'warn'; b_.halt('twin', 'עותק נוסף של הבוט (בדיקה)')
+    cl_ = mord(f'blco{int((b_._boot - 3600) * 1000)}37', 'BUY', 0.0002, round(b_.last_quote['bid'] * .9, 1)); b_._boot -= 2000; b_._twin_after -= 2000; steps1(b_, 2)
+    check('S0-11f. an order of this bot sent an hour before this copy started, found while the twin block holds, is cancelled as stale and is not taken for the other copy\'s '
+          '(V0.10, entry-only twin block: kept as the other copy\'s for good, unmanaged)', mstat(cl_) == 'CANCELLED' and cl_ not in (b_.st.get('twin_ext') or []), (mstat(cl_), b_.st.get('twin_ext')))
+    b_ = bot2(safety=dict(twin_entry_always=False)); b_.st['halt_mode'] = 'warn'; b_.halt('twin', 'עותק נוסף של הבוט (בדיקה)')
+    check('S0-11d. switch live.safety.twin_entry_always off: V0.10 (warn mode: a warning only, no block)', not b_.st['halts'] and 'twin' in (b_.st.get('warnings') or {}) and not b_.blocked(entry=True, sleeve='core'), (kinds(b_), list(b_.st.get('warnings') or {})))
+    b_.st['halts'] = [dict(kind='twin', reason='עותק', t=clock() - 60)]; b_.cfg['safety']['twin_entry_always'] = True; steps1(b_, 1)
+    check('S0-11g. a twin halt stored by stop mode becomes an entry-only block in warn mode (not a warning)', [(h['kind'], bool(h.get('entry_only'))) for h in b_.st['halts']] == [('twin', True)], b_.st['halts'])
+sect('S0-11', s11)
+
+# ---- B2: the switches are in config.example.json (live.safety), explained in _doc_V0.11, and on the safety page (V006_SAFE)
+cx2_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv2_ = cx2_.get('_doc_V0.11') or {}
+LSW2 = dict(one_gate=True, prune_entry_halts=True, expect_lift=False, expect_lift_h=1.0, daycap_sells_free=True, daycap_sell_x=3.0, daycap_decisions=True, twin_entry_always=True)
+check('B2. the new switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; the gate codes kill_switch, halt_entry registered',
+      all(cx2_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv2_ for k_, v_ in LSW2.items()) and 'kill_switch' in GA1.GATES and 'halt_entry' in GA1.GATES,
+      [k_ for k_, v_ in LSW2.items() if cx2_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv2_])
 mks_.shutdown(); mks_.server_close()
 for h_ in B1H: shutil.rmtree(h_, ignore_errors=True)
 

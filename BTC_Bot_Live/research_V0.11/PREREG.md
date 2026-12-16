@@ -165,17 +165,18 @@ Every entry states its rung on success: L0 mechanism; L1 in-sample screen (this 
 
 | family | members | planned arms |
 |---|---|---|
-| F-CRASH (crash probability and tail-shape forecasts) | crash_tail_model-H1, -H2, -H4, -H5, -H8; derivatives_positioning-H12V; onchain_valuation-H1; sentiment_attention_news-H2 | 20 |
-| F-SLEEVE (sleeve risk vs always-on / ungated) | crash_tail_model-H6; tricks_lore-H4; sizing_risk_drawdown-H6 | 9 |
-| F-RISK (core overlays vs V7ns) | sizing_risk_drawdown-H1, -H3; trend_momentum-H1; crash_tail_model-H7 | 10 |
+| F-CRASH (crash probability and tail-shape forecasts) | crash_tail_model-H1, -H2, -H4, -H5, -H8; derivatives_positioning-H12V; onchain_valuation-H1; sentiment_attention_news-H2; books_crypto-H13V (tail arm) | 21 |
+| F-SLEEVE (sleeve risk vs always-on / ungated) | crash_tail_model-H6; tricks_lore-H4; sizing_risk_drawdown-H6; seasonality_calendar-H4 (event-guard arm) | 11 |
+| F-RISK (core overlays vs V7ns) | sizing_risk_drawdown-H1, -H3; trend_momentum-H1; crash_tail_model-H7 | 9 (+4 descriptive component runs) |
 | F-FALLBACK (reduced-mode value input) | books_crypto-H11V | 3 |
 | F-CORECLAIM (descriptive) | methodology-H6 | 6 procedures |
-| F-EXEC (execution cost and fill models) | execution_small-H1, -H2, -H3; microstructure_orderflow-H4, -H6; venue_counterparty_risk-H2 | 13 |
+| F-EXEC (execution cost and fill models) | execution_small-H1, -H2, -H3; microstructure_orderflow-H4, -H6; venue_counterparty_risk-H2 | 12 |
 | F-SHORT (short leg vs core-only) | venue_decision_integrated-H1; volatility_regimes-H4 | 6 |
 | F-VOL (point volatility forecasts vs `mag_1d_cal`) | volatility_regimes-H1; onchain_valuation-H13V; seasonality_calendar-H4, -H16V; books_crypto-H13V; microstructure_orderflow-H11V; sentiment_attention_news-H1; forward_data_plan-H2 | 33 |
-| F-DIST (distributions, bands, probabilities) | volatility_regimes-H3; forecast_science-H1, -H2, -H4, -H6 | 27 |
+| F-DIST (distributions, bands, probabilities) | volatility_regimes-H3; forecast_science-H1, -H2, -H4, -H6 | 28 |
 | F-MULTI (multi-coin trend at matched risk) | multi_asset-H1V, -H2V | 2 |
 | deterministic (no alpha, counted) | the 77 deterministic entries | one per entry (more where arms are listed) |
+| **total statistical arms** | 40 test_now entries | **131** (+4 descriptive, +6 core-claim procedures) |
 
 ### 2.10 Forward-vault plan
 
@@ -398,3 +399,577 @@ Shared infrastructure: the engine with `bid_mask` (L.4), the sleeve simulators (
 - **Trials.** 3.
 - **Pass →** the control is added to the sleeves' shadow configuration (and to the V0.11 money-rule list as a candidate). **Fail →** recorded.
 
+---
+
+## 7. Batch B4: core risk overlays and the core claim on the V7ns engine
+
+Shared infrastructure: the engine port (L.4) with the target hook `X['f'](E5, I)` (daily multiplier applied to the 5-minute target, rounded to 0.01 as in `vol_core/run_ctrl.py::scale_fn`), the deposit hook, the benchmark series (L.5). Capital 85 USD unless stated; `cex0` and `cex25`. Families: F-RISK (SPA gate p < 0.10, then StepM; Holm cross-check), F-FALLBACK, F-CORECLAIM (descriptive).
+
+### B4.1 sizing_risk_drawdown-H1: walk-forward shrunk-Kelly cap on the core (test_now)
+- **Merged:** books_systematic-H1, books_systematic-H1V (SR-prior diagnostic), sizing_risk_drawdown-H9V (fat-tail check).
+- **Statement.** Capping V7ns's exposure at a fraction of the growth-optimal Kelly fraction, estimated only from the past, lowers MaxDD and CVaR at CAGR ≥ V7ns − 1 point, and does so more efficiently (Calmar) than a fixed 0.75 × V7ns.
+- **Sources.** MacLean-Thorp-Ziemba; Baker-McHale 2013; Rising-Wyner 2012; Carver 2020 (planning SR); Harvey-Liu.
+- **Arms.** A: half-Kelly cap from a pre-registered SR prior: the Harvey-Liu trial-adjusted SR of V7ns, with N = the count of core-variant trials in `trials.BACKFILL` plus this family's arms; cap = min(1, 0.5 × SR_prior / σ_V7ns), fixed for the whole run. B: walk-forward, each 1 January from 2017, μ̂ and σ̂ of V7ns daily returns from an expanding window (at least 3 years), f̂ = μ̂ / σ̂², k* = Ŝ²T / (Ŝ²T + 1) (Ŝ the daily Sharpe, T the days), cap = min(1, 0.5 × k* × f̂). C: as B without the 0.5. Diagnostic only (not an arm): g(f) by block bootstrap at f ∈ {0.25, 0.5, 0.75, 1.0} with f* and half-f* under Carver's 0.24, the Harvey-Liu prior and the backtest SR haircut by 25%; and f_emp = argmax mean log(1 + f·r) walk-forward vs the lognormal f* per year (H9V).
+- **Data.** Engine V7ns daily returns 2014-2025-12-08; the cap applies from 2017 (B, C) or 2014 (A).
+- **Metric.** Log growth, CAGR, MaxDD, CVaR 5% of daily returns, time under water.
+- **Benchmarks.** V7ns (cap 1.0), fixed 0.75 × V7ns, hold.
+- **Pass.** MaxDD and CVaR better than V7ns at CAGR ≥ V7ns − 1 point, and Calmar better than the fixed-fraction line at equal MaxDD (interpolated between fixed fractions 0.5, 0.75, 1.0), in 2018-2021 and in 2022-2025-12-08; F-RISK SPA and StepM on ΔCVaR.
+- **Trials.** 3.
+- **Checks.** (b) S0 sign for arm A; (d) the three cost levels.
+- **Power.** MaxDD has a handful of cycles (descriptive for MaxDD); CVaR is the inferential metric.
+- **Pass →** shadow family `v7k` in the loop, judged on the vault dates; the owner's card shows the range of f across priors. **Fail →** the card shows the f range only ("how much to bet" has no tested rule).
+
+### B4.2 sizing_risk_drawdown-H3: the account envelope in total-wealth terms, with deposits (test_now)
+- **Merged:** tricks_lore-H7 (firing audit and the volatility-scaled alternative).
+- **Statement.** For an 85 USD account with monthly deposits, the current account envelope (20% drawdown freeze, 5% daily loss, 3 strike days) costs terminal wealth without reducing total-wealth drawdown (account + remaining planned deposits), so (a) no account envelope beats (b) the current one.
+- **Sources.** sizing_risk_drawdown Derivation 5 and synthetic Monte Carlo (cash lock); FTMO and pod-shop limits; Kaminski-Lo; local drawdown-brake failure.
+- **Policies.** (a) no account envelope (benchmark for the pass); (b) the V0.10 envelope; (c) fixed 0.75 × V7ns; (d) a Grossman-Zhou floor α = 0.65 (comparator only: its family is closed_failed and cannot be adopted); (e) the volatility-scaled envelope (daily limit = 2.5 × the current exposure's HAR daily σ̂; drawdown soft 10%, hard 20%).
+- **Data.** Engine V7ns with the deposit hook, whole lots, 85 USD start with 10, 25 and 50 USD a month; rolling monthly starts 2014-01 to 2022-11 for 3-year windows and 2014-01 to 2020-11 for 5-year windows (no window reaches S3). For the firing audit: replays of the harvest sleeve and the crash-buy shadow, 2016-2025-12-08, equity marked to market including open positions, reset at 00:00 UTC.
+- **Metric.** Median and 10th-percentile terminal wealth; P(terminal < deposits); unit-NAV MaxDD; total-wealth MaxDD (account + undiscounted remaining planned deposits over the window); cash-lock incidence; firing count a year and P&L forgone after each freeze.
+- **Pass (to relax the account-level floor).** (a) beats (b) on median terminal wealth by ≥ 5% with total-wealth MaxDD within 3 points, in both halves of the start dates (2014-01 to 2018-06, 2018-07 onward). **Pass for keeping a limit as is (sleeves):** it fires ≤ 3 times a year and costs ≤ 1 CAGR point of the sleeve, or cuts sleeve MaxDD by ≥ 25%; otherwise (e) replaces it if (e) meets that criterion.
+- **Trials.** 4 ((b), (c), (d), (e) against (a)).
+- **Pass →** a guard-default change **in shadow** (the shadow loop runs without the account floor, or with (e)); the live envelope changes only with the owner's approval and the 24-hour wait. **Fail →** the envelope stays.
+
+### B4.3 trend_momentum-H1: fixed 50/50 blend of V7ns with a literature trend ensemble (test_now)
+- **Merged:** trend_momentum-H1V (exact Zarattini rule and fidelity check).
+- **Statement.** Averaging V7ns's daily target with a fixed literature ensemble (forecast combination, not replacement) lowers MaxDD by at least 8 points at CAGR ≥ V7ns − 1 point.
+- **Sources.** Zarattini-Pagani-Barbon 2025; Carver (EWMAC); Hurst-Ooi-Pedersen; the bot's R3/R5 results.
+- **Components** (published parameters, no tuning): the bot's trend references R3 and R5 as defined in trend_momentum.md; the Zarattini nine-lookback Donchian Combo with its ratcheting Donchian-midline trailing stop (lookbacks 5 to 360), binary-average form (exposure = share of the 9 models long); Carver EWMAC 4/16 + 8/32 + 16/64, long when the combined forecast is positive. Ensemble = mean of the component exposures; blend = 0.5 × V7ns target + 0.5 × ensemble, rounded to the 0.00026 BTC minimum at 85, 250 and 1,000 USD.
+- **Fidelity gate (before any blend result).** The reimplemented Combo, 2015-01-01 to 2025-03-19, gross, must match the paper within ±0.10 Sharpe and ±3 points MaxDD (paper: 1.58 and 19%). A mismatch is fixed in code, never in parameters; if it cannot be matched, the Zarattini component is dropped and the result is labelled.
+- **Data.** Engine with the target hook, 2014-2025-12-08, fees 0% and 0.25%.
+- **Metric.** MaxDD, monthly CVaR 5%, CAGR, Sharpe. Each component alone vs V7ns is reported (4 descriptive runs, counted).
+- **Benchmarks.** V7ns, hold, each component.
+- **Pass.** MaxDD ≥ 8 points better than V7ns and CAGR ≥ V7ns − 1 point, 90% block-bootstrap CI of ΔMaxDD excluding 0, at both fee levels, in S1 and S2; F-RISK SPA and StepM.
+- **Trials.** 1 (+4 descriptive).
+- **Checks.** (b) S0; (c) cross-asset (trend is not BTC-specific; ETH, LTC, XRP, BNB, ADA with V7ns's price-only rule as the same-asset baseline); (d) specification curve.
+- **Pass →** shadow family `v7b` in the loop; the continuous target triggers sizing_risk_drawdown-H4 (D11). **Fail →** recorded.
+
+### B4.4 books_crypto-H11V: a price-only value input for V7ns's reduced mode (test_now)
+- **Merged:** books_crypto-H1 (variant b, price over a 4-year exponentially weighted VWAP, is arm 2).
+- **Statement.** With the on-chain feed empty since 2026-05-24, V7ns runs in reduced mode (the C9b patch: value percentile from the Mayer ratio). A fixed-origin power-law residual percentile recovers at least half of the reduced mode's CAGR gap to full V7ns.
+- **Sources.** Baquero-Menezes 2026 (power law best at 12-24 months in walk-forward DM; exponent origin-sensitive); Molnar 2026; Burger 2019.
+- **Arms.** PL: OLS of log price on log(days since 2009-01-03) on all past daily closes (Coin Metrics `PriceUSD` before 2011-08-18 via `ext_d1`/`cm()`, Bitstamp after), refit on the first day of each quarter, expanding percentile of the residual. VWAP: price / exponentially weighted VWAP with span 1,461 days (Bitstamp daily volume), expanding percentile. Robustness (counted): PL with the origin moved to 2010-01-03.
+- **Outcome-free gate (first).** The quarterly exponent path 2014-2026 is printed, and Spearman ρ between each arm's percentile and the MVRV percentile (2014-01 to 2026-05) must be ≥ 0.7 for that arm to run.
+- **Data.** Engine runs C0 (full V7ns with MVRV), C9b-Mayer (current reduced mode), C9b-PL, C9b-VWAP, C9b-PL+1y (value-percentile override hook, port of `core_risk_shape/scripts/onchain_build.py`), 2014-01-01 to 2026-05-23 (S3 = 2025-12-09 to 2026-05-23, kill-only).
+- **Metric.** CAGR, Sharpe and MaxDD gap to C0; correlation of the daily target exposure with C0.
+- **Pass.** An arm recovers ≥ 50% of C9b-Mayer's CAGR gap to C0, with MaxDD no worse than C9b-Mayer + 2 points and exposure correlation with C0 ≥ C9b-Mayer's + 0.05, in S1 and S2; Holm across PL and VWAP; the robustness arm of the same sign. If C9b-Mayer's gap to C0 is below 1 CAGR point in both windows, the result is "no gap to recover" and nothing changes.
+- **Trials.** 3.
+- **Pass →** the arm is shadowed in the loop as the candidate reduced-mode fallback against the live Mayer fallback; switching the live fallback changes core exposure and needs the owner's approval and the 24-hour wait. **Fail →** the Mayer fallback stays.
+
+### B4.5 methodology-H6: the core claim with dependence-robust tests (test_now, descriptive)
+- **Merged:** books_systematic-H2 (Masters permutation), oss_bots_architecture-H7 (random-timing test), methodology-H7 (backcast rung).
+- **Statement.** V7ns beats hold (earlier p = 0.005 for ΔSharpe +0.35, 2014-2025) under tests that respect dependence and the number of core variants tried.
+- **Procedures.** (1) Ledoit-Wolf studentized time-series bootstrap of ΔSharpe V7ns − hold; (2) Hansen SPA of the core set against hold; (3) MCS (90%) over {V7ns, the B4.3 ensemble, hold, every core variant reproducible with lib (the C1-C8 set of `core_risk_shape/scripts/gate_is.py` and the `vol_core` specs)}; (4) Masters permutation: 1,000 permutations of whole daily returns (the 5-minute path rebuilt from permuted days; on-chain inputs kept by calendar date), V7ns rerun on each, ΔSharpe vs hold; (5) random timing: 10,000 random-timed position paths with V7ns's exposure-days and holding-period distribution, V7ns's Sharpe percentile; (6) backcast S0 at 0.25%: sign of ΔSharpe V7ns − hold and V7ns − ensemble.
+- **Data.** Engine V7ns, hold, ensemble, 2014-01-01 to 2025-12-08 (S3 reported), 0% and 0.25%.
+- **Report (no pass bar, no alpha).** Whether p ≤ 0.05 survives (1); SPA p (2); whether the MCS excludes hold and contains V7ns and the ensemble (3); permutation p (4); percentile > 97.5 (5); backcast sign (6).
+- **Trials.** 6 procedures.
+- **Consequence.** The numbers go into the owner's goal card and the report. If (1) or (4) gives p > 0.05, the report states that "V7ns beats hold" is not established at 5% with dependence-robust tests. No trading change.
+
+---
+
+## 8. Batch B5: execution fidelity on CEX.IO quotes
+
+Shared data: CEX.IO bid/ask minutes (`cex_quotes()`, 2024-09-30 to 2026-12-09), Bitstamp minutes, Binance minutes (USD-adjusted by a rolling 60-minute median ratio), CEX.IO public trade prints (`cex_trades()`, 2024-10-01+); V7ns target-change events from the engine (days on which the frozen engine changes the core position; 2016-01-01 to 2025-12-08, about 137+) and the 66 events of research V0.04 (2022-01 to 2026-11); the composite reference = median of Bitstamp, Binance (USD-adjusted) and the CEX.IO mid. Event split: first 60% of events in time order = fit, last 40% = held out (2.3). Family F-EXEC (Holm over its decision tests; most entries are calibrations or descriptive with a fixed decision rule).
+
+### B5.1 execution_small-H1: immediate collared execution vs the maker-first chase at 0/0 fees (test_now)
+- **Merged:** execution_small-H9V (non-fill clean-up cost model), patents_formal-H14V (fill bounds from real trade prints).
+- **Statement.** At the measured 0% maker and 0% taker, executing core target changes at once (a limit IOC at the touch, collared to the composite reference ± 10 bp) costs less than the V0.10 maker-first chase (join or one tick inside, 15-minute reprice, 4-hour fallback "h4"). The break-even fee gap g* = taker − maker above which waiting pays is a few bp.
+- **Sources.** research_V0.04 RESULTS B; `app/execlearn.py`; Almgren-Chriss; Harris 1998; Handa-Schwartz 1996; V0.05 smart entry.
+- **Policies.** Immediate; h4 (`execlearn.simulate(side, o, h, l, c, wait_h=4, maker=0, taker=0, half_spread=hs)`); h1 (1-hour fallback).
+- **Fill rules (evaluation conditions, not arms).** Strict trade-through; through by ≥ 5 bp; trade-through × P = 0.25; and for events from 2024-10-01 the two print bounds (lower: the opposite quote crosses the posted price; upper: a print at or through it).
+- **Half-spread per event.** From `alt_day` (2024-09-30+), else 2.2 bp.
+- **Metric.** Mean implementation shortfall vs the decision price (bp), split into fill and non-fill legs, day-block bootstrap CI; tracking error of the executed path vs paper V7ns; g*.
+- **D_nf arm (H9V).** For W ∈ {5, 15, 60, 240} minutes, a join-the-touch limit with strict trade-through; on non-fill record the drift in the trade's direction D_nf; regress D_nf on log spread, 1-hour RV and a trend-strength dummy on the fit events; out-of-sample MAE vs a constant (fit-sample mean).
+- **Benchmark.** h4, h1 and paper V7ns (zero-cost fill at the decision).
+- **Pass.** Immediate ≤ h4 on the held-out 40% of events under at least 2 of the 3 fill rules (and not worse under the lower print bound where available). D_nf: MAE ≥ 10% lower on held-out events for W = 60 and 240 (Holm over 4); otherwise H1 uses the constant.
+- **Trials.** 5 (1 + 4).
+- **Pass →** default core execution = immediate collared IOC while the live fee gap g < g*, **in shadow first** (recorded beside each core order as `alt_px` and on the replay venue); the live switch is an execution-policy change that needs the owner's approval. **Fail →** maker-first stays; g* is still reported.
+
+### B5.2 execution_small-H2: survival model of fill probability for minimum-size limits (test_now)
+- **Merged:** patents_formal-H5.
+- **Statement.** P(fill within 5 min, 15 min, 1 h, 4 h | distance δ, spread in ticks, 1-hour realized volatility, hour, weekend, the post-2026-11-21 dummy) is predictable and better calibrated than the unconditional Kaplan-Meier per δ and than the current minute trade-through rule.
+- **Sources.** Lo-MacKinlay-Zhang 2002; Maglaras-Moallemi-Wang 2022; Arroyo et al. 2023.
+- **Data.** Hourly synthetic buy and sell limits at δ ∈ {join, +1 tick inside, −2, −5, −10 bp}; filled when the opposite quote crosses strictly; censored at 4 h. Model: Kaplan-Meier plus a discrete-time logistic hazard on 5-minute intervals (sklearn `LogisticRegression`, L2, C = 1.0), refit monthly walk-forward (the declared substitute for Cox/AFT).
+- **Metric.** Integrated Brier score and calibration slope at the four horizons.
+- **Benchmarks.** Unconditional KM per δ; the minute trade-through rule.
+- **Pass.** IBS ≥ 10% better than the KM base rate and calibration slope within 0.8-1.2, in both time halves of the quote sample.
+- **Trials.** 1.
+- **Pass →** the model is adopted for research fill accounting (sleeves and H1's maker leg) and scheduled for a forward check against ≥ 30 real fills on the owner's PC. **Fail →** the conservative quote-crossing rule stays.
+
+### B5.3 execution_small-H3: the bias of minute-bar fill proxies (test_now)
+- **Merged:** oss_bots_architecture-H6.
+- **Statement.** Fills simulated from Bitstamp minute highs and lows overstate fills relative to CEX.IO quote crossing and to CEX.IO trade prints; maker-policy studies need a haircut.
+- **Sources.** Lo-MacKinlay-Zhang 2002; local Bitstamp 80.2% vs CEX.IO 75.1%; live 6 of 158 vs 100% simulated.
+- **Data.** The B5.2 synthetic orders scored under (a) Bitstamp minute trade-through, (b) CEX.IO quote crossing, (b′) the CEX.IO print upper bound; (c) live FillAudit levels and real orders are forward (owner's PC).
+- **Metric.** Fill-rate ratios (a)/(b) and (b′)/(b) and the 1-hour markout given a fill, per arm. For oss_bots_architecture-H6: every sleeve that passed a screen in earlier research is rerun with touch = fill, trade-through by ≥ 1 tick, and next-bar fill.
+- **Decision rule (pre-set).** If (a)/(b) > 2, every maker-policy result (V0.04 B, execlearn studies, sleeve replays) is rerun with the haircut before any policy decision, including B5.1's maker leg. A sleeve result "survives" only if its sign and ≥ 50% of its P&L survive the conservative rule.
+- **Trials.** 1.
+- **Consequence.** The haircut (or "no haircut needed") is written into lib.py and used by every later fill simulation.
+
+### B5.4 microstructure_orderflow-H4: the delay-cost curve of core trades (test_now, descriptive)
+- **Statement.** The mean signed drift in the trade's direction from the V7ns decision time to +5 min, 15 min, 1 h, 4 h, 12 h and 24 h.
+- **Sources.** V0.05 smart entry (6-66 bp dearer); Almgren-Chriss alpha decay.
+- **Data.** Engine target-change events 2016-2025-12-08, Bitstamp minutes.
+- **Metric.** Mean and median signed drift (bp) per delay, day-block bootstrap CI.
+- **Benchmark.** The same statistic at 1,000 random times with the same side mix.
+- **Decision rule (pre-set).** Drift(1 h) ≥ 2 bp with a CI excluding 0 → "urgent": every rule that waits more than 15 minutes is rejected a priori (seasonality_calendar-H1 and -H17V, patents_formal-H2 stay closed). A CI including 0 up to 4 h → windows up to 4 h are allowed for later PREREGs.
+- **Trials.** 1.
+
+### B5.5 microstructure_orderflow-H6: candle spread estimators as a time-varying cost model (test_now)
+- **Statement.** Abdi-Ranaldo and Corwin-Schultz estimators from Bitstamp (and Binance) daily OHLC track CEX.IO's time-weighted daily half-spread.
+- **Sources.** Brauneis et al. (JBF 2021); zero_fee_edge (flat 2 bp).
+- **Data.** Truth: time-weighted daily CEX.IO half-spread 2024-09-30 to 2026-12-09.
+- **Metric.** Spearman ρ and calibration slope of each estimate against the truth.
+- **Benchmark.** Constant 2 bp.
+- **Pass.** ρ ≥ 0.5 in both time halves with overlapping slope CIs.
+- **Trials.** 2.
+- **Pass →** the cost model c_t = a + b·AR_t (fit on the overlap) replaces the flat 2 bp for pre-2024-09 high-turnover backtests in this and later research; sleeve candidates are re-scored and rank changes reported (no promotion from this). **Fail →** flat 2 bp stays, with the measured CEX.IO distribution as a stress.
+
+### B5.6 venue_counterparty_risk-H2: calibrated stale/offset execution guard (test_now, descriptive)
+- **Merged:** patents_formal-H2 (basis-aware timing within a window).
+- **Statement.** Delaying a core trade while CEX.IO is stale-and-off (no quote change for ≥ 15 min and |gap to the composite| ≥ 40 bp) or offset (hourly |gap| > 50 bp) beats immediate execution against the Bitstamp reference.
+- **Sources.** microstructure_orderflow-R5/H4; local episode 2026-10-29 (close at +94 bp).
+- **Arms.** Guard: wait until clear, cap 6 h, then a limit IOC at reference ± 10 bp. Basis window (patents_formal-H2): within 60 minutes after the decision, execute when the CEX.IO mid is at least 2 bp cheap (buys) or rich (sells) vs the composite, else at the deadline.
+- **Data.** Engine target changes 2024-10-01 to 2026-12-09 with CEX.IO quotes.
+- **Metric.** Execution price vs the Bitstamp close at the decision minute (bp, signed by side).
+- **Benchmark.** Immediate execution at the CEX.IO quote.
+- **Pass.** Mean improvement ≥ 1 bp per trade with a day-block CI excluding 0 on the held-out events and no month worse by more than 5 bp; the value is reported in CAGR points (expected < 0.2).
+- **Trials.** 2.
+- **Power.** A few dozen events: descriptive.
+- **Pass →** the guard is logged beside each core order in shadow (no real effect without the owner's approval). **Fail →** recorded.
+
+---
+
+## 9. Batch B6: the short leg at real venues
+
+Shared infrastructure: the short-leg engine port (`ilib_r.py`: `neutral_X`, `run_i`; collateral reserved from core cash, real funding where available, Binance funding before each venue's history; Binance funding is zero before 2019-09), lot rounding X[17], the funding loaders (L.2). In-sample window 2018-01-01 to 2025-12-08 (S1 = 2018-2021, S2 = 2022-2025-12-08), S3 kill-only. Family F-SHORT (SPA gate, Holm across the venue arms as the note specifies).
+
+### B6.1 venue_decision_integrated-H1: single-venue screen on one set of assumptions (test_now)
+- **Merged:** instruments_venues-H2, short_leg_small_venue-H4.
+- **Statement.** Core-only V7ns (`share = 0`, no harvest sleeve) plus V7's short at a fine-lot venue beats core-only V7ns at CEX.IO 0% by at least 3 CAGR points a year.
+- **Sources.** gap_venue_decision_integrated Q1-Q2 (+6.3 to +7.0 raw, +1.4 to +1.7 under the central haircut); gap study S1 p = 0.118.
+- **Arms.** HL (spot 0.07%, perp 0.045%, HL funding from 2023-05-12); OKX (spot 0.10%, swap fee and funding per the note's Q1 table); OKX + Earn (OKX lending rate × 0.9 on idle cash, minus hazard 2%/yr × LGD 50%); A+ (CEX.IO Margin at the gap study's assumed rollover; replaced by H3's measured rollover when the owner supplies it privately). Fees and funding exactly as in `synth/venue_decision_integrated/code/venue_core_runs.py`; 1 bp slippage.
+- **Metric.** ΔSharpe by paired stationary bootstrap (mean block 20 days, 5,000 draws), ΔCAGR, MaxDD.
+- **Benchmark.** Core-only V7ns at `cex0`.
+- **Pass (screen).** ΔCAGR ≥ +3 points a year in S1 and S2, MaxDD no worse by more than 2 points, and Holm-adjusted p < 0.05 across the 4 arms (SPA gate p < 0.10); |t| ≥ 3.0 on ΔCAGR. Expected: the CAGR criterion passes and significance fails.
+- **Trials.** 4.
+- **Pass →** a forward shadow of the short at that venue (short_leg_small_venue-H1's spec) only; the venue decision stays with the owner. **Fail on significance only →** "economically large, not significant" is recorded; the short stays a forward-shadow item.
+
+### B6.2 volatility_regimes-H4: vol-scaled, squeeze-gated short leg (test_now)
+- **Runs after** volatility_regimes-H11V (D13); its result is printed beside this one (the addendum narrowed the rationale to "vol scaling trims extreme returns").
+- **Statement.** Scaling V7's short by min(1, σ* / σ̂_HAR) (σ* = expanding median of σ̂), or skipping new shorts when σ̂ is in its expanding top decile, cuts the short leg's worst 3-day loss by at least 30% while keeping at least 90% of the unscaled short's gain.
+- **Sources.** Harvey et al. 2018; Baur-Dimpfl 2018; earlier short-leg study (1x short keeps 34-46% of the gap at CEX.IO Margin).
+- **Arms.** S (scaled), Q (squeeze skip).
+- **Data.** Frozen V7 with short via the short-leg engine, HL-like costs (perp 0.045% + 2 bp) and 0.10%, Binance funding, Bitstamp minutes.
+- **Metric.** Share of the V7 − V7ns gap kept; worst 3-day and worst 30-day short-leg loss; Calmar of V7ns + short; diagnostic: sign of corr(r_t, ΔlogRV_{t+1}) by year.
+- **Benchmark.** Unscaled 1x short; V7ns.
+- **Pass.** Worst 3-day loss ≥ 30% smaller and ≥ 90% of the gain kept, at both cost levels, in S1 and S2; S3 of the same sign (kill-only).
+- **Trials.** 2.
+- **Pass →** the arm replaces the unscaled short in the forward-shadow spec. **Fail →** the unscaled short stays in the spec.
+
+### B6.3 short_leg_small_venue-H3 (deterministic): ADL and forced-close robustness
+- **Merged:** instruments_venues-H9.
+- **What.** On V7 short crash days (open-to-low ≤ −8% on Bitstamp 5-minute bars, 2018-2026), force-close the short at a random time between the open and the low (seeded, 200 draws a day) and re-enter after 5 min, 1 h or the next UTC open; variant: force-close at the crash-day low with no re-entry for 24 h, crash days also tagged by an OI collapse (2020-09+).
+- **Output.** Share of the S1-venue in-sample gain lost per re-entry rule; worst episode.
+- **Decision rule.** Loss ≤ 25% of the gain with next-open re-entry → the short design is robust to ADL; otherwise venues with ADL are marked "ADL-exposed" in the venue decision table.
+
+### B6.4 instruments_venues-H11V (deterministic): the 50% short at each venue's real lot rules
+- **Merged:** instruments_venues-H1.
+- **What.** Short size rounded down to the venue step and set to zero below the floor, evaluated at each day's price, at 85, 250 and 1,000 USD: Binance step 0.001 BTC with floor 50 or 100 USDT; Bybit 0.001 with 5 or 100 USDT; OKX 0.0001 BTC; Kraken 0.0001 BTC; Hyperliquid 10 USD; Coinbase US 0.01 BTC.
+- **Output.** Share of S1's gain kept, MaxDD, worst episode per venue and size; the smallest account at which ≥ 80% of the gain is kept.
+
+### B6.5 instruments_venues-H12V (deterministic): split-venue friction at measured costs
+- **Merged:** instruments_venues-H10, short_leg_small_venue-H6 (the 1-day delay arm).
+- **What.** CEX.IO spot core plus a perp short elsewhere with collateral moved by the owner per episode: 2 transfers at 1, 3.6 or 7 USD each, a 1-day delay at each move (the short starts and ends a day late), conversion cost 0, 0.10 or 0.25% per move; vs permanent parking of 50% at the perp venue (core sized on the rest); vs the single-venue arm of B6.1; at 85, 250 and 1,000 USD. Delay-only arm: SH shifted by one UTC day, HL funding, 85 and 250 USD.
+- **Output.** ΔCAGR vs V7ns and vs single-venue; the account size at which the split breaks even.
+- **Decision rule.** Delay-only keeps ≥ 80% of the gain and the worst episode is no worse by more than 2% of equity → "delay tolerable"; break-even sizes go to the venue decision table.
+
+---
+
+## 10. Batch B7: volatility, distribution and band forecasts
+
+Shared data: Bitstamp minutes → 5-minute returns and daily RV (`rv_daily()`), Binance BTCUSDT minutes as a second venue, the benchmark `mag_1d_cal` (`magnitude.walk(D, h, cal=True)`, spec M1: refit every 90 rows, at least 730 rows of training), expanding walk-forward. Evaluation windows: S1 = 2018-01-01 to 2021-12-31 (2016-2017 burn-in), S2 = 2022-01-01 to 2025-12-08, S3 kill-only. Families: F-VOL (B7.1) and F-DIST (B7.2-B7.6); MCS (90%) within each horse race, StepM within the family, Holm cross-check.
+
+### B7.1 volatility_regimes-H1: forecaster horse race (test_now)
+- **Merged:** forecast_science-H16V (equal-weight model combination), continuous_learning-H4 (online aggregation), ml_forecasting-H3 (GBM vs an augmented linear HAR with the same inputs).
+- **Statement.** One pre-set arm forecasts next-day and next-7-day 5-minute RV better than the bot's `mag_1d_cal` HAR.
+- **Sources.** Corsi 2009; Patton 2011 (QLIKE); Bollerslev-Patton-Quaedvlieg (HARQ); Patton-Sheppard 2015 (SHAR); Andersen-Bollerslev-Diebold (HAR-CJ); Hansen-Lunde 2005; Gaillard-Goude (BOA); Liu-Patton-Sheppard (5-minute RV).
+- **Arms** (one spec each, no tuning): (b) log-HAR on 5-minute RV where the benchmark uses another sampling, else on 1-minute RV; (c) HARQ; (d) SHAR (positive and negative semivariances); (e) HAR-CJ (bipower-variation jump split, jump threshold 3 standard deviations); (g) GARCH(1,1) on daily returns; (g2) EGARCH(1,1); (k) Parkinson / Garman-Klass range model (log-HAR on the range estimator); (h) equal-weight combination of b, c, d, e, g, k (forecast_science-H16V); (i) online aggregation of the same members (BOA with a discount factor 0.99 on losses); (j1) augmented linear HAR with TxCnt, AdrActCnt, open interest, funding, premium and weekday dummies (2020-09+); (j2) GBM (2.8 settings) with the same inputs as j1.
+- **Metric.** QLIKE (primary) and MSE of log RV, next-day and next-7-day; DM-HLN vs the benchmark; MCS 90%; secondary: the `mag_1d` hit rate vs its base rate.
+- **Benchmark.** `mag_1d_cal`.
+- **Pass.** An arm is in the MCS while the benchmark is not, its QLIKE is ≥ 3% better in S1 and S2, and its DM p < 0.05 after StepM in F-VOL; S3 of the same sign (kill-only). Arms j1 and j2 are evaluated from 2020-09 only, and j2 counts only if it also beats j1 (fair baseline).
+- **Trials.** 11.
+- **Checks.** Binance BTCUSDT as the second venue (same sign required).
+- **Pass →** the arm is logged as a weight-0 σ̂ source scored on the vault dates; it may then feed bands, the risk card, sleeve bands and collars (never core exposure). **Fail →** `mag_1d_cal` stays.
+
+### B7.2 volatility_regimes-H3: a calibrated tail model (VaR and ES) (test_now)
+- **Merged:** forecast_science-H5 (asymmetric quantile tails), ml_forecasting-H4 (quantile GBM).
+- **Statement.** A HAR-based conditional tail model gives correct VaR coverage and independence at 99% and 97.5% for both tails and lower tick loss than the Gaussian and historical benchmarks.
+- **Sources.** McNeil-Frey 2000; Acerbi-Székely 2014; Christoffersen 1998; Ardia et al. (MSGARCH VaR); Trucíos-Taylor.
+- **Arms.** Student-t × σ̂; HAR-EVT (GPD fitted to the worst 7.5% of standardized residuals, expanding); HAR-EVT with a 2-state HMM stress probability; CQR (separate 5%, 10%, 90%, 95% quantile regressions on HAR terms, realized semivariances and weekend, conformalized per side; a funding arm from 2020); quantile GBM (2.8 settings) on the same inputs.
+- **Data.** Bitstamp daily returns 2014-2025-12-08 with the 5-minute-RV σ̂; horizons 1 day and 5 days (7 days for the CQR arm).
+- **Metric.** Kupiec and Christoffersen tests (independence, conditional coverage); Acerbi-Székely ES test; quantile (tick) loss.
+- **Benchmarks.** Gaussian × σ̂; historical 2-year simulation.
+- **Pass.** Coverage and independence not rejected (p > 0.05) for both tails in S1 and S2, and lower tick loss than both benchmarks in S1 and S2 (MCS on tick loss; StepM in F-DIST). For display use, correct coverage and independence suffice (Trucíos-Taylor).
+- **Trials.** 5.
+- **Pass →** the model sets the risk card's worst day, the sleeve loss budgets and the short leg's liquidation buffer (until then the interim budget max(1.5 × Gaussian ES99, 2-year historical ES99) of volatility_regimes-R5 applies). **Fail →** the interim budget stays.
+
+### B7.3 forecast_science-H1: proper scoring and recalibration of the magnitude sources (test_now)
+- **Statement.** Scored by log score and Brier skill against climatology (the 60-day "above median" share known at t), `mag_1d`, `mag_7d` and `mag_1d_cal` have positive skill, and walk-forward isotonic or Platt recalibration lowers miscalibration (MCB) without losing discrimination (DSC).
+- **Sources.** Gneiting-Raftery 2007; Dimitriadis-Gneiting-Jordan 2021 (CORP).
+- **Data.** The sources' walk-forward probabilities recomputed with `magnitude.walk`, 2016-2025-12-08.
+- **Metric.** Log score, Brier skill, CORP MCB and DSC with 90% consistency bands.
+- **Benchmarks.** Climatology; the raw probabilities.
+- **Pass.** BSS > 0 with DM-HLN p < 0.05 in S1 and S2; recalibrated MCB inside the consistency band and DSC not lower by more than 5%.
+- **Trials.** 6 (2 recalibration methods × 3 sources).
+- **Pass →** the bot's grading of magnitude sources switches to proper scores (V0.11), and the recalibrated version is logged as a weight-0 source. **Fail →** recorded; grading is unchanged.
+
+### B7.4 forecast_science-H2: distributional horse race scored by CRPS (test_now)
+- **Merged:** forecast_science-H13V (arms g, h; coverage as a constraint), forecast_science-H3 (combiners), forecast_science-H14V (prediction about the linear pool).
+- **Statement.** A pre-set distribution forecast of 1-day and 7-day returns beats the incumbent `allhz` FHS band on CRPS and keeps 80% coverage within ±2 points in each volatility tercile.
+- **Sources.** Gneiting-Ranjan 2011; Romano et al. 2019 (CQR); Chernozhukov et al. 2010; Lichtendahl et al. 2013; Dudek et al. 2025; Aich et al. 2025; Hora 2004; Ranjan-Gneiting 2010.
+- **Arms.** (a) allhz FHS with 30-day σ (incumbent, benchmark); (b) FHS scaled by HAR σ̂; (c) EWMA-FHS (rangemodel recipe); (d) HAR quantile regression with rearrangement; (e) CQR on (d); (f) equal-weight quantile average of (a)-(e) (combiner i); (g) QRS (HAR-log point forecast plus residual-simulation quantiles); (h) rolling CQR (TCP-style). Combiners: (ii) equal-weight linear pool; (iii) beta-transformed linear pool fitted walk-forward; (iv) inverse-CRPS weights shrunk 50% toward equal; (v) last-90-day winner.
+- **Data.** Bitstamp 5-minute data 2016-2025-12-08.
+- **Metric.** CRPS (2 × mean pinball over 99 quantiles); interval score at 50% and 80%; PIT and Berkowitz; coverage by vol tercile.
+- **Pass (a candidate).** In the MCS (90%) on CRPS while (a) is not, DM-HLN p < 0.05 vs (a) in S1 and S2, 80% coverage within ±2 points in each tercile; StepM in F-DIST. **Combiners:** (i) or (iii) not worse than the best single member chosen in 2018-2021 (DM p > 0.1) and better than the median member (p < 0.05) in S2. **Pre-registered predictions (graded, not passes):** (g) or (b) beats the conformal-only arms on interval score; (ii) beats (i) on CRPS only at horizons where the median member's PIT is too narrow.
+- **Trials.** 11.
+- **Pass →** the winner is logged as the weight-0 band source for the sleeves and the risk card. **Fail →** (a) stays.
+
+### B7.5 forecast_science-H4: conformal PID control of band misses (test_now)
+- **Merged:** volatility_regimes-H2 (plain ACI as a benchmark), ml_forecasting-H5 and -H11V (the daily high-low band arm).
+- **Statement.** A conformal PID controller with a scorecaster (integrator + quantile tracking + a linear model of the next nonconformity score on σ̂, the last 3 miss flags and weekend) removes the miss clustering of the bot's 1-hour, 4-hour and 1-day 80% bands (P(miss after miss) 24-29% in rangemodel).
+- **Sources.** Angelopoulos-Candès-Tibshirani 2023; Gibbs-Candès 2021; Christoffersen 1998.
+- **Data.** Bitstamp 5-minute data 2018-2025-12-08 (S1 = 2018-2021, S2 = 2022-2025-12-08). Daily-band arm: next-day high-low band by ACI (γ = 0.005) around the HAR forecast, 2016-2025 with halves 2016-2020 and 2021-2025-12-08.
+- **Metric.** Christoffersen LR_ind and LR_cc; P(miss after miss); interval score; coverage by vol tercile; for the daily arm, lower-tail and upper-tail miss rates separately.
+- **Benchmarks.** The R53 band and the tercile band (rangemodel); plain ACI; for the daily arm, fixed k × σ_HAR (k fitted on 2014-2017) and the EWMA-σ band.
+- **Pass.** P(miss after miss) ≤ 22%, LR_ind p > 0.05 in both windows, long-run coverage 79-81%, interval score not worse than R53 by more than 1%. Daily arm: interval score better than both benchmarks (DM-HLN p < 0.05) in both halves, coverage error ≤ 2 points every year.
+- **Trials.** 4 (3 horizons + the daily arm).
+- **Pass →** the bands are logged as weight-0 sources for the range sleeves and the risk card. **Fail →** recorded.
+
+### B7.6 forecast_science-H6: calibrated touch (fill) probabilities (test_now)
+- **Merged:** forecast_science-H15V (logistic state-dependent arm).
+- **Statement.** The allhz/rangemodel touch levels (80/50/20%) and a dense grid (offsets 0.25 σ to 3 σ, horizons 1 h to 7 d) are calibrated probabilities with positive skill.
+- **Sources.** Lo-MacKinlay-Zhang 2002; Fabre-Ragel 2023; Gneiting-Raftery 2007.
+- **Data.** Bitstamp 5-minute data 2016-2025-12-08; touches from 1-minute highs and lows from 2018; the CEX.IO spread from `alt_day` where available.
+- **Metric.** Brier skill and CORP MCB per horizon.
+- **Benchmarks.** The reflection rule P(touch) = 2 × P(close beyond) from the same σ̂; a static historical touch frequency; and (arm 2) a logistic touch model on σ̂, spread, hour of day and offset fitted walk-forward.
+- **Pass.** allhz levels: BSS > 0 vs all three benchmarks (DM p < 0.05) in S1 and S2 with MCB inside the band. If the logistic arm wins instead, it replaces the FHS touch levels for fill accounting.
+- **Trials.** 2.
+- **Pass →** the winning touch model is used for fill and lock-up accounting in sleeve simulations. **Fail →** the reflection rule is used, labelled.
+
+---
+
+## 11. Batch B8: HAR add-ons from data on disk
+
+Shared design: each add-on is added on its own to the `mag_1d_cal` HAR (log-variance regression, refit every 90 rows walking forward), lagged so it is known before the forecast; QLIKE vs the benchmark; DM-HLN with HAC (lag 5 for 1 day, ≥ 6 for 7 days). Family F-VOL (StepM with B7.1 and B9; Holm within each entry as stated). Placebo (a) and specification checks (d) apply to every survivor.
+
+### B8.1 onchain_valuation-H13V: on-chain add-ons at 1 day (test_now)
+- **Merged:** onchain_valuation-H3, patents_formal-H3, books_crypto-H4 (fee surge as a fifth add-on).
+- **Statement.** On-chain activity and flow add-ons improve the 1-day RV forecast (not longer horizons).
+- **Sources.** Gao-Fam 2026 (DM 2.79 / 4.83 at 1 day, worse at 14 days); arXiv 2411.06327; SOC-Mamba 2026.
+- **Add-ons** (from `frozen/cm_btc.csv`, lag 1 day): Δ30d log TxTfrCnt; 7-day exchange net inflow / supply ((FlowInExNtv − FlowOutExNtv) summed over 7 days / SplyCur); AdrActCnt deviation (log AdrActCnt minus its 90-day mean); Δ30d log HashRate; fee surge (7-day vs 90-day z-score of FeeTotNtv × PriceUSD).
+- **Data.** 2016-01-01 to 2026-05-23.
+- **Metric.** 1-day QLIKE (primary); 7-day QLIKE (secondary, no gain expected; a loss is reported).
+- **Benchmark.** `mag_1d_cal`.
+- **Pass.** DM p < 0.05 at 1 day after Holm over the 5 add-ons, in both sub-samples split at 2022-10-01 and on the 2021-03+ sub-sample (rows that were not backfilled; see onchain_valuation-H14V in D13); StepM in F-VOL. Prior is low for the TxTfrCnt term (TxCnt change failed in V0.06 test 6).
+- **Trials.** 5.
+- **Pass →** a weight-0 context source; live use needs a working on-chain source on the owner's PC (the free feed is empty), flagged. **Fail →** recorded.
+
+### B8.2 seasonality_calendar-H4: CPI and FOMC terms, and an event guard (test_now)
+- **Statement.** CPI-day, FOMC-day and day-after-FOMC dummies improve the HAR forecast after 2021; a guard that pauses new sleeve entries and harvest bands from −2 h to +4 h around the CPI release (12:30/13:30 UTC by US DST) and the FOMC decision (18:00/19:00 UTC) lowers sleeve tail risk.
+- **Sources.** FRL 2026 FOMC study; Kaiko CPI note; the bot's R23 (×2.79); against it: Lyócsa et al. 2020 (no response to scheduled US macro in an earlier sample).
+- **Data.** Bitstamp 5-minute RV 2016-2025-12-08; dates from `app/macro.py` (read-only, 2016+).
+- **Metric.** QLIKE; DM HAC lag 5.
+- **Benchmark.** `mag_1d_cal`.
+- **Pass.** p < 0.05/3 with the same sign in S1 and S2; **the pass must hold in S2 (post-2021)**; a pass carried by pre-2022 data does not count. Guard (runs only if a dummy passes): replay of the range-harvest sleeve with and without the guard; pass if sleeve CVaR 5% and MaxDD are lower with P&L lost ≤ 10%.
+- **Trials.** 3 in F-VOL; the guard is 1 trial in F-SLEEVE.
+- **Checks.** (a) 1,000 pseudo-event dates.
+- **Pass →** the dummies become a weight-0 source; the guard joins the sleeves' shadow configuration. **Fail →** recorded.
+
+### B8.3 seasonality_calendar-H16V: NYSE-holiday and DST-aware US-session terms (test_now)
+- **Merged:** seasonality_calendar-H8.
+- **Statement.** (1) A next-day NYSE-holiday dummy (weekdays with US equity markets closed; holidays generated by rule and checked against NYSE's published list) improves the daily HAR; (2) for the intraday volatility clock, hour-of-day terms in New York time (DST-aware) beat hour-of-day terms in UTC for hourly RV.
+- **Sources.** Aldhahi 2026 (naive contrasts significant for 100% of random dates; break in November 2021); JFEC 2024 periodicity.
+- **Data.** Bitstamp 5-minute data 2016-2025-12-08.
+- **Metric.** QLIKE (daily and hourly); DM HAC; matched-date contrasts.
+- **Benchmark.** `mag_1d_cal` (daily); the UTC hour-of-day intraday model (hourly).
+- **Pass.** The real effect exceeds the 95th percentile of 1,000 pseudo-holidays drawn from same-month matched weekdays (for 1) or of 1,000 random DST-like shift dates (for 2), and DM p < 0.05/2 in the post-November-2021 sample (2021-11-01 to 2025-12-08), with the same sign before.
+- **Trials.** 2.
+- **Pass →** weight-0 calendar terms in the volatility clock. **Fail →** recorded.
+
+### B8.4 books_crypto-H13V: signed USDT-peg stress as a volatility and tail input (test_now)
+- **Merged:** books_crypto-H3, flows_macro_liquidity-H3, flows_macro_liquidity-H14V (intraday horizon).
+- **Statement.** The implied USDT/USD rate (Binance BTCUSDT ÷ Bitstamp BTCUSD on the same minute, both minutes traded; daily median) carries volatility information through separate premium (USDT above 1) and discount (below 1) terms; a discount above 1% raises the 7-day crash probability.
+- **Sources.** Lyons-Viswanath-Natraj (NBER w27136); Griffin-Shams 2020; 2026 depeg thesis.
+- **Data.** Bitstamp and Binance minutes 2017-08-17 to 2025-12-08.
+- **Arms.** Premium term and discount term (next-1-day and next-7-day RV); intraday arm: the change of the basis over the past 1 h and 6 h as a regressor for the next 1-h and 6-h RV (intraday HAR-RV).
+- **Metric.** QLIKE, DM-HLN; tail ratio P(next-7-day return < −15% | discount > 1%) vs the base rate.
+- **Benchmark.** `mag_1d_cal` (daily); intraday HAR-RV without the basis.
+- **Pass.** Daily: QLIKE gain ≥ 2% with p < 0.05 after Holm in at least 2 of 3 sub-periods (2017-08 to 2019-12, 2020-2022, 2023-01 to 2025-12-08), for either signed term. Intraday: p < 0.05 after Holm over the 2 horizons, same sign in 2017-2021 and 2022-2025, and the effect not explained by a pseudo-date placebo around 2024-01-11. Tail: ratio ≥ 2 with at least 5 events (F-CRASH).
+- **Trials.** 4 in F-VOL, 1 in F-CRASH.
+- **Pass →** a weight-0 volatility and stress input; a discount flag also enters the crash monitor at weight 0. **Fail →** recorded.
+
+---
+
+## 12. Batch B9: HAR add-ons from new public downloads
+
+Shared design as in B8. Downloads (L.2): Binance spot BTCUSDT 1-minute and daily klines with taker-buy volume and number of trades (2017-08+); Deribit BTC DVOL hourly (2021-03-24+); Binance BVOL (2023-06-20+). If a download fails, the entry is "not run: data unavailable".
+
+### B9.1 microstructure_orderflow-H11V: spread proxies, then an order-flow block (test_now)
+- **Merged:** microstructure_orderflow-H1, -H2.
+- **Statement.** Stage 1: range-based spread proxies (Abdi-Ranaldo and Corwin-Schultz, daily from Bitstamp minute OHLC) add to `mag_1d` and the HAR when log volume and absolute return are already in the baseline. Stage 2, only after a stage-1 pass: an order-flow block (VPIN with exact taker sign and bulk-classified, Roll, Kyle λ, Amihud, from Binance 1-minute klines) adds further.
+- **Sources.** Pindza 2026; Brauneis et al. 2021; Andersen-Bondarenko 2014 ([N] for VPIN after controls).
+- **Data.** Bitstamp minutes 2014-2025-12-08 (stage 1); Binance BTCUSDT 1-minute klines 2017-08 to 2025-12-08 (stage 2).
+- **Metric.** Out-of-sample log loss and Brier of the `mag_1d` target; QLIKE of next-day log RV; expanding walk-forward, refit every 90 rows.
+- **Benchmark.** `mag_1d` + log volume + absolute return.
+- **Pass.** Stage 1: log-loss gain ≥ 1% and QLIKE gain ≥ 2% with DM p < 0.05 (2 tests, Holm), same sign in 2014-2019 and 2020-2025-12-08 (the note's halves; S3 kill-only). Stage 2: one block test, DM p < 0.05.
+- **Trials.** 3.
+- **Pass →** a weight-0 source for the prediction score, sleeve bands, collar widths and CVaR; never core sizing. **Fail →** recorded.
+
+### B9.2 sentiment_attention_news-H1: residual attention from Binance trade counts (test_now)
+- **Merged:** sentiment_attention_news-H12V (one GBM arm).
+- **Statement.** Residual attention (log abnormal Binance trade count and volume, orthogonalized to lagged RV and lagged volume with a rolling regression on past data) improves next-day and next-7-day RV forecasts over the HAR; a pre-specified GBM with the same features beats the GBM without them.
+- **Sources.** Shen-Urquhart-Wang 2019; Bleher-Dimpfl 2019; against: Urquhart 2018, Brauneis-Sahiner 2024 (fails in linear HAR, helps nonlinear models in 54% of cases).
+- **Data.** Binance spot BTCUSDT daily klines 2017-08 to 2025-12-08.
+- **Metric.** QLIKE and MSE of log RV; DM-HLN.
+- **Benchmarks.** `mag_1d_cal`; the GBM without attention (2.8 settings).
+- **Pass.** Linear: DM t ≥ 2 in favour in S1 (2018-2021) and S2, with QLIKE gain ≥ 2%. GBM: DM t ≥ 2 against both the GBM without attention and the HAR, in S1 and S2.
+- **Trials.** 2.
+- **Pass →** a weight-0 source scored on the vault dates next to `mag_1d`. **Fail →** recorded.
+
+### B9.3 forward_data_plan-H2: implied volatility at the decision hour (test_now)
+- **Merged:** derivatives_positioning-H3 (BVOL), derivatives_positioning-H11 (DVOL daily, i.e. the C11 spec as the benchmark), forecast_science-H11 (7- and 30-day band combination, secondary).
+- **Statement.** DVOL from the last full hour before the core's daily decision, instead of the previous day's close (the C11 `dvolband` spec, which missed its 3% gate at about 2%), improves the 1-day RV forecast and the 1-day band.
+- **Sources.** `dvolband.py` C11 result; FRL 2026 hourly-options paper (numbers unverified); Becker-Clements (implied vol inferior to model combinations for the S&P 500: a reason for a low prior on the combination arm).
+- **Data.** Deribit BTC DVOL hourly 2021-03-24 to 2025-12-08 (DVOL windows of 2.3); BVOL 2023-06-20 to 2025-12-08; Bitstamp 5-minute RV.
+- **Arms.** (1) HAR + DVOL at the decision hour; (2) HAR + BVOL (1-day and 7-day, walk-forward from 2024-06); (3) equal-weight log average of HAR σ̂ and DVOL (VRP-adjusted by the trailing IV/RV ratio) for the 7-day and 30-day bands.
+- **Metric.** QLIKE of 1-day RV; interval score of the 1-day band; for (3), CRPS and 80% interval score.
+- **Benchmarks.** (1) HAR + previous-day DVOL close (C11 V1 spec); (2) HAR alone; (3) HAR-FHS alone and DVOL-FHS alone.
+- **Pass.** (1) QLIKE gain ≥ 3% with HLN DM t ≥ 2 in both DVOL windows and interval-score gain ≥ 3%; (2) QLIKE gain ≥ 2% with DM p < 0.05 (descriptive: short window); (3) beats both benchmarks with DM p < 0.05 over non-overlapping 7-day blocks.
+- **Trials.** 3.
+- **Pass →** intraday DVOL becomes a weight-0 HAR input (the collector already records DVOL). **Fail →** recorded; DVOL stays a crash-monitor input only.
+
+---
+
+## 13. Batch B10: multi-asset trend at matched risk
+
+Shared data: Binance spot daily klines for every USDT pair including delisted symbols (survivorship-free; data.binance.vision keeps delisted files), 2017-08 to 2025-12-08; Bitstamp ETH/USD from its first non-empty bar (2018-07-02) as a cross-check; real per-coin minimum orders (0.00026 BTC, 0.008 ETH, 10 USD). These require the owner to open other coins and to deposit (charter: "everything open", each recommendation marked with what it needs). Family F-MULTI (SPA gate, StepM; Holm cross-check).
+
+### B10.1 multi_asset-H8 (deterministic): correlation gate
+- **What.** ρ of the daily returns of the price-only trend rule R5 on BTC and on ETH, 2018-07 to 2025-12-08; lower- and upper-tail co-exceedance at 5% split into BTC-down and BTC-up months; the Sharpe gain predicted by the ρ formula.
+- **Decision rule (pre-set).** If ρ ≥ 0.85 overall, or S_ETH < ρ × S_BTC, B10.2 is not run ("not run: gate") and saves its trial.
+
+### B10.2 multi_asset-H1V: two-coin trend core at matched volatility (test_now)
+- **Merged:** multi_asset-H1, trend_momentum-H6.
+- **Statement.** V7ns on BTC plus R5 on ETH with a 50/50 risk budget (cash otherwise) has better MaxDD and CVaR than BTC-only R5 rescaled to the same realized volatility, at CAGR ≥ BTC-R5 − 1 point.
+- **Sources.** Zarattini Tables 3-4 (ETH Sharpe 1.51 vs BTC 1.56; breadth gave no Sharpe gain); the in-repo ETH test; the note's ρ arithmetic.
+- **Data.** Binance ETHUSDT 1d from 2017-08 (S1 2018-07 to 2021-12, S2 2022-2025-12-08); 250 and 1,000 USD (85 USD as a feasibility report); fees 0% and 0.25%.
+- **Metric.** MaxDD, CVaR 5%, CAGR at equal realized volatility; ΔSharpe secondary only.
+- **Benchmarks.** BTC price-only R5 at equal vol (primary); V7ns.
+- **Pass.** MaxDD and CVaR better by ≥ 3 points at CAGR ≥ BTC-R5 − 1 (equal vol), bootstrap CI excluding 0, in S1 and S2; F-MULTI SPA and StepM.
+- **Trials.** 1.
+- **Pass →** shadow family `v7e`, conditional on the owner checking the ETH-USD fee at CEX.IO; books_systematic-H8 runs. **Fail →** recorded.
+
+### B10.3 multi_asset-H2V: survivorship-free top-10 trend basket at matched risk (test_now)
+- **Merged:** multi_asset-H2, trend_momentum-H5, trend_momentum-H5V.
+- **Statement.** The same trend rule on a liquidity-ranked top-10 basket, rebuilt monthly by Zarattini's published universe rules, beats V7ns on Calmar at V7ns-matched volatility.
+- **Sources.** Zarattini section 7 and Table 4 (top-20 net Sharpe 1.57 vs BTC-only 1.56: breadth lowers vol and MaxDD, not Sharpe); Mallela-Leonelli (crash dependence).
+- **Universe rules (verbatim, fixed).** Listed ≥ 365 days; no stablecoins, wrapped tokens, NFT or fan tokens; 30-day median quote volume ≥ 2M USD; top N = 10 by that volume; exit if the 30-day median volume < 1M USD or the median absolute daily move < 0.5%; monthly rebalance; equal capital 1/N. Per-coin rule: the Zarattini nine-lookback Combo in binary-average form (as in B4.3).
+- **Data.** 2019-01 to 2025-12-08 (S1 2019-2021, S2 2022-2025-12-08); costs 0.25% plus 4-6 bp spread; minimum 10 USD per coin; at 1,000 USD (feasibility report at 85 and 250).
+- **Metric.** MaxDD, CVaR 5%, Calmar at V7ns-matched volatility; the 2022 and 2025 subperiods (and S3, kill-only).
+- **Benchmark.** V7ns.
+- **Pass.** Calmar ≥ V7ns's + 0.2 and MaxDD no worse at matched vol in S1 and S2, and not negative against V7ns in the 2022 and 2025 stress subperiods; F-MULTI SPA and StepM. PBO is not applicable to one fixed configuration; the specification curve (2.11 d: N ∈ {5, 10, 20}, weekly or monthly rebalance) replaces it and never selects.
+- **Trials.** 1.
+- **Pass →** shadow family `v7m`, conditional on the owner opening other coins and on deposits to about 1,000 USD; books_systematic-H8 runs. **Fail →** recorded.
+
+### B10.4 books_systematic-H8 (deterministic, conditional): integer rounding of a small multi-coin book
+- **Runs only if** B10.2 or B10.3 passes.
+- **What.** Greedy minimum-tracking-error integer allocation (Carver) vs naive rounding at 250 and 1,000 USD with real per-coin minimums.
+- **Decision rule.** Tracking error to the unrounded portfolio −30% vs naive with Sharpe within 0.05 → the greedy method is the rounding rule of the multi-coin shadow.
+
+---
+
+## 14. Deterministic batches: common rules
+
+- Deterministic entries are simulations, guard checks under injected faults, or outcome-free diagnostics. They carry no alpha, but each is registered as a trial in family `deterministic` (2.9), with its output and its decision rule fixed below.
+- **Guard entries (D8-D10)** test mechanisms that V0.11 is building. They run in a temporary copy of the bot under `research_V0.11/cache/botcopy/` (the originals in `app/` and `tests/` are never edited), using the existing harness: `tests/mock_cex.py`, `tests/mock_web.py`, `app/replayvenue.py`, `app/replay.py`, `app/scensim.py`, the fault catalogue of `tests/test_v9924e_gap.py` and `research_notes/מחקר תחרותי לפי המטרה/gap_invariant_fault_coverage.md` (faults F1a, F1b, F2 and the 22 primary faults), and property-based state machines with the `hypothesis` package (a copy exists at `goal_research/invariants/pylib`; install the same version into `research_V0.11/cache/pylib`). If V0.11 has not yet shipped a guard, the entry runs on a reference implementation in `research_V0.11/guards_ref.py`, and the same test then becomes the acceptance test of the V0.11 implementation. Market data for replays: Bitstamp and CEX.IO minutes as stated. **Pass** for a guard always means: the stated detection and false-alarm targets are met on every seed; one failing seed is a fail, and the seed is kept as a regression test.
+- **Deposit and tax entries (D1, D2)** use the engine's deposit hook (L.4) on the full frozen engine with the BID track, and the tax kernel ported from `synth/after_tax_goal_by_rule_type/code/taxkern.py` and `synth/verify_added_direction_notes/code/taxlib.py`. Tax rule types are generic (F20, F40 flat; X20, X40 with exemption after one year; RR rates by holding period; B45 business income), as defined in gap_after_tax_goal_by_rule_type.md. Nothing assumes the owner's jurisdiction; any recommendation about lots or tax is a question for the owner's accountant.
+- Windows: rolling start dates end so that no window reaches S3 unless stated; results on S3 are reported as kill-only.
+
+## 15. D1: deposit policy
+
+**D1.1 deposits_custody_tax-H1: deposit-deployment horse race.** Merged: tricks_lore-H5, out_of_box-H2, out_of_box-H3, volatility_regimes-H10. Policies: (a) invest each deposit at once at the V7ns target in whole lots (today's rule, benchmark); (b) DCA over 4 weeks; (c) buy-the-dip: hold the deposit until BTC is ≥ X% below its 52-week high, X ∈ {20, 40}%, no deadline; (c′) dip-or-deadline: until X% below the 30-day high or day D, X ∈ {5, 10, 15}%, D ∈ {10, 20} (6 cells); (d) value averaging (target path + the deposit each month; same expected contributions); (e) σ-tranching: when σ̂ is in its top tercile split the deposit into 4 daily tranches, else invest at once. Data: 85 USD + 25 USD a month, 4-year windows on monthly starts 2014-01 to 2021-11. Metric: terminal wealth for the same deposits (primary), unit-NAV MaxDD, BTC held, TWR. Decision rule: a policy replaces (a) only if it beats (a) in ≥ 60% of windows in both halves of the start dates, with 10th-percentile terminal ratio ≥ 0.98, and Holm-adjusted p < 0.05 on the paired window differences (block bootstrap over start months). Consequence: the V0.11 deposit money rule (default "invest at once at the target" unless an arm passes; the earlier result 95.4% of windows for (a) over (b) is the expected outcome).
+
+**D1.2 deposits_custody_tax-H2: a large one-off deposit.** 1,000 USD lump into the V7ns target vs 12-month DCA, monthly starts 2014-01 to 2021-12, horizon 12 months after the DCA ends; one pre-registered conditional arm: DCA only when BTC is 20-70% below its all-time high at deposit time. Metric: terminal ratio lump/DCA and its 10th percentile, block bootstrap over start months. Decision rule: keep lump if it wins ≥ 65% of windows in both halves and the 10th percentile ≥ 0.80; the conditional arm replaces lump only if it beats lump on both. Consequence: the large-deposit rule for V0.11.
+
+**D1.3 deposits_custody_tax-H3: deposit-funded drift absorption.** Merged: out_of_box-H1. Rule: while the V7ns target is unchanged, overweights below 2× the band are not sold and deposits dilute them; sell only on a target cut or an overweight above 2× the band. Data: engine with deposits at 85 + 25, 250 + 25, 1,000 + 50 USD, 2014-2025-12-08. Metric: sell count, realized gains (FIFO), mean |exposure − target|, terminal wealth. Decision rule: sells −30%, terminal wealth ≥ −0.5% and mean tracking error ≤ +2 points vs the current band rule → the rule enters the shadow configuration.
+
+**D1.4 out_of_box-H5: deposit-aware glide path (dial capped at 1.0).** Merged: sizing_risk_drawdown-H7. Policies: fixed dial 0.5, fixed 0.75, dial 1.0, and the glide dial = min(1, 0.75 × (1 + H/W)) with H = the next 36 months of planned deposits (undiscounted) and W = current equity. Data: the D1.1 deposit paths (10, 25, 50 USD a month from 85 USD). Metric: median and 10th-percentile terminal wealth; worst dollar drawdown as a share of cumulative deposits. Decision rule: glide beats fixed 0.75 on the median with a 10th percentile no worse than fixed 0.75 → reported to the owner as an option (no leverage is ever used).
+
+## 16. D2: tax lots and after-tax comparisons (generic rule types)
+
+**D2.1 gap_after_tax_goal_by_rule_type-H1: lot method on identical trades.** Merged: deposits_custody_tax-H4. FIFO vs HIFO vs TAXMIN (the specific lot that minimizes tax at each sale) on exact frozen-engine ledgers at 85, 85 + 25 and 1,000 USD, 2014-2025-12-08; rule types F20, F40, X20, X40, RR; annual netting with carry-forward where the rule type allows it; liquidation at the end. Metric: after-tax terminal wealth. Decision rule: ≥ +2% vs FIFO under a rule type → listed as a question for the owner's accountant (no default lot method is set without that answer; the expected size is +7% to +16% from gap_verify Q6).
+
+**D2.2 deposits_custody_tax-H5: after-tax V7ns vs hold.** Merged: out_of_box-H6, gap_after_tax_goal_by_rule_type-H2. The flat rate t* at which V7ns's after-tax CAGR equals hold's (hold sold at the end, and hold never sold), FIFO and HIFO, plus a holding-period-discount variant; the no-loss-offset (20%, 40%) and average-cost-pooling rule types across 5-year windows from each month start 2014-01 to 2020-12, with and without 25 USD a month: P(V7ns after-tax > hold after-tax) and the median CAGR gap per rule type. Output only; a flag for the owner if t* < 50% under the never-sold variant.
+
+**D2.3 gap_after_tax_goal_by_rule_type-H3: cost of a BID-off, low-turnover core.** Engine with and without the BID track (V7ns vs v7z) and with drift absorption (D1.3), 85 and 85 + 25 USD: disposals a year, pre-tax CAGR and MaxDD, after-tax gap under F20 and under B45. Output only (screening); v7z already passed pre-tax in V0.06 test 4.
+
+**D2.4 gap_after_tax_goal_by_rule_type-H5: conditional hold sleeve.** Under an X40-type generic rule only: a 30% never-sold hold sleeve plus V7ns on the rest, the note's kernel (central and history rows, 0 and 25 USD a month). Decision rule: after-tax CAGR ≥ V-TAXMIN + 0.5 point at 3 and 5 years with MaxDD no worse than V-TAXMIN − 3 points → recorded as an option to raise privately with the accountant if the owner's rule type is of that kind (never stated in the repository).
+
+**D2.5 out_of_box-H7: 0%-fee loss harvesting.** On simulated V7ns lots, sell a lot whose unrealized loss exceeds L ∈ {10, 20}% and rebuy at once, paying the CEX.IO spread (`alt_day`, else 2.2 bp). Metric: present value of deferred tax at generic flat 20% and 40% (discount 5% a year) minus spread cost. Output only, labelled an upper bound: wash-sale-type rules are not modelled, and legality is the accountant's question.
+
+## 17. D3: custody, venue-loss math, venue alarms
+
+**D3.1 deposits_custody_tax-H6: venue cap and sweep rule.** Merged: out_of_box-H15V. Sweep the excess E above a cap only when E > fee / (p × (1 − R)); inputs: hazard p ∈ {0.5, 1, 2, 5}% a year, loss-given-default ∈ {50, 100}% (R = 1 − LGD), sweep fee 0.000075 BTC, monthly or quarterly sweeps, the re-deposit delay; balance paths from the engine at 85 + 25 and 1,000 + 50 USD. Metric: expected loss avoided minus fees; alerts a year. Decision rule: the rule never alerts below break-even, alerts ≤ 4 times a year, and has positive expected value → the B* table per cell goes to the V0.11 custody rule (the owner decides the inputs).
+
+**D3.2 venue_counterparty_risk-H1: slow solvency-signature alarm.** Merged: books_crypto-H7, out_of_box-H12. Alarm L2a: the daily median CEX.IO-vs-composite gap beyond ±20 bp, or |gap| > 50 bp for ≥ 6 consecutive hours. Data: `alt_day` CEX.IO quotes 2024-09-30 to 2026-12-09 with Bitstamp and Binance minutes; injected synthetic gap episodes of ±30, 60 and 100 bp lasting 6 to 72 hours at random times. Metric: false alarms a year; detection rate and delay for injected episodes. Decision rule: ≤ 0.5 false alarms a year and 100% detection of injected gaps ≥ 60 bp lasting ≥ 12 hours → the alarm runs in shadow (alert only; freezing deposits or new buys needs the owner's approval).
+
+**D3.3 venue_counterparty_risk-H3: venue diversification at size.** V7ns daily returns 2014-2025-12-08 (stationary bootstrap), Poisson venue failures with p ∈ {1, 2, 5}% a year and LGD ∈ {50, 100}%, independent across venues; the second venue at 0.10-0.26% taker and 0.00006 BTC lots. Metric: median and 5% CVaR of 10-year terminal wealth, P(loss > 50% of the account), CAGR, at 85 and 1,000 USD. Decision rule: the split "pays" if the 5% CVaR improves ≥ 10% at a cost ≤ 0.5 CAGR points → a row in the venue decision table (the owner decides).
+
+**D3.4 continuous_learning-H8: change detector on venue quality.** CUSUM and e-CUSUM on CEX.IO log half-spread and on the CEX.IO − Bitstamp mid basis. Metric: realized ARL0 on block-bootstrapped calm periods; delay to planted 2× spread widening and 20 bp basis jumps; the list of historical alarms reviewed against known episodes (the 2026-11-21 regime change; 2026-10-29). Decision rule: realized ARL0 within [0.7, 1.5] × the design (1 year) and median delay ≤ 1 day for the planted 2× spread → a venue-health alarm in shadow.
+
+## 18. D4: short-leg cost screens and venue data
+
+**D4.1 instruments_venues-H13V: inverse-ETF short leg.** Merged: instruments_venues-H3. A synthetic −1x daily-reset series from Bitstamp prices sampled at 16:00 America/New_York on NYSE trading days (DST-aware; holidays by rule), minus 1.02% a year, plus `rf_daily` on collateral, with a futures-roll sensitivity of {−5, 0, +5, +10}% a year; V7's short signal acted on at the next US close; 2018-2025-12-08. Output: share of the S1 short's gain kept per roll cell, worst episode. Requirement flagged: a broker with US ETF access (whether the owner has one is not assumed).
+
+**D4.2 instruments_venues-H5: long puts as the short leg (synthetic screen).** Black-Scholes prices for 30-day ATM and 10% OTM puts in 0.01 BTC lots, bought on V7 short days, with IV = HAR-predicted RV × (1 + VRP), VRP ∈ {10, 25, 40}%, and an arm with real DVOL as IV (2021-03+). Output: share of S1's gain kept, premium spent a year, worst episode. Decision rule: ≥ 50% of the gain at VRP 25% → listed as a forward item (needs an options venue and about 500-1,000 USD).
+
+**D4.3 short_leg_small_venue-H5: yield on idle quote cash at OKX.** Merged: instruments_venues-H8. V7ns 2022-01 to 2025-12-08 with OKX's historical USDT lending rate × 0.9 on cash, minus hazard {1, 2, 5}% a year × LGD 50% × the mean cash share, plus a −12% one-day mark on cash on 2023-03-11. Output: net ΔCAGR. Decision rule: ≥ +0.5 point a year at hazard 2% → a row in the venue decision table.
+
+**D4.4 forward_data_plan-H7: is Binance funding a fair proxy for the fine-lot venues?** Hyperliquid (2023-05-12+) and Kraken PF (about 371 days) funding vs Binance BTCUSDT, aggregated to 8 hours and daily on overlap windows. Metric: mean and 95th-percentile difference in annualized carry; correlation of daily funding; the short leg's modelled funding P&L under each series (short-leg engine with `fund=` each series). Decision rule: mean difference ≤ 2 points a year and P&L difference ≤ 10% of the short's gain → Binance funding remains the backtest proxy; otherwise venue funding is used where it exists and the gap is reported.
+
+**D4.5 goal_feasibility-H5: the short leg's risk value.** The goal_feasibility Monte Carlo (stationary bootstrap, L = 60, 10,000 paths, seed 7, central scenario) on lib-built V7ns, V7short_HL and V7short_KRapp series at 85 USD without deposits, plus a fixed cost per open/close episode of 2 × 1 USD. Metric: Δ P(cliff at 52 USD within 3 years) and Δ worst-10% 3-year MaxDD vs V7ns. Decision rule: both improve by ≥ 3 and ≥ 2 points → the risk value is stated in the owner's goal card.
+
+## 19. D5: forward-test machinery A (sequential tests, variance, boundaries)
+
+Null worlds for D5 and D6: stationary bootstrap (Politis-White block length) of real daily candidate-minus-V7ns series (v7z, v7q, V7 and the B4 candidates as reproduced by lib), demeaned; planted worlds add a constant drift at annual IR 1, 2 and 3; 10,000 runs unless stated; seeds fixed.
+
+**D5.1 methodology-H1: promotion test.** Compare the shipped mSPRT (`app/seqtest.py`: normal mixture, plug-in variance, r = 0.1, e ≥ 20, min_n = 28), the horizon-calibrated mSPRT (e ≥ 4.0 and 5.0) and the group-sequential test with Lan-DeMets O'Brien-Fleming-type spending on the 13 and 26 vault looks (730-day box, futility bound). Metric: false pass within 365 and 730 days; power at IR 1/2/3; median day to pass. Decision rule: the GST keeps false pass ≤ 5% with power ≥ the mSPRT's at equal size → it is the vault's promotion test (as already written in 2.10).
+
+**D5.2 methodology-H2: variance validity.** Merged: methodology-H16V. iid variance vs Newey-West (lag 10) vs non-overlapping weekly sums vs A/A-calibrated variance (placebo pairs: V7ns vs V7ns with a random 1-day entry delay). Metric: false-pass rate of fixed, GST and mSPRT tests in null worlds that keep autocorrelation and episodic zero days. Decision rule: iid > 5% in at least one real-series null while HAC or weekly ≤ 5% → iid variance is banned in research and in the loop (a V0.11 rule).
+
+**D5.3 methodology-H3: a betting e-process for harm and kill.** Null: no predictable excess (E[x_t | past] ≤ 0), bounded excess; GARCH and bootstrap worlds. Metric: false-kill rate (must be ≤ α by Ville's inequality, checked numerically) and detection delay vs the plug-in mSPRT. Decision rule: valid and at least as fast → the harm e-process of 2.10.
+
+**D5.4 methodology-H14V: fixed-b HAC.** Bartlett and QS kernels with b ∈ {0.1, 0.2} and fixed-b critical values vs Newey-West lag 10 with normal critical values vs weekly sums. Metric: false pass within 365/730 days; power at IR 1 and 2. Decision rule: fixed-b ≤ 5% false pass with power within 10% of Newey-West → fixed-b stays the standard (2.8).
+
+**D5.5 methodology-H15V: group-sequential boundaries with estimated variance.** Lan-DeMets OBF-type spending in information time with t-based boundaries (or a first look no earlier than day 56) vs z boundaries calibrated by simulation; iid normal, t(3) and bootstrap nulls. Metric: false pass at each of the first three looks and overall; spending used vs α*(t). Decision rule: overall ≤ 5% and per-look spending inside the Monte Carlo band → the boundary method of 2.10 (amendment before 2027-01-10 if it differs).
+
+**D5.6 methodology-H17V: mSPRT mixing scale.** r* from Johari et al. eq. (12) (≈ 0.13-0.17 for the prior effect scale and the box; checked against the typeset equation first) vs r = 0.1; iid, t(3), GARCH and bootstrap worlds; harm and promotion directions. Metric: power at IR 1/2/3 within 365/730 days at equal validity. Decision rule: ≥ 10% relative power gain with false pass ≤ nominal → r* in any mSPRT that is kept.
+
+## 20. D6: forward-test machinery B
+
+**D6.1 methodology-H4: variance reduction.** Merged: volatility_regimes-H9. (a) vol-scaled excess x_t / σ̂_t with the HAR forecast; (b) excess regressed on same-day BTC return (beta-adjusted skill test) beside the raw money test; (c) σ̂-standardized paired differences with the false-positive rate on placebo pairs (a strategy vs itself with a random 1-day delay). Planted constant-Sharpe and constant-mean edges. Metric: median days to pass at equal false pass. Decision rule: ≥ 10% fewer days with false pass ≤ 5% → reported next to the raw test in the vault.
+
+**D6.2 methodology-H5: StepM vs Holm.** The 143 loop rules' excess vs V7ns 2014-2025-12-08 as reproduced from `goal_research/self_loop/scripts` with lib (if they cannot be rebuilt, the F-VOL arm differences of this PREREG are used), demeaned, with planted edges (IR 0.5 and 1.0) on a random 10%; 200 seeds. Metric: FWER, power, FDR for BH/BY. Decision rule: StepM FWER ≤ 5% and power ≥ 1.2 × Holm → StepM stays primary; otherwise Holm becomes primary by amendment. Pre-registered expectation: the gain may be small (Schultzberg 2026).
+
+**D6.3 methodology-H9: contamination discount of the old vault.** Simulate the recorded use of the old vault in null years drawn by stationary bootstrap from 2014-2025-12-08 (not the vault): the counted openings and their test counts as recorded (9.9.24: 28 frames; V0.03; V0.05: 30 positioning tests + 7 magnitude; V0.06: 4 tests + 7 candidates) plus the three earlier uncounted openings at their recorded counts. Output: the null 95th percentile of the best annualized SR and t; printed beside every S3 number (2.11 e).
+
+**D6.4 methodology-H10: calibration of this program's own error rates.** 50 null worlds (candidate-minus-benchmark series demeaned) and 50 planted worlds (10% of the test_now arms of F-VOL, F-DIST, F-SLEEVE and F-RISK get planted effects at IR 0.5 and 1.0, or the equivalent QLIKE gain), run through this PREREG's gate stack (S1 and S2 rule, StepM/Holm, SPA gate, DSR, S3 kill). Metric: program FDR, FWER, power. Decision rule: FDR ≤ 10% and FWER ≤ 5% → verdicts stand as written; otherwise every family verdict in RESULTS.md carries the measured FDR and no pass creates a shadow until an amendment tightens the gate.
+
+**D6.5 continuous_learning-H10V: harm CUSUM, replicated first.** Arms: the Philips-Yashchin-Stein replica (winsorized EWMA tracking-error σ, λ 0.10 and 0.20, reference at the midpoint of good and bad IR, threshold recalibrated by block bootstrap to ARL0 = 5 years, PYS restart rule) vs the note's design (plain EWMA σ, reference IR −2). Null: stationary bootstrap (mean block 10 days) of demeaned daily family-minus-V7ns series; planted IR −2, −3, −5. Decision rule: both arms within ARL0 × [0.7, 1.5] of design; the arm with the lower median delay at IR −3 becomes the loop's automatic-rollback detector (V0.11).
+
+**D6.6 continuous_learning-H11V: detector calibration needs standardization.** river's defaults implemented exactly (ADWIN δ 0.002, clock 32; Page-Hinkley δ 0.005, λ 50, α 0.9999, two-sided, min 30; DDM 2σ/3σ where a binary error stream exists) on raw vs σ̂-standardized inputs; block-bootstrapped daily and hourly V7ns excess returns 2014-2025-12-08. Metric: realized / design ARL0. Decision rule: standardized ratios within [0.7, 1.5] for all detectors and raw ratios outside that band for at least 2 of 3 → every drift detector in the bot standardizes its input (V0.11 rule).
+
+## 21. D7: monitors and simulator calibration
+
+**D7.1 continuous_learning-H12V: multi-stream alarm control.** Per-stream CUSUMs (ARL0 = 1 year, at most 6 pages a year) vs e-detectors with e-BH (error-over-patience control) on the streams volatility, spread, basis, tracking and feed (CEX.IO `alt_day`, Bitstamp, family equity); block-bootstrapped calm periods with planted 2× spread, 20 bp basis jump and volatility doubling. Metric: false alarms a year across streams; median delay per planted change. Decision rule: adopt e-BH if its false alarms are ≤ the benchmark's and its delay is not worse by more than 20%.
+
+**D7.2 goal_feasibility-H3: walk-forward calibration of the simulator.** A stationary bootstrap built only on data up to year Y (Y = 2017 to 2024) gives the next year's V7ns MaxDD and TWR percentile ranks; 2025 is reported (S3 overlap). Metric: PIT ranks; Kolmogorov-Smirnov test against uniform. Decision rule: KS p > 0.10 and no more than two ranks outside [0.025, 0.975] → the simulator is labelled calibrated for goal cards; otherwise the card's bands are widened by the observed misses.
+
+**D7.3 sizing_risk_drawdown-H8V: drawdown-expectation card.** For exposure caps 1.0, 0.75 and 0.5 of V7ns: P(peak-to-trough drawdown ≥ 30, 50, 65% within 1, 3 and 6 years) and P(NAV ever below x of today's value), by stationary block bootstrap of V7ns daily returns 2014-2025-12-08, next to the GBM values. Output only (one counted run) → the owner's risk card in its two-number form (sizing_risk_drawdown-R4).
+
+**D7.4 gap_verify_added_direction_notes-H2: small-account friction.** The engine with the price-dependent minimum hook, 32 quarterly starts 2018-2025, 1-year windows: mean and 10th percentile of the TWR gap between 85 and 10,000 USD. Output only → the friction term of the planning row.
+
+## 22. D8: order-path guards under injected faults
+
+**D8.1 rule_enforcement_reliability-H1: plan-bounded order check.** Before every send: side = sign(target − current) of the order's sleeve; size ≤ |target − current| + 1 lot (plus rounding); within the sleeve's approved budget; no second live order for the same intent; otherwise deny (not overridable). Data: V7ns daily targets 2014-2025-12-08 replayed at 85/250/1,000 USD with the minimum and lot rounding, plus the gap-study scenarios; injected: 10× size, sign flip, duplicate send, stale target, an old rule re-activated by a flag. Pass: 100% of injected faults denied, 0 false denials on the clean replay.
+
+**D8.2 rule_enforcement_reliability-H14V: in-flight-inclusive exposure.** D8.1's "current" and every balance check count all orders already sent (acknowledged, unacknowledged and unknown) and resting stops at full size from the moment of sending. Harness: concurrent core and sleeve intents, ack delays 0-30 s, unknown outcomes, late fills after cancel, restarts. Metric: max of (exposure including fills) − (target + 1 lot); orders exceeding plan. Pass: both 0 across all seeds.
+
+**D8.3 rule_enforcement_reliability-H15V: order-flow conservation monitor.** Per decision id, total quantity sent ≤ intended + 1 lot and child orders ≤ k; per rolling 10 minutes, notional sent ≤ planned change + 1 lot; on breach, deny further risk-adding orders for that decision and alert. Injected: Knight-type faults (fills not fed back so the sender repeats), duplicate fill processing, a stale-ack retry loop; clean V7ns replay at 85/250/1,000 USD. Pass: block within 1 cycle of fault onset; 0 false blocks on clean runs.
+
+**D8.4 rule_enforcement_reliability-H8V: intent-derived client order ids.** Merged: rule_enforcement_reliability-H8, patents_formal-H12V. Ids unique for all time (decision date, sleeve, leg, attempt epoch) plus a mandatory lookup-before-send before any resend; startup rebuilds every open intent from venue status by clientOrderId before any new order. Mock CEX.IO with kill points at every line of the send protocol (before journal write; after journal, before send; after send, before ack; after ack, before fill record; mid-cancel), 10,000 randomized kill schedules, restart delays {seconds, minutes, hours, days}, mock de-dup window {0, 1 min, 1 h, unlimited}. Pass: 0 duplicate exposures and 0 unresolved unknown orders after restart, for every de-dup window.
+
+**D8.5 patents_formal-H7: order-rate and turnover throttle.** Cap orders a day and daily traded notional at a multiple of what the V7ns target change explains; breach → HALTED + alert. Data: simulated V7ns + sleeve order streams 2014-2026 (daily core on Bitstamp; sleeves on 5-minute bars) plus injected runaway loops (resend storm, flip-flop). Pass: false halts ≤ 1 per 5 simulated years; every injected loop stopped before its notional exceeds 1 lot beyond plan.
+
+**D8.6 patents_formal-H10V: headroom kill threshold and capped auto-resumes.** Trip the exposure and notional brake at (hard cap − the largest single order the bot can send); data-integrity halts auto-resume at most 2 times per rolling 24 h, the next needs the owner; money-rule halts never auto-resume. Injected: two sleeves firing in the same minute, partial fills, delayed balance updates, stale-data episodes, at 85/250/1,000 USD. Pass: no order crosses the hard cap; auto-resume count never exceeds 2 per 24 h; 0 auto-resumes after a money-rule halt.
+
+## 23. D9: fail policy, restart and reconcile guards
+
+**D9.1 rule_enforcement_reliability-H2: asymmetric fail policy.** A risk-adding order needs a complete, fresh plan (data quality, risk, on-chain age, config hash = the approved manifest); if any part is missing, stale or broken, entries are denied and exits always pass. Data: the gap-study harness (F1a, F1b, F2 and the 22 primary faults) + V7ns 2014-2025-12-08 with real historical gaps (Bitstamp minute gaps, Coin Metrics publication lags) replayed as staleness. Metric: detection steps for F1/F2; blocked exits; CAGR and MaxDD of V7ns with the delays. Pass: every fault detected, 0 blocked exits, CAGR cost ≤ 0.5 point.
+
+**D9.2 rule_enforcement_reliability-H6: restart budget with exit-preserving escalation.** A supervised loop restarts ≤ R times in T; beyond that the account goes REDUCING (exits allowed, no new risk), never a full block. Injected: F24 (`_guards` raises every step), F42 (executor hang), persistent exceptions in each supervised loop. Metric: minutes with exposure > target + 1 lot; blocked exposure-reducing sells; restarts per hour. Pass: 0 blocked reducing sells and 0 minutes above target + 1 lot after escalation.
+
+**D9.3 rule_enforcement_reliability-H7: level-triggered reconcile.** Each cycle the executor acts on desired (core target + typed sleeve reservations) minus venue truth, not on event bookkeeping. Hypothesis state machine on the mock with dropped, duplicated and reordered fills and acks, late fills after cancel, restarts; CEX.IO replay for false alarms. Metric: cycles to converge after one lost event; max exposure error; duplicate exposure. Pass: convergence within 2 cycles, exposure error ≤ 1 lot, 0 duplicate exposure.
+
+**D9.4 oss_bots_architecture-H9V: restart-persistent safety state.** Every guard's state (sleeve loss-budget peaks and "stopped, owner approval needed" flags, the daily order counter, HALTED and REDUCING states, override expiries, restart counter, model-expiry clocks) survives a crash or reboot unchanged. Kill at random points with restarts after 1 s to 24 h, across states where each guard is armed. Pass: 0 restarts after which a guard's state differs, 0 risk-adding orders that the pre-kill state would have denied.
+
+**D9.5 oss_bots_architecture-H10V: safety computations fail closed.** When a safety input or computation (risk field, authority envelope, guardian stall check, profit/loss used by a kill rule, price-band reference, data age) raises, returns NaN/None or is "not ready", risk-adding orders are denied and an alert fires; exits still pass. One fault per function per run (raise, NaN, None, stale, not-ready), plus the clean V7ns replay for false denials. Pass: 0 risk-adding orders after any injection, 0 blocked exits, 0 false denials.
+
+**D9.6 patents_formal-H11V: send-versus-confirm flow brake.** EWMAs of orders and cancels sent per window and of acks and fills received; halt (HALTED + alert) when the send/confirm ratio exceeds r or their co-movement breaks. Replay-venue runs 2017-2026 with the normal order stream; injected: a resend storm below D8.5's caps (one extra order per cycle), the venue stops acking, duplicate fill echoes, a cancel storm. Pass: every injected fault detected within 10 cycles; false halts ≤ 1 per simulated year.
+
+## 24. D10: data-integrity and price guards
+
+**D10.1 rule_enforcement_reliability-H3: does one bad bar change the daily decision?** Bitstamp minutes + Binance BTCUSDT + Coin Metrics, 2014-2025-12-08; one corruption per run: a ±10% spike bar, a 2-hour stale repeat, a missing day, an on-chain value ×10 or stale for 4 days. Metric: share of days on which the V7ns target changes; detection and false-alarm rates of a cross-venue data-quality monitor. Decision rule: if a single corruption changes the daily target on > 1% of injected days, the data-quality gate must sit before the daily decision (not only before execution prices) in V0.11.
+
+**D10.2 rule_enforcement_reliability-H4V: SLO alerting.** Merged: rule_enforcement_reliability-H4. Burn-rate (multiwindow) alerts only for high-event SLOs (minute-level tracking within one lot, data freshness); the daily-decision SLO and the integrity SLO alert on every event, with integrity breaches acting as invariants (block risk-adding orders, then alert). Harness: gap-study replay (held-out part as in the gap study), the 22 primary faults, injected missed and late daily decisions. Metric: false alerts per account-week (pooled); detection delay per fault. Benchmark: the frozen g = 2 rule (0.45 pooled false alerts a week). Pass: false alerts below the benchmark and every primary fault detected no later than the benchmark.
+
+**D10.3 patents_formal-H6: unexplained-P&L integrity brake.** Each cycle compare the actual equity change with position × price change plus recorded fills and flows; a residual above threshold → REDUCING/HALTED. Simulated V7ns ledger 2017-2026 on Bitstamp/CEX.IO minutes; injected: duplicate fill, missed fill, wrong side, wrong size (×10), an unexpected fee, an unrecorded partial fill, a balance API returning stale values. Pass: every injected fault detected within 1 cycle; false trips ≤ 1 per simulated year on the clean ledger.
+
+**D10.4 patents_formal-H9V: dual-band dynamic collar.** Merged: patents_formal-H1 (arm A), microstructure_orderflow-H12V (reference robustness). An order (and the CEX.IO mid at send) must sit inside band 1 around the CEX.IO touch and band 2 around the composite reference; widths from the prior M intervals; a velocity check holds risk-adding orders. Arms: A static k × rolling 1-hour RV; B dynamic band; C dual band + velocity hold; reference variants for B and C: composite median vs Bitstamp alone vs Binance alone, scored on stress minutes (Bitstamp |60-minute return| above its expanding 99th percentile) by robust SD of deviations and false "stale" flags. Data: `alt_day` 2024-09-30 to 2026-12-09, Binance and Bitstamp minutes; injected: the H1 fault set, a CEX.IO-only quote spike, a reference-only spike. Pass: a pre-registered arm with false alarms ≤ 0.1% of decision points and ≥ 99% detection of injected price errors ≥ 1%; the composite reference is adopted if its stress-minute dispersion and false-flag counts are both lower than each single source's.
+
+**D10.5 patents_formal-H13V: order-insensitive decision-replay hash.** At least 30 days of replay-venue journals (no account data), each replayed twice with permuted same-timestamp events and permuted API list order. Metric: false-mismatch rate of a raw hash vs the canonical hash; detection of injected single-field changes. Pass: canonical false mismatches 0 and 100% detection.
+
+**D10.6 oss_bots_architecture-H4: warm-up invariance.** Recompute V7ns daily exposure on 2024-01-01 to 2026-12-08 from warm-ups of 100, 200, 400 and 800 days and from full history. Metric: share of days with |exposure difference| > 0.01. Pass: 0 days for the warm-up the live process uses; otherwise the live warm-up is raised to the smallest invariant length (a V0.11 change).
+
+## 25. D11: execution and rounding simulations
+
+**D11.1 execution_small-H4: exchange-side expiry as a dead-man's switch.** CEX.IO quotes 2024-09-30 onward; 1,000 random outage starts; a minimum-size buy and a sell resting at the touch stay T ∈ {20 min, 2 h}; filled if the opposite quote crosses; loss = signed reference move after the fill until the bot returns. Metric: expected loss per outage and extra actions an hour. Decision rule: T = 20 min cuts the expected loss by ≥ 50% at ≤ 3 extra actions an hour → GTD = reprice interval + 5 minutes becomes the V0.11 default.
+
+**D11.2 patents_formal-H8: V7ns on a blended feed.** Bitstamp + Binance minutes → daily closes 2017-08 to 2026-11-30; V7ns signals on the median of the two vs on Bitstamp alone. Metric: share of days with a different target, flip rate, ΔCAGR and ΔSharpe. Decision rule (robustness, not an edge): decisions differ on < 2% of days and |ΔCAGR| < 1 point → the single-venue feed is acceptable; otherwise V0.11 adopts the blend for the decision.
+
+**D11.3 tricks_lore-H10: risk-at-stop gate by account size.** Sleeve replays 2016-2025-12-08 at 85, 250 and 1,000 USD with the minimum and lot rounding: block any sleeve order whose worst-case loss at its stop (or at a −20% gap for no-stop sleeves) exceeds 1% (and the 2% Elder variant) of equity. Metric: share of trades blocked; sleeve P&L; account CVaR 5% and worst month. Decision rule: CVaR 5% of the account improves ≥ 10% at ≤ 0.5 CAGR point → candidate money rule for V0.11 at the account sizes where it passes.
+
+**D11.4 tricks_lore-H11V: lot-rounding buffer for the single-instrument core.** Merged: books_systematic-H5 (partial adjustment λ = 1/3), patents_formal-H4 (no-trade band). Arms: (a) nearest-lot rounding of the V7ns target; (b) trade only when |target − current| ≥ 1 lot (today's rule); (c) a 0.5-lot buffer; (d) partial adjustment, 1/3 of the gap a day; (e) a no-trade band of b% of equity (b ∈ {2, 5}%, b ≥ the minimum order). Data: Bitstamp daily 2014-2025-12-08, frozen V7ns targets, lot 0.00026 BTC, 85/250/1,000 USD, 0% fee + 2 bp half-spread and 0.25%. Metric: RMS tracking error of daily returns vs unrounded V7ns, trades a year, CAGR difference, orders a year. Decision rule: the arm with the lowest tracking error whose CAGR is within 0.3 point of unrounded and whose orders are not higher than (b) becomes the shadow default; (d) and (e) can only be adopted if they also pass at 0.25% (Holm over the arms).
+
+**D11.5 books_systematic-H6V: cost speed limit for the 5-minute sleeves.** Annual cost in SR units = turnover × (half-spread + fee) / σ, with the CEX.IO half-spread from `alt_day` (or the B5.5 model) and fees 0% and 0.25%. Decision rule: a sleeve stays eligible only if its cost ≤ min(0.08, backtest pre-cost SR / 3) SR a year and its net SR CI is above 0; both thresholds are reported → sleeves that fail go to shadow in the V0.11 configuration.
+
+**D11.6 sizing_risk_drawdown-H4: lot-rounding policy for a continuous target (conditional).** Merged: sizing_risk_drawdown-H5. Runs only if B4.3 (the blend) passes. Policies: nearest lot, floor, hysteresis (trade when the gap ≥ 1 lot, to the band edge), error diffusion (carry the residual so the time-average exposure equals the target); band widths {1 lot, 2 lots, ±3% theory band, Carver ±10% forecast buffer, weekly calendar}; targets the blend and 0.5 × V7ns, at 250 and 1,000 USD. Metric: tracking error of the equity curve vs the unrounded target, CAGR gap, trades a year, dust events. Decision rule: the narrowest band within 0.3 CAGR point of frictionless with ≥ 50% fewer trades becomes the blend's shadow rounding rule.
+
+## 26. D12-D14: pre-registered diagnostics (no selection)
+
+**D12.1 trend_momentum-H3V: fast vs slow decay.** Merged: trend_momentum-H3. Zarattini's nine lookbacks, binary signals at cap 1, fees 0% and 0.25%; ΔSharpe vs hold before and after 2021-11 per lookback (Bitstamp daily 2015-01-01 onward; 2014 separately). Rule: fast lookbacks (≤ 20 days) lose ≥ 0.3 more ΔSharpe than slow with a bootstrap CI excluding 0 → a slow tilt is proposed for the forward ensemble by amendment; otherwise equal weights stay.
+
+**D12.2 trend_momentum-H7: episode attribution of trend crash costs.** Whipsaw losses in pre-listed choppy windows vs return foregone in the 60 days after each major trough (troughs defined ex post as the largest drawdown troughs), for V7ns and each B4.3 component. Output only.
+
+**D12.3 trend_momentum-H9V: drift attribution.** Rolling 2-year SR of V7ns, R3, R5 and the Combo regressed on the rolling 2-year SR of hold (non-overlapping blocks, and overlapping blocks with HAC). Output: slope, intercept (trend SR at zero drift), R²; used for the owner's forward expectations.
+
+**D12.4 ml_forecasting-H9: beta vs timing of every timing source.** For each source (sleeves, board forecasters, V7ns): Jensen alpha on BTC returns, the Treynor-Mazuy timing coefficient, and a constant-exposure benchmark at the source's average exposure. Rule: a source keeps an "edge" label only if its excess over the constant-exposure benchmark is > 0 with a bootstrap CI excluding 0; otherwise its edge is labelled "average exposure".
+
+**D12.5 books_systematic-H12V: skew of every module at matched horizons.** Daily, weekly, monthly and annual skew with 90% bootstrap CIs and the outlier-trimmed skew, for V7ns and each sleeve (5-minute logs from replays). Rule: a skew-based risk budget (books_systematic-R13) applies to a module only if its monthly and annual skew CIs are both entirely below 0.
+
+**D13.1 volatility_regimes-H11V: return-volatility asymmetry by year.** EGARCH asymmetry term, SHAR (RS− vs RS+) and corr(r_t, ΔlogRV_{t+1}) per calendar year 2014-2025 (2026 reported), Bitstamp and Binance. Rule: if no year after 2014 shows the inverted asymmetry in at least 2 of 3 estimators, the inverted-asymmetry rationale is recorded as absent (B6.2 is read with that label; books_systematic-H3 stays closed).
+
+**D13.2 volatility_regimes-H12V: jump frequency and sign on the bot's venues.** Lee-Mykland jump tests with FDR control on 1- and 5-minute returns, Bitstamp and Binance 2018-2025-12-08, CEX.IO quotes where available. Output: share of days with a jump per venue and year, sign split by count and by size, two-venue coincidence within 5 minutes → the threshold of the jump sentinel (volatility_regimes-R4).
+
+**D13.3 ml_forecasting-H14V: look-ahead audit of feature alignment.** Recompute every board and magnitude feature that mixes timeframes with strict as-of joins (known strictly before the decision, plus publication lag); skill vs base rate (and QLIKE for the HAR) under current vs strict alignment, 2016-2025-12-08. Rule: |Δ hit rate| < 0.5 point and |ΔQLIKE| < 1% for every source = no leak; a larger drop is logged as a data fault and the source's record is re-graded.
+
+**D13.4 onchain_valuation-H14V: the Coin Metrics backfill (outcome-free stage).** For the 7 Coin Metrics columns the core uses: two-sample KS tests of levels, 30-day changes and the 7-day net-flow/supply feature, 2018-01 to 2021-01 (backfilled) vs 2021-03 to 2026-05 (near first-published), using `AssetCompletionTime`. No return outcome. Rule: a column with KS p < 0.01 on its changes is flagged; B8.1 and any V7ns ex_flow analysis report the 2021-03+ subsample beside the full one.
+
+**D14.1 onchain_valuation-H9: redundancy pruning.** Spearman ρ, outside halving windows, between log Puell and log(P/SMA365); between valuation momentum and V7's trend features; between S2F and time; NUPL vs MVRV (identity). Rule: ρ ≥ 0.9 → the metric is dropped from all future families (no trial spent on it again).
+
+**D14.2 onchain_valuation-H12: is the VWAP155 proxy new information?** Agreement rate and ρ between "price > Bitstamp 155-day VWAP" and V7's trend sign / trend_100-200 features, 2014-2025-12-08. Rule: agreement < 80% → books_crypto-H8's return test may be registered in a later PREREG; otherwise both are dropped as redundant.
+
+**D14.3 onchain_valuation-H15V: MVRV-Z thresholds are a family (already run, outcome-free).** Recorded as a counting rule: every σ window of an MVRV-Z threshold rule counts as a separate trial in any future on-chain family.
+
+**D14.4 books_systematic-H9V: timing luck and tranching.** (a) V7ns with the daily decision at each of 24 hourly clock times (Bitstamp 1- or 5-minute bars, 2014-2025-12-08, real 0.00026 BTC rounding): cross-hour SD of CAGR and MaxDD (diagnostic). (b) At 1,000 USD (250 USD as a feasibility report): 4 tranches deciding 6 hours apart, each holding 1/4 of the target, net of the extra trades and spread. Rule for (b): dispersion −50% with median CAGR not lower → tranching is listed for accounts ≥ 1,000 USD.
+
+---
+
+## 27. Not selected
+
+The 263 hypotheses not selected (merged 114, forward_only 52, low_value 61, system 25, closed_failed 11) are listed with their reasons in `hypotheses.json`. Merged items run inside their host entry as named above. Items marked forward_only feed the forward plan (2.10) and the collector; items marked system go to the V0.11 systems design (rule bots, CI gates, owner-run security checks).
+
+## 28. Amendments
+
+None yet. Each amendment: date, the affected entries, what changes and why, and a statement that no outcome of the affected entries had been seen.
