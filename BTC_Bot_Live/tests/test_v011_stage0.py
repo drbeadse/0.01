@@ -747,7 +747,9 @@ def b1x_gen():
         rb_ = b_._place('core', 'buy', 0.0003, b_.last_quote['ask'] * 1.003, tif='IOC', chase=k_); b_.st['chases'][k_]['cid'] = rb_['cid']; b_.save()      # its replacement (B) fills
         open(f'{d_}/state.json', 'w').close(); CLK[0] += 1            # a power cut leaves state.json empty; the books come from state.json.1
         b2_ = bot1(home=b_.home, sleeves=True, safety=sw); steps1(b2_, 1, plan=pl_)
-        one_ = (round(b2_.st['core']['btc'], 8), nbuys(), evtxt(b2_, 'הספרים נקראו מעותק קודם של קובץ המצב'))
+        # the note is looked for in all of this run's events (not the last 15: a slow machine can add events at the first step), and the
+        # first step's last events go with the result, so a failure on CI shows which block held the buy
+        one_ = (round(b2_.st['core']['btc'], 8), nbuys(), evtxt(b2_, 'הספרים נקראו מעותק קודם של קובץ המצב', 400), [e_.get('text', '')[:48] for e_ in b2_.st['events'][-8:]])
         steps1(b2_, 4, dt=70., plan=pl_)
         return b2_, one_, rb_['cid']
     b2_, one_, rb_ = run()
@@ -756,7 +758,7 @@ def b1x_gen():
           one_[0] == 0.0003 and one_[1] == 1 and nbuys() == 1 and abs(b2_.st['core']['btc'] - 0.0003) < 1e-9 and rb_ in b2_.st['orders'], (one_, nbuys(), b2_.st['core']))
     b2_, one_, rb_ = run(sent_rec=True)
     check('B1x-17b. ...and while the backstop still waits (an order in flight), new buys wait too (state_fallback, sells go on); once it ran: one buy, core 0.0003',
-          one_[1] == 1 and one_[2] and nbuys() == 1 and abs(b2_.st['core']['btc'] - 0.0003) < 1e-9, (one_, nbuys(), b2_.st['core']))
+          one_[1] == 1 and one_[2] and nbuys() == 1 and abs(b2_.st['core']['btc'] - 0.0003) < 1e-9, (one_[:3], nbuys(), round(b2_.st['core']['btc'], 8), one_[3]))
     b2_, one_, rb_ = run(dict(state_gen_hold=False), sent_rec=True)
     check('B1x-17c. switch live.safety.state_gen_hold off: B1 (the chase buys again at the first step: two buys)', one_[1] == 2, (one_, nbuys()))
 sect('B1x-17gen', b1x_gen)
