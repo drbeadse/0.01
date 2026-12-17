@@ -1,0 +1,103 @@
+{
+ "families": [
+  "hold",
+  "v7_core",
+  "band10",
+  "v7_half_short",
+  "harvest",
+  "harvest_timed",
+  "zz3",
+  "zz10",
+  "cash"
+ ],
+ "final_from_2016": {
+  "hold": 174605.6,
+  "v7_core": 349244.4,
+  "band10": 391863.2,
+  "v7_half_short": 380606.3,
+  "harvest": 6314.4,
+  "harvest_timed": 4431.6,
+  "zz3": 1042.3,
+  "zz10": 27909.8,
+  "cash": 1000.0
+ },
+ "persistence": {
+  "90d": {
+   "months": 126,
+   "mean_rank_corr": 0.055,
+   "t": 1.21
+  },
+  "365d": {
+   "months": 117,
+   "mean_rank_corr": 0.102,
+   "t": 2.06
+  }
+ },
+ "choice": {
+  "2018+": {
+   "fixed": {
+    "final": 22262.4,
+    "dd": -55.2,
+    "switches": 0
+   },
+   "chase90": {
+    "final": 5964.7,
+    "dd": -62.9,
+    "switches": 56
+   },
+   "chase365": {
+    "final": 1336.6,
+    "dd": -80.6,
+    "switches": 34
+   },
+   "mix_passed": {
+    "final": 13615.7,
+    "dd": -47.6,
+    "switches": 0
+   }
+  },
+  "2022+": {
+   "fixed": {
+    "final": 3248.1,
+    "dd": -30.7,
+    "switches": 0
+   },
+   "chase90": {
+    "final": 1193.7,
+    "dd": -50.0,
+    "switches": 31
+   },
+   "chase365": {
+    "final": 1672.0,
+    "dd": -52.8,
+    "switches": 15
+   },
+   "mix_passed": {
+    "final": 2586.9,
+    "dd": -31.3,
+    "switches": 0
+   }
+  }
+ },
+ "best_month_share_pct": {
+  "hold": 27.9,
+  "cash": 24.8,
+  "v7_half_short": 14.0,
+  "zz10": 11.6,
+  "zz3": 7.8,
+  "harvest": 7.0,
+  "v7_core": 4.7,
+  "band10": 1.6,
+  "harvest_timed": 0.8
+ },
+ "beat_v7_core_months_pct": {
+  "hold": 51.9,
+  "band10": 26.4,
+  "v7_half_short": 48.8,
+  "harvest": 50.4,
+  "harvest_timed": 48.1,
+  "zz3": 28.7,
+  "zz10": 38.0
+ },
+ "months": 129
+}

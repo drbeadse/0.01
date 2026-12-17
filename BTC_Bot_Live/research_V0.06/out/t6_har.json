@@ -1,0 +1,111 @@
+{
+ "what": "תוספות ל-HAR של log-variance, כל מועמד לבד, התאמה כל 90 ימים בהליכה קדימה; QLIKE מול ה-HAR לבד; DM עם HAC",
+ "bar_p": 0.00714,
+ "candidates": {
+  "weekend": {
+   "before": {
+    "n": 2882,
+    "mean_gain": 0.01529,
+    "t": 10.359,
+    "p": 0.0
+   },
+   "vault": {
+    "n": 362,
+    "mean_gain": 0.028,
+    "t": 4.367,
+    "p": 1.3e-05
+   },
+   "passed": true
+  },
+  "monday": {
+   "before": {
+    "n": 2882,
+    "mean_gain": 0.00929,
+    "t": 5.739,
+    "p": 0.0
+   },
+   "vault": {
+    "n": 362,
+    "mean_gain": 0.01607,
+    "t": 3.615,
+    "p": 0.000301
+   },
+   "passed": true
+  },
+  "jump": {
+   "before": {
+    "n": 2882,
+    "mean_gain": 0.00178,
+    "t": 1.672,
+    "p": 0.094596
+   },
+   "vault": {
+    "n": 362,
+    "mean_gain": 0.00556,
+    "t": 1.733,
+    "p": 0.08303
+   },
+   "passed": false
+  },
+  "abs_funding": {
+   "before": {
+    "n": 1442,
+    "mean_gain": 0.00474,
+    "t": 3.071,
+    "p": 0.002135
+   },
+   "vault": {
+    "n": 354,
+    "mean_gain": 0.00592,
+    "t": 1.699,
+    "p": 0.089308
+   },
+   "passed": false
+  },
+  "oi_change": {
+   "before": {
+    "n": 1193,
+    "mean_gain": 0.00682,
+    "t": 3.119,
+    "p": 0.001815
+   },
+   "vault": {
+    "n": 362,
+    "mean_gain": 0.0045,
+    "t": 1.147,
+    "p": 0.25154
+   },
+   "passed": false
+  },
+  "crowd_z": {
+   "before": {
+    "n": 1090,
+    "mean_gain": 0.00308,
+    "t": 1.419,
+    "p": 0.155937
+   },
+   "vault": {
+    "n": 362,
+    "mean_gain": 0.00889,
+    "t": 2.195,
+    "p": 0.028133
+   },
+   "passed": false
+  },
+  "txcnt_change": {
+   "before": {
+    "n": 2882,
+    "mean_gain": 4e-05,
+    "t": 0.177,
+    "p": 0.859704
+   },
+   "vault": {
+    "n": 163,
+    "mean_gain": -0.00015,
+    "t": -0.618,
+    "p": 0.53627
+   },
+   "passed": false
+  }
+ }
+}

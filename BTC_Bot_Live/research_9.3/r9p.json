@@ -1,0 +1,3630 @@
+{
+ "prereg": "PREREG_b part i",
+ "bench": {
+  "2018-2021": {
+   "hold": 3329.6,
+   "hold_dd": -81.5,
+   "basket_line": 2164.8,
+   "v7_core": 6601.6
+  },
+  "2022+": {
+   "hold": 1635.1,
+   "hold_dd": -67.0,
+   "basket_line": 1317.5,
+   "v7_core": 3287.8
+  }
+ },
+ "cases": {
+  "mom|bound|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1032.7,
+    "fees_pct_per_year": 1218.22,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 196.3,
+    "dd": -85.6,
+    "trades_per_year": 155.6,
+    "fees_pct_per_year": 46.02,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0026,
+    "usd_end": -0.5,
+    "btc_vs_basket": 0.241,
+    "usd_vs_basket": -0.001,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1626.9,
+    "fees_pct_per_year": 1986.5,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 2.5,
+    "dd": -99.8,
+    "trades_per_year": 426.1,
+    "fees_pct_per_year": 211.07,
+    "above_line_pct_days": 0.0,
+    "btc_end": 3e-05,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.003,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1594.3,
+    "fees_pct_per_year": 1642.85,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.9,
+    "dd": -99.9,
+    "trades_per_year": 581.9,
+    "fees_pct_per_year": 271.99,
+    "above_line_pct_days": 0.0,
+    "btc_end": 1e-05,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.001,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1173.6,
+    "fees_pct_per_year": 680.9,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.2,
+    "dd": -100.0,
+    "trades_per_year": 628.9,
+    "fees_pct_per_year": 238.61,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|4h": {
+   "2018-2021": {
+    "final": 1.7,
+    "dd": -99.8,
+    "trades_per_year": 568.4,
+    "fees_pct_per_year": 150.57,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": 1.7,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.003
+   },
+   "2022+": {
+    "final": 3.6,
+    "dd": -99.6,
+    "trades_per_year": 418.6,
+    "fees_pct_per_year": 118.01,
+    "above_line_pct_days": 0.0,
+    "btc_end": 5e-05,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.004,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|1d": {
+   "2018-2021": {
+    "final": 170.8,
+    "dd": -85.6,
+    "trades_per_year": 157.4,
+    "fees_pct_per_year": 39.04,
+    "above_line_pct_days": 0.7,
+    "btc_end": 0.00371,
+    "usd_end": -0.4,
+    "btc_vs_basket": 0.103,
+    "usd_vs_basket": -0.001
+   },
+   "2022+": {
+    "final": 199.8,
+    "dd": -82.9,
+    "trades_per_year": 136.5,
+    "fees_pct_per_year": 34.99,
+    "above_line_pct_days": 6.1,
+    "btc_end": 0.0,
+    "usd_end": 199.8,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.4,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|1w": {
+   "2018-2021": {
+    "final": 1993.8,
+    "dd": -76.5,
+    "trades_per_year": 24.8,
+    "fees_pct_per_year": 6.3,
+    "above_line_pct_days": 10.9,
+    "btc_end": 0.04326,
+    "usd_end": -5.5,
+    "btc_vs_basket": 1.201,
+    "usd_vs_basket": -0.011
+   },
+   "2022+": {
+    "final": 1188.4,
+    "dd": -38.2,
+    "trades_per_year": 22.7,
+    "fees_pct_per_year": 5.62,
+    "above_line_pct_days": 45.2,
+    "btc_end": 0.0,
+    "usd_end": 1188.4,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 2.377,
+    "years_above_line": 3
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|1mo": {
+   "2018-2021": {
+    "final": 2787.4,
+    "dd": -75.0,
+    "trades_per_year": 6.0,
+    "fees_pct_per_year": 1.44,
+    "above_line_pct_days": 37.2,
+    "btc_end": 0.0,
+    "usd_end": 2787.4,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 5.575
+   },
+   "2022+": {
+    "final": 2213.0,
+    "dd": -51.0,
+    "trades_per_year": 5.8,
+    "fees_pct_per_year": 1.41,
+    "above_line_pct_days": 77.3,
+    "btc_end": 0.0,
+    "usd_end": 2213.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 4.426,
+    "years_above_line": 3
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|bound|1y": {
+   "2018-2021": {
+    "final": 1693.9,
+    "dd": -85.6,
+    "trades_per_year": 0.8,
+    "fees_pct_per_year": 0.13,
+    "above_line_pct_days": 0.7,
+    "btc_end": 0.03667,
+    "usd_end": -0.7,
+    "btc_vs_basket": 1.018,
+    "usd_vs_basket": -0.001
+   },
+   "2022+": {
+    "final": 729.1,
+    "dd": -68.0,
+    "trades_per_year": 0.8,
+    "fees_pct_per_year": 0.2,
+    "above_line_pct_days": 0.4,
+    "btc_end": 0.0,
+    "usd_end": 729.1,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 1.458,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1135.3,
+    "fees_pct_per_year": 1420.26,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 206.9,
+    "dd": -85.1,
+    "trades_per_year": 171.7,
+    "fees_pct_per_year": 52.0,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.00274,
+    "usd_end": -0.5,
+    "btc_vs_basket": 0.254,
+    "usd_vs_basket": -0.001,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3462.1,
+    "fees_pct_per_year": 3798.95,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 935.6,
+    "fees_pct_per_year": 519.91,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4272.2,
+    "fees_pct_per_year": 3632.08,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1633.5,
+    "fees_pct_per_year": 836.39,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3403.6,
+    "fees_pct_per_year": 1821.44,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1845.4,
+    "fees_pct_per_year": 826.02,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1917.6,
+    "fees_pct_per_year": 851.82,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1249.3,
+    "fees_pct_per_year": 477.58,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|1d": {
+   "2018-2021": {
+    "final": 0.4,
+    "dd": -100.0,
+    "trades_per_year": 814.1,
+    "fees_pct_per_year": 228.65,
+    "above_line_pct_days": 0.5,
+    "btc_end": 0.0,
+    "usd_end": 0.4,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.001
+   },
+   "2022+": {
+    "final": 0.4,
+    "dd": -100.0,
+    "trades_per_year": 549.7,
+    "fees_pct_per_year": 182.55,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|1w": {
+   "2018-2021": {
+    "final": 133.5,
+    "dd": -87.4,
+    "trades_per_year": 323.2,
+    "fees_pct_per_year": 80.1,
+    "above_line_pct_days": 0.3,
+    "btc_end": 0.0,
+    "usd_end": 133.5,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.267
+   },
+   "2022+": {
+    "final": 88.5,
+    "dd": -91.6,
+    "trades_per_year": 209.0,
+    "fees_pct_per_year": 57.01,
+    "above_line_pct_days": 0.6,
+    "btc_end": 0.0,
+    "usd_end": 88.5,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.177,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|1mo": {
+   "2018-2021": {
+    "final": 1546.6,
+    "dd": -82.5,
+    "trades_per_year": 132.6,
+    "fees_pct_per_year": 35.28,
+    "above_line_pct_days": 3.4,
+    "btc_end": 0.0,
+    "usd_end": 1546.6,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 3.093
+   },
+   "2022+": {
+    "final": 892.8,
+    "dd": -58.5,
+    "trades_per_year": 101.8,
+    "fees_pct_per_year": 25.3,
+    "above_line_pct_days": 39.4,
+    "btc_end": 0.0,
+    "usd_end": 892.8,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 1.786,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom|free|1y": {
+   "2018-2021": {
+    "final": 1545.9,
+    "dd": -80.4,
+    "trades_per_year": 21.3,
+    "fees_pct_per_year": 2.99,
+    "above_line_pct_days": 0.7,
+    "btc_end": 0.03347,
+    "usd_end": -0.9,
+    "btc_vs_basket": 0.929,
+    "usd_vs_basket": -0.002
+   },
+   "2022+": {
+    "final": 2642.1,
+    "dd": -29.9,
+    "trades_per_year": 9.9,
+    "fees_pct_per_year": 1.66,
+    "above_line_pct_days": 86.4,
+    "btc_end": 0.0,
+    "usd_end": 2642.1,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 5.284,
+    "years_above_line": 4
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1033.0,
+    "fees_pct_per_year": 1932.58,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 49.0,
+    "dd": -95.7,
+    "trades_per_year": 155.6,
+    "fees_pct_per_year": 90.22,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.00065,
+    "usd_end": -0.2,
+    "btc_vs_basket": 0.06,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1627.1,
+    "fees_pct_per_year": 2964.09,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.1,
+    "dd": -100.0,
+    "trades_per_year": 426.1,
+    "fees_pct_per_year": 361.94,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1594.6,
+    "fees_pct_per_year": 2637.3,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 581.9,
+    "fees_pct_per_year": 442.69,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1173.8,
+    "fees_pct_per_year": 1141.54,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 628.9,
+    "fees_pct_per_year": 394.28,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 568.6,
+    "fees_pct_per_year": 247.68,
+    "above_line_pct_days": 0.1,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.1,
+    "dd": -100.0,
+    "trades_per_year": 418.6,
+    "fees_pct_per_year": 187.13,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|1d": {
+   "2018-2021": {
+    "final": 23.8,
+    "dd": -97.8,
+    "trades_per_year": 157.4,
+    "fees_pct_per_year": 58.0,
+    "above_line_pct_days": 1.0,
+    "btc_end": 0.00052,
+    "usd_end": -0.1,
+    "btc_vs_basket": 0.014,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 49.0,
+    "dd": -96.2,
+    "trades_per_year": 136.7,
+    "fees_pct_per_year": 53.07,
+    "above_line_pct_days": 6.4,
+    "btc_end": -0.00032,
+    "usd_end": 73.4,
+    "btc_vs_basket": -0.03,
+    "usd_vs_basket": 0.147,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|1w": {
+   "2018-2021": {
+    "final": 960.4,
+    "dd": -82.5,
+    "trades_per_year": 25.0,
+    "fees_pct_per_year": 9.53,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.02087,
+    "usd_end": -4.2,
+    "btc_vs_basket": 0.579,
+    "usd_vs_basket": -0.008
+   },
+   "2022+": {
+    "final": 722.2,
+    "dd": -44.8,
+    "trades_per_year": 22.9,
+    "fees_pct_per_year": 8.4,
+    "above_line_pct_days": 34.0,
+    "btc_end": -0.00415,
+    "usd_end": 1035.9,
+    "btc_vs_basket": -0.384,
+    "usd_vs_basket": 2.072,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|1mo": {
+   "2018-2021": {
+    "final": 1684.6,
+    "dd": -80.3,
+    "trades_per_year": 6.0,
+    "fees_pct_per_year": 2.16,
+    "above_line_pct_days": 20.1,
+    "btc_end": -0.0136,
+    "usd_end": 2312.9,
+    "btc_vs_basket": -0.377,
+    "usd_vs_basket": 4.626
+   },
+   "2022+": {
+    "final": 1875.5,
+    "dd": -54.2,
+    "trades_per_year": 6.0,
+    "fees_pct_per_year": 2.12,
+    "above_line_pct_days": 50.8,
+    "btc_end": -0.01204,
+    "usd_end": 2785.3,
+    "btc_vs_basket": -1.113,
+    "usd_vs_basket": 5.571,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|bound|1y": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 0.5,
+    "fees_pct_per_year": 0.55,
+    "above_line_pct_days": 0.7,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 89.9,
+    "dd": -97.5,
+    "trades_per_year": 0.8,
+    "fees_pct_per_year": 0.51,
+    "above_line_pct_days": 0.4,
+    "btc_end": -0.0005,
+    "usd_end": 127.8,
+    "btc_vs_basket": -0.046,
+    "usd_vs_basket": 0.256,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1135.5,
+    "fees_pct_per_year": 2196.26,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 52.7,
+    "dd": -95.4,
+    "trades_per_year": 171.7,
+    "fees_pct_per_year": 103.82,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0007,
+    "usd_end": -0.2,
+    "btc_vs_basket": 0.065,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3462.4,
+    "fees_pct_per_year": 5578.43,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 935.6,
+    "fees_pct_per_year": 782.29,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4272.4,
+    "fees_pct_per_year": 5517.94,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1633.5,
+    "fees_pct_per_year": 1247.52,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3403.8,
+    "fees_pct_per_year": 2782.91,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1845.4,
+    "fees_pct_per_year": 1239.94,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1917.8,
+    "fees_pct_per_year": 1381.72,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1249.3,
+    "fees_pct_per_year": 744.98,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|1d": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 814.1,
+    "fees_pct_per_year": 373.67,
+    "above_line_pct_days": 1.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 549.9,
+    "fees_pct_per_year": 293.76,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|1w": {
+   "2018-2021": {
+    "final": 17.2,
+    "dd": -98.3,
+    "trades_per_year": 323.5,
+    "fees_pct_per_year": 112.98,
+    "above_line_pct_days": 1.4,
+    "btc_end": -0.00018,
+    "usd_end": 25.3,
+    "btc_vs_basket": -0.005,
+    "usd_vs_basket": 0.051
+   },
+   "2022+": {
+    "final": 14.7,
+    "dd": -98.6,
+    "trades_per_year": 209.2,
+    "fees_pct_per_year": 91.48,
+    "above_line_pct_days": 0.7,
+    "btc_end": -9e-05,
+    "usd_end": 21.5,
+    "btc_vs_basket": -0.008,
+    "usd_vs_basket": 0.043,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|1mo": {
+   "2018-2021": {
+    "final": 729.5,
+    "dd": -86.7,
+    "trades_per_year": 132.6,
+    "fees_pct_per_year": 54.69,
+    "above_line_pct_days": 3.0,
+    "btc_end": -0.00547,
+    "usd_end": 982.2,
+    "btc_vs_basket": -0.152,
+    "usd_vs_basket": 1.964
+   },
+   "2022+": {
+    "final": 493.6,
+    "dd": -76.0,
+    "trades_per_year": 102.0,
+    "fees_pct_per_year": 37.38,
+    "above_line_pct_days": 45.1,
+    "btc_end": -0.00286,
+    "usd_end": 709.9,
+    "btc_vs_basket": -0.265,
+    "usd_vs_basket": 1.42,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "mom_ls|free|1y": {
+   "2018-2021": {
+    "final": 980.2,
+    "dd": -84.6,
+    "trades_per_year": 21.3,
+    "fees_pct_per_year": 4.54,
+    "above_line_pct_days": 0.7,
+    "btc_end": 0.02123,
+    "usd_end": -0.8,
+    "btc_vs_basket": 0.589,
+    "usd_vs_basket": -0.002
+   },
+   "2022+": {
+    "final": 2824.5,
+    "dd": -33.5,
+    "trades_per_year": 9.9,
+    "fees_pct_per_year": 2.32,
+    "above_line_pct_days": 91.8,
+    "btc_end": -0.0137,
+    "usd_end": 3859.8,
+    "btc_vs_basket": -1.266,
+    "usd_vs_basket": 7.72,
+    "years_above_line": 4
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 385900.1,
+    "fees_pct_per_year": 610989.78,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 394634.1,
+    "fees_pct_per_year": 617557.12,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 54035.5,
+    "fees_pct_per_year": 17814.78,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 54162.5,
+    "fees_pct_per_year": 18040.59,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 17219.8,
+    "fees_pct_per_year": 4011.49,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 17327.9,
+    "fees_pct_per_year": 7863.91,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4322.5,
+    "fees_pct_per_year": 1003.5,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4256.0,
+    "fees_pct_per_year": 1379.16,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1100.3,
+    "fees_pct_per_year": 250.36,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1056.0,
+    "fees_pct_per_year": 267.08,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|1d": {
+   "2018-2021": {
+    "final": 1947.2,
+    "dd": -60.2,
+    "trades_per_year": 158.1,
+    "fees_pct_per_year": 40.31,
+    "above_line_pct_days": 60.3,
+    "btc_end": 0.0,
+    "usd_end": 1947.2,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 3.894
+   },
+   "2022+": {
+    "final": 178.8,
+    "dd": -82.2,
+    "trades_per_year": 171.9,
+    "fees_pct_per_year": 43.02,
+    "above_line_pct_days": 0.2,
+    "btc_end": 0.0,
+    "usd_end": 178.8,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.358,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|1w": {
+   "2018-2021": {
+    "final": 5791.6,
+    "dd": -47.4,
+    "trades_per_year": 19.8,
+    "fees_pct_per_year": 4.86,
+    "above_line_pct_days": 95.3,
+    "btc_end": 0.12566,
+    "usd_end": -15.8,
+    "btc_vs_basket": 3.488,
+    "usd_vs_basket": -0.032
+   },
+   "2022+": {
+    "final": 1414.5,
+    "dd": -48.3,
+    "trades_per_year": 22.7,
+    "fees_pct_per_year": 5.58,
+    "above_line_pct_days": 77.2,
+    "btc_end": 0.0,
+    "usd_end": 1414.5,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 2.829,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|1mo": {
+   "2018-2021": {
+    "final": 7625.5,
+    "dd": -50.5,
+    "trades_per_year": 3.5,
+    "fees_pct_per_year": 0.77,
+    "above_line_pct_days": 77.8,
+    "btc_end": 0.0,
+    "usd_end": 7625.5,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 15.251
+   },
+   "2022+": {
+    "final": 1504.8,
+    "dd": -46.8,
+    "trades_per_year": 5.8,
+    "fees_pct_per_year": 1.37,
+    "above_line_pct_days": 67.7,
+    "btc_end": 0.0,
+    "usd_end": 1504.8,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 3.01,
+    "years_above_line": 3
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|bound|1y": {
+   "2018-2021": {
+    "final": 3325.4,
+    "dd": -53.2,
+    "trades_per_year": 0.3,
+    "fees_pct_per_year": 0.04,
+    "above_line_pct_days": 99.1,
+    "btc_end": 0.07201,
+    "usd_end": -2.5,
+    "btc_vs_basket": 1.999,
+    "usd_vs_basket": -0.005
+   },
+   "2022+": {
+    "final": 1655.8,
+    "dd": -40.5,
+    "trades_per_year": 0.4,
+    "fees_pct_per_year": 0.09,
+    "above_line_pct_days": 97.9,
+    "btc_end": 0.0,
+    "usd_end": 1655.8,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 3.312,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 385900.1,
+    "fees_pct_per_year": 610989.78,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 394634.1,
+    "fees_pct_per_year": 617557.12,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 71979.8,
+    "fees_pct_per_year": 24502.1,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 72740.4,
+    "fees_pct_per_year": 24188.65,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 24047.0,
+    "fees_pct_per_year": 5954.96,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 24447.4,
+    "fees_pct_per_year": 10583.01,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 6203.2,
+    "fees_pct_per_year": 1503.34,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 6260.4,
+    "fees_pct_per_year": 3253.77,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1526.5,
+    "fees_pct_per_year": 353.77,
+    "above_line_pct_days": 0.5,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1501.8,
+    "fees_pct_per_year": 376.27,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|1d": {
+   "2018-2021": {
+    "final": 328.8,
+    "dd": -72.8,
+    "trades_per_year": 246.2,
+    "fees_pct_per_year": 60.69,
+    "above_line_pct_days": 19.0,
+    "btc_end": 0.0,
+    "usd_end": 328.8,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.658
+   },
+   "2022+": {
+    "final": 80.3,
+    "dd": -92.0,
+    "trades_per_year": 244.9,
+    "fees_pct_per_year": 60.77,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 80.3,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.161,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|1w": {
+   "2018-2021": {
+    "final": 6203.2,
+    "dd": -37.8,
+    "trades_per_year": 29.5,
+    "fees_pct_per_year": 6.89,
+    "above_line_pct_days": 97.9,
+    "btc_end": 0.0,
+    "usd_end": 6203.2,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 12.406
+   },
+   "2022+": {
+    "final": 1206.2,
+    "dd": -46.3,
+    "trades_per_year": 33.0,
+    "fees_pct_per_year": 8.26,
+    "above_line_pct_days": 47.5,
+    "btc_end": 0.0,
+    "usd_end": 1206.2,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 2.412,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|1mo": {
+   "2018-2021": {
+    "final": 11026.8,
+    "dd": -42.0,
+    "trades_per_year": 5.5,
+    "fees_pct_per_year": 1.28,
+    "above_line_pct_days": 91.9,
+    "btc_end": 0.0,
+    "usd_end": 11026.8,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 22.054
+   },
+   "2022+": {
+    "final": 1527.2,
+    "dd": -47.8,
+    "trades_per_year": 7.8,
+    "fees_pct_per_year": 1.92,
+    "above_line_pct_days": 32.9,
+    "btc_end": 0.0,
+    "usd_end": 1527.2,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 3.054,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk|free|1y": {
+   "2018-2021": {
+    "final": 5433.7,
+    "dd": -62.6,
+    "trades_per_year": 0.3,
+    "fees_pct_per_year": 0.03,
+    "above_line_pct_days": 98.7,
+    "btc_end": 0.11763,
+    "usd_end": -2.5,
+    "btc_vs_basket": 3.265,
+    "usd_vs_basket": -0.005
+   },
+   "2022+": {
+    "final": 2387.5,
+    "dd": -40.5,
+    "trades_per_year": 0.4,
+    "fees_pct_per_year": 0.09,
+    "above_line_pct_days": 99.4,
+    "btc_end": 0.0,
+    "usd_end": 2387.5,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 4.775,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 385900.4,
+    "fees_pct_per_year": 3189131.84,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 394634.1,
+    "fees_pct_per_year": 2879277.22,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 54035.7,
+    "fees_pct_per_year": 32518.14,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 54162.5,
+    "fees_pct_per_year": 27336.29,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 17220.0,
+    "fees_pct_per_year": 6224.69,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 17327.9,
+    "fees_pct_per_year": 11257.36,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4322.7,
+    "fees_pct_per_year": 1514.99,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4256.0,
+    "fees_pct_per_year": 2268.06,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1100.5,
+    "fees_pct_per_year": 370.15,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1056.0,
+    "fees_pct_per_year": 400.61,
+    "above_line_pct_days": 0.2,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|1d": {
+   "2018-2021": {
+    "final": 939.3,
+    "dd": -61.6,
+    "trades_per_year": 158.1,
+    "fees_pct_per_year": 58.99,
+    "above_line_pct_days": 46.6,
+    "btc_end": -0.0103,
+    "usd_end": 1415.4,
+    "btc_vs_basket": -0.286,
+    "usd_vs_basket": 2.831
+   },
+   "2022+": {
+    "final": 42.5,
+    "dd": -95.8,
+    "trades_per_year": 171.9,
+    "fees_pct_per_year": 64.63,
+    "above_line_pct_days": 0.9,
+    "btc_end": -0.00028,
+    "usd_end": 63.8,
+    "btc_vs_basket": -0.026,
+    "usd_vs_basket": 0.128,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|1w": {
+   "2018-2021": {
+    "final": 5448.7,
+    "dd": -54.4,
+    "trades_per_year": 19.8,
+    "fees_pct_per_year": 7.23,
+    "above_line_pct_days": 97.9,
+    "btc_end": 0.11834,
+    "usd_end": -20.4,
+    "btc_vs_basket": 3.285,
+    "usd_vs_basket": -0.041
+   },
+   "2022+": {
+    "final": 975.1,
+    "dd": -56.1,
+    "trades_per_year": 22.9,
+    "fees_pct_per_year": 8.38,
+    "above_line_pct_days": 51.7,
+    "btc_end": -0.006,
+    "usd_end": 1428.8,
+    "btc_vs_basket": -0.555,
+    "usd_vs_basket": 2.858,
+    "years_above_line": 3
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|1mo": {
+   "2018-2021": {
+    "final": 7998.4,
+    "dd": -61.0,
+    "trades_per_year": 3.8,
+    "fees_pct_per_year": 1.15,
+    "above_line_pct_days": 77.1,
+    "btc_end": -0.0709,
+    "usd_end": 11274.8,
+    "btc_vs_basket": -1.968,
+    "usd_vs_basket": 22.55
+   },
+   "2022+": {
+    "final": 1084.8,
+    "dd": -49.4,
+    "trades_per_year": 6.0,
+    "fees_pct_per_year": 2.05,
+    "above_line_pct_days": 21.4,
+    "btc_end": -0.00713,
+    "usd_end": 1623.8,
+    "btc_vs_basket": -0.659,
+    "usd_vs_basket": 3.248,
+    "years_above_line": 3
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|bound|1y": {
+   "2018-2021": {
+    "final": 3325.4,
+    "dd": -53.2,
+    "trades_per_year": 0.3,
+    "fees_pct_per_year": 0.04,
+    "above_line_pct_days": 99.1,
+    "btc_end": 0.07201,
+    "usd_end": -2.5,
+    "btc_vs_basket": 1.999,
+    "usd_vs_basket": -0.005
+   },
+   "2022+": {
+    "final": 954.2,
+    "dd": -55.2,
+    "trades_per_year": 0.6,
+    "fees_pct_per_year": 0.17,
+    "above_line_pct_days": 36.7,
+    "btc_end": -0.00677,
+    "usd_end": 1465.6,
+    "btc_vs_basket": -0.626,
+    "usd_vs_basket": 2.931,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 385900.4,
+    "fees_pct_per_year": 3189131.84,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 394634.1,
+    "fees_pct_per_year": 2879277.22,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 71980.0,
+    "fees_pct_per_year": 47571.18,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 72740.4,
+    "fees_pct_per_year": 39223.9,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 24047.2,
+    "fees_pct_per_year": 9365.3,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 24447.4,
+    "fees_pct_per_year": 15030.08,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 6203.5,
+    "fees_pct_per_year": 2293.86,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 6260.4,
+    "fees_pct_per_year": 5600.95,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1526.8,
+    "fees_pct_per_year": 523.65,
+    "above_line_pct_days": 0.3,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1501.8,
+    "fees_pct_per_year": 563.49,
+    "above_line_pct_days": 0.0,
+    "btc_end": -0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": -0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|1d": {
+   "2018-2021": {
+    "final": 62.8,
+    "dd": -95.5,
+    "trades_per_year": 246.4,
+    "fees_pct_per_year": 89.94,
+    "above_line_pct_days": 20.8,
+    "btc_end": -0.00067,
+    "usd_end": 93.9,
+    "btc_vs_basket": -0.019,
+    "usd_vs_basket": 0.188
+   },
+   "2022+": {
+    "final": 12.5,
+    "dd": -98.8,
+    "trades_per_year": 244.9,
+    "fees_pct_per_year": 90.47,
+    "above_line_pct_days": 0.3,
+    "btc_end": -8e-05,
+    "usd_end": 18.4,
+    "btc_vs_basket": -0.007,
+    "usd_vs_basket": 0.037,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|1w": {
+   "2018-2021": {
+    "final": 5545.0,
+    "dd": -40.9,
+    "trades_per_year": 29.5,
+    "fees_pct_per_year": 10.35,
+    "above_line_pct_days": 99.0,
+    "btc_end": -0.0569,
+    "usd_end": 8174.3,
+    "btc_vs_basket": -1.579,
+    "usd_vs_basket": 16.349
+   },
+   "2022+": {
+    "final": 764.4,
+    "dd": -59.1,
+    "trades_per_year": 33.2,
+    "fees_pct_per_year": 12.38,
+    "above_line_pct_days": 37.8,
+    "btc_end": -0.00463,
+    "usd_end": 1114.3,
+    "btc_vs_basket": -0.428,
+    "usd_vs_basket": 2.229,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|1mo": {
+   "2018-2021": {
+    "final": 13758.3,
+    "dd": -49.2,
+    "trades_per_year": 5.8,
+    "fees_pct_per_year": 1.92,
+    "above_line_pct_days": 94.1,
+    "btc_end": -0.11288,
+    "usd_end": 18974.8,
+    "btc_vs_basket": -3.133,
+    "usd_vs_basket": 37.95
+   },
+   "2022+": {
+    "final": 1075.2,
+    "dd": -51.2,
+    "trades_per_year": 8.0,
+    "fees_pct_per_year": 2.89,
+    "above_line_pct_days": 13.3,
+    "btc_end": -0.00662,
+    "usd_end": 1575.6,
+    "btc_vs_basket": -0.612,
+    "usd_vs_basket": 3.151,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "brk_ls|free|1y": {
+   "2018-2021": {
+    "final": 4019.0,
+    "dd": -65.8,
+    "trades_per_year": 0.5,
+    "fees_pct_per_year": 0.07,
+    "above_line_pct_days": 76.0,
+    "btc_end": 0.08705,
+    "usd_end": -3.7,
+    "btc_vs_basket": 2.416,
+    "usd_vs_basket": -0.007
+   },
+   "2022+": {
+    "final": 2055.7,
+    "dd": -47.5,
+    "trades_per_year": 0.6,
+    "fees_pct_per_year": 0.15,
+    "above_line_pct_days": 96.7,
+    "btc_end": -0.01458,
+    "usd_end": 3157.4,
+    "btc_vs_basket": -1.348,
+    "usd_vs_basket": 6.315,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 98065.9,
+    "fees_pct_per_year": 61426.82,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 57244.1,
+    "fees_pct_per_year": 26121.45,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 28829.5,
+    "fees_pct_per_year": 10689.76,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 22387.2,
+    "fees_pct_per_year": 8293.68,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 11794.3,
+    "fees_pct_per_year": 3483.97,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 9965.8,
+    "fees_pct_per_year": 3152.14,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3430.6,
+    "fees_pct_per_year": 936.61,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3174.5,
+    "fees_pct_per_year": 950.9,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 975.4,
+    "fees_pct_per_year": 239.77,
+    "above_line_pct_days": 0.2,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 933.5,
+    "fees_pct_per_year": 252.32,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|1d": {
+   "2018-2021": {
+    "final": 46.1,
+    "dd": -96.5,
+    "trades_per_year": 155.4,
+    "fees_pct_per_year": 38.37,
+    "above_line_pct_days": 0.8,
+    "btc_end": 0.001,
+    "usd_end": -0.1,
+    "btc_vs_basket": 0.028,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 79.1,
+    "dd": -92.2,
+    "trades_per_year": 167.6,
+    "fees_pct_per_year": 42.38,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.00105,
+    "usd_end": -0.2,
+    "btc_vs_basket": 0.097,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|1w": {
+   "2018-2021": {
+    "final": 314.0,
+    "dd": -87.6,
+    "trades_per_year": 19.5,
+    "fees_pct_per_year": 4.89,
+    "above_line_pct_days": 0.4,
+    "btc_end": 0.0,
+    "usd_end": 314.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.628
+   },
+   "2022+": {
+    "final": 636.5,
+    "dd": -56.0,
+    "trades_per_year": 22.9,
+    "fees_pct_per_year": 5.83,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.00844,
+    "usd_end": -1.7,
+    "btc_vs_basket": 0.781,
+    "usd_vs_basket": -0.003,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|1mo": {
+   "2018-2021": {
+    "final": 597.9,
+    "dd": -73.6,
+    "trades_per_year": 3.8,
+    "fees_pct_per_year": 1.0,
+    "above_line_pct_days": 32.2,
+    "btc_end": 0.01298,
+    "usd_end": -1.7,
+    "btc_vs_basket": 0.36,
+    "usd_vs_basket": -0.003
+   },
+   "2022+": {
+    "final": 1023.2,
+    "dd": -52.4,
+    "trades_per_year": 6.0,
+    "fees_pct_per_year": 1.55,
+    "above_line_pct_days": 31.2,
+    "btc_end": 0.01357,
+    "usd_end": -2.6,
+    "btc_vs_basket": 1.255,
+    "usd_vs_basket": -0.005,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|bound|1y": {
+   "2018-2021": {
+    "final": 1000.0,
+    "dd": 0.0,
+    "trades_per_year": 0.0,
+    "fees_pct_per_year": 0.0,
+    "above_line_pct_days": 70.3,
+    "btc_end": 0.0,
+    "usd_end": 1000.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 2.0
+   },
+   "2022+": {
+    "final": 1627.2,
+    "dd": -50.5,
+    "trades_per_year": 0.6,
+    "fees_pct_per_year": 0.16,
+    "above_line_pct_days": 81.9,
+    "btc_end": 0.02158,
+    "usd_end": -4.0,
+    "btc_vs_basket": 1.995,
+    "usd_vs_basket": -0.008,
+    "years_above_line": 3
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 98065.9,
+    "fees_pct_per_year": 61426.82,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 57244.1,
+    "fees_pct_per_year": 26121.45,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 31958.1,
+    "fees_pct_per_year": 13220.38,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 21096.5,
+    "fees_pct_per_year": 8259.77,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 13663.1,
+    "fees_pct_per_year": 4687.54,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 9567.2,
+    "fees_pct_per_year": 3906.27,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4366.2,
+    "fees_pct_per_year": 1351.79,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3387.6,
+    "fees_pct_per_year": 1217.51,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1283.6,
+    "fees_pct_per_year": 332.12,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1144.6,
+    "fees_pct_per_year": 331.08,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|1d": {
+   "2018-2021": {
+    "final": 33.6,
+    "dd": -97.4,
+    "trades_per_year": 235.9,
+    "fees_pct_per_year": 58.16,
+    "above_line_pct_days": 0.9,
+    "btc_end": 0.00073,
+    "usd_end": -0.1,
+    "btc_vs_basket": 0.02,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 25.6,
+    "dd": -97.5,
+    "trades_per_year": 230.2,
+    "fees_pct_per_year": 58.4,
+    "above_line_pct_days": 1.4,
+    "btc_end": 0.00034,
+    "usd_end": -0.1,
+    "btc_vs_basket": 0.031,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|1w": {
+   "2018-2021": {
+    "final": 244.8,
+    "dd": -86.1,
+    "trades_per_year": 28.8,
+    "fees_pct_per_year": 7.3,
+    "above_line_pct_days": 0.2,
+    "btc_end": 0.00531,
+    "usd_end": -0.6,
+    "btc_vs_basket": 0.147,
+    "usd_vs_basket": -0.001
+   },
+   "2022+": {
+    "final": 558.5,
+    "dd": -56.3,
+    "trades_per_year": 32.8,
+    "fees_pct_per_year": 8.34,
+    "above_line_pct_days": 0.7,
+    "btc_end": 0.00741,
+    "usd_end": -1.5,
+    "btc_vs_basket": 0.685,
+    "usd_vs_basket": -0.003,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|1mo": {
+   "2018-2021": {
+    "final": 331.9,
+    "dd": -76.4,
+    "trades_per_year": 5.8,
+    "fees_pct_per_year": 1.53,
+    "above_line_pct_days": 9.9,
+    "btc_end": 0.0072,
+    "usd_end": -1.0,
+    "btc_vs_basket": 0.2,
+    "usd_vs_basket": -0.002
+   },
+   "2022+": {
+    "final": 882.6,
+    "dd": -54.5,
+    "trades_per_year": 8.0,
+    "fees_pct_per_year": 2.1,
+    "above_line_pct_days": 7.4,
+    "btc_end": 0.01171,
+    "usd_end": -2.3,
+    "btc_vs_basket": 1.082,
+    "usd_vs_basket": -0.005,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade|free|1y": {
+   "2018-2021": {
+    "final": 1465.2,
+    "dd": -45.2,
+    "trades_per_year": 0.5,
+    "fees_pct_per_year": 0.12,
+    "above_line_pct_days": 70.6,
+    "btc_end": 0.0,
+    "usd_end": 1465.2,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 2.93
+   },
+   "2022+": {
+    "final": 1094.0,
+    "dd": -50.5,
+    "trades_per_year": 0.6,
+    "fees_pct_per_year": 0.16,
+    "above_line_pct_days": 34.8,
+    "btc_end": 0.01451,
+    "usd_end": -2.7,
+    "btc_vs_basket": 1.341,
+    "usd_vs_basket": -0.005,
+    "years_above_line": 3
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 98065.9,
+    "fees_pct_per_year": 134749.58,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 57244.3,
+    "fees_pct_per_year": 46739.57,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 28829.5,
+    "fees_pct_per_year": 17933.23,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 22387.4,
+    "fees_pct_per_year": 13103.6,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 11794.3,
+    "fees_pct_per_year": 5438.84,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 9966.0,
+    "fees_pct_per_year": 4863.29,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3430.6,
+    "fees_pct_per_year": 1424.2,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3174.7,
+    "fees_pct_per_year": 1442.36,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 975.4,
+    "fees_pct_per_year": 360.41,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 933.7,
+    "fees_pct_per_year": 382.24,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|1d": {
+   "2018-2021": {
+    "final": 3.0,
+    "dd": -99.8,
+    "trades_per_year": 155.6,
+    "fees_pct_per_year": 58.23,
+    "above_line_pct_days": 1.8,
+    "btc_end": 6e-05,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.002,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 11.5,
+    "dd": -98.9,
+    "trades_per_year": 167.8,
+    "fees_pct_per_year": 64.17,
+    "above_line_pct_days": 0.7,
+    "btc_end": 0.00015,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.014,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|1w": {
+   "2018-2021": {
+    "final": 38.7,
+    "dd": -97.5,
+    "trades_per_year": 19.8,
+    "fees_pct_per_year": 7.18,
+    "above_line_pct_days": 1.7,
+    "btc_end": -0.00037,
+    "usd_end": 55.9,
+    "btc_vs_basket": -0.01,
+    "usd_vs_basket": 0.112
+   },
+   "2022+": {
+    "final": 239.0,
+    "dd": -79.3,
+    "trades_per_year": 22.9,
+    "fees_pct_per_year": 8.96,
+    "above_line_pct_days": 1.3,
+    "btc_end": 0.00317,
+    "usd_end": -0.9,
+    "btc_vs_basket": 0.293,
+    "usd_vs_basket": -0.002,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|1mo": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1.5,
+    "fees_pct_per_year": 1.55,
+    "above_line_pct_days": 32.1,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 317.4,
+    "dd": -89.2,
+    "trades_per_year": 6.0,
+    "fees_pct_per_year": 2.56,
+    "above_line_pct_days": 33.3,
+    "btc_end": 0.00422,
+    "usd_end": -1.3,
+    "btc_vs_basket": 0.39,
+    "usd_vs_basket": -0.003,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|bound|1y": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 0.3,
+    "fees_pct_per_year": 0.04,
+    "above_line_pct_days": 70.3,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 0.4,
+    "fees_pct_per_year": 0.26,
+    "above_line_pct_days": 44.5,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 98065.9,
+    "fees_pct_per_year": 134749.58,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 57244.3,
+    "fees_pct_per_year": 46739.57,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 31958.1,
+    "fees_pct_per_year": 22738.45,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 21096.7,
+    "fees_pct_per_year": 12649.62,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 13663.1,
+    "fees_pct_per_year": 7309.61,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 9567.4,
+    "fees_pct_per_year": 6081.18,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 4366.2,
+    "fees_pct_per_year": 2062.51,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 3387.8,
+    "fees_pct_per_year": 1857.75,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|4h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1283.6,
+    "fees_pct_per_year": 502.24,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1144.8,
+    "fees_pct_per_year": 501.4,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|1d": {
+   "2018-2021": {
+    "final": 1.9,
+    "dd": -99.8,
+    "trades_per_year": 235.9,
+    "fees_pct_per_year": 86.76,
+    "above_line_pct_days": 0.5,
+    "btc_end": 4e-05,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.001,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 2.2,
+    "dd": -99.8,
+    "trades_per_year": 230.4,
+    "fees_pct_per_year": 88.33,
+    "above_line_pct_days": 1.8,
+    "btc_end": 3e-05,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.003,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|1w": {
+   "2018-2021": {
+    "final": 33.1,
+    "dd": -97.2,
+    "trades_per_year": 29.0,
+    "fees_pct_per_year": 11.44,
+    "above_line_pct_days": 0.6,
+    "btc_end": 0.00072,
+    "usd_end": -0.1,
+    "btc_vs_basket": 0.02,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 219.3,
+    "dd": -80.0,
+    "trades_per_year": 32.8,
+    "fees_pct_per_year": 12.47,
+    "above_line_pct_days": 1.7,
+    "btc_end": 0.00291,
+    "usd_end": -0.9,
+    "btc_vs_basket": 0.269,
+    "usd_vs_basket": -0.002,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|1mo": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 2.0,
+    "fees_pct_per_year": 2.24,
+    "above_line_pct_days": 13.1,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 407.9,
+    "dd": -73.2,
+    "trades_per_year": 8.0,
+    "fees_pct_per_year": 3.25,
+    "above_line_pct_days": 21.8,
+    "btc_end": 0.00542,
+    "usd_end": -1.8,
+    "btc_vs_basket": 0.501,
+    "usd_vs_basket": -0.004,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "fade_ls|free|1y": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 0.5,
+    "fees_pct_per_year": 0.25,
+    "above_line_pct_days": 66.1,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 0.4,
+    "fees_pct_per_year": 0.3,
+    "above_line_pct_days": 29.9,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 1
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|bound|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 52700.8,
+    "fees_pct_per_year": 22527.45,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 29402.2,
+    "fees_pct_per_year": 10575.71,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|bound|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 15357.5,
+    "fees_pct_per_year": 4791.53,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 11405.8,
+    "fees_pct_per_year": 3202.45,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|bound|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 6243.0,
+    "fees_pct_per_year": 1789.33,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 5122.6,
+    "fees_pct_per_year": 1202.7,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|bound|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1852.5,
+    "fees_pct_per_year": 466.26,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1662.2,
+    "fees_pct_per_year": 476.34,
+    "above_line_pct_days": 0.4,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|bound|4h": {
+   "2018-2021": {
+    "final": 2.5,
+    "dd": -99.7,
+    "trades_per_year": 544.6,
+    "fees_pct_per_year": 114.27,
+    "above_line_pct_days": 0.2,
+    "btc_end": 5e-05,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.002,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 1.1,
+    "dd": -99.9,
+    "trades_per_year": 475.7,
+    "fees_pct_per_year": 118.02,
+    "above_line_pct_days": 0.9,
+    "btc_end": 0.0,
+    "usd_end": 1.1,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.002,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|bound|1d": {
+   "2018-2021": {
+    "final": 409.9,
+    "dd": -68.5,
+    "trades_per_year": 80.6,
+    "fees_pct_per_year": 20.61,
+    "above_line_pct_days": 2.7,
+    "btc_end": 0.0,
+    "usd_end": 409.9,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.82
+   },
+   "2022+": {
+    "final": 377.5,
+    "dd": -62.3,
+    "trades_per_year": 95.6,
+    "fees_pct_per_year": 24.12,
+    "above_line_pct_days": 17.5,
+    "btc_end": 0.0,
+    "usd_end": 377.5,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.755,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|bound|1w": {
+   "2018-2021": {
+    "final": 316.1,
+    "dd": -87.5,
+    "trades_per_year": 15.0,
+    "fees_pct_per_year": 4.03,
+    "above_line_pct_days": 0.4,
+    "btc_end": 0.0,
+    "usd_end": 316.1,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.632
+   },
+   "2022+": {
+    "final": 755.6,
+    "dd": -56.0,
+    "trades_per_year": 15.3,
+    "fees_pct_per_year": 4.02,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.0,
+    "usd_end": 755.6,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 1.511,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|free|1m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 52004.3,
+    "fees_pct_per_year": 22704.29,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 29743.6,
+    "fees_pct_per_year": 12733.24,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|free|5m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 17153.0,
+    "fees_pct_per_year": 6563.71,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 11095.8,
+    "fees_pct_per_year": 3883.55,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|free|15m": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 7402.6,
+    "fees_pct_per_year": 2388.66,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 5009.0,
+    "fees_pct_per_year": 1583.43,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|free|1h": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 2516.7,
+    "fees_pct_per_year": 724.81,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 1911.8,
+    "fees_pct_per_year": 629.08,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": -0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": -0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|free|4h": {
+   "2018-2021": {
+    "final": 0.3,
+    "dd": -100.0,
+    "trades_per_year": 742.5,
+    "fees_pct_per_year": 151.13,
+    "above_line_pct_days": 0.5,
+    "btc_end": 0.0,
+    "usd_end": 0.3,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.001
+   },
+   "2022+": {
+    "final": 0.1,
+    "dd": -100.0,
+    "trades_per_year": 639.0,
+    "fees_pct_per_year": 166.59,
+    "above_line_pct_days": 1.1,
+    "btc_end": 0.0,
+    "usd_end": 0.1,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|free|1d": {
+   "2018-2021": {
+    "final": 362.4,
+    "dd": -76.8,
+    "trades_per_year": 134.6,
+    "fees_pct_per_year": 31.98,
+    "above_line_pct_days": 8.1,
+    "btc_end": 0.0,
+    "usd_end": 362.4,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.725
+   },
+   "2022+": {
+    "final": 182.2,
+    "dd": -83.0,
+    "trades_per_year": 139.8,
+    "fees_pct_per_year": 33.98,
+    "above_line_pct_days": 9.4,
+    "btc_end": 0.0,
+    "usd_end": 182.2,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.364,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "align|free|1w": {
+   "2018-2021": {
+    "final": 225.2,
+    "dd": -85.4,
+    "trades_per_year": 24.8,
+    "fees_pct_per_year": 6.2,
+    "above_line_pct_days": 0.2,
+    "btc_end": 0.00489,
+    "usd_end": -0.6,
+    "btc_vs_basket": 0.136,
+    "usd_vs_basket": -0.001
+   },
+   "2022+": {
+    "final": 1342.9,
+    "dd": -22.8,
+    "trades_per_year": 19.8,
+    "fees_pct_per_year": 5.31,
+    "above_line_pct_days": 60.6,
+    "btc_end": 0.0,
+    "usd_end": 1342.9,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 2.686,
+    "years_above_line": 2
+   },
+   "level1": false,
+   "level2": false,
+   "neighbour_level1": [],
+   "counts": false
+  },
+  "vote|bound|all": {
+   "2018-2021": {
+    "final": 0.7,
+    "dd": -99.9,
+    "trades_per_year": 5453.5,
+    "fees_pct_per_year": 378.18,
+    "above_line_pct_days": 0.0,
+    "btc_end": 1e-05,
+    "usd_end": 0.2,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 52.0,
+    "dd": -95.0,
+    "trades_per_year": 2109.3,
+    "fees_pct_per_year": 79.56,
+    "above_line_pct_days": 0.1,
+    "btc_end": 0.00038,
+    "usd_end": 23.2,
+    "btc_vs_basket": 0.035,
+    "usd_vs_basket": 0.046,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "guard": "no neighbour (vote uses all time frames)",
+   "counts": false
+  },
+  "vote|free|all": {
+   "2018-2021": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 14000.3,
+    "fees_pct_per_year": 1286.48,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0
+   },
+   "2022+": {
+    "final": 0.0,
+    "dd": -100.0,
+    "trades_per_year": 6235.8,
+    "fees_pct_per_year": 322.41,
+    "above_line_pct_days": 0.0,
+    "btc_end": 0.0,
+    "usd_end": 0.0,
+    "btc_vs_basket": 0.0,
+    "usd_vs_basket": 0.0,
+    "years_above_line": 0
+   },
+   "level1": false,
+   "level2": false,
+   "guard": "no neighbour (vote uses all time frames)",
+   "counts": false
+  }
+ },
+ "summary": {
+  "cases": 124,
+  "level1": [],
+  "level2": [],
+  "counted": [],
+  "above_line_both": [
+   "mom|bound|1mo",
+   "brk|bound|1w",
+   "brk|bound|1mo",
+   "brk|bound|1y",
+   "brk|free|1mo",
+   "brk|free|1y",
+   "brk_ls|free|1y"
+  ]
+ }
+}

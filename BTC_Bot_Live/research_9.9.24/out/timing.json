@@ -1,0 +1,12 @@
+{
+ "seconds": {
+  "stats": 0.5,
+  "basis": 3.3,
+  "measure": 66.6,
+  "learn28": 32.7,
+  "candlex": 46.5,
+  "vault": 0.0
+ },
+ "total": 149.7,
+ "python": "3.13.18"
+}

@@ -1,0 +1,14 @@
+{
+ "written": "2026-12-16 21:38:19",
+ "entry": "B5.3 execution_small-H3",
+ "decision": "no haircut needed",
+ "rule": "pooled fill-rate ratio (a) Bitstamp minute trade-through / (b) CEX.IO strict quote crossing > 2 -> haircut (PREREG B5.3)",
+ "ratio_pooled": 1.0262886487183345,
+ "ratio_ci95": [
+  1.0221526431812389,
+  1.0304566292616677
+ ],
+ "haircut_multiplier_by_delta": null,
+ "use": "no haircut: the minute trade-through rule is kept for later fill simulations (lib.py unchanged; batch L owns it)",
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab"
+}

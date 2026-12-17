@@ -1,0 +1,93 @@
+{
+ "prereg": "PREREG_b part m (R48)",
+ "periods": {
+  "2018-2021": {
+   "v7_core": {
+    "final": 6601.6,
+    "dd": -55.2
+   },
+   "variants": {
+    "X5 z2": {
+     "final": 1013.7,
+     "dd": -63.0,
+     "sells_per_year": 200.1,
+     "reload_by_limit_pct": 48.6,
+     "reload_by_stop_pct": 50.7
+    },
+    "X5 z4": {
+     "final": 1995.6,
+     "dd": -57.0,
+     "sells_per_year": 112.6,
+     "reload_by_limit_pct": 48.2,
+     "reload_by_stop_pct": 48.9
+    },
+    "X10 z2": {
+     "final": 2921.7,
+     "dd": -58.3,
+     "sells_per_year": 63.8,
+     "reload_by_limit_pct": 43.1,
+     "reload_by_stop_pct": 55.7
+    },
+    "X10 z4": {
+     "final": 3649.0,
+     "dd": -58.6,
+     "sells_per_year": 50.0,
+     "reload_by_limit_pct": 46.5,
+     "reload_by_stop_pct": 52.5
+    }
+   }
+  },
+  "2022+": {
+   "v7_core": {
+    "final": 3287.8,
+    "dd": -30.6
+   },
+   "variants": {
+    "X5 z2": {
+     "final": 2094.6,
+     "dd": -30.7,
+     "sells_per_year": 49.7,
+     "reload_by_limit_pct": 50.2,
+     "reload_by_stop_pct": 46.5,
+     "years_better": 0
+    },
+    "X5 z4": {
+     "final": 1987.5,
+     "dd": -28.1,
+     "sells_per_year": 28.0,
+     "reload_by_limit_pct": 41.2,
+     "reload_by_stop_pct": 47.8,
+     "years_better": 0
+    },
+    "X10 z2": {
+     "final": 2974.3,
+     "dd": -30.8,
+     "sells_per_year": 16.3,
+     "reload_by_limit_pct": 53.2,
+     "reload_by_stop_pct": 44.3,
+     "years_better": 2
+    },
+    "X10 z4": {
+     "final": 2719.8,
+     "dd": -27.3,
+     "sells_per_year": 12.2,
+     "reload_by_limit_pct": 42.4,
+     "reload_by_stop_pct": 49.2,
+     "years_better": 0
+    }
+   }
+  }
+ },
+ "R48_passed": {
+  "X5 z2": false,
+  "X5 z4": false,
+  "X10 z2": false,
+  "X10 z4": false
+ },
+ "R48_level": {
+  "X5 z2": false,
+  "X5 z4": false,
+  "X10 z2": false,
+  "X10 z4": false
+ }
+}

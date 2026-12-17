@@ -1,0 +1,418 @@
+{
+ "V7 2022+": {
+  "base": {
+   "final": 3197.92,
+   "cagr": 26.58,
+   "max_dd": -30.6,
+   "sharpe": 0.93
+  },
+  "net": {
+   "final": 3158.15,
+   "cagr": 26.25,
+   "max_dd": -30.6,
+   "sharpe": 0.93
+  },
+  "hold": {
+   "final": 1441.57,
+   "cagr": 7.14,
+   "max_dd": -67.2,
+   "sharpe": 0.39
+  },
+  "trades_base": 66,
+  "trades_net": 64,
+  "years": {
+   "2022": {
+    "base": -19.13,
+    "net": -18.24,
+    "better": true
+   },
+   "2023": {
+    "base": 93.28,
+    "net": 94.08,
+    "better": true
+   },
+   "2024": {
+    "base": 83.0,
+    "net": 73.14,
+    "better": false
+   },
+   "2025": {
+    "base": 0.85,
+    "net": 0.85,
+    "better": false
+   },
+   "2026": {
+    "base": 3.47,
+    "net": 6.39,
+    "better": true
+   }
+  },
+  "verdict": {
+   "final_higher": false,
+   "dd_ok": true,
+   "years_better": 3,
+   "passed": false
+  }
+ },
+ "V7 2016-2021": {
+  "base": {
+   "final": 106372.97,
+   "cagr": 117.49,
+   "max_dd": -54.8,
+   "sharpe": 1.7
+  },
+  "net": {
+   "final": 114098.09,
+   "cagr": 120.04,
+   "max_dd": -54.8,
+   "sharpe": 1.72
+  },
+  "hold": {
+   "final": 107312.37,
+   "cagr": 117.81,
+   "max_dd": -83.4,
+   "sharpe": 1.4
+  },
+  "trades_base": 80,
+  "trades_net": 77,
+  "years": {
+   "2016": {
+    "base": 75.68,
+    "net": 75.68,
+    "better": false
+   },
+   "2017": {
+    "base": 774.84,
+    "net": 767.9,
+    "better": false
+   },
+   "2018": {
+    "base": -32.38,
+    "net": -29.18,
+    "better": true
+   },
+   "2019": {
+    "base": 55.65,
+    "net": 55.65,
+    "better": true
+   },
+   "2020": {
+    "base": 266.06,
+    "net": 266.06,
+    "better": false
+   },
+   "2021": {
+    "base": 67.98,
+    "net": 73.42,
+    "better": true
+   }
+  }
+ },
+ "V7 2012+": {
+  "base": {
+   "final": 31117400.34,
+   "cagr": 100.57,
+   "max_dd": -63.5,
+   "sharpe": 1.55
+  },
+  "net": {
+   "final": 36095831.03,
+   "cagr": 102.58,
+   "max_dd": -63.4,
+   "sharpe": 1.57
+  },
+  "hold": {
+   "final": 13353155.0,
+   "cagr": 89.49,
+   "max_dd": -84.9,
+   "sharpe": 1.22
+  },
+  "trades_base": 185,
+  "trades_net": 174,
+  "years": {
+   "2012": {
+    "base": 50.65,
+    "net": 55.02,
+    "better": true
+   },
+   "2013": {
+    "base": 5902.17,
+    "net": 5902.17,
+    "better": false
+   },
+   "2014": {
+    "base": -31.95,
+    "net": -27.59,
+    "better": true
+   },
+   "2015": {
+    "base": 47.86,
+    "net": 47.86,
+    "better": true
+   },
+   "2016": {
+    "base": 75.68,
+    "net": 75.68,
+    "better": false
+   },
+   "2017": {
+    "base": 774.84,
+    "net": 767.9,
+    "better": false
+   },
+   "2018": {
+    "base": -32.38,
+    "net": -29.18,
+    "better": true
+   },
+   "2019": {
+    "base": 55.65,
+    "net": 55.65,
+    "better": false
+   },
+   "2020": {
+    "base": 266.06,
+    "net": 266.06,
+    "better": true
+   },
+   "2021": {
+    "base": 67.98,
+    "net": 73.42,
+    "better": true
+   },
+   "2022": {
+    "base": -19.05,
+    "net": -18.16,
+    "better": true
+   },
+   "2023": {
+    "base": 93.28,
+    "net": 94.08,
+    "better": true
+   },
+   "2024": {
+    "base": 83.0,
+    "net": 73.14,
+    "better": false
+   },
+   "2025": {
+    "base": 0.85,
+    "net": 0.85,
+    "better": false
+   },
+   "2026": {
+    "base": 3.47,
+    "net": 6.39,
+    "better": true
+   }
+  }
+ },
+ "V8cand 2022+": {
+  "base": {
+   "final": 2618.97,
+   "cagr": 21.6,
+   "max_dd": -26.9,
+   "sharpe": 0.89
+  },
+  "net": {
+   "final": 2606.23,
+   "cagr": 21.48,
+   "max_dd": -26.9,
+   "sharpe": 0.89
+  },
+  "hold": {
+   "final": 1441.57,
+   "cagr": 7.14,
+   "max_dd": -67.2,
+   "sharpe": 0.39
+  },
+  "trades_base": 540,
+  "trades_net": 528,
+  "years": {
+   "2022": {
+    "base": -17.3,
+    "net": -16.48,
+    "better": true
+   },
+   "2023": {
+    "base": 72.89,
+    "net": 73.6,
+    "better": true
+   },
+   "2024": {
+    "base": 65.41,
+    "net": 57.91,
+    "better": false
+   },
+   "2025": {
+    "base": 0.52,
+    "net": 0.52,
+    "better": true
+   },
+   "2026": {
+    "base": 3.38,
+    "net": 6.27,
+    "better": true
+   }
+  },
+  "verdict": {
+   "final_higher": false,
+   "dd_ok": true,
+   "years_better": 4,
+   "passed": false
+  }
+ },
+ "V8cand 2016-2021": {
+  "base": {
+   "final": 23426.1,
+   "cagr": 69.05,
+   "max_dd": -42.9,
+   "sharpe": 1.72
+  },
+  "net": {
+   "final": 24707.28,
+   "cagr": 70.56,
+   "max_dd": -42.9,
+   "sharpe": 1.74
+  },
+  "hold": {
+   "final": 107312.37,
+   "cagr": 117.81,
+   "max_dd": -83.4,
+   "sharpe": 1.4
+  },
+  "trades_base": 1035,
+  "trades_net": 1016,
+  "years": {
+   "2016": {
+    "base": 66.7,
+    "net": 66.7,
+    "better": false
+   },
+   "2017": {
+    "base": 253.42,
+    "net": 252.84,
+    "better": false
+   },
+   "2018": {
+    "base": -20.19,
+    "net": -17.22,
+    "better": true
+   },
+   "2019": {
+    "base": 43.69,
+    "net": 43.69,
+    "better": false
+   },
+   "2020": {
+    "base": 149.32,
+    "net": 149.32,
+    "better": false
+   },
+   "2021": {
+    "base": 32.16,
+    "net": 34.61,
+    "better": true
+   }
+  }
+ },
+ "V8cand 2012+": {
+  "base": {
+   "final": 984506.2,
+   "cagr": 58.99,
+   "max_dd": -42.9,
+   "sharpe": 1.6
+  },
+  "net": {
+   "final": 1111533.36,
+   "cagr": 60.3,
+   "max_dd": -42.9,
+   "sharpe": 1.63
+  },
+  "hold": {
+   "final": 13353155.0,
+   "cagr": 89.49,
+   "max_dd": -84.9,
+   "sharpe": 1.22
+  },
+  "trades_base": 2174,
+  "trades_net": 2116,
+  "years": {
+   "2012": {
+    "base": 58.66,
+    "net": 62.02,
+    "better": true
+   },
+   "2013": {
+    "base": 814.56,
+    "net": 814.56,
+    "better": false
+   },
+   "2014": {
+    "base": -24.58,
+    "net": -20.55,
+    "better": true
+   },
+   "2015": {
+    "base": 47.47,
+    "net": 47.47,
+    "better": false
+   },
+   "2016": {
+    "base": 66.7,
+    "net": 66.7,
+    "better": true
+   },
+   "2017": {
+    "base": 253.42,
+    "net": 252.84,
+    "better": false
+   },
+   "2018": {
+    "base": -20.19,
+    "net": -17.22,
+    "better": true
+   },
+   "2019": {
+    "base": 43.69,
+    "net": 43.69,
+    "better": false
+   },
+   "2020": {
+    "base": 149.32,
+    "net": 149.32,
+    "better": true
+   },
+   "2021": {
+    "base": 32.16,
+    "net": 34.61,
+    "better": true
+   },
+   "2022": {
+    "base": -17.29,
+    "net": -16.48,
+    "better": true
+   },
+   "2023": {
+    "base": 72.89,
+    "net": 73.6,
+    "better": true
+   },
+   "2024": {
+    "base": 65.41,
+    "net": 57.91,
+    "better": false
+   },
+   "2025": {
+    "base": 0.52,
+    "net": 0.52,
+    "better": false
+   },
+   "2026": {
+    "base": 3.38,
+    "net": 6.27,
+    "better": true
+   }
+  }
+ }
+}

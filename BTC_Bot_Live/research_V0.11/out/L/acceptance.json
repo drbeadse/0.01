@@ -1,0 +1,371 @@
+{
+ "A3": {
+  "common_days": 5552,
+  "median_abs_rel": 1.0687024997959792e-15,
+  "max_abs_rel": 4.450508501969985e-14,
+  "ok": true,
+  "seconds": 0.0
+ },
+ "A3b": {
+  "h1_max_rel": 0.0,
+  "h1_n": 3265,
+  "h7_max_rel": 0.0,
+  "h7_n": 3265,
+  "ok": true,
+  "seconds": 0.3
+ },
+ "stats_closed_forms": {
+  "bartlett_partial_sums": {
+   "lag": 0.9783523226695432,
+   "partial": 0.9783523226695436,
+   "ok": "True"
+  },
+  "delong_auc": {
+   "delong": 0.7523375409069659,
+   "mw": 0.7523375409069659,
+   "ok": "True"
+  },
+  "pav": {
+   "ok": true
+  },
+  "crps": {
+   "quantile": 0.5817959615720752,
+   "closed": 0.576105512796221,
+   "rel": 0.009877441978006283,
+   "ok": "True"
+  },
+  "interval_score": {
+   "ok": true
+  },
+  "kupiec": {
+   "lr": 4.130843782549277,
+   "hand": 4.130843782549277,
+   "ok": "True"
+  },
+  "christoffersen": {
+   "p_hit_after_hit": 1.0,
+   "ok": true
+  },
+  "pbo": {
+   "noise": 0.7032634032634033,
+   "signal": 0.0,
+   "ok": true
+  },
+  "ledoit_wolf": {
+   "se_hac": 0.034202173707859315,
+   "se_iid": 0.036533501706727214,
+   "p_two": 0.6212624584717608,
+   "ok": "True"
+  },
+  "politis_white": {
+   "iid": 1.0,
+   "ar09": 81.42515160527434,
+   "ok": true
+  },
+  "paired_boot": {
+   "same_est": 0.0,
+   "shrunk_t": 13.775153672436941,
+   "shrunk_p": 0.0,
+   "ok": true
+  },
+  "detectors": {
+   "ADWIN": {
+    "alarms_no_change": 0,
+    "first_alarm_after_step": 1535,
+    "ok": true
+   },
+   "PageHinkley": {
+    "alarms_no_change": 1,
+    "first_alarm_after_step": 1501,
+    "ok": true
+   },
+   "KSWIN": {
+    "alarms_no_change": 6,
+    "first_alarm_after_step": 1510,
+    "ok": true
+   },
+   "DDM": {
+    "alarms_no_change": 0,
+    "first_alarm_after_step": 1522,
+    "ok": true
+   },
+   "EDDM": {
+    "alarms_no_change": 4,
+    "first_alarm_after_step": 1516,
+    "ok": true
+   }
+  },
+  "detectors_ok": true,
+  "ok": true,
+  "seconds": 7.2
+ },
+ "A6": {
+  "guarded_entry_points": [
+   "lib.har_benchmark",
+   "lib.scored",
+   "lib_engine.harvest_sleeve",
+   "lib_engine.rangebid_pair",
+   "lib_engine.run",
+   "lib_engine.run_short",
+   "lib_engine.sleeve_crashbuy",
+   "lib_engine.sleeve_ladder",
+   "lib_stats.acerbi_szekely_z2",
+   "lib_stats.calib_slope",
+   "lib_stats.christoffersen",
+   "lib_stats.clark_west",
+   "lib_stats.cluster_boot",
+   "lib_stats.corp",
+   "lib_stats.delong",
+   "lib_stats.dm_hln",
+   "lib_stats.fixedb_t",
+   "lib_stats.kaplan_meier",
+   "lib_stats.kupiec",
+   "lib_stats.ledoit_wolf_sharpe",
+   "lib_stats.mcs",
+   "lib_stats.newey_west",
+   "lib_stats.paired_boot",
+   "lib_stats.pbo_cscv",
+   "lib_stats.spa",
+   "lib_stats.stepm",
+   "lib_stats.wf_base_rate",
+   "lib_stats.wf_isotonic",
+   "lib_stats.wf_logit",
+   "lib_stats.wf_ols",
+   "lib_stats.wf_platt",
+   "lib_stats.wf_quantile_pool"
+  ],
+  "n_guarded": 32,
+  "refused_without_key": true,
+  "refused_unregistered_key": true,
+  "not_refused": [],
+  "ran_backtest_after_register": true,
+  "ran_forecast_after_register": true,
+  "rerun_registered_again": true,
+  "audit": {
+   "bad": "refused: probe_bad.py bypasses the trial wrapper (PREREG 2.9): line 5: from lib_stats import _stepm; line 4: .__wrapped__; line 2: ._run; line 3: ._dm_hln",
+   "good": "passed",
+   "b_L.py": "passed"
+  },
+  "ok": true,
+  "seconds": 1.6
+ },
+ "A7": {
+  "wf_ols": true,
+  "wf_logit": true,
+  "wf_platt": true,
+  "wf_isotonic": true,
+  "wf_base_rate": true,
+  "wf_quantile_pool": true,
+  "closed_pairs": true,
+  "har_rows": "fit on rows [0, i - h), as magnitude.walk (checked exactly by A3b)",
+  "scorer_raises": true,
+  "scored_drops_late_origins": true,
+  "ok": true,
+  "seconds": 0.2
+ },
+ "A8": {
+  "hashes_match": true,
+  "modules_outside_snapshot": [],
+  "app_on_sys_path": false,
+  "ok": true,
+  "seconds": 0.2
+ },
+ "A9_dsr": {
+  "raises_without_var_sr": true,
+  "value": 0.5026,
+  "equals_trials_dsr": true,
+  "calls": 8,
+  "calls_without_var_sr": [],
+  "ok": true,
+  "seconds": 0.0
+ },
+ "A1": {
+  "cases": [
+   {
+    "ex": "cex0",
+    "cfg": "V7ns",
+    "max_rel": 0.0,
+    "ledger_equal": true,
+    "ok": true
+   },
+   {
+    "ex": "cex0",
+    "cfg": "V7",
+    "max_rel": 0.0,
+    "ledger_equal": true,
+    "ok": true
+   },
+   {
+    "ex": "cex25",
+    "cfg": "V7ns",
+    "max_rel": 0.0,
+    "ledger_equal": true,
+    "ok": true
+   },
+   {
+    "ex": "cex25",
+    "cfg": "V7",
+    "max_rel": 0.0,
+    "ledger_equal": true,
+    "ok": true
+   }
+  ],
+  "bid_mask_ones_vs_V7ns": 0.0,
+  "bid_mask_zeros_vs_v7z": 0.0,
+  "deposit_hook_vs_frozen_monthly": 0.0,
+  "ok": true,
+  "seconds": 32.3
+ },
+ "A1_value_percentile_hook": {
+  "max_abs_E0_diff": 0.0,
+  "ok": true,
+  "seconds": 60.5
+ },
+ "A2": {
+  "cagr": 71.44199899689234,
+  "maxdd": -65.50614002512522,
+  "cagr_ok": true,
+  "maxdd_ok": true,
+  "corr_85_fixed": 1.0,
+  "corr_85_fixed_n": 4724,
+  "corr_85_price": 1.0,
+  "corr_85_price_n": 4724,
+  "corr_ok": true,
+  "series_pkl": "present (compared with the fixed 10 USD minimum it was built with; the price-dependent minimum is reported beside it)",
+  "ok": true,
+  "seconds": 4.9
+ },
+ "A2b": {
+  "first_target_day": "2011-08-19",
+  "usable_days": 866,
+  "s0_checks": "run",
+  "first_E_bar": "2011-08-18 00:00:00+00:00",
+  "first_ml_day": "2011-10-01",
+  "s0_days_with_ml": 823,
+  "note": "before first_ml_day the S0 target is the trend rule alone (the engine fallback); the S0 span with the full target is s0_days_with_ml",
+  "ok": true,
+  "seconds": 1.6
+ },
+ "A3c": {
+  "common_days": 5551,
+  "median_abs_rel": 0.0,
+  "p99_abs_rel": 2.1904425363319337e-16,
+  "ok": true,
+  "seconds": 2.1
+ },
+ "A4": {
+  "fwer": {
+   "stepm": 0.03,
+   "spa": 0.03,
+   "mcs05": 0.06,
+   "mcs10": 0.1
+  },
+  "sims": 100,
+  "B": 1000,
+  "dm": {
+   "size_h1": 0.052,
+   "size_h7": 0.058
+  },
+  "fixedb_bartlett_b01": {
+   "0.9": {
+    "lib": 1.4168,
+    "table_2dp": 1.42,
+    "monte_carlo": 1.4093
+   },
+   "0.95": {
+    "lib": 1.8663,
+    "table_2dp": 1.87,
+    "monte_carlo": 1.8431
+   },
+   "0.975": {
+    "lib": 2.2606,
+    "table_2dp": 2.26,
+    "monte_carlo": 2.2379
+   },
+   "0.99": {
+    "lib": 2.7469,
+    "table_2dp": 2.75,
+    "monte_carlo": 2.7258
+   }
+  },
+  "fixedb_ok": true,
+  "fixedb_mc_maxdiff": 0.02320000000000011,
+  "fixedb_mc_ok": true,
+  "fixedb_first_99_row_at_b01": 2.7379,
+  "km": {
+   "t": [
+    1.0,
+    2.0,
+    3.0,
+    5.0
+   ],
+   "at_risk": [
+    8,
+    7,
+    5,
+    3
+   ],
+   "events": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "S": [
+    0.875,
+    0.75,
+    0.6000000000000001,
+    0.20000000000000004
+   ]
+  },
+  "km_ok": true,
+  "note": "MCS validated at alpha 0.05 (A4 asks for <= 7%); the entries use the 90% MCS, whose nominal error is 10% (mcs10 is reported)",
+  "ok": true,
+  "seconds": 15.9
+ },
+ "A4_power_of_tests": {
+  "stepm_rejects_member0": true,
+  "spa_p": 0.0,
+  "mcs_excludes_worse": true,
+  "ok": true,
+  "seconds": 0.2
+ },
+ "A10": {
+  "quote_minutes": 1152000,
+  "covered": 1152000,
+  "bid_ask_identical": true,
+  "pre_quote_pad_ok": true,
+  "venue_orders": {
+   "a10-1": "open",
+   "a10-2": "filled"
+  },
+  "venue_accepts": true,
+  "book_cols": [
+   "t",
+   "bid",
+   "ask",
+   "bq1",
+   "aq1",
+   "b1",
+   "a1"
+  ],
+  "trade_cols": [
+   "t",
+   "l",
+   "h",
+   "buy",
+   "sell"
+  ],
+  "ok": true,
+  "seconds": 1.9
+ },
+ "A9_power_table": {
+  "rows": 131,
+  "arms": 124,
+  "missing": [],
+  "hash_ok": true,
+  "nonrejection_rows": 7,
+  "ok": true,
+  "seconds": 0.0
+ }
+}

@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""V0.06 (the research: one process does everything, so a hang in a study can leave an order of the bot on the exchange that nobody manages):
+the guardian. A small process of its own, started by START_WINDOWS.cmd beside the engine, with almost nothing in memory.
+
+Every minute it reads two things the engine writes: state/heartbeat.csv (a line a minute while the engine runs) and the decision record
+(state/decisions/YYYY-MM.jsonl, a line per decided 5-minute bar). When the real account is live and either
+  - the engine stopped writing its heartbeat for 20 minutes (it crashed, or the computer slept and woke), or
+  - the heartbeat goes on but no bar was decided for 20 minutes (the decision loop hangs),
+it cancels the bot's resting BUY orders on the exchange (the ones that add risk; sells, take-profits and stops stay: they only reduce it),
+once per episode, and sends a Telegram message. When the engine decides bars again, the episode ends; the engine then places again what
+its plan still wants. It never places an order and never sells.
+
+V0.11 (S0-16, guardian.watch_executor, default on): each live account's executor stamps <its folder>/step_ok after every step that ran to
+its end (at most every 30 s). When that stamp is older than stall_min while the engine itself is alive (its steps raise every time, or the
+executor hangs), the guardian cancels that account's resting buys the same way, once per episode per account, with a message. A stamp is
+judged only once it was written after the engine's last start (state/port.txt), since after a start the executors begin only when the
+history is loaded. Off = V0.10 (the engine's heartbeat and decisions only).
+
+V0.11 (S0-26, guardian.money_ok, default on): a bar counts as decided only when its plan for real money was made: the account is listed in
+the line's plans (the accounts whose plan carries this bar's cycle id), or, in a line that lists none, money_ok is true. Until V0.10 a bar
+whose real-money plan failed ('partial', money_ok false) counted, so the guardian never saw a money path that failed every bar; and a
+'failed' bar whose plans were delivered did not count. Each live account is judged on its own bars (a live account that gets its plans is
+not touched because another account's plan fails). The time of a line is when it was written on this computer ('written'; the bar's label
+follows the exchange's clock). When the newest lines hold no decided bar the record is read on backwards (this month's file, then the one
+before) until one is found or the lines reach stall_min + 6 minutes back: V0.10 read only the newest 16 KB of the newest file and took
+"none there" as "no stall" (after about 20 failed bars, and on the 1st of a month). Each live account is handled once per its own episode,
+which ends when it gets its plans again (a 'resumed' record with acct), also while another account's episode goes on; a stop of the whole
+engine (its heartbeat) cancels in every live account once per such stop, whatever was cancelled before, and ends when the engine runs again
+('resumed', what 'engine'); while some accounts get no plans, the executors of the others stay watched (watch_executor). Off = V0.10 (one
+episode for everything, ended only when every bar is decided again).
+V0.11 (S0-27, guardian.hb_needs_decision, default on): a heartbeat older than stall_min is no stall while every live account still gets a
+fresh plan for real money written after the heartbeat stopped (within the last 11 minutes): the engine runs (its minute tasks shared the
+heartbeat's thread until V0.11). Said once (a record and Telegram); nothing is cancelled. Off = V0.10 (a stale heartbeat alone cancels).
+
+Settings (config.json "guardian"): on (true), stall_min (20), dry (false: true only records what it would cancel), watch_executor (true),
+money_ok (true), hb_needs_decision (true).
+One guardian per folder (state/guardian.lock); it ends when the folder was moved to a newer version (MOVED_TO.txt) or state/guardian.stop
+exists. Its record: state/guardian.jsonl."""
+import json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__)); HOME = os.environ.get('BOT_HOME') or os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+DEF = dict(on=True, stall_min=20, dry=False, every_s=60, watch_executor=True,
+           money_ok=True,               # V0.11 (S0-26): a bar is decided only when the account's plan for real money was made; off: status ok/partial (V0.10)
+           hb_needs_decision=True)      # V0.11 (S0-27): a stale heartbeat is no stall while fresh plans for real money are written; off: V0.10
+HB_PROOF_S = 660                        # V0.11 (S0-27): a plan written this recently (two bars and a minute) proves the engine runs
+
+
+def _now(): return time.time()
+
+
+def last_heartbeat(home):
+    p = os.path.join(home, 'state', 'heartbeat.csv')
+    try:
+        with open(p, 'rb') as f:
+            f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 256)); tail = f.read().decode('utf-8', 'replace').strip().splitlines()
+        return float(tail[-1]) if tail else None
+    except Exception: return None
+
+
+def _ts(x):
+    import calendar
+    return float(calendar.timegm(time.strptime(x, '%Y-%m-%dT%H:%M:%SZ')))
+
+
+def line_time(r):
+    """V0.11 (S0-26): when a decision line was written, on this computer's clock ('written', set by DecisionLog.append); a line without it:
+    its bar (the bar's label follows the exchange's clock, which may be off from this computer's by up to an hour)"""
+    try: return _ts(r['written'])
+    except Exception: return _ts(r['bar'])
+
+
+def decided(r, money=True, acct=None):
+    """V0.11 (S0-26, guardian.money_ok): was the plan for real money made in this bar (for the account acct)? The line's plans list the
+    accounts whose plan carries this bar's cycle id: acct counts when it is there. A line that lists none: money_ok true (a writer before
+    9.9.3, without money_ok: status 'ok'). So 'partial' with money_ok false (live_plan failed) is not decided, and 'failed' after the plans
+    were delivered is. money=False: V0.10's rule (status ok or partial)."""
+    if not money: return r.get('status') in ('ok', 'partial')
+    p = r.get('plans')
+    if acct is not None and isinstance(p, dict) and p: return acct in p
+    m = r.get('money_ok')
+    return m is True or (m is None and r.get('status') == 'ok')
+
+
+def _lines_back(path, chunk=16384):
+    """the lines of a file, newest first, read backwards in chunks (a month's file holds up to ~9000 lines)"""
+    with open(path, 'rb') as f:
+        f.seek(0, 2); pos = f.tell(); rest = b''
+        while pos > 0:
+            n = min(chunk, pos); pos -= n; f.seek(pos); buf = f.read(n) + rest; parts = buf.split(b'\n')
+            rest = parts[0] if pos > 0 else b''
+            for x in reversed(parts[1:] if pos > 0 else parts):
+                if x.strip(): yield x.decode('utf-8', 'replace')
+
+
+def decision_scan(home, accts=(None,), back_s=None, now=None):
+    """V0.11 (S0-26): {acct: (t, found)}. found: t is when the newest line decided for acct (decided() above) was written. Not found: no such
+    line within back_s seconds before now or in the newest two month files; t is then the oldest line read (no decision since at least then),
+    None when there is no line at all. Read backwards; the common case reads one chunk of the newest file."""
+    d = os.path.join(home, 'state', 'decisions'); now = time.time() if now is None else now
+    out = {}; left = list(dict.fromkeys(accts)); oldest = None
+    try: fs = sorted((x for x in os.listdir(d) if x.endswith('.jsonl')), reverse=True)[:2]
+    except Exception: fs = []
+    for fn in fs:
+        if not left or (back_s is not None and oldest is not None and oldest < now - back_s): break
+        try:
+            for x in _lines_back(os.path.join(d, fn)):
+                try: r = json.loads(x); t = line_time(r)
+                except Exception: continue
+                for a in [a for a in left if decided(r, True, a)]: out[a] = (t, True); left.remove(a)
+                oldest = t if oldest is None else min(oldest, t)
+                if not left or (back_s is not None and oldest < now - back_s): break
+        except Exception: continue
+    for a in left: out[a] = (oldest, False)
+    return out
+
+
+def last_decision(home, money=False, back_s=None, now=None, acct=None):
+    """The time of the newest decided bar, or None when there is no decision record.
+    money=False: V0.10 (status ok or partial, its bar, in the newest 16 KB of the newest month's file; None when none is there).
+    money=True (V0.11, guardian.money_ok): decision_scan() (when it was written; or the bound: the oldest line read)."""
+    if money: return decision_scan(home, (acct,), back_s=back_s, now=now)[acct][0]
+    d = os.path.join(home, 'state', 'decisions')
+    try:
+        fs = sorted(x for x in os.listdir(d) if x.endswith('.jsonl'))
+        if not fs: return None
+        with open(os.path.join(d, fs[-1]), 'rb') as f:
+            f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 16384)); lines = f.read().decode('utf-8', 'replace').strip().splitlines()
+        for x in reversed(lines):
+            try:
+                r = json.loads(x)
+                if r.get('status') in ('ok', 'partial'):
+                    import calendar
+                    return float(calendar.timegm(time.strptime(r['bar'], '%Y-%m-%dT%H:%M:%SZ')))
+            except Exception: continue
+    except Exception: pass
+    return None
+
+
+def live_accounts(home):
+    """(name, folder, keys file) of every account whose mode is live"""
+    out = []; sd = os.path.join(home, 'state')
+    try:
+        for fn in sorted(os.listdir(sd)):
+            if not (fn == 'live' or fn.startswith('live_')) or not os.path.isdir(os.path.join(sd, fn)): continue
+            try: st = json.load(open(os.path.join(sd, fn, 'state.json'), encoding='utf-8'))
+            except Exception: continue
+            if st.get('mode') != 'live': continue
+            name = 'main' if fn == 'live' else fn[5:]
+            out.append((name, os.path.join(sd, fn), os.path.join(home, 'secrets', 'cex_keys.json' if name == 'main' else f'cex_keys_{name}.json')))
+    except Exception: pass
+    return out
+
+
+def step_ok_at(folder):
+    """V0.11 (S0-16): when this account's executor last finished a step (the mtime of its step_ok stamp); None when it never wrote one"""
+    try: return os.path.getmtime(os.path.join(folder, 'step_ok'))
+    except OSError: return None
+
+
+def engine_started(home):
+    """V0.11 (S0-16): when the engine last started (state/port.txt is written once at each start, before the executors run); None = unknown"""
+    try: return os.path.getmtime(os.path.join(home, 'state', 'port.txt'))
+    except OSError: return None
+
+
+def risky(o):
+    """an order of the bot that adds risk: a buy the bot sent (clientOrderId 'bl...'); sells, stops and website orders stay"""
+    cid = str(o.get('clientOrderId') or o.get('cid') or ''); side = str(o.get('side') or '').upper()
+    st = str(o.get('status') or '').upper()
+    return cid.startswith('bl') and side == 'BUY' and st in ('NEW', 'PARTIALLY_FILLED', 'PENDING_NEW', 'OPEN', '')
+
+
+class Guardian:
+    def __init__(self, home=HOME, cfg=None, api_factory=None, notify=None, clock=_now):
+        self.home = home; self.cfg = dict(DEF); self.cfg.update({k: v for k, v in (cfg or {}).items() if k in DEF}); self.clock = clock
+        self.api_factory = api_factory; self.notify = notify; self.episode = None; self.xep = {}      # V0.11: the executor episodes, per account
+        self.ep_accts = {}; self.ep_wide = None; self.stall_accts = None; self.hb_only = None; self.hb_noted = False      # V0.11 (S0-26, S0-27)
+
+    def _conf(self):
+        try: return json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
+        except Exception: return {}
+
+    def _tg(self, text):
+        if self.notify is not None: self.notify(text); return
+        c = self._conf()
+        if not (c.get('telegram_token') and c.get('telegram_chat_id')): return
+        try:
+            import urllib.request
+            d = json.dumps({'chat_id': c['telegram_chat_id'], 'text': text}).encode()
+            urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{c['telegram_token']}/sendMessage", d, {'Content-Type': 'application/json'}), timeout=15).read()
+        except Exception: pass
+
+    def _rec(self, **r):
+        r = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), **r)
+        try:
+            with open(os.path.join(self.home, 'state', 'guardian.jsonl'), 'a', encoding='utf-8') as f: f.write(json.dumps(r, ensure_ascii=False, default=str) + '\n')
+        except Exception: pass
+        return r
+
+    def _api(self, key, secret):
+        if self.api_factory is not None: return self.api_factory(key, secret)
+        import cexapi as CX
+        return CX.CexSpot(key, secret)
+
+    def stalled(self):
+        """None, or why the engine looks stalled. self.stall_accts: the live accounts it concerns (None: every live account).
+        V0.11: guardian.money_ok (S0-26) judges each live account on its own decided bars; guardian.hb_needs_decision (S0-27) excuses a
+        stale heartbeat while every live account still gets fresh plans for real money (self.hb_only: its minutes)."""
+        now = self.clock(); lim = float(self.cfg['stall_min']) * 60; money = bool(self.cfg.get('money_ok', True)); hbx = bool(self.cfg.get('hb_needs_decision', True))
+        hb = last_heartbeat(self.home); self.stall_accts = None; self.hb_only = None
+        if hb is None: return None                               # never ran here: nothing to guard
+        names = [x[0] for x in live_accounts(self.home)] or [None]          # None: no live account (the line's money_ok)
+        scan = decision_scan(self.home, names, back_s=lim + 360, now=now) if (money or hbx) else {}
+        if now - hb > lim:
+            # V0.11 (S0-27): the proof is a plan for real money written after the heartbeat stopped, and recently, for every live account; a
+            # dead engine has none (its last plan is as old as its last heartbeat), so its timing is V0.10's
+            if hbx and all(scan[n][1] and scan[n][0] > hb + 60 and now - scan[n][0] <= HB_PROOF_S for n in names): self.hb_only = int((now - hb) / 60)
+            else: return f'המנוע לא כתב דופק {int((now - hb) / 60)} דקות (נפל, או שהמחשב נרדם)'
+        if not money:
+            dc = last_decision(self.home)
+            if dc is not None and now - dc > lim + 300: return f'המנוע חי אבל לא החליט על נר {int((now - dc) / 60)} דקות (לולאת ההחלטות תקועה)'
+            return None
+        stale = [n for n in names if scan[n][0] is not None and now - scan[n][0] > lim + 300]
+        if not stale: return None
+        if names != [None]: self.stall_accts = set(stale)
+        part = f' (בחשבון {", ".join(stale)})' if names != [None] and len(stale) < len(names) else ''
+        return f'המנוע לא בנה תוכנית לכסף האמיתי {max(int((now - scan[n][0]) / 60) for n in stale)} דקות{part} (לולאת ההחלטות תקועה, או שנתיב הכסף נכשל בכל נר)'
+
+    def exec_stalled(self, folder):
+        """V0.11 (S0-16): None, or why this live account's executor looks stalled: its step_ok stamp is older than stall_min, and it was
+        written at least once since the engine last started (an older stamp right after a start says nothing: the executors begin later)"""
+        t = step_ok_at(folder); st0 = engine_started(self.home)
+        if t is None or st0 is None or t < st0: return None
+        age = self.clock() - t
+        if age > float(self.cfg['stall_min']) * 60: return f'המבצע של החשבון לא סיים צעד {int(age / 60)} דקות (שגיאה בכל צעד, או שהוא תקוע), והמנוע עצמו חי'
+        return None
+
+    def _exec_watch(self, skip=()):
+        """V0.11 (S0-16, watch_executor): the executor of each live account, while the engine is alive; once per episode per account.
+        skip: the accounts whose plans for real money stopped (S0-26: step() handles them; the others are still watched)"""
+        out = []
+        for name, d, kf in live_accounts(self.home):
+            if name in skip: continue
+            why = self.exec_stalled(d)
+            if why is None:
+                if self.xep.get(name) is not None: self._rec(ev='resumed', acct=name, since=self.xep.pop(name), what='executor')
+                continue
+            if self.xep.get(name) is not None: continue
+            self.xep[name] = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); done = []
+            try: k = json.load(open(kf, encoding='utf-8'))
+            except Exception: k = {}
+            if not (k.get('key') and k.get('secret') and k.get('account_id')): self._rec(ev='no_keys', acct=name); continue
+            try:
+                api = self._api(k['key'], k['secret']); opn = [o for o in (api.orders(k['account_id']) or []) if risky(o)]
+                for o in opn:
+                    cid = o.get('clientOrderId') or o.get('cid')
+                    if not self.cfg.get('dry'):
+                        try: api.cancel(cid)
+                        except Exception as e: self._rec(ev='cancel_failed', acct=name, cid=cid, error=str(e)[:160]); continue
+                    done.append((name, cid))
+            except Exception as e: self._rec(ev='error', acct=name, error=str(e)[:200])
+            self._rec(ev='stall', what='executor', acct=name, why=why, cancelled=done, dry=bool(self.cfg.get('dry')))
+            self._tg(f"🛡 השומר ({name}): {why}. " + (f"{'היו מבוטלות' if self.cfg.get('dry') else 'בוטלו'} {len(done)} פקודות קנייה של הבוט; מכירות ופקודות הגנה נשארו." if done else 'לא היו פקודות קנייה פתוחות של הבוט.'))
+            out.append(dict(acct=name, why=why, cancelled=done))
+        return dict(executor=out) if out else None
+
+    def _cancel(self, name, kf):
+        """the account's resting buys of the bot, cancelled (dry: only listed)"""
+        done = []
+        try: k = json.load(open(kf, encoding='utf-8'))
+        except Exception: k = {}
+        if not (k.get('key') and k.get('secret') and k.get('account_id')): self._rec(ev='no_keys', acct=name); return done
+        try:
+            api = self._api(k['key'], k['secret']); opn = [o for o in (api.orders(k['account_id']) or []) if risky(o)]
+            for o in opn:
+                cid = o.get('clientOrderId') or o.get('cid')
+                if not self.cfg.get('dry'):
+                    try: api.cancel(cid)
+                    except Exception as e: self._rec(ev='cancel_failed', acct=name, cid=cid, error=str(e)[:160]); continue
+                done.append((name, cid))
+        except Exception as e: self._rec(ev='error', acct=name, error=str(e)[:200])
+        return done
+
+    def step(self):
+        if not self.cfg.get('on', True): return None
+        why = self.stalled()
+        if self.hb_only is not None:                              # V0.11 (S0-27): said once per such episode; nothing is cancelled
+            if not self.hb_noted:
+                self.hb_noted = True; self._rec(ev='heartbeat_only', minutes=self.hb_only)
+                self._tg(f'🛡 השומר: המנוע לא כתב דופק {self.hb_only} דקות, אבל תוכנית לכסף האמיתי עדיין נכתבת בכל נר (המנוע רץ). לא בוטל דבר.')
+        else: self.hb_noted = False
+        if why is None:
+            if self.episode is not None: self._rec(ev='resumed', since=self.episode); self.episode = None; self.ep_accts = {}; self.ep_wide = None
+            return self._exec_watch() if self.cfg.get('watch_executor', True) else None      # V0.11 (S0-16)
+        if not self.cfg.get('money_ok', True):
+            if self.episode is not None: return None              # V0.10: once per episode, every live account
+            self.episode = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))
+            return self._stall_cancel(why, live_accounts(self.home))
+        # V0.11 (S0-26, guardian.money_ok): episodes per account, and one for the engine as a whole. An account is handled once per its own
+        # episode, which ends when it gets its plans again (even while another account's episode goes on); a stop of the whole engine (its
+        # heartbeat) cancels in every live account once per such stop, whatever was cancelled before, and ends when the engine runs again.
+        # The executors of the accounts that still get their plans stay watched (S0-16) meanwhile.
+        now_ = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); live = live_accounts(self.home); acc = None
+        if self.episode is None: self.episode = now_; self.ep_accts = {}; self.ep_wide = None
+        if self.stall_accts is None:                              # the whole engine (or no live account)
+            if self.ep_wide is None: self.ep_wide = now_; acc = live
+        else:
+            if self.ep_wide is not None: self._rec(ev='resumed', since=self.ep_wide, what='engine'); self.ep_wide = None
+            for n in [n for n in self.ep_accts if n not in self.stall_accts]: self._rec(ev='resumed', acct=n, since=self.ep_accts.pop(n))
+            acc = [x for x in live if x[0] in self.stall_accts and x[0] not in self.ep_accts] or None
+        out = None
+        if acc is not None:
+            for x in acc: self.ep_accts.setdefault(x[0], now_)
+            out = self._stall_cancel(why, acc)
+        if self.stall_accts is not None and self.cfg.get('watch_executor', True):
+            ex = self._exec_watch(skip=self.stall_accts)
+            if ex: out = dict(out or {}, **ex)
+        return out
+
+    def _stall_cancel(self, why, acc):
+        """the resting buys of the bot in the accounts acc cancelled, recorded and told (one message)"""
+        done = []
+        for name, d, kf in acc: done += self._cancel(name, kf)
+        self._rec(ev='stall', why=why, cancelled=done, dry=bool(self.cfg.get('dry')), **({'accts': sorted(self.stall_accts)} if self.stall_accts is not None else {}))
+        self._tg(f"🛡 השומר: {why}. " + (f"{'היו מבוטלות' if self.cfg.get('dry') else 'בוטלו'} {len(done)} פקודות קנייה של הבוט; מכירות ופקודות הגנה נשארו." if done else 'לא היו פקודות קנייה פתוחות של הבוט.')
+                 + ' כשהמנוע יחזור הוא יציב מחדש את מה שהתוכנית שלו עדיין רוצה.')
+        return dict(why=why, cancelled=done)
+
+
+def _lock(home):
+    p = os.path.join(home, 'state', 'guardian.lock')
+    try:
+        if os.path.exists(p) and _now() - os.path.getmtime(p) < 180:
+            pid = int(open(p).read().strip() or 0)
+            if pid and pid != os.getpid(): return False
+    except Exception: pass
+    try: open(p, 'w').write(str(os.getpid()))
+    except Exception: pass
+    return True
+
+
+def main():
+    os.makedirs(os.path.join(HOME, 'state'), exist_ok=True)
+    if not _lock(HOME): return 0
+    g = Guardian(HOME, cfg=(Guardian(HOME)._conf().get('guardian') or {}))
+    if '--once' in sys.argv: print(json.dumps(g.step(), ensure_ascii=False)); return 0
+    while True:
+        if os.path.exists(os.path.join(HOME, 'MOVED_TO.txt')) or os.path.exists(os.path.join(HOME, 'state', 'guardian.stop')): return 0
+        try: g.step()
+        except Exception: pass
+        hb = last_heartbeat(HOME)
+        if g.episode is not None and hb is not None and _now() - hb > 6 * 3600: return 0          # the bot is off by choice: the guardian ends too (START_WINDOWS starts it again)
+        try: os.utime(os.path.join(HOME, 'state', 'guardian.lock'), None)
+        except Exception: pass
+        time.sleep(float(g.cfg.get('every_s', 60)))
+
+
+if __name__ == '__main__':
+    sys.exit(main())

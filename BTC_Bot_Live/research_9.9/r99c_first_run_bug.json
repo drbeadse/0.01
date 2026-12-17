@@ -1,0 +1,131 @@
+{
+ "R37": {
+  "2018-2021": {
+   "v7_core": {
+    "final": 6601.6,
+    "dd": -55.2
+   },
+   "s3 w25": {
+    "final": 4.8432204307144294e+19,
+    "dd": -15.4,
+    "years_better": 0,
+    "grid_trades_per_year": 15899.1
+   },
+   "s3 w12.5": {
+    "final": 4.197100919585749e+19,
+    "dd": -10.4,
+    "years_better": 0,
+    "grid_trades_per_year": 15821.6
+   },
+   "s5 w25": {
+    "final": 4.1153122393528446e+21,
+    "dd": -8.9,
+    "years_better": 0,
+    "grid_trades_per_year": 9741.4
+   },
+   "s5 w12.5": {
+    "final": 3.8771841694186094e+21,
+    "dd": -10.5,
+    "years_better": 0,
+    "grid_trades_per_year": 9703.1
+   },
+   "s8 w25": {
+    "final": 5.793535599642723e+21,
+    "dd": -9.9,
+    "years_better": 0,
+    "grid_trades_per_year": 5906.0
+   },
+   "s8 w12.5": {
+    "final": 5.361935476302174e+21,
+    "dd": -12.1,
+    "years_better": 0,
+    "grid_trades_per_year": 5878.0
+   }
+  },
+  "2022+": {
+   "v7_core": {
+    "final": 3287.8,
+    "dd": -30.6
+   },
+   "s3 w25": {
+    "final": 17421594779.5,
+    "dd": -9.6,
+    "years_better": 5,
+    "grid_trades_per_year": 5625.1
+   },
+   "s3 w12.5": {
+    "final": 17403826839.0,
+    "dd": -10.8,
+    "years_better": 5,
+    "grid_trades_per_year": 5595.0
+   },
+   "s5 w25": {
+    "final": 108489599709.4,
+    "dd": -8.4,
+    "years_better": 5,
+    "grid_trades_per_year": 3424.1
+   },
+   "s5 w12.5": {
+    "final": 109045644895.7,
+    "dd": -8.4,
+    "years_better": 5,
+    "grid_trades_per_year": 3406.2
+   },
+   "s8 w25": {
+    "final": 699770491407.5,
+    "dd": -12.4,
+    "years_better": 5,
+    "grid_trades_per_year": 2270.9
+   },
+   "s8 w12.5": {
+    "final": 662723381996.0,
+    "dd": -12.4,
+    "years_better": 5,
+    "grid_trades_per_year": 2252.9
+   }
+  },
+  "R37_level": {
+   "s3 w25": true,
+   "s3 w12.5": true,
+   "s5 w25": true,
+   "s5 w12.5": true,
+   "s8 w25": true,
+   "s8 w12.5": true
+  },
+  "R37_passed": {
+   "s3 w25": true,
+   "s3 w12.5": true,
+   "s5 w25": true,
+   "s5 w12.5": true,
+   "s8 w25": true,
+   "s8 w12.5": true
+  }
+ },
+ "R58_v7": {
+  "2018-2021": {
+   "v7_core": 6601.6,
+   "double_cost": 6214.2,
+   "one_day_late": 5200.2,
+   "both": 4897.8,
+   "hold": 3329.6,
+   "robust_each": {
+    "double_cost": true,
+    "one_day_late": true,
+    "both": true
+   }
+  },
+  "2022+": {
+   "v7_core": 3287.8,
+   "double_cost": 3010.7,
+   "one_day_late": 3221.0,
+   "both": 2950.8,
+   "hold": 1635.1,
+   "robust_each": {
+    "double_cost": true,
+    "one_day_late": true,
+    "both": true
+   }
+  },
+  "robust": true
+ }
+}

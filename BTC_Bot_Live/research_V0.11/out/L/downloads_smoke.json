@@ -1,0 +1,69 @@
+{
+ "binance_klines spot BTCUSDT 1d 2017-08": {
+  "ok": true,
+  "rows": 15,
+  "first": "2017-08-17 00:00:00+00:00",
+  "last": "2017-08-31 00:00:00+00:00"
+ },
+ "binance_klines futures/cm BTCUSD_200925 1d": {
+  "ok": true,
+  "rows": 112,
+  "first": "2020-06-11 00:00:00+00:00",
+  "last": "2020-09-30 00:00:00+00:00"
+ },
+ "quarterly enumeration front(2021-03-10)": {
+  "ok": true,
+  "rows": 1,
+  "first": "0",
+  "last": "0"
+ },
+ "bvol 2023-06-20": {
+  "ok": true,
+  "rows": 85700,
+  "first": "2023-06-20 00:11:40+00:00",
+  "last": "2023-06-20 23:59:59+00:00"
+ },
+ "deribit_dvol 1D 2021-03-24..2021-04-30": {
+  "ok": true,
+  "rows": 39,
+  "first": "2021-03-24 00:00:00+00:00",
+  "last": "2021-05-01 00:00:00+00:00"
+ },
+ "fred DCOILBRENTEU": {
+  "ok": true,
+  "rows": 10320,
+  "first": "1987-05-20 00:00:00+00:00",
+  "last": "2026-12-08 00:00:00+00:00"
+ },
+ "cex_trades 2024-10-01 first page": {
+  "ok": true,
+  "rows": 13,
+  "first": "2024-10-01 00:00:24.731000+00:00",
+  "last": "2024-10-01 00:23:43.278000+00:00"
+ },
+ "hl_funding 2023-05-12 first page": {
+  "ok": true,
+  "rows": 6,
+  "first": "2023-05-12 00:00:00.048000+00:00",
+  "last": "2023-05-13 16:00:00.054000+00:00"
+ },
+ "kraken_funding PF_XBTUSD": {
+  "ok": true,
+  "rows": 8908,
+  "first": "2025-12-10 09:00:00+00:00",
+  "last": "2026-12-16 16:00:00+00:00"
+ },
+ "okx_funding (last ~3 months; never a backtest input)": {
+  "ok": true,
+  "rows": 278,
+  "first": "2026-09-15 08:00:00+00:00",
+  "last": "2026-12-16 16:00:00+00:00"
+ },
+ "okx_lending USDT one page": {
+  "ok": true,
+  "rows": 100,
+  "first": "2026-12-12 13:00:00+00:00",
+  "last": "2026-12-16 16:00:00+00:00"
+ },
+ "_total_bytes_in_download_cache": 1847950
+}
