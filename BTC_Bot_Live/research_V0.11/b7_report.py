@@ -48,12 +48,12 @@ def report(res, path=None):
     W('# RESULTS_B7: batch B7, volatility, distribution and band forecasts (research_V0.11)\n')
     fxw = res.get('fix_round_1', {}).get('when')
     W(f"PREREG.md SHA-256 {res['prereg_sha256']} (checked unchanged before the run and before fix round 1; out/prereg.sha256). Registered run on 2026-12-16 (UTC) "
-      f"in {res['elapsed_s'] / 60:.0f} minutes with 2 processes (1 thread each)" + (f"; fix round 1 (B7.6 only, D-B7-12) on {fxw} UTC" if fxw else '') + ". Code: b7_forecasts.py {res['code_sha256'].get('b7_forecasts.py', '')[:12]}, "
+      f"in {res['elapsed_s'] / 60:.0f} minutes with 2 processes (1 thread each)" + (f"; fix round 1 (B7.6 only, D-B7-12) on {fxw} UTC" if fxw else '') + f". Code: b7_forecasts.py {res['code_sha256'].get('b7_forecasts.py', '')[:12]} (registered run)" + (f" and {res['fix_round_1']['code_sha256'].get('b7_forecasts.py', '')[:12]} (fix round 1)" if fxw else '') + ", "
       f"b7_report.py; lib.py, lib_stats.py, lib_engine.py of batch L (not edited). Bot modules: magnitude, histstore, trials from batch L's snapshot; "
       f"allhz.py and rangemodel.py copied once into cache/B7_snapshot (hashes in out/B7/B7_snapshot.sha256: allhz {res['snapshot_B7']['allhz']['snapshot'][:12]}, "
       f"rangemodel {res['snapshot_B7']['rangemodel']['snapshot'][:12]}). Development used synthetic minutes (a stationary bootstrap of whole days of demeaned "
-      f"1-minute returns) and a throw-away register; the registered run on real data ran once and its results were written once (2.13). It reads S3 "
-      f"outcomes, so one vault_open trial is counted (vault_2025).\n")
+      f"1-minute returns) and a throw-away register; on real data the registered run ran once (after a first launch that failed before producing any result, D-B7-11) and fix round 1 reran B7.6 after a bug fix (D-B7-12) (2.13, 2.14). It reads S3 "
+      f"outcomes, so vault_open trials are counted (vault_2025: B7, and B7 fix round 1).\n")
     W('Input checks inside the run (no outcome printed): RV5 rebuilt here equals lib.rv5_daily (max rel. diff '
       f"{f(res['checks'].get('rv5_vs_lib_max_rel'), 2)} on {res['checks'].get('rv5_days')} days); the engine close equals lib.daily_close('engine'); the HAR "
       f"reference recomputed here equals lib.har_benchmark (max rel. diff {f(max(res['checks']['har_vs_lib'].values()), 2)} over h = 1, 7, with and without "
@@ -309,7 +309,37 @@ def report(res, path=None):
     # ------------------------------------------------------------ S3
     cd = F['contamination_discount']
     W('## S3 (kill-only, descriptive)\n')
-    W(f"Every S3 number is printed beside the contamination discount of D6.3: under the recorded use of the old vault, the null 95th percentile of the best annualized SR is {f(cd['best_annualized_sr_null_q95'], 2)} and of the best t {f(cd['best_t_null_q95'], 2)} (K = {cd['K']}). S3 numbers are in the tables above (window S3); the S3 kill was applied only to arms that met their S1/S2 rule and family condition.\n")
+    W(f"Every S3 number is printed beside the contamination discount of D6.3: under the recorded use of the old vault, the null 95th percentile of the best annualized SR is {f(cd['best_annualized_sr_null_q95'], 2)} and of the best t {f(cd['best_t_null_q95'], 2)} (K = {cd['K']}); an S3 t below {f(cd['best_t_null_q95'], 2)} is consistent with selection noise. The S3 kill was applied only to arms that met their S1/S2 rule and family condition (only B7.5-4h). Per-arm S3 statistics (the full S3 tables are above):\n")
+    rr = []; disc = f(cd['best_t_null_q95'], 2)
+    def g(d, *ks):
+        for k in ks:
+            if not isinstance(d, dict) or k not in d: return None
+            d = d[k]
+        return d
+    for a in B.B71_PASSABLE + ['j1']:
+        key = 'j_windows' if a in ('j1', 'j2') else 'windows'
+        x1 = g(res['B7.1'], 'h', 1, key, 'S3', 'arms', a) or {}; x7 = g(res['B7.1'], 'h', 7, key, 'S3', 'arms', a) or {}
+        rr.append([f'B7.1-{a}', 'QLIKE gain vs har5_cal_bc (1 d; 7 d)', f"{f(x1.get('gain'), 4)}; {f(x7.get('gain'), 4)}", f"{f(x1.get('dm_stat'), 2)}; {f(x7.get('dm_stat'), 2)}", disc])
+    for a, h in (('t', 1), ('evt', 1), ('evt_hmm', 1), ('cqr', 1), ('qgbm', 1)):
+        c = g(res['B7.2'], 'eval', h, 'S3', 'cells') or {}
+        vals = [(cell, g(cv, a, 'dm_vs_gauss')) for cell, cv in c.items()]
+        rr.append([f'B7.2-{a}', 'tick-loss gain vs Gaussian, 1 d (L1%, L2.5%, R99%, R97.5%)', ', '.join(f(v['gain'], 3) for _, v in vals if v), ', '.join(f(v['stat'], 2) for _, v in vals if v), disc])
+    for s_ in B.B73_SRC:
+        for m in ('isotonic', 'platt'):
+            x = g(res['B7.3'], s_, 'windows', 'S3', m) or {}
+            rr.append([f'B7.3-{s_}-{m}', 'BSS vs climatology (recalibrated)', f(x.get('bss'), 4), f(x.get('dm_stat'), 2), disc])
+    for a in B.B74_COUNTED:
+        x1 = g(res['B7.4'], 'h', 1, 'windows', 'S3', 'arms', a) or {}; x7 = g(res['B7.4'], 'h', 7, 'windows', 'S3', 'arms', a) or {}
+        rr.append([f'B7.4-{a}', 'CRPS gain vs (a) (1 d; 7 d)', f"{f(x1.get('gain_vs_a'), 4)}; {f(x7.get('gain_vs_a'), 4)}", f"{f(x1.get('dm_stat'), 2)}; {f(x7.get('dm_stat'), 2)}", disc])
+    for a in ('1h', '4h', '1d'):
+        x = g(res['B7.5'], a, 'windows', 'S3', 'pid') or {}
+        rr.append([f'B7.5-{a}', 'PID: P(miss|miss), coverage, IS vs R53', f"{f(x.get('p_miss_after_miss'), 3)}, {f(x.get('coverage'), 3)}, {f(x.get('is_vs_r53'), 4)}", '', disc])
+    x = g(res['B7.5'], 'daily-hl', 'windows', 'S3', 'aci') or {}
+    rr.append(['B7.5-daily-hl', 'IS gain vs kHAR; vs kEWMA', f"{f(g(x, 'dm_vs_kHAR', 'gain'), 4)}; {f(g(x, 'dm_vs_kEWMA', 'gain'), 4)}", f"{f(g(x, 'dm_vs_kHAR', 'stat'), 2)}; {f(g(x, 'dm_vs_kEWMA', 'stat'), 2)}", disc])
+    o6 = g(res['B7.6'], 'h', 1440, 'windows', 'S3') or {}
+    rr.append(['B7.6-allhz', 'BSS vs reflection, 1 d horizon', f(g(o6, 'allhz_vs_refl', 'bss'), 4), f(g(o6, 'allhz_vs_refl', 'dm_stat'), 2), disc])
+    rr.append(['B7.6-logistic', 'BSS vs allhz, 1 d horizon', f(g(o6, 'logit_vs_allhz', 'bss'), 4), f(g(o6, 'logit_vs_allhz', 'dm_stat'), 2), disc])
+    W(table(rr, ['arm', 'S3 statistic', 'S3 value', 'S3 DM t', 'contamination discount (best t, null q95)']) + '\n')
     # ------------------------------------------------------------ deviations
     W('## Deviations and interpretations (2.14)\n')
     for d in DEVIATIONS: W(f'- {d}')
@@ -322,7 +352,7 @@ def report(res, path=None):
     W(table(rows, ['arm', 'key (first 16)', 'status', 'sr', 'n', 'note']))
     W('\n## Files\n')
     W('- research_V0.11/b7_forecasts.py, b7_report.py; cache/B7_snapshot/ (allhz.py, rangemodel.py)\n- out/B7/: B7.json (all numbers), RESULTS_B7.md, run_log.txt, '
-      'B7_snapshot.sha256, B7_1_forecasts_h1.csv.gz, B7_1_forecasts_h7.csv.gz, B7_2_var.csv.gz, B7_4_crps.csv.gz, B7_5_misses.csv.gz\n- out/trials.jsonl (39 arms + vault_open appended)\n')
+      'B7_snapshot.sha256, B7_1_forecasts_h1.csv.gz, B7_1_forecasts_h7.csv.gz, B7_2_var.csv.gz, B7_4_crps.csv.gz, B7_5_misses.csv.gz\n- out/trials.jsonl: 39 kind-test lines of the failed first launch (registered, archived), 39 counted reruns (variant: registered, ran, passed / failed), 2 counted B7.6 fix-round reruns (the superseded B7.6 rows archived), 2 vault_open lines\n')
     open(out, 'w').write('\n'.join(L))
     return out
 

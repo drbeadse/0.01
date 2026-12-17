@@ -1,6 +1,6 @@
 # RESULTS_B7: batch B7, volatility, distribution and band forecasts (research_V0.11)
 
-PREREG.md SHA-256 2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab (checked unchanged before the run and before fix round 1; out/prereg.sha256). Registered run on 2026-12-16 (UTC) in 8 minutes with 2 processes (1 thread each); fix round 1 (B7.6 only, D-B7-12) on 2026-12-17 00:05:43 UTC. Code: b7_forecasts.py {res['code_sha256'].get('b7_forecasts.py', '')[:12]}, b7_report.py; lib.py, lib_stats.py, lib_engine.py of batch L (not edited). Bot modules: magnitude, histstore, trials from batch L's snapshot; allhz.py and rangemodel.py copied once into cache/B7_snapshot (hashes in out/B7/B7_snapshot.sha256: allhz bb14e8903229, rangemodel 64ef62a1ce63). Development used synthetic minutes (a stationary bootstrap of whole days of demeaned 1-minute returns) and a throw-away register; the registered run on real data ran once and its results were written once (2.13). It reads S3 outcomes, so one vault_open trial is counted (vault_2025).
+PREREG.md SHA-256 2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab (checked unchanged before the run and before fix round 1; out/prereg.sha256). Registered run on 2026-12-16 (UTC) in 8 minutes with 2 processes (1 thread each); fix round 1 (B7.6 only, D-B7-12) on 2026-12-17 00:05:43 UTC. Code: b7_forecasts.py 9d2e2a29133e (registered run) and 564de36b9af3 (fix round 1), b7_report.py; lib.py, lib_stats.py, lib_engine.py of batch L (not edited). Bot modules: magnitude, histstore, trials from batch L's snapshot; allhz.py and rangemodel.py copied once into cache/B7_snapshot (hashes in out/B7/B7_snapshot.sha256: allhz bb14e8903229, rangemodel 64ef62a1ce63). Development used synthetic minutes (a stationary bootstrap of whole days of demeaned 1-minute returns) and a throw-away register; on real data the registered run ran once (after a first launch that failed before producing any result, D-B7-11) and fix round 1 reran B7.6 after a bug fix (D-B7-12) (2.13, 2.14). It reads S3 outcomes, so vault_open trials are counted (vault_2025: B7, and B7 fix round 1).
 
 Input checks inside the run (no outcome printed): RV5 rebuilt here equals lib.rv5_daily (max rel. diff 0.00 on 4724 days); the engine close equals lib.daily_close('engine'); the HAR reference recomputed here equals lib.har_benchmark (max rel. diff 0.00 over h = 1, 7, with and without smearing). Switch date (2.5): 2017-12-31. Coin Metrics inputs end 2026-05-24.
 
@@ -863,7 +863,49 @@ Deflated Sharpe of the loss-differential series (reported; not a bar for forecas
 
 ## S3 (kill-only, descriptive)
 
-Every S3 number is printed beside the contamination discount of D6.3: under the recorded use of the old vault, the null 95th percentile of the best annualized SR is 2.59 and of the best t 2.59 (K = 145). S3 numbers are in the tables above (window S3); the S3 kill was applied only to arms that met their S1/S2 rule and family condition.
+Every S3 number is printed beside the contamination discount of D6.3: under the recorded use of the old vault, the null 95th percentile of the best annualized SR is 2.59 and of the best t 2.59 (K = 145); an S3 t below 2.59 is consistent with selection noise. The S3 kill was applied only to arms that met their S1/S2 rule and family condition (only B7.5-4h). Per-arm S3 statistics (the full S3 tables are above):
+
+| arm | S3 statistic | S3 value | S3 DM t | contamination discount (best t, null q95) |
+|---|---|---|---|---|
+| B7.1-b | QLIKE gain vs har5_cal_bc (1 d; 7 d) | 0.0322; 0.0894 | 1.45; 1.54 | 2.59 |
+| B7.1-c | QLIKE gain vs har5_cal_bc (1 d; 7 d) | 0.0046; -0.0022 | 0.36; -0.15 | 2.59 |
+| B7.1-d | QLIKE gain vs har5_cal_bc (1 d; 7 d) | -0.0003; 0.0006 | -0.11; 0.14 | 2.59 |
+| B7.1-e | QLIKE gain vs har5_cal_bc (1 d; 7 d) | 0.0105; -0.0182 | 1.13; -0.70 | 2.59 |
+| B7.1-g | QLIKE gain vs har5_cal_bc (1 d; 7 d) | -0.5449; -0.3275 | -5.89; -1.67 | 2.59 |
+| B7.1-g2 | QLIKE gain vs har5_cal_bc (1 d; 7 d) | -0.5779; -0.4474 | -7.60; -2.92 | 2.59 |
+| B7.1-k | QLIKE gain vs har5_cal_bc (1 d; 7 d) | -0.2836; -0.3148 | -4.80; -2.72 | 2.59 |
+| B7.1-h | QLIKE gain vs har5_cal_bc (1 d; 7 d) | -0.0625; -0.0389 | -2.49; -0.80 | 2.59 |
+| B7.1-i | QLIKE gain vs har5_cal_bc (1 d; 7 d) | -0.0494; -0.0260 | -2.18; -0.62 | 2.59 |
+| B7.1-j2 | QLIKE gain vs har5_cal_bc (1 d; 7 d) | 0.2245; 0.2332 | 2.25; 1.63 | 2.59 |
+| B7.1-j1 | QLIKE gain vs har5_cal_bc (1 d; 7 d) | 0.1205; 0.1963 | 4.73; 2.32 | 2.59 |
+| B7.2-t | tick-loss gain vs Gaussian, 1 d (L1%, L2.5%, R99%, R97.5%) | 0.095, 0.011, -0.086, -0.025 | 0.71, 0.65, -0.82, -1.00 | 2.59 |
+| B7.2-evt | tick-loss gain vs Gaussian, 1 d (L1%, L2.5%, R99%, R97.5%) | 0.091, 0.014, -0.050, -0.029 | 0.70, 0.53, -0.53, -1.07 | 2.59 |
+| B7.2-evt_hmm | tick-loss gain vs Gaussian, 1 d (L1%, L2.5%, R99%, R97.5%) | 0.086, 0.049, -0.051, -0.027 | 0.67, 1.08, -0.60, -0.62 | 2.59 |
+| B7.2-cqr | tick-loss gain vs Gaussian, 1 d (L1%, L2.5%, R99%, R97.5%) | -0.023, -0.062, -0.017, -0.025 | -0.27, -1.17, -0.09, -0.25 | 2.59 |
+| B7.2-qgbm | tick-loss gain vs Gaussian, 1 d (L1%, L2.5%, R99%, R97.5%) | -0.208, -0.110, 0.025, -0.014 | -1.40, -1.64, 0.22, -0.13 | 2.59 |
+| B7.3-mag_1d-isotonic | BSS vs climatology (recalibrated) | 0.2757 | 3.27 | 2.59 |
+| B7.3-mag_1d-platt | BSS vs climatology (recalibrated) | 0.2702 | 3.30 | 2.59 |
+| B7.3-mag_7d-isotonic | BSS vs climatology (recalibrated) | 0.4112 | 3.65 | 2.59 |
+| B7.3-mag_7d-platt | BSS vs climatology (recalibrated) | 0.3986 | 3.55 | 2.59 |
+| B7.3-mag_1d_cal-isotonic | BSS vs climatology (recalibrated) | 0.3444 | 4.00 | 2.59 |
+| B7.3-mag_1d_cal-platt | BSS vs climatology (recalibrated) | 0.3465 | 4.18 | 2.59 |
+| B7.4-b | CRPS gain vs (a) (1 d; 7 d) | 0.0149; 0.0158 | 2.23; 2.10 | 2.59 |
+| B7.4-c | CRPS gain vs (a) (1 d; 7 d) | 0.0039; 0.0079 | 1.33; 0.56 | 2.59 |
+| B7.4-d | CRPS gain vs (a) (1 d; 7 d) | 0.0058; -0.0054 | 1.17; -0.30 | 2.59 |
+| B7.4-e | CRPS gain vs (a) (1 d; 7 d) | 0.0023; -0.0125 | 0.45; -0.66 | 2.59 |
+| B7.4-f | CRPS gain vs (a) (1 d; 7 d) | 0.0091; 0.0069 | 2.63; 0.86 | 2.59 |
+| B7.4-g | CRPS gain vs (a) (1 d; 7 d) | 0.0083; -0.0016 | 1.45; -0.11 | 2.59 |
+| B7.4-h | CRPS gain vs (a) (1 d; 7 d) | 0.0056; 0.0102 | 1.03; 0.37 | 2.59 |
+| B7.4-ii | CRPS gain vs (a) (1 d; 7 d) | 0.0094; 0.0082 | 2.65; 1.04 | 2.59 |
+| B7.4-iii | CRPS gain vs (a) (1 d; 7 d) | 0.0120; 0.0141 | 2.73; 1.72 | 2.59 |
+| B7.4-iv | CRPS gain vs (a) (1 d; 7 d) | 0.0091; 0.0069 | 2.63; 0.86 | 2.59 |
+| B7.4-v | CRPS gain vs (a) (1 d; 7 d) | 0.0121; -0.0128 | 1.90; -1.08 | 2.59 |
+| B7.5-1h | PID: P(miss|miss), coverage, IS vs R53 | 0.233, 0.799, -0.0105 |  | 2.59 |
+| B7.5-4h | PID: P(miss|miss), coverage, IS vs R53 | 0.189, 0.806, -0.0005 |  | 2.59 |
+| B7.5-1d | PID: P(miss|miss), coverage, IS vs R53 | 0.263, 0.792, 0.0012 |  | 2.59 |
+| B7.5-daily-hl | IS gain vs kHAR; vs kEWMA | -0.0027; 0.0529 | -1.82; 2.61 | 2.59 |
+| B7.6-allhz | BSS vs reflection, 1 d horizon | 0.0104 | 1.71 | 2.59 |
+| B7.6-logistic | BSS vs allhz, 1 d horizon | -0.0036 | -0.89 | 2.59 |
 
 ## Deviations and interpretations (2.14)
 
@@ -930,4 +972,4 @@ Every S3 number is printed beside the contamination discount of D6.3: under the 
 
 - research_V0.11/b7_forecasts.py, b7_report.py; cache/B7_snapshot/ (allhz.py, rangemodel.py)
 - out/B7/: B7.json (all numbers), RESULTS_B7.md, run_log.txt, B7_snapshot.sha256, B7_1_forecasts_h1.csv.gz, B7_1_forecasts_h7.csv.gz, B7_2_var.csv.gz, B7_4_crps.csv.gz, B7_5_misses.csv.gz
-- out/trials.jsonl (39 arms + vault_open appended)
+- out/trials.jsonl: 39 kind-test lines of the failed first launch (registered, archived), 39 counted reruns (variant: registered, ran, passed / failed), 2 counted B7.6 fix-round reruns (the superseded B7.6 rows archived), 2 vault_open lines
