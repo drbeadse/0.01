@@ -116,6 +116,13 @@ B7.6. allhz touch model (snapshot recipe): horizons 60, 120, 240, 360, 720 minut
   Pass (every horizon, S1 and S2): BSS > 0 vs each benchmark with DM p < 0.05 (per-origin mean Brier difference) and MCB inside the band
   (corrected CORP; discrete p: exact). Logistic "wins": Brier below the levels' (DM p < 0.05) and its MCB inside the band (200 resamples)
   at every horizon in S1 and S2. Else the reflection rule (labelled).
+FIX ROUND 1 (D-B7-12): the logistic touch fit became a safeguarded ML Newton; B7.6 rerun and counted.
+FIX ROUND 2 (adversarial verification; `python3 b7_forecasts.py fix2`): B7.6 rerun and counted after the sub-day logistic label closure was
+  corrected (a row trains iff origin time + h <= refit time; D-B7-13); B7.5-1h/4h/1d re-evaluated from the unchanged bands (counted; the
+  registered numbers are reproduced and asserted): sr = the S2 DM-HLN t of IS(R53) - IS(PID) (D-B7-16), every 4-hour phase and the pooled
+  lag-4 statistic, each band on its own origins, PID diagnostics with one more hour of feedback delay and without the scorecaster (D-B7-14,
+  D-B7-15); B7.1 j1/j2 re-scored on PREREG 2.3's funding/premium/OI windows (counted; D-B7-17); dependence-preserving MCB bands printed
+  beside the pre-set CORP bands of B7.6 (D-B7-18). No verdict basis is re-chosen; the new numbers are printed beside the registered ones.
 """
 import os, sys, json, time, math, pickle, shutil, hashlib, importlib, importlib.util, warnings
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMBA_NUM_THREADS'): os.environ.setdefault(_v, '1')   # 2 processes, 1 thread each
@@ -1072,6 +1079,29 @@ def corp_pooled(p, y, B=500, seed=0, level=.90, key=None):
     hi = float(np.quantile(band, level))
     return dict(mcb=float(mcb), dsc=float(dsc), unc=float(unc), mcb_band_hi=hi, mcb_inside=bool(mcb <= hi), B=B, n=len(p), n_unique=len(u))
 
+def corp_block_band(P, Y, block, B=200, seed=0, level=.90, key=None):
+    """dependence-preserving consistency band for the pooled-CORP MCB (fix round 2, D-B7-18; a diagnostic printed beside the pre-set band,
+    which still decides). P, Y: (origins, events per origin), rows in time order. Each event gets a randomized PIT under the in-sample
+    PAV-recalibrated forecast r (U ~ U(0, r) if y = 1, U ~ U(r, 1) if y = 0: uniform when r is calibrated); whole origins are resampled in
+    circular blocks of `block` consecutive origins (block 1 = origins independent, events of an origin kept together) and y* = 1{U* < p}
+    with p kept in place, so y* is Bernoulli(p) per event (calibration holds) with the data's cross-event and serial dependence.
+    Returns the `level` quantile of MCB(p, y*)."""
+    lib.register().require(key)
+    from sklearn.isotonic import isotonic_regression
+    P = np.asarray(P, float); Y = np.asarray(Y, float); n, k = P.shape; p = P.ravel(); y = Y.ravel()
+    u, inv = np.unique(p, return_inverse=True); cnt = np.bincount(inv).astype(float)
+    def mcb_r(yy):
+        sy = np.bincount(inv, weights=yy, minlength=len(u)); r = isotonic_regression(sy / cnt, sample_weight=cnt, increasing=True)[inv]
+        return float(np.mean((p - yy) ** 2) - np.mean((r - yy) ** 2)), r
+    m0, r = mcb_r(y); rng = np.random.default_rng(seed)
+    V = rng.random(len(y)); U = np.where(y > .5, V * r, r + V * (1 - r)).reshape(n, k)
+    nb = int(math.ceil(n / block)); band = []
+    for _ in range(B):
+        st = rng.integers(0, n, nb); idx = ((st[:, None] + np.arange(block)[None, :]).ravel()[:n]) % n
+        band.append(mcb_r((U[idx].ravel() < p).astype(float))[0])
+    hi = float(np.quantile(band, level))
+    return dict(mcb=m0, mcb_band_hi=hi, mcb_inside=bool(m0 <= hi), block=int(block), B=int(B), n_origins=int(n), events_per_origin=int(k))
+
 # ===================================================================================================================== B7.3 magnitude sources
 B73_SRC = dict(mag_1d=(1, False), mag_7d=(7, False), mag_1d_cal=(1, True))
 
@@ -1458,8 +1488,9 @@ def band_metrics(y_lo_hi, miss, sig, key, alpha=.2, ref_is=None):
         out.update(is_vs_r53=float(isc.mean() / ref_is.mean() - 1), is_ni_ub=ni['ub'], is_ni_margin=float(.01 * ref_is.mean()), is_ni_p=ni['p'], is_ni_met=bool(ni['ub'] <= .01 * ref_is.mean()))
     return out, isc
 
-def run_b75_band(HS, RM, h, daily, K, key):
-    """one horizon: R53, tercile, ACI and PID bands on the hourly series; evaluation origins non-overlapping"""
+def run_b75_band(HS, RM, h, daily, K, key, pid_variants=()):
+    """one horizon: R53, tercile, ACI and PID bands on the hourly series; evaluation origins non-overlapping. pid_variants (fix round 2
+    diagnostics, D-B7-14): (name, feedback delay in hours, use the scorecaster) runs of the same PID, returned in B['pid_var']"""
     lab, r, sg, ts = HS['lab'], HS['r'], HS['sg'], HS['ts']; N = len(r)
     cs = np.r_[0., np.cumsum(r)]; fut = np.full(N, np.nan); fut[:N - h] = cs[h + 1:N + 1] - cs[1:N - h + 1]
     z = fut / (sg * math.sqrt(h))
@@ -1479,7 +1510,10 @@ def run_b75_band(HS, RM, h, daily, K, key):
     first_ok = np.flatnonzero(np.isfinite(st[:, 0]))[0]; q0 = float((st[first_ok, 2] - st[first_ok, 0]) / 2)
     qp, miss_p, scst, beta = _pid(Jo.astype(np.int64), zJ, st[:, 1], q0, sg[Jo], wk, h, .2, eta, KI, Csat, 1 if daily else 24, 200 if daily else 1000, True)
     B = dict(J=Jo, ts=ts[Jo], z=zJ, sig=sg[Jo] * math.sqrt(h), r53=(st[:, 0], st[:, 2]), terc=(st[:, 3], st[:, 4]), aci=(lo_a, hi_a), aci_alpha=at,
-             pid=(st[:, 1] - qp, st[:, 1] + qp), pid_q=qp, pid_sc=scst, pid_beta=beta, params=dict(eta=eta, KI=KI, Csat=Csat, T=Tn, q0=q0))
+             pid=(st[:, 1] - qp, st[:, 1] + qp), pid_q=qp, pid_sc=scst, pid_beta=beta, params=dict(eta=eta, KI=KI, Csat=Csat, T=Tn, q0=q0), pid_var={})
+    for nm, delay, use_sc in pid_variants:
+        qv, _, _, bv = _pid(Jo.astype(np.int64), zJ, st[:, 1], q0, sg[Jo], wk, int(delay), .2, eta, KI, Csat, 1 if daily else 24, 200 if daily else 1000, bool(use_sc))
+        B['pid_var'][nm] = (st[:, 1] - qv, st[:, 1] + qv)
     return B
 
 def run_b75(D, K, RM, seed):
@@ -1551,6 +1585,137 @@ def run_b75_daily(D, key):
         res['years'][yr]['n'] = int(m.sum())
     return res
 
+# ===================================================================================================================== fix round 2: B7.5 re-evaluation
+B75_SPEC = (('1h', 1, False, 1), ('4h', 4, False, 4), ('1d', 24, True, 1))
+B75_BANDS = ('r53', 'terc', 'aci', 'pid')
+
+def b75_rule(x):
+    """the B7.5 pass conditions of one window (as b75_verdicts) and the arm's family p in that window"""
+    c = dict(pmm_le_22=bool(x['p_miss_after_miss'] <= .22), pmm_ci_hi_le_25=bool(x['pmm_ci90'][1] <= .25), lr_ind_p_gt_05=bool(x['lr_ind_p'] > .05),
+             cov_ci_in_78_82=bool(x['cov_ci90'][0] is not None and x['cov_ci90'][0] >= .78 and x['cov_ci90'][1] <= .82),
+             cov_point_79_81=bool(.79 <= x['coverage'] <= .81), is_noninferior_1pct=bool(x.get('is_ni_met')))
+    fp = float(max(x['p_pmm_below25'], x['p_cov_tost'], x['is_ni_p'])) if 'is_ni_p' in x else None
+    return c, fp
+
+def markov_counts(m):
+    """transition counts (n00, n01, n10, n11) of one 0/1 chain, consecutive elements as consecutive steps (as lib_stats.christoffersen)"""
+    m = np.asarray(m, int); a, b = m[:-1], m[1:]
+    return np.array([np.sum((a == 0) & (b == 0)), np.sum((a == 0) & (b == 1)), np.sum((a == 1) & (b == 0)), np.sum((a == 1) & (b == 1))], np.int64)
+
+def lr_ind_counts(c):
+    """Christoffersen LR_ind and its chi2(1) p from transition counts, lib_stats.christoffersen's formula"""
+    n00, n01, n10, n11 = (int(x) for x in c)
+    p01 = n01 / max(n00 + n01, 1); p11 = n11 / max(n10 + n11, 1); p1 = (n01 + n11) / max(n00 + n01 + n10 + n11, 1)
+    def ll(n0, n1, q): return (n0 * np.log(1 - q) if n0 and q < 1 else 0.) + (n1 * np.log(q) if n1 and q > 0 else 0.)
+    lr = -2 * (ll(n00 + n10, n01 + n11, p1) - ll(n00, n01, p01) - ll(n10, n11, p11))
+    return float(lr), float(1 - sst.chi2.cdf(lr, 1))
+
+def b75_eval_sel(B, sel, w, h, key, bands):
+    """band metrics on the origins sel within window w, the same origins for every band; IS vs R53 on them; rule per band"""
+    m = sel & wmask(B['ts'], WIN[w], h, unit='h'); out = dict(n=int(m.sum()))
+    if m.sum() < 100: out['note'] = 'too few origins'; return out
+    sgm = B['sig'][m]; yv = B['z'][m] * sgm
+    lo, hi = B['r53'][0][m] * sgm, B['r53'][1][m] * sgm
+    mt, ref = band_metrics((lo, hi, yv), ((yv < lo) | (yv > hi)).astype(np.int8), sgm, key); out['r53'] = mt; isc = {'r53': ref}
+    for nm, (l0, h0) in bands.items():
+        if nm == 'r53': continue
+        lo, hi = l0[m] * sgm, h0[m] * sgm
+        mt, isc[nm] = band_metrics((lo, hi, yv), ((yv < lo) | (yv > hi)).astype(np.int8), sgm, key, ref_is=ref)
+        mt['rule'], mt['family_p'] = b75_rule(mt); mt['rule_met'] = bool(all(mt['rule'].values())); out[nm] = mt
+    out['_isc'] = isc; out['_ts'] = B['ts'][m]
+    return out
+
+def b75_pooled(B, sel, w, h, key, bands, n_phase):
+    """the band scored on every hourly origin (h > 1 hour: overlapping): Markov counts summed over the n_phase phase chains (each chain = the
+    origins of one phase in time order, lag h, treated as the pre-set evaluation treats its phase), P(miss after miss) and LR_ind from the
+    pooled counts (the chains overlap, so these p are approximate); coverage and IS vs R53 over all origins with the fixed-b HAC"""
+    lib.register().require(key)
+    m = sel & wmask(B['ts'], WIN[w], h, unit='h'); out = dict(n=int(m.sum()))
+    if m.sum() < 100: out['note'] = 'too few origins'; return out
+    sgm = B['sig'][m]; yv = B['z'][m] * sgm; ph = B['ts'][m].hour.values % n_phase
+    lo, hi = B['r53'][0][m] * sgm, B['r53'][1][m] * sgm; isc_r = LS.interval_score(yv, lo, hi, .2)
+    for nm, (l0, h0) in bands.items():
+        lo, hi = l0[m] * sgm, h0[m] * sgm; miss = ((yv < lo) | (yv > hi)).astype(int)
+        cs = [markov_counts(miss[ph == k]) for k in range(n_phase)]; c = np.sum(cs, 0); lr, p = lr_ind_counts(c)
+        n11, n10 = int(c[3]), int(c[2]); n1 = n11 + n10
+        ci = fb_ci(1 - miss, key); isc = LS.interval_score(yv, lo, hi, .2)
+        x = dict(coverage=float(1 - miss.mean()), cov_ci90=[ci['lo'], ci['hi']], p_miss_after_miss=n11 / n1 if n1 else np.nan,
+                 pmm_ci90=[float(sst.beta.ppf(.05, n11, n10 + 1)) if n11 > 0 else 0., float(sst.beta.ppf(.95, n11 + 1, n10)) if n1 else np.nan],
+                 n11=n11, n10=n10, counts=[int(v) for v in c], per_phase_pmm=[float(q[3] / max(q[2] + q[3], 1)) for q in cs], lr_ind=lr, lr_ind_p=p,
+                 p_pmm_below25=float(sst.binom.cdf(n11, n1, .25)) if n1 else 1., is_mean=float(isc.mean()),
+                 p_cov_tost=max(float(LS.fixedb_t((1 - miss) - .78, key=key)['p_one']), p_less(1 - miss, .82, key)))
+        if nm != 'r53':
+            ni = fb_upper_p(isc - isc_r, .01 * isc_r.mean(), key)
+            x.update(is_vs_r53=float(isc.mean() / isc_r.mean() - 1), is_ni_ub=ni['ub'], is_ni_margin=float(.01 * isc_r.mean()), is_ni_p=ni['p'], is_ni_met=bool(ni['ub'] <= .01 * isc_r.mean()))
+            x['rule'], x['family_p'] = b75_rule(x); x['rule_met'] = bool(all(x['rule'].values()))
+        out[nm] = x
+    return out
+
+def b75_diag(D, K, RM, R75_old):
+    """fix round 2 (D-B7-14..16): re-evaluation of the B7.5 bands, which are recomputed unchanged (asserted against the registered numbers):
+    (a) the registered evaluation (common origins: every band defined; 4 h at 00, 04, ..., 20 UTC) reproduced; (b) the primary statistic
+    for the register (sr): the S2 DM-HLN t of the per-origin interval-score differential R53 - PID at the registered origins; (c) each band
+    on its own origins (R53, ACI, PID where those three exist; the tercile band where it and R53 exist); (d) 4 h: every phase (origins at
+    k, k+4, ..., k+20 UTC for k = 0..3) and the pooled lag-4 statistic over all hourly origins; (e) diagnostics of the PID with one more
+    hour of feedback delay and without the scorecaster (registered phase and pooled). Nothing here changes a verdict basis."""
+    log('B7.5 fix round 2: re-evaluation')
+    HS = hourly_series(D); out = {}
+    for arm, h, daily, sub in B75_SPEC:
+        key = K[f'B7.5-{arm}']
+        var = (('pid_delay+1h', h + 1, True), ('pid_no_scorecaster', h, False), ('pid_no_sc_delay+1h', h + 1, False))
+        B = run_b75_band(HS, RM, h, daily, K, key, pid_variants=var)
+        fin = {nm: np.isfinite(B[nm][0]) & np.isfinite(B[nm][1]) & np.isfinite(B['z']) for nm in B75_BANDS}
+        ok = fin['r53'] & fin['terc'] & fin['aci'] & fin['pid']
+        hr = B['ts'].hour.values
+        if sub > 1:
+            if not np.array_equal((B['J'] % sub) == 0, (hr % sub) == 0): raise RuntimeError('B7.5 phase check: J % 4 and the UTC hour disagree')
+        ph0 = ((hr % sub) == 0) if sub > 1 else np.ones(len(hr), bool)
+        bands = {nm: B[nm] for nm in B75_BANDS}
+        res = dict(registered={}, own={}, own_terc={}, phases={}, pooled={}, variants={}, n_dropped_common={}, dropped_span={})
+        # (a) registered evaluation, asserted equal to the stored numbers
+        for w in WIN:
+            e = b75_eval_sel(B, ok & ph0, w, h, key, bands); res['registered'][w] = e
+            o = R75_old[arm]['windows'][w]
+            if e['n'] != o['n']: raise RuntimeError(f'B7.5 {arm} {w}: n {e["n"]} != registered {o["n"]}')
+            for nm in B75_BANDS:
+                for fld in ('coverage', 'p_miss_after_miss', 'lr_ind_p', 'is_mean'):
+                    a_, b_ = e[nm][fld], o[nm][fld]
+                    if not (abs(a_ - b_) <= 1e-12 * max(1., abs(b_))): raise RuntimeError(f'B7.5 {arm} {w} {nm} {fld}: {a_} != registered {b_}')
+        # (b) sr: S2 DM-HLN t of IS(R53) - IS(PID) at the registered origins (h = 1 step: the origins do not overlap)
+        e2 = res['registered']['S2']; dm = LS.dm_hln(e2['_isc']['r53'] - e2['_isc']['pid'], h=1, key=key)
+        res['sr_s2'] = dict(stat=float(dm['stat']), p=float(dm['p_one']), n=int(e2['n']), what='S2 DM-HLN t of the per-origin interval-score differential R53 - PID (registered origins)')
+        # (c) own origins
+        own = fin['r53'] & fin['aci'] & fin['pid']
+        for w in WIN:
+            res['own'][w] = b75_eval_sel(B, own & ph0, w, h, key, {nm: B[nm] for nm in ('r53', 'aci', 'pid')})
+            res['own_terc'][w] = b75_eval_sel(B, fin['terc'] & fin['r53'] & ph0, w, h, key, {'terc': B['terc']})
+            mm = wmask(B['ts'], WIN[w], h, unit='h') & ph0; dr = mm & own & ~ok
+            res['n_dropped_common'][w] = int(dr.sum())
+            res['dropped_span'][w] = [str(B['ts'][dr].min()), str(B['ts'][dr].max())] if dr.any() else None
+        # (d) phases and pooled (4 h)
+        allb = dict(bands, **B['pid_var'])
+        if sub > 1:
+            for w in WIN:
+                res['phases'][w] = {k: b75_eval_sel(B, ok & ((hr % sub) == k), w, h, key, bands) for k in range(sub)}
+                res['pooled'][w] = b75_pooled(B, ok, w, h, key, allb, sub)
+        # (e) PID variants at the registered phase
+        for w in WIN:
+            okv = ok & ph0
+            for nm in B['pid_var']: okv = okv & np.isfinite(B['pid_var'][nm][0])
+            res['variants'][w] = b75_eval_sel(B, okv, w, h, key, dict(pid=B['pid'], **B['pid_var']))
+        # per-origin misses of every band and variant on every hourly origin (4 h: all phases), for the vault spec and for checking
+        if sub > 1:
+            mm = np.zeros(len(hr), bool)
+            for w in WIN: mm |= wmask(B['ts'], WIN[w], h, unit='h')
+            mm &= ok; sgm = B['sig'][mm]; yv = B['z'][mm] * sgm
+            df = pd.DataFrame({nm: ((yv < l0[mm] * sgm) | (yv > h0[mm] * sgm)).astype(np.int8) for nm, (l0, h0) in allb.items()}, index=B['ts'][mm])
+            df['phase'] = hr[mm] % sub
+            df['window'] = np.select([np.asarray(wmask(B['ts'], WIN[w], h, unit='h'))[mm] for w in WIN], list(WIN), default='')
+            res['_all_origins'] = df
+        res['params'] = B['params']
+        out[arm] = res
+    return out
+
 # ===================================================================================================================== B7.6 touch probabilities
 H_SUB = (60, 120, 240, 360, 720)
 H_DAY = (1, 2, 3, 7)
@@ -1613,23 +1778,36 @@ def logit_ml(X, y, b0, iters=50):
         if np.max(np.abs(t * st)) < 1e-9: conv = True; break
     return b, conv, it + 1
 
-def wf_logit_warm(o_day, X, y, H_days, refits, key, iters=50):
-    """walk-forward logistic regression (ML by safeguarded Newton, warm-started from the previous fit) on label-closed rows
-    (lib.closed_pairs: origin day + H_days <= refit day); predicts the rows whose origin falls in [refit, next refit)"""
+def wf_logit_warm(o_day, X, y, H_days, refits, key, iters=50, o_time=None, h_min=None):
+    """walk-forward logistic regression (ML by safeguarded Newton, warm-started from the previous fit) on label-closed rows; predicts the
+    rows whose origin falls in [refit, next refit). Closure: daily origins (o_time None): lib.closed_pairs on the origin day, origin day +
+    H_days <= refit day (an engine day's forecast is made at the next 00:00, so its outcome closes by the first prediction of the block).
+    Sub-day origins (fix round 2, D-B7-13): o_time = the origin timestamps and h_min the horizon in minutes; a row trains iff
+    o_time + h_min <= the refit timestamp (lib.closed_pairs, unit 'min'). The day-floored rule with H_days = ceil(h / 1 day) let a refit at
+    00:00 of day a train on day a-1 origins whose outcome closed up to h hours after a. Each fit records how many rows the day-floored rule
+    would have added (n_dropped_vs_day_rule) and their latest close after the refit (hours)."""
     lib.register().require(key)
     X = np.c_[np.ones(len(X)), np.asarray(X, float)]; y = np.asarray(y, float); pred = np.full(len(y), np.nan); b = np.zeros(X.shape[1]); fits = []
     od = pd.DatetimeIndex(o_day); rf = list(pd.DatetimeIndex(refits)) + [od.max() + pd.Timedelta(days=1)]
     okr = np.isfinite(y) & np.all(np.isfinite(X), 1)
+    ot = None if o_time is None else pd.DatetimeIndex(o_time)
     for a, bb in zip(rf[:-1], rf[1:]):
-        k = lib.closed_pairs(a, od, H_days) & okr
+        kd = lib.closed_pairs(a, od, H_days) & okr
+        if ot is None: k = kd; extra = {}
+        else:
+            k = lib.closed_pairs(a, ot, int(h_min), unit='min') & okr; dr = kd & ~k
+            late = (ot[dr] + pd.Timedelta(int(h_min), 'min') - a) / pd.Timedelta(hours=1) if dr.any() else []
+            extra = dict(n_dropped_vs_day_rule=int(dr.sum()), max_close_after_refit_h=float(np.max(late)) if len(late) else 0., n_added_vs_day_rule=int((k & ~kd).sum()))
         if k.sum() < 200 or len(np.unique(y[k])) < 2: continue
         b, conv, nit = logit_ml(X[k], y[k], b, iters)
         te = np.asarray((od >= a) & (od < bb)) & np.all(np.isfinite(X), 1)
-        pred[te] = 1 / (1 + np.exp(-np.clip(X[te] @ b, -30, 30))); fits.append(dict(refit=str(a.date()), n=int(k.sum()), beta=[float(x) for x in b], converged=conv, iterations=nit))
+        pred[te] = 1 / (1 + np.exp(-np.clip(X[te] @ b, -30, 30))); fits.append(dict(refit=str(a.date()), n=int(k.sum()), beta=[float(x) for x in b], converged=conv, iterations=nit, **extra))
     return pred, fits
 
-def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_every='90D'):
-    """one horizon: allhz touch levels and dense grid, the three benchmarks, outcomes; per side. Returns per-origin frames."""
+def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_every='90D', subday_closure='time'):
+    """one horizon: allhz touch levels and dense grid, the three benchmarks, outcomes; per side. Returns per-origin frames.
+    subday_closure 'time' (fix round 2, D-B7-13): the sub-day logistic trains on rows with origin time + h <= refit time; 'day' = the
+    registered run's day-floored rule (kept only to document the change)."""
     if sub:
         k = h_min // 5; w = 288; min_n = 200; win = 730 * 288
         J = np.flatnonzero((ts.hour.values * 60 + ts.minute.values) % 60 == 0)
@@ -1670,7 +1848,8 @@ def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_ev
         og = np.repeat(OFFS[None, :], nJ, 0); Xg = feats(og); yg = hit_gr.ravel()
         od = pd.DatetimeIndex(np.repeat(ts[J].floor('D').values, len(OFFS))).tz_localize('UTC')
         refits = pd.date_range(T('2017-01-01'), ts[J][-1], freq=fit_every)
-        pg, fits = wf_logit_warm(od, Xg, yg, Hd, refits, K['B7.6-logistic'])
+        ot = pd.DatetimeIndex(np.repeat(ts[J].values, len(OFFS))).tz_localize('UTC') if (sub and subday_closure == 'time') else None
+        pg, fits = wf_logit_warm(od, Xg, yg, Hd, refits, K['B7.6-logistic'], o_time=ot, h_min=h_min if sub else None)
         # predict the level events with the model active for each origin (the same coefficients by block)
         ol = -o / sk                                       # positive when the level lies beyond the price on its side
         Xl = feats(ol); pl = np.full(Xl.shape[0], np.nan); odl = pd.DatetimeIndex(np.repeat(ts[J].floor('D').values, 3)).tz_localize('UTC')
@@ -1683,10 +1862,15 @@ def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_ev
         out[side] = dict(J=J, p_allhz=p_all, hit_lv=hit_lv, refl=refl, static=stat, logit=pl.reshape(nJ, 3), grid_p=grid_p, grid_hit=hit_gr,
                          grid_refl=np.broadcast_to(np.minimum(1., 2 * sst.norm.cdf(-OFFS)), grid_p.shape), grid_logit=pg.reshape(nJ, len(OFFS)), fits=fits[-3:], n_fits=len(fits),
                          n_converged=int(sum(1 for f_ in fits if f_.get('converged'))), max_abs_beta=float(max((max(abs(v) for v in f_['beta']) for f_ in fits), default=0.)),
+                         closure=dict(rule=('origin time + h <= refit time' if (sub and subday_closure == 'time') else 'origin day + ceil(h / 1 day) <= refit day'),
+                                      n_dropped_vs_day_rule=int(sum(f_.get('n_dropped_vs_day_rule', 0) for f_ in fits)),
+                                      n_added_vs_day_rule=int(sum(f_.get('n_added_vs_day_rule', 0) for f_ in fits)),
+                                      max_close_after_refit_h=float(max((f_.get('max_close_after_refit_h', 0.) for f_ in fits), default=0.)),
+                                      n_train_rows_total=int(sum(f_['n'] for f_ in fits))),
                          ts=ts[J], h_steps=h_steps)
     return out
 
-def run_b76(D, K, AH, seed):
+def run_b76(D, K, AH, seed, subday_closure='time'):
     log('B7.6: touch probabilities')
     q = lib.cex_quotes() if D.real else None
     out = dict(h={})
@@ -1701,7 +1885,7 @@ def run_b76(D, K, AH, seed):
     sp5, av5 = spread_at(ts5); spd, avd = spread_at(tsd)
     for h in H_SUB + tuple(x * 1440 for x in H_DAY):
         sub = h < 1440
-        if sub: R = b76_horizon(AH, h, True, c5, h5, l5, ts5, sp5, av5, K, seed)
+        if sub: R = b76_horizon(AH, h, True, c5, h5, l5, ts5, sp5, av5, K, seed, subday_closure=subday_closure)
         else: R = b76_horizon(AH, h // 1440, False, E.close.values, E.high.values, E.low.values, E.index, spd, avd, K, seed)
         out['h'][h] = b76_eval(R, h, K, seed)
     return out
@@ -1727,6 +1911,14 @@ def b76_eval(R, h, K, seed):
         ow['logit_vs_allhz'] = dict(bss=float(1 - bs['logit'].mean() / bs['p_allhz'].mean()), dm_stat=dm['stat'], dm_p=dm['p_one'])
         ow['corp_allhz'] = corp_pooled(A['p_allhz'][okr].ravel(), y.ravel(), B=500, seed=seed, key=K['B7.6-allhz'])
         ow['corp_logit'] = corp_pooled(A['logit'][okr].ravel(), y.ravel(), B=200, seed=seed, key=K['B7.6-logistic'])
+        # dependence-preserving bands (fix round 2, D-B7-18; diagnostic, the pre-set band above decides): origins independent (block 1)
+        # and circular blocks of max(horizon in origin steps, n^(1/3)) origins
+        Lb = int(max(hs, math.ceil(n ** (1 / 3))))
+        ow['corp_dep'] = dict(block_len=Lb,
+                              allhz=dict(origin_iid=corp_block_band(A['p_allhz'][okr], y, 1, B=200, seed=seed + 7, key=K['B7.6-allhz']),
+                                         block=corp_block_band(A['p_allhz'][okr], y, Lb, B=200, seed=seed + 8, key=K['B7.6-allhz'])),
+                              logit=dict(origin_iid=corp_block_band(A['logit'][okr], y, 1, B=200, seed=seed + 9, key=K['B7.6-logistic']),
+                                         block=corp_block_band(A['logit'][okr], y, Lb, B=200, seed=seed + 10, key=K['B7.6-logistic'])))
         okg = np.all(np.isfinite(np.c_[Gd['grid_p'], Gd['grid_hit'], Gd['grid_logit']]), 1)
         if okg.sum() >= 100:
             yg = Gd['grid_hit'][okg]; bg = {k: ((Gd[k][okg] - yg) ** 2) for k in ('grid_p', 'grid_refl', 'grid_logit')}
@@ -1740,7 +1932,8 @@ def b76_eval(R, h, K, seed):
         ow['_d_logit'] = pd.Series((bs['p_allhz'] - bs['logit']).mean(1), index=ts[m][okr])
         res['windows'][w] = ow
     res['logit_fits_last'] = dict(dn=R['dn']['fits'], up=R['up']['fits'], n_fits=R['dn']['n_fits'], n_converged=dict(dn=R['dn'].get('n_converged'), up=R['up'].get('n_converged')),
-                                  max_abs_beta=dict(dn=R['dn'].get('max_abs_beta'), up=R['up'].get('max_abs_beta')))
+                                  max_abs_beta=dict(dn=R['dn'].get('max_abs_beta'), up=R['up'].get('max_abs_beta')),
+                                  closure=dict(dn=R['dn'].get('closure'), up=R['up'].get('closure')))
     return res
 
 # ===================================================================================================================== verdicts, family tests
@@ -2078,7 +2271,8 @@ def arm_stat(res, arm):
         if e == 'B7.5':
             if a == 'daily-hl':
                 ow = res['B7.5']['daily-hl']['windows']['S2']; return ow['aci']['dm_vs_kHAR']['stat'], ow['n']
-            ow = res['B7.5'][a]['windows']['S2']; return None, ow['n']
+            ow = res['B7.5'][a]['windows']['S2']; s_ = res.get('B7.5_fix2', {}).get(a, {}).get('sr_s2')   # fix round 2 (D-B7-16)
+            return (s_['stat'] if s_ else None), ow['n']
         if e == 'B7.6':
             ow = res['B7.6']['h'][1440]['windows']['S2']
             return (ow['allhz_vs_refl']['dm_stat'] if a == 'allhz' else ow['logit_vs_allhz']['dm_stat']), ow['n_origins']
@@ -2142,6 +2336,8 @@ def write_files(res):
         for w, ow in res['B7.5'][a]['windows'].items():
             if '_miss' in ow: d = ow['_miss'].copy(); d['arm'] = a; d['window'] = w; parts.append(d)
     if parts: pd.concat(parts).rename_axis('origin').to_csv(os.path.join(OUTD, 'B7_5_misses.csv.gz'))
+    ao = res.get('B7.5_fix2', {}).get('4h', {}).get('_all_origins')
+    if ao is not None: ao.rename_axis('origin').to_csv(os.path.join(OUTD, 'B7_5_4h_all_origins.csv.gz'))
     with open(os.path.join(OUTD, 'B7.json'), 'w') as fh: json.dump(jsafe(strip(res)), fh, indent=1)
 
 # ===================================================================================================================== main
@@ -2281,7 +2477,139 @@ def fix1():
     log('fix round 1 done', round(time.time() - t0), 's; corrected statuses:', corrected)
     return res
 
+# ===================================================================================================================== fix round 2
+def b71_j23(res, K, seed):
+    """fix round 2 (D-B7-17): j1 and j2 re-evaluated on PREREG 2.3's windows for Binance funding, premium and open interest (S1 2020-09-01..
+    2023-06-30, S2 2023-07-01..2025-12-08) from the stored walk-forward forecasts (unchanged), with b71_verdicts' conditions"""
+    R = res['B7.1']; key_of = lambda a: K[f'B7.1-{a}']
+    out = dict(h={}, windows={w: [str(x.date()) for x in FUND_WIN[w]] for w in ('S1', 'S2')})
+    for h in (1, 7):
+        Rh = R['h'][h]; f = Rh['_f']; rows = Rh['_rows']; rv = Rh['_rv']; eh = {}
+        for w in ('S1', 'S2'):
+            win = FUND_WIN[w]
+            e = eval_race(f, rv, rows, ['j1', 'j2'], win, h, key_of, seed + 10 + h, mcs_key=K['B7.1-j2'])
+            if e.get('n', 0) >= 30:
+                m = wmask(rows, win, h) & np.isfinite(rv) & np.isfinite(f['ref']) & np.isfinite(f['j1']) & np.isfinite(f['j2'])
+                d = LS.qlike(rv[m], f['j1'][m]) - LS.qlike(rv[m], f['j2'][m]); dm = LS.dm_hln(d, h=h, key=K['B7.1-j2'])
+                e['j2_vs_j1'] = dict(d_mean=float(d.mean()), dm_stat=dm['stat'], dm_p=dm['p_one'], gain=float(d.mean() / LS.qlike(rv[m], f['j1'][m]).mean()))
+            eh[w] = e
+        out['h'][h] = eh
+    V = {}
+    for a in ('j1', 'j2'):
+        c = {}
+        for w in ('S1', 'S2'):
+            for h in (1, 7):
+                e = out['h'][h][w]; x = e.get('arms', {}).get(a, {}); inc = e.get('mcs', {}).get('included', [])
+                c[f'{w}_h{h}_mcs_in_ref_out'] = bool(a in inc and 'ref' not in inc)
+                c[f'{w}_h{h}_gain_ge_3pct'] = bool(x.get('gain', -9) >= .03)
+                if a == 'j2':
+                    jj = e.get('j2_vs_j1', {}); c[f'{w}_h{h}_j2_beats_j1'] = bool(jj.get('dm_p', 1) < .05 and jj.get('d_mean', 0) > 0)
+        for h in (1, 7): c[f'pbo_h{h}_lt_0.5'] = bool(R['h'][h]['pbo']['pbo'] < .5)
+        pw = {w: float(max(out['h'][h][w].get('arms', {}).get(a, {}).get('dm_p', 1.) for h in (1, 7))) for w in ('S1', 'S2')}
+        rule = bool(all(c.values()))
+        V[a] = dict(conditions=c, rule_met=rule, family_p=pw, bonferroni33={w: min(1., FVOL_PLANNED * pw[w]) for w in pw},
+                    status='failed', verdict=('cannot pass (j2 baseline only, PREREG B7.1)' if a == 'j1' else ('rule met; family and S3 not evaluated here' if rule else 'fail')))
+    out['verdicts'] = V
+    return out
+
+FIX2_ARMS = ('B7.1-j1', 'B7.1-j2', 'B7.5-1h', 'B7.5-4h', 'B7.5-1d', 'B7.6-allhz', 'B7.6-logistic')
+FIX2_NOTES = {
+    'B7.6': 'fix round 2 (D-B7-13): B7.6 rerun after the sub-day logistic label closure was corrected (a row trains iff origin time + h <= refit time); counted (2.9, 2.14)',
+    'B7.5': ('fix round 2 (D-B7-14..16): re-evaluation of the unchanged B7.5 bands: sr recorded, every 4-hour phase and the pooled lag-4 statistic, '
+             'each band on its own origins, feedback-delay and no-scorecaster diagnostics; verdict basis unchanged; counted'),
+    'B7.1': 'fix round 2 (D-B7-17): j1 / j2 re-evaluated on the PREREG 2.3 funding/premium/OI windows (S1 2020-09-01..2023-06-30, S2 2023-07-01..2025-12-08); counted'}
+PHASE_HOURS = {0: '00, 04, ..., 20', 1: '01, 05, ..., 21', 2: '02, 06, ..., 22', 3: '03, 07, ..., 23'}
+
+def b75_4h_robustness(R75d, status):
+    """the B7.5-4h label after fix round 2 (D-B7-14): the verdict basis stays the pre-set 00 UTC phase (nothing is re-chosen); the label
+    says at which phases and whether pooled the same rule is met"""
+    r4 = R75d['4h']
+    met = {k: all(r4['phases'][w][k]['pid']['rule_met'] for w in ('S1', 'S2')) for k in range(4)}
+    pooled = all(r4['pooled'][w]['pid']['rule_met'] for w in ('S1', 'S2'))
+    ok_ph = [k for k in range(4) if met[k]]; bad = [k for k in range(4) if not met[k]]
+    robust = (not bad) and pooled
+    if status == 'passed' and not robust:
+        nm = lambda ks: ', '.join('%02d' % k for k in ks) + (' UTC phase' if len(ks) == 1 else ' UTC phases')
+        lab = ("rule met only at the pre-set 00 UTC phase" if ok_ph == [0] else f"rule met at the pre-set 00 UTC phase and at the {nm([k for k in ok_ph if k])}") \
+              + (f"; fails at the {nm(bad)}" if bad else '') + ('' if pooled else (' and pooled over the four phases' if bad else '; fails pooled over the four phases')) + ' (not robust)'
+    elif status == 'passed': lab = 'rule met at every phase and pooled'
+    else: lab = 'rule not met at the pre-set phase'
+    return dict(phase_rule_met=met, phases_passing=ok_ph, pooled_rule_met=pooled, robust=robust, label=lab)
+
+def fix2(raw=None, D=None):
+    """fix round 2 (adversarial verification): B7.6 rerun with the corrected sub-day label closure (counted); B7.5 re-evaluated (sr, phases,
+    pooled, own origins, diagnostics; counted, verdict basis unchanged); B7.1 j1/j2 re-evaluated on the 2.3 windows (counted); family
+    tests recomputed; one vault_open (S3 read again). raw / D are given only by the synthetic development harness (temp register)."""
+    global LOGF
+    t0 = time.time(); LOGF = os.path.join(OUTD, 'run_log.txt')
+    prereg = lib.check_prereg(); lib.check_snapshot()
+    raw = raw or os.path.join(lib.SCRATCH, 'b7_raw.pkl'); res = pickle.load(open(raw, 'rb'))
+    if res.get('fix_round_2'): raise SystemExit('fix round 2 already ran (b7_raw.pkl has fix_round_2)')
+    if not res.get('fix_round_1'): raise SystemExit('fix round 1 is missing from b7_raw.pkl')
+    mods, snaph = snapshot_bot_modules()
+    REG = lib.register(); K = dict(res['keys']); K.update(res['keys_fix1']); K2 = {}
+    for arm, entry, hyp, fam in ARMS:
+        if arm in FIX2_ARMS:
+            K2[arm] = REG.register(fam, f'{arm} {hyp}: batch B7 (volatility, distribution and band forecasts)', dict(arm_config(arm), fix_round=2),
+                                   ('2014-01-01', '2026-12-09'), code_files(), kind='variant', note=FIX2_NOTES[entry])
+    log('fix round 2: registered', len(K2), 'counted variant trials (B7.1 j1/j2 on the 2.3 windows, B7.5 1h/4h/1d re-evaluation, B7.6 rerun)')
+    if D is None: D = build_data(True)
+    cov, cm_end = covariates(D)
+    Kx = dict(K); Kx.update(K2)
+    log('B7.1 fix round 2: j1/j2 on the 2.3 windows')
+    J23 = b71_j23(res, Kx, SEEDS['B7.1'])
+    R75d = b75_diag(D, Kx, mods['rangemodel'], res['B7.5'])
+    old76 = res['B7.6']; old_fam = res['family']
+    res['B7.6'] = run_b76(D, Kx, mods['allhz'], SEEDS['B7.6'], subday_closure='time')
+    REG.vault_open('B7 fix round 2')                      # S3 outcomes of B7.5 (phases) and B7.6 were read again (2.9)
+    res['B7.1_j23'] = J23; res['B7.5_fix2'] = R75d
+    res['family'] = assemble(res, Kx, cov, SEEDS['B7.1'])
+    V = res['family']['verdicts']
+    V['B7.5-4h']['robustness'] = b75_4h_robustness(R75d, V['B7.5-4h'].get('status'))
+    res['family']['j23_verdicts'] = J23['verdicts']
+    tr = dict(res['trial_status']); corrected = {}; archived = []
+    for arm in K2:
+        e = arm.split('-')[0]
+        if e == 'B7.1':
+            a = arm.split('-', 1)[1]; x = J23['h'][1]['S2'].get('arms', {}).get(a, {}); sr = x.get('dm_stat'); n = J23['h'][1]['S2'].get('n')
+            sr = sr if (sr is not None and np.isfinite(sr)) else None; v = J23['verdicts'][a]
+            note = (v['verdict'] + ' on the 2.3 windows; ' + ('rule met' if v['rule_met'] else 'rule not met'))
+            REG.update(K2[arm], 'ran', sr=sr, n=n); REG.update(K2[arm], 'failed', sr=sr, n=n, note=note)
+            tr[arm + ' (2.3 windows)'] = dict(status='failed', sr=sr, n=n, note=note + ' (fix round 2 re-evaluation; the registered-window record stays)', key=K2[arm])
+            continue
+        v = V[arm]; sr, n = arm_stat(res, arm); sr = sr if (sr is not None and np.isfinite(sr)) else None; st = v.get('status', 'failed')
+        if e == 'B7.5':
+            note = ('rule met' if v.get('rule_met') else 'rule not met') + ('; ' + v['robustness']['label'] if arm == 'B7.5-4h' else '')
+            old_key = res['keys'][arm]; why = 'superseded by the counted fix-round-2 record (same forecasts and verdict basis; sr recorded) under key '
+        else:
+            note = ('rule met' if v.get('rule_met') else 'rule not met') + ('; family Holm or S3 kill not met' if v.get('rule_met') and st != 'passed' else '')
+            old_key = res['keys_fix1'][arm]; why = 'superseded by the counted fix-round-2 rerun (D-B7-13) under key '
+        REG.update(K2[arm], 'ran', sr=sr, n=n); REG.update(K2[arm], st, sr=sr, n=n, note=note[:300])
+        REG.update(old_key, 'archived', note=why + K2[arm][:16]); archived.append(old_key)
+        tr[arm] = dict(status=st, sr=sr, n=n, note=note + ' (fix round 2 ' + ('re-evaluation' if e == 'B7.5' else 'rerun') + ')', key=K2[arm])
+    for arm, entry, hyp, fam in ARMS:
+        if arm in K2: continue
+        a0, a1 = old_fam['verdicts'][arm].get('status'), V[arm].get('status')
+        if a0 != a1:
+            st = a1 if a1 in ('passed', 'failed') else 'ran'
+            kk = res['keys_fix1'].get(arm, res['keys'][arm])
+            REG.update(kk, st, note=f'corrected after the F-DIST family recompute of fix round 2: {a0} -> {a1}')
+            corrected[arm] = (a0, a1); tr[arm] = dict(tr[arm], status=st, note=tr[arm]['note'] + f'; fix round 2: {a0} -> {a1}')
+    res['trial_status'] = tr
+    res['B7.6_fix1'] = strip(old76)
+    res['family_fix1'] = dict(verdicts={a: dict(status=v.get('status'), rule_met=v.get('rule_met')) for a, v in old_fam['verdicts'].items()},
+                              fdist_holm=old_fam['fdist_holm'], proposal_holm=old_fam['proposal_holm'], touch_rule=old_fam['touch_rule'])
+    res['fix_round_2'] = dict(when=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), keys=K2, archived=archived, corrected_status=corrected,
+                              elapsed_s=time.time() - t0, prereg_sha256=prereg, code_sha256={os.path.basename(p): lib.sha256_file(p) for p in code_files() if os.path.exists(p)})
+    res['keys_fix2'] = K2
+    with open(raw, 'wb') as f: pickle.dump(res, f, protocol=5)
+    write_files(res)
+    log('fix round 2 done', round(time.time() - t0), 's; corrected statuses:', corrected)
+    return res
+
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == 'fix2':
+        res = fix2(); import b7_report; b7_report.report(res); raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'fix1':
         res = fix1(); import b7_report; b7_report.report(res); raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'dev':

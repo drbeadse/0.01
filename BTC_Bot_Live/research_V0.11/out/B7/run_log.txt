@@ -11,3 +11,8 @@
 00:03:16 fix round 1: registered 2 counted variant trials (B7.6)
 00:03:23 B7.6: touch probabilities
 00:05:46 fix round 1 done 151 s; corrected statuses: {}
+00:48:30 fix round 2: registered 7 counted variant trials (B7.1 j1/j2 on the 2.3 windows, B7.5 1h/4h/1d re-evaluation, B7.6 rerun)
+00:48:37 B7.1 fix round 2: j1/j2 on the 2.3 windows
+00:48:37 B7.5 fix round 2: re-evaluation
+00:48:57 B7.6: touch probabilities
+00:51:23 fix round 2 done 174 s; corrected statuses: {}
