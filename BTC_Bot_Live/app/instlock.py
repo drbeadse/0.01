@@ -13,6 +13,7 @@ What it does (engine_safety.startup_lock, default on; off = V0.10):
   held(folder)    True: an engine of V0.11 or later runs in that folder now. False: its lock file is there and free. None: no lock file
                   (a version before V0.11, or never started) or it cannot be read: the caller falls back to the port and the heartbeat.
                   Never call it on this process's own folder: the OS lock conflicts between two handles of one process too.
+  hold(folder)    (fix round) another folder's lock, held while this process moves that folder's parts (continue, move back); free(fh).
   guard()         the computer-wide guard of one_instance(), taken early ('ok' or 'held'); the socket is kept in GUARD.
 Stdlib only: engine.py imports it before numpy and pandas, and upgrade.py (UPGRADE.cmd runs it with python -I) imports it lazily."""
 import os, json, socket, time
@@ -39,10 +40,15 @@ def _unlock(fh):
     except OSError: pass
 
 
-def _busy(e):
-    """the lock is held by another process (not another kind of failure)"""
-    if os.name == 'nt': return True                     # msvcrt.locking raises EACCES / EDEADLOCK when the byte is locked
+def _busy(e, nt=None):
+    """the lock is held by another process (not another kind of failure). nt: Windows rules (default: this system's).
+    V0.11 fix round (S0-22): on Windows msvcrt.locking raises EACCES (a locking violation) or EDEADLOCK when the byte is locked; any other
+    error there (EINVAL: a network share or a file system without byte-range locks) is not 'held': acquire() answers UNAVAILABLE (the start
+    goes on as V0.10, as on Linux) and held() None (the port and the heartbeat decide). Until this round every error on Windows was 'held':
+    the engine ended with 3 ('already runs') at every start in such a folder, and held() kept every such source pending."""
     import errno
+    if (os.name == 'nt') if nt is None else nt:
+        return getattr(e, 'errno', None) in (errno.EACCES, getattr(errno, 'EDEADLOCK', errno.EDEADLK), errno.EDEADLK)
     return isinstance(e, BlockingIOError) or getattr(e, 'errno', None) in (errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK)
 
 
@@ -109,6 +115,30 @@ def held(folder):
         _lock(fh); _unlock(fh); return False
     except OSError as e: return True if _busy(e) else None
     finally: fh.close()
+
+
+def hold(folder):
+    """V0.11 fix round (S0-23, continuity.safe_move): ANOTHER folder's engine.lock, held by this process while it moves that folder's parts,
+    so its engine (V0.11 and later) cannot start in the middle of the move and read or write a state that is being renamed (until this
+    round the lock was only looked at once, before the renames). Returns the open file (give it back with free()), None when an engine
+    holds it now, or UNAVAILABLE when there is no lock file (a version before V0.11, which never takes it: none is made for it) or it
+    cannot be opened or locked for another reason. Not for this process's own folder (see the module's text)."""
+    p = os.path.join(folder, LOCK_NAME)
+    if not os.path.isfile(p): return UNAVAILABLE
+    try: fh = open(p, 'a+')
+    except OSError: return UNAVAILABLE
+    try:
+        _lock(fh); return fh
+    except OSError as e:
+        fh.close(); return None if _busy(e) else UNAVAILABLE
+
+
+def free(fh):
+    """gives back a lock hold() took (None and UNAVAILABLE: nothing to give back)"""
+    if fh is None or fh is UNAVAILABLE or isinstance(fh, str): return
+    _unlock(fh)
+    try: fh.close()
+    except OSError: pass
 
 
 def wait_free(folder, wait_s=30.):

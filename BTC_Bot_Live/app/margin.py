@@ -76,7 +76,10 @@ DEF = dict(stage='read', leverage=1, allow_2x=False, paper_usd=100., short_share
                        # V0.11 (stage 0, RISK-2): the ladder's automatic path (auto_live) never raises the real exposure by itself: it does
                        # not move a paper account to real money, nor a half-size one to full size; it says the step is ready and the step is
                        # your click on the margin page (the margin consent). It still lowers nothing less. False = V0.10 (only FROZEN_LIVE stops it)
-                       auto_down_only=True))
+                       auto_down_only=True,
+                       # V0.11 (B9 fix round): pre_approve with a confirm that is not text (true, a number) is refused with the consent's sentence;
+                       # False = V0.10 (it raised AttributeError, so the route answered with a bare error name)
+                       confirm_text=True))
 STAGE_HE = {'read': 'קריאה בלבד', 'paper': 'נייר', 'live': 'כסף אמיתי'}
 
 
@@ -241,6 +244,8 @@ class MarginBot:
         """The user's one-time consent that this account may go to real money BY ITSELF once every lock is open and the paper record
         is good enough. It opens nothing now. Taking it back: pre_approve('') ."""
         with self.lock:
+            if self.safe('confirm_text', True) and confirm is not None and confirm is not False and not isinstance(confirm, str):
+                return dict(ok=False, error=_consent_err('margin_pre'))          # V0.11 (B9 fix round): true or a number is not an approval (nor a take-back)
             if not (confirm or '').strip():
                 self.st['auto'] = dict(self.st.get('auto') or {}, approved=None); self._ev('stage', 'האישור מראש למעבר אוטומטי לכסף אמיתי בוטל', push=True); self.save(); return dict(ok=True, approved=None)
             if not _consent('margin_pre', confirm): return dict(ok=False, error=_consent_err('margin_pre'))
@@ -284,18 +289,35 @@ class MarginBot:
 
     def _auto_hold(self, A, s, au, now):
         """V0.11 (RISK-2): auto_live with margin_safety.auto_down_only on: the same readiness as V0.10, but the stage and the size do not
-        change. A step that became ready is told once (event and Telegram) until it is no longer ready."""
-        if self.st['stage'] == 'paper' and s['ready']:
+        change. A step that became ready is told once (event and Telegram).
+        V0.11 (B9 fix round): 'told' belongs to the step, not to one reading: it ends when the stage or the size changes (the step was taken
+        or undone; set_stage too), not when a reading is not ready (after a restart the plan is not there yet; a lock that flickers), so the
+        same step is not told again after each restart. The full-size step is told only when it is ready as V0.10's ladder had it (14 days
+        in real money at half size and the account not under what was put in), and the step is your click on "real money" (set_stage)."""
+        st_ = self.st['stage']; sc_ = au.get('scale')
+        if (au.get('told') == 'live' and st_ != 'paper') or (au.get('told') == 'full' and not (st_ == 'live' and sc_ and float(sc_) < 1.)):
+            au.pop('told', None); self.save()
+        if st_ == 'paper' and s['ready']:
             if au.get('told') != 'live':
                 au['told'] = 'live'; self._ev('stage', "החשבון מוכן לכסף אמיתי לפי הסולם (הרשומה על נייר: " + f"{s['record']['pnl_pct']:+.2f}% ב-{s['record']['days']} ימים, {s['record']['closed']} שורטים). "
-                                          "הוא לא עובר לבד: המעבר הוא הלחיצה שלך בדף המרג'ין (אישור מרג'ין בכסף אמיתי)", push=True); self.save()
+                                          "הוא לא עובר לבד: המעבר הוא הלחיצה שלך בדף המרג'ין (אישור מרג'ין בכסף אמיתי), ואז בחצי מהגודל כמו בסולם", push=True); self.save()
             return dict(action='ready', why='מוכן; המעבר לכסף אמיתי רק בלחיצה שלך (margin_safety.auto_down_only)')
-        if self.st['stage'] == 'live' and au.get('scale') and float(au['scale']) < 1. and now - float(au.get('since') or now) >= A['step_days'] * 86400:
+        if st_ == 'live' and sc_ and float(sc_) < 1. and now - float(au.get('since') or now) >= A['step_days'] * 86400:
+            if not self._full_ready(now):
+                return dict(action='hold', why='החשבון מתחת לסכום שהוכנס או שאין מחיר: חצי הגודל נשאר')
             if au.get('told') != 'full':
-                au['told'] = 'full'; self._ev('stage', "השורט במרג'ין בחצי מהגודל כבר 14 ימים. הסולם לא מגדיל אותו לבד (margin_safety.auto_down_only): חצי הגודל נשאר", push=True); self.save()
-            return dict(action='hold', why='הסולם לא מגדיל לגודל המלא לבד (margin_safety.auto_down_only): חצי הגודל נשאר')
-        if au.get('told'): au.pop('told', None); self.save()
+                au['told'] = 'full'; self._ev('stage', "השורט במרג'ין בחצי מהגודל כבר 14 ימים בלי הפסד. הסולם לא מגדיל אותו לבד (margin_safety.auto_down_only): חצי הגודל נשאר. "
+                                          "לגודל המלא: הלחיצה שלך על \"כסף אמיתי\" בדף המרג'ין", push=True); self.save()
+            return dict(action='hold', why='הסולם לא מגדיל לגודל המלא לבד (margin_safety.auto_down_only): חצי הגודל נשאר עד הלחיצה שלך')
         return dict(action='none', missing=s['missing'])
+
+    def _full_ready(self, now=None):
+        """V0.11 (B9 fix round): V0.10's ladder rule for half size -> full size: in real money at a size under full for step_days, and the account
+        not under what was put in (at the plan's price)"""
+        au = self.st.get('auto') or {}; now = self.clock() if now is None else now
+        if not (self.st['stage'] == 'live' and au.get('scale') and float(au['scale']) < 1. and now - float(au.get('since') or now) >= self.AUTO['step_days'] * 86400): return False
+        px = (self.plan or {}).get('px'); eq = self.live_equity(px) if px else None; dep = float(self.cfg.get('deposit_usd') or 0)
+        return eq is not None and dep > 0 and eq >= dep
 
     # ---- locks for real money
     def checks(self, for_stage='live'):
@@ -327,6 +349,15 @@ class MarginBot:
             if stage == 'paper' and not self.st.get('paper'):
                 self.st['paper'] = dict(usd=float(self.cfg['paper_usd']), start=float(self.cfg['paper_usd']), short_btc=0., entry=None, opened=None, fees=0., rollover=0., trades=[], equity=[])
             if stage == 'live': self.st['live']['leaving'] = None
+            sz = None
+            if stage == 'live' and self.safe('auto_down_only', True):
+                # V0.11 (B9 fix round; margin_safety.auto_down_only): the ladder no longer moves by itself, so its steps are your clicks at the
+                # ladder's sizes: from paper with the ladder's advance approval on record, real money starts at half size (first_scale; the
+                # click the ladder asks for opened at full size, twice what the ladder took); already live at half size, the click raises it
+                # to full only when V0.10's ladder would have (_full_ready). Without the advance approval: as V0.10's own click.
+                au = self.st.setdefault('auto', {})
+                if self.st['stage'] != 'live' and au.get('approved'): sz = dict(scale=self.AUTO['first_scale'], since=self.clock())
+                elif self.st['stage'] == 'live' and self._full_ready(): sz = dict(scale=1., since=self.clock())
             if self.st['stage'] == 'live' and stage != 'live':
                 self._close_live('יציאה ממצב כסף אמיתי')
                 L = self.st['live']
@@ -336,6 +367,11 @@ class MarginBot:
                         L['leaving'] = dict(to=stage, t=self.clock()); self._ev('stage', f'יציאה מכסף אמיתי ל{STAGE_HE[stage]} ממתינה לסגירת השורט', push=True); self.save()
                         return dict(ok=False, pending=True, error=f'סגירת השורט לא אושרה עדיין, לכן נשארים בכסף אמיתי. הבוט לא יפתח שורט חדש, ינסה לסגור שוב בכל צעד (אחרי קריאת חשבון שמראה שהשורט עוד פתוח), ויעבור ל{STAGE_HE[stage]} כשהסגירה תאושר. אפשר גם לסגור באתר.')
                     self.save(); return dict(ok=False, error='סגירת השורט נכשלה, לכן נשארים בכסף אמיתי (הבוט ממשיך לנסות לסגור). אפשר לסגור באתר ואז לנסות שוב.')
+            if self.st['stage'] != stage or sz: (self.st.get('auto') or {}).pop('told', None)       # V0.11 (B9 fix round): a step taken or undone ends its message
+            if sz:
+                self.st['auto'].update(sz); self.st['stage'] = stage
+                self._ev('stage', f'שלב: {STAGE_HE[stage]}, ' + ('בחצי מהגודל כמו בסולם (לגודל המלא: אחרי 14 ימים בלי הפסד, בלחיצה שלך)' if sz['scale'] < 1. else 'בגודל המלא (14 ימים בחצי מהגודל בלי הפסד)'), push=True)
+                self.save(); return dict(ok=True, stage=stage, scale=sz['scale'])
             self.st['stage'] = stage; self._ev('stage', f'שלב: {STAGE_HE[stage]}', push=True); self.save(); return dict(ok=True, stage=stage)
 
     def set_actions(self, open_=None, close=None, params=None, leverage=None, allow_2x=None, confirm2=None, deposit_usd=None):

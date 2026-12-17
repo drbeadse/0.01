@@ -265,6 +265,7 @@ class Loop:
             if s['step'] >= len(LADDER['steps']): return 0.
             age = (pd.Timestamp(day) - pd.Timestamp(s['since'])).days; R_ = (h.get('real') or {})
             val = float(R_.get('cash') or 0) + sum(float(l.get('q') or 0) for l in (R_.get('lots') or [])) * float((b.last_quote or {}).get('mid') or 0); put = float(R_.get('budget_in') or 0)
+            val += float(R_.get('paid_out') or 0)          # V0.11 (B4 fix round): with the profit a release paid out to the core (a flow, not a loss)
             why = None
             if age < LADDER['step_days']: why = f"{age} מתוך {LADDER['step_days']} ימים בצעד הזה"
             elif breach: why = f"גבול המעטפת: {lim.get('why')}"
@@ -408,7 +409,8 @@ class Loop:
     def hv_limits(self, books, day):
         """9.9.3 (N5/K3): the envelope's loss limits on the real harvest sleeves of every account together. books: {account: dict(value=
         cash + open lots at the price now, budget_in=the budget put in)}. A change of budget_in is a flow, not a profit or a loss.
-        Keeps one row a day; returns dict(day_loss_usd, dd_pct, breach, why)."""
+        V0.11 (B4 fix round): the engine passes budget_in less what a release paid out to the core (the ladder's realized profit), so it can
+        be under 0; that payout is a flow too. Keeps one row a day; returns dict(day_loss_usd, dd_pct, breach, why)."""
         E = self.st['envelope']; V = sum(float(x.get('value') or 0) for x in (books or {}).values()); B = sum(float(x.get('budget_in') or 0) for x in (books or {}).values())
         H = self.st.setdefault('hv_books', [])
         if books:

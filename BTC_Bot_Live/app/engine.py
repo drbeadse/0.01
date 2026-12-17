@@ -192,12 +192,13 @@ ENGINE_V006.update(gov_ai_atomic='V0.11: בקשה ממתינה לסמכות של
                    gov_page_pre_check='V0.11: הבדיקה של הדף "חשבון אמיתי" (אין יתרה) לפני בקשת קציר בכסף אמיתי פועלת רק כש-gov_pre_check פועל')
 # V0.11 (stage 0, batch B5: S0-13, S0-14, S0-15, S0-16 of the audits), each with its own switch (off = V0.10's behaviour)
 ENGINE_V006.update(failclosed_parts='V0.11: חלק בטיחות של התוכנית שנכשל (איכות הנתונים, מצב השוק, רשות הסיכון, הלקחים, המקצה) לא נעלם ממנה: הוא חוסם כניסות חדשות, עם התראה',
-                   onchain_hold_failsafe='V0.11: כתיבה של קובץ ההחזקה שנכשלה לא מוותרת על החזקת היעד, וקובץ שלא נקרא לא משחרר את היעד המופחת (הליבה שומרת את היעד שלה)',
+                   onchain_hold_failsafe='V0.11: כתיבה של קובץ ההחזקה שנכשלה לא מוותרת על החזקת היעד (העותק שבזיכרון גובר עד שכתיבה מצליחה), וקובץ או רשומה שלא נקראו לא משחררים את היעד המופחת (הליבה שומרת את היעד שלה; יעד נמוך יותר של מוח ה-AI או של האלוף עדיין חל)',
                    simrt_money_fail='V0.11: כשהתאום לכסף האמיתי לא נטען, הנר נרשם ככשל של נתיב הכסף עם התראה (לא כנר שהוחלט)')
 # V0.11 (stage 0, batch B6: S0-18, S0-19, S0-21 of the audits), each with its own switch (off = V0.10's behaviour)
 ENGINE_V006.update(pace_skip_pxd='V0.11: V5 ו-V6 על נייר מסומנים למחיר בין ההרצות רק אחרי הרצה שהצליחה (V5 שנכשל לא מפיל את שאר הנר: הוא מנוסה שוב ומדווח)',
                    replay_follows_freeze='V0.11: מכונת הזמן לא מריצה את הזירה המוקפאת כל שעה, וחלק שהוקפא בכוונה לא מדווח כ"נעצר"',
-                   authority_reduce_only='V0.11: הסמכות פועלת לבד רק כדי להקטין סיכון; מוח AI, הליבה שעוקבת אחרי אלוף, ניסוי ולקח מרחיב הם הצעה שאתה מאשר (24 שעות)')
+                   authority_reduce_only='V0.11: הסמכות פועלת לבד רק כדי להקטין סיכון; מוח AI, הליבה שעוקבת אחרי אלוף, ניסוי ולקח מרחיב הם הצעה שאתה מאשר (24 שעות)',
+                   pace_skip_prep='V0.11: חשבון נייר (D, V3, V4, V5, V6) מסומן למחיר בין ההרצות רק מהרצה של ההכנה הנוכחית; אחד שנכשל בנר הראשון של ההכנה מנוסה שוב בנרות הבאים ומדווח')
 # V0.11 (stage 0, batch B7: S0-22 of the audits), with its own switch (off = V0.10's behaviour). Read at the top of this file by instlock.on (config.json,
 # then config.example.json, then this page's override in state/engine_safety_set.json): a change takes effect at the next start.
 ENGINE_V006.update(startup_lock='V0.11: מנוע אחד לכל תיקיית בוט (engine.lock), נלקח לפני שמשהו קורא או כותב מצב; הפעלה שנייה של אותה תיקייה יוצאת מיד, והשומר של המחשב נלקח לפני השחזור, ההמשך, ההעברה והאיחוד (משתנה בהפעלה הבאה)')
@@ -1439,23 +1440,43 @@ def margin_day_lock(day,tg,key='margin',create=True):
         except Exception: pass
     return tg
 OCH_PATH=lambda: f'{HOME}/state/core_hold.json'
-OCHM={'H':None,'alert_day':None,'rel':{}}       # V0.11 (S0-14): the last core_hold.json read or written, kept in memory
+OCHM={'H':None,'alert_day':None,'rel':{},'dirty':False}       # V0.11 (S0-14): the last core_hold.json read or written, kept in memory
 def _och_read():
     """V0.11 (S0-14): core_hold.json as (dict, readable). A missing file is ({}, True); a file that exists and cannot be read (or is not an
-    object) gives the copy kept in memory, or None when there is none, and False."""
-    p_=OCH_PATH()
-    if not os.path.exists(p_): return {},True
+    object) gives the copy kept in memory, or None when there is none, and False.
+    B5 fix round: after a write that failed (OCHM dirty) the copy in memory is newer than the file, and it wins over a file that reads (or
+    is missing) until a write succeeds. A file that could be read but not replaced (the Explorer preview) gave back its older target at the
+    next read, and in reduced mode that older target was held: the core moved up to it (a buy) on stale data. A restart loses the copy in
+    memory, as V0.10 lost the write."""
+    p_=OCH_PATH(); dm_=bool(OCHM.get('dirty')) and isinstance(OCHM['H'],dict)
+    if not os.path.exists(p_): return (json.loads(json.dumps(OCHM['H'])) if dm_ else {}),True
     try:
         with open(p_,encoding='utf-8') as f_: H_=json.load(f_)
     except Exception: H_=None
-    if isinstance(H_,dict): OCHM['H']=json.loads(json.dumps(H_)); return H_,True
+    if isinstance(H_,dict):
+        if dm_: return json.loads(json.dumps(OCHM['H'])),True
+        OCHM['H']=json.loads(json.dumps(H_)); OCHM['dirty']=False; return H_,True
     return (json.loads(json.dumps(OCHM['H'])) if isinstance(OCHM['H'],dict) else None),False
 def _och_write(H_):
     """V0.11 (S0-14): kept in memory first, then written; a write that fails is logged and never raises (it no longer throws away a hold
-    that was already decided)."""
+    that was already decided). B5 fix round: it marks the copy in memory as newer than the file (dirty) until a write succeeds."""
     OCHM['H']=json.loads(json.dumps(H_))
-    try: wjson(OCH_PATH(),H_); return True
-    except Exception: log('onchain hold write',traceback.format_exc()[-300:]); return False
+    try: wjson(OCH_PATH(),H_); OCHM['dirty']=False; return True
+    except Exception: OCHM['dirty']=True; log('onchain hold write',traceback.format_exc()[-300:]); return False
+def _och_entry(a_):
+    """V0.11 (B5 fix round, S0-14): one account's stored hold, checked. {} when there is none; None when it is there and not of the right
+    shape (not an object, a target that is not a number from 0 to 1, a time that is not a number): a stored hold that cannot be read, not 'no
+    stored target' (it raised out of oc_hold, and again in the caller's fallback, so the account got no plan at all); else the entry with
+    target (and t) as numbers."""
+    if a_ is None: return {}
+    if not isinstance(a_,dict): return None
+    try:
+        x_=a_.get('target'); t_=a_.get('t')
+        if isinstance(x_,bool) or isinstance(t_,bool): return None
+        x_=float(x_); t_=None if t_ is None else float(t_)
+        if not (0.<=x_<=1.) or (t_ is not None and not math.isfinite(t_)): return None
+    except Exception: return None
+    return dict(a_,target=x_,**({} if t_ is None else {'t':t_}))
 def oc_hold(name,oc_,tg_,dday,now=None,kept_day=None):
     """V0.06 (engine_safety.onchain_hold): the real core's target from full on-chain data is kept per account; while the prep runs in
     reduced mode (Coin Metrics older than 3 days, a failed check, a new folder) the real core holds that last full-data target instead of
@@ -1467,16 +1488,19 @@ def oc_hold(name,oc_,tg_,dday,now=None,kept_day=None):
     locked). A file that exists and cannot be read is not 'no stored target': the copy in memory is used, and with none, in reduced mode,
     the target is None (the core keeps its target and its BTC; hold.error, a money-path alert) until the core's own decision day (kept_day)
     is older than onchain_hold_days, then the reduced target is released as usual. Nothing is written over a file that could not be read.
+    B5 fix round: after a write that failed, the copy in memory wins over the file until a write succeeds (_och_read), and an entry of the
+    wrong shape is a hold that cannot be read (_och_entry), never an error out of the plan.
     Off = V0.10 (oc_hold_v006)."""
     if not ES('onchain_hold_failsafe',True): return oc_hold_v006(name,oc_,tg_,dday,now)
     now=time.time() if now is None else now; H_,ok_=_och_read(); H_=H_ if isinstance(H_,dict) else {}; known_=ok_ or isinstance(OCHM['H'],dict)
-    a_=H_.get(name) or {}; mode_=oc_.get('mode'); age_=oc_.get('age_days'); day_=time.strftime('%Y-%m-%d',time.gmtime(now)); hd_=float(cfgv('data','onchain_hold_days',3))
+    a_=_och_entry(H_.get(name)); bad_=a_ is None; a_=a_ or {}      # B5 fix round: an entry of the wrong shape is a hold that cannot be read
+    mode_=oc_.get('mode'); age_=oc_.get('age_days'); day_=time.strftime('%Y-%m-%d',time.gmtime(now)); hd_=float(cfgv('data','onchain_hold_days',3))
     if H_.get('_alert_day')==day_: OCHM['alert_day']=day_
     if age_ is not None and float(age_)>=2 and OCHM['alert_day']!=day_:
         OCHM['alert_day']=day_; tg(f"⚠️ נתוני ה-on-chain (Coin Metrics) בני {float(age_):.1f} ימים. הליבה האמיתית מחזיקה את היעד האחרון מנתונים מלאים (עד {cfgv('data','onchain_hold_days',3)} ימים).")
         if ok_: H_['_alert_day']=day_; _och_write(H_)
     if mode_=='full' and tg_ is not None:
-        if a_.get('target')!=tg_ or a_.get('day')!=dday: H_[name]=dict(target=float(tg_),day=dday,t=round(now)); _och_write(H_)
+        if a_.get('target')!=tg_ or a_.get('day')!=dday or bad_: H_[name]=dict(target=float(tg_),day=dday,t=round(now)); _och_write(H_)
         return tg_,None
     if a_.get('target') is not None and mode_=='reduced':
         held_d=(now-float(a_.get('t') or now))/86400.
@@ -1485,18 +1509,19 @@ def oc_hold(name,oc_,tg_,dday,now=None,kept_day=None):
         if not a_.get('released') and OCHM['rel'].get(name)!=a_.get('t'):
             OCHM['rel'][name]=a_.get('t'); a_=dict(a_,released=round(now)); H_[name]=a_
             if ok_: _och_write(H_)
-            else: OCHM['H']=json.loads(json.dumps(H_))
+            else: OCHM['H']=json.loads(json.dumps(H_)); OCHM['dirty']=True
             tg(f"⚠️ נתוני ה-on-chain חסרים יותר מ-{cfgv('data','onchain_hold_days',3)} ימים: הליבה עוברת ליעד של המצב המופחת ({(tg_ or 0)*100:.0f}%).")
         return tg_,dict(held=False,released=True,reduced_target=tg_,why='ההחזקה הסתיימה: יעד המצב המופחת')
-    if mode_=='reduced' and not known_:
-        # the stored hold cannot be read and none is kept in memory: whether a full-data target is held is unknown
+    if mode_=='reduced' and (not known_ or bad_):
+        # the stored hold cannot be read and none is kept in memory (or this account's entry is of the wrong shape): whether a full-data
+        # target is held is unknown
         try: kd_=(now-pd.Timestamp(str(kept_day),tz='UTC').timestamp())/86400. if kept_day else None
         except Exception: kd_=None
         if kd_ is not None and kd_>hd_+1:
             if OCHM['rel'].get(name)!='unread:'+str(kept_day):
                 OCHM['rel'][name]='unread:'+str(kept_day); tg(f"⚠️ קובץ ההחזקה של הליבה (core_hold.json) לא נקרא, ונתוני ה-on-chain חסרים: היעד של הליבה לא השתנה מאז {kept_day}, יותר מ-{hd_:g} ימים. הליבה עוברת ליעד של המצב המופחת ({(tg_ or 0)*100:.0f}%).")
             return tg_,dict(held=False,released=True,reduced_target=tg_,error=True,why='קובץ ההחזקה לא נקרא; ההחזקה הסתיימה אחרי ימי ההחזקה')
-        return None,dict(held=True,target=None,reduced_target=tg_,error=True,since=kept_day,why='קובץ ההחזקה של הליבה (core_hold.json) לא נקרא, ונתוני ה-on-chain חסרים: הליבה שומרת את היעד שלה')
+        return None,dict(held=True,target=None,reduced_target=tg_,error=True,since=kept_day,why='קובץ ההחזקה של הליבה (core_hold.json) לא נקרא'+(' (הרשומה של החשבון פגומה)' if bad_ else '')+', ונתוני ה-on-chain חסרים: הליבה שומרת את היעד שלה')
     return tg_,None
 def oc_hold_v006(name,oc_,tg_,dday,now=None):
     """V0.10's on-chain hold (engine_safety.onchain_hold_failsafe off): a write that fails raises out of it."""
@@ -1514,6 +1539,35 @@ def oc_hold_v006(name,oc_,tg_,dday,now=None):
             a_['released']=round(now); H_[name]=a_; wjson(OCH_PATH(),H_); tg(f"⚠️ נתוני ה-on-chain חסרים יותר מ-{cfgv('data','onchain_hold_days',3)} ימים: הליבה עוברת ליעד של המצב המופחת ({(tg_ or 0)*100:.0f}%).")
         return tg_,dict(held=False,released=True,reduced_target=tg_,why='ההחזקה הסתיימה: יעד המצב המופחת')
     return tg_,None
+def hold_kept(st_):
+    """V0.11 (B5 fix round, S0-14): the target the real core keeps (its own, as a fraction) while its on-chain hold could not be read; None
+    when it has none or it is not a number."""
+    try:
+        k_=(st_.get('core') or {}).get('target')
+        return None if k_ is None or isinstance(k_,bool) else float(k_)
+    except Exception: return None
+def hold_ai_down(kept_):
+    """V0.11 (B5 fix round, S0-14, under engine_safety.onchain_hold_failsafe): while the main core keeps its target because its on-chain
+    hold could not be read (no V7 target this bar), the AI brain's target still goes through when it LOWERS the core (aibrain derisk_free:
+    a move down at once), measured against the target the core keeps, which stands in for V7's (base). B5 skipped the brain then, so a
+    de-risking target waited up to onchain_hold_days + 1 days. A target that is not lower is not applied, and it leaves no trace in the
+    brain's clamp record: the record gets the target the core keeps (the one in force), so a later rise is limited from there."""
+    h0_=json.loads(json.dumps(AIB.st.get('rt_hist') or []))
+    r_=AIB.real_target(base=kept_)
+    if r_ and r_.get('target') is not None and float(r_['target'])<float(kept_)-1e-9: return dict(r_,hold_down=True)
+    if r_:
+        AIB.st['rt_hist']=h0_; AIB._rt_note(AIB.clock(),kept_)
+        AIB.st['rt_why']='קובץ ההחזקה של הליבה לא נקרא: הליבה שומרת את היעד שלה, ויעד המוח חל רק אם הוא נמוך ממנו'
+    return None
+def hold_champion_down(kept_):
+    """V0.11 (B5 fix round, S0-14): the same for the champion the user's authority follows: its target, computed against the target the core
+    keeps (in place of V7's), goes through only when it is lower; otherwise the champion's record (base, applied) is left as it was."""
+    C_=AUTH.A.get('champion'); c0_=json.loads(json.dumps(C_)) if isinstance(C_,dict) else None
+    r_=AUTH.champion_target(kept_,loop_exposure)
+    if r_ and r_.get('target') is not None and float(r_['target'])<float(kept_)-1e-9: return dict(r_,hold_down=True,v7=None,kept=round(float(kept_),4))
+    C2_=AUTH.A.get('champion')
+    if c0_ is not None and isinstance(C2_,dict): C2_.clear(); C2_.update(c0_)
+    return None
 def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     """Everything one executor needs, from the frozen code and the swing model; the executor decides nothing on its own."""
     st_=LVB.st; t0=st_.get('started_at'); cap=LVB.capital()        # 8.0: start value plus deposits minus withdrawals
@@ -1537,9 +1591,10 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
             except Exception:
                 tb_=traceback.format_exc(); log('onchain hold',tb_[-300:])
                 if oc_.get('mode')!='full':
-                    a_=((OCHM.get('H') or {}).get(LVB.name) or {}) if isinstance(OCHM.get('H'),dict) else {}
-                    if a_.get('target') is not None and (time.time()-float(a_.get('t') or 0))/86400.<=float(cfgv('data','onchain_hold_days',3)): tg_=float(a_['target'])
-                    else: tg_=None
+                    try:      # B5 fix round: the copy in memory is checked too (an entry of the wrong shape raised here again: no plan for the account)
+                        a_=(_och_entry(OCHM['H'].get(LVB.name)) if isinstance(OCHM.get('H'),dict) else None) or {}
+                        tg_=float(a_['target']) if a_.get('target') is not None and (time.time()-float(a_.get('t') or 0))/86400.<=float(cfgv('data','onchain_hold_days',3)) else None
+                    except Exception: tg_=None
                     hold_=dict(held=True,target=tg_,reduced_target=tg_raw_,error=True,why='ההחזקה של היעד נכשלה: '+tb_.strip().splitlines()[-1][:120])
                 else: hold_=dict(error=True,why='ההחזקה של היעד נכשלה: '+tb_.strip().splitlines()[-1][:120])
                 tb_h_=tb_
@@ -1564,10 +1619,16 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
                 tg('מוח AI: הסמכות על הכסף האמיתי בוטלה אוטומטית, כי פסק הדין של המעגל הסגור השתנה. V7 מחליט.'); log('ai authority revoked by the loop verdict')
         except Exception: log('ai authority check',traceback.format_exc()[-300:])
     rt_=AIB.real_target(base=tg_) if LVB.name=='main' and not hold_err_ else None
-    ch_=None
+    ch_=None; kept_=hold_kept(st_) if hold_err_ and LVB.name=='main' else None
+    if kept_ is not None:          # B5 fix round (S0-14): with no V7 target this bar, a lower target of the AI brain or the champion still goes through
+        try: rt_=hold_ai_down(kept_)
+        except Exception: log('ai hold down',traceback.format_exc()[-300:]); rt_=None
     if not rt_ and LVB.name=='main' and not hold_err_:    # V0.02: the champion of the loop drives the core, under the authority the user turned on
         try: ch_=AUTH.champion_target(tg_,loop_exposure)
         except Exception: log('champion',traceback.format_exc()[-300:])
+    elif not rt_ and kept_ is not None:
+        try: ch_=hold_champion_down(kept_)
+        except Exception: log('champion hold down',traceback.format_exc()[-300:])
     if rt_: twin.update(core_target=rt_['target'],decision_day=rt_['decision'],ai=True,ai_raw=rt_.get('raw'),ai_clamped=rt_.get('clamped'))
     elif ch_: twin.update(core_target=ch_['target'],champion=ch_)
     elif LVB.name=='main':                                # 9.9.16: the one decision on real money (not together with the AI brain's authority; V0.11: with no V7 target, hold_err_, one_route gives none)
@@ -2291,30 +2352,64 @@ def one_view():
     if not ES('one_down_only',True): return v_
     ap_=CNS.approved(one_paper().st.get('route'))
     return dict(v_,down_only=ap_ is None,approved=ap_,gov=gov_of('one_real'))
+def one_on_real(P_=None):
+    """V0.11 (RISK-1 fix round): the one decision's real route is in real money as the user chose it: its mode is 'real' (the route, config.json's
+    "one" and the default merged, as one_route reads it) and, with engine_safety.one_paper_v006 on, it was chosen on V0.06 or later (its clock
+    real_since_v006 runs). An approval of steps above V7 is asked and applied only then: it never turns the route on, and a 'leave real' is
+    never undone by an approval asked before it."""
+    P_=P_ or one_paper(); rt_=P_.st.get('route') or {}
+    if {**CNS.ROUTE,**(conf.get('one') or {}),**rt_}.get('mode')!='real': return False
+    return not ES('one_paper_v006') or bool(rt_.get('real_since_v006'))
+ONE_NOT_REAL='המסלול של ההחלטה האחת לא בכסף אמיתי עכשיו: האישור לצעד מעל V7 חל רק כשהמסלול במצב "real" (קבע "real" קודם, ואז אשר)'
+def _one_cancel(why):
+    """V0.11 (RISK-1 fix round): the waiting request for steps above V7 ends (lowers risk). A cancel that fails (governance.json open in another
+    program, a full disk) does not stop the de-risking change it goes with; the request it leaves is not applied (_gov_one_apply reads the route
+    and its revoked_t)."""
+    try: return gov_cancel('one_real',why)
+    except Exception as e_:
+        log('one route','cancel failed',repr(e_)[:160]); return dict(ok=False,cancelled=False,error=repr(e_)[:160])
 def one_set(b):
     """9.9.16: the user manages the one decision's real route (/api/one: mode, the largest stake, the limit behind V7).
     V0.11 (stage 0, RISK-1; engine_safety.one_down_only, default on; off = V0.10: set_route only). The mode, stake and limit are set as
     before, but they never let the route step above V7 by themselves (one_down). approve: true asks for steps above V7: it raises risk,
     so it needs the click approval (consent 'one_real') and takes effect after the governance delay (24 hours, cancellable on the control
     page; at once when the delay is off); it covers the route's stake and limit as they are when asked. approve: false, or a mode other
-    than 'real', ends the approval and a waiting request at once (lowering risk)."""
+    than 'real', ends the approval and a waiting request at once (lowering risk).
+    V0.11 (RISK-1 fix round): the de-risking change and the cancel are one step under the governance lock, so the minute's apply (under the
+    same lock) comes wholly before it (and the change then ends the approval) or after it (and finds nothing waiting). A cancel that fails
+    does not stop the change, and the request it leaves is not applied (_gov_one_apply). approve: true is refused while the route is not in
+    real money (one_on_real): one click no longer also turns the real route on 24 hours later."""
     if not ES('one_down_only',True): return one_paper().set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts'))
     P_=one_paper()
     if 'approve' in b and not b.get('approve'):
-        cx_=gov_cancel('one_real','ביטלת את האישור'); r_=P_.revoke(); r_['cancelled']=bool(cx_.get('cancelled')); r_['gov']=gov_of('one_real'); return r_
+        with GOV_LK:
+            cx_=_one_cancel('ביטלת את האישור')
+            try: r_=P_.revoke()
+            except Exception as e_: r_=dict(ok=False,revoked=CNS.approved(P_.st.get('route')) is None,error=f'האישור בוטל עכשיו, אבל לא נשמר בקובץ ({type(e_).__name__}): נסה שוב')
+        r_['cancelled']=bool(cx_.get('cancelled'))
+        if cx_.get('error'): r_['cancel_error']=cx_['error']
+        r_['gov']=gov_of('one_real'); return r_
     if b.get('mode') is not None or b.get('max_stake') is not None or b.get('cap_pts') is not None:
-        r_=P_.set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts'),down_only=True)
+        leave_=b.get('mode') in ('off','paper')
+        with GOV_LK:
+            cx_=_one_cancel('ההחלטה האחת הועברה ל-'+str(b.get('mode'))) if leave_ else {}
+            r_=P_.set_route(b.get('mode'),b.get('max_stake'),b.get('cap_pts'),down_only=True)
+        if leave_:
+            r_=dict(r_,cancelled=bool(cx_.get('cancelled')),gov=gov_of('one_real'))
+            if cx_.get('error'): r_['cancel_error']=cx_['error']
+            return r_
         if not r_.get('ok'): return r_
-        if b.get('mode') is not None and b.get('mode')!='real':
-            cx_=gov_cancel('one_real','ההחלטה האחת הועברה ל-'+str(b.get('mode'))); r_['cancelled']=bool(cx_.get('cancelled'))
-            return dict(r_,gov=gov_of('one_real'))
     else: r_=dict(ok=True)
     if not b.get('approve'): return dict(r_,gov=gov_of('one_real'),down_only=CNS.approved(P_.st.get('route')) is None)
+    if not one_on_real(P_): return dict(ok=False,code='not_real',error=ONE_NOT_REAL,gov=gov_of('one_real'))
     rt_={**CNS.ROUTE,**(conf.get('one') or {}),**(P_.st.get('route') or {})}
-    a_=dict(max_stake=float(rt_.get('max_stake') or 0.),cap_pts=float(rt_.get('cap_pts') or 0.))
+    a_=dict(max_stake=float(rt_.get('max_stake') or 0.),cap_pts=float(rt_.get('cap_pts') or 0.),t_f=time.time())
     if not gov_delay_on():
         if not CNSN.ok('one_real',b.get('confirm')): return dict(ok=False,error=consent_err('one_real'),need_confirm=True)
-        r_=one_apply(a_,asked=time.time(),how='click'); r_['gov']=gov_of('one_real'); return r_
+        with GOV_LK:
+            if not one_on_real(P_): return dict(ok=False,code='not_real',error=ONE_NOT_REAL,gov=gov_of('one_real'))
+            r_=one_apply(a_,asked=time.time(),how='click')
+        r_['gov']=gov_of('one_real'); return r_
     r_=gov_request('one_real','ההחלטה האחת: צעד מעל V7 בכסף אמיתי',a_,check=lambda: CNSN.ok('one_real',b.get('confirm')),err=consent_err('one_real'),
                    pre=lambda: None if ES('consensus') else 'ההחלטה האחת כבויה (engine_safety.consensus)')
     r_['gov']=gov_of('one_real'); return r_
@@ -2327,22 +2422,43 @@ def one_apply(a_,asked=None,gid=None,how='gov'):
               t_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))
     r_=one_paper().approve(rec_); log('one route approved',how,ms_,cp_)
     return r_
+def _one_undo(P_,was_):
+    """V0.11 (RISK-1 fix round): the approval back to how it was before the apply (the request was cancelled during it, or could not be recorded).
+    Memory first (one_route reads it); a save that fails too is logged and does not hide the first error."""
+    rr_=dict(P_.st.get('route') or {})
+    if was_: rr_['approved']=was_
+    else: rr_.pop('approved',None)
+    P_.st['route']=rr_
+    try: P_._save()
+    except Exception as e_: log('one route','undo: save failed',repr(e_)[:160])
 def _gov_one_apply(k_,p_):
     """V0.11 (RISK-1): a due request for steps above V7 is applied and recorded in one step under the governance lock (as the AI authority's,
     _gov_ai_apply): a cancel from another thread comes first (nothing applied) or finds nothing waiting; one that lands inside takes the
-    approval back"""
+    approval back.
+    V0.11 (RISK-1 fix round): not applied when the route is no longer in real money as the user chose it (one_on_real), when the approval was
+    taken back after the request was asked (revoked_t: its cancel failed), or while the main account's trading is stopped (engine_safety.
+    gov_stop_ends, as a harvest request); an approval whose save, or whose record in governance.json, fails is taken back before the error goes
+    on (the minute records the request as failed and Telegram says "not applied", so the approval is not left on in memory)."""
     with GOV_LK:
         if not _gov_same(k_,p_): return dict(ok=False,code='gone',error='הבקשה בוטלה בינתיים')
         if not ES('one_down_only',True): return dict(ok=False,code='off',error='engine_safety.one_down_only כבוי: אין צורך באישור')
-        P_=one_paper(); was_=(P_.st.get('route') or {}).get('approved')
-        r_=one_apply(p_.get('args') or {},asked=p_.get('asked'),gid=p_.get('id'),how='gov')
+        P_=one_paper(); a_=p_.get('args') or {}; rt_=P_.st.get('route') or {}
+        if not one_on_real(P_): return dict(ok=False,code='not_real',error='המסלול של ההחלטה האחת כבר לא בכסף אמיתי, ולכן האישור לצעד מעל V7 לא הופעל. אפשר לבקש שוב אחרי שהמסלול חוזר ל-"real".')
+        try: rv_=float(rt_.get('revoked_t') or 0); ak_=float(a_.get('t_f') or p_.get('asked') or 0)
+        except Exception: rv_,ak_=1.,0.
+        if rv_ and rv_>=ak_: return dict(ok=False,code='revoked',error='ביטלת את האישור אחרי שהבקשה נשלחה, ולכן היא לא הופעלה')
+        if ES('gov_stop_ends',True):
+            b_=ACCTS.get('main') or LVB; hh_=b_._hard() if b_ is not None and hasattr(b_,'_hard') else []
+            if hh_: return dict(ok=False,code='halt',error='המסחר בחשבון הראשי עצור ('+'; '.join(str(h_.get('reason') or h_.get('kind'))[:80] for h_ in hh_)+'), ולכן האישור לצעד מעל V7 לא הופעל. אחרי "המשך" אפשר לבקש שוב.')
+        was_=rt_.get('approved')
+        r_=one_apply(a_,asked=p_.get('asked'),gid=p_.get('id'),how='gov')      # a save that fails leaves memory as it was (OnePaper.approve) and raises
         if not r_.get('ok'): return r_
-        G_=_gov_load(); c_=(G_.get('pending') or {}).get(k_)
-        if _gov_is(c_,p_): _gov_close(G_,k_,c_,True,None,None,time.time()); _gov_save(G_); return dict(r_,recorded=True)
-        rr_=dict(P_.st.get('route') or {})
-        if was_: rr_['approved']=was_
-        else: rr_.pop('approved',None)
-        P_.st['route']=rr_; P_._save()
+        try:
+            G_=_gov_load(); c_=(G_.get('pending') or {}).get(k_); same_=_gov_is(c_,p_)
+            if same_: _gov_close(G_,k_,c_,True,None,None,time.time()); _gov_save(G_); return dict(r_,recorded=True)
+        except Exception:
+            _one_undo(P_,was_); raise
+        _one_undo(P_,was_)
         return dict(ok=False,code='gone',undone=True,error='הבקשה בוטלה בזמן ההפעלה; האישור לא נרשם')
 ARX={'a':None,'t':0,'busy':False}; DVX={'v':None,'t':0}
 def arena():
@@ -2947,7 +3063,9 @@ def halt_all(why='עצירה כללית מהדף',wait_s=90.):
     if ES('gov_stop_ends',True):
         try: ks_=[k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith('harvest_real:')]
         except Exception: ks_=[]
-        for k_ in sorted(set(ks_)|{'harvest_real:'+n_ for n_ in list(ACCTS.keys())}):
+        # V0.11 (RISK-1 fix round; engine_safety.one_down_only): and a waiting request for the one decision's steps above V7 (it was applied 24 hours
+        # later under the stop, and was on once the user resumed)
+        for k_ in sorted(set(ks_)|{'harvest_real:'+n_ for n_ in list(ACCTS.keys())}|({'one_real'} if ES('one_down_only',True) else set())):
             try: gov_cancel(k_,why,sync=False)
             except Exception as e_: log('halt_all gov_cancel',k_,repr(e_)[:160])
     if not ES('halt_parallel'):
@@ -3090,7 +3208,7 @@ def stall_exit(why):
     try: flush_rec()
     except Exception: pass
     time.sleep(2); os._exit(2)
-HBL={'t':None,'th':None,'late':None}       # V0.11 (S0-27): when heartbeat_loop's pass began, its thread, and since when the pulse said it is late
+HBL={'t':None,'th':None,'late':None}       # V0.11 (S0-27): when heartbeat_loop last moved on (its pass began, a task returned: _hbl_moved), its thread, and since when the pulse said it is late
 def pulse_loop(every_s=60):
     """V0.11 (S0-27, engine_safety.hb_pulse, default on): the heartbeat line (state/heartbeat.csv: the guardian and the install finder read it)
     from a thread that does nothing else. Until V0.11 heartbeat_loop wrote it between its ~10 minute tasks, so one slow task (an executor's
@@ -3109,8 +3227,8 @@ def _stack_of(th):
     except Exception: return ''
 def hbl_watch(now=None):
     """V0.11 (S0-27): heartbeat_loop runs the stall guard, governance, the liveness and twin checks; with the pulse on, its hang no longer
-    stops the heartbeat. Said once (the log with its stack, Telegram) when its pass is older than engine_safety.hb_loop_alert_s (600 s), and
-    once when it moves again. Returns 'late' while it is."""
+    stops the heartbeat. Said once (the log with its stack, Telegram) when it has not moved on for engine_safety.hb_loop_alert_s (600 s: since
+    its pass began, or a minute task returned or was waited out, _hbl_moved), and once when it moves again. Returns 'late' while it is."""
     now=time.time() if now is None else now; t_=HBL.get('t')
     if t_ is None: return None
     if now-t_>float(ES('hb_loop_alert_s',600) or 600):
@@ -3121,6 +3239,10 @@ def hbl_watch(now=None):
     if HBL.get('late') is not None: HBL['late']=None; log('heartbeat loop moving again'); tg('✅ לולאת משימות הרקע של המנוע חזרה לרוץ.')
     return None
 OPST={}                                     # V0.11 (S0-27): the minute tasks' threads (ops_call): name -> thread, start, limit, stuck, calls
+def _hbl_moved():
+    """V0.11 (S0-27): heartbeat_loop moved on (a minute task returned, or its wait ran out): hbl_watch measures from here. Until this a pass
+    that waited out several tasks stuck at once (60 s, then up to ops_task_limit_s for each of its 7 tasks) passed hb_loop_alert_s and was told as stuck"""
+    if HBL.get('th') is threading.current_thread(): HBL['t']=time.time()
 def _ops_stuck(name,r_):
     r_['stuck']=True; log('ops task stuck',name,f"{time.time()-r_['t']:.0f}s",_stack_of(r_.get('th')))
     tg(f"⚠️ משימת הרקע '{name}' לא חזרה אחרי {time.time()-r_['t']:.0f} שניות. הדופק ושאר המשימות ממשיכים; היא לא תורץ שוב עד שתחזור.")
@@ -3133,7 +3255,8 @@ def ops_call(name,fn,*a,quiet=False):
     r_=OPST.get(name)
     if not ES('ops_isolated',True):
         if r_ and r_['th'].is_alive(): return None
-        return fn(*a)
+        try: return fn(*a)
+        finally: _hbl_moved()
     now=time.time()
     if r_ and r_['th'].is_alive():
         if not r_.get('stuck') and now-r_['t']>r_['limit']: _ops_stuck(name,r_)
@@ -3146,7 +3269,7 @@ def ops_call(name,fn,*a,quiet=False):
         except Exception:
             if not quiet: log(name,traceback.format_exc()[-300:])
     th=threading.Thread(target=body,name='ops_'+name,daemon=True); OPST[name]=dict(th=th,t=now,limit=lim,stuck=False,n=(r_ or {}).get('n',0)+1)
-    th.start(); th.join(lim)
+    th.start(); th.join(lim); _hbl_moved()
     if th.is_alive() and not OPST[name].get('stuck'): _ops_stuck(name,OPST[name])
     return None
 def _twins_perf(): twins_tick(); perf_restart_auto()
@@ -3244,6 +3367,16 @@ class PaceSkip(Exception): pass
 PACE={'ema':None,'last':{},'mode':'every bar'}
 PXD={}                     # V0.06: the last daily run of each paper account (D, V3, V4; V0.11: V5 and V6), marked to the price on the bars in between
 PPR={'pr':None,'n':0}      # V0.06: the number of the daily preparation (a new pr object = a new preparation)
+def paper_prep(pr):
+    """V0.06: a new pr object is a new preparation (PPR['n'] counts them; mainloop's pday_). V0.11 (B6 fix round, engine_safety.pace_skip_prep,
+    default on): a new preparation drops the paper accounts' last runs (PXD: D, V3, V4, V5, V6), so between the daily runs each is marked to
+    the price only from a run of THIS preparation; one that failed on the preparation's first bar is run again on the next bars and reported
+    (stage_fail), as one that never ran in this process. V0.10 (and B6) marked it all day from the holdings of the preparation before, with
+    no retry. Off = V0.10."""
+    if PPR['pr'] is not pr:
+        PPR['pr']=pr; PPR['n']+=1
+        if ES('pace_skip_prep',True):
+            for k_ in ('d','v3','v4','v5','v6'): PXD.pop(k_,None)
 def pace_note(total_s):
     """9.9.17: how long a bar takes on THIS computer (a moving average over about 12 bars), and what follows from it. Nothing about the
     money path changes with it: only how often the paper control accounts are recomputed. A fast computer runs everything every bar."""
@@ -3629,7 +3762,7 @@ def mainloop():
             try: xp_real_fills()                       # V0.03: every real fill also goes to the experience store (9.0.5)
             except Exception: log('experience fills',traceback.format_exc()[-300:])
             if money_ok: set_(decision_time=dt.datetime.now(dt.timezone.utc).isoformat()[:19],phase='פעיל')
-            if PPR['pr'] is not pr: PPR['pr']=pr; PPR['n']+=1
+            paper_prep(pr)                             # V0.11 (B6 fix round): a new preparation drops the paper accounts' last runs (engine_safety.pace_skip_prep)
             pday_=PPR['n'] if ES('paper_daily') else None
             paper_now=pace_due('paper',bar,day=pday_) if pday_ is not None else True
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
@@ -4433,7 +4566,9 @@ def _hv_reserve_sync(only=None,wait=None):
     P_=_gov_load().get('pending') or {}
     for n_,b_ in list(ACCTS.items()):
         if b_ is None or (only is not None and n_!=only): continue
-        p_=P_.get('harvest_real:'+n_); on_=bool(p_); bud_=(p_.get('args') or {}).get('budget') if p_ else None
+        p_=P_.get('harvest_real:'+n_)
+        try: on_=bool(p_); bud_=(p_.get('args') or {}).get('budget') if p_ else None
+        except Exception as e_: log('harvest reserve',n_,repr(e_)[:200]); continue      # a request of the wrong shape: logged, the next account (as V0.10)
         lk_=getattr(b_,'lock',None) if wait is not None else None
         if lk_ is not None:
             try: same_=bool(b_.safe('hv_reserve_nolock',True)) and bool(b_._hv_reserve_same(on_,bud_))      # nothing changes: no lock (V0.11 B0)
@@ -4543,11 +4678,16 @@ def gov_tick():
         a_=p_.get('args') or {}; r_=dict(ok=False,error='לא מוכר')
         try:
             # V0.11: the AI authority applied and recorded in one step (_gov_ai_apply; engine_safety.gov_ai_atomic, off = V0.10)
-            if k_=='ai_authority': r_=_gov_ai_apply(k_,p_) if ES('gov_ai_atomic',True) else AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
+            # V0.11 (B6 fix round): the AI's authority approved on the authority's card is checked again as the authority's other proposals (AUTH.apply)
+            if k_=='ai_authority' and _gov_by_auth(p_) and not _auth_live(): r_=dict(ok=False,code='authority',error='הסמכות כבויה או קפואה, ולכן הסמכות של מוח AI שאישרת בכרטיס שלה לא הופעלה')
+            elif k_=='ai_authority': r_=_gov_ai_apply(k_,p_) if ES('gov_ai_atomic',True) else AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
             elif k_.startswith('harvest_real:'): r_=_gov_harvest_apply(k_,p_)
             elif k_.startswith('authority:'): r_=authority_apply(k_.split(':',1)[1],a_)      # V0.11 (S0-21): an approved proposal of the authority
             elif k_=='one_real': r_=_gov_one_apply(k_,p_)      # V0.11 (RISK-1): the user's approval of the one decision's steps above V7
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
+        if k_=='ai_authority' and (r_ or {}).get('ok') and _gov_by_auth(p_):
+            try: AUTH.ai_approved()            # V0.11 (B6 fix round): it belongs to the authority (turning the authority off turns it off)
+            except Exception as e_: log('governance','ai by authority',repr(e_)[:160])
         r_=r_ or {}; ok_=bool(r_.get('ok')); t_=time.time()
         if ok_ and r_.get('recorded'):          # V0.10: applied and recorded in one step under the account's lock (_gov_harvest_apply)
             tg(f"✅ {p_.get('he')}: נכנס לתוקף"); continue
@@ -5008,6 +5148,14 @@ def loop_seed(pr,r7,day):
         except Exception: why_[f_]=traceback.format_exc()[-120:]
     n_=LOOP.seed({f_:hist_[f_] for f_ in want_ if f_ in hist_},day)
     log('loop seed',n_,'families from history',[f_ for f_ in want_ if f_ in hist_],'failed' if why_ else '',why_ or '',round(time.time()-t0,1),'s'); return n_
+def hv_book(R_,px):
+    """9.9.3 (K3): one account's real harvest sleeve for the envelope's loss limits (loop.hv_limits): its value (cash + open lots at px) and
+    the budget put in. V0.11 (B4 fix round): less what a release paid out to the core (livebot.hv_release_cash, live.safety.hv_release_v2:
+    the ladder's realized profit, when its budget stays at what its open lots cost), so that payout is a flow, not a day loss or a drawdown.
+    With hv_release_v2 off nothing is paid out: V0.10's books."""
+    return dict(value=float(R_.get('cash') or 0)+sum(float(l_.get('q') or 0) for l_ in (R_.get('lots') or []))*float(px),budget_in=float(R_.get('budget_in') or 0)-float(R_.get('paid_out') or 0))
+
+
 def loop_job(pr,r7,px):
     """8.2: one row a day for every family, the verdicts, and on Mondays the decisions (inside the envelope, else proposals)."""
     day=pr['day']; s=snapshot(); vals={}
@@ -5039,7 +5187,7 @@ def loop_job(pr,r7,px):
             if px and (b_.st.get('harvest') or {}).get('mode') in ('real','paused'):        # 9.9.3 (K3): open lots marked to market, and the sleeve for the envelope limits
                 fe_=float(R_.get('fee') or .0025)
                 hv_lots+=[dict(open=True,pnl=float(px)*(1-fe_)/(float(l_['ent'])*(1+fe_))-1) for l_ in (R_.get('lots') or []) if l_.get('ent')]
-                hv_books[n_]=dict(value=float(R_.get('cash') or 0)+sum(float(l_.get('q') or 0) for l_ in (R_.get('lots') or []))*float(px),budget_in=float(R_.get('budget_in') or 0))
+                hv_books[n_]=hv_book(R_,px)
             capped=capped or bool((b_.st.get('harvest') or {}).get('stop_buys'))
         except Exception: log('loop values',traceback.format_exc()[-300:])
     try:
@@ -5286,9 +5434,11 @@ def control_view():
     put('swing',lambda: dict(on=bool((st_.get('swing_ok') or {}).get('on'))))
     put('lab_rule',lambda: dict(on=bool((b_.cfg.get('lab_rules') if b_ else None)),rules=list((b_.cfg.get('lab_rules') or []) if b_ else [])))
     put('experiment',lambda: dict(on=(st_.get('experiment') or {}).get('state')=='on',id=(st_.get('experiment') or {}).get('id')))
-    go_=gov_of('one_real')      # V0.11 (RISK-1): the one decision's steps above V7 (engine_safety.one_down_only)
-    put('one_real',lambda: dict(on=bool(CNS.approved(one_paper().st.get('route'))),down_only=bool(ES('one_down_only',True)),pending=(go_.get('pending') or {}).get('at_s'),last=go_.get('last'),
-                                delay_h=go_.get('delay_h') if go_.get('on') else 0))
+    od_=bool(ES('one_down_only',True))
+    if od_:          # V0.11 (RISK-1): the one decision's steps above V7 (engine_safety.one_down_only; fix round: off = V0.10's page, no such row)
+        go_=gov_of('one_real')
+        put('one_real',lambda: dict(on=bool(CNS.approved(one_paper().st.get('route'))),down_only=True,real=one_on_real(),pending=(go_.get('pending') or {}).get('at_s'),last=go_.get('last'),
+                                    delay_h=go_.get('delay_h') if go_.get('on') else 0))
     put('envelope',lambda: dict(on=bool((LOOP.st.get('envelope') or {}).get('on'))))
     put('route_accept',lambda: dict(waiting=sum(1 for p_ in (LOOP.st.get('pending') or {}).values() if p_.get('state')=='waiting')))
     put('autonomy',lambda: dict(on=LOOP.level()>0,level=LOOP.level()))
@@ -5323,7 +5473,9 @@ def control_view():
     ls_=None
     try: ls_=x28_loop().st.get('mode')
     except Exception: pass
-    return dict(ok=True,consent=CNSN.kinds_view(),state=S_,log=CNSN.log_tail(50),authority=dict(on=bool(au_.get('on')),frozen=au_.get('frozen')),lessons_mode=ls_,
+    kv_=CNSN.kinds_view()
+    if not od_: kv_=dict(kv_,kinds={k_:v_ for k_,v_ in (kv_.get('kinds') or {}).items() if k_!='one_real'})      # V0.11 (RISK-1 fix round): as V0.10's page
+    return dict(ok=True,consent=kv_,state=S_,log=CNSN.log_tail(50),authority=dict(on=bool(au_.get('on')),frozen=au_.get('frozen')),lessons_mode=ls_,
                 continued=CONTINUED,acct='main' if 'main' in ACCTS else (next(iter(ACCTS),None)),margin=(next(iter(MARG),None) if MARG else None))
 def influence_view():
     """V0.02: every part and every loop family, its channel to money, what it does now and what it needs (unified.influence)"""
@@ -5380,33 +5532,49 @@ def authority_set(action,kind=None,confirm=None):
     b_=ACCTS.get('main') or LVB; q_=(b_.last_quote if b_ else None) or {}; ls_=x28_loop() if cfgv('lessons','on',True) else None
     if action=='on': return AUTH.set(True,equity=b_.equity(q_) if b_ and q_ else None,lessons=ls_,aib=AIB)
     if action=='off':
-        for k_ in list((_gov_load().get('pending') or {})):          # V0.11 (S0-21): turning the authority off cancels the approvals it waits on
-            if k_.startswith('authority:'): gov_cancel(k_,'הסמכות כובתה')
+        for k_,p_ in list((_gov_load().get('pending') or {}).items()):          # V0.11 (S0-21): turning the authority off cancels the approvals it waits on
+            if k_.startswith('authority:') or (k_=='ai_authority' and _gov_by_auth(p_)): gov_cancel(k_,'הסמכות כובתה')      # B6 fix round: the AI's from its card too
         return AUTH.set(False,lessons=ls_,aib=AIB)
     if action=='release': return AUTH.release()
-    if action=='approve': return authority_approve(str(kind or ''),confirm)
+    if action=='approve' and ES('authority_reduce_only',True): return authority_approve(str(kind or ''),confirm)      # B6 fix round: off = V0.10 (no proposal is approvable)
     return dict(ok=False,error='פעולה לא מוכרת')
 def loop_view_auth():
     """/api/loop: the loop's view; V0.11 (S0-21): its authority card says the authority only lowers risk by itself (engine_safety.authority_reduce_only)"""
     v_=LOOP.view()
     if ES('authority_reduce_only',True): v_['authority']=dict(v_.get('authority') or {},reduce_only=True)
+    elif 'proposals' in (v_.get('authority') or {}): v_['authority']={k_:x_ for k_,x_ in v_['authority'].items() if k_!='proposals'}      # B6 fix round: off = V0.10 (none on the card)
     return v_
 def authority_approve(kind,confirm=None):
     """V0.11 (S0-21): the user's click on a proposal of the authority (the card on the live, loop and control pages). It raises risk, so it
     takes effect after the governance delay (24 hours, cancellable on the control page; at once when the delay is off) and the authority
-    checks it again then (AUTH.apply). The AI's authority is the AI page's own request (the same 24 hours and the same check)."""
+    checks it again then (AUTH.apply). The AI's authority is the AI page's own request (the same 24 hours and the same check); B6 fix round:
+    approved here it is marked by='authority', so it belongs to the authority (cancelled or turned off with it, not applied while it is frozen).
+    With engine_safety.authority_reduce_only off there is no such action (V0.10; authority_set)."""
     P_=((LOOP.st.get('authority') or {}).get('proposals') or {}).get(kind)
     if not P_: return dict(ok=False,error='אין הצעה כזו של הסמכות עכשיו (אולי היא כבר לא בתוקף)')
     if kind=='ai':
+        # V0.11 (B6 fix round): approved here it belongs to the authority: by='authority' (turning the authority off cancels it while it waits and
+        # turns it off once applied: AUTH.ai_approved, ai_by_authority; not applied while the authority is off or frozen: gov_tick)
+        if not _auth_live(): return dict(ok=False,error='הסמכות כבויה או קפואה')
         vd_=((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')
-        if not gov_delay_on(): return AIB.set_authority(True,confirm,vd_)
-        r_=gov_request('ai_authority','מוח AI מקבל סמכות על יעד הליבה',dict(on=True,confirm=confirm),check=lambda: CNSN.ok('ai_authority',confirm),err=consent_err('ai_authority'),pre=lambda: AIB.authority_block(vd_))
+        if not gov_delay_on():
+            r_=AIB.set_authority(True,confirm,vd_) or {}
+            if r_.get('ok'): AUTH.ai_approved()
+            return r_
+        r_=gov_request('ai_authority','מוח AI מקבל סמכות על יעד הליבה',dict(on=True,confirm=confirm,by='authority'),check=lambda: CNSN.ok('ai_authority',confirm),err=consent_err('ai_authority'),pre=lambda: AIB.authority_block(vd_))
         r_['gov']=gov_of('ai_authority'); return r_
     if not CNSN.ok('route_accept',confirm): return dict(ok=False,error=consent_err('route_accept'),need_confirm=True)
     a_=dict(kind=kind,f=P_.get('f'),id=P_.get('id'))
     if not gov_delay_on(): return authority_apply(kind,a_)
     he_='הסמכות: '+str(P_.get('he') or kind)+(f" ({P_.get('f')})" if P_.get('f') else (f" ({P_.get('id')})" if P_.get('id') else ''))
     return gov_request('authority:'+kind,he_,a_,pre=lambda: None if (LOOP.st.get('authority') or {}).get('on') and not (LOOP.st.get('authority') or {}).get('frozen') else 'הסמכות כבויה או קפואה')
+def _gov_by_auth(p_):
+    """V0.11 (B6 fix round): a waiting AI-authority request made by the approve button on the authority's card (args by='authority', written
+    by authority_approve only: the AI page's route builds its own args, so a 'by' in a request's body never gets here)"""
+    return ((p_ or {}).get('args') or {}).get('by')=='authority'
+def _auth_live():
+    """V0.11 (B6 fix round): the authority is on and not frozen (what AUTH.apply checks before an approved proposal)"""
+    A_=LOOP.st.get('authority') or {}; return bool(A_.get('on')) and not A_.get('frozen')
 def authority_apply(kind,args):
     """V0.11 (S0-21): an approved proposal of the authority, applied now (gov_tick when it comes due), checked again by AUTH.apply"""
     auth_sync(); b_=ACCTS.get('main') or LVB; ls_=x28_loop() if cfgv('lessons','on',True) else None
@@ -5998,6 +6166,15 @@ def x28_lessons_failed(why):
 def x28_lessons_alert(why):
     if time.time()-float(X28.get('lerr_tg') or 0)>=3600:
         X28['lerr_tg']=time.time(); tg('⚠️ מעגל הטעויות לא נקרא בנר הזה: אין כניסות חדשות בקניית הטווח, בתנודה, בקציר ובמעבדה (הליבה של V7 והמכירות ממשיכות). '+str(why or '').strip()[:160])
+def x28_stamp_last(now,P_=None):
+    """V0.11 (B5 fix round, S0-15): the last good confidence stamp, for the lessons when this build's stamp failed, only while it is younger
+    than engine_safety.x28_max_age_s (900 s; 0 = no limit, as the cache of V0.10). Older: None, so a min_edge lesson resolves to an entry
+    block (fail-closed: the measured edge is not known now). B5 used the last good stamp of any age."""
+    try:
+        mx_=float(ES('x28_max_age_s',900) or 0); s_=X28.get('stamp_last'); age_=now-float(X28.get('stamp_last_t') or 0)
+        if P_ is not None and s_ is not None: P_['stamp_age_s']=round(age_)
+        return s_ if s_ is not None and (mx_<=0 or age_<mx_) else None
+    except Exception: return None
 def x28_extra(force=False):
     """What every account's plan carries from 9.9.24: lessons (the error loop's part: entry blocks, size factors, the rule gates a
     promoted lesson lifts), stamp (the confidence stamp per sleeve and order size), realizable (the measured percent per frame).
@@ -6005,7 +6182,8 @@ def x28_extra(force=False):
     V0.11 (S0-15, engine_safety.failclosed_parts): the summary, the stamp, the lessons and the realizable percents are each made in their
     own try (V0.10: one try, so a summary of the wrong shape dropped every lesson in force, silently). A lessons part that fails (or a
     lessons.json that exists and cannot be read) gives the fail-closed part (x28_lessons_failed) with a message at most once an hour; a
-    failed stamp leaves the lessons resolved against the last good stamp. The outer error returns the last extra only while it is younger
+    failed stamp leaves the lessons resolved against the last good stamp while it is younger than x28_max_age_s (B5 fix round; older: no
+    stamp, so min_edge blocks). The outer error returns the last extra only while it is younger
     than engine_safety.x28_max_age_s (900 s; 0 = no limit, V0.10), else the fail-closed part. X28['parts'] says which part was made.
     Off = V0.10 (x28_extra_v010)."""
     if not ES('failclosed_parts',True): return x28_extra_v010(force)
@@ -6017,13 +6195,13 @@ def x28_extra(force=False):
             try: summ=x28_summ()
             except Exception: log('x28 summary',traceback.format_exc()[-300:]); summ=None; P_['summary']='failed'
             if cfgv('stamp','on',True):
-                try: ok_=bool((x28_file('state/hist28.json','hist') or {}).get('ok')); st_=STM.for_plan(summ,store_ok=ok_); P_['stamp']='ok'; X28['stamp_last']=st_
+                try: ok_=bool((x28_file('state/hist28.json','hist') or {}).get('ok')); st_=STM.for_plan(summ,store_ok=ok_); P_['stamp']='ok'; X28['stamp_last']=st_; X28['stamp_last_t']=now
                 except Exception: log('x28 stamp',traceback.format_exc()[-300:]); st_=None; P_['stamp']='failed'
             else: P_['stamp']='off'
             if cfgv('lessons','on',True):
                 try:
-                    lo_=x28_loop(); lp=lo_.plan(st_ if P_.get('stamp')!='failed' else X28.get('stamp_last'))
-                    if getattr(lo_,'load_error',None): raise RuntimeError('state/lessons/lessons.json: '+str(lo_.load_error)[:120])
+                    lo_=x28_loop(); lp=lo_.plan(st_ if P_.get('stamp')!='failed' else x28_stamp_last(now,P_))
+                    if getattr(lo_,'load_error',None): raise RuntimeError('state/lessons/lessons.json לא נקרא (תקן או מחק אותו; עותק נשמר לצדו): '+str(lo_.load_error)[:100])
                     P_['lessons']='ok'
                 except Exception:
                     tb_=traceback.format_exc(); log('x28 lessons',tb_[-300:]); P_['lessons']='failed'; lp=x28_lessons_failed(tb_.strip().splitlines()[-1]); x28_lessons_alert(tb_.strip().splitlines()[-1])
@@ -6056,7 +6234,12 @@ def x28_extra(force=False):
             return out
         except Exception: return X28.get('extra') or {}
 def x28_extra_v010(force=False):
-    """V0.10's x28_extra (engine_safety.failclosed_parts off): one try; on an error the last extra, of any age, or {}."""
+    """V0.10's x28_extra (engine_safety.failclosed_parts off): one try; on an error the last extra, of any age, or {}.
+    B5 fix round: what the switch on left behind is dropped first, so turning it off gives V0.10 at once: the parts it recorded (plan_parts
+    merged a stale parts.lessons 'failed', and the executor's plan_parts_gate kept blocking the sleeves other than the core) and a cached
+    fail-closed lessons part (V0.10 would have reused it, of any age)."""
+    if X28.get('parts') is not None: X28['parts']=None
+    if isinstance(X28.get('extra'),dict) and ((X28['extra'].get('lessons') or {}).get('failed')): X28.update(extra=None,extra_t=0.)
     try:
         now=time.time()
         if not force and X28['extra'] is not None and now-X28['extra_t']<60: return X28['extra']
@@ -6982,7 +7165,7 @@ class H(BaseHTTPRequestHandler):
                 if r_s is False: return self.send_(J({'ok':False,'error':'הבוט בתיקייה ההיא עדיין רץ. סגור את החלון שלו ונסה שוב.'}),jt)
                 # V0.11 (S0-23, continuity.safe_move): whether that bot is stopped for sure goes with the staged continue, so the restart moves its
                 # parts at once (a bot that did not answer and may still run is not moved: the restart waits for it)
-                st_=UPG.stop_confirmed(src_['folder'],r_s) if cfgv('continuity','safe_move',True) else None
+                st_=UPG.stop_confirmed(src_['folder'],r_s,home=HOME) if cfgv('continuity','safe_move',True) else None
                 # V0.08: a folder that already continued another one gives that one its state back first (back_first)
                 r_=UPG.stage_continue(HOME,src_['folder'],back_first=os.path.exists(f'{HOME}/state/continued.json'),stopped=st_); log('continue staged from',src_['folder']); threading.Timer(2.,lambda: orderly_exit(5,'המשך מתיקייה קודמת')).start()
                 return self.send_(J(dict(r_,restart=True)),jt)
@@ -7210,6 +7393,11 @@ class H(BaseHTTPRequestHandler):
                 # cancel gives the dollars set aside back in this account only, under the lock the sale already holds (gov_cancel), so two sales
                 # at the same moment on two accounts do not wait for each other's lock
                 cx_={}; bf_=(lambda: cx_.update(gov_cancel('harvest_real:'+bot.name,'מכירת חירום'))) if ES('gov_stop_ends',True) else None
+                if bf_ is not None and bot.name=='main' and ES('one_down_only',True):
+                    # V0.11 (RISK-1 fix round): the sale of the main account (the one decision's real route moves its core) also ends a waiting
+                    # request for steps above V7; a cancel that fails does not stop the sale (_one_cancel), and the request is not applied while stopped
+                    def bf_(bf0_=bf_):
+                        cx_['one_cancelled']=bool(_one_cancel('מכירת חירום').get('cancelled')); bf0_()
                 r=bot.liquidate(b.get('confirm'),before=bf_)
                 if cx_.get('cancelled'): r['note']=((r.get('note') or '')+' הבקשה הממתינה להעביר את קציר הטווח לכסף אמיתי בוטלה.').strip()
             elif a=='order': r=bot.manual_order(b.get('side'),b.get('kind'),b.get('usd'),b.get('btc'),b.get('price'))

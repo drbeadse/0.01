@@ -19,7 +19,10 @@ a chase's re-send after a refusal counts, the 9.9.5 twin rule holds in modes ent
 B3 (S0-03, S0-04, S0-08): the user's manual lot through a mode change and the emergency sale (counted once, and gone with the BTC); a cap of one
 order under the exchange minimum (sells and forced exits go out, set_risk refuses it, the harvest's resting buy is not re-sent under a cap); sizes
 under the minimum checked at the order's own price with the fee (the harvest typed hv_no_cash, the depth split, dormant sleeves on the page) and
-a refused range buy tried again in its window. The same executors and mock.
+a refused range buy tried again in its window. The same executors and mock. Its fix round: a stored cap under a minimum that rose no longer refuses the
+page's save (a lower dial goes through, only a changed cap is checked), a cut sell leaves no rest the exchange would refuse, a cap under one lot divides
+by nothing, a live start ends the manual lot kept aside by an older shadow, dormant records go when their sleeve stops sizing buys (and at a release
+and a mode change), and the harvest's pause stores its own code with fit_min on.
 B4 (S0-05, S0-06, S0-09, S0-12): the harvest's release of the money it cannot use (the cash itself, once, by the reason's gate code, the budget kept
 at what the open lots cost); one formula for the free dollars (the buys sent since the last balance read, a partly filled harvest buy counted once,
 a harvest in shadow with real lots); the dollar books (usd_drift, a warning) and a hidden fee only when it is plausible; the gap from the paper twin
@@ -28,22 +31,43 @@ B5 (S0-13, S0-14, S0-15, S0-16): a safety part of the plan that fails (data qual
 allocator) blocks instead of vanishing, with a money-path alert; the on-chain hold survives a locked or unreadable core_hold.json (the core keeps
 its target, never the reduced one by accident); the executor's 'except: pass' on plan parts fails closed for the sleeves other than the core; a
 step whose guards raise pauses new buys and still saves, failing steps are told, the guardian watches each executor's step_ok, and a twin that
-did not load is a money-path failure. The engine's own functions and the same executors and mock.
+did not load is a money-path failure. The engine's own functions and the same executors and mock. Its fix round: a core_hold.json write that failed
+keeps the newer target in memory over a file that still reads, an entry of the wrong shape is a hold that cannot be read, a lower AI or champion target
+still goes through while the core keeps its target, a sale under the guards' pause only while the price interlocks check out on their own (and the
+pause ends when its switch is turned off), failclosed_parts off drops the parts it recorded, a repaired lessons.json is read again without a restart
+and never written over while unreadable (lessons.load_failclosed), and the last good stamp only while younger than x28_max_age_s.
 B6 (S0-18, S0-19, S0-20, S0-21): a paper V5 that fails on a prep's first bar no longer takes the rest of the bar with it; the frozen arena is not
 replayed every hour (and parts frozen on purpose are not 'stale'); a lesson never touches V7's core; the authority lowers risk by itself and
-proposes what raises it (the AI's authority, the champion, an expanding lesson), applied only after your click and the 24-hour delay.
+proposes what raises it (the AI's authority, the champion, an expanding lesson), applied only after your click and the 24-hour delay. Its fix
+round: the ladder at level 2 that the V0.10 authority set itself goes back to level 1 (yours stays), the AI approved on the authority's card is
+the authority's (cancelled or turned off with it, not applied while frozen), no proposal is approvable, shown or stored with the switch off, a new
+preparation drops the paper accounts' last runs (a V5 that failed on its first bar is tried again), and every PaceSkip handler reads PXD.
 B7 (S0-22, S0-23, S0-24, S0-25): one engine per bot folder (engine.lock) and the computer-wide guard taken before anything reads or writes state;
 an earlier bot that did not answer is moved only when nothing says it still runs, as one transaction that a crash cannot split; a folder's
 real-account files come only from the same main account; the recomputed paper ledgers and the hash-chained decision record are not mixed.
 Real engine starts in throwaway folders, and this package's upgrade.py and lineage.py on mock folders with mock keys and amounts.
+Its fix round: the rollback no longer moves this folder's keys and learn/ into a keyless earlier folder (a step whose aside was never done is not
+undone; the plan is checked before anything moves), the source's engine.lock is held for the whole move, Windows reads only EACCES/EDEADLOCK as a held
+lock, a port another program answers on no longer holds a continue for good and a confirmed stop that did not finish in time is retried (dropped
+once this folder has keys of its own: continuity.pending_retry), a journal that cannot be written never leaves a split, an unfinished rollback is
+kept and tried again, and upgrade.py --move-back holds this folder's lock.
 B8 (S0-26, S0-27): the guardian counts a bar as decided only when the account's plan for real money was made (each live account on its own
 bars, by when the line was written, read back past 16 KB and into last month's file), and a stale heartbeat is no stall while fresh plans
 for real money are written after it stopped; the engine's heartbeat comes from a thread of its own (which also watches heartbeat_loop), each
 minute task runs in its own thread with a limit, and the minute's reserve sync no longer waits out an executor's lock. The real guardian.py
-against the mock CEX.IO and fake clients per account, and the engine's own loop code with stub tasks.
+against the mock CEX.IO and fake clients per account, and the engine's own loop code with stub tasks. Its fix round: an account's episode ends when it
+gets its plans again (a second stop of it is handled, also while another account's episode goes on), a stop of the whole engine cancels in every
+live account once per stop, the executors of the accounts that still get their plans stay watched, a harvest request of the wrong shape is
+logged and skipped as in V0.10, and a pass that waits out several stuck tasks is slow, not 'heartbeat_loop stuck'.
 B9 (RISK-1, RISK-2, RISK-3: the report's section 2.ב): the one decision's real route only lowers the core's exposure below V7 until your click came
 through the 24 hours (and never by more than the approval covers); the margin ladder no longer moves to real money or to full size by itself; every
-HTTP route and code path that can raise real-money exposure is classified and driven (no approval or a forged body flag changes nothing)."""
+HTTP route and code path that can raise real-money exposure is classified and driven (no approval or a forged body flag changes nothing). Its fix
+round: leaving real (or approve: false) and the cancel of a waiting request are one step under the governance lock, and a request whose cancel failed
+is not applied (the route not in real, or the approval taken back after it was asked); the approval never turns the route to real and is asked only
+in real; a save or a record that fails takes the approval back; "turn off all real money" and the main account's emergency sale end a waiting
+request, which is not applied during a stop; the control page with the switch off is V0.10's; the margin ladder's "ready" is said once per step
+across restarts, the click it asks for opens at its half size and full size is a click too; pre_approve(true) is refused cleanly; the route
+list also sees the "in (...)" form and classes the execution check (two real minimum orders) and the restore."""
 import os, sys, json, time, threading, http.client, shutil
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'
@@ -1192,11 +1216,12 @@ sect('S0-03', s03)
 # ---- B3 / S0-04 (E05): max_order_usd under the exchange minimum (mock minimum 10$)
 def s04():
     b_ = bot2(usd=80., btc=0.0006, max_order_usd=9.); b_.st['pauses'] = {}; q_ = b_.last_quote
-    rt_ = b_._place('harvest', 'sell', 0.0003, round(q_['ask'] * 1.01, 1)); rf_ = b_._place('swing', 'sell', 0.0003, round(q_['bid'] * .99, 1), force=True)
+    # (B3 fix round: 0.0005 BTC, so the rest after one minimum order is itself over the minimum; a smaller rest goes out with it: B3x-4)
+    rt_ = b_._place('harvest', 'sell', 0.0005, round(q_['ask'] * 1.01, 1)); rf_ = b_._place('swing', 'sell', 0.0003, round(q_['bid'] * .99, 1), force=True)
     ry_ = b_._place('core', 'buy', 0.0003, round(q_['bid'] * .95, 1))
     check('S0-04a. cap 9$ under the 10$ minimum: a take-profit sell goes out as one minimum order (>= 10$), a forced exit goes out whole (0.0003), a buy keeps the user\'s cap (refused) '
           '(V0.10: both sells refused as under the minimum on every step, stops and V7\'s de-risking sells included)',
-          ok_rec(rt_) and float(rt_['qty']) * float(rt_['price']) >= 10. and float(rt_['qty']) < 0.0003 and ok_rec(rf_) and near3(rf_['qty'], 0.0003) and ry_ is None,
+          ok_rec(rt_) and float(rt_['qty']) * float(rt_['price']) >= 10. and float(rt_['qty']) < 0.00025 and ok_rec(rf_) and near3(rf_['qty'], 0.0003) and ry_ is None,
           (rt_ and (rt_['qty'], rt_['price'], rt_.get('status')), rf_ and (rf_['qty'], rf_.get('status')), ry_))
     d0_ = b_.dial(); r1_ = b_.set_risk(max_order_usd=1.); r2_ = b_.set_risk(risk_dial=.5, max_order_usd=5.); c_ = (b_.cfg.get('max_order_usd'), b_.dial())
     r3_ = b_.set_risk(max_order_usd=0.); r5_ = b_.set_risk(max_order_usd=10.2); r4_ = b_.set_risk(max_order_usd=20.)
@@ -1275,6 +1300,74 @@ LSW3 = dict(manual_reset=True, cap_min_floor=True, fit_min=True, bid_window_retr
 check('B3. the new switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; the gate codes sleeve_dormant, bid_retry registered',
       all(cx3_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv3_ for k_, v_ in LSW3.items()) and 'sleeve_dormant' in GA1.GATES and 'bid_retry' in GA1.GATES,
       [k_ for k_, v_ in LSW3.items() if cx3_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv3_])
+
+
+# ---- B3 fix round: the adversarial verifier's findings on S0-03, S0-04 and S0-08. Each check fails on the code before the round and passes now;
+# the switches are the same (live.safety.manual_reset, cap_min_floor, fit_min). Mock amounts only (the mock minimum 10$ at 48,500$).
+def s3x():
+    PAGE3 = dict(risk_dial=.5, max_equity_usd=0., max_order_usd=12., lab_trial_share=.1, reprice_minutes=15., use_post_only=True, use_exchange_stop=False, exec_split=False)
+    b_ = bot2(usd=80., btc=0.0006, max_order_usd=12.)
+    b_.venue.learned['baseMin'] = 0.00026; b_.venue.learned['baseMin_t'] = time.time(); b_.venue._lim = None; mn_ = b_._min_usd_now()
+    r1_ = b_.set_risk(**PAGE3); d1_ = b_.dial(); p1_ = b_.st['core'].get('pending'); c1_ = b_.cfg.get('max_order_usd')
+    r2_ = b_.set_risk(**dict(PAGE3, risk_dial=.4, max_order_usd=12.5)); d2_ = b_.dial(); r3_ = b_.set_risk(**dict(PAGE3, max_order_usd=13.))
+    check('B3x-1. a cap valid when it was saved (12$), then the minimum rises (a learned 0.00026 BTC: 12.61$): the page\'s save with the same cap and a lower dial goes through '
+          '(the dial 0.5, the core resized now, a warning names the minimum); a cap that changes and is still under it is refused (the dial asked with it not applied); 13$ is taken '
+          '(before: every save from the page refused, the dial stayed 1, de-risking blocked)',
+          mn_ and mn_ > 12.36 and r1_.get('ok') and d1_ == .5 and p1_ and '12.87' in str(r1_.get('warn')) and c1_ == 12.
+          and r2_.get('ok') is False and '12.87' in str(r2_.get('error')) and d2_ == .5 and r3_.get('ok') and b_.cfg.get('max_order_usd') == 13.,
+          (mn_, r1_.get('ok'), r1_.get('warn') or r1_.get('error'), d1_, p1_, r2_, d2_, r3_.get('ok'), b_.cfg.get('max_order_usd')))
+    b_ = bot2(usd=80.); hv_real(b_, 30.); steps1(b_, 2, dt=10.); cid_ = (b_.st['harvest'].get('buy') or {}).get('cid'); b_.cfg['max_order_usd'] = 0.0001; err_ = None
+    try: b_._harvest(b_.last_quote)
+    except Exception as e: err_ = repr(e)
+    check('B3x-2. a cap under one lot (0.0001$ from a file: the cut size is 0) with a harvest buy resting: no division by zero; the buy, over the cap, is cancelled '
+          '(before: ZeroDivisionError in the harvest\'s buy part on every step)', cid_ and err_ is None and not mopen('blha', 'BUY'), (cid_, err_, mopen('blha')))
+    b_ = bot2(usd=40., btc=0.0006); b_.st['halt_mode'] = 'entry'; b_.st['core']['btc'] = 0.0003; b_.st['manual'] = dict(lot=0.0003, keep=0.0003); steps1(b_, 1)
+    b_.set_mode('shadow'); steps1(b_, 1); ml_ = dict(b_.st.get('manual_live') or {})
+    b_.cfg['safety']['manual_reset'] = False; live1(b_); steps1(b_, 1); gone_ = 'manual_live' not in b_.st
+    b_.st['manual'] = dict(lot=0., keep=0.); b_.st['core']['btc'] = 0.0006; steps1(b_, 1)
+    b_.cfg['safety']['manual_reset'] = True; b_.set_mode('shadow'); steps1(b_, 1); live1(b_); steps1(b_, 2); r_ = rc3(b_)
+    check('B3x-3. live -> shadow (switch on) -> live with manual_reset off ends the live manual lot kept aside; a later live -> shadow -> live (on) brings back the manual lot of '
+          'that time (0), and the core keeps its 0.0006 (before: the old 0.0003 came back and BTC the core managed was the user\'s kept lot again)',
+          near3(ml_.get('lot'), 0.0003) and gone_ and near3(b_.st['manual']['lot'], 0.) and near3(b_.st['core']['btc'], 0.0006) and r_.get('ok'), (ml_, gone_, b_.st['manual'], b_.st['core']['btc'], r_))
+    b_ = bot2(usd=80., btc=0.0015, max_order_usd=9.); b_.st['pauses'] = {}; q_ = b_.last_quote
+    a_ = b_._place('core', 'sell', 0.0004, round(q_['ask'] * 1.01, 1)); c_ = b_._place('harvest', 'sell', 0.0005, round(q_['ask'] * 1.02, 1))
+    b_.cfg['max_order_usd'] = 20.; d_ = b_._place('core', 'sell', 0.0006, round(q_['ask'] * 1.03, 1))
+    b2_ = bot2(safety=dict(cap_min_floor=False), usd=80., btc=0.0006, max_order_usd=20.); b2_.st['pauses'] = {}; e_ = b2_._place('core', 'sell', 0.0006, round(q_['ask'] * 1.03, 1))
+    check('B3x-4. a cut sell leaves no rest under one minimum order: 0.0004 BTC under a 9$ cap goes whole (one minimum order would leave 0.00019, which the exchange refuses '
+          'alone), 0.0005 is still cut to one minimum order, 0.0006 (about 29$) under a 20$ cap goes whole; switch off: V0.10 (cut to 20$) (before: the de-risking chase ended on an unsellable rest)',
+          ok_rec(a_) and near3(a_['qty'], 0.0004) and ok_rec(c_) and float(c_['qty']) < 0.00025 and float(c_['qty']) * float(c_['price']) >= 10. and ok_rec(d_) and near3(d_['qty'], 0.0006)
+          and ok_rec(e_) and float(e_['qty']) * float(e_['price']) <= 20.01, [r__ and (r__['qty'], r__.get('status')) for r__ in (a_, c_, d_, e_)])
+    b_ = bot2(usd=45., lab_rules=['r1']); b_.st['halt_mode'] = 'entry'; b_.cfg['sleeves']['lab'] = True; pl_ = dict(PLAN1, lab=[dict(id='r1', target=1.)]); steps1(b_, 2, plan=pl_)
+    d0_ = 'lab' in (b_.st.get('dormant') or {}); b_.set_risk(lab_rules=[]); steps1(b_, 2, plan=pl_)
+    c2_ = b_.st.get('dormant') or {}; s2_ = b_.status.get('dormant') or {}
+    b_.set_risk(lab_rules=['r1'], confirm=LB.LAB_CONFIRM); steps1(b_, 1, plan=pl_); d3_ = 'lab' in (b_.st.get('dormant') or {}); b_.set_mode('off'); m3_ = b_.st.get('dormant') or {}
+    check('B3x-5. the lab\'s dormant record goes when its rules are removed (the books and the page), it comes back with the rule, and a mode change ends it '
+          '(before: the old record stayed on the page for good)', d0_ and 'lab' not in c2_ and 'lab' not in s2_ and d3_ and not m3_, (d0_, c2_, s2_, d3_, m3_))
+    LOT3 = lambda: [dict(id=1, t=clock(), q=0.0003, ent=48500. * 1.03, lv=48500. * 1.03, tp=60000., amt=15., vol=.02)]
+    b_ = bot2(usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; hv_real(b_, 10.02, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; steps1(b_, 2)
+    d0_ = 'harvest' in (b_.st.get('dormant') or {}); b_.st['pauses'] = {'hold': 'בדיקה'}; steps1(b_, 2); d1_ = 'harvest' in (b_.st.get('dormant') or {})
+    b_.st['pauses'] = {}; steps1(b_, 2, plan=dict(PLAN1, harvest=dict(PLAN1['harvest'], gate=False))); d2_ = 'harvest' in (b_.st.get('dormant') or {})
+    b_.set_harvest(mode='paused'); steps1(b_, 2, plan=PLAN1); d3_ = 'harvest' in (b_.st.get('dormant') or {})
+    b_.set_harvest(mode='real'); steps1(b_, 2, plan=PLAN1); d4_ = 'harvest' in (b_.st.get('dormant') or {}); n4_ = sum(1 for e_ in b_.st['events'] if e_.get('kind') == 'skip' and 'רדום' in str(e_.get('text')))
+    hr_ = b_._harvest; b_._harvest = lambda q: 1 / 0; steps1(b_, 1, plan=PLAN1); b_._harvest = hr_; d5_ = 'harvest' in (b_.st.get('dormant') or {})
+    rl_ = b_.hv_release_cash(); d6_ = 'harvest' in (b_.st.get('dormant') or {}); steps1(b_, 1, plan=PLAN1); d7_ = 'harvest' in (b_.st.get('dormant') or {})
+    check('B3x-6. the harvest\'s dormant record (10.02$, its lot 9.99$) stays through a pause, a closed gate and a step that raised (they say nothing of its size), goes when the '
+          'harvest is paused, comes back when it is real again with no second sleeve_dormant line the same day, and goes when its cash is released to the core '
+          '(before: kept when paused or released, for good)', d0_ and d1_ and d2_ and not d3_ and d4_ and n4_ == 1 and d5_ and rl_.get('ok') and not d6_ and not d7_, (d0_, d1_, d2_, d3_, d4_, n4_, d5_, rl_, d6_, d7_))
+    b_ = bot2(safety=dict(hv_release_v2=False), usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; hv_real(b_, 10.02, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; steps1(b_, 2)
+    h_ = b_.st['harvest']; e0_ = 'harvest' in (b_.st.get('dormant') or {}); h_.update(no_buy='המבחן שנקבע מראש (R3) לא עובר', blocked_kind='test', blocked_since=clock() - 25 * 3600)
+    rr_ = b_._hv_release(); e1_ = 'harvest' in (b_.st.get('dormant') or {})
+    check('B3x-6b. ...with hv_release_v2 off (V0.10\'s release, by the budget) the automatic release ends the record too', e0_ and (rr_ or {}).get('ok') and not e1_, (e0_, rr_, e1_))
+    b_ = bot2(usd=80.); b_.st['dormant'] = dict(swing=dict(want=5., min=10., since=clock(), t=clock() - 27 * 3600, day='x'), bid=dict(want=5., min=10., since=clock(), t=clock(), day='x'))
+    b_.cfg['sleeves'].update(swing=True, bid=True); steps1(b_, 1); k1_ = dict(b_.st.get('dormant') or {}); b_.cfg['sleeves']['bid'] = False; steps1(b_, 1); k2_ = dict(b_.st.get('dormant') or {})
+    check('B3x-7. a range buy or swing record (sized once per window or signal) goes after 26 hours without a new one, or when the sleeve is turned off; a fresh one stays '
+          '(before: kept for good)', 'swing' not in k1_ and 'bid' in k1_ and 'bid' not in k2_, (k1_, k2_))
+    for sw_, want_ in ((dict(hv_release_v2=False), 'pause_hold'), (dict(hv_release_v2=False, fit_min=False), None)):
+        b_ = bot2(safety=sw_, usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; hv_real(b_, 10.02, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; steps1(b_, 2)
+        c0_ = b_.st['harvest'].get('no_buy_code'); b_.st['pauses'] = {'hold': 'בדיקה'}; steps1(b_, 1); c1_ = b_.st['harvest'].get('no_buy_code')
+        if want_: check('B3x-8. with fit_min on and hv_release_v2 off, a pause stores its own code in place of the earlier reason (hv_no_cash -> pause_hold) (before: the old code stayed)', c0_ == 'hv_no_cash' and c1_ == want_, (c0_, c1_))
+        else: check('B3x-8b. ...both switches off: V0.10 (no code at all)', c0_ is None and c1_ is None, (c0_, c1_))
+sect('B3x', s3x)
 
 
 # ======================================================================================================================================
@@ -1478,6 +1571,92 @@ LSW4 = dict(hv_release_v2=True, hv_release_gate=False, one_free_usd=True, usd_re
 check('B4. the new switches: live.safety (V006_SAFE, the safety page) with their defaults in config.example.json and explained in _doc_V0.11; the gate code usd_drift registered',
       all(cx4_['live']['safety'].get(k_) == v_ and LB.V006_SAFE.get(k_, (None,))[0] == v_ and ('live.safety.' + k_) in dv4_ for k_, v_ in LSW4.items()) and 'usd_drift' in GA1.GATES,
       [k_ for k_, v_ in LSW4.items() if cx4_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv4_])
+
+
+# ---- B4 fix round: the adversarial verifier's findings on S0-05, S0-06 and S0-09. Each check fails on the code before the round and passes now;
+# the switches off still give V0.10 (no new switch: each fix sits behind the switch of the change it corrects). Mock amounts only.
+import authority as AU4x
+def ps4x(safety=None, cash=10.02, bi=40.):
+    """a paused harvest (mock 80$ and 0.0006 BTC): one lot (0.0006 BTC at 48,500$, cost 29.10$) whose take-profit sell (49,000$) the exchange
+    has filled half (booked: hv_pending_usd about +14.66$, not in the ladder's cash yet), its cash and budget"""
+    b_ = bot2(safety=safety, usd=80., btc=0.0006); b_.st['halt_mode'] = 'entry'; b_.st['core']['btc'] = 0.
+    hv_real(b_, cash, lots=lot4(q=0.0006, amt=29.1, ent=48500., tp=49000.)); R_ = b_.st['harvest']['real']; R_['budget_in'] = bi; b_.st['harvest']['budget'] = bi
+    steps1(b_, 1); scid_ = b_.st['harvest']['real']['lots'][0].get('sell_cid')
+    with MK.LK: MK.fill(MK.ST['orders'][scid_], 0.0003, 49000.)
+    steps1(b_, 1, dt=31.); b_.set_harvest('paused'); steps1(b_, 1, dt=31.)
+    return b_, scid_
+def b4x_1():
+    def run(safety=None):
+        b_, scid_ = ps4x(safety); pu_ = b_.hv_pending_usd()
+        for _ in range(3): steps1(b_, 1, dt=1800.)          # paused an hour and more: the release
+        h_ = b_.st['harvest']; R_ = h_['real']; a_ = (round(R_['cash'], 4), R_['budget_in'], (h_.get('released') or {}).get('usd'), h_.get('stop_buys'))
+        with MK.LK: MK.fill(MK.ST['orders'][scid_], 0.0003, 49000.)
+        for _ in range(3): steps1(b_, 1, dt=31.)            # the sell completes: its lot closes
+        R_ = b_.st['harvest']['real']; z_ = (round(R_['cash'], 4), R_['budget_in'], len(R_.get('lots') or []), b_.hv_view(b_.last_quote)['real']['pnl_usd'], b_.st['harvest'].get('stop_buys'))
+        return pu_, a_, z_
+    pu_, a_, z_ = run()
+    check('B4x-1a. S0-05 + S0-06: a release while a lot\'s take-profit sell is half filled moves only the cash the ladder holds (10.02$): its cash never goes under 0 and the budget is '
+          '40$ - 10.02$; no loss-cap stop; after the sell completes the cash is its proceeds and the result is the true one (V0.10 + B4: the sell\'s 14.66$ taken out too, cash -14.66$, '
+          'the lot\'s whole cost kept in the budget, a false loss-cap stop, then a budget of 14.44$ shown as a loss with no money behind it)',
+          pu_ > 14. and -1e-6 < a_[0] < .01 and a_[1] == 29.98 and a_[2] == 10.02 and not a_[3] and z_[0] > 29. and z_[1] == 29.98 and z_[2] == 0
+          and abs(z_[3] - (z_[0] - 29.98)) < .01 and not z_[4], (pu_, a_, z_))
+    pm_, am_, zm_ = run(dict(hv_release_v2=False))
+    check('B4x-1a2. ...with hv_release_v2 off and one_free_usd on (the budget path): the same, the cash never under 0 (B4: set_harvest\'s cut took the sell\'s dollars too)',
+          -1e-6 < am_[0] < .01 and am_[1] == 29.98 and not am_[3] and zm_[0] > 29., (pm_, am_, zm_))
+    p0_, a0_, z0_ = run(dict(hv_release_v2=False, one_free_usd=False))
+    check('B4x-1a3. ...both switches off: V0.10 (10.02$ released through the budget, 29.98$ left)', -1e-6 < a0_[0] < .01 and a0_[1] == 29.98 and z0_[0] > 29., (p0_, a0_, z0_))
+    b_, scid_ = ps4x(cash=20., bi=50.); hr_ = b_.hv_reserved(); hb_ = b_.hv_reserved(booked=True); ac_ = AU4x._hv_cut(b_)
+    r1_ = b_.set_harvest(budget=20.); c1_ = b_.st['harvest']['real']['cash']; r2_ = b_.set_harvest(budget=30.); c2_ = b_.st['harvest']['real']['cash']
+    r3_ = b_.hv_release_cash(); c3_ = b_.st['harvest']['real']['cash']
+    check('B4x-1b. a budget cut by hand (and the authority\'s demotion, and hv_release_cash) while a lot\'s sell is half filled: at most the 20$ of cash the ladder holds (the sell\'s 14.66$ '
+          'stay the harvest\'s, not free for the other sleeves); a cut of 30$ is refused (cut_max) and changes nothing, a cut of 20$ leaves 0, and then nothing more moves (B4: 34.66$ '
+          'allowed, the cash -10$)', hr_ > 34. and abs(hb_ - 20.) < 1e-6 and abs(ac_ - 20.) < 1e-6 and r1_.get('code') == 'cut_max' and abs(c1_ - 20.) < 1e-9 and r2_.get('ok')
+          and abs(c2_) < 1e-9 and r3_.get('ok') is False and abs(c3_) < 1e-9, (hr_, hb_, ac_, r1_.get('code'), c1_, r2_.get('ok'), c2_, r3_, c3_))
+sect('B4x-1', b4x_1)
+
+def b4x_2():
+    def run(safety=None):
+        """a paused harvest in profit: budget 45$, cash 40$, one lot (0.0003 BTC) that cost 15$ (10$ of realized profit); the release after an hour"""
+        b_ = bot2(safety=safety, usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; b_.st['core']['btc'] = 0.
+        hv_real(b_, 40., lots=lot4(amt=15.)); b_.st['harvest']['real']['budget_in'] = 45.; b_.st['harvest']['budget'] = 45.; b_.st['harvest']['mode'] = 'paused'; steps1(b_, 1)
+        px_ = float(b_.last_quote['mid']); bk0_ = E.hv_book(b_.st['harvest']['real'], px_); pn0_ = b_.hv_view(b_.last_quote)['real']['pnl_usd']
+        for _ in range(3): steps1(b_, 1, dt=1800.)
+        R_ = b_.st['harvest']['real']; bk1_ = E.hv_book(R_, px_); pn1_ = b_.hv_view(b_.last_quote)['real']['pnl_usd']
+        h4_ = tempfile.mkdtemp(prefix='b4x_'); B1H.append(h4_); L_ = E.LP.Loop(h4_, clock=clock); L_.st['envelope'].update(on=True, max_dd_pct=20., max_day_loss_usd=3.)
+        L_.hv_limits({'main': bk0_}, '2026-12-01'); lim_ = L_.hv_limits({'main': bk1_}, '2026-12-02')
+        class B_: pass
+        sb_ = B_(); sb_.st = dict(harvest=dict(b_.st['harvest'], mode='real')); sb_.last_quote = dict(mid=px_); sb_.set_harvest = lambda **k: dict(ok=False, error='stub')
+        L_.st.setdefault('autonomy', {})['steps'] = {'main': dict(step=1, since='2026-01-01', off=0, budget=45.)}; acts_ = []
+        L_._ladder('hv_shadow', dict(verdict='מועמד לקידום', label='קציר'), 'main', sb_, sb_.st['harvest'], {'main': sb_}, 0., False, {}, '2026-12-02', acts_)
+        return R_, pn0_, pn1_, lim_, acts_, (b_.st['harvest'].get('released') or {}).get('usd')
+    R_, pn0_, pn1_, lim_, acts_, ru_ = run()
+    check('B4x-2a. S0-05: the release of a ladder in profit (all 40$ move; the budget stays at the lot\'s 15$) pays its 10$ of profit out to the core (paid_out): the harvest\'s result on the page '
+          'is unchanged (+9.55$), the envelope books no day loss and no drawdown, and the loop\'s ladder does not call the sleeve worth less than what was put in (B4: a 10$ day loss, '
+          '18% drawdown, the envelope breached, the result -0.45$)', ru_ == 40. and R_['cash'] < .01 and R_['budget_in'] == 15. and abs(float(R_.get('paid_out') or 0) - 10.) < 1e-6
+          and abs(pn1_ - pn0_) < .01 and lim_.get('day_loss_usd') == 0. and lim_.get('dd_pct') == 0. and not lim_.get('breach')
+          and not any('השרוול שווה' in a_['text'] for a_ in acts_) and acts_, (R_.get('cash'), R_.get('budget_in'), R_.get('paid_out'), pn0_, pn1_, lim_, [a_['text'][:80] for a_ in acts_]))
+    R0_, p00_, p01_, lim0_, acts0_, ru0_ = run(dict(hv_release_v2=False))
+    check('B4x-2b. ...switch hv_release_v2 off: V0.10 (the budget path: budget 5$, nothing paid out, the books unchanged too)', R0_['budget_in'] == 5. and 'paid_out' not in R0_
+          and abs(p01_ - p00_) < .01 and lim0_.get('day_loss_usd') == 0., (R0_.get('budget_in'), R0_.get('paid_out'), p00_, p01_, lim0_))
+sect('B4x-2', b4x_2)
+
+def b4x_3():
+    def run(safety=None):
+        """the balance shows a buy of 14.44$ for 0.0003 BTC that the order poll has not booked; steps of 10 s with no new balance read, then the booking"""
+        b_ = bot2(safety=safety, usd=80.); steps1(b_, 1); n0_ = len(b_.st['events']); ref_ = dict(usd=80., btc=0.); k0_ = b_._bal_key()
+        b_._usd_drift(False, ref_, 65.56, 0.0003, 0., 0., None)                                   # the balance read that saw it
+        for _ in range(4): b_._usd_drift(False, dict(usd=65.56, btc=0.0003), 65.56, 0.0003, 0., 0., None)          # 4 steps, the same read
+        c1_ = dict(b_.st.get('usd_carry') or {}); d1_ = b_.st.get('usd_drift')
+        b_._usd_drift(False, dict(usd=65.56, btc=0.0003), 65.56, 0.0003, -14.44, 0.0003, None)                 # the order poll books it
+        d2_ = b_.st.get('usd_drift'); k1_ = b_._bal_key()
+        b_._usd_drift(False, ref_, 65.56, 0.0003, 0., 0., None); n_ = []
+        for _ in range(4): b_._bal_n += 1; b_._usd_drift(False, dict(usd=65.56, btc=0.0003), 65.56, 0.0003, 0., 0., None); n_.append((b_.st.get('usd_carry') or {}).get('n'))
+        return k0_ == k1_, c1_, d1_, d2_, n_, b_.st.get('usd_drift')
+    same_, c1_, d1_, d2_, n_, d3_ = run()
+    check('B4x-3. S0-09: an unmatched window waits 3 balance reads, not 3 steps: 5 steps on the same read keep it carried (n 1, no drift), the booking brings it back to 0; with a new read '
+          'each time it still becomes drift at the 4th read (B4: drift -14.44$ and a false warning after 4 steps, about 40 s, while the balance is read every 30 s)',
+          same_ and c1_.get('n') == 1 and not d1_ and abs(float(d2_ or 0.)) < 1e-6 and n_[:2] == [2, 3] and abs(float(d3_ or 0.) + 14.44) < 1e-6, (same_, c1_, d1_, d2_, n_, d3_))
+sect('B4x-3', b4x_3)
 
 
 # ======================================================================================================================================
@@ -1764,6 +1943,205 @@ check('B5. the new switches: live.safety (V006_SAFE) and engine_safety (ENGINE_V
       and 'pause_guards' in GA1.GATES and 'pause_guards' in LB.OVERRIDES and 'lessons_error' in GA1.GATES,
       [k_ for k_, v_ in LSW5.items() if cx5_['live']['safety'].get(k_) != v_ or ('live.safety.' + k_) not in dv5_] + [k_ for k_ in ESW5 if cx5_['engine_safety'].get(k_) is not True])
 
+# ---- B5 fix round: the adversarial verifier's findings on S0-13..S0-16. Each check fails on the code before the round and passes now; the
+# switches off still give V0.10 (one new switch, lessons.load_failclosed; the other fixes sit behind the switch of the change they correct).
+# The engine's own functions (oc_hold, live_plan_one, x28_extra, plan_parts, lessons.Loop) and real executors against the mock CEX.IO. Mock amounts only.
+import lessons as LS6x
+NOW5x = time.time(); D5x = 86400.
+def och5x(body=None, obj=None):
+    """core_hold.json afresh (a text body, an object, or none) and no copy in memory"""
+    E.OCHM.update(H=None, alert_day=None, rel={}, dirty=False)
+    try: os.remove(E.OCH_PATH())
+    except OSError: pass
+    if body is not None: open(E.OCH_PATH(), 'w', encoding='utf-8').write(body)
+    elif obj is not None: json.dump(obj, open(E.OCH_PATH(), 'w', encoding='utf-8'))
+def stub_rt5x(m, pr, I_, F, start, capital, short=0., roll=0., pcost=.001, bot=None):
+    D = pd.DataFrame(dict(target=[.5, 0.]), index=pd.to_datetime([YDAY5, TODAY5]).tz_localize('UTC'))     # the new day's V7 target in reduced mode: 0%
+    return dict(order=dict(state=0, level=0., notional=0., placed_or_filled=0, setting={}), days=D, cash=40., btc=.0007, bid_btc=0., short_btc=0., short_entry=None, gate=True,
+                L=pd.DataFrame(columns=['time', 'track', 'side', 'price', 'usd']))
+PR5x = dict(day=TODAY5, onchain=dict(on=True, source='live', mode='reduced', age_days=3.2, why='mock: Coin Metrics 3.2 days old'), d=None)
+def hold5x(name='b5hold', body='{', core_t=.5):
+    """an executor of its own (mock 40$ and 0.0007 BTC, its core at core_t since yesterday) and core_hold.json as body (unreadable by default)"""
+    mreset(usd=40., btc=.0007, px=48500.); h_ = tempfile.mkdtemp(prefix='b5x_'); B1H.append(h_)
+    b_ = LB.LiveBot(h_, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01, sleeves=dict(core=True, bid=False, swing=False, lab=False)), notify=NOTES.append, log=lambda *a: None,
+                    clock=clock, api_factory=api1, name=name)
+    b_.save_keys(MK.KEY, MK.SECRET, 'sub1'); b_.set_plan(dict(PLAN1)); live1(b_); steps1(b_)
+    b_.st['core'].update(btc=.0007, target=core_t, day=YDAY5, pending=False); b_.save(); och5x(body=body)
+    return b_
+def plan5x(b_, M5):
+    E.live_plan_one(b_, M5, PR5x, dict(b5=M5), None, float(M5.close.iloc[-1]), int(M5.index[-1].timestamp()), labt=[], extra=dict(cycle_id='c5x')); return (b_.plan or {}).get('twin') or {}
+
+def b5x_1():
+    real_w = E.wjson
+    def locked_w(path, obj, **kw):
+        if str(path).endswith('core_hold.json'): raise PermissionError(13, 'mock: the file is open in another program', path)
+        return real_w(path, obj, **kw)
+    full_ = dict(mode='full', age_days=.5); red_ = dict(mode='reduced', age_days=3.2)
+    try:
+        och5x(obj={'b5x': dict(target=.5, day='2026-12-14', t=round(NOW5x - D5x))}); E.wjson = locked_w
+        r1_ = E.oc_hold('b5x', full_, .3, '2026-12-15', NOW5x); r2_ = E.oc_hold('b5x', full_, .3, '2026-12-15', NOW5x + 600)
+        r3_ = E.oc_hold('b5x', red_, 0., '2026-12-16', NOW5x + D5x, kept_day='2026-12-15')
+        check('B5x-1a. S0-14: core_hold.json reads but cannot be replaced (the Explorer preview): a new full-data target (30%) is kept in memory over the older one in the file (50%), and the '
+              'next day in reduced mode holds 30%, not 50% (B5: each read put the file back over memory, so the core moved up from 30% to 50% on stale data: a buy)',
+              r1_[0] == .3 and r2_[0] == .3 and r3_[0] == .3 and (r3_[1] or {}).get('held') is True, (r1_, r2_, r3_, E.OCHM.get('H')))
+        E.wjson = real_w; r4_ = E.oc_hold('b5x', full_, .4, '2026-12-17', NOW5x + 2 * D5x); f4_ = json.load(open(E.OCH_PATH(), encoding='utf-8')).get('b5x') or {}
+        check('B5x-1b. ...once a write goes through the file has the newest target, and the file is read as before', r4_[0] == .4 and f4_.get('target') == .4 and not E.OCHM.get('dirty'), (r4_, f4_, E.OCHM.get('dirty')))
+        och5x(); E.wjson = locked_w
+        r5_ = E.oc_hold('b5x', full_, .3, '2026-12-15', NOW5x); r6_ = E.oc_hold('b5x', red_, 0., '2026-12-16', NOW5x + D5x, kept_day='2026-12-15')
+        check('B5x-1c. ...and with no file at all (its first write failed): the reduced day holds the full-data 30% kept in memory (B5: the reduced 0%, sell everything)',
+              r5_[0] == .3 and r6_[0] == .3 and (r6_[1] or {}).get('held') is True, (r5_, r6_))
+    finally:
+        E.wjson = real_w; och5x()
+sect('B5x-1', b5x_1)
+
+def b5x_2():
+    red_ = dict(mode='reduced', age_days=3.2); out_ = []
+    try:
+        for obj_ in ({'b5x': 'garbage'}, {'b5x': dict(target='x', day='2026-12-14', t=1)}, {'b5x': dict(target=.5, day='2026-12-14', t='soon')}):
+            och5x(obj=obj_)
+            try: out_.append(E.oc_hold('b5x', red_, 0., TODAY5, NOW5x, kept_day=YDAY5))
+            except Exception as e_: out_.append(type(e_).__name__)
+        check('B5x-2a. S0-14: an entry of core_hold.json that parses but has the wrong shape (not an object, a target or a time that is not a number) is a hold that cannot be read: in reduced mode no '
+              'target for real money (the core keeps its own) and a hold error (B5: AttributeError / ValueError out of oc_hold)',
+              len(out_) == 3 and all(isinstance(r_, tuple) and r_[0] is None and (r_[1] or {}).get('error') for r_ in out_), out_)
+        och5x(obj={'b5x': 'garbage', 'other': dict(target=.4, day=YDAY5, t=round(NOW5x))})
+        try: r_ = E.oc_hold('b5x', dict(mode='full', age_days=.5), .6, TODAY5, NOW5x)
+        except Exception as e_: r_ = type(e_).__name__
+        f_ = json.load(open(E.OCH_PATH(), encoding='utf-8'))
+        check('B5x-2b. ...in full mode the entry is written again, the other accounts\' entries kept', r_ == (.6, None) and (f_.get('b5x') or {}).get('target') == .6 and (f_.get('other') or {}).get('target') == .4, (r_, f_))
+        sv_ = dict(decide_rt=E.decide_rt, harvest_inputs=E.harvest_inputs, oc_hold=E.oc_hold)
+        try:
+            E.decide_rt = stub_rt5x; E.harvest_inputs = lambda pr: None; M5 = mins5()
+            b_ = hold5x(); E.OCHM['H'] = {'b5hold': 'garbage'}; E.oc_hold = raiser('mock: a bug in the hold'); E.SF.clear(); E.SFN.clear()
+            try: tw_ = plan5x(b_, M5); e_ = None
+            except Exception as x_: tw_ = {}; e_ = repr(x_)
+            check('B5x-2c. ...and when oc_hold raises, the caller\'s fallback reads the copy in memory defensively: an entry of the wrong shape there gives no target and a hold error, and the account still '
+                  'gets its plan (B5: AttributeError again, no plan for the account)',
+                  e_ is None and 'core_target' in tw_ and tw_.get('core_target') is None and (tw_.get('onchain_hold') or {}).get('error') and 'onchain_hold' in E.SF, (e_, tw_.get('core_target'), tw_.get('onchain_hold')))
+        finally: restore5(E, sv_); E.SF.clear(); E.SFN.clear()
+    finally: och5x()
+sect('B5x-2', b5x_2)
+
+def b5x_3():
+    sv_ = dict(decide_rt=E.decide_rt, harvest_inputs=E.harvest_inputs, loop_exposure=E.loop_exposure)
+    ai0_ = json.loads(json.dumps({k_: E.AIB.st.get(k_) for k_ in ('authority', 'decisions', 'rt_hist', 'rt_why')}, default=str))
+    au0_ = json.loads(json.dumps(E.LOOP.st.get('authority'), default=str)) if 'authority' in E.LOOP.st else KeyError
+    def ai_on(x_):
+        E.AIB.st['authority'] = dict(on=True, at='mock'); E.AIB.st['rt_hist'] = []
+        E.AIB.st['decisions'] = [dict(id=f'd5x{x_:g}', t=time.time(), exposure=x_, source='claude', next_h=24, harvest=None)]
+    try:
+        E.decide_rt = stub_rt5x; E.harvest_inputs = lambda pr: None; E.AIB.check_authority = lambda v_: False; M5 = mins5()
+        ai_on(.2); b_ = hold5x('main'); E.SF.clear(); E.SFN.clear(); tw_ = plan5x(b_, M5); steps1(b_, 2, plan=dict(b_.plan))
+        check('B5x-3a. S0-14: the main core\'s hold cannot be read (no V7 target this bar) and the AI brain, with authority, wants 20% against the 50% the core keeps: the lower target goes through at '
+              'once (aibrain derisk_free) and the core sells down to it (B5: the brain was skipped, the core kept 50% for up to onchain_hold_days + 1 days)',
+              tw_.get('core_target') == .2 and tw_.get('ai') is True and b_.st['core'].get('target') == .2 and len(msells()) >= 1 and not mbuys(),
+              (tw_.get('core_target'), tw_.get('ai'), b_.st['core'].get('target'), msells(), mbuys()))
+        ai_on(.8); b_ = hold5x('main'); tw_ = plan5x(b_, M5); h_ = list(E.AIB.st.get('rt_hist') or [])
+        check('B5x-3b. ...a higher AI target (80%) is not applied (the core keeps its 50%), and the brain\'s clamp record holds the 50% in force, never the 80%',
+              tw_.get('core_target') is None and not tw_.get('ai') and (not h_ or abs(h_[-1][1] - .5) < 1e-9) and not any(abs(x_[1] - .8) < 1e-9 for x_ in h_), (tw_.get('core_target'), h_))
+        E.AIB.st['authority'] = dict(on=False); E.AIB.st['decisions'] = []
+        A_ = E.AUTH.A; A_.update(on=True, frozen=None); A_['champion'] = dict(f='mock_family', t=1., step=3, since=YDAY5, off=0, approved=True)
+        E.loop_exposure = lambda f_: .1; b_ = hold5x('main'); tw_ = plan5x(b_, M5)
+        check('B5x-3c. ...the champion the authority follows (exposure 10%) lowers the core from the 50% it keeps, within its daily step: 25% (B5: skipped too)',
+              tw_.get('core_target') == .25 and (tw_.get('champion') or {}).get('hold_down') is True, (tw_.get('core_target'), tw_.get('champion')))
+        A_['champion'] = dict(f='mock_family', t=1., step=3, since=YDAY5, off=0, approved=True, applied=.4, applied_day=YDAY5); c0_ = dict(A_['champion'])
+        E.loop_exposure = lambda f_: .9; b_ = hold5x('main'); tw_ = plan5x(b_, M5)
+        check('B5x-3d. ...a champion target above it (65%) is not applied, and the champion\'s record is left as it was', tw_.get('core_target') is None and A_['champion'] == c0_, (tw_.get('core_target'), A_['champion'], c0_))
+    finally:
+        restore5(E, sv_); E.AIB.__dict__.pop('check_authority', None); E.AIB.st.update(ai0_); E.SF.clear(); E.SFN.clear(); och5x()
+        if au0_ is KeyError: E.LOOP.st.pop('authority', None)
+        else: E.LOOP.st['authority'] = au0_
+sect('B5x-3', b5x_3)
+
+def b5x_4():
+    b_ = bot2(sleeves=True, btc=.0006); b_.px_live = (48500., clock()); b_._guards = raiser('mock: a bug in the guards')
+    with MK.LK: MK.ST['px_fix'] = 40000.        # CEX.IO 17% under the live Bitstamp price
+    steps1(b_, 2, plan=dict(PLAN1, px=48500., cycle_id='b5x4', twin=twin5(0.))); s1_ = msells(); p1_ = dict(b_.st['pauses'])
+    check('B5x-4a. S0-16: the guards raise before their price check while CEX.IO is 17% under Bitstamp: V7\'s de-risking sale waits as well (the interlocks checked on their own), forced exits '
+          'would still go (B5: the sale of 0.0006 BTC went out at the deviant price)', not s1_ and 'מכירות ממתינות' in str(p1_.get('guards')), (s1_, p1_))
+    with MK.LK: MK.ST['px_fix'] = 48500.
+    for _ in range(3): b_.px_live = (48500., clock() + 1.); steps1(b_, 1, plan=dict(PLAN1, px=48500., cycle_id='b5x4b', twin=twin5(0.)))
+    check('B5x-4b. ...when the prices agree again (the guards still raising) the sale goes, and buys still wait', [q_ for _, q_ in msells()] == [.0006] and 'guards' in b_.st['pauses'] and not mbuys(),
+          (msells(), b_.st['pauses']))
+    b2_ = bot2(sleeves=True, btc=.0006); b2_.px_live = (48500., clock()); b2_._hv_cash_check = raiser('mock: a bug after the interlocks')
+    steps1(b2_, 2, plan=dict(PLAN1, px=48500., cycle_id='b5x4c', twin=twin5(0.)))
+    check('B5x-4c. ...the guards raising after their interlocks with the prices in line: the de-risking sale goes at once (never held for nothing)',
+          [q_ for _, q_ in msells()] == [.0006] and 'guards' in b2_.st['pauses'] and 'מכירות ממתינות' not in b2_.st['pauses']['guards'], (msells(), b2_.st['pauses']))
+sect('B5x-4', b5x_4)
+
+def b5x_5():
+    b_ = bot2(sleeves=True, btc=.0006); b_.px_live = None
+    steps1(b_, 1, plan=dict(PLAN1, px='48500', cycle_id='b5x5a')); p0_ = dict(b_.st['pauses'])          # the guards raise (a plan price that is text): pause guards
+    b_.cfg['safety']['guards_failclosed'] = False
+    steps1(b_, 2, plan=dict(PLAN1, px=48500., cycle_id='b5x5', twin=twin5(0.)))
+    check('B5x-5. S0-16: live.safety.guards_failclosed turned off while its pause is on: the pause ends (V0.10 has none) and V7\'s de-risking sale goes (B5: the pause stayed, and every '
+          'non-forced order with it, V7\'s sales too, until an override)', 'guards' in p0_ and 'guards' not in b_.st['pauses'] and [q_ for _, q_ in msells()] == [.0006], (p0_, b_.st['pauses'], msells()))
+sect('B5x-5', b5x_5)
+
+LD5x = f'{home}/state/lessons'
+def fresh5x():
+    E.X28.update(loop=None, extra=None, extra_t=0., parts=None)
+    os.makedirs(LD5x, exist_ok=True)
+    for f_ in os.listdir(LD5x): os.remove(os.path.join(LD5x, f_))
+def blocks5x(ex_): return [(x_.get('id'), x_.get('sleeve')) for x_ in ((ex_ or {}).get('lessons') or {}).get('blocks') or []]
+def lesson5x(lid, **kw): return dict(dict(id=lid, key='mock:' + lid, src='gap', value=None, kind='tighten', text='mock: ' + lid, status='promoted', samples={}, created=1, last_seen=1, seen=1), **kw)
+
+def b5x_6():
+    try:
+        fresh5x(); lo_ = E.x28_loop(); lo_.plan = raiser('mock: a lesson cannot be resolved'); E.x28_extra(force=True); p1_ = dict(E.X28.get('parts') or {})
+        del lo_.plan; sw('failclosed_parts', False); ex_ = E.x28_extra(); pp_ = E.plan_parts({'dq': 'ok'})
+        b_ = bot2(sleeves=True); b_.set_plan(dict(PLAN1, cycle_id='b5x6', twin=twin5(), parts=pp_, **(ex_ or {}))); bl_ = b_.blocked(entry=True, sleeve='harvest')
+        check('B5x-6. S0-15/S0-13: engine_safety.failclosed_parts turned off after a lessons failure, the lessons fine again: no parts.lessons failed in the plan, no cached fail-closed part, and the '
+              'executor no longer blocks the harvest (B5: plan_parts kept merging lessons failed, so plan_parts_gate kept blocking bid, swing, harvest and lab; and for a minute the cached '
+              'lessons_error blocks too)',
+              p1_.get('lessons') == 'failed' and pp_.get('lessons') is None and pp_.get('dq') == 'ok' and ('lessons_error', 'harvest') not in blocks5x(ex_) and bl_ is False, (p1_, pp_, blocks5x(ex_), bl_))
+    finally: sw('failclosed_parts', None); fresh5x()
+sect('B5x-6', b5x_6)
+
+def b5x_7():
+    lj_ = f'{LD5x}/lessons.json'; BADL = '{"mode": "c", "lessons": {"L1": {'; L1 = lesson5x('L1', effect='block_entry', sleeve='harvest')
+    def nbad(): return len([f_ for f_ in os.listdir(LD5x) if f_.startswith('lessons.json.bad-')])
+    try:
+        fresh5x(); open(lj_, 'w').write(BADL); ex1_ = E.x28_extra(force=True); p1_ = (E.X28.get('parts') or {}).get('lessons')
+        E.x28_loop().save(); body_ = open(lj_, encoding='utf-8').read()
+        check('B5x-7a. S0-15: a lessons.json that cannot be read: the fail-closed part, a copy kept aside, and the loop\'s save does not write its empty state over the file (B5: the next save wrote '
+              'over it, so after a restart the lessons were gone, with no alert)', p1_ == 'failed' and ('lessons_error', 'harvest') in blocks5x(ex1_) and body_ == BADL and nbad() == 1, (p1_, blocks5x(ex1_), body_[:40], nbad()))
+        json.dump(dict(mode='c', lessons={'L1': L1}, seq=1, log=[], alerts=[]), open(lj_, 'w')); ex2_ = E.x28_extra(force=True); p2_ = (E.X28.get('parts') or {}).get('lessons')
+        check('B5x-7b. ...once the file is repaired, the same running engine reads it again: its lesson is in force (L1 blocks the harvest) and the fail-closed part ends (B5: failed until a restart)',
+              p2_ == 'ok' and blocks5x(ex2_) == [('L1', 'harvest')] and E.x28_loop().load_error is None, (p2_, blocks5x(ex2_)))
+        fresh5x(); sw('load_failclosed', False, 'lessons'); open(lj_, 'w').write(BADL)
+        ex3_ = E.x28_extra(force=True); p3_ = (E.X28.get('parts') or {}).get('lessons'); E.x28_loop().save()
+        try: ok3_ = isinstance(json.load(open(lj_, encoding='utf-8')), dict)
+        except Exception: ok3_ = False
+        check('B5x-7c. switch lessons.load_failclosed off: V0.10 (no lessons and no block, no copy aside, and the save writes over the file)', p3_ == 'ok' and not blocks5x(ex3_) and nbad() == 0 and ok3_,
+              (p3_, blocks5x(ex3_), nbad(), ok3_))
+    finally: sw('load_failclosed', None, 'lessons'); fresh5x()
+sect('B5x-7', b5x_7)
+
+def b5x_8():
+    lj_ = f'{LD5x}/lessons.json'; L2 = lesson5x('L2', src='measure', effect='min_edge', value=.1, sleeve='bid')
+    ST_ = dict(at='mock', best=None, worst=None, sizes=None, by_sleeve={'bid': dict(by_size={'100': dict(edge_net=.5)})}); fp0_ = E.STM.for_plan
+    try:
+        fresh5x(); json.dump(dict(mode='c', lessons={'L2': L2}, seq=2, log=[], alerts=[]), open(lj_, 'w'))
+        E.STM.for_plan = lambda *a, **k: dict(ST_); ex1_ = E.x28_extra(force=True)
+        E.STM.for_plan = raiser('mock: the stamp broke'); ex2_ = E.x28_extra(force=True)
+        E.X28['stamp_last_t'] = time.time() - 1000; ex3_ = E.x28_extra(force=True); P3_ = dict(E.X28.get('parts') or {})
+        sw('x28_max_age_s', 0); ex4_ = E.x28_extra(force=True); sw('x28_max_age_s', None)
+        check('B5x-8a. S0-15: a stamp that keeps failing: the lessons use the last good stamp (the range buy\'s measured edge 0.5% over the lesson\'s 0.1%) only while it is younger than '
+              'engine_safety.x28_max_age_s (900 s); older, the min_edge lesson blocks the range buy (its edge is not known now) (B5: the last good stamp of any age kept it open)',
+              not blocks5x(ex1_) and not blocks5x(ex2_) and blocks5x(ex3_) == [('L2', 'bid')] and P3_.get('stamp') == 'failed' and float(P3_.get('stamp_age_s') or 0) >= 1000,
+              (blocks5x(ex1_), blocks5x(ex2_), blocks5x(ex3_), P3_))
+        check('B5x-8b. engine_safety.x28_max_age_s 0: no limit (the last good stamp of any age, as the cache of V0.10)', not blocks5x(ex4_), blocks5x(ex4_))
+    finally: E.STM.for_plan = fp0_; sw('x28_max_age_s', None); fresh5x()
+sect('B5x-8', b5x_8)
+
+# ---- B5 fix round: the new switch (lessons.DEF, the section and its _doc, _doc_V0.11)
+cx5x_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8'))
+check('B5x. the new switch lessons.load_failclosed: on in lessons.DEF and in config.example.json, explained in the section\'s _doc and in _doc_V0.11',
+      LS6x.DEF.get('load_failclosed') is True and cx5x_['lessons'].get('load_failclosed') is True and 'load_failclosed' in cx5x_['lessons'].get('_doc', '') and 'lessons.load_failclosed' in (cx5x_.get('_doc_V0.11') or {}),
+      (LS6x.DEF.get('load_failclosed'), cx5x_['lessons'].get('load_failclosed')))
+
+
 # ======================================================================================================================================
 # B6 (S0-18, S0-19, S0-20, S0-21): the paper accounts V5 and V6 after a failed run, the frozen arena replayed every hour, a lesson on V7's core,
 # and the authority that raised risk by itself (the AI's consent phrase it supplied, outside the 24-hour governance delay). The real engine's
@@ -1924,6 +2302,171 @@ check('B6. the new switches: engine_safety (ENGINE_V006) pace_skip_pxd, replay_f
       all(cx6_['engine_safety'].get(k_) is True and k_ in E.ENGINE_V006 and ('engine_safety.' + k_) in dv6_ for k_ in ESW6) and cx6_['lessons'].get('core_exempt') is True and LS6.DEF.get('core_exempt') is True
       and 'core_exempt' in (cx6_['lessons'].get('_doc') or '') and 'lessons.core_exempt' in dv6_ and cx6_['live']['safety'].get('lessons_no_core') is True and LB.V006_SAFE.get('lessons_no_core', (None,))[0] is True
       and 'live.safety.lessons_no_core' in dv6_, [k_ for k_ in ESW6 if cx6_['engine_safety'].get(k_) is not True or ('engine_safety.' + k_) not in dv6_])
+
+# ---- B6 fix round: what an adversarial check of B6 found. Each check fails on B6 as it was and passes on the fix; each switch off gives V0.10
+# (one new switch, engine_safety.pace_skip_prep; the authority's fixes sit behind engine_safety.authority_reduce_only, the switch of the change
+# they correct). The authority and the loop of this package on mock folders, the engine's own routes and gov_tick, and the V5/V6 lines of
+# mainloop compiled as they are. Mock amounts only.
+import re as _re6x
+
+
+def loop6x(xa, T_):
+    """a loop and an authority of this package in a mock folder, on the test clock T_ (expand_auto = xa)"""
+    h_ = tempfile.mkdtemp(prefix='b6x_'); B1H.append(h_); os.makedirs(h_ + '/state', exist_ok=True)
+    L_ = E.LP.Loop(h_, log=lambda *a: None, notify=lambda t: None, clock=lambda: T_[0]); m_ = []
+    return L_, E.AUT.Authority(L_, notify=m_.append, log=lambda *a: None, clock=lambda: T_[0], limits=dict(expand_auto=xa)), m_
+
+
+def ladder6x(acts): return [a_['action'] for a_ in acts].count('ladder_down')
+
+
+# B6x-1 (S0-21): the loop's ladder at level 2 that the V0.10 authority set itself stayed after the upgrade: the loop kept raising the harvest by itself
+def b6x_1():
+    T_ = [1.8e9]
+    L1, A1, m1 = loop6x(True, T_); A1.set(True, equity=56.); lv0_ = L1.level(); T_[0] += 3 * 86400; A1.lim['expand_auto'] = False; n1_ = len(m1)
+    a1_ = A1.daily({}, '2027-01-04'); T_[0] += 86400; a1b_ = A1.daily({}, '2027-01-05')
+    check('B6x-1a. a V0.10 install with the authority on (the ladder at level 2 with the phrase the authority supplied), after the upgrade: the next daily puts the ladder back at level 1 '
+          '(the envelope stays: the loop still lowers by itself), once, with one message (B6: level 2 kept, the loop raised the harvest by itself)',
+          lv0_ == 2 and L1.level() == 1 and L1.st['envelope']['on'] and ladder6x(a1_) == 1 and not ladder6x(a1b_) and sum('סולם האוטונומיה' in t_ for t_ in m1[n1_:]) == 1, (lv0_, L1.level(), [a_['action'] for a_ in a1_], m1[n1_:]))
+    L2, A2, _ = loop6x(True, T_); A2.set(True, equity=56.); T_[0] += 86400; A2.daily({}, '2027-01-01', ratio=1.); T_[0] += 86400; A2.daily({}, '2027-01-02', ratio=.75); fz_ = (bool(A2.A.get('frozen')), L2.level())
+    T_[0] += 7200; A2.release(); lr_ = L2.level(); A2.lim['expand_auto'] = False; T_[0] += 86400; a2_ = A2.daily({}, '2027-01-03', ratio=.75)
+    check('B6x-1b. a V0.10 release of a freeze (the ladder back at level 2 then, hours after the authority was turned on): back at level 1 too', fz_ == (True, 1) and lr_ == 2 and L2.level() == 1 and ladder6x(a2_) == 1,
+          (fz_, lr_, L2.level(), [a_['action'] for a_ in a2_]))
+    L3, A3, _ = loop6x(False, T_); A3.set(True, equity=56.); r3_ = L3.set_autonomy(2, E.LP.AUTO_CONFIRM); T_[0] += 86400; a3_ = A3.daily({}, '2027-01-06')
+    L4, A4, _ = loop6x(True, T_); A4.set(True, equity=56.); T_[0] += 3600; L4.set_autonomy(2, E.LP.AUTO_CONFIRM); A4.lim['expand_auto'] = False; T_[0] += 86400; a4_ = A4.daily({}, '2027-01-07')
+    T_[0] += 7200; A3.A['frozen'] = dict(t='x', why='mock'); A3.release(); T_[0] += 86400; a3b_ = A3.daily({}, '2027-01-08')
+    check('B6x-1c. a level 2 you confirmed yourself on the loop page stays: in the same minute as an "on" that set no ladder, an hour after a V0.10 "on", and after a release that set no ladder',
+          r3_['ok'] and L3.level() == 2 and not ladder6x(a3_) and L4.level() == 2 and not ladder6x(a4_) and not ladder6x(a3b_), (L3.level(), L4.level(), [a_['action'] for a_ in a3_ + a4_ + a3b_]))
+    L5, A5, _ = loop6x(False, T_); A5.set(True, equity=56.); L5.st['autonomy'].update(level=2, confirmed_at=None); T_[0] += 86400; a5_ = A5.daily({}, '2027-01-09')
+    check('B6x-1d. level 2 with no confirmation time (no click of yours: set_autonomy always writes it) goes back too', L5.level() == 1 and ladder6x(a5_) == 1, (L5.level(), [a_['action'] for a_ in a5_]))
+    L6, A6, _ = loop6x(True, T_); A6.set(True, equity=56.); T_[0] += 86400; a6_ = A6.daily({}, '2027-01-10')
+    check('B6x-1e. expand_auto True (engine_safety.authority_reduce_only off): V0.10 (level 2 stays, no ladder record, no on_reduce_only mark)', L6.level() == 2 and not ladder6x(a6_) and 'on_reduce_only' not in A6.A,
+          (L6.level(), [a_['action'] for a_ in a6_]))
+sect('B6x-1', b6x_1)
+
+
+def setup6x(lp_):
+    """the engine's authority on, the loop calling the AI a candidate, no AI authority and nothing waiting (as s21's setup)"""
+    E.AIB.set_authority(False); E.ACCTS.clear()
+    for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_.startswith('authority:') or k_ == 'ai_authority']: E.gov_cancel(k_, 'בדיקה')
+    E.LOOP.st['authority'] = dict(on=True, at='x', peak=None, prev=None, last_day=None, frozen=None, strikes={}, demoted={}, actions=[]); lp_.authority_on = True
+    E.LOOP.st['verdicts'] = {'ai': dict(verdict='מועמד לקידום'), 'brain': dict(verdict='מועמד לקידום', vs_bench=dict(t=2.8))}
+    E.LOOP.st['ledger'] = dict(E.LOOP.st.get('ledger') or {}, brain=[['2026-12-10', 1000., 80.], ['2026-12-11', 1010., 80.]])
+    lp_.st['lessons'] = {}; E.auth_sync(); E.AUTH.daily({}, time.strftime('%Y-%m-%d', time.gmtime()), aib=E.AIB, lessons=lp_, routes={})
+
+
+def aion6x(): return bool((E.AIB.st.get('authority') or {}).get('on'))
+
+
+# B6x-2 (S0-21): the AI's authority approved on the authority's card was a plain request: turning the authority off did not cancel it (it applied
+# 24 hours later) or turn it off once applied (ai_by_authority was never set), and it applied while the authority was frozen
+def b6x_2():
+    k0_ = {k_: json.loads(json.dumps(E.LOOP.st.get(k_), default=str)) for k_ in ('authority', 'verdicts', 'ledger')}; lp_ = E.x28_loop(); ls0_ = json.loads(json.dumps(lp_.st, default=str))
+    lo0_ = getattr(lp_, 'authority_on', False); acc0_ = dict(E.ACCTS)
+    try:
+        setup6x(lp_); r1_ = post('/api/loop/authority', dict(action='approve', kind='ai', confirm=CLICK)); by1_ = ((E._gov_load().get('pending') or {}).get('ai_authority') or {}).get('args', {}).get('by')
+        r2_ = post('/api/loop/authority', dict(action='off'))
+        check('B6x-2a. the AI approved on the authority\'s card waits as the authority\'s (by="authority"); turning the authority off cancels it (B6: it stayed and applied 24 hours later)',
+              r1_.get('pending') and by1_ == 'authority' and r2_.get('ok') and not pend('ai_authority') and last('ai_authority').get('result') == 'בוטל', (r1_, by1_, r2_, last('ai_authority')))
+        setup6x(lp_); post('/api/loop/authority', dict(action='approve', kind='ai', confirm=CLICK)); due('ai_authority'); E.gov_tick(); on1_ = aion6x(); ab_ = E.AUTH.A.get('ai_by_authority')
+        r3_ = post('/api/loop/authority', dict(action='off')); on2_ = aion6x()
+        check('B6x-2b. when it comes due it applies and belongs to the authority (ai_by_authority); turning the authority off turns it off with the rest (B6: it stayed on)',
+              on1_ and ab_ is True and last('ai_authority').get('result') == 'הופעל' and r3_.get('ok') and not on2_, (on1_, ab_, last('ai_authority'), on2_))
+        setup6x(lp_); post('/api/loop/authority', dict(action='approve', kind='ai', confirm=CLICK)); E.LOOP.st['authority']['frozen'] = dict(t='x', why='mock'); due('ai_authority'); E.gov_tick()
+        fz_ = dict(last('ai_authority')); on3_ = aion6x(); E.LOOP.st['authority']['frozen'] = None
+        check('B6x-2c. frozen meanwhile: it is not applied, as the authority\'s other approvals (AUTH.apply) (B6: the AI\'s authority went on under the freeze)',
+              fz_.get('result') == 'נכשל' and fz_.get('code') == 'authority' and not on3_, (fz_, on3_))
+        setup6x(lp_); r4_ = post('/api/aibrain/authority', dict(on=True, confirm=CLICK, by='authority')); by4_ = ((E._gov_load().get('pending') or {}).get('ai_authority') or {}).get('args', {}).get('by')
+        post('/api/loop/authority', dict(action='off')); p4_ = pend('ai_authority'); E.gov_cancel('ai_authority', 'בדיקה')
+        check('B6x-2d. the AI page\'s own request stays yours: turning the authority off leaves it waiting, and a "by" in its body is not written into it', r4_.get('pending') and by4_ is None and p4_, (r4_, by4_, p4_))
+        setup6x(lp_); sw('gov_delay', False); r5_ = post('/api/loop/authority', dict(action='approve', kind='ai', confirm=CLICK)); on5_ = aion6x(); ab5_ = E.AUTH.A.get('ai_by_authority'); sw('gov_delay', None)
+        post('/api/loop/authority', dict(action='off')); on6_ = aion6x()
+        check('B6x-2e. with the governance delay off it applies at once and belongs to the authority the same way (off turns it off)', r5_.get('ok') and on5_ and ab5_ is True and not on6_, (r5_, on5_, ab5_, on6_))
+    finally:
+        sw('gov_delay', None); E.AIB.set_authority(False); E.ACCTS.clear(); E.ACCTS.update(acc0_)
+        for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_.startswith('authority:') or k_ == 'ai_authority']: E.gov_cancel(k_, 'בדיקה')
+        for k_, v_ in k0_.items():
+            if v_ is None: E.LOOP.st.pop(k_, None)
+            else: E.LOOP.st[k_] = v_
+        lp_.st = ls0_; lp_.authority_on = lo0_; lp_.save(); E.auth_sync()
+sect('B6x-2', b6x_2)
+
+
+# B6x-3 (S0-21): with engine_safety.authority_reduce_only off, proposals stored while it was on were still approvable and on the card, and the
+# next daily left 'proposals': {} in the state (V0.10 had neither)
+def b6x_3():
+    k0_ = {k_: json.loads(json.dumps(E.LOOP.st.get(k_), default=str)) for k_ in ('authority', 'verdicts', 'ledger')}; lp_ = E.x28_loop(); ls0_ = json.loads(json.dumps(lp_.st, default=str))
+    lo0_ = getattr(lp_, 'authority_on', False); acc0_ = dict(E.ACCTS)
+    try:
+        setup6x(lp_); st0_ = set(E.LOOP.st['authority'].get('proposals') or {}); sw('authority_reduce_only', False); E.auth_sync()
+        r1_ = post('/api/loop/authority', dict(action='approve', kind='follow', confirm=CLICK)); p1_ = pend('authority:follow')
+        c_ = http.client.HTTPConnection('127.0.0.1', port_, timeout=30); c_.request('GET', '/api/loop'); la_ = (json.loads(c_.getresponse().read()) or {}).get('authority') or {}; c_.close()
+        vw_ = E.AUTH.view(); E.AUTH.daily({}, time.strftime('%Y-%m-%d', time.gmtime()), aib=E.AIB, lessons=lp_, routes={}); kept_ = 'proposals' in E.LOOP.st['authority']
+        check('B6x-3a. switch engine_safety.authority_reduce_only off: V0.10: a proposal stored while it was on is not approvable ("unknown action", nothing waits), not on the card (/api/loop, the '
+              'authority\'s view), and the next daily leaves no "proposals" in the state (B6: approvable until the next daily, then {})',
+              {'follow', 'ai'} <= st0_ and r1_.get('ok') is False and r1_.get('error') == 'פעולה לא מוכרת' and not p1_ and 'proposals' not in la_ and 'proposals' not in vw_ and 'reduce_only' not in vw_ and not kept_,
+              (sorted(st0_), r1_, p1_, sorted(la_), kept_))
+    finally:
+        sw('authority_reduce_only', None); E.auth_sync(); E.AIB.set_authority(False); E.ACCTS.clear(); E.ACCTS.update(acc0_)
+        for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_.startswith('authority:') or k_ == 'ai_authority']: E.gov_cancel(k_, 'בדיקה')
+        for k_, v_ in k0_.items():
+            if v_ is None: E.LOOP.st.pop(k_, None)
+            else: E.LOOP.st[k_] = v_
+        lp_.st = ls0_; lp_.authority_on = lo0_; lp_.save()
+sect('B6x-3', b6x_3)
+
+
+# B6x-4 (S0-18): a V5 that failed on the first bar of a new preparation, while PXD held the run of the one before, was marked from those holdings
+# all day and never tried again (D, V3 and V4 the same since V0.06). Now a new preparation drops the last runs (paper_prep; engine_safety.pace_skip_prep)
+def b6x_4():
+    s_ = _insp.getsource(E.mainloop); iv5_ = s_.index('# V5: the main account'); i0_ = s_.rfind('\n', 0, s_.rfind('try:     # 9.9.2', 0, iv5_)) + 1; i1_ = s_.find('\n', s_.index("tk('V6')", i0_)) + 1
+    exec(compile('def bar_v56x(m,pr,run,I_,Fb,px,bar,pday_,prev5,N5,base5,prev6,N6,base6,t3):\n    V5v=V6v=None\n' + _tw.indent(_tw.dedent(s_[i0_:i1_]), '    ') + '    return V5v,V6v\n', 'mainloop-v5v6x', 'exec'), E.__dict__)
+    cols_ = ['time', 'track', 'side', 'price', 'btc', 'usd']
+    def ok5(cash):
+        def f_(m, pr, start, I_, F, *a): pr.setdefault('v5_trips', {}); return dict(L=pd.DataFrame(columns=cols_), cash=cash, btc=.001, bid_btc=0., order=None, RT=[], choices=[], interest=0.)
+        return f_
+    def bad5(m, pr, start, I_, F, *a): pr.setdefault('v5_trips', {}); return dict(L=pd.DataFrame(columns=cols_))
+    sv_ = dict(decide_v5=E.decide_v5, decide_v6=E.decide_v6, LED5=E.LED5, LED6=E.LED6); ppr0_ = dict(E.PPR); M6 = mins5(1); bar_ = int(M6.index[-1].timestamp()); px_ = 48500.
+    a_ = dict(m=M6, pr=None, run=dict(v5_start='2026-01-01', v6_start='2026-01-01'), I_=None, Fb=None, px=px_, bar=bar_, pday_=None, prev5=None, N5=0, base5=None, prev6=None, N6=0, base6=None, t3=None)
+    def bar(i):
+        E.SF.clear(); E.CYC['stages'] = {}
+        try: return E.bar_v56x(**dict(a_, bar=bar_ + 300 * i, pday_=E.PPR['n'])), sorted(E.SF), None
+        except Exception as e_: return None, sorted(E.SF), e_
+    def run():
+        E.PXD.pop('v5', None); E.PXD.pop('v6', None); E.PACE.setdefault('day', {}).pop('old', None)
+        p7_ = dict(day='2026-12-15'); E.paper_prep(p7_); a_['pr'] = p7_; E.decide_v5 = ok5(50.); E.LED5 = f'{home}/state/ledger_v5_b6x.csv'; r0_ = bar(0)
+        p8_ = dict(day='2026-12-16'); E.paper_prep(p8_); a_['pr'] = p8_; E.decide_v5 = bad5; E.LED5 = f'{home}/no_such_dir/ledger_v5.csv'; r1_ = bar(1); r2_ = bar(2)
+        E.decide_v5 = ok5(60.); E.LED5 = f'{home}/state/ledger_v5_b6x.csv'; r3_ = bar(3); return r0_, r1_, r2_, r3_
+    try:
+        E.decide_v6 = lambda m, pr, start, I_, F, *a: dict(ok5(40.)(m, pr, start, I_, F)); E.LED6 = f'{home}/state/ledger_v6_b6x.csv'
+        r0_, r1_, r2_, r3_ = run()
+        check('B6x-4a. V5 ran in the preparation before (50$ + 0.001 BTC) and fails on the first bar of a new one: on the next bar it is tried again and reported (stage_fail V5), not marked from the holdings '
+              'of the preparation before; once it runs again it is marked from its new run; V6, which ran in this preparation, from its own (B6 and V0.10: marked all day from yesterday\'s run, no retry)',
+              r0_[0] and r0_[0][0] == 50. + .001 * px_ and 'V5' in r1_[1] and r2_[2] is None and 'V5' in r2_[1] and r2_[0][0] is None and r2_[0][1] == 40. + .001 * px_ and r3_[0][0] == 60. + .001 * px_,
+              (r0_, r1_, r2_, r3_))
+        sw('pace_skip_prep', False); r0b_, r1b_, r2b_, _ = run(); sw('pace_skip_prep', None)
+        check('B6x-4b. switch engine_safety.pace_skip_prep off: V0.10 (the second bar of the new preparation is marked from the run of the preparation before, V5 not tried again)',
+              r2b_[2] is None and 'V5' not in r2b_[1] and r2b_[0][0] == 50. + .001 * px_, (r1b_, r2b_))
+        P_ = dict(E.PXD); p9_ = dict(day='2026-12-17'); E.PXD.update(d=1, v3=1, v4=1, v5=dict(c5=1., b5=0.), v6=dict(c6=1., b6=0.)); E.paper_prep(p9_); left_ = sorted(E.PXD); E.PXD.clear(); E.PXD.update(P_)
+        check('B6x-4c. a new preparation drops the last runs of D, V3, V4, V5 and V6 (mainloop counts it with paper_prep(pr))', not left_ and 'paper_prep(pr)' in s_ and "if PPR['pr'] is not pr" not in s_, left_)
+    finally:
+        sw('pace_skip_prep', None); restore5(E, sv_); E.PXD.pop('v5', None); E.PXD.pop('v6', None); E.SF.clear(); E.__dict__.pop('bar_v56x', None); E.PPR.update(ppr0_)
+sect('B6x-4', b6x_4)
+
+
+# B6x-5 (S0-18): every 'except PaceSkip:' handler of mainloop reads the last run from PXD, and every skip checks that PXD has it (the plan's
+# static check: V0.10's V5 and V6 handlers read c5/b5_, c6/b6_, which exist only after a run of this process succeeded)
+def b6x_5():
+    s_ = _insp.getsource(E.mainloop); hs_ = [m_.start() for m_ in _re6x.finditer(r'except PaceSkip:', s_)]; gs_ = [l_.strip() for l_ in s_.split('\n') if 'raise PaceSkip()' in l_]
+    bad_ = [s_[i_:i_ + 80] for i_ in hs_ if 'PXD[' not in s_[i_:s_.find('except Exception', i_)]]
+    check('B6x-5. mainloop: the five paper accounts\' PaceSkip handlers (D, V3, V4, V5, V6) each read PXD, and each skip checks PXD first', len(hs_) == 5 and not bad_ and len(gs_) == 5 and all('in PXD' in l_ for l_ in gs_),
+          (len(hs_), bad_, gs_))
+sect('B6x-5', b6x_5)
+
+# ---- B6 fix round: the new switch (engine_safety, ENGINE_V006, _doc_V0.11) and the documented fix round of authority_reduce_only
+check('B6x. the new switch engine_safety.pace_skip_prep is on in config.example.json, on the safety page (ENGINE_V006) and explained in _doc_V0.11; the fix round is in authority_reduce_only\'s explanation',
+      cx6_['engine_safety'].get('pace_skip_prep') is True and 'pace_skip_prep' in E.ENGINE_V006 and 'engine_safety.pace_skip_prep' in dv6_ and 'תיקון B6' in dv6_.get('engine_safety.authority_reduce_only', ''),
+      cx6_['engine_safety'].get('pace_skip_prep'))
 
 # ======================================================================================================================================
 # B7 (S0-22, S0-23, S0-24, S0-25): the start-up and the continuity. One engine per bot folder (engine.lock) and the computer-wide guard
@@ -2206,7 +2749,7 @@ def s23():
         except TypeError: sj_ = {}
         check('S0-23m. the page\'s continue: a stop is sure when the bot said so, or it did not answer and neither its lock nor its port says it runs; the route stages it with the continue',
               sc_ == (False, True, False, True, False) and sj_.get('stopped') is True and abs(sj_.get('stopped_t', 0) - time.time()) < 60
-              and 'r_s=UPG.stop_running(src_[' in ENG7 and 'stopped=st_)' in ENG7 and "UPG.stop_confirmed(src_['folder'],r_s) if cfgv('continuity','safe_move',True) else None" in ENG7, (sc_, sj_))
+              and 'r_s=UPG.stop_running(src_[' in ENG7 and 'stopped=st_)' in ENG7 and "UPG.stop_confirmed(src_['folder'],r_s,home=HOME) if cfgv('continuity','safe_move',True) else None" in ENG7, (sc_, sj_))
         # REQUIRE_STOPPED (the engine found the computer-wide guard held): only a confirmed stop moves
         r_ = tmp7(); old_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); new_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
         UP7.REQUIRE_STOPPED = True
@@ -2331,6 +2874,269 @@ def s25():
           DCL7.verify(cur2_)['ok'] is False and open(os.path.join(cur2_, 'state', 'ledger_v7.csv')).read().count('\n') == 4, DCL7.verify(cur2_))
 sect('S0-25', s25)
 
+# ---- B7 fix round: what an adversarial check of B7 found. Each check fails on B7 as it was and passes on the fix (the ones marked 'guard' hold on
+# both); the new switch continuity.pending_retry off gives B7 back. Mock folders, mock keys (MOCKKEY-*) and mock amounts only.
+import types as _ty7x
+class Die7x(BaseException): pass
+def snap7x(*roots):
+    """every file of these bot folders (the journal, MOVED_TO.txt and app/ left out) with its bytes, by its path from the folders' parent"""
+    out_ = {}
+    for r_ in roots:
+        for a_, ds_, fs_ in os.walk(r_):
+            for f_ in fs_:
+                p_ = os.path.join(a_, f_)
+                if f_.startswith('continue_tx') or f_ == UP7.MOVED_NOTE or (os.sep + 'app' + os.sep) in p_ + os.sep: continue
+                out_[os.path.relpath(p_, os.path.dirname(os.path.dirname(r_)))] = open(p_, 'rb').read()
+    return out_
+def kl7x():
+    """this folder trades live with its own (mock) keys and has a continue staged (stop confirmed) from a keyless earlier folder: its secrets/
+    is the empty folder LiveBot makes in every folder"""
+    r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', hb_age=7200); os.makedirs(O_ + '/secrets')
+    N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+    W7(N_, 'state/run.json', '{"mine": 1}'); W7(N_, 'state/live/state.json', json.dumps(dict(mode='live', orders={'blMOCK1': dict(side='sell', status='open')})))
+    W7(N_, 'secrets/cex_keys.json', json.dumps(dict(key='MOCKKEY-N', secret='s', account_id='subN'))); W7(N_, 'learn/own.csv', 'own\n'); W7(N_, 'data/own.csv', 'own\n')
+    W7(N_, 'config.json', '{"own": 1}'); UP7.stage_continue(N_, O_, stopped=True)
+    return O_, N_
+def keys_home7x(O_, N_):
+    """this folder's key file is still here, and the earlier folder's secrets/ is still the empty one"""
+    return 'MOCKKEY-N' in (open(N_ + '/secrets/cex_keys.json').read() if os.path.isfile(N_ + '/secrets/cex_keys.json') else '') and os.path.isdir(O_ + '/secrets') and not os.listdir(O_ + '/secrets')
+def rn_fail7x(bad_):
+    rn0_ = os.rename
+    def rn_(a, b, *k, **kw):
+        if os.path.abspath(a) == os.path.abspath(bad_): raise PermissionError(13, 'The process cannot access the file because it is being used by another process', a)
+        return rn0_(a, b, *k, **kw)
+    return rn_
+def txj7x(h_):
+    try: return json.load(open(os.path.join(h_, 'continue_tx.json')))
+    except Exception: return {}
+
+
+def b7x_1():
+    # S0-23 (serious): the rollback read a step (a -> b) as done whenever b was there and a was an empty folder, without asking whether b's own
+    # earlier aside step was done. A keyless earlier folder has an empty secrets/ (LiveBot makes it): a continue that failed or was cut moved
+    # THIS folder's keys and learn/ into the earlier folder, even before anything had moved, and called it rollback_incomplete.
+    res_ = {}
+    for case_ in ('first', 'learn'):
+        O_, N_ = kl7x(); b0_ = snap7x(O_, N_); rn0_ = os.rename
+        os.rename = rn_fail7x(os.path.join(N_, 'state') if case_ == 'first' else os.path.join(O_, 'learn'))
+        try:
+            try: a_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True)
+            except Exception as e_: a_ = dict(exception=f'{type(e_).__name__}: {e_}'[:120])
+        finally: os.rename = rn0_
+        res_[case_] = (a_.get('pending') and a_.get('rolled_back') is True and keys_home7x(O_, N_) and snap7x(O_, N_) == b0_ and txj7x(N_).get('status') == 'rolled_back',
+                       a_, os.listdir(O_ + '/secrets'), txj7x(N_).get('status'))
+    check('B7x-1a. a continue whose FIRST rename fails (this folder\'s own state, a file open) moves nothing of this folder: its live keys stay here, the keyless earlier folder\'s '
+          'secrets/ stays empty, every file where it was, rolled_back (B7: this folder\'s keys went to the earlier folder, rollback_incomplete)', res_['first'][0], res_['first'][1:])
+    check('B7x-1b. the same when the rename fails on the earlier folder\'s learn/ (S0-23f with keys here and an empty secrets/ there)', res_['learn'][0], res_['learn'][1:])
+    # a crash (the process dies) at each rename, with and without its record, then the next start's recover_tx: everything back, every time
+    fails_ = []; died_ = 0
+    for k_ in range(0, 12):
+        for unrec_ in (False, True):
+            O_, N_ = kl7x(); b0_ = snap7x(O_, N_); rn0_ = os.rename; tw0_ = UP7._tx_write; cnt_ = [0]; dn_ = [False]
+            def rn_(a, b, *x, **kw):
+                if cnt_[0] >= k_: raise Die7x()
+                rn0_(a, b, *x, **kw); cnt_[0] += 1
+                if unrec_ and cnt_[0] == k_: dn_[0] = True
+            def tw_(h_, tx_):
+                if dn_[0] and tx_.get('status') == 'moving' and tx_.get('done'): raise Die7x()
+                return tw0_(h_, tx_)
+            os.rename = rn_; UP7._tx_write = tw_
+            try:
+                try: UP7.auto_continue(N_, log=NL7, stop=lambda *a: True); died_k_ = False
+                except Die7x: died_k_ = True
+            finally: os.rename = rn0_; UP7._tx_write = tw0_
+            if not died_k_: continue
+            died_ += 1; rec_ = UP7.recover_tx(N_, NL7, min_age_s=0)
+            if snap7x(O_, N_) != b0_ or not keys_home7x(O_, N_): fails_.append((k_, unrec_, (rec_ or {}).get('status')))
+    check('B7x-1c. a crash at each of the move\'s renames (with and without its record) and then the next start: every file back where it was and this folder\'s keys here, at every point '
+          '(B7: at several points this folder\'s keys and learn/ ended in the earlier folder, even a crash before any rename)', died_ >= 20 and not fails_, (died_, fails_[:6]))
+    # the plan is checked before anything moves: a target that is already there (an aside name in use) starts nothing (B7: started, failed, and the
+    # rollback then moved this folder's keys to the earlier folder's empty secrets/)
+    r_ = tmp7(); N_ = os.path.join(r_, 'n'); O_ = os.path.join(r_, 'o'); W7(N_, 'secrets/cex_keys.json', json.dumps(dict(key='MOCKKEY-N'))); os.makedirs(O_ + '/secrets')
+    Y_ = os.path.join(N_, 'secrets_before_continue_X'); os.makedirs(Y_)
+    try: mv_ = UP7._tx_run(N_, [(N_ + '/secrets', Y_), (O_ + '/secrets', N_ + '/secrets')], NL7, 'continue', O_)
+    except Exception as e_: mv_ = dict(ok=None, exception=str(e_)[:100])
+    check('B7x-1d. a plan whose aside target is already there starts nothing (not_started): this folder\'s keys stay, the earlier folder\'s secrets/ stays empty',
+          mv_.get('ok') is False and mv_.get('status') == 'not_started' and keys_home7x(O_, N_) and not os.listdir(Y_), (mv_, os.listdir(O_ + '/secrets')))
+sect('B7x-1', b7x_1)
+
+
+def b7x_2():
+    # S0-23 (minor): the source was checked once (source_alive) and the renames came after: an engine of the source that started in between took
+    # its lock and read a state being renamed. Now the source's engine.lock is held by the move for its whole length (where the source has one).
+    r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+    W7(O_, 'engine.lock', '1 x\n'); seen_ = []; rn0_ = os.rename
+    def rn_(a, b, *k, **kw): seen_.append(can_lock7(O_)); return rn0_(a, b, *k, **kw)
+    os.rename = rn_
+    try: a_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True)
+    finally: os.rename = rn0_
+    seen2_ = []
+    def rn2_(a, b, *k, **kw): seen2_.append(can_lock7(O_)); return rn0_(a, b, *k, **kw)
+    os.rename = rn2_
+    try: mb_ = UP7.move_back(N_, NL7) if a_.get('ok') else {}
+    finally: os.rename = rn0_
+    check('B7x-2a. while the parts move (continue and move back) the earlier folder\'s engine.lock is held, so its engine cannot start in the middle; free again after (B7: free all along)',
+          a_.get('ok') is True and seen_ and not any(seen_) and mb_.get('ok') is True and seen2_ and not any(seen2_) and can_lock7(O_), (a_.get('ok'), seen_, mb_.get('ok'), seen2_))
+    # an engine of the source started right after the check (its lock is free at the check, held at the move): nothing moves, pending 'lock'
+    r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+    lk_ = hold7(O_); h0_ = E.ILK.held; ab_ = os.path.abspath(O_)
+    E.ILK.held = lambda f_: False if os.path.abspath(f_) == ab_ else h0_(f_)
+    try: a2_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: None)
+    finally: E.ILK.held = h0_; lk_.close()
+    check('B7x-2b. a source whose engine took its lock between the check and the move is not moved: pending (lock), every part in the earlier folder (B7: moved under it)',
+          a2_.get('pending') and a2_.get('alive') == 'lock' and set(where7(O_, N_).values()) == {'old'}, a2_)
+    r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+    a3_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True)
+    check('B7x-2c. (guard) a source of a version before V0.11 (no engine.lock) is moved as before, and no lock file is made in it', a3_.get('ok') is True and not os.path.exists(O_ + '/engine.lock'), a3_)
+sect('B7x-2', b7x_2)
+
+
+def b7x_3():
+    # S0-22 (minor): on Windows every OSError of msvcrt.locking was read as 'held by another process': on a file system without byte-range locks
+    # the engine ended with 3 at every start (instead of going on without the lock, as on Linux), and held() kept every such source pending
+    import errno as en_
+    bz_ = E.ILK._busy
+    try: nt_ = (bz_(OSError(en_.EINVAL, 'Invalid argument'), nt=True), bz_(PermissionError(en_.EACCES, 'locked'), nt=True), bz_(OSError(getattr(en_, 'EDEADLOCK', en_.EDEADLK), 'deadlock'), nt=True),
+                bz_(BlockingIOError(en_.EAGAIN, 'busy'), nt=False), bz_(OSError(en_.EINVAL, 'x'), nt=False))
+    except TypeError as e_: nt_ = ('TypeError', str(e_)[:80])
+    check('B7x-3a. Windows rules: only EACCES and EDEADLOCK mean "held"; EINVAL (no byte-range locks there) does not (B7: every error was "held"); Linux as before',
+          nt_ == (False, True, True, True, False), nt_)
+    # acquire() and held() under Windows rules with a lock call that fails with EINVAL (simulated: os.name 'nt', msvcrt's call replaced)
+    d_ = tmp7(); W7(d_, 'engine.lock', '1 x\n'); L_ = E.ILK; os0_, lk0_, held0_ = L_.os, L_._lock, L_.HELD
+    def lk_(fh): raise OSError(en_.EINVAL, 'Invalid argument')
+    L_.os = _ty7x.SimpleNamespace(name='nt', path=os.path, getpid=os.getpid); L_._lock = lk_; L_.HELD = [None]
+    try: aq_ = L_.acquire(d_, wait_s=0); hd_ = L_.held(d_)
+    finally: L_.os, L_._lock, L_.HELD = os0_, lk0_, held0_
+    check('B7x-3b. on such a file system acquire() answers unavailable (the start says so and goes on as V0.10) and held() None (the port and heartbeat decide); B7: None ("already runs": exit 3) and True',
+          aq_ == L_.UNAVAILABLE and hd_ is None, (aq_, hd_))
+sect('B7x-3', b7x_3)
+
+
+def foreign7x(status=404, body=b'<html>not found</html>'):
+    """another program that took the earlier bot's port: it answers HTTP at once, not as the bot"""
+    class FH_(_BH7):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            self.send_response(status); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    fs_ = _TS7(('127.0.0.1', 0), FH_); threading.Thread(target=fs_.serve_forever, daemon=True).start(); return fs_, fs_.server_address[1]
+def b7x_4():
+    # S0-23 (minor): pending results that never retried. (1) another program on the earlier bot's last port kept every continue pending ('port')
+    # for good, and the page's stop check failed on it too (V0.10 continued); (2) a stop the bot confirmed whose port, lock or guard did not go
+    # free in time was not staged again: the new folder started on its own for good. Switch: continuity.pending_retry.
+    cw0_ = getattr(UP7, 'CONFIRM_WAIT_S', 30.)
+    try:
+        out_ = {}
+        for st_, bd_ in ((404, b'<html>not found</html>'), (200, b'<html>another app</html>'), (403, b'')):
+            r_ = tmp7(); fs_, pf_ = foreign7x(st_, bd_); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600, port=pf_)
+            N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+            try:
+                try: sc_ = UP7.stop_confirmed(O_, None, home=N_)
+                except TypeError: sc_ = 'TypeError'
+                a_ = UP7.auto_continue(N_, log=NL7, wait_s=3)
+            finally: fs_.shutdown(); fs_.server_close()
+            out_[st_] = (a_.get('ok'), a_.get('alive'), sc_, set(where7(O_, N_).values()))
+        check('B7x-4a. another program on the earlier bot\'s last port (it answers 404, or 200 with a page that is not the bot) does not keep the continue pending: moved, and the page\'s stop check says stopped '
+              '(B7: pending "port" for good)', out_[404][:3] == (True, None, True) and out_[404][3] == {'new'} and out_[200][:3] == (True, None, True), out_)
+        check('B7x-4b. (guard) an answer that may be the bot (its guard\'s 403) still holds it: pending "port", and the page\'s check does not say stopped',
+              out_[403][:2] == (False, 'port') and out_[403][2] is not True and out_[403][3] == {'old'}, out_[403])
+        # (2) the bot confirmed its stop, its port is still taken after the wait (a short wait here): pending, and staged for the next start
+        UP7.CONFIRM_WAIT_S = 1.
+        r_ = tmp7(); srv_b, pb_ = busy7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=30, port=pb_); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        try: a2_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True)
+        finally: srv_b.close()
+        sj_ = json.load(open(N_ + '/state/continue_from.json')) if os.path.exists(N_ + '/state/continue_from.json') else {}
+        check('B7x-4c. a confirmed stop whose port is still taken after the wait: nothing moves, and the continue is staged for the next start as the bot\'s own retry (B7: not staged, the folder started on its own for good)',
+              a2_.get('pending') and a2_.get('alive') == 'port' and a2_.get('retry') is True and sj_.get('auto_retry') is True and sj_.get('src') == os.path.abspath(O_) and stay7(O_, N_), (a2_, sj_))
+        # (3) the bot's own retry is dropped once this folder has keys of its own (it began on its own since): the page asks; a continue staged on the page still goes
+        r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False, keys=('MOCKKEY-N', 'subN'))
+        W7(N_, 'state/run.json', '{"mine": 1}'); W7(N_, 'state/continue_from.json', json.dumps(dict(src=os.path.abspath(O_), auto_retry=True)))
+        a3_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: None)
+        r2_ = tmp7(); O2_ = bf7(r2_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N2_ = bf7(r2_, 'BTC_Bot_Live_v0.10', '0.10', state=False, keys=('MOCKKEY-N', 'subN'))
+        W7(N2_, 'state/run.json', '{"mine": 1}'); W7(N2_, 'state/continue_from.json', json.dumps(dict(src=os.path.abspath(O2_))))
+        a4_ = UP7.auto_continue(N2_, log=NL7, stop=lambda *a: None)
+        check('B7x-4d. the bot\'s own retry is dropped once this folder has keys of its own: nothing moves, its keys and state stay, the page asks (B7: its live state and keys set aside by the retry); '
+              'a continue staged on the page still goes', a3_.get('ok') is False and a3_.get('ask') and all('old' in v_ for v_ in where7(O_, N_).values()) and 'MOCKKEY-N' in open(N_ + '/secrets/cex_keys.json').read()
+              and open(N_ + '/state/run.json').read() == '{"mine": 1}' and not os.path.exists(N_ + '/state/continue_from.json') and a4_.get('ok') is True, (a3_, a4_.get('ok')))
+        # the switch off gives B7 back: the foreign port holds, no retry after a confirmed stop, the bot's retry applies over this folder's keys
+        off_ = json.dumps(dict(continuity=dict(pending_retry=False)))
+        r_ = tmp7(); fs_, pf_ = foreign7x(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600, port=pf_); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False); W7(N_, 'config.json', off_)
+        try: o1_ = UP7.auto_continue(N_, log=NL7, wait_s=3); o1s_ = UP7.stop_confirmed(O_, None, home=N_)
+        finally: fs_.shutdown(); fs_.server_close()
+        r_ = tmp7(); srv_b, pb_ = busy7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=30, port=pb_); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False); W7(N_, 'config.json', off_)
+        try: o2_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True)
+        finally: srv_b.close()
+        r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False, keys=('MOCKKEY-N', 'subN'))
+        W7(N_, 'state/run.json', '{"mine": 1}'); W7(N_, 'config.json', off_); W7(N_, 'state/continue_from.json', json.dumps(dict(src=os.path.abspath(O_), auto_retry=True)))
+        o3_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: None)
+        check('B7x-4e. continuity.pending_retry false: B7 (the foreign port keeps it pending and the page\'s check fails, no retry after a confirmed stop, the bot\'s retry applies over this folder\'s keys)',
+              o1_.get('alive') == 'port' and o1s_ is False and o2_.get('pending') and o2_.get('retry') is False and o3_.get('ok') is True, (o1_.get('alive'), o1s_, o2_.get('retry'), o3_.get('ok')))
+    finally: UP7.CONFIRM_WAIT_S = cw0_
+sect('B7x-4', b7x_4)
+
+
+def b7x_5():
+    # S0-23 (minor): a journal write that failed after a rename (a full disk) went out of auto_continue with the parts split until the next start,
+    # and a rollback_incomplete journal was overwritten by the next move (its record lost) and never tried again
+    import errno as en_
+    def own7x():
+        r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+        W7(N_, 'state/continue_from.json', json.dumps(dict(src=os.path.abspath(O_)))); W7(N_, 'state/mine.json', '"own fresh state"'); return O_, N_
+    def back7x(O_, N_):
+        return (all(os.path.exists(os.path.join(O_, d_)) for d_ in UP7.MOVE) and not any(os.path.exists(os.path.join(N_, d_)) for d_ in ('data', 'learn', 'secrets', 'config.json'))
+                and os.path.isfile(N_ + '/state/mine.json') and not _gl7.glob(N_ + '/*_before_continue_*'))
+    res_ = {}
+    for n_ in (1, 2):           # 1: the plan itself cannot be written; 2: the record after the first rename cannot
+        O_, N_ = own7x(); tw0_ = UP7._tx_write; cnt_ = [0]
+        def tw_(h_, tx_):
+            cnt_[0] += 1
+            if cnt_[0] >= n_: raise OSError(en_.ENOSPC, 'No space left on device')
+            return tw0_(h_, tx_)
+        UP7._tx_write = tw_
+        try:
+            try: a_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True)
+            except Exception as e_: a_ = dict(exception=f'{type(e_).__name__}: {e_}'[:120])
+        finally: UP7._tx_write = tw0_
+        disk_ = txj7x(N_).get('status'); rec_ = UP7.recover_tx(N_, NL7)
+        res_[n_] = (a_.get('pending') is True and 'exception' not in a_ and back7x(O_, N_), a_, disk_, (rec_ or {}).get('status'), back7x(O_, N_))
+    check('B7x-5a. the journal cannot be written at all (a full disk): nothing moves, the continue waits, no error goes out of auto_continue (B7: OSError out of it)', res_[1][0], res_[1][1:])
+    check('B7x-5b. the record after a rename cannot be written: that rename is undone at once (every part back, this folder\'s own state too), no error goes out, and the next start\'s recovery '
+          'of the journal left on the disk changes nothing (B7: OSError out, the parts split until the next start)', res_[2][0] and res_[2][2] == 'moving' and res_[2][3] == 'rolled_back' and res_[2][4], res_[2][1:])
+    # a rollback that did not finish: its journal is kept (nothing moves on top of it), and the next start tries it again
+    r_ = tmp7(); O_ = bf7(r_, 'BTC_Bot_Live_v0.09', '0.09', keys=('MOCKKEY-A', 'sub1'), hb_age=3600); N_ = bf7(r_, 'BTC_Bot_Live_v0.10', '0.10', state=False)
+    X_ = tmp7(); pl_ = [[X_ + '/learn', X_ + '/moved_learn']]; W7(X_, 'moved_learn/f.csv', 'x\n')
+    json.dump(dict(status='rollback_incomplete', kind='continue', src=X_, t=time.time() - 60, plan=pl_, done=pl_, missing=[X_ + '/learn']), open(N_ + '/continue_tx.json', 'w'))
+    a_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True); tx_ = txj7x(N_)
+    check('B7x-5c. a journal whose rollback did not finish is kept as it is and nothing moves on top of it: the continue waits (B7: the new move went on and its record was lost)',
+          a_.get('pending') and stay7(O_, N_) and tx_.get('status') == 'rollback_incomplete' and tx_.get('plan') == pl_, (a_, tx_.get('status')))
+    rec_ = UP7.recover_tx(N_, NL7); a2_ = UP7.auto_continue(N_, log=NL7, stop=lambda *a: True)
+    check('B7x-5d. the next start tries that rollback again (it goes through once the file is free), and the continue then goes on (B7: rollback_incomplete was never tried again)',
+          (rec_ or {}).get('status') == 'rolled_back' and os.path.isfile(X_ + '/learn/f.csv') and (a2_ or {}).get('ok') is True and set(where7(O_, N_).values()) == {'new'}, (rec_, a2_))
+sect('B7x-5', b7x_5)
+
+
+def b7x_6():
+    # S0-23 (minor): python app/upgrade.py --move-back moved the parts without this folder's engine.lock: an engine start of the folder in the middle
+    # took the free lock and undid the move (recover_tx) while the command still moved it. Now the command holds the lock, and undoes a cut move first.
+    r_ = tmp7(); src_ = bf7(r_, 'old', '0.09', state=False); tree_ = os.path.join(r_, 'new', 'BTC_Bot_Live'); os.makedirs(tree_)
+    shutil.copytree(APP, tree_ + '/app', ignore=shutil.ignore_patterns('__pycache__')); W7(tree_, 'state/run.json', '{}'); W7(tree_, 'learn/x.txt', 'x')
+    W7(tree_, 'state/continued.json', json.dumps(dict(src=os.path.abspath(src_), moved=['state', 'learn'])))
+    W7(tree_, 'cut_dst/y.txt', 'y'); pc_ = [[tree_ + '/cut_src', tree_ + '/cut_dst']]
+    json.dump(dict(status='moving', kind='continue', src=src_, t=time.time() - 5, plan=pc_, done=pc_), open(tree_ + '/continue_tx.json', 'w'))
+    mk_ = os.path.join(r_, 'held.txt'); up_ = tree_ + '/app/upgrade.py'
+    code_ = (f"import os,sys,runpy\nsys.path.insert(0,{tree_ + '/app'!r})\nimport instlock\nrn0=os.rename\n"
+             f"def rn(a,b,*k,**kw):\n    open({mk_!r},'a').write(str(instlock.HELD[0] is not None)+'\\n'); return rn0(a,b,*k,**kw)\n"
+             f"os.rename=rn\nsys.argv=[{up_!r},'--move-back']\nrunpy.run_path({up_!r},run_name='__main__')\n")
+    p_ = subprocess.run([sys.executable, '-c', code_], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120, cwd=r_, env=dict(os.environ, BOT_INSTALL_ROOTS=''))
+    mks_ = open(mk_).read().split() if os.path.exists(mk_) else []
+    check('B7x-6. upgrade.py --move-back holds this folder\'s engine.lock through every rename (an engine start in the middle waits and ends with 3), undoes a move cut earlier first, '
+          'and gives the lock back at the end (B7: no lock: a start in the middle undid the move while it ran)',
+          p_.returncode == 0 and mks_ and all(m_ == 'True' for m_ in mks_) and os.path.isfile(tree_ + '/cut_src/y.txt') and os.path.isfile(src_ + '/state/run.json') and can_lock7(tree_),
+          (p_.returncode, mks_, p_.stdout[-300:], p_.stderr[-300:]))
+sect('B7x-6', b7x_6)
+cx7x_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8'))
+check('B7x. the round\'s switch continuity.pending_retry: on in config.example.json, explained in _doc_V0.11 and in the continuity section',
+      cx7x_['continuity'].get('pending_retry') is True and 'continuity.pending_retry' in (cx7x_.get('_doc_V0.11') or {}) and 'pending_retry' in (cx7x_['continuity'].get('_doc') or ''), cx7x_['continuity'].get('pending_retry'))
+
 # ---- B7: the switches are in config.example.json, on, explained in _doc_V0.11 and in their sections, and on the safety page (ENGINE_V006)
 cx7_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv7_ = cx7_.get('_doc_V0.11') or {}; cd7_ = cx7_['continuity'].get('_doc') or ''
 check('B7. the new switches: engine_safety.startup_lock (ENGINE_V006); continuity.safe_move, live_strict, safe_chains; all on in config.example.json, explained in _doc_V0.11 and in the continuity section',
@@ -2432,6 +3238,62 @@ def s26():
     check('S0-26k. (guard) main on paper whose plan keeps failing (money_ok false on every line) while the live account x gets its plans: no stall, x\'s buy stays',
           r_ is None and fa8('mockkey_x', '').cancelled == [], (r_, fa8('mockkey_x', '').cancelled))
 sect('S0-26', s26)
+
+# ---- B8 fix round (S0-26 x S0-16): the episodes per account end when the account gets its plans again; a stop of the whole engine cancels in
+# every live account once per stop, whatever was cancelled before; the executors of the accounts that still get their plans stay watched
+def hb8(h_, t): open(f'{h_}/state/heartbeat.csv', 'a').write(f'{int(t)}\n')
+def ln8(h_, t, plans, status='partial', money_ok=False):
+    """a decision line written at t (this computer's clock; its bar's label: the 5 minutes it falls in) whose plans carry the accounts in plans"""
+    open(f'{h_}/state/decisions/{MON8}', 'a').write(json.dumps(dict(line8(0, status, money_ok, plans=plans), written=ISO8(t), bar=ISO8(t // 300 * 300))) + '\n')
+def evs8(h_): return [(x_.get('ev'), x_.get('acct') or x_.get('what')) for x_ in grec8(h_)]
+def s26r():
+    A2 = (('main', 'live'), ('x', 'live'))
+    def crash2(**cfg):
+        """the engine stops (heartbeat and plans 21 minutes old), restarts 25 minutes later where only main gets its plans (x's plan fails
+        every bar), then stops again"""
+        h_ = gh8([line8(k, 'ok', True, plans=('main', 'x'), w=21 * 60 + 300 * k) for k in range(4, -1, -1)], hb_age_s=21 * 60, accts=A2)
+        FAK8.clear(); M8.clear(); g_ = G8(h_, fake=True, **cfg); r1_ = g_.step()
+        for t_ in (NOW8 + 25 * 60, NOW8 + 30 * 60 - 30): hb8(h_, t_)
+        for t_ in (NOW8 + 26 * 60, NOW8 + 29 * 60): ln8(h_, t_, ('main',))
+        g_.clock = lambda: NOW8 + 30 * 60; r2_ = g_.step()
+        g_.clock = lambda: NOW8 + 51 * 60 + 30; r3_ = g_.step()
+        return h_, g_, r1_, r2_, r3_, list(fa8(MK.KEY, '').cancelled), list(fa8('mockkey_x', '').cancelled)
+    h_, g_, r1_, r2_, r3_, cm_, cx_ = crash2()
+    check('S0-26m. (fix round) the engine stops: both live accounts\' buys cancelled; it runs again with only main getting its plans (x\'s episode goes on, main\'s ends: '
+          '"resumed" for the engine and for main); it stops again: every live account\'s buys are cancelled again (B8: the open episode of x hid the second stop, main\'s buy stayed)',
+          r1_ is not None and r1_['cancelled'] == [('main', 'blco8'), ('x', 'blco8')] and r2_ is None and r3_ is not None and 'דופק' in r3_['why']
+          and sorted(r3_['cancelled']) == [('main', 'blco8'), ('x', 'blco8')] and cm_ == ['blco8', 'blco8'] and cx_ == ['blco8', 'blco8']
+          and evs8(h_) == [('stall', None), ('resumed', 'engine'), ('resumed', 'main'), ('stall', None)] and len(M8) == 2, (r1_, r2_, r3_, cm_, cx_, evs8(h_)))
+    h_, g_, r1_, r2_, r3_, cm_, cx_ = crash2(money_ok=False)
+    check('S0-26m2. (guard) guardian.money_ok false: V0.10 (the "partial" bars count, the episode ends when the engine runs again, the second stop cancels again)',
+          r1_ is not None and r2_ is None and r3_ is not None and cm_ == ['blco8', 'blco8'] and cx_ == ['blco8', 'blco8'] and evs8(h_) == [('stall', None), ('resumed', None), ('stall', None)],
+          (r1_, r2_, r3_, evs8(h_)))
+    # main's plans stop, come back, and stop again while x's plan fails all along (the episode of x stays open)
+    h_ = gh8([line8(12, 'ok', True, plans=('main', 'x'))] + [line8(k, 'partial', False, plans=()) for k in range(11, -1, -1)], accts=A2)
+    FAK8.clear(); M8.clear(); g_ = G8(h_, fake=True); r1_ = g_.step()
+    hb8(h_, NOW8 + 9 * 60 + 30); ln8(h_, NOW8 + 9 * 60, ('main',)); g_.clock = lambda: NOW8 + 10 * 60; r2_ = g_.step()
+    for k_ in range(14, 36, 5): ln8(h_, NOW8 + k_ * 60, ())
+    hb8(h_, NOW8 + 36 * 60 - 30); g_.clock = lambda: NOW8 + 36 * 60; r3_ = g_.step()
+    cm_ = list(fa8(MK.KEY, '').cancelled); cx_ = list(fa8('mockkey_x', '').cancelled)
+    check('S0-26n. (fix round) main\'s plans stop (its buy cancelled), come back (its episode ends while x\'s goes on) and stop again 27 minutes later: main\'s buy is cancelled again, '
+          'x\'s is not touched twice (B8: main stayed in the open episode, its second stop cancelled nothing)',
+          r1_ is not None and sorted(r1_['cancelled']) == [('main', 'blco8'), ('x', 'blco8')] and r2_ is None and r3_ is not None and r3_['cancelled'] == [('main', 'blco8')]
+          and cm_ == ['blco8', 'blco8'] and cx_ == ['blco8'] and evs8(h_) == [('stall', None), ('resumed', 'main'), ('stall', None)] and len(M8) == 2, (r1_, r2_, r3_, cm_, cx_, evs8(h_)))
+    # x's plan fails every bar while main's executor has not finished a step for 30 minutes (S0-16)
+    def exw8(**cfg):
+        h_ = gh8([line8(k, 'ok', True, plans=('main',)) for k in range(24, -1, -1)], accts=A2)
+        open(f'{h_}/state/port.txt', 'w').write('1'); os.utime(f'{h_}/state/port.txt', (NOW8 - 7200, NOW8 - 7200))
+        for f_ in ('live', 'live_x'): open(f'{h_}/state/{f_}/step_ok', 'w').write(''); os.utime(f'{h_}/state/{f_}/step_ok', (NOW8 - 1800, NOW8 - 1800))
+        FAK8.clear(); M8.clear(); g_ = G8(h_, fake=True, **cfg); r1_ = g_.step(); r2_ = g_.step()
+        return r1_, r2_, list(fa8(MK.KEY, '').cancelled), list(fa8('mockkey_x', '').cancelled)
+    r1_, r2_, cm_, cx_ = exw8()
+    check('S0-26o. (fix round) while x\'s plans for real money fail every bar (its buy cancelled), main\'s executor that has not finished a step for 30 minutes is still acted on: '
+          'its buy cancelled, with a message (B8: the executor watch stopped for every account while one was stale); x is not handled twice, and once each',
+          r1_ is not None and r1_.get('cancelled') == [('x', 'blco8')] and [e_['acct'] for e_ in r1_.get('executor') or []] == ['main'] and cm_ == ['blco8'] and cx_ == ['blco8']
+          and r2_ is None and len(M8) == 2, (r1_, r2_, cm_, cx_, M8))
+    r1_, r2_, cm_, cx_ = exw8(watch_executor=False)
+    check('S0-26o2. (guard) guardian.watch_executor false: only the money stall of x is handled (V0.10 has no executor watch)', r1_ is not None and 'executor' not in r1_ and cm_ == [] and cx_ == ['blco8'], (r1_, cm_, cx_))
+sect('S0-26 fix round', s26r)
 
 # ---- B8 / S0-27 (engine F8), the guardian: a stale heartbeat is no stall while fresh plans for real money are written
 def s27g():
@@ -2545,8 +3407,36 @@ def s27e():
           "('pulse',pulse_loop)" in src_ and 'ops_tasks=ops_view()' in src_ and 'twins_tick(); perf_restart_auto()' in src_ and all(k_ in E.ENGINE_V006 and cx_['engine_safety'].get(k_) is True for k_ in ('hb_pulse', 'ops_isolated'))
           and cx_['engine_safety'].get('ops_task_limit_s') == 120 and cx_['engine_safety'].get('hb_loop_alert_s') == 600
           and all(('engine_safety.' + k_) in dv_ for k_ in ('hb_pulse', 'ops_isolated', 'ops_task_limit_s', 'hb_loop_alert_s')))
+# ---- B8 fix round (S0-27): a request of the wrong shape in governance.json; a pass that waits out several stuck tasks is slow, not stuck
+def s27r():
+    acc0_ = dict(E.ACCTS); G0_ = E._gov_load()
+    try:
+        ba_, bb_ = Bot8(), Bot8(); E.ACCTS.clear(); E.ACCTS['za'] = ba_; E.ACCTS['zb'] = bb_
+        E._gov_save(dict(pending={'harvest_real:za': dict(kind='harvest_real:za', args='mock'), 'harvest_real:zb': dict(kind='harvest_real:zb', args=dict(budget=30.))}, done=[]))
+        er_ = []; m0_ = len(LOG8)
+        for w_ in (None, 5.):
+            try: E._hv_reserve_sync(wait=w_)
+            except Exception as x_: er_.append(repr(x_)[:120])
+        lz_ = [l_ for l_ in LOG8[m0_:] if l_.startswith('harvest reserve za')]
+        check('S0-27m. (fix round) a waiting harvest request of the wrong shape (its args not a dict): logged under its account and the next account is still synced, from a request '
+              'and from the minute (B8: the error left _hv_reserve_sync, the other accounts were skipped and the minute\'s governance failed; V0.10 logged it and went on)',
+              er_ == [] and bb_.calls == [(True, 30.), (True, 30.)] and ba_.calls == [] and len(lz_) == 2, (er_, bb_.calls, ba_.calls, lz_))
+    finally:
+        E.ACCTS.clear(); E.ACCTS.update(acc0_); E._gov_save(G0_)
+    # all seven minute tasks stuck at once (a network outage): the pass waits out each one (ops_task_limit_s), and that is not "heartbeat_loop stuck"
+    sw('ops_task_limit_s', .3); sw('hb_loop_alert_s', .9); HANG = threading.Event(); hang_ = lambda *a, **k: HANG.wait(30)
+    E.HBL.update(t=None, late=None); n0_ = len(SENT); m0_ = len(LOG8)
+    loop8('heartbeat_loop', LVW=_ty8.SimpleNamespace(step=hang_), ops_ping=hang_, gov_tick=hang_, venue_meta_daily=hang_, venue_health_hourly=hang_, _twins_perf=hang_, slo_daily=hang_)
+    hbp_, _ = loop8('pulse_loop'); REAL_SLEEP8(2.8)
+    lp_ = [t_ for t_ in SENT[n0_:] if 'לולאת משימות הרקע' in t_]; tk_ = [t_ for t_ in SENT[n0_:] if 'משימת הרקע' in t_]; ls_ = [l_ for l_ in LOG8[m0_:] if 'heartbeat loop stuck' in l_]
+    HANG.set(); REAL_SLEEP8(.4); stop8(); sw('ops_task_limit_s', None); sw('hb_loop_alert_s', None)
+    check('S0-27n. (fix round) seven minute tasks stuck at once: each is told once, and heartbeat_loop, which moves on after each wait, is not told as stuck (B8: its pass took 60 s plus '
+          '120 s per task, past hb_loop_alert_s, and a stuck / moving-again pair went out)', len(tk_) >= 7 and lp_ == [] and ls_ == [] and len(hbp_ or []) >= 10,
+          dict(loop=lp_, tasks=len(tk_), log=ls_[:1], pulse=len(hbp_ or [])))
 E.log = lambda *a, **k: LOG8.append(' '.join(str(x_) for x_ in a))
-try: sect('S0-27 engine', s27e)
+try:
+    sect('S0-27 engine', s27e)
+    sect('S0-27 engine fix round', s27r)
 finally:
     stop8(); E.log = LOG8_0
 for h_ in G8H: shutil.rmtree(h_, ignore_errors=True)
@@ -2639,6 +3529,126 @@ def r1():
 sect('RISK-1', r1)
 
 
+# ---- B9 fix round / RISK-1: a 'leave real' undone by an approval asked before it (the minute's apply between the mode change and the cancel; a
+# cancel that fails), an approval left on in memory by a save that fails, an approval asked while the route is not in real money, the stop and the
+# emergency sale, and the de-risking paths each driven (approve: false on an approval on record, leaving real with a request waiting, a lower stake)
+class Main9:
+    """a main account as far as the route and the sale need it (a name, its halts, a sale that runs the engine's hook first); nothing is sent"""
+    name = label = 'main'
+    def __init__(self, halts=None): self.st = dict(mode='live', halts=list(halts or [])); self.sold = []
+    def _hard(self): return [h_ for h_ in self.st['halts'] if not h_.get('entry_only')]
+    def liquidate(self, confirm, before=None):
+        if before: before()
+        self.sold.append(confirm); return dict(ok=True)
+def r1x():
+    E.consensus_now = board9; gone9(); E.conf.setdefault('one', {}).update(mode='real', max_stake=1., cap_pts=3.); acc0_ = dict(E.ACCTS); mg0_ = dict(E.MARG)
+    SV9 = P9._save; GS9 = E._gov_save
+    def ask9(stake=.4):
+        """the route in real money (its V0.06 clock passed), the stake given, the click approval asked: a request waits"""
+        route9(max_stake=stake); return post('/api/one', dict(approve=True, confirm=CLICK))
+    def fail_once(fn_, what_):
+        n_ = [0]
+        def f_(*a, **k):
+            n_[0] += 1
+            if n_[0] == 1: raise PermissionError('mock: ' + what_ + ' open in another program')
+            return fn_(*a, **k)
+        return f_
+    def now9(lo=None):
+        """with the delay off, the click approval applies at once: an approval on record at this stake"""
+        sw('delay_h', 0, 'governance'); route9(max_stake=lo or .4); r_ = post('/api/one', dict(approve=True, confirm=CLICK)); sw('delay_h', None, 'governance'); return r_
+    try:
+        ask9(); due('one_real'); th_ = []; n0_ = len(SENT)
+        def sv_race():          # the minute's tick starts while the route is being saved (another thread), and is given a second
+            P9.__dict__.pop('_save', None); t_ = threading.Thread(target=E.gov_tick, daemon=True); th_.append(t_); t_.start(); t_.join(1.); return SV9()
+        P9._save = sv_race
+        try: a1_ = post('/api/one', dict(mode='paper'))
+        finally: P9.__dict__.pop('_save', None)
+        for t_ in th_: t_.join(10)
+        rt1_ = dict(P9.st.get('route') or {}); u1_ = tgt9(1, fresh=True)
+        check('RISK-1l. leaving real (mode paper) while the minute applies a due request: the change and the cancel are one step under the governance lock, so the apply finds '
+              'nothing waiting: the route stays paper with no approval, the answer says cancelled, no "applied" message (B9: the apply ran between them, approve() turned the route '
+              'back to real with the approval, target 62.5%, and the answer said not cancelled)',
+              a1_.get('ok') and a1_.get('cancelled') is True and rt1_.get('mode') == 'paper' and apv9() is None and not pend('one_real') and u1_ is None
+              and not any('נכנס לתוקף' in t_ for t_ in SENT[n0_:]), (a1_, rt1_.get('mode'), apv9(), u1_, SENT[n0_:]))
+        ask9(); due('one_real'); OA9x = E.one_apply; ev_in_ = threading.Event(); ev_go_ = threading.Event(); r2x_ = {}
+        def oa_pause(*a, **k):          # the minute's apply has checked the route and is about to write the approval
+            ev_in_.set(); ev_go_.wait(5); return OA9x(*a, **k)
+        E.one_apply = oa_pause; tt_ = threading.Thread(target=E.gov_tick, daemon=True); tt_.start(); ev_in_.wait(5)
+        tu_ = threading.Thread(target=lambda: r2x_.update(post('/api/one', dict(mode='paper'))), daemon=True); tu_.start(); time.sleep(.5); ev_go_.set(); tt_.join(10); tu_.join(10)
+        E.one_apply = OA9x; rt1b_ = dict(P9.st.get('route') or {})
+        check('RISK-1l2. ...and leaving real while the apply is writing the approval: your change waits for it (the governance lock) and then ends it: paper, no approval left for a later '
+              '"real" to bring back (B9: the route went back to real with the approval; without the lock: paper with the approval on record)',
+              r2x_.get('ok') and rt1b_.get('mode') == 'paper' and apv9() is None and not pend('one_real'), (r2x_.get('ok'), r2x_.get('cancelled'), rt1b_.get('mode'), apv9()))
+        ask9(); E._gov_save = fail_once(GS9, 'governance.json')
+        try: b1_ = post('/api/one', dict(mode='paper'))
+        finally: E._gov_save = GS9
+        p1_ = pend('one_real'); due('one_real'); n0_ = len(SENT); E.gov_tick(); d1_ = last('one_real'); rt2_ = dict(P9.st.get('route') or {})
+        check('RISK-1m. the cancel fails (governance.json cannot be written) as you leave real: the move to paper still goes through and says the request was not cancelled; '
+              'the request that stays is not applied when it comes due (the route is not in real money): recorded as failed, "not applied", the route paper with no approval '
+              '(B9: /api/one failed, and at due the approval turned the route back to real above V7)',
+              b1_.get('ok') and b1_.get('cancelled') is False and bool(b1_.get('cancel_error')) and p1_ and rt2_.get('mode') == 'paper' and apv9() is None
+              and d1_.get('result') == 'נכשל' and d1_.get('code') == 'not_real' and any('לא הופעל' in t_ for t_ in SENT[n0_:]), (b1_, p1_, rt2_.get('mode'), d1_))
+        ask9(); E._gov_save = fail_once(GS9, 'governance.json')
+        try: c1_ = post('/api/one', dict(approve=False))
+        finally: E._gov_save = GS9
+        p2_ = pend('one_real'); due('one_real'); E.gov_tick(); d2_ = last('one_real'); u2_ = tgt9(1, fresh=True)
+        check('RISK-1n. approve: false while the cancel fails: the approval ends at once anyway, and the request that stays is not applied when it comes due (taken back after it '
+              'was asked: code revoked); the route stays in real and only lowers (B9: /api/one failed before the approval was ended, and the request applied a day later)',
+              c1_.get('ok') and c1_.get('cancelled') is False and p2_ and apv9() is None and d2_.get('code') == 'revoked' and u2_ is None, (c1_, p2_, d2_, u2_))
+        ask9(); due('one_real'); P9._save = fail_once(SV9, 'one.json'); n0_ = len(SENT)
+        try: E.gov_tick()
+        finally: P9.__dict__.pop('_save', None)
+        d3_ = last('one_real'); u3_ = tgt9(1, fresh=True)
+        check('RISK-1o. the approval\'s own save fails when it comes due: no approval is left in memory (the route only lowers: the target stays at V7\'s), the request is recorded as failed '
+              'with the error and Telegram says "not applied" (B9: approved in memory with the "not applied" message, target 62.5% until a restart)',
+              apv9() is None and u3_ is None and d3_.get('result') == 'נכשל' and 'one.json' in str(d3_.get('error')) and any('לא הופעל' in t_ for t_ in SENT[n0_:])
+              and not any('נכנס לתוקף' in t_ for t_ in SENT[n0_:]), (apv9(), u3_, d3_, SENT[n0_:]))
+        ask9(); due('one_real'); E._gov_save = fail_once(GS9, 'governance.json'); n0_ = len(SENT)
+        try: E.gov_tick()
+        finally: E._gov_save = GS9
+        d4_ = last('one_real'); u4_ = tgt9(1, fresh=True)
+        check('RISK-1p. governance.json cannot be written once right after the approval: the approval is taken back (it is not recorded as applied), the request is recorded as failed, '
+              '"not applied" (B9: the approval stayed on)', apv9() is None and u4_ is None and d4_.get('result') == 'נכשל' and not pend('one_real') and any('לא הופעל' in t_ for t_ in SENT[n0_:]),
+              (apv9(), u4_, d4_))
+        route9(mode='off'); f1_ = post('/api/one', dict(approve=True, confirm=CLICK)); route9(mode='paper'); f2_ = post('/api/one', dict(approve=True, confirm=CLICK)); fp_ = pend('one_real')
+        check('RISK-1q. approve while the route is off or paper is refused (not_real: the approval covers steps above V7 only while the route is in real money; one click no longer '
+              'also turns the real route on 24 hours later); nothing waits', f1_.get('ok') is False and f1_.get('code') == 'not_real' and f2_.get('code') == 'not_real' and not fp_, (f1_, f2_, fp_))
+        route9(mode='off'); E.gov_request('one_real', 'ההחלטה האחת: צעד מעל V7 בכסף אמיתי', dict(max_stake=.4, cap_pts=3., t_f=time.time()), check=lambda: True); due('one_real'); E.gov_tick()
+        rt5_ = dict(P9.st.get('route') or {}); d5_ = last('one_real')
+        check('RISK-1r. a request that comes due while the route is off is not applied and does not turn the route on (B9: approve() set mode real: one click moved the route to '
+              'real money above V7)', rt5_.get('mode') == 'off' and apv9() is None and d5_.get('code') == 'not_real' and not pend('one_real'), (rt5_, d5_))
+        ask9(); E.ACCTS.clear(); E.MARG.clear()
+        try: E.halt_all('בדיקה', wait_s=1.)
+        finally: E.ACCTS.update(acc0_); E.MARG.update(mg0_)
+        hp_ = pend('one_real'); hd_ = last('one_real'); fm_ = Main9(); E.ACCTS['main'] = fm_; ask9(); l1_ = post('/api/live/liquidate?acct=main', dict(acct='main', confirm='x'))
+        lp_ = pend('one_real'); ld_ = last('one_real'); fm2_ = Main9([dict(kind='manual', reason='בדיקה')]); E.ACCTS['main'] = fm2_; ask9(); due('one_real'); E.gov_tick(); d6_ = last('one_real')
+        E.ACCTS.clear(); E.ACCTS.update(acc0_)
+        check('RISK-1s. "turn off all real money" and the emergency sale of the main account end a waiting request for steps above V7, and one that comes due while the main account\'s '
+              'trading is stopped is not applied (engine_safety.gov_stop_ends, as a harvest request; B9: applied 24 hours later under the stop)',
+              not hp_ and hd_.get('result') == 'בוטל' and fm_.sold and l1_.get('ok') and not lp_ and ld_.get('why') == 'מכירת חירום' and d6_.get('code') == 'halt' and apv9() is None,
+              (hp_, hd_, l1_, lp_, ld_, d6_))
+        now9(); a7_ = apv9(); u7_ = tgt9(1, fresh=True); x7_ = post('/api/one', dict(approve=False)); u8_ = tgt9(1, fresh=True); a8_ = apv9()
+        ask9(); m8_ = post('/api/one', dict(mode='off')); m8d_ = last('one_real')
+        now9(); post('/api/one', dict(max_stake=.2)); u9_ = tgt9(1, fresh=True)
+        check('RISK-1t. the de-risking paths, each at once: approve false with an approval on record ends it (55% back to V7\'s 50%); leaving real (off) with a request waiting cancels it; '
+              'a lower stake set after the approval shrinks the step above V7 with it (20%: 52.5%, not the approved 40%: 55%)',
+              a7_ and u7_ == .55 and x7_.get('ok') and x7_.get('revoked') is True and a8_ is None and u8_ is None and m8_.get('ok') and m8_.get('cancelled') is True
+              and not pend('one_real') and m8d_.get('result') == 'בוטל' and u9_ == .525, (u7_, x7_.get('revoked'), u8_, m8_.get('ok'), m8_.get('cancelled'), m8d_.get('result'), u9_, a7_))
+        sw('one_down_only', False); cv0_ = E.control_view(); sw('one_down_only', None); cv1_ = E.control_view(); route9(mode='paper'); cv2_ = (E.control_view().get('state') or {}).get('one_real') or {}
+        check('RISK-1u. switch engine_safety.one_down_only off: the control page as V0.10 (no row for the approval, no such consent kind on it); on: the row, its consent kind, and '
+              'whether the route is in real money (the page says to set real first)',
+              'one_real' not in (cv0_.get('state') or {}) and 'one_real' not in ((cv0_.get('consent') or {}).get('kinds') or {}) and 'one_real' in (cv1_.get('state') or {})
+              and 'one_real' in cv1_['consent']['kinds'] and cv2_.get('real') is False and 's.real===false' in open(os.path.join(APP, 'control.html'), encoding='utf-8').read(),
+              (sorted((cv0_.get('state') or {}))[:5], cv2_))
+    finally:
+        P9.__dict__.pop('_save', None); E._gov_save = GS9; E.ACCTS.clear(); E.ACCTS.update(acc0_); E.MARG.clear(); E.MARG.update(mg0_)
+        E.consensus_now = CN9; E.ONEX.clear(); E.ONEX.update(OX9); gone9(); sw('one_down_only', None); sw('delay_h', None, 'governance')
+        P9.st = json.loads(json.dumps(ST9)); P9._save()
+        if ONE9 is KeyError: E.conf.pop('one', None)
+        else: E.conf['one'] = ONE9
+sect('RISK-1 fix round', r1x)
+
+
 # ---- B9 / RISK-2: the margin ladder moves a paper account to real money (and half size to full) by itself
 MG9 = E.MGN; FZ9 = MG9.FROZEN_LIVE; CLK9 = [1_800_000_000.]
 class Api9:
@@ -2661,7 +3671,8 @@ def r2():
               (a1_, a1b_, m1_.st['stage'], t1_))
         r2n_ = m1_.set_stage('live', True); r2p_ = m1_.set_stage('live', 'tk_forged'); tk_ = E.CNSN.ticket('margin_live')['ticket']; time.sleep(2.1); r2y_ = m1_.set_stage('live', tk_)
         check('RISK-2b. the move is yours: confirm true or a forged ticket in the body is refused (real margin is a critical approval: a one-time ticket from the approval window); the ticket moves it '
-              '(full size, as V0.10\'s own click)', r2n_.get('ok') is False and r2p_.get('ok') is False and r2y_.get('ok') and m1_.st['stage'] == 'live' and not (m1_.st.get('auto') or {}).get('scale'), (r2n_, r2p_, r2y_))
+              '(B9 fix round: with the ladder\'s advance approval on record, at the ladder\'s half size: RISK-2g)', r2n_.get('ok') is False and r2p_.get('ok') is False and r2y_.get('ok') and m1_.st['stage'] == 'live'
+              and (m1_.st.get('auto') or {}).get('scale') == .5, (r2n_, r2p_, r2y_))
         m3_, t3_ = mb9(); m3_.st['stage'] = 'live'; m3_.st['auto'].update(scale=.5, since=CLK9[0] - 15 * 86400); m3_.live_equity = lambda px: 101.
         m3_.set_plan(dict(px=50000., window=True, core_target=0., lab_approved_short=True)); a3_ = m3_.auto_live(); a3b_ = m3_.auto_live(); w3_ = m3_.wanted()[0]
         check('RISK-2c. a short the V0.10 ladder opened at half size, 14 days in real money without a loss: the ladder does not raise it to full size by itself (it stays at 25% of the account) '
@@ -2680,6 +3691,58 @@ def r2():
 sect('RISK-2', r2)
 
 
+# ---- B9 fix round / RISK-2: "says once" across restarts; the click the ladder asks for opens at the ladder's half size and full size is a click
+# too (only when V0.10's ladder would have raised it); the margin page's V0.11 sentence follows the switch; pre_approve with a confirm that is not text
+def r2x():
+    MG9.FROZEN_LIVE = False
+    try:
+        m1_, t1_ = mb9(); m1_.auto_live(); a0_ = a1_ = None
+        for i_ in range(3):          # three restarts: a new MarginBot on the same folder (state and keys from disk), no plan yet, then the plan
+            mr_ = MG9.MarginBot(m1_.home, name='margin', cfg=dict(deposit_usd=100.), notify=t1_.append, log=lambda *a: None, clock=lambda: CLK9[0], api_factory=lambda k, s: Api9())
+            mr_.cfg['actions'] = dict(open='openPosition', close='closePosition', positions='getPositions'); mr_.paper_record = m1_.paper_record
+            a0_ = mr_.auto_live(); mr_.set_plan(dict(px=50000., window=False, lab_approved_short=True)); a1_ = mr_.auto_live()
+        check('RISK-2f. the "ready" message is said once per step, also across restarts: after each restart the plan is not there yet (not ready), then it comes (ready): '
+              'still one message (B9: one more after each restart, 1 -> 4)',
+              a0_.get('action') == 'none' and a1_.get('action') == 'ready' and sum('לא עובר לבד' in t_ for t_ in t1_) == 1, (a0_, a1_, [t_[:60] for t_ in t1_]))
+        TK = [E.CNSN.ticket('margin_live')['ticket'] for _ in range(6)]; time.sleep(2.1)
+        PW = dict(px=50000., window=True, core_target=0., lab_approved_short=True)
+        m2_, t2_ = mb9(); m2_.auto_live(); r2_ = m2_.set_stage('live', TK[0]); m2_.set_plan(PW); w2_ = m2_.wanted()[0]
+        m3_, _ = mb9(); m3_.pre_approve(''); r3_ = m3_.set_stage('live', TK[1]); m3_.set_plan(PW); w3_ = m3_.wanted()[0]
+        check('RISK-2g. the click the ladder asks for, with its advance approval on record, opens at half size as the ladder did (first_scale: 25% of the account, not 50%); '
+              'without the advance approval the click is V0.10\'s own (full size) (B9: the click after "ready" opened at full size, twice what the ladder took)',
+              r2_.get('ok') and r2_.get('scale') == .5 and m2_.st['auto'].get('scale') == .5 and abs(w2_ - .25) < 1e-9 and r3_.get('ok') and not m3_.st['auto'].get('scale')
+              and abs(w3_ - .5) < 1e-9, (r2_, w2_, r3_, w3_))
+        m2_.st['auto']['since'] = CLK9[0] - 10 * 86400; m2_.live_equity = lambda px: 101.; r4_ = m2_.set_stage('live', TK[2]); s4_ = m2_.st['auto'].get('scale')
+        m2_.st['auto']['since'] = CLK9[0] - 15 * 86400; m2_.live_equity = lambda px: 99.; n2_ = len(t2_); a5_ = m2_.auto_live(); r5_ = m2_.set_stage('live', TK[3]); s5_ = m2_.st['auto'].get('scale'); t5_ = t2_[n2_:]
+        m2_.live_equity = lambda px: 101.; n2_ = len(t2_); a6_ = m2_.auto_live(); a6b_ = m2_.auto_live(); t6_ = t2_[n2_:]; r6_ = m2_.set_stage('live', TK[4]); w6_ = m2_.wanted()[0]
+        check('RISK-2h. full size is your click too, only when V0.10\'s ladder would have raised it: after 10 days at half size, or 15 days with the account under what was put in, the '
+              'click keeps half size and nothing says full size is ready; after 15 days without a loss the ladder says once that full size is your click, and the click raises it '
+              '(50% of the account) (B9: no way to full size: the click kept half size)',
+              r4_.get('ok') and s4_ == .5 and a5_.get('action') == 'hold' and r5_.get('ok') and s5_ == .5 and not any('לגודל המלא' in t_ for t_ in t5_) and a6_.get('action') == 'hold'
+              and a6b_.get('action') == 'hold' and sum('לגודל המלא' in t_ for t_ in t6_) == 1 and r6_.get('ok') and r6_.get('scale') == 1. and m2_.st['auto'].get('scale') == 1. and abs(w6_ - .5) < 1e-9,
+              (r4_, s4_, a5_, s5_, t5_, a6_, t6_, r6_, w6_))
+        m7_, _ = mb9(safety=dict(auto_down_only=False)); m7_.st['auto'].pop('scale', None); r7_ = m7_.set_stage('live', TK[5])
+        lv_ = open(os.path.join(APP, 'live.html'), encoding='utf-8').read()
+        check('RISK-2i. switch margin_safety.auto_down_only off: the click is V0.10\'s (no size of its own); the margin page shows the V0.11 sentence only while the switch is on '
+              '(B9: it always said "on")', r7_.get('ok') and not m7_.st['auto'].get('scale') and 'id="mg_auto_v011" style="display:none"' in lv_
+              and "$('mg_auto_v011').style.display=AU.down_only?'':'none'" in lv_ and '<span id="mg_auto_v011" style="display:none"> V0.11 (margin_safety.auto_down_only' in lv_, r7_)
+        m8_, _ = mb9()
+        try: p8_ = m8_.pre_approve(True); x8_ = None
+        except Exception as e_: p8_ = {}; x8_ = type(e_).__name__
+        p8b_ = m8_.pre_approve(1); ap8_ = (m8_.st.get('auto') or {}).get('approved'); m8_.cfg['safety']['confirm_text'] = False
+        try: m8_.pre_approve(True); x9_ = None
+        except Exception as e_: x9_ = type(e_).__name__
+        cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8'))
+        check('RISK-2j. pre_approve with true or a number in confirm is refused with the consent\'s sentence and leaves the advance approval as it was; switch margin_safety.confirm_text off: '
+              'V0.10 (AttributeError); the switch is in margin.DEF and config.example.json, explained there and in _doc_V0.11',
+              x8_ is None and p8_.get('ok') is False and 'אישור' in str(p8_.get('error')) and p8b_.get('ok') is False and ap8_ and x9_ == 'AttributeError'
+              and MG9.DEF['safety'].get('confirm_text') is True and cx_['margin_safety'].get('confirm_text') is True and 'margin_safety.confirm_text' in (cx_.get('_doc_V0.11') or {})
+              and cx_['margin_safety'].get('_doc_confirm_text'), (p8_, x8_, p8b_, x9_))
+    finally:
+        MG9.FROZEN_LIVE = FZ9
+sect('RISK-2 fix round', r2x)
+
+
 # ---- B9 / RISK-3: every route and code path that can raise real-money exposure, and what each needs
 # The POST routes of the engine and their actions, each classified: raise = what it needs (a consent kind; +gov: the 24-hour governance;
 # phrase: a typed phrase); manual = the user's own setting or order on the page (no rule: recorded in its own journal); lower = it only
@@ -2690,19 +3753,22 @@ RT9 = {
     '/api/aibrain/authority': 'raise:ai_authority+gov:ai_authority', '/api/loop/envelope': 'raise:envelope', '/api/loop/autonomy': 'raise:autonomy', '/api/loop/accept': 'raise:route_accept',
     '/api/loop/authority': 'raise:route_accept+gov:authority', '/api/margin/stage': 'raise:margin_live', '/api/margin/pre_approve': 'raise:margin_pre', '/api/margin/test_position': 'raise:margin_test',
     '/api/margin/config': 'raise:phrase', '/api/safety/risk_reset': 'raise:risk_reset', '/api/margin/discover': 'none:margin_discover',
+    # B9 fix round: two deliberate real orders at the exchange minimum (a critical approval); a restore turns every account's real money off (before the
+    # restart and in the restored files: tools.apply); the backup with the keys (in "in (...)" form, missed before) moves no money (its phrase)
+    '/api/live/verify_execution': 'raise:verify_exec', '/api/tools/restore': 'lower', '/api/tools/backup': 'none:backup_keys',
     '/api/live/order': 'manual', '/api/live/override': 'manual', '/api/live/dismiss_warning': 'manual', '/api/live/halt_mode': 'manual', '/api/switch_set': 'manual', '/api/lessons/promote': 'manual',
     '/api/lessons/on': 'manual', '/api/lessons/mode': 'manual', '/api/lab/approve': 'manual', '/api/live/limit_only': 'manual', '/api/margin/resume': 'manual',
     '/api/live/halt': 'lower', '/api/live/halt_all': 'lower', '/api/live/liquidate': 'lower', '/api/live/harvest_sell_all': 'lower', '/api/live/experiment_stop': 'lower', '/api/live/cancel': 'lower',
     '/api/live/cancel_foreign': 'lower', '/api/governance/cancel': 'lower', '/api/loop/reject': 'lower', '/api/lessons/off': 'lower', '/api/aibrain/drop_rule': 'lower',
 }
-for k_ in ('/api/tools/restore', '/api/lineage/import', '/api/safety/risk_run', '/api/lessons/', '/api/lessons/seen', '/api/hist28/run', '/api/tools/shutdown', '/api/tools/backupfile', '/api/aisuper/',
+for k_ in ('/api/lineage/import', '/api/safety/risk_run', '/api/lessons/', '/api/lessons/seen', '/api/hist28/run', '/api/tools/shutdown', '/api/tools/backupfile', '/api/aisuper/',
            '/api/aisuper/ask', '/api/aisuper/review', '/api/aisuper/promote', '/api/aisuper/cfg', '/api/aisuper/prereg', '/api/consent/ticket', '/api/installs/quarantine', '/api/installs/stop',
            '/api/tools/continue', '/api/tools/move_back', '/api/tools/import_keys', '/api/tools/migrate', '/api/missed/run', '/api/report/', '/api/report/test', '/api/report/settings', '/api/verify',
            '/api/accounts/', '/api/accounts/add', '/api/accounts/remove', '/api/replay', 'action:open_vault', 'action:restart_arena', '/api/exec_auto', '/api/loop/run', '/api/events/', '/api/events/add',
            '/api/events/drop', '/api/audit/obmodel', '/api/engine9/train', '/api/aibrain/', '/api/aibrain/cfg', '/api/aibrain/tool', '/api/aibrain/decide', '/api/aibrain/relay', '/api/aibrain/note',
            '/api/aibrain/adopt', '/api/aibrain/rule', '/api/analyst/', '/api/analyst/key', '/api/analyst/cfg', '/api/analyst/ask', '/api/analyst/hypothesis', '/api/factory/', '/api/factory/idea',
            '/api/factory/test', '/api/margin/', '/api/margin/keys', '/api/margin/read', '/api/live/keys', '/api/live/test', '/api/live/test_margin', '/api/live/test_margin_api', '/api/live/test_order_types',
-           '/api/live/verify_execution', '/api/live/perf_restart', '/api/live/rebase', '/api/live/add_flow', '/api/live/remove_flow', '/api/live/holds'):
+           '/api/live/perf_restart', '/api/live/rebase', '/api/live/add_flow', '/api/live/remove_flow', '/api/live/holds'):
     RT9.setdefault(k_, 'none')
 # The code paths that call a setter able to raise real-money exposure, each with what stands in its way (file, function, setter).
 CP9 = {
@@ -2711,6 +3777,7 @@ CP9 = {
     ('authority.py', 'set', 'set_mode'): 'lessons mode a/c: a tightening lesson in force, an expanding one in shadow',
     ('authority.py', 'set', 'set_authority'): 'off only (the AI authority the authority itself turned on, when turned off)',
     ('authority.py', 'release', 'set_autonomy'): 'level 2 only with authority.expand_auto (S0-21)',
+    ('authority.py', '_ladder_own', 'set_autonomy'): 'level 1 only (lower): the ladder at level 2 the authority itself set (S0-21, B6 fix round)',
     ('authority.py', 'daily', 'set_harvest'): 'pause and budget cut only (lower)',
     ('authority.py', 'daily', 'promote'): 'tightening lessons only; an expanding one is a proposal (engine_safety.authority_reduce_only, S0-21)',
     ('authority.py', 'daily', 'set_authority'): 'only with authority.expand_auto (off: a proposal, S0-21)',
@@ -2730,6 +3797,9 @@ CP9 = {
     ('engine.py', 'do_POST', 'accept'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_authority'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_core_mode'): 'the HTTP routes (RT9)',
     ('engine.py', 'do_POST', 'set_experiment'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_risk'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_swing'): 'the HTTP routes (RT9)',
     ('engine.py', 'do_POST', 'set_harvest'): 'the HTTP routes (RT9)',
+    ('engine.py', 'do_POST', 'resume'): 'the HTTP routes (RT9): resume and twin are critical approvals (a ticket); the margin loss caps (manual)',
+    ('engine.py', 'do_POST', 'test_position'): 'the HTTP routes (RT9): margin_test, a critical approval', ('engine.py', 'do_POST', 'set_actions'): 'the HTTP routes (RT9): 2x leverage needs its phrase',
+    ('engine.py', 'do_POST', 'pre_approve'): 'the HTTP routes (RT9): margin_pre, a critical approval; with margin_safety.auto_down_only it moves nothing by itself (RISK-2)',
     ('factory.py', 'step', 'promote'): 'the factory\'s own pipeline (paper): no real money',
     ('livebot.py', '_hv_release', 'set_harvest'): 'release of the harvest\'s cash to the core (lower)',
     ('loop.py', '_ladder', 'set_harvest'): 'level 2 only: the envelope (envelope click) + autonomy level 2 (autonomy click) + a harvest confirmed once (harvest_real click); a standing approval',
@@ -2737,13 +3807,15 @@ CP9 = {
     ('loop.py', 'accept', 'set_harvest'): 'route_accept click',
     ('margin.py', 'auto_live', 'set_stage'): 'never with margin_safety.auto_down_only (RISK-2); V0.10: margin_pre ticket + every lock + FROZEN_LIVE',
 }
-SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk')
+SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
+        'resume', 'test_position', 'set_actions', 'pre_approve')        # B9 fix round: going on after a halt, the margin test position, its leverage, the ladder's advance approval
 def routes9():
     s_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read(); i_ = s_.index('    def do_POST(self):'); j_ = s_.index('\nKA=[None]', i_); out_ = []; cur_ = None
     for ln_ in s_[i_:j_].split('\n'):
         for m_ in _re9.finditer(r"self\.path(?:\.split\('\?'\)\[0\])?(?:\.startswith\(|==)'(/api/[^']*)'", ln_):
             out_.append(m_.group(1))
             if m_.group(1).endswith('/'): cur_ = m_.group(1)
+        for m_ in _re9.finditer(r"self\.path(?:\.split\('\?'\)\[0\])?\s+in\s+\(([^)]*)\)", ln_): out_.extend(_re9.findall(r"'(/api/[^']*)'", m_.group(1)))      # B9 fix round
         m_ = _re9.search(r"split\('(/api/[a-z0-9_]+/)'\)", ln_)
         if m_: cur_ = m_.group(1)
         for m_ in _re9.finditer(r"\b(?:a|a_)==\s*'([a-z0-9_]+)'", ln_): out_.append((cur_ or '?') + m_.group(1))
@@ -2810,6 +3882,11 @@ def r3():
         check('RISK-3i. real money on (live_on) and going on after a stop (resume, twin) are critical approvals (a one-time ticket; confirm true is not one); set_mode asks before it changes the mode',
               E.CNSN.critical('live_on') and E.CNSN.critical('resume') and E.CNSN.critical('twin') and E.CNSN.ok('live_on', True) is False and E.CNSN.ok('resume', True) is False
               and "_consent('live_on', confirm)" in sm_ and sm_.index("_consent('live_on', confirm)") < sm_.index("self._cancel_all_bot("), sm_[:200])
+        vx_ = post('/api/live/verify_execution?acct=rk', dict(acct='rk', **FX)); vy_ = post('/api/live/verify_execution?acct=rk', dict(acct='rk', confirm=True, **FX))
+        check('RISK-3k. the execution check (two real orders at the exchange minimum): no approval, confirm true or forged flags are refused with the approval\'s own sentence (a critical '
+              'approval: a one-time ticket), nothing is sent (B9 fix round: it was listed as "none")',
+              vx_.get('ok') is False and vy_.get('ok') is False and vx_.get('error') == E.consent_err('verify_exec') and vy_.get('error') == E.consent_err('verify_exec') and E.CNSN.critical('verify_exec')
+              and not (b_.st.get('exec_verify') or {}).get('t'), (vx_, vy_))
         # the automatic paths: none raises by itself
         lz_ = lp_.promote('L_none', by='authority') if not getattr(lp_, 'authority_on', False) else dict(ok=False, error='authority on in this run')
         lz2_ = lp_.promote('L_none', by=None)

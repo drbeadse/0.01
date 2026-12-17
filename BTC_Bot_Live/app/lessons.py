@@ -34,7 +34,7 @@ EXPAND = ('gate_relax', 'weight_mult', 'target')
 STATUS_HE = dict(proposed='הוצע', shadow='בצל', ready='מוכן לקידום', active='בתוקף (מצב a)', promoted='בתוקף (קידמת)', retired='פרש', advice='לקריאה')
 KIND_HE = dict(tighten='מהדק', expand='מרחיב', report='דיווח')
 SRC_HE = dict(gap='פער ביצוע', errors='טעויות עסקה', missed='פספוסים', loop='מעגל', measure='מדידה', test='בדיקות', factory='מפעל', twin='תאום נמדד', opps='הזדמנויות')
-DEF = dict(mode='c', min_n=30, shadow_min_n=20, shadow_min_days=14, max_samples=3000, block_share_alert=.5, core_exempt=True)
+DEF = dict(mode='c', min_n=30, shadow_min_n=20, shadow_min_days=14, max_samples=3000, block_share_alert=.5, core_exempt=True, load_failclosed=True)
 NONCORE = ('bid', 'swing', 'harvest', 'lab')      # V0.11 (S0-20): what '*' means while core_exempt is on (never the core: V7's own route)
 RELAXABLE = ('event_window', 'rule_a1_core0', 'rule_a2_cap', 'rule_d1_surprise')        # the same four as gapaudit.RELAXABLE (the test holds them equal)
 SLEEVES = ('core', 'bid', 'swing', 'harvest', 'lab', '*')
@@ -81,18 +81,39 @@ class Loop:
     def _load(self):
         # V0.11 (S0-15): a lessons.json that exists and cannot be read is not 'no lessons': load_error says so (the engine then blocks the
         # entries of the sleeves other than the core, with a message), and the file is copied aside before the next save writes over it
+        # B5 fix round (lessons.load_failclosed, default on): all of this is behind the switch (off = V0.10: an empty state in silence, and the
+        # next save wrote over the file); the file is read again at each plan() until it reads (_retry_load), and save() never writes over it
         self.load_error = None
         try: s = json.load(open(self.path, encoding='utf-8'))
         except FileNotFoundError: s = {}
         except Exception as e:
             s = {}; self.load_error = f'{type(e).__name__}: {e}'[:200]
-            try:
-                with open(self.path, 'rb') as f_, open(self.path + '.bad-' + time.strftime('%Y%m%d%H%M%S', time.gmtime()), 'wb') as g_: g_.write(f_.read())
-            except Exception: pass
+            if not self.cfg.get('load_failclosed', True): self.load_error = None
+            else:
+                try:
+                    with open(self.path, 'rb') as f_, open(self.path + '.bad-' + time.strftime('%Y%m%d%H%M%S', time.gmtime()), 'wb') as g_: g_.write(f_.read())
+                except Exception: pass
         s.setdefault('mode', self.cfg['mode'] if self.cfg['mode'] in ('a', 'c') else 'c'); s.setdefault('lessons', {}); s.setdefault('seq', 0); s.setdefault('log', []); s.setdefault('alerts', []); s.setdefault('mode_by', 'ברירת מחדל')
         return s
 
+    def _retry_load(self):
+        """V0.11 (B5 fix round, lessons.load_failclosed): while lessons.json could not be read when the loop was made, it is read again (at
+        each plan(), so the engine sees it within a minute). Once it reads (repaired, a lock gone, or deleted: a fresh start), its state
+        replaces the empty one and load_error ends. B5 read it once: a repaired file kept the sleeves other than the core blocked until a
+        restart, and the next save wrote the empty state over it (after a restart the lessons were gone, with no alert)."""
+        if not getattr(self, 'load_error', None) or not self.cfg.get('load_failclosed', True): return False
+        try:
+            with open(self.path, encoding='utf-8') as f_: s = json.load(f_)
+        except FileNotFoundError: s = {}
+        except Exception as e: self.load_error = f'{type(e).__name__}: {e}'[:200]; return False
+        if not isinstance(s, dict): self.load_error = f'not an object ({type(s).__name__})'; return False
+        for k_, v_ in (('mode', self.cfg['mode'] if self.cfg['mode'] in ('a', 'c') else 'c'), ('lessons', {}), ('seq', 0), ('log', []), ('alerts', []), ('mode_by', 'ברירת מחדל')): s.setdefault(k_, v_)
+        self.st = s; self.load_error = None; return True
+
     def save(self):
+        # V0.11 (B5 fix round, lessons.load_failclosed): never written over a lessons.json that could not be read (the lessons in it would be gone
+        # after a restart, with no alert); the empty state of this run is not kept. A deleted file is written again.
+        if getattr(self, 'load_error', None) and self.cfg.get('load_failclosed', True) and os.path.exists(self.path): return False
         os.makedirs(os.path.dirname(self.path), exist_ok=True); self.st['log'] = self.st['log'][-400:]; self.st['alerts'] = self.st['alerts'][-100:]
         with open(self.path + '.tmp', 'w', encoding='utf-8') as f: json.dump(self.st, f, ensure_ascii=False, default=str)
         os.replace(self.path + '.tmp', self.path)
@@ -306,6 +327,7 @@ class Loop:
         factors; expanding ones count ONLY when promoted (a click): the rule gates they lift, the consensus weights, the measured
         targets. min_edge is resolved here against the confidence stamp: a sleeve whose measured net edge is not above the lesson's
         minimum gets an entry block. enforce is False when nothing is in force, so the executor does exactly what 9.9.23 did."""
+        if getattr(self, 'load_error', None): self._retry_load()          # V0.11 (B5 fix round): a lessons.json that could not be read is read again
         blocks = []; size = {}; relax = []; weights = {}; targets = {}; ids = []; edge = {}; cx = bool(self.cfg.get('core_exempt', True))
         for L in self.in_force():
             e = L['effect']; v = L.get('value'); sl = L.get('sleeve') or '*'

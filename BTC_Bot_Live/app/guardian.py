@@ -23,7 +23,11 @@ whose real-money plan failed ('partial', money_ok false) counted, so the guardia
 not touched because another account's plan fails). The time of a line is when it was written on this computer ('written'; the bar's label
 follows the exchange's clock). When the newest lines hold no decided bar the record is read on backwards (this month's file, then the one
 before) until one is found or the lines reach stall_min + 6 minutes back: V0.10 read only the newest 16 KB of the newest file and took
-"none there" as "no stall" (after about 20 failed bars, and on the 1st of a month). Off = V0.10.
+"none there" as "no stall" (after about 20 failed bars, and on the 1st of a month). Each live account is handled once per its own episode,
+which ends when it gets its plans again (a 'resumed' record with acct), also while another account's episode goes on; a stop of the whole
+engine (its heartbeat) cancels in every live account once per such stop, whatever was cancelled before, and ends when the engine runs again
+('resumed', what 'engine'); while some accounts get no plans, the executors of the others stay watched (watch_executor). Off = V0.10 (one
+episode for everything, ended only when every bar is decided again).
 V0.11 (S0-27, guardian.hb_needs_decision, default on): a heartbeat older than stall_min is no stall while every live account still gets a
 fresh plan for real money written after the heartbeat stopped (within the last 11 minutes): the engine runs (its minute tasks shared the
 heartbeat's thread until V0.11). Said once (a record and Telegram); nothing is cancelled. Off = V0.10 (a stale heartbeat alone cancels).
@@ -171,7 +175,7 @@ class Guardian:
     def __init__(self, home=HOME, cfg=None, api_factory=None, notify=None, clock=_now):
         self.home = home; self.cfg = dict(DEF); self.cfg.update({k: v for k, v in (cfg or {}).items() if k in DEF}); self.clock = clock
         self.api_factory = api_factory; self.notify = notify; self.episode = None; self.xep = {}      # V0.11: the executor episodes, per account
-        self.ep_accts = set(); self.stall_accts = None; self.hb_only = None; self.hb_noted = False      # V0.11 (S0-26, S0-27)
+        self.ep_accts = {}; self.ep_wide = None; self.stall_accts = None; self.hb_only = None; self.hb_noted = False      # V0.11 (S0-26, S0-27)
 
     def _conf(self):
         try: return json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
@@ -232,10 +236,12 @@ class Guardian:
         if age > float(self.cfg['stall_min']) * 60: return f'המבצע של החשבון לא סיים צעד {int(age / 60)} דקות (שגיאה בכל צעד, או שהוא תקוע), והמנוע עצמו חי'
         return None
 
-    def _exec_watch(self):
-        """V0.11 (S0-16, watch_executor): the executor of each live account, while the engine is alive; once per episode per account"""
+    def _exec_watch(self, skip=()):
+        """V0.11 (S0-16, watch_executor): the executor of each live account, while the engine is alive; once per episode per account.
+        skip: the accounts whose plans for real money stopped (S0-26: step() handles them; the others are still watched)"""
         out = []
         for name, d, kf in live_accounts(self.home):
+            if name in skip: continue
             why = self.exec_stalled(d)
             if why is None:
                 if self.xep.get(name) is not None: self._rec(ev='resumed', acct=name, since=self.xep.pop(name), what='executor')
@@ -285,17 +291,37 @@ class Guardian:
                 self._tg(f'🛡 השומר: המנוע לא כתב דופק {self.hb_only} דקות, אבל תוכנית לכסף האמיתי עדיין נכתבת בכל נר (המנוע רץ). לא בוטל דבר.')
         else: self.hb_noted = False
         if why is None:
-            if self.episode is not None: self._rec(ev='resumed', since=self.episode); self.episode = None; self.ep_accts = set()
+            if self.episode is not None: self._rec(ev='resumed', since=self.episode); self.episode = None; self.ep_accts = {}; self.ep_wide = None
             return self._exec_watch() if self.cfg.get('watch_executor', True) else None      # V0.11 (S0-16)
-        acc = [x for x in live_accounts(self.home) if self.stall_accts is None or x[0] in self.stall_accts]
-        if self.episode is not None:
-            if not self.cfg.get('money_ok', True): return None      # once per episode
-            acc = [x for x in acc if x[0] not in self.ep_accts]     # V0.11 (S0-26): once per episode per account (another account's plans stopped too)
-            if not acc: return None
-        else: self.episode = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); self.ep_accts = set()
+        if not self.cfg.get('money_ok', True):
+            if self.episode is not None: return None              # V0.10: once per episode, every live account
+            self.episode = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))
+            return self._stall_cancel(why, live_accounts(self.home))
+        # V0.11 (S0-26, guardian.money_ok): episodes per account, and one for the engine as a whole. An account is handled once per its own
+        # episode, which ends when it gets its plans again (even while another account's episode goes on); a stop of the whole engine (its
+        # heartbeat) cancels in every live account once per such stop, whatever was cancelled before, and ends when the engine runs again.
+        # The executors of the accounts that still get their plans stay watched (S0-16) meanwhile.
+        now_ = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); live = live_accounts(self.home); acc = None
+        if self.episode is None: self.episode = now_; self.ep_accts = {}; self.ep_wide = None
+        if self.stall_accts is None:                              # the whole engine (or no live account)
+            if self.ep_wide is None: self.ep_wide = now_; acc = live
+        else:
+            if self.ep_wide is not None: self._rec(ev='resumed', since=self.ep_wide, what='engine'); self.ep_wide = None
+            for n in [n for n in self.ep_accts if n not in self.stall_accts]: self._rec(ev='resumed', acct=n, since=self.ep_accts.pop(n))
+            acc = [x for x in live if x[0] in self.stall_accts and x[0] not in self.ep_accts] or None
+        out = None
+        if acc is not None:
+            for x in acc: self.ep_accts.setdefault(x[0], now_)
+            out = self._stall_cancel(why, acc)
+        if self.stall_accts is not None and self.cfg.get('watch_executor', True):
+            ex = self._exec_watch(skip=self.stall_accts)
+            if ex: out = dict(out or {}, **ex)
+        return out
+
+    def _stall_cancel(self, why, acc):
+        """the resting buys of the bot in the accounts acc cancelled, recorded and told (one message)"""
         done = []
         for name, d, kf in acc: done += self._cancel(name, kf)
-        self.ep_accts |= {x[0] for x in acc}
         self._rec(ev='stall', why=why, cancelled=done, dry=bool(self.cfg.get('dry')), **({'accts': sorted(self.stall_accts)} if self.stall_accts is not None else {}))
         self._tg(f"🛡 השומר: {why}. " + (f"{'היו מבוטלות' if self.cfg.get('dry') else 'בוטלו'} {len(done)} פקודות קנייה של הבוט; מכירות ופקודות הגנה נשארו." if done else 'לא היו פקודות קנייה פתוחות של הבוט.')
                  + ' כשהמנוע יחזור הוא יציב מחדש את מה שהתוכנית שלו עדיין רוצה.')

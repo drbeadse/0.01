@@ -1,0 +1,20 @@
+02:39:35 run start; PREREG 2b8d6648194dc2bf
+02:39:37 loading ETHUSDT and BTCUSDT spot daily klines
+02:39:37 loading quarterly futures klines
+02:40:09 loading funding, premium, open interest
+02:40:15 inputs loaded
+02:40:15 registered 11 trials
+02:40:15 panels: BTC, ETH (Layer 0 of the F-events)
+02:40:20 B2.1: unified crypto crash model (F1 + F2), BTC and ETH pooled
+02:40:21 B2.2: Crypto Carry Table 8 replication
+02:40:21 B2.3: valuation as a tail-risk predictor
+02:40:23 B2.4: euphoria with attention (A) and attention x carry (B)
+02:40:26 done 52 s
+03:06:25 fix round 1: start; PREREG 2b8d6648194dc2bf
+03:06:27 loading ETHUSDT and BTCUSDT spot daily klines
+03:06:27 loading quarterly futures klines
+03:07:01 loading funding, premium, open interest
+03:07:07 fix round 1: registered 4 counted variant trials
+03:07:07 fix round 1 (1): B2.4 from-origin event with its own base rate (co-primary), S1 and S2 only
+03:07:12 fix round 1 (3): B2.1 blocks rebuilt for the Brier decomposition by era
+03:07:17 fix round 1 done 52 s

@@ -1,0 +1,20 @@
+01:29:13 registered 9 trials
+01:30:22 data loaded
+01:30:22 panels: traditional
+01:30:42 panels: alts
+01:30:47 panel: BTC
+01:30:49 B1.1: fragility layer (F3 + F4; F4b)
+01:30:53 B1.2: implied-vol / VRP layer (two-sided)
+01:30:55 B1.3: calibration under regime shift
+01:31:03 B1.4: post-crash and post-flush state
+01:31:06 done 113 s
+01:57:37 fix round 1: start
+01:58:49 data loaded (alt ids by split_assets_b1)
+01:58:49 fix round 1: registered 6 counted variant trials (B1.1, B1.4)
+01:58:49 panels: traditional
+01:59:11 panels: alts
+01:59:16 panel: BTC
+01:59:18 B1.1: fragility layer (F3 + F4; F4b)
+01:59:21 B1.4: post-crash and post-flush state
+01:59:25 fix round 1: identity checks all identical
+01:59:27 fix round 1 done 110 s

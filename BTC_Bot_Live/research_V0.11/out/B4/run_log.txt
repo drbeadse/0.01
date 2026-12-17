@@ -1,0 +1,35 @@
+05:21:42 run start; PREREG 2b8d6648194dc2bf OMP_NUM_THREADS 1
+05:21:42 registered 25 trials + infrastructure
+05:21:42 B4.3 fidelity gate computed
+05:21:43 B4.4 gate computed
+05:22:22 B4.2 inputs built (meta_gate, walk choices)
+05:22:22 B4.1: walk-forward shrunk-Kelly cap on the core
+05:22:48 B4.1 done
+05:22:48 B4.2: firing audit of the coded sleeve limits
+05:23:27 B4.2 done
+05:23:27 B4.3: 50/50 blend of V7ns with the trend ensemble
+05:24:25 B4.3 blend done
+05:26:35 core-shape family rebuilt
+05:26:51 B4.4: price-only value input for the reduced mode
+05:29:35 B4.4 done
+05:29:39 F-RISK family tests done
+05:29:43 F-SLEEVE family tests done
+05:29:43 F-FALLBACK done
+05:29:43 B4.5: the core claim with dependence-robust tests
+05:31:32 B4.5 (4): permutations to run 1000 of 1000
+05:35:15   permutations 20/1000 (11.2 s each)
+05:38:46   permutations 40/1000 (10.8 s each)
+05:43:17   permutations 60/1000 (11.7 s each)
+05:47:22   permutations 80/1000 (11.9 s each)
+05:50:53   permutations 100/1000 (11.6 s each)
+05:54:38   permutations 120/1000 (11.6 s each)
+05:58:11   permutations 140/1000 (11.4 s each)
+06:01:37   permutations 160/1000 (11.3 s each)
+06:04:55   permutations 180/1000 (11.1 s each)
+06:08:21   permutations 200/1000 (11.0 s each)
+06:11:34   permutations 220/1000 (10.9 s each)
+06:14:50   permutations 240/1000 (10.8 s each)
+06:18:12   permutations 260/1000 (10.8 s each)
+06:21:28   permutations 280/1000 (10.7 s each)
+06:24:52   permutations 300/1000 (10.7 s each)
+06:28:04   permutations 320/1000 (10.6 s each)

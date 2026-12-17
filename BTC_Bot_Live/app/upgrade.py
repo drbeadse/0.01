@@ -337,7 +337,7 @@ def upgrade_in_place(new_root, old_root, yes=False, out=print):
     r0 = stop_running(old_root, out)
     if r0 is False: out('הבוט הישן עדיין רץ. סגור את החלון שלו ונסה שוב.'); return 3
     if _safe_move(old_root):      # V0.11 (continuity.safe_move): a bot that did not answer may still run (busy): its program is not replaced under it
-        why = source_alive(old_root, confirmed=r0 is True)
+        why = source_alive(old_root, confirmed=r0 is True, probe=_retry_on(old_root))
         if why: out(f'הבוט הישן כנראה עדיין רץ ({ALIVE_HE.get(why, why)}). סגור את החלון שלו ונסה שוב.'); return 3
     keep = os.path.join(old_root, f'app_before_{vo}_{time.strftime("%Y%m%d_%H%M")}'); os.makedirs(keep, exist_ok=True)
     for d in PROGRAM:
@@ -407,6 +407,16 @@ def stop_running(folder, out=print, wait_s=60):
 TX_FILE = 'continue_tx.json'
 REQUIRE_STOPPED = False          # set by the engine when another bot holds the computer-wide guard: only a confirmed stop may move
 STOP_TOL_S = 5.                  # a source's files written this long after the page's confirmed stop: it ran again
+CONFIRM_WAIT_S = 30.             # after a confirmed stop: how long the source's lock and port get to go free
+GUARD_WAIT_S = 60.               # REQUIRE_STOPPED: how long the computer-wide guard gets to go free
+# V0.11 fix round (S0-23, continuity.pending_retry, default on; off = the round before): (1) a port that answers HTTP at once and not as
+# this bot (404, or 200 without the bot's name) is another program's that took the port since: it no longer keeps a continue pending for
+# good, and the page's stop check no longer fails on it (a busy bot accepts the connection and does not answer in time: still 'port');
+# (2) a continue that waits only because the earlier bot, which confirmed its stop, has not let go of its lock, port or the computer-wide
+# guard in time is staged for the next start too (until now only a fresh heartbeat was; this folder then started on its own for good);
+# (3) such an automatic retry (staged by the bot, not on the page) is dropped, and the page asks, once this folder has keys of its own: it
+# began on its own since, and its live state is not set aside under it by a continue nobody asked for again.
+FOREIGN_HTTP = (404,)
 ALIVE_HE = {'lock': 'המנוע שלו עדיין פעיל בתיקייה ההיא', 'port': 'הפורט שלו עדיין מקבל חיבורים', 'heartbeat': 'הוא פעל בדקות האחרונות',
             'unconfirmed': 'בוט אחר רץ במחשב, ולא אושר שהבוט ההוא נעצר', 'guard': 'בוט אחר עדיין רץ במחשב'}
 
@@ -422,6 +432,11 @@ def _cont_cfg(home, key, default=True):
 
 
 def _safe_move(home): return _cont_cfg(home, 'safe_move', True) is not False
+
+
+def _retry_on(home):
+    """continuity.pending_retry of that folder (the fix round's (1)-(3) above); only with continuity.safe_move"""
+    return bool(home) and _safe_move(home) and _cont_cfg(home, 'pending_retry', True) is not False
 
 
 def _ilk():
@@ -450,21 +465,40 @@ def _tcp_state(port, timeout=5.):
     except Exception: return 'unknown'
 
 
-def source_alive(src, now=None, confirmed=False):
+def _http_foreign(port, timeout=3.):
+    """continuity.pending_retry (1): True when that port answers HTTP within the timeout and the answer is not this bot's ping (404, or 200
+    without 'BTC_Bot_Live'): another program took the port. False when it may be the bot: no answer in time (a busy bot), the bot's own
+    answer, its guard's 403 or an error page."""
+    import http.client
+    try:
+        c = http.client.HTTPConnection('127.0.0.1', int(port), timeout=timeout); c.request('GET', '/api/ping'); r = c.getresponse(); b = r.read(5000); c.close()
+    except Exception: return False
+    return r.status in FOREIGN_HTTP or (r.status == 200 and b'BTC_Bot_Live' not in b)
+
+
+def _port_st(port, timeout=5., probe=False):
+    """_tcp_state; probe (continuity.pending_retry): an open port that another program answers on is 'foreign' (it says nothing of the bot)"""
+    st = _tcp_state(port, timeout)
+    if st == 'open' and probe and _http_foreign(port): return 'foreign'
+    return st
+
+
+def source_alive(src, now=None, confirmed=False, probe=False):
     """V0.11: None when nothing says the source's bot still runs; otherwise the reason: 'lock' (its engine.lock is held: V0.11 and later),
     'port' (its port accepts connections: running, maybe too busy to answer the ping), 'heartbeat' (it wrote its heartbeat less than
     RUNNING_S ago). A free engine.lock is the answer only when that folder takes its lock (engine_safety.startup_lock there); the port is
     checked in every case. confirmed (stop_running returned True now, or the page's confirmed stop): the lock and the port get 30 s to
-    go free, and the heartbeat is not asked."""
+    go free, and the heartbeat is not asked. probe (fix round, continuity.pending_retry of the folder that asks): a port another program
+    answers on is not the bot's."""
     ILK = _ilk(); now = now or time.time()
     h = ILK.held(src) if ILK is not None else None
     if h is True:
-        if not (confirmed and ILK.wait_free(src, 30)): return 'lock'
+        if not (confirmed and ILK.wait_free(src, CONFIRM_WAIT_S)): return 'lock'
         h = False
     p = _port(src)
     if p:
-        t0 = time.time(); st = _tcp_state(p)
-        while st == 'open' and confirmed and time.time() - t0 < 30: time.sleep(1.); st = _tcp_state(p)
+        t0 = time.time(); st = _port_st(p, probe=probe)
+        while st == 'open' and confirmed and time.time() - t0 < CONFIRM_WAIT_S: time.sleep(1.); st = _port_st(p, probe=probe)
         if st == 'open': return 'port'
     if h is False and ILK is not None and ILK.on(src): return None
     if confirmed: return None
@@ -473,18 +507,19 @@ def source_alive(src, now=None, confirmed=False):
     return None
 
 
-def stop_confirmed(src, r):
+def stop_confirmed(src, r, home=None):
     """V0.11: the page's continue: is the earlier bot stopped for sure? stop_running said so (True), or it did not answer (None) and
-    nothing says it runs: its engine.lock is not held and its port does not accept connections. Kept with the staged continue."""
+    nothing says it runs: its engine.lock is not held and its port does not accept connections. Kept with the staged continue.
+    home (fix round): the folder that asks; with its continuity.pending_retry a port another program answers on does not count."""
     if r is True: return True
     if r is False: return False
     ILK = _ilk()
     if ILK is not None and ILK.held(src) is True: return False
     p = _port(src)
-    return not (p and _tcp_state(p) == 'open')
+    return not (p and _port_st(p, probe=_retry_on(home)) == 'open')
 
 
-def _staged_confirmed(src, staged, now=None):
+def _staged_confirmed(src, staged, now=None, probe=False):
     """the page's confirmed stop (continue_from.json stopped/stopped_t) still holds: younger than RUNNING_S, and the source did not run
     since (its heartbeat, run.json, port.txt, token.txt, install.json and its state folder unchanged, its port not accepting connections)"""
     now = now or time.time()
@@ -498,19 +533,33 @@ def _staged_confirmed(src, staged, now=None):
             if os.path.exists(p) and os.path.getmtime(p) > t + STOP_TOL_S: return False
         except OSError: return False
     p = _port(src)
-    return not (p and _tcp_state(p, 2.) == 'open')
+    return not (p and _port_st(p, 2., probe=probe) == 'open')
 
 
-def _may_move(src, r, staged):
+def _may_move(src, r, staged, probe=False):
     """None: the source's parts may move now; otherwise the reason it may still run (auto_continue then moves nothing: pending)"""
-    now = time.time(); confirmed = r is True or _staged_confirmed(src, staged, now)
+    now = time.time(); confirmed = r is True or _staged_confirmed(src, staged, now, probe=probe)
     if REQUIRE_STOPPED and not confirmed: return 'unconfirmed'
-    why = source_alive(src, now=now, confirmed=confirmed)
+    why = source_alive(src, now=now, confirmed=confirmed, probe=probe)
     if why: return why
     if REQUIRE_STOPPED:          # the earlier bot held the computer-wide guard (9.9.10 and later): its release proves it has exited
         ILK = _ilk()
-        if ILK is not None and not ILK.guard_wait(60): return 'guard'
+        if ILK is not None and not ILK.guard_wait(GUARD_WAIT_S): return 'guard'
     return None
+
+
+def _hold_src(src):
+    """fix round (S0-23, continuity.safe_move): the source's engine.lock for the whole move ('busy': an engine started there since the
+    check; otherwise the held file, or UNAVAILABLE for a source without a lock file: a version before V0.11 never takes it)"""
+    ILK = _ilk()
+    if ILK is None or not hasattr(ILK, 'hold'): return None
+    h = ILK.hold(src)
+    return 'busy' if h is None else h
+
+
+def _free_src(h):
+    ILK = _ilk()
+    if ILK is not None and hasattr(ILK, 'free') and h not in (None, 'busy'): ILK.free(h)
 
 
 def _tx_write(home, tx):
@@ -533,52 +582,97 @@ def _rm_empty_tree(p):
         os.rmdir(r)
 
 
+def _tx_save(home, tx):
+    """fix round: _tx_write that never raises (False when the journal could not be written: a full disk)"""
+    try: _tx_write(home, tx); return True
+    except OSError: return False
+
+
 def _rollback(home, tx, log=print):
     """The plan undone from what is on the disk, last step first (not only the steps recorded: a power cut can fall between a rename and
     its record), and safe to run again: where b is there, a is not (or a is only an empty folder the start made), b goes back to a.
-    'rolled_back' only when every path the plan started from is there again; otherwise 'rollback_incomplete' with the paths."""
-    bad = []
-    for a, b in reversed(tx.get('plan') or []):
+    Fix round: a step (a -> b) whose b was to be set aside first by an earlier step (b -> y) was not done when y is not there: b is still
+    this folder's own (its keys, its learn/), and it stays, also when a is an empty folder (every keyless folder has an empty secrets/,
+    LiveBot makes it; quarantine_keys leaves one too). Until this round such a b went to the earlier folder when a rename failed or a crash
+    came before that step: this folder lost its keys, and the earlier folder got them.
+    'rolled_back' only when every path the plan started from is there again; otherwise 'rollback_incomplete' with the paths (recover_tx
+    tries again at the next start). The renames back come first: a journal that cannot be written (a full disk) stops none of them."""
+    bad = []; plan = [tuple(s) for s in (tx.get('plan') or [])]
+    for j in range(len(plan) - 1, -1, -1):
+        a, b = plan[j]
         try:
             if not os.path.exists(b): continue
+            if any(x == b and not os.path.exists(y) for x, y in plan[:j]): continue      # b's own copy was never set aside: not done
             if os.path.exists(a):
                 if not _empty_tree(a): continue                 # this step was not done: a is still in place
                 _rm_empty_tree(a)
             os.rename(b, a)
         except OSError as e: bad.append(f'{b}: {type(e).__name__}')
-    miss = [a for a, b in (tx.get('plan') or []) if not os.path.exists(a)]
+    miss = [a for a, b in plan if not os.path.exists(a)]
     tx.update(status='rolled_back' if not (bad or miss) else 'rollback_incomplete', rollback_errors=bad, missing=miss, rolled_at=time.strftime('%Y-%m-%d %H:%M:%S'))
-    _tx_write(home, tx); log('continue rolled back', json.dumps(dict(status=tx['status'], errors=bad, missing=miss), ensure_ascii=False))
+    if not _tx_save(home, tx): log('continue journal could not be written', TX_FILE)
+    log('continue rolled back', json.dumps(dict(status=tx['status'], errors=bad, missing=miss), ensure_ascii=False))
     return not (bad or miss)
+
+
+UNDONE = ('moving', 'rollback_incomplete')      # a journal in these states is a move not (fully) undone yet
 
 
 def recover_tx(home, log=print, min_age_s=0):
     """At start, right after the engine's folder lock and before anything reads state: a move (continue or move back) that a crash or a
-    power cut stopped in the middle is undone. min_age_s: a journal younger than that is left alone (a start without the folder lock)."""
+    power cut stopped in the middle is undone. min_age_s: a journal younger than that is left alone (a start without the folder lock).
+    Fix round: a rollback that did not finish ('rollback_incomplete': a file open at the time) is tried again too (it is safe to repeat)."""
     p = os.path.join(home, TX_FILE)
     try: tx = json.load(open(p, encoding='utf-8'))
     except Exception: return None
-    if not isinstance(tx, dict) or tx.get('status') != 'moving': return None
+    if not isinstance(tx, dict) or tx.get('status') not in UNDONE: return None
     if min_age_s and time.time() - float(tx.get('t') or 0) < min_age_s: return dict(ok=False, recovered=False, why='recent')
     ok = _rollback(home, tx, log); return dict(ok=ok, recovered=True, status=tx['status'], missing=tx.get('missing'))
 
 
 def _tx_run(home, steps, log=print, kind='continue', src=None):
     """phase 1: the whole plan, flushed to the disk; phase 2: one os.rename per step (never a copy and delete), each recorded before the
-    next. Any error: the plan is undone (_rollback). Returns dict(ok) or dict(ok=False, error, errno, status)."""
+    next. Any error: the plan is undone (_rollback). Returns dict(ok) or dict(ok=False, error, errno, status).
+    Fix round: (1) a journal of an earlier move that is not undone ('moving', 'rollback_incomplete') is kept, and nothing moves on top of it
+    (status 'blocked'; recover_tx undoes it at the next start); until this round the new plan overwrote its record; (2) the plan is checked
+    first: every part is there and no target is (unless an earlier step sets it aside), or nothing starts; (3) a journal that cannot be
+    written (a full disk) never leaves a split: before any rename nothing moves, after one every step is undone at once (until this round
+    the error went out of auto_continue with the parts split until the next start)."""
     import errno as _en
+    p = os.path.join(home, TX_FILE)
+    try: old = json.load(open(p, encoding='utf-8'))
+    except Exception: old = None
+    if isinstance(old, dict) and old.get('status') in UNDONE:
+        return dict(ok=False, status='blocked', error=f"{TX_FILE}: an earlier move is not undone ({old.get('status')}): {', '.join(str(x) for x in (old.get('missing') or []))}"[:300])
+    gone = set()
+    for a, b in steps:
+        if not os.path.exists(a) or (os.path.exists(b) and b not in gone):
+            return dict(ok=False, status='not_started', error=f'{b if os.path.exists(a) else a}: ' + ('already there' if os.path.exists(a) else 'missing'))
+        gone.add(a)
     tx = dict(status='moving', kind=kind, src=os.path.abspath(src) if src else None, at=time.strftime('%Y-%m-%d %H:%M:%S'), t=time.time(), plan=[list(s) for s in steps], done=[])
-    _tx_write(home, tx)
+    try: _tx_write(home, tx)
+    except OSError as e:
+        try: os.remove(p + '.tmp')
+        except OSError: pass
+        return dict(ok=False, status='not_started', error=f'{TX_FILE}: {type(e).__name__}: {e}'[:300])
     for a, b in steps:
         try:
             if os.path.exists(b): raise FileExistsError(_en.EEXIST, 'already there', b)
             os.rename(a, b)
         except OSError as e:
             xd = getattr(e, 'errno', None) == _en.EXDEV or getattr(e, 'winerror', None) == 17       # another drive: a rename cannot move it
-            tx.update(error=f'{a}: {type(e).__name__}: {e}'[:300], exdev=xd); _tx_write(home, tx); _rollback(home, tx, log)
+            tx.update(error=f'{a}: {type(e).__name__}: {e}'[:300], exdev=xd); _tx_save(home, tx); _rollback(home, tx, log)
             return dict(ok=False, error=tx['error'], exdev=xd, status=tx['status'])
-        tx['done'].append([a, b]); _tx_write(home, tx)
-    tx['status'] = 'done'; _tx_write(home, tx)
+        tx['done'].append([a, b])
+        if not _tx_save(home, tx):             # the step is on the disk and not in the journal: undone now, not left split
+            tx.update(error=f'{TX_FILE}: could not be written after {b}'[:300], exdev=False); _rollback(home, tx, log)
+            return dict(ok=False, error=tx['error'], exdev=False, status=tx['status'])
+    tx['status'] = 'done'
+    if not _tx_save(home, tx):
+        try: os.remove(p)                      # every part moved: no journal says the same as 'done' to recover_tx
+        except OSError:
+            tx.update(status='moving', error=f'{TX_FILE}: could not be closed'); _rollback(home, tx, log)
+            return dict(ok=False, error=tx['error'], exdev=False, status=tx['status'])
     return dict(ok=True)
 
 
@@ -588,6 +682,11 @@ def _tx_end(home):
 
 
 def _move_failed_he(mv):
+    if mv.get('status') == 'blocked':
+        return ('העברה קודמת לא הוחזרה עד הסוף (continue_tx.json בתיקייה הזו), ולכן שום דבר לא הועבר עכשיו. הבוט ינסה להחזיר אותה בהפעלה הבאה; '
+                'אם זה לא מצליח, סגור את החלונות של שתי התיקיות והפעל שוב. ' + str(mv.get('error') or '')[:160])
+    if mv.get('status') == 'not_started':
+        return 'שום דבר לא הועבר: ' + str(mv.get('error') or '')[:200]
     if mv.get('exdev'): return ('התיקייה החדשה נמצאת בכונן אחר מהתיקייה הקודמת, ולכן אי אפשר להעביר אליה (רק להעתיק). שום דבר לא הועבר. העבר את התיקייה החדשה '
                                 'לאותו כונן (ליד הקודמת) והפעל אותה שוב.')
     return ('ההעברה נכשלה באמצע והוחזרה כולה למקומה (' + ('הכול חזר' if mv.get('status') == 'rolled_back' else 'לא הכול חזר: ראה continue_tx.json') + '). '
@@ -636,13 +735,15 @@ def continue_candidates(home):
     return out
 
 
-def stage_continue(home, src, back_first=False, stopped=None):
+def stage_continue(home, src, back_first=False, stopped=None, auto=False):
     """back_first (V0.08): this folder already continued another one; its state goes back there first, then `src` is continued.
     stopped (V0.11, continuity.safe_move): the page stopped the earlier bot for sure (stop_confirmed); kept with the time, so the restart
-    right after it moves the parts without waiting for the earlier bot's heartbeat to age (_staged_confirmed)."""
+    right after it moves the parts without waiting for the earlier bot's heartbeat to age (_staged_confirmed).
+    auto (fix round, continuity.pending_retry): staged by the bot itself (a continue that waits), not on the page: auto_retry."""
     p = os.path.join(home, 'state', 'continue_from.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
     d_ = dict(src=os.path.abspath(src), version=version_of(src), at=time.strftime('%Y-%m-%d %H:%M:%S'), back_first=bool(back_first))
     if stopped is not None: d_.update(stopped=bool(stopped), stopped_t=time.time())
+    if auto: d_['auto_retry'] = True
     _wjson(p, d_, _atomic(home))
     try: os.remove(os.path.join(home, 'state', ASK_FILE))
     except Exception: pass
@@ -694,7 +795,7 @@ def auto_continue(home, log=print, stop=None, wait_s=60):
     An old bot that cannot be stopped: nothing moves, the page asks to close its window (pending). Returns a description, or None.
     V0.11 (continuity.safe_move): an old bot that did not answer is moved only when nothing says it still runs (source_alive), and the
     parts move as one transaction (_tx_run: all of them, or none, also after a crash)."""
-    stop = stop or stop_running; safe_ = _safe_move(home)
+    stop = stop or stop_running; safe_ = _safe_move(home); retry_ = _retry_on(home)
     sp = os.path.join(home, 'state', 'continue_from.json'); staged = None
     if os.path.exists(sp):
         try: staged = json.load(open(sp, encoding='utf-8'))
@@ -702,6 +803,14 @@ def auto_continue(home, log=print, stop=None, wait_s=60):
     if not staged and os.path.exists(os.path.join(home, 'state', 'run.json')): return None
     if staged:
         src = staged.get('src'); ver = version_of(src) if src else None
+        if retry_ and staged.get('auto_retry') and key_fps(home):
+            # fix round (continuity.pending_retry (3)): the bot staged this retry itself, and this folder has keys of its own since: it began
+            # on its own, so its live state is not set aside by a continue nobody asked for again; the page asks
+            try: os.remove(sp)
+            except OSError: pass
+            log('continue retry dropped: this folder has keys of its own now', src)
+            return dict(ok=False, ask=True, src=src, version=ver, why=['בתיקייה הזו יש עכשיו מפתחות משלה, והיא התחילה לפעול לבד מאז שההמשך האוטומטי נדחה'],
+                        error='ההמשך האוטומטי מהתיקייה הקודמת בוטל: אם תרצה להמשיך ממנה, לחץ "המשך מכאן" בטבלת ההתקנות.')
         if staged.get('back_first') and os.path.exists(os.path.join(home, 'state', 'continued.json')):
             # V0.08: the folder this one continued gets its state back first, so nothing of it is left aside here under a _before_continue name
             prev = None
@@ -733,27 +842,36 @@ def auto_continue(home, log=print, stop=None, wait_s=60):
     stamp = time.strftime('%Y%m%d_%H%M%S'); aside = None; moved = []
     sh = os.path.join(home, 'state')
     if safe_:
-        why = _may_move(src, r, staged)
+        why = _may_move(src, r, staged, probe=retry_)
+        hsrc = None
+        if not why:
+            hsrc = _hold_src(src)          # fix round: an engine of the source cannot start while its parts move (the check was once, before)
+            if hsrc == 'busy': why = 'lock'
         if why:
-            retry = bool(why == 'heartbeat' and not staged)
+            # fix round (continuity.pending_retry (2)): also when the earlier bot confirmed its stop and only its lock, port or the guard did not
+            # go free in time (until this round only a fresh heartbeat was retried; the folder then started on its own for good)
+            retry = bool((why == 'heartbeat' or (retry_ and r is True)) and not staged)
             if retry:      # closed by hand minutes ago: this folder starts on its own now, and the next start continues (staged)
-                try: stage_continue(home, src)
+                try: stage_continue(home, src, auto=retry_)
                 except Exception: retry = False
             log('continue pending: the earlier bot may still run', why, 'retry at the next start' if retry else '')
             return dict(ok=False, pending=True, src=src, version=ver, alive=why, retry=retry,
                         error='הבוט בתיקייה הקודמת כנראה עדיין רץ (לא ענה, אבל ' + ALIVE_HE.get(why, why) + '), ולכן שום דבר לא הועבר. '
-                        + ('ההמשך יתבצע לבד בהפעלה הבאה של הבוט, אחרי שיעברו 15 דקות מהפעם האחרונה שהבוט ההוא פעל, או עכשיו בלחיצה על "המשך מכאן" בטבלת ההתקנות.' if retry
+                        + ('ההמשך יתבצע לבד בהפעלה הבאה של הבוט, אחרי שיעברו 15 דקות מהפעם האחרונה שהבוט ההוא פעל, או עכשיו בלחיצה על "המשך מכאן" בטבלת ההתקנות.' if retry and why == 'heartbeat'
+                           else 'הבוט ההוא אישר שהוא נעצר: ההמשך יתבצע לבד בהפעלה הבאה של הבוט, או עכשיו בלחיצה על "המשך מכאן" בטבלת ההתקנות.' if retry
                            else 'סגור את החלון שלו ולחץ "המשך מהתיקייה הקודמת" בדף בקרה.'))
-        steps = []
-        if os.path.isdir(sh):
-            if os.listdir(sh): aside = os.path.join(home, f'state_before_continue_{stamp}'); steps.append((sh, aside))
-            else: os.rmdir(sh)
-        for d in MOVE:
-            a = os.path.join(src, d); b = os.path.join(home, d)
-            if not os.path.exists(a): continue
-            if os.path.exists(b) and not (d == 'state' and aside): steps.append((b, os.path.join(home, f'{d}_before_continue_{stamp}')))
-            steps.append((a, b))
-        mv = _tx_run(home, steps, log, 'continue', src)
+        try:
+            steps = []
+            if os.path.isdir(sh):
+                if os.listdir(sh): aside = os.path.join(home, f'state_before_continue_{stamp}'); steps.append((sh, aside))
+                else: os.rmdir(sh)
+            for d in MOVE:
+                a = os.path.join(src, d); b = os.path.join(home, d)
+                if not os.path.exists(a): continue
+                if os.path.exists(b) and not (d == 'state' and aside): steps.append((b, os.path.join(home, f'{d}_before_continue_{stamp}')))
+                steps.append((a, b))
+            mv = _tx_run(home, steps, log, 'continue', src)
+        finally: _free_src(hsrc)
         if not mv['ok']: return dict(ok=False, pending=True, src=src, version=ver, rolled_back=mv.get('status') == 'rolled_back', error=_move_failed_he(mv))
         moved = [d for d in MOVE if (os.path.join(src, d), os.path.join(home, d)) in steps]
     else:
@@ -795,15 +913,19 @@ def move_back(home, log=print, stop=None):
     if _safe_move(home):
         # V0.11 (continuity.safe_move): not into a folder whose bot runs again (it was started there after the continue: its fresh state
         # would be set aside under it), and as one transaction (all parts back, or none, also after a crash)
-        why = source_alive(src)
+        why = source_alive(src, probe=_retry_on(home))
+        hsrc = _hold_src(src) if not why else None      # fix round: its engine cannot start while the parts go back
+        if hsrc == 'busy': why = 'lock'
         if why: return dict(ok=False, pending=True, alive=why, error='בתיקייה הקודמת רץ עכשיו בוט (' + ALIVE_HE.get(why, why) + '). סגור את החלון שלו ונסה שוב.')
-        stamp = time.strftime('%Y%m%d_%H%M%S'); steps = []
-        for d in info.get('moved') or []:
-            a = os.path.join(home, d); b = os.path.join(src, d)
-            if not os.path.exists(a): continue
-            if os.path.exists(b): steps.append((b, b + f'_before_moveback_{stamp}'))
-            steps.append((a, b))
-        mv = _tx_run(home, steps, log, 'move_back', src)
+        try:
+            stamp = time.strftime('%Y%m%d_%H%M%S'); steps = []
+            for d in info.get('moved') or []:
+                a = os.path.join(home, d); b = os.path.join(src, d)
+                if not os.path.exists(a): continue
+                if os.path.exists(b): steps.append((b, b + f'_before_moveback_{stamp}'))
+                steps.append((a, b))
+            mv = _tx_run(home, steps, log, 'move_back', src)
+        finally: _free_src(hsrc)
         if not mv['ok']: return dict(ok=False, error=_move_failed_he(mv))
         back = [d for d in info.get('moved') or [] if (os.path.join(home, d), os.path.join(src, d)) in steps]
         _tx_end(home)
@@ -860,8 +982,17 @@ if __name__ == '__main__':
         r0 = stop_running(here)
         if r0 is False: print('הבוט בתיקייה הזו עדיין רץ. סגור את החלון שלו ונסה שוב.'); sys.exit(3)
         if _safe_move(here):      # V0.11 (continuity.safe_move): this folder's bot that did not answer may still run (busy)
-            why = source_alive(here, confirmed=r0 is True)
+            why = source_alive(here, confirmed=r0 is True, probe=_retry_on(here))
             if why: print(f'הבוט בתיקייה הזו כנראה עדיין רץ ({ALIVE_HE.get(why, why)}). סגור את החלון שלו ונסה שוב.'); sys.exit(3)
+            # fix round: this folder's engine.lock for the whole move back (taken where this folder takes it: engine_safety.startup_lock), as
+            # the engine holds it at its start: an engine start of this folder in the middle waits and ends with 3, and does not undo the move
+            # (recover_tx) while it runs; a move cut earlier is undone first, as the engine does right after its lock
+            ILK = _ilk(); lk = None
+            if ILK is not None and ILK.on(here):
+                lk = ILK.acquire(here, wait_s=0)
+                if lk is None: print(f'הבוט בתיקייה הזו כנראה עדיין רץ ({ALIVE_HE["lock"]}). סגור את החלון שלו ונסה שוב.'); sys.exit(3)
+            rec = recover_tx(here, min_age_s=0 if lk is not None and lk != ILK.UNAVAILABLE else 600)
+            if rec: print('continue recovery:', json.dumps(rec, ensure_ascii=False))
         r = move_back(here); print(json.dumps(r, ensure_ascii=False)); sys.exit(0 if r.get('ok') else 2)
     if a.list or not a.to:
         L = find_installs(here)

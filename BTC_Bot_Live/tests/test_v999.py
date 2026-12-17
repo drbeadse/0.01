@@ -27,7 +27,10 @@ v = W.view(); check('1e. the view: every row with its state, last write, period 
 check('1f. every stamp is a place a module of the bot really writes', all(any(os.path.basename(rel.rstrip('/')).split('.')[0] in src(f) for f in os.listdir(APP) if f.endswith('.py') and f != 'liveness.py') for _, _, rel, _, _ in LIV.PARTS),
       [rel for _, _, rel, _, _ in LIV.PARTS if not any(os.path.basename(rel.rstrip('/')).split('.')[0] in src(f) for f in os.listdir(APP) if f.endswith('.py') and f != 'liveness.py')])
 es = src('engine.py')
-check('1g. the engine checks every minute (its own switch), serves /api/liveness, and the learning page shows the table', "if ES('liveness_watch'): LVW.step(STARTED,off=liveness_off())" in es and "('/api/liveness',lambda: LVW.view())" in es
+# V0.11 (S0-27, engine_safety.ops_isolated): the same call, run by ops_call in a thread of its own with a limit
+check('1g. the engine checks every minute (its own switch), serves /api/liveness, and the learning page shows the table',
+      ("if ES('liveness_watch'): LVW.step(STARTED,off=liveness_off())" in es or "if ES('liveness_watch'): ops_call('liveness',lambda: LVW.step(STARTED,off=liveness_off()))" in es)
+      and "('/api/liveness',lambda: LVW.view())" in es
       and "ex['liveness']=LVW.view()" in es and 'id="livetb"' in src('learning.html'))
 
 # ---------------------------------------------------------------- 2. the export holds everything

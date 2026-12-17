@@ -27,7 +27,11 @@ PROPOSAL (recorded, sent once, on the card with an approve button): the AI brain
 consent phrase it supplied itself, outside the 24-hour governance delay), the champion the core follows, the factory's small-money
 experiment, and the promotion of an EXPANDING lesson (a rule gate lifted). The user's click goes through the governance delay (24 hours,
 cancellable) and apply() checks again when it comes due. set(True) and release() no longer raise the loop's ladder to level 2 (that is the
-user's own click on the loop page). A champion or an AI authority turned on before stays on. expand_auto True = V0.10 exactly."""
+user's own click on the loop page). A champion or an AI authority turned on before stays on. expand_auto True = V0.10 exactly.
+B6 fix round: a ladder at level 2 that the authority itself set before (V0.10's set(True) or release()) goes back to level 1 at the next
+daily (_ladder_own; a level 2 the user confirmed on the loop page stays); the AI's authority approved on this card belongs to the authority
+(the engine: turning it off cancels a waiting approval and turns an applied one off, and it is not applied while the authority is off or
+frozen); with expand_auto no proposal is stored, shown or approvable (V0.10 had none)."""
 import time
 import pandas as pd
 
@@ -50,6 +54,13 @@ def _rel_v2(b):
     """V0.11 (S0-05): the account moves the harvest's free cash itself (live.safety.hv_release_v2 on, and a LiveBot that has hv_release_cash)"""
     try: return bool(hasattr(b, 'hv_release_cash') and b.safe('hv_release_v2', True))
     except Exception: return False
+
+
+def _hv_cut(b):
+    """V0.11 (B4 fix round): the harvest's cash that can move to the core now (bot.hv_reserved(booked=True): a partly filled sell's dollars
+    reach its cash only with its lot's close; one_free_usd off: V0.10's hv_reserved)"""
+    try: return b.hv_reserved(booked=True)
+    except TypeError: return b.hv_reserved()
 
 
 class Authority:
@@ -91,6 +102,9 @@ class Authority:
                 try: lessons.set_mode('a', by='authority')
                 except Exception: pass
             A.update(on=True, at=self._ts(), peak=None, prev=None, last_day=None, frozen=None, strikes={}, equity_at_on=round(eq, 2))
+            # V0.11 (B6 fix round): an 'on' without expand_auto did not set the ladder (_ladder_own tells the two apart); with it, V0.10's state
+            if self.lim.get('expand_auto'): A.pop('on_reduce_only', None)
+            else: A['on_reduce_only'] = True
             self._act('on', f'הסמכות פעילה: מעטפת של כל החשבון ({eq:.2f}$), עצירה בירידה של {self.lim["max_dd_pct"]:g}% מהשיא או {self.lim["max_day_loss_pct"]:g}% ביום. '
                             + ('מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 יושהה והכסף שלו יעבור לליבה; מועמד בלולאה יעלה בהדרגה; לקחים מוכנים יקודמו.' if self.lim.get('expand_auto') else
                                'מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 יושהה והכסף שלו יעבור לליבה; לקחים מהדקים מוכנים יקודמו. כל הגדלה (מוח AI, הליבה עוקבת אחרי מועמד, ניסוי, לקח מרחיב) '
@@ -104,7 +118,7 @@ class Authority:
             if A.get('ai_by_authority') and aib is not None:
                 try: aib.set_authority(False)
                 except Exception: pass
-            A.update(on=False, at=self._ts(), frozen=None, ai_by_authority=False); A.pop('proposals', None)      # V0.11 (S0-21): its proposals go with it
+            A.update(on=False, at=self._ts(), frozen=None, ai_by_authority=False); A.pop('proposals', None); A.pop('on_reduce_only', None)      # V0.11 (S0-21): its proposals go with it
             self._act('off', 'הסמכות כובתה: המעטפת, סולם האוטונומיה ומצב a של הלקחים כבויים. שום דבר לא נמכר בגלל זה; מסלול שהושהה נשאר מושהה עד שתחזיר אותו.')
         self.loop.save(); return dict(ok=True, authority=self.view())
 
@@ -115,7 +129,8 @@ class Authority:
         if not A.get('frozen'): return dict(ok=False, error='הסמכות לא קפואה')
         A['frozen'] = None; A['peak'] = None
         if A.get('on') and self.lim.get('expand_auto'): self.loop.set_autonomy(2, confirm=AUTO_CONFIRM)      # V0.11 (S0-21): not by itself
-        self._act('release', 'שחררת את ההקפאה: הסמכות חוזרת לפעול, והשיא נמדד מעכשיו'); self.loop.save(); return dict(ok=True, authority=self.view())
+        self._act('release', 'שחררת את ההקפאה: הסמכות חוזרת לפעול, והשיא נמדד מעכשיו', **({} if self.lim.get('expand_auto') else dict(reduce_only=True)))      # B6 fix round: this release set no ladder
+        self.loop.save(); return dict(ok=True, authority=self.view())
 
     # ---- once a day, after the loop's verdicts
     def daily(self, bots, day, ratio=None, equity=None, lessons=None, aib=None, route_ok=None, routes=None):
@@ -126,6 +141,10 @@ class Authority:
                 (routes or {})['gates'](False); A['gates'] = None; self.loop.save()
             return []
         acts = []; vv = self.loop.st.get('verdicts') or {}; first = A.get('last_day') != day
+        # 0. V0.11 (B6 fix round, without expand_auto): the loop's ladder at level 2 that the authority itself set goes back to level 1
+        if not self.lim.get('expand_auto'):
+            try: acts += self._ladder_own()
+            except Exception as e: acts.append(self._act('error', f'ladder: {type(e).__name__}: {str(e)[:120]}', done=False, push=False))
         # 1. the freeze: a drawdown from the peak, or one day's loss
         if ratio is not None and first:
             r = float(ratio); pk = max(float(A.get('peak') or r), r); dd = (1 - r / pk) * 100 if pk > 0 else 0.; prev = A.get('prev')
@@ -146,7 +165,7 @@ class Authority:
                     bad = rc is not True and hv_t is not None and hv_t < 0
                     if first: S[n] = int(S.get(n) or 0) + 1 if bad else 0
                     if bad and S[n] >= int(self.lim['strike_days']):
-                        r1 = b.set_harvest('paused'); cut = b.hv_reserved(); bi = float(((h.get('real') or {}).get('budget_in')) or 0.); r2 = None
+                        r1 = b.set_harvest('paused'); cut = _hv_cut(b); bi = float(((h.get('real') or {}).get('budget_in')) or 0.); r2 = None
                         # V0.11 (S0-05, live.safety.hv_release_v2): the free cash itself moves (bot.hv_release_cash); V0.10 set the budget to
                         # max(budget - cash, 0), so a harvest in profit kept the profit and each later day 'moved' it again
                         if r1.get('ok') and cut >= .01: r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))
@@ -157,7 +176,7 @@ class Authority:
                                               done=ok, account=n))
                     elif bad: acts.append(self._act('strike', f"קציר טווח ({n}): המבחן לא מחזיק היום ({rc}), t={hv_t:.2f} מול V7. יום {S[n]} מתוך {int(self.lim['strike_days'])} לפני השהיה.", done=False, push=False, account=n))
                 elif mode == 'paused' and n in D:
-                    cut = b.hv_reserved(); bi = float(((h.get('real') or {}).get('budget_in')) or 0.)
+                    cut = _hv_cut(b); bi = float(((h.get('real') or {}).get('budget_in')) or 0.)
                     if cut >= .01:                                       # a lot sold since: its cash goes to the core too
                         r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))
                         if r2.get('ok'): acts.append(self._act('release_cash', f'קציר טווח ({n}): {cut:.2f}$ ממנה שנמכרה עוברים לליבה', push=False, account=n))
@@ -184,8 +203,42 @@ class Authority:
         # 4. connect: the families that have no way to real money of their own (V0.02, section 5)
         try: acts += self._connect(vv, day, routes or {}, bool(A.get('frozen')), first, props=props)
         except Exception as e: acts.append(self._act('error', f'connect: {type(e).__name__}: {str(e)[:120]}', done=False, push=False))
-        if not xa or A.get('proposals'): acts += self._propose(props, day)
+        if not xa: acts += self._propose(props, day)
+        else: A.pop('proposals', None)          # V0.11 (B6 fix round): expand_auto = V0.10: no proposals stored (B6 left an empty {})
         A['last_day'] = day; self.loop.save(); return acts
+
+    @staticmethod
+    def _tmin(s):
+        """'%Y-%m-%d %H:%M' (local, as _ts and the loop write their times) in seconds, or None"""
+        try: return time.mktime(time.strptime(str(s), '%Y-%m-%d %H:%M'))
+        except Exception: return None
+
+    def _ladder_own(self):
+        """V0.11 (B6 fix round, S0-21; daily, without expand_auto): the loop's ladder at level 2 that the authority itself set goes back to
+        level 1. V0.10's set(True) and release() raised it with the phrase they supplied, and an install upgraded with the authority on kept
+        it: the loop went on raising the harvest by itself, which since S0-21 is the user's own click on the loop page. Level 1 keeps the
+        envelope, so the loop still lowers by itself, and nothing is sold. The authority set it when the ladder's confirmed_at is the minute
+        (within 60 s) of the authority's 'on' (A['at'], unless that 'on' was made without expand_auto: on_reduce_only) or of a 'release' made
+        with expand_auto (a release without it is marked reduce_only). A level 2 the user confirmed on the loop page at another time stays;
+        one with no confirmation time at all is no click of the user's (set_autonomy always writes it) and goes back too."""
+        au = self.loop.st.get('autonomy') or {}
+        if int(au.get('level') or 0) < 2: return []
+        ca = self._tmin(au.get('confirmed_at'))
+        if ca is not None:
+            A = self.A; ts = [A.get('at')] if A.get('at') and not A.get('on_reduce_only') else []
+            for a in list(A.get('actions') or []) + [d for d in (self.loop.st.get('decisions') or []) if isinstance(d, dict) and d.get('family') == 'authority']:
+                if a.get('action') == 'release' and not a.get('reduce_only'): ts.append(a.get('t'))
+            if not any(t is not None and abs(t - ca) <= 60 for t in map(self._tmin, ts)): return []
+        r = self.loop.set_autonomy(1); ok = bool(r.get('ok'))
+        return [self._act('ladder_down', 'סולם האוטונומיה של הלולאה חזר לרמה 1: את רמה 2 (הלולאה מעלה את הקציר לבד) הפעילה הסמכות בגרסה קודמת, בלי לחיצה שלך, '
+                                         'ומעכשיו הסמכות לא מגדילה סיכון לבד. הלולאה ממשיכה להקטין סיכון לבד בתוך המעטפת, ושום דבר לא נמכר. כדי שהלולאה תעלה לבד, הפעל רמה 2 בדף הלולאה.'
+                                         if ok else f"החזרת סולם האוטונומיה לרמה 1 נכשלה: {r.get('error')}", done=ok)]
+
+    def ai_approved(self):
+        """V0.11 (B6 fix round): the AI's authority the user approved on this card (the engine: authority_approve, gov_tick) belongs to the
+        authority: set(False) turns it off with the rest, as one it turned on itself (V0.10)."""
+        A = self.A; A['ai_by_authority'] = True; (A.get('proposals') or {}).pop('ai', None)
+        self._act('ai_on', 'אישרת: הסמכות של מוח ה-AI על יעד הליבה הופעלה (כל המנעולים שלו נשארים); כיבוי הסמכות מכבה גם אותה', push=False); self.loop.save()
 
     # ---- V0.11 (S0-21): proposals, and the user's approval of one
     def _propose(self, props, day, scope=None):
@@ -296,7 +349,8 @@ class Authority:
         elif A.get('hv_variant') and A['hv_variant'] not in cand and first:
             A['hv_off'] = int(A.get('hv_off') or 0) + 1
             if A['hv_off'] >= 14: acts.append(self._act('hv_variant_off', f"{A['hv_variant']} כבר לא מועמד 14 ימים: הקציר חוזר לשער הרגיל")); A['hv_variant'] = None
-        if own and (not xa or A.get('proposals')): acts += self._propose(props, day, scope=('follow', 'experiment'))
+        if own and not xa: acts += self._propose(props, day, scope=('follow', 'experiment'))
+        elif own: A.pop('proposals', None)          # V0.11 (B6 fix round): expand_auto = V0.10: none stored
         return acts
 
     def champion_target(self, v7_target, exposure_of, now=None):
@@ -323,5 +377,6 @@ class Authority:
 
     def view(self):
         A = dict(self.A); A['actions'] = (A.get('actions') or [])[-10:][::-1]; A['limits'] = self.lim
-        if not self.lim.get('expand_auto') or A.get('proposals'): A['reduce_only'] = not self.lim.get('expand_auto'); A['proposals'] = list((A.get('proposals') or {}).values())      # V0.11 (S0-21)
+        if not self.lim.get('expand_auto'): A['reduce_only'] = True; A['proposals'] = list((A.get('proposals') or {}).values())      # V0.11 (S0-21)
+        else: A.pop('proposals', None)          # B6 fix round: expand_auto = V0.10: no proposal on the card (one stored before is not approvable)
         return A

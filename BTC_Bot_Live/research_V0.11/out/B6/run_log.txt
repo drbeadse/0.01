@@ -1,0 +1,23 @@
+05:06:54 run start; PREREG 2b8d6648194dc2bf
+05:06:56 series built; switch date 2017-12-31
+05:07:13 engine equivalence {'neutral_vs_run_short': 0.0, 'hl_vs_run_short': 0.0, 'hl_vs_run_short_XA': 0.0, 'v7ns_85_vs_L5': 0.0, 'v7ns_1000_vs_L5': 0.0, 'ok': True}
+05:07:13 registered 10 trials
+05:07:13 engine runs 577
+05:07:50   runs 50/577
+05:08:24   runs 100/577
+05:09:06   runs 150/577
+05:10:02   runs 200/577
+05:10:46   runs 250/577
+05:11:40   runs 300/577
+05:12:29   runs 350/577
+05:13:08   runs 400/577
+05:13:44   runs 450/577
+05:14:23   runs 500/577
+05:15:01   runs 550/577
+05:15:26 runs done 493 s
+05:15:38 B6.1 done
+05:15:42 B6.2 done
+05:15:49 B6.3 done
+05:15:50 B6.4 done
+05:15:51 B6.5 done
+05:15:52 done 538 s

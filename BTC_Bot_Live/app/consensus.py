@@ -252,7 +252,7 @@ class OnePaper:
             if mode == 'real': r.setdefault('real_since_v006', round(time.time()))      # V0.06: real money only on a choice made on V0.06 or later, in force 24 hours after it (engine.one_route)
             else:
                 r.pop('real_since_v006', None)
-                if down_only: r.pop('approved', None)
+                if down_only: r.pop('approved', None); r['revoked_t'] = time.time()      # V0.11 (RISK-1 fix round): a request asked before this is not applied (engine._gov_one_apply)
         try:
             if max_stake is not None: r['max_stake'] = min(1., max(0., float(max_stake)))
             if cap_pts is not None: r['cap_pts'] = min(20., max(.5, float(cap_pts))); r['resume_pts'] = r['cap_pts'] / 2
@@ -260,16 +260,24 @@ class OnePaper:
         self.st['route'] = r; self._save(); return dict(ok=True, route=dict(ROUTE, **r))
 
     def approve(self, rec):
-        """V0.11 (RISK-1): the user's approval of steps above V7 came due (engine.one_apply): the route is real (its V0.06 clock counted from
-        when the user asked, unless it ran already) and the record says when it was asked and applied, how, and the largest stake and
-        limit it covers."""
-        r = dict(self.st.get('route') or {}); r['mode'] = 'real'
-        r.setdefault('real_since_v006', round(float(rec.get('asked') or time.time())))
-        r['approved'] = dict(rec); self.st['route'] = r; self._save(); return dict(ok=True, route=dict(ROUTE, **r))
+        """V0.11 (RISK-1): the user's approval of steps above V7 came due (engine.one_apply): the record says when it was asked and applied,
+        how, and the largest stake and limit it covers.
+        V0.11 (RISK-1 fix round): it no longer turns the route to 'real' (nor starts its V0.06 clock): the engine applies it only while
+        the route is in real money as the user chose it (engine.one_on_real, under the governance lock), so a 'leave real' the user made
+        is never undone by an approval asked earlier. And memory changes only with the file: a save that fails leaves no approval in
+        memory (one_route reads memory), and the error goes on to the caller."""
+        r = dict(self.st.get('route') or {}); r['approved'] = dict(rec)
+        old = self.st.get('route'); self.st['route'] = r
+        try: self._save()
+        except Exception:
+            self.st['route'] = old; raise
+        return dict(ok=True, route=dict(ROUTE, **r))
 
     def revoke(self):
-        """V0.11 (RISK-1): the approval of steps above V7 ends now (lowers risk: at once); the route goes on lowering only."""
-        r = dict(self.st.get('route') or {}); had = r.pop('approved', None) is not None
+        """V0.11 (RISK-1): the approval of steps above V7 ends now (lowers risk: at once); the route goes on lowering only.
+        V0.11 (RISK-1 fix round): revoked_t: a request asked before now is not applied when it comes due, also when its cancel in
+        governance.json failed (engine._gov_one_apply)."""
+        r = dict(self.st.get('route') or {}); had = r.pop('approved', None) is not None; r['revoked_t'] = time.time()
         self.st['route'] = r; self._save(); return dict(ok=True, revoked=had, route=dict(ROUTE, **r))
 
     def _save(self):
