@@ -555,18 +555,32 @@ V006_SAFE.update(state_gen_hold=(True, 'אחרי שהספרים נקראו מע�
 # S0-07: the daily cap of 30 orders, meant for new exposure, refused V7's de-risking sells and every exit (its pause blocked every sleeve until
 # midnight), the harvest's cap of 40 refused take-profit sells, and every re-price of one chase counted as a decision. daycap_sells_free: a sell
 # is not refused by the buy cap or its pause (sells have their own cap, daycap_sell_x times the daily cap; 0 = none); the harvest's cap is for
-# its buys; daycap_decisions: a chase counts once a day (its re-prices, immediate tries and re-sends are neither counted nor refused).
+# its buys; daycap_decisions: a chase counts once a day (its re-prices and immediate tries are neither counted nor refused; fix round: a re-send
+# after the exchange refused the chase's order counts again, as in V0.10, so refusals stay bounded by the cap).
 # S0-11: in warn mode a second bot on the same account was only a warning, so both sized their buys on one balance. twin_entry_always: another
 # copy blocks new buys in every mode (sells and exits go on), until 30 minutes after its last NEW order (orders it left resting are no
-# evidence), or "המשך מסחר".
+# evidence), or "המשך מסחר". Fix round: the time rule for orders of the bot's prefix replaces the 9.9.5 'halted' rule in warn mode only (as in
+# V0.10, where warn mode stored no halt); in stop mode, an order of the other copy sent after this copy started (or the engine's twins check)
+# turns a stored entry-only twin block into the stop-mode halt, as V0.10's stop mode did with the same evidence.
 V006_SAFE.update(one_gate=(True, 'שער אחד לקנייה חדשה בכל המסלולים: חסימת קניות שהסתיימה לא חוסמת את הקציר, ומתג העצירה חוסם גם אותו. כבוי = V0.10'),
                  prune_entry_halts=(True, 'חסימת קניות שהסיבה שלה לא נראתה 30 דקות יוצאת מרשימת העצירות, עם הודעה. כבוי = V0.10'),
                  expect_lift=(False, 'במצב stop: עצירת רצפת הציפייה מוסרת אחרי expect_lift_h שעות שהשווי מעל קו האזהרה (כבוי: ממתינה לך, כמו V0.10)'),
                  expect_lift_h=(1.0, 'כמה שעות השווי צריך להיות מעל קו האזהרה כדי שעצירת רצפת הציפייה תוסר (expect_lift)'),
                  daycap_sells_free=(True, 'תקרת הפקודות היומית חלה על קניות: מכירה (גם של V7 ושל יעד הקציר) לא נדחית בגללה. כבוי = V0.10'),
                  daycap_sell_x=(3.0, 'תקרה נפרדת למכירות: פי כמה מתקרת הפקודות היומית (0 = בלי תקרה למכירות)'),
-                 daycap_decisions=(True, 'מרדף נספר פעם אחת ביום: תמחור מחדש, ניסיון מיידי ושליחה חוזרת לא נספרים בתקרה היומית. כבוי = V0.10'),
-                 twin_entry_always=(True, 'עותק נוסף של הבוט על החשבון חוסם קניות חדשות בכל מצב, גם במצב אזהרה (מכירות ויציאות ממשיכות). כבוי = V0.10'))
+                 daycap_decisions=(True, 'מרדף נספר פעם אחת ביום: תמחור מחדש וניסיון מיידי לא נספרים בתקרה היומית (שליחה מחדש אחרי שהבורסה דחתה נספרת). כבוי = V0.10'),
+                 twin_entry_always=(True, 'עותק נוסף של הבוט על החשבון חוסם קניות חדשות בכל מצב, גם במצב אזהרה (מכירות ויציאות ממשיכות); במצב stop עדות חדשה לעותק הופכת את החסימה לעצירה. כבוי = V0.10'))
+# V0.11 (stage 0, batch B2 fix round: what an adversarial check of B2 found). Each one off = V0.10 exactly.
+# keep_sell_chases: an entry-only block (another copy in warn or entry mode, the kill switch) cancels the bot's buys and keeps its sells; until now
+# it also dropped every chase, sells included: the resting sell of V7's de-risking or of an exit was no longer re-priced, and the core (pending) or
+# the range-buy exit started a new sell for the same BTC, which the exchange refused (the first sell still held it), again and again. The sell's
+# chase now stays. manual_sell_free: a manual sell from the page is refused only by a halt that stops everything, and a manual buy by an
+# entry-only block only while it holds (30 minutes after its cause); V0.10 refused both for as long as any such block was stored.
+# daycap_sell_rejects: sells may go past the daily cap (daycap_sells_free), but sells the exchange refused stay bounded as in V0.10: once that
+# many were refused today (the daily cap; the harvest's own cap for its sells), no more sells but forced ones go out until midnight.
+V006_SAFE.update(keep_sell_chases=(True, 'חסימת קניות (עותק נוסף, מתג העצירה) משאירה את המרדף של מכירה (הורדת חשיפה של V7, יציאה) פעיל ומתומחר מחדש, במקום להשאיר את הפקודה יתומה ולשלוח מכירה כפולה שנדחית. כבוי = V0.10'),
+                 manual_sell_free=(True, 'מכירה ידנית מהדף נחסמת רק בעצירה מלאה; חסימת קניות חוסמת קנייה ידנית רק בזמן שהיא בתוקף. כבוי = V0.10 (כל עצירה שמורה חוסמת כל פקודה ידנית)'),
+                 daycap_sell_rejects=(True, 'מכירות שהבורסה דחתה נשארות מוגבלות כמו ב-V0.10: אחרי שנדחו היום כמספר תקרת הפקודות היומית, לא נשלחות עוד מכירות (חוץ ממכירה כפויה) עד חצות. כבוי = בלי ההגבלה'))
 # V0.11 (stage 0, batch B3: S0-03, S0-04, S0-08 of the audits). Each one off = V0.10 exactly.
 # S0-03: the two places that start the books again from the exchange (a mode change, the emergency sale) forgot the manual lot: off -> live
 # booked the user's kept BTC twice (core = all the BTC, plus the manual lot), and after "sell everything" the manual lot stayed with 0 BTC on the
@@ -1247,6 +1261,11 @@ class LiveBot:
             # from here on the halt list itself carries it. 9.9.3 (Z11/Z13): only the halt of the kind that set the flag clears it; the step's own
             # halt('expect') under the expectation floor cleared a stop pressed meanwhile in 9.9.2, and the rest of that step could still send orders
             if not self.safe('halt_flag_by_kind', True) or (self._halt_now and self._halt_now[0] == kind): self._halt_now = None
+            if kind == 'twin' and self.safe('twin_entry_always', True):
+                # V0.11 (S0-11 fix round): stop mode, and another copy is seen again: a twin block stored as entry-only (made in warn or entry mode)
+                # becomes the halt that stops everything, as stop mode does when it finds the copy itself (until now it stayed a buy block for good)
+                ex_ = next((h for h in self.st['halts'] if h['kind'] == kind and h.get('entry_only')), None)
+                if ex_ is not None: self.st['halts'] = [h for h in self.st['halts'] if h is not ex_]
             if any(h['kind'] == kind for h in self.st['halts']):
                 # 9.9.2: pressing stop again sends the cancels again (9.9.1 returned here and sent nothing)
                 if cancel and kind in HALT_BLOCK and self.safe('cancel_verify', True): self._cancel_all_bot(reason, resend=True); self.save()
@@ -2293,6 +2312,17 @@ class LiveBot:
         except (TypeError, ValueError): x = 3.
         return int(math.ceil(n * x)) if x > 0 else 10 ** 9
 
+    def _rej_sells(self, d):
+        """V0.11 (B2 fix round, live.safety.daycap_sell_rejects): today's sells the exchange refused, the harvest's apart from the others"""
+        rs_ = self.st.get('rej_sells')
+        if not isinstance(rs_, dict) or rs_.get('d') != d: rs_ = self.st['rej_sells'] = dict(d=d, main=0, harvest=0)
+        return rs_
+
+    def _rej_count(self, rec, d):
+        """a sell the exchange refused at once is counted for today (daycap_sell_rejects); no other order is"""
+        if rec.get('side') == 'sell' and rec.get('status') == 'rejected' and rec.get('sleeve') not in ('liq', 'test', 'manual') and self.safe('daycap_sells_free', True) and self.safe('daycap_sell_rejects', True):
+            rs_ = self._rej_sells(d); sc_ = 'harvest' if rec.get('sleeve') == 'harvest' else 'main'; rs_[sc_] = int(rs_.get(sc_) or 0) + 1
+
     def _day_undo(self, d, ch_):
         """an order that was counted and never went out (not sent, or the books could not be written): not counted, and its chase not either"""
         self.st['day'][d] = max(0, self.st['day'][d] - 1)
@@ -2385,6 +2415,18 @@ class LiveBot:
         # its re-prices, immediate tries and re-sends are neither counted nor refused (V0.10 counted each one, so one chase could use 11 of 30)
         ch_ = self.st['chases'].get(chase) if chase and self.safe('daycap_decisions', True) else None
         rep_ = ch_ is not None and ch_.get('day_n') == d
+        rj_ = sf_ and sleeve not in ('liq', 'test', 'manual') and self.safe('daycap_sell_rejects', True)
+        if rj_ and not force:
+            # V0.11 (B2 fix round, live.safety.daycap_sell_rejects): sells may go past the daily cap (daycap_sells_free, up to daycap_sell_x times it),
+            # but sells the exchange refused stay bounded as in V0.10, where every order, refused ones too, counted against the cap: after that many
+            # refusals today (the daily cap; the harvest's own cap for its sells) no more sells but forced ones until midnight (S0-07 let a loop of
+            # refused exit sells run three times longer, with a push message each). Never stricter than V0.10: these refusals alone would have filled its cap.
+            rs_ = self._rej_sells(d); sc_ = 'harvest' if sleeve == 'harvest' else 'main'
+            n_ = int(self.cfg.get('harvest_orders_per_day') or 40) if sc_ == 'harvest' else int(self.cfg['max_orders_per_day'])
+            if int(rs_.get(sc_) or 0) >= n_:
+                if rs_.get('noted_' + sc_) != d:
+                    rs_['noted_' + sc_] = d; self._event('pause', f'{SLEEVE_HE.get(sleeve, sleeve)}: הבורסה דחתה היום {n_} מכירות; מכירות נוספות (חוץ ממכירה כפויה) ממתינות לחצות', push=True, code='pause_daycap', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+                return None
         if sleeve == 'harvest':                     # 8.1: the harvest ladder has its own daily cap, so re-pricing its buy can never block the core
             hd = self.st.setdefault('hv_day', {}); hd[d] = hd.get(d, 0)
             hc_ = int(self.cfg.get('harvest_orders_per_day') or 40); hc_ = self._sell_cap(hc_) if sf_ else hc_       # V0.11 (S0-07): the cap of 40 is for its buys
@@ -2475,7 +2517,7 @@ class LiveBot:
                     self.st['_notsent_note'] = d + str(int(self.clock() // 600)); self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה לא נשלחה (תקציב הקריאות לבורסה לדקה זו נגמר); תישלח שוב בצעד הבא', code='api_budget', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                 return None
             if e.definite():          # 7.2: the exchange answered and refused, so no order exists: say so now instead of 'not found' two minutes later
-                rec.update(status='rejected', final=True, note=str(e)[:160]); self._event('reject', f'{SLEEVE_HE.get(sleeve, sleeve)}: הבורסה דחתה את הפקודה ({e})', push=True, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+                rec.update(status='rejected', final=True, note=str(e)[:160]); self._rej_count(rec, d); self._event('reject', f'{SLEEVE_HE.get(sleeve, sleeve)}: הבורסה דחתה את הפקודה ({e})', push=True, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                 self._journal(kind='reject', sleeve=sleeve, side=side, qty=qty, price=price or '', cid=cid, cycle=rec.get('cycle') or '', note=str(e)[:120]); return rec
             rec.update(status='unknown', note=str(e)[:160]); self._event('error', f'שליחת פקודה נכשלה: {e}'); return rec      # no answer: resolved later by clientOrderId
         self._update(rec, o); rec['note'] = o.get('reject')
@@ -2491,6 +2533,7 @@ class LiveBot:
         self._journal(kind='place', sleeve=sleeve, side=side, qty=qty, price=price or '', usd=round(qty * (price or ref), 2), cid=cid, cycle=rec.get('cycle') or '',
                       note=f'{otype} {rec["tif"] or ""}' + (f' mid={float(mid0):.2f}' if mid0 else '') + (f' arr={float(rec["arr"]):.2f}' if rec.get('arr') else ''))
         if rec['status'] == 'rejected':
+            self._rej_count(rec, d)                                                # V0.11 (B2 fix round, daycap_sell_rejects)
             po_ = 'post-only' in str(o.get('reject') or '').lower() or 'post only' in str(o.get('reject') or '').lower()      # V0.04: a post-only refusal is the price moving, not an error: counted, no message
             if po_: self.st.setdefault('post_only', dict(sent=0, rejected=0, maker=0, taker=0)); self.st['post_only']['rejected_quiet'] = int(self.st['post_only'].get('rejected_quiet') or 0) + 1
             self._event('reject', f"{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה נדחתה ({o.get('reject')})" + (' · תישלח שוב בצעד הבא' if po_ else ''), push=not po_, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
@@ -2748,9 +2791,18 @@ class LiveBot:
             if rec.get('lost') and self.safe('lost_cancel_backoff', True) and resend and not self._lost_due(rec): ok += not rec.get('cancel_err'); continue
             if self._cancel(rec, resend=resend) or (rec.get('cancel_req') and not rec.get('cancel_err')): ok += 1
             if rec.get('lost'): rec['lost_cancels'] = int(rec.get('lost_cancels') or 0) + 1; rec['cancel_t'] = self.clock()
-        if any(c_.get('sleeve') == 'core' for c_ in self.st['chases'].values()) and self.safe('core_retry', True):
+        # V0.11 (B2 fix round, live.safety.keep_sell_chases): an entry-only block keeps the sells (keep), and now their chases too, so V7's de-risking
+        # sell and an exit go on being re-priced (and go to the market when their time runs out). Until now every chase was dropped here: the sell
+        # rested unmanaged, and the core (pending) or the range-buy exit started a new sell for the same BTC, which the exchange refused. The
+        # orderly exit's keep (_exit_keep) keeps no chased trade, so its chases are dropped as before.
+        kc_ = {k_: c_ for k_, c_ in self.st['chases'].items() if keep and self.safe('keep_sell_chases', True) and keep(dict(side=c_.get('side'), sleeve=c_.get('sleeve'), chase=k_))}
+        if any(c_.get('sleeve') == 'core' for k_, c_ in self.st['chases'].items() if k_ not in kc_) and self.safe('core_retry', True):
             self.st['core']['pending'] = True        # 9.9.8: the core's move is asked again when trading goes on (9.9.7: lost until the next daily decision)
-        self._chases_gone(why or 'ביטול'); self.st['chases'] = {}
+        if kc_:
+            for k_, c_ in list(self.st['chases'].items()):
+                if k_ not in kc_: self._chase_end(c_, why or 'ביטול')
+        else: self._chases_gone(why or 'ביטול')
+        self.st['chases'] = kc_
         if not self.safe('cancel_verify', True):
             if why: self._event('cancel', f'כל הפקודות של הבוט בוטלו: {why}')
             return
@@ -3417,8 +3469,17 @@ class LiveBot:
     def manual_order(self, side, kind, usd=None, btc=None, price=None):
         with self.lock:
             if self.st['mode'] == 'off' or self.venue is None: return dict(ok=False, error='המסחר כבוי')
-            if any(h['kind'] in HALT_BLOCK for h in self.st['halts']): return dict(ok=False, error='המסחר עצור. לחץ "המשך מסחר" קודם.')
-            side = 'buy' if side == 'buy' else 'sell'; lim = self.venue.limits()
+            side = 'buy' if side == 'buy' else 'sell'; hb_ = [h for h in self.st['halts'] if h['kind'] in HALT_BLOCK]
+            if hb_ and self.safe('manual_sell_free', True):
+                # V0.11 (B2 fix round, live.safety.manual_sell_free): only a halt that stops everything refuses a manual order. An entry-only block
+                # (another copy of the bot in warn or entry mode, the books in mode entry) refuses a manual BUY while it holds, never a sell: V0.10
+                # refused both for as long as such a block was stored (and S0-11 stores one in warn mode too, refreshed by every new order of the copy)
+                if any(not h.get('entry_only') for h in hb_): return dict(ok=False, error='המסחר עצור. לחץ "המשך מסחר" קודם.')
+                fh_ = next((h for h in hb_ if self._entry_fresh(h)), None)
+                if side == 'buy' and fh_ is not None:
+                    return dict(ok=False, error='קניות חדשות חסומות: ' + str(fh_.get('reason') or WARN_HE.get(fh_['kind'], fh_['kind']))[:160] + '. מכירה מותרת; "המשך מסחר" מסיר את החסימה.')
+            elif hb_: return dict(ok=False, error='המסחר עצור. לחץ "המשך מסחר" קודם.')
+            lim = self.venue.limits()
             try: q = self.venue.quote(); self.last_quote = q; b = self.venue.balances(); self.last_bal = b; self._bal_n += 1
             except Exception as e: return dict(ok=False, error=f'אין מחיר או יתרה מהבורסה: {e}')
             if kind == 'limit':
@@ -4349,16 +4410,19 @@ class LiveBot:
         if not self.safe('twin_guard', True): return False
         cid = str(o.get('cid') or '')
         if cid in self._my_cids: return False
-        # V0.11 (S0-11, live.safety.twin_entry_always): an entry-only twin block uses the time rule too, so this copy's own leftovers from
-        # before its start are still handled as stale (they would otherwise be kept as the other copy's, and keep the block alive)
-        twe_ = self.safe('twin_entry_always', True)
-        halted_ = any(h['kind'] == 'twin' and not (twe_ and h.get('entry_only')) for h in self.st['halts'])
+        # V0.11 (S0-11, live.safety.twin_entry_always): in warn mode an entry-only twin block uses the time rule, as V0.10's warn mode did (it
+        # stored no halt), so this copy's own leftovers from before its start are still handled as stale (they would otherwise be kept as the
+        # other copy's, and keep the block alive). Fix round: in modes entry and stop the 9.9.5 rule below holds again, as in V0.10 (B2 used the
+        # time rule there too, and cancelled as stale the orders the other copy had sent while this copy was down)
+        twe_ = self.safe('twin_entry_always', True); wm_ = twe_ and self.halt_mode() == 'warn'
+        halted_ = any(h['kind'] == 'twin' and not (wm_ and h.get('entry_only')) for h in self.st['halts'])
         t = self._cid_time(cid) or o.get('created')
         try: t = float(t)
         except (TypeError, ValueError): t = None
         # while a twin halt holds (also after a restart of this copy, when _twin_after starts again), the other copy may still run: nothing of
         # the bot's prefix that this process did not send is cancelled until the phrase is typed
         if (archive or not halted_) and (not t or t <= self._twin_after + float(self.safe('twin_slack_s', 120) or 0)): return False
+        nw_ = bool(t) and t > self._twin_after + float(self.safe('twin_slack_s', 120) or 0)     # sent after this process started: what stop mode halts on
         t = t or self.clock()
         seen = self.st.setdefault('twin_seen', [])
         if cid not in [x.get('cid') for x in seen]:
@@ -4369,6 +4433,7 @@ class LiveBot:
         why = ('עותק נוסף של הבוט שולח פקודות לאותו חשבון בבורסה (פקודה ' + cid + ' נשלחה ב-' + time.strftime('%Y-%m-%d %H:%M', time.gmtime(t)) +
                ' UTC, אחרי שהעותק הזה עלה, ולא ממנו). סגור את העותק השני (תיקייה ישנה, הפעלה אוטומטית, מחשב אחר עם אותם מפתחות) ואז הקלד: ' + TWIN_CONFIRM)
         if not any(h['kind'] == 'twin' for h in self.st['halts']): self.halt('twin', why)
+        elif twe_ and nw_ and self.halt_mode() == 'stop' and any(h['kind'] == 'twin' and h.get('entry_only') for h in self.st['halts']): self.halt('twin', why)      # V0.11 (S0-11 fix round)
         elif twe_: self._twin_fresh(t)
         return True
 
@@ -4430,8 +4495,10 @@ class LiveBot:
                 ch['lo_mid'] = q['mid']; ch['lo_t'] = self.clock(); ch['lo_left'] = float(max(0., ch['qty'] - ch.get('filled', 0.)))      # 9.9.11: here the rest would have gone at once; from now the wait has a price
             if rec and rec.get('final') and rec.get('status') == 'rejected' and not rec.get('counted') and rec.get('post_only') and any(w in str(rec.get('note') or '').lower() for w in ('post', 'liquidity', 'maker')):
                 rec['counted'] = True; self.st['post_only']['rejected'] = self.st['post_only'].get('rejected', 0) + 1; ch['cid'] = None; rec = None      # the book moved; placed again at the new best price
+                if self.safe('daycap_decisions', True): ch.pop('day_n', None)       # V0.11 (B2 fix round): the re-send after a refusal counts (and meets the cap), as in V0.10
             if rec and rec.get('final') and rec.get('status') == 'rejected' and not rec.get('counted'):
                 rec['counted'] = True; ch['rejects'] = ch.get('rejects', 0) + 1
+                if self.safe('daycap_decisions', True): ch.pop('day_n', None)       # V0.11 (B2 fix round): likewise
                 if ch['rejects'] >= 3:
                     self._chase_end(ch, 'נדחתה 3 פעמים'); del self.st['chases'][k]; self._core_retry(ch, 3600); self._event('warn', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: הבורסה דחתה 3 פעמים ({rec.get('note') or ''}); הבוט הפסיק לנסות", push=True); continue
             if rec and not rec.get('final'):

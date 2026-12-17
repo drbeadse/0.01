@@ -1592,9 +1592,30 @@ def _touch_query(rank, srt, end, J, win, min_n, probs, thr_c, thr_v):
 def ranked(vals):
     o = np.argsort(vals, kind='stable'); rk = np.empty(len(vals), np.int64); rk[o] = np.arange(len(vals)); return rk, vals[o].astype(np.float64)
 
-def wf_logit_warm(o_day, X, y, H_days, refits, key, iters=25):
-    """walk-forward logistic regression (Newton, warm-started from the previous fit) on label-closed rows (lib.closed_pairs: origin day +
-    H_days <= refit day); predicts the rows whose origin falls in [refit, next refit)"""
+def logit_ml(X, y, b0, iters=50):
+    """logistic ML by safeguarded Newton (fix round 1, D-B7-12): the step is the minimum-norm solution of H s = g (no movement along
+    directions the data do not identify) and is halved until the negative log-likelihood does not rise; a non-finite or worse start
+    falls back to zeros. Returns (beta, converged, iterations)."""
+    def nll(b):
+        z = X @ b; return float(np.sum(np.logaddexp(0., z) - y * z))
+    b = np.asarray(b0, float).copy(); f = nll(b); z0 = np.zeros(X.shape[1]); f0 = nll(z0)
+    if not np.isfinite(f) or f > f0: b, f = z0, f0
+    conv = False
+    for it in range(iters):
+        pz = 1 / (1 + np.exp(-np.clip(X @ b, -30, 30))); g = X.T @ (y - pz); H = (X * (pz * (1 - pz))[:, None]).T @ X
+        st = np.linalg.lstsq(H, g, rcond=1e-10)[0]; t = 1.; moved = False
+        while t > 1e-10:
+            bn = b + t * st; fn = nll(bn)
+            if np.isfinite(fn) and fn <= f + 1e-9 * max(1., abs(f)): moved = True; break
+            t /= 2
+        if not moved: conv = bool(np.max(np.abs(g)) < 1e-6 * max(1., len(y))); break
+        b, f = bn, fn
+        if np.max(np.abs(t * st)) < 1e-9: conv = True; break
+    return b, conv, it + 1
+
+def wf_logit_warm(o_day, X, y, H_days, refits, key, iters=50):
+    """walk-forward logistic regression (ML by safeguarded Newton, warm-started from the previous fit) on label-closed rows
+    (lib.closed_pairs: origin day + H_days <= refit day); predicts the rows whose origin falls in [refit, next refit)"""
     lib.register().require(key)
     X = np.c_[np.ones(len(X)), np.asarray(X, float)]; y = np.asarray(y, float); pred = np.full(len(y), np.nan); b = np.zeros(X.shape[1]); fits = []
     od = pd.DatetimeIndex(o_day); rf = list(pd.DatetimeIndex(refits)) + [od.max() + pd.Timedelta(days=1)]
@@ -1602,13 +1623,9 @@ def wf_logit_warm(o_day, X, y, H_days, refits, key, iters=25):
     for a, bb in zip(rf[:-1], rf[1:]):
         k = lib.closed_pairs(a, od, H_days) & okr
         if k.sum() < 200 or len(np.unique(y[k])) < 2: continue
-        Xk, yk = X[k], y[k]
-        for _ in range(iters):
-            z = 1 / (1 + np.exp(-np.clip(Xk @ b, -30, 30))); g = Xk.T @ (yk - z) - 1e-8 * b
-            Hm = (Xk * (z * (1 - z))[:, None]).T @ Xk + 1e-8 * np.eye(len(b)); st = np.linalg.solve(Hm, g); b = b + st
-            if np.max(np.abs(st)) < 1e-9: break
+        b, conv, nit = logit_ml(X[k], y[k], b, iters)
         te = np.asarray((od >= a) & (od < bb)) & np.all(np.isfinite(X), 1)
-        pred[te] = 1 / (1 + np.exp(-np.clip(X[te] @ b, -30, 30))); fits.append(dict(refit=str(a.date()), n=int(k.sum()), beta=[float(x) for x in b]))
+        pred[te] = 1 / (1 + np.exp(-np.clip(X[te] @ b, -30, 30))); fits.append(dict(refit=str(a.date()), n=int(k.sum()), beta=[float(x) for x in b], converged=conv, iterations=nit))
     return pred, fits
 
 def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_every='90D'):
@@ -1665,6 +1682,7 @@ def b76_horizon(AH, h_min, sub, c, hi, lo, ts, spread_bp, avail, K, seed, fit_ev
             Xa = np.c_[np.ones(te.sum()), Xl[te]]; pl[te] = 1 / (1 + np.exp(-np.clip(Xa @ bvec, -30, 30)))
         out[side] = dict(J=J, p_allhz=p_all, hit_lv=hit_lv, refl=refl, static=stat, logit=pl.reshape(nJ, 3), grid_p=grid_p, grid_hit=hit_gr,
                          grid_refl=np.broadcast_to(np.minimum(1., 2 * sst.norm.cdf(-OFFS)), grid_p.shape), grid_logit=pg.reshape(nJ, len(OFFS)), fits=fits[-3:], n_fits=len(fits),
+                         n_converged=int(sum(1 for f_ in fits if f_.get('converged'))), max_abs_beta=float(max((max(abs(v) for v in f_['beta']) for f_ in fits), default=0.)),
                          ts=ts[J], h_steps=h_steps)
     return out
 
@@ -1721,7 +1739,8 @@ def b76_eval(R, h, K, seed):
         ow['_d_allhz'] = {b: pd.Series((bs[b] - bs['p_allhz']).mean(1), index=ts[m][okr]) for b in ('refl', 'static', 'logit')}
         ow['_d_logit'] = pd.Series((bs['p_allhz'] - bs['logit']).mean(1), index=ts[m][okr])
         res['windows'][w] = ow
-    res['logit_fits_last'] = dict(dn=R['dn']['fits'], up=R['up']['fits'], n_fits=R['dn']['n_fits'])
+    res['logit_fits_last'] = dict(dn=R['dn']['fits'], up=R['up']['fits'], n_fits=R['dn']['n_fits'], n_converged=dict(dn=R['dn'].get('n_converged'), up=R['up'].get('n_converged')),
+                                  max_abs_beta=dict(dn=R['dn'].get('max_abs_beta'), up=R['up'].get('max_abs_beta')))
     return res
 
 # ===================================================================================================================== verdicts, family tests
@@ -2213,7 +2232,58 @@ def dev(seed=7, quick=False):
         with open(os.path.join(lib.SCRATCH, 'b7dev', 'dev_res.pkl'), 'wb') as f: pickle.dump(res, f, protocol=5)
     return res
 
+FIX1_NOTE = ('fix round 1 (D-B7-12): B7.6 rerun after the logistic touch fit diverged at the 1, 2 and 3 day horizons (unsafeguarded Newton on '
+             'a nearly collinear design); the fitter is now a safeguarded ML Newton; every B7.6 arm rerun and counted; B7.1-B7.5 carried (code paths unchanged)')
+
+def fix1():
+    """fix round 1: rerun B7.6 (both arms, counted variants) after the logistic-fit bug fix; carry B7.1-B7.5; recompute the family tests"""
+    global LOGF
+    t0 = time.time(); LOGF = os.path.join(OUTD, 'run_log.txt')
+    prereg = lib.check_prereg(); lib.check_snapshot()
+    raw = os.path.join(lib.SCRATCH, 'b7_raw.pkl'); res = pickle.load(open(raw, 'rb'))
+    if res.get('fix_round_1'): raise SystemExit('fix round 1 already ran (b7_raw.pkl has fix_round_1)')
+    mods, snaph = snapshot_bot_modules()
+    REG = lib.register(); K = dict(res['keys']); K1 = {}
+    for arm, entry, hyp, fam in ARMS:
+        if entry == 'B7.6':
+            K1[arm] = REG.register(fam, f'{arm} {hyp}: batch B7 (volatility, distribution and band forecasts)', dict(arm_config(arm), fix_round=1),
+                                   ('2014-01-01', '2026-12-09'), code_files(), kind='variant', note=FIX1_NOTE)
+    log('fix round 1: registered', len(K1), 'counted variant trials (B7.6)')
+    D = build_data(True); cov, cm_end = covariates(D)
+    K.update(K1)
+    old76 = res['B7.6']; old_fam = res['family']
+    res['B7.6'] = run_b76(D, K, mods['allhz'], SEEDS['B7.6'])
+    REG.vault_open('B7 fix round 1')                      # S3 outcomes of B7.6 were read again (2.9)
+    res['family'] = assemble(res, K, cov, SEEDS['B7.1'])
+    V = res['family']['verdicts']; tr = dict(res['trial_status']); corrected = {}
+    for arm in K1:
+        v = V[arm]; sr, n = arm_stat(res, arm); sr = sr if (sr is not None and np.isfinite(sr)) else None
+        st = v.get('status', 'failed'); note = ('rule met' if v.get('rule_met') else 'rule not met') + ('; family Holm or S3 kill not met' if v.get('rule_met') and st != 'passed' else '')
+        REG.update(K1[arm], 'ran', sr=sr, n=n); REG.update(K1[arm], st, sr=sr, n=n, note=note)
+        REG.update(res['keys'][arm], 'archived', note='superseded by the counted fix-round-1 rerun (D-B7-12) under key ' + K1[arm][:16])
+        tr[arm] = dict(status=st, sr=sr, n=n, note=note + ' (fix round 1 rerun)', key=K1[arm])
+    for arm, entry, hyp, fam in ARMS:
+        if entry == 'B7.6': continue
+        a0, a1 = old_fam['verdicts'][arm].get('status'), V[arm].get('status')
+        if a0 != a1:
+            st = a1 if a1 in ('passed', 'failed') else 'ran'
+            REG.update(res['keys'][arm], st, note=f'corrected after the F-DIST family recompute of fix round 1 (D-B7-12): {a0} -> {a1}')
+            corrected[arm] = (a0, a1); tr[arm] = dict(tr[arm], status=st, note=tr[arm]['note'] + f'; fix round 1: {a0} -> {a1}')
+    res['trial_status'] = tr
+    res['B7.6_first_run'] = strip(old76)
+    res['family_first_run'] = dict(verdicts={a: dict(status=v.get('status'), rule_met=v.get('rule_met')) for a, v in old_fam['verdicts'].items()},
+                                   fdist_holm=old_fam['fdist_holm'], proposal_holm=old_fam['proposal_holm'], touch_rule=old_fam['touch_rule'])
+    res['fix_round_1'] = dict(when=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), keys=K1, archived=[res['keys'][a] for a in K1], corrected_status=corrected,
+                              elapsed_s=time.time() - t0, prereg_sha256=prereg, code_sha256={os.path.basename(p): lib.sha256_file(p) for p in code_files() if os.path.exists(p)})
+    res['keys_fix1'] = K1
+    with open(raw, 'wb') as f: pickle.dump(res, f, protocol=5)
+    write_files(res)
+    log('fix round 1 done', round(time.time() - t0), 's; corrected statuses:', corrected)
+    return res
+
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == 'fix1':
+        res = fix1(); import b7_report; b7_report.report(res); raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'dev':
         raise SystemExit('development runs use scratch/b7dev/dev_b7.py (temp register, synthetic minutes only)')
     if len(sys.argv) > 1 and sys.argv[1] == 'report':

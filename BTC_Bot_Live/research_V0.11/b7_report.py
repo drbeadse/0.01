@@ -46,8 +46,9 @@ def report(res, path=None):
     out = path or os.path.join(B.OUTD, 'RESULTS_B7.md'); F = res['family']; V = F['verdicts']; L = []
     W = L.append
     W('# RESULTS_B7: batch B7, volatility, distribution and band forecasts (research_V0.11)\n')
-    W(f"PREREG.md SHA-256 {res['prereg_sha256']} (checked unchanged before the run; out/prereg.sha256). Run on {time.strftime('%Y-%m-%d', time.gmtime())} "
-      f"in {res['elapsed_s'] / 60:.0f} minutes with 2 processes (1 thread each). Code: b7_forecasts.py {res['code_sha256'].get('b7_forecasts.py', '')[:12]}, "
+    fxw = res.get('fix_round_1', {}).get('when')
+    W(f"PREREG.md SHA-256 {res['prereg_sha256']} (checked unchanged before the run and before fix round 1; out/prereg.sha256). Registered run on 2026-12-16 (UTC) "
+      f"in {res['elapsed_s'] / 60:.0f} minutes with 2 processes (1 thread each)" + (f"; fix round 1 (B7.6 only, D-B7-12) on {fxw} UTC" if fxw else '') + ". Code: b7_forecasts.py {res['code_sha256'].get('b7_forecasts.py', '')[:12]}, "
       f"b7_report.py; lib.py, lib_stats.py, lib_engine.py of batch L (not edited). Bot modules: magnitude, histstore, trials from batch L's snapshot; "
       f"allhz.py and rangemodel.py copied once into cache/B7_snapshot (hashes in out/B7/B7_snapshot.sha256: allhz {res['snapshot_B7']['allhz']['snapshot'][:12]}, "
       f"rangemodel {res['snapshot_B7']['rangemodel']['snapshot'][:12]}). Development used synthetic minutes (a stationary bootstrap of whole days of demeaned "
@@ -57,6 +58,31 @@ def report(res, path=None):
       f"{f(res['checks'].get('rv5_vs_lib_max_rel'), 2)} on {res['checks'].get('rv5_days')} days); the engine close equals lib.daily_close('engine'); the HAR "
       f"reference recomputed here equals lib.har_benchmark (max rel. diff {f(max(res['checks']['har_vs_lib'].values()), 2)} over h = 1, 7, with and without "
       f"smearing). Switch date (2.5): {res['B7.2']['switch'].get(1)}. Coin Metrics inputs end {res.get('cm_end', '')[:10]}.\n")
+    # ------------------------------------------------------------ summary
+    W('## Summary\n')
+    try:
+        r1 = res['B7.1']['h']; r5 = res['B7.5']['4h']['windows']; r51 = res['B7.5']['1h']['windows']; r73 = res['B7.3']
+        g = r1[1]['info'].get('fits_g', []); ratio = np.median([x['ratio_rv5_r2'] for x in g if 'ratio_rv5_r2' in x]) if g else None
+        jg = r1[1]['j_windows']['S2']['arms']['j1']['gain']; jg7 = r1[7]['j_windows']['S2']['arms']['j1']['gain']
+        bss = [r73[s_]['windows'][w]['raw']['bss'] for s_ in r73 for w in ('S1', 'S2') if 'raw' in r73[s_]['windows'][w]]
+        p4 = {w: r5[w]['pid'] for w in ('S1', 'S2', 'S3')}
+        cr = res['B7.4']['h']
+        W(f"- **One pass: B7.5-4h** (conformal PID on the 4-hour 80% band; powered). P(miss after miss) {f(p4['S1']['p_miss_after_miss'], 3)} / {f(p4['S2']['p_miss_after_miss'], 3)} (S1 / S2; 90% upper "
+          f"{f(p4['S1']['pmm_ci90'][1], 3)} / {f(p4['S2']['pmm_ci90'][1], 3)}) against R53's {f(r5['S1']['r53']['p_miss_after_miss'], 3)} / {f(r5['S2']['r53']['p_miss_after_miss'], 3)}; LR_ind p "
+          f"{pp(p4['S1']['lr_ind_p'])} / {pp(p4['S2']['lr_ind_p'])}; coverage {f(p4['S1']['coverage'], 3)} / {f(p4['S2']['coverage'], 3)} with 90% CIs inside [78%, 82%]; interval score "
+          f"{f(p4['S1']['is_vs_r53'], 4)} / {f(p4['S2']['is_vs_r53'], 4)} relative to R53 (non-inferiority met); Holm-adjusted family p {pp(F['proposal_holm']['B7.5-4h']['family_adjusted_p'])} (max over S1, S2); "
+          f"S3 on the passing side of every bound (P(m|m) {f(p4['S3']['p_miss_after_miss'], 3)}, coverage {f(p4['S3']['coverage'], 3)}). Consequence: the 4-hour PID band is logged as a weight-0 "
+          f"band source for the range sleeves and the risk card. Its use in live sleeve bands is an owner proposal only, and only after the cross-family Holm over the 18 proposal arms holds "
+          f"(now 'pending D1, D11': Bonferroni over 18 is not met, {pp(F['proposal_holm']['B7.5-4h']['bonferroni18'])}); before L3 any band proposal is the stricter of the live and new band, or needs t >= 3.8 where the two cannot be ordered (2.12).")
+        W(f"- **B7.5 others fail:** the 1-hour PID lowers P(miss after miss) ({f(r51['S1']['pid']['p_miss_after_miss'], 3)} / {f(r51['S2']['pid']['p_miss_after_miss'], 3)} vs R53 {f(r51['S1']['r53']['p_miss_after_miss'], 3)} / {f(r51['S2']['r53']['p_miss_after_miss'], 3)}) but LR_ind still rejects (p {pp(r51['S1']['pid']['lr_ind_p'])} / {pp(r51['S2']['pid']['lr_ind_p'])}) and S2 is above 22%; the 1-day PID fails the coverage CI; the daily high-low ACI band does not beat k x sigma_HAR on the interval score.")
+        W(f"- **B7.1 fails for every arm** (F-VOL; mag_1d_cal stays). The S1 leaders (equal-weight h, BOA i, HARQ c) do not hold in S2, where har5_cal_bc stays in the MCS and no arm gains 3%; GARCH and EGARCH, scored on RV5 as they are, under-predict it (fit-window mean(RV5)/mean(r^2) median {f(ratio, 2)}); PBO at 7 days {f(r1[7]['pbo']['pbo'], 2)}. j1 (cannot pass: it bundles the seen V0.06 candidates) gains {f(jg, 3)} (1 day) and {f(jg7, 3)} (7 days) in S2 but not in S1; j2 does not beat j1.")
+        W('- **B7.2 fails for every tail model** (the interim budget stays): several models have acceptable coverage in some cells, but no model\'s tick loss separates from both benchmarks (the MCS keeps the benchmarks in most cells) and the exceedance-rate CIs miss the margins in some cells.')
+        W(f"- **B7.3 fails for every arm** (grading unchanged): mag_1d, mag_7d and mag_1d_cal have positive Brier skill against climatology in S1 and S2 (raw BSS {f(min(bss), 3)}..{f(max(bss), 3)}, DM p < 0.05), but neither isotonic nor Platt recalibration brings MCB inside its 90% consistency band, and DSC falls by more than 5% in S1.")
+        W(f"- **B7.4 fails** ((a) allhz FHS stays): no candidate keeps 80% coverage within 78-82% in every volatility tercile; the beta-transformed pool (iii) meets the combiner rule at 1 day but not the 1% non-inferiority margin at 7 days; (f) = (i) likewise.")
+        W(f"- **B7.6 fails** (touch rule: {F['touch_rule']}): the allhz levels beat the reflection rule and the static frequency at most horizons, but their MCB is outside the band at the sub-day horizons in S1 and they do not beat the logistic benchmark at the sub-day horizons in S2; the logistic model does not win. Fix round 1 (D-B7-12) repaired the logistic fit and changed no verdict.")
+        W('- Every B7 arm except B7.4-iii, B7.5-1h, B7.5-4h and the two B7.6 arms is descriptive-shadow in the power table (L.11), so even a pass would have created only a weight-0 source or shadow log.\n')
+    except Exception as e:
+        W(f'(summary not rendered: {e})\n')
     # ------------------------------------------------------------ verdict
     W('## Verdict\n')
     fdr = F['program_fdr']
@@ -78,6 +104,32 @@ def report(res, path=None):
       'have not run, so the list of 18 is incomplete: "met" needs Bonferroni over 18 (an upper bound of the final Holm p).\n')
     W(table([[a, pp(x['family_adjusted_p']), pp(x['bonferroni18']), pp(x['holm_within_b7']), x['cross_family'], 'yes' if x['passed_arm'] else 'no']
              for a, x in F['proposal_holm'].items()], ['arm', 'family-adjusted p (max over S1, S2)', 'Bonferroni x 18', 'Holm within the 2', 'cross-family', 'arm passed']))
+    # ------------------------------------------------------------ fix round 1
+    if res.get('fix_round_1'):
+        fx = res['fix_round_1']; W('\n## Fix round 1 (D-B7-12): B7.6 rerun after a bug in the logistic touch fit\n')
+        W(f"Found after the registered run, by checking the fitted models: the walk-forward logistic touch model (B7.6's logistic arm, and the third benchmark of the allhz arm) "
+          f"diverged at the 1, 2 and 3 day horizons (coefficients of order 1e11), because its Newton iteration had no safeguard and the design is nearly collinear (the CEX.IO "
+          f"spread is almost constant within each availability group, so spread, the intercept and the availability flag are close to dependent). Its predictions after the "
+          f"spread became available (2024-09-30) were saturated at 0 or 1. The fitter was replaced by maximum likelihood with a safeguarded Newton (minimum-norm step, likelihood "
+          f"line search, fallback to a cold start); it reproduces lib_stats.logistic_fit to 5 decimals on a well-posed design. Per 2.14 every B7.6 arm was rerun "
+          f"({fx['when']} UTC) and counted (2 variant trials, keys {', '.join(k[:16] for k in fx['keys'].values())}; the first rows got an archived line); a second vault_open "
+          f"('B7 fix round 1') is counted because B7.6's S3 numbers were read again. B7.1-B7.5 were not rerun (their code paths did not change); the family tests were recomputed.\n")
+        o = res.get('B7.6_first_run', {}).get('h', {}); rr = []
+        for h in (1440, 2880, 4320):
+            for w in ('S1', 'S2', 'S3'):
+                a = (o.get(h) or o.get(str(h)) or {}).get('windows', {}).get(w, {}); b = res['B7.6']['h'].get(h, {}).get('windows', {}).get(w, {})
+                if 'logit_vs_allhz' in a and 'logit_vs_allhz' in b:
+                    rr.append([h, w, f(a['logit_vs_allhz']['bss'], 4), f(b['logit_vs_allhz']['bss'], 4), f(a['allhz_vs_logit']['bss'], 4), f(b['allhz_vs_logit']['bss'], 4)])
+        W(table(rr, ['h (min)', 'window', 'logistic BSS vs allhz, first run', 'after the fix', 'allhz BSS vs logistic, first run', 'after the fix']) + '\n')
+        ff = res['family_first_run']
+        W('B7.6 verdicts, first run -> after the fix: ' + '; '.join(f"{a}: {ff['verdicts'][a]['status']} -> {V[a]['status']}" for a in ('B7.6-allhz', 'B7.6-logistic'))
+          + f". Touch rule: {ff['touch_rule']} -> {F['touch_rule']}. Status changes of other arms after the family recompute: {fx['corrected_status'] or 'none'}. "
+          + 'B7.5-4h family-adjusted p (max over S1, S2): first run ' + pp(ff['proposal_holm']['B7.5-4h']['family_adjusted_p']) + ', after the fix ' + pp(F['proposal_holm']['B7.5-4h']['family_adjusted_p']) + '.\n')
+        rr = []
+        for hh, Rh in res['B7.6']['h'].items():
+            x = Rh.get('logit_fits_last', {})
+            if x: rr.append([hh, x.get('n_fits'), f"{x.get('n_converged', {}).get('dn')} / {x.get('n_converged', {}).get('up')}", f"{f(x.get('max_abs_beta', {}).get('dn'), 3)} / {f(x.get('max_abs_beta', {}).get('up'), 3)}"])
+        W('Logistic fits after the fix (per horizon: refits, converged down / up, largest |coefficient| down / up):\n'); W(table(rr, ['h (min)', 'refits', 'converged dn / up', 'max |beta| dn / up']) + '\n')
     # ------------------------------------------------------------ B7.1
     R = res['B7.1']; W('\n## B7.1 volatility_regimes-H1: forecaster horse race (F-VOL)\n')
     W('Target RV5 (variance), reference har5_cal_bc. Relative QLIKE gain = 1 - QLIKE(arm) / QLIKE(har5_cal_bc) on the common scored origins; DM-HLN one-sided '
@@ -264,8 +316,8 @@ def report(res, path=None):
     # ------------------------------------------------------------ trials
     W('\n## Trial records (2.9)\n')
     rows = [[a, x['key'][:16], x['status'], f(x['sr'], 3), x['n'], x['note'][:160]] for a, x in res['trial_status'].items()]
-    W('39 counted arms registered before the run (kind test; family F-VOL for B7.1, F-DIST for B7.2-B7.6), each with ran and then passed / failed (sr = its S2 DM-type t '
-      'where one exists; n = S2 origins); one vault_open (vault_2025, "vault opened: research_V0.11 B7"). The 5 V0.06 test 6 trials and mag_1d / mag_7d enter N through '
+    W('39 counted arms registered before the run (kind variant, the rerun of the failed first launch of D-B7-11, whose 39 kind-test lines are archived; family F-VOL for B7.1, F-DIST for B7.2-B7.6), each with ran and then passed / failed (sr = its S2 DM-type t '
+      'where one exists; n = S2 origins); fix round 1 added 2 counted B7.6 reruns (the table shows their keys) and archived the superseded B7.6 rows; vault_open lines "research_V0.11 B7" and "research_V0.11 B7 fix round 1". The 5 V0.06 test 6 trials and mag_1d / mag_7d enter N through '
       'trials.BACKFILL (magnitude) and are not registered again; C11\'s 3 trials were registered by batch L.\n')
     W(table(rows, ['arm', 'key (first 16)', 'status', 'sr', 'n', 'note']))
     W('\n## Files\n')
@@ -284,5 +336,7 @@ DEVIATIONS = [
     'D-B7-7 F-VOL spans batches. B7.1\'s family condition is decided now only where the bounds agree (Bonferroni over the 33 planned F-VOL arms met = met; Holm among B7.1\'s 10 passable arms failed = not met); otherwise "pending B8/B9". The F-DIST family is complete inside B7.',
     'D-B7-8 Stricter readings (as D-L10): B7.1, B7.4 and B7.6 conditions must hold at every horizon they name; B7.2 needs Kupiec, LR_ind and LR_cc and the tick-loss MCS with both benchmarks out in every tail, level and horizon cell; B7.3 needs positive skill of both the raw and the recalibrated source; the B7.4 combiner (i) (= f) is graded under both its candidate rule and the combiner rule (two Holm entries); B7.6\'s pass is decided on the levels part named in the rule, the dense grid is reported; the B7.1 PBO bar (computed on the 9 full-span arms) is applied to every B7.1 member, j2 included.',
     'D-B7-9 Daily closes. All daily returns use the engine close (2.2). The B7.1 GARCH arms and the Garman-Klass range use the RV5 day (UTC minutes 00:00..23:59; close = the last 5-minute close), so that the return and RV5 cover the same day; allhz\'s daily bars are built in the engine-day convention (one minute later than allhz\'s UTC bars).',
+    'D-B7-11 Failed first launch. The first registered launch (39 arms registered at 23:22:35 UTC, kind test) failed before producing any result: the B7.4/B7.6 worker task could not be sent to a multiprocessing pool (a module object cannot be pickled; development had run the entries one by one, not through the launcher). It was stopped after about a minute; no outcome was printed, written or inspected. The launcher now forks a process that inherits its inputs (tested end to end on synthetic minutes). The first launch\'s 39 lines got an archived status line, and the run reported here is registered as 39 counted reruns (kind variant, note rerun), so both launches count in N (2.9).',
+    'D-B7-12 Logistic touch fit (bug found after the run; fixed and rerun in fix round 1). The walk-forward logistic of B7.6 used an unsafeguarded Newton iteration; at the 1, 2 and 3 day horizons it diverged on a nearly collinear design (spread vs intercept and availability flag), giving saturated predictions after 2024-09-30. Replaced by a safeguarded ML Newton (minimum-norm step, likelihood line search); every B7.6 arm rerun and counted (2.9, 2.14); the first-run numbers are kept in B7.json (B7.6_first_run) and summarized in the fix-round section; the family tests were recomputed.',
     'D-B7-10 Download cache and data: no download was needed (Binance BTCUSDT minutes are in alt_day). CEX.IO spreads for B7.6 come from alt_day where available (2024-09-30 on), else 4.4 bp with an availability flag of 0.',
 ]
