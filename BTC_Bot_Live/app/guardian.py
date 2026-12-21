@@ -176,6 +176,31 @@ class Guardian:
         self.home = home; self.cfg = dict(DEF); self.cfg.update({k: v for k, v in (cfg or {}).items() if k in DEF}); self.clock = clock
         self.api_factory = api_factory; self.notify = notify; self.episode = None; self.xep = {}      # V0.11: the executor episodes, per account
         self.ep_accts = {}; self.ep_wide = None; self.stall_accts = None; self.hb_only = None; self.hb_noted = False      # V0.11 (S0-26, S0-27)
+        self.bad = []
+        try: self._registry()
+        except Exception: pass
+
+    def _registry(self):
+        """V0.11 stage 1 (MB1A, M1, enforce.registry): the guardian's settings checked against their declaration (policy.py) once at the
+        start: each invalid value is recorded (guardian.jsonl, ev bad_value) and left as it is, except an every_s that is not a positive
+        number (0 or less made a loop with no pause), which takes the default. Off = V0.10/stage 0."""
+        import policy as PL
+        en = self._conf().get('enforce') or {}; m = PL.mode(en, 'registry')
+        if m == 'off': return
+        self.bad = PL.check_values('guardian.', self.cfg)
+        for k, v, c, e in self.bad:
+            self._rec(ev='bad_value', key=k, value=str(v)[:40], code=c, would=m == 'shadow')
+            if k == 'every_s' and m == 'on' and not ((PL._num(v) or 0) > 0): self.cfg['every_s'] = DEF['every_s']
+
+    def _demand(self, folder, cause, why):
+        """V0.11 stage 1 (MB1A, M7, enforce.guard_persist): a stall the guardian sees is also a demand in the account's own file
+        (demands_guardian.jsonl), re-appended every step while it holds (TTL: 3 of its own periods); the executor applies it before its next
+        order (a record while the trading states, M3, are not built). It only adds a restriction; it never lifts one."""
+        try:
+            import policy as PL, tradestate as TS
+            if PL.mode(self._conf().get('enforce'), 'guard_persist') != 'on': return None
+            return TS.demand(folder, 'guardian', cause, ttl_s=3 * float(self.cfg.get('every_s', 60) or 60), kind='integrity', why=why, now=self.clock())
+        except Exception: return None
 
     def _conf(self):
         try: return json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
@@ -183,13 +208,20 @@ class Guardian:
 
     def _tg(self, text):
         if self.notify is not None: self.notify(text); return
-        c = self._conf()
-        if not (c.get('telegram_token') and c.get('telegram_chat_id')): return
-        try:
-            import urllib.request
-            d = json.dumps({'chat_id': c['telegram_chat_id'], 'text': text}).encode()
-            urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{c['telegram_token']}/sendMessage", d, {'Content-Type': 'application/json'}), timeout=15).read()
-        except Exception: pass
+        c = self._conf(); ok = False
+        if c.get('telegram_token') and c.get('telegram_chat_id'):
+            try:
+                import urllib.request
+                d = json.dumps({'chat_id': c['telegram_chat_id'], 'text': text}).encode()
+                urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{c['telegram_token']}/sendMessage", d, {'Content-Type': 'application/json'}), timeout=15).read(); ok = True
+            except Exception: pass
+        if not ok and (c.get('engine_safety') or {}).get('alert_outbox', True) is not False:
+            # V0.11 stage 1, batch F4 (FB-15): the guardian runs in its own process, often while the engine is down; a message it could not send
+            # (no Telegram, or no answer) is kept for the engine's outbox (state/outbox_in.jsonl), which delivers it and shows it on every page
+            try:
+                with open(os.path.join(self.home, 'state', 'outbox_in.jsonl'), 'a', encoding='utf-8') as f:
+                    f.write(json.dumps(dict(t=round(self.clock(), 1), kind='engine', text=text), ensure_ascii=False) + '\n')
+            except Exception: pass
 
     def _rec(self, **r):
         r = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), **r)
@@ -246,6 +278,7 @@ class Guardian:
             if why is None:
                 if self.xep.get(name) is not None: self._rec(ev='resumed', acct=name, since=self.xep.pop(name), what='executor')
                 continue
+            self._demand(d, 'guardian_exec_stall', why)          # V0.11 stage 1 (MB1A, M7): every step while it holds
             if self.xep.get(name) is not None: continue
             self.xep[name] = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())); done = []
             try: k = json.load(open(kf, encoding='utf-8'))
@@ -293,6 +326,8 @@ class Guardian:
         if why is None:
             if self.episode is not None: self._rec(ev='resumed', since=self.episode); self.episode = None; self.ep_accts = {}; self.ep_wide = None
             return self._exec_watch() if self.cfg.get('watch_executor', True) else None      # V0.11 (S0-16)
+        for n_, d_, k_ in live_accounts(self.home):              # V0.11 stage 1 (MB1A, M7): the stall as a demand of every account it concerns
+            if self.stall_accts is None or n_ in self.stall_accts: self._demand(d_, 'guardian_stall', why)
         if not self.cfg.get('money_ok', True):
             if self.episode is not None: return None              # V0.10: once per episode, every live account
             self.episode = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))

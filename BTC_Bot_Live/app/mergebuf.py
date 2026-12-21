@@ -101,3 +101,70 @@ class Buf:
         if self.lo is None or upto <= self.lo: return
         e = min(upto, self.nb)
         if not np.array_equal(self.arr[self.lo:e], self.orig[:e - self.lo], equal_nan=True): self.arr[self.lo:e] = self.orig[:e - self.lo]
+
+
+# V0.11 stage 1, batch F3 (FB-14 of the owner's V0.10 run: about 356 MB free of 4 GB, the merge buffer 303 MB). The buffer itself is the one
+# copy of the minute history the money path reads (9.9.12); what made the peak was the way to it: the frozen loader (reverse_bot_v2.load) reads
+# both files whole, joins them (a copy), adds the time column, drops the duplicates (a copy), sorts (a copy), sets the index and picks the
+# columns (a copy), and Buf then copies that frame into the buffer while the frame is still alive: 4-5 copies of the history at the start, on
+# top of what the page and the threads already hold. stream() reads the same files in chunks straight into the buffer's place for each minute:
+# a later row of the same minute overwrites an earlier one, as drop_duplicates(keep='last') does over the files in the same order, and the
+# minute grid sorts them. The result is the same Buf, to the last bit, as Buf(the frozen loader's frame) (tests/test_v011_f3.py FB-14a, b);
+# any case it cannot read exactly (a time off the minute grid or before the first row, a time or a price that is not a number, a missing
+# column) returns a Buf with ok False and the engine takes the old way (engine_safety.stream_load).
+def stream(paths, spare_min=45 * 1440, now_s=None, chunk=250_000, read_csv=None):
+    import time as _t
+    b = Buf.__new__(Buf); b.ok = False; b.why = None
+    try: _stream(b, list(paths), int(spare_min), float(_t.time() if now_s is None else now_s), int(chunk), read_csv or pd.read_csv)
+    except Exception as e: b.ok = False; b.why = f'{type(e).__name__}: {str(e)[:120]}'
+    if not b.ok: b.arr = None; b.frame = None; b.base = None              # released at once: the engine reads the files the old way
+    return b
+
+
+def _stream(b, paths, spare, now_s, chunk, read_csv):
+    need = ['timestamp'] + COLS; arr = None; have = None; t0 = None; cap = None; hi = -1; tdt = set()
+    for p in paths:
+        for d in read_csv(p, chunksize=chunk):
+            if any(c not in d.columns for c in need): b.why = 'columns'; return
+            ts_ = d['timestamp']; tdt.add(str(ts_.dtype))
+            if ts_.dtype.kind == 'f':
+                v_ = ts_.to_numpy()
+                if np.isnan(v_).any() or np.any(v_ != np.floor(v_)): b.why = 'a time that is not a whole second'; return
+                ts = v_.astype('int64')
+            elif ts_.dtype.kind in 'iu': ts = ts_.to_numpy().astype('int64')
+            else: b.why = 'a time that is not a number'; return
+            if any(d[c].dtype.kind not in 'iuf' for c in COLS): b.why = 'a price that is not a number'; return
+            if not len(ts): continue
+            if t0 is None:
+                t0 = int(ts.min()); cap = int((max(now_s, float(ts.max())) - t0) // 60) + 1 + spare
+                arr = np.full((cap, 5), np.nan); have = np.zeros(cap, dtype=bool)
+            off = ts - t0
+            if off.min() < 0 or np.any(off % 60): b.why = 'a time before the first row or off the minute grid'; return
+            pos = off // 60
+            if int(pos.max()) >= cap: b.why = 'a time past the buffer'; return
+            v = d[COLS].to_numpy(dtype='float64')
+            if len(pos) > 1 and np.any(np.diff(pos) <= 0):                      # one minute twice in a chunk: its last row (numpy does not promise the order)
+                _, ir = np.unique(pos[::-1], return_index=True); k = len(pos) - 1 - ir; pos = pos[k]; v = v[k]
+            arr[pos] = v; have[pos] = True; hi = max(hi, int(pos.max()))            # rows in file order: the last of one minute stays
+            del d, v, pos, off, ts
+    if t0 is None: b.why = 'empty'; return
+    nb = hi + 1
+    for s in range(0, nb, 1 << 20):                                              # the frozen loader's frame has no empty value (Buf's condition)
+        e = min(nb, s + (1 << 20))
+        if np.isnan(arr[s:e][have[s:e]]).any(): b.why = 'the base has empty values'; return
+    # the index unit the frozen loader gets: pd.to_datetime of the time column (int64, or float64 when any chunk read it so) in seconds
+    dt_ = 'float64' if any(x.startswith('float') for x in tdt) else 'int64'
+    unit = pd.to_datetime(pd.Series([t0], dtype=dt_), unit='s', utc=True).dt.unit
+    st = ticks(60, unit); b.unit = unit; b.st = st; b.t0 = int(np.timedelta64(t0, 's').astype(f'm8[{unit}]').astype('int64')); b.nb = nb; b.cap = cap
+    hv = have[:nb]
+    if hv.all(): b.gaps = np.empty(0, dtype='int64')
+    else:                                                                        # exactly Buf._build's fill of a base with missing minutes
+        full = arr[:nb]; c = full[:, 3]; j = np.where(hv, np.arange(nb), -1); np.maximum.accumulate(j, out=j); c = c[j]; full[:, 3] = c
+        for col in (0, 1, 2): full[:, col] = np.where(hv, full[:, col], c)
+        full[:, 4] = np.where(hv, full[:, 4], 0.); b.gaps = np.where(~hv)[0].astype('int64')
+    del have
+    b.arr = arr
+    idx = pd.DatetimeIndex((b.t0 + np.arange(cap, dtype='int64') * st).view(f'M8[{unit}]'), tz='UTC')
+    b.frame = pd.DataFrame(arr, index=idx, columns=COLS, copy=False)
+    if not np.shares_memory(b.frame.to_numpy(), arr): b.why = 'pandas copied the buffer'; return
+    b.lo = None; b.orig = None; b.base = b.frame.iloc[:nb]; b.ok = True

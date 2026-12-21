@@ -1,0 +1,4 @@
+t,mode,kind,sleeve,side,qty,price,usd,fee,cid,note,cycle
+2027-01-15 08:00:10,live,place,core,buy,0.00714285,69995.1,499.96,,blco180000001000081,Limit GTD mid=70000.00 arr=70000.00,
+2027-01-15 08:01:20,live,fill,core,buy,0.00714285,69995.1,499.96,1.2499,blco180000001000081,,
+2027-01-15 08:01:20,live,chase_end,core,buy,1e-08,69960.0,-0.0,,blco180000001000081,arr=70000.00 שארית מתחת למינימום,

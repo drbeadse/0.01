@@ -86,13 +86,15 @@ rp = Lx.observe('gap', 'rep', 'report', None, '*', 'דיווח'); px = Lx.plan()
 check('5e. even promoted, a lesson can lift only the four rule gates: a risk gate never reaches the plan; a report cannot be promoted at all', px['relax'] == [] and not Lx.promote(rp, by='user')['ok'] and Lx.st['lessons'][rp]['status'] == 'advice')
 
 # ---------------------------------------------------------------- 6. shadow evidence is what came after
-L, T = loop(); a = L.observe('gap', 'gap:rule_a2_cap', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=good('p', T[0], n=60)); L.cycle(); t_sh = T[0]
+# V0.11 stage 1 (FB-5): 6c and 6e feed many gap events within the same minute and count each one; they run with lessons.t_cases off (V0.10's
+# counting). With it on (the default) the blocks of one gate in one hour are one independent case: tests/test_v011_f2.py, FB-5.
+L, T = loop(t_cases=False); a = L.observe('gap', 'gap:rule_a2_cap', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=good('p', T[0], n=60)); L.cycle(); t_sh = T[0]
 T[0] += 30 * DAY; L.cycle(); s1 = L.st['lessons'][a]
 check('6a. 30 days in shadow with no new event: still shadow (the 60 events from before the shadow count for nothing there)', s1['status'] == 'shadow' and s1['shadow']['n'] == 0 and s1['evidence']['n'] == 60)
 L.observe('gap', 'gap:rule_a2_cap', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=[(f'n{i}', t_sh + (i + 1) * 3600., .01 + .001 * (i % 4)) for i in range(19)]); L.cycle(); s2 = dict(L.st['lessons'][a])
 L.observe('gap', 'gap:rule_a2_cap', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=[('n19', t_sh + 20 * 3600., .012)]); L.cycle(); s3 = L.st['lessons'][a]
 check('6b. ready needs enough events AFTER the shadow began (19 is not 20), enough days and t over the bar', s2['status'] == 'shadow' and s2['shadow']['n'] == 19 and s3['status'] == 'ready' and s3['shadow']['n'] == 20 and s3['shadow']['days'] >= 14)
-Lq, Tq = loop(); q = Lq.observe('gap', 'q', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=good('p', Tq[0], n=60)); Lq.cycle(); Lq.observe('gap', 'q', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=[(f'n{i}', Tq[0] + i + 1, .01 + .001 * (i % 4)) for i in range(40)]); Tq[0] += 3 * DAY; Lq.cycle()
+Lq, Tq = loop(t_cases=False); q = Lq.observe('gap', 'q', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=good('p', Tq[0], n=60)); Lq.cycle(); Lq.observe('gap', 'q', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=[(f'n{i}', Tq[0] + i + 1, .01 + .001 * (i % 4)) for i in range(40)]); Tq[0] += 3 * DAY; Lq.cycle()
 check('6c. ... 40 good events in 3 days are not 14 days: still shadow', Lq.st['lessons'][q]['status'] == 'shadow' and Lq.st['lessons'][q]['shadow']['n'] == 40)
 n0 = len(L.st['lessons'][a]['samples']); L.observe('gap', 'gap:rule_a2_cap', 'gate_relax', 'rule_a2_cap', '*', 'A2', samples=good('p', t_sh, n=60) + [('n19', 0, 9.)])
 check('6d. an event id counts once, ever: feeding the same events again changes nothing', len(L.st['lessons'][a]['samples']) == n0 and L.st['lessons'][a]['samples']['n19'][1] == .012)

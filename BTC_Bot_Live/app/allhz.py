@@ -173,6 +173,7 @@ class AllHz:
         V = {k: _vol(a[3], w) for k, (a, w) in B.items()}
         model = {}; chk = {}
         for h, name in HZ:
+            _checkpoint()                                        # V0.11 F3 (FB-13): one horizon at a time, never beside the money step
             bn, bm = base_of(h)
             if bn not in B: continue
             (t, hi, lo, c), _ = B[bn]; k = max(1, int(round(h / bm))); v = V[bn]
@@ -329,3 +330,12 @@ class AllHz:
         m1 = R.get(43200); ok_ = sum(1 for r in view['rows'] if (r.get('check') or {}).get('verdict') == 'מכויל')
         risk = (f"חודש: 10% מתחת ל-{m1['band']['q10']:,.0f} ({m1['band80_pct'][0]:+.1f}%)" if m1 else '') + f"; {ok_} מתוך {len(view['rows'])} טווחים מכוילים בבדיקה מ-2022"
         return dict(trend=trend, meanrev=meanrev, vol=vol, risk=risk)
+
+
+def _checkpoint():
+    """V0.11 stage 1, batch F3 (FB-13): between two units of this research work, wait while the engine's money step runs (health.checkpoint;
+    jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
+    try:
+        import health as _H
+        _H.checkpoint()
+    except Exception: pass

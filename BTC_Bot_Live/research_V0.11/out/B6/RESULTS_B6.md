@@ -2,17 +2,19 @@
 
 PREREG.md SHA-256 2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab before the run and 2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab after it (out/prereg.sha256; unchanged, never edited). Code: b6_short.py (the run; SHA-256 034168ff77606b8f...), b6_report.py (this file). lib*.py not edited. 577 engine runs, elapsed 537 s, at most 2 worker processes. The research scripts ran no git command; while cleaning up after the run the operator issued one read-only `git status` by mistake (output discarded, nothing changed; reported here for completeness).
 
+**Fix round 1** (adversarial verifier: 1 serious and 5 minor findings; Verification log below): b6_fix1.py, one counted run on real data 2026-12-17T08:50:53Z to 2026-12-17T08:56:23Z UTC (PREREG.md SHA-256 before and after: 2b8d6648194dc2bf... / 2b8d6648194dc2bf..., unchanged; b6_short.py unchanged, SHA-256 034168ff7760 = the registered file; b6_fix1.py 20de7fd1fabb; lib*.py not edited). 348 engine runs, at most 2 worker processes. The serious finding (B6.5's 'split vs single venue' mixed the range-bid on/off effect into the venue comparison) was fixed by rerunning the split, its reference and the parking with a core matched to B6.1-HL (core-only, share 0; D-B6-13) as one counted variant trial; the registered B6.5 runs it builds on were reproduced (largest |difference| over 21 cells x 7 leaves 0.0e+00; 85 USD daily values of V7ns, core-only V7ns, the reference and B6.1-HL against the registered csv, which keeps 10 significant digits: largest relative difference 4.9e-10). B6.3 is now recorded **ADL-exposed** by PREREG's rule as written (its otherwise branch; no rerun, D-B6-14). One more vault_open was counted (B6.5's S3 rows were recomputed). No B6.1, B6.2 or B6.4 number or verdict changed; B6.5's outputs changed (the 'vs single venue' numbers and break-even sizes; the registered ones are kept below, marked superseded).
+
 ## Verdict
 
 - **B6.1 venue_decision_integrated-H1 (descriptive recomputation, 4 runs in family `descriptive`, no pass bar).** Numbers per arm and window below, beside the gap study; they go to the venue decision table and the owner's card. Nothing else changes.
 - **B6.2-S volatility_regimes-H4 (vol-scaled): FAILED.** Own rule met in all four cost x window cells: no; F-SHORT gate: no; DSR >= 0.95: yes; S3: kill not applicable (equal to the unscaled short on every S3 day); 2018-19 stresses: reversed (Delta CVaR between -5e-6 and 0, i.e. no effect, counted as a reversal by the strict rule). Label (power table): descriptive-shadow (power 0.280). Consequence: the unscaled short stays in the forward-shadow spec. Reasons: own rule not met in c1|S1, c1|S2, c2|S1, c2|S2; F-SHORT gate not met (SPA p < 0.10 in S1 and S2: False; Holm max 0.903); reversed under a 2018-2019 funding stress.
 - **B6.2-Q volatility_regimes-H4 (squeeze skip): FAILED.** Own rule met in all four cost x window cells: no; F-SHORT gate: no; DSR >= 0.95: no; S3: kill not applicable (equal to the unscaled short on every S3 day); 2018-19 stresses: not reversed. Label (power table): descriptive-shadow (power 0.280). Consequence: the unscaled short stays in the forward-shadow spec. Reasons: own rule not met in c1|S1, c1|S2, c2|S1, c2|S2; F-SHORT gate not met (SPA p < 0.10 in S1 and S2: False; Holm max 1.000); DSR < 0.95.
-- **B6.3 short_leg_small_venue-H3 (deterministic): ran** - not decidable on S1 (no gain to keep). Share of S1's (2020-21) gain lost with next-open re-entry: n/a (rule: <= 0.25); the reference's S1 short-leg gain is -6.10 pts/yr (arithmetic), so the pre-registered fallback (D-B6-6) applies. Descriptive only (no decision): with next-open re-entry the forced close loses 0.73 / 0.77 of the gain in the 2018-19 stresses, 0.75 in S2 and 0.54 in S3 (all above 0.25); with re-entry after 5 minutes 0.029 (S2); closed at the day's low it gains.
+- **B6.3 short_leg_small_venue-H3 (deterministic): failed - ADL-exposed** (fix round 1, D-B6-14): venues with ADL are marked "ADL-exposed" in the venue decision table. PREREG's rule as written: the S1 (2020-21) next-open loss is +3.49 pts/yr, not <= 0.25 x the S1 short-leg gain (-6.10 pts/yr arithmetic; 0.25 x = -1.53), so the rule's otherwise branch holds. Every other reading gives the same mark (share lost with next-open re-entry, bar 0.25): S2 0.746, S3 0.537, 2018-19 stresses 0.726 / 0.768, S1 + S2 pooled 2.330. This supersedes the registered "not decidable on S1 (no gain to keep)" (D-B6-6 fallback), which overrode the rule's explicit otherwise branch. Re-entry after 5 minutes loses 0.029 of the S2 gain, after 1 hour 0.114; closed at the day's low it gains.
 - **B6.4 instruments_venues-H11V (deterministic): output only.** The pre-registered "smallest account with >= 80% of S1's gain" is undefined (the divisible short loses in S1 at every size). Descriptive, smallest of 85 / 250 / 1,000 USD keeping >= 80%: S2: Binance-50 250 USD, Binance-100 1000 USD, Bybit-5 250 USD, Bybit-100 1000 USD, OKX 85 USD, Kraken 85 USD, Hyperliquid 85 USD, Coinbase-US 1000 USD; 2018-19 (stress (i)): Binance-50 250 USD, Binance-100 1000 USD, Bybit-5 85 USD, Bybit-100 1000 USD, OKX 85 USD, Kraken 85 USD, Hyperliquid 85 USD, Coinbase-US 1000 USD.
-- **B6.5-split instruments_venues-H12V (deterministic): output only.** Break-even size vs V7ns: S1 > 5,000 USD in every cell (the short itself loses in S1); S2 1.0 USD/0.00%: 863 USD, 1.0 USD/0.10%: 3328 USD, 1.0 USD/0.25%: > 5000 USD, 3.6 USD/0.00%: 3280 USD, 3.6 USD/0.10%: > 5000 USD, 3.6 USD/0.25%: > 5000 USD, 7.0 USD/0.00%: > 5000 USD, 7.0 USD/0.10%: > 5000 USD, 7.0 USD/0.25%: > 5000 USD. Permanent parking loses 13-15 points a year in S2 and about 60 in S1 against V7ns.
-- **B6.5-delay (deterministic): ran** - not decidable on S1 at 85, 250 USD (no gain to keep). Descriptive only: kept 0.088 / 0.083 of the gain in S2 at 85 / 250 USD (worst episode -14.59 vs -12.32% of equity, more than 2 points worse), 0.869 / 0.948 in 2018-19 (stress (i)) and 0.958 / 0.941 in S3.
-- **Note for the owner / architect:** the three deterministic decision rules of B6.3-B6.5 are stated as shares of "S1's gain", and B6 shared fixes S1 = 2020-2021, in which V7's short lost money (-6 pts/yr arithmetic, -16 CAGR points). None can be decided as written; the S2 and 2018-19 numbers above are reported, not used to decide. Changing the reference span would need an amendment.
-- **Vault:** S3 outcomes were read (kill-only and reported), so one `vault_open` trial was counted (vault_2025).
+- **B6.5-split instruments_venues-H12V (deterministic): output only** (fix round 1 for the venue comparison). Break-even size vs V7ns (share 1 on both sides, registered, matched): S1 > 5,000 USD in every cell (the short itself loses in S1); S2 1.0 USD/0.00%: 863 USD, 1.0 USD/0.10%: 3328 USD, 1.0 USD/0.25%: > 5000 USD, 3.6 USD/0.00%: 3280 USD, 3.6 USD/0.10%: > 5000 USD, 3.6 USD/0.25%: > 5000 USD, 7.0 USD/0.00%: > 5000 USD, 7.0 USD/0.10%: > 5000 USD, 7.0 USD/0.25%: > 5000 USD. **Split vs single venue with a matched core** (both core-only, share 0, as B6.1-HL; D-B6-13): S1 1.0 USD/0.00%: 108 USD, 1.0 USD/0.10%: 172 USD, 1.0 USD/0.25%: 461 USD, 3.6 USD/0.00%: 423 USD, 3.6 USD/0.10%: 598 USD, 3.6 USD/0.25%: 1689 USD, 7.0 USD/0.00%: 825 USD, 7.0 USD/0.10%: 1158 USD, 7.0 USD/0.25%: 3465 USD; S2 1.0 USD/0.00%: > 5000 USD, 1.0 USD/0.10%: > 5000 USD, 1.0 USD/0.25%: > 5000 USD, 3.6 USD/0.00%: > 5000 USD, 3.6 USD/0.10%: > 5000 USD, 3.6 USD/0.25%: > 5000 USD, 7.0 USD/0.00%: > 5000 USD, 7.0 USD/0.10%: > 5000 USD, 7.0 USD/0.25%: > 5000 USD. Split (core-only) vs core-only V7ns at CEX.IO: S1 1.0 USD/0.00%: > 5000 USD, 1.0 USD/0.10%: > 5000 USD, 1.0 USD/0.25%: > 5000 USD, 3.6 USD/0.00%: > 5000 USD, 3.6 USD/0.10%: > 5000 USD, 3.6 USD/0.25%: > 5000 USD, 7.0 USD/0.00%: > 5000 USD, 7.0 USD/0.10%: > 5000 USD, 7.0 USD/0.25%: > 5000 USD; S2 1.0 USD/0.00%: 155 USD, 1.0 USD/0.10%: 173 USD, 1.0 USD/0.25%: 206 USD, 3.6 USD/0.00%: 480 USD, 3.6 USD/0.10%: 532 USD, 3.6 USD/0.25%: 668 USD, 7.0 USD/0.00%: 940 USD, 7.0 USD/0.10%: 1022 USD, 7.0 USD/0.25%: 1289 USD. The registered "vs single venue" break-even sizes (S1 183-1,326 USD) are superseded: they came from the range bid being on in the split and off in B6.1-HL, not from the venue (decomposition in the B6.5 section). The matched S1 sizes reflect V7's short losing in 2020-21 (the one-day delay trimmed that loss), not low friction; in S2, where the short earns, the split's friction exceeds the CEX.IO core's fee advantage at every size on the grid. Permanent parking loses 13-15 points a year in S2 and about 60 in S1 against V7ns.
+- **B6.5-delay (deterministic): ran** - not decidable on S1 at 85, 250 USD (no gain to keep). Descriptive only: kept 0.088 / 0.083 of the gain in S2 at 85 / 250 USD (worst episode -14.59 vs -12.32% of equity, more than 2 points worse), 0.869 / 0.948 in 2018-19 (stress (i)) and 0.958 / 0.941 in S3. **Inconsistency (fix round 1, D-B6-15):** B6.2 handles a non-positive reference gain by gain_arm >= gain_u - 0.1 |gain_u| (D-B6-5), B6.3-B6.5 by "not decidable" (D-B6-6); both were fixed before the run. Under B6.2's convention this arm would read "delay tolerable" in S1 at both sizes (-15.65 vs -15.88 CAGR pts at 85 USD, worst episode within 2 points), and so would the kept ratio of two losses (0.986), while the literal g >= 0.8 x g_ref reads "not tolerable"; the readings disagree, so the registered "not decidable" stands. In S2, where the gain is positive, the delay keeps only 0.088 of it at 85 USD.
+- **Note for the owner / architect:** the deterministic decision rules of B6.3-B6.5 are stated as shares of "S1's gain", and B6 shared fixes S1 = 2020-2021, in which V7's short lost money (-6 pts/yr arithmetic, -16 CAGR points). B6.3 is decided anyway, because its rule has an otherwise branch and every reading agrees (ADL-exposed); B6.4's smallest-account output and B6.5-delay cannot be decided as written. In the source notes (short_leg_small_venue.md, instruments_venues.md) "S1" and "S1-venue" mean the gap study's scenario S1 (V7's short at a perp venue, in-sample 2018-2025, +8.81 pts/yr), not the 2020-21 window; PREREG's B6-shared line redefined it (verifier finding 6). The same will hit D4.1, D4.2 and D4.5. A dated amendment would be needed to decide these rules on another span (e.g. the S1-venue gain over S1 + S2); PREREG.md is not edited here.
+- **Vault:** S3 outcomes were read (kill-only and reported), so one `vault_open` trial was counted (vault_2025); fix round 1 recomputed B6.5's S3 rows and counted one more (`vault_open` B6 fix1).
 
 ## Inputs from earlier batches
 
@@ -179,10 +181,12 @@ cost c1 = core 0% + 2 bp, perp 0.045% + 2 bp; c2 = core 0.10% + 2 bp, perp 0.10%
 
 **F-SHORT family gate** (Holm primary after D6.2; SPA gate p < 0.10; StepM reported):
 
-| window | days | SPA p (lower/upper) | StepM adjusted p per cell |
-|---|---|---|---|
-| S1 | 730 | 0.1688 (0.1218/0.1688) | B6.2-S|c1 0.8762 (t 0.11), B6.2-S|c2 0.1688 (t 1.52), B6.2-Q|c1 0.9810 (t -1.15), B6.2-Q|c2 0.9810 (t -0.56) |
-| S2 | 1437 | 0.0938 (0.0938/0.0938) | B6.2-S|c1 0.0938 (t 1.37), B6.2-S|c2 0.0938 (t 1.37), B6.2-Q|c1 0.0938 (t n/a), B6.2-Q|c2 0.0938 (t n/a) |
+| window | days | SPA p (lower/upper) | StepM adjusted p per cell (fix round 1: constant members n/a, D-B6-16) | StepM as registered (artifact on constant members) |
+|---|---|---|---|---|
+| S1 | 730 | 0.1688 (0.1218/0.1688) | B6.2-S\|c1 0.8762 (t 0.11), B6.2-S\|c2 0.1688 (t 1.52), B6.2-Q\|c1 0.9810 (t -1.15), B6.2-Q\|c2 0.9810 (t -0.56) | B6.2-S\|c1 0.8762 (t 0.11), B6.2-S\|c2 0.1688 (t 1.52), B6.2-Q\|c1 0.9810 (t -1.15), B6.2-Q\|c2 0.9810 (t -0.56) |
+| S2 | 1437 | 0.0938 (0.0938/0.0938) | B6.2-S\|c1 0.0938 (t 1.37), B6.2-S\|c2 0.0938 (t 1.37), B6.2-Q\|c1 n/a (d_t identically 0), B6.2-Q\|c2 n/a (d_t identically 0) | B6.2-S\|c1 0.0938 (t 1.37), B6.2-S\|c2 0.0938 (t 1.37), B6.2-Q\|c1 0.0938 (t n/a), B6.2-Q\|c2 0.0938 (t n/a) |
+
+StepM fix (D-B6-16): lib_stats.stepm gives a member whose d_t is identically 0 the t-value 0/0 = NaN; its bootstrap column is skipped by nanmax, so its step gives pk = 0 and the step-down copies the running maximum into its adjusted p (B6.2-Q in S2: registered 0.0938). Such a member equals its benchmark on every day and is never rejected: its adjusted p is undefined (read 1). Recomputed from out/B6/b6_daily_85usd.csv with the registered seed, block and 5,000 draws: S1: registered t and p reproduced (largest |t difference| 2.6e-07, p equal: yes, block 13.9 vs 13.9, SPA p 0.1688 vs 0.1688); S2: registered t and p reproduced (largest |t difference| 6.6e-08, p equal: yes, block 10.0 vs 10.0, SPA p 0.0938 vs 0.0938). With the constant members left out of the step-down the other cells keep their adjusted p (S1: B6.2-S|c1 0.8762, B6.2-S|c2 0.1688, B6.2-Q|c1 0.9810, B6.2-Q|c2 0.9810; S2: B6.2-S|c1 0.0938, B6.2-S|c2 0.0938). SPA is unaffected (a constant member gets omega = infinity and contributes 0). Holm, the primary test, already read 1.000 for B6.2-Q. No verdict changes. The edge case is reported to the batch-L owner (lib_stats.stepm, the t = mean / se line: a zero-variance member should get p = 1 and leave the step-down).
 
 | arm | IUT p S1 / S2 | Holm S1 / S2 | gate met | DSR c1 / c2 (S2; N = 3) |
 |---|---|---|---|---|
@@ -216,6 +220,19 @@ S1-venue reference (V7ns core + V7's 50% short at Hyperliquid, 85 USD; D-B6-6, D
 
 S1 + S2 pooled (reference): 5min: ADL - hold -1.11% eq., share lost 0.109; 1h: ADL - hold -4.90% eq., share lost 0.483; next_open: ADL - hold -23.66% eq., share lost 2.330; variant_low: ADL - hold +39.09% eq., share lost -3.849.
 OI-flush detector (B1.4's, copied): {'days': 20, 'days_scored': 1926, 'burn_in_end': '2021-09-01 00:00:00+00:00'}.
+
+**Decision (fix round 1, D-B6-14).** Rule: Loss <= 25% of the gain with next-open re-entry -> robust; otherwise ADL-exposed (PREREG B6.3). Each reading of "the gain" (next-open re-entry; loss = - draw-mean sum of ADL - hold; robust if loss <= 0.25 x gain):
+
+| reading | gain (arith. % of equity) | loss (% of equity) | share lost | robust (loss <= 0.25 x gain) |
+|---|---|---|---|---|
+| S1 2020-21 (PREREG B6 shared: the decision) | -12.21 | +6.98 | n/a (gain < 0) | no |
+| S2 | +22.36 | +16.68 | 0.746 | no |
+| S3 (kill-only, reported) | +27.59 | +14.82 | 0.537 | no |
+| 2018-19 stress (i) | +33.67 | +24.44 | 0.726 | no |
+| 2018-19 stress (ii) | +31.70 | +24.35 | 0.768 | no |
+| S1 + S2 pooled | +10.16 | +23.66 | 2.330 | no |
+
+Decision: **ADL-exposed: venues with ADL are marked "ADL-exposed" in the venue decision table** (status failed; every reading agrees: yes). The registered record "not decidable on S1 (no gain to keep) (D-B6-6 fallback; registered decision)" is superseded; the numbers are the registered run's (no rerun).
 
 Crash short-days (open-to-low <= -8%) and the borderline set (short days within +-0.25 points of -8%):
 
@@ -329,7 +346,9 @@ Smallest account with >= 80% of S1's gain kept (grid 85, 250, 500, 1,000, 2,000,
 
 Split = CEX.IO V7ns core + the HL short with the signal one day late, F USD per move (2 per episode) and conversion c per move (D-B6-9). Delta CAGR in points.
 
-| F USD | c | window | split vs V7ns 85 / 250 / 1,000 | split vs single venue 85 / 250 / 1,000 | parking vs V7ns 85 / 250 / 1,000 | reference (no delay, no cost) vs V7ns 85 / 250 / 1,000 | single venue vs V7ns 85 / 250 / 1,000 |
+**Registered run (V7ns core, share 1, range bid on).** "Split vs V7ns", "parking vs V7ns" and "reference vs V7ns" compare share-1 accounts and stand. **The column "split vs single venue" and the break-even sizes "vs single venue" are superseded (fix round 1, verifier finding 1):** the single venue is B6.1-HL, a core-only (share 0) account at HL fees, so that column adds the range bid on/off effect to the venue comparison; the "single venue vs V7ns" column likewise compares a share-0 account with a share-1 one. They are kept here for the record only; the matched comparison follows the break-even table.
+
+| F USD | c | window | split vs V7ns 85 / 250 / 1,000 | split vs single venue 85 / 250 / 1,000 (superseded: core mismatch) | parking vs V7ns 85 / 250 / 1,000 | reference (no delay, no cost) vs V7ns 85 / 250 / 1,000 | single venue vs V7ns 85 / 250 / 1,000 (superseded: share 0 vs share 1) |
 |---|---|---|---|---|---|---|---|
 | 1.0 | 0.00% | stress0 | +10.61 / +20.07 / +22.65 | -36.09 / -22.17 / -19.18 | +14.17 / +16.23 / +17.21 | +23.23 / +24.66 / +24.34 | +46.70 / +42.23 / +41.83 |
 | 1.0 | 0.00% | stress10 | +9.41 / +19.21 / +21.30 | -35.87 / -21.69 / -19.13 | +12.76 / +14.85 / +15.83 | +22.02 / +23.42 / +23.11 | +45.28 / +40.90 / +40.43 |
@@ -381,7 +400,7 @@ At 85 USD and 7 USD per move the transfers alone cost about 126 USD over S2 (18 
 
 **Break-even account size** (smallest size with split Delta CAGR >= 0; grid 85, 250, 500, 1,000, 2,000, 5,000 USD, log-interpolated):
 
-| F USD | c | S1 vs V7ns | S1 vs single venue | S2 vs V7ns | S2 vs single venue |
+| F USD | c | S1 vs V7ns | S1 vs single venue (superseded) | S2 vs V7ns | S2 vs single venue (superseded) |
 |---|---|---|---|---|---|
 | 1.0 | 0.00% | > 5000 USD | 183 USD (interpolated) | 863 USD (interpolated) | > 5000 USD |
 | 1.0 | 0.10% | > 5000 USD | 200 USD (interpolated) | 3328 USD (interpolated) | > 5000 USD |
@@ -392,6 +411,118 @@ At 85 USD and 7 USD per move the transfers alone cost about 126 USD over S2 (18 
 | 7.0 | 0.00% | > 5000 USD | 581 USD (interpolated) | > 5000 USD | > 5000 USD |
 | 7.0 | 0.10% | > 5000 USD | 766 USD (interpolated) | > 5000 USD | > 5000 USD |
 | 7.0 | 0.25% | > 5000 USD | 1326 USD (interpolated) | > 5000 USD | > 5000 USD |
+
+### B6.5 fix round 1: split vs single venue with a matched core (D-B6-13)
+
+Both sides core-only (share 0, no range bid), as B6.1 defines its arms. Split (core-only) = CEX.IO core-only V7ns (0% + 2 bp, CEX.IO minimum rule) + the HL short one day late, F USD per move, conversion c (as registered otherwise); reference (core-only) = the same with no delay and no cost; parking (core-only) = core-only V7ns on half the capital + the parked perp half (as registered). Single venue = B6.1-HL unchanged (HL spot 0.07% + 1 bp core, 10 USD minimum, the same HL short). "vs core-only V7ns" = B6.1's benchmark (core-only V7ns at CEX.IO 0% + 2 bp). Delta CAGR in points; every cell a fresh run per window (D-B6-2).
+
+| F USD | c | window | split vs core-only V7ns 85 / 250 / 1,000 | split vs single venue 85 / 250 / 1,000 | split vs its reference (own friction) 85 / 250 / 1,000 | parking vs core-only V7ns 85 / 250 / 1,000 | parking vs single venue 85 / 250 / 1,000 |
+|---|---|---|---|---|---|---|---|
+| 1.0 | 0.00% | stress0 | +10.21 / +19.00 / +20.75 | -10.50 / -1.80 / +0.44 | -11.02 / -2.33 / -0.10 | -4.38 / +4.51 / +5.61 | -25.09 / -16.29 / -14.69 |
+| 1.0 | 0.00% | stress10 | +8.74 / +17.45 / +19.19 | -10.55 / -2.02 / +0.28 | -11.03 / -2.46 / -0.26 | -5.70 / +3.23 / +4.34 | -24.99 / -16.23 / -14.56 |
+| 1.0 | 0.00% | S1 | -15.98 / -14.94 / -14.40 | -0.25 / +0.85 / +1.36 | -1.36 / -0.02 / +0.47 | -69.20 / -59.06 / -60.89 | -53.47 / -43.27 / -45.14 |
+| 1.0 | 0.00% | S2 | -2.19 / +1.73 / +3.56 | -8.45 / -4.20 / -2.69 | -9.07 / -4.72 / -3.27 | -12.14 / -12.75 / -12.53 | -18.39 / -18.68 / -18.78 |
+| 1.0 | 0.00% | S3 | +17.83 / +25.84 / +29.64 | -14.20 / -5.27 / -2.29 | -14.71 / -6.67 / -2.71 | +32.97 / +33.92 / +34.22 | +0.93 / +2.81 / +2.29 |
+| 1.0 | 0.10% | stress0 | +9.74 / +18.56 / +20.31 | -10.97 / -2.24 / +0.01 | -11.48 / -2.76 / -0.54 | -4.39 / +4.50 / +5.61 | -25.09 / -16.29 / -14.69 |
+| 1.0 | 0.10% | stress10 | +8.30 / +17.01 / +18.76 | -10.98 / -2.45 / -0.15 | -11.46 / -2.90 / -0.69 | -5.71 / +3.23 / +4.34 | -24.99 / -16.23 / -14.56 |
+| 1.0 | 0.10% | S1 | -16.44 / -15.41 / -14.85 | -0.71 / +0.38 / +0.90 | -1.82 / -0.49 / +0.02 | -69.16 / -59.03 / -60.86 | -53.43 / -43.24 / -45.10 |
+| 1.0 | 0.10% | S2 | -2.58 / +1.33 / +3.15 | -8.83 / -4.60 / -3.10 | -9.45 / -5.12 / -3.68 | -12.13 / -12.75 / -12.53 | -18.38 / -18.68 / -18.78 |
+| 1.0 | 0.10% | S3 | +17.30 / +25.25 / +29.07 | -14.73 / -5.86 / -2.86 | -15.23 / -7.25 / -3.28 | +32.95 / +33.90 / +34.20 | +0.92 / +2.79 / +2.27 |
+| 1.0 | 0.25% | stress0 | +9.10 / +17.77 / +19.66 | -11.61 / -3.03 / -0.64 | -12.12 / -3.55 / -1.18 | -4.39 / +4.50 / +5.60 | -25.10 / -16.30 / -14.70 |
+| 1.0 | 0.25% | stress10 | +7.63 / +16.36 / +18.11 | -11.65 / -3.11 / -0.79 | -12.13 / -3.56 / -1.33 | -5.72 / +3.23 / +4.34 | -25.00 / -16.23 / -14.57 |
+| 1.0 | 0.25% | S1 | -17.15 / -16.10 / -15.54 | -1.42 / -0.31 / +0.21 | -2.53 / -1.18 / -0.67 | -69.11 / -58.97 / -60.80 | -53.38 / -43.18 / -45.05 |
+| 1.0 | 0.25% | S2 | -3.22 / +0.70 / +2.53 | -9.47 / -5.23 / -3.72 | -10.09 / -5.75 / -4.31 | -12.12 / -12.74 / -12.52 | -18.37 / -18.67 / -18.77 |
+| 1.0 | 0.25% | S3 | +16.60 / +24.30 / +28.20 | -15.43 / -6.81 / -3.73 | -15.93 / -8.20 / -4.15 | +32.93 / +33.88 / +34.17 | +0.89 / +2.77 / +2.24 |
+| 3.6 | 0.00% | stress0 | -20.48 / +9.31 / +18.55 | -41.18 / -11.49 / -1.75 | -41.70 / -12.02 / -2.30 | -4.78 / +4.44 / +5.60 | -25.49 / -16.35 / -14.70 |
+| 3.6 | 0.00% | stress10 | -22.08 / +7.92 / +16.99 | -41.36 / -11.55 / -1.92 | -41.84 / -11.99 / -2.46 | -6.06 / +3.18 / +4.33 | -25.35 / -16.28 / -14.57 |
+| 3.6 | 0.00% | S1 | -21.16 / -16.73 / -14.84 | -5.43 / -0.94 / +0.92 | -6.54 / -1.81 / +0.03 | -66.99 / -58.29 / -60.71 | -51.26 / -42.50 / -44.95 |
+| 3.6 | 0.00% | S2 | -24.71 / -3.98 / +2.21 | -30.97 / -9.91 / -4.04 | -31.59 / -10.43 / -4.63 | -11.67 / -12.60 / -12.50 | -17.93 / -18.53 / -18.75 |
+| 3.6 | 0.00% | S3 | -15.05 / +14.69 / +26.88 | -47.09 / -16.42 / -5.05 | -47.59 / -17.81 / -5.47 | +31.89 / +33.56 / +34.13 | -0.14 / +2.45 / +2.20 |
+| 3.6 | 0.10% | stress0 | -20.98 / +8.86 / +18.12 | -41.68 / -11.94 / -2.19 | -42.20 / -12.47 / -2.73 | -4.78 / +4.44 / +5.60 | -25.49 / -16.36 / -14.71 |
+| 3.6 | 0.10% | stress10 | -22.57 / +7.47 / +16.55 | -41.85 / -11.99 / -2.35 | -42.34 / -12.44 / -2.89 | -6.07 / +3.18 / +4.33 | -25.35 / -16.28 / -14.57 |
+| 3.6 | 0.10% | S1 | -21.63 / -17.19 / -15.30 | -5.90 / -1.40 / +0.46 | -7.01 / -2.27 / -0.43 | -66.95 / -58.26 / -60.67 | -51.22 / -42.47 / -44.91 |
+| 3.6 | 0.10% | S2 | -25.20 / -4.40 / +1.79 | -31.46 / -10.33 / -4.46 | -32.08 / -10.85 / -5.04 | -11.66 / -12.60 / -12.49 | -17.92 / -18.53 / -18.74 |
+| 3.6 | 0.10% | S3 | -15.53 / +14.12 / +26.28 | -47.56 / -16.99 / -5.65 | -48.06 / -18.38 / -6.07 | +31.87 / +33.55 / +34.11 | -0.16 / +2.44 / +2.18 |
+| 3.6 | 0.25% | stress0 | -21.71 / +8.19 / +17.46 | -42.42 / -12.61 / -2.84 | -42.94 / -13.14 / -3.39 | -4.79 / +4.44 / +5.59 | -25.50 / -16.36 / -14.71 |
+| 3.6 | 0.25% | stress10 | -23.30 / +6.77 / +15.90 | -42.58 / -12.69 / -3.00 | -43.07 / -13.14 / -3.54 | -6.08 / +3.18 / +4.33 | -25.36 / -16.28 / -14.58 |
+| 3.6 | 0.25% | S1 | -22.29 / -17.89 / -15.99 | -6.56 / -2.10 / -0.23 | -7.67 / -2.97 / -1.12 | -66.90 / -58.20 / -60.62 | -51.17 / -42.41 / -44.86 |
+| 3.6 | 0.25% | S2 | -25.97 / -5.05 / +1.14 | -32.23 / -10.98 / -5.11 | -32.85 / -11.50 / -5.70 | -11.65 / -12.58 / -12.48 | -17.91 / -18.51 / -18.73 |
+| 3.6 | 0.25% | S3 | -16.15 / +13.33 / +25.42 | -48.18 / -17.78 / -6.51 | -48.69 / -19.17 / -6.94 | +31.85 / +33.52 / +34.08 | -0.19 / +2.41 / +2.15 |
+| 7.0 | 0.00% | stress0 | -64.39 / -3.44 / +15.62 | -85.10 / -24.23 / -4.68 | -85.61 / -24.76 / -5.23 | -5.34 / +4.36 / +5.58 | -26.05 / -16.44 / -14.72 |
+| 7.0 | 0.00% | stress10 | -66.08 / -4.63 / +14.05 | -85.36 / -24.09 / -4.85 | -85.85 / -24.54 / -5.40 | -6.57 / +3.12 / +4.32 | -25.85 / -16.35 / -14.59 |
+| 7.0 | 0.00% | S1 | -27.64 / -18.79 / -15.42 | -11.91 / -3.00 / +0.33 | -13.02 / -3.88 / -0.55 | -63.92 / -57.27 / -60.46 | -48.19 / -41.48 / -44.71 |
+| 7.0 | 0.00% | S2 | -75.30 / -13.00 / +0.36 | -81.56 / -18.93 / -5.89 | -82.18 / -19.45 / -6.48 | -11.02 / -12.40 / -12.45 | -17.28 / -18.33 / -18.70 |
+| 7.0 | 0.00% | S3 | -57.94 / +0.09 / +23.23 | -89.98 / -31.03 / -8.70 | -90.48 / -32.42 / -9.13 | +30.38 / +33.09 / +34.01 | -1.66 / +1.98 / +2.08 |
+| 7.0 | 0.10% | stress0 | -64.88 / -3.66 / +15.18 | -85.59 / -24.45 / -5.12 | -86.10 / -24.98 / -5.67 | -5.35 / +4.35 / +5.58 | -26.06 / -16.44 / -14.73 |
+| 7.0 | 0.10% | stress10 | -66.56 / -5.08 / +13.61 | -85.84 / -24.54 / -5.29 | -86.33 / -24.99 / -5.83 | -6.58 / +3.11 / +4.32 | -25.86 / -16.35 / -14.59 |
+| 7.0 | 0.10% | S1 | -28.14 / -19.25 / -15.88 | -12.41 / -3.46 / -0.13 | -13.52 / -4.33 / -1.01 | -63.88 / -57.23 / -60.43 | -48.15 / -41.44 / -44.67 |
+| 7.0 | 0.10% | S2 | -76.24 / -13.50 / -0.06 | -82.50 / -19.43 / -6.31 | -83.12 / -19.95 / -6.89 | -11.02 / -12.39 / -12.44 | -17.27 / -18.32 / -18.69 |
+| 7.0 | 0.10% | S3 | -58.35 / -0.45 / +22.67 | -90.38 / -31.56 / -9.26 | -90.89 / -32.95 / -9.69 | +30.36 / +33.07 / +33.99 | -1.67 / +1.96 / +2.06 |
+| 7.0 | 0.25% | stress0 | -65.62 / -4.38 / +14.52 | -86.33 / -25.17 / -5.78 | -86.85 / -25.70 / -6.33 | -5.36 / +4.35 / +5.57 | -26.07 / -16.45 / -14.73 |
+| 7.0 | 0.25% | stress10 | -67.62 / -5.77 / +12.96 | -86.90 / -25.23 / -5.94 | -87.39 / -25.68 / -6.48 | -6.59 / +3.11 / +4.31 | -25.87 / -16.35 / -14.59 |
+| 7.0 | 0.25% | S1 | -28.85 / -19.94 / -16.57 | -13.11 / -4.15 / -0.81 | -14.23 / -5.02 / -1.70 | -63.82 / -57.17 / -60.37 | -48.09 / -41.38 / -44.61 |
+| 7.0 | 0.25% | S2 | -77.84 / -14.20 / -0.69 | -84.09 / -20.13 / -6.94 | -84.71 / -20.65 / -7.53 | -11.00 / -12.38 / -12.43 | -17.26 / -18.31 / -18.68 |
+| 7.0 | 0.25% | S3 | -58.94 / -1.21 / +21.82 | -90.98 / -32.32 / -10.11 | -91.48 / -33.71 / -10.53 | +30.33 / +33.05 / +33.97 | -1.70 / +1.93 / +2.04 |
+
+**The parts that do not depend on F and c** (Delta CAGR points; 85 / 250 / 1,000 USD):
+
+| window | reference (core-only) vs core-only V7ns | single venue (B6.1-HL) vs core-only V7ns | core venue: reference (core-only) vs single venue | range bid alone: V7ns vs core-only V7ns | range bid with the short: reference (share 1) vs reference (core-only) |
+|---|---|---|---|---|---|
+| stress0 | +21.22 / +21.33 / +20.85 | +20.71 / +20.80 / +20.30 | +0.51 / +0.53 / +0.55 | -25.99 / -21.44 / -21.53 | -23.99 / -18.11 / -18.03 |
+| stress10 | +19.77 / +19.91 / +19.44 | +19.28 / +19.46 / +18.90 | +0.49 / +0.45 / +0.54 | -25.99 / -21.44 / -21.53 | -23.74 / -17.92 / -17.86 |
+| S1 | -14.62 / -14.92 / -14.87 | -15.73 / -15.79 / -15.76 | +1.11 / +0.87 / +0.89 | -2.24 / +2.47 / +2.18 | -3.50 / +1.29 / +1.01 |
+| S2 | +6.88 / +6.45 / +6.83 | +6.25 / +5.93 / +6.25 | +0.62 / +0.52 / +0.58 | +5.07 / +4.82 / +5.04 | +3.00 / +2.99 / +3.02 |
+| S3 | +32.54 / +32.50 / +32.36 | +32.03 / +31.11 / +31.93 | +0.50 / +1.39 / +0.43 | -6.32 / -6.25 / -6.24 | -3.95 / -4.07 / -3.81 |
+
+**Decomposition of the registered (superseded) 'split vs single venue'** (F = 1 USD, c = 0; identical structure in every F, c cell): registered = split's own friction with the range bid on (split - reference, share 1) + range bid with the short (reference share 1 - reference core-only) + core venue (reference core-only - single venue). Largest |residual| over all 189 cells 1.4e-14 (CAGR differences on the same days add exactly).
+
+| window | size | registered split vs single | own friction (share 1) | range bid with the short | core venue | matched split vs single (F = 1, c = 0) |
+|---|---|---|---|---|---|---|
+| stress0 | 85 | -36.09 | -12.61 | -23.99 | +0.51 | -10.50 |
+| stress0 | 250 | -22.17 | -4.59 | -18.11 | +0.53 | -1.80 |
+| stress0 | 1000 | -19.18 | -1.70 | -18.03 | +0.55 | +0.44 |
+| stress10 | 85 | -35.87 | -12.61 | -23.74 | +0.49 | -10.55 |
+| stress10 | 250 | -21.69 | -4.21 | -17.92 | +0.45 | -2.02 |
+| stress10 | 1000 | -19.13 | -1.81 | -17.86 | +0.54 | +0.28 |
+| S1 | 85 | -4.17 | -1.78 | -3.50 | +1.11 | -0.25 |
+| S1 | 250 | +1.70 | -0.47 | +1.29 | +0.87 | +0.85 |
+| S1 | 1000 | +1.94 | +0.04 | +1.01 | +0.89 | +1.36 |
+| S2 | 85 | -6.50 | -10.11 | +3.00 | +0.62 | -8.45 |
+| S2 | 250 | -2.55 | -6.07 | +2.99 | +0.52 | -4.20 |
+| S2 | 1000 | -1.11 | -4.71 | +3.02 | +0.58 | -2.69 |
+| S3 | 85 | -17.04 | -13.60 | -3.95 | +0.50 | -14.20 |
+| S3 | 250 | -8.59 | -5.92 | -4.07 | +1.39 | -5.27 |
+| S3 | 1000 | -5.76 | -2.38 | -3.81 | +0.43 | -2.29 |
+
+**Break-even account size, matched core** (smallest size with Delta CAGR >= 0; grid 85, 250, 500, 1,000, 2,000, 5,000 USD, log-interpolated; the registered "vs single venue" sizes beside, superseded):
+
+| F USD | c | S1 split vs core-only V7ns | S1 split vs single venue (matched) | S1 registered vs single (superseded) | S2 split vs core-only V7ns | S2 split vs single venue (matched) | S2 registered vs single (superseded) |
+|---|---|---|---|---|---|---|---|
+| 1.0 | 0.00% | > 5000 USD | 108 USD (interpolated) | 183 USD (interpolated) | 155 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 1.0 | 0.10% | > 5000 USD | 172 USD (interpolated) | 200 USD (interpolated) | 173 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 1.0 | 0.25% | > 5000 USD | 461 USD (interpolated) | 227 USD (interpolated) | 206 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 3.6 | 0.00% | > 5000 USD | 423 USD (interpolated) | 265 USD (interpolated) | 480 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 3.6 | 0.10% | > 5000 USD | 598 USD (interpolated) | 366 USD (interpolated) | 532 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 3.6 | 0.25% | > 5000 USD | 1689 USD (interpolated) | 674 USD (interpolated) | 668 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 7.0 | 0.00% | > 5000 USD | 825 USD (interpolated) | 581 USD (interpolated) | 940 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 7.0 | 0.10% | > 5000 USD | 1158 USD (interpolated) | 766 USD (interpolated) | 1022 USD (interpolated) | > 5000 USD | > 5000 USD |
+| 7.0 | 0.25% | > 5000 USD | 3465 USD (interpolated) | 1326 USD (interpolated) | 1289 USD (interpolated) | > 5000 USD | > 5000 USD |
+
+Matched split vs single venue on the break-even grid (Delta CAGR points; 85 / 250 / 500 / 1,000 / 2,000 / 5,000 USD):
+
+| F USD | c | S1 | S2 |
+|---|---|---|---|
+| 1.0 | 0.00% | -0.25 / +0.85 / +1.20 / +1.36 / +1.45 / +1.50 | -8.45 / -4.20 / -3.20 / -2.69 / -2.43 / -2.28 |
+| 1.0 | 0.10% | -0.71 / +0.38 / +0.74 / +0.90 / +0.99 / +1.04 | -8.83 / -4.60 / -3.61 / -3.10 / -2.84 / -2.69 |
+| 1.0 | 0.25% | -1.42 / -0.31 / +0.04 / +0.21 / +0.30 / +0.35 | -9.47 / -5.23 / -4.22 / -3.72 / -3.46 / -3.31 |
+| 3.6 | 0.00% | -5.43 / -0.94 / +0.30 / +0.92 / +1.22 / +1.41 | -30.97 / -9.91 / -5.99 / -4.04 / -3.10 / -2.54 |
+| 3.6 | 0.10% | -5.90 / -1.40 / -0.16 / +0.46 / +0.76 / +0.95 | -31.46 / -10.33 / -6.42 / -4.46 / -3.51 / -2.96 |
+| 3.6 | 0.25% | -6.56 / -2.10 / -0.85 / -0.23 / +0.07 / +0.26 | -32.23 / -10.98 / -7.05 / -5.11 / -4.14 / -3.58 |
+| 7.0 | 0.00% | -11.91 / -3.00 / -0.87 / +0.33 / +0.93 / +1.29 | -81.56 / -18.93 / -9.87 / -5.89 / -3.98 / -2.89 |
+| 7.0 | 0.10% | -12.41 / -3.46 / -1.33 / -0.13 / +0.47 / +0.83 | -82.50 / -19.43 / -10.29 / -6.31 / -4.40 / -3.31 |
+| 7.0 | 0.25% | -13.11 / -4.15 / -2.01 / -0.81 / -0.22 / +0.14 | -84.09 / -20.13 / -10.94 / -6.94 / -5.05 / -3.93 |
+
+**Reading (fix round 1).** The core venue alone favours the split: a CEX.IO core at 0% + 2 bp beats B6.1-HL's 0.07% + 1 bp core by +0.43 to +1.39 points a year (reference core-only vs single venue, every window and size). The split's own friction (one-day delay, transfers, conversion) decides the comparison. In S2, where the short earns, the friction is -3.79 to -2.87 points a year even at 500-5,000 USD with 1 USD per move and no conversion, more than the core-venue advantage there (+0.52 to +0.62); so in S2 the split does not break even against the single venue on the grid (> 5,000 USD in every F, c cell). In S1 the matched break-even sizes (108 to 3,465 USD) exist because V7's short lost money in 2020-21 and the one-day delay trimmed that loss: the own friction is +0.31 to +0.61 points at 500-5,000 USD (F = 1, c = 0). They are not evidence of low friction. Against core-only V7ns the split breaks even in S2 from 155 to 1,289 USD (S1: none on the grid, the short loses). These matched sizes replace the registered "vs single venue" sizes (S1 183-1,326 USD) for the venue decision table; S1 is the window PREREG names (B6 shared), and S2 is printed beside it.
 
 **Delay-only arm** (signal one day late, HL funding, no transfer cost):
 
@@ -409,6 +540,15 @@ At 85 USD and 7 USD per move the transfers alone cost about 126 USD over S2 (18 
 | S3 | 250 | +32.63 | +34.69 | 0.941 | -1.51 / -1.23 | yes |
 
 Decision (S1's gain, B6 shared): not decidable on S1 at 85, 250 USD (no gain to keep) ({"85": {"tolerable": null, "note": "not decidable on S1 (no gain to keep)"}, "250": {"tolerable": null, "note": "not decidable on S1 (no gain to keep)"}}).
+
+**Readings of the S1 rule with a negative reference gain (fix round 1, D-B6-15; no verdict change).** B6.2 reads "keeps >= 90% of the gain" as gain_arm >= gain_u - 0.1 |gain_u| (D-B6-5), B6.3-B6.5 record "not decidable" when the gain is not positive (D-B6-6); both were fixed before the run, so the batch is not consistent on this degenerate case. For B6.5-delay the readings disagree:
+
+| size | gain delay / reference (S1, CAGR pts) | worst episode delay / reference (% eq.) | within 2 points | (a) g >= 0.8 x g_ref | (b) kept ratio g / g_ref >= 0.8 | (c) B6.2 convention g >= g_ref - 0.2 abs(g_ref) |
+|---|---|---|---|---|---|---|
+| 85 | -15.65 / -15.88 | -14.07 / -12.92 | yes | not tolerable | tolerable (0.986) | tolerable |
+| 250 | -15.89 / -16.10 | -14.08 / -12.93 | yes | not tolerable | tolerable (0.987) | tolerable |
+
+The registered "not decidable on S1" stands. Where the reference gain is positive (S2), the delay keeps 0.088 / 0.083 of it at 85 / 250 USD and the worst episode is more than 2 points worse, so the delay would not be tolerable there.
 
 ## Deviations and choices (2.14)
 
@@ -511,7 +651,52 @@ D-B6-12 BORDERLINE (coordinator decision on A5). B6 uses no 2.7 registry event; 
   <= -8%). Its borderline set (short days with open-to-low within +-0.25 points of -8%) is printed beside its result all the same.
 ```
 
-Departures from the letter of the PREREG: (1) lib.dl's User-Agent was refused by www.okx.com, so the OKX lending history was fetched with a corrected copy of lib.dl in b6_short.py (D-B6-10; lib.py unchanged); (2) the local Binance funding and premium caches end 2026-11-30, 8 days before the end of S3 (D-B6-11); (3) B6 needs a short-leg engine with hook (ii) and four new hooks, built here by the same counted transformation and checked equal to lib's engines with neutral hooks (D-B6-1); (4) B6.2's DSR >= 0.95 condition is applied by 2.8 although L.11's world did not plant it (D-B6-5). No result was seen before the code was frozen; there was one registered run.
+Choices of fix round 1, fixed in b6_fix1.py's docstring before its real run (after a synthetic `dev` run), repeated verbatim:
+
+```
+D-B6-13 B6.5 MATCHED CORE (finding 1, serious). The registered "split vs single venue" compared the split (V7ns core, share = 1, range bid on,
+  CEX.IO cex0) with B6.1's HL arm (core-only, share = 0, HL spot 0.07% + 1 bp), so it mixed the range-bid on/off effect into a venue
+  comparison. PREREG B6.5 names "the single-venue arm of B6.1" as the comparator, and B6.1 defines that arm as core-only (share = 0). The
+  comparator is therefore kept exactly as B6.1-HL and the split side is matched to it: f1_split0|F|c = the registered split (SH one UTC
+  day late, F USD per move, conversion c, HL short: perp 0.045% + 1 bp, HL lot rules, HL funding, basis, collateral reserved; CEX.IO cex0
+  core with CEX.IO's minimum rule) with share = 0; f1_ref0 = the S1-venue reference with share = 0 (no delay, no cost); f1_park_core0 =
+  core-only V7ns at CEX.IO on half the capital (parking's core half, the perp half b65_park_perp holds no core either way). The other
+  reading the verifier offered (B6.1-HL's settings with share = 1) is not run: it would change B6.1's arm, and the range bid's trips exist
+  in lib only at CEX.IO cost levels (cex0, cex10, cex25), so an HL-fee core with the range bid on has no consistent trip input.
+  Benchmarks of the matched comparison: "vs V7ns" = core-only V7ns at CEX.IO cex0 (B6.1's benchmark, core0); "vs single venue" = B6.1-HL.
+  So ref0 - single isolates the core venue (CEX.IO 0% + 2 bp and its minimum vs HL 0.07% + 1 bp and 10 USD), and split0 - ref0 the
+  split's own friction (delay, transfers, conversion). Grid and break-even as D-B6-9 (85, 250, 1,000 USD in every window; 500, 2,000,
+  5,000 USD in S1 and S2; log-size interpolation). The registered share = 1 split vs V7ns (share = 1) is matched and is kept; the
+  registered "vs single venue" column and its break-even sizes are kept only as superseded, with the decomposition
+  registered = (split - ref) [own friction, share 1] + (ref - ref0) [range bid on with the short] + (ref0 - single) [core venue].
+  Trials (2.9, 2.14): one counted variant `B6.5-split-fix1` (family deterministic, note 'fix round 1') for the matched runs, one
+  infrastructure key for the reproduction runs (V7ns, the share = 1 reference and the 1 USD / 0% split, every B6.5 cell; compared leaf by
+  leaf with B6.json, expected identical) and for the StepM recomputation (D-B6-16), and one vault_open (B6.5's S3 rows are recomputed).
+D-B6-14 B6.3 DECISION (finding 2). PREREG's rule has an explicit otherwise branch: "Loss <= 25% of the gain with next-open re-entry -> robust;
+  otherwise venues with ADL are marked ADL-exposed". With S1's (2020-21) arithmetic short-leg gain negative, D-B6-6's fallback recorded
+  "not decidable"; but the rule is decidable as written (the S1 next-open loss is positive, so it is not <= 0.25 x a negative gain) and it
+  takes the otherwise branch. The PREREG text governs, so B6.3 is recorded "ADL-exposed" (register status failed under its registered key,
+  no rerun: every number is the registered one). Every other reading is printed beside it (S2, S3, both 2018-19 stresses, S1 + S2 pooled;
+  each share lost against 0.25); the decision does not depend on the reading. D-B6-6's fallback still governs B6.5-delay (D-B6-15).
+D-B6-15 B6.5-DELAY (finding 3). Its rule ("keeps >= 80% of the gain and the worst episode no worse by more than 2 points -> delay tolerable")
+  has no otherwise branch, and with a negative S1 gain its readings disagree: (a) literal multiplicative g_delay >= 0.8 x g_ref: no;
+  (b) the kept ratio g_delay / g_ref >= 0.8 (two negatives): yes; (c) B6.2's convention (D-B6-5) g_delay >= g_ref - 0.2 |g_ref|: yes.
+  Both D-B6-5 and D-B6-6 were fixed before the registered run; the registered "not decidable on S1" stands and the three readings are
+  printed beside it (no verdict change).
+D-B6-16 STEPM WITH CONSTANT MEMBERS (finding 4). lib_stats.stepm divides by the bootstrap SE; a member whose d_t is identically 0 (B6.2-Q in
+  S2: its gate never acted) gets t = 0/0 = NaN, its Z column is all NaN, nanmax skips it, pk = 0 and the step-down copies the running
+  maximum (0.0938) into its adjusted p. The correct reading is "undefined" (p = 1: a member that equals its benchmark is never rejected).
+  The registered StepM is recomputed from out/B6/b6_daily_85usd.csv (85 USD, S1 and S2, the registered seed and 5,000 draws) to check the
+  reproduction, then once more with the constant members left out of the step-down and given p = 1 (the same calendar-block resampling:
+  the block is the registered one, passed explicitly). lib_stats is not edited; the edge case is reported to the batch-L owner. SPA is
+  not affected (its omega of a constant member is set to infinity, so the member contributes 0); its p is recomputed as a check.
+D-B6-17 FINDINGS 5 AND 6. The operator's one read-only `git status` (finding 5) is already disclosed; nothing else changes. The root cause of
+  findings 2 and 3 (finding 6: PREREG's B6-shared line defines "S1's gain" as the 2020-21 gain, while the source notes mean the gap
+  study's S1 scenario, the short at a perp venue in-sample 2018-2025) is recorded for the owner / architect; PREREG.md is not edited, and
+  no rule is re-decided on another span.
+```
+
+Departures from the letter of the PREREG: (1) lib.dl's User-Agent was refused by www.okx.com, so the OKX lending history was fetched with a corrected copy of lib.dl in b6_short.py (D-B6-10; lib.py unchanged); (2) the local Binance funding and premium caches end 2026-11-30, 8 days before the end of S3 (D-B6-11); (3) B6 needs a short-leg engine with hook (ii) and four new hooks, built here by the same counted transformation and checked equal to lib's engines with neutral hooks (D-B6-1); (4) B6.2's DSR >= 0.95 condition is applied by 2.8 although L.11's world did not plant it (D-B6-5). No result was seen before the code was frozen; there was one registered run. Fix round 1 (after the verifier read the registered results): (5) B6.5's "vs single venue" comparison and its break-even sizes are rerun with a core matched to B6.1-HL (D-B6-13), a correction of the comparator, counted as one variant trial (2.9, 2.14); (6) B6.3 follows PREREG's rule as written (otherwise branch) instead of D-B6-6's fallback (D-B6-14); (7) StepM's adjusted p for members with identically zero d_t is read as undefined (D-B6-16). One fix-round run, results written once.
 
 ## Trial records (2.9)
 
@@ -530,21 +715,42 @@ out/trials.jsonl, lines written by this batch:
 | test | deterministic | B6.4 instruments_venues-H11V: batch B6 (the short leg at real venues) | registered |  |  | 64c48dee80f8da6f |  |
 | test | deterministic | B6.5-split instruments_venues-H12V: batch B6 (the short leg at real venues) | registered |  |  | 44cbabfba2ec579a |  |
 | test | deterministic | B6.5-delay instruments_venues-H12V: batch B6 (the short leg at real venues) | registered |  |  | 96c48dfdfbac879d |  |
-| vault_open | vault_2025 | vault opened: research_V0.11 B6 | ran |  |  | vault_open|resea |  |
+| vault_open | vault_2025 | vault opened: research_V0.11 B6 | ran |  |  | vault_open\|resea |  |
 | test | descriptive | B6.1-HL venue_decision_integrated-H1: batch B6 (the short leg at real venues) | ran | 0.4504 | 1437 | 03ec2bcbd7bcf8c5 | descriptive recomputation: no pass bar (B6.1) |
 | test | descriptive | B6.1-OKX venue_decision_integrated-H1: batch B6 (the short leg at real venues) | ran | 0.4143 | 1437 | 769a08f86e7b4f6f | descriptive recomputation: no pass bar (B6.1) |
 | test | descriptive | B6.1-OKX-Earn venue_decision_integrated-H1: batch B6 (the short leg at real venues) | ran | 0.4811 | 1437 | 0897f09aad079004 | descriptive recomputation: no pass bar (B6.1) |
 | test | descriptive | B6.1-Aplus venue_decision_integrated-H1: batch B6 (the short leg at real venues) | ran | 0.2153 | 1437 | 1e2077bc9c5f8bf9 | descriptive recomputation: no pass bar (B6.1) |
 | test | F-SHORT | B6.2-S volatility_regimes-H4: batch B6 (the short leg at real venues) | ran | 1.0047 | 1437 | 4d1fb6885665c755 |  |
-| test | F-SHORT | B6.2-S volatility_regimes-H4: batch B6 (the short leg at real venues) | failed | 1.0047 | 1437 | 4d1fb6885665c755 | own rule not met in c1|S1, c1|S2, c2|S1, c2|S2; F-SHORT gate not met (SPA p < 0.10 in S1 and S2: False; Holm max 0.903); |
+| test | F-SHORT | B6.2-S volatility_regimes-H4: batch B6 (the short leg at real venues) | failed | 1.0047 | 1437 | 4d1fb6885665c755 | own rule not met in c1\|S1, c1\|S2, c2\|S1, c2\|S2; F-SHORT gate not met (SPA p < 0.10 in S1 and S2: False; Holm max 0.903); |
 | test | F-SHORT | B6.2-Q volatility_regimes-H4: batch B6 (the short leg at real venues) | ran |  | 1437 | 8a040e1870585568 |  |
-| test | F-SHORT | B6.2-Q volatility_regimes-H4: batch B6 (the short leg at real venues) | failed |  | 1437 | 8a040e1870585568 | own rule not met in c1|S1, c1|S2, c2|S1, c2|S2; F-SHORT gate not met (SPA p < 0.10 in S1 and S2: False; Holm max 1.000); |
+| test | F-SHORT | B6.2-Q volatility_regimes-H4: batch B6 (the short leg at real venues) | failed |  | 1437 | 8a040e1870585568 | own rule not met in c1\|S1, c1\|S2, c2\|S1, c2\|S2; F-SHORT gate not met (SPA p < 0.10 in S1 and S2: False; Holm max 1.000); |
 | test | deterministic | B6.3 short_leg_small_venue-H3: batch B6 (the short leg at real venues) | ran |  |  | f87d08d0c53749ea |  |
 | test | deterministic | B6.4 instruments_venues-H11V: batch B6 (the short leg at real venues) | ran |  |  | 64c48dee80f8da6f | output only (no decision rule) |
 | test | deterministic | B6.5-split instruments_venues-H12V: batch B6 (the short leg at real venues) | ran |  |  | 44cbabfba2ec579a | output only: break-even sizes go to the venue decision table |
 | test | deterministic | B6.5-delay instruments_venues-H12V: batch B6 (the short leg at real venues) | ran |  |  | 96c48dfdfbac879d |  |
+| variant | deterministic | B6.5-split-fix1 instruments_venues-H12V: batch B6 (the short leg at real venues), fix roun | registered |  |  | 051b4a7a91d1b1f6 | fix round 1 (verifier finding 1, serious): B6.5 split vs single venue rerun with a matched core (share = 0, as B6.1-HL): |
+| research | infrastructure | batch B6 fix round 1: reproduction of registered B6.5 runs and the F-SHORT StepM recomputa | registered |  |  | 3c55c271381fa684 | infrastructure of batch B6 fix round 1 (D-L7 convention): reproduction runs and the StepM recomputation |
+| vault_open | vault_2025 | vault opened: research_V0.11 B6 fix1 | ran |  |  | vault_open\|resea |  |
+| variant | deterministic | B6.5-split-fix1 instruments_venues-H12V: batch B6 (the short leg at real venues), fix roun | ran |  |  | 051b4a7a91d1b1f6 | output only: matched-core (share 0) split vs single venue and its break-even sizes go to the venue decision table (fix r |
+| test | deterministic | B6.3 short_leg_small_venue-H3: batch B6 (the short leg at real venues) | failed |  |  | f87d08d0c53749ea | fix round 1 (verifier finding 2): ADL-exposed: venues with ADL are marked "ADL-exposed" in the venue decision table; PRE |
+
+## Verification log
+
+Adversarial verification of the registered run: 1 serious and 5 minor findings. Each item and what was done (fix round 1, b6_fix1.py; report b6_report.py):
+
+| # | severity | finding | outcome | what was done |
+|---|---|---|---|---|
+| 1 | serious | B6.5 "split vs single venue" (and its break-even sizes) mixed two cores: the split and its reference are V7ns with the range bid on (share 1, CEX.IO cex0), the single venue is B6.1-HL (core-only, share 0, HL spot 0.07%); the range-bid on/off effect dominated the column (e.g. S1 1,000 USD: reported +1.94 = own friction +0.04 + core mismatch +1.90), undisclosed, and the S1 break-even "183-1,326 USD" was headed for the venue decision table | **fixed** (comparator matched and rerun; one counted variant trial `B6.5-split-fix1`, one infrastructure key, one vault_open; 2.9, 2.14) | Split, reference and parking rerun core-only (share 0), as B6.1 defines its arms; B6.1-HL kept as the comparator (D-B6-13). 348 runs; the registered B6.5 cells they build on were reproduced exactly (largest absolute difference 0.0e+00). The registered gap decomposes exactly into own friction + range bid with the short + core venue (largest residual 1.4e-14); e.g. stress (i) 85 USD: registered -36.09 = own friction -12.61 + range bid with the short -23.99 + core venue +0.51. Matched "split vs single venue" and its break-even sizes now in the B6.5 section; the registered column and sizes are kept, marked superseded. No B6.1-B6.4 number or verdict changes. |
+| 2 | minor | B6.3 recorded "not decidable on S1" through D-B6-6's fallback, although PREREG's rule ("Loss <= 25% of the gain ... otherwise ADL-exposed") takes its otherwise branch with the negative S1 gain, and every reading with a positive gain also gives ADL-exposed | **fixed** (decision recorded; no rerun) | B6.3 recorded ADL-exposed (status failed under its registered key, D-B6-14): S1 loss +3.49 pts/yr is not <= 0.25 x -6.10. Other readings: S2 0.746, S3 0.537, stresses 0.726 / 0.768, S1 + S2 2.330 (all > 0.25). The verdict line and the B6.3 section say so; the venue decision table gets the mark. |
+| 3 | minor | A negative reference gain is handled inconsistently: B6.2 uses gain_arm >= gain_u - 0.1 abs(gain_u), B6.3-B6.5 "not decidable"; under B6.2's reading B6.5-delay would read "delay tolerable" in S1 while S2 keeps only 9% of the gain | **accepted, stated** (no verdict change, as advised) | The inconsistency and all three readings are printed beside the B6.5-delay result (D-B6-15): S1 85 USD (a) literal not tolerable, (b) kept ratio 0.986 tolerable, (c) B6.2 convention tolerable; the readings disagree, so the registered "not decidable" stands. S2 keeps 0.088. |
+| 4 | minor | F-SHORT StepM printed adjusted p 0.0938 for B6.2-Q in S2, whose d_t is identically 0 (t = 0/0): a NaN artifact of lib_stats.stepm (pk = 0, running maximum carried) | **fixed in the report; lib_stats edge case reported to the batch-L owner** (lib_stats not edited) | Recomputed from the registered daily csv: registered StepM and SPA reproduced (S2 largest absolute t difference 6.6e-08, p equal: yes); the constant members print "n/a (d_t identically 0)" (p = 1); the other cells keep their adjusted p; SPA unaffected; Holm (primary) already 1.000 for B6.2-Q. No verdict changes. For batch L: in lib_stats.stepm a zero-variance member gets t = NaN and inherits the running max; it should get p = 1 and leave the step-down (D-B6-16). |
+| 5 | minor | The workflow rule "no git commands" was broken once by the operator (one read-only `git status`); disclosed | **accepted** (no change beyond the disclosure) | The disclosure in the header stands; the research scripts, including b6_fix1.py, run no git command, and none was run in fix round 1. |
+| 6 | minor (root cause, for the owner / architect) | In the source notes "S1's gain" / "S1-venue" mean the gap study's scenario S1 (V7's short at a perp venue, in-sample 2018-2025), not the 2020-21 window; PREREG's B6-shared line redefined it, which leaves the B6.3-B6.5 rules undecidable as written; D4.1, D4.2 and D4.5 will hit the same | **recorded for the owner** (no change; PREREG.md not edited) | Stated in the owner note of the Verdict section (D-B6-17). A dated amendment would be needed to decide these rules on another span (e.g. the S1-venue gain over S1 + S2). B6.3 is decided without it (otherwise branch, every reading agrees); B6.4's smallest-account output and B6.5-delay stay undecided. |
+
+Final arm verdicts after fix round 1: B6.1-HL ran (descriptive); B6.1-OKX ran (descriptive); B6.1-OKX-Earn ran (descriptive); B6.1-Aplus ran (descriptive); B6.2-S failed; B6.2-Q failed; B6.3 failed (ADL-exposed; was: ran, not decidable); B6.4 ran (output only); B6.5-split ran (output only; venue comparison superseded by B6.5-split-fix1, ran); B6.5-delay ran (not decidable on S1).
 
 ## Files
 
 - out/B6/B6.json (every number above), out/B6/RESULTS_B6.md (this file), out/B6/b6_daily_85usd.csv (daily account value and short-leg P&L of the 85 USD B6.1, B6.2 and reference runs), out/B6/run_log.txt.
+- Fix round 1: out/B6/B6_fix1.json (every fix-round number and check), out/B6/b6_fix1_daily_85usd.csv (daily account value of the matched runs at 85 USD), out/B6/run_log_fix1.txt; out/B6/B6.json gained a `fix_round_1` key (summary; the registered content is kept); research_V0.11/b6_fix1.py.
 - research_V0.11/b6_short.py, research_V0.11/b6_report.py; cache/b6_hl_funding.csv and cache/b6_okx_lending.csv (not committed; raw downloads in the scratch r2data cache, logged in out/downloads.jsonl).

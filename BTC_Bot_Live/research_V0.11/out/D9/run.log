@@ -1,0 +1,22 @@
+14:08:37 registered {'D9.1': '9cdcfa3c465daeea63e320c597b0d7820251d24664b7263c2bae3e1e85947eea', 'D9.1-ref': '7367b82aef986fe47f5c5b544dfc6038e28da3efc9c93dd927c5283787737546', 'D9.2': '928b5b8da92c4d5519a6f44b7ada1419c9f10dd2d13648db96aa753c1137de8c', 'D9.2-ref': '89bab77398863e24c132f9fdfe62cce5dadcae33edb6af49866808c09e907564', 'D9.3': '905ec10c01a702b00f9ffa02e0e58e45c1aec219e436d9ec35df78d2218b6f6a', 'D9.3-ref': '1e976b4e1154a41e0e3c8208f8ab1bc3457ffcad87dce087935cbe016134436e', 'D9.4': '5541344159a987a50f211545b4ce479b824499c780ac5a2016b250b13ddc3b03', 'D9.5': '585ca1ee07ed5907902da573bbad4b9a56ff71edb48ddf4f9c4fae0bfca0060b', 'D9.6': 'c15ea069abe61584796eaf2c42d9efef85db63eb4be1b477d441b8447ae6cf3f'}
+14:08:37 vault_open counted (D9.3 reads the S3 quote slice, reported only)
+14:08:47 neutral check 0.0
+14:08:58 D9.1b done 21
+14:09:01 D9.5 done
+14:09:28 D9.4 done
+14:09:30 D9.3 machine seed 20262119 done
+14:09:32 D9.3 machine seed 20262120 done
+14:09:34 D9.3 machine seed 20262121 done
+14:09:36 D9.3 machine seed 20262122 done
+14:09:38 D9.3 machine seed 20262123 done
+14:09:38 D9.3 machine done
+14:09:38 D9.3 replay pre windows 18
+14:09:39 D9.3 replay S3 windows 18
+14:09:39 D9.3 replay done
+14:09:41 D9.6 normal stream done {'windows': 237, 'bid_events': 562, 'cycles_active': 1221, 'cycles_bid': 488}
+14:09:41 D9.6 injections resend done
+14:09:42 D9.6 injections noack done
+14:09:42 D9.6 injections echo done
+14:09:43 D9.6 injections cancel_storm done
+14:09:43 D9.6 done
+14:10:38 done {'D9.1': False, 'D9.2': True, 'D9.3': True, 'D9.4': True, 'D9.5': True, 'D9.6': True}

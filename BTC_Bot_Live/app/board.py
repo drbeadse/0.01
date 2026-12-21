@@ -29,8 +29,11 @@ def _f(x, d=2):
     except Exception: return '—'
 
 
-def build(s, live=None, now=None):
-    """s: the engine snapshot (dict). live: the main real account status (dict) or None. Returns rows + a one-line summary."""
+def build(s, live=None, now=None, move=None):
+    """s: the engine snapshot (dict). live: the main real account status (dict) or None. Returns rows + a one-line summary.
+    move (V0.11 stage 1, P58): the minimum-move policy's threshold for the cost gate (minmove.use('cost_gate', ...), with fee_hidden); None =
+    the stage-0 gate and text exactly. 'on' / 'measured': the gate opens above the minimum move; 'shadow': the stage-0 gate decides and the
+    row says whether the minimum move would have opened it (would_open)."""
     s = s or {}; live = live or {}; rows = []; px = s.get('price')
     def add(k, value, extra=None):
         n, role, lvl, test = ROLES[k]; rows.append(dict(key=k, name=n, value=value, role=role, level=lvl, level_he=LEVEL_HE[lvl], test=test, **(extra or {})))
@@ -45,9 +48,18 @@ def build(s, live=None, now=None):
     add('ranges', (f'יום: סיכוי 50% לגעת ב-{_f((lv.get("50") or {}).get("low"), 0)} למטה או ב-{_f((lv.get("50") or {}).get("high"), 0)} למעלה; 20% ב-{_f((lv.get("20") or {}).get("low"), 0)} / {_f((lv.get("20") or {}).get("high"), 0)} · טווח צפוי {_f(r.get("expected_range_pct"))}%') if lv else 'עוד לא חושב')
     aw = s.get('aware') or {}; hz = {h.get('h'): h for h in aw.get('horizons') or []}; h1 = hz.get('1h') or {}
     mv = h1.get('move_pct')
-    if mv is not None:
+    mm = move if isinstance(move, dict) and move.get('mode') in ('off', 'shadow', 'on', 'measured') else None
+    if mv is not None and mm is None:
         open_ = float(mv) / 100 > ROUND_TRIP + .0005          # the move to either edge must cover a round trip and a margin
         add('cost_gate', f'שעה (80%): ±{_f(mv)}% מול עלות סבב {ROUND_TRIP * 100:.1f}% ועוד 0.05% · ' + ('פתוח' if open_ else 'סגור: התנועה הצפויה קטנה מהעלות'), dict(open=open_))
+    elif mv is not None:
+        # V0.11 stage 1 (P58): the threshold from the policy (in shadow the stage-0 one, exactly: ROUND_TRIP + .0005)
+        s0_ = mm['mode'] in ('off', 'shadow'); th_ = ROUND_TRIP + .0005 if s0_ else float(mm['use'])
+        open_ = float(mv) / 100 > th_; ex_ = dict(open=open_, threshold_pct=round(th_ * 100, 4), mode=mm['mode'])
+        if mm['mode'] == 'shadow': ex_['would_open'] = float(mv) / 100 > float(mm['policy'])
+        if mm.get('fee_hidden'): what_ = f"סף ההחלטה {th_ * 100:.2f}%" + ('' if s0_ else ' (התנועה המינימלית)')
+        else: what_ = f'עלות סבב {ROUND_TRIP * 100:.1f}% ועוד 0.05%' if s0_ else f"התנועה המינימלית {th_ * 100:.2f}%"
+        add('cost_gate', f'שעה (80%): ±{_f(mv)}% מול {what_} · ' + ('פתוח' if open_ else 'סגור: התנועה הצפויה קטנה מהסף'), ex_)
     else: add('cost_gate', 'אין טווח לשעה כרגע')
     sent = [x.strip() for x in re.split(r'\.\s', aw.get('summary') or '') if x.strip()]
     add('vol', next((x for x in sent if 'תנודתיות' in x), '—'))

@@ -34,7 +34,8 @@ EXPAND = ('gate_relax', 'weight_mult', 'target')
 STATUS_HE = dict(proposed='הוצע', shadow='בצל', ready='מוכן לקידום', active='בתוקף (מצב a)', promoted='בתוקף (קידמת)', retired='פרש', advice='לקריאה')
 KIND_HE = dict(tighten='מהדק', expand='מרחיב', report='דיווח')
 SRC_HE = dict(gap='פער ביצוע', errors='טעויות עסקה', missed='פספוסים', loop='מעגל', measure='מדידה', test='בדיקות', factory='מפעל', twin='תאום נמדד', opps='הזדמנויות')
-DEF = dict(mode='c', min_n=30, shadow_min_n=20, shadow_min_days=14, max_samples=3000, block_share_alert=.5, core_exempt=True, load_failclosed=True)
+DEF = dict(mode='c', min_n=30, shadow_min_n=20, shadow_min_days=14, max_samples=3000, block_share_alert=.5, core_exempt=True, load_failclosed=True,
+           t_cases=True, t_min_n=5, sd_floor_rel=.5)        # V0.11 stage 1 (FB-5): the evidence counts independent cases (cases()), with a floor and a minimum
 NONCORE = ('bid', 'swing', 'harvest', 'lab')      # V0.11 (S0-20): what '*' means while core_exempt is on (never the core: V7's own route)
 RELAXABLE = ('event_window', 'rule_a1_core0', 'rule_a2_cap', 'rule_d1_surprise')        # the same four as gapaudit.RELAXABLE (the test holds them equal)
 SLEEVES = ('core', 'bid', 'swing', 'harvest', 'lab', '*')
@@ -61,6 +62,43 @@ def stats(vals):
     if n < 2: return dict(n=n, mean=m, t=None)
     sd = math.sqrt(sum((x - m) ** 2 for x in v) / (n - 1))
     return dict(n=n, mean=m, t=(m / (sd / math.sqrt(n)) if sd > 0 else None))
+
+
+def case_of(L, eid, rec):
+    """V0.11 stage 1 (FB-5, lessons.t_cases): the independent case a stored sample belongs to, read from the sample's id and its source,
+    so the lessons already on disk are judged the same way without being fed again:
+      errors  (a track's closed lots, id name:track:t0:t1): the lots one sale closed (the same exit minute t1) are one case; V0.10 counted
+              each lot of one sale as its own event, so ten lots of one exit made ten nearly equal samples and a t of 24;
+      measure (id tf:usd:since:n, one cumulative mean a day): every day's mean of the same window is the same window again: one case;
+      gap     (one block a bar): the blocks of one gate in the same hour are one market moment: one case;
+      the rest (twins, ...): each sample is its own case."""
+    src = L.get('src'); e = str(eid)
+    if src == 'errors' and str(L.get('key') or '').startswith('errors:') and L.get('effect') == 'size_mult' and len(e) > 17 and e[-17] == ':': return 'x:' + e[-16:]
+    if src == 'measure' and ':' in e: return e.rsplit(':', 1)[0]
+    if src == 'gap':
+        try: return 'h%d' % int(float(rec[0]) // 3600)
+        except Exception: return e
+    return e
+
+
+def cases(items, min_n=5, sd_floor_rel=.5):
+    """V0.11 stage 1 (FB-5): n, mean and t over INDEPENDENT cases. items: [(time, benefit, case)]. A case's value is the mean of its
+    samples; n is the number of cases; t is None under min_n cases (V0.10: t=-62.35 on n=3); the spread used is at least sd_floor_rel times
+    the mean absolute case value (a standard error floor: a run of equal outcomes is not infinite evidence); and t is never stronger than
+    the naive t over the single samples (stats(), V0.10's number), so cutting the double counting can only remove evidence, never add a
+    pass. mean and t carry the same sign by construction, and the text of a lesson is written from them (Loop._say)."""
+    raw = stats([b for t, b, c in items]); g = {}
+    for t, b, c in items:
+        if b is None or b != b: continue
+        g.setdefault(c, []).append(float(b))
+    v = [sum(x) / len(x) for x in g.values()]; n = len(v)
+    if not n: return dict(n=0, mean=None, t=None, n_samples=raw['n'])
+    m = sum(v) / n
+    if n < max(2, int(min_n)) or raw['t'] is None: return dict(n=n, mean=m, t=None, n_samples=raw['n'])
+    sd = math.sqrt(sum((x - m) ** 2 for x in v) / (n - 1)); sd = max(sd, float(sd_floor_rel) * sum(abs(x) for x in v) / n)
+    if sd <= 0: return dict(n=n, mean=m, t=None, n_samples=raw['n'])
+    t = m / (sd / math.sqrt(n)); t = math.copysign(min(abs(t), abs(raw['t'])), t) if t else 0.
+    return dict(n=n, mean=m, t=t, n_samples=raw['n'])
 
 
 def _feed(fn):
@@ -165,12 +203,13 @@ class Loop:
         self.save(); return dict(ok=True)
 
     # ---------- observing
-    def observe(self, src, key, effect, value=None, sleeve='*', text='', samples=None, tf=None, code=None, events=None, fail=None):
+    def observe(self, src, key, effect, value=None, sleeve='*', text='', samples=None, tf=None, code=None, events=None, fail=None, say=None):
         """One finding of one source. key is the signature: the same key is the same lesson. samples: [(event id, time, benefit)], benefit
         positive when applying the lesson would have helped at that event; an event id is counted once, ever. fail: ids of new FAILURES
         of this signature (for 'not twice'); by default the samples with a positive benefit (the lesson would have helped = it failed
         again without it, or despite it)."""
         key = str(key); L = next((x for x in self.st['lessons'].values() if x['key'] == key), None); now = round(self.clock()); kind = classify(effect, value)
+        if say and self.cfg.get('t_cases', True): text = str(say.get('label') or text)       # V0.11 stage 1 (FB-5): no claim before the numbers (_say)
         if L is None:
             self.st['seq'] += 1; lid = f"L{self.st['seq']}"
             L = dict(id=lid, key=key, src=src, effect=effect, value=value, kind=kind, sleeve=sleeve if sleeve in SLEEVES else '*', tf=tf, code=code, text=str(text)[:300], status='advice' if kind == 'report' else 'proposed', created=now,
@@ -179,6 +218,7 @@ class Loop:
         elif L['status'] != 'retired':
             L.update(text=str(text)[:300] or L['text'])
             if L['status'] in ('proposed', 'advice'): L.update(effect=effect, value=value, kind=kind)       # a lesson in shadow or in force keeps the effect it was judged with
+        if say and self.cfg.get('t_cases', True) and L['status'] != 'retired': L['say'] = dict(say)          # V0.11 stage 1 (FB-5): what the text is made of
         L['seen'] = int(L.get('seen') or 0) + 1; L['last_seen'] = now; new = []
         for s in samples or []:
             try: eid = str(s[0]); t = float(s[1]); b = float(s[2])
@@ -187,6 +227,7 @@ class Loop:
             L['samples'][eid] = [round(t, 1), round(b, 8)]; new.append((eid, t, b))
         if len(L['samples']) > self.cfg['max_samples']:
             for k in sorted(L['samples'], key=lambda k: L['samples'][k][0])[:len(L['samples']) - self.cfg['max_samples']]: L['samples'].pop(k)
+        if self.cfg.get('t_cases', True) and L.get('say') and L['status'] != 'retired': L['evidence'] = self._ev(L); L['text'] = self._say(L)[:300]     # V0.11 stage 1 (FB-5)
         for e in events or []:
             if e not in L['events']: L['events'].append(e)
         L['events'] = L['events'][-50:]
@@ -200,9 +241,29 @@ class Loop:
 
     # ---------- the daily cycle
     def _ev(self, L, since=None):
+        if self.cfg.get('t_cases', True):          # V0.11 stage 1 (FB-5): independent cases, a standard error floor, no t on a few cases
+            v = [(r[0], r[1], case_of(L, e, r)) for e, r in L['samples'].items() if since is None or r[0] > since]
+            s = cases(v, self.cfg.get('t_min_n', 5), self.cfg.get('sd_floor_rel', .5)); tt = [x[0] for x in v]
+            days = (max(tt) - min(tt)) / 86400. if len(v) > 1 else 0.
+            return dict(n=s['n'], mean=None if s['mean'] is None else round(s['mean'], 6), t=None if s['t'] is None else round(s['t'], 2), days=round(days, 1), n_samples=s['n_samples'])
         v = [(t, b) for t, b in L['samples'].values() if since is None or t > since]; s = stats([b for t, b in v])
         days = (max(t for t, b in v) - min(t for t, b in v)) / 86400. if len(v) > 1 else 0.
         return dict(n=s['n'], mean=None if s['mean'] is None else round(s['mean'], 6), t=None if s['t'] is None else round(s['t'], 2), days=round(days, 1))
+
+    def _say(self, L):
+        """V0.11 stage 1 (FB-5, lessons.t_cases): the text of a lesson whose words make a claim about its numbers (the errors feed: "the
+        closed lots lose on average"), written from the same evidence the page shows next to it (n cases, mean benefit, t), so the words, the
+        sign and the t always agree. V0.10 wrote "lose on average" whatever the lots did, while the page showed a mean of +3.41% and t 24.36.
+        The benefit of a size lesson is minus the lot's result: a positive mean = the lots lost, and halving the buys would have helped."""
+        sy = L.get('say') or {}
+        if sy.get('kind') != 'errors': return L.get('text')
+        ev = L.get('evidence') or {}; n = int(ev.get('n') or 0); m = ev.get('mean'); t = ev.get('t'); ns = ev.get('n_samples')
+        lab = str(sy.get('label') or ''); cause = str(sy.get('cause') or '')
+        if not n or m is None: return f"{lab}: אין עדיין מנות סגורות למדידה"
+        q = f"{n} מקרים בלתי תלויים" + (f" מתוך {ns} מנות" if ns and ns != n else '') + (f", t {t:.2f}" if t is not None else f", מעט מדי מקרים ל-t (צריך {int(self.cfg.get('t_min_n', 5))})")
+        if m > 0: return f"{lab}: המנות שנסגרו מפסידות בממוצע {m * 100:.2f}% ({q})" + (f" (הסיבה הגדולה: {cause})" if cause else '')
+        if m < 0: return f"{lab}: המנות שנסגרו מרוויחות בממוצע {-m * 100:.2f}% ({q}): הקטנת הקניות לא הייתה עוזרת"
+        return f"{lab}: המנות שנסגרו בלי רווח ובלי הפסד בממוצע ({q})"
 
     def _apply_mode(self):
         """mode a puts every tightening lesson whose evidence passed in force; mode c takes back the ones mode a put there (a lesson the
@@ -221,6 +282,7 @@ class Loop:
         tried = sum(1 for L in judged if len(L['samples']) >= self.cfg['min_n']); bar = t_required(max(tried, 1)); self.st['bar'] = bar; self.st['tried'] = tried
         for L in judged:
             ev = self._ev(L); L['evidence'] = ev; L['passed'] = bool(ev['n'] >= self.cfg['min_n'] and ev['t'] is not None and ev['t'] >= bar)
+            if self.cfg.get('t_cases', True) and L.get('say'): L['text'] = self._say(L)[:300]          # V0.11 stage 1 (FB-5): the words follow the numbers
             if L['status'] == 'proposed' and L['passed']:
                 if self.st['mode'] == 'a' and L['kind'] == 'tighten': L.update(status='active', in_force_since=now, shadow_since=now); self._log(L['id'], f"הראיות עברו (n={ev['n']}, t={ev['t']} מול {bar}); מצב a: לקח מהדק בתוקף מיד")
                 else: L.update(status='shadow', shadow_since=now); self._log(L['id'], f"הראיות עברו (n={ev['n']}, t={ev['t']} מול {bar}); הלקח רץ בצל ונמדד")
@@ -276,7 +338,7 @@ class Loop:
             for sl, rs in by.items():
                 sm = [(f"{name}:{r.get('track')}:{r.get('t0')}:{r.get('t1')}", _ts(r.get('t1')), -float(r.get('net_pct') or 0.) / 100.) for r in rs if r.get('t1')]
                 self.observe('errors', f'errors:{name}:{sl}', 'size_mult', .5, sl, f"{t.get('label') or name}, מסלול {sl}: המנות שנסגרו מפסידות בממוצע" + (f" (הסיבה הגדולה: {cause})" if cause else ''), samples=sm,
-                             events=[f"errors/{name}"]); n += 1
+                             events=[f"errors/{name}"], say=dict(kind='errors', label=f"{t.get('label') or name}, מסלול {sl}", cause=cause)); n += 1
         for x in ((v or {}).get('where') if isinstance((v or {}).get('where'), list) else []):
             if x.get('significant'): self.observe('errors', f"errors:where:{x.get('what')}:{x.get('state')}", 'report', None, '*', f"{x.get('what')}: הטעות גדולה ב-{x.get('worse_pct')}% ב{x.get('state')} (t {x.get('t')}, n {x.get('n')})"); n += 1
         for c in ((v or {}).get('execution') or {}).get('causes') or []:

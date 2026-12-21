@@ -36,7 +36,15 @@ KINDS = {
     'resume': ('המשך אחרי עצירה', 'safety', True, 'אני בדקתי את היתרה ומאשר להמשיך', 'המסחר נעצר בגלל יתרה שלא תואמת או פקודה לא מוכרת; ממשיך רק אחרי שבדקת'),
     'twin': ('המשך אחרי עותק שני', 'safety', True, 'סגרתי את העותק השני של הבוט', 'עותק אחר של הבוט סחר באותו חשבון; ממשיך רק אחרי שסגרת אותו'),
     'risk_reset': ('איפוס שיא רשות הסיכון', 'safety', False, 'אני מאפס את שיא רשות הסיכון', 'הירידה מהשיא נמדדת מעכשיו'),
+    # V0.11 stage 1, batch F4 (FB-16): the account loss stop enforces (it can deny new entries of the real-money sleeves): only by this click
+    'loss_stop': ('עצירת הפסד בחשבון: אכיפה', 'safety', False, None, 'כשהשרוולים בכסף אמיתי (תנודה, קציר, מעבדה) והסטיות מ-V7ns יורדים מהשיא שלהם יותר מהגבול: הם לא נכנסים לפוזיציות חדשות, והליבה חוזרת ליעד של V7ns אם היא מעליו. יציאות ממשיכות תמיד. בלי האישור: צל, רישום בלבד'),
     'cancel_foreign': ('ביטול פקודה שהבוט לא שלח', 'safety', False, 'בטל', 'מבטל בבורסה פקודה שנשלחה מהאתר או מתוכנה אחרת'),
+    # V0.11 stage 1, batch MB1A (T4): the owner approves the running code and settings after an upgrade, a restore or a change that did not come
+    # through the page (enforce.manifest_guard; in shadow nothing waits for it: a record and this row)
+    'manifest': ('אישור הקוד וההגדרות שרצים', 'safety', False, None, 'הטביעה של הקוד וההגדרות שרצים עכשיו נרשמת כמאושרת (אחרי שדרוג, שחזור, או שינוי שלא דרך הדף), עם רשומת אישור ביומן. בשלב הזה זה רישום בלבד: שום דבר לא נעצר בלי האישור'),
+    # V0.11 stage 1, batch P58: one rule, percentage or the tax profile changed on the rules page (/rules); a change that makes trading more
+    # aggressive waits the 24-hour governance, one that lowers risk applies at once
+    'rules_edit': ('שינוי בדף הכללים', 'decisions', False, None, 'ערך אחד של כלל, אחוז או פרופיל המס משתנה, אחרי בדיקה מול הגבולות שלו. שינוי שהופך את המסחר לאגרסיבי יותר (אחוז נמוך יותר, מסלול שנדלק, גבול שעולה) ממתין 24 שעות וניתן לביטול; הקטנת סיכון חלה מיד'),
     'migrate': ('העברת היסטוריה מתיקייה קודמת', 'data', False, 'העבר', 'מעתיק את המצב של תיקייה קודמת לכאן (הישן נשמר בצד)'),
     'continue': ('המשך מתיקייה קודמת', 'data', False, None, 'עוצר את הבוט הישן ומעביר לכאן את המצב, הנתונים, המפתחות וההגדרות'),
     'move_back': ('החזרה לתיקייה הקודמת', 'data', False, None, 'מחזיר את המצב לתיקייה שממנה הגיע'),

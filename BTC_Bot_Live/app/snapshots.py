@@ -6,6 +6,7 @@ Reading: the moment nearest to a time (or the last one before it), a range with 
 Before 8.0 there are no snapshots, so a moment then is rebuilt from what earlier versions saved (paper account values every 5
 minutes, the real account's value log, the ledgers, the event list) and marked "rebuilt". Nothing here sends anything anywhere."""
 import os, json, gzip, time, glob, threading, csv, io, bisect, datetime as dt
+import atomicio as AIO
 
 DAY = lambda t: time.strftime('%Y-%m-%d', time.gmtime(t))
 PAPER = ('v7', 'v7s', 'v7v', 'v7n', 'v7q', 'v7z', 'v7ns', 's1', 'v6c', 'v6', 'v5', 'v4', 'v3', 'd', 'pf')
@@ -67,7 +68,9 @@ class Snapshots:
 
     def info(self):
         files = sorted(glob.glob(os.path.join(self.dir, '*.jsonl*'))); days = sorted({os.path.basename(f)[:10] for f in files})
-        mb = sum(os.path.getsize(f) for f in files) / 1e6
+        if AIO.safe_on():          # V0.11 stage 1 (FB-4): prune() renames a day to .gz (via .gz.tmp) and deletes it while a page asks for this
+            sz = [AIO.stat_or_none(f) for f in files if not AIO.transient(f)]; mb = sum(s[0] for s in sz if s) / 1e6
+        else: mb = sum(os.path.getsize(f) for f in files) / 1e6
         return dict(days=len(days), first=days[0] if days else None, last=days[-1] if days else None, mb=round(mb, 1), budget_mb=round(self.budget / 1e6),
                     per_day_mb=round(mb / max(len(days), 1), 2), lines_since_start=self.n)
 

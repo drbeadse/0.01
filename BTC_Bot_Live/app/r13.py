@@ -139,6 +139,7 @@ def part_c(home, m1):
 def run(home, m1, log=None):
     t0 = time.time(); close = m1.close.resample('1D').last().dropna(); out = dict(made=time.strftime('%Y-%m-%d %H:%M', time.gmtime()), prereg=PREREG)
     for k, f in (('A', lambda: part_a(home, close)), ('B', lambda: part_b(home, m1)), ('C', lambda: part_c(home, m1))):
+        _checkpoint()                                            # V0.11 F3 (FB-13)
         try: out[k] = f()
         except Exception as e: out[k] = dict(status='נכשל', error=f'{type(e).__name__}: {e}'[:300])
     out['sec'] = round(time.time() - t0, 1)
@@ -150,3 +151,12 @@ def run(home, m1, log=None):
 def load(home):
     try: return json.load(open(f'{home}/state/r13.json', encoding='utf-8'))
     except Exception: return None
+
+
+def _checkpoint():
+    """V0.11 stage 1, batch F3 (FB-13): between two units of this research work, wait while the engine's money step runs (health.checkpoint;
+    jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
+    try:
+        import health as _H
+        _H.checkpoint()
+    except Exception: pass

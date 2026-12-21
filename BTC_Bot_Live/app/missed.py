@@ -142,8 +142,14 @@ def measured_rule(o, h, c, p, cost_limit, cost_close):
     return (c[-1] / e - 1 - cost_close) * 100
 
 
-def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None, gates=None, measured=None):
-    """mins: DataFrame of one-minute bars (UTC index; open, high, low, close). day: 'YYYY-MM-DD'. Returns the report dict."""
+def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None, gates=None, measured=None, move=None):
+    """mins: DataFrame of one-minute bars (UTC index; open, high, low, close). day: 'YYYY-MM-DD'. Returns the report dict.
+    move (V0.11 stage 1, P58): the minimum-move policy for NEED (minmove.use('missed_need', NEED, ...)); None = the report of stage 0 exactly.
+    'on' / 'measured': a window counts from the policy's move (and the swings too); 'shadow': NEED decides and the report adds, per window
+    kind, how many windows the minimum move would have counted (move_policy)."""
+    mm_ = move if isinstance(move, dict) and move.get('mode') in ('shadow', 'on', 'measured') else None
+    need = NEED if mm_ is None or mm_['mode'] == 'shadow' else float(mm_['use']); wneed = float(mm_['policy']) if mm_ is not None and mm_['mode'] == 'shadow' else None
+    would = {}
     # 9.9.24: measured = dict(cost_limit, cost_close (fractions of a round trip, from costs.py), p={window: the measured realizable fraction
     # or None}, why={window: text}). With it every window also says what the MEASURED move and rule did; the fixed 0.51% and the fixed
     # 0.5% / 0.6% rule stay exactly as they were, beside them. None = the report of 9.9.23.
@@ -166,8 +172,9 @@ def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None,
             if ME_:
                 mcnt += mu > ME_['cost_limit']
                 if mp is not None: mr = measured_rule(O[a:b], H[a:b], C[a:b], float(mp), ME_['cost_limit'], ME_.get('cost_close', ME_['cost_limit'])); mrule.append(mr)
-            if max(mu, md) < NEED: continue
-            cnt += 1; up += mu >= NEED; dn += md >= NEED
+            if wneed is not None and max(mu, md) >= wneed: would[lab] = would.get(lab, 0) + 1
+            if max(mu, md) < need: continue
+            cnt += 1; up += mu >= need; dn += md >= need
             ihi = a + int(np.argmax(H[a:b])); ilo = a + int(np.argmin(L_[a:b]))
             first_low = ilo < ihi
             perfect = (hi / lo - 1) if first_low else (hi / lo - 1)     # buy at the low and sell at the high (in either order with a short)
@@ -188,13 +195,16 @@ def build(mins, day, home=None, snaps=None, paper_ledger=None, account_usd=None,
                             fixed_rule_wins=sum(1 for x in fixed if x > 0), perfect_avg_pct=None if not best else round(float(np.mean(best)), 2))
         if ME_: summary[lab]['measured'] = dict(p_pct=None if mp is None else round(float(mp) * 100, 4), why=None if mp is not None else (((ME_.get('why') or {}).get(lab)) or 'אין אחוז בר-מימוש לטווח הזה'), rises_above_cost=int(mcnt), rule_n=len(mrule),
                                                 rule_avg_pct=None if not mrule else round(float(np.mean(mrule)), 3), rule_wins=sum(1 for x in mrule if x > 0))
-    sw = swings(L_, H, C, idx)
+    sw = swings(L_, H, C, idx) if mm_ is None else swings(L_, H, C, idx, th=need)
     reasons = {}
     for r in rows:
         for w_ in r.get('why') or []: reasons[w_] = reasons.get(w_, 0) + 1
     extra = {} if not ME_ else dict(measured=dict(cost_limit_pct=round(ME_['cost_limit'] * 100, 4), cost_close_pct=round(ME_.get('cost_close', ME_['cost_limit']) * 100, 4), usd=ME_.get('usd'), at=ME_.get('at'),
                                                note='"כלל נמדד": קנייה בפתיחת החלון ומכירה בלימיט באחוז שהמדידה מצאה בר-מימוש לטווח הזה (או בסגירת החלון), אחרי העלות שנמדדה. כשאין אחוז בר-מימוש, אין כלל: זו תשובה, לא חוסר.'))
-    return dict(day=day, minutes=int(len(m)), need_pct=round(NEED * 100, 2), **extra, summary=summary, swings=[dict(t_from=a.strftime('%H:%M'), t_to=b.strftime('%H:%M'), kind=k, pct=round(float(p), 2)) for a, b, k, p in sw],
+    if mm_ is not None:
+        extra['move_policy'] = dict(mode=mm_['mode'], need_pct=round(need * 100, 4), stage0_need_pct=round(NEED * 100, 4), policy_need_pct=round(float(mm_['policy']) * 100, 4),
+                                    **(dict(would_count={lab: int(would.get(lab, 0)) for lab, _ in WINDOWS}) if wneed is not None else {}))
+    return dict(day=day, minutes=int(len(m)), need_pct=round(need * 100, 2), **extra, summary=summary, swings=[dict(t_from=a.strftime('%H:%M'), t_to=b.strftime('%H:%M'), kind=k, pct=round(float(p), 2)) for a, b, k, p in sw],
                 rows=rows, reasons=sorted(reasons.items(), key=lambda x: -x[1]), account_usd=account_usd, made=time.strftime('%Y-%m-%d %H:%M'),
                 note='"מושלם בדיעבד" הוא גבול עליון: קנייה בנמוך ומכירה בגבוה של אותו חלון, אחרי עמלות. אף שיטה לא יודעת זאת מראש. '
                      '"כלל קבוע" הוא כלל פשוט אחד, להשוואה; על ההיסטוריה מאז 2022 כללים מהסוג הזה הפסידו ברוב המצבים.')

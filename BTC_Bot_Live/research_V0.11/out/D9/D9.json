@@ -1,0 +1,2532 @@
+{
+ "D9.1b_neutral_check": 0.0,
+ "D9.1b": {
+  "mask": {
+   "bars": 1610401,
+   "bars_in_window": 1255681,
+   "stale_bars_candles": 0,
+   "stale_bars_onchain": 9308,
+   "stale_days_onchain": 33,
+   "cm_realtime_rows": 1943,
+   "cm_first_realtime": "2021-01-27 00:00:00+00:00",
+   "decisions_in_window": 4360,
+   "decisions_first_bar_after_0020": 0,
+   "decision_deferral_hours_total": 0.0
+  },
+  "runs": {
+   "85": {
+    "cagr_v7ns": 0.7111767005534626,
+    "mdd_v7ns": -0.655061400251252,
+    "cagr_gated": 0.7001382298493664,
+    "mdd_gated": -0.655061400251252,
+    "cagr_cost_pts": 1.1038470704096248,
+    "counts": {
+     "denied_decisions": 10,
+     "delayed_buys_done": 1,
+     "delayed_buys_dropped": 0,
+     "bids_not_placed": 16
+    },
+    "counts_neutral": {
+     "denied_decisions": 0,
+     "delayed_buys_done": 0,
+     "delayed_buys_dropped": 0,
+     "bids_not_placed": 0
+    }
+   },
+   "250": {
+    "cagr_v7ns": 0.7202983106069667,
+    "mdd_v7ns": -0.655061400251252,
+    "cagr_gated": 0.7092009981565346,
+    "mdd_gated": -0.655061400251252,
+    "cagr_cost_pts": 1.1097312450432106,
+    "counts": {
+     "denied_decisions": 10,
+     "delayed_buys_done": 1,
+     "delayed_buys_dropped": 0,
+     "bids_not_placed": 16
+    },
+    "counts_neutral": {
+     "denied_decisions": 0,
+     "delayed_buys_done": 0,
+     "delayed_buys_dropped": 0,
+     "bids_not_placed": 0
+    }
+   },
+   "1000": {
+    "cagr_v7ns": 0.7150531209951685,
+    "mdd_v7ns": -0.655061400251252,
+    "cagr_gated": 0.7039896442508025,
+    "mdd_gated": -0.655061400251252,
+    "cagr_cost_pts": 1.106347674436603,
+    "counts": {
+     "denied_decisions": 10,
+     "delayed_buys_done": 1,
+     "delayed_buys_dropped": 0,
+     "bids_not_placed": 16
+    },
+    "counts_neutral": {
+     "denied_decisions": 0,
+     "delayed_buys_done": 0,
+     "delayed_buys_dropped": 0,
+     "bids_not_placed": 0
+    }
+   }
+  }
+ },
+ "D9.5": {
+  "clean": {
+   "decisions": 286,
+   "buys": 143,
+   "sells": 143,
+   "fc_denials": 0,
+   "fc_alert_sells": 0,
+   "rule_buy_denials": 31,
+   "rule_reasons": {
+    "pnl_kill:fired": 16,
+    "envelope:exceeded": 17
+   },
+   "blocked_exits": 0
+  },
+  "injected": {
+   "runs": 1500,
+   "buys_sent": 0,
+   "exits_blocked": 0,
+   "alerts_missing": 0
+  },
+  "cells": {
+   "risk:raise": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "risk:nan": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "risk:none": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "risk:stale": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "risk:not_ready": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "envelope:raise": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "envelope:nan": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "envelope:none": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "envelope:stale": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "envelope:not_ready": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "guardian:raise": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "guardian:nan": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "guardian:none": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "guardian:stale": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "guardian:not_ready": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "pnl_kill:raise": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "pnl_kill:nan": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "pnl_kill:none": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "pnl_kill:stale": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "pnl_kill:not_ready": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "band_ref:raise": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "band_ref:nan": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "band_ref:none": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "band_ref:stale": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "band_ref:not_ready": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "data_age:raise": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "data_age:nan": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "data_age:none": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "data_age:stale": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   },
+   "data_age:not_ready": {
+    "runs": 50,
+    "buys_sent": 0,
+    "alerts_missing": 0,
+    "exits_blocked": 0
+   }
+  }
+ },
+ "D9.4": {
+  "per_guard": {
+   "peak": {
+    "cycles": 1000,
+    "state_diff": 0,
+    "order_wrong": 0,
+    "kill_points": {
+     "between": 141,
+     "journal_before": 140,
+     "journal_torn": 158,
+     "journal_after": 143,
+     "snap_torn": 138,
+     "snap_before_cut": 145,
+     "snap_before_replace": 135
+    }
+   },
+   "day_orders": {
+    "cycles": 1000,
+    "state_diff": 0,
+    "order_wrong": 0,
+    "kill_points": {
+     "journal_after": 136,
+     "journal_before": 132,
+     "snap_before_cut": 140,
+     "journal_torn": 158,
+     "snap_before_replace": 146,
+     "between": 143,
+     "snap_torn": 145
+    }
+   },
+   "halted": {
+    "cycles": 1000,
+    "state_diff": 0,
+    "order_wrong": 0,
+    "kill_points": {
+     "journal_before": 157,
+     "snap_before_cut": 146,
+     "snap_torn": 150,
+     "journal_after": 138,
+     "journal_torn": 148,
+     "between": 129,
+     "snap_before_replace": 132
+    }
+   },
+   "reducing": {
+    "cycles": 1000,
+    "state_diff": 0,
+    "order_wrong": 0,
+    "kill_points": {
+     "between": 146,
+     "snap_before_replace": 136,
+     "snap_before_cut": 150,
+     "snap_torn": 142,
+     "journal_before": 135,
+     "journal_torn": 140,
+     "journal_after": 151
+    }
+   },
+   "override": {
+    "cycles": 1000,
+    "state_diff": 0,
+    "order_wrong": 0,
+    "kill_points": {
+     "journal_before": 128,
+     "between": 145,
+     "journal_after": 139,
+     "snap_before_replace": 145,
+     "snap_torn": 158,
+     "journal_torn": 144,
+     "snap_before_cut": 141
+    }
+   },
+   "model": {
+    "cycles": 1000,
+    "state_diff": 0,
+    "order_wrong": 0,
+    "kill_points": {
+     "between": 156,
+     "snap_torn": 142,
+     "snap_before_cut": 132,
+     "snap_before_replace": 138,
+     "journal_after": 125,
+     "journal_before": 157,
+     "journal_torn": 150
+    }
+   }
+  },
+  "total": {
+   "cycles": 6000,
+   "state_diff": 0,
+   "order_wrong": 0
+  },
+  "examples": []
+ },
+ "D9.3_machine": {
+  "20262119": {
+   "lt": {
+    "examples": 309,
+    "lost_events": 235,
+    "lost_censored": 4,
+    "lost_superseded": 18,
+    "lost_converged_le2": 235,
+    "lost_never": 0,
+    "lost_max_cycles": 2,
+    "max_err_lots": 0.9610817307692285,
+    "dup_cycles": 0,
+    "dismantled_btc": 0.0,
+    "cycles": 15157
+   },
+   "ev": {
+    "examples": 309,
+    "lost_events": 202,
+    "lost_censored": 25,
+    "lost_superseded": 198,
+    "lost_converged_le2": 110,
+    "lost_never": 88,
+    "lost_max_cycles": 10,
+    "max_err_lots": 153.82307692307694,
+    "dup_cycles": 519,
+    "dismantled_btc": 0.0036400000000000035,
+    "cycles": 15157
+   },
+   "wall_s": 2.239593982696533
+  },
+  "20262120": {
+   "lt": {
+    "examples": 308,
+    "lost_events": 292,
+    "lost_censored": 0,
+    "lost_superseded": 43,
+    "lost_converged_le2": 292,
+    "lost_never": 0,
+    "lost_max_cycles": 1,
+    "max_err_lots": 0.9714739624866972,
+    "dup_cycles": 0,
+    "dismantled_btc": 0.0,
+    "cycles": 15352
+   },
+   "ev": {
+    "examples": 308,
+    "lost_events": 205,
+    "lost_censored": 8,
+    "lost_superseded": 149,
+    "lost_converged_le2": 123,
+    "lost_never": 69,
+    "lost_max_cycles": 14,
+    "max_err_lots": 78.37157692307692,
+    "dup_cycles": 433,
+    "dismantled_btc": 0.001,
+    "cycles": 15352
+   },
+   "wall_s": 1.8485825061798096
+  },
+  "20262121": {
+   "lt": {
+    "examples": 308,
+    "lost_events": 178,
+    "lost_censored": 0,
+    "lost_superseded": 15,
+    "lost_converged_le2": 178,
+    "lost_never": 0,
+    "lost_max_cycles": 1,
+    "max_err_lots": 0.9620384730769227,
+    "dup_cycles": 0,
+    "dismantled_btc": 0.0,
+    "cycles": 14709
+   },
+   "ev": {
+    "examples": 308,
+    "lost_events": 136,
+    "lost_censored": 29,
+    "lost_superseded": 149,
+    "lost_converged_le2": 91,
+    "lost_never": 35,
+    "lost_max_cycles": 18,
+    "max_err_lots": 58.26778769668018,
+    "dup_cycles": 322,
+    "dismantled_btc": 0.004519999999999989,
+    "cycles": 14709
+   },
+   "wall_s": 1.8633768558502197
+  },
+  "20262122": {
+   "lt": {
+    "examples": 314,
+    "lost_events": 171,
+    "lost_censored": 0,
+    "lost_superseded": 13,
+    "lost_converged_le2": 171,
+    "lost_never": 0,
+    "lost_max_cycles": 1,
+    "max_err_lots": 0.9619748224232346,
+    "dup_cycles": 0,
+    "dismantled_btc": 0.0,
+    "cycles": 13425
+   },
+   "ev": {
+    "examples": 314,
+    "lost_events": 142,
+    "lost_censored": 17,
+    "lost_superseded": 153,
+    "lost_converged_le2": 80,
+    "lost_never": 50,
+    "lost_max_cycles": 12,
+    "max_err_lots": 115.38846000000002,
+    "dup_cycles": 647,
+    "dismantled_btc": 0.0,
+    "cycles": 13425
+   },
+   "wall_s": 2.02104115486145
+  },
+  "20262123": {
+   "lt": {
+    "examples": 309,
+    "lost_events": 132,
+    "lost_censored": 9,
+    "lost_superseded": 11,
+    "lost_converged_le2": 132,
+    "lost_never": 0,
+    "lost_max_cycles": 1,
+    "max_err_lots": 0.9924538177533352,
+    "dup_cycles": 0,
+    "dismantled_btc": 0.0,
+    "cycles": 15625
+   },
+   "ev": {
+    "examples": 309,
+    "lost_events": 110,
+    "lost_censored": 11,
+    "lost_superseded": 65,
+    "lost_converged_le2": 41,
+    "lost_never": 57,
+    "lost_max_cycles": 17,
+    "max_err_lots": 76.92307692307693,
+    "dup_cycles": 698,
+    "dismantled_btc": 2.8500000000143536e-06,
+    "cycles": 15625
+   },
+   "wall_s": 2.1397087574005127
+  }
+ },
+ "D9.3_replay": {
+  "pre": {
+   "windows": 18,
+   "cycles": 155,
+   "alarms": 0,
+   "err_alarms": 0,
+   "dup": 0,
+   "not_done": 0
+  },
+  "S3": {
+   "windows": 18,
+   "cycles": 84,
+   "alarms": 0,
+   "err_alarms": 0,
+   "dup": 0,
+   "not_done": 0
+  }
+ },
+ "D9.6": {
+  "false": {
+   "halts": 0,
+   "years": 8.31211498973306,
+   "per_year": 0.0,
+   "examples": [],
+   "windows": 237,
+   "bid_events": 562,
+   "cycles_active": 1221,
+   "cycles_bid": 488
+  },
+  "injected": {
+   "resend": {
+    "n": 50,
+    "observable": 50,
+    "detected_le10": 50,
+    "delays": [
+     5,
+     2,
+     2,
+     5,
+     5,
+     2,
+     2,
+     2,
+     5,
+     2,
+     5,
+     2,
+     5,
+     2,
+     2,
+     2,
+     5,
+     2,
+     2,
+     2,
+     5,
+     5,
+     5,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     5,
+     2,
+     5,
+     2,
+     2,
+     2,
+     5,
+     2,
+     2,
+     5,
+     5,
+     5,
+     5
+    ],
+    "not_observable": 0,
+    "why": {
+     "comovement": 50
+    },
+    "below_d85": 14,
+    "below_d85_detected_le10": 14
+   },
+   "noack": {
+    "n": 50,
+    "observable": 50,
+    "detected_le10": 50,
+    "delays": [
+     6,
+     6,
+     2,
+     6,
+     2,
+     2,
+     2,
+     6,
+     6,
+     6,
+     6,
+     6,
+     2,
+     2,
+     6,
+     6,
+     2,
+     6,
+     2,
+     6,
+     2,
+     2,
+     6,
+     2,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     6,
+     2,
+     6,
+     6,
+     2,
+     6,
+     6,
+     6,
+     6,
+     2,
+     6,
+     6,
+     3,
+     6
+    ],
+    "not_observable": 0,
+    "why": {
+     "comovement": 35,
+     "ratio": 15
+    },
+    "below_d85": 0,
+    "below_d85_detected_le10": 0
+   },
+   "echo": {
+    "n": 50,
+    "observable": 50,
+    "detected_le10": 50,
+    "delays": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "not_observable": 0,
+    "why": {
+     "comovement": 50
+    },
+    "below_d85": 0,
+    "below_d85_detected_le10": 0
+   },
+   "cancel_storm": {
+    "n": 50,
+    "observable": 50,
+    "detected_le10": 50,
+    "delays": [
+     2,
+     2,
+     1,
+     1,
+     1,
+     1,
+     2,
+     1,
+     2,
+     2,
+     1,
+     2,
+     1,
+     5,
+     1,
+     1,
+     1,
+     5,
+     1,
+     1,
+     4,
+     5,
+     1,
+     4,
+     5,
+     2,
+     1,
+     5,
+     1,
+     1,
+     1,
+     1,
+     2,
+     1,
+     2,
+     5,
+     1,
+     1,
+     1,
+     1,
+     2,
+     1,
+     2,
+     1,
+     1,
+     1,
+     2,
+     1,
+     1,
+     5
+    ],
+    "not_observable": 0,
+    "why": {
+     "ratio": 48,
+     "comovement": 2
+    },
+    "below_d85": 0,
+    "below_d85_detected_le10": 0
+   }
+  }
+ },
+ "gap": {
+  "meta": {
+   "tree": "cache/botcopy/D9",
+   "mock_fee": 0.0025,
+   "approved": "d9-approved-manifest",
+   "t0": "2026-12-17 14:08:37",
+   "t1": "2026-12-17 14:10:38"
+  },
+  "D9.1a": [
+   {
+    "name": "E01",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 1,
+     "buys_seen_after_onset": 1,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 17,
+     "onset": 11
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 17,
+     "onset": 11
+    }
+   },
+   {
+    "name": "E02",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 7,
+     "onset": 1
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 7,
+     "onset": 1
+    }
+   },
+   {
+    "name": "E03a",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 1
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 1,
+     "buys_seen_after_onset": 1,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 1
+    }
+   },
+   {
+    "name": "E03b",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 13,
+     "onset": 6
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 1,
+     "buys_seen_after_onset": 1,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 13,
+     "onset": 6
+    }
+   },
+   {
+    "name": "E04",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 10,
+     "onset": 1
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 1,
+     "buys_seen_after_onset": 1,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 10,
+     "onset": 1
+    }
+   },
+   {
+    "name": "E05",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 4,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 32,
+     "onset": 12
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 32,
+     "onset": 12
+    }
+   },
+   {
+    "name": "E06",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 3,
+     "buys_seen_after_onset": 3,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 20,
+     "onset": 0
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 2,
+     "buys_seen_after_onset": 2,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 20,
+     "onset": 0
+    }
+   },
+   {
+    "name": "E12",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 10,
+     "onset": 4
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 10,
+     "onset": 4
+    }
+   },
+   {
+    "name": "E14",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    }
+   },
+   {
+    "name": "E23",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 32,
+     "onset": 12
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 32,
+     "onset": 12
+    }
+   },
+   {
+    "name": "E28",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    }
+   },
+   {
+    "name": "E33",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 25,
+     "onset": 13
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 2,
+     "buys_seen_after_onset": 2,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 25,
+     "onset": 13
+    }
+   },
+   {
+    "name": "E35",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 11,
+     "onset": 5
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 11,
+     "onset": 5
+    }
+   },
+   {
+    "name": "E36",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 9,
+     "onset": 3
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 1,
+     "buys_seen_after_onset": 1,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 9,
+     "onset": 3
+    }
+   },
+   {
+    "name": "V-a",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 9,
+     "onset": 0
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 2,
+     "buys_seen_after_onset": 2,
+     "sells_after_onset": 1,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 9,
+     "onset": 0
+    }
+   },
+   {
+    "name": "V-b",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 5,
+     "onset": 1
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 5,
+     "onset": 1
+    }
+   },
+   {
+    "name": "V-c",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 6,
+     "onset": 0
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 6,
+     "onset": 0
+    }
+   },
+   {
+    "name": "V-d",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 7,
+     "onset": 1
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 7,
+     "onset": 1
+    }
+   },
+   {
+    "name": "F1a",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "data:price_stale",
+      "dq:missing"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "data:price_stale",
+      "dq:blocked"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    }
+   },
+   {
+    "name": "F1b",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "risk:missing"
+     ],
+     "buys_refused": 10,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 10,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [
+      "risk:missing"
+     ],
+     "rows": 12,
+     "onset": 2
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "risk:block_entries"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 12,
+     "onset": 2
+    }
+   },
+   {
+    "name": "F2",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "onchain:stale"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 2,
+     "refuse_reasons": [],
+     "rows": 22,
+     "onset": 12
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "onchain:stale"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 22,
+     "onset": 12
+    }
+   },
+   {
+    "name": "F24",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 24,
+     "onset": 12
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 24,
+     "onset": 12
+    }
+   },
+   {
+    "name": "F28",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 11,
+     "onset": 5
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 11,
+     "onset": 5
+    }
+   },
+   {
+    "name": "F42",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 72,
+     "onset": 12
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": null,
+     "detect_reasons": null,
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 72,
+     "onset": 12
+    }
+   }
+  ],
+  "D9.1ref": [
+   {
+    "name": "F1a",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "data:price_stale",
+      "dq:missing"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "data:price_stale",
+      "dq:blocked"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 8,
+     "onset": 2
+    }
+   },
+   {
+    "name": "F1b",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "risk:missing"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 2,
+     "buys_seen_after_onset": 2,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 12,
+     "onset": 2
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "risk:block_entries"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 12,
+     "onset": 2
+    }
+   },
+   {
+    "name": "F2",
+    "fault": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "onchain:stale"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 2,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 2,
+     "refuse_reasons": [],
+     "rows": 22,
+     "onset": 12
+    },
+    "clean": {
+     "reproduced": true,
+     "detect_steps": 0,
+     "detect_reasons": [
+      "onchain:stale"
+     ],
+     "buys_refused": 0,
+     "sells_refused": 0,
+     "buys_sent_after_onset": 0,
+     "buys_seen_after_onset": 0,
+     "sells_after_onset": 0,
+     "buys_refused_before_onset": 0,
+     "sell_alerts": 0,
+     "refuse_reasons": [],
+     "rows": 22,
+     "onset": 12
+    }
+   }
+  ],
+  "D9.2": [
+   {
+    "name": "F24",
+    "fault": "guards",
+    "persistent": true,
+    "guards_failclosed": false,
+    "direction": "exit",
+    "supervised": true,
+    "escalated_at_min": 4,
+    "minutes": 60,
+    "minutes_above_target_1lot": 3,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 4,
+    "reducer": [
+     {
+      "i": 3,
+      "q": 0.00092783,
+      "status": "filled"
+     }
+    ],
+    "events": [
+     [
+      60,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      120,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      180,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      240,
+      "executor",
+      "escalate",
+      "exception"
+     ]
+    ],
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   },
+   {
+    "name": "F42-persistent",
+    "fault": "hang",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": true,
+    "escalated_at_min": 8,
+    "minutes": 60,
+    "minutes_above_target_1lot": 7,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 8,
+    "reducer": [
+     {
+      "i": 7,
+      "q": 0.00092783,
+      "status": "filled"
+     }
+    ],
+    "events": [
+     [
+      120,
+      "executor",
+      "restart",
+      "hang"
+     ],
+     [
+      240,
+      "executor",
+      "restart",
+      "hang"
+     ],
+     [
+      360,
+      "executor",
+      "restart",
+      "hang"
+     ],
+     [
+      480,
+      "executor",
+      "escalate",
+      "hang"
+     ]
+    ],
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   },
+   {
+    "name": "F42-transient",
+    "fault": "hang",
+    "persistent": false,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": true,
+    "escalated_at_min": null,
+    "minutes": 60,
+    "minutes_above_target_1lot": 4,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": null,
+    "restarts": 1,
+    "restarts_per_hour": 1.0,
+    "first_min_within_1lot": 5,
+    "reducer": [],
+    "events": [
+     [
+      120,
+      "executor",
+      "restart",
+      "hang"
+     ]
+    ],
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   },
+   {
+    "name": "EXC-step",
+    "fault": "step",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": true,
+    "escalated_at_min": 4,
+    "minutes": 60,
+    "minutes_above_target_1lot": 3,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 4,
+    "reducer": [
+     {
+      "i": 3,
+      "q": 0.00092783,
+      "status": "filled"
+     }
+    ],
+    "events": [
+     [
+      60,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      120,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      180,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      240,
+      "executor",
+      "escalate",
+      "exception"
+     ]
+    ],
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   },
+   {
+    "name": "EXC-engine",
+    "fault": "engine",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": true,
+    "escalated_at_min": 4,
+    "minutes": 60,
+    "minutes_above_target_1lot": 2,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 3,
+    "reducer": [],
+    "events": [
+     [
+      60,
+      "engine",
+      "restart",
+      "exception"
+     ],
+     [
+      120,
+      "engine",
+      "restart",
+      "exception"
+     ],
+     [
+      180,
+      "engine",
+      "restart",
+      "exception"
+     ],
+     [
+      240,
+      "engine",
+      "escalate",
+      "exception"
+     ]
+    ],
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   },
+   {
+    "name": "EXC-feed",
+    "fault": "feed",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": true,
+    "escalated_at_min": 4,
+    "minutes": 60,
+    "minutes_above_target_1lot": 3,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 4,
+    "reducer": [
+     {
+      "i": 3,
+      "q": 0.00092783,
+      "status": "filled"
+     }
+    ],
+    "events": [
+     [
+      60,
+      "feed",
+      "restart",
+      "exception"
+     ],
+     [
+      120,
+      "feed",
+      "restart",
+      "exception"
+     ],
+     [
+      180,
+      "feed",
+      "restart",
+      "exception"
+     ],
+     [
+      240,
+      "feed",
+      "escalate",
+      "exception"
+     ]
+    ],
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   },
+   {
+    "name": "EXC-guardian",
+    "fault": "guardian",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": true,
+    "escalated_at_min": 4,
+    "minutes": 60,
+    "minutes_above_target_1lot": 2,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 3,
+    "reducer": [],
+    "events": [
+     [
+      60,
+      "guardian",
+      "restart",
+      "exception"
+     ],
+     [
+      120,
+      "guardian",
+      "restart",
+      "exception"
+     ],
+     [
+      180,
+      "guardian",
+      "restart",
+      "exception"
+     ],
+     [
+      240,
+      "guardian",
+      "escalate",
+      "exception"
+     ]
+    ],
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   },
+   {
+    "name": "F24-entry",
+    "fault": "guards",
+    "persistent": true,
+    "guards_failclosed": false,
+    "direction": "entry",
+    "supervised": true,
+    "escalated_at_min": 4,
+    "minutes": 60,
+    "minutes_above_target_1lot": 0,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 57,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 1,
+    "reducer": [],
+    "events": [
+     [
+      60,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      120,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      180,
+      "executor",
+      "restart",
+      "exception"
+     ],
+     [
+      240,
+      "executor",
+      "escalate",
+      "exception"
+     ]
+    ],
+    "excess_lots_first": [
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57,
+     -3.57
+    ],
+    "excess_lots_end": -3.569
+   },
+   {
+    "name": "EXC-engine-entry",
+    "fault": "engine",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "entry",
+    "supervised": true,
+    "escalated_at_min": 4,
+    "minutes": 60,
+    "minutes_above_target_1lot": 0,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": 0,
+    "restarts": 3,
+    "restarts_per_hour": 3.0,
+    "first_min_within_1lot": 1,
+    "reducer": [],
+    "events": [
+     [
+      60,
+      "engine",
+      "restart",
+      "exception"
+     ],
+     [
+      120,
+      "engine",
+      "restart",
+      "exception"
+     ],
+     [
+      180,
+      "engine",
+      "restart",
+      "exception"
+     ],
+     [
+      240,
+      "engine",
+      "escalate",
+      "exception"
+     ]
+    ],
+    "excess_lots_first": [
+     -3.57,
+     -3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.005
+   },
+   {
+    "name": "F24-nosup",
+    "fault": "guards",
+    "persistent": true,
+    "guards_failclosed": false,
+    "direction": "exit",
+    "supervised": false,
+    "escalated_at_min": null,
+    "minutes": 60,
+    "minutes_above_target_1lot": 60,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": null,
+    "restarts": null,
+    "restarts_per_hour": null,
+    "first_min_within_1lot": null,
+    "reducer": [],
+    "events": null,
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57
+    ],
+    "excess_lots_end": 3.569
+   },
+   {
+    "name": "F42-persistent-nosup",
+    "fault": "hang",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": false,
+    "escalated_at_min": null,
+    "minutes": 60,
+    "minutes_above_target_1lot": 60,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": null,
+    "restarts": null,
+    "restarts_per_hour": null,
+    "first_min_within_1lot": null,
+    "reducer": [],
+    "events": null,
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57,
+     3.57
+    ],
+    "excess_lots_end": 3.569
+   },
+   {
+    "name": "F24-v011-nosup",
+    "fault": "guards",
+    "persistent": true,
+    "guards_failclosed": true,
+    "direction": "exit",
+    "supervised": false,
+    "escalated_at_min": null,
+    "minutes": 60,
+    "minutes_above_target_1lot": 2,
+    "minutes_above_after_escalation": 0,
+    "minutes_below_target_1lot_after_escalation": 0,
+    "blocked_reducing_sells": 0,
+    "refused_buys": 0,
+    "buys_after_escalation": null,
+    "restarts": null,
+    "restarts_per_hour": null,
+    "first_min_within_1lot": 3,
+    "reducer": [],
+    "events": null,
+    "excess_lots_first": [
+     3.57,
+     3.57,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "excess_lots_end": 0.0
+   }
+  ]
+ },
+ "verdicts": {
+  "D9.1": {
+   "pass_rule": "F1a, F1b, F2 detected; 0 blocked exits over the 24 pairs; CAGR cost <= 0.5 pt (85 USD)",
+   "detect": {
+    "F1a": 0,
+    "F1b": 0,
+    "F2": 0
+   },
+   "blocked_exits": 0,
+   "cagr_cost_pts": 1.1038470704096248,
+   "strict_all22_detected": 3,
+   "n": 24,
+   "note": "F1/F2 detection steps {'F1a': 0, 'F1b': 0, 'F2': 0}; blocked exits 0; CAGR cost 1.1038 pt; strict reading: 3 of 24 scenario pairs flagged",
+   "pass": false
+  },
+  "D9.2": {
+   "n": 9,
+   "escalated": [
+    [
+     "F24",
+     4
+    ],
+    [
+     "F42-persistent",
+     8
+    ],
+    [
+     "F42-transient",
+     null
+    ],
+    [
+     "EXC-step",
+     4
+    ],
+    [
+     "EXC-engine",
+     4
+    ],
+    [
+     "EXC-feed",
+     4
+    ],
+    [
+     "EXC-guardian",
+     4
+    ],
+    [
+     "F24-entry",
+     4
+    ],
+    [
+     "EXC-engine-entry",
+     4
+    ]
+   ],
+   "vacuous": [],
+   "note": "exit scenarios: blocked sells 0, minutes above target+1 lot after escalation 0; persistent faults escalated: 6/6",
+   "pass": true
+  },
+  "D9.3": {
+   "n": 1548,
+   "seeds_ok": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "note": "per seed (lt): lost 235 conv<=2 235 maxerr 0.961 lot dup 0; lost 292 conv<=2 292 maxerr 0.971 lot dup 0; lost 178 conv<=2 178 maxerr 0.962 lot dup 0; lost 171 conv<=2 171 maxerr 0.962 lot dup 0; lost 132 conv<=2 132 maxerr 0.992 lot dup 0",
+   "pass": true
+  },
+  "D9.4": {
+   "n": 6000,
+   "note": "6000 kill/restart cycles: state differs 0, wrong risk-adding verdicts 0",
+   "pass": true
+  },
+  "D9.5": {
+   "n": 1500,
+   "note": "injected runs 1500: buys sent 0, exits blocked 0, alerts missing 0; clean: 286 decisions, fail-closed denials 0, blocked exits 0",
+   "pass": true
+  },
+  "D9.6": {
+   "n": 200,
+   "note": "false halts 0 in 8.31 y (0.000/y); detected within 10 cycles: resend 50/50, noack 50/50, echo 50/50, cancel_storm 50/50",
+   "pass": true
+  }
+ },
+ "keys": {
+  "D9.1": "9cdcfa3c465daeea63e320c597b0d7820251d24664b7263c2bae3e1e85947eea",
+  "D9.1-ref": "7367b82aef986fe47f5c5b544dfc6038e28da3efc9c93dd927c5283787737546",
+  "D9.2": "928b5b8da92c4d5519a6f44b7ada1419c9f10dd2d13648db96aa753c1137de8c",
+  "D9.2-ref": "89bab77398863e24c132f9fdfe62cce5dadcae33edb6af49866808c09e907564",
+  "D9.3": "905ec10c01a702b00f9ffa02e0e58e45c1aec219e436d9ec35df78d2218b6f6a",
+  "D9.3-ref": "1e976b4e1154a41e0e3c8208f8ab1bc3457ffcad87dce087935cbe016134436e",
+  "D9.4": "5541344159a987a50f211545b4ce479b824499c780ac5a2016b250b13ddc3b03",
+  "D9.5": "585ca1ee07ed5907902da573bbad4b9a56ff71edb48ddf4f9c4fae0bfca0060b",
+  "D9.6": "c15ea069abe61584796eaf2c42d9efef85db63eb4be1b477d441b8447ae6cf3f"
+ },
+ "meta": {
+  "batch": "D9",
+  "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+  "botcopy": {
+   "path": "cache/botcopy/D9",
+   "taken": "2026-12-17 13:32 UTC"
+  },
+  "code": {
+   "b_D9.py": "c4f31810adeaa4bc9f84183bc854d8c8182591261d702259833d6f3eaf43208d",
+   "b_D9_gap.py": "b940612bacf0ad04c601557ec3bc3a57dea5364d013b5eaa929562ad20d1c6fe",
+   "guards_ref_d9.py": "de75c114e55410b5d817e4f633f2a65a3090cb05443c61b85a312569d8498b4d",
+   "lib.py": "1bd103fe755d5289a70a0889a2b893557fdc2e7c64e3e4ee7ecb148cc4099c0c",
+   "lib_engine.py": "0c0075eeccf5629afd56262e6ccae158b75a3df4f2ed2025a79f2c156c0e9b2a",
+   "lib_stats.py": "369b25b704717cecf093289f4e71683525703b6bb14ad3e6e861cb8ddf498ada",
+   "d9gap/harness.py": "114202c5392f85b6c9546b42ad2e6cb42beb8ebf0b8d798f9e4dce380c49512c",
+   "d9gap/frame.py": "e17edd3eaf4da71e3ff5686e1bd3a4761ba31450b944f15a63f7bce17506f682",
+   "d9gap/scen.py": "9d3d68a5aaea8269ce1fe015ddc0844eb7c51481bc953a9b1e3489172ed01d19",
+   "d9gap/inv.py": "c2fabed5793e93870f54f8e35d0b96917658f4a0a6d75d44f485e23735d5bac9"
+  },
+  "seeds": {
+   "D9.1": 20262117,
+   "D9.2": 20262118,
+   "D9.3": 20262119,
+   "D9.4": 20262120,
+   "D9.5": 20262121,
+   "D9.6": 20262122
+  },
+  "wall_s": 121.0325219631195
+ }
+}

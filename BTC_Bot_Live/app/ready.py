@@ -19,6 +19,48 @@ def _ok(name, ok, detail, todo=None, level='must'):
     return dict(name=name, ok=bool(ok), detail=detail, todo=None if ok else todo, level=level)
 
 
+import re
+# V0.11 stage 1 (FB-8): the one *key*.json outside secrets/ that is not a key file: the collector's point-in-time registry, as collector.seen_scan
+# writes it (data/collect/_seen/<file>.csv.keys.json, json.dump of {first CSV column: the row's 16-hex hash}). Anything else is flagged.
+_PAIR = r'\s*"(?:[^"\\]|\\.)*"\s*:\s*"[0-9a-f]{16}"\s*'
+_RUN = re.compile(r'(?:' + _PAIR + r',){1,1000}')                 # bounded: the match's own memory stays small on a registry of several MB
+_LAST = re.compile(_PAIR + r'\}\s*\Z')
+_CREDNAME = re.compile(r'key|secret|passphrase|passw|token|credential|private|signature|auth', re.I)    # none of these letters is a hex digit
+_KLC = {}
+FRAME_MAX_S = 1800          # V0.11 stage 1 (FB-10): the decision frame's age above which /ready is not ready (six 5-minute bars)
+
+
+def _registry(path):
+    """the file is the collector's row-key registry: its place and name (a _seen folder, <file>.csv.keys.json) and its whole content: one JSON
+    object whose every value is a 16-hex hash and no name looks like a credential. Read as text in one piece and checked by a regex in runs
+    of 1000 rows (no JSON objects are built: a registry of an 8 MB series is about 9 MB)."""
+    if not (os.path.basename(path).endswith('.csv.keys.json') and os.path.basename(os.path.dirname(os.path.abspath(path))) == '_seen'): return False
+    with open(path, encoding='utf-8', errors='replace') as f: t = f.read().strip()
+    if not t.startswith('{'): return False
+    if re.fullmatch(r'\{\s*\}', t): return True
+    i = 1
+    while True:
+        m = _RUN.match(t, i)
+        if m is None: break
+        i = m.end()
+    return bool(_LAST.match(t, i)) and _CREDNAME.search(t) is None
+
+
+def key_like(path):
+    """V0.11 stage 1 (FB-8, ctx keys_by_content): may a *key*.json outside secrets/ hold API credentials? Every such file counts (as in stage 0)
+    except the collector's point-in-time registry in its exact form (_registry: place, name and content), so the check fails closed: a key file
+    with any field names (camelCase, nested, a list), short values, escaped quotes, an empty or unreadable file are all flagged. The answer is
+    kept per (path, size, modification time): a registry is read again only when the collector rewrote it."""
+    try:
+        st = os.stat(path); ck = (path, st.st_size, st.st_mtime_ns)
+        if ck in _KLC: return _KLC[ck]
+        r = not _registry(path)
+    except OSError: return True
+    if len(_KLC) > 512: _KLC.clear()
+    _KLC[ck] = r
+    return r
+
+
 def check(home, ctx=None):
     """ctx (all optional): version, tests (app/test_results.json content), history_days, last_minute_age_s, rec_days, keys (per account: bool),
     modes (per account), margin_stage, harvest_mode, envelope_on, ai_authority, experiment, backups (count, last), f1, f2, f3, port, clock_offset_s."""
@@ -39,7 +81,22 @@ def check(home, ctx=None):
     except Exception: free = None
     out.append(_ok('מקום בדיסק', free is not None and free > 5, f'{free:.1f}GB פנויים' if free is not None else 'לא ידוע', 'לפנות לפחות 5GB (ההקלטות לבד עד הגבול שקבעת)'))
     hd = c.get('history_days'); out.append(_ok('היסטוריית מחירים', (hd or 0) > 3000, f'{hd} ימים' if hd else 'עוד לא נטענה', 'להמתין לסיום הטעינה הראשונה (עד 10 דקות)'))
-    age = c.get('last_minute_age_s'); out.append(_ok('מחיר חי', age is not None and age < 300, f'הדקה האחרונה לפני {int(age)} שניות' if age is not None else 'אין עדיין', 'לבדוק את החיבור לאינטרנט; הבוט מנסה שוב לבד'))
+    if 'live_age_s' in c:
+        # V0.11 stage 1 (FB-10): the live feed itself (the last trade received), and the decision frame's age as a separate fact
+        la = c.get('live_age_s'); fa = c.get('frame_age_s')
+        det = (f'העסקה האחרונה התקבלה לפני {int(la)} שניות' if la is not None else 'עוד לא התקבלה עסקה חיה') + (f" ({c.get('ws')})" if c.get('ws') else '')
+        if fa is not None: det += f' · מסגרת ההחלטה (נרות של 5 דקות) עד לפני {int(fa)} שניות' + (': הצעד של הנר האחרון ארוך או שהוא עוד רץ (ראה "שורת השירות")' if fa > 900 else '')
+        out.append(_ok('מחיר חי', la is not None and la < 120, det, 'לבדוק את החיבור לאינטרנט (ה-WebSocket של Bitstamp); הבוט מתחבר שוב לבד'))
+        # the frame the decisions read is a check of its own (a "must"): trades that still arrive no longer hide a decision loop that stopped
+        # (stage 0 failed it at 300 s, under the normal 5-minute bar plus the money step; FRAME_MAX_S is six bars)
+        out.append(_ok('מסגרת ההחלטה', fa is not None and fa < FRAME_MAX_S, f'הנר האחרון שההחלטות קראו (נרות של 5 דקות) עד לפני {int(fa)} שניות' if fa is not None else 'עוד לא נבנתה (הטעינה הראשונה של ההיסטוריה)',
+                       f'לולאת ההחלטות לא עדכנה את המסגרת יותר מ-{FRAME_MAX_S // 60} דקות: לבדוק את "שורת השירות" ואת היומן (שומר התקיעה מפעיל את המנוע מחדש אחרי 45 דקות בלי נר)'))
+    else:
+        age = c.get('last_minute_age_s'); out.append(_ok('מחיר חי', age is not None and age < 300, f'הדקה האחרונה לפני {int(age)} שניות' if age is not None else 'אין עדיין', 'לבדוק את החיבור לאינטרנט; הבוט מנסה שוב לבד'))
+    if 'sources' in c:
+        sl = c.get('sources') or []
+        out.append(_ok('מקורות נתונים מאחרים', not sl, 'כל המקורות בזמן' if not sl else ' · '.join(f"{x.get('name')}: {x.get('state')}" + (f" ({' · '.join(w_ for w_ in (x.get('why'), x.get('err') if x.get('err') and x.get('err') not in str(x.get('why') or '') else None) if w_)})" if (x.get('why') or x.get('err')) else '') for x in sl[:8]),
+                       'מקור שנכשל ברשת מנוסה שוב לבד; מקור שממתין מאחורי עבודה ארוכה של האוסף מתעדכן כשהיא נגמרת (דף "נתונים")', level='nice'))
     off = c.get('clock_offset_s'); out.append(_ok('שעון המחשב', off is None or abs(off) < 2, 'לא נמדד' if off is None else f'סטייה {off:+.1f} שניות', 'לסנכרן את השעון (הגדרות Windows > זמן > סנכרן)', level='nice'))
     rd = c.get('rec_days') or 0; out.append(_ok('הקלטות שניות', rd >= 7, f'{rd} ימים', 'להשאיר את הבוט רץ 7 ימים: אז נבדקים הסדר בתוך הדקה (R33/R38) וביטול המגן (F3)', level='wait'))
     keys = c.get('keys') or {}
@@ -50,7 +107,11 @@ def check(home, ctx=None):
         if not os.path.isdir(p): continue
         for dp, dn, fn in os.walk(p):
             for f in fn:
-                if 'key' in f.lower() and f.endswith('.json') and 'secrets' not in dp: leaks.append(os.path.relpath(os.path.join(dp, f), home))
+                if 'key' in f.lower() and f.endswith('.json') and 'secrets' not in dp:
+                    # V0.11 stage 1 (FB-8): by content (key_like); stage 0 flagged every *key*.json, so the collector's row-key registry
+                    # (data/collect/_seen/*.keys.json) read as API keys outside secrets/
+                    if c.get('keys_by_content') and not key_like(os.path.join(dp, f)): continue
+                    leaks.append(os.path.relpath(os.path.join(dp, f), home))
     out.append(_ok('מפתחות רק ב-secrets', not leaks, 'secrets/ קיימת' if os.path.isdir(sec) else 'secrets/ תיווצר כשתשמור מפתח', 'להעביר את הקבצים: ' + ', '.join(leaks[:3])))
     modes = c.get('modes') or {}
     out.append(_ok('מסחר אמיתי כבוי עד המשפט', True, ', '.join(f'{k}: {m}' for k, m in modes.items()) or 'אין חשבונות', None, level='info'))

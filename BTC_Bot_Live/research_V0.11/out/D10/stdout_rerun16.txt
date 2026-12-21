@@ -1,0 +1,6 @@
+16:46:01 D10 run start; arms ['D10.4'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+16:46:01 registered {'D10.4': '288e2c3b38ea5fd1'} rerun after bug fix, D-D10-16
+16:54:43 D10.4 main window done
+16:58:55 D10.4 S3 done
+16:58:58 D10.4 done 777 s
+16:58:58 D10 run end 777 s; PREREG 2b8d6648194dc2bf

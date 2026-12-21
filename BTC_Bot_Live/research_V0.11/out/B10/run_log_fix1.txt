@@ -1,0 +1,19 @@
+09:09:31 PREREG 2b8d6648194dc2bf registered files unchanged real
+09:09:31 registered infrastructure 8b78a3c2765c51d8 and 8 F-MULTI variants
+09:09:55 data ready 530 assets 23 s
+09:10:15 B10.2 250|f0|S1 done 44 s
+09:10:26 B10.2 250|f25|S1 done 55 s
+09:10:46 B10.2 1000|f0|S1 done 75 s
+09:11:04 B10.2 1000|f25|S1 done 93 s
+09:11:14 B10.2 250|f0|S2 done 103 s
+09:11:25 B10.2 250|f25|S2 done 114 s
+09:11:46 B10.2 1000|f0|S2 done 135 s
+09:12:08 B10.2 1000|f25|S2 done 157 s
+09:12:15 B10.3 U1|f0|S1 done 163 s
+09:12:19 B10.3 U1|f25|S1 done 168 s
+09:12:22 B10.3 U1|f0|S2 done 170 s
+09:12:24 B10.3 U1|f25|S2 done 173 s
+09:12:26 reproduction max abs diff 0.0 sim copies checked {'sim_copies': 36, 'sim_max_abs_diff': 0.0}
+09:12:26 summary {"B10.2-D|rebalcost": {"cells": 8, "own_met": 0, "cvar_better": 0, "max_dcvar_t": -1.561397273752693}, "B10.2-D|lag1": {"cells": 8, "own_met": 0, "cvar_better": 0, "max_dcvar_t": -1.5986671161538946}, "B10.2-D|fixlot": {"cells": 4, "own_met": 0, "cvar_better": 0, "max_dcvar_t": -1.626867296340924}, "B10.2-V|rebalcost": {"cells": 8, "own_met": 0, "cvar_better": 3, "max_dcvar_t": 0.15266082639127324}, "B10.2-V|lag1": {"cells": 8, "own_met": 0, "cvar_better": 2, "max_dcvar_t": 0.16181290170959026}, "B10.2-V|fixlot": {"cells": 4, "own_met": 0, "cvar_better": 1, "max_dcvar_t": 0.14076457064569028}, "B10.3|lag1": {"cells": 4, "own_met": 0, "cvar_better": 2, "max_dcvar_t": 0.6635409560667136, "sub_met": [false, true, false, true]}, "B10.3|fixlot": {"cells": 4, "own_met": 0, "cvar_better": 2, "max_dcvar_t": 0.7664214196602278, "sub_met": [false, true, false, false]}}
+09:12:26 written /home/user/0.01/BTC_Bot_Live/research_V0.11/out/B10/B10_fix1.json and the fix_round_1 key of B10.json
+09:12:26 done 175.0 s

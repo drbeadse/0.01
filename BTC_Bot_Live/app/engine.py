@@ -48,6 +48,7 @@ if STARTLK['on'] and __name__=='__main__' and ILK.guard_applies(HOME):
 import numpy as np,pandas as pd,websockets
 from aware import Aware
 from collector import Collector
+import collector as CLM
 import planner as PL
 import loop as LP, brainshadow as BSH, analyst as AN, fwdplan as FP, aibrain as AB, ruletest as RT, pathmodel as PM, localbrain as LBR, audit as AUD, obmodel as OBM
 import registry as REG, events as EVT, futuremap as FM, alloc as ALC
@@ -207,15 +208,60 @@ ENGINE_V006.update(hb_pulse='V0.11: הדופק (heartbeat.csv, מה שהשומר
                    ops_isolated='V0.11: כל משימת רקע של הדקה (הממשל, החיות, בריאות הזירה, התאומים, שורת השירות) בחוט משלה עם מגבלת זמן; משימה תקועה מדווחת פעם אחת ולא מעכבת את האחרות, והדקה לא ממתינה יותר מ-5 שניות לנעילה של חשבון')
 # V0.11 (stage 0, batch B9: RISK-1 of the audits, the report's section 2.ב), with its own switch (off = V0.10's behaviour)
 ENGINE_V006.update(one_down_only='V0.11: ההחלטה האחת בכסף אמיתי רק מורידה את החשיפה מתחת ל-V7 בלי אישור שלך; צעד מעל V7 רק אחרי לחיצה ו-24 שעות, ולא יותר מהחלק והגבול שאישרת')
+# V0.11 stage 1 (batch F1: the field bugs FB-1..FB-4 of the V0.10 run), each with its own switch (off = stage 0's behaviour)
+ENGINE_V006.update(hist_replay='V0.11: דף ההיסטוריה עובד שוב, כל החלקים שלו (replay.build: הקוד הקפוא של V7 מתאריך ההתחלה, יום אחרי יום, הדירוג בדיעבד והציפיות מול המציאות; אותם קלטים נותנים אותן החלטות עבר)',
+                   integrity_truthful='V0.11: "החלטות קודמות השתנו" אמיתי: מספר אמיתי (לא -1), פנקס שאוחד או שוחזר מתחיל השוואה חדשה עם סיבה, והתראה פעם אחת לכל השוואה שרצה (גם כשהנר שלה נעצר לפני ההתראה)',
+                   views_cached='V0.11: הדירוג (/api/audit) ונקודת הבסיס (/api/basepoint) עונים מיד מהתוצאה השמורה, ועבודה ברקע בונה אותן מחדש',
+                   view_tmp_safe='V0.11: רשימת קבצים של תצוגה מדלגת על קבצים זמניים של כתיבה אטומית ועל קובץ שנעלם (בלי FileNotFoundError)')
+# V0.11 stage 1 (batch F2: the field bugs FB-6..FB-10 of the V0.10 run, truthful status and panels), each with its own switch (off = stage 0's behaviour)
+ENGINE_V006.update(swing_truth='V0.11: דף הבקרה ודוח הפספוסים מראים אם התנודה הקצרה סוחרת בכסף אמיתי לפי מה שנתיב הכסף בודק (safety.swing_real וגם האישור), לא לפי האישור לבדו',
+                   learning_one_record='V0.11: בלוק המערכת והבדיקה העצמית קוראים רשומה אחת של השכבה הלומדת (גם ריצה מלפני ההפעלה, מהקובץ learn/latest.json)',
+                   keyscan_content='V0.11: הבדיקה "מפתחות רק ב-secrets" מסמנת כל קובץ *key*.json מחוץ ל-secrets כמו קודם, חוץ מרשימת מפתחות השורות של האוסף בצורתה המדויקת (מקום, שם ותוכן)',
+                   ready_live_truth='V0.11: "מחיר חי" בדף המוכנות הוא העסקה החיה האחרונה שהתקבלה; מסגרת ההחלטה היא בדיקה נפרדת (נכשלת אחרי 30 דקות); מקורות נתונים מאחרים מוצגים עם הסיבה',
+                   uptime_v2='V0.11: הזמינות נספרת בדקות שונות, וכל דקה חסרה מסווגת: הבוט לא רץ (לפי זמן ההפעלה של התהליך), רץ בלי דופק (שינה או קפיאה), הפסקה קצרה, או דופק דליל מלפני V0.11',
+                   panels_truth='V0.11: לוח ריק אומר למה ומתי יתמלא; מצב השוק ותחזית התנודתיות מוצגים מיד כשהם מחושבים ונשמרים להפעלה הבאה')
+# V0.11 stage 1 (batch F3: the field bugs FB-11..FB-14 of the V0.10 run, speed and memory on a 4 GB PC), each with its own switch (off = stage 0's behaviour)
+ENGINE_V006.update(view_cache='V0.11: התצוגות הכבדות (x28, שני הספרים, דף הדירוג, הדירוג מול המטרה, החשבונות) עונות מיד מזיכרון, עם הגיל שלהן, ומחושבות מחדש ברקע; בקשה לא מחכה להן יותר מהתקציב',
+                   forecast_cache='V0.11: תחזית הטווח היומית של V4 נשמרת בתוך היום ומחושבת מחדש רק ביום חדש או כשהנרות שלה השתנו (אותה תחזית בדיוק)',
+                   short_twins_job='V0.11: שני תאומי השורט על הנייר (פעם בשעה) מחושבים אחרי שהתוכניות לכסף האמיתי נמסרו, לא בתוך נתיב הכסף',
+                   slo_v2='V0.11: זמן המעבד של כל שלב, ההמתנה של נתיב הכסף, המחקר שרץ לידו, והחלק של הנרות שהתוכנית שלהם בוצעה תוך 60 שניות, בשורת השירות',
+                   stream_load='V0.11: היסטוריית הדקות נקראת בחלקים ישר לחוצץ האחד, בלי העותקים המלאים של הטעינה (אותו חוצץ בדיוק, פחות זיכרון בהפעלה)')
+# V0.11 stage 1, batch F4 (FB-15): critical events kept in an outbox until a channel delivers them, and shown on every page meanwhile
+ENGINE_V006.update(alert_outbox='V0.11: עצירות, תקלות במנוע, התראות שלמות, הפסדים בכסף אמיתי ודולרים בלי בעלים נשמרים בתיבת יציאה עד שהם מגיעים לטלפון, ומוצגים בכל דף כל עוד שום ערוץ לא עובד')
+# V0.11 stage 1, batch P58 (the owner's decision, task 58): the pages show the decision threshold as the minimum move, not the fee; an alert
+# when CEX.IO starts charging; the rules page's governance for changes that make trading more aggressive
+ENGINE_V006.update(fee_display_min_move='V0.11: הדפים והדוחות מראים את סף ההחלטה כתנועה מינימלית ולא את שיעור העמלה (העמלות נשארות בספרים בלבד); כבוי = התצוגה של שלב 0',
+                   fee_charge_alert='V0.11: התראה כש-CEX.IO מתחילה לגבות עמלה (מילוי בכסף אמיתי שהעמלה שלו, מהבורסה או מבדיקת היתרה, גדולה מ-0), כי ההחלטות לא סופרות עמלה',
+                   rules_gov='V0.11: שינוי מדף הכללים שהופך את המסחר לאגרסיבי יותר (אחוז נמוך יותר, מסלול שנדלק, גבול שעולה) ממתין 24 שעות וניתן לביטול; הקטנת סיכון חלה מיד')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
 except Exception: pass
+# V0.11 stage 1, batch MB1A: the typed switch registry (M1, policy.py), the persisted guard state (M7, tradestate.py) and the audit journal,
+# approvals, manifest and renewal list (T4/T3, auditlog.py). The 'enforce' section (one key per mechanism) and the page's changes to it
+# (state/enforce_set.json, applied over config.json at every start, as engine_safety_set.json)
+import policy as POL, auditlog as ALG, tradestate as TST
+POL.set_engine_switches(ENGINE_V006)
+try:
+    for k_,x_ in (json.load(open(f'{HOME}/state/enforce_set.json',encoding='utf-8')) or {}).items():
+        if k_ in POL.ENFORCE: conf.setdefault('enforce',{})[k_]=x_.get('v')
+except Exception: pass
+EN=lambda k: POL.mode(conf.get('enforce'),k)       # one key of the enforce section (off / shadow / on; missing: the declared default)
+# V0.11 stage 1, batch P58: the minimum-move policy (minmove.py, config "move_policy") and the tax profile (config "tax": profile), with the rules
+# page's changes (state/move_policy_set.json, state/tax_set.json) applied over config.json at every start, as enforce_set.json
+import minmove as MMV
+import hvgate as HVG                # V0.11 stage 1, batch H61 (task 61): the harvest's R3 gate measured on paper, rule G1, the owner's proposals
+for f_,sec_ in (('move_policy_set.json','move_policy'),('tax_set.json','tax')):
+    try:
+        for k_,x_ in (json.load(open(f'{HOME}/state/{f_}',encoding='utf-8')) or {}).items(): conf.setdefault(sec_,{})[k_]=x_.get('v')
+    except Exception: pass
+TRLM.set_hygiene(EN('hygiene'))      # V0.11 stage 1 (MB1B, X2): research runs: PREREG first, every run counted (trials.py; off = stage 0)
 try: MGN.FROZEN_LIVE=FRZ('margin_live')
 except Exception: pass
 def frozen_view():
     """V0.06: what is frozen, why, and how to bring it back"""
     return dict(ok=True,items=[dict(key=k_,he=v_[0],why=v_[1],frozen=FRZ(k_)) for k_,v_ in FREEZE.items()],how='להפשרה: config.json, "freeze": {"<מפתח>": false}, והפעלה מחדש')
 import tf28 as TF28, histstore as HST, candlex as CDX, costs as CST, measure as MSR, stamp as STM, gapaudit as GAP, lessons as LSN, learn28 as L28, unified as UNI     # 9.9.24: the 28 frames, the full history, measured percents, the gap audit, the error loop, the stamp, the unified snapshot
+import viewcache as VCH                                                       # V0.11 stage 1, batch F3 (FB-11): the heavy views from a cache
 import tlsfix as TLSF, liveness as LIV, loopseed as LSD, mergebuf as MGB, barcache as BCH, v7lab as VLB, tradeplan as TPL, constants as KST, arena as ARN, diversity as DIV, consensus as CNS, execlearn as XL, autoresearch as ARS
 CNS.FAILED_ZERO=bool(ES('board_failed_zero',True))      # V0.06: a part whose record is clearly worse than a coin loses its floor weight
 TLS_MODE=TLSF.install(bool(ES('tls_os_check')))     # 9.9.7: HTTPS certificates checked as the operating system does (see tlsfix.py), before any thread opens a connection
@@ -246,6 +292,7 @@ L=threading.Lock(); live={}; LOT=threading.Lock(); lastp=[None]
 # 9.9.4: heavy jobs at full size; the computer decides when and in which order (health.py, config.json "jobs")
 JOBS=HLT.Heavy(HOME,log=lambda *a: log(*a),full_size=bool((conf.get('jobs') or {}).get('full_size',True)),aging=bool((conf.get('jobs') or {}).get('aging',True)),
                busy_fn=(lambda: money_busy()) if (conf.get('jobs') or {}).get('wait_money_path',True) else None); OTHERS={'list':[],'t':0}
+HLT.configure(conf.get('jobs') or {})      # V0.11 stage 1, batch F3 (FB-13, FB-14): research never beside the money step, its CPU budget, the RAM guard (health.py)
 def money_busy():
     """9.9.4: True while this bar's money path runs (from the start of the bar's work until the plans are delivered, at most 10 minutes)."""
     try: return bool(CYC.get('t0')) and CYC.get('money_s') is None and time.time()-float(CYC['t0'])<600
@@ -263,6 +310,7 @@ def log(*a):
     except Exception: pass
 import atomicio as AIO
 if os.name=='nt' and (conf.get('engine_safety') or {}).get('replace_retry',True): AIO.install_replace_retry(True)   # 9.9.4: see atomicio.replace_retry
+AIO.SAFE_LIST[0]=lambda: bool(ES('view_tmp_safe'))      # V0.11 stage 1 (FB-4): listings skip the temporary files of atomic writes (atomicio.list_files)
 MIGR995=migrate_995()          # 9.9.5: the on-chain data on, once (see migrate_995)
 def wjson(path,obj,**kw):
     """9.9.3 (audit I4): JSON written atomically and fsync'ed (engine_safety.fsync_writes; off = atomic replace without fsync)."""
@@ -291,7 +339,11 @@ def tg_loop():
         if TGD['dropped']:
             n_=TGD['dropped']; TGD['dropped']=0; t=f'({n_} הודעות קודמות לא נשלחו: טלגרם לא היה זמין והתור מלא)\n'+t
         for k_ in range(2 if ES('tg_retry') else 1):          # 9.9.3: one more try after 5 s
-            try: tg_send(t); break
+            try:
+                tg_send(t)
+                try: OB.delivered(t)            # V0.11 F4 (FB-15): a critical event the queue delivered leaves the outbox
+                except Exception: pass
+                break
             except Exception as e:
                 log('telegram failed:',type(e).__name__)
                 if k_==0 and ES('tg_retry'): time.sleep(5)
@@ -302,11 +354,88 @@ def tg_now(t):
         d=json.dumps({'chat_id':conf['telegram_chat_id'],'text':t}).encode(); r=urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/sendMessage",d,{'Content-Type':'application/json'})
         o=json.loads(urllib.request.urlopen(r,timeout=20).read() or b'{}'); return bool(o.get('ok')),None if o.get('ok') else str(o.get('description') or 'נדחה')[:200]
     except Exception as e: return False,type(e).__name__
+import outbox as OBX, re as RE_            # V0.11 stage 1, batch F4 (FB-15): the critical-event outbox
+def tg_configured(): return bool(conf.get('telegram_token') and conf.get('telegram_chat_id'))
+OB=OBX.Outbox(f'{HOME}/state/outbox.json',send=lambda t: tg_now(t),configured=tg_configured,log=lambda *a: log(*a)); OBW=threading.Event()
+def alert(kind,t):
+    """V0.11 stage 1, batch F4 (FB-15, engine_safety.alert_outbox, default on): a critical event (a stop, an engine error, an integrity alarm,
+    a real-money loss, dollars with no owner). It is kept in state/outbox.json until a channel delivers it, retried with a back-off, and every
+    page shows it while no channel works (/api/bar 'alerts'); stage 0 put it on the bounded Telegram queue, which dropped it at once without
+    Telegram and after two failed tries with it (and a restart lost the queue). The event still goes on that queue too when Telegram is
+    configured (stage 0's message, at once); the queue's delivery takes it out of the outbox, and the outbox sends it itself only when the queue
+    has not delivered it within OBX.QUEUED_S. Off: tg(t), stage 0."""
+    if not ES('alert_outbox',True): return tg(t)
+    try: OB.put(kind,t,queued=tg_configured()); OBW.set()
+    except Exception: pass
+    tg(t)            # the stage-0 push as well (it goes nowhere without Telegram); the outbox retries it when the queue does not deliver it
+def outbox_loop():
+    """V0.11 F4 (FB-15): delivers the outbox: at once after a new event, else every 30 s (each event backs off on its own)"""
+    while True:
+        OBW.wait(30.); OBW.clear()
+        try: OB.ingest(f'{HOME}/state/outbox_in.jsonl'); OB.pump()       # and what the guardian could not send (its own process)
+        except Exception: log('outbox',traceback.format_exc()[-300:])
+TG_TOKEN_RE=RE_.compile(r'^\d{5,12}:[A-Za-z0-9_-]{30,64}$'); TG_CHAT_RE=RE_.compile(r'^(-?\d{3,20}|@[A-Za-z0-9_]{5,32})$')
+def tg_find_chat(token):
+    """V0.11 F4 (FB-15): the chat of the last message the owner sent to his bot (getUpdates), so the setup needs only the token and one
+    message sent from the phone. Returns (chat_id, None) or (None, why). The token is never returned or logged."""
+    try:
+        o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{token}/getUpdates"),timeout=20).read() or b'{}')
+        if not o_.get('ok'): return None,str(o_.get('description') or 'נדחה')[:160]
+        for u_ in reversed(o_.get('result') or []):
+            c_=((u_.get('message') or u_.get('channel_post') or {}).get('chat') or {}).get('id')
+            if c_ is not None: return str(c_),None
+        return None,'לא נמצאה הודעה: שלח הודעה כלשהי לבוט שלך בטלגרם ונסה שוב'
+    except Exception as e_: return None,type(e_).__name__
+def tg_setup(token,chat):
+    """V0.11 F4 (FB-15): the control page's setup: checks the token's form, finds the chat when it is not given, saves both in config.json
+    (atomically; the rest of the file as it was), uses them at once (no restart), sends a test message and delivers what waits in the outbox.
+    The answer never carries the token."""
+    token=str(token or '').strip(); chat=str(chat or '').strip()
+    if not TG_TOKEN_RE.match(token): return dict(ok=False,error='הטוקן לא בצורה הנכונה (מספר, נקודתיים, ואחריהם כ-35 תווים; מקבלים אותו מ-BotFather בטלגרם)')
+    if chat and not TG_CHAT_RE.match(chat): return dict(ok=False,error='מספר הצ׳אט לא בצורה הנכונה (מספר, או ריק כדי שהבוט ימצא אותו)')
+    if not chat:
+        chat,why_=tg_find_chat(token)
+        if not chat: return dict(ok=False,error='מספר הצ׳אט לא נמצא: '+str(why_))
+    p_=f'{HOME}/config.json'; c_=rjson(p_,None)
+    if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא; לא נשמר דבר')
+    old_=(conf.get('telegram_token'),conf.get('telegram_chat_id'))
+    c_['telegram_token']=token; c_['telegram_chat_id']=chat
+    try: AIO.write_json(p_,c_,fsync=True,indent=1)
+    except Exception as e_: return dict(ok=False,error=f'config.json לא נכתב ({type(e_).__name__}); לא נשמר דבר')
+    conf['telegram_token']=token; conf['telegram_chat_id']=chat
+    ok_,er_=tg_now('✅ בוט הביטקוין: ההתראות לטלפון הוגדרו. מעכשיו עצירות, תקלות, התראות שלמות והפסדים בכסף אמיתי יגיעו לכאן.')
+    if ES('alert_outbox',True): OB.mark(ok_,er_)
+    if not ok_:
+        conf['telegram_token'],conf['telegram_chat_id']=old_; c_['telegram_token']=old_[0] or ''; c_['telegram_chat_id']=old_[1] or ''
+        try: AIO.write_json(p_,c_,fsync=True,indent=1)
+        except Exception: pass
+        return dict(ok=False,error='הודעת הבדיקה לא נשלחה ('+str(er_)+'); ההגדרה הקודמת נשארה')
+    n_=OB.pump(force=True) if ES('alert_outbox',True) else 0
+    log('telegram set up from the control page; outbox delivered',n_); return dict(ok=True,chat_set=True,delivered=n_,note='נשלחה הודעת בדיקה'+(f' ו-{n_} התראות שחיכו' if n_ else ''))
+def alerts_view():
+    """V0.11 F4 (FB-15): the readiness card of the control page: the channel, the outbox and the last test; and (FB-17) the backups"""
+    try: OB.ingest(f'{HOME}/state/outbox_in.jsonl')       # what the guardian could not send
+    except Exception: pass
+    v_=OB.view(); bk_=None; up_=None
+    try: bk_=TL.backup_status(HOME)
+    except Exception: pass
+    try: up_=UPG.upgrade_status(HOME)          # V0.11 F4 (FB-18): the last upgrade and the way back (ROLLBACK.cmd)
+    except Exception: pass
+    return dict(ok=True,on=bool(ES('alert_outbox',True)),telegram=tg_configured(),outbox=v_,banner=OB.banner() if ES('alert_outbox',True) else None,backup=bk_,upgrade=up_,
+                how=['בטלגרם: פתח שיחה עם BotFather, שלח /newbot ובחר שם; תקבל טוקן.','שלח הודעה כלשהי לבוט החדש שלך (כדי שהבוט ימצא את מספר הצ׳אט).','הדבק כאן את הטוקן ולחץ "שמור ובדוק". מספר הצ׳אט נמצא לבד.'])
 A=Aware(HOME,notify=tg); FA=FillAudit(HOME)
 def live_notify(t):
     tg(t)
     try: A.ev('live',t,True,60)
     except Exception: pass
+def _live_critical(kind,t):
+    """V0.11 F4 (FB-15): an executor's critical push (livebot._event: a halt, a loss cap, dollars with no owner, the money path failing) goes
+    to the outbox and to the awareness events; with engine_safety.alert_outbox off it is the plain push (live_notify), as stage 0"""
+    if not ES('alert_outbox',True): return live_notify(t)
+    alert(kind,t)
+    try: A.ev('live',t,True,60)
+    except Exception: pass
+live_notify.critical=_live_critical
 # ---------- data ----------
 def geturl(u,p=None):
     r=urllib.request.Request(u,headers={'User-Agent':'btc-paper-bot','Accept':'application/json'}); return urllib.request.urlopen(r,timeout=60).read()
@@ -535,7 +664,7 @@ try: SIMRT=make_rt(W7)
 except Exception as e_:
     SIMRT=None; SIMRT_ERR[0]=f'{type(e_).__name__}: {e_}'[:200]; print('real-money twin disabled:',e_)
     if ES('simrt_money_fail',True):               # V0.11 (S0-16): said once at the start (each bar with an account that trades is then a money-path failure)
-        try: tg('⚠️ התאום לכסף האמיתי (SIMRT) לא נטען בהפעלה: אין תוכניות לכסף האמיתי עד שהבוט יופעל מחדש. '+SIMRT_ERR[0][:150])
+        try: alert('money','⚠️ התאום לכסף האמיתי (SIMRT) לא נטען בהפעלה: אין תוכניות לכסף האמיתי עד שהבוט יופעל מחדש. '+SIMRT_ERR[0][:150])
         except Exception: pass
 def funding_gate(fu,index):
     # round 7: the range buy is skipped on day D when day D-1's funding was at or above its trailing 365-day median (120 days minimum)
@@ -648,8 +777,8 @@ def opps_job():
     OPPS['busy']=True
     try:
         t0=time.time(); m,pr,I_,F=CUR['m'],CUR['pr'],CUR['I'],CUR['F']; day=CUR.get('day')
-        r,gd,fp=rt_history(m,pr,I_,F,'2013-01-01')
-        o=OPP.audit(r['days'],pr['E0'],pr['d'].close,r.get('L'),gd)
+        r,gd,fp=rt_history(m,pr,I_,F,'2013-01-01'); HLT.checkpoint()          # V0.11 F3 (FB-13): research pauses between its parts while a money step runs
+        o=OPP.audit(r['days'],pr['E0'],pr['d'].close,r.get('L'),gd); HLT.checkpoint()
         t1=time.time()
         try: o['swing_map']=OPP.swing_map(m); o['swing_map']['built_sec']=round(time.time()-t1,1)       # 7.5: every swing at every scale, on the minute data
         except Exception as e_: o['swing_map']={'error':f'{type(e_).__name__}: {e_}'[:200]}; log('swing map',traceback.format_exc()[-300:])
@@ -686,8 +815,8 @@ def lab_daily(m,rt_days):
                 h_=pd.read_csv(f'{HOME}/state/{f_}'); tc='t'
                 sr=pd.Series(h_[vc].values,index=pd.to_datetime(h_[tc],utc=True)).resample('1D').last().dropna(); sr.index=sr.index.normalize(); ext[f_]=sr
             except Exception: pass
-        X7['lab'].daily(m,rt_days,states=X7['states'],fees=fees,ext_values=ext)
-        X7['sw'].daily(m)
+        X7['lab'].daily(m,rt_days,states=X7['states'],fees=fees,ext_values=ext); HLT.checkpoint()      # V0.11 F3 (FB-13)
+        X7['sw'].daily(m); HLT.checkpoint()
         try: R13.run(HOME,m,log)
         except Exception: log('round 13',traceback.format_exc()[-300:])
     except Exception as e: X7['err']=f'{type(e).__name__}: {e}'[:200]; log('lab daily',traceback.format_exc()[-500:])
@@ -805,6 +934,8 @@ def verify_job(quick=False):
     except Exception: log('verify',traceback.format_exc()[-400:])
     finally: VER['busy']=False
 def _files(d,pat=None):
+    if AIO.safe_on():          # V0.11 stage 1 (FB-4): a file renamed or deleted while it is listed is skipped, not the rest of the folder
+        return [dict(name=f,kb=round(sz/1024,1),age_h=round((time.time()-mt)/3600,1)) for f,sz,mt in AIO.list_files(d,pat)]
     out=[]
     try:
         for f in sorted(os.listdir(d)):
@@ -890,6 +1021,9 @@ def auth_sync():
 TL.BACKUP_CFG.update({k_:v_ for k_,v_ in (conf.get('backup') or {}).items() if k_ in TL.BACKUP_CFG})      # V0.02: the full backup (config.json "backup")
 REG.SAFE.update({k_:bool(v_) for k_,v_ in RSF('registry').items() if k_ in REG.SAFE})          # 9.9.3 batch C4: recheck and caveats
 for M_,sec_ in ((HNS,'harness'),(FAC,'factory'),(LRN,'learning'),(MS,'missed'),(RGM,'forecasts'),(HZM,'forecasts'),(PLG,'forecasts')): M_.SAFE.update({k_:bool(v_) for k_,v_ in RSF(sec_).items() if k_ in M_.SAFE})
+try: CLM.SAFE.update(lanes=bool(cfgv('data','collect_lanes',True)),seen_s=float(cfgv('data','collect_seen_s',600) or 600))      # V0.11 stage 1 (FB-10): the collector's two lanes
+except Exception: pass
+OPS.SAFE['uptime_v2']=bool(ES('uptime_v2',True))      # V0.11 stage 1 (FB-10): uptime by distinct minutes, with the cause of every long gap
 LOOP.test_check=lambda tid: REG.recheck(tid,S.get('price'))                                     # a family's 'passed' recomputed (R3 at the price now)
 def _route_check(route):
     """9.9.3 (K3): before a promotion to real money is accepted, the route's own test computed again on today's data."""
@@ -914,9 +1048,14 @@ def acct_cfg(name):
     for k_,v_ in ACM.settings(name).items():
         if isinstance(v_,dict) and isinstance(c.get(k_),dict): c[k_].update(v_)
         else: c[k_]=v_
+    c['enforce']=dict(conf.get('enforce') or {})          # V0.11 stage 1 (MB1A): the executor reads the enforce section too
+    c['move_policy']=dict(conf.get('move_policy') or {})  # V0.11 stage 1 (P58): and the minimum-move policy
     return c
 def notify_for(label,main):
-    return live_notify if main else (lambda t: live_notify(f'[{label}] {t}'))
+    if main: return live_notify
+    def n_(t): live_notify(f'[{label}] {t}')
+    n_.critical=lambda k_,t: _live_critical(k_,f'[{label}] {t}')       # V0.11 F4 (FB-15): the account's critical pushes to the outbox too
+    return n_
 try: LVB=LV.LiveBot(HOME,cfg=acct_cfg('main'),notify=live_notify,log=log)
 except Exception as e_: LVB=None; print('live executor failed to start:',e_)
 if LVB is not None: ACCTS['main']=LVB; LVB.depth_fn=lambda side: book_depth(side)          # 9.9: the depth split reads the recorder's book (only when exec_split is on)
@@ -945,6 +1084,7 @@ if cfgv('scen','enabled',True):
 for b_ in ACCTS.values(): b_.scen=SCN
 def _hook_tests():
     for b_ in ACCTS.values(): b_.test_check=lambda tid: REG.recheck(tid,S.get('price'))     # 9.9.8: a real route's own test, recomputed at the price now
+    for b_ in ACCTS.values(): b_.fill_audit_fn=lambda: S.get('fill_audit')                  # V0.11 stage 1 (H61): the fill audit for the paper ladders' fill model
 _hook_tests()
 def scen_signals(r7):
     """V7's signals of today for the paper run: the core target of the decision day and the range buy placed in this window (its level, its
@@ -963,9 +1103,24 @@ def scen_signals(r7):
     return out
 def bot_of(path,b=None):
     n_=_q(path,'acct') or (b or {}).get('acct') or 'main'; return ACCTS.get(n_)
-def load_base():
+def base_files():
     h=sorted(f for f in os.listdir(f'{HOME}/data/historical') if f.endswith('.csv.gz'))[-1]; u=sorted(f for f in os.listdir(f'{HOME}/data/updates') if 'latest' in f)[-1]
-    return M.load(NS(hist=f'{HOME}/data/historical/{h}',latest=f'{HOME}/data/updates/{u}',cut=None))
+    return f'{HOME}/data/historical/{h}',f'{HOME}/data/updates/{u}'
+def load_base():
+    h,u=base_files()
+    return M.load(NS(hist=h,latest=u,cut=None))
+SLD={}
+def stream_base():
+    """V0.11 stage 1, batch F3 (FB-14, engine_safety.stream_load, default on): the minute history read in chunks straight into the one buffer
+    (mergebuf.stream): the same buffer, to the last bit, as merge_base(load_base()) without the frozen loader's 4-5 full copies at the start.
+    None (the old way, said in the log) when the switches of the buffer are off or the files are not in the shape it reads exactly."""
+    if not (ES('merge_view') and ES('merge_fast')): return None
+    t0_=time.time()
+    try: b_=MGB.stream(base_files())
+    except Exception as e_: SLD.update(ok=False,why=f'{type(e_).__name__}'); log('stream load failed, the old way:',type(e_).__name__); return None
+    if not b_.ok: SLD.update(ok=False,why=b_.why); log('stream load off for this run (the old way):',b_.why); return None
+    MBUF['buf']=b_; SLD.update(ok=True,secs=round(time.time()-t0_,1),mb=round(b_.arr.nbytes/2**20),minutes=b_.nb)
+    log('loaded',b_.nb,'minutes; merge view on: read straight into one buffer of',b_.cap,'minutes,',SLD['mb'],'MB, in',SLD['secs'],'s (stream load)'); return b_.base
 MFL=[0]
 MGC={}
 def _m0_sorted(m0):
@@ -1173,16 +1328,56 @@ def _oc_expected_note(counts,exp_=None):
     for k_,v_ in counts:
         if v_ is not None and k_ in exp_: oc_consume(k_)
     return t_
-def integrity_alarms(counts):
+import ledgercheck as LCK          # V0.11 stage 1 (FB-2): the paper accounts' integrity check, truthful (see ledgercheck.py for the root cause)
+ICMP={}; IINFO={}; IALARM=('V7','V6','V5','V4','V3','D')
+def ledger_changed(name,prev,new,mode='abs',track=False):
+    """V0.11 stage 1 (FB-2, engine_safety.integrity_truthful, default on): the past decisions of a paper account that moved between its last
+    ledger and this run (a count, never -1), recorded in state integrity_info, and the count kept as not yet alarmed (ICMP, name -> the
+    changes counted since its last alarm line), so its alarm is raised once per comparison and not again from a cached result on the bars
+    between its daily runs, and a comparison whose bar stopped before the alarm line (a failure after the paper blocks) is alarmed at the
+    next bar's alarm line instead of being lost. Off: stage 0's expression exactly (ledgercheck.legacy: -1 when the new run has fewer rows
+    than the old file)."""
+    if not ES('integrity_truthful'): return LCK.legacy(prev,new,mode,track)
+    r_=LCK.compare(prev,new,mode,track)
+    if name in IALARM: ICMP[name]=int(ICMP.get(name) or 0)+int(r_['changed'])
+    IINFO[name]=dict(r_,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime()),prep=PPR.get('n'),prev_rows=int(len(prev)),new_rows=int(len(new)))
+    try: set_(integrity_info=dict(IINFO))
+    except Exception: pass
+    # instrumentation for the field report: which account, which preparation (a preparation repeated every bar shows here), what moved and from when
+    if r_['changed']: log('integrity',name,f"changed {r_['changed']} (removed {r_['removed']}, added {r_['added']}) from {r_['first']}, old record to {r_['last']}, rows {len(prev)} -> {len(new)}, prep {PPR.get('n')}")
+    return int(r_['changed'])
+def ledger_prev(name,path,prev,start):
+    """V0.11 stage 1 (FB-2): the ledger read when the engine starts, or None when it is not this account's record (ledgercheck.provenance:
+    bytes the engine did not write, another start, or rows a lineage merge added): the first run then starts a new comparison, with the
+    reason in state integrity_info, instead of an alarm about rows that were never this account's decisions."""
+    if prev is None or not ES('integrity_truthful'): return prev
+    try: own_,why_=LCK.provenance(HOME,path,start)
+    except Exception: return prev
+    if own_: return prev
+    IINFO[name]=dict(reset=why_,changed=None,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))
+    try: set_(integrity_info=dict(IINFO))
+    except Exception: pass
+    log('integrity',name,'the comparison starts again:',why_); return None
+def ledger_stamp(path,start,rows):
+    """V0.11 stage 1 (FB-2): the ledger the engine has just written, stamped (state/ledger_stamps.json), so a later start knows it as its own"""
+    if not ES('integrity_truthful'): return
+    try: LCK.stamp(HOME,path,start,rows)
+    except Exception: log('ledger stamp',traceback.format_exc()[-200:])
+def integrity_alarms(counts,fresh=None):
     """9.9.5: the integrity alarms of V7..D after the history block, one place. counts: ((name, changed decisions or None), ...).
-    An account that expects an on-chain change on purpose gets the note instead of its alarm (once its comparison ran); the others as before."""
+    An account that expects an on-chain change on purpose gets the note instead of its alarm (once its comparison ran); the others as before.
+    V0.11 stage 1 (FB-2): fresh = the comparisons not yet alarmed (ICMP: name -> changes counted since its last alarm line, under
+    engine_safety.integrity_truthful). Each is alarmed once, with its own count, and taken out; the others' cached results are not alarmed
+    again (stage 0 sent the Telegram alarm and set the error again on every bar between the daily runs). A comparison made in a bar that
+    stopped before this line stays in fresh and is alarmed here at the next bar (V4, V5 and V6 report no cached count on that bar)."""
+    if fresh is not None: counts=tuple((k_,fresh.pop(k_) if k_ in fresh else None) for k_,v_ in counts)
     exp_={k_ for k_,_ in counts if oc_expected(k_)}
     if exp_: oc_expected_note(counts,exp_)
     for k_,v_ in counts:
         if v_ in (None,0) or k_ in exp_: continue
         if k_=='V6': set_(error='החלטות קודמות של V6 השתנו'); log('V6 integrity',v_); continue
         nm_='' if k_=='D' else f'של {k_} '
-        tg(f'⚠️ {v_} החלטות קודמות {nm_}השתנו. לבדוק את הנתונים.'); set_(error=f'החלטות קודמות {nm_}השתנו')
+        alert('integrity',f'⚠️ {v_} החלטות קודמות {nm_}השתנו. לבדוק את הנתונים.'); set_(error=f'החלטות קודמות {nm_}השתנו')      # V0.11 F4 (FB-15): critical
 def onchain_last(cm):
     x=cm.CapMVRVCur.dropna() if 'CapMVRVCur' in cm.columns else pd.Series(dtype=float); return None if not len(x) else x.index[-1]
 def cm_frame():
@@ -1342,6 +1537,38 @@ def light_I(m,pr):
     d=M.bars(m,'1D'); d.index=d.index-pd.Timedelta(days=1); idx=d.index; dt_=idx+pd.Timedelta(days=1); b5=M.bars(m,'5min'); day=np.clip(np.searchsorted(idx.values,(b5.index-pd.Timedelta(seconds=1)).floor('D').values),0,len(idx)-1)
     Vd=pd.Series(d.volume.values,index=dt_).reindex(b5.index,method='ffill').fillna(0).values; qt=b5.index.year.values*4+b5.index.quarter.values
     return dict(idx=idx,dt=dt_,b5=b5,E0=pr['E0'].reindex(idx),Vd=Vd,newday=np.r_[True,day[1:]!=day[:-1]],quarter=np.r_[False,qt[1:]!=qt[:-1]],day=day,P={},size=None)
+# V0.11 stage 1, batch F3 (FB-12, engine_safety.forecast_cache, default on). Field report: 'forecast' took 226 s of one bar's money step. The
+# frozen V4 range forecast W4.forecast(b5,'1d') is a walk-forward over every day since the first minute, made again on every 5-minute bar,
+# although it depends only on the bars up to the first bar of the day's window (window(), features() and the fit read nothing later): within
+# a day only the open window's last bar number (t1) moves. It is kept here and only t1 is set; a new day, or any change in the bars up to the
+# day's first bar (a gap filled, a minute corrected: a hash of them), computes it again. Every engine_safety.forecast_check_n-th reuse is
+# computed in full and compared to the last bit; a difference switches the cache off for the run (logged). (Its 226 s were mostly waiting:
+# health.py, the research gate.) Off: W4.forecast on every bar (stage 0). tests/test_v011_f3.py FB-12a, b: the frame and the real-money twin's
+# core target are bit-identical.
+FC1={'key':None,'F':None,'off':False,'n':0,'stats':dict(fast=0,full=0,checks=0,mismatch=0)}
+def _fc_key(b5):
+    n_=len(b5); kt_=W4._keys(b5.index[max(0,n_-600):],'1d'); j_=np.flatnonzero(kt_[1:]!=kt_[:-1])      # the day's first bar, from the last 600 bars
+    if len(j_): e_=max(0,n_-600)+int(j_[-1])+2
+    else: k_=W4._keys(b5.index,'1d'); e_=int(np.flatnonzero(np.r_[True,k_[1:]!=k_[:-1]])[-1])+1      # no day turn in them: from all of them
+    h_=hashlib.blake2b(digest_size=16)
+    h_.update(np.ascontiguousarray(b5.index.asi8[:e_]))
+    for c_ in ('high','low','close'): h_.update(np.ascontiguousarray(b5[c_].to_numpy(dtype='float64')[:e_]))
+    return (str(b5.index.dtype),e_,h_.hexdigest())
+def forecast_1d(b5):
+    """W4.forecast(b5,'1d'), the same frame, made again only when a day's window or its bars changed (FC1 above)"""
+    if not ES('forecast_cache',True) or FC1['off']: return W4.forecast(b5,'1d')
+    try: key_=_fc_key(b5)
+    except Exception: return W4.forecast(b5,'1d')
+    if FC1['key']==key_ and FC1['F'] is not None:
+        F_=FC1['F'].copy(); F_.iat[-1,F_.columns.get_loc('t1')]=len(b5)-1; FC1['n']+=1; FC1['stats']['fast']+=1
+        nchk_=int(ES('forecast_check_n',36) or 0)
+        if nchk_>0 and FC1['n']%nchk_==0:
+            full_=W4.forecast(b5,'1d'); FC1['stats']['checks']+=1
+            try: pd.testing.assert_frame_equal(F_,full_,check_exact=True,check_freq=False)
+            except AssertionError as e_:
+                FC1['stats']['mismatch']+=1; FC1['off']=True; log('forecast cache: differs from the full forecast, off for this run',str(e_)[:200]); return full_
+        return F_
+    F_=W4.forecast(b5,'1d'); FC1.update(key=key_,F=F_.copy(),n=0); FC1['stats']['full']+=1; return F_
 def decide_v3(m,pr,start,I_=None):
     # the same call as the frozen V3 command line, profile core
     return V.simulate(I_ if I_ is not None else light_I(m,pr),start=start,capital=PARAM['capital'],**V.PROFILES['core'])
@@ -1648,11 +1875,11 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     sh=dict(window=bool(tgs_ is not None and tgs_<=.25),core_target=tgs_)
     RX=RTX.setdefault('acct',{}).setdefault(LVB.name,{'short':None,'short_t':0}) if LVB.name!='main' else RTX
     if RX['short'] is None or time.time()-RX['short_t']>3600 or RX.get('short_start')!=start:
-        c_=LVB.cfg['short']; out={}
-        for k_,roll,pc in (('broker',float(c_.get('broker_rollover_day_pct',.06))/100,.001),('margin',float(c_.get('margin_rollover_day_pct',.12))/100,.004)):
-            try: rs=decide_rt(m,pr,I_,F,start,float(cap),short=.5,roll=roll,pcost=pc,bot=LVB); out[k_]=rs
-            except Exception: log('short twin',traceback.format_exc()[-300:])
-        RX.update(short=out,short_t=time.time(),short_start=start)
+        if ES('short_twins_job',True):
+            # V0.11 F3 (FB-12): two more full runs of the twin, for paper values only (the page): after this bar's plans are delivered
+            # (short_twins_run, the same thread); this plan shows the last ones. Off: here, inside the money step (stage 0)
+            SHQ[LVB.name]=(LVB,m,pr,I_,F,start,float(cap),RX); RX.update(short_t=time.time(),short_start=start); RX['short']=RX['short'] or {}
+        else: short_twins(LVB,m,pr,I_,F,start,float(cap),RX)
     sh['paper']={k_:round(W7.value_now(v_,px),2) for k_,v_ in (RX['short'] or {}).items()}
     dec=RTX.get('decline')
     if not dec or RTX.get('decline_day')!=pr['day']:
@@ -1682,6 +1909,21 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
         HTW[LVB.name]=str(m.index[-1])
         pd.DataFrame([{'t':str(m.index[-1]),'twin':tv,'real':(LVB.status or {}).get('equity'),'px':px}]).to_csv(f'{LVB.dir}/history_twin.csv',mode='a',header=not os.path.exists(f'{LVB.dir}/history_twin.csv'),index=False)
 HTW={}
+SHQ={}
+def short_twins(LVB,m,pr,I_,F,start,cap,RX):
+    """the short window's two paper twins (Broker CFD and margin), each a full run of the real-money twin with a 50% short (paper values)"""
+    c_=LVB.cfg['short']; out={}
+    for k_,roll,pc in (('broker',float(c_.get('broker_rollover_day_pct',.06))/100,.001),('margin',float(c_.get('margin_rollover_day_pct',.12))/100,.004)):
+        try: rs=decide_rt(m,pr,I_,F,start,float(cap),short=.5,roll=roll,pcost=pc,bot=LVB); out[k_]=rs
+        except Exception: log('short twin',traceback.format_exc()[-300:])
+    RX.update(short=out,short_t=time.time(),short_start=start)
+def short_twins_run():
+    """V0.11 F3 (FB-12): the short twins queued by this bar's plans, after money_path_done, in the bar's own thread (no file of the twin is
+    written by two threads)"""
+    while SHQ:
+        n_,a_=SHQ.popitem()
+        try: short_twins(*a_)
+        except Exception: log('short twins',n_,traceback.format_exc()[-300:])
 def s1_start():
     if os.path.exists(S1F): return open(S1F).read().strip()
     t=pd.Timestamp.now(tz='UTC').floor('5min').strftime('%Y-%m-%d %H:%M'); open(S1F,'w').write(t); return t
@@ -1708,16 +1950,19 @@ def swing_job(I_,px):
         oc_consume('s1')        # 9.9.5: the swing account uses the confirmed core as a feature, so an on-chain change on purpose is expected here too
         if op and S.get('_s1_open')!=op['t']:
             set_(_s1_open=op['t']); tg(f"תנודות (נייר): נכנס לקנייה ב-{op['entry']:,.0f}$, יעד {op['tp']:,.0f}$, עצירה {op['sl']:,.0f}$, עד {op['until']} UTC. סיכוי לפי המודל {op['p']}%.")
-    except Exception: log('swing',traceback.format_exc()[-500:])
+        PANEL_ERR.pop('swing',None)
+    except Exception as e_:
+        log('swing',traceback.format_exc()[-500:])
+        if ES('panels_truth',True): PANEL_ERR['swing']=dict(t=time.strftime('%Y-%m-%d %H:%M'),cause=HLT.Heavy.cause(e_),error=f'{type(e_).__name__}: {str(e_)[:120]}')     # V0.11 stage 1 (FB-9)
     finally: SWL.release()
 CTRL={'v7n':('V7 בלי ריבית',dict(no_rf=True)),'v7ns':('V7 בלי ריבית ובלי שורט (המדד הספוטי)',dict(no_rf=True,short=0.)),'v7q':('V7 ספוטי עם קניית טווח ברבע גודל (מבחן 4 של V0.06)',dict(no_rf=True,short=0.,share=.25)),'v7z':('V7 ספוטי בלי קניית טווח (מבחן 4 של V0.06)',dict(no_rf=True,short=0.,share=0.)),'v7s':('ליבה + שורט (בלי קניית טווח)',dict(share=0.)),'v6c':('ליבה + ריבית (בלי קניית טווח ובלי שורט)',dict(share=0.,short=0.))}
 def ctrl_step(key,r,px,bar_t,run):
     # control accounts for attribution: same frozen V7 code with one part switched off; their own ledger, baseline and integrity check
     led=f'{HOME}/state/ledger_{key}.csv'; bf=f'{HOME}/state/baseline_{key}.json'; L_=r['L']; ch=None
     if os.path.exists(led):
-        p_=pd.read_csv(led,parse_dates=['time']).sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True); n_=L_.iloc[:len(p_)]
-        ch=-1 if len(n_)!=len(p_) else int(((n_.time.values!=p_.time.values)|(n_.side.values!=p_.side.values)|(np.abs(n_.usd.values-p_.usd.values)>np.maximum(.05,.002*np.abs(p_.usd.values)))).sum())
-    L_.to_csv(led+'.tmp',index=False); os.replace(led+'.tmp',led); v=W7.value_now(r,px)
+        p_=pd.read_csv(led,parse_dates=['time']).sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
+        if ledger_prev(key,led,p_,(run or {}).get('v7_start')) is not None: ch=ledger_changed(key,p_,L_,'rel')      # V0.11 stage 1 (FB-2): read from disk every run
+    L_.to_csv(led+'.tmp',index=False); os.replace(led+'.tmp',led); ledger_stamp(led,(run or {}).get('v7_start'),len(L_)); v=W7.value_now(r,px)
     base=json.load(open(bf,encoding='utf-8')) if os.path.exists(bf) else None
     if base is None: base={'time':bar_t,'price':px,'value':v}; wjson(bf,base)
     HE7={**HE,'SHORT':'שורט'}
@@ -1744,6 +1989,31 @@ def load_learned():
     if os.path.exists(f):
         try: o=json.load(open(f,encoding='utf-8')); apply_learned(o); return o
         except Exception: return None
+LREC={}
+def learning_record(now=None):
+    """V0.11 stage 1 (FB-7, engine_safety.learning_one_record): the one record of the daily learning layer that the system block (/api/system)
+    and the self-check both read. Stage 0 kept two: the system block showed S['learning_status'], which only a run in THIS process sets (after a
+    restart it was empty: "has not run" while learn/latest.json from an earlier run was loaded), and the self-check said "ran" whenever a market
+    state was loaded. Here: a failure in this process first; otherwise learn/latest.json (its time and the day it closes) is the run, whoever made
+    it; otherwise it has not run. ok: True ran within 2 days, False failed or older, None not yet."""
+    now=time.time() if now is None else now; st_=str(S.get('learning_status') or '')
+    if st_.startswith('נכשלה'): return dict(ok=False,text=st_,at=None,asof=None,src='failed')
+    f_=f'{HOME}/learn/latest.json'
+    try: mt_=os.path.getmtime(f_)
+    except OSError: mt_=None
+    if mt_ is None:
+        if st_: return dict(ok=True,text=st_,at=None,asof=None,src='status')
+        return dict(ok=None,text='עדיין לא רצה: רצה פעם ביום אחרי סגירת היום (00:00 UTC), בפעם הראשונה בשעות הקרובות',at=None,asof=None,src='never')
+    if LREC.get('mt')!=mt_:
+        asof_=None
+        try:
+            with open(f_,encoding='utf-8') as fh_: asof_=json.load(fh_).get('asof_close')
+        except Exception: asof_=None
+        LREC.update(mt=mt_,asof=asof_)
+    at_=dt.datetime.fromtimestamp(mt_).strftime('%Y-%m-%d %H:%M'); age_d=(now-mt_)/86400.; asof_=LREC.get('asof')
+    if age_d>2: return dict(ok=False,text=f'רצה לאחרונה ב-{at_} (לפני {age_d:.0f} ימים; נתוני הסגירה עד {asof_ or "—"}); היא אמורה לרוץ פעם ביום',at=at_,asof=asof_,src='file')
+    how_='' if st_.startswith('רצה בהצלחה') else ' (נטען מהקובץ אחרי ההפעלה)'
+    return dict(ok=True,text=f'רצה בהצלחה ב-{at_} (נתוני הסגירה עד {asof_ or "—"}){how_}',at=at_,asof=asof_,src='file')
 def run_learner(today):
     if not LK.acquire(blocking=False): return
     try:
@@ -2618,6 +2888,8 @@ def replay_job():
         if o_.get('gates_failed') and replay().st.get('told_gate')!=str(o_['gates_failed']): replay().st['told_gate']=str(o_['gates_failed']); replay().save(); tg('⚠ מכונת הזמן: חלק נכשל בבדיקת ההצצה לעתיד: '+', '.join(o_['gates_failed']))
     except Exception: log('replay',traceback.format_exc()[-400:])
     finally: RPX['busy']=False
+# V0.11 stage 1, batch F3 (FB-13, jobs.research_gate): the four hourly research threads start when no money step runs, and are counted as research
+arena_job,multi_job,super_job,replay_job=(HLT.research_thread(n_,f_) for n_,f_ in (('arena',arena_job),('multi',multi_job),('super',super_job),('replay',replay_job)))
 def replay_view():
     if not ES('replay'): return dict(ok=False,why='כבוי בהגדרות (engine_safety.replay)')
     return replay().out or replay().view()
@@ -2788,36 +3060,42 @@ def consensus_view():
     try: rec_=consensus_log().record(); n_=len(consensus_log().read())
     except Exception: rec_=[]; n_=0
     return dict(board=b_,record=rec_,days=n_,move_pct=CNS.MOVE*100,margin_pct=CNS.MARGIN*100)
+def _lwhy(ex,k_,e_):
+    """V0.11 stage 1 (FB-9): the cause of a page part that failed to build, for the page (engine_safety.panels_truth)"""
+    if ES('panels_truth',True): ex.setdefault('_why',{})[k_]=f'{HLT.Heavy.cause(e_)} ({type(e_).__name__}: {str(e_)[:100]})'
 def learning_view():
+    """V0.11 stage 1 (FB-9, engine_safety.panels_truth): a part that raised is still None for the page, and its cause is kept in ex['_why'] (stage 0
+    swallowed it: the tables showed their headers only, with no reason)"""
     ex={}
+    if ES('panels_truth',True): ex['_why']={}
     try: ex['consensus']=consensus_view()
-    except Exception: ex['consensus']=None
+    except Exception as e_: ex['consensus']=None; _lwhy(ex,'consensus',e_)
     try:                                                   # 9.9.15: what failed, on the page (until now only in the log)
         ex['fails']=dict(bar=[dict(part=k_,times=SFN.get(k_,0),last=str(v_).strip().splitlines()[-1][:200]) for k_,v_ in list(SF.items())],
                          jobs=[dict(job=j_.get('label') or n_,fails=j_.get('fails'),last_fail=j_.get('last_fail'),cause=j_.get('cause'),error=j_.get('error'),last_ok=j_.get('last_ok'),waiting=bool(j_.get('waiting_since')),how=j_.get('last_how'))
                                for n_,j_ in list(JOBS.jobs.items()) if j_.get('error') or j_.get('waiting_since')],
                          learner_age_days=oos_age_days(),combined=dict(day=(S.get('combined') or {}).get('day'),refreshed=(S.get('combined') or {}).get('refreshed')))
-    except Exception: ex['fails']=None
+    except Exception as e_: ex['fails']=None; _lwhy(ex,'fails',e_)
     for k_,fn_ in (('super',super_view),('replay',replay_view),('multi',multi_view),('arena',lambda: arena().view()),('diversity',diversity_view),('tradeplan',lambda: dict(now=tradeplan_now(),tally=TPX['t'].view() if TPX['t'] is not None else None)),('constants',KST.view),('pace',lambda: dict(PACE,bar_cache=BARC.stats if BARC else None,merge_view=bool(MBUF.get('buf')),merge_fallbacks=MBUF.get('fallbacks',0))),
                    ('v7lab',lambda: json.load(open(f'{HOME}/state/v7lab.json',encoding='utf-8')) if os.path.exists(f'{HOME}/state/v7lab.json') else None),
                    ('one',one_view),('research',lambda: research().view()),('execlearn',lambda: XL.load(HOME))):      # 9.9.14
         try: ex[k_]=fn_()
-        except Exception: ex[k_]=None
+        except Exception as e_: ex[k_]=None; _lwhy(ex,k_,e_)
     try: ex['liveness']=LVW.view()
-    except Exception: ex['liveness']=None
+    except Exception as e_: ex['liveness']=None; _lwhy(ex,'liveness',e_)
     try: ex['brain']=LRN.brain_errors(AIB.st.get('decisions'))
-    except Exception: ex['brain']=None
+    except Exception as e_: ex['brain']=None; _lwhy(ex,'brain',e_)
     try:
         r7=CUR.get('r7'); D7_=r7['days'] if r7 else None
         ex['chain']=CCH.view(HOME,D7_,AIB.st.get('decisions'),PMG.load(HOME))
-    except Exception: ex['chain']=None
+    except Exception as e_: ex['chain']=None; _lwhy(ex,'chain',e_)
     try: ex['scanner']=cached('scanner',lambda: SCAN.view(CUR.get('m'),f'{HOME}/data/record'),900)
-    except Exception: ex['scanner']=None
+    except Exception as e_: ex['scanner']=None; _lwhy(ex,'scanner',e_)
     try:                                                                        # 9.9.3: computed daily in loop_job (against the test's promise); here only when missing
         dec=R99.get('decay')
         if dec is None: dec={LP.FAM.get(k_,{}).get('label',k_):c_ for k_,c_ in LRN.decay_vs_promise(LOOP.series).items()}; R99['decay']=dec
         ex['decay']=dec
-    except Exception: ex['decay']=None
+    except Exception as e_: ex['decay']=None; _lwhy(ex,'decay',e_)
     try:                                                                        # the gap between V7's paper book and holding, last 90 days: direction / cost / timing
         r7=CUR.get('r7'); d7=r7['days'] if r7 else None; s7=LOOP.series('v7'); sh=LOOP.series('hold'); pr=CUR.get('pr')
         if d7 is not None and len(s7)>10 and len(sh)>10 and pr is not None:
@@ -2830,7 +3108,7 @@ def learning_view():
             sp_=LRN.split_gap(s7,sh,t_,pd.Series(100.,index=t_.index),cl_,fees_core=fee_ or 0.,fees_fam=0.)
             if sp_: sp_.update(core='V7 (נייר)',family='החזקה',fees_known=fee_ is not None)
             ex['split']=sp_
-    except Exception: ex['split']=None
+    except Exception as e_: ex['split']=None; _lwhy(ex,'split',e_)
     ex['f4']=R99.get('f4')
     return lrn().view(ex)
 def book_depth(side):
@@ -2902,6 +3180,14 @@ def ready_view():
                  envelope_on=bool((LOOP.st.get('envelope') or {}).get('on')),ai_authority=bool(AIB.st['authority'].get('on')),experiment=any((b_.st.get('experiment') or {}).get('state')=='on' for b_ in ACCTS.values()),
                  backups=dict(count=len(bk),last=os.path.basename(bk[-1])[:40] if bk else None),f1=ft['F1'],f2=ft['F2'],f3=ft['F3'],f4=ft['F4'],
                  clock_offset_s=clock_offset(),port=S.get('port'))         # 9.9.3 (audit D6): the measured offset (9.9.2 never passed it, so the check always read 'not measured')
+        if ES('keyscan_content',True): ctx['keys_by_content']=True       # V0.11 stage 1 (FB-8): a *key*.json outside secrets/ is judged by its content
+        if ES('ready_live_truth',True):
+            # V0.11 stage 1 (FB-10): "live price" is the live feed (the last trade this computer received), not the decision frame. Stage 0 used
+            # the frame (CUR['m'], built at each 5-minute bar, so late by up to a bar plus the money step: 488 s on the owner's PC) and called it
+            # the live price. The frame's age is still shown, beside it, and the collector's late sources with their cause.
+            rx_=S.get('last_trade_rx'); ctx['live_age_s']=None if not rx_ else max(0.,time.time()-float(rx_)); ctx['frame_age_s']=age; ctx['ws']=S.get('ws')
+            try: ctx['sources']=[r_ for r_ in ((C[0].snapshot() if C[0] else {}).get('sources') or []) if r_.get('state') in ('מיושן','כשל')]
+            except Exception as e_: ctx['sources']=[dict(name='collector',state='כשל',why=type(e_).__name__)]
         return RDY.check(HOME,ctx)
     return cached('ready',build,60)
 def portfolio_job(cl,days7,m):
@@ -3007,12 +3293,36 @@ def daily_reconcile(start):
         except Exception: pass
         if o.get('status')=='לא תואם': tg('⚠️ בדיקת התאמה: הפעולות החיות שונות ממה שהקוד הקפוא מחשב מהקובץ הרשמי. פרטים בדף הניטור.')
     except Exception as e: set_(reconcile=dict(status='שגיאה',detail=type(e).__name__,t=time.strftime('%Y-%m-%d %H:%M'))); log('reconcile',traceback.format_exc()[-300:])
+PANEL_ERR={}                                # V0.11 stage 1 (FB-9): a daily panel's job that failed inside (it catches its own error): when, why, at which stage
+BRAINF=f'{HOME}/state/brain_now.json'
+def brain_save(o):
+    """V0.11 stage 1 (FB-9): the daily brain's result kept on disk, so the market state and the volatility forecast are on the page after a restart"""
+    try: wjson(BRAINF,jclean(dict(o,saved=time.strftime('%Y-%m-%d %H:%M'))))
+    except Exception: pass
+def brain_restore():
+    """V0.11 stage 1 (FB-9, engine_safety.panels_truth): at the start, the last daily brain from disk (marked as loaded), until today's is computed"""
+    if not ES('panels_truth',True) or S.get('brain'): return False
+    b0_=rjson(BRAINF)
+    if isinstance(b0_,dict) and b0_.get('now'):
+        if b0_.pop('portfolio_pending',None):          # the run that saved it stopped while the portfolio was being computed: not "computed now"
+            b0_['portfolio_why']=f"החישוב של תיק האסטרטגיות מ-{b0_.get('saved') or 'הריצה הקודמת'} לא הסתיים: הבוט נסגר או הופעל מחדש באמצעו. הוא ירוץ שוב בחישוב היומי, כמה דקות אחרי ההפעלה"
+        b0_['loaded']=True; set_(brain=b0_); return True
+    return False
 def brain_job(m,pr,I_,F):
-    """Once a day: market states, volatility forecast, triggers, the defined setups, and the portfolio of sleeves (V7 without interest, V8, swing)."""
+    """Once a day: market states, volatility forecast, triggers, the defined setups, and the portfolio of sleeves (V7 without interest, V8, swing).
+    V0.11 stage 1 (FB-9, engine_safety.panels_truth): the market state, HAR and the triggers go to the page as soon as they are computed; the
+    portfolio follows (it waits up to 20 minutes for three paper sleeves and runs V7 and V8 over the whole history: on the owner's PC this part
+    failed or never finished, and stage 0 published nothing at all, so the market state and HAR panels stayed empty). A failure is kept with its
+    cause for the page (PANEL_ERR), and the result is kept on disk for the next start."""
+    pt_=bool(ES('panels_truth',True)); pub_=False
     try:
         dc=complete_days(pr,I_); cl=dc.close; fu=W7.load_funding(collected=FUNDX); core=V.confirm(I_['E0'],5)
         rs=((S.get('research') or {}).get('setups69')) or {}
         o=BR.live(I_['b5'],cl,fu,core,rs)
+        if pt_:
+            PANEL_ERR.pop('brain',None); o['portfolio_why']='תיק האסטרטגיות מחושב עכשיו: הוא מחכה לשלושת חשבונות הנייר (V7 בלי ריבית, V8, תנודות) ומריץ את V7 ו-V8 על כל ההיסטוריה, וזה לוקח כמה דקות'
+            o['portfolio_pending']=True                    # kept on disk with it: a restart during the wait is told as such (brain_restore)
+            set_(brain=dict(o)); brain_save(o); pub_=True
         for _ in range(40):                                        # the sleeves must exist first (the swing account appears a minute after start)
             if all(S.get(k) for k in ('v7n','v7v','s1')) and (S.get('swing') or {}).get('hist_exits') is not None: break
             time.sleep(30)
@@ -3035,8 +3345,45 @@ def brain_job(m,pr,I_,F):
                 v0=BR.pf_value(pf_,vals); pf_['months'][mo]=dict(weights=wn,start_values=vals,value=v0)   # new weights on the first day of each month
             json.dump(pf_,open(PFF+'.tmp','w',encoding='utf-8'),ensure_ascii=False); os.replace(PFF+'.tmp',PFF)
         o['portfolio']=dict(weights_next=wn,weights_now=(pf_ or {}).get('months',{}).get(mo,{}).get('weights'),since2022=res,dsr=dsr,start=(pf_ or {}).get('start'))
+        if pt_:
+            o.pop('portfolio_why',None); o.pop('portfolio_pending',None)
+            if len(vals)<3: o['portfolio_why']='התיק החי נבנה מ-3 חשבונות נייר; חסרים עכשיו: '+', '.join(TL.PAPER_NAMES.get(k_,k_) for k_ in ('v7n','v7v','s1') if k_ not in vals)+'. הבדיקה מ-2022 למטה כבר חושבה'
         set_(brain=o); log('market brain',o['now'] and o['now']['name'])
-    except Exception: log('market brain',traceback.format_exc()[-500:])
+        if pt_: brain_save(o)
+    except Exception as e_:
+        log('market brain',traceback.format_exc()[-500:])
+        if pt_:
+            PANEL_ERR['brain']=dict(t=time.strftime('%Y-%m-%d %H:%M'),cause=HLT.Heavy.cause(e_),error=f'{type(e_).__name__}: {str(e_)[:120]}',stage='portfolio' if pub_ else 'market')
+            if pub_:
+                with L: b_=dict(S.get('brain') or {})
+                b_.pop('portfolio_pending',None); b_['portfolio_why']=f"חישוב תיק האסטרטגיות נכשל ב-{PANEL_ERR['brain']['t']}: {PANEL_ERR['brain']['cause']}. ינוסה שוב בחישוב היומי הבא (אחרי סגירת היום, 00:00 UTC)"; set_(brain=b_); brain_save(b_)
+def _job_he(name,when_he):
+    """V0.11 stage 1 (FB-9): where a panel's job stands, in words, from its own failure record (PANEL_ERR) and the job gate's (state/jobs.json)"""
+    e_=PANEL_ERR.get(name); j_=(JOBS.jobs.get(name) or {})
+    if e_: return f"החישוב נכשל ב-{e_['t']}: {e_['cause']} ({e_['error']}). ינוסה שוב: {when_he}"
+    if j_.get('waiting_since'): return f"החישוב ממתין להרצה: {j_.get('last_how') or 'ממתין לזיכרון פנוי'}. {when_he}"
+    if j_.get('error'): return f"החישוב נכשל ב-{j_.get('last_fail')}: {j_.get('cause') or j_.get('error')}. ינוסה שוב: {when_he}"
+    if j_.get('skipped_busy') and not j_.get('last_ok'): return f"החישוב עוד לא רץ: התור של העבודות הכבדות היה תפוס ({j_.get('busy_with') or 'עבודה אחרת'}). {when_he}"
+    if not j_.get('last_ok'): return f"החישוב עוד לא רץ מאז ההפעלה. {when_he}"
+    return f"החישוב רץ לאחרונה ב-{j_['last_ok']} ולא החזיר את החלק הזה. {when_he}"
+def panel_status():
+    """V0.11 stage 1 (FB-9, engine_safety.panels_truth): for each panel the owner saw empty (market state, HAR, swing model, strategy portfolio):
+    has it data, and if not, why and when it fills. Read by the monitor page (snapshot()['panels'])."""
+    with L: b_=dict(S.get('brain') or {}); sw_=dict(S.get('swing') or {}); have_={k_:bool(S.get(k_)) for k_ in ('v7n','v7v','s1')}
+    day_='מחושב פעם ביום: כמה דקות אחרי ההפעלה ואחרי כל סגירת יום (00:00 UTC)'; out={}
+    out['market']=dict(ok=bool(b_.get('now')),why=None if b_.get('now') else 'מצב השוק: '+_job_he('brain',day_))
+    har_=b_.get('har') or {}
+    out['har']=dict(ok=bool(har_),why=None if har_ else ('תנודתיות צפויה: '+(_job_he('brain',day_) if not b_ else 'החישוב היומי רץ אבל לא החזיר תחזית (חסרים נתוני ימים מלאים)')))
+    out['swing']=dict(ok=bool(sw_.get('rows')),why=None if sw_.get('rows') else 'מודל התנודות: '+_job_he('swing','מחושב כל 4 שעות, כשהתור של העבודות הכבדות פנוי'))
+    pf_=b_.get('portfolio') or {}; miss_=[TL.PAPER_NAMES.get(k_,k_) for k_,v_ in have_.items() if not v_]
+    pw_=b_.get('portfolio_why') or (('התיק החי נבנה מ-3 חשבונות נייר; חסרים עכשיו: '+', '.join(miss_)) if miss_ else None)
+    out['pf']=dict(ok=bool(pf_.get('since2022')),why=None if pf_.get('since2022') and not pw_ else ('תיק האסטרטגיות: '+(pw_ or _job_he('brain',day_))))
+    if b_.get('saved') and b_.get('loaded'):
+        # the restored state stays on the page; where today's calculation stands is said beside it (a failure with its cause, a wait, not run yet)
+        out['market']['note']=f"מצב השוק ותחזית התנודתיות מהחישוב השמור מ-{b_.get('saved')} (לפני ההפעלה). החישוב של היום: "+_job_he('brain',day_)
+        out['har']['note']=out['market']['note']
+        if PANEL_ERR.get('brain'): out['market']['stale']=out['har']['stale']=True
+    return out
 def eth_job():
     st_=f'{HOME}/state/eth.json'
     if os.path.exists(st_) and time.time()-os.path.getmtime(st_)<6*86400: return
@@ -3132,6 +3479,37 @@ def liveness_off():
         if FRZ('scen_bar') and 'scen' not in off: off.append('scen')
     return off
 PHT={'ph':None,'t':time.time()}
+BKS_={'next':0.}
+def backup_tick(now=None):
+    """V0.11 stage 1, batch F4 (FB-17, backup.sure): one look at the automatic backup: today's is made when there is none (auto_backup_v2:
+    written to the disk, opened and checked, its result kept for the pages), after the money step and at a low priority; after a failure
+    the next try is retry_min minutes later, and the third failure in a row is a critical alert (the outbox)"""
+    now=time.time() if now is None else now
+    if now<BKS_['next']: return None
+    try: HLT.money_wait(120.)
+    except Exception: pass
+    low_=False
+    try: low_=HLT._low_priority(True)
+    except Exception: pass
+    try: r_=TL.auto_backup_v2(HOME,PKG,log=lambda *a: log(*a))
+    finally:
+        if low_:
+            try: HLT._low_priority(False)
+            except Exception: pass
+    if r_ and not r_.get('ok'):
+        BKS_['next']=time.time()+60*float(TL.BACKUP_CFG.get('retry_min',20) or 20)
+        try:
+            if int(TL.backup_status(HOME).get('fails') or 0)%3==0: alert('engine',f"⚠️ הגיבוי האוטומטי נכשל שוב ({r_.get('error')}). אין גיבוי של היום; הבוט מנסה שוב כל {TL.BACKUP_CFG.get('retry_min',20)} דקות.")
+        except Exception: pass
+    return r_
+def backup_loop():
+    """V0.11 F4 (FB-17): the first automatic backup first_after_s (120 s) after the start when today has none, then a look every minute
+    (one a day). Stage 0 waited 10 minutes for the hourly heavy-job slot, where on the owner's 4 GB computer it never ran."""
+    time.sleep(max(0.,float(TL.BACKUP_CFG.get('first_after_s',120) or 0)))
+    while True:
+        try: backup_tick()
+        except Exception: log('backup',traceback.format_exc()[-300:])
+        time.sleep(60)
 def auto_backup_job():
     try:
         r_=TL.auto_backup(HOME,PKG)
@@ -3185,6 +3563,30 @@ def slo_daily(force_day=None):
     rec=dict(day=d_,bars=len(rows),money_p50_s=q_(ms_,.5),money_p95_s=q_(ms_,.95),no_decision=max(0,288-len(bars)) if rows else None,
              money_fail=sum(1 for r_ in rows if r_.get('money_ok') is False),restarts=sum(1 for x_ in st_ if str(x_.get('t') or '')[:10]==d_),
              mem_peak_mb=mem_,paper_p95_s=q_(paper_,.95),paper_daily=bool(ES('paper_daily')))
+    if ES('slo_v2',True):
+        # V0.11 F3 (FB-12): each stage's p50/p95 (the slowest first), the money step's CPU and its waiting (wall minus CPU: the GIL, the page
+        # file), the bars that began with research running, and the share of bars whose plan each trading account applied within 60 s of the
+        # bar's close (S0-16 'applied'; the roadmap's gate for the incremental twin is 99.5%)
+        sk_={}
+        for r_ in rows:
+            for k_,v_ in (r_.get('stages') or {}).items():
+                try: sk_.setdefault(k_,[]).append(float(v_))
+                except Exception: pass
+        rec['stages_p95']=dict(sorted(((k_,q_(sorted(v_),.95)) for k_,v_ in sk_.items()),key=lambda z_: -(z_[1] or 0))[:8])
+        rec['stages_p50']={k_:q_(sorted(sk_[k_]),.5) for k_ in rec['stages_p95']}
+        cp_=sorted(float(r_['money_cpu_s']) for r_ in rows if r_.get('money_cpu_s') is not None); wt_=sorted(max(0.,float(r_['money_s'])-float(r_['money_cpu_s'])) for r_ in rows if r_.get('money_cpu_s') is not None and r_.get('money_s') is not None)
+        rec.update(money_cpu_p95_s=q_(cp_,.95),money_wait_p95_s=q_(wt_,.95),research_at_money=sum(1 for r_ in rows if (r_.get('contention') or {}).get('research')),
+                   money_over_30s=sum(1 for x_ in ms_ if x_>30))
+        fm_=[float(r_['free_mb']) for r_ in rows if r_.get('free_mb') is not None]       # FB-14: the least free memory at a bar's start, and (Windows has no
+        rec['free_min_mb']=round(min(fm_)) if fm_ else None                              # resource module) the process's peak working set
+        if rec.get('mem_peak_mb') is None:
+            try: rec['mem_peak_mb']=HLT.memory().get('proc_peak_mb')
+            except Exception: pass
+        with LOT: rec['live_minutes']=len(live)                                          # the live minutes held in memory and rewritten by persist() each bar
+        try:
+            ap_=applied_day(d_); rec['plan_applied']=ap_
+            m_=ap_.get('main') or (next(iter(ap_.values())) if ap_ else None); rec['plan_applied_60s_pct']=(m_ or {}).get('pct60')
+        except Exception: pass
     try:
         with open(p_,'a',encoding='utf-8') as f_: f_.write(json.dumps(rec,ensure_ascii=False)+'\n')
     except Exception: pass
@@ -3208,6 +3610,12 @@ def stall_exit(why):
     try: flush_rec()
     except Exception: pass
     time.sleep(2); os._exit(2)
+def mark_run_start():
+    """V0.11 stage 1 (FB-10, engine_safety.uptime_v2): one line per start of this process (state/engine_starts.csv), with the process's start
+    time (STARTED), written in main() before the pulse thread writes the run's first beat. The uptime calls a gap 'not running' when a start
+    lies in it (or up to 2 minutes after it); until this fix mainloop wrote the time it reached after loading the whole minute history, the
+    backfill and the gap fill (minutes on a 4 GB PC), after the new run's first beats, and a normal restart read as 'ran without a beat'."""
+    if ES('uptime_v2',True): OPS.mark_start(HOME,now=STARTED)
 HBL={'t':None,'th':None,'late':None}       # V0.11 (S0-27): when heartbeat_loop last moved on (its pass began, a task returned: _hbl_moved), its thread, and since when the pulse said it is late
 def pulse_loop(every_s=60):
     """V0.11 (S0-27, engine_safety.hb_pulse, default on): the heartbeat line (state/heartbeat.csv: the guardian and the install finder read it)
@@ -3234,7 +3642,7 @@ def hbl_watch(now=None):
     if now-t_>float(ES('hb_loop_alert_s',600) or 600):
         if HBL.get('late') is None:
             HBL['late']=t_; log('heartbeat loop stuck',f'{now-t_:.0f}s',_stack_of(HBL.get('th')))
-            tg(f"⚠️ לולאת משימות הרקע של המנוע לא התקדמה {int((now-t_)/60)} דקות: שומר התקיעה, הממשל, בדיקת החיות ובדיקת התאומים לא רצים עכשיו. הדופק ממשיך להיכתב.")
+            alert('engine',f"⚠️ לולאת משימות הרקע של המנוע לא התקדמה {int((now-t_)/60)} דקות: שומר התקיעה, הממשל, בדיקת החיות ובדיקת התאומים לא רצים עכשיו. הדופק ממשיך להיכתב.")
         return 'late'
     if HBL.get('late') is not None: HBL['late']=None; log('heartbeat loop moving again'); tg('✅ לולאת משימות הרקע של המנוע חזרה לרוץ.')
     return None
@@ -3245,7 +3653,7 @@ def _hbl_moved():
     if HBL.get('th') is threading.current_thread(): HBL['t']=time.time()
 def _ops_stuck(name,r_):
     r_['stuck']=True; log('ops task stuck',name,f"{time.time()-r_['t']:.0f}s",_stack_of(r_.get('th')))
-    tg(f"⚠️ משימת הרקע '{name}' לא חזרה אחרי {time.time()-r_['t']:.0f} שניות. הדופק ושאר המשימות ממשיכים; היא לא תורץ שוב עד שתחזור.")
+    alert('engine',f"⚠️ משימת הרקע '{name}' לא חזרה אחרי {time.time()-r_['t']:.0f} שניות. הדופק ושאר המשימות ממשיכים; היא לא תורץ שוב עד שתחזור.")
 def ops_call(name,fn,*a,quiet=False):
     """V0.11 (S0-27, engine_safety.ops_isolated, default on): one minute task of heartbeat_loop, in a thread of its own, waited for at most
     engine_safety.ops_task_limit_s (120 s). A task whose last call has not returned is not called again (the loop goes on without it); past its
@@ -3290,7 +3698,7 @@ def heartbeat_loop():
         if time.time()>no_: no_=time.time()+600; threading.Thread(target=scan_others,daemon=True).start()
         if CUR and not OPPS['busy'] and OPPS['day']!=CUR.get('day') and time.time()-STARTED>300:
             JOBS.thread('opps',opps_job,wait=1800)
-        if time.time()>nb and time.time()-STARTED>600:
+        if time.time()>nb and time.time()-STARTED>600 and not TL.BACKUP_CFG.get('sure',True):      # V0.11 F4 (FB-17): backup.sure has its own loop (backup_loop)
             nb=time.time()+3600
             if ES('backup_in_jobs',True): JOBS.thread('auto_backup',auto_backup_job,wait=600,tries=0)       # V0.06: in its own slot; it held the heartbeat (and the stall guard) while it zipped
             else:
@@ -3303,6 +3711,8 @@ def heartbeat_loop():
         except Exception: pass
         try: ops_call('governance',gov_tick)
         except Exception: log('governance',traceback.format_exc()[-300:])
+        try: ops_call('trail',trail_tick,quiet=True)            # V0.11 stage 1 (MB1A, T4): the manifest, once an hour (a record)
+        except Exception: pass
         try: ops_call('venue meta',venue_meta_daily,quiet=True)
         except Exception: pass
         try: ops_call('venue health',venue_health_hourly)
@@ -3336,20 +3746,34 @@ def stage_fail(name,trace,money=False,where=None,he=None):
     try: CYC.setdefault('fails',{})[name]=trace.strip().splitlines()[-1][:300]
     except Exception: pass
     pre_=f'כשל לפני נתיב הכסף (אחרי השלב {where or "תחילת הנר"}): ' if name=='pre_money' else ''
-    if (money and (SFN[name] in (1,3) or SFN[name]%12==0)) or (not money and SFN[name] in (3,30,300)): tg((('⚠️ '+he+': ' if he else '⚠️ התוכנית לכסף האמיתי לא נבנתה: ')+pre_ if money else f'⚠️ חשבון הנייר {name} נכשל {SFN[name]} נרות: ')+trace.strip().splitlines()[-1][:200])
+    if (money and (SFN[name] in (1,3) or SFN[name]%12==0)) or (not money and SFN[name] in (3,30,300)): ((lambda t_: alert('engine',t_)) if money else tg)((('⚠️ '+he+': ' if he else '⚠️ התוכנית לכסף האמיתי לא נבנתה: ')+pre_ if money else f'⚠️ חשבון הנייר {name} נכשל {SFN[name]} נרות: ')+trace.strip().splitlines()[-1][:200])
 import decisions as DCL
 DLOG=[None]; CYC={}; MPA={'t':0}
 def cycle_start(bar):
     """9.9.3 (stage 2.1/2.2): a new decision cycle: its id (in every plan of this bar), and the clock of its stages."""
     t_=time.time(); CYC.clear(); CYC.update(id=f"{time.strftime('%Y%m%dT%H%MZ',time.gmtime(bar))}-{_secrets.token_hex(3)}",bar=int(bar),t0=t_,tl=t_,stages={},fails={},last_stage=None)
+    if ES('slo_v2',True):          # V0.11 F3 (FB-12): each stage's CPU time in this thread too; wall minus CPU is the time the step waited
+        c_=time.thread_time(); CYC.update(cpu={},ct=c_,ct0=c_)
+        try: CYC['free_mb']=HLT.memory().get('free_mb')
+        except Exception: pass
+        try: applied_close()
+        except Exception: log('plan applied record',traceback.format_exc()[-300:])
 def tk(name):
     """The seconds since the previous stage ended, kept as this stage's time."""
     try: n_=time.time(); CYC['stages'][name]=round(CYC['stages'].get(name,0.)+n_-CYC['tl'],3); CYC['tl']=n_; CYC['last_stage']=name
     except Exception: pass
+    if 'ct' in CYC:
+        try: c_=time.thread_time(); CYC['cpu'][name]=round(CYC['cpu'].get(name,0.)+c_-CYC['ct'],3); CYC['ct']=c_
+        except Exception: pass
 def money_path_done(bar,ok):
     """How long the money path took this bar (from the start of the bar's work to the plans delivered), and an alert over the limit
     (engine_safety.money_path_alert_s, default 60 s; at most one message an hour)."""
     n_=time.time(); CYC['money_s']=round(n_-CYC.get('t0',n_),2); CYC['lag_s']=round(n_-(bar+60),1); CYC['money_ok']=bool(ok)
+    if 'ct0' in CYC: CYC['money_cpu_s']=round(time.thread_time()-CYC['ct0'],2)       # V0.11 F3 (FB-12)
+    try:
+        c_=HLT.money_end()                             # V0.11 F3 (FB-13): research goes on; what it did meanwhile goes in the decision record
+        if c_ is not None: CYC['contention']=c_
+    except Exception: pass
     lim=float(ES('money_path_alert_s',60) or 0)
     if lim>0 and CYC['money_s']>lim:
         sl_=sorted(CYC.get('stages',{}).items(),key=lambda x:-x[1])[:3]; log('money path slow',CYC['money_s'],sl_)
@@ -3394,8 +3818,52 @@ def pace_due(name,bar,day=None):
     every_={'every bar':1,'every 15 minutes':3,'every hour':12}[PACE['mode']]; last_=PACE['last'].get(name)
     if every_==1 or last_ is None or bar-last_>=every_*300-1: PACE['last'][name]=bar; return True
     return False
+APD={'prev':None,'days':None}       # V0.11 F3 (FB-12): the last cycle whose plans wait to be applied, and the day tallies (state/applied_slo.json)
+def applied_days():
+    if APD['days'] is None:
+        d_=rjson(f'{HOME}/state/applied_slo.json',{}) or {}; APD['days']=d_ if isinstance(d_,dict) else {}
+    return APD['days']
+def applied_open():
+    """V0.11 F3 (FB-12, engine_safety.slo_v2): at the end of a bar, the accounts that trade (live or shadow) wait for this cycle's plan to be
+    applied by their executor (S0-16: st['applied'] holds the last cycle a step applied and when). Measured from the bar's close (bar + 60 s)."""
+    if not CYC.get('id') or CYC.get('bar') is None: return
+    acc_={n_:None for n_,b_ in list(ACCTS.items()) if (b_.st.get('mode') or 'off') in ('live','shadow')}
+    if not acc_: APD['prev']=None; return
+    APD['prev']=dict(id=CYC['id'],end=int(CYC['bar'])+60,accts=acc_); applied_look(APD['prev'])
+def applied_look(p_):
+    for n_ in list(p_['accts']):
+        if p_['accts'][n_] is not None: continue
+        b_=ACCTS.get(n_); a_=(b_.st.get('applied') or {}) if b_ else {}
+        if a_.get('cycle')==p_['id'] and a_.get('t') is not None: p_['accts'][n_]=round(max(0.,float(a_['t'])-p_['end']),1)
+def applied_close():
+    """at the start of the next bar: the previous cycle's plans are applied by now or were not (a miss); tallied per UTC day and account"""
+    p_=APD.get('prev'); APD['prev']=None
+    if not p_: return
+    applied_look(p_); D_=applied_days(); d_=time.strftime('%Y-%m-%d',time.gmtime(p_['end']-60))
+    for n_,lat_ in p_['accts'].items():
+        r_=D_.setdefault(d_,{}).setdefault(n_,dict(bars=0,applied=0,in60=0,lat=[]))
+        r_['bars']+=1
+        if lat_ is not None:
+            r_['applied']+=1; r_['lat']=(r_.get('lat') or [])[-400:]+[lat_]
+            if lat_<=60: r_['in60']+=1
+    for k_ in sorted(D_)[:-8]: D_.pop(k_,None)
+    try: wjson(f'{HOME}/state/applied_slo.json',D_)
+    except Exception: pass
+def applied_day(d_):
+    """one day's share of bars whose plan was applied within 60 s, per account that traded: {acct: dict(bars, applied, in60, pct60, p95_s)}"""
+    out_={}
+    for n_,r_ in ((applied_days().get(d_) or {}).items()):
+        L_=sorted(float(x_) for x_ in (r_.get('lat') or [])); b_=int(r_.get('bars') or 0)
+        out_[n_]=dict(bars=b_,applied=int(r_.get('applied') or 0),in60=int(r_.get('in60') or 0),pct60=round(100.*int(r_.get('in60') or 0)/b_,1) if b_ else None,
+                      p50_s=L_[len(L_)//2] if L_ else None,p95_s=L_[min(len(L_)-1,int(.95*(len(L_)-1)+.5))] if L_ else None)
+    return out_
 def cycle_end(status,err=None):
     """One line of the decision record for this bar (state/decisions/YYYY-MM.jsonl, hash chain; engine_safety.decision_log)."""
+    try: HLT.money_end()                               # V0.11 F3: a bar that failed before its plans still ends the money step for research
+    except Exception: pass
+    if ES('slo_v2',True):
+        try: applied_open()
+        except Exception: log('plan applied record',traceback.format_exc()[-300:])
     if not ES('decision_log') or not CYC.get('id'): return
     if DLOG[0] is None: DLOG[0]=DCL.DecisionLog(HOME,fsync=bool(ES('fsync_writes')))
     tw=((LVB.plan or {}).get('twin') or {}) if LVB else {}
@@ -3410,6 +3878,13 @@ def cycle_end(status,err=None):
              v7_target=tw.get('v7_target'),ai_target=tw.get('core_target') if tw.get('ai') else None,one_target=tw.get('core_target') if tw.get('one') else None,one_stake=(tw.get('one') or {}).get('stake'),consensus=CNS.digest(CNB.get('board')),paper_v7_target=(S.get('v7') or {}).get('target'),px=S.get('price'),plans=plans,version=PKG)
     if err: rec['error']=str(err).strip().splitlines()[-1][:300]
     if CYC.get('parts'): rec['parts']=CYC['parts']                          # V0.11 (S0-13): which part of the plan was made, failed or is off
+    if ES('slo_v2',True):          # V0.11 F3 (FB-12): the stages' CPU, the money step's CPU (money_s minus it waited), research during it, free memory
+        for k_ in ('cpu','money_cpu_s','contention','free_mb'):
+            if CYC.get(k_) is not None: rec[k_]=CYC[k_]
+        try:
+            pa_={n_:v_ for n_,v_ in ((APD.get('prev') or {}).get('accts') or {}).items()}
+            if pa_: rec['applied_s']=pa_      # seconds from the bar's close to the executor's apply (None: not yet; the next bar closes it)
+        except Exception: pass
     try:
         ap_={n_:(b_.st.get('applied') or {}).get('cycle') for n_,b_ in list(ACCTS.items()) if b_.st.get('mode') in ('live','shadow')}      # V0.11 (S0-16): the last plan each executor applied
         if ap_: rec['applied']=ap_
@@ -3633,7 +4108,9 @@ def fail_counts_reset():
     for k_ in [k_ for k_ in SFN if k_ not in SF]: SFN[k_]=0                       # counts are of bars in a row
 def mainloop():
     verify(); ensure_files()
-    set_(phase='טוען היסטוריה'); log('loading history'); m0=load_base(); log('loaded',len(m0)); m0=merge_base(m0)
+    set_(phase='טוען היסטוריה'); log('loading history')
+    m0=stream_base() if ES('stream_load',True) else None       # V0.11 F3 (FB-14): the files straight into the one buffer, without the full copies
+    if m0 is None: m0=load_base(); log('loaded',len(m0)); m0=merge_base(m0)
     if os.path.exists(LIVE):
         a=pd.read_csv(LIVE); put([tuple(x) for x in a.itertuples(index=False,name=None)]); 
     with LOT: last=max(live) if live else int(m0.index[-1].timestamp())
@@ -3680,6 +4157,7 @@ def mainloop():
     if conf.get('verify_on_start',True) and (v_ is None or v_.get('version')!=PKG): threading.Timer(90.,verify_job).start()     # once per version, after the streams settle
     threading.Timer(float(cfgv('continuity','basepoint_after_s',600)),basepoint_job).start()     # V0.03: the baseline point, once per version, after the loop and the accounts are up
     pr=None;prevl=None;need=False; load_learned(); oc_restore(); ledp_=[None]
+    brain_restore()
     if os.path.exists(LED): prevl=pd.read_csv(LED,parse_dates=['time'])
     prevN=len(prevl) if prevl is not None else 0; baseline=None; bf=f'{HOME}/state/baseline.json'; lastb=None
     if os.path.exists(bf): baseline=json.load(open(bf,encoding='utf-8'))
@@ -3688,6 +4166,9 @@ def mainloop():
     prev5=pd.read_csv(LED5,parse_dates=['time']) if os.path.exists(LED5) else None; N5=len(prev5) if prev5 is not None else 0; base5=json.load(open(BF5,encoding='utf-8')) if os.path.exists(BF5) else None; plan_day=None; alerted=None; new_d=False
     prev7=pd.read_csv(LED7,parse_dates=['time']) if os.path.exists(LED7) else None; N7=len(prev7) if prev7 is not None else 0; base7=json.load(open(BF7,encoding='utf-8')) if os.path.exists(BF7) else None
     prev6=pd.read_csv(LED6,parse_dates=['time']) if os.path.exists(LED6) else None; N6=len(prev6) if prev6 is not None else 0; base6=json.load(open(BF6,encoding='utf-8')) if os.path.exists(BF6) else None
+    if ES('integrity_truthful'):      # V0.11 stage 1 (FB-2): a ledger that is not this account's record (merged, restored, edited) starts a new comparison, with its reason
+        prevl=ledger_prev('D',LED,prevl,run.get('start')); prev3=ledger_prev('V3',LED3,prev3,run.get('v3_start')); prev4=ledger_prev('V4',LED4,prev4,run.get('v4_start'))
+        prev5=ledger_prev('V5',LED5,prev5,run.get('v5_start')); prev6=ledger_prev('V6',LED6,prev6,run.get('v6_start')); prev7=ledger_prev('V7',LED7,prev7,run.get('v7_start'))
     if os.path.exists(LABF):
         try: set_(lab=json.load(open(LABF,encoding='utf-8')))
         except Exception: pass
@@ -3705,7 +4186,7 @@ def mainloop():
             # a 5-minute bar labelled L holds the one-minute bars stamped up to and including L, so it is complete at L+60s
             now=clock_now(); bar=int(now-60)-int(now-60)%300
             if lastb==bar or now-bar-60<20: time.sleep(1); continue
-            lastb=bar; until=bar+60; SF.clear(); cycle_start(bar); money_done=False
+            lastb=bar; until=bar+60; SF.clear(); cycle_start(bar); money_done=False; HLT.money_begin()      # V0.11 F3 (FB-13): research waits at its checkpoints
             # authoritative minute candles replace live-built ones after they close
             try:
                 rows=[r for r in rest_ohlc(start=bar-1200,limit=60) if r[0]<until]; put(rows); q=None
@@ -3746,7 +4227,7 @@ def mainloop():
             # 9.9.2 (audit, stage 0.3): the real-money path first, in its own block, before the paper accounts. In 9.9.1 everything ran in one
             # try in the order D, V3, V4 ... V7, live_plan, so an error in any paper account skipped the plan for real money, and decision_time
             # (set after V3) hid that from the stall guard. decision_time is now set only once the plan for real money was made.
-            px=float(m.close.iloc[-1]); I_=light_I(m,pr); tk('light_I'); F_=W4.forecast(I_['b5'],'1d'); tk('forecast')
+            px=float(m.close.iloc[-1]); I_=light_I(m,pr); tk('light_I'); F_=forecast_1d(I_['b5']); tk('forecast')      # V0.11 F3 (FB-12): kept within a day
             # 9.9.3 (stage 1.6, 2.1, D1 hook): every plan carries the decision cycle id, the data-quality record and the downside-surprise flag
             # 9.9.3 batch C5: the surprise monitor (PIT of the last 1h/4h/1d moves), the market state and the Risk Authority, before the plans.
             # V0.11 (S0-13): these lines live in bar_safety (a part that fails no longer leaves its field out of the plan: engine_safety.failclosed_parts)
@@ -3754,9 +4235,11 @@ def mainloop():
             extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra())      # 9.9.24: lessons, stamp, realizable (read from memory)
             extra_['parts']=plan_parts(bparts_); CYC['parts']=extra_['parts']      # V0.11 (S0-13, S0-15): which part of the plan was made, failed or is off
             extra_.update(ref_extra())                 # V0.06: ref (other venues' mids) and usd_ils, for the orders' record (livebot._life)      # 9.9.24: lessons, stamp, realizable (read from memory)
-            c=core=lots=0.; Vd_=None; ch=None; tv=None; act=[]; closed=openl=None; led=pd.DataFrame(); t3=None; V3=V4v=V5v=V6v=V7v=None; car=None; ch3=ch4=ch5=ch6=None
+            c=core=lots=0.; Vd_=None; ch=None; tv=None; act=[]; closed=openl=None; led=pd.DataFrame(); t3=None; V3=V4v=V5v=V6v=V7v=None; car=None; ch3=ch4=ch5=ch6=None     # V0.11 stage 1 (FB-2): ICMP (the comparisons not yet alarmed) is emptied by integrity_alarms, not here
             money_ok=money_plans(m,pr,I_,F_,px,bar,extra_,rk_)      # V0.11 (S0-16): the money block, moved unchanged (and a twin that did not load is a failure)
             tk('live_plan'); money_done=True; money_path_done(bar,money_ok)
+            try: short_twins_run()                     # V0.11 F3 (FB-12): the hourly paper short twins, after the plans were delivered
+            except Exception: log('short twins',traceback.format_exc()[-300:])
             try: tradeplan_now(True)                   # 9.9.17: the step plan of this bar, counted (paper)
             except Exception: pass
             try: xp_real_fills()                       # V0.03: every real fill also goes to the experience store (9.0.5)
@@ -3775,9 +4258,8 @@ def mainloop():
                     if dcut_ is not None:
                         try: p_=p_[pd.to_datetime(p_.time,utc=True)<dcut_].reset_index(drop=True); n=led[pd.to_datetime(led.time,utc=True)<dcut_]
                         except Exception: n=led
-                    n=n.iloc[:len(p_)]
-                    ch=-1 if len(n)!=len(p_) else int(((n.time.values!=p_.time.values)|(n.side.values!=p_.side.values)|(np.abs(n.usd.values-p_.usd.values)>1e-6)).sum())
-                newr=led.iloc[prevN:]; tmp=LED+'.tmp'; led.to_csv(tmp,index=False); os.replace(tmp,LED); prevl=led; prevN=len(led)
+                    ch=ledger_changed('D',p_,n)          # V0.11 stage 1 (FB-2): off = stage 0's expression (ledgercheck.legacy)
+                newr=led.iloc[prevN:]; tmp=LED+'.tmp'; led.to_csv(tmp,index=False); os.replace(tmp,LED); prevl=led; prevN=len(led); ledger_stamp(LED,run.get('start'),len(led))
                 if ledp_[0]!=pr['day']:
                     try: wjson(LEDP,dict(day=pr['day'])); ledp_[0]=pr['day']        # 9.9.5: the prep day this ledger was booked with (D's cut after a restart)
                     except Exception: pass
@@ -3798,10 +4280,8 @@ def mainloop():
                 # V3 core: the main account
                 if not paper_now and 'v3' in PXD: raise PaceSkip()
                 r3=decide_v3(m,pr,run['v3_start'],I_); L3=r3['L']; ch3=None
-                if prev3 is not None and len(prev3):
-                    n_=L3.iloc[:len(prev3)]; p_=prev3.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
-                    ch3=-1 if len(n_)!=len(p_) else int(((n_.time.values!=p_.time.values)|(n_.side.values!=p_.side.values)|(np.abs(n_.usd.values-p_.usd.values)>1e-6)).sum())
-                new3=L3.iloc[N3:]; tmp=LED3+'.tmp'; L3.to_csv(tmp,index=False); os.replace(tmp,LED3); prev3=L3; N3=len(L3)
+                if prev3 is not None and len(prev3): ch3=ledger_changed('V3',prev3,L3)
+                new3=L3.iloc[N3:]; tmp=LED3+'.tmp'; L3.to_csv(tmp,index=False); os.replace(tmp,LED3); prev3=L3; N3=len(L3); ledger_stamp(LED3,run.get('v3_start'),len(L3))
                 c3=float(r3['cash'].sum()); b3=float(r3['btc'].sum()); V3=c3+b3*px
                 if base3 is None:
                     base3={'time':str(m.index[-1]),'price':px,'value':V3}; wjson(BF3,base3)
@@ -3830,10 +4310,8 @@ def mainloop():
                 # V4: the main account = the same core plus the range bid on idle cash
                 if not paper_now and 'v4' in PXD: raise PaceSkip()
                 r4=decide_v4(m,pr,run['v4_start'],I_,F_); L4=r4['L']; ch4=None
-                if prev4 is not None and len(prev4):
-                    n_=L4.iloc[:len(prev4)]; p_=prev4.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
-                    ch4=-1 if len(n_)!=len(p_) else int(((n_.time.values!=p_.time.values)|(n_.side.values!=p_.side.values)|(np.abs(n_.usd.values-p_.usd.values)>1e-6)).sum())
-                new4=L4.iloc[N4:]; tmp=LED4+'.tmp'; L4.to_csv(tmp,index=False); os.replace(tmp,LED4); prev4=L4; N4=len(L4)
+                if prev4 is not None and len(prev4): ch4=ledger_changed('V4',prev4,L4)
+                new4=L4.iloc[N4:]; tmp=LED4+'.tmp'; L4.to_csv(tmp,index=False); os.replace(tmp,LED4); prev4=L4; N4=len(L4); ledger_stamp(LED4,run.get('v4_start'),len(L4))
                 c4=r4['cash']; b4=r4['btc']+r4['bid_btc']; V4v=c4+b4*px
                 if base4 is None:
                     base4={'time':str(m.index[-1]),'price':px,'value':V4v}; wjson(BF4,base4)
@@ -3854,10 +4332,8 @@ def mainloop():
                 # next bar out of this block (V6, paper V7, CUR, the history and the daily jobs were skipped until the next prep)
                 if not old_now and ('v5' in PXD or not ES('pace_skip_pxd',True)): raise PaceSkip()
                 r5=decide_v5(m,pr,run['v5_start'],I_,Fb); L5=r5['L']; ch5=None
-                if prev5 is not None and len(prev5):
-                    n_=L5.iloc[:len(prev5)]; p_=prev5.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
-                    ch5=-1 if len(n_)!=len(p_) else int(((n_.time.values!=p_.time.values)|(n_.side.values!=p_.side.values)|(np.abs(n_.usd.values-p_.usd.values)>1e-6)).sum())
-                new5=L5.iloc[N5:]; tmp=LED5+'.tmp'; L5.to_csv(tmp,index=False); os.replace(tmp,LED5); prev5=L5; N5=len(L5)
+                if prev5 is not None and len(prev5): ch5=ledger_changed('V5',prev5,L5)
+                new5=L5.iloc[N5:]; tmp=LED5+'.tmp'; L5.to_csv(tmp,index=False); os.replace(tmp,LED5); prev5=L5; N5=len(L5); ledger_stamp(LED5,run.get('v5_start'),len(L5))
                 c5=r5['cash']; b5_=r5['btc']+r5['bid_btc']; V5v=c5+b5_*px
                 if base5 is None:
                     base5={'time':str(m.index[-1]),'price':px,'value':V5v}; wjson(BF5,base5)
@@ -3871,10 +4347,8 @@ def mainloop():
                 # V6: the main account = V5 decisions, interest on idle cash, fees of the exchange set in config.json
                 if not old_now and ('v6' in PXD or not ES('pace_skip_pxd',True)): raise PaceSkip()      # V0.11 (S0-18): as V5
                 r6=decide_v6(m,pr,run['v6_start'],I_,Fb); L6=r6['L']; ch6=None
-                if prev6 is not None and len(prev6):
-                    n_=L6.iloc[:len(prev6)]; p_=prev6.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
-                    ch6=-1 if len(n_)!=len(p_) else int(((n_.time.values!=p_.time.values)|(n_.side.values!=p_.side.values)|(np.abs(n_.usd.values-p_.usd.values)>np.maximum(.05,.002*np.abs(p_.usd.values)))).sum())   # interest revisions move amounts by cents
-                new6=L6.iloc[N6:]; tmp=LED6+'.tmp'; L6.to_csv(tmp,index=False); os.replace(tmp,LED6); prev6=L6; N6=len(L6)
+                if prev6 is not None and len(prev6): ch6=ledger_changed('V6',prev6,L6,'rel')      # interest revisions move amounts by cents
+                new6=L6.iloc[N6:]; tmp=LED6+'.tmp'; L6.to_csv(tmp,index=False); os.replace(tmp,LED6); prev6=L6; N6=len(L6); ledger_stamp(LED6,run.get('v6_start'),len(L6))
                 c6=r6['cash']; b6_=r6['btc']+r6['bid_btc']; V6v=c6+b6_*px
                 if base6 is None:
                     base6={'time':str(m.index[-1]),'price':px,'value':V6v}; wjson(BF6,base6)
@@ -3891,10 +4365,8 @@ def mainloop():
             try:     # 9.9.2: each paper account in its own block, so one failure cannot stop the others
                 # V7: the main account = V6 plus the short sleeve; every order and daily decision is logged by the frozen code itself
                 r7=decide_v7(m,pr,run['v7_start'],I_,Fb); L7=r7['L']; ch7=None
-                if prev7 is not None and len(prev7):
-                    n_=L7.iloc[:len(prev7)]; p_=prev7.sort_values(['time','track','side','price','btc'],kind='mergesort').reset_index(drop=True)
-                    ch7=-1 if len(n_)!=len(p_) else int(((n_.time.values!=p_.time.values)|(n_.side.values!=p_.side.values)|(n_.track.values!=p_.track.values)|(np.abs(n_.usd.values-p_.usd.values)>np.maximum(.05,.002*np.abs(p_.usd.values)))).sum())
-                new7=L7.iloc[N7:]; tmp=LED7+'.tmp'; L7.to_csv(tmp,index=False); os.replace(tmp,LED7); prev7=L7; N7=len(L7)
+                if prev7 is not None and len(prev7): ch7=ledger_changed('V7',prev7,L7,'rel',track=True)
+                new7=L7.iloc[N7:]; tmp=LED7+'.tmp'; L7.to_csv(tmp,index=False); os.replace(tmp,LED7); prev7=L7; N7=len(L7); ledger_stamp(LED7,run.get('v7_start'),len(L7))
                 V7v=W7.value_now(r7,px); c7=r7['cash']; b7_=r7['btc']+r7['bid_btc']
                 if base7 is None:
                     base7={'time':str(m.index[-1]),'price':px,'value':V7v}; wjson(BF7,base7)
@@ -4020,7 +4492,7 @@ def mainloop():
             except Exception: stage_fail('history',traceback.format_exc())
             if not (oc_expected('V7') and ch7 not in (None,0)):          # 9.9.5: after an on-chain change the 'new' rows are the recomputed past, not new trades
                 for x in new7.itertuples(): tg(f"V7 {HE7[x.side]} ({HE7[x.track]}): {x.usd:.2f}$ במחיר {x.price:,.2f}$")
-            integrity_alarms((('V7',ch7),('V6',ch6),('V5',ch5),('V4',ch4),('V3',ch3),('D',ch)))     # 9.9.5: an on-chain change on purpose: one note instead
+            integrity_alarms((('V7',ch7),('V6',ch6),('V5',ch5),('V4',ch4),('V3',ch3),('D',ch)),fresh=ICMP if ES('integrity_truthful') else None)     # 9.9.5: an on-chain change on purpose: one note instead; V0.11 stage 1 (FB-2): only the comparisons not yet alarmed
             if need: need=False; JOBS.thread('learner',learner_then_combined,pr['day'],wait=3600)
             tk('after_bar')
             if ES('fail_counts_end'): fail_counts_reset()       # 9.9.3 (audit Z12): counts of bars in a row, reset once the whole bar ran
@@ -4169,7 +4641,7 @@ def ai_ctx():
     hz_=hz_lines=rk_=dvb_=None
     try: hz_,hz_lines,dvb_=hz_ctx(ahz_view())
     except Exception: pass
-    try: rk_=[dict(part=r_['name'],cat=r_['cat'],grade=r_['grade'],score=r_['score'],state=r_.get('state')) for r_ in audit_view()['rows']][:40]     # 9.9.4: the ranking page
+    try: rk_=[dict(part=r_['name'],cat=r_['cat'],grade=r_['grade'],score=r_['score'],state=r_.get('state')) for r_ in audit_now()['rows']][:40]     # 9.9.4: the ranking page (V0.11 stage 1: computed here, in the AI brain's job)
     except Exception: pass
     try: cn_=CNS.digest(consensus_now())
     except Exception: cn_=None
@@ -4298,7 +4770,7 @@ def ai_tool(name,inp):
         if not ok_: return dict(error=err_)
         D_=rt7_frame()
         if D_ is None or not len(D_): return dict(error='ימי V7 עוד נטענים')
-        o_=RT.test(R_,D_); A_=o_.get('2022+') or {}
+        o_=RT.test(R_,D_,trial=rt_run('ai_tool',R_,D_)); A_=o_.get('2022+') or {}
         return dict(passed=o_.get('passed'),verdict=o_.get('verdict'),final=A_.get('final'),base=A_.get('base'),t=A_.get('t'),dd=A_.get('dd'),base_dd=A_.get('base_dd'),active_pct=A_.get('active_pct'),years_better=A_.get('years_better'),error=o_.get('error'))
     if name=='level_chance':
         pr=CUR.get('pr')
@@ -4400,7 +4872,10 @@ def book_refresh():
         except Exception: log('book',traceback.format_exc()[-200:])
     AIB.save()
 def audit_view():
-    """9.1: the ranking and the audit (audit.py)."""
+    """9.1: the ranking and the audit. V0.11 stage 1 (FB-3): answered from its saved result (heavy_view; engine_safety.views_cached)."""
+    return heavy_view('audit')
+def audit_now():
+    """9.1: the ranking and the audit (audit.py), computed now."""
     lv=LOOP.view(); fams={f['key']:f for f in lv['families']}; b_=ACCTS.get('main') or LVB
     try: tr=json.load(open(f'{HOME}/app/test_results.json',encoding='utf-8'))
     except Exception: tr={}
@@ -4421,12 +4896,19 @@ def audit_view():
     try: out['obmodel']=json.load(open(f'{HOME}/state/obmodel.json',encoding='utf-8'))
     except Exception: out['obmodel']=None
     out['regret']=P9.view()['regret']; out['fee_pct']=round(harvest_fee()*100,3); return out
+def rt_run(by_,rule,D_,hid=None):
+    """V0.11 stage 1 (MB1B, X2, enforce.hygiene): a rule test is a research run: registered in the trial register before it runs, under the
+    hash of the rule, the data window and ruletest.py, labelled exploratory (a rule of the AI or the analyst has no committed PREREG);
+    reruns are counted too. Off: not counted (stage 0). A failure to count never stops the test."""
+    if TRLM.hygiene()=='off': return None
+    try: return TRLM.begin_run(TRL,'rule_test',str((rule or {}).get('name') or hid or 'rule')[:120],by_,dict(rule=rule,hid=hid),window=(str(D_.index[0])[:10],str(D_.index[-1])[:10]),code_files=[RT.__file__],label='exploratory')
+    except Exception: log('trials',traceback.format_exc()[-300:]); return None
 def ruletest_job(hid,rule):
     """8.3: V7 from 2016 once a day (the same frozen code as the history page), then the rule against it."""
     if CUR.get('pr') is None: raise RuntimeError('הנתונים עוד נטענים')
     days=rt7_frame()
     if days is None or not len(days): raise RuntimeError('אין ימי V7')
-    out=RT.test(rule,days); h_=next((x for x in ANA.st['hypotheses'] if x['id']==hid),None)
+    out=RT.test(rule,days,trial=rt_run('analyst',rule,days,hid)); h_=next((x for x in ANA.st['hypotheses'] if x['id']==hid),None)
     if h_ is not None:
         A_=out.get('2022+') or {}
         h_['status']=('עבר: נכנס לצל' if out.get('passed') else 'לא עבר') if out.get('ok') else 'נפסל: '+str(out.get('error'))
@@ -4460,7 +4942,7 @@ def markouts_job():
         try:
             r_=MKO.run(b_.dir,HOME,px_at=px_at_m); rep_=MKO.report(b_.dir)
             wk_=time.strftime('%G-%V',time.gmtime())
-            if n_=='main' and time.gmtime().tm_wday==0 and MKX['week']!=wk_ and rep_.get('sent'): MKX['week']=wk_; tg('🧾 '+MKO.text(rep_))
+            if n_=='main' and time.gmtime().tm_wday==0 and MKX['week']!=wk_ and rep_.get('sent'): MKX['week']=wk_; tg('🧾 '+MKO.text(rep_,fee_hidden=bool(ES('fee_display_min_move',True))))
         except Exception: log('markouts',n_,traceback.format_exc()[-300:])
 def _cfg_sha():
     """the settings that make decisions, hashed (the keys, tokens and chat ids left out)"""
@@ -4684,6 +5166,8 @@ def gov_tick():
             elif k_.startswith('harvest_real:'): r_=_gov_harvest_apply(k_,p_)
             elif k_.startswith('authority:'): r_=authority_apply(k_.split(':',1)[1],a_)      # V0.11 (S0-21): an approved proposal of the authority
             elif k_=='one_real': r_=_gov_one_apply(k_,p_)      # V0.11 (RISK-1): the user's approval of the one decision's steps above V7
+            elif k_.startswith('safety:'): r_=_gov_safety_apply(k_,p_)      # V0.11 stage 1 (MB1A, enforce.switch_gov): a safety switch turned off after the delay
+            elif k_.startswith('rules:'): r_=_gov_rules_apply(k_,p_)        # V0.11 stage 1 (P58): a change of the rules page that waited 24 hours
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         if k_=='ai_authority' and (r_ or {}).get('ok') and _gov_by_auth(p_):
             try: AUTH.ai_approved()            # V0.11 (B6 fix round): it belongs to the authority (turning the authority off turns it off)
@@ -4745,17 +5229,83 @@ def safety_switches_view():
     for k_,he_ in ENGINE_V006.items(): rows.append(dict(scope='engine',key=k_,default=True,now=bool(ES(k_,True)),set=es_.get(k_),he=he_,v006=True))
     return dict(ok=True,rows=rows,changed=[r_ for r_ in rows if r_['now']!=r_['default']],note='כיבוי מתג בטיחות דורש סיבה ונרשם ביומן העקיפות; הדלקה חלה מיד.')
 def LB_DEF_SAFETY(): return dict(LV.DEF.get('safety') or {})
-def safety_switch_set(b):
-    sc_=str(b.get('scope') or 'live'); k_=str(b.get('key') or ''); v_=b.get('value'); why_=str(b.get('reason') or '').strip()
-    if sc_=='engine':
-        if k_ not in ENGINE_V006: return dict(ok=False,error='מתג לא מוכר')
-        v_=bool(v_); cur_=bool(ES(k_,True))
-        if cur_ and not v_ and len(why_)<4: return dict(ok=False,error='כיבוי מתג בטיחות דורש סיבה')
+def _switch_now(sc_,k_,acct_):
+    """V0.11 stage 1 (MB1A): a switch's value now, by its scope (live: the account's; engine: engine_safety; enforce: the enforce section)"""
+    if sc_=='enforce': return EN(k_)
+    e_=POL.spec(('engine_safety.' if sc_=='engine' else 'live.safety.')+k_) or {}
+    if sc_=='engine': return ES(k_,e_.get('default',True))
+    b_=ACCTS.get(acct_) or LVB
+    return b_.safe(k_,(LV.DEF.get('safety') or {}).get(k_,LV.V006_SAFE.get(k_,(e_.get('default'),))[0])) if b_ else e_.get('default')
+def _switch_gov(sc_,k_,v_,why_,acct_):
+    """V0.11 stage 1 (MB1A, M1, enforce.switch_gov): turning a safety switch off, or widening a limit, from the page waits governance.delay_h
+    hours (cancellable on the control page, as every change that raises risk); turning one on or tightening applies at once. 'shadow' (the
+    default): it applies at once, as stage 0, and the request it would have made is journaled (would_wait). 'off' = stage 0. None = go on."""
+    m_=EN('switch_gov')
+    if m_=='off' or len(why_)<4: return None                       # no reason: the setter itself refuses it
+    full_={'engine':'engine_safety.','enforce':'enforce.'}.get(sc_,'live.safety.')+k_
+    try:
+        r0_=POL.validate(full_,v_)
+        if not r0_['ok']: return None                                # an invalid value: the setter refuses it
+        cur_=_switch_now(sc_,k_,acct_)
+        if not POL.loosens(full_,cur_,r0_['value']): return None        # only a change that raises risk waits (turning swing_real off applies at once)
+    except Exception: return None
+    if m_=='shadow' or not gov_delay_on():
+        if m_=='shadow' and ALG.on(conf.get('enforce')): ALG.append(HOME,'would_wait',dict(what='switch_gov',scope=sc_,acct=acct_,key=k_,value=r0_['value'],was=cur_,delay_h=float(cfgv('governance','delay_h',24))),fsync=True)
+        return None
+    he_=f'מתג בטיחות {k_} ({ {"engine":"מנוע","enforce":"אכיפה"}.get(sc_,"חשבון "+acct_) }): {cur_} → {r0_["value"]}'
+    return gov_request(f'safety:{sc_}:{acct_}:{k_}',he_,dict(scope=sc_,acct=acct_,key=k_,value=r0_['value'],reason=why_[:200]))
+def _gov_safety_apply(k_,p_):
+    """V0.11 stage 1 (MB1A): a due request to turn a safety switch off or widen a limit (enforce.switch_gov on), applied by the same setter"""
+    a_=p_.get('args') or {}
+    return safety_switch_set(dict(scope=a_.get('scope'),acct=a_.get('acct'),key=a_.get('key'),value=a_.get('value'),reason=a_.get('reason') or 'בקשה שהמתינה 24 שעות'),_gov=True)
+def _enforce_set(k_,v_,why_):
+    """V0.11 stage 1 (MB1A): one key of the enforce section from the page: always checked against its declaration (the section is new: no
+    stage-0 behaviour to keep); lowering a mechanism needs a reason; kept in state/enforce_set.json and given to every account at once"""
+    if k_ not in POL.ENFORCE: return dict(ok=False,error='מתג לא מוכר')
+    r0_=POL.validate('enforce.'+k_,v_)
+    if not r0_['ok']: return dict(ok=False,code=r0_['code'],error=r0_['error'])
+    v_=r0_['value']; cur_=EN(k_); aud_=ALG.on(conf.get('enforce'))
+    if POL.loosens('enforce.'+k_,cur_,v_) and len(why_)<4: return dict(ok=False,error='הורדה של מנגנון אכיפה דורשת סיבה (לפחות כמה מילים)')
+    p_=f'{HOME}/state/enforce_set.json'
+    try: S_=json.load(open(p_,encoding='utf-8'))
+    except Exception: S_={}
+    S_[k_]=dict(v=v_,was=cur_,reason=why_[:200],t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())); wjson(p_,S_); conf.setdefault('enforce',{})[k_]=v_
+    if k_=='hygiene': TRLM.set_hygiene(v_)          # V0.11 (MB1B, X2): the research runs follow the page at once
+    for b_ in list(ACCTS.values()):
+        try: b_.cfg['enforce']=dict(conf.get('enforce') or {})
+        except Exception: pass
+    if aud_: ALG.approve_part(HOME,'engine',POL.subset_engine(conf),'enforce',route='engine',limits={k_:v_,'was':cur_,'reason':why_[:120]},by='user',via='page')
+    return dict(ok=True,key=k_,value=v_,was=cur_)
+def safety_switch_set(b,_gov=False):
+    sc_=str(b.get('scope') or 'live'); k_=str(b.get('key') or ''); v_=b.get('value'); why_=str(b.get('reason') or '').strip(); reg_=EN('registry')
+    if not _gov:
+        g_=_switch_gov(sc_,k_,v_,why_,str(b.get('acct') or 'main'))
+        if g_ is not None:
+            override_note(str(b.get('acct') or 'main'),'safety_switch_gov',dict(scope=sc_,key=k_,value=v_,reason=why_[:200]),g_); return g_
+    if sc_=='enforce':
+        r_=_enforce_set(k_,v_,why_)
+    elif sc_=='engine':
+        # V0.11 stage 1 (MB1A, M1, enforce.registry): the engine's switches read with ES() that ENGINE_V006 did not list are declared too; a value
+        # is checked against its type and range (stage 0 took bool() of anything: the text 'false' turned a switch on)
+        ek_=set(ENGINE_V006)|({k_[len('engine_safety.'):] for k_ in POL.registry('engine')} if reg_!='off' else set())
+        if k_ not in ek_: return dict(ok=False,error='מתג לא מוכר')
+        e_=POL.spec('engine_safety.'+k_) or {}; bool_=e_.get('type','bool')=='bool'
+        if reg_!='off':
+            r0_=POL.validate('engine_safety.'+k_,v_)
+            if not r0_['ok']:
+                if ALG.on(conf.get('enforce')): ALG.append(HOME,'registry',dict(op='refused' if reg_=='on' else 'would_refuse',scope='engine',key=k_,value=str(v_)[:40],code=r0_['code']))
+                if reg_=='on': return dict(ok=False,code=r0_['code'],error=r0_['error'])
+            elif reg_=='on': v_=r0_['value']
+        if bool_: v_=bool(v_); cur_=bool(ES(k_,True))
+        else: cur_=ES(k_,e_.get('default'))
+        if cur_ is True and v_ is False and len(why_)<4: return dict(ok=False,error='כיבוי מתג בטיחות דורש סיבה')
+        if reg_=='on' and POL.loosens('engine_safety.'+k_,cur_,v_) and len(why_)<4: return dict(ok=False,error='הרחבה של גבול בטיחות דורשת סיבה')
         p_=f'{HOME}/state/engine_safety_set.json'
         try: S_=json.load(open(p_,encoding='utf-8'))
         except Exception: S_={}
         S_[k_]=dict(v=v_,was=cur_,reason=why_[:200],t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())); wjson(p_,S_); conf.setdefault('engine_safety',{})[k_]=v_
         r_=dict(ok=True,key=k_,value=v_,was=cur_)
+        if ALG.on(conf.get('enforce')): ALG.approve_part(HOME,'engine',POL.subset_engine(conf),'safety',route='engine',limits={k_:v_,'was':cur_,'reason':why_[:120]},by='user',via='page')      # V0.11 stage 1 (MB1A, T4)
     else:
         b_=ACCTS.get(str(b.get('acct') or 'main')) or LVB
         if not b_: return dict(ok=False,error='אין חשבון')
@@ -4764,6 +5314,292 @@ def safety_switch_set(b):
     if r_.get('ok') and r_.get('was') is True and r_.get('value') is False: tg(f"⚠️ מתג בטיחות כובה: {k_} ({sc_}). סיבה: {why_[:160]}")
     return r_
 def gov_view(): G_=_gov_load(); return dict(ok=True,on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=list(G_['pending'].values()),done=(G_.get('done') or [])[-10:][::-1])
+# ---- V0.11 stage 1, batch MB1A (T4, T3): the manifest of the running code and settings, the audit journal's view, the renewal list
+TRAIL={'t':0.,'boot':None}
+def trail_manifest():
+    """the running manifest: the code, frozen/, the engine's policy-relevant settings and each spot account's (auditlog.manifest)"""
+    parts_={'engine':POL.subset_engine(conf)}
+    for n_,b_ in list(ACCTS.items()):
+        try: parts_['live:'+n_]=POL.subset_live(b_.cfg)
+        except Exception: pass
+    return ALG.manifest(HOME,parts_,app_dir=os.path.dirname(os.path.abspath(__file__)))
+def trail_origin():
+    """why the code or the settings may have changed since the last approval: a continue from an earlier folder, a restore, or (the first
+    V0.11 start) books written by an earlier version; None: nothing of the kind"""
+    if isinstance(CONTINUED,dict) and CONTINUED.get('ok'): return 'continue'
+    if isinstance(MIGRATED,dict) and MIGRATED.get('ok') and MIGRATED.get('src'): return 'continue'
+    M_=ALG.m_load(HOME)
+    if not M_.get('approved') and any(getattr(b_,'_prev_saved_at',None) is not None for b_ in list(ACCTS.values())): return 'upgrade'
+    return None
+def renewal_routes():
+    """T3: the sleeve and deviation routes that are in real money now (the core's live consent is not a route)"""
+    out_=[]; A_=LOOP.st.get('authority') or {}
+    for n_,b_ in list(ACCTS.items()):
+        try:
+            st_=b_.st or {}
+            if st_.get('mode')!='live': continue
+            if ((st_.get('harvest') or {}).get('mode'))=='real': out_.append(dict(route='harvest_real:'+n_,kind='harvest_real',acct=n_))
+            sw_=b_.swing_state() if hasattr(b_,'swing_state') else dict(real=bool((st_.get('swing_ok') or {}).get('on')))
+            if sw_.get('real'): out_.append(dict(route='swing',kind='swing',acct=n_))
+            if b_.cfg.get('lab_rules'): out_.append(dict(route='lab_rule',kind='lab_rule',acct=n_,rules=list(b_.cfg.get('lab_rules') or [])[:10]))
+            if (st_.get('experiment') or {}).get('state')=='on': out_.append(dict(route='experiment',kind='experiment',acct=n_))
+        except Exception as e_: log('renewals',n_,repr(e_)[:160])
+    try:
+        if ES('one_down_only',True) and CNS.approved(one_paper().st.get('route')) and one_on_real(): out_.append(dict(route='one_real',kind='one_real',acct='main'))
+    except Exception: pass
+    try:
+        if (AIB.st.get('authority') or {}).get('on'): out_.append(dict(route='ai_authority',kind='ai_authority',acct='main',by='authority' if A_.get('ai_by_authority') else None))
+    except Exception: pass
+    for n_,m_ in list((MARG or {}).items()):
+        try:
+            if m_.st.get('stage')=='live': out_.append(dict(route='margin_live',kind='margin_live',acct=n_))
+        except Exception: pass
+    try:
+        if LOOP.level()>=2: out_.append(dict(route='autonomy',kind='autonomy',acct='main'))      # a level 2 the authority set goes back daily (S0-21, _ladder_own)
+    except Exception: pass
+    return out_
+def trail_boot():
+    """once at the start (enforce.audit): the manifest checked against the approved one (enforce.manifest_guard: shadow records, nothing
+    held), and the renewal list built at the first V0.11 start. A record only."""
+    if not ALG.on(conf.get('enforce')): return None
+    out_={}
+    try:
+        cur_=trail_manifest(); rid_=LV.LiveBot._restore_id(f'{HOME}/state/restored.json')
+        r_=ALG.check(HOME,cur_,EN('manifest_guard'),origin=trail_origin(),version=PKG,restore_id=rid_ or None); out_['manifest']=r_
+        if r_.get('new') and r_.get('would'): trail_would(r_)
+    except Exception as e_: out_['manifest']=dict(error=repr(e_)[:200]); log('trail manifest',traceback.format_exc()[-300:])
+    try:
+        G_=_gov_load(); cr_=CNSN.log_tail(100000); new_=not os.path.exists(f'{HOME}/state/renewals.json')
+        R_=out_['renewals']=ALG.renewals_build(HOME,renewal_routes(),G_.get('done') or [],cr_)
+        if new_ and (R_.get('listed') or R_.get('excluded')):
+            tg(f"🧾 רשימת החידוש של מסלולי הכסף האמיתי (V0.11): {len(R_.get('listed') or [])} מסלולים שהפעלת יחודשו באישור שלך עד {R_.get('deadline_s')} UTC"
+               +(f"; {len(R_.get('excluded') or [])} בלי רישום של אישור שלך" if R_.get('excluded') else '')+'. בשלב הזה זו רשימה בלבד: שום דבר לא נאכף.')
+    except Exception as e_: out_['renewals']=dict(error=repr(e_)[:200]); log('trail renewals',traceback.format_exc()[-300:])
+    TRAIL['boot']=out_; TRAIL['t']=time.time(); return out_
+def trail_would(r_):
+    """a new manifest difference in shadow: one would-record per live account (what M3 would do) and one message"""
+    w_=r_.get('would'); d_=', '.join(r_.get('diff') or [])
+    txt_=(('(צל) גרסה עם בדיקת הטביעה עלתה לראשונה על מצב של גרסה קודמת: ' if r_.get('diff')==['bootstrap'] else f'(צל) הקוד או ההגדרות השתנו מאז האישור שלך ({d_}): ')
+          +('היה ממתין לאישורך, בלי כניסות חדשות; יציאות ממשיכות' if w_=='wait' else 'היה עוצר עד אישורך (שינוי שלא דרך הדף או השדרוג)')
+          +'. בצל לא נעצר דבר. לאישור: דף בקרה, "אישור הקוד וההגדרות שרצים".')
+    for n_,b_ in list(ACCTS.items()):
+        try:
+            if b_.st.get('mode')=='live': b_._block('manifest_would',txt_,sleeve='*',side='buy')
+        except Exception: pass
+    try: tg('🧾 '+txt_)
+    except Exception: pass
+def trail_tick():
+    """every hour (the heartbeat): the manifest again (a hand edit while the bot runs is a change by another path)"""
+    if not ALG.on(conf.get('enforce')) or time.time()-float(TRAIL.get('t') or 0)<3600: return None
+    TRAIL['t']=time.time()
+    r_=ALG.check(HOME,trail_manifest(),EN('manifest_guard'),version=PKG)
+    if r_.get('new') and r_.get('would'): trail_would(r_)
+    d_=time.strftime('%Y-%m-%d',time.gmtime())
+    if TRAIL.get('vday')!=d_:                 # once a UTC day the whole chain is read again (the page checks only what was appended since)
+        TRAIL['vday']=d_; v_=ALG.verify(HOME); TRAIL['verify']=v_
+        if not v_.get('ok'): tg(f"⚠️ יומן הביקורת (state/audit.jsonl) לא עובר את הבדיקה בשורה {v_.get('bad')}: {v_.get('why')}. שורה ישנה שונתה או נמחקה.")
+    return r_
+def trail_view():
+    v_=ALG.view(HOME); v_['enforce']={k_:EN(k_) for k_ in POL.ENFORCE}
+    v_['guards']={n_:(b_.guard_view() if hasattr(b_,'guard_view') else None) for n_,b_ in list(ACCTS.items())}
+    return v_
+def trail_approve(b):
+    """the owner approves the running code and settings (after an upgrade, a restore or a change by another path): consent 'manifest'"""
+    if not consent_ok('manifest',b): return dict(ok=False,error=consent_err('manifest'),need_confirm=True)
+    if not ALG.on(conf.get('enforce')): return dict(ok=False,error='יומן הביקורת כבוי (enforce.audit)')
+    r_=ALG.approve_pending(HOME,trail_manifest(),by='user',via='page'); override_note('*','manifest_approve',dict(diff=r_.get('diff')),r_); return r_
+def policy_view():
+    """M1: the switch registry with the values now (the management page reads it)"""
+    b_=ACCTS.get('main') or LVB
+    return POL.view(live_cfg=(b_.cfg if b_ else None),engine_vals=dict(conf.get('engine_safety') or {}),enforce_vals=conf.get('enforce'),guardian_vals=conf.get('guardian'))
+# ---- V0.11 stage 1, batch P58 (the owner's decision, task 58): the minimum-move policy, the fee alert, the rules page and the tax profile
+RULES_WHY='דף הכללים: אישור בלחיצה'
+RULES_RISK=('risk_dial','max_equity_usd','max_order_usd','lab_trial_share','reprice_minutes')       # the account limits the rules page sets (set_risk)
+def mm_mrt(b_=None):
+    """the rolling measured round trip of an account (the main one by default) for the 'measured' mode; None when nothing is measured"""
+    b_=b_ or LVB
+    try: return MMV.measured_rt(b_.fee_model()) if b_ else None
+    except Exception: return None
+def mm_use(kind,stage0):
+    """one engine decision's threshold under the policy (minmove.use), with the display switch; None = stage 0 exactly (the policy off and
+    the display switch off) or the policy unreadable"""
+    try:
+        u_=MMV.use(kind,stage0,conf.get('move_policy'),mm_mrt()); u_['fee_hidden']=bool(ES('fee_display_min_move',True))
+        return None if (u_['mode']=='off' and not u_['fee_hidden']) else u_
+    except Exception: return None
+def mm_board(): return mm_use('cost_gate',MMV.STAGE0_FIXED['cost_gate'])
+def mm_board_rec(rows):
+    """shadow: a record when the minimum move would open or close the cost gate otherwise (at most once an hour while it lasts)"""
+    try:
+        if MMV.mode(conf.get('move_policy'))!='shadow': return
+        g_=next((r_ for r_ in rows or [] if r_.get('key')=='cost_gate' and 'would_open' in r_),None)
+        if g_ and bool(g_['would_open'])!=bool(g_['open']):
+            MMV.record(f'{HOME}/state','cost_gate',MMV.STAGE0_FIXED['cost_gate'],MMV.policy_value(conf.get('move_policy')),key='gate',every=3600,ctx=dict(open=bool(g_['open']),would_open=bool(g_['would_open'])))
+    except Exception: pass
+def mm_missed():
+    """the missed report's NEED under the policy (None = stage 0 exactly)"""
+    u_=mm_use('missed_need',MS.NEED)
+    return u_ if u_ is not None and u_['mode']!='off' else None
+FEEC={'t':0.}
+def fee_charge_state(name=None):
+    try: d_=json.load(open(f'{HOME}/state/fee_charge.json',encoding='utf-8'))
+    except Exception: d_={}
+    return d_.get(name) if name else d_
+def fee_charge_watch():
+    """V0.11 stage 1 (P58, engine_safety.fee_charge_alert): the decisions no longer count a fee, so the owner is told when CEX.IO starts
+    charging: a live fill of an account whose fee is above 0 (as the exchange reported it, or as the balance check booked it), or a maker or
+    taker rate measured above 0. One alert per account and new highest rate (state/fee_charge.json); the fees themselves stay in the ledger.
+    Off: nothing is checked (stage 0)."""
+    if not ES('fee_charge_alert',True): return None
+    FEEC['t']=time.time(); D_=fee_charge_state() or {}; out_={}
+    for n_,b_ in list(ACCTS.items()):
+        try:
+            st_=b_.st or {}
+            if st_.get('mode')!='live': continue
+            rs_=[float(c_.get('fee_rate') or 0) for c_ in (st_.get('costs') or [])[-200:] if c_.get('mode')=='live' and c_.get('fee_rate') is not None and (c_.get('fee_verified') or float(c_.get('fee') or 0)>0)]
+            for c_ in (st_.get('costs') or [])[-200:]:          # a fee taken from a trading-fee balance (a promotion being used up) is a fee too (X4 L2d)
+                try:
+                    if c_.get('mode')!='live' or not isinstance(c_.get('fee_raw'),dict): continue
+                    n_usd_=float(c_.get('qty') or 0)*float(c_.get('px') or 0)
+                    for fk_,fv_ in c_['fee_raw'].items():
+                        if 'fee' in str(fk_).lower() and 'balance' in str(fk_).lower() and n_usd_>0 and float(fv_ or 0)>0: rs_.append(float(fv_)/n_usd_)
+                except Exception: pass
+            F_=LV.fee_measured(st_,fee_min_n())
+            mx_=max([r_ for r_ in rs_ if r_>0]+[float(F_['maker']) if F_['maker_measured'] else 0.,float(F_['taker']) if F_['taker_measured'] else 0.,0.])
+            out_[n_]=mx_
+            if mx_<=1e-9: continue
+            p_=D_.get(n_) or {}
+            if p_.get('rate') is not None and mx_<=float(p_['rate'])*1.05+1e-7: continue
+            D_[n_]=dict(rate=round(mx_,6),t=round(time.time()),ts=time.strftime('%Y-%m-%d %H:%M',time.gmtime()),n=len([r_ for r_ in rs_ if r_>0]))
+            wjson(f'{HOME}/state/fee_charge.json',D_)
+            alert('money',f"⚠️ CEX.IO גובה עמלה בחשבון {getattr(b_,'label',n_)}: {mx_*100:.3f}% במילוי. ההחלטות של הבוט לא סופרות עמלה (תנועה מינימלית {MV()['min_move_pct']:g}%): "
+                          "בדוק את דף הכללים (/rules) ואם צריך העלה את התנועה המינימלית או עבור למצב 'עלות נמדדת'.")
+        except Exception as e_: log('fee charge watch',n_,repr(e_)[:160])
+    return out_
+def MV(): return MMV.cfg_of(conf.get('move_policy'))
+def live_move(b_):
+    """the policy as the live page shows it for one account (its fee for the harvest floor, its measured round trip)"""
+    try: return MMV.view(b_.cfg.get('move_policy'),fee=b_._hv_fee(),mrt=mm_mrt(b_),fee_hidden=bool(ES('fee_display_min_move',True)),charge=fee_charge_state(b_.name))
+    except Exception as e_: return dict(ok=False,error=type(e_).__name__)
+def tax_profile():
+    """the owner's generic tax rule type, or None while it is not set ("set later"): the analyses stay generic until then"""
+    v_=str((conf.get('tax') or {}).get('profile') or '')
+    return v_ if v_ and v_ in POL.TAX_TYPES else None
+def _rules_log(rec):
+    try:
+        os.makedirs(f'{HOME}/state',exist_ok=True)
+        with open(f'{HOME}/state/rules_log.jsonl','a',encoding='utf-8') as f_: f_.write(json.dumps(dict(t=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime()),**rec),ensure_ascii=False,default=str)+'\n')
+    except Exception: pass
+def rules_log(n=60):
+    try: L_=open(f'{HOME}/state/rules_log.jsonl',encoding='utf-8').read().splitlines()[-n:]
+    except Exception: return []
+    out_=[]
+    for l_ in reversed(L_):
+        try: out_.append(json.loads(l_))
+        except Exception: pass
+    return out_
+def _rules_scope(key):
+    """(scope, name) of a registry key for the rules page's setter; scope None = shown, not set here (config.json)"""
+    k_=str(key or '')
+    for pre_,sc_ in (('live.safety.','live'),('engine_safety.','engine'),('enforce.','enforce'),('move_policy.','move'),('tax.','tax')):
+        if k_.startswith(pre_): return sc_,k_[len(pre_):]
+    if k_.startswith('live.') and k_[5:] in RULES_RISK: return 'risk',k_[5:]
+    return None,k_
+def _rules_now(sc_,k_,acct_):
+    b_=ACCTS.get(acct_) or LVB
+    if sc_=='move': return MV().get(k_)
+    if sc_=='tax': return str((conf.get('tax') or {}).get(k_) or '')
+    if sc_=='risk': return (b_.dial() if k_=='risk_dial' else b_.cfg.get(k_,(POL.spec('live.'+k_) or {}).get('default'))) if b_ else None
+    return _switch_now(sc_,k_,acct_)
+def _rules_store(fname,sec_,k_,v_,cur_):
+    p_=f'{HOME}/state/{fname}'
+    try: S_=json.load(open(p_,encoding='utf-8'))
+    except Exception: S_={}
+    S_[k_]=dict(v=v_,was=cur_,reason=RULES_WHY,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())); wjson(p_,S_); conf.setdefault(sec_,{})[k_]=v_
+def rules_apply(key,value,acct_='main',why=RULES_WHY):
+    """one value of the rules page, applied now through the setter of its scope (the same setters the safety and live pages use)"""
+    sc_,k_=_rules_scope(key); b_=ACCTS.get(acct_) or LVB
+    if sc_ is None: return dict(ok=False,code='read_only',error='את הערך הזה משנים ב-config.json (לא מהדף)')
+    if sc_ in ('live','engine','enforce'):
+        return safety_switch_set(dict(scope=sc_,acct=acct_,key=k_,value=value,reason=why),_gov=True)
+    if sc_=='risk':
+        if not b_: return dict(ok=False,error='אין חשבון')
+        r_=b_.set_risk(**{k_:value})
+        if r_.get('ok'): ACM.save_settings(b_.name,r_['cfg'])
+        return r_
+    cur_=_rules_now(sc_,k_,acct_)
+    if sc_=='move':
+        r0_=MMV.validate(k_,value)
+        if not r0_['ok']: return r0_
+        _rules_store('move_policy_set.json','move_policy',k_,r0_['value'],cur_)
+        for x_ in list(ACCTS.values()):
+            try: x_.cfg['move_policy']=dict(conf.get('move_policy') or {})
+            except Exception: pass
+    else:
+        r0_=POL.validate('tax.'+k_,value)
+        if not r0_['ok']: return r0_
+        _rules_store('tax_set.json','tax',k_,r0_['value'],cur_)
+    if ALG.on(conf.get('enforce')): ALG.approve_part(HOME,'engine',POL.subset_engine(conf),'rules',route='engine',limits={key:r0_['value'],'was':cur_,'reason':why[:120]},by='user',via='page')
+    return dict(ok=True,key=key,value=r0_['value'],was=cur_)
+def rules_loosens(key,cur_,new_,acct_='main'):
+    """(True, rows) when the change makes trading more aggressive: a lower minimum move or a mode that lowers a real-money floor (minmove), a
+    safety switch off, a mechanism down, a limit raised or a sleeve turned on (policy.loosens); the tax profile never trades"""
+    sc_,k_=_rules_scope(key)
+    if sc_=='tax': return False,[]
+    if sc_=='move':
+        b_=ACCTS.get(acct_) or LVB; c0_=MV(); c1_=dict(c0_,**{k_:new_})
+        try: fee_=b_._hv_fee() if b_ else None
+        except Exception: fee_=None
+        return MMV.loosens(c0_,c1_,fee_,mm_mrt(b_))
+    return bool(POL.loosens(key,cur_,new_)),[]
+def rules_set(b):
+    """V0.11 stage 1 (P58): one rule or percentage from the rules page. The approval is a click (consent 'rules_edit', no typing); the value is
+    checked against its declaration (policy.validate / minmove.validate); a change that makes trading more aggressive waits the 24-hour
+    governance (engine_safety.rules_gov; cancellable on the control page), one that lowers risk applies at once; every request, applied,
+    waiting or refused, is written to state/rules_log.jsonl (and the audit journal)."""
+    key_=str(b.get('key') or ''); v_=b.get('value'); acct_=str(b.get('acct') or 'main')
+    if not CNSN.ok('rules_edit',b.get('confirm')): return dict(ok=False,error=CNSN.err('rules_edit'),need_confirm=True)
+    sc_,k_=_rules_scope(key_)
+    if sc_ is None: r_=dict(ok=False,code='read_only',error='את הערך הזה משנים ב-config.json (לא מהדף)'); _rules_log(dict(key=key_,value=v_,acct=acct_,result='refused',error=r_['error'])); return r_
+    if POL.spec(key_) is None: return dict(ok=False,code='unknown',error='כלל לא מוכר')
+    r0_=MMV.validate(k_,v_) if sc_=='move' else POL.validate(key_,v_)
+    if not r0_['ok']: _rules_log(dict(key=key_,value=v_,acct=acct_,result='refused',code=r0_.get('code'),error=r0_.get('error'))); return r0_
+    nv_=r0_['value']; cur_=_rules_now(sc_,k_,acct_)
+    agg_,rows_=rules_loosens(key_,cur_,nv_,acct_)
+    if agg_ and ES('rules_gov',True) and gov_delay_on():
+        he_=f'דף הכללים: {key_} {cur_} → {nv_}'+(f' (חשבון {acct_})' if sc_ in ('live','risk') else '')
+        r_=gov_request('rules:'+acct_+':'+key_,he_,dict(key=key_,value=nv_,acct=acct_))
+        _rules_log(dict(key=key_,was=cur_,value=nv_,acct=acct_,result='pending' if r_.get('ok') else 'refused',aggressive=True,moves=rows_,at=r_.get('at'),error=r_.get('error')))
+        return dict(r_,aggressive=True,moves=rows_)
+    r_=rules_apply(key_,nv_,acct_)
+    _rules_log(dict(key=key_,was=cur_,value=nv_,acct=acct_,result='applied' if r_.get('ok') else 'refused',aggressive=bool(agg_),moves=rows_,error=None if r_.get('ok') else r_.get('error')))
+    return dict(r_,aggressive=bool(agg_),moves=rows_)
+def _gov_rules_apply(k_,p_):
+    """a due request of the rules page (24 hours after it was asked), applied by the same setter"""
+    a_=p_.get('args') or {}
+    r_=rules_apply(a_.get('key'),a_.get('value'),str(a_.get('acct') or 'main'),why='דף הכללים: בקשה שהמתינה 24 שעות')
+    _rules_log(dict(key=a_.get('key'),value=a_.get('value'),acct=a_.get('acct'),result='applied_after_wait' if r_.get('ok') else 'failed_after_wait',error=None if r_.get('ok') else r_.get('error')))
+    return r_
+def rules_view():
+    """GET /api/rules: the rules page. Every rule and percentage of the registry (M1) with its description, default, bounds and value now,
+    which of them the page sets (the rest: config.json), the minimum-move policy with each decision's threshold now and its shadow records,
+    the tax profile, the requests waiting for the 24-hour governance and the page's own log."""
+    b_=ACCTS.get('main') or LVB
+    v_=POL.view(live_cfg=(b_.cfg if b_ else None),engine_vals=dict(conf.get('engine_safety') or {}),enforce_vals=conf.get('enforce'),guardian_vals=conf.get('guardian'),
+                move_vals=conf.get('move_policy'),tax_vals=conf.get('tax'))
+    for r_ in v_['rows']:
+        sc_,k_=_rules_scope(r_['key']); r_['settable']=sc_ is not None
+        if sc_=='risk' and b_: r_['now']=_rules_now(sc_,k_,b_.name)
+    try: fee_=b_._hv_fee() if b_ else None
+    except Exception: fee_=None
+    G_=_gov_load(); pend_=[p_ for k_,p_ in (G_.get('pending') or {}).items() if str(k_).startswith('rules:')]
+    tp_=str((conf.get('tax') or {}).get('profile') or '')
+    return dict(ok=True,acct=(b_.name if b_ else None),rows=v_['rows'],n=v_['n'],by_scope=v_['by_scope'],bad=v_['bad'],
+                move=MMV.view(conf.get('move_policy'),fee=fee_,mrt=mm_mrt(b_),folders=[x_.dir for x_ in list(ACCTS.values())]+[f'{HOME}/state'],fee_hidden=bool(ES('fee_display_min_move',True)),charge=fee_charge_state()),
+                tax=dict(profile=tp_,set=bool(tax_profile()),he=POL.TAX_TYPES.get(tp_,''),types=[dict(key=k_,he=h_) for k_,h_ in POL.TAX_TYPES.items()],
+                         note='סוג כלל כללי בלבד, בלי שם של מדינה. עד שייקבע, כל ניתוח של מס נשאר כללי (כל סוגי הכללים זה לצד זה).'),
+                gov=dict(on=bool(ES('rules_gov',True)) and gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=pend_),log=rules_log(),consent='rules_edit',
+                note='כל כלל ואחוז, התיאור, ברירת המחדל, הגבולות והערך עכשיו. שינוי שהופך את המסחר לאגרסיבי יותר ממתין 24 שעות (ניתן לביטול בדף הבקרה); הקטנת סיכון חלה מיד. האישור בלחיצה.')
 def override_note(acct,what,args,r):
     """V0.06: the journal of the user's overrides and the safety changes (state/overrides.jsonl)"""
     try:
@@ -5007,7 +5843,7 @@ def aisuper_tool(name,inp):
         rep_=None
         try: rep_=json.load(open(f'{b_.dir}/cost_report.json',encoding='utf-8')) if b_ else None
         except Exception: pass
-        out=dict(report=rep_,text=MKO.text(rep_) if rep_ else 'אין עדיין דוח',markouts_last=_jl_tail(f'{b_.dir}/markouts.jsonl',20)[-12:] if b_ else [])
+        out=dict(report=rep_,text=MKO.text(rep_,fee_hidden=bool(ES('fee_display_min_move',True))) if rep_ else 'אין עדיין דוח',markouts_last=_jl_tail(f'{b_.dir}/markouts.jsonl',20)[-12:] if b_ else [])
     elif name=='account_events':
         k_=str(inp.get('kind') or 'problems'); n_=cl(inp.get('n'),1,80,30); E_=list((b_.st.get('events') or []) if b_ else [])
         sets_=dict(problems=('halt','warn','reject','error','pause','resume','safety'),trades=('fill','order','core','bid','harvest','swing','test'))
@@ -5076,7 +5912,7 @@ def costs_week_view():
     if not b_: return dict(ok=False,why='אין חשבון')
     try: rep_=json.load(open(f'{b_.dir}/cost_report.json',encoding='utf-8'))
     except Exception: rep_=None
-    return dict(ok=bool(rep_),report=rep_,text=MKO.text(rep_) if rep_ else 'הדוח הראשון נכתב אחרי היום הראשון עם פקודות',why=None if rep_ else 'עדיין אין דוח')
+    return dict(ok=bool(rep_),report=rep_,text=MKO.text(rep_,fee_hidden=bool(ES('fee_display_min_move',True))) if rep_ else 'הדוח הראשון נכתב אחרי היום הראשון עם פקודות',why=None if rep_ else 'עדיין אין דוח')
 def attrib_view():
     if not ES('attrib'): return dict(ok=False,off=True,why='הפירוק כבוי בהגדרות (engine_safety.attrib)')
     v_=x28_file('state/attrib.json','attrib') or {}
@@ -5156,6 +5992,52 @@ def hv_book(R_,px):
     return dict(value=float(R_.get('cash') or 0)+sum(float(l_.get('q') or 0) for l_ in (R_.get('lots') or []))*float(px),budget_in=float(R_.get('budget_in') or 0)-float(R_.get('paid_out') or 0))
 
 
+def hv_gate_acct():
+    """V0.11 stage 1 (H61): the account whose paper ladders the loop records and G1 judges (the main one), and its two H61 modes"""
+    b_=ACCTS.get('main') or LVB
+    if b_ is None: return None,False,False
+    try: _l,bu_,so_=b_._hv_gate_modes()
+    except Exception: return b_,False,False
+    return b_,bu_,so_
+def hv_gate_vals(vals):
+    """V0.11 stage 1 (H61-2/3): the main account's paper ladders 'gated', 'buy' and 'soft' as loop families (hv_r3_gated, hv_r3_buy,
+    hv_r3_soft), one value a day, only while their switches are on (live.safety.hv_buy_shadow, hv_soft_gate; off: nothing recorded)"""
+    b_,bu_,so_=hv_gate_acct()
+    if b_ is None or not (bu_ or so_): return 0
+    T_=((b_.st.get('harvest') or {}).get('gate') or {}).get('trio') or {}; px_=((b_.last_quote or {}).get('mid')); n_=0
+    for v_ in HVG.VARIANTS:
+        if not T_.get(v_) or (v_=='buy' and not bu_) or (v_=='soft' and not so_) or not px_: continue
+        x_=HVG.ladder_view(T_[v_],px_) or {}
+        if x_.get('value'): vals[HVG.FAM_KEY[v_]]=float(x_['value']); n_+=1
+    return n_
+def hv_gate_daily(day):
+    """V0.11 stage 1 (H61-2/3): rule G1 after the day's verdicts: the standing every day (provisional), and on a fixed evaluation date of the
+    loop (rules L4) the verdict of 'buy' and 'soft' against 'gated', each counted in the trial register (family harvest_gate). A verdict
+    'the gate costs money' writes a proposal for the owner (loop state hv_gate) and sends it once; nothing is ever applied by the bot."""
+    b_,bu_,so_=hv_gate_acct()
+    if b_ is None or not (bu_ or so_): return None
+    G_=(b_.st.get('harvest') or {}).get('gate') or {}
+    r_=HVG.judge_day(LOOP,day,r3_days=G_.get('r3_days'),want=[v_ for v_,on_ in (('buy',bu_),('soft',so_)) if on_],trials=TRL,
+                     starts={v_:(x_ or {}).get('started') for v_,x_ in (G_.get('trio') or {}).items()})
+    for p_ in r_.get('new') or []:
+        try: tg('🌾 קציר טווח, שער המבחן R3 (H61): הצעה לך, לא מופעלת לבד. '+str(p_.get('text'))[:900])
+        except Exception: log('hv gate notify',traceback.format_exc()[-200:])
+    return r_
+HVG_GAP={}
+def hv_gate_gap(refresh=False):
+    """the gap audit's rows of the R3 gate (hv_test_fail, hv_test_would), read once and again after each daily gap report"""
+    if refresh or not HVG_GAP:
+        try: HVG_GAP.clear(); HVG_GAP.update(HVG.gap_rows(GAP.view(HOME)),read=time.time())
+        except Exception: log('hv gate gap',traceback.format_exc()[-200:])
+    return dict(HVG_GAP)
+def hv_gate_view(b_):
+    """V0.11 stage 1 (H61): the engine's part of the harvest panel (in /api/live): G1's standing, its last evaluation and the waiting
+    proposals, and the gap audit's rows of the R3 gate. None when every H61 switch of the account is off (the panel of stage 0)."""
+    try:
+        if b_ is None or not b_._hv_gate_on(): return None
+        return dict(HVG.view(LOOP.st),gap=hv_gate_gap(),main=b_.name==((ACCTS.get('main') or LVB).name if (ACCTS.get('main') or LVB) else None))
+    except Exception:
+        log('hv gate view',traceback.format_exc()[-200:]); return None
 def loop_job(pr,r7,px):
     """8.2: one row a day for every family, the verdicts, and on Mondays the decisions (inside the envelope, else proposals)."""
     day=pr['day']; s=snapshot(); vals={}
@@ -5190,6 +6072,8 @@ def loop_job(pr,r7,px):
                 hv_books[n_]=hv_book(R_,px)
             capped=capped or bool((b_.st.get('harvest') or {}).get('stop_buys'))
         except Exception: log('loop values',traceback.format_exc()[-300:])
+    try: hv_gate_vals(vals)                               # V0.11 stage 1 (H61-2/3): the R3 gate's paper ladders (switches on only)
+    except Exception: log('loop hv gate',traceback.format_exc()[-300:])
     try:
         st0=LOOP.st.setdefault('v7m_start',day); vf_=v7_frame(r7); ms=LP.margin_short_value(vf_,pd.Timestamp(st0)) if vf_ is not None else None
         if ms is not None and len(ms): vals['v7m']=float(ms.iloc[-1])
@@ -5252,6 +6136,8 @@ def loop_job(pr,r7,px):
     try: fmap_track(day,px)
     except Exception: log('future map track',traceback.format_exc()[-300:])
     v=LOOP.evaluate(harvest_lots=hv_lots,harvest_capped=capped,books=hv_books,day=day)
+    try: hv_gate_daily(day)                              # V0.11 stage 1 (H61-2/3): rule G1 on the fixed evaluation dates (proposals only)
+    except Exception: log('hv gate G1',traceback.format_exc()[-300:])
     try:                                                   # 9.9.13 (track 4): an idea that failed its test but is ahead of V7 forward goes back to the factory's test queue
         for k_,x_ in v.items():
             if k_.startswith('fx_') and x_.get('verdict')=='פספוס לחקירה' and not (fac().st['ideas'].get(k_[3:]) or {}).get('trigger'):
@@ -5351,7 +6237,63 @@ def basepoint_job(force=False):
         if d_: log('basepoint written',PKGV,d_.get('loop_max_days'),'loop days'); return d_
     except Exception: log('basepoint',traceback.format_exc()[-300:])
     return None
+# V0.11 stage 1 (FB-3, engine_safety.views_cached, default on). Field report A2: the unified snapshot could not collect /api/audit and
+# /api/basepoint, and /api/audit did not answer within 45 s. Both computed everything inside the HTTP request, beside the money path on a
+# 4 GB PC: the audit runs the loop's view, the skill table, the capture over the whole loop ledger, the scales, the registry and a what-if
+# of every order against the minute history; the baseline point reads every line of every decision record since the install
+# (basepoint.coverage over state/decisions/*.jsonl) and computes the rating (goal_view). The collectors give a view 30 s. Now each view
+# answers at once from its last saved result (state/views/<name>.json, with when it was made and how long it took) and a job computes it
+# again in the background when it is older than its age limit; before the first result exists the view says so (building, with the
+# reason), and the unified snapshot records that reason (unified.reasons). The weekly report and the AI brain's context still compute
+# them in their own jobs. Off: stage 0 (computed in the request).
+HEAVY={'audit':('audit_now',900),'basepoint':('basepoint_now',3600)}
+HVW={'busy':{},'err':{},'wait':{},'done':{}}; HVL=threading.Lock()
+def heavy_path(name): return f'{HOME}/state/views/{name}.json'
+def heavy_refresh(name):
+    t0_=time.time()
+    try:
+        o_=jclean(globals()[HEAVY[name][0]]()); os.makedirs(os.path.dirname(heavy_path(name)),exist_ok=True)
+        AIO.write_json(heavy_path(name),dict(view=o_,made=time.time(),secs=round(time.time()-t0_,2),version=PKG),fsync=False,allow_nan=False,default=str); HVW['err'].pop(name,None)
+    except Exception as e_: HVW['err'][name]=f'{type(e_).__name__}: {e_}'[:200]; log('view',name,traceback.format_exc()[-300:])
+    finally: HVW['done'][name]=time.time(); HVW['busy'].pop(name,None)
+    return True
+def heavy_job(name):
+    """the refresh through the heavy-job manager; when it did not run (jobs.full_size postpones a job until there is memory for it at full
+    size, tries=0 so it is not queued) the view says so, and the next request tries again after a minute"""
+    r_=None
+    try: r_=JOBS.run('view_'+name,heavy_refresh,name,wait=0,tries=0,exclusive=False)
+    finally:
+        if r_ is not True:
+            j_=(getattr(JOBS,'jobs',None) or {}).get('view_'+name) or {}; HVW['wait'][name]=dict(t=time.time(),why=str(j_.get('last_how') or '')[:200]); HVW['busy'].pop(name,None)
+        else: HVW['wait'].pop(name,None)
+def heavy_view(name):
+    """a heavy view from its saved result; a job refreshes it when it is older than its limit (one at a time, a stuck one retried after 10
+    minutes). V0.11 stage 1 (FB-3 fix round): a saved file that is not readable as a result (its 'made' not a number) is built again; a
+    'made' in the future (the clock moved back) counts as old; the check-and-start is atomic (one job for many first requests); with no
+    saved result (a refresh that ended after this request read the file counts: no second job), a computation that failed answers as an error with its text ({'error': ...}, as stage 0 answered, so the unified snapshot
+    counts it missing) and one that waits for memory says so, instead of 'refresh in a minute'."""
+    fn_,max_s_=HEAVY[name]
+    if not ES('views_cached'): return globals()[fn_]()
+    t_req_=time.time()
+    try: d_=json.load(open(heavy_path(name),encoding='utf-8'))
+    except Exception: d_=None
+    try: made_=float(d_.get('made')) if isinstance(d_,dict) and isinstance(d_.get('view'),dict) else None
+    except (TypeError,ValueError): made_=None
+    ok_=made_ is not None and math.isfinite(made_); age_=time.time()-made_ if ok_ else None
+    with HVL:
+        b0_=HVW['busy'].get(name); w_=HVW['wait'].get(name)
+        if (not ok_ or age_>max_s_ or age_<-60) and (b0_ is None or time.time()-b0_>600) and (w_ is None or time.time()-w_['t']>60) and HVW['done'].get(name,0)<t_req_:
+            HVW['busy'][name]=time.time(); threading.Thread(target=heavy_job,args=(name,),name='job_view_'+name,daemon=True).start()
+    if not ok_:
+        e_=HVW['err'].get(name); w_=HVW['wait'].get(name)
+        if e_: return dict(error=f'{e_} (התצוגה הכבדה נכשלה בחישוב ברקע ועוד אין לה תוצאה שמורה'+('; ניסיון חוזר רץ עכשיו)' if name in HVW['busy'] else '; הבקשה הבאה מנסה שוב)'))
+        if w_ and name not in HVW['busy']: return dict(ok=False,building=True,why=f'החישוב של התצוגה ממתין לזיכרון פנוי ({w_.get("why") or "מנהל העבודות הכבדות דחה אותו"}); הבקשה הבאה אחרי דקה מנסה שוב. התוצאה תישמר ב-state/views/{name}.json')
+        return dict(ok=False,building=True,why=f'התצוגה נבנית ברקע (עבודה כבדה; התוצאה נשמרת ב-state/views/{name}.json): רענן בעוד דקה')
+    o_=dict(d_['view']); o_['cached']=dict(made=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(made_)),age_s=round(age_),secs=d_.get('secs'),refreshing=name in HVW['busy'],error=HVW['err'].get(name)); return o_
 def basepoint_view():
+    """V0.03: the baseline points and what changed since. V0.11 stage 1 (FB-3): answered from its saved result (heavy_view)."""
+    return heavy_view('basepoint')
+def basepoint_now():
     now_=BPT.build(HOME,PKGV,basepoint_extra())
     return dict(ok=True,points=[dict(file=p_.get('_file'),version=p_.get('version'),day=p_.get('day'),loop_max_days=p_.get('loop_max_days'),rating=p_.get('rating'),coverage=p_.get('coverage')) for p_ in BPT.points(HOME)],
                 since=BPT.since(HOME,now_),now=dict(coverage=now_.get('coverage'),loop_max_days=now_.get('loop_max_days'),rating=now_.get('rating'),live=now_.get('live')))
@@ -5393,7 +6335,7 @@ def weekly_report(force=False):
     try: last_=json.load(open(WEEKF,encoding='utf-8')).get('week')
     except Exception: last_=None
     if last_==wk_ and not force: return None
-    g_=goal_view(); b_=basepoint_view().get('since') or {}; v_=verdicts_view()
+    g_=goal_view(); b_=basepoint_now().get('since') or {}; v_=verdicts_view()
     L_=[f"דוח שבועי ({wk_}): הדירוג האמיתי {g_.get('real')} מתוך 10 (תשתית {g_.get('infra')})."]
     if b_.get('ok') and (b_.get('rating_real') or {}).get('was') is not None: L_.append(f"מאז נקודת הבסיס ({b_['base']['day']}): {b_['rating_real']['was']} ← {b_['rating_real']['now']}; ימי הלולאה {b_['loop_max_days']['was']} ← {b_['loop_max_days']['now']}.")
     near_=[x_ for x_ in v_['families'] if x_['verdict']!='מדד'][:4]
@@ -5431,7 +6373,11 @@ def control_view():
                                     reserve=(round(b_.hv_reserve(),2) or None) if b_ else None,
                                     # V0.10: a due request that is tried again every minute (gov_tick): why it has not applied yet, and until when
                                     retry=(lambda p_: dict(tries=p_.get('tries'),error=p_.get('last_error'),until_s=p_.get('until_s')) if p_.get('tries') else None)(gh_.get('pending') or {})))
-    put('swing',lambda: dict(on=bool((st_.get('swing_ok') or {}).get('on'))))
+    if ES('swing_truth',True) and b_ is not None and hasattr(b_,'swing_state'):
+        # V0.11 stage 1 (FB-6, engine_safety.swing_truth): "on" stays the approval (the button gives and takes it), and the row says what the money
+        # path does with it (livebot.swing_state: safety.swing_real AND the approval). Stage 0 showed the approval alone as real money on.
+        put('swing',lambda: (lambda g_: dict(on=bool(g_['approved']),real=bool(g_['real']),switch=bool(g_['switch']),paper=bool(g_['paper']),why=g_['he']))(b_.swing_state()))
+    else: put('swing',lambda: dict(on=bool((st_.get('swing_ok') or {}).get('on'))))
     put('lab_rule',lambda: dict(on=bool((b_.cfg.get('lab_rules') if b_ else None)),rules=list((b_.cfg.get('lab_rules') or []) if b_ else [])))
     put('experiment',lambda: dict(on=(st_.get('experiment') or {}).get('state')=='on',id=(st_.get('experiment') or {}).get('id')))
     od_=bool(ES('one_down_only',True))
@@ -5454,7 +6400,14 @@ def control_view():
     put('twin',lambda: dict(active=[dict(kind='twin',reason=str(x_.get('reason'))[:160]) for x_ in H_ if x_.get('kind')=='twin']))
     put('risk_reset',lambda: dict(groups={g_:dict(dd_pct=round((float(G_.get('idx') or 1)/float(G_.get('peak') or 1)-1)*100,2),blocked=bool(G_.get('blocked'))) for g_,G_ in (RA.st.get('groups') or {}).items()}))
     put('cancel_foreign',lambda: dict())
+    # V0.11 stage 1, batch F4 (FB-16): the account loss stop: its mode (shadow by default, 'on' only by the button), the drop from its best point
+    # against V7ns, its limit, and a would-stop (shadow) or a stop ('on') with when and how much
+    put('loss_stop',lambda: (lambda L_: dict(on=L_.get('mode')=='on',mode=L_.get('mode'),cum=L_.get('cum'),dd=L_.get('dd'),limit=L_.get('limit'),breached=L_.get('breached'),
+                                             pct=L_.get('pct'),since=L_.get('since'),live=st_.get('mode')=='live'))(b_.loss_stop_view() if b_ is not None and hasattr(b_,'loss_stop_view') else {}))
     put('verify_exec',lambda: dict(**{k_:(st_.get('exec_verify') or {}).get(k_) for k_ in ('t','post_only','taker_rate')},post_only_state=(st_.get('order_types') or {}).get('post_only')))
+    # V0.11 stage 1 (MB1A, T4): the manifest: approved, or waiting for the owner's approval (after an upgrade, a restore, a change by another path)
+    put('manifest',lambda: (lambda M_: dict(pending=(M_.get('pending') or {}).get('diff'),would=(M_.get('pending') or {}).get('would'),origin=(M_.get('pending') or {}).get('origin'),
+                                            approved_at=M_.get('t'),guard=EN('manifest_guard'),audit=ALG.on(conf.get('enforce'))))(ALG.m_load(HOME)))
     put('continue',lambda: dict(candidates=[dict(idx=x_['idx'],name=x_['name'],version=x_['version']) for x_ in UPG.continue_candidates(HOME)]))
     put('move_back',lambda: dict(possible=os.path.exists(f'{HOME}/state/continued.json')))
     put('quarantine_keys',lambda: dict(dormant=(TWX.get('res') or {}).get('dormant') or [],twins=(TWX.get('res') or {}).get('twins') or []))
@@ -5465,6 +6418,7 @@ def control_view():
                                     since=ts_((LVB.st.get('perf_from') or LVB.st.get('started_at')) if LVB else None),start_equity=(LVB.st.get('start_equity') if LVB else None),
                                     restarts=len((LVB.st.get('perf_segments') or []) if LVB else [])))
     put('migrate',lambda: dict())
+    put('rules_edit',lambda: dict(mode=MV()['mode'],min_move_pct=MV()['min_move_pct'],pending=len([k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith('rules:')])))      # V0.11 stage 1 (P58)
     put('backup_keys',lambda: dict())
     put('account_remove',lambda: dict(accounts=list(ACCTS.keys())))
     put('liquidate',lambda: dict(on=st_.get('mode')=='live',state=st_.get('mode') or 'off',halts=hl_,block=(b_.LIQ_OFF if b_ else 'אין חשבון אמיתי') if (st_.get('mode') or 'off')=='off' and (not b_ or b_.safe('liq_off_refuse',True)) else None))      # V0.10: off = nothing to sell through
@@ -5662,6 +6616,12 @@ def snapshot(hist=False):
     except Exception: pass
     s['v6c']=acct(s.get('v6c'),p); s['v6']=acct(s.get('v6'),p); s['v5']=acct(s.get('v5'),p); s['v4']=acct(s.get('v4'),p); s['v3']=acct(s.get('v3'),p); s['d']=acct(s.get('d'),p); s['aware']=A.state
     if C[0] is not None: s['collect']=C[0].snapshot()
+    if ES('fee_display_min_move',True):
+        try: s['fee_hidden']=True; s['min_move']=dict(mode=MV()['mode'],pct=MV()['min_move_pct'])          # V0.11 stage 1 (P58): the pages show the minimum move, not the fee
+        except Exception: pass
+    if ES('panels_truth',True):
+        try: s['panels']=panel_status()          # V0.11 stage 1 (FB-9): why a panel is empty and when it fills
+        except Exception as e_: s['panels']=dict(error=type(e_).__name__)
     s['history']=[]
     if hist and os.path.exists(LOG7):
         try:
@@ -5685,6 +6645,9 @@ def hist_get(start):
         if key in HCACHE: return HCACHE[key]
         t0=time.time(); m,pr,I_,F=CUR['m'],CUR['pr'],CUR['I'],CUR['F']
         r7=decide_v7(m,pr,start,I_,F,hist=True); r3=decide_v3(m,pr,start,I_)
+        # V0.11 stage 1 (FB-1, engine_safety.hist_replay, default on): replay.build exists again (the time machine of 9.9.21 had taken the
+        # module's name and the history page raised AttributeError on every open since the 9.9.23 import). Off: stage 0 (the same error).
+        if not ES('hist_replay'): raise AttributeError("module 'replay' has no attribute 'build'")
         o=RP.build(W7,r7,r3,pr,I_,start,PARAM['capital'],f'V7 מ-{start}',HOME); o['summary']['built_sec']=round(time.time()-t0,1); o['summary']['data_until']=S.get('data_until'); o['summary']['version']=PKG
         b=json.dumps(jclean(o),ensure_ascii=False,allow_nan=False,default=lambda x:x.item() if hasattr(x,'item') else str(x)).encode(); HCACHE.clear(); HCACHE[key]=b; log(f'history {start} built in {time.time()-t0:.1f}s, {len(b)//1024} KB')
         return b
@@ -5841,13 +6804,20 @@ def sysinfo():
     files=[]
     for d_ in ('state','data/collect','learn'):
         p_=f'{HOME}/{d_}'
+        if os.path.isdir(p_) and AIO.safe_on():
+            # V0.11 stage 1 (FB-4, engine_safety.view_tmp_safe): field report A3, FileNotFoundError on state/aware.json.tmp: this listing saw the
+            # temporary file of an atomic write (aware.py, every view's save) and asked its size after it was renamed; /api/system failed, and
+            # with it the diagnostics, the scorecard and the export. Now temporary names are skipped and a vanished file is stepped over.
+            files+=[dict(path=f'{d_}/{f_}',kb=round(sz_/1024,1),age_min=round((time.time()-mt_)/60,1)) for f_,sz_,mt_ in AIO.list_files(p_)]; continue
         if os.path.isdir(p_):
             for f_ in sorted(os.listdir(p_)):
                 q_=f'{p_}/{f_}'
                 if os.path.isfile(q_): files.append(dict(path=f'{d_}/{f_}',kb=round(os.path.getsize(q_)/1024,1),age_min=round((time.time()-os.path.getmtime(q_))/60,1)))
     th=[t.name for t in threading.enumerate()]
-    return dict(version=PKG,python=sys.version.split()[0],platform=sys.platform,uptime_h=round((time.time()-STARTED)/3600,2),threads=len(th),phase=s.get('phase'),error=s.get('error'),quality=s.get('quality'),data_until=s.get('data_until'),decision_time=s.get('decision_time'),
-                learning=s.get('learning_status'),uptime=OPS.uptime(HOME),reconcile=s.get('reconcile'),keep_awake=KA[0],exchange=EXCH,monthly=MONTHLY,telegram=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')),run=json.load(open(RUN,encoding='utf-8')) if os.path.exists(RUN) else None,selfcheck=s.get('selfcheck'),files=files,log=list(LOGQ)[-200:])
+    try: f3_=dict(views=VC.view() if ES('view_cache',True) else None,research_gate=HLT.gate_view(),forecast_cache=dict(FC1['stats'],off=FC1['off']),stream_load=dict(SLD) or None)      # V0.11 F3
+    except Exception: f3_={}
+    return dict(f3_,version=PKG,python=sys.version.split()[0],platform=sys.platform,uptime_h=round((time.time()-STARTED)/3600,2),threads=len(th),phase=s.get('phase'),error=s.get('error'),quality=s.get('quality'),data_until=s.get('data_until'),decision_time=s.get('decision_time'),
+                learning=(learning_record()['text'] if ES('learning_one_record',True) else s.get('learning_status')),uptime=OPS.uptime(HOME),reconcile=s.get('reconcile'),keep_awake=KA[0],exchange=EXCH,monthly=MONTHLY,telegram=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')),run=json.load(open(RUN,encoding='utf-8')) if os.path.exists(RUN) else None,selfcheck=s.get('selfcheck'),files=files,log=list(LOGQ)[-200:])
 def scrub(t):
     for k in ('telegram_token','telegram_chat_id'):
         v=str(conf.get(k) or '')
@@ -5861,11 +6831,15 @@ def scrub(t):
             except Exception: pass
     except Exception: pass
     return t
+def selfcheck_now():
+    """one self-check (selfcheck_loop runs it every 10 minutes)"""
+    s_=snapshot(); s_['telegram']=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')); s_['uptime']=OPS.uptime(HOME); s_['keep_awake']=KA[0]; s_['clock_offset_s']=clock_offset()
+    if ES('learning_one_record',True): s_['learning_rec']=learning_record()      # V0.11 stage 1 (FB-7): the record the system block reads too
+    r_=SC.run(HOME,s_,STARTED); set_(selfcheck=r_); return r_
 def selfcheck_loop():
     time.sleep(90)
     while True:
-        try:
-            s_=snapshot(); s_['telegram']=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')); s_['uptime']=OPS.uptime(HOME); s_['keep_awake']=KA[0]; s_['clock_offset_s']=clock_offset(); set_(selfcheck=SC.run(HOME,s_,STARTED))
+        try: selfcheck_now()
         except Exception: log('selfcheck',traceback.format_exc()[-300:])
         time.sleep(600)
 ACC={'v7':(LED7,LOG7,'v7','V7: החשבון הראשי. ליבת V3, קניית טווח שבוחרת הגדרות לבד, ריבית על מזומן פנוי, ושורט של 50% כשיעד הליבה 25% או פחות.'),
@@ -6032,7 +7006,9 @@ def snap_payload():
     rg=((s.get('ranges') or {}).get('1d') or {}); lv=rg.get('levels') or {}
     ranges={'1d':{q:[_r((lv.get(q) or {}).get('low')),_r((lv.get(q) or {}).get('high'))] for q in ('20','50','80') if lv.get(q)},'ref':_r(rg.get('ref')),'start':rg.get('start')}
     aw=s.get('aware') or {}; hz=[dict(h=h.get('h'),p_up=h.get('p_up'),low=_r(h.get('low')),high=_r(h.get('high'))) for h in (aw.get('horizons') or [])[:6]]
-    try: bd=[[r_['key'],r_['value'],r_['level'],r_['name']] for r_ in BD.build(s,(LVB.status or {}) if LVB else {})['rows']]
+    try:
+        bdr_=BD.build(s,(LVB.status or {}) if LVB else {},move=mm_board())['rows']; mm_board_rec(bdr_)          # V0.11 stage 1 (P58): the cost gate under the policy
+        bd=[[r_['key'],r_['value'],r_['level'],r_['name']] for r_ in bdr_]
     except Exception: bd=[]
     mm=HLT.memory()
     return dict(px=_r(px),ws=S.get('ws'),phase=S.get('phase'),paper=paper,real=real,margin=margin,plan=plan,ranges=ranges,horizons=hz,board=bd,mem=dict(free_mb=mm.get('free_mb'),proc_mb=mm.get('proc_mb')))
@@ -6354,7 +7330,9 @@ def gap28_job():
     """Daily, after the missed report: every gate's ledger (what it missed, what it saved) and where each opportunity was lost"""
     S_=x28_store()
     if S_ is None or not cfgv('gap28','on',True): return None
-    v_=GAP.build(HOME,store=S_,C=CST.load(HOME),summ=x28_summ(),days=int(cfgv('gap28','days',30)),log=lambda *a: log(*a)); return dict(ok=v_.get('ok'),headline=(v_.get('headline') or [None])[0])
+    v_=GAP.build(HOME,store=S_,C=CST.load(HOME),summ=x28_summ(),days=int(cfgv('gap28','days',30)),log=lambda *a: log(*a))
+    if HVG_GAP or any(b_._hv_gate_on() for b_ in list(ACCTS.values()) if b_ is not None): hv_gate_gap(refresh=True)      # V0.11 stage 1 (H61-1): the panel's rows of the R3 gate
+    return dict(ok=v_.get('ok'),headline=(v_.get('headline') or [None])[0])
 def lessons28_job():
     """Daily: every source of errors and misses is read into the error loop (one feed each, each one safe by itself), then the loop's
     cycle: evidence, shadow, ready. Nothing is promoted here: promotion is the user's click."""
@@ -6395,7 +7373,8 @@ def unified_job():
         except Exception: pass
     off_=[k_ for k_,s_ in (('hist28','hist28'),('costs','measure28'),('measure','measure28'),('learn28','learn28'),('candlex','research28'),('gap','gap28'),('lessons','lessons'),('stamp','stamp')) if not cfgv(s_,'on',True)]
     b0_=ACCTS.get('main') or LVB; so_=bool(cfgv('stamp','on',True)) and (b0_ is None or bool(b0_.safe('stamp_orders',True)))
-    return UNI.build(HOME,PKG,ex_,UNI.pages_of(src_),src_,scrub=scrub,lessons_view=x28_loop().view() if cfgv('lessons','on',True) else None,orders=od_,stamp_since=X28.get('since') or (x28_file('state/stamp.json','stampf') or {}).get('since'),stamp_on=so_,off=off_)
+    return UNI.build(HOME,PKG,ex_,UNI.pages_of(src_),src_,scrub=scrub,lessons_view=x28_loop().view() if cfgv('lessons','on',True) else None,orders=od_,stamp_since=X28.get('since') or (x28_file('state/stamp.json','stampf') or {}).get('since'),stamp_on=so_,off=off_,
+                     reasons=bool(cfgv('unified','reasons',True)))      # V0.11 stage 1 (FB-3): every view not collected carries its reason
 def fee_watch(ready_=True):
     """V0.02: when the fee the balance measured changes (maker or taker), everything that prices a trade takes it at once: the
     paper accounts, costs.json, and the daily chain (measure, learn, gap, lessons) runs again now instead of at the next 00:40."""
@@ -6441,6 +7420,8 @@ def x28_sched():
                 X28['fee_try']=now
                 try: fee_watch(ready_)
                 except Exception: log('fee watch',traceback.format_exc()[-300:])
+                try: fee_charge_watch()          # V0.11 stage 1 (P58): an alert when CEX.IO starts charging a fee
+                except Exception: log('fee charge watch',traceback.format_exc()[-300:])
             if ready_ and now-X28['week_try']>24*3600:
                 a_=x28_age('state/candlex/summary.json'); v_=(x28_file('state/hist28.json','hist') or {}).get('verified_at')
                 if (a_ is None or a_>7*86400 or v_ is None or now-float(v_)>7*86400) and now-STARTED>float(cfgv('hist28','weekly_delay_s',3600)):
@@ -6653,13 +7634,22 @@ def missed_job(day):
     au=None
     try: au=(LVB.status or {}).get('equity') if LVB else None
     except Exception: pass
-    r_=MS.build(mm,day,home=HOME,snaps=snaps,paper_ledger=led,account_usd=au,gates=swing_gates(),measured=x28_missed()); MS.save(HOME,r_); return r_
+    mv_=mm_missed()          # V0.11 stage 1 (P58): NEED under the minimum-move policy (None: stage 0 exactly)
+    r_=MS.build(mm,day,home=HOME,snaps=snaps,paper_ledger=led,account_usd=au,gates=swing_gates(),measured=x28_missed(),**({} if mv_ is None else dict(move=mv_)))
+    if ES('fee_display_min_move',True): r_['fee_hidden']=True          # the page shows the threshold as the minimum move, not the fee
+    if mv_ is not None and mv_['mode']=='shadow' and abs(float(mv_['policy'])-float(MS.NEED))>1e-12:
+        MMV.record(f'{HOME}/state','missed_need',MS.NEED,mv_['policy'],key=day,ctx=dict(day=day,would_count=(r_.get('move_policy') or {}).get('would_count'),count={k_:(v_ or {}).get('with_move') for k_,v_ in (r_.get('summary') or {}).items()}))
+    MS.save(HOME,r_); return r_
 def swing_gates():
     """9.9.3 (N9): how the main account gates the swing sleeve (for the missed report and whynot): the sleeve switch, swing_real,
     the phrase, and the model's threshold."""
     if not LVB: return {}
     try: th_=((LVB.plan or {}).get('swing') or {}).get('theta')
     except Exception: th_=None
+    if ES('swing_truth',True) and hasattr(LVB,'swing_state'):
+        # V0.11 stage 1 (FB-6, engine_safety.swing_truth): the same record /control and the live page read (livebot.swing_state), plus its words
+        g_=LVB.swing_state()
+        return dict(swing_on=g_['sleeve_on'],swing_real=g_['switch'],swing_needs_confirm=g_['needs_approval'],swing_ok=g_['approved'],swing_theta=th_,mode=g_['mode'],real=g_['real'],he=g_['he'])
     return dict(swing_on=bool((LVB.cfg.get('sleeves') or {}).get('swing',True)),swing_real=bool(LVB.safe('swing_real',False)),swing_needs_confirm=bool(LVB.safe('swing_needs_confirm',True)),
                 swing_ok=bool((LVB.st.get('swing_ok') or {}).get('on')),swing_theta=th_,mode=LVB.st.get('mode'))
 def missed_loop():
@@ -6761,7 +7751,14 @@ def _csvcount(p):
 PERF_C={}
 def perf():
     if PERF_C.get('t',0)>time.time()-30: return PERF_C['o']
-    snap=snapshot(); sysi=sysinfo(); acc=[]
+    t0_=time.time(); pt_=bool(ES('panels_truth',True)); pe_={}
+    def pp_(k_,fn_,d_=None):
+        """V0.11 stage 1 (FB-9, engine_safety.panels_truth): one part of the page. A part that raises is kept with its cause (pe_, shown in its
+        table) and the rest is built; stage 0 (off): the exception ends perf() and /api/perf answers {'error'}, every table headers only."""
+        if not pt_: return fn_()
+        try: return fn_()
+        except Exception as e_: pe_[k_]=f'{HLT.Heavy.cause(e_)} ({type(e_).__name__}: {str(e_)[:100]})'; log('perf '+k_,traceback.format_exc()[-300:]); return d_
+    snap=pp_('snapshot',snapshot,{}); sysi=pp_('system',sysinfo,{}); acc=[]
     for k,(led,lg,col,desc) in ACC.items():
         st_=None
         try:
@@ -6795,7 +7792,7 @@ def perf():
     except Exception: log('perf real',traceback.format_exc()[-300:])
     real.update(mode=lv.get('mode'),equity=lv.get('equity'),pnl_pct=lv.get('pnl_pct'),divergence_pct=lv.get('divergence_pct'),stats_parts=(lv.get('stats') or {}).get('parts') if isinstance(lv.get('stats'),dict) else None,
                 totals=(lv.get('stats') or {}).get('total') if isinstance(lv.get('stats'),dict) else None,health=lv.get('health'),fees=lv.get('fees'))
-    ls_=live_state(); exe=TL.execution_quality(ls_)
+    exe=pp_('execution',lambda: TL.execution_quality(live_state()),{})
     ph=None
     try:
         ph_=json.load(open(f'{HOME}/state/predictions_history.json',encoding='utf-8'))
@@ -6818,9 +7815,19 @@ def perf():
     sysp=dict(jobs=[dict(pid=k_,name=v_['name'],min=round((time.time()-v_['started'])/60,1)) for k_,v_ in list(TL.JOBS.items())],version=PKG,uptime_h=sysi.get('uptime_h'),uptime=up,restarts=rs,threads=sysi.get('threads'),phase=sysi.get('phase'),error=sysi.get('error'),data_until=sysi.get('data_until'),
               decision_time=S.get('decision_time'),ws=S.get('ws'),mem_mb=TL.proc_mem_mb(),api=(lv.get('health') or {}),state_mb=mb('state'),data_mb=mb('data'),exchange=EXCH,telegram=sysi.get('telegram'),
               history_built_sec=None)
-    rec=TL.recommendations(dict(system=dict(exchange=EXCH,telegram=sysi.get('telegram'),uptime=up),live=lv,execution=exe,accounts=acc))
-    o=dict(made=dt.datetime.now(dt.timezone.utc).isoformat()[:19],version=PKG,accounts=acc,real=real,execution=exe,predictions_live=TL.prediction_quality(f'{HOME}/state/predictions.csv'),
+    rec=pp_('rec',lambda: TL.recommendations(dict(system=dict(exchange=EXCH,telegram=sysi.get('telegram'),uptime=up),live=lv,execution=exe,accounts=acc)),[])
+    o=dict(made=dt.datetime.now(dt.timezone.utc).isoformat()[:19],version=PKG,accounts=acc,real=real,execution=exe,predictions_live=pp_('plive',lambda: TL.prediction_quality(f'{HOME}/state/predictions.csv'),[]),
            predictions_history=ph,expect=TL.EXPECT,no_edge=((OPPS.get('o') or {}).get('no_edge') or {}).get('summary') if OPPS.get('o') else None,system=sysp,recommendations=rec,research=TL.ROUND8,paper_fees=dict(exchange=EXCH,**(W6.EXCHANGES.get(EXCH) or {})),real_fees=lv.get('fees'))
+    if ES('panels_truth',True):
+        # V0.11 stage 1 (FB-9): why a table of this page is empty and when it fills (stage 0 showed the headers only)
+        w_={}
+        if not real.get('stats_parts'): w_['parts']='אין עדיין עסקאות בחשבון האמיתי'+(f" (מצב החשבון: {real.get('mode') or 'off'})" if real.get('mode')!='live' else '')+': הטבלה מתמלאת מהקנייה או המכירה האמיתית הראשונה'
+        if not ph: w_['pdir']=w_['prange']='הבדיקה של התחזיות על ההיסטוריה עוד לא נבנתה: '+_job_he('expect','היא נבנית בעבודה היומית "הציפייה היומית", אחרי סגירת היום (00:00 UTC)')
+        if not o.get('predictions_live'): w_['plive']='תחזית נבדקת רק כשמגיע זמנה: התחזיות החיות הראשונות נבדקות יום אחרי שנרשמו (באופק יומי) ועד 30 יום (באופק החודשי)'
+        if not acc: w_['acc']='חשבונות הנייר עוד לא נטענו: הם מתחילים אחרי הטעינה הראשונה של ההיסטוריה'
+        for k_,t_ in (('rec','ההמלצות'),('plive','התחזיות החיות')):
+            if k_ in pe_: w_[k_]=f'{t_} לא חושבו עכשיו: {pe_[k_]}. ינוסה שוב בטעינה הבאה של הדף (כל דקה)'
+        o['why']=w_; o['errors']=pe_; o['build_s']=round(time.time()-t0_,2)       # the parts that failed, and how long this page took to build
     PERF_C.update(t=time.time(),o=o); return o
 EXPORT_SKIP=('preview','relay','/test','/api/tools','/api/ping','/api/glossary','/api/live','/api/report/','/api/candles','/api/history','/api/tm/')
 def export_api_urls(app_dir=None):
@@ -6837,7 +7844,7 @@ def export_extra():
                     ('live',lambda:{k_:v_ for k_,v_ in (LVB.status or {}).items() if k_!='keys'} if LVB else {}),('live_state',live_state),('restored',lambda:RESTORED),('opps',opps_view),
                     ('research',lambda:json.load(open(f'{HOME}/app/research.json',encoding='utf-8'))),('data',data_view),('lab',lab_view),('swings',swings_view),('forecasts',forecasts_view),('whynot',whynot),
                     ('accounts',accounts_view),('scorecard',lambda:scorecard_view(fresh=True)),('alerts',lambda:ALR[0].view() if ALR[0] else None),('report_state',lambda:{k_:v_ for k_,v_ in (RPT[0].st if RPT[0] else {}).items() if k_!='lab'}),
-                    ('health',health_view),('requirements',requirements_view),('tm_info',lambda:dict(SNAP.info(),last=TMC.get('last'),error=TMC.get('err'))),('board',lambda:BD.build(snapshot(),(LVB.status or {}) if LVB else {})),
+                    ('health',health_view),('requirements',requirements_view),('tm_info',lambda:dict(SNAP.info(),last=TMC.get('last'),error=TMC.get('err'))),('board',lambda:BD.build(snapshot(),(LVB.status or {}) if LVB else {},move=mm_board())),
                     ('installs',lambda:dict(installs=UPG.find_installs(HOME),continuity=UPG.continuity(HOME),migrated=MIGRATED)),('missed',lambda:MS.load(HOME)),('tm_future',tm_future),
                     ('spot_accounts',lambda:{n_:{k_:v_ for k_,v_ in (b_.status or {}).items() if k_!='keys'} for n_,b_ in ACCTS.items()}),('margin_accounts',lambda:{n_:{k_:v_ for k_,v_ in (m_.status or {}).items() if k_!='keys'} for n_,m_ in MARG.items()})):
         try: ex[nm_]=jclean(fn_())
@@ -6879,6 +7886,28 @@ def write_token():
         try: os.chmod(TOKF,0o600)
         except Exception: pass
     except Exception as e_: log('token file',type(e_).__name__)
+# V0.11 stage 1, batch F3 (FB-11, engine_safety.view_cache, default on). Field report B: /api/x28, books, scorecard, goal and accounts took 6-22 s
+# and /api/bar 6-13 s under load (about 100 ms idle). The server is threaded, but each of these views was computed inside its request, once per
+# request, beside the money step: a page's 6 browser connections were taken by them and /api/bar waited behind (viewcache.py has the whole
+# cause). Now they come from VC: the route's age limit in seconds below (engine_safety.view_ttl overrides one, view_cache_routes adds GET routes);
+# a request waits at most view_budget_s; the computations run in view_workers threads after the money step (at most view_money_wait_s).
+# Off: each one computed in its request (stage 0).
+VIEWC={'/api/x28':60,'/api/books':120,'/api/scorecard':30,'/api/goal':120,'/api/accounts':10}
+def view_cached(route):
+    """the age limit of a cached route in seconds, or None (computed in the request, as stage 0)"""
+    if not ES('view_cache',True): return None
+    try:
+        t_=(ES('view_ttl',{}) or {}).get(route)
+        if t_ is not None: return float(t_)
+        if route in VIEWC: return float(VIEWC[route])
+        return 60. if route in (ES('view_cache_routes',[]) or []) else None
+    except Exception: return VIEWC.get(route)
+def view_before():
+    """in a view's computing thread: after the money step (at most view_money_wait_s), at a low priority"""
+    w_=float(ES('view_money_wait_s',120) or 0)
+    if w_>0: HLT.money_wait(w_)
+    HLT._low_priority(True)
+VC=VCH.ViewCache(log=lambda *a: log(*a),workers=int(ES('view_workers',2) or 2),before=view_before)
 class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
     def _guard_ok(self,api=True):
@@ -6890,9 +7919,19 @@ class H(BaseHTTPRequestHandler):
         if api and (self.headers.get('Sec-Fetch-Site') or '').lower() in ('cross-site','same-site'): return False
         return True
     def send_(self,b,ct,extra=None):
+        if self.command=='POST' and ES('view_cache',True): VC.invalidate()     # V0.11 F3 (FB-11): what the POST changed is computed again before a view is fresh
         self.send_response(200); self.send_header('Content-Type',ct); self.send_header('Cache-Control','no-store')
         for k,v in (extra or {}).items(): self.send_header(k,v)
         self.end_headers(); self.wfile.write(b)
+    def view_(self,route,fn,J,jt,err=None):
+        """V0.11 stage 1, batch F3 (FB-11): a heavy view from the view cache (viewcache.py): fresh within its age limit, else the last value at once
+        (stale, with its age) while it is computed again in the background; a request waits at most engine_safety.view_budget_s for a view that
+        has no value yet (the bot's own export and snapshot: view_budget_export_s). "_view" in the answer says its age and state."""
+        ex_=(self.headers.get('User-Agent') or '')=='btc-bot-export'
+        bud_=float(ES('view_budget_export_s',25) if ex_ else ES('view_budget_s',2.) or 0)
+        b_,m_=VC.get(self.path,lambda: J(fn()),view_cached(route),bud_,err_body=err)
+        if b_ is None: b_=J(dict(ok=False,computing=True,why='התצוגה מחושבת ברקע (עבודה כבדה) ותופיע בעוד רגע; הדף מתעדכן לבד.'+(f' הניסיון הקודם נכשל: {m_["error"]}' if m_.get('error') else '')))
+        return self.send_(VCH.splice(b_,m_),jt,{'X-View-State':str(m_.get('state')),'X-View-Age':str(m_.get('age_s'))})
     def do_GET(self):
         J=lambda o:json.dumps(jclean(o),ensure_ascii=False,allow_nan=False,default=lambda x:x.item() if hasattr(x,'item') else str(x)).encode(); jt='application/json; charset=utf-8'; ht='text/html; charset=utf-8'
         try:
@@ -6901,7 +7940,8 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/bar'):                  # 8.1: the top bar of every page (price, connection, real account, harvest)
                 st_=(LVB.status or {}) if LVB else {}
                 return self.send_(J(dict(price=S.get('price'),ws=S.get('ws'),phase=S.get('phase'),version=PKG.replace('BTC_Bot_Live_v','').replace('.zip',''),mode=st_.get('mode'),equity=st_.get('equity'),pnl_pct=st_.get('pnl_pct'),
-                                         harvest=((st_.get('harvest') or {}).get('mode')),jobs=JOBS.running)),jt)
+                                         harvest=((st_.get('harvest') or {}).get('mode')),jobs=JOBS.running,**({'alerts':OB.banner()} if ES('alert_outbox',True) else {}))),jt)
+            if self.path.startswith('/api/outbox'): return self.send_(J(alerts_view()),jt)            # V0.11 F4 (FB-15): the phone channel, the outbox, the backups
             if self.path.startswith('/api/ping'): return self.send_(J({'bot':'BTC_Bot_Live','version':PKG,'port':S.get('port'),'started':STARTED,'home_id':HLT.home_id(HOME),'folder':os.path.basename(os.path.dirname(HOME.rstrip('/\\')))+'/'+os.path.basename(HOME.rstrip('/\\'))}),jt)
             if self.path.startswith('/api/state'): return self.send_(J(snapshot('h=1' in self.path)),jt)
             if self.path.startswith('/api/system'): return self.send_(J(sysinfo()),jt)
@@ -6911,7 +7951,9 @@ class H(BaseHTTPRequestHandler):
                 st_=self.path.split('start=')[1][:10] if 'start=' in self.path else '2012-01-01'; b=hist_get(st_)
                 if b is None: return self.send_(J({'error':'הבוט עדיין מכין את הנתונים. נסה שוב בעוד דקה.'}),jt)
                 return self.send_(b,jt)
-            if self.path.startswith('/api/accounts'): return self.send_(J(accounts_view()),jt)
+            if self.path.startswith('/api/accounts'):
+                if view_cached('/api/accounts'): return self.view_('/api/accounts',accounts_view,J,jt,err=lambda e_: J({'error':f'{type(e_).__name__}'}))      # V0.11 F3 (FB-11)
+                return self.send_(J(accounts_view()),jt)
             if self.path.startswith('/api/account'): return self.send_(J(account(self.path.split('name=')[1][:4].strip('&') if 'name=' in self.path else 'v7')),jt)
             if self.path.startswith('/api/diagnostics'):
                 s_=snapshot(); [s_.pop(k,None) for k in ('history','ranges','plan','scoreboard','self_review')]
@@ -6927,7 +7969,9 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/swings'): return self.send_(J(swings_view()),jt)
             if self.path.startswith('/api/forecasts'): return self.send_(J(forecasts_view()),jt)
             if self.path.startswith('/api/whynot'): return self.send_(J(whynot()),jt)
-            if self.path.startswith('/api/scorecard'): return self.send_(J(scorecard_view('fresh=1' in self.path)),jt)
+            if self.path.startswith('/api/scorecard'):
+                if 'fresh=1' not in self.path and view_cached('/api/scorecard'): return self.view_('/api/scorecard',scorecard_view,J,jt,err=lambda e_: J({'error':f'{type(e_).__name__}'}))      # V0.11 F3 (FB-11)
+                return self.send_(J(scorecard_view('fresh=1' in self.path)),jt)
             if self.path.startswith('/api/report/preview'):
                 o_=scorecard_view(); return self.send_(J({'text':SCX.report_text(o_,dict(report_extra(SCC.get('snap') or {}),title='תצוגה מקדימה')),'hour':RPT[0].hour if RPT[0] else None}),jt)
             if self.path.startswith('/api/glossary'): return self.send_(open(f'{HOME}/app/glossary.json','rb').read(),jt)
@@ -6982,7 +8026,7 @@ class H(BaseHTTPRequestHandler):
                     base=snap_payload() if t_ is None else tm_at(int(t_))
                     return self.send_(J(SN.what_if(base,float(x_))) if x_ else J({'error':'חסר מחיר'}),jt)
                 if a_=='board':
-                    s_=snapshot(); return self.send_(J(BD.build(s_,(LVB.status or {}) if LVB else {})),jt)
+                    s_=snapshot(); return self.send_(J(BD.build(s_,(LVB.status or {}) if LVB else {},move=mm_board())),jt)
                 return self.send_(J({'error':'לא מוכר'}),jt)
             if self.path.startswith('/api/installs'):
                 L_=UPG.find_installs(HOME); iv_=installs_view()      # V0.08: the key fingerprints stay inside the bot; the page gets same_key only
@@ -7020,8 +8064,9 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
-            for p_,fn_ in (('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/policy',policy_view),('/api/rules',rules_view),('/api/trail',trail_view),('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
+                    if view_cached(p_): return self.view_(p_,fn_,J,jt,err=lambda e_: J({'ok':False,'error':f'{type(e_).__name__}'}))      # V0.11 F3 (FB-11): x28, books, goal
                     try: return self.send_(J(fn_()),jt)
                     except Exception as e_: log('9.9 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}'}),jt)
             if self.path.startswith('/api/portfolio'):
@@ -7042,9 +8087,9 @@ class H(BaseHTTPRequestHandler):
                 v_['local']={k_:AIL.view(px_).get(k_) for k_ in ('value','perf','record','decisions','calibration','plans','next_at')}; return self.send_(J(v_),jt)
             if self.path.startswith('/api/live'):
                 b_=bot_of(self.path)
-                return self.send_(J(dict(b_.status or {},available=True,plan_t=(b_.plan or {}).get('t'),gov_harvest=gov_of('harvest_real:'+b_.name),accounts=[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]) if b_ else {'available':False,'accounts':[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]}),jt)
+                return self.send_(J(dict(b_.status or {},available=True,plan_t=(b_.plan or {}).get('t'),gov_harvest=gov_of('harvest_real:'+b_.name),move=live_move(b_),**({'hv_gate':hv_gate_view(b_)} if b_._hv_gate_on() else {}),accounts=[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]) if b_ else {'available':False,'accounts':[dict(name=a['name'],label=a['label'],kind=a['kind']) for a in ACM.list()]}),jt)
             pth=self.path.split('?')[0].split('#')[0]
-            for k in ('monitor','history','accounts','live','orders','perf','help','tools','opps','data','lab','swings','forecasts','scorecard','timemachine','missed','requirements','plan','loop','ai','machine','engine9','audit','future','registry','errors','timeframes','portfolio','steps','factory','targets','playbook','risk','learning','ready','safety','analog','scenarios')+('hist28','candlex','measure','gap','lessons','unified')+('control',):
+            for k in ('monitor','history','accounts','live','orders','perf','help','tools','opps','data','lab','swings','forecasts','scorecard','timemachine','missed','requirements','plan','loop','ai','machine','engine9','audit','future','registry','errors','timeframes','portfolio','steps','factory','targets','playbook','risk','learning','ready','safety','analog','scenarios')+('hist28','candlex','measure','gap','lessons','unified')+('control',)+('rules',):
                 if pth=='/'+k or pth.startswith('/'+k+'/') or pth=='/'+k+'.html': return self.send_(page_html(k),ht)
             if pth=='/' or pth.startswith('/index'): return self.send_(page_html('index'),ht)
             self.send_error(404)
@@ -7092,6 +8137,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send_(J(dict(r,restart=bool(r.get('ok')))),jt)
             if not okorg or self.headers.get('X-Bot-Token')!=TOKEN or 'application/json' not in (self.headers.get('Content-Type') or ''): self.send_response(403); self.end_headers(); return
             n=int(self.headers.get('Content-Length') or 0); b=json.loads(self.rfile.read(min(n,20000)) or b'{}') if n else {}
+            if self.path.startswith('/api/alerts/setup'): return self.send_(J(tg_setup(b.get('token'),b.get('chat_id'))),jt)       # V0.11 F4 (FB-15)
+            if self.path.startswith('/api/alerts/test'):
+                ok_,er_=tg_now('בדיקה: ההתראות של בוט הביטקוין מגיעות לטלפון.')
+                if ES('alert_outbox',True): OB.mark(ok_,er_)
+                n_=OB.pump(force=True) if ok_ and ES('alert_outbox',True) else 0
+                return self.send_(J(dict(ok=bool(ok_),error=None if ok_ else (er_ or 'לא נשלח'),delivered=n_)),jt)
             if self.path.startswith('/api/safety/risk_run'):                 # 9.9.3 batch C5: the Risk Authority on demand (also into the plans already there)
                 o_=risk_run(float(S.get('price') or 0) or None,CYC.get('dq'),on_demand=True); return self.send_(J(dict(ok=o_ is not None,result=o_)),jt)
             if self.path.startswith('/api/lessons/'):                        # 9.9.24: the error loop's switches. A click is enough (the user's decision): no phrase
@@ -7133,6 +8184,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send_(J({'ok':False,'error':'פעולה לא מוכרת'}),jt)
             if self.path.startswith('/api/switch_set'):           # V0.06: a safety switch set on the control page (off needs a reason)
                 return self.send_(J(safety_switch_set(b)),jt)
+            if self.path.startswith('/api/trail/approve'):        # V0.11 stage 1 (MB1A, T4): the owner approves the running code and settings
+                return self.send_(J(trail_approve(b)),jt)
+            if self.path.startswith('/api/rules/set'):            # V0.11 stage 1 (P58): one rule or percentage from the rules page (a click; 24 hours when more aggressive)
+                return self.send_(J(rules_set(b)),jt)
             if self.path.startswith('/api/governance/cancel'):       # V0.06: a delayed change that raises risk, cancelled before it applies (lowers risk: at once)
                 k_=str(b.get('kind') or ''); r_=gov_cancel(k_,{'live':'בוטל בדף חשבון אמיתי'}.get(str(b.get('where') or ''),'בוטל בדף בקרה'))      # V0.10: where it was cancelled
                 r_['gov']=gov_of(k_); return self.send_(J(r_),jt)
@@ -7352,7 +8407,7 @@ class H(BaseHTTPRequestHandler):
             if self.path.split('?')[0]=='/api/live/halt_all':
                 # 9.9.2: one stop for every real-money executor (spot accounts and margin), with the cancels sent and then confirmed by each
                 out_=halt_all('עצירה כללית מהדף')
-                log('halt all',out_); tg('⛔ עצירה כללית: '+', '.join(f'{k_} {v_}' for k_,v_ in out_.items())); return self.send_(J({'ok':True,'accounts':out_}),jt)
+                log('halt all',out_); alert('halt','⛔ עצירה כללית: '+', '.join(f'{k_} {v_}' for k_,v_ in out_.items())); return self.send_(J({'ok':True,'accounts':out_}),jt)
             LVB_=bot_of(self.path,b)
             if LVB_ is None: return self.send_(J({'ok':False,'error':'המבצע לא עלה' if LVB is None else 'אין חשבון כזה'}),jt)
             bot=LVB_
@@ -7382,6 +8437,8 @@ class H(BaseHTTPRequestHandler):
             elif a=='test_margin': r=bot.test_margin()
             elif a=='test_margin_api': r=bot.test_margin_api()
             elif a=='test_order_types': r=bot.test_order_types()
+            elif a=='loss_stop': r=bot.set_loss_stop(b.get('mode'),confirm=b.get('confirm'),reason=b.get('reason') or '')      # V0.11 F4 (FB-16): 'on' only with the click's approval
+            elif a=='loss_stop_reset': r=bot.loss_stop_reset(confirm=b.get('confirm'))
             elif a=='verify_execution': r=bot.verify_execution() if consent_ok('verify_exec',b) else dict(ok=False,error=consent_err('verify_exec'))     # V0.06: two deliberate minimum orders
             elif a=='perf_restart':      # V0.08: a new starting point for the profit (nothing is sent); the loop's real index is anchored again, so its ledger has no jump
                 r=bot.perf_restart(b.get('confirm')) if consent_ok('perf_restart',b) else dict(ok=False,error=consent_err('perf_restart'))
@@ -7447,6 +8504,10 @@ import socket, http.client, webbrowser
 class Srv(ThreadingHTTPServer):
     # Windows: SO_REUSEADDR would let a second program share the port silently, so it is off there (a busy port then fails to bind and is detected)
     allow_reuse_address=(os.name!='nt')
+    # V0.11 F3 (FB-11, engine_safety.http_backlog): the queue of connections not yet accepted. socketserver's 5 refused (Windows: reset) the
+    # pages' requests when a busy moment delayed the accept loop; the browser retried them seconds later. 0 = stage 0 (5).
+    request_queue_size=int(ES('http_backlog',64) or 5)
+    daemon_threads=True
 def who_answers(port,host='127.0.0.1'):
     """None if nothing listens on the port, 'bot' if this bot answers there, otherwise a short description of the other program."""
     try: socket.create_connection((host,port),timeout=2).close()
@@ -7530,6 +8591,8 @@ if __name__=='__main__':
     try: open(f'{HOME}/OPEN_BOT.url','w').write(f'[InternetShortcut]\nURL=http://127.0.0.1:{PORT}/\n')
     except Exception: pass
     set_(port=PORT,port_notes=PN,migr995=MIGR995)
+    try: trail_boot()                    # V0.11 stage 1 (MB1A, T4/T3): the manifest's baseline or its check, and the renewal list (records only)
+    except Exception: log('trail',traceback.format_exc()[-300:])
     if MIGR995 and MIGR995.get('error'): tg(f"⚠️ גרסה 9.9.5: לא ניתן היה לכתוב את config.json ({MIGR995['error'][:80]}). נתוני ה-on-chain החיים נשארים כפי שהיו בקובץ; ההעברה תנוסה שוב בהפעלה הבאה.")
     if MIGR995 and MIGR995.get('first_on'):          # 9.9.5: say once what the migration changed
         tg('ℹ️ גרסה 9.9.5: הליבה עוברת לנתוני on-chain חיים' + (' (data.onchain_live הופעל ב-config.json, פעם אחת)' if MIGR995.get('changed') else '') + '. מבחן ההתאמה ירוץ על הקובץ שהמחשב אסף, '
@@ -7539,8 +8602,12 @@ if __name__=='__main__':
     print(f'Report page: http://127.0.0.1:{PORT}  (OPEN_BOT.url in the bot folder opens it)')
     if os.environ.get('BOT_OPEN')=='1': threading.Timer(2.,lambda: webbrowser.open(f'http://127.0.0.1:{PORT}/')).start()
     KA[0]=OPS.keep_awake()
+    mark_run_start()                     # V0.11 stage 1 (FB-10): before the pulse writes this run's first beat
     for n_,f_ in (('pulse',pulse_loop),('heartbeat',heartbeat_loop),('px_feed',px_feed_loop),('snapshots',snap_loop),('missed',missed_loop),('x28',x28_sched)): SUP.keep(n_,f_)
-    SUP.keep('telegram',tg_loop); RPT[0]=SCX.Reporter(HOME,conf.get("telegram_report_hour",6)); RPT[0].hour=int(RPT[0].st.get("hour",RPT[0].hour)); ALR[0]=SCX.Alerts(HOME); SUP.keep('report',report_loop); SUP.keep('selfcheck',selfcheck_loop)
+    SUP.keep('telegram',tg_loop)
+    if ES('alert_outbox',True): SUP.keep('outbox',outbox_loop)          # V0.11 F4 (FB-15): the critical-event outbox
+    if TL.BACKUP_CFG.get('sure',True): SUP.keep('backup',backup_loop)   # V0.11 F4 (FB-17): the first backup 2 minutes after the start, then daily
+    RPT[0]=SCX.Reporter(HOME,conf.get("telegram_report_hour",6)); RPT[0].hour=int(RPT[0].st.get("hour",RPT[0].hour)); ALR[0]=SCX.Alerts(HOME); SUP.keep('report',report_loop); SUP.keep('selfcheck',selfcheck_loop)
     threading.Thread(target=srv.serve_forever,daemon=True).start(); log(f'report page: http://127.0.0.1:{PORT}')
     def guard():
         try: mainloop()

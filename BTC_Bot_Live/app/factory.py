@@ -296,6 +296,19 @@ class Factory:
         if r.get('red_team') is None and r.get('sensitivity') is None: return True, []        # a row with no stored checks (none exists for a real pass)
         return HN.gates_ok(r.get('red_team'), r.get('sensitivity'), r.get('second_source'))
 
+    def _trial_run(self, idea, px):
+        """V0.11 stage 1 (MB1B, X2, enforce.hygiene): the factory's test of one idea is a research run: registered in the trial register
+        (state/trials.jsonl) under the hash of its rule, parameters, data window and code before the history is touched, and labelled
+        exploratory (its pre-registration line is written by the factory itself, not a committed PREREG). Off: not counted (stage 0).
+        A failure to count never stops the test."""
+        try:
+            import trials as TRM
+            if TRM.hygiene() == 'off': return None
+            here = os.path.dirname(os.path.abspath(__file__))
+            return TRM.begin_run(TRM.Trials(self.home), 'factory', f"{idea['id']} {idea['template']}", 'factory', dict(template=idea['template'], params=idea['params'], idea=idea['id'], trials=idea['trials']),
+                                 window=(str(px.index[0])[:10], str(px.index[-1])[:10]), code_files=[os.path.join(here, 'harness.py'), os.path.join(here, 'factory.py')], label='exploratory')
+        except Exception: return None
+
     def test_one(self, px, v7=None, px2=None, force_id=None):
         """Pre-register, then test, the idea with the highest score (or force_id)."""
         q = [x for x in self.queue() if x['score'] > 0] if not force_id else [dict(id=force_id)]
@@ -305,10 +318,13 @@ class Factory:
                    gate='רמה 1 (מעל החזקה וקו הסל בשתי התקופות, 3 מ-5 שנים מעל הקו, ירידה לא גרועה מההחזקה) עם מקדם ' + f"{HN.margin_for(idea['trials']):.2f}" + ', שומר מזל, בדיקות שפיות',
                    margin=HN.margin_for(idea['trials']), trials_before=idea['trials'], data_until=str(px.index[-1].date()), neighbours=nb)
         self._append('prereg.jsonl', pre)                                 # written before the history is touched
-        g = HN.gate(fn, idea['params'], px, nb, trials=idea['trials'], px2=px2)
+        run_ = self._trial_run(idea, px)                                  # V0.11 (MB1B, X2): and counted in the trial register before it runs
+        _checkpoint()                                                     # V0.11 F3 (FB-13): the walk-forward test of one idea, never beside the money step
+        g = HN.gate(fn, idea['params'], px, nb, trials=idea['trials'], px2=px2, trial=run_)
         self.st['auto_n'] += 1; aid = f"A{self.st['auto_n']}"
         res = dict(id=idea['id'], auto_id=aid, tested=pre['written'], passed=g['passed'], level1=g['level1'], luck_guard=g['luck_guard'], sanity=g['sanity'], margin=g['margin'],
                    result=g['result'], red_team=g.get('red_team'), sensitivity=g.get('sensitivity'), second_source=g.get('second_source'))
+        if g.get('trial'): res['trial'] = dict(key=g['trial']['key'], label=g['trial']['label'])
         if 'gates_ok' in g: res['gates_ok'] = g['gates_ok']; res['blocked_by'] = g.get('blocked_by')
         if v7 is not None and len(v7):                                     # a report beside the gate: the rule against V7's own days
             res['vs_v7'] = {}
@@ -465,3 +481,12 @@ class Factory:
     def digest(self):
         v = self.view(); return dict(queue=[(x['text'], x['score']) for x in v['queue'][:5]], passed=[r['auto_id'] for r in v['results'] if r['passed']], tested=len(self.read('results.jsonl')),
                                      candidates=[i['text'] for i in self.eligible()], last_step=v['last_step'])
+
+
+def _checkpoint():
+    """V0.11 stage 1, batch F3 (FB-13): between two units of this research work, wait while the engine's money step runs (health.checkpoint;
+    jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
+    try:
+        import health as _H
+        _H.checkpoint()
+    except Exception: pass

@@ -1,0 +1,9 @@
+12:50:39 D3 run start; PREREG 2b8d6648194dc2bf
+12:50:39 registered {'D3.1': '69a7f1be0e1f21eb', 'D3.2': '3d8402c29b78957b', 'D3.3': 'ec2673266c6a12f4', 'D3.4-cusum': 'c169c93d684d3f2c', 'D3.4-ecusum': 'e1c95da7b07876ab'}
+12:50:46 D3.1 done 8 s
+12:51:33 D3.3 done 54 s
+12:51:33 vault_open counted (D3.2 and D3.4 read S3 quotes, descriptive and kill-only)
+12:51:35 quotes aligned 1153440 minutes
+12:51:54 D3.2 done 75 s
+12:52:36 D3.4 done 117 s
+12:52:36 D3 done 117 s

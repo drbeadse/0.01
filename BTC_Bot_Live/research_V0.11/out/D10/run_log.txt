@@ -1,0 +1,122 @@
+14:56:48 D10 run start; arms ['D10.1', 'D10.2', 'D10.3', 'D10.4', 'D10.5', 'D10.6'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+14:56:48 registered {'D10.1': 'bde4cc89141738b9', 'D10.2': '530edc4c43b9387b', 'D10.3': 'da410d8a7c660738', 'D10.4': '8fc5d13b4ccd9b70', 'D10.5': '5ff496d076c8d7d3', 'D10.6': '1aa271ebcdcd341d'}
+14:56:48 vault_open counted (S3 slices of D10.2, D10.3, D10.4; D10.6 window)
+14:56:48 ERROR in D10.5  60).astype(np.int64)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 97, in snap
+    if not os.path.abspath(m.__file__).startswith(SNAP): raise RuntimeError(f'{name} resolved outside the snapshot: {m.__file__}')
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore resolved outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:56:48 D10.5 done 0 s
+14:57:00 D10.2 pooled (pre-registered) done 11
+14:57:07 D10.2 fit pool done 19
+14:57:15 D10.2 S3 pool done 27
+14:57:16 D10.2 done 28 s
+14:57:16 ERROR in D10.3 research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:16 D10.3 done 28 s
+14:57:16 ERROR in D10.4 V0.11/lib.py", line 265, in _alt_frame
+    A = store().alt(src, _day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:16 D10.4 done 28 s
+14:57:24 ERROR in D10.6 research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:24 D10.6 done 36 s
+14:57:24 ERROR in D10.1 research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:24 D10.1 done 36 s
+14:57:24 D10 run end 36 s; PREREG 2b8d6648194dc2bf
+15:10:38 D10 run start; arms ['D10.1', 'D10.3', 'D10.4', 'D10.5', 'D10.6'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+15:10:38 registered {'D10.1': '11a300f818d8cb08', 'D10.3': 'c60aefd2cacfb203', 'D10.4': '37fbef60e3b915e6', 'D10.5': '9d778e450c9e9940', 'D10.6': 'df30d129857ed215'} rerun after code error, D-D10-14
+15:16:52 D10.5 done 374 s
+15:16:55 ERROR in D10.3                              ~~~~^^^^^^^^^^^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D10.py", line 596, in d103
+    deps = LE.monthly_deposits('2017-08-17', amt, end=S3_END)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib_engine.py", line 144, in monthly_deposits
+    ts = lib.T(start); end = lib.T(end) if end is not None else inputs()['I']['idx'][-1]
+                             ~~~~~^^^^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 31, in T
+    def T(x): return pd.Timestamp(x, tz='UTC')
+                     ~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "pandas/_libs/tslibs/timestamps.pyx", line 2728, in pandas._libs.tslibs.timestamps.Timestamp.__new__
+ValueError: Cannot pass a datetime or Timestamp with tzinfo with the tz parameter. Use tz_convert instead.
+
+15:16:55 D10.3 done 377 s
+15:25:58 D10.4 main window done
+15:30:16 D10.4 S3 done
+15:30:19 D10.4 done 1181 s
+15:31:08 D10.6 full path check 49
+15:31:25 D10.6 W 100 66
+15:31:44 D10.6 W 200 85
+15:32:01 D10.6 W 400 102
+15:32:22 D10.6 W 800 122
+15:32:22 D10.6 done 1304 s
+15:32:33 D10.1 clean E0 check 0.0 jobs 1866 offset 12
+15:32:56 D10.1 monitor done 1337 s
+15:33:29 D10.1 0 of 1866 1371 s
+15:45:20 D10.1 200 of 1866 2081 s
+15:54:31 D10.1 400 of 1866 2633 s
+16:03:01 D10.1 600 of 1866 3143 s
+16:12:29 D10.1 800 of 1866 3711 s
+16:21:08 D10.1 1000 of 1866 4230 s
+16:28:14 D10.1 1200 of 1866 4656 s
+16:33:04 D10.1 1400 of 1866 4946 s
+16:36:42 D10.1 1600 of 1866 5164 s
+16:38:59 D10.1 1800 of 1866 5301 s
+16:39:29 D10.1 done 5331 s
+16:39:30 D10 run end 5331 s; PREREG 2b8d6648194dc2bf
+16:45:47 D10 run start; arms ['D10.3'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+16:45:47 registered {'D10.3': 'f712f6ff8eee920b'} rerun after code error, D-D10-15
+16:45:55 D10.3 85.0 done
+16:45:57 D10.3 250.0 done
+16:45:59 D10.3 1000.0 done
+16:45:59 D10.3 done 12 s
+16:45:59 D10 run end 12 s; PREREG 2b8d6648194dc2bf
+16:46:01 D10 run start; arms ['D10.4'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+16:46:01 registered {'D10.4': '288e2c3b38ea5fd1'} rerun after bug fix, D-D10-16
+16:54:43 D10.4 main window done
+16:58:55 D10.4 S3 done
+16:58:58 D10.4 done 777 s
+16:58:58 D10 run end 777 s; PREREG 2b8d6648194dc2bf
+17:04:11 D10 run start; arms ['D10.4'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+17:04:11 registered {'D10.4': 'e353568ec98b35f4'} rerun with the per-order count, D-D10-17
+17:13:31 D10.4 main window done
+17:17:59 D10.4 S3 done
+17:18:02 D10.4 done 831 s
+17:18:02 D10 run end 831 s; PREREG 2b8d6648194dc2bf

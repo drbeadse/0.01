@@ -22,7 +22,11 @@ default). Nothing here trades.
             nothing passes (the check itself is broken);
   gates     red team (double cost and one day late), sensitivity (no parameter at x0.75 / x1.25 moves the final by more than 20%)
             and the second source (when there is one: within 10%) are gates: passed needs all of them, not only Level 1 and the
-            luck guard. 9.9.2 computed them after 'passed' was set and nothing read them."""
+            luck guard. 9.9.2 computed them after 'passed' was set and nothing read them.
+
+V0.11 stage 1, batch MB1B (X2, enforce.hygiene): gate(..., trial=) takes the research run that trials.begin_run registered (after its
+PREREG check) and records the gate's outcome under that run's key, with its label (confirmatory only with a committed PREREG id;
+otherwise exploratory). The caller registers the run before the history is touched (the factory does); without it nothing changes."""
 import math
 import numpy as np, pandas as pd
 
@@ -189,8 +193,9 @@ def margin_for(trials):
     return 1. + .05 * max(0, int(trials))
 
 
-def gate(fn, params, px, neighbours, trials=0, px2=None):
-    """The full gate. Returns everything that was computed, and passed = level1 with the margin AND the luck guard AND sanity clean."""
+def gate(fn, params, px, neighbours, trials=0, px2=None, trial=None):
+    """The full gate. Returns everything that was computed, and passed = level1 with the margin AND the luck guard AND sanity clean.
+    trial: a trials.Run (V0.11, X2): the outcome is recorded under its key and its label is returned (out['trial'])."""
     san = sanity(fn, params, px); r = evaluate(fn, params, px); m = margin_for(trials); l1 = level1(r, m)
     nb = []
     for p2 in neighbours:
@@ -203,4 +208,6 @@ def gate(fn, params, px, neighbours, trials=0, px2=None):
         out['red_team'] = red_team(fn, params, px); out['sensitivity'] = sensitivity(fn, params, px); out['second_source'] = second_source(fn, params, px, px2)
         if SAFE.get('gates'):
             ok, why = gates_ok(out['red_team'], out['sensitivity'], out['second_source']); out['gates_ok'] = ok; out['blocked_by'] = why; out['passed'] = bool(ok)
+    if trial is not None:                                 # V0.11 (MB1B, X2): the run's outcome in the trial register, under its own key
+        out['trial'] = trial.info(); trial.done('passed' if out['passed'] else 'failed', n=len(px), note=None if not san else 'sanity: ' + '; '.join(san)[:200])
     return out

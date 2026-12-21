@@ -570,6 +570,7 @@ class Lab:
             order = sorted(self.reg['rules'], key=lambda r: 0 if (r['fam'] == 'v7' and r['p'].get('kind') == 'twin') or r['p'].get('base') else 1); self.bases = {}
             for r in order:
                 if r['fam'] == 'ext': continue
+                _checkpoint()                                    # V0.11 F3 (FB-13): one rule at a time, never beside the money step
                 try:
                     S = {}; dd, du, db, dx, dtr = run(r, inp.tm, inp.c, inp.h, inp.l, v, S, ctx, inp.fees, self.cfg['borrow_day'], nd)
                     if r['fam'] == 'v7' and r['p'].get('kind') == 'twin': self.bases['lab_base'] = (dd.copy(), du.copy()); self.reg['lab_base'] = r['id']
@@ -821,3 +822,12 @@ class Lab:
 
     def approved(self):
         return [dict(id=r['id'], name=r['name'], fam=r['fam'], p=r['p'], ex=r['ex'], decided_at=r.get('decided_at')) for r in self.reg['rules'] if r['status'] == 'approved']
+
+
+def _checkpoint():
+    """V0.11 stage 1, batch F3 (FB-13): between two units of this research work, wait while the engine's money step runs (health.checkpoint;
+    jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
+    try:
+        import health as _H
+        _H.checkpoint()
+    except Exception: pass

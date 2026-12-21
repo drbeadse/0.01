@@ -25,6 +25,12 @@ def get(u, as_text=False):
 
 
 SEEN_MAX_BYTES = 8 * 1024 * 1024
+# V0.11 stage 1 (FB-10; config data.collect_lanes, data.collect_seen_s; the engine sets them). lanes: the minute sources (FAST) run in their own
+# thread, the long ones (history downloads, daily files) in another, so a download of many files no longer holds the minute sources behind it
+# (the owner's /ready: binance_now, okx, bybit_oi, carry and onchain_now stale), and the point-in-time scan (seen_scan) runs every seen_s in the
+# slow lane instead of after every job that succeeded (it re-hashed the minute-appended oi_1min.csv each time). A late row says why. Off = stage 0.
+SAFE = dict(lanes=True, seen_s=600)
+FAST = ('binance_now', 'okx', 'bybit_oi', 'carry', 'onchain_now', 'deribit')
 NON_PIT = ('metrics_daily.csv',)          # V0.06: series re-fetched for every day each time (Binance's daily metrics): their past rows may change
 
 
@@ -51,6 +57,7 @@ def seen_scan(d, now=None):
             with open(p, encoding='utf-8', errors='replace') as f:
                 f.readline()
                 for line in f:
+                    if SAFE.get('lanes') and not line.endswith('\n'): break       # V0.11 stage 1 (FB-10): a row another lane is still writing: next scan
                     line = line.rstrip('\n')
                     if not line: continue
                     k = line.split(',', 1)[0]; h = hashlib.sha256(line.encode('utf-8')).hexdigest()[:16]
@@ -258,7 +265,7 @@ class Collector(threading.Thread):
         return len([x for x in os.listdir(f'{self.dir}/options') if x.endswith('.gz')])
 
     def j_carry(self):
-        d = self.F['binance']
+        d = dict(self.F['binance']) if SAFE.get('lanes') else self.F['binance']        # V0.11 stage 1 (FB-10): the funding job (slow lane) adds to it
         if len(d) < 30: return None
         s = pd.Series(d); s.index = pd.to_datetime(s.index, unit='ms', utc=True); s = s.sort_index()
         e, x = carry_backtest(s); hist = {**summary(e, 1000.), **x, 'from': str(s.index[0].date()), 'to': str(s.index[-1].date()), 'cost_side_pct': .15}
@@ -391,7 +398,33 @@ class Collector(threading.Thread):
         return len(d)
 
     # ---------- loop ----------
+    def lane_of(self, n): return 'fast' if n in FAST else 'slow'
+
+    def _lane(self, lane):
+        """V0.11 stage 1 (FB-10, SAFE['lanes']): one lane's jobs in turn, each with its status as in stage 0; what it runs now is kept for the page"""
+        while True:
+            now = time.time()
+            for n, fn, per in self.jobs:
+                if self.lane_of(n) != lane or now < self.next[n]: continue
+                self.next[n] = now + per; st = self.status.get(n, {}); self.running[lane] = (n, time.time())
+                try:
+                    r = fn(); st = {'ok': True, 'last_ok': time.time(), 'rows': r if isinstance(r, int) else st.get('rows'), 'err': None}
+                except Exception as e:
+                    st = {**st, 'ok': False, 'err': f'{type(e).__name__}: {str(e)[:120]}', 'last_err': time.time()}; self.next[n] = now + min(per, 300)
+                finally: self.running.pop(lane, None)
+                with self.L: self.status[n] = st
+            if lane == 'slow' and time.time() - self._seen_t >= float(SAFE.get('seen_s') or 600):
+                self._seen_t = time.time(); self.running[lane] = ('seen_scan', time.time())
+                try: seen_scan(self.dir)
+                except Exception: pass
+                finally: self.running.pop(lane, None)
+            time.sleep(1)
+
     def run(self):
+        if SAFE.get('lanes'):
+            self.running = {}; self._seen_t = 0.; self.lanes = {'fast': threading.current_thread()}
+            t_ = threading.Thread(target=self._lane, args=('slow',), name='collector_slow', daemon=True); self.lanes['slow'] = t_; t_.start()
+            return self._lane('fast')
         while True:
             now = time.time()
             for n, fn, per in self.jobs:
@@ -408,6 +441,18 @@ class Collector(threading.Thread):
                     except Exception: pass
             time.sleep(1)
 
+    def why(self, n, per, now=None):
+        """V0.11 stage 1 (FB-10): why a source is late or waiting, in words: it runs now (for how long), its lane is busy with another job (which,
+        for how long), its lane's thread is gone, or its last error (a network error is kept, not swallowed)"""
+        now = time.time() if now is None else now; ln = self.lane_of(n); r = (getattr(self, 'running', None) or {}).get(ln); th = (getattr(self, 'lanes', None) or {}).get(ln)
+        if th is not None and not th.is_alive(): return 'החוט של האוסף לא רץ (יופעל מחדש עם הבוט)'
+        if r and r[0] == n: return f'רץ עכשיו, כבר {now - r[1]:.0f} שניות'
+        if r and now - r[1] > 60: return f'ממתין מאחורי {r[0]}, שרץ כבר {now - r[1]:.0f} שניות'
+        st = self.status.get(n) or {}
+        if st.get('err'): return 'הניסיון האחרון נכשל: ' + str(st['err'])[:120]
+        nx = self.next.get(n, 0)
+        return f'הריצה הבאה בעוד {max(0, nx - now):.0f} שניות' if nx > now else 'ממתין לתורו'
+
     def snapshot(self):
         with self.L:
             o = {**self.live, 'funding_now': {k: round(v, 2) for k, v in self.live['funding_now'].items()}, 'oi': dict(self.live['oi'])}; st = dict(self.status)
@@ -417,5 +462,9 @@ class Collector(threading.Thread):
             if s is None: rows.append(dict(name=n, state='ממתין')); continue
             age = now - s['last_ok'] if s.get('last_ok') else None
             rows.append(dict(name=n, state='תקין' if s.get('ok') and age is not None and age <= 3 * per else ('מיושן' if s.get('ok') else 'כשל'), age_min=None if age is None else round(age / 60, 1), rows=s.get('rows'), err=s.get('err')))
+            if SAFE.get('lanes') and getattr(self, 'lanes', None) is not None and rows[-1]['state'] != 'תקין': rows[-1]['why'] = self.why(n, per, now)
+        if SAFE.get('lanes') and getattr(self, 'lanes', None) is not None:
+            for r_ in rows:
+                if r_['state'] == 'ממתין': r_['why'] = self.why(r_['name'], self.period.get(r_['name'], 0), now)
         o['sources'] = rows; o['saved_to'] = 'data/collect'
         return o

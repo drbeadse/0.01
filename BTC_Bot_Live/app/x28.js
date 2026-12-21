@@ -194,6 +194,7 @@
   function draw(D) {
     host.textContent = ''; var kind = host.getAttribute('data-x28') || 'overview', h = el('h2', null, 'מדידה, לקחים וחותמת'); host.appendChild(h);
     var card = el('div', 'c x28'); host.appendChild(card);
+    if (D._view && D._view.age_s != null) card.appendChild(el('div', 'm', 'עודכן לפני ' + Math.round(D._view.age_s) + ' שניות' + (D._view.state === 'stale' ? ' (מחושב מחדש ברקע)' : '')));      // V0.11 F3 (FB-11): the view's age
     var links = el('div', 'm'); links.appendChild(document.createTextNode('הדפים המלאים: '));
     [['/hist28', 'היסטוריה מלאה'], ['/candlex', 'מבנה נר'], ['/measure', 'אחוז נמדד'], ['/gap', 'פער ביצוע'], ['/lessons', 'מעגל הטעויות'], ['/unified', 'תמונת מערכת']].forEach(function (x, i) { if (i) links.appendChild(document.createTextNode(' · ')); var a = el('a', null, x[1]); a.href = x[0]; links.appendChild(a); });
     card.appendChild(links);

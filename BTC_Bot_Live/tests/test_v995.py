@@ -32,8 +32,8 @@ def steps(b, n=3):
 def cid_at(pre, t): return f'{pre}{int(t * 1000)}{37}'
 
 # ---------- 1. twin guard (safety.twin_guard)
-check('1a. the send time is read back from a bot order id', abs(LB.LiveBot._cid_time('blco179469636615355') - 1794696366.153) < 1e-6 and LB.LiveBot._cid_time('manual-1') is None
-      and LB.LiveBot._cid_time('ch179469636615355') is None, LB.LiveBot._cid_time('blco179469636615355'))
+check('1a. the send time is read back from a bot order id', abs(LB.LiveBot._cid_time('blco179469600000055') - 1794696000.0) < 1e-6 and LB.LiveBot._cid_time('manual-1') is None
+      and LB.LiveBot._cid_time('ch179469600000055') is None, LB.LiveBot._cid_time('blco179469600000055'))
 check('1a. twin is a blocking halt that needs its own phrase', 'twin' in LB.HALT_BLOCK and 'twin' in LB.HALT_HARD and LB.TWIN_CONFIRM != LB.RESUME_CONFIRM and LB.DEF['safety']['twin_guard'] is True)
 
 reset(); bot, pushed = live_bot()

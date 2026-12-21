@@ -28,7 +28,70 @@ def heartbeat(home):
         pass
 
 
+# V0.11 stage 1 (FB-10, engine_safety.uptime_v2; the engine sets it): the uptime counts the distinct minutes that have a heartbeat, and every gap of
+# 10 minutes or more is told by its cause: the engine was not running (a start of the engine ends the gap: closed, crashed, the computer off) or
+# it ran and wrote no heartbeat (the computer slept, or the process was frozen). Off = stage 0.
+SAFE = dict(uptime_v2=True)
+
+
+def mark_start(home, now=None):
+    """V0.11 stage 1 (FB-10): one line per start of the engine process (state/engine_starts.csv: epoch seconds), read by uptime() to tell why
+    a gap happened. The engine passes its process start (STARTED), written before the heartbeat thread starts: the time mainloop reached
+    after loading the history (minutes on a 4 GB PC) came after the new run's first beats and read a restart as a sleep. Never raises."""
+    try:
+        os.makedirs(f'{home}/state', exist_ok=True)
+        with open(f'{home}/state/engine_starts.csv', 'a', encoding='utf-8') as f: f.write(f'{int(time.time() if now is None else now)}\n')
+    except Exception: pass
+
+
+def _starts(home):
+    try: return np.unique(np.array([int(x) for x in open(f'{home}/state/engine_starts.csv', encoding='utf-8').read().split() if x.isdigit()], dtype=np.int64))
+    except Exception: return None
+
+
+def uptime_v2(home, now=None):
+    """V0.11 stage 1 (FB-10): per window (7 and 30 days): pct = minutes with a heartbeat / minutes since the window began (or since the first
+    heartbeat, if later), counted as distinct minutes; the gaps of 10 minutes or more, the longest, and EVERY missing minute put in one cause
+    (down_*_min; their sum is span_min - beats):
+    closed  = an engine start (state/engine_starts.csv: the process's start time, STARTED) lies in the gap or up to 2 minutes after it: the engine
+              was not running (closed, crashed, the computer off), of any length;
+    asleep  = a gap of 10 minutes or more with no start, after the first start record: the engine ran and wrote nothing (sleep or a freeze);
+    unknown = the same before the first start record (before V0.11 there were none);
+    short / short_old = a gap under 10 minutes with no start, after / before the first start record. Before V0.11 the heartbeat was written once
+              per pass of heartbeat_loop (a beat, 60 s, then its network tasks inline), so a slow pass skipped minutes: a history of such
+              beats reads as a low uptime made of short gaps (short_old), not of outages. Since V0.11 a thread of its own writes it (hb_pulse).
+    A window that opens inside a gap counts that gap's minutes in the window, with the cause of the whole gap (the beat before the window)."""
+    p = f'{home}/state/heartbeat.csv'
+    if not os.path.exists(p): return None
+    try: t = np.unique(np.array([int(x) for x in open(p, encoding='utf-8').read().split() if x.isdigit()], dtype=np.int64) // 60)
+    except Exception: return None
+    if not len(t): return None
+    now = int(time.time() if now is None else now); nm = now // 60; st = _starts(home); o = {}
+    st = np.zeros(0, dtype=np.int64) if st is None else st; st0 = int(st[0]) if len(st) else None
+    for d in (7, 30):
+        s = now - d * 86400; first = max(s // 60 + (1 if s % 60 else 0), int(t[0])); x = t[(t >= first) & (t <= nm)]
+        span = max(1, nm - first + 1); prev = t[t < first]
+        if not len(x) and not len(prev): o[str(d)] = dict(pct=0., gaps=None, beats=0, span_min=int(span)); continue
+        # every gap: A = the minute of the beat before it, B = the minute of the beat after it (now + 1 for the last), M = its minutes in the window
+        ends = np.r_[x, nm + 1]; A = ends[:-1]; B = ends[1:]; M = B - A - 1; L0 = A + 1
+        if len(prev) and (not len(x) or int(x[0]) > first):          # the window opens inside a gap: its minutes from the window's start
+            A = np.r_[prev[-1], A]; B = np.r_[ends[0], B]; M = np.r_[ends[0] - first, M]; L0 = np.r_[first, L0]
+        k = M >= 1; A, B, M, L0 = A[k], B[k], M[k], L0[k]
+        if len(st):
+            j = np.searchsorted(st, A * 60, side='right'); closed = (j < len(st)) & (st[np.minimum(j, len(st) - 1)] <= B * 60 + 120)
+        else: closed = np.zeros(len(A), dtype=bool)
+        old = (A * 60 < st0) if st0 is not None else np.ones(len(A), dtype=bool); long_ = M >= 10
+        C = np.where(closed, 'closed', np.where(long_, np.where(old, 'unknown', 'asleep'), np.where(old, 'short_old', 'short')))
+        down = {c: int(M[C == c].sum()) for c in ('closed', 'asleep', 'unknown', 'short', 'short_old')}
+        top = sorted((dict(at=time.strftime('%Y-%m-%d %H:%M', time.gmtime(int(l_) * 60)), min=int(m_), cause=str(c_)) for l_, m_, c_ in zip(L0[long_], M[long_], C[long_])), key=lambda r: -r['min'])
+        o[str(d)] = dict(pct=round(min(100., len(x) / span * 100), 1), gaps=int(long_.sum()), longest_min=int(M[long_].max()) if long_.any() else 0, since=time.strftime('%Y-%m-%d %H:%M', time.gmtime(first * 60)),
+                         beats=int(len(x)), span_min=int(span), down_closed_min=down['closed'], down_asleep_min=down['asleep'], down_unknown_min=down['unknown'],
+                         down_short_min=down['short'], down_short_old_min=down['short_old'], top=top[:5], v2=True)
+    return o
+
+
 def uptime(home):
+    if SAFE.get('uptime_v2'): return uptime_v2(home)
     p = f'{home}/state/heartbeat.csv'
     if not os.path.exists(p): return None
     try:

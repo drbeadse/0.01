@@ -30,6 +30,9 @@ class Ladder:
     def __init__(self, cash=0., fee=.0025, nmax=NMAX, state=None):
         self.cash = float(cash); self.fee = float(fee); self.nmax = int(nmax); self.lots = []; self.anchor = None; self.closed = []; self.seq = 0
         self.tmin = None          # 9.9.24: a measured minimum target (a fraction, from measure.py through the executor); None = the tested rule exactly
+        # V0.11 stage 1 (P58, move_policy): the floor of the target in place of the fee's 2 x fee + 0.3% when the minimum-move policy decides
+        # (minmove.py: 'on' or 'measured'); None = the tested rule's own floor exactly (off, shadow, the research and the frozen walk)
+        self.mfloor = None
         if state: self.load(state)
 
     # ---------- state
@@ -57,8 +60,12 @@ class Ladder:
         if not ref: return None
         s0 = max(k * vol, .01); return ref * (1 - min(.6, s0 * widen ** n))
 
+    def floor(self):
+        """the target's floor: the rule's 2 x fee + 0.3%, or the minimum-move policy's floor when it decides (V0.11 P58, mfloor)"""
+        return 2 * self.fee + .003 if self.mfloor is None else float(self.mfloor)
+
     def target(self, lv, vol, m):
-        return lv * (1 + max(m * vol, 2 * self.fee + .003, float(self.tmin or 0.)))        # 9.9.24: tmin can only raise the target; the rule's own floor stays
+        return lv * (1 + max(m * vol, self.floor(), float(self.tmin or 0.)))        # 9.9.24: tmin can only raise the target; the rule's own floor stays
 
     def mark(self, px):
         """With no lot open the anchor follows the highest price (the frozen rule updates it on each bar's close)."""

@@ -114,6 +114,12 @@ FAM = {
     'ar_meta': dict(label='הזירה: המנוע שמעל המנועים (צל)', test='נשפט בזירה על ימים שלא שימשו לבחירה, ובמעגל קדימה מול V7, 56 ימים', passed=False, route=None, min_days=56),
     'one': dict(label='החלטה אחת: V7 עם הטיה של שאר החלקים לפי מי שצדק (צל)', test='אין מבחן על העבר (המשקלים מהתוצאות החיות); נשפט קדימה, 56 ימים', passed=False, route=None, min_days=56),
     'real': dict(label='החשבון האמיתי', test='—', passed=True, route=None), 'hold': dict(label='החזקה', test='—', passed=True, route=None),
+    # V0.11 stage 1, batch H61 (the owner's decision, task 61): the harvest's R3 test gate measured on paper (hvgate.py), on live prices with the
+    # measured fill model; judged against each other by rule G1 on the fixed evaluation dates (a proposal for the owner, never applied). No route:
+    # a family here never moves money (and, as every hv_ family, it is never the champion the core follows)
+    'hv_r3_gated': dict(label='קציר על נייר עם שער המבחן R3, כמו בכסף אמיתי (צל, H61)', test='הבסיס של כלל G1 (השוואת השער)', passed=False, route=None),
+    'hv_r3_buy': dict(label='קציר על נייר שקונה גם כשהמבחן R3 נכשל (צל, H61)', test='G1: מול הסולם עם השער בתאריכי ההערכה הקבועים; אם השער עולה כסף, הצעה לבעלים בלבד', passed=False, route=None),
+    'hv_r3_soft': dict(label='קציר על נייר עם שער מרוכך: רבע מנה כשהמבחן R3 נכשל (צל, H61)', test='G1: מול הסולם עם השער; נספר בניסיונות; כסף אמיתי רק בהצעה שאושרה', passed=False, route=None),
 }
 ENV_DEF = dict(on=False, total_usd=0., per_family_usd=0., max_day_loss_usd=0., max_dd_pct=20., allowed=[], confirmed_at=None)
 # 9.9.3: the candidate rule against V7 with a significance requirement (written 2026-11-19, before any live result of it)

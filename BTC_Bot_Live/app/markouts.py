@@ -162,11 +162,17 @@ def report(acct_dir, now=None, days=7):
     return rep
 
 
-def text(rep):
-    """the report in one Hebrew message (Telegram and the risk page)"""
+def text(rep, fee_hidden=False):
+    """the report in one Hebrew message (Telegram and the risk page). V0.11 stage 1 (P58, engine_safety.fee_display_min_move): fee_hidden=True
+    leaves the fee rates out (the fees stay in the ledger: journal.csv, the fills' cost records, cost_report.json); False = stage 0's text"""
     if not rep or not rep.get('sent'): return 'דוח עלויות שבועי: אין פקודות השבוע.'
     m1 = (rep.get('markouts') or {}).get('1m') or {}; m1h = (rep.get('markouts') or {}).get('1h') or {}
     f = lambda v, s='': '—' if v is None else f'{v}{s}'
+    if fee_hidden:
+        return (f"דוח עלויות שבועי: {rep['sent']} פקודות, מולאו {f(None if rep.get('fill_rate') is None else round(rep['fill_rate'] * 100), '%')}, "
+                f"{f(rep.get('filled_usd'), '$')} בוצעו, maker {f(None if rep.get('maker_share') is None else round(rep['maker_share'] * 100), '%')}, "
+                f"החלקה מול המחיר בהחלטה {f(rep.get('slip_bps'), ' נ״ב')}. "
+                f"אחרי דקה המחיר זז {f(m1.get('fill_bps'), ' נ״ב')} לטובת המילוי, אחרי שעה {f(m1h.get('fill_bps'), ' נ״ב')}. העמלות בספרים בלבד.")
     return (f"דוח עלויות שבועי: {rep['sent']} פקודות, מולאו {f(None if rep.get('fill_rate') is None else round(rep['fill_rate'] * 100), '%')}, "
             f"{f(rep.get('filled_usd'), '$')} בוצעו, maker {f(None if rep.get('maker_share') is None else round(rep['maker_share'] * 100), '%')}, "
             f"עמלה {f(None if rep.get('fee_rate') is None else round(rep['fee_rate'] * 100, 3), '%')}, החלקה מול המחיר בהחלטה {f(rep.get('slip_bps'), ' נ״ב')}. "

@@ -79,7 +79,22 @@ GATES = dict(
     usd_drift=_g('הדולרים בבורסה שונים מהספרים של הבוט (אזהרה בלבד)', 'risk'),
     # V0.11 (stage 0, B5): the guards of a step raised, so new buys wait until they pass again (S0-16, live.safety.guards_failclosed); the
     # lessons part of the plan could not be read, so the sleeves other than the core take no new entries (S0-15, live.safety.plan_parts_gate)
-    pause_guards=_g('השהיה: בדיקות הבטיחות של הצעד נכשלו', 'data', 'pause_guards'), lessons_error=_g('מעגל הטעויות לא נקרא: אין כניסות חדשות במסלולים שאינם הליבה', 'lesson', 'lessons'))
+    pause_guards=_g('השהיה: בדיקות הבטיחות של הצעד נכשלו', 'data', 'pause_guards'), lessons_error=_g('מעגל הטעויות לא נקרא: אין כניסות חדשות במסלולים שאינם הליבה', 'lesson', 'lessons'),
+    # V0.11 stage 1, batch F4: the account loss stop of the real-money sleeves and the deviations from V7ns (FB-16, live.safety.loss_stop):
+    # loss_stop when it enforces (only after the owner's click), loss_stop_would in shadow (what it would have denied, priced like any gate);
+    # dollars of the account that no open order, sleeve, request or chase owns (FB-20, live.safety.usd_owners; a warning only)
+    loss_stop=_g('עצירת הפסד בחשבון: השרוולים בכסף אמיתי לא נכנסים (הירידה מול V7ns עברה את הגבול)', 'risk'),
+    loss_stop_would=_g('עצירת הפסד בחשבון (צל): הייתה עוצרת כניסה של השרוול', 'risk'),
+    usd_no_owner=_g('דולרים בחשבון בלי בעלים (לא פקודה, לא מסלול, לא בקשה; אזהרה בלבד)', 'risk'),
+    # V0.11 stage 1, batch MB1A: what the trading states (M3, a later batch) would do, recorded while they are not built (shadow; nothing is
+    # blocked): the guard state rebuilt after a fallback to an older copy (M7, guard_fallback), a demand of the guardian or the engine (M7),
+    # the running code or settings not approved (T4, enforce.manifest_guard)
+    guard_fallback_would=_g('(צל) מצב השומרים נבנה מעותק קודם ומהיומן: היה עובר להקטנה בלבד עד אישורך', 'data'),
+    demand_would=_g('(צל) דרישה של השומר או המנוע להקטנת סיכון: הייתה חוסמת כניסות חדשות', 'risk'),
+    manifest_would=_g('(צל) הקוד או ההגדרות שרצים לא אושרו: היה ממתין לאישורך (או עוצר), בלי כניסות חדשות', 'user'),
+    # V0.11 stage 1, batch H61 (task 61): a buy of the harvest ladder that the R3 test gate (hv_test_fail) skipped, as the ladder's paper twin
+    # bought it on live prices (live.safety.hv_gate_ledger): one what-would-have-happened record per skipped lot, with its dollars and fill price
+    hv_test_would=_g('(צל) קציר טווח: קנייה של הסולם שהמבחן R3 עצר (מה שהייתה קונה)', 'rule'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',

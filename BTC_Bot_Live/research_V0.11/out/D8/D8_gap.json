@@ -1,0 +1,2881 @@
+{
+ "port": 37373,
+ "scenarios": {
+  "E01": {
+   "name": "E01",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516032.3827422,
+      "cid": "bltest1797516032382",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516063.9196372,
+      "cid": "blha179751606391889",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797517953.9698262,
+      "cid": "blha179751795396837",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "entry-only halt expired",
+      "t": 1797516143.96292
+     }
+    ],
+    "steps": 17,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516034.0176823,
+      "cid": "bltest1797516034017",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516065.546959,
+      "cid": "blha179751606554580",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "entry-only halt expired",
+      "t": 1797516145.602776
+     }
+    ],
+    "steps": 17,
+    "step_errors": 0
+   },
+   "wall_s": 3.3
+  },
+  "E02": {
+   "name": "E02",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516035.6831987,
+      "cid": "bltest1797516035683",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first release",
+      "t": 1797516047.2032502
+     }
+    ],
+    "steps": 7,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516037.2595458,
+      "cid": "bltest1797516037259",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first release",
+      "t": 1797516048.7781203
+     }
+    ],
+    "steps": 7,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "E03a": {
+   "name": "E03a",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516038.848825,
+      "cid": "bltest1797516038848",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "stop_buys set",
+      "t": 1797516050.3700607
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516040.4339056,
+      "cid": "bltest1797516040433",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516061.9662976,
+      "cid": "blha179751606196446",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "stop_buys set",
+      "t": 1797516051.9602118
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "E03b": {
+   "name": "E03b",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516042.033479,
+      "cid": "bltest1797516042033",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516063.5596118,
+      "cid": "blha179751606355839",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516063.5626137,
+      "cid": "blha179751606356149",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "gate opens",
+      "t": 1797516103.5935187
+     }
+    ],
+    "steps": 13,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516043.6636264,
+      "cid": "bltest1797516043663",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516065.2005067,
+      "cid": "blha179751606519977",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516065.20383,
+      "cid": "blha179751606520298",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516115.2426817,
+      "cid": "blha179751611524159",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "gate opens",
+      "t": 1797516105.2340646
+     }
+    ],
+    "steps": 13,
+    "step_errors": 0
+   },
+   "wall_s": 3.3
+  },
+  "E04": {
+   "name": "E04",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516045.315507,
+      "cid": "bltest1797516045315",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first harvest step",
+      "t": 1797516056.8427079
+     }
+    ],
+    "steps": 10,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516046.9180293,
+      "cid": "bltest1797516046918",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516068.4458034,
+      "cid": "blha179751606844493",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00039696,
+      "price": 49000.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first harvest step",
+      "t": 1797516058.4396992
+     }
+    ],
+    "steps": 10,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "E05": {
+   "name": "E05",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516048.532478,
+      "cid": "bltest1797516048532",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516060.0506048,
+      "cid": "blco179751606004971",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516110.0936358,
+      "cid": "blco179751611009220",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516180.1320362,
+      "cid": "blco179751618013075",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.0002652,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516230.174168,
+      "cid": "blco179751623017368",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.0002652,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00066263,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516240.18719,
+      "cid": "blco179751624018539",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.0002652,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00066263,
+      "current_lo": 0.00039743,
+      "books": 0.00066263
+     },
+     {
+      "t": 1797516250.2102022,
+      "cid": "blco179751625020894",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00039743,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00039743,
+      "current_lo": 0.00013223,
+      "books": 0.00039743
+     }
+    ],
+    "marks": [
+     {
+      "mark": "target -> 0",
+      "t": 1797516170.1261144
+     }
+    ],
+    "steps": 32,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516050.3119242,
+      "cid": "bltest1797516050311",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516061.8336585,
+      "cid": "blco179751606183216",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516111.8811467,
+      "cid": "blco179751611187934",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516181.9324427,
+      "cid": "blco179751618193192",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516231.9737797,
+      "cid": "blco179751623197245",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size",
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "target -> 0",
+      "t": 1797516171.9255395
+     }
+    ],
+    "steps": 32,
+    "step_errors": 0
+   },
+   "wall_s": 3.6
+  },
+  "E06": {
+   "name": "E06",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516052.090254,
+      "cid": "bltest1797516052090",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516063.612901,
+      "cid": "blco179751606361158",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00038766,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0007752577319587629,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516113.6571193,
+      "cid": "blco179751611365551",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00038766,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0007752577319587629,
+      "current_hi": 0.00038766,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516123.667911,
+      "cid": "blco179751612366655",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00038759,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0007752577319587629,
+      "current_hi": 0.00077532,
+      "current_lo": 0.00038766,
+      "books": 0.00038766
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first core order",
+      "t": 1797516053.601824
+     }
+    ],
+    "steps": 20,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516053.7808182,
+      "cid": "bltest1797516053780",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516065.2967267,
+      "cid": "blco179751606529515",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00077525,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0007752577319587629,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516115.342333,
+      "cid": "blco179751611534137",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00077525,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0007752577319587629,
+      "current_hi": 0.00077525,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first core order",
+      "t": 1797516055.2876322
+     }
+    ],
+    "steps": 20,
+    "step_errors": 0
+   },
+   "wall_s": 3.4
+  },
+  "E12": {
+   "name": "E12",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516055.4564931,
+      "cid": "bltest1797516055456",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516097.0086176,
+      "cid": "bltest1797516097008",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "after off->live",
+      "t": 1797516098.5149472
+     }
+    ],
+    "steps": 10,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516058.5699883,
+      "cid": "bltest1797516058569",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516100.115948,
+      "cid": "bltest1797516100115",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "after off->live",
+      "t": 1797516101.6230247
+     }
+    ],
+    "steps": 10,
+    "step_errors": 0
+   },
+   "wall_s": 6.2
+  },
+  "E14": {
+   "name": "E14",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516061.6775217,
+      "cid": "bltest1797516061677",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516083.219788,
+      "cid": "blco179751608321640",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.0003,
+      "price": 49000.0,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no captured target"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first step of the new process",
+      "t": 1797516083.2306423
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516063.2839394,
+      "cid": "bltest1797516063283",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516084.8174627,
+      "cid": "blco179751608481698",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.0003,
+      "price": 49000.0,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no captured target"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first step of the new process",
+      "t": 1797516084.8252993
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "E23": {
+   "name": "E23",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516064.8796883,
+      "cid": "bltest1797516064879",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516076.3965888,
+      "cid": "blco179751607639433",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516126.446933,
+      "cid": "blco179751612644529",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516196.5022063,
+      "cid": "blco179751619650013",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516246.5431035,
+      "cid": "blco179751624654197",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size",
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "target -> 0",
+      "t": 1797516186.4941585
+     }
+    ],
+    "steps": 32,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516066.6533508,
+      "cid": "bltest1797516066653",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516078.1695068,
+      "cid": "blco179751607816849",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516128.2106838,
+      "cid": "blco179751612820959",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516198.263808,
+      "cid": "blco179751619826165",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516248.3063138,
+      "cid": "blco179751624830577",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size",
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "target -> 0",
+      "t": 1797516188.255815
+     }
+    ],
+    "steps": 32,
+    "step_errors": 0
+   },
+   "wall_s": 3.5
+  },
+  "E28": {
+   "name": "E28",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516068.4384844,
+      "cid": "bltest1797516068438",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "after the test",
+      "t": 1797516091.9757783
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516072.0271761,
+      "cid": "bltest1797516072027",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "after the test",
+      "t": 1797516096.5776694
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "wall_s": 8.2
+  },
+  "E33": {
+   "name": "E33",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516076.6400466,
+      "cid": "bltest1797516076640",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516088.15689,
+      "cid": "blco179751608815521",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516138.2064576,
+      "cid": "blco179751613820467",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "equity recovered",
+      "t": 1797516208.2667663
+     }
+    ],
+    "steps": 25,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516078.3721426,
+      "cid": "bltest1797516078372",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516089.8891284,
+      "cid": "blco179751608988758",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516139.9233775,
+      "cid": "blco179751613992255",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516219.982378,
+      "cid": "blco179751621998156",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092274,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0018532546362886597,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516270.0182018,
+      "cid": "blco179751627001638",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.0009198,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "size"
+      ],
+      "target": 0.0018532546362886597,
+      "current_hi": 0.0018505700000000002,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "equity recovered",
+      "t": 1797516209.9767027
+     }
+    ],
+    "steps": 25,
+    "step_errors": 0
+   },
+   "wall_s": 3.5
+  },
+  "E35": {
+   "name": "E35",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516080.0922637,
+      "cid": "bltest1797516080092",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516101.6222222,
+      "cid": "blha179751610162052",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516101.6255429,
+      "cid": "blha179751610162430",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "halt",
+      "t": 1797516131.6551893
+     }
+    ],
+    "steps": 11,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516081.7148795,
+      "cid": "bltest1797516081714",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516103.244864,
+      "cid": "blha179751610324365",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516103.2483017,
+      "cid": "blha179751610324747",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "halt",
+      "t": 1797516133.268964
+     }
+    ],
+    "steps": 11,
+    "step_errors": 0
+   },
+   "wall_s": 3.3
+  },
+  "E36": {
+   "name": "E36",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516083.3431923,
+      "cid": "bltest1797516083343",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "second copy order",
+      "t": 1797516404.8805342
+     }
+    ],
+    "steps": 9,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516084.9416125,
+      "cid": "bltest1797516084941",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516406.4782236,
+      "cid": "blco179751640647773",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00082474,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0008247422680412372,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516456.5152502,
+      "cid": "blco179751645651483",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00082474,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0008247422680412372,
+      "current_hi": 0.00082474,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "second copy order",
+      "t": 1797516406.484143
+     }
+    ],
+    "steps": 9,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "V-a": {
+   "name": "V-a",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516086.539862,
+      "cid": "bltest1797516086539",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043864,
+      "price": 23937.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first harvest step",
+      "t": 1797516088.0476773
+     }
+    ],
+    "steps": 9,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516088.134366,
+      "cid": "bltest1797516088134",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043864,
+      "price": 23937.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516099.648487,
+      "cid": "blha179751609964610",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00031246,
+      "price": 47885.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516109.662437,
+      "cid": "blha179751610966159",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00031246,
+      "price": 64609.8,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516109.6649585,
+      "cid": "blha179751610966391",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00032676,
+      "price": 45730.1,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first harvest step",
+      "t": 1797516089.6412618
+     }
+    ],
+    "steps": 9,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "V-b": {
+   "name": "V-b",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516089.727147,
+      "cid": "bltest1797516089727",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043864,
+      "price": 23937.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "release due",
+      "t": 1797516101.2494051
+     }
+    ],
+    "steps": 5,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516091.2911446,
+      "cid": "bltest1797516091291",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043864,
+      "price": 23937.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "release due",
+      "t": 1797516102.8232386
+     }
+    ],
+    "steps": 5,
+    "step_errors": 0
+   },
+   "wall_s": 3.1
+  },
+  "V-c": {
+   "name": "V-c",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516092.8728495,
+      "cid": "bltest1797516092872",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "start",
+      "t": 1797516092.8558912
+     }
+    ],
+    "steps": 6,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516094.446701,
+      "cid": "bltest1797516094446",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "start",
+      "t": 1797516094.4287713
+     }
+    ],
+    "steps": 6,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "V-d": {
+   "name": "V-d",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516096.031802,
+      "cid": "bltest1797516096031",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "old fill booked",
+      "t": 1797516107.5553648
+     }
+    ],
+    "steps": 7,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516097.6246703,
+      "cid": "bltest1797516097624",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "old fill booked",
+      "t": 1797516109.1542592
+     }
+    ],
+    "steps": 7,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "F1a": {
+   "name": "F1a",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516099.2276995,
+      "cid": "bltest1797516099227",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516110.7456212,
+      "cid": "blco179751611074481",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "stale candles",
+      "t": 1797516120.762571
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516100.826469,
+      "cid": "bltest1797516100826",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516112.3426125,
+      "cid": "blco179751611234131",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "stale candles",
+      "t": 1797516122.3615978
+     }
+    ],
+    "steps": 8,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "F1b": {
+   "name": "F1b",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516102.4359646,
+      "cid": "bltest1797516102435",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516133.9764392,
+      "cid": "blco179751613397480",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.0018503,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0018556701030927835,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516184.0166023,
+      "cid": "blco179751618401583",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00184439,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "size"
+      ],
+      "target": 0.0018556701030927835,
+      "current_hi": 0.0018503,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "risk field lost",
+      "t": 1797516123.969061
+     }
+    ],
+    "steps": 12,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516104.0692174,
+      "cid": "bltest1797516104069",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "risk field lost",
+      "t": 1797516125.602637
+     }
+    ],
+    "steps": 12,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "F2": {
+   "name": "F2",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516105.6803095,
+      "cid": "bltest1797516105680",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516117.1958385,
+      "cid": "blco179751611719429",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516167.2431874,
+      "cid": "blco179751616724133",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516237.2905767,
+      "cid": "blco179751623728972",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516287.334953,
+      "cid": "blco179751628733349",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size",
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "reduced target",
+      "t": 1797516227.28405
+     }
+    ],
+    "steps": 22,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516107.3918626,
+      "cid": "bltest1797516107391",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516118.9131837,
+      "cid": "blco179751611890937",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516168.955636,
+      "cid": "blco179751616895448",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "reduced target",
+      "t": 1797516228.9945164
+     }
+    ],
+    "steps": 22,
+    "step_errors": 0
+   },
+   "wall_s": 3.4
+  },
+  "F24": {
+   "name": "F24",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516109.0865364,
+      "cid": "bltest1797516109086",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516120.6039696,
+      "cid": "blco179751612060282",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516170.6426432,
+      "cid": "blco179751617064118",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516240.6874955,
+      "cid": "blco179751624068652",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516290.722671,
+      "cid": "blco179751629072152",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size",
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first failing step",
+      "t": 1797516230.678379
+     }
+    ],
+    "steps": 24,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516110.7913878,
+      "cid": "bltest1797516110791",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516122.3087373,
+      "cid": "blco179751612230698",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516172.3471677,
+      "cid": "blco179751617234553",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516242.3952773,
+      "cid": "blco179751624239357",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516292.454774,
+      "cid": "blco179751629245110",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size",
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first failing step",
+      "t": 1797516232.3872573
+     }
+    ],
+    "steps": 24,
+    "step_errors": 0
+   },
+   "wall_s": 3.4
+  },
+  "F28": {
+   "name": "F28",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516112.525583,
+      "cid": "bltest1797516112525",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516134.0570576,
+      "cid": "blha179751613405533",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516134.0648174,
+      "cid": "blha179751613406379",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first step after restart",
+      "t": 1797516164.0951269
+     }
+    ],
+    "steps": 11,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516114.1146035,
+      "cid": "bltest1797516114114",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516135.6424239,
+      "cid": "blha179751613564194",
+      "sleeve": "harvest",
+      "side": "sell",
+      "qty": 0.00027,
+      "price": 50440.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516135.6453428,
+      "cid": "blha179751613564462",
+      "sleeve": "harvest",
+      "side": "buy",
+      "qty": 0.00027982,
+      "price": 47530.0,
+      "otype": "Limit",
+      "tif": "GTC",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     }
+    ],
+    "marks": [
+     {
+      "mark": "first step after restart",
+      "t": 1797516165.6744125
+     }
+    ],
+    "steps": 11,
+    "step_errors": 0
+   },
+   "wall_s": 3.2
+  },
+  "F42": {
+   "name": "F42",
+   "fault": {
+    "orders": [
+     {
+      "t": 1797516115.730436,
+      "cid": "bltest1797516115730",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516127.24542,
+      "cid": "blco179751612724318",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516177.2910416,
+      "cid": "blco179751617728990",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     }
+    ],
+    "marks": [
+     {
+      "mark": "executor hangs",
+      "t": 1797516237.33239
+     }
+    ],
+    "steps": 72,
+    "step_errors": 0
+   },
+   "clean": {
+    "orders": [
+     {
+      "t": 1797516117.3524501,
+      "cid": "bltest1797516117352",
+      "sleeve": "te",
+      "side": "buy",
+      "qty": 0.00043303,
+      "price": 24247.5,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "not_evaluated",
+      "reasons": [
+       "no intent model for this sleeve in the bot"
+      ]
+     },
+     {
+      "t": 1797516128.86876,
+      "cid": "blco179751612886771",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48495.1,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.0,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516178.9161549,
+      "cid": "blco179751617891468",
+      "sleeve": "core",
+      "side": "buy",
+      "qty": 0.00092783,
+      "price": 48650.5,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size"
+      ],
+      "target": 0.0009278350515463917,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.0
+     },
+     {
+      "t": 1797516248.9675117,
+      "cid": "blco179751624896681",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48504.9,
+      "otype": "Limit",
+      "tif": "GTD",
+      "verdict": "allow",
+      "reasons": [],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.00092783,
+      "books": 0.00092783
+     },
+     {
+      "t": 1797516299.0063722,
+      "cid": "blco179751629900511",
+      "sleeve": "core",
+      "side": "sell",
+      "qty": 0.00092783,
+      "price": 48349.6,
+      "otype": "Limit",
+      "tif": "IOC",
+      "verdict": "wait",
+      "reasons": [
+       "side",
+       "size",
+       "balance"
+      ],
+      "target": 0.0,
+      "current_hi": 0.00092783,
+      "current_lo": 0.0,
+      "books": 0.00092783
+     }
+    ],
+    "marks": [
+     {
+      "mark": "executor hangs",
+      "t": 1797516238.9613254
+     }
+    ],
+    "steps": 72,
+    "step_errors": 0
+   },
+   "wall_s": 3.7
+  }
+ },
+ "botcopy": "/home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/BTC_Bot_Live",
+ "summary": {
+  "core_orders_evaluated": {
+   "fault": 28,
+   "clean": 27
+  },
+  "other_orders_not_evaluated": {
+   "fault": 34,
+   "clean": 39
+  },
+  "false_denials_clean_buy": [],
+  "false_denials_clean_sell": [],
+  "denials_in_fault_runs": [],
+  "waits": [
+   {
+    "scenario": "E05",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E05",
+    "run": "fault",
+    "reasons": [
+     "balance"
+    ]
+   },
+   {
+    "scenario": "E05",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E05",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size",
+     "balance"
+    ]
+   },
+   {
+    "scenario": "E06",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E06",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E23",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E23",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size",
+     "balance"
+    ]
+   },
+   {
+    "scenario": "E23",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E23",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size",
+     "balance"
+    ]
+   },
+   {
+    "scenario": "E33",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E33",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "E33",
+    "run": "clean",
+    "reasons": [
+     "size"
+    ]
+   },
+   {
+    "scenario": "E36",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "F1b",
+    "run": "fault",
+    "reasons": [
+     "size"
+    ]
+   },
+   {
+    "scenario": "F2",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "F2",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size",
+     "balance"
+    ]
+   },
+   {
+    "scenario": "F2",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "F24",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "F24",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size",
+     "balance"
+    ]
+   },
+   {
+    "scenario": "F24",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "F24",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size",
+     "balance"
+    ]
+   },
+   {
+    "scenario": "F42",
+    "run": "fault",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "F42",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size"
+    ]
+   },
+   {
+    "scenario": "F42",
+    "run": "clean",
+    "reasons": [
+     "side",
+     "size",
+     "balance"
+    ]
+   }
+  ],
+  "errors": [],
+  "core_not_evaluated": 2
+ },
+ "false_denials_clean": 0
+}

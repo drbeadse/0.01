@@ -38,6 +38,232 @@ def stats(r):
 def t_required(n): return round(math.sqrt(2 * math.log(max(2, n))) + .5, 2)
 
 
+# ---------------------------------------------------------------- V0.11 stage 1 (FB-1): the history page's replay of V7
+# engine.hist_get (/api/history?start=, history.html) has called RP.build(W7, r7, r3, pr, I_, start, capital, label, home) since the 9.9.23
+# import, but this module became the time machine in 9.9.21 and had no build(): every open of the history page raised AttributeError. No
+# earlier copy of build() exists in this repository, so it is written again here from what the page reads (history.html: days, decisions,
+# actions, orders, positions, quarters, years, summary, notes, and the four graded sections: grade (every action graded in hindsight, the
+# forecasts against reality by year, the quarterly self-correction, the range chart) and expect (the expectations against reality, from
+# expect.py, the module the engine's daily_expect uses)). It is pure: it reads only its arguments (the frozen V7 and V3 runs the engine
+# has just made, the daily preparation and the light inputs), never the clock, a file or the network, so the same inputs give the same bytes
+# (tests/test_v011_f1.py checks that, and that the past decisions do not move when later days are added).
+HE_TRACK = {'CORE': 'ליבה', 'BID': 'קניית טווח', 'SHORT': 'שורט'}
+HE_SIDE = {'BUY': 'קנייה', 'SELL': 'מכירה'}
+HOLD_FEE = .0025                                         # buy-and-hold: one buy on the first day at 0.25% (as engine.hist_all_build)
+
+
+def _num(x, nd=2):
+    """a finite number rounded, or None (the page and JSON read no NaN)"""
+    try: x = float(x)
+    except (TypeError, ValueError): return None
+    return round(x, nd) if math.isfinite(x) else None
+
+
+def _col(s, nd=2, scale=1.):
+    return [_num(v * scale, nd) for v in np.asarray(s, float)]
+
+
+def _streak(e):
+    """days in a row the value has held, ending at each day (NaN breaks the run)"""
+    out = []; k = 0; p = None
+    for v in np.asarray(e, float):
+        if v != v: k = 0; p = None
+        else: k = k + 1 if p == v else 1; p = v
+        out.append(k if v == v else None)
+    return out
+
+
+def _day_of(ix):
+    """the day the frozen code (W4._keys) puts a 5-minute bar or a daily window on: the day its interval ends in (00:05 opens the day; the
+    bar labelled 00:00 closes the day before)"""
+    return (pd.DatetimeIndex(ix) - pd.Timedelta(seconds=1)).floor('D')
+
+
+def _pct(m):
+    """the share of True in m, in %, or None when m is empty"""
+    m = np.asarray(m, bool)
+    return _num(100. * float(m.mean()), 1) if m.size else None
+
+
+GRADE_NOTE = ('כל פעולה נבדקת בדיעבד מול מחיר הסגירה היומי 7 ו-30 יום אחריה: קנייה צדקה אם המחיר עלה, מכירה אם ירד, ובשורט הפוך. בטבלת השנים: '
+              'הטווח הצפוי הוא תחזית הטווח היומי הקפואה (V4) שהבוט עובד איתה, מול הטווח בפועל; רמות 30% ו-20% הן הרמות שהעבר אומר שנוגעים בהן '
+              'ב-30% וב-20% מהימים; הכיוון הוא הצעת המוח של אותו יום (מעל 50% = עלייה, מתחת ל-50% = ירידה, 50% בדיוק = בלי כיוון, לא נספר) מול הסגירה '
+              '7 ו-30 יום אחר כך, ולצדו כמה פעמים המחיר באמת עלה; טווח 30 יום הוא פס 80% למחיר בעוד 30 יום מתנועות 30 הימים של עד 3 השנים שלפני '
+              'היום (יעד 80). כל תחזית בנויה רק ממה שהיה ידוע באותו יום; רק התוצאה עצמה באה אחריו.')
+SELF_HE = lambda s: None if not s else f"נגיעה {s.get('touch_pct')}%, החזקה {s.get('hold_days')} ימים, תנודתיות פי {s.get('vol_ratio')}"
+
+
+def grade(idx, acts, positions, r7, pr, E0):
+    """The page's 'how right was the bot' sections (history.html grade()): every action graded in hindsight by track and side, the
+    forecasts against reality by year, the quarterly self-correction of the range bid, and the daily range chart. Every forecast is the
+    one the bot had on that day (the frozen range forecast, the brain's proposal, a band from the past only); only the outcome is later."""
+    A = pd.DataFrame(acts, columns=['track', 'side', 'day', 'r7', 'r30', 'usd30']) if acts else pd.DataFrame(columns=['track', 'side', 'day', 'r7', 'r30', 'usd30'])
+    fl = lambda s: pd.to_numeric(s, errors='coerce').astype(float)
+    tracks = []
+    for tr in HE_TRACK.values():
+        for sd in HE_SIDE.values():
+            g = A[(A.track == tr) & (A.side == sd)]
+            if not len(g): continue
+            r7_ = fl(g.r7).dropna().values; r30_ = fl(g.r30).dropna().values
+            tracks.append(dict(track=tr, side=sd, n=int(len(g)), right7=_pct(r7_ > 0), right30=_pct(r30_ > 0), avg30=_num(r30_.mean()) if len(r30_) else None,
+                               med_right=_num(np.median(r30_[r30_ > 0])) if (r30_ > 0).any() else None, med_wrong=_num(np.median(r30_[r30_ <= 0])) if (r30_ <= 0).any() else None))
+    # the frozen daily range forecast (W4's, inside V7's run), each window on its own day
+    F = r7.get('F'); cols = ['R', 'Rhat', 'up', 'dn', 'kd_20', 'ku_20', 'kd_30', 'ku_30']
+    if F is not None and len(F) and all(k in F for k in cols):
+        G = F[cols].copy(); G.index = _day_of(G.index); G = G[~G.index.duplicated(keep='first')].reindex(idx).astype(float)
+    else: G = pd.DataFrame(np.nan, index=idx, columns=cols)
+    R = G.R.values; Rh = G.Rhat.values; fin = np.isfinite(R) & np.isfinite(Rh) & (Rh > 0)
+    ratio = np.where(fin, R / np.where(fin, Rh, 1.), np.nan); r30m = pd.Series(ratio).rolling(30, min_periods=10).median().values
+    with np.errstate(invalid='ignore'):
+        lo30 = G.dn.values >= G.kd_30.values * Rh; hi30 = G.up.values >= G.ku_30.values * Rh; none20 = (G.dn.values < G.kd_20.values * Rh) & (G.up.values < G.ku_20.values * Rh)
+    ok30 = fin & np.isfinite(G.kd_30.values) & np.isfinite(G.ku_30.values); ok20 = fin & np.isfinite(G.kd_20.values) & np.isfinite(G.ku_20.values)
+    # direction: the brain's proposal of the day (known at its close) against the close 7 and 30 days later; the 30-day band from the past only
+    cl = pr['d']['close'].astype(float); cl = cl[~cl.index.duplicated(keep='last')]; lc = np.log(cl)
+    e = (E0 if isinstance(E0, pd.Series) else pd.Series(E0, dtype=float)).astype(float); e = e[~e.index.duplicated(keep='last')].reindex(cl.index)
+    call = np.sign(e.values - .5); dirs = {}
+    for h in (7, 30):
+        fw = (lc.shift(-h) - lc).values; kn = np.isfinite(fw) & np.isfinite(call) & (call != 0)
+        dirs[h] = (pd.Series(kn, index=cl.index).reindex(idx, fill_value=False).values, pd.Series(np.where(kn, np.sign(fw) == call, False), index=cl.index).reindex(idx, fill_value=False).values,
+                   pd.Series(np.isfinite(fw), index=cl.index).reindex(idx, fill_value=False).values, pd.Series(np.nan_to_num(fw) > 0, index=cl.index).reindex(idx, fill_value=False).values)
+    past30 = lc - lc.shift(30); lo_b = past30.rolling(1095, min_periods=365).quantile(.1); hi_b = past30.rolling(1095, min_periods=365).quantile(.9); out30 = lc.shift(-30) - lc
+    okb = (out30.notna() & lo_b.notna() & hi_b.notna()).reindex(idx, fill_value=False).values; inb = ((out30 >= lo_b) & (out30 <= hi_b)).reindex(idx, fill_value=False).values
+    years = []; yv = idx.year.values; ay = A.day.astype(str).str[:4].values if len(A) else np.array([], dtype=str)
+    for y in sorted(set(yv)):
+        m = yv == y; a_ = A[ay == str(y)] if len(A) else A; core = a_[a_.track == HE_TRACK['CORE']]; rc = fl(core.r30).dropna().values; u30 = fl(a_.usd30).dropna().values
+        k7, h7, n7, u7 = dirs[7]; k30, h30, n30, u30d = dirs[30]
+        years.append(dict(year=int(y), core_n=int(len(core)), core_right30=_pct(rc > 0), all_usd30=_num(u30.sum()) if len(u30) else None,
+                          range_ratio=_num(np.nanmedian(ratio[m]), 2) if np.isfinite(ratio[m]).any() else None, touch_low30=_pct(lo30[m & ok30]), touch_high30=_pct(hi30[m & ok30]),
+                          band80=_pct(none20[m & ok20]), dir7_hit=_pct(h7[m & k7]), dir7_up=_pct(u7[m & n7]), dir30_hit=_pct(h30[m & k30]), dir30_up=_pct(u30d[m & n30]), band30=_pct(inb[m & okb])))
+    # the range bid's quarterly setting (V7 chooses it from the round trips already closed) and what each quarter's own round trips made
+    Q = list(r7.get('choices') or []); first = str(idx[0].date()) if len(idx) else ''; bids = [p for p in positions if p.get('track') == HE_TRACK['BID'] and p.get('ret') is not None]
+    selfcorr = []
+    for i, q in enumerate(Q):
+        a = str(q.get('quarter')); z = str(Q[i + 1].get('quarter')) if i + 1 < len(Q) else '9999-12-31'
+        if z <= first: continue
+        tr_ = [float(p['ret']) for p in bids if a <= str(p['open'])[:10] < z]
+        selfcorr.append(dict(quarter=a, setting=SELF_HE(q.get('setting')), changed=bool(i > 0 and q.get('setting') != Q[i - 1].get('setting')), past_score=_num(q.get('score'), 3),
+                             trades=len(tr_), result=_num((float(np.prod([1 + x / 100 for x in tr_])) - 1) * 100) if tr_ else None))
+    summ = dict(quarters=len(selfcorr), changed=sum(1 for x in selfcorr if x['changed']), quarters_traded=sum(1 for x in selfcorr if x['trades']),
+                quarters_positive=sum(1 for x in selfcorr if x['trades'] and (x['result'] or 0) > 0))
+    series = dict(exp=[_num(x) for x in np.expm1(Rh) * 100], act=[_num(x) for x in np.expm1(np.where(np.isfinite(R), R, np.nan)) * 100], ratio30=[_num(x, 3) for x in r30m])
+    return dict(tracks=tracks, years=years, selfcorr=selfcorr, selfcorr_summary=summ, series=series, note=GRADE_NOTE)
+
+
+def expect_view(val, hold, expo):
+    """The page's 'expectations against reality' (history.html expect()): the same computation as the engine's daily_expect, on this run.
+    calibration: every 91 (30: 31) days an 80% band for the run's value 90 (30) days later from the past only, and where reality landed;
+    mc: the spread of 1,000$ from the run's last day, its width corrected by the calibration's misses. expect.py is seeded: same bytes."""
+    import expect as EX
+    cal = EX.calibration(val, hold, expo); cal30 = EX.calibration(val, hold, expo, H=30, step=31)
+    al = {h: c_['alpha_now'] for h, c_ in ((90, cal), (30, cal30)) if c_} or None
+    return dict(mc=EX.montecarlo(val, hold, expo, alpha=al), calibration=cal, calibration30=cal30)
+
+
+def build(W7, r7, r3, pr, I_, start, capital, label, home=None):
+    """The history page of the main account: V7's frozen run from `start`, day by day. W7: the frozen V7 module (its REASON and OUTCOME
+    texts); r7, r3: W7.simulate and the frozen V3 run from `start` on the same inputs; pr: the daily preparation (daily bars, the core's
+    parts); I_: the light inputs (the 5-minute bars, the unconfirmed core level E0). home is not read (kept for the engine's call)."""
+    D = r7['days']; idx = D.index; d = pr['d'].reindex(idx); c = d['close'].astype(float)
+    reason_he = getattr(W7, 'REASON', {}) or {}; outcome_he = getattr(W7, 'OUTCOME', {}) or {}
+    val = D['value'].astype(float); c0 = float(c.dropna().iloc[0]) if c.notna().any() else float('nan')
+    hold = capital * c / c0 * (1 - HOLD_FEE)
+    v3 = r3['eq'][~r3['eq'].index.duplicated(keep='last')].reindex(idx).ffill() if r3 is not None and len(r3.get('eq', [])) else pd.Series(np.nan, index=idx)
+    dd = (val / val.cummax() - 1) * 100
+    # the core's inputs as the decision of each day saw them: the level of the day before (the confirmed target of day X trades from X+1)
+    E0 = pd.Series(I_['E0'], dtype=float).reindex(idx) if not isinstance(I_['E0'], pd.Series) else I_['E0'].astype(float).reindex(idx)
+    prop = E0.shift(1); streak = pd.Series(_streak(E0.values), index=idx, dtype=float).shift(1)
+    part = {k: (pr[k].reindex(idx).shift(1) if isinstance(pr.get(k), pd.Series) else pd.Series(np.nan, index=idx)) for k in ('rule', 'ml', 'q')}
+    # the range bid's plan of each day: the plan row of the day's first 5-minute bar, whole (a row is never mixed from several), each row on
+    # the frozen code's own day (_day_of: the bar labelled 00:00 is the last bar of the day before)
+    P = r7.get('plan'); C5 = I_['b5']['close'].values; pl = pd.DataFrame(index=idx, columns=['range', 'level', 'touch', 'vol', 'need', 'active'], dtype=float)
+    if P is not None and len(P):
+        q_ = P.copy(); q_['day'] = _day_of(q_.index); q_ = q_[~q_['day'].duplicated(keep='first')].set_index('day')
+        q_['level'] = [C5[int(t)] * math.exp(-float(x)) if x == x and 0 <= int(t) < len(C5) else np.nan for t, x in zip(q_['t'], q_['level_dist'])]
+        q_ = q_.reindex(idx)
+        pl = pd.DataFrame(dict(range=q_['range'].astype(float) * 100, level=q_['level'].astype(float), touch=q_['touch_pct'].astype(float), vol=q_['vol_ratio'].astype(float),
+                               need=q_['vol_needed'].astype(float), active=q_['active'].fillna(False).astype(bool)), index=idx)
+    tg = D['target'].astype(float) * 100
+    days = dict(date=[str(x.date()) for x in idx], o=_col(d['open']), h=_col(d['high']), l=_col(d['low']), c=_col(c), value=_col(val), hold=_col(hold), v3=_col(v3),
+                cash=_col(D['cash']), btc=_col(D['btc'], 8), short=_col(D['short_btc'], 8), exposure=_col(D['exposure'], 2, 100.), dd=_col(dd, 2),
+                interest=_col(D['interest'], 6), funding=_col(D['funding'], 6), target=_col(tg, 1), proposal=_col(prop, 1, 100.), streak=[None if x != x else int(x) for x in streak.values],
+                rule=_col(part['rule'], 1, 100.), ml=_col(part['ml'], 1, 100.), q=_col(part['q'], 1, 100.), wanted=_col(D['wanted']), done=_col(D['done']),
+                reason=[reason_he.get(int(x), '') if x == x else '' for x in D['reason'].astype(float).values],
+                range=_col(pl['range'], 3), level=_col(pl['level']), touch=_col(pl['touch'], 1), vol=_col(pl['vol'], 3), need=_col(pl['need'], 3),
+                active=[bool(x) for x in pl['active'].fillna(False).values])
+    # one row for every day the core did something or was about to: the target moved, a trade, or a proposal still waiting for its 5 days
+    decisions = []; prev = None
+    for i, day in enumerate(days['date']):
+        t_, p_, dn_ = days['target'][i], days['proposal'][i], days['done'][i] or 0.
+        moved = prev is not None and t_ is not None and t_ != prev; waiting = p_ is not None and t_ is not None and p_ != t_
+        if moved or dn_ != 0 or waiting:
+            pc = lambda v: '—' if v is None else f'{v:g}'
+            src = f"חוקי מגמה {pc(days['rule'][i])}%, מודל למידה {pc(days['ml'][i])}%, אחוזון שווי {pc(days['q'][i])}%"
+            if moved: why = f'היעד עבר מ-{pc(prev)}% ל-{pc(t_)}%: הצעת המוח {pc(p_)}% החזיקה {pc(days["streak"][i])} ימים ברצף ({src})'
+            elif waiting: why = f'המוח מציע {pc(p_)}% ({pc(days["streak"][i])} ימים ברצף); היעד נשאר {pc(t_)}% עד שההצעה מחזיקה 5 ימים ברצף ({src})'
+            else: why = f'היעד {pc(t_)}% לא השתנה: ההחזקה הותאמה אליו ({days["reason"][i]})'
+            decisions.append(dict(date=day, prev=prev, target=t_, proposal=p_, wanted=days['wanted'][i], done=days['done'][i], result=days['reason'][i], why=why))
+        if t_ is not None: prev = t_
+    # every action of the frozen ledger, with how it looked 7 and 30 days later (at the daily close; a short counts the other way)
+    L = r7['L']; cl = pr['d']['close'].astype(float); cli = cl.index; acts = []
+    for x in L.itertuples(index=False):
+        t = pd.Timestamp(x.time); sg = 1 if x.side == 'BUY' else -1
+        if x.track == 'SHORT': sg = -sg
+        g7 = g30 = u30 = None; d0 = t.floor('D')
+        for h_ in (7, 30):
+            j = int(cli.searchsorted(d0 + pd.Timedelta(days=h_)))
+            if j < len(cl):
+                pf = float(cl.iloc[j]); r_ = _num(sg * (pf / float(x.price) - 1) * 100)
+                if h_ == 7: g7 = r_
+                else: g30 = r_; u30 = _num(sg * float(x.btc) * (pf - float(x.price)))
+        acts.append(dict(time=str(t)[:16], day=str(d0.date()), track=HE_TRACK.get(x.track, x.track), side=HE_SIDE.get(x.side, x.side), price=_num(x.price), btc=_num(x.btc, 8),
+                         usd=_num(x.usd), maker=bool(getattr(x, 'maker', False)), r7=g7, r30=g30, usd30=u30))
+    O = r7.get('orders'); orders = []
+    if O is not None:
+        for o in O.itertuples(index=False):
+            ref = _num(o.ref); lv = _num(o.level)
+            orders.append(dict(placed=str(o.placed)[:16], day=str(pd.Timestamp(o.placed).date()), ref=ref, level=lv, dist=_num((lv / ref - 1) * 100) if ref and lv else None, usd=_num(o.usd),
+                               outcome=outcome_he.get(int(o.outcome), 'פתוחה'), end=None if pd.isna(o.end) else str(o.end)[:16], qty=_num(o.qty, 8)))
+    # positions: a range bid from its buy to its sale, a short from its sale to its buy back; one still open has no close
+    positions = []
+    for tr, op, cl_ in (('BID', 'BUY', 'SELL'), ('SHORT', 'SELL', 'BUY')):
+        a = None
+        for y in L[L.track == tr].itertuples(index=False):
+            if y.side == op: a = y
+            elif a is not None:
+                g_ = (y.price / a.price - 1) if tr == 'BID' else (a.price / y.price - 1)
+                positions.append(dict(track=HE_TRACK[tr], open=str(a.time)[:16], entry=_num(a.price), close=str(y.time)[:16], exit=_num(y.price),
+                                      days=_num((pd.Timestamp(y.time) - pd.Timestamp(a.time)).total_seconds() / 86400, 1), ret=_num(g_ * 100), usd=_num(a.usd))); a = None
+        if a is not None: positions.append(dict(track=HE_TRACK[tr], open=str(a.time)[:16], entry=_num(a.price), close=None, exit=None, days=None, ret=None, usd=_num(a.usd)))
+    positions.sort(key=lambda z: z['open'])
+    quarters = [dict(quarter=q.get('quarter'), setting=q.get('setting'), score=_num(q.get('score'), 3)) for q in (r7.get('choices') or [])]
+    years = []; lt = L.copy(); lt['y'] = pd.to_datetime(lt.time, utc=True).dt.year if len(lt) else []
+    for y in sorted(set(idx.year)):
+        m = idx.year == y; g = val[m]; gh = hold[m]; s_ = val[idx.year < y]; sh_ = hold[idx.year < y]
+        v0 = float(s_.iloc[-1]) if len(s_) else float(g.iloc[0]); h0 = float(sh_.iloc[-1]) if len(sh_) else float(gh.iloc[0]); ly = lt[lt.y == y] if len(lt) else lt
+        years.append(dict(year=int(y), start=_num(v0), end=_num(g.iloc[-1]), ret=_num((float(g.iloc[-1]) / v0 - 1) * 100), hold=_num((float(gh.iloc[-1]) / h0 - 1) * 100) if h0 == h0 and h0 else None,
+                          dd=_num(((g / g.cummax()) - 1).min() * 100), core=int((ly.track == 'CORE').sum()) if len(ly) else 0, bid=int(((ly.track == 'BID') & (ly.side == 'BUY')).sum()) if len(ly) else 0,
+                          short=int(((ly.track == 'SHORT') & (ly.side == 'SELL')).sum()) if len(ly) else 0, interest=_num(D['interest'][m].sum(), 4), funding=_num(D['funding'][m].sum(), 4)))
+    r = val.pct_change().dropna(); yrs = max((idx[-1] - idx[0]).days / 365.25, 1 / 365.25) if len(idx) > 1 else 1 / 365.25; last_c = float(c.iloc[-1]) if len(c) else float('nan')
+    summary = dict(label=label, start=days['date'][0] if days['date'] else str(start), end=days['date'][-1] if days['date'] else str(start), capital=_num(capital),
+                   final=_num(val.iloc[-1]) if len(val) else None, hold=_num(hold.iloc[-1]) if len(hold) else None, v3=_num(v3.iloc[-1]) if len(v3) else None,
+                   multiple=_num(val.iloc[-1] / capital, 3) if len(val) and capital else None, cagr=_num(((val.iloc[-1] / val.iloc[0]) ** (1 / yrs) - 1) * 100, 2) if len(val) > 1 else None,
+                   max_dd=_num(dd.min(), 2), hold_dd=_num(((hold / hold.cummax()) - 1).min() * 100, 2), sharpe=_num(r.mean() / r.std() * math.sqrt(365), 3) if len(r) > 2 and r.std() > 0 else None,
+                   btc_equiv=_num(val.iloc[-1] / last_c, 8) if len(val) and last_c == last_c and last_c else None, hold_btc=_num(hold.iloc[-1] / last_c, 8) if len(hold) and last_c == last_c and last_c else None,
+                   trades=int(len(L)), core_trades=int((L.track == 'CORE').sum()), bid_orders=int(len(O)) if O is not None else 0,
+                   bid_filled=int((O.outcome.astype(int) == 1).sum()) if O is not None and len(O) else 0, shorts=int(((L.track == 'SHORT') & (L.side == 'SELL')).sum()),
+                   interest=_num(r7.get('interest'), 4), funding=_num(r7.get('funding_total'), 4), decisions=len(decisions))
+    notes = [f'ההרצה היא הקוד הקפוא של V7 על ההיסטוריה מ-{summary["start"]}, עם 1,000$ בהתחלה ועם אותם נתונים שהבוט מחליט איתם היום; אותם קלטים נותנים בדיוק את אותן החלטות עבר.',
+             'הביצוע הוא המודל של V7 (עמלה והחלקה קבועות), לא ספר פקודות היסטורי.',
+             'הצעת המוח ושלושת המרכיבים שלה מוצגים כפי שההחלטה של אותו יום ראתה אותם: הערך של היום הקודם (יעד שאושר ביום X נסחר מ-X+1).',
+             'קנה והחזק: קנייה ביום הראשון בעמלה של 0.25%.']
+    out = dict(summary=summary, days=days, decisions=decisions, actions=acts, orders=orders, positions=positions, quarters=quarters, years=years, notes=notes)
+    # the four graded sections of the page; a part that fails is said in the notes (the page shows them), the rest of the page stands
+    for k_, fn_, he_ in (('grade', lambda: grade(idx, acts, positions, r7, pr, I_['E0']), 'הדירוג בדיעבד'), ('expect', lambda: expect_view(val, hold, D['exposure'].astype(float)), 'הציפיות מול המציאות')):
+        try: out[k_] = fn_()
+        except Exception as e_: out[k_] = None; notes.append(f'החלק "{he_}" לא חושב: {type(e_).__name__}: {str(e_)[:120]}')
+    return out
+
+
 # ---------------------------------------------------------------- the gate: nothing may look ahead
 def _shock(hours):
     """the change put on the last hours: a jump at the very first changed hour and a wild path after it, so that a part reading even one

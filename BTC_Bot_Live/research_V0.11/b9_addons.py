@@ -2,7 +2,7 @@
 
 Entries and counted arms (8, F-VOL): B9.1 microstructure_orderflow-H11V (s1-logloss, s1-qlike, s2), B9.2 sentiment_attention_news-H1 (linear;
 gbm = the merged H12V arm), B9.3 forward_data_plan-H2 (1: DVOL at the decision hour, seen; 2: BVOL; 3: HAR x DVOL band combination). Seeds
-20261216 + 91..93 (lib.seed_of). One process; numeric libraries limited to 2 threads (the CPU cap).
+20261216 + 91..93 (lib.seed_of). One process, one numeric thread (the CPU cap is 2 worker processes).
 
 Everything below was fixed before the registered run (PREREG 2.13: developed on synthetic minutes, a stationary bootstrap of whole days of
 demeaned 1-minute returns with their volume, and a throw-away register; real public inputs (Binance klines, DVOL, BVOL) against synthetic
@@ -19,7 +19,9 @@ SHARED DESIGN (as B8, PREREG section 12 "Shared design as in B8"). The add-on mo
 LATE INPUTS (D-B9-6). An input that has not started yet (DVOL before 2021-03-24, BVOL before 2023-06-20, Binance before 2017-08-17) is 0 on
   that day (2.7). Where 0 is a neutral value (a residual: the attention terms) no dummy is added (D-B8-2); for a log level (implied vol,
   the order-flow block) the column is 0 with one availability dummy (1 from the series' start; B7.1 j1's convention), on the reference's rows
-  and schedule, so before the first refit that contains a row of the input the add-on model equals its benchmark exactly. After the start a
+  and schedule, so before the first refit that contains a row of the input the add-on model equals its benchmark exactly. The benchmark of
+  such an arm carries the same dummy (D-B9-15: on synthetic null worlds the dummy alone, a free post-start intercept, beat har5_cal_bc with
+  DM t up to 31 and QLIKE gains up to 7%). After the start a
   gap is carried forward at most 2 days (dvolband's FILL_DAYS); a longer gap leaves the row without a forecast.
 B9.1 (stage 1, two counted arms). Bitstamp daily inputs from the traded (flag-0) minutes: log volume = log of the day's volume in BTC; absolute
   return = |log close-to-close| of the model frame's own daily close; Abdi-Ranaldo and Corwin-Schultz half-spreads in bp from the daily OHLC,
@@ -38,7 +40,8 @@ B9.1 (stage 1, two counted arms). Bitstamp daily inputs from the traded (flag-0)
   = V Phi(r / sigma), sigma = the SD of 1-minute log returns over the previous 1,440 minutes), Roll = 2 sqrt(max(-cov(r_m, r_m-1), 0)) in bp
   over the day's minutes, Kyle lambda = the day's OLS slope of r_m on signed volume (taker buy - taker sell) x close in USD million, Amihud =
   log of the day's mean |r_m| / quote volume_m (x 1e6); the block (5 columns + 1 availability dummy, 0 before 2017-08-17) is added to the
-  stage-1 QLIKE arm model; one block test = QLIKE vs the stage-1 arm model: one-sided DM p < 0.05 and gain > 0 in each half. Otherwise s2 is
+  stage-1 QLIKE arm model; one block test = QLIKE vs the stage-1 arm model with the same availability dummy (D-B9-15): one-sided DM p < 0.05
+  and gain > 0 in each half. Otherwise s2 is
   registered and recorded as not run (archived with the reason, as B8.2-guard).
 B9.2. Binance spot BTCUSDT daily klines (number of trades, volume; 2017-08-17..; 2026-12 from the daily files). Residual attention: for
   y = log trades_t and y = log volume_t, the residual of a rolling OLS on [1, log RV5_{t-1}, log Binance volume_{t-1}] (calendar-day lags,
@@ -59,7 +62,8 @@ B9.3. DVOL: Deribit public get_volatility_index_data, hourly and daily candles (
   windows, at least 200, times today's iv; C11's 7-day rule, the 1-day rule of C11 is not documented): decision-hour iv (arm) vs day-before iv
   (C11 V1). DVOL windows S1 2021-03-24..2023-12-31, S2 2024-01-01..2025-12-08. Pass: in each window QLIKE gain >= 3% with HLN DM t >= 3.8,
   interval-score (80%) gain >= 3%, and (the power table's world, stricter, deciding) IS DM t >= 3.8; the bar-text reading is printed.
-  (2) descriptive-shadow a priori. har5_cal + log iv_bvol + avail vs har5_cal_bc at h = 1 and 7; scored from 2024-06-01 ("walk-forward from
+  (2) descriptive-shadow a priori. har5_cal + log iv_bvol + avail vs har5_cal + avail (the same availability dummy, D-B9-15; har5_cal_bc
+  itself is printed beside) at h = 1 and 7; scored from 2024-06-01 ("walk-forward from
   2024-06") on the BVOL windows: S1 2024-06-01..2024-09-30, S2 2024-10-01..2025-12-08. Pass: at both horizons in both windows gain >= 2% and
   one-sided DM p < 0.05.
   (3) 7-day (deciding) and 30-day (reported) bands: sigma_HAR = sqrt(har5_cal_bc h-day variance; h = 30 by the same spec), sigma_DVOL = iv_dec
@@ -82,7 +86,7 @@ SURVIVOR CHECKS (2.11 a, d; kill-only; only for an arm whose own rule is met). (
 S3. Computed for every arm (descriptive), so one vault_open trial is counted; B9.3's S3 is doubly contaminated (C11 used 2025-12..2026-11).
 """
 import os
-for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS'): os.environ.setdefault(_v, '2')
+for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS'): os.environ.setdefault(_v, '1')   # one thread: OpenMP GBM fits stall when the shared cores are busy
 import sys, json, time, math, argparse
 sys.dont_write_bytecode = True
 import numpy as np, pandas as pd
@@ -407,13 +411,15 @@ def walk_logit(Xv, yv, h=1, refit=REFIT, min_train=MINTRAIN):
     return p
 
 def walk_gbm(Xv, yv, h, refit=REFIT, min_train=MINTRAIN):
-    """GBM (2.8 settings) walk-forward on the reference's schedule; returns the log-vol forecast and the GBM's own in-sample Duan factor"""
+    """GBM (2.8 settings) walk-forward on the reference's schedule; returns the log-vol forecast and the GBM's own in-sample Duan factor. A column
+    with fewer than 2 distinct values in a fit's rows (an input that has not started) is left out of that fit."""
     from sklearn.ensemble import HistGradientBoostingRegressor as HGB
     N = len(Xv); pred = np.full(N, np.nan); fown = np.full(N, np.nan); i = min_train
     while i < N:
-        n = i - h; k = np.isfinite(yv[:n])
-        mdl = HGB(**GBM_SET).fit(Xv[:n][k], yv[:n][k]); e = yv[:n][k] - mdl.predict(Xv[:n][k])
-        te = slice(i, min(i + refit, N)); pred[te] = mdl.predict(Xv[te]); fown[te] = float(np.mean(np.exp(2 * e)))
+        n = i - h; k = np.isfinite(yv[:n]); Xf = Xv[:n][k]
+        cols = [j for j in range(Xv.shape[1]) if len(np.unique(Xf[np.isfinite(Xf[:, j]), j])) >= 2]   # a column without variation in the fit is left out
+        mdl = HGB(**GBM_SET).fit(Xf[:, cols], yv[:n][k]); e = yv[:n][k] - mdl.predict(Xf[:, cols])
+        te = slice(i, min(i + refit, N)); pred[te] = mdl.predict(Xv[te][:, cols]); fown[te] = float(np.mean(np.exp(2 * e)))
         i += refit
     return pred, fown
 
@@ -572,8 +578,9 @@ def s2_block(OF, idx):
     blk.append(np.where(before, 0., 1.))
     return np.c_[tuple(blk)]
 
-def run_b91_s2(D, F, K, OF, base5, add5, fa_s1):
+def run_b91_s2(D, F, K, OF, base5, add5, fa_s1_nodummy):
     idx = F[1]['idx']; blk = s2_block(OF, idx); f2 = B8.var_forecast(F[1], 1, np.c_[base5, add5, blk]); key = K['B9.1-s2']
+    fa_s1 = B8.var_forecast(F[1], 1, np.c_[base5, add5, blk[:, -1]])          # the stage-1 arm model + the same availability dummy (D-B9-15)
     r = dict(cells={w: B8.cmp_d(fa_s1, f2, F[1]['rv'], idx, win, 1, key) for w, win in W91.items()})
     c = {}
     for w in W91:
@@ -704,11 +711,15 @@ def run_b93(D, F, REF, F30, REF30, K):
     k2 = K['B9.3-2']; r = dict(cells={}, own_factor_reading={})
     for h in (1, 7):
         Fh = F[h]; xb, ab = late_input(D.iv_bv, Fh['idx'], BV0)
-        fa2 = B8.var_forecast(Fh, h, np.c_[xb, ab]); fo2 = B8.var_forecast(Fh, h, np.c_[xb, ab], own=True); FC[('b932', h)] = fa2
+        fa2 = B8.var_forecast(Fh, h, np.c_[xb, ab]); fb2 = B8.var_forecast(Fh, h, ab[:, None]); FC[('b932', h)] = fa2; FC[('b932b', h)] = fb2
+        fo2 = B8.var_forecast(Fh, h, np.c_[xb, ab], own=True); fob2 = B8.var_forecast(Fh, h, ab[:, None], own=True)
+        r.setdefault('literal_vs_har5_cal_bc', {}); r.setdefault('dummy_only_vs_har5_cal_bc', {})
         for w, win in WBV.items():
-            r['cells'][f'{w}_h{h}'] = B8.cmp_d(REF[h], fa2, Fh['rv'], Fh['idx'], win, h, k2, keep=(h == 1))
-            r['own_factor_reading'][f'{w}_h{h}'] = strip(B8.cmp_d(REF[h], fo2, Fh['rv'], Fh['idx'], win, h, k2))
-        r[f's3_h{h}'] = B8.cmp_d(REF[h], fa2, Fh['rv'], Fh['idx'], S3F, h, k2); r[f'pool_h{h}'] = B8.cmp_d(REF[h], fa2, Fh['rv'], Fh['idx'], POOL_BV, h, k2)
+            r['cells'][f'{w}_h{h}'] = B8.cmp_d(fb2, fa2, Fh['rv'], Fh['idx'], win, h, k2, keep=(h == 1))
+            r['own_factor_reading'][f'{w}_h{h}'] = strip(B8.cmp_d(fob2, fo2, Fh['rv'], Fh['idx'], win, h, k2))
+            r['literal_vs_har5_cal_bc'][f'{w}_h{h}'] = strip(B8.cmp_d(REF[h], fa2, Fh['rv'], Fh['idx'], win, h, k2))
+            r['dummy_only_vs_har5_cal_bc'][f'{w}_h{h}'] = strip(B8.cmp_d(REF[h], fb2, Fh['rv'], Fh['idx'], win, h, k2))
+        r[f's3_h{h}'] = B8.cmp_d(fb2, fa2, Fh['rv'], Fh['idx'], S3F, h, k2); r[f'pool_h{h}'] = B8.cmp_d(fb2, fa2, Fh['rv'], Fh['idx'], POOL_BV, h, k2)
         nf = fit_rows_count(ab, len(Fh['idx']), h); r[f'bvol_rows_in_fit_at_2024-06-01_h{h}'] = int(nf[Fh['idx'].searchsorted(T('2024-06-01'))])
     c = {}
     for k_, cw in r['cells'].items(): c[f'{k_}_gain_ge_.02'] = bool(cw['ok'] and cw['gain'] >= .02); c[f'{k_}_p_lt_.05'] = bool(cw['ok'] and cw['p'] < .05)
@@ -716,7 +727,7 @@ def run_b93(D, F, REF, F30, REF30, K):
     r['sr'] = min(cw['dm'] if cw['dm'] is not None else -99 for cw in r['cells'].values()); r['n'] = int(r['pool_h1']['n'])
     r['s3_sign_ok'] = bool(all(r[f's3_h{h}'].get('gain') is not None and r[f's3_h{h}']['gain'] > 0 for h in (1, 7)))
     r['s3_label'] = 'doubly contaminated (C11 also used 2025-12..2026-11)'
-    r['S2F'] = B8.cmp_d(REF[1], FC[('b932', 1)], F[1]['rv'], F[1]['idx'], S2F, 1, k2, keep=True); r['S1F'] = dict(ok=False, n=0, note='BVOL scoring starts 2024-06-01')
+    r['S2F'] = B8.cmp_d(FC[('b932b', 1)], FC[('b932', 1)], F[1]['rv'], F[1]['idx'], S2F, 1, k2, keep=True); r['S1F'] = dict(ok=False, n=0, note='BVOL scoring starts 2024-06-01')
     out['B9.3-2'] = r
     # ---- (3) HAR x DVOL band combination
     out['B9.3-3'], FC['b933'] = run_b933(D, F, REF, F30, REF30, K['B9.3-3'])
@@ -839,10 +850,11 @@ def survivor_b91s2(D, F, L1, RES):
     def g(shift=0, start='2016-01-01', nb=50):
         FF = F if start == '2016-01-01' else frames(D.G, start, (1,)); LL = L1 if start == '2016-01-01' else logit_frame(D.D1, start)
         if start != '2016-01-01': B8.ref_forecast(FF[1], 1)
-        base5, add5, _, _ = b91_inputs(D, FF, LL); f1 = B8.var_forecast(FF[1], 1, np.c_[base5, add5])
+        base5, add5, _, _ = b91_inputs(D, FF, LL)
         O = OF if nb == 50 else RES['B9.1-s2']['_OF_nb'][nb]
         if shift: O = pd.DataFrame({c: shift_series(O[c], shift) for c in S2_COLS if c in O})
-        f2 = B8.var_forecast(FF[1], 1, np.c_[base5, add5, s2_block(O, FF[1]['idx'])]); return dict(qlike=gain_q(f1, f2, FF[1], POOL, 1))
+        blk = s2_block(O, FF[1]['idx']); f1 = B8.var_forecast(FF[1], 1, np.c_[base5, add5, blk[:, -1]])
+        f2 = B8.var_forecast(FF[1], 1, np.c_[base5, add5, blk]); return dict(qlike=gain_q(f1, f2, FF[1], POOL, 1))
     real = lambda: dict(qlike=RES['B9.1-s2']['pool']['gain'])
     specs = [dict(start=s, nb=nb) for s in ('2014-01-01', '2016-01-01', '2018-01-01') for nb in (25, 50, 75)]
     return survivor('B9.1-s2', D, F, None, L1, None, None, real, g, specs, SEEDS['B9.1'] + 1)
@@ -882,8 +894,9 @@ def survivor_b93(arm, D, F, REF, F30, REF30, RES):
         elif arm == 'B9.3-2':
             ivb = D.iv_bv if not shift else shift_series(D.iv_bv, shift)
             for h in (1, 7):
-                Fh = FF[h]; xb, ab = late_input(ivb, Fh['idx'], BV0); ref = REF[h] if start == '2016-01-01' else B8.ref_forecast(Fh, h)
-                out[f'h{h}'] = gain_q(ref, B8.var_forecast(Fh, h, np.c_[xb, ab]), Fh, POOL_BV, h)
+                Fh = FF[h]; xb, ab = late_input(ivb, Fh['idx'], BV0)
+                if start != '2016-01-01': B8.ref_forecast(Fh, h)
+                out[f'h{h}'] = gain_q(B8.var_forecast(Fh, h, ab[:, None]), B8.var_forecast(Fh, h, np.c_[xb, ab]), Fh, POOL_BV, h)
         else:
             ivd = D.iv_dec if not shift else shift_series(D.iv_dec, shift)
             R7 = REF if start == '2016-01-01' else {7: B8.ref_forecast(FF[7], 7)}
@@ -1043,6 +1056,8 @@ DEVIATIONS = [
     ('D-B9-11', 'F-VOL family complete', "B9 is the last F-VOL batch, so the family test is final: Holm over F-VOL's 32 passable members (B7.1's 10 at the larger of their S1 / S2 family p, B8's 14 at their recorded family p, B9's 8; an arm that did not run at p = 1; B7.1 j1 cannot pass). An arm's family p is the largest one-sided p over the cells its pass needs. The final Holm values of the B7.1 and B8 members are printed; no B7 or B8 verdict depends on them (every B7.1 and B8 F-VOL arm failed its own rule)."),
     ('D-B9-12', 'Survivor checks', "2.11 (a) and (d) run only for an arm whose own rule is met (kill-only). (a): the add-on circularly shifted by a random 30-365 days (200 draws), the pooled gain on every required cell (2018-01-01..2025-12-08; DVOL arms from 2021-03-24, BVOL from 2024-06-01) above the placebo's 95th percentile. (d): rows from 2014 / 2016 / 2018 x lookbacks x0.5 / x1 / x1.5 where the arm has one (B9.2's 365-day attention window, B9.3-1's 730-day band window, B9.3-3's VRP and band windows, B9.1-s2's 50-bucket VPIN window); >= 70% of the specifications positive on every required cell. Cost levels and decision hours do not apply to a volatility forecast."),
     ('D-B9-13', 'S3', "S3 (2025-12-09..2026-12-08) is computed for every arm (descriptive; the kill applies only to candidates), so one vault_open trial is counted (vault_2025: B9). B9.3's S3 is doubly contaminated (C11 also used 2025-12..2026-11) and is labelled so. Binance daily klines for 2026-12-01..08 and BVOL days 2025-12-09..2026-12-08 were downloaded for S3 only."),
+    ('D-B9-15', 'Availability dummy in the benchmark', "Found on synthetic data before the run (12 null worlds: real BVOL, DVOL and Binance inputs against bootstrapped Bitstamp outcomes). With the late-input treatment of D-B9-6, the availability dummy alone acts as a free intercept for the years after the input starts: HAR + dummy against har5_cal_bc gave DM t from -13 to +31 and QLIKE gains up to 7% in null worlds, and B9.3 (2) as written (HAR + log BVOL + dummy against har5_cal_bc) gave t up to 13 and gains up to 6.8%, with one null world meeting the 1-day part of its rule. With the same dummy in the benchmark (HAR + log BVOL + dummy against HAR + dummy), the null DM t had SD 0.9 to 2.3 and no null world met the rule. So every arm with an availability dummy is judged against its benchmark plus the same dummy: B9.3 (2) against har5_cal + dummy, and B9.1-s2 against the stage-1 arm model + dummy (B9.3 (1) already has the dummy on both sides). The comparison with har5_cal_bc as written, and the dummy alone against har5_cal_bc, are printed for B9.3 (2) and never decide."),
+    ('D-B9-16', 'DM t of nested add-ons with a level shift (method note)', "The same null worlds showed that when two add-on models differ by a nearly constant level (slightly different fitted coefficients, constant within each 90-row refit block), the DM t mostly measures the window's forecast bias (the mean of 1 - RV/f), not the add-on's information, so its null spread is wide: for B9.3 (1) (decision-hour vs day-before DVOL, both with the dummy) the DM t had SD 3.2 in S1 and 4.9 in S2 across 12 null worlds (fixed-b HAC, b = 0.1, about halves it). The null QLIKE gains stayed small (largest 1.4%), so the 3% gain bar, not the t >= 3.8 hurdle, is what blocks false passes there, and no null world met B9.3 (1)'s full rule; the interval-score comparison behaved (t SD 1.0 to 1.2). B9.2's linear and GBM arms behaved (t SD 1.0 to 1.6; no null world met either rule). The pre-registered DM-HLN test is kept as written; this note is the reason a large DM t on a small gain carries little weight in the reading."),
     ('D-B9-14', 'BVOL loader', "lib.bvol() keeps every index tick of every day in memory (about 100 million rows for 2023-06..2026-12), so B9 reads the daily files one at a time and keeps the last tick of each day (derived cache cache/b9_bvol_last.csv; the zips stay in the download cache). lib.py was not edited."),
 ]
 
@@ -1065,7 +1080,7 @@ def report(outdir=None):
     fdr = FAM.get('program_fdr', {}); ga = fdr.get('gate_as_written', {}); cd = FAM.get('contamination', {})
     w('# RESULTS_B9: batch B9, HAR add-ons from new public downloads (research_V0.11)\n')
     w(f"PREREG.md SHA-256 {d['prereg_sha256']} before the run and {d['prereg_sha256_after']} after it (out/prereg.sha256; unchanged). "
-      f"{'Registered run on real data' if d['real'] else 'SYNTHETIC DEVELOPMENT RUN (not a result)'}, ended {d['run_ended']} UTC, {d['elapsed_s']} s, one process (numeric libraries at 2 threads). "
+      f"{'Registered run on real data' if d['real'] else 'SYNTHETIC DEVELOPMENT RUN (not a result)'}, ended {d['run_ended']} UTC, {d['elapsed_s']} s, one process, one numeric thread. "
       f"Code SHA-256 (first 12): " + ', '.join(f'{k} {v[:12]}' for k, v in d['code_sha256'].items()) + ". lib*.py are batch L's and b8_addons.py is B8's (neither edited). "
       "Development used synthetic minutes (a stationary bootstrap of whole days of demeaned 1-minute returns with their volume) against the real public inputs, with a throw-away register (2.13); "
       "the registered run ran once. It reads S3 outcomes, so one vault_open trial is counted (vault_2025: B9).\n")
@@ -1080,11 +1095,13 @@ def report(outdir=None):
       f"Every S3 number is read with the D6.3 contamination discount: an S3 t below {f4(cd.get('best_t_null_q95'), 2)} (K = {cd.get('K')}) is consistent with selection noise.\n")
     w('## Summary\n')
     npass = [a for a, v in V.items() if v['status'] == 'passed']
-    w(f"- Passed: {', '.join(npass) if npass else 'none'}. Every other arm failed (B9.1-s2: not run, gated by stage 1).")
+    w(f"- Passed: {', '.join(npass) if npass else 'none'}. Every other arm failed" + (' (B9.1-s2: not run, gated by stage 1).' if not R['B9.1-s2'].get('run', True) else '.'))
     for e in ('B9.1', 'B9.2', 'B9.3'):
         arms = [a for a in V if a.startswith(e + '-')]
         w(f"- **{e}**: " + '; '.join(f"{a.split('-', 1)[1]} {V[a]['status']}" for a in arms) + '.')
-    w(f"- F-VOL is complete with B9: Holm over its {FAM['n_members']} passable members; adjusted p < 0.05: {', '.join(FAM['below_05']) if FAM['below_05'] else 'none'}.")
+    b9low = [n for n in FAM['below_05'] if n in ARM_NAMES]; oth = [n for n in FAM['below_05'] if n not in ARM_NAMES]
+    w(f"- F-VOL is complete with B9: Holm over its {FAM['n_members']} passable members; B9 arms with adjusted p < 0.05: {', '.join(b9low) if b9low else 'none'}"
+      + (f"; earlier members below 0.05: {', '.join(oth)} (each failed its own rule in its batch, so no verdict changes)." if oth else '.'))
     w('')
     w('## Verdict\n')
     w('| arm | hypothesis | family | power label (L.11) | power at delta* | verdict | why | F-VOL Holm | S3 | consequence |')
@@ -1142,7 +1159,7 @@ def report(outdir=None):
     _cells_table(w, 'cell', r['cells'])
     w('\nGBM without attention vs har5_cal_bc (descriptive): ' + '; '.join(f"h{h}: " + ', '.join(f"{k} {f4(v.get('gain'))} (DM {f4(v.get('dm'), 2)})" for k, v in r[f'gbm0_vs_har_h{h}'].items()) for h in (1, 7)) +
       '. Median own in-sample Duan factor: ' + '; '.join(f"h{h} {r[f'own_factor_median_h{h}']}" for h in (1, 7)) + '. Own-factor reading: ' + ', '.join(f"{k} {f4(v.get('gain'))} / {f4(v.get('dm'), 2)}" for k, v in r['own_factor_reading'].items()) +
-      f". S3: " + ', '.join(f"{k} {f4(r[k].get('gain'))}" for k in r if k.startswith('s3_')) + '.\n')
+      f". S3: " + ', '.join(f"{k} {f4(r[k].get('gain'))}" for k in r if k.startswith('s3_') and isinstance(r[k], dict)) + '.\n')
     for a in ('B9.2-linear', 'B9.2-gbm'):
         sv = R[a].get('survivor')
         if sv: w(f"Survivor checks for {a}: placebo q95 {sv['placebo']['q95']}, real {sv['placebo']['real']}, ok {sv['placebo']['ok']}; specification curve share positive {f4(sv['spec_curve']['share_positive'], 2)}, ok {sv['spec_curve']['ok']}.\n")
@@ -1158,8 +1175,10 @@ def report(outdir=None):
       f". DVOL rows in the fits behind the first scored forecasts: {r['dvol_rows_at_first_scored_refits']}; reading on fits with >= 180 DVOL rows (never decides): " + '; '.join(f"{k} gain {f4(v.get('gain'))} (DM {f4(v.get('dm'), 2)}, n {v.get('n')})" for k, v in r['sens_fits_ge_180_dvol_rows'].items()) +
       f". S3 ({r['s3_label']}): QLIKE gain {f4(r['q_s3'].get('gain'))} (DM {f4(r['q_s3'].get('dm'), 2)}), IS gain {f4(r['is_s3'].get('gain'))}. Own-factor reading: " + ', '.join(f"{k} {f4(v.get('gain'))} / {f4(v.get('dm'), 2)}" for k, v in r['own_factor_reading'].items()) + '.\n')
     r = R['B9.3-2']
-    w('**(2) BVOL as a HAR input (descriptive-shadow a priori; scored from 2024-06-01).**\n')
+    w('**(2) BVOL as a HAR input (descriptive-shadow a priori; scored from 2024-06-01; har5_cal + log iv_bvol + availability dummy vs har5_cal + the same dummy, D-B9-15).**\n')
     _cells_table(w, 'cell', r['cells'])
+    w('\nAgainst har5_cal_bc as written (never decides, D-B9-15): ' + ', '.join(f"{k} gain {f4(v.get('gain'))} (DM {f4(v.get('dm'), 2)})" for k, v in r['literal_vs_har5_cal_bc'].items()) +
+      '; the availability dummy alone vs har5_cal_bc: ' + ', '.join(f"{k} gain {f4(v.get('gain'))} (DM {f4(v.get('dm'), 2)})" for k, v in r['dummy_only_vs_har5_cal_bc'].items()) + '.')
     w(f"\nBVOL rows in the fit behind the first scored forecast: h1 {r.get('bvol_rows_in_fit_at_2024-06-01_h1')}, h7 {r.get('bvol_rows_in_fit_at_2024-06-01_h7')}. S3 ({r['s3_label']}): h1 gain {f4(r['s3_h1'].get('gain'))}, h7 gain {f4(r['s3_h7'].get('gain'))}. Own-factor reading: " + ', '.join(f"{k} {f4(v.get('gain'))} / {f4(v.get('dm'), 2)}" for k, v in r['own_factor_reading'].items()) + '.\n')
     r = R['B9.3-3']
     w(f"**(3) Equal-weight log average of HAR sigma and VRP-adjusted DVOL, 7-day band (deciding) on non-overlapping 7-day origins** (first 7-day band {r['first_band'].get('7')}; VRP ratio median {f4(r['vrp_ratio']['median'], 3)}, 10-90% {f4(r['vrp_ratio']['q10'], 3)}..{f4(r['vrp_ratio']['q90'], 3)}). Loss = CRPS or IS80 of the 7-day log return; benchmark HAR-FHS, DVOL-FHS (decision hour) and, beside, DVOL-FHS with C11's day-before DVOL:\n")

@@ -1,0 +1,64 @@
+14:56:48 D10 run start; arms ['D10.1', 'D10.2', 'D10.3', 'D10.4', 'D10.5', 'D10.6'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+14:56:48 registered {'D10.1': 'bde4cc89141738b9', 'D10.2': '530edc4c43b9387b', 'D10.3': 'da410d8a7c660738', 'D10.4': '8fc5d13b4ccd9b70', 'D10.5': '5ff496d076c8d7d3', 'D10.6': '1aa271ebcdcd341d'}
+14:56:48 vault_open counted (S3 slices of D10.2, D10.3, D10.4; D10.6 window)
+14:56:48 ERROR in D10.5  60).astype(np.int64)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 97, in snap
+    if not os.path.abspath(m.__file__).startswith(SNAP): raise RuntimeError(f'{name} resolved outside the snapshot: {m.__file__}')
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore resolved outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:56:48 D10.5 done 0 s
+14:57:00 D10.2 pooled (pre-registered) done 11
+14:57:07 D10.2 fit pool done 19
+14:57:15 D10.2 S3 pool done 27
+14:57:16 D10.2 done 28 s
+14:57:16 ERROR in D10.3 research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:16 D10.3 done 28 s
+14:57:16 ERROR in D10.4 V0.11/lib.py", line 265, in _alt_frame
+    A = store().alt(src, _day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:16 D10.4 done 28 s
+14:57:24 ERROR in D10.6 research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:24 D10.6 done 36 s
+14:57:24 ERROR in D10.1 research_V0.11/lib.py", line 257, in minutes
+    M = store().m1(_day(day0), _day(day1))
+        ~~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 246, in store
+    H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 94, in snap
+    if not os.path.abspath(getattr(m, '__file__', '')).startswith(SNAP): raise RuntimeError(f'{name} was imported from outside the snapshot: {m.__file__}')
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: histstore was imported from outside the snapshot: /home/user/0.01/BTC_Bot_Live/research_V0.11/cache/botcopy/D10/BTC_Bot_Live/app/histstore.py
+
+14:57:24 D10.1 done 36 s
+14:57:24 D10 run end 36 s; PREREG 2b8d6648194dc2bf

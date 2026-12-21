@@ -18,7 +18,7 @@ Command line (UPGRADE.cmd):  python app/upgrade.py --to "<old folder>"  [--yes]
 import os, sys, re, json, shutil, time, glob, argparse, hashlib
 
 PROGRAM = ('app', 'frozen', 'tests')                                   # folders that belong to the program, replaced on upgrade
-PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'CHECK.cmd', 'HISTORY.cmd',
+PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'ROLLBACK.cmd', 'CHECK.cmd', 'HISTORY.cmd',
                  'README.txt', 'CHECKLIST.txt', 'INSTALL.txt', 'CHANGELOG.txt', 'KNOWN_LIMITS.txt', 'PRIVACY.txt', 'DISCLAIMER.txt', 'requirements.txt', 'config.example.json')
 KEEP = ('state', 'data', 'learn', 'secrets', 'config.json', 'runtime', 'restore', 'OPEN_BOT.url')
 # V0.11 (stage 0, S0-17): the state files this module writes (turning real money off after a move, the staged move and continue, the merged
@@ -323,6 +323,154 @@ def continuity(home, others=None):
                 older_history=[dict(idx=o['idx'], name=o['name'], version=o['version'], v7_start=o['v7_start']) for o in older])
 
 
+# ---- V0.11 stage 1, batch F4 (FB-18, continuity.safe_upgrade, default on): the field report: an upgrade is a manual zip copy, and the merge of
+# several old installs likely caused the 'previous decisions changed' alarm. UPGRADE.cmd now (1) backs up the state first: state/ (without the
+# time machine's snapshots), learn/ and config.json into upgrades/state_before_<old>_<time>.zip, opened and checked, and stops with nothing
+# changed when that fails; (2) records the upgrade in upgrades/last.json before the program moves (what is kept where), and undoes the program
+# swap by itself when a step fails half way (the old program back, nothing mixed); (3) writes config.json's new keys atomically, with a copy of
+# the one before; and (4) ROLLBACK.cmd (one double click) puts the previous program back: it stops the running bot (as UPGRADE.cmd), holds this
+# folder's engine.lock so no engine starts in the middle, sets the new program aside (app_rolledback_<new>_<time>, to upgrade again later), and
+# keeps the state, the keys and the settings as they are (the old program reads them; real money stays as it was). --with-state also puts the
+# state from before the upgrade back (the current one is set aside) and turns real money off, because the books from before may not match
+# the exchange any more. Off (config.json "continuity": {"safe_upgrade": false}): V0.10's upgrade, no backup, no record, no rollback.
+UPG_DIR = 'upgrades'
+STATE_SKIP = ('snapshots', '__pycache__')        # the time machine's minute snapshots (up to 1.5 GB) are rebuilt; they are not in the state backup
+
+
+def _safe_up(home): return _cont_cfg(home, 'safe_upgrade', True) is not False
+
+
+def backup_state_first(root, vo, out=print, stamp=None):
+    """the state of an install before its program is replaced: a checked ZIP of state/ (less STATE_SKIP and temporary files), learn/ and
+    config.json in <root>/upgrades/. Returns dict(ok, path, files, mb) or dict(ok=False, error)"""
+    import zipfile
+    stamp = stamp or time.strftime('%Y%m%d_%H%M%S'); d = os.path.join(root, UPG_DIR); os.makedirs(d, exist_ok=True)
+    name = f'state_before_{vo}_{stamp}.zip'; p = os.path.join(d, name); tmp = p + '.part'; n = 0
+    try:
+        with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            for top in ('state', 'learn'):
+                a = os.path.join(root, top)
+                if not os.path.isdir(a): continue
+                for r_, ds_, fs_ in os.walk(a):
+                    ds_[:] = [x for x in ds_ if x not in STATE_SKIP]
+                    for f in fs_:
+                        if f.endswith(('.part', '.tmp')) or '.tmp' in f: continue
+                        full = os.path.join(r_, f)
+                        try: z.write(full, os.path.relpath(full, root).replace(os.sep, '/')); n += 1
+                        except OSError: pass
+            if os.path.isfile(os.path.join(root, 'config.json')): z.write(os.path.join(root, 'config.json'), 'config.json'); n += 1
+            z.writestr('upgrade_backup.json', json.dumps(dict(kind='state_before_upgrade', version=vo, at=time.strftime('%Y-%m-%d %H:%M:%S'), files=n), ensure_ascii=False))
+        with zipfile.ZipFile(tmp) as z:
+            if z.testzip() is not None or len(z.namelist()) != n + 1: raise RuntimeError('הגיבוי לא נפתח תקין')
+        os.replace(tmp, p)
+    except Exception as e:
+        try: os.remove(tmp)
+        except OSError: pass
+        return dict(ok=False, error=f'{type(e).__name__}: {str(e)[:160]}')
+    return dict(ok=True, path=f'{UPG_DIR}/{name}', files=n, mb=round(os.path.getsize(p) / 1e6, 2))
+
+
+def _up_rec(root):
+    try: return json.load(open(os.path.join(root, UPG_DIR, 'last.json'), encoding='utf-8'))
+    except Exception: return None
+
+
+def _up_save(root, rec):
+    d = os.path.join(root, UPG_DIR); os.makedirs(d, exist_ok=True); _wjson(os.path.join(d, 'last.json'), rec, True, ensure_ascii=False, indent=1)
+
+
+def upgrade_status(root):
+    """for the control page: the last upgrade of this folder and whether ROLLBACK.cmd can put the previous program back"""
+    r = _up_rec(root)
+    if not r: return dict(can_rollback=False, note='אין שדרוג רשום בתיקייה הזו (שדרוג עם UPGRADE.cmd מגבה קודם את המצב ומאפשר חזרה בלחיצה כפולה על ROLLBACK.cmd).')
+    ok = r.get('status') == 'done' and os.path.isdir(os.path.join(root, r.get('kept') or '?'))
+    return dict(can_rollback=ok, status=r.get('status'), **{k: r.get(k) for k in ('from', 'to', 'at', 'state_zip', 'kept', 'rolled_back_at')},
+                note=None if ok else ('חזרת לגרסה ' + str(r.get('from')) + ' ב-' + str(r.get('rolled_back_at')) if r.get('status') == 'rolled_back' else 'אי אפשר לחזור: ' + str(r.get('status'))))
+
+
+def _swap_undo(old_root, keep, moved, copied, out):
+    """a program swap that failed half way: what was copied in goes, what was moved aside comes back (nothing of the two versions mixed)"""
+    for a in copied:
+        try:
+            if os.path.isdir(a): shutil.rmtree(a)
+            elif os.path.exists(a): os.remove(a)
+        except Exception: pass
+    for a, b in reversed(moved):
+        try:
+            if os.path.exists(b) and not os.path.exists(a): os.replace(b, a)
+        except Exception as e: out(f'  לא ניתן היה להחזיר {os.path.basename(a)}: {e}')
+    for f in PROGRAM_FILES:
+        b = os.path.join(keep, f)
+        if os.path.isfile(b):
+            try: shutil.copy2(b, os.path.join(old_root, f))
+            except Exception: pass
+
+
+def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60):
+    """V0.11 F4 (FB-18): ROLLBACK.cmd. The previous program back (the one UPGRADE.cmd kept aside), as one step under this folder's engine.lock.
+    Returns 0 on success, 2 when there is nothing to roll back, 3 when the bot still runs, 5 when a move failed (undone)."""
+    root = os.path.abspath(root); r = _up_rec(root)
+    if not r or r.get('status') != 'done': out('אין שדרוג לחזור ממנו בתיקייה הזו.'); return 2
+    keep = os.path.join(root, r.get('kept') or '?')
+    if not os.path.isdir(keep): out(f"התוכנה הקודמת ({r.get('kept')}) לא נמצאה."); return 2
+    out(f"חוזר מגרסה {r.get('to')} לגרסה {r.get('from')} בתיקייה {root}." + (' גם המצב מלפני השדרוג חוזר, והמסחר האמיתי ייכבה.' if with_state else ' המצב, המפתחות וההגדרות נשארים כמו שהם.'))
+    if not yes:
+        a = input('להמשיך? הקלד y ולחץ Enter (Continue? type y): ').strip().lower()
+        if a not in ('כן', 'yes', 'y', 'ken'): out('בוטל.'); return 1
+    r0 = (stop or stop_running)(root, out, wait_s) if (stop or wait_s) else None
+    if r0 is False: out('הבוט בתיקייה הזו עדיין רץ. סגור את החלון שלו ונסה שוב.'); return 3
+    why = source_alive(root, confirmed=r0 is True, probe=_retry_on(root)) if _safe_move(root) else None
+    if why: out(f'הבוט בתיקייה הזו כנראה עדיין רץ ({ALIVE_HE.get(why, why)}). סגור את החלון שלו ונסה שוב.'); return 3
+    ILK = _ilk(); lk = None
+    # this folder's engine.lock while the program moves (an engine started in the middle waits and ends with 3); a process that already
+    # holds a lock (not ROLLBACK.cmd's own) neither takes nor releases one here
+    if ILK is not None and ILK.on(root) and getattr(ILK, 'HELD', [None])[0] is None:
+        lk = ILK.acquire(root, wait_s=0)
+        if lk is None: out(f'הבוט בתיקייה הזו כנראה עדיין רץ ({ALIVE_HE["lock"]}). סגור את החלון שלו ונסה שוב.'); return 3
+    try:
+        stamp = time.strftime('%Y%m%d_%H%M%S'); aside = os.path.join(root, f"app_rolledback_{r.get('to')}_{stamp}"); os.makedirs(aside, exist_ok=True)
+        moved = []
+        try:
+            for d in sorted(os.listdir(keep)):
+                k_ = os.path.join(keep, d); a = os.path.join(root, d)
+                if os.path.isdir(k_):
+                    if os.path.exists(a): os.replace(a, os.path.join(aside, d)); moved.append((a, os.path.join(aside, d)))
+                    os.replace(k_, a); moved.append((k_, a))
+                elif d in PROGRAM_FILES:
+                    if os.path.exists(a): shutil.copy2(a, os.path.join(aside, d))
+                    shutil.copy2(k_, a)
+        except Exception as e:
+            for a_, b_ in reversed(moved):
+                try:
+                    if os.path.exists(b_) and not os.path.exists(a_): os.replace(b_, a_)
+                except Exception: pass
+            for d in os.listdir(aside):
+                if d in PROGRAM_FILES:
+                    try: shutil.copy2(os.path.join(aside, d), os.path.join(root, d))
+                    except Exception: pass
+            out(f'החזרה נכשלה באמצע ({type(e).__name__}: {e}); הכול הוחזר למצב שלפניה.'); return 5
+        st_note = None
+        if with_state and r.get('state_zip') and os.path.isfile(os.path.join(root, r['state_zip'])):
+            import zipfile
+            sa = os.path.join(root, f"state_after_{r.get('to')}_{stamp}")
+            if os.path.isdir(os.path.join(root, 'state')): os.replace(os.path.join(root, 'state'), sa)
+            with zipfile.ZipFile(os.path.join(root, r['state_zip'])) as z:
+                for m in z.namelist():
+                    if m.startswith('state/') and '..' not in m: z.extract(m, root)
+            for f in ('port.txt', 'token.txt'):
+                if os.path.isfile(os.path.join(sa, f)): shutil.copy2(os.path.join(sa, f), os.path.join(root, 'state', f))
+            off = turn_live_off(os.path.join(root, 'state')); st_note = f'המצב מלפני השדרוג הוחזר (הנוכחי נשמר ב-{os.path.basename(sa)}); המסחר האמיתי כובה ב-{off} חשבונות'
+        r.update(status='rolled_back', rolled_back_at=time.strftime('%Y-%m-%d %H:%M:%S'), aside=os.path.basename(aside), with_state=bool(with_state)); _up_save(root, r)
+        try: record_install(root, upgraded_from=r.get('to'))
+        except Exception: pass
+    finally:
+        if lk is not None and ILK is not None and lk != getattr(ILK, 'UNAVAILABLE', object()):
+            try: ILK.release()                          # only the lock taken above
+            except Exception: pass
+    out(f"הושלם: הגרסה {r.get('from')} חזרה. התוכנה של {r.get('to')} נשמרה ב-{os.path.basename(aside)}." + (' ' + st_note if st_note else '') + ' הפעל את START_WINDOWS.cmd.')
+    return 0
+
+
 def upgrade_in_place(new_root, old_root, yes=False, out=print):
     """Copies this version's program over an older install. Keeps state, data, learn, secrets, config.json."""
     new_root = os.path.abspath(new_root); old_root = os.path.abspath(old_root)
@@ -339,28 +487,49 @@ def upgrade_in_place(new_root, old_root, yes=False, out=print):
     if _safe_move(old_root):      # V0.11 (continuity.safe_move): a bot that did not answer may still run (busy): its program is not replaced under it
         why = source_alive(old_root, confirmed=r0 is True, probe=_retry_on(old_root))
         if why: out(f'הבוט הישן כנראה עדיין רץ ({ALIVE_HE.get(why, why)}). סגור את החלון שלו ונסה שוב.'); return 3
+    su_ = _safe_up(old_root); stamp_ = time.strftime('%Y%m%d_%H%M%S'); bk_ = None
+    if su_:      # V0.11 F4 (FB-18): the state first; without a good backup nothing is changed
+        bk_ = backup_state_first(old_root, vo, out, stamp_)
+        if not bk_.get('ok'): out(f"  הגיבוי של המצב לפני השדרוג נכשל ({bk_.get('error')}). לא שודרג דבר."); return 4
+        out(f"  המצב גובה לפני השדרוג: {bk_['path']} ({bk_['files']} קבצים, {bk_['mb']}MB, נפתח ונבדק).")
     keep = os.path.join(old_root, f'app_before_{vo}_{time.strftime("%Y%m%d_%H%M")}'); os.makedirs(keep, exist_ok=True)
-    for d in PROGRAM:
-        a = os.path.join(old_root, d)
-        if os.path.exists(a): shutil.move(a, os.path.join(keep, d))
-        if os.path.exists(os.path.join(new_root, d)): shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__'))
-    for d in sorted(x for x in os.listdir(new_root) if x.startswith('research_') and os.path.isdir(os.path.join(new_root, x))):   # 9.4: the research folders too
-        a = os.path.join(old_root, d)                                   # (until 9.3 they were not copied, so the registry could not open the new result files)
-        if os.path.exists(a): shutil.move(a, os.path.join(keep, d))
-        shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__'))
-    for f in PROGRAM_FILES:
-        a = os.path.join(new_root, f)
-        if os.path.exists(a):
-            if os.path.exists(os.path.join(old_root, f)): shutil.copy2(os.path.join(old_root, f), os.path.join(keep, f))
-            shutil.copy2(a, os.path.join(old_root, f))
+    if su_: _up_save(old_root, {'from': vo, 'to': vn, 'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'kept': os.path.basename(keep), 'state_zip': bk_['path'], 'status': 'moving'})
+    moved_ = []; copied_ = []
+    try:
+        for d in PROGRAM:
+            a = os.path.join(old_root, d)
+            if os.path.exists(a): shutil.move(a, os.path.join(keep, d)); moved_.append((a, os.path.join(keep, d)))
+            if os.path.exists(os.path.join(new_root, d)): shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__')); copied_.append(a)
+        for d in sorted(x for x in os.listdir(new_root) if x.startswith('research_') and os.path.isdir(os.path.join(new_root, x))):   # 9.4: the research folders too
+            a = os.path.join(old_root, d)                                   # (until 9.3 they were not copied, so the registry could not open the new result files)
+            if os.path.exists(a): shutil.move(a, os.path.join(keep, d)); moved_.append((a, os.path.join(keep, d)))
+            shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__')); copied_.append(a)
+        for f in PROGRAM_FILES:
+            a = os.path.join(new_root, f)
+            if os.path.exists(a):
+                if os.path.exists(os.path.join(old_root, f)): shutil.copy2(os.path.join(old_root, f), os.path.join(keep, f))
+                elif su_: copied_.append(os.path.join(old_root, f))
+                shutil.copy2(a, os.path.join(old_root, f))
+    except Exception as e:
+        if not su_: raise
+        _swap_undo(old_root, keep, moved_, copied_, out)                 # V0.11 F4 (FB-18): never half of each version
+        _up_save(old_root, {'from': vo, 'to': vn, 'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'kept': os.path.basename(keep), 'state_zip': bk_['path'], 'status': 'failed', 'error': f'{type(e).__name__}: {e}'[:200]})
+        out(f'  השדרוג נכשל באמצע ({type(e).__name__}: {e}); התוכנה הקודמת הוחזרה והמצב לא השתנה.'); return 5
     # config.json: new keys from config.example.json are added with their defaults; the user's values are kept
     try:
         cp = os.path.join(old_root, 'config.json'); c = json.load(open(cp, encoding='utf-8')); ex = json.load(open(os.path.join(new_root, 'config.example.json'), encoding='utf-8'))
         added = [k for k in ex if k not in c]
         for k in added: c[k] = ex[k]
-        if added: json.dump(c, open(cp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); out('  הגדרות חדשות נוספו ל-config.json: ' + ', '.join(added))
+        if added:
+            if su_:      # V0.11 F4 (FB-18): a copy of the one before, and the new one written atomically
+                shutil.copy2(cp, os.path.join(old_root, UPG_DIR, f'config_before_{vo}_{stamp_}.json')); _wjson(cp, c, True, ensure_ascii=False, indent=1)
+            else: json.dump(c, open(cp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            out('  הגדרות חדשות נוספו ל-config.json: ' + ', '.join(added))
     except Exception: pass
     record_install(old_root, upgraded_from=vo)
+    if su_:
+        r_ = _up_rec(old_root) or {}; r_.update(status='done', done_at=time.strftime('%Y-%m-%d %H:%M:%S')); _up_save(old_root, r_)
+        out('  חזרה לגרסה הקודמת אם צריך: לחיצה כפולה על ROLLBACK.cmd בתיקייה הזו.')
     out(f'הושלם. התוכנה הקודמת נשמרה ב-{os.path.basename(keep)}. הפעל את START_WINDOWS.cmd שבתיקייה {old_root}.')
     return 0
 
@@ -976,8 +1145,9 @@ def continue_on(home):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--to'); ap.add_argument('--list', action='store_true'); ap.add_argument('--yes', action='store_true')
-    ap.add_argument('--move-back', action='store_true')
+    ap.add_argument('--move-back', action='store_true'); ap.add_argument('--rollback', action='store_true'); ap.add_argument('--with-state', action='store_true')
     a = ap.parse_args(); here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if a.rollback: sys.exit(rollback(here, yes=a.yes, with_state=a.with_state))      # V0.11 F4 (FB-18): ROLLBACK.cmd
     if a.move_back:
         r0 = stop_running(here)
         if r0 is False: print('הבוט בתיקייה הזו עדיין רץ. סגור את החלון שלו ונסה שוב.'); sys.exit(3)

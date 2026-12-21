@@ -1,0 +1,11 @@
+09:13:03 PREREG 2b8d6648194dc2bf b9_addons.py / b8_addons.py registered real
+09:13:03 registered infrastructure 301f9399ce80a064
+09:13:08 data built {'days_rv5': 4724, 'days_rv1': 4721, 'spread_days': 4720, 'ar_zero_share': 0.49555273189326554, 'cs_zero_share': 0.3439220669207963, 'rv5_vs_lib_max_rel': 0.0, 'rv1_vs_lib_max_rel': 0.0, 'rv1_days_checked': 4721, 'engine_close_days': 4726, 'binance_days': 3401, 'binance_first': '2017-08-17', 'binance_last': '2026-12-08', 'att_first': '2017-11-16'} flags {'flag_0': 5673839, 'flag_1': 604561, 'flag_2': 0, 'flag_3': 0, 'days_with_flag_2_or_3': 0, 'days_total': 4360, 'first_day_flag_2_or_3': None}
+09:13:41 B9.2 reproduction max abs diff 0.0
+09:13:41 B9.2 MSE done; any MSE reading met: False
+09:13:41 B9.1 reproduction 2017-12-31 2017-12-31 0.0
+09:13:41 B9.1 H1 reading; rule changes: []
+09:13:43 StepM inputs rebuilt: max gain diff 5.944335048635452e-07 n mismatches [] B9 StepM reproduction {'S1': {'names_equal': True, 'max_abs_t_diff': 0.0, 'max_abs_padj_diff': 0.0}, 'S2': {'names_equal': True, 'max_abs_t_diff': 0.0001686381438070761, 'max_abs_padj_diff': 0.00039999999999995595}}
+09:13:47 whole-F-VOL StepM rejections: {'S1': [], 'S2': ['B7.1-j2', 'B8.3-holiday']}
+09:13:47 written /home/user/0.01/BTC_Bot_Live/research_V0.11/out/B9/B9.json
+09:13:47 done 44.9 s

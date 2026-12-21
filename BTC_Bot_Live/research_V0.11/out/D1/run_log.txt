@@ -1,0 +1,19 @@
+10:45:06 D1 run start; PREREG 2b8d6648194dc2bf
+10:45:06 registered 16 trials + infrastructure b605079d6a04b34e
+10:45:26 equivalence checks ok {'neutral_full': 0.0, 'neutral_window': 0.0, 'neutral_1000_nodep': 0.0, 'va_inf_target_eq_now': 0.0, 'glide_H0_eq_fixed075': 0.0, 'glide_Hinf_eq_v7ns': 0.0, 'drift_off_eq_v7ns': 0.0, 'ok': True}
+10:45:30 inputs: sigma-hat switch 2017-12-31
+10:45:35 D1.1/D1.4 start 1/95 done, 5 s
+10:46:26 D1.1/D1.4 start 11/95 done, 56 s
+10:47:19 D1.1/D1.4 start 21/95 done, 109 s
+10:48:18 D1.1/D1.4 start 31/95 done, 168 s
+10:49:12 D1.1/D1.4 start 41/95 done, 222 s
+10:50:04 D1.1/D1.4 start 51/95 done, 274 s
+10:50:58 D1.1/D1.4 start 61/95 done, 328 s
+10:51:52 D1.1/D1.4 start 71/95 done, 382 s
+10:52:48 D1.1/D1.4 start 81/95 done, 439 s
+10:53:43 D1.1/D1.4 start 91/95 done, 493 s
+10:54:07 D1.2 start 1/96, 2 s
+10:54:44 D1.2 start 25/96, 39 s
+10:55:22 D1.2 start 49/96, 77 s
+10:55:58 D1.2 start 73/96, 113 s
+10:56:37 D1 done 691 s

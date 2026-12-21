@@ -20,10 +20,14 @@ WNAME = {'stress0': '2018-19 stress (i) zero funding', 'stress10': '2018-19 stre
 ARM_LABEL = {'B6.1-HL': 'HL (spot 0.07%, perp 0.045%, HL funding)', 'B6.1-OKX': 'OKX (spot 0.10%, swap 0.05%, Binance-funding proxy)',
              'B6.1-OKX-Earn': 'OKX + Earn (lending x 0.9 on idle cash, hazard 2%/yr x LGD 50%)', 'B6.1-Aplus': 'A+ (CEX.IO 0% core + Margin short, 10%/yr borrow)'}
 
-def docstring_choices():
-    src = open(os.path.join(HERE, 'b6_short.py'), encoding='utf-8').read()
+def docstring_choices(fn='b6_short.py', start='D-B6-1 ENGINE', stop=None):
+    p = os.path.join(HERE, fn)
+    if not os.path.exists(p): return ''
+    src = open(p, encoding='utf-8').read()
     m = re.search(r'"""(.*?)"""', src, re.S); doc = m.group(1)
-    i = doc.find('D-B6-1 ENGINE'); return doc[i:].strip() if i >= 0 else ''
+    i = doc.find(start); doc = doc[i:] if i >= 0 else ''
+    if stop and stop in doc: doc = doc[:doc.find(stop)]
+    return doc.strip()
 
 def trials_lines():
     rows = []
@@ -31,8 +35,37 @@ def trials_lines():
         ln = ln.strip()
         if not ln: continue
         r = json.loads(ln)
-        if 'batch B6' in r.get('name', '') or r.get('name', '').endswith('research_V0.11 B6'): rows.append(r)
+        nm = r.get('name', '')
+        if 'batch B6' in nm or nm.endswith('research_V0.11 B6') or nm.endswith('research_V0.11 B6 fix1'): rows.append(r)
     return rows
+
+def load_fix1():
+    p = os.path.join(OUTD, 'B6_fix1.json')
+    return json.load(open(p)) if os.path.exists(p) else None
+
+def matched_note(F1):
+    """the reading of the matched B6.5 comparison, composed from B6_fix1.json (no number typed in)"""
+    M = F1['B65']; W = ('stress0', 'stress10', 'S1', 'S2', 'S3'); Z = ('85', '250', '1000')
+    cv = [M['base'][f'{w}|{z}']['ref0_vs_single'] for w in W for z in Z]
+    big = ('500', '2000', '5000')
+    o2 = [M['matched'][f'1.0|0.0|S2|{z}']['d_vs_ref0'] for z in big]; o1 = [M['matched'][f'1.0|0.0|S1|{z}']['d_vs_ref0'] for z in big]
+    c2 = [M['base'][f'S2|{z}']['ref0_vs_single'] for z in ('85', '250', '1000')]
+    s1 = [M['breakeven0'][k]['vs_single']['size'] for k in M['breakeven0'] if k.endswith('|S1')]
+    s2 = [M['breakeven0'][k]['vs_single'] for k in M['breakeven0'] if k.endswith('|S2')]
+    s2c = [M['breakeven0'][k]['vs_core0']['size'] for k in M['breakeven0'] if k.endswith('|S2')]
+    s2txt = ('> 5,000 USD in every F, c cell' if all(x['size'] is None for x in s2) else ', '.join(be(x) for x in s2))
+    s1v = [x for x in s1 if x]; s2cv = [x for x in s2c if x]
+    return ('**Reading (fix round 1).** The core venue alone favours the split: a CEX.IO core at 0% + 2 bp beats B6.1-HL\'s 0.07% + 1 bp core by '
+            f"{min(cv):+.2f} to {max(cv):+.2f} points a year (reference core-only vs single venue, every window and size). The split's own friction (one-day delay, transfers, conversion) decides the comparison. "
+            f"In S2, where the short earns, the friction is {min(o2):+.2f} to {max(o2):+.2f} points a year even at 500-5,000 USD with 1 USD per move and no conversion, more than the core-venue advantage there ({min(c2):+.2f} to {max(c2):+.2f}); "
+            f"so in S2 the split does not break even against the single venue on the grid ({s2txt}). "
+            f"In S1 the matched break-even sizes ({min(s1v):,.0f} to {max(s1v):,.0f} USD{'' if len(s1v) == len(s1) else ', or none on the grid'}) exist because V7's short lost money in 2020-21 and the one-day delay trimmed that loss: the own friction is {min(o1):+.2f} to {max(o1):+.2f} points at 500-5,000 USD (F = 1, c = 0). They are not evidence of low friction. "
+            + (f"Against core-only V7ns the split breaks even in S2 from {min(s2cv):,.0f} to {max(s2cv):,.0f} USD (S1: none on the grid, the short loses). " if s2cv else '')
+            + 'These matched sizes replace the registered "vs single venue" sizes (S1 183-1,326 USD) for the venue decision table; S1 is the window PREREG names (B6 shared), and S2 is printed beside it.\n')
+
+def esc(x): return str(x).replace('|', '\\|')
+
+def be(x): return (f"{x['size']:.0f} USD ({x['note']})" if x.get('size') else x['note'])
 
 def report(J, path_md):
     L = []; A = L.append
@@ -41,6 +74,16 @@ def report(J, path_md):
       f"Code: b6_short.py (the run; SHA-256 {J.get('code_sha256', {}).get('b6_short.py', 'n/a')[:16]}...), b6_report.py (this file). lib*.py not edited. "
       f"{J.get('n_runs')} engine runs, elapsed {f(J.get('elapsed_s'), 0)} s, at most 2 worker processes. The research scripts ran no git command; while cleaning up after the run the operator issued one read-only `git status` by mistake (output discarded, nothing changed; reported here for completeness).\n")
     V = J['V62']; B63 = J['B63']; B65 = J['B65']; FAM = J['FAM62']
+    F1 = load_fix1()
+    if F1:
+        cs = F1.get('code_sha256', {})
+        A(f"**Fix round 1** (adversarial verifier: 1 serious and 5 minor findings; Verification log below): b6_fix1.py, one counted run on real data {F1['utc']['start']} to {F1['utc']['end']} UTC "
+          f"(PREREG.md SHA-256 before and after: {F1['prereg_sha256'][:16]}... / {F1['prereg_after'][:16]}..., unchanged; b6_short.py unchanged, SHA-256 {cs.get('b6_short.py', 'n/a')[:12]} = the registered file; "
+          f"b6_fix1.py {cs.get('b6_fix1.py', 'n/a')[:12]}; lib*.py not edited). {F1['n_runs']} engine runs, at most 2 worker processes. The serious finding (B6.5's 'split vs single venue' mixed the range-bid on/off effect into the venue comparison) "
+          f"was fixed by rerunning the split, its reference and the parking with a core matched to B6.1-HL (core-only, share 0; D-B6-13) as one counted variant trial; the registered B6.5 runs it builds on were reproduced "
+          f"(largest |difference| over {len(F1['B65']['reproduction'])} cells x 7 leaves {F1['B65']['reproduction_max_abs_diff']:.1e}; 85 USD daily values of V7ns, core-only V7ns, the reference and B6.1-HL against the registered csv, which keeps 10 significant digits: largest relative difference {F1['csv_check'].get('max_rel'):.1e}). "
+          f"B6.3 is now recorded **ADL-exposed** by PREREG's rule as written (its otherwise branch; no rerun, D-B6-14). One more vault_open was counted (B6.5's S3 rows were recomputed). "
+          f"No B6.1, B6.2 or B6.4 number or verdict changed; B6.5's outputs changed (the 'vs single venue' numbers and break-even sizes; the registered ones are kept below, marked superseded).\n")
     A('## Verdict\n')
     A('- **B6.1 venue_decision_integrated-H1 (descriptive recomputation, 4 runs in family `descriptive`, no pass bar).** Numbers per arm and window below, beside the gap study; they go to the venue decision table and the owner\'s card. Nothing else changes.')
     for a in ('B6.2-S', 'B6.2-Q'):
@@ -50,10 +93,17 @@ def report(J, path_md):
           f"S3: {('kill not applicable (equal to the unscaled short on every S3 day)' if not any(x.get('applicable') for x in v['s3'].values()) else ('not killed' if v['s3_ok'] else 'killed'))}; 2018-19 stresses: {'not reversed' if v['stress_ok'] else 'reversed (Delta CVaR between -5e-6 and 0, i.e. no effect, counted as a reversal by the strict rule)' if a.endswith('S') else 'reversed'}. Label (power table): {v['label']} (power {f(v['power'], 3)}). "
           f"Consequence: {v['consequence']}." + (f" Reasons: {'; '.join(v['notes'])}." if v['notes'] else ''))
     d = B63['decision']; W3 = B63['windows']
-    A(f"- **B6.3 short_leg_small_venue-H3 (deterministic): {d['status']}** - {d['decision']}. Share of S1's (2020-21) gain lost with next-open re-entry: "
-      f"{f((W3['S1']['next_open'] or {}).get('share_lost'), 3)} (rule: <= 0.25); the reference's S1 short-leg gain is {f(W3['S1']['gain_arith_pts_yr'], sign=True)} pts/yr (arithmetic), so the pre-registered fallback (D-B6-6) applies. "
-      f"Descriptive only (no decision): with next-open re-entry the forced close loses {f(W3['stress0']['next_open']['share_lost'], 2)} / {f(W3['stress10']['next_open']['share_lost'], 2)} of the gain in the 2018-19 stresses, "
-      f"{f(W3['S2']['next_open']['share_lost'], 2)} in S2 and {f(W3['S3']['next_open']['share_lost'], 2)} in S3 (all above 0.25); with re-entry after 5 minutes {f(W3['S2']['5min']['share_lost'], 3)} (S2); closed at the day's low it gains.")
+    if F1:
+        d1 = F1['B63']['decision']; RD = F1['B63']['readings']
+        A(f"- **B6.3 short_leg_small_venue-H3 (deterministic): {d1['status']} - ADL-exposed** (fix round 1, D-B6-14): venues with ADL are marked \"ADL-exposed\" in the venue decision table. "
+          f"PREREG's rule as written: the S1 (2020-21) next-open loss is {f(d1['s1_loss_pts_yr'], sign=True)} pts/yr, not <= 0.25 x the S1 short-leg gain ({f(d1['s1_gain_pts_yr'], sign=True)} pts/yr arithmetic; 0.25 x = {f(d1['s1_quarter_gain_pts_yr'], sign=True)}), so the rule's otherwise branch holds. "
+          f"Every other reading gives the same mark (share lost with next-open re-entry, bar 0.25): S2 {f(RD['S2']['share_lost'], 3)}, S3 {f(RD['S3']['share_lost'], 3)}, 2018-19 stresses {f(RD['stress0']['share_lost'], 3)} / {f(RD['stress10']['share_lost'], 3)}, S1 + S2 pooled {f(RD['S1+S2']['share_lost'], 3)}. "
+          f"This supersedes the registered \"{d['decision']}\" (D-B6-6 fallback), which overrode the rule's explicit otherwise branch. Re-entry after 5 minutes loses {f(W3['S2']['5min']['share_lost'], 3)} of the S2 gain, after 1 hour {f(W3['S2']['1h']['share_lost'], 3)}; closed at the day's low it gains.")
+    else:
+        A(f"- **B6.3 short_leg_small_venue-H3 (deterministic): {d['status']}** - {d['decision']}. Share of S1's (2020-21) gain lost with next-open re-entry: "
+          f"{f((W3['S1']['next_open'] or {}).get('share_lost'), 3)} (rule: <= 0.25); the reference's S1 short-leg gain is {f(W3['S1']['gain_arith_pts_yr'], sign=True)} pts/yr (arithmetic), so the pre-registered fallback (D-B6-6) applies. "
+          f"Descriptive only (no decision): with next-open re-entry the forced close loses {f(W3['stress0']['next_open']['share_lost'], 2)} / {f(W3['stress10']['next_open']['share_lost'], 2)} of the gain in the 2018-19 stresses, "
+          f"{f(W3['S2']['next_open']['share_lost'], 2)} in S2 and {f(W3['S3']['next_open']['share_lost'], 2)} in S3 (all above 0.25); with re-entry after 5 minutes {f(W3['S2']['5min']['share_lost'], 3)} (S2); closed at the day's low it gains.")
     B64s = J['B64']
     def small(w):
         o = []
@@ -63,14 +113,28 @@ def report(J, path_md):
     A('- **B6.4 instruments_venues-H11V (deterministic): output only.** The pre-registered "smallest account with >= 80% of S1\'s gain" is undefined (the divisible short loses in S1 at every size). '
       f"Descriptive, smallest of 85 / 250 / 1,000 USD keeping >= 80%: S2: {small('S2')}; 2018-19 (stress (i)): {small('stress0')}.")
     BE = B65['breakeven']
-    A('- **B6.5-split instruments_venues-H12V (deterministic): output only.** Break-even size vs V7ns: S1 > 5,000 USD in every cell (the short itself loses in S1); S2 '
-      + ', '.join(f"{k.split('|')[0]} USD/{float(k.split('|')[1]) * 100:.2f}%: {('%.0f USD' % v['vs_v7ns']['size']) if v['vs_v7ns']['size'] else v['vs_v7ns']['note']}" for k, v in BE.items() if k.endswith('|S2'))
-      + '. Permanent parking loses 13-15 points a year in S2 and about 60 in S1 against V7ns.')
+    def becell(x): return ('%.0f USD' % x['size']) if x.get('size') else x['note']
+    s2v = ', '.join(f"{k.split('|')[0]} USD/{float(k.split('|')[1]) * 100:.2f}%: {becell(v['vs_v7ns'])}" for k, v in BE.items() if k.endswith('|S2'))
+    if F1:
+        B0 = F1['B65']['breakeven0']
+        def row(w, which): return ', '.join(f"{k.split('|')[0]} USD/{float(k.split('|')[1]) * 100:.2f}%: {becell(v[which])}" for k, v in B0.items() if k.endswith('|' + w))
+        A('- **B6.5-split instruments_venues-H12V (deterministic): output only** (fix round 1 for the venue comparison). Break-even size vs V7ns (share 1 on both sides, registered, matched): S1 > 5,000 USD in every cell (the short itself loses in S1); S2 '
+          + s2v + '. **Split vs single venue with a matched core** (both core-only, share 0, as B6.1-HL; D-B6-13): S1 ' + row('S1', 'vs_single') + '; S2 ' + row('S2', 'vs_single') + '. '
+          'Split (core-only) vs core-only V7ns at CEX.IO: S1 ' + row('S1', 'vs_core0') + '; S2 ' + row('S2', 'vs_core0') + '. '
+          'The registered "vs single venue" break-even sizes (S1 183-1,326 USD) are superseded: they came from the range bid being on in the split and off in B6.1-HL, not from the venue (decomposition in the B6.5 section). '
+          'The matched S1 sizes reflect V7\'s short losing in 2020-21 (the one-day delay trimmed that loss), not low friction; in S2, where the short earns, the split\'s friction exceeds the CEX.IO core\'s fee advantage at every size on the grid. Permanent parking loses 13-15 points a year in S2 and about 60 in S1 against V7ns.')
+    else:
+        A('- **B6.5-split instruments_venues-H12V (deterministic): output only.** Break-even size vs V7ns: S1 > 5,000 USD in every cell (the short itself loses in S1); S2 ' + s2v + '. Permanent parking loses 13-15 points a year in S2 and about 60 in S1 against V7ns.')
     dd = B65['delay_decision']; DL = B65['delay']
     A(f"- **B6.5-delay (deterministic): {dd['status']}** - {dd['decision']}. Descriptive only: kept {f(DL['S2|85']['kept'], 3)} / {f(DL['S2|250']['kept'], 3)} of the gain in S2 at 85 / 250 USD "
-      f"(worst episode {f(DL['S2|85']['worst_episode'])} vs {f(DL['S2|85']['worst_episode_ref'])}% of equity, more than 2 points worse), {f(DL['stress0|85']['kept'], 3)} / {f(DL['stress0|250']['kept'], 3)} in 2018-19 (stress (i)) and {f(DL['S3|85']['kept'], 3)} / {f(DL['S3|250']['kept'], 3)} in S3.")
-    A('- **Note for the owner / architect:** the three deterministic decision rules of B6.3-B6.5 are stated as shares of "S1\'s gain", and B6 shared fixes S1 = 2020-2021, in which V7\'s short lost money (-6 pts/yr arithmetic, -16 CAGR points). None can be decided as written; the S2 and 2018-19 numbers above are reported, not used to decide. Changing the reference span would need an amendment.')
-    A('- **Vault:** S3 outcomes were read (kill-only and reported), so one `vault_open` trial was counted (vault_2025).\n')
+      f"(worst episode {f(DL['S2|85']['worst_episode'])} vs {f(DL['S2|85']['worst_episode_ref'])}% of equity, more than 2 points worse), {f(DL['stress0|85']['kept'], 3)} / {f(DL['stress0|250']['kept'], 3)} in 2018-19 (stress (i)) and {f(DL['S3|85']['kept'], 3)} / {f(DL['S3|250']['kept'], 3)} in S3."
+      + (" **Inconsistency (fix round 1, D-B6-15):** B6.2 handles a non-positive reference gain by gain_arm >= gain_u - 0.1 |gain_u| (D-B6-5), B6.3-B6.5 by \"not decidable\" (D-B6-6); both were fixed before the run. Under B6.2's convention this arm would read \"delay tolerable\" in S1 at both sizes "
+         f"({f(F1['delay']['85']['gain'], sign=True)} vs {f(F1['delay']['85']['gain_ref'], sign=True)} CAGR pts at 85 USD, worst episode within 2 points), and so would the kept ratio of two losses ({f(F1['delay']['85']['kept_ratio'], 3)}), while the literal g >= 0.8 x g_ref reads \"not tolerable\"; the readings disagree, so the registered \"not decidable\" stands. "
+         f"In S2, where the gain is positive, the delay keeps only {f(DL['S2|85']['kept'], 3)} of it at 85 USD." if F1 else ''))
+    A('- **Note for the owner / architect:** the deterministic decision rules of B6.3-B6.5 are stated as shares of "S1\'s gain", and B6 shared fixes S1 = 2020-2021, in which V7\'s short lost money (-6 pts/yr arithmetic, -16 CAGR points). '
+      + ('B6.3 is decided anyway, because its rule has an otherwise branch and every reading agrees (ADL-exposed); B6.4\'s smallest-account output and B6.5-delay cannot be decided as written. ' if F1 else 'None can be decided as written; ')
+      + 'In the source notes (short_leg_small_venue.md, instruments_venues.md) "S1" and "S1-venue" mean the gap study\'s scenario S1 (V7\'s short at a perp venue, in-sample 2018-2025, +8.81 pts/yr), not the 2020-21 window; PREREG\'s B6-shared line redefined it (verifier finding 6). The same will hit D4.1, D4.2 and D4.5. A dated amendment would be needed to decide these rules on another span (e.g. the S1-venue gain over S1 + S2); PREREG.md is not edited here.')
+    A('- **Vault:** S3 outcomes were read (kill-only and reported), so one `vault_open` trial was counted (vault_2025)' + ('; fix round 1 recomputed B6.5\'s S3 rows and counted one more (`vault_open` B6 fix1).\n' if F1 else '.\n'))
 
     A('## Inputs from earlier batches\n')
     A('- Batch L: lib accepted (coordinator decision on A5: the L.1 fail branch applies; the registry stays on the engine close). B6 uses no 2.7 registry event; B6.3 prints its own borderline set (D-B6-12).')
@@ -133,12 +197,27 @@ def report(J, path_md):
     A('In S1 the account gains are dominated by path effects on the core (the core is sized on equity that includes the short\'s P&L, and the range bid\'s trips differ by cost level): B6.2-Q has almost the same short-leg P&L at c1 and c2 (-5.57 and -5.61 pts/yr) but gains of -13.82 and -8.48 CAGR points; three S1 cells coincide near -8.48 by this mechanism, not by construction.\n')
     A('cost c1 = core 0% + 2 bp, perp 0.045% + 2 bp; c2 = core 0.10% + 2 bp, perp 0.10% + 2 bp. Delta CVaR in percentage points of daily return (arm - unscaled; > 0 = less tail loss). The own rule needs cut >= 0.30, gain kept (D-B6-5), Delta CVaR > 0 with p < 0.05 and t >= 3.8, in S1 and S2 at both costs (85 USD).\n')
     A('**F-SHORT family gate** (Holm primary after D6.2; SPA gate p < 0.10; StepM reported):\n')
-    A('| window | days | SPA p (lower/upper) | StepM adjusted p per cell |')
-    A('|---|---|---|---|')
-    for w in ('S1', 'S2'):
-        r = FAM['windows'][w]; sp = r['spa']
-        A(f"| {w} | {r['days']} | {f(sp.get('p'), 4)} ({f(sp.get('p_lower'), 4)}/{f(sp.get('p_upper'), 4)}) | " + ', '.join(f"{k} {f(v['p_adj'], 4)} (t {f(v['t'])})" for k, v in r.get('stepm', {}).items()) + ' |')
-    A('')
+    if F1:
+        A('| window | days | SPA p (lower/upper) | StepM adjusted p per cell (fix round 1: constant members n/a, D-B6-16) | StepM as registered (artifact on constant members) |')
+        A('|---|---|---|---|---|')
+        for w in ('S1', 'S2'):
+            r = FAM['windows'][w]; sp = r['spa']; c1 = F1['stepm'][w]['corrected']
+            A(f"| {w} | {r['days']} | {f(sp.get('p'), 4)} ({f(sp.get('p_lower'), 4)}/{f(sp.get('p_upper'), 4)}) | "
+              + ', '.join((f"{esc(k)} n/a (d_t identically 0)" if c1[k].get('note') else f"{esc(k)} {f(c1[k]['p_adj'], 4)} (t {f(c1[k]['t'])})") for k in r.get('stepm', {})) + ' | '
+              + ', '.join(f"{esc(k)} {f(v['p_adj'], 4)} (t {f(v['t'])})" for k, v in r.get('stepm', {}).items()) + ' |')
+        A('')
+        rp = {w: F1['stepm'][w]['reproduction'] for w in ('S1', 'S2')}
+        A('StepM fix (D-B6-16): lib_stats.stepm gives a member whose d_t is identically 0 the t-value 0/0 = NaN; its bootstrap column is skipped by nanmax, so its step gives pk = 0 and the step-down copies the running maximum into its adjusted p (B6.2-Q in S2: registered 0.0938). '
+          'Such a member equals its benchmark on every day and is never rejected: its adjusted p is undefined (read 1). Recomputed from out/B6/b6_daily_85usd.csv with the registered seed, block and 5,000 draws: '
+          + '; '.join(f"{w}: registered t and p reproduced (largest |t difference| {rp[w]['t_max_abs_diff']:.1e}, p equal: {yn(rp[w]['p_equal'])}, block {f(rp[w]['block'], 1)} vs {f(rp[w]['block_registered'], 1)}, SPA p {f(rp[w]['spa_p'], 4)} vs {f(rp[w]['spa_p_registered'], 4)})" for w in ('S1', 'S2'))
+          + '. With the constant members left out of the step-down the other cells keep their adjusted p (' + '; '.join(f"{w}: " + ', '.join(f"{k} {f(v['p_adj'], 4)}" for k, v in F1['stepm'][w]['corrected'].items() if not v.get('note')) for w in ('S1', 'S2')) + '). SPA is unaffected (a constant member gets omega = infinity and contributes 0). Holm, the primary test, already read 1.000 for B6.2-Q. No verdict changes. The edge case is reported to the batch-L owner (lib_stats.stepm, the t = mean / se line: a zero-variance member should get p = 1 and leave the step-down).\n')
+    else:
+        A('| window | days | SPA p (lower/upper) | StepM adjusted p per cell |')
+        A('|---|---|---|---|')
+        for w in ('S1', 'S2'):
+            r = FAM['windows'][w]; sp = r['spa']
+            A(f"| {w} | {r['days']} | {f(sp.get('p'), 4)} ({f(sp.get('p_lower'), 4)}/{f(sp.get('p_upper'), 4)}) | " + ', '.join(f"{esc(k)} {f(v['p_adj'], 4)} (t {f(v['t'])})" for k, v in r.get('stepm', {}).items()) + ' |')
+        A('')
     A('| arm | IUT p S1 / S2 | Holm S1 / S2 | gate met | DSR c1 / c2 (S2; N = %s) |' % FAM.get('dsr_N'))
     A('|---|---|---|---|---|')
     for a in ('B6.2-S', 'B6.2-Q'):
@@ -181,6 +260,17 @@ def report(J, path_md):
     p = B63['S1+S2']
     A('S1 + S2 pooled (reference): ' + '; '.join(f"{k}: ADL - hold {f(v['adl_minus_hold_pct'], sign=True)}% eq., share lost {f(v['share_lost'], 3)}" for k, v in p.items()) + '.')
     A(f"OI-flush detector (B1.4's, copied): {B63['oi_flush']}.\n")
+    if F1:
+        RD = F1['B63']['readings']; d1 = F1['B63']['decision']
+        A('**Decision (fix round 1, D-B6-14).** Rule: ' + d1['rule'] + '. Each reading of "the gain" (next-open re-entry; loss = - draw-mean sum of ADL - hold; robust if loss <= 0.25 x gain):\n')
+        A('| reading | gain (arith. % of equity) | loss (% of equity) | share lost | robust (loss <= 0.25 x gain) |')
+        A('|---|---|---|---|---|')
+        lab = {'S1': 'S1 2020-21 (PREREG B6 shared: the decision)', 'S2': 'S2', 'S3': 'S3 (kill-only, reported)', 'stress0': '2018-19 stress (i)', 'stress10': '2018-19 stress (ii)', 'S1+S2': 'S1 + S2 pooled'}
+        for k in ('S1', 'S2', 'S3', 'stress0', 'stress10', 'S1+S2'):
+            x = RD[k]
+            A(f"| {lab[k]} | {f(x['gain_pct'], sign=True)} | {f(x['loss_pct'], sign=True)} | {f(x['share_lost'], 3) if x['gain_pct'] > 0 else 'n/a (gain < 0)'} | {yn(x['robust'])} |")
+        A('')
+        A(f"Decision: **{d1['decision']}** (status {d1['status']}; every reading agrees: {yn(d1['all_readings_agree'])}). The registered record \"{d1['supersedes']}\" is superseded; the numbers are the registered run's (no rerun).\n")
     A('Crash short-days (open-to-low <= -8%) and the borderline set (short days within +-0.25 points of -8%):\n')
     A('| window | day | open-to-low % | short % of equity | opened that day | closed at next decision | 5 min / 1 h / next open mean (% eq.) | at low, 24 h | OI flush |')
     A('|---|---|---|---|---|---|---|---|---|')
@@ -212,7 +302,9 @@ def report(J, path_md):
     # ------------------------------------------------------------------ B6.5
     A('## B6.5 instruments_venues-H12V: split-venue friction at measured costs (deterministic)\n')
     A('Split = CEX.IO V7ns core + the HL short with the signal one day late, F USD per move (2 per episode) and conversion c per move (D-B6-9). Delta CAGR in points.\n')
-    A('| F USD | c | window | split vs V7ns 85 / 250 / 1,000 | split vs single venue 85 / 250 / 1,000 | parking vs V7ns 85 / 250 / 1,000 | reference (no delay, no cost) vs V7ns 85 / 250 / 1,000 | single venue vs V7ns 85 / 250 / 1,000 |')
+    if F1:
+        A('**Registered run (V7ns core, share 1, range bid on).** "Split vs V7ns", "parking vs V7ns" and "reference vs V7ns" compare share-1 accounts and stand. **The column "split vs single venue" and the break-even sizes "vs single venue" are superseded (fix round 1, verifier finding 1):** the single venue is B6.1-HL, a core-only (share 0) account at HL fees, so that column adds the range bid on/off effect to the venue comparison; the "single venue vs V7ns" column likewise compares a share-0 account with a share-1 one. They are kept here for the record only; the matched comparison follows the break-even table.\n')
+    A('| F USD | c | window | split vs V7ns 85 / 250 / 1,000 | split vs single venue 85 / 250 / 1,000' + (' (superseded: core mismatch)' if F1 else '') + ' | parking vs V7ns 85 / 250 / 1,000 | reference (no delay, no cost) vs V7ns 85 / 250 / 1,000 | single venue vs V7ns 85 / 250 / 1,000' + (' (superseded: share 0 vs share 1)' if F1 else '') + ' |')
     A('|---|---|---|---|---|---|---|---|')
     for F in ('1.0', '3.6', '7.0'):
         for c in ('0.0', '0.001', '0.0025'):
@@ -223,14 +315,61 @@ def report(J, path_md):
     A('')
     A('At 85 USD and 7 USD per move the transfers alone cost about 126 USD over S2 (18 moves), more than the starting capital; the account shrinks until some shorts fall below the 10 USD floor (9 episodes instead of 12), so the 7 USD rows at 85 USD are path-dependent and not monotonic in c.\n')
     A('**Break-even account size** (smallest size with split Delta CAGR >= 0; grid 85, 250, 500, 1,000, 2,000, 5,000 USD, log-interpolated):\n')
-    A('| F USD | c | S1 vs V7ns | S1 vs single venue | S2 vs V7ns | S2 vs single venue |')
+    sup = ' (superseded)' if F1 else ''
+    A(f'| F USD | c | S1 vs V7ns | S1 vs single venue{sup} | S2 vs V7ns | S2 vs single venue{sup} |')
     A('|---|---|---|---|---|---|')
-    def be(x): return (f"{x['size']:.0f} USD ({x['note']})" if x['size'] else x['note'])
     for F in ('1.0', '3.6', '7.0'):
         for c in ('0.0', '0.001', '0.0025'):
             b1 = B65['breakeven'][f'{F}|{c}|S1']; b2 = B65['breakeven'][f'{F}|{c}|S2']
             A(f"| {F} | {float(c) * 100:.2f}% | {be(b1['vs_v7ns'])} | {be(b1['vs_single'])} | {be(b2['vs_v7ns'])} | {be(b2['vs_single'])} |")
     A('')
+    if F1:
+        M = F1['B65']; BS = M['base']
+        A('### B6.5 fix round 1: split vs single venue with a matched core (D-B6-13)\n')
+        A('Both sides core-only (share 0, no range bid), as B6.1 defines its arms. Split (core-only) = CEX.IO core-only V7ns (0% + 2 bp, CEX.IO minimum rule) + the HL short one day late, F USD per move, conversion c (as registered otherwise); reference (core-only) = the same with no delay and no cost; parking (core-only) = core-only V7ns on half the capital + the parked perp half (as registered). '
+          'Single venue = B6.1-HL unchanged (HL spot 0.07% + 1 bp core, 10 USD minimum, the same HL short). "vs core-only V7ns" = B6.1\'s benchmark (core-only V7ns at CEX.IO 0% + 2 bp). Delta CAGR in points; every cell a fresh run per window (D-B6-2).\n')
+        A('| F USD | c | window | split vs core-only V7ns 85 / 250 / 1,000 | split vs single venue 85 / 250 / 1,000 | split vs its reference (own friction) 85 / 250 / 1,000 | parking vs core-only V7ns 85 / 250 / 1,000 | parking vs single venue 85 / 250 / 1,000 |')
+        A('|---|---|---|---|---|---|---|---|')
+        for F in ('1.0', '3.6', '7.0'):
+            for c in ('0.0', '0.001', '0.0025'):
+                for w in ('stress0', 'stress10', 'S1', 'S2', 'S3'):
+                    m = [M['matched'][f'{F}|{c}|{w}|{z}'] for z in ('85', '250', '1000')]; pk = [M['parking0'][f'{F}|{c}|{w}|{z}'] for z in ('85', '250', '1000')]
+                    A(f"| {F} | {float(c) * 100:.2f}% | {w} | {' / '.join(f(x['d_vs_core0'], sign=True) for x in m)} | {' / '.join(f(x['d_vs_single'], sign=True) for x in m)} | {' / '.join(f(x['d_vs_ref0'], sign=True) for x in m)} | "
+                      f"{' / '.join(f(x['d_vs_core0'], sign=True) for x in pk)} | {' / '.join(f(x['d_vs_single'], sign=True) for x in pk)} |")
+        A('')
+        A('**The parts that do not depend on F and c** (Delta CAGR points; 85 / 250 / 1,000 USD):\n')
+        A('| window | reference (core-only) vs core-only V7ns | single venue (B6.1-HL) vs core-only V7ns | core venue: reference (core-only) vs single venue | range bid alone: V7ns vs core-only V7ns | range bid with the short: reference (share 1) vs reference (core-only) |')
+        A('|---|---|---|---|---|---|')
+        for w in ('stress0', 'stress10', 'S1', 'S2', 'S3'):
+            b = [BS[f'{w}|{z}'] for z in ('85', '250', '1000')]
+            A(f"| {w} | {' / '.join(f(x['ref0_vs_core0'], sign=True) for x in b)} | {' / '.join(f(x['single_vs_core0'], sign=True) for x in b)} | {' / '.join(f(x['ref0_vs_single'], sign=True) for x in b)} | "
+              f"{' / '.join(f(x['v7ns_vs_core0'], sign=True) for x in b)} | {' / '.join(f(x['ref_vs_ref0'], sign=True) for x in b)} |")
+        A('')
+        A(f"**Decomposition of the registered (superseded) 'split vs single venue'** (F = 1 USD, c = 0; identical structure in every F, c cell): registered = split's own friction with the range bid on (split - reference, share 1) + range bid with the short (reference share 1 - reference core-only) + core venue (reference core-only - single venue). Largest |residual| over all {len(M['decomposition'])} cells {M['decomposition_max_abs_residual']:.1e} (CAGR differences on the same days add exactly).\n")
+        A('| window | size | registered split vs single | own friction (share 1) | range bid with the short | core venue | matched split vs single (F = 1, c = 0) |')
+        A('|---|---|---|---|---|---|---|')
+        for w in ('stress0', 'stress10', 'S1', 'S2', 'S3'):
+            for z in ('85', '250', '1000'):
+                x = M['decomposition'][f'1.0|0.0|{w}|{z}']; mm = M['matched'][f'1.0|0.0|{w}|{z}']
+                A(f"| {w} | {z} | {f(x['registered_vs_single'], sign=True)} | {f(x['own_friction_share1'], sign=True)} | {f(x['rangebid_with_short'], sign=True)} | {f(x['core_venue'], sign=True)} | {f(mm['d_vs_single'], sign=True)} |")
+        A('')
+        A('**Break-even account size, matched core** (smallest size with Delta CAGR >= 0; grid 85, 250, 500, 1,000, 2,000, 5,000 USD, log-interpolated; the registered "vs single venue" sizes beside, superseded):\n')
+        A('| F USD | c | S1 split vs core-only V7ns | S1 split vs single venue (matched) | S1 registered vs single (superseded) | S2 split vs core-only V7ns | S2 split vs single venue (matched) | S2 registered vs single (superseded) |')
+        A('|---|---|---|---|---|---|---|---|')
+        for F in ('1.0', '3.6', '7.0'):
+            for c in ('0.0', '0.001', '0.0025'):
+                m1 = M['breakeven0'][f'{F}|{c}|S1']; m2 = M['breakeven0'][f'{F}|{c}|S2']; r1 = B65['breakeven'][f'{F}|{c}|S1']; r2 = B65['breakeven'][f'{F}|{c}|S2']
+                A(f"| {F} | {float(c) * 100:.2f}% | {be(m1['vs_core0'])} | {be(m1['vs_single'])} | {be(r1['vs_single'])} | {be(m2['vs_core0'])} | {be(m2['vs_single'])} | {be(r2['vs_single'])} |")
+        A('')
+        A('Matched split vs single venue on the break-even grid (Delta CAGR points; 85 / 250 / 500 / 1,000 / 2,000 / 5,000 USD):\n')
+        A('| F USD | c | S1 | S2 |')
+        A('|---|---|---|---|')
+        for F in ('1.0', '3.6', '7.0'):
+            for c in ('0.0', '0.001', '0.0025'):
+                g1 = M['breakeven0'][f'{F}|{c}|S1']['grid']; g2 = M['breakeven0'][f'{F}|{c}|S2']['grid']
+                A(f"| {F} | {float(c) * 100:.2f}% | {' / '.join(f(g1[z]['vs_single'], sign=True) for z in ('85', '250', '500', '1000', '2000', '5000'))} | {' / '.join(f(g2[z]['vs_single'], sign=True) for z in ('85', '250', '500', '1000', '2000', '5000'))} |")
+        A('')
+        A(matched_note(F1))
     A('**Delay-only arm** (signal one day late, HL funding, no transfer cost):\n')
     A('| window | size | gain delay (CAGR pts) | gain reference | kept | worst episode delay / reference (% eq.) | within 2 points |')
     A('|---|---|---|---|---|---|---|')
@@ -240,21 +379,63 @@ def report(J, path_md):
             A(f"| {w} | {s} | {f(x['gain'], sign=True)} | {f(x['gain_ref'], sign=True)} | {f(x['kept'], 3)} | {f(x['worst_episode'])} / {f(x['worst_episode_ref'])} | {yn(x['worst_ok'])} |")
     A('')
     A(f"Decision (S1's gain, B6 shared): {dd['decision']} ({json.dumps(dd['by_size'])}).\n")
+    if F1:
+        A('**Readings of the S1 rule with a negative reference gain (fix round 1, D-B6-15; no verdict change).** B6.2 reads "keeps >= 90% of the gain" as gain_arm >= gain_u - 0.1 |gain_u| (D-B6-5), B6.3-B6.5 record "not decidable" when the gain is not positive (D-B6-6); both were fixed before the run, so the batch is not consistent on this degenerate case. For B6.5-delay the readings disagree:\n')
+        A('| size | gain delay / reference (S1, CAGR pts) | worst episode delay / reference (% eq.) | within 2 points | (a) g >= 0.8 x g_ref | (b) kept ratio g / g_ref >= 0.8 | (c) B6.2 convention g >= g_ref - 0.2 abs(g_ref) |')
+        A('|---|---|---|---|---|---|---|')
+        for z in ('85', '250'):
+            x = F1['delay'][z]
+            A(f"| {z} | {f(x['gain'], sign=True)} / {f(x['gain_ref'], sign=True)} | {f(x['worst_episode'])} / {f(x['worst_episode_ref'])} | {yn(x['worst_ok'])} | {'tolerable' if x['a_literal_multiplicative'] else 'not tolerable'} | "
+              f"{'tolerable' if x['b_kept_ratio'] else 'not tolerable'} ({f(x['kept_ratio'], 3)}) | {'tolerable' if x['c_b62_convention'] else 'not tolerable'} |")
+        A('')
+        A(f"The registered \"not decidable on S1\" stands. Where the reference gain is positive (S2), the delay keeps {f(DL['S2|85']['kept'], 3)} / {f(DL['S2|250']['kept'], 3)} of it at 85 / 250 USD and the worst episode is more than 2 points worse, so the delay would not be tolerable there.\n")
 
     # ------------------------------------------------------------------ deviations, trials, files
     A('## Deviations and choices (2.14)\n')
     A('The choices the PREREG text leaves open were fixed in b6_short.py\'s docstring before the registered run; they are repeated verbatim:\n')
     A('```\n' + docstring_choices() + '\n```\n')
-    A('Departures from the letter of the PREREG: (1) lib.dl\'s User-Agent was refused by www.okx.com, so the OKX lending history was fetched with a corrected copy of lib.dl in b6_short.py (D-B6-10; lib.py unchanged); (2) the local Binance funding and premium caches end 2026-11-30, 8 days before the end of S3 (D-B6-11); (3) B6 needs a short-leg engine with hook (ii) and four new hooks, built here by the same counted transformation and checked equal to lib\'s engines with neutral hooks (D-B6-1); (4) B6.2\'s DSR >= 0.95 condition is applied by 2.8 although L.11\'s world did not plant it (D-B6-5). No result was seen before the code was frozen; there was one registered run.\n')
+    if F1:
+        A('Choices of fix round 1, fixed in b6_fix1.py\'s docstring before its real run (after a synthetic `dev` run), repeated verbatim:\n')
+        A('```\n' + docstring_choices('b6_fix1.py', 'D-B6-13', 'Output: out/B6/B6_fix1.json') + '\n```\n')
+    A('Departures from the letter of the PREREG: (1) lib.dl\'s User-Agent was refused by www.okx.com, so the OKX lending history was fetched with a corrected copy of lib.dl in b6_short.py (D-B6-10; lib.py unchanged); (2) the local Binance funding and premium caches end 2026-11-30, 8 days before the end of S3 (D-B6-11); (3) B6 needs a short-leg engine with hook (ii) and four new hooks, built here by the same counted transformation and checked equal to lib\'s engines with neutral hooks (D-B6-1); (4) B6.2\'s DSR >= 0.95 condition is applied by 2.8 although L.11\'s world did not plant it (D-B6-5). No result was seen before the code was frozen; there was one registered run.' + (' Fix round 1 (after the verifier read the registered results): (5) B6.5\'s "vs single venue" comparison and its break-even sizes are rerun with a core matched to B6.1-HL (D-B6-13), a correction of the comparator, counted as one variant trial (2.9, 2.14); (6) B6.3 follows PREREG\'s rule as written (otherwise branch) instead of D-B6-6\'s fallback (D-B6-14); (7) StepM\'s adjusted p for members with identically zero d_t is read as undefined (D-B6-16). One fix-round run, results written once.\n' if F1 else '\n'))
     A('## Trial records (2.9)\n')
     A('out/trials.jsonl, lines written by this batch:\n')
     A('| kind | family | name | status | sr | n | key (first 16) | note |')
     A('|---|---|---|---|---|---|---|---|')
     for r in trials_lines():
-        A(f"| {r.get('kind')} | {r.get('family')} | {r.get('name')[:90]} | {r.get('status')} | {r.get('sr', '')} | {r.get('n', '')} | {str(r.get('key'))[:16]} | {str(r.get('note', ''))[:120]} |")
+        A(f"| {esc(r.get('kind'))} | {esc(r.get('family'))} | {esc(r.get('name')[:90])} | {esc(r.get('status'))} | {esc(r.get('sr', ''))} | {esc(r.get('n', ''))} | {esc(str(r.get('key'))[:16])} | {esc(str(r.get('note', ''))[:120])} |")
     A('')
+    if F1:
+        A('## Verification log\n')
+        A('Adversarial verification of the registered run: 1 serious and 5 minor findings. Each item and what was done (fix round 1, b6_fix1.py; report b6_report.py):\n')
+        A('| # | severity | finding | outcome | what was done |')
+        A('|---|---|---|---|---|')
+        M = F1['B65']; d1 = F1['B63']['decision']; RD = F1['B63']['readings']; st2 = F1['stepm']['S2']
+        b1s = [M['breakeven0'][f'{F_}|{c_}|S1']['vs_single'] for F_ in ('1.0', '3.6', '7.0') for c_ in ('0.0', '0.001', '0.0025')]
+        A('| 1 | serious | B6.5 "split vs single venue" (and its break-even sizes) mixed two cores: the split and its reference are V7ns with the range bid on (share 1, CEX.IO cex0), the single venue is B6.1-HL (core-only, share 0, HL spot 0.07%); the range-bid on/off effect dominated the column (e.g. S1 1,000 USD: reported +1.94 = own friction +0.04 + core mismatch +1.90), undisclosed, and the S1 break-even "183-1,326 USD" was headed for the venue decision table | '
+          '**fixed** (comparator matched and rerun; one counted variant trial `B6.5-split-fix1`, one infrastructure key, one vault_open; 2.9, 2.14) | '
+          f"Split, reference and parking rerun core-only (share 0), as B6.1 defines its arms; B6.1-HL kept as the comparator (D-B6-13). {F1['n_runs']} runs; the registered B6.5 cells they build on were reproduced exactly (largest absolute difference {M['reproduction_max_abs_diff']:.1e}). The registered gap decomposes exactly into own friction + range bid with the short + core venue (largest residual {M['decomposition_max_abs_residual']:.1e}); e.g. stress (i) 85 USD: registered {f(M['decomposition']['1.0|0.0|stress0|85']['registered_vs_single'], sign=True)} = own friction {f(M['decomposition']['1.0|0.0|stress0|85']['own_friction_share1'], sign=True)} + range bid with the short {f(M['decomposition']['1.0|0.0|stress0|85']['rangebid_with_short'], sign=True)} + core venue {f(M['decomposition']['1.0|0.0|stress0|85']['core_venue'], sign=True)}. "
+          'Matched "split vs single venue" and its break-even sizes now in the B6.5 section; the registered column and sizes are kept, marked superseded. No B6.1-B6.4 number or verdict changes. |')
+        A('| 2 | minor | B6.3 recorded "not decidable on S1" through D-B6-6\'s fallback, although PREREG\'s rule ("Loss <= 25% of the gain ... otherwise ADL-exposed") takes its otherwise branch with the negative S1 gain, and every reading with a positive gain also gives ADL-exposed | '
+          '**fixed** (decision recorded; no rerun) | '
+          f"B6.3 recorded ADL-exposed (status {d1['status']} under its registered key, D-B6-14): S1 loss {f(d1['s1_loss_pts_yr'], sign=True)} pts/yr is not <= 0.25 x {f(d1['s1_gain_pts_yr'], sign=True)}. Other readings: S2 {f(RD['S2']['share_lost'], 3)}, S3 {f(RD['S3']['share_lost'], 3)}, stresses {f(RD['stress0']['share_lost'], 3)} / {f(RD['stress10']['share_lost'], 3)}, S1 + S2 {f(RD['S1+S2']['share_lost'], 3)} (all > 0.25). The verdict line and the B6.3 section say so; the venue decision table gets the mark. |")
+        A('| 3 | minor | A negative reference gain is handled inconsistently: B6.2 uses gain_arm >= gain_u - 0.1 abs(gain_u), B6.3-B6.5 "not decidable"; under B6.2\'s reading B6.5-delay would read "delay tolerable" in S1 while S2 keeps only 9% of the gain | '
+          '**accepted, stated** (no verdict change, as advised) | '
+          f"The inconsistency and all three readings are printed beside the B6.5-delay result (D-B6-15): S1 85 USD (a) literal not tolerable, (b) kept ratio {f(F1['delay']['85']['kept_ratio'], 3)} tolerable, (c) B6.2 convention tolerable; the readings disagree, so the registered \"not decidable\" stands. S2 keeps {f(J['B65']['delay']['S2|85']['kept'], 3)}. |")
+        A('| 4 | minor | F-SHORT StepM printed adjusted p 0.0938 for B6.2-Q in S2, whose d_t is identically 0 (t = 0/0): a NaN artifact of lib_stats.stepm (pk = 0, running maximum carried) | '
+          '**fixed in the report; lib_stats edge case reported to the batch-L owner** (lib_stats not edited) | '
+          f"Recomputed from the registered daily csv: registered StepM and SPA reproduced (S2 largest absolute t difference {st2['reproduction']['t_max_abs_diff']:.1e}, p equal: {yn(st2['reproduction']['p_equal'])}); the constant members print \"n/a (d_t identically 0)\" (p = 1); the other cells keep their adjusted p; SPA unaffected; Holm (primary) already 1.000 for B6.2-Q. No verdict changes. For batch L: in lib_stats.stepm a zero-variance member gets t = NaN and inherits the running max; it should get p = 1 and leave the step-down (D-B6-16). |")
+        A('| 5 | minor | The workflow rule "no git commands" was broken once by the operator (one read-only `git status`); disclosed | **accepted** (no change beyond the disclosure) | The disclosure in the header stands; the research scripts, including b6_fix1.py, run no git command, and none was run in fix round 1. |')
+        A('| 6 | minor (root cause, for the owner / architect) | In the source notes "S1\'s gain" / "S1-venue" mean the gap study\'s scenario S1 (V7\'s short at a perp venue, in-sample 2018-2025), not the 2020-21 window; PREREG\'s B6-shared line redefined it, which leaves the B6.3-B6.5 rules undecidable as written; D4.1, D4.2 and D4.5 will hit the same | '
+          '**recorded for the owner** (no change; PREREG.md not edited) | '
+          'Stated in the owner note of the Verdict section (D-B6-17). A dated amendment would be needed to decide these rules on another span (e.g. the S1-venue gain over S1 + S2). B6.3 is decided without it (otherwise branch, every reading agrees); B6.4\'s smallest-account output and B6.5-delay stay undecided. |')
+        A('')
+        fin = ['B6.1-HL ran (descriptive)', 'B6.1-OKX ran (descriptive)', 'B6.1-OKX-Earn ran (descriptive)', 'B6.1-Aplus ran (descriptive)', f"B6.2-S {V['B6.2-S']['status']}", f"B6.2-Q {V['B6.2-Q']['status']}",
+               f"B6.3 {d1['status']} (ADL-exposed; was: ran, not decidable)", 'B6.4 ran (output only)', 'B6.5-split ran (output only; venue comparison superseded by B6.5-split-fix1, ran)', f"B6.5-delay {B65['delay_decision']['status']} (not decidable on S1)"]
+        A('Final arm verdicts after fix round 1: ' + '; '.join(fin) + '.\n')
     A('## Files\n')
     A('- out/B6/B6.json (every number above), out/B6/RESULTS_B6.md (this file), out/B6/b6_daily_85usd.csv (daily account value and short-leg P&L of the 85 USD B6.1, B6.2 and reference runs), out/B6/run_log.txt.')
+    if F1: A('- Fix round 1: out/B6/B6_fix1.json (every fix-round number and check), out/B6/b6_fix1_daily_85usd.csv (daily account value of the matched runs at 85 USD), out/B6/run_log_fix1.txt; out/B6/B6.json gained a `fix_round_1` key (summary; the registered content is kept); research_V0.11/b6_fix1.py.')
     A('- research_V0.11/b6_short.py, research_V0.11/b6_report.py; cache/b6_hl_funding.csv and cache/b6_okx_lending.csv (not committed; raw downloads in the scratch r2data cache, logged in out/downloads.jsonl).')
     open(path_md, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     return path_md

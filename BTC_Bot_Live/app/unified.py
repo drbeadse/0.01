@@ -170,33 +170,46 @@ def orders_check(orders, stamp_since=None, stamp_on=True, now=None, days=ORDER_D
     return rows, miss
 
 
-def completeness(home, app_dir, views, page_names, engine_src, lessons_view=None, orders=None, stamp_since=None, stamp_on=True, off=(), skip=SKIP_WHY, now=None):
-    """The check itself. Returns dict(ok, missing=[...], ...) with one row per page, route, part and order."""
+def view_state(v, reasons=True):
+    """V0.11 stage 1 (FB-3): a collected view's state and its written reason. 'ok'; 'building' (a heavy view that answers from its saved
+    result has none yet: the engine says so and why, it is not missing); 'error' with the error text (a timeout says how long it was given).
+    reasons False: stage 0 ('error' only for a view that is nothing but an error, without its text; a building view counts as 'ok')."""
+    if v is None: return None, None
+    if isinstance(v, dict) and set(v) == {'error'}: return 'error', (str(v.get('error'))[:200] if reasons else None)
+    if reasons and isinstance(v, dict) and v.get('building'): return 'building', str(v.get('why') or 'נבנית ברקע: עוד אין תוצאה שמורה')[:300]
+    return 'ok', None
+
+
+def completeness(home, app_dir, views, page_names, engine_src, lessons_view=None, orders=None, stamp_since=None, stamp_on=True, off=(), skip=SKIP_WHY, now=None, reasons=False):
+    """The check itself. Returns dict(ok, missing=[...], ...) with one row per page, route, part and order.
+    V0.11 stage 1 (FB-3, unified.reasons): every view that is not 'ok' carries its reason in its row and in the missing line (the text of the
+    error, a timeout included), and a heavy view still building its first saved result is 'building' with its reason, not missing."""
     views = views or {}; missing = []
-    def have(url):
+    def look(url):
         n = view_name(url); v = views.get(n)
         if v is None and n.startswith('api_'): v = views.get(n[4:])
-        if v is None: return None
-        return 'error' if isinstance(v, dict) and set(v) == {'error'} else 'ok'
+        return view_state(v, reasons)
+    def have(url): return look(url)[0]
+    def err_txt(u): r_ = look(u)[1]; return f' ({r_})' if reasons and r_ else ''
     pf = page_fetches(app_dir); prow = []
     for k in page_names:
         if k not in pf:
             prow.append(dict(page=k, file=False)); missing.append(f'page:{k}: אין קובץ לדף'); continue
         rs = []
         for u in pf[k]:
-            h = have(u); why = None if h else skip_why(u, skip)
+            h, r_ = look(u); why = r_ if h in ('error', 'building') else (None if h else skip_why(u, skip))
             rs.append(dict(url=u, view=view_name(u), state=h or ('skipped' if why else 'missing'), why=why))
             if not h and not why: missing.append(f'page:{k}: התצוגה {u} לא בתמונה ואין לה סיבת דילוג')
-            elif h == 'error': missing.append(f'page:{k}: התצוגה {u} נכשלה כשנאספה')
+            elif h == 'error': missing.append(f'page:{k}: התצוגה {u} נכשלה כשנאספה' + err_txt(u))
         prow.append(dict(page=k, file=True, views=rs, n=len(rs), actions=_ACTIONS.get(k) or []))
     for k in sorted(set(pf) - set(page_names)):
         if k != 'index': missing.append(f'page:{k}: קובץ דף שהמנוע לא מגיש')
     rrow = []
     for u in routes_of(engine_src):
-        h = have(u); why = None if h else skip_why(u, skip)
+        h, r_ = look(u); why = r_ if h in ('error', 'building') else (None if h else skip_why(u, skip))
         rrow.append(dict(url=u, view=view_name(u), state=h or ('skipped' if why else 'missing'), why=why))
         if not h and not why: missing.append(f'route:{u}: נתיב GET שלא בתמונה ואין לו סיבת דילוג')
-        elif h == 'error' and not any(m.endswith(f'התצוגה {u} נכשלה כשנאספה') for m in missing): missing.append(f'route:{u}: התצוגה נכשלה כשנאספה')
+        elif h == 'error' and not any(f'התצוגה {u} נכשלה כשנאספה' in m for m in missing): missing.append(f'route:{u}: התצוגה נכשלה כשנאספה' + err_txt(u))
     if not rrow: missing.append('routes: לא נמצאו נתיבי GET במקור של המנוע')
     mods = modules(app_dir)
     for m in mods:
@@ -218,16 +231,18 @@ def completeness(home, app_dir, views, page_names, engine_src, lessons_view=None
     orow, om = orders_check(orders, stamp_since, stamp_on, now)
     for c in om: missing.append(f'order:{c}: פקודה בלי חותמת ובלי סיבה')
     return dict(ok=not missing, missing=missing, n_missing=len(missing), pages=prow, routes=rrow, modules=mods, tests=tests, folders=fl, parts=prt, lessons=ll, orders=orow,
+                **({'building': sorted({r['url'] for r in rrow if r['state'] == 'building'} | {v['url'] for p in prow for v in p.get('views') or [] if v['state'] == 'building'})} if reasons else {}),
                 counts=dict(pages=len(prow), page_views=sum(p.get('n', 0) for p in prow), routes=len(rrow), routes_in=sum(1 for r in rrow if r['state'] == 'ok'), routes_skipped=sum(1 for r in rrow if r['state'] == 'skipped'),
-                            modules=len(mods), folders=len(fl), lessons=len(ll), orders=len(orow), orders_stamped=sum(1 for o in orow if o['stamped']), parts_written=sum(1 for p in prt if p.get('at'))),
+                            modules=len(mods), folders=len(fl), lessons=len(ll), orders=len(orow), orders_stamped=sum(1 for o in orow if o['stamped']), parts_written=sum(1 for p in prt if p.get('at')),
+                            **({'routes_building': sum(1 for r in rrow if r['state'] == 'building')} if reasons else {})),
                 note='ok רק כשלא חסר דבר: לכל דף ולכל נתיב יש תצוגה בתמונה או סיבת דילוג כתובה, לכל לקח יש מקור, ולכל פקודה מ-30 הימים האחרונים יש חותמת או סיבה.')
 
 
-def build(home, version, views, page_names, engine_src, scrub=None, lessons_view=None, orders=None, stamp_since=None, stamp_on=True, off=(), app_dir=None, now=None, save=True):
+def build(home, version, views, page_names, engine_src, scrub=None, lessons_view=None, orders=None, stamp_since=None, stamp_on=True, off=(), app_dir=None, now=None, save=True, reasons=False):
     """The snapshot: what the system is and says now (views), and the completeness check. Written to state/unified/latest.json (the
-    views, scrubbed) and state/unified/summary.json (the check alone, what the page reads)."""
+    views, scrubbed) and state/unified/summary.json (the check alone, what the page reads). reasons: V0.11 stage 1 (FB-3), see completeness."""
     now = float(now or time.time()); app_dir = app_dir or os.path.join(home, 'app')
-    comp = completeness(home, app_dir, views, page_names, engine_src, lessons_view, orders, stamp_since, stamp_on, off, now=now)
+    comp = completeness(home, app_dir, views, page_names, engine_src, lessons_view, orders, stamp_since, stamp_on, off, now=now, reasons=reasons)
     summ = dict(ok=comp['ok'], at=_iso(now), t=round(now), version=version, n_views=len(views or {}), completeness=comp,
                 order=['1. ברוטו: מה שהשוק עשה', '2. נטו: אחרי עמלה והחלקה לפי גודל הפקודה', '3. בר-מימוש: מה שזוג פקודות מכני בלי ידיעת העתיד היה לוקח'],
                 headline='התמונה שלמה: לא חסר דבר.' if comp['ok'] else f"חסרים {comp['n_missing']} דברים בתמונה: " + '; '.join(comp['missing'][:4]))
@@ -339,7 +354,10 @@ FAM_CHANNEL = {'core': ('route', 'V7 עצמו: יעד הליבה'), 'harvest': (
                'ai': ('route', 'מוח ה-AI: יעד הליבה כשהוא מועמד'), 'core_conservative': ('route', 'V8: מצב הליבה השמרני כשהוא מועמד')}
 FAM_FIXED = {'hold': ('record', 'מדד להשוואה'), 'real': ('record', 'החשבון האמיתי עצמו: מדד'), 'v6c': ('record', 'המדד של הלולאה'), 'v7': ('route', 'V7: הליבה'),
              'mt_alloc': ('record', 'חוזים על כמה מטבעות, לא ספוט ביטקוין'), 'hv_h': ('route', 'הקציר השעתי: זהה לקציר; משמש להשוואה'),
-             'hv_h_dir4': ('route', 'השער שלו -> שער הקציר האמיתי כשהוא מועמד'), 'hv_h_dir4e': ('route', 'השער שלו -> שער הקציר האמיתי כשהוא מועמד')}
+             'hv_h_dir4': ('route', 'השער שלו -> שער הקציר האמיתי כשהוא מועמד'), 'hv_h_dir4e': ('route', 'השער שלו -> שער הקציר האמיתי כשהוא מועמד'),
+             # V0.11 stage 1 (H61): the R3 gate's paper ladders: a measurement, and at most a proposal for the owner (rule G1); never money by themselves
+             'hv_r3_gated': ('record', 'H61: הבסיס של השוואת שער המבחן R3 (נייר)'), 'hv_r3_buy': ('record', 'H61: נייר; אם השער עולה כסף, הצעה לבעלים בלבד'),
+             'hv_r3_soft': ('record', 'H61: שער מרוכך על נייר; כסף אמיתי רק בהצעה שאישרת')}
 
 
 def influence(fam, verdicts=None, authority=None, part_keys=None):

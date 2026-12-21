@@ -1,0 +1,4 @@
+14:06:30 D8 run start; arms ['D8.2'] ; PREREG 2b8d6648194dc2bf ; guards_ref 749d1cb6494ab0e9
+14:06:30 registered {'D8.2': 'b20d421ccf5efce7'}
+14:08:21 D8.2 done 111 s
+14:08:21 D8 done 111 s errors []

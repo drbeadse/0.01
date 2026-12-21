@@ -417,29 +417,267 @@ MUT = [
     ('margin.py', "            if self.safe('confirm_text', True) and confirm is not None and confirm is not False and not isinstance(confirm, str):", "            if False:", 'test_v011_stage0.py', 'RISK-2x: אישור מראש עם true נופל על AttributeError'),
     ('live.html', "$('mg_auto_v011').style.display=AU.down_only?'':'none';", "", 'test_v011_stage0.py', "RISK-2x: דף המרג'ין לא מציג את המשפט של V0.11 לפי המתג"),
     ('engine.py', "            elif a=='verify_execution': r=bot.verify_execution() if consent_ok('verify_exec',b) else", "            elif a=='verify_execution': r=bot.verify_execution() if True else", 'test_v011_stage0.py', 'RISK-3x: בדיקת הביצוע (שתי פקודות אמיתיות) רצה בלי אישור'),
+    # V0.11 stage 1, batch F1 (the field bugs of the V0.10 run: FB-1 history replay, FB-2 the integrity alarm, FB-3 heavy views and the unified snapshot, FB-4 temporary files)
+    ('engine.py', '        if not ES(\'hist_replay\'): raise AttributeError("module \'replay\' has no attribute \'build\'")', '        if True: raise AttributeError("module \'replay\' has no attribute \'build\'")', 'test_v011_f1.py', 'FB-1: דף ההיסטוריה נופל שוב (replay.build לא נקרא)'),
+    ('replay.py', "    L = r7['L']; cl = pr['d']['close'].astype(float); cli = cl.index; acts = []", "    L = r7['L'].iloc[1:]; cl = pr['d']['close'].astype(float); cli = cl.index; acts = []", 'test_v011_f1.py', 'FB-1: דף ההיסטוריה משמיט את הפעולה הראשונה של V7'),
+    ('replay.py', "    tg = D['target'].astype(float) * 100", "    tg = D['target'].astype(float).shift(-1) * 100", 'test_v011_f1.py', 'FB-1: היעד של יום בדף ההיסטוריה הוא של היום שאחריו'),
+    ('replay.py', "    D = r7['days']; idx = D.index; d = pr['d'].reindex(idx); c = d['close'].astype(float)", "    D = r7['days']; idx = D.index; d = pr['d'].shift(-1).reindex(idx); c = d['close'].astype(float)", 'test_v011_f1.py', 'FB-1: הנר של יום בדף ההיסטוריה הוא של היום שאחריו'),
+    ('engine.py', "    if not ES('integrity_truthful'): return LCK.legacy(prev,new,mode,track)", '    if True: return LCK.legacy(prev,new,mode,track)', 'test_v011_f1.py', 'FB-2: ההשוואה חוזרת ל--1 של שלב 0 (לא ספירה)'),
+    ('engine.py', '    if fresh is not None: counts=tuple((k_,fresh.pop(k_) if k_ in fresh else None) for k_,v_ in counts)', '    if False: counts=tuple((k_,fresh.pop(k_) if k_ in fresh else None) for k_,v_ in counts)', 'test_v011_f1.py', 'FB-2: ההתראה עולה שוב בכל נר מהתוצאה השמורה'),
+    ('engine.py', '    if own_: return prev\n    IINFO[name]=dict(reset=why_', '    if True: return prev\n    IINFO[name]=dict(reset=why_', 'test_v011_f1.py', 'FB-2: פנקס שאוחד מתיקיות קודמות מושווה כאילו היה של החשבון'),
+    ('ledgercheck.py', '    if src: return False, f"הפנקס קיבל', '    if False: return False, f"הפנקס קיבל', 'test_v011_f1.py', 'FB-2: שורות שאיחוד ההיסטוריה הוסיף לא מזוהות'),
+    ('ledgercheck.py', "        if h != st['sha']: return False,", '        if False: return False,', 'test_v011_f1.py', 'FB-2: פנקס ששונה מחוץ למנוע אחרי החותמת מושווה'),
+    ('ledgercheck.py', '    out.update(removed=rem, added=add, changed=max(rem, add)', '    out.update(removed=rem, added=add, changed=rem', 'test_v011_f1.py', 'FB-2: החלטת עבר שנוספה לא נספרת כשינוי'),
+    ('ledgercheck.py', '    P = groups(prev, tp); keep = tn <= last;', '    P = groups(prev, tp); keep = tn >= 0;', 'test_v011_f1.py', 'FB-2: החלטה חדשה (אחרי הרשומה הישנה) נספרת כשינוי בעבר'),
+    ('engine.py', "    if not ES('views_cached'): return globals()[fn_]()", '    if True: return globals()[fn_]()', 'test_v011_f1.py', 'FB-3: הדירוג ונקודת הבסיס מחושבים שוב בתוך הבקשה'),
+    ('engine.py', "        if (not ok_ or age_>max_s_ or age_<-60) and (b0_ is None", "        if (b0_ is None", 'test_v011_f1.py', 'FB-3: תצוגה כבדה מחושבת מחדש בכל בקשה (בלי מגבלת גיל)'),
+    ('unified.py', "    if reasons and isinstance(v, dict) and v.get('building'): return 'building'", "    if False and isinstance(v, dict) and v.get('building'): return 'building'", 'test_v011_f1.py', 'FB-3: תצוגה שנבנית ברקע נספרת בתמונה כמוכנה'),
+    ('unified.py', "    def err_txt(u): r_ = look(u)[1]; return f' ({r_})' if reasons and r_ else ''", "    def err_txt(u): return ''", 'test_v011_f1.py', 'FB-3: התמונה המאוחדת לא רושמת את סיבת הכשל'),
+    ('engine.py', '        if os.path.isdir(p_) and AIO.safe_on():', '        if False:', 'test_v011_f1.py', 'FB-4: /api/system נופל על קובץ זמני שהתחלף (aware.json.tmp)'),
+    ('engine.py', '    if AIO.safe_on():          # V0.11 stage 1 (FB-4): a file renamed or deleted while it is listed is skipped, not the rest of the folder', '    if False:', 'test_v011_f1.py', 'FB-4: רשימת הקבצים של דף הנתונים נעצרת בקובץ שנעלם'),
+    ('atomicio.py', '    try: st = os.stat(path)\n    except OSError: return None\n    return st.st_size, st.st_mtime', '    st = os.stat(path)\n    return st.st_size, st.st_mtime', 'test_v011_f1.py', 'FB-4: קובץ שנמחק בין הרשימה לבדיקה מפיל את התצוגה'),
+    ('recorder.py', '                    if _aio_safe():        # V0.11 stage 1 (FB-4)', '                    if False:        # V0.11 stage 1 (FB-4)', 'test_v011_f1.py', 'FB-4: רשימת ימי ההקלטה נופלת כשהשמירה מוחקת יום ישן'),
+    ('tools.py', "            if f.endswith('.zip') and _safe_list():", '            if False:', 'test_v011_f1.py', 'FB-4: רשימת הגיבויים נופלת כשגיבוי ישן נמחק'),
+    ('tools.py', '                    if safe_:              # V0.11 stage 1 (FB-4)', '                    if False:              # V0.11 stage 1 (FB-4)', 'test_v011_f1.py', 'FB-4: הייצוא ל-Claude נופל על קובץ זמני של כתיבה אטומית'),
+    ('ledgercheck.py', "    try: ix = ix.as_unit('ns')\n    except AttributeError: pass", "    pass", 'test_v011_f1.py', 'FB-2: אותם זמנים ביחידה אחרת (CSV מול הריצה הקפואה) נספרים כשינוי'),
+    # V0.11 stage 1, batch F1 fix round: the history page's graded sections, an alarm of a bar that stopped, NaN amounts, the heavy views' edges
+    ('replay.py', "        try: out[k_] = fn_()", "        try: out[k_] = None", 'test_v011_f1.py', 'FB-1: ארבעת החלקים המדורגים של דף ההיסטוריה ריקים (אין grade ו-expect)'),
+    ('replay.py', "right30=_pct(r30_ > 0), avg30=", "right30=_pct(r7_ > 0), avg30=", 'test_v011_f1.py', 'FB-1: "צדק אחרי 30 יום" נמדד אחרי 7 ימים'),
+    ('replay.py', "    call = np.sign(e.values - .5); dirs = {}", "    call = np.sign(e.shift(-1).values - .5); dirs = {}", 'test_v011_f1.py', 'FB-1: הכיוון בדף ההיסטוריה משתמש בהצעה של מחר (הצצה)'),
+    ('replay.py', "    past30 = lc - lc.shift(30); lo_b", "    past30 = lc.shift(-30) - lc; lo_b", 'test_v011_f1.py', 'FB-1: פס 30 היום בדף ההיסטוריה בנוי מהתנועות שאחרי היום (הצצה)'),
+    ('replay.py', "q_ = q_[~q_['day'].duplicated(keep='first')].set_index('day')", "q_ = q_.groupby('day').last()", 'test_v011_f1.py', 'FB-1: תוכנית היום מורכבת מעמודות של כמה שורות'),
+    ('engine.py', "    if name in IALARM: ICMP[name]=int(ICMP.get(name) or 0)+int(r_['changed'])", "    if name in IALARM: ICMP[name]=int(r_['changed'])", 'test_v011_f1.py', 'FB-2: שינוי של נר שנעצר נמחק בהשוואה הבאה (0) לפני ההתראה'),
+    ('engine.py', "ch3=ch4=ch5=ch6=None     # V0.11 stage 1 (FB-2): ICMP (the comparisons not yet alarmed) is emptied by integrity_alarms, not here", "ch3=ch4=ch5=ch6=None; ICMP.clear()     # mutated", 'test_v011_f1.py', 'FB-2: השוואה של נר שנעצר לפני ההתראה הולכת לאיבוד'),
+    ('ledgercheck.py', "            hit = next((i for i, y in enumerate(b) if not used[i] and (x != x or y != y)), None)", "            hit = None", 'test_v011_f1.py', 'FB-2: סכום NaN נספר כהחלטה שזזה בכל הרצה'),
+    ('engine.py', "        if e_: return dict(error=f'{e_} (התצוגה הכבדה נכשלה", "        if False: return dict(error=f'{e_} (התצוגה הכבדה נכשלה", 'test_v011_f1.py', 'FB-3: תצוגה שנכשלת תמיד נספרת כ"נבנית" והתמונה נראית שלמה'),
+    ('engine.py', "        if w_ and name not in HVW['busy']: return dict(ok=False,building=True,why=f'החישוב של התצוגה ממתין", "        if False: return dict(ok=False,building=True,why=f'החישוב של התצוגה ממתין", 'test_v011_f1.py', 'FB-3: תצוגה שממתינה לזיכרון אומרת "רענן בעוד דקה"'),
+    ('engine.py', "    except (TypeError,ValueError): made_=None\n    ok_=made_ is not None", "    except (TypeError,): made_=None\n    ok_=made_ is not None", 'test_v011_f1.py', 'FB-3: קובץ שמור עם זמן לא מספרי מפיל את התצוגה'),
+    ('engine.py', "age_>max_s_ or age_<-60)", "age_>max_s_)", 'test_v011_f1.py', 'FB-3: תוצאה שמורה עם שעה בעתיד (השעון זז אחורה) לא מתרעננת'),
+    ('engine.py', "    with HVL:\n        b0_=HVW['busy'].get(name)", "    if True:\n        b0_=HVW['busy'].get(name)", 'test_v011_f1.py', 'FB-3: כמה בקשות ראשונות בבת אחת מתחילות כמה חישובים'),
+    ('unified.html', "x.state=='building'?'נבנית ברקע':x.state=='error'", "x.state=='error'", 'test_v011_f1.py', 'FB-3: דף התמונה מציג תצוגה שנבנית כ"חסר" באדום'),
+    ('snapshots.py', '        if AIO.safe_on():          # V0.11 stage 1 (FB-4): prune() renames', '        if False:          # V0.11 stage 1 (FB-4): prune() renames', 'test_v011_f1.py', 'FB-4: מכונת הזמן נופלת כש-prune דוחס ומוחק יום'),    # V0.11 stage 1, batch F2 (truthful status and panels): FB-5..FB-10
+    ('lessons.py', "    if src == 'errors' and str(L.get('key') or '').startswith('errors:') and L.get('effect') == 'size_mult' and len(e) > 17 and e[-17] == ':': return 'x:' + e[-16:]", "    if False: return 'x:' + e[-16:]", 'test_v011_f2.py', 'FB-5: כל מנה של אותה מכירה נספרת כמקרה נפרד (t של 24)'),
+    ('lessons.py', "    if src == 'measure' and ':' in e: return e.rsplit(':', 1)[0]", '    if False: return e', 'test_v011_f2.py', 'FB-5: אותו חלון מדידה נספר מחדש כל יום (t של -62 על n=3)'),
+    ('lessons.py', "    if n < max(2, int(min_n)) or raw['t'] is None: return", "    if n < 2 or raw['t'] is None: return", 'test_v011_f2.py', 'FB-5: t מוצג על שלושה מקרים'),
+    ('lessons.py', 'sd = max(sd, float(sd_floor_rel) * sum(abs(x) for x in v) / n)', 'sd = sd', 'test_v011_f2.py', 'FB-5: בלי רצפה לשגיאת התקן (t של מאות על תוצאות כמעט שוות)'),
+    ('lessons.py', "t = math.copysign(min(abs(t), abs(raw['t'])), t) if t else 0.", 't = t', 'test_v011_f2.py', 'FB-5: ה-t של המקרים חזק יותר מה-t של הדגימות (מעבר שלא היה)'),
+    ('lessons.py', '        if m > 0: return f"{lab}: המנות שנסגרו מפסידות', '        if m < 0: return f"{lab}: המנות שנסגרו מפסידות', 'test_v011_f2.py', 'FB-5: הטקסט אומר "מפסידות" כשהמנות מרוויחות'),
+    ('livebot.py', 'real = bool(sl and live and sw and (appr or not need))', 'real = bool(sl and live and (appr or not need))', 'test_v011_f2.py', 'FB-6: האישור לבדו נראה ככסף אמיתי בתנודה הקצרה (נתיב הכסף רושם על נייר)'),
+    ('engine.py', "put('swing',lambda: (lambda g_: dict(on=bool(g_['approved']),real=bool(g_['real'])", "put('swing',lambda: (lambda g_: dict(on=bool(g_['approved']),real=bool(g_['approved'])", 'test_v011_f2.py', 'FB-6: דף הבקרה מראה תנודה קצרה בכסף אמיתי לפי האישור לבדו'),
+    ('engine.py', "swing_theta=th_,mode=g_['mode'],real=g_['real'],he=g_['he'])", "swing_theta=th_,mode=g_['mode'],real=g_['approved'],he=g_['he'])", 'test_v011_f2.py', 'FB-6: דוח הפספוסים קורא רשומה אחרת מדף הבקרה'),
+    ('engine.py', "    if st_.startswith('נכשלה'): return dict(ok=False,text=st_,at=None,asof=None,src='failed')", '    if False: return None', 'test_v011_f2.py', 'FB-7: שכבה לומדת שנכשלה מוצגת כאילו רצה (מהקובץ הישן)'),
+    ('engine.py', "learning=(learning_record()['text'] if ES('learning_one_record',True) else s.get('learning_status'))", "learning=s.get('learning_status')", 'test_v011_f2.py', 'FB-7: בלוק המערכת אומר "לא רצה" כשהבדיקה העצמית אומרת "רצה"'),
+    ('ready.py', "                    if c.get('keys_by_content') and not key_like(os.path.join(dp, f)): continue", '                    pass', 'test_v011_f2.py', 'FB-8: רשימת מפתחות השורות של האוסף מסומנת כקובץ מפתחות'),
+    ('ready.py', '                if _CRED.search(w): return True', '                pass', 'test_v011_f2.py', 'FB-8: מפתח אמיתי בתוך קובץ גדול לא מסומן'),
+    ('ready.py', "out.append(_ok('מחיר חי', la is not None and la < 120, det,", "out.append(_ok('מחיר חי', fa is not None and fa < 300, det,", 'test_v011_f2.py', 'FB-10: "מחיר חי" הוא שוב הגיל של מסגרת ההחלטה (488 שניות)'),
+    ('engine.py', "            try: ctx['sources']=[r_ for r_ in ((C[0].snapshot() if C[0] else {}).get('sources') or []) if r_.get('state') in ('מיושן','כשל')]", "            try: ctx['sources']=[]", 'test_v011_f2.py', 'FB-10: מקורות מאחרים לא מוצגים בדף המוכנות'),
+    ('collector.py', "        if SAFE.get('lanes'):\n            self.running = {}", '        if False:\n            self.running = {}', 'test_v011_f2.py', 'FB-10: מקורות הדקה מחכים מאחורי הורדה ארוכה (חוט אחד)'),
+    ('collector.py', "            if lane == 'slow' and time.time() - self._seen_t >= float(SAFE.get('seen_s') or 600):", "            if lane == 'slow':", 'test_v011_f2.py', 'FB-10: סריקת נקודת הזמן רצה בכל סבב ולא פעם ב-collect_seen_s'),
+    ('collector.py', "                    if SAFE.get('lanes') and not line.endswith('\\n'): break", '                    pass', 'test_v011_f2.py', 'FB-10: שורה שעוד נכתבת נרשמת ואחר כך "תוקנה"'),
+    ('collector.py', "        if r and now - r[1] > 60: return f'ממתין מאחורי", "        if False: return f'ממתין מאחורי", 'test_v011_f2.py', 'FB-10: מקור מאחר לא אומר מאחורי איזו עבודה הוא ממתין'),
+    ('ops.py', 'if x.isdigit()], dtype=np.int64) // 60)', 'if x.isdigit()], dtype=np.int64))', 'test_v011_f2.py', 'FB-10: הזמינות סופרת פעימות ולא דקות'),
+    ('ops.py', "            if st is not None and len(st) and ((st > a * 60) & (st <= b * 60 + 120)).any(): c = 'closed'", "            if False: c = 'closed'", 'test_v011_f2.py', 'FB-10: הפסקה שהפעלה של הבוט סוגרת לא מסווגת "הבוט לא רץ"'),
+    ('engine.py', '            set_(brain=dict(o)); brain_save(o); pub_=True', '            pub_=False', 'test_v011_f2.py', 'FB-9: מצב השוק ו-HAR לא מוצגים עד שתיק האסטרטגיות נגמר'),
+    ('engine.py', "cause=HLT.Heavy.cause(e_),error=f'{type(e_).__name__}: {str(e_)[:120]}',stage='portfolio' if pub_ else 'market')", "cause='',error='',stage='')", 'test_v011_f2.py', 'FB-9: כשל של המוח היומי בלי הסיבה שלו'),
+    ('engine.py', "    if isinstance(b0_,dict) and b0_.get('now'): b0_['loaded']=True; set_(brain=b0_); return True", '    if False: return True', 'test_v011_f2.py', 'FB-9: מצב השוק השמור לא חוזר בהפעלה'),
+    ('engine.py', "        if ES('panels_truth',True): PANEL_ERR['swing']=dict(", "        if False: PANEL_ERR['swing']=dict(", 'test_v011_f2.py', 'FB-9: כשל של מודל התנודות נבלע ביומן'),
+    ('engine.py', "    if ES('panels_truth',True): ex.setdefault('_why',{})[k_]=", "    if False: ex.setdefault('_why',{})[k_]=", 'test_v011_f2.py', 'FB-9: חלק של דף הלמידה שנכשל מוצג ככותרות בלבד'),
+    ('engine.py', "        if not real.get('stats_parts'): w_['parts']=", "        if False: w_['parts']=", 'test_v011_f2.py', 'FB-9: טבלה ריקה בדף הביצועים בלי סיבה'),
+    ('engine.py', "    pw_=b_.get('portfolio_why') or (('התיק החי נבנה מ-3 חשבונות נייר; חסרים עכשיו: '+', '.join(miss_)) if miss_ else None)", "    pw_=b_.get('portfolio_why')", 'test_v011_f2.py', 'FB-9: תיק האסטרטגיות לא אומר איזה חשבון נייר חסר'),
+    ('engine.py', '    if not j_.get(\'last_ok\'): return f"החישוב עוד לא רץ מאז ההפעלה. {when_he}"', "    if False: return ''", 'test_v011_f2.py', 'FB-9: לוח שהעבודה שלו עוד לא רצה לא אומר זאת'),
+    # V0.11 stage 1, batch F3 (speed and memory on a 4 GB PC: FB-11 the heavy views, FB-12 the money path, FB-13 research beside it, FB-14 memory)
+    ('viewcache.py', "                if e['body'] is not None and not e['dirty']:          # stale: at once, computed again in the background (or just made: fresh)", "                if False:", 'test_v011_f3.py', 'FB-11: תצוגה ישנה מחכה לחישוב במקום לענות מיד (בלי stale-while-revalidate)'),
+    ('viewcache.py', "            if e['ev'] is not None: return e['ev']", '            pass', 'test_v011_f3.py', 'FB-11: כל בקשה מחשבת את התצוגה הכבדה מחדש (בלי חישוב אחד לתצוגה)'),
+    ('viewcache.py', '            ev.wait(max(0., t_end - time.time()))', '            ev.wait()', 'test_v011_f3.py', 'FB-11: בקשה מחכה לתצוגה כבדה בלי תקציב זמן'),
+    ('engine.py', "        if self.command=='POST' and ES('view_cache',True): VC.invalidate()", '        pass', 'test_v011_f3.py', 'FB-11: אחרי שינוי בדף התצוגה מוצגת מהזיכרון הישן'),
+    ('engine.py', "                    if view_cached(p_): return self.view_(p_,fn_,J,jt,err=lambda e_: J({'ok':False,'error':f'{type(e_).__name__}'}))", '                    pass', 'test_v011_f3.py', 'FB-11: x28, שני הספרים והדירוג מול המטרה מחושבים שוב בתוך הבקשה'),
+    ('engine.py', "    request_queue_size=int(ES('http_backlog',64) or 5)", '    request_queue_size=5', 'test_v011_f3.py', 'FB-11: תור החיבורים של שרת הדפים חוזר ל-5'),
+    ('engine.py', "        F_=FC1['F'].copy(); F_.iat[-1,F_.columns.get_loc('t1')]=len(b5)-1;", "        F_=FC1['F'].copy();", 'test_v011_f3.py', 'FB-12: התחזית השמורה נשארת עם הנר האחרון של החישוב הקודם (לא זהה לקפואה)'),
+    ('engine.py', "    for c_ in ('high','low','close'): h_.update(np.ascontiguousarray(b5[c_].to_numpy(dtype='float64')[:e_]))", '    pass', 'test_v011_f3.py', 'FB-12: נר שתוקן לפני חלון היום לא מחשב את התחזית מחדש'),
+    ('engine.py', "        if ES('short_twins_job',True):\n            # V0.11 F3 (FB-12): two more full runs", "        if False:\n            # V0.11 F3 (FB-12): two more full runs", 'test_v011_f3.py', 'FB-12: שני תאומי השורט רצים שוב בתוך נתיב הכסף'),
+    ('engine.py', "            if lat_<=60: r_['in60']+=1", "            if lat_<=600: r_['in60']+=1", 'test_v011_f3.py', 'FB-12: תוכנית שבוצעה אחרי יותר מ-60 שניות נספרת כבזמן'),
+    ('engine.py', '        rec.update(money_cpu_p95_s=q_(cp_,.95),money_wait_p95_s=q_(wt_,.95),', '        rec.update(', 'test_v011_f3.py', 'FB-12: שורת השירות בלי זמן המעבד וההמתנה של נתיב הכסף'),
+    ('health.py', '        try: waited = money_wait()', '        try: waited = 0.', 'test_v011_f3.py', 'FB-13: המחקר ממשיך לרוץ ליד נתיב הכסף (נקודת הבדיקה לא מחכה)'),
+    ('health.py', '        if rs_: money_wait()                                     # it starts when no money step runs (also the jobs that do not take the slot)', '        pass', 'test_v011_f3.py', 'FB-13: עבודת מחקר מתחילה באמצע נתיב הכסף'),
+    ('health.py', '        GATE.update(money_thread=threading.current_thread(), since=time.time(),', '        GATE.update(money_thread=None, since=time.time(),', 'test_v011_f3.py', 'FB-13: נתיב הכסף עצמו מחכה בנקודת בדיקה (החוט שלו לא נרשם)'),
+    ('health.py', '            if need > .05:', '            if False:', 'test_v011_f3.py', 'FB-13: בלי תקציב המעבד של המחקר'),
+    ('health.py', "        if GATE['mode'] != 'off' and name in RESEARCH: money_wait()", '        pass', 'test_v011_f3.py', 'FB-13: חוטי המחקר של כל שעה מתחילים באמצע נתיב הכסף'),
+    ('lablive.py', '                _checkpoint()                                    # V0.11 F3 (FB-13): one rule at a time, never beside the money step', '                pass', 'test_v011_f3.py', 'FB-13: המעבדה מריצה כללים ליד נתיב הכסף'),
+    ('engine.py', '            lastb=bar; until=bar+60; SF.clear(); cycle_start(bar); money_done=False; HLT.money_begin()', '            lastb=bar; until=bar+60; SF.clear(); cycle_start(bar); money_done=False', 'test_v011_f3.py', 'FB-13: הנר לא מסמן למחקר שנתיב הכסף רץ'),
+    ('health.py', "            if free is not None and float(free) < GATE['ram_mb'] and not (ws and now - float(ws) >= GATE['ram_max_h'] * 3600): why = 'ram'", '            pass', 'test_v011_f3.py', 'FB-14: עבודת מחקר רצה מקובץ הדפדוף כשהזיכרון הפנוי נמוך (בלי שומר הזיכרון)'),
+    ('mergebuf.py', '    for p in paths:', '    for p in paths[::-1]:', 'test_v011_f3.py', 'FB-14: בקריאה בחלקים הקובץ הישן דורס את החדש'),
+    ('mergebuf.py', '        full[:, 4] = np.where(hv, full[:, 4], 0.); b.gaps', '        b.gaps', 'test_v011_f3.py', 'FB-14: דקות חסרות בקריאה בחלקים בלי נפח 0'),
+    ('engine.py', "    m0=stream_base() if ES('stream_load',True) else None", '    m0=None', 'test_v011_f3.py', 'FB-14: הטעינה בהפעלה חוזרת לעותקים המלאים'),
+    # V0.11 stage 1, batch F4 (ops, alerts and measurement): FB-15 the critical-event outbox, FB-16 the account loss stop, FB-17 backups and the order-type prompt, FB-18 the safe upgrade, FB-19 the execution measurement, FB-20 the dollar owners
+    ('livebot.py', '            if L_: ref = lim_of(c)', "            if L_: ref = c.get('mid')", 'test_v011_f4.py', 'FB-19: הזמנת רמה נמדדת שוב מול האמצע בשליחה (-129 מול 30)'),
+    ('livebot.py', "        def stale(c): return (c.get('mid_age') is not None and float(c['mid_age']) > STALE_REF_S) or str(c.get('mid_src') or '') == 'bitstamp'", '        def stale(c): return False', 'test_v011_f4.py', 'FB-19: מחיר שליחה ישן או מ-Bitstamp נחשב בסיס'),
+    ('livebot.py', "        def fee_of(c): return float(F['maker'] if c.get('rest') is True else F['taker'])", "        def fee_of(c): return float(F['declared'][-1])", 'test_v011_f4.py', 'FB-19: המודל לוקח את עמלת ה-taker המוצהרת ולא את הנמדדת'),
+    ('livebot.py', "        def slip(c, ref): return ((c['px'] / ref - 1) if c['side'] == 'buy' else (1 - c['px'] / ref)) * 1e4", "        def slip(c, ref): return (c['px'] / ref - 1) * 1e4", 'test_v011_f4.py', 'FB-19: הסימן של מכירה הפוך'),
+    ('livebot.py', "        if prev.get('bal') is None or prev.get('bal') == k_:", '        if False:', 'test_v011_f4.py', 'FB-20: דולרים בלי בעלים בקריאה אחת (מרוץ) מתריעים'),
+    ('livebot.py', "        if un > tol: add('none', 'exchange', un, 'מוחזק בבורסה בלי פקודה פתוחה שנמצאה')", '        pass', 'test_v011_f4.py', 'FB-20: דולרים שהבורסה מחזיקה בלי פקודה לא מקבלים "בלי בעלים"'),
+    ('livebot.py', "            if gov is not None and not gov: add('none', 'bot', rv, ", "            if False: add('none', 'bot', rv, ", 'test_v011_f4.py', 'FB-20: דולרים שמורים לבקשה שלא קיימת נחשבים של בקשה'),
+    ('livebot.py', "        if mode == 'shadow': self._block('loss_stop_would', '(צל) ' + why, sleeve=sleeve, side='buy'); return None", "        if mode == 'shadow': return ('loss_stop', why)", 'test_v011_f4.py', 'FB-16: עצירת ההפסד בצל חוסמת כניסות'),
+    ('livebot.py', '        return float(v7) / sc if float(t) * sc > float(v7) + 1e-12 and sc > 0 else None', '        return float(v7) / sc if sc > 0 else None', 'test_v011_f4.py', 'FB-16: עצירת ההפסד מעלה ליבה שמתחת ל-V7ns'),
+    ('livebot.py', "            dev = ((float(cap) if cap is not None else float(ct)) * sc - float(v7)) * dl * eq / float(q['mid'])", '            dev = 0.', 'test_v011_f4.py', 'FB-16: הסטייה של הליבה מ-V7ns לא נמדדת'),
+    ('livebot.py', "            if str(value) == 'on' and not _ls: return dict(ok=False, error='אכיפת עצירת ההפסד רק בכפתור בדף הבקרה (באישור בלחיצה)')", "            if False: return dict(ok=False, error='')", 'test_v011_f4.py', 'FB-16: אכיפה דרך מתג הבטיחות הכללי בלי הכפתור'),
+    ('livebot.py', "        if m == 'on' and not _consent('loss_stop', confirm): return dict(ok=False, error=_consent_err('loss_stop'), need_confirm=True)", '        if False: return dict(ok=False)', 'test_v011_f4.py', 'FB-16: אכיפה בלי האישור בלחיצה'),
+    ('livebot.py', "        if not L.get('breached') and lim > 0 and dd >= lim:", "        if not L.get('breached') and lim > 0 and dd >= lim * 100:", 'test_v011_f4.py', 'FB-16: הגבול לא נאכף (פי 100)'),
+    ('outbox.py', "            self.st['unsent'].append(e)", '            pass', 'test_v011_f4.py', 'FB-15: אירוע קריטי לא נשמר בתיבת היציאה'),
+    ('outbox.py', "e['next'] = round(now + min(MAX_RETRY_S, RETRY_S * 2 ** (e['tries'] - 1)), 1)", "e['next'] = round(now, 1)", 'test_v011_f4.py', 'FB-15: ניסיון חוזר בלי מרווח שגדל'),
+    ('engine.py', '    try: OB.put(kind,t,queued=tg_configured()); OBW.set()', '    try: OBW.set()', 'test_v011_f4.py', 'FB-15: התראה קריטית חוזרת לתור שנזרק בלי טלגרם'),
+    ('livebot.py', '            if cf_ is not None: cf_(ck_, t_)', '            if False: cf_(ck_, t_)', 'test_v011_f4.py', 'FB-15: עצירה של חשבון לא מגיעה לתיבת היציאה'),
+    ('engine.py', "jobs=JOBS.running,**({'alerts':OB.banner()} if ES('alert_outbox',True) else {}))),jt)", 'jobs=JOBS.running)),jt)', 'test_v011_f4.py', 'FB-15: הבאנר לא מוצג בדפים'),
+    ('engine.py', '    if not TG_TOKEN_RE.match(token): return dict(ok=False,', '    if False: return dict(ok=False,', 'test_v011_f4.py', 'FB-15: טוקן לא תקין נשמר'),
+    ('tools.py', "        if not v.get('ok'): raise RuntimeError('הגיבוי נכתב אבל לא נפתח תקין: ' + str(v.get('why')))", '        pass', 'test_v011_f4.py', 'FB-17: גיבוי שלא נפתח נשמר כאילו הוא תקין'),
+    ('tools.py', "            if target is not None and rel != 'config.json':", '            if False:', 'test_v011_f4.py', 'FB-17: קובץ גדול נקרא כולו לזיכרון בגיבוי האוטומטי'),
+    ('tools.py', "include_keys=bool(BACKUP_CFG.get('auto_keys'))", 'include_keys=True', 'test_v011_f4.py', 'FB-17: הגיבוי האוטומטי כולל את המפתחות בלי שביקשו'),
+    ('engine.py', "    if now<BKS_['next']: return None", '    if False: return None', 'test_v011_f4.py', 'FB-17: אחרי כשל הגיבוי מנוסה שוב מיד, בכל דקה'),
+    ('live.html', "const show=s.mode==='live'&&!(ev&&ev.t);", 'const show=false;', 'test_v011_f4.py', 'FB-17: דף החשבון לא מציע את אימות הביצוע'),
+    ('upgrade.py', '        if not bk_.get(\'ok\'): out(f"  הגיבוי של המצב לפני השדרוג נכשל ({bk_.get(\'error\')}). לא שודרג דבר."); return 4', '        pass', 'test_v011_f4.py', 'FB-18: שדרוג בלי גיבוי תקין של המצב'),
+    ('upgrade.py', '        _swap_undo(old_root, keep, moved_, copied_, out)                 # V0.11 F4 (FB-18): never half of each version', '        pass', 'test_v011_f4.py', 'FB-18: שדרוג שנכשל באמצע משאיר חצי מכל גרסה'),
+    ('upgrade.py', "            off = turn_live_off(os.path.join(root, 'state')); st_note", '            off = 0; st_note', 'test_v011_f4.py', 'FB-18: חזרה עם המצב הקודם משאירה כסף אמיתי דלוק'),
+    ('upgrade.py', '        lk = ILK.acquire(root, wait_s=0)\n        if lk is None: out(', '        lk = ILK.UNAVAILABLE\n        if lk is None: out(', 'test_v011_f4.py', 'FB-18: חזרה לגרסה קודמת בזמן שהמנוע של התיקייה רץ'),
+    ('guardian.py', "        if not ok and (c.get('engine_safety') or {}).get('alert_outbox', True) is not False:", '        if False:', 'test_v011_f4.py', 'FB-15: התראה של השומר שלא נשלחה הולכת לאיבוד'),
+    # V0.11 stage 1, batch MB1A (mechanism foundations I): M1 the typed switch registry, M7 the persisted guard state, T4 the audit journal, approvals and manifest, T3's renewal list
+    ('policy.py', '    if (lo is not None and x < lo) or (hi is not None and x > hi):', '    if False:', 'test_v011_mb1a.py', 'M1: בדיקת הטווח של מתג הוסרה (kill_orders_h=0 מתקבל, E46)'),
+    ('policy.py', "    if c is not None and float(order.get('usd') or 0) > c: out.append('max_order_usd')", "    if c is not None and float(order.get('usd') or 0) < c: out.append('max_order_usd')", 'test_v011_mb1a.py', 'M1: השוואה הפוכה בגבול: הידוק מתיר פקודה שהגבול הרופף דחה'),
+    ('engine.py', "    if m_=='shadow' or not gov_delay_on():", '    if True:', 'test_v011_mb1a.py', 'M1: כיבוי מתג בטיחות חל מיד גם כשההמתנה של 24 השעות דלוקה (switch_gov)'),
+    ('livebot.py', "                if reg_ == 'on': return dict(ok=False, code=r_['code'], error=r_['error'])", '                pass', 'test_v011_mb1a.py', 'M1: set_safety מקבל ערך מחוץ להגדרה (E45/E46)'),
+    ('livebot.py', "                if key != 'loss_stop' and PL.loosens('live.safety.' + key, cur, value) and len(str(reason or '').strip()) < 4: return dict(ok=False, error='הרחבה של גבול בטיחות דורשת סיבה (לפחות כמה מילים)')", '                pass', 'test_v011_mb1a.py', 'M1: הרחבה של גבול בטיחות בלי סיבה'),
+    ('engine.py', "            elif reg_=='on': v_=r0_['value']\n        if bool_: v_=bool(v_); cur_=bool(ES(k_,True))", "            elif False: v_=r0_['value']\n        if bool_: v_=bool(v_); cur_=bool(ES(k_,True))", 'test_v011_mb1a.py', 'M1: מתג מנוע מקבל את הטקסט "false" כדלוק (בלי בדיקת הטיפוס)'),
+    ('guardian.py', "            if k == 'every_s' and m == 'on' and not ((PL._num(v) or 0) > 0): self.cfg['every_s'] = DEF['every_s']", '            pass', 'test_v011_mb1a.py', 'M1: השומר רץ בלולאה בלי הפסקה (every_s=0)'),
+    ('tradestate.py', '    if g0 is None and since is None:', '    if False:', 'test_v011_mb1a.py', 'M7: הפעלה ראשונה על קובץ מצב של שלב 0 נחשבת פגומה (עוברת להקטנה בלבד)'),
+    ('tradestate.py', '    if older or not valid(g0):', '    if older:', 'test_v011_mb1a.py', 'M7: חלק פגום של מצב השומרים נטען כמו שהוא (בלי בנייה מחדש)'),
+    ('tradestate.py', '        for x in (journal(t_from) if journal is not None else []):', '        for x in []:', 'test_v011_mb1a.py', 'M7: נפילה לעותק קודם בלי השינויים שביומן אחריו'),
+    ('livebot.py', "            try: data = json.dumps(self.st, ensure_ascii=False, default=str).encode('utf-8')      # serialised first: a failure leaves every file as it was", "            try: data = json.dumps({k: v for k, v in self.st.items() if k != 'guard_state'}, ensure_ascii=False, default=str).encode('utf-8')", 'test_v011_mb1a.py', 'M7: מצב השומרים לא נכתב באותה כתיבה של הספרים'),
+    ('tradestate.py', '    g = copy.deepcopy(g0); ops = advance(g, now, alive)', "    g = copy.deepcopy(g0); g['overrides'] = {}; g['holds'] = {}; ops = advance(g, now, alive)", 'test_v011_mb1a.py', 'M7: תפוגות של עקיפות והחזקות נטענות כ"אין" אחרי הפעלה מחדש'),
+    ('tradestate.py', "    for e in (g.get('ewma') or {}).values(): _decay(e, now)", '    pass', 'test_v011_mb1a.py', 'M7: EWMA נטען בלי דעיכה לפי הזמן שעבר'),
+    ('tradestate.py', "        if ok:\n            g['causes'].pop(k, None)", "        if True:\n            g['causes'].pop(k, None)", 'test_v011_mb1a.py', 'M7: סיבה מתבטלת בתום ה-TTL גם כשמי שהעלה אותה לא חי'),
+    ('tradestate.py', "            if r.get('src') != src or r.get('op') != 'add' or r.get('kind') not in KINDS or not r.get('cause') or str(r.get('cause')) == 'guard_fallback':", "            if r.get('src') != src or r.get('kind') not in KINDS or not r.get('cause'):", 'test_v011_mb1a.py', 'M7: דרישה של השומר או המנוע מסירה הגבלה או קובעת guard_fallback'),
+    ('auditlog.py', "            if _hash(prev, o) != h: return dict(ok=False, n=n, head=prev, bad=i, why='תוכן השורה שונה מהגיבוב שלה')", '            pass', 'test_v011_mb1a.py', 'T4: בדיקת השרשרת לא מחשבת את הגיבוב של כל שורה (שורה ישנה שנערכה עוברת)'),
+    ('auditlog.py', "    if by != 'user': return dict(ok=False, code='not_user', error='אישור נרשם רק מהדף שלך')", '    if False: return dict(ok=False)', 'test_v011_mb1a.py', 'T4: אישור נרשם גם בשם הסמכות או ה-AI'),
+    ('livebot.py', "            self._approve_page('safety', {key: value, 'was': cur, 'reason': str(reason or '')[:120]})      # V0.11 stage 1 (MB1A, T4)", '            pass', 'test_v011_mb1a.py', 'T4: שינוי מתג בדף בלי רשומת אישור (נראה כשינוי בדרך אחרת)'),
+    ('engine.py', "            if b_.st.get('mode')=='live': b_._block('manifest_would',txt_,sleeve='*',side='buy')", "            if b_.st.get('mode')=='live': b_.st['mode']='off'", 'test_v011_mb1a.py', 'T4: אישור שממתין אחרי שדרוג מכבה את הכסף האמיתי'),
+    ('auditlog.py', "        if P.get('key') == key: return dict(state='pending', would=would, diff=d, new=False)", '        pass', 'test_v011_mb1a.py', 'T4: אותו הבדל בטביעה נרשם שוב בכל בדיקה'),
+    ('auditlog.py', "        if r.get('by') == 'authority' and not gov_user:", '        if False:', 'test_v011_mb1a.py', 'T3: רשימת החידוש כוללת מסלול שהסמכות הפעילה במשפט שסיפקה לעצמה'),    # V0.11 stage 1, batch MB1B (mechanism foundations II): the development-rule bots D1, D2, D6, D9 (tools/ci/) and X2's PREREG check and trial counting
+    ('tools/ci/privscan.py', "        for m in TG.finditer(line): add('telegram_token', 'keys', i, m.group(0))", '        pass', 'test_v011_mb1b.py', 'D1: כלל טוקן הטלגרם כבוי (טוקן בקובץ לא נתפס)'),
+    ('tools/ci/frozencheck.py', '        try: ok = sha256_file(p) == h', '        try: ok = True', 'test_v011_mb1b.py', 'D2: השוואת הגיבוב של הקבצים הקפואים תמיד "שווה"'),
+    ('tools/ci/suitegate.py', "    return bool(row.get('timeout'))", '    return False', 'test_v011_mb1b.py', 'D6: פסק זמן נחשב כהצלחה'),
+    ('tools/ci/suitegate.py', "        if t['total'] < int(floor.get('total') or 0): add(", '        if False: add(', 'test_v011_mb1b.py', 'D6: מספר הבדיקות יורד בלי שהשער מכשיל'),
+    ('checkrun.py', "        return dict(pass_=0, fail=1, secs=round(time.time() - t0, 1), lines=[f'FAIL timeout: more than {timeout} seconds'], code=None, timeout=True)",
+     '        return dict(pass_=0, fail=0, secs=round(time.time() - t0, 1), lines=[], code=None)', 'test_v011_mb1b.py', 'D6: קובץ שנגמר לו הזמן נרשם כעבר'),
+    ('tools/ci/tmpleak.py', '    outside = [n for n in new if not is_run_root(n)]', '    outside = []', 'test_v011_mb1b.py', 'D9: בודק הדליפה מתעלם מפריטים מחוץ לתיקייה של ההרצה'),
+    ('tools/ci/tmproot.py', "            for k in ('TMPDIR', 'TEMP', 'TMP'): e[k] = p", '            pass', 'test_v011_mb1b.py', 'D9: הבדיקות לא מקבלות את התיקייה הזמנית של ההרצה (TMPDIR) והתיקיות שלהן נשארות'),
+    ('checkrun.py', '            if sub: R.remove_sub(sub)', '            pass', 'test_v011_mb1b.py', 'D9: מה שקובץ בדיקה השאיר לא מתרוקן אחריו (התיקייה של ההרצה גדלה לאורך כל ההרצה)'),
+    ('tools/ci/tmproot.py', '        if not m or not os.path.isdir(p) or not is_root(p): continue', '        if not m or not os.path.isdir(p): continue', 'test_v011_mb1b.py', 'D9: ניקוי התיקיות הישנות מוחק תיקייה בלי הסימן של הבדיקות'),
+    ('tests/mutate.py', '                if sub: env.update(' + "{k: os.path.join(sub, 'tmp') for k in ('TMPDIR', 'TEMP', 'TMP')})", '                pass', 'test_v011_mb1b.py', 'D9: הבדיקות של מוטציה כותבות לתיקייה הזמנית של המערכת'),
+    ('trials.py', "        if mode == 'on': raise PreregRefused('no_prereg' if label in (None, 'confirmatory') else 'no_label')", '        pass', 'test_v011_mb1b.py', 'X2: ריצת מחקר בלי רישום מוקדם (PREREG) רצה'),
+    ('trials.py', "hit = next((x for x in B if x['sha'].startswith(want)), None)", 'hit = B[0]', 'test_v011_mb1b.py', 'X2: קטע ששונה אחרי הרישום המוקדם מתקבל (בלי בדיקת הגיבוב)'),
+    ('trials.py', "    if old:\n        key = f'{k}|rerun{len(old)}'", "    if False:\n        key = f'{k}|rerun{len(old)}'", 'test_v011_mb1b.py', 'X2: ריצה חוזרת לא נספרת'),
+    ('trials.py', '                if os.path.getsize(self.path) != self._sz: self._rows = None', '                pass', 'test_v011_mb1b.py', 'X2: ריצה שנרשמה ביומן מתוך המפעל לא נספרת ביומן של המנוע עד הפעלה מחדש'),
+    ('factory.py', '        run_ = self._trial_run(idea, px)', '        run_ = None', 'test_v011_mb1b.py', 'X2: הבדיקה היומית של המפעל לא נספרת ביומן הניסיונות'),
+    ('engine.py', "    if k_=='hygiene': TRLM.set_hygiene(v_)", '    pass', 'test_v011_mb1b.py', 'X2: שינוי מתג ההיגיינה בדף לא מגיע לריצות המחקר'),
+    ('tools/ci/prereg_order.py', '        if not any(before(p, rc) for p in pc):', '        if False:', 'test_v011_mb1b.py', 'X2: תוצאה שנשמרה לפני הרישום המוקדם עוברת ב-CI'),
+    # V0.11 stage 1, batch P58 (the owner's decision, task 58): the minimum move in place of fees, the rules page, the tax profile
+    ('minmove.py', "    u = stage0 if m in ('off', 'shadow') else pol", '    u = stage0', 'test_v011_p58.py', 'P58: מצב on לא משנה דבר: העמלה ממשיכה לקבוע בכל החלטה'),
+    ('minmove.py', "    return any(r['lower'] for r in rows), rows", '    return False, rows', 'test_v011_p58.py', 'P58: שינוי שמוריד רצפה בכסף אמיתי לא נחשב אגרסיבי (חל מיד בלי 24 שעות)'),
+    ('minmove.py', "        if not (lo <= x <= hi): return dict(ok=False, code='bad_value',", "        if False: return dict(ok=False, code='bad_value',", 'test_v011_p58.py', 'P58: תנועה מינימלית מחוץ לגבולות (0.05%) מתקבלת מהדף'),
+    ('harvest.py', '        return 2 * self.fee + .003 if self.mfloor is None else float(self.mfloor)', '        return 2 * self.fee + .003', 'test_v011_p58.py', 'P58: הסולם של הקציר מתעלם מרצפת המדיניות'),
+    ('livebot.py', "                if mm_['mode'] in ('on', 'measured'): L.mfloor = mm_['use']", '                pass', 'test_v011_p58.py', 'P58: מנה אמיתית של הקציר מקבלת יעד מהעמלה גם כשהמדיניות פעילה'),
+    ('livebot.py', "                    if abs(w_ - lot['tp']) > 1e-9: self._mm_rec(", '                    if False: self._mm_rec(', 'test_v011_p58.py', 'P58: בצל לא נרשם מה התנועה המינימלית הייתה משנה ביעד של מנה אמיתית'),
+    ('livebot.py', "        if mm_['mode'] in ('on', 'measured'): S.mfloor = mm_['use']", '        pass', 'test_v011_p58.py', 'P58: סולם הנייר של הקציר לא עוקב אחרי הרצפה של המדיניות'),
+    ('livebot.py', "            if mm_['mode'] in ('on', 'measured') and tp < float(mm_['use']): tp = float(mm_['use'])", '            if False: pass', 'test_v011_p58.py', 'P58: יעד נמדד של התנודה מתחת לתנועה המינימלית נשאר כשהמדיניות פעילה'),
+    ('missed.py', "    need = NEED if mm_ is None or mm_['mode'] == 'shadow' else float(mm_['use'])", '    need = NEED', 'test_v011_p58.py', 'P58: דוח הפספוסים סופר לפי 0.51% גם כשהתנועה המינימלית פעילה'),
+    ('missed.py', '            if wneed is not None and max(mu, md) >= wneed: would[lab] = would.get(lab, 0) + 1', '            pass', 'test_v011_p58.py', 'P58: בצל הדוח לא אומר כמה חלונות התנועה המינימלית הייתה סופרת'),
+    ('board.py', "        s0_ = mm['mode'] in ('off', 'shadow'); th_ = ROUND_TRIP + .0005 if s0_ else float(mm['use'])", "        s0_ = mm['mode'] in ('off', 'shadow'); th_ = ROUND_TRIP + .0005", 'test_v011_p58.py', 'P58: שער העלות בלוח נשאר 0.55% כשהתנועה המינימלית פעילה'),
+    ('engine.py', "    if agg_ and ES('rules_gov',True) and gov_delay_on():", '    if False:', 'test_v011_p58.py', 'P58: שינוי אגרסיבי בדף הכללים חל מיד בלי 24 השעות'),
+    ('engine.py', "    if not CNSN.ok('rules_edit',b.get('confirm')): return dict(ok=False,error=CNSN.err('rules_edit'),need_confirm=True)", '    pass', 'test_v011_p58.py', 'P58: שינוי בדף הכללים בלי אישור בלחיצה'),
+    ('engine.py', '            if mx_<=1e-9: continue', '            if True: continue', 'test_v011_p58.py', 'P58: אין התראה כש-CEX.IO מתחילה לגבות עמלה'),
+    ('engine.py', "            elif k_.startswith('rules:'): r_=_gov_rules_apply(k_,p_)", '            elif False: pass', 'test_v011_p58.py', 'P58: שינוי מדף הכללים שהמתין 24 שעות לא מופעל'),
+    ('engine.py', "        try: s['fee_hidden']=True; s['min_move']=", "        try: s['fee_hidden_x']=True; s['min_move']=", 'test_v011_p58.py', 'P58: הסקירה ממשיכה להראות את שיעור העמלה במקום התנועה המינימלית'),
+    ('engine.py', "            try: x_.cfg['move_policy']=dict(conf.get('move_policy') or {})", '            try: pass', 'test_v011_p58.py', 'P58: שינוי של התנועה המינימלית בדף לא מגיע לחשבונות עד הפעלה מחדש'),
+    ('engine.py', "                        if 'fee' in str(fk_).lower() and 'balance' in str(fk_).lower() and n_usd_>0 and float(fv_ or 0)>0: rs_.append(float(fv_)/n_usd_)", '                        pass', 'test_v011_p58.py', 'P58: עמלה שנלקחה מיתרת עמלות (מבצע) לא מעוררת התראה'),
+    ('markouts.py', '    if fee_hidden:', '    if False:', 'test_v011_p58.py', 'P58: דוח העלויות השבועי ממשיך להראות את שיעור העמלה'),
+    # V0.11 stage 1, batch H61 (the owner's decision, task 61): the harvest's R3 gate measured on paper (the ledger, the buying shadow, the softened gate, rule G1)
+    ('hvgate.py', "    if t <= T_SIG: return 0., 'r3_sig_neg'", "    if False: return 0., 'r3_sig_neg'", 'test_v011_h61.py', 'H61: השער המרוכך קונה רבע מנה גם כש-t של R3 שלילי מובהק'),
+    ('hvgate.py', "    if variant == 'gated': return 0., 'r3_fail'", "    if False: return 0., 'r3_fail'", 'test_v011_h61.py', 'H61: סולם הנייר "עם השער" קונה כשהמבחן R3 נכשל (ההשוואה לא מודדת את השער)'),
+    ('hvgate.py', "        if lo < rp * (1 - th): px = rp; lv = rp; fee = mk; kind = 'maker'", "        if lo < rp: px = rp; lv = rp; fee = mk; kind = 'maker'", 'test_v011_h61.py', 'H61: קנייה ממתינה בנייר מתמלאת כשהמחיר רק נוגע במדרגה (בלי המעבר הנמדד)'),
+    ('hvgate.py', "    elif lv >= ask: px = ask; fee = tk; kind = 'taker'", "    elif lv >= ask: px = ask; fee = mk; kind = 'taker'", 'test_v011_h61.py', 'H61: קנייה במחיר השוק בנייר משלמת את עמלת המייקר במקום הטייקר הנמדדת'),
+    ('hvgate.py', '        if agree < 75: th = THROUGH[2]', '        if agree < 75: th = THROUGH[0]', 'test_v011_h61.py', 'H61: בדיקת המילוי על הטייפ אומרת שהמילויים אופטימיים, והמעבר לא גדל'),
+    ('hvgate.py', "    elif J.get('passed'): out['verdict'] = 'costs'", "    elif False: out['verdict'] = 'costs'", 'test_v011_h61.py', 'H61: כלל G1 לא מוצא לעולם שהשער עולה כסף (אין הצעה)'),
+    ('hvgate.py', "        if c.get('verdict') not in ('too_few',) and c['closed_days'] < RULE['min_closed_days']: c['verdict'] = 'no_evidence'", "        if False: c['verdict'] = 'no_evidence'", 'test_v011_h61.py', 'H61: פסק דין על השער גם כשהוא כמעט לא היה סגור'),
+    ('hvgate.py', "    if due and G.get('last_eval') != due and str(day) >= str(due):", '    if due and str(day) >= str(due):', 'test_v011_h61.py', 'H61: הצעה חדשה בכל יום אחרי תאריך ההערכה, לא פעם אחת לתאריך'),
+    ('hvgate.py', "        elif e[0] == 'sell' and int(e[1]) > seq0:", '        elif False:', 'test_v011_h61.py', 'H61: קנייה שדולגה ונמכרה ביעד שלה נשארת בפנקס כפתוחה'),
+    ('hvgate.py', "        elif px: w_ += float(r['q']) * float(px) * (1 - float(maker)); n_open += 1", "        elif px: w_ += float(r['q']) * float(px); n_open += 1", 'test_v011_h61.py', 'H61: השווי של הקניות שדולגו בלי עמלת המכירה'),
+    ('hvgate.py', "    if size < 1 and mn > 0 and amt < mn: amt = min(full, mn); how = 'min_raised'", "    if False: amt = min(full, mn); how = 'min_raised'", 'test_v011_h61.py', 'H61: רבע מנה מתחת למינימום של הבורסה: השער המרוכך לא קונה ביתרה קטנה'),
+    ('hvgate.py', "    elif rest is not None: rest['rest'] = lv; return ev            # placed now: it can fill from the next step", "    elif False: rest['rest'] = lv; return ev", 'test_v011_h61.py', 'H61: קנייה ממתינה בנייר נרשמת כקנייה בשוק כשהמחיר עובר את המדרגה'),
+    ('hvgate.py', "        if v != 'gated' and g:", '        if False:', 'test_v011_h61.py', 'H61: סולם שנדלק מאוחר מתחיל מאפס ולא מהעתק של הסולם עם השער'),
+    ('livebot.py', "            closed = bool(R and mode == 'real' and self.st.get('mode') == 'live' and self.safe('hv_test_gate', True) and p_ is False)", "            closed = bool(R and mode == 'real' and self.st.get('mode') == 'live' and p_ is False)", 'test_v011_h61.py', 'H61: פנקס השער רושם דילוגים גם כששער המבחן כבוי והסולם קונה'),
+    ('livebot.py', 'k = (str(code), str(sleeve)) if key is None else tuple(str(x_) for x_ in key)', 'k = (str(code), str(sleeve))', 'test_v011_h61.py', 'H61: שתי קניות שדולגו ב-5 דקות נרשמות כשורה אחת ופעימה'),
+    ('livebot.py', "                    self._block('hv_test_would', ", "                    (lambda *a_, **k_: None)('hv_test_would', ", 'test_v011_h61.py', 'H61: קנייה שדולגה לא נרשמת ביומן החסימות (דוח הפער לא מתמחר אותה)'),
+    ('livebot.py', "                out['next_if_pass'] = dict(level=R.get('next_level'),", "                out['next_if_pass'] = dict(level=None,", 'test_v011_h61.py', 'H61: הלוח לא אומר את המדרגה הבאה אם המבחן יעבור'),
+    ('livebot.py', "        want = (({'gated', 'buy'} if buy_ else set()) | ({'gated', 'soft'} if soft_ else set()))", "        want = (({'gated', 'buy'} if buy_ else set()) | set())", 'test_v011_h61.py', 'H61: השער המרוכך לא רץ גם כשהמתג שלו בצל'),
+    ('livebot.py', '            elif E:\n                self._hv_gate_end(h, q,', '            elif False:\n                self._hv_gate_end(h, q,', 'test_v011_h61.py', 'H61: הפרק של השער לא נסגר כשהמבחן עובר שוב'),
+    ('livebot.py', '        if self._hv_gate_on():\n            # V0.11 stage 1 (H61, hvgate.py)', '        if False:\n            # V0.11 stage 1 (H61, hvgate.py)', 'test_v011_h61.py', 'H61: הצלליות של שער המבחן לא רצות בכלל'),
+    ('engine.py', "    for p_ in r_.get('new') or []:", '    for p_ in []:', 'test_v011_h61.py', 'H61: הצעה על השער לא נשלחת לבעלים'),
+    ('engine.py', '        if b_ is None or not b_._hv_gate_on(): return None', '        if b_ is None: return None', 'test_v011_h61.py', 'H61: כל המתגים כבויים והלוח עדיין מקבל את החלק של השער'),
+    ('engine.py', "        if x_.get('value'): vals[HVG.FAM_KEY[v_]]=float(x_['value']); n_+=1", "        if False: vals[HVG.FAM_KEY[v_]]=float(x_['value']); n_+=1", 'test_v011_h61.py', 'H61: סולמות הנייר של השער לא נרשמים כמשפחות של הלולאה'),
+    ('gapaudit.py', '    hv_test_would=_g(', '    hv_test_wouldx=_g(', 'test_v011_h61.py', 'H61: הקוד hv_test_would לא רשום בפנקס השערים'),
+    ('policy.py', "'hv_soft_gate': (('off', 'shadow'), None, False)}", "'hv_soft_gate': (('off', 'shadow', 'on'), None, False)}", 'test_v011_h61.py', 'H61: השער המרוכך מקבל "on" מהדף (כסף אמיתי בלי הצעה שאושרה)'),
+    ('hvgate.py', "    if since: j_ = j_[[str(x)[:10] > str(since)[:10] for x in j_]]", '    pass', 'test_v011_h61.py', 'H61: סולם שהתחיל מחדש נשפט עם הקפיצה של ההתחלה כתשואה יומית'),
 ]
 
 
-def main():
-    py = sys.executable; res = []; t0 = time.time()
-    for f, a, b, test, he in MUT:
-        d = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, 'app'), os.path.join(d, 'app')); shutil.copytree(here, os.path.join(d, 'tests')); shutil.copy(os.path.join(ROOT, 'config.example.json'), d)
-        # V0.10: and frozen/ (read only): the engine tests (eng993.make_home: test_v004, test_v006_money/_loop/_research, test_v007_aitools, ...) copy it
-        # into their bot folder. Without it they stopped at the copy before any check, and every break they were meant to notice counted as caught.
-        shutil.copytree(os.path.join(ROOT, 'frozen'), os.path.join(d, 'frozen'), ignore=shutil.ignore_patterns('__pycache__'))
-        if os.path.exists(os.path.join(ROOT, 'HISTORY.cmd')): shutil.copy(os.path.join(ROOT, 'HISTORY.cmd'), d)
-        p = os.path.join(d, 'app', f); t = open(p, encoding='utf-8').read()
-        if t.count(a) != 1: res.append(dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({t.count(a)})')); shutil.rmtree(d, ignore_errors=True); continue
-        open(p, 'w', encoding='utf-8').write(t.replace(a, b)); mr = os.path.join(d, 'app', 'mutation_report.json')
-        if not os.path.exists(mr): json.dump(dict(n=len(MUT), caught=len(MUT), missed=[]), open(mr, 'w'))
-        try:
-            r = subprocess.run([py, '-X', 'utf8', os.path.join(d, 'tests', test)], capture_output=True, text=True, timeout=2400, env=dict(os.environ, BOT_HALT_MODE='stop', BOT_NO_CONTINUE='1'))
-            rc, so = r.returncode, r.stdout
-        except subprocess.TimeoutExpired: rc, so = 124, 'FAIL timeout (a broken loop is caught too)'
-        failed = [l[5:90] for l in so.splitlines() if l.startswith('FAIL ')]; res.append(dict(file=f, he=he, test=test, caught=bool(rc != 0), by=failed[:2]))
-        print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True); shutil.rmtree(d, ignore_errors=True)
+def _root():
+    """V0.11 stage 1 (MB1B, D9): this run's temporary root (tools/ci/tmproot.py), or None when the tools folder is not there"""
+    try:
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'ci')); import tmproot as TMR
+        return TMR.Root('mutate', log=print).start()
+    except Exception as e: print('(no temporary root:', type(e).__name__, '- each mutant uses the system temporary folder as before)'); return None
+
+
+def _target(d, f):
+    """the file an entry breaks, in the copy: app/<f>, or a path from the bot folder for the CI bots (tools/ci/...)"""
+    return os.path.join(d, f) if f.startswith(('tools/', 'tests/')) else os.path.join(d, 'app', f)
+
+
+def main(only=None):
+    py = sys.executable; res = []; t0 = time.time(); R = _root(); L = [m for m in MUT if only is None or m[3] in only or m[0] in only]
+    try:
+        for i, (f, a, b, test, he) in enumerate(L):
+            # V0.11 (MB1B, D9): each mutant's copy and its suite's temporary files live in one sub-root of the run's root, removed with it
+            # (also after a timeout); stage 0 (tmp_root off): a mkdtemp() copy, and the suite's own temporary files stayed behind
+            sub = R.sub(f'm{i}') if R is not None and R.path else None
+            d = os.path.join(sub, 'copy') if sub else tempfile.mkdtemp(); os.makedirs(d, exist_ok=True)
+            try:
+                shutil.copytree(os.path.join(ROOT, 'app'), os.path.join(d, 'app')); shutil.copytree(here, os.path.join(d, 'tests')); shutil.copy(os.path.join(ROOT, 'config.example.json'), d)
+                # V0.10: and frozen/ (read only): the engine tests (eng993.make_home: test_v004, test_v006_money/_loop/_research, test_v007_aitools, ...) copy it
+                # into their bot folder. Without it they stopped at the copy before any check, and every break they were meant to notice counted as caught.
+                shutil.copytree(os.path.join(ROOT, 'frozen'), os.path.join(d, 'frozen'), ignore=shutil.ignore_patterns('__pycache__'))
+                # V0.11 (MB1B): and tools/ (the CI bots and the harness's temporary root), so the bots' own entries break a copy and their self-tests run
+                if os.path.isdir(os.path.join(ROOT, 'tools')): shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(d, 'tools'), ignore=shutil.ignore_patterns('__pycache__'))
+                if os.path.exists(os.path.join(ROOT, 'HISTORY.cmd')): shutil.copy(os.path.join(ROOT, 'HISTORY.cmd'), d)
+                p = _target(d, f); t = open(p, encoding='utf-8').read()
+                if t.count(a) != 1: res.append(dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({t.count(a)})')); continue
+                open(p, 'w', encoding='utf-8').write(t.replace(a, b)); mr = os.path.join(d, 'app', 'mutation_report.json')
+                if not os.path.exists(mr): json.dump(dict(n=len(MUT), caught=len(MUT), missed=[]), open(mr, 'w'))
+                env = dict(os.environ, BOT_HALT_MODE='stop', BOT_NO_CONTINUE='1')
+                if sub: env.update({k: os.path.join(sub, 'tmp') for k in ('TMPDIR', 'TEMP', 'TMP')})
+                try:
+                    r = subprocess.run([py, '-X', 'utf8', os.path.join(d, 'tests', test)], capture_output=True, text=True, timeout=2400, env=env)
+                    rc, so = r.returncode, r.stdout
+                except subprocess.TimeoutExpired: rc, so = 124, 'FAIL timeout (a broken loop is caught too)'
+                failed = [l[5:90] for l in so.splitlines() if l.startswith('FAIL ')]; res.append(dict(file=f, he=he, test=test, caught=bool(rc != 0), by=failed[:2]))
+                print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True)
+            finally:
+                if sub: R.remove_sub(sub)
+                else: shutil.rmtree(d, ignore_errors=True)
+    finally:
+        if R is not None: R.close()
     out = dict(n=len(res), caught=sum(1 for x in res if x['caught']), missed=[x['he'] for x in res if not x['caught']], rows=res, made=time.strftime('%Y-%m-%d', time.gmtime()), secs=round(time.time() - t0))
-    json.dump(out, open(os.path.join(ROOT, 'app', 'mutation_report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print('caught', out['caught'], 'of', out['n'], 'missed', out['missed'])
+    if only is None: json.dump(out, open(os.path.join(ROOT, 'app', 'mutation_report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('caught', out['caught'], 'of', out['n'], 'missed', out['missed'])
+    return out
 
 
-if __name__ == '__main__': main()
+if __name__ == '__main__': main(set(sys.argv[1:]) or None)       # V0.11 (MB1B): python tests/mutate.py <test file or broken file> ... runs only those entries (the report is written only by a full run)

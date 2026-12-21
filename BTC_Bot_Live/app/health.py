@@ -35,6 +35,158 @@ PRIO = {'reconcile': 0, 'verify': 1, 'snap': 1, 'brain': 2, 'expect': 2, 'learne
 WAIT_RECHECK_S = 120.
 MONEY_WAIT_MAX_S = 600.
 
+# V0.11 stage 1, batch F3 (FB-12, FB-13, FB-14 of the owner's V0.10 run: the money path 65-384 s a bar, forecast 226 s and live_plan 98 s;
+# the lab 406 rules in 1395 s and 'round 13 in 1553.6 s'; 356 MB free of 4 GB).
+# The cause found in the code: research runs in threads of the engine's own process, and its inner loops are numba functions compiled without
+# nogil (lablive, measure, learn28) and long C calls (pandas, sorting, json). Such a call keeps the interpreter lock for its whole length, so the
+# money step's thread runs one 5 ms slice between two of them. The frozen V4 forecast that takes 0.3 s alone took 50 s beside one numba thread
+# in the test harness (tests/test_v011_f3.py, FB-13a): the money step was waiting, not computing. 9.9.4's busy_fn only kept a job from STARTING
+# during the money step; a job that started before it (the lab's 23 minutes) ran through every money step after.
+# Now (jobs.research_gate, default 'idle'): a research job (RESEARCH below: the products reach real money only through the owner's approval,
+# never by themselves) starts only when no money step runs, and its loops call checkpoint() between units of work (a rule, a frame, a part),
+# which waits while a money step runs; the money step itself never waits for anything here (checkpoint and money_wait return at once in its
+# thread). jobs.research_duty (default 0.5): a research thread uses at most that share of the wall clock (it sleeps at its checkpoints when it
+# used more), so a 2-core PC keeps a core for the money step and the pages. jobs.research_gate 'night': research starts only in
+# jobs.night_hours (local time). jobs.research_budget_s: a run longer than that is recorded as over budget (a record: nothing is cut, the
+# owner's 9.9.4 rule). jobs.ram_guard_mb (FB-14): a research job waits while the computer's free physical memory is below it (instead of
+# running from the page file, which pushed the money step's memory out), at most jobs.ram_guard_max_h hours. 'off' = stage 0 exactly.
+RESEARCH = frozenset(('lab_job', 'opps', 'allhz_build', 'path9_train', 'ruletest', 'obmodel', 'analog', 'brain_shadow', 'rc99_hourly', 'tfsim',
+                      'models28', 'learn28', 'research28', 'hist28_verify', 'measure28', 'gap28', 'magnitude', 'unified28', 'eth', 'missed',
+                      'hist_all', 'markouts', 'venue_agg', 'learner', 'arena', 'multi', 'replay', 'super'))
+# never in RESEARCH (they feed the plan for real money, or the books): reconcile, verify, snap, auto_backup, onchain_check, expect, brain, loop,
+# swing, lab_step, lessons28, hist28, hist28_build, aisuper, the views' refreshes (tests/test_v011_f3.py FB-13g holds it)
+GATE = dict(mode='off', duty=0., budget_s=0., night=(1, 6), ram_mb=0., ram_max_h=6., money_thread=None, since=None, bars=0, waits=0, wait_s=0.,
+            duty_s=0., passed=0, step_waits=0, step_passed=0, at_begin=[], active={}, waiting=set(), last=None)
+MONEY_IDLE = threading.Event(); MONEY_IDLE.set()
+_GL = threading.Lock()
+
+
+def configure(jobs_cfg):
+    """the engine's config.json "jobs" section: research_gate ('off' | 'idle' | 'night'), research_duty, research_budget_s, night_hours,
+    ram_guard_mb, ram_guard_max_h"""
+    c = jobs_cfg or {}
+    m = str(c.get('research_gate', 'idle') or 'off').lower(); GATE['mode'] = m if m in ('off', 'idle', 'night') else 'idle'
+    try: GATE['duty'] = min(1., max(0., float(c.get('research_duty', .5) or 0.)))
+    except Exception: GATE['duty'] = .5
+    try: GATE['budget_s'] = max(0., float(c.get('research_budget_s', 3600) or 0.))
+    except Exception: GATE['budget_s'] = 3600.
+    try: h = c.get('night_hours') or [1, 6]; GATE['night'] = (int(h[0]) % 24, int(h[1]) % 24)
+    except Exception: GATE['night'] = (1, 6)
+    try: GATE['ram_mb'] = max(0., float(c.get('ram_guard_mb', 700) or 0.))
+    except Exception: GATE['ram_mb'] = 700.
+    try: GATE['ram_max_h'] = max(0., float(c.get('ram_guard_max_h', 6) or 0.))
+    except Exception: GATE['ram_max_h'] = 6.
+    return dict(GATE)
+
+
+def money_busy_now():
+    """a money step runs now (cleared by money_end; one that never ended counts as over after MONEY_WAIT_MAX_S)"""
+    s = GATE.get('since')
+    return (not MONEY_IDLE.is_set()) and s is not None and time.time() - s < MONEY_WAIT_MAX_S
+
+
+def money_begin():
+    """the engine's money step starts (cycle_start): research waits at its checkpoints until money_end"""
+    with _GL:
+        GATE.update(money_thread=threading.current_thread(), since=time.time(), step_waits=0, step_passed=0, bars=GATE['bars'] + 1,
+                    at_begin=sorted(n for i, n in GATE['active'].items() if i not in GATE['waiting']))
+        MONEY_IDLE.clear()
+
+
+def money_end():
+    """the money step ended (its plans were delivered, or the bar failed): research goes on. Returns what research did meanwhile: the
+    research jobs that were running when the step began, how many checkpoints waited, and how many were passed during the step (only
+    with the gate off: that is the overlap that slowed the step)."""
+    with _GL:
+        if GATE.get('since') is None: return None
+        out = dict(research=list(GATE['at_begin']), paused=GATE['step_waits'], passed=GATE['step_passed'], gate=GATE['mode'],
+                   secs=round(time.time() - GATE['since'], 2))
+        GATE.update(since=None, last=out); MONEY_IDLE.set()
+    return out
+
+
+def money_wait(max_s=None):
+    """any thread but the money step's: wait while a money step runs (at most max_s, default MONEY_WAIT_MAX_S). Seconds waited."""
+    if threading.current_thread() is GATE.get('money_thread') or not money_busy_now(): return 0.
+    t0 = time.time(); left = MONEY_WAIT_MAX_S - (t0 - float(GATE.get('since') or t0)); w = min(float(MONEY_WAIT_MAX_S if max_s is None else max_s), max(0., left))
+    MONEY_IDLE.wait(w); return time.time() - t0
+
+
+def checkpoint(name=None):
+    """research loops call this between two units of work (a rule, a frame, a part). Returns at once when no money step runs (and the
+    research gate is off: stage 0); otherwise waits until the money step ended. In a research job's thread it also keeps the CPU budget
+    (jobs.research_duty). Never waits in the money step's own thread. Seconds waited or slept."""
+    if GATE['mode'] == 'off':
+        if money_busy_now() and threading.current_thread() is not GATE.get('money_thread'):
+            with _GL: GATE['passed'] += 1; GATE['step_passed'] += 1
+        return 0.
+    me = threading.current_thread()
+    if me is GATE.get('money_thread') and money_busy_now(): return 0.
+    waited = 0.
+    if money_busy_now():
+        i = threading.get_ident()
+        with _GL: GATE['waiting'].add(i); GATE['waits'] += 1; GATE['step_waits'] += 1
+        try: waited = money_wait()
+        finally:
+            with _GL: GATE['waiting'].discard(i); GATE['wait_s'] += waited
+        _job_add('money_waits', 1, 'money_wait_s', waited)
+    if GATE['duty'] > 0 and GATE['duty'] < 1 and getattr(CTX, 'research', False):
+        c = time.thread_time(); w = time.monotonic(); win = getattr(CTX, 'win', None)
+        if win is None or waited > 0 or w - win[1] > 60: CTX.win = (c, w)
+        else:
+            need = (c - win[0]) / GATE['duty'] - (w - win[1])
+            if need > .05:
+                s = min(need, 30.); time.sleep(s); waited += s
+                with _GL: GATE['duty_s'] += s
+                _job_add('duty_s', s)
+    return waited
+
+
+def _job_add(*kv):
+    """adds to the running research job's own record (Heavy.jobs) through the thread's context"""
+    h = getattr(CTX, 'heavy', None); n = getattr(CTX, 'job', None)
+    if h is None or not n: return
+    try:
+        with h.lock:
+            j = h.jobs.setdefault(n, dict(name=n, label=h.NAMES.get(n, n), runs=0, fails=0, postponed=0))
+            for k, v in zip(kv[::2], kv[1::2]): j[k] = round(float(j.get(k) or 0) + float(v), 2)
+    except Exception: pass
+
+
+def in_night(now=None):
+    """jobs.night_hours [from, to) in the computer's local time (a window over midnight wraps)"""
+    h0, h1 = GATE['night']; h = time.localtime(time.time() if now is None else now).tm_hour
+    return (h0 <= h < h1) if h0 <= h1 else (h >= h0 or h < h1)
+
+
+def to_night(now=None):
+    """seconds until the next night window opens"""
+    now = time.time() if now is None else now; lt = time.localtime(now); h0 = GATE['night'][0]
+    s = ((h0 - lt.tm_hour) % 24) * 3600 - lt.tm_min * 60 - lt.tm_sec
+    return float(s if s > 0 else s + 86400)
+
+
+def research_thread(name, fn):
+    """a raw research thread of the engine (arena, multi, replay, super): it starts only when no money step runs, and its checkpoints keep
+    the budget. Returns the function to give threading.Thread."""
+    def run(*a, **k):
+        if GATE['mode'] != 'off' and name in RESEARCH: money_wait()
+        CTX.research = GATE['mode'] != 'off' and name in RESEARCH; CTX.win = None; i = threading.get_ident()
+        with _GL: GATE['active'][i] = name
+        try: return fn(*a, **k)
+        finally:
+            CTX.research = False
+            with _GL: GATE['active'].pop(i, None)
+    return run
+
+
+def gate_view():
+    with _GL:
+        g = {k: v for k, v in GATE.items() if k not in ('money_thread', 'active', 'waiting')}
+        g['running'] = sorted(GATE['active'].values()); g['busy'] = money_busy_now(); g['waiting_n'] = len(GATE['waiting'])
+    g['night'] = list(g['night']); g['research'] = sorted(RESEARCH); g['wait_s'] = round(g['wait_s'], 1); g['duty_s'] = round(g['duty_s'], 1)
+    return g
+
 
 def _win_mem():
     import ctypes, ctypes.wintypes as w
@@ -181,6 +333,8 @@ class Heavy:
         on the next bar). A job that fails on memory is retried at once at half the scale (down to 1/8), then again after retry_s
         (doubling up to an hour) for as long as tries allows (-1 = until it succeeds). HLT.scale() tells a job its scale; a child process
         gets it as BOT_SCALE with fewer threads."""
+        rs_ = GATE['mode'] != 'off' and name in RESEARCH          # V0.11 F3 (jobs.research_gate): a research job (see RESEARCH above)
+        if rs_ and GATE['mode'] == 'night' and self._research_defer(name, fn, a, kw, wait, need_mb, retry_s, tries, exclusive, 'night'): return None
         need = self.need(name, need_mb)
         m = self.mem_fn(); ok, why, mode = self.allow(name, need, m); sc = float(_scale if _scale is not None else self._scale)
         if self.full_size and not ok:                    # 9.9.4: waits for memory at full size (never smaller), rechecked soon
@@ -193,6 +347,9 @@ class Heavy:
                     self.run(name, fn, *a, wait=wait, need_mb=need_mb, retry_s=retry_s, tries=tries - 1 if tries > 0 else tries, exclusive=exclusive, **kw)
                 t_ = threading.Timer(min(retry_s, WAIT_RECHECK_S), again); t_.daemon = True; t_.start()
             self.save(); return None
+        # V0.11 F3 (FB-14, jobs.ram_guard_mb): where the 9.9.4 policy would run a research job from the page file, it waits for physical memory
+        if rs_ and self._research_defer(name, fn, a, kw, wait, need_mb, retry_s, tries, exclusive, 'ram', m): return None
+        if rs_: money_wait()                                     # it starts when no money step runs (also the jobs that do not take the slot)
         if mode in ('lite', 'tight'): gc.collect()
         got = False
         if exclusive:
@@ -205,8 +362,15 @@ class Heavy:
         t0 = time.time(); m0 = (m or {}).get('proc_mb'); stop = threading.Event(); smp = {}
         th = threading.Thread(target=self._sample, args=(name, stop, smp), daemon=True); th.start()
         prev = getattr(CTX, 'scale', 1.); CTX.scale = sc; CTX.mode = mode; low = mode != 'ram' and _low_priority(True)
+        prv_ = (getattr(CTX, 'research', False), getattr(CTX, 'heavy', None), getattr(CTX, 'job', None)); tid_ = threading.get_ident()
+        if rs_:                                                  # V0.11 F3: its checkpoints keep the budget and count into its record
+            CTX.research = True; CTX.win = None; CTX.heavy = self; CTX.job = name; low = _low_priority(True) or low
+            with _GL: GATE['active'][tid_] = name
         try:
             r = fn(*a, **kw)
+            if rs_ and GATE['budget_s'] > 0 and time.time() - t0 > GATE['budget_s']:      # V0.11 F3: a record (nothing is cut)
+                j1_ = self.jobs.get(name, {}); self._rec(name, over_budget=j1_.get('over_budget', 0) + 1, last_over_s=round(time.time() - t0, 1))
+                self.log('job over its time budget', name, round(time.time() - t0), 's', 'budget', GATE['budget_s'])
             j0 = self.jobs.get(name, {}); used = None if (m0 is None or smp.get('peak') is None) else max(0., smp['peak'] - m0)
             lm = j0.get('learned_mb'); lm2 = used if lm is None and used is not None else (lm if used is None else round(.7 * lm + .3 * used, 1))
             self._rec(name, runs=j0.get('runs', 0) + 1, last_ok=time.strftime('%Y-%m-%d %H:%M'), last_s=round(time.time() - t0, 1),
@@ -238,11 +402,42 @@ class Heavy:
             return None
         finally:
             stop.set(); CTX.scale = prev
+            if rs_:
+                CTX.research, CTX.heavy, CTX.job = prv_
+                with _GL: GATE['active'].pop(tid_, None)
             if low: _low_priority(False)
             if got:
                 self.running = None; self.sem.release()
                 with self.cond: self.cond.notify_all()
             self.save()
+
+    def _research_defer(self, name, fn, a, kw, wait, need_mb, retry_s, tries, exclusive, kind='night', m=None):
+        """V0.11 F3: a research job outside the night window (jobs.research_gate 'night'), or while the computer's free physical memory is
+        below jobs.ram_guard_mb (FB-14; for at most jobs.ram_guard_max_h hours from its first wait), starts again later. True = deferred.
+        The deferral uses none of the job's tries; one waiting chain per job."""
+        now = time.time(); j0 = self.jobs.get(name, {}); why = None; d = WAIT_RECHECK_S
+        if kind == 'night':
+            if GATE['mode'] == 'night' and not in_night(now): why = 'night'; d = to_night(now) + 5.
+            else: return False
+        elif GATE['ram_mb'] > 0:
+            try: free = (m if m is not None else (self.mem_fn() or {})).get('free_mb')
+            except Exception: free = None
+            ws = j0.get('ram_since')
+            if free is not None and float(free) < GATE['ram_mb'] and not (ws and now - float(ws) >= GATE['ram_max_h'] * 3600): why = 'ram'
+        if why is None:
+            if j0.get('ram_since'): self._rec(name, ram_since=None)
+            return False
+        if why == 'ram':
+            self._rec(name, deferred_ram=j0.get('deferred_ram', 0) + 1, ram_since=j0.get('ram_since') or now,
+                      last_how=f'ממתין לזיכרון פיזי פנוי (שומר הזיכרון: פחות מ-{GATE["ram_mb"]:.0f}MB פנויים), כדי לא לדחוק את נתיב הכסף לקובץ הדפדוף')
+        else: self._rec(name, deferred_night=j0.get('deferred_night', 0) + 1, last_how='ממתין לחלון הלילה של המחקר (jobs.night_hours)')
+        if name not in self.pending:
+            self.pending.add(name)
+            def again():
+                self.pending.discard(name)
+                self.run(name, fn, *a, wait=wait, need_mb=need_mb, retry_s=retry_s, tries=tries, exclusive=exclusive, **kw)
+            t_ = threading.Timer(d, again); t_.daemon = True; t_.start()
+        self.save(); return True
 
     def prio(self, name, now=None):
         """9.9.11: the job's place in the line. Its fixed priority, moved up by one for every full day since it last finished (or since
@@ -285,11 +480,11 @@ class Heavy:
     def view(self):
         with self.lock: j = {k: {kk: vv for kk, vv in v.items() if kk != 'trace'} for k, v in self.jobs.items()}
         return dict(jobs=j, running=self.running, memory=self.mem_fn(), reserve_mb=RESERVE_MB, commit_margin_mb=COMMIT_MARGIN_MB, phys_floor_mb=PHYS_FLOOR_MB,
-                    starve_h=STARVE_H, profile=self.prof, never_postponed=True)
+                    starve_h=STARVE_H, profile=self.prof, never_postponed=True, gate=gate_view())
 
 
 class _Ctx(threading.local):
-    scale = 1.; mode = 'ram'
+    scale = 1.; mode = 'ram'; research = False; win = None; heavy = None; job = None      # V0.11 F3: a research job's thread, its CPU window, its record
 CTX = _Ctx()
 
 

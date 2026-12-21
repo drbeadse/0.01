@@ -33,3 +33,53 @@
 06:21:28   permutations 280/1000 (10.7 s each)
 06:24:52   permutations 300/1000 (10.7 s each)
 06:28:04   permutations 320/1000 (10.6 s each)
+06:31:15   permutations 340/1000 (10.5 s each)
+06:34:28   permutations 360/1000 (10.5 s each)
+06:37:49   permutations 380/1000 (10.5 s each)
+06:41:13   permutations 400/1000 (10.5 s each)
+06:44:41   permutations 420/1000 (10.5 s each)
+06:48:30   permutations 440/1000 (10.5 s each)
+06:52:27   permutations 460/1000 (10.6 s each)
+06:56:01   permutations 480/1000 (10.6 s each)
+06:59:32   permutations 500/1000 (10.6 s each)
+07:03:16   permutations 520/1000 (10.6 s each)
+07:07:48   permutations 540/1000 (10.7 s each)
+07:12:21   permutations 560/1000 (10.8 s each)
+07:16:10   permutations 580/1000 (10.8 s each)
+07:19:46   permutations 600/1000 (10.8 s each)
+07:23:33   permutations 620/1000 (10.8 s each)
+07:27:19   permutations 640/1000 (10.9 s each)
+07:31:11   permutations 660/1000 (10.9 s each)
+07:35:02   permutations 680/1000 (10.9 s each)
+07:39:37   permutations 700/1000 (11.0 s each)
+07:44:19   permutations 720/1000 (11.1 s each)
+07:48:28   permutations 740/1000 (11.1 s each)
+07:52:12   permutations 760/1000 (11.1 s each)
+07:56:24   permutations 780/1000 (11.1 s each)
+08:00:38   permutations 800/1000 (11.2 s each)
+08:04:21   permutations 820/1000 (11.2 s each)
+08:08:10   permutations 840/1000 (11.2 s each)
+08:12:09   permutations 860/1000 (11.2 s each)
+08:15:46   permutations 880/1000 (11.2 s each)
+08:19:15   permutations 900/1000 (11.2 s each)
+08:22:47   permutations 920/1000 (11.2 s each)
+08:26:16   permutations 940/1000 (11.2 s each)
+08:29:42   permutations 960/1000 (11.1 s each)
+08:33:31   permutations 980/1000 (11.1 s each)
+08:37:38   permutations 1000/1000 (11.2 s each)
+08:37:38 B4.5 done
+08:37:39 done 11758 s
+08:44:09 fix round 1 start; PREREG 2b8d6648194dc2bf
+08:44:09 fix round 1: registered 4 variant trials
+08:44:58 fix round 1: B4.2 inputs rebuilt
+08:44:58 B4.2: firing audit of the coded sleeve limits
+08:45:53 fix round 1: B4.2 rerun done
+08:45:57 fix round 1: F-SLEEVE recomputed
+08:45:58 fix round 1 done 108 s
+09:38:24 fix round 2 start; PREREG 2b8d6648194dc2bf
+09:38:24 fix round 2: registered 2 variant trials
+09:38:25 fix round 2: B4.4 band audit done
+09:38:47 fix round 2: F-SLEEVE union gate done
+09:38:47 fix round 2: start-day checks done
+09:38:58 fix round 2: B4.5 (1) block sensitivity done
+09:38:58 fix round 2 done 34 s

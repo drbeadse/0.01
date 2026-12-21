@@ -462,6 +462,7 @@ def build(store, out_dir=None, frames=None, log=None, ks=(3, 10)):
             cols = ('cid', 't0', 't1', 'o', 'h', 'l', 'c', 'n', 'n_exp') + (() if name == '1m' else ('ih', 'il', 'tie', 'lbh', 'hbl', 'dd_in', 'ru_in')); cache[name] = store.frame(name, cols=cols)
         return cache[name]
     for name in (frames or TF.NAMES):
+        _checkpoint()                                            # V0.11 F3 (FB-13)
         try:
             R = fr(name); n = int((R['n'] > 0).sum()); item = dict(tf=name, he=TF.HE[name], candles=n, n_eff_rolling=_r(TF.n_eff(span_min, name), 1), verdict=TF.sample_verdict(n), wick=wick_stats(R, name))
             item['context'] = {str(k): context_stats(R, k, name) for k in ks}; item['seq'] = {}
@@ -479,3 +480,12 @@ def build(store, out_dir=None, frames=None, log=None, ks=(3, 10)):
     summ['secs'] = round(time.time() - t0, 1)
     if out_dir: atomicio.write_json(os.path.join(out_dir, 'summary.json'), summ, fsync=False)
     return summ
+
+
+def _checkpoint():
+    """V0.11 stage 1, batch F3 (FB-13): between two units of this research work, wait while the engine's money step runs (health.checkpoint;
+    jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
+    try:
+        import health as _H
+        _H.checkpoint()
+    except Exception: pass

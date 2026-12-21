@@ -429,6 +429,7 @@ def run(store, C=None, out_dir=None, frames=None, P=None, log=None, with_minutes
                 order=['1. ברוטו: מה שהשוק עשה', '2. נטו: אחרי עמלה והחלקה לפי גודל הפקודה', '3. בר-מימוש: מה שזוג פקודות מכני בלי ידיעת העתיד היה לוקח'])
     VV = venue_load(store, 0, last + 1 - int(P['vault_days']) * 1440) if P.get('venue') else None; summ['venue'] = dict(on=bool(P.get('venue')), minutes=0 if VV is None else int(len(VV['em'])), rule='אחוז שעבר על ההיסטוריה הארוכה נבדק שוב במחירי ה-bid וה-ask של CEX.IO בתקופת המבחן; הנמוך מהשניים קובע')
     for name in names:
+        _checkpoint()                                            # V0.11 F3 (FB-13): one frame at a time, never beside the money step
         try:
             r = frame_report(store, name, C, M, last, P, bar, V=VV)
             if out_dir: os.makedirs(out_dir, exist_ok=True); atomicio.write_json(os.path.join(out_dir, f'{TF.SAFE[name]}.json'), r, fsync=False)
@@ -519,3 +520,12 @@ def vault_once(store, summ, replay, C=None, P=None):
             rows.append(dict(tf=name, usd=float(u), p=x['p'], n=s['n'], mean_net=_pct(s['mean']), t=_r(s['t'], 2), passed=bool(s['t'] >= t_required(len(replay.st['opens']) + 1 + summ.get('cells', 1)) and s['mean'] > 0)))
     res = dict(version=replay.version, at=time.strftime('%Y-%m-%d %H:%M', time.gmtime(replay.clock())), n=len(replay.st['opens']) + 1, kind='measure28', scored=len(rows), passed=sum(1 for r in rows if r['passed']), rows=rows[:60])
     replay.st['opens'].append(res); replay.save(); return dict(ok=True, result=res)
+
+
+def _checkpoint():
+    """V0.11 stage 1, batch F3 (FB-13): between two units of this research work, wait while the engine's money step runs (health.checkpoint;
+    jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
+    try:
+        import health as _H
+        _H.checkpoint()
+    except Exception: pass

@@ -1,0 +1,90 @@
+census: 165 B arms; money-family passes (shadow families): 0; forecast-family passes (weight-0 sources): ['B7.5-4h']
+registered {'B7.5-4h': '60ae23f8727b'}
+  done t3 91s
+  done iid 91s
+  done garch 84s
+  done ar02 89s
+  done bs_v7z 86s
+  done bs_v7q 89s
+  done bs_V7 92s
+  done J_syn_0.3 160s
+  done J_syn_0.6 163s
+  done J_syn_0.9 167s
+machinery check: 840 D5 numbers compared, max |difference| 0.00e+00
+
+real	9m57.637s
+user	14m42.787s
+sys	3m15.501s
+
+=== fix round 1: python3 b_D5b.py fix1 (2026-12-17 10:27:40 UTC) ===
+{
+ "families": [],
+ "sources": [
+  "B7.5-4h"
+ ],
+ "f_exec_passed": [],
+ "no_vault_passes": [
+  "B10.1"
+ ],
+ "status_changes": 0,
+ "eff_diff": 0.0,
+ "labels": [
+  "forward-descriptive"
+ ],
+ "unhalved_max": 1.646,
+ "mde_min": 2.0371222076215507,
+ "alt": {
+  "registered": {
+   "origin-weighted (registered)": [
+    2.859,
+    1.017,
+    0.509,
+    0.226
+   ],
+   "inverse-variance": [
+    3.286,
+    1.169,
+    0.584,
+    0.226
+   ],
+   "S1 only": [
+    2.096,
+    1.053,
+    0.526,
+    0.226
+   ],
+   "S2 only": [
+    2.765,
+    1.393,
+    0.696,
+    0.226
+   ]
+  },
+  "pooled": {
+   "origin-weighted (registered)": [
+    2.389,
+    0.85,
+    0.425,
+    0.143
+   ],
+   "inverse-variance": [
+    3.57,
+    1.27,
+    0.635,
+    0.226
+   ],
+   "S1 only": [
+    1.564,
+    0.786,
+    0.393,
+    0.143
+   ],
+   "S2 only": [
+    3.267,
+    1.646,
+    0.823,
+    0.339
+   ]
+  }
+ }
+}

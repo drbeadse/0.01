@@ -67,3 +67,47 @@ def load_pickle_safe(path, default=None, log=None):
             try: log('cache not readable, rebuilt', os.path.basename(path), f'{type(e).__name__}: {e}'[:160])
             except Exception: pass
         return mk()
+
+
+# V0.11 stage 1 (FB-4): a folder read while another thread writes into it. Every atomic write in the bot puts its content in a temporary
+# file beside the target (<name>.tmp, <name>.tmp<pid> here, <name>.lin.tmp in lineage, <name>.gz.tmp in snapshots) and renames it over the
+# target. A view that lists the folder and then asks each name for its size or time can see that temporary file in the listing and find it
+# gone a moment later: FileNotFoundError, and the whole view failed (field report A3: state/aware.json.tmp in the engine's /api/system,
+# which the diagnostics, the scorecard and the export also read). A retention job that deletes old files (the recorder, the time machine)
+# does the same to a listing. SAFE_LIST (the engine sets it from engine_safety.view_tmp_safe, default on) lets the listings skip the
+# temporary names and step over a name that vanished; off = stage 0 (the error is raised).
+import re as _re
+SAFE_LIST = [True]                                  # a bool, or a function the engine puts here (its live switch)
+_TRANSIENT = _re.compile(r'\.tmp\d*$|\.part$')
+
+
+def safe_on():
+    v = SAFE_LIST[0]
+    try: return bool(v() if callable(v) else v)
+    except Exception: return True
+
+
+def transient(name):
+    """True for the temporary file of an atomic write (or a download in progress): it is renamed or deleted at any moment"""
+    return bool(_TRANSIENT.search(str(name)))
+
+
+def stat_or_none(path):
+    """(size in bytes, mtime) of a file that may vanish between a listing and this call; None when it is gone"""
+    try: st = os.stat(path)
+    except OSError: return None
+    return st.st_size, st.st_mtime
+
+
+def list_files(folder, pattern=None):
+    """[(name, size, mtime)] of the files in a folder as they are now: temporary names skipped, a file that vanished skipped"""
+    out = []
+    try: names = sorted(os.listdir(folder))
+    except OSError: return out
+    for f in names:
+        if transient(f) or (pattern is not None and pattern not in f): continue
+        p = os.path.join(folder, f)
+        if not os.path.isfile(p): continue
+        s = stat_or_none(p)
+        if s is not None: out.append((f, s[0], s[1]))
+    return out

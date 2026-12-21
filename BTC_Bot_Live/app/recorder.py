@@ -20,6 +20,18 @@ No keys are used and nothing here can place an order."""
 import asyncio, gzip, json, os, shutil, threading, time, traceback
 from collections import deque
 
+
+def _aio_safe():
+    """V0.11 stage 1 (FB-4): engine_safety.view_tmp_safe through atomicio (on when atomicio cannot be read)"""
+    try:
+        import atomicio as AIO; return AIO.safe_on()
+    except Exception: return True
+
+
+def _aio_stat(p):
+    try: return os.path.getsize(p)
+    except OSError: return None
+
 STREAMS = ('bitstamp', 'binance', 'cex', 'liq')
 BIN_WS = os.environ.get('BOT_BIN_WS', 'wss://stream.binance.com:9443/stream?streams=btcusdt@aggTrade/btcusdt@depth20')
 BIN_WS2 = os.environ.get('BOT_BIN_WS2', 'wss://data-stream.binance.vision/stream?streams=btcusdt@aggTrade/btcusdt@depth20')
@@ -292,6 +304,10 @@ class Recorder:
         for s in STREAMS:
             for f in os.listdir(f'{self.dir}/{s}'):
                 if f[:4].isdigit():
+                    if _aio_safe():        # V0.11 stage 1 (FB-4): the retention below deletes old days while the data page lists them
+                        st_ = _aio_stat(f'{self.dir}/{s}/{f}')
+                        if st_ is None: continue
+                        d = f[:10]; out.setdefault(d, {}).setdefault(s, 0); out[d][s] += st_; continue
                     d = f[:10]; out.setdefault(d, {}).setdefault(s, 0); out[d][s] += os.path.getsize(f'{self.dir}/{s}/{f}')
         return [dict(day=d, mb={k: round(v / 1e6, 2) for k, v in x.items()}, total_mb=round(sum(x.values()) / 1e6, 2)) for d, x in sorted(out.items())[::-1][:60]]
 

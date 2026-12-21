@@ -47,8 +47,8 @@ B4.1 (D-B4-2). The cap is a daily multiplier on V7ns's target. Arm A: SR_prior =
   SR 0.24, the Harvey-Liu prior on the whole in-sample span and the backtest SR x 0.75; H9V: per year Y >= 2017 the expanding f_emp =
   argmax_f mean log(1 + f r) (grid 0..5 step 0.01) vs mu / sigma^2, and both after a 25% SR haircut (mean cut by 25%).
   2.11 checks (survivors only): (b) S0 for arm A (its frozen cap on S0, kill if the S0 Delta-CVaR is below -1 SE); (d) cost levels.
-B4.2 (D-B4-3). Account = capital C in {85, 250, 1000} USD on 2016-01-01; the harvest sleeve gets C/2 (the frozen D mode's hshare 0.5 and
-  the live account, where about half was reserved for the harvest; no entry fixes the share), the V7ns core (engine, from 2016-01-01) C/2.
+B4.2 (D-B4-3). Account = capital C in {85, 250, 1000} USD on 2016-01-01; the harvest sleeve gets C/2 (the frozen D mode's hshare 0.5;
+  no entry fixes the share), the V7ns core (engine, from 2016-01-01) C/2.
   (off) = V7ns at capital C (the sleeve's budget stays in the core). The sleeve is the frozen unified() D-mode harvest part (lib_engine.
   harvest_engine arithmetic, ported here with hooks; with every hook neutral it equals lib_engine.harvest_engine, checked on synthetic
   bars): k, m, widen re-chosen each January by the frozen harvest_walk at the sleeve's fee (cash 500, cap 0.1, as app/engine.py::

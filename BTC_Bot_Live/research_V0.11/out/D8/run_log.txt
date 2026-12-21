@@ -1,0 +1,25 @@
+13:53:47 D8 run start; arms ['D8.1', 'D8.2', 'D8.3', 'D8.4', 'D8.5', 'D8.6'] ; PREREG 2b8d6648194dc2bf ; guards_ref 749d1cb6494ab0e9
+13:53:47 registered {'D8.1': 'd1c62910ac73e9e0', 'D8.2': 'dfc6b1bf7c2bd1d0', 'D8.3': 'da3aebf10d0c966f', 'D8.4': '4259bb5d48421aa1', 'D8.5': 'aac4a821b1977f14', 'D8.6': '981104a2dcf7ff06'}
+13:53:52 stream 85.0 {'days_checked': 624, 'days_mismatch': 0} events 1019
+13:53:53 stream 250.0 {'days_checked': 638, 'days_mismatch': 0} events 1040
+13:53:55 stream 1000.0 {'days_checked': 663, 'days_mismatch': 0} events 1066
+13:53:58 D8.1 replay done 11 s
+13:55:45 D8.2 done 118 s
+13:59:09 D8.4 done 322 s
+13:59:09 vault_open counted (D8.5 reports S3 false halts)
+13:59:14 minutes 6804000
+13:59:15 D8.3 85.0 done 328 s
+13:59:17 D8.5 85.0 done 331 s
+13:59:19 D8.3 250.0 done 332 s
+13:59:20 D8.5 250.0 done 333 s
+13:59:21 D8.3 1000.0 done 335 s
+13:59:22 D8.5 1000.0 done 336 s
+13:59:47 D8.6 85.0 done 361 s
+14:00:10 D8.6 250.0 done 383 s
+14:00:31 D8.6 1000.0 done 404 s
+14:01:59 D8.1 gap scenarios done 492 s
+14:01:59 D8 done 492 s errors []
+14:06:30 D8 run start; arms ['D8.2'] ; PREREG 2b8d6648194dc2bf ; guards_ref 749d1cb6494ab0e9
+14:06:30 registered {'D8.2': 'b20d421ccf5efce7'}
+14:08:21 D8.2 done 111 s
+14:08:21 D8 done 111 s errors []

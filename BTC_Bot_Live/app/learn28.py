@@ -106,6 +106,7 @@ def run(store, C=None, out_dir=None, frames=None, P=None, log=None):
     """every frame of the store. Writes one file per frame and summary.json; returns the summary."""
     log = log or (lambda *a: None); C = C or CO.Costs(); t0 = time.time(); frames = list(frames or TF.NAMES); S = dict(frames={}); res = {}
     for name in frames:
+        _checkpoint()                                            # V0.11 F3 (FB-13)
         try:
             R = store.frame(name, cols=('t0', 't1', 'o', 'h', 'l', 'c', 'ih', 'il', 'tie', 'n')); res[name] = frame(R, name, C, P)
         except Exception as e: res[name] = dict(tf=name, he=TF.HE.get(name, name), ok=False, why=f'{type(e).__name__}: {e}'[:200])
@@ -162,3 +163,12 @@ def digest(summ):
         w = (f or {}).get('now')
         if f.get('ok') and w and w.get('enough') and w.get('lean'): L.append(f"{f.get('he')}: נטייה {'למעלה' if w['lean'] > 0 else 'למטה'} ({round(w['p_up'] * 100, 1)}% מול בסיס {round(w['base'] * 100, 1)}%), טווח צפוי +{w.get('up_p50')}% / {w.get('down_p50')}%, פסיקה: {f.get('verdict')}")
     return L[:12]
+
+
+def _checkpoint():
+    """V0.11 stage 1, batch F3 (FB-13): between two units of this research work, wait while the engine's money step runs (health.checkpoint;
+    jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
+    try:
+        import health as _H
+        _H.checkpoint()
+    except Exception: pass

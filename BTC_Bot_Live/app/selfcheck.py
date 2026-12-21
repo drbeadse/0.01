@@ -52,7 +52,10 @@ def run(home, snap, started, sha_ok=None):
     except Exception as e:
         add('כתיבה לתיקייה', False, type(e).__name__, 'העבר את התיקייה למקום שאינו מוגן, למשל C:\\BTC_Bot_Live.')
     add('טלגרם', None, 'מוגדר' if snap.get('telegram') else 'לא מוגדר (רשות)')
-    lr = snap.get('learning_status'); add('שכבה לומדת', False if (lr or '').startswith('נכשלה') else (True if snap.get('market') is not None else (None if up < 2 * 3600 else False)), lr or ('רצה' if snap.get('market') else 'עדיין לא רצה, רצה בפעם הראשונה בשעות הקרובות'), 'רצה פעם ביום אחרי סגירת נר יומי. אם לא רצה אחרי יום, שלח את קובץ האבחון.')
+    rec = snap.get('learning_rec')
+    if rec:          # V0.11 stage 1 (FB-7): the same record as the system block (engine.learning_record); stage 0 judged by the market state alone
+        add('שכבה לומדת', rec.get('ok') if rec.get('ok') is not None else (None if up < 2 * 3600 else False), rec.get('text') or '—', 'רצה פעם ביום אחרי סגירת נר יומי. אם לא רצה יותר מיומיים, ראה "מה נכשל" בדף הלמידה ואת יומן המנוע.')
+    else: lr = snap.get('learning_status'); add('שכבה לומדת', False if (lr or '').startswith('נכשלה') else (True if snap.get('market') is not None else (None if up < 2 * 3600 else False)), lr or ('רצה' if snap.get('market') else 'עדיין לא רצה, רצה בפעם הראשונה בשעות הקרובות'), 'רצה פעם ביום אחרי סגירת נר יומי. אם לא רצה אחרי יום, שלח את קובץ האבחון.')
     pn = snap.get('port_notes') or []
     if snap.get('port'):
         add('כתובת הדף', True if not pn else None, f"http://127.0.0.1:{snap['port']}" + ('' if not pn else ' · ' + '; '.join(f"פורט {n['port']} תפוס: {n.get('owner') or n['by']}" for n in pn)),

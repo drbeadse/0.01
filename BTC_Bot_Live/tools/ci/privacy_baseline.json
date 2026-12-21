@@ -1,0 +1,4 @@
+{
+ "_doc": "D1 (V0.11 stage 1, MB1B): reviewed false positives of tools/ci/privscan.py, accepted by fingerprint (rule + file + the matched text, hashed; no secret is ever written here). A real key, path or id is removed from the repository, never added here. Add a line only after review: {\"fp\": \"...\", \"rule\": \"...\", \"file\": \"...\", \"reason\": \"why it is not private\"}. python tools/ci/privscan.py --write-candidates <file> lists the current findings' fingerprints for that review.",
+ "accepted": []
+}

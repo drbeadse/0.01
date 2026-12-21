@@ -16,7 +16,11 @@ DATA_PUBLIC = {'historical': 'היסטוריית הדקות של Bitstamp: צי�
                'official': 'קובץ הדקות הרשמי: ציבורי, יורד מחדש', 'eth': 'נרות האתריום: ציבוריים, יורדים מחדש',
                'coins': 'נרות ודמי מימון של 15 מטבעות: ציבוריים, יורדים מחדש', 'hist': 'המאגר של 28 הטווחים (כחצי GB): נבנה מחדש מהקבצים הציבוריים'}
 DAY_DIRS = ('data/record', 'state/snapshots')                       # kept by day, and merged on restore (older days on this computer stay)
-BACKUP_CFG = dict(full=True, record_days=14, auto_record_days=2, snapshot_days=14)
+BACKUP_CFG = dict(full=True, record_days=14, auto_record_days=2, snapshot_days=14,
+                  # V0.11 stage 1, batch F4 (FB-17): sure = the automatic backup is written straight to the disk (not built in memory), opened and
+                  # checked before it counts, made first_after_s after every start when today has none, retried every retry_min minutes after a
+                  # failure, and its result is kept for the pages (state/backup_status.json); auto_keys: the keys go in only when asked (false)
+                  sure=True, first_after_s=120, retry_min=20, auto_keys=False, keep=14)
 SKIP_PARTS = ('__pycache__',)
 MAX_RESTORE = 2_000_000_000          # 2 GB uncompressed, a sanity limit
 TEXT_EXT = ('.csv', '.json', '.log', '.txt', '.md', '.jsonl')
@@ -129,11 +133,21 @@ def _read(full, tries=3):
             time.sleep(.3)
 
 
-def make_backup(home, version, include_keys=False, conf=None, record_days=None, snapshot_days=None):
-    """ZIP bytes. Without include_keys the API keys are left out and the Telegram token is blanked in config.json."""
-    buf = io.BytesIO(); files = []; total = 0; left = {}
+STREAM_MB = 8.          # V0.11 F4 (FB-17): a file larger than this goes into a backup written to the disk in pieces (never whole in memory)
+
+
+def make_backup(home, version, include_keys=False, conf=None, record_days=None, snapshot_days=None, target=None):
+    """ZIP bytes. Without include_keys the API keys are left out and the Telegram token is blanked in config.json.
+    V0.11 F4 (FB-17): target = an open file to write the ZIP to (the automatic backup): the ZIP is never held in memory and a large file is
+    copied in pieces; returns (None, manifest). Without target: as before (the bytes, for the download)."""
+    buf = io.BytesIO() if target is None else target; files = []; total = 0; left = {}
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for full, rel in _iter_backup_files(home, record_days, snapshot_days, left):
+            if target is not None and rel != 'config.json':
+                try:
+                    sz_ = os.path.getsize(full)
+                    if sz_ > STREAM_MB * 1e6: z.write(full, rel); files.append(dict(path=rel, bytes=sz_)); total += sz_; continue
+                except OSError: continue
             try: b = _read(full)
             except OSError: continue
             if rel == 'config.json' and not include_keys:
@@ -173,7 +187,7 @@ def make_backup(home, version, include_keys=False, conf=None, record_days=None, 
                 if fp_: man['key_fp'] = fp_
             except Exception: pass
         z.writestr('backup_manifest.json', json.dumps(man, ensure_ascii=False, indent=1))
-    return buf.getvalue(), man
+    return (buf.getvalue() if target is None else None), man
 
 
 def _safe(rel):
@@ -293,6 +307,80 @@ def apply_pending_restore(home, version, log=print):
     log('restore applied:', rec); return dict(ok=True, **rec)
 
 
+def verify_backup(path, man=None):
+    """V0.11 F4 (FB-17): a backup counts only when it opens: every member's checksum holds (testzip), its manifest is there and says it is
+    a backup of this bot, and it holds as many files as the manifest says (plus the keys files when they were asked for)"""
+    try:
+        with zipfile.ZipFile(path) as z:
+            bad = z.testzip()
+            if bad is not None: return dict(ok=False, why=f'קובץ פגום בגיבוי: {bad}')
+            names = z.namelist()
+            if 'backup_manifest.json' not in names: return dict(ok=False, why='אין קובץ תיאור בגיבוי')
+            m = json.loads(z.read('backup_manifest.json').decode('utf-8'))
+            if m.get('bot') != BOT or m.get('kind') != 'backup': return dict(ok=False, why='הקובץ אינו גיבוי של הבוט')
+            n_keys = sum(1 for x in names if x.startswith('secrets/'))
+            if len(names) - 1 != int(m.get('files') or 0): return dict(ok=False, why=f"מספר הקבצים ({len(names) - 1}) שונה מהתיאור ({m.get('files')})")      # the keys files are in the count
+            return dict(ok=True, files=int(m.get('files') or 0) - n_keys, keys=n_keys, created=m.get('created'))
+    except Exception as e: return dict(ok=False, why=f'{type(e).__name__}: {str(e)[:120]}')
+
+
+def _status_path(home): return os.path.join(home, 'state', 'backup_status.json')
+
+
+def backup_status(home):
+    """V0.11 F4 (FB-17): the automatic backup as the pages show it: the last good one (time, size, files, checked), the last failure and
+    when the next try is, and how many backups the folder holds"""
+    try: st = json.load(open(_status_path(home), encoding='utf-8'))
+    except Exception: st = {}
+    bdir = os.path.join(home, 'backups'); n = 0
+    try: n = sum(1 for f in os.listdir(bdir) if f.endswith('.zip'))
+    except OSError: pass
+    st['count'] = n; st['sure'] = bool(BACKUP_CFG.get('sure', True)); return st
+
+
+def auto_backup_v2(home, version, keep=None, log=print, now=None, force=False):
+    """V0.11 stage 1, batch F4 (FB-17, backup.sure): the daily automatic backup, made so that it really exists.
+    The owner's computer showed 0 backups. Stage 0 made it in the hourly heavy-job slot (priority 7 of 8, tries=0) only after 10 minutes of
+    running, built the whole ZIP in memory, and on a 4 GB computer with 356 MB free the job waited for memory or for the slot and was dropped
+    until the next hour, every hour (reproduced in tests/test_v011_f4.py); a failure was in the log only. Now: written to backups/ through a
+    .part file (a large file in pieces), opened and checked (verify_backup) before it is renamed into place, the oldest beyond `keep`
+    removed only after a good one exists, and every try kept in state/backup_status.json (ok or the reason, the next try). Keys only with
+    backup.auto_keys. Returns the record, or None when today's backup already exists (force: make one anyway)."""
+    keep = int(BACKUP_CFG.get('keep', 14) if keep is None else keep); now = time.time() if now is None else now
+    bdir = os.path.join(home, 'backups'); os.makedirs(bdir, exist_ok=True); day = time.strftime('%Y-%m-%d', time.localtime(now))
+    if not force and any(f.startswith(f'auto_{day}') and f.endswith('.zip') for f in os.listdir(bdir)): return None
+    try: st = json.load(open(_status_path(home), encoding='utf-8'))
+    except Exception: st = {}
+    st['last_try'] = time.strftime('%Y-%m-%d %H:%M', time.localtime(now)); name = f'auto_{day}.zip' if not force or not os.path.exists(os.path.join(bdir, f'auto_{day}.zip')) else f'auto_{day}_{time.strftime("%H%M%S", time.localtime(now))}.zip'
+    p = os.path.join(bdir, name); tmp = p + '.part'; t0 = time.time()
+    try:
+        with open(tmp, 'wb') as fh:
+            _, man = make_backup(home, version, include_keys=bool(BACKUP_CFG.get('auto_keys')), record_days=int(BACKUP_CFG.get('auto_record_days', 2)) if _full() else None, target=fh)
+            fh.flush(); os.fsync(fh.fileno())
+        v = verify_backup(tmp, man)
+        if not v.get('ok'): raise RuntimeError('הגיבוי נכתב אבל לא נפתח תקין: ' + str(v.get('why')))
+        os.replace(tmp, p)
+    except BaseException as e:
+        try: os.remove(tmp)
+        except OSError: pass
+        why = ('חסר זיכרון' if isinstance(e, MemoryError) else 'אין מקום בדיסק' if 'No space' in str(e) or getattr(e, 'errno', None) == 28 else f'{type(e).__name__}: {str(e)[:160]}')
+        st.update(last_error=why, last_error_t=st['last_try'], fails=int(st.get('fails') or 0) + 1,
+                  next=time.strftime('%Y-%m-%d %H:%M', time.localtime(now + 60 * float(BACKUP_CFG.get('retry_min', 20) or 20))))
+        _wjson(_status_path(home), st, True, ensure_ascii=False); log('auto backup failed', why)
+        if isinstance(e, (KeyboardInterrupt, SystemExit)): raise
+        return dict(ok=False, error=why)
+    mb = round(os.path.getsize(p) / 1e6, 2)
+    old = sorted(f for f in os.listdir(bdir) if f.startswith('auto_') and f.endswith('.zip'))
+    for f in old[:-keep] if keep > 0 else []:
+        try: os.remove(os.path.join(bdir, f))
+        except OSError: pass
+    st.update(last_ok=time.strftime('%Y-%m-%d %H:%M', time.localtime(now)), path=f'backups/{name}', mb=mb, files=v.get('files'), keys=bool(v.get('keys')), verified=True, secs=round(time.time() - t0, 1),
+              last_error=None, next=None, oks=int(st.get('oks') or 0) + 1)
+    if not st.get('first'): st['first'] = st['last_ok']
+    _wjson(_status_path(home), st, True, ensure_ascii=False); log('auto backup', name, mb, 'MB', v.get('files'), 'files, verified')
+    return dict(ok=True, path=f'backups/{name}', mb=mb, files=v.get('files'), verified=True)
+
+
 def auto_backup(home, version, keep=14, log=print):
     """Once a day: state only (small), kept for 14 days in backups/auto_*.zip. Keys are not included.
     V0.02 (backup.full): everything the bot made, with auto_record_days (2) of recordings, so 14 of them do not fill the disk."""
@@ -306,16 +394,40 @@ def auto_backup(home, version, keep=14, log=print):
     return dict(path=f'backups/auto_{day}.zip', mb=round(len(b) / 1e6, 2))
 
 
+def _safe_list():
+    """V0.11 stage 1 (FB-4): engine_safety.view_tmp_safe through atomicio (on when atomicio cannot be read)"""
+    try:
+        import atomicio as AIO; return AIO.safe_on()
+    except Exception: return True
+
+
+def _transient(name):
+    try:
+        import atomicio as AIO; return AIO.transient(name)
+    except Exception: return str(name).endswith(('.tmp', '.part'))
+
+
+def _stat(p):
+    try: st = os.stat(p)
+    except OSError: return None
+    return st.st_size, st.st_mtime
+
+
 def list_backups(home):
     bdir = os.path.join(home, 'backups'); out = []
     if os.path.isdir(bdir):
         for f in sorted(os.listdir(bdir), reverse=True):
+            if f.endswith('.zip') and _safe_list():          # V0.11 stage 1 (FB-4): a backup the retention deletes while the page lists them is skipped
+                s_ = _stat(os.path.join(bdir, f))
+                if s_ is not None: out.append(dict(name=f, mb=round(s_[0] / 1e6, 2), time=dt.datetime.fromtimestamp(s_[1]).isoformat()[:16]))
+                continue
             if f.endswith('.zip'): p = os.path.join(bdir, f); out.append(dict(name=f, mb=round(os.path.getsize(p) / 1e6, 2), time=dt.datetime.fromtimestamp(os.path.getmtime(p)).isoformat()[:16]))
     rp = os.path.join(home, 'state', 'restored.json'); last = None
     if os.path.isfile(rp):
         try: last = json.load(open(rp, encoding='utf-8'))
         except Exception: pass
     pend = os.path.isfile(os.path.join(home, 'restore', 'pending.zip'))
+    if BACKUP_CFG.get('sure', True): return dict(backups=out[:40], restored=last, pending=pend, auto=backup_status(home))      # V0.11 F4 (FB-17)
     return dict(backups=out[:40], restored=last, pending=pend)
 
 
@@ -376,6 +488,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
         # data/horizons, data/forward and anything added later). Out: the price history (it is public), the recordings and the
         # time machine (their own samples below).
         dd = [f'data/{x}' for x in sorted(os.listdir(os.path.join(home, 'data'))) if x not in EXPORT_DATA_OUT] if os.path.isdir(os.path.join(home, 'data')) else []
+        safe_ = _safe_list(); mt_ = {}
         for d in ['state'] + dd + ['learn', 'backups', 'restore']:
             p = os.path.join(home, d)
             if not os.path.isdir(p): continue
@@ -383,8 +496,13 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
                 dirs[:] = [x for x in dirs if x not in SKIP_PARTS and x != 'snapshots']     # 8.1: snapshots go in their own sample below
                 for f in fs:
                     full = os.path.join(root, f); rel = os.path.relpath(full, home).replace(os.sep, '/')
+                    if safe_:              # V0.11 stage 1 (FB-4): the temporary file of an atomic write (or a file deleted meanwhile) no longer fails the export
+                        if _transient(f): continue
+                        s_ = _stat(full)
+                        if s_ is None: continue
+                        files.append((full, rel, s_[0])); mt_[full] = s_[1]; continue
                     files.append((full, rel, os.path.getsize(full)))
-        listing = [dict(path=r, bytes=s, modified=dt.datetime.fromtimestamp(os.path.getmtime(f)).isoformat()[:16]) for f, r, s in files]
+        listing = [dict(path=r, bytes=s, modified=dt.datetime.fromtimestamp(mt_[f] if safe_ else os.path.getmtime(f)).isoformat()[:16]) for f, r, s in files]
         put('files_listing.json', json.dumps(listing, ensure_ascii=False, indent=1).encode(), 'all files with size and time, including ones not copied')
         files.sort(key=lambda x: (x[1].startswith('data/collect'), x[2]))      # small state files first
         left_out = []
@@ -420,7 +538,8 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
             fl = []
             for st_ in sorted(os.listdir(rec)):
                 q = os.path.join(rec, st_)
-                if os.path.isdir(q): fl += [(f[:10], st_, f, os.path.getsize(os.path.join(q, f))) for f in os.listdir(q) if f[:4].isdigit() and f.endswith('.gz')]
+                if os.path.isdir(q) and safe_: fl += [(f[:10], st_, f, s_[0]) for f in os.listdir(q) if f[:4].isdigit() and f.endswith('.gz') for s_ in [_stat(os.path.join(q, f))] if s_ is not None]
+                elif os.path.isdir(q): fl += [(f[:10], st_, f, os.path.getsize(os.path.join(q, f))) for f in os.listdir(q) if f[:4].isdigit() and f.endswith('.gz')]
             days = sorted({x[0] for x in fl})[-2:]
             for d_, st_, f, sz in sorted([x for x in fl if x[0] in days], key=lambda x: (x[0] != days[-1], x[3])):
                 if rec_used + sz > rec_cap: index.append(dict(path=f'record_sample/{st_}/{f}', bytes=sz, note='not copied: over the recording budget of the export')); continue
@@ -429,8 +548,13 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
         # 8.0: the time machine's last two days (gzip or the running day's JSON lines), up to 8 MB, so a review sees the minute-by-minute state
         sd = os.path.join(home, 'state', 'snapshots'); s_used = 0
         if os.path.isdir(sd):
-            for f in sorted(os.listdir(sd))[-2:][::-1]:
-                q = os.path.join(sd, f); sz = os.path.getsize(q)
+            for f in sorted(x for x in os.listdir(sd) if not (safe_ and _transient(x)))[-2:][::-1]:
+                q = os.path.join(sd, f)
+                if safe_:
+                    s_ = _stat(q)
+                    if s_ is None: continue
+                    sz = s_[0]
+                else: sz = os.path.getsize(q)
                 if s_used + sz > 8_000_000: index.append(dict(path=f'snapshots/{f}', bytes=sz, note='not copied: over the snapshot budget of the export')); continue
                 try:
                     b = _read(q)

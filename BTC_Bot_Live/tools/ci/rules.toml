@@ -1,0 +1,38 @@
+# V0.11 stage 1, batch MB1B: the development-rule bots of tools/ci/ (recommendations Part A.2) and their modes.
+# 'report' prints the findings and never fails the job (the "off" analogue: the CI before V0.11, where only checkrun blocked);
+# 'block' fails the job on a finding. tmpleak also has 'clean' (local runs only: the per-run root is removed, an entry outside it is
+# reported, never deleted). Moving a bot from block to report raises risk: it shows in the diff of this file and needs a reason in the
+# commit. A bot never edits code, uploads anything, or opens state/, secrets/ or an export. Each mode can be overridden for one run by
+# the environment variable BOT_CI_<SECTION>_<KEY> (the self-tests use it; CI sets none).
+
+[privacy]                 # D1: tools/ci/privscan.py (accepted false positives: tools/ci/privacy_baseline.json, by fingerprint)
+keys = "block"            # Telegram tokens, Anthropic keys, high-entropy values assigned to key/secret/token/password names, key blocks
+paths = "block"           # committed state/ secrets/ data/ backups/ restore/ runtime/ or config.json; Windows profile and personal home paths
+ids = "block"             # client order ids, account_id literals, e-mail addresses, public IPv4 addresses (never in data files)
+research_ids = "report"   # an order-id shape in research_*/out/ (simulated orders of the bot's code: research never opens the account)
+numbers = "report"        # amounts next to account words in notes, reports, comments, docstrings and the package's .txt files
+jurisdiction = "report"   # country-specific tax or legal statements, for review (the flag never names the owner's jurisdiction)
+
+[frozen]                  # D2: tools/ci/frozencheck.py (frozen/ never changes: V7, cm_btc.csv, rf_daily.csv)
+mode = "block"
+manifest_sha256 = "6703b2ad89ae900fbcbf822ccd6c2129c94768bd5d6a887f29c6e0d7b3b4967d"   # sha256 of frozen/SHA256 (changes only with the owner's approval)
+
+[suite]                   # D6: tools/ci/suitegate.py (the test-suite gate after app/checkrun.py; floor in tools/ci/suite_floor.json)
+mode = "block"            # a failed file, a timeout (counted as a failure), or a missing results file fails the job
+ratchet = "block"         # the number of checks (and of test files) may not fall below the floor
+upgrade = "block"         # the upgrade fixtures (tests/fixtures/upgrade_v010) must be there and their test must have run green
+
+[tmpleak]                 # D9: tools/ci/tmpleak.py (wraps a test or mutation run; the harness gives it one temporary root)
+mode = "block"            # CI; local runs: --mode clean
+size_cap_gb = 2           # the per-run root may not pass this size during the run (sampled)
+
+[harness]                 # D9: the per-run temporary root of app/checkrun.py, tests/run_all.py and tests/mutate.py (tools/ci/tmproot.py)
+tmp_root = "on"           # off = the V0.11 stage-0 behaviour (each test's mkdtemp() lands in the system temporary folder and stays)
+disk_floor = "on"         # a run refuses to start, and stops between files, when free disk is below both floors below
+disk_floor_pct = 10
+disk_floor_gb = 5
+
+[prereg]                  # X2 (CI part): tools/ci/prereg_order.py (the PREREG commit precedes the first commit of every result file)
+mode = "block"
+folders = "research_V0.11"                       # checked folders (comma-separated; every research_* folder created after V0.11 is added)
+legacy = "report"         # the research folders older than V0.11 (made before this rule; their history is reported, never failing)

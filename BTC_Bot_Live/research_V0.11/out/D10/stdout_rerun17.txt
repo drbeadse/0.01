@@ -1,0 +1,6 @@
+17:04:11 D10 run start; arms ['D10.4'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+17:04:11 registered {'D10.4': 'e353568ec98b35f4'} rerun with the per-order count, D-D10-17
+17:13:31 D10.4 main window done
+17:17:59 D10.4 S3 done
+17:18:02 D10.4 done 831 s
+17:18:02 D10 run end 831 s; PREREG 2b8d6648194dc2bf

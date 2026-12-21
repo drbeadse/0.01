@@ -1,0 +1,19 @@
+12:17:19 D2 fix round 1 start; PREREG 2b8d6648194dc2bf
+12:17:19 registered variant 628e4425d224af32
+12:17:26 full-span path comparisons {'85|V7ns': 0.0, '85|v7z': 0.0, '85|V7ns+absorb': 0.0, '85|v7z+absorb': 0.0, '85+25|V7ns': 0.0, '85+25|v7z': 0.0, '85+25|V7ns+absorb': 0.0, '85+25|v7z+absorb': 0.0, '1000|V7ns': 0.0} 7 s
+12:17:26 variant ledgers built 7 s
+12:17:27 D2.1 variant done 7 s
+12:17:36 D2.2 windows 1/84, 0 s
+12:18:00 D2.2 windows 13/84, 25 s
+12:18:23 D2.2 windows 25/84, 48 s
+12:18:54 D2.2 windows 37/84, 79 s
+12:19:20 D2.2 windows 49/84, 105 s
+12:19:45 D2.2 windows 61/84, 130 s
+12:20:09 D2.2 windows 73/84, 154 s
+12:20:31 D2.2 variant done 191 s
+12:20:34 D2.3 variant done 195 s
+12:20:58 D2.4 main runs 24 s
+12:21:09 D2.4 pw-block variant 10 s
+12:21:09 D2.4 variant done 229 s
+12:21:10 D2.5 variant done 230 s
+12:21:10 D2 fix round 1 done 231 s

@@ -43,6 +43,14 @@
           md.className = 'chip ' + (d.mode === 'live' ? 'live' : d.mode === 'shadow' ? 'paper' : '');
         }
         if (vv && d.version) vv.textContent = /^0\./.test(d.version) ? 'V' + d.version : d.version;      // V0.01: the new numbering shows as V0.01
+        // V0.11 F4 (FB-15): critical events (stops, engine errors, integrity alarms, real-money losses) that no phone channel delivered: on every page until one does
+        var ab = document.getElementById('ui-alerts');
+        if (d.alerts && d.alerts.unsent) {
+          if (!ab) { ab = document.createElement('div'); ab.id = 'ui-alerts'; ab.setAttribute('role', 'alert'); ab.style.cssText = 'margin:6px 0;padding:8px 12px;border-radius:8px;background:#c6282822;border:1px solid #c62828;font-size:14px'; bar.parentNode.insertBefore(ab, bar.nextSibling); }
+          var L = d.alerts.last || {};
+          ab.textContent = '⚠ ' + d.alerts.unsent + ' התראות קריטיות לא הגיעו לטלפון (' + (d.alerts.why || '') + ')' + (L.text ? ': ' + L.ts + ' · ' + L.text : '') + ' · ';
+          var lk = document.createElement('a'); lk.href = '/control#alerts'; lk.textContent = d.alerts.configured ? 'בדוק את הערוץ בדף הבקרה' : 'הגדר התראות לטלפון בדף הבקרה'; ab.appendChild(lk);
+        } else if (ab) { ab.remove(); }
       }).catch(function () { if (px) px.className = 'chip'; });
     }
     var bk = document.createElement('span'); bk.className = 'chip'; bk.id = 'ui-books'; bk.title = 'שני ספרים: החשבון האמיתי בדולרים, בביטקוין ומול קו הסל (חצי-חצי מההתחלה)'; bk.textContent = '₿/$ —';
@@ -53,6 +61,7 @@
         var L = b.live || {}; var ex = L.excess_usd != null ? L.excess_usd : b.excess_usd;
         bk.innerHTML = '<bdi>$ <b>' + Number(L.value != null ? L.value : b.value).toFixed(2) + '</b></bdi> · <bdi>₿ <b>' + Number(b.btc_now).toFixed(6) + '</b></bdi> · ' + (ex >= 0 ? 'מעל' : 'מתחת ל') + 'קו הסל <bdi><b>' + Number(Math.abs(ex)).toFixed(2) + '$</b></bdi>';
         bk.className = 'chip ' + (ex >= 0 ? 'live' : '');
+        if (b._view && b._view.age_s != null) bk.title = 'שני ספרים: החשבון האמיתי בדולרים, בביטקוין ומול קו הסל (חצי-חצי מההתחלה) · עודכן לפני ' + Math.round(b._view.age_s) + ' שניות';      // V0.11 F3 (FB-11)
       }).catch(function () {});
     }
     tick(); setInterval(tick, 10000); books(); setInterval(books, 60000);

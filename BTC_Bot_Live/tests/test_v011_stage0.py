@@ -3367,10 +3367,12 @@ def s27e():
     stop8()
     # heartbeat_loop itself stuck (inline, outside the tasks): the pulse keeps the heartbeat and says it once, and once more when it moves
     sw('hb_loop_alert_s', .5); HANG3 = threading.Event(); E.HBL.update(t=None, late=None) if hasattr(E, 'HBL') else None; n1_ = len(SENT)
+    # (V0.11 F4: the hang is the hourly backup's JOBS.thread call, which heartbeat_loop makes with backup.sure off; on, the backup has its own loop)
+    sure0_ = E.TL.BACKUP_CFG.get('sure', True); E.TL.BACKUP_CFG['sure'] = False
     hbl3_, _ = loop8('heartbeat_loop', JOBS=_ty8.SimpleNamespace(thread=lambda *a, **k: HANG3.wait(30)))
     hbp3_, _ = loop8('pulse_loop'); REAL_SLEEP8(1.6); k3_ = len(hbp3_ or []); late_ = (E.ops_view().get('_heartbeat_loop') or {}).get('late') if hasattr(E, 'ops_view') else None
     s3_ = [t_ for t_ in SENT[n1_:] if 'לולאת משימות הרקע' in t_]
-    HANG3.set(); REAL_SLEEP8(.6); s4_ = [t_ for t_ in SENT[n1_:] if 'לולאת משימות הרקע' in t_]
+    HANG3.set(); REAL_SLEEP8(.6); s4_ = [t_ for t_ in SENT[n1_:] if 'לולאת משימות הרקע' in t_]; E.TL.BACKUP_CFG['sure'] = sure0_
     check('S0-27k. heartbeat_loop stuck inline (its stall guard, governance and liveness stop): the pulse keeps writing and says it once (log with its stack, Telegram, the page), '
           'and once more when it moves (V0.10 with the pulse: silent)',
           k3_ >= 10 and len(s3_) == 1 and bool(logs8('heartbeat loop stuck')) and late_ is True and len(s4_) == 2 and 'חזרה' in s4_[-1], dict(pulse=k3_, sent=s3_, after=s4_, late=late_))
@@ -3809,6 +3811,16 @@ CP9 = {
     ('loop.py', 'accept', 'set_harvest'): 'route_accept click',
     ('margin.py', 'auto_live', 'set_stage'): 'never with margin_safety.auto_down_only (RISK-2); V0.10: margin_pre ticket + every lock + FROZEN_LIVE',
 }
+# V0.11 stage 1, batch F4: the phone channel's setup (the owner's own channel in config.json; no money) and its test message; the account loss stop
+# ('on' lowers risk and needs the loss_stop click; leaving 'on' gives the sleeves back, so it needs the click too) and its reset (the click when on and breached)
+RT9.update({'/api/alerts/setup': 'manual', '/api/alerts/test': 'none', '/api/live/loss_stop': 'raise:loss_stop|lower', '/api/live/loss_stop_reset': 'raise:loss_stop'})
+# V0.11 stage 1, batch MB1A (T4): the owner approves the running code and settings (the manifest; with enforce.manifest_guard 'on', a later batch,
+# the approval ends the wait after an upgrade): its consent kind 'manifest'
+RT9.update({'/api/trail/approve': 'raise:manifest'})
+# V0.11 stage 1, batch P58: the rules page sets one rule, percentage or the tax profile: its click (rules_edit), and a change that makes trading more
+# aggressive (a lower minimum move, a safety switch off, a limit raised, a sleeve on) waits the 24-hour governance rules:<acct>:<key>; a tighter one at once
+RT9.update({'/api/rules/set': 'raise:rules_edit+gov:rules'})
+CP9[('engine.py', 'rules_apply', 'set_risk')] = 'rules_edit click; a raise (a cap up, the dial up) waits the governance rules:<acct>:<key> (engine_safety.rules_gov); a tighter limit at once'
 SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
         'resume', 'test_position', 'set_actions', 'pre_approve')        # B9 fix round: going on after a halt, the margin test position, its leverage, the ladder's advance approval
 def routes9():
@@ -3841,7 +3853,7 @@ def r3():
     gov_ = {v_.split('+gov:')[1] for v_ in rk_.values() if '+gov:' in v_}
     check('RISK-3b. each route that can raise real money needs an approval kind of the consent registry (the margin 2x leverage: its typed phrase), and the 24-hour governance where it is configured '
           '(the harvest in real money, the AI\'s authority, the authority\'s proposals, the one decision above V7)',
-          kinds_ <= set(E.CNSN.KINDS) and gov_ == {'harvest_real', 'ai_authority', 'authority', 'one_real'} and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
+          kinds_ <= set(E.CNSN.KINDS) and gov_ in ({'harvest_real', 'ai_authority', 'authority', 'one_real'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules'}) and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
           dict(kinds=sorted(kinds_ - set(E.CNSN.KINDS)), gov=gov_))
     check('RISK-3c. every code path that calls a setter able to raise real-money exposure is listed with what stands in its way: none is missing, none is stale (the one route\'s set_route and approve, the margin ladder)',
           ps_ == set(CP9), dict(new=sorted(ps_ - set(CP9)), stale=sorted(set(CP9) - ps_)))

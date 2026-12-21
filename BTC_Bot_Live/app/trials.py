@@ -17,8 +17,24 @@ What it gives back:
 
 The forward vault (state/vaults.json): a period that no study may open before its fixed date. The first runs from 2026-12-13; its
 specification is hashed when it is made (what is tested, how it is judged, the evaluation dates), and each opening of any vault is a
-trial in the register. The old vault (2025-12 to 2026-12) may still be opened, but every opening counts."""
-import hashlib, json, math, os, time
+trial in the register. The old vault (2025-12 to 2026-12) may still be opened, but every opening counts.
+
+V0.11 stage 1, batch MB1B (X2 of the rule-enforcement design, enforce.hygiene, default on; research only, never money):
+  PREREG first   a research run that is to count as a study (confirmatory) needs a PREREG id: <prereg file>#<block>@<sha256 prefix>, e.g.
+                 research_V0.11/PREREG.md#B7.6@1a2b3c4d5e6f. The block is a section of the file (a heading and everything under it, or the
+                 whole file: '#*'), named by the first word of its heading or by a hypothesis id in it; its SHA-256 must start with the
+                 prefix (at least 12 hex), and the file must be committed (git: tracked, no uncommitted change; without git, the file's hash
+                 must equal the <folder>/out/prereg.sha256 written when it was committed). Otherwise begin_run refuses with a code:
+                 no_prereg, bad_id, no_file, no_block, changed, uncommitted. tools/ci/prereg_order.py checks in CI that the PREREG commit
+                 precedes the first commit of every result file.
+  counted        every run registers itself in this register (begin_run) under the SHA-256 of its config + data window + the code files
+                 it names, before it runs; a rerun with the same key is registered again (kind 'variant', note 'rerun'), so reruns, the
+                 AI's rule tests and the factory's daily test are counted too (MET-R7). A run without a PREREG id is labelled
+                 'exploratory' (never confirmatory) and must say so: begin_run(..., label='exploratory').
+  switch         HYGIENE['mode'] (the engine sets it from enforce.hygiene): 'on' refuses and counts; 'shadow' counts and records the
+                 refusal it would have made (note would_refuse) without refusing; 'off' = V0.11 stage 0 (nothing checked, nothing
+                 counted). The rest of X2 (vault labels, DSR from measured moments, power, the graveyard, the linter) is batch B6."""
+import hashlib, json, math, os, re, subprocess, time
 
 KINDS = ('family', 'variant', 'test', 'research', 'vault_open', 'lesson', 'idea', 'proposal')
 STATUS = ('registered', 'proposed', 'ran', 'passed', 'failed', 'archived')
@@ -52,6 +68,12 @@ class Trials:
 
     # ---- the register
     def rows(self):
+        # V0.11 (MB1B, X2): a register written by another Trials object on the same file (the factory's and the engine's) is read again when
+        # the file grew, so a count never misses a run; rows set by hand (_rows without a size) are kept as they are
+        if self._rows is not None and getattr(self, '_sz', None) is not None and HYGIENE.get('mode') != 'off':
+            try:
+                if os.path.getsize(self.path) != self._sz: self._rows = None
+            except OSError: pass
         if self._rows is None:
             out = []
             try:
@@ -63,6 +85,9 @@ class Trials:
                             except Exception: pass
             except Exception: pass
             self._rows = out
+            try: self._sz = os.path.getsize(self.path)
+            except FileNotFoundError: self._sz = 0                    # no register yet: read it once it appears
+            except OSError: self._sz = None
         return self._rows
 
     def add(self, kind, family, name, by, status='registered', sr=None, n=None, note=None, key=None, **extra):
@@ -78,8 +103,14 @@ class Trials:
         if note: r['note'] = str(note)[:300]
         r.update({a: b for a, b in extra.items() if b is not None})
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        with open(self.path, 'a', encoding='utf-8') as f: f.write(json.dumps(r, ensure_ascii=False) + '\n')
-        self.rows().append(r); return r
+        rows = self.rows(); sz0 = getattr(self, '_sz', None)
+        with open(self.path, 'a', encoding='utf-8') as f:
+            a0 = f.tell(); f.write(json.dumps(r, ensure_ascii=False) + '\n'); f.flush(); a1 = f.tell()
+        rows.append(r)
+        if sz0 is not None and HYGIENE.get('mode') != 'off':          # V0.11 (MB1B): the size this object has read up to (another writer: read again)
+            if a0 == sz0: self._sz = a1
+            else: self._sz = None; self._rows = None
+        return r
 
     def backfill(self):
         """the trials made before the register, once (a line with by=backfill marks it done)"""
@@ -180,3 +211,163 @@ FORWARD = dict(name='fwd_2026_12', start='2026-12-13', first_eval='2027-01-10', 
                          judged='loop rules L4: the live record alone, an anytime-valid test (seqtest.py) at alpha 0.05 with a futility stop; '
                                 'promotion only on the evaluation dates, a capital ramp of 0/10/25/50%',
                          bench='v7ns (spot V7: no interest, no short)', note='the old vault (2025-12..2026-12) stays openable; every opening counts'))
+
+
+# ---------------------------------------------------------------- V0.11 stage 1, batch MB1B (X2): PREREG first, every run counted
+HYGIENE = dict(mode='on')          # enforce.hygiene: on | shadow | off (the engine sets it at its start and when the page changes it)
+PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the bot folder: PREREG ids are relative to it (research_V0.11/PREREG.md#...)
+LABELS = ('confirmatory', 'exploratory')
+CODES = {'no_prereg': 'אין מזהה רישום מוקדם (PREREG): מחקר שנספר כמבחן לא רץ בלעדיו', 'bad_id': 'מזהה הרישום המוקדם לא בצורה <קובץ>#<קטע>@<גיבוב>',
+         'no_file': 'קובץ הרישום המוקדם לא נמצא', 'no_block': 'הקטע לא נמצא בקובץ הרישום המוקדם',
+         'changed': 'הקטע השתנה מאז שנלקח המזהה (הגיבוב שונה)', 'uncommitted': 'קובץ הרישום המוקדם לא נשמר ב-git (או שיש בו שינוי שלא נשמר)',
+         'no_label': 'ריצה בלי רישום מוקדם חייבת לומר שהיא גישושית (label=exploratory)'}
+_ID = re.compile(r'^(?P<file>[^#@]+)#(?P<block>[^@]+)@(?P<sha>[0-9a-fA-F]{12,64})$')
+
+
+class PreregRefused(RuntimeError):
+    def __init__(self, code, why=None):
+        self.code = code; self.why = why or CODES.get(code, code); super().__init__(f'{code}: {self.why}')
+
+
+def set_hygiene(mode):
+    HYGIENE['mode'] = mode if mode in ('off', 'shadow', 'on') else 'on'; return HYGIENE['mode']
+
+
+def hygiene(): return HYGIENE.get('mode', 'on')
+
+
+def _norm(text): return text.replace('\r\n', '\n').replace('\r', '\n')
+
+
+def prereg_blocks(text):
+    """the blocks of a PREREG text: [dict(id, names, title, level, sha, start, end)]. A block is a heading and everything under it up to the
+    next heading of the same or a higher level; '*' is the whole file. names: the heading's first word without its trailing '.' or ':' and
+    every hypothesis id in the heading (word-H12V)."""
+    t = _norm(text); lines = t.split('\n'); heads = []
+    fence = False
+    for i, ln in enumerate(lines):
+        if ln.startswith('```'): fence = not fence
+        m = None if fence else re.match(r'^(#{1,6})\s+(.+?)\s*$', ln)
+        if m: heads.append((i, len(m.group(1)), m.group(2)))
+    out = [dict(id='*', names={'*'}, title='(the whole file)', level=0, sha=hashlib.sha256(t.encode('utf-8')).hexdigest(), start=0, end=len(lines))]
+    for k, (i, lv, title) in enumerate(heads):
+        j = next((h[0] for h in heads[k + 1:] if h[1] <= lv), len(lines))
+        body = '\n'.join(lines[i:j]); first = re.sub(r'[.:]+$', '', title.split()[0]) if title.split() else ''
+        names = {first} | set(re.findall(r'\b[a-z][a-z_]*-H\d+V?\b', title))
+        if first.lower() == 'batch' and len(title.split()) > 1: names.add(re.sub(r'[.:]+$', '', title.split()[1]))
+        out.append(dict(id=first, names={n for n in names if n}, title=title[:120], level=lv, sha=hashlib.sha256(body.encode('utf-8')).hexdigest(), start=i, end=j))
+    return out
+
+
+def prereg_id(path, block, root=None):
+    """the PREREG id of a block of a file (to quote in a research script): <path relative to root>#<block>@<first 16 hex of its hash>"""
+    root = root or os.path.dirname(path)
+    b = next((x for x in prereg_blocks(open(path, encoding='utf-8').read()) if block in x['names']), None)
+    if b is None: raise KeyError(block)
+    return f"{os.path.relpath(path, root).replace(os.sep, '/')}#{block}@{b['sha'][:16]}"
+
+
+def _git_committed(path):
+    """True: tracked with no uncommitted change; False: untracked or changed; None: no git here"""
+    d = os.path.dirname(os.path.abspath(path))
+    try:
+        r = subprocess.run(['git', 'ls-files', '--error-unmatch', os.path.basename(path)], cwd=d, capture_output=True, timeout=30)
+        if r.returncode != 0:
+            top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=d, capture_output=True, timeout=30)
+            return None if top.returncode != 0 else False
+        st = subprocess.run(['git', 'status', '--porcelain', '--', os.path.basename(path)], cwd=d, capture_output=True, timeout=30)
+        return st.returncode == 0 and not st.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired): return None
+
+
+def _pinned_ok(path):
+    """without git: the file's hash equals <its folder>/out/prereg.sha256 (written by the batch that ran after its commit)"""
+    p = os.path.join(os.path.dirname(os.path.abspath(path)), 'out', 'prereg.sha256')
+    try: want = open(p, encoding='utf-8').read().split()[0].lower()
+    except (OSError, IndexError): return False
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest() == want
+
+
+def check_prereg(pid, root, committed=None):
+    """dict(ok, code, why, file, block, sha, committed). root: the folder the id's file path is relative to. committed: a function
+    path -> True/False/None (default: git, then the pinned hash)"""
+    if not pid: return dict(ok=False, code='no_prereg', why=CODES['no_prereg'])
+    m = _ID.match(str(pid).strip())
+    if not m: return dict(ok=False, code='bad_id', why=CODES['bad_id'])
+    rel = m.group('file').strip(); p = os.path.normpath(os.path.join(root, rel))
+    try: inside = os.path.commonpath([os.path.abspath(p), os.path.abspath(root)]) == os.path.abspath(root)
+    except ValueError: inside = False
+    if os.path.isabs(rel) or not inside: return dict(ok=False, code='bad_id', why=CODES['bad_id'])
+    try: text = open(p, encoding='utf-8').read()
+    except OSError: return dict(ok=False, code='no_file', why=CODES['no_file'], file=rel)
+    blk = m.group('block').strip(); B = [x for x in prereg_blocks(text) if blk in x['names']]
+    if not B: return dict(ok=False, code='no_block', why=CODES['no_block'], file=rel, block=blk)
+    want = m.group('sha').lower(); hit = next((x for x in B if x['sha'].startswith(want)), None)
+    if hit is None: return dict(ok=False, code='changed', why=CODES['changed'], file=rel, block=blk)
+    c = (committed or _git_committed)(p)
+    if c is None: c = _pinned_ok(p) or None
+    if not c: return dict(ok=False, code='uncommitted', why=CODES['uncommitted'], file=rel, block=blk, sha=hit['sha'], committed=c)
+    return dict(ok=True, code='ok', why='', file=rel, block=blk, sha=hit['sha'], committed=c)
+
+
+def _sha_file(p):
+    h = hashlib.sha256()
+    try:
+        with open(p, 'rb') as f:
+            for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
+    except OSError: return 'missing'
+    return h.hexdigest()
+
+
+def run_key(config, window=None, code_files=()):
+    """the SHA-256 of a run: its config (JSON, sorted), its data window and the SHA-256 of every code file it names"""
+    h = hashlib.sha256(); h.update(json.dumps(config, sort_keys=True, default=str).encode('utf-8')); h.update(json.dumps([str(w) for w in (window or ())]).encode('utf-8'))
+    for p in sorted(set(code_files or ())): h.update(os.path.basename(p).encode('utf-8')); h.update(_sha_file(p).encode())
+    return h.hexdigest()
+
+
+class Run:
+    """one registered research run: key, label (confirmatory | exploratory), prereg; done() records its outcome under the same key"""
+
+    def __init__(self, T, key, kind, family, name, by, label, prereg, counted=True):
+        self.T = T; self.key = key; self.kind = kind; self.family = family; self.name = name; self.by = by; self.label = label; self.prereg = prereg
+        self.counted = counted; self.status = 'registered'
+
+    def info(self): return dict(key=self.key, label=self.label, prereg=self.prereg, counted=self.counted)
+
+    def done(self, status, sr=None, n=None, note=None):
+        """the outcome line (ran, passed, failed) under the run's key: the trial is counted once"""
+        if not self.counted or self.T is None: self.status = status; return None
+        self.status = status
+        return self.T.add(self.kind, self.family, self.name, self.by, status=status, sr=sr, n=n, note=note, key=self.key, label=self.label, prereg=self.prereg)
+
+    def __enter__(self): return self
+
+    def __exit__(self, et, ev, tb):
+        if et is not None and self.status == 'registered': self.done('ran', note=f'error: {et.__name__}')
+        return False
+
+
+def begin_run(T, family, name, by, config, window=None, code_files=(), prereg=None, label=None, kind='research', root=None, mode=None, committed=None):
+    """X2: register a research run before it runs, after its PREREG check. T: the register (Trials) or None (nothing counted).
+    prereg None and label 'exploratory': counted as exploratory; prereg None and no label: refused (no_prereg); prereg given: checked,
+    confirmatory when valid. Raises PreregRefused in mode 'on'. Returns a Run."""
+    mode = mode or hygiene()
+    if mode == 'off': return Run(None, None, kind, family, name, by, label or ('confirmatory' if prereg else 'exploratory'), prereg, counted=False)
+    note = None; lab = 'confirmatory' if prereg else label
+    if prereg:
+        c = check_prereg(prereg, root or PKG, committed)
+        if not c['ok']:
+            if mode == 'on': raise PreregRefused(c['code'], c['why'])
+            note = f"would_refuse {c['code']}"; lab = 'exploratory'
+    elif label != 'exploratory':
+        if mode == 'on': raise PreregRefused('no_prereg' if label in (None, 'confirmatory') else 'no_label')
+        note = 'would_refuse no_prereg'; lab = 'exploratory'
+    k = run_key(dict(config or {}, family=family, name=name), window, code_files)
+    if T is None: return Run(None, k, kind, family, name, by, lab, prereg, counted=False)
+    old = [r for r in T.rows() if str(r.get('key', '')).split('|rerun')[0] == k and r.get('status') == 'registered']
+    if old:
+        key = f'{k}|rerun{len(old)}'; T.add('variant', family, name, by, status='registered', key=key, note=('rerun' + (f'; {note}' if note else '')), label=lab, prereg=prereg)
+        return Run(T, key, 'variant', family, name, by, lab, prereg)
+    T.add(kind, family, name, by, status='registered', key=k, note=note, label=lab, prereg=prereg)
+    return Run(T, k, kind, family, name, by, lab, prereg)

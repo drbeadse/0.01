@@ -1,4 +1,8 @@
 # V0.06: the package's own check on every push (mock servers on 127.0.0.1 only: no internet, no keys, no real orders)
+# V0.11 stage 1 (MB1B): plus the development-rule bots of BTC_Bot_Live/tools/ci/ (standard library only; each one 'report' or 'block' in
+# tools/ci/rules.toml; none edits code, uploads anything or opens state/ or secrets/). The checkrun step is kept as it was, run under the
+# temporary-directory leak check (D9); the bots run after it, each on its own, so a finding of one never hides the test run's result.
+# The privacy scanner reads the whole repository (research_notes/ and reports/ too) on every run of this job.
 name: tests
 on:
   push:
@@ -19,12 +23,27 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # V0.11 (MB1B): the frozen-diff check (D2) and the PREREG order (X2) read the history (read-only git)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'      # the bot's own Windows runtime (START_WINDOWS.cmd: 3.12.7); numpy 2.5 needs 3.12
       - run: python -m pip install -r requirements.txt
       - id: run
-        run: python app/checkrun.py
+        # app/checkrun.py as before, wrapped by the D9 leak check: the run gets one temporary root (TMPDIR) and must leave 0 entries outside it
+        run: python tools/ci/tmpleak.py run -- python app/checkrun.py
       - name: results
         if: always() && steps.run.outcome != 'skipped'      # the file in the repository is the last run's: read it only after this run wrote it
         run: python -c "import json;d=json.load(open('app/test_results.json'));print(d['_total'],'passed',d['_failed'],'failed',d.get('_timeouts'));raise SystemExit(1 if d['_failed'] or d.get('_timeouts') else 0)"
+      - name: rules D6 (test-suite gate - a timeout is a failure, the count ratchet, the upgrade fixtures)
+        if: always() && steps.run.outcome != 'skipped'
+        run: python tools/ci/suitegate.py --max-age-min 120
+      - name: rules D1 (privacy and secret scanner)
+        if: always()
+        run: python tools/ci/privscan.py --root ..
+      - name: rules D2 (frozen-file manifest)
+        if: always()
+        run: python tools/ci/frozencheck.py --base "${{ github.event.pull_request.base.sha || github.event.before }}"
+      - name: rules X2 (the PREREG commit precedes every result file)
+        if: always()
+        run: python tools/ci/prereg_order.py --root ..

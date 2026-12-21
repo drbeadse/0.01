@@ -3,7 +3,10 @@ does then (a BTC share, or a fraction of V7's own target); on other days it foll
 before any rule arrives: daily, the change at the next open, 0.3% per side, judged from 2022 against V7's core in spot.
 Pass = ALL of: final value higher; t >= 2.4 on the daily return differences; better in >= 3 of the 5 years 2022-2026; max drawdown not worse
 by more than 2 points. 2016-2021 is reported. Note: a rule written by an AI model that has read about bitcoin's past is not blind to 2022+,
-so a pass here only lets the rule into shadow; the live record is the real test."""
+so a pass here only lets the rule into shadow; the live record is the real test.
+V0.11 stage 1, batch MB1B (X2, enforce.hygiene): test(..., trial=) takes the research run trials.begin_run registered before the test and
+records its outcome (passed / failed with the t of 2022+, or ran) under that run's key; the engine registers every rule test of the AI
+and of the analyst that way (exploratory: such a rule has no committed PREREG). Without it nothing changes."""
 import math
 import numpy as np, pandas as pd
 
@@ -63,8 +66,12 @@ def run(D, x, start, end=None):
     return pd.Series(vals, index=idx)
 
 
-def test(rule, D):
-    """The rule against V7's core from 2022 (and 2016-2021 reported). D: V7's daily frame (o, c, target)."""
+def test(rule, D, trial=None):
+    """The rule against V7's core from 2022 (and 2016-2021 reported). D: V7's daily frame (o, c, target). trial: a trials.Run (V0.11, X2)."""
+    if trial is not None:
+        out = test(rule, D); A = out.get('2022+') or {}; out['trial'] = trial.info()
+        trial.done(('passed' if out.get('passed') else 'failed') if 'passed' in out else 'ran', sr=A.get('t'), n=len(D) if D is not None else None, note=out.get('error'))
+        return out
     ok, err, R = validate(rule)
     if not ok: return dict(ok=False, error=err)
     F = features(D); x, m = exposure(R, F); tz = D.index.tz

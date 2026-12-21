@@ -1,0 +1,11 @@
+07:12:36 PREREG 2b8d6648194dc2bf real
+07:12:36 registered 9 keys
+07:12:41 data built {'days_rv5': 4724, 'days_rv1': 4721, 'spread_days': 4720, 'ar_zero_share': 0.49555273189326554, 'cs_zero_share': 0.3439220669207963, 'rv5_vs_lib_max_rel': 0.0, 'rv1_vs_lib_max_rel': 0.0, 'rv1_days_checked': 4721, 'engine_close_days': 4726, 'binance_days': 3401, 'binance_first': '2017-08-17', 'binance_last': '2026-12-08', 'att_first': '2017-11-16'}
+07:12:41 dvol {'days': 2086, 'median_abs_rel': 0.0, 'share_exact_1e9': 1.0, 'hourly_rows': 50064, 'daily_rows': 2087, 'hourly_first': '2021-03-24 00:00:00+00:00', 'hourly_last': '2026-12-09 00:00:00+00:00', 'dec_missing_after_start': 0}
+07:12:41 bvol {'days': 1268, 'with_value': 1242, 'missing': ['2023-09-25', '2023-10-24', '2024-06-11', '2024-06-12', '2024-06-30', '2025-12-15', '2025-12-16', '2025-12-17', '2025-12-18', '2025-12-19', '2025-12-20', '2025-12-21', '2025-12-22', '2025-12-23', '2025-12-24', '2025-12-25', '2025-12-26', '2025-12-27', '2025-12-28', '2025-12-29'], 'first': '2023-06-20', 'last': '2026-12-08'}
+07:12:41 references ok {'ref_vs_lib_h1_max_rel': 0.0, 'ref_vs_lib_h1_rows': 3265, 'ref_vs_lib_h7_max_rel': 0.0, 'ref_vs_lib_h7_rows': 3265, 'mag_1d_vs_magnitude_walk_max_abs': 5.551115123125783e-15, 'mag_1d_rows': 3265}
+07:12:41 B9.1 done
+07:13:16 B9.2 done
+07:13:19 B9.3 done
+07:13:20 written /home/user/0.01/BTC_Bot_Live/research_V0.11/out/B9 44.9 s
+07:13:20 report written
