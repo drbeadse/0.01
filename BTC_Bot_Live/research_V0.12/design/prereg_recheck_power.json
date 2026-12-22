@@ -1,0 +1,284 @@
+{
+ "written_utc": "2026-12-22 03:43:23",
+ "seed": 20261224,
+ "A": {
+  "n": 24,
+  "coverage_clause": "kill if <= 15 of 24 inside (one-sided 95% Clopper-Pearson upper bound < 0.80)",
+  "rules": {
+   "coverage clause alone": {
+    "0.9": 0.0,
+    "0.8": 0.036,
+    "0.7": 0.275,
+    "0.6": 0.672
+   },
+   "first draft: + one side > 2/3 of the misses (no minimum)": {
+    "0.9": 0.514,
+    "0.8": 0.433,
+    "0.7": 0.538,
+    "0.6": 0.784
+   },
+   "re-check: + side test with >= 6 misses, larger side one-sided at 5%": {
+    "0.9": 0.001,
+    "0.8": 0.046,
+    "0.7": 0.294,
+    "0.6": 0.685,
+    "critical_counts": {
+     "6": 6,
+     "7": 7,
+     "8": 7,
+     "9": 8,
+     "10": 9,
+     "12": 10
+    }
+   },
+   "re-check: + side test with >= 6 misses, larger side one-sided at 2.5% (two-sided 5%)": {
+    "0.9": 0.001,
+    "0.8": 0.043,
+    "0.7": 0.284,
+    "0.6": 0.676,
+    "critical_counts": {
+     "6": 6,
+     "7": 7,
+     "8": 8,
+     "9": 8,
+     "10": 9,
+     "12": 10
+    }
+   }
+  }
+ },
+ "B": {
+  "F-SLEEVE harvest arms (HV1, HV2, MV1, HVG, CML-F)": {
+   "N": 129,
+   "E_max": 2.619,
+   "t_DSR c=1": 4.267,
+   "t_DSR c=1.5": 5.578,
+   "t_DSR c=2": 6.89,
+   "t_DSR c=3": 9.515
+  },
+  "F-SLEEVE CMR (direction inventory added)": {
+   "N": 1482,
+   "E_max": 3.365,
+   "t_DSR c=1": 5.014,
+   "t_DSR c=1.5": 6.7,
+   "t_DSR c=2": 8.386,
+   "t_DSR c=3": 11.761
+  },
+  "F-DIST TFB": {
+   "N": 109,
+   "E_max": 2.561,
+   "t_DSR c=1": 4.208,
+   "t_DSR c=1.5": 5.491,
+   "t_DSR c=2": 6.773,
+   "t_DSR c=3": 9.34
+  },
+  "F-DIST CMQ": {
+   "N": 113,
+   "E_max": 2.573,
+   "t_DSR c=1": 4.221,
+   "t_DSR c=1.5": 5.509,
+   "t_DSR c=2": 6.798,
+   "t_DSR c=3": 9.377
+  },
+  "F-VOL TFR": {
+   "N": 95,
+   "E_max": 2.513,
+   "t_DSR c=1": 4.16,
+   "t_DSR c=1.5": 5.418,
+   "t_DSR c=2": 6.676,
+   "t_DSR c=3": 9.195
+  },
+  "F-EXEC TWF": {
+   "N": 25,
+   "E_max": 1.997,
+   "t_DSR c=1": 3.644,
+   "t_DSR c=1.5": 4.644,
+   "t_DSR c=2": 5.644,
+   "t_DSR c=3": 7.645
+  },
+  "note": "per-day var_sr = c^2/n; c = 1 is the floor of P 2.8 (lowest possible bar); an annualized var_sr would multiply sr0 by about sqrt(365)"
+ },
+ "C": {
+  "c=1": {
+   "bar": 4.267,
+   "delta_points": 2.0,
+   "power_by_te": {
+    "0.5": 1.0,
+    "0.75": 0.996,
+    "1.0": 0.893,
+    "1.25": 0.562,
+    "1.5": 0.279,
+    "2.0": 0.062
+   },
+   "te_for_50pct": 1.3
+  },
+  "c=2": {
+   "bar": 6.89,
+   "delta_points": 2.0,
+   "power_by_te": {
+    "0.5": 1.0,
+    "0.75": 0.731,
+    "1.0": 0.103,
+    "1.25": 0.008,
+    "1.5": 0.001,
+    "2.0": 0.0
+   },
+   "te_for_50pct": 0.82
+  },
+  "c=3": {
+   "bar": 9.515,
+   "delta_points": 2.0,
+   "power_by_te": {
+    "0.5": 0.961,
+    "0.75": 0.023,
+    "1.0": 0.0,
+    "1.25": 0.0,
+    "1.5": 0.0,
+    "2.0": 0.0
+   },
+   "te_for_50pct": 0.59
+  }
+ },
+ "D": {
+  "thresholds_IR": {
+   "0.05": 1.84,
+   "0.025": 2.04,
+   "0.0125": 2.35
+  },
+  "HV1_M": {
+   "slot_alpha": 0.05,
+   "in_sample_IR_needed": 3.68,
+   "in_sample_t_over_2899_days": 10.37
+  },
+  "F-VOL add-on (TFR), sigma_rel 0.31": {
+   "slot_alpha": 0.0125,
+   "in_sample_relative_gain_needed_pct": 7.63,
+   "note": "IR = g / sigma_rel x sqrt(365) (power.md 5.3); planned at half the in-sample gain"
+  },
+  "F-VOL or F-DIST distinct forecaster, sigma_rel 0.62": {
+   "slot_alpha": 0.0125,
+   "in_sample_relative_gain_needed_pct": 15.25,
+   "note": "IR = g / sigma_rel x sqrt(365) (power.md 5.3); planned at half the in-sample gain"
+  },
+  "TWF": "per-order record: plan power >= 0.8 at alpha 0.0125 on its per-order DM statistic (no IR threshold)"
+ },
+ "E": {
+  "p_all_types_pass_point_rule": {
+   "1": 0.527,
+   "2": 0.278,
+   "3": 0.146,
+   "4": 0.077
+  },
+  "exact size 0.05 in every cell": {
+   "crit_mean": 1.72,
+   "true_size_mean": 0.0428,
+   "true_size_p95": 0.0466,
+   "true_size_max": 0.0502
+  },
+  "size 0.07 at 1.645 in every cell (scale 1.115)": {
+   "crit_mean": 1.918,
+   "true_size_mean": 0.0428,
+   "true_size_p95": 0.0466,
+   "true_size_max": 0.0515
+  }
+ },
+ "F": {
+  "setup": "driftless 1-minute GBM, flat profile, 5-minute bars (high/low of the minute closes), 8 years; k 1, m 2, widen 1; fee 0.30% (0.25% + 0.05% slippage, as R3); N 20; unlimited volume; meta_gate open; mark at the daily close net of the fee both ways (as harvest.stats); 30-day burn-in of trading",
+  "sigma_d 0.025": {
+   "paths": [
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.042,
+     "share_days_any_open_lot": 0.998,
+     "mean_open_lots": 17.89,
+     "closed_lots": 142
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.047,
+     "share_days_any_open_lot": 0.998,
+     "mean_open_lots": 17.83,
+     "closed_lots": 175
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.067,
+     "share_days_any_open_lot": 1.0,
+     "mean_open_lots": 17.74,
+     "closed_lots": 186
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.053,
+     "share_days_any_open_lot": 0.996,
+     "mean_open_lots": 17.42,
+     "closed_lots": 155
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.142,
+     "share_days_any_open_lot": 0.987,
+     "mean_open_lots": 11.99,
+     "closed_lots": 494
+    }
+   ],
+   "share_min": 0.042,
+   "share_median": 0.053,
+   "share_max": 0.142
+  },
+  "sigma_d 0.04": {
+   "paths": [
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.351,
+     "share_days_any_open_lot": 0.986,
+     "mean_open_lots": 11.22,
+     "closed_lots": 649
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.003,
+     "share_days_any_open_lot": 1.0,
+     "mean_open_lots": 19.97,
+     "closed_lots": 4
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.097,
+     "share_days_any_open_lot": 0.991,
+     "mean_open_lots": 15.91,
+     "closed_lots": 200
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.059,
+     "share_days_any_open_lot": 0.998,
+     "mean_open_lots": 18.35,
+     "closed_lots": 114
+    },
+    {
+     "days": 2859,
+     "share_days_open_lot_above_2pct": 0.318,
+     "share_days_any_open_lot": 0.991,
+     "mean_open_lots": 12.3,
+     "closed_lots": 599
+    }
+   ],
+   "share_min": 0.003,
+   "share_median": 0.097,
+   "share_max": 0.351
+  }
+ },
+ "G": {
+  "bar": 5.014,
+  "4h": {
+   "se_pooled": 0.0407,
+   "power_at_015": 0.092
+  },
+  "1h": {
+   "se_pooled": 0.0724,
+   "power_at_015": 0.002
+  }
+ },
+ "secs": 25.5
+}
