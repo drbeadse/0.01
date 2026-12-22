@@ -37,7 +37,7 @@ jobs:
         run: python -c "import json;d=json.load(open('app/test_results.json'));print(d['_total'],'passed',d['_failed'],'failed',d.get('_timeouts'));raise SystemExit(1 if d['_failed'] or d.get('_timeouts') else 0)"
       - name: rules D6 (test-suite gate - a timeout is a failure, the count ratchet, the upgrade fixtures)
         if: always() && steps.run.outcome != 'skipped'
-        run: python tools/ci/suitegate.py --max-age-min 120
+        run: python tools/ci/suitegate.py --env ci --max-age-min 120
       - name: rules D1 (privacy and secret scanner)
         if: always()
         run: python tools/ci/privscan.py --root ..
