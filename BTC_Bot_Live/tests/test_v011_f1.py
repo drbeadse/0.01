@@ -391,11 +391,29 @@ def fb3_edges():
         while time.time() - t0 < s_ and E.HVW['busy']: time.sleep(.05)
         return not E.HVW['busy']
     def ok_audit(): calls['n'] += 1; time.sleep(.3); return dict(rows=[dict(name='mock part', cat='c', grade='B', score=7)], made='mock', fee_pct=.25)
-    def bad_audit(): calls['n'] += 1; raise ValueError('mock failure')
+    gate = threading.Event()                       # holds the mock failure until the first answer is back (see FB-3h)
+    def bad_audit(): calls['n'] += 1; gate.wait(20); raise ValueError('mock failure')
     src_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
     try:
-        # a computation that fails every time, with no saved result: an error with its text (counted missing), not "building" forever
-        reset(); E.audit_now = bad_audit; a1 = get('/api/audit')[1]; idle(); a2 = get('/api/audit')[1]; idle()
+        # a computation that fails every time, with no saved result: an error with its text (counted missing), not "building" forever.
+        # Two things made this check depend on the machine (a CI run of e44f90e failed on it while the same commit's other run passed):
+        # a job that fails at once can record its error before the first request composes its answer (that answer is then already the
+        # error: FB-3h2), and the job manager's memory verdict is the machine's. So the failure is held until the first answer is back
+        # (the gate), and the scenario's job is always admitted (it is "a job that runs and fails", not "a job postponed for memory": FB-3i).
+        sv_allow_h = E.JOBS.allow; E.JOBS.allow = lambda name, need, m=None: (True, '', 'ram')
+        try:
+            reset(); gate.clear(); E.audit_now = bad_audit; a1 = get('/api/audit')[1]; gate.set(); idle(); a2 = get('/api/audit')[1]; idle()
+            class SlowErr(dict):                       # the other order: the request reads the error mark only after the (instant) failure landed
+                def get(self, k, d=None): time.sleep(.5); return dict.get(self, k, d)
+            reset(); E.HVW['err'] = SlowErr(); nh = calls['n']
+            try: f1 = get('/api/audit')[1]; idle()
+            finally: E.HVW['err'] = {}
+            fc = E.UNI.completeness(home, APP, {'audit': f1}, ['audit', 'ready'], src_, reasons=True)
+            check('FB-3h2. when the computation fails before the first request composes its answer, that first answer is already the error with its text (never '
+                  '"building" for a job that has failed), one job ran, and the unified snapshot counts it missing', 'ValueError: mock failure' in str(f1.get('error'))
+                  and not f1.get('building') and calls['n'] == nh + 1 and not fc['ok'] and any('/api/audit' in m and 'mock failure' in m for m in fc['missing']), (f1, calls['n'] - nh))
+            reset()
+        finally: E.JOBS.allow = sv_allow_h; gate.set()
         c1 = E.UNI.completeness(home, APP, {'audit': a2}, ['audit', 'ready'], src_, reasons=True); r1 = {r['url']: r for r in c1['routes']}
         check('FB-3h. /api/audit whose computation fails every time and has no saved result: the first answer says it is building, the next is an error with its text, and the '
               'unified snapshot counts it missing with that text (the first fix: building=True with "refresh in a minute" on every request, so the snapshot called itself complete)',
