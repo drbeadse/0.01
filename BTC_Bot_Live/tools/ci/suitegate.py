@@ -4,7 +4,8 @@ No release with a failing, timed-out or shrinking suite; each release loads the 
 (it writes app/test_results.json after every file), this bot judges that file:
   results   the file is there, written by this run (--max-age-min), and lists at least one test file      [suite] mode
   failures  no file failed; a timeout counts as a failure, whether or not the row also counts a fail       [suite] mode
-            (checkrun writes fail=1 and _timeouts; a row with timeout=true is a failure even when its fail is 0)
+            (checkrun writes fail=1 and _timeouts; a row with timeout=true is a failure even when its fail is 0); a run the
+            disk floor stopped part way (_stopped) fails too, and never raises the floor (MB1B fix round)
   ratchet   the number of checks (_total) and of test files is not below the floor in tools/ci/suite_floor.json   [suite] ratchet
             (the floor only rises: --raise-floor after a green run; lowering it is a hand edit with a reason, visible in the diff)
   upgrade   the upgrade fixtures (tests/fixtures/upgrade_v010: synthetic state files written by the previous release) are all there
@@ -78,6 +79,8 @@ def judge(res, floor=None, max_age_min=None, upgrade=True, fdir=UPGRADE_DIR, upg
     age = made_age_min(res, now)
     if max_age_min is not None and (age is None or age > float(max_age_min)):
         add('stale_results', 'app/test_results.json', f"the results were not written by this run (written {res.get('_made')}; at most {max_age_min} minutes old allowed)", m_suite)
+    if res.get('_stopped'):         # MB1B fix round: the disk floor stopped the run part way: the files after it never ran
+        add('stopped', 'app/test_results.json', f"the run stopped before its end: {str(res.get('_stopped'))[:200]}", m_suite)
     for k, why in failures(res): add('failed' if why != 'timeout' else 'timeout', k, why, m_suite)
     t = totals(res)
     if floor:
@@ -103,7 +106,7 @@ def load_json(p):
 
 def raise_floor(res, path=FLOOR):
     """the floor rises to this green run's counts (never falls); returns the new floor or None when the run is not green"""
-    if failures(res) or not rows_of(res): return None
+    if failures(res) or not rows_of(res) or res.get('_stopped'): return None
     old = load_json(path) or {}; t = totals(res)
     new = dict(old, total=max(int(old.get('total') or 0), t['total']), files=max(int(old.get('files') or 0), t['files']), made=res.get('_made'),
                by_file={k: max(int((old.get('by_file') or {}).get(k) or 0), int(v.get('pass') or 0)) for k, v in rows_of(res).items()})

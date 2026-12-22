@@ -331,11 +331,17 @@ def tg(t):
         try: tgq.get_nowait(); TGD['dropped']+=1
         except queue.Empty: break
     tgq.put(t)
+class TGMsg(str):
+    """V0.11 F4 fix round: a message that is an outbox event (ob_id, set by alert()): the same text for every reader (tg, the queue, a test's
+    stand-in); the queue skips it when the outbox already sent that event itself"""
 def tg_send(t):
     d=json.dumps({'chat_id':conf['telegram_chat_id'],'text':t}).encode(); r=urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/sendMessage",d,{'Content-Type':'application/json'}); urllib.request.urlopen(r,timeout=20).read()
 def tg_loop():
     while True:
-        t=tgq.get()
+        t=tgq.get(); oid_=getattr(t,'ob_id',None)
+        try:
+            if oid_ is not None and OB.sent_itself(oid_): continue        # V0.11 F4 fix round: the outbox sent this event itself (this queue was slower than QUEUED_S)
+        except Exception: pass
         if TGD['dropped']:
             n_=TGD['dropped']; TGD['dropped']=0; t=f'({n_} הודעות קודמות לא נשלחו: טלגרם לא היה זמין והתור מלא)\n'+t
         for k_ in range(2 if ES('tg_retry') else 1):          # 9.9.3: one more try after 5 s
@@ -365,15 +371,21 @@ def alert(kind,t):
     configured (stage 0's message, at once); the queue's delivery takes it out of the outbox, and the outbox sends it itself only when the queue
     has not delivered it within OBX.QUEUED_S. Off: tg(t), stage 0."""
     if not ES('alert_outbox',True): return tg(t)
-    try: OB.put(kind,t,queued=tg_configured()); OBW.set()
+    e_=None
+    try: e_=OB.put(kind,t,queued=tg_configured()); OBW.set()
     except Exception: pass
-    tg(t)            # the stage-0 push as well (it goes nowhere without Telegram); the outbox retries it when the queue does not deliver it
+    m_=t
+    if (e_ or {}).get('id') is not None: m_=TGMsg(t); m_.ob_id=e_['id']          # F4 fix round: the queue knows which outbox event it carries
+    tg(m_)            # the stage-0 push as well (it goes nowhere without Telegram); the outbox retries it when the queue does not deliver it
 def outbox_loop():
     """V0.11 F4 (FB-15): delivers the outbox: at once after a new event, else every 30 s (each event backs off on its own)"""
+    w_=30.
     while True:
-        OBW.wait(30.); OBW.clear()
-        try: OB.ingest(f'{HOME}/state/outbox_in.jsonl'); OB.pump()       # and what the guardian could not send (its own process)
-        except Exception: log('outbox',traceback.format_exc()[-300:])
+        OBW.wait(w_); OBW.clear()
+        try:
+            OB.ingest(f'{HOME}/state/outbox_in.jsonl'); OB.pump(limit=OBX.PUMP_MAX,gap=OBX.GAP_S)       # and what the guardian could not send (its own process)
+            w_=2. if OB.configured() and OB.working() and OB.due_count() else 30.      # F4 fix round: a backlog goes out PUMP_MAX at a time, GAP_S apart
+        except Exception: log('outbox',traceback.format_exc()[-300:]); w_=30.
 TG_TOKEN_RE=RE_.compile(r'^\d{5,12}:[A-Za-z0-9_-]{30,64}$'); TG_CHAT_RE=RE_.compile(r'^(-?\d{3,20}|@[A-Za-z0-9_]{5,32})$')
 def tg_find_chat(token):
     """V0.11 F4 (FB-15): the chat of the last message the owner sent to his bot (getUpdates), so the setup needs only the token and one
@@ -410,12 +422,15 @@ def tg_setup(token,chat):
         try: AIO.write_json(p_,c_,fsync=True,indent=1)
         except Exception: pass
         return dict(ok=False,error='הודעת הבדיקה לא נשלחה ('+str(er_)+'); ההגדרה הקודמת נשארה')
-    n_=OB.pump(force=True) if ES('alert_outbox',True) else 0
-    log('telegram set up from the control page; outbox delivered',n_); return dict(ok=True,chat_set=True,delivered=n_,note='נשלחה הודעת בדיקה'+(f' ו-{n_} התראות שחיכו' if n_ else ''))
+    n_=OB.pump(force=True,limit=OBX.FORCE_MAX) if ES('alert_outbox',True) else 0      # F4 fix round: FORCE_MAX in this request; the rest by the loop, paced
+    l_=len(OB.st['unsent']) if ES('alert_outbox',True) else 0
+    if l_: OBW.set()
+    log('telegram set up from the control page; outbox delivered',n_); return dict(ok=True,chat_set=True,delivered=n_,left=l_,note='נשלחה הודעת בדיקה'+(f' ו-{n_} התראות שחיכו' if n_ else '')+(f'; עוד {l_} יישלחו בדקות הקרובות, אחת בשנייה' if l_ else ''))
 def alerts_view():
     """V0.11 F4 (FB-15): the readiness card of the control page: the channel, the outbox and the last test; and (FB-17) the backups"""
-    try: OB.ingest(f'{HOME}/state/outbox_in.jsonl')       # what the guardian could not send
-    except Exception: pass
+    if ES('alert_outbox',True):              # F4 fix round: off = stage 0 (the guardian's file is not read)
+        try: OB.ingest(f'{HOME}/state/outbox_in.jsonl')       # what the guardian could not send
+        except Exception: pass
     v_=OB.view(); bk_=None; up_=None
     try: bk_=TL.backup_status(HOME)
     except Exception: pass
@@ -1004,7 +1019,9 @@ SUP=HLT.Supervisor(log=lambda *a: log(*a)); LOOP=LP.Loop(HOME,log=lambda *a: log
 TRL=TRLM.Trials(HOME)      # V0.06: the one register of trials, and the forward vault
 try:
     TRL.backfill(); TRL.make_vault(TRLM.FORWARD['name'],TRLM.FORWARD['start'],TRLM.FORWARD['spec'],TRLM.FORWARD['every'],TRLM.FORWARD['first_eval'])
-    for f_,m_ in LP.FAM.items(): TRL.add('family','loop',f_,'loop',key=f'family|{f_}',note=str(m_.get('test') or '')[:200])
+    for f_,m_ in LP.FAM.items():
+        if f_ in getattr(LP,'FAM_OPT',()): continue         # V0.11 H61 fix round: counted when first recorded (hv_gate_vals), not with every switch off
+        TRL.add('family','loop',f_,'loop',key=f'family|{f_}',note=str(m_.get('test') or '')[:200])
     for s_ in ('mag_1d','mag_7d'): TRL.add('test','magnitude',s_,'magnitude',key=f'test|magnitude|{s_}')
 except Exception as e_: log('trials',repr(e_)[:200])
 AISUP=AIS.Supervisor(HOME,key_path=AIB.key_path,log=lambda *a: log(*a),cfg=conf.get('aisuper'),trials=TRL,notify=lambda t: tg(t))      # V0.06: the supervisor (Claude through the API; reads only)
@@ -2769,9 +2786,11 @@ def multi_job():
         if MTX['c'] is None: MTX['c']=CNZ.Coins(HOME,log=lambda *a: log(*a),universe=mc_.get('symbols') or None); MTX['m']=MLT.Multi(HOME,log=lambda *a: log(*a))
         t0=time.time(); got_=0
         for _ in range(40):                                  # a first run fetches a few thousand small files; later runs one or two
+            HLT.research_checkpoint()                        # V0.11 F3 fix round (FB-13)
             r_=MTX['c'].step(120); got_+=r_['got']
             if not r_['got'] or not r_['left'] or time.time()-t0>1500: break
         C_,F_=MTX['c'].panel(); P_={k_:float(mc_[k_]) for k_ in ('paper_usd','fee_perp','fee_spot','slip','min_order_usd') if mc_.get(k_) is not None}
+        HLT.research_checkpoint()
         o_=MTX['m'].step(C_,F_,P_,progress=MTX['c'].view()); MTX['t']=time.time()
         if got_ or not o_.get('ready'): log('multi','files',got_,'ready',o_.get('ready'),o_.get('why') or o_.get('passed'),round(time.time()-t0,1),'s')
         new_=[x_ for x_ in (o_.get('passed') or []) if x_ not in (MTX['m'].st.get('told') or [])]
@@ -2814,6 +2833,7 @@ def super_job():
         if SPX['s'] is None: SPX['s']=SUA.Super(HOME,log=lambda *a: log(*a)); SPX['reg']=RGX.Regime(HOME); SPX['ideas']=IDS.Ideas(HOME,log=lambda *a: log(*a))
         t0=time.time()
         def part(name,fn):
+            HLT.research_checkpoint()                        # V0.11 F3 fix round (FB-13): one part at a time, never beside the money step
             try: return fn()
             except Exception: log('super',name,traceback.format_exc()[-300:]); return dict(ok=False,error=name+' נכשל, ראה יומן')
         try: rs_=json.load(open(f'{HOME}/app/research.json',encoding='utf-8'))
@@ -3153,6 +3173,12 @@ def execution_view():
     except Exception: v_['liqmap']=dict(ok=False,why='המפה לא נבנתה')
     try: v_['leadlag']=cached('leadlag',lambda: EXE.leadlag(f'{HOME}/data/record'),3600)       # 9.9.1: who leads, from the second recordings (heavy: once an hour)
     except Exception: v_['leadlag']=None
+    # V0.11 stage 1 (P58 fix round, engine_safety.fee_display_min_move): the risk page's "fee and cost" table shows the decision threshold (the
+    # minimum move) in place of the fee rate the account pays, as the live page's cards do; the cost of each fill stays (the ledger)
+    v_['fee_hidden']=bool(ES('fee_display_min_move',True))
+    if v_['fee_hidden'] and LVB is not None:
+        try: m_=live_move(LVB); v_['move']={k_:m_.get(k_) for k_ in ('mode','mode_he','min_move_pct','decides','note')}; v_['move']['hv_floor_pct']=round(float(((m_.get('decisions') or {}).get('hv_target') or {}).get('use'))*100,4)
+        except Exception: v_['move']=None
     return v_
 def venue_has_keys(n_,b_):
     """9.9.4: the readiness page asked the account's venue for has_keys(); the real venue (livebot.RealVenue) has it on its API client
@@ -3483,7 +3509,8 @@ BKS_={'next':0.}
 def backup_tick(now=None):
     """V0.11 stage 1, batch F4 (FB-17, backup.sure): one look at the automatic backup: today's is made when there is none (auto_backup_v2:
     written to the disk, opened and checked, its result kept for the pages), after the money step and at a low priority; after a failure
-    the next try is retry_min minutes later, and the third failure in a row is a critical alert (the outbox)"""
+    the next try is retry_min minutes later (fix round: x2, x4, x8 after more failures in a row), and every third failure in a row is a critical
+    alert (the outbox)"""
     now=time.time() if now is None else now
     if now<BKS_['next']: return None
     try: HLT.money_wait(120.)
@@ -3497,9 +3524,12 @@ def backup_tick(now=None):
             try: HLT._low_priority(False)
             except Exception: pass
     if r_ and not r_.get('ok'):
-        BKS_['next']=time.time()+60*float(TL.BACKUP_CFG.get('retry_min',20) or 20)
+        try: st_=TL.backup_status(HOME); f_=int(st_.get('fails') or 0)
+        except Exception: st_={}; f_=1
+        # F4 fix round (FB-17): fails is the failures in a row (0 after a good backup), and the next try backs off (retry_min, x2, x4, x8)
+        BKS_['next']=time.time()+float(st_.get('retry_s') or TL.retry_s(f_))
         try:
-            if int(TL.backup_status(HOME).get('fails') or 0)%3==0: alert('engine',f"⚠️ הגיבוי האוטומטי נכשל שוב ({r_.get('error')}). אין גיבוי של היום; הבוט מנסה שוב כל {TL.BACKUP_CFG.get('retry_min',20)} דקות.")
+            if f_>0 and f_%3==0: alert('engine',f"⚠️ הגיבוי האוטומטי נכשל {f_} פעמים ברצף ({r_.get('error')}). אין גיבוי של היום; הניסיון הבא בעוד {float(st_.get('retry_s') or TL.retry_s(f_))/60:.0f} דקות.")
         except Exception: pass
     return r_
 def backup_loop():
@@ -3771,7 +3801,8 @@ def money_path_done(bar,ok):
     n_=time.time(); CYC['money_s']=round(n_-CYC.get('t0',n_),2); CYC['lag_s']=round(n_-(bar+60),1); CYC['money_ok']=bool(ok)
     if 'ct0' in CYC: CYC['money_cpu_s']=round(time.thread_time()-CYC['ct0'],2)       # V0.11 F3 (FB-12)
     try:
-        c_=HLT.money_end()                             # V0.11 F3 (FB-13): research goes on; what it did meanwhile goes in the decision record
+        cid_=CYC.get('id')         # F3 fix round (jobs.research_hold_apply_s): research stays paused until the executors applied this bar's plans
+        c_=HLT.money_end(applied_fn=(lambda: plans_applied(cid_)) if cid_ else None)      # V0.11 F3 (FB-13): research goes on; what it did meanwhile goes in the decision record
         if c_ is not None: CYC['contention']=c_
     except Exception: pass
     lim=float(ES('money_path_alert_s',60) or 0)
@@ -3779,6 +3810,15 @@ def money_path_done(bar,ok):
         sl_=sorted(CYC.get('stages',{}).items(),key=lambda x:-x[1])[:3]; log('money path slow',CYC['money_s'],sl_)
         if n_-MPA['t']>3600:
             MPA['t']=n_; tg(f"⚠️ נתיב הכסף לקח {CYC['money_s']:.0f} שניות בנר {time.strftime('%H:%M',time.gmtime(bar))} UTC (המגבלה {lim:.0f}). השלבים האיטיים: "+', '.join(f'{k_} {v_:.0f} ש\'' for k_,v_ in sl_))
+def plans_applied(cid):
+    """V0.11 F3 fix round: True when every account that trades (live or shadow) and holds this cycle's plan has applied it (S0-16: its
+    executor's st['applied']); research waits for it after the money step (health.money_end, at most jobs.research_hold_apply_s)"""
+    for n_,b_ in list(ACCTS.items()):
+        try:
+            if getattr(b_,'stop',False): continue                # an executor that was stopped never applies: not waited for (the hold would last its whole limit every bar)
+            if (b_.st.get('mode') or 'off') in ('live','shadow') and (b_.plan or {}).get('cycle_id')==cid and (b_.st.get('applied') or {}).get('cycle')!=cid: return False
+        except Exception: continue
+    return True
 def plan_brief(p,mode=None):
     p=p or {}; tw=p.get('twin') or {}; b_=tw.get('bid') or {}; sh=p.get('short')
     return dict(t=p.get('t'),cycle_id=p.get('cycle_id'),mode=mode,core_target=tw.get('core_target',p.get('core_target')),v7_target=tw.get('v7_target'),decision_day=tw.get('decision_day'),
@@ -4023,6 +4063,7 @@ def analog_job(m):
     import analog as ANG
     try:
         if ANGX.get('store') is None: ANGX['store']=ANG.Store(HOME,log=log)
+        HLT.research_checkpoint()                            # V0.11 F3 fix round (FB-13)
         r_=ANG.run(ANGX['store'],m); ANGX['res']=r_; ANGX['err']=None; wjson(ANGF,jclean(r_))
     except MemoryError: raise
     except Exception: ANGX['err']=traceback.format_exc()[-400:]; log('analog',ANGX['err'])
@@ -4524,7 +4565,7 @@ def brain_shadow_job(m):
         parts=[m[(m.index>=pd.Timestamp(f'{y_}-01-01',tz='UTC'))&(m.index<pd.Timestamp(f'{y_+1}-01-01',tz='UTC'))].resample('1h').agg(agg).dropna() for y_ in range(2013,m.index[-1].year+1)]
         h=pd.concat([p_ for p_ in parts if len(p_)])
     else: h=pd.concat([h[h.index<tail.index[0]],tail])
-    BHX['h']=h; ev=BRN.step(h)
+    BHX['h']=h; HLT.research_checkpoint(); ev=BRN.step(h); HLT.research_checkpoint()      # V0.11 F3 fix round (FB-13): between its parts
     try:
         if P9.need_train(h.index[-1]) and (not BHX.get('p9_busy') or time.time()-BHX.get('p9_t',0)>7200):      # 9.9.8: a launch that gave up (memory) left the flag set until restart
             BHX['p9_busy']=True; BHX['p9_t']=time.time(); JOBS.thread('path9_train',path9_train_job,wait=1800,tries=3)
@@ -4535,8 +4576,10 @@ def brain_shadow_job(m):
         for B_ in (AIB,AIL): B_.step_plans(lambda t0: P9._bars(done_,t0),h.index[-1],float(h.open.iloc[-1]),PM.resolve)
         for b_ in list(ACCTS.values()): b_.xp=P9.xp
     except Exception: log('engine9',traceback.format_exc()[-400:])
+    HLT.research_checkpoint()
     try: ahz_hourly()
     except Exception: log('all horizons',traceback.format_exc()[-400:])
+    HLT.research_checkpoint()
     # 9.9.4: each brain and each step on its own. In 9.9.3 one exception here (the grading, pandas 3: 'Cannot losslessly convert units' on a
     # fractional time) skipped the rest of the hour: no grading, no conditional plans, no hourly decision of either brain, from the first
     # expectation that came due on (seen on a real install: every hour from 02:02 on)
@@ -4562,7 +4605,7 @@ def path9_train_job():
     try:
         h=BHX.get('h')
         if h is None: raise RuntimeError('אין עדיין נרות שעה')
-        P9.fee=harvest_fee(); r=P9.do_train(h,scale=HLT.scale()); log('engine9 trained',r)
+        HLT.research_checkpoint(); P9.fee=harvest_fee(); r=P9.do_train(h,scale=HLT.scale()); log('engine9 trained',r); HLT.research_checkpoint()      # V0.11 F3 fix round (FB-13)
         try: P9.step(h.iloc[-1500:])                      # the first forecast at once, not at the next hour
         except Exception: log('engine9 first step',traceback.format_exc()[-300:])
         return r
@@ -4908,6 +4951,7 @@ def ruletest_job(hid,rule):
     if CUR.get('pr') is None: raise RuntimeError('הנתונים עוד נטענים')
     days=rt7_frame()
     if days is None or not len(days): raise RuntimeError('אין ימי V7')
+    HLT.research_checkpoint()                                # V0.11 F3 fix round (FB-13)
     out=RT.test(rule,days,trial=rt_run('analyst',rule,days,hid)); h_=next((x for x in ANA.st['hypotheses'] if x['id']==hid),None)
     if h_ is not None:
         A_=out.get('2022+') or {}
@@ -5051,6 +5095,8 @@ def _hv_reserve_sync(only=None,wait=None):
         p_=P_.get('harvest_real:'+n_)
         try: on_=bool(p_); bud_=(p_.get('args') or {}).get('budget') if p_ else None
         except Exception as e_: log('harvest reserve',n_,repr(e_)[:200]); continue      # a request of the wrong shape: logged, the next account (as V0.10)
+        try: b_.gov_hint=(float(b_.clock()),{'harvest_real':True} if on_ else {})      # V0.11 F4 fix round (FB-20): a reserve no waiting request asks for has no owner
+        except Exception: pass
         lk_=getattr(b_,'lock',None) if wait is not None else None
         if lk_ is not None:
             try: same_=bool(b_.safe('hv_reserve_nolock',True)) and bool(b_._hv_reserve_same(on_,bud_))      # nothing changes: no lock (V0.11 B0)
@@ -5168,6 +5214,8 @@ def gov_tick():
             elif k_=='one_real': r_=_gov_one_apply(k_,p_)      # V0.11 (RISK-1): the user's approval of the one decision's steps above V7
             elif k_.startswith('safety:'): r_=_gov_safety_apply(k_,p_)      # V0.11 stage 1 (MB1A, enforce.switch_gov): a safety switch turned off after the delay
             elif k_.startswith('rules:'): r_=_gov_rules_apply(k_,p_)        # V0.11 stage 1 (P58): a change of the rules page that waited 24 hours
+            elif k_.startswith('risk:'): r_=_gov_risk_apply(k_,p_)          # V0.11 stage 1 (MB1A fix round, enforce.switch_gov on): a cap of the live page widened after the delay
+            elif k_.startswith('loss_stop:'): r_=_gov_loss_stop_apply(k_,p_)      # V0.11 F4 fix round (FB-16): leaving the loss stop's enforcement
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         if k_=='ai_authority' and (r_ or {}).get('ok') and _gov_by_auth(p_):
             try: AUTH.ai_approved()            # V0.11 (B6 fix round): it belongs to the authority (turning the authority off turns it off)
@@ -5227,7 +5275,16 @@ def safety_switches_view():
     try: es_=json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8'))
     except Exception: es_={}
     for k_,he_ in ENGINE_V006.items(): rows.append(dict(scope='engine',key=k_,default=True,now=bool(ES(k_,True)),set=es_.get(k_),he=he_,v006=True))
-    return dict(ok=True,rows=rows,changed=[r_ for r_ in rows if r_['now']!=r_['default']],note='כיבוי מתג בטיחות דורש סיבה ונרשם ביומן העקיפות; הדלקה חלה מיד.')
+    # V0.11 stage 1 (MB1A fix round, enforce.registry on): a switch whose ON raises risk (swing_real, expect_lift, hv_release_gate) needs a reason to be
+    # turned on too: each row says so (reason_on), so the control page asks for it before it sends (the first round refused every such click)
+    reg_=EN('registry')
+    for r_ in rows:
+        try: e_=POL.spec(('engine_safety.' if r_['scope']=='engine' else 'live.safety.')+r_['key']) or {}
+        except Exception: e_={}
+        r_['risk']=e_.get('risk'); r_['reason_on']=bool(reg_=='on' and e_.get('type')=='bool' and e_.get('risk')=='on')
+    on_=[r_['key'] for r_ in rows if r_.get('reason_on')]
+    return dict(ok=True,rows=rows,changed=[r_ for r_ in rows if r_['now']!=r_['default']],
+                note='כיבוי מתג בטיחות דורש סיבה ונרשם ביומן העקיפות; הדלקה חלה מיד'+(f" (מלבד {', '.join(on_)}: ההדלקה שלהם מגדילה סיכון ולכן דורשת סיבה)" if on_ else '')+'.')
 def LB_DEF_SAFETY(): return dict(LV.DEF.get('safety') or {})
 def _switch_now(sc_,k_,acct_):
     """V0.11 stage 1 (MB1A): a switch's value now, by its scope (live: the account's; engine: engine_safety; enforce: the enforce section)"""
@@ -5242,6 +5299,7 @@ def _switch_gov(sc_,k_,v_,why_,acct_):
     default): it applies at once, as stage 0, and the request it would have made is journaled (would_wait). 'off' = stage 0. None = go on."""
     m_=EN('switch_gov')
     if m_=='off' or len(why_)<4: return None                       # no reason: the setter itself refuses it
+    if sc_=='live' and k_=='loss_stop': return None                # V0.11 F4 fix round: its own route (loss_stop_route); the setter refuses it here
     full_={'engine':'engine_safety.','enforce':'enforce.'}.get(sc_,'live.safety.')+k_
     try:
         r0_=POL.validate(full_,v_)
@@ -5254,6 +5312,34 @@ def _switch_gov(sc_,k_,v_,why_,acct_):
         return None
     he_=f'מתג בטיחות {k_} ({ {"engine":"מנוע","enforce":"אכיפה"}.get(sc_,"חשבון "+acct_) }): {cur_} → {r0_["value"]}'
     return gov_request(f'safety:{sc_}:{acct_}:{k_}',he_,dict(scope=sc_,acct=acct_,key=k_,value=r0_['value'],reason=why_[:200]))
+def loss_stop_route(bot,b,reset=False):
+    """V0.11 F4 fix round (FB-16, sections 0.1-5 and 0.2): the control page's loss-stop row. 'on' (lowers risk) applies at once with the click;
+    leaving 'on' (back to shadow or off) and a reset while it enforces and is breached let the sleeves in again: they need the click and (to
+    leave 'on') a written reason, and they go through the governance wait of enforce.switch_gov: 'on' = a request that applies after
+    governance.delay_h hours (cancellable in the table of changes that raise risk), 'shadow' (the default) = at once, with the request it
+    would have made journaled (would_wait), 'off' = at once (F4 as merged). The request, when due, is applied by the same setter."""
+    acct_=str(getattr(bot,'name','main') or 'main'); why_=str(b.get('reason') or '').strip(); m_=str(b.get('mode') or '').lower()
+    on_=bot._ls_mode()=='on'
+    if reset: up_=on_ and bool((bot.st.get('loss_stop') or {}).get('breached'))
+    else: up_=on_ and m_ in ('off','shadow')
+    if not up_: return bot.loss_stop_reset(confirm=b.get('confirm')) if reset else bot.set_loss_stop(m_,confirm=b.get('confirm'),reason=why_)
+    if not CNSN.ok('loss_stop',b.get('confirm')): return dict(ok=False,error=CNSN.err('loss_stop'),need_confirm=True)
+    if not reset and len(why_)<4: return dict(ok=False,error='יציאה מאכיפת עצירת ההפסד דורשת סיבה (לפחות כמה מילים)',need_reason=True)
+    g_=EN('switch_gov'); op_='reset' if reset else m_
+    if g_=='on' and gov_delay_on():
+        he_=f"עצירת ההפסד בחשבון {acct_}: "+('איפוס המדידה (השרוולים נכנסים שוב)' if reset else f"מאכיפה ל-{ {'shadow':'צל','off':'כבוי'}[m_] } (השרוולים נכנסים שוב)")
+        r_=gov_request(f"loss_stop:{acct_}:{'reset' if reset else 'mode'}",he_,dict(acct=acct_,op=op_,reason=why_[:200]))
+        override_note(acct_,'loss_stop_gov',dict(op=op_,reason=why_[:200]),r_); return r_
+    if g_=='shadow' and ALG.on(conf.get('enforce')):
+        ALG.append(HOME,'would_wait',dict(what='loss_stop',acct=acct_,op=op_,delay_h=float(cfgv('governance','delay_h',24))),fsync=True)
+    return bot.loss_stop_reset(confirm=b.get('confirm')) if reset else bot.set_loss_stop(m_,confirm=b.get('confirm'),reason=why_)
+def _gov_loss_stop_apply(k_,p_):
+    """V0.11 F4 fix round (FB-16): a due request to leave the loss stop's enforcement or to reset it while it enforces, applied by its setter
+    (the click was given with the request)"""
+    a_=p_.get('args') or {}; b_=ACCTS.get(str(a_.get('acct') or 'main')) or (LVB if str(a_.get('acct') or 'main')=='main' else None)
+    if b_ is None: return dict(ok=False,error='אין חשבון')
+    if a_.get('op')=='reset': return b_.loss_stop_reset(confirm=CNSN.CLICK)
+    return b_.set_loss_stop(str(a_.get('op') or 'shadow'),confirm=CNSN.CLICK,reason=str(a_.get('reason') or 'בקשה שהמתינה 24 שעות'))
 def _gov_safety_apply(k_,p_):
     """V0.11 stage 1 (MB1A): a due request to turn a safety switch off or widen a limit (enforce.switch_gov on), applied by the same setter"""
     a_=p_.get('args') or {}
@@ -5287,7 +5373,9 @@ def safety_switch_set(b,_gov=False):
     elif sc_=='engine':
         # V0.11 stage 1 (MB1A, M1, enforce.registry): the engine's switches read with ES() that ENGINE_V006 did not list are declared too; a value
         # is checked against its type and range (stage 0 took bool() of anything: the text 'false' turned a switch on)
-        ek_=set(ENGINE_V006)|({k_[len('engine_safety.'):] for k_ in POL.registry('engine')} if reg_!='off' else set())
+        ek_=set(ENGINE_V006)|({k_[len('engine_safety.'):] for k_ in POL.registry('engine')} if reg_=='on' else set())
+        if reg_=='shadow' and k_ not in ek_ and POL.spec('engine_safety.'+k_) is not None and ALG.on(conf.get('enforce')):
+            ALG.append(HOME,'registry',dict(op='would_accept',scope='engine',key=k_,value=str(v_)[:40]))      # MB1A fix round: shadow records only (stage 0: unknown)
         if k_ not in ek_: return dict(ok=False,error='מתג לא מוכר')
         e_=POL.spec('engine_safety.'+k_) or {}; bool_=e_.get('type','bool')=='bool'
         if reg_!='off':
@@ -5299,7 +5387,7 @@ def safety_switch_set(b,_gov=False):
         if bool_: v_=bool(v_); cur_=bool(ES(k_,True))
         else: cur_=ES(k_,e_.get('default'))
         if cur_ is True and v_ is False and len(why_)<4: return dict(ok=False,error='כיבוי מתג בטיחות דורש סיבה')
-        if reg_=='on' and POL.loosens('engine_safety.'+k_,cur_,v_) and len(why_)<4: return dict(ok=False,error='הרחבה של גבול בטיחות דורשת סיבה')
+        if reg_=='on' and POL.loosens('engine_safety.'+k_,cur_,v_) and len(why_)<4: return LV.LiveBot._need_reason(k_,cur_,v_)      # MB1A fix round: worded for a switch or a limit, need_reason for the page
         p_=f'{HOME}/state/engine_safety_set.json'
         try: S_=json.load(open(p_,encoding='utf-8'))
         except Exception: S_={}
@@ -5355,7 +5443,12 @@ def renewal_routes():
             if m_.st.get('stage')=='live': out_.append(dict(route='margin_live',kind='margin_live',acct=n_))
         except Exception: pass
     try:
-        if LOOP.level()>=2: out_.append(dict(route='autonomy',kind='autonomy',acct='main'))      # a level 2 the authority set goes back daily (S0-21, _ladder_own)
+        # a level 2 the authority set goes back daily (S0-21, _ladder_own); MB1A fix round: the list is built before that daily runs, so a level 2
+        # the authority set is marked as the authority's (by), never read as the owner's approval
+        if LOOP.level()>=2:
+            try: by_='authority' if AUTH.ladder_by_authority() else None
+            except Exception: by_=None
+            out_.append(dict(route='autonomy',kind='autonomy',acct='main',by=by_))
     except Exception: pass
     return out_
 def trail_boot():
@@ -5378,7 +5471,7 @@ def trail_boot():
     TRAIL['boot']=out_; TRAIL['t']=time.time(); return out_
 def trail_would(r_):
     """a new manifest difference in shadow: one would-record per live account (what M3 would do) and one message"""
-    w_=r_.get('would'); d_=', '.join(r_.get('diff') or [])
+    w_=r_.get('would'); d_=', '.join(ALG.diff_he(r_.get('diff')))      # MB1A fix round: in Hebrew (the first round sent 'part:live:main')
     txt_=(('(צל) גרסה עם בדיקת הטביעה עלתה לראשונה על מצב של גרסה קודמת: ' if r_.get('diff')==['bootstrap'] else f'(צל) הקוד או ההגדרות השתנו מאז האישור שלך ({d_}): ')
           +('היה ממתין לאישורך, בלי כניסות חדשות; יציאות ממשיכות' if w_=='wait' else 'היה עוצר עד אישורך (שינוי שלא דרך הדף או השדרוג)')
           +'. בצל לא נעצר דבר. לאישור: דף בקרה, "אישור הקוד וההגדרות שרצים".')
@@ -5399,6 +5492,19 @@ def trail_tick():
         TRAIL['vday']=d_; v_=ALG.verify(HOME); TRAIL['verify']=v_
         if not v_.get('ok'): tg(f"⚠️ יומן הביקורת (state/audit.jsonl) לא עובר את הבדיקה בשורה {v_.get('bad')}: {v_.get('why')}. שורה ישנה שונתה או נמחקה.")
     return r_
+def trail_account(name_,op_):
+    """V0.11 stage 1 (MB1A fix round, T4): an account added or removed on the page is an approved change path, as every other page setting: its
+    approval record and its manifest part (added, or taken out of the approved baseline) in one step. The first round left the new part
+    unapproved, so within the hour the check read it as a change by another path (would_halt, a phone message, manifest_would in every live
+    account). A margin account is not a part of the manifest. A record: it never raises."""
+    if not ALG.on(conf.get('enforce')): return None
+    try:
+        if op_=='add':
+            b_=ACCTS.get(name_)
+            if b_ is None: return None
+            return ALG.approve_part(HOME,'live:'+name_,POL.subset_live(b_.cfg),'account_add',route='live:'+name_,limits=dict(op='add',acct=name_),by='user',via='page')
+        return ALG.approve_part(HOME,'live:'+name_,None,'account_remove',route='live:'+name_,limits=dict(op='remove',acct=name_),by='user',via='page',remove=True)
+    except Exception as e_: log('trail account',name_,repr(e_)[:160]); return None
 def trail_view():
     v_=ALG.view(HOME); v_['enforce']={k_:EN(k_) for k_ in POL.ENFORCE}
     v_['guards']={n_:(b_.guard_view() if hasattr(b_,'guard_view') else None) for n_,b_ in list(ACCTS.items())}
@@ -5413,13 +5519,56 @@ def policy_view():
     b_=ACCTS.get('main') or LVB
     return POL.view(live_cfg=(b_.cfg if b_ else None),engine_vals=dict(conf.get('engine_safety') or {}),enforce_vals=conf.get('enforce'),guardian_vals=conf.get('guardian'))
 # ---- V0.11 stage 1, batch P58 (the owner's decision, task 58): the minimum-move policy, the fee alert, the rules page and the tax profile
-RULES_WHY='דף הכללים: אישור בלחיצה'
+# The reason the rules page gives the setters with each change. M1 asks for a typed reason before a safety switch is turned off; on the rules
+# page the owner decided "no typing" (task 58): the click (consent rules_edit) stands for the reason, and this text, written into the journal
+# with every change, says so (fix round: the conflict with M1's rule is stated here, in config.example.json and on the page)
+RULES_WHY='דף הכללים: אישור בלחיצה, בלי הקלדה (החלטת הבעלים, משימה 58: הלחיצה במקום הסיבה המוקלדת של M1)'
 RULES_RISK=('risk_dial','max_equity_usd','max_order_usd','lab_trial_share','reprice_minutes')       # the account limits the rules page sets (set_risk)
 def mm_mrt(b_=None):
-    """the rolling measured round trip of an account (the main one by default) for the 'measured' mode; None when nothing is measured"""
+    """the rolling measured round trip of an account (the main one by default) for the 'measured' mode; None when nothing is measured.
+    Fix round: not under costs.py's round trip (state/costs.json: the taker fee and the slippage of a market buy, the maker fee out)"""
     b_=b_ or LVB
-    try: return MMV.measured_rt(b_.fee_model()) if b_ else None
+    try: return MMV.measured_rt(b_.fee_model(),CST.load(HOME)) if b_ else None
     except Exception: return None
+def mm_ladder_fee(b_):
+    """the fee an account's real harvest ladder builds its stage-0 floor from (2 x fee + 0.3%): the one saved when real mode started
+    (harvest.real.fee; it is not refreshed when the measured fee changes), None without a real ladder"""
+    try:
+        R_=((b_.st or {}).get('harvest') or {}).get('real')
+        return float(R_['fee']) if isinstance(R_,dict) and R_.get('fee') is not None else None
+    except Exception: return None
+def mm_fee_now(b_):
+    """the fee the account's real-money harvest floor is built from now: its real ladder's (when it has one), else its fee now (what a ladder
+    started now would save). The pages' "harvest floor now" uses it (fix round: they used the fee now also when the ladder had another)."""
+    if b_ is None: return None
+    f_=mm_ladder_fee(b_)
+    if f_ is not None: return f_
+    try: return b_._hv_fee()
+    except Exception: return None
+def mm_ctx():
+    """V0.11 stage 1 (P58 fix round): every (account, fee, measured round trip) a move_policy change acts on. The section is global (every
+    account gets it), and each account's real-money harvest floor is built from its real ladder's saved fee and, for a ladder started later,
+    from its fee now; both are judged. The rules page judged only the main account at its fee now, so a ladder that kept the declared 0.25%
+    while 0% was measured, or another account paying 0.25%, had its floor lowered at once."""
+    out_=[]
+    for n_,b_ in (list(ACCTS.items()) or ([('main',LVB)] if LVB is not None else [])):
+        if b_ is None: continue
+        mrt_=mm_mrt(b_); fs_=[]
+        try: fs_.append(float(b_._hv_fee()))
+        except Exception: fs_.append(None)
+        lf_=mm_ladder_fee(b_)
+        if lf_ is not None and lf_ not in fs_: fs_.append(lf_)
+        for f_ in fs_: out_.append((n_,f_,mrt_))
+    return out_ or [(None,None,None)]
+def mm_pending(skip=None):
+    """the move_policy values the rules page's waiting requests will set when they come due: [(key, value)] (skip: one request's kind)"""
+    out_=[]
+    try:
+        for kd_,p_ in (_gov_load().get('pending') or {}).items():
+            a_=(p_ or {}).get('args') or {}; k_=str(a_.get('key') or '')
+            if str(kd_).startswith('rules:') and kd_!=skip and k_.startswith('move_policy.'): out_.append((k_[len('move_policy.'):],a_.get('value')))
+    except Exception: pass
+    return out_
 def mm_use(kind,stage0):
     """one engine decision's threshold under the policy (minmove.use), with the display switch; None = stage 0 exactly (the policy off and
     the display switch off) or the policy unreadable"""
@@ -5445,41 +5594,72 @@ def fee_charge_state(name=None):
     try: d_=json.load(open(f'{HOME}/state/fee_charge.json',encoding='utf-8'))
     except Exception: d_={}
     return d_.get(name) if name else d_
+def _fee_rates(st_):
+    """[(key, rate, t)]: every fee above 0 among the live fills of the account's last 200 cost records: the rate the exchange reported or the
+    balance check booked (fee_rate), and a fee taken from a trading-fee balance (fee_raw ...Balance..., X4 L2d). key = the fill and the rate,
+    so a fee booked later on the same fill is a new key."""
+    out_=[]
+    for c_ in (st_.get('costs') or [])[-200:]:
+        try:
+            if not isinstance(c_,dict) or c_.get('mode')!='live': continue
+            r_=[]
+            if c_.get('fee_rate') is not None and (c_.get('fee_verified') or float(c_.get('fee') or 0)>0): r_.append(float(c_.get('fee_rate') or 0))
+            if isinstance(c_.get('fee_raw'),dict):          # a fee taken from a trading-fee balance (a promotion being used up) is a fee too
+                n_usd_=float(c_.get('qty') or 0)*float(c_.get('px') or 0)
+                for fk_,fv_ in c_['fee_raw'].items():
+                    if 'fee' in str(fk_).lower() and 'balance' in str(fk_).lower() and n_usd_>0 and float(fv_ or 0)>0: r_.append(float(fv_)/n_usd_)
+            for x_ in r_:
+                if x_>1e-9: out_.append((f"{c_.get('cid')}|{c_.get('t')}|{round(x_,7)}",x_,c_.get('t')))
+        except Exception: continue
+    return out_
 def fee_charge_watch():
-    """V0.11 stage 1 (P58, engine_safety.fee_charge_alert): the decisions no longer count a fee, so the owner is told when CEX.IO starts
-    charging: a live fill of an account whose fee is above 0 (as the exchange reported it, or as the balance check booked it), or a maker or
-    taker rate measured above 0. One alert per account and new highest rate (state/fee_charge.json); the fees themselves stay in the ledger.
-    Off: nothing is checked (stage 0)."""
+    """V0.11 stage 1 (P58, engine_safety.fee_charge_alert): the owner is told when CEX.IO starts charging: a live fill of an account whose fee
+    is above 0 (as the exchange reported it, as the balance check booked it, or taken from a trading-fee balance). One alert per account and
+    new highest rate (state/fee_charge.json); the fees themselves stay in the ledger. Off: nothing is checked (stage 0).
+    Fix round: only fills not seen before count (the state keeps the fills it has seen). The first check of an account (no state for it: the
+    first run, or the file lost or corrupt) takes the fills older than a day as history, recorded without an alert (it alerted on any old
+    taker fill and said CEX.IO "starts charging"); a fill of the last day still alerts. The measured maker and taker medians are no longer a
+    trigger of their own (they come from the same fills, old ones included). The text says what decides now: in shadow and off the fee still
+    decides (the minimum move only records), so it does not say the decisions ignore the fee."""
     if not ES('fee_charge_alert',True): return None
     FEEC['t']=time.time(); D_=fee_charge_state() or {}; out_={}
     for n_,b_ in list(ACCTS.items()):
         try:
             st_=b_.st or {}
             if st_.get('mode')!='live': continue
-            rs_=[float(c_.get('fee_rate') or 0) for c_ in (st_.get('costs') or [])[-200:] if c_.get('mode')=='live' and c_.get('fee_rate') is not None and (c_.get('fee_verified') or float(c_.get('fee') or 0)>0)]
-            for c_ in (st_.get('costs') or [])[-200:]:          # a fee taken from a trading-fee balance (a promotion being used up) is a fee too (X4 L2d)
-                try:
-                    if c_.get('mode')!='live' or not isinstance(c_.get('fee_raw'),dict): continue
-                    n_usd_=float(c_.get('qty') or 0)*float(c_.get('px') or 0)
-                    for fk_,fv_ in c_['fee_raw'].items():
-                        if 'fee' in str(fk_).lower() and 'balance' in str(fk_).lower() and n_usd_>0 and float(fv_ or 0)>0: rs_.append(float(fv_)/n_usd_)
-                except Exception: pass
-            F_=LV.fee_measured(st_,fee_min_n())
-            mx_=max([r_ for r_ in rs_ if r_>0]+[float(F_['maker']) if F_['maker_measured'] else 0.,float(F_['taker']) if F_['taker_measured'] else 0.,0.])
-            out_[n_]=mx_
-            if mx_<=1e-9: continue
-            p_=D_.get(n_) or {}
-            if p_.get('rate') is not None and mx_<=float(p_['rate'])*1.05+1e-7: continue
-            D_[n_]=dict(rate=round(mx_,6),t=round(time.time()),ts=time.strftime('%Y-%m-%d %H:%M',time.gmtime()),n=len([r_ for r_ in rs_ if r_>0]))
-            wjson(f'{HOME}/state/fee_charge.json',D_)
-            alert('money',f"⚠️ CEX.IO גובה עמלה בחשבון {getattr(b_,'label',n_)}: {mx_*100:.3f}% במילוי. ההחלטות של הבוט לא סופרות עמלה (תנועה מינימלית {MV()['min_move_pct']:g}%): "
-                          "בדוק את דף הכללים (/rules) ואם צריך העלה את התנועה המינימלית או עבור למצב 'עלות נמדדת'.")
+            R_=_fee_rates(st_); out_[n_]=max([x_[1] for x_ in R_]+[0.])
+            p0_=D_.get(n_); first_=not isinstance(p0_,dict); p_=dict(p0_) if not first_ else dict(rate=None)
+            seen_=list(p_.get('seen') or []); ss_=set(seen_); now_=time.time(); new_=[]; hist_=[]
+            for k_,x_,t_ in R_:
+                if k_ in ss_: continue
+                ss_.add(k_); seen_.append(k_)
+                try: old_=first_ and (t_ is None or float(t_)<now_-86400)
+                except Exception: old_=first_
+                (hist_ if old_ else new_).append((x_,t_))
+            if first_: p_.update(base_t=round(now_),base_ts=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now_)),hist=round(max([x_ for x_,_ in hist_]+[0.]),6) or None)
+            mx_=max([x_ for x_,_ in new_]+[0.])
+            alert_=mx_>1e-9 and (p_.get('rate') is None or mx_>float(p_['rate'])*1.05+1e-7)
+            if alert_:
+                tf_=max([float(t_) for x_,t_ in new_ if x_>=mx_-1e-12 and isinstance(t_,(int,float))]+[0.])
+                p_.update(rate=round(mx_,6),t=round(now_),ts=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now_)),n=len(new_),fill_ts=time.strftime('%Y-%m-%d %H:%M',time.gmtime(tf_)) if tf_ else None)
+            if first_ or alert_ or len(seen_)!=len(p_.get('seen') or []):
+                p_['seen']=seen_[-500:]; D_[n_]=p_; wjson(f'{HOME}/state/fee_charge.json',D_)
+            if not alert_: continue
+            md_=MMV.mode(b_.cfg.get('move_policy') if isinstance(getattr(b_,'cfg',None),dict) else conf.get('move_policy'))
+            at_=f" (מילוי מ-{p_['fill_ts']} UTC)" if p_.get('fill_ts') else ''
+            if md_ in ('on','measured'):
+                tx_=(f"⚠️ CEX.IO גובה עמלה בחשבון {getattr(b_,'label',n_)}: {mx_*100:.3f}%{at_}. ההחלטות של הבוט לא סופרות עמלה עכשיו "
+                     +(f"(תנועה מינימלית {MV()['min_move_pct']:g}%)" if md_=='on' else '(עלות נמדדת)')+": בדוק את דף הכללים (/rules) ואם צריך העלה את התנועה המינימלית או עבור למצב 'עלות נמדדת'.")
+            else:
+                tx_=(f"⚠️ CEX.IO גובה עמלה בחשבון {getattr(b_,'label',n_)}: {mx_*100:.3f}%{at_}. כרגע העמלה עדיין קובעת את ההחלטות (התנועה המינימלית במצב "
+                     +('צל: רק נרשם מה היא הייתה משנה' if md_=='shadow' else 'כבוי')+"). לפני שתפעיל את התנועה המינימלית בדף הכללים (/rules), ודא שהיא גדולה מהעלות.")
+            alert('money',tx_)
         except Exception as e_: log('fee charge watch',n_,repr(e_)[:160])
     return out_
 def MV(): return MMV.cfg_of(conf.get('move_policy'))
 def live_move(b_):
     """the policy as the live page shows it for one account (its fee for the harvest floor, its measured round trip)"""
-    try: return MMV.view(b_.cfg.get('move_policy'),fee=b_._hv_fee(),mrt=mm_mrt(b_),fee_hidden=bool(ES('fee_display_min_move',True)),charge=fee_charge_state(b_.name))
+    try: return MMV.view(b_.cfg.get('move_policy'),fee=mm_fee_now(b_),mrt=mm_mrt(b_),fee_hidden=bool(ES('fee_display_min_move',True)),charge=fee_charge_state(b_.name))
     except Exception as e_: return dict(ok=False,error=type(e_).__name__)
 def tax_profile():
     """the owner's generic tax rule type, or None while it is not set ("set later"): the analyses stay generic until then"""
@@ -5547,11 +5727,16 @@ def rules_loosens(key,cur_,new_,acct_='main'):
     sc_,k_=_rules_scope(key)
     if sc_=='tax': return False,[]
     if sc_=='move':
-        b_=ACCTS.get(acct_) or LVB; c0_=MV(); c1_=dict(c0_,**{k_:new_})
-        try: fee_=b_._hv_fee() if b_ else None
-        except Exception: fee_=None
-        return MMV.loosens(c0_,c1_,fee_,mm_mrt(b_))
-    return bool(POL.loosens(key,cur_,new_)),[]
+        # fix round: judged in every account, at every fee a real-money floor is built from, and from every state the waiting requests can
+        # leave the policy in (minmove.judge); the floors it can leave are kept with the request (checked again when it is due)
+        a_,r_,f_=MMV.judge(MV(),k_,new_,mm_ctx(),mm_pending())
+        return a_,r_
+    if POL.loosens(key,cur_,new_): return True,[]
+    if not POL.has_direction(key) and not POL.same_value(cur_,new_):
+        # fix round: a rule with no declared risk direction (core_band, min_buffer, quote_policy ...) cannot be judged: a change waits as one
+        # that raises risk (the page said a lower % waits; these applied at once)
+        return True,[dict(kind='direction',he='לכלל הזה אין כיוון סיכון מוצהר: השינוי ממתין כמו שינוי שמגדיל סיכון',lower=True,unknown=True)]
+    return False,[]
 def rules_set(b):
     """V0.11 stage 1 (P58): one rule or percentage from the rules page. The approval is a click (consent 'rules_edit', no typing); the value is
     checked against its declaration (policy.validate / minmove.validate); a change that makes trading more aggressive waits the 24-hour
@@ -5567,8 +5752,12 @@ def rules_set(b):
     nv_=r0_['value']; cur_=_rules_now(sc_,k_,acct_)
     agg_,rows_=rules_loosens(key_,cur_,nv_,acct_)
     if agg_ and ES('rules_gov',True) and gov_delay_on():
-        he_=f'דף הכללים: {key_} {cur_} → {nv_}'+(f' (חשבון {acct_})' if sc_ in ('live','risk') else '')
-        r_=gov_request('rules:'+acct_+':'+key_,he_,dict(key=key_,value=nv_,acct=acct_))
+        fl_=None
+        if sc_=='move': fl_=MMV.judge(MV(),k_,nv_,mm_ctx(),mm_pending())[2]
+        ft_=MMV.floors_text(rows_) if sc_=='move' else ''
+        he_=f'דף הכללים: {key_} {cur_} → {nv_}'+(f' (חשבון {acct_})' if sc_ in ('live','risk') else '')+(f' · רצפה בכסף אמיתי: {ft_}' if ft_ else '')
+        ka_=acct_ if sc_ in ('live','risk') else 'main'          # fix round: a section shared by every account waits as one request, whichever account the page shows
+        r_=gov_request('rules:'+ka_+':'+key_,he_,dict(key=key_,value=nv_,acct=acct_,**({'floors':fl_} if fl_ is not None else {})))
         _rules_log(dict(key=key_,was=cur_,value=nv_,acct=acct_,result='pending' if r_.get('ok') else 'refused',aggressive=True,moves=rows_,at=r_.get('at'),error=r_.get('error')))
         return dict(r_,aggressive=True,moves=rows_)
     r_=rules_apply(key_,nv_,acct_)
@@ -5577,29 +5766,81 @@ def rules_set(b):
 def _gov_rules_apply(k_,p_):
     """a due request of the rules page (24 hours after it was asked), applied by the same setter"""
     a_=p_.get('args') or {}
+    if str(a_.get('key') or '').startswith('move_policy.') and isinstance(a_.get('floors'),dict):
+        # fix round: checked again when due. A floor it would lower now below the one shown when it was asked (the fee or the measured cost
+        # moved, another value changed meanwhile) did not wait its own 24 hours: not applied, the owner asks again
+        k_m_=str(a_['key'])[len('move_policy.'):]; v_m_=MMV.validate(k_m_,a_.get('value'))
+        bad_=MMV.due_check(MV(),k_m_,v_m_.get('value'),mm_ctx(),a_['floors']) if v_m_.get('ok') else []
+        if bad_:
+            x_=bad_[0]; e_=(f"{x_.get('he')}: הרצפה הייתה יורדת עכשיו ל-{x_['now_pct']:g}%, מתחת למה שהוצג כשביקשת ({x_.get('shown_pct') if x_.get('shown_pct') is not None else 'לא ירדה אז'}"
+                            f"{'%' if x_.get('shown_pct') is not None else ''}). לא הופעל; אפשר לבקש שוב (24 שעות עם המספרים של עכשיו).")
+            _rules_log(dict(key=a_.get('key'),value=a_.get('value'),acct=a_.get('acct'),result='failed_after_wait',code='floor_lower',moves=bad_[:6],error=e_))
+            return dict(ok=False,code='floor_lower',error=e_)
     r_=rules_apply(a_.get('key'),a_.get('value'),str(a_.get('acct') or 'main'),why='דף הכללים: בקשה שהמתינה 24 שעות')
     _rules_log(dict(key=a_.get('key'),value=a_.get('value'),acct=a_.get('acct'),result='applied_after_wait' if r_.get('ok') else 'failed_after_wait',error=None if r_.get('ok') else r_.get('error')))
     return r_
-def rules_view():
-    """GET /api/rules: the rules page. Every rule and percentage of the registry (M1) with its description, default, bounds and value now,
-    which of them the page sets (the rest: config.json), the minimum-move policy with each decision's threshold now and its shadow records,
-    the tax profile, the requests waiting for the 24-hour governance and the page's own log."""
-    b_=ACCTS.get('main') or LVB
+RISK_WIDE=('risk_dial','max_equity_usd','max_order_usd','lab_trial_share')      # the live page's limits with a direction of risk (policy.LIMITS 'up')
+def risk_gov(bot,kw):
+    """V0.11 stage 1 (MB1A fix round, M1, enforce.switch_gov): the live page's caps go through the same rule as the safety switches. Widening one
+    (a higher dial, a higher cap or the cap removed: 0 = none) raises risk: 'on' = it waits governance.delay_h hours as the request risk:<acct>
+    (cancellable on the control page) and the rest of the save applies now; 'shadow' (the default) = it applies at once, as stage 0, and the wait
+    it would have made is journaled (would_wait, after the save succeeded); 'off' = stage 0. Tightening applies at once. Returns dict(now: the
+    values set_risk gets now, wait and rec: {key: (now, new)}). The rules page has its own wait (engine_safety.rules_gov) and does not come here."""
+    m_=EN('switch_gov'); up_={}
+    if m_!='off':
+        for k_ in RISK_WIDE:
+            v_=kw.get(k_)
+            if v_ is None: continue
+            try:
+                r0_=POL.validate('live.'+k_,v_)
+                if not r0_['ok']: continue                     # set_risk answers it (enforce.registry)
+                cur_=_rules_now('risk',k_,bot.name)
+                if POL.loosens('live.'+k_,cur_,r0_['value']): up_[k_]=(cur_,r0_['value'])
+            except Exception: continue
+    wait_=up_ if (up_ and m_=='on' and gov_delay_on()) else {}
+    return dict(now={k_:(None if k_ in wait_ else v_) for k_,v_ in kw.items()},wait=wait_,rec=up_ if (up_ and not wait_ and m_=='shadow') else {})
+def risk_gov_after(bot,g_,r_):
+    """the save went through: the shadow record of each widened cap, or the governance request of the caps that wait"""
+    try:
+        if g_.get('rec') and ALG.on(conf.get('enforce')):
+            for k_,(c_,v_) in g_['rec'].items(): ALG.append(HOME,'would_wait',dict(what='switch_gov',scope='risk',acct=bot.name,key=k_,value=v_,was=c_,delay_h=float(cfgv('governance','delay_h',24))),fsync=True)
+        if g_.get('wait'):
+            he_=f'הגבולות בחשבון {bot.name}: '+', '.join(f'{k_} {c_} → {v_}' for k_,(c_,v_) in g_['wait'].items())
+            q_=gov_request('risk:'+bot.name,he_,dict(acct=bot.name,values={k_:v_ for k_,(c_,v_) in g_['wait'].items()}))
+            return dict(r_,**{k_:q_.get(k_) for k_ in ('pending','at','asked','already','note','kind') if q_.get(k_) is not None},
+                        **({'ok':False,'error':q_.get('error')} if q_.get('ok') is False else {}))
+    except Exception as e_: log('risk gov',bot.name,repr(e_)[:160])
+    return r_
+def _gov_risk_apply(k_,p_):
+    """a due request of the live page's caps (enforce.switch_gov on), applied by the same setter as the rules page (set_risk, the settings saved)"""
+    a_=p_.get('args') or {}; acct_=str(a_.get('acct') or 'main'); out_=dict(ok=True)
+    for n_,v_ in (a_.get('values') or {}).items():
+        r_=rules_apply('live.'+str(n_),v_,acct_,why='הגבולות בדף החשבון: בקשה שהמתינה 24 שעות')
+        if not r_.get('ok'): return r_
+        out_=r_
+    return out_
+def rules_view(acct=None):
+    """GET /api/rules (?acct=<account>): the rules page. Every rule and percentage of the registry (M1) with its description, default, bounds
+    and value now (an account's own rules: the account asked, the main one by default), which of them the page sets (the rest: config.json),
+    the minimum-move policy with each decision's threshold now and its shadow records, the tax profile, the requests waiting for the 24-hour
+    governance and the page's own log."""
+    b_=(ACCTS.get(str(acct)) if acct else None) or ACCTS.get('main') or LVB
     v_=POL.view(live_cfg=(b_.cfg if b_ else None),engine_vals=dict(conf.get('engine_safety') or {}),enforce_vals=conf.get('enforce'),guardian_vals=conf.get('guardian'),
                 move_vals=conf.get('move_policy'),tax_vals=conf.get('tax'))
     for r_ in v_['rows']:
         sc_,k_=_rules_scope(r_['key']); r_['settable']=sc_ is not None
         if sc_=='risk' and b_: r_['now']=_rules_now(sc_,k_,b_.name)
-    try: fee_=b_._hv_fee() if b_ else None
-    except Exception: fee_=None
+        r_['no_direction']=sc_ not in (None,'move','tax') and not POL.has_direction(r_['key'])          # fix round: a change of it waits (rules_loosens)
+    fee_=mm_fee_now(b_)
     G_=_gov_load(); pend_=[p_ for k_,p_ in (G_.get('pending') or {}).items() if str(k_).startswith('rules:')]
     tp_=str((conf.get('tax') or {}).get('profile') or '')
-    return dict(ok=True,acct=(b_.name if b_ else None),rows=v_['rows'],n=v_['n'],by_scope=v_['by_scope'],bad=v_['bad'],
+    return dict(ok=True,acct=(b_.name if b_ else None),accts=[dict(name=n_,label=getattr(x_,'label',n_)) for n_,x_ in list(ACCTS.items())],rows=v_['rows'],n=v_['n'],by_scope=v_['by_scope'],bad=v_['bad'],
                 move=MMV.view(conf.get('move_policy'),fee=fee_,mrt=mm_mrt(b_),folders=[x_.dir for x_ in list(ACCTS.values())]+[f'{HOME}/state'],fee_hidden=bool(ES('fee_display_min_move',True)),charge=fee_charge_state()),
                 tax=dict(profile=tp_,set=bool(tax_profile()),he=POL.TAX_TYPES.get(tp_,''),types=[dict(key=k_,he=h_) for k_,h_ in POL.TAX_TYPES.items()],
                          note='סוג כלל כללי בלבד, בלי שם של מדינה. עד שייקבע, כל ניתוח של מס נשאר כללי (כל סוגי הכללים זה לצד זה).'),
                 gov=dict(on=bool(ES('rules_gov',True)) and gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=pend_),log=rules_log(),consent='rules_edit',
-                note='כל כלל ואחוז, התיאור, ברירת המחדל, הגבולות והערך עכשיו. שינוי שהופך את המסחר לאגרסיבי יותר ממתין 24 שעות (ניתן לביטול בדף הבקרה); הקטנת סיכון חלה מיד. האישור בלחיצה.')
+                note='כל כלל ואחוז, התיאור, ברירת המחדל, הגבולות והערך עכשיו. שינוי שהופך את המסחר לאגרסיבי יותר ממתין 24 שעות (ניתן לביטול בדף הבקרה), וגם שינוי של כלל שאין לו כיוון סיכון מוצהר; הקטנת סיכון חלה מיד. '
+                     'האישור בלחיצה, בלי הקלדה (החלטת הבעלים): הלחיצה באה במקום הסיבה המוקלדת שדף הבטיחות מבקש, והיומן רושם זאת.')
 def override_note(acct,what,args,r):
     """V0.06: the journal of the user's overrides and the safety changes (state/overrides.jsonl)"""
     try:
@@ -6008,7 +6249,10 @@ def hv_gate_vals(vals):
     for v_ in HVG.VARIANTS:
         if not T_.get(v_) or (v_=='buy' and not bu_) or (v_=='soft' and not so_) or not px_: continue
         x_=HVG.ladder_view(T_[v_],px_) or {}
-        if x_.get('value'): vals[HVG.FAM_KEY[v_]]=float(x_['value']); n_+=1
+        if x_.get('value'):
+            vals[HVG.FAM_KEY[v_]]=float(x_['value']); n_+=1
+            try: TRL.add('family','loop',HVG.FAM_KEY[v_],'loop',key=f'family|{HVG.FAM_KEY[v_]}',note=str(LP.FAM[HVG.FAM_KEY[v_]].get('test') or '')[:200])      # fix round: counted once it is recorded
+            except Exception: log('trials hv gate',traceback.format_exc()[-200:])
     return n_
 def hv_gate_daily(day):
     """V0.11 stage 1 (H61-2/3): rule G1 after the day's verdicts: the standing every day (provisional), and on a fixed evaluation date of the
@@ -6406,7 +6650,7 @@ def control_view():
                                              pct=L_.get('pct'),since=L_.get('since'),live=st_.get('mode')=='live'))(b_.loss_stop_view() if b_ is not None and hasattr(b_,'loss_stop_view') else {}))
     put('verify_exec',lambda: dict(**{k_:(st_.get('exec_verify') or {}).get(k_) for k_ in ('t','post_only','taker_rate')},post_only_state=(st_.get('order_types') or {}).get('post_only')))
     # V0.11 stage 1 (MB1A, T4): the manifest: approved, or waiting for the owner's approval (after an upgrade, a restore, a change by another path)
-    put('manifest',lambda: (lambda M_: dict(pending=(M_.get('pending') or {}).get('diff'),would=(M_.get('pending') or {}).get('would'),origin=(M_.get('pending') or {}).get('origin'),
+    put('manifest',lambda: (lambda M_: dict(pending=(M_.get('pending') or {}).get('diff'),pending_he=ALG.diff_he((M_.get('pending') or {}).get('diff')) or None,would=(M_.get('pending') or {}).get('would'),origin=(M_.get('pending') or {}).get('origin'),
                                             approved_at=M_.get('t'),guard=EN('manifest_guard'),audit=ALG.on(conf.get('enforce'))))(ALG.m_load(HOME)))
     put('continue',lambda: dict(candidates=[dict(idx=x_['idx'],name=x_['name'],version=x_['version']) for x_ in UPG.continue_candidates(HOME)]))
     put('move_back',lambda: dict(possible=os.path.exists(f'{HOME}/state/continued.json')))
@@ -6433,7 +6677,7 @@ def control_view():
                 continued=CONTINUED,acct='main' if 'main' in ACCTS else (next(iter(ACCTS),None)),margin=(next(iter(MARG),None) if MARG else None))
 def influence_view():
     """V0.02: every part and every loop family, its channel to money, what it does now and what it needs (unified.influence)"""
-    fam_=dict(LP.FAM)
+    fam_={k_:v_ for k_,v_ in LP.FAM.items() if k_ not in getattr(LP,'FAM_OPT',()) or k_ in (LOOP.st.get('ledger') or {})}      # V0.11 H61 fix round: an optional family once recorded
     for f_ in (LOOP.st.get('verdicts') or {}):
         if f_ not in fam_: fam_[f_]=LOOP.meta(f_,dict(label=f_))
     au_=LOOP.st.get('authority')
@@ -6738,12 +6982,15 @@ def hist_all_build(start):
     t_=pr['v5_trips'] if 'v5_trips' in pr else None
     try: S_['v3']=eq_of(decide_v3(m,pr,start,I_))
     except Exception: log('hist all v3',traceback.format_exc()[-200:])
+    HLT.research_checkpoint()                                # V0.11 F3 fix round (FB-13): hist_all pauses between the accounts while a money step runs
     for k_,fn in (('v4',lambda: decide_v4(m,pr,start,I_)),('v5',lambda: decide_v5(m,pr,start,I_,F)),
                   ('v6',lambda: W6.simulate(I_,start=start,capital=PARAM['capital'],F=F,trips=(pr['v5_trips'] if EXCH=='binance' else pr.get('v6_trips') or pr.setdefault('v6_trips',W6.replay(W6.Z.Prep(I_,F),EXCH))),rf=W6.load_rf(RFX),exchange=EXCH)),
                   ('v7',lambda: decide_v7(m,pr,start,I_,F,hist=True)),('v7n',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True)),('v7ns',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.)),('v7q',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.,share=.25)),('v7z',lambda: decide_v7(m,pr,start,I_,F,hist=True,no_rf=True,short=0.,share=0.)),('v7s',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.)),
                   ('v6c',lambda: decide_v7(m,pr,start,I_,F,hist=True,share=0.,short=0.)),('v7v',lambda: decide_v7vt(m,pr,start,I_,F,hist=True))):
+        HLT.research_checkpoint()
         try: S_[k_]=eq_of(fn())
         except Exception: log('hist all',k_,traceback.format_exc()[-200:])
+    HLT.research_checkpoint()
     try:                                                     # the 8.1 range-harvest sleeve alone (frozen D lots, core 0, the whole budget for lots)
         hv=pr.get('hv') or {}; ch=hv.get('choices') or []; b5=I_['b5']; n=len(b5); idx=pr['d'].index; dt_=idx+pd.Timedelta(days=1)
         ks,ms_,ws=[np.full(n,x) for x in (M.DEFAULT[0],M.DEFAULT[1],M.DEFAULT[3])]
@@ -6755,6 +7002,7 @@ def hist_all_build(start):
         r=M.unified(b5.high.values,b5.low.values,b5.close.values,b5.volume.values,Vd,vol5,np.zeros(n),I_['newday'],g5,day,s0,n,ks,ms_,ws,20,float(hv.get('fee') or .0025),.0005,.0005,.1,.1,1.,len(idx),PARAM['capital'])
         S_['hv']=pd.Series(r[0],index=idx).dropna()
     except Exception: log('hist all hv',traceback.format_exc()[-300:])
+    HLT.research_checkpoint()
     try:
         if start>='2016-01-01':                              # D needs its own daily prep from the start (about a minute); from 2012 it is the original run itself
             prd=prep(m,start); led,_,_=decide(m,prd); dd_=prd['d']
@@ -6814,7 +7062,8 @@ def sysinfo():
                 q_=f'{p_}/{f_}'
                 if os.path.isfile(q_): files.append(dict(path=f'{d_}/{f_}',kb=round(os.path.getsize(q_)/1024,1),age_min=round((time.time()-os.path.getmtime(q_))/60,1)))
     th=[t.name for t in threading.enumerate()]
-    try: f3_=dict(views=VC.view() if ES('view_cache',True) else None,research_gate=HLT.gate_view(),forecast_cache=dict(FC1['stats'],off=FC1['off']),stream_load=dict(SLD) or None)      # V0.11 F3
+    try: f3_=dict(views=VC.view() if ES('view_cache',True) else None,research_gate=HLT.gate_view(),forecast_cache=dict(FC1['stats'],off=FC1['off']),stream_load=dict(SLD) or None,      # V0.11 F3
+                  bar_latency=bar_latency_view() if ES('slo_v2',True) else None,lag=LAGM.view() if ES('slo_v2',True) else None,view_cache_ignored=view_cache_ignored() if ES('view_cache',True) else None,x28_chain=dict(wait=X28C['wait'],waits=X28C['waits'],gave_up=X28C['gave_up']))      # F3 fix round
     except Exception: f3_={}
     return dict(f3_,version=PKG,python=sys.version.split()[0],platform=sys.platform,uptime_h=round((time.time()-STARTED)/3600,2),threads=len(th),phase=s.get('phase'),error=s.get('error'),quality=s.get('quality'),data_until=s.get('data_until'),decision_time=s.get('decision_time'),
                 learning=(learning_record()['text'] if ES('learning_one_record',True) else s.get('learning_status')),uptime=OPS.uptime(HOME),reconcile=s.get('reconcile'),keep_awake=KA[0],exchange=EXCH,monthly=MONTHLY,telegram=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')),run=json.load(open(RUN,encoding='utf-8')) if os.path.exists(RUN) else None,selfcheck=s.get('selfcheck'),files=files,log=list(LOGQ)[-200:])
@@ -7259,10 +7508,10 @@ def hist28_verify_job():
     the store against the minutes the engine holds in memory. The result is kept in state/hist28.json."""
     S_=x28_store()
     if S_ is None: return None
-    v_=S_.verify(sample_blocks=cfgv('hist28','verify_blocks',None)); cur=x28_file('state/hist28.json','hist') or {}; cc_=None
+    v_=S_.verify(sample_blocks=cfgv('hist28','verify_blocks',None)); cur=x28_file('state/hist28.json','hist') or {}; cc_=None; HLT.research_checkpoint()      # V0.11 F3 fix round (FB-13)
     try: cc_=HST.crosscheck(S_,CUR.get('m'),days=int(cfgv('hist28','crosscheck_days',30)))
     except Exception as e: cc_=dict(ok=False,why=f'{type(e).__name__}: {e}'[:200])
-    bs_=cur.get('basis')
+    bs_=cur.get('basis'); HLT.research_checkpoint()
     try: bs_=HST.basis(S_) if cfgv('hist28','basis',True) else bs_
     except Exception as e: bs_=dict(ok=False,why=f'{type(e).__name__}: {e}'[:200])
     cur=dict(cur,basis=bs_,ok=bool(v_.get('ok')),verify={k_:v_.get(k_) for k_ in ('ok','at','days','minutes','hash_bad','count_bad','order_bad','missing_minutes','expected_minutes','problems','flags','sampled','secs')},crosscheck=cc_,frames=cur.get('frames') or v_.get('frames'))
@@ -7309,7 +7558,7 @@ def models28_job():
     S_=x28_store()
     if S_ is None: return None
     d_=GB28.daily_from_store(S_); ex_=models_extra() if cfgv('models28','non_price',True) else None; out_={}
-    out_['gbm28']=(GB28.run(d_,extra=ex_,out_path=f'{HOME}/state/gbm28.json') or {}).get('verdict')
+    out_['gbm28']=(GB28.run(d_,extra=ex_,out_path=f'{HOME}/state/gbm28.json') or {}).get('verdict'); HLT.research_checkpoint()      # V0.11 F3 fix round (FB-13)
     out_['analog2']=(AN2.run(d_,extra=ex_,out_path=f'{HOME}/state/analog2.json') or {}).get('verdict')
     return dict(ok=True,**out_)
 def magnitude_job():
@@ -7317,7 +7566,7 @@ def magnitude_job():
     before their outcome, the history, the vault and the live record graded; alive only with all three (research_V0.05/PREREG.md)"""
     S_=x28_store()
     if S_ is None: return None
-    D_=MGT.daily_rv(S_,f'{HOME}/state/magnitude_rv.csv'); r_=MAGN.run(D_)
+    D_=MGT.daily_rv(S_,f'{HOME}/state/magnitude_rv.csv'); HLT.research_checkpoint(); r_=MAGN.run(D_)      # V0.11 F3 fix round (FB-13)
     return dict(ok=bool(r_.get('ok')),alive=r_.get('alive'),why=r_.get('why'))
 def magnitude_view():
     v_=x28_file('state/magnitude.json','magnitude') or {}
@@ -7330,7 +7579,7 @@ def gap28_job():
     """Daily, after the missed report: every gate's ledger (what it missed, what it saved) and where each opportunity was lost"""
     S_=x28_store()
     if S_ is None or not cfgv('gap28','on',True): return None
-    v_=GAP.build(HOME,store=S_,C=CST.load(HOME),summ=x28_summ(),days=int(cfgv('gap28','days',30)),log=lambda *a: log(*a))
+    v_=GAP.build(HOME,store=S_,C=CST.load(HOME),summ=x28_summ(),days=int(cfgv('gap28','days',30)),log=lambda *a: log(*a)); HLT.research_checkpoint()      # V0.11 F3 fix round (FB-13)
     if HVG_GAP or any(b_._hv_gate_on() for b_ in list(ACCTS.values()) if b_ is not None): hv_gate_gap(refresh=True)      # V0.11 stage 1 (H61-1): the panel's rows of the R3 gate
     return dict(ok=v_.get('ok'),headline=(v_.get('headline') or [None])[0])
 def lessons28_job():
@@ -7365,6 +7614,7 @@ def unified_job():
     for u_ in UNI.routes_of(src_):
         nm_=UNI.view_name(u_)
         if nm_ in ex_ or nm_[4:] in ex_ or UNI.skip_why(u_): continue
+        HLT.research_checkpoint()                            # V0.11 F3 fix round (FB-13): one view at a time
         try: ex_[nm_]=json.loads(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{PORT}{u_}',headers={'User-Agent':'btc-bot-export'}),timeout=30).read().decode('utf-8','replace'))
         except Exception as e: ex_[nm_]={'error':f'{type(e).__name__}: {e}'[:200]}
     od_=[]
@@ -7390,12 +7640,36 @@ def fee_watch(ready_=True):
         log('fee changed',fm_.get('source'),key_,'- the daily chain runs again now')
         if ready_: X28['day_try']=time.time(); threading.Thread(target=x28_daily,name='x28_daily_fee',daemon=True).start()
     return key_
+X28C={'lock':threading.Lock(),'wait':None,'waits':0,'gave_up':0}
+CHAIN_WAIT_MAX_S=20*3600.
 def x28_daily():
-    """the daily chain, in the order the parts feed each other: measure, learn, gap, lessons, the snapshot. One heavy job at a time."""
-    for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('models28',models28_job,'models28'),('magnitude',magnitude_job,'magnitude'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
-        if cfgv(sec_,'on',True):
-            try: JOBS.run(nm_,fn_,wait=3600,tries=0)
-            except Exception: log(nm_,traceback.format_exc()[-300:])
+    """the daily chain, in the order the parts feed each other: measure, learn, gap, lessons, the snapshot. One heavy job at a time.
+    V0.11 F3 fix round (jobs.research_chain_wait, default on; the research gate on): a part the research gate holds (the night window, the
+    RAM guard) or the 9.9.4 memory wait holds is asked again every few minutes and the parts after it wait for it, at most
+    CHAIN_WAIT_MAX_S; before, the chain went on and gap and lessons ran on the previous day's measure and learn, and the held part ran
+    alone later. One chain at a time (x28_sched asks again every 6 hours). Off = F3 (the chain goes on)."""
+    cw_=HLT.GATE['mode']!='off' and bool((conf.get('jobs') or {}).get('research_chain_wait',True))
+    if cw_ and not X28C['lock'].acquire(blocking=False):
+        if threading.current_thread().name in ('x28_daily_fee','x28_daily_ask'): X28C['again']=True      # a fee change or the owner's click: the whole chain again after this one
+        return
+    try:
+        for nm_,fn_,sec_ in (('measure28',measure28_job,'measure28'),('learn28',learn28_job,'learn28'),('models28',models28_job,'models28'),('magnitude',magnitude_job,'magnitude'),('gap28',gap28_job,'gap28'),('lessons28',lessons28_job,'lessons'),('unified28',unified_job,'unified')):
+            if cfgv(sec_,'on',True):
+                try:
+                    if not cw_: JOBS.run(nm_,fn_,wait=3600,tries=0); continue
+                    t_end=time.time()+CHAIN_WAIT_MAX_S
+                    while JOBS.run(nm_,fn_,wait=3600,tries=0,_rerun=False) is HLT.DEFERRED:
+                        if time.time()>=t_end:
+                            X28C['gave_up']+=1; log('x28 chain','gave up waiting for',nm_); JOBS.run(nm_,fn_,wait=3600,tries=0); break
+                        if X28C['wait'] is None or X28C['wait'].get('part')!=nm_: X28C['wait']=dict(part=nm_,since=round(time.time())); X28C['waits']+=1
+                        time.sleep(HLT.WAIT_RECHECK_S)
+                    X28C['wait']=None
+                except Exception: log(nm_,traceback.format_exc()[-300:])
+    finally:
+        X28C['wait']=None
+        if cw_:
+            X28C['lock'].release()
+            if X28C.pop('again',False): threading.Thread(target=x28_daily,name='x28_daily_fee',daemon=True).start()
 def x28_weekly():
     for nm_,fn_,sec_ in (('hist28_verify',hist28_verify_job,'hist28'),('research28',research28_job,'research28')):
         if cfgv(sec_,'on',True):
@@ -7635,6 +7909,7 @@ def missed_job(day):
     try: au=(LVB.status or {}).get('equity') if LVB else None
     except Exception: pass
     mv_=mm_missed()          # V0.11 stage 1 (P58): NEED under the minimum-move policy (None: stage 0 exactly)
+    HLT.research_checkpoint()                                # V0.11 F3 fix round (FB-13)
     r_=MS.build(mm,day,home=HOME,snaps=snaps,paper_ledger=led,account_usd=au,gates=swing_gates(),measured=x28_missed(),**({} if mv_ is None else dict(move=mv_)))
     if ES('fee_display_min_move',True): r_['fee_hidden']=True          # the page shows the threshold as the minimum move, not the fee
     if mv_ is not None and mv_['mode']=='shadow' and abs(float(mv_['policy'])-float(MS.NEED))>1e-12:
@@ -7758,7 +8033,12 @@ def perf():
         if not pt_: return fn_()
         try: return fn_()
         except Exception as e_: pe_[k_]=f'{HLT.Heavy.cause(e_)} ({type(e_).__name__}: {str(e_)[:100]})'; log('perf '+k_,traceback.format_exc()[-300:]); return d_
-    snap=pp_('snapshot',snapshot,{}); sysi=pp_('system',sysinfo,{}); acc=[]
+    tl_=[t0_]; tm_=[]
+    def tk_(he_):
+        """V0.11 stage 1 (FB-9): how long each part of this page took (o['build_parts'], the slowest on the page): the field's '/perf tables
+        headers only' could not be traced here; the page now says when its answer is late, and this shows which part made it late"""
+        n_=time.time(); tm_.append((he_,round(n_-tl_[0],2))); tl_[0]=n_
+    snap=pp_('snapshot',snapshot,{}); sysi=pp_('system',sysinfo,{}); acc=[]; tk_('מצב הבוט')
     for k,(led,lg,col,desc) in ACC.items():
         st_=None
         try:
@@ -7767,7 +8047,7 @@ def perf():
         except Exception: pass
         a_=snap.get(k) if isinstance(snap.get(k),dict) else {}
         acc.append(dict(key=k,name=TL.PAPER_NAMES.get(k,k),desc=desc,value=a_.get('value'),bot_pct=a_.get('bot_pct'),hold_pct=a_.get('hold_pct'),exposure=a_.get('exposure'),stats=st_,trades=_csvcount(led)))
-    real=dict(mode=None)
+    tk_('חשבונות הנייר'); real=dict(mode=None)
     lv=LVB.status if LVB is not None else {}
     try:
         import pandas as pd_
@@ -7792,16 +8072,17 @@ def perf():
     except Exception: log('perf real',traceback.format_exc()[-300:])
     real.update(mode=lv.get('mode'),equity=lv.get('equity'),pnl_pct=lv.get('pnl_pct'),divergence_pct=lv.get('divergence_pct'),stats_parts=(lv.get('stats') or {}).get('parts') if isinstance(lv.get('stats'),dict) else None,
                 totals=(lv.get('stats') or {}).get('total') if isinstance(lv.get('stats'),dict) else None,health=lv.get('health'),fees=lv.get('fees'))
-    exe=pp_('execution',lambda: TL.execution_quality(live_state()),{})
+    tk_('החשבון האמיתי'); exe=pp_('execution',lambda: TL.execution_quality(live_state()),{}); tk_('ביצוע הפקודות')
     ph=None
     try:
         ph_=json.load(open(f'{HOME}/state/predictions_history.json',encoding='utf-8'))
         ph=dict(made=ph_.get('made'),dir=[{k:x.get(k) for k in ('h','n','hit','rose','brier','skill_vs_base','skill_vs_coin','verdict')} for x in ph_.get('dir') or []],
                 range=[dict(rule=x.get('rule'),set=x.get('set'),since=x.get('since'),windows=x.get('windows'),gap=x.get('gap'),levels=[{k:l.get(k) for k in ('side','prob','n','observed','last365')} for l in x.get('levels') or []]) for x in ph_.get('range') or []],mc=ph_.get('mc'))
     except Exception: pass
-    up=None
+    tk_('בדיקת התחזיות'); up=None
     try: up=OPS.uptime(HOME)
     except Exception: pass
+    tk_('הזמינות')
     rs=0
     try: rs=sum(1 for _ in open(f'{HOME}/state/restarts.log',encoding='utf-8'))
     except Exception: pass
@@ -7812,8 +8093,9 @@ def perf():
                 try: t_+=os.path.getsize(os.path.join(r_,f_))
                 except OSError: pass
         return round(t_/1e6,1)
+    smb_=mb('state'); tk_('גודל state'); dmb_=mb('data'); tk_('גודל data (כולל ההקלטות)')
     sysp=dict(jobs=[dict(pid=k_,name=v_['name'],min=round((time.time()-v_['started'])/60,1)) for k_,v_ in list(TL.JOBS.items())],version=PKG,uptime_h=sysi.get('uptime_h'),uptime=up,restarts=rs,threads=sysi.get('threads'),phase=sysi.get('phase'),error=sysi.get('error'),data_until=sysi.get('data_until'),
-              decision_time=S.get('decision_time'),ws=S.get('ws'),mem_mb=TL.proc_mem_mb(),api=(lv.get('health') or {}),state_mb=mb('state'),data_mb=mb('data'),exchange=EXCH,telegram=sysi.get('telegram'),
+              decision_time=S.get('decision_time'),ws=S.get('ws'),mem_mb=TL.proc_mem_mb(),api=(lv.get('health') or {}),state_mb=smb_,data_mb=dmb_,exchange=EXCH,telegram=sysi.get('telegram'),
               history_built_sec=None)
     rec=pp_('rec',lambda: TL.recommendations(dict(system=dict(exchange=EXCH,telegram=sysi.get('telegram'),uptime=up),live=lv,execution=exe,accounts=acc)),[])
     o=dict(made=dt.datetime.now(dt.timezone.utc).isoformat()[:19],version=PKG,accounts=acc,real=real,execution=exe,predictions_live=pp_('plive',lambda: TL.prediction_quality(f'{HOME}/state/predictions.csv'),[]),
@@ -7827,7 +8109,9 @@ def perf():
         if not acc: w_['acc']='חשבונות הנייר עוד לא נטענו: הם מתחילים אחרי הטעינה הראשונה של ההיסטוריה'
         for k_,t_ in (('rec','ההמלצות'),('plive','התחזיות החיות')):
             if k_ in pe_: w_[k_]=f'{t_} לא חושבו עכשיו: {pe_[k_]}. ינוסה שוב בטעינה הבאה של הדף (כל דקה)'
+        tk_('ההמלצות והתחזיות החיות')
         o['why']=w_; o['errors']=pe_; o['build_s']=round(time.time()-t0_,2)       # the parts that failed, and how long this page took to build
+        o['build_parts']=sorted(tm_,key=lambda x_: -x_[1])[:4]                    # its slowest parts: [name, seconds]
     PERF_C.update(t=time.time(),o=o); return o
 EXPORT_SKIP=('preview','relay','/test','/api/tools','/api/ping','/api/glossary','/api/live','/api/report/','/api/candles','/api/history','/api/tm/')
 def export_api_urls(app_dir=None):
@@ -7902,14 +8186,32 @@ def view_cached(route):
         if route in VIEWC: return float(VIEWC[route])
         return 60. if route in (ES('view_cache_routes',[]) or []) else None
     except Exception: return VIEWC.get(route)
+VCR={'loop':None}
+def view_cache_ignored():
+    """V0.11 F3 fix round: engine_safety.view_cache_routes caches routes of the views' list in do_GET (the generic loop, from /api/policy to
+    /api/x28) and the two routes wired by hand (/api/accounts, /api/scorecard); any other listed route is answered as before, computed in its
+    request. Returns the listed routes that are not cached (sysinfo: view_cache_ignored; logged once at start)."""
+    try:
+        if VCR['loop'] is None:
+            src_=open(os.path.abspath(__file__),encoding='utf-8').read(); a_=src_.index("\n            for p_,fn_ in (('/api/policy'")+1; b_=src_.index('\n',a_)
+            VCR['loop']=set(RE_.findall(r"\('(/api/[a-zA-Z0-9_/]+)',",src_[a_:b_]))|{'/api/accounts','/api/scorecard'}
+        return [r_ for r_ in (ES('view_cache_routes',[]) or []) if r_ not in VCR['loop']]
+    except Exception: return None
 def view_before():
     """in a view's computing thread: after the money step (at most view_money_wait_s), at a low priority"""
     w_=float(ES('view_money_wait_s',120) or 0)
-    if w_>0: HLT.money_wait(w_)
+    if w_>0: HLT.money_wait(w_,step_only=True)      # F3 fix round: the step itself, not the executors' apply after it (research waits for that)
     HLT._low_priority(True)
 VC=VCH.ViewCache(log=lambda *a: log(*a),workers=int(ES('view_workers',2) or 2),before=view_before)
+try:
+    if view_cached('/api/x28') is not None and view_cache_ignored(): log('view cache: engine_safety.view_cache_routes lists routes it cannot cache (computed in the request)',view_cache_ignored())
+except Exception: pass
 class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
+    def setup(self):
+        self.t_acc=ACC_T.pop(id(self.request),None)          # V0.11 F3 fix round: when the server accepted this connection (Srv.process_request)
+        if len(ACC_T)>2000: ACC_T.clear()
+        return super().setup()
     def _guard_ok(self,api=True):
         """9.9.2 (audit, stage 0.10): requests must name this computer in Host (a web page that re-points its own name to 127.0.0.1,
         'DNS rebinding', sends its own name and is refused), and a browser request that another site started (Sec-Fetch-Site cross-site
@@ -7939,8 +8241,10 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/favicon'): self.send_response(204); self.end_headers(); return
             if self.path.startswith('/api/bar'):                  # 8.1: the top bar of every page (price, connection, real account, harvest)
                 st_=(LVB.status or {}) if LVB else {}
-                return self.send_(J(dict(price=S.get('price'),ws=S.get('ws'),phase=S.get('phase'),version=PKG.replace('BTC_Bot_Live_v','').replace('.zip',''),mode=st_.get('mode'),equity=st_.get('equity'),pnl_pct=st_.get('pnl_pct'),
+                r_=self.send_(J(dict(price=S.get('price'),ws=S.get('ws'),phase=S.get('phase'),version=PKG.replace('BTC_Bot_Live_v','').replace('.zip',''),mode=st_.get('mode'),equity=st_.get('equity'),pnl_pct=st_.get('pnl_pct'),
                                          harvest=((st_.get('harvest') or {}).get('mode')),jobs=JOBS.running,**({'alerts':OB.banner()} if ES('alert_outbox',True) else {}))),jt)
+                if getattr(self,'t_acc',None) is not None: bar_latency_note(self.t_acc)      # V0.11 F3 fix round (FB-11): accepted -> answered
+                return r_
             if self.path.startswith('/api/outbox'): return self.send_(J(alerts_view()),jt)            # V0.11 F4 (FB-15): the phone channel, the outbox, the backups
             if self.path.startswith('/api/ping'): return self.send_(J({'bot':'BTC_Bot_Live','version':PKG,'port':S.get('port'),'started':STARTED,'home_id':HLT.home_id(HOME),'folder':os.path.basename(os.path.dirname(HOME.rstrip('/\\')))+'/'+os.path.basename(HOME.rstrip('/\\'))}),jt)
             if self.path.startswith('/api/state'): return self.send_(J(snapshot('h=1' in self.path)),jt)
@@ -8064,6 +8368,7 @@ class H(BaseHTTPRequestHandler):
                 if self.path.startswith(p_):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
+            if self.path.startswith('/api/rules?'): return self.send_(J(rules_view(_q(self.path,'acct') or None)),jt)      # V0.11 stage 1 (P58 fix round): the rules of another account
             for p_,fn_ in (('/api/policy',policy_view),('/api/rules',rules_view),('/api/trail',trail_view),('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     if view_cached(p_): return self.view_(p_,fn_,J,jt,err=lambda e_: J({'ok':False,'error':f'{type(e_).__name__}'}))      # V0.11 F3 (FB-11): x28, books, goal
@@ -8141,8 +8446,9 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/alerts/test'):
                 ok_,er_=tg_now('בדיקה: ההתראות של בוט הביטקוין מגיעות לטלפון.')
                 if ES('alert_outbox',True): OB.mark(ok_,er_)
-                n_=OB.pump(force=True) if ok_ and ES('alert_outbox',True) else 0
-                return self.send_(J(dict(ok=bool(ok_),error=None if ok_ else (er_ or 'לא נשלח'),delivered=n_)),jt)
+                n_=OB.pump(force=True,limit=OBX.FORCE_MAX) if ok_ and ES('alert_outbox',True) else 0      # F4 fix round: a few here, the rest by the loop (paced)
+                if ok_ and ES('alert_outbox',True): OBW.set()
+                return self.send_(J(dict(ok=bool(ok_),error=None if ok_ else (er_ or 'לא נשלח'),delivered=n_,left=len(OB.st['unsent']) if ES('alert_outbox',True) else 0)),jt)
             if self.path.startswith('/api/safety/risk_run'):                 # 9.9.3 batch C5: the Risk Authority on demand (also into the plans already there)
                 o_=risk_run(float(S.get('price') or 0) or None,CYC.get('dq'),on_demand=True); return self.send_(J(dict(ok=o_ is not None,result=o_)),jt)
             if self.path.startswith('/api/lessons/'):                        # 9.9.24: the error loop's switches. A click is enough (the user's decision): no phrase
@@ -8156,7 +8462,7 @@ class H(BaseHTTPRequestHandler):
                 x28_extra(force=True); log('lessons',a_,str(b.get('id') or b.get('mode') or '')[:20],r_.get('ok')); return self.send_(J(dict(r_,applies='בנר הבא (עד 5 דקות)')),jt)
             if self.path.startswith('/api/hist28/run'):                      # 9.9.24: one of the jobs of 9.9.24 now, through the same line as its scheduled run
                 j_=str(b.get('job') or ''); fn_=dict(hist28=hist28_job,hist28_verify=hist28_verify_job,measure28=measure28_job,learn28=learn28_job,gap28=gap28_job,lessons28=lessons28_job,research28=research28_job,unified28=unified_job).get(j_)
-                if j_=='daily': threading.Thread(target=x28_daily,name='x28_daily',daemon=True).start(); return self.send_(J({'ok':True,'started':True,'job':j_}),jt)
+                if j_=='daily': threading.Thread(target=x28_daily,name='x28_daily_ask',daemon=True).start(); return self.send_(J({'ok':True,'started':True,'job':j_}),jt)
                 if fn_ is None: return self.send_(J({'ok':False,'error':'עבודה לא מוכרת'}),jt)
                 JOBS.thread(j_,fn_,wait=600,tries=0); return self.send_(J({'ok':True,'started':True,'job':j_}),jt)
             if self.path.startswith('/api/safety/risk_reset'): return self.send_(J(RA.reset_peak(str(b.get('group') or 'live'),b.get('confirm'))),jt)
@@ -8271,7 +8577,7 @@ class H(BaseHTTPRequestHandler):
                 a=self.path.split('/api/accounts/')[-1].split('?')[0]
                 if a=='add':
                     r=ACM.add(b.get('name'),b.get('label'),b.get('kind') or 'spot')
-                    if r.get('ok'): build_accounts(start=bool(X7.get('accounts_started')))
+                    if r.get('ok'): build_accounts(start=bool(X7.get('accounts_started'))); trail_account(r['account']['name'],'add')      # MB1A fix round (T4)
                 elif a=='remove':
                     n_=str(b.get('name') or ''); bb=ACCTS.get(n_); mb=MARG.get(n_)
                     if not consent_ok('account_remove',b): r={'ok':False,'error':consent_err('account_remove')}
@@ -8283,6 +8589,7 @@ class H(BaseHTTPRequestHandler):
                             for d_ in (ACCTS,MARG):
                                 x_=d_.pop(n_,None)
                                 if x_ is not None: x_.stop=True
+                            if bb is not None: trail_account(n_,'remove')      # MB1A fix round (T4): its manifest part leaves the approved baseline
                             if ES('gov_own_acct',True):     # V0.10: its waiting request to turn the harvest to real money ends with it (V0.09: it stayed)
                                 cx_=gov_cancel('harvest_real:'+n_,'החשבון הוסר')
                                 if cx_.get('cancelled'): r['note']=((r.get('note') or '')+' הבקשה הממתינה שלו להעביר את קציר הטווח לכסף אמיתי בוטלה.').strip()
@@ -8421,8 +8728,9 @@ class H(BaseHTTPRequestHandler):
                 ex_=(bot.st.get('experiment') or {}); r=bot.stop_experiment('עצרת מהדף')
                 if r.get('ok') and ex_.get('id'): fac().stop_experiment(ex_['id'],'עצרת מהדף')
             elif a=='risk':
-                r=bot.set_risk(confirm=b.get('confirm'),**{k_:b.get(k_) for k_ in ('risk_dial','max_equity_usd','max_order_usd','lab_trial_share','reprice_minutes','use_post_only','use_exchange_stop','event_guard','lab_rules','exec_split')})
-                if r.get('ok'): ACM.save_settings(bot.name,r['cfg'])
+                g_=risk_gov(bot,{k_:b.get(k_) for k_ in ('risk_dial','max_equity_usd','max_order_usd','lab_trial_share','reprice_minutes','use_post_only','use_exchange_stop','event_guard','lab_rules','exec_split')})
+                r=bot.set_risk(confirm=b.get('confirm'),**g_['now'])      # MB1A fix round (enforce.switch_gov): a widened cap that waits is not in 'now'
+                if r.get('ok'): ACM.save_settings(bot.name,r['cfg']); r=risk_gov_after(bot,g_,r)
             elif a=='keys': r=bot.save_keys(b.get('key'),b.get('secret'),b.get('account_id'),b.get('legacy_uid'),b.get('legacy_key'),b.get('legacy_secret'),b.get('margin_key'),b.get('margin_secret'))
             elif a=='limit_only': r=bot.set_limit_only(bool(b.get('on')))
             elif a=='halt': bot.halt('manual','עצירה ידנית מהדף'); r={'ok':True}
@@ -8437,8 +8745,8 @@ class H(BaseHTTPRequestHandler):
             elif a=='test_margin': r=bot.test_margin()
             elif a=='test_margin_api': r=bot.test_margin_api()
             elif a=='test_order_types': r=bot.test_order_types()
-            elif a=='loss_stop': r=bot.set_loss_stop(b.get('mode'),confirm=b.get('confirm'),reason=b.get('reason') or '')      # V0.11 F4 (FB-16): 'on' only with the click's approval
-            elif a=='loss_stop_reset': r=bot.loss_stop_reset(confirm=b.get('confirm'))
+            elif a=='loss_stop': r=loss_stop_route(bot,b)      # V0.11 F4 (FB-16): 'on' only with the click's approval; leaving it (fix round): the click, a reason, the governance wait
+            elif a=='loss_stop_reset': r=loss_stop_route(bot,b,reset=True)
             elif a=='verify_execution': r=bot.verify_execution() if consent_ok('verify_exec',b) else dict(ok=False,error=consent_err('verify_exec'))     # V0.06: two deliberate minimum orders
             elif a=='perf_restart':      # V0.08: a new starting point for the profit (nothing is sent); the loop's real index is anchored again, so its ledger has no jump
                 r=bot.perf_restart(b.get('confirm')) if consent_ok('perf_restart',b) else dict(ok=False,error=consent_err('perf_restart'))
@@ -8508,6 +8816,33 @@ class Srv(ThreadingHTTPServer):
     # pages' requests when a busy moment delayed the accept loop; the browser retried them seconds later. 0 = stage 0 (5).
     request_queue_size=int(ES('http_backlog',64) or 5)
     daemon_threads=True
+    def process_request(self,request,client_address):
+        if ES('slo_v2',True): ACC_T[id(request)]=time.time()      # V0.11 F3 fix round (FB-11): when the connection was accepted (the /api/bar record)
+        return super().process_request(request,client_address)
+# V0.11 F3 fix round (FB-11, engine_safety.slo_v2): the field saw /api/bar take 6-13 s under load. The view cache keeps the heavy views out of
+# the requests (and of the browser's 6 connections), but a thread that holds the interpreter lock in one long call (a numba function compiled
+# without nogil, a long pandas or json call) holds every other thread of the process, /api/bar too, for that long. This cannot be measured
+# here on the owner's PC, so the bot records it: the seconds from accepting each /api/bar connection to its answer (p50, p95, the slowest,
+# and what ran then: the research jobs, the views being computed, whether a money step ran), on the control page (sysinfo: bar_latency),
+# and a log line for an answer slower than 2 s (at most one in 10 minutes).
+ACC_T={}
+LAGM=HLT.LagMonitor(log=lambda *a: log(*a),ctx_fn=lambda: dict(views=sorted(k_ for k_,v_ in (VC.view().get('views') or {}).items() if v_.get('computing'))))
+BARL={'lat':collections.deque(maxlen=500),'max':None,'slow':0,'logged':0.}
+def bar_latency_note(t_acc):
+    try:
+        d_=round(time.time()-float(t_acc),3); BARL['lat'].append(d_)
+        if BARL['max'] is None or d_>=BARL['max']['s'] or time.time()-BARL['max']['t']>86400:
+            g_=HLT.gate_view(); BARL['max']=dict(s=d_,t=round(time.time()),at=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime()),research=g_.get('running'),money=bool(g_.get('busy')),
+                                               views=sorted(k_ for k_,v_ in (VC.view().get('views') or {}).items() if v_.get('computing')))
+        if d_>2.:
+            BARL['slow']+=1
+            if time.time()-BARL['logged']>600: BARL['logged']=time.time(); log('slow /api/bar',d_,'s; research',HLT.gate_view().get('running'),'views computing',(BARL['max'] or {}).get('views'))
+    except Exception: pass
+def bar_latency_view():
+    L_=sorted(BARL['lat'])
+    if not L_: return None
+    q_=lambda p_: L_[min(len(L_)-1,int(p_*(len(L_)-1)+.5))]
+    return dict(n=len(L_),p50_s=q_(.5),p95_s=q_(.95),max_s=L_[-1],slow_2s=BARL['slow'],slowest=BARL['max'])
 def who_answers(port,host='127.0.0.1'):
     """None if nothing listens on the port, 'bot' if this bot answers there, otherwise a short description of the other program."""
     try: socket.create_connection((host,port),timeout=2).close()
@@ -8609,6 +8944,7 @@ if __name__=='__main__':
     if TL.BACKUP_CFG.get('sure',True): SUP.keep('backup',backup_loop)   # V0.11 F4 (FB-17): the first backup 2 minutes after the start, then daily
     RPT[0]=SCX.Reporter(HOME,conf.get("telegram_report_hour",6)); RPT[0].hour=int(RPT[0].st.get("hour",RPT[0].hour)); ALR[0]=SCX.Alerts(HOME); SUP.keep('report',report_loop); SUP.keep('selfcheck',selfcheck_loop)
     threading.Thread(target=srv.serve_forever,daemon=True).start(); log(f'report page: http://127.0.0.1:{PORT}')
+    if ES('slo_v2',True): LAGM.start()                  # V0.11 F3 fix round (FB-11): how late a thread of the process wakes (the interpreter lock held)
     def guard():
         try: mainloop()
         except SystemExit as e: set_(phase='עצר',error=str(e)); log(str(e))

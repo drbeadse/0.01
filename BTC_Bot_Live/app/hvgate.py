@@ -13,6 +13,12 @@ H61-1  The gate ledger (live.safety.hv_gate_ledger, on by default: a record and 
        gate. The panel shows how many buys were skipped, their dollars and what they are worth now (open lots at the price now less the
        maker fee, closed ones at their target), and the level the real ladder buys at when the test passes. The episode ends when the
        test passes again or the harvest leaves real money. The last 20 episodes are kept.
+       Fix round (the verifier's findings): an episode ends only when the gate stayed open HOLD_S (dated when it opened) or the real
+       ladder bought a lot (its seq moved), at once when the harvest or the account leaves real money or hv_test_gate is off; one the ledger
+       did not watch (its switch off meanwhile, or the previous run went on STALE_S after the twin's last step) is closed as stale;
+       closed_since is the start of the closure as the block ledger shows it; the twin stops (or holds its resting buy) where another gate
+       of the real ladder would, keeps N as the real ladder does (n_sticky) and takes the promoted minimum target; repair() drops a
+       damaged part of the paper state.
 H61-2  The buying shadow (live.safety.hv_buy_shadow: off | shadow, default shadow). Two paper ladders start together with the shadow
        budget, on the same live prices and the same fill model. 'gated' stops new buys while R3 fails, as real money does; 'buy' keeps
        buying. Their daily values are loop families (hv_r3_gated, hv_r3_buy). On the loop's fixed evaluation dates (loop.RULES_L4:
@@ -69,6 +75,8 @@ THROUGH = (HV.EPS, .001, .0015)         # the trade-through: the rule's, the aud
 AUDIT_NEED = 200
 KEEP_EPISODES = 20
 KEEP_SKIPPED = 400
+HOLD_S = 1800.                  # fix round: the gate must stay open this long (or the real ladder buy) before an episode ends (R3 flaps near t=2.4)
+STALE_S = 900.                  # fix round: the previous run went on this long after the twin's last step: the ledger was off (the episode is stale)
 V_HE = dict(gated='עם השער (כמו בכסף אמיתי)', buy='קונה גם כשהמבחן נכשל', soft='שער מרוכך: רבע מנה כשהמבחן נכשל, עצירה רק כש-t שלילי מובהק')
 CODE_HE = dict(r3_ok='המבחן עובר: מנה מלאה', r3_fail='המבחן נכשל: אין קנייה', buy='קונה תמיד', r3_soft='המבחן נכשל, t לא שלילי מובהק: רבע מנה',
                r3_sig_neg='t שלילי מובהק: אין קנייה', r3_no_t='המבחן נכשל ואין t: אין קנייה')
@@ -117,13 +125,15 @@ def fills(fee_model=None, audit=None):
 
 
 # ---------------------------------------------------------------- one live step of a paper ladder
-def step(L, t, q, lo, hi, vol, gate, k, m, w, n_allowed, size, F, min_usd=None, stop=False, rest=None):
+def step(L, t, q, lo, hi, vol, gate, k, m, w, n_allowed, size, F, min_usd=None, stop=False, rest=None, hold=False):
     """One step of a paper ladder (harvest.Ladder) on live prices with the fill model F (fills()). q: the quote (bid, ask, mid); lo: the
     lowest ask and hi: the highest bid of the step. size: the share of the rule's lot (1, SOFT_SIZE or 0). Returns the events:
     ('sell', id, price, q) and ('buy', id, price, q, usd, how) with how 'maker' / 'taker' (and 'min_raised' when a part lot was raised to
     the minimum). The order is the frozen rule's: the sells, the anchor, then at most one buy.
     rest: the paper ladder's dict, which keeps the level of its resting buy between steps ('rest'), so a buy that rested at its level fills
-    there as the real one does; None (no memory): a level under the ask fills in the same step once the low trades through it."""
+    there as the real one does; None (no memory): a level under the ask fills in the same step once the low trades through it.
+    hold (fix round): the real executor sends nothing new but keeps its resting buy (a pause, a lost buy still unresolved, an order read
+    that failed): the resting buy may fill at its level; no buy is placed or re-priced."""
     ev = []; th = float(F['through']); mk = float(F['maker']); tk = float(F['taker']); mid = float(q['mid'])
     ask = _f(q.get('ask'), mid); lo = _f(lo, ask); hi = _f(hi, _f(q.get('bid'), mid))
     for lot in list(L.lots):
@@ -132,6 +142,13 @@ def step(L, t, q, lo, hi, vol, gate, k, m, w, n_allowed, size, F, min_usd=None, 
     L.mark(mid)
     N = L.nmax if n_allowed is None else int(n_allowed)
     rp = _f((rest or {}).get('rest')) if rest is not None else None
+    if hold:                                                       # fix round: the resting buy stays; it fills at its level or keeps resting
+        if rest is None or rp is None or L.cash <= 1e-9 or len(L.lots) >= N or not _f(rest.get('rest_usd')): return ev
+        if lo < rp * (1 - th):
+            amt = min(float(rest['rest_usd']), L.cash); qq = amt / (rp * (1 + mk)); rest['rest'] = None
+            lot = L.open_lot(t, rp, amt, _f(rest.get('rest_vol'), _f(vol, 0.)), m, q=qq, ent=rp, extra=dict(size=float(rest.get('rest_size') or size), how='maker'))
+            ev.append(('buy', lot['id'], rp, qq, amt, 'maker'))
+        return ev
     if rest is not None: rest['rest'] = None                       # no buy wanted this step: the real executor cancels its resting buy
     if stop or size <= 0 or vol is None or not (vol == vol) or not gate or len(L.lots) >= N or L.cash <= 1e-9: return ev
     lv = L.level(vol, k, w)
@@ -143,9 +160,9 @@ def step(L, t, q, lo, hi, vol, gate, k, m, w, n_allowed, size, F, min_usd=None, 
     if rp is not None and abs(rp / lv - 1) > .005: rp = None       # the level moved by more than 0.5%: re-priced (livebot), it rests anew
     if rp is not None:
         if lo < rp * (1 - th): px = rp; lv = rp; fee = mk; kind = 'maker'
-        else: rest['rest'] = rp; return ev
+        else: rest.update(rest=rp, rest_usd=amt, rest_vol=vol, rest_size=float(size)); return ev
     elif lv >= ask: px = ask; fee = tk; kind = 'taker'
-    elif rest is not None: rest['rest'] = lv; return ev            # placed now: it can fill from the next step
+    elif rest is not None: rest.update(rest=lv, rest_usd=amt, rest_vol=vol, rest_size=float(size)); return ev            # placed now: it can fill from the next step
     elif lo < lv * (1 - th): px = lv; fee = mk; kind = 'maker'
     else: return ev
     qq = amt / (px * (1 + fee))
@@ -159,8 +176,22 @@ def ladder_new(budget, fee, px, t, mfloor=None):
     return dict(L.dump(), started=t, budget=float(budget))
 
 
-def load(D, mfloor=None):
-    L = HV.Ladder(state=D); L.mfloor = mfloor; return L
+def load(D, mfloor=None, tmin=None):
+    L = HV.Ladder(state=D); L.mfloor = mfloor; L.tmin = tmin; return L
+
+
+def n_sticky(L, mid, min_usd, keep=None, band=.005, on=True):
+    """fix round: the number of lots N as the real executor keeps it (livebot._hv_n, live.safety.hv_n_sticky): the stored N while it is
+    still allowed somewhere within +-band of the price, else the rule's N. min_usd: the exchange minimum at a price (a function).
+    Returns (N, the N to keep); read-only for the real ladder (the twin keeps its own)."""
+    N = L.n_allowed(mid, min_usd(mid))
+    if not on: return N, None
+    if keep is not None:
+        try:
+            ns = [L.n_allowed(p_, min_usd(p_)) for p_ in (mid * (1 - band), mid * (1 + band))]
+            if min(ns) <= int(keep) <= max(ns): N = int(keep)
+        except Exception: pass
+    return N, N
 
 
 def ladder_view(D, px, fee=None):
@@ -174,18 +205,23 @@ def ladder_view(D, px, fee=None):
 
 
 # ---------------------------------------------------------------- H61-1: the gate ledger (a twin of the real ladder while the gate is closed)
-def episode_start(R, t, px, test, n_keep=None):
-    """the twin of the real ladder R (its dump) at the moment the R3 gate closed: its open lots, cash, anchor and seq"""
+def episode_start(R, t, px, test, n_keep=None, closed_since=None):
+    """the twin of the real ladder R (its dump) at the moment the R3 gate closed: its open lots, cash, anchor and seq.
+    closed_since (fix round): when the gate began to close the real ladder's buys, as the block ledger shows it (the first start of the
+    ledger while the gate was already closed); the twin counts from t, so the buys skipped between closed_since and t are not in it."""
     L = HV.Ladder(state=R); lots = [{k_: l[k_] for k_ in ('id', 't', 'q', 'ent', 'lv', 'tp', 'amt', 'vol') if k_ in l} for l in L.lots]
     tw = dict(L.dump(), lots=lots, closed=[])
-    p, tt = r3_of(test)
-    return dict(since=t, px0=_f(px), seq0=int(L.seq), why=(test or {}).get('why'), t0=tt, n=n_keep, twin=tw, skipped=[], n_steps=0)
+    p, tt = r3_of(test); cs = _f(closed_since)
+    return dict(since=t, closed_since=min(cs, t) if cs is not None else t, px0=_f(px), seq0=int(L.seq), why=(test or {}).get('why'), t0=tt, n=n_keep, twin=tw, skipped=[], n_steps=0)
 
 
-def episode_step(E, t, q, lo, hi, vol, gate, k, m, w, N, F, min_usd=None, stop=False, mfloor=None):
-    """one step of the twin (it buys as the real ladder would without the R3 gate). Returns the skipped buys of this step (dicts)."""
-    L = load(E['twin'], mfloor); seq0 = int(E.get('seq0') or 0)
-    ev = step(L, t, q, lo, hi, vol, gate, k, m, w, N, 1., F, min_usd=min_usd, stop=stop, rest=E)
+def episode_step(E, t, q, lo, hi, vol, gate, k, m, w, N, F, min_usd=None, stop=False, mfloor=None, tmin=None, hold=False):
+    """one step of the twin (it buys as the real ladder would without the R3 gate). Returns the skipped buys of this step (dicts).
+    Fix round: stop also when another gate of the real ladder holds its buys (the entry gate, the refusal's backoff...: the resting buy is
+    cancelled), hold when the real executor keeps its resting buy but sends nothing (a pause, a lost buy, an order read that failed);
+    tmin: the measured minimum target the real buy would be sent with (a promoted lesson)."""
+    L = load(E['twin'], mfloor, tmin); seq0 = int(E.get('seq0') or 0)
+    ev = step(L, t, q, lo, hi, vol, gate, k, m, w, N, 1., F, min_usd=min_usd, stop=stop, rest=E, hold=hold)
     out = []; S = E.setdefault('skipped', [])
     for e in ev:
         if e[0] == 'buy':
@@ -213,17 +249,40 @@ def worth(rows, px, maker):
 def episode_view(E, px, F=None, now=None, rows=12):
     if not E: return None
     mk = float((F or {}).get('maker', .0025)); S = E.get('skipped') or []; usd, w_, n_open = worth(S, px, mk)
-    now = now or time.time()
-    return dict(since=E.get('since'), days=round((float(now) - float(E['since'])) / 86400., 2) if E.get('since') else None, px0=E.get('px0'), why=E.get('why'), t0=E.get('t0'),
+    now = now or time.time(); cs = _f(E.get('closed_since'), _f(E.get('since')))
+    return dict(since=E.get('since'), days=round((float(now) - float(cs)) / 86400., 2) if cs else None, px0=E.get('px0'), why=E.get('why'), t0=E.get('t0'),
+                closed_since=cs, before=bool(cs and E.get('since') and float(E['since']) - cs > 60.), ledger_days=round((float(now) - float(E['since'])) / 86400., 2) if E.get('since') else None,
+                open_at=E.get('open_at'), hold_s=HOLD_S, reopened=int(E.get('reopened') or 0), also=E.get('also'),
                 n=len(S), usd=round(usd, 2), worth=round(w_, 2) if px else None, pnl_usd=round(w_ - usd, 2) if px else None, pnl_pct=round((w_ / usd - 1) * 100, 2) if (px and usd > 0) else None,
                 open=n_open, closed=sum(1 for r in S if r.get('got') is not None),
                 rows=[dict(r, now_pct=None if not px else round(((float(r['got']) if r.get('got') is not None else float(r['q']) * float(px) * (1 - mk)) / float(r['usd']) - 1) * 100, 2)) for r in S[-rows:]][::-1])
 
 
 def episode_close(E, t, px, F=None, why=None):
-    """the summary kept when the gate opens again (or the harvest leaves real money)"""
+    """the summary kept when the gate opens again (or the harvest leaves real money). t: when it ended (the moment the gate opened, when
+    it then stayed open; the twin's last step for a stale episode); px: the price then"""
     v = episode_view(E, px, F, now=t, rows=0) or {}
-    return dict(since=E.get('since'), until=t, why=why, n=v.get('n'), usd=v.get('usd'), worth=v.get('worth'), pnl_usd=v.get('pnl_usd'), pnl_pct=v.get('pnl_pct'), t0=E.get('t0'), px0=E.get('px0'), px1=_f(px))
+    return dict(since=E.get('since'), closed_since=v.get('closed_since'), until=t, why=why, n=v.get('n'), usd=v.get('usd'), worth=v.get('worth'), pnl_usd=v.get('pnl_usd'), pnl_pct=v.get('pnl_pct'),
+                t0=E.get('t0'), px0=E.get('px0'), px1=_f(px), reopened=int(E.get('reopened') or 0))
+
+
+def repair(G):
+    """fix round: the parts of the paper state h['gate'] that do not have their shape (a damaged file, a hand edit) are dropped, so one bad
+    part never raises every step; the rest is kept. Returns the names dropped (the caller logs them once)."""
+    bad = []
+    if not isinstance(G, dict): return None, ['gate']
+    E = G.get('episode')
+    if E is not None and not (isinstance(E, dict) and isinstance(E.get('twin'), dict) and _f(E.get('since')) is not None and isinstance(E.get('skipped', []), list)
+                              and isinstance(E['twin'].get('lots', []), list)):
+        G.pop('episode', None); bad.append('episode')
+    T = G.get('trio')
+    if T is not None and not isinstance(T, dict): G.pop('trio', None); bad.append('trio')
+    elif isinstance(T, dict):
+        for v in list(T):
+            if v not in VARIANTS or not isinstance(T[v], dict) or not isinstance(T[v].get('lots', []), list) or _f(T[v].get('cash')) is None: T.pop(v, None); bad.append('trio.' + str(v))
+    for k_, ty in (('episodes', list), ('r3_days', list), ('counts', dict), ('fills', dict), ('r3', dict)):
+        if k_ in G and not isinstance(G[k_], ty): G.pop(k_, None); bad.append(k_)
+    return G, bad
 
 
 # ---------------------------------------------------------------- H61-2 / H61-3: the paper ladders by variant

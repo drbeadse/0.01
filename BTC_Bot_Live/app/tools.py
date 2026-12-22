@@ -20,7 +20,10 @@ BACKUP_CFG = dict(full=True, record_days=14, auto_record_days=2, snapshot_days=1
                   # V0.11 stage 1, batch F4 (FB-17): sure = the automatic backup is written straight to the disk (not built in memory), opened and
                   # checked before it counts, made first_after_s after every start when today has none, retried every retry_min minutes after a
                   # failure, and its result is kept for the pages (state/backup_status.json); auto_keys: the keys go in only when asked (false)
-                  sure=True, first_after_s=120, retry_min=20, auto_keys=False, keep=14)
+                  sure=True, first_after_s=120, retry_min=20, auto_keys=False, keep=14,
+                  # F4 fix round: min_free_mb = what the disk keeps free beyond the backup's own size (the money path's state writes need it);
+                  # under it nothing is written and the try fails with 'no disk space' (the retries back off: retry_min, x2, x4, x8)
+                  min_free_mb=200)
 SKIP_PARTS = ('__pycache__',)
 MAX_RESTORE = 2_000_000_000          # 2 GB uncompressed, a sanity limit
 TEXT_EXT = ('.csv', '.json', '.log', '.txt', '.md', '.jsonl')
@@ -136,6 +139,19 @@ def _read(full, tries=3):
 STREAM_MB = 8.          # V0.11 F4 (FB-17): a file larger than this goes into a backup written to the disk in pieces (never whole in memory)
 
 
+def _snap_copy(full, target):
+    """F4 fix round (FB-17): a copy of a large file next to the backup being written (<target>.copy), or None when it cannot be made (the
+    file is then compressed from where it is, as before)"""
+    tn = getattr(target, 'name', None)
+    if not isinstance(tn, str): return None
+    cp = tn + '.copy'
+    try: shutil.copyfile(full, cp); return cp
+    except OSError:
+        try: os.remove(cp)
+        except OSError: pass
+        return None
+
+
 def make_backup(home, version, include_keys=False, conf=None, record_days=None, snapshot_days=None, target=None):
     """ZIP bytes. Without include_keys the API keys are left out and the Telegram token is blanked in config.json.
     V0.11 F4 (FB-17): target = an open file to write the ZIP to (the automatic backup): the ZIP is never held in memory and a large file is
@@ -146,7 +162,16 @@ def make_backup(home, version, include_keys=False, conf=None, record_days=None, 
             if target is not None and rel != 'config.json':
                 try:
                     sz_ = os.path.getsize(full)
-                    if sz_ > STREAM_MB * 1e6: z.write(full, rel); files.append(dict(path=rel, bytes=sz_)); total += sz_; continue
+                    if sz_ > STREAM_MB * 1e6:
+                        # F4 fix round (FB-17): a copy first (the source file is open only while it is copied, not while it is compressed: on
+                        # Windows the engine's os.replace onto a file open elsewhere waits, and its retry is 2 s), then the copy is compressed
+                        cp_ = _snap_copy(full, target)
+                        try: z.write(cp_ or full, rel)
+                        finally:
+                            if cp_:
+                                try: os.remove(cp_)
+                                except OSError: pass
+                        files.append(dict(path=rel, bytes=sz_)); total += sz_; continue
                 except OSError: continue
             try: b = _read(full)
             except OSError: continue
@@ -351,9 +376,18 @@ def auto_backup_v2(home, version, keep=None, log=print, now=None, force=False):
     if not force and any(f.startswith(f'auto_{day}') and f.endswith('.zip') for f in os.listdir(bdir)): return None
     try: st = json.load(open(_status_path(home), encoding='utf-8'))
     except Exception: st = {}
+    for f in os.listdir(bdir):          # F4 fix round (FB-17): what a crash left (a .part or a .copy of an earlier try, more than an hour old)
+        if f.startswith('auto_') and (f.endswith('.part') or f.endswith('.copy')):
+            try:
+                if now - os.path.getmtime(os.path.join(bdir, f)) > 3600: os.remove(os.path.join(bdir, f))
+            except OSError: pass
     st['last_try'] = time.strftime('%Y-%m-%d %H:%M', time.localtime(now)); name = f'auto_{day}.zip' if not force or not os.path.exists(os.path.join(bdir, f'auto_{day}.zip')) else f'auto_{day}_{time.strftime("%H%M%S", time.localtime(now))}.zip'
     p = os.path.join(bdir, name); tmp = p + '.part'; t0 = time.time()
     try:
+        need_ = _backup_need_mb(st)            # F4 fix round (FB-17): the backup's size (the last one's, x1.5) and what the disk must keep free
+        try: free_ = shutil.disk_usage(bdir).free / 1e6
+        except OSError: free_ = None
+        if free_ is not None and free_ < need_: raise OSError(28, f'No space left: {free_:.0f} MB free, {need_:.0f} MB needed')
         with open(tmp, 'wb') as fh:
             _, man = make_backup(home, version, include_keys=bool(BACKUP_CFG.get('auto_keys')), record_days=int(BACKUP_CFG.get('auto_record_days', 2)) if _full() else None, target=fh)
             fh.flush(); os.fsync(fh.fileno())
@@ -364,8 +398,9 @@ def auto_backup_v2(home, version, keep=None, log=print, now=None, force=False):
         try: os.remove(tmp)
         except OSError: pass
         why = ('חסר זיכרון' if isinstance(e, MemoryError) else 'אין מקום בדיסק' if 'No space' in str(e) or getattr(e, 'errno', None) == 28 else f'{type(e).__name__}: {str(e)[:160]}')
-        st.update(last_error=why, last_error_t=st['last_try'], fails=int(st.get('fails') or 0) + 1,
-                  next=time.strftime('%Y-%m-%d %H:%M', time.localtime(now + 60 * float(BACKUP_CFG.get('retry_min', 20) or 20))))
+        # F4 fix round (FB-17): fails = failures in a row (a good backup sets it back to 0; fails_total keeps the count); the next try backs off
+        st.update(last_error=why, last_error_t=st['last_try'], fails=int(st.get('fails') or 0) + 1, fails_total=int(st.get('fails_total') or 0) + 1)
+        st['retry_s'] = retry_s(st['fails']); st['next'] = time.strftime('%Y-%m-%d %H:%M', time.localtime(now + st['retry_s']))
         _wjson(_status_path(home), st, True, ensure_ascii=False); log('auto backup failed', why)
         if isinstance(e, (KeyboardInterrupt, SystemExit)): raise
         return dict(ok=False, error=why)
@@ -375,10 +410,22 @@ def auto_backup_v2(home, version, keep=None, log=print, now=None, force=False):
         try: os.remove(os.path.join(bdir, f))
         except OSError: pass
     st.update(last_ok=time.strftime('%Y-%m-%d %H:%M', time.localtime(now)), path=f'backups/{name}', mb=mb, files=v.get('files'), keys=bool(v.get('keys')), verified=True, secs=round(time.time() - t0, 1),
-              last_error=None, next=None, oks=int(st.get('oks') or 0) + 1)
+              last_error=None, next=None, oks=int(st.get('oks') or 0) + 1, fails=0, retry_s=None)
     if not st.get('first'): st['first'] = st['last_ok']
     _wjson(_status_path(home), st, True, ensure_ascii=False); log('auto backup', name, mb, 'MB', v.get('files'), 'files, verified')
     return dict(ok=True, path=f'backups/{name}', mb=mb, files=v.get('files'), verified=True)
+
+
+def retry_s(fails):
+    """F4 fix round (FB-17): seconds to the next try after `fails` failures in a row: retry_min, then x2, x4, x8 (at most)"""
+    return 60. * float(BACKUP_CFG.get('retry_min', 20) or 20) * min(2 ** max(int(fails or 1) - 1, 0), 8)
+
+
+def _backup_need_mb(st):
+    """F4 fix round (FB-17): the free MB a backup needs: the last good one's size x1.5 (50 MB when there is none yet) + min_free_mb"""
+    try: last = float(st.get('mb') or 0.)
+    except (TypeError, ValueError): last = 0.
+    return (last * 1.5 if last > 0 else 50.) + float(BACKUP_CFG.get('min_free_mb', 200) or 0)
 
 
 def auto_backup(home, version, keep=14, log=print):

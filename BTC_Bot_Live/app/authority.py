@@ -221,18 +221,23 @@ class Authority:
         (within 60 s) of the authority's 'on' (A['at'], unless that 'on' was made without expand_auto: on_reduce_only) or of a 'release' made
         with expand_auto (a release without it is marked reduce_only). A level 2 the user confirmed on the loop page at another time stays;
         one with no confirmation time at all is no click of the user's (set_autonomy always writes it) and goes back too."""
-        au = self.loop.st.get('autonomy') or {}
-        if int(au.get('level') or 0) < 2: return []
-        ca = self._tmin(au.get('confirmed_at'))
-        if ca is not None:
-            A = self.A; ts = [A.get('at')] if A.get('at') and not A.get('on_reduce_only') else []
-            for a in list(A.get('actions') or []) + [d for d in (self.loop.st.get('decisions') or []) if isinstance(d, dict) and d.get('family') == 'authority']:
-                if a.get('action') == 'release' and not a.get('reduce_only'): ts.append(a.get('t'))
-            if not any(t is not None and abs(t - ca) <= 60 for t in map(self._tmin, ts)): return []
+        if not self.ladder_by_authority(): return []
         r = self.loop.set_autonomy(1); ok = bool(r.get('ok'))
         return [self._act('ladder_down', 'סולם האוטונומיה של הלולאה חזר לרמה 1: את רמה 2 (הלולאה מעלה את הקציר לבד) הפעילה הסמכות בגרסה קודמת, בלי לחיצה שלך, '
                                          'ומעכשיו הסמכות לא מגדילה סיכון לבד. הלולאה ממשיכה להקטין סיכון לבד בתוך המעטפת, ושום דבר לא נמכר. כדי שהלולאה תעלה לבד, הפעל רמה 2 בדף הלולאה.'
                                          if ok else f"החזרת סולם האוטונומיה לרמה 1 נכשלה: {r.get('error')}", done=ok)]
+
+    def ladder_by_authority(self):
+        """V0.11 (MB1A fix round, T3): True when the loop's ladder is at level 2 and the authority itself set it (_ladder_own's test, read only:
+        the renewal list is built at the first start, before the daily that lowers it, and must not read it as the owner's approval)"""
+        au = self.loop.st.get('autonomy') or {}
+        if int(au.get('level') or 0) < 2: return False
+        ca = self._tmin(au.get('confirmed_at'))
+        if ca is None: return True
+        A = self.A; ts = [A.get('at')] if A.get('at') and not A.get('on_reduce_only') else []
+        for a in list(A.get('actions') or []) + [d for d in (self.loop.st.get('decisions') or []) if isinstance(d, dict) and d.get('family') == 'authority']:
+            if a.get('action') == 'release' and not a.get('reduce_only'): ts.append(a.get('t'))
+        return any(t is not None and abs(t - ca) <= 60 for t in map(self._tmin, ts))
 
     def ai_approved(self):
         """V0.11 (B6 fix round): the AI's authority the user approved on this card (the engine: authority_approve, gov_tick) belongs to the

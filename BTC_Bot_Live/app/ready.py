@@ -22,10 +22,11 @@ def _ok(name, ok, detail, todo=None, level='must'):
 import re
 # V0.11 stage 1 (FB-8): the one *key*.json outside secrets/ that is not a key file: the collector's point-in-time registry, as collector.seen_scan
 # writes it (data/collect/_seen/<file>.csv.keys.json, json.dump of {first CSV column: the row's 16-hex hash}). Anything else is flagged.
-_PAIR = r'\s*"(?:[^"\\]|\\.)*"\s*:\s*"[0-9a-f]{16}"\s*'
+_PAIR = r'\s*"[^"\\]*"\s*:\s*"[0-9a-f]{16}"\s*'          # a name with an escape (\u006bey is "key") is not the registry's: flagged
 _RUN = re.compile(r'(?:' + _PAIR + r',){1,1000}')                 # bounded: the match's own memory stays small on a registry of several MB
 _LAST = re.compile(_PAIR + r'\}\s*\Z')
-_CREDNAME = re.compile(r'key|secret|passphrase|passw|token|credential|private|signature|auth', re.I)    # none of these letters is a hex digit
+_CREDNAME = re.compile(r'key|secret|passphrase|passw|token|credential|private|signature|auth', re.I)
+_GZ = re.compile(r'[g-zG-Z]')       # each credential word has a letter from g to z; a registry keyed by times or dates has none (its values are lowercase hex)
 _KLC = {}
 FRAME_MAX_S = 1800          # V0.11 stage 1 (FB-10): the decision frame's age above which /ready is not ready (six 5-minute bars)
 
@@ -33,7 +34,8 @@ FRAME_MAX_S = 1800          # V0.11 stage 1 (FB-10): the decision frame's age ab
 def _registry(path):
     """the file is the collector's row-key registry: its place and name (a _seen folder, <file>.csv.keys.json) and its whole content: one JSON
     object whose every value is a 16-hex hash and no name looks like a credential. Read as text in one piece and checked by a regex in runs
-    of 1000 rows (no JSON objects are built: a registry of an 8 MB series is about 9 MB)."""
+    of 1000 rows (no JSON objects are built: a registry of an 8 MB series is about 9 MB, checked in about 0.2 s), and searched for a credential
+    word only when it holds a letter from g to z at all."""
     if not (os.path.basename(path).endswith('.csv.keys.json') and os.path.basename(os.path.dirname(os.path.abspath(path))) == '_seen'): return False
     with open(path, encoding='utf-8', errors='replace') as f: t = f.read().strip()
     if not t.startswith('{'): return False
@@ -43,7 +45,7 @@ def _registry(path):
         m = _RUN.match(t, i)
         if m is None: break
         i = m.end()
-    return bool(_LAST.match(t, i)) and _CREDNAME.search(t) is None
+    return bool(_LAST.match(t, i)) and (_GZ.search(t) is None or _CREDNAME.search(t) is None)
 
 
 def key_like(path):
@@ -76,7 +78,12 @@ def check(home, ctx=None):
     out.append(_ok('numba (מחקר מהיר)', nb, 'מותקן' if nb else 'לא מותקן: המחקר על הדקות איטי יותר', 'אפשר להשאיר; חלק מהמחקרים ירוצו לאט', level='nice'))
     t = dict(c.get('tests') or {})
     if '_failed' not in t and any(not k.startswith('_') for k in t): t['_failed'] = sum(int((v or {}).get('fail') or 0) for k, v in t.items() if not k.startswith('_'))
-    out.append(_ok('בדיקות החבילה', t.get('_failed', 1) == 0 and (t.get('_total') or 0) > 0, f"{t.get('_total', '?')} בדיקות, {t.get('_failed', '?')} נכשלו ({t.get('_made', '—')})", 'להריץ CHECK.cmd ולשלוח את הפלט'))
+    # V0.11 stage 1 (MB1B fix round, D9): a run the disk floor stopped part way (_stopped) is not a green run, whatever its counts say
+    # (its files that did not run are not failures); the floor (tools/ci/rules.toml [harness] disk_floor) off never writes _stopped
+    st_ = t.get('_stopped')
+    out.append(_ok('בדיקות החבילה', t.get('_failed', 1) == 0 and (t.get('_total') or 0) > 0 and not st_,
+                   f"{t.get('_total', '?')} בדיקות, {t.get('_failed', '?')} נכשלו ({t.get('_made', '—')})" + (f' · ההרצה נעצרה לפני הסוף: {st_}' if st_ else ''),
+                   'לפנות מקום בדיסק ולהריץ שוב את CHECK.cmd' if st_ else 'להריץ CHECK.cmd ולשלוח את הפלט'))
     try: free = shutil.disk_usage(home).free / 1e9
     except Exception: free = None
     out.append(_ok('מקום בדיסק', free is not None and free > 5, f'{free:.1f}GB פנויים' if free is not None else 'לא ידוע', 'לפנות לפחות 5GB (ההקלטות לבד עד הגבול שקבעת)'))

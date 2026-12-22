@@ -28,7 +28,8 @@ def _boot_diff(x_sel, x_all, n=2000, block=30, seed=3):
     """90% interval of mean(x_sel) - mean(x_all) by drawing blocks of days (x_sel: values on the signal days, as a series by day)."""
     rng = np.random.default_rng(seed); idx = x_all.index; T = len(idx); sel = x_all.index.isin(x_sel.index); v = x_all.values; out = []
     if sel.sum() < 5: return None
-    for _ in range(n):
+    for k_ in range(n):
+        if k_ % 100 == 0: _checkpoint()                          # V0.11 F3 fix round (FB-13): round 13 paused inside a part too (every 100 draws)
         ii = [];
         while len(ii) < T:
             s = rng.integers(0, T); ii += list(range(s, min(T, s + block)))
@@ -92,6 +93,7 @@ def part_b(home, m1):
             B3 = {}
             for kbp in (10, 20, 40):
                 for N in (1, 5):
+                    _checkpoint()                                # V0.11 F3 fix round (FB-13)
                     sig = np.where(np.abs(rb) > kbp / 1e4)[0]; sig = sig[(sig + N < len(rs))]
                     if not len(sig): continue
                     f = np.array([np.nansum(rs[i + 1:i + 1 + N]) for i in sig]) * np.sign(rb[sig])
@@ -104,6 +106,7 @@ def part_b(home, m1):
         if len(days) < 7: o['B2'] = dict(status='מחכה להקלטה', days=len(days), need=7)
         else:
             def sec(ex):
+                _checkpoint()                                    # V0.11 F3 fix round (FB-13): one exchange's recordings at a time
                 fr = [pd.read_csv(f'{home}/data/record/{ex}/{d}_trades1s.csv.gz', usecols=['t', 'c']) for d in days[-14:]]
                 s = pd.concat(fr).drop_duplicates('t').set_index('t').c.sort_index(); return s
             a = sec('binance'); b = sec('bitstamp'); full = np.arange(max(a.index[0], b.index[0]), min(a.index[-1], b.index[-1]) + 1)
@@ -128,6 +131,7 @@ def part_c(home, m1):
     C2 = {}
     for xb in (10, 20, 30):
         for N in (5, 30):
+            _checkpoint()                                        # V0.11 F3 fix round (FB-13)
             i = np.where(x[:-N] < -xb / 1e4)[0]
             if not len(i): continue
             s = x[i + N] - x[i]                                      # how much more expensive CEX.IO became relative to Bitstamp

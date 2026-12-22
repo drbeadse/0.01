@@ -277,34 +277,68 @@ def approve_pending(home, cur, by='user', via=None, t=None):
         return dict(ok=True, approval=r['id'], diff=(P or {}).get('diff') or [])
 
 
-def approve_part(home, part, obj, kind, route=None, limits=None, by='user', via=None, t=None, acct=None):
+def approve_part(home, part, obj, kind, route=None, limits=None, by='user', via=None, t=None, acct=None, remove=False):
     """a page setting: its approval record and the part's new hash in the approved baseline, in one step (a setting changed on the page
-    never reads as a change by another path)"""
-    h = part_hash(obj)
+    never reads as a change by another path). V0.11 stage 1 (MB1A fix round): remove=True takes the part out of the baseline (an account
+    removed on the page); an account added on the page comes here with its first part."""
+    h = None if remove else part_hash(obj)
     with _LK:
         r = record_approval(home, kind, route=route, limits=limits, manifest={part: h}, by=by, via=via, t=t, acct=acct)
         if not r.get('ok'): return r
         M = m_load(home)
         if M.get('approved'):
-            M['approved'].setdefault('parts', {})[part] = h; M['approved']['all'] = part_hash({k: v for k, v in M['approved'].items() if k != 'all'})
+            P = M['approved'].setdefault('parts', {})
+            if remove: P.pop(part, None)
+            else: P[part] = h
+            M['approved']['all'] = part_hash({k: v for k, v in M['approved'].items() if k != 'all'})
             _wjson(mpath(home), M)
         return r
 
 
+def diff_he(d):
+    """V0.11 stage 1 (MB1A fix round): the manifest's difference names in Hebrew, for the control page and the phone message (the first round
+    showed 'bootstrap', 'code', 'part:live:main')"""
+    out = []
+    for x in d or ():
+        x = str(x)
+        if x == 'bootstrap': out.append('הפעלה ראשונה של בדיקת הטביעה על מצב של גרסה קודמת')
+        elif x == 'code': out.append('קוד התוכנה')
+        elif x == 'frozen': out.append('הקוד והנתונים המוקפאים (V7)')
+        elif x == 'restore': out.append('שחזור מגיבוי')
+        elif x == 'part:engine': out.append('הגדרות המנוע')
+        elif x.startswith('part:live:'): out.append('הגדרות החשבון ' + x[len('part:live:'):])
+        elif x.startswith('part:'): out.append('הגדרות ' + x[len('part:'):])
+        else: out.append(x)
+    return out
+
+
 # ---------------------------------------------------------------- T3's renewal list
+AUTH_PHRASE = ('ai_authority', 'autonomy', 'envelope')       # the kinds whose old phrase the authority supplied to itself in V0.10 (CONFIRM_AI, AUTO_CONFIRM, ENV_CONFIRM)
+
+
 def classify_routes(routes, gov_done=(), consent_rows=(), now=None):
     """listed (the owner turned it on in the UI) and excluded (no record of the owner's approval, or the authority turned it on with a
-    phrase it supplied itself), from the governance log's applied requests and the consent log. The core's live consent is not a route."""
+    phrase it supplied itself), from the governance log's applied requests and the consent log. The core's live consent is not a route.
+    V0.11 stage 1 (MB1A fix round): for a kind whose phrase the authority supplied to itself (AUTH_PHRASE) only the latest consent row of the
+    kind counts (who turned it on last), and a phrase there is not the owner's approval (the authority's own, or a typed phrase that cannot be
+    told apart from it: renewed by the owner's click); a route the authority holds (by='authority': the AI's authority it owns) whose latest
+    row is the owner's click (the approve button on the authority's card while the governance delay was off) is listed."""
     gd = [g for g in gov_done or () if str(g.get('result')) == APPLIED]
-    cr = [c for c in consent_rows or () if c.get('how') in ('click', 'ticket', 'phrase')]
+    cr = sorted([c for c in consent_rows or () if c.get('how') in ('click', 'ticket', 'phrase')], key=lambda c: str(c.get('t') or ''))      # oldest first
     listed, excluded = [], []
     for r in routes or ():
         k = str(r.get('kind') or ''); rk = str(r.get('route') or k)
         if k == 'live_on' or k not in ROUTE_KINDS: continue
         gov_user = [g for g in gd if str(g.get('kind')) == rk]          # a governance request is made only by the owner's click (gov_request)
         cons = [c for c in cr if str(c.get('kind')) == k]
-        if r.get('by') == 'authority' and not gov_user:
-            excluded.append(dict(r, why='המסלול הופעל בידי הסמכות עם משפט שהיא סיפקה לעצמה (V0.10), לא בלחיצה שלך')); continue
+        auth_ = r.get('by') == 'authority'
+        if k in AUTH_PHRASE:
+            last_ = cons[-1] if cons else None
+            cons = [last_] if last_ is not None and last_.get('how') in ('click', 'ticket') else []
+            auth_ = auth_ or (last_ is not None and last_.get('how') == 'phrase')
+        elif auth_: cons = [c for c in cons if c.get('how') in ('click', 'ticket')]
+        if auth_ and not gov_user and not cons:
+            excluded.append(dict(r, why='המסלול הופעל בידי הסמכות עם משפט שהיא סיפקה לעצמה (V0.10), או במשפט שאי אפשר להבחין בינו לבין שלה, לא בלחיצה שלך')); continue
         if gov_user or cons:
             ev = (['governance:' + str(gov_user[-1].get('t'))] if gov_user else []) + (['consent:' + str(cons[-1].get('how')) + ':' + str(cons[-1].get('t'))] if cons else [])
             listed.append(dict(r, evidence=ev)); continue

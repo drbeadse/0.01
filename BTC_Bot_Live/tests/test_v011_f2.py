@@ -347,6 +347,227 @@ def fb9():
 sect('FB-9', fb9)
 
 
+# ================================================================ fix round: the verifier's findings on the first F2 round
+NODE = shutil.which('node') or shutil.which('nodejs')
+PAGEDOM = r"""// a page's inline scripts with a small DOM; argv: page.html, cfg.json ({routes:{substring: payload | {"__throw": message}}, ids:[...]})
+const fs=require('fs');const html=fs.readFileSync(process.argv[2],'utf8');const C=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+const scr=[...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n;\n');
+class El{constructor(tag,id){this.tagName=tag;this.id=id||'';this.children=[];this.style={};this.className='';this._t='';this.dataset={};this.value='';this.colSpan=1}
+ get textContent(){return this._t+this.children.map(c=>c.textContent).join('')} set textContent(v){this._t=String(v);this.children=[]}
+ set innerHTML(v){this._t='';this.children=[new El('div'),new El('div')]} get innerHTML(){return ''} get firstChild(){return this.children[0]} get lastChild(){return this.children[this.children.length-1]}
+ append(...c){this.children.push(...c)} appendChild(c){this.children.push(c);return c} replaceChildren(...c){this.children=[...c]} setAttribute(){} addEventListener(){} querySelectorAll(){return []} querySelector(){return null} remove(){}
+ get classList(){return {add:()=>{},remove:()=>{},toggle:()=>{},contains:()=>false}}}
+const E={};for(const m of html.matchAll(/<(\w+)[^>]*\sid="([A-Za-z0-9_]+)"/g))E[m[2]]=new El(m[1].toLowerCase(),m[2]);
+global.document={getElementById:i=>E[i]||(E[i]=new El('div',i)),createElement:t=>new El(t),createElementNS:(n,t)=>new El(t),querySelectorAll:s=>s=='tbody'?Object.values(E).filter(e=>e.tagName=='tbody'):[],querySelector:()=>null,hidden:false,addEventListener(){}};
+global.window={addEventListener(){}};global.location={hash:'',search:'',pathname:'/'};global.setInterval=()=>0;global.setTimeout=()=>0;global.localStorage={getItem:()=>null,setItem(){}};
+global.fetch=async(u)=>{const k=Object.keys(C.routes).find(k=>String(u).includes(k));const v=k?C.routes[k]:{};if(v&&v.__throw)throw new Error(v.__throw);return {status:200,ok:true,json:async()=>v}};
+process.on('unhandledRejection',e=>{console.log(JSON.stringify({unhandled:String(e)}));process.exit(3)});
+try{(0,eval)(scr)}catch(e){console.log(JSON.stringify({evalerr:String(e)}));process.exit(2)}
+(async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));const o={};for(const k of C.ids)o[k]=E[k]?E[k].textContent:null;o._lwhy_display=E.lwhy?E.lwhy.style.display:null;console.log(JSON.stringify(o))})();
+"""
+
+
+def page_dom(page, routes, ids):
+    """the page's inline scripts run in node with a small DOM, fed by these answers: the text of each element (None without node)"""
+    d = tempfile.mkdtemp(prefix='f2dom_'); HOMES.append(d); js = os.path.join(d, 'dom.js'); cf = os.path.join(d, 'cfg.json')
+    open(js, 'w', encoding='utf-8').write(PAGEDOM); json.dump(dict(routes=E.jclean(routes), ids=ids), open(cf, 'w', encoding='utf-8'), ensure_ascii=False, default=str)
+    r = subprocess.run([NODE, js, os.path.join(APP, page), cf], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    try: return json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception: return dict(_error=(r.stdout + r.stderr)[-400:])
+
+
+def fix_perf():
+    # the engine: a part of perf() that raises is kept with its cause; the rest of the page is built (the first round: the whole of /api/perf failed)
+    keep_pq = E.TL.prediction_quality
+    def boom(*a, **k): raise MemoryError('Unable to allocate 300 MiB')
+    try:
+        E.TL.prediction_quality = boom; E.PERF_C.clear(); pf = E.perf()
+        sw('panels_truth', False); E.PERF_C.clear()
+        try: E.perf(); raised0 = False
+        except MemoryError: raised0 = True
+        sw('panels_truth', None)
+    finally: E.TL.prediction_quality = keep_pq; E.PERF_C.clear()
+    check('FB-9k (fix round). /perf in the engine: a part that fails (the live forecasts, out of memory) is kept with its cause and the rest of the page is built, '
+          'with how long it took and its four slowest parts (instrumentation for the field\'s "headers only", not traced here); the first round: perf() raised and the page got {"error"}; '
+          'switch panels_truth off: it raises as before',
+          pf.get('predictions_live') == [] and 'plive' in (pf.get('errors') or {}) and 'זיכרון' in (pf.get('why') or {}).get('plive', '') and isinstance(pf.get('build_s'), (int, float))
+          and len(pf.get('build_parts') or []) == 4 and all(isinstance(x_[1], float) for x_ in pf['build_parts'])
+          and pf.get('accounts') is not None and raised0, (pf.get('errors'), (pf.get('why') or {}).get('plive'), raised0))
+
+
+def fix_perf_page():
+    if not NODE: print('NOTE: node is not installed: FB-9j (the /perf page in a DOM) not run'); return
+    E.PERF_C.clear(); P = E.perf(); W = P.get('why') or {}
+    o1 = page_dom('perf.html', {'/api/perf': P}, ['parts', 'pdir', 'prange', 'plive', 'sys', 'err'])
+    P2 = json.loads(json.dumps(E.jclean(P), default=str)); P2['research'] = [dict(name='R-mock', status=None, result='x')]       # a row the page cannot draw (status null)
+    o2 = page_dom('perf.html', {'/api/perf': P2}, ['res', 'pdir', 'sys', 'err'])
+    o3 = page_dom('perf.html', {'/api/perf': {'__throw': 'Failed to fetch'}}, ['parts', 'sys', 'err'])
+    sw('panels_truth', False); E.PERF_C.clear(); P0 = E.perf(); sw('panels_truth', None); E.PERF_C.clear()
+    o0 = page_dom('perf.html', {'/api/perf': P0}, ['parts', 'pdir', 'plive', 'err'])
+    ok1 = all(W.get(k) and o1.get(k) == W[k] for k in ('parts', 'pdir', 'prange', 'plive')) and 'גרסה' in (o1.get('sys') or '')
+    ok2 = 'לא הוצג' in (o2.get('res') or '') and o2.get('pdir') == W.get('pdir') and 'גרסה' in (o2.get('sys') or '') and not (o2.get('err') or '')
+    ok3 = all('לא קיבל את הנתונים' in (o3.get(k) or '') for k in ('parts', 'sys'))
+    ok0 = o0.get('parts') == o0.get('pdir') == o0.get('plive') == 'אין עדיין'
+    check('FB-9j (fix round). the /perf page itself (its script run in a DOM, fed by perf()): every empty table shows its reason (the first round: "אין עדיין" in each, its filler skipped '
+          'every table); a section the page cannot draw says so in its table and the others are drawn (the first round: the error box, the tables after it empty); a load that fails '
+          'says so in every table; switch panels_truth off: "אין עדיין" (stage 0)', ok1 and ok2 and ok3 and ok0, dict(o1=o1, o2=o2, o3=o3, o0=o0))
+
+
+def fix_learning():
+    if not NODE: print('NOTE: node is not installed: FB-9l (the /learning page in a DOM) not run'); return
+    keep_rv = E.replay_view
+    def boom(*a, **k): raise MemoryError('Unable to allocate 600 MiB')
+    try:
+        E.replay_view = boom; lv = E.learning_view()
+        sw('panels_truth', False); lv0 = E.learning_view(); sw('panels_truth', None)
+    finally: E.replay_view = keep_rv
+    ids = ['rpgt', 'rpat', 'mttb', 'db', 'xltb', 'lwhy']
+    o = page_dom('learning.html', {'/api/learning': lv, '/api/family_split': {}}, ids); o0 = page_dom('learning.html', {'/api/learning': lv0, '/api/family_split': {}}, ids)
+    mw = (lv.get('multi') or {}).get('why') or ''; tx = ' '.join(str(o.get(k) or '') for k in ids)
+    check('FB-9l (fix round). /learning (its script run in a DOM): each empty table says why in its own words: the replay tables name the time machine and its cause (out of memory), '
+          'the coin tracks give their own reason, the failed part is listed once under the cards, and no internal part key (replay, multi, super) is in the text (the first round: the '
+          'same line in every table, "replay (...)"); switch panels_truth off: headers only (stage 0)',
+          'מכונת הזמן' in (o.get('rpgt') or '') and 'זיכרון' in (o.get('rpgt') or '') and mw and mw in (o.get('mttb') or '') and 'מסלולי המטבעות' in (o.get('mttb') or '')
+          and 'מכונת הזמן' in (o.get('lwhy') or '') and o.get('_lwhy_display') == 'block' and not re.search(r'\b(replay|multi|super|consensus) \(', tx)
+          and o.get('db') and o0.get('rpgt') == '' and o0.get('mttb') == '', dict(o=o, o0=o0))
+
+
+def fix_restore():
+    keep = dict(live=E.BR.live, cd=E.complete_days, lf=E.W7.load_funding, cf=E.V.confirm, d7=E.decide_v7)
+    O = dict(now=dict(name='שקט', state=2, since='2026-12-01', features=dict(r30=.01, vol30=.4, dd365=-.1)), har={1: dict(vol_ann_pct=40., move_pct=2.1, ewma_ann_pct=41., mse=dict(har=1., ewma=1.2, avg20=1.3))}, states=None, made='2026-12-16 00:10')
+    def boom(*a, **k): raise MemoryError('Unable to allocate 600 MiB')
+    class Died(BaseException): pass                                  # the process ends here (closed, restarted): not caught by brain_job
+    def died(*a, **k): raise Died()
+    try:
+        E.complete_days = lambda pr, I_: pd.DataFrame(dict(close=[1., 2.])); E.W7.load_funding = lambda **k: None; E.V.confirm = lambda *a, **k: None
+        E.set_(v7n=dict(cash=1.), v7v=dict(cash=1.), s1=dict(cash=1.), swing=dict(hist_exits=[]))
+        # a. a market state restored from disk, and today's calculation fails: the page keeps the restored state and says today's failed, with its cause
+        E.PANEL_ERR.clear(); E.brain_save(dict(O)); E.set_(brain=None); r_ = E.brain_restore()
+        E.BR.live = boom; E.brain_job(None, None, dict(b5=None, E0=None), None); P = E.panel_status()
+        note = P['market'].get('note') or ''
+        # b. the process ended while the portfolio part waited: at the next start the portfolio is not "computed now"
+        E.PANEL_ERR.clear(); E.BR.live = lambda *a, **k: json.loads(json.dumps(O)); E.decide_v7 = died; E.set_(brain=None)
+        try: E.brain_job(None, None, dict(b5=None, E0=None), None)
+        except Died: pass
+        E.set_(brain=None); E.brain_restore(); P2 = E.panel_status(); pw = P2['pf'].get('why') or ''
+    finally:
+        E.BR.live = keep['live']; E.complete_days = keep['cd']; E.W7.load_funding = keep['lf']; E.V.confirm = keep['cf']; E.decide_v7 = keep['d7']; E.PANEL_ERR.clear(); E.set_(brain=None)
+    check('FB-9m (fix round). a market state restored at the start stays on the page when today\'s calculation fails, and its note says today\'s failed, with the cause '
+          '(the first round: "a new calculation runs today"); after a restart during the portfolio\'s wait the portfolio is not "computed now" but "did not finish"',
+          r_ and P['market']['ok'] and 'נכשל' in note and 'זיכרון' in note and 'חישוב חדש רץ היום' not in note and P['har'].get('note') == note
+          and 'מחושב עכשיו' not in pw and 'לא הסתיים' in pw, dict(note=note, pf=pw))
+
+
+def fix_live():
+    if not NODE: print('NOTE: node is not installed: FB-6f (the live page\'s swing line) not run'); return
+    ln = next(l_ for l_ in src('live.html').split('\n') if "$('swok').textContent=" in l_).strip()
+    code = ln[4:] if ln.startswith('try{') else ln
+    b_ = E.LVB; keep = (dict(b_.st), dict(b_.cfg.get('safety') or {}), dict(b_.cfg.get('sleeves') or {}))
+    cases = []
+    try:
+        for mode, swr, appr, sleeve in (('live', False, False, True), ('live', False, True, True), ('live', True, False, True), ('live', True, True, True), ('off', True, False, True), ('live', True, False, False)):
+            b_.st['mode'] = mode; b_.st['swing_ok'] = dict(on=True, t='2026-12-10 10:00') if appr else dict(on=False); b_.cfg.setdefault('safety', {})['swing_real'] = swr
+            b_.cfg.setdefault('sleeves', {})['swing'] = sleeve
+            cases.append(dict(safety=dict(swing_state=b_.swing_state(), swing_ok=b_.st['swing_ok'], swing_confirm=LB.SWING_CONFIRM)))
+    finally:
+        b_.st.clear(); b_.st.update(keep[0]); b_.cfg['safety'] = keep[1]; b_.cfg['sleeves'] = keep[2]
+    cases.append(dict(safety=dict(swing_ok=dict(on=False), swing_confirm=LB.SWING_CONFIRM)))          # no record (live.safety.swing_truth off): stage 0's line
+    d = tempfile.mkdtemp(prefix='f2live_'); HOMES.append(d); js = os.path.join(d, 'sw.js')
+    open(js, 'w', encoding='utf-8').write('const E={};const $=id=>E[id]||(E[id]={textContent:""});const C=' + json.dumps(cases, ensure_ascii=False) + ';const out=[];\n'
+                                         'for(const s of C){E.swok={textContent:""};(function(s){' + code + '})(s);out.push(E.swok.textContent)}\nconsole.log(JSON.stringify(out))')
+    r = subprocess.run([NODE, js], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    try: out = json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception: out = [r.stdout[-200:] + r.stderr[-300:]]
+    ph = [('נדרש המשפט' in x) for x in out]
+    check('FB-6f (fix round). the live page offers the phrase only where it can help: the switch safety.swing_real and the sleeve on, no approval yet (also on an account not yet live, '
+          'where the approval waits for it); never while the switch or the sleeve is off (the first round: "paper only: the switch is off (the phrase is required)"); stage 0\'s line without the record',
+          ph == [False, False, True, False, True, False, True] and out[0].startswith('נייר בלבד'), out)
+
+
+def fix_keys():
+    h = tempfile.mkdtemp(prefix='f2k_'); HOMES.append(h); d = f'{h}/data/collect'; os.makedirs(d)
+    with open(f'{d}/oi_1min.csv', 'w', encoding='utf-8') as f:
+        f.write('t,ex,oi\n')
+        for i in range(70000): f.write(f'{1700000000 + 60 * i},binance,{80000 + i % 997}\n')
+    CL.seen_scan(d); reg = f'{d}/_seen/oi_1min.csv.keys.json'; big = os.path.getsize(reg)
+    def put(name, obj, where=f'{d}/_seen'):
+        p_ = os.path.join(where, name); open(p_, 'w', encoding='utf-8').write(obj if isinstance(obj, str) else json.dumps(obj)); return p_
+    flag = {n_: RDY.key_like(put(n_ + '_keys.json', o_, f'{h}/data')) for n_, o_ in (
+        ('camel', dict(accessKey='mockAAAA1111', secretAccessKey='mockBBBB2222')), ('apisecret', dict(apiSecret='mockCCCC3333')), ('short', dict(key='abc12', secret='xyz12')),
+        ('list', [dict(key='mockDDDD4444', secret='mockEEEE5555')]), ('escaped', '{"key": "mo\\"ck1234", "secret": "mo\\"ck5678"}'), ('keyslist', dict(keys=['mockFFFF6666', 'mockGGGG7777'])),
+        ('othernames', dict(api='mockHHHH8888', sec='mockIIII9999')))}
+    flag['registry_name_wrong_content'] = RDY.key_like(put('zz.csv.keys.json', dict(api='mockHHHH8888', sec='mockIIII9999')))
+    flag['registry_content_wrong_place'] = RDY.key_like(put('cex_keys.json', {'1700000000': '0123456789abcdef'}, f'{h}/data'))
+    flag['registry_with_secret_row'] = RDY.key_like(put('s.csv.keys.json', {'1700000000': '0123456789abcdef', 'secret': '0123456789abcdef'}))
+    flag['registry_escaped_name'] = RDY.key_like(put('u.csv.keys.json', '{"1700000000": "0123456789abcdef", "\\u006bey": "0123456789abcdef"}'))
+    K = json.load(open(reg, encoding='utf-8')); K['1700000060'] = 'not-a-16-hex-hash'; flag['big_registry_one_value_not_hex'] = RDY.key_like(put('b.csv.keys.json', K))
+    ok_reg = RDY.key_like(reg)
+    leaks = next(x for x in RDY.check(h, dict(keys_by_content=True))['checks'] if x['name'] == 'מפתחות רק ב-secrets')
+    check('FB-8e (fix round). fail closed: every *key*.json outside secrets/ is flagged except the collector\'s registry in its exact form: camelCase names, a short value, a list, escaped '
+          'quotes, other field names, the registry\'s name with other content, its content in another place, a hex value under a credential name (also escaped: \\u006bey), one non-hex value in a large registry '
+          '(the first round let most of these through)', all(flag.values()), [k_ for k_, v_ in flag.items() if not v_])
+    check('FB-8f (fix round). a registry over 256 KB (about 2 MB here, written by seen_scan itself: the field case after a few weeks of oi_1min.csv) is not flagged, and /ready lists '
+          'only the real key files', big > 1_500_000 and ok_reg is False and 'oi_1min.csv.keys.json' not in (leaks.get('todo') or ''), (big, ok_reg, leaks.get('todo')))
+
+
+def fix_frame():
+    c = dict(live_age_s=3., frame_age_s=3 * 3600., ws='מחובר')
+    r1 = RDY.check(home, c); F1 = {x['name']: x for x in r1['checks']}
+    r2 = RDY.check(home, dict(c, frame_age_s=540.)); F2 = {x['name']: x for x in r2['checks']}
+    r0 = RDY.check(home, dict(last_minute_age_s=100.)); F0 = {x['name']: x for x in r0['checks']}
+    fr = F1.get('מסגרת ההחלטה') or {}
+    check('FB-10k (fix round). /ready: a decision frame 3 hours old fails its own "must" check (מסגרת ההחלטה) and /ready is not ready, while trades still arrive (the first round: only a note '
+          'past 900 s, still ready); a frame of 540 s (a bar and a slow step) passes; stage 0 (ready_live_truth off) has no such check',
+          fr.get('ok') is False and fr.get('level') == 'must' and F1['מחיר חי']['ok'] is True and r1['ready'] is False and fr.get('todo')
+          and (F2.get('מסגרת ההחלטה') or {}).get('ok') is True and 'מסגרת ההחלטה' not in F0, (fr, F2.get('מסגרת ההחלטה')))
+
+
+def fix_uptime():
+    # l. the engine records the process's start (STARTED) before the pulse writes the run's first beat: a restart whose history load takes minutes is "not running"
+    st_p = f'{home}/state/engine_starts.csv'; hb_p = f'{home}/state/heartbeat.csv'; keep_s = E.STARTED
+    for p_ in (st_p, hb_p):
+        if os.path.exists(p_): os.remove(p_)
+    now = int(time.time()); nm = now // 60; b = nm - 1440; a = b - 180
+    open(hb_p, 'w').write('\n'.join(str(m * 60) for m in range(nm - 3 * 1440, nm + 1) if not (a < m < b)) + '\n')
+    try:
+        E.STARTED = float(nm - 3 * 1440) * 60 - 30; E.mark_run_start()              # the run before
+        E.STARTED = b * 60 - 50.; E.mark_run_start()                                  # this run: started 50 s before its first beat (the pulse), the history load came after
+        lines = open(st_p).read().split(); u = OPS.uptime_v2(home, now=now)['7']
+    finally:
+        E.STARTED = keep_s
+        for p_ in (st_p, hb_p):
+            if os.path.exists(p_): os.remove(p_)
+    eng = src('engine.py'); main_ = eng[eng.rindex("\nif __name__=='__main__':"):]; ml_ = eng[eng.index('\ndef mainloop():'):eng.index('\ndef ', eng.index('\ndef mainloop():') + 5)]
+    check('FB-10l (fix round). the start of a run is the process\'s start (STARTED), written in main() before the pulse thread; a restart that loads its history for minutes is '
+          '"not running" for the whole gap (the first round wrote the time mainloop reached after the load, after the first beats, and read it as a sleep)',
+          lines[-1] == str(int(b * 60 - 50)) and [(g['min'], g['cause']) for g in u['top']] == [(179, 'closed')] and u['down_asleep_min'] == 0
+          and '\n    mark_run_start()' in main_ and main_.index('\n    mark_run_start()') < main_.index("('pulse',pulse_loop)") and 'mark_start' not in ml_, (lines, u.get('top')))
+
+
+def fix_uptime_causes():
+    # m. every missing minute has a cause: a window that opens during an outage, short gaps, and the sparse beats of V0.10 (a beat per heartbeat_loop pass)
+    h = tempfile.mkdtemp(prefix='f2u2_'); HOMES.append(h); os.makedirs(f'{h}/state'); now = 1_800_000_000; nm = now // 60
+    beats = [m * 60 for m in range(nm - 40 * 1440, nm - 35 * 1440)] + [m * 60 for m in range(nm - 10 * 1440, nm + 1)]
+    open(f'{h}/state/heartbeat.csv', 'w').write('\n'.join(map(str, beats)) + '\n')
+    open(f'{h}/state/engine_starts.csv', 'w').write(f'{(nm - 40 * 1440) * 60}\n{(nm - 10 * 1440) * 60 + 20}\n')
+    w30 = OPS.uptime_v2(h, now=now)['30']
+    t0 = (nm - 7 * 1440) * 60; v10 = sorted({(t0 + int(k * 95)) // 60 * 60 for k in range(int(4 * 86400 / 95))})          # V0.10: a beat, 60 s, then the pass's network tasks (~35 s)
+    v11 = [m * 60 for m in range(nm - 3 * 1440, nm + 1) if not (nm - 1440 <= m < nm - 1440 + 5) and not (nm - 720 <= m < nm - 720 + 30)]
+    open(f'{h}/state/heartbeat.csv', 'w').write('\n'.join(map(str, v10 + v11)) + '\n'); open(f'{h}/state/engine_starts.csv', 'w').write(f'{(nm - 3 * 1440) * 60 - 20}\n')
+    w7 = OPS.uptime_v2(h, now=now)['7']
+    def tot(w): return sum(int(w.get(k_) or 0) for k_ in ('down_closed_min', 'down_asleep_min', 'down_unknown_min', 'down_short_min', 'down_short_old_min'))
+    check('FB-10m (fix round). every missing minute has one cause, and the causes add up to the missing minutes: a 30-day window that opens during an outage counts it as "not running" '
+          '(the first round: 33% with 0 gaps and no cause); gaps under 10 minutes are "short"; the sparse beats of V0.10 (one per pass of the background loop) are "sparse before V0.11", not outages',
+          tot(w30) == w30['span_min'] - w30['beats'] and w30['down_closed_min'] == 20 * 1440 and w30['gaps'] == 1
+          and tot(w7) == w7['span_min'] - w7['beats'] and w7.get('down_short_min') == 5 and w7.get('down_asleep_min') == 30 and (w7.get('down_short_old_min') or 0) > 1000 and w7['gaps'] == 1,
+          (w30, {k_: w7.get(k_) for k_ in ('pct', 'gaps', 'span_min', 'beats', 'down_closed_min', 'down_asleep_min', 'down_unknown_min', 'down_short_min', 'down_short_old_min')}))
+
+
+for n_, f_ in (('FB-9 perf (fix round)', fix_perf), ('FB-9 perf page (fix round)', fix_perf_page), ('FB-9 learning (fix round)', fix_learning), ('FB-9 restore (fix round)', fix_restore), ('FB-6 live (fix round)', fix_live),
+               ('FB-8 keys (fix round)', fix_keys), ('FB-10 frame (fix round)', fix_frame), ('FB-10 uptime (fix round)', fix_uptime), ('FB-10 uptime causes (fix round)', fix_uptime_causes)):
+    sect(n_, f_)
+
+
 # ================================================================ the switches: declared, on, explained
 def switches():
     cx_ = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8')); dv_ = cx_.get('_doc_V0.11') or {}

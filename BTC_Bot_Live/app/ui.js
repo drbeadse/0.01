@@ -57,6 +57,7 @@
     if (md && md.parentNode) md.parentNode.insertBefore(bk, md.nextSibling);
     function books() {
       fetch('/api/books', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (b) {
+        if (b && b.computing) { bk.textContent = 'שני ספרים: מחושב…'; setTimeout(books, 5000); return; }      // V0.11 F3 fix round (FB-11): asked again
         if (!b || !b.ok) { bk.textContent = 'שני ספרים: ' + ((b && b.why) || '—'); return; }
         var L = b.live || {}; var ex = L.excess_usd != null ? L.excess_usd : b.excess_usd;
         bk.innerHTML = '<bdi>$ <b>' + Number(L.value != null ? L.value : b.value).toFixed(2) + '</b></bdi> · <bdi>₿ <b>' + Number(b.btc_now).toFixed(6) + '</b></bdi> · ' + (ex >= 0 ? 'מעל' : 'מתחת ל') + 'קו הסל <bdi><b>' + Number(Math.abs(ex)).toFixed(2) + '$</b></bdi>';

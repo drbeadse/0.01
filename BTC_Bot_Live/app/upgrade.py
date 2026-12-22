@@ -18,6 +18,12 @@ Command line (UPGRADE.cmd):  python app/upgrade.py --to "<old folder>"  [--yes]
 import os, sys, re, json, shutil, time, glob, argparse, hashlib
 
 PROGRAM = ('app', 'frozen', 'tests')                                   # folders that belong to the program, replaced on upgrade
+# V0.11 stage 1 (MB1B fix round): tools/ (tools/ci: the development-rule bots and the test harness's per-run temporary root and disk floor,
+# which app/checkrun.py and tests/run_all.py use) is a program folder too. Until this round UPGRADE.cmd did not carry it, so after an
+# in-place upgrade tests/test_v011_mb1b.py failed 5 checks in CHECK.cmd and on the Ready page, and checkrun.py ran with no temporary root
+# and no disk floor on the owner's PC. continuity.upgrade_tools (true) carries it; false = stage 0 (app, frozen, tests only). An upgrade
+# that adds it to an install that had none records it (last.json 'added'), and ROLLBACK.cmd sets it aside with the rest of the new program.
+PROGRAM_TOOLS = ('tools',)
 PROGRAM_FILES = ('START_WINDOWS.cmd', 'OPEN_BOT.cmd', 'CHECK_PORT.cmd', 'INSTALL_AUTOSTART.cmd', 'REMOVE_AUTOSTART.cmd', 'UPGRADE.cmd', 'ROLLBACK.cmd', 'CHECK.cmd', 'HISTORY.cmd',
                  'README.txt', 'CHECKLIST.txt', 'INSTALL.txt', 'CHANGELOG.txt', 'KNOWN_LIMITS.txt', 'PRIVACY.txt', 'DISCLAIMER.txt', 'requirements.txt', 'config.example.json')
 KEEP = ('state', 'data', 'learn', 'secrets', 'config.json', 'runtime', 'restore', 'OPEN_BOT.url')
@@ -274,6 +280,15 @@ def turn_live_off(state_dir):
     return n
 
 
+def _live_accounts(state_dir):
+    """V0.11 F4 fix round (FB-18): how many real-money executors in this state folder are in mode live (a file that cannot be read: not counted)"""
+    n = 0
+    for p in glob.glob(os.path.join(state_dir, 'live*', 'state.json')):
+        try: n += (json.load(open(p, encoding='utf-8')) or {}).get('mode') == 'live'
+        except Exception: pass
+    return n
+
+
 def apply_migration(home, log=print):
     """At start, before anything reads state: if a move was asked for, do it. Returns a description, or None."""
     p = os.path.join(home, 'state', 'migrate_from.json')
@@ -299,13 +314,14 @@ def apply_migration(home, log=print):
     record_install(home, migrated=info); log('migrated', json.dumps(info, ensure_ascii=False)); return info
 
 
-def record_install(home, migrated=None, upgraded_from=None):
+def record_install(home, migrated=None, upgraded_from=None, rolled_back_from=None):
     p = os.path.join(home, 'state', 'install.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
     try: d = json.load(open(p, encoding='utf-8'))
     except Exception: d = dict(history=[])
     v = version_of(home)
-    if not d['history'] or d['history'][-1].get('version') != v or migrated or upgraded_from:
-        d['history'].append(dict(version=v, at=time.strftime('%Y-%m-%d %H:%M:%S'), migrated_from=(migrated or {}).get('src'), upgraded_from=upgraded_from))
+    if not d['history'] or d['history'][-1].get('version') != v or migrated or upgraded_from or rolled_back_from:
+        d['history'].append(dict(version=v, at=time.strftime('%Y-%m-%d %H:%M:%S'), migrated_from=(migrated or {}).get('src'), upgraded_from=upgraded_from,
+                                 **({'rolled_back_from': rolled_back_from} if rolled_back_from else {})))      # V0.11 F4 fix round (FB-18)
     if 'first' not in d: d['first'] = dict(version=v, at=time.strftime('%Y-%m-%d %H:%M:%S'), state_existed=os.path.exists(os.path.join(home, 'state', 'run.json')))
     json.dump(d, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(p + '.tmp', p); return d
 
@@ -338,6 +354,11 @@ STATE_SKIP = ('snapshots', '__pycache__')        # the time machine's minute sna
 
 
 def _safe_up(home): return _cont_cfg(home, 'safe_upgrade', True) is not False
+
+
+def program_dirs(home):
+    """V0.11 (MB1B fix round): the program folders an upgrade of that folder replaces: PROGRAM, and PROGRAM_TOOLS with continuity.upgrade_tools"""
+    return PROGRAM + (PROGRAM_TOOLS if _cont_cfg(home, 'upgrade_tools', True) is not False else ())
 
 
 def backup_state_first(root, vo, out=print, stamp=None):
@@ -383,8 +404,12 @@ def upgrade_status(root):
     """for the control page: the last upgrade of this folder and whether ROLLBACK.cmd can put the previous program back"""
     r = _up_rec(root)
     if not r: return dict(can_rollback=False, note='אין שדרוג רשום בתיקייה הזו (שדרוג עם UPGRADE.cmd מגבה קודם את המצב ומאפשר חזרה בלחיצה כפולה על ROLLBACK.cmd).')
-    ok = r.get('status') == 'done' and os.path.isdir(os.path.join(root, r.get('kept') or '?'))
-    return dict(can_rollback=ok, status=r.get('status'), **{k: r.get(k) for k in ('from', 'to', 'at', 'state_zip', 'kept', 'rolled_back_at')},
+    ok = r.get('status') in ('done', 'moving') and os.path.isdir(os.path.join(root, r.get('kept') or '?'))
+    lv_ = _live_accounts(os.path.join(root, 'state')) if ok else 0          # F4 fix round (FB-18): what going back means for real money
+    warn_ = (f"המסחר האמיתי דלוק ({lv_} חשבונות) ונשאר דלוק בחזרה רגילה; בגרסה {r.get('from')} אין את התיקונים של נתיב הכסף שבגרסה {r.get('to')}. "
+             'כבה אותו קודם, או חזור עם ROLLBACK.cmd --with-state (מכבה אותו).') if lv_ else None
+    if ok and r.get('status') == 'moving': warn_ = ('השדרוג נקטע באמצע (כיבוי או הפסקת חשמל): ROLLBACK.cmd מחזיר את התוכנה הקודמת שלמה. ' + (warn_ or '')).strip()
+    return dict(can_rollback=ok, status=r.get('status'), live_on=lv_, warn=warn_, **{k: r.get(k) for k in ('from', 'to', 'at', 'state_zip', 'kept', 'rolled_back_at')},
                 note=None if ok else ('חזרת לגרסה ' + str(r.get('from')) + ' ב-' + str(r.get('rolled_back_at')) if r.get('status') == 'rolled_back' else 'אי אפשר לחזור: ' + str(r.get('status'))))
 
 
@@ -410,10 +435,18 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
     """V0.11 F4 (FB-18): ROLLBACK.cmd. The previous program back (the one UPGRADE.cmd kept aside), as one step under this folder's engine.lock.
     Returns 0 on success, 2 when there is nothing to roll back, 3 when the bot still runs, 5 when a move failed (undone)."""
     root = os.path.abspath(root); r = _up_rec(root)
-    if not r or r.get('status') != 'done': out('אין שדרוג לחזור ממנו בתיקייה הזו.'); return 2
+    # F4 fix round (FB-18): an upgrade cut by a kill or a power loss in the middle of its swap stays 'moving'; its program kept aside so far is
+    # put back the same way (an upgrade of this version holds the folder's engine.lock while it swaps, so the lock below refuses a live one)
+    if not r or r.get('status') not in ('done', 'moving'): out('אין שדרוג לחזור ממנו בתיקייה הזו.'); return 2
     keep = os.path.join(root, r.get('kept') or '?')
     if not os.path.isdir(keep): out(f"התוכנה הקודמת ({r.get('kept')}) לא נמצאה."); return 2
-    out(f"חוזר מגרסה {r.get('to')} לגרסה {r.get('from')} בתיקייה {root}." + (' גם המצב מלפני השדרוג חוזר, והמסחר האמיתי ייכבה.' if with_state else ' המצב, המפתחות וההגדרות נשארים כמו שהם.'))
+    cut_ = r.get('status') == 'moving'
+    out(f"חוזר מגרסה {r.get('to')} לגרסה {r.get('from')} בתיקייה {root}." + (' השדרוג נקטע באמצע: התוכנה הקודמת חוזרת שלמה.' if cut_ else '')
+        + (' גם המצב מלפני השדרוג חוזר, והמסחר האמיתי ייכבה.' if with_state else ' המצב, המפתחות וההגדרות נשארים כמו שהם.'))
+    lv_ = _live_accounts(os.path.join(root, 'state'))
+    if lv_ and not with_state:
+        out(f"שים לב: המסחר האמיתי דלוק ב-{lv_} חשבונות ונשאר דלוק. בגרסה {r.get('from')} אין את התיקונים של נתיב הכסף שבגרסה {r.get('to')}. "
+            'אם אינך בטוח, כבה את המסחר האמיתי בדף החשבון לפני שתפעיל את הבוט, או חזור עם --with-state (המסחר האמיתי ייכבה).')
     if not yes:
         a = input('להמשיך? הקלד y ולחץ Enter (Continue? type y): ').strip().lower()
         if a not in ('כן', 'yes', 'y', 'ken'): out('בוטל.'); return 1
@@ -428,7 +461,31 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
         lk = ILK.acquire(root, wait_s=0)
         if lk is None: out(f'הבוט בתיקייה הזו כנראה עדיין רץ ({ALIVE_HE["lock"]}). סגור את החלון שלו ונסה שוב.'); return 3
     try:
-        stamp = time.strftime('%Y%m%d_%H%M%S'); aside = os.path.join(root, f"app_rolledback_{r.get('to')}_{stamp}"); os.makedirs(aside, exist_ok=True)
+        stamp = time.strftime('%Y%m%d_%H%M%S')
+        # F4 fix round (FB-18): --with-state prepares the state from before the upgrade FIRST, in a folder of its own with real money already
+        # off, and turns real money off in the current state too, before anything moves: a failure (a full disk: the old state needs its own
+        # space) leaves everything as it was, and a kill or a closed window at any later moment leaves real money off. Until this round the
+        # current state moved aside and the old one was extracted straight into state/, and real money was turned off last: a failure in the
+        # middle left the old books with real money on (and the record still 'done').
+        stage_ = None; off_now = 0
+        if with_state and r.get('state_zip') and os.path.isfile(os.path.join(root, r['state_zip'])):
+            stage_ = os.path.join(root, f"state_restore_{stamp}")
+            try:
+                import zipfile
+                os.makedirs(stage_)
+                with zipfile.ZipFile(os.path.join(root, r['state_zip'])) as z:
+                    for m in z.namelist():
+                        if m.startswith('state/') and '..' not in m: z.extract(m, stage_)
+                if not os.path.isdir(os.path.join(stage_, 'state')): os.makedirs(os.path.join(stage_, 'state'))
+                for f in ('port.txt', 'token.txt'):
+                    if os.path.isfile(os.path.join(root, 'state', f)): shutil.copy2(os.path.join(root, 'state', f), os.path.join(stage_, 'state', f))
+                off_new = turn_live_off(os.path.join(stage_, 'state'))
+                if _live_accounts(os.path.join(stage_, 'state')): raise RuntimeError('המסחר האמיתי לא כובה במצב הקודם')
+            except Exception as e:
+                shutil.rmtree(stage_, ignore_errors=True)
+                out(f'הכנת המצב מלפני השדרוג נכשלה ({type(e).__name__}: {e}); לא שונה דבר (התוכנה, המצב והמסחר האמיתי כמו שהיו).'); return 5
+            if os.path.isdir(os.path.join(root, 'state')): off_now = turn_live_off(os.path.join(root, 'state'))
+        aside = os.path.join(root, f"app_rolledback_{r.get('to')}_{stamp}"); os.makedirs(aside, exist_ok=True)
         moved = []
         try:
             for d in sorted(os.listdir(keep)):
@@ -437,8 +494,14 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
                     if os.path.exists(a): os.replace(a, os.path.join(aside, d)); moved.append((a, os.path.join(aside, d)))
                     os.replace(k_, a); moved.append((k_, a))
                 elif d in PROGRAM_FILES:
+                    # F4 fix round (FB-18): ROLLBACK.cmd is the file running this; it stays (it checks the program in place for --rollback)
+                    if d == 'ROLLBACK.cmd': continue
                     if os.path.exists(a): shutil.copy2(a, os.path.join(aside, d))
                     shutil.copy2(k_, a)
+            # MB1B fix round: a program folder the upgrade added (the previous install had none: tools/) goes aside with the new program
+            for d in r.get('added') or ():
+                a = os.path.join(root, d)
+                if d in PROGRAM_TOOLS and os.path.isdir(a) and not os.path.exists(os.path.join(aside, d)): os.replace(a, os.path.join(aside, d)); moved.append((a, os.path.join(aside, d)))
         except Exception as e:
             for a_, b_ in reversed(moved):
                 try:
@@ -448,20 +511,26 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
                 if d in PROGRAM_FILES:
                     try: shutil.copy2(os.path.join(aside, d), os.path.join(root, d))
                     except Exception: pass
-            out(f'החזרה נכשלה באמצע ({type(e).__name__}: {e}); הכול הוחזר למצב שלפניה.'); return 5
+            if stage_: shutil.rmtree(stage_, ignore_errors=True)
+            out(f'החזרה נכשלה באמצע ({type(e).__name__}: {e}); הכול הוחזר למצב שלפניה.' + (f' המסחר האמיתי כובה ב-{off_now} חשבונות (הפעל אותו מחדש בדף אם תרצה).' if off_now else '')); return 5
         st_note = None
-        if with_state and r.get('state_zip') and os.path.isfile(os.path.join(root, r['state_zip'])):
-            import zipfile
-            sa = os.path.join(root, f"state_after_{r.get('to')}_{stamp}")
-            if os.path.isdir(os.path.join(root, 'state')): os.replace(os.path.join(root, 'state'), sa)
-            with zipfile.ZipFile(os.path.join(root, r['state_zip'])) as z:
-                for m in z.namelist():
-                    if m.startswith('state/') and '..' not in m: z.extract(m, root)
-            for f in ('port.txt', 'token.txt'):
-                if os.path.isfile(os.path.join(sa, f)): shutil.copy2(os.path.join(sa, f), os.path.join(root, 'state', f))
-            off = turn_live_off(os.path.join(root, 'state')); st_note = f'המצב מלפני השדרוג הוחזר (הנוכחי נשמר ב-{os.path.basename(sa)}); המסחר האמיתי כובה ב-{off} חשבונות'
-        r.update(status='rolled_back', rolled_back_at=time.strftime('%Y-%m-%d %H:%M:%S'), aside=os.path.basename(aside), with_state=bool(with_state)); _up_save(root, r)
-        try: record_install(root, upgraded_from=r.get('to'))
+        if stage_:
+            # the swap of the two state folders: two renames in the same folder (no space needed); a failure between them is undone
+            sa = os.path.join(root, f"state_after_{r.get('to')}_{stamp}"); cur_ = os.path.join(root, 'state')
+            had_ = os.path.isdir(cur_)
+            try:
+                if had_: os.replace(cur_, sa)
+                os.replace(os.path.join(stage_, 'state'), cur_)
+            except Exception as e:
+                if had_ and os.path.isdir(sa) and not os.path.exists(cur_):
+                    try: os.replace(sa, cur_)
+                    except Exception: pass
+                out(f'התוכנה הקודמת חזרה, אבל המצב מלפני השדרוג לא הוחלף ({type(e).__name__}: {e}); המצב הנוכחי נשאר, והמסחר האמיתי בו כובה.')
+                st_note = 'המצב הנוכחי נשאר (המסחר האמיתי כובה)'; sa = None
+            shutil.rmtree(stage_, ignore_errors=True)
+            if sa: st_note = f'המצב מלפני השדרוג הוחזר (הנוכחי נשמר ב-{os.path.basename(sa)}); המסחר האמיתי כבוי'
+        r.update(status='rolled_back', rolled_back_at=time.strftime('%Y-%m-%d %H:%M:%S'), aside=os.path.basename(aside), with_state=bool(with_state), cut=cut_ or None); _up_save(root, r)
+        try: record_install(root, rolled_back_from=r.get('to'))          # F4 fix round: a way back, not an upgrade
         except Exception: pass
     finally:
         if lk is not None and ILK is not None and lk != getattr(ILK, 'UNAVAILABLE', object()):
@@ -492,13 +561,44 @@ def upgrade_in_place(new_root, old_root, yes=False, out=print):
         bk_ = backup_state_first(old_root, vo, out, stamp_)
         if not bk_.get('ok'): out(f"  הגיבוי של המצב לפני השדרוג נכשל ({bk_.get('error')}). לא שודרג דבר."); return 4
         out(f"  המצב גובה לפני השדרוג: {bk_['path']} ({bk_['files']} קבצים, {bk_['mb']}MB, נפתח ונבדק).")
+    hl_ = _swap_hold(old_root) if su_ else None          # F4 fix round (FB-18): the folder's engine.lock while its program is swapped
+    if hl_ is False: out(f'הבוט הישן כנראה עדיין רץ ({ALIVE_HE["lock"]}). סגור את החלון שלו ונסה שוב.'); return 3
+    try: return _upgrade_swap(new_root, old_root, vo, vn, su_, stamp_, bk_, out)
+    finally: _swap_free(hl_)
+
+
+def _swap_hold(root):
+    """V0.11 F4 fix round (FB-18): this process holds the folder's engine.lock while UPGRADE.cmd swaps its program, so ROLLBACK.cmd (which
+    takes the lock) never undoes an upgrade that is still running, and can put back one a kill or a power loss cut ('moving'). The lock file is
+    made when the folder has none (a version before V0.11). Returns the held file, None when no lock applies (startup_lock off, the lock
+    cannot be used here), or False when an engine holds it now."""
+    ILK = _ilk()
+    if ILK is None or not ILK.on(root): return None
+    try: open(os.path.join(root, ILK.LOCK_NAME), 'a').close()
+    except OSError: return None
+    fh = ILK.hold(root)
+    if fh is None: return False
+    return None if fh == ILK.UNAVAILABLE else fh
+
+
+def _swap_free(fh):
+    if fh:
+        ILK = _ilk()
+        if ILK is not None:
+            try: ILK.free(fh)
+            except Exception: pass
+
+
+def _upgrade_swap(new_root, old_root, vo, vn, su_, stamp_, bk_, out):
+    """the program swap of upgrade_in_place (F4 fix round: its own function, run while the folder's lock is held)"""
     keep = os.path.join(old_root, f'app_before_{vo}_{time.strftime("%Y%m%d_%H%M")}'); os.makedirs(keep, exist_ok=True)
     if su_: _up_save(old_root, {'from': vo, 'to': vn, 'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'kept': os.path.basename(keep), 'state_zip': bk_['path'], 'status': 'moving'})
-    moved_ = []; copied_ = []
+    moved_ = []; copied_ = []; added_ = []
     try:
-        for d in PROGRAM:
+        for d in program_dirs(old_root):
             a = os.path.join(old_root, d)
             if os.path.exists(a): shutil.move(a, os.path.join(keep, d)); moved_.append((a, os.path.join(keep, d)))
+            elif d in PROGRAM_TOOLS and os.path.exists(os.path.join(new_root, d)): added_.append(d)      # new to this install (MB1B fix round)
             if os.path.exists(os.path.join(new_root, d)): shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__')); copied_.append(a)
         for d in sorted(x for x in os.listdir(new_root) if x.startswith('research_') and os.path.isdir(os.path.join(new_root, x))):   # 9.4: the research folders too
             a = os.path.join(old_root, d)                                   # (until 9.3 they were not copied, so the registry could not open the new result files)
@@ -528,7 +628,7 @@ def upgrade_in_place(new_root, old_root, yes=False, out=print):
     except Exception: pass
     record_install(old_root, upgraded_from=vo)
     if su_:
-        r_ = _up_rec(old_root) or {}; r_.update(status='done', done_at=time.strftime('%Y-%m-%d %H:%M:%S')); _up_save(old_root, r_)
+        r_ = _up_rec(old_root) or {}; r_.update(status='done', done_at=time.strftime('%Y-%m-%d %H:%M:%S'), **({'added': added_} if added_ else {})); _up_save(old_root, r_)
         out('  חזרה לגרסה הקודמת אם צריך: לחיצה כפולה על ROLLBACK.cmd בתיקייה הזו.')
     out(f'הושלם. התוכנה הקודמת נשמרה ב-{os.path.basename(keep)}. הפעל את START_WINDOWS.cmd שבתיקייה {old_root}.')
     return 0

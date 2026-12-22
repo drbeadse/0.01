@@ -66,7 +66,7 @@ function chart(id,A){const s=$(id);s.replaceChildren();if(!A||A.length<2)return;
 async function load(){if(TRUTH!==false)note(TB(),'נטען מהבוט...');let P;
  try{P=await (await fetch('/api/perf')).json();if(P.error)throw P.error}catch(e){$('err').textContent='לא ניתן לקרוא את הביצועים: '+e;$('err').style.display='block';if(TRUTH!==false)note(TB(),'הדף לא קיבל את הנתונים מהבוט ('+e+'). ינוסה שוב בעוד דקה.');return}
  TRUTH=!!P.why;WHY=P.why||{};
- try{$('err').style.display='none';$('made').textContent='עודכן '+P.made.replace('T',' ')+' UTC · '+P.version+(P.build_s!=null?' · נבנה ב-'+P.build_s+' שניות':'');
+ try{$('err').style.display='none';$('made').textContent='עודכן '+P.made.replace('T',' ')+' UTC · '+P.version+(P.build_s!=null?' · נבנה ב-'+P.build_s+' שניות'+(P.build_s>=3&&(P.build_parts||[]).length?' (האיטיים: '+P.build_parts.filter(x=>x[1]>=.5).map(x=>x[0]+' '+x[1]).join(', ')+')':''):'');
  part(['rec'],()=>rows('rec',P.recommendations,(t,x)=>{td(t,x.level,x.level=='פעולה'?'bad':x.level=='שים לב'?'warn':'');td(t,x.text,'wrap');td(t,x.why,'wrap');td(t,x.where,'wrap')}));
  const R=P.real||{},X=R.expect_now;
  part([],()=>$('xcards').replaceChildren(card('מצב המסחר האמיתי',{live:'פעיל',off:'כבוי'}[R.mode]||R.mode||'—'),card('ימים מההתחלה',X?n(X.days,1):'—'),card('שווי לכל 100$ בהתחלה',X?n(X.value_per100,1):'—',X?(X.value_per100<X.p10?'bad':X.value_per100>X.p90?'ok':''):''),

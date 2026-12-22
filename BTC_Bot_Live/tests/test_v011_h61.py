@@ -88,10 +88,10 @@ def l1_ledger():
     check('L3. "the next buy if the test passes": the real ladder\'s own next level and lot (the panel\'s numbers, not the twin\'s), and the '
           'KPI line of the page says it', N.get('level') is not None and N.get('level') == R.get('next_level') and N.get('size') == R.get('next_size') and near(N['level'], 68600., .1)
           and 'hvNextIf(H)' in src('live.html') and "' · אם המבחן יעבור: '" in src('live.html'), (N, R.get('next_level')))
-    b.test_check = passing(); walk(E, [67100.])
+    b.test_check = passing(); walk(E, [67100., 67100., 67100.])
     g = G(b); eps = g.get('episodes') or []
-    check('L4. the test passes again: the episode ends and is kept (since, until, how many, the dollars, the worth then), the harvest\'s event '
-          'says so, and the real ladder buys again by itself', not g.get('episode') and len(eps) == 1 and eps[0]['n'] == 2 and near(eps[0]['usd'], u_, .01) and eps[0]['worth'] is not None
+    check('L4. the test passes again: the real ladder buys again by itself, and then the episode ends and is kept (since, until, how many, the '
+          'dollars, the worth then; fix round: not at the first step the test passes, see test_v011_h61_fix.py), and the harvest\'s event says so', not g.get('episode') and len(eps) == 1 and eps[0]['n'] == 2 and near(eps[0]['usd'], u_, .01) and eps[0]['worth'] is not None
           and any('שער המבחן R3 נפתח' in e['text'] for e in b.st['harvest']['events'][-4:]) and len([o for o in E.hv_orders() if o[1] == 'buy']) >= 1, (eps, E.hv_orders()))
 
 

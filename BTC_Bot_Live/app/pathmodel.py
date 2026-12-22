@@ -159,8 +159,10 @@ def train(h, fee=FEE_DEF, scale=1., until=None, oc=None):
     mk = lambda: HistGradientBoostingClassifier(max_iter=150 if scale >= 1 else 80, learning_rate=.05, max_leaf_nodes=15, l2_regularization=1., min_samples_leaf=200, random_state=0)
     M = dict(made=str(idx[-1]), fee=fee, n=int(tr.sum()), scale=scale, cols=list(F.columns), models={}, base={}, plan=[], ver=92)
     for k, (b, T) in enumerate(PATHS):
+        _rcheck()                                                # V0.11 F3 fix round (FB-13): one model at a time, never beside the money step
         y = path_label(O, H, L, b, T); m_ = tr & (y >= 0); M['models'][f'path{k}'] = mk().fit(X[m_], y[m_]); M['base'][f'path{k}'] = float(y[m_].mean())
     for k, hh in enumerate(DIRS):
+        _rcheck()
         y = dir_label(O, C, hh); m_ = tr & np.isfinite(y); M['models'][f'dir{k}'] = mk().fit(X[m_], y[m_]); M['base'][f'dir{k}'] = float(y[m_].mean())
     # 9.2 (R12e): the 4-hour direction again, on the rich features, as the mean of two models. In shadow, with its own live grade.
     try:
@@ -174,6 +176,7 @@ def train(h, fee=FEE_DEF, scale=1., until=None, oc=None):
     M['flat4'] = [float(np.mean(c4[ok & (tv == g_) & np.isfinite(c4)] <= .005)) for g_ in range(3)]
     lessons = []
     for j, (off, tp, sl) in enumerate(PLANS):
+        _rcheck()
         cls, pn, _ = plan_label(O, H, L, C, off, tp, sl, TF, TH, fee, SLIP); m_ = tr & (cls >= 0)
         mdl = mk().fit(X[m_], cls[m_]); mp = [float(pn[m_ & (cls == c)].mean()) if (m_ & (cls == c)).any() else 0. for c in range(4)]
         M['plan'].append(dict(model=mdl, mean=mp, freq=[float((cls[m_] == c).mean()) for c in range(4)]))
@@ -388,3 +391,12 @@ class Engine:
         v = self.view(); return dict(now=v['now'], skill={k: {x: s[x] for x in ('name', 'n', 'bss_pct', 'recent_bss_pct', 'trust', 'research_bss_pct', 'now_pct', 'base_pct')} for k, s in v['skill'].items()},
                                      planner={a: {x: d[x] for x in ('eq', 'trades', 'mean_pct', 't', 'blocked')} for a, d in v['accounts'].items()}, regret=v['regret'],
                                      lessons_active=sum(1 for l in v['lessons'] if l['kind'] == 'bad' and not l.get('retired')), research=v['research'])
+
+
+def _rcheck():
+    """V0.11 F3 fix round (FB-13): between two units of this research work, wait while the engine's money step runs, and while the executors
+    apply its plans (health.research_checkpoint: only in a research job's thread; elsewhere, and outside the engine, it returns at once)."""
+    try:
+        import health as _H
+        _H.research_checkpoint()
+    except Exception: pass

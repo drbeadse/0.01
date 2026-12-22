@@ -24,9 +24,10 @@ V0.11 stage 1, batch MB1B (X2 of the rule-enforcement design, enforce.hygiene, d
                  research_V0.11/PREREG.md#B7.6@1a2b3c4d5e6f. The block is a section of the file (a heading and everything under it, or the
                  whole file: '#*'), named by the first word of its heading or by a hypothesis id in it; its SHA-256 must start with the
                  prefix (at least 12 hex), and the file must be committed (git: tracked, no uncommitted change; without git, the file's hash
-                 must equal the <folder>/out/prereg.sha256 written when it was committed). Otherwise begin_run refuses with a code:
-                 no_prereg, bad_id, no_file, no_block, changed, uncommitted. tools/ci/prereg_order.py checks in CI that the PREREG commit
-                 precedes the first commit of every result file.
+                 must equal the <folder>/out/prereg.sha256 written when it was committed); the file is a pre-registration file of a
+                 research folder, research_<folder>/PREREG*.md (fix round: any committed text file counted before). Otherwise begin_run
+                 refuses with a code: no_prereg, bad_id, not_prereg, no_file, no_block, changed, uncommitted. tools/ci/prereg_order.py
+                 checks in CI that the PREREG commit precedes the first commit of every result file.
   counted        every run registers itself in this register (begin_run) under the SHA-256 of its config + data window + the code files
                  it names, before it runs; a rerun with the same key is registered again (kind 'variant', note 'rerun'), so reruns, the
                  AI's rule tests and the factory's daily test are counted too (MET-R7). A run without a PREREG id is labelled
@@ -220,8 +221,14 @@ LABELS = ('confirmatory', 'exploratory')
 CODES = {'no_prereg': 'אין מזהה רישום מוקדם (PREREG): מחקר שנספר כמבחן לא רץ בלעדיו', 'bad_id': 'מזהה הרישום המוקדם לא בצורה <קובץ>#<קטע>@<גיבוב>',
          'no_file': 'קובץ הרישום המוקדם לא נמצא', 'no_block': 'הקטע לא נמצא בקובץ הרישום המוקדם',
          'changed': 'הקטע השתנה מאז שנלקח המזהה (הגיבוב שונה)', 'uncommitted': 'קובץ הרישום המוקדם לא נשמר ב-git (או שיש בו שינוי שלא נשמר)',
-         'no_label': 'ריצה בלי רישום מוקדם חייבת לומר שהיא גישושית (label=exploratory)'}
+         'no_label': 'ריצה בלי רישום מוקדם חייבת לומר שהיא גישושית (label=exploratory)',
+         'not_prereg': 'הקובץ במזהה אינו קובץ רישום מוקדם (research_<תיקייה>/PREREG*.md)'}
 _ID = re.compile(r'^(?P<file>[^#@]+)#(?P<block>[^@]+)@(?P<sha>[0-9a-fA-F]{12,64})$')
+# MB1B fix round: the file of a PREREG id is a pre-registration file of a research folder, as tools/ci/prereg_order.py reads them
+# (research_<folder>/PREREG*.md); until this round any committed text file inside the bot folder counted, and a Python comment line
+# read as a markdown heading (PREREG_FILE_ONLY = False gives that back)
+PREREG_FILE = re.compile(r'^research_[^/]+/PREREG[^/]*\.md$')
+PREREG_FILE_ONLY = True
 
 
 class PreregRefused(RuntimeError):
@@ -298,6 +305,7 @@ def check_prereg(pid, root, committed=None):
     try: inside = os.path.commonpath([os.path.abspath(p), os.path.abspath(root)]) == os.path.abspath(root)
     except ValueError: inside = False
     if os.path.isabs(rel) or not inside: return dict(ok=False, code='bad_id', why=CODES['bad_id'])
+    if PREREG_FILE_ONLY and not PREREG_FILE.match(os.path.relpath(p, root).replace(os.sep, '/')): return dict(ok=False, code='not_prereg', why=CODES['not_prereg'], file=rel)
     try: text = open(p, encoding='utf-8').read()
     except OSError: return dict(ok=False, code='no_file', why=CODES['no_file'], file=rel)
     blk = m.group('block').strip(); B = [x for x in prereg_blocks(text) if blk in x['names']]

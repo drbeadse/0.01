@@ -142,7 +142,7 @@ tick();setInterval(tick,1000);
  const h=document.createElement('div');h.className='m';h.textContent='לחץ על כותרת של קבוצה כדי לפתוח או לסגור אותה. כל הפרטים, כולל כל פקודה והחלטה, בדף הניטור.';jump.after(h)})();
 </script>
 <script>(async function lv(){try{const j=await (await fetch("/api/live",{cache:"no-store"})).json();const m={off:"כבוי",shadow:"הצללה (נייר)",live:"מסחר אמיתי פעיל"}[j.mode]||"—";const e=document.getElementById("livemode");e.textContent=m+(j.equity?" · "+Number(j.equity).toFixed(2)+"$":"")+(j.stats&&j.stats.total&&j.stats.total.pnl_pct!=null?" · "+j.stats.total.pnl_pct+"%":"")+((j.halts||[]).length?" · עצור":"")}catch(e){}setTimeout(lv,5000)})();
-(async function scb(){try{const o=await (await fetch('/api/scorecard')).json();if(o.error||o.computing)return;const c={ok:'#2e7d32',info:'#888',warn:'#b26a00',bad:'#c62828'}[o.level]||'#888';
+(async function scb(){try{const o=await (await fetch('/api/scorecard')).json();if(o.computing){setTimeout(scb,3000);return}if(o.error)return;const c={ok:'#2e7d32',info:'#888',warn:'#b26a00',bad:'#c62828'}[o.level]||'#888';
  const l=document.getElementById('scbl');l.textContent='ציון: '+o.headline+(o.attention&&o.attention.length?' · '+o.attention.slice(0,2).map(v=>v.area+': '+v.text).join(' · '):'')+' ←';
  const b=document.getElementById('scb');b.style.display='';b.style.borderColor=c;b.style.borderInlineStartWidth='5px'}catch(e){}setTimeout(scb,120000)})();
 </script>

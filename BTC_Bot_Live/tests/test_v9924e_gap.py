@@ -29,7 +29,7 @@ lit = {c for c in lit if not c.endswith('_')}
 hvc_ = set(getattr(LB, 'HV_CODES', ())); lit = lit - hvc_
 dyn = {'pause_' + k for k in re.findall(r"st\['pauses'\]\['(\w+)'\] = ", lb)} | {'halt_' + k for k in LB.HALT_BLOCK + LB.HALT_ENTRY} | {'halt_other'}
 check('1b. every code the executor can write is in the registry (the literal ones, one per pause, one per halt)', lit and not (lit | dyn) - set(GA.GATES), sorted((lit | dyn) - set(GA.GATES)))
-check('1c. the registry: a Hebrew name, a known layer and a kind for every gate; an override key is one the executor has', len(GA.GATES) >= 50 and all(g['he'] and g['layer'] in GA.L_HE and g['kind'] in ('block', 'cut') and (g['override'] is None or g['override'] in LB.OVERRIDES) for g in GA.GATES.values()))
+check('1c. the registry: a Hebrew name, a known layer and a kind for every gate; an override key is one the executor has', len(GA.GATES) >= 50 and all(g['he'] and g['layer'] in GA.L_HE and g['kind'] in ('block', 'cut', 'would', 'note') and (g['override'] is None or g['override'] in LB.OVERRIDES) for g in GA.GATES.values()))
 check('1d. only rule gates may be lifted by a promoted lesson, and only the four that are named; no risk, data, exchange, budget or user gate', GA.RELAXABLE == ('event_window', 'rule_a1_core0', 'rule_a2_cap', 'rule_d1_surprise') and all(GA.GATES[c]['layer'] == 'rule' for c in GA.RELAXABLE)
       and set(re.findall(r"_relaxed\('([a-z0-9_]+)'\)", lb)) == set(GA.RELAXABLE))
 check('1e. every override key of a pause has its gate, and the lessons override exists', all(k in GA.GATES for k in LB.OVERRIDES if k.startswith('pause_')) and 'lessons' in LB.OVERRIDES and GA.GATES['lesson_block']['override'] == 'lessons')

@@ -119,7 +119,7 @@ async function fut(){let R;try{R=await J('/api/tm/future')}catch(e){return}$('fn
  rows('fo',R.orders||[],(t,o)=>{td(t,o.cid);td(t,o.acct);td(t,HE[o.side]||o.side);td(t,f(o.qty,8));td(t,f(o.price,1))})}
 async function wif(){const x=$('wx').value;if(!x)return;const u='/api/tm/whatif?x='+x+($('wat').checked&&CUR?'&t='+CUR.t:'');const R=await J(u);
  rows('wrows',R.accounts||[],(t,a)=>{td(t,PN[a.acct]||a.acct);td(t,a.kind=='real'?'אמיתי':'נייר');td(t,(a.fills||[]).map(x=>(HE[x.sleeve]||x.sleeve||'')+' '+(HE[x.side]||x.side)+' '+f(x.qty,6)+' ב-'+f(x.price,0)).join(' · ')||'אין','wrap');td(t,f(a.value_now));td(t,f(a.value),a.value>a.value_now?'up':a.value<a.value_now?'dn':'');td(t,f(a.usd));td(t,f(a.btc,8))})}
-async function accts(){try{const a=await J('/api/accounts');(a.accounts||a.spot||[]).forEach(x=>{const o=document.createElement('option');o.value=x.name||x;o.textContent=(x.label||x.name||x);$('racct').appendChild(o)})}catch(e){}}
+async function accts(){try{const a=await J('/api/accounts');if(a&&a.computing){setTimeout(accts,3000);return}(a.accounts||a.spot||[]).forEach(x=>{const o=document.createElement('option');o.value=x.name||x;o.textContent=(x.label||x.name||x);$('racct').appendChild(o)})}catch(e){}}
 setNow();$('cb').value=$('t1').value;$('ca').value=loc(ep($('t1').value)-86400);$('r1').value=$('t1').value;$('r0').value=loc(ep($('t1').value)-6*3600);
 info();go();fut();accts();setInterval(info,60000);setInterval(fut,60000);
 </script></body></html>

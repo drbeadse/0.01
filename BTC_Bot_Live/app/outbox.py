@@ -21,6 +21,11 @@ DEDUP_S = 600.
 QUEUED_S = 120.         # an event also handed to the engine's Telegram queue waits this long for the queue's delivery before the outbox sends it
 KEEP_SENT = 50
 MAX_UNSENT = 500
+# F4 fix round: one pump sends at most PUMP_MAX events, GAP_S apart (Telegram takes about one message a second to a chat); the setup and test
+# buttons send at most FORCE_MAX in their own request and leave the rest due for the outbox's loop
+PUMP_MAX = 20
+GAP_S = 1.
+FORCE_MAX = 10
 KINDS_HE = dict(halt='עצירה', engine='תקלה במנוע', integrity='התראת שלמות', loss='הפסד בכסף אמיתי', money='נתיב הכסף', owner='דולרים בלי בעלים', other='התראה')
 
 
@@ -59,22 +64,23 @@ class Outbox:
     def ingest(self, path):
         """events another process kept for this outbox (the guardian: state/outbox_in.jsonl, one JSON line each), read from where the last
         call stopped; returns how many were added"""
-        try: sz = os.path.getsize(path)
-        except OSError: return 0
-        off = int(self.st.get('in_off') or 0)
-        if sz < off: off = 0                       # the file was replaced
-        if sz == off: return 0
-        n = 0
-        try:
-            with open(path, 'rb') as f: f.seek(off); data = f.read(); end = off + len(data)
-            if not data.endswith(b'\n'): cut = data.rfind(b'\n') + 1; data = data[:cut]; end = off + cut       # a line still being written waits
-            for ln in data.decode('utf-8', 'replace').splitlines():
-                try: o = json.loads(ln)
-                except Exception: continue
-                if o.get('text'): self.put(str(o.get('kind') or 'other'), '🛡 ' + str(o['text']) if not str(o['text']).startswith('🛡') else str(o['text'])); n += 1
-            with self.lock: self.st['in_off'] = end; self._save()
-        except Exception as e: self.log('outbox ingest', type(e).__name__)
-        return n
+        with self.lock:              # F4 fix round: one reader at a time (the page's view and the loop read it together: each line was kept twice, ×2)
+            try: sz = os.path.getsize(path)
+            except OSError: return 0
+            off = int(self.st.get('in_off') or 0)
+            if sz < off: off = 0                       # the file was replaced
+            if sz == off: return 0
+            n = 0
+            try:
+                with open(path, 'rb') as f: f.seek(off); data = f.read(); end = off + len(data)
+                if not data.endswith(b'\n'): cut = data.rfind(b'\n') + 1; data = data[:cut]; end = off + cut       # a line still being written waits
+                for ln in data.decode('utf-8', 'replace').splitlines():
+                    try: o = json.loads(ln)
+                    except Exception: continue
+                    if o.get('text'): self.put(str(o.get('kind') or 'other'), '🛡 ' + str(o['text']) if not str(o['text']).startswith('🛡') else str(o['text'])); n += 1
+                self.st['in_off'] = end; self._save()
+            except Exception as e: self.log('outbox ingest', type(e).__name__)
+            return n
 
     def delivered(self, text):
         """the engine's queue delivered a message: an unsent event whose text it carries leaves the outbox (as sent)"""
@@ -95,12 +101,21 @@ class Outbox:
             else: self.st.update(last='err', last_err=dict(t=now, error=str(err)[:160]))
             self._save()
 
-    def pump(self, force=False):
-        """tries every unsent event whose next try is due (force: all of them now, the test button); returns how many were delivered"""
+    def pump(self, force=False, limit=None, gap=0., sleep=time.sleep):
+        """tries every unsent event whose next try is due (force: all of them now, the test button); returns how many were delivered.
+        F4 fix round: at most `limit` events, oldest first, `gap` seconds apart; a forced pump makes the rest due now (the loop sends them)."""
         if not self.send or not self.configured(): return 0
         now = float(self.clock()); n = 0
-        with self.lock: due = [e for e in self.st['unsent'] if force or float(e.get('next') or 0) <= now]
-        for e in due:
+        with self.lock:
+            due = [e for e in self.st['unsent'] if force or float(e.get('next') or 0) <= now]
+            if limit is not None and len(due) > int(limit):
+                if force:
+                    for e in due[int(limit):]: e['next'] = 0.          # due at once (as a new event), for the loop
+                due = due[:int(limit)]
+        for i, e in enumerate(due):
+            with self.lock:              # F4 fix round: the queue may have delivered it meanwhile (delivered()): not sent twice
+                if not any(u['id'] == e['id'] for u in self.st['unsent']): continue
+            if i and gap > 0: sleep(gap)
             txt = e['text'] + (f" (×{e['n']})" if int(e.get('n') or 1) > 1 else '') + (f"\n(נשמר ב-{e['ts']} UTC ונשלח באיחור)" if now - float(e['t']) > 120 else '')
             try:
                 r = self.send(txt); ok, err = (r if isinstance(r, tuple) else (True, None))
@@ -109,13 +124,22 @@ class Outbox:
                 self.st['last_try'] = round(now, 1)
                 if ok:
                     self.st['unsent'] = [u for u in self.st['unsent'] if u['id'] != e['id']]
-                    self.st['sent'] = (self.st.get('sent') or [])[-(KEEP_SENT - 1):] + [dict(e, sent=round(now, 1))]; self.st['last_ok'] = round(now, 1); self.st['last_err'] = None; self.st['last'] = 'ok'; n += 1
+                    self.st['sent'] = (self.st.get('sent') or [])[-(KEEP_SENT - 1):] + [dict(e, sent=round(now, 1), by='outbox')]; self.st['last_ok'] = round(now, 1); self.st['last_err'] = None; self.st['last'] = 'ok'; n += 1
                 else:
                     e['tries'] = int(e.get('tries') or 0) + 1; e['next'] = round(now + min(MAX_RETRY_S, RETRY_S * 2 ** (e['tries'] - 1)), 1); e['err'] = str(err)[:160]
                     self.st['last_err'] = dict(t=round(now, 1), error=str(err)[:160]); self.st['last'] = 'err'
         if due:
             with self.lock: self._save()
         return n
+
+    def sent_itself(self, eid):
+        """F4 fix round: the outbox already sent event `eid` itself (the Telegram queue was slower than QUEUED_S): the queue does not send it again"""
+        with self.lock: return any(e.get('by') == 'outbox' and e.get('id') == eid for e in self.st.get('sent') or [])
+
+    def due_count(self):
+        """how many unsent events are due now (the loop comes back sooner while some wait)"""
+        now = float(self.clock())
+        with self.lock: return sum(1 for e in self.st['unsent'] if float(e.get('next') or 0) <= now)
 
     def working(self):
         """a channel is configured and its last attempt did not fail"""

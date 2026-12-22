@@ -201,7 +201,8 @@
     (KINDS[kind] || KINDS.overview).forEach(function (b) { var name = typeof b === 'string' ? b : b[0], opt = typeof b === 'string' ? null : b[1]; try { B[name](card, D, opt); } catch (e) { note(card, 'החלק "' + name + '" לא הוצג: ' + e.message, 'bad'); } });
   }
   function load() {
-    fetch('/api/x28', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (D) { if (D && D.ok) draw(D); else { host.textContent = ''; host.appendChild(el('div', 'm', 'חלקי המדידה, הלקחים והחותמת עוד לא עלו.')); } })
+    fetch('/api/x28', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (D) { if (D && D.computing) { if (!host.firstChild) host.appendChild(el('div', 'm', D.why || '')); setTimeout(load, 5000); return; }      // V0.11 F3 fix round (FB-11): asked again
+      if (D && D.ok) draw(D); else { host.textContent = ''; host.appendChild(el('div', 'm', 'חלקי המדידה, הלקחים והחותמת עוד לא עלו.')); } })
       .catch(function () { if (!host.firstChild) host.appendChild(el('div', 'm', 'הבוט לא ענה לכרטיס של המדידה, הלקחים והחותמת.')); });
   }
   ready(function () { host = document.getElementById('x28card'); if (!host) return; load(); setInterval(function () { if (!document.hidden && !host.querySelector('button:disabled')) load(); }, 120000); });

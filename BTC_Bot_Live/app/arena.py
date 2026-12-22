@@ -313,6 +313,7 @@ def t_required(n_tested): return round(math.sqrt(2 * math.log(max(2, int(n_teste
 
 def score(M, g, born=None):
     """Everything the judge needs about one genome."""
+    _rcheck()                                                    # V0.11 F3 fix round (FB-13): one genome at a time, never beside the money step
     pos = position(M, g); x = net(M, pos); d = daily(M, x); t_end = M.day[-1]; hold0 = t_end - pd.Timedelta(days=HOLD_DAYS); fit0 = t_end - pd.Timedelta(days=HIST_DAYS)
     fit = d[(d.index >= fit0) & (d.index < hold0)]; hold = d[d.index >= hold0]; out = dict(id=gid(g), kind=g['kind'], p=g['p'], text=describe(g), born=born)
     def part(s):
@@ -516,3 +517,12 @@ class Arena:
         return dict(open=[dict(id=k, **v, side_he={1: 'בפנים (קנוי)', -1: 'שורט'}[v['side']]) for k, v in self.st['open_plans'].items()], closed=done[-12:][::-1], by_kind=list(by.values()), n_closed=len(done))
 
     def view(self): return self.out or dict(ok=False, why='הזירה תיבנה בשעה הקרובה', gen=self.st['gen'], tested=self.st['tested'])
+
+
+def _rcheck():
+    """V0.11 F3 fix round (FB-13): between two units of this research work, wait while the engine's money step runs, and while the executors
+    apply its plans (health.research_checkpoint: only in a research job's thread; elsewhere, and outside the engine, it returns at once)."""
+    try:
+        import health as _H
+        _H.research_checkpoint()
+    except Exception: pass

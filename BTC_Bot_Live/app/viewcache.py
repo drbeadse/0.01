@@ -17,8 +17,16 @@ Here (engine_safety.view_cache, default on; off = stage 0: computed in the reque
   - every answer carries "_view": its age in seconds, whether it is fresh, stale or still computing, and how long the last computation took;
     the cards show the age (x28.js, ui.js);
   - a POST marks every view stale (invalidate), so a page that changed something reads the new value, not the cached one.
-The view functions are unchanged: tests and jobs that call them directly get a fresh computation, as before."""
+The view functions are unchanged: tests and jobs that call them directly get a fresh computation, as before.
+F3 fix round (the verifier): a view that raised after a POST spun. The POST left the old value marked dirty; the next computation failed,
+so the value stayed dirty, and get() started a new computation at once, again and again until the request's budget was used (14,580
+computations and log lines in 2 s; 179,272 in the export's 25 s; every request the full budget). Now a computation that ends with an error
+is final for the request: the request answers at once as stage 0 did (the view's error answer, or the last value marked stale when there
+is no error answer), one computation and one log line per request; get() starts another computation in the same request only when the one
+that ended had begun before the last POST, and at most MAX_ROUNDS times."""
 import json, threading, time
+
+MAX_ROUNDS = 3      # computations one request may start (the first, and again only for one that had begun before the last POST)
 
 
 class ViewCache:
@@ -33,7 +41,7 @@ class ViewCache:
             if len(self.E) >= self.max_keys:                          # bounded: the oldest idle entry gives way
                 old = min((k for k, v in self.E.items() if v['ev'] is None), key=lambda k: self.E[k]['made'] or 0, default=None)
                 if old is not None: self.E.pop(old, None)
-            e = self.E[key] = dict(body=None, made=None, secs=None, max_secs=0., err=None, err_body=None, dirty=False, ev=None, n=0, over=0, gen=0, served=0)
+            e = self.E[key] = dict(body=None, made=None, secs=None, max_secs=0., err=None, err_body=None, err_gen=-1, dirty=False, ev=None, n=0, over=0, gen=0, served=0)
         return e
 
     def _start(self, key, fn, budget, err_body):
@@ -64,7 +72,7 @@ class ViewCache:
                 self.stats['computes'] += 1
                 if budget and secs > budget: e['over'] += 1; self.stats['over_budget'] += 1
                 if body is not None: e.update(body=body, made=self.clock(), err=None, err_body=None, dirty=gen != self.gen, gen=gen)
-                else: e.update(err=err, err_body=eb); self.stats['errors'] += 1
+                else: e.update(err=err, err_body=eb, err_gen=gen); self.stats['errors'] += 1      # err_gen: the POST generation this failed computation began in
         finally:
             with self.lock:
                 e = self.E.get(key)
@@ -72,7 +80,8 @@ class ViewCache:
             ev.set()
 
     def _meta(self, e, now, state, budget):
-        m = dict(state=state, age_s=None if e['made'] is None else round(max(0., now - e['made']), 1), secs=e['secs'], computing=e['ev'] is not None, budget_s=budget)
+        m = dict(state=state, age_s=None if e['made'] is None else round(max(0., now - e['made']), 1), secs=e['secs'], computing=e['ev'] is not None, budget_s=budget,
+                 dirty=bool(e['dirty']))                       # F3 fix round: the value is from before a change (a POST); the page marks it and asks again
         if e['err']: m['error'] = e['err']
         return m
 
@@ -83,8 +92,9 @@ class ViewCache:
             e = self._entry(key)
             if e['body'] is not None and not e['dirty'] and now - e['made'] < ttl:
                 self.stats['fresh'] += 1; e['served'] += 1; return e['body'], self._meta(e, now, 'fresh', budget)
+        rounds = 0
         while True:
-            ev = self._start(key, fn, budget, err_body)
+            ev = self._start(key, fn, budget, err_body); rounds += 1
             with self.lock:
                 e = self._entry(key); now = self.clock()
                 if e['body'] is not None and not e['dirty']:          # stale: at once, computed again in the background (or just made: fresh)
@@ -95,10 +105,13 @@ class ViewCache:
                 e = self._entry(key); now = self.clock()
                 if e['body'] is not None and not e['dirty']:
                     self.stats['waited'] += 1; e['served'] += 1; return e['body'], self._meta(e, now, 'fresh', budget)
-                if ev.is_set() and e['body'] is None:                  # it ended without a value (the view raised)
+                failed = ev.is_set() and e['err'] is not None and (e['body'] is None or e['err_gen'] == self.gen)
+                if failed:                                             # it ended without a value (the view raised): final for this request
                     if e['err_body'] is not None: return e['err_body'], self._meta(e, now, 'error', budget)
+                    if e['body'] is not None:                          # no error answer: the last value, marked stale, with the error
+                        self.stats['stale'] += 1; e['served'] += 1; return e['body'], self._meta(e, now, 'stale', budget)
                     self.stats['computing'] += 1; return None, self._meta(e, now, 'computing', budget)
-                late = time.time() >= t_end
+                late = time.time() >= t_end or rounds >= MAX_ROUNDS
                 if late and e['body'] is not None:                     # dirty (after a POST) and the new value not ready within the budget
                     self.stats['stale'] += 1; e['served'] += 1; return e['body'], self._meta(e, now, 'stale', budget)
                 if late: self.stats['computing'] += 1; return None, self._meta(e, now, 'computing', budget)

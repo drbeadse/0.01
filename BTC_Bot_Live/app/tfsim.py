@@ -92,6 +92,7 @@ def run(m, days=365, frames=TF, extra=None):
             R24 = (pd.Series(c).shift(1) / pd.Series(c).shift(1 + 24 * n) - 1).values
             for key, (meth, ls) in dict(mom=(0, False), mom_ls=(0, True), brk=(1, False), brk_ls=(1, True), lh=(2, False), lh_ls=(2, True), aligned=(3, False)).items():
                 if key == 'aligned' and 24 * n > 2 * 525600: continue
+                _rcheck()                                        # V0.11 F3 fix round (FB-13): one simulation at a time, never beside the money step
                 v, lev, sd, kd, fl, tr = sim(o[s0:], h[s0:], l[s0:], c[s0:], H[s0:], L[s0:], R[s0:], new[s0:], band, meth, ls, R24[s0:], FEE, SLIP, BORROW / 1440)
                 gap = None
                 if meth in (1, 2, 3) and not ls:
@@ -155,3 +156,12 @@ class TFSim:
         best = sorted([r for r in v['rows'] if not r.get('rejected')], key=lambda r: -r['final'])[:5]
         v['best'] = best; v['research'] = 'R38 ו-R39: מדקה עד 4 שעות כל השיטות הפסידו את רוב הכסף בעמלה 0.25%. רק שבוע, חודש ושנה שרדו, ואף אחד לא הגיע ל-V7.'
         return v
+
+
+def _rcheck():
+    """V0.11 F3 fix round (FB-13): between two units of this research work, wait while the engine's money step runs, and while the executors
+    apply its plans (health.research_checkpoint: only in a research job's thread; elsewhere, and outside the engine, it returns at once)."""
+    try:
+        import health as _H
+        _H.research_checkpoint()
+    except Exception: pass

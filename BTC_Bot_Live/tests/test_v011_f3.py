@@ -407,9 +407,9 @@ def fb13_jobs():
     res = {}
     def measured(name):
         c0 = time.thread_time(); w0 = time.time(); py_work(2.5); res[name] = (time.thread_time() - c0) / (time.time() - w0)
-    J2.run('learn28', measured, 'on'); rec2 = dict(J2.jobs.get('learn28') or {})
-    gate('off'); J2.run('learn28', measured, 'off'); rec3 = dict(J2.jobs.get('learn28') or {})
-    check(f'FB-13f. the CPU budget: a research thread under jobs.research_duty 0.4 uses {res.get("on", 0):.2f} of the wall clock, sleeping {rec2.get("duty_s")} s at its checkpoints '
+    J2.run('learn28', measured, 'on', exclusive=False); rec2 = dict(J2.jobs.get('learn28') or {})      # F3 fix round: the budget applies beside the heavy slot (test_v011_f3_fix.py FX-2)
+    gate('off'); J2.run('learn28', measured, 'off', exclusive=False); rec3 = dict(J2.jobs.get('learn28') or {})
+    check(f'FB-13f. the CPU budget: a research thread (beside the heavy slot) under jobs.research_duty 0.4 uses {res.get("on", 0):.2f} of the wall clock, sleeping {rec2.get("duty_s")} s at its checkpoints '
           f'(stage 0: {res.get("off", 0):.2f}, no sleep); a run over jobs.research_budget_s is recorded as over budget (nothing is cut)',
           res.get('on', 1) <= .55 and (rec2.get('duty_s') or 0) > .5 and rec3.get('duty_s') == rec2.get('duty_s') and rec2.get('over_budget') == 1,
           (res, {k: rec2.get(k) for k in ('over_budget', 'duty_s', 'last_over_s')}, rec3.get('duty_s')))
@@ -441,7 +441,7 @@ def fb13_safety():
     check('FB-13j. the long research loops call the checkpoint between their units: the lab per rule, round 13 per part, measure/learn28/candle research per frame, all-horizons per horizon, '
           'the factory per idea, the missed-opportunity audit between its parts; the money step begins and ends the gate',
           all(v >= 2 for v in cp_.values()) and "if r['fam'] == 'ext': continue\n                _checkpoint()" in src('lablive.py') and es.count('HLT.checkpoint()') >= 4
-          and 'cycle_start(bar); money_done=False; HLT.money_begin()' in es and 'c_=HLT.money_end()' in es, cp_)
+          and 'cycle_start(bar); money_done=False; HLT.money_begin()' in es and 'c_=HLT.money_end(applied_fn=' in es, cp_)      # F3 fix round: it holds research until the plans are applied
 
 
 sect('FB-13 cause', fb13_cause)

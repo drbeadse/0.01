@@ -665,6 +665,9 @@ V006_SAFE.update(swing_truth=(True, 'הדפים מראים אם התנודה ה�
 # max(loss_stop_min_usd, loss_stop_pct % of the account) it is breached: in shadow it records would-stop (code loss_stop_would, with the cost
 # against V7ns) and changes nothing; 'on' denies new entries of those sleeves (code loss_stop; exits never) and lowers a core above the V7ns
 # target to it (never raises one below it). The core itself is never stopped: a drawdown brake on V7ns costs about 14.5 CAGR points.
+# F4 fix round: leaving 'on' and a reset while it enforces go through the engine's governance (loss_stop_route: the click, a reason, the wait of
+# enforce.switch_gov); its limits are checked and clamped (LS_LIMITS); 'on' and breached stops every buy of its sleeves (_place, _ls_cancel_buys:
+# resting buys cancelled, buy chases ended) and caps a core experiment at V7ns; the breach is a note (loss_stop_breach), not a blocked buy.
 V006_SAFE.update(exec_measure_v2=(True, 'עלות הביצוע נמדדת נכון: פקודה שממתינה ברמה שלה (מדרגת קציר, קניית טווח) נמדדת מול המחיר שלה עצמה, לא מול האמצע כשנשלחה; מחיר ישן או מ-Bitstamp אינו בסיס; המודל הוא העמלה הנמדדת. מדידה בלבד. כבוי = שלב 0'),
                  usd_owners=(True, 'כל דולר מוחזק או שמור בחשבון מקבל בעלים (פקודה של מסלול, פקודה מחוץ לבוט, הקציר, בקשה ממתינה, מרדף); דולרים בלי בעלים בשתי קריאות רצופות: התראה. כבוי = שלב 0'),
                  loss_stop=('shadow', "עצירת הפסד בחשבון לשרוולים בכסף אמיתי ולסטיות מ-V7ns: 'shadow' רושם 'היה עוצר' עם העלות מול V7ns; 'on' רק בלחיצה שלך; 'off' = שלב 0"),
@@ -680,15 +683,34 @@ V006_SAFE.update(exec_measure_v2=(True, 'עלות הביצוע נמדדת נכו
 # proposal for the owner (never applied). hv_soft_gate (shadow): a third paper ladder buys a quarter lot while R3 fails with t above -1.96
 # and stops only at or under it (family hv_r3_soft, judged by G1, counted in the trial register); no 'on' value in this version: real money
 # only through a proposal the owner approved.
+# H61 fix round (the verifier's findings; paper and display only, real orders identical): an episode the ledger did not watch is closed as
+# stale and a new one starts; the real ladder buying during it ends it; it ends only when the gate stays open hvgate.HOLD_S (R3 flaps) or at
+# once when the harvest or the account leaves real money or hv_test_gate is off; closed_since comes from the block ledger; the twin stops
+# where another gate of the real ladder stops (or holds its resting buy where the real one holds), keeps N as the real ladder does and takes
+# the promoted minimum target; hv_test_would is kind 'would' in the gap audit; a damaged h['gate'] is repaired; a lot written before a crash
+# is not written again; the hv_r3_* loop families are counted when first recorded (loop.FAM_OPT).
 V006_SAFE.update(hv_gate_ledger=(True, 'פנקס שער המבחן של הקציר: כשהמבחן R3 סוגר את הקניות, תאום על נייר של הסולם האמיתי ממשיך לקנות; כל קנייה שדולגה נרשמת (hv_test_would) ומוצגת עם השווי שלה עכשיו והמדרגה הבאה אם המבחן יעבור. רישום ותצוגה בלבד. כבוי = שלב 0'),
                  hv_buy_shadow=('shadow', "קציר צל שקונה גם כשהמבחן R3 נכשל, ליד סולם צל עם השער, על מחירים חיים ומודל המילוי הנמדד; נשפט בתאריכי ההערכה הקבועים, ואם השער עולה כסף נכתבת הצעה לך (לא מופעלת לבד). 'off' = שלב 0"),
                  hv_soft_gate=('shadow', "שער מרוכך בצל: רבע מנה כשהמבחן R3 נכשל ו-t שלו לא שלילי מובהק, עצירה רק כשהוא שלילי מובהק (t עד ‎-1.96); נספר בניסיונות; כסף אמיתי רק בהצעה שאישרת. 'off' = שלב 0"))
+# V0.11 stage 1 (integration): hv_room_cancelling (on: a fix that cannot deny an entry). The room check of a harvest request (_hv_budget_room)
+# also counts the core's buys whose chase has ended but whose cancel the exchange has not confirmed yet (after a halt, "turn off all real money"
+# or a mode change): for up to one step their dollars were neither free nor the core's, and a request made then was refused. Off = stage 0.
+V006_SAFE.update(hv_room_cancelling=(True, 'בקשת קציר בכסף אמיתי: הדולרים של קנייה של הליבה שהביטול שלה עוד לא אושר מול הבורסה (אחרי עצירה, "כבה את כל הכסף האמיתי" או החלפת מצב) נספרים ככסף של הליבה, כך שבקשה בשניות שעד האישור לא נדחית. כבוי = שלב 0 (רק קנייה של מרדף פעיל)'))
 CRIT_KIND = dict(halt='halt')                   # V0.11 F4 (FB-15): the pushes of real money that are critical events (the engine's outbox keeps them)
 CRIT_CODE = dict(hv_stop='loss', loss_stop='loss', usd_no_owner='owner', usd_drift='integrity', kill_switch='halt')
+# V0.11 F4 fix round (FB-15): in warn mode (the owner's) an automatic halt is a warning (_warn), so these were plain pushes and, without Telegram,
+# lost as in stage 0: the books against the exchange, an order the bot did not send, another copy, the value under the expectation floor
+CRIT_WARN = dict(balance='integrity', unknown='integrity', twin='integrity', expect='loss')
 STALE_REF_S = 120.                  # V0.11 F4 (FB-19): a send mid older than this is not a benchmark for the fill
 LS_SLEEVES = ('swing', 'harvest', 'lab')        # V0.11 F4 (FB-16): the real-money sleeves the loss stop covers (the range buy is V7's own track)
+LS_LIMITS = dict(loss_stop_pct=(.1, 100.), loss_stop_min_usd=(0., 1e6))      # F4 fix round: the stop's limits (as policy.LIVE_NUM), checked and clamped
+BAD_VALUE = 'bad_value'          # the answer's code for a value outside its declaration (as policy.validate; not a gate code)
 HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait', 'lessons_error')      # V0.11 (S0-05): reasons that pass by themselves (no release); B5: a lessons part that failed is not the harvest's
 HV_DORMANT_END = frozenset(('hv_paused', 'hv_not_real', 'hv_stop', 'hv_all_lots'))      # V0.11 (B3 fix round, fit_min): the harvest stopped buying, or all its lots are open: its dormant record goes
+
+# 7.8: the account limits the page sets (set_risk), each kept in its range; V0.11 stage 1 (MB1A fix round): the same bounds as policy.LIMITS (a test pins it)
+RISK_BOUNDS = (('risk_dial', .05, 1.), ('max_equity_usd', 0., 1e9), ('max_order_usd', 0., 1e9), ('lab_trial_share', 0., .5), ('reprice_minutes', 1., 240.))
+
 
 class LiveBot:
     def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
@@ -756,10 +778,16 @@ class LiveBot:
     # ---------- V0.11 stage 1, batch P58 (the owner's decision, task 58): the minimum-move policy (minmove.py, config "move_policy")
     def _mm(self, kind, stage0):
         """one decision's threshold under the account's move_policy (given by the engine with the account's settings): minmove.use(). In off
-        and shadow 'use' is stage0 itself; on / measured give the policy's floor. A policy that cannot be read is stage 0 (never a new floor)."""
+        and shadow 'use' is stage0 itself; on / measured give the policy's floor. A policy that cannot be read is stage 0 (never a new floor).
+        Fix round: in 'measured' the round trip is not under costs.py's (the taker fee and the slippage of a market buy, state/costs.json)."""
         try:
             import minmove as MM
-            return MM.use(kind, stage0, self.cfg.get('move_policy'), MM.measured_rt(self.fee_model()))
+            sec_ = self.cfg.get('move_policy'); cs_ = None
+            if MM.mode(sec_) == 'measured':
+                try:
+                    import costs as CS_; cs_ = CS_.load(self.home)
+                except Exception: cs_ = None
+            return MM.use(kind, stage0, sec_, MM.measured_rt(self.fee_model(), cs_))
         except Exception: return dict(kind=kind, mode='off', use=stage0, stage0=stage0, policy=None, differs=False)
 
     def _mm_rec(self, kind, stage0, policy, key=None, every=None, ctx=None):
@@ -834,7 +862,8 @@ class LiveBot:
         if not bad_: return
         self.st['bad_settings'] = [dict(key=k, value=v, code=c) for k, v, c, e in bad_][:20]
         self._audit('registry', dict(op='bad_values', bad=[dict(key=k, value=v, code=c) for k, v, c, e in bad_][:20]))
-        self._event('warn', 'הגדרות בטיחות עם ערך לא חוקי (נשארו כמו שהן; תקן בדף הבטיחות): ' + '; '.join(e for k, v, c, e in bad_[:4]))
+        # MB1A fix round: where to fix it: the rules page sets every declared value, numbers too (the control page's switch table has on/off buttons only)
+        self._event('warn', 'הגדרות בטיחות עם ערך לא חוקי (נשארו כמו שהן; לתיקון: דף "כללים ואחוזים", ‎/rules, או config.json): ' + '; '.join(e for k, v, c, e in bad_[:4]))
 
     def keys(self):
         try: return json.load(open(self.keys_file, encoding='utf-8'))
@@ -977,7 +1006,7 @@ class LiveBot:
             p = f'{self.dir}/state.json'; fs = bool(self.safe('state_fsync', True)); gens = bool(self.safe('state_gens', True))
             if self.safe('orphan_recover', True): self.st['saved_at'] = self.clock()
             g_ = self.st.get('guard_state')    # V0.11 stage 1 (MB1A, M7): the guard state is in this same write (the books, S0-01's write-ahead)
-            if isinstance(g_, dict): g_['at'] = round(float(self.clock()), 3)
+            if isinstance(g_, dict) and self._en('guard_persist') == 'on': g_['at'] = round(float(self.clock()), 3)      # fix round: off = a section left by an earlier run is kept as it is (stage 0)
             if not gens:                                  # turned off: no older copy is left behind to be loaded later as a stale fallback
                 for g_ in (p + '.1', p + '.2'):
                     if os.path.exists(g_):
@@ -1102,14 +1131,15 @@ class LiveBot:
         try: return str((self.plan or {}).get('cycle_id') or '')
         except Exception: return ''
 
-    def _event(self, kind, text, push=False, code=None, ctx=None):
+    def _event(self, kind, text, push=False, code=None, ctx=None, crit=None):
         e = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text); self.st['events'].append(e); self.log('live', kind, text)
         if kind in ('halt', 'pause', 'resume'): self._audit('state', dict(ev=kind, code=code, text=str(text)[:200]), fsync=True)      # V0.11 stage 1 (MB1A, T4): M7 replays them after a fallback
         if push:
             t_ = f'כסף אמיתי: {text}' if self.st.get('mode') == 'live' else f'הצללה: {text}'
             # V0.11 F4 (FB-15): a critical push of real money (a halt, a loss cap or the loss stop, dollars with no owner, a dollar drift) goes to
             # the engine's outbox (kept until delivered) when the engine gives notify.critical; any other push, and every push without it, as before
-            ck_ = (CRIT_CODE.get(code) or CRIT_KIND.get(kind)) if self.st.get('mode') == 'live' else None
+            # (fix round: crit names the critical kind of a push that has no code or a warning's kind: the warn-mode integrity and loss alarms)
+            ck_ = (crit or CRIT_CODE.get(code) or CRIT_KIND.get(kind)) if self.st.get('mode') == 'live' else None
             cf_ = getattr(self.notify, 'critical', None) if ck_ else None
             if cf_ is not None: cf_(ck_, t_)
             else: self.notify(t_)
@@ -1339,13 +1369,14 @@ class LiveBot:
                 self._event('mode', f'ביטלת חסימה ל-{h:g} שעות: {OVERRIDES[key]}. הבוט ממשיך לסחור למרות זה.', push=True)
             self.save(); return dict(ok=True, overrides=O)
 
-    def _warn(self, kind, reason, push=True):
-        """An automatic halt in warn mode: one warning per kind (not again for a day after it was dismissed), nothing cancelled, nothing blocked."""
+    def _warn(self, kind, reason, push=True, crit=None):
+        """An automatic halt in warn mode: one warning per kind (not again for a day after it was dismissed), nothing cancelled, nothing blocked.
+        V0.11 F4 fix round (FB-15): crit = the critical kind of its push (warn mode's integrity and loss alarms go to the engine's outbox)."""
         W = self.st.setdefault('warnings', {})
         if kind in W: W[kind].update(reason=reason, last=self.clock()); return
         if float((self.st.get('warn_snooze') or {}).get(kind) or 0) > self.clock(): return
         W[kind] = dict(kind=kind, reason=reason, t=self.clock(), last=self.clock())
-        self._event('warn', f'אזהרה (המסחר ממשיך): {reason}. {WARN_RISK.get(kind, "")}', push=push); self.save()
+        self._event('warn', f'אזהרה (המסחר ממשיך): {reason}. {WARN_RISK.get(kind, "")}', push=push, crit=crit); self.save()
 
     def dismiss_warning(self, kind=None, hours=24.):
         with self.lock:
@@ -1405,7 +1436,7 @@ class LiveBot:
         # mode it was only a warning, so two bots sized their buys on one balance (double buys, exposure above V7); it now takes the entry branch
         twe_ = kind == 'twin' and self.halt_mode() == 'warn' and self.safe('twin_entry_always', True)
         if kind in HALT_AUTO and self.halt_mode() == 'warn' and not twe_:
-            with self.lock: self._warn(kind, reason)
+            with self.lock: self._warn(kind, reason, crit=CRIT_WARN.get(kind))       # V0.11 F4 fix round (FB-15): critical in warn mode too
             return
         if kind in HALT_AUTO and (self.halt_mode() == 'entry' or twe_):
             # V0.06 (the research: the books and the exchange disagree, an order the bot did not send, another copy): new buys are blocked
@@ -1856,9 +1887,13 @@ class LiveBot:
         if snap: tot = hold + free
         def add(owner, kind, usd, he, sleeve=None):
             if abs(usd) >= .005: rows.append(dict(owner=owner, kind=kind, usd=round(float(usd), 2), he=he, **({'sleeve': sleeve} if sleeve else {})))
-        by = {}; est = 0.
+        by = {}; est = 0.; ubk_ = self._bal_key() if self.safe('one_free_usd', True) else object()
         for r in H.get('orders') or []:
-            u = float(r.get('held_usd') or 0.); est += u
+            u = float(r.get('held_usd') or 0.)
+            # F4 fix round (FB-20): a buy of the bot sent after the balance read: its hold is not in that read, and it is claimed below as sent
+            # after the read (_unbooked_buys); listed here too it was counted twice
+            if r.get('mine') and (self.st['orders'].get(r.get('cid') or '') or {}).get('bal_n') == ubk_: continue
+            est += u
             if u <= 0: continue
             if r.get('mine'):
                 s = (self.st['orders'].get(r.get('cid') or '') or {}).get('sleeve') or '?'; by[s] = by.get(s, 0.) + u
@@ -1885,11 +1920,18 @@ class LiveBot:
         return dict(ok=no_own <= 0 and over <= .01, total=round(tot, 2), hold=round(hold, 2), free=round(free, 2), rows=rows, no_owner_usd=no_own, over_usd=round(over, 2),
                     unexplained_usd=round(un, 2), tol_usd=round(tol, 2), t=H.get('t'))
 
+    def _gov_hint(self):
+        """V0.11 F4 fix round (FB-20): the engine's waiting requests of this account, as it last told them (gov_hint: (time, {kind: True})); None
+        when it never did or it is older than 5 minutes (then a waiting request's reserve is taken as asked for, as before)"""
+        g = getattr(self, 'gov_hint', None)
+        try: return dict(g[1]) if g and self.clock() - float(g[0]) <= 300 else None
+        except Exception: return None
+
     def _usd_owner_check(self, b):
         """V0.11 F4 (FB-20): the ledger above on every holds check; dollars with no owner on two fresh balance reads in a row (an order that
         filled or was cancelled between the balance read and the order list is not an alarm) are said once a day (push), with the amount and
         the parts, and written to the block ledger (code usd_no_owner). The stage-0 single warning is replaced by this one. Nothing is blocked."""
-        O = self.usd_owners(b); self.st['usd_owners'] = O
+        O = self.usd_owners(b, gov=self._gov_hint()); self.st['usd_owners'] = O
         prev = self.st.get('_usd_noown') or {}; amt = float(O.get('no_owner_usd') or 0.)
         if amt <= 0: self.st.pop('_usd_noown', None); return O
         k_ = self._bal_key()
@@ -1901,7 +1943,7 @@ class LiveBot:
         if self.st.get('_usd_noown_day') != d:
             self.st['_usd_noown_day'] = d; parts_ = '; '.join(f"{r['he']}: {r['usd']:.2f}$" for r in O['rows'] if r['owner'] == 'none')
             self._event('warn', f'{amt:.2f}$ בחשבון בלי בעלים ({parts_}). כל שאר הדולרים מוסברים: '
-                        + ', '.join(f"{r['he']} {r['usd']:.2f}$" for r in O['rows'] if r['owner'] != 'none')[:300] + '. המסחר ממשיך; בדוק באתר (משיכה בטיפול? פקודה מחוץ לבוט?).', push=True, code='usd_no_owner', ctx=dict(sleeve='*', side='*', want_usd=amt))
+                        + ', '.join(f"{r['he']} {r['usd']:.2f}$" for r in O['rows'] if r['owner'] != 'none')[:300] + '. המסחר ממשיך; בדוק באתר (משיכה בטיפול? פקודה מחוץ לבוט?).', push=True, code='usd_no_owner', ctx=dict(sleeve='*', side='*', extra=dict(usd=round(amt, 2))))      # F4 fix round: a note, not a blocked buy
         self.st['_usd_noown'] = dict(bal=k_, usd=amt)
         return O
 
@@ -2345,13 +2387,14 @@ class LiveBot:
         """V0.06: an entry-only block holds until ENTRY_HALT_S (30 minutes) after its cause was last seen."""
         return bool(h.get('entry_only')) and self.clock() - float(h.get('last') or h.get('t') or 0) < ENTRY_HALT_S
 
-    def _entry_gate(self, sleeve=None, pauses=True, sync=True):
+    def _entry_gate(self, sleeve=None, pauses=True, sync=True, quiet=False):
         """V0.11 (S0-02, live.safety.one_gate): the one answer to "may a NEW buy of this sleeve go out now": None, or (gate code, why) of the
         first reason, in this order: a hard halt that stops everything, the stop-mode expectation floor, an entry-only block that still holds
         (the kill switch's, or one of mode 'entry'), the Risk Authority, the PC clock, the order sync (sync=True), a pause (pauses=True), a
         lesson in force (sleeve given). Overrides the user set are honoured. blocked(entry=True), _entry_code, _entry_why and the harvest all
         read it: in V0.10 the harvest counted every STORED halt (an entry-only block that had ended 30 minutes after its cause still stopped
-        its buys while the core bought again) and ignored the kill switch's block, and _entry_why counted an expired expectation block."""
+        its buys while the core bought again) and ignored the kill switch's block, and _entry_why counted an expired expectation block.
+        quiet (V0.11 stage 1, H61 fix round): the same answer with no record written (the harvest gate's paper twin asks it every step)."""
         hs = self._hard()
         hb = next((h for h in hs if h.get('kind') in HALT_BLOCK), None)
         if hb is not None: return ('halt_' + str(hb['kind']), 'עצירה של החשבון')
@@ -2366,7 +2409,7 @@ class LiveBot:
         if ps: return ('pause_' + str(next(iter(ps))), 'השהיה: ' + ' · '.join(ps.values()))
         lb = self._lesson_block(sleeve) if sleeve else None
         if lb: return (lb.get('code') or 'lesson_block', lb['why'])
-        ls_ = self._ls_gate_safe(sleeve) if sleeve else None             # V0.11 F4 (FB-16): the account loss stop ('on' only; shadow records)
+        ls_ = self._ls_gate_safe(sleeve, quiet=quiet) if sleeve else None             # V0.11 F4 (FB-16): the account loss stop ('on' only; shadow records)
         if ls_: return ls_
         return None
 
@@ -2684,6 +2727,10 @@ class LiveBot:
             if self.st.get('_sync_note') != int(self.clock() // 600):
                 self.st['_sync_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: מצב הפקודות בבורסה לא אושר בצעד הזה (קריאת הפקודות נכשלה); תישלח כשהקריאה תצליח', code='sync_unconfirmed', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return None
+        if side == 'buy' and sleeve in LS_SLEEVES and self._ls_on_breached():
+            # V0.11 F4 fix round (FB-16): with the loss stop 'on' (the owner's click) and breached, no buy of its sleeves goes out at all: a lab
+            # chase begun before the breach, a re-send; their entries were already denied. Sells and exits are never asked here
+            self._block('loss_stop', 'עצירת הפסד בחשבון: קנייה של השרוול לא נשלחה', sleeve=sleeve, side='buy', want_usd=qty * (ref0 or 0)); return None
         if side == 'buy' and sleeve not in ('liq', 'test', 'manual') and self._gen_hold():
             # V0.11 (B1 fix round, safety.state_gen_hold): the books came from an older copy of the state file; no new buy until the orders sent after
             # it were looked for on the exchange (orphan_recover), or state_gen_hold_min minutes passed. Sells and exits go on.
@@ -3456,13 +3503,32 @@ class LiveBot:
             # declaration (deferred E45) can be set here too; a value is checked against its type and range (E46: kill_orders_h=0 blocked buys
             # forever, stale_hold_s=0 turned the V0.08 guard off, a negative hv_release_h released at once); widening a limit needs a reason
             import policy as PL
-            known |= PL.live_keys()
+            if reg_ == 'on': known |= PL.live_keys()
+            elif key not in known and key in PL.live_keys():
+                # MB1A fix round: shadow records only: a switch stage 0 did not know stays unknown here, and the acceptance 'on' would give is journaled
+                self._audit('registry', dict(op='would_accept', key=key, value=str(value)[:40]))
         if key not in known: return dict(ok=False, error='מתג לא מוכר')
         if key == 'loss_stop':
             # V0.11 F4 (FB-16): 'on' denies entries, so it comes only from the control page's button (set_loss_stop, with the click's approval)
             if str(value) not in ('off', 'shadow', 'on'): return dict(ok=False, error="ערך לא מוכר (off, shadow או on)")
             if str(value) == 'on' and not _ls: return dict(ok=False, error='אכיפת עצירת ההפסד רק בכפתור בדף הבקרה (באישור בלחיצה)')
             if str(value) == 'off' and str(self._ls_mode()) != 'off' and len(str(reason or '').strip()) < 4: return dict(ok=False, error='כיבוי עצירת ההפסד דורש סיבה (לפחות כמה מילים)')
+            # V0.11 F4 fix round (FB-16): leaving 'on' lets the sleeves in again: only the control page's button (the click, a reason and the
+            # governance wait of enforce.switch_gov), never the generic safety switch
+            if self._ls_mode() == 'on' and str(value) != 'on' and not _ls: return dict(ok=False, error='יציאה מאכיפת עצירת ההפסד רק בכפתור בדף הבקרה (באישור בלחיצה ועם סיבה)')
+        if key in ('loss_stop_pct', 'loss_stop_min_usd'):
+            # V0.11 F4 fix round (FB-16): the stop's limits are checked here whatever enforce.registry says (new in F4: no stage-0 value to keep):
+            # a number in range, a reason to loosen one, and none loosened while it enforces (it would end the enforcement while 'on' still shows)
+            lo_, hi_ = LS_LIMITS[key]
+            try: x_ = float(value)
+            except (TypeError, ValueError): return dict(ok=False, code=BAD_VALUE, error='ערך לא מספרי')
+            if not (lo_ <= x_ <= hi_): return dict(ok=False, code=BAD_VALUE, error=f'ערך מחוץ לטווח ({lo_:g} עד {hi_:g})')
+            c_ = self.safe(key, V006_SAFE[key][0])
+            try: up_ = x_ > float(c_)
+            except (TypeError, ValueError): up_ = True
+            if up_ and self._ls_mode() == 'on': return dict(ok=False, error='בזמן שעצירת ההפסד אוכפת אי אפשר להרחיב את הגבול שלה; החזר אותה לצל בדף הבקרה קודם')
+            if up_ and len(str(reason or '').strip()) < 4: return dict(ok=False, error='הרחבה של גבול עצירת ההפסד דורשת סיבה (לפחות כמה מילים)')
+            value = x_
         d0_ = (DEF.get('safety') or {}).get(key, V006_SAFE.get(key, (None,))[0])
         if d0_ is None and PL is not None: d0_ = (PL.spec('live.safety.' + key) or {}).get('default')
         cur = self.safe(key, d0_)
@@ -3473,7 +3539,7 @@ class LiveBot:
                 if reg_ == 'on': return dict(ok=False, code=r_['code'], error=r_['error'])
             elif reg_ == 'on':
                 value = r_['value']
-                if key != 'loss_stop' and PL.loosens('live.safety.' + key, cur, value) and len(str(reason or '').strip()) < 4: return dict(ok=False, error='הרחבה של גבול בטיחות דורשת סיבה (לפחות כמה מילים)')      # loss_stop keeps its own rules (F4: the click)
+                if key != 'loss_stop' and PL.loosens('live.safety.' + key, cur, value) and len(str(reason or '').strip()) < 4: return self._need_reason(key, cur, value)      # loss_stop keeps its own rules (F4: the click)
         if isinstance(cur, bool) or isinstance(value, bool): value = bool(value)
         if cur is True and value is False and len(str(reason or '').strip()) < 4: return dict(ok=False, error='כיבוי מתג בטיחות דורש סיבה (לפחות כמה מילים)')
         with self.lock:
@@ -3485,6 +3551,17 @@ class LiveBot:
             self._event('safety', f"מתג בטיחות {key}: {cur} → {value}" + (f" (סיבה: {str(reason)[:120]})" if reason else ''), push=value is False and cur is True); self.save()
             self._approve_page('safety', {key: value, 'was': cur, 'reason': str(reason or '')[:120]})      # V0.11 stage 1 (MB1A, T4)
         return dict(ok=True, key=key, value=value, was=cur)
+
+    @staticmethod
+    def _need_reason(key, cur, value):
+        """V0.11 stage 1 (MB1A fix round, enforce.registry): the answer to a change that raises risk and came without a reason, worded for what it
+        is (a switch turned on whose ON raises risk: swing_real, expect_lift, hv_release_gate, manage_manual; a switch turned off; a limit widened),
+        with need_reason so the control page asks for the reason and sends the change again (the first round said "widening a limit" for a switch
+        and the page never asked when turning one on: every click on these switches failed)"""
+        if value is True: e_ = f'הדלקת המתג {key} מגדילה סיכון, ולכן דורשת סיבה (לפחות כמה מילים)'
+        elif value is False: e_ = f'כיבוי המתג {key} דורש סיבה (לפחות כמה מילים)'
+        else: e_ = f'הרחבה של הגבול {key} ({cur} → {value}) מגדילה סיכון, ולכן דורשת סיבה (לפחות כמה מילים)'
+        return dict(ok=False, need_reason=True, error=e_)
 
     def _approve_page(self, kind, limits):
         """V0.11 stage 1 (MB1A, T4, enforce.audit): a setting changed on the owner's page writes its approval record and the account's new
@@ -4162,10 +4239,20 @@ class LiveBot:
         aside for a waiting request are taken out of the core's capital, so the core sells to free them before it comes due). None = room;
         else the reason, with where the dollars are and what to do (V0.09 said only that it is bigger than the free dollars)."""
         q = self.last_quote or {}; px = float(q.get('mid') or 0.)
-        free = self.free_usd(exclude='harvest'); core_usd = float(self.st['core'].get('btc') or 0.) * px
+        free = self.free_usd(exclude='harvest'); core_usd = float(self.st['core'].get('btc') or 0.) * px; seen_ = set()
+        held_ = lambda r_: max(float(r_.get('qty') or 0.) - float(r_.get('filled') or 0.), 0.) * float(r_.get('price') or 0.) * (1 + self._hv_fee())
         for ch in self.st['chases'].values():           # and the dollars its resting buy holds (a maker order can wait minutes before it fills)
             rec = self.st['orders'].get(ch.get('cid') or '') if ch.get('sleeve') == 'core' and ch.get('side') == 'buy' else None
-            if rec and not rec.get('final'): core_usd += max(float(rec.get('qty') or 0.) - float(rec.get('filled') or 0.), 0.) * float(rec.get('price') or 0.) * (1 + self._hv_fee())
+            if rec and not rec.get('final'): core_usd += held_(rec); seen_.add(ch.get('cid'))
+        if wait and self.safe('hv_room_cancelling', True):
+            # V0.11 stage 1 (integration; live.safety.hv_room_cancelling, default on): and the core's buys whose chase has already ended but
+            # whose cancel the exchange has not confirmed yet (a halt, "turn off all real money", a mode change). Until the next read of the
+            # orders (up to one step, 10 s) the exchange still holds their dollars, so they were neither free nor the core's, and a request made
+            # in those seconds was refused ("0.05$ free, 0.00$ of the core") though every dollar was the core's. Counted at the order's price,
+            # as a resting buy above; the cancel returns them to the free dollars, a fill turns them into the core's BTC (an order the books
+            # mark lost is not held by the exchange: not counted). Off: stage 0 (only the buy of a live chase).
+            for cid_, rec in self.st['orders'].items():
+                if cid_ not in seen_ and rec.get('sleeve') == 'core' and rec.get('side') == 'buy' and not rec.get('final') and not rec.get('lost'): core_usd += held_(rec)
         need = bud * (1 + 2 * self._hv_fee()) if wait else bud
         if need <= free + (core_usd if wait else 0.) + 1e-9: return None
         if wait:
@@ -4253,8 +4340,13 @@ class LiveBot:
 
     def _harvest(self, q):
         h = self._hv(); mode = h.get('mode') or 'off'
+        try:                                            # H61 fix round: a step with the ledger off (in memory only): an episode left open is stale
+            if not self._hv_gate_modes()[0]: self._hv_led_off = self.clock()
+        except Exception: pass
         if mode == 'off' and not (h.get('real') or {}).get('lots'):
-            if (h.get('gate') or {}).get('episode') and self._hv_gate_on(): self._hv_gate_end(h, q, 'הקציר כבוי')       # V0.11 stage 1 (H61): the ledger's episode ends with it
+            if h.get('gate') is not None:               # V0.11 stage 1 (H61): the ledger's episode ends with it (fix round: never raises here)
+                try: self._hv_gate_off(h, q)
+                except Exception: self.log('harvest gate', traceback.format_exc()[-300:])
             return
         P = (self.plan or {}).get('harvest') or {}; vol = P.get('vol'); k = float(P.get('k') or 1.); m = float(P.get('m') or 2.); w = float(P.get('widen') or 1.); gate = bool(P.get('gate', True))
         lim = self.venue.limits(); mn = lim.min_usd(q['mid']); fee = self._hv_fee(); why = []
@@ -4524,29 +4616,16 @@ class LiveBot:
         H61-1 (hv_gate_ledger): while the R3 gate holds the real ladder's buys (real money, the account live, hv_test_gate on, the recheck
         failing), a twin of the real ladder as it was when the gate closed buys on live prices with the measured fill model; each lot it buys
         is a skipped buy, written once as a what-would-have-happened record (code hv_test_would). When the gate opens the episode is kept.
-        H61-2/3 (hv_buy_shadow, hv_soft_gate): the paper ladders 'gated', 'buy' and 'soft' (hvgate.trio_step) and one row a day of the gate."""
+        H61-2/3 (hv_buy_shadow, hv_soft_gate): the paper ladders 'gated', 'buy' and 'soft' (hvgate.trio_step) and one row a day of the gate.
+        Fix round: the paper state is checked first (hvgate.repair: a damaged part is dropped and logged once, never raised every step); the
+        ledger's own step is _hv_ledger."""
         import hvgate as HVG
         led, buy_, soft_ = self._hv_gate_modes()
-        G = h.setdefault('gate', {}); now = self.clock(); px = float(q['mid'])
+        G = self._hv_gate_G(h); now = self.clock(); px = float(q['mid'])
         F = HVG.fills(self.fee_model(), self._fill_audit()); G['fills'] = F
         tn = self._hv_test_now(); p_, t_ = HVG.r3_of(tn)
         G['r3'] = dict(passed=p_, t=t_, why=(tn or {}).get('why'), at=now)
-        if led:
-            R = h.get('real'); mode = h.get('mode')
-            closed = bool(R and mode == 'real' and self.st.get('mode') == 'live' and self.safe('hv_test_gate', True) and p_ is False)
-            E = G.get('episode')
-            if closed:
-                if not E:
-                    E = G['episode'] = HVG.episode_start(R, now, px, tn, h.get('n_keep'))
-                    self._hv_ev('gate', f"קציר טווח: המבחן R3 סגר את הקניות ({(tn or {}).get('why') or ''}). מעכשיו נרשמות על נייר הקניות שהשער מדלג עליהן; כסף אמיתי לא זז בגללן")
-                Lt = HVG.load(E['twin'], mfloor); N = Lt.n_allowed(px, mn)
-                for r_ in HVG.episode_step(E, now, q, lo, hi, vol, gate, k, m, w, N, F, min_usd=mn, stop=bool(h.get('stop_buys')), mfloor=mfloor):
-                    self._block('hv_test_would', f"קציר טווח (צל): קנייה של {r_['usd']:.2f}$ ב-{r_['px']:,.1f}$ שהמבחן R3 עצר" + (f" (מדרגה {r_['lv']:,.1f}$, יעד {r_['tp']:,.1f}$)" if r_.get('lv') else ''),
-                                sleeve='harvest', side='buy', want_usd=r_['usd'], key=('hv_test_would', E['since'], r_['id']),
-                                extra=dict(lv=r_.get('lv'), px_fill=r_['px'], tp=r_.get('tp'), lot=r_['id'], episode=E['since'], how=r_['how']))
-            elif E:
-                self._hv_gate_end(h, q, 'המבחן עובר שוב' if p_ is not False else 'הקציר לא בכסף אמיתי' if mode != 'real' else 'החשבון לא בכסף אמיתי' if self.st.get('mode') != 'live'
-                                  else 'שער המבחן (hv_test_gate) כבוי')
+        if led: self._hv_ledger(h, G, q, vol, k, m, w, gate, lo, hi, mn, mfloor, tn, p_, F)
         want = (({'gated', 'buy'} if buy_ else set()) | ({'gated', 'soft'} if soft_ else set()))
         T = G.setdefault('trio', {})
         HVG.trio_sync(T, want, float(h.get('shadow_budget') or 100.), fee, px, now, mfloor)
@@ -4554,34 +4633,229 @@ class LiveBot:
             HVG.trio_step(T, now, q, lo, hi, vol, gate, k, m, w, mn, tn, F, counts=G.setdefault('counts', {}), mfloor=mfloor)
             HVG.r3_log(G, time.strftime('%Y-%m-%d', time.gmtime(now)), tn)
 
-    def _hv_gate_end(self, h, q, why):
-        """H61-1: the ledger's episode ends (the gate opened, or the harvest left real money); its summary is kept (the last 20)"""
+    def _hv_ledger(self, h, G, q, vol, k, m, w, gate, lo, hi, mn, mfloor, tn, p_, F):
+        """H61-1, one step of the gate ledger (fix round). An episode ends:
+        - at once when the real ladder bought a lot during it (its seq moved: the gate was open, or a buy placed before it closed filled; the
+          twin no longer matches the real ladder), the harvest left real money, the account left live, or hv_test_gate was turned off;
+        - when the gate stayed open hvgate.HOLD_S (R3 flaps near its bar, or at the re-mark's validity edge: one episode, not one per flip);
+          it ends at the moment it opened, valued at the price then;
+        - as stale when the ledger did not watch it (its switch was off at a step of this run since the twin's last step, or the previous run
+          went on hvgate.STALE_S after it): what happened meanwhile is unknown, so a new episode starts if the gate is closed now.
+        A new episode starts from the block ledger's start of the closure (closed_since). The twin buys only where the real ladder would buy
+        with R3 passing: the other gates of its chain (_hv_twin_gate) stop it or hold its resting buy, N is kept as the real ladder keeps it
+        (hv_n_sticky) and its target takes the promoted measured minimum. A skipped lot already in the block files is not written again."""
         import hvgate as HVG
-        G = h.get('gate') or {}; E = G.get('episode')
+        now = self.clock(); px = float(q['mid'])
+        R = h.get('real'); mode = h.get('mode'); E = G.get('episode')
+        st_ = self._hv_stale(E)
+        if E and st_:
+            self._hv_gate_end(h, q, st_, until=E.get('open_at') or E.get('last') or E.get('since'), px=E.get('open_px') or E.get('last_px')); E = None
+        if E and int((R or {}).get('seq') or 0) != int(E.get('seq0') or 0):
+            op_ = bool(E.get('open_at'))
+            self._hv_gate_end(h, q, 'המבחן לא סוגר והסולם האמיתי קנה מנה' if op_ else 'קנייה של הסולם האמיתי מלפני שהשער נסגר התמלאה: התאום מתחיל מחדש ממנו',
+                              until=E.get('open_at'), px=E.get('open_px'), opened=op_); E = None
+        end_ = ('הקציר לא בכסף אמיתי' if not (R and mode == 'real') else 'החשבון לא בכסף אמיתי' if self.st.get('mode') != 'live'
+                else 'שער המבחן (hv_test_gate) כבוי' if not self.safe('hv_test_gate', True) else None)
+        closed = end_ is None and p_ is False
+        if E and end_: self._hv_gate_end(h, q, end_, until=E.get('open_at'), px=E.get('open_px')); return
+        if not closed and not E: return
+        if closed:
+            if E and E.get('open_at'): E.pop('open_at', None); E.pop('open_px', None); E['reopened'] = int(E.get('reopened') or 0) + 1
+            if not E:
+                E = G['episode'] = HVG.episode_start(R, now, px, tn, h.get('n_keep'), closed_since=self._hv_closed_since(h, now)); self._hv_wr = (E['since'], set())
+                self._hv_ev('gate', f"קציר טווח: המבחן R3 סגר את הקניות ({(tn or {}).get('why') or ''}). מעכשיו נרשמות על נייר הקניות שהשער מדלג עליהן; כסף אמיתי לא זז בגללן")
+            og_ = self._hv_twin_gate(h); E['also'] = None if og_ is None else dict(code=og_[0], why=str(og_[1])[:160], how=og_[2])
+        else:                                          # the gate is open, within the hold: the real ladder buys by itself; the twin's lots still sell
+            if not E.get('open_at'): E['open_at'] = now; E['open_px'] = px
+            og_ = ('r3_open', 'המבחן לא סוגר עכשיו', 'stop'); E['also'] = None
+        Lt = HVG.load(E['twin'], mfloor); lim = self.venue.limits()
+        N, E['n_keep'] = HVG.n_sticky(Lt, px, lim.min_usd, E.get('n_keep', E.get('n')), on=bool(self.safe('hv_n_sticky', True)))
+        P_ = (self.plan or {}).get('harvest') or {}
+        try: tmr_ = float(P_['target_min']) if (P_.get('target_real') is True and P_.get('target_min') is not None and 0 < float(P_['target_min']) <= 1.) else None
+        except Exception: tmr_ = None
+        wr_ = self._hv_wrote(E)
+        for r_ in HVG.episode_step(E, now, q, lo, hi, vol, gate, k, m, w, N, F, min_usd=mn, stop=bool(h.get('stop_buys')) or (og_ is not None and og_[2] == 'stop'),
+                                   mfloor=mfloor, tmin=tmr_, hold=og_ is not None and og_[2] == 'hold'):
+            if int(r_['id']) in wr_: continue
+            wr_.add(int(r_['id']))
+            self._block('hv_test_would', f"קציר טווח (צל): קנייה של {r_['usd']:.2f}$ ב-{r_['px']:,.1f}$ שהמבחן R3 עצר" + (f" (מדרגה {r_['lv']:,.1f}$, יעד {r_['tp']:,.1f}$)" if r_.get('lv') else ''),
+                        sleeve='harvest', side='buy', want_usd=r_['usd'], key=('hv_test_would', E['since'], r_['id']),
+                        extra=dict(lv=r_.get('lv'), px_fill=r_['px'], tp=r_.get('tp'), lot=r_['id'], episode=E['since'], how=r_['how']))
+        E['last_px'] = px
+        if not closed and now - float(E['open_at']) >= HVG.HOLD_S:
+            self._hv_gate_end(h, q, 'המבחן עובר שוב' if p_ is True else 'למבחן אין תוצאה תקפה עכשיו (הסימון מחדש לא תקף), והשער לא סוגר', until=E['open_at'], px=E.get('open_px'), opened=True)
+
+    def _hv_gate_G(self, h):
+        """H61 fix round: h['gate'] with its shape (hvgate.repair). A damaged part is dropped and logged once per process, so it never
+        raises every step (and the harvest's own step, its dormant record included, goes on)"""
+        import hvgate as HVG
+        G0 = h.get('gate'); G, bad = HVG.repair(G0 if G0 is not None else {})
+        if G is None: G = {}
+        if bad:
+            seen_ = self.__dict__.setdefault('_hv_bad_noted', set())
+            if not set(bad) <= seen_: seen_.update(bad); self.log('harvest gate', 'the paper state of the R3 gate had a damaged part, dropped: ' + ', '.join(bad))
+        h['gate'] = G; return G
+
+    def _hv_gate_off(self, h, q):
+        """H61 fix round: the harvest is off with no real lot: the ledger's episode ends with it (the ledger on only)"""
+        if not self._hv_gate_modes()[0]: return
+        G = self._hv_gate_G(h); E = G.get('episode'); st_ = self._hv_stale(E)
+        if E: self._hv_gate_end(h, q, st_ or 'הקציר כבוי', until=(E.get('open_at') or E.get('last') or E.get('since')) if st_ else E.get('open_at'), px=E.get('open_px') or (E.get('last_px') if st_ else None))
+
+    def _hv_stale(self, E):
+        """H61 fix round: why the open episode was not watched by the ledger since the twin's last step, or None. In this run: a step of the
+        harvest with the ledger off (an in-memory mark, taken here); across a restart: the previous run saved its state more than
+        hvgate.STALE_S after the twin's last step (it ran without the ledger). A restart alone (the PC off) is no gap: nothing was bought."""
+        import hvgate as HVG
+        off_ = self.__dict__.pop('_hv_led_off', None); first_ = not getattr(self, '_hv_led_seen', False); self._hv_led_seen = True
+        if not isinstance(E, dict): return None
+        last_ = float(E.get('last') or E.get('since') or 0.)
+        if off_ is not None: return 'פנקס השער היה כבוי בינתיים: לא ידוע מה קרה בזמן הזה'
+        ps_ = getattr(self, '_prev_saved_at', None)
+        try:
+            if first_ and ps_ is not None and float(ps_) - last_ > HVG.STALE_S: return 'פנקס השער לא רץ בסוף ההפעלה הקודמת: לא ידוע מה קרה בזמן הזה'
+        except Exception: pass
+        return None
+
+    def _hv_twin_gate(self, h):
+        """H61 fix round: the reasons of the real ladder's chain after R3 that would stop its buy now as well, read with no record written:
+        (code, why, 'stop') for those that cancel its resting buy (the entry gate: halts, the Risk Authority, the PC clock, a lesson, the loss
+        stop when it is on; the refusal's backoff), (code, why, 'hold') for those that keep it but send nothing (a lost buy still unresolved, a
+        pause, an order read that failed); None when none holds. The reasons before R3 (paused, the loss cap, D's gate, the volatility, all
+        lots open, the cash for a lot) are the twin's own rule (hvgate.step)."""
+        og_ = self.safe('one_gate', True)
+        if og_:
+            g_ = self._entry_gate('harvest', pauses=False, sync=False, quiet=True)
+            if g_: return g_[0], g_[1], 'stop'
+        else:
+            if any(x['kind'] in HALT_BLOCK + HALT_ENTRY for x in self.st['halts']): return self._entry_code('harvest'), 'עצירה של החשבון', 'stop'
+            rw_ = self._risk_block_why()
+            if rw_: return 'risk_block', rw_, 'stop'
+            if self.st.get('dq_entry'): return 'dq_entry', 'איכות הנתונים: ' + str(self.st['dq_entry']), 'stop'
+        if self.safe('hv_cash_cap', True) and self.clock() < float(h.get('buy_backoff_until') or 0): return 'hv_backoff', 'הבורסה דחתה את הקנייה האחרונה', 'stop'
+        if not og_:
+            lb_ = self._lesson_block('harvest')
+            if lb_: return 'lesson_block', lb_['why'], 'stop'
+            g2_ = self._ls_gate_safe('harvest', quiet=True)
+            if g2_: return g2_[0], g2_[1], 'stop'
+        if self.safe('lost_hold', True) and any(r_.get('sleeve') == 'harvest' and self._lost_wait(r_) for r_ in self.st['orders'].values()): return 'lost_wait', 'הקנייה הקודמת לא נמצאה בבורסה', 'hold'
+        ps_ = self._pauses()
+        if ps_: return 'pause_' + str(next(iter(ps_))), 'השהיה: ' + ' · '.join(str(x) for x in ps_.values()), 'hold'
+        if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'): return 'sync_unconfirmed', 'מצב הפקודות בבורסה לא אושר בצעד הזה', 'hold'
+        return None
+
+    def _hv_blocks(self, t0, code=None):
+        """H61 fix round: this account's block lines of the harvest's buys from t0 (the block files of the months since), oldest first"""
+        out = []; d = f'{self.dir}/blocks'; now = float(self.clock())
+        if not os.path.isdir(d): return out
+        mths = sorted({time.strftime('%Y-%m', time.gmtime(t_)) for t_ in [float(t0) + 86400. * i_ for i_ in range(int(max(0., now - float(t0)) // 86400.) + 2)] + [now]})
+        for m_ in mths:
+            p_ = f'{d}/{m_}.jsonl'
+            if not os.path.isfile(p_): continue
+            with open(p_, encoding='utf-8', errors='replace') as f_:
+                for ln_ in f_:
+                    if '"harvest"' not in ln_ or (code and f'"{code}"' not in ln_): continue
+                    try: r_ = json.loads(ln_)
+                    except Exception: continue
+                    if r_.get('sleeve') == 'harvest' and r_.get('side') in ('buy', '*') and float(r_.get('t') or 0) >= float(t0) and (code is None or r_.get('code') == code) and r_.get('acct') in (None, self.name): out.append(r_)
+        out.sort(key=lambda r_: float(r_.get('t') or 0)); return out
+
+    def _hv_last_real_buy(self, h):
+        """H61 fix round: the last time the real ladder sent or filled a buy (its orders, the archive's tail, its lots), or 0"""
+        t_ = 0.; R = h.get('real') or {}
+        for l_ in list(R.get('lots') or []):
+            try: t_ = max(t_, float(l_.get('t') or 0))
+            except Exception: pass
+        for c_ in list(R.get('closed') or []):
+            try: t_ = max(t_, float(c_.get('t0') or 0))
+            except Exception: pass
+        rows = list(self.st['orders'].values())
+        try:
+            p_ = f'{self.dir}/orders_archive.jsonl'
+            if os.path.isfile(p_):
+                with open(p_, 'rb') as f_:
+                    f_.seek(0, 2); n_ = f_.tell(); f_.seek(max(0, n_ - 262144)); tail_ = f_.read().decode('utf-8', 'replace').split('\n')[1 if n_ > 262144 else 0:]
+                for ln_ in tail_:
+                    if '"harvest"' in ln_:
+                        try: rows.append(json.loads(ln_))
+                        except Exception: pass
+        except Exception: pass
+        for r_ in rows:
+            if isinstance(r_, dict) and r_.get('sleeve') == 'harvest' and r_.get('side') == 'buy':
+                try: t_ = max(t_, float(r_.get('placed') or 0))
+                except Exception: pass
+        return t_
+
+    def _hv_closed_since(self, h, now):
+        """H61 fix round: when the R3 gate began to close the real ladder's buys, from the block ledger: the start of the latest unbroken run of
+        hv_test_fail lines of the harvest (a line of another reason of its buys ends it; the shadow records do not), never before the harvest
+        last changed mode nor before its last real buy was sent or filled; None when the latest line is not hv_test_fail (it closes them now)"""
+        try:
+            fl_ = max(float(h.get('since') or 0.), self._hv_last_real_buy(h)); st_ = None
+            for r_ in reversed(self._hv_blocks(max(fl_, float(now) - 62 * 86400.))):
+                c_ = str(r_.get('code') or '')
+                if c_.endswith('_would'): continue
+                if c_ != 'hv_test_fail': fl_ = max(fl_, float(r_.get('t') or 0)); break
+                t_ = float(r_.get('t') or 0); st_ = min(t_, float(r_.get('since') or t_)) if st_ is None else min(st_, t_, float(r_.get('since') or t_))
+            return None if st_ is None else min(max(st_, fl_), float(now))
+        except Exception: return None
+
+    def _hv_wrote(self, E):
+        """H61 fix round: the lots of this episode already written as hv_test_would (a restart after the line was written but before the state
+        was saved buys the same lot again; the dedupe of _block lives in memory). Read from the block files once per process and episode."""
+        W = getattr(self, '_hv_wr', None)
+        if W is None or W[0] != E.get('since'):
+            ids_ = set()
+            try:
+                for r_ in self._hv_blocks(float(E['since']) - 60., code='hv_test_would'):
+                    if r_.get('episode') == E.get('since') and r_.get('lot') is not None: ids_.add(int(r_['lot']))
+            except Exception: pass
+            W = self._hv_wr = (E.get('since'), ids_)
+        return W[1]
+
+    def _hv_gate_end(self, h, q, why, until=None, px=None, opened=False):
+        """H61-1: the ledger's episode ends; its summary is kept (the last 20). until/px: when it ended and the price then (fix round: the
+        moment the gate opened when it then stayed open, the twin's last step for a stale one); opened: it ended because R3 no longer closes"""
+        import hvgate as HVG
+        G = h.get('gate') or {}; E = G.get('episode') if isinstance(G, dict) else None
         if not E: return None
-        S_ = HVG.episode_close(E, self.clock(), (q or {}).get('mid'), G.get('fills'), why); G.setdefault('episodes', []).append(S_); G['episodes'] = G['episodes'][-HVG.KEEP_EPISODES:]; G.pop('episode', None)
-        self._hv_ev('gate', f"קציר טווח: שער המבחן R3 נפתח ({why}). בזמן שהיה סגור דולגו {S_.get('n') or 0} קניות של {float(S_.get('usd') or 0):.2f}$"
-                            + (f", שוות עכשיו {float(S_['worth']):.2f}$ (נייר)" if S_.get('worth') is not None else ''))
+        t_ = self.clock() if until is None else float(until); px_ = (q or {}).get('mid') if px is None else px
+        S_ = HVG.episode_close(E, t_, px_, G.get('fills'), why); G.setdefault('episodes', []).append(S_); G['episodes'] = G['episodes'][-HVG.KEEP_EPISODES:]; G.pop('episode', None)
+        self._hv_ev('gate', ("קציר טווח: שער המבחן R3 נפתח (" if opened else "קציר טווח: פרק של פנקס שער המבחן R3 נסגר (") + f"{why}). בזמן הפרק דולגו {S_.get('n') or 0} קניות של {float(S_.get('usd') or 0):.2f}$"
+                            + (f", שוות אז {float(S_['worth']):.2f}$ (נייר)" if S_.get('worth') is not None else ''))
         return S_
+
+    def _hv_r3_binding(self, h, R, G):
+        """H61 fix round: R3 is the reason the real ladder does not buy now (no earlier reason of its chain holds): the stored gate code, or,
+        with fit_min and hv_release_v2 both off (no code stored), the earlier reasons read from the state"""
+        if self._nbc_on(): return h.get('no_buy_code') == 'hv_test_fail'
+        P = (self.plan or {}).get('harvest') or {}
+        return bool((G.get('r3') or {}).get('passed') is False and self.safe('hv_test_gate', True) and h.get('mode') == 'real' and not h.get('stop_buys') and P.get('gate', True)
+                    and P.get('vol') is not None and int((R or {}).get('n_allowed') or 0) > len((R or {}).get('lots') or []))
 
     def _hv_gate_view(self, h, px, R):
         """the panel's part of H61 (None when every H61 switch is off: the panel of stage 0)"""
         led, buy_, soft_ = self._hv_gate_modes()
         if not (led or buy_ or soft_): return None
         import hvgate as HVG
-        G = h.get('gate') or {}; F = G.get('fills')
-        out = dict(r3=G.get('r3'), fills=F, modes=dict(ledger=led, buy='shadow' if buy_ else 'off', soft='shadow' if soft_ else 'off'), t_sig=HVG.T_SIG, soft_size=HVG.SOFT_SIZE)
+        G = h.get('gate'); G = G if isinstance(G, dict) else {}; F = G.get('fills') if isinstance(G.get('fills'), dict) else None
+        out = dict(r3=G.get('r3') if isinstance(G.get('r3'), dict) else None, fills=F, modes=dict(ledger=led, buy='shadow' if buy_ else 'off', soft='shadow' if soft_ else 'off'), t_sig=HVG.T_SIG, soft_size=HVG.SOFT_SIZE)
         if led:
-            out['ledger'] = HVG.episode_view(G.get('episode'), px, F, now=self.clock()); out['episodes'] = (G.get('episodes') or [])[-5:][::-1]
-            if R and h.get('mode') == 'real' and ((G.get('r3') or {}).get('passed') is False or h.get('no_buy_code') == 'hv_test_fail'):
-                # the next buy if the test passes: the real ladder's own next level and lot (hv_view's numbers), and the cash a release gave back
+            try: out['ledger'] = HVG.episode_view(G.get('episode'), px, F, now=self.clock())
+            except Exception: out['ledger'] = None
+            out['episodes'] = [e_ for e_ in (G.get('episodes') if isinstance(G.get('episodes'), list) else [])[-5:][::-1] if isinstance(e_, dict)]
+            if R and h.get('mode') == 'real' and self._hv_r3_binding(h, R, G):
+                # the next buy if the test passes: the real ladder's own next level and lot (hv_view's numbers), and the cash a release gave back;
+                # fix round: only while R3 is the reason (not all lots open, D's gate, the loss cap...), with another gate that would still stop it
                 out['next_if_pass'] = dict(level=R.get('next_level'), size=R.get('next_size'), now=R.get('next_now'), n_allowed=R.get('n_allowed'), cash=R.get('cash'),
-                                           released=(h.get('released') or {}).get('usd'))
+                                           released=(h.get('released') or {}).get('usd'), also=((G.get('episode') or {}).get('also') if isinstance(G.get('episode'), dict) else None))
         if buy_ or soft_:
-            T = G.get('trio') or {}; tv = {}
+            T = G.get('trio') if isinstance(G.get('trio'), dict) else {}; tv = {}
             for v in HVG.VARIANTS:
-                if T.get(v): tv[v] = dict(HVG.ladder_view(T[v], px) or {}, last_code=T[v].get('last_code'), code_he=HVG.CODE_HE.get(T[v].get('last_code')), he=HVG.V_HE[v], family=HVG.FAM_KEY[v])
-            out['trio'] = tv; out['counts'] = G.get('counts'); out['r3_days'] = (G.get('r3_days') or [])[-60:]
+                try:
+                    if isinstance(T.get(v), dict): tv[v] = dict(HVG.ladder_view(T[v], px) or {}, last_code=T[v].get('last_code'), code_he=HVG.CODE_HE.get(T[v].get('last_code')), he=HVG.V_HE[v], family=HVG.FAM_KEY[v])
+                except Exception: pass
+            out['trio'] = tv; out['counts'] = G.get('counts'); out['r3_days'] = (G.get('r3_days') if isinstance(G.get('r3_days'), list) else [])[-60:]
         return out
 
     def hv_view(self, q):
@@ -4721,7 +4995,7 @@ class LiveBot:
             self.st['guard'] = dict(days=round(days, 2), ratio=round(r, 4), halt_floor=hf, warn_floor=wf, halt_usd=None if hf is None else round(lvl(hf), 2), warn_usd=None if wf is None else round(lvl(wf), 2))
             if hf is not None and r < hf and self.st.get('flow_cand') and self.safe('flows_in_guards', True): pass      # a deposit/withdrawal being confirmed: decide on the next read
             elif hf is not None and r < hf: self.halt('expect', f'השווי {eq:.2f}$ מתחת לרצפת הציפייה ({lvl(hf):.2f}$): המציאות גרועה ממה שהמודל מאפשר. אין כניסות חדשות; יציאות ממשיכות.', cancel=False)
-            elif wf is not None and r < wf and self.st.get('_warned') != d: self.st['_warned'] = d; self._event('warn', f'אזהרה: השווי {eq:.2f}$ מתחת לקו האזהרה ({lvl(wf):.2f}$). המסחר ממשיך.', push=True)
+            elif wf is not None and r < wf and self.st.get('_warned') != d: self.st['_warned'] = d; self._event('warn', f'אזהרה: השווי {eq:.2f}$ מתחת לקו האזהרה ({lvl(wf):.2f}$). המסחר ממשיך.', push=True, crit='loss')      # F4 fix round (FB-15): a real-money loss
             if self.safe('expect_lift', False): self._expect_lift(r, wf)        # V0.11 (S0-02): off by default (stop mode waits for the user)
         tw = (pl.get('twin') or {}); ci_ = None
         if self.safe('div_core_only', True):
@@ -5121,6 +5395,8 @@ class LiveBot:
             et = self._experiment_target(eq)
             if et is None: c['pending'] = False; return
             want = et[0] * et[1] / q['mid']
+            try: want = self._ls_exp_cap(want, eq, q)            # V0.11 F4 fix round (FB-16): 'on' and breached: never above V7ns (never raised)
+            except Exception: pass
         else:
             t_ = c['target']
             try: cap_ = self._ls_core_cap(t_)               # V0.11 F4 (FB-16): 'on' and breached: a core above V7ns comes down to it (never up)
@@ -5258,12 +5534,46 @@ class LiveBot:
         m = str(self.safe('loss_stop', 'shadow') or 'off').lower()
         return m if m in ('off', 'shadow', 'on') else 'shadow'
 
+    def _ls_lim(self, key):
+        """F4 fix round (FB-16): loss_stop_pct or loss_stop_min_usd as the stop uses it: the set value within LS_LIMITS, the default when it is not a number"""
+        lo_, hi_ = LS_LIMITS[key]
+        try: x_ = float(self.safe(key, V006_SAFE[key][0]))
+        except (TypeError, ValueError): x_ = float(V006_SAFE[key][0])
+        return min(max(x_ if x_ == x_ else float(V006_SAFE[key][0]), lo_), hi_)
+
+    def _ls_on_breached(self):
+        """the loss stop enforces now: 'on' (the owner's click), breached, real money"""
+        try: return self._ls_mode() == 'on' and bool((self.st.get('loss_stop') or {}).get('breached')) and self.st.get('mode') == 'live'
+        except Exception: return False
+
+    def _ls_cancel_buys(self):
+        """V0.11 F4 fix round (FB-16): 'on' and breached: the sleeves fall back to V7ns, as if they were in shadow for new risk: their resting buys
+        are cancelled (a swing entry resting up to 24 hours, a lab chase's order) and their buy chases end; the harvest cancels its own (no_buy).
+        Sells, exits and the lots' take-profits stay. Returns how many orders were cancelled."""
+        n = 0; usd = 0.
+        def left_usd(r): return max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) * float(r.get('price') or 0.)
+        for k, ch in list(self.st['chases'].items()):
+            if ch.get('side') == 'buy' and ch.get('sleeve') in LS_SLEEVES:
+                rec = self.st['orders'].get(ch.get('cid') or '')
+                if rec and not rec.get('final'): usd += left_usd(rec); self._cancel(rec, why='עצירת הפסד בחשבון'); n += 1
+                self._chase_end(ch, 'עצירת הפסד בחשבון'); del self.st['chases'][k]
+        for rec in list(self.st['orders'].values()):
+            if rec.get('side') == 'buy' and rec.get('sleeve') in ('swing', 'lab') and not rec.get('final') and not rec.get('external') and not rec.get('cancel_req'):
+                usd += left_usd(rec); self._cancel(rec, why='עצירת הפסד בחשבון'); n += 1
+        if n: self._block('loss_stop', f'עצירת הפסד בחשבון: {n} פקודות קנייה של השרוולים בוטלו', sleeve='*', side='buy', want_usd=usd)
+        return n
+
     def _ls_positions(self, q, b):
         """the sleeves' BTC (LS_SLEEVES) and the core's BTC away from the plain V7ns target (its target, with the conservative scale and the dial,
         less V7ns's with the dial; 0 when either is unknown or the core runs an experiment), at this mid"""
         sl = dict(swing=float(self.st['swing'].get('lot', 0.) or 0.), lab=float(self.st['lab'].get('lot', 0.) or 0.), harvest=float(self.hv_btc() + self.hv_pending_btc()))
         tw = (self.plan or {}).get('twin') or {}; v7 = tw.get('v7_target'); ct = (self.st.get('core') or {}).get('target'); dev = 0.
-        if v7 is not None and ct is not None and self.st.get('core_mode', 'v7') != 'experiment':
+        if v7 is not None and self.st.get('core_mode', 'v7') == 'experiment':
+            # F4 fix round (FB-16): an experiment runs the core away from V7ns with real money: its BTC (the experiment's target on its budget,
+            # read without changing the experiment's state) against V7ns's on the account counts too, and 'on' caps it (_ls_exp_cap)
+            eq = float(self.eq_used(q, b) or 0.); dl = float(self.dial() or 1.); xb = self._ls_exp_btc(eq, q)
+            if xb is not None: dev = xb - float(v7) * dl * eq / float(q['mid'])
+        elif v7 is not None and ct is not None and self.st.get('core_mode', 'v7') != 'experiment':
             eq = float(self.eq_used(q, b) or 0.); dl = float(self.dial() or 1.); sc = float(self.core_scale() or 1.)
             cap = self._ls_core_cap(ct)                    # 'on' and breached: the core follows V7ns from then (its deviation is what is left)
             dev = ((float(cap) if cap is not None else float(ct)) * sc - float(v7)) * dl * eq / float(q['mid'])
@@ -5287,7 +5597,7 @@ class LiveBot:
             pnl += sum(float(f_[0]) * (mid - float(f_[1])) - float(f_[2]) for f_ in L.get('fills') or [])
             L['cum'] = round(float(L.get('cum') or 0.) + pnl, 6); L['peak'] = round(max(float(L.get('peak') or 0.), L['cum']), 6)
         sl, dev = self._ls_positions(q, b); eq = float(self.eq_used(q, b) or self.equity(q, b) or 0.)
-        lim = max(float(self.safe('loss_stop_min_usd', 1.) or 0.), float(self.safe('loss_stop_pct', 3.) or 0.) / 100. * eq)
+        lim = max(self._ls_lim('loss_stop_min_usd'), self._ls_lim('loss_stop_pct') / 100. * eq)       # F4 fix round: within LS_LIMITS (a hand-edited file)
         dd = round(float(L.get('peak') or 0.) - float(L.get('cum') or 0.), 6)
         L.update(n=key, px=mid, sl={k: round(v, 10) for k, v in sl.items()}, dev=round(dev, 10), fills=[], t=self.clock(), dd=dd, limit=round(lim, 4), eq=round(eq, 2), mode=mode)
         h = L.setdefault('hist', [])
@@ -5299,8 +5609,12 @@ class LiveBot:
                    + ('בצל: לא השתנה דבר. היה עוצר: ' if mode == 'shadow' else 'השרוולים לא נכנסים לפוזיציות חדשות, והליבה חוזרת ליעד של V7ns אם היא מעליו: ')
                    + (', '.join(SLEEVE_HE.get(s, s) for s in act_) or 'אין שרוול פעיל') + (f'; הליבה {cx_:+.2f}$ מול V7ns' if abs(cx_) >= .01 else '')
                    + '. יציאות ממשיכות תמיד. איפוס: בדף הבקרה.')
-            self._event('warn' if mode == 'shadow' else 'halt', tx_, push=True, code='loss_stop_would' if mode == 'shadow' else 'loss_stop', ctx=dict(sleeve='*', side='buy', want_usd=round(dd, 2)))
+            # F4 fix round (FB-16/FB-20): the breach is a note in the block ledger (loss_stop_breach: not a blocked buy of the drop's dollars);
+            # the would-deny lines of the sleeves (loss_stop_would) and the denials (loss_stop) are written where an entry asks
+            self._event('warn' if mode == 'shadow' else 'halt', tx_, push=True, code='loss_stop_breach', crit='loss' if mode == 'on' else None,
+                        ctx=dict(sleeve='*', side='*', extra=dict(ls_mode=mode, dd=round(dd, 2), limit=round(lim, 2), cum=round(float(L['cum']), 2))))
             if mode == 'on': self.st['core']['pending'] = True
+        if mode == 'on' and L.get('breached'): self._ls_cancel_buys()
         return L
 
     def _ls_active(self, s):
@@ -5310,7 +5624,7 @@ class LiveBot:
         if s == 'lab': return bool(self.cfg.get('lab_rules'))
         return False
 
-    def _loss_stop_gate(self, sleeve):
+    def _loss_stop_gate(self, sleeve, quiet=False):
         """V0.11 F4 (FB-16): the loss stop's answer for a new entry of `sleeve`: ('loss_stop', why) when it is 'on' and breached and the sleeve is
         one of LS_SLEEVES; None otherwise. In shadow a breached stop writes the would-deny line (code loss_stop_would, at most one per sleeve in 5
         minutes, as every gate line) and allows. Never for the core, the range buy, a sale or an exit (only new entries ask here)."""
@@ -5318,13 +5632,14 @@ class LiveBot:
         mode = self._ls_mode(); L = self.st.get('loss_stop') or {}
         if mode == 'off' or not L.get('breached') or self.st.get('mode') != 'live': return None
         why = f"עצירת הפסד בחשבון: ירידה של {float(L['breached'].get('dd') or 0):.2f}$ מול V7ns (הגבול {float(L['breached'].get('limit') or 0):.2f}$)"
+        if mode == 'shadow' and quiet: return None                     # H61 fix round: asked by the paper twin (no record)
         if mode == 'shadow': self._block('loss_stop_would', '(צל) ' + why, sleeve=sleeve, side='buy'); return None
         return ('loss_stop', why)
 
-    def _ls_gate_safe(self, sleeve):
+    def _ls_gate_safe(self, sleeve, quiet=False):
         """_loss_stop_gate that never raises: an error is no answer in shadow (nothing changes) and a denial when the stop is 'on' (fail closed:
         a broken safety input never adds risk; exits never ask here)"""
-        try: return self._loss_stop_gate(sleeve)
+        try: return self._loss_stop_gate(sleeve, quiet=quiet)
         except Exception:
             try: return ('loss_stop', 'עצירת הפסד בחשבון: הבדיקה נכשלה') if self._ls_mode() == 'on' and sleeve in LS_SLEEVES and self.st.get('mode') == 'live' else None
             except Exception: return None
@@ -5337,6 +5652,22 @@ class LiveBot:
         if v7 is None or t is None: return None
         sc = float(self.core_scale() or 1.)
         return float(v7) / sc if float(t) * sc > float(v7) + 1e-12 and sc > 0 else None
+
+    def _ls_exp_btc(self, eq, q):
+        """the experiment's BTC as _core sizes it (its target on min(equity, budget)), read only; None when it waits for a plan"""
+        ex = self.st.get('experiment') or {}; pe = (self.plan or {}).get('experiment') or {}
+        if ex.get('state') != 'on': return 0.
+        if pe.get('id') != ex.get('id') or pe.get('target') is None: return None
+        use = min(float(eq), float(ex.get('budget_usd') or 0.) or float(eq))
+        return float(min(1., max(0., pe['target']))) * use / float(q['mid'])
+
+    def _ls_exp_cap(self, want, eq, q):
+        """F4 fix round (FB-16): 'on' and breached: an experiment's BTC above the V7ns target comes down to it (never raised); else want as it is"""
+        if not self._ls_on_breached(): return want
+        v7 = ((self.plan or {}).get('twin') or {}).get('v7_target')
+        if v7 is None: return want
+        cap = float(v7) * float(self.dial() or 1.) * float(eq) / float(q['mid'])
+        return cap if want > cap + 1e-12 else want
 
     def loss_stop_view(self):
         L = dict(self.st.get('loss_stop') or {}); L.pop('fills', None); L['mode'] = self._ls_mode(); L['sleeves'] = list(LS_SLEEVES)
@@ -5351,6 +5682,8 @@ class LiveBot:
         if m == 'on' and not _consent('loss_stop', confirm): return dict(ok=False, error=_consent_err('loss_stop'), need_confirm=True)
         if self._ls_mode() == 'on' and m != 'on' and not _consent('loss_stop', confirm):
             return dict(ok=False, error=_consent_err('loss_stop'), need_confirm=True)      # leaving 'on' lets the sleeves in again: the owner's click too
+        if self._ls_mode() == 'on' and m != 'on' and len(str(reason or '').strip()) < 4:
+            return dict(ok=False, error='יציאה מאכיפת עצירת ההפסד דורשת סיבה (לפחות כמה מילים)', need_reason=True)      # F4 fix round: section 0.2
         r = self.set_safety('loss_stop', m, reason, _ls=True)
         if r.get('ok') and m == 'on' and (self.st.get('loss_stop') or {}).get('breached'): self.st['core']['pending'] = True
         return r
@@ -5870,10 +6203,11 @@ class LiveBot:
             out.update(model_bp=round((float(F['taker']) + .0005) * 1e4, 1)); return out
         km_ = [r for r in rows if r['c'].get('maker') is not None]; Wk = sum(r['w'] for r in km_)
         ar_ = [dict(r, x=(r['a'] if r['a'] is not None else r['s'])) for r in rows if (r['a'] if r['a'] is not None else r['s']) is not None]
-        out.update(slip_bp=wav(B, 's'), fee_bp=wav(B, 'f'), cost_bp=None if not B else round(sum((r['s'] + r['f']) * r['w'] for r in B) / W, 2),
-                   model_bp=wav(B, 'm') if B else round((float(F['taker']) + .0005) * 1e4, 1),
+        Wx_ = sum(r['w'] for r in ar_)          # F4 fix round (FB-19): rows of no value (qty 0) give no division by zero (None, as an empty table)
+        out.update(slip_bp=wav(B, 's'), fee_bp=wav(B, 'f'), cost_bp=None if not B or W <= 0 else round(sum((r['s'] + r['f']) * r['w'] for r in B) / W, 2),
+                   model_bp=wav(B, 'm') if B and W > 0 else round((float(F['taker']) + .0005) * 1e4, 1),
                    shortfall_bp=wav(ar_, 'x'), arrival_fills=sum(1 for r in rows if r['a'] is not None),
-                   total_shortfall_bp=None if not ar_ else round((sum((r['x'] + r['f']) * r['w'] for r in ar_) + miss) / sum(r['w'] for r in ar_), 2),
+                   total_shortfall_bp=None if not ar_ or Wx_ <= 0 else round((sum((r['x'] + r['f']) * r['w'] for r in ar_) + miss) / Wx_, 2),
                    maker_pct=(round(sum(r['w'] for r in km_ if r['c'].get('maker')) / Wk * 100, 1) if Wk else None),
                    by_sleeve={k: dict(fills=sum(1 for r in rows if r['c']['sleeve'] == k), slip_bp=wav([r for r in B if r['c']['sleeve'] == k], 's')) for k in sorted({r['c']['sleeve'] for r in rows})})
         if out['model_bp'] is not None: out['model_bp'] = round(out['model_bp'], 1)
@@ -5886,6 +6220,26 @@ class LiveBot:
                 new_ = [str(x) for x in k['lab_rules'] if str(x) not in set(self.cfg.get('lab_rules') or [])]
                 if new_ and not _consent('lab_rule', confirm):     # 9.9.2: removing a rule needs no phrase, adding one does
                     return dict(ok=False, error=f'הוספת כלל מעבדה לכסף אמיתי ({", ".join(new_[:3])}) דורשת אישור בלחיצה ({LAB_CONFIRM})', need_confirm=LAB_CONFIRM)
+            reg_ = self._en('registry')
+            if reg_ != 'off':
+                # V0.11 stage 1 (MB1A fix round, M1, enforce.registry): the caps are declared limits (policy.LIMITS, the same bounds as the clamp
+                # below). The clamp keeps a value in its declared range, so a dial of 3 is 1 and a dial of 0 is 0.05, as before; but a negative or
+                # NaN capital or order cap became 0, which means "no cap": a mistyped value removed the cap. A value that fails its declaration
+                # and that the clamp would turn into "off" (0 of a cap where 0 = none), looser than the limit now, is refused (code bad_value /
+                # bad_type); every other clamp applies as before, so a save that lowers risk is never refused. shadow: recorded (would_refuse)
+                # and applied as before; off: stage 0
+                import policy as PL
+                for n_, lo_, hi_ in RISK_BOUNDS:
+                    if k.get(n_) is None: continue
+                    r_ = PL.validate('live.' + n_, k[n_])
+                    if r_['ok']: continue
+                    try: c_ = min(hi_, max(lo_, float(k[n_])))
+                    except Exception: continue                  # not a number: the error below, as before
+                    if not ((PL.spec('live.' + n_) or {}).get('zero_off') and c_ == 0): continue      # kept in range by the clamp, as before
+                    cur_ = self.dial() if n_ == 'risk_dial' else self.cfg.get(n_, (PL.spec('live.' + n_) or {}).get('default'))
+                    if not PL.loosens('live.' + n_, cur_, c_): continue
+                    self._audit('registry', dict(op='refused' if reg_ == 'on' else 'would_refuse', key=n_, value=str(k[n_])[:40], code=r_['code'], to=c_))
+                    if reg_ == 'on': return dict(ok=False, code=r_['code'], error=r_['error'] + ' (הערך היה הופך לגבול רופף יותר מהנוכחי)')
             low_ = None
             if k.get('max_order_usd') is not None and self.safe('cap_min_floor', True):
                 # V0.11 (S0-04): a cap of one order under the exchange's minimum refused every order (exits too); refused here, before anything changes.
@@ -5904,7 +6258,7 @@ class LiveBot:
                     if not same_: return dict(ok=False, error=f'תקרת פקודה אחת של {mo_:g}$ קטנה מהמינימום של הבורסה: לפחות {need_:.2f}$, או 0 בלי תקרה')
                     low_ = f'תקרת הפקודה השמורה ({mo_:g}$) קטנה מהמינימום של הבורסה עכשיו: קניות לא יוצאות, מכירות לא נחתכות מתחת למינימום. לתיקון: לפחות {need_:.2f}$, או 0 בלי תקרה'
             was_ = (self.dial(), float(self.cfg.get('max_equity_usd') or 0))
-            for n_, lo, hi in (('risk_dial', .05, 1.), ('max_equity_usd', 0., 1e9), ('max_order_usd', 0., 1e9), ('lab_trial_share', 0., .5), ('reprice_minutes', 1., 240.)):
+            for n_, lo, hi in RISK_BOUNDS:
                 if k.get(n_) is not None:
                     try: self.cfg[n_] = min(hi, max(lo, float(k[n_])))
                     except Exception: return dict(ok=False, error=f'ערך לא תקין: {n_}')

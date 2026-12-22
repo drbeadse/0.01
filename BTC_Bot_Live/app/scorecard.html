@@ -50,7 +50,7 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <!--X28--><section id="x28card" data-x28="overview"></section><script src="/x28.js" defer></script><!--/X28--><section id="goalsec"><h2>דירוג מול המטרה (הבוט מחשב אותו בעצמו)</h2><div class="m" id="goalnote"></div><div class="g" id="goalcards"></div><div class="c w"><table><thead><tr><th>תחום</th><th>ציון</th><th class="wrap">מה נתן נקודות</th><th class="wrap">מה יעלה אותו ל-8</th></tr></thead><tbody id="goalrows"></tbody></table></div></section>
 <script>
 (function(){const g=id=>document.getElementById(id);
-async function goalLoad(){let D;try{D=await (await fetch('/api/goal',{cache:'no-store'})).json()}catch(e){return}if(!D||!D.ok)return;
+async function goalLoad(){let D;try{D=await (await fetch('/api/goal',{cache:'no-store'})).json()}catch(e){return}if(D&&D.computing){setTimeout(goalLoad,3000);return}if(!D||!D.ok)return;
  g('goalnote').textContent=D.note||'';const C=g('goalcards');C.replaceChildren();
  let B=null;try{B=(await (await fetch('/api/basepoint',{cache:'no-store'})).json()).since}catch(e){}
  [['הדירוג האמיתי (המסחר עצמו)',D.real+' / 10'],['תשתית (נתונים, מחקר, בטיחות)',D.infra+' / 10'],['היעד',D.target]].concat(B&&B.ok&&B.rating_real&&B.rating_real.was!=null?[['מאז נקודת הבסיס ('+B.base.day+')',B.rating_real.was+' ← '+B.rating_real.now]]:[]).concat((D.lowest||[]).map(x=>['נמוך: '+x.he,x.score])).forEach(([l,v])=>{const d=document.createElement('div');d.className='c';const a=document.createElement('div');a.className='l';a.textContent=l;const b=document.createElement('div');b.className='k';b.textContent=v;d.append(a,b);C.appendChild(d)});

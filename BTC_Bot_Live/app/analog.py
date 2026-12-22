@@ -257,6 +257,7 @@ def run(store, m, log=None):
     """The hourly job: update both grids, query the newest hourly row (1h..3d) and the newest daily row (7d, 30d). Returns the page dict."""
     t0 = time.time(); out = dict(label=LABEL, prereg_sha256=PREREG_SHA, k=K, fset='A', made=time.strftime('%Y-%m-%d %H:%M', time.gmtime()), grids={})
     for g, hz in (('hourly', ['1h', '4h', '1d', '3d']), ('daily', ['7d', '30d'])):
+        _rcheck()                                                # V0.11 F3 fix round (FB-13): one grid at a time, never beside the money step
         d = store.update(m, g); r = len(d['t']) - 1
         if r < 0: out['grids'][g] = dict(error='אין נתונים'); continue
         rows, dist = neighbours(store, g, d, r)
@@ -268,3 +269,12 @@ def run(store, m, log=None):
                                fills=fills(d, rows) if g == 'hourly' else None, nearest=near, dist_median=round(float(np.median(dist)), 3), rows_in_dataset=int(len(d['t'])),
                                years=pd.Series(pd.to_datetime(T, unit='s', utc=True).year).value_counts().sort_index().to_dict())
     out['secs'] = round(time.time() - t0, 1); return out
+
+
+def _rcheck():
+    """V0.11 F3 fix round (FB-13): between two units of this research work, wait while the engine's money step runs, and while the executors
+    apply its plans (health.research_checkpoint: only in a research job's thread; elsewhere, and outside the engine, it returns at once)."""
+    try:
+        import health as _H
+        _H.research_checkpoint()
+    except Exception: pass

@@ -126,6 +126,7 @@ def extra(home, fee_pct=.25, days=7):
 def run(home, fee_pct=.25):
     res = dict(made=time.strftime('%Y-%m-%d %H:%M', time.gmtime()), fee_pct=fee_pct, streams={})
     for s in ('bitstamp', 'binance', 'cex'):
+        _rcheck()                                                # V0.11 F3 fix round (FB-13): one exchange at a time, never beside the money step
         d, nd = load(home, s)
         if d is None or len(d) < 500: res['streams'][s] = dict(days=nd, status='אין עדיין הקלטות' if not nd else 'אוסף'); continue
         a = analyse(d); best = max((v.get('breakeven_fee_pct', -9) for v in a['horizons'].values()), default=-9)
@@ -137,3 +138,12 @@ def run(home, fee_pct=.25):
         json.dump(res, open(f'{home}/state/obmodel.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(f'{home}/state/obmodel.json.tmp', f'{home}/state/obmodel.json')
     except Exception: pass
     return res
+
+
+def _rcheck():
+    """V0.11 F3 fix round (FB-13): between two units of this research work, wait while the engine's money step runs, and while the executors
+    apply its plans (health.research_checkpoint: only in a research job's thread; elsewhere, and outside the engine, it returns at once)."""
+    try:
+        import health as _H
+        _H.research_checkpoint()
+    except Exception: pass

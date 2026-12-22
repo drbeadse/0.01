@@ -20,6 +20,14 @@ if not defined PY (
   pause >nul
   exit /b 1
 )
+rem V0.11 (FB-18 fix round): after a rollback the program in place is the older one; one without --rollback is not asked (it would fail).
+findstr /c:"--rollback" "%HERE%app\upgrade.py" >nul 2>nul
+if errorlevel 1 (
+  echo The program in this folder is the version from before the upgrade and has no rollback ^(the rollback already ran^).
+  echo To upgrade again, run UPGRADE.cmd in the new version's folder.
+  pause
+  exit /b 2
+)
 "%PY%" -I "%HERE%app\upgrade.py" --rollback %*
 echo.
 pause

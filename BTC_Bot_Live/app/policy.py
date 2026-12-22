@@ -104,9 +104,15 @@ MARGIN_EXTRA = {
     'strict_parse': (True, "מרג'ין: תשובה של הבורסה שלא מובנת נדחית"),
     'plan_max_age_s': (0, "מרג'ין: אין פעולה חדשה כשהתוכנית ישנה מזה (0 = כבוי)"), 'px_max_age_s': (0, "מרג'ין: אין פעולה חדשה כשהמחיר החי ישן מזה (0 = כבוי)"),
     'risk_gate': (True, "מרג'ין: רשות הסיכון חוסמת כניסות"),
+    # V0.11 stage 1 (MB1A fix round): the four margin.DEF['safety'] keys margin.py reads through its local alias S = self.safe (the first scan missed them)
+    'caps_on_fresh_px': (True, "מרג'ין: תקרות ההפסד נבדקות על מחיר טרי גם כשהתוכנית ישנה"),
+    'gone_reads': (3, "מרג'ין: אחרי כמה קריאות טריות ברצף בלי פוזיציה השורט שבספרים נחשב סגור (0 = קריאה אחת, 9.9.2)"),
+    'halted_reconcile': (True, "מרג'ין: גם בעצירה הבוט משווה לבורסה (שורט שנסגר באתר נרשם)"),
+    'open_timeout_s': (600, "מרג'ין: פתיחה שלא אושרה נמחקת רק בקריאה שנעשתה כך וכך שניות אחריה"),
 }
 MARGIN_NUM = {'read_fail_close_n': ('int', 1, 100, False, 'up', False), 'read_fail_close_s': ('float', 0., 86400., True, 'up', False),
-              'plan_max_age_s': ('float', 60., 86400., True, 'up', True), 'px_max_age_s': ('float', 10., 86400., True, 'up', True)}
+              'plan_max_age_s': ('float', 60., 86400., True, 'up', True), 'px_max_age_s': ('float', 10., 86400., True, 'up', True),
+              'gone_reads': ('int', 1, 100, True, 'down', True), 'open_timeout_s': ('float', 0., 86400., True, 'down', True)}
 # the engine's switches read with ES() that ENGINE_V006 does not list (deferred E45 for the engine): default, Hebrew
 ENGINE_EXTRA = {
     'arena': (True, 'הזירה ומחולל הכללים (מוקפא ב-freeze)'), 'attrib': (True, 'פירוק התשואה של החשבון מול V7'), 'autoresearch': (True, 'המחקר האוטומטי'),
@@ -128,6 +134,8 @@ ENGINE_EXTRA = {
     'view_cache_routes': ([], 'תצוגות שנשמרות במטמון'), 'view_money_wait_s': (120, 'כמה שניות תצוגה ממתינה לנתיב הכסף'), 'view_ttl': ({}, 'גיל מרבי לכל תצוגה במטמון'),
     'view_workers': (2, 'חוטי חישוב של התצוגות'), 'ws_coalesce': (True, 'התראה אחת על ניתוק המחיר החי'), 'ws_down_alert_s': (60, 'אחרי כמה שניות ניתוק מדווח'),
     'x28_max_age_s': (900, 'גיל מרבי של תמונת 28 הטווחים'),
+    # V0.11 stage 1 (MB1A fix round): read straight from conf at the engine's import (Windows only; the first scan looked for ES() and cfgv() only)
+    'replace_retry': (True, 'ב-Windows: החלפת קובץ שנכשלה כי תוכנה אחרת תופסת אותו לרגע מנוסה שוב'),
 }
 ENGINE_NUM = {'exit_cancel_wait_s': ('float', 0., 600., True, None, False), 'forecast_check_n': ('int', 0, 10000, True, None, False), 'hb_loop_alert_s': ('float', 0., 86400., True, None, False),
               'http_backlog': ('int', 1, 4096, False, None, False), 'money_path_alert_s': ('float', 0., 86400., True, None, False), 'ops_task_limit_s': ('float', 1., 86400., False, None, False),
@@ -176,9 +184,9 @@ TAX_TYPES = {'': 'לא נקבע (ייקבע בהמשך): הניתוחים כלל
              'NO20': 'בלי קיזוז הפסדים: כל מימוש רווחי ממוסה 20%', 'NO40': 'בלי קיזוז הפסדים: כל מימוש רווחי ממוסה 40%'}
 MOVE_HE = {
     'mode': ("התנועה המינימלית: מצב. off = העמלה קובעת (שלב 0); shadow = העמלה קובעת ונרשם מה התנועה המינימלית הייתה משנה; on = התנועה המינימלית קובעת; "
-             "measured = העלות שנמדדה במילויים קובעת (0.25% כשאין מדידה). יעד הליבה של V7 לא משתנה"),
+             "measured = העלות שנמדדה קובעת (עמלות המילויים, ולא פחות מעלות הלוך ושוב של costs.py), ולא פחות מ-0.25%. יעד הליבה של V7 לא משתנה"),
     'min_move_pct': 'התנועה המינימלית באחוזים (0.5): רצפת יעד המכירה של הקציר ושל התנועה הקצרה, והסף של דוח הפספוסים ושל שער העלות, כשהמדיניות פעילה',
-    'measured_fallback_pct': 'במצב "עלות נמדדת": הסף באחוזים כשאין עדיין עמלה שנמדדה במילויים (0.25)'}
+    'measured_fallback_pct': 'במצב "עלות נמדדת": הסף באחוזים כשאין עדיין עמלה שנמדדה במילויים, והסף הנמוך ביותר שהעלות הנמדדת יכולה לתת (0.25)'}
 
 
 def _move():
@@ -307,8 +315,14 @@ def registry(scope=None):
 
 
 def spec(key):
-    sc = 'live' if key.startswith('live.safety.') else 'engine' if key.startswith('engine_safety.') else 'small'
-    return registry(None if sc == 'small' else sc).get(key)
+    """one key's declaration. V0.11 stage 1 (MB1A fix round): a key of the small sections (enforce, guardian, margin, the limits, move_policy,
+    tax) is looked up in them alone: the first round built the whole registry for it, so the guardian (the independent second process) imported
+    the executor (livebot and its exchange modules) and parsed engine.py to check its own 7 settings, and a broken executor module silently
+    turned the guardian's check off."""
+    if key.startswith('live.safety.'): return registry('live').get(key)
+    if key.startswith('engine_safety.'): return registry('engine').get(key)
+    if 'small' not in _CACHE: _CACHE['small'] = _small()
+    return _CACHE['small'].get(key)
 
 
 def live_keys(): return {k[len('live.safety.'):] for k in registry('live')}
@@ -371,6 +385,21 @@ def loosens(key, cur, new):
     if e is None: return False
     a, b = _rank(e, cur), _rank(e, new)
     return a is not None and b is not None and b > a
+
+
+def has_direction(key):
+    """V0.11 stage 1 (P58 fix round): the rule declares which way raises risk (a bool's risk 'on' / 'off', a mode's 'down', a number's 'up' /
+    'down'); a rule without one (core_band, min_buffer, quote_policy, a time or a size) cannot be judged by loosens(), so the rules page makes
+    a change of it wait as one that raises risk"""
+    e = spec(key) or {}; t = e.get('type'); r = e.get('risk')
+    return bool((t == 'bool' and r in ('on', 'off')) or (t == 'mode' and r == 'down') or (t in ('int', 'float') and r in ('up', 'down')))
+
+
+def same_value(a, b):
+    """the same value (numbers compared as numbers: 6 and 6.0)"""
+    if a == b: return True
+    x, y = _num(a), _num(b)
+    return x is not None and y is not None and x == y and not isinstance(a, bool) and not isinstance(b, bool)
 
 
 def check_values(prefix, values):

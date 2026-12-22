@@ -378,14 +378,29 @@ ch_ = open(os.path.join(home0, 'CHECKLIST.txt'), encoding='utf-8').read() if os.
 check('CHECKLIST: the 9.9 items', '9.9.1 ' in ch_ and '9.9.10' in ch_)
 
 # ---- 18. nothing personal, secret or from the build machine
-bad = []
+# V0.11 stage 1 (integration): in a git work tree the walk leaves out the paths git ignores (data/, state/, research_*/cache, ...), which are
+# never in the repository or a release; the privacy bot (tools/ci/privscan.py, D1) reads the same set (tracked and untracked-not-ignored).
+# The research job's git-ignored cache (research_V0.11/cache/pylib: a third-party library whose metadata carries its author's address)
+# failed this check on the build machine though no such file is in the package. Without git (the owner's copy) every file is read, as before.
+def _ignored(h):
+    try:
+        r_ = _sp.run(['git', 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory'], cwd=h, capture_output=True, text=True, timeout=300)
+        return {x.rstrip('/') for x in r_.stdout.splitlines() if x.strip()} if r_.returncode == 0 else set()
+    except Exception: return set()
+IGN = _ignored(home0); bad = []; seen = set()
 for root, dn, fn in os.walk(home0):
     if '__pycache__' in root: continue
+    rel_ = os.path.relpath(root, home0).replace(os.sep, '/')
+    if IGN: dn[:] = [d for d in dn if (d if rel_ == '.' else rel_ + '/' + d) not in IGN]
     for f in fn:
-        p_ = os.path.join(root, f)
+        p_ = os.path.join(root, f); rp_ = os.path.relpath(p_, home0).replace(os.sep, '/')
+        if IGN and rp_ in IGN: continue
         if f.endswith(('.py', '.html', '.js', '.css', '.txt', '.md', '.json', '.cmd')) and os.path.getsize(p_) < 30_000_000:
-            s_ = open(p_, encoding='utf-8', errors='replace').read()
+            s_ = open(p_, encoding='utf-8', errors='replace').read(); seen.add(rp_)
             if re.search(r'[\w.]+@gmail\.com', s_) or ('/home/claude' in s_ and not p_.endswith(('test_v99.py',)) and 'research_' not in root) : bad.append(os.path.relpath(p_, home0))
 check('package: no e-mail address, and no build-machine path outside the research sources', not bad, bad[:10])
+check('package: that scan read the package itself (the program, the tests, the settings example and the research sources); in a git work tree only what git ignores is left out',
+      len(seen) >= 300 and {'app/livebot.py', 'app/engine.py', 'app/control.html', 'tests/test_v99.py', 'tools/ci/privscan.py', 'config.example.json'} <= seen
+      and any(x.startswith('research_') for x in seen), (len(seen), len(IGN), sorted(IGN)[:8]))
 check('package: no secrets folder, no config.json, no key files', not os.path.exists(os.path.join(home0, 'secrets')) and not os.path.exists(os.path.join(home0, 'config.json')) and not any('key' in f.lower() and f.endswith('.json') for _, _, fn in os.walk(home0) for f in fn))
 print('\nFAILED:', len(fails)); [print(' -', f) for f in fails]; sys.exit(1 if fails else 0)

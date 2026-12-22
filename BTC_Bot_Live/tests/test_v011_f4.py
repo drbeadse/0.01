@@ -529,7 +529,7 @@ def fb16_engine():
     st_, r1 = req('POST', '/api/live/loss_stop?acct=main', dict(acct='main', mode='on'))
     st_, r2 = req('POST', '/api/live/loss_stop?acct=main', dict(acct='main', mode='on', confirm=CNSN.CLICK)); m2 = E.LVB._ls_mode()
     st_, r3a = req('POST', '/api/live/loss_stop?acct=main', dict(acct='main', mode='shadow')); m3a = E.LVB._ls_mode()
-    st_, r3 = req('POST', '/api/live/loss_stop?acct=main', dict(acct='main', mode='shadow', confirm=CNSN.CLICK)); m3 = E.LVB._ls_mode()
+    st_, r3 = req('POST', '/api/live/loss_stop?acct=main', dict(acct='main', mode='shadow', confirm=CNSN.CLICK, reason='back to shadow: test')); m3 = E.LVB._ls_mode()      # (fix round: a reason too)
     c = src('control.html')
     check('FB-16i. the control page: a loss-stop row (mode, drop against V7ns and its limit), its consent kind (not critical), "on" refused without the click and taken '
           'with it; leaving on (back to shadow) lets the sleeves in again, so it needs the click too', row.get('mode') == 'shadow' and 'loss_stop' in cv['consent']['kinds'] and not CNSN.critical('loss_stop') and r1.get('ok') is False

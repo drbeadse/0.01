@@ -8,7 +8,7 @@
 [privacy]                 # D1: tools/ci/privscan.py (accepted false positives: tools/ci/privacy_baseline.json, by fingerprint)
 keys = "block"            # Telegram tokens, Anthropic keys, high-entropy values assigned to key/secret/token/password names, key blocks
 paths = "block"           # committed state/ secrets/ data/ backups/ restore/ runtime/ or config.json; Windows profile and personal home paths
-ids = "block"             # client order ids, account_id literals, e-mail addresses, public IPv4 addresses (never in data files)
+ids = "block"             # client order ids, account_id literals, Telegram chat ids, e-mail addresses, public IPv4 addresses (never in .csv/.tsv data)
 research_ids = "report"   # an order-id shape in research_*/out/ (simulated orders of the bot's code: research never opens the account)
 numbers = "report"        # amounts next to account words in notes, reports, comments, docstrings and the package's .txt files
 jurisdiction = "report"   # country-specific tax or legal statements, for review (the flag never names the owner's jurisdiction)
@@ -16,6 +16,7 @@ jurisdiction = "report"   # country-specific tax or legal statements, for review
 [frozen]                  # D2: tools/ci/frozencheck.py (frozen/ never changes: V7, cm_btc.csv, rf_daily.csv)
 mode = "block"
 manifest_sha256 = "6703b2ad89ae900fbcbf822ccd6c2129c94768bd5d6a887f29c6e0d7b3b4967d"   # sha256 of frozen/SHA256 (changes only with the owner's approval)
+diff_additions = "ignore"   # check 4: a frozen file the base diff only ADDS is pinned by checks 1-3, not flagged; "flag" = stage 1 (#63: the PR base on main predates the import)
 
 [suite]                   # D6: tools/ci/suitegate.py (the test-suite gate after app/checkrun.py; floor in tools/ci/suite_floor.json)
 mode = "block"            # a failed file, a timeout (counted as a failure), or a missing results file fails the job
@@ -28,7 +29,7 @@ size_cap_gb = 2           # the per-run root may not pass this size during the r
 
 [harness]                 # D9: the per-run temporary root of app/checkrun.py, tests/run_all.py and tests/mutate.py (tools/ci/tmproot.py)
 tmp_root = "on"           # off = the V0.11 stage-0 behaviour (each test's mkdtemp() lands in the system temporary folder and stays)
-disk_floor = "on"         # a run refuses to start, and stops between files, when free disk is below both floors below
+disk_floor = "on"         # a run refuses to start, and stops between files (mutate.py: between mutants), when free disk is below both floors below
 disk_floor_pct = 10
 disk_floor_gb = 5
 

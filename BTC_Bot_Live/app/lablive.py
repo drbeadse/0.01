@@ -829,5 +829,5 @@ def _checkpoint():
     jobs.research_gate). Outside the engine (tests, research scripts) it returns at once."""
     try:
         import health as _H
-        _H.checkpoint()
+        _H.checkpoint(step_only=True)          # F3 fix round: the money step itself, not the executors' apply after it (the daily keeps the per-bar step idle)
     except Exception: pass

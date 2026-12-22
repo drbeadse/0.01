@@ -4,19 +4,27 @@ The repository is public. Charter section 6 forbids in it: account data, real am
 are never committed. This bot reads every file of the repository (git ls-files: the tracked and the untracked-not-ignored files; without
 git, a walk of the folder) and checks five groups, each 'block' or 'report' in tools/ci/rules.toml [privacy]:
 
-  keys          (block)  Telegram bot tokens (digits, a colon, 35 URL-safe characters); Anthropic keys (sk-ant-); high-entropy values
-                         assigned to a name with key, secret, token or password in it; private-key blocks; AWS and GitHub token shapes
+  keys          (block)  Telegram bot tokens (digits, a colon, 35 URL-safe characters; also inside a Bot API URL, .../bot<token>/...);
+                         Anthropic keys (sk-ant-); high-entropy values assigned to a name with key, secret, token or password in it
+                         (quoted anywhere; unquoted in the files where an unquoted value is a literal: .cmd 'set X=...', shell and .env
+                         lines, YAML, notes, and a Python comment); private-key blocks; AWS and GitHub token shapes
   paths         (block)  a committed path under the bot's state/, secrets/, data/, backups/, restore/ or runtime/, or a config.json (a
                          forced add bypasses .gitignore); a Windows user-profile path (C:\\Users\\<name>); a home folder with a personal
-                         name (/home/<name>, /Users/<name>; the build machines' generic accounts are not names)
+                         name (/home/<name> and /Users/<name>, with or without a trailing slash; the build machines' generic accounts
+                         are not names)
   ids           (block)  the bot's client-order-id shape (bl + 2-4 letters + 13 or more digits: the ms clock and the draw; in a research
                          folder's out/ it is a simulated order and only reported: group research_ids); a literal
-                         value assigned to account_id / accountId; e-mail addresses (example domains excepted); public IPv4 addresses
-                         (never in data files: research_V0.11/out holds market-data CSVs whose digits can look like an address)
+                         value assigned to account_id / accountId; a Telegram chat id assigned to chat_id (7 or more digits; a test's
+                         made-up one is not flagged); e-mail addresses (example domains excepted; data files too); public IPv4 addresses
+                         (also in .jsonl records; never in .csv/.tsv data: research_V0.11/out holds market-data CSVs whose digits can look
+                         like an address; a version-like a.b.c.d with a, b under 10 and c under 100 is a version)
   numbers       (report) a balance-like amount next to an account word, in research_notes/, reports/, the comments and docstrings of
                          app/*.py and tests/*.py, and the package's .txt files
   jurisdiction  (report) a country-specific tax or legal statement, flagged for review (charter section 9). The flag never names or
                          guesses the owner's jurisdiction.
+MB1B fix round: the token in a Bot API URL, unquoted secrets, a home path without a trailing slash, chat ids, e-mails in data files, IPs
+in .jsonl, an address with small first parts and a third part of 100 or more, and an address after a word ending in 'r' ("server ...",
+read as a version) were missed before; each is a regex or scope widening of the same groups.
 
 Never opened: anything under the bot's state/, secrets/, data/, learn/, backups/, restore/ or runtime/, and any config.json (only their
 names are checked), binary files, files over 32 MB.
@@ -46,16 +54,21 @@ NOT_TLD = {'py', 'js', 'json', 'jsonl', 'csv', 'md', 'txt', 'html', 'css', 'png'
            'svg', 'ts', 'npm', 'git'}
 
 # ---------------------------------------------------------------- the rules: (id, group, compiled regex, validator or None, applies to data files)
-TG = re.compile(r'(?<![\w:/])\d{8,10}:[A-Za-z0-9_-]{35}(?![\w-])')
+TG = re.compile(r'(?:(?<=[Bb][Oo][Tt])|(?<![A-Za-z0-9:]))\d{8,10}:[A-Za-z0-9_-]{35}(?![\w-])')
 ANT = re.compile(r'sk-ant-(?:api\d\d-|admin\d\d-)?[A-Za-z0-9_-]{20,}')
 PRIV = re.compile(r'-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----')
 AWS = re.compile(r'(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Z0-9])')
 GHT = re.compile(r'(?<![\w])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})')
 ASSIGN = re.compile(r'''(?i)(?<![\w])([\w.-]*(?:secret|token|passw(?:or)?d|passphrase|api[_-]?key|apikey|access[_-]?key|private[_-]?key|[_-]key|key)[\w-]*)['"]?\s*(?::=|=>|[:=])\s*[bru]?(['"])([^'"\s]{20,200})\2''')
+# MB1B fix round: an unquoted value (a .cmd 'set X=...', a shell or .env line, YAML 'name: value', a note) in the files where an unquoted
+# value is a literal; code files need quotes for a literal, so there it would be an expression (the quoted rule above covers their literals)
+ASSIGN_BARE = re.compile(r'''(?i)(?<![\w])([\w.-]*(?:secret|token|passw(?:or)?d|passphrase|api[_-]?key|apikey|access[_-]?key|private[_-]?key|[_-]key|key)[\w-]*)['"]?[ \t]*(?::=|=>|[:=])[ \t]*([A-Za-z0-9_+=~-]{20,200})(?=$|[\s;,&|)'"<])''')
+CODE_EXT = ('.py', '.pyw', '.js', '.mjs', '.ts', '.html', '.htm', '.css', '.json', '.ipynb')
+CHAT = re.compile(r'''(?i)(?<![A-Za-z0-9])((?:telegram_?)?chat_?id)['"]?\s*(?::=|=>|[:=])\s*['"]?(-?\d{5,16})(?!\d)''')
 CID = re.compile(r'(?<![\w])bl[a-z]{2,4}\d{13,}(?!\d)')
 ACCT = re.compile(r'''(?i)['"]?(account_?id|accountIds?|sub_?account)['"]?\s*[:=]\s*\[?\s*['"]([A-Za-z0-9_.-]{3,64})['"]''')
 WINUSER = re.compile(r'(?i)(?<![\w])[a-z]:(?:\\\\|\\|/)+(?:users|documents and settings)(?:\\\\|\\|/)+([^\\/\s\'"<>%$,;:]+)')
-HOMEP = re.compile(r'(?<![\w.~])/(home|Users)/([A-Za-z][A-Za-z0-9._-]{1,40})(?=/)')
+HOMEP = re.compile(r'(?<![\w.~])/(home|Users)/([A-Za-z][A-Za-z0-9._-]{1,40})(?![A-Za-z0-9_-])')
 EMAIL = re.compile(r'(?<![\w.+-])([A-Za-z0-9][A-Za-z0-9._%+-]{0,63})@([A-Za-z0-9](?:[A-Za-z0-9-]{0,62}\.)+([A-Za-z]{2,24}))(?![\w-])')
 IPV4 = re.compile(r'(?<![\d.\w])((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})(?![\d.]*\d)(?!\.\d)')
 MONEY = re.compile(r'(?:\$\s?\d[\d,]{2,}(?:\.\d+)?|\d[\d,]{2,}(?:\.\d+)?\s?(?:USD|USDT|\$|דולר)|\d+\.\d{4,8}\s?BTC)')
@@ -102,14 +115,16 @@ def _ip_public(ip):
     if (a[0], a[1], a[2]) in ((192, 0, 2), (198, 51, 100), (203, 0, 113)) or (a[0] == 198 and a[1] in (18, 19)): return False   # documentation and benchmark ranges
     if a[0] == 255 or ip in ('1.1.1.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '1.0.0.1'): return False                                 # well-known public resolvers are not personal
     if a[1:] == [0, 0, 0] or a.count(0) >= 2: return False                                                                       # version-like (2.0.0.0, 1.0.0.5)
-    if a[0] <= 9 and a[1] <= 9: return False                       # a version or section number (9.9.24.1, 8.2.1.3): the bot's own numbering
+    # a version or section number (9.9.24.1, 8.2.1.3, a library's 1.9.78.123): the first two parts under 10 and the third under 100
+    # (MB1B fix round: until then any third part, so an address with small first parts was taken for a version)
+    if a[0] <= 9 and a[1] <= 9 and a[2] <= 99: return False
     return True
 
 
 def _version_ctx(line, start):
     """an IP-like token that is a version number or a section number (v1.2.3.4, 'version 1.2.3.4', '§ 2.1.3.4')"""
     pre = line[max(0, start - 12):start].lower()
-    return bool(re.search(r'(v|version|ver\.?|§|section|r|build)\s*$', pre))
+    return bool(re.search(r'(?:^|[^a-z])(?:v|version|ver\.?|§|section|r|build)\s*$', pre))
 
 
 MOCK_ACCT = re.compile(r'(?i)(?:sub|acc|acct|account|test|mock|paper|demo|main|live|x)[-_]?\d{0,3}')
@@ -122,6 +137,25 @@ def _cid_mock(cid):
     if not m: return False
     t = m.group(1)
     return t.endswith('0000') or t.count('0') >= 8
+
+
+def _py_comment(line):
+    """the comment part of a line of Python (from a '#' outside quotes), or ''"""
+    if '#' not in line: return ''
+    q = None
+    for i, ch in enumerate(line):
+        if q:
+            if ch == q: q = None
+        elif ch in '"\'': q = ch
+        elif ch == '#': return line[i:]
+    return ''
+
+
+def _chat_mock(v):
+    """a test's made-up chat id: short (under 7 digits), three or fewer distinct digits, a run of consecutive digits, or round"""
+    d = v.lstrip('-')
+    if len(d) < 7 or len(set(d)) <= 3 or d.endswith('0000'): return True
+    return d in '1234567890123456789' or d in '9876543210987654321'
 
 
 def fp(rule, rel, text):
@@ -236,6 +270,12 @@ def scan_text(rel, text, pr, findings, groups):
         for m in GHT.finditer(line): add('github_token', 'keys', i, m.group(0))
         for m in ASSIGN.finditer(line):
             if _assign_ok(m.group(1), m.group(3)): add('secret_assignment', 'keys', i, m.group(3), shown=f'{m.group(1)} = {redact(m.group(3))}')
+        bare = '' if data else (line if ext not in CODE_EXT else (_py_comment(line) if ext in ('.py', '.pyw') else ''))
+        if bare:                    # in a Python file, only a comment's unquoted value (a literal in the code itself needs quotes)
+            for m in ASSIGN_BARE.finditer(bare):
+                if _assign_ok(m.group(1), m.group(2)): add('secret_assignment', 'keys', i, m.group(2), shown=f'{m.group(1)} = {redact(m.group(2))}')
+        for m in (CHAT.finditer(line) if ('chat' in line or 'CHAT' in line or 'Chat' in line) else ()):
+            if not _chat_mock(m.group(2)): add('telegram_chat_id', 'ids', i, m.group(2), shown=f'{m.group(1)} = {redact(m.group(2))}')
         for m in CID.finditer(line):
             if not _cid_mock(m.group(0)): add('client_order_id', 'research_ids' if research_out else 'ids', i, m.group(0))
         for m in ACCT.finditer(line):
@@ -244,13 +284,13 @@ def scan_text(rel, text, pr, findings, groups):
         for m in WINUSER.finditer(line):
             if m.group(1).lower().strip() not in GENERIC_HOME and not m.group(1).startswith(('%', '$', '<', '{')): add('windows_profile_path', 'paths', i, m.group(0), shown=m.group(0)[:3] + '...\\' + redact(m.group(1)))
         for m in HOMEP.finditer(line):
-            if m.group(2).lower() not in GENERIC_HOME: add('home_path', 'paths', i, m.group(0), shown=f'/{m.group(1)}/{redact(m.group(2))}/')
-        if data: continue
+            if m.group(2).rstrip('.').lower() not in GENERIC_HOME: add('home_path', 'paths', i, m.group(0), shown=f'/{m.group(1)}/{redact(m.group(2))}/')
         for m in EMAIL.finditer(line):
             dom = m.group(2).lower(); tld = m.group(3).lower()
             if tld in NOT_TLD or any(dom == d or dom.endswith('.' + d) for d in EMAIL_OK) or PLACEHOLDER.search(m.group(1)): continue
             if m.group(1).lower() in ('git', 'noreply', 'no-reply'): continue
             add('email', 'ids', i, m.group(0), shown=redact(m.group(1)) + '@' + dom)
+        if data and ext != '.jsonl': continue
         for m in IPV4.finditer(line):
             if _ip_public(m.group(1)) and not _version_ctx(line, m.start()): add('public_ipv4', 'ids', i, m.group(1), shown=m.group(1).rsplit('.', 2)[0] + '.x.x')
     scope = _number_scope(rel, pr)

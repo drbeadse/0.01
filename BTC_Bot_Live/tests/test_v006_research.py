@@ -16,7 +16,8 @@ E = import_engine(home); E.tg = lambda *a, **k: SENT.append(a[0] if a else ''); 
 T = E.TRL
 check('1a. the engine writes the trials made before the register once: the old vault was opened four times (9.9.24, V0.03, V0.05, V0.06), all counted now',
       T.count('vault_2025', ('vault_open',)) == 4 and T.backfill() == 0, T.count('vault_2025', ('vault_open',)))
-check('1b. every family of the loop is a trial in the register', all(any(r.get('key') == f'family|{f}' for r in T.rows()) for f in E.LP.FAM))
+check('1b. every family of the loop is a trial in the register (V0.11 H61 fix round: an optional family, loop.FAM_OPT, once it is recorded)',
+      all(any(r.get('key') == f'family|{f}' for r in T.rows()) for f in E.LP.FAM if f not in getattr(E.LP, 'FAM_OPT', ())))
 n0 = T.count(); T.add('proposal', 'aisuper:x', 'p', 'aisuper', status='proposed', key='aisuper|t1')
 check('1c. a proposal that never ran does not count; once it runs it does', T.count() == n0 and (T.add('proposal', 'aisuper:x', 'p', 'aisuper', status='ran', key='aisuper|t2') and T.count() == n0 + 1))
 h = TR.Trials.haircut(3., 30)

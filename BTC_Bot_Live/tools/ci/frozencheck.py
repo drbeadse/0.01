@@ -6,7 +6,12 @@ must stay bit-identical. Checks (each finding blocks when [frozen] mode = "block
   2. frozen/SHA256 itself hashes to the value pinned in rules.toml [frozen] manifest_sha256, so a file changed together with its line
      in SHA256 is caught without git;
   3. no file in frozen/ that SHA256 does not list (compiled caches excepted: __pycache__, *.pyc);
-  4. with git and a base revision (--base, CI: the push's 'before' or the pull request's base), no path under frozen/ in the diff.
+  4. with git and a base revision (--base, CI: the push's 'before' or the pull request's base), no frozen file changed, deleted, renamed
+     or retyped in the diff. A file the diff only ADDS is not flagged (rules.toml [frozen] diff_additions = "ignore", #63): when the base
+     predates the import (the pull request's base on main), every frozen file is an addition, and checks 1-3 already pin each added file
+     (its line in SHA256, the pinned hash of SHA256, no unlisted file); "flag" = the stage-1 behaviour (additions flagged too). A base
+     that cannot be read, or an empty or all-zero one (a new branch's first push), is reported as a note (diff_unavailable), never passed
+     in silence.
 Run: python tools/ci/frozencheck.py [--home DIR] [--base REV]. Exit 1 on a blocking finding."""
 import argparse, hashlib, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +36,7 @@ def manifest_lines(home):
     return out
 
 
-def check(home, pinned=None, base=None, repo=None):
+def check(home, pinned=None, base=None, repo=None, additions='ignore'):
     """the findings: dict(rule, where, text, block=True)"""
     F = []; L = manifest_lines(home)
 
@@ -55,7 +60,8 @@ def check(home, pinned=None, base=None, repo=None):
     if base:
         r = repo or C.repo_root(home)
         prefix = os.path.relpath(os.path.join(home, 'frozen'), r).replace(os.sep, '/')
-        out = C.git(['diff', '--name-only', str(base), 'HEAD', '--', prefix], r)
+        flt = ['--diff-filter=MDRTCUXB'] if additions != 'flag' else []      # #63: an ADDED frozen file is no change to a frozen file
+        out = C.git(['diff', '--name-only'] + flt + [str(base), 'HEAD', '--', prefix], r)
         if out is None: F.append(dict(rule='diff_unavailable', where=str(base), text='the diff against the base could not be read (shallow checkout or unknown revision): checks 1-3 still ran', block=False))
         else:
             for x in out.split('\n'):
@@ -63,13 +69,26 @@ def check(home, pinned=None, base=None, repo=None):
     return F
 
 
+def resolve_base(raw):
+    """(base, note): the --base given on the command line. None (not given) = no diff asked; an empty or all-zero value (a new branch's
+    first push has an all-zero 'before', an event without one gives '') has no diff to read, and that is REPORTED as a note (MB1B fix
+    round: it was turned into 'no base' silently); checks 1-3 run either way, and the pull request's base checks the diff later"""
+    if raw is None: return None, None
+    r = str(raw).strip()
+    if r and set(r) - {'0'}: return r, None
+    return None, dict(rule='diff_unavailable', where=r or '(empty)', block=False,
+                      text='no base revision for the diff (a new branch\'s first push or an event without one): the frozen diff was not checked; checks 1-3 ran')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='D2: the frozen-file manifest')
     ap.add_argument('--home', default=C.PKG); ap.add_argument('--base', default=None); ap.add_argument('--pinned', default=None)
     a = ap.parse_args(argv)
     rules = C.load_rules(); m = C.mode('frozen', rules=rules)
-    base = a.base if a.base and set(a.base) - {'0'} else None                   # a new branch's push has an all-zero 'before'
-    F = check(os.path.abspath(a.home), pinned=a.pinned or C.setting('frozen', 'manifest_sha256', rules=rules), base=base)
+    base, note = resolve_base(a.base)
+    F = check(os.path.abspath(a.home), pinned=a.pinned or C.setting('frozen', 'manifest_sha256', rules=rules), base=base,
+              additions=str(C.setting('frozen', 'diff_additions', 'ignore', rules=rules)))
+    if note: F.append(note)
     return C.report('frozen', F, m)
 
 

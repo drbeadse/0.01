@@ -121,6 +121,10 @@ FAM = {
     'hv_r3_buy': dict(label='קציר על נייר שקונה גם כשהמבחן R3 נכשל (צל, H61)', test='G1: מול הסולם עם השער בתאריכי ההערכה הקבועים; אם השער עולה כסף, הצעה לבעלים בלבד', passed=False, route=None),
     'hv_r3_soft': dict(label='קציר על נייר עם שער מרוכך: רבע מנה כשהמבחן R3 נכשל (צל, H61)', test='G1: מול הסולם עם השער; נספר בניסיונות; כסף אמיתי רק בהצעה שאושרה', passed=False, route=None),
 }
+# V0.11 stage 1 (H61 fix round): families that exist only while their switch is on (the R3 gate's paper ladders, live.safety.hv_buy_shadow
+# and hv_soft_gate): the engine counts them in the trial register when it first records one, and the influence map lists them once recorded
+# (V0.11 H61 registered all three at every start, with every switch off, and TRL.count('loop') grew by 3)
+FAM_OPT = frozenset(('hv_r3_gated', 'hv_r3_buy', 'hv_r3_soft'))
 ENV_DEF = dict(on=False, total_usd=0., per_family_usd=0., max_day_loss_usd=0., max_dd_pct=20., allowed=[], confirmed_at=None)
 # 9.9.3: the candidate rule against V7 with a significance requirement (written 2026-11-19, before any live result of it)
 RULES_L2 = dict(version='L2', written='2026-11-19', min_days=56, t_min=2., promote_dd_pts=2., demote_lots=20, demote_days=56, bench='v7', week_day=0,

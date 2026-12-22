@@ -84,8 +84,11 @@ GATES = dict(
     # loss_stop when it enforces (only after the owner's click), loss_stop_would in shadow (what it would have denied, priced like any gate);
     # dollars of the account that no open order, sleeve, request or chase owns (FB-20, live.safety.usd_owners; a warning only)
     loss_stop=_g('עצירת הפסד בחשבון: השרוולים בכסף אמיתי לא נכנסים (הירידה מול V7ns עברה את הגבול)', 'risk'),
-    loss_stop_would=_g('עצירת הפסד בחשבון (צל): הייתה עוצרת כניסה של השרוול', 'risk'),
-    usd_no_owner=_g('דולרים בחשבון בלי בעלים (לא פקודה, לא מסלול, לא בקשה; אזהרה בלבד)', 'risk'),
+    # F4 fix round: kind 'would' (section 0.2: a shadow record of what it would have denied; priced in the ledger, never 'signal_blocked' in the
+    # gap) and kind 'note' (a record that is no gate at all: not priced, not in the gap): the breach itself and the dollars with no owner
+    loss_stop_would=_g('עצירת הפסד בחשבון (צל): הייתה עוצרת כניסה של השרוול', 'risk', kind='would'),
+    loss_stop_breach=_g('עצירת הפסד בחשבון: הירידה מול V7ns עברה את הגבול (רישום, לא חסימה)', 'risk', kind='note'),
+    usd_no_owner=_g('דולרים בחשבון בלי בעלים (לא פקודה, לא מסלול, לא בקשה; אזהרה בלבד)', 'risk', kind='note'),
     # V0.11 stage 1, batch MB1A: what the trading states (M3, a later batch) would do, recorded while they are not built (shadow; nothing is
     # blocked): the guard state rebuilt after a fallback to an older copy (M7, guard_fallback), a demand of the guardian or the engine (M7),
     # the running code or settings not approved (T4, enforce.manifest_guard)
@@ -93,8 +96,9 @@ GATES = dict(
     demand_would=_g('(צל) דרישה של השומר או המנוע להקטנת סיכון: הייתה חוסמת כניסות חדשות', 'risk'),
     manifest_would=_g('(צל) הקוד או ההגדרות שרצים לא אושרו: היה ממתין לאישורך (או עוצר), בלי כניסות חדשות', 'user'),
     # V0.11 stage 1, batch H61 (task 61): a buy of the harvest ladder that the R3 test gate (hv_test_fail) skipped, as the ladder's paper twin
-    # bought it on live prices (live.safety.hv_gate_ledger): one what-would-have-happened record per skipped lot, with its dollars and fill price
-    hv_test_would=_g('(צל) קציר טווח: קנייה של הסולם שהמבחן R3 עצר (מה שהייתה קונה)', 'rule'))
+    # bought it on live prices (live.safety.hv_gate_ledger): one what-would-have-happened record per skipped lot, with its dollars and fill price.
+    # H61 fix round: kind 'would' (as loss_stop_would): priced in the ledger, never a gate of a lost rise (it split hv_test_fail's dollars in half)
+    hv_test_would=_g('(צל) קציר טווח: קנייה של הסולם שהמבחן R3 עצר (מה שהייתה קונה)', 'rule', kind='would'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',
@@ -249,6 +253,7 @@ def ledger(blocks, M, C, summ=None, ref_usd=100., min_n=30, sleeve_tf=None):
         g = per.setdefault(code, dict(rows=[], hb=0, lines=0, sleeves={}, accts={}))
         g['lines'] += 1; g['sleeves'][r.get('sleeve')] = g['sleeves'].get(r.get('sleeve'), 0) + 1; g['accts'][r.get('acct')] = g['accts'].get(r.get('acct'), 0) + 1
         if r.get('hb'): g['hb'] += 1; continue
+        if (GATES.get(code) or {}).get('kind') == 'note': continue           # F4 fix round: a record, not a gate: nothing was kept back
         side = 'sell' if r.get('side') == 'sell' else 'buy'; want = _f(r.get('want_usd')); got = _f(r.get('got_usd'), 0.) or 0.
         usd = max(want - got, 0.) if want is not None else None; size = usd if usd else ref_usd
         if want is not None and usd is not None and usd < .005: continue                       # nothing was kept back
@@ -316,7 +321,8 @@ def attribute(opps, blocks, journal, acct=None, mode=None, usd=100., rt=.005, t_
         buys = [r for r in J if r['kind'] == 'fill' and r['side'] == 'buy' and a <= r['t'] < b and r.get('price')]
         places = [r for r in J if r['kind'] == 'place' and r['side'] == 'buy' and a <= r['t'] < b]
         codes = sorted({k[1] for k, L in iv.items() if any(x0 < b and x1 > a for x0, x1 in L)})
-        cuts = [c for c in codes if (GATES.get(c) or {}).get('kind') == 'cut']; hard = [c for c in codes if c not in cuts]
+        cuts = [c for c in codes if (GATES.get(c) or {}).get('kind') == 'cut']
+        hard = [c for c in codes if c not in cuts and (GATES.get(c) or {}).get('kind') not in ('would', 'note')]      # F4 fix round: a shadow record or a note blocked nothing
         net = o['net_pct'] / 100.; row = dict(o, codes=codes, sized_down=bool(cuts) and bool(buys or places))
         if buys:
             q = sum(r['qty'] or 0. for r in buys) or 1e-12; pb = sum((r['qty'] or 0.) * r['price'] for r in buys) / q; t_b = min(r['t'] for r in buys); avail = o['b'] / pb - 1.
@@ -337,8 +343,9 @@ def attribute(opps, blocks, journal, acct=None, mode=None, usd=100., rt=.005, t_
         s = by_stage[r['stage']]; s['n'] += 1; s['lost_usd'] = round(s['lost_usd'] + (r['lost_usd'] or 0.), 4)
         c = by_cls.setdefault(r['cls'], dict(n=0, captured=0, net_pct_sum=0.)); c['n'] += 1; c['captured'] += r['stage'] == 'captured'; c['net_pct_sum'] = round(c['net_pct_sum'] + r['net_pct'], 4)
         if r['stage'] in ('signal_blocked', 'sized_down'):
-            for k in r['codes']:
-                x = by_code.setdefault(k, dict(n=0, lost_usd=0., he=(GATES.get(k) or {}).get('he', k))); x['n'] += 1; x['lost_usd'] = round(x['lost_usd'] + (r['lost_usd'] or 0.) / max(len(r['codes']), 1), 4)
+            kc_ = [k for k in r['codes'] if (GATES.get(k) or {}).get('kind') not in ('would', 'note')]       # F4 fix round: the gates that did block
+            for k in kc_:
+                x = by_code.setdefault(k, dict(n=0, lost_usd=0., he=(GATES.get(k) or {}).get('he', k))); x['n'] += 1; x['lost_usd'] = round(x['lost_usd'] + (r['lost_usd'] or 0.) / max(len(kc_), 1), 4)
     return dict(rows=rows, n=len(ups), falls=len(rows) - len(ups), by_stage=by_stage, by_class=by_cls, by_code=dict(sorted(by_code.items(), key=lambda kv: -kv[1]['lost_usd'])),
                 capture_pct=_r(100. * by_stage['captured']['n'] / len(ups), 2) if ups else None, usd=usd, round_trip_pct=_r(rt * 100, 4))
 

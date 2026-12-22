@@ -215,13 +215,23 @@ class Guardian:
                 d = json.dumps({'chat_id': c['telegram_chat_id'], 'text': text}).encode()
                 urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{c['telegram_token']}/sendMessage", d, {'Content-Type': 'application/json'}), timeout=15).read(); ok = True
             except Exception: pass
-        if not ok and (c.get('engine_safety') or {}).get('alert_outbox', True) is not False:
+        if not ok and self._outbox_on(c):
             # V0.11 stage 1, batch F4 (FB-15): the guardian runs in its own process, often while the engine is down; a message it could not send
             # (no Telegram, or no answer) is kept for the engine's outbox (state/outbox_in.jsonl), which delivers it and shows it on every page
             try:
                 with open(os.path.join(self.home, 'state', 'outbox_in.jsonl'), 'a', encoding='utf-8') as f:
                     f.write(json.dumps(dict(t=round(self.clock(), 1), kind='engine', text=text), ensure_ascii=False) + '\n')
             except Exception: pass
+
+    def _outbox_on(self, c):
+        """engine_safety.alert_outbox as the engine reads it (V0.11 F4 fix round): config.json, and over it the value set on the safety page
+        (state/engine_safety_set.json); until this round only config.json, so turning it off on the page left the guardian keeping messages"""
+        v = (c.get('engine_safety') or {}).get('alert_outbox', True) is not False
+        try:
+            x = (json.load(open(os.path.join(self.home, 'state', 'engine_safety_set.json'), encoding='utf-8')) or {}).get('alert_outbox')
+            if isinstance(x, dict) and x.get('v') is not None: v = bool(x['v'])
+        except Exception: pass
+        return v
 
     def _rec(self, **r):
         r = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), **r)

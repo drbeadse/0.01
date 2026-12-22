@@ -66,7 +66,11 @@ input,select{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--
 <div class="row"><input id="fl_usd" type="number" step="0.01" placeholder="סכום $ (משיכה: מינוס)" style="width:170px"><input id="fl_when" placeholder="מתי: 2026-11-13 22:37 (שעה מקומית)" style="width:230px"><input id="fl_note" placeholder="הערה" style="width:120px"><button onclick="addFlow()">רשום</button></div></div>
 <div class="c w"><div class="m">כסף שמוחזק בפקודות פתוחות בתת-החשבון, בכל הצמדים. פקודה שלא של הבוט מסומנת; הבוט לא משתמש בכסף שהיא מחזיקה.</div>
 <table><thead><tr><th>צמד</th><th>מי</th><th>צד</th><th>סוג</th><th>כמות</th><th>מחיר</th><th>מחזיקה $</th><th></th></tr></thead><tbody id="holds"></tbody></table>
-<div class="m" id="holds_sum"></div><div class="row"><button class="s" onclick="post('holds',{}).then(()=>tick())">רענן</button></div></div></div>
+<div class="m" id="holds_sum"></div>
+<!-- V0.11 F4 fix round (FB-20): who owns each dollar of the account (live.safety.usd_owners) -->
+<div id="uo_box" style="display:none"><div class="m">של מי כל דולר בחשבון: פקודות של המסלולים, פקודות מחוץ לבוט, המזומן של הקציר, בקשה ממתינה, מרדף, קניות שנשלחו אחרי קריאת היתרה, והפנוי של הליבה. דולרים בלי בעלים בשתי קריאות רצופות: התראה.</div>
+<table><thead><tr><th>בעלים</th><th>איפה</th><th>סכום $</th><th>מה</th></tr></thead><tbody id="usd_owners"></tbody></table><div class="m" id="uo_sum"></div></div>
+<div class="row"><button class="s" onclick="post('holds',{}).then(()=>tick())">רענן</button></div></div></div>
 
 <h2>1 · הפעלה</h2>
 <div class="g2">
@@ -108,7 +112,7 @@ input,select{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--
 <div class="row"><label><input type="checkbox" id="rk_ev"> לא לקנות סביב אירועי מאקרו</label><label>לפני <input id="rk_evb" type="number" min="0" max="1440" style="width:70px"></label><label>אחרי <input id="rk_eva" type="number" min="0" max="1440" style="width:70px"> דק'</label></div>
 <div class="row"><button class="p" onclick="saveRisk()">שמור הגדרות</button></div>
 <div class="w"><table><tbody id="router"></tbody></table></div></div></div>
-<div class="c w" style="margin-top:8px"><div class="m">עלות מסחר אמיתית ב-30 הימים האחרונים: החלקה מול מחיר האמצע כששלחנו, העמלה, וכמה מולא כמייקר, מול ההנחה של התאום.</div><table><thead><tr><th>מילויים</th><th>סכום $</th><th>החלקה (נק' בסיס)</th><th>עמלה (נק' בסיס)</th><th>מייקר %</th><th>עלות כוללת (נק' בסיס)</th><th>הנחת התאום (נק' בסיס)</th></tr></thead><tbody id="costs"></tbody></table><div class="m" id="costs_v2"></div></div>
+<div class="c w" style="margin-top:8px"><div class="m" id="costs_cap">עלות מסחר אמיתית ב-30 הימים האחרונים: החלקה מול מחיר האמצע כששלחנו, העמלה, וכמה מולא כמייקר, מול ההנחה של התאום.</div><table><thead><tr><th>מילויים</th><th>סכום $</th><th>החלקה (נק' בסיס)</th><th>עמלה (נק' בסיס)</th><th>מייקר %</th><th>עלות כוללת (נק' בסיס)</th><th>הנחת התאום (נק' בסיס)</th></tr></thead><tbody id="costs"></tbody></table><div class="m" id="costs_v2"></div></div>
 
 <h2>לאן הולך הכסף מול V7 (V0.05)</h2>
 <div class="c w"><div class="m" id="atnote">—</div><table><thead><tr><th>תקופה</th><th>מול V7</th><th>הריבית של V7</th><th>השורט של V7</th><th>חשיפה שונה</th><th>עמלות</th><th>שאר</th><th>הכי יקר</th></tr></thead><tbody id="attab"></tbody></table></div>
@@ -201,8 +205,11 @@ function rows(id,a,fn){const b=$(id);b.replaceChildren();(a||[]).forEach(x=>{con
 function kv(id,a){rows(id,a,(t,x)=>{td(t,x[0]);td(t,x[1],x[2]||'wrap')})}
 function card(p,l,v,c){const d=document.createElement('div');d.className='c';const a=document.createElement('div');a.className='l';a.textContent=l;const b=document.createElement('div');b.className='k'+(c?' '+c:'');b.textContent=v;d.append(a,b);p.appendChild(d)}
 const ACCT=new URLSearchParams(location.search).get('acct')||'main';let KIND='spot',ACC=[],MG=null,LAB=null;
-async function accts(){try{const a=await (await fetch('/api/accounts',{cache:'no-store'})).json();ACC=a.accounts||[]}catch(e){return}
+async function accts(){let a;try{a=await (await fetch('/api/accounts',{cache:'no-store'})).json()}catch(e){return}
+ if(!a||a.computing){setTimeout(accts,3000);return}      // V0.11 F3 fix round (FB-11): computed in the background: asked again (the bar and the page kind stay as they were)
+ ACC=a.accounts||[];
  const bar=$('acctbar');bar.replaceChildren();ACC.forEach(x=>{const b=document.createElement('a');b.href='/live?acct='+x.name;b.textContent=(x.kind=='margin'?'מרג׳ין: ':'')+x.label+(x.mode=='live'||x.stage=='live'?' ●':'');b.className='badge'+(x.name==ACCT?' on':'');b.style.textDecoration='none';b.style.padding='5px 10px';if(x.name==ACCT){b.style.background='#1e88e5';b.style.color='#fff'}bar.append(b)});
+ if(a._view&&a._view.dirty){const s=document.createElement('span');s.className='m';s.textContent=' מתעדכן אחרי השינוי…';bar.append(s);setTimeout(accts,3000)}      // the value from before a change (a POST): marked, and asked again
  const me=ACC.find(x=>x.name==ACCT);KIND=me?me.kind:'spot';$('spot').style.display=KIND=='margin'?'none':'';$('spot2').style.display=KIND=='margin'?'none':'';$('marg').style.display=KIND=='margin'?'':'none';$('h1t').textContent=KIND=='margin'?'חשבון אמיתי · חשבון מרג׳ין CEX.IO':('חשבון אמיתי · תת-חשבון CEX.IO Spot Trading'+(me&&me.name!='main'?' · '+me.label:''));
  rows('ac_list',ACC,(t,x)=>{td(t,x.label+' ('+x.name+')');td(t,x.kind=='margin'?'מרג׳ין':'ספוט');td(t,x.kind=='margin'?({read:'קריאה',paper:'נייר',live:'אמיתי'}[x.stage]||'—'):({off:'כבוי',shadow:'הצללה',live:'אמיתי'}[x.mode]||'—'),(x.mode=='live'||x.stage=='live')?'bad':'');td(t,x.kind=='margin'?(x.paper?f(x.paper.equity):'—'):f(x.equity));td(t,x.kind=='margin'?(x.paper?f(x.paper.pnl_pct):'—'):f(x.pnl_pct));td(t,x.dial==null?'—':'×'+x.dial)})}
 async function addAcct(){const j=await post2('/api/accounts/add',{name:$('ac_name').value,label:$('ac_label').value,kind:$('ac_kind').value});$('msg').textContent=j.ok?'נוסף':(j.error||'נכשל');accts()}
@@ -234,6 +241,7 @@ async function renderRisk(){const R=S.risk||{},Q=S.router||{},L=S.lab||{},C=S.co
   ['אירוע מאקרו',Q.event_now?`${Q.event_now.name} ${Q.event_now.t} UTC: קניות ממתינות`:((Q.event_guard||{}).on?'אין אירוע קרוב':'השמירה כבויה')],['יתרות קטנות',Q.leftover&&Object.keys(Q.leftover).length?JSON.stringify(Q.leftover):'אין']]);
  rows('costs',[C],(t,x)=>{td(t,f(x.fills,0));td(t,f(x.usd));td(t,f(x.slip_bp,1));td(t,f(x.fee_bp,1));td(t,f(x.maker_pct,0));td(t,f(x.cost_bp,1),x.cost_bp>x.model_bp?'warn':'ok');td(t,f(x.model_bp,1))});
  /* V0.11 F4 (FB-19): the level orders apart (their distance from the send mid is the level, not a cost), stale benchmarks, and where the model's fee comes from */
+ {const CC=$('costs_cap');if(CC&&C.v2)CC.textContent='עלות מסחר אמיתית ב-30 הימים האחרונים: החלקה של פקודות ביצוע (מרדף, חוצה) מול מחיר האמצע כששלחנו, ושל הזמנות ברמה (מדרגת קציר, קניית טווח) מול המחיר שלהן עצמן; העמלה; וכמה מולא כמייקר. ההנחה: העמלה הנמדדת של כל מילוי ועוד 5 נק\' בסיס.'}
  {const V2=$('costs_v2');if(V2){const Lv=C.level||{};V2.textContent=C.v2?('הזמנות ברמה (מדרגות קציר, קניית טווח): '+(Lv.fills||0)+' מילויים; המרחק שלהן מהאמצע בשליחה '+f(Lv.dist_bp,1)+" נק' בסיס הוא הרמה שנבחרה, לא עלות, ולכן הן נמדדות מול המחיר שלהן עצמן ("+f(Lv.vs_limit_bp,1)+")"+(Lv.no_ref?' · '+Lv.no_ref+' בלי מחיר פקודה (לא נמדדו)':'')+(C.stale_ref?' · '+C.stale_ref+' עם מחיר שליחה ישן או מ-Bitstamp (לא נמדדו)':'')+' · ההנחה: העמלה הנמדדת ('+(C.model_src||'')+') ועוד 5 נק\' בסיס'):''}}
  if(!LAB||Date.now()-LAB.t>60000){try{const o=await (await fetch('/api/lab',{cache:'no-store'})).json();LAB={t:Date.now(),rows:(o.rows||[]).filter(r=>r.status=='approved')}}catch(e){LAB={t:Date.now(),rows:[]}}}
  const lr=$('labrules');if(!lr.dataset.done||lr.dataset.n!=String(LAB.rows.length)){lr.replaceChildren();lr.dataset.done=1;lr.dataset.n=String(LAB.rows.length);if(!LAB.rows.length)lr.textContent='אין כללים מאושרים במעבדה. כשיהיו, אפשר לסמן כאן אילו ייסחרו בחשבון הזה בחלק שנקבע.';
@@ -277,7 +285,7 @@ function render(){const s=S;if(!s)return;if(!s.available){$('mode').textContent=
  if(m=='live')al.push(['a-bad','מסחר בכסף אמיתי פעיל. כל פקודה נשלחת ל-CEX.IO.']);if(m=='shadow')al.push(['a-warn','מצב הצללה מגרסה 7.0 (נייר). לחץ "כבה" ואז "הפעל מסחר אמיתי".']);
  $('alerts').replaceChildren(...al.map(([c,t])=>{const d=document.createElement('div');d.className='alert '+c;d.textContent=t;return d}));
  $('keeph_row').style.display=s.resume_live?'':'none';
- try{const sf=s.safety||{};const so=sf.swing_ok||{};const ss=sf.swing_state;$('swok').textContent=ss?(ss.he+(ss.switch&&ss.needs_approval&&!ss.approved&&ss.sleeve_on&&ss.mode=='live'?' (נדרש המשפט: '+(sf.swing_confirm||'')+')':'')):(so.on?('פעילה מאז '+(so.t||'')):'כבויה (נדרש המשפט: '+(sf.swing_confirm||'')+')');
+ try{const sf=s.safety||{};const so=sf.swing_ok||{};const ss=sf.swing_state;$('swok').textContent=ss?(ss.he+(ss.switch&&ss.needs_approval&&!ss.approved&&ss.sleeve_on?' (נדרש המשפט: '+(sf.swing_confirm||'')+')':'')):(so.on?('פעילה מאז '+(so.t||'')):'כבויה (נדרש המשפט: '+(sf.swing_confirm||'')+')');
   const bits=[];if(sf.plan_age_s!=null)bits.push('גיל התוכנית מהמנוע: '+Math.round(sf.plan_age_s/60)+' דקות');if((sf.lost||[]).length)bits.push('פקודות שנעלמו ממעקב (נבדקות שוב): '+sf.lost.length);
   if((sf.cancel_failing||[]).length)bits.push('ביטולים שנכשלו ונשלחים שוב: '+sf.cancel_failing.length);if(sf.cancel_all&&!sf.cancel_all.confirmed)bits.push('ממתין לאישור הבורסה על ביטול '+sf.cancel_all.n+' פקודות');
   if(sf.pending_mode)bits.push('החלפת מצב ל-'+({off:'כבוי',shadow:'הצללה',live:'כסף אמיתי'}[sf.pending_mode.mode]||sf.pending_mode.mode)+' ממתינה לאישור הבורסה על הביטולים (המסחר עצור; "המשך מסחר" מבטל את הבקשה)');
@@ -292,6 +300,9 @@ function render(){const s=S;if(!s)return;if(!s.available){$('mode').textContent=
  const w8=$('why80');const ex8=s.explain||{};if(s.not_trading){w8.style.display='';w8.textContent='למה אין מסחר אמיתי עכשיו: '+s.not_trading}else if(ex8.text){w8.style.display='';w8.textContent='מה החשבון מחזיק עכשיו ולמה: '+ex8.text}else w8.style.display='none';
  rows('flows',(s.flows||[]).slice().reverse(),(t,x)=>{td(t,x.when);td(t,x.kind,x.usd>0?'ok':'warn');td(t,f(x.usd));td(t,x.how);td(t,x.note||'');const c=document.createElement('td');const bt=document.createElement('button');bt.className='s';bt.textContent='מחק';bt.onclick=()=>{if(confirm('למחוק את התנועה הזו מהרשימה?'))post('remove_flow',{id:x.id}).then(()=>tick())};c.appendChild(bt);t.appendChild(c)});
  const HD=s.holds||{};rows('holds',HD.orders||[],(t,x)=>{td(t,x.pair);td(t,x.who,x.mine?'':'warn');td(t,HE[x.side]||x.side);td(t,x.type);td(t,f(x.qty,6));td(t,f(x.price,4));td(t,f(x.held_usd));const c=document.createElement('td');if(!x.mine){const bt=document.createElement('button');bt.className='s r';bt.textContent='בטל';bt.onclick=()=>{approve('cancel_foreign','לבטל בבורסה פקודה שלא נשלחה מהבוט ('+x.pair+')?').then(k=>{if(k)post('cancel_foreign',{key:x.oid||x.cid,confirm:k}).then(()=>tick())})};c.appendChild(bt)}t.appendChild(c)});
+ {const UO=s.usd_owners,UB=$('uo_box');if(UB){UB.style.display=UO&&UO.rows?'':'none';if(UO&&UO.rows){const OW={none:'בלי בעלים',outside:'מחוץ לבוט',request:'בקשה ממתינה',sent:'נשלחו אחרי הקריאה',core:'הליבה',harvest:'קציר טווח',lab:'מעבדה'},KD={exchange:'מוחזק בבורסה',bot:'שמור בבוט',free:'פנוי'};
+  rows('usd_owners',UO.rows,(t,x)=>{td(t,OW[x.owner]||HE[x.owner]||x.owner,x.owner=='none'?'bad':'');td(t,KD[x.kind]||x.kind);td(t,f(x.usd));td(t,x.he)});
+  $('uo_sum').textContent='סך הכול '+f(UO.total)+'$ · מוחזק '+f(UO.hold)+'$ · פנוי '+f(UO.free)+'$'+(UO.no_owner_usd>0?' · בלי בעלים: '+f(UO.no_owner_usd)+'$'+(UO.confirmed?' (בשתי קריאות)':' (קריאה אחת: נבדק שוב)'):'')+(UO.over_usd>0?' · נספר פעמיים: '+f(UO.over_usd)+'$':'');$('uo_sum').className='m '+(UO.no_owner_usd>0?'bad':(UO.ok?'ok':''))}}}
  $('holds_sum').textContent=HD.t?('מוחזק: '+f(HD.usd_hold)+'$ ו-'+f(HD.btc_hold,8)+' BTC · בפקודות שלא של הבוט: '+f(HD.foreign_usd)+'$ · בלי פקודה שנמצאה: '+f(HD.unexplained_usd)+'$ · פנוי למסחר: '+f(HD.free_usd)+'$'):'נבדק כל 2 דקות כשהמסחר האמיתי פעיל.';
  if(s.core_mode&&document.activeElement!==$('core_mode')){$('core_mode').value=s.core_mode;$('core_msg').textContent=s.core_mode=='conservative'?('עכשיו '+Math.round((s.core_scale||1)*100)+'% מיעד V7'):''}
  const st=s.stats||{},T=st.total||{},q=s.quote||{},b=s.balances||{},u=b.USD||{},c=b.BTC||{},rc=s.reconcile||{},h=s.health||{},L=s.limits||{},g=s.guard||{};
@@ -391,17 +402,20 @@ function hvRender(){if(!S||!S.harvest)return;const H=S.harvest,R=H.real||{},Sh=H
    what they are worth now (the twin of the real ladder; the gap audit's rows), the next level if the test passes, the paper ladders that
    buy anyway or a quarter, rule G1's standing and the proposals for you (never applied by the bot). Shown only with an H61 switch on. */
 function hvTs(t){return t?new Date(t*1000).toISOString().slice(0,16).replace('T',' '):'—'}
-function hvNextIf(H){const N=H&&H.gate&&H.gate.next_if_pass;if(!N||N.level==null)return '';return ' · אם המבחן יעבור: '+(N.now?'קנייה במחיר השוק (המדרגה '+hvn(N.level,1)+'$)':'מדרגה '+hvn(N.level,1)+'$')+(N.size?', מנה של '+hvn(N.size)+'$':'')}
+function hvNextIf(H){const N=H&&H.gate&&H.gate.next_if_pass;if(!N||N.level==null)return '';return ' · אם המבחן יעבור: '+(N.now?'קנייה במחיר השוק (המדרגה '+hvn(N.level,1)+'$)':'מדרגה '+hvn(N.level,1)+'$')+(N.size?', מנה של '+hvn(N.size)+'$':'')+hvAlso(N)}
+function hvAlso(N){const A=N&&N.also;return A&&A.why?' (אבל גם "'+A.why+'" עוצר את הקנייה עכשיו)':''}
 function hvSgn(x,d,u){return x==null?'—':(x>=0?'+':'')+hvn(x,d)+(u||'')}
 function hvGate(){const H=S.harvest||{},G=H.gate,X=S.hv_gate||{},el=$('hv_gate_c');if(!el)return;if(!G){el.style.display='none';return}el.style.display='';
  const L=G.ledger,N=G.next_if_pass,T=G.trio||{},C=G.counts||{},F=G.fills||{},r3=G.r3||{},P=X.proposals||[],SD=X.standing||{},St=SD.rows||{},gp=((X.gap||{}).rows)||[];let h='';
  h+=`<div>המבחן R3 עכשיו: ${r3.passed===false?'<b class="bad">נכשל</b>':(r3.passed===true?'<b class="ok">עובר</b>':'לא ידוע')}${r3.t!=null?' · t='+hvn(r3.t,2):''}${r3.why?' · '+r3.why:''}</div>`;
  if(G.modes&&G.modes.ledger){
-  if(L){h+=`<div style="margin-top:6px"><b>מאז ${hvTs(L.since)} (${hvn(L.days,1)} ימים) השער סוגר את הקניות:</b> ${L.n} קניות דולגו, ${hvn(L.usd)}$; שוות עכשיו ${L.worth!=null?hvn(L.worth)+'$':'—'} <span class="${(L.pnl_usd||0)>=0?'up':'dn'}">(${hvSgn(L.pnl_usd,2,'$')}, ${hvSgn(L.pnl_pct,2,'%')})</span> · ${L.open} פתוחות, ${L.closed} נסגרו ביעד. על נייר: כסף אמיתי לא זז בגללן.</div>`;
+  if(L){h+=`<div style="margin-top:6px"><b>מאז ${hvTs(L.closed_since!=null?L.closed_since:L.since)} (${hvn(L.days,1)} ימים) השער סוגר את הקניות:</b>${L.before?` (לפי יומן החסימות; הפנקס סופר מ-${hvTs(L.since)}: קניות שדולגו לפני כן לא נספרו כאן, שורת hv_test_fail בדוח הפער מתמחרת אותן)`:''} ${L.n} קניות דולגו, ${hvn(L.usd)}$; שוות עכשיו ${L.worth!=null?hvn(L.worth)+'$':'—'} <span class="${(L.pnl_usd||0)>=0?'up':'dn'}">(${hvSgn(L.pnl_usd,2,'$')}, ${hvSgn(L.pnl_pct,2,'%')})</span> · ${L.open} פתוחות, ${L.closed} נסגרו ביעד. על נייר: כסף אמיתי לא זז בגללן.</div>`;
+   if(L.open_at)h+=`<div class="m">המבחן לא סוגר מאז ${hvTs(L.open_at)}: הפרק נסגר אם זה נמשך ${hvn((L.hold_s||1800)/60,0)} דקות או כשהסולם האמיתי קונה מנה, ועד אז התאום לא קונה.</div>`;
+   if(L.also&&L.also.why)h+=`<div class="m">גם בלי המבחן הסולם האמיתי לא היה קונה עכשיו (${L.also.why}): התאום לא קונה כשגם שער אחר עוצר.</div>`;
    if((L.rows||[]).length)h+=`<table><thead><tr><th>#</th><th>מתי (UTC)</th><th>מחיר</th><th>$</th><th>יעד</th><th>עכשיו</th></tr></thead><tbody>${L.rows.map(r=>`<tr><td>${r.id}</td><td>${hvTs(r.t)}</td><td>${hvn(r.px,1)}</td><td>${hvn(r.usd)}</td><td>${r.tp!=null?hvn(r.tp,1):'—'}</td><td class="${(r.now_pct||0)>=0?'up':'dn'}">${hvSgn(r.now_pct,2,'%')}${r.t1?' (נסגרה ביעד)':''}</td></tr>`).join('')}</tbody></table>`}
   else h+='<div style="margin-top:6px">השער לא סוגר עכשיו את הקניות של הסולם האמיתי.</div>';
-  if(N)h+=`<div style="margin-top:6px"><b>הקנייה הבאה אם המבחן יעבור:</b> ${N.now?'עכשיו, במחיר השוק (המדרגה '+hvn(N.level,1)+'$ מעל המחיר)':(N.level!=null?'מדרגה '+hvn(N.level,1)+'$':'—')}${N.size?' · מנה של '+hvn(N.size)+'$':' · אין מזומן במסלול למנה'+(N.released?' ('+hvn(N.released)+'$ הוחזרו לליבה)':'')}</div>`;
-  (G.episodes||[]).forEach(e=>{h+=`<div class="m">פרק קודם: ${hvTs(e.since)} עד ${hvTs(e.until)}: ${e.n||0} קניות דולגו (${hvn(e.usd)}$), שוות בסוף ${e.worth!=null?hvn(e.worth)+'$':'—'} (${e.why||''})</div>`});
+  if(N)h+=`<div style="margin-top:6px"><b>הקנייה הבאה אם המבחן יעבור:</b> ${N.now?'עכשיו, במחיר השוק (המדרגה '+hvn(N.level,1)+'$ מעל המחיר)':(N.level!=null?'מדרגה '+hvn(N.level,1)+'$':'—')}${N.size?' · מנה של '+hvn(N.size)+'$':' · אין מזומן במסלול למנה'+(N.released?' ('+hvn(N.released)+'$ הוחזרו לליבה)':'')}${hvAlso(N)}</div>`;
+  (G.episodes||[]).forEach(e=>{h+=`<div class="m">פרק קודם: ${hvTs(e.since)} עד ${hvTs(e.until)}: ${e.n||0} קניות דולגו (${hvn(e.usd)}$), שוות בסוף ${e.worth!=null?hvn(e.worth)+'$':'—'} (${e.why||''})${e.reopened?` · המבחן עבר לזמן קצר ${e.reopened} פעמים בתוכו`:''}</div>`});
   gp.forEach(r=>{h+=`<div class="m">דוח הפער (${(X.gap||{}).days||30} ימים): ${r.he}: ${r.blocks} שורות, החמיץ ${hvn(r.missed_usd)}$, חסך ${hvn(r.saved_usd)}$, שווי ${hvn(r.value_usd)}$${r.t!=null?', t='+hvn(r.t,2):''} (${r.verdict||''})</div>`});
  }
  const vs=Object.keys(T);

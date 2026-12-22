@@ -16,10 +16,17 @@ The mode (config.json "move_policy": mode; the rules page changes it):
   shadow    (the default) the stage-0 threshold decides; what the policy would use instead is recorded per decision where it differs
             (<account folder>/minmove/YYYY-MM.jsonl for the executor's decisions, state/minmove/YYYY-MM.jsonl for the engine's)
   on        the fixed minimum move decides: min_move_pct (default 0.5%) in place of the fee-based threshold
-  measured  an alternative, not the default: the rolling measured cost decides, i.e. a round trip at the maker fee the account's own fills
-            measured (balance-checked, the median of the last fills); measured_fallback_pct (0.25%) while nothing is measured
+  measured  an alternative, not the default: the rolling measured cost decides: the larger of a round trip at the maker fee the account's
+            own fills measured (balance-checked, the median of the last fills) and costs.py's round trip of a 100$ order bought at the market
+            and sold by a resting limit (the taker fee, the slippage and the maker fee: the one cost of a trade); measured_fallback_pct (0.25%)
+            while nothing is measured, and never under it (fix round: a measured 0% gave a 0% threshold everywhere, and the threshold followed
+            later measurements down with no governance; measured_fallback_pct itself goes down only through the 24-hour wait)
 Turning it on (or another value) is one click on the rules page; a change that lowers any real-money threshold (for example 'on' while
 the account pays 0.25%, or a lower min_move_pct) waits the 24-hour governance; one that raises them applies at once (loosens()).
+Fix round: the engine judges a change with judge(): at every fee a real-money floor is built from (each account's real harvest ladder keeps
+the fee saved when real mode started, a ladder started later takes the account's fee then), in every account (the section is global), and
+from every state the waiting requests can leave the policy in (they apply one by one); due_check() refuses a waiting request whose floors
+came out lower, when it is due, than the ones shown when it was asked.
 
 Not here: the frozen V7 core decision (frozen code with its own frozen fee parameters; its target stays bit-identical), the frozen
 harvest_walk that re-chooses k, m and widen (frozen code, the fee is its input), the research and the pre-registered fee stress levels,
@@ -51,24 +58,36 @@ def _num(v):
 
 
 def cfg_of(sec):
-    """the section with every value checked: an unknown mode or a number outside its bounds is the default (never a looser value)"""
+    """the section with every value checked: an unknown mode or a value that is not a number is the default; a number outside its bounds is
+    the stricter of the default and the nearest bound (a higher number is stricter for both: 10 is 5, not the default 0.5; 0.01 is the default
+    0.5, not 0.1): never a looser value than the one asked or the default"""
     s = sec if isinstance(sec, dict) else {}
     m = s.get('mode', DEF['mode']); m = m if m in MODES else DEF['mode']
     out = dict(mode=m)
     for k, (lo, hi) in BOUNDS.items():
-        x = _num(s.get(k, DEF[k])); out[k] = x if (x is not None and lo <= x <= hi) else DEF[k]
+        x = _num(s.get(k, DEF[k]))
+        out[k] = DEF[k] if x is None else (x if lo <= x <= hi else max(DEF[k], min(max(x, lo), hi)))
     return out
 
 
 def mode(sec): return cfg_of(sec)['mode']
 
 
-def measured_rt(fee_model):
-    """the rolling measured round trip: twice the maker fee the account's fills measured (fee_model()['observed']), None when nothing is measured"""
+def measured_rt(fee_model, costs=None, usd=100.):
+    """the rolling measured round trip: twice the maker fee the account's fills measured (fee_model()['observed']), and not under costs.py's
+    round trip of an order of usd dollars bought at the market and sold by a resting limit (costs.Costs.limit_exit: the taker fee and the
+    slippage in, the maker fee out), when the caller gives the costs object. None when the fills measured nothing."""
     try:
         o = (fee_model or {}).get('observed')
         x = _num(o)
-        return None if x is None or x < 0 else 2. * x
+        if x is None or x < 0: return None
+        rt = 2. * x
+        if costs is not None:
+            try:
+                c = _num(costs.limit_exit(usd))
+                if c is not None and c > rt: rt = c
+            except Exception: pass
+        return rt
     except Exception: return None
 
 
@@ -76,8 +95,8 @@ def policy_value(sec, mrt=None, as_mode=None):
     """the threshold the policy gives (a fraction): the fixed minimum move, or in 'measured' the measured round trip (the fallback without one)"""
     c = cfg_of(sec); m = as_mode or c['mode']
     if m == 'measured':
-        x = _num(mrt)
-        return x if (x is not None and x >= 0) else c['measured_fallback_pct'] / 100.
+        x = _num(mrt); fb = c['measured_fallback_pct'] / 100.
+        return max(x, fb) if (x is not None and x >= 0) else fb          # never under the fallback (fix round)
     return c['min_move_pct'] / 100.
 
 
@@ -115,6 +134,56 @@ def loosens(cur, new, fee=None, mrt=None):
         x = float(a[k]['use'] or 0.); y = float(b[k]['use'] or 0.)
         if abs(x - y) > EPS: rows.append(dict(kind=k, he=d['he'], was_pct=round(x * 100, 4), now_pct=round(y * 100, 4), lower=y < x - EPS))
     return any(r['lower'] for r in rows), rows
+
+
+def judge(cur, key, value, ctxs=None, pending=(), maxp=6):
+    """(aggressive, rows, floors) of setting key to value (fix round). ctxs: [(account, fee, measured round trip)]: every account and every fee
+    a real-money floor is built from (None: one context at the declared fee). pending: [(key, value)] of the waiting requests; they apply one
+    by one when due, so the change is judged from the section now and from it with every subset of them applied (at most maxp of them).
+    Aggressive when it lowers a real-money floor in any of them. rows: the floors it lowers (with the account and the fee), else the ones it
+    moves now; floors: {decision: the lowest floor it can leave, in percent} (kept with a request, checked again when it is due)."""
+    c0 = cfg_of(cur); P = [(str(k), v) for k, v in list(pending or ())[:maxp]]; bases = []
+    for m in range(1 << len(P)):
+        b = dict(c0)
+        for i, (k, v) in enumerate(P):
+            if m >> i & 1: b[k] = v
+        b = cfg_of(b)
+        if b not in bases: bases.append(b)
+    agg = False; low = []; now = []; floors = {}
+    for acct, fee, mrt in (ctxs or [(None, None, None)]):
+        for j, b in enumerate(bases):
+            a, rr = loosens(b, dict(b, **{key: value}), fee, mrt); agg = agg or a
+            for r in rr:
+                x = dict(r, acct=acct, fee_pct=None if fee is None else round(float(fee) * 100, 4), pending=j > 0)
+                if r['lower']:
+                    floors[r['kind']] = min(floors.get(r['kind'], math.inf), r['now_pct'])
+                    if x not in low: low.append(x)
+                elif j == 0 and x not in now: now.append(x)
+    low.sort(key=lambda r: (r['now_pct'] - r['was_pct'], r['now_pct']))
+    return agg, (low or now)[:12], floors
+
+
+def due_check(cur, key, value, ctxs=None, floors=None):
+    """a waiting request that came due (fix round): [] when it may apply, else the floors it would lower now below what was shown when it was
+    asked (a decision it did not lower then, or a floor under the lowest one shown), each as a row. floors None: a request kept before the fix
+    round (nothing to compare with): []"""
+    if floors is None: return []
+    bad = []
+    for acct, fee, mrt in (ctxs or [(None, None, None)]):
+        _, rr = loosens(cur, dict(cfg_of(cur), **{key: value}), fee, mrt)
+        for r in rr:
+            if r['lower'] and (r['kind'] not in floors or r['now_pct'] < float(floors[r['kind']]) - 1e-9): bad.append(dict(r, acct=acct, shown_pct=floors.get(r['kind'])))
+    return bad
+
+
+def floors_text(rows, n=3):
+    """the real-money floors a change lowers, in words for the governance card: 'harvest 0.8% -> 0.5%'"""
+    out = []
+    for r in rows or []:
+        if not r.get('lower'): continue
+        t = f"{DECISIONS.get(r['kind'], {}).get('he', r['kind']).split(':')[0]} {r['was_pct']:g}% → {r['now_pct']:g}%"
+        if t not in out: out.append(t)
+    return ' · '.join(out[:n])
 
 
 def validate(key, value):
@@ -183,5 +252,14 @@ def view(sec, fee=None, mrt=None, folders=(), fee_hidden=True, charge=None):
     return dict(ok=True, mode=c['mode'], mode_he=MODE_HE[c['mode']], min_move_pct=c['min_move_pct'], measured_fallback_pct=c['measured_fallback_pct'],
                 measured_rt_pct=None if mrt is None else round(float(mrt) * 100, 4), decisions=thresholds(c, fee, mrt),
                 on_would=thresholds(c, fee, mrt, as_sec=dict(c, mode='on')), shadow=summary(folders) if folders else {}, fee_hidden=bool(fee_hidden), charge=charge,
-                note='ההחלטות שעמלה קבעה (יעדי הקציר והתנודה, הסף של דוח הפספוסים ושער העלות) נקבעות לפי תנועה מינימלית אחת. העמלות נשארות בספרים בלבד. '
-                     'יעד הליבה של V7 לא משתנה (קוד קפוא עם הפרמטרים הקפואים שלו).')
+                decides=c['mode'] in ('on', 'measured'), note=note(c['mode']))
+
+
+def note(m):
+    """what decides now, in words for the pages (fix round: the text said the minimum move decides in every mode, also in shadow and off,
+    where the fee still decides)"""
+    end = ' העמלות נשארות בספרים. יעד הליבה של V7 לא משתנה (קוד קפוא עם הפרמטרים הקפואים שלו).'
+    if m == 'on': return 'ההחלטות שעמלה קבעה (יעדי הקציר והתנודה, הסף של דוח הפספוסים ושער העלות) נקבעות עכשיו לפי תנועה מינימלית אחת.' + end
+    if m == 'measured': return 'ההחלטות שעמלה קבעה (יעדי הקציר והתנודה, הסף של דוח הפספוסים ושער העלות) נקבעות עכשיו לפי העלות שנמדדה, ולא פחות מהסף כשאין מדידה.' + end
+    if m == 'shadow': return 'מצב צל: העמלה עדיין קובעת את ההחלטות (יעדי הקציר והתנודה, הסף של דוח הפספוסים ושער העלות), ונרשם מה התנועה המינימלית הייתה משנה. היא תקבע רק אחרי שתפעיל אותה.' + end
+    return 'כבוי: העמלה קובעת את ההחלטות, בדיוק כמו בשלב 0, ושום דבר לא נרשם.' + end

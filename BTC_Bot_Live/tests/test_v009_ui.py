@@ -234,16 +234,21 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
       const clearToast = () => page.evaluate(() => { const t = document.getElementById('toast'); t.textContent = ''; t.style.display = 'none'; });
       const toastDone = ms => waitFor(() => page.evaluate(() => { const t = document.getElementById('toast'); const x = t.textContent; return x && !x.endsWith('שולח…') && t.style.display !== 'none' ? { text: x, cls: t.className } : null; }), ms || 20000);
       // click one button and wait for the answer the page shows (the approval window of a critical action is confirmed on the way)
+      // V0.11 stage 1 (integration): the reason box (window.reasonBox) is answered whenever the page opens one, as a user would, and the click
+      // records that it was asked (c.reason). Until then only a safety switch's "off" (opts.reason) answered it, so a row button that asks for a
+      // reason (F4 fix round: the loss stop back to shadow raises risk) waited for an answer that never came and left its box open on the page.
+      // A switch's "off" still has to offer "כבה"; which row buttons may ask at all is pinned in the row loop below.
       async function press(id, locator, opts) {
-        opts = opts || {}; await clearToast(); const n0 = R.posts.length, d0 = R.dialogs.length; let modal = false;
+        opts = opts || {}; await clearToast(); const n0 = R.posts.length, d0 = R.dialogs.length; let modal = false, reason = false;
         await locator.first().click({ timeout: 10000 });
         const t0 = Date.now(); let ans = null;
         while (Date.now() - t0 < 25000) {
           if (await modalOpen()) { modal = await confirmModal(8000) || modal; }
-          if (opts.reason && await page.locator('div.c:has(textarea)').count()) { await page.fill('div.c:has(textarea) textarea', 'בדיקה של דף הבקרה'); await page.locator('div.c:has(textarea) button', { hasText: /^כבה$/ }).click(); }
+          const rb = page.locator('div.c:has(textarea)');
+          if (await rb.count()) { reason = true; await rb.last().locator('textarea').fill('בדיקה של דף הבקרה'); await rb.last().locator('button', { hasText: opts.reason ? /^כבה$/ : /^(כבה|הדלק)$/ }).click(); }
           ans = opts.answer ? await opts.answer() : await toastDone(300); if (ans) break; await sleep(200);
         }
-        await sleep(400); const c = { id, answer: ans, modal, dialogs: R.dialogs.slice(d0).map(d => d.text), posts: R.posts.slice(n0).map(p => ({ url: p.url, body: p.body, status: p.status, json: p.json })) };
+        await sleep(400); const c = { id, answer: ans, modal, reason, reason_boxes_left: await page.locator('div.c:has(textarea)').count(), dialogs: R.dialogs.slice(d0).map(d => d.text), posts: R.posts.slice(n0).map(p => ({ url: p.url, body: p.body, status: p.status, json: p.json })) };
         R.clicks.push(c); return c;
       }
       const rows = () => page.evaluate(() => [...document.querySelectorAll('#groups tbody tr')].map(tr => ({ label: (tr.children[0].querySelector('b') || {}).textContent, state: tr.children[1].textContent, btns: [...tr.children[2].querySelectorAll('button')].map(b => b.textContent) })).filter(r => r.label));
@@ -264,6 +269,11 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
             check(`control: "${b}" in "${r.label}": every request it sent was answered (HTTP 200)`, c.posts.every(p => p.status === 200), c.posts);
             const page_row = await page.evaluate(l => { const tr = [...document.querySelectorAll('#groups tbody tr')].find(t => (t.children[0].querySelector('b') || {}).textContent === l); const d = tr && tr.querySelector('td:nth-child(3) .res'); return d ? d.textContent : null; }, r.label);
             check(`control: "${b}" in "${r.label}": the answer stays in the row`, page_row && shown && page_row === shown, { page_row, shown });
+            // V0.11 stage 1 (integration): a row button asks for a reason only when the click raises risk (F4 fix round: the loss stop back to
+            // shadow, which lets the sleeves enter again after the drop), the reason goes with the request, and no reason box stays open
+            const wantReason = r.label === 'עצירת הפסד בחשבון: אכיפה' && b === 'החזר לצל (רישום בלבד)';
+            check(`control: "${b}" in "${r.label}": a reason is asked ${wantReason ? 'and sent with the request (the change raises risk)' : 'only when the click raises risk (not here)'}, and no reason box stays open`,
+                  c.reason === wantReason && !c.reason_boxes_left && (!wantReason || c.posts.some(p => (p.body || '').includes('בדיקה של דף הבקרה'))), { reason: c.reason, left: c.reason_boxes_left, posts: c.posts });
             const p = c.posts.find(x => x.json && x.json.pending);
             if (p) check(`control: "${b}" in "${r.label}": a change that waits 24 hours says so, with its time (not "done")`, c.answer.text.includes(p.json.at) && !/: בוצע/.test(c.answer.text) && /warn/.test(c.answer.cls) && (c.row_after || '').includes(p.json.at), { answer: c.answer, row: c.row_after, post: p });
             const e = c.posts.find(x => x.json && x.json.ok === false);

@@ -78,9 +78,10 @@ async function list(){try{const o=await (await fetch('/api/tools/backups')).json
 list();
 
 for(let h=0;h<24;h++)$('rhour').append(new Option(String(h).padStart(2,'0')+':00',h));
-async function rload(){try{const o=await (await fetch('/api/scorecard')).json();const P=o.report||{};if(P.hour!=null)$('rhour').value=P.hour;$('ron').checked=!!P.on;
+let RLD=false;      // V0.11 F3 fix round (FB-11): the form is saved only after it was read (a 'computing' answer once unchecked it and Save turned the report off)
+async function rload(){try{const o=await (await fetch('/api/scorecard')).json();if(o.computing){$('tgst').textContent=o.why||'';setTimeout(rload,3000);return}if(o.error){$('tgst').textContent='ההגדרות הנוכחיות של הדוח לא נקראו ('+o.error+'); שמירה תקבע בדיוק את מה שמסומן כאן.';$('tgst').className='warn';RLD=true;return}const P=o.report||{};RLD=true;if(P.hour!=null)$('rhour').value=P.hour;$('ron').checked=!!P.on;
  $('tgst').textContent=P.telegram?`טלגרם מוגדר. דוח אחרון: ${P.last||'עוד לא נשלח'}.`:'טלגרם לא מוגדר: מלא telegram_token ו-telegram_chat_id ב-config.json והפעל מחדש. בינתיים הדוח והתראות מופיעים בעמוד "ציון".';$('tgst').className=P.telegram?'ok':'warn'}catch(e){}}
-async function rsave(){try{const r=await (await fetch('/api/report/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':await token()},body:JSON.stringify({hour:+$('rhour').value,on:$('ron').checked})})).json();$('rstat2').textContent=r.ok?`נשמר: ${String(r.hour).padStart(2,'0')}:00 UTC, ${r.on?'פעיל':'כבוי'}.`:'לא נשמר: '+r.error}catch(e){$('rstat2').textContent='שגיאה: '+e}}
+async function rsave(){if(!RLD){$('rstat2').textContent='ההגדרות עוד נטענות מהבוט; נסה שוב בעוד רגע.';rload();return}try{const r=await (await fetch('/api/report/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':await token()},body:JSON.stringify({hour:+$('rhour').value,on:$('ron').checked})})).json();$('rstat2').textContent=r.ok?`נשמר: ${String(r.hour).padStart(2,'0')}:00 UTC, ${r.on?'פעיל':'כבוי'}.`:'לא נשמר: '+r.error}catch(e){$('rstat2').textContent='שגיאה: '+e}}
 async function rtest(){$('rstat2').textContent='מכין ושולח…';try{const r=await (await fetch('/api/report/test',{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':await token()},body:'{}'})).json();
  $('rstat2').textContent=r.sent?'נשלח לטלגרם.':('לא נשלח: '+(r.error||''));$('rstat2').className=r.sent?'ok':'warn';const p=$('rtext');p.style.display='block';p.textContent=r.text||''}catch(e){$('rstat2').textContent='שגיאה: '+e}}
 rload();

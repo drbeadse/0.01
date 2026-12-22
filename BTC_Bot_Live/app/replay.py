@@ -388,6 +388,7 @@ class Replay:
         A = AR.Arena(self.ahome); t0 = time.time(); c = h['close'].values; n = 0
         for day, i in todo.items():
             if time.time() - t0 > P['budget_s']: break
+            _rcheck()                                            # V0.11 F3 fix round (FB-13): one day of the arena at a time, never beside the money step
             o = A.step(h.iloc[:int(i) + 1], extra=extra); ch = o.get('champions') or []; m = o.get('meta') or {}; best = (o.get('profit') or [None])[0]
             row = dict(day=str(day.date()), px=float(c[int(i)]), n_champ=len(ch), judge=round(float(np.mean([r['pos_now'] for r in ch])), 3) if ch else 0., meta=float(m.get('pos_now') or 0.) if m.get('champion') else 0.,
                        meta_raw=float(m.get('pos_now') or 0.), best_hold=float(best['pos_now']) if best else 0., tested=int(o.get('tested') or 0), need=float(o.get('t_required') or 0),
@@ -466,3 +467,12 @@ class Replay:
                                'הביצוע בהרצה הוא מודל (עלות קבועה לכל שינוי): אין ספר פקודות היסטורי.',
                                'ההרצה בודקת את מנגנון הלמידה כפי שהוא היום. אם משנים את המנגנון אחרי שרואים את התוצאה, התוצאה כבר לא נקייה; בשביל זה הכספת.'])
         return self.out
+
+
+def _rcheck():
+    """V0.11 F3 fix round (FB-13): between two units of this research work, wait while the engine's money step runs, and while the executors
+    apply its plans (health.research_checkpoint: only in a research job's thread; elsewhere, and outside the engine, it returns at once)."""
+    try:
+        import health as _H
+        _H.research_checkpoint()
+    except Exception: pass
