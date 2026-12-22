@@ -1,0 +1,263 @@
+"""Shared helpers of the batch-L2 tests (PREREG-2 section 3). Run every test file with `python3 -I tests_l2/<file>.py` from
+research_V0.12: no network, nothing written outside research_V0.12/cache (development results go to cache/dev/tests_l2/).
+
+Contents: the path set-up (python -I adds neither the script's folder nor the working folder), the result lines, the four index
+resolutions and the four-resolution test registry (L2-19), a fake minute store (synthetic data only; the real store is opened only by
+tests that need it, through the snapshot), and a read-only loader of single V0.11 functions (their source, executed in a namespace of
+the test's choosing, for before/after and identity checks; research_V0.11 is never imported as a package and never written)."""
+import ast, json, os, sys, time, traceback
+
+T_DIR = os.path.dirname(os.path.abspath(__file__))
+R12 = os.path.dirname(T_DIR)
+ROOT = os.path.dirname(R12)
+V011 = os.path.join(ROOT, 'research_V0.11')
+for _p in (T_DIR, R12):
+    if _p not in sys.path: sys.path.insert(0, _p)
+for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMBA_NUM_THREADS'): os.environ.setdefault(_v, '1')
+sys.dont_write_bytecode = True
+
+import numpy as np, pandas as pd
+import lib
+
+UNITS = ('s', 'ms', 'us', 'ns')
+SEED = 20261222 + 1000 * 1 + 0          # PREREG-2 2.8 seed table: batch L2 (b = 1), shared inputs (a = 0); fixtures only
+DEV = os.path.join(lib.CACHE, 'dev', 'tests_l2')
+TMPD = os.path.join(lib.TMP, 'tests_l2')
+for _d in (DEV, TMPD): os.makedirs(_d, exist_ok=True)
+
+def rngs(n):
+    """n independent generators from the seed-table seed (SeedSequence children)"""
+    return [np.random.default_rng(s) for s in np.random.SeedSequence(SEED).spawn(n)]
+
+
+# ------------------------------------------------------------------ result lines
+class Results:
+    def __init__(self, tag):
+        self.tag = tag; self.rows = []; self.t0 = time.time()
+
+    def add(self, cid, status, desc, detail=''):
+        self.rows.append(dict(id=cid, status=status, desc=desc, detail=detail))
+        print(f'[{self.tag}] {status} {cid}: {desc}' + (f' | {detail}' if detail else ''), flush=True)
+        return status == 'PASS'
+
+    def check(self, cid, cond, desc, detail=''):
+        return self.add(cid, 'PASS' if cond else 'FAIL', desc, detail)
+
+    def deferred(self, cid, desc, why):
+        return self.add(cid, 'DEFERRED', desc, why)
+
+    def run(self, cid, desc, fn):
+        """fn() -> (bool, detail); an exception is a FAIL with its last trace lines"""
+        try: ok, detail = fn()
+        except Exception as e:
+            ok = False; detail = f'{type(e).__name__}: {e} :: ' + ' / '.join(traceback.format_exc().strip().splitlines()[-4:])
+        return self.check(cid, ok, desc, detail)
+
+    def summary(self):
+        n = {s: sum(r['status'] == s for r in self.rows) for s in ('PASS', 'FAIL', 'DEFERRED')}
+        print(f'[{self.tag}] summary: {n["PASS"]} PASS, {n["FAIL"]} FAIL, {n["DEFERRED"]} DEFERRED ({time.time() - self.t0:.1f} s)', flush=True)
+        return n
+
+    def save(self, name):
+        p = os.path.join(DEV, name + '.json')
+        json.dump(dict(tag=self.tag, utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), rows=self.rows, summary=self.summary()), open(p, 'w'), indent=1, default=str)
+        return p
+
+    def exit_code(self):
+        return 1 if any(r['status'] == 'FAIL' for r in self.rows) else 0
+
+
+# ------------------------------------------------------------------ four index resolutions (L2-19)
+FOUR = {}            # lib function (qualified name) -> [test functions]; a test function f(unit) returns a value that must be equal at every unit
+
+def four_units(*names):
+    def deco(fn):
+        fn.covers = tuple(names)
+        for n in names: FOUR.setdefault(n, []).append(fn)
+        return fn
+    return deco
+
+def as_unit(x, unit):
+    """a time index, Series index, frame index or Timestamp cast to a resolution (values unchanged)"""
+    if isinstance(x, pd.Timestamp): return x.as_unit(unit)
+    if isinstance(x, pd.DatetimeIndex): return x.as_unit(unit)
+    if isinstance(x, (pd.Series, pd.DataFrame)):
+        y = x.copy(); y.index = pd.DatetimeIndex(y.index).as_unit(unit); return y
+    raise TypeError(type(x))
+
+def canon(v):
+    """a comparable form: time indexes by their UTC nanosecond values (not their resolution), frames by index, columns and values"""
+    if isinstance(v, pd.DatetimeIndex):
+        i = v.tz_convert('UTC') if v.tz is not None else v
+        return ('dtindex', tuple(int(t.value) for t in i))
+    if isinstance(v, pd.Timestamp): return ('ts', int(v.value), str(v.tz))
+    if isinstance(v, pd.DataFrame):
+        return ('df', canon(v.index) if isinstance(v.index, pd.DatetimeIndex) else tuple(v.index), tuple(v.columns), canon(v.to_numpy()))
+    if isinstance(v, pd.Series):
+        return ('s', canon(v.index) if isinstance(v.index, pd.DatetimeIndex) else tuple(v.index), canon(v.to_numpy()))
+    if isinstance(v, np.ndarray):
+        if v.dtype.kind == 'M': return ('dt64', tuple(pd.DatetimeIndex(v.ravel()).as_unit('ns').asi8.tolist()))
+        if v.dtype.kind == 'f':
+            x = v.ravel().astype(float); m = np.isnan(x); return ('f', v.shape, tuple(np.where(m, 0., x).tolist()), tuple(m.tolist()))
+        return ('a', v.shape, tuple(v.ravel().tolist()))
+    if isinstance(v, dict): return ('d', tuple((k, canon(v[k])) for k in sorted(v, key=str)))
+    if isinstance(v, (list, tuple)): return ('l', tuple(canon(x) for x in v))
+    if isinstance(v, float) and v != v: return ('nan',)
+    if isinstance(v, (np.floating,)): return canon(float(v))
+    if isinstance(v, (np.integer,)): return int(v)
+    return v
+
+def run_four(names=None):
+    """run every registered four-resolution test (or those covering `names`); returns {function: [(test name, {unit: 'ok' or error},
+    equal across units)]}"""
+    out = {}; done = {}
+    for fn_name, tests in sorted(FOUR.items()):
+        if names and fn_name not in names: continue
+        for t in tests:
+            if t not in done:
+                per = {}; vals = {}
+                for u in UNITS:
+                    try: vals[u] = canon(t(u)); per[u] = 'ok'
+                    except Exception as e: per[u] = f'{type(e).__name__}: {e}'[:300]
+                eq = all(per[u] == 'ok' for u in UNITS) and all(vals[u] == vals[UNITS[0]] for u in UNITS)
+                done[t] = (t.__name__, per, eq)
+            out.setdefault(fn_name, []).append(done[t])
+    return out
+
+
+# ------------------------------------------------------------------ a fake minute store (synthetic data; the interface of histstore.Store)
+class FakeStore:
+    """m1, alt, frame and daily_closes of histstore.Store on synthetic arrays: minutes keyed by epoch minute (em); day = em // 1440"""
+    def __init__(self, m1=None, alt=None, closes=None):
+        self.M = m1 or {}; self.A = alt or {}; self.C = closes; self.calls = []
+
+    @staticmethod
+    def _cut(d, day0, day1):
+        if not d or not len(d['em']): return {k: np.asarray(v)[:0] for k, v in d.items()} if d else d
+        day = np.asarray(d['em'], np.int64) // 1440; k = np.ones(len(day), bool)
+        if day0 is not None: k &= day >= int(day0)
+        if day1 is not None: k &= day < int(day1)
+        return {c: np.asarray(v)[k] for c, v in d.items()}
+
+    def m1(self, day0=None, day1=None, check=None):
+        self.calls.append(('m1', day0, day1)); return self._cut(self.M, day0, day1)
+
+    def alt(self, src, day0=None, day1=None):
+        self.calls.append(('alt', src, day0, day1))
+        d = self.A.get(src)
+        if d is None: return dict(em=np.zeros(0, np.int64), o=np.zeros(0), h=np.zeros(0), l=np.zeros(0), c=np.zeros(0), vs=np.zeros(0, np.int64))
+        return self._cut(d, day0, day1)
+
+    def frame(self, name, day0=None, day1=None, done_only=True, cols=None):
+        self.calls.append(('frame', name, day0, day1)); return dict(name=name, day0=day0, day1=day1, cols=cols)
+
+    def daily_closes(self):
+        return self.C
+
+
+class use_store:
+    """with use_store(FakeStore(...)): lib.store() returns the fake store inside the block"""
+    def __init__(self, st): self.st = st
+    def __enter__(self): self.old = lib._STORE; lib._STORE = self.st; return self.st
+    def __exit__(self, *e): lib._STORE = self.old; return False
+
+
+# ------------------------------------------------------------------ the S3 guard (L2 fix round of R1)
+S3_DAY = int(lib._day(lib.S3[0]))       # 2025-12-09: the first S3 day; L2 reads no S3 minute or quote (PREREG-2 section 3, L2.P, 2.3, 2.9)
+
+class S3Refused(RuntimeError):
+    """a store request that would read S3 data (a day >= S3_DAY, or an open-ended range); raised before the store is queried"""
+
+class NoS3Store:
+    """a guard around a minute store (the real one or a FakeStore): every m1, alt or frame request must name a bounded day range that
+    ends at or before S3's first day (day1 <= S3_DAY; day1 is exclusive), otherwise S3Refused is raised before the request reaches the
+    store, so no S3 row is ever read. The verifier of R1 found that L2-2b and A10 read the whole quote span (through 2026-12-09) and S3
+    minutes with no vault_open; every real-store check of the L2 tests runs inside this guard. Store metadata (span, alt_span,
+    daily_closes: the pre-2011 closes) passes through. `calls` records (method, source, day0, day1) of every request let through."""
+    def __init__(self, st, s3_day=S3_DAY): self.st = st; self.s3 = int(s3_day); self.calls = []
+
+    def _ok(self, what, day0, day1):
+        if day1 is None: raise S3Refused(f'{what}: open-ended range (day1 None) would read S3 (first S3 day {self.s3})')
+        if int(day1) > self.s3 or (day0 is not None and int(day0) >= self.s3):
+            raise S3Refused(f'{what}: days [{day0}, {day1}) reach S3 (first S3 day {self.s3})')
+
+    def m1(self, day0=None, day1=None, check=None):
+        self._ok('m1', day0, day1); self.calls.append(('m1', None, day0, day1))
+        return self.st.m1(day0, day1) if check is None else self.st.m1(day0, day1, check)
+
+    def alt(self, src, day0=None, day1=None):
+        self._ok(f'alt {src}', day0, day1); self.calls.append(('alt', src, day0, day1)); return self.st.alt(src, day0, day1)
+
+    def frame(self, name, day0=None, day1=None, done_only=True, cols=None):
+        self._ok(f'frame {name}', day0, day1); self.calls.append(('frame', name, day0, day1))
+        return self.st.frame(name, day0, day1, done_only=done_only, cols=cols)
+
+    def daily_closes(self): return self.st.daily_closes()
+
+    def __getattr__(self, name):
+        if name in ('span', 'alt_span', 'meta', 'last_min', 'daily_closes_n'): return getattr(self.st, name)
+        raise S3Refused(f'store method {name} is not allowed through the S3 guard')
+
+    def max_day(self):
+        """the largest day1 (exclusive) of any request let through (None if none)"""
+        return max((int(c[3]) for c in self.calls), default=None)
+
+class no_s3:
+    """with no_s3() as g: lib.store() inside the block is the S3 guard around the current store (the real one unless a test set a fake)"""
+    def __enter__(self):
+        self.old = lib._STORE; self.g = NoS3Store(lib.store()); lib._STORE = self.g; return self.g
+    def __exit__(self, *e): lib._STORE = self.old; return False
+
+
+def synth_minutes(day0='2024-09-29', ndays=3, seed_k=0, missing=(), flag1=()):
+    """a deterministic synthetic minute set (the store's m1 arrays): close = 60,000 x (1 + 0.001 sin(i / 37) + 0.0005 cos(i / 11)),
+    minutes listed in `missing` (offsets) left out, those in `flag1` flagged 1 (no trade)"""
+    e0 = int(lib.epoch_min(lib.T(day0))); n = ndays * 1440; i = np.arange(n)
+    c = 60000. * (1 + .001 * np.sin(i / 37.) + .0005 * np.cos(i / 11.)); o = np.r_[c[0], c[:-1]]
+    h = np.maximum(o, c) * (1 + 1e-4); l = np.minimum(o, c) * (1 - 1e-4); vs = ((i % 7) + 1) * 10 ** 7; flag = np.zeros(n, np.int8)
+    flag[list(flag1)] = 1; vs[list(flag1)] = 0
+    keep = np.ones(n, bool); keep[list(missing)] = False
+    return dict(em=(e0 + i)[keep].astype(np.int64), o=o[keep], h=h[keep], l=l[keep], c=c[keep], vs=vs[keep].astype(np.int64), flag=flag[keep])
+
+
+def synth_quotes(day0='2024-09-30', ndays=2, changes=None):
+    """synthetic CEX.IO best bid and ask minute closes from day0 (alt rows): bid/ask change only at the listed minute offsets
+    (`changes` = {offset: 'bid' | 'ask' | 'both'}); returns (bid alt dict, ask alt dict, the expected staleness per row)"""
+    e0 = int(lib.epoch_min(lib.T(day0))); n = ndays * 1440; changes = changes or {}
+    bid = np.empty(n); ask = np.empty(n); b, a = 59990., 60010.; last = 0; stale = np.empty(n)
+    for k in range(n):
+        w = changes.get(k)
+        if w in ('bid', 'both'): b += 1.5
+        if w in ('ask', 'both'): a += 2.5
+        if k == 0 or w is not None: last = k
+        bid[k] = b; ask[k] = a; stale[k] = k - last
+    em = (e0 + np.arange(n)).astype(np.int64); z = np.zeros(n, np.int64)
+    return (dict(em=em, o=bid, h=bid, l=bid, c=bid, vs=z), dict(em=em.copy(), o=ask, h=ask, l=ask, c=ask, vs=z.copy()), stale)
+
+
+# ------------------------------------------------------------------ read-only loading of single V0.11 functions (before/after, identity)
+def v011_source(fname, func):
+    """the source text of a top-level function of research_V0.11/<fname> (read-only)"""
+    src = open(os.path.join(V011, fname), encoding='utf-8').read()
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.FunctionDef) and n.name == func: return ast.get_source_segment(src, n)
+    raise KeyError(f'{fname}::{func}')
+
+def v011_func(fname, func, ns=None):
+    """the V0.11 function compiled from its own source into the namespace ns (np and pd are added); nothing of V0.11 is imported"""
+    g = dict(np=np, pd=pd); g.update(ns or {})
+    exec(compile(v011_source(fname, func), f'research_V0.11/{fname}::{func}', 'exec'), g)
+    return g[func]
+
+def load_v011_module(fname, modname):
+    """a whole V0.11 module loaded read-only under another name (for lib_stats' before values); never written to"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(modname, os.path.join(V011, fname)); m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m); return m
+
+
+def snapshot_ready(kind='store'):
+    """True once L2-16 has built research_V0.12/cache/app_snapshot with the modules a check needs: 'store' (histstore and tf28, for
+    the real minute store) or 'venue' (also replayvenue and livebot, for A10 and A10b)"""
+    need = ('histstore.py', 'tf28.py') + (('replayvenue.py', 'livebot.py') if kind == 'venue' else ())
+    return all(os.path.isfile(os.path.join(lib.SNAP, f)) for f in need)

@@ -1,0 +1,91 @@
+{
+ "hosts": {
+  "trade.cex.io": {
+   "client_identity": "no rule on User-Agent or client identification, automated access, bots or scraping in the API documentation",
+   "decision": "send",
+   "pages_read": [
+    {
+     "read": true,
+     "url": "https://trade.cex.io/docs/",
+     "what": "the venue's API documentation, read in full (412,215 characters)"
+    },
+    {
+     "read": "partly",
+     "url": "https://cex.io/terms",
+     "what": "the general Terms of Use (CEX.IO Corp, US); sections 1 to 8.2 readable, the text served ended inside 8.2"
+    },
+    {
+     "read": "partly",
+     "url": "https://cex.io/legal/terms",
+     "what": "the same Terms of Use text, ending at the same place"
+    },
+    {
+     "read": false,
+     "url": "https://cex.io/terms-of-use",
+     "what": "HTTP 404"
+    }
+   ],
+   "public_api": [
+    "\"For Public API connection no API keys are required.\" (API section)"
+   ],
+   "rate_limits": [
+    "\"CEX.IO Spot Trading limits Public API calls to maximum of 100 points per minute\" (REST > Public API Calls > API Rate Limit)",
+    "\"Public requests are limited by the IP address from which public API requests are made.\"",
+    "a public request costs 1 point by default; over the limit the API answers HTTP 429",
+    "get_trade_history: public REST endpoint https://trade.cex.io/api/spot/rest-public, POST /get_trade_history, rate-limit cost 1; pair required, fromDateISO optional (ISO), pageSize default 1000, at most 10000"
+   ],
+   "reason": "the venue's API documentation states that public calls need no API key and allows 100 points per minute per IP; the smoke page is one public call of cost 1 (two at most, with the one backoff on 403/429); the readable Terms of Use contain no restriction on it; the unread remainder of the general Terms of Use is recorded here for the owner",
+   "terms_of_use": "no clause on the API, automated access, scraping, data mining or the use of public market data in the readable sections 1 to 8.2 (1.1 defines the Site to include \"application program interfaces\"); sections after 8.2 were not served to the reader and are not read",
+   "terms_read": true,
+   "venue": "CEX.IO (Spot Trading API)"
+  },
+  "www.okx.com": {
+   "client_identity": "no clause on client identification or User-Agent (the Agreement asks not to misrepresent an authorized AI agent, 8.2(c))",
+   "decision": "send",
+   "market_data_restrictions": [
+    "9.4 Market Data, Non-Commercial Use and Redistribution Restrictions: \"You may access and use Market Data solely for your own personal, non-commercial trading and account management purposes.\"",
+    "9.4 (a)-(d): no resale, redistribution, publication, display or making available to any third party without prior written consent; no competing data product; no training or evaluating of machine-learning or AI systems commercialized or offered to third parties; no use that competes with OKX's data licensing",
+    "9.4: the same restrictions apply to data from unauthenticated public endpoints; no automated extraction beyond personal trading needs, to avoid licensing or burdening the infrastructure; no circumvention of rate limits or technical measures"
+   ],
+   "pages_read": [
+    {
+     "read": "partly",
+     "url": "https://www.okx.com/docs-v5/en/",
+     "what": "the venue's API documentation (404,860 characters served; the Simple Earn section with the lending-rate-history endpoint was not in the served text)"
+    },
+    {
+     "read": true,
+     "url": "https://www.okx.com/help/okx-api-agreement",
+     "what": "the OKX API Agreement (Last Updated 28 July 2026), linked from the documentation's notice"
+    }
+   ],
+   "public_api": [
+    "documentation, Rate Limits: \"Public unauthenticated REST rate limits are based on IP address.\" (rejections return error code 50011)",
+    "API Agreement 3.2(a): \"Public Market Data endpoints are accessible without an API Key but remain subject to this Agreement.\"",
+    "API Agreement 9.4, Non-OKX Users: \"OKX acknowledges that certain Market Data endpoints are accessible without an OKX account or API Key\"; such users are bound by 9.4",
+    "API Agreement 2.1: \"Access to the API Services is available to all Users who hold a valid, verified OKX account.\" (9.4 above acknowledges public endpoints without an account)"
+   ],
+   "reason": "one unauthenticated request to a public endpoint (no key, no account), for the owner's own non-commercial research; only HTTP status, bytes, SHA-256 and booleans are recorded and published; the page stays in the gitignored cache and no OKX data is published or redistributed",
+   "restriction_for_later_batches": "OKX market data may not be published, displayed or redistributed (9.4 (a)); the repository is public, so any later batch that would publish a number computed from OKX data needs the owner's review against 9.4 first",
+   "terms_read": true,
+   "venue": "OKX (API v5)"
+  }
+ },
+ "identity": {
+  "headers_get": {
+   "Accept": "application/json",
+   "User-Agent": "research-client/1.0 (read-only public market data; no account)"
+  },
+  "headers_post": {
+   "Accept": "application/json",
+   "Content-Type": "application/json",
+   "User-Agent": "research-client/1.0 (read-only public market data; no account)"
+  },
+  "profile": "research-client-v012-1",
+  "user_agent": "research-client/1.0 (read-only public market data; no account)"
+ },
+ "owner_permission": "O16 (2026-12-22): the honest research-client identity; one logged smoke page per host after the API terms are checked",
+ "read_by": "the L2 session of research_V0.12, from the venues' own pages, before any request of the research client",
+ "read_date": "2026-12-22",
+ "recorded_utc": "2026-12-22T09:07:24Z"
+}

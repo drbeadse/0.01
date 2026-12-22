@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""V0.11 stage 1, batch MB1A (M1 of the rule-enforcement design): the typed switch registry and policy-as-data.
+
+Every switch the bot reads (live.safety.*, engine_safety.*, guardian.*, margin.safety.*, and the new enforce.* section) and every
+limit (the account's caps, the governance delay, the guardian's stall time) is declared here once, with:
+  type       bool | int | float | mode (off/shadow/on) | enum | json
+  default    the value the code uses when nothing is set
+  lo, hi     the allowed range of a number (zero_off: 0 is also allowed and means "off")
+  values     the allowed values of a mode or an enum
+  off_means  what turning it off gives back (Hebrew, for the management page)
+  deny       whether it can deny or delay an entry when it is on
+  risk       which change raises risk: 'off' (turning it off), 'on' (turning it on), 'up'/'down' (a number moving that way), None
+  since, expires   the version it came in and the version it should be reviewed by (Hodgson's toggle hygiene; never reused)
+  interp     for a limit: the written interpretation of the number (rules as data with a recorded meaning)
+
+validate(key, value) is called by LiveBot.set_safety, the engine's safety setter and the guardian's config reader
+(enforce.registry; off = stage 0: any value of a known key is accepted). Nothing here changes a value by itself, places an order or
+reads the network. allows() / tighter() are the pure interpretation of the order limits that the pre-trade gate (M2, a later batch)
+will use; here they are only tested (a tighter limit set never allows an order the looser one denied).
+
+The registry feeds the management page (built later in this stage) through table() and the engine's GET /api/policy."""
+import ast, json, math, os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODES = ('off', 'shadow', 'on')
+NOW_V = 'V0.11'
+
+# ---------------------------------------------------------------- the enforce section (new in V0.11): one key per mechanism
+# key: (values, default, deny, off_means, he)
+ENFORCE = {
+    'registry': (('off', 'shadow', 'on'), 'on', False, 'set_safety מקבל כל ערך של מתג מוכר (שלב 0)',
+                 'רישום המתגים: ערך לא חוקי (טיפוס או טווח, למשל kill_orders_h=0 או stale_hold_s=0) נדחה עם קוד bad_value; מתג שנקרא בקוד ולא היה ברשימה ניתן לשינוי מהדף; הרחבת גבול דורשת סיבה. צל = נרשם "היה נדחה" ומתקבל כמו בשלב 0'),
+    'guard_persist': (('off', 'on'), 'on', False, 'השומרים בזיכרון כמו בשלב 0 (העצירות, ההשהיות והתקרה היומית כבר נשמרים בקובץ המצב)',
+                      'מצב השומרים נשמר כחלק מקובץ המצב של כל חשבון (באותה כתיבה של הספרים) ונטען לפני הפקודה הראשונה; דרישות של השומר והמנוע נקראות מקבצים משלהם בתחילת כל צעד. רישום בלבד עד שמצבי המסחר (M3) נבנים: לא חוסם כניסה'),
+    'audit': (('off', 'on'), 'on', False, 'יומן האישורים (consent_log) בלבד',
+              'יומן ביקורת בשרשרת גיבוב (state/audit.jsonl), רשומות אישור (state/approvals.jsonl) של כל שינוי מהדף, טביעת הקוד וההגדרות (manifest), ורשימת החידוש של מסלולי הכסף האמיתי. רישום בלבד'),
+    'manifest_guard': (('off', 'shadow'), 'shadow', True, 'אין בדיקת טביעה',
+                       'טביעת הקוד וההגדרות מול זו שאישרת: בצל נרשם "היה ממתין לאישור" (שדרוג, שחזור) או "היה עוצר" (שינוי בדרך אחרת), ושום דבר לא נעצר. "on" ייבנה עם מצבי המסחר (M3) ורק באישורך'),
+    'switch_gov': (('off', 'shadow', 'on'), 'shadow', True, 'כיבוי מתג בטיחות חל מיד עם סיבה (שלב 0)',
+                   'כיבוי מתג בטיחות או הרחבת גבול מהדף ממתינים 24 שעות (governance.delay_h) וניתנים לביטול; הדלקה והידוק חלים מיד. בצל: חל מיד כמו בשלב 0 ונרשם "היה ממתין"'),
+    # V0.11 stage 1, batch MB1B (X2): research hygiene; research only, never money (it cannot deny or delay an entry)
+    'hygiene': (('off', 'shadow', 'on'), 'on', False, 'ריצות מחקר לא נבדקות ולא נספרות (שלב 0)',
+                'היגיינת מחקר: ריצת מחקר שנספרת כמבחן לא רצה בלי מזהה רישום מוקדם (PREREG) שהגיבוב של הקטע שלו מופיע בקובץ שנשמר ב-git; כל ריצה (גם של '
+                'המפעל, של ה-AI ושל האנליסט, וגם ריצה חוזרת) נרשמת ביומן הניסיונות לפני שהיא רצה, עם גיבוב של ההגדרות, חלון הנתונים והקוד; ריצה בלי רישום מוקדם '
+                'מסומנת גישושית ולעולם לא מאששת. צל = נספרת ונרשם "היה נדחה" בלי לדחות. נוגע במחקר בלבד, אף פעם לא בכסף'),
+}
+ENFORCE_NOT_YET = {'manifest_guard': ('on',)}      # values reserved for a later batch (refused with code not_yet)
+
+# ---------------------------------------------------------------- live.safety: numbers and enums (bools are read from livebot)
+# key: (type, lo, hi, zero_off, risk, deny)
+LIVE_NUM = {
+    'exit_hold_s': ('float', 0., 3600., True, None, False), 'fee_min_fills': ('int', 1, 1000, False, None, False),
+    'halt_cancel_max_gap_s': ('float', 0., 3600., True, None, False), 'twin_slack_s': ('float', 0., 3600., True, None, False),
+    'plan_max_age_s': ('float', 60., 86400., True, 'up', True), 'px_max_age_s': ('float', 10., 86400., True, 'up', True),
+    'swing_max_share': ('float', 0., 1., False, 'up', False), 'lab_share_cap': ('float', 0., 1., False, 'up', False),
+    'min_buffer': ('float', 1., 5., False, None, False), 'core_band': ('float', 0., .2, False, None, True), 'core_band_min_usd': ('float', 0., 1e6, False, None, True),
+    'cliff_alert_usd': ('float', 0., 1e7, False, None, False), 'chase_gtd_h': ('float', .1, 48., False, None, False),
+    'kill_orders_h': ('int', 1, 1000, False, 'up', True), 'kill_rejects_30m': ('int', 1, 1000, False, 'up', True),
+    'stale_hold_s': ('float', 60., 86400., False, 'down', False), 'old_fill_h': ('float', .5, 720., False, None, False), 'gap_flow_h': ('float', .5, 720., False, None, False),
+    'hv_release_h': ('float', 0., 720., False, None, False), 'hv_release_paused_h': ('float', 0., 720., False, None, False),
+    'state_gen_s': ('float', 30., 86400., False, None, False), 'lost_hold_h': ('float', .1, 168., False, 'down', True), 'lost_watch_days': ('float', 1., 90., False, 'down', False),
+    'state_gen_hold_min': ('float', 0., 1440., False, 'down', True), 'expect_lift_h': ('float', .1, 720., False, 'down', False),
+    'daycap_sell_x': ('float', 0., 100., True, None, False), 'step_fail_alert_n': ('int', 0, 1000, True, None, False),
+    'loss_stop_pct': ('float', .1, 100., False, 'up', True), 'loss_stop_min_usd': ('float', 0., 1e6, False, 'up', True),
+}
+LIVE_ENUM = {'quote_policy': (('current', 'inside_peg'), None, False), 'loss_stop': (('off', 'shadow', 'on'), 'mode', True),
+             # V0.11 stage 1 (H61, task 61): paper ladders only, so no direction of money risk and no denial; 'on' is not a value in this version
+             # (the softened gate reaches real money only through a proposal the owner approved)
+             'hv_buy_shadow': (('off', 'shadow'), None, False), 'hv_soft_gate': (('off', 'shadow'), None, False)}
+# boolean live switches whose ON state can deny or delay an entry (the rest only record, fix a measurement, or protect an exit)
+LIVE_DENY = {'plan_max_age_s', 'px_max_age_s', 'swing_needs_confirm', 'lab_needs_confirm', 'twin_guard', 'risk_gate', 'lessons_gate', 'alloc_gate', 'dq_clock_entry_only',
+             'resume_needs_kind', 'mode_halt_pending', 'core_v006', 'kill_switch', 'hv_test_gate', 'state_unreadable_halt', 'wal_place', 'lost_hold', 'state_gen_hold', 'one_gate',
+             'twin_entry_always', 'fit_min', 'plan_parts_gate', 'guards_failclosed', 'hv_reserve', 'hv_reserve_band', 'sync_gate', 'sync_isolate', 'cap_min_floor', 'old_fill_guard',
+             'net_orders', 'churn_alert', 'manual_sell_free', 'daycap_sell_rejects', 'halt_phrases', 'dq_pause', 'no_min_flip'}
+# switches whose ON state raises risk (turning them on needs the reason, not turning them off)
+LIVE_RISK_ON = {'swing_real', 'expect_lift', 'hv_release_gate', 'manage_manual'}
+# the switches the executor reads with self.safe() that were never declared (deferred E45): default, Hebrew
+LIVE_EXTRA = {
+    'sync_gate': (True, 'קריאת הפקודות מהבורסה שנכשלה בצעד: אין קנייה חדשה בצעד הזה (יציאות ממשיכות)'),
+    'sync_isolate': (True, 'כשל בקריאת פקודה אחת לא מפיל את כל הסנכרון של הצעד'),
+    'fills_monotonic': (True, 'כמות מולאה של פקודה לא יורדת אחורה בספרים'),
+    'manage_manual': (True, 'ביטקוין שקנית באתר נכנס למנה הידנית ומשם לליבה (שתמכור אותו כש-V7 יורד ל-0%)'),
+    'own_capital': (True, 'כל מסלול מחשב את הגודל שלו מהון משלו ולא מכל החשבון'),
+    'core_retry': (True, 'פקודת ליבה שנדחתה מנוסה שוב באותה החלטה'),
+    'no_min_flip': (True, 'הליבה לא מעגלת לפקודה בגודל המינימום שמבטלת את הקודמת'),
+    'halt_phrases': (None, 'עצירה מוסרת רק במשפט שלה (ברירת המחדל: רק במצב stop)'),
+    'dq_pause': (True, 'איכות נתונים ירודה משהה כניסות חדשות'),
+    'exec_auto': (True, 'זמן ההמתנה של לימיט משתנה לבד לפי מחקר הביצוע'),
+    'hv_reject_backoff': (True, 'קציר: אחרי דחייה של הבורסה, ניסיון חוזר במרווח שגדל'),
+    'hv_test_alert': (True, 'קציר: הודעה כשהמבחן שנקבע מראש מפסיק לעבור'),
+    'under_target_alert': (True, 'הודעה כשהליבה מתחת ליעד של V7 זמן רב'),
+    'core_resize_on_budget': (True, 'שינוי תקציב (כסף שחוזר מהקציר) משנה את גודל הליבה מיד'),
+    'dd_flow_adjusted': (True, 'הירידה מהשיא נמדדת בלי הפקדות ומשיכות'),
+    'scen_shadow': (True, 'מנוע התרחישים רץ בצל ליד הליבה (רישום בלבד)'),
+    'test_sell_fallback': (True, 'בדיקת החיבור: אם קנייה לא אפשרית, נבדקת מכירה קטנה'),
+}
+# the margin account's own switches (margin.py MarginBot.safe; no page setter): default, Hebrew
+MARGIN_EXTRA = {
+    'auto_down_only': (True, "מרג'ין: מעבר לכסף אמיתי רק בלחיצה שלך (לא לבד)"), 'close_wait_read': (True, "מרג'ין: סגירה ממתינה לקריאה שמאשרת אותה"),
+    'confirm_text': (True, "מרג'ין: הודעת האישור מפורטת"), 'dq_pause': (True, "מרג'ין: איכות נתונים ירודה משהה כניסות"),
+    'fresh_checks': (True, "מרג'ין: הבדיקות לפני פתיחה נעשות על נתונים טריים"), 'leave_retry': (True, "מרג'ין: יציאה שנכשלה מנוסה שוב"),
+    'open_confirm': (True, "מרג'ין: פתיחה נבדקת מול הבורסה"), 'plan_wait': (True, "מרג'ין: ממתין לתוכנית טרייה לפני פעולה"),
+    'read_fail_close_n': (3, "מרג'ין: אחרי כמה קריאות כושלות ברצף הפוזיציה נסגרת"), 'read_fail_close_s': (0, "מרג'ין: אחרי כמה שניות של קריאות כושלות (0 = לא לפי זמן)"),
+    'strict_parse': (True, "מרג'ין: תשובה של הבורסה שלא מובנת נדחית"),
+    'plan_max_age_s': (0, "מרג'ין: אין פעולה חדשה כשהתוכנית ישנה מזה (0 = כבוי)"), 'px_max_age_s': (0, "מרג'ין: אין פעולה חדשה כשהמחיר החי ישן מזה (0 = כבוי)"),
+    'risk_gate': (True, "מרג'ין: רשות הסיכון חוסמת כניסות"),
+    # V0.11 stage 1 (MB1A fix round): the four margin.DEF['safety'] keys margin.py reads through its local alias S = self.safe (the first scan missed them)
+    'caps_on_fresh_px': (True, "מרג'ין: תקרות ההפסד נבדקות על מחיר טרי גם כשהתוכנית ישנה"),
+    'gone_reads': (3, "מרג'ין: אחרי כמה קריאות טריות ברצף בלי פוזיציה השורט שבספרים נחשב סגור (0 = קריאה אחת, 9.9.2)"),
+    'halted_reconcile': (True, "מרג'ין: גם בעצירה הבוט משווה לבורסה (שורט שנסגר באתר נרשם)"),
+    'open_timeout_s': (600, "מרג'ין: פתיחה שלא אושרה נמחקת רק בקריאה שנעשתה כך וכך שניות אחריה"),
+}
+MARGIN_NUM = {'read_fail_close_n': ('int', 1, 100, False, 'up', False), 'read_fail_close_s': ('float', 0., 86400., True, 'up', False),
+              'plan_max_age_s': ('float', 60., 86400., True, 'up', True), 'px_max_age_s': ('float', 10., 86400., True, 'up', True),
+              'gone_reads': ('int', 1, 100, True, 'down', True), 'open_timeout_s': ('float', 0., 86400., True, 'down', True)}
+# the engine's switches read with ES() that ENGINE_V006 does not list (deferred E45 for the engine): default, Hebrew
+ENGINE_EXTRA = {
+    'arena': (True, 'הזירה ומחולל הכללים (מוקפא ב-freeze)'), 'attrib': (True, 'פירוק התשואה של החשבון מול V7'), 'autoresearch': (True, 'המחקר האוטומטי'),
+    'bar_cache': (True, 'מטמון הנרות של המנוע'), 'cancel_on_exit': (True, 'ביטול קניות הבוט ביציאה מסודרת מהתוכנה'), 'combined_after_learner': (True, 'התחזית המשולבת אחרי הלומד'),
+    'consensus': (True, 'לוח ההסכמה'), 'd_newday_bar': (True, 'יום חדש נסגר בנר הראשון שלו'), 'days_close_fix': (True, 'סגירת יום לפי השעון של הבורסה'),
+    'decision_log': (True, 'יומן ההחלטות של כל נר'), 'dvol_bands': (True, 'רצועות התנודתיות המשתמעת'), 'exec_auto': (True, 'מחקר הביצוע משנה לבד את זמן ההמתנה של לימיט'),
+    'exit_cancel_wait_s': (30, 'כמה שניות ממתינים לביטולים ביציאה מהתוכנה'), 'f_fresh': (True, 'התחזית של הנר הזה גם כש-V4 נכשל'),
+    'fail_counts_end': (True, 'מוני הכשלים מתאפסים בסוף הנר'), 'forecast_check_n': (36, 'כמה תחזיות נבדקות בכל בדיקה'), 'fsync_writes': (True, 'כתיבת קבצי מצב עד הדיסק'),
+    'halt_parallel': (True, 'עצירה של כל החשבונות במקביל'), 'hb_loop_alert_s': (600, 'אחרי כמה שניות בלי התקדמות הדופק מודיע'), 'http_backlog': (64, 'תור החיבורים של השרת המקומי'),
+    'liveness_watch': (True, 'שומר החיות של המשימות'), 'margin_find': (True, "חיפוש יומי של מפתח מרג'ין"), 'margin_paper_auto': (True, "מרג'ין עובר לנייר לבד אחרי הקריאה"),
+    'margin_px_live': (True, "מרג'ין מקבל את המחיר החי"), 'margin_window_day_lock': (True, "חלון השורט נעול ליום"), 'merge_fast': (True, 'איחוד מהיר של ההיסטוריה'),
+    'merge_view': (True, 'תצוגת האיחוד'), 'money_path_alert_s': (60, 'אחרי כמה שניות נתיב כסף איטי מדווח'), 'multi': (True, 'מטבעות נוספים (מוקפא ב-freeze)'),
+    'onchain_default_migrate': (True, 'העברת ברירת המחדל של on-chain'), 'onchain_expected_change': (True, 'הודעה על שינוי צפוי ב-on-chain'), 'onchain_mode_alert': (True, 'הודעה על מצב on-chain'),
+    'onchain_wait_start': (True, 'המתנה לנתוני on-chain בהפעלה'), 'one_instance': (True, 'מנוע אחד לכל תיקייה'), 'ops_task_limit_s': (120, 'מגבלת זמן למשימת תפעול'),
+    'pace': (True, 'קצב ההרצות של החשבונות על נייר'), 'pre_money_label': (True, 'תווית "לפני נתיב הכסף" בנר'), 'prep_walk_cache': (True, 'מטמון ההכנה של הקציר'),
+    'reconcile_same_onchain': (True, 'התאמה מול אותם נתוני on-chain'), 'replay': (True, 'ההיסטוריה המשוחזרת'), 'rt_lock': (True, 'נעילת המחיר החי'),
+    'seed_v7_family': (True, 'נקודות פתיחה למשפחת V7'), 'super': (True, 'המפקח'), 'tg_queue_max': (200, 'אורך התור של טלגרם'), 'tg_retry': (True, 'ניסיון נוסף לשליחה בטלגרם'),
+    'tls_os_check': (True, 'בדיקת תעודות HTTPS כמו מערכת ההפעלה'), 'view_budget_export_s': (25, 'זמן לתצוגה בייצוא'), 'view_budget_s': (2., 'זמן לתצוגה בבקשה רגילה'),
+    'view_cache_routes': ([], 'תצוגות שנשמרות במטמון'), 'view_money_wait_s': (120, 'כמה שניות תצוגה ממתינה לנתיב הכסף'), 'view_ttl': ({}, 'גיל מרבי לכל תצוגה במטמון'),
+    'view_workers': (2, 'חוטי חישוב של התצוגות'), 'ws_coalesce': (True, 'התראה אחת על ניתוק המחיר החי'), 'ws_down_alert_s': (60, 'אחרי כמה שניות ניתוק מדווח'),
+    'x28_max_age_s': (900, 'גיל מרבי של תמונת 28 הטווחים'),
+    # V0.11 stage 1 (MB1A fix round): read straight from conf at the engine's import (Windows only; the first scan looked for ES() and cfgv() only)
+    'replace_retry': (True, 'ב-Windows: החלפת קובץ שנכשלה כי תוכנה אחרת תופסת אותו לרגע מנוסה שוב'),
+}
+ENGINE_NUM = {'exit_cancel_wait_s': ('float', 0., 600., True, None, False), 'forecast_check_n': ('int', 0, 10000, True, None, False), 'hb_loop_alert_s': ('float', 0., 86400., True, None, False),
+              'http_backlog': ('int', 1, 4096, False, None, False), 'money_path_alert_s': ('float', 0., 86400., True, None, False), 'ops_task_limit_s': ('float', 1., 86400., False, None, False),
+              'tg_queue_max': ('int', 0, 100000, True, None, False), 'view_budget_export_s': ('float', 0., 600., True, None, False), 'view_budget_s': ('float', 0., 600., True, None, False),
+              'view_money_wait_s': ('float', 0., 3600., True, None, False), 'view_workers': ('int', 1, 16, False, None, False), 'ws_down_alert_s': ('float', 0., 86400., True, None, False),
+              'x28_max_age_s': ('float', 0., 86400., True, None, False)}
+ENGINE_JSON = {'view_cache_routes': list, 'view_ttl': dict}
+ENGINE_DENY = {'twins_guard', 'failclosed_parts', 'one_down_only', 'gov_delay', 'gov_pre_check', 'startup_lock', 'one_instance', 'dq_pause'}
+# the guardian (config.json "guardian"): default, type, lo, hi, Hebrew
+GUARDIAN = {
+    'on': (True, 'bool', None, None, 'השומר פועל'), 'stall_min': (20, 'float', 1., 1440., 'אחרי כמה דקות בלי החלטה השומר מבטל את קניות הבוט'),
+    'dry': (False, 'bool', None, None, 'השומר רק רושם מה היה מבטל'), 'every_s': (60, 'float', 5., 3600., 'כל כמה שניות השומר בודק'),
+    'watch_executor': (True, 'bool', None, None, 'השומר בודק גם את המבצע של כל חשבון'), 'money_ok': (True, 'bool', None, None, 'נר נחשב מוחלט רק כשהתוכנית לכסף אמיתי נבנתה'),
+    'hb_needs_decision': (True, 'bool', None, None, 'דופק ישן אינו תקיעה כל עוד נכתבות תוכניות לכסף אמיתי'),
+}
+# ---------------------------------------------------------------- limits: the account's caps and the governance, each with its interpretation
+# key: (type, default, lo, hi, zero_off, risk, deny, interp)
+LIMITS = {
+    'live.risk_dial': ('float', 1., .05, 1., False, 'up', False, 'חלק מהיעד של V7 שהליבה מחזיקה (1 = כל היעד); הורדה מקטינה את הליבה מיד'),
+    'live.max_equity_usd': ('float', 0., 0., 1e9, True, 'up', True, 'ההון המרבי בדולרים שהבוט מנהל (0 = בלי תקרה); מעליו הקניות נחתכות'),
+    'live.max_order_usd': ('float', 0., 0., 1e9, True, 'up', True, 'הגודל המרבי של פקודה אחת בדולרים (0 = בלי תקרה); לא חותך מכירה מתחת למינימום'),
+    'live.max_orders_per_day': ('int', 30, 1, 1000, False, 'up', True, 'מספר הפקודות המרבי ביום UTC (מכירות לא נספרות כש-daycap_sells_free פועל)'),
+    'live.price_check_pct': ('float', 2., .1, 50., False, 'up', True, 'מרחק מרבי באחוזים בין CEX.IO ל-Bitstamp; מעליו השהיה של כניסות'),
+    'live.lab_trial_share': ('float', .1, 0., .5, False, 'up', False, 'החלק של החשבון לניסוי של כלל מעבדה'),
+    'live.divergence_alert_pct': ('float', 3., 0., 100., False, None, False, 'פער מהתאום על נייר שמעליו יש התראה'),
+    'live.reconcile_tolerance_pct': ('float', 1., 0., 100., False, 'up', False, 'פער מותר בין היתרה לספרים לפני עצירה'),
+    'live.chase_minutes': ('float', 15., .05, 1440., False, None, False, 'כל כמה דקות לימיט מתומחר מחדש'),
+    'live.chase_max_hours': ('float', 4., .01, 48., False, None, False, 'אחרי כמה שעות מרדף עובר למחיר מיידי'),
+    'live.reprice_minutes': ('float', None, 1., 240., False, None, False, 'כל כמה דקות פקודת ליבה מתומחרת מחדש (ריק = לפי chase_minutes)'),
+    'live.stop_arm_pct': ('float', 1.5, 0., 50., False, None, False, 'מרחק הדריכה של עצירה בבורסה באחוזים'),
+    'live.shadow_usd': ('float', 100., 0., 1e9, False, None, False, 'היתרה של חשבון ההצללה'),
+    'live.poll_sec': ('float', 10., .5, 3600., False, None, False, 'כל כמה שניות המבצע עושה צעד'),
+    'governance.delay_h': ('float', 24., 0., 720., True, 'down', True, 'שינוי שמעלה סיכון נכנס לתוקף אחרי מספר זה של שעות וניתן לביטול עד אז (0 = מיד)'),
+    'governance.retry_min': ('float', 30., 0., 1440., True, None, False, 'כמה דקות בקשה שהגיע זמנה מנוסה שוב'),
+}
+# ---------------------------------------------------------------- V0.11 stage 1, batch P58: the minimum-move policy and the tax profile (the rules page)
+# move_policy.* is minmove.py's section (config.json "move_policy"); its risk is computed by minmove.loosens() from the decisions it moves
+# (risk None here: the page asks minmove), except min_move_pct (a lower minimum move is a lower real-money floor: 'down').
+# tax.profile: the owner's generic tax rule type, '' = not set yet ("set later"): the analyses stay generic. Generic rule types only, from
+# the after-tax research note (gap_after_tax_goal_by_rule_type, "Rule types simulated"): no country is named or guessed here.
+TAX_TYPES = {'': 'לא נקבע (ייקבע בהמשך): הניתוחים כלליים', 'T0': 'בלי מס', 'F20': 'מס שנתי אחיד 20% על רווח ממומש נטו, קיזוז הפסדים ללא הגבלה',
+             'F40': 'מס שנתי אחיד 40% על רווח ממומש נטו, קיזוז הפסדים ללא הגבלה', 'X20': 'פטור מלא אחרי 365 יום; רווח קצר 20%; הפסד ארוך לא מקוזז',
+             'X40': 'פטור מלא אחרי 365 יום; רווח קצר 40%; הפסד ארוך לא מקוזז', 'RR': 'שיעור מופחת אחרי 365 יום (40% קצר, 20% ארוך)',
+             'B45|F20': 'סיווג מחדש: פעילות הבוט כהכנסה עסקית 45%; ההחזקה 20%', 'B45|X20': 'סיווג מחדש: הבוט 45%; ההחזקה בפטור אחרי שנה',
+             'M45|F20': 'סימון לשוק לבוט (ממומש ולא ממומש) 45%; ההחזקה 20%', 'MS20': 'שניהם מסומנים לשוק, 20%', 'WL15': 'היטל על השווי (1.5% בשנה), בלי מס רווחים',
+             'NO20': 'בלי קיזוז הפסדים: כל מימוש רווחי ממוסה 20%', 'NO40': 'בלי קיזוז הפסדים: כל מימוש רווחי ממוסה 40%'}
+MOVE_HE = {
+    'mode': ("התנועה המינימלית: מצב. off = העמלה קובעת (שלב 0); shadow = העמלה קובעת ונרשם מה התנועה המינימלית הייתה משנה; on = התנועה המינימלית קובעת; "
+             "measured = העלות שנמדדה קובעת (עמלות המילויים, ולא פחות מעלות הלוך ושוב של costs.py), ולא פחות מ-0.25%. יעד הליבה של V7 לא משתנה"),
+    'min_move_pct': 'התנועה המינימלית באחוזים (0.5): רצפת יעד המכירה של הקציר ושל התנועה הקצרה, והסף של דוח הפספוסים ושל שער העלות, כשהמדיניות פעילה',
+    'measured_fallback_pct': 'במצב "עלות נמדדת": הסף באחוזים כשאין עדיין עמלה שנמדדה במילויים, והסף הנמוך ביותר שהעלות הנמדדת יכולה לתת (0.25)'}
+
+
+def _move():
+    import minmove as MM
+    out = {}
+    out['move_policy.mode'] = _e('move_policy.mode', 'move', 'mode', MM.DEF['mode'], MOVE_HE['mode'], values=MM.MODES, risk=None, deny=True,
+                                 off_means='העמלה קובעת כל החלטה כמו בשלב 0 (2 × עמלה + 0.3% בקציר, 0.51% בדוח הפספוסים, 0.55% בשער העלות)', since=NOW_V, expires='V0.13')
+    for k in ('min_move_pct', 'measured_fallback_pct'):
+        lo, hi = MM.BOUNDS[k]
+        out['move_policy.' + k] = _e('move_policy.' + k, 'move', 'float', MM.DEF[k], MOVE_HE[k], lo=lo, hi=hi, risk='down', deny=True, since=NOW_V, expires='V0.13', interp=MOVE_HE[k],
+                                     off_means='בשימוש רק כשהמצב on או measured')
+    out['tax.profile'] = _e('tax.profile', 'tax', 'enum', '', 'פרופיל המס: סוג כלל כללי (לא מדינה). ריק = ייקבע בהמשך, והניתוחים נשארים כלליים', values=tuple(TAX_TYPES), risk=None, deny=False,
+                            off_means='ריק = לא נקבע: הניתוחים כלליים', since=NOW_V)
+    return out
+
+
+_CACHE = {}
+
+
+def _num(v):
+    if isinstance(v, bool): return None
+    if isinstance(v, (int, float)): x = float(v)
+    elif isinstance(v, str):
+        try: x = float(v.strip())
+        except Exception: return None
+    else: return None
+    return x if math.isfinite(x) else None
+
+
+def _e(key, scope, type_, default, he, lo=None, hi=None, zero_off=False, values=None, risk='off', deny=False, off_means=None, since=None, expires=None, interp=None, json_t=None):
+    return dict(key=key, scope=scope, type=type_, default=default, he=he, lo=lo, hi=hi, zero_off=zero_off, values=values, risk=risk, deny=deny,
+                off_means=off_means or 'כבוי = ההתנהגות של הגרסה שלפני המתג', since=since, expires=expires, interp=interp, json_t=json_t)
+
+
+def _off_means(he):
+    """the "off = ..." part of a switch's own Hebrew text (V006_SAFE writes it as 'כבוי = V0.10'), else None"""
+    i = str(he or '').find('כבוי')
+    return str(he)[i:].strip(' ()') if i >= 0 else None
+
+
+def set_engine_switches(d):
+    """the engine gives its ENGINE_V006 at its start (no parse of its own source then)"""
+    _CACHE['engine_src'] = {str(k): str(v) for k, v in (d or {}).items()}; _CACHE.pop('engine', None)
+
+
+def engine_switches(path=None):
+    """ENGINE_V006 of engine.py, read from its source (no import: the engine starts threads and opens ports when imported)"""
+    if path is None and _CACHE.get('engine_src'): return dict(_CACHE['engine_src'])
+    p = path or os.path.join(HERE, 'engine.py'); out = {}
+    try: t = ast.parse(open(p, encoding='utf-8').read())
+    except Exception: return out
+    for n in ast.walk(t):
+        kws = None
+        if isinstance(n, ast.Assign) and any(isinstance(x, ast.Name) and x.id == 'ENGINE_V006' for x in n.targets) and isinstance(n.value, ast.Call): kws = n.value.keywords
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'update' and isinstance(n.func.value, ast.Name) and n.func.value.id == 'ENGINE_V006': kws = n.keywords
+        for k in kws or []:
+            if k.arg and isinstance(k.value, ast.Constant): out[k.arg] = str(k.value.value)
+    return out
+
+
+def _live():
+    import livebot as LB
+    R = {}
+    for k, d in (LB.DEF.get('safety') or {}).items(): R[k] = (d, None)
+    for k, (d, he) in LB.V006_SAFE.items(): R[k] = (d, he)
+    for k, (d, he) in LIVE_EXTRA.items(): R.setdefault(k, (d, he))
+    out = {}
+    for k, (d, he) in R.items():
+        he = he or LIVE_EXTRA.get(k, (None, None))[1] or k
+        name = 'live.safety.' + k; om = _off_means(he)
+        if k in LIVE_ENUM:
+            vals, kind, deny = LIVE_ENUM[k]
+            out[name] = _e(name, 'live', 'mode' if kind == 'mode' else 'enum', d, he, values=vals, risk='down' if kind == 'mode' else None, deny=deny, off_means=om)
+        elif k in LIVE_NUM:
+            t, lo, hi, zo, risk, deny = LIVE_NUM[k]
+            out[name] = _e(name, 'live', t, d, he, lo=lo, hi=hi, zero_off=zo, risk=risk, deny=deny or k in LIVE_DENY, off_means=om)
+        else:
+            out[name] = _e(name, 'live', 'bool', d, he, risk='on' if k in LIVE_RISK_ON else 'off', deny=k in LIVE_DENY, off_means=om,
+                           since=NOW_V if k in LIVE_EXTRA and k not in (LB.DEF.get('safety') or {}) and k not in LB.V006_SAFE else None)
+    return out
+
+
+def _engine():
+    out = {}
+    for k, he in engine_switches().items():
+        out['engine_safety.' + k] = _e('engine_safety.' + k, 'engine', 'bool', True, he, risk='off', deny=k in ENGINE_DENY, off_means=_off_means(he))
+    for k, (d, he) in ENGINE_EXTRA.items():
+        name = 'engine_safety.' + k
+        if name in out: continue
+        if k in ENGINE_NUM:
+            t, lo, hi, zo, risk, deny = ENGINE_NUM[k]; out[name] = _e(name, 'engine', t, d, he, lo=lo, hi=hi, zero_off=zo, risk=risk, deny=deny, since=NOW_V)
+        elif k in ENGINE_JSON: out[name] = _e(name, 'engine', 'json', d, he, risk=None, json_t=ENGINE_JSON[k].__name__, since=NOW_V)
+        else: out[name] = _e(name, 'engine', 'bool', d, he, risk='off', deny=k in ENGINE_DENY, since=NOW_V)
+    return out
+
+
+def _small():
+    out = {}
+    for k, (vals, d, deny, om, he) in ENFORCE.items():
+        out['enforce.' + k] = _e('enforce.' + k, 'enforce', 'mode', d, he, values=vals, risk='down', deny=deny, off_means=om, since=NOW_V, expires='V0.13')
+    for k, (d, t, lo, hi, he) in GUARDIAN.items():
+        out['guardian.' + k] = _e('guardian.' + k, 'guardian', t, d, he, lo=lo, hi=hi, risk=('on' if k == 'dry' else 'off') if t == 'bool' else 'up' if k == 'stall_min' else None)
+    for k, (d, he) in MARGIN_EXTRA.items():
+        name = 'margin.safety.' + k
+        if k in MARGIN_NUM:
+            t, lo, hi, zo, risk, deny = MARGIN_NUM[k]; out[name] = _e(name, 'margin', t, d, he, lo=lo, hi=hi, zero_off=zo, risk=risk, deny=deny, since=NOW_V)
+        else: out[name] = _e(name, 'margin', 'bool', d, he, risk='off', deny=k in ('dq_pause', 'risk_gate'), since=NOW_V)
+    for k, (t, d, lo, hi, zo, risk, deny, it) in LIMITS.items():
+        out[k] = _e(k, 'limit', t, d, it, lo=lo, hi=hi, zero_off=zo, risk=risk, deny=deny, interp=it, off_means='אין מתג: גבול, ערך בלבד')
+    try: out.update(_move())                      # V0.11 stage 1 (P58)
+    except Exception: pass
+    return out
+
+
+def registry(scope=None):
+    """every declared switch and limit: {full key: entry}. scope: 'live', 'engine', 'enforce', 'guardian', 'margin', 'limit' (None: all)"""
+    if 'small' not in _CACHE: _CACHE['small'] = _small()
+    R = dict(_CACHE['small'])
+    if scope in (None, 'live'):
+        if 'live' not in _CACHE: _CACHE['live'] = _live()
+        R.update(_CACHE['live'])
+    if scope in (None, 'engine'):
+        if 'engine' not in _CACHE: _CACHE['engine'] = _engine()
+        R.update(_CACHE['engine'])
+    return R if scope is None else {k: v for k, v in R.items() if v['scope'] == scope}
+
+
+def spec(key):
+    """one key's declaration. V0.11 stage 1 (MB1A fix round): a key of the small sections (enforce, guardian, margin, the limits, move_policy,
+    tax) is looked up in them alone: the first round built the whole registry for it, so the guardian (the independent second process) imported
+    the executor (livebot and its exchange modules) and parsed engine.py to check its own 7 settings, and a broken executor module silently
+    turned the guardian's check off."""
+    if key.startswith('live.safety.'): return registry('live').get(key)
+    if key.startswith('engine_safety.'): return registry('engine').get(key)
+    if 'small' not in _CACHE: _CACHE['small'] = _small()
+    return _CACHE['small'].get(key)
+
+
+def live_keys(): return {k[len('live.safety.'):] for k in registry('live')}
+
+
+def validate(key, value):
+    """dict(ok, value) with the value in its declared type, or dict(ok=False, code, error). Codes: unknown, bad_type, bad_value, not_yet."""
+    e = spec(key)
+    if e is None: return dict(ok=False, code='unknown', error='מתג לא מוכר')
+    t = e['type']; nm = key.rsplit('.', 1)[-1]
+    if t == 'bool':
+        if isinstance(value, bool): return dict(ok=True, value=value)
+        if isinstance(value, int) and value in (0, 1): return dict(ok=True, value=bool(value))
+        if isinstance(value, str) and value.strip().lower() in ('true', 'on', '1', 'false', 'off', '0'): return dict(ok=True, value=value.strip().lower() in ('true', 'on', '1'))
+        if value is None and e['default'] is None: return dict(ok=True, value=None)
+        return dict(ok=False, code='bad_type', error=f'{nm}: ערך לא חוקי (מתג כן/לא)')
+    if t in ('mode', 'enum'):
+        v = str(value).strip() if isinstance(value, str) else value
+        if v in (ENFORCE_NOT_YET.get(nm) or ()) and key.startswith('enforce.'): return dict(ok=False, code='not_yet', error=f'{nm}: הערך {v} ייבנה בשלב מאוחר יותר')
+        if v not in (e['values'] or ()): return dict(ok=False, code='bad_value', error=f"{nm}: ערך לא מוכר (אחד מ: {', '.join(e['values'] or ())})")
+        return dict(ok=True, value=v)
+    if t == 'json':
+        want = list if e.get('json_t') == 'list' else dict
+        return dict(ok=True, value=value) if isinstance(value, want) else dict(ok=False, code='bad_type', error=f'{nm}: ערך לא חוקי')
+    x = _num(value)
+    if x is None:
+        if value is None and e['default'] is None: return dict(ok=True, value=None)
+        return dict(ok=False, code='bad_type', error=f'{nm}: ערך לא חוקי (מספר)')
+    if t == 'int':
+        if abs(x - round(x)) > 1e-9: return dict(ok=False, code='bad_type', error=f'{nm}: מספר שלם בלבד')
+        x = int(round(x))
+    if e.get('zero_off') and x == 0: return dict(ok=True, value=x)
+    lo, hi = e.get('lo'), e.get('hi')
+    if (lo is not None and x < lo) or (hi is not None and x > hi):
+        rng = f'{lo:g} עד {hi:g}' + (' (או 0 = כבוי)' if e.get('zero_off') else '')
+        return dict(ok=False, code='bad_value', error=f'{nm}: {x:g} מחוץ לטווח ({rng})')
+    return dict(ok=True, value=x)
+
+
+def _rank(e, v):
+    """a number on the 'looser' axis of a switch: a bigger rank is looser (more risk). None: not comparable."""
+    t = e['type']; r = e.get('risk')
+    if t == 'bool':
+        if v is None: return None
+        b = 1. if v else 0.
+        return (1. - b) if r == 'off' else b if r == 'on' else None
+    if t == 'mode':
+        if v not in MODES: return None
+        return float(2 - MODES.index(v)) if r == 'down' else None
+    x = _num(v)
+    if x is None or r not in ('up', 'down'): return None
+    if e.get('zero_off') and x == 0: return math.inf          # 0 = no cap / off: the loosest
+    return x if r == 'up' else -x
+
+
+def loosens(key, cur, new):
+    """True when moving key from cur to new raises risk (a safety switch off, a cap up, a mode down): needs a reason, and with
+    enforce.switch_gov on, the governance delay"""
+    e = spec(key)
+    if e is None: return False
+    a, b = _rank(e, cur), _rank(e, new)
+    return a is not None and b is not None and b > a
+
+
+def has_direction(key):
+    """V0.11 stage 1 (P58 fix round): the rule declares which way raises risk (a bool's risk 'on' / 'off', a mode's 'down', a number's 'up' /
+    'down'); a rule without one (core_band, min_buffer, quote_policy, a time or a size) cannot be judged by loosens(), so the rules page makes
+    a change of it wait as one that raises risk"""
+    e = spec(key) or {}; t = e.get('type'); r = e.get('risk')
+    return bool((t == 'bool' and r in ('on', 'off')) or (t == 'mode' and r == 'down') or (t in ('int', 'float') and r in ('up', 'down')))
+
+
+def same_value(a, b):
+    """the same value (numbers compared as numbers: 6 and 6.0)"""
+    if a == b: return True
+    x, y = _num(a), _num(b)
+    return x is not None and y is not None and x == y and not isinstance(a, bool) and not isinstance(b, bool)
+
+
+def check_values(prefix, values):
+    """the values of one section that fail their declaration: [(key, value, code, error)]; nothing is changed"""
+    out = []
+    for k, v in (values or {}).items():
+        if str(k).startswith('_'): continue
+        e = spec(prefix + str(k))
+        if e is None: continue
+        r = validate(prefix + str(k), v)
+        if not r['ok']: out.append((str(k), v, r['code'], r['error']))
+    return out
+
+
+def mode(enf, key):
+    """an enforce key's value from a config 'enforce' section (a missing or unknown value: the declared default)"""
+    d = ENFORCE[key][1]
+    try: v = (enf or {}).get(key, d)
+    except Exception: return d
+    return v if v in ENFORCE[key][0] else d
+
+
+# ---------------------------------------------------------------- the policy-relevant config subset (the manifest hashes it, T4)
+LIVE_SUBSET = ('risk_dial', 'max_equity_usd', 'max_order_usd', 'max_orders_per_day', 'price_check_pct', 'lab_trial_share', 'divergence_alert_pct', 'reconcile_tolerance_pct',
+               'chase_minutes', 'chase_max_hours', 'reprice_minutes', 'stop_arm_pct', 'limit_only', 'use_post_only', 'use_exchange_stop', 'sleeves', 'lab_rules', 'exec_split')
+
+
+def subset_live(cfg):
+    """an account's policy-relevant settings: every declared live.safety key and the caps (the enforce section is the engine's part)"""
+    c = cfg or {}; s = c.get('safety') or {}; keys = live_keys()
+    return dict(safety={k: s[k] for k in sorted(s) if k in keys}, limits={k: c.get(k) for k in LIVE_SUBSET if k in c})
+
+
+def subset_engine(conf, engine_set=None):
+    """the engine's policy-relevant settings: engine_safety (with the safety page's changes), enforce, governance, guardian, risk"""
+    c = conf or {}; es = dict(c.get('engine_safety') or {})
+    for k, x in (engine_set or {}).items():
+        if isinstance(x, dict) and 'v' in x: es[k] = x['v']
+    keep = lambda d: {k: v for k, v in sorted((d or {}).items()) if not str(k).startswith('_')}
+    return dict(engine_safety=keep(es), enforce=keep(c.get('enforce')), governance=keep(c.get('governance')), guardian=keep(c.get('guardian')), risk=keep(c.get('risk')))
+
+
+# ---------------------------------------------------------------- the order limits as pure functions (used by the gate in M2; tested here)
+ORDER_LIMITS = ('max_order_usd', 'max_equity_usd', 'max_orders_per_day', 'kill_orders_h', 'price_check_pct', 'swing_max_share', 'lab_share_cap')
+_LIM_SPEC = {'max_order_usd': 'live.max_order_usd', 'max_equity_usd': 'live.max_equity_usd', 'max_orders_per_day': 'live.max_orders_per_day',
+             'kill_orders_h': 'live.safety.kill_orders_h', 'price_check_pct': 'live.price_check_pct', 'swing_max_share': 'live.safety.swing_max_share', 'lab_share_cap': 'live.safety.lab_share_cap'}
+
+
+def tighter(a, b):
+    """True when the limit set a is at least as tight as b on every order limit (a missing limit: no limit)"""
+    for k in ORDER_LIMITS:
+        e = spec(_LIM_SPEC[k]); ra = _rank(e, a.get(k, 0 if e.get('zero_off') else math.inf)); rb = _rank(e, b.get(k, 0 if e.get('zero_off') else math.inf))
+        ra = math.inf if ra is None else ra; rb = math.inf if rb is None else rb
+        if ra > rb: return False
+    return True
+
+
+def allows(order, lim):
+    """the order limits' interpretation for one risk-adding order: [] when every limit allows it, else the codes of the ones that deny.
+    order: usd (its size), equity_after (the bot's exposure after it), n_today (orders sent today), n_hour (orders in the last hour),
+    px_gap_pct (CEX.IO from the reference, %), sleeve, share_after (the sleeve's share of the account after it). Exits never come here."""
+    out = []; L = lim or {}
+
+    def cap(k, zero_off=True):
+        try: x = float(L.get(k) or 0) if zero_off else float(L[k])
+        except Exception: return None
+        return None if (zero_off and x <= 0) else x
+    c = cap('max_order_usd')
+    if c is not None and float(order.get('usd') or 0) > c: out.append('max_order_usd')
+    c = cap('max_equity_usd')
+    if c is not None and float(order.get('equity_after') or 0) > c: out.append('max_equity_usd')
+    if L.get('max_orders_per_day') is not None and int(order.get('n_today') or 0) >= int(L['max_orders_per_day']): out.append('max_orders_per_day')
+    if L.get('kill_orders_h') is not None and int(order.get('n_hour') or 0) >= int(L['kill_orders_h']): out.append('kill_orders_h')
+    if L.get('price_check_pct') is not None and abs(float(order.get('px_gap_pct') or 0)) > float(L['price_check_pct']): out.append('price_check_pct')
+    sl = order.get('sleeve'); k = 'swing_max_share' if sl == 'swing' else 'lab_share_cap' if sl == 'lab' else None
+    if k and L.get(k) is not None and float(order.get('share_after') or 0) > float(L[k]): out.append(k)
+    return out
+
+
+def table(live_cfg=None, engine_vals=None, enforce_vals=None, guardian_vals=None, move_vals=None, tax_vals=None):
+    """the rows of the management page: every declared switch and limit, its declaration and its value now (when given)"""
+    rows = []
+    lc = live_cfg or {}; ls = lc.get('safety') or {}
+    for k, e in sorted(registry().items()):
+        nm = k.rsplit('.', 1)[-1]; now = None
+        if e['scope'] == 'live': now = ls.get(nm, e['default'])
+        elif e['scope'] == 'engine': now = (engine_vals or {}).get(nm, e['default'])
+        elif e['scope'] == 'enforce': now = mode(enforce_vals, nm)
+        elif e['scope'] == 'guardian': now = (guardian_vals or {}).get(nm, e['default'])
+        elif e['scope'] == 'limit' and k.startswith('live.'): now = lc.get(k[5:], e['default'])
+        elif e['scope'] == 'move':
+            import minmove as MM
+            now = MM.cfg_of(move_vals).get(nm, e['default'])
+        elif e['scope'] == 'tax': now = str((tax_vals or {}).get(nm) or '')
+        else: now = e['default']
+        r = {x: e[x] for x in ('key', 'scope', 'type', 'default', 'lo', 'hi', 'zero_off', 'values', 'risk', 'deny', 'off_means', 'since', 'expires', 'interp', 'he')}
+        r['now'] = now if isinstance(now, (bool, int, float, str, type(None), list, dict)) else str(now)
+        r['valid'] = validate(k, now)['ok'] if now is not None or e['default'] is not None else True
+        rows.append(r)
+    return rows
+
+
+def view(live_cfg=None, engine_vals=None, enforce_vals=None, guardian_vals=None, move_vals=None, tax_vals=None):
+    rows = table(live_cfg, engine_vals, enforce_vals, guardian_vals, move_vals, tax_vals)
+    by = {}
+    for r in rows: by[r['scope']] = by.get(r['scope'], 0) + 1
+    return dict(ok=True, n=len(rows), by_scope=by, bad=[dict(key=r['key'], now=r['now']) for r in rows if not r['valid']], rows=rows,
+                enforce={k: mode(enforce_vals, k) for k in ENFORCE},
+                note='כל מתג וגבול עם הטיפוס, הטווח, ברירת המחדל, מה הכיבוי נותן, והאם הוא יכול לחסום כניסה. ערך לא חוקי נדחה בשינוי מהדף (enforce.registry).')

@@ -1,0 +1,5 @@
+file,source,source_sha256,copy,copy_sha256_at_start,identical,bytes,action,utc
+lib.py,research_V0.11/lib.py,1bd103fe755d5289a70a0889a2b893557fdc2e7c64e3e4ee7ecb148cc4099c0c,research_V0.12/lib.py,1bd103fe755d5289a70a0889a2b893557fdc2e7c64e3e4ee7ecb148cc4099c0c,True,46036,copied,2026-12-22T07:19:03Z
+lib_stats.py,research_V0.11/lib_stats.py,369b25b704717cecf093289f4e71683525703b6bb14ad3e6e861cb8ddf498ada,research_V0.12/lib_stats.py,369b25b704717cecf093289f4e71683525703b6bb14ad3e6e861cb8ddf498ada,True,42102,copied,2026-12-22T07:19:03Z
+lib_engine.py,research_V0.11/lib_engine.py,0c0075eeccf5629afd56262e6ccae158b75a3df4f2ed2025a79f2c156c0e9b2a,research_V0.12/lib_engine.py,0c0075eeccf5629afd56262e6ccae158b75a3df4f2ed2025a79f2c156c0e9b2a,True,35202,copied,2026-12-22T07:19:03Z
+lib_power.py,research_V0.11/lib_power.py,825dadb0dd6a5fe66eb3c6fbbae41b92abd34985ad4b52eec78b620b8de84df1,research_V0.12/lib_power.py,825dadb0dd6a5fe66eb3c6fbbae41b92abd34985ad4b52eec78b620b8de84df1,True,74391,copied,2026-12-22T07:19:03Z
