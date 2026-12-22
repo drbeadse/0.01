@@ -1,0 +1,12 @@
+registered {'D9.4-fix2-orig': '24e5505589df1ac21aa7f27d11470c7caa76fd8880782d83f1399fca6150d487', 'D9.4-fix2': '7d868b3e095720235f980c1d8cf25e5b5f4ea24e0a48c3bbe0978d221445566b', 'D9.1-sens-c900': 'b314c73ad6891855de83837fcdea17c639c95107823cf06f8ddfe131de83f18e', 'D9.1-sens-c3h': '7c7c3e8d5f134c0724e0d19d1d019061e67a9028cb75ee4f50e89f6f0d2faf24', 'D9.3-fix2-venue': 'fead46bd7e8920118b7557cc7602a704d94a20e39b81f454eecb1781b9135ce9', 'D9.5-keyprobe-ref': '2dd0df162229a09361f4c36c9a11b07e9dd520d98b82b40d19fb5a6e4dcb080f', 'D9.5-fix2-hardened': '23cf7a3759f5af7ad21f937883859f7cfe702e02ba14534c6561e7205a7b17cc'}
+D9.4 multi orig {'cycles': 6000, 'restarts': 24000, 'state_diff': 4061, 'order_wrong': 420, 'cycles_failing': 2048, 'load_kills_fired': 0} 47
+D9.4 multi fix2 {'cycles': 6000, 'restarts': 24000, 'state_diff': 0, 'order_wrong': 0, 'cycles_failing': 0, 'load_kills_fired': 1361} 117
+D9.4 registered harness fix2 {'cycles': 6000, 'state_diff': 0, 'order_wrong': 0} 19
+01:05:42 D9.3 venue rerun seed 20262119 done
+01:05:43 D9.3 venue rerun seed 20262120 done
+01:05:45 D9.3 venue rerun seed 20262121 done
+01:05:47 D9.3 venue rerun seed 20262122 done
+01:05:49 D9.3 venue rerun seed 20262123 done
+D9.1 sensitivity done
+D9.5 done
+done {'D9_4_orig': {'pass_': False, 'note': 'registered GuardStore, multi-kill harness: 24000 restarts, state differs 4061, wrong risk-adding verdicts 420, failing cycles 2048/6000'}, 'D9_4_fix2': {'pass_': True, 'note': 'GuardStoreFix2: registered harness 6000 cycles, state differs 0, wrong 0; multi-kill 24000 restarts, state differs 0, wrong 0'}} 207

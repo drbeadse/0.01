@@ -1,6 +1,6 @@
 # RESULTS_D11: batch D11, execution and rounding simulations (research_V0.11)
 
-PREREG.md SHA-256 2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab (checked before and after the run: unchanged). Code: b_D11.py (run), b_D11_post.py (post-run descriptive checks, decide nothing), b_D11_report.py (this file). lib*.py not edited; app/, frozen/ and tests/ not touched; no download (all inputs on disk). Runtime 4.3 min, one process (OpenMP 2 threads).
+PREREG.md SHA-256 2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab (checked before and after the run: unchanged). Code: b_D11.py (run), b_D11_post.py (post-run descriptive checks, decide nothing), b_D11_fix1.py (fix round 1), b_D11_report.py (this file). lib*.py not edited; app/, frozen/ and tests/ not touched; no download (all inputs on disk). Runtime 4.3 min, one process (OpenMP 2 threads). Fix round 1 (b_D11_fix1.py, one run, 18 s; PREREG unchanged after it: yes): six minor findings of the adversarial verifier, no D11 entry rerun, registered numbers reproduced exactly where recomputed; see the Verification log at the end.
 
 Section 25 of PREREG (D11.1-D11.6), deterministic entries (family `deterministic`, 2.9; section 14). The batch read S3 (D11.1's S3 quotes and D11.2's kill-only window), so one vault_open trial was counted (vault_2025, research_V0.11 D11). Every number a decision rule reads comes from data up to 2025-12-08; S3 numbers are kill-only and descriptive. D11 makes no crash result, so the crash registry's borderline set (L.1 fail branch) does not apply here.
 
@@ -8,7 +8,7 @@ Section 25 of PREREG (D11.1-D11.6), deterministic entries (family `deterministic
 
 | arm | what | verdict (PREREG rule) | key numbers |
 |---|---|---|---|
-| D11.1 | execution_small-H4: GTD 20 min vs 2 h as a dead-man's switch | not met | E(loss) per outage 2 h 1.481 bp, 20 min 1.332 bp, reduction 10.0%; extra actions 0.11/h; S3 rule not met |
+| D11.1 | execution_small-H4: GTD 20 min vs 2 h as a dead-man's switch | inconclusive (rule not met on a noisy point estimate; verdict depends on the assumed outage-length distribution); registered status 'failed' (mechanical), no GTD proposal | E(loss) per outage 2 h 1.481 bp, 20 min 1.332 bp, reduction 10.0% (90% CI -89%..102%); with a fixed outage length: 30 min -121.0%, 2 h 65.0%, 8 h 120.3%; extra actions 0.11/h; S3 rule not met |
 | D11.2 | patents_formal-H8: V7ns on a Bitstamp + Binance median feed | not met (blended feed proposed as a shadow decision feed) | different target on 9.42% of days (286 of 3036); dCAGR -5.44 pts, dSharpe -0.068 (85 USD cex0, 2017-08-17..2025-12-08); kill window violates |
 | D11.3-k1 | tricks_lore-H10: risk-at-stop gate at 1% of equity | not met in any cell | R@85: dCVaR 17.5%, CAGR cost 1.90 pts, blocked 100%; H@85: dCVaR 0.2%, CAGR cost 0.08 pts, blocked 64%; CB@85: dCVaR -12.1%, CAGR cost 0.61 pts, blocked 59%; LD@85: dCVaR 0.0%, CAGR cost 0.00 pts, blocked n/a |
 | D11.3-k2 | tricks_lore-H10: risk-at-stop gate at 2% (Elder) of equity | not met in any cell | R@85: dCVaR 17.5%, CAGR cost 1.90 pts, blocked 100%; H@85: dCVaR 0.3%, CAGR cost 0.01 pts, blocked 9%; CB@85: dCVaR -9.7%, CAGR cost 0.48 pts, blocked 40%; LD@85: dCVaR 0.0%, CAGR cost 0.00 pts, blocked n/a |
@@ -17,10 +17,10 @@ Section 25 of PREREG (D11.1-D11.6), deterministic entries (family `deterministic
 | D11.4-d | tricks_lore-H11V: (d) partial adjustment 1/3 a day | not met | 85 USD cex0: TE 7.25%/yr, dCAGR -7.607 pts (90% CI -14.03..-2.51), orders 153.3/yr vs (b) 98.4; cross-family p 1.0000 |
 | D11.4-e2 | tricks_lore-H11V: (e) no-trade band 2% of equity | not met | 85 USD cex0: TE 1.67%/yr, dCAGR -0.899 pts (90% CI -1.76..-0.12), orders 27.3/yr vs (b) 98.4; cross-family p 1.0000 |
 | D11.4-e5 | tricks_lore-H11V: (e) no-trade band 5% of equity | not met | 85 USD cex0: TE 1.92%/yr, dCAGR -0.228 pts (90% CI -1.53..1.08), orders 16.5/yr vs (b) 98.4; cross-family p 1.0000 |
-| D11.5-R | books_systematic-H6V: range bid (inside V7ns) | 85 USD: not eligible: proposed for shadow | cost 0.0117 SR/yr vs limit 0.0800; net SR 0.28 (90% CI -0.09..0.70); 250 USD: not eligible: proposed for shadow; 1000 USD: not eligible: proposed for shadow |
+| D11.5-R | books_systematic-H6V: range bid (inside V7ns) | 85 USD: not eligible (net-SR CI includes 0; cost within the limit): proposed for shadow; the shadow proposal duplicates the existing v7z/v7q shadow families (D-D11-11) | cost 0.0117 SR/yr vs limit 0.0800; net SR 0.28 (90% CI -0.09..0.70); 250 USD: not eligible (net-SR CI includes 0; cost within the limit): proposed for shadow; 1000 USD: not eligible (net-SR CI includes 0; cost within the limit): proposed for shadow |
 | D11.5-H | books_systematic-H6V: harvest ladder (live N) | 85 USD: eligible | cost 0.0026 SR/yr vs limit 0.0800; net SR 0.73 (90% CI 0.25..1.23); 250 USD: eligible only while the fee is 0%; 1000 USD: eligible |
 | D11.5-CB | books_systematic-H6V: crash-buy (-4%/60 min, +1% or 240 min) | 85 USD: eligible only while the fee is 0% | cost 0.0444 SR/yr vs limit 0.0800; net SR 1.82 (90% CI 1.11..2.58); 250 USD: eligible only while the fee is 0%; 1000 USD: eligible only while the fee is 0% |
-| D11.5-LD | books_systematic-H6V: no-stop ladder (EMA-1440, g 2%, K 5) | 85 USD: not eligible: proposed for shadow (cannot trade at 85 USD: every lot is below the minimum) | cost n/a SR/yr vs limit n/a; net SR n/a (90% CI n/a..n/a); 250 USD: eligible only while the fee is 0%; 1000 USD: eligible only while the fee is 0% |
+| D11.5-LD | books_systematic-H6V: no-stop ladder (EMA-1440, g 2%, K 5) | 85 USD: not testable at this size (the 8.5 USD lot is below the minimum on every day; registered 'failed' is mechanical) | cost n/a SR/yr vs limit n/a; net SR n/a (90% CI n/a..n/a); 250 USD: eligible only while the fee is 0%; 1000 USD: eligible only while the fee is 0% |
 | D11.6 | sizing_risk_drawdown-H4 (+ -H5): lot rounding for a continuous target | not run | condition not met: B4.3 failed (blend-family PBO 0.643, out/B4/RESULTS_B4.md); registered and archived |
 
 - **D11.4 shadow default by account size:** 85 USD: (b) stays (today's rule), 250 USD: (b) stays (today's rule), 1000 USD: (b) stays (today's rule). Cross-family Holm over the 18 proposal arms of 2.8 (i), now complete: met by none (details in the D11.4 section).
@@ -82,6 +82,8 @@ Extra actions an hour with T = 20 min: 0.11; with the proposal GTD = reprice int
 Extra actions an hour with T = 20 min: 0.25; with the proposal GTD = reprice interval + 5 min: 0.20.
 
 **Decision (as written):** expected loss at 2 h > 0: yes; 20 min cuts it by >= 50%: no; <= 3 extra actions an hour: yes -> **not met: no GTD proposal from this entry**. S3 (kill-only): the same rule is not met in S3. D6.3 contamination discount (2.11 e): under K = 145 tests a year the null 95th percentile of the best annualized SR / t is 2.59 (Newey-West t 2.94); none of D11's S3 numbers is a Sharpe or t claim, they are kill-only and descriptive.
+
+**Label (fix round 1, D-D11-10): inconclusive (rule not met on a noisy point estimate; verdict depends on the assumed outage-length distribution).** The mechanical verdict stands (rule not met; no GTD proposal), but it is not evidence that a 20-minute GTD does not help: the reduction is a noisy point estimate (10.0%, 90% outage-bootstrap CI -89%..102%, which contains both 0 and the 50% bar), and it depends on the outage-length distribution, which PREREG does not give (D-D11-2 chose log-uniform on [10 min, 24 h] before the run, with no rerun): on the same starts a fixed length of 2 h gives 65.0% and 8 h 120.3% (both >= 50% as point estimates; their CIs -6%..401% and -13%..712% contain 0), while 30 min gives -121.0%. A decision on exchange-side expiry needs the distribution of the bot's own outage lengths (its logs), fixed before any rerun (a later PREREG).
 
 ## D11.2 patents_formal-H8: V7ns on a blended feed
 
@@ -164,7 +166,7 @@ Design (D-D11-5): the V7ns core track alone (share 0) on the frozen targets and 
 | (e) no-trade band 2% of equity | 0.8860 | 1.0000 | 0.8860 | 1.0000 | cex0: within no, NI no, orders <= (b) yes; cex25: within no, NI no, orders <= (b) yes | no | no |
 | (e) no-trade band 5% of equity | 0.5146 | 1.0000 | 0.4624 | 1.0000 | cex0: within yes, NI yes, orders <= (b) yes; cex25: within no, NI yes, orders <= (b) yes | no | no |
 
-(b) within 0.3 point of U at cex0: no. **Shadow default at 85 USD: (b) stays (today's rule)** (lowest cex0 TE among the eligible arms). Under the non-inferiority reading (decides nothing) the choice would be: (b) stays.
+(b) within 0.3 point of U at cex0: no. **Shadow default at 85 USD: (b) stays (today's rule)** (by default: no arm is eligible and (b) itself is not within 0.3 point of U at cex0, so no arm qualifies). Under the non-inferiority reading (decides nothing) the choice would be: (b) stays.
 
 **250 USD.**
 
@@ -193,7 +195,7 @@ Design (D-D11-5): the V7ns core track alone (share 0) on the frozen targets and 
 | (e) no-trade band 2% of equity | 0.9400 | 1.0000 | 0.0260 | 0.0780 | cex0: within no, NI yes, orders <= (b) yes; cex25: within no, NI yes, orders <= (b) yes | no | no |
 | (e) no-trade band 5% of equity | 0.9170 | 1.0000 | 0.0554 | 0.1108 | cex0: within no, NI yes, orders <= (b) yes; cex25: within no, NI yes, orders <= (b) yes | no | no |
 
-(b) within 0.3 point of U at cex0: no. **Shadow default at 250 USD: (b) stays (today's rule)** (lowest cex0 TE among the eligible arms). Under the non-inferiority reading (decides nothing) the choice would be: (b) stays.
+(b) within 0.3 point of U at cex0: no. **Shadow default at 250 USD: (b) stays (today's rule)** (by default: no arm is eligible and (b) itself is not within 0.3 point of U at cex0, so no arm qualifies). Under the non-inferiority reading (decides nothing) the choice would be: (b) stays.
 
 **1000 USD.**
 
@@ -222,7 +224,7 @@ Design (D-D11-5): the V7ns core track alone (share 0) on the frozen targets and 
 | (e) no-trade band 2% of equity | 0.6688 | 1.0000 | 0.0292 | 0.0876 | cex0: within yes, NI yes, orders <= (b) yes; cex25: within no, NI yes, orders <= (b) yes | no | no |
 | (e) no-trade band 5% of equity | 0.8922 | 1.0000 | 0.0702 | 0.1404 | cex0: within no, NI yes, orders <= (b) yes; cex25: within no, NI yes, orders <= (b) yes | no | no |
 
-(b) within 0.3 point of U at cex0: yes. **Shadow default at 1000 USD: (b) stays (today's rule)** (lowest cex0 TE among the eligible arms and (b)). Under the non-inferiority reading (decides nothing) the choice would be: (b) stays.
+(b) within 0.3 point of U at cex0: yes. **Shadow default at 1000 USD: (b) stays (today's rule)** (no arm is eligible; (b) is within 0.3 point of U at cex0 and is the only candidate). Under the non-inferiority reading (decides nothing) the choice would be: (b) stays.
 
 **Cross-family Holm on proposals (2.8 (i)), complete with D11.4.** The list after L.11 has 18 arms: B7.5-1h and B7.5-4h (their F-DIST family-adjusted p, the largest over S1 and S2, out/B7/B7.json), D1.1's 11 cells (their within-entry Holm p, out/D1/D1.json) and D11.4's 5 arms (the largest of each arm's Holm-adjusted p over the three sizes). Program FDR (D6.4) 0.000, FWER 0.000.
 
@@ -247,7 +249,7 @@ Design (D-D11-5): the V7ns core track alone (share 0) on the frozen targets and 
 | D11.4-e2 | 1.0000 | 1.0000 | no | 1.0000 |
 | D11.4-e5 | 1.0000 | 1.0000 | no | 1.0000 |
 
-Met: none. Every proposal of this PREREG that rests on these arms needs this to hold (2.8 (i)); B7.5-4h's cross-family status, 'pending D1, D11' in RESULTS_B7, is now not met.
+Met: none. Every proposal of this PREREG that rests on these arms needs this to hold (2.8 (i)); B7.5-4h's cross-family status, 'pending D1, D11' in RESULTS_B7, is now not met; RESULTS_B7.md's cross-family column and its two 'pending' sentences were updated in fix round 1 (D-D11-14).
 
 ## D11.5 books_systematic-H6V: cost speed limit for the intraday sleeves
 
@@ -255,11 +257,11 @@ Design (D-D11-6): cost SR a year = turnover x (half-spread + fee) / sigma, with 
 
 | sleeve | USD | fee | entries | turnover/yr | sigma %/yr | pre-cost SR | cost SR/yr | limits 0.08 / SR/3 | limit | cost ok | net SR (90% CI) | CI > 0 | eligible | cost <= 0.13 ceiling | cost SR at 2 bp / p90 (decide nothing) | verdict |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| range bid (inside V7ns) | 85 | 0% | 156 | 24.2 | 19.03 | 0.282 | 0.0117 | 0.08 / 0.0941 | 0.0800 | yes | 0.278 (-0.09..0.70) | no | no | yes | 0.0254 / 0.0509 | not eligible: proposed for shadow |
+| range bid (inside V7ns) | 85 | 0% | 156 | 24.2 | 19.03 | 0.282 | 0.0117 | 0.08 / 0.0941 | 0.0800 | yes | 0.278 (-0.09..0.70) | no | no | yes | 0.0254 / 0.0509 | not eligible (net-SR CI includes 0; cost within the limit): proposed for shadow |
 |  |  | 0.25% |  |  |  |  | 0.3296 | 0.08 / 0.0941 | 0.0800 | no | -0.004 (-0.36..0.40) | no | no | no | 0.3433 / 0.3688 |  |
-|  | 250 | 0% | 156 | 24.2 | 19.02 | 0.282 | 0.0117 | 0.08 / 0.0939 | 0.0800 | yes | 0.277 (-0.12..0.69) | no | no | yes | 0.0254 / 0.0509 | not eligible: proposed for shadow |
+|  | 250 | 0% | 156 | 24.2 | 19.02 | 0.282 | 0.0117 | 0.08 / 0.0939 | 0.0800 | yes | 0.277 (-0.12..0.69) | no | no | yes | 0.0254 / 0.0509 | not eligible (net-SR CI includes 0; cost within the limit): proposed for shadow |
 |  |  | 0.25% |  |  |  |  | 0.3298 | 0.08 / 0.0939 | 0.0800 | no | -0.006 (-0.38..0.39) | no | no | no | 0.3436 / 0.3690 |  |
-|  | 1000 | 0% | 156 | 24.2 | 19.00 | 0.276 | 0.0117 | 0.08 / 0.0921 | 0.0800 | yes | 0.272 (-0.11..0.68) | no | no | yes | 0.0255 / 0.0510 | not eligible: proposed for shadow |
+|  | 1000 | 0% | 156 | 24.2 | 19.00 | 0.276 | 0.0117 | 0.08 / 0.0921 | 0.0800 | yes | 0.272 (-0.11..0.68) | no | no | yes | 0.0255 / 0.0510 | not eligible (net-SR CI includes 0; cost within the limit): proposed for shadow |
 |  |  | 0.25% |  |  |  |  | 0.3302 | 0.08 / 0.0921 | 0.0800 | no | -0.013 (-0.37..0.39) | no | no | no | 0.3439 / 0.3694 |  |
 | harvest ladder (live N) | 85 | 0% | 280 | 8.1 | 28.08 | 0.725 | 0.0026 | 0.08 / 0.2417 | 0.0800 | yes | 0.725 (0.25..1.23) | yes | yes | yes | 0.0057 / 0.0115 | eligible |
 |  |  | 0.25% |  |  |  |  | 0.0744 | 0.08 / 0.2417 | 0.0800 | yes | 0.630 (0.15..1.13) | yes | yes | yes | 0.0775 / 0.0832 |  |
@@ -273,14 +275,18 @@ Design (D-D11-6): cost SR a year = turnover x (half-spread + fee) / sigma, with 
 |  |  | 0.25% |  |  |  |  | 1.2502 | 0.08 / 0.6210 | 0.0800 | no | -0.342 (-0.80..0.25) | no | no | no | 1.3024 / 1.3990 |  |
 |  | 1000 | 0% | 787 | 91.6 | 19.00 | 1.864 | 0.0443 | 0.08 / 0.6214 | 0.0800 | yes | 1.820 (1.10..2.56) | yes | yes | yes | 0.0964 / 0.1929 | eligible only while the fee is 0% |
 |  |  | 0.25% |  |  |  |  | 1.2491 | 0.08 / 0.6214 | 0.0800 | no | -0.329 (-0.77..0.23) | no | no | no | 1.3012 / 1.3977 |  |
-| no-stop ladder (EMA-1440, g 2%, K 5) | 85 | 0% | 0 | 0.0 | 0.00 | n/a | n/a | 0.08 / n/a | n/a | no | n/a (n/a..n/a) | no | no | no | n/a / n/a | not eligible: proposed for shadow |
+| no-stop ladder (EMA-1440, g 2%, K 5) | 85 | 0% | 0 | 0.0 | 0.00 | n/a | n/a | 0.08 / n/a | n/a | no | n/a (n/a..n/a) | no | no | no | n/a / n/a | not testable at this size (the 8.5 USD lot is below the minimum on every day; registered 'failed' is mechanical) |
 |  |  | 0.25% |  |  |  |  | n/a | 0.08 / n/a | n/a | no | n/a (n/a..n/a) | no | no | no | n/a / n/a |  |
 |  | 250 | 0% | 891 | 10.8 | 10.50 | 1.423 | 0.0094 | 0.08 / 0.4744 | 0.0800 | yes | 1.423 (0.91..1.99) | yes | yes | yes | 0.0205 / 0.0410 | eligible only while the fee is 0% |
 |  |  | 0.25% |  |  |  |  | 0.2658 | 0.08 / 0.4744 | 0.0800 | no | 1.092 (0.61..1.61) | yes | no | no | 0.2769 / 0.2974 |  |
 |  | 1000 | 0% | 896 | 11.3 | 10.92 | 1.417 | 0.0095 | 0.08 / 0.4725 | 0.0800 | yes | 1.417 (0.91..1.98) | yes | yes | yes | 0.0207 / 0.0414 | eligible only while the fee is 0% |
 |  |  | 0.25% |  |  |  |  | 0.2684 | 0.08 / 0.4725 | 0.0800 | no | 1.076 (0.59..1.60) | yes | no | no | 0.2796 / 0.3003 |  |
 
-**Decision (as written):** sleeves not eligible at the measured 0% fee are proposed for shadow in the V0.11 configuration (an owner decision, 2.12): R@85, R@250, R@1000, LD@85. A sleeve eligible at 0% but not at 0.25% is flagged "eligible only while the fee is 0%" (the fee watchdog's concern).
+**Decision (as written):** sleeves not eligible at the measured 0% fee are proposed for shadow in the V0.11 configuration (an owner decision, 2.12): R@85, R@250, R@1000; LD@85: not testable at this size (the ladder's lot is below the minimum on every day, so it never trades; its registered 'failed' is mechanical, not a cost result, D-D11-14). A sleeve eligible at 0% but not at 0.25% is flagged "eligible only while the fee is 0%" (the fee watchdog's concern).
+
+**What drives the range bid's verdict (fix round 1, D-D11-11).** The range bid passes the cost limit at 0% (cost 0.0117 SR a year against 0.08) and fails only because its net-SR CI includes 0 (-0.09..0.70 at 85 USD; the same at 250 and 1,000 USD). It is part of V7ns (2.5: share 1, the live default), so "proposed for shadow" means running V7ns without it, which the existing v7z (share 0) and v7q (share 0.25) shadow families already do (2.5, research V0.06 test 4): the proposal adds no new shadow family. It rests on D-D11-6's pre-run reading that the range bid is one of the note's "5-minute sleeves" (books_systematic.md names "range harvest, volatility").
+
+**Harvest net series and the half-spread (fix round 1, D-D11-12).** The harvest kernel has no half-spread input (it fills at its limit prices), so the H "net" rerun applies the fee but not the half-spread: at 0% the net series equals the pre-cost series (pre-cost SR = net SR in every H cell: yes). The cost line does charge the half-spread (0.0026 SR a year at 85 USD, 0.0030 SR a year at 250 USD, 0.0021 SR a year at 1000 USD), so the cost verdict is right. The net-SR CI's lower end minus that analytic spread cost stays > 0 everywhere: 85 USD 0% 0.247, 0.25% 0.146; 250 USD 0% 0.262, 0.25% 0.179; 1000 USD 0% 0.247, 0.25% 0.195 (CI condition unchanged in every cell: yes). No verdict changes.
 
 ## D11.6 sizing_risk_drawdown-H4: lot-rounding policy for a continuous target (conditional)
 
@@ -298,11 +304,11 @@ Written after the registered run by b_D11_post.py (registered as infrastructure,
 
 ## Consequences (2.12)
 
-- D11.1: no proposal; the 2 h GTD stays.
+- D11.1: no proposal; the 2 h GTD stays. The result is inconclusive (rule not met on a noisy point estimate; verdict depends on the assumed outage-length distribution): it does not show that a 20-minute GTD fails to help; a later PREREG needs the bot's measured outage-length distribution (D-D11-10).
 - D11.2: decisions differ: the blended feed is proposed as a shadow decision feed (owner approval and the 24-hour wait).
 - D11.3: no money rule proposed.
 - D11.4: shadow default 85 USD: (b) stays (today's rule), 250 USD: (b) stays (today's rule), 1000 USD: (b) stays (today's rule); an owner proposal only where the arm also meets the cross-family Holm (met: none).
-- D11.5: proposed for shadow (owner decision): R@85, R@250, R@1000, LD@85.
+- D11.5: proposed for shadow (owner decision): R@85, R@250, R@1000; for the range bid (R) the proposal comes from its net-SR CI including 0, not from cost (cost 0.0117 SR a year against the 0.08 limit), and it duplicates the existing v7z/v7q shadow families (V7ns without, or with a quarter-size, range bid), so it adds no new shadow family (D-D11-11); LD@85 is not testable at this size (no shadow proposal from it).
 - Nothing here changes a live parameter: every consequence is a shadow default plus a written owner proposal, with the owner's approval and the 24-hour wait (2.12). No guard here delays an exposure-reducing order.
 
 ## Deviations and interpretations (2.14)
@@ -402,6 +408,47 @@ REGISTER (D-D11-8). Status lines (2.9): D11.1 'passed' = its decision rule met o
   more; D11.5-s 'passed' = eligible at 85 USD (the primary account) at the measured 0% fee (other sizes and 0.25% in the note).
 ```
 
+Fix round 1 (b_D11_fix1.py, after the run, decided nothing; its docstring was fixed before its single real run and is the record): D-D11-9 is an interpretation that should have been listed before the run (static capital instead of 2.6's deposit paths); D-D11-10 to D-D11-14 are labels, wording and register corrections.
+
+```
+D-D11-9 DEPOSITS (finding 5). PREREG 2.6's deposit paths (25 USD a month from 85 and 250, 50 a month from 1,000, "unless an entry says
+  otherwise") were not applied: D11.2-D11.5 run static capital at each size, as B4.2 (whose account D11.3 copies) did. Recorded as an
+  interpretation; nothing is rerun. Not measured: with deposits the account outgrows the minimum order sooner, so the 85 and 250 USD
+  rows describe the static account and may overstate how long the lot and the minimum bind.
+D-D11-10 D11.1 LABEL (finding 1). The mechanical verdict stays (the rule is not met; status 'failed'; no GTD proposal), but the result is
+  labelled "inconclusive (rule not met on a noisy point estimate; verdict depends on the assumed outage-length distribution)": the
+  main reduction is 10.0% with a 90% outage-bootstrap CI that contains both 0 and 50%, and on the same starts a fixed outage length of
+  2 h or 8 h would give a point reduction >= 50% (fixed 30 min: below 0). PREREG gives no outage-length distribution (D-D11-2 chose
+  log-uniform on [10 min, 24 h] before the run). Report only; the numbers are D11.json's.
+D-D11-11 D11.5-R PROPOSAL (finding 2). Wording only: the range bid's "proposed for shadow" comes from its net-SR CI including 0, not from
+  cost (cost 0.0117 SR a year against the 0.08 limit), and, since the range bid is part of V7ns (2.5: share 1, the live default),
+  shadowing it duplicates the existing v7z (share 0) and v7q (share 0.25) shadow families (2.5) and creates no new one. It rests on
+  D-D11-6's pre-run reading that the range bid is one of the note's "5-minute sleeves" (the note names "range harvest, volatility").
+D-D11-12 D11.5-H NET SERIES (finding 3). The harvest kernel (b_D11.hv_d11, B4.2's) has no half-spread input and fills at its limit
+  prices, so the H "net" rerun applies the fee but not the half-spread: at 0% fee the net series equals the pre-cost series. The cost
+  line (turnover x (half-spread + fee) / sigma) does charge it, so the cost verdict is right. Check on the stored numbers (no new run):
+  pre-cost SR = net SR at 0% in every H cell; the net-SR CI's lower end minus the analytic half-spread cost (the 0% cost line,
+  turnover x half-spread / sigma) at 0% and at 0.25% must stay > 0 for the CI condition to be unaffected. No verdict can change.
+D-D11-13 REGISTER (finding 4). (a) A 'ran' line for the infrastructure registration 872091a1 (it ran in the registered run,
+  2026-12-17 14:49-14:54). (b) The D11.4 arms' status lines carry sr = None. trials.Trials.add() writes no second line with the same key
+  and status, so each arm's sr is recorded on a counted variant 'D11.4-x-sr-fix1' (family deterministic, kind variant, 'ran' only;
+  decides nothing): sr = the TOST t of |Delta CAGR| < 0.3 point, min((d + 0.3) / se, (0.3 - d) / se), where d = Delta CAGR (points) and
+  se = the SD of the paired stationary-bootstrap draws of d, recomputed with the registered function (b_D11.equiv_boot), seed
+  (seed_of(1104)), 5,000 draws and block rule from the registered daily returns (out/D11/D11_4_daily_returns.csv.gz, read with
+  round-trip float precision); the arm's sr = the smallest t over the three sizes and the cost levels its pass names (the counterpart
+  of its p = the largest p over them, and of its cross-family p = the largest Holm p over the sizes). n = 4,360 days, as registered.
+  Reproduction: every recomputed d, p_tost, p_lo, p_hi, block and 90% CI must equal D11.json's (max abs difference recorded). (c) The
+  post-run checks' first run under a throw-away register (during verification, before the registered run of b_D11_post.py at
+  14:58) is recorded as a counted variant of the infrastructure family ('ran'). (d) One infrastructure registration for this round.
+D-D11-14 WORDING (finding 6). (i) D11.4 shadow default: where no arm is eligible and (b) is not within 0.3 point of U (85 and 250 USD),
+  "(b) stays by default"; where no arm is eligible and (b) is within (1,000 USD), (b) is the only candidate. (ii) D11.5-LD at 85 USD:
+  "not testable at this size" (the ladder's 8.5 USD lot is below the minimum on all 3,630 days, D11_postrun.json), not a cost result;
+  the registered status 'failed' is mechanical. (iii) RESULTS_B7.md: B7.5-4h's cross-family column and the two sentences that say
+  "pending D1, D11" are updated to the complete Holm over 18 (0.4023, not met), by exact string replacement (each must occur once);
+  B7.json and b7_report.py are not edited (a regeneration of RESULTS_B7.md would restore the old wording; the result lives in
+  out/D11/D11.json, cross_family).
+```
+
 
 ## Trial records (2.9)
 
@@ -421,11 +468,20 @@ REGISTER (D-D11-8). Status lines (2.9): D11.1 'passed' = its decision rule met o
 | test | deterministic | D11.5-CB books_systematic-H6V: cost speed limit: crash-buy (-4%/60 min, +1% or 240 min) | registered, ran, passed |  | 3629 | 69721eed2ea8f1ad | 85 USD: eligible only while the fee is 0%; 250 USD: eligible only while the fee is 0%; 1000 USD: eligible only while the fee is 0% |
 | test | deterministic | D11.5-LD books_systematic-H6V: cost speed limit: no-stop ladder (EMA-1440, g 2%, K 5) | registered, ran, failed |  | 3629 | f802fd651cf23d7d | 85 USD: not eligible: proposed for shadow; 250 USD: eligible only while the fee is 0%; 1000 USD: eligible only while the fee is 0% |
 | test | deterministic | D11.6 sizing_risk_drawdown-H4: lot-rounding policy for a continuous target (conditional on | registered, archived |  |  | 77aa9279a226ff89 | not run: its condition is not met (B4.3 failed: blend-family PBO 0.643, out/B4/RESULTS_B4.md); PREREG D11.6 runs only if B4.3 passes |
-| research | infrastructure | batch D11: reference runs (unrounded core, today's rule, ungated sleeves, Bitstamp-feed V7 | registered |  |  | 872091a1b80537c0 |  |
+| research | infrastructure | batch D11: reference runs (unrounded core, today's rule, ungated sleeves, Bitstamp-feed V7 | registered, ran |  |  | 872091a1b80537c0 | status line added in fix round 1 (verifier finding 4, D-D11-13): the reference runs and the engine and sleeve equivalence checks ran in the registered D11 run, 2026-12-17 14:49-14:54 (out/D11/run_log.txt; checks ok) |
 | vault_open | vault_2025 | vault opened: research_V0.11 D11 | ran |  |  | vault_open|resea |  |
 | research | infrastructure | batch D11 post-run descriptive checks (85 vs 1,000 USD identity, range-bid trip P&L by yea | registered, ran |  |  | 2d6189f046664199 | post-run descriptive checks written to out/D11/D11_postrun.json |
+| variant | deterministic | D11.4-a-sr-fix1 tricks_lore-H11V: (a) nearest lot of the target: register sr (TOST t) reco | registered, ran | -1.365 | 4360 | ed7e2bd9dad9f016 | fix round 1 correction (D-D11-13): sr of D11.4-a (key e422f0aa9e56b682) = min TOST t -1.3648 at 250 USD cex0; Holm p by size 85/250/1000 1.0000/1.0000/0.0008; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' sta |
+| variant | deterministic | D11.4-c-sr-fix1 tricks_lore-H11V: (c) 0.5-lot buffer: register sr (TOST t) recomputed in f | registered, ran | 0.442 | 4360 | eb66644f5b98d8e1 | fix round 1 correction (D-D11-13): sr of D11.4-c (key 3ed1f7c2dabb703d) = min TOST t 0.4418 at 85 USD cex0; Holm p by size 85/250/1000 1.0000/1.0000/0.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' stand |
+| variant | deterministic | D11.4-d-sr-fix1 tricks_lore-H11V: (d) partial adjustment 1/3 a day: register sr (TOST t) r | registered, ran | -2.260 | 4360 | edc8cc7f90fb2c1c | fix round 1 correction (D-D11-13): sr of D11.4-d (key 32b63442a88a17c0) = min TOST t -2.2601 at 1000 USD cex0; Holm p by size 85/250/1000 1.0000/1.0000/1.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' st |
+| variant | deterministic | D11.4-e2-sr-fix1 tricks_lore-H11V: (e) no-trade band 2% of equity: register sr (TOST t) re | registered, ran | -1.698 | 4360 | 799d98cbe7dbf807 | fix round 1 correction (D-D11-13): sr of D11.4-e2 (key da924a05ea69fb32) = min TOST t -1.6982 at 250 USD cex25; Holm p by size 85/250/1000 1.0000/1.0000/1.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' s |
+| variant | deterministic | D11.4-e5-sr-fix1 tricks_lore-H11V: (e) no-trade band 5% of equity: register sr (TOST t) re | registered, ran | -1.423 | 4360 | a003c9fdf794dd0a | fix round 1 correction (D-D11-13): sr of D11.4-e5 (key e8939eeb729f8ca2) = min TOST t -1.4228 at 250 USD cex25; Holm p by size 85/250/1000 1.0000/1.0000/1.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' s |
+| variant | infrastructure | batch D11 post-run descriptive checks: first run under a throw-away register during verifi | registered, ran |  |  | 7ac167174484dcf6 | the three checks of key 2d6189f04666 (b_D11_post.py), first run once on real outputs under lib.temp_register during verification on 2026-12-17, before the registered run at 14:58; deterministic, printed only, not kept; decides nothing |
+| research | infrastructure | batch D11 fix round 1: register corrections and relabels after verification (findings 1-6) | registered, ran |  |  | 68bec290d9251161 | D-D11-9..14: D11.1 labelled inconclusive (status failed stands); D11.5-R proposal from the net-SR CI, duplicates v7z/v7q; D11.5-LD@85 not testable (status failed mechanical); H net omits spread (CI unaffected); D11.4 sr on variants; RESULTS |
 
-14 deterministic trials (D11.1, D11.2, 2 D11.3, 5 D11.4, 4 D11.5, D11.6 archived), 2 infrastructure registrations (the run's references and checks; the post-run descriptive checks), 1 vault_open. Seeds: D11.1 20262317, D11.2 20262318, D11.3 20262319, D11.4 20262320, D11.5 20262321, D11.6 20262322.
+14 deterministic trials (D11.1, D11.2, 2 D11.3, 5 D11.4, 4 D11.5, D11.6 archived), 5 counted deterministic variants (fix round 1: the D11.4 arms' sr, D-D11-13; they decide nothing), 4 infrastructure registrations (the run's references and checks; the post-run descriptive checks; the record of their first, throw-away run; fix round 1), 1 vault_open. Seeds: D11.1 20262317, D11.2 20262318, D11.3 20262319, D11.4 20262320, D11.5 20262321, D11.6 20262322.
+
+sr on the register: D11.4's own status lines carry no sr (written by the registered run); the register does not write a second line with the same key and status, so each arm's sr (the TOST t of |dCAGR| < 0.3 point, the smallest over its sizes and cost levels) is on its variant line D11.4-x-sr-fix1: a -1.365 (250 USD cex0), c 0.442 (85 USD cex0), d -2.260 (1000 USD cex0), e2 -1.698 (250 USD cex25), e5 -1.423 (250 USD cex25) (recomputed from the registered daily returns with the registered seed and draws; every registered d, p and CI reproduced, max abs difference 0.0e+00). D11.1 and D11.2 decide on a threshold of a simulated mean or share (no t). D11.3's and D11.5's status lines each summarise several cells (12 per gate level; 3 sizes x 2 fees per sleeve); their per-cell statistics (the dCVaR bootstrap p; the net SR with its CI) are in the tables above and were not put on the register (left as written; the verifier did not ask for them).
 
 ## Files
 
@@ -436,3 +492,17 @@ REGISTER (D-D11-8). Status lines (2.9): D11.1 'passed' = its decision rule met o
 - out/D11/D11_4_daily_returns.csv.gz: daily returns of every D11.4 arm, size and cost.
 - out/D11/D11_postrun.json: the post-run descriptive checks (b_D11_post.py).
 - out/D11/run_log.txt: the run log.
+- out/D11/D11_fix1.json: fix round 1 (b_D11_fix1.py): key check, D11.4 TOST t per cell and arm with the reproduction, the harvest spread check, the RESULTS_B7 edits and the register rows added.
+
+## Verification log
+
+### Fix round 1
+
+Findings of the adversarial verifier on the first D11 report (6, all rated minor) and what was done in fix round 1 (b_D11_fix1.py, one run, 2026-12-22; first run on synthetic series under a throw-away register, which reads no outcome data). No D11 entry was rerun and no registered number changed: the registered keys were recomputed from the current b_D11.py and lib files and are equal (yes); PREREG's SHA-256 is unchanged before and after. No S3 data were read (the D11.4 returns end on 2025-12-08; other numbers come from D11.json), so no vault_open is owed. 15 register lines were added (listed under Trial records).
+
+1. **D11.1's 'not met' depends on an assumed outage-length distribution and is a noisy point estimate.** Outcome: accepted (D-D11-10). The mechanical verdict and the register status ('failed') stay; RESULTS, the verdict table and the consequences now label D11.1 "inconclusive (rule not met on a noisy point estimate; verdict depends on the assumed outage-length distribution)". Numbers (D11.json, unchanged): reduction 10.0% (90% CI -89%..102%); fixed D = 30 min -121.0%, 2 h 65.0%, 8 h 120.3%; S3 (kill-only) -233.8%. The verifier also confirmed that the distribution was fixed before the single run (file time before the run start; one run, no rerun) and re-derived E(loss) 1.4811 / 1.3324 bp and S3 -233.8% with its own reader.
+2. **D11.5 counts the range bid among the "5-minute sleeves", so it proposes shadowing part of the live V7ns benchmark; the trigger is the net-SR CI, not cost.** Outcome: accepted, wording fixed (D-D11-11); no rerun. The D11.5 decision, the verdict table and the consequences now say that the range bid passes the cost limit (0.0117 against 0.08 SR a year) and is "not eligible" only because its net-SR CI includes 0 (-0.09..0.70 at 85 USD), and that the proposal duplicates the existing v7z (share 0) and v7q (share 0.25) shadow families (PREREG 2.5) and adds no new one. The reading itself (D-D11-6) was fixed before the run and is kept.
+3. **The harvest ladder's net run never applies the half-spread.** Outcome: accepted, noted (D-D11-12); no rerun. Checked on the stored numbers: pre-cost SR = net SR at 0% in every H cell (yes); the analytic spread cost is 0.0026, 0.0030, 0.0021 SR a year (85, 250, 1,000 USD) and is charged in the cost line, so the cost verdicts are right; the net-SR CI's lower end minus that cost stays > 0 at 0% and 0.25% in every H cell (smallest 0.146). No verdict changes.
+4. **Register gaps.** Outcome: fixed (D-D11-13). (a) A 'ran' line was added for the infrastructure registration 872091a1 (the reference runs and equivalence checks of the registered run). (b) D11.4's sr: trials.Trials.add() does not write a second line with the same key and status, so each arm's sr is on a counted variant D11.4-x-sr-fix1 ('ran'; decides nothing): the TOST t of |dCAGR| < 0.3 point, the smallest over the arm's sizes and cost levels (a -1.365 at 250 USD cex0, c 0.442 at 85 USD cex0, d -2.260 at 1000 USD cex0, e2 -1.698 at 250 USD cex25, e5 -1.423 at 250 USD cex25), recomputed with the registered bootstrap from the registered daily returns; every registered dCAGR, p and CI reproduced (max abs difference 0.0e+00). PREREG 2.9 asks for "its t or Sharpe", so the t is used rather than the Holm p (the Holm p by size and the cross-family p are in each variant's note). These 5 variants raise the deterministic family's count by 5 (conservative; the family carries no alpha). (c) The post-run checks' first run under a throw-away register is now recorded as a counted infrastructure variant ('ran'; its printed output was not kept; the registered run of the same checks is key 2d6189f0). (d) One infrastructure registration for this fix round.
+5. **PREREG 2.6's deposit paths were not applied to D11.3 and D11.4 (nor D11.2 and D11.5), and this was not listed.** Outcome: accepted (D-D11-9): recorded as an interpretation, static capital at each size as in B4.2, whose account D11.3 copies; nothing rerun. Not measured: with deposits the account outgrows the minimum order sooner, so the 85 and 250 USD rows describe the static account.
+6. **Wording and labels.** Outcome: fixed (D-D11-14). (i) D11.4 at 85 and 250 USD: "(b) stays" is now stated as the default (no arm eligible and (b) not within 0.3 point of U), not as the lowest TE among eligible arms; at 1,000 USD (b) is within 0.3 point and the only candidate. (ii) D11.5-LD at 85 USD is labelled "not testable at this size" (lot 8.5 USD below the minimum on 3630 of 3630 days) and removed from the shadow-proposal list; its registered 'failed' is mechanical. (iii) RESULTS_B7.md: B7.5-4h's cross-family column now reads "not met (complete Holm over 18: 0.4023)", and the two sentences that said "pending D1, D11" note that the list is complete (exact string replacement, each found once; SHA-256 8c41fb9f109c -> f6340941714c). B7.json and b7_report.py were not edited, so a regeneration of RESULTS_B7.md would restore the old wording; the complete Holm lives in out/D11/D11.json (cross_family) and RESULTS_D1.md.

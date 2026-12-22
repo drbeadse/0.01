@@ -24,7 +24,7 @@ def main():
     w('# RESULTS_D2: batch D2, tax lots and after-tax comparisons under generic rule types (research_V0.11)\n')
     w(f"PREREG.md SHA-256 {J['prereg_sha256']} (checked before and after the run: {'unchanged' if J['prereg_after'] == J['prereg_sha256'] else 'CHANGED'}). "
       f"Code: b_D2.py (registered run; imports b_D1.py read-only for D1's switchable engine), b_D2_fix1.py (fix round 1: the 2.6 minimum-order variant and two "
-      f"register status lines), b_D2_report.py (this file). lib*.py not edited. Runtime {J['elapsed_s'] / 60:.1f} min"
+      f"register status lines), b_D2_report.py (this file; fix round 2 changed only its D2.5 verdict cells, no rerun). lib*.py not edited. Runtime {J['elapsed_s'] / 60:.1f} min"
       f"{fxmin}, one process, numba limited to 2 threads.\n")
     w('Section 16 of PREREG (D2.1-D2.5), deterministic entries (family `deterministic`, 2.9), on the full frozen engine with the BID track through the engine\'s deposit hook '
       '(section 14): V7ns = short 0, no interest, range bid on, cex0 (0% fees + 2 bp), price-dependent minimum at 85 USD, fixed 10 USD at 1,000 USD (2.6; the other rule '
@@ -68,8 +68,10 @@ def main():
       f"central, no deposits: CAGR diff 3 y {f(c0['3y']['cagr_diff_pts'], 2, sign=True)} / 5 y {f(c0['5y']['cagr_diff_pts'], 2, sign=True)} pts (bar +0.5), MaxDD diff 3 y {f(c0['3y']['mdd_diff_pts'], 2, sign=True)} / 5 y {f(c0['5y']['mdd_diff_pts'], 2, sign=True)} pts (bar -3); all four cells: {'met' if A24['met_all_cells'] else 'not met'}; registered block: no cell meets the rule; Politis-White block (counted variant): central row "
       f"{'met' if any(A24['pw_variant']['cells'][c]['decision']['met'] for c in ('H1|dep0', 'H1|dep25')) else 'not met'} |")
     for L in (10, 20):
-        x = A25['85']; w(f"| D2.5-L{L} | 0%-fee loss harvesting at L = {L}% (upper bound) | ran (output only) | 85 USD: net PV value {usd(x[f'r20|L{L}']['net_value'])} USD at 20%, "
-                         f"{usd(x[f'r40|L{L}']['net_value'])} USD at 40% ({f(x[f'r40|L{L}']['net_pct_of_pv_tax'], 1, pct=True)} of the PV of tax); harvests/yr {x[f'r40|L{L}']['harvests_yr']:.1f}{v25} |")
+        # fix round 2: one share of the PV of tax per rate (the first report gave only the 40% share next to both rates)
+        x = A25['85']; w(f"| D2.5-L{L} | 0%-fee loss harvesting at L = {L}% (upper bound) | ran (output only) | 85 USD: net PV value (share of the PV of tax without harvesting) "
+                         f"{usd(x[f'r20|L{L}']['net_value'])} USD ({f(x[f'r20|L{L}']['net_pct_of_pv_tax'], 1, pct=True)}) at 20%, "
+                         f"{usd(x[f'r40|L{L}']['net_value'])} USD ({f(x[f'r40|L{L}']['net_pct_of_pv_tax'], 1, pct=True)}) at 40%; harvests/yr {x[f'r40|L{L}']['harvests_yr']:.1f}{v25} |")
     w('')
     w('Every consequence is at most a question for the owner\'s accountant or an owner report (2.12); nothing live changes, and no lot method or rule type is set '
       'by this research. Evidence rung: L1 in-sample (2.4).\n')

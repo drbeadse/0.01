@@ -10358,5 +10358,44 @@
    }
   },
   "met": false
+ },
+ "code_by_run": {
+  "registered_run": {
+   "b_D8.py": "0bd7b10c71e125e36726c73c72a42d5d0ddef575cb29e6034df0b34abbabb454",
+   "b_D8_sim.py": "889e695aa8a976aa071cfd8ef932b393652a58e33a92eb1f84f49bc38e15afc7",
+   "b_D8_gap.py": "5fa3149991e28123f04adf64e7a42d71138ca5344be616a242e4372d7a050ad9",
+   "guards_ref.py": "749d1cb6494ab0e966acd58a9d1d26fd98b11902a828d4acd644cfe5e622273f",
+   "lib.py": "1bd103fe755d5289a70a0889a2b893557fdc2e7c64e3e4ee7ecb148cc4099c0c",
+   "lib_engine.py": "0c0075eeccf5629afd56262e6ccae158b75a3df4f2ed2025a79f2c156c0e9b2a",
+   "lib_stats.py": "369b25b704717cecf093289f4e71683525703b6bb14ad3e6e861cb8ddf498ada"
+  },
+  "d82_fix_rerun": {
+   "b_D8.py": "658cf3c046b5cd301583e24132aa402fcb787b48dbfc0c85eaf41495d6d41ad9",
+   "b_D8_sim.py": "fa1a5262489e246773fb607a6535f7d9b8eeba987731a9ec623363d3d1286e32",
+   "b_D8_gap.py": "5fa3149991e28123f04adf64e7a42d71138ca5344be616a242e4372d7a050ad9",
+   "guards_ref.py": "749d1cb6494ab0e966acd58a9d1d26fd98b11902a828d4acd644cfe5e622273f",
+   "lib.py": "1bd103fe755d5289a70a0889a2b893557fdc2e7c64e3e4ee7ecb148cc4099c0c",
+   "lib_engine.py": "0c0075eeccf5629afd56262e6ccae158b75a3df4f2ed2025a79f2c156c0e9b2a",
+   "lib_stats.py": "369b25b704717cecf093289f4e71683525703b6bb14ad3e6e861cb8ddf498ada"
+  },
+  "fix_round_1": {
+   "b_D8.py": "658cf3c046b5cd301583e24132aa402fcb787b48dbfc0c85eaf41495d6d41ad9",
+   "b_D8_sim.py": "fa1a5262489e246773fb607a6535f7d9b8eeba987731a9ec623363d3d1286e32",
+   "b_D8_gap.py": "5fa3149991e28123f04adf64e7a42d71138ca5344be616a242e4372d7a050ad9",
+   "guards_ref.py": "749d1cb6494ab0e966acd58a9d1d26fd98b11902a828d4acd644cfe5e622273f",
+   "lib.py": "1bd103fe755d5289a70a0889a2b893557fdc2e7c64e3e4ee7ecb148cc4099c0c",
+   "lib_engine.py": "0c0075eeccf5629afd56262e6ccae158b75a3df4f2ed2025a79f2c156c0e9b2a",
+   "lib_stats.py": "369b25b704717cecf093289f4e71683525703b6bb14ad3e6e861cb8ddf498ada",
+   "b_D8_fix1.py": "1985b244f2ef7558f1e5e15e7f712446ef9c3e9fc23f73666f7a810ced8a1327"
+  },
+  "arms": {
+   "D8.1": "registered_run (replay and gap scenarios); fix_round_1 for D8.1-fix1",
+   "D8.2": "d82_fix_rerun (verdict); registered_run for D82_registered; fix_round_1 for D8.2-fix1",
+   "D8.3": "registered_run",
+   "D8.4": "registered_run; fix_round_1 for D8.4-transit-fix1",
+   "D8.5": "registered_run",
+   "D8.6": "registered_run"
+  },
+  "note": "the key \"code\" holds the D8.2 fix rerun's hashes; D8.1, D8.3, D8.4, D8.5 and D8.6 were produced by the registered run (b_D8.py 0bd7b10c..., b_D8_sim.py 889e695a...); the verifier reran D8.1, D8.3, D8.5, D8.6 and D8.4 with the later code and every output matched"
  }
 }

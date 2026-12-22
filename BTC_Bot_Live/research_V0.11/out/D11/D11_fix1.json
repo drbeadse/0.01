@@ -1,0 +1,703 @@
+{
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+ "d11_json_sha256": "b0a8faea86b9423b55afda809c9af50f7775f9eedcee1b3479527463ecdefdb9",
+ "b_D11_sha256": "a0b1aa637620933f4d60547b802355ddce4839adbafbd133ac8f41535c6564af",
+ "keys_recomputed": {
+  "all_equal": true,
+  "per_arm": {
+   "D11.1": true,
+   "D11.2": true,
+   "D11.3-k1": true,
+   "D11.3-k2": true,
+   "D11.4-a": true,
+   "D11.4-c": true,
+   "D11.4-d": true,
+   "D11.4-e2": true,
+   "D11.4-e5": true,
+   "D11.5-R": true,
+   "D11.5-H": true,
+   "D11.5-CB": true,
+   "D11.5-LD": true
+  }
+ },
+ "keys": {
+  "sr_variants": {
+   "a": "ed7e2bd9dad9f0164e2a25058ba8c840ebad1df4847c06f0f9aa2c6274e457b9",
+   "c": "eb66644f5b98d8e10a2d18a95772c10824ceada9882a1a9fbd44252602213f21",
+   "d": "edc8cc7f90fb2c1c89d4f32351af568d63418784125e25f1f705e098d6f9a143",
+   "e2": "799d98cbe7dbf807beaf275fa44527759dc105158f65f639528dfcd5fc7511c6",
+   "e5": "a003c9fdf794dd0a1f1cdd54e8ed6f54c2f7a087870082ea1df6c1c8f25f3a77"
+  },
+  "throwaway_record": "7ac167174484dcf618ba726deea88e7a1b74f79c9403a3dc4526b38223770de1",
+  "fix": "68bec290d9251161519864865a706dbf6d82eee84681b8d6cdc4dd0500dc27fc"
+ },
+ "D11.4_sr": {
+  "cells": {
+   "85|cex0|a": {
+    "d_cagr": -0.8902053137797683,
+    "se": 0.4957089233007141,
+    "p_tost": 0.8832,
+    "p_lo": 0.8832,
+    "p_hi": 0.0178,
+    "ci90": [
+     -1.7805874807459587,
+     -0.14721864698630677
+    ],
+    "block": 63.0762290526707,
+    "t_tost": -1.1906287864455678,
+    "t_lo": -1.1906287864455678,
+    "t_hi": 2.4010165196436235,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex0|a": {
+    "d_cagr": 1.0159282071231512,
+    "se": 0.5245794178407556,
+    "p_tost": 0.9054,
+    "p_lo": 0.0158,
+    "p_hi": 0.9054,
+    "ci90": [
+     0.27083729040236704,
+     1.9474240984599545
+    ],
+    "block": 44.840839230513104,
+    "t_tost": -1.3647661017087076,
+    "t_lo": 2.50853953161125,
+    "t_hi": -1.3647661017087076,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex0|a": {
+    "d_cagr": 0.10509710430410824,
+    "se": 0.06546877108207876,
+    "p_tost": 0.0002,
+    "p_lo": 0.0,
+    "p_hi": 0.0002,
+    "ci90": [
+     0.003773515490579361,
+     0.22006520321954715
+    ],
+    "block": 10.198019681785638,
+    "t_tost": 2.97703611163772,
+    "t_lo": 6.18763874147316,
+    "t_hi": 2.97703611163772,
+    "repro_max_abs_diff": 0.0
+   },
+   "85|cex0|c": {
+    "d_cagr": -0.07909778044559168,
+    "se": 0.5000315670119233,
+    "p_tost": 0.3232,
+    "p_lo": 0.3232,
+    "p_hi": 0.212,
+    "ci90": [
+     -0.9179739927338859,
+     0.7481717637450992
+    ],
+    "block": 25.45220959083165,
+    "t_tost": 0.4417765479777017,
+    "t_lo": 0.4417765479777017,
+    "t_hi": 0.7581476959764664,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex0|c": {
+    "d_cagr": 0.21339874368153655,
+    "se": 0.16843165441660957,
+    "p_tost": 0.2974,
+    "p_lo": 0.0062,
+    "p_hi": 0.2974,
+    "ci90": [
+     -0.037151158820637464,
+     0.5114288150313331
+    ],
+    "block": 58.76879591315467,
+    "t_tost": 0.5141625938332137,
+    "t_lo": 3.0481131676808415,
+    "t_hi": 0.5141625938332137,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex0|c": {
+    "d_cagr": -0.015507191841890311,
+    "se": 0.03913694705355649,
+    "p_tost": 0.0,
+    "p_lo": 0.0,
+    "p_hi": 0.0,
+    "ci90": [
+     -0.08033044634742637,
+     0.05034057535866502
+    ],
+    "block": 10.0,
+    "t_tost": 7.269161995921626,
+    "t_lo": 7.269161995921626,
+    "t_hi": 8.0616199166005,
+    "repro_max_abs_diff": 0.0
+   },
+   "85|cex0|d": {
+    "d_cagr": -7.606521582799486,
+    "se": 3.5315510158442405,
+    "p_tost": 0.966,
+    "p_lo": 0.966,
+    "p_hi": 0.0254,
+    "ci90": [
+     -14.029663260474017,
+     -2.5085741715268104
+    ],
+    "block": 10.0,
+    "t_tost": -2.068927094644508,
+    "t_lo": -2.068927094644508,
+    "t_hi": 2.2388241164652634,
+    "repro_max_abs_diff": 0.0
+   },
+   "85|cex25|d": {
+    "d_cagr": -6.625009207827759,
+    "se": 3.3896857671467377,
+    "p_tost": 0.9538,
+    "p_lo": 0.9538,
+    "p_hi": 0.0342,
+    "ci90": [
+     -12.760723824555994,
+     -1.6750574964507499
+    ],
+    "block": 10.0,
+    "t_tost": -1.8659573902485436,
+    "t_lo": -1.8659573902485436,
+    "t_hi": 2.042964948239693,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex0|d": {
+    "d_cagr": -6.287937850553327,
+    "se": 2.8580194613716237,
+    "p_tost": 0.9702,
+    "p_lo": 0.9702,
+    "p_hi": 0.021,
+    "ci90": [
+     -11.458474352792647,
+     -2.164145374520381
+    ],
+    "block": 10.0,
+    "t_tost": -2.095135436089574,
+    "t_lo": -2.095135436089574,
+    "t_hi": 2.3050710254406863,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex25|d": {
+    "d_cagr": -5.613523287793343,
+    "se": 2.7663118618864386,
+    "p_tost": 0.9612,
+    "p_lo": 0.9612,
+    "p_hi": 0.0274,
+    "ci90": [
+     -10.575546678990554,
+     -1.5941817974421222
+    ],
+    "block": 10.0,
+    "t_tost": -1.9207969141157777,
+    "t_lo": -1.9207969141157777,
+    "t_hi": 2.137692199230465,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex0|d": {
+    "d_cagr": -6.580136038346884,
+    "se": 2.7787574865746816,
+    "p_tost": 0.9772,
+    "p_lo": 0.9772,
+    "p_hi": 0.0154,
+    "ci90": [
+     -11.617307204531969,
+     -2.5463925120269115
+    ],
+    "block": 10.0,
+    "t_tost": -2.2600518644353818,
+    "t_lo": -2.2600518644353818,
+    "t_hi": 2.4759757091389396,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex25|d": {
+    "d_cagr": -6.023168848117377,
+    "se": 2.7008297226944418,
+    "p_tost": 0.9702,
+    "p_lo": 0.9702,
+    "p_hi": 0.0194,
+    "ci90": [
+     -10.896890722013051,
+     -2.07483425034369
+    ],
+    "block": 10.0,
+    "t_tost": -2.1190409747148906,
+    "t_lo": -2.1190409747148906,
+    "t_hi": 2.341194927982784,
+    "repro_max_abs_diff": 0.0
+   },
+   "85|cex0|e2": {
+    "d_cagr": -0.8986550084139955,
+    "se": 0.501452000155022,
+    "p_tost": 0.886,
+    "p_lo": 0.886,
+    "p_hi": 0.016,
+    "ci90": [
+     -1.7631951409929048,
+     -0.11677538581426278
+    ],
+    "block": 61.73364148689995,
+    "t_tost": -1.193843096106753,
+    "t_lo": -1.193843096106753,
+    "t_hi": 2.3903683862930767,
+    "repro_max_abs_diff": 0.0
+   },
+   "85|cex25|e2": {
+    "d_cagr": -0.44889907870981904,
+    "se": 0.619769305091689,
+    "p_tost": 0.6034,
+    "p_lo": 0.6034,
+    "p_hi": 0.109,
+    "ci90": [
+     -1.524792791223758,
+     0.511743232484033
+    ],
+    "block": 10.0,
+    "t_tost": -0.24024919834936137,
+    "t_lo": -0.24024919834936137,
+    "t_hi": 1.2083513535718367,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex0|e2": {
+    "d_cagr": 0.9543232660900847,
+    "se": 0.5546014598972748,
+    "p_tost": 0.8822,
+    "p_lo": 0.026,
+    "p_hi": 0.8822,
+    "ci90": [
+     0.15282377126662253,
+     1.957799354680835
+    ],
+    "block": 40.99457919859564,
+    "t_tost": -1.1798080484881532,
+    "t_lo": 2.2616660012442353,
+    "t_hi": -1.1798080484881532,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex25|e2": {
+    "d_cagr": 1.2444410281306606,
+    "se": 0.556129636736262,
+    "p_tost": 0.94,
+    "p_lo": 0.011,
+    "p_hi": 0.94,
+    "ci90": [
+     0.4466917497410161,
+     2.251852797879568
+    ],
+    "block": 41.46684636493652,
+    "t_tost": -1.6982389819633918,
+    "t_lo": 2.7771241201861963,
+    "t_hi": -1.6982389819633918,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex0|e2": {
+    "d_cagr": 0.1241137646776247,
+    "se": 0.21291163260070844,
+    "p_tost": 0.1982,
+    "p_lo": 0.0292,
+    "p_hi": 0.1982,
+    "ci90": [
+     -0.2124236034559024,
+     0.48461528653001024
+    ],
+    "block": 10.0,
+    "t_tost": 0.8260996976723669,
+    "t_lo": 1.9919708448856894,
+    "t_hi": 0.8260996976723669,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex25|e2": {
+    "d_cagr": 0.3832442514635659,
+    "se": 0.21355862447910395,
+    "p_tost": 0.6688,
+    "p_lo": 0.003,
+    "p_hi": 0.6688,
+    "ci90": [
+     0.057476843832745546,
+     0.7575484554244749
+    ],
+    "block": 10.0,
+    "t_tost": -0.38979578402234505,
+    "t_lo": 3.19932877040243,
+    "t_hi": -0.38979578402234505,
+    "repro_max_abs_diff": 0.0
+   },
+   "85|cex0|e5": {
+    "d_cagr": -0.2275029339875001,
+    "se": 0.7926906908688401,
+    "p_tost": 0.4624,
+    "p_lo": 0.4624,
+    "p_hi": 0.2422,
+    "ci90": [
+     -1.529137075928354,
+     1.080293643388284
+    ],
+    "block": 10.0,
+    "t_tost": 0.09145694133614515,
+    "t_lo": 0.09145694133614515,
+    "t_hi": 0.6654587218746355,
+    "repro_max_abs_diff": 0.0
+   },
+   "85|cex25|e5": {
+    "d_cagr": 0.3237757718825396,
+    "se": 0.7955700210259579,
+    "p_tost": 0.5146,
+    "p_lo": 0.2152,
+    "p_hi": 0.5146,
+    "ci90": [
+     -0.96168590891203,
+     1.6574597323795552
+    ],
+    "block": 10.0,
+    "t_tost": -0.029885203381442953,
+    "t_lo": 0.784061434439329,
+    "t_hi": -0.029885203381442953,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex0|e5": {
+    "d_cagr": 0.888716644398313,
+    "se": 0.7174704459688309,
+    "p_tost": 0.8006,
+    "p_lo": 0.0554,
+    "p_hi": 0.8006,
+    "ci90": [
+     -0.23066831334482504,
+     2.134815292539902
+    ],
+    "block": 10.0,
+    "t_tost": -0.8205448011218689,
+    "t_lo": 1.6568161811782203,
+    "t_hi": -0.8205448011218689,
+    "repro_max_abs_diff": 0.0
+   },
+   "250|cex25|e5": {
+    "d_cagr": 1.319099125743839,
+    "se": 0.7162749872868895,
+    "p_tost": 0.917,
+    "p_lo": 0.0194,
+    "p_hi": 0.917,
+    "ci90": [
+     0.2052383353806431,
+     2.575930285014845
+    ],
+    "block": 10.0,
+    "t_tost": -1.422776369176297,
+    "t_lo": 2.2604434811784673,
+    "t_hi": -1.422776369176297,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex0|e5": {
+    "d_cagr": 0.6871977287347786,
+    "se": 0.6388752533823208,
+    "p_tost": 0.7348,
+    "p_lo": 0.0702,
+    "p_hi": 0.7348,
+    "ci90": [
+     -0.31012716796424034,
+     1.804178842221042
+    ],
+    "block": 10.0,
+    "t_tost": -0.6060615537773361,
+    "t_lo": 1.5452120324091063,
+    "t_hi": -0.6060615537773361,
+    "repro_max_abs_diff": 0.0
+   },
+   "1000|cex25|e5": {
+    "d_cagr": 1.1180974798240984,
+    "se": 0.6429213654518647,
+    "p_tost": 0.8922,
+    "p_lo": 0.021,
+    "p_hi": 0.8922,
+    "ci90": [
+     0.13789429680514667,
+     2.2604836164836417
+    ],
+    "block": 10.0,
+    "t_tost": -1.2724689577692203,
+    "t_lo": 2.20570905872356,
+    "t_hi": -1.2724689577692203,
+    "repro_max_abs_diff": 0.0
+   }
+  },
+  "arms": {
+   "a": {
+    "sr": -1.3647661017087076,
+    "at": "250 USD cex0",
+    "t_by_cell": {
+     "85|cex0": -1.1906287864455678,
+     "250|cex0": -1.3647661017087076,
+     "1000|cex0": 2.97703611163772
+    }
+   },
+   "c": {
+    "sr": 0.4417765479777017,
+    "at": "85 USD cex0",
+    "t_by_cell": {
+     "85|cex0": 0.4417765479777017,
+     "250|cex0": 0.5141625938332137,
+     "1000|cex0": 7.269161995921626
+    }
+   },
+   "d": {
+    "sr": -2.2600518644353818,
+    "at": "1000 USD cex0",
+    "t_by_cell": {
+     "85|cex0": -2.068927094644508,
+     "85|cex25": -1.8659573902485436,
+     "250|cex0": -2.095135436089574,
+     "250|cex25": -1.9207969141157777,
+     "1000|cex0": -2.2600518644353818,
+     "1000|cex25": -2.1190409747148906
+    }
+   },
+   "e2": {
+    "sr": -1.6982389819633918,
+    "at": "250 USD cex25",
+    "t_by_cell": {
+     "85|cex0": -1.193843096106753,
+     "85|cex25": -0.24024919834936137,
+     "250|cex0": -1.1798080484881532,
+     "250|cex25": -1.6982389819633918,
+     "1000|cex0": 0.8260996976723669,
+     "1000|cex25": -0.38979578402234505
+    }
+   },
+   "e5": {
+    "sr": -1.422776369176297,
+    "at": "250 USD cex25",
+    "t_by_cell": {
+     "85|cex0": 0.09145694133614515,
+     "85|cex25": -0.029885203381442953,
+     "250|cex0": -0.8205448011218689,
+     "250|cex25": -1.422776369176297,
+     "1000|cex0": -0.6060615537773361,
+     "1000|cex25": -1.2724689577692203
+    }
+   }
+  },
+  "repro_max_abs_diff": 0.0
+ },
+ "D11.5_H_spread": {
+  "85": {
+   "pre_sr": 0.7251782179285098,
+   "net_sr_f0": 0.7251782179285098,
+   "pre_eq_net_f0": true,
+   "spread_cost_sr": 0.0026342589203931853,
+   "ci_lo_f0": 0.24924729592189623,
+   "ci_lo_f0_minus_spread": 0.24661303700150305,
+   "ci_lo_f25": 0.1488870870935716,
+   "ci_lo_f25_minus_spread": 0.14625282817317842,
+   "ci_condition_unchanged": true
+  },
+  "250": {
+   "pre_sr": 0.7331730368101269,
+   "net_sr_f0": 0.7331730368101269,
+   "pre_eq_net_f0": true,
+   "spread_cost_sr": 0.0030471288507462847,
+   "ci_lo_f0": 0.26497060983279935,
+   "ci_lo_f0_minus_spread": 0.2619234809820531,
+   "ci_lo_f25": 0.18180454522863293,
+   "ci_lo_f25_minus_spread": 0.17875741637788664,
+   "ci_condition_unchanged": true
+  },
+  "1000": {
+   "pre_sr": 0.7535861050127686,
+   "net_sr_f0": 0.7535861050127686,
+   "pre_eq_net_f0": true,
+   "spread_cost_sr": 0.0020784589401205617,
+   "ci_lo_f0": 0.24910098756290364,
+   "ci_lo_f0_minus_spread": 0.24702252862278307,
+   "ci_lo_f25": 0.19708926790497508,
+   "ci_lo_f25_minus_spread": 0.1950108089648545,
+   "ci_condition_unchanged": true
+  }
+ },
+ "B7_edit": {
+  "path": "out/B7/RESULTS_B7.md",
+  "sha256_before": "8c41fb9f109c6a51d87c6ec431ef65234fdc0e9c385365e3009a4d2d7c078d5b",
+  "sha256_after": "f6340941714ccfd7333ab0a3b0b8d92444e9f29986d2104cfa603974ad0d0e32",
+  "occurrences": {
+   "| B7.5-4h | 0.0224 | 0.4023 | 0.0447 | p": 1,
+   "so the list of 18 is incomplete: \"met\" n": 1,
+   "the cross-family Holm is 'pending D1, D1": 1
+  },
+  "edits": [
+   {
+    "old": "| B7.5-4h | 0.0224 | 0.4023 | 0.0447 | pending D1, D11 | yes |",
+    "new": "| B7.5-4h | 0.0224 | 0.4023 | 0.0447 | not met (complete Holm over 18: 0.4023; out/D11/RESULTS_D11.md) | yes |"
+   },
+   {
+    "old": "so the list of 18 is incomplete: \"met\" needs Bonferroni over 18 (an upper bound of the final Holm p).",
+    "new": "so the list of 18 is incomplete: \"met\" needs Bonferroni over 18 (an upper bound of the final Holm p). Update (D11 fix round 1, 2026-12-22): D1.1 and D11.4 have since run; the complete Holm over the 18 arms (out/D11/D11.json, cross_family) gives B7.5-1h 1.0000 and B7.5-4h 0.4023, so neither is met; the cross-family column below is updated."
+   },
+   {
+    "old": "the cross-family Holm is 'pending D1, D11' with Bonferroni over 18 at 0.4023 in any case",
+    "new": "the cross-family Holm, 'pending D1, D11' when this was written, is now complete and not met: Holm over 18 = 0.4023, out/D11/RESULTS_D11.md"
+   }
+  ],
+  "pending_left": 1
+ },
+ "register_rows_added": [
+  {
+   "t": "2026-12-22 00:58:22",
+   "key": "ed7e2bd9dad9f0164e2a25058ba8c840ebad1df4847c06f0f9aa2c6274e457b9",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-a-sr-fix1 tricks_lore-H11V: (a) nearest lot of the target: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "registered",
+   "note": "fix round 1 (verifier finding 4): sr of D11.4-a (key e422f0aa9e56b682); counted variant, decides nothing"
+  },
+  {
+   "t": "2026-12-22 00:58:22",
+   "key": "eb66644f5b98d8e10a2d18a95772c10824ceada9882a1a9fbd44252602213f21",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-c-sr-fix1 tricks_lore-H11V: (c) 0.5-lot buffer: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "registered",
+   "note": "fix round 1 (verifier finding 4): sr of D11.4-c (key 3ed1f7c2dabb703d); counted variant, decides nothing"
+  },
+  {
+   "t": "2026-12-22 00:58:22",
+   "key": "edc8cc7f90fb2c1c89d4f32351af568d63418784125e25f1f705e098d6f9a143",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-d-sr-fix1 tricks_lore-H11V: (d) partial adjustment 1/3 a day: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "registered",
+   "note": "fix round 1 (verifier finding 4): sr of D11.4-d (key 32b63442a88a17c0); counted variant, decides nothing"
+  },
+  {
+   "t": "2026-12-22 00:58:22",
+   "key": "799d98cbe7dbf807beaf275fa44527759dc105158f65f639528dfcd5fc7511c6",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-e2-sr-fix1 tricks_lore-H11V: (e) no-trade band 2% of equity: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "registered",
+   "note": "fix round 1 (verifier finding 4): sr of D11.4-e2 (key da924a05ea69fb32); counted variant, decides nothing"
+  },
+  {
+   "t": "2026-12-22 00:58:22",
+   "key": "a003c9fdf794dd0a1f1cdd54e8ed6f54c2f7a087870082ea1df6c1c8f25f3a77",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-e5-sr-fix1 tricks_lore-H11V: (e) no-trade band 5% of equity: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "registered",
+   "note": "fix round 1 (verifier finding 4): sr of D11.4-e5 (key e8939eeb729f8ca2); counted variant, decides nothing"
+  },
+  {
+   "t": "2026-12-22 00:58:22",
+   "key": "7ac167174484dcf618ba726deea88e7a1b74f79c9403a3dc4526b38223770de1",
+   "kind": "variant",
+   "family": "infrastructure",
+   "name": "batch D11 post-run descriptive checks: first run under a throw-away register during verification (uncounted then; recorded in fix round 1); decides nothing",
+   "by": "research",
+   "status": "registered",
+   "note": "fix round 1 (verifier finding 4): recorded after the fact; counted"
+  },
+  {
+   "t": "2026-12-22 00:58:22",
+   "key": "68bec290d9251161519864865a706dbf6d82eee84681b8d6cdc4dd0500dc27fc",
+   "kind": "research",
+   "family": "infrastructure",
+   "name": "batch D11 fix round 1: register corrections and relabels after verification (findings 1-6); decides nothing",
+   "by": "research",
+   "status": "registered",
+   "note": "D-D11-9..14; no D11 entry rerun"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "ed7e2bd9dad9f0164e2a25058ba8c840ebad1df4847c06f0f9aa2c6274e457b9",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-a-sr-fix1 tricks_lore-H11V: (a) nearest lot of the target: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "ran",
+   "sr": -1.3648,
+   "n": 4360,
+   "note": "fix round 1 correction (D-D11-13): sr of D11.4-a (key e422f0aa9e56b682) = min TOST t -1.3648 at 250 USD cex0; Holm p by size 85/250/1000 1.0000/1.0000/0.0008; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' stands"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "eb66644f5b98d8e10a2d18a95772c10824ceada9882a1a9fbd44252602213f21",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-c-sr-fix1 tricks_lore-H11V: (c) 0.5-lot buffer: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "ran",
+   "sr": 0.4418,
+   "n": 4360,
+   "note": "fix round 1 correction (D-D11-13): sr of D11.4-c (key 3ed1f7c2dabb703d) = min TOST t 0.4418 at 85 USD cex0; Holm p by size 85/250/1000 1.0000/1.0000/0.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' stands"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "edc8cc7f90fb2c1c89d4f32351af568d63418784125e25f1f705e098d6f9a143",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-d-sr-fix1 tricks_lore-H11V: (d) partial adjustment 1/3 a day: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "ran",
+   "sr": -2.2601,
+   "n": 4360,
+   "note": "fix round 1 correction (D-D11-13): sr of D11.4-d (key 32b63442a88a17c0) = min TOST t -2.2601 at 1000 USD cex0; Holm p by size 85/250/1000 1.0000/1.0000/1.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' stands"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "799d98cbe7dbf807beaf275fa44527759dc105158f65f639528dfcd5fc7511c6",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-e2-sr-fix1 tricks_lore-H11V: (e) no-trade band 2% of equity: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "ran",
+   "sr": -1.6982,
+   "n": 4360,
+   "note": "fix round 1 correction (D-D11-13): sr of D11.4-e2 (key da924a05ea69fb32) = min TOST t -1.6982 at 250 USD cex25; Holm p by size 85/250/1000 1.0000/1.0000/1.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' stands"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "a003c9fdf794dd0a1f1cdd54e8ed6f54c2f7a087870082ea1df6c1c8f25f3a77",
+   "kind": "variant",
+   "family": "deterministic",
+   "name": "D11.4-e5-sr-fix1 tricks_lore-H11V: (e) no-trade band 5% of equity: register sr (TOST t) recomputed in fix round 1; decides nothing",
+   "by": "research",
+   "status": "ran",
+   "sr": -1.4228,
+   "n": 4360,
+   "note": "fix round 1 correction (D-D11-13): sr of D11.4-e5 (key e8939eeb729f8ca2) = min TOST t -1.4228 at 250 USD cex25; Holm p by size 85/250/1000 1.0000/1.0000/1.0000; cross-family p 1.0000; reproduction max abs diff 0.0e+00; registered 'failed' stands"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "872091a1b80537c034ebfa8042d2b860dff4571e230877006768038e1ce71975",
+   "kind": "research",
+   "family": "infrastructure",
+   "name": "batch D11: reference runs (unrounded core, today's rule, ungated sleeves, Bitstamp-feed V7ns, sleeve cores) and equivalence checks; not a hypothesis test",
+   "by": "research",
+   "status": "ran",
+   "note": "status line added in fix round 1 (verifier finding 4, D-D11-13): the reference runs and the engine and sleeve equivalence checks ran in the registered D11 run, 2026-12-17 14:49-14:54 (out/D11/run_log.txt; checks ok)"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "7ac167174484dcf618ba726deea88e7a1b74f79c9403a3dc4526b38223770de1",
+   "kind": "variant",
+   "family": "infrastructure",
+   "name": "batch D11 post-run descriptive checks: first run under a throw-away register during verification (uncounted then; recorded in fix round 1); decides nothing",
+   "by": "research",
+   "status": "ran",
+   "note": "the three checks of key 2d6189f04666 (b_D11_post.py), first run once on real outputs under lib.temp_register during verification on 2026-12-17, before the registered run at 14:58; deterministic, printed only, not kept; decides nothing"
+  },
+  {
+   "t": "2026-12-22 00:58:40",
+   "key": "68bec290d9251161519864865a706dbf6d82eee84681b8d6cdc4dd0500dc27fc",
+   "kind": "research",
+   "family": "infrastructure",
+   "name": "batch D11 fix round 1: register corrections and relabels after verification (findings 1-6); decides nothing",
+   "by": "research",
+   "status": "ran",
+   "note": "D-D11-9..14: D11.1 labelled inconclusive (status failed stands); D11.5-R proposal from the net-SR CI, duplicates v7z/v7q; D11.5-LD@85 not testable (status failed mechanical); H net omits spread (CI unaffected); D11.4 sr on variants; RESULTS_B7 updated"
+  }
+ ],
+ "prereg_after": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+ "elapsed_s": 17.99725317955017
+}

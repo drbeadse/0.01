@@ -88,3 +88,77 @@ sys	3m15.501s
   }
  }
 }
+=== fix round 2: python3 b_D5b.py fix2 (2026-12-21 23:48:11 UTC) ===
+long-run scale: iid ratio at 0 1.0000, t3 ratio at 0 1.0000, garch ratio at 0 1.0000, ar02 ratio at 0 0.8165, bs_v7z ratio at 0 1.3240 max 1.477, bs_v7q ratio at 0 1.3228 max 1.492, bs_V7 ratio at 0 1.1756 max 1.969; empirical check worst |emp/an - 1| 0.0187
+registered (fix round 2) 3bdf207a74cb
+  done t3 71s
+  done iid 72s
+  done garch 69s
+  done ar02 73s
+  done bs_v7z 68s
+  done bs_v7q 67s
+  done bs_V7 69s
+machinery check (iid, t3, garch at the registered plant): 78 numbers, max |difference| 0.00e+00
+{
+ "label": "forward-descriptive",
+ "power_registered": {
+  "iid": 0.138,
+  "t3": 0.144,
+  "garch": 0.146,
+  "ar02": 0.136,
+  "bs_v7z": 0.039,
+  "bs_v7q": 0.036,
+  "bs_V7": 0.1
+ },
+ "power_pooled": {
+  "iid": 0.116,
+  "t3": 0.124,
+  "garch": 0.124,
+  "ar02": 0.116,
+  "bs_v7z": 0.028,
+  "bs_v7q": 0.027,
+  "bs_V7": 0.083
+ },
+ "mde80_hac_alpha05": {
+  "iid": 2.104,
+  "t3": 2.037,
+  "garch": 2.049,
+  "ar02": 2.092,
+  "bs_v7z": null,
+  "bs_v7q": null,
+  "bs_V7": 1.657
+ },
+ "smallest_mde80": {
+  "world": "bs_V7",
+  "value": 1.6573198735763226
+ },
+ "largest_unhalved": {
+  "ir": 1.6462438745178507,
+  "reading": "pooled",
+  "combination": "S2 only"
+ },
+ "largest_power_unhalved": {
+  "power": 0.7898,
+  "reading": "pooled",
+  "combination": "S2 only"
+ },
+ "largest_power_half": 0.259,
+ "quote_scope": {
+  "B1": "register",
+  "B2": "register",
+  "B3": "statement",
+  "B4": "register",
+  "B5": "register",
+  "B6": "register",
+  "B7": "register",
+  "B8": "statement",
+  "B9": "statement",
+  "B10": "register"
+ },
+ "status_changes": 0
+}
+
+real	4m42.356s
+user	6m40.270s
+sys	1m32.477s
+(after the run: b_D5b_report.py edited for report wording only; RESULTS_D5b.md re-rendered from D5b.json with no computation, 2026-12-21 23:54:16 UTC)

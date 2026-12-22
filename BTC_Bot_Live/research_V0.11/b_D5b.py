@@ -29,6 +29,11 @@ Run: python3 b_D5b.py            (registered run on the real B outputs)
      python3 b_D5b.py dev        (development: temp register, 1 chunk, synthetic stand-ins for every B input; prints nothing real)
      python3 b_D5b.py fix1       (fix round 1 after the adversarial verifier: census and quotes rerun with F-EXEC in FORECAST, every
                                   family classified and B5's quotes corrected; the S1 + S2 combination sensitivity; no simulation rerun)
+     python3 b_D5b.py fix2       (fix round 2 after the second verification round: the planted IR and the MDE80 put on the in-sample
+                                  (long-run, HAC) scale of each world, with a counted rerun of the record's single-series simulation at
+                                  the matched plant levels; quotes and their scope corrected for B1, B2, B4, B6, B7, B10)
+     python3 b_D5b.py fix2dev    (development of fix round 2: scratch copy of D5b.json, temp register, 1 chunk, synthetic stand-in effect;
+                                  the report is rendered into the scratchpad only)
 """
 import os, sys
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS'): os.environ.setdefault(_v, '1')
@@ -66,29 +71,58 @@ JSYN = ((0.3, 11), (0.6, 12), (0.9, 13))
 POWER_BAR = .80
 DXS = (0.0, -0.01)                                                       # D5's two planted return differences (risk rule)
 
-# Consequence lines of each B batch's RESULTS file (asserted verbatim in the run): the batch's own statement of what it creates
+# Consequence lines of each B batch's RESULTS file (asserted verbatim in the run). Fix round 2 (verification round 2, finding 2): only B3, B8
+# and B9 state at batch level what the batch creates for the vault; for the other batches the quotes are the batch's verdict lines (QUOTE_SCOPE)
 CONSEQUENCE_QUOTES = {
-    'B1': ['**B1.1-F3F4: failed.**', '**B1.3: failed.**'],
-    'B2': ['No live parameter changes (2.12); every B2 arm is descriptive-shadow, report-only or a kill-only check in the power table'],
+    # B1: the bold verdict of each of its 9 arms (section 'Consequences (PREREG B1.1-B1.4, 2.12)'); the registered run quoted only two of them
+    'B1': ['**B1.1-F3F4: failed.**', '**B1.1-F4b: failed.**', '**B1.2-bottom: failed.**', '**B1.2-top: failed.**', '**B1.3: failed.**',
+           '**B1.4-drop3sd-E7: CI contains 1.**', '**B1.4-drop3sd-E30: CI contains 1.**', '**B1.4-oiflush-E7: CI contains 1.**',
+           '**B1.4-oiflush-E30: CI below 1 in its window, then killed by the S3 rule (2.3), so failed.**'],
+    # B2: the bold verdict of each entry (section 'Consequences (PREREG B2.1-B2.4, 2.12)') and the batch line on live parameters (fix round 2)
+    'B2': ['**B2.1: failed.**', '**B2.2: does not replicate.**', '**B2.3: failed.**', '**B2.4-A: failed (under both event definitions, fix round 1).**',
+           '**B2.4-B: failed (under both event definitions, fix round 1).**',
+           'No live parameter changes (2.12); every B2 arm is descriptive-shadow, report-only or a kill-only check in the power table'],
     'B3': ['No result of B3 creates a shadow family, a weight-0 source, a guard default or an owner proposal.',
            'No shadow family v7g is created, so D5b has no B3 family to plan.'],
-    'B4': ['No result of B4 creates a guard default or an owner proposal.'],
+    # B4: the consequence bullet of each entry (section 'Consequences (2.12)') and B4.4's two verdict cells (fix round 2)
+    'B4': ['**B4.1-A failed:**', '**B4.1-B failed:**', '**B4.1-C failed:**', '**B4.2-b:** coded limits do not meet the keep criterion.',
+           '**B4.2-e failed; B4.2-off failed:**', '**B4.3 failed:**', '| B4.4-PL | books_crypto-H11V | descriptive-shadow | 0.000 | no | 1.0 | **failed** |',
+           '| B4.4-VWAP | books_crypto-H11V | descriptive-shadow | 0.000 | no | 1.0 | **failed** |', '**B4.4:** the Mayer fallback stays.',
+           '**B4.5 (descriptive):**', 'No result of B4 creates a guard default or an owner proposal.'],
     # B5's RESULTS file has no batch-level sentence on what enters the vault, so B5's census rests on the register (QUOTE_SCOPE). Quoted (fix
     # round 1): the verdict and consequence cells of the three B5 arms whose pass would create a forward item (B5.1: the immediate-IOC shadow,
     # alt_px; B5.2: the fill model's forward check against real fills, a 2.10 fill-model source; B5.6: the guard's shadow log)
     'B5': ['| fail | maker-first chase (h4) stays; g* reported |', '| fail | the conservative quote-crossing rule stays |',
            '| not testable before S3 | not testable before S3; live use stays a design choice of the venue-alarm ladder',
            '| fail | recorded; untested-before-S3 label for live use |'],
-    'B6': ['Consequence: the unscaled short stays in the forward-shadow spec.'],
-    'B7': ['weight-0 band source only, scored in the forward vault at all four 4-hour phases'],
+    # B6: the verdicts of its two F-SHORT arms (fix round 2) and their consequence (the only B6 arms whose pass would create a vault item)
+    'B6': ['**B6.2-S volatility_regimes-H4 (vol-scaled): FAILED.**', '**B6.2-Q volatility_regimes-H4 (squeeze skip): FAILED.**',
+           'Consequence: the unscaled short stays in the forward-shadow spec.'],
+    # B7: the summary line of each entry B7.1-B7.6 (fix round 2) and B7.5-4h's consequence cell
+    'B7': ['**B7.1 fails for every arm**', '**B7.2 fails for every tail model**', '**B7.3 fails for every arm**', '**B7.4 fails**', '**B7.5 others fail:**',
+           '**B7.6 fails**', 'weight-0 band source only, scored in the forward vault at all four 4-hour phases'],
     'B8': ['Nothing in B8 passed, so nothing new enters the forward vault or the bot from this batch'],
     'B9': ['Nothing in B9 passed, so nothing new enters the forward vault or the bot from this batch'],
-    'B10': ['All three F-MULTI arms are labelled descriptive-shadow in the power table'],
+    # B10: the verdict rows of B10.1-B10.3 (fix round 2) and the power-table label sentence
+    'B10': ['| B10.1 | multi_asset-H8 (deterministic gate) | deterministic | gate open: B10.2 runs |', '| B10.2-D | multi_asset-H1V | F-MULTI | failed:',
+            '| B10.2-V | multi_asset-H1V | F-MULTI | failed:', '| B10.3 | multi_asset-H2V | F-MULTI | failed:',
+            'All three F-MULTI arms are labelled descriptive-shadow in the power table'],
 }
-# what the quotes of each batch establish (fix round 1): 'statement' = the batch's own statement of what it creates; 'register' = the batch's
-# RESULTS file has no batch-level statement, so its census rests on the register alone and the quotes are only its per-arm verdict cells
-QUOTE_SCOPE = {b: 'statement' for b in B_BATCHES}
-QUOTE_SCOPE['B5'] = 'register'
+# what the quotes of each batch establish: 'statement' = the batch's own batch-level statement of what it creates for the vault (B3, B8, B9);
+# 'register' = the batch's RESULTS file has no such statement, so its census rests on the register and the quotes only cross-check verdicts
+# (fix round 1 marked B5; fix round 2, verification round 2 finding 2, marks B1, B4 and B10 as the verifier found and, on the same test,
+# B2 (its batch line is about live parameters and owner proposals), B6 and B7 (their quotes were per-arm consequence cells))
+QUOTE_SCOPE = {b: 'register' for b in B_BATCHES}
+for _b in ('B3', 'B8', 'B9'): QUOTE_SCOPE[_b] = 'statement'
+QUOTE_NOTE = {
+    'B1': "verdicts of all 9 B1 arms (its Consequences section)",
+    'B2': "verdicts of each B2 entry (its Consequences section) and its line on live parameters and owner proposals",
+    'B4': "consequence bullet of each B4 entry and B4.4's two verdict cells",
+    'B5': "verdict and consequence cells of B5.1-policy, B5.2, B5.6-guard and B5.6-basis_window",
+    'B6': "verdicts of its two F-SHORT arms (B6.2-S, B6.2-Q) and their consequence",
+    'B7': "summary line of each entry B7.1-B7.6 and B7.5-4h's consequence cell",
+    'B10': "verdict rows of B10.1-B10.3 and the power-table label sentence",
+}
 
 # =====================================================================================================================================
 # 1. census
@@ -662,6 +696,298 @@ def fix1():
     b_D5b_report.report(json.load(open(jp)))
     return log
 
+# =====================================================================================================================================
+# 8. fix round 2 (verification round 2, finding 1): the plant and the MDE80 on the in-sample (long-run, HAC) scale of each world.
+#    The in-sample IR is t x sqrt(365 / days) with t on a fixed-b HAC SE, i.e. on the long-run SD of the series; D5's IR units (and the
+#    registered plant) are in each world's marginal SD (synthetic worlds) or the raw series' SD (bootstrap worlds). The two coincide only
+#    where the series is serially uncorrelated and the plant adds no long-run variance (iid, t3, GARCH). Fix: each world's plant level is
+#    chosen so that its long-run-scale IR equals the planted (half in-sample) IR, and the simulation of the record is rerun at those levels
+#    (counted, 2.14 and 2.9). The registered numbers stay in D5b.json as written; fix round 2 is under 'fix_round_2'.
+# =====================================================================================================================================
+LRV_SYNTH = {'iid': 1., 't3': 1., 'garch': 1., 'ar02': .96 / .8 ** 2}     # D5's synthetic worlds: marginal variance 1; long-run variance
+LRV_SYNTH_WHY = {'iid': 'independent', 't3': 'independent (t(3) / sqrt(3), variance 1)',
+                 'garch': 'uncorrelated (GARCH(0.05, 0.10, 0.85) errors; variance 0.05 / (1 - 0.95) = 1)',
+                 'ar02': 'AR(1) 0.2 with innovation variance 0.96: marginal variance 1, long-run variance 0.96 / 0.8^2 = 1.5'}
+REC_NAME = ('D5b {} (forecast_science-H4) weight-0 band source: forward-vault power and MDE (batch D5b, post-B step of D5; methodology-H1, '
+            '-H15V, -R5)')                                                       # the registered record's name (main)
+FIX2_NOTE = ('fix round 2 rerun (2.14; verification round 2, finding 1): the planted IR on the in-sample (long-run, HAC) scale of each world; '
+             'the single-series simulation of the record rerun at the matched plant levels')
+
+def circ_acov(z):
+    """circular sample autocovariances C(0..N-1) of z about its mean"""
+    zc = np.asarray(z, float) - float(np.mean(z)); n = len(zc); F = np.fft.rfft(zc)
+    return np.fft.irfft(F * np.conj(F), n) / n
+
+def lrv_sb(z, block, T=None):
+    """long-run variance of D5's stationary bootstrap of the source z (D.sb_idx: geometric blocks of mean `block`, circular wrap), given z:
+    Cov(X_t, X_t+k) = q^k C(k mod N) with q = 1 - 1 / block, so LRV = C(0) + 2 sum_{k >= 1} q^k C(k mod N) (geometric sum over the period
+    N). With T: Var(sum of T days) / T = C(0) + 2 sum_{k < T} (1 - k / T) q^k C(k mod N) (the 730-day value, for the empirical check)"""
+    C = circ_acov(z); N = len(C); q = 1. - 1. / max(block, 1.)
+    if T is None:
+        k = np.arange(1, N)
+        return float(C[0] + 2. * (np.sum(q ** k * C[1:]) + q ** N * C[0]) / (1. - q ** N))
+    k = np.arange(1, T)
+    return float(C[0] + 2. * np.sum((1. - k / T) * q ** k * C[k % N]))
+
+def lrv_synth_T(dist, T):
+    if dist != 'ar02': return 1.
+    k = np.arange(1, T); return float(1. + 2. * np.sum((1. - k / T) * .2 ** k))
+
+def world_scale(spec, P):
+    """the in-sample (long-run) scale of a single-series world. At plant level L (D5's units: the mean shift is L sd / sqrt(365)) the planted
+    series has long-run SD omega(L), and its long-run-scale annual IR (what an in-sample fixed-b t x sqrt(365 / days) estimates in that world)
+    is hac(L) = L sd / omega(L). Synthetic worlds: constant plant, omega^2 = LRV_SYNTH (no dependence on L). Bootstrap worlds: the proportional
+    plant x + c|x| (c = L sd / sqrt(365) / mean|x|, D.plant) is the stationary bootstrap of the transformed source z + c|z|, so
+    omega^2(c) = A + 2 B c + C c^2 with A = LRV(z), C = LRV(|z|) and B their long-run covariance (lrv_sb); the plant is degenerate at
+    c >= 1 (D5), so L < Lmax = sqrt(365) mean|x| / sd."""
+    if spec['kind'] == 'synth':
+        om2 = LRV_SYNTH[spec['dist']]
+        return dict(kind='synth', sd=1., A=om2, B=0., C=0., k=0., Lmax=None, marg_var=1., why=LRV_SYNTH_WHY[spec['dist']])
+    z = P['xsrc'][spec['pair']]; bl = spec['block']
+    A = lrv_sb(z, bl); C = lrv_sb(np.abs(z), bl); Bc = (lrv_sb(z + np.abs(z), bl) - A - C) / 2.
+    k = spec['sd'] / np.sqrt(365.) / spec['mabs']
+    return dict(kind='boot', sd=float(spec['sd']), A=A, B=float(Bc), C=C, k=float(k), Lmax=float(1. / k), marg_var=float(np.var(z)),
+                why=f"stationary bootstrap (mean block {bl:.1f}) of the sign-preserving demeaned {spec['pair']} - V7ns series; proportional plant")
+
+def hac_ir(sc, L):
+    L = np.asarray(L, float); c = sc['k'] * L
+    return L * sc['sd'] / np.sqrt(sc['A'] + 2. * sc['B'] * c + sc['C'] * c * c)
+
+def hac_max(sc):
+    """the largest long-run-scale IR of a non-degenerate plant (c < 1); None (unbounded) for the synthetic worlds"""
+    return None if sc['kind'] == 'synth' else float(hac_ir(sc, sc['Lmax'] * (1. - 1e-9)))
+
+def solve_L(sc, target):
+    """the plant level L (D5's units) whose long-run-scale IR is `target`; None if no non-degenerate plant reaches it"""
+    if target <= 0: return 0.
+    if sc['kind'] == 'synth': return float(target * np.sqrt(sc['A']))         # exact: target itself where the long-run variance is 1
+    hi = sc['Lmax'] * (1. - 1e-9)
+    if float(hac_ir(sc, hi)) < target: return None
+    lo = 0.
+    for _ in range(200):
+        mid = .5 * (lo + hi)
+        if float(hac_ir(sc, mid)) < target: lo = mid
+        else: hi = mid
+    return float(.5 * (lo + hi))
+
+def scale_check(spec, P, sc, levels):
+    """empirical check of the long-run scale on D5's own paths (same seeds and rng order as sim_single up to the base paths X0): for each
+    level, Var(730-day path mean) x 730 over the 10,000 runs against the analytic 730-day value; at level 0 also the mean fixed-b (Bartlett,
+    b = 0.1) variance at day 728 against the long-run variance (the estimator's own downward bias)"""
+    wid = spec['id']; X0s = []
+    for ch in range(D.R_RUNS // D.CHUNK):
+        rng = np.random.default_rng(np.random.SeedSequence([D.SEED, wid, ch]))
+        if spec['kind'] == 'synth': X0s.append(D.gen_synth(spec['dist'], D.CHUNK, D.T_DAYS, rng))
+        else:
+            src = P['xsrc'][spec['pair']]; X0s.append(src[D.sb_idx(D.CHUNK, D.T_DAYS, len(src), spec['block'], rng)])
+    X0 = np.concatenate(X0s); out = {}
+    sd = 1. if spec['kind'] == 'synth' else spec['sd']; mabs = None if spec['kind'] == 'synth' else spec['mabs']
+    for L in levels:
+        X = D.plant(X0, L * sd / np.sqrt(365.), mabs)
+        emp = float(X.mean(1).var(ddof=1) * D.T_DAYS)
+        if spec['kind'] == 'synth': an = lrv_synth_T(spec['dist'], D.T_DAYS)
+        else:
+            z = P['xsrc'][spec['pair']]; c = sc['k'] * L; an = lrv_sb(z + c * np.abs(z), spec['block'], D.T_DAYS)
+        out[f'{L:.4f}'] = dict(L=float(L), empirical_over_analytic=emp / an, analytic_T_over_infinite=an / float(
+            (sc['A'] + 2 * sc['B'] * sc['k'] * L + sc['C'] * (sc['k'] * L) ** 2)))
+    _, SE = D.look_stats(X0, np.array([728]), ('fbB1',))
+    out['fixedb_var_over_lrv_at_0'] = float(np.mean(SE['fbB1'][:, 0] ** 2 * 728) / sc['A'])
+    return out
+
+def matched_targets(eff, alt):
+    """the long-run-scale IRs the fix round plants: the registered plan's two planted IRs (half the origin-weighted S1 + S2 IR, registered and
+    pooled readings), half of every S1 + S2 combination of fix round 1 (sensitivity), and every unhalved IR (sensitivity: the full in-sample
+    effect planted)"""
+    t = {f'plan|{rd}': float(eff[rd]['ir_planted']) for rd in ('registered', 'pooled')}
+    for rd, row in alt.items():
+        for k, v in row.items():
+            t[f'half|{rd}|{k}'] = float(v['ir_planted']); t[f'full|{rd}|{k}'] = float(max(v['ir'], 0.))
+    return t
+
+def fix2(dev=False):
+    """fix round 2 (after the second adversarial verification): (1) the census and quote checks rerun with the corrected quotes and scopes;
+    (2) each world's long-run scale; (3) a counted rerun of the record's single-series simulation with the plant at the long-run-scale
+    planted IR; (4) the MDE80 of every world mapped onto the long-run scale from the registered power curves; (5) the S1 + S2 combination
+    sensitivity at the matched scale. dev: a scratch copy of D5b.json, a temp register, one chunk and a synthetic stand-in effect."""
+    t0 = time.time()
+    prereg = lib.check_prereg(); lib.check_snapshot()
+    jp = os.path.join(OUTD, 'D5b.json')
+    log = json.load(open(jp))
+    if 'fix_round_1' not in log: raise RuntimeError('fix round 2 runs after fix round 1')
+    if 'fix_round_2' in log: raise RuntimeError('fix round 2 already written (2.13: results written once)')
+    code_files = [os.path.abspath(__file__), os.path.join(HERE, 'b_D5b_report.py'), os.path.join(HERE, 'b_D5.py'), os.path.join(HERE, 'b_D5_report.py'),
+                  os.path.join(HERE, 'lib.py'), os.path.join(HERE, 'lib_stats.py'), os.path.join(HERE, 'lib_engine.py')]
+    hp = log['choices_used']['harm_eprocess']
+    # ------------------------------------------------------------ (1) census and quotes (input checks)
+    cen = census(); fc = family_check(cen); qc = quotes_check()
+    bad = [(b, q) for b, v in qc.items() for q, ok in v['quotes'].items() if not ok]
+    if bad: raise RuntimeError(f'consequence quotes not found: {bad}')
+    if fc['f_exec_passed']: raise RuntimeError(f"F-EXEC arms passed: {fc['f_exec_passed']}")
+    fam_arms = sorted(c['arm'] for c in cen if c['family'] in MONEY and c['passed'])
+    src_arms = sorted(c['arm'] for c in cen if c['family'] in FORECAST and c['passed'])
+    reg_fam = sorted(c['arm'] for c in log['census']['shadow_family_arms']); reg_src = sorted(c['arm'] for c in log['census']['weight0_source_arms'])
+    if fam_arms != reg_fam or src_arms != reg_src:
+        raise RuntimeError(f'census differs from the registered run (families {fam_arms} vs {reg_fam}; sources {src_arms} vs {reg_src})')
+    reg_st = {c['arm']: (c['family'], c['status'], c['passed']) for c in log['census']['arms']}
+    now_st = {c['arm']: (c['family'], c['status'], c['passed']) for c in cen}
+    changed = {a: dict(registered_run=reg_st.get(a), now=now_st.get(a)) for a in sorted(set(reg_st) | set(now_st)) if reg_st.get(a) != now_st.get(a)}
+    # ------------------------------------------------------------ (2) worlds and their long-run scale
+    P = build_P(); ichk = inputs_check(P)
+    if max(ichk.values()) > 1e-9: raise RuntimeError(f'D5 inputs not reproduced: {ichk}')
+    eff = dev_effect() if dev else b75_effect()
+    if not dev:
+        eff_log = log['plans']['B7.5-4h']['effect']
+        ed = max(abs(eff[rd][w][k] - eff_log[rd][w][k]) / max(abs(eff_log[rd][w][k]), 1e-300)
+                 for rd in ('registered', 'pooled') for w in ('S1', 'S2', 'S1+S2') for k in ('diff', 'se', 't', 'ir', 'days'))
+        if ed > 1e-12: raise RuntimeError(f'in-sample effect not reproduced: {ed}')
+    alt = effect_alternatives(eff, log['reference_curves']['ret'])
+    targets = matched_targets(eff, alt)
+    specs = {name: single_spec(name, wid, P) for name, wid in SINGLE}
+    scales = {name: world_scale(specs[name], P) for name, _ in SINGLE}
+    for name, sc in scales.items():
+        if sc['kind'] == 'boot':
+            g = np.linspace(0., sc['Lmax'] * (1 - 1e-9), 4001); h = hac_ir(sc, g)
+            if not np.all(np.diff(h) > 0): raise RuntimeError(f'long-run-scale IR not increasing in L in {name}')
+            if max(IR_GRID) >= sc['Lmax']: raise RuntimeError(f'grid reaches a degenerate plant in {name}')
+    Lstar = {name: {tk: solve_L(scales[name], tv) for tk, tv in targets.items()} for name, _ in SINGLE}
+    for name in Lstar:
+        for tk, L in Lstar[name].items():
+            if L is not None and abs(float(hac_ir(scales[name], L)) - targets[tk]) > 1e-9: raise RuntimeError(f'solve_L failed: {name} {tk}')
+    checks = {name: scale_check(specs[name], P, scales[name], sorted({0., 1., 2., 4.} | {Lstar[name]['plan|registered']})) for name, _ in SINGLE}
+    worst = max(abs(v['empirical_over_analytic'] - 1.) for c in checks.values() for k, v in c.items() if isinstance(v, dict))
+    if worst > .05: raise RuntimeError(f'empirical long-run variance differs from the analytic one by {worst:.3f}')
+    print('long-run scale: ' + ', '.join(f"{n} ratio at 0 {s['sd'] / np.sqrt(s['A']):.4f}" + ('' if s['kind'] == 'synth' else f" max {hac_max(s):.3f}")
+                                          for n, s in scales.items()) + f'; empirical check worst |emp/an - 1| {worst:.4f}', flush=True)
+    # ------------------------------------------------------------ (3) registration and the counted rerun
+    REG_ctx = lib.temp_register() if dev else None
+    REG = REG_ctx.__enter__() if dev else lib.register()
+    window = ('2014-01-01', '2025-12-08')
+    cfg = dict(batch='D5b', record='B7.5-4h', fix='fix round 2: plant on the in-sample (long-run, HAC) scale (verification round 2, finding 1)',
+               endpoint='interval score of the 4-hour 80% band vs R53 (2.10 weight-0 bullet)',
+               rule='2.10 (b) form: fixed-b GST, tLD (LD-OBF), futility from look 13, calendar floor, e-process kill (bet; WR beside)',
+               planted='half the S1+S2 in-sample IR, on the long-run scale of each world (pooled beside; combinations and unhalved as sensitivity)',
+               targets={k: round(v, 12) for k, v in sorted(targets.items())}, alphas=list(ALPHAS), worlds=[w for w, _ in SINGLE], runs=D.R_RUNS,
+               days=D.T_DAYS, seed=D.SEED)
+    key = REG.register('deterministic', REC_NAME.format('B7.5-4h'), cfg, window, code_files, kind='variant', note=FIX2_NOTE)
+    print('registered (fix round 2)', key[:12], flush=True)
+    chunks = 1 if dev else None
+    tasks = [('single', specs[name], P, sorted({L for L in Lstar[name].values() if L is not None}), chunks, 1.) for name, _ in SINGLE]
+    results, timing = {}, {}
+    with mp.get_context('fork').Pool(2) as pool:
+        for name, out, dt in pool.imap_unordered(run_task, tasks):
+            results[name] = out; timing[name] = round(dt, 1); print(f'  done {name} {dt:.0f}s', flush=True)
+    # ------------------------------------------------------------ machinery check: the worlds whose scale is unchanged reproduce the registered plan
+    rep = dict(compared=0, max_abs_diff=0.)
+    if not dev:
+        for rd in ('registered', 'pooled'):
+            for name in ('iid', 't3', 'garch'):
+                L = Lstar[name][f'plan|{rd}']
+                if L != log['plans']['B7.5-4h']['readings'][rd]['ir_planted']: raise RuntimeError(f'{name}: matched level differs from the registered one')
+                row = log['plans']['B7.5-4h']['readings'][rd]['per_world'][name]
+                for a in ALPHAS:
+                    mine = summ_ret(results[name], a, L, hp); ref = row[str(a)]['power']
+                    for kk in ('promote365', 'promote730', 'futility_stop', 'e_kill'):
+                        rep['max_abs_diff'] = max(rep['max_abs_diff'], abs(mine[kk] - ref[kk])); rep['compared'] += 1
+                    d_wr = abs(summ_ret(results[name], a, L, 'wr')['promote730'] - row[str(a)]['power_wr_kill']) if a == ALPHAS[0] else 0.
+                    rep['max_abs_diff'] = max(rep['max_abs_diff'], d_wr); rep['compared'] += int(a == ALPHAS[0])
+        print(f"machinery check (iid, t3, garch at the registered plant): {rep['compared']} numbers, max |difference| {rep['max_abs_diff']:.2e}", flush=True)
+        if rep['max_abs_diff'] > 1e-12: raise RuntimeError('registered plan not reproduced in the worlds whose scale is unchanged')
+    # ------------------------------------------------------------ (4) MDE80 on the long-run scale (the registered curves, mapped)
+    rc = log['reference_curves']['ret']; grid = np.asarray(IR_GRID, float)
+    mde = {}
+    for name, _ in SINGLE:
+        h = hac_ir(scales[name], grid); row = {}
+        for a in ALPHAS:
+            c = rc[name][str(a)]
+            row[str(a)] = dict(mde80=mde80(h, c['power']), mde80_wr=mde80(h, c['power_wr']), mde80_d5_units=c['mde80_power'])
+        mde[name] = dict(grid_hac=[float(v) for v in h], top_of_grid_hac=float(h[-1]), power_top=float(rc[name][str(ALPHAS[0])]['power'][-1]),
+                         hac_max_nondegenerate=hac_max(scales[name]), **row)
+    # ------------------------------------------------------------ the plan on the matched scale
+    readings = {}
+    for rd in ('registered', 'pooled'):
+        e = eff[rd]['S1+S2']; per = {}
+        for name, _ in SINGLE:
+            L = Lstar[name][f'plan|{rd}']; r = results[name]; row = dict(L_d5_units=L, ir_planted_hac=targets[f'plan|{rd}'])
+            for a in ALPHAS:
+                m_ir = mde[name][str(a)]['mde80']
+                row[str(a)] = dict(power=summ_ret(r, a, L, hp), power_wr_kill=summ_ret(r, a, L, 'wr')['promote730'], mde80_ir_hac=m_ir,
+                                   mde80_wr_ir_hac=mde[name][str(a)]['mde80_wr'],
+                                   mde80_rel_is=(None if m_ir is None else m_ir / e['ir'] * (-e['rel'])))
+            row['kill_at_zero'] = rc[name]['kill_at_zero']
+            per[name] = row
+        p05 = {n: per[n][str(ALPHAS[0])]['power']['promote730'] for n in per}
+        readings[rd] = dict(ir_planted=targets[f'plan|{rd}'], per_world=per, power_alpha05=p05, max_power_alpha05=max(p05.values()),
+                            label='forward-descriptive' if min(p05.values()) < POWER_BAR else 'promotable by the vault',
+                            label_robust_all_worlds=bool(max(p05.values()) < POWER_BAR))
+    labs = {readings[k]['label'] for k in readings}
+    label = labs.pop() if len(labs) == 1 else 'readings disagree: ' + ', '.join(f"{k} {readings[k]['label']}" for k in readings)
+    # ------------------------------------------------------------ (5) the S1 + S2 combinations at the matched scale (sensitivity)
+    alt_m = {}
+    for rd, row in alt.items():
+        alt_m[rd] = {}
+        for k, v in row.items():
+            ent = dict(ir=v['ir'], ir_planted=v['ir_planted'])
+            for which in ('half', 'full'):
+                pw = {}
+                for name, _ in SINGLE:
+                    L = Lstar[name][f'{which}|{rd}|{k}']
+                    pw[name] = None if L is None else summ_ret(results[name], ALPHAS[0], L, hp)['promote730']
+                vals = [p for p in pw.values() if p is not None]
+                ent[which] = dict(power=pw, max_power=max(vals), min_power=min(vals),
+                                  unreachable=[n for n, p in pw.items() if p is None],
+                                  below_bar_all_worlds=bool(max(vals) < POWER_BAR))
+            ent['label'] = 'forward-descriptive' if ent['half']['min_power'] < POWER_BAR else 'promotable by the vault'
+            alt_m[rd][k] = ent
+    mde05 = {n: mde[n][str(ALPHAS[0])]['mde80'] for n, _ in SINGLE}
+    reached = {n: v for n, v in mde05.items() if v is not None}
+    smallest = min(reached.items(), key=lambda kv: kv[1])
+    full_max = max(((v['full']['max_power'], rd, k) for rd, row in alt_m.items() for k, v in row.items()))
+    unhalved_max = max(((v['ir'], rd, k) for rd, row in alt_m.items() for k, v in row.items()))
+    log['fix_round_2'] = dict(
+        t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), dev=bool(dev), prereg_sha256=prereg,
+        code_sha256={os.path.basename(p): lib.sha256_file(p) for p in code_files},
+        family_check=fc, quotes=qc, quote_scope=dict(QUOTE_SCOPE), quote_note=dict(QUOTE_NOTE),
+        census_now=dict(shadow_family_arms=fam_arms, weight0_source_arms=src_arms, n_arms=len(cen), status_changes_since_registered_run=changed),
+        census_equal_to_registered_run=True, inputs_check_max_rel_diff=ichk,
+        scales={n: dict(s, ratio_at_0=float(s['sd'] / np.sqrt(s['A'])), hac_max_nondegenerate=hac_max(s)) for n, s in scales.items()}, scale_check=checks,
+        scale_check_worst=worst, targets=targets, L_star=Lstar, key=key, reproduction=rep, timing_s=timing,
+        mde80_hac=mde, readings=readings, label=label, effect_alternatives_matched=alt_m,
+        summary=dict(smallest_mde80_hac_alpha05=dict(world=smallest[0], value=smallest[1]), mde80_hac_alpha05=mde05,
+                     not_reached=[n for n, v in mde05.items() if v is None],
+                     largest_unhalved=dict(ir=unhalved_max[0], reading=unhalved_max[1], combination=unhalved_max[2]),
+                     largest_power_unhalved=dict(power=full_max[0], reading=full_max[1], combination=full_max[2]),
+                     largest_power_half=max(v['half']['max_power'] for row in alt_m.values() for v in row.values()),
+                     labels_under_alternatives=sorted({v['label'] for row in alt_m.values() for v in row.values()})),
+        trial='one counted variant trial (family deterministic): the record\'s single-series simulation rerun at the matched plant levels (2.14, 2.9)')
+    log['fix_round_2']['elapsed_s'] = round(time.time() - t0, 1)
+    log['fix_round_2']['prereg_sha256_end'] = lib.check_prereg()
+    REG.update(key, 'ran', n=D.R_RUNS, note=f"fix round 2 (long-run scale): label {label}; power within 730 d at alpha 0.05 (registered phase): "
+               + ', '.join(f"{n} {v:.3f}" for n, v in readings['registered']['power_alpha05'].items()))
+    s2 = log['fix_round_2']['summary']
+    print(json.dumps(dict(label=label, power_registered={n: round(v, 3) for n, v in readings['registered']['power_alpha05'].items()},
+                          power_pooled={n: round(v, 3) for n, v in readings['pooled']['power_alpha05'].items()},
+                          mde80_hac_alpha05={n: (None if v is None else round(v, 3)) for n, v in mde05.items()},
+                          smallest_mde80=s2['smallest_mde80_hac_alpha05'], largest_unhalved=s2['largest_unhalved'],
+                          largest_power_unhalved=s2['largest_power_unhalved'], largest_power_half=round(s2['largest_power_half'], 3),
+                          quote_scope={b: s for b, s in QUOTE_SCOPE.items()}, status_changes=len(changed)), indent=1, default=str), flush=True)
+    import b_D5b_report
+    if dev:
+        import tempfile, shutil
+        tmp = tempfile.mkdtemp(prefix='d5b_fix2dev_', dir=lib.SCRATCH)
+        try:
+            b_D5b_report.report(json.loads(json.dumps(log, default=lambda o: o.tolist() if hasattr(o, 'tolist') else str(o))), outd=tmp)
+            shutil.copyfile(os.path.join(tmp, 'RESULTS_D5b.md'), os.path.join(lib.SCRATCH, 'd5b_fix2dev_RESULTS.md'))
+            print('dev report rendered:', os.path.join(lib.SCRATCH, 'd5b_fix2dev_RESULTS.md'))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        REG_ctx.__exit__(None, None, None)
+        return log
+    json.dump(log, open(jp, 'w'), indent=1, default=lambda o: o.tolist() if hasattr(o, 'tolist') else str(o))
+    b_D5b_report.report(json.load(open(jp)))
+    return log
+
 if __name__ == '__main__':
-    if len(sys.argv) > 1 and sys.argv[1] == 'fix1': fix1()
-    else: main(dev=len(sys.argv) > 1 and sys.argv[1] == 'dev')
+    arg = sys.argv[1] if len(sys.argv) > 1 else ''
+    if arg == 'fix1': fix1()
+    elif arg in ('fix2', 'fix2dev'): fix2(dev=arg == 'fix2dev')
+    else: main(dev=arg == 'dev')

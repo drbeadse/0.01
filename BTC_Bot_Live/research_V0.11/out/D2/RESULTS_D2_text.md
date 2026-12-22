@@ -153,7 +153,18 @@ The adversarial verifier reviewed the first D2 report and raised six findings, a
    - The reading now says "X20 +21.5 to +22.8%" and "RR +32.5 to +34.2%", the same as the verdict table.
    - A check of the other one-decimal figures in the reading against the unrounded values in D2.json found one more case of the same kind: the D2.4 pw-block history cell at 5 years is +1.549 points (+1.55 in the table), so +1.5, not +1.6. It is corrected. Every other figure checked was rounded once.
 
-Final verdicts after fix round 1 (unchanged):
+A second verifier pass raised two findings, both rated minor. Fix round 2 (2026-12-22) changed only b_D2_report.py (the two D2.5 cells of the verdict table and one header sentence) and this log. No arm was rerun, no market data was read, out/D2/D2.json and out/D2/D2_fix1.json are unchanged, and D2 appended no line to out/trials.jsonl. PREREG.md was checked unchanged (SHA-256 2b8d6648...28014ab) before and after.
+
+7. **One share of the PV of tax given for two rates in the D2.5 verdict cells.** Outcome: **fixed**.
+   - The D2.5-L10 cell read "-47 USD at 20%, -35 USD at 40% (-0.3% of the PV of tax)". The -0.3% is the 40% share only. The D2.5-L20 cell had the same layout ("-0.0%", also the 40% share).
+   - From out/D2/D2.json (85 USD), L = 10%: net -46.73 USD against a PV of tax of 6,352.8 USD at 20% (-0.74%), and -35.36 USD against 12,705.6 USD at 40% (-0.28%). L = 20%: -5.86 USD (-0.09%) at 20% and -4.45 USD (-0.04%) at 40%. These match the verifier's re-derivation.
+   - b_D2_report.py now prints one share per rate, at one decimal like the D2.5 detail table: L = 10%: -47 USD (-0.7%) at 20%, -35 USD (-0.3%) at 40%; L = 20%: -6 USD (-0.1%) at 20%, -4 USD (-0.0%) at 40%. RESULTS_D2.md was regenerated from it. The D2.5 detail table and the reading ("-0.7% to -0.0%") were already correct and are unchanged. The arm is output only, so no verdict depends on it.
+8. **Verifier disclosure: 5 rows of the full-store V7ns benchmark ledger dated 2026-12-03 to 2026-12-09 (S3) were printed by one of the verifier's own exploratory scripts.** Outcome: **noted; not a D2 defect; no change to D2; the register decision is left to the coordinator.**
+   - The read happened in the verifier's script, not in any D2 code. D2's code still reads and prints no S3 value (D-D2-12), and no D2 number or verdict depends on the rows (the verifier's later scripts cut at 2025-12-08).
+   - PREREG owes one `vault_open` (in `vault_2025`) for "any batch that reads S3 outcomes" (2.3; the register line is set out in 2.9). D2 did not read them, so this batch appends no `vault_open` line: a line written under D2's name would record a read that D2 did not make. Whether the program-level register counts the verifier's read as one opening is the coordinator's decision under 2.9, as the verifier says.
+   - For the coordinator: if it is counted, it enters only the `vault_2025` count that feeds the contamination discount (D6.3), not any family's N (2.9). S3 is already kill-only and was already opened more than 10 times (PREREG 2.3). The rows are V7ns benchmark rows, not a candidate's, and they end on 2026-12-09, before the forward vault starts on 2026-12-13, so the forward vault was not touched.
+
+Final verdicts after fix rounds 1 and 2 (unchanged):
 - D2.1-HIFO and D2.1-TAXMIN: passed. Each is listed as a question for the accountant under F20, F40, X20, X40 and RR.
 - D2.2: ran, output only. The t* < 50% (never sold) flag is raised.
 - D2.3: ran, output only (screening).

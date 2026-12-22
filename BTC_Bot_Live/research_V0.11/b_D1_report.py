@@ -1,6 +1,6 @@
 """research_V0.11 batch D1: writes out/D1/RESULTS_D1.md from out/D1/D1.json, the per-window CSVs and out/trials.jsonl (formatting only;
 every verdict is computed in b_D1.py)."""
-import os, sys, json
+import os, sys, json, re
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0, HERE)
@@ -74,13 +74,14 @@ def main():
     R = json.load(open(os.path.join(OUTD, 'D1.json')))
     W11 = pd.read_csv(os.path.join(OUTD, 'D1_1_windows.csv')); W12 = pd.read_csv(os.path.join(OUTD, 'D1_2_windows.csv')); W14 = pd.read_csv(os.path.join(OUTD, 'D1_4_windows.csv'))
     A11, A12, A13, A14 = R['D11'], R['D12'], R['D13'], R['D14']; C = A11['cells']
-    FX = json.load(open(os.path.join(OUTD, 'D1_fix1.json')))
+    FX = json.load(open(os.path.join(OUTD, 'D1_fix1.json'))); FX2 = json.load(open(os.path.join(OUTD, 'D1_fix2.json')))
     cells = ['b', 'c20', 'c40'] + [f"c'{x}-{D}" for x in (5, 10, 15) for D in (10, 20)] + ['d', 'e']
     L = []; w = L.append
     w('# RESULTS_D1: batch D1, deposit policy (research_V0.11)\n')
-    w(f"PREREG.md SHA-256 {R['prereg_sha256']} (checked before and after the run and the fix round: {'unchanged' if R['prereg_after'] == R['prereg_sha256'] == FX['prereg_after'] == FX['prereg_sha256'] else 'CHANGED'}). "
-      f"Code: b_D1.py (run), b_D1_fix1.py (fix round 1, D1.3 rerun; see Verification log), b_D1_report.py (this file). lib*.py not edited. "
-      f"Runtime {R['elapsed_s'] / 60:.1f} min (fix round 1: {FX['elapsed_s']:.0f} s), one process.\n")
+    w(f"PREREG.md SHA-256 {R['prereg_sha256']} (checked before and after the run and both fix rounds: {'unchanged' if R['prereg_after'] == R['prereg_sha256'] == FX['prereg_after'] == FX['prereg_sha256'] == FX2['prereg_after'] == FX2['prereg_sha256'] else 'CHANGED'}). "
+      f"Code: b_D1.py (run), b_D1_fix1.py (fix round 1, D1.3 rerun), b_D1_fix2.py (fix round 2: D1.2 ratio-path rerun, complete cross-family Holm, trial-filter count; "
+      f"see Verification log), b_D1_report.py (this file). lib*.py not edited. "
+      f"Runtime {R['elapsed_s'] / 60:.1f} min (fix round 1: {FX['elapsed_s']:.0f} s; fix round 2: {FX2['elapsed_s']:.0f} s), one process.\n")
     w('Section 15 of PREREG (D1.1-D1.4), deterministic entries (family `deterministic`, 2.9), on the full frozen engine with the BID track through the '
       'engine\'s deposit hook (section 14): V7ns = short 0, no interest, range bid on, cex0 (0% fees + 2 bp), price-dependent minimum at 85 and 250 USD, '
       'fixed 10 USD at 1,000 USD (2.6). Every arm and benchmark run is cut at its window end (by 2025-12-08). No S3 value was read or printed: the three neutral '
@@ -155,13 +156,17 @@ def main():
     g0 = C['d-g0']
     w(f"\n**Value averaging sensitivity (g = 0, the target rising by the deposit only; registered as a counted variant, decides nothing):** wins {pct(g0['win_h1'])} / {pct(g0['win_h2'])}, "
       f"p10 ratio {f(g0['p10_ratio'], 4)}, median ratio {f(g0['median_ratio'], 4)}, mean log ratio {f(g0['mean_log_ratio'], 4)}.\n")
-    xf = A11['cross_family']
-    w(f"**Cross-family Holm on proposals (2.8 (i)).** Proposal list after L.11: B7.5-1h, B7.5-4h, D1.1's 11 cells, D11.4's 5 arms (18). D11.4 has not run, so for each D1.1 cell "
-      f"the Holm p over the {xf['arms_known']} arms with a known p is a lower bound and Bonferroni over 18 an upper bound. B7.5 own p (largest F-DIST Holm p over S1, S2): "
-      + ', '.join(f"{a} {pp(v['p'])}" for a, v in A11['b75_p_source'].items()) + '.\n')
-    w(table([[f'D1.1-{c}', pp(C[c]['cross_family']['holm_lower']), pp(C[c]['cross_family']['bonferroni_upper']),
-              'met' if C[c]['cross_family']['met_for_sure'] else ('not met' if C[c]['cross_family']['excluded_for_sure'] else 'pending D11.4')] for c in cells],
-            ['cell', 'Holm over known arms (lower bound)', 'Bonferroni over 18 (upper bound)', 'cross-family status']))
+    xf = A11['cross_family']; x2 = FX2['cross_family']
+    w(f"**Cross-family Holm on proposals (2.8 (i)), complete (fix round 2, D-D1-18).** Proposal list after L.11: B7.5-1h, B7.5-4h, D1.1's 11 cells, D11.4's 5 arms (18). "
+      f"At the registered run D11.4 had not run, so the run gave bounds: Holm over the {xf['arms_known']} arms with a known p (lower) and Bonferroni over 18 (upper). D11 has "
+      f"since run; fix round 2 reads the complete list from out/D11/D11.json (SHA-256 {x2['d11_json_sha256'][:16]}...), checks that its D1.1 and B7.5 p-values equal this "
+      f"batch's (max abs difference {x2['max_abs_diff_d1_p']:g} and {x2['max_abs_diff_b75_p']:g}) and recomputes the Holm step-down over the 18 (max abs difference from "
+      f"D11's {x2['max_abs_diff_holm_vs_d11']:g}). Met at 5%: {', '.join(x2['met']) if x2['met'] else 'none'}. B7.5 own p (largest F-DIST Holm p over S1, S2): "
+      + ', '.join(f"{a} {pp(v['p'])}" for a, v in A11['b75_p_source'].items()) + '; D11.4 own p: '
+      + ', '.join(f"{a} {pp(v)}" for a, v in x2['own_p'].items() if a.startswith('D11.4')) + '.\n')
+    w(table([[f'D1.1-{c}', pp(x2['d1_cells'][f'D1.1-{c}']['own_p']), pp(x2['d1_cells'][f'D1.1-{c}']['holm18']), pp(C[c]['cross_family']['holm_lower']),
+              pp(C[c]['cross_family']['bonferroni_upper']), 'met' if x2['d1_cells'][f'D1.1-{c}']['met'] else 'not met'] for c in cells],
+            ['cell', 'own p (within-entry Holm)', 'Holm over the 18 (complete)', 'registered lower bound', 'registered upper bound', 'cross-family status']))
     if A11.get('cex25'):
         w('\n**Turnover rule (2.6): passing cells with more core orders than (a), rerun at cex25:**\n')
         w(table([[c, pct(v['stats']['win_h1']), pct(v['stats']['win_h2']), f(v['stats']['p10_ratio'], 4), pp(v['stats']['boot']['p']), f(v['decision']['met'])] for c, v in A11['cex25'].items()],
@@ -198,6 +203,27 @@ def main():
     pc = A12['price']['conditional']
     w(f"\nPrice-dependent minimum: conditional arm wins {pct(pc['win_vs_lump_h1'])} / {pct(pc['win_vs_lump_h2'])}, p10 {f(pc['p10_c_over_lump_bucket'], 3)}, rule {'met' if pc['met'] else 'not met'}.\n")
     w('Earlier result (gap_verify Q6, 108 starts 2014-01..2022-12, 12-month horizon): lump wins 72.2%, median 1.192, p10 0.830.\n')
+    d2 = FX2['d12_paths']; g = d2['fixed10']; rp = g['reproduction']
+    w(f"**Post-DCA horizon (fix round 2, D-D1-19; counted rerun D1.2-lump-fix2, descriptive, decides nothing).** The rerun reproduces the registered terminal values (max abs "
+      f"difference {max(rp['tw_lump_max_abs_diff'], rp['tw_dca_max_abs_diff']):.1e} USD) and every registered D1.2 statistic and decision (max abs difference {max(rp['stats_max_abs_diff'], rp['cond_max_abs_diff']):g}; "
+      f"decisions equal: {f(rp['decisions_equal'])}). Once the DCA period ends, both accounts follow the same V7ns target fraction and the engine scales with the account, "
+      f"so the lump/DCA12 ratio barely moves: from S + 12 months - 1 day to the terminal day its largest relative change is below 1e-9 in "
+      f"{g['n'] - g['maxdev_from_dca_end']['n_above_1e9']} of {g['n']} starts and at most {pct(g['maxdev_from_dca_end']['max'], 2)} in the other "
+      f"{g['maxdev_from_dca_end']['n_above_1e9']} (after the DCA period the two ledgers have the same order times, tracks and sides in {g['orders_after']['n_same']} of "
+      f"{g['orders_after']['n_starts']} starts; in the deviating starts an order is in only one ledger or an order's size departs from the account ratio; the cause was not "
+      "analysed). No win flips. The keep-lump statistics are the same at every horizon "
+      "(the 12-month post-DCA horizon does not affect the D1.2 result; price-dependent minimum identical):\n")
+    rows = []
+    for h, lab in (('12', 'S + 12 months - 1 day (end of the DCA period)'), ('18', 'S + 18 months - 1 day'), ('24', 'S + 24 months - 1 day (registered)')):
+        k = g['horizons'][h]
+        rows.append([lab, f"{pct(k['win_h1'])} ({k['n_win_h1']}/48)", f"{pct(k['win_h2'])} ({k['n_win_h2']}/48)", f(k['p10_ratio'], 4), f(k['median_ratio'], 4), f(k['met'])])
+    w(table(rows, ['terminal day', 'lump wins H1', 'lump wins H2', 'p10 lump/DCA', 'median', 'keep-lump rule met']))
+    dev = [r for r in FX2['d12_rows'] if r['min_rule'] == 'fixed10' and r['maxdev_from_dca_end'] > 1e-9]
+    w('\nStarts whose post-DCA ratio moves by more than 1e-9 (fixed minimum):\n')
+    w(table([[r['start'], f(r['r_12'], 4), f(r['r_18'], 4), f(r['r_T'], 4), f"{r['maxdev_from_dca_end']:.1e}", f"{r['orders_after']['lump']} / {r['orders_after']['dca']}",
+              f(r['orders_after']['same_times_tracks_sides'])] for r in dev],
+            ['start', 'ratio at 12 m', 'at 18 m', 'at 24 m', 'max rel. change', 'orders after DCA (lump / DCA12)', 'same order times and sides']))
+    w('')
     # ---------------------------------------------------------------- D1.3
     w('## D1.3 deposits_custody_tax-H3: deposit-funded drift absorption\n')
     w('Merged: out_of_box-H1. One run per size, 2014-01-01..2025-12-08, deposits at every month start from 2014-02-01 invested at once. Rule: at a core decision a sell is skipped '
@@ -260,7 +286,9 @@ TAIL = '''
   second-half losses are within 0.3% (lump/DCA ratios 0.9981 and 0.9997). The 10th-percentile condition holds (0.822 >= 0.80). Under the rule as written, "keep lump" is
   **not confirmed**. Nothing in D1.2 shows DCA12 better: DCA12 wins only 27.1% / 35.4% of the windows, the median lump/DCA ratio is 1.227, and the conditional arm fails
   clearly (in-bucket wins against lump 45.8% / 40.0%, p10 0.562). PREREG gives no branch in which a failed keep-lump rule installs DCA, so per 2.12 nothing changes; the
-  owner report states that the pre-registered confirmation of lump for a large deposit failed narrowly and that no alternative passed.
+  owner report states that the pre-registered confirmation of lump for a large deposit failed narrowly and that no alternative passed. The miss does not depend on
+  the 12-month horizon after the DCA period: at S + 12 months - 1 day and at S + 18 months - 1 day the wins (35 / 31 of 48), the p10 and the median are the same as at the
+  registered terminal day (fix round 2, D-D1-19).
 - **D1.3 fails at 250 USD by one sell.** The rule's "at all three sizes" is the source note's own proposed test (deposits_custody_tax.md, H3 row: "Pass: sells -30% AND
   terminal wealth >= -0.5% AND mean tracking error <= +2 percentage points, at all three sizes"), which PREREG transcribes with the three sizes and b_D1.py fixed before the
   run; D1.3 is recorded as **failed** (2.12). Descriptive remark: the miss is narrow. Core sells fall 30.1% at 85 + 25 USD, 29.9% at 250 + 25 (157 -> 110; 109 would meet the
@@ -274,7 +302,8 @@ TAIL = '''
 - **D1.1:** every alternative deposit policy fails; the live rule stays "invest each deposit at once at the V7ns target" (deposits_custody_tax-R1). No proposal is needed;
   the owner report states the result. No D1.1 cell enters the cross-family Holm as a candidate (none met its own rule).
 - **D1.2:** no change. Owner report: lump for a large one-off deposit is the incumbent; its pre-registered confirmation failed by one window in the second half; DCA12 and the
-  conditional DCA were not better.
+  conditional DCA were not better. In this engine the lump/DCA12 comparison is settled when the DCA period ends: the 12 months after it leave the ratio unchanged in 85 of
+  96 starts (at most 0.28% in the others) and the result the same (D-D1-19).
 - **D1.3:** the drift-absorption rule does **not** enter the shadow configuration (failed: the sells bar is missed at 250 + 25 USD).
   D2.3 reuses the rule: its after-tax comparison should rest on realization timing (D1.3 section) or D2's tax kernel, not on the change of the total realized gain.
 - **D1.4:** the glide dial is **reported to the owner as an option** (decision rule met at all three deposit levels; no leverage; the dial goes below 1 only when the account
@@ -284,8 +313,13 @@ TAIL = '''
 
 ## Deviations and interpretations (2.14)
 
-Interpretations D-D1-1..9 were fixed in b_D1.py's docstring before the registered run (2.13); none was changed after it. D-D1-10..15 were added in fix round 1 (fixed in
-b_D1_fix1.py's docstring before its run); where they correct wording of D-D1-1, D-D1-5 or D-D1-7, the corrected text is given below and b_D1.py (registered) is left as it is.
+The interpretive choices were fixed in b_D1.py's docstring before the registered run (2.13); none was changed after it. The docstring uses its own labels, which differ from
+the numbers below (D-D1-17): the choices of D-D1-1, -2, -4, -5 and -6 here are the docstring's D-D1-1 (ENGINE), D-D1-2 (D1.1), D-D1-3 (D1.2), D-D1-4 (D1.3) and D-D1-5
+(D1.4); the minimum-order variants of D-D1-7 are named in its ENGINE and entry paragraphs; D-D1-8 is its unlabelled development paragraph; D-D1-9's choice (bounds while
+D11.4 had not run) ends its D1.1 paragraph. Written after the run: D-D1-3 (including the remark that the capped bootstrap block makes the p anti-conservative) and the
+observed values quoted in D-D1-4 (the 2 USD difference between the minimum rules), D-D1-7 (identical paths) and D-D1-9 (the bounds coincide). D-D1-10..15 were added in fix
+round 1 (fixed in b_D1_fix1.py's docstring before its run), D-D1-16..19 in fix round 2 (fixed in b_D1_fix2.py's docstring before its run); where they correct wording of
+D-D1-1, D-D1-5, D-D1-7 or D-D1-9, the corrected text is given below and b_D1.py (registered) is left as it is.
 
 - **D-D1-1 Engine.** Value averaging (the contribution depends on the account value), the glide dial (it depends on the current equity) and drift absorption (a sell rule)
   need the engine's own state at a decision, which no lib hook provides. They run in a source transformation of lib_engine's hooked engine made in b_D1.py (lib*.py not
@@ -321,8 +355,9 @@ b_D1_fix1.py's docstring before its run); where they correct wording of D-D1-1, 
 - **D-D1-8 Development on real data.** Before the registered run, a development infrastructure key (1d4de6424338caea, registered in out/trials.jsonl) ran the neutral and
   equivalence checks of the D1 engine on real data (switches off vs lib_engine.run, timing); only differences (all 0) and run times were printed; no arm or benchmark value
   was computed for output or inspected. Schedules, metrics and statistics were developed on synthetic paths with lib.temp_register().
-- **D-D1-9 Cross-family Holm (2.8 (i)).** D11.4 has not run, so each D1.1 cell's cross-family status is given by bounds (Holm over the 13 arms with a known p; Bonferroni over
-  18). Every D1.1 cell has p = 1 after Holm, so the bounds coincide.
+- **D-D1-9 Cross-family Holm (2.8 (i)).** At the registered run D11.4 had not run, so each D1.1 cell's cross-family status was given by bounds (Holm over the 13 arms with a
+  known p; Bonferroni over 18). Every D1.1 cell has p = 1 after Holm, so the bounds coincide. D11 has since run: the complete Holm over the 18 is in the D1.1 section
+  (D-D1-18); the bounds are moot.
 - **D-D1-10 D1.3 realization timing (fix round 1, verifier finding 1).** The registered "no tax deferral" rested on the total FIFO realized gain, which equals terminal
   wealth minus deposits in every D1.3 run (no BTC is held on 2025-12-08) and cannot measure deferral; that conclusion is withdrawn. D1.3 was rerun at the registered sizes as a
   counted variant (every registered number reproduced exactly: max abs difference 0, decisions equal) with timing measures from the same FIFO lot pool: realized gains by
@@ -343,9 +378,25 @@ b_D1_fix1.py's docstring before its run); where they correct wording of D-D1-1, 
 - **D-D1-15 Empty sr (fix round 1, verifier finding 6).** 2.9 asks for sr (a t or a Sharpe) on the status lines. The rules of D1.2-lump, D1.2-cond, D1.3-absorb and
   D1.4-glide read win shares, percentiles, counts and medians and have no t statistic, so their sr is empty; no t was computed after the fact. The fix-round variants carry
   no t either.
-- No S3 value was read or printed and no vault_open was counted (D-D1-12); no download was made (well under the 3 GB budget); at most one worker process was used.
+- **D-D1-16 Trial-record filter (fix round 2, verifier finding 1).** b_D1_report.py selected register rows whose name contains "batch D1", which also matches the rows
+  of batches D10, D11, D12 and D14 registered later on 2026-12-17 (before fix round 2: {OLDROWS} rows matched, {STRICTROWS} of them D1's). The table committed at the first
+  report was correct (written before those batches). The report now selects a row only by the D1 keys (b_D1.py, fix rounds 1 and 2) or the name pattern
+  `batch D1(?!\\d)` (which adds the development key of D-D1-8). Formatting only; no number changes.
+- **D-D1-17 Labels (fix round 2, verifier finding 2).** Wording only: the D-D1-n numbers of this file are mapped to the docstring's labels, and the remarks written after
+  the run are named, in the paragraph that opens this section.
+- **D-D1-18 Cross-family Holm complete (fix round 2, verifier finding 3).** Read from out/D11/D11.json (cross_family.primary, the 18 arms); its D1.1 and B7.5 p-values
+  equal this batch's, the Holm step-down was recomputed independently and reproduces D11's; no p-value was recomputed from data. Every D1.1 cell: Holm p over the 18 =
+  1.0, not met. Nothing changes.
+- **D-D1-19 D1.2 post-DCA ratio path (fix round 2, verifier finding 4, informational).** A counted rerun of the D1.2 engine runs (D1.2-lump-fix2, family deterministic,
+  `ran`, decides nothing) with the measures fixed in b_D1_fix2.py's docstring before the run: reproduction of every registered D1.2 number, the daily lump/DCA12 ratio's
+  largest relative change from S + 12 months - 1 day (and from the last tranche's day) to the terminal day, the post-DCA ledgers, and the keep-lump statistics at S + 12 and
+  S + 18 months - 1 day beside the registered S + 24. Results in the D1.2 section. The D1.2 verdicts are the registered ones.
+- No S3 value was read or printed and no vault_open was counted (D-D1-12; fix round 2's D1.2 windows end by 2023-11-30); no download was made (well under the 3 GB budget);
+  at most one worker process was used.
 
 ## Verification log
+
+### Fix round 1
 
 Findings of the adversarial verifier on the first D1 report (6, all rated minor) and what was done in fix round 1 (b_D1_fix1.py, one run, {FXRUN}):
 
@@ -368,8 +419,27 @@ Findings of the adversarial verifier on the first D1 report (6, all rated minor)
 6. **sr is empty on the D1.2-lump, D1.2-cond, D1.3-absorb and D1.4-glide status lines.** Outcome: accepted (D-D1-15): these deterministic rules have no t statistic; noted
    under Trial records; no t is computed after the fact and the register lines are left as written (append-only).
 
-Final verdicts after the fix round (unchanged): D1.1 all 11 cells failed ((a) stays); D1.2-lump failed (keep-lump rule not met by one window); D1.2-cond failed; D1.3-absorb
-failed; D1.4-glide passed (reported to the owner as an option).
+### Fix round 2
+
+Findings of the adversarial verifier on the report after fix round 1 (4, all rated minor; the fourth informational) and what was done (b_D1_fix2.py, one run, {FX2RUN}):
+
+1. **Latent bug in trial_records(): the substring "batch D1" also matches batches D10, D11, D12 and D14.** Outcome: accepted and fixed (D-D1-16). Before fix round 2
+   registered anything, the old filter selected {OLDROWS} register rows and the strict filter {STRICTROWS} (lines {STRICTSPAN}, contiguous), the same rows as the table of the
+   first report. The report now selects by the D1 keys or the pattern `batch D1(?!\\d)`; the rebuilt table below holds those {STRICTROWS} rows plus fix round 2's
+   {FX2ROWS} rows ({STRICTAFTER} in all).
+2. **Deviation numbering does not match b_D1.py's docstring labels; the D-D1-3 remark was written after the run.** Outcome: accepted, wording fixed (D-D1-17): the
+   paragraph that opens "Deviations and interpretations" maps each D-D1-n to the docstring's label and names the remarks written after the run. No rerun.
+3. **Cross-family Holm still reported as bounds although D11 has run.** Outcome: accepted and updated (D-D1-18): the complete Holm over the 18 arms is read from
+   out/D11/D11.json, checked against this batch's p-values and recomputed independently (max abs difference {XFDIFF}); every D1.1 cell has Holm p 1.0, not met; the
+   bounds are marked moot. Nothing changes.
+4. **Informational: the D1.2 lump/DCA12 ratio stops changing once the DCA period ends.** Outcome: checked with a counted rerun (D1.2-lump-fix2, D-D1-19) and stated in the
+   D1.2 section and under Consequences. The rerun reproduces every registered D1.2 number (terminal values to {D12REP} USD; statistics and decisions exactly). The claim
+   holds for the decision statistics: at S + 12 and S + 18 months - 1 day the wins (35 / 31 of 48), p10 (0.8220) and median (1.2266) equal the registered ones. Per start it
+   is exact to 1e-9 in {D12EXACT} of 96 starts; in {D12DEV} starts the ratio still moves, by at most {D12MAXDEV} (no win flips). The keep-lump miss does not depend on the
+   reading of the horizon.
+
+Final verdicts after both fix rounds (unchanged): D1.1 all 11 cells failed ((a) stays; cross-family Holm complete: not met); D1.2-lump failed (keep-lump rule not met by
+one window); D1.2-cond failed; D1.3-absorb failed; D1.4-glide passed (reported to the owner as an option).
 
 ## Trial records (2.9)
 
@@ -378,34 +448,48 @@ registered before the run and updated to `ran` and then `passed` or `failed` (sr
 D1.3-absorb and D1.4-glide, whose rules have no t, D-D1-15; n = windows, or sizes for D1.3); one counted variant (D1.1-d-g0, value averaging with g = 0, `ran`, decides
 nothing); two infrastructure keys (the development checks, and the benchmark runs and inputs). Fix round 1 added two counted variants in family `deterministic`
 (D1.3-absorb-fix1, the rerun of D1.3 at the registered sizes with the timing measures, n = 5 size/minimum runs; D1.3-absorb-1000p, the 1,000 + 50 USD price-dependent
-minimum, n = 1), both `ran` and deciding nothing, and one infrastructure key (the band-rule benchmark reruns). The B7.5 p-values used above are read from out/B7/B7.json
-(family/fdist_holm).
+minimum, n = 1), both `ran` and deciding nothing, and one infrastructure key (the band-rule benchmark reruns). Fix round 2 added one counted variant in family
+`deterministic` (D1.2-lump-fix2, the rerun of D1.2's lump and DCA12 runs for the post-DCA ratio path, n = 96 starts, `ran`, deciding nothing). The B7.5 p-values used above
+are read from out/B7/B7.json (family/fdist_holm); the complete cross-family list from out/D11/D11.json. Rows are selected by the D1 keys or the name pattern
+`batch D1(?!\\d)` (D-D1-16).
 
 {TRIALS}
 
 ## Files
 
 - research_V0.11/b_D1.py (the batch; engine transformation, schedules, metrics, statistics, registration), research_V0.11/b_D1_fix1.py (fix round 1: D1.3 rerun, timing
-  measures, the 1,000 + 50 USD price-minimum variant), research_V0.11/b_D1_report.py (this report)
+  measures, the 1,000 + 50 USD price-minimum variant), research_V0.11/b_D1_fix2.py (fix round 2: D1.2 ratio-path rerun, complete cross-family Holm, trial-filter count),
+  research_V0.11/b_D1_report.py (this report)
 - out/D1/D1.json (every statistic and decision; key fix_round_1 = summary of fix round 1), out/D1/D1_fix1.json (fix round 1: every D1.3 number with the timing measures, the
-  reproduction check, keys), out/D1/D1_1_windows.csv (per window x cell x minimum), out/D1/D1_2_windows.csv, out/D1/D1_4_windows.csv, out/D1/run_log.txt,
-  out/D1/run_log_fix1.txt
+  reproduction check, keys), out/D1/D1_fix2.json (fix round 2: the D1.2 ratio path per start and minimum, its reproduction check, the complete cross-family Holm, the
+  trial-filter counts, keys; D1.json key fix_round_2 = its summary), out/D1/D1_1_windows.csv (per window x cell x minimum), out/D1/D1_2_windows.csv,
+  out/D1/D1_4_windows.csv, out/D1/run_log.txt, out/D1/run_log_fix1.txt, out/D1/run_log_fix2.txt
 '''
 
-def trial_records(R):
-    keys = set(R['keys'].values()) | {R['key_infra']}
+D1_NAME = re.compile(r'batch D1(?!\d)')       # fix round 2 (D-D1-16): 'batch D1' alone also matched batches D10, D11, D12, D14
+
+def trial_records(R, FX, FX2):
+    keys = set(R['keys'].values()) | {R['key_infra']} | set(FX['keys'].values()) | set(FX2['keys'].values())
     rows = []
     for ln in open(os.path.join(lib.OUT, 'trials.jsonl')):
         if not ln.strip(): continue
         x = json.loads(ln)
-        if x.get('key', '').split('|rerun')[0] in keys or 'batch D1' in x.get('name', ''):
+        if x.get('key', '').split('|rerun')[0] in keys or D1_NAME.search(x.get('name', '')):
             rows.append([x['kind'], x['family'], x['name'][:90], x['status'], ('' if x.get('sr') is None else f"{x['sr']:.3f}"), x.get('n', ''), x['key'][:16], (x.get('note') or '')[:120]])
     return table(rows, ['kind', 'family', 'name', 'status', 'sr', 'n', 'key (first 16)', 'note'])
 
 if __name__ == '__main__':
     body, R = main()
     FX = json.load(open(os.path.join(OUTD, 'D1_fix1.json'))); sp = FX['same_path_1000_fixed_vs_price']; dp = FX['sizes']['1000+50|price']['decision']
-    txt = body + '\n' + (TAIL.replace('{TRIALS}', trial_records(R)).replace('{FXRUN}', FX['utc']['start'][:10]).replace('{REPDIFF}', f"{FX['reproduction']['max_abs_diff']:g}")
+    FX2 = json.load(open(os.path.join(OUTD, 'D1_fix2.json'))); tf = FX2['trial_filter']; g2 = FX2['d12_paths']['fixed10']; x2 = FX2['cross_family']
+    TAIL = (TAIL.replace('{FX2RUN}', FX2['utc']['start'][:10]).replace('{OLDROWS}', str(tf['before']['old_filter_rows'])).replace('{STRICTROWS}', str(tf['before']['strict_rows']))
+            .replace('{STRICTSPAN}', f"{tf['before']['strict_first_line']}-{tf['before']['strict_last_line']}").replace('{STRICTAFTER}', str(tf['after']['strict_rows']))
+            .replace('{FX2ROWS}', str(tf['after']['strict_rows'] - tf['before']['strict_rows']))
+            .replace('{XFDIFF}', f"{max(x2['max_abs_diff_d1_p'], x2['max_abs_diff_b75_p'], x2['max_abs_diff_holm_vs_d11']):g}")
+            .replace('{D12REP}', f"{max(g2['reproduction']['tw_lump_max_abs_diff'], g2['reproduction']['tw_dca_max_abs_diff']):.1e}")
+            .replace('{D12EXACT}', str(g2['n'] - g2['maxdev_from_dca_end']['n_above_1e9'])).replace('{D12DEV}', str(g2['maxdev_from_dca_end']['n_above_1e9']))
+            .replace('{D12MAXDEV}', pct(g2['maxdev_from_dca_end']['max'], 2)))
+    txt = body + '\n' + (TAIL.replace('{TRIALS}', trial_records(R, FX, FX2)).replace('{FXRUN}', FX['utc']['start'][:10]).replace('{REPDIFF}', f"{FX['reproduction']['max_abs_diff']:g}")
                           .replace('{SAMEPATH}', f"{max(sp.values()):g}").replace('{COND1000P}', ''.join('Y' if dp[x] else 'n' for x in ('sells_cut_ge_30', 'tw_ge_m05', 'te_le_p2'))))
     open(os.path.join(OUTD, 'RESULTS_D1.md'), 'w').write(txt)
     print('written', len(txt))

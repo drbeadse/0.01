@@ -1,0 +1,511 @@
+{
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+ "files": {
+  "L/RESULTS_L.md": {
+   "sha256": "7ac1694e49c76757abfbdadb7a68a7d4abc140f4d9f361201b00691e68ea7dc7",
+   "bytes": 54284,
+   "prereg_cited": "full"
+  },
+  "B1/RESULTS_B1.md": {
+   "sha256": "12f0ba131f61bdc84ef9205665ed4bbcd1a2f74272292fcd968038681579d6b3",
+   "bytes": 71256,
+   "prereg_cited": "full"
+  },
+  "B2/RESULTS_B2.md": {
+   "sha256": "1dc0a3aaa0d23f966ca16565cdf327fd900bcfc11fb4391a08195c1e903c83c9",
+   "bytes": 63811,
+   "prereg_cited": "full"
+  },
+  "B3/RESULTS_B3.md": {
+   "sha256": "10d3fbffcac446964e545c3679bfd54e14ad9464a287648c04729c36559add3c",
+   "bytes": 108056,
+   "prereg_cited": "full"
+  },
+  "B4/RESULTS_B4.md": {
+   "sha256": "7031ef08927b7e935653243abe8190be75837adabcc6934c992f5b586a245d28",
+   "bytes": 102582,
+   "prereg_cited": "full"
+  },
+  "B5/RESULTS_B5.md": {
+   "sha256": "d12016b86ebed663680568dca7d4169d6279a3525fcff47653272dcb128ff1f4",
+   "bytes": 50707,
+   "prereg_cited": "full"
+  },
+  "B6/RESULTS_B6.md": {
+   "sha256": "65c66ae1644a811b85a1ffaf952b02b29a3b95666fa53858fd299aa06ab49fa4",
+   "bytes": 107459,
+   "prereg_cited": "full"
+  },
+  "B7/RESULTS_B7.md": {
+   "sha256": "f6340941714ccfd7333ab0a3b0b8d92444e9f29986d2104cfa603974ad0d0e32",
+   "bytes": 153172,
+   "prereg_cited": "full"
+  },
+  "B8/RESULTS_B8.md": {
+   "sha256": "ed175722be490f097633b018dd54eac8819fc7617286d55d8f8f7d8fb734760f",
+   "bytes": 55876,
+   "prereg_cited": "full"
+  },
+  "B9/RESULTS_B9.md": {
+   "sha256": "881e9d2d9406151cd7d631d774ef67f66bb6ccbcdce1bafc9d9eb8ab49ffb7bc",
+   "bytes": 60654,
+   "prereg_cited": "full"
+  },
+  "B10/RESULTS_B10.md": {
+   "sha256": "96af1ebcd0e83b155af77fd94dda906c33d43c562c27ba7538e9749f6c8ba5c0",
+   "bytes": 54255,
+   "prereg_cited": "full"
+  },
+  "D1/RESULTS_D1.md": {
+   "sha256": "6a016b2e46aa5c32ea8446631221a1c561746dc02147e1a8cd7ecace0ba32dfc",
+   "bytes": 59601,
+   "prereg_cited": "full"
+  },
+  "D2/RESULTS_D2.md": {
+   "sha256": "45fc8f4424bec97527315c45937e48106c8a0672ef6a9454bcf64e9090bd7ed5",
+   "bytes": 66938,
+   "prereg_cited": "full"
+  },
+  "D3/RESULTS_D3.md": {
+   "sha256": "5f9f4f17d18ac6ea64fc6274a8f6534bb1a0abc02e37948e50da4f03bfc9368d",
+   "bytes": 84627,
+   "prereg_cited": "full"
+  },
+  "D4/RESULTS_D4.md": {
+   "sha256": "bac73cc6f66f2dd9bd00ab4e730f60c3623b06cd92c7a88af7064aafb82286ed",
+   "bytes": 125586,
+   "prereg_cited": "full"
+  },
+  "D5/RESULTS_D5.md": {
+   "sha256": "416ce0a31850ab9368be5b64c400bef7ed152416e8d1601a26186818a848ecb2",
+   "bytes": 111462,
+   "prereg_cited": "full"
+  },
+  "D5b/RESULTS_D5b.md": {
+   "sha256": "035b2e161fcd3718c73421f8da372cb112e96318cfca5b1e4755184286be6871",
+   "bytes": 59911,
+   "prereg_cited": "full"
+  },
+  "D6/RESULTS_D6.md": {
+   "sha256": "cc69018a77616bece5d857cc02052a2f8ad603e5f9b6d8e3f615bd9648e10a31",
+   "bytes": 44196,
+   "prereg_cited": "full"
+  },
+  "D7/RESULTS_D7.md": {
+   "sha256": "00f11401f1d14c5ac462bc3ca5136b492d710abbf0ee0d4567f41721093240fd",
+   "bytes": 64560,
+   "prereg_cited": "full"
+  },
+  "D8/RESULTS_D8.md": {
+   "sha256": "ba21dc5749cb0bf1fbdaea911a1c7a986d9818ac90818dddaf2d009ee962067b",
+   "bytes": 65976,
+   "prereg_cited": "first 16 hex"
+  },
+  "D9/RESULTS_D9.md": {
+   "sha256": "ac04e6ee74248db4edd77632e6d610843a8137c9d57c0ef367400df7e00ce5eb",
+   "bytes": 59897,
+   "prereg_cited": "full"
+  },
+  "D10/RESULTS_D10.md": {
+   "sha256": "75df3159a283c0944dc7061ba6cfc54fac324abb23ea8cfb0c400db86a2ce51c",
+   "bytes": 65616,
+   "prereg_cited": "first 16 hex"
+  },
+  "D11/RESULTS_D11.md": {
+   "sha256": "a74bf0363b1f1c41465847674bf638492efe17e666f5ef34e1fc61c10f8a6ebf",
+   "bytes": 75924,
+   "prereg_cited": "full"
+  },
+  "D12/RESULTS_D12.md": {
+   "sha256": "3333e3bb5eb52c03e03bc9bc88fcdb75849c202d1e73e2f0f85dbf31783de0a0",
+   "bytes": 64185,
+   "prereg_cited": "full"
+  },
+  "D13/RESULTS_D13.md": {
+   "sha256": "11115c946caa6a5e343f4c9fd1fa061252c485d5826cc1bc0e73c29056fb84c8",
+   "bytes": 53762,
+   "prereg_cited": "full"
+  },
+  "D14/RESULTS_D14.md": {
+   "sha256": "3427c28a1d05c7e575d8515930189e2e09bc9d0cf28def4957d10d83a2b41e1e",
+   "bytes": 49248,
+   "prereg_cited": "full"
+  },
+  "D2/RESULTS_D2_text.md": {
+   "sha256": "be9ddfa38b6a2be9498292de7eb64c46985e81e3da964facee49a8c5553da88a",
+   "bytes": 27550,
+   "prereg_cited": "no (fragment)"
+  }
+ },
+ "trials": {
+  "lines": 1493,
+  "keys": 678,
+  "infrastructure": 29,
+  "vault_open": 29,
+  "earlier_choice": 142,
+  "v011_own": 478,
+  "per_family": {
+   "infrastructure": {
+    "keys": 29,
+    "earlier": 0,
+    "tests": 0,
+    "variants": 1,
+    "final": {
+     "registered": 10,
+     "ran": 17,
+     "archived": 2
+    }
+   },
+   "deterministic": {
+    "keys": 250,
+    "earlier": 0,
+    "tests": 154,
+    "variants": 96,
+    "final": {
+     "failed": 88,
+     "ran": 70,
+     "archived": 49,
+     "passed": 43
+    }
+   },
+   "F-VOL": {
+    "keys": 49,
+    "earlier": 3,
+    "tests": 33,
+    "variants": 13,
+    "final": {
+     "ran": 3,
+     "archived": 12,
+     "failed": 34
+    }
+   },
+   "F-RISK": {
+    "keys": 75,
+    "earlier": 65,
+    "tests": 6,
+    "variants": 4,
+    "final": {
+     "ran": 69,
+     "failed": 5,
+     "archived": 1
+    }
+   },
+   "F-FALLBACK": {
+    "keys": 68,
+    "earlier": 65,
+    "tests": 3,
+    "variants": 0,
+    "final": {
+     "ran": 66,
+     "failed": 2
+    }
+   },
+   "vault_2025": {
+    "keys": 29,
+    "earlier": 0,
+    "tests": 0,
+    "variants": 0,
+    "final": {
+     "ran": 29
+    }
+   },
+   "F-EXEC": {
+    "keys": 17,
+    "earlier": 0,
+    "tests": 12,
+    "variants": 5,
+    "final": {
+     "archived": 5,
+     "failed": 12
+    }
+   },
+   "F-DIST": {
+    "keys": 63,
+    "earlier": 0,
+    "tests": 28,
+    "variants": 35,
+    "final": {
+     "archived": 35,
+     "failed": 27,
+     "passed": 1
+    }
+   },
+   "F-CRASH": {
+    "keys": 31,
+    "earlier": 0,
+    "tests": 21,
+    "variants": 10,
+    "final": {
+     "archived": 6,
+     "failed": 25
+    }
+   },
+   "F-SLEEVE": {
+    "keys": 36,
+    "earlier": 9,
+    "tests": 16,
+    "variants": 11,
+    "final": {
+     "ran": 12,
+     "failed": 19,
+     "archived": 5
+    }
+   },
+   "descriptive": {
+    "keys": 6,
+    "earlier": 0,
+    "tests": 5,
+    "variants": 1,
+    "final": {
+     "ran": 6
+    }
+   },
+   "F-SHORT": {
+    "keys": 2,
+    "earlier": 0,
+    "tests": 2,
+    "variants": 0,
+    "final": {
+     "failed": 2
+    }
+   },
+   "F-CORECLAIM": {
+    "keys": 12,
+    "earlier": 0,
+    "tests": 10,
+    "variants": 2,
+    "final": {
+     "ran": 12
+    }
+   },
+   "F-MULTI": {
+    "keys": 11,
+    "earlier": 0,
+    "tests": 3,
+    "variants": 8,
+    "final": {
+     "failed": 3,
+     "ran": 8
+    }
+   }
+  },
+  "vault_opens": [
+   {
+    "t": "2026-12-16 16:15:23",
+    "name": "vault opened: research_V0.11 L"
+   },
+   {
+    "t": "2026-12-16 18:11:44",
+    "name": "vault opened: research_V0.11 D13"
+   },
+   {
+    "t": "2026-12-16 21:38:17",
+    "name": "vault opened: research_V0.11 B5"
+   },
+   {
+    "t": "2026-12-16 23:52:38",
+    "name": "vault opened: research_V0.11 B7"
+   },
+   {
+    "t": "2026-12-17 00:05:41",
+    "name": "vault opened: research_V0.11 B7 fix round 1"
+   },
+   {
+    "t": "2026-12-17 00:51:19",
+    "name": "vault opened: research_V0.11 B7 fix round 2"
+   },
+   {
+    "t": "2026-12-17 01:31:06",
+    "name": "vault opened: research_V0.11 B1"
+   },
+   {
+    "t": "2026-12-17 01:59:25",
+    "name": "vault opened: research_V0.11 B1 fix round 1"
+   },
+   {
+    "t": "2026-12-17 02:40:26",
+    "name": "vault opened: research_V0.11 B2"
+   },
+   {
+    "t": "2026-12-17 03:46:44",
+    "name": "vault opened: research_V0.11 B3"
+   },
+   {
+    "t": "2026-12-17 04:21:15",
+    "name": "vault opened: research_V0.11 B3 fix round 1"
+   },
+   {
+    "t": "2026-12-17 05:15:51",
+    "name": "vault opened: research_V0.11 B6"
+   },
+   {
+    "t": "2026-12-17 06:01:41",
+    "name": "vault opened: research_V0.11 B8"
+   },
+   {
+    "t": "2026-12-17 07:13:20",
+    "name": "vault opened: research_V0.11 B9"
+   },
+   {
+    "t": "2026-12-17 08:37:38",
+    "name": "vault opened: research_V0.11 B4"
+   },
+   {
+    "t": "2026-12-17 08:45:57",
+    "name": "vault opened: research_V0.11 B4 fix round 1"
+   },
+   {
+    "t": "2026-12-17 08:56:23",
+    "name": "vault opened: research_V0.11 B6 fix1"
+   },
+   {
+    "t": "2026-12-17 12:51:33",
+    "name": "vault opened: research_V0.11 D3"
+   },
+   {
+    "t": "2026-12-17 13:05:55",
+    "name": "vault opened: research_V0.11 D4"
+   },
+   {
+    "t": "2026-12-17 13:18:20",
+    "name": "vault opened: research_V0.11 D7"
+   },
+   {
+    "t": "2026-12-17 13:59:09",
+    "name": "vault opened: research_V0.11 D8"
+   },
+   {
+    "t": "2026-12-17 14:08:37",
+    "name": "vault opened: research_V0.11 D9"
+   },
+   {
+    "t": "2026-12-17 14:49:53",
+    "name": "vault opened: research_V0.11 D11"
+   },
+   {
+    "t": "2026-12-17 14:56:48",
+    "name": "vault opened: research_V0.11 D10"
+   },
+   {
+    "t": "2026-12-17 15:25:27",
+    "name": "vault opened: research_V0.11 D12"
+   },
+   {
+    "t": "2026-12-17 15:33:26",
+    "name": "vault opened: research_V0.11 D12 fix round 1"
+   },
+   {
+    "t": "2026-12-22 00:59:26",
+    "name": "vault opened: research_V0.11 D12 fix round 2"
+   },
+   {
+    "t": "2026-12-22 00:59:49",
+    "name": "vault opened: research_V0.11 D3 fix round 1"
+   },
+   {
+    "t": "2026-12-22 00:59:49",
+    "name": "vault opened: research_V0.11 D3 fix round 2"
+   }
+  ]
+ },
+ "fcrash_holm": {
+  "B1.1-F3F4": 1.0,
+  "B1.1-F4b": 0.0092,
+  "B1.2-bottom": 1.0,
+  "B1.2-top": 1.0,
+  "B1.3": 1.0,
+  "B1.4-drop3sd-E7": 1.0,
+  "B1.4-drop3sd-E30": 1.0,
+  "B1.4-oiflush-E7": 1.0,
+  "B1.4-oiflush-E30": 0.0352,
+  "B2.1-F7": 1.0,
+  "B2.1-F30": 1.0,
+  "B2.2-BTC-skew1m": 1.0,
+  "B2.2-BTC-skew3m": 1.0,
+  "B2.2-BTC-ret1m": 1.0,
+  "B2.2-BTC-ret3m": 1.0,
+  "B2.2-ETH-skew1m": 1.0,
+  "B2.2-ETH-skew3m": 1.0,
+  "B2.3": 1.0,
+  "B2.4-A": 1.0,
+  "B2.4-B": 1.0,
+  "B8.4-tail": 1.0,
+  "B2.4-A-fromorigin": 1.0,
+  "B2.4-B-fromorigin": 1.0
+ },
+ "family_gate_holm": {
+  "F-RISK": {
+   "p": 0.0002,
+   "holm": 0.0018000000000000002,
+   "what": "SPA gate, largest over windows (S1 0.0002, S2 0.0000)"
+  },
+  "F-SLEEVE": {
+   "p": 0.0108,
+   "holm": 0.0648,
+   "what": "SPA gate on the union of 25 cells, largest over windows (S1 0.0100, S2 0.0108)"
+  },
+  "F-SHORT": {
+   "p": 0.1688,
+   "holm": 0.5064,
+   "what": "SPA gate, largest over windows (S1 0.1688, S2 0.0938)"
+  },
+  "F-MULTI": {
+   "p": 0.5398,
+   "holm": 1.0,
+   "what": "SPA gate, largest over windows (S1 0.4258, S2 0.5398)"
+  },
+  "F-FALLBACK": {
+   "p": 1.0,
+   "holm": 1.0,
+   "what": "smallest Holm-adjusted member p (B4.4-PL 1.0000, B4.4-VWAP 1.0000)"
+  },
+  "F-CRASH": {
+   "p": 0.0352,
+   "holm": 0.17600000000000002,
+   "what": "smallest F-CRASH-wide Holm p in the direction a pass needs (B1.4-oiflush-E30; B1.1-F4b 0.0092 is in the harmful direction)"
+  },
+  "F-VOL": {
+   "p": 0.0499,
+   "holm": 0.1996,
+   "what": "smallest final F-VOL Holm p over 32 passable members (B8.3-holiday)"
+  },
+  "F-DIST": {
+   "p": 0.0018,
+   "holm": 0.0126,
+   "what": "smallest F-DIST Holm p, largest over S1 and S2 (B7.3-mag_1d_cal-platt; B7.5-4h 0.0224)"
+  },
+  "F-EXEC": {
+   "p": 0.0012,
+   "holm": 0.0096,
+   "what": "smallest F-EXEC Holm p (B5.1-policy)"
+  }
+ },
+ "deviations_indexed": {
+  "L": 18,
+  "B1": 17,
+  "B2": 20,
+  "B3": 12,
+  "B4": 16,
+  "B5": 15,
+  "B6": 17,
+  "B7": 20,
+  "B8": 20,
+  "B9": 19,
+  "B10": 26,
+  "D1": 19,
+  "D2": 16,
+  "D3": 14,
+  "D4": 22,
+  "D5": 21,
+  "D5b": 11,
+  "D6": 17,
+  "D7": 17,
+  "D8": 13,
+  "D9": 17,
+  "D10": 19,
+  "D11": 14,
+  "D12": 13,
+  "D13": 13,
+  "D14": 11
+ }
+}

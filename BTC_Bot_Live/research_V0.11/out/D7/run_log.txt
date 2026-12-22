@@ -38,3 +38,4 @@
 13:26:25 D7.4 window 2025-10-01 done
 13:26:25 D7.4 done 485 s
 13:26:25 D7 done 485 s
+00:58:12 fix round 1 (2026-12-22): documentation only (7 minor verifier findings); no computation rerun, no trial added; RESULTS_D7.md re-rendered by b_D7_report.py 49cd30da7ae9; PREREG 2b8d6648194dc2bf unchanged

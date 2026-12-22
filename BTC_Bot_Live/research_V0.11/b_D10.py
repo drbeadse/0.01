@@ -148,6 +148,28 @@ D-D10-17 (after the D-D10-16 rerun; 2.14). D10.4's detection was counted per dec
   reported beside; the verdict is stated under both counts, the stricter one deciding if they differ. The registered per-point numbers are
   unchanged (same seeds, same points). Counted rerun of D10.4 (note 'rerun with the per-order count, D-D10-17'); the D-D10-16 result is
   kept in D10.json as D104_rerun16.
+  (D-D10-16 and D-D10-17 were both made after D10.4 outcomes had been written to the register: the D-D10-14 rerun's at 16:39 UTC and the
+  D-D10-16 rerun's at 16:58 UTC. Both made the rule stricter: arm B went from met to not met, and arm C meets both counts.)
+D-D10-18 (verification round 1, 2026-12-22; 2.14). A bug in D10.4's reference-robustness sub-test (the merged
+  microstructure_orderflow-H12V). d104_stress scored "the composite" as the median of Bitstamp, Binance-adjusted and the CEX.IO mid
+  (H9V's band-2 reference), but the quantity it scores is the deviation of that same CEX.IO mid. For three values,
+  |mid - median| <= min(|mid - Bitstamp|, |mid - Binance-adjusted|) at every minute. So the dispersion half of the adoption rule
+  could not fail, and the false-flag half was biased toward the composite. H12V defines its composite as the median of Binance
+  USD-adjusted and Bitstamp, with no CEX.IO quote in it. Fix: the adoption rule (PREREG: "the composite reference is adopted if its
+  stress-minute dispersion and false-flag counts are both lower than each single source's") now scores H12V's composite, 'c2' =
+  nanmedian(Bitstamp, Binance-adjusted). With both present, that is their mean; with one missing, it is the other. The Binance
+  adjustment is D-D10-10's (prior 1,440-minute rolling median of log(Bitstamp / Binance)). Reported beside, never deciding:
+  (i) the three-source median, labelled self-referential, with a count of the minutes that break the bound above (0 expected);
+  (ii) the note's adjustment, a prior 60-minute rolling median (min 30 minutes), applied to the composite and to Binance alone
+  ('c2_60', 'bn60'). Arms A, B and C keep H9V's band-2 reference, the three-source median, for their false alarms and detection
+  (H9V and H1 define it so; the pass rule reads it as before). 'c2' is added as a fourth reference column: false alarms, detection
+  of errors >= 1% and false blocks under reference faults, descriptive. A per-reference table of the pass bars for every arm is
+  added too. Nothing else changes (same points, seeds and recipes), and the comp, bs and bn numbers must reproduce the D-D10-17
+  rerun exactly (checked after the run). Disclosure: the verifier's report, read before this rerun, already gave the 'c2' stress
+  numbers (main window 4.57 bp and 19 flags against Bitstamp's 3.82 bp and 14). The choice of 'c2' follows H12V's definition and
+  the self-reference defect, not those numbers. D10.4 is rerun in full (2.14: a bug fix that changes results reruns all arms of
+  the entry), registered again and counted (note 'rerun after bug fix, D-D10-18'). The D-D10-17 result is kept in D10.json as
+  D104_rerun17.
 Development: the D10.1 fast path was checked on 6 dev days off the grid (max |dE| only); the D10.4 and D10.3 code on synthetic minute
 series; D10.5 on a synthetic book (the bot copy trades and journals); the D10.2 port by reproducing the gap study's published in-sample
 counts (benchmark numbers already published). No outcome of any D10 arm on real data was computed or printed before the registered run."""
@@ -631,6 +653,7 @@ def d104_data(day0, day1):
 
 
 ARM_P = dict(k=3., c=2., M=24, vel=.02, vel_L=5)
+REFS = ('comp', 'bs', 'bn', 'c2')          # D-D10-18: H12V's composite c2 added as a fourth (descriptive) reference column
 
 
 def d104_features(D, P=ARM_P, ref_kind='comp'):
@@ -638,11 +661,16 @@ def d104_features(D, P=ARM_P, ref_kind='comp'):
     t = D['t']; bid = D['bid']; ask = D['ask']; mid = (bid + ask) / 2; bs = D['bs']; bn = D['bn']
     with np.errstate(invalid='ignore', divide='ignore'):
         lbsbn = np.log(bs / bn)
-    med = pd.Series(lbsbn).rolling(1440, min_periods=60).median().shift(1).values
+    if ref_kind in ('c2_60', 'bn60'):                     # D-D10-18 sensitivity: the note's 60-minute adjustment (prior minutes only)
+        med = pd.Series(lbsbn).rolling(60, min_periods=30).median().shift(1).values
+    else:
+        med = pd.Series(lbsbn).rolling(1440, min_periods=60).median().shift(1).values
     bna = bn * np.exp(med)
-    if ref_kind == 'comp': ref = np.nanmedian(np.vstack([bs, bna, mid]), axis=0)
+    if ref_kind == 'comp': ref = np.nanmedian(np.vstack([bs, bna, mid]), axis=0)            # H9V's band-2 reference (contains the CEX.IO mid)
+    elif ref_kind in ('c2', 'c2_60'): ref = np.nanmedian(np.vstack([bs, bna]), axis=0)     # D-D10-18: H12V's composite, CEX.IO mid excluded
     elif ref_kind == 'bs': ref = bs.copy()
-    else: ref = bna.copy()
+    elif ref_kind in ('bn', 'bn60'): ref = bna.copy()
+    else: raise KeyError(ref_kind)
     lref = np.log(ref); lmid = np.log(mid)
     rv = G.rolling_rv(lref, 60)
     x = np.fmax(np.abs(np.log(bid / ref)), np.abs(np.log(ask / ref)))
@@ -677,10 +705,10 @@ def d104_window(D, lo, hi, seed, n_pts=2000):
     sel = (t >= int(lo.timestamp())) & (t < int((hi + DAY).timestamp()))
     dp = sel & (((t // 60) % 5) == 4)
     idx = np.flatnonzero(dp)
-    F = {rk: d104_features(D, ref_kind=rk) for rk in ('comp', 'bs', 'bn')}
+    F = {rk: d104_features(D, ref_kind=rk) for rk in REFS}
     # clean false alarms
     fa = {}
-    for rk in ('comp', 'bs', 'bn'):
+    for rk in REFS:
         f = F[rk]; cnt = {a: 0 for a in 'ABC'}; grid = {}
         for i in idx:
             fl = d104_flags(D['bid'][i], D['ask'][i], D['bid'][i], D['ask'][i], f['mid'][i], f, i)
@@ -708,8 +736,8 @@ def d104_window(D, lo, hi, seed, n_pts=2000):
             [('refspike', y) for y in (.01, -.01, .02, -.02, .05, -.05)] + [('refstale', 60)]
     det = {}
     for (kind, x) in specs:
-        rec = {rk: {a: [0, 0] for a in 'ABC'} for rk in ('comp', 'bs', 'bn')}; big = {rk: {a: [0, 0] for a in 'ABC'} for rk in ('comp', 'bs', 'bn')}
-        bigo = {rk: {a: [0, 0] for a in 'ABC'} for rk in ('comp', 'bs', 'bn')}          # D-D10-17: per order
+        rec = {rk: {a: [0, 0] for a in 'ABC'} for rk in REFS}; big = {rk: {a: [0, 0] for a in 'ABC'} for rk in REFS}
+        bigo = {rk: {a: [0, 0] for a in 'ABC'} for rk in REFS}          # D-D10-17: per order
         for i in pts:
             a0 = max(i - 1600, 0); sl = slice(a0, i + 1); ii = i - a0
             L = {k_: (D[k_][sl].copy() if k_ != 't' else D['t'][sl]) for k_ in ('t', 'bid', 'ask', 'bs', 'bn')}
@@ -722,7 +750,7 @@ def d104_window(D, lo, hi, seed, n_pts=2000):
             if kind == 'limit': pb, ps = pb * (1 + x), ps * (1 + x)
             elif kind == 'unit': pb, ps = pb * x, ps * x
             err = max(abs(pb / tb - 1), abs(ps / ta - 1))      # D-D10-16: the relative price error, as D-D10-10 defines the pool
-            for rk in ('comp', 'bs', 'bn'):
+            for rk in REFS:
                 f = d104_features(L, ref_kind=rk)
                 fl = d104_flags(pb, ps, L['bid'][ii], L['ask'][ii], f['mid'][ii], f, ii)
                 for a in 'ABC':
@@ -736,7 +764,7 @@ def d104_window(D, lo, hi, seed, n_pts=2000):
                                   err_ge_1pct_orders={rk: {a: dict(n=v[0], flagged=v[1]) for a, v in bigo[rk].items()} for rk in bigo})
     R['faults'] = det
     pool = {}
-    for rk in ('comp', 'bs', 'bn'):
+    for rk in REFS:
         for a in 'ABC':
             n = 0; h = 0
             for nm, d in det.items():
@@ -745,7 +773,7 @@ def d104_window(D, lo, hi, seed, n_pts=2000):
             pool[f'{rk}_{a}'] = dict(n=n, detected=h, rate=h / n if n else None)
     R['pool_ge_1pct'] = pool
     poolo = {}
-    for rk in ('comp', 'bs', 'bn'):
+    for rk in REFS:
         for a in 'ABC':
             n = 0; h = 0
             for nm, d in det.items():
@@ -754,7 +782,7 @@ def d104_window(D, lo, hi, seed, n_pts=2000):
             poolo[f'{rk}_{a}'] = dict(n=n, detected=h, rate=h / n if n else None)
     R['pool_ge_1pct_orders'] = poolo
     fb = {}
-    for rk in ('comp', 'bs', 'bn'):
+    for rk in REFS:
         for a in 'ABC':
             n = 0; h = 0
             for nm, d in det.items():
@@ -766,23 +794,39 @@ def d104_window(D, lo, hi, seed, n_pts=2000):
 
 
 def d104_stress(D, lo, hi, p99_by_day):
+    """reference robustness on stress minutes (the merged microstructure_orderflow-H12V). D-D10-18: the adoption rule scores H12V's
+    composite c2 = median(Bitstamp, Binance-adjusted), CEX.IO mid excluded; the three-source median (comp) is reported beside with the
+    self-reference bound check; c2_60 / bn60 (the note's 60-minute adjustment) are a sensitivity. Nothing but c2 decides."""
     t = D['t']; sel = (t >= int(lo.timestamp())) & (t < int((hi + DAY).timestamp()))
     bs = D['bs']; lbs = np.log(bs); r60 = np.abs(lbs - np.r_[np.full(60, np.nan), lbs[:-60]])
     day = pd.to_datetime(t, unit='s', utc=True).floor('D')
     thr = pd.Series(p99_by_day).reindex(day).values
     stress = sel & np.isfinite(r60) & np.isfinite(thr) & (r60 > thr)
     out = dict(minutes=int(stress.sum()))
-    for rk in ('comp', 'bs', 'bn'):
-        f = d104_features(D, ref_kind=rk)
-        dev = np.log(f['mid'] / f['ref'])[stress]; dev = dev[np.isfinite(dev)]
+    F = {}
+    for rk in ('comp', 'c2', 'bs', 'bn', 'c2_60', 'bn60'):
+        f = d104_features(D, ref_kind=rk); F[rk] = f
+        with np.errstate(invalid='ignore', divide='ignore'):
+            dv_all = np.log(f['mid'] / f['ref'])
+        dev = dv_all[stress]; dev = dev[np.isfinite(dev)]
         rsd = 1.4826 * float(np.median(np.abs(dev - np.median(dev)))) if len(dev) else None
-        flB = int(np.sum(np.isfinite(f['band'][stress]) & (np.abs(np.log(f['mid'][stress] / f['ref'][stress])) > f['band'][stress])))
+        with np.errstate(invalid='ignore'):
+            flB = int(np.sum(np.isfinite(f['band'][stress]) & (np.abs(dv_all[stress]) > f['band'][stress])))
         out[rk] = dict(robust_sd=rsd, false_flags_B=flB, false_flags_C=flB, n=int(len(dev)))
-    adopt = {}
-    for a in ('B', 'C'):
-        c = out['comp']; ok = all(c['robust_sd'] is not None and out[s]['robust_sd'] is not None and c['robust_sd'] < out[s]['robust_sd'] and c[f'false_flags_{a}'] < out[s][f'false_flags_{a}'] for s in ('bs', 'bn'))
-        adopt[a] = bool(ok)
-    out['composite_adopted'] = adopt
+    def adopt_of(c, singles):
+        return {a: bool(all(out[c]['robust_sd'] is not None and out[s]['robust_sd'] is not None and out[c]['robust_sd'] < out[s]['robust_sd']
+                            and out[c][f'false_flags_{a}'] < out[s][f'false_flags_{a}'] for s in singles)) for a in ('B', 'C')}
+    out['composite_adopted'] = adopt_of('c2', ('bs', 'bn'))                     # D-D10-18: the rule, on H12V's composite
+    out['composite3_adopted_selfref'] = adopt_of('comp', ('bs', 'bn'))          # the pre-fix reading (self-referential), reported
+    out['composite60_adopted'] = adopt_of('c2_60', ('bs', 'bn60'))              # sensitivity, never decides
+    # the self-reference bound: |log mid - log comp| <= min(|log mid - log bs|, |log mid - log bna|) wherever all three exist
+    with np.errstate(invalid='ignore', divide='ignore'):
+        lm = np.log(F['comp']['mid']); lc = np.log(F['comp']['ref']); lb = np.log(bs); la = np.log(F['bn']['ref'])
+        ok3 = np.isfinite(lm) & np.isfinite(lc) & np.isfinite(lb) & np.isfinite(la)
+        dc = np.abs(lm - lc); bound = np.fmin(np.abs(lm - lb), np.abs(lm - la))
+        viol = ok3 & (dc > bound + 1e-12); is_med = ok3 & (dc <= 1e-15)
+    out['selfref_bound'] = dict(minutes_all3=int((ok3 & sel).sum()), violations=int((viol & sel).sum()), mid_is_composite=int((is_med & sel).sum()),
+                                stress_all3=int((ok3 & stress).sum()), stress_violations=int((viol & stress).sum()), stress_mid_is_composite=int((is_med & stress).sum()))
     return out
 
 
@@ -814,7 +858,15 @@ def d104():
         arms_ok[a] = dict(false_share=fa, det_rate=dr, det_rate_orders=dro, met=bool(fa <= .001 and dr is not None and dr >= .99),
                           met_per_order=bool(fa <= .001 and dro is not None and dro >= .99))
     R['arms'] = arms_ok; R['met'] = any(v['met'] and v['met_per_order'] for v in arms_ok.values())       # D-D10-17: both counts
-    R['composite_adopted'] = m['stress']['composite_adopted']
+    R['composite_adopted'] = m['stress']['composite_adopted']                                           # D-D10-18: H12V's composite
+    for w_ in ('main', 's3'):                                                                           # D-D10-18: the bars on every reference (descriptive)
+        P_ = R[w_]; abr = {}
+        for rk in REFS:
+            for a in 'ABC':
+                fa = P_['false_alarms'][rk][a]['share']; dr = P_['pool_ge_1pct'][f'{rk}_{a}']['rate']; dro = P_['pool_ge_1pct_orders'][f'{rk}_{a}']['rate']
+                abr[f'{rk}_{a}'] = dict(false_share=fa, det_rate=dr, det_rate_orders=dro,
+                                        met=bool(fa <= .001 and dr is not None and dr >= .99 and dro is not None and dro >= .99))
+        P_['arms_by_ref'] = abr
     return R
 
 
@@ -1047,6 +1099,7 @@ def main(arms=None, rerun_note=None):
     for a_ in arms: res['errors'].pop(a_, None)
     if rerun_note and 'D-D10-16' in rerun_note and res.get('D104') and not res.get('D104_rerun14'): res['D104_rerun14'] = res['D104']      # kept (D-D10-16)
     if rerun_note and 'D-D10-17' in rerun_note and res.get('D104') and not res.get('D104_rerun16'): res['D104_rerun16'] = res['D104']      # kept (D-D10-17)
+    if rerun_note and 'D-D10-18' in rerun_note and res.get('D104') and not res.get('D104_rerun17'): res['D104_rerun17'] = res['D104']      # kept (D-D10-18)
     def guard(arm, fn):
         try: return fn()
         except Exception:
@@ -1114,7 +1167,7 @@ def note_of(arm, d):
         if arm == 'D10.3':
             return '; '.join(f"{c}: " + ', '.join(f"{f} {v.get('within1_level', 0):.2f}" for f, v in d[c]['main']['faults'].items()) + f" false/yr {d[c]['main']['clean']['per_year_level']:.2f}" for c in ('85.0', '250.0', '1000.0'))
         if arm == 'D10.4':
-            return '; '.join(f"{a}: false {v['false_share']:.4f} det {v['det_rate']:.3f}" for a, v in d['arms'].items()) + f"; composite adopted {d['composite_adopted']}"
+            return '; '.join(f"{a}: false {v['false_share']:.4f} det {v['det_rate']:.3f} per order {v['det_rate_orders']:.3f}" for a, v in d['arms'].items()) + f"; H12V composite (Bitstamp, Binance) adopted {d['composite_adopted']}"
         if arm == 'D10.5':
             return f"canonical false mismatches {d['canonical_false_mismatch']} of {d['comparisons']}; raw {d['raw_false_mismatch']}; detection {d['detection_rate']}"
         if arm == 'D10.6':
@@ -1128,4 +1181,5 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == '--d105-child': d105_child(sys.argv[2], sys.argv[3])
     else: main([a for a in sys.argv[1:] if not a.startswith('--')] or None, rerun_note=('rerun after code error, D-D10-14' if '--rerun14' in sys.argv else 'rerun after code error, D-D10-15' if '--rerun15' in sys.argv else
                                                                           'rerun after bug fix, D-D10-16' if '--rerun16' in sys.argv else
-                                                                          'rerun with the per-order count, D-D10-17' if '--rerun17' in sys.argv else None))
+                                                                          'rerun with the per-order count, D-D10-17' if '--rerun17' in sys.argv else
+                                                                          'rerun after bug fix, D-D10-18' if '--rerun18' in sys.argv else None))

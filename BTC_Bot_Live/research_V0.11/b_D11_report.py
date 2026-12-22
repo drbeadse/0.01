@@ -38,17 +38,71 @@ def trial_rows():
 
 DOC_DEVIATIONS = None
 
+def verification_log(w, R, FX, A1, A4, A5, PR0, label):
+    """the findings of the adversarial verifier and what fix round 1 did (numbers from D11.json, D11_postrun.json and D11_fix1.json)"""
+    mp = A1['windows']['pre']['main']; fxd = A1['windows']['pre']['fixed_D']; ms = A1['windows']['S3']['main']
+    r85 = A5['cells']['R|85']['f0']; HSX = FX['D11.5_H_spread']; ld = PR0.get('d113_LD_85', {}); B7 = FX['B7_edit']; SR = FX['D11.4_sr']
+    reg = FX['register_rows_added']
+    w('## Verification log\n')
+    w('### Fix round 1\n')
+    w(f"Findings of the adversarial verifier on the first D11 report (6, all rated minor) and what was done in fix round 1 (b_D11_fix1.py, one run, 2026-12-22; first run on synthetic series under a throw-away "
+      f"register, which reads no outcome data). No D11 entry was rerun and no registered number changed: the registered keys were recomputed from the current b_D11.py and lib files and are equal "
+      f"({'yes' if FX['keys_recomputed']['all_equal'] else 'NO'}); PREREG's SHA-256 is unchanged before and after. No S3 data were read (the D11.4 returns end on 2025-12-08; other numbers come from D11.json), so no vault_open is owed. "
+      f"{len(reg)} register lines were added (listed under Trial records).\n")
+    w(f"1. **D11.1's 'not met' depends on an assumed outage-length distribution and is a noisy point estimate.** Outcome: accepted (D-D11-10). The mechanical verdict and the register status ('failed') stay; "
+      f"RESULTS, the verdict table and the consequences now label D11.1 \"{label}\". Numbers (D11.json, unchanged): reduction {mp['reduction'] * 100:.1f}% (90% CI {mp['reduction_ci90'][0] * 100:.0f}%..{mp['reduction_ci90'][1] * 100:.0f}%); "
+      f"fixed D = 30 min {fxd['D30']['reduction'] * 100:.1f}%, 2 h {fxd['D120']['reduction'] * 100:.1f}%, 8 h {fxd['D480']['reduction'] * 100:.1f}%; S3 (kill-only) {ms['reduction'] * 100:.1f}%. The verifier also confirmed "
+      "that the distribution was fixed before the single run (file time before the run start; one run, no rerun) and re-derived E(loss) 1.4811 / 1.3324 bp and S3 -233.8% with its own reader.")
+    w(f"2. **D11.5 counts the range bid among the \"5-minute sleeves\", so it proposes shadowing part of the live V7ns benchmark; the trigger is the net-SR CI, not cost.** Outcome: accepted, wording fixed "
+      f"(D-D11-11); no rerun. The D11.5 decision, the verdict table and the consequences now say that the range bid passes the cost limit ({r85['cost_sr']:.4f} against {r85['limit']:.2f} SR a year) and is "
+      f"\"not eligible\" only because its net-SR CI includes 0 ({r85['net_sr_ci90'][0]:.2f}..{r85['net_sr_ci90'][1]:.2f} at 85 USD), and that the proposal duplicates the existing v7z (share 0) and v7q "
+      "(share 0.25) shadow families (PREREG 2.5) and adds no new one. The reading itself (D-D11-6) was fixed before the run and is kept.")
+    w(f"3. **The harvest ladder's net run never applies the half-spread.** Outcome: accepted, noted (D-D11-12); no rerun. Checked on the stored numbers: pre-cost SR = net SR at 0% in every H cell "
+      f"({'yes' if all(v['pre_eq_net_f0'] for v in HSX.values()) else 'no'}); the analytic spread cost is " + ', '.join(f"{v['spread_cost_sr']:.4f}" for v in HSX.values())
+      + " SR a year (85, 250, 1,000 USD) and is charged in the cost line, so the cost verdicts are right; the net-SR CI's lower end minus that cost stays > 0 at 0% and 0.25% in every H cell "
+      f"(smallest {min(min(v['ci_lo_f0_minus_spread'], v['ci_lo_f25_minus_spread']) for v in HSX.values()):.3f}). No verdict changes.")
+    w(f"4. **Register gaps.** Outcome: fixed (D-D11-13). (a) A 'ran' line was added for the infrastructure registration 872091a1 (the reference runs and equivalence checks of the registered run). "
+      f"(b) D11.4's sr: trials.Trials.add() does not write a second line with the same key and status, so each arm's sr is on a counted variant D11.4-x-sr-fix1 ('ran'; decides nothing): the TOST t of "
+      "|dCAGR| < 0.3 point, the smallest over the arm's sizes and cost levels (" + ', '.join(f"{a} {v['sr']:.3f} at {v['at']}" for a, v in SR['arms'].items())
+      + f"), recomputed with the registered bootstrap from the registered daily returns; every registered dCAGR, p and CI reproduced (max abs difference {SR['repro_max_abs_diff']:.1e}). PREREG 2.9 asks for "
+      "\"its t or Sharpe\", so the t is used rather than the Holm p (the Holm p by size and the cross-family p are in each variant's note). These 5 variants raise the deterministic family's count by 5 "
+      "(conservative; the family carries no alpha). (c) The post-run checks' first run under a throw-away register is now recorded as a counted infrastructure variant ('ran'; its printed output was not "
+      "kept; the registered run of the same checks is key 2d6189f0). (d) One infrastructure registration for this fix round.")
+    w(f"5. **PREREG 2.6's deposit paths were not applied to D11.3 and D11.4 (nor D11.2 and D11.5), and this was not listed.** Outcome: accepted (D-D11-9): recorded as an interpretation, static capital at "
+      "each size as in B4.2, whose account D11.3 copies; nothing rerun. Not measured: with deposits the account outgrows the minimum order sooner, so the 85 and 250 USD rows describe the static account.")
+    w(f"6. **Wording and labels.** Outcome: fixed (D-D11-14). (i) D11.4 at 85 and 250 USD: \"(b) stays\" is now stated as the default (no arm eligible and (b) not within 0.3 point of U), not as the lowest "
+      f"TE among eligible arms; at 1,000 USD (b) is within 0.3 point and the only candidate. (ii) D11.5-LD at 85 USD is labelled \"not testable at this size\" (lot {ld.get('lot_usd', 8.5):.1f} USD below the "
+      f"minimum on {ld.get('days', 0) - ld.get('days_lot_ge_min', 0)} of {ld.get('days', 0)} days) and removed from the shadow-proposal list; its registered 'failed' is mechanical. (iii) RESULTS_B7.md: B7.5-4h's cross-family "
+      f"column now reads \"not met (complete Holm over 18: 0.4023)\", and the two sentences that said \"pending D1, D11\" note that the list is complete (exact string replacement, each found once; "
+      f"SHA-256 {B7['sha256_before'][:12]} -> {B7['sha256_after'][:12]}). B7.json and b7_report.py were not edited, so a regeneration of RESULTS_B7.md would restore the old wording; the complete Holm lives "
+      "in out/D11/D11.json (cross_family) and RESULTS_D1.md.\n")
+
 def report(R=None):
     R = R or json.load(open(os.path.join(OUTD, 'D11.json')))
     import b_D11 as X                                    # only for its docstring (the pre-run design) and constants
+    fp = os.path.join(OUTD, 'D11_fix1.json'); FX = json.load(open(fp)) if os.path.exists(fp) else None
+    PRp = os.path.join(OUTD, 'D11_postrun.json'); PR0 = json.load(open(PRp)) if os.path.exists(PRp) else {}
+    ld85_untestable = bool(R['D11.5']['cells']['LD|85']['entries'] == 0 and PR0.get('d113_LD_85', {}).get('days_lot_ge_min', 1) == 0)
+
+    def d115_verdict(s, c):
+        o = R['D11.5']['cells'][f'{s}|{c}']
+        if s == 'LD' and c == '85' and ld85_untestable:
+            return "not testable at this size (the 8.5 USD lot is below the minimum on every day; registered 'failed' is mechanical)"
+        v = o['verdict']
+        if v.startswith('not eligible') and o['f0']['cost_ok'] and not o['f0']['net_ci_above_0']:
+            v = 'not eligible (net-SR CI includes 0; cost within the limit): proposed for shadow'
+        return v
+    D11_1_LABEL = 'inconclusive (rule not met on a noisy point estimate; verdict depends on the assumed outage-length distribution)'
     A1, A2, A3, A4, A5, XF = R['D11.1'], R['D11.2'], R['D11.3'], R['D11.4'], R['D11.5'], R['cross_family']
     CD = json.load(open(os.path.join(OUT, 'D6', 'contamination_discount.json'))); FDR = json.load(open(os.path.join(OUT, 'D6', 'program_fdr.json')))
     cd_txt = (f"D6.3 contamination discount (2.11 e): under K = {CD['K']} tests a year the null 95th percentile of the best annualized SR / t is {CD['best_annualized_sr_null_q95']:.2f} "
               f"(Newey-West t {CD['best_t_nw10_null_q95']:.2f}); none of D11's S3 numbers is a Sharpe or t claim, they are kill-only and descriptive.")
     W = []; w = W.append
     w('# RESULTS_D11: batch D11, execution and rounding simulations (research_V0.11)\n')
-    w(f"PREREG.md SHA-256 {R['prereg_sha256']} (checked before and after the run: {'unchanged' if R['prereg_after'] == R['prereg_sha256'] else 'CHANGED'}). Code: b_D11.py (run), b_D11_post.py (post-run descriptive checks, decide nothing), b_D11_report.py (this file). "
-      f"lib*.py not edited; app/, frozen/ and tests/ not touched; no download (all inputs on disk). Runtime {R['elapsed_s'] / 60:.1f} min, one process (OpenMP 2 threads).\n")
+    w(f"PREREG.md SHA-256 {R['prereg_sha256']} (checked before and after the run: {'unchanged' if R['prereg_after'] == R['prereg_sha256'] else 'CHANGED'}). Code: b_D11.py (run), b_D11_post.py (post-run descriptive checks, decide nothing), " + ('b_D11_fix1.py (fix round 1), ' if FX else '') + "b_D11_report.py (this file). "
+      f"lib*.py not edited; app/, frozen/ and tests/ not touched; no download (all inputs on disk). Runtime {R['elapsed_s'] / 60:.1f} min, one process (OpenMP 2 threads)."
+      + (f" Fix round 1 (b_D11_fix1.py, one run, {FX['elapsed_s']:.0f} s; PREREG unchanged after it: {'yes' if FX['prereg_after'] == R['prereg_sha256'] else 'NO'}): six minor findings of the adversarial verifier, "
+         "no D11 entry rerun, registered numbers reproduced exactly where recomputed; see the Verification log at the end." if FX else '') + '\n')
     w('Section 25 of PREREG (D11.1-D11.6), deterministic entries (family `deterministic`, 2.9; section 14). The batch read S3 (D11.1\'s S3 quotes and D11.2\'s kill-only window), so one vault_open '
       'trial was counted (vault_2025, research_V0.11 D11). Every number a decision rule reads comes from data up to 2025-12-08; S3 numbers are kill-only and descriptive. D11 makes no crash '
       'result, so the crash registry\'s borderline set (L.1 fail branch) does not apply here.\n')
@@ -56,8 +110,11 @@ def report(R=None):
     w('## Verdict\n')
     rows = []
     d1 = A1['decision']; m1 = A1['windows']['pre']['main']; a1 = A1['windows']['pre']['actions']
-    rows.append(['D11.1', 'execution_small-H4: GTD 20 min vs 2 h as a dead-man\'s switch', 'met' if d1['met'] else 'not met',
-                 f"E(loss) per outage 2 h {f(m1['E120_bp'], 3)} bp, 20 min {f(m1['E20_bp'], 3)} bp, reduction {f(m1['reduction'], 1, True) if m1['reduction'] is not None else 'n/a (no expected loss at 2 h)'}; extra actions {f(a1['extra_per_hour_T20'], 2)}/h; S3 rule {'met' if d1['S3_same'] else 'not met'}"])
+    fx1 = A1['windows']['pre']['fixed_D']
+    rows.append(['D11.1', 'execution_small-H4: GTD 20 min vs 2 h as a dead-man\'s switch', ('met' if d1['met'] else (D11_1_LABEL + "; registered status 'failed' (mechanical), no GTD proposal" if FX else 'not met')),
+                 f"E(loss) per outage 2 h {f(m1['E120_bp'], 3)} bp, 20 min {f(m1['E20_bp'], 3)} bp, reduction {f(m1['reduction'], 1, True) if m1['reduction'] is not None else 'n/a (no expected loss at 2 h)'} "
+                 f"(90% CI {f(m1['reduction_ci90'][0], 0, True)}..{f(m1['reduction_ci90'][1], 0, True)}); with a fixed outage length: 30 min {f(fx1['D30']['reduction'], 1, True)}, 2 h {f(fx1['D120']['reduction'], 1, True)}, 8 h {f(fx1['D480']['reduction'], 1, True)}; "
+                 f"extra actions {f(a1['extra_per_hour_T20'], 2)}/h; S3 rule {'met' if d1['S3_same'] else 'not met'}"])
     w2 = A2['85']['win']
     rows.append(['D11.2', 'patents_formal-H8: V7ns on a Bitstamp + Binance median feed', 'met (single-venue feed acceptable)' if A2['decision']['acceptable'] else 'not met (blended feed proposed as a shadow decision feed)',
                  f"different target on {f(w2['diff_share'], 2, True)} of days ({w2['diff_days']} of {w2['days_with_target']}); dCAGR {f(w2['d_cagr'], 2)} pts, dSharpe {f(w2['d_sharpe'], 3)} (85 USD cex0, 2017-08-17..2025-12-08); kill window {'violates' if A2['decision']['kill_window_violation'] else 'agrees'}"])
@@ -73,9 +130,11 @@ def report(R=None):
                      f"85 USD cex0: TE {f(c['te_ann'], 2)}%/yr, dCAGR {f(c['d_cagr'], 3)} pts (90% CI {f(c['d_cagr_ci90'][0], 2)}..{f(c['d_cagr_ci90'][1], 2)}), orders {f(c['orders_yr'], 1)}/yr vs (b) {f(c['orders_yr_b'], 1)}; cross-family p {pv(A4['cross_family_p'][a])}"])
     for s in SLEEVES:
         o = A5['cells'][f'{s}|85']
-        rows.append([f'D11.5-{s}', f"books_systematic-H6V: {SLEEVE_NAME[s]}", '85 USD: ' + o['verdict'] + (' (cannot trade at 85 USD: every lot is below the minimum)' if o['entries'] == 0 else ''),
+        vv = '85 USD: ' + d115_verdict(s, '85') + (' (cannot trade at 85 USD: every lot is below the minimum)' if o['entries'] == 0 and not ld85_untestable else '')
+        if s == 'R': vv += '; the shadow proposal duplicates the existing v7z/v7q shadow families (D-D11-11)'
+        rows.append([f'D11.5-{s}', f"books_systematic-H6V: {SLEEVE_NAME[s]}", vv,
                      f"cost {f(o['f0']['cost_sr'], 4)} SR/yr vs limit {f(o['f0']['limit'], 4)}; net SR {f(o['f0']['net_sr'], 2)} (90% CI {f(o['f0']['net_sr_ci90'][0], 2)}..{f(o['f0']['net_sr_ci90'][1], 2)}); "
-                     + '; '.join(f"{c} USD: {A5['cells'][f'{s}|{c}']['verdict']}" for c in SIZES[1:])])
+                     + '; '.join(f"{c} USD: {d115_verdict(s, c)}" for c in SIZES[1:])])
     rows.append(['D11.6', 'sizing_risk_drawdown-H4 (+ -H5): lot rounding for a continuous target', 'not run', 'condition not met: B4.3 failed (blend-family PBO 0.643, out/B4/RESULTS_B4.md); registered and archived'])
     w(table(['arm', 'what', 'verdict (PREREG rule)', 'key numbers'], rows) + '\n')
     sd = {s: A4['sizes'][s]['shadow_default'] for s in SIZES}
@@ -123,6 +182,14 @@ def report(R=None):
     w(f"**Decision (as written):** expected loss at 2 h > 0: {yn(d1['e120_positive'])}; 20 min cuts it by >= 50%: {yn(d1['reduction_ge_50'])}; <= 3 extra actions an hour: {yn(d1['actions_le_3'])} -> "
       f"**{'met: GTD = reprice interval + 5 min is proposed as the V0.11 default (shadow first, owner approval and the 24-hour wait, 2.12)' if d1['met'] else 'not met: no GTD proposal from this entry'}**. "
       f"S3 (kill-only): the same rule is {'met' if d1['S3_same'] else 'not met'} in S3{'' if d1['S3_same'] == d1['met'] else ' (S3 disagrees with the pre-S3 verdict: reported; a pre-S3 pass would be blocked until reviewed, section 14)'}. {cd_txt}\n")
+    if FX and not d1['met']:
+        mp = A1['windows']['pre']['main']; fxd = A1['windows']['pre']['fixed_D']
+        w(f"**Label (fix round 1, D-D11-10): {D11_1_LABEL}.** The mechanical verdict stands (rule not met; no GTD proposal), but it is not evidence that a 20-minute GTD does not help: "
+          f"the reduction is a noisy point estimate ({f(mp['reduction'], 1, True)}, 90% outage-bootstrap CI {f(mp['reduction_ci90'][0], 0, True)}..{f(mp['reduction_ci90'][1], 0, True)}, which contains both 0 and the 50% bar), "
+          f"and it depends on the outage-length distribution, which PREREG does not give (D-D11-2 chose log-uniform on [10 min, 24 h] before the run, with no rerun): on the same starts a fixed length of "
+          f"2 h gives {f(fxd['D120']['reduction'], 1, True)} and 8 h {f(fxd['D480']['reduction'], 1, True)} (both >= 50% as point estimates; their CIs {f(fxd['D120']['reduction_ci90'][0], 0, True)}..{f(fxd['D120']['reduction_ci90'][1], 0, True)} "
+          f"and {f(fxd['D480']['reduction_ci90'][0], 0, True)}..{f(fxd['D480']['reduction_ci90'][1], 0, True)} contain 0), while 30 min gives {f(fxd['D30']['reduction'], 1, True)}. A decision on exchange-side expiry needs the "
+          "distribution of the bot's own outage lengths (its logs), fixed before any rerun (a later PREREG).\n")
     # ------------------------------------------------------------------ D11.2
     w('## D11.2 patents_formal-H8: V7ns on a blended feed\n')
     w(f"Design (D-D11-3): the blended minute OHLC = the mean (median of two) of Bitstamp and Binance USD-adjusted by the rolling 60-minute median ratio ({A2['blended_minutes']:,} minutes blended, from 2017-08-17); "
@@ -192,7 +259,10 @@ def report(R=None):
             pts = '; '.join(f"{ex}: within {yn(x['within'])}, NI {yn(x['ni'])}, orders <= (b) {yn(x['orders_ok'])}" for ex, x in ar['points'].items())
             rows.append([ARM_NAME[a], pv(S['p'][a]), pv(S['holm'][a]), pv(S['p_ni'][a]), pv(S['holm_ni'][a]), pts, yn(ar['eligible']), yn(ar['eligible_ni_reading'])])
         w(table(['arm', 'p (TOST, max over its costs)', 'Holm p (5 arms)', 'p NI', 'Holm p NI', 'point conditions', 'eligible', 'eligible (NI reading, decides nothing)'], rows) + '\n')
-        w(f"(b) within 0.3 point of U at cex0: {yn(S['b_within'])}. **Shadow default at {c} USD: {S['shadow_default']}** (lowest cex0 TE among the eligible arms{' and (b)' if S['b_within'] else ''}). "
+        no_el = not any(S['arms'][a]['eligible'] for a in D4_ARMS)
+        why = ('by default: no arm is eligible and (b) itself is not within 0.3 point of U at cex0, so no arm qualifies' if (no_el and not S['b_within'])
+               else ('no arm is eligible; (b) is within 0.3 point of U at cex0 and is the only candidate' if no_el else f"lowest cex0 TE among the eligible arms{' and (b)' if S['b_within'] else ''}"))
+        w(f"(b) within 0.3 point of U at cex0: {yn(S['b_within'])}. **Shadow default at {c} USD: {S['shadow_default']}** ({why}). "
           f"Under the non-inferiority reading (decides nothing) the choice would be: {S['chosen_ni_reading'] if S['chosen_ni_reading'] not in (None, 'b') else '(b) stays'}.\n")
     rows = [[n, pv(XF['primary']['p'][n]), pv(XF['primary']['holm'][n]), yn(n in XF['primary']['met']), pv(XF['ni_reading']['holm'].get(n))] for n in XF['primary']['p']]
     w('**Cross-family Holm on proposals (2.8 (i)), complete with D11.4.** The list after L.11 has 18 arms: B7.5-1h and B7.5-4h (their F-DIST family-adjusted p, the largest over S1 and S2, out/B7/B7.json), '
@@ -200,7 +270,8 @@ def report(R=None):
       f"Program FDR (D6.4) {FDR['gate_as_written']['FDR']:.3f}, FWER {FDR['gate_as_written']['FWER']:.3f}.\n")
     w(table(['arm', 'own p', 'Holm over 18', 'met at 5%', 'Holm over 18 (NI reading for D11.4; decides nothing)'], rows) + '\n')
     w(f"Met: {', '.join(XF['primary']['met']) if XF['primary']['met'] else 'none'}. Every proposal of this PREREG that rests on these arms needs this to hold (2.8 (i)); "
-      f"B7.5-4h's cross-family status, 'pending D1, D11' in RESULTS_B7, is now {'met' if 'B7.5-4h' in XF['primary']['met'] else 'not met'}.\n")
+      f"B7.5-4h's cross-family status, 'pending D1, D11' in RESULTS_B7, is now {'met' if 'B7.5-4h' in XF['primary']['met'] else 'not met'}"
+      + ("; RESULTS_B7.md's cross-family column and its two 'pending' sentences were updated in fix round 1 (D-D11-14)." if FX else '.') + '\n')
     # ------------------------------------------------------------------ D11.5
     HS = A5['half_spread']
     w('## D11.5 books_systematic-H6V: cost speed limit for the intraday sleeves\n')
@@ -216,12 +287,28 @@ def report(R=None):
                 rows.append([SLEEVE_NAME[s] if c == '85' and fk == 'f0' else '', c if fk == 'f0' else '', lab, o['entries'] if fk == 'f0' else '', f(o['turnover_yr'], 1) if fk == 'f0' else '',
                              f(o['sigma_ann'] * 100, 2) if fk == 'f0' else '', f(o['pre_sr'], 3) if fk == 'f0' else '', f(x['cost_sr'], 4), f"{f(x['limit_carver_008'], 2)} / {f(x['limit_sr3'], 4)}", f(x['limit'], 4), yn(x['cost_ok']),
                              f"{f(x['net_sr'], 3)} ({f(x['net_sr_ci90'][0], 2)}..{f(x['net_sr_ci90'][1], 2)})", yn(x['net_ci_above_0']), yn(x['eligible']), yn(x['ceiling_013']), f"{f(x['cost_sr_2bp'], 4)} / {f(x['cost_sr_p90'], 4)}",
-                             o['verdict'] if fk == 'f0' else ''])
+                             d115_verdict(s, c) if fk == 'f0' else ''])
     w(table(['sleeve', 'USD', 'fee', 'entries', 'turnover/yr', 'sigma %/yr', 'pre-cost SR', 'cost SR/yr', 'limits 0.08 / SR/3', 'limit', 'cost ok', 'net SR (90% CI)', 'CI > 0', 'eligible',
              'cost <= 0.13 ceiling', 'cost SR at 2 bp / p90 (decide nothing)', 'verdict'], rows) + '\n')
-    fails = [f"{s}@{c}" for s in SLEEVES for c in SIZES if not A5['cells'][f'{s}|{c}']['f0']['eligible']]
-    w(f"**Decision (as written):** sleeves not eligible at the measured 0% fee are proposed for shadow in the V0.11 configuration (an owner decision, 2.12): {', '.join(fails) if fails else 'none'}. "
+    fails_all = [f"{s}@{c}" for s in SLEEVES for c in SIZES if not A5['cells'][f'{s}|{c}']['f0']['eligible']]
+    untest = ['LD@85'] if (ld85_untestable and FX) else []
+    fails = [x for x in fails_all if x not in untest]
+    w(f"**Decision (as written):** sleeves not eligible at the measured 0% fee are proposed for shadow in the V0.11 configuration (an owner decision, 2.12): {', '.join(fails) if fails else 'none'}"
+      + (f"; {', '.join(untest)}: not testable at this size (the ladder's lot is below the minimum on every day, so it never trades; its registered 'failed' is mechanical, not a cost result, D-D11-14)" if untest else '') + '. '
       'A sleeve eligible at 0% but not at 0.25% is flagged "eligible only while the fee is 0%" (the fee watchdog\'s concern).\n')
+    if FX:
+        r85 = A5['cells']['R|85']['f0']
+        w(f"**What drives the range bid's verdict (fix round 1, D-D11-11).** The range bid passes the cost limit at 0% (cost {f(r85['cost_sr'], 4)} SR a year against {f(r85['limit'], 2)}) and fails only because its net-SR CI "
+          f"includes 0 ({f(r85['net_sr_ci90'][0], 2)}..{f(r85['net_sr_ci90'][1], 2)} at 85 USD; the same at 250 and 1,000 USD). It is part of V7ns (2.5: share 1, the live default), so \"proposed for shadow\" means running V7ns without it, which the existing "
+          "v7z (share 0) and v7q (share 0.25) shadow families already do (2.5, research V0.06 test 4): the proposal adds no new shadow family. It rests on D-D11-6's pre-run reading that the range bid is one of the note's "
+          "\"5-minute sleeves\" (books_systematic.md names \"range harvest, volatility\").\n")
+        HSX = FX['D11.5_H_spread']
+        w("**Harvest net series and the half-spread (fix round 1, D-D11-12).** The harvest kernel has no half-spread input (it fills at its limit prices), so the H \"net\" rerun applies the fee but not the half-spread: "
+          f"at 0% the net series equals the pre-cost series (pre-cost SR = net SR in every H cell: {yn(all(v['pre_eq_net_f0'] for v in HSX.values()))}). The cost line does charge the half-spread "
+          + '(' + ', '.join(f"{f(v['spread_cost_sr'], 4)} SR a year at {c} USD" for c, v in HSX.items()) + '), so the cost verdict is right. '
+          "The net-SR CI's lower end minus that analytic spread cost stays > 0 everywhere: "
+          + '; '.join(f"{c} USD 0% {f(v['ci_lo_f0_minus_spread'], 3)}, 0.25% {f(v['ci_lo_f25_minus_spread'], 3)}" for c, v in HSX.items())
+          + f" (CI condition unchanged in every cell: {yn(all(v['ci_condition_unchanged'] for v in HSX.values()))}). No verdict changes.\n")
     # ------------------------------------------------------------------ D11.6
     w('## D11.6 sizing_risk_drawdown-H4: lot-rounding policy for a continuous target (conditional)\n')
     w('Not run. PREREG: "Runs only if B4.3 (the blend) passes." B4.3 failed (blend-family PBO 0.643 >= 0.25; out/B4/RESULTS_B4.md), so there is no continuous blend target. The trial was registered and archived '
@@ -251,11 +338,15 @@ def report(R=None):
     # ------------------------------------------------------------------ consequences
     w('## Consequences (2.12)\n')
     cons = []
-    cons.append(f"- D11.1: {'GTD = reprice interval + 5 min becomes a shadow default and an owner proposal' if d1['met'] else 'no proposal; the 2 h GTD stays'}{'' if d1['S3_same'] == d1['met'] else ' (S3 disagrees; blocked until reviewed if it was a pass)'}.")
+    cons.append(f"- D11.1: {'GTD = reprice interval + 5 min becomes a shadow default and an owner proposal' if d1['met'] else 'no proposal; the 2 h GTD stays'}{'' if d1['S3_same'] == d1['met'] else ' (S3 disagrees; blocked until reviewed if it was a pass)'}"
+                + (f". The result is {D11_1_LABEL}: it does not show that a 20-minute GTD fails to help; a later PREREG needs the bot's measured outage-length distribution (D-D11-10)." if (FX and not d1['met']) else '.'))
     cons.append(f"- D11.2: {'the single-venue Bitstamp feed stays; no proposal' if A2['decision']['acceptable'] and not A2['decision']['kill_window_violation'] else A2['decision']['verdict']}.")
     cons.append(f"- D11.3: {'candidate money rule for ' + ', '.join('|'.join(str(x) for x in c) for c in met) + ' (owner proposal; shadow first)' if met else 'no money rule proposed'}.")
     cons.append(f"- D11.4: shadow default {', '.join(f'{s} USD: {v}' for s, v in sd.items())}; an owner proposal only where the arm also meets the cross-family Holm (met: {', '.join(n for n in XF['primary']['met'] if n.startswith('D11.4')) or 'none'}).")
-    cons.append(f"- D11.5: proposed for shadow (owner decision): {', '.join(fails) if fails else 'none'}.")
+    cons.append(f"- D11.5: proposed for shadow (owner decision): {', '.join(fails) if fails else 'none'}"
+                + ("; for the range bid (R) the proposal comes from its net-SR CI including 0, not from cost (cost 0.0117 SR a year against the 0.08 limit), and it duplicates the existing v7z/v7q shadow families "
+                   "(V7ns without, or with a quarter-size, range bid), so it adds no new shadow family (D-D11-11)" if FX and any(x.startswith('R@') for x in fails) else '')
+                + (f"; {', '.join(untest)} is not testable at this size (no shadow proposal from it)" if untest else '') + '.')
     cons.append('- Nothing here changes a live parameter: every consequence is a shadow default plus a written owner proposal, with the owner\'s approval and the 24-hour wait (2.12). No guard here delays an exposure-reducing order.')
     w('\n'.join(cons) + '\n')
     # ------------------------------------------------------------------ deviations
@@ -264,6 +355,11 @@ def report(R=None):
     doc = X.__doc__.split('Choices the PREREG\nleaves open (D-D11-*; repeated in RESULTS_D11.md):')[-1] if 'leaves open' in X.__doc__ else X.__doc__
     w('```\n' + doc.strip() + '\n```\n')
     for d in (R.get('deviations_after') or []): w(f"- {d}")
+    if FX:
+        fdoc = __import__('b_D11_fix1').__doc__
+        w('Fix round 1 (b_D11_fix1.py, after the run, decided nothing; its docstring was fixed before its single real run and is the record): D-D11-9 is an interpretation that should have been listed before the run '
+          '(static capital instead of 2.6\'s deposit paths); D-D11-10 to D-D11-14 are labels, wording and register corrections.\n')
+        w('```\n' + fdoc.split('round (repeated in RESULTS_D11.md, section "Verification log"):')[-1].strip() + '\n```\n')
     # ------------------------------------------------------------------ trial records
     w('\n## Trial records (2.9)\n')
     TR = trial_rows(); byk = {}
@@ -273,14 +369,28 @@ def report(R=None):
         r0 = rs[0]; st = ', '.join(r.get('status', '') for r in rs); last = rs[-1]
         rows.append([r0.get('kind'), r0.get('family'), r0.get('name', '')[:90], st, '' if last.get('sr') is None else f"{last['sr']:.3f}", last.get('n', ''), (k or '')[:16], (last.get('note') or '')[:240]])
     w(table(['kind', 'family', 'name', 'statuses', 'sr', 'n', 'key', 'note (last line)'], rows) + '\n')
-    w(f"{len([k for k, rs in byk.items() if rs[0].get('family') == 'deterministic'])} deterministic trials (D11.1, D11.2, 2 D11.3, 5 D11.4, 4 D11.5, D11.6 archived), "
-      f"{len([k for k, rs in byk.items() if rs[0].get('family') == 'infrastructure'])} infrastructure registrations (the run's references and checks; the post-run descriptive checks), 1 vault_open. Seeds: "
+    n_det = len([k for k, rs in byk.items() if rs[0].get('family') == 'deterministic' and rs[0].get('kind') == 'test'])
+    n_var = len([k for k, rs in byk.items() if rs[0].get('family') == 'deterministic' and rs[0].get('kind') == 'variant'])
+    n_inf = len([k for k, rs in byk.items() if rs[0].get('family') == 'infrastructure'])
+    w(f"{n_det} deterministic trials (D11.1, D11.2, 2 D11.3, 5 D11.4, 4 D11.5, D11.6 archived)"
+      + (f", {n_var} counted deterministic variants (fix round 1: the D11.4 arms' sr, D-D11-13; they decide nothing)" if n_var else '')
+      + f", {n_inf} infrastructure registrations (the run's references and checks; the post-run descriptive checks"
+      + ('; the record of their first, throw-away run; fix round 1' if FX else '') + '), 1 vault_open. Seeds: '
       + ', '.join(f'{k} {v}' for k, v in R['seeds'].items()) + '.\n')
+    if FX:
+        w(f"sr on the register: D11.4's own status lines carry no sr (written by the registered run); the register does not write a second line with the same key and status, so each arm's sr "
+          "(the TOST t of |dCAGR| < 0.3 point, the smallest over its sizes and cost levels) is on its variant line D11.4-x-sr-fix1: "
+          + ', '.join(f"{a} {v['sr']:.3f} ({v['at']})" for a, v in FX['D11.4_sr']['arms'].items())
+          + f" (recomputed from the registered daily returns with the registered seed and draws; every registered d, p and CI reproduced, max abs difference {FX['D11.4_sr']['repro_max_abs_diff']:.1e}). "
+          "D11.1 and D11.2 decide on a threshold of a simulated mean or share (no t). D11.3's and D11.5's status lines each summarise several cells (12 per gate level; 3 sizes x 2 fees per sleeve); their per-cell "
+          "statistics (the dCVaR bootstrap p; the net SR with its CI) are in the tables above and were not put on the register (left as written; the verifier did not ask for them).\n")
     # ------------------------------------------------------------------ files
     w('## Files\n')
     w('- out/D11/D11.json: every number of this file (and more), keys and checks.\n- out/D11/D11_1_outages_pre.csv.gz, D11_1_outages_S3.csv.gz: each simulated outage and order (T = 20 and 120).\n'
       '- out/D11/D11_2_daily_85.csv.gz: daily value and target of V7ns on the Bitstamp and the blended feed (85 USD).\n- out/D11/D11_3_account_values.csv.gz: account values per sleeve, size and gate.\n'
-      '- out/D11/D11_4_daily_returns.csv.gz: daily returns of every D11.4 arm, size and cost.\n- out/D11/D11_postrun.json: the post-run descriptive checks (b_D11_post.py).\n- out/D11/run_log.txt: the run log.\n')
+      '- out/D11/D11_4_daily_returns.csv.gz: daily returns of every D11.4 arm, size and cost.\n- out/D11/D11_postrun.json: the post-run descriptive checks (b_D11_post.py).\n- out/D11/run_log.txt: the run log.\n'
+      + ('- out/D11/D11_fix1.json: fix round 1 (b_D11_fix1.py): key check, D11.4 TOST t per cell and arm with the reproduction, the harvest spread check, the RESULTS_B7 edits and the register rows added.\n' if FX else ''))
+    if FX: verification_log(w, R, FX, A1, A4, A5, PR0, D11_1_LABEL)
     txt = '\n'.join(W)
     open(os.path.join(OUTD, 'RESULTS_D11.md'), 'w').write(txt)
     return txt

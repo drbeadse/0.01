@@ -1,11 +1,17 @@
 # RESULTS_D10: data-integrity and price guards (PREREG section 24)
 
-Batch D10 of research_V0.11. All six entries are deterministic (family `deterministic`). Code: `b_D10.py` (driver; every choice PREREG leaves open is fixed in its docstring as D-D10-1..15), `b_D10_core.py` (the V7 target rebuild and the data-quality monitor), `guards_ref_d10.py` (the reference guards) and `b_D10_report.py` (this file).
+Batch D10 of research_V0.11. All six entries are deterministic (family `deterministic`). Code: `b_D10.py` (driver; every choice PREREG leaves open is fixed in its docstring as D-D10-1..18), `b_D10_core.py` (the V7 target rebuild and the data-quality monitor), `guards_ref_d10.py` (the reference guards), `b_D10_fix1.py` (fix round 1 diagnostics, D-D10-19/20; decides nothing) and `b_D10_report.py` (this file).
 
 **Runs.**
 - First registered run: 2026-12-17 14:56-14:57 UTC. D10.2 completed. The other five arms stopped at their first data read with a code error, before computing anything (D-D10-14).
 - Counted rerun of D10.1, D10.3, D10.4, D10.5 and D10.6: from 15:10 UTC. D10.3 raised again at its first line (D-D10-15).
 - Counted rerun of D10.3 alone, after that.
+- Counted rerun of D10.4 after a bug fix in its error pool (D-D10-16).
+- A counted rerun of D10.4 that adds the per-order detection count (D-D10-17).
+- Verification round 1 (2026-12-22):
+  - a counted rerun of D10.4 after a bug fix in its reference-robustness sub-test (D-D10-18); it reproduced every number of the D-D10-17 rerun on the H9V composite, Bitstamp and Binance (0 of 3,789 values differ);
+  - descriptive D10.2 diagnostics and register observation counts (`b_D10_fix1.py`, D-D10-19, D-D10-20; decide nothing).
+  See the Verification log at the end.
 - PREREG.md SHA-256 before every run and after the last: 2b8d6648194dc2bf... / 2b8d6648194dc2bf... (unchanged). PREREG.md and lib.py were not edited.
 
 **What is tested.** V0.11 has not shipped any of these mechanisms. The bot copy taken for this batch (`cache/botcopy/D10`, copied 2026-12-17T14:25:47Z, manifest SHA-256 dc394b46f72e33ec...) has:
@@ -20,10 +26,10 @@ It has no P&L brake, no dual-band collar, no burn-rate alerting, no decision-rep
 | entry | hypothesis | verdict | key numbers |
 |---|---|---|---|
 | D10.1 | rule_enforcement_reliability-H3 | decision rule met: the data-quality gate must sit before the daily decision | share of injected days whose confirmed target changes (to 2025-12-08): spike_up 97.4%; spike_dn 98.1%; stale2h 89.7%; missing 98.1%; oc_x10 89.1%; oc_stale4 93.6% |
-| D10.2 | rule_enforcement_reliability-H4V (+H4) | NOT met | pooled false alerts/week: H4V 3.496 vs frozen g = 2 rule 0.779 on the same runs (published 0.45); every primary fault no later: yes |
+| D10.2 | rule_enforcement_reliability-H4V (+H4) | NOT met | pooled false alerts/week: H4V 3.496 vs frozen g = 2 rule 0.779 on the same runs (published 0.45); every primary fault no later: yes; with burn windows padded to full length (D-D10-19) H4V 2.834, still above; 73% of H4V's false tracking pages start in a run's first hour |
 | D10.3 | patents_formal-H6 | NOT met | faults detected within 1 cycle at 85 USD: duplicate 47%, missed 47%, wrong_side 52%, size_x10 73%, fee 71%, partial 43%, stale_balance 47%; false trips/yr 0.00 |
-| D10.4 | patents_formal-H9V (+H1, microstructure_orderflow-H12V) | met | arm A: false alarms 0.000%, detection of errors >= 1% 84.3%; arm B: false alarms 0.032%, detection of errors >= 1% 98.8%; arm C: false alarms 0.044%, detection of errors >= 1% 99.3%; composite reference adopted (B, C): {'B': True, 'C': True} |
-| D10.5 | patents_formal-H13V | met | canonical false mismatches 0 of 60; raw 60 of 60; detection 192 of 192 |
+| D10.4 | patents_formal-H9V (+H1, microstructure_orderflow-H12V) | met by arm C; composite reference (H12V) not adopted | arm A: false alarms 0.000%, detection of errors >= 1% 84.25% per point, 84.09% per order; arm B: false alarms 0.032%, detection of errors >= 1% 98.81% per point, 98.76% per order; arm C: false alarms 0.044%, detection of errors >= 1% 99.29% per point, 99.26% per order; arm C meets the bars on every reference tested on the main window; per kind it detects 97% of +-1% CEX.IO spikes and 43% of stale quotes >= 1% off (pooled pass); composite reference (H12V: median of Bitstamp and Binance-adjusted, D-D10-18): not adopted on the main window, not adopted in S3 (main: 4.57 bp, 19 flags vs Bitstamp 3.82 bp, 14) |
+| D10.5 | patents_formal-H13V | met on permuted recorded journals (a property of the hash; the bot was not re-executed) | canonical false mismatches 0 of 60; raw 60 of 60; detection 192 of 192 |
 | D10.6 | oss_bots_architecture-H4 | met | live warm-up = full history (0 days by the full-path check); days with |exposure diff| > 0.01 at 85 USD: W100 194, W200 285, W400 327, W800 282; smallest invariant W None |
 
 ## D10.1 rule_enforcement_reliability-H3: does one bad bar change the daily decision?
@@ -74,7 +80,7 @@ Clean false alarms:
 
 Other clean-data details:
 - Coin Metrics jumps by column: {'CapMVRVCur': 0, 'AdrActCnt': 0, 'HashRate': 0, 'TxTfrCnt': 2, 'FlowInExNtv': 5, 'FlowOutExNtv': 2, 'SplyCur': 0}.
-- Incomplete days (first 40): .
+- Incomplete days (first 40): none (the store has every day of the window).
 - Bitstamp minutes after 2017-08-17 with no Binance minute within 5 minutes: 8,634.
 
 Detection of the injections, before the first decision that reads them:
@@ -121,7 +127,7 @@ False alerts per account-week:
 
 H4V burn-rate tickets (3 days / 6 h at burn 1; reported, not counted as alerts): {'replay': 2, 'machine': 805} in the pre-registered pool.
 
-Detection of the 22 primary faults (catalogue). The delay is the first step at or after the onset with an alert in the fault run that the clean twin does not have at the aligned step. 1 step = 10 s here. "-" means no alert within the run.
+Detection of the 22 primary faults (catalogue). The delay is the first step at or after the onset with an alert in the fault run that the clean twin does not have at the aligned step. 1 step = 10 s, except where a scenario moves the clock on (E02, E03, E04). "-" means no alert within the run.
 
 | fault | benchmark: steps (s) by | H4V: steps (s) by | L0 breach steps (gap study) |
 |---|---|---|---|
@@ -164,9 +170,19 @@ These decision rows follow from the two rules' definitions (D-D10-8). The benchm
 
 **D10.2 verdict: NOT met.**
 - On the pre-registered pool H4V raises 3.50 false alerts per account-week, against 0.78 for the frozen g = 2 rule on the same runs. The published figure is 0.45.
-- The excess is the tracking SLO's burn-rate page (124 false pages in the held-out machine runs). The burn-rate rule pages on deviations of a few minutes. The frozen O4 rule needs one hour, so it ignores them.
+- The excess is the tracking SLO's burn-rate page: 124 false pages in the held-out machine runs. Two things drive it:
+  - the burn-rate rule pages on deviations of a few minutes, while the frozen O4 rule needs one hour and ignores them;
+  - a start-of-run effect (below).
 - The detection condition holds: no primary fault is detected later.
 - The replay alone gives the same 2 false alerts under both rules. The difference comes from the state machine, whose rule mix is adversarial.
+
+**The start-of-run effect (D-D10-19; descriptive, decides nothing).** The burn-rate pager computes a window's share of bad checks over the checks that exist. At the start of a run, a 1-hour or 6-hour window holds only a few checks.
+- The held-out machine runs are short: 1,040 runs, median 84 checks and 1.5 hours.
+- Of H4V's 124 false tracking pages in them, 90 (73%) begin within the run's first hour, and 119 (96%) within 6 hours.
+- With every burn window padded to its full length (the time before the run counted as good checks at the run's check spacing), H4V gives 120 false alerts in 42.3 account-weeks, 2.834 a week. Of these, 96 are tracking pages in the machine runs and 2 in the replay.
+- That is still well above the frozen rule's 0.779, so 'NOT met' does not depend on the start-of-run effect.
+- Fit pool, the same check: H4V 1.494 a week as registered, 1.117 padded, frozen 0.162; 82% of its false tracking pages begin in a run's first hour.
+- The fix-round code first recomputed the registered pooled counts on the same runs: equal (pre-registered pool: H4V 148, frozen 33).
 
 ## D10.3 patents_formal-H6: unexplained-P&L integrity brake
 
@@ -175,6 +191,7 @@ These decision rows follow from the two rules' definitions (D-D10-8). The benchm
 - 1 cycle = 1 minute. The mark is the L.12 replay-book mid.
 - The brake: U = venue equity - books equity. It trips when |U| > 0.25 USD on 2 consecutive reads.
 - Every fault is injected alone on every fill of 2017-08-17..2025-12-08. S3 is reported.
+- The account grows with the monthly deposits: 2,500 USD deposited over the window at 85 and 250 USD, 5,000 USD at 1,000 USD. Most fills are therefore much larger than at the starting size, and the size labels name only the starting capital.
 
 **85.0 USD** (575 fills to 2025-12-08, 61 in S3, 100 deposits). Clean ledger:
 - level form: 0 false trips in 8.3 years (0.00 a year);
@@ -273,80 +290,133 @@ S3 (2025-12-09..2026-12-08, kill-only, descriptive), detected within 1 cycle: du
 
 ## D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1 arm A, microstructure_orderflow-H12V)
 
-**Set-up (D-D10-10).**
+**Set-up (D-D10-10, D-D10-18).**
 - Decision points: every 5-minute bar end of 2024-09-30..2025-12-08 (125,223 points; S3 105,177). At each, a clean maker buy at the bid and a clean maker sell at the ask.
 - Arm A: k = 3 x RV1h. Arm B: c = 2 x the prior 24 complete hours' maximum deviation of the touch from the reference. Arm C: B + band 1 around the CEX.IO touch + a 2%/5-minute velocity hold on buys.
-- Every arm runs on the composite reference (the median of Bitstamp, Binance USD-adjusted and the CEX.IO mid). B and C also run on each single source.
+- Every arm runs on H9V's band-2 reference, the "H9V composite": the median of Bitstamp, Binance USD-adjusted and the CEX.IO mid, as H9V and H1 define it. The pass rule reads this reference.
+- Also reported for every arm: each single source, and (from D-D10-18) H12V's composite, the median of Bitstamp and Binance-adjusted with no CEX.IO quote in it. With both sources present, that median is their mean.
+- Binance is USD-adjusted by the prior 1,440-minute rolling median of log(Bitstamp / Binance) (D-D10-10).
 
 False alarms on clean decision points (share of decision points with a flagged order; S3 beside, descriptive):
 
-| arm | composite | Bitstamp alone | Binance-adjusted alone | S3 composite |
-|---|---|---|---|---|
-| A | 0 (0.000%) | 34 (0.027%) | 0 (0.000%) | 17 (0.016%) |
-| B | 40 (0.032%) | 42 (0.034%) | 35 (0.028%) | 31 (0.029%) |
-| C | 55 (0.044%) | 60 (0.048%) | 53 (0.042%) | 51 (0.048%) |
+| arm | H9V composite | Bitstamp alone | Binance-adjusted alone | H12V composite (Bitstamp, Binance) | S3 H9V composite |
+|---|---|---|---|---|---|
+| A | 0 (0.000%) | 34 (0.027%) | 0 (0.000%) | 1 (0.001%) | 17 (0.016%) |
+| B | 40 (0.032%) | 42 (0.034%) | 35 (0.028%) | 40 (0.032%) | 31 (0.029%) |
+| C | 55 (0.044%) | 60 (0.048%) | 53 (0.042%) | 56 (0.045%) | 51 (0.048%) |
 
-Detection of injected price errors >= 1%. The pool is the limit errors of +-1, 2, 5 and 10%, the x10 and /10 unit errors, the CEX.IO spikes of +-1, 2 and 5%, and the frozen quotes whose touch is >= 1% from the true one.
+Detection of injected price errors >= 1%, counted per decision point. The pool:
+- the limit errors of +-1, 2, 5 and 10%;
+- the x10 and /10 unit errors;
+- the CEX.IO spikes of +-1, 2 and 5%;
+- the frozen quotes whose touch is >= 1% from the true one.
 
-| arm | composite | Bitstamp alone | Binance-adjusted alone | S3 composite |
-|---|---|---|---|---|
-| A | 27,101 / 32,167 (84.25%) | 26,786 / 32,167 (83.27%) | 26,697 / 32,167 (82.99%) | 13,553 / 16,076 (84.31%) |
-| B | 31,785 / 32,167 (98.81%) | 31,680 / 32,167 (98.49%) | 31,691 / 32,167 (98.52%) | 15,826 / 16,076 (98.44%) |
-| C | 31,938 / 32,167 (99.29%) | 31,909 / 32,167 (99.20%) | 31,922 / 32,167 (99.24%) | 15,943 / 16,076 (99.17%) |
+| arm | H9V composite | Bitstamp alone | Binance-adjusted alone | H12V composite (Bitstamp, Binance) | S3 H9V composite |
+|---|---|---|---|---|---|
+| A | 27,101 / 32,167 (84.25%) | 26,786 / 32,167 (83.27%) | 26,697 / 32,167 (82.99%) | 27,002 / 32,167 (83.94%) | 13,553 / 16,076 (84.31%) |
+| B | 31,785 / 32,167 (98.81%) | 31,680 / 32,167 (98.49%) | 31,691 / 32,167 (98.52%) | 31,697 / 32,167 (98.54%) | 15,826 / 16,076 (98.44%) |
+| C | 31,938 / 32,167 (99.29%) | 31,909 / 32,167 (99.20%) | 31,922 / 32,167 (99.24%) | 31,924 / 32,167 (99.24%) | 15,943 / 16,076 (99.17%) |
 
-Per injected kind, composite reference, orders flagged of 2,000 points (each point: one faulty buy and one faulty sell; flagged = either):
+The same pool counted per order (D-D10-17). Each faulty order whose own error is >= 1% counts, and it is detected only if that order is flagged:
 
-| kind | A | B | C | of them errors >= 1% |
-|---|---|---|---|---|
-| limit_0.005 | 234 | 1695 | 2000 | 0 |
-| limit_-0.005 | 239 | 1694 | 2000 | 0 |
-| limit_0.01 | 1040 | 1945 | 2000 | 2000 |
-| limit_-0.01 | 1054 | 1950 | 2000 | 2000 |
-| limit_0.02 | 1746 | 1984 | 2000 | 2000 |
-| limit_-0.02 | 1752 | 1987 | 2000 | 2000 |
-| limit_0.05 | 1987 | 2000 | 2000 | 2000 |
-| limit_-0.05 | 1990 | 2000 | 2000 | 2000 |
-| limit_0.1 | 1999 | 2000 | 2000 | 2000 |
-| limit_-0.1 | 1999 | 2000 | 2000 | 2000 |
-| unit_10.0 | 2000 | 2000 | 2000 | 2000 |
-| unit_0.1 | 2000 | 2000 | 2000 | 2000 |
-| cexspike_0.01 | 1024 | 1938 | 1938 | 2000 |
-| cexspike_-0.01 | 1039 | 1941 | 1942 | 2000 |
-| cexspike_0.02 | 1744 | 1984 | 1989 | 2000 |
-| cexspike_-0.02 | 1750 | 1985 | 1998 | 2000 |
-| cexspike_0.05 | 1987 | 2000 | 2000 | 2000 |
-| cexspike_-0.05 | 1990 | 2000 | 2000 | 2000 |
-| cexstale_10 | 0 | 362 | 362 | 5 |
-| cexstale_30 | 0 | 484 | 484 | 42 |
-| cexstale_60 | 2 | 329 | 329 | 120 |
-| refspike_0.01 | 0 | 1 | 1 | 0 |
-| refspike_-0.01 | 0 | 2 | 2 | 0 |
-| refspike_0.02 | 0 | 1 | 1 | 0 |
-| refspike_-0.02 | 0 | 2 | 2 | 0 |
-| refspike_0.05 | 0 | 1 | 1 | 0 |
-| refspike_-0.05 | 0 | 2 | 2 | 0 |
-| refstale_60 | 1 | 0 | 0 | 0 |
+| arm | H9V composite | Bitstamp alone | Binance-adjusted alone | H12V composite (Bitstamp, Binance) | S3 H9V composite |
+|---|---|---|---|---|---|
+| A | 54,095 / 64,330 (84.09%) | 53,471 / 64,330 (83.12%) | 53,291 / 64,330 (82.84%) | 53,876 / 64,330 (83.75%) | 27,045 / 32,149 (84.12%) |
+| B | 63,534 / 64,330 (98.76%) | 63,309 / 64,330 (98.41%) | 63,351 / 64,330 (98.48%) | 63,360 / 64,330 (98.49%) | 31,643 / 32,149 (98.43%) |
+| C | 63,851 / 64,330 (99.26%) | 63,769 / 64,330 (99.13%) | 63,802 / 64,330 (99.18%) | 63,797 / 64,330 (99.17%) | 31,868 / 32,149 (99.13%) |
+
+The pass bars on every reference (false alarms <= 0.1%, detection >= 99% per point and per order; descriptive except the H9V composite column):
+
+| arm | H9V composite | Bitstamp alone | Binance-adjusted alone | H12V composite (Bitstamp, Binance) | S3: H9V composite, Bitstamp alone, Binance-adjusted alone, H12V composite (Bitstamp, Binance) |
+|---|---|---|---|---|---|
+| A | fails | fails | fails | fails | fails, fails, fails, fails |
+| B | fails | fails | fails | fails | fails, fails, fails, fails |
+| C | meets | meets | meets | meets | meets, meets, fails, meets |
+
+Per injected kind, H9V composite, points flagged of 2,000 (each point: one faulty buy and one faulty sell; flagged = either):
+
+| kind | A | B | C | of them errors >= 1% | C flagged among those | C per order: flagged / orders with error >= 1% |
+|---|---|---|---|---|---|---|
+| limit_0.005 | 234 | 1695 | 2000 | 0 | 0 | 0 / 0 |
+| limit_-0.005 | 239 | 1694 | 2000 | 0 | 0 | 0 / 0 |
+| limit_0.01 | 1040 | 1945 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| limit_-0.01 | 1054 | 1950 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| limit_0.02 | 1746 | 1984 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| limit_-0.02 | 1752 | 1987 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| limit_0.05 | 1987 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| limit_-0.05 | 1990 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| limit_0.1 | 1999 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| limit_-0.1 | 1999 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| unit_10.0 | 2000 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| unit_0.1 | 2000 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| cexspike_0.01 | 1024 | 1938 | 1938 | 2000 | 1938 | 3875 / 4000 |
+| cexspike_-0.01 | 1039 | 1941 | 1942 | 2000 | 1942 | 3879 / 4000 |
+| cexspike_0.02 | 1744 | 1984 | 1989 | 2000 | 1989 | 3973 / 4000 |
+| cexspike_-0.02 | 1750 | 1985 | 1998 | 2000 | 1998 | 3983 / 4000 |
+| cexspike_0.05 | 1987 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| cexspike_-0.05 | 1990 | 2000 | 2000 | 2000 | 2000 | 4000 / 4000 |
+| cexstale_10 | 0 | 362 | 362 | 5 | 4 | 8 / 10 |
+| cexstale_30 | 0 | 484 | 484 | 42 | 25 | 50 / 83 |
+| cexstale_60 | 2 | 329 | 329 | 120 | 42 | 83 / 237 |
+| refspike_0.01 | 0 | 1 | 1 | 0 | 0 | 0 / 0 |
+| refspike_-0.01 | 0 | 2 | 2 | 0 | 0 | 0 / 0 |
+| refspike_0.02 | 0 | 1 | 1 | 0 | 0 | 0 / 0 |
+| refspike_-0.02 | 0 | 2 | 2 | 0 | 0 | 0 / 0 |
+| refspike_0.05 | 0 | 1 | 1 | 0 | 0 | 0 / 0 |
+| refspike_-0.05 | 0 | 2 | 2 | 0 | 0 | 0 / 0 |
+| refstale_60 | 1 | 0 | 0 | 0 | 0 | 0 / 0 |
+
+**Per kind (arm C, H9V composite).** The pooled pass depends on pooling all kinds with equal weight. The pool reading was fixed before the run (D-D10-10), and PREREG allows it. By kind:
+- band 1 catches every limit error of 1% or more and every unit error: 20,000 of 20,000 points;
+- the +-1% CEX.IO-only spikes: 97.0% of points (3,880 of 4,000) and 96.9% of orders;
+- the frozen quotes whose touch is at least 1% off: 71 of 167 points (43%) and 141 of 330 orders (43%).
+Read kind by kind, arm C would fail the 99% bar on the 1% spikes and the stale quotes. The pass is a pooled result.
 
 False blocks of clean orders when only a reference feed is faulty (Bitstamp spike +-1/2/5% or frozen 60 minutes; 14,000 orders):
-- comp_A 1, comp_B 9, comp_C 9, bs_A 2000, bs_B 12074, bs_C 12113, bn_A 0, bn_B 14, bn_C 14.
-- S3: comp_A 2, comp_B 150, comp_C 155, bs_A 1000, bs_B 6030, bs_C 6044, bn_A 0, bn_B 7, bn_C 14.
+- comp_A 1, comp_B 9, comp_C 9, bs_A 2000, bs_B 12074, bs_C 12113, bn_A 0, bn_B 14, bn_C 14, c2_A 0, c2_B 11324, c2_C 11343.
+- S3: comp_A 2, comp_B 150, comp_C 155, bs_A 1000, bs_B 6030, bs_C 6044, bn_A 0, bn_B 7, bn_C 14, c2_A 26, c2_B 5620, c2_C 5631.
+- comp = H9V composite, bs = Bitstamp alone, bn = Binance-adjusted alone, c2 = H12V composite.
+- A Bitstamp fault moves H12V's two-source composite by half its size, because with two sources the median is the mean. The three-source median ignores it.
 
-**Reference robustness (microstructure_orderflow-H12V).** Stress minutes are those where Bitstamp's |60-minute return| is above its expanding 99th percentile: 757 minutes in the main window, 1369 in S3. On them:
+**Reference robustness (microstructure_orderflow-H12V; D-D10-18).** Stress minutes are those where Bitstamp's |60-minute return| is above its expanding 99th percentile: 757 minutes in the main window, 1369 in S3. The metrics on them, per reference:
+- the robust SD of log(CEX.IO mid / ref);
+- the false "stale" flags: band-2 flags of the clean CEX.IO mid (B = C).
 
-| reference | robust SD of log(CEX.IO mid / ref) | false band-2 flags (B = C) | S3 robust SD | S3 false flags |
-|---|---|---|---|---|
-| composite median | 1.13 bp | 4 | 2.06 bp | 6 |
-| Bitstamp alone | 3.82 bp | 14 | 3.81 bp | 6 |
-| Binance-adjusted alone | 7.22 bp | 21 | 5.68 bp | 4 |
+| reference | robust SD | false flags | S3 robust SD | S3 false flags | role |
+|---|---|---|---|---|---|
+| H12V composite: median(Bitstamp, Binance-adjusted) | 4.57 bp | 19 | 3.93 bp | 5 | the rule's composite (D-D10-18) |
+| Bitstamp alone | 3.82 bp | 14 | 3.81 bp | 6 | single source |
+| Binance-adjusted alone | 7.22 bp | 21 | 5.68 bp | 4 | single source |
+| H9V composite: median(Bitstamp, Binance-adjusted, CEX.IO mid) | 1.13 bp | 4 | 2.06 bp | 6 | self-referential, not used for the rule |
+| H12V composite, 60-minute Binance adjustment | 3.73 bp | 17 | 3.78 bp | 5 | sensitivity |
+| Binance alone, 60-minute adjustment | 4.88 bp | 17 | 5.24 bp | 4 | sensitivity |
 
-Composite adopted, i.e. both metrics lower than each single source's: main window {'B': True, 'C': True}. In S3 (descriptive, kill-only): {'B': False, 'C': False}. In S3 the composite's false-flag count is 6, against Bitstamp's 6 and Binance's 4; its robust SD is lower than both.
+**The self-reference bound.** The H9V composite contains the CEX.IO mid whose deviation is being measured. For three values, |mid - median| <= min(|mid - Bitstamp|, |mid - Binance-adjusted|) always holds. Checked on the data:
+- main window: 0 violations in 626,055 grid minutes with all three quotes; the mid is itself the composite on 200,693 of them (32.1%);
+- stress minutes: 0 violations in 757; the mid is the composite on 284;
+- S3: 0 violations in 514,085.
+- both windows together: 272,923 of 1,140,140 minutes (23.9%) have the mid as the composite.
+So every deviation from the H9V composite is no larger than the deviation from either single source. The dispersion half of the adoption rule is all but certain to pass, and the false-flag half leans toward the composite.
+That is why the registered runs (D-D10-14, -16, -17) adopted it: main window {'B': True, 'C': True}, 1.13 bp and 4 flags against 3.82 bp and 14 for Bitstamp. That adoption was built in, and it is withdrawn.
 
-Sensitivity of false alarms (composite; reported, never selects): A_k2.0 0.007%, A_k3.0 0.000%, A_k4.0 0.000%, A_k6.0 0.000%, B_c1.5 0.054%, C_c1.5 0.066%, B_c2.0 0.032%, C_c2.0 0.044%, B_c3.0 0.015%, C_c3.0 0.027%.
+**Adoption (PREREG: "the composite reference is adopted if its stress-minute dispersion and false-flag counts are both lower than each single source's"), on H12V's composite:**
+- main window: not adopted ({'B': False, 'C': False}). Robust SD 4.57 bp with 19 flags, against Bitstamp's 3.82 bp and 14 and Binance's 7.22 bp and 21;
+- S3 (descriptive, kill-only): not adopted ({'B': False, 'C': False}). 3.93 bp and 5 flags, against Bitstamp's 3.81 bp and 6 and Binance's 5.68 bp and 4;
+- sensitivity with the note's 60-minute adjustment (never decides): main window not adopted, 3.73 bp and 17 flags; S3 not adopted.
+Among the single sources, Bitstamp has the lower dispersion and fewer flags on the main window.
 
-**D10.4 verdict: met.** Main window, composite reference:
-- arm A: false alarms 0.000% (bar <= 0.1%), detection 84.25% (bar >= 99%), does not meet both.
-- arm B: false alarms 0.032% (bar <= 0.1%), detection 98.81% (bar >= 99%), does not meet both.
-- arm C: false alarms 0.044% (bar <= 0.1%), detection 99.29% (bar >= 99%), meets both.
+Sensitivity of false alarms (H9V composite; reported, never selects): A_k2.0 0.007%, A_k3.0 0.000%, A_k4.0 0.000%, A_k6.0 0.000%, B_c1.5 0.054%, C_c1.5 0.066%, B_c2.0 0.032%, C_c2.0 0.044%, B_c3.0 0.015%, C_c3.0 0.027%.
+
+**D10.4 verdict: met** (the collar arms). Main window, H9V composite reference:
+- arm A: false alarms 0.000% (bar <= 0.1%), detection 84.25% per point and 84.09% per order (bar >= 99%), does not meet the rule.
+- arm B: false alarms 0.032% (bar <= 0.1%), detection 98.81% per point and 98.76% per order (bar >= 99%), does not meet the rule.
+- arm C: false alarms 0.044% (bar <= 0.1%), detection 99.29% per point and 99.26% per order (bar >= 99%), meets the rule under both counts.
+- S3 (descriptive, kill-only): arm C false alarms 0.048%, detection 99.17% per point and 99.13% per order; it meets the same bars, so S3 does not block the pass (section 14).
+- On the main window, arm C meets the bars on every reference tested (H9V composite, Bitstamp alone, Binance-adjusted alone, H12V composite (Bitstamp, Binance)), so its pass does not depend on the reference choice. Arms A and B fail on every reference.
+- In S3 (descriptive), arm C misses the bars on Binance-adjusted alone (98.65% per point, 98.34% per order). Binance minutes are missing on part of S3 (922 of 1369 stress minutes have one), and band 2 has no reference without them. It meets the bars on the other references.
+- Per kind, arm C detects 97% of the +-1% CEX.IO-only spikes and 43% of the frozen quotes that are at least 1% off. The pass is pooled over the kinds (above).
+- Arm B met the rule before the D-D10-16 fix, when the pool lacked the +1% injections. With the pool as registered it falls short. D-D10-16 and D-D10-17 were made after D10.4 outcomes were visible, and both made the rule stricter.
+- **Reference robustness (H12V): the composite is not adopted** on the main window, and not adopted in S3. It was reported as adopted before D-D10-18, a result built into the self-referential composite.
 
 Stale CEX.IO quotes are caught only when the frozen touch has drifted far from the reference. A staleness check of the quote itself is not part of these arms. The note's extra condition "stale quotes >= 30 min" is therefore not met by any arm (see the cexstale rows).
 
@@ -358,7 +428,14 @@ Stale CEX.IO quotes are caught only when the frozen touch has drifted far from t
 - orders placed 2, fills 2, cancels 0;
 - journal rows 5, order-life rows 6, venue API calls logged 345,665.
 
-Each of the 30 day journals was replayed twice. In each replay, records with the same timestamp were shuffled, and so was every list the API returned. That made 60 comparisons, 60 of which actually changed the order.
+Each of the 30 day journals was "replayed" twice. In each replay, records with the same timestamp were shuffled, and so was every list the API returned. That made 60 comparisons, 60 of which actually changed the order.
+
+**What a replay is here (verification round 1).** Each replay permutes the recorded journal records. The bot copy ran once, and it was never re-executed on permuted inputs. The test therefore shows a property of the canonical hash on recorded journals, not that the bot's own replay is order-insensitive:
+- `canonical_hash` sorts every record, and `canon()` sorts every list of dicts. So 0 false mismatches is guaranteed whenever no list of non-dict values is shuffled, and none was.
+- SHA-256 then detects any field change that survives the 12-digit rounding. The 100% detection follows from that.
+- Whether the bot, re-run on the same inputs in a different order, writes the same journal (the R5 replay check's real question) is not tested.
+- That re-execution was offered as optional by the verifier and was not done. In this month the account placed only 2 orders, so every open-order list the venue returned had at most 2 entries. The replay driver also feeds one book row a minute, so no input events share a timestamp.
+- A re-execution with permuted API lists would therefore have almost nothing to permute. A meaningful version needs a busier account (sleeves on) or the recorder files, which are owner-run.
 
 | hash | false mismatches | rate |
 |---|---|---|
@@ -376,7 +453,7 @@ Single-field changes injected into the permuted replays (canonical hash must dif
 | quote_bid | 60 | 60 | 0 |
 | balance | 60 | 60 | 0 |
 
-**D10.5 verdict: met.** The canonical hash had no false mismatches and detected every injected change. The raw hash mismatched on every permuted replay.
+**D10.5 verdict: met**, as D-D10-11 reads the entry (permuted recorded journals). The canonical hash had no false mismatches and detected every injected change, and the raw hash mismatched on every permuted replay. As shown above, this result follows from the hash's construction; the bot was not re-executed.
 The limit of this evidence: V7ns traded only 2 times in November 2025, so the output journals are thin. The price, quantity and side injections touched journal rows on only 2 days (4 injections each). Most records are inputs: book rows and API calls.
 
 ## D10.6 oss_bots_architecture-H4: warm-up invariance
@@ -408,15 +485,20 @@ This is the live warm-up.
 These are deterministic guard tests on replayed and simulated data. They carry no evidence about money (L0/L1 at most). Nothing here changes a live parameter. Using any reference guard on real orders needs the owner's approval and then the 24-hour wait (2.12).
 
 - **D10.1:** the decision rule is met: the V0.11 design is told that the data-quality gate must sit before the daily decision (and before data enter the history the model is refit on), not only before execution prices. The gate may only block or hold risk-adding changes, never an exposure-reducing sell (D9.1, 2.12). The monitor numbers inform the gate's design; PREREG sets no bar for them.
-- **D10.2:** not met. Burn-rate paging of the minute-level tracking SLO raises more false alerts than the frozen 1-hour O4 rule on the same runs. The frozen g = 2 layer stays the default. Per 2.12, no variant is retried in V0.11. The daily-decision check (alert when the day's decision is late or missing) is a separate point for the design: the frozen layer has none, and the injected missed decisions show the gap.
+- **D10.2:** not met. Burn-rate paging of the minute-level tracking SLO raises more false alerts than the frozen 1-hour O4 rule on the same runs. Most of H4V's false tracking pages begin in a run's first hour (the burn windows are short of checks there), but with padded windows it is still worse (D-D10-19). The frozen g = 2 layer stays the default. Per 2.12, no variant is retried in V0.11. The daily-decision check (alert when the day's decision is late or missing) is a separate point for the design: the frozen layer has none, and the injected missed decisions show the gap.
 - **D10.3:** not met. The equity-level P&L brake catches a quantity fault within 1 cycle only when the fill price sat far enough from the mark, and misses small unexpected fees for good. Balance-level reconciliation (books BTC and USD against the venue's, as the gap study's I1/I2) catches every quantity fault and the stale read at once; it should be the primary ledger check, with the P&L brake as a complement for value losses above its tolerance. Per 2.12, no variant of the brake is retried in V0.11.
-- **D10.4:** met by C on the composite reference. A passing arm may enter V0.11 as a shadow guard (2.12: a collar proposal is the stricter of the live and the new value day by day; the live static 2% price pause stays until the owner approves). Composite reference: adopted for research on the main window; S3 (descriptive, kill-only) does not support it, so the adoption is flagged for review before any proposal (section 14: a rule that fails in S3 blocks the proposal until reviewed).
-- **D10.5:** met: the canonical hash is fit to be the R5 daily replay check (shadow first). Its evidence on order fields is thin (2 trading days in the month).
+- **D10.4:** met by C on H9V's band-2 reference (the three-source median), and by C on every reference tested on the main window. Arm C may enter V0.11 as a shadow guard. Under 2.12, a collar proposal is the stricter of the live and the new value day by day, and the live static 2% price pause stays until the owner approves. Caveats:
+  - Its detection pass is pooled over the fault kinds. Read alone, the +-1% CEX.IO-only spikes (97%) and the stale quotes at least 1% off (43%) are below 99%. A quote-staleness check is still needed beside it.
+  - H12V's composite reference (median of Bitstamp and Binance-adjusted, no CEX.IO quote) is **not adopted**, on the main window or in S3 (D-D10-18). The adoption reported before was built into a composite that contained the CEX.IO mid being measured, and it is withdrawn.
+  - The stress-minute rule therefore gives no support to a composite. Among the single sources it favours Bitstamp on the main window.
+  - Bitstamp alone, though, false-blocks most clean orders when the Bitstamp feed itself spikes or freezes (the reference-fault rows), while the three-source median does not.
+  - The band-2 reference for the shadow guard is therefore an open design choice for the owner's review, not a result of this test.
+- **D10.5:** met, as a property of the hash: the canonical form absorbs the reordering of recorded same-timestamp records and API lists and detects single-field changes. It can serve as the hash of the R5 daily replay check (shadow first). Whether the bot's own re-execution reproduces its journal when inputs arrive in another order was not tested, and the evidence on order fields is thin (2 trading days in the month).
 - **D10.6:** met for the live loader (full history). No shorter warm-up is invariant, so there is nothing to propose. The finding to carry forward: the full history must stay loaded.
 
 ## Deviations and choices (2.14)
 
-Every choice PREREG leaves open was fixed in `b_D10.py`'s docstring before the registered run. Short form:
+Every choice PREREG leaves open was fixed in `b_D10.py`'s docstring before the registered run. D-D10-14 to D-D10-18 were added before their reruns, and D-D10-19 and D-D10-20 are in `b_D10_fix1.py`. Short form:
 
 | id | what |
 |---|---|
@@ -433,7 +515,15 @@ Every choice PREREG leaves open was fixed in `b_D10.py`'s docstring before the r
 | D-D10-13 | D10.6 reading: the live loader keeps the full history, so a warm-up W is a history starting W days before 2024-01-01 that then expands. The exposure metric is days.exposure; full history is rebuilt by the same path as a check. |
 | D-D10-14 | First registered run (14:56 UTC): D10.5 imported the bot copy into the batch process. lib's snapshot guard then refused every later store read, so five arms raised before computing anything. Fix: the bot copy runs in a child process. The five arms were rerun and counted. D10.2 had completed and stands. |
 | D-D10-15 | In that rerun D10.3 raised at its first line: a tz-aware end date passed to lib_engine.monthly_deposits. Fixed and rerun, counted. |
-| D-D10-16 | D10.4's error pool was coded with a log threshold, which dropped the +1% limit and +1% spike injections. That contradicts D-D10-10. Fixed to the relative error and rerun in full, counted. The earlier result is kept in D10.json as D104_rerun14. |
+| D-D10-16 | D10.4's error pool was coded with a log threshold, which dropped the +1% limit and +1% spike injections. That contradicts D-D10-10. Fixed to the relative error and rerun in full, counted. The earlier result is kept in D10.json as D104_rerun14. **Made after D10.4 outcomes were visible** (the D-D10-14 rerun's register lines, 16:39 UTC); it made the rule stricter (arm B went from met to not met). |
+| D-D10-17 | D10.4 detection had been counted per decision point (either of its two faulty orders flagged). D-D10-10 does not state the unit, and each faulty order is an injected error, so the per-order count was added; the verdict needs both counts. Counted rerun with the same points; the D-D10-16 result is kept as D104_rerun16. **Made after D10.4 outcomes were visible** (the D-D10-16 rerun, 16:58 UTC); it made the rule stricter (both counts must pass). |
+| D-D10-18 | Verification round 1. D10.4's reference-robustness sub-test (H12V) scored a composite that contained the CEX.IO mid whose deviation it measures, so its adoption was built in. Fixed: the adoption rule now scores H12V's composite, the median of Bitstamp and Binance-adjusted (CEX.IO excluded). The three-source median is reported beside with a check of the self-reference bound, and the note's 60-minute Binance adjustment as a sensitivity. H12V's composite is also added as a descriptive fourth reference column for the arms. The arms keep H9V's band-2 reference. D10.4 was rerun in full and counted, and the D-D10-17 result is kept as D104_rerun17. The verifier's numbers for this composite were known before the rerun. The choice follows H12V's definition, not those numbers. |
+| D-D10-19 | Verification round 1 (`b_D10_fix1.py`, descriptive, decides nothing): D10.2's start-of-run share of H4V's false tracking pages and H4V with every burn window padded to full length. The registered pooled counts are recomputed first and must be equal. |
+| D-D10-20 | Verification round 1: the observation counts of the register lines without n (D10.2, D10.3, D10.6) are given in the trial table below. The register is append-only, so no line was added for them. |
+
+The numbers D-D10-6 and D-D10-7 were never assigned (the docstring goes from D-D10-5 to D-D10-8); no choice is missing from the table.
+
+D-D10-18, the result before the fix (the self-referential composite): main window adopted {'B': True, 'C': True} with 1.13 bp and 4 flags, against Bitstamp 3.82 bp and 14, Binance 7.22 bp and 21. The arms' numbers are unchanged by the fix.
 
 D-D10-16, the result before the fix (main window, composite; the pool lacked the +1% injections): A: false 0.000%, detection 88.89%, not met; B: false 0.032%, detection 99.06%, met; C: false 0.044%, detection 99.41%, met.
 
@@ -481,20 +571,70 @@ Every arm was registered in `out/trials.jsonl` (through `trials.Trials`) before 
 | 2026-12-17 16:46:01 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | registered |  | 288e2c3b38ea5fd1 | rerun after bug fix, D-D10-16 |
 | 2026-12-17 16:58:58 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | ran | 125223 | 288e2c3b38ea5fd1 |  |
 | 2026-12-17 16:58:58 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | passed | 125223 | 288e2c3b38ea5fd1 | A: false 0.0000 det 0.843; B: false 0.0003 det 0.988; C: false 0.0004 det 0.993; composite adopted {'B': True, 'C': True} |
+| 2026-12-17 17:04:11 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | registered |  | e353568ec98b35f4 | rerun with the per-order count, D-D10-17 |
+| 2026-12-17 17:18:02 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | ran | 125223 | e353568ec98b35f4 |  |
+| 2026-12-17 17:18:02 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | passed | 125223 | e353568ec98b35f4 | A: false 0.0000 det 0.843; B: false 0.0003 det 0.988; C: false 0.0004 det 0.993; composite adopted {'B': True, 'C': True} |
+| 2026-12-22 01:03:31 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | registered |  | d63e81a04d1d069d | rerun after bug fix, D-D10-18 |
+| 2026-12-22 01:04:33 | research | batch D10 fix round 1: D10.2 start-of-run and padded burn-window diagnostics, register obs | registered |  | 6c1389d3e09e22cd |  |
+| 2026-12-22 01:04:56 | research | batch D10 fix round 1: D10.2 start-of-run and padded burn-window diagnostics, register obs | ran | 1046 | 6c1389d3e09e22cd | padded H4V 120 false / 42.3 wk; start-of-run share 0.726; reproduction True |
+| 2026-12-22 01:17:47 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | ran | 125223 | d63e81a04d1d069d |  |
+| 2026-12-22 01:17:47 | variant | D10.4 patents_formal-H9V: dual-band dynamic collar (merged: patents_formal-H1, microstruct | passed | 125223 | d63e81a04d1d069d | A: false 0.0000 det 0.843 per order 0.841; B: false 0.0003 det 0.988 per order 0.988; C: false 0.0004 det 0.993 per order 0.993; H12V composite (Bitstamp, Binan |
 
-Batch D10 adds 6 deterministic trials, 7 counted reruns and 1 vault_open to the register.
+The notes of the D10.4 lines of 2026-12-17 (keys 37fbef60, 288e2c3b, e353568e) end in "composite adopted {'B': True, 'C': True}". That reading used the self-referential three-source composite and is superseded by the D-D10-18 rerun (key d63e81a0): H12V's composite is not adopted. The register is append-only, so the old notes stay.
+
+Batch D10 adds 6 deterministic trials, 9 counted reruns, 1 vault_open and 1 infrastructure line (fix round 1, decides nothing) to the register.
+
+**Observation counts of the status lines without n (D-D10-20).** PREREG 2.9 asks for n on the ran and passed/failed lines. These lines carry none, and the register is append-only, so the counts are given here (from D10.json):
+
+| key (first 16) | entry | status lines | n (observations) |
+|---|---|---|---|
+| 530edc4c43b9387b | D10.2 | ran, failed | 42.3 account-weeks: 6 replay chunks (2025-07-01..2025-12-08) + 1,040 held-out machine runs (324,175 checks); plus 24 catalogue fault runs and 483 injected decisions |
+| f712f6ff8eee920b | D10.3 | ran, failed | 12,278 injected faults (7 kinds x 575 + 591 + 588 fills at 85, 250 and 1,000 USD), 1,281 in S3, and 3 clean ledgers |
+| df30d129857ed215 | D10.6 | ran, passed | 1,073 days x 3 sizes x 4 warm-ups = 12,876 day comparisons, plus the full-path check (15 runs) |
+
+The first-run lines of D10.1, D10.3, D10.4, D10.5 and D10.6 (14:57, code error) and D10.3's 16:39 line computed nothing, so their n is 0.
 
 ## Code and outputs
 
-- `b_D10.py` SHA-256 fd32d7236565eeca... (final)
+- `b_D10.py` SHA-256 ad726b0a4d5b30b9... (final)
 - `b_D10_core.py` SHA-256 13865887ff53e4e1... (final)
 - `guards_ref_d10.py` SHA-256 d10c92828192cb2f... (final)
-- `b_D10_report.py` SHA-256 d0f00931e9fc47a3... (final)
+- `b_D10_fix1.py` SHA-256 0df03c203053fedc... (final)
+- `b_D10_report.py` SHA-256 7a4b7a43984b1729... (final)
 - `lib.py` SHA-256 1bd103fe755d5289... (final)
 - `lib_engine.py` SHA-256 0c0075eeccf5629a... (final)
 - `lib_stats.py` SHA-256 369b25b704717cec... (final)
-- The code of each run, per arm, is in D10.json (`code`, `code_by_arm`). The D-D10-14 rerun's files are kept in `out/D10/code_rerun14/`.
+- The code of each run, per arm, is in D10.json (`code`, `code_by_arm`). The files of the reruns are kept: `out/D10/code_rerun14/` (D10.1, D10.5, D10.6 and the first D10.4 rerun), `out/D10/code_rerun15_16/` (D10.3 and the D-D10-16 rerun of D10.4), `out/D10/code_rerun17/` (the D-D10-17 rerun of D10.4) and `out/D10/code_rerun18/` (the D-D10-18 rerun of D10.4, verification round 1). D10.2's functions and `guards_ref_d10.py` are unchanged since the first run (guards_ref_d10 d10c92828192cb2f at every start).
 - Outputs:
   - `out/D10/D10.json`: every number above, including every D10.1 run and every injection's monitor result;
+  - `out/D10/D10_fix1.json`: the fix round's D10.2 diagnostics and observation counts (D-D10-19, D-D10-20);
   - `out/D10/run_log.txt`, `out/D10/stdout*.txt`;
   - `out/D10/RESULTS_D10.md`: this file, written by `b_D10_report.py`.
+
+## Verification log
+
+### Fix round 1 (2026-12-22)
+
+Findings of the adversarial verifier on the first D10 report (1 serious, 4 minor). What was done:
+- one counted rerun of D10.4 (D-D10-18, key d63e81a04d1d069d);
+- one descriptive fix-round script, `b_D10_fix1.py`, which decides nothing (D-D10-19, D-D10-20).
+PREREG.md was unchanged before and after (SHA-256 2b8d6648194dc2bf...). lib.py, app/ and tests/ were not touched.
+
+1. **(serious) D10.4's composite-reference adoption was self-referential.** Outcome: **accepted, fixed, rerun (D-D10-18)**.
+   - The sub-test scored the median of Bitstamp, Binance-adjusted and the CEX.IO mid, the very quote whose deviation it measures. The bound |mid - median| <= min(|mid - Bitstamp|, |mid - Binance-adjusted|) held on every minute: 0 violations in 1,140,140 grid minutes of both windows, and the mid was itself the composite on 23.9% of them, as the verifier found.
+   - The rule now scores H12V's own composite, the median of Bitstamp and Binance-adjusted. Main window: 4.57 bp and 19 flags, against Bitstamp's 3.82 bp and 14, so not adopted. S3: 3.93 bp and 5 flags, against 3.81 bp and 6, so not adopted.
+   - With the note's 60-minute adjustment (sensitivity): 3.73 bp and 17 flags, not adopted. These match the verifier's figures.
+   - Every other D10.4 number reproduced exactly (0 of 3,789 values differ). The verdict for the collar arms is unchanged: met by arm C, which also meets the bars on Bitstamp alone, Binance alone and H12V's composite on the main window (in S3 it misses them on Binance alone, whose minutes are partly missing).
+   - The adoption statement, the D10.4 consequence and the key numbers are corrected. The RESULTS text now states the self-reference bound.
+2. **(minor) D10.5 passes by construction; the replays were record permutations, not bot re-executions.** Outcome: **accepted, disclosed; the optional re-execution was not done.**
+   - The D10.5 section and the verdict table now say that the replays permute recorded journal records and that the bot was not re-executed.
+   - They also say that 0 false mismatches follows from sorting every record and every list of dicts, and that the consequence is narrowed to the hash's properties.
+   - Re-driving the bot with permuted API lists was not done, because it would have had almost nothing to permute: 2 orders in the month, and one book row a minute.
+3. **(minor) D10.4's pass depends on pooling all fault kinds.** Outcome: **accepted, stated.**
+   - The D10.4 section, its verdict and the verdict table now give the per-kind detection of arm C: the +-1% CEX.IO-only spikes and the stale quotes at least 1% off, both below 99% when read alone. The pooled reading was fixed before the run (D-D10-10).
+   - D-D10-16 and D-D10-17 are now labelled as changes made after D10.4 outcomes were visible, both in the direction of a stricter rule.
+4. **(minor) D10.2: the start-of-run caveat of the burn-rate pager.** Outcome: **accepted, measured (D-D10-19); the verdict stands.**
+   - 73% of H4V's 124 false tracking pages in the held-out machine runs begin in a run's first hour. The runs are short: median 84 checks, 1.5 h.
+   - With padded windows H4V gives 120 false alerts in 42.3 weeks (2.834 a week; 118 of them in the machine runs). That is still above the frozen rule's 0.779, so 'NOT met' stands.
+   - The registered counts were reproduced first (equal). The verifier's 118 equals the machine-run count here; with the replay's 2 the pooled count is 120, which gives the 2.834 a week that both report.
+5. **(minor) The register lines of D10.2, D10.3 and D10.6 have no n.** Outcome: **accepted, fixed in RESULTS (D-D10-20).** The observation counts are given under Trial records. The register is append-only and was not edited.

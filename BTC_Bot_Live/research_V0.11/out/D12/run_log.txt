@@ -14,3 +14,10 @@
 15:33:35 D12.1 rerun: filled 36 changed 2
 15:39:14 turnover check done
 15:39:14 fix round 1 finished 347.9 s
+00:59:26 fix round 2 start; PREREG 2b8d6648194dc2bf
+00:59:26 registered D12.1 variant 83933c3235aea83c D12.4 variant 12f7d865e4a997b8 + vault_open
+00:59:52 fix2 D12.1: recomputation filled 0 changed 0 max diff 0.0 ; LW decision: equal weights stay ; f0 ci [-0.111, 1.523] f25 ci [0.012, 1.694]
+01:00:18 fix2: sleeves done; b42 reproduction True
+01:01:45 fix2: board forecasts done
+01:02:19 fix2 D12.4: registered windows changed 0 max diff 0.0 ; label changes {'p9_dir0e': ('edge killed in S3', 'edge'), 'p9_dir0e (next-call variant)': ('edge killed in S3', 'edge')}
+01:02:19 fix round 2 finished 172.5 s; statuses {'D12.1': 'failed', 'D12.4': 'passed', 'D12.5': 'failed'}

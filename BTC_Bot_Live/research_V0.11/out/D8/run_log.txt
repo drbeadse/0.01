@@ -23,3 +23,15 @@
 14:06:30 registered {'D8.2': 'b20d421ccf5efce7'}
 14:08:21 D8.2 done 111 s
 14:08:21 D8 done 111 s errors []
+01:08:55 D8 fix round 1 start; PREREG 2b8d6648194dc2bf ; guards_ref 749d1cb6494ab0e9 ; b_D8_fix1 1985b244f2ef7558
+01:08:56 registered {'D8.1-fix1': '2f28b46233763e3f', 'D8.2-fix1': '3550b7297f7f6ac3', 'D8.4-transit-fix1': '597da026ec739462'}
+01:09:00 D8.1-fix1 85.0 reproduced True bid dup_settled {'n': 168, 'deny': 168} stale {'n': 442, 'deny': 442, 'only_stale_decision': 278, 'inside_bounds': 278} 5 s
+01:09:02 D8.1-fix1 250.0 reproduced True bid dup_settled {'n': 168, 'deny': 168} stale {'n': 468, 'deny': 468, 'only_stale_decision': 291, 'inside_bounds': 291} 7 s
+01:09:04 D8.1-fix1 1000.0 reproduced True bid dup_settled {'n': 168, 'deny': 168} stale {'n': 514, 'deny': 514, 'only_stale_decision': 319, 'inside_bounds': 319} 9 s
+01:09:42 D8.2-fix1 reproduced; readings {'fix': (-2.417131365025412e-07, 0), 'own': (0.0004930799227205603, 1), 'at_fill': (0.00174, 47), 'max_in': (-2.417131365025412e-07, 0), 'send_audit': (-2.417131365025412e-07, 0)} {'buy_fills': 8924, 'over': 51, 'over_cut': 51, 'seeds_all_cut': 47} 46 s
+01:09:57 D8.4 transit d0 {'w0': (3466, 0, 0, 0, 0), 'w1m': (3466, 0, 0, 0, 0), 'w1h': (3466, 0, 0, 0, 0), 'unlimited': (3466, 0, 0, 0, 0)}
+01:10:19 D8.4 transit u0_59 {'w0': (3466, 0, 0, 0, 0), 'w1m': (3466, 0, 0, 0, 0), 'w1h': (3466, 0, 0, 0, 0), 'unlimited': (3466, 0, 0, 0, 0)}
+01:10:42 D8.4 transit u61_600 {'w0': (3466, 479, 0, 0, 0), 'w1m': (3466, 479, 0, 0, 0), 'w1h': (3466, 479, 0, 0, 0), 'unlimited': (3466, 479, 0, 0, 0)}
+01:10:42 D8 fix round 1 done 107 s; D8.1-fix1 met True
+01:11:52 D8.2-fix1-ties registered e62ef724356e7a8b
+01:12:45 D8.2-fix1-ties done 53 s processing 47 stamp 50 only stamp [20262018006, 20262018255, 20262018322]

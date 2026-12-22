@@ -1446,5 +1446,51 @@
    "start": "2026-12-17T11:26:06Z",
    "end": "2026-12-17T11:26:11Z"
   }
+ },
+ "fix_round_2": {
+  "file": "out/D1/D1_fix2.json",
+  "code_sha256": "124e011af982be1b55d200fe2f5a763b3f1f3b1bdafffb3a38af8257d86b618a",
+  "keys": {
+   "rerun": "cde2836e22fcdb86ad5c6ff3f0c84565cd62fed32487b71b2941a8aa3ee032dd"
+  },
+  "trial_status": {
+   "D1.2-lump-fix2": {
+    "status": "ran",
+    "key": "cde2836e22fcdb86ad5c6ff3f0c84565cd62fed32487b71b2941a8aa3ee032dd",
+    "n": 96
+   }
+  },
+  "cross_family_complete": {
+   "D1.1-b": 1.0,
+   "D1.1-c20": 1.0,
+   "D1.1-c40": 1.0,
+   "D1.1-c'5-10": 1.0,
+   "D1.1-c'5-20": 1.0,
+   "D1.1-c'10-10": 1.0,
+   "D1.1-c'10-20": 1.0,
+   "D1.1-c'15-10": 1.0,
+   "D1.1-c'15-20": 1.0,
+   "D1.1-d": 1.0,
+   "D1.1-e": 1.0
+  },
+  "cross_family_met": [],
+  "d12_reproduction": {
+   "tw_lump_max_abs_diff": 3.637978807091713e-12,
+   "tw_dca_max_abs_diff": 1.8189894035458565e-12,
+   "stats_max_abs_diff": 0.0,
+   "cond_max_abs_diff": 0.0,
+   "decisions_equal": true,
+   "n_bucket_equal": true
+  },
+  "d12_post_dca_ratio_maxdev": {
+   "max": 0.002806547661971859,
+   "median": 6.661338147750939e-16,
+   "n_above_1e9": 11
+  },
+  "verdicts_unchanged": true,
+  "utc": {
+   "start": "2026-12-22T00:20:52Z",
+   "end": "2026-12-22T00:22:59Z"
+  }
  }
 }

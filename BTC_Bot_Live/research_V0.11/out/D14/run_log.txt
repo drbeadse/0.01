@@ -31,3 +31,15 @@
 16:27:46 D14.2 done
 16:27:46 D14.3 done
 16:27:48 D14 finished 682.0 s; errors: []
+01:13:49 fix1 input check start (outcome-free: engine inputs only)
+01:14:38 fix1 check clock 0 identical
+01:15:21 fix1 check clock 23 identical
+01:17:42 D14 fix1 start; PREREG 2b8d6648194dc2bf
+01:17:42 fix1 registered variant b410bd0305d0c845
+01:19:22 fix1 schedule 1 hours [1, 7, 13, 19] done 96.1 s
+01:19:24 fix1 schedule 0 hours [0, 6, 12, 18] done 98.5 s
+01:20:56 fix1 schedule 3 hours [3, 9, 15, 21] done 91.6 s
+01:20:58 fix1 schedule 2 hours [2, 8, 14, 20] done 95.8 s
+01:22:27 fix1 schedule 4 hours [4, 10, 16, 22] done 91.6 s
+01:22:33 fix1 schedule 5 hours [5, 11, 17, 23] done 95.1 s
+01:22:35 D14 fix1 finished 292.1 s; checks: N=1 marks max rel 4.9899541609832454e-08 metrics {'cagr': 0.0, 'maxdd': 0.0, 'cvar5': 0.0, 'sharpe': 0.0, 'final': 0.0, 'trades_yr': 0.0, 'cost_pct_yr': 0.0, 'min_blocked_share': 0.0, 'cagr_S1': 0.0, 'cagr_S2': 0.0} sub-accounts vs registered 0.0 ledger 4.884981308350689e-15 ; status failed
