@@ -363,6 +363,50 @@ class Guardian:
             if ex: out = dict(out or {}, **ex)
         return out
 
+    # ---------- V0.11 stage 2, batch S2B (M6 of the rule-enforcement design): the guardian's independent audit, 'shadow' by default
+    def audit(self):
+        """M6 (enforce.headroom; 'shadow' by default: the audit's records are always written, and nothing is cancelled or demanded; 'on' waits for
+        the enforced trading states, C9a). Every live account, from the guardian's OWN exchange reader (its balances, its open orders, the
+        ticker; never the executor's books for the exposure):
+          headroom  exposure = BTC balance x mid + every open bot buy's remaining quantity at full size (stop-buys included); no sell is
+                    subtracted. A finding when, for a cap the executor published as set below the physical limit (headroom_pub: the owner's
+                    cap split per sleeve, a sleeve's budget), (i) exposure >= cap - the largest single order there and (ii) exposure > the plan's
+                    explained exposure + 1 lot (the explained side, with the books' manual lot and the attested external BTC, is the
+                    executor's; the exposure side stays the venue's)
+          WAL       an open bot order ('bl...') on the venue that the executor's books (written before every send, S0-01) do not hold is the
+                    executor's first (its start-up relink, its own leftovers, the other copy's orders): it counts only after the executor's
+                    booted stamp + the grace (5 minutes)
+        Records (state/guardian.jsonl): ev audit (a summary, at most every 10 minutes) and audit_would (each finding once an hour)."""
+        import policy as PL
+        conf = self._conf(); m = PL.mode(conf.get('enforce'), 'headroom')
+        if m == 'off': return None
+        now = self.clock(); grace = float(PL.param('headroom.grace_s', conf)); out = []
+        for name, d, kf in live_accounts(self.home):
+            try: st = json.load(open(os.path.join(d, 'state.json'), encoding='utf-8'))
+            except Exception: continue
+            pub = st.get('headroom_pub') or {}
+            try: k = json.load(open(kf, encoding='utf-8'))
+            except Exception: k = {}
+            quiet = self.__dict__.setdefault('_audit_quiet', {})          # no keys / a read error: one record an hour per account, not one a minute
+            if not (k.get('key') and k.get('secret') and k.get('account_id')):
+                if now - float(quiet.get(('keys', name)) or 0) >= 3600: quiet[('keys', name)] = now; self._rec(ev='audit_no_keys', acct=name)
+                continue
+            try:
+                api = self._api(k['key'], k['secret']); bal = api.balances(k['account_id']) or {}; opn = api.orders(k['account_id']) or []; tk = api.ticker('BTC-USD') or {}
+            except Exception as e:
+                if now - float(quiet.get(('err', name)) or 0) >= 3600: quiet[('err', name)] = now; self._rec(ev='audit_error', acct=name, error=str(e)[:160])
+                continue
+            r = audit_one(bal, opn, tk, pub, st.get('orders') or {}, now, grace)
+            r['acct'] = name; out.append(r)
+            last = self.__dict__.setdefault('_audit_last', {})
+            if now - float(last.get(name) or 0) >= 600: last[name] = now; self._rec(ev='audit', acct=name, exposure_usd=r.get('exposure_usd'), caps=r.get('caps'), unknown=len(r.get('unknown') or []), mode=m)
+            told = self.__dict__.setdefault('_audit_told', {})
+            for f in r.get('findings') or []:
+                key = (name, f.get('kind'), f.get('cap') or f.get('cid'))
+                if now - float(told.get(key) or 0) >= 3600:
+                    told[key] = now; self._rec(ev='audit_would', acct=name, would=('היה דורש הקטנה בלבד (money)' if f.get('kind') == 'headroom' else 'היה דורש הקטנה בלבד: פקודה שהמבצע לא מכיר'), mode=m, **f)
+        return out
+
     def _stall_cancel(self, why, acc):
         """the resting buys of the bot in the accounts acc cancelled, recorded and told (one message)"""
         done = []
@@ -371,6 +415,45 @@ class Guardian:
         self._tg(f"🛡 השומר: {why}. " + (f"{'היו מבוטלות' if self.cfg.get('dry') else 'בוטלו'} {len(done)} פקודות קנייה של הבוט; מכירות ופקודות הגנה נשארו." if done else 'לא היו פקודות קנייה פתוחות של הבוט.')
                  + ' כשהמנוע יחזור הוא יציב מחדש את מה שהתוכנית שלו עדיין רוצה.')
         return dict(why=why, cancelled=done)
+
+
+def _num(x):
+    try:
+        v = float(x); return v if v == v and abs(v) != float('inf') else None
+    except Exception: return None
+
+
+def audit_one(bal, opn, tk, pub, orders, now, grace=300.):
+    """M6 for one account (pure: the guardian's own reads in, its findings out). bal: get_my_account_status' balances of the account ({CUR:
+    {balance, balanceOnHold}}); opn: the open orders the venue lists; tk: the ticker (bestBid, bestAsk); pub: the executor's headroom_pub; orders:
+    the executor's order records (state.json), only to know which open orders it holds"""
+    b_ = _num(tk.get('bestBid')); a_ = _num(tk.get('bestAsk'))
+    mid = (b_ + a_) / 2. if (b_ and a_) else _num(pub.get('mid'))
+    btc = _num(((bal or {}).get('BTC') or {}).get('balance')) or 0.
+    buys = []; unknown = []
+    for o in opn or []:
+        cid = str(o.get('clientOrderId') or o.get('cid') or ''); side = str(o.get('side') or '').upper()
+        if not cid.startswith('bl'): continue
+        q = _num(o.get('requestedAmountCcy1') or o.get('amountCcy1') or o.get('qty')) or 0.; f_ = _num(o.get('executedAmountCcy1') or o.get('filled')) or 0.
+        px = _num(o.get('price')) or mid or 0.
+        stop = bool(o.get('stopPrice'))
+        if side == 'BUY': buys.append((q if stop else max(q - f_, 0.)) * px)
+        if cid not in (orders or {}): unknown.append(cid)
+    out = dict(exposure_usd=None, caps={}, findings=[], unknown=unknown)
+    if not mid: out['findings'].append(dict(kind='no_price')); return out
+    exp = btc * mid + sum(buys); out['exposure_usd'] = round(exp, 2)
+    lot = float(pub.get('lot_usd') or 0.)
+    for nm, c in (pub.get('caps') or {}).items():
+        if nm != 'acct': continue                     # the venue shows the account's exposure only: the account-wide cap is the one it can audit
+        cap = _num(c.get('cap_usd')); mo = _num(c.get('mo_usd')) or 0.; ep = _num(c.get('expl_usd'))
+        if cap is None: continue
+        ep_ = (ep or 0.) + float(pub.get('ext_btc') or 0.) * mid
+        out['caps'][nm] = dict(cap_usd=cap, mo_usd=mo, expl_usd=round(ep_, 2))
+        if exp >= cap - mo - 1e-9 and exp > ep_ + lot + 1e-9: out['findings'].append(dict(kind='headroom', cap=nm, exposure_usd=round(exp, 2), cap_usd=cap, mo_usd=mo, expl_usd=round(ep_, 2)))
+    bt = _num(pub.get('booted_t'))
+    if unknown and bt is not None and float(now) >= bt + float(grace):
+        for cid in unknown: out['findings'].append(dict(kind='unknown_order', cid=cid))
+    return out
 
 
 def _lock(home):
@@ -393,6 +476,8 @@ def main():
     while True:
         if os.path.exists(os.path.join(HOME, 'MOVED_TO.txt')) or os.path.exists(os.path.join(HOME, 'state', 'guardian.stop')): return 0
         try: g.step()
+        except Exception: pass
+        try: g.audit()                       # V0.11 stage 2 (S2B, M6): the independent audit (enforce.headroom; records only in 'shadow')
         except Exception: pass
         hb = last_heartbeat(HOME)
         if g.episode is not None and hb is not None and _now() - hb > 6 * 3600: return 0          # the bot is off by choice: the guardian ends too (START_WINDOWS starts it again)

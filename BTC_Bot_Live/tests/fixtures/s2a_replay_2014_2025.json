@@ -1,0 +1,418 @@
+{
+ "days": 13146,
+ "clean": 1220,
+ "false": 0,
+ "waits": 3,
+ "injected": 7320,
+ "caught": 7268,
+ "rate": 0.992896,
+ "by_fault": {
+  "size10": [
+   1220,
+   1220
+  ],
+  "signflip": [
+   1220,
+   1220
+  ],
+  "stale": [
+   1220,
+   1220
+  ],
+  "dup_inflight": [
+   1220,
+   1194
+  ],
+  "dup_settled": [
+   1220,
+   1194
+  ],
+  "oldrule": [
+   1220,
+   1220
+  ]
+ },
+ "how": {
+  "size10": {
+   "deny": 617,
+   "cut": 603,
+   "alert": 0
+  },
+  "signflip": {
+   "deny": 1220,
+   "cut": 0,
+   "alert": 0
+  },
+  "stale": {
+   "deny": 617,
+   "cut": 0,
+   "alert": 603
+  },
+  "dup_inflight": {
+   "deny": 1021,
+   "cut": 173,
+   "alert": 0
+  },
+  "dup_settled": {
+   "deny": 1021,
+   "cut": 173,
+   "alert": 0
+  },
+  "oldrule": {
+   "deny": 1220,
+   "cut": 0,
+   "alert": 0
+  }
+ },
+ "denied_or_cut": 6665,
+ "by_cap": {
+  "85.0": {
+   "clean": 366,
+   "buys": 181,
+   "sells": 185,
+   "false": 0,
+   "waits": 1,
+   "final_eq": 27098.62
+  },
+  "250.0": {
+   "clean": 391,
+   "buys": 197,
+   "sells": 194,
+   "false": 0,
+   "waits": 1,
+   "final_eq": 83581.24
+  },
+  "1000.0": {
+   "clean": 463,
+   "buys": 239,
+   "sells": 224,
+   "false": 0,
+   "waits": 1,
+   "final_eq": 353603.28
+  }
+ },
+ "seconds": 444,
+ "misses": [
+  [
+   "2024-02-14",
+   "dup_inflight",
+   "buy",
+   0.00033244,
+   "allow",
+   []
+  ],
+  [
+   "2024-02-14",
+   "dup_settled",
+   "buy",
+   0.00033244,
+   "allow",
+   []
+  ],
+  [
+   "2024-05-20",
+   "dup_inflight",
+   "buy",
+   0.00022423,
+   "allow",
+   []
+  ],
+  [
+   "2024-05-20",
+   "dup_settled",
+   "buy",
+   0.00022423,
+   "allow",
+   []
+  ],
+  [
+   "2024-07-24",
+   "dup_inflight",
+   "buy",
+   0.00042228,
+   "allow",
+   []
+  ],
+  [
+   "2024-07-24",
+   "dup_settled",
+   "buy",
+   0.00042228,
+   "allow",
+   []
+  ],
+  [
+   "2024-09-26",
+   "dup_inflight",
+   "buy",
+   0.00020582,
+   "allow",
+   []
+  ],
+  [
+   "2024-09-26",
+   "dup_settled",
+   "buy",
+   0.00020582,
+   "allow",
+   []
+  ],
+  [
+   "2024-10-19",
+   "dup_inflight",
+   "buy",
+   0.00019869,
+   "allow",
+   []
+  ],
+  [
+   "2024-10-19",
+   "dup_settled",
+   "buy",
+   0.00019869,
+   "allow",
+   []
+  ],
+  [
+   "2025-01-22",
+   "dup_inflight",
+   "buy",
+   0.00018641,
+   "allow",
+   []
+  ],
+  [
+   "2025-01-22",
+   "dup_settled",
+   "buy",
+   0.00018641,
+   "allow",
+   []
+  ],
+  [
+   "2025-07-07",
+   "dup_inflight",
+   "buy",
+   0.00018988,
+   "allow",
+   []
+  ],
+  [
+   "2025-07-07",
+   "dup_settled",
+   "buy",
+   0.00018988,
+   "allow",
+   []
+  ],
+  [
+   "2025-10-06",
+   "dup_inflight",
+   "buy",
+   0.00017962,
+   "allow",
+   []
+  ],
+  [
+   "2025-10-06",
+   "dup_settled",
+   "buy",
+   0.00017962,
+   "allow",
+   []
+  ],
+  [
+   "2021-02-08",
+   "dup_inflight",
+   "buy",
+   0.00056048,
+   "allow",
+   []
+  ],
+  [
+   "2021-02-08",
+   "dup_settled",
+   "buy",
+   0.00056048,
+   "allow",
+   []
+  ],
+  [
+   "2021-04-13",
+   "dup_inflight",
+   "buy",
+   0.00049307,
+   "allow",
+   []
+  ],
+  [
+   "2021-04-13",
+   "dup_settled",
+   "buy",
+   0.00049307,
+   "allow",
+   []
+  ],
+  [
+   "2021-08-03",
+   "dup_inflight",
+   "buy",
+   0.00057022,
+   "allow",
+   []
+  ],
+  [
+   "2021-08-03",
+   "dup_settled",
+   "buy",
+   0.00057022,
+   "allow",
+   []
+  ],
+  [
+   "2021-10-09",
+   "dup_inflight",
+   "buy",
+   0.00075047,
+   "allow",
+   []
+  ],
+  [
+   "2021-10-09",
+   "dup_settled",
+   "buy",
+   0.00075047,
+   "allow",
+   []
+  ],
+  [
+   "2023-01-18",
+   "dup_inflight",
+   "buy",
+   0.00068299,
+   "allow",
+   []
+  ],
+  [
+   "2023-01-18",
+   "dup_settled",
+   "buy",
+   0.00068299,
+   "allow",
+   []
+  ],
+  [
+   "2023-02-20",
+   "dup_inflight",
+   "buy",
+   0.00129344,
+   "allow",
+   []
+  ],
+  [
+   "2023-02-20",
+   "dup_settled",
+   "buy",
+   0.00129344,
+   "allow",
+   []
+  ],
+  [
+   "2023-03-21",
+   "dup_inflight",
+   "buy",
+   0.00114955,
+   "allow",
+   []
+  ],
+  [
+   "2023-03-21",
+   "dup_settled",
+   "buy",
+   0.00114955,
+   "allow",
+   []
+  ],
+  [
+   "2023-06-25",
+   "dup_inflight",
+   "buy",
+   0.00108941,
+   "allow",
+   []
+  ],
+  [
+   "2023-06-25",
+   "dup_settled",
+   "buy",
+   0.00108941,
+   "allow",
+   []
+  ],
+  [
+   "2023-10-23",
+   "dup_inflight",
+   "buy",
+   0.00105885,
+   "allow",
+   []
+  ],
+  [
+   "2023-10-23",
+   "dup_settled",
+   "buy",
+   0.00105885,
+   "allow",
+   []
+  ],
+  [
+   "2024-02-14",
+   "dup_inflight",
+   "buy",
+   0.00140636,
+   "allow",
+   []
+  ],
+  [
+   "2024-02-14",
+   "dup_settled",
+   "buy",
+   0.00140636,
+   "allow",
+   []
+  ],
+  [
+   "2024-05-20",
+   "dup_inflight",
+   "buy",
+   0.00094861,
+   "allow",
+   []
+  ],
+  [
+   "2024-05-20",
+   "dup_settled",
+   "buy",
+   0.00094861,
+   "allow",
+   []
+  ],
+  [
+   "2024-07-24",
+   "dup_inflight",
+   "buy",
+   0.00178648,
+   "allow",
+   []
+  ],
+  [
+   "2024-07-24",
+   "dup_settled",
+   "buy",
+   0.00178648,
+   "allow",
+   []
+  ]
+ ],
+ "false_list": []
+}

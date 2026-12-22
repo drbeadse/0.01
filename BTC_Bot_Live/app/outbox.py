@@ -26,13 +26,17 @@ MAX_UNSENT = 500
 PUMP_MAX = 20
 GAP_S = 1.
 FORCE_MAX = 10
-KINDS_HE = dict(halt='עצירה', engine='תקלה במנוע', integrity='התראת שלמות', loss='הפסד בכסף אמיתי', money='נתיב הכסף', owner='דולרים בלי בעלים', other='התראה')
+KINDS_HE = dict(halt='עצירה', engine='תקלה במנוע', integrity='התראת שלמות', loss='הפסד בכסף אמיתי', money='נתיב הכסף', owner='דולרים בלי בעלים', other='התראה',
+                state='מצב מסחר', reply='תשובה לפקודה מהטלפון')
+# V0.11 stage 2 (S2A, M3): the minimal priority outbox. With prio on (the engine turns it on while enforce.phone is not 'off'), the due events go
+# out state changes and money alerts first, then the rest, each class oldest first; off = stage 1 (oldest first). X3 completes it in B5.
+PRIO = dict(halt=0, state=0, money=0, loss=0, integrity=0, reply=0, owner=1, engine=1, other=2)
 
 
 class Outbox:
     def __init__(self, path, send=None, configured=None, log=None, clock=time.time):
         """path: the JSON file; send(text) -> raises or returns (ok, error); configured() -> True when a channel is set up"""
-        self.path = path; self.send = send; self.configured = configured or (lambda: False); self.log = log or (lambda *a: None); self.clock = clock
+        self.path = path; self.send = send; self.configured = configured or (lambda: False); self.log = log or (lambda *a: None); self.clock = clock; self.prio = False
         self.lock = threading.RLock(); self.st = dict(unsent=[], sent=[], seq=0, last_ok=None, last_err=None, last_try=None)
         try:
             o = json.load(open(path, encoding='utf-8'))
@@ -108,6 +112,7 @@ class Outbox:
         now = float(self.clock()); n = 0
         with self.lock:
             due = [e for e in self.st['unsent'] if force or float(e.get('next') or 0) <= now]
+            if self.prio: due.sort(key=lambda e: (PRIO.get(str(e.get('kind') or 'other'), 2), int(e.get('id') or 0)))      # V0.11 S2A: state changes and money alerts first
             if limit is not None and len(due) > int(limit):
                 if force:
                     for e in due[int(limit):]: e['next'] = 0.          # due at once (as a new event), for the loop

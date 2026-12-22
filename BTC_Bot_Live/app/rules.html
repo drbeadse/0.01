@@ -55,7 +55,7 @@ function rows(id,a,fn){const b=$(id);b.replaceChildren();(a||[]).forEach(x=>{con
 let TK=null;async function token(){TK=(document.querySelector('meta[name=bot-token]')||{}).content||null}
 async function p2(u,b){if(!TK)await token();try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':TK},body:JSON.stringify(b||{})});if(r.status==403){await token();return {ok:false,error:'נחסם, רענן את הדף'}}return r.json()}catch(e){return {ok:false,error:'הבוט לא ענה'}}}
 function say(t,c){$('msg').textContent=t;$('msg').className='m '+(c||'')}
-const SC={live:'חשבון (live.safety)',engine:'מנוע (engine_safety)',enforce:'אכיפה (enforce)',guardian:'שומר (guardian)',margin:"מרג'ין",limit:'גבולות',move:'תנועה מינימלית',tax:'מס'};
+const SC={live:'חשבון (live.safety)',engine:'מנוע (engine_safety)',enforce:'אכיפה (enforce)',guardian:'שומר (guardian)',margin:"מרג'ין",limit:'גבולות',move:'תנועה מינימלית',tax:'מס',param:'פרמטרים (ברירת מחדל של התכנון, לא מכוילים)'};
 let R=null,ACCT=null;const DIRTY={};       // a value typed in a row and not saved yet survives the refresh (it is drawn back)
 const show=v=>v===true?'כן':v===false?'לא':v===''?'(ריק)':(v==null?'—':(typeof v=='object'?JSON.stringify(v):String(v)));
 async function setv(key,value,label){
@@ -72,7 +72,7 @@ function editor(r){const d=el('div','row');if(!r.settable){d.appendChild(el('spa
  d.appendChild(el('span','m','config.json'));return d}
 function draw(){if(!R)return;const q=$('q').value.trim().toLowerCase(),sc=$('sc').value,only=$('onlyset').checked;
  const L=(R.rows||[]).filter(r=>(!sc||r.scope==sc)&&(!only||r.settable)&&(!q||(r.key+' '+(r.he||'')+' '+(r.interp||'')).toLowerCase().includes(q)));$('cnt').textContent=L.length+' מתוך '+(R.rows||[]).length;
- rows('rows',L.slice(0,600),(t,r)=>{td(t,r.key);td(t,r.he||r.interp||'','wrap');td(t,show(r.default));td(t,r.values?r.values.map(v=>v===''?'(ריק)':v).join(' / '):(r.lo!=null||r.hi!=null?(r.lo==null?'':r.lo)+' עד '+(r.hi==null?'':r.hi)+(r.zero_off?' (או 0 = כבוי)':''):'כן / לא'));
+ rows('rows',L.slice(0,600),(t,r)=>{td(t,r.key+(r.uncal?' (לא מכויל)':''),r.uncal?'warn':'');td(t,r.he||r.interp||'','wrap');td(t,show(r.default));td(t,r.values?r.values.map(v=>v===''?'(ריק)':v).join(' / '):(r.lo!=null||r.hi!=null?(r.lo==null?'':r.lo)+' עד '+(r.hi==null?'':r.hi)+(r.zero_off?' (או 0 = כבוי)':''):'כן / לא'));
   td(t,show(r.now),r.valid===false?'bad':'');td(t,r.deny?'כן':'לא',r.deny?'warn':'');td(t,r.off_means||'','wrap');const c=document.createElement('td');c.appendChild(editor(r));t.appendChild(c)})}
 async function load(auto){let j;try{j=await (await fetch('/api/rules'+(ACCT?'?acct='+encodeURIComponent(ACCT):''),{cache:'no-store'})).json()}catch(e){$('err').style.display='block';$('err').textContent='אין קשר למנוע';return}
  if(!j||!j.ok){$('err').style.display='block';$('err').textContent=(j&&j.error)||'לא נקרא';return}$('err').style.display='none';R=j;

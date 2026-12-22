@@ -649,6 +649,9 @@ class Supervisor:
     is started again and the restart is counted for the page. A thread asked to stop (alive() says no) is left stopped."""
     def __init__(self, log=None):
         self.items = {}; self.log = log or (lambda *a: None); self.lock = threading.Lock(); self._t = None
+        # V0.11 stage 2 (S2A, M3 / D9.2): on_restart(name) is told of each restart (the account's restart budget counts it); each watcher is
+        # called once a check (the restart budget's hang check, run outside the supervised loops). None / empty = stage 1.
+        self.on_restart = None; self.watchers = []
 
     def keep(self, name, target, args=(), want=lambda: True):
         th = threading.Thread(target=target, args=args, name=name, daemon=True); th.start()
@@ -665,6 +668,12 @@ class Supervisor:
             if not it['th'].is_alive() and want:
                 th = threading.Thread(target=it['target'], args=it['args'], name=n, daemon=True); th.start()
                 it.update(th=th, restarts=it['restarts'] + 1, last_restart=time.strftime('%Y-%m-%d %H:%M')); self.log('supervisor', 'restarted', n); out.append(n)
+                if self.on_restart is not None:
+                    try: self.on_restart(n)
+                    except Exception: pass
+        for w in list(self.watchers):
+            try: w()
+            except Exception: pass
         return out
 
     def _loop(self):

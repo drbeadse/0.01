@@ -43,8 +43,109 @@ ENFORCE = {
                 'היגיינת מחקר: ריצת מחקר שנספרת כמבחן לא רצה בלי מזהה רישום מוקדם (PREREG) שהגיבוב של הקטע שלו מופיע בקובץ שנשמר ב-git; כל ריצה (גם של '
                 'המפעל, של ה-AI ושל האנליסט, וגם ריצה חוזרת) נרשמת ביומן הניסיונות לפני שהיא רצה, עם גיבוב של ההגדרות, חלון הנתונים והקוד; ריצה בלי רישום מוקדם '
                 'מסומנת גישושית ולעולם לא מאששת. צל = נספרת ונרשם "היה נדחה" בלי לדחות. נוגע במחקר בלבד, אף פעם לא בכסף'),
+    # V0.11 stage 2, batch S2A (M2, M3, M10): the pre-trade gate (one sender, coded denials, in-flight and resting orders, n/a for a check
+    # whose provider or stage-0 item is missing), its per-check sub-switches, the trading states (a record only), the post-trade and temporal
+    # monitors (alerts only) and the phone's /status and /kill. Each can deny or delay an entry when on, so each ships in 'shadow'.
+    'gate': (('off', 'shadow', 'on'), 'shadow', True, 'אין שער: קווי העצירה, ההשהיה והתקרה של שלב 0 מחליטים לבד',
+             'השער לפני כל פקודה: כל פקודה של הבוט (הליבה, הקציר, קניית הטווח, התנודה, המעבדה, הידנית, מכירת החירום ופקודות הבדיקה) עוברת בשולח אחד '
+             'ובודקת יעד ישן, גודל וכיוון מול התוכנית (כולל פקודות שבדרך ופקודות ממתינות), כסף פנוי, תקרת חשיפה, מינימום, 20 פקודות, תקציב קריאות, '
+             'שעון וצמד. בצל (ברירת המחדל) נרשם "היה נדחה" עם קוד ועם המחיר מול V7ns, ושום פקודה לא משתנה. יציאות לעולם לא נחסמות (רק נחתכות לגבול). '
+             'בדיקה שהספק שלה עוד לא קיים מסומנת "לא רלוונטי" ולא עוברת בשקט'),
+    'states': (('off', 'shadow', 'on'), 'shadow', True, 'אין רישום של מצב מסחר',
+               'מצבי המסחר (פעיל / הקטנה בלבד / עצור) עם הסיבה, מאז מתי וכמה חידושים אוטומטיים נשארו, ותקציב ההפעלות מחדש (3 ב-10 דקות): '
+               'רישום בלבד עד שתחליט מה המשמעות של כפתורי העצירה (C9a). עצירות שלב 0 מחליטות על כל פקודה כמו קודם'),
+    'integrity_mode': (('stage0', 'reducing'), 'stage0', True, 'מצב העצירה שלך (halt_mode) מחליט כמו בשלב 0',
+                       'במצב stage0 (ברירת המחדל) מצב העצירה שבחרת (warn) מחליט כמו קודם; reducing (מעברים אוטומטיים להקטנה בלבד) ייבנה עם מצבי המסחר ורק באישורך'),
+    'post_trade': (('off', 'shadow', 'on'), 'shadow', True, 'אין מעקב זמנים אחרי הפקודות',
+                   'מעקב אחרי הפקודות לאורך זמן: כל פקודה שמוסיפה סיכון מסתיימת בזמן, אין קנייה אחרי עצירה עד שתחדש, כל החלטה של הליבה מבוצעת בחלון שלה, '
+                   'ו"יציאות לעולם לא נחסמו": שומר שמוכיח שכל יציאה יצאה בזמן (ניסיון ראשון בתוך 2 צעדים, ניסיון חי כל N_exit דקות, הושלמה בתוך T_exit), '
+                   'והתאמה מול הבורסה (רצוי מול מה שיש בפועל). בצל: התראות ורישום בלבד, שום פקודה לא משתנה'),
+    'phone': (('off', 'shadow', 'on'), 'shadow', True, 'אין פקודות נכנסות מטלגרם',
+              'פקודות מהטלפון (טלגרם), רק מהצ\'אטים שברשימה: /status עונה מצב (קריאה בלבד); /kill = כפתור העצירה של היום (עצירה ידנית וביטול קניות הבוט). '
+              'בצל /kill נרשם ונענה "לא הופעל"; on רק בלחיצה שלך. שום פקודה לא מעלה סיכון, ו-/stopentry והכפתורים החדשים ממתינים להחלטה C9a'),
+    # V0.11 stage 2, batch S2B (B3: M4, M5, M6, X4 and the D13.2 sentinel): the price collar (D10.4 arm C on the three-source median, O7), the
+    # flow brake and order-flow conservation (D9.6, D8.3), the headroom brake per sleeve with the guardian's audit (D8.6), the venue ladder with
+    # the fee watchdog, and the jump sentinel. Each one that can deny or delay an entry ships in 'shadow'. flow_brake, headroom and venue_freeze
+    # act through a money-rule (or L2) REDUCING that only the owner lifts, so their 'on' waits for the enforced trading states (C9a, like states).
+    'collar': (('off', 'shadow', 'on'), 'shadow', True, 'השהיית המחיר של שלב 0 בלבד (CEX.IO רחוק 2% מ-Bitstamp); מצב השוק רישום בלבד',
+               'רצועת מחיר כפולה לפני כל פקודה שמוסיפה סיכון (D10.4 זרוע C): רצועה 1 סביב הקצה של CEX.IO, רצועה 2 סביב חציון של שלושה מקורות (Bitstamp, '
+               'Binance מתוקן לדולר, האמצע של CEX.IO; כל מקור עם בדיקת טריות משלו), עצירת מהירות (תנועה של יותר מ-2% ב-5 דקות), ומחיר ישן של CEX.IO '
+               '(L1a/L1b של סולם הזירה). הרצועה חד-צדדית: קנייה רחוקה מתחת לשוק ומכירה רחוקה מעליו מותרות. גרסת "Bitstamp לבד" נרשמת לצד (צל). '
+               'השהיית המחיר של 2% נשארת כמו שהיא. בצל: נרשם "היה נדחה" בלבד. on (בלחיצתך, עם השער ובדיקת הרצועה שלו): פקודה שמוסיפה סיכון מחוץ לרצועה '
+               'לא נשלחת; יציאות לעולם לא נחסמות (בגרסה הזו המחיר המתוקן של יציאה נרשם בלבד, וההשהיות של שלב 0 ממשיכות להחזיק אותה)'),
+    'flow_brake': (('off', 'shadow', 'on'), 'shadow', True, 'מתג העצירה האוטומטי של שלב 0 בלבד (12 פקודות בשעה, וסופר גם מכירות)',
+                   'בלם זרימה (D9.6): מה שהבוט שולח מול מה שהבורסה מאשרת (ממוצעים נעים, ובדיקת התאמה של כל שליחה לאישור שלה), שימור זרימה לכל כוונה '
+                   '(D8.3: מה שמולא + מה שעוד חי לא עובר את הכמות המתוכננת + מנה, ומספר פקודות-בת חסום), ותקרת מחזור יומית (פי m מהמוסבר + מנות). '
+                   'ניסיונות יציאה נספרים לדיווח בלבד ולא מזינים אף בלם. בצל: נרשם "היה עובר להקטנה בלבד" ו"היה נדחה". on ייבנה עם מצבי המסחר האכיפים '
+                   '(C9a): בלם שנעצר משוחרר רק על ידך'),
+    'headroom': (('off', 'shadow', 'on'), 'shadow', True, 'השומר בודק רק תקיעה של המנוע והמבצע',
+                 'מרווח מתחת לתקרות שהגדרת מתחת ל-100% ולתקציב של כל מסלול בנפרד (D8.6): החשיפה כולל קניות פתוחות בגודל מלא, מול התקרה פחות הפקודה הגדולה '
+                 'ביותר, ורק כשהיא גם מעבר למה שהתוכנית מסבירה. השומר בודק את אותו דבר מהבורסה עצמה, משווה את הפקודות בבורסה לרישום לפני השליחה, '
+                 'ונותן למבצע 5 דקות אחרי הפעלה. בצל: השומר רושם "היה פועל" בלבד, ולא מבטל דבר. on ייבנה עם מצבי המסחר האכיפים (C9a)'),
+    'venue': (('off', 'on'), 'on', False, 'רישום בריאות הזירה של שלב 0 בלבד (venue_health)',
+              'סולם בריאות הזירה (VEN Q5, ספים קבועים): L1 (מחיר ישן עם פער, היסט שעתי, מרווח רחב) מזין את רצועת המחיר; L2 (פער מתמשך, משיכות חסומות, '
+              'שינוי בתנאים, עמלה שעלתה מעל 0) ו-L3 (חשד לכשל) שולחים התראה בעברית עם רשימת היציאה. רישום והתראות בלבד: לא מוכר ולא מושך לעולם. '
+              'שומר העמלה מתריע כשעמלה שנמדדה במילוי עולה מעל 0 (לא משנה אף פקודה)'),
+    'venue_freeze': (('off', 'shadow', 'on'), 'shadow', True, 'אין הקפאת קניות בגלל אזעקת זירה',
+                     'הקפאת קניות חדשות באזעקת L2 של הזירה (הקטנה בלבד, יציאות ממשיכות). בצל: נרשם "היה מקפיא". on ממתין לאישורך את הסולם והספים שלו (C10) '
+                     'ולמצבי המסחר האכיפים'),
+    'sentinel': (('off', 'shadow'), 'shadow', False, 'אין זקיף קפיצות',
+                 'זקיף קפיצות (D13.2): תנועה של 5 דקות חלקי התנודתיות הצפויה לאותה משבצת; מעל 11.5 בזירה אחת = תקלה בזירה, בשתי זירות = קפיצה אמיתית '
+                 '(היו מורדות קניות ממתינות של המסלולים ל-30 דקות). רישום בלבד, לא משנה אף פקודה'),
 }
-ENFORCE_NOT_YET = {'manifest_guard': ('on',)}      # values reserved for a later batch (refused with code not_yet)
+# the gate's sub-switches, one per check (enforce.gate.<check>): the effective mode of a check is the weaker of the gate's and its own
+GATE_SUB_HE = dict(state='מצב המסחר (M3)', plan='תוכנית טרייה, יעד לא ישן וחלקי הבטיחות של התוכנית', safety='קלטי בטיחות חסרים או ישנים נכשלים סגור (D9.5)',
+                   exch='מינימום ודיוק של הבורסה, בלי פקודת שוק גולמית', side_size='כיוון וגודל מול התוכנית (D8.1)', inflight='פקודות שבדרך ופקודות ממתינות, וביטול קניות כשהיעד יורד (D8.2)',
+                   budget='תקציב המסלול', cash='דולרים פנויים כולל עמלה', exposure='תקרת החשיפה של רשות הסיכון, ומרווח מתחת לתקרות (M6, enforce.headroom)', dup_intent='כפילות כוונה (M8, עוד לא קיים)',
+                   collar='רצועת המחיר (M4, enforce.collar)', flow='בלם הזרימה ושימור הזרימה (M5, enforce.flow_brake)', venue='20 פקודות ותקציב הקריאות של הבורסה', clock='שעון המחשב מול הבורסה',
+                   envelope='המעטפת והאישור (M9, T3, עוד לא קיימים)', pair='רק BTC-USD')
+for _c, _h in GATE_SUB_HE.items():
+    ENFORCE['gate.' + _c] = (('off', 'shadow', 'on'), 'shadow', True, f'הבדיקה {_c} לא נבדקת', f'שער לפני כל פקודה, בדיקה {_c}: {_h}. בצל: נרשם בלבד; off: לא נבדקת')
+ENFORCE_NOT_YET = {'manifest_guard': ('on',), 'states': ('on',), 'integrity_mode': ('reducing',), 'post_trade': ('on',),      # values reserved for a later batch (refused with code not_yet)
+                   'flow_brake': ('on',), 'headroom': ('on',), 'venue_freeze': ('on',)}      # V0.11 S2B: they act through an owner-only REDUCING (M3 'on', C9a)
+# V0.11 stage 2 (S2A): the numeric parameters of the gate, the states and the monitors. They live here and PREREG fixes them; every one is at the
+# design's stated default and is marked uncalibrated until its pre-registered calibration ran. key: (type, default, lo, hi, Hebrew, source)
+PARAMS = {
+    'gate.n_shadow': ('int', 30, 1, 1000, 'מספר החלטות הליבה בצל שהשער צריך לראות לפני "on"', 'M2 (PREREG N_shadow, default 30 [?])'),
+    'gate.settle_s': ('float', 30., 0., 600., 'שניות אחרי סיום פקודה שבהן מילוי מאוחר עוד אפשרי (המתנה, לא דחייה)', 'D8.2 settle_s'),
+    'gate.points_exec': ('float', 110., 1., 200., 'נקודות לדקה שהמבצע רשאי להשתמש בהן (מתוך 150 + 25 לביטולים)', 'M2 check 13 (default [?])'),
+    'gate.points_reserve': ('float', 25., 0., 100., 'נקודות לדקה שמוחזקות לביטולים', 'M2 check 13'),
+    'gate.clock_deny_s': ('float', 15., 1., 300., 'הפרש שעון מהבורסה (שניות) שמעליו אין סיכון חדש', 'M2 check 14 (EXE-R5)'),
+    'gate.clock_alert_s': ('float', 5., 1., 300., 'הפרש שעון מהבורסה (שניות) שמעליו יש אזהרה', 'M2 check 14'),
+    'states.restart_n': ('int', 3, 1, 100, 'מספר ההפעלות מחדש שמותר בחלון לפני מעבר להקטנה בלבד', 'M3 / D9.2 (REL-H6 proposal, default 3 [?])'),
+    'states.restart_window_s': ('float', 600., 10., 86400., 'חלון ההפעלות מחדש בשניות', 'M3 / D9.2 (default 600 s [?])'),
+    'states.n_resume': ('int', 2, 0, 100, 'חידושים אוטומטיים מותרים ב-24 שעות לסיבה של שלמות נתונים', 'M3 (PAT-H10V proposal, default 2 [?])'),
+    'states.t_clear_s': ('float', 900., 0., 86400., 'כמה זמן סיבת שלמות צריכה להיעלם לפני חידוש אוטומטי', 'M3 (default 15 min [?])'),
+    'monitors.n_exit_min': ('float', 5., .5, 240., 'כל כמה דקות יציאה שלא התמלאה צריכה ניסיון חי', 'M10 / 0.3-3 (PREREG N_exit, default 5)'),
+    'monitors.t_exit_min': ('float', 60., 1., 1440., 'תוך כמה דקות מהניסיון הראשון יציאה צריכה להסתיים', 'M10 / 0.3-3 (PREREG T_exit, default 60)'),
+    'monitors.terminal_h': ('float', 6., .1, 168., 'תוך כמה שעות כל פקודה שמוסיפה סיכון מגיעה למצב סופי', 'M10 (d) (the L1a/L1b cap, 6 h)'),
+    'monitors.recon_lots': ('float', 1., .1, 100., 'פער (במנות) בין הרצוי למה שיש בבורסה שמעליו יש התראה', 'M10 / D9.3'),
+    'monitors.recon_cycles': ('int', 2, 1, 1000, 'מספר צעדים רצופים עם פער לפני התראה', 'M10 / D9.3 (converged within 2 cycles)'),
+    # V0.11 stage 2, batch S2B (B3). The collar: D10.4 arm C's a-priori values (c 2, M 24, velocity 2% in 5 minutes) with M4's floors; the venue
+    # ladder's own thresholds are VEN Q5's fixed values (venuewatch.py, not parameters). The flow brake: D9.6's tested values (M5's text names a
+    # 10-minute half-life and r = 3 as defaults; D9.6 is the design that passed). Every one is at its design default until PREREG fixes it.
+    'collar.c': ('float', 2., .5, 10., 'מכפיל הרצועות (c): רצועה 1 = c × חצי המרווח הגדול ב-24 השעות הקודמות, רצועה 2 = c × הפער הגדול ב-M השעות הקודמות', 'D10.4 arm C (c = 2)'),
+    'collar.m_hours': ('int', 24, 1, 168, 'כמה שעות שלמות קודמות קובעות את הרצועות (M)', 'D10.4 arm C (M = 24)'),
+    'collar.w1_floor_bp': ('float', 30., 0., 500., 'רוחב מינימלי של רצועה 1 מעבר לקצה (נקודות בסיס): קנייה עד ask × 1.003', 'M4 band 1 (GIF I10 IOC allowance 0.3%)'),
+    'collar.w2_floor_bp': ('float', 40., 0., 500., 'רוחב מינימלי של רצועה 2 מול מחיר הייחוס (נקודות בסיס)', 'M4 band 2 (w2 = max(40 bp, c2 × basis))'),
+    'collar.vel_pct': ('float', 2., .1, 50., 'עצירת מהירות: תנועה באחוזים בתוך חלון הדקות שמעליה אין סיכון חדש', 'D10.4 arm C (2% in 5 minutes)'),
+    'collar.vel_min': ('int', 5, 1, 60, 'חלון עצירת המהירות בדקות', 'D10.4 arm C (L = 5)'),
+    'collar.bs_max_age_s': ('float', 60., 5., 3600., 'גיל מרבי של מחיר Bitstamp ברצועה 2 (שניות)', 'M4 (Bitstamp at most 60 s old)'),
+    'collar.bn_max_age_s': ('float', 120., 5., 3600., 'גיל מרבי של מחיר Binance ברצועה 2 (שניות)', 'M4 (each source its own staleness; the recorder keeps 120 s)'),
+    'collar.quote_max_age_s': ('float', 60., 5., 3600., 'גיל מרבי של המחיר מ-CEX.IO לפקודה שמוסיפה סיכון (שניות)', 'M4 / D9.5 (a stale safety input fails closed)'),
+    'collar.cool_off_min': ('float', 30., 1., 1440., 'אחרי קפיצה אמיתית בשתי זירות: כמה דקות קניות של המסלולים ממתינות', 'M4 velocity (default 30 minutes)'),
+    'flow.h_min': ('float', 5., .5, 120., 'בלם הזרימה: זמן מחצית של הממוצעים הנעים (דקות; כל דקה מחזור)', 'D9.6 (h = 5 cycles); M5 text default 10 minutes'),
+    'flow.r': ('float', 2., 1.1, 20., 'בלם הזרימה: יחס שליחות לאישורים שמעליו הבלם נעצר', 'D9.6 (r = 2); M5 text default 3'),
+    'flow.s_min': ('float', .3, .01, 20., 'בלם הזרימה: ממוצע שליחות מינימלי לבדיקת היחס', 'D9.6 (E_send >= 0.3)'),
+    'flow.theta': ('float', .5, .05, 20., 'בלם הזרימה: ממוצע ההודעות שלא הותאמו שמעליו הבלם נעצר', 'D9.6 (theta = 0.5)'),
+    'flow.window_s': ('float', 600., 60., 7200., 'שימור זרימה: חלון השווי המתגלגל בשניות', 'M5 (b) / D8.3 (600 s)'),
+    'flow.k_slack': ('int', 2, 0, 50, 'שימור זרימה: פקודות-בת נוספות מעבר לנגזר ממסלול הקוד (שליחות חוזרות אחרי דחייה)', 'M5 (b) k from the code path; D8.3 (2 re-sends)'),
+    'flow.turnover_m': ('float', 2., 1., 20., 'תקרת המחזור היומי: פי כמה מהמוסבר', 'M5 (c) m = 2'),
+    'flow.turnover_k_lots': ('float', 4., 0., 1000., 'תקרת המחזור היומי: כמה מנות מינימום מעבר למוסבר', 'M5 (c) k_lots (PREREG; no design value: 4 [?])'),
+    'headroom.grace_s': ('float', 300., 0., 7200., 'השומר: כמה שניות אחרי שהמבצע סיים את הסנכרון הראשון לפני שפקודה בלי רישום נחשבת', 'M6 (default 5 minutes [?])'),
+    'headroom.apply_s': ('float', 120., 10., 3600., 'השומר: כמה שניות המבצע מקבל ליישם דרישה לפני שהשומר מבטל קניות בעצמו', 'M6 (2 minutes)'),
+    'sentinel.z': ('float', 11.5, 3., 50., 'זקיף הקפיצות: הסף של התנועה ב-5 דקות חלקי התנודתיות הצפויה', 'D13.2 (theta* = 11.50; read as about 11-12)'),
+}
 
 # ---------------------------------------------------------------- live.safety: numbers and enums (bools are read from livebot)
 # key: (type, lo, hi, zero_off, risk, deny)
@@ -216,9 +317,9 @@ def _num(v):
     return x if math.isfinite(x) else None
 
 
-def _e(key, scope, type_, default, he, lo=None, hi=None, zero_off=False, values=None, risk='off', deny=False, off_means=None, since=None, expires=None, interp=None, json_t=None):
+def _e(key, scope, type_, default, he, lo=None, hi=None, zero_off=False, values=None, risk='off', deny=False, off_means=None, since=None, expires=None, interp=None, json_t=None, uncal=False):
     return dict(key=key, scope=scope, type=type_, default=default, he=he, lo=lo, hi=hi, zero_off=zero_off, values=values, risk=risk, deny=deny,
-                off_means=off_means or 'כבוי = ההתנהגות של הגרסה שלפני המתג', since=since, expires=expires, interp=interp, json_t=json_t)
+                off_means=off_means or 'כבוי = ההתנהגות של הגרסה שלפני המתג', since=since, expires=expires, interp=interp, json_t=json_t, uncal=bool(uncal))
 
 
 def _off_means(he):
@@ -286,7 +387,11 @@ def _engine():
 def _small():
     out = {}
     for k, (vals, d, deny, om, he) in ENFORCE.items():
-        out['enforce.' + k] = _e('enforce.' + k, 'enforce', 'mode', d, he, values=vals, risk='down', deny=deny, off_means=om, since=NOW_V, expires='V0.13')
+        md_ = set(vals) <= set(MODES)                # V0.11 S2A: integrity_mode (stage0 / reducing) is an enum with no off-shadow-on direction
+        out['enforce.' + k] = _e('enforce.' + k, 'enforce', 'mode' if md_ else 'enum', d, he, values=vals, risk='down' if md_ else None, deny=deny, off_means=om, since=NOW_V, expires='V0.13')
+    for k, (t, d, lo, hi, he, src) in PARAMS.items():           # V0.11 S2A: the design's defaults, uncalibrated until PREREG fixes them
+        out['param.' + k] = _e('param.' + k, 'param', t, d, he, lo=lo, hi=hi, risk=None, deny=False, since=NOW_V, expires='V0.13', interp=f'{he} ({src}; לא מכויל: ברירת המחדל של התכנון)',
+                               off_means='פרמטר, לא מתג: הערך של התכנון עד שהכיול שנרשם מראש קובע אותו', uncal=True)
     for k, (d, t, lo, hi, he) in GUARDIAN.items():
         out['guardian.' + k] = _e('guardian.' + k, 'guardian', t, d, he, lo=lo, hi=hi, risk=('on' if k == 'dry' else 'off') if t == 'bool' else 'up' if k == 'stall_min' else None)
     for k, (d, he) in MARGIN_EXTRA.items():
@@ -415,11 +520,27 @@ def check_values(prefix, values):
 
 
 def mode(enf, key):
-    """an enforce key's value from a config 'enforce' section (a missing or unknown value: the declared default)"""
+    """an enforce key's value from a config 'enforce' section (a missing or unknown value: the declared default; V0.11 S2A: a value this
+    build reserves for a later batch, ENFORCE_NOT_YET, is read as the default too, so a hand-edited config cannot switch it on)"""
     d = ENFORCE[key][1]
     try: v = (enf or {}).get(key, d)
     except Exception: return d
-    return v if v in ENFORCE[key][0] else d
+    return v if v in ENFORCE[key][0] and v not in (ENFORCE_NOT_YET.get(key) or ()) else d
+
+
+def param(key, conf=None):
+    """V0.11 S2A: a numeric parameter of PARAMS (its design default; a value in conf['params'] only when it validates)"""
+    t, d, lo, hi, _, _ = PARAMS[key]
+    try:
+        v = ((conf or {}).get('params') or {}).get(key)
+        if v is not None and validate('param.' + key, v)['ok']: return int(v) if t == 'int' else float(v)
+    except Exception: pass
+    return d
+
+
+def uncalibrated():
+    """the parameters still at the design's default (for the page and the batch report)"""
+    return sorted('param.' + k for k in PARAMS)
 
 
 # ---------------------------------------------------------------- the policy-relevant config subset (the manifest hashes it, T4)
@@ -487,7 +608,7 @@ def table(live_cfg=None, engine_vals=None, enforce_vals=None, guardian_vals=None
         nm = k.rsplit('.', 1)[-1]; now = None
         if e['scope'] == 'live': now = ls.get(nm, e['default'])
         elif e['scope'] == 'engine': now = (engine_vals or {}).get(nm, e['default'])
-        elif e['scope'] == 'enforce': now = mode(enforce_vals, nm)
+        elif e['scope'] == 'enforce': now = mode(enforce_vals, k[len('enforce.'):])          # V0.11 S2A: a dotted key (gate.<check>)
         elif e['scope'] == 'guardian': now = (guardian_vals or {}).get(nm, e['default'])
         elif e['scope'] == 'limit' and k.startswith('live.'): now = lc.get(k[5:], e['default'])
         elif e['scope'] == 'move':
@@ -496,6 +617,7 @@ def table(live_cfg=None, engine_vals=None, enforce_vals=None, guardian_vals=None
         elif e['scope'] == 'tax': now = str((tax_vals or {}).get(nm) or '')
         else: now = e['default']
         r = {x: e[x] for x in ('key', 'scope', 'type', 'default', 'lo', 'hi', 'zero_off', 'values', 'risk', 'deny', 'off_means', 'since', 'expires', 'interp', 'he')}
+        r['uncal'] = bool(e.get('uncal'))           # V0.11 S2A: a parameter still at the design's default (not calibrated yet)
         r['now'] = now if isinstance(now, (bool, int, float, str, type(None), list, dict)) else str(now)
         r['valid'] = validate(k, now)['ok'] if now is not None or e['default'] is not None else True
         rows.append(r)

@@ -386,6 +386,52 @@ def outbox_loop():
             OB.ingest(f'{HOME}/state/outbox_in.jsonl'); OB.pump(limit=OBX.PUMP_MAX,gap=OBX.GAP_S)       # and what the guardian could not send (its own process)
             w_=2. if OB.configured() and OB.working() and OB.due_count() else 30.      # F4 fix round: a backlog goes out PUMP_MAX at a time, GAP_S apart
         except Exception: log('outbox',traceback.format_exc()[-300:]); w_=30.
+import phone as PHN          # V0.11 stage 2, batch S2A (M3): /status and /kill from the owner's phone (enforce.phone, 'shadow' by default)
+def phone_allow():
+    """the chats the phone commands are taken from: config.json telegram_allow_chats, else the owner's own chat (telegram_chat_id)"""
+    a_=conf.get('telegram_allow_chats')
+    if isinstance(a_,list) and a_: return [str(x) for x in a_]
+    return [str(conf.get('telegram_chat_id'))] if conf.get('telegram_chat_id') else []
+def phone_fetch(off_):
+    if not conf.get('telegram_token'): return []
+    o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/getUpdates?offset={int(off_)}&timeout=20"),timeout=30).read() or b'{}')
+    return (o_.get('result') or []) if o_.get('ok') else []
+def phone_reply(chat_,t_):
+    """a reply is a priority event of the outbox (kept until delivered, before the rest)"""
+    if ES('alert_outbox',True):
+        try: OB.put('reply',str(t_)); OBW.set(); return
+        except Exception: pass
+    tg(str(t_))
+def phone_status():
+    L_=[]
+    for n_,b_ in list(ACCTS.items()):
+        try:
+            sv_=b_.states_view(); gv_=b_.gate_view(); mv_=b_.monitors_view()
+            hs_=', '.join(str(h_.get('kind')) for h_ in (b_.st.get('halts') or [])) or 'אין'; ps_=', '.join((b_.st.get('pauses') or {}).keys()) or 'אין'
+            L_.append(f"{getattr(b_,'label',n_)}: {b_.st.get('mode')} · מצב מסחר (רישום): {sv_.get('he')}{(' ('+', '.join(sv_.get('causes') or [])+')') if sv_.get('causes') else ''} · עצירות: {hs_} · השהיות: {ps_} · "
+                      f"שער ({gv_.get('mode')}): {sum((gv_.get('would') or {}).values())} היה נדחה, {sum((gv_.get('deny') or {}).values())} נדחו · יציאות שלא יצאו בזמן: {mv_.get('pages') or 0}")
+        except Exception as e_: L_.append(f'{n_}: לא נקרא ({type(e_).__name__})')
+    return '📟 מצב הבוט\n'+('\n'.join(L_) if L_ else 'אין חשבונות')
+def phone_kill(why_):
+    """today's stop (STOPPED) on every real-money account: a manual halt that cancels the bot's orders (only the emergency sale and cancels go out)"""
+    out_=[]
+    for n_,b_ in list(ACCTS.items()):
+        if b_.st.get('mode')!='live': continue
+        try: b_.halt('manual',why_,cancel=True); out_.append(n_)
+        except Exception as e_: log('phone kill',n_,type(e_).__name__)
+    return dict(ok=bool(out_),text=('העצירה הופעלה: '+', '.join(out_)+'. קניות הבוט מבוטלות; רק מכירת חירום וביטולים יוצאים. חידוש מהדף בלבד.') if out_ else 'אין חשבון בכסף אמיתי לעצור')
+PHONE=PHN.Phone(f'{HOME}/state/phone.json',mode=lambda: EN('phone'),allow=phone_allow,fetch=phone_fetch,reply=phone_reply,status_fn=phone_status,kill_fn=phone_kill,log=lambda *a: log(*a))
+try: OB.prio=EN('phone')!='off'
+except Exception: pass
+def phone_loop():
+    """V0.11 stage 2 (S2A): polls the owner's Telegram bot for /status and /kill (long poll); idle while enforce.phone is off or no token"""
+    while True:
+        try:
+            OB.prio=EN('phone')!='off'            # the minimal priority outbox: state changes, money alerts and replies first
+            if EN('phone')=='off' or not conf.get('telegram_token'): time.sleep(30); continue
+            PHONE.poll_once()
+        except Exception: log('phone',traceback.format_exc()[-300:]); time.sleep(30)
+        time.sleep(2)
 TG_TOKEN_RE=RE_.compile(r'^\d{5,12}:[A-Za-z0-9_-]{30,64}$'); TG_CHAT_RE=RE_.compile(r'^(-?\d{3,20}|@[A-Za-z0-9_]{5,32})$')
 def tg_find_chat(token):
     """V0.11 F4 (FB-15): the chat of the last message the owner sent to his bot (getUpdates), so the setup needs only the token and one
@@ -3137,15 +3183,35 @@ def book_depth(side):
         bk=cex_book_now()
         return EXE.depth_from_book(bk,side) if bk else None
     except Exception: return None
-def ref_extra():
+REFVOL={'day':None,'v':None}
+def ref_vol(I_):
+    """V0.11 stage 2 (S2B, D13.2): the jump sentinel's inputs, once a UTC day from the engine's Bitstamp 5-minute bars: the 288 slot shares of the
+    daily variance (trailing 365 days) and sigma_day, a log-HAR forecast of the day's 5-minute realized volatility (refprice.vol). None while
+    enforce.sentinel is off or the history is short; never raises."""
+    if EN('sentinel')=='off' or not I_: return None
+    d_=time.strftime('%Y-%m-%d',time.gmtime())
+    if REFVOL['day']!=d_:
+        REFVOL['day']=d_
+        try:
+            import refprice as RFP
+            b5_=I_['b5'].close.iloc[-(400*288):]
+            REFVOL['v']=RFP.vol(list(zip((b5_.index.as_unit('s').asi8).tolist(),b5_.values.astype(float).tolist())))
+        except Exception: log('ref vol',traceback.format_exc()[-300:]); REFVOL['v']=None
+    return REFVOL['v']
+def ref_extra(I_=None):
     """V0.06: what every plan carries for the order record (livebot._life): the Binance and Bitstamp mids from the recorder when fresh, and
-    the dollar-shekel rate when the user keeps one (config.json tax.usd_ils, or data/collect/usd_ils.csv: t,rate). Never raises."""
+    the dollar-shekel rate when the user keeps one (config.json tax.usd_ils, or data/collect/usd_ils.csv: t,rate). Never raises.
+    V0.11 stage 2 (S2B): plan['ref']['vol'], the jump sentinel's daily inputs (ref_vol), when enforce.sentinel is not off."""
     out={}
     try:
         R_=(getattr(REC[0],'book_now',None) or {}) if REC[0] else {}; ref_={}
         for v_ in ('binance','bitstamp'):
             b_=R_.get(v_)
             if b_ and time.time()-float(b_.get('t') or 0)<=120 and b_.get('bid') and b_.get('ask'): ref_[v_]=round((float(b_['bid'])+float(b_['ask']))/2,2)
+        try:
+            v_=ref_vol(I_)
+            if v_: ref_['vol']=v_
+        except Exception: pass
         if ref_: out['ref']=ref_
     except Exception: pass
     try:
@@ -3489,6 +3555,13 @@ def px_feed_once():
         if p_:
             # 9.9.2: stamped with the time the last trade arrived (9.9.1 stamped 'now', so a dead stream looked fresh to the executor)
             for b_ in list(ACCTS.values()): b_.px_live=(float(p_),float(S.get('last_trade_rx') or 0))
+            if EN('collar')!='off' or EN('venue')!='off' or EN('sentinel')!='off':
+                # V0.11 stage 2 (S2B, M4 / X4): the recorder's Binance and Bitstamp mids with the time the recorder had them (a dead stream looks stale)
+                R_=(getattr(REC[0],'book_now',None) or {}) if REC[0] else {}; rl_={}
+                for v_ in ('binance','bitstamp'):
+                    b_=R_.get(v_)
+                    if b_ and b_.get('bid') and b_.get('ask'): rl_[v_]=(round((float(b_['bid'])+float(b_['ask']))/2,2),float(b_.get('t') or 0))
+                for b_ in list(ACCTS.values()): b_.ref_live=rl_
             if ES('margin_px_live'):          # 9.9.3: the margin accounts get the same live price and stamp (they used the 5-minute bar)
                 for mb_ in list(MARG.values()): mb_.px_live=(float(p_),float(S.get('last_trade_rx') or 0))
     except Exception: pass
@@ -3744,6 +3817,8 @@ def heartbeat_loop():
         try: ops_call('trail',trail_tick,quiet=True)            # V0.11 stage 1 (MB1A, T4): the manifest, once an hour (a record)
         except Exception: pass
         try: ops_call('venue meta',venue_meta_daily,quiet=True)
+        except Exception: pass
+        try: ops_call('venue watch',venue_watch_hourly)          # V0.11 stage 2 (S2B, X4): L2b, L2c, L3 from keyless public endpoints (records and alerts only)
         except Exception: pass
         try: ops_call('venue health',venue_health_hourly)
         except Exception: log('venue health',traceback.format_exc()[-300:])
@@ -4192,6 +4267,10 @@ def mainloop():
     threading.Thread(target=init_aware,args=(m0,),daemon=True).start(); SUP.keep('aware',aware_loop)
     C[0]=Collector(HOME,run); C[0].start()
     for n_,b_ in list(ACCTS.items()): SUP.keep('live_'+n_,b_.run,want=lambda b_=b_: not b_.stop and ACCTS.get(b_.name) is b_)
+    # V0.11 stage 2 (S2A, M3 / D9.2): a restarted account thread counts against that account's restart budget, and the budget's hang check
+    # runs here, outside the accounts' own loops (a record while enforce.states is a record)
+    SUP.on_restart=lambda n_: (ACCTS.get(n_[5:]).restart_note('thread','thread_restart') if str(n_).startswith('live_') and ACCTS.get(n_[5:]) is not None else None)
+    SUP.watchers.append(lambda: [b_.states_watch() for b_ in list(ACCTS.values())])
     for n_,b_ in list(MARG.items()): SUP.keep('margin_'+n_,b_.run,want=lambda b_=b_: not b_.stop and MARG.get(b_.name) is b_)
     X7['accounts_started']=True
     v_=VF.load(HOME)
@@ -4275,7 +4354,7 @@ def mainloop():
             dq_,sp_,stx_,rk_,bparts_=bar_safety(m,q,bar,pr,px)
             extra_=dict(cycle_id=CYC['id'],dq=dq_,surprise=sp_,**({'state':stx_} if stx_ else {}),**x28_extra())      # 9.9.24: lessons, stamp, realizable (read from memory)
             extra_['parts']=plan_parts(bparts_); CYC['parts']=extra_['parts']      # V0.11 (S0-13, S0-15): which part of the plan was made, failed or is off
-            extra_.update(ref_extra())                 # V0.06: ref (other venues' mids) and usd_ils, for the orders' record (livebot._life)      # 9.9.24: lessons, stamp, realizable (read from memory)
+            extra_.update(ref_extra(I_))               # V0.06: ref (other venues' mids) and usd_ils, for the orders' record (livebot._life); V0.11 S2B: + the sentinel's vol      # 9.9.24: lessons, stamp, realizable (read from memory)
             c=core=lots=0.; Vd_=None; ch=None; tv=None; act=[]; closed=openl=None; led=pd.DataFrame(); t3=None; V3=V4v=V5v=V6v=V7v=None; car=None; ch3=ch4=ch5=ch6=None     # V0.11 stage 1 (FB-2): ICMP (the comparisons not yet alarmed) is emptied by integrity_alarms, not here
             money_ok=money_plans(m,pr,I_,F_,px,bar,extra_,rk_)      # V0.11 (S0-16): the money block, moved unchanged (and a twin that did not load is a failure)
             tk('live_plan'); money_done=True; money_path_done(bar,money_ok)
@@ -5508,6 +5587,15 @@ def trail_account(name_,op_):
 def trail_view():
     v_=ALG.view(HOME); v_['enforce']={k_:EN(k_) for k_ in POL.ENFORCE}
     v_['guards']={n_:(b_.guard_view() if hasattr(b_,'guard_view') else None) for n_,b_ in list(ACCTS.items())}
+    # V0.11 stage 2 (S2A): the gate, the trading states and the monitors of every account (records)
+    v_['gate']={n_:(b_.gate_view() if hasattr(b_,'gate_view') else None) for n_,b_ in list(ACCTS.items())}
+    v_['states']={n_:(b_.states_view() if hasattr(b_,'states_view') else None) for n_,b_ in list(ACCTS.items())}
+    v_['monitors']={n_:(b_.monitors_view() if hasattr(b_,'monitors_view') else None) for n_,b_ in list(ACCTS.items())}
+    # V0.11 stage 2 (S2B): the collar with the venue ladder and the sentinel, the flow brake and the headroom of every account (records)
+    v_['collar']={n_:(b_.collar_view() if hasattr(b_,'collar_view') else None) for n_,b_ in list(ACCTS.items())}
+    v_['flow']={n_:(b_.flow_view() if hasattr(b_,'flow_view') else None) for n_,b_ in list(ACCTS.items())}
+    v_['headroom']={n_:(b_.headroom_view() if hasattr(b_,'headroom_view') else None) for n_,b_ in list(ACCTS.items())}
+    v_['venuewatch']=(rjson(f'{HOME}/state/venuewatch.json',{}) or {}).get('last')
     return v_
 def trail_approve(b):
     """the owner approves the running code and settings (after an upgrade, a restore or a change by another path): consent 'manifest'"""
@@ -5854,6 +5942,62 @@ def venue_agg_job():
         a_=VAG.aggregate(HOME)
         if a_: log('book aggregates',a_)
     except Exception: log('book aggregates',traceback.format_exc()[-300:])
+VWX={'h':None,'d':None}
+LEGAL_URLS=(('terms','https://cex.io/legal/terms'),('privacy','https://cex.io/legal/privacy'))
+def venue_watch_hourly(fetch=None,now=None):
+    """V0.11 stage 2 (S2B, X4, enforce.venue on: records and alerts only): once an hour the keyless get_processing_info (L2b: BTC on bitcoin, or
+    every cheap chain of USDC and USDT, closed for more than 6 hours) and get_pairs_info (L3: BTC-USD gone), once a day the Terms and the Privacy
+    Policy (L2c: a changed "Last update" line, a withdrawal-only or wind-down text); L3 also when L2a (the main account's ladder) and L2b held
+    together for 24 hours. The state is state/venuewatch.json; an alarm is said to the owner with the exit checklist. It never sells, never
+    withdraws and never places or cancels an order. fetch: (kind, arg) -> the answer (tests); the default calls the public endpoints."""
+    if EN('venue')=='off': return None
+    import venuewatch as VWM
+    now=time.time() if now is None else now; h_=int(now//3600); d_=int(now//86400)
+    if VWX['h']==h_ and fetch is None: return None
+    VWX['h']=h_; W=rjson(f'{HOME}/state/venuewatch.json',{}) or {}
+    def get_(kind,arg=None):
+        if fetch is not None: return fetch(kind,arg)
+        try:
+            if kind=='processing': return CEXPUB().pub('get_processing_info',{})
+            if kind=='pairs': return set(CEXPUB().pairs().keys())
+            if kind=='legal':
+                r_=urllib.request.urlopen(urllib.request.Request(arg,headers={'User-Agent':'btc-bot-venuewatch'}),timeout=20).read()
+                return r_.decode('utf-8','replace')
+        except Exception: return None
+    out=dict(t=int(now))
+    l2b_=VWM.l2b_step(W,get_('processing'),now); out['l2b']=l2b_
+    pairs_=get_('pairs')
+    ch_=[]
+    if W.get('legal_d')!=d_:
+        W['legal_d']=d_
+        for nm_,u_ in LEGAL_URLS:
+            x_=VWM.l2c_step(W,nm_,get_('legal',u_),now)
+            if x_: ch_.append(x_)
+    l2a_=bool(((LVB.st.get('venue_l') or {}).get('flags') or {}).get('l2a')) if LVB is not None else False
+    l3_=VWM.l3_step(W,l2a_,l2b_,pairs_,now); out.update(l3=l3_,l2a=l2a_,l2c=ch_)
+    try:
+        # the executor records the L2 buy freeze it would make (enforce.venue_freeze 'shadow'); the owner is told here (tell=False there)
+        if LVB is not None:
+            if l2b_: LVB._venue_l2('l2b',f"{VWM.HE['l2b']} ({W.get('l2b_why')})",tell=False)
+            else: LVB.venue_l2_clear('l2b')
+            for x_ in ch_:
+                LVB.venue_l2_clear('l2c'); LVB._venue_l2('l2c',f"{VWM.HE['l2c']} ({x_.get('page')})",tell=False)
+    except Exception: log('venue watch freeze record',traceback.format_exc()[-300:])
+    try:
+        if l2b_ and not W.get('l2b_told'): W['l2b_told']=int(now); tg(f"⚠️ סולם הזירה: {VWM.HE['l2b']} ({W.get('l2b_why')}). {VWM.CHECKLIST}")
+        elif not l2b_: W.pop('l2b_told',None)
+        for x_ in ch_: tg(f"⚠️ סולם הזירה: {VWM.HE['l2c']} ({x_.get('page')}: {', '.join(x_.get('new') or [])}{' · הודעת משיכה בלבד / סגירה' if x_.get('notice') else ''}). קרא את ההודעה; אם החשבון שלך מושפע, הבוט נכנס ל-L2. {VWM.CHECKLIST}")
+        if l3_ and not W.get('l3_told'): W['l3_told']=int(now); tg(f"🛑 סולם הזירה: {VWM.HE['l3']} ({W.get('l3_why')}). הפסק לסחור ב-CEX.IO ומשוך הכול ליעדים שאישרת מראש (הבוט לא מוכר ולא מושך). {VWM.CHECKLIST}")
+        elif not l3_: W.pop('l3_told',None)
+    except Exception: log('venue watch tell',traceback.format_exc()[-300:])
+    W['last']=out
+    try: wjson(f'{HOME}/state/venuewatch.json',W)
+    except Exception: pass
+    return out
+def CEXPUB():
+    """a keyless CEX.IO client for the public endpoints (BOT_CEX_PUBLIC in tests points nowhere)"""
+    import cexapi as CXA
+    return CXA.CexSpot()
 def venue_health_hourly():
     """V0.06: one line an hour of the venues' health (venueagg.health_row), and the money path's data alerts once a day"""
     h_=time.strftime('%Y-%m-%d %H',time.gmtime())
@@ -6663,6 +6807,11 @@ def control_view():
                                     restarts=len((LVB.st.get('perf_segments') or []) if LVB else [])))
     put('migrate',lambda: dict())
     put('rules_edit',lambda: dict(mode=MV()['mode'],min_move_pct=MV()['min_move_pct'],pending=len([k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith('rules:')])))      # V0.11 stage 1 (P58)
+    # V0.11 stage 2 (S2A): the gate (mode, would-deny counts by code, the n/a checks), the trading state it would assign (a record), the monitors' pages, the phone
+    put('gate_states',lambda: dict(gate=(b_.gate_view() if b_ is not None and hasattr(b_,'gate_view') else None),states=(b_.states_view() if b_ is not None and hasattr(b_,'states_view') else None),
+                                   monitors=(b_.monitors_view() if b_ is not None and hasattr(b_,'monitors_view') else None),phone=PHONE.view() if 'PHONE' in globals() else None,
+                                   collar=(b_.collar_view() if b_ is not None and hasattr(b_,'collar_view') else None),flow=(b_.flow_view() if b_ is not None and hasattr(b_,'flow_view') else None),
+                                   headroom=(b_.headroom_view() if b_ is not None and hasattr(b_,'headroom_view') else None)))      # V0.11 stage 2 (S2B): B3's records
     put('backup_keys',lambda: dict())
     put('account_remove',lambda: dict(accounts=list(ACCTS.keys())))
     put('liquidate',lambda: dict(on=st_.get('mode')=='live',state=st_.get('mode') or 'off',halts=hl_,block=(b_.LIQ_OFF if b_ else 'אין חשבון אמיתי') if (st_.get('mode') or 'off')=='off' and (not b_ or b_.safe('liq_off_refuse',True)) else None))      # V0.10: off = nothing to sell through
@@ -8941,6 +9090,7 @@ if __name__=='__main__':
     for n_,f_ in (('pulse',pulse_loop),('heartbeat',heartbeat_loop),('px_feed',px_feed_loop),('snapshots',snap_loop),('missed',missed_loop),('x28',x28_sched)): SUP.keep(n_,f_)
     SUP.keep('telegram',tg_loop)
     if ES('alert_outbox',True): SUP.keep('outbox',outbox_loop)          # V0.11 F4 (FB-15): the critical-event outbox
+    SUP.keep('phone',phone_loop)          # V0.11 stage 2 (S2A, M3): /status and /kill from the phone (enforce.phone)
     if TL.BACKUP_CFG.get('sure',True): SUP.keep('backup',backup_loop)   # V0.11 F4 (FB-17): the first backup 2 minutes after the start, then daily
     RPT[0]=SCX.Reporter(HOME,conf.get("telegram_report_hour",6)); RPT[0].hour=int(RPT[0].st.get("hour",RPT[0].hour)); ALR[0]=SCX.Alerts(HOME); SUP.keep('report',report_loop); SUP.keep('selfcheck',selfcheck_loop)
     threading.Thread(target=srv.serve_forever,daemon=True).start(); log(f'report page: http://127.0.0.1:{PORT}')

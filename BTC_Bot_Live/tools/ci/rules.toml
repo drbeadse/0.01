@@ -37,3 +37,12 @@ disk_floor_gb = 5
 mode = "block"
 folders = "research_V0.11"                       # checked folders (comma-separated; every research_* folder created after V0.11 is added)
 legacy = "report"         # the research folders older than V0.11 (made before this rule; their history is reported, never failing)
+
+[switchcov]               # D3 (V0.11 stage 2, S2A): tools/ci/switchcov.py (every switch read is declared; every new switch tested off and on; none expired)
+mode = "report"           # "report" in V0.11 (the design's default); "block" from V0.12
+
+[gapreg]                  # D4 (V0.11 stage 2, S2A): tools/ci/gapreg.py (gate codes registered, fault registry covered or listed, new switches documented)
+mode = "block"
+codes = "block"           # an unregistered gate code (the design: block)
+docs = "block"            # a new switch without its _doc text (the design: block)
+faults = "report"         # a fault class whose catching check is n/a in this build is listed (report)

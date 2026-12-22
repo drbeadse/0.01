@@ -117,6 +117,8 @@ const A={
   pre:s=>{const k=s.candidates||[];return !k.length?'אין תיקייה קודמת עם מצב להמשיך ממנה':(k.length>1?'יש כמה תיקיות שאפשר להמשיך מהן: בחר אחת בטבלת ההתקנות למטה ("המשך מכאן")':null)},
   ask:s=>{const x=(s.candidates||[])[0];return x?'להמשיך מ-'+x.name+' (גרסה '+x.version+')? הבוט שם ייעצר, המצב, הנתונים, המפתחות וההגדרות שלו יעברו לכאן, והבוט הזה יופעל מחדש.':null}},
  rules_edit:{link:'/rules'},
+ /* V0.11 stage 2 (S2A): the gate, the trading states and the monitors: a reading row (the switches are on the rules page) */
+ gate_states:{link:'/rules'},
  quarantine_keys:{link:'#inst'},
  stop_other:{link:'#inst'},
  perf_restart:{run:c=>lp('perf_restart',{confirm:c}),runtxt:'התחל למדוד מעכשיו'},
@@ -140,6 +142,12 @@ function stateText(k,s){
  if(k=='experiment')return s.on?('פעיל: '+s.id):'אין';
  if(k=='route_accept')return s.waiting?s.waiting+' ממתינות':'אין הצעות';
  if(k=='autonomy')return 'רמה '+(s.level||0);
+ if(k=='gate_states'){const g=s.gate||{},t=s.states||{},m=s.monitors||{},w=Object.values(g.would||{}).reduce((a,b)=>a+b,0),d=Object.values(g.deny||{}).reduce((a,b)=>a+b,0),na=Object.keys(g.na||{});
+  return 'שער: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[g.mode]||g.mode||'—')+' · '+w+' היו נדחות'+(d?' · '+d+' נדחו':'')+(na.length?' · לא רלוונטי: '+na.join(', '):'')+' · מצב מסחר (רישום): '+(t.he||'—')+((t.causes||[]).length?' ('+t.causes.join(', ')+')':'')+(t.resumes_left!=null?' · חידושים שנשארו '+t.resumes_left:'')+' · יציאות שלא יצאו בזמן: '+(m.pages||0)
+  /* V0.11 stage 2 (S2B): the collar, the venue ladder, the flow brake and the headroom (records) */
+  +(()=>{const c=s.collar||{},f=s.flow||{},h=s.headroom||{},v=c.venue||{},fl=v.flags||{},on=Object.keys(fl).filter(k=>fl[k]&&!k.includes('_'));
+   return (c.mode?' · רצועת מחיר: '+({shadow:'צל',on:'אוכפת',off:'כבויה'}[c.mode]||c.mode)+(c.w2_bp!=null?' ('+c.w2_bp+' נ״ב)':''):'')+(v.mode&&v.mode!='off'?' · סולם הזירה: '+(on.length?on.join(', '):'תקין'):'')
+    +(f.mode?' · בלם זרימה: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[f.mode]||f.mode)+(f.trips?' ('+f.trips+' היו עוצרים)':''):'')+(h.mode?' · מרווח: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[h.mode]||h.mode):'')})()}
  if(k=='rules_edit')return 'התנועה המינימלית: '+(s.mode||'—')+' · '+(s.min_move_pct==null?'—':s.min_move_pct+'%')+(s.pending?' · '+s.pending+' שינויים ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k.startsWith('margin_')&&s.exists===false)return "אין חשבון מרג'ין";
  if(k=='margin_live')return s.on?'כסף אמיתי':(s.state||'—');

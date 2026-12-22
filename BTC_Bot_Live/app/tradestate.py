@@ -231,3 +231,134 @@ def summary(g):
                 causes={k: {x: c.get(x) for x in ('src', 'kind', 't', 'last', 'why', 'stale')} for k, c in (g.get('causes') or {}).items()},
                 holds=g.get('holds'), overrides=g.get('overrides'), approvals=len(g.get('approvals') or {}), ewma={k: round(float(e.get('v') or 0), 6) for k, e in (g.get('ewma') or {}).items()},
                 lost=g.get('lost') or [], enforced=False)
+
+
+# ================================================================ V0.11 stage 2, batch S2A (M3 of the design): the trading states, a record only
+"""ACTIVE / REDUCING / HALTED / STOPPED with cause codes. Every existing halt, pause and kill of stage 0 maps onto a cause; the state is the
+pure function assign() of the causes, and transition() is the exhaustive transition table. While enforce.states is 'shadow' (the default;
+'on' waits for the owner's decision C9(a)) and enforce.integrity_mode is 'stage0', nothing here decides an order: LiveBot._states_step
+records the state the policy would assign (a would_transition record, kind 'would'), and the stage-0 halt, pause, kill-switch, S0-11 and
+S0-17 paths decide every order exactly as before. RestartBudget is D9.2's restart budget (R restarts in T seconds per loop; the failure that
+would need restart R + 1 escalates to a data-integrity REDUCING, exits allowed); resume_allowed() is the automatic-resume cap (N_resume per
+rolling 24 h after the cause cleared for T_clear; the next resume needs the owner). Money-rule causes never resume by themselves."""
+ACTIVE, REDUCING, HALTED, STOPPED = 'ACTIVE', 'REDUCING', 'HALTED', 'STOPPED'
+STATES = (ACTIVE, REDUCING, HALTED, STOPPED)
+RANK = {ACTIVE: 0, REDUCING: 1, HALTED: 2, STOPPED: 3}
+# cause -> (kind, state). integrity: data causes (resume by themselves within the cap); money: only a consent ticket; halt: HALTED; owner: STOPPED
+CAUSES = dict(
+    feed=('integrity', REDUCING), plan=('integrity', REDUCING), dq=('integrity', REDUCING), price=('integrity', REDUCING), api=('integrity', REDUCING),
+    guards=('integrity', REDUCING), sync=('integrity', REDUCING), restart_budget=('integrity', REDUCING), l1a=('integrity', REDUCING), l1b=('integrity', REDUCING),
+    l2=('integrity', REDUCING),
+    balance=('money', REDUCING), unknown=('money', REDUCING), kill=('money', REDUCING), flow=('money', REDUCING), conservation=('money', REDUCING),
+    turnover=('money', REDUCING), headroom=('money', REDUCING), collar=('money', REDUCING), pnl=('money', REDUCING), envelope=('money', REDUCING),
+    exposure=('money', REDUCING), loss_stop=('money', REDUCING), guard_fallback=('money', REDUCING), manifest_pending=('owner_approval', REDUCING),
+    demand_integrity=('integrity', REDUCING), demand_money=('money', REDUCING),
+    twin=('twin', REDUCING), manifest=('halt', HALTED), tripwire=('halt', HALTED), manual=('owner', STOPPED), exit=('owner', STOPPED), unreadable=('owner', STOPPED))
+HE_STATE = {ACTIVE: 'פעיל', REDUCING: 'הקטנה בלבד', HALTED: 'עצור (רק יציאות)', STOPPED: 'עצור בידיך'}
+
+
+def assign(causes):
+    """the state for a set of cause names: the most restrictive of their states (an unknown cause is a money-rule REDUCING: fail closed).
+    Returns (state, [the causes of that state])."""
+    best = ACTIVE; why = []
+    for c in sorted(set(causes or ())):
+        k, s = CAUSES.get(c, ('money', REDUCING))
+        if RANK[s] > RANK[best]: best, why = s, [c]
+        elif s == best and s != ACTIVE: why.append(c)
+    return best, why
+
+
+def kind_of(c): return CAUSES.get(c, ('money', REDUCING))[0]
+
+
+def transition(state, event, cause=None, owner=False):
+    """the transition table: the next state for (state, event). Events: 'cause' (a cause appears), 'clear' (a cause cleared; an automatic
+    resume only for an integrity cause, owner=False), 'owner_resume' (a consent ticket), 'owner_stop', 'owner_kill'. An automatic
+    transition never moves toward more risk except the bounded automatic resume of a data-integrity REDUCING; HALTED and STOPPED never end
+    by themselves."""
+    if state not in STATES: return state
+    if event == 'owner_stop': return STOPPED
+    if event == 'owner_kill': return STOPPED          # until C9(a) maps /kill to HALTED, the owner's kill is today's stop
+    if event == 'owner_resume': return ACTIVE if owner else state
+    if event == 'cause':
+        s = CAUSES.get(cause, ('money', REDUCING))[1]
+        return s if RANK[s] > RANK[state] else state
+    if event == 'clear':
+        if state == REDUCING and kind_of(cause) == 'integrity' and not owner: return ACTIVE
+        if state == REDUCING and owner: return ACTIVE
+        return state
+    return state
+
+
+def allows(state, order_kind):
+    """what a state lets out: exits, protective orders, cancels and the emergency sale in every state (HALTED never blocks an exit, the
+    F24 lesson); a risk-adding order only in ACTIVE. STOPPED keeps the stage-0 meaning of the owner's stop: only the emergency sale and
+    cancels (exits are held there by the owner's choice, not by a mechanism)."""
+    if order_kind in ('cancel', 'liq'): return True
+    if state == STOPPED: return False
+    if order_kind in ('exit', 'protective'): return True
+    return state == ACTIVE
+
+
+class RestartBudget:
+    """D9.2: an OTP-style restart budget per supervised loop. failed(loop, t) counts a failure (an exception escaping a step, or a hang that
+    watch() found); while fewer than R restarts happened within T seconds the loop is restarted ('restart'); the failure that would need
+    restart R + 1 inside T escalates ('escalate': the account would go to a data-integrity REDUCING, exits allowed) and the loop is left as
+    it is (a later failure is 'escalated'). ok(loop, t) records a completed step. State is a plain dict, persisted with the guard state."""
+
+    def __init__(self, R=3, T=600., hang_s=90., state=None):
+        self.R = int(R); self.T = float(T); self.hang_s = float(hang_s)
+        self.s = state if isinstance(state, dict) else {}
+        self.s.setdefault('loops', {}); self.s.setdefault('escalated', None)
+
+    def _L(self, n): return self.s['loops'].setdefault(str(n), dict(last_ok=None, restarts=[], fails=0))
+
+    def ok(self, loop, t): self._L(loop)['last_ok'] = float(t)
+
+    def failed(self, loop, t, why='exception'):
+        L = self._L(loop); t = float(t); L['fails'] = int(L.get('fails') or 0) + 1
+        L['restarts'] = [x for x in L.get('restarts') or [] if x > t - self.T]
+        if len(L['restarts']) >= self.R:
+            if self.s.get('escalated') is None: self.s['escalated'] = dict(t=round(t, 3), loop=str(loop), why=str(why)[:120], n=len(L['restarts']))
+            return 'escalated' if self.s['escalated'].get('t') != round(t, 3) else 'escalate'
+        L['restarts'].append(t); L['last_ok'] = t
+        return 'restart'
+
+    def watch(self, t):
+        """the hang check, run outside the supervised loops: [(loop, action)] for each loop with no completed step for more than hang_s"""
+        out = []
+        for n, L in list(self.s['loops'].items()):
+            if L.get('last_ok') is None: continue
+            if float(t) - float(L['last_ok']) > self.hang_s: out.append((n, self.failed(n, t, 'hang')))
+        return out
+
+    def owner_clear(self): self.s['escalated'] = None; [L.update(restarts=[]) for L in self.s['loops'].values()]
+
+    def escalated(self): return self.s.get('escalated')
+
+
+def resume_allowed(resumes, now, cleared_since, n_resume=2, t_clear=900., window_s=86400.):
+    """the automatic-resume cap (M3, the NYSE re-enable cap): a data-integrity REDUCING may resume by itself only when its cause has been
+    clear for t_clear seconds, and only n_resume times in any rolling window_s; the next one needs the owner. Returns (ok, why)."""
+    recent = [x for x in (resumes or []) if float(now) - float(x) < float(window_s)]
+    if cleared_since is None or float(now) - float(cleared_since) < float(t_clear): return False, 'wait_clear'
+    if len(recent) >= int(n_resume): return False, 'needs_owner'
+    return True, None
+
+
+def stage0_causes(st, pauses=None, entry_fresh=None):
+    """the causes stage 0's own state names now (the halts, the pauses, the kill switch's entry block): a pure reading of the books, nothing
+    is moved. The expectation floor is not a cause (it is a drawdown entry brake: M3)."""
+    s = st or {}; out = set()
+    for h in s.get('halts') or []:
+        if not isinstance(h, dict): continue
+        k = h.get('kind')
+        if k == 'expect': continue
+        if k == 'kill':
+            if entry_fresh is None or entry_fresh(h): out.add('kill')
+            continue
+        if h.get('entry_only') and k not in ('twin',) and entry_fresh is not None and not entry_fresh(h): continue
+        if k in CAUSES: out.add(k)
+    for k in (pauses if pauses is not None else (s.get('pauses') or {})):
+        if k in ('feed', 'plan', 'dq', 'price', 'api', 'guards'): out.add(k)
+    return out

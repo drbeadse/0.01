@@ -99,6 +99,51 @@ GATES = dict(
     # bought it on live prices (live.safety.hv_gate_ledger): one what-would-have-happened record per skipped lot, with its dollars and fill price.
     # H61 fix round: kind 'would' (as loss_stop_would): priced in the ledger, never a gate of a lost rise (it split hv_test_fail's dollars in half)
     hv_test_would=_g('(צל) קציר טווח: קנייה של הסולם שהמבחן R3 עצר (מה שהייתה קונה)', 'rule', kind='would'))
+# V0.11 stage 2, batch S2A (M2): the pre-trade gate's codes (pretrade.HE, one per reason; the gate's own Hebrew), each as a gate it enforces
+# (only once the owner turned enforce.gate and that check's sub-switch on) and as a shadow record of what it would have denied, waited or cut
+# ('_would': priced in the ledger, never a gate of a lost rise); gate_na: a check whose provider or stage-0 item is missing in this build
+# (a note: it denies nothing and passes nothing in silence). M3 / M10 (enforce.states, enforce.post_trade): their shadow records.
+_GATE_LAYER = dict(state='risk', plan='data', safety='data', exch='exchange', side_size='rule', inflight='rule', budget='budget', cash='budget', exposure='risk', dup_intent='rule',
+                   collar='data', flow='risk', venue='exchange', clock='data', envelope='rule', pair='exchange')
+try:
+    import pretrade as _PT
+    for _c, _h in _PT.HE.items():
+        _l = _GATE_LAYER.get(_PT.CODE_CHECK.get(_c, 'safety'), 'risk')
+        GATES[_c] = _g('שער לפני פקודה: ' + _h, _l, kind='cut' if _c in ('G_CUT', 'G_STOP_INV') else 'block')
+        GATES[_c + '_would'] = _g('(צל) שער לפני פקודה: ' + _h, _l, kind='would')
+except Exception:          # the report never fails on the gate module (the gate codes then show as unregistered, as an old version's would)
+    pass
+GATES.update(
+    gate_na=_g('שער לפני פקודה: בדיקה שהספק שלה עוד לא קיים בגרסה הזו ("לא רלוונטי", לא עוברת בשקט)', 'rule', kind='note'),
+    state_would=_g('(צל) מצבי המסחר: היה עובר מצב (הקטנה בלבד או עצור), רישום בלבד', 'risk', kind='would'),
+    restart_budget_would=_g('(צל) תקציב ההפעלות מחדש נגמר: היה עובר להקטנה בלבד (יציאות ממשיכות)', 'data', kind='would'),
+    resume_cap_would=_g('(צל) תקרת החידושים האוטומטיים: החידוש הבא היה ממתין לך', 'data', kind='note'),
+    mon_terminal=_g('מעקב זמנים: פקודה שמוסיפה סיכון לא הגיעה למצב סופי בזמן (התראה)', 'exchange', kind='note'),
+    mon_buy_after_halt=_g('מעקב זמנים: קנייה נשלחה אחרי עצירה בלי חידוש שלך (התראה)', 'risk', kind='note'),
+    mon_decision_late=_g('מעקב זמנים: החלטת ליבה לא בוצעה בחלון שלה (התראה)', 'rule', kind='note'),
+    mon_exit_blocked=_g('יציאות לעולם לא נחסמו: יציאה לא יצאה בזמן בלי סיבה פיזית (התראה לבעלים)', 'risk', kind='note'),
+    mon_exit_attempts=_g('מעקב זמנים: יותר ניסיונות יציאה ממה שהקצב מסביר (התראה, לא חסימה)', 'exchange', kind='note'),
+    mon_recon=_g('התאמה מול הבורסה: הרצוי שונה ממה שיש בבורסה יותר ממנה (התראה)', 'risk', kind='note'))
+# V0.11 stage 2, batch S2B (B3): the collar's Bitstamp-alone variant (O7, a shadow record beside the gate's own), the velocity hold's real jump, the
+# venue ladder's episodes and its L2 alert and freeze, the fee watchdog, the jump sentinel (records only), the flow brake's and the turnover cap's
+# would-REDUCING and what M5 (d) would change in the kill switch. The gate's own codes (G_COLLAR_*, G_VELOCITY, G_STALE_QUOTE, G_FLOW,
+# G_CONSERVATION, G_HEADROOM) are registered from pretrade.HE above.
+GATES.update(
+    collar_bs_would=_g('(צל) רצועת המחיר, גרסת Bitstamp לבד: הייתה נדחית (גרסה לצד, לא השער עצמו)', 'data', kind='would'),
+    collar_jump=_g('רצועת המחיר: קפיצה אמיתית בזירות הייחוס; קניות המסלולים היו ממתינות (הליבה לא)', 'data', kind='note'),
+    venue_l1a=_g('סולם הזירה L1a: מחיר ישן של CEX.IO עם פער (שלמות נתונים, רישום)', 'exchange', kind='note'),
+    venue_l1b=_g('סולם הזירה L1b: פער שעתי מול שתי זירות הייחוס (שלמות נתונים, רישום)', 'exchange', kind='note'),
+    venue_l1c=_g('סולם הזירה L1c: מרווח רחב שלוש שעות (אירוע איכות זירה, רישום)', 'exchange', kind='note'),
+    venue_l2a=_g('סולם הזירה L2a: פער מתמשך (התראה לבעלים עם רשימת היציאה)', 'exchange', kind='note'),
+    venue_l2=_g('סולם הזירה L2: התראה לבעלים עם רשימת היציאה (לא מוכר, לא מושך)', 'exchange', kind='note'),
+    venue_l2d=_g('שומר העמלה (L2d): נמדדה עמלה מעל 0 במילוי (התראה, לא משנה פקודה)', 'exchange', kind='note'),
+    venue_freeze_would=_g('(צל) סולם הזירה L2: היה מקפיא קניות חדשות (הקטנה בלבד)', 'exchange', kind='would'),
+    sentinel_glitch=_g('זקיף הקפיצות: תקלה ב-CEX.IO בלבד (רישום בלבד)', 'data', kind='note'),
+    sentinel_jump=_g('זקיף הקפיצות: קפיצה אמיתית בשתי זירות (רישום בלבד)', 'data', kind='note'),
+    sentinel_na=_g('זקיף הקפיצות: אין תנודתיות צפויה מהמנוע ("לא רלוונטי", לא עובר בשקט)', 'data', kind='note'),
+    flow_brake_would=_g('(צל) בלם הזרימה: היה עובר להקטנה בלבד (שליחות מול אישורים)', 'risk', kind='would'),
+    turnover_would=_g('(צל) תקרת המחזור היומי: היה עובר להקטנה בלבד', 'risk', kind='would'),
+    kill_exits_would=_g('מתג העצירה ספר ניסיונות יציאה: בלי הם (M5 d) הוא לא היה נדלק (רישום)', 'risk', kind='note'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',

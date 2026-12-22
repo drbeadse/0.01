@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""V0.11 stage 2, batch S2A (M10 of the rule-enforcement design): the temporal monitors, the "exits were never blocked" watchdog and the
+level-triggered reconcile (D9.3). Small state machines over the executor's own books, run once a step (LiveBot._monitors_step); every
+finding is an alert and a record, never an order, a cancel or a denial (enforce.post_trade, 'shadow' by default; its REDUCING action waits
+for calibration, so 'on' is not a value of this build).
+
+  terminal       every risk-adding order reaches a final state within terminal_h hours                      (mon_terminal)
+  buy_after_halt no bot buy is sent after the owner's stop (STOPPED) until a resume                          (mon_buy_after_halt)
+  decision       every core decision is executed to within one lot of its target inside its window (the chase's waiting time + the IOC
+                 phase + the 6 h cap); suspended while the owner's stop holds or real money is off            (mon_decision_late)
+  exit watchdog  exits were never blocked, with the same bounds as the 0.3-3 property (so the two can never disagree): the books want an
+                 exit and no first attempt is sent within 2 steps; no attempt is live within N_exit minutes + 2 steps while the exit is
+                 unfilled; the exit is not complete within T_exit + N_exit minutes of its first marketable attempt. A physical reason
+                 (below the minimum while not selling everything, no free BTC, 20 orders with none risk-adding, the points budget, no
+                 readable books, what is left is the owner's BTC) is no page; a stage-0 hold that M2's check 1 keeps (the owner's stop, a
+                 HALT_BLOCK halt, the orderly exit, a pause while the collar is not on) is recorded as such, never skipped (mon_exit_blocked)
+  attempts       more exit attempts than the cadence explains (1 + T_exit / N_exit per exit intent) is an alert   (mon_exit_attempts)
+  reconcile      D9.3: desired (the core target in BTC + every typed reservation) minus venue truth (the exchange's BTC + the rest of the
+                 open buys - the rest of the open sells); a gap of more than recon_lots lots for recon_cycles steps that no order works
+                 toward is an alert (lost events); reconcile_plan() is the level-triggered rule itself           (mon_recon)
+Pure functions and plain-dict state: no network, no clock of its own, no file access."""
+import math
+
+LOT = 0.00026
+TOL = 1e-12
+P = dict(n_exit_min=5., t_exit_min=60., terminal_h=6., recon_lots=1., recon_cycles=2, decision_cap_h=6.)
+
+
+def _f(x, d=None):
+    try:
+        v = float(x); return v if math.isfinite(v) else d
+    except Exception: return d
+
+
+def min_qty(px, base_min=LOT, quote_min=10.):
+    return max(float(base_min), float(quote_min) / float(px)) if px else float(base_min)
+
+
+# ---------------------------------------------------------------- the exit watchdog (0.3-3 bounds)
+def exit_check(W, now, step_s, wanted, live, new_attempt, marketable, done, physical=None, hold=None, n_exit_min=None, t_exit_min=None):
+    """one step of the watchdog for one exit (W: its plain-dict state, kept by the caller). wanted: the books want this exit now; live: an
+    attempt of it rests or is in flight at the venue; new_attempt: an attempt was sent this step; marketable: that attempt (or the live one)
+    crosses (an urgent exit, the IOC phase of a chase, a re-price); done: the exit is complete. physical: a physical reason (no page); hold:
+    the stage-0 hold that keeps it (recorded, not a page while it holds). Returns a list of findings [(kind, why)], kind 'page' or 'held'."""
+    ne = float(n_exit_min if n_exit_min is not None else P['n_exit_min']) * 60.; te = float(t_exit_min if t_exit_min is not None else P['t_exit_min']) * 60.
+    out = []; now = float(now); st = float(step_s)
+    if not wanted or done:
+        if W.get('t_want') is not None: W.clear()
+        return out
+    if W.get('t_want') is None: W.update(t_want=now, t_first=None, t_mkt=None, t_live=None, paged=[], attempts=0)
+    if new_attempt:
+        W['attempts'] = int(W.get('attempts') or 0) + 1
+        if W.get('t_first') is None: W['t_first'] = now
+    if live or new_attempt: W['t_live'] = now
+    if marketable and W.get('t_mkt') is None and (live or new_attempt): W['t_mkt'] = now
+    if physical:
+        W['t_want'] = now if W.get('t_first') is None else W['t_want']; W['t_live'] = now if W.get('t_first') is not None else W.get('t_live')
+        return out
+    if hold:
+        out.append(('held', f'יציאה מוחזקת בידי שלב 0: {hold}'))
+        if W.get('t_first') is None: W['t_want'] = now
+        else: W['t_live'] = now
+        return out
+    paged = W.setdefault('paged', [])
+    if W.get('t_first') is None and now - W['t_want'] > 2 * st + 1e-6 and 'first' not in paged:
+        paged.append('first'); out.append(('page', f'יציאה רצויה ולא נשלח ניסיון ראשון תוך 2 צעדים ({now - W["t_want"]:.0f} שניות)'))
+    if W.get('t_first') is not None and not live and not new_attempt and now - float(W.get('t_live') or W['t_first']) > ne + 2 * st + 1e-6 and 'live' not in paged:
+        paged.append('live'); out.append(('page', f'אין ניסיון חי של יציאה שלא התמלאה כבר {(now - float(W.get("t_live") or W["t_first"])) / 60:.0f} דקות'))
+    if W.get('t_mkt') is not None and now - W['t_mkt'] > te + ne + 1e-6 and 'complete' not in paged:
+        paged.append('complete'); out.append(('page', f'יציאה לא הושלמה {(now - W["t_mkt"]) / 60:.0f} דקות אחרי הניסיון הראשון במחיר מיידי'))
+    return out
+
+
+def exit_property(timeline, step_s, n_exit_min=None, t_exit_min=None):
+    """the 0.3-3 property itself, on a whole timeline (a reference, written apart from the watchdog): [(t, wanted, live, new, marketable,
+    done, physical, hold)]. True when every exit had its first attempt within 2 steps, a live attempt at least every N_exit minutes + 2
+    steps, and completed within T_exit + N_exit minutes of its first marketable attempt, outside physical reasons and stage-0 holds."""
+    ne = float(n_exit_min if n_exit_min is not None else P['n_exit_min']) * 60.; te = float(t_exit_min if t_exit_min is not None else P['t_exit_min']) * 60.
+    st = float(step_s); start = None; first = None; last_live = None; mkt = None
+    for (t, wanted, live, new, marketable, done, physical, hold) in timeline:
+        t = float(t)
+        if not wanted or done: start = first = last_live = mkt = None; continue
+        if start is None: start = t
+        if new and first is None: first = t
+        if live or new: last_live = t
+        if marketable and mkt is None and (live or new): mkt = t
+        if physical or hold:
+            if first is None: start = t
+            else: last_live = t
+            continue
+        if first is None and t - start > 2 * st + 1e-6: return False
+        if first is not None and not live and not new and t - (last_live or first) > ne + 2 * st + 1e-6: return False
+        if mkt is not None and t - mkt > te + ne + 1e-6: return False
+    return True
+
+
+def attempts_alert(n_attempts, t_exit_min=None, n_exit_min=None, forced=0):
+    """more attempts than the cadence explains: 1 + T_exit / N_exit per exit intent, or more than one forced resend (an alert, never a denial)"""
+    ne = float(n_exit_min if n_exit_min is not None else P['n_exit_min']); te = float(t_exit_min if t_exit_min is not None else P['t_exit_min'])
+    return int(n_attempts) > 1 + int(math.ceil(te / ne)) or int(forced) > 1
+
+
+# ---------------------------------------------------------------- D9.3: the level-triggered reconcile
+def reconcile_plan(target_frac, reservations, truth, px, base_min=LOT, quote_min=10., stale_cycles=None, ages=None):
+    """the level-triggered rule (D9.3): act on desired minus venue truth, never on the executor's own event bookkeeping.
+    desired = the typed reservations (BTC the sleeves hold by design, e.g. the harvest's open lots) + target_frac x the rest of equity / px;
+    actual  = venue BTC + the rest of the open buys - the rest of the open sells (read from the venue's open-order list, not from acks);
+    cancels first: an open order whose side disagrees with the gap (and, with stale_cycles, a resting order older than stale_cycles cycles:
+    D9.3's reprice / time-out rule for resting orders, so the venue-only error cannot stay large); then at most one order for the gap. A sell
+    never exceeds the BTC the core owns above the reservations and the open sells. truth = dict(btc, usd, open=[dict(cid, side, qty, filled)]).
+    Returns dict(cancel, send, gap, desired, actual, venue_err)."""
+    btc = float(truth['btc']); usd = float(truth['usd']); opn = truth.get('open') or []
+    res = sum(max(0., float(v)) for v in (reservations or {}).values())
+    eq = usd + btc * px; core_eq = max(0., eq - res * px)
+    desired = res + max(0., float(target_frac)) * core_eq / px
+    inflight = sum((float(o['qty']) - float(o['filled'])) * (1 if o['side'] == 'buy' else -1) for o in opn)
+    actual = btc + inflight; gap = desired - actual; mq = min_qty(px, base_min, quote_min)
+    cancel = [o['cid'] for o in opn if (o['side'] == 'buy' and gap < -mq / 2) or (o['side'] == 'sell' and gap > mq / 2)]
+    stale = []
+    if stale_cycles is not None and ages and not cancel:
+        # the time-out rule: a resting order older than stale_cycles cycles is replaced (cancelled, and the gap re-sent at the touch in the same
+        # cycle), so the venue-only error cannot stay large while the in-flight-inclusive error stays within 1 lot
+        stale = [o for o in opn if int((ages or {}).get(o['cid'], 0)) >= int(stale_cycles)]
+        if stale:
+            sc = {o['cid'] for o in stale}; opn = [o for o in opn if o['cid'] not in sc]; cancel = sorted(sc)
+            inflight = sum((float(o['qty']) - float(o['filled'])) * (1 if o['side'] == 'buy' else -1) for o in opn)
+            actual = btc + inflight; gap = desired - actual
+    send = None
+    if not cancel or stale:
+        if gap >= mq - TOL: send = dict(side='buy', qty=math.floor(gap / 1e-8 + 1e-9) * 1e-8)
+        elif gap <= -(mq - TOL):
+            held = sum(float(o['qty']) - float(o['filled']) for o in opn if o['side'] == 'sell')
+            q = math.floor(min(-gap, max(0., btc - res - held)) / 1e-8 + 1e-9) * 1e-8
+            if q >= mq - TOL: send = dict(side='sell', qty=q)
+    return dict(cancel=cancel, send=send, gap=gap, desired=desired, actual=actual, venue_err=abs(btc - desired))
+
+
+def recon_step(R, gap_btc, working, lot, cycles=None, lots=None):
+    """the monitor's side of D9.3 in the bot: R is its plain-dict state; gap_btc the in-flight-inclusive gap (desired - actual) this step;
+    working: an order of the bot works toward the gap now. Returns a finding (why) once per episode, or None."""
+    n_ = int(cycles if cycles is not None else P['recon_cycles']); k_ = float(lots if lots is not None else P['recon_lots'])
+    if abs(float(gap_btc)) <= k_ * float(lot) + TOL or working:
+        R['n'] = 0; R['told'] = False; return None
+    R['n'] = int(R.get('n') or 0) + 1
+    if R['n'] >= n_ and not R.get('told'):
+        R['told'] = True; return f'הרצוי שונה ממה שיש בבורסה ב-{gap_btc:+.8f} BTC כבר {R["n"]} צעדים, ואין פקודה שפועלת לסגור את הפער'
+    return None
+
+
+# ---------------------------------------------------------------- the temporal monitors over the books
+def terminal_late(orders, now, terminal_h=None, told=None):
+    """risk-adding orders (bot buys) not final within terminal_h hours of their sending: [(cid, age_h)] (each once: told is the set already said)"""
+    T = float(terminal_h if terminal_h is not None else P['terminal_h']) * 3600.; out = []
+    for cid, r in (orders or {}).items():
+        if not isinstance(r, dict) or r.get('side') != 'buy' or r.get('final') or r.get('external') or r.get('sleeve') in ('liq', 'manual', 'test'): continue
+        age = float(now) - float(r.get('placed') or now)
+        if age > T and (told is None or cid not in told): out.append((cid, round(age / 3600., 2)))
+    return out
+
+
+def buys_after_stop(orders, stop_t, resume_t=None):
+    """bot buys sent after the owner's stop and before a resume: [cid]"""
+    if stop_t is None: return []
+    return sorted(cid for cid, r in (orders or {}).items() if isinstance(r, dict) and r.get('side') == 'buy' and not r.get('external') and r.get('sleeve') not in ('liq', 'manual', 'test')
+                  and float(r.get('placed') or 0) > float(stop_t) and (resume_t is None or float(r.get('placed') or 0) < float(resume_t)))
+
+
+def decision_late(D, now, gap_btc, lot, window_s, suspended=False):
+    """the per-decision SLI (X3(b)): D is the decision's plain-dict state (t: when the decision began); the core is within one lot of its
+    target by the end of its window, else one finding. While suspended (the owner's stop, real money off) the miss is for the daily digest."""
+    if D.get('t') is None or D.get('told'): return None
+    if abs(float(gap_btc)) <= float(lot) + TOL: D['met'] = True; return None
+    if float(now) - float(D['t']) > float(window_s) and not D.get('met'):
+        D['told'] = True
+        return ('digest' if suspended else 'alert', f'החלטת הליבה לא בוצעה בחלון שלה ({window_s / 3600:.1f} שעות): חסר {gap_btc:+.8f} BTC')
+    return None

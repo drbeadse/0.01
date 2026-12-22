@@ -111,7 +111,10 @@ def m1_scan():
     check('M1b. each entry is typed, with its range or values, its default, what off gives back, whether it can deny an entry and the direction of risk; each limit has its written '
           'interpretation; enforce.* (registry, guard_persist, audit: on; manifest_guard, switch_gov: shadow) are new and reviewed by V0.13',
           not bad and len(lim) >= 12 and all(e['interp'] for e in lim.values()) and R['live.safety.kill_switch']['deny'] is True and R['live.safety.orders_life']['deny'] is False
-          and {k: R['enforce.' + k]['default'] for k in PL.ENFORCE} == dict(registry='on', guard_persist='on', audit='on', manifest_guard='shadow', switch_gov='shadow', hygiene='on')        # V0.11 MB1B: + hygiene (X2, research only)
+          and {k: R['enforce.' + k]['default'] for k in PL.ENFORCE} == dict(registry='on', guard_persist='on', audit='on', manifest_guard='shadow', switch_gov='shadow', hygiene='on',        # V0.11 MB1B: + hygiene (X2, research only)
+                                                                            gate='shadow', states='shadow', integrity_mode='stage0', post_trade='shadow', phone='shadow',      # V0.11 stage 2 (S2A): + the gate, the states, the monitors, the phone
+                                                                            **{'gate.' + c_: 'shadow' for c_ in ('state', 'plan', 'safety', 'exch', 'side_size', 'inflight', 'budget', 'cash', 'exposure', 'dup_intent', 'collar', 'flow', 'venue', 'clock', 'envelope', 'pair')},
+                                                                            collar='shadow', flow_brake='shadow', headroom='shadow', venue='on', venue_freeze='shadow', sentinel='shadow')      # V0.11 stage 2 (S2B): + B3
           and all(R['enforce.' + k]['expires'] == 'V0.13' for k in PL.ENFORCE) and R['enforce.manifest_guard']['deny'] and R['enforce.switch_gov']['deny'] and not R['enforce.guard_persist']['deny'], bad[:6])
 
 
