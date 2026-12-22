@@ -1,6 +1,53 @@
 {
+ "amendments": [
+  {
+   "added": {
+    "files": [
+     "guard_curve.json"
+    ],
+    "provenance_keys": [
+     "data_files",
+     "data_reads_not_copied",
+     "module_file_reads",
+     "source_modules",
+     "amendments"
+    ]
+   },
+   "by": "research_V0.12/l2_snapshot.py --fix1 (L2 fix round of sub-batch R3)",
+   "first_build": {
+    "built_utc": "2026-12-22T08:44:16Z",
+    "hash_list": "out/app_snapshot_build1.sha256",
+    "hash_list_lines": 29,
+    "hash_list_sha256": "025047a0b101c327db84f3f3844cc77b5fc9735a372d632c7673b96a9da63fd8",
+    "provenance_sha256": "9e64771d1439d19b7536c87c8c119a69716dd6758f40d04eddd49fb0f6130f54"
+   },
+   "id": "fix1",
+   "modules_unchanged": true,
+   "utc": "2026-12-22T12:31:42Z",
+   "why": "the R3 verifier's findings: a LiveBot from the snapshot ran without guard_curve.json and raised nothing; lib.snapshot_check could not run without the gitignored source tree"
+  }
+ ],
  "builder": "research_V0.12/l2_snapshot.py (L2-16)",
  "built_utc": "2026-12-22T08:44:16Z",
+ "data_files": {
+  "guard_curve.json": {
+   "bytes": 1944,
+   "read_by": [
+    "livebot"
+   ],
+   "sha256": "7bf4c5643fed88c86798496e2362c3f71617f1311d13396b75364cde22f6d173",
+   "source_sha256": "7bf4c5643fed88c86798496e2362c3f71617f1311d13396b75364cde22f6d173",
+   "why": "livebot.LiveBot.__init__ (load_curve): the expectation-floor curves of the shipped bot's guard; without the file load_curve returns None and the guard is silently off"
+  }
+ },
+ "data_reads_not_copied": {
+  "engine.py": {
+   "read_by": [
+    "policy"
+   ],
+   "why": "policy.engine_switches() parses the engine's source for the rules page's table of engine switches; app/engine.py is not a snapshot module (SNAP_NOT_ROOTS) and a .py file in the snapshot folder would be importable, so it is not copied: engine_switches() returns {} in research unless the caller gives the switches with policy.set_engine_switches(...)"
+  }
+ },
  "dynamic_unresolved": [
   {
    "candidates": [
@@ -772,6 +819,32 @@
    "source_sha256": "635757986fa0eff897ff6ec4e4ba17d1258311d806f4858ed3f305cd269a7fe5"
   }
  },
+ "module_file_reads": {
+  "cexapi": [
+   [
+    31,
+    2,
+    "config.json",
+    "os.path.join(os.environ.get('BOT_HOME') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json')"
+   ]
+  ],
+  "livebot": [
+   [
+    724,
+    1,
+    "guard_curve.json",
+    "os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard_curve.json')"
+   ]
+  ],
+  "policy": [
+   [
+    238,
+    1,
+    "engine.py",
+    "os.path.join(HERE, 'engine.py')"
+   ]
+  ]
+ },
  "module_relative_file_reads": {
   "cexapi": [
    [
@@ -823,7 +896,8 @@
   "the snapshot is imported only through lib.snap(): the snapshot folder first on sys.path, app/ removed from it, BOT_HOME refused",
   "with BOT_HOME unset, cexapi's config.json lookup, registry._home() and trials.PKG resolve to research_V0.12/cache (the snapshot's parent), which holds no config.json and no state; research passes paths explicitly (trials.begin_run root=, registry.r3_remark(row, px))",
   "module-relative file reads (livebot's guard_curve.json in LiveBot.__init__, policy's engine.py source) are not imports; no V0.12 lib function constructs a LiveBot or reads the policy table",
-  "numba writes its caches of tf28 and candlex into the snapshot's __pycache__ (gitignored); hashes cover the files of the folder itself"
+  "numba writes its caches of tf28 and candlex into the snapshot's __pycache__ (gitignored); hashes cover the files of the folder itself",
+  "fix1 (L2 fix round of R3): the note above that 'no V0.12 lib function constructs a LiveBot' is no reason to leave guard_curve.json out: P0-F1 replays the shipped bot from the snapshot, and load_curve returns None on a missing file, so the guard would be silently off; the file is now in the snapshot (data_files). policy's engine.py read is listed in data_reads_not_copied with its reason"
  ],
  "prereg_sha256": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
  "reached_through_imports_only": [
@@ -859,6 +933,162 @@
   "trials": "PREREG-2 L2-16 (2.9, L2-17, L2-18: the register, begin_run, count, dsr)"
  },
  "source_commit": "fac90a9837f3150b071358ae8dbf613756a8b36f",
+ "source_modules": [
+  "accounts",
+  "aibrain",
+  "aisuper",
+  "allhz",
+  "alloc",
+  "allocator",
+  "analog",
+  "analog2",
+  "analyst",
+  "arena",
+  "arenadata",
+  "arenax",
+  "atomicio",
+  "attrib",
+  "audit",
+  "auditlog",
+  "authority",
+  "autoresearch",
+  "aware",
+  "barcache",
+  "basepoint",
+  "board",
+  "books",
+  "brain",
+  "brainshadow",
+  "candlex",
+  "carry",
+  "causechain",
+  "cexapi",
+  "checkrun",
+  "coins",
+  "collector",
+  "consensus",
+  "consent",
+  "constants",
+  "costs",
+  "crowd",
+  "decisions",
+  "declines",
+  "diversity",
+  "dvolband",
+  "engine",
+  "errors",
+  "eth",
+  "evaluate",
+  "events",
+  "execlearn",
+  "execmodel",
+  "execution",
+  "expect",
+  "f4",
+  "factory",
+  "fills",
+  "forecasts",
+  "futuremap",
+  "futx",
+  "fwdplan",
+  "gapaudit",
+  "gbm28",
+  "guardian",
+  "harness",
+  "harvest",
+  "health",
+  "histfetch",
+  "histstore",
+  "horizons",
+  "hvgate",
+  "ideas",
+  "instlock",
+  "lab",
+  "labk",
+  "lablive",
+  "learn28",
+  "learner",
+  "learning",
+  "ledgercheck",
+  "lessons",
+  "lineage",
+  "liqmap",
+  "livebot",
+  "liveness",
+  "localbrain",
+  "loop",
+  "loopseed",
+  "macro",
+  "magnitude",
+  "margin",
+  "market",
+  "markouts",
+  "measure",
+  "mergebuf",
+  "minmove",
+  "missed",
+  "mtf",
+  "multi",
+  "news",
+  "obmodel",
+  "opps",
+  "ops",
+  "outbox",
+  "pathmodel",
+  "pathwin",
+  "pit",
+  "planner",
+  "playbook",
+  "policy",
+  "portfolio",
+  "predlog",
+  "r13",
+  "rangemodel",
+  "ready",
+  "recorder",
+  "regime",
+  "registry",
+  "replay",
+  "replayvenue",
+  "requirements",
+  "risk",
+  "ruletest",
+  "scanner",
+  "scen",
+  "scenlive",
+  "scenpaths",
+  "scenrun",
+  "scensim",
+  "scorecard",
+  "selfcheck",
+  "selfcorr",
+  "seqtest",
+  "snapshots",
+  "stamp",
+  "statemachine",
+  "steps",
+  "stress",
+  "superaudit",
+  "surprise",
+  "swing",
+  "swings_live",
+  "targets",
+  "tf28",
+  "tfengine",
+  "tfsim",
+  "tlsfix",
+  "tools",
+  "tradeplan",
+  "tradestate",
+  "trials",
+  "unified",
+  "upgrade",
+  "v7lab",
+  "v8cand",
+  "venueagg",
+  "verify",
+  "viewcache"
+ ],
  "source_tree": "research_V0.12/cache/app_src_fac90a9: the committed V0.11 stage-1 app tree, exported by the owner's session with git archive (SOURCE.txt)",
  "source_txt": "commit fac90a9 (V0.11 stage 1, committed and pushed 2026-12-22)\nmade by the owner session with: git archive fac90a9 BTC_Bot_Live/app\n",
  "source_txt_sha256": "a5ea880b4529f598939e1882765b7ca24453046ceee44dc97170f05bff9673fc",

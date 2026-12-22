@@ -12,7 +12,10 @@ Rules this file enforces (PREREG 2.1, 2.3, 2.9, 2.13):
     backtests of lib_engine, har_benchmark() and scored() here, and the fits, tests and comparisons of lib_stats (lib_stats.GUARDED_NAMES);
     lib.GUARDED lists them all, and check_snapshot() refuses a batch script that calls their unguarded _<name> versions (audit_raw_calls);
   * every walk-forward fit uses closed_pairs() (label closure, 2.3 rule 2; A7) and every scorer checks origins <= window_end - H (rule 1);
-  * downloads only from the allowed public hosts, logged in out/downloads.jsonl (URL, UTC time, bytes, SHA-256).
+  * downloads only from the allowed public hosts, logged in out/downloads.jsonl (URL, UTC time, bytes, SHA-256);
+  * V0.12 (owner-session decision D-V12-L2-1): no loader of real data reads S3 (rows dated 2025-12-09 or later) unless the batch's
+    vault_open line is in the register and the batch has opened the vault (s3_open); without it a window into S3, or without an end,
+    is refused, and whole-series loaders end on 2025-12-08 ('the S3 guard' below; tests_l2/s3_registry.py classifies every loader).
 No git, no network except dl(); nothing here places an order.
 
 V0.12 (PREREG-2 section 3, systemic fixes, carry.md 2.4): every conversion of a time index or time stamp to integers goes through the
@@ -109,6 +112,114 @@ WINDOWS = {
 SEED0 = 20261216
 def seed_of(entry_number): return SEED0 + int(entry_number)
 
+# ------------------------------------------------------------------ the S3 guard (PREREG-2 2.3, 2.9; owner-session decision D-V12-L2-1)
+# V0.12 (L2 fix round of R3; owner-session decision D-V12-L2-1 items 3 and 4, L2_OWNER_SESSION.md; the R3 verifier's finding that
+# lib.frame28 and lib.phase_grid read the whole store, S3 included, when called without a window. V0.11's lib had no guard at all: its
+# loaders returned every stored row and each batch counted its S3 reads by hand, R 1.6's 29 vault openings; L2's own repair phase read
+# S3 three ways before a vault_open line existed, D-V12-L2-1's table): no lib loader of real data reads S3 silently. S3 starts on
+# 2025-12-09 (2.3). A process is in one of two states:
+#   closed (the default): a loader refuses, or cuts away, every row dated 2025-12-09 or later BEFORE it queries or computes. A window
+#     request [day0, day1) on the minute store needs an end at or before 2025-12-09 and raises S3Refused otherwise, also when it names
+#     no end. A whole-series loader (daily closes, RV, Coin Metrics, the risk-free rate, funding, premium, metrics, the download
+#     loaders, the engine inputs of lib_engine) returns its series cut at 2025-12-08 and raises S3Refused on an explicit end inside S3;
+#   open for a named batch (s3_open(batch), or `with s3_reads(batch):`): possible only when the register holds that batch's line
+#     'vault opened: research_V0.12 <batch>' (2.9; Register.vault_open writes it), so every S3 read is a counted vault opening. The
+#     register must be the real one: under a throw-away register (temp_register: dry runs, tests) s3_open is refused, so a dry run
+#     that reaches a real loader cannot open S3 on an uncounted line. Tests open S3 on synthetic fixtures with s3_open_synthetic and
+#     a register they name; in that state the real minute store and the real engine-input cache stay closed.
+# Two clocks. Minute and quote rows are dated by their UTC minute stamp: the first S3 minute is 2025-12-09 00:00. Rows on the engine's
+# daily clock (P 2.2: 5-minute bars right-closed and right-labelled) belong to the engine day they close: the minute and the bar stamped
+# 2025-12-09 00:00 close engine day 2025-12-08, S2's last day, and are part of it (daily_close('engine'), lib_engine.cut_inputs);
+# nothing later is read. Synthetic stores (the tests' FakeStore) hold no real data and are not guarded by the store guard.
+S3_DAY = int(epoch_day(S3[0]))                     # 2025-12-09 as a store day number: the first S3 day
+V011_DL_END = '2025-12-31'                         # V0.11's default end of its download loaders (23 days into S3): the default only with an open vault
+_S3 = dict(batch=None, synthetic=False)            # the batch whose registered vault opening allows S3 reads in this process (None: closed)
+REAL_ROOT, REAL_CACHE = ROOT, CACHE                # as imported: the real store and the real cache keep the guard when a test points ROOT or CACHE at fixtures
+
+class S3Refused(RuntimeError):
+    """a request that would read S3 (a row dated 2025-12-09 or later) without an open vault: raised before anything is queried"""
+
+def vault_line(batch):
+    """the name of a batch's vault_open line in the register (PREREG-2 2.9)"""
+    return f'vault opened: research_V0.12 {batch}'
+
+def vault_registered(batch, reg=None):
+    """True when the register (default: the V0.12 register) holds the batch's vault_open line: kind vault_open, family vault_2025,
+    name 'vault opened: research_V0.12 <batch>', status ran (2.9)"""
+    R = reg or register(); name = vault_line(batch)
+    return any(r.get('kind') == 'vault_open' and r.get('family') == 'vault_2025' and r.get('name') == name and r.get('status') == 'ran' for r in R.T.rows())
+
+def s3_batch(real=False):
+    """the batch whose vault opening allows S3 reads in this process, or None (closed). real=True: None also under a synthetic opening
+    (s3_open_synthetic): the question the real minute store and the real engine-input cache ask."""
+    return None if (real and _S3['synthetic']) else _S3['batch']
+
+def s3_open(batch):
+    """allow S3 reads in this process under a named batch: refused (S3Refused) unless the real register (out/trials.jsonl) holds that
+    batch's vault_open line. A batch registers it first: lib.register().vault_open('<batch>'), then lib.s3_open('<batch>')
+    (D-V12-L2-1 item 4). Under a throw-away register (temp_register) it is refused: a vault opening counts only in the real register."""
+    R = register()
+    if os.path.abspath(R.T.path) != os.path.abspath(REGISTER):
+        raise S3Refused("the register in use is a throw-away register (lib.temp_register): a vault opening counts only in out/trials.jsonl; a dry run reads no S3 "
+                        "(tests on synthetic fixtures use lib.s3_open_synthetic)")
+    if not batch or not vault_registered(batch, R):
+        raise S3Refused(f"no line {vault_line(batch)!r} in the register: a batch that reads S3 registers its vault opening first (PREREG-2 2.9, D-V12-L2-1)")
+    _S3.update(batch=str(batch), synthetic=False); return vault_line(batch)
+
+def s3_open_synthetic(batch, reg):
+    """tests only: open S3 for synthetic fixtures (a synthetic store file, fixture files, fake downloads) under a batch whose vault_open
+    line is in the register `reg` (a throw-away one). The real minute store and the real engine-input cache stay closed in this state
+    (s3_batch(real=True) is None), whatever the test calls."""
+    if not batch or not vault_registered(batch, reg): raise S3Refused(f"no line {vault_line(batch)!r} in the register given")
+    _S3.update(batch=str(batch), synthetic=True); return vault_line(batch)
+
+def s3_close():
+    """back to the closed state: no S3 row is read"""
+    _S3.update(batch=None, synthetic=False)
+
+class s3_reads:
+    """with lib.s3_reads('<batch>'): S3 reads are allowed inside the block (s3_open's rule); the state before it is restored after.
+    Tests on synthetic fixtures pass synthetic_reg, the throw-away register that holds the line (s3_open_synthetic)."""
+    def __init__(self, batch, synthetic_reg=None): self.batch = batch; self.reg = synthetic_reg
+    def __enter__(self):
+        self.old = dict(_S3)
+        if self.reg is None: s3_open(self.batch)
+        else: s3_open_synthetic(self.batch, self.reg)
+        return self
+    def __exit__(self, *exc): _S3.update(self.old); return False
+
+def s3_days(what, day0=None, day1=None):
+    """the guard of a window request [day0, day1) on real data (day numbers, dates or time stamps of any resolution; day1 exclusive):
+    returns the two store day numbers (None where not given). Without an open vault a request with no end, or with an end after
+    2025-12-09 (it would return a row of S3), raises S3Refused before anything is queried."""
+    a, b = _day(day0), _day(day1)
+    if _S3['batch'] is None and (b is None or b > S3_DAY):
+        raise S3Refused(f"{what}: days [{a}, {b}) " + ('have no end' if b is None else 'reach S3') + f" (S3 starts at day {S3_DAY}, 2025-12-09): end the window "
+                        "at or before 2025-12-09, or register the batch's vault opening and call lib.s3_open('<batch>') (PREREG-2 2.9, D-V12-L2-1)")
+    return a, b
+
+def s3_end(end=None, what='data', exclusive=False):
+    """the end of what a whole-series loader may return, as a UTC Timestamp. Inclusive (default): `end` when given, else 2025-12-08, the
+    last day before S3 (LAST_FULL with an open vault, V0.11's default). exclusive=True, for loaders whose end is an exclusive time
+    stamp: `end` when given, else 2025-12-09 00:00 (the day after LAST_FULL with an open vault). Without an open vault an explicit end
+    inside S3 raises S3Refused (inclusive: a stamp at or after 2025-12-09 00:00; exclusive: a stamp after it)."""
+    op = _S3['batch'] is not None
+    if end is None:
+        if exclusive: return (LAST_FULL + pd.Timedelta(days=1)) if op else S3[0]
+        return LAST_FULL if op else S2[1]
+    e = T(end)
+    if not op and (e > S3[0] if exclusive else e >= S3[0]):
+        raise S3Refused(f"{what}: the end {e} lies in S3 (from 2025-12-09): register the batch's vault opening and call lib.s3_open('<batch>') (PREREG-2 2.9, D-V12-L2-1)")
+    return e
+
+def s3_cut(x, what='data', engine_bars=False):
+    """a time-indexed frame or series cut before S3 before anything is computed from it (returned unchanged with an open vault): the
+    rows stamped before 2025-12-09 00:00 UTC; with engine_bars=True also the row stamped 2025-12-09 00:00 itself (a minute or 5-minute
+    bar on the engine's clock: it closes engine day 2025-12-08). A tz-naive index is taken as UTC, as everywhere in lib."""
+    if _S3['batch'] is not None or not len(x): return x
+    i = pd.DatetimeIndex(x.index); lim = S3[0] if i.tz is not None else S3[0].tz_localize(None)
+    return x[np.asarray(i <= lim if engine_bars else i < lim)]
+
 # ------------------------------------------------------------------ the V0.12 snapshot of app/ (L2-16; PREREG-2 section 3; carry.md 2.1, 2.3)
 # V0.12 fix (L2-16; carry.md 2.1: app/trials.py changed after V0.11's snapshot, SHA-256 prefix 617a975b -> 972b8532, and V0.12 entries
 # import modules V0.11 never snapshotted): V0.11 hashed a fixed list of 14 modules plus tests/test_v81_harvest.py. V0.12's snapshot holds
@@ -153,6 +264,19 @@ SNAP_ROOTS = {
 # bot modules (the web engine), which no entry needs.
 SNAP_NOT_ROOTS = {'engine': "cited for harvest_params' values (section 7 element 10: cash 500, cap 0.1); the frozen harvest_walk is called "
                             "directly, as V0.11's b4_core.py did; no V0.12 entry imports app/engine.py"}
+# V0.12 (L2-16, L2 fix round of R3; the R3 verifier's finding, no V0.11 deviation: V0.11's snapshot held no module that reads a file
+# from its own folder): an import-graph walk finds modules, not the data files a module reads from its own folder. livebot.LiveBot.
+# __init__ loads guard_curve.json from the folder of livebot.py through load_curve, which returns None on any error, so a LiveBot built
+# from a snapshot without that file runs without its expectation-floor guard and raises nothing (P0-F1 replays the shipped bot from the
+# snapshot). The snapshot therefore also holds, as byte copies of the same source tree, hashed and listed in PROVENANCE.json, every
+# committed data file that one of its modules reads from its own folder (SNAP_DATA); module_file_reads finds those reads, and
+# snapshot_check fails on one that is neither copied nor listed in SNAP_DATA_NOT_COPIED with its reason.
+SNAP_DATA = {'guard_curve.json': "livebot.LiveBot.__init__ (load_curve): the expectation-floor curves of the shipped bot's guard; without the file "
+                                 "load_curve returns None and the guard is silently off"}
+SNAP_DATA_NOT_COPIED = {
+    'engine.py': "policy.engine_switches() parses the engine's source for the rules page's table of engine switches; app/engine.py is not a snapshot "
+                 "module (SNAP_NOT_ROOTS) and a .py file in the snapshot folder would be importable, so it is not copied: engine_switches() returns {} "
+                 "in research unless the caller gives the switches with policy.set_engine_switches(...)"}
 
 def sha256_file(p):
     h = hashlib.sha256()
@@ -207,6 +331,38 @@ def import_graph(src_dir, roots):
             else: ext[m].add(tgt)
     return dict(modules=sorted(seen), edges={k: sorted(v) for k, v in sorted(edges.items())}, external={k: sorted(v) for k, v in sorted(ext.items())},
                 dynamic=sorted(dyn), missing_roots=sorted(set(roots) - mods))
+
+def module_file_reads(path):
+    """the file paths a module builds from its own location: [[line, depth, file, source]] of every os.path.join(...) call whose first
+    argument is built from __file__ (directly, or through a module-level name bound to such an expression, e.g. HERE =
+    os.path.dirname(os.path.abspath(__file__))). depth: how many dirname() calls lie on the way: 1 = the module's own folder (a data
+    file that travels with the module: a snapshot needs it), 2 = its parent (the bot home: config, state, research folders; research
+    passes those paths explicitly and never copies them). file: the joined string literals ('guard_curve.json'), or None when the
+    call adds a computed name. A bare sys.path.insert(0, os.path.dirname(...)) joins nothing and is not a read."""
+    import ast
+    src = open(path, encoding='utf-8').read(); tree = ast.parse(src, filename=path)
+    def depth_of(node, names):
+        """the dirname depth of an expression built from __file__ or from a name in `names` (None: not built from the module's location)"""
+        base = None; extra = 0
+        for n in ast.walk(node):
+            if isinstance(n, ast.Name) and n.id == '__file__': base = max(base or 0, 0)
+            elif isinstance(n, ast.Name) and n.id in names: base = max(base or 0, names[n.id])
+            elif isinstance(n, ast.Call) and getattr(n.func, 'attr', None) == 'dirname': extra += 1
+        return None if base is None else base + extra
+    names = {}
+    for n in tree.body:
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            d = depth_of(n.value, names)
+            if d is not None: names[n.targets[0].id] = d
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and getattr(n.func, 'attr', None) == 'join' and n.args:
+            d = depth_of(n.args[0], names)
+            if d is None: continue
+            lits = [a.value for a in n.args[1:] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+            f = '/'.join(lits) if lits and len(lits) == len(n.args) - 1 else None
+            out.append([n.lineno, d, f, (ast.get_source_segment(src, n) or '')[:160]])
+    return sorted(out, key=lambda x: (x[0], x[1], str(x[2])))
 
 def research_files():
     """the research code of V0.12 that may import a bot module: lib*.py, the batch scripts (l2_*.py and later *.py at the top of
@@ -294,16 +450,28 @@ def snapshot_check(import_all=True):
     none missing or extra, every module is a byte copy of its source in cache/app_src_fac90a9 and PROVENANCE.json names the source
     commit; (2) resolution: every bot module a research file loads with snap('...') is in the snapshot, every module of the snapshot
     imports from it (import_all), every bot module in sys.modules lives in it, and app/ is not on sys.path; (3) closure: the walk over the
-    snapshot's own modules from the roots reaches exactly the snapshot (no import outside it); computed dynamic imports are listed."""
+    snapshot's own modules from the roots reaches exactly the snapshot (no import outside it); computed dynamic imports are listed;
+    (4) data files (L2 fix round of R3): every data file a module reads from its own folder is in the snapshot as a hashed byte copy
+    (SNAP_DATA) or is listed as not copied with its reason. Without the gitignored source tree (a clean checkout) the source-tree
+    comparisons run against PROVENANCE.json's record of it (source_tree_present says which)."""
     r = {}
     want = read_hash_file(SNAP_HASHES); have = snapshot_hashes()
     r['hash_files'] = len(want); r['hash_mismatch'] = sorted(p for p in set(want) | set(have) if want.get(p) != have.get(p))
     P = json.load(open(SNAP_PROV, encoding='utf-8')); mods = list(P['modules'])
     r['commit'] = P.get('source_commit'); r['commit_ok'] = P.get('source_commit') == SNAP_COMMIT
-    r['source_copy_ok'] = all(os.path.isfile(os.path.join(SNAP_SRC, m + '.py')) and sha256_file(os.path.join(SNAP_SRC, m + '.py')) == sha256_file(os.path.join(SNAP, m + '.py')) for m in mods)
+    # V0.12 (L2 fix round of R3; the R3 verifier's finding, no V0.11 deviation: V0.11's A8 needed app/ itself): cache/app_src_fac90a9 is
+    # gitignored, so a clean checkout has no source tree. The two checks that used it then run against what PROVENANCE.json recorded
+    # from the source tree at the build (each module's source hash, the walk's edges, the tree's module names); PROVENANCE.json is itself
+    # hashed in out/app_snapshot.sha256, which is committed. r['source_tree_present'] says which of the two was checked.
+    src = os.path.isfile(os.path.join(SNAP_SRC, 'SOURCE.txt')); r['source_tree_present'] = src
+    rec = P.get('files', {}); here = lambda f: have.get(os.path.relpath(os.path.join(SNAP, f), HERE))
+    if src: r['source_copy_ok'] = all(os.path.isfile(os.path.join(SNAP_SRC, m + '.py')) and sha256_file(os.path.join(SNAP_SRC, m + '.py')) == here(m + '.py') for m in mods)
+    else: r['source_copy_ok'] = all(here(m + '.py') is not None and rec.get(m + '.py', {}).get('source_sha256') == here(m + '.py') for m in mods)
+    r['source_checked_against'] = ('cache/app_src_fac90a9 (the exported source tree)' if src else
+                                   "PROVENANCE.json's record of the source tree (cache/app_src_fac90a9 is gitignored and absent here; SOURCE.txt's command recreates it)")
     r['py_files_are_modules'] = sorted(f[:-3] for f in os.listdir(SNAP) if f.endswith('.py')) == sorted(mods)
     lits = snap_literals(); r['snap_literals'] = sorted(lits); r['snap_literals_outside'] = sorted(set(lits) - set(mods))
-    app_names = {f[:-3] for f in os.listdir(SNAP_SRC) if f.endswith('.py')}
+    app_names = {f[:-3] for f in os.listdir(SNAP_SRC) if f.endswith('.py')} if src else set(P.get('source_modules') or mods)
     if import_all:
         for m in mods: snap(m)
     outside = sorted(n for n in app_names if n in sys.modules and not _in_snap(getattr(sys.modules[n], '__file__', '')))
@@ -311,11 +479,20 @@ def snapshot_check(import_all=True):
     r['app_on_sys_path'] = any(os.path.abspath(p or '.') == os.path.join(ROOT, 'app') for p in sys.path)
     g = import_graph(SNAP, P['roots']); r['closure_equal'] = g['modules'] == sorted(mods)
     r['edges_outside'] = sorted({e[0] for v in g['edges'].values() for e in v} - set(mods))
-    gs = import_graph(SNAP_SRC, P['roots']); r['walk_reproduced_from_source'] = gs['modules'] == sorted(mods) and gs['edges'] == g['edges']
+    if src: gs = import_graph(SNAP_SRC, P['roots']); r['walk_reproduced_from_source'] = gs['modules'] == sorted(mods) and gs['edges'] == g['edges']
+    else: r['walk_reproduced_from_source'] = g['modules'] == sorted(mods) and g['edges'] == P.get('edges')
     r['missing_roots'] = g['missing_roots']; r['dynamic_unresolved'] = g['dynamic']
+    # the data files a snapshot module reads from its own folder (SNAP_DATA): byte copies, hashed, and no such read left unresolved
+    D = P.get('data_files') or {}; nc = P.get('data_reads_not_copied') or {}
+    r['data_files'] = sorted(D)
+    r['data_files_ok'] = all(here(f) is not None and here(f) == v.get('sha256') == v.get('source_sha256')
+                             and (not src or (os.path.isfile(os.path.join(SNAP_SRC, f)) and sha256_file(os.path.join(SNAP_SRC, f)) == here(f))) for f, v in D.items())
+    own = sorted({(m, x[2]) for m in mods for x in module_file_reads(os.path.join(SNAP, m + '.py')) if x[1] == 1 and x[2]})
+    r['module_folder_reads'] = [list(x) for x in own]
+    r['module_folder_reads_unresolved'] = [list(x) for x in own if x[1] not in D and x[1] not in nc]
     r['ok'] = (not r['hash_mismatch'] and r['commit_ok'] and r['source_copy_ok'] and r['py_files_are_modules'] and not r['snap_literals_outside']
                and not outside and not r['app_on_sys_path'] and r['closure_equal'] and not r['edges_outside'] and r['walk_reproduced_from_source']
-               and not r['missing_roots'])
+               and not r['missing_roots'] and r['data_files_ok'] and not r['module_folder_reads_unresolved'])
     return r
 
 def check_prereg():
@@ -355,8 +532,15 @@ def check_env(path=None):
 #    and seen to the registration line and passes committed=prereg_committed, the pinned-hash check (the _pinned_ok logic), so no git
 #    command runs (L2-17; V0.11's lib.Register wrote its own lines and had no PREREG check, and app/trials.begin_run's default check
 #    spawns git ls-files and git status);
-#  * a rerun key k|rerunN is accepted wherever its base key is (V0.11's known() and update() compared the base of the stored key with
-#    the full key passed, so a rerun's own key was never found).
+#  * rerun keys (L2-17, L2-18; L2 fix round of R3). This is a V0.12 change that follows from L2-17, not the repair of a V0.11
+#    deviation: no V0.11 deviation names it. V0.11's Register.register always returned the base key k, also for a rerun (whose
+#    registration line it wrote under k|rerunN), and its known() and update() took the base key. begin_run returns a rerun's own key
+#    k|rerunN (trials.begin_run's rule), so V0.11's comparison of the stored key's base with the key passed would never find it.
+#    The first V0.12 version compared the bases of both sides, and so accepted any k|rerunN whose base was registered: update() then
+#    wrote a status line under a rerun key that had no registration line, which count() counted as one more trial, and the registered-
+#    key guard on backtests (A6) accepted it (the R3 verifier's finding; owner-session decision of 2026-12-22: the rerun-key guard
+#    must not accept an unregistered rerun key). Now known(), require() and update() need a registration line with exactly the key
+#    passed: a base key, or a rerun key that begin_run registered.
 V011_REGISTER = os.path.join(ROOT, 'research_V0.11', 'out', 'trials.jsonl')
 REGISTER = os.path.join(OUT, 'trials.jsonl')
 V011_REGISTER_SHA = os.path.join(OUT, 'v011_register.sha256')
@@ -454,24 +638,32 @@ class Register:
         self.last_run = run
         return run.key
 
+    def _registration(self, key):
+        """the registration line of exactly this key (a base key, or a rerun key k|rerunN that begin_run registered), or None"""
+        if key is None: return None
+        k = str(key)
+        return next((r for r in self.T.rows() if r.get('status') == 'registered' and str(r.get('key', '')) == k), None)
+
     def known(self, key):
-        if key is None: return False
-        b = str(key).split('|rerun')[0]
-        return any(str(r.get('key', '')).split('|rerun')[0] == b and r.get('status') == 'registered' for r in self.T.rows())
+        """True when the register holds a registration line under exactly this key (L2 fix round of R3: a rerun key whose own
+        registration is missing is unknown, whatever its base key)"""
+        return self._registration(key) is not None
 
     def require(self, key):
         if key is None or not self.known(key): raise UnregisteredTrial(f'no registered trial for key {key!r}: register the arm before running it (PREREG 2.9)')
         return key
 
     def update(self, key, status, sr=None, n=None, note=None):
-        """a status line (ran, passed, failed) under the trial's own key, as Run.done writes it, so trials.count() counts the trial once"""
-        rows = [r for r in self.T.rows() if r.get('status') == 'registered']
-        r0 = next((r for r in rows if r.get('key') == key), None) or next(r for r in rows if str(r.get('key', '')).split('|rerun')[0] == str(key).split('|rerun')[0])
+        """a status line (ran, passed, failed) under the trial's own key, as Run.done writes it, so trials.count() counts the trial
+        once. The key must have its own registration line (L2 fix round of R3: no fall-back to the base key of a rerun key)."""
+        r0 = self._registration(key)
+        if r0 is None: raise UnregisteredTrial(f'no registration line for key {key!r}: a status line is written only under a registered key (PREREG 2.9)')
         return self.T.add(r0['kind'], r0['family'], r0['name'], r0.get('by', 'research'), status=status, sr=sr, n=n, note=note, key=key, label=r0.get('label'), prereg=r0.get('prereg'))
 
     def vault_open(self, batch):
-        """2.9: a V0.12 batch that reads S3 adds this line (V0.12: V0.11's lib wrote 'research_V0.11 <batch>' under its own key)"""
-        return self.T.add('vault_open', 'vault_2025', f'vault opened: research_V0.12 {batch}', 'research', status='ran')
+        """2.9: a V0.12 batch that reads S3 adds this line (V0.12: V0.11's lib wrote 'research_V0.11 <batch>' under its own key); the
+        batch then calls lib.s3_open(batch), which allows S3 reads only while this line is in the register (the S3 guard)"""
+        return self.T.add('vault_open', 'vault_2025', vault_line(batch), 'research', status='ran')
 
 _REG = None
 def register():
@@ -546,6 +738,18 @@ def audit_raw_calls(path=None, force=False):
 # substituted (2.1). Whether the identity caused the refusals is a hypothesis (PREREG-2 2.1); l2_smoke.py sends one logged smoke page
 # per host after the venues' API terms are recorded. Tests talk to a local fixture server through dl_fixture (plain http to 127.0.0.1,
 # no proxy, cache and log under cache/tmp).
+# L2 fix round of R3 (the R3 verifier's serious finding on L2-7; no V0.11 deviation recorded it, V0.11's dl had the same gap): the
+# allow-list and the https rule were checked for the first URL only, and urllib's default redirect handler followed a 301/302/303/307/
+# 308 to any http, https or ftp host: the research identity went to the new host, the body was cached under the first host's name and
+# the log line named the first URL only. Now every redirect hop is checked like a first URL before any socket to it (_DlRedirect): a
+# hop to a host outside the allow-list, to plain http, of a POST, or beyond DL_MAX_REDIRECTS ends the download as
+# DownloadRedirectRefused, logged as 'redirect_refused' with the target; a followed hop is logged (redirects, final_url, hosts).
+# The identity and FRED (the R3 verifier's finding): V0.11's dl kept urllib's default identity on purpose, with the comment 'FRED refuses
+# unknown ones'. The research identity is now sent to every allowed host (L2-7's registered fix: one honest identity), but only
+# trade.cex.io and www.okx.com have been seen to accept it (the O16 smoke pages, out/smoke_pages.json); fred.stlouisfed.org and the
+# other hosts have not been asked under it (no PREREG-2 entry uses FRED). dl_identity_status() reports per host what the log shows; a
+# host's first request under the identity is its own smoke page: if it is refused the data are 'not run' and nothing is substituted
+# (2.1), and a per-host identity for FRED would be an owner decision, not a silent fallback to urllib's default.
 ALLOWED_HOSTS = ('data.binance.vision', 'www.bitstamp.net', 'trade.cex.io', 'fred.stlouisfed.org', 'www.deribit.com', 'api.hyperliquid.xyz',
                  'futures.kraken.com', 'www.okx.com')
 DL_PROFILE = 'research-client-v012-1'
@@ -554,6 +758,8 @@ DL_JSON_HOSTS = ('trade.cex.io', 'www.okx.com', 'www.deribit.com', 'api.hyperliq
 DL_LOG = os.path.join(OUT, 'downloads.jsonl')
 DL_BACKOFF_S = 20.                                 # the one backoff on 403/429 (a Retry-After header is honoured up to DL_BACKOFF_MAX_S)
 DL_BACKOFF_MAX_S = 120.
+DL_MAX_REDIRECTS = 3                               # redirect hops followed inside one request, each checked like a first URL
+DL_V011_IDENTITY_NOTE = {'fred.stlouisfed.org': "V0.11's dl kept urllib's default identity because 'FRED refuses unknown ones' (research_V0.11/lib.py, dl)"}
 _DL_BYTES = [0]
 DL_BUDGET = 3 * 1024 ** 3
 _DL_FIXTURE = {}                                   # tests only (dl_fixture): {host: True} served over plain http on 127.0.0.1
@@ -563,6 +769,36 @@ class DownloadRefused(RuntimeError):
     def __init__(self, url, code, attempts):
         self.url, self.code, self.attempts = url, code, attempts
         super().__init__(f'refused: {url}: HTTP {code} after one backoff (attempts {attempts})')
+
+class DownloadRedirectRefused(RuntimeError):
+    """a redirect that dl does not follow (a host outside the allow-list, plain http, a POST, too many hops): the download ends, logged
+    as 'redirect_refused'; no request goes to the target"""
+    def __init__(self, url, code, target, why):
+        self.url, self.code, self.target, self.why = url, code, target, why
+        super().__init__(f'redirect refused: {url}: HTTP {code} to {target}: {why}')
+
+def _dl_check_url(url, fixture=False):
+    """the rule of every URL dl sends a request to, the first one and every redirect hop, checked before any socket: an allowed host
+    over https (tests: a fixture host over plain http; a download that began on a fixture host never leaves the fixture hosts).
+    Returns the host; raises RuntimeError otherwise."""
+    u = urllib.parse.urlparse(url); host = u.hostname
+    if host in _DL_FIXTURE: return host
+    if fixture: raise RuntimeError(f'host not allowed: {host} (a fixture download stays on its fixture hosts)')
+    if host not in ALLOWED_HOSTS: raise RuntimeError(f'host not allowed: {host}')
+    if u.scheme != 'https': raise RuntimeError(f'only https to the allowed hosts: {url}')
+    return host
+
+class _DlRedirect(urllib.request.HTTPRedirectHandler):
+    """dl's redirect rule: every hop is checked by _dl_check_url before any socket to it and recorded in `chain` ([[status, target]]);
+    a refused hop raises DownloadRedirectRefused. A followed hop is a GET with the research client's headers for the new host."""
+    def __init__(self, fixture, chain): self.fixture = fixture; self.chain = chain
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        self.chain.append([int(code), str(newurl)[:300]])
+        if req.get_method() != 'GET': raise DownloadRedirectRefused(req.full_url, code, newurl, 'a POST is not sent again to another URL')
+        if len(self.chain) > DL_MAX_REDIRECTS: raise DownloadRedirectRefused(req.full_url, code, newurl, f'more than {DL_MAX_REDIRECTS} redirects')
+        try: host = _dl_check_url(newurl, self.fixture)
+        except RuntimeError as e: raise DownloadRedirectRefused(req.full_url, code, newurl, str(e))
+        return urllib.request.Request(newurl, headers=dl_headers(host), method='GET', origin_req_host=req.origin_req_host, unverifiable=True)
 
 def dl_headers(host, post=False):
     """the request headers of the research client for a host: the identity, Accept, and a JSON content type only on POST (no cookie,
@@ -586,49 +822,79 @@ def _retry_after(e):
     except Exception: return DL_BACKOFF_S
     return min(max(v, 0.), DL_BACKOFF_MAX_S)
 
+def _err_url(e, url):
+    """the URL an HTTP error came from (the last redirect hop when there was one), else the URL asked for"""
+    try: return e.geturl() or url
+    except Exception: return getattr(e, 'filename', None) or url
+
 def dl(url, name=None, post=None, refresh=False, timeout=120, retries=3, sleep=None):
     """download a public file once into DLCACHE (untrusted data: parsed, never executed) and log it (URL, UTC time, bytes, SHA-256,
-    profile, HTTP status, attempts). retries: further attempts after a transient error (network, 5xx); a 403 or 429 gets exactly one
-    backoff and one more attempt, then DownloadRefused; 404 raises FileNotFoundError. Returns the cached file's path."""
+    profile, HTTP status, attempts, and the redirect record: redirects, final_url, hosts). retries: further attempts after a transient
+    error (network, 5xx); a 403 or 429 gets exactly one backoff and one more attempt, then DownloadRefused; 404 raises
+    FileNotFoundError; a redirect is followed only to an allowed https host (a GET, at most DL_MAX_REDIRECTS hops, each checked
+    before any socket to it), otherwise DownloadRedirectRefused. Returns the cached file's path."""
     sleep = sleep or time.sleep
-    u = urllib.parse.urlparse(url); host = u.hostname; fixture = host in _DL_FIXTURE
-    if not fixture and host not in ALLOWED_HOSTS: raise RuntimeError(f'host not allowed: {host}')       # before any socket
-    if not fixture and u.scheme != 'https': raise RuntimeError(f'only https to the allowed hosts: {url}')
+    host = urllib.parse.urlparse(url).hostname; fixture = host in _DL_FIXTURE
+    _dl_check_url(url)                                                                                 # the allow-list and https, before any socket
     p = dl_cache_path(url, name, post)
     if os.path.exists(p) and not refresh: return p                                                     # a cached file makes no request
     os.makedirs(os.path.dirname(p), exist_ok=True)
     data = None if post is None else json.dumps(post).encode()
     req = urllib.request.Request(url, data=data, headers=dl_headers(host, post is not None), method='POST' if data is not None else 'GET')
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if fixture else urllib.request.build_opener()
+    chain = []; red = _DlRedirect(fixture, chain)                                                      # every redirect hop is checked like a first URL (fix round of R3)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), red) if fixture else urllib.request.build_opener(red)
     base = dict(url=url, post=post, profile=DL_PROFILE, user_agent=DL_USER_AGENT)
+    now = lambda: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    def trail(final=None):
+        """the redirect record of a log line: the hops of the last attempt ([[status, target]]), the URL that answered and every host a request went to"""
+        hosts = [host] + [urllib.parse.urlparse(t).hostname for _, t in (chain if final is not None else chain[:-1])]
+        return dict(redirects=[list(c) for c in chain], final_url=final, hosts=list(dict.fromkeys(hosts)))
     attempts, tries, backed_off = [], 0, False
     while True:
-        err = None
+        err = None; del chain[:]
         try:
-            with opener.open(req, timeout=timeout) as r: b = r.read(); code = r.status
+            with opener.open(req, timeout=timeout) as r: b = r.read(); code = r.status; final = r.geturl()
             attempts.append(code); break
+        except DownloadRedirectRefused as e:
+            attempts.append(int(e.code))
+            _dl_log(dict(base, utc=now(), status='redirect_refused', http=int(e.code), attempts=attempts, refused_target=str(e.target)[:300], why=e.why[:200], **trail())); raise
         except urllib.error.HTTPError as e:
             attempts.append(e.code)
             if e.code == 404:
-                _dl_log(dict(base, utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), status='not_found', http=404, attempts=attempts)); raise FileNotFoundError(url)
+                _dl_log(dict(base, utc=now(), status='not_found', http=404, attempts=attempts, **trail(_err_url(e, url)))); raise FileNotFoundError(url)
             if e.code in (403, 429):
                 if backed_off:
-                    _dl_log(dict(base, utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), status='refused', http=e.code, attempts=attempts))
+                    _dl_log(dict(base, utc=now(), status='refused', http=e.code, attempts=attempts, **trail(_err_url(e, url))))
                     raise DownloadRefused(url, e.code, attempts)
                 backed_off = True; sleep(_retry_after(e)); continue                                    # the one backoff, then one more attempt
             err = e
         except Exception as e:
             attempts.append(type(e).__name__); err = e
         if tries >= retries:
-            _dl_log(dict(base, utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), status='error', error=f'{type(err).__name__}: {err}'[:300], attempts=attempts))
+            _dl_log(dict(base, utc=now(), status='error', error=f'{type(err).__name__}: {err}'[:300], attempts=attempts, **trail(url if not chain else chain[-1][1])))
             raise RuntimeError(f'download failed: {url}: {err}')
         tries += 1; sleep(2 + 3 * (tries - 1))
     _DL_BYTES[0] += len(b)
     if _DL_BYTES[0] > DL_BUDGET: raise RuntimeError('download budget of this batch exceeded')
     with open(p + '.tmp', 'wb') as f: f.write(b)
     os.replace(p + '.tmp', p)
-    _dl_log(dict(base, utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), status='ok', http=code, attempts=attempts, bytes=len(b), sha256=sha256_bytes(b), file=os.path.relpath(p, DLCACHE)))
+    _dl_log(dict(base, utc=now(), status='ok', http=code, attempts=attempts, bytes=len(b), sha256=sha256_bytes(b), file=os.path.relpath(p, DLCACHE), **trail(final)))
     return p
+
+def dl_identity_status(log=None):
+    """what the download log (default out/downloads.jsonl) shows per allowed host for the research-client identity (DL_PROFILE):
+    'accepted' (a request under it was answered), 'refused' (only refusals), or 'not requested yet'; with V0.11's note where it had one
+    (FRED). A host not yet 'accepted' has not been seen to take the identity: its first request is its own smoke page (2.1)."""
+    p = log or DL_LOG; rows = []
+    if os.path.exists(p):
+        for x in open(p, encoding='utf-8'):
+            if x.strip(): rows.append(json.loads(x))
+    out = {}
+    for h in ALLOWED_HOSTS:
+        mine = [r for r in rows if r.get('profile') == DL_PROFILE and urllib.parse.urlparse(r.get('url', '')).hostname == h]
+        st = 'accepted' if any(r.get('status') == 'ok' for r in mine) else ('refused' if any(r.get('status') == 'refused' for r in mine) else 'not requested yet')
+        out[h] = dict(status=st, requests=len(mine), v011_note=DL_V011_IDENTITY_NOTE.get(h))
+    return out
 
 class dl_fixture:
     """tests only: dl() may talk plain http to `hosts` (a local fixture server on 127.0.0.1, never through a proxy), with its cache and
@@ -648,10 +914,109 @@ class dl_fixture:
 
 # ------------------------------------------------------------------ 2. loaders of 2.1
 _STORE = None
+_GS = {}
+
+def _guarded_store_class():
+    """the S3 guard around the snapshot's histstore.Store (D-V12-L2-1 item 4; the comment of 'the S3 guard' above names what found it),
+    as a subclass, so that Store.frame's own reads of the minutes, of the bar table and of the store's last minute pass through the
+    guard too. Without an open vault (s3_open):
+      m1, alt        a day range needs an end at or before S3's first day (s3_days), checked before the query;
+      bars, one      the last candle of the range must end at or before 2025-12-09 00:00 (a week, month or year candle that holds
+                     S3 minutes is refused: end the range at the last whole candle before S3);
+      last_min       refused when the store's last day lies in or after S3 (it unpacks that day block);
+      frame          the window is checked like m1's; Store.frame asks for the store's last minute only to bound its last block and
+                     to mark candles done, and for a window that ends more than three days (the longest candle built from minutes)
+                     before the store's last day that value changes nothing, so it is answered from the store's day index, without
+                     unpacking a block (the R3 verifier's finding: K8 and L2-20c read the last minute's stamp of the 2026-12-09
+                     block through Store.frame); a window too close to a last day inside S3 is refused;
+      m1_minute      one stored minute by its stamp, for the engine's daily clock (daily_close): up to the one stamped 2025-12-09
+                     00:00, which closes engine day 2025-12-08;
+      verify, stats, export   read every row: refused.
+    Metadata (span, alt_span, meta, first_min, daily_closes: the closes before 2011-08-18) passes. With an open vault every method is
+    the snapshot's own."""
+    H = snap('histstore')
+    if _GS.get('H') is H: return _GS['cls']
+    TF = snap('tf28'); LIM = S3_DAY * 1440; real_path = os.path.abspath(H.path_of(REAL_ROOT))
+    def closed(st):
+        """no vault is open for this store file: none at all, or only a synthetic opening while the file is the bot's real store"""
+        return s3_batch(real=os.path.abspath(st.path) == real_path) is None
+    def refuse(what, why):
+        raise S3Refused(f"{what}: {why} (S3 starts 2025-12-09): end before S3, or register the batch's vault opening and call lib.s3_open('<batch>') (PREREG-2 2.9, D-V12-L2-1)")
+    def whole(st, what):
+        if closed(st): refuse(f'Store.{what}', 'it reads every stored row')
+    def days(st, what, day0, day1):
+        if closed(st) and (day1 is None or int(day1) > S3_DAY):
+            refuse(what, f"days [{day0}, {day1}) " + ('have no end' if day1 is None else f'reach S3 (first S3 day {S3_DAY})'))
+
+    class GuardedStore(H.Store):
+        s3_guard = True
+
+        def s3_closed(self):
+            """True when this store answers no request into S3 (no vault open for it)"""
+            return closed(self)
+
+        def m1(self, day0=None, day1=None, check=None):
+            days(self, 'Store.m1', day0, day1); return H.Store.m1(self, day0, day1, check)
+
+        def alt(self, src, day0=None, day1=None):
+            days(self, f'Store.alt({src})', day0, day1); return H.Store.alt(self, src, day0, day1)
+
+        def m1_minute(self, em):
+            """the one stored minute stamped em (epoch minutes) as m1 arrays (empty when the store does not hold it)"""
+            em = int(em)
+            if closed(self) and em > LIM: refuse('Store.m1_minute', f'minute {em} lies in S3')
+            M = H.Store.m1(self, em // 1440, em // 1440 + 1); k = np.asarray(M['em'], np.int64) == em
+            return {c: np.asarray(v)[k] for c, v in M.items()}
+
+        def bars(self, name, t_from=None, t_to=None, limit=5000, done_only=False, tail=False):
+            if closed(self):
+                nm = TF.name_of(name)
+                if t_to is None: refuse(f'Store.bars({nm})', 'the range has no end')
+                k = int(TF.cid(np.array([int(t_to) - 1]), nm)[0]); end = int(TF.bounds(nm, np.array([k]))[1][0])
+                if end > LIM: refuse(f'Store.bars({nm})', f'the last candle of the range ends at minute {end}, so it holds S3 minutes')
+            return H.Store.bars(self, name, t_from, t_to, limit, done_only, tail)
+
+        def one(self, name, cid):
+            if closed(self):
+                nm = TF.name_of(name)
+                if int(TF.bounds(nm, np.array([int(cid)]))[1][0]) > LIM: refuse(f'Store.one({nm})', 'the candle holds S3 minutes')
+            return H.Store.one(self, name, cid)
+
+        def last_min(self):
+            b = getattr(self.tl, 's3_last_bound', None)
+            if b is not None: return b
+            if closed(self):
+                d1 = self.span().get('day1')
+                if d1 is not None and int(d1) >= S3_DAY: refuse('Store.last_min', "the store's last day block lies in or after S3")
+            return H.Store.last_min(self)
+
+        def frame(self, name, day0=None, day1=None, done_only=True, cols=None):
+            if not closed(self): return H.Store.frame(self, name, day0, day1, done_only=done_only, cols=cols)
+            days(self, f'Store.frame({name})', day0, day1)
+            nm = TF.name_of(name); sp = self.span()
+            if sp['days'] and int(sp['day1']) >= S3_DAY:
+                b = min(int(day1), int(sp['day1']) + 1)
+                if nm not in H.HIGH and nm != '1d' and b + 3 > int(sp['day1']):
+                    refuse(f'Store.frame({nm})', "the window ends within three days of the store's last day, which lies in S3, so the store's last minute would decide its last candles")
+                self.tl.s3_last_bound = (int(sp['day1']) + 1) * 1440 - 1        # the end of the last stored day, from the day index alone
+            try: return H.Store.frame(self, name, day0, day1, done_only=done_only, cols=cols)
+            finally: self.tl.s3_last_bound = None
+
+        def verify(self, *a, **k): whole(self, 'verify'); return H.Store.verify(self, *a, **k)
+        def stats(self): whole(self, 'stats'); return H.Store.stats(self)
+        def export(self, *a, **k): whole(self, 'export'); return H.Store.export(self, *a, **k)
+
+    _GS['H'] = H; _GS['cls'] = GuardedStore
+    return GuardedStore
+
+def guarded_store(path, ro=True):
+    """a minute store file (the snapshot's histstore.Store, read-only by default) behind the S3 guard (_guarded_store_class)"""
+    return _guarded_store_class()(path, ro=ro)
+
 def store():
     global _STORE
     if _STORE is None:
-        H = snap('histstore'); _STORE = H.Store(H.path_of(ROOT), ro=True)
+        H = snap('histstore'); _STORE = guarded_store(H.path_of(ROOT))
     return _STORE
 
 def _day(x):
@@ -762,7 +1127,14 @@ def _complete(t0, t1, a, b, first, last):
     return ok.astype(np.int64)
 
 def _window_days(day0, day1, st):
+    """the window [day0, day1) of frame28 and phase_grid as store day numbers, with the store's first minute and, only when the window
+    reaches the store's last day, its last minute. V0.12 (L2 fix round of R3; D-V12-L2-1 item 4; the R3 verifier's finding): on a
+    guarded store (the real one) a call without an end day, or with an end inside S3, is refused before any query unless a vault is
+    open (s3_days): V0.12's first version read the whole store, S3 included, when called without a window."""
     a = _day(day0); b = _day(day1); ld = _store_last_day(st)
+    if getattr(st, 's3_guard', False) and st.s3_closed() and (b is None or b > S3_DAY):
+        raise S3Refused(f"frame28 / phase_grid: days [{a}, {b}) " + ('have no end' if b is None else 'reach S3') + f" (S3 starts at day {S3_DAY}, 2025-12-09): end the "
+                        "window at or before 2025-12-09, or register the batch's vault opening and call lib.s3_open('<batch>') (PREREG-2 2.9, D-V12-L2-1)")
     need_last = b is None or ld is None or b > ld                    # the store's last minute matters only when the window reaches it
     first, last = _store_minute_span(st, need_last)
     if first is None: return None
@@ -770,23 +1142,48 @@ def _window_days(day0, day1, st):
     if b is None: b = last // 1440 + 1
     return a, b, first, last
 
+def _prev_close(st, a, first):
+    """the close of the last stored minute before day a (None when the store holds none): the close that an empty candle at the start
+    of a window carries (tf28.fill_empty's prev_close). Read backwards in growing day ranges, never before the first stored minute."""
+    if first is None or a * 1440 <= first: return None
+    lo = first // 1440; y = a; w = 1
+    while y > lo:
+        x = max(lo, y - w); c = np.asarray(st.m1(x, y)['c'])
+        if len(c): return float(c[-1])
+        y = x; w = min(w * 4, 360)
+    return None
+
 def _frame_low(TF, st, nm, a, b, first, last):
     """Store.frame's construction for the frames built from minutes (1m .. 3d): blocks of histstore.BLOCK_DAYS days, each resampled
     with tf28.resample and its empty candles filled with tf28.fill_empty (the previous block's last close carried), here from day a
-    (Store.frame widens a down to a 30-day block)"""
+    (Store.frame widens a down to a 30-day block). V0.12 (L2-20, L2 fix round of R3; the R3 verifier's finding, no V0.11 deviation:
+    V0.11 had no such loader): when the window starts inside a minute gap, the candles without a minute at its start are filled with
+    the close of the last stored minute before the window (_prev_close), as Store.frame fills them from its wider first block and as
+    the bar table stores them; the first version passed no previous close to the first block and so dropped them."""
     H = snap('histstore'); parts = []; pc = None; x = a
     while x < b:
         y = min((x // H.BLOCK_DAYS + 1) * H.BLOCK_DAYS, b); M = st.m1(x, y)
         end_min = (y * 1440 if last is None else min(y * 1440, last + 1)) - 1
         if nm == '1m': r = TF.minute_rows(M['em'], M['o'], M['h'], M['l'], M['c'], M['vs'], M['flag'])
         else:
-            r = TF.resample(M['em'], M['o'], M['h'], M['l'], M['c'], M['vs'], nm, M['flag'])
-            r = TF.fill_empty(r, nm, prev_close=pc, k_from=int(TF.cid(np.array([x * 1440]), nm)[0]),
-                              k_to=int(TF.cid(np.array([end_min]), nm)[0]) if end_min >= x * 1440 else None)
+            r = TF.resample(M['em'], M['o'], M['h'], M['l'], M['c'], M['vs'], nm, M['flag']); k_from = int(TF.cid(np.array([x * 1440]), nm)[0])
+            if pc is None and (not len(r['cid']) or int(r['cid'][0]) > k_from): pc = _prev_close(st, x, first)   # the block starts inside a gap
+            r = TF.fill_empty(r, nm, prev_close=pc, k_from=k_from, k_to=int(TF.cid(np.array([end_min]), nm)[0]) if end_min >= x * 1440 else None)
         if len(r['cid']): pc = float(r['c'][-1]); parts.append(r)
         x = y
     if not parts: return None
     return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+
+def _frame_high(TF, st, nm, a, b, first, last):
+    """the frames from a week up for the days [a, b): tf28.merge of the 1d candles (as histstore.derive builds them), with the candles
+    that hold no minute filled (tf28.fill_empty) from the candle that holds day a to the one that holds the window's last minute, so
+    a window that starts or ends inside a gap of whole candles holds them as the bar table does (L2 fix round of R3, as _frame_low)"""
+    d1 = _frame_low(TF, st, '1d', a, b, first, last)
+    if d1 is None: return None
+    r = TF.merge(d1, nm); end_min = (b * 1440 if last is None else min(b * 1440, last + 1)) - 1
+    k_from = int(TF.cid(np.array([a * 1440]), nm)[0]); pc = None
+    if not len(r['cid']) or int(r['cid'][0]) > k_from: pc = _prev_close(st, a, first)
+    return TF.fill_empty(r, nm, prev_close=pc, k_from=k_from, k_to=int(TF.cid(np.array([end_min]), nm)[0]) if end_min >= a * 1440 else None)
 
 def frame28_windows(name, rows, day0, day1, first=None, last=None):
     """per window of FRAME_WINDOWS that meets [day0, day1): the span in minutes (the window, the request and the stored minutes
@@ -807,14 +1204,14 @@ def frame28(name, day0=None, day1=None, done_only=True, log=print):
     empty candles filled by tf28.fill_empty), the frames from a week up by tf28.merge of the 1d candles (as histstore.derive builds them).
     Returns histstore.COLS as arrays with the store's column types. done = 1 only for a candle complete inside [day0, day1) and closed in
     the store (a candle cut by the window, or holding minutes before day0, has done = 0); done_only drops the others. Prints n_eff and
-    sample_verdict per window (frame28_windows; also kept in frame28.windows)."""
+    sample_verdict per window (frame28_windows; also kept in frame28.windows). A candle without any minute is a row with n = 0 at the
+    close before it, also at the start of a window that begins inside a minute gap (_frame_low). On the real store a call without an
+    end day, or with an end inside S3, raises S3Refused unless a vault is open (the S3 guard, _window_days)."""
     TF, nm = _frame_name(name); H = snap('histstore'); st = store()
     w = _window_days(day0, day1, st)
     if w is None: return {k: np.empty(0, np.int64 if k in FRAME_INTS else np.float64) for k in FRAME_COLS}
     a, b, first, last = w
-    if nm in H.HIGH:
-        d1 = _frame_low(TF, st, '1d', a, b, first, last)
-        r = TF.fill_empty(TF.merge(d1, nm), nm) if d1 is not None else None
+    if nm in H.HIGH: r = _frame_high(TF, st, nm, a, b, first, last)
     else: r = _frame_low(TF, st, nm, a, b, first, last)
     if r is None or not len(r['cid']): rows = {k: np.empty(0, np.int64 if k in FRAME_INTS else np.float64) for k in FRAME_COLS}
     else:
@@ -888,28 +1285,46 @@ def cm(lag_days=1, path=None):
     the AssetCompletionTime column is kept unshifted beside it for the point-in-time audit"""
     d = pd.read_csv(path or os.path.join(FROZEN, 'cm_btc.csv'), low_memory=False)
     d['time'] = pd.to_datetime(d['time'], utc=True); d = d.set_index('time').sort_index()
+    d = s3_cut(d, 'cm')                                # S3 guard: the file runs to 2026-05-23; its S3 rows are cut before anything is computed
     act = d['AssetCompletionTime'] if 'AssetCompletionTime' in d.columns else None
     x = d.drop(columns=[c for c in ('AssetCompletionTime',) if c in d.columns]).apply(pd.to_numeric, errors='coerce')
     x = x.shift(lag_days, freq='D') if lag_days else x
     if act is not None: x['AssetCompletionTime_raw'] = act.reindex(x.index)
-    return x
+    return s3_cut(x, 'cm')                             # and the lagged rows indexed inside S3 (the value of 2025-12-08, first used on 2025-12-09)
 
 def rf():
     d = pd.read_csv(os.path.join(FROZEN, 'rf_daily.csv'))
-    c0 = d.columns[0]; s = pd.Series(pd.to_numeric(d[d.columns[1]], errors='coerce').values, index=pd.to_datetime(d[c0], utc=True))
+    d = s3_cut(d.set_index(pd.to_datetime(d[d.columns[0]], utc=True)), 'rf')       # S3 guard: cut before anything is computed
+    s = pd.Series(pd.to_numeric(d[d.columns[1]], errors='coerce').values, index=d.index)
     return s.sort_index()
 
 def _zip_rows(path, header=True):
     z = zipfile.ZipFile(path); raw = z.read(z.namelist()[0])
     return pd.read_csv(io.BytesIO(raw), header=0 if header else None)
 
+def _files_before_s3(names):
+    """the S3 guard for a folder of files named by month (...-YYYY-MM.zip) or day (...-YYYY-MM-DD.zip): without an open vault the files
+    whose whole period lies in S3 (a month after 2025-12, a day from 2025-12-09) are not opened at all; the file of 2025-12 is, and its
+    rows are cut by the loader (s3_cut). A name without such a date is kept (its rows are cut the same way)."""
+    import re
+    if _S3['batch'] is not None: return sorted(names)
+    out = []
+    for f in sorted(names):
+        m = re.search(r'(\d{4})-(\d{2})(?:-(\d{2}))?\.[A-Za-z0-9]+$', f)
+        if m and (int(m.group(1)), int(m.group(2)), int(m.group(3) or 1)) >= (S3[0].year, S3[0].month, S3[0].day if m.group(3) else 32): continue
+        out.append(f)
+    return out
+
 def funding():
-    """Binance BTCUSDT funding (data/research_cache/funding, 2020-01 onward): t (UTC), rate per interval, interval hours"""
+    """Binance BTCUSDT funding (data/research_cache/funding, 2020-01 onward): t (UTC), rate per interval, interval hours. S3 guard:
+    without an open vault the files of S3 months are not opened and the rows from 2025-12-09 are cut before anything is computed."""
     d = os.path.join(ROOT, 'data/research_cache/funding'); parts = []
-    for f in sorted(os.listdir(d)):
+    for f in _files_before_s3(os.listdir(d)):
         x = _zip_rows(os.path.join(d, f))
         parts.append(pd.DataFrame({'t': x.calc_time.astype('int64'), 'rate': x.last_funding_rate.astype(float), 'interval_h': x.funding_interval_hours.astype(float)}))
-    x = pd.concat(parts).drop_duplicates('t').sort_values('t')
+    x = pd.concat(parts)
+    if _S3['batch'] is None: x = x[x.t < epoch_ms(S3[0])]          # the S3 rows of the 2025-12 file, cut before anything is computed
+    x = x.drop_duplicates('t').sort_values('t')
     x.index = pd.to_datetime(x.t, unit='ms', utc=True); return x
 
 def funding_daily():
@@ -919,11 +1334,12 @@ def funding_daily():
 def metrics():
     """Binance BTCUSDT 5-minute metrics rows (open interest, long/short ratios), 2020-09 onward"""
     d = os.path.join(ROOT, 'data/research_cache/metrics'); parts = []
-    for f in sorted(os.listdir(d)):
+    for f in _files_before_s3(os.listdir(d)):          # S3 guard: the daily files from 2025-12-09 are not opened without an open vault
         try: parts.append(_zip_rows(os.path.join(d, f)))
         except Exception: pass
     x = pd.concat(parts, ignore_index=True)
-    x['t'] = pd.to_datetime(x.create_time, utc=True); x = x.drop_duplicates('t').sort_values('t').set_index('t')
+    x['t'] = pd.to_datetime(x.create_time, utc=True); x = s3_cut(x.set_index('t'), 'metrics')
+    x = x[~x.index.duplicated(keep='first')].sort_index()
     return x.drop(columns=['create_time'])
 
 KLINE_COLS = ['open_time', 'open', 'high', 'low', 'close', 'volume', 'close_time', 'quote_volume', 'trades', 'taker_buy_base', 'taker_buy_quote', 'ignore']
@@ -940,8 +1356,8 @@ def _klines_frame(rows):
 def premium():
     """Binance BTCUSDT premium-index daily klines (data/research_cache/premium, 2020 onward)"""
     d = os.path.join(ROOT, 'data/research_cache/premium'); parts = []
-    for f in sorted(os.listdir(d)): parts.append(_zip_rows(os.path.join(d, f), header=False))
-    x = _klines_frame(pd.concat(parts, ignore_index=True)); return x[~x.index.duplicated(keep='last')]
+    for f in _files_before_s3(os.listdir(d)): parts.append(_zip_rows(os.path.join(d, f), header=False))    # S3 guard: no file of an S3 month
+    x = s3_cut(_klines_frame(pd.concat(parts, ignore_index=True)), 'premium'); return x[~x.index.duplicated(keep='last')]
 
 # ---- downloads (L.2): binance klines, quarterly futures, BVOL, DVOL, FRED, CEX.IO trades, venue funding
 def _months(start, end):
@@ -950,10 +1366,18 @@ def _months(start, end):
     a = T(start).tz_localize(None).to_period('M'); b = T(end).tz_localize(None).to_period('M')
     return [str(p) for p in pd.period_range(a, b, freq='M')]
 
-def binance_klines(symbol, interval='1d', market='spot', start='2017-08-01', end='2025-12-31', allow_missing=True):
+def _dl_end(end, what, exclusive=False):
+    """the end of a download loader (S3 guard): `end` when given (s3_end: refused inside S3 without an open vault); when not given,
+    the last day before S3 (2025-12-08; as an exclusive stamp 2025-12-09 00:00), or V0.11's default 2025-12-31 with an open vault"""
+    if end is None and _S3['batch'] is not None: return T(V011_DL_END)
+    return s3_end(end, what, exclusive)
+
+def binance_klines(symbol, interval='1d', market='spot', start='2017-08-01', end=None, allow_missing=True):
     """monthly zips from data.binance.vision (market: spot, futures/um, futures/cm); keeps number of trades and taker-buy volume.
     Returns the frame with an `asset_id` column: a symbol whose klines have a gap of >= 30 days, or whose price moves by > 90% across a
-    gap, starts a new asset id (B10 shared). Missing months are skipped (the symbol may not exist yet)."""
+    gap, starts a new asset id (B10 shared). Missing months are skipped (the symbol may not exist yet). S3 guard: end defaults to
+    2025-12-08 (_dl_end) and the rows from 2025-12-09 (the rest of the 2025-12 file) are cut before the asset ids are computed."""
+    end = _dl_end(end, 'binance_klines')
     base = {'spot': 'https://data.binance.vision/data/spot/monthly/klines', 'futures/um': 'https://data.binance.vision/data/futures/um/monthly/klines',
             'futures/cm': 'https://data.binance.vision/data/futures/cm/monthly/klines'}[market]
     parts = []
@@ -965,7 +1389,7 @@ def binance_klines(symbol, interval='1d', market='spot', start='2017-08-01', end
             raise
         parts.append(_zip_rows(p, header=False))
     if not parts: return pd.DataFrame(columns=KLINE_COLS[1:6] + KLINE_COLS[7:11] + ['asset_id'])
-    x = _klines_frame(pd.concat(parts, ignore_index=True)); x = x[~x.index.duplicated(keep='last')]
+    x = s3_cut(_klines_frame(pd.concat(parts, ignore_index=True)), 'binance_klines'); x = x[~x.index.duplicated(keep='last')]
     return split_assets(x, symbol)
 
 def split_assets(x, symbol):
@@ -1001,19 +1425,20 @@ def front_quarter(day, kind='cm', roll_days=7):
         if day < e - pd.Timedelta(days=roll_days): return s, e
     return None, None
 
-def quarterly_klines(kind='cm', interval='1d', start='2020-09-01', end='2025-12-31'):
-    """daily klines of every quarterly contract alive in [start, end] (lib enumeration; 2020-09+)"""
-    out = {}
+def quarterly_klines(kind='cm', interval='1d', start='2020-09-01', end=None):
+    """daily klines of every quarterly contract alive in [start, end] (lib enumeration; 2020-09+); end as binance_klines (S3 guard)"""
+    out = {}; end = _dl_end(end, 'quarterly_klines')
     for s, e in quarterly_contracts(kind, start, end):
         if e < T(start): continue
         x = binance_klines(s, interval, 'futures/cm' if kind == 'cm' else 'futures/um', (e - pd.Timedelta(days=200)).strftime('%Y-%m-%d'), min(e, T(end)).strftime('%Y-%m-%d'))
         if len(x): out[s] = (e, x)
     return out
 
-def bvol(symbol='BTCBVOLUSDT', start='2023-06-20', end='2025-12-31'):
-    """Binance BVOL index files (daily zips of index ticks, data.binance.vision/data/option/daily/BVOLIndex), from 2023-06-20"""
-    parts = []
-    for d in pd.date_range(pd.Timestamp(start), pd.Timestamp(end), freq='D'):
+def bvol(symbol='BTCBVOLUSDT', start='2023-06-20', end=None):
+    """Binance BVOL index files (daily zips of index ticks, data.binance.vision/data/option/daily/BVOLIndex), from 2023-06-20; end as
+    binance_klines (S3 guard: no daily file from 2025-12-09 is asked for without an open vault). start and end are UTC days (lib.T)."""
+    parts = []; end = _dl_end(end, 'bvol')
+    for d in pd.date_range(T(start).normalize(), T(end).normalize(), freq='D'):
         ds = d.strftime('%Y-%m-%d'); url = f'https://data.binance.vision/data/option/daily/BVOLIndex/{symbol}/{symbol}-BVOLIndex-{ds}.zip'
         try: p = dl(url, name=f'bvol_{symbol}_{ds}.zip')
         except FileNotFoundError: continue
@@ -1021,10 +1446,12 @@ def bvol(symbol='BTCBVOLUSDT', start='2023-06-20', end='2025-12-31'):
     if not parts: return pd.DataFrame()
     x = pd.concat(parts, ignore_index=True)
     tc = [c for c in x.columns if 'time' in c.lower()][0]; x.index = pd.to_datetime(pd.to_numeric(x[tc]), unit='ms', utc=True)
-    return x.sort_index()
+    return s3_cut(x.sort_index(), 'bvol')
 
-def deribit_dvol(resolution='3600', start='2021-03-24', end='2025-12-31', currency='BTC'):
-    """Deribit public get_volatility_index_data, paged backwards (at most 1,000 rows a call): open/high/low/close of DVOL"""
+def deribit_dvol(resolution='3600', start='2021-03-24', end=None, currency='BTC'):
+    """Deribit public get_volatility_index_data, paged backwards (at most 1,000 rows a call): open/high/low/close of DVOL; end as
+    binance_klines (S3 guard; a row stamped 2025-12-09 00:00 or later is cut)"""
+    end = _dl_end(end, 'deribit_dvol')
     # V0.12 (time-unit helper: the systemic fix after V0.11 deviations D-B1-16, D-B10-3, D-D3-9, D-D9-10, D-D10-12; V0.11's Timestamp.value arithmetic here was right, so a refactor for the lint)
     a = epoch_ms(T(start)); b = epoch_ms(T(end) + pd.Timedelta(days=1)); rows = {}; end_ = b
     for _ in range(2000):
@@ -1036,17 +1463,18 @@ def deribit_dvol(resolution='3600', start='2021-03-24', end='2025-12-31', curren
         if not data or not cont or int(cont) <= a or int(cont) >= end_: break
         end_ = int(cont)
     x = pd.DataFrame.from_dict(rows, orient='index', columns=['open', 'high', 'low', 'close']).sort_index()
-    x.index = pd.to_datetime(x.index, unit='ms', utc=True); return x
+    x.index = pd.to_datetime(x.index, unit='ms', utc=True); return s3_cut(x, 'deribit_dvol')
 
 def fred(series_id):
     """FRED fredgraph.csv?id=... (US closes; used from the next UTC day, 2.1)"""
     p = dl(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}', name=f'fred_{series_id}.csv')
-    x = pd.read_csv(p); dc = x.columns[0]; x.index = pd.to_datetime(x[dc], utc=True)
+    x = pd.read_csv(p); dc = x.columns[0]; x.index = pd.to_datetime(x[dc], utc=True); x = s3_cut(x, 'fred')     # S3 guard: the whole-history file is cut
     return pd.to_numeric(x[x.columns[1]], errors='coerce').rename(series_id)
 
 def cex_trades(day0, day1, pair='BTC-USD'):
     """trade.cex.io public trade history (from 2024-10-01): POST get_trade_history paged by time"""
     # V0.12 (time-unit helper: the systemic fix after V0.11 deviations D-B1-16, D-B10-3, D-D3-9, D-D9-10, D-D10-12; V0.11's Timestamp.value arithmetic here was right, so a refactor for the lint; also the nt line below)
+    day1 = s3_end(day1, 'cex_trades', exclusive=True)      # S3 guard: an exclusive end after 2025-12-09 00:00 is refused without an open vault
     out = {}; t = epoch_ms(T(day0)); t1 = epoch_ms(T(day1))
     for _ in range(100000):
         p = dl('https://trade.cex.io/api/spot/rest-public/get_trade_history', post=dict(pair=pair, fromDateISO=pd.Timestamp(t, unit='ms', tz='UTC').isoformat().replace('+00:00', 'Z'), pageSize=1000))
@@ -1060,8 +1488,10 @@ def cex_trades(day0, day1, pair='BTC-USD'):
     if len(x): x.index = pd.to_datetime(x.dateISO, utc=True); x = x.sort_index(); x = x[x.index < T(day1)]
     return x
 
-def hl_funding(start='2023-05-12', end='2025-12-31'):
-    """Hyperliquid BTC funding history (public info endpoint, POST fundingHistory, paged). Port of extra/short_leg_small_venue/code/dl_funding.py"""
+def hl_funding(start='2023-05-12', end=None):
+    """Hyperliquid BTC funding history (public info endpoint, POST fundingHistory, paged). Port of extra/short_leg_small_venue/code/dl_funding.py.
+    end is exclusive; S3 guard: it defaults to 2025-12-09 00:00 (V0.11's 2025-12-31 with an open vault) and an end inside S3 is refused."""
+    end = _dl_end(end, 'hl_funding', exclusive=True)
     # V0.12 (time-unit helper: the systemic fix after V0.11 deviations D-B1-16, D-B10-3, D-D3-9, D-D9-10, D-D10-12; V0.11's Timestamp.value arithmetic here was right, so a refactor for the lint)
     out = {}; t = epoch_ms(T(start)); t1 = epoch_ms(T(end))
     for _ in range(10000):
@@ -1078,7 +1508,7 @@ def kraken_funding(symbol='PF_XBTUSD'):
     """Kraken Futures public historical funding rates (relativeFundingRate per hour)"""
     p = dl(f'https://futures.kraken.com/derivatives/api/v4/historicalfundingrates?symbol={symbol}', name=f'kraken_{symbol}.json')
     r = json.load(open(p)).get('rates', [])
-    return pd.Series([x['relativeFundingRate'] for x in r], index=pd.to_datetime([x['timestamp'] for x in r], utc=True)).sort_index()
+    return s3_cut(pd.Series([x['relativeFundingRate'] for x in r], index=pd.to_datetime([x['timestamp'] for x in r], utc=True)).sort_index(), 'kraken_funding')
 
 def okx_funding(inst='BTC-USDT-SWAP'):
     """OKX public funding-rate history: only about the last 3 months exist, so this never feeds a backtest (2.1)"""
@@ -1091,7 +1521,7 @@ def okx_funding(inst='BTC-USDT-SWAP'):
         na = min(int(x['fundingTime']) for x in d)
         if after and na >= int(after): break
         after = str(na)
-    s = pd.Series(out).sort_index(); s.index = pd.to_datetime(s.index, unit='ms', utc=True); return s
+    s = pd.Series(out).sort_index(); s.index = pd.to_datetime(s.index, unit='ms', utc=True); return s3_cut(s, 'okx_funding')
 
 def okx_lending(ccy='USDT', pages=1000):
     """OKX public savings lending-rate history (hourly, from 2021-12), paged backwards. Port of extra/short_leg_small_venue/code/dl_okx_lend.py"""
@@ -1104,43 +1534,67 @@ def okx_lending(ccy='USDT', pages=1000):
         na = min(int(x['ts']) for x in d)
         if after and na >= int(after): break
         after = str(na)
-    x = pd.DataFrame.from_dict(out, orient='index', columns=['rate', 'lendingRate']).sort_index(); x.index = pd.to_datetime(x.index, unit='ms', utc=True); return x
+    x = pd.DataFrame.from_dict(out, orient='index', columns=['rate', 'lendingRate']).sort_index(); x.index = pd.to_datetime(x.index, unit='ms', utc=True)
+    return s3_cut(x, 'okx_lending')                    # S3 guard: the history is paged back from today; its rows from 2025-12-09 are cut
 
 # ------------------------------------------------------------------ 3. daily frames (2.2, 2.5)
+def _minutes_to_engine_close(end):
+    """the stored minutes (m1 arrays) up to and including the one stamped end + 1 day 00:00, the minute whose close is the engine's
+    close of day `end` (P 2.2: the minutes stamped D 00:01 .. D+1 00:00 belong to engine day D). For end = 2025-12-08 that minute is
+    the one row stamped 2025-12-09 that belongs to S2's last engine day (the S3 guard's engine clock); no other row of that day is
+    returned, and the guarded store refuses any later minute."""
+    st = store(); d = _day(end) + 1
+    M = st.m1(None, d)
+    B = st.m1_minute(d * 1440) if hasattr(st, 'm1_minute') else st.m1(d, d + 1)
+    k = np.asarray(B['em'], np.int64) == d * 1440
+    return {c: np.concatenate([np.asarray(M[c]), np.asarray(B[c])[k]]) for c in M}
+
 def daily_close(kind='engine', day1=None):
     """kind 'engine': the close of the last 5-minute bar of the UTC day in the frozen engine's convention (bars right-closed and
     right-labelled, I['day'] of vol_core/lib.py): the minutes stamped D 00:01 .. D+1 00:00 belong to day D, so the close is that of
     the minute stamped D+1 00:00 (the latest minute of that 5-minute bin that exists). kind 'utc0': the close of the last minute stamped
-    on day D (the 00:00 UTC close). Ends at LAST_FULL unless day1 is given."""
-    M = minutes(frame=False); em = M['em'].astype(np.int64); c = M['c'].astype(np.float64)
+    on day D (the 00:00 UTC close). Ends at day1 when given. V0.12 (S3 guard; D-V12-L2-1 item 4: V0.11 read every stored minute and
+    then cut at LAST_FULL): without day1 it ends at 2025-12-08, the last day before S3 (LAST_FULL with an open vault); a day1 inside S3
+    is refused without one; only the minutes up to the end are read, for 'engine' through the one stamped end + 1 day 00:00."""
+    end = s3_end(day1, 'daily_close')
+    if kind == 'utc0': M = store().m1(None, _day(end) + 1)
+    elif kind == 'engine': M = _minutes_to_engine_close(end)
+    else: raise ValueError(kind)
+    em = M['em'].astype(np.int64); c = M['c'].astype(np.float64)
     if kind == 'utc0':
         d = em // 1440
-    elif kind == 'engine':
+    else:
         b = (em + 4) // 5 * 5                          # right-closed 5-minute bin label (minutes): a minute stamped hh:m0 is in the bin labelled hh:m0
         d = (b * 60 - 1) // 86400                      # (label - 1 s).floor('D'), as reverse_bot_v3.build
-    else: raise ValueError(kind)
-    last = np.r_[d[1:] != d[:-1], True]
+    last = np.r_[d[1:] != d[:-1], True] if len(d) else np.zeros(0, bool)
     s = pd.Series(c[last], index=pd.to_datetime(d[last] * 86400, unit='s', utc=True), name='close')
-    end = LAST_FULL if day1 is None else T(day1)
     return s[s.index <= end]
 
+def rv_cache_name(kind):
+    """the cache file of rv1_daily ('rv1') or rv5_daily ('rv5'). S3 guard: a closed process keeps its own file (rv1_s2.csv, rv5_s2.csv),
+    which never holds an S3 day, and a process with an open vault the whole-span file (V0.11's rv1.csv, rv5.csv), so neither reads a
+    file cut for the other state"""
+    return f'{kind}.csv' if _S3['batch'] is not None else f'{kind}_s2.csv'
+
 def rv1_daily():
-    """magnitude.daily_rv (from the snapshot): per UTC day the last close c and rv = sqrt(sum of squared 1-minute log returns), cached in
-    cache/rv1.csv; only complete days up to LAST_FULL"""
-    MG = snap('magnitude'); today = _day(LAST_FULL) + 1
-    D = MG.daily_rv(store(), cache_path=os.path.join(CACHE, 'rv1.csv'), today_day=today)
-    return D[D.index <= LAST_FULL]
+    """magnitude.daily_rv (from the snapshot): per UTC day the last close c and rv = sqrt(sum of squared 1-minute log returns), cached
+    (rv_cache_name); only complete days: up to 2025-12-08 without an open vault (S3 guard: the store is read up to that day only),
+    up to LAST_FULL with one (V0.11's span)"""
+    MG = snap('magnitude'); end = s3_end(None, 'rv1_daily'); today = _day(end) + 1
+    D = MG.daily_rv(store(), cache_path=os.path.join(CACHE, rv_cache_name('rv1')), today_day=today)
+    return D[D.index <= end]
 
 def rv5_daily(day1=None):
     """RV5 of 2.2: per UTC day the sum of squared 5-minute log returns from the minute closes sampled every 5 minutes (the last minute
     of each [hh:m0, hh:m5) bin, carried forward over empty bins; the first return of a day from the previous day's last 5-minute close),
     as a variance. Columns: rv5 (variance), c (last 5-minute close), n5 (bins with a minute)."""
-    p = os.path.join(CACHE, 'rv5.csv')
+    end = s3_end(day1, 'rv5_daily'); p = os.path.join(CACHE, rv_cache_name('rv5'))      # S3 guard: day1 inside S3 is refused without an open vault
     if os.path.exists(p):
         x = pd.read_csv(p, float_precision='round_trip'); x.index = pd.to_datetime(x.day * 86400, unit='s', utc=True)
         x = x.drop(columns=['day'])
-        return x[x.index <= (LAST_FULL if day1 is None else T(day1))]
-    M = minutes(frame=False); em = M['em'].astype(np.int64); c = M['c'].astype(np.float64)
+        return x[x.index <= end]
+    # V0.12 (S3 guard; V0.11 read every stored minute): the minutes up to the last allowed day only (2025-12-08 without an open vault)
+    M = store().m1(None, _day(s3_end(None, 'rv5_daily')) + 1); em = M['em'].astype(np.int64); c = M['c'].astype(np.float64)
     k = em // 5; last = np.r_[k[1:] != k[:-1], True]; kb = k[last]; cb = c[last]
     full = np.arange(kb[0], kb[-1] + 1); cf = pd.Series(cb, index=kb).reindex(full).ffill().values
     has = np.isin(full, kb)
@@ -1150,7 +1604,7 @@ def rv5_daily(day1=None):
     g = g.iloc[1:]                                      # the first day has no previous close
     g.reset_index().to_csv(p, index=False, float_format='%.17g')
     g.index = pd.to_datetime(g.index * 86400, unit='s', utc=True)
-    return g[g.index <= (LAST_FULL if day1 is None else T(day1))]
+    return g[g.index <= end]
 
 def closed_pairs(t_refit, origins, horizon, unit='D'):
     """label closure (2.3 rule 2): a boolean mask of the forecast-outcome pairs usable at refit time t_refit. A pair made at origin day o

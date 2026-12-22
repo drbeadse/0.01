@@ -108,13 +108,56 @@ def _make():
 SIMX, ENGINE_SRC, SIM_SRC = _make()
 
 # ------------------------------------------------------------------ inputs (port of goal_research/vol_core/build_inputs.py), cached in cache/
+# V0.12, the S3 guard on the engine inputs (L2 fix round of R3; owner-session decision D-V12-L2-1 items 3, 4 and 5, L2_OWNER_SESSION.md.
+# V0.11's inputs() handed the engine every stored bar and its batches cut the results by hand; on 2026-12-22 09:34 l2_engine_inputs.py
+# rebuilt the cache from every stored minute, S3 included, before a vault_open line existed, D-V12-L2-1's table):
+#  * the engine-input cache is not rebuilt. build_inputs() checks the four files against their pinned SHA-256 (ENGINE_INPUT_SHA: the
+#    files of the 09:34 build, byte-identical to research_V0.11/cache) and copies a missing one byte for byte from V0.11's cache. V0.11's
+#    build from the store runs only with force=True under an open vault, and its result must match the pins again;
+#  * inputs() cuts what it loads at the end of S2 on the engine's clock (cut_inputs: the bar stamped 2025-12-09 00:00 closes engine day
+#    2025-12-08 and is the last bar kept) BEFORE Prep or anything else is computed from it, unless a vault is open (lib.s3_open). The
+#    engine then never steps through, and nothing is derived from, a bar of S3, whatever a caller passes; the end hook (vi) stays for
+#    shorter windows. The funding and risk-free series are cut the same way before the frozen loaders' arithmetic.
+def _vault():
+    """the batch whose vault opening allows S3 reads of the engine inputs and benchmark files, or None. While lib.CACHE is the real
+    cache, a synthetic opening (lib.s3_open_synthetic: tests) does not count: the real engine-input cache stays cut."""
+    return lib.s3_batch(real=lib.CACHE == lib.REAL_CACHE)
+
+ENGINE_INPUT_SHA = {
+    'I.pkl': '4d6c836e1d59dd8c914783a64816f8e85033200ad10a7205d61af0cade2bc848',
+    'F.pkl': '1e524b736b2b240ff0c6d9002204aea5fdbf8852d67234cd7f1d1a91b43b8004',
+    'trips.pkl': '96bae43e3731026f6a6e48adb1b439b33133ac1ec8467761233cea92872610dd',
+    'funding_binance.csv': 'b52addac773abb056ee0f41fcb72d6391eb6c01a0f93541a589efef60ef9aff3',
+}
+V011_CACHE = os.path.join(lib.ROOT, 'research_V0.11', 'cache')
 _IN = {}
 def _min5(m): return m[['open', 'high', 'low', 'close', 'volume']]
 
+def _input_file(name):
+    """the path of an engine-input cache file after its check: its SHA-256 equals ENGINE_INPUT_SHA[name]. A missing file is first
+    copied byte for byte from research_V0.11/cache (never rebuilt: D-V12-L2-1 item 5), after the same check of the source. A pickle
+    is never loaded before this check."""
+    p = os.path.join(lib.CACHE, name); want = ENGINE_INPUT_SHA[name]
+    if not os.path.exists(p):
+        src = os.path.join(V011_CACHE, name)
+        if not os.path.exists(src) or lib.sha256_file(src) != want:
+            raise RuntimeError(f'cache/{name} is missing and research_V0.11/cache/{name} is absent or does not match the pinned SHA-256: the engine-input cache is not rebuilt (D-V12-L2-1 item 5)')
+        import shutil
+        os.makedirs(lib.CACHE, exist_ok=True); shutil.copyfile(src, p + '.tmp'); os.replace(p + '.tmp', p)
+    if lib.sha256_file(p) != want: raise RuntimeError(f'cache/{name} does not match its pinned SHA-256 (ENGINE_INPUT_SHA): not loaded')
+    return p
+
 def build_inputs(force=False):
-    """I (V.build on the store's minutes and frozen/cm_btc.csv), F (Prep features), trips per cost level and the Binance funding csv"""
-    p = {k: os.path.join(lib.CACHE, k + '.pkl') for k in ('I', 'F', 'trips')}; fcsv = os.path.join(lib.CACHE, 'funding_binance.csv')
-    if not force and all(os.path.exists(x) for x in p.values()) and os.path.exists(fcsv): return p
+    """the checked paths of the cached I (V.build on the store's minutes and frozen/cm_btc.csv), F (Prep features), trips per cost level
+    and the Binance funding csv (_input_file: pinned hashes; a missing file is copied from V0.11's cache). V0.12 (D-V12-L2-1 item 5):
+    V0.11's build from the store, which reads every stored minute, S3 included, runs only with force=True under an open vault."""
+    p = {k: os.path.join(lib.CACHE, k + '.pkl') for k in ('I', 'F', 'trips')}; fcsv = os.path.join(lib.CACHE, 'funding_binance.csv'); p['funding'] = fcsv
+    if not force:
+        for name in ENGINE_INPUT_SHA: _input_file(name)
+        return p
+    if _vault() is None:
+        raise lib.S3Refused("build_inputs(force=True) rebuilds the engine inputs from every stored minute, S3 included: only under an open vault (lib.s3_open), "
+                            "and the owner's session decided that the cache is not rebuilt (D-V12-L2-1 item 5)")
     t0 = time.time(); V = W7.V; M = V.M
     m = _min5(lib.minutes()); M.load = lambda a: (m if a.cut is None else m[m.index < lib.T(a.cut)])     # V0.12: lib.T (L2-12, D-D2-10)
     I = V.build(None, None, os.path.join(lib.FROZEN, 'cm_btc.csv'), None, tfs=())
@@ -125,14 +168,61 @@ def build_inputs(force=False):
     print('inputs built', round(time.time() - t0, 1), 's', flush=True)
     return p
 
+def cut_inputs(I, F, trips, end):
+    """the engine inputs cut at the close of engine day `end` (the S3 guard: end = 2025-12-08), before anything is computed from them.
+    Bars: those stamped up to end + 1 day 00:00, the bar that closes engine day `end` (bars are right-labelled; P 2.2). Days (idx, dt, the
+    daily frame, E0, size, vol): up to `end`. F, the daily range windows: those that start inside the cut; the last one is still open
+    at the cut (the frozen windows() takes a window's high and low through the first bar of the next window), so its outcome columns
+    are blanked and its t1 set to the last bar, exactly as windows() writes its own forming last row; its forecast columns (Rhat, kd,
+    ku) use finished windows only and are kept. Trips: those closed by the last bar. Nothing is recomputed: every kept value is the
+    stored one, so a run on the cut inputs equals a run on the full inputs stopped at `end`. Returns (I, F, trips), the same objects
+    when nothing lies after `end`."""
+    b5 = I['b5']; idx = I['idx']; e = lib.T(end).normalize()
+    n = int(np.searchsorted(b5.index, e + pd.Timedelta(days=1), side='right')); nd = int(np.searchsorted(idx, e, side='right'))
+    if n == len(b5) and nd == len(idx): return I, F, trips
+    day = np.asarray(I['day'])
+    if n == 0 or nd == 0 or int(day[n - 1]) != nd - 1 or (n < len(day) and int(day[n]) != nd):
+        raise RuntimeError('cut_inputs: the bars and the days of the engine inputs do not meet at the cut')
+    Ic = dict(I)
+    for k in ('d', 'E0', 'size', 'vol'): Ic[k] = I[k].iloc[:nd]
+    for k in ('idx', 'dt'): Ic[k] = I[k][:nd]
+    Ic['b5'] = b5.iloc[:n]
+    for k in ('day', 'Vd', 'quarter', 'newday'): Ic[k] = np.ascontiguousarray(np.asarray(I[k])[:n])
+    Fc = F[np.asarray(F.t0.values) < n].copy()
+    if len(Fc) and int(Fc.t1.iloc[-1]) >= n:
+        for c in ('hi', 'lo', 'up', 'dn', 'R', 'rc'): Fc.iloc[-1, Fc.columns.get_loc(c)] = np.nan
+        Fc.iloc[-1, Fc.columns.get_loc('t1')] = n - 1
+    tc = b5.index[n - 1]
+    Tc = {ex: {g: x[np.asarray(x.t <= tc)].reset_index(drop=True) for g, x in tt.items()} for ex, tt in trips.items()}
+    return Ic, Fc, Tc
+
+def _funding_daily(fcsv):
+    """the frozen load_funding on the cached funding csv; without an open vault on its rows before S3 only (S3 guard: the rows from
+    2025-12-09 are cut before the frozen loader's daily sums, through a temporary file under cache/tmp that is removed again)"""
+    if _vault() is not None: return W7.load_funding(collected=fcsv)
+    import tempfile
+    d = pd.read_csv(fcsv); d = d[d.t < lib.epoch_ms(lib.S3[0])]
+    os.makedirs(lib.TMP, exist_ok=True); fd, tmp = tempfile.mkstemp(prefix='funding_s2_', suffix='.csv', dir=lib.TMP); os.close(fd)
+    try:
+        d.to_csv(tmp, index=False); return W7.load_funding(collected=tmp)
+    finally:
+        try: os.remove(tmp)
+        except OSError: pass
+
 def inputs():
-    """the cached I, F, trips, Prep, funding and rf (the frozen loaders)"""
+    """the cached I, F, trips, Prep, funding and rf (the frozen loaders). V0.12 (S3 guard, D-V12-L2-1): the cache files are checked
+    against their pinned hashes before they are loaded; without an open vault everything loaded is cut at the end of S2 on the engine's
+    clock (cut_inputs, lib.s3_cut) before Prep or anything else is computed from it; a change of the vault state loads again."""
+    st = _vault()
+    if _IN and _IN.get('s3_state', st) != st: _IN.clear()
     if not _IN:
-        build_inputs()
-        _IN['I'] = pickle.load(open(os.path.join(lib.CACHE, 'I.pkl'), 'rb')); _IN['F'] = pickle.load(open(os.path.join(lib.CACHE, 'F.pkl'), 'rb'))
-        _IN['trips'] = pickle.load(open(os.path.join(lib.CACHE, 'trips.pkl'), 'rb'))
-        _IN['P'] = W7.Z.Prep(_IN['I'], _IN['F'])
-        _IN['FUND'] = W7.load_funding(collected=os.path.join(lib.CACHE, 'funding_binance.csv')); _IN['RF'] = W7.load_rf()
+        p = build_inputs()
+        I = pickle.load(open(p['I'], 'rb')); F = pickle.load(open(p['F'], 'rb')); trips = pickle.load(open(p['trips'], 'rb'))
+        if st is None: I, F, trips = cut_inputs(I, F, trips, lib.S2[1])
+        _IN['I'] = I; _IN['F'] = F; _IN['trips'] = trips
+        _IN['P'] = W7.Z.Prep(I, F)
+        _IN['FUND'] = _funding_daily(p['funding']); _IN['RF'] = lib.s3_cut(W7.load_rf(), 'rf')
+        _IN['s3_state'] = st
     return _IN
 
 # ------------------------------------------------------------------ hook (iii): the value-percentile override (port of core_risk_shape/scripts/onchain_build.py)
@@ -153,8 +243,16 @@ def reduced_inputs(name='C9b', vp=None, force=False, check_neutral=False):
     pth = os.path.join(lib.CACHE, f'reduced_{name}.pkl')
     base = inputs()
     if os.path.exists(pth) and not force and not check_neutral:
-        d = pickle.load(open(pth, 'rb')); Iv = dict(base['I']); Iv['E0'] = d['E0']
-        return dict(I=Iv, P=W7.Z.Prep(Iv, base['F']), trips=d['trips'], E0=d['E0'])
+        d = pickle.load(open(pth, 'rb')); Iv = dict(base['I']); E0 = d['E0']; trips = d['trips']
+        if _vault() is None:                     # S3 guard: a stored whole-span file is cut like the inputs, before Prep
+            idx = Iv['idx']; tc = Iv['b5'].index[-1]
+            if len(E0) < len(idx) or not E0.index[:len(idx)].equals(idx): raise RuntimeError(f'cache/reduced_{name}.pkl does not cover the days of the engine inputs')
+            E0 = E0.iloc[:len(idx)]; trips = {ex: {g: x[np.asarray(x.t <= tc)].reset_index(drop=True) for g, x in tt.items()} for ex, tt in trips.items()}
+        Iv['E0'] = E0
+        return dict(I=Iv, P=W7.Z.Prep(Iv, base['F']), trips=trips, E0=E0)
+    if _vault() is None:
+        raise lib.S3Refused(f'reduced_inputs({name!r}): the build reads every stored minute, S3 included (the frozen V.build): only under an open vault '
+                            "(lib.s3_open); without one, copy V0.11's cache/reduced_<name>.pkl byte for byte: it is cut at the end of S2 on load (D-V12-L2-1)")
     V = W7.V; M = V.M
     m = _min5(lib.minutes()); M.load = lambda a: (m if a.cut is None else m[m.index < lib.T(a.cut)])     # V0.12: lib.T (L2-12, D-D2-10)
     src = inspect.getsource(M.gal_targets); a = 'p=m.predict_proba(F.values[seg][:,use])[:,1]'
@@ -269,15 +367,16 @@ def scale_fn(m_daily, mode='down'):
 def daily_value(r, end=None):
     """the run's daily account value (r['days'].value), up to `end`"""
     e = r['days'].value
-    return e[e.index <= (lib.LAST_FULL if end is None else lib.T(end))]
+    return e[e.index <= lib.s3_end(end, 'daily_value')]      # S3 guard: 2025-12-08 without an end (LAST_FULL with an open vault)
 
 def engine_close(end=None):
     """the engine's daily close: P.C at the last 5-minute bar of each I['day'] (synth/verify_added_direction_notes/code/eng.py::daily_close),
-    up to LAST_FULL (the store's 2026-12-09 is a partial day) unless `end` is given"""
+    up to `end`; without it up to 2025-12-08 (S3 guard: the inputs are cut there), or up to LAST_FULL with an open vault (the store's
+    2026-12-09 is a partial day); an end inside S3 is refused without one"""
     B = inputs(); day = np.asarray(B['I']['day']); C = np.asarray(B['P'].C, dtype=float)
     last = pd.Series(np.arange(len(day))).groupby(day).max()
     s = pd.Series(C[last.values], index=B['I']['idx'][last.index.values])
-    return s[s.index <= (lib.LAST_FULL if end is None else lib.T(end))]
+    return s[s.index <= lib.s3_end(end, 'engine_close')]
 
 # ------------------------------------------------------------------ 5. benchmark series (2.5, L.5)
 BENCH = dict(V7ns=dict(short=0., no_rf=True), v7z=dict(short=0., no_rf=True, share=0.), v7q=dict(short=0., no_rf=True, share=.25), V7=dict(short=None, no_rf=False))
@@ -294,6 +393,21 @@ def _start_key(start):
 
 def bench_path(name, capital, ex, start='2014-01-01'): return os.path.join(lib.CACHE, f'bench_{name}_{int(capital)}_{ex}_{_start_key(start)}.pkl')
 
+def _bench_file(name, capital, ex, start):
+    """the benchmark file of the current vault state (S3 guard): V0.11's name (bench_path) with an open vault, where the path runs to
+    the data end; the same name with _s2 before .pkl without one, where it ends on 2025-12-08. A process never writes a path cut for
+    its own state under the other state's name."""
+    p = bench_path(name, capital, ex, start)
+    return p if _vault() is not None else p[:-4] + '_s2.pkl'
+
+def _cut_bench(d):
+    """a stored benchmark path cut at the end of S2 before anything is computed from it (S3 guard): the daily rows up to 2025-12-08
+    and the ledger rows up to the bar stamped 2025-12-09 00:00, which closes that engine day"""
+    d = dict(d); d['days'] = d['days'][d['days'].index <= lib.S2[1]]
+    L = d.get('L')
+    if L is not None and len(L) and 'time' in L: d['L'] = L[np.asarray(L.time <= lib.S3[0])]
+    return d
+
 def build_benchmarks(key, start='2014-01-01', capitals=CAPITALS, costs=COSTS):
     """V7ns, v7z, v7q, V7 (frozen, with short and interest) and hold at each capital and cost; saved with their SHA-256"""
     out = {}
@@ -304,15 +418,20 @@ def build_benchmarks(key, start='2014-01-01', capitals=CAPITALS, costs=COSTS):
                 else: r = run(ex, capital=cap, start=start, key=key, **kw)
                 # V0.12 (L2 fix round of R1; D-D2-10, D-D10-15 class): the stored start is the file name's date key (V0.11 stored the argument as given)
                 d = dict(days=r['days'], L=r['L'], name=nm, capital=cap, ex=ex, start=_start_key(start), min_rule=min_rule_X(cap) if nm != 'V7' else 'frozen engine (10 USD)')
-                p = bench_path(nm, cap, ex, start); pickle.dump(d, open(p, 'wb'), protocol=5); out[(nm, cap, ex)] = p
+                p = _bench_file(nm, cap, ex, start); pickle.dump(d, open(p, 'wb'), protocol=5); out[(nm, cap, ex)] = p
     c = engine_close(); c = c[c.index >= lib.T(start)]
     for cap in capitals:
         d = dict(days=pd.DataFrame(dict(value=cap * c / c.iloc[0])), name='hold', capital=cap, ex='none', start=_start_key(start))
-        p = bench_path('hold', cap, 'none', start); pickle.dump(d, open(p, 'wb'), protocol=5); out[('hold', cap, 'none')] = p
+        p = _bench_file('hold', cap, 'none', start); pickle.dump(d, open(p, 'wb'), protocol=5); out[('hold', cap, 'none')] = p
     return out
 
 def bench(name, capital=85., ex='cex0', start='2014-01-01'):
-    return pickle.load(open(bench_path(name, capital, ex, start), 'rb'))
+    """a stored benchmark path (build_benchmarks). S3 guard: without an open vault the file written for that state (_bench_file), or a
+    whole-span file (V0.11's name) cut at the end of S2 on load; with one, the whole-span file"""
+    if _vault() is not None: return pickle.load(open(bench_path(name, capital, ex, start), 'rb'))
+    p = _bench_file(name, capital, ex, start)
+    if os.path.exists(p): return pickle.load(open(p, 'rb'))
+    return _cut_bench(pickle.load(open(bench_path(name, capital, ex, start), 'rb')))
 
 # ---- window-start benchmarks and the capped account (V0.12: L2-15, PREREG-2 2.5)
 # V0.12 fix (L2-15; V0.11 deviation D-L18 and R 2.26's flag: V0.11's 85 and 250 USD benchmark paths all started on 2014-01-01, so in S2
@@ -328,7 +447,7 @@ def reset_dates(start, end=None, resets='year'):
     """the reset dates of the capped account strictly after `start` and not after `end`: 'year' = every 1 January; 'window' = the first
     day of each window of WINDOW_BOUNDS; a list = those dates; None = no reset (the uncapped path)"""
     if resets is None: return []
-    a = lib.T(start).normalize(); z = lib.T(end).normalize() if end is not None else lib.LAST_FULL
+    a = lib.T(start).normalize(); z = lib.T(end).normalize() if end is not None else lib.s3_end(None, 'reset_dates')   # S3 guard: 2025-12-08 unless a vault is open
     if resets == 'year': ds = list(pd.date_range(pd.Timestamp(a.year + 1, 1, 1, tz='UTC'), z, freq='YS'))
     elif resets == 'window': ds = sorted({lib.T(w[0]) for w in WINDOW_BOUNDS.values()})
     else: ds = sorted(lib.T(x).normalize() for x in resets)
@@ -348,6 +467,10 @@ def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets
     previous engine day, where a fresh engine run starts; V0.11's D-B4-16), so the window's first day carries a return on the stated
     capital; hold starts at that day's close too. Returns and caches dict(days, L, set_aside, name, capital, ex, start, end, resets,
     min_rule). Needs a registered key (the engine runs are guarded)."""
+    # S3 guard (D-V12-L2-1): without an open vault a path 'to the data end' ends on 2025-12-08 (the inputs are cut there) and its file
+    # name says so; an end inside S3 is refused. With an open vault end=None is V0.11's 'open' path to the data end.
+    if end is None and _vault() is None: end = str(lib.S2[1].date())
+    elif end is not None: lib.s3_end(end, 'bench_run')
     rd = reset_dates(start, end, resets); caps = [(d, float(capital)) for d in rd]
     if name == 'hold':
         lib.register().require(key)
@@ -824,8 +947,10 @@ SIMI = _make_short()
 _SB = {}
 def short_bars():
     """per-bar arrays for the short engine: Binance premium index (open of the day, open-or-close for marking) and the day high"""
+    st = _vault()
+    if _SB and _SB.get('s3_state', st) != st: _SB.clear()          # S3 guard: built from inputs() and lib.premium(), both cut unless a vault is open
     if not _SB:
-        B = inputs(); I = B['I']; pr = lib.premium(); pr.index = pr.index.floor('D')
+        B = inputs(); I = B['I']; pr = lib.premium(); pr.index = pr.index.floor('D'); _SB['s3_state'] = st
         idx = I['idx']; day = np.asarray(I['day']); nb = np.asarray(I['newday'])
         po = pr.open.reindex(idx).fillna(0.).values; pc = pr.close.reindex(idx).fillna(0.).values
         _SB['PO'] = po[day].astype(np.float64); _SB['PV'] = np.where(nb, po[day], pc[day]).astype(np.float64)

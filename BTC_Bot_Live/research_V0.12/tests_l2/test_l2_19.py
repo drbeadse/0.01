@@ -61,7 +61,7 @@ def fu_daily_close(unit):
 @four_units('lib.rv5_daily')
 def fu_rv5(unit):
     M = l2t.synth_minutes('2024-09-27', 5); d = os.path.join(l2t.TMPD, f'rv5_{unit}'); os.makedirs(d, exist_ok=True)
-    p = os.path.join(d, 'rv5.csv')
+    p = os.path.join(d, lib.rv_cache_name('rv5'))        # L2 fix round of R3 (S3 guard): rv5_s2.csv without an open vault, rv5.csv with one
     if os.path.exists(p): os.remove(p)
     with use_store(FakeStore(m1=M)), patch(lib, 'CACHE', d):
         a = lib.rv5_daily(TS('2024-09-30', unit)); b = lib.rv5_daily(TS('2024-09-30 03:00', unit, 'Asia/Jerusalem'))   # computed, then read back (same UTC instant)

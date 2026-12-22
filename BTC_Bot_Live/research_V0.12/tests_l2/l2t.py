@@ -5,7 +5,7 @@ Contents: the path set-up (python -I adds neither the script's folder nor the wo
 resolutions and the four-resolution test registry (L2-19), a fake minute store (synthetic data only; the real store is opened only by
 tests that need it, through the snapshot), and a read-only loader of single V0.11 functions (their source, executed in a namespace of
 the test's choosing, for before/after and identity checks; research_V0.11 is never imported as a package and never written)."""
-import ast, json, os, sys, time, traceback
+import ast, json, os, shutil, sys, time, traceback
 
 T_DIR = os.path.dirname(os.path.abspath(__file__))
 R12 = os.path.dirname(T_DIR)
@@ -32,10 +32,16 @@ def rngs(n):
 
 # ------------------------------------------------------------------ result lines
 class Results:
-    def __init__(self, tag):
-        self.tag = tag; self.rows = []; self.t0 = time.time()
+    def __init__(self, tag, only=None, skip=None):
+        """only / skip: check ids to run alone or to leave out (development runs: python3 -I tests_l2/<file>.py -k=<id>,<id> or -x=<id>);
+        a check that is left out is neither run nor recorded"""
+        self.tag = tag; self.rows = []; self.t0 = time.time(); self.only = set(only or ()); self.skip = set(skip or ())
+
+    def wanted(self, cid):
+        return (not self.only or cid in self.only) and cid not in self.skip
 
     def add(self, cid, status, desc, detail=''):
+        if not self.wanted(cid): return True
         self.rows.append(dict(id=cid, status=status, desc=desc, detail=detail))
         print(f'[{self.tag}] {status} {cid}: {desc}' + (f' | {detail}' if detail else ''), flush=True)
         return status == 'PASS'
@@ -48,6 +54,7 @@ class Results:
 
     def run(self, cid, desc, fn):
         """fn() -> (bool, detail); an exception is a FAIL with its last trace lines"""
+        if not self.wanted(cid): return True
         try: ok, detail = fn()
         except Exception as e:
             ok = False; detail = f'{type(e).__name__}: {e} :: ' + ' / '.join(traceback.format_exc().strip().splitlines()[-4:])
@@ -165,8 +172,12 @@ class use_store:
 # ------------------------------------------------------------------ the S3 guard (L2 fix round of R1)
 S3_DAY = int(lib._day(lib.S3[0]))       # 2025-12-09: the first S3 day; L2 reads no S3 minute or quote (PREREG-2 section 3, L2.P, 2.3, 2.9)
 
-class S3Refused(RuntimeError):
+class _S3RefusedLocal(RuntimeError):
     """a store request that would read S3 data (a day >= S3_DAY, or an open-ended range); raised before the store is queried"""
+
+# L2 fix round of R3 (owner-session decision D-V12-L2-1 item 4): the same guard now lives in lib (lib.S3Refused, lib.s3_days, the
+# guarded store behind lib.store()); the tests' guard raises lib's exception class, so one `except l2t.S3Refused` catches both layers
+S3Refused = getattr(lib, 'S3Refused', _S3RefusedLocal)
 
 class NoS3Store:
     """a guard around a minute store (the real one or a FakeStore): every m1, alt or frame request must name a bounded day range that
@@ -195,7 +206,9 @@ class NoS3Store:
     def daily_closes(self): return self.st.daily_closes()
 
     def __getattr__(self, name):
-        if name in ('span', 'alt_span', 'meta', 'last_min', 'daily_closes_n'): return getattr(self.st, name)
+        # metadata passes; on a store that carries lib's own S3 guard (the real store behind lib.store(), L2 fix round of R3) every
+        # other method passes to that guard, which refuses an S3 read itself; on an unguarded (fake) store nothing else is allowed
+        if name in ('span', 'alt_span', 'meta', 'last_min', 'daily_closes_n') or getattr(self.st, 's3_guard', False): return getattr(self.st, name)
         raise S3Refused(f'store method {name} is not allowed through the S3 guard')
 
     def max_day(self):
@@ -233,6 +246,70 @@ def synth_quotes(day0='2024-09-30', ndays=2, changes=None):
         bid[k] = b; ask[k] = a; stale[k] = k - last
     em = (e0 + np.arange(n)).astype(np.int64); z = np.zeros(n, np.int64)
     return (dict(em=em, o=bid, h=bid, l=bid, c=bid, vs=z), dict(em=em.copy(), o=ask, h=ask, l=ask, c=ask, vs=z.copy()), stale)
+
+
+# ------------------------------------------------------------------ synthetic stores in the bot's own file format (L2 fix round of R3)
+def sqlite_store(name, M, alt=None, derive=True):
+    """a minute store file in the bot's own format (the snapshot's histstore.Store: day blocks, the bar table built by its derive()),
+    filled with synthetic minutes M (m1 arrays) and synthetic other series alt ({source: alt arrays}), under cache/tmp/tests_l2/stores.
+    Returns its path; open it with lib.guarded_store(path) (lib's S3 guard) or the snapshot's Store(path, ro=True) (plain)."""
+    H = lib.snap('histstore'); d = os.path.join(TMPD, 'stores'); os.makedirs(d, exist_ok=True); p = os.path.join(d, name + '.sqlite')
+    for q in (p, p + '-wal', p + '-shm'):
+        if os.path.exists(q): os.remove(q)
+    S = H.Store(p)
+    S.ingest(M['em'], M['o'], M['h'], M['l'], M['c'], M['vs'], 'synthetic', flag=M['flag'], sat=True)
+    for src, A in (alt or {}).items(): S.ingest_alt(src, A['em'], A['o'], A['h'], A['l'], A['c'])
+    if derive: S.derive(full=True)
+    S.close(); return p
+
+
+class counted:
+    """with counted(H.Store, 'm1', 'last_min') as calls: every call of those methods of the class is recorded as (name, args) before it
+    runs; shows which requests reach the snapshot's Store underneath lib's guard"""
+    def __init__(self, cls, *names): self.cls = cls; self.names = names; self.calls = []
+    def __enter__(self):
+        self.old = {n: getattr(self.cls, n) for n in self.names}
+        for n in self.names:
+            def w(obj, *a, _n=n, _f=self.old[n], **k): self.calls.append((_n, a)); return _f(obj, *a, **k)
+            setattr(self.cls, n, w)
+        return self.calls
+    def __exit__(self, *e):
+        for n, f in self.old.items(): setattr(self.cls, n, f)
+        return False
+
+
+_REAL_FILES = {n: getattr(lib, n) for n in ('ROOT', 'FROZEN', 'DLCACHE')}; _REAL_DL = lib.dl      # as imported: lib's folders of real files and its real download function
+
+def _no_download(url, *a, **k):
+    raise S3Refused(f"a test's synthetic vault opening downloads nothing and reads no real cached download ({str(url)[:80]}): give lib a fake dl")
+
+class temp_vault:
+    """with temp_vault('<batch>') as REG: a throw-away register (lib.temp_register) that holds the batch's vault_open line, and S3 reads
+    open under it for synthetic fixtures inside the block (lib.s3_open_synthetic). Nothing real can be read past 2025-12-08 inside it,
+    whatever the test calls: the real minute store and the real engine-input cache stay closed (lib's own rule); lib's folders of real
+    files (lib.ROOT, lib.FROZEN, lib.DLCACHE) point at an empty fixture folder unless the test already pointed them at its own fixtures,
+    and lib.dl raises unless the test gave a fake, so a loader of files or downloads that a test forgot to point at fixtures fails
+    loudly instead of reading a real file (lib.store() in a process that has not opened the store yet looks for it under the empty
+    folder and finds none). The real register is never written."""
+    def __init__(self, batch='test batch'): self.batch = batch
+    def __enter__(self):
+        self.tr = lib.temp_register(); REG = self.tr.__enter__(); REG.vault_open(self.batch)
+        empty = os.path.join(TMPD, 'no_real_files'); shutil.rmtree(empty, ignore_errors=True); os.makedirs(empty); self.empty = empty
+        self.saved = {'_STORE': lib._STORE}           # a store that lib.store() opens inside the block (under the empty folder: no file there) is not kept after it
+        for n, real in _REAL_FILES.items():
+            if getattr(lib, n) == real: self.saved[n] = real; setattr(lib, n, os.path.join(empty, n.lower()))
+        if lib.dl is _REAL_DL: self.saved['dl'] = _REAL_DL; lib.dl = _no_download
+        try: self.ctx = lib.s3_reads(self.batch, synthetic_reg=REG); self.ctx.__enter__()
+        except BaseException:
+            self._restore(); self.tr.__exit__(None, None, None); raise
+        return REG
+    def _restore(self):
+        for n, v in self.saved.items(): setattr(lib, n, v)
+        shutil.rmtree(self.empty, ignore_errors=True)
+    def __exit__(self, *e):
+        try: self.ctx.__exit__(*e)
+        finally: self._restore()
+        return self.tr.__exit__(*e)
 
 
 # ------------------------------------------------------------------ read-only loading of single V0.11 functions (before/after, identity)
