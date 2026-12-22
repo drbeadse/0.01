@@ -4,20 +4,47 @@ one flow-neutral sleeve return and the matched twin on the same base), L2-22 (li
 snapshot) and L2-23 (the harvest port with rest memory), each as the L2.1 table writes it, and the four-resolution tests of the
 time-indexed functions these items add (L2-19; run by test_l2_19's meta-check too).
 
-L2-23 also documents two differences between the port and hvgate.step(rest=...) that L2-23's list of four excluded cases does not name
-(both from hvgate.step's own code): E1, after a fill hvgate.step places the next level one step later (the port's next level, set at the
-close of the fill bar, rests from the next bar, as section 7 element 3 writes); E2, hvgate.step sizes a lot at the step's own close also
-when no sell happened in the step (lots open, close moved), where the port sizes at the close of b-1. L2-23b's equality runs on bars
-that avoid these two as well, L2-23c gives each its own fixture, and L2-23h shows that on unconstrained bars E2 is the first divergence on
-every path (an amendment of L2-23's wording is proposed to the owner; nothing here edits PREREG.md).
+Run: python3 -I tests_l2/test_r4.py [L2-14 L2-15 L2-21 L2-22 L2-23] [four] [--s3-batch=<batch>]   (from research_V0.12; no network, no git).
 
-Run: python3 -I tests_l2/test_r4.py [L2-14 L2-15 L2-21 L2-22 L2-23]   (from research_V0.12; no network, no git).
-* The engine checks of L2-14 and L2-15 run the engine on the cached inputs that l2_engine_inputs.py builds once (a check whose inputs are
-  missing is DEFERRED). Every engine path stops at the end of S2 (lib_engine's end hook) and only days up to 2025-12-08 are compared,
-  so no S3 outcome is read. Identity checks on stored V0.11 artefacts print booleans, counts and maximum differences only (section 3,
-  'Rules'); no return, score or test statistic of market data is printed.
-* Synthetic fixtures draw from the seed table of 2.8: batch L2 (b = 1), a = the item's number: seed 20261222 + 1000 + a (L2-21: 21,
-  L2-22: 22, L2-23: 23), one SeedSequence child per fixture.
+L2-23 and the owner-session decision D-V12-L2-2 (L2_OWNER_SESSION.md). PREREG-2's test (b), 'with rest memory the port equals
+hvgate.step(rest=...) lot for lot on synthetic bars that never trigger the taker branch, the volume cap, a sell and a buy in the same bar,
+or a re-price within the fill bar', does not hold as written: hvgate.step differs from section 7's element 3 in two more places, both in
+its own code. E1: after a fill it places the next level only at its next step, so that level can fill from the second bar after the
+fill (the port's next level, set at the close of the fill bar, rests from the next bar). E2: it sizes a lot (W / N) at the step's own
+close also when no sell happened in the step (the port sizes at the close of b-1). The port follows section 7 and is unchanged. This
+file records both results, as 2.14 and the decision require:
+  * L2-23b-as-written: the equality as PREREG writes it, on bars that avoid only the four listed cases. Its line has the status
+    RECORDED: it prints whether the equality holds, the number of paths tried and the cause of the first difference. It is neither a
+    PASS nor a FAIL of this file, it is never replaced, and the acceptance record lists L2-23 among the checks that do not hold as
+    written;
+  * the adopted reading (a counted variant): L2-23b-adopted, the equality on bars that avoid six cases (the four, E1 and E2); L2-23c, one
+    fixture per case (six) with the expected values of elements 3, 5 and 6 of section 7; L2-23d, equality with
+    lib_engine.harvest_engine with rest memory off; the four-resolution test of the port. L2-23-K1 passes only if every part holds.
+
+S3 (owner-session decision D-V12-L2-1; L2 fix round of R4). No check of this file computes on a row dated 2025-12-09 or later unless
+the acceptance run names its batch:
+  * the engine-input cache is pinned by hash and never rebuilt (R4-inputs); lib_engine.inputs() cuts it at the end of S2 on the engine's
+    clock before anything is computed (the bar stamped 2025-12-09 00:00 closes engine day 2025-12-08 and is the last one kept,
+    D-V12-L2-9); every engine path here also names its end, at or before 2025-12-08, except the frozen engine's own runs (it has no end
+    hook) and one probe of R4-cut, which run to the end of the cut inputs, 2025-12-08;
+  * every stored V0.11 artefact this file loads (the stored benchmark paths, A2's reference series) holds rows after 2025-12-08; each is
+    cut on load by lib's own guard functions (lib_engine._cut_bench, lib.s3_cut) before anything is computed from it;
+  * R4-cut is the test of the cut: the engine inputs' last bar and day, every engine path's last day and last ledger stamp, the rows
+    each stored artefact kept, the refusals, and the cut functions on synthetic data that runs into S3;
+  * one registered check needs S3 as written: A2's 85 USD correlation was computed by V0.11 on 4,724 days, 365 of them in S3. L2-14c runs
+    it on the days to 2025-12-08; L2-14c-S3, the same on A2's own window, runs only with --s3-batch=<batch>, which opens the vault for that
+    one check through lib.s3_reads (lib.s3_open's rule) and is refused unless the real register holds that batch's vault_open line (the
+    acceptance run: 'L2 acceptance'). Without it L2-14c-S3 prints DEFERRED;
+  * L2-22a and L2-22g compute on the stored row of research_8.1/r3.json, the bot's own published R3 record (an aggregate over
+    2022-01-01..2026-11-08, not a dated row): PREREG-2's L2-22 registers this identity on 'a stored artefact', and the row cannot be cut.
+    It is read as a fixture, not as an S3 read (D-V12-L2-11, for the owner to confirm); R3_ROW_BATCH below moves both checks behind a
+    named vault opening in one place if the owner reads it otherwise.
+Identity checks on stored artefacts print booleans, counts and maximum differences only (section 3, 'Rules'); no return, score or test
+statistic of market data is printed.
+
+Seeds (PREREG-2 2.8 and D-V12-L2-5): every fixture here is new, so every draw comes from the seed table: batch L2 (b = 1), a = the
+item's number: seed 20261222 + 1000 + a (L2-21: 21, L2-22: 22, L2-23: 23), one SeedSequence child per fixture (rng_of(item, k)); the
+checks of L2-14 and L2-15 draw nothing. No check of this file replays a value recorded before PREREG-2 with other seeds.
 Development results go to cache/dev/tests_l2/test_r4.json; temporary files to cache/tmp/tests_l2/r4/."""
 import sys; sys.dont_write_bytecode = True       # no __pycache__ in the research folder
 import ast, contextlib, json, math, os, pickle, shutil, textwrap, time, warnings
@@ -28,8 +55,18 @@ import lib
 
 TMP4 = os.path.join(l2t.TMPD, 'r4')
 S2_END = '2025-12-08'
+S3T = lib.S3[0]                      # 2025-12-09 00:00 UTC: the first S3 stamp; the 5-minute bar stamped so closes engine day 2025-12-08 (D-V12-L2-9)
 V011_CACHE = os.path.join(l2t.V011, 'cache')
 R3_FILE = os.path.join(l2t.ROOT, 'research_8.1', 'r3.json')
+# L2 fix round of R4 (verifier finding on L2-14c; the class of V0.11 deviation D-L1, a reference kept in a session scratch folder):
+# V0.11 A2's 85 USD reference, goal_feasibility's series.pkl, as a byte copy under research_V0.12/cache/ref with its SHA-256 pinned
+# here and written beside it. A missing or changed file fails the check; there is no fall-back to another reference.
+A2_REF = os.path.join(lib.REAL_CACHE, 'ref', 'goal_feasibility_series.pkl')
+A2_REF_SHA = 'eb85bd36760bc69364a90e52c80bf6e202bcf1b35844af8382806cf903e79361'
+R3_ROW_BATCH = None                  # None: the stored R3 row is a fixture (D-V12-L2-11). A batch name ('L2 acceptance'): L2-22a and L2-22g run only under that batch's open vault
+S3_BATCH = [None]                    # the batch named with --s3-batch=<batch> (the acceptance run); None: the S3 check of this file is DEFERRED
+RUNS = []                            # every engine path of this file: (label, last day, last ledger stamp, vault state): the test of the cut
+CUTS = []                            # every stored artefact loaded: (label, rows loaded, rows kept, last day kept, last ledger stamp kept)
 
 def seed_of(item): return 20261222 + 1000 * 1 + int(item)          # PREREG-2 2.8: b = 1 (L2), a = the item's number
 def rng_of(item, k): return np.random.default_rng(np.random.SeedSequence(seed_of(item), spawn_key=(int(k),)))
@@ -51,8 +88,17 @@ def LE():
     import lib_engine
     return lib_engine
 
-def engine_ready():
-    return all(os.path.exists(os.path.join(lib.CACHE, f)) for f in ('I.pkl', 'F.pkl', 'trips.pkl', 'funding_binance.csv')) and l2t.snapshot_ready('store')
+def refused(fn, *exc):
+    """the name of the exception fn() raises among `exc` (default ValueError), or None when it raises none of them"""
+    try: fn()
+    except (exc or (ValueError,)) as e: return type(e).__name__
+    return None
+
+def engine_files():
+    """(every engine-input cache file is on this machine, in research_V0.12/cache or in research_V0.11/cache; the reason when not)"""
+    E = LE(); miss = [f for f in E.ENGINE_INPUT_SHA if not (os.path.exists(os.path.join(lib.CACHE, f)) or os.path.exists(os.path.join(E.V011_CACHE, f)))]
+    if not l2t.snapshot_ready('store'): return False, 'the V0.12 snapshot (L2-16) is not built'
+    return not miss, ('' if not miss else f'the engine-input cache is not on this machine ({miss}: research_V0.12/cache and research_V0.11/cache are not in the repository)')
 
 def rel(a, b):
     a = np.asarray(a, float); b = np.asarray(b, float)
@@ -63,9 +109,89 @@ def ledger_cut(Lg, end=S2_END):
     z = lib.T(end) + pd.Timedelta(days=1)
     return Lg[pd.DatetimeIndex(Lg.time) <= z].reset_index(drop=True)
 
+def note_run(label, r):
+    """record an engine path's last day and last ledger stamp for the test of the cut (R4-cut); returns the path"""
+    L = r.get('L'); lt = pd.DatetimeIndex(L.time).max() if L is not None and len(L) else None
+    RUNS.append((label, r['days'].index[-1], lt, lib.s3_batch())); return r
+
+def erun(label, *a, **k):
+    """lib_engine._run, the path recorded for the test of the cut"""
+    return note_run(label, LE()._run(*a, **k))
+
+def eclose(label, end):
+    """lib_engine.engine_close up to a named end, recorded for the test of the cut"""
+    c = LE().engine_close(end); RUNS.append((label, c.index[-1], None, lib.s3_batch())); return c
+
+def v011_bench(nm, cap, ex='cex0'):
+    """V0.11's stored 2014-start benchmark path (research_V0.11/cache, read-only) cut at the end of S2 before anything is computed from
+    it: lib_engine._cut_bench, the S3 guard's own cut (the daily rows to 2025-12-08, the ledger rows to the bar stamped 2025-12-09 00:00,
+    which closes that engine day). The file's later rows are loaded and dropped, never compared (D-V12-L2-1 item 3); the row counts
+    before and after the cut go to the test of the cut (R4-cut)."""
+    p = os.path.join(V011_CACHE, f'bench_{nm}_{int(cap)}_{ex}_2014-01-01.pkl')
+    raw = pickle.load(open(p, 'rb')); n0 = len(raw['days']); st = LE()._cut_bench(raw); del raw
+    L = st.get('L')
+    CUTS.append((os.path.basename(p), n0, len(st['days']), st['days'].index[-1], pd.DatetimeIndex(L.time).max() if L is not None and len(L) else None))
+    return st
+
+def a2_reference():
+    """V0.11 A2's 85 USD reference: the V7ns daily returns of goal_feasibility's series.pkl (A2_REF: the byte copy under cache/ref). The
+    file must exist and match the pinned SHA-256 (and the hash file beside it) before the pickle is loaded: FileNotFoundError or
+    RuntimeError otherwise, never another reference. Its rows from 2025-12-09 are cut before anything is computed from it (lib.s3_cut:
+    the S3 guard's cut; with an open vault, the acceptance run's L2-14c-S3, the series is returned whole)."""
+    if not os.path.isfile(A2_REF): raise FileNotFoundError(f"A2's reference is missing: {os.path.relpath(A2_REF, l2t.R12)} (a byte copy of goal_feasibility's series.pkl, SHA-256 {A2_REF_SHA[:16]}...)")
+    if lib.sha256_file(A2_REF) != A2_REF_SHA: raise RuntimeError(f"A2's reference {os.path.relpath(A2_REF, l2t.R12)} does not match its pinned SHA-256: not loaded")
+    side = lib.read_hash_file(A2_REF + '.sha256')
+    if side.get(os.path.basename(A2_REF)) != A2_REF_SHA: raise RuntimeError("the hash file beside A2's reference does not hold the pinned SHA-256")
+    raw = pd.read_pickle(A2_REF)['V7ns']['ret']; n0 = len(raw); ref = lib.s3_cut(raw, "A2's reference"); del raw
+    CUTS.append((os.path.basename(A2_REF), n0, len(ref), ref.index[-1], None))
+    return ref
+
+
+# ===================================================================================================================== the engine inputs
+def t_inputs(R):
+    """R4-inputs: the engine-input cache is pinned, byte-identical to V0.11's and never rebuilt (owner-session decision D-V12-L2-1 item 5;
+    L2 fix round of R4, verifier finding: l2_engine_inputs.py had rebuilt it from every stored minute, S3 included). Returns (the engine
+    checks can run, the reason when not)."""
+    desc = 'the engine-input cache is pinned by hash, byte-identical to V0.11\'s and never rebuilt (D-V12-L2-1 item 5)'
+    ok, why = engine_files()
+    if not ok: R.deferred('R4-inputs', desc, why); return False, why
+    E = LE()
+    def f():
+        E.build_inputs()                 # checks the four files against their pinned SHA-256; copies a missing one byte for byte from V0.11's cache; builds nothing
+        pins = all(lib.sha256_file(os.path.join(lib.CACHE, f_)) == h for f_, h in E.ENGINE_INPUT_SHA.items())
+        v011 = [lib.sha256_file(os.path.join(E.V011_CACHE, f_)) == h for f_, h in E.ENGINE_INPUT_SHA.items() if os.path.exists(os.path.join(E.V011_CACHE, f_))]
+        rebuild = refused(lambda: E.build_inputs(force=True), lib.S3Refused)
+        calls = []                       # every build_inputs call of l2_engine_inputs.py: no positional argument, force absent or the literal False
+        for nd in ast.walk(ast.parse(open(os.path.join(l2t.R12, 'l2_engine_inputs.py'), encoding='utf-8').read())):
+            if isinstance(nd, ast.Call) and getattr(nd.func, 'attr', getattr(nd.func, 'id', None)) == 'build_inputs':
+                calls.append(not nd.args and all(isinstance(k_.value, ast.Constant) and k_.value.value is False for k_ in nd.keywords))
+        closed = lib.s3_batch() is None and E._vault() is None
+        ok_ = pins and all(v011) and rebuild == 'S3Refused' and len(calls) >= 1 and all(calls) and closed
+        return ok_, (f"cache/I.pkl, F.pkl, trips.pkl and funding_binance.csv match their pinned SHA-256 {pins}; {sum(v011)} of the {len(v011)} files present in research_V0.11/cache "
+                     f"are byte-identical to them; lib_engine.build_inputs() builds nothing (a missing file is copied byte for byte from V0.11's cache) and a rebuild from the "
+                     f"store is refused without an open vault: {rebuild}; l2_engine_inputs.py calls build_inputs {len(calls)} time(s), never with force {bool(calls) and all(calls)}; "
+                     f"no vault is open in this process {closed}")
+    return R.run('R4-inputs', desc, f), 'the engine-input check failed (R4-inputs)'
+
 
 # ===================================================================================================================== L2-14
-def t_l2_14(R):
+def a2_corr(ref, end, label):
+    """A2's 85 USD comparison (research_V0.11/test_lib.py A2, with the named rules): the hooked engine at 85 USD with each minimum-order
+    rule against the reference's daily returns from 2014-01-02. end: the last engine day run and compared; None: to the data end, A2's
+    own window, which is possible only with an open vault (the acceptance run's L2-14c-S3). Returns {rule: (rule recorded, correlation,
+    days, max |daily return difference|, last day compared)}."""
+    out = {}
+    for rule in ('cexmin', 'min10'):
+        r85 = erun(f'{label} V7ns 85 {rule}', 'cex0', X={} if end is None else dict(end=end), short=0., no_rf=True, capital=85., min_rule=rule)
+        q = r85['days'].value.pct_change()
+        j = pd.concat([q.rename('a'), ref.rename('b')], axis=1).dropna(); j = j[j.index >= lib.T('2014-01-02')]
+        if end is not None: j = j[j.index <= lib.T(end)]
+        out[rule] = (r85['min_rule'], float(j.corr().iloc[0, 1]), int(len(j)), float(np.max(np.abs(j.a.values - j.b.values))), j.index[-1])
+    return out
+
+S3_DESC = "A2's 85 USD correlation 1.000000 on A2's own window (4,724 days from 2014-01-02, 365 of them in S3), as V0.11 wrote A2"
+
+def t_l2_14(R, ready):
     E = LE()
     def a():
         X = E.min_rule_X
@@ -80,13 +206,13 @@ def t_l2_14(R):
                                        f'price -> {E.min_rule_name(85., "price")}; auto: 85 USD {E.min_rule_name(85.)}, 250 USD {E.min_rule_name(250.)}, '
                                        f'1,000 USD {E.min_rule_name(1000.)}; an unknown name raises {raised}; the fix names D-B10-24 {cmt}')
     R.run('L2-14a', 'two named minimum-order rules: min10 (the frozen engine\'s flat 10 USD) and cexmin (max(10 USD, 0.00026 BTC x price))', a)
-    if not engine_ready():
+    if not ready[0]:
         for c, d in (('L2-14b', 'A2 with min10 reproduces CAGR 71.44% and MaxDD -65.51% (out/L A2)'), ('L2-14c', "cexmin reproduces A2's 85 USD correlation 1.000000")):
-            R.deferred(c, d, 'the engine inputs are not cached yet (run l2_engine_inputs.py)')
+            R.deferred(c, d, ready[1])
         return
     import lib_stats as LS
     def b():
-        r = E._run('cex0', X=dict(end=S2_END), short=0., no_rf=True, capital=1000., min_rule='min10')
+        r = erun('L2-14b V7ns 1000 min10', 'cex0', X=dict(end=S2_END), short=0., no_rf=True, capital=1000., min_rule='min10')
         v = r['days'].value; v = v[(v.index >= lib.T('2014-01-01')) & (v.index <= lib.T(S2_END))]; x = v.pct_change().dropna()
         c, m = LS.cagr(x) * 100, LS.maxdd(x) * 100
         st = json.load(open(os.path.join(l2t.V011, 'out', 'L', 'acceptance.json'), encoding='utf-8'))['A2']
@@ -97,31 +223,49 @@ def t_l2_14(R):
         return (r['min_rule'] == 'min10' and eq2c and eq2m and tol and ends,
                 f"the result records rule {r['min_rule']}; CAGR equals the published 71.44% to 2 decimals: {eq2c}; MaxDD equals -65.51%: {eq2m}; within A2's "
                 f"tolerances (71 +- 2, -65.5 +- 1.5): {tol}; |difference| to V0.11's stored A2 values (out/L/acceptance.json): CAGR {dc:.1e} points, MaxDD {dm:.1e} "
-                f"points; the engine stopped at the end of S2 (end hook): {ends}")
+                f"points; the engine stopped at the end of S2 (A2's own window for these two numbers): {ends}")
     R.run('L2-14b', 'A2 with min10 reproduces CAGR 71.44% and MaxDD -65.51% (out/L A2), V7ns 2014-01-01..2025-12-08, 1,000 USD, cex0', b)
     def c():
-        sp = '/tmp/claude-0/s/396923183262/scratchpad/extra/goal_feasibility/out/series.pkl'      # V0.11's A2 reference (its lib.SCRATCH)
-        if os.path.exists(sp):
-            ref = pd.read_pickle(sp)['V7ns']['ret']; src = 'goal_feasibility series.pkl (V0.11 A2\'s reference)'
-        else:
-            st = pickle.load(open(os.path.join(V011_CACHE, 'bench_V7ns_85_cex0_2014-01-01.pkl'), 'rb')); ref = st['days'].value.pct_change()
-            src = ('research_V0.11/cache/bench_V7ns_85_cex0_2014-01-01.pkl (V0.11\'s stored 85 USD V7ns path, price-dependent minimum; A2\'s '
-                   'goal_feasibility series.pkl is no longer in V0.11\'s scratch folder)')
-        out = {}
-        for rule in ('cexmin', 'min10'):
-            r85 = E._run('cex0', X=dict(end=S2_END), short=0., no_rf=True, capital=85., min_rule=rule)
-            q = r85['days'].value.pct_change()
-            j = pd.concat([q.rename('a'), ref.rename('b')], axis=1).dropna(); j = j[(j.index >= lib.T('2014-01-02')) & (j.index <= lib.T(S2_END))]
-            out[rule] = (r85['min_rule'], float(j.corr().iloc[0, 1]), int(len(j)), float(np.max(np.abs(j.a.values - j.b.values))))
-        ok = all(out[k][0] == k and round(out[k][1], 6) == 1.0 for k in out)
+        ref = a2_reference(); loaded = CUTS[-1]                 # raises when the reference is missing or changed: the check fails, it does not fall back
+        out = a2_corr(ref, S2_END, 'L2-14c')
+        cut = ref.index[-1] == lib.T(S2_END) and loaded[1] > loaded[2] and all(out[k][4] == lib.T(S2_END) for k in out)
+        d = fresh('a2ref'); bad = os.path.join(d, os.path.basename(A2_REF)); open(bad, 'wb').write(b'not the pinned file')
+        open(bad + '.sha256', 'w').write(f'{A2_REF_SHA}  {os.path.basename(A2_REF)}\n'); me = sys.modules[__name__]
+        with patched(me, 'A2_REF', os.path.join(d, 'absent.pkl')): missing = refused(a2_reference, FileNotFoundError)
+        with patched(me, 'A2_REF', bad): changed = refused(a2_reference, RuntimeError)
+        ok = all(out[k][0] == k and round(out[k][1], 6) == 1.0 for k in out) and cut and missing == 'FileNotFoundError' and changed == 'RuntimeError'
         det = '; '.join(f'{k}: rule recorded {out[k][0]}, correlation 1.000000 to 6 decimals {round(out[k][1], 6) == 1.0} over {out[k][2]} days (to {S2_END}), '
                         f'max |daily return difference| {out[k][3]:.1e}' for k in out)
-        return ok, f'reference: {src}; {det}'
-    R.run('L2-14c', "cexmin reproduces A2's 85 USD correlation 1.000000 (and min10 beside it, as A2 printed both)", c)
+        return ok, (f"reference: goal_feasibility series.pkl (V0.11 A2's reference), the byte copy under cache/ref with its pinned SHA-256; {loaded[1]} rows loaded, "
+                    f"{loaded[2]} kept: its rows from 2025-12-09 are cut before anything is computed {cut}; a missing reference fails with {missing} and a changed one with "
+                    f"{changed} (no fall-back to another reference); {det}")
+    R.run('L2-14c', "cexmin reproduces A2's 85 USD correlation 1.000000 (and min10 beside it, as A2 printed both), on the days to 2025-12-08", c)
+
+
+def t_s3(R, ready):
+    """L2-14c-S3: the one check of this file that needs S3 as written. It runs only when the acceptance run names its batch
+    (--s3-batch=<batch>): lib.s3_reads opens the vault for the block and is refused unless the real register holds that batch's
+    vault_open line (D-V12-L2-1 items 1, 2 and 4). It is the last check of the file: the vault is closed again when it ends."""
+    if S3_BATCH[0] is None:
+        R.deferred('L2-14c-S3', S3_DESC, "an S3 check: it runs only in the acceptance run, after lib.register().vault_open('L2 acceptance'), with --s3-batch='L2 acceptance' "
+                                         "(D-V12-L2-1 items 1, 2 and 4); L2-14c above is the same comparison on the days to 2025-12-08")
+        return
+    if not ready[0]: R.deferred('L2-14c-S3', S3_DESC, ready[1]); return
+    def f():
+        batch = S3_BATCH[0]
+        with lib.s3_reads(batch):                                # S3Refused unless out/trials.jsonl holds 'vault opened: research_V0.12 <batch>'
+            ref = a2_reference(); out = a2_corr(ref, None, 'L2-14c-S3')
+        st = json.load(open(os.path.join(l2t.V011, 'out', 'L', 'acceptance.json'), encoding='utf-8'))['A2']
+        n_ok = out['cexmin'][2] == st['corr_85_price_n'] and out['min10'][2] == st['corr_85_fixed_n']
+        ok = all(out[k][0] == k and round(out[k][1], 6) == 1.0 for k in out) and n_ok and lib.s3_batch() is None
+        det = '; '.join(f'{k}: correlation 1.000000 to 6 decimals {round(out[k][1], 6) == 1.0} over {out[k][2]} days, max |daily return difference| {out[k][3]:.1e}' for k in out)
+        return ok, (f"under the registered vault opening {lib.vault_line(batch)!r}: {det}; the day counts equal V0.11's stored A2 ({st['corr_85_price_n']} and "
+                    f"{st['corr_85_fixed_n']}) {n_ok}; the vault is closed again {lib.s3_batch() is None}")
+    R.run('L2-14c-S3', S3_DESC, f)
 
 
 # ===================================================================================================================== L2-15
-def t_l2_15(R):
+def t_l2_15(R, ready):
     E = LE()
     def unit():
         rd = E.reset_dates('2014-01-01', S2_END, 'year'); rw = E.reset_dates('2014-01-01', S2_END, 'window'); r0 = E.reset_dates('2022-01-01', S2_END, 'year')
@@ -133,19 +277,19 @@ def t_l2_15(R):
         cmt = 'V0.12 fix (L2-15; V0.11 deviation D-L18' in src and 'V0.12 (L2-15; V0.11 deviation D-L18' in src
         return ok and cmt, f'year resets 2015..2025: {len(rd)}; window resets {[str(x.date()) for x in rw]}; from 2022: {[str(x.date()) for x in r0]}; keys distinct {k1 != k2}; the fix names D-L18 {cmt}'
     R.run('L2-15-unit', 'reset dates (each year start or window start after the start), cache keys, window bounds of 2.3', unit)
-    if not engine_ready():
-        for c in ('L2-15a', 'L2-15b', 'L2-15c', 'L2-15d'): R.deferred(c, 'engine check', 'the engine inputs are not cached yet (run l2_engine_inputs.py)')
+    if not ready[0]:
+        for c in ('L2-15a', 'L2-15b', 'L2-15c', 'L2-15d', 'L2-15e', 'L2-15f'): R.deferred(c, 'engine check', ready[1])
         return
     E.inputs()
     def a():
         res = []
         for nm, cap in (('V7ns', 85.), ('V7ns', 250.), ('V7ns', 1000.), ('v7z', 85.), ('v7q', 85.), ('V7', 1000.)):
-            st = pickle.load(open(os.path.join(V011_CACHE, f'bench_{nm}_{int(cap)}_cex0_2014-01-01.pkl'), 'rb'))
+            st = v011_bench(nm, cap)                           # V0.11's stored path, cut at 2025-12-08 on load (lib_engine._cut_bench)
             kw = {k: v for k, v in E.BENCH[nm].items() if v is not None}
-            r = E._run('cex0', X=dict(end=S2_END), capital=cap, start='2014-01-01', min_rule='min10' if nm == 'V7' else 'auto', **kw)
-            va = r['days'].value; vb = st['days'].value; vb = vb[vb.index <= lib.T(S2_END)]
+            r = erun(f'L2-15a {nm} {int(cap)}', 'cex0', X=dict(end=S2_END), capital=cap, start='2014-01-01', min_rule='min10' if nm == 'V7' else 'auto', **kw)
+            va = r['days'].value; vb = st['days'].value
             same_ix = va.index.equals(vb.index); d = rel(va.values, vb.values) if same_ix else np.inf
-            leq = ledger_cut(st['L']).equals(r['L'].reset_index(drop=True))
+            leq = st['L'].reset_index(drop=True).equals(r['L'].reset_index(drop=True))
             res.append((nm, int(cap), same_ix, d, leq))
         ok = all(x[2] and x[3] == 0. and x[4] for x in res)
         return ok, '; '.join(f'{n} {c} USD: same days {s}, max rel. value difference {d:.1e}, ledger equal {l}' for n, c, s, d, l in res) + \
@@ -153,32 +297,51 @@ def t_l2_15(R):
     R.run('L2-15a', 'the new hooks are neutral: the hooked engine reproduces V0.11\'s stored 2014-start benchmark paths exactly to 2025-12-08 (values and ledgers)', a)
     d4 = fresh('bench')
     def b():
-        out = []
+        out = []; fro = []
         with lib.temp_register() as REG, patched(lib, 'CACHE', d4):
             key = REG.register('infrastructure', 'L2-15 window benchmarks (test_r4)', dict(t='r4'), ('2014-01-01', S2_END), [], kind='test', label='exploratory')
             for nm, cap, w in (('V7ns', 85., 'S2'), ('V7', 250., 'S2'), ('v7z', 85., 'S1'), ('hold', 85., 'S2'), ('V7ns', 250., 'S1i')):
                 a_, z_ = E.WINDOW_BOUNDS[w]
-                E.bench_run(nm, cap, 'cex0', start=a_, end=z_, key=key)
+                note_run(f'L2-15b bench_run {nm} {int(cap)} {w}', E.bench_run(nm, cap, 'cex0', start=a_, end=z_, key=key))
                 d = E.bench_window(nm, cap, 'cex0', w)                     # the cached path, reloaded
-                if nm == 'hold':
-                    c = E.engine_close(z_); c = c[c.index >= lib.T(a_) - pd.Timedelta(days=1)]; fv = cap * c / c.iloc[0]; leq = d['L'] is None
+                v = d['days'].value
+                if nm == 'hold':                                           # P 2.5: bought at the first daily close of the window
+                    c = eclose(f'L2-15b engine close {w}', z_); c = c[c.index >= lib.T(a_)]; fv = cap * c / c.iloc[0]; leq = d['L'] is None
+                    first = v.index[0] == lib.T(a_)
                 else:
-                    kw = {k: v for k, v in E.BENCH[nm].items() if v is not None}
-                    rr = E._run('cex0', X=dict(end=z_), capital=cap, start=a_, min_rule='min10' if nm == 'V7' else 'auto', **kw); fv = rr['days'].value
+                    kw = {k: v_ for k, v_ in E.BENCH[nm].items() if v_ is not None}
+                    rr = erun(f'L2-15b fresh {nm} {int(cap)} {w}', 'cex0', X=dict(end=z_), capital=cap, start=a_, min_rule='min10' if nm == 'V7' else 'auto', **kw); fv = rr['days'].value
                     leq = d['L'].reset_index(drop=True).equals(rr['L'].reset_index(drop=True))
-                v = d['days'].value; same = v.index.equals(fv.index); dd = rel(v.values, fv.values) if same else np.inf
-                out.append((nm, int(cap), w, same, dd, leq, abs(v.iloc[0] - cap) < 1e-9, v.index[0] == lib.T(a_) - pd.Timedelta(days=1) and v.index[1] == lib.T(a_), v.index[-1] == lib.T(z_), float(d['set_aside'].abs().sum()) == 0.))
-            try: E.bench_run('V7ns', 85., 'cex0', start='2022-01-01', end=S2_END, key=None, save=False); refused = False
-            except lib.UnregisteredTrial: refused = True
-        ok = all(x[3] and x[4] == 0. and all(x[5:]) for x in out) and refused          # x[4] is the max difference (0.0), the rest booleans
-        return ok, '; '.join(f'{n} {c} USD {w}: equals a fresh engine run (max rel. diff {dd:.1e}, ledger equal {l}), starts at the stated size {s0}, '
-                             f'its first row is the start-day row (the engine day before the window) and its second the window\'s first day {f0}, its last day the window\'s last {l0}, nothing set aside {na}' for n, c, w, _, dd, l, s0, f0, l0, na in out) + f'; refused without a key {refused}'
-    R.run('L2-15b', 'bench(capital, start) per window: the window-start path equals a fresh engine run from the window\'s first day', b)
+                    first = v.index[0] == lib.T(a_) - pd.Timedelta(days=1) and v.index[1] == lib.T(a_)      # the engine's start-day row, then the window's first day
+                same = v.index.equals(fv.index); dd = rel(v.values, fv.values) if same else np.inf
+                out.append((nm, int(cap), w, same, dd, leq, abs(v.iloc[0] - cap) < 1e-9, first, v.index[-1] == lib.T(z_), float(d['set_aside'].abs().sum()) == 0.))
+            # L2 fix round of R4 (verifier finding: the comparison above runs bench_run's own engine call again, a shared code path): the same
+            # window paths against the frozen engine itself (frozen/reverse_bot_v7.simulate: no hook, no end hook, its own flat 10 USD
+            # minimum), where the frozen engine can run the path, i.e. with min10. The frozen engine runs to the end of the cut inputs
+            # (2025-12-08); its days and ledger are compared up to the window's last day.
+            for nm, cap, w, rule in (('V7', 250., 'S2', 'auto'), ('V7ns', 1000., 'S2', 'auto'), ('V7ns', 85., 'S1i', 'min10'), ('v7z', 85., 'S1', 'min10')):
+                a_, z_ = E.WINDOW_BOUNDS[w]; kw = {k: v_ for k, v_ in E.BENCH[nm].items() if v_ is not None}
+                d = note_run(f'L2-15b bench_run {nm} {int(cap)} {w} {rule}', E.bench_run(nm, cap, 'cex0', start=a_, end=z_, min_rule=rule, key=key, save=False))
+                fz = note_run(f'L2-15b frozen {nm} {int(cap)} {w}', E._run('cex0', frozen=True, capital=cap, start=a_, **kw))
+                fv = fz['days'].value; fv = fv[fv.index <= lib.T(z_)]; v = d['days'].value; same = v.index.equals(fv.index)
+                fro.append((nm, int(cap), w, d['min_rule'], same, rel(v.values, fv.values) if same else np.inf, d['L'].reset_index(drop=True).equals(ledger_cut(fz['L'], z_))))
+            refused_ = refused(lambda: E.bench_run('V7ns', 85., 'cex0', start='2022-01-01', end=S2_END, key=None, save=False), lib.UnregisteredTrial) is not None
+        ok = all(x[3] and x[4] == 0. and all(x[5:]) for x in out) and refused_ and all(x[3] == 'min10' and x[4] and x[5] == 0. and x[6] for x in fro)
+        def line(n, c, w, _, dd, l, s0, f0, l0, na):
+            if n == 'hold':
+                return (f'hold {c} USD {w}: equals capital x close / the first close of the window (max rel. diff {dd:.1e}; it has no ledger {l}), starts at the stated size {s0}, '
+                        f'its first row is the window\'s first day (P 2.5) {f0}, its last day the window\'s last {l0}, nothing set aside {na}')
+            return (f'{n} {c} USD {w}: equals a fresh engine run (max rel. diff {dd:.1e}, ledger equal {l}), starts at the stated size {s0}, its first row is the start-day row '
+                    f'(the engine day before the window) and its second the window\'s first day {f0}, its last day the window\'s last {l0}, nothing set aside {na}')
+        return ok, '; '.join(line(*x) for x in out) + \
+            f'; refused without a key {refused_}; against the frozen engine itself (an independent path: no hook, no end hook): ' + \
+            '; '.join(f'{n} {c} USD {w} ({mr}): same days {s}, max rel. diff {dd:.1e}, ledger equal {l}' for n, c, w, mr, s, dd, l in fro)
+    R.run('L2-15b', 'bench(capital, start) per window: the window-start path equals a fresh engine run from the window\'s first day, and the frozen engine\'s own run where it can make one', b)
     def c():
         kw = dict(short=0., no_rf=True); res = {}
         for rule in ('cexmin', 'min10'):
-            res[('S2', rule)] = E._run('cex0', X=dict(end=S2_END), capital=85., start='2022-01-01', min_rule=rule, **kw)['days'].value
-            res[('2014', rule)] = E._run('cex0', X=dict(end=S2_END), capital=85., start='2014-01-01', min_rule=rule, **kw)['days'].value
+            res[('S2', rule)] = erun(f'L2-15c S2 {rule}', 'cex0', X=dict(end=S2_END), capital=85., start='2022-01-01', min_rule=rule, **kw)['days'].value
+            res[('2014', rule)] = erun(f'L2-15c 2014 {rule}', 'cex0', X=dict(end=S2_END), capital=85., start='2014-01-01', min_rule=rule, **kw)['days'].value
         s2 = lambda v: v[v.index >= lib.T('2022-01-01')]
         bind_window = not np.array_equal(res[('S2', 'cexmin')].values, res[('S2', 'min10')].values)
         bind_2014 = not np.array_equal(s2(res[('2014', 'cexmin')]).values, s2(res[('2014', 'min10')]).values)
@@ -191,8 +354,8 @@ def t_l2_15(R):
     def d():
         kw = dict(short=0., no_rf=True); cap = 85.
         rd = E.reset_dates('2014-01-01', S2_END, 'year')
-        u = E._run('cex0', X=dict(end=S2_END), capital=cap, start='2014-01-01', **kw)
-        k = E._run('cex0', X=dict(end=S2_END, cap_resets=[(x, cap) for x in rd]), capital=cap, start='2014-01-01', **kw)
+        u = erun('L2-15d uncapped', 'cex0', X=dict(end=S2_END), capital=cap, start='2014-01-01', **kw)
+        k = erun('L2-15d capped yearly', 'cex0', X=dict(end=S2_END, cap_resets=[(x, cap) for x in rd]), capital=cap, start='2014-01-01', **kw)
         uv = u['days'].value; kv = k['days'].value; a_ = k['set_aside'].reindex(kv.index).fillna(0.)
         bind = a_[a_ > 0].index
         first = bind[0] if len(bind) else None
@@ -201,27 +364,114 @@ def t_l2_15(R):
         idle = all(a_.get(x, 0.) == 0. for x in rd if x not in bind)
         idle_below = all(kv[kv.index < x].iloc[-1] <= cap * (1 + 1e-12) for x in rd if x not in bind)
         dep = abs(k['deposited'] - (cap - a_.sum())) <= 1e-9 * max(1., a_.sum())
-        nb = E._run('cex0', X=dict(end=S2_END, cap_resets=[(x, 1e12) for x in rd]), capital=cap, start='2014-01-01', **kw)
+        nb = erun('L2-15d cap never binds', 'cex0', X=dict(end=S2_END, cap_resets=[(x, 1e12) for x in rd]), capital=cap, start='2014-01-01', **kw)
         never = np.array_equal(nb['days'].value.values, uv.values) and float(nb['set_aside'].sum()) == 0. and nb['L'].equals(u['L'])
         # the capped holding: its flow-neutral return equals the uncapped holding's on every day (a holding is scale-free), through bench_returns
         d4 = fresh('capped')
         with lib.temp_register() as REG, patched(lib, 'CACHE', d4):
             key = REG.register('infrastructure', 'L2-15 capped account (test_r4)', dict(t='r4c'), ('2014-01-01', S2_END), [], kind='test', label='exploratory')
-            hu = E.bench_run('hold', cap, 'cex0', start='2014-01-01', end=S2_END, key=key, save=False)
-            hc = E.bench_run('hold', cap, 'cex0', start='2014-01-01', end=S2_END, resets='year', key=key, save=False)
-            vw = E.bench_run('V7ns', cap, 'cex0', start='2014-01-01', end=S2_END, resets='window', key=key, save=False)
+            hu = note_run('L2-15d hold', E.bench_run('hold', cap, 'cex0', start='2014-01-01', end=S2_END, key=key, save=False))
+            hc = note_run('L2-15d hold capped', E.bench_run('hold', cap, 'cex0', start='2014-01-01', end=S2_END, resets='year', key=key, save=False))
+            vw = note_run('L2-15d V7ns window resets', E.bench_run('V7ns', cap, 'cex0', start='2014-01-01', end=S2_END, resets='window', key=key, save=False))
         hr = float(np.max(np.abs(E.bench_returns(hc).values - E.bench_returns(hu).values)))
         hb = hc['set_aside'][hc['set_aside'] > 0].index
         hexact = all(abs(hu['days'].value[hu['days'].value.index < x].iloc[-1] * (hc['days'].value.loc[x] / hu['days'].value.loc[x]) - cap) <= 1e-9 * cap for x in hb)
         wv = vw['days'].value; wa = vw['set_aside']; wb = wa[wa > 0].index
         weq = len(wb) == 0 or np.array_equal(uv[uv.index < wb[0]].values, wv[wv.index < wb[0]].values)
-        ok = eq_before and exact and idle and idle_below and dep and len(bind) > 0 and never and hr <= 1e-12 and hexact and len(hb) > 0 and weq
+        # the capped engine path's flow-neutral return on a reset day is its return on the cap: (V_d - cap) / cap (bench_returns; the amounts set aside all on its days)
+        kr = E.bench_returns(dict(days=k['days'], set_aside=k['set_aside']))
+        onreset = all(abs(kr.loc[x] - (kv.loc[x] - cap) / cap) <= 1e-12 for x in bind)
+        ok = eq_before and exact and idle and idle_below and dep and len(bind) > 0 and never and hr <= 1e-12 and hexact and len(hb) > 0 and weq and onreset
         return ok, (f'yearly resets at 85 USD: at least one reset binds {len(bind) > 0}; the capped path equals the uncapped one exactly on every day before the first '
                     f'binding reset {eq_before}; at each binding reset the account restarts at the cap (value at the previous close less the amount set aside = 85 USD) '
                     f'{exact}; a reset with the account at or below the cap sets nothing aside {idle and idle_below}; deposited = 85 USD less the amounts set aside {dep}; '
                     f'a cap that never binds gives the uncapped path, ledger included {never}; the capped holding\'s flow-neutral return equals the uncapped holding\'s '
-                    f'(max |difference| {hr:.1e}) and restarts at the cap {hexact}; window resets (S1i, S2 starts): equal to the uncapped path before the first binding reset {weq}')
+                    f'(max |difference| {hr:.1e}) and restarts at the cap {hexact}; on a binding reset day the capped engine path\'s flow-neutral return is (V - cap) / cap '
+                    f'{onreset}; window resets (S1i, S2 starts): equal to the uncapped path before the first binding reset {weq}')
     R.run('L2-15d', 'the capped account (capital reset to the stated size at each year or window start, the excess set aside) equals the uncapped one while below the cap', d)
+    def e():
+        # L2 fix round of R4 (verifier finding on L2-15 / L2-19): sub-batch R4's bench_run raised on the real engine for every tz-aware
+        # Timestamp start (the frozen simulate converts its start with pd.Timestamp(start, tz='UTC')), and its four-resolution test never ran
+        # the engine. The R1 fix round's lib_engine._engine_start repairs the conversion; here bench_run runs the real engine with the
+        # window's first day as a UTC and a Tokyo stamp at s, ms, us and ns, a New York stamp and a tz-naive one (each the instant
+        # 2022-01-01 00:00 UTC), and must give the date-string path each time. The ends are stamps of the same zones.
+        z = '2022-03-31'; d5 = fresh('tzstart'); res = []
+        frozen_conv = refused(lambda: pd.Timestamp(TS('2022-01-01', 'ns'), tz='UTC'))       # the frozen engine's own conversion of a tz-aware start (the 'before')
+        cases = [(u, zone, TS(st, u, zone), TS(en, u, zone)) for u in l2t.UNITS for zone, st, en in (('UTC', '2022-01-01', z), ('Asia/Tokyo', '2022-01-01 09:00', '2022-03-31 09:00'))]
+        cases += [('us', 'America/New_York', TS('2021-12-31 19:00', 'us', 'America/New_York'), TS('2022-03-30 20:00', 'us', 'America/New_York')), ('ns', 'tz-naive', TS('2022-01-01', 'ns', None), TS(z, 'ns', None))]
+        with lib.temp_register() as REG, patched(lib, 'CACHE', d5):
+            key = REG.register('infrastructure', 'L2-15 tz-aware starts (test_r4)', dict(t='r4tz'), ('2022-01-01', z), [], kind='test', label='exploratory')
+            ref = note_run('L2-15e date strings', E.bench_run('V7ns', 85., 'cex0', start='2022-01-01', end=z, key=key, save=False))
+            href = note_run('L2-15e hold date strings', E.bench_run('hold', 85., 'cex0', start='2022-01-01', end=z, key=key, save=False))
+            for u, zone, s0, e0 in cases:
+                d = note_run(f'L2-15e {u} {zone}', E.bench_run('V7ns', 85., 'cex0', start=s0, end=e0, key=key, save=False))
+                h = note_run(f'L2-15e hold {u} {zone}', E.bench_run('hold', 85., 'cex0', start=s0, end=e0, key=key, save=False))
+                res.append((u, zone, d['days'].index.equals(ref['days'].index) and d['days'].value.equals(ref['days'].value), d['L'].reset_index(drop=True).equals(ref['L'].reset_index(drop=True)),
+                            h['days'].index.equals(href['days'].index) and h['days'].value.equals(href['days'].value), (d['start'], d['end']) == ('2022-01-01', z)))
+        stamps = (lib.epoch_s(ref['days'].index)[0] == lib.epoch_s(lib.T('2021-12-31')) and ref['days'].index[1] == lib.T('2022-01-01') and ref['days'].index[-1] == lib.T(z)
+                  and href['days'].index[0] == lib.T('2022-01-01') and href['days'].index[-1] == lib.T(z) and len(ref['days']) == 91 and len(href['days']) == 90)
+        ok = all(all(x[2:]) for x in res) and stamps and frozen_conv == 'ValueError' and len(res) == 10
+        return ok, (f"the frozen engine's own conversion of a tz-aware start raises {frozen_conv} (what R4's first version handed it); bench_run on the real engine, V7ns 85 USD, "
+                    f"2022-01-01..{z}, the start and end given as " + ', '.join(f'{u} {zone}' for u, zone, *_ in res) + f": each equals the date-string path (days, values and "
+                    f"ledger) {all(x[2] and x[3] for x in res)}, hold too {all(x[4] for x in res)}, the recorded window is the UTC dates {all(x[5] for x in res)}; stamps of the "
+                    f"date-string paths: the engine path's first row is 2021-12-31 and its second 2022-01-01, hold's first row is 2022-01-01, both end on {z} {stamps}")
+    R.run('L2-15e', 'bench_run on the real engine with tz-aware starts at four resolutions equals the date-string path (the frozen engine refuses a tz-aware start)', e)
+    def f():
+        # L2 fix round of R4 (verifier finding on L2-15): hold follows P 2.5, which PREREG-2 2.5 keeps unchanged ('BTC bought at the first
+        # daily close of the window'). Sub-batch R4's first version bought at the close of the engine day before the window. The check:
+        # bench_run's hold from 2014-01-01 equals V0.11's stored hold path (build_benchmarks) to 2025-12-08, and a window hold starts on the
+        # window's first day at the stated size; the first version's path (one day earlier) is shown beside.
+        st = v011_bench('hold', 85., ex='none'); d6 = fresh('hold')
+        with lib.temp_register() as REG, patched(lib, 'CACHE', d6):
+            key = REG.register('infrastructure', 'L2-15 hold (test_r4)', dict(t='r4h'), ('2014-01-01', S2_END), [], kind='test', label='exploratory')
+            h = note_run('L2-15f hold 2014', E.bench_run('hold', 85., 'cex0', start='2014-01-01', end=S2_END, key=key, save=False))
+            h2 = note_run('L2-15f hold S2', E.bench_run('hold', 250., 'cex0', start='2022-01-01', end=S2_END, key=key, save=False))
+        v = h['days'].value; sv = st['days'].value; same = v.index.equals(sv.index) and np.array_equal(v.values, sv.values)
+        c = eclose('L2-15f engine close', S2_END); c2 = c[c.index >= lib.T('2022-01-01')]; v2 = h2['days'].value
+        p25 = (v.index[0] == lib.T('2014-01-01') and v.iloc[0] == 85. and v2.index[0] == lib.T('2022-01-01') and v2.iloc[0] == 250. and len(v2) == 1438
+               and np.array_equal(v2.values, (250. * c2 / c2.iloc[0]).values) and E.bench_returns(h2).index[0] == lib.T('2022-01-02'))
+        c0 = c[c.index >= lib.T('2013-12-31')]; old = 85. * c0 / c0.iloc[0]            # the first version: bought at the close of the engine day before the window
+        before = len(old) == len(v) + 1 and old.index[0] == lib.T('2013-12-31') and not np.array_equal(old.reindex(v.index).values, v.values)
+        src = open(os.path.join(lib.HERE, 'lib_engine.py'), encoding='utf-8').read()
+        cmt = "V0.11's P 2.5" in src and 'bought at the first daily close of the window' in src
+        return same and p25 and before and cmt, (f"bench_run's hold from 2014-01-01 equals V0.11's stored hold path (cut at 2025-12-08 on load) on all {len(v)} days, bit for bit "
+                                                 f"{same}; a window hold starts on the window's first day at the stated size, is capital x close / the first close of the window on "
+                                                 f"S2's 1,438 days, and its first return falls on the window's second day {p25}; the first version's path (bought one engine day "
+                                                 f"earlier) has one more row and differs from V0.11's {before}; the code names P 2.5 {cmt}")
+    R.run('L2-15f', "hold follows P 2.5, unchanged: BTC bought at the first daily close of the window (V0.11's stored hold path reproduced)", f)
+
+
+def t_cut(R, ready):
+    """R4-cut: the test of the cut (D-V12-L2-1 items 3 and 4), after every engine check of this invocation has run"""
+    desc = 'the test of the cut: no engine path and no stored artefact of this file holds a row after 2025-12-08; an end inside S3 is refused'
+    if not ready[0]: R.deferred('R4-cut', desc, ready[1]); return
+    E = LE()
+    def f():
+        closed = lib.s3_batch() is None and E._vault() is None
+        B = E.inputs(); I = B['I']
+        inp = dict(last_day=I['idx'][-1] == lib.S2[1], last_bar=I['b5'].index[-1] == S3T, bars_meet_days=int(np.asarray(I['day'])[-1]) == len(I['idx']) - 1,
+                   trips=all(len(x) == 0 or x.t.max() <= S3T for tt in B['trips'].values() for x in tt.values()), funding=B['FUND'].index.max() < S3T, rf=B['RF'].index.max() < S3T)
+        noend = erun('R4-cut no end named', 'cex0', capital=85., start='2025-11-01', short=0., no_rf=True)         # a path that names no end stops with the cut inputs
+        runs = list(RUNS); run_ok = len(runs) > 0 and all(x[3] is None and x[1] <= lib.S2[1] and (x[2] is None or x[2] <= S3T) for x in runs)
+        full = sum(x[1] == lib.S2[1] for x in runs); last_ledger = max((x[2] for x in runs if x[2] is not None), default=None)
+        cuts = list(CUTS); cut_ok = all(c_[3] <= lib.S2[1] and (c_[4] is None or c_[4] <= S3T) and c_[1] > c_[2] for c_ in cuts)
+        ref = {"_run(X end 2025-12-09)": refused(lambda: E._run('cex0', X=dict(end='2025-12-09'), capital=85., start='2022-01-01', short=0., no_rf=True), lib.S3Refused),
+               "bench_run(end 2026-01-01)": refused(lambda: E.bench_run('hold', 85., 'cex0', '2022-01-01', '2026-01-01', key=None, save=False), lib.S3Refused),
+               "engine_close('2025-12-09')": refused(lambda: E.engine_close('2025-12-09'), lib.S3Refused)}
+        # the two cut functions on synthetic data that runs into S3 (no real row): days 2025-12-05..12, ledger bars 2025-12-08 23:50..2025-12-09 00:10
+        idx = pd.date_range('2025-12-05', '2025-12-12', freq='D', tz='UTC'); bars = pd.date_range('2025-12-08 23:50', '2025-12-09 00:10', freq='5min', tz='UTC')
+        syn = E._cut_bench(dict(days=pd.DataFrame(dict(value=np.arange(8.)), index=idx), L=pd.DataFrame(dict(time=bars, usd=np.arange(5.)))))
+        ser = lib.s3_cut(pd.Series(np.arange(8.), index=idx), 'synthetic')
+        syn_ok = (len(syn['days']) == 4 and syn['days'].index[-1] == lib.S2[1] and len(syn['L']) == 3 and pd.DatetimeIndex(syn['L'].time).max() == S3T
+                  and len(ser) == 4 and ser.index[-1] == lib.S2[1])
+        ok = closed and all(inp.values()) and noend['days'].index[-1] == lib.S2[1] and run_ok and cut_ok and all(v == 'S3Refused' for v in ref.values()) and syn_ok
+        return ok, (f"no vault is open {closed}; the engine inputs as loaded: {len(I['b5']):,} bars and {len(I['idx']):,} days, the last day 2025-12-08 and the last bar the one "
+                    f"stamped 2025-12-09 00:00, which closes it (D-V12-L2-9): {inp}; {len(runs)} engine and hold paths and engine closes in this invocation, every one ends on or before 2025-12-08 and its "
+                    f"ledger at or before that bar {run_ok} ({full} end on 2025-12-08; a path that names no end stops there too {noend['days'].index[-1] == lib.S2[1]}); "
+                    f"{len(cuts)} stored artefacts loaded (V0.11's benchmark paths and A2's reference): each held rows after 2025-12-08 and each was cut on load before anything "
+                    f"was computed, {sum(c_[1] - c_[2] for c_ in cuts):,} daily rows dropped in all, none kept {cut_ok}; refused without an open vault: {ref}; on synthetic data that "
+                    f"runs into S3 the two cut functions (lib_engine._cut_bench, lib.s3_cut) keep the days to 2025-12-08 and the ledger to the bar stamped 2025-12-09 00:00 {syn_ok}")
+    R.run('R4-cut', desc, f)
 
 
 # ===================================================================================================================== L2-21
@@ -294,6 +544,54 @@ def v011_sleeve_defs():
     def posthoc(V, X): S = (V + X.fillna(0.)).dropna(); return S.pct_change().dropna()
     return registered, fix1, posthoc, anchors
 
+def synth_ladder(rng, ndays=36, flat_days=10, flows=True, fee=.001, N=6, budget=500., unit='ns'):
+    """a synthetic harvest ladder with cash flows (L2-21's 'synthetic ladders with deposits, withdrawals and sweeps'; L2 fix round of R4,
+    verifier finding: the other L2-21 checks use generic books): the snapshot's harvest.Ladder, the frozen rule's state machine, stepped
+    bar by bar (step_bar) on synthetic 5-minute bars, with a deposit, a withdrawal or a sweep of all free cash (returned 1 to 5 days later)
+    booked at the start of a day, before its first bar. The last `flat_days` days are flat (every bar at the last price) with the gate
+    closed, so the ladder holds its lots there and does not trade. Returns the daily frame D (value, lots_value, close, flow at each
+    engine close; trades: the day's number of fills; flat), the analytic frame A computed from the ladder's own fills and the lots held
+    over the day, independently of the daily values (r: the day's profit over V_{d-1} + F_d; x: the part of it made by the day's fills
+    against the day's close, over the same base), the bars and the per-bar gate."""
+    HV = lib.snap('harvest'); Ld = HV.Ladder(cash=budget, fee=fee); vol = .02; nb = 288; n = ndays * nb; move = ndays - flat_days
+    lr = rng.normal(0., 3e-3, n); lr[(move - 1) * nb:move * nb] -= .06 / nb        # the last moving day drifts down by 6%: lots are usually open when the flat days begin
+    lr[move * nb:] = 0.
+    c = 60000. * np.exp(np.cumsum(lr)); o = np.r_[c[0], c[:-1]]
+    hi = np.maximum(o, c) * (1 + np.abs(rng.normal(0, 1e-3, n))); lo = np.minimum(o, c) * (1 - np.abs(rng.normal(0, 1e-3, n)))
+    hi[move * nb:] = c[move * nb:]; lo[move * nb:] = c[move * nb:]; gate = np.arange(n) < move * nb
+    V = np.zeros(ndays); LV = np.zeros(ndays); F = np.zeros(ndays); RA = np.full(ndays, np.nan); XA = np.full(ndays, np.nan); NT = np.zeros(ndays, np.int64); CL = np.zeros(ndays)
+    parked = 0.; back = -1
+    for d in range(ndays):
+        f = 0.
+        if flows and d >= 1:
+            u = rng.random()
+            if parked > 0 and d >= back: f = parked; parked = 0.                                 # the swept cash comes back
+            elif u < .12: f = rng.uniform(5, 150)                                                # a deposit
+            elif u < .22 and Ld.cash > 2.: f = -rng.uniform(1, min(60., Ld.cash * .8))           # a withdrawal, cash permitting
+            elif u < .32 and parked == 0. and Ld.cash > 1.: parked = Ld.cash; f = -parked; back = d + int(rng.integers(1, 6))   # a sweep of all free cash
+        Ld.cash += f; F[d] = f
+        held = {l['id']: l['q'] for l in Ld.lots}; bought = {}; sold_old = []; pnl = 0.; trade = 0.; cprev = c[d * nb - 1] if d else np.nan; cd = c[(d + 1) * nb - 1]
+        for t in range(d * nb, (d + 1) * nb):
+            for e in Ld.step_bar(t, hi[t], lo[t], c[t], 1e12, vol, bool(gate[t]), 1., 2., 1., n_allowed=N):
+                NT[d] += 1
+                if e[0] == 'buy': bought[e[1]] = (e[3], e[3] * e[2] * (1 + fee))                 # (q, dollars spent = q x level x (1 + fee))
+                else:
+                    got = e[3] * e[2] * (1 - fee)                                                # a whole lot sold at its target
+                    if e[1] in bought: x = got - bought.pop(e[1])[1]; pnl += x; trade += x       # bought and sold today
+                    else: q = held.pop(e[1]); pnl += got - q * cprev; sold_old.append((q, got))  # held from the previous close, sold today
+        for q in held.values(): pnl += q * (cd - cprev)                                           # held over the whole day
+        for q, got in sold_old: trade += got - q * cd
+        for q, amt in bought.values(): pnl += q * cd - amt; trade += q * cd - amt                 # bought today, held at the close
+        V[d] = Ld.value(cd); LV[d] = Ld.lots_value(cd); CL[d] = cd
+        if d:
+            base = V[d - 1] + f
+            if base > 0: RA[d] = pnl / base; XA[d] = trade / base
+    idx = pd.date_range('2024-01-01', periods=ndays, freq='D', tz='UTC').as_unit(unit)
+    D = pd.DataFrame(dict(value=V, lots_value=LV, close=CL, flow=F, trades=NT, flat=np.arange(ndays) >= move), index=idx)
+    A = pd.DataFrame(dict(r=RA, x=XA), index=idx).iloc[1:]
+    b5 = pd.DataFrame(dict(open=o, high=hi, low=lo, close=c, volume=np.full(n, 1e12)), index=pd.date_range('2024-01-01 00:05', periods=n, freq='5min', tz='UTC').as_unit(unit))
+    return D, A, b5, gate
+
 def t_l2_21(R):
     def a():
         worst = 0.; n0 = 0; xs = 0.
@@ -350,6 +648,77 @@ def t_l2_21(R):
         return float(np.max(np.abs(m.values - (sv.x - sg.x).values))) <= 1e-12 and float(np.max(np.abs(m.values - m2.where(~(m2.abs() < 1e-12), 0.).values))) <= 1e-15 and cmt, \
             f'HV2\'s m_d = (r_var - r_gated) - (e_var - e_gated) x r_BTC = x_var - x_gated on the same base: True; the fix names D-B4-11 {cmt}'
     R.run('L2-21e', "HV2's exposure-matched excess m_d on the same base (lib.matched_excess)", e)
+    def f():
+        # L2 fix round of R4 (verifier finding on L2-21): the first version aligned the flows with a plain reindex, so a flow stamped off the
+        # value series' days was dropped without an error. The verifier's example: V = [100, 110, 165, 160, 0, 50], F = [0, 0, +50, 0,
+        # -160, +50]; r = [0.1, 0.03125, -0.0303.., NaN (no capital at the start of the day), 0].
+        idx = pd.date_range('2024-01-01', periods=6, freq='D', tz='UTC')
+        V = pd.Series([100., 110., 165., 160., 0., 50.], index=idx); F = pd.Series([0., 0., 50., 0., -160., 50.], index=idx)
+        want = np.array([.1, 5. / 160., -5. / 165., np.nan, 0.])
+        eq = lambda a: bool(np.allclose(np.asarray(a, float), want, rtol=0, atol=1e-15, equal_nan=True))
+        def first_version(value, flow):                                  # sub-batch R4's first version (the 'before')
+            v = pd.Series(value, dtype='float64'); f_ = pd.Series(flow, dtype='float64').reindex(v.index).fillna(0.)
+            base = v.shift(1) + f_; r = (v - v.shift(1) - f_) / base; r = r.where(base > 0); return r.where(~(r.abs() < 1e-12), 0.).iloc[1:]
+        naive = pd.Series(F.values, index=idx.tz_localize(None)); late = pd.Series(F.values, index=idx + pd.Timedelta(minutes=5))
+        tokyo = pd.Series(F.values, index=idx.tz_convert('Asia/Tokyo')); zeros_off = pd.concat([F, pd.Series([0., np.nan], index=[idx[1] + pd.Timedelta(hours=3), idx[4] + pd.Timedelta(minutes=5)])])
+        before = dict(aligned=eq(first_version(V, F)), tz_naive_flows=eq(first_version(V, naive)), flows_at_0005=eq(first_version(V, late)))
+        after = dict(aligned=eq(lib.flow_neutral_returns(V, F)), tz_naive_flows=eq(lib.flow_neutral_returns(V, naive)), tokyo_flows=eq(lib.flow_neutral_returns(V, tokyo)),
+                     zero_flows_off_the_days=eq(lib.flow_neutral_returns(V, zeros_off)), undated=eq(lib.flow_neutral_returns(list(V.values), list(F.values))))
+        units = all(eq(lib.flow_neutral_returns(pd.Series(V.values, index=idx.as_unit(u)), pd.Series(F.values, index=idx.as_unit(w)))) for u in l2t.UNITS for w in l2t.UNITS)
+        ref = dict(flows_at_0005=refused(lambda: lib.flow_neutral_returns(V, late)), a_flow_on_a_missing_day=refused(lambda: lib.flow_neutral_returns(V.drop(idx[2]), F)),
+                   undated_flows_on_dated_values=refused(lambda: lib.flow_neutral_returns(V, list(F.values))))
+        # the sleeve return: a day of the value series without a close or a lots value, or a flow off its days, is refused; another zone or a tz-naive index is not
+        LVs = V * .5; C = pd.Series([100., 101., 99., 103., 104., 102.], index=idx); S0 = lib.sleeve_returns(V, LVs, C, F)
+        same = lambda S: bool(np.array_equal(S.to_numpy(float), S0.to_numpy(float), equal_nan=True))
+        zones = same(lib.sleeve_returns(V, pd.Series(LVs.values, index=idx.tz_localize(None)), pd.Series(C.values, index=idx.tz_convert('America/New_York')), tokyo))
+        longer = same(lib.sleeve_returns(V, LVs, pd.concat([pd.Series([98.], index=[idx[0] - pd.Timedelta(days=1)]), C]), F))     # a close series that covers more days
+        ref.update(a_day_without_a_close=refused(lambda: lib.sleeve_returns(V, LVs, C.drop(idx[3]), F)), a_day_without_a_lots_value=refused(lambda: lib.sleeve_returns(V, LVs.drop(idx[1]), C, F)),
+                   sleeve_flows_at_0005=refused(lambda: lib.sleeve_returns(V, LVs, C, late)))
+        # the matched excess: two frames on different days, or on different closes, are refused (the first version joined them on their common days)
+        S1 = lib.sleeve_returns(V * 1.1, LVs, C, F); m0 = lib.matched_excess(S1, S0); S1z = S1.copy(); S1z.index = S1.index.tz_convert('Asia/Tokyo').as_unit('ms')
+        mz = bool(np.array_equal(lib.matched_excess(S1z, S0).to_numpy(float), m0.to_numpy(float), equal_nan=True))
+        first_join = len(S1.iloc[1:][['r']].join(S0[['x']], how='inner')) == len(S0) - 1            # the first version: a shorter series, no error
+        ref.update(frames_on_different_days=refused(lambda: lib.matched_excess(S1.iloc[1:], S0)), frames_on_different_closes=refused(lambda: lib.matched_excess(lib.sleeve_returns(V * 1.1, LVs, C * np.array([1., 1., 1.01, 1., 1., 1.]), F), S0)))
+        ok = (before == dict(aligned=True, tz_naive_flows=False, flows_at_0005=False) and all(after.values()) and units and all(v == 'ValueError' for v in ref.values())
+              and zones and longer and mz and first_join)
+        return ok, (f"V = [100, 110, 165, 160, 0, 50], F = [0, 0, +50, 0, -160, +50]: the first version gave the right returns {before} (wrong without an error for a tz-naive flow "
+                    f"index and for flows stamped 00:05); now {after}, equal at all 16 pairs of index resolutions {units}; refused with {sorted(set(ref.values()))}: {sorted(ref)}; "
+                    f"the sleeve return is the same with a tz-naive lots value, a New York close and Tokyo flows (the same instants) {zones} and with a close that covers more "
+                    f"days {longer}; the matched excess is the same with one frame indexed in Tokyo at ms {mz}; the first version's join of frames on different days gave a "
+                    f"shorter series without an error {first_join}")
+    R.run('L2-21f', 'flows, lots values and closes are aligned by UTC instant; a flow off the value series\' days, a missing day and mismatched frames are refused, never dropped', f)
+    def g():
+        # L2 fix round of R4 (verifier finding): PREREG's L2-21 names synthetic ladders. The snapshot's harvest.Ladder on synthetic bars
+        # with deposits, withdrawals and sweeps (synth_ladder); the analytic values come from the ladder's own fills.
+        dr = dx = 0.; flat_r = flat_x = quiet_x = 0.; nflow = nflat = ntrade = nquiet = nlad = 0; nanpat = True; flat_notrade = True
+        for k in range(8):
+            D, A, _, _ = synth_ladder(rng_of(21, 70 + k), flows=True); nlad += 1
+            S = lib.sleeve_returns(D.value, D.lots_value, D.close, D.flow)
+            fin = np.isfinite(A.r.values); nanpat = nanpat and bool(np.array_equal(np.isfinite(S.r.values), fin)) and bool(np.array_equal(np.isfinite(S.x.values), fin))
+            dr = max(dr, float(np.max(np.abs(S.r.values[fin] - A.r.values[fin])))); dx = max(dx, float(np.max(np.abs(S.x.values[fin] - A.x.values[fin]))))
+            flat = D.flat.values[1:] & fin; tr = D.trades.values[1:] > 0; quiet = ~tr & fin; flat_notrade = flat_notrade and not bool(tr[D.flat.values[1:]].any())
+            lots_open = (D.lots_value.shift(1).values[1:] > 0)
+            if flat.any(): flat_r = max(flat_r, float(np.max(np.abs(S.r.values[flat])))); flat_x = max(flat_x, float(np.max(np.abs(S.x.values[flat]))))
+            if quiet.any(): quiet_x = max(quiet_x, float(np.max(np.abs(S.x.values[quiet]))))
+            nflow += int((D.flow != 0).sum()); nflat += int((flat & lots_open & (D.flow.values[1:] != 0)).sum()); ntrade += int(tr.sum()); nquiet += int((quiet & lots_open).sum())
+        # without flows: the ladder's value path is the harvest port's with rest memory off (lib_engine._harvest_port, the ladder HV1 scores), and V0.11's three definitions agree
+        reg, fix1, post, anchors = v011_sleeve_defs(); dn = dp = 0.
+        for k in range(3):
+            D, A, b5, gate = synth_ladder(rng_of(21, 80 + k), flows=False)
+            r = lib.flow_neutral_returns(D.value); z = pd.Series(0., index=D.index)
+            for g_ in (reg(D.value, z, z), fix1(D.value, z, z), post(D.value, z)): dn = max(dn, float(np.max(np.abs(g_.values - r.values))))
+            P = LE()._harvest_port(b5, np.full(len(b5), .02), gate5=gate, budget=500., fee_m=.001, min_rule='min10', nrule=0, Nfix=6, rest=False)['daily']
+            dp = max(dp, rel(P.value.values, D.value.values), float(np.max(np.abs(P.lots_value.values - D.lots_value.values))), 0. if P.index.equals(D.index) else np.inf)
+            dn = max(dn, float(np.max(np.abs(r.values - A.r.values))))
+        ok = (dr <= 1e-12 and dx <= 1e-12 and nanpat and flat_r == 0. and flat_x == 0. and quiet_x == 0. and flat_notrade and nflat >= 10 and ntrade >= 40 and nquiet >= 40
+              and anchors and dn <= 1e-13 and dp <= 1e-9)
+        return ok, (f"{nlad} synthetic harvest ladders (the snapshot's harvest.Ladder on 5-minute bars) with {nflow} deposits, withdrawals and sweeps of all free cash: r equals "
+                    f"the analytic value from the ladder's own fills (max |difference| {dr:.1e}) and x the fills' own part (max {dx:.1e}), NaN only on days that start without "
+                    f"capital {nanpat}; on the flat days (lots held, no fill {flat_notrade}; {nflat} of them with a flow and lots open) max |r| {flat_r:.1e} and max |x| {flat_x:.1e}; "
+                    f"on the {nquiet} days without a fill on which the ladder holds its lots (a constant BTC holding, flows included) max |x| {quiet_x:.1e}; {ntrade} days with fills. "
+                    f"Without flows: V0.11's three definitions and the analytic value equal the flow-neutral return (max |difference| {dn:.1e}) and the ladder's daily value and lots "
+                    f"value are the harvest port's with rest memory off (max difference {dp:.1e})")
+    R.run('L2-21g', 'synthetic harvest ladders with deposits, withdrawals and sweeps: r = 0 on a flat price, r and x equal the analytic values from the fills, x = 0 while the lots are held', g)
 
 
 # ===================================================================================================================== L2-22
@@ -371,10 +740,48 @@ def direct_verdict(pn, marks, yrs):
     a = np.r_[np.asarray(pn, float), np.asarray(marks, float)]; mu = a.mean(); sd = a.std(ddof=1); t = mu / sd * math.sqrt(len(a))
     return bool(mu > 0 and t >= 2.4 and sum(1 for v in yrs.values() if v > 0) >= 3), t
 
+ROW_WHY = ("the stored R3 row is read only in the acceptance run, under the open vault of the batch that R3_ROW_BATCH names (--s3-batch=<that batch>; the owner's "
+           "reading of D-V12-L2-1 item 3 for this stored aggregate, D-V12-L2-11)")
+
+def stored_r3_row():
+    """(the stored row of research_8.1/r3.json, '') : the bot's published R3 record, the row that registry.recheck re-marks. With
+    R3_ROW_BATCH None (D-V12-L2-11: the row is a fixture) it is read in every run. With R3_ROW_BATCH a batch name it is read only when
+    the run names that batch (--s3-batch) and lib.s3_reads opens its vault, which needs the batch's vault_open line in the real
+    register; otherwise (None, why) and the checks that use the row are DEFERRED."""
+    load = lambda: json.load(open(R3_FILE, encoding='utf-8'))['2022-01-01']
+    if R3_ROW_BATCH is None: return load(), ''
+    if S3_BATCH[0] != R3_ROW_BATCH: return None, ROW_WHY
+    try:
+        with lib.s3_reads(R3_ROW_BATCH): return load(), ''
+    except lib.S3Refused as e: return None, f'{ROW_WHY}; refused: {e}'
+
+def r3_remark_raw(RG, row, px):
+    """registry.r3_remark's own answer with its t left unrounded (the module's round shadowed for one call)"""
+    RG.round = lambda v, n=None: v
+    try: return RG.r3_remark(row, px)
+    finally: del RG.round
+
+def r3_reconstruct(row, ref_px, fee, px=None, first='2022-01-01', last='2026-11-08'):
+    """a reference record that reproduces a stored R3 row (research_8.1/r3.json's shape): `closed` closed lots whose mean and SD (ddof 1)
+    are the row's (the SD as registry.r3_remark derives it, mean x sqrt(n) / t_closed), half at mean + a and half at mean - a (one at the
+    mean when n is odd), closed on days spread over first..last; the row's open lots, each with the cost that gives its stored mark at
+    ref_px (mark = ref_px x (1 - fee) / cost - 1); a daily value path whose calendar-year returns (the year's last value over its first)
+    are the row's years; a close of px (default ref_px) on every day. Returns (lots, value, close) for lib.r3_record."""
+    n = int(row['closed']); m = float(row['mean_closed_pct']) / 100; tc = float(row['t_closed']); sd = m * math.sqrt(n) / tc
+    h = n // 2; a = sd * math.sqrt((n - 1) / (2 * h)); pn = np.r_[np.full(h, m + a), np.full(h, m - a), np.full(n - 2 * h, m)]
+    d0 = lib.T(first); z = lib.T(last); span = (z - d0).days
+    d1 = [d0 + pd.Timedelta(days=int(round(i * span / (n - 1)))) for i in range(n)]
+    marks = [float(x) / 100 for x in row['open_mtm_pct']]; costs = [ref_px * (1 - fee) / (1 + x) for x in marks]
+    L = r3_lots([x - pd.Timedelta(days=2) for x in d1] + [z - pd.Timedelta(days=30)] * len(marks), d1 + [None] * len(marks), list(pn) + [np.nan] * len(marks), [100.] * n + costs)
+    idx = pd.date_range(d0 - pd.Timedelta(days=31), z, freq='D'); v = np.empty(len(idx)); x = 1000.
+    yrs = {int(y): float(g) / 100 for y, g in row['years'].items()}
+    for y in sorted(set(idx.year)):
+        k = np.flatnonzero(idx.year == y); v[k] = x * (1 + yrs.get(y, 0.)) ** (np.arange(len(k)) / max(1, len(k) - 1)); x = v[k[-1]]
+    return L, pd.Series(v, index=idx), pd.Series(float(ref_px if px is None else px), index=idx)
+
 def t_l2_22(R):
-    RG = lib.snap('registry')
+    RG = lib.snap('registry'); row, row_why = stored_r3_row()
     def a():
-        row = json.load(open(R3_FILE, encoding='utf-8'))['2022-01-01']
         x = RG.r3_remark(row, RG.R3_REF_PX); y = lib.r3_stat(row, RG.R3_REF_PX)
         RG.round = lambda v, n=None: v                               # r3_remark's own unrounded t (the module's round shadowed for one call)
         try: xr = RG.r3_remark(row, RG.R3_REF_PX)
@@ -383,7 +790,8 @@ def t_l2_22(R):
         ok = same_v and same_t and dt == 0. and dm == 0. and y['branch2'] is False and x['passed'] is not None
         return ok, (f'the stored row of research_8.1/r3.json at R3_REF_PX: verdict equal {same_v}; t equal as r3_remark returns it (2 decimals) {same_t}; |unrounded t '
                     f'difference| {dt:.1e}; mean equal {dm == 0.}; the 2% branch does not fire on it {y["branch2"] is False} (r3_remark gives a verdict, not None)')
-    R.run('L2-22a', "on the stored row of research_8.1/r3.json at R3_REF_PX lib.r3_stat reproduces registry.r3_remark's t and verdict exactly", a)
+    if row is None: R.deferred('L2-22a', 'lib.r3_stat on the stored row of research_8.1/r3.json', row_why)
+    else: R.run('L2-22a', "on the stored row of research_8.1/r3.json at R3_REF_PX lib.r3_stat reproduces registry.r3_remark's t and verdict exactly", a)
     def b():
         rng = rng_of(22, 0); worst = 0.; agree = 0; n = 0; br = 0; br_ok = True
         for i in range(300):
@@ -479,6 +887,64 @@ def t_l2_22(R):
         pats = all(lib._R3X['src'].count(b) == 1 for a, b in lib.R3_PATTERNS) if lib._R3X else False
         return ok and cmt and pats, f'hvgate.size_for from the snapshot: gated/buy/soft shares as H61-3 writes them {ok}; the transformation patterns each applied once {pats}; the code names D-B4-3 {cmt}'
     R.run('L2-22f', "the gate state maps to each ladder's lot share through the snapshot's hvgate.size_for; counted source patterns", f)
+    def g():
+        # L2 fix round of R4 (verifier finding on L2-22a): L2-22a checks lib.r3_stat, the arithmetic core, on the stored row; the acceptance
+        # test names lib.r3_gate. Here the whole function, end to end, on a reference record rebuilt from the stored row (r3_reconstruct):
+        # 246 closed lots with the row's mean and SD, 20 open lots whose costs give the stored marks at R3_REF_PX, a value path with the
+        # stored years, the live record's own window (2022-01-01..2026-11-08, 1,773 days) ending the day before the decision day. Run under
+        # both readings of the reference ladder's cost level that are open for batch HV (0.25% and 0.30%; L2_OWNER_SESSION.md, proposed
+        # entry B): the check does not depend on that choice. Then the record re-marked at 40 other prices against r3_remark at the same price.
+        res = {}; g_ = None
+        for fee in (.0025, .0030):
+            L, val, close = r3_reconstruct(row, RG.R3_REF_PX, fee)
+            rec = lib.r3_record(L, val, close, fee=fee, start='2022-01-01'); g_ = lib.r3_gate(rec, '2026-11-09')
+            x = RG.r3_remark(row, RG.R3_REF_PX); xr = r3_remark_raw(RG, row, RG.R3_REF_PX)
+            yrs, ylist = lib.r3_years(rec, g_['end'])
+            years_ok = ylist == [2022, 2023, 2024, 2025, 2026] and sorted(yrs) == ylist and all(abs(yrs[int(y)] - float(v)) <= 1e-9 for y, v in row['years'].items())
+            res[fee] = dict(verdict=g_['passed'] == x['passed'] and x['passed'] is not None, t=g_['t'] == x['t'], dt=abs(g_['t_raw'] - xr['t']), mean=g_['mean_pct'] == x['mean_pct'],
+                            lots=g_['n'] == x['n'] and g_['n_closed'] == int(row['closed']) and g_['n_open'] == len(row['open_mtm_pct']), years=years_ok, branch2=g_['branch2'] is False)
+        window = (lib.T('2026-11-08') - lib.T('2022-01-01')).days + 1 == lib.R3_WINDOW_DAYS and g_['end'] == int(lib.epoch_day(lib.T('2026-11-08')))
+        rng = rng_of(22, 10); agree = nv = br = 0; br_ok = True; worst = 0.
+        for i in range(40):
+            px = RG.R3_REF_PX * float(rng.uniform(.6, 1.25))
+            L, val, close = r3_reconstruct(row, RG.R3_REF_PX, .0025, px=px); gg = lib.r3_gate(lib.r3_record(L, val, close, fee=.0025, start='2022-01-01'), '2026-11-09')
+            x = RG.r3_remark(row, px)
+            if x['passed'] is None:                              # r3_remark's 2% branch: no verdict there; lib gives the verdict and flags the branch
+                br += 1; br_ok = br_ok and gg['branch2'] is True and gg['passed'] in (True, False); continue
+            xr = r3_remark_raw(RG, row, px); nv += 1; agree += bool(gg['passed'] == x['passed'] and gg['t'] == x['t'] and gg['branch2'] is False); worst = max(worst, abs(gg['t_raw'] - xr['t']))
+        dts = max(v['dt'] for v in res.values())
+        ok = all(all(v[k] for k in v if k != 'dt') for v in res.values()) and dts <= 1e-12 and window and agree == nv and nv > 0 and br > 0 and br_ok and worst <= 1e-12
+        return ok, (f"lib.r3_gate on a reference record rebuilt from the stored row, the decision day 2026-11-09 (window 2022-01-01..2026-11-08 = 1,773 days {window}): under the "
+                    f"0.25% reading and under the 0.30% reading alike the verdict equals r3_remark's at R3_REF_PX {all(v['verdict'] for v in res.values())}, t equal as r3_remark "
+                    f"returns it (2 decimals) {all(v['t'] for v in res.values())}, |unrounded t difference| {dts:.1e}, mean equal {all(v['mean'] for v in res.values())}, lot counts "
+                    f"equal {all(v['lots'] for v in res.values())}, the stored years reproduced {all(v['years'] for v in res.values())}, the 2% flag off "
+                    f"{all(v['branch2'] for v in res.values())}; re-marked at 40 prices: where r3_remark gives a verdict ({nv}) verdict and t agree in {agree} (max |unrounded t "
+                    f"difference| {worst:.1e}); where its 2% branch gives none ({br}) lib gives a verdict and flags the branch {br_ok}")
+    if row is None: R.deferred('L2-22g', 'lib.r3_gate end to end on the stored row', row_why)
+    else: R.run('L2-22g', "lib.r3_gate, end to end, reproduces registry.r3_remark's t and verdict on a record rebuilt from the stored row of research_8.1/r3.json", g)
+    def h():
+        # L2 fix round of R4 (verifier finding): r3_record took the calendar year of each value day in the value index's own zone, while every
+        # day number is a UTC day. A value path that falls by 30% inside every UTC calendar year and jumps up on each 1 January: with UTC
+        # years no year is positive (passed False). Indexed in New York (the same instants: 00:00 UTC is 19:00 the day before), the first
+        # version put each 1 January into the year before, so four of the five years came out positive and the gate passed.
+        day = lib.T('2021-03-01'); end = day - pd.Timedelta(days=1); idx = pd.date_range('2014-01-01', '2021-12-31', freq='D', tz='UTC'); v = np.empty(len(idx)); x = 1000.
+        for y in sorted(set(idx.year)):
+            k = np.flatnonzero(idx.year == y); x *= 1.9; v[k] = x * .7 ** (np.arange(len(k)) / (len(k) - 1)); x = v[k[-1]]
+        rng = rng_of(22, 20); pn = rng.normal(.03, .01, 40); d1 = [end - pd.Timedelta(days=int(q)) for q in rng.integers(0, 1500, 40)]
+        L = r3_lots([q - pd.Timedelta(days=20) for q in d1], d1, list(pn), [100.] * 40); val = pd.Series(v, index=idx); close = pd.Series(100., index=idx)
+        def zoned(tz):
+            f_ = (lambda i: pd.DatetimeIndex(i).tz_localize(None)) if tz is None else (lambda i: pd.DatetimeIndex(i).tz_convert(tz))
+            Lz = L.copy(); Lz['day0'] = f_(L.day0); Lz['day1'] = f_(L.day1)
+            return lib.r3_record(Lz, pd.Series(val.values, index=f_(val.index)), pd.Series(close.values, index=f_(close.index)))
+        g_utc = lib.r3_gate(lib.r3_record(L, val, close), day); rec_ny = zoned('America/New_York'); g_ny = lib.r3_gate(rec_ny, day); g_naive = lib.r3_gate(zoned(None), day)
+        g_tokyo = lib.r3_gate(zoned('Asia/Tokyo'), day)
+        old = dict(rec_ny); old['vyear'] = np.asarray(val.index.tz_convert('America/New_York').year)       # the first version's year of each value day (the 'before')
+        g_old = lib.r3_gate(old, day)
+        ok = g_utc == g_ny == g_naive == g_tokyo and g_utc['passed'] is False and g_utc['npos'] == 0 and g_old['passed'] is True and g_old['npos'] == 4
+        return ok, (f"a value path that falls inside every UTC calendar year: with the record's days indexed in UTC, New York, Tokyo or tz-naive (the same instants) the gate is "
+                    f"the same {g_utc == g_ny == g_naive == g_tokyo}: {g_utc['npos']} positive years of 5, passed {g_utc['passed']}; with the first version's local-zone years "
+                    f"the New York record had {g_old['npos']} positive years and passed {g_old['passed']}")
+    R.run('L2-22h', "the R3 record's calendar years are UTC years whatever zone its series are indexed in (r3_record)", h)
 
 
 # ===================================================================================================================== L2-23
@@ -495,23 +961,100 @@ def port(b5, **kw):
 def buys(r): return r['events'][r['events'].side > 0].reset_index(drop=True)
 def sells(r): return r['events'][r['events'].side < 0].reset_index(drop=True)
 
-def hvgate_run(b5, vol=.02, k=1., m=2., w=1., budget=1000., fee=0., eps=.0005, half=2.2e-4, N=4, gate=None, min_usd=10.):
+def hvgate_run(b5, vol=.02, k=1., m=2., w=1., budget=1000., fee=0., eps=.0005, half=2.2e-4, N=4, gate=None, min_usd=10., trace=False):
     """the snapshot's hvgate.step driven bar by bar (step b: bar b's low as the lowest ask, its high as the highest bid, its close as the mid,
-    ask = close x (1 + half)), with its rest memory"""
+    ask = close x (1 + half)), with its rest memory. Returns (events, the Ladder). trace=True adds, per case, the first step at which
+    hvgate.step's own run triggers one of the cases L2-23 excludes (None where never): a taker buy; a sell and a buy in one step; a
+    re-price within the fill bar (the level that rested was traded through, and hvgate.step, which computes the level from the step's
+    own close after the step's own sells, moved it by more than 0.5% instead of filling it). hvgate.step has no volume input."""
     HV = lib.snap('harvest'); HG = lib.snap('hvgate')
-    Ld = HV.Ladder(cash=budget, fee=fee); rest = {}; F = dict(through=eps, maker=fee, taker=fee); ev = []
+    Ld = HV.Ladder(cash=budget, fee=fee); rest = {}; F = dict(through=eps, maker=fee, taker=fee); ev = []; four = dict(taker=None, sell_and_buy=None, reprice=None)
+    C = b5.close.to_numpy(float); Lo = b5.low.to_numpy(float); Hi = b5.high.to_numpy(float)
     for b in range(len(b5)):
-        c = float(b5.close.iloc[b]); q = dict(bid=c * (1 - half), ask=c * (1 + half), mid=c)
-        g = True if gate is None else bool(gate[b])
-        for e in HG.step(Ld, b, q, float(b5.low.iloc[b]), float(b5.high.iloc[b]), vol, g, k, m, w, N, 1., F, min_usd=min_usd, rest=rest): ev.append((b,) + tuple(e))
-    return ev, Ld
+        c = float(C[b]); q = dict(bid=c * (1 - half), ask=c * (1 + half), mid=c); lo = float(Lo[b])
+        g = True if gate is None else bool(gate[b]); rp = rest.get('rest')
+        st = HG.step(Ld, b, q, lo, float(Hi[b]), vol, g, k, m, w, N, 1., F, min_usd=min_usd, rest=rest)
+        for e in st: ev.append((b,) + tuple(e))
+        if trace:
+            kinds = [e[0] for e in st]
+            if four['taker'] is None and any(e[0] == 'buy' and e[5] == 'taker' for e in st): four['taker'] = b
+            if four['sell_and_buy'] is None and 'buy' in kinds and 'sell' in kinds: four['sell_and_buy'] = b
+            if four['reprice'] is None and rp and 'buy' not in kinds and lo < rp * (1 - eps) and g and len(Ld.lots) < N and Ld.cash > 1e-9:
+                lv = Ld.level(vol, k, w)
+                if lv is not None and abs(rp / lv - 1) > .005: four['reprice'] = b
+    return (ev, Ld, four) if trace else (ev, Ld)
 
-def gen_clean(rng, nbars=3000, vol=.015, k=1., m=2., w=1., budget=1000., fee=0., eps=.0005, half=2.2e-4, N=20, p_dip=.04):
-    """a synthetic bar path that never triggers the four excluded cases (taker branch, volume cap, a sell and a buy in one bar, a re-price
-    within the fill bar) nor the two further differences found here (a buy in the bar after a buy; a fill with lots open on a bar whose
-    close differs from the previous close). Built step by step with the snapshot's hvgate.step as the state oracle: a fill happens only on
-    a 'dip bar' (close = previous close, no lot's target in reach, no buy in the previous bar) whose low trades through the resting level;
-    every other bar's low stays 0.1% above every level that could rest. Returns the bars and hvgate's event list."""
+def port_four(r, b5, vol, k=1.):
+    """the first bar, per case, at which the port's run triggers one of the four cases L2-23 excludes (None where never): a taker buy
+    (element 6); a fill cut by the volume cap (element 5); a sell and a buy in one bar; a re-price within the fill bar (a flat ladder's
+    resting level filled in a bar whose close moves its anchor, and with it the level, by more than 0.5%: hvgate.step would re-price
+    instead of filling. With lots open and no sell in the bar the level cannot move). The anchor is rebuilt from the port's own events:
+    the running maximum of the closes of the bars at which no lot is open after the bar's sells (whole-lot sells: any capped fill is
+    flagged by the cap case first)."""
+    P = r['events']; n = len(b5); C = b5.close.to_numpy(float); out = dict(taker=None, cap=None, sell_and_buy=None, reprice=None)
+    if not len(P): return out
+    bar = P.bar.to_numpy(); side = P.side.to_numpy()
+    tk = bar[(side > 0) & (P.how.to_numpy() == 2)]; out['taker'] = int(tk[0]) if len(tk) else None
+    cp = bar[P.capped.to_numpy() > 0]; out['cap'] = int(cp[0]) if len(cp) else None
+    nb = np.bincount(bar[side > 0], minlength=n); ns = np.bincount(bar[side < 0], minlength=n)
+    both = np.flatnonzero((nb > 0) & (ns > 0)); out['sell_and_buy'] = int(both[0]) if len(both) else None
+    flat = (np.cumsum(nb) - nb - np.cumsum(ns)) == 0
+    anchor = np.maximum.accumulate(np.where(flat, C, -np.inf)); s0 = max(k * vol, .01)
+    for row in P[(P.side > 0) & (P.how == 1)].itertuples():
+        if flat[row.bar] and abs(row.level / (anchor[row.bar] * (1 - min(.6, s0))) - 1) > .005: out['reprice'] = int(row.bar); break
+    return out
+
+def first_difference(r, ev, b5, rtol=1e-11):
+    """(None, 'equal') when the port's events equal hvgate.step's lot for lot (same bars, sides and prices; quantities and dollars within
+    rtol), else (bar, cause) of the first difference. 'E1': the port buys at the level it set at the close of the previous bar, in which
+    both bought, and hvgate.step, which places its next level only at this step, does not buy. 'E2': both buy at the same price in a bar
+    without a sell, with lots open and a close that differs from the previous close, and the dollars differ (hvgate.step sizes W / N at
+    the step's own close). Anything else: 'other'."""
+    P = r['events']; H = [(e[0], 1 if e[1] == 'buy' else -1, e[3], e[4], e[5] if e[1] == 'buy' else None) for e in ev]; m = min(len(P), len(H)); i = None
+    for j, row in enumerate(P.iloc[:m].itertuples()):
+        h = H[j]
+        if row.bar != h[0] or row.side != h[1] or abs(row.px - h[2]) > rtol * h[2] or abs(row.q - h[3]) > rtol * h[3] or (h[4] is not None and abs(row.usd - h[4]) > rtol * h[4]): i = j; break
+    if i is None and len(P) == len(H): return None, 'equal'
+    i = m if i is None else i
+    pe = P.iloc[i] if i < len(P) else None; he = H[i] if i < len(H) else None
+    b = min(x for x in (None if pe is None else int(pe.bar), None if he is None else int(he[0])) if x is not None)
+    pbuy = pe is not None and int(pe.bar) == b and pe.side > 0; hbuy = he is not None and he[0] == b and he[1] > 0
+    prev_buy = i > 0 and int(P.bar.iloc[i - 1]) == b - 1 and P.side.iloc[i - 1] > 0                 # the common history: both bought in the bar before
+    nopen = int((P.side.iloc[:i] > 0).sum() - (P.side.iloc[:i] < 0).sum()); C = b5.close.to_numpy(float)
+    if pbuy and not hbuy and prev_buy and pe.how == 1: return b, 'E1'
+    no_sell = not bool(((P.bar.iloc[:i] == b) & (P.side.iloc[:i] < 0)).any())
+    if pbuy and hbuy and no_sell and abs(pe.px - he[2]) <= rtol * he[2] and nopen > 0 and b > 0 and C[b] != C[b - 1] and abs(pe.usd - he[4]) > rtol * he[4]: return b, 'E2'
+    return b, 'other'
+
+def port_vs_hvgate(b5, vol=.015, N=20, fee=0., cut=True):
+    """the port with rest memory and hvgate.step(rest=...) on the same bars, as L2-23's test (b) compares them, with the four excluded
+    cases looked for in both runs (port_four; hvgate_run's trace). cut=True: a path on which either run triggers one of the four cases
+    is cut before the first such bar (both engines are causal, so the kept bars give the same events), and the kept bars never trigger
+    them. Returns dict(equal, bar, cause, bars, cut, four_absent, nbuy, r, ev, Ld)."""
+    def both(bb):
+        r = port(bb, vol5=vol, fee_m=fee, Nfix=N, budget=1000.); ev, Ld, hf = hvgate_run(bb, vol=vol, N=N, fee=fee, trace=True)
+        return r, ev, Ld, [x for x in list(port_four(r, bb, vol).values()) + list(hf.values()) if x is not None]
+    r, ev, Ld, hits = both(b5); c = min(hits) if hits else None
+    if c is not None and cut and c > 0: b5 = b5.iloc[:c]; r, ev, Ld, hits = both(b5)
+    bar, cause = first_difference(r, ev, b5)
+    return dict(equal=cause == 'equal', bar=bar, cause=cause, bars=len(b5), cut=c, four_absent=not hits, nbuy=int((r['events'].side > 0).sum()), r=r, ev=ev, Ld=Ld, b5=b5)
+
+def rw_bars(rng, n=2000):
+    """random-walk bars without any constraint (close-to-close SD 0.25%, wicks of about 0.2%), unlimited volume"""
+    c = 60000. * np.exp(np.cumsum(rng.normal(0, 2.5e-3, n))); o = np.r_[c[0], c[:-1]]
+    hi = np.maximum(o, c) * (1 + np.abs(rng.normal(0, 2e-3, n))); lo = np.minimum(o, c) * (1 - np.abs(rng.normal(0, 2e-3, n)))
+    return mkbars(np.c_[o, hi, lo, c, np.full(n, 1e12)])
+
+def gen_bars(rng, nbars=3000, vol=.015, k=1., m=2., w=1., budget=1000., fee=0., eps=.0005, half=2.2e-4, N=20, p_dip=.04, e1=False, e2=False):
+    """a synthetic bar path that never triggers the four cases L2-23 excludes (the taker branch, the volume cap, a sell and a buy in one
+    bar, a re-price within the fill bar), built step by step with the snapshot's hvgate.step as the state oracle: a fill happens only on a
+    'dip bar' whose low trades through the resting level while no lot's target is in reach; every other bar's low stays 0.1% above every
+    level that could rest. The two further differences of the owner-session decision D-V12-L2-2 are avoided unless allowed:
+      E1 (e1=True allows it): a dip bar directly after a buy bar, through the level that the port set at the close of the buy bar
+         (hvgate.step places that level only in this step);
+      E2 (e2=True allows it): a dip bar with lots open whose close differs from the previous close.
+    With both False (the default) this is the fixture of the adopted reading: six cases avoided. Returns the bars, the oracle's event
+    list and its Ladder."""
     HV = lib.snap('harvest'); HG = lib.snap('hvgate')
     Ld = HV.Ladder(cash=budget, fee=fee); rest = {}; F = dict(through=eps, maker=fee, taker=fee); ev = []
     rows = []; pc = 60000.; bought = False
@@ -520,9 +1063,16 @@ def gen_clean(rng, nbars=3000, vol=.015, k=1., m=2., w=1., budget=1000., fee=0.,
         nxt = Ld.level(vol, k, w) if (len(Ld.lots) < N and Ld.cash > 1e-9 and Ld.anchor) else None
         guard = max([x for x in (rp, nxt) if x] or [0.])
         tps = [l['tp'] for l in Ld.lots]; tmin = min(tps) if tps else np.inf
-        dip = rp is not None and not bought and rng.random() < p_dip and pc * 1.0005 < tmin * (1 + eps) * (1 - 1e-4)
+        quiet = pc * 1.0005 < tmin * (1 + eps) * (1 - 1e-4)                       # no lot's target in reach of a dip bar's high
+        lvl = None
+        if rp is not None and not bought: lvl = rp                                 # the level that rests in both engines
+        elif e1 and bought and nxt is not None and Ld.cash >= 10. * N: lvl = nxt   # E1: the level the port set at the close of the buy bar
+        dip = lvl is not None and rng.random() < (.5 if bought else p_dip) and quiet      # (the draw before the target test: the R4 fixtures' own stream)
         if dip:
-            c = pc; lo = rp * (1 - eps) * (1 - rng.uniform(2e-4, 3e-3)); hi = pc * (1 + min(abs(rng.normal(0, 3e-4)), 4e-4)); o = pc
+            c = pc; o = pc
+            if e2 and Ld.lots:                                                     # E2: lots open and the close moves (above the level, every target out of reach)
+                c = min(max(pc * math.exp(rng.normal(0., 1.5e-3)), lvl * 1.003), tmin * (1 + eps) * (1 - 1e-4) / 1.0005 * (1 - 1e-6))
+            lo = lvl * (1 - eps) * (1 - rng.uniform(2e-4, 3e-3)); hi = max(o, c) * (1 + min(abs(rng.normal(0, 3e-4)), 4e-4))
         else:
             c = pc * math.exp(rng.normal(2e-5, 2e-3)); o = pc
             lo = min(o, c) * (1 - abs(rng.normal(0, 8e-4))); hi = max(o, c) * (1 + abs(rng.normal(0, 8e-4)))
@@ -562,15 +1112,46 @@ def t_l2_23(R):
         return ok, (f'rest memory: one buy, in bar {on.bar[0] if len(on) else None} (the bar after the one whose close set the anchor) at the re-priced level; '
                     f'same-bar arithmetic (port with rest off and lib_engine.harvest_engine alike): in bar {off.bar[0] if len(off) else None}, the bar that set the anchor')
     R.run('L2-23a', 'no fill in the bar that set the anchor (rest memory), where the frozen same-bar arithmetic fills', a)
+    FAM = {}
+    def families():
+        """the paths of the as-written record, computed once: A, random-walk bars; B, constructed bars that avoid the four cases and E2
+        but not E1; C, constructed bars that avoid the four cases and E1 but not E2; each compared by port_vs_hvgate, which cuts a path
+        before the first bar where either run would trigger one of the four cases"""
+        if not FAM:
+            FAM['A'] = [port_vs_hvgate(rw_bars(rng_of(23, 500 + kk)), fee=0. if kk % 3 else .0025) for kk in range(30)]
+            FAM['B'] = [port_vs_hvgate(gen_bars(rng_of(23, 300 + kk), fee=0. if kk % 3 else .0025, e1=True)[0], fee=0. if kk % 3 else .0025) for kk in range(12)]
+            FAM['C'] = [port_vs_hvgate(gen_bars(rng_of(23, 400 + kk), fee=0. if kk % 3 else .0025, e2=True)[0], fee=0. if kk % 3 else .0025) for kk in range(12)]
+        return FAM
+    def count(xs, key='cause'):
+        c = {}
+        for x in xs: c[x[key]] = c.get(x[key], 0) + 1
+        return dict(sorted(c.items()))
+    def as_written():
+        # PREREG-2's L2-23 test (b) as it is written: bars that never trigger the taker branch, the volume cap, a sell and a buy in the same
+        # bar, or a re-price within the fill bar, and nothing else excluded. Owner-session decision D-V12-L2-2: expected not to hold; the
+        # result is recorded as it comes out and never replaced.
+        Fm = families(); allp = Fm['A'] + Fm['B'] + Fm['C']; n = len(allp); neq = sum(x['equal'] for x in allp)
+        four = all(x['four_absent'] for x in allp); ncut = sum(x['cut'] is not None for x in allp); bars = sorted(x['bars'] for x in allp)
+        before = [int((x['r']['events'].bar < x['bar']).sum()) for x in allp if x['bar'] is not None]      # events that agree before the first difference
+        det = (f"PREREG-2's L2-23 test (b) as written, on synthetic bars that never trigger the taker branch, the volume cap, a sell and a buy in the same bar, or a "
+               f"re-price within the fill bar. Paths tried: {n} (30 random-walk paths of 2,000 bars; 12 constructed paths of 3,000 bars that also avoid E2 but not E1; 12 that "
+               f"also avoid E1 but not E2). The four cases are absent in both runs on every path: {four} (paths cut before a bar where one would occur: {ncut}; bars per path "
+               f"{bars[0]:,} to {bars[-1]:,}). The port equals hvgate.step(rest=...) lot for lot on {neq} of {n} paths. Cause of the first difference: {count(allp)} "
+               f"(random-walk paths {count(Fm['A'])}; E2 avoided {count(Fm['B'])}; E1 avoided {count(Fm['C'])}); events that agree before it, per path: "
+               f"{min(before) if before else 0} to {max(before) if before else 0}. E1: after a fill hvgate.step places the next level only at its next step. E2: it "
+               f"sizes W / N at the step's own close also without a sell in the step. The port follows section 7, element 3, and is unchanged (D-V12-L2-2); the adopted "
+               f"reading is L2-23b-adopted, L2-23c and L2-23d")
+        return neq == n, det
+    R.record('L2-23b-as-written', 'as PREREG-2 writes it: with rest memory the port equals hvgate.step(rest=...) lot for lot on synthetic bars that never trigger the four listed cases', as_written)
     def b():
         rs = []; nb = ns = 0; worst = ''
         for kk in range(12):
             rng = rng_of(23, kk); fee = 0. if kk % 3 else .0025
-            b5, ev, Ld = gen_clean(rng, fee=fee)
-            r = port(b5, vol5=.015, fee_m=fee, Nfix=20, budget=1000.)
+            b5, ev0, _ = gen_bars(rng, fee=fee)                       # neither E1 nor E2 allowed: the six cases avoided
+            x = port_vs_hvgate(b5, fee=fee, cut=False); r = x['r']; ev = x['ev']; Ld = x['Ld']
             P = r['events']; bb = P[P.side > 0].bar.values; sb = set(P[P.side < 0].bar.values.tolist())
-            clean = dict(taker=int((P.how == 2).sum()) == 0 and not any(e[1] == 'buy' and e[6] == 'taker' for e in ev), capped=int(P.capped.sum()) == 0,
-                         sell_and_buy=not any(x in sb for x in bb), buy_after_buy=not any((x + 1) in set(bb.tolist()) for x in bb))
+            clean = dict(four_cases=x['four_absent'] and x['cut'] is None, taker=int((P.how == 2).sum()) == 0 and not any(e[1] == 'buy' and e[6] == 'taker' for e in ev),
+                         capped=int(P.capped.sum()) == 0, sell_and_buy=not any(y in sb for y in bb), buy_after_buy=not any((y + 1) in set(bb.tolist()) for y in bb))
             C = b5.close.values; nopen = 0; e2 = True                     # E2: every fill with lots open happens on a bar whose close equals the previous one
             for row in P.itertuples():
                 if row.side > 0:
@@ -580,13 +1161,15 @@ def t_l2_23(R):
             clean['moved_close_fill'] = e2
             okc, det = compare_events(r, ev)
             vend = r['daily'].value.iloc[-1]; hend = Ld.cash + sum(l['q'] for l in Ld.lots) * float(b5.close.iloc[-1])
-            rs.append((okc and all(clean.values()) and abs(vend - hend) <= 1e-9 * hend, det, clean)); nb += len(bb); ns += len(sb)
+            rs.append((okc and x['equal'] and ev == ev0 and all(clean.values()) and abs(vend - hend) <= 1e-9 * hend, det, clean)); nb += len(bb); ns += len(sb)
             if not rs[-1][0]: worst = f'path {kk}: {det} {clean}'
-        ok = all(x[0] for x in rs)
-        return ok, f'12 synthetic paths of 3,000 bars (fees 0% and 0.25%): {nb} buys and {ns} sell bars; the port equals hvgate.step(rest=...) lot for lot on every path: {ok}; excluded cases absent on every path: {all(all(x[2].values()) for x in rs)} {worst}'
-    R.run('L2-23b', 'with rest memory the port equals hvgate.step(rest=...) lot for lot on synthetic bars that never trigger the excluded cases', b)
+        ok = all(y[0] for y in rs)
+        return ok, (f'the adopted reading (D-V12-L2-2 item 3, a counted variant): 12 synthetic paths of 3,000 bars (fees 0% and 0.25%) that avoid six cases, the four of '
+                    f'L2-23, E1 and E2: {nb} buys and {ns} sell bars; the port equals hvgate.step(rest=...) lot for lot on every path, the end values too: {ok}; the six cases '
+                    f'absent on every path, in both runs: {all(all(y[2].values()) for y in rs)} {worst}')
+    R.run('L2-23b-adopted', 'the adopted reading: with rest memory the port equals hvgate.step(rest=...) lot for lot on synthetic bars that avoid six cases (the four, E1 and E2)', b)
     def c():
-        out = {}
+        out = {}; det = {}        # det: each fixture triggers its own case, by the detectors of the as-written check
         # (1) taker branch (element 6): the gate is closed on day 1 while the price falls under the level; the gate opens on day 2 under it
         # bar 3's low (95.7) would fill a next level taken from the lot's level (98 x 0.98 = 96.04); taken from the fill price it is 0.98 x px
         # = 93.61, which bar 4's low (93.5) fills, as a maker buy
@@ -601,6 +1184,7 @@ def t_l2_23(R):
         ev, _ = hvgate_run(b5, gate=gate, fee=.0025)
         hb = [e for e in ev if e[1] == 'buy']
         out['taker'] = (e6, hb and hb[0][0] == 2 and hb[0][6] == 'taker' and abs(hb[0][3] - 95.8 * (1 + 2.2e-4)) < 1e-9)
+        det['taker'] = port_four(r, b5, .02)['taker'] == 2
         # (2) volume cap (element 5): a partial buy (10% of the bar's volume), a buy too small to fill (under 20% of the lot), a partial sell
         b5 = mkbars([(100, 100, 100, 100, 1e9), (100, 100, 97.9, 99, 15.), (99, 99, 95.9, 99, 1.), (99, 99, 98.9, 99, 1e9), (99, 99, 95.9, 99, 100.),
                      (99, 102.1, 99, 102, 5.), (102, 102.1, 101.9, 102, 1e9)])
@@ -613,6 +1197,7 @@ def t_l2_23(R):
         e5 = e5 and full is not None and full.parts == 2 and abs(full.pnl - (98. * 1.04 / 98. - 1)) < 1e-12
         ev, _ = hvgate_run(b5)
         out['volume cap'] = (e5, any(e[1] == 'buy' and abs(e[5] - 250.) < 1e-9 for e in ev))
+        det['volume cap'] = port_four(r, b5, .02)['cap'] == 1
         # (3) a sell and a buy in the same bar (element 3): lot 1 sells at its target and the second level, resting from the previous close, fills
         b5 = mkbars([(100, 100, 100, 100, 1e9), (100, 100, 97.9, 99, 1e9), (99, 102, 95.9, 100, 1e9), (99.5, 99.6, 99.4, 99.5, 1e9)])   # bar 3 stays under lot 2's target
         r = port(b5); B = buys(r); S = sells(r)
@@ -620,27 +1205,32 @@ def t_l2_23(R):
         e3 = (len(B) == 2 and B.bar[1] == 2 and abs(B.px[1] - lv2) < 1e-12 and abs(B.usd[1] - Z) < 1e-9 * Z and len(S) == 1 and S.bar[0] == 2 and abs(S.px[0] - 101.92) < 1e-9)
         ev, _ = hvgate_run(b5)
         out['sell and buy in one bar'] = (e3, not any(e[1] == 'buy' and e[0] == 2 for e in ev))
+        det['sell and buy in one bar'] = port_four(r, b5, .02)['sell_and_buy'] == 2
         # (4) a re-price within the fill bar (element 3): the low trades through the resting level and the close raises the flat ladder's anchor by 1%
         b5 = mkbars([(100, 100, 100, 100, 1e9), (100, 101.2, 97.9, 101, 1e9), (101, 101.1, 100.9, 101, 1e9)])
         r = port(b5); B = buys(r); lot = r['lots'].iloc[0] if len(r['lots']) else None
         e3b = len(B) == 1 and B.bar[0] == 1 and abs(B.px[0] - 98.) < 1e-12 and abs(B.usd[0] - 250.) < 1e-9 and abs(lot.tp - 98. * 1.04) < 1e-9
         ev, _ = hvgate_run(b5)
         out['re-price within the fill bar'] = (e3b, not any(e[1] == 'buy' and e[0] == 1 for e in ev))
-        # (E1, found here) a buy in the bar after a buy: the port's next level rests from the close of the buy bar; hvgate places it one step later
+        det['re-price within the fill bar'] = port_four(r, b5, .02)['reprice'] == 1 and hvgate_run(b5, trace=True)[2]['reprice'] == 1
+        # (E1, owner-session decision D-V12-L2-2) a buy in the bar after a buy: the port's next level rests from the close of the buy bar; hvgate places it one step later
         b5 = mkbars([(100, 100, 100, 100, 1e9), (100, 100, 97.9, 98.5, 1e9), (98.5, 98.6, 95.9, 98.5, 1e9), (98.5, 98.6, 95.9, 98.5, 1e9)])
         r = port(b5); B = buys(r); W = 750. + (250. / 98.) * 98.5; Z = min(750., W / 4.)
-        e1 = len(B) == 2 and B.bar[1] == 2 and abs(B.usd[1] - Z) < 1e-9 * Z
+        e1 = len(B) == 2 and B.bar[1] == 2 and B.how[1] == 1 and abs(B.px[1] - 98. * .98) < 1e-12 and abs(B.usd[1] - Z) < 1e-9 * Z
         ev, _ = hvgate_run(b5); hb = [e[0] for e in ev if e[1] == 'buy']
-        out['E1: a buy in the bar after a buy (not in PREREG\'s list)'] = (e1, hb == [1, 3])
-        # (E2, found here) a fill with lots open on a bar whose close differs from the previous one: the port sizes at the previous close
+        out['E1, a buy in the bar after a buy'] = (e1, hb == [1, 3])
+        x = port_vs_hvgate(b5, vol=.02, N=4); det['E1'] = x['cause'] == 'E1' and x['bar'] == 2 and x['four_absent'] and x['cut'] is None
+        # (E2, owner-session decision D-V12-L2-2) a fill with lots open on a bar whose close differs from the previous one: the port sizes at the previous close
         b5 = mkbars([(100, 100, 100, 100, 1e9), (100, 100, 97.9, 99, 1e9), (99, 99.1, 98.5, 99, 1e9), (99, 99.1, 95.9, 97, 1e9)])
         r = port(b5); B = buys(r); q1 = 250. / 98.; Zp = min(750., (750. + q1 * 99.) / 4.); Zh = min(750., (750. + q1 * 97.) / 4.)
-        e2 = len(B) == 2 and B.bar[1] == 3 and abs(B.usd[1] - Zp) < 1e-9 * Zp
+        e2 = len(B) == 2 and B.bar[1] == 3 and B.how[1] == 1 and abs(B.px[1] - 98. * .98) < 1e-12 and abs(B.usd[1] - Zp) < 1e-9 * Zp
         ev, _ = hvgate_run(b5); hb = [e for e in ev if e[1] == 'buy']
-        out['E2: a fill with lots open and a moved close (not in PREREG\'s list)'] = (e2, len(hb) == 2 and abs(hb[1][5] - Zh) < 1e-9 * Zh and abs(Zh - Zp) > 1e-6)
-        ok = all(v[0] and v[1] for v in out.values())
-        return ok, '; '.join(f'{k}: the port has the expected values of elements 3, 5 and 6 {v[0]}, hvgate.step differs as section 7 says {bool(v[1])}' for k, v in out.items())
-    R.run('L2-23c', 'one fixture per excluded case (taker, volume cap, sell and buy in one bar, re-price within the fill bar) with the expected values of elements 3, 5 and 6', c)
+        out['E2, a fill with lots open and a moved close'] = (e2, len(hb) == 2 and abs(hb[1][5] - Zh) < 1e-9 * Zh and abs(Zh - Zp) > 1e-6)
+        x = port_vs_hvgate(b5, vol=.02, N=4); det['E2'] = x['cause'] == 'E2' and x['bar'] == 3 and x['four_absent'] and x['cut'] is None
+        ok = len(out) == 6 and all(v[0] and v[1] for v in out.values()) and len(det) == 6 and all(det.values())
+        return ok, '; '.join(f'{k}: the port has the expected values of elements 3, 5 and 6 {v[0]}, hvgate.step differs there {bool(v[1])}' for k, v in out.items()) + \
+            f'; each fixture triggers its own case, by the detectors of the as-written check (for E1 and E2 none of the four listed cases, and the first difference is E1 or E2): {det}'
+    R.run('L2-23c', 'one fixture per case, six (the four of L2-23: taker, volume cap, sell and buy in one bar, re-price within the fill bar; E1 and E2 of D-V12-L2-2), with the expected values of elements 3, 5 and 6', c)
     def d():
         res = []; worst = 0.
         for kk in range(10):
@@ -700,50 +1290,89 @@ def t_l2_23(R):
         return all(x[3] for x in out), '; '.join(f'sleeve {b} USD at {p:,}: N {n} (expected {"yes" if ok else "no"})' for b, p, n, ok in out) + ' (PREREG-2 2.6\'s lot arithmetic)'
     R.run('L2-23g', "element 9's lot rule at the close: N = min(20, floor(value / (cexmin x 1.02))), PREREG-2 2.6's numbers", g)
     def h():
-        # unconstrained random bars: classify the first event where the port and hvgate.step(rest=...) part (later events follow from it)
-        def first_div(N, kk):
-            rng = rng_of(23, 500 + kk); n = 2000; c = 60000. * np.exp(np.cumsum(rng.normal(0, 2.5e-3, n))); o = np.r_[c[0], c[:-1]]
-            hi = np.maximum(o, c) * (1 + np.abs(rng.normal(0, 2e-3, n))); lo = np.minimum(o, c) * (1 - np.abs(rng.normal(0, 2e-3, n)))
-            b5 = mkbars(np.c_[o, hi, lo, c, np.full(n, 1e12)]); r = port(b5, vol5=.015, Nfix=N); ev, _ = hvgate_run(b5, vol=.015, N=N)
-            P = r['events']; m = min(len(P), len(ev)); first = None
-            for i in range(m):
-                row = P.iloc[i]; e = ev[i]
-                if row.bar != e[0] or row.side != (1 if e[1] == 'buy' else -1) or abs(row.px - e[3]) > 1e-11 * e[3] or abs(row.q - e[4]) > 1e-11 * e[4]: first = i; break
-            if first is None and len(P) == len(ev): return 'equal'
-            first = m if first is None else first
-            b = min(int(P.iloc[first].bar) if first < len(P) else 10 ** 9, int(ev[first][0]) if first < len(ev) else 10 ** 9)
-            pb = P[P.bar == b]; hb = [e for e in ev if e[0] == b]; tags = []
-            if (pb.how == 2).any() or any(e[1] == 'buy' and e[6] == 'taker' for e in hb): tags.append('taker')
-            if ((pb.side > 0).any() and (pb.side < 0).any()) or (any(e[1] == 'buy' for e in hb) and any(e[1] == 'sell' for e in hb)): tags.append('sell and buy')
-            if (pb.side > 0).any():
-                nopen = int(((P.bar < b) & (P.side > 0)).sum() - ((P.bar < b) & (P.side < 0)).sum())
-                if len(P[(P.bar == b - 1) & (P.side > 0)]): tags.append('E1 buy after buy')
-                if nopen > 0 and b5.close.values[b] != b5.close.values[b - 1]: tags.append('E2 moved-close fill')
-                if nopen == 0 and b5.close.values[b] > b5.close.values[:b].max() * 1.005: tags.append('re-price in the fill bar')
-            return ' & '.join(tags) or 'unclassified'
-        c20 = {}; c1 = {}
-        for kk in range(30):
-            x = first_div(20, kk); c20[x] = c20.get(x, 0) + 1; y = first_div(1, kk); c1[y] = c1.get(y, 0) + 1
-        ok = 'unclassified' not in c20 and c1 == {'equal': 30}
-        return ok, f'30 unconstrained random paths of 2,000 bars: with N = 20 the first divergence is {c20}; with N = 1 (no lot sizing against open lots, no consecutive buys) {c1}'
-    R.run('L2-23h', 'on unconstrained random bars every first divergence from hvgate.step is a classified case (E2 dominates); with one lot the two agree', h)
+        # the diagnosis behind D-V12-L2-2, as a pass/fail check: on bars that avoid the four listed cases every first difference between the
+        # port and hvgate.step is E1 or E2, each of the two alone breaks the equality, and where neither can occur (one lot: no lot sizing
+        # against open lots, no consecutive buys) the two agree on the same unconstrained random bars
+        Fm = families(); cA, cB, cC = count(Fm['A']), count(Fm['B']), count(Fm['C'])
+        one = [port_vs_hvgate(rw_bars(rng_of(23, 500 + kk)), N=1, fee=0. if kk % 3 else .0025) for kk in range(30)]; c1 = count(one)
+        four = all(x['four_absent'] for v in Fm.values() for x in v) and all(x['four_absent'] for x in one)
+        known = set(cA) <= {'E1', 'E2', 'equal'} and set(cB) == {'E1'} and set(cC) == {'E2'} and ('E1' in cA or 'E2' in cA)
+        ok = known and four and c1 == {'equal': 30}
+        return ok, (f'30 unconstrained random-walk paths of 2,000 bars, N = 20: first difference {cA}; 12 constructed paths that avoid the four cases and E2 but not E1: {cB}; '
+                    f'12 that avoid the four cases and E1 but not E2: {cC}; no difference of another kind {known}; the four listed cases absent in both runs on every kept '
+                    f'path {four}; with N = 1 on the same random-walk bars (no lot sizing against open lots, no consecutive buys): {c1}')
+    R.run('L2-23h', 'on bars that avoid the four listed cases every first difference from hvgate.step is E1 or E2 (D-V12-L2-2); with one lot the two agree', h)
+    def i():
+        # L2 fix round of R4 (verifier finding): engine_days floored a tz-aware bar index in its own zone and converted to UTC afterwards, so
+        # bars indexed in another zone (the same instants) got engine days that began at local midnight and the port's daily table closed on
+        # the wrong bars. Three UTC days of bars, indexed in UTC, Tokyo, New York and tz-naive: the same engine days, daily table, events and lots.
+        n = 288 * 3; j = np.arange(n); px = 60000 * (1 + .03 * np.sin(j / 60.)); u = pd.date_range('2024-01-01 00:05', periods=n, freq='5min', tz='UTC')
+        mk = lambda ix: pd.DataFrame(dict(open=np.r_[px[0], px[:-1]], high=px * 1.002, low=px * .998, close=px, volume=np.full(n, 5.)), index=ix)
+        def first_version(index):                                    # sub-batch R4's first version of engine_days (the 'before')
+            ii = pd.DatetimeIndex(index); lab = (ii - pd.Timedelta(seconds=1)).floor('D'); d0 = lab[0]
+            day = ((lab - d0).days).values.astype(np.int64); days = pd.DatetimeIndex(d0 + pd.to_timedelta(np.arange(int(day[-1]) + 1), unit='D'))
+            if days.tz is None: days = days.tz_localize('UTC')
+            return day, days.tz_convert('UTC')
+        d_u, days_u = E.engine_days(u); r_u = E._harvest_port(mk(u), np.full(n, .02), budget=1000., fee_m=0.); s_u = E._harvest_sleeve(mk(u), np.full(n, .02), np.ones(n, bool), 1000., fee=0., N=4)
+        res = {}
+        for nm, ix in (('Asia/Tokyo', u.tz_convert('Asia/Tokyo')), ('America/New_York', u.tz_convert('America/New_York')), ('tz-naive', u.tz_localize(None))):
+            d_z, days_z = E.engine_days(ix); r_z = E._harvest_port(mk(ix), np.full(n, .02), budget=1000., fee_m=0.); s_z = E._harvest_sleeve(mk(ix), np.full(n, .02), np.ones(n, bool), 1000., fee=0., N=4)
+            res[nm] = (bool(np.array_equal(d_z, d_u)) and days_z.equals(days_u), r_z['daily'].equals(r_u['daily']) and r_z['events'].equals(r_u['events']) and r_z['lots'].equals(r_u['lots']),
+                       bool(np.array_equal(s_z['day'], s_u['day'])) and bool(np.array_equal(s_z['eq'], s_u['eq'], equal_nan=True)))
+        b_day, b_days = first_version(u.tz_convert('Asia/Tokyo'))
+        before = len(b_days) == 4 and b_days[0] == lib.T('2023-12-31 15:00') and not np.array_equal(b_day, d_u)
+        stamps = (list(lib.epoch_s(days_u)) == [int(lib.epoch_s(lib.T(x))) for x in ('2024-01-01', '2024-01-02', '2024-01-03')] and d_u[287] == 0 and d_u[288] == 1 and len(r_u['daily']) == 3
+                  and len(r_u['events']) > 0 and str(E.utc_index(u.tz_localize(None)).tz) == 'UTC')
+        ok = all(all(v) for v in res.values()) and before and stamps
+        return ok, (f"three UTC days of bars indexed in Tokyo, New York and tz-naive (the same instants): engine_days gives the UTC engine days "
+                    f"{all(v[0] for v in res.values())}; the port's daily table, events and lots are those of the UTC index {all(v[1] for v in res.values())}; "
+                    f"_harvest_sleeve's days and equity too {all(v[2] for v in res.values())}; three daily rows stamped 00:00 UTC, the bar stamped 00:00 closes the day before "
+                    f"{stamps}; the first version gave the Tokyo index 4 engine days starting 2023-12-31 15:00 UTC {before}")
+    R.run('L2-23i', 'the engine day of a bar is its UTC engine day whatever zone the bar index is in (engine_days, the port, _harvest_sleeve)', i)
+
+
+def t_k1(R, four):
+    """L2-23-K1 (owner-session decision D-V12-L2-2 item 4): K1's line for L2-23 passes only if every part of the adopted reading holds;
+    the as-written result stays beside it as recorded"""
+    need = ['L2-23a', 'L2-23b-adopted', 'L2-23c', 'L2-23d', 'L2-19:lib_engine._harvest_port', 'L2-19:lib_engine.engine_days']
+    st = {r['id']: r['status'] for r in R.rows}; rec = next((r for r in R.rows if r['id'] == 'L2-23b-as-written' and r['status'] == 'RECORDED'), None)
+    desc = "K1's line for L2-23 under the adopted reading (D-V12-L2-2 items 3 and 4): every part holds"
+    if not four or rec is None or any(k not in st for k in need):
+        R.deferred('L2-23-K1', desc, 'its parts did not all run in this invocation (run the file without arguments)'); return
+    R.check('L2-23-K1', all(st[k] == 'PASS' for k in need), desc,
+            'no fill in the bar that set the anchor (L2-23a) ' + st['L2-23a'] + '; equality with hvgate.step on bars that avoid six cases (L2-23b-adopted) ' + st['L2-23b-adopted']
+            + '; one fixture per case, six (L2-23c) ' + st['L2-23c'] + '; equality with lib_engine.harvest_engine with rest memory off (L2-23d) ' + st['L2-23d']
+            + '; four resolutions (L2-19: _harvest_port ' + st['L2-19:lib_engine._harvest_port'] + ', engine_days ' + st['L2-19:lib_engine.engine_days'] + '). As written '
+            + f"(L2-23b-as-written, RECORDED): the equality {'holds' if rec.get('holds') else 'does not hold'}"
+            + ('' if rec.get('holds') else '; the acceptance record lists L2-23 among the checks that do not hold as written'))
 
 
 # ===================================================================================================================== four resolutions (L2-19)
-@four_units('lib.flow_neutral_returns', 'lib.sleeve_returns')
+@four_units('lib.flow_neutral_returns', 'lib.sleeve_returns', 'lib.matched_excess', 'lib._utc_stamps', 'lib._on_value_days')
 def fu_sleeve(unit):
     D, ra, xa = synth_book(rng_of(21, 90), n=60, flows=True, unit=unit)
     S = lib.sleeve_returns(D.value, D.lots_value, D.close, D.flow); r = lib.flow_neutral_returns(D.value, D.flow)
     assert lib.epoch_s(S.index)[0] == int(pd.Timestamp('2024-01-02', tz='UTC').timestamp()) and np.all(np.diff(lib.epoch_s(S.index)) == 86400)
     assert S.index.equals(r.index) and np.max(np.abs(S.r.values - ra.values)) <= 1e-12
-    return [S, r]
+    # L2 fix round of R4: the flows and the close at every resolution and in other zones (the same instants) give the same frame, on the value series' own index
+    for w in l2t.UNITS:
+        f2 = pd.Series(D.flow.values, index=D.index.as_unit(w).tz_convert('Asia/Tokyo')); c2 = pd.Series(D.close.values, index=D.index.as_unit(w).tz_localize(None))
+        S2 = lib.sleeve_returns(D.value, D.lots_value, c2, f2)
+        assert np.array_equal(S2.to_numpy(float), S.to_numpy(float), equal_nan=True) and S2.index.equals(S.index), w
+    G, _, _ = synth_book(rng_of(21, 91), n=60, flows=True, unit=unit); G['close'] = D.close.values
+    Sg = lib.sleeve_returns(G.value, G.lots_value, G.close, G.flow); m = lib.matched_excess(S, Sg)
+    Sg2 = Sg.copy(); Sg2.index = Sg.index.as_unit('s' if unit != 's' else 'ns').tz_convert('America/New_York')
+    assert np.array_equal(lib.matched_excess(S, Sg2).to_numpy(float), m.to_numpy(float), equal_nan=True) and m.index.equals(S.index)
+    st = lib._utc_stamps(D.index.tz_localize(None)); al = lib._on_value_days(pd.Series(D.flow.values, index=D.index.tz_convert('Asia/Tokyo')), D.index, 'fu_sleeve', flow=True)
+    assert str(st.tz) == 'UTC' and st.unit == unit and lib.epoch_s(st)[0] == lib.epoch_s(D.index)[0] and al.index.equals(D.index) and np.array_equal(al.values, D.flow.values)
+    return [S, r, m, st, al]
 
-def r3_fixture_unit(unit):
+def r3_fixture_unit(unit, tz='UTC'):
     days1 = [pd.Timestamp('2019-01-01', tz='UTC') + pd.Timedelta(days=13 * i) for i in range(45)]
     L = r3_lots([x - pd.Timedelta(days=5) for x in days1] + [pd.Timestamp('2020-05-01', tz='UTC')], days1 + [None], list(np.linspace(-.01, .05, 45)) + [np.nan], [100.] * 45 + [97.])
-    L['day0'] = pd.DatetimeIndex(L.day0).as_unit(unit); L['day1'] = pd.DatetimeIndex(L.day1).as_unit(unit)
-    val = value_path('2014-01-01', '2021-01-01', {y: .1 for y in range(2014, 2022)}); val.index = val.index.as_unit(unit)
-    close = pd.Series(100., index=pd.date_range('2014-01-01', '2021-01-01', freq='D', tz='UTC').as_unit(unit))
+    L['day0'] = pd.DatetimeIndex(L.day0).as_unit(unit).tz_convert(tz); L['day1'] = pd.DatetimeIndex(L.day1).as_unit(unit).tz_convert(tz)
+    val = value_path('2014-01-01', '2021-01-01', {y: .1 for y in range(2014, 2022)}); val.index = val.index.as_unit(unit).tz_convert(tz)
+    close = pd.Series(100., index=pd.date_range('2014-01-01', '2021-01-01', freq='D', tz='UTC').as_unit(unit).tz_convert(tz))
     return lib.r3_record(L, val, close, start=TS('2014-01-01', unit))
 
 @four_units('lib.r3_record', 'lib.r3_gate', 'lib.r3_gate_series', 'lib.r3_gate_flags')
@@ -755,9 +1384,12 @@ def fu_r3(unit):
     # open at the close of 2020-06-14: the constructed open lot and the lot entered 2020-06-12 that closes on 2020-06-17
     assert g1 == g2 and g1['end'] == int(pd.Timestamp('2020-06-14', tz='UTC').timestamp()) // 86400 and g1['n_open'] == 2 and fl['J']['days'] == 30
     assert lib.epoch_s(gs.index)[0] == int(pd.Timestamp('2020-06-01', tz='UTC').timestamp())
+    # L2 fix round of R4: the record's series and lot stamps indexed in New York (the same instants) give the same record and the same gate
+    rn = r3_fixture_unit(unit, 'America/New_York')
+    assert all(np.array_equal(rn[k], rc[k]) for k in ('d0', 'd1', 'vday', 'vyear', 'cday')) and lib.r3_gate(rn, TS('2020-06-15', unit)) == g1
     return [g1, gs, fl]
 
-@four_units('lib_engine.engine_days', 'lib_engine._harvest_port')
+@four_units('lib_engine.engine_days', 'lib_engine._harvest_port', 'lib_engine.utc_index')
 def fu_port(unit):
     E = LE(); n = 288 * 3; i = np.arange(n); px = 60000 * (1 + .03 * np.sin(i / 60.))
     b5 = pd.DataFrame(dict(open=np.r_[px[0], px[:-1]], high=px * 1.002, low=px * .998, close=px, volume=np.full(n, 5.)),
@@ -767,11 +1399,17 @@ def fu_port(unit):
     assert day[0] == 0 and day[287] == 0 and day[288] == 1 and lib.epoch_s(days)[0] == int(pd.Timestamp('2024-01-01', tz='UTC').timestamp())
     assert r['s'] == 0 and r['e'] == 576 and lib.epoch_s(r['daily'].index)[-1] == int(pd.Timestamp('2024-01-02', tz='UTC').timestamp())     # Tokyo 06:00 = 2023-12-31 21:00 UTC
     ev = r['events']; assert len(ev) and all(lib.epoch_s(pd.DatetimeIndex(ev.t))[j] == lib.epoch_s(b5.index)[ev.bar.values[j]] for j in range(len(ev)))
+    # L2 fix round of R4 (verifier finding): the same bars indexed in Tokyo and tz-naive (the same instants) give the same engine days and the same port run
+    for z in ('Asia/Tokyo', None):
+        bz = b5.copy(); bz.index = b5.index.tz_convert(z) if z else b5.index.tz_localize(None); dz, daysz = E.engine_days(bz.index); uz = E.utc_index(bz.index)
+        rz = E._harvest_port(bz, np.full(n, .02), budget=1000., fee_m=0., start=TS('2024-01-01 06:00', unit, 'Asia/Tokyo'), end=TS('2024-01-02', unit, None))
+        assert np.array_equal(dz, day) and daysz.equals(days) and str(uz.tz) == 'UTC' and uz.unit == unit and np.array_equal(lib.epoch_s(uz), lib.epoch_s(b5.index)), z
+        assert rz['daily'].equals(r['daily']) and rz['events'].equals(ev) and rz['lots'].equals(r['lots']), z
     L = r['lots']                                                       # the lots table in a comparable form (NaN-safe arrays, stamps as indexes)
     return [day, days, r['daily'], ev, L[['bar0', 'level', 'ent', 'q', 'spent', 'tp', 'how', 'got', 'parts', 'pnl', 'bar1']].to_numpy(float),
             pd.DatetimeIndex(L.t0), pd.DatetimeIndex(L.day0), pd.DatetimeIndex(L.t1), pd.DatetimeIndex(L.day1)]
 
-@four_units('lib_engine._end_bar', 'lib_engine._capv_bars', 'lib_engine.reset_dates', 'lib_engine.bench_key')
+@four_units('lib_engine._end_bar', 'lib_engine._end_guard', 'lib_engine._capv_bars', 'lib_engine.reset_dates', 'lib_engine.bench_key')
 def fu_hooks(unit):
     E = LE(); b = pd.DataFrame(index=pd.date_range('2023-12-31 00:05', periods=288 * 4, freq='5min', tz='UTC').as_unit(unit))
     e = E._end_bar(dict(end=TS('2024-01-01 18:00', unit)), b, len(b)); e0 = E._end_bar({}, b, len(b))
@@ -780,42 +1418,69 @@ def fu_hooks(unit):
     assert e == 288 * 2 and e0 == len(b) and lib.epoch_s(b.index)[e - 1] == int(pd.Timestamp('2024-01-02', tz='UTC').timestamp())   # the bar stamped 2024-01-02 00:00 closes 2024-01-01
     assert np.flatnonzero(v).tolist() == [288, 288 * 2] and v[288] == 85. and v[576] == 90.                                        # Tokyo 09:00 = 00:00 UTC
     assert rd == [lib.T('2015-01-01'), lib.T('2016-01-01')]
-    return [e, e0, v, rd, k]
+    # L2 fix round of R4: the S3 guard on an explicit end: the last S2 day passes in any zone; 2025-12-09 00:00 UTC, as a UTC or a Tokyo stamp, is refused
+    g = [refused(lambda x=x: E._end_guard(dict(end=x)), lib.S3Refused) for x in (TS(S2_END, unit), TS('2025-12-08 23:55', unit), TS('2025-12-09 08:59', unit, 'Asia/Tokyo'),
+                                                                                 TS('2025-12-09', unit), TS('2025-12-09 09:00', unit, 'Asia/Tokyo'), TS('2026-03-01', unit, None))] + [refused(lambda: E._end_guard({}), lib.S3Refused)]
+    assert g == [None, None, None, 'S3Refused', 'S3Refused', 'S3Refused', None], g
+    return [e, e0, v, rd, k, g]
 
 @four_units('lib_engine.bench_run', 'lib_engine.bench_returns')
 def fu_bench(unit):
+    """bench_run through the real lib_engine.run and _run (the start normalized by _engine_start) into a fake engine that applies the
+    frozen simulate's own conversion of its start, pd.Timestamp(start, tz='UTC'), which raises on a tz-aware start. L2 fix round of R4
+    (verifier finding): the first version replaced lib_engine.run itself, so a start never reached that conversion and the test covered
+    argument passing only. The real engine runs with tz-aware starts in L2-15e. Hold follows P 2.5 (its first row is the window's first day)."""
     E = LE(); d = os.path.join(TMP4, f'bench_{unit}'); os.makedirs(d, exist_ok=True)
     idx = pd.date_range('2021-12-30', periods=400, freq='D', tz='UTC').as_unit(unit); c = pd.Series(100. * np.exp(np.linspace(0, .5, 400)), index=idx)
     seen = []
-    def fake_run(ex, X=None, capital=None, start=None, min_rule=None, key=None, **kw):
-        seen.append((X.get('end'), X.get('cap_resets'), start)); v = c[(c.index >= lib.T(start)) & (c.index <= lib.T(X.get('end')))] * capital / 100.
-        a = pd.Series(0., index=idx); return dict(days=pd.DataFrame(dict(value=v)), L=None, set_aside=a, min_rule='cexmin')
-    with lib.temp_register() as REG, patched(E, 'run', fake_run), patched(E, 'engine_close', lambda end=None: c[c.index <= lib.T(end)]), patched(lib, 'CACHE', d):
+    def fake_sim(X, I, start=None, capital=None, **kw):
+        st = pd.Timestamp(start, tz='UTC')                              # the frozen engine's conversion of its start argument, verbatim
+        seen.append((start, st, X.get('end'), X.get('cap_resets'))); X['_aside'] = np.zeros(len(I['idx']))
+        v = c[(c.index >= st - pd.Timedelta(days=1)) & (c.index <= lib.T(X['end']))] * capital / 100.      # from the engine's start-day row
+        return dict(days=pd.DataFrame(dict(value=v)), L=None)
+    B = dict(I=dict(idx=idx), P=None, trips={'cex0': None}, RF=pd.Series([0.]), F=None, FUND=None)
+    starts = [TS('2022-01-01', unit), TS('2022-01-01 09:00', unit, 'Asia/Tokyo'), TS('2022-01-01', unit, None), TS('2021-12-31 19:00', unit, 'America/New_York'), '2022-01-01']
+    with lib.temp_register() as REG, patched(E, 'inputs', lambda: B), patched(E, 'SIMX', fake_sim), patched(E, 'engine_close', lambda end=None: c[c.index <= lib.T(end)]), patched(lib, 'CACHE', d):
         key = REG.register('infrastructure', 'fu_bench', dict(t='fu'), ('2022-01-01', '2023-01-31'), [], kind='test', label='exploratory')
-        x = E.bench_run('V7ns', 85., 'cex0', start=TS('2022-01-01', unit), end=TS('2023-01-31', unit, 'Asia/Tokyo'), resets='year', key=key)
-        h = E.bench_run('hold', 85., 'cex0', start=TS('2022-01-01', unit), end=TS('2023-01-31', unit), resets='year', key=key)
-    assert lib.T(seen[0][0]) == lib.T('2023-01-30 15:00') and seen[0][1] == [(lib.T('2023-01-01'), 85.)]       # Tokyo midnight = 15:00 UTC the day before
-    assert lib.epoch_s(h['days'].index)[0] == int(pd.Timestamp('2021-12-31', tz='UTC').timestamp()) and h['set_aside'].loc[lib.T('2023-01-01')] > 0   # the start-day row
-    rh = E.bench_returns(h); ru = c[(c.index >= lib.T('2021-12-31')) & (c.index <= lib.T('2023-01-31'))].pct_change().iloc[1:]
-    assert np.max(np.abs(rh.values - ru.values)) <= 1e-12
-    return [os.path.basename(x['path']), x['resets'], h['days'], rh]
+        xs = [E.bench_run('V7ns', 85., 'cex0', start=s0, end=TS('2023-01-31', unit, 'Asia/Tokyo'), resets='year', key=key) for s0 in starts]
+        hs = [E.bench_run('hold', 85., 'cex0', start=s0, end=TS('2023-01-31', unit), resets='year', key=key) for s0 in starts]
+    assert len(seen) == len(starts) and {s for _, s, _, _ in seen} == {pd.Timestamp('2022-01-01', tz='UTC')} and len({a for a, _, _, _ in seen}) == 1     # one instant, handed over in one form
+    assert all(lib.T(e) == lib.T('2023-01-30 15:00') and cr == [(lib.T('2023-01-01'), 85.)] for _, _, e, cr in seen)                # Tokyo midnight = 15:00 UTC the day before
+    x = xs[0]; h = hs[0]
+    assert all(y['days'].value.equals(x['days'].value) and os.path.basename(y['path']) == os.path.basename(x['path']) for y in xs) and all(y['days'].value.equals(h['days'].value) for y in hs)
+    assert lib.epoch_s(x['days'].index)[0] == int(pd.Timestamp('2021-12-31', tz='UTC').timestamp()) and x['days'].index[-1] == lib.T('2023-01-30')          # the engine's start-day row
+    assert lib.epoch_s(h['days'].index)[0] == int(pd.Timestamp('2022-01-01', tz='UTC').timestamp()) and h['set_aside'].loc[lib.T('2023-01-01')] > 0     # P 2.5: bought at the window's first close
+    rh = E.bench_returns(h); ru = c[(c.index >= lib.T('2022-01-01')) & (c.index <= lib.T('2023-01-31'))].pct_change().iloc[1:]
+    assert np.max(np.abs(rh.values - ru.values)) <= 1e-12 and lib.epoch_s(rh.index)[0] == int(pd.Timestamp('2022-01-02', tz='UTC').timestamp())
+    return [os.path.basename(x['path']), x['resets'], x['days'], h['days'], rh]
 
 
 def main(argv=()):
     R = Results('R4')
+    for a in argv:
+        if a.startswith('--s3-batch='): S3_BATCH[0] = a.split('=', 1)[1] or None
     want = set(a for a in argv if a.startswith('L2-')) or {'L2-14', 'L2-15', 'L2-21', 'L2-22', 'L2-23'}
+    four = 'four' in argv or not any(a.startswith('L2-') for a in argv)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', category=RuntimeWarning)
-        for k, fn in (('L2-21', t_l2_21), ('L2-22', t_l2_22), ('L2-23', t_l2_23), ('L2-14', t_l2_14), ('L2-15', t_l2_15)):
+        for k, fn in (('L2-21', t_l2_21), ('L2-22', t_l2_22), ('L2-23', t_l2_23)):
             if k in want: fn(R)
-        if 'four' in argv or not any(a.startswith('L2-') for a in argv):
-            names = ('lib.flow_neutral_returns', 'lib.sleeve_returns', 'lib.r3_record', 'lib.r3_gate', 'lib.r3_gate_series', 'lib.r3_gate_flags', 'lib_engine.engine_days',
-                     'lib_engine._harvest_port', 'lib_engine._end_bar', 'lib_engine._capv_bars', 'lib_engine.reset_dates', 'lib_engine.bench_key', 'lib_engine.bench_run',
-                     'lib_engine.bench_returns')
+        ready = None
+        if want & {'L2-14', 'L2-15'}:
+            ready = t_inputs(R)
+            if 'L2-14' in want: t_l2_14(R, ready)
+            if 'L2-15' in want: t_l2_15(R, ready)
+            t_cut(R, ready)
+        if four:
+            names = ('lib.flow_neutral_returns', 'lib.sleeve_returns', 'lib.matched_excess', 'lib._utc_stamps', 'lib._on_value_days', 'lib.r3_record', 'lib.r3_gate',
+                     'lib.r3_gate_series', 'lib.r3_gate_flags', 'lib_engine.engine_days', 'lib_engine._harvest_port', 'lib_engine.utc_index', 'lib_engine._end_bar', 'lib_engine._end_guard',
+                     'lib_engine._capv_bars', 'lib_engine.reset_dates', 'lib_engine.bench_key', 'lib_engine.bench_run', 'lib_engine.bench_returns')
             res = l2t.run_four(names)
             for fn_, tests in sorted(res.items()):
                 for tname, per, eq in tests:
                     R.check(f'L2-19:{fn_}', eq, f'{fn_}: equal outputs and checked stamps at s, ms, us, ns ({tname})', str(per) if not eq else '')
+        if 'L2-23' in want: t_k1(R, four)
+        if 'L2-14' in want: t_s3(R, ready)          # last: the one S3 check of this file (DEFERRED unless the acceptance run names its batch)
     R.save('test_r4')
     return R.exit_code()
 

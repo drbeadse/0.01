@@ -324,6 +324,17 @@ def _engine_start(start):
     strings the engine's own Timestamp is unchanged (same instant, same resolution: tests_l2/test_l2_19.py), so A1-A10 are unaffected."""
     return lib.T(start).tz_localize(None).isoformat()
 
+def _end_guard(X):
+    """the S3 guard on an engine path's explicit end (X['end'], hook vi). V0.12 (L2 fix round of R4; owner-session decision D-V12-L2-1
+    item 4: every real-data access refuses rows after 2025-12-08 before it queries, or names a batch whose vault_open line is
+    registered. V0.11's _run took no end at all: every path ran to the data end, and each batch cut it and counted its S3 reads by hand,
+    R 1.6's 29 vault openings): an end inside S3 is refused without an open vault, as bench_run and engine_close refuse it. Without the
+    refusal the run would stop on 2025-12-08 anyway (inputs() cuts the inputs there) and would read no S3 bar, but under an end the
+    caller did not ask for."""
+    e = X.get('end')
+    if e is not None and _vault() is None and lib.T(e) >= lib.S3[0]:
+        raise lib.S3Refused(f"lib_engine._run: the end {lib.T(e)} lies in S3 (from 2025-12-09): register the batch's vault opening and call lib.s3_open('<batch>') (PREREG-2 2.9, D-V12-L2-1)")
+
 def _run(ex='cex0', X=None, short=None, no_rf=False, capital=1000., start='2014-01-01', frozen=False, min_rule='auto', inp=None, **kw):
     """the frozen engine (frozen=True) or the hooked engine. X keys: f (target hook E5 -> E5), band, minabs, minfrac, minbtc, bid_mask,
     dep; V0.12 (L2-15): end (the last engine day of the path; hook vi) and cap_resets ([(time stamp, cap USD)]; hook v, the capped
@@ -338,6 +349,7 @@ def _run(ex='cex0', X=None, short=None, no_rf=False, capital=1000., start='2014-
     if frozen:
         return W7.simulate(I, start=start, capital=capital, F=B['F'], trips=TR[ex], rf=rf_, exchange=ex, funding=B['FUND'], P=P, **k)
     X = dict(X or {}); rule = min_rule_name(capital, min_rule)
+    _end_guard(X)                                    # V0.12 (L2 fix round of R4, D-V12-L2-1 item 4): an end inside S3 is refused without an open vault
     for a, b in MIN_RULES[rule].items(): X.setdefault(a, b)
     r = SIMX(X, I, start=start, capital=capital, F=B['F'], trips=TR[ex], rf=rf_, exchange=ex, funding=B['FUND'], P=P, **k)
     r['min_rule'] = rule if (X['minabs'], X['minbtc']) == (MIN_RULES[rule]['minabs'], MIN_RULES[rule]['minbtc']) else 'custom'
@@ -462,11 +474,13 @@ def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets
     """one benchmark path run fresh from `start` (a window's first day) to `end` (its last day; None = the data end), uncapped
     (resets=None) or capped at `capital` on the reset dates (reset_dates). V7ns, v7z, v7q through the hooked engine; V7 (short and
     interest on cash) through the hooked engine with the frozen engine's flat 10 USD minimum (min10), which A1 shows equals the frozen
-    engine; hold = capital x close / first close (capping a holding sets aside the excess and leaves its return unchanged). Every path's
-    first row is the engine's start-day row: the engine day before `start`, at the stated capital (the bar stamped `start` 00:00 closes the
-    previous engine day, where a fresh engine run starts; V0.11's D-B4-16), so the window's first day carries a return on the stated
-    capital; hold starts at that day's close too. Returns and caches dict(days, L, set_aside, name, capital, ex, start, end, resets,
-    min_rule). Needs a registered key (the engine runs are guarded)."""
+    engine; hold = capital x close / first close (capping a holding sets aside the excess and leaves its return unchanged). An engine
+    path's first row is the engine's start-day row: the engine day before `start`, at the stated capital (the bar stamped `start` 00:00
+    closes the previous engine day, where a fresh engine run starts; V0.11's D-B4-16), so the window's first day carries a return on the
+    stated capital. Hold is P 2.5's, unchanged (PREREG-2 2.5): 'BTC bought at the first daily close of the window', so its first row is
+    the window's first day at the stated capital and its first return falls on the window's second day (V0.11's build_benchmarks).
+    Returns and caches dict(days, L, set_aside, name, capital, ex, start, end, resets, min_rule). Needs a registered key (the engine
+    runs are guarded)."""
     # S3 guard (D-V12-L2-1): without an open vault a path 'to the data end' ends on 2025-12-08 (the inputs are cut there) and its file
     # name says so; an end inside S3 is refused. With an open vault end=None is V0.11's 'open' path to the data end.
     if end is None and _vault() is None: end = str(lib.S2[1].date())
@@ -474,8 +488,12 @@ def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets
     rd = reset_dates(start, end, resets); caps = [(d, float(capital)) for d in rd]
     if name == 'hold':
         lib.register().require(key)
-        c = engine_close(end); c = c[c.index >= lib.T(start).normalize() - pd.Timedelta(days=1)]   # from the start-day row, as the engine paths
-        raw = capital * c / c.iloc[0]                             # the uncapped holding
+        # V0.12 fix (L2 fix round of R4, verifier finding on L2-15; the rule is V0.11's P 2.5, which PREREG-2 2.5 keeps 'as P 2.5,
+        # unchanged': 'Hold: BTC bought at the first daily close of the window', V0.11's build_benchmarks with c.index >= start):
+        # sub-batch R4's first version bought at the close of the engine day before the window (the engine paths' start-day row), which
+        # gave the window's first day a hold return that P 2.5's hold does not have. The first row is now the window's first day.
+        c = engine_close(end); c = c[c.index >= lib.T(start).normalize()]
+        raw = capital * c / c.iloc[0]                             # the uncapped holding, bought at the first daily close of the window
         fac = pd.Series(1., index=c.index); aside = pd.Series(0., index=c.index); f = 1.
         for d, cap in caps:                                       # the excess over the cap at the close before the reset day is set aside
             prev = raw[raw.index < d]
@@ -490,7 +508,9 @@ def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets
         X = dict(end=end) if end is not None else {}
         if caps: X['cap_resets'] = caps
         r = run(ex, X=X, capital=capital, start=start, min_rule=rule, key=key, **{k_: v_ for k_, v_ in kw.items() if v_ is not None})
-        aside = r.get('set_aside', pd.Series(0., index=r['days'].index)).reindex(r['days'].index).fillna(0.)
+        aside0 = r.get('set_aside', pd.Series(0., index=r['days'].index)); aside = aside0.reindex(r['days'].index).fillna(0.)
+        if not aside0.index[np.asarray(aside0 != 0.)].isin(r['days'].index).all():     # L2 fix round of R4 (the unaligned-flow finding on L2-21): never dropped silently
+            raise RuntimeError('bench_run: an amount was set aside on a day that the path does not hold')
         d_ = dict(days=r['days'], L=r['L'], set_aside=aside, name=name, capital=capital, ex=ex, start=str(lib.T(start).date()),
                   end=None if end is None else str(lib.T(end).date()), resets=[str(x.date()) for x in rd], min_rule=r['min_rule'])
     if save:
@@ -507,8 +527,9 @@ def bench_returns(d):
     """the daily return of a benchmark path (window-start or capped): the flow-neutral return of L2-21, r_d = (V_d - V_{d-1} - F_d) /
     (V_{d-1} + F_d), with F_d = - the amount set aside at the start of day d (a capped path's reset); the path's first day has no return"""
     v = d['days'].value; a = d.get('set_aside')
-    f = -(a.reindex(v.index).fillna(0.)) if a is not None else pd.Series(0., index=v.index)
-    return lib.flow_neutral_returns(v, f)
+    # L2 fix round of R4 (verifier finding on L2-21): the set-aside series goes to flow_neutral_returns as it is; an amount set aside on
+    # a day that the path does not hold raises there (the first version reindexed it here, which would have dropped it silently)
+    return lib.flow_neutral_returns(v, None if a is None else -a)
 
 # ------------------------------------------------------------------ 6. sleeve simulators (port of goal_research/zero_fee_edge/sims.py and rules.py)
 @njit(cache=False)
@@ -668,7 +689,10 @@ def _harvest_sleeve(b5, vol5, gate, budget, fee=.0025, params=None, minabs=MIN_U
     gate per bar (bool). Returns daily equity (by b5 day) and the lot log."""
     p = dict(k=1., m=2., widen=1.); p.update(params or {})
     n = len(b5); e = n if e is None else e
-    day = ((b5.index - pd.Timedelta(seconds=1)).floor('D') - (b5.index[0] - pd.Timedelta(seconds=1)).floor('D')).days.values.astype(np.int64)
+    # V0.12 fix (L2 fix round of R4; the tz class of V0.11 deviations D-D2-10 and D-D10-15, L2-12): the engine day of each bar through
+    # engine_days, which takes the index to UTC first. V0.11 floored the index in its own zone here, the defect the R4 verifier found in
+    # engine_days; for a UTC or tz-naive index the day numbers are unchanged.
+    day, _ = engine_days(b5.index)
     nd = int(day[-1]) + 1
     k = np.full(n, float(p['k'])); m = np.full(n, float(p['m'])); w = np.full(n, float(p['widen']))
     r = harvest_engine(b5.high.values.astype(float), b5.low.values.astype(float), b5.close.values.astype(float), b5.volume.values.astype(float),
@@ -794,14 +818,23 @@ def harvest_port_kernel(O, H, L, C, V, half, vol, gate, size, k, m, widen, day, 
             np.array(eusd), np.array(elv), np.array(etp), np.array(ecap), np.array(pnl), np.array(pid), nl, ent[:nl].copy(), qty[:nl].copy(), lid[:nl].copy(),
             spent[:nl].copy(), lvl[:nl].copy(), tp[:nl].copy())
 
+def utc_index(index):
+    """a time index as a UTC DatetimeIndex, at its own resolution: tz-naive stamps are taken as UTC, tz-aware ones converted (lib.T's
+    convention for an index; L2-12, V0.11 deviations D-D2-10 and D-D10-15)"""
+    i = pd.DatetimeIndex(index)
+    return i.tz_localize('UTC') if i.tz is None else i.tz_convert('UTC')
+
 def engine_days(index):
-    """the engine day of each right-labelled bar stamp (the bar stamped D+1 00:00 closes engine day D) as day numbers from the first bar's
-    day, and the days as a UTC DatetimeIndex; resolution-independent (Timedelta arithmetic; L2-19)"""
-    i = pd.DatetimeIndex(index); lab = (i - pd.Timedelta(seconds=1)).floor('D'); d0 = lab[0]
+    """the engine day of each right-labelled bar stamp (the bar stamped D+1 00:00 UTC closes engine day D) as day numbers from the first
+    bar's day, and the days as a UTC DatetimeIndex; resolution-independent (Timedelta arithmetic; L2-19). V0.12 fix (L2 fix round of R4,
+    verifier finding on L2-23; the tz class of V0.11 deviations D-D2-10 and D-D10-15 that L2-12 fixed in lib.T): the index is taken to
+    UTC before the day is floored. Sub-batch R4's first version floored a tz-aware index in its own zone and converted afterwards, so
+    bars indexed in another zone (the same instants) got engine days that began at local midnight, and the daily table of the harvest
+    port closed on the wrong bars."""
+    i = utc_index(index); lab = (i - pd.Timedelta(seconds=1)).floor('D'); d0 = lab[0]
     day = ((lab - d0).days).values.astype(np.int64)
     days = pd.DatetimeIndex(d0 + pd.to_timedelta(np.arange(int(day[-1]) + 1), unit='D'))
-    if days.tz is None: days = days.tz_localize('UTC')
-    return day, days.tz_convert('UTC')
+    return day, days
 
 def _harvest_port(b5, vol5, gate5=None, budget=500., fee_m=0., fee_t=None, half5=2.2e-4, size5=None, params=None, k5=None, m5=None, w5=None,
                   eps=.0005, cap=.1, floor=None, min_rule='cexmin', nrule=1, Nfix=20, nmax=20, rest=True, start=None, end=None):
@@ -813,7 +846,9 @@ def _harvest_port(b5, vol5, gate5=None, budget=500., fee_m=0., fee_t=None, half5
     floor: the target floor (default 2 x fee_m + 0.3%, the stage-0 floor); min_rule: 'cexmin' (the harvest arms at every size, 2.6) or
     'min10'; start / end: the first bar at or after start and the last engine day included. Returns dict(daily (by engine day), events,
     lots, open_end, pnl)."""
-    n = len(b5); idx = pd.DatetimeIndex(b5.index); day, days = engine_days(idx); nd = len(days)
+    # L2 fix round of R4 (verifier finding on L2-23, the tz class of L2-12): the bar index in UTC (utc_index) for the engine days, the
+    # start and end searches and every stamp written to the event log and the lots table, whatever zone the bars came in
+    n = len(b5); idx = utc_index(b5.index); day, days = engine_days(idx); nd = len(days)
     if fee_t is None: fee_t = fee_m
     if floor is None: floor = 2 * fee_m + .003
     p = dict(k=1., m=2., widen=1.); p.update(params or {})

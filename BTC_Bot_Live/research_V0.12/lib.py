@@ -1817,12 +1817,47 @@ def replay_book(day0, day1, top_qty=.01, level_bp=1., pad_bp=2.2, rows=True):
 # whatever the flows (HV1's x_d; HV2's m_d = x_var,d - x_gated,d). The dust convention of L2-11: |r| < 1e-12 is 0.
 DUST = 1e-12
 
+# V0.12 fix (L2-21, L2 fix round of R4; the verifier's finding on sub-batch R4's first version of this section, the same class as the
+# defect L2-21 repairs, out/B4 D-B4-11: a return measure that silently mishandles the sleeve's flows): the first version aligned the
+# flows, the lots' value and the close to the value series with a plain reindex. A flow stamped off the value series' days (a tz-naive
+# flow index beside tz-aware values, a flow stamped 00:05 instead of the day stamp) was dropped without an error and the returns were
+# wrong; two sleeve frames on different days were silently cut to their common days. Now every series is aligned by UTC instant
+# (tz-naive = UTC, the convention of lib.T, L2-12, D-D2-10 and D-D10-15) and a loss is refused: a nonzero flow that is not on a day of
+# the value series, a day of the value series without a lots value or a close, and two frames on different days or closes raise.
+def _utc_stamps(index):
+    """an index as UTC instants, for alignment: a DatetimeIndex is localized (tz-naive = UTC, lib's convention) or converted to UTC, at
+    any resolution; any other index is returned unchanged"""
+    if isinstance(index, pd.DatetimeIndex): return index.tz_localize('UTC') if index.tz is None else index.tz_convert('UTC')
+    return index
+
+def _on_value_days(x, index, what, flow=False):
+    """the series x on the value series' index `index`, aligned by UTC instant (_utc_stamps), without a silent loss. flow=True: a stamp
+    of x that is not a stamp of the value series must carry no flow (0 or NaN), else ValueError; days without a flow get 0. flow=False
+    (the lots' value, the close): every stamp of the value series must be a stamp of x, else ValueError. Returned on `index` itself."""
+    s = pd.Series(x, dtype='float64'); si = _utc_stamps(s.index); vi = _utc_stamps(index)
+    if not si.is_unique or not vi.is_unique: raise ValueError(f'{what}: duplicate time stamps')
+    s = pd.Series(s.to_numpy(), index=si)
+    if flow:
+        off = s[~si.isin(vi)]; off = off[off.notna() & (off != 0.)]
+        if len(off):
+            raise ValueError(f"{what}: {len(off)} nonzero flow(s) stamped off the value series' days (first {off.index[0]}): a flow is booked at the start of a "
+                             "day of the value series; an unaligned flow would be dropped and the returns would be wrong (L2-21)")
+        out = s.reindex(vi).fillna(0.)
+    else:
+        miss = ~vi.isin(si)
+        if miss.any(): raise ValueError(f'{what}: no value for {int(miss.sum())} day(s) of the value series (first {vi[miss][0]}) (L2-21)')
+        out = s.reindex(vi)
+    out.index = index
+    return out
+
 def flow_neutral_returns(value, flow=None):
     """the flow-neutral daily return r_d = (V_d - V_{d-1} - F_d) / (V_{d-1} + F_d) for every day after the first (V: the value at the day's
     close, cash plus lots marked at the engine close; F: the net inflow booked at the start of day d, deposits and returned cash positive,
-    withdrawals and sweeps out negative; default none). A base V_{d-1} + F_d <= 0 gives NaN (no capital to earn on); |r| < 1e-12 is 0."""
+    withdrawals and sweeps out negative; default none). A base V_{d-1} + F_d <= 0 gives NaN (no capital to earn on); |r| < 1e-12 is 0.
+    The flows are aligned to the value series by UTC instant; a nonzero flow that is not on a day of the value series raises ValueError
+    (_on_value_days: it is never dropped silently). The first day has no return, so a flow on it is not used."""
     v = pd.Series(value, dtype='float64')
-    f = pd.Series(0., index=v.index) if flow is None else pd.Series(flow, dtype='float64').reindex(v.index).fillna(0.)
+    f = pd.Series(0., index=v.index) if flow is None else _on_value_days(flow, v.index, 'flow_neutral_returns: flow', flow=True)
     base = v.shift(1) + f; r = (v - v.shift(1) - f) / base
     r = r.where(base > 0); r = r.where(~(r.abs() < DUST), 0.)
     return r.iloc[1:]
@@ -1832,10 +1867,11 @@ def sleeve_returns(value, lots_value, close, flow=None):
     lots_value: the sleeve's value and its lots' value at each day's engine close; close: the engine close; flow: the net inflow booked at
     the start of each day (default none). Returns a DataFrame indexed by day (from the second day): r (flow_neutral_returns), e_prev (the
     BTC share of the previous close on this day's base, e_{d-1} = lots value_{d-1} / (V_{d-1} + F_d)), r_btc (close_d / close_{d-1} - 1),
-    twin (e_prev x r_btc), x (r - twin; |x| < 1e-12 is 0), base (V_{d-1} + F_d) and flow (F_d)."""
-    v = pd.Series(value, dtype='float64'); lv = pd.Series(lots_value, dtype='float64').reindex(v.index)
-    c = pd.Series(close, dtype='float64').reindex(v.index)
-    f = pd.Series(0., index=v.index) if flow is None else pd.Series(flow, dtype='float64').reindex(v.index).fillna(0.)
+    twin (e_prev x r_btc), x (r - twin; |x| < 1e-12 is 0), base (V_{d-1} + F_d) and flow (F_d). Every series is aligned to `value` by UTC
+    instant (_on_value_days): a day of `value` without a lots value or a close, or a nonzero flow off its days, raises ValueError."""
+    v = pd.Series(value, dtype='float64'); lv = _on_value_days(lots_value, v.index, 'sleeve_returns: lots_value')
+    c = _on_value_days(close, v.index, 'sleeve_returns: close')
+    f = pd.Series(0., index=v.index) if flow is None else _on_value_days(flow, v.index, 'sleeve_returns: flow', flow=True)
     r = flow_neutral_returns(v, f).reindex(v.index)
     base_next = v + f.shift(-1).fillna(0.); e = lv / base_next.where(base_next > 0)
     rb = c / c.shift(1) - 1; twin = e.shift(1) * rb; x = r - twin; x = x.where(~(x.abs() < DUST), 0.)
@@ -1844,9 +1880,16 @@ def sleeve_returns(value, lots_value, close, flow=None):
 
 def matched_excess(var, gated):
     """HV2's exposure-matched excess of a variant over 'gated' (section 7): m_d = (r_var,d - r_gated,d) - (e_var,d-1 - e_gated,d-1) x
-    r_BTC,d = x_var,d - x_gated,d, from two sleeve_returns frames on the same days and closes; |m| < 1e-12 is 0"""
-    j = var[['r', 'e_prev', 'r_btc', 'x']].join(gated[['r', 'e_prev', 'x']], how='inner', lsuffix='_v', rsuffix='_g')
-    m = (j.r_v - j.r_g) - (j.e_prev_v - j.e_prev_g) * j.r_btc
+    r_BTC,d = x_var,d - x_gated,d, from two sleeve_returns frames on the same days and closes; |m| < 1e-12 is 0. The two frames must be
+    on the same days (by UTC instant) and carry the same r_btc: otherwise ValueError (the first version joined them on their common
+    days, so a mismatch shortened the series without an error). Returned on the variant's index."""
+    vi = _utc_stamps(var.index); gi = _utc_stamps(gated.index)
+    if len(vi) != len(gi) or not bool(np.all(np.asarray(vi == gi))):
+        raise ValueError("matched_excess: the two sleeve frames are not on the same days (HV2's ladders run on the same days and closes)")
+    rb = var['r_btc'].to_numpy(float); rg = gated['r_btc'].to_numpy(float); fin = np.isfinite(rb) & np.isfinite(rg)
+    if bool(np.any(np.isfinite(rb) != np.isfinite(rg))) or (fin.any() and float(np.max(np.abs(rb[fin] - rg[fin]))) > DUST):
+        raise ValueError('matched_excess: the two sleeve frames carry different BTC returns (they must be computed from the same engine close)')
+    m = pd.Series((var['r'].to_numpy(float) - gated['r'].to_numpy(float)) - (var['e_prev'].to_numpy(float) - gated['e_prev'].to_numpy(float)) * rb, index=var.index)
     return m.where(~(m.abs() < DUST), 0.)
 
 # ------------------------------------------------------------------ 14. the R3 gate reconstructed in-sample (L2-22; PREREG-2 section 7)
@@ -1901,11 +1944,21 @@ def r3_record(lots, value, close, fee=.0025, start='2014-01-01'):
     (0.25%, R3's cost level) and its first day. Arrays are prepared once for r3_gate."""
     L = lots
     d0 = epoch_day(pd.DatetimeIndex(L['day0'])) if len(L) else np.zeros(0, np.int64)
-    d1 = np.where(L['closed'].values.astype(bool), epoch_day(pd.DatetimeIndex(L['day1']).fillna(pd.Timestamp('2000-01-01', tz='UTC'))), np.iinfo(np.int64).max) if len(L) else np.zeros(0, np.int64)
-    v = pd.Series(value, dtype='float64'); c = pd.Series(close, dtype='float64')
+    if len(L):
+        # V0.12 (L2 fix round of R4): an open lot's day1 is NaT; it is replaced by 'never' through the closed flag and the NaT mask, with
+        # no fill value (the first version filled NaT with a UTC stamp, which fails on tz-naive day stamps; the tz class of L2-12)
+        i1 = pd.DatetimeIndex(L['day1']); ok1 = L['closed'].to_numpy().astype(bool) & ~np.asarray(i1.isna())
+        d1 = np.full(len(L), np.iinfo(np.int64).max, np.int64)
+        if ok1.any(): d1[ok1] = epoch_day(i1[ok1])
+    else: d1 = np.zeros(0, np.int64)
+    v = pd.Series(value, dtype='float64'); c = pd.Series(close, dtype='float64'); vday = np.asarray(epoch_day(v.index), np.int64)
+    # V0.12 fix (L2 fix round of R4, verifier finding; the tz class of V0.11 deviations D-D2-10 and D-D10-15 that L2-12 fixed in lib.T):
+    # the calendar year of each value day is the year of its UTC day (vday), as every other day number here; the first version took
+    # the year in the value index's own zone, so a non-UTC index put the days around a new year into the wrong year of r3_years
+    vyear = np.asarray(pd.to_datetime(vday * 86400, unit='s', utc=True).year)
     return dict(d0=np.asarray(d0, np.int64), d1=np.asarray(d1, np.int64), pnl=np.asarray(L['pnl'], 'float64') if len(L) else np.zeros(0),
                 cost=(np.asarray(L['spent'], 'float64') / np.asarray(L['q'], 'float64')) if len(L) else np.zeros(0),
-                vday=epoch_day(v.index), v=v.values, vyear=np.asarray(pd.DatetimeIndex(v.index).year), cday=epoch_day(c.index), c=c.values,
+                vday=vday, v=v.values, vyear=vyear, cday=epoch_day(c.index), c=c.values,
                 fee=float(fee), start=int(epoch_day(T(start))))
 
 def r3_years(rec, end_day):

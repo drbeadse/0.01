@@ -92,6 +92,9 @@ REGISTRY = {
     # ---- lib.py, sub-batch R4 (L2-21, L2-22): the flow-neutral sleeve return and the R3 gate (four-resolution tests in test_r4)
     'lib.flow_neutral_returns': ('four', 'a time-indexed value series and its flows (L2-21)'),
     'lib.sleeve_returns': ('four', 'time-indexed value, lots value, close and flow series (L2-21)'),
+    'lib.matched_excess': ('four', 'two time-indexed sleeve frames, required on the same days (L2-21; L2 fix round of R4)'),
+    'lib._utc_stamps': ('four', 'an index as UTC instants for alignment (L2-21; L2 fix round of R4)'),
+    'lib._on_value_days': ('four', 'a time-indexed series aligned to the value series by UTC instant, without a silent loss (L2-21; L2 fix round of R4)'),
     'lib.r3_record': ('four', 'the reference lots\' day stamps, time-indexed value and close series and the start argument (L2-22)'),
     'lib.r3_years': ('source', 'no time argument: an integer epoch day, read back with unit s; the years from the record\'s prepared epoch days (L2-22)'),
     'lib.r3_gate': ('four', 'day argument (L2-22)'),
@@ -99,12 +102,14 @@ REGISTRY = {
     'lib.r3_gate_flags': ('four', 'a time-indexed gate frame and window bounds (L2-22)'),
     # ---- lib_engine.py, sub-batch R4 (L2-15, L2-23): window benchmarks, the capped account, the harvest port (tests in test_r4)
     'lib_engine._end_bar': ('four', 'the end stamp against the engine\'s bar index (L2-15, hook vi)'),
+    'lib_engine._end_guard': ('four', 'the end stamp of an engine path against the start of S3 (the S3 guard on hook vi; L2 fix round of R4)'),
     'lib_engine._capv_bars': ('four', 'reset stamps against the engine\'s bar index (L2-15, hook v)'),
     'lib_engine.reset_dates': ('four', 'start/end arguments (L2-15)'),
     'lib_engine.bench_key': ('four', 'start/end arguments in the file name (L2-15)'),
     'lib_engine.bench_run': ('four', 'start/end arguments to the engine (L2-15; tested with a fake engine run and close)'),
     'lib_engine.bench_returns': ('four', 'a time-indexed benchmark path and its set-aside series (L2-15)'),
     'lib_engine.engine_days': ('four', 'the engine day of right-labelled bar stamps (L2-23)'),
+    'lib_engine.utc_index': ('four', 'a bar index as a UTC DatetimeIndex (L2-23; L2 fix round of R4)'),
     'lib_engine._harvest_port': ('four', '5-minute bars on a time index; start/end arguments (L2-23)'),
     # ---- lib_engine.py
     'lib_engine.build_inputs': ('source', 'no time argument of lib; the frozen loader\'s own cut argument (a.cut) is read inside the frozen build'),
@@ -139,7 +144,7 @@ REGISTRY = {
     'lib_stats._joint_means': ('none', 'parameter idx: the (B, T) resampled row indices of the stationary bootstrap, not a time index'),
     'lib_engine._sleeve_crashbuy': ('source', 'no time argument; day stamps from the store\'s epoch days with unit s'),
     'lib_engine._sleeve_ladder': ('source', 'no time argument; day stamps from the store\'s epoch days with unit s'),
-    'lib_engine._harvest_sleeve': ('four', '5-minute bars on a time index (day numbers from Timedelta arithmetic)'),
+    'lib_engine._harvest_sleeve': ('four', '5-minute bars on a time index (day numbers through engine_days; L2 fix round of R4)'),
     'lib_engine.short_bars': ('source', 'no time argument; the premium klines floored to days and aligned by value to the engine index'),
     # ---- lib_power.py
     'lib_power.days': ('four', 'two dates (day count)'),

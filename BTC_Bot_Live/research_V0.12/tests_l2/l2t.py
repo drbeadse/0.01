@@ -40,9 +40,9 @@ class Results:
     def wanted(self, cid):
         return (not self.only or cid in self.only) and cid not in self.skip
 
-    def add(self, cid, status, desc, detail=''):
+    def add(self, cid, status, desc, detail='', **extra):
         if not self.wanted(cid): return True
-        self.rows.append(dict(id=cid, status=status, desc=desc, detail=detail))
+        self.rows.append(dict(id=cid, status=status, desc=desc, detail=detail, **extra))
         print(f'[{self.tag}] {status} {cid}: {desc}' + (f' | {detail}' if detail else ''), flush=True)
         return status == 'PASS'
 
@@ -60,9 +60,24 @@ class Results:
             ok = False; detail = f'{type(e).__name__}: {e} :: ' + ' / '.join(traceback.format_exc().strip().splitlines()[-4:])
         return self.check(cid, ok, desc, detail)
 
+    def record(self, cid, desc, fn):
+        """a RECORDED result (L2 fix round of R4; PREREG-2 2.14 and the owner-session decision D-V12-L2-2): fn() -> (holds, detail) of a
+        check that PREREG-2 registers and that cannot hold as written. Its as-written result is printed as it comes out, 'AS WRITTEN:
+        HOLDS' or 'AS WRITTEN: DOES NOT HOLD', and kept beside the adopted reading; it is never replaced. The line is neither a PASS nor
+        a FAIL of the test file: it is counted apart in the summary line and does not change the exit code. If fn() raises, the record
+        could not be made and the line is a FAIL."""
+        if not self.wanted(cid): return None
+        try: holds, detail = fn()
+        except Exception as e:
+            self.check(cid, False, desc, f'{type(e).__name__}: {e} :: ' + ' / '.join(traceback.format_exc().strip().splitlines()[-4:])); return None
+        self.add(cid, 'RECORDED', desc, ('AS WRITTEN: HOLDS. ' if holds else 'AS WRITTEN: DOES NOT HOLD. ') + detail, holds=bool(holds))
+        return bool(holds)
+
     def summary(self):
         n = {s: sum(r['status'] == s for r in self.rows) for s in ('PASS', 'FAIL', 'DEFERRED')}
-        print(f'[{self.tag}] summary: {n["PASS"]} PASS, {n["FAIL"]} FAIL, {n["DEFERRED"]} DEFERRED ({time.time() - self.t0:.1f} s)', flush=True)
+        rec = sum(r['status'] == 'RECORDED' for r in self.rows)       # as-written results recorded beside an adopted reading: named only where a file has one
+        print(f'[{self.tag}] summary: {n["PASS"]} PASS, {n["FAIL"]} FAIL, {n["DEFERRED"]} DEFERRED' + (f', {rec} RECORDED' if rec else '') + f' ({time.time() - self.t0:.1f} s)', flush=True)
+        if rec: n['RECORDED'] = rec
         return n
 
     def save(self, name):
