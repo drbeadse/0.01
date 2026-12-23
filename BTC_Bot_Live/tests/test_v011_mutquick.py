@@ -6,7 +6,7 @@ tiny bot folder whose test file has sections, and compare its verdicts with the 
   Q3  a hint that no longer fits costs time and changes no verdict; the hints file learns the right section
   Q4  a section that fails alone on the code without the break is no evidence: the whole file decides
   Q5  entries side by side give the rows of a run one by one, in the same order; a place that is not found stays 'not found'
-  Q6  the run of a file ends at its first FAIL and nothing it started stays behind; a file without a green suite run goes to its end
+  Q6  the run of a file ends at its first FAIL and nothing it started stays behind; a file without a green suite run goes to its end; a Ctrl+C that got lost is sent again
   Q8  a run that is stopped (Ctrl+C, a stopped job) ends in seconds and leaves nothing behind; a crowded machine delays a new entry, no more
   Q7  the marked copy keeps the line numbers and the sections' names; every test file of tests/mutate.py can be marked"""
 import os, sys, json, re, shutil, subprocess, tempfile, time
@@ -154,10 +154,14 @@ def q_stop():
     o, log, s, left = run(home(test=SLEEPER, mut=mut)); kids = [int(x.split()[1]) for x in log if x.startswith('child ')]
     check('Q6a. the first FAIL ends the run of the file at once (not a minute later), its finally blocks still run, and a process it started in a session of its own is stopped too',
           verdicts(o) == {'the first value': True} and s < 40 and 'cleaned' in log and 'end' not in log and kids and not any(alive(k) for k in kids) and left == [], (o['rows'], round(s, 1), log, [alive(k) for k in kids], left))
-    late = TEST_X.replace("note('end')", "time.sleep(3); note('end')")          # three seconds between the FAIL and the end: a run that is cut short never notes its end
+    late = TEST_X.replace("note('end')", "time.sleep(9); note('end')")          # nine seconds between the FAIL and the end: longer than the five after which a lost Ctrl+C is sent again, so a run that is cut short never notes its end
     o2, log2, _, _ = run(home(green=False, test=late, mut=[MUT_X[2]])); o5, log5, _, _ = run(home(test=late, mut=[MUT_X[2]]))
     check('Q6b. a file with no green suite run in app/test_results.json is not cut short: it runs to its end and its exit status decides (with a green run it is cut at the FAIL)', verdicts(o2) == verdicts(o5) == {'a label without an id': True} and runs(log2) and all(x[-1] == 'end' for x in runs(log2)) and all(x[-1] != 'end' for x in runs(log5)),
           (o2['rows'], log2, log5))
+    lost = SLEEPER.replace("note('start')", "import signal\ndef lose(*a): note('lost'); signal.signal(signal.SIGINT, signal.default_int_handler)\nsignal.signal(signal.SIGINT, lose); note('start')")
+    o3, log3, s3, left3 = run(home(test=lost, mut=mut)); kids = [int(x.split()[1]) for x in log3 if x.startswith('child ')]
+    check('Q6c. a first Ctrl+C that is lost in the test file is sent again after five seconds: the finally blocks still run, and nothing stays behind',
+          verdicts(o3) == {'the first value': True} and s3 < 40 and 'lost' in log3 and 'cleaned' in log3 and 'end' not in log3 and kids and not any(alive(k) for k in kids) and left3 == [], (o3['rows'], round(s3, 1), log3, left3))
 
 
 def q_interrupt():

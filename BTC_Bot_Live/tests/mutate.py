@@ -989,6 +989,7 @@ MUT = [
     ('tests/mutate.py', "(not self.whole and " + "test in self.green)", "(not self.whole)", 'test_v011_mutquick.py', 'המריץ המהיר: קובץ בלי ריצה ירוקה נעצר בכישלון הראשון'),
     ('tests/mutate.py', "            if (sub + os.sep)" + ".encode() in c: os.kill(int(q), signal.SIGKILL)", "            pass", 'test_v011_mutquick.py', 'המריץ המהיר: תהליך שהבדיקה הפעילה נשאר אחרי העצירה'),
     ('tests/mutate.py', "        cur = {t: {he: s for he, s in sorted(h.items()) if (t, " + "he) in labels}", "        cur = {t: {he: s for he, s in sorted(h.items())}", 'test_v011_mutquick.py', 'המריץ המהיר: רמז של שבירה שנמחקה נשאר בקובץ'),
+    ('tests/mutate.py', "    for w in " + "(5, 2):", "    for w in (5,):", 'test_v011_mutquick.py', 'המריץ המהיר: בקשת עצירה שהלכה לאיבוד לא נשלחת שוב, והניקוי של הבדיקה לא רץ'),
     ('tests/mutate.py', "                for p_, sub_ in " + "list(LIVE.items()): _end(p_, sub_)", "                pass", 'test_v011_mutquick.py', 'המריץ המהיר: בקשת עצירה מחכה לסוף הבדיקות שרצות'),
     ('tests/mutate.py', "and (_busy() or 0) >= " + "max(1, (os.cpu_count() or 1)): time.sleep(2)", "and False: time.sleep(2)", 'test_v011_mutquick.py', 'המריץ המהיר: שבירה חדשה מתחילה גם כשהמעבד עמוס'),
 ]
@@ -1077,8 +1078,9 @@ def _busy():
 def _end(p, sub):
     """ends a test run early: Ctrl+C first (its finally blocks run), then its process group, then what still runs from this entry's folder"""
     if os.name == 'nt': subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True); return
-    try: p.send_signal(signal.SIGINT); p.wait(timeout=5)
-    except Exception: pass
+    for w in (5, 2):                                    # a second Ctrl+C after five seconds: about one in a thousand got lost in the test file's own process (a file it was just closing), and nothing ended its run
+        try: p.send_signal(signal.SIGINT); p.wait(timeout=w); break
+        except Exception: pass
     try: os.killpg(p.pid, signal.SIGKILL)
     except Exception: pass
     if not sub or not os.path.isdir('/proc'): return
