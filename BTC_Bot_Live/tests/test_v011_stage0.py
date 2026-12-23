@@ -1217,13 +1217,14 @@ sect('S0-03', s03)
 
 # ---- B3 / S0-04 (E05): max_order_usd under the exchange minimum (mock minimum 10$)
 def s04():
-    b_ = bot2(usd=80., btc=0.0006, max_order_usd=9.); b_.st['pauses'] = {}; q_ = b_.last_quote
+    b_ = bot2(usd=80., btc=0.0012, max_order_usd=9.); b_.st['pauses'] = {}; q_ = b_.last_quote
     # (B3 fix round: 0.0005 BTC, so the rest after one minimum order is itself over the minimum; a smaller rest goes out with it: B3x-4)
-    rt_ = b_._place('harvest', 'sell', 0.0005, round(q_['ask'] * 1.01, 1)); rf_ = b_._place('swing', 'sell', 0.0003, round(q_['bid'] * .99, 1), force=True)
+    # (stage 2: the forced exit is 0.0006 for the same reason. With 0.0003 that later rule sent it whole too, and a cut of forced exits went unnoticed)
+    rt_ = b_._place('harvest', 'sell', 0.0005, round(q_['ask'] * 1.01, 1)); rf_ = b_._place('swing', 'sell', 0.0006, round(q_['bid'] * .99, 1), force=True)
     ry_ = b_._place('core', 'buy', 0.0003, round(q_['bid'] * .95, 1))
-    check('S0-04a. cap 9$ under the 10$ minimum: a take-profit sell goes out as one minimum order (>= 10$), a forced exit goes out whole (0.0003), a buy keeps the user\'s cap (refused) '
+    check('S0-04a. cap 9$ under the 10$ minimum: a take-profit sell goes out as one minimum order (>= 10$), a forced exit goes out whole (0.0006), a buy keeps the user\'s cap (refused) '
           '(V0.10: both sells refused as under the minimum on every step, stops and V7\'s de-risking sells included)',
-          ok_rec(rt_) and float(rt_['qty']) * float(rt_['price']) >= 10. and float(rt_['qty']) < 0.00025 and ok_rec(rf_) and near3(rf_['qty'], 0.0003) and ry_ is None,
+          ok_rec(rt_) and float(rt_['qty']) * float(rt_['price']) >= 10. and float(rt_['qty']) < 0.00025 and ok_rec(rf_) and near3(rf_['qty'], 0.0006) and ry_ is None,
           (rt_ and (rt_['qty'], rt_['price'], rt_.get('status')), rf_ and (rf_['qty'], rf_.get('status')), ry_))
     d0_ = b_.dial(); r1_ = b_.set_risk(max_order_usd=1.); r2_ = b_.set_risk(risk_dial=.5, max_order_usd=5.); c_ = (b_.cfg.get('max_order_usd'), b_.dial())
     r3_ = b_.set_risk(max_order_usd=0.); r5_ = b_.set_risk(max_order_usd=10.2); r4_ = b_.set_risk(max_order_usd=20.)
@@ -1364,6 +1365,14 @@ def s3x():
     b_.cfg['sleeves'].update(swing=True, bid=True); steps1(b_, 1); k1_ = dict(b_.st.get('dormant') or {}); b_.cfg['sleeves']['bid'] = False; steps1(b_, 1); k2_ = dict(b_.st.get('dormant') or {})
     check('B3x-7. a range buy or swing record (sized once per window or signal) goes after 26 hours without a new one, or when the sleeve is turned off; a fresh one stays '
           '(before: kept for good)', 'swing' not in k1_ and 'bid' in k1_ and 'bid' not in k2_, (k1_, k2_))
+    b_ = bot2(usd=80.); b_.st['halt_mode'] = 'entry'; b_.st['pauses'] = {}; b_.st['dormant'] = {k_: dict(want=5., min=10., since=clock(), t=clock(), day='x') for k_ in ('bid', 'swing')}
+    with MK.LK: MK.ST['real_base_min'] = 0.01                         # the exchange refuses this one (a minimum too big to be believed)
+    rj_ = b_._place('bid', 'buy', 0.0003, round(b_.last_quote['bid'] * .98, 1)); j1_ = set(b_.st.get('dormant') or {})
+    with MK.LK: MK.ST['real_base_min'] = None
+    ra_ = b_._place('bid', 'buy', 0.0003, round(b_.last_quote['bid'] * .98, 1)); j2_ = set(b_.st.get('dormant') or {})
+    check('B3x-7b. a range buy the exchange takes ends its own dormant record at once, not 26 hours later; a refused one does not, and the swing\'s record stays '
+          '(the harvest\'s and the lab\'s records go in the same step anyway, so only these two show it)', (rj_ or {}).get('status') == 'rejected' and j1_ == {'bid', 'swing'} and ok_rec(ra_) and j2_ == {'swing'},
+          ((rj_ or {}).get('status'), j1_, (ra_ or {}).get('status'), j2_))
     for sw_, want_ in ((dict(hv_release_v2=False), 'pause_hold'), (dict(hv_release_v2=False, fit_min=False), None)):
         b_ = bot2(safety=sw_, usd=80., btc=0.0003); b_.st['halt_mode'] = 'entry'; hv_real(b_, 10.02, lots=LOT3()); b_.st['harvest']['real']['budget_in'] = 25.; steps1(b_, 2)
         c0_ = b_.st['harvest'].get('no_buy_code'); b_.st['pauses'] = {'hold': 'בדיקה'}; steps1(b_, 1); c1_ = b_.st['harvest'].get('no_buy_code')
