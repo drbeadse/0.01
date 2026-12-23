@@ -1192,7 +1192,7 @@ class _Run:
             with self.lock:
                 self.new.setdefault(test, {})[he] = [sec]; self.unsaved += 1
                 if self.unsaved >= 25: self.unsaved = 0; self.save_hints()        # a run that is cut short keeps what it learned
-        print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True)
+        print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he + ' | ' + '; '.join(failed[:2])[:160] + '\n', end='', flush=True)      # one write: entries run side by side, and two lines written in parts ran into each other
         return dict(file=f, he=he, test=test, caught=bool(rc != 0), by=failed[:2], how=how)
 
     def save_hints(self):
