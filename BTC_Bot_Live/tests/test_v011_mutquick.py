@@ -7,6 +7,7 @@ tiny bot folder whose test file has sections, and compare its verdicts with the 
   Q4  a section that fails alone on the code without the break is no evidence: the whole file decides
   Q5  entries side by side give the rows of a run one by one, in the same order; a place that is not found stays 'not found'
   Q6  the run of a file ends at its first FAIL and nothing it started stays behind; a file without a green suite run goes to its end
+  Q8  a run that is stopped (Ctrl+C, a stopped job) ends in seconds and leaves nothing behind; a crowded machine delays a new entry, no more
   Q7  the marked copy keeps the line numbers and the sections' names; every test file of tests/mutate.py can be marked"""
 import os, sys, json, re, shutil, subprocess, tempfile, time
 sys.dont_write_bytecode = True
@@ -153,8 +154,29 @@ def q_stop():
     o, log, s, left = run(home(test=SLEEPER, mut=mut)); kids = [int(x.split()[1]) for x in log if x.startswith('child ')]
     check('Q6a. the first FAIL ends the run of the file at once (not a minute later), its finally blocks still run, and a process it started in a session of its own is stopped too',
           verdicts(o) == {'the first value': True} and s < 40 and 'cleaned' in log and 'end' not in log and kids and not any(alive(k) for k in kids) and left == [], (o['rows'], round(s, 1), log, [alive(k) for k in kids], left))
-    fast = TEST_X.replace('LOG = ', 'time.sleep(.1); LOG = '); o2, log2, _, _ = run(home(green=False, test=fast, mut=[MUT_X[2]]))
-    check('Q6b. a file with no green suite run in app/test_results.json is not cut short: it runs to its end and its exit status decides', verdicts(o2) == {'a label without an id': True} and runs(log2) and all(x[-1] == 'end' for x in runs(log2)), (o2['rows'], log2))
+    late = TEST_X.replace("note('end')", "time.sleep(3); note('end')")          # three seconds between the FAIL and the end: a run that is cut short never notes its end
+    o2, log2, _, _ = run(home(green=False, test=late, mut=[MUT_X[2]])); o5, log5, _, _ = run(home(test=late, mut=[MUT_X[2]]))
+    check('Q6b. a file with no green suite run in app/test_results.json is not cut short: it runs to its end and its exit status decides (with a green run it is cut at the FAIL)', verdicts(o2) == verdicts(o5) == {'a label without an id': True} and runs(log2) and all(x[-1] == 'end' for x in runs(log2)) and all(x[-1] != 'end' for x in runs(log5)),
+          (o2['rows'], log2, log5))
+
+
+def q_interrupt():
+    if os.name == 'nt' or not os.path.isdir('/proc'): print('note: Q8 skipped (this system has no /proc)'); return
+    import signal
+    slow = TEST_X.replace("def s1(): check('one', X['A'] == 1)", '''def s1():
+    import subprocess
+    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)', os.path.join(here, 'x')], start_new_session=True); note('child %d' % p.pid); time.sleep(60)''')
+    mut = [('x.py', 'A = 1', f'A = 1{" " * i}', 'test_fake.py', f'entry {i}') for i in range(6)]; h = home(test=slow, mut=mut); sysd = tmpdir('mq_sys_'); log = os.path.join(h, 'log.txt')
+    p = subprocess.Popen([sys.executable, os.path.join(h, 'driver.py'), h, '3', 'quick'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=dict(os.environ, TMPDIR=sysd, TEMP=sysd, TMP=sysd, MQ_LOG=log, BOT_TEST_DISK_FLOOR='off'))
+    t = time.time()
+    while time.time() - t < 60 and not (os.path.exists(log) and open(log).read().count('child ') >= 2): time.sleep(.2)
+    t = time.time(); p.send_signal(signal.SIGTERM); so, _ = p.communicate(timeout=100); s = time.time() - t; kids = [int(x.split()[1]) for x in open(log).read().splitlines() if x.startswith('child ')]
+    check('Q8a. a stopped run ends in seconds, starts no further entry, stops the running tests with what they had started, and leaves its temporary folder empty',
+          s < 40 and p.returncode not in (0, None) and 2 <= len(kids) <= 3 and not any(alive(k) for k in kids) and os.listdir(sysd) == [], (round(s, 1), p.returncode, kids, [alive(k) for k in kids], os.listdir(sysd), so[-400:]))
+    h = home(mut=MUT_X[:3]); W(h, 'driver.py', DRIVER.replace('o = M.main(', "looks = []\nM._busy = lambda: (looks.append(1), 99 if len(looks) < 3 else 0)[1]\no = M.main(").replace("print('RESULT", "o['looks'] = len(looks)\nprint('RESULT"))
+    o, _, _, _ = run(h, jobs=2); check('Q8b. while the machine is crowded a new entry waits and looks again; the verdicts are the same', all(verdicts(o).values()) and o['n'] == 3 and o['looks'] >= 5, (o['looks'], verdicts(o)))
+    import mutate as M
+    b = M._busy(); check('Q8c. the look at the machine counts the processes that want a processor', b is not None and b >= -1, b)
 
 
 def q_mark():
@@ -181,6 +203,7 @@ def q_mark():
 sect('Q verdicts', q_main)
 sect('Q jobs', q_jobs)
 sect('Q stop', q_stop)
+sect('Q interrupt', q_interrupt)
 sect('Q marking', q_mark)
 for d in TMP: shutil.rmtree(d, ignore_errors=True)
 print('\nFAILED:', len(FAILS)); sys.exit(1 if FAILS else 0)

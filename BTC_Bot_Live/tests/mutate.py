@@ -934,6 +934,8 @@ MUT = [
     ('tests/mutate.py', "(not self.whole and " + "test in self.green)", "(not self.whole)", 'test_v011_mutquick.py', 'המריץ המהיר: קובץ בלי ריצה ירוקה נעצר בכישלון הראשון'),
     ('tests/mutate.py', "            if (sub + os.sep)" + ".encode() in c: os.kill(int(q), signal.SIGKILL)", "            pass", 'test_v011_mutquick.py', 'המריץ המהיר: תהליך שהבדיקה הפעילה נשאר אחרי העצירה'),
     ('tests/mutate.py', "        cur = {t: {he: s for he, s in sorted(h.items()) if (t, " + "he) in labels}", "        cur = {t: {he: s for he, s in sorted(h.items())}", 'test_v011_mutquick.py', 'המריץ המהיר: רמז של שבירה שנמחקה נשאר בקובץ'),
+    ('tests/mutate.py', "                for p_, sub_ in " + "list(LIVE.items()): _end(p_, sub_)", "                pass", 'test_v011_mutquick.py', 'המריץ המהיר: בקשת עצירה מחכה לסוף הבדיקות שרצות'),
+    ('tests/mutate.py', "and (_busy() or 0) >= " + "max(1, (os.cpu_count() or 1)): time.sleep(2)", "and False: time.sleep(2)", 'test_v011_mutquick.py', 'המריץ המהיר: שבירה חדשה מתחילה גם כשהמעבד עמוס'),
 ]
 
 
@@ -957,7 +959,9 @@ def _target(d, f):
 #     that noticed it last time (tests/mutate_hints.json), else the ones its label names. A FAIL there counts only if the same sections
 #     pass alone on the code without the break (checked once per set). Nothing noticed: the whole file runs, as before.
 #   * the first FAIL line ends the run of a file, if the file's last suite run (app/test_results.json) printed none.
-#   * --jobs N: N entries side by side, each in its own copy with its own temporary folder.
+#   * --jobs N: up to N entries side by side, each in its own copy with its own temporary folder. Many tests hold real waits, and on a crowded
+#     machine such a test can fail without a break, which would count as a catch: so a new entry starts only while fewer processes than
+#     processors want to run (_busy), and N is an upper limit.
 # MISSED still means one thing only: the whole test file ran to its end on the broken code and passed. --whole turns the first two off.
 HINTS = os.path.join(here, 'mutate_hints.json')         # which section noticed an entry last time: it saves time and is never evidence
 
@@ -996,6 +1000,25 @@ def _guess(he, names):
     return out
 
 
+LIVE = {}                                               # the test processes running now: {Popen: its sub-root}; an interrupted run ends them
+
+
+def _busy():
+    """how many processes of ordinary priority want a processor now (the mean of five looks in half a second); None where /proc is missing.
+    Work with a nice value of 5 or more gives way to the tests and is not counted"""
+    if not os.path.isdir('/proc/self'): return None
+    n = 0
+    for _ in range(5):
+        for q in os.listdir('/proc'):
+            if not q.isdigit(): continue
+            try:
+                with open(f'/proc/{q}/stat', encoding='utf-8', errors='replace') as f: x = f.read().rsplit(')', 1)[1].split()
+                n += x[0] == 'R' and int(x[16]) < 5
+            except Exception: pass
+        time.sleep(.1)
+    return n / 5 - 1                                    # without this process itself
+
+
 def _end(p, sub):
     """ends a test run early: Ctrl+C first (its finally blocks run), then its process group, then what still runs from this entry's folder"""
     if os.name == 'nt': subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True); return
@@ -1016,7 +1039,7 @@ def _run_test(path, env, stop, sub, timeout=2400):
     """runs one test file: (exit status, its FAIL lines, the section of the first one). stop = the first FAIL line ends the run"""
     p = subprocess.Popen([sys.executable, '-u', '-X', 'utf8', path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True,
                          encoding='utf-8', errors='replace', **({} if os.name == 'nt' else dict(start_new_session=True)))
-    late = []; tm = threading.Timer(timeout, lambda: (late.append(1), _end(p, sub))); tm.daemon = True; tm.start()
+    LIVE[p] = sub; late = []; tm = threading.Timer(timeout, lambda: (late.append(1), _end(p, sub))); tm.daemon = True; tm.start()
     fails, sec, cur = [], None, None
     try:
         for ln in p.stdout:
@@ -1026,7 +1049,7 @@ def _run_test(path, env, stop, sub, timeout=2400):
                 fails.append(ln[5:90].rstrip('\r\n'))
                 if stop: _end(p, sub); break
         rc = p.wait()
-    finally: tm.cancel(); p.stdout.close()
+    finally: tm.cancel(); p.stdout.close(); LIVE.pop(p, None)
     if late: return 124, fails or ['timeout (a broken loop is caught too)'], sec or cur
     return (1 if stop and fails else rc), fails, sec
 
@@ -1133,9 +1156,14 @@ class _Run:
 
 
 def main(only=None, jobs=1, whole=False):
-    t0 = time.time(); R = _root(); L = [m for m in MUT if only is None or m[3] in only or m[0] in only]; X = _Run(R, whole); res = [None] * len(L); stopped = None
+    t0 = time.time(); R = _root(); L = [m for m in MUT if only is None or m[3] in only or m[0] in only]; X = _Run(R, whole); res = [None] * len(L); stopped = None; gate = threading.Lock()
     def one(i):
         nonlocal stopped
+        if jobs > 1:
+            with gate:                                  # one look at the machine at a time; an entry that has just started is seen by the next look
+                t1 = time.time()
+                while not stopped and time.time() - t1 < 900 and (_busy() or 0) >= max(1, (os.cpu_count() or 1)): time.sleep(2)
+                if not stopped: time.sleep(1)
         if stopped: return
         # V0.11 (MB1B fix round, D9): the disk floor, as app/checkrun.py and tests/run_all.py have it: the run does not start, and stops
         # before the next mutant, when the free disk is below both floors (its root is removed in the finally below); tools/ci/rules.toml
@@ -1147,7 +1175,13 @@ def main(only=None, jobs=1, whole=False):
     try:
         if jobs > 1:
             from concurrent.futures import ThreadPoolExecutor
-            with ThreadPoolExecutor(jobs) as ex: list(ex.map(one, range(len(L))))
+            ex = ThreadPoolExecutor(jobs)
+            try: list(ex.map(one, range(len(L))))
+            except BaseException:                       # Ctrl+C, a stopped CI job: no new entry, and the running tests end with what they started
+                stopped = 'interrupted'
+                for p_, sub_ in list(LIVE.items()): _end(p_, sub_)
+                raise
+            finally: ex.shutdown(wait=True, cancel_futures=True)
         else:
             for i in range(len(L)): one(i)
     finally:
