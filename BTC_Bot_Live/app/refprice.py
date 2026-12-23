@@ -23,7 +23,7 @@ provider).
 Sentinel (D13.2, volatility_regimes-R4; records only): z = |r_5min| / (sigma_day x sqrt(the 5-minute slot's share of the daily variance)) per
 venue at every 5-minute bar end; above the threshold on CEX.IO alone it is a venue or data glitch, on Bitstamp and Binance within 5 minutes a
 real jump (the sleeves' resting buys would be pulled for a cool-off; the core is never held by a real jump). sigma_day (a HAR forecast of the
-day's 5-minute realized volatility) and the 288 slot shares (Bitstamp, trailing 365 days) come from the plan (plan['ref']['vol'], vol() below,
+day's 5-minute realized volatility) and the 288 slot shares (Bitstamp, trailing 365 days) come from the plan (plan['ref_vol'], vol() below,
 computed by the engine once a day); without them the sentinel is n/a. The threshold 11.5 is D13.2's shadow default (to be read as about
 11-12); this sigma construction (a plain log-HAR, no bias correction) differs from D13.2's har5_cal_bc, so the threshold is uncalibrated here."""
 import math
@@ -76,14 +76,23 @@ def _src(x, now, max_age):
     return p
 
 
+def hours_before(R, hour=None):
+    """the hours' records that are complete before the clock hour `hour` (epoch hours; None: all filed ones). An hour is filed (R['hours']) when the
+    first minute of the next one closes; until then, in the first minute of every hour, it is complete in R['hcur'] and belongs here too (fix
+    round: the bands and the ratio used a window one hour behind for that minute)"""
+    H = [h for h in R.get('hours') or [] if hour is None or h[0] < hour]; c = R.get('hcur'); r = R.get('hr')
+    if hour is not None and c and r is not None and r < hour and not (H and H[-1][0] >= r): H = H + [_hour_row(R)]
+    return H
+
+
 def adj_ratio(R, hour=None):
     """Bitstamp / Binance: the median of the last 24 completed hours' medians (at least 6 with data). After a fresh start, before 6 such hours, a
     provisional ratio: the median of the completed hours' medians and the current hour's own median once there are at least 30 minutes with both
     prices (two sources alone make the median a mean: one source's glitch would move the reference by half of it); None before that"""
-    hs = [h for h in R.get('hours') or [] if hour is None or (hour - 24 <= h[0] < hour)][-24:]
+    hs = [h for h in hours_before(R, hour) if hour is None or hour - 24 <= h[0]][-24:]
     v = [h[1] for h in hs if h[1] is not None]
     if len(v) >= 6: return _med(v)
-    cur = [x for x in ((R.get('hcur') or {}).get('ratio') or []) if x]
+    cur = [x for x in ((R.get('hcur') or {}).get('ratio') or []) if x] if hour is None or R.get('hr') == hour else []
     if len(v) * 60 + len(cur) >= 30: return _med(v + ([_med(cur)] if cur else []))
     return None
 
@@ -124,9 +133,13 @@ def _close_minute(R, P_):
     return row
 
 
-def _close_hour(R):
+def _hour_row(R):
     H = R.get('hcur') or {}
-    R['hours'].append([R['hr'], _med(H.get('ratio') or []), H.get('x'), H.get('xbs'), H.get('hs')])
+    return [R['hr'], _med(H.get('ratio') or []), H.get('x'), H.get('xbs'), H.get('hs')]
+
+
+def _close_hour(R):
+    R['hours'].append(_hour_row(R))
     del R['hours'][:-48]
 
 
@@ -167,11 +180,12 @@ def bar(R, em, b, a, bs=None, bn=None, p=None):
     return out
 
 
-def bands(R, p=None):
+def bands(R, p=None, now=None):
     """(w1, w2, w2_bs, n_hours) in log units from the prior complete hours (the current hour is not in them); the floors where they are wider
-    or where there is no history"""
-    P_ = dict(P, **(p or {})); M = int(P_['m_hours']); hr = R.get('hr')
-    H = [h for h in R.get('hours') or [] if hr is None or h[0] < hr]
+    or where there is no history. now: epoch seconds, so the hour that has just ended counts from its first second on; None: as of the last
+    minute that closed"""
+    P_ = dict(P, **(p or {})); M = int(P_['m_hours']); hr = R.get('hr') if now is None else int(float(now) // 3600)
+    H = hours_before(R, hr)
     hM = [h for h in H if hr is None or h[0] >= hr - M]
     h24 = [h for h in H if hr is None or h[0] >= hr - 24]
     c = float(P_['c'])
@@ -212,11 +226,13 @@ def context(R, now, bid, ask, q_t=None, bs=None, bn=None, l1=None, p=None, tick=
     mid = (a + b) / 2.
     sb = _src(bs, now, P_['bs_max_age_s']) if bs is not None else None
     sn = _src(bn, now, P_['bn_max_age_s']) if bn is not None else None
-    k = adj_ratio(R, R.get('hr'))
+    k = adj_ratio(R, int(now // 3600))
     bna = sn * k if (sn is not None and k is not None) else None
     ref = composite(sb, bna, mid)
-    w1, w2, w2b, nh = bands(R, P_)
+    w1, w2, w2b, nh = bands(R, P_, now)
     vr, vm, vo = velocity(R, int(now // 60), math.log(ref) if ref else None, math.log(mid), P_, math.log(sb) if sb else None, math.log(sn) if sn else None)
+    # n_src: the sources in the median now. With one outside source (2) the median is a mean, so a CEX.IO-only offset shows at half its size: that
+    # is arm C as it was tested ("of those present"); an order judged on it is marked (pretrade.collar, collar_weak), never tightened here
     out.update(bid=b, ask=a, mid=mid, q_age=qa, bs=sb, bn=sn, bna=bna, ref=ref, ref_bs=sb, n_src=sum(1 for x in (sb, bna) if x is not None) + 1, w1=w1, w2=w2, w2_bs=w2b,
                hours=nh, vel_ref3=vr, vel_ref=vo, vel_mid=vm, vel_thr=math.log1p(float(P_['vel_pct']) / 100.), stale_min=(l1 or {}).get('stale_min'))
     if ref is None: out['why'] = 'אין מקור ייחוס טרי מחוץ ל-CEX.IO (Bitstamp או Binance)'; return out

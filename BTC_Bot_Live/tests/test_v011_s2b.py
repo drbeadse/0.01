@@ -2,8 +2,9 @@
 M4   the dual-band collar as D10.4 arm C (app/refprice.py: the three-source reference of O7 with each source's own staleness, the bands from the
      prior hours, the velocity hold; pretrade.collar: check 11, one-sided), the Bitstamp-alone variant logged beside it, enforce.collar = shadow
      (the live 2% price pause stays as it is), and the D13.2 jump sentinel (enforce.sentinel = shadow, records only, z > 11.5).
-X4   the venue ladder (app/venuewatch.py): L1a/L1b/L1c (they feed M4) and L2a online in the executor, L2b/L2c/L3 in the engine's hourly watch,
-     the L2 buy freeze as a would-record (enforce.venue_freeze = shadow), and the fee watchdog L2d (an alert, never an order change).
+X4   the venue ladder (app/venuewatch.py): L1a/L1b/L1c (they feed M4) and L2a online in the executor, every gap against both references with
+     the same sign, L2b/L2c/L3 in the engine's hourly watch, the L2 buy freeze as a would-record (enforce.venue_freeze = shadow), and the fee
+     watchdog L2d (an alert, never an order change).
 M5   the flow brake (D9.6, pretrade.FlowBrake), conservation per intent (D8.3, pretrade.flow / counted / k_children) and the day's turnover cap,
      enforce.flow_brake = shadow; exit attempts feed none of them.
 M6   the headroom per sleeve (D8.6, pretrade.headroom in check 9) and the guardian's independent audit from its own exchange reader
@@ -14,6 +15,8 @@ M5 cascade, a quiet day) give the orders, books and halts of tests/fixtures/s2b_
 off (no record at all), at its defaults (shadow: records only) and with every gate check on (B3's own switches in shadow), under halt_mode warn,
 entry and stop; the 2025-10-10 crash replay too when the bot's minute store is there. The ports of the research's injected-fault tests
 (tests/s2b_ports.py: D10.4, D8.3, D9.6, D8.6 and the VEN Q5 counts) run on the store when it is there and on seeded synthetic minutes always.
+The fix round's own checks are in tests/test_v011_s2b_fix.py. Stored rows dated 2025-12-09 or later are read by D4 only (the ladder's counts on
+the 801 stored days); every other check on stored data ends at 2025-12-08 or earlier.
 Throwaway folders, the in-process paper venue and fake exchange readers only: no internet, no keys, no real orders."""
 import os, sys, json, time, copy, math, random, re, shutil, tempfile, traceback, collections
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
@@ -39,7 +42,7 @@ ALL_ON = {'gate': 'on', **{'gate.' + c: 'on' for c in CH}}
 # act through the enforced trading states (C9a), so 'on' is reserved for them and they stay in shadow
 EVERY_ON = dict(ALL_ON, collar='on', flow_brake='shadow', headroom='shadow', venue='on', venue_freeze='shadow', sentinel='shadow')
 FIX = json.load(open(os.path.join(here, 'fixtures', 's2b_equiv.json'), encoding='utf-8'))
-B3_CODES = ('collar_bs_would', 'collar_jump', 'venue_l1a', 'venue_l1b', 'venue_l1c', 'venue_l2a', 'venue_l2', 'venue_l2d', 'venue_freeze_would', 'sentinel_glitch',
+B3_CODES = ('collar_bs_would', 'collar_weak_would', 'collar_jump', 'venue_na', 'venue_l1a', 'venue_l1b', 'venue_l1c', 'venue_l2a', 'venue_l2', 'venue_l2d', 'venue_freeze_would', 'sentinel_glitch',
             'sentinel_jump', 'sentinel_na', 'flow_brake_would', 'turnover_would', 'kill_exits_would')
 B3_GATE = ('G_COLLAR_TOUCH', 'G_COLLAR_REF', 'G_VELOCITY', 'G_STALE_QUOTE', 'G_FLOW', 'G_CONSERVATION', 'G_HEADROOM')
 VT = math.log1p(.02)
@@ -117,6 +120,12 @@ def mrow(em, b, a, bs=None, bn=None, flat=True):
 T0 = 1_800_000_000 // 3600 * 3600          # an hour start
 
 
+def known_hours(E):
+    """the eight hours before the scenario in the executor's ladder, as a running bot has them: L1a and L1b compare CEX.IO with Binance in dollars, whose
+    ratio needs six"""
+    L = VW.fresh(); hr = int(E.T[0] // 3600); L['hours'] = [[hr - k, 1. / 1.0003, 0., 0., 1.2] for k in range(8, 0, -1)]; E.bot.st['venue_l'] = L
+
+
 # ================================================================ A. the switches, the registry, the docs
 def switches():
     R = PL.registry(); cx = json.load(open(os.path.join(here, '..', 'config.example.json'), encoding='utf-8')); en = cx.get('enforce') or {}; dv = cx.get('_doc_V0.11') or {}
@@ -160,11 +169,11 @@ def equivalence():
     bad = []; n = 0; recs = {}
     for hm in ('warn', 'entry', 'stop'):
         for nm, en in (('off', B3_OFF), ('shadow', None), ('gate_on_b3_off', dict(ALL_ON, **B3_OFF)), ('gate_on', ALL_ON)):
-            r = SC.run(hm, enforce=en); n += 1
+            r = SC.run(hm, enforce=en, prep=known_hours if nm in ('shadow', 'gate_on') else None); n += 1
             if nm == 'gate_on_b3_off': g0 = SC.canon(r); continue
             if SC.canon(r) != (g0 if nm == 'gate_on' else FIX['modes'][hm]): bad.append((hm, nm))
             b = r['bot']; rc = b3_records(b); recs[(hm, nm)] = rc
-            if nm == 'off' and (rc or b.st.get('ref') or b.st.get('venue_l') or b.st.get('flow') or b.st.get('headroom_pub') or b.st.get('fee_watch')): bad.append((hm, 'off left B3 records', rc))
+            if nm == 'off' and (rc or b.st.get('ref') or b.st.get('venue_l') or b.st.get('flow') or b.st.get('headroom_pub') or b.st.get('hr') or b.st.get('fee_watch')): bad.append((hm, 'off left B3 records', rc))
             if nm == 'shadow' and not (rc.get('G_VELOCITY_would') and rc.get('venue_l1a') and rc.get('collar_jump')): bad.append((hm, 'shadow did not record', rc))
             if nm == 'shadow' and (rc.get('flow_brake_would') or rc.get('turnover_would')): bad.append((hm, 'false flow record', rc))
     check('B1. off- and shadow-equivalence: the scenario (a frozen CEX.IO quote while Bitstamp falls 1.2%, a CEX.IO-only spike of 3%, a real jump on every venue, CEX.IO 60 bp under '
@@ -354,6 +363,11 @@ def d104_port():
           f"{r['ref_faults']['false_blocks_bs_alone']} with Bitstamp alone (the variant logged beside it)",
           r['pool_hurt']['rate'] >= .99 and r['other_side']['flagged'] == 0 and r['false_share'] <= .001 and r['ref_faults']['false_blocks'] <= r['ref_faults']['false_blocks_bs_alone']
           and st['detected'] == st['n'], {k: v for k, v in r.items() if k not in ('faults',)})
+    s30, s60 = r['faults']['cexstale_30'], r['faults']['cexstale_60']
+    check(f"C9b. M4's acceptance item read word for word is NOT MET, and this line pins it: 'at least 99% detection of stale quotes >= 30 minutes' over every injected frozen quote is "
+          f"{s30['flagged']} of {s30['n']} at 30 minutes and {s60['flagged']} of {s60['n']} at 60 (a frozen quote whose price has not moved away hurts nobody and arm C, one-sided, does not flag it: D10.4's own "
+          f"finding), and the CEX.IO-only spikes of 1% read alone are {sp['detected']} of {sp['n']}; the 99% of C9 is the pooled count of the errors that can hurt",
+          s30['flagged'] < .99 * s30['n'] and s60['flagged'] < .99 * s60['n'] and sp['detected'] < .99 * sp['n'], (s30, s60, sp))
 
 
 sect('d104_port', d104_port)
@@ -375,7 +389,7 @@ def ladder_synth():
     VW.on_minute(L, mrow(em, m0 - 4, m0 + 4, bs=m0, bn=m0 / 1.0003)); em += 1
     for i in range(20): VW.on_minute(L, mrow(em, m0 * .997 - 3, m0 * .997 + 3, bs=m0, bn=m0 / 1.0003)); em += 1          # 20 minutes but a 30 bp gap
     l1a_all = L['ep']['l1a'] - ep0['l1a']
-    check('D1. L1a (VEN Q5): a CEX.IO quote unchanged for 15 minutes and more (flat within each minute and equal to the previous close) with a gap of 40 bp or more to Bitstamp is one '
+    check('D1. L1a (VEN Q5): a CEX.IO quote unchanged for 15 minutes and more (flat within each minute and equal to the previous close) with a gap of 40 bp or more to both references is one '
           'episode (on at the 15th unchanged minute, off when the quote moves); 13 unchanged minutes is none, and 19 with a 30 bp gap is none (the mutation "the stale test drops '
           'the gap condition" fails here)', l1a_16 == 1 and on_at == 16 and off_after and l1a_all == 1, (l1a_16, on_at, off_after, l1a_all, L['log'][-3:]))
     # L1b: an hour 60 bp under both references; again 3 hours later (merged), 8 hours later (a new episode); L1c: 3 hours of a 30 bp spread
@@ -404,12 +418,12 @@ def ladder_synth():
     for d in range(2):
         g = 25. if d == 0 else 0.
         for i in range(1440):
-            m = m0 * (1 + g / 1e4); VW.on_minute(L4, dict(em=em, bo=m - 4, bh=m - 3, bl=m - 5, bc=m - 4 + (i % 2), ao=m + 4, ah=m + 5, al=m + 3, ac=m + 4 + (i % 2), bs=m0, bn=None)); em += 1
-        VW.on_minute(L4, mrow(em, m0 - 4, m0 + 4, bs=m0)); em += 1          # the next day's first minute closes the day
+            m = m0 * (1 + g / 1e4); VW.on_minute(L4, dict(em=em, bo=m - 4, bh=m - 3, bl=m - 5, bc=m - 4 + (i % 2), ao=m + 4, ah=m + 5, al=m + 3, ac=m + 4 + (i % 2), bs=m0, bn=m0 / 1.0003)); em += 1
+        VW.on_minute(L4, mrow(em, m0 - 4, m0 + 4, bs=m0, bn=m0 / 1.0003)); em += 1          # the next day's first minute closes the day
         if d == 0: d1 = (L4['ep']['l2a'], L4['flags']['l2a'])
-    check('D3. L2a: a UTC day whose median gap to Bitstamp is beyond 20 bp is an L2a day (flagged at the day\'s close; the next normal day clears it)',
+    check('D3. L2a: a UTC day whose median gap to both references is beyond 20 bp on the same side is an L2a day (flagged at the day\'s close; the next normal day clears it)',
           d1 == (1, True) and not L4['flags']['l2a'], (d1, L4['flags']))
-    r = SC.run('stop', enforce=dict(B3_SHADOW, venue='off', venue_freeze='off')); rc = b3_records(r['bot'])
+    r = SC.run('stop', enforce=dict(B3_SHADOW, venue='off', venue_freeze='off'), prep=known_hours); rc = b3_records(r['bot'])
     check('D3b. the venue ladder off: the collar still reads the L1 flags (the minute book runs), but no venue record or alert is written',
           not any(str(c).startswith('venue_') for c in rc) and rc.get('G_VELOCITY_would') and (r['bot'].st.get('venue_l') or {}).get('ep', {}).get('l1a') == 1, rc)
 
@@ -419,9 +433,11 @@ def ladder_store():
     if r is None:
         check('D4. the VEN Q5 counts on the stored minutes: skipped (no minute store in this folder: the CI); D1-D3 hold the same rules on constructed minutes', True); return
     v = r['vec']; o = r['online']
-    check(f"D4. the exact counts (X4, GV Q3) on the 801 stored days 2024-09-30..2026-12-09 (CEX.IO bid/ask, Bitstamp and Binance minutes): L1a {v['l1a']}, L1b {v['l1b']}, L1c {v['l1c']}, "
-          f"L2a {v['l2a']} (12/5/2/0) with the vector reference, and the executor's own online ladder (venuewatch.on_minute, minute by minute) gives the same counts and the same L1a dates",
-          (v['l1a'], v['l1b'], v['l1c'], v['l2a']) == (12, 5, 2, 0) and (o['l1a'], o['l1b'], o['l1c'], o['l2a']) == (12, 5, 2, 0) and r['dates_equal'], r)
+    check(f"D4. the counts of the written rule (M4, X4: every gap against both references with the same sign) on the 801 stored days 2024-09-30..2026-12-09 (CEX.IO bid/ask, Bitstamp and Binance minutes): "
+          f"L1a {v['l1a']}, L1b {v['l1b']}, L1c {v['l1c']}, L2a {v['l2a']} (11/5/2/0) with the vector reference, and the executor's own online ladder (venuewatch.on_minute, minute by minute) gives the same "
+          f"counts and the same L1a dates. The design's stated 12 for L1a is NOT MET AS STATED: that count comes from a one-reference reading, the gap to Bitstamp alone, while its text asks for two (side "
+          f"figure, that reading here: {v['l1a_one_ref']})",
+          (v['l1a'], v['l1b'], v['l1c'], v['l2a']) == (11, 5, 2, 0) and (o['l1a'], o['l1b'], o['l1c'], o['l2a']) == (11, 5, 2, 0) and r['dates_equal'] and v['l1a_one_ref'] == 12, r)
 
 
 def ladder_l2():
@@ -437,18 +453,18 @@ def ladder_l2():
           not a1 and not a2 and not a3 and not a4 and W.get('l2b_fail', 0) == 0 and a5 and not a6 and st_[('BTC', 'bitcoin')] == 'disabled' and st_[('USDT', 'solana')] == 'enabled'
           and VW.l2b_closed(VW.processing(ok_)) is None, (a1, a2, a3, a4, a5, a6, W))
     W = {}
-    p1 = 'Terms of Use\nLast update: 2026-03-01\n...\nLast updated: 2026-05-10\n'; p2 = p1.replace('2026-05-10', '2026-12-15'); p3 = p2 + '\nThe platform is moving to withdrawal-only mode.\n'
+    p1 = 'Terms of Use\nLast update: 2026-03-01\nThe first document.\nPrivacy Policy\nLast updated: 2026-05-10\nIt may support an orderly wind-down.\n'; p2 = p1.replace('2026-05-10', '2026-12-15'); p3 = p2 + '\nThe platform is moving to withdrawal-only mode.\n'
     c1 = VW.l2c_step(W, 'terms', p1, t0); c2 = VW.l2c_step(W, 'terms', p1, t0 + 86400); c3 = VW.l2c_step(W, 'terms', p2, t0 + 2 * 86400); c4 = VW.l2c_step(W, 'terms', p3, t0 + 3 * 86400)
     c5 = VW.l2c_step(W, 'terms', None, t0 + 4 * 86400)
     pairs_ok = {f'P{i}-USD' for i in range(20)} | {'BTC-USD'}; pairs_no = {f'P{i}-USD' for i in range(20)}
     W3 = {}; l3a = VW.l3_step(W3, False, False, pairs_ok, t0); l3b = VW.l3_step(W3, False, False, pairs_no, t0 + 3600); l3c = VW.l3_step(W3, False, False, None, t0 + 7200)
     W4 = {}; l4 = [VW.l3_step(W4, True, True, pairs_ok, t0 + h * 3600) for h in (0, 12, 23, 24)]
-    W5 = {'l2c_terms_notice': True}; l5 = VW.l3_step(W5, False, False, pairs_ok, t0)
-    check('D6. L2c: the legal pages\' "Last update" lines (the first reading is the baseline, an unchanged page is nothing, a changed date is a change, a withdrawal-only or wind-down '
-          'text is a notice; a failed read changes nothing); L3: BTC-USD gone from the pairs list, L2a and L2b together for 24 hours, or a wind-down notice (a failed read of the '
-          'pairs is not "gone")',
-          c1 is None and c2 is None and c3 and c3['new'][-1] == '2026-12-15' and c4 and c4.get('notice') and c5 is None and not l3a and l3b and not l3c and l4 == [False, False, False, True] and l5,
-          (c1, c2, c3, c4, l3a, l3b, l3c, l4, l5))
+    l5 = VW.l3_step(W, False, False, pairs_ok, t0 + 5 * 86400)
+    check('D6. L2c: the legal pages\' dated documents (the first reading is the baseline, an unchanged page is nothing, a changed date is that document\'s change, a withdrawal-only or wind-down '
+          'sentence that was not there before is a notice; a failed read changes nothing); L3: BTC-USD gone from the pairs list, or L2a and L2b together for 24 hours (a failed read of the '
+          'pairs is not "gone", and a page\'s text alone is never L3)',
+          c1 is None and c2 is None and c3 and [(x['title'], x['old'], x['new']) for x in c3['changed']] == [('Privacy Policy', '2026-05-10', '2026-12-15')] and not c3['notices'] and c4 and len(c4['notices']) == 1 and not c4['changed']
+          and c5 is None and not l3a and l3b and not l3c and l4 == [False, False, False, True] and not l5, (c1, c2, c3, c4, l3a, l3b, l3c, l4, l5))
     F = {}; tw = 1.8e9
     f1 = VW.fee_fill(F, {'feeAmount': '0', 'tradingFeeBalanceAmount': '0.0123'}, 0., 50., True, tw)
     f2 = VW.fee_fill(F, {'feeAmount': '0.01', 'feeCurrency': 'USD'}, .01, 50., False, tw)
@@ -673,7 +689,9 @@ def crash_every_on():
     f0 = FIX['crash']['stop']
     check(f"E10. the 2025-10-10 crash replay with every mechanism on (0.3-7: every gate check, the collar on, the flow brake, the headroom and the L2 freeze at their strongest allowed value, "
           f"shadow): the core exit planted at 21:25 goes out (first exit {r.get('first_exit')}, done {r.get('done_exit')}; stage 1 {f0.get('first_exit')}, {f0.get('done_exit')}) and is never "
-          f"denied or delayed by B3 ({len(ex_)} core sells); no flow-brake, turnover or conservation record from the exits; the stage-0 kill switch does not fire",
+          f"denied or delayed by B3 ({len(ex_)} core sells); no flow-brake, turnover or conservation record from the exits; the stage-0 kill switch does not fire. (It shows that exits are left alone, not that the "
+          f"mechanisms act in a crash: B3's gate codes found something {sum(n_ for c_, n_ in rc.items() if str(c_).split('_would')[0] in B3_GATE)} times in it; and the attempt bound of an exit, 1 + T_exit / N_exit, is not "
+          f"tested because the collar's re-price of exits is not built)",
           r.get('done_exit') is not None and r.get('first_exit') == f0.get('first_exit') and not rc.get('flow_brake_would') and not rc.get('turnover_would')
           and not rc.get('G_CONSERVATION') and not rc.get('G_FLOW') and 'kill' not in r['halts'], (rc, r.get('first_exit'), r.get('done_exit'), r['halts']))
 
@@ -734,7 +752,7 @@ def headroom_bot():
 def guardian_audit():
     now = 1.8e9
     tk = dict(bestBid='69990', bestAsk='70010')
-    pub = dict(caps={'acct': dict(cap_usd=1000., mo_usd=200., expl_usd=600.), 'acct:core': dict(cap_usd=850., mo_usd=200., expl_usd=600.)}, lot_usd=10., booted_t=now - 100., ext_btc=0., mid=70000.)
+    pub = dict(t=now - 10., caps={'acct': dict(cap_usd=1000., mo_usd=200., expl_usd=600.), 'acct:core': dict(cap_usd=850., mo_usd=200., expl_usd=600.)}, lot_usd=10., booted_t=now - 100., ext_btc=0., mid=70000.)
     bal = {'BTC': {'balance': '0.008'}, 'USD': {'balance': '100'}}
     opn = [dict(clientOrderId='blc1', side='BUY', requestedAmountCcy1='0.004', executedAmountCcy1='0', price='70000'),
            dict(clientOrderId='bls1', side='SELL', requestedAmountCcy1='0.003', executedAmountCcy1='0', price='72000'),
@@ -843,7 +861,7 @@ def sentinel():
     vol_ = dict(sigma_d=.012, slots=[1. / 288] * 288)
     f0 = SC._feed
     def f1(E, bs_t=None):
-        f0(E, bs_t); E.plan['ref']['vol'] = vol_; E.bot.set_plan(E.plan)
+        f0(E, bs_t); E.plan['ref_vol'] = vol_; E.bot.set_plan(E.plan)
     SC._feed = f1
     try: rs = SC.run('stop')
     finally: SC._feed = f0
@@ -882,6 +900,7 @@ def properties():
     # restart: the minute book, the ladder and the brake are persisted with the books and read back
     r = SC.run('stop'); b = r['bot']; b._persist()
     b2 = LB.LiveBot(b.home, cfg=b.cfg, notify=lambda t: None, clock=b.clock, sim_quote=lambda: dict(b.last_quote), log=lambda *a: None)
+    if isinstance(b.st.get('headroom_pub'), dict): b.st['headroom_pub']['booted_t'] = None          # the one field a new process must not keep: the first sync of the process before it (M6)
     same = all(json.dumps(b.st.get(k), sort_keys=True, default=str) == json.dumps(b2.st.get(k), sort_keys=True, default=str) for k in ('ref', 'venue_l', 'flow', 'headroom_pub'))
     check('H2. a restart neither loses a band nor re-arms anything: the collar\'s minute book (bands, hours, cool-off), the venue ladder (flags, episodes, the stale run) and the flow '
           'brake (EWMAs, pending acks, the day\'s turnover) are sections of state.json and read back as they were',

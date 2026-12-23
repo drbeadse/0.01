@@ -178,14 +178,20 @@ class Authority:
                                             peak=round(G['peak'], 6), blocked_dd=bool(G['blocked']), warn=bool(warn), room_usd=None if room is None else round(room, 2), skipped=int(G.get('skipped') or 0),
                                             accounts=[r['name'] for r in gr], degraded=degraded)
                 for r in gr:
-                    why = list(why_g); blk = block_g; mbu = None
-                    if room is not None and r['eq'] and E > 0: mbu = room * max(r['eq'], 0.) / E
+                    why = list(why_g); blk = block_g; mbu = None; capa = None
+                    if room is not None and r['eq'] and E > 0:
+                        mbu = room * max(r['eq'], 0.) / E
+                        # V0.11 S2B fix round (M6): the cap itself in dollars for this account, a record beside max_buy_usd (which is what the cap leaves
+                        # after the BTC value only: open orders are not in it). Its BTC value + its share of the room; with no room left, its
+                        # share of the group's cap, and never more than it holds now
+                        b_ = max(float(r.get('btc_usd') or 0.), 0.); capa = b_ + mbu if room > 0 else min(b_, cap * max(r['eq'], 0.) / E)
                     shp = float(self.C('max_account_share_pct'))
                     if len(gr) >= 2 and shp < 100 and r['eq'] and E > 0 and r['eq'] / E * 100 > shp:
                         blk = True; why.append(f"החשבון מחזיק {r['eq'] / E * 100:.0f}% מההון של כל החשבונות (מותר עד {shp:.0f}%)")
                     if on_demand and r.get('plan_at') is not None and float(self.C('plan_max_age_s') or 0) > 0 and now - float(r['plan_at']) > float(self.C('plan_max_age_s')):
                         blk = True; why.append(f"התוכנית של החשבון ישנה ({(now - float(r['plan_at'])) / 60:.0f} דקות)")
-                    out['accounts'][r['name']] = clamp_decision(dict(v=1, group=gname, block_entries=blk, why=why, size_factor=sf, max_buy_usd=mbu, dd_pct=round(ddp, 2), warn=bool(warn), cycle_id=cycle_id, t=round(now)))
+                    out['accounts'][r['name']] = clamp_decision(dict(v=1, group=gname, block_entries=blk, why=why, size_factor=sf, max_buy_usd=mbu, dd_pct=round(ddp, 2), warn=bool(warn), cycle_id=cycle_id, t=round(now),
+                                                                     **({} if capa is None else dict(cap_usd=round(capa, 2)))))
             for r in rows:            # an account outside both groups (off, read-only) gets the real-money group's verdict, so turning it on cannot skip it
                 if r['name'] not in out['accounts']:
                     g = out['groups'].get('live') or {}

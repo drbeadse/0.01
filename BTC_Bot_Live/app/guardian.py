@@ -164,11 +164,15 @@ def engine_started(home):
     except OSError: return None
 
 
+def is_open(o):
+    """does the exchange still work this order? (a list of open orders can hold one that was just cancelled or filled)"""
+    return str(o.get('status') or '').upper() in ('NEW', 'PARTIALLY_FILLED', 'PENDING_NEW', 'OPEN', '')
+
+
 def risky(o):
     """an order of the bot that adds risk: a buy the bot sent (clientOrderId 'bl...'); sells, stops and website orders stay"""
     cid = str(o.get('clientOrderId') or o.get('cid') or ''); side = str(o.get('side') or '').upper()
-    st = str(o.get('status') or '').upper()
-    return cid.startswith('bl') and side == 'BUY' and st in ('NEW', 'PARTIALLY_FILLED', 'PENDING_NEW', 'OPEN', '')
+    return cid.startswith('bl') and side == 'BUY' and is_open(o)
 
 
 class Guardian:
@@ -374,13 +378,17 @@ class Guardian:
                     explained exposure + 1 lot (the explained side, with the books' manual lot and the attested external BTC, is the
                     executor's; the exposure side stays the venue's)
           WAL       an open bot order ('bl...') on the venue that the executor's books (written before every send, S0-01) do not hold is the
-                    executor's first (its start-up relink, its own leftovers, the other copy's orders): it counts only after the executor's
-                    booted stamp + the grace (5 minutes)
+                    executor's first (its start-up relink, its own leftovers, the other copy's orders): it counts only after the booted stamp
+                    of the executor that runs now + the grace (5 minutes), and not while the executor names it as one of those
+        Fix round: a record the executor has not renewed for 3 of the guardian's own periods (M7's rule for a stale raiser) says nothing about now:
+        the audit is n/a for that account and says so (ev audit_stale, once an hour); a booted stamp from before the engine's last start
+        (state/port.txt) is the previous process's: not booted yet.
         Records (state/guardian.jsonl): ev audit (a summary, at most every 10 minutes) and audit_would (each finding once an hour)."""
         import policy as PL
         conf = self._conf(); m = PL.mode(conf.get('enforce'), 'headroom')
         if m == 'off': return None
-        now = self.clock(); grace = float(PL.param('headroom.grace_s', conf)); out = []
+        now = self.clock(); grace = float(PL.param('headroom.grace_s', conf)); out = []; started = engine_started(self.home)
+        stale_s = max(3 * float(self.cfg.get('every_s', 60) or 60), 180.)
         for name, d, kf in live_accounts(self.home):
             try: st = json.load(open(os.path.join(d, 'state.json'), encoding='utf-8'))
             except Exception: continue
@@ -396,8 +404,13 @@ class Guardian:
             except Exception as e:
                 if now - float(quiet.get(('err', name)) or 0) >= 3600: quiet[('err', name)] = now; self._rec(ev='audit_error', acct=name, error=str(e)[:160])
                 continue
-            r = audit_one(bal, opn, tk, pub, st.get('orders') or {}, now, grace)
+            # the books are read after the venue: every order is in them before it is sent (S0-01), so an order the venue listed a moment ago is known
+            try: st = json.load(open(os.path.join(d, 'state.json'), encoding='utf-8')); pub = st.get('headroom_pub') or {}
+            except Exception: continue
+            r = audit_one(bal, opn, tk, pub, set(st.get('orders') or {}) | set(st.get('stale_hold') or {}) | set(st.get('twin_ext') or []), now, grace, started=started, stale_s=stale_s)
             r['acct'] = name; out.append(r)
+            if r.get('stale') is not None and now - float(quiet.get(('stale', name)) or 0) >= 3600:
+                quiet[('stale', name)] = now; self._rec(ev='audit_stale', acct=name, age_s=r['stale'], exposure_usd=r.get('exposure_usd'), he='הרישום של המבצע ישן: הבדיקה מול התקרה לא רלוונטית עכשיו')
             last = self.__dict__.setdefault('_audit_last', {})
             if now - float(last.get(name) or 0) >= 600: last[name] = now; self._rec(ev='audit', acct=name, exposure_usd=r.get('exposure_usd'), caps=r.get('caps'), unknown=len(r.get('unknown') or []), mode=m)
             told = self.__dict__.setdefault('_audit_told', {})
@@ -423,34 +436,39 @@ def _num(x):
     except Exception: return None
 
 
-def audit_one(bal, opn, tk, pub, orders, now, grace=300.):
+def audit_one(bal, opn, tk, pub, orders, now, grace=300., started=None, stale_s=180.):
     """M6 for one account (pure: the guardian's own reads in, its findings out). bal: get_my_account_status' balances of the account ({CUR:
     {balance, balanceOnHold}}); opn: the open orders the venue lists; tk: the ticker (bestBid, bestAsk); pub: the executor's headroom_pub; orders:
-    the executor's order records (state.json), only to know which open orders it holds"""
+    the ids the executor knows (its order records in state.json, the leftovers it holds back, the other copy's orders); started: when the
+    engine last started; stale_s: a pub older than this is no statement about now. Returns dict(exposure_usd, caps, findings, unknown, stale:
+    the age of a record too old to judge by, else None)"""
     b_ = _num(tk.get('bestBid')); a_ = _num(tk.get('bestAsk'))
     mid = (b_ + a_) / 2. if (b_ and a_) else _num(pub.get('mid'))
     btc = _num(((bal or {}).get('BTC') or {}).get('balance')) or 0.
     buys = []; unknown = []
     for o in opn or []:
         cid = str(o.get('clientOrderId') or o.get('cid') or ''); side = str(o.get('side') or '').upper()
-        if not cid.startswith('bl'): continue
+        if not cid.startswith('bl') or not is_open(o): continue
         q = _num(o.get('requestedAmountCcy1') or o.get('amountCcy1') or o.get('qty')) or 0.; f_ = _num(o.get('executedAmountCcy1') or o.get('filled')) or 0.
         px = _num(o.get('price')) or mid or 0.
         stop = bool(o.get('stopPrice'))
         if side == 'BUY': buys.append((q if stop else max(q - f_, 0.)) * px)
         if cid not in (orders or {}): unknown.append(cid)
-    out = dict(exposure_usd=None, caps={}, findings=[], unknown=unknown)
+    out = dict(exposure_usd=None, caps={}, findings=[], unknown=unknown, stale=None)
     if not mid: out['findings'].append(dict(kind='no_price')); return out
     exp = btc * mid + sum(buys); out['exposure_usd'] = round(exp, 2)
-    lot = float(pub.get('lot_usd') or 0.)
+    lot = float(pub.get('lot_usd') or 0.); pt = _num(pub.get('t')); m0 = _num(pub.get('mid')); k = mid / m0 if m0 else 1.          # the explained side is BTC: at this moment's price, like the exposure
+    if pub and (pt is None or float(now) - pt > float(stale_s)):          # the executor is down or hangs: its caps, its explained side and its books are of another moment
+        out['stale'] = -1 if pt is None else round(float(now) - pt); return out
     for nm, c in (pub.get('caps') or {}).items():
         if nm != 'acct': continue                     # the venue shows the account's exposure only: the account-wide cap is the one it can audit
         cap = _num(c.get('cap_usd')); mo = _num(c.get('mo_usd')) or 0.; ep = _num(c.get('expl_usd'))
         if cap is None: continue
-        ep_ = (ep or 0.) + float(pub.get('ext_btc') or 0.) * mid
+        ep_ = (ep or 0.) * k + float(pub.get('ext_btc') or 0.) * mid
         out['caps'][nm] = dict(cap_usd=cap, mo_usd=mo, expl_usd=round(ep_, 2))
         if exp >= cap - mo - 1e-9 and exp > ep_ + lot + 1e-9: out['findings'].append(dict(kind='headroom', cap=nm, exposure_usd=round(exp, 2), cap_usd=cap, mo_usd=mo, expl_usd=round(ep_, 2)))
     bt = _num(pub.get('booted_t'))
+    if bt is not None and started is not None and bt < float(started): bt = None          # the stamp of the process before the engine's last start
     if unknown and bt is not None and float(now) >= bt + float(grace):
         for cid in unknown: out['findings'].append(dict(kind='unknown_order', cid=cid))
     return out

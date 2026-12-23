@@ -3221,18 +3221,19 @@ def ref_vol(I_):
 def ref_extra(I_=None):
     """V0.06: what every plan carries for the order record (livebot._life): the Binance and Bitstamp mids from the recorder when fresh, and
     the dollar-shekel rate when the user keeps one (config.json tax.usd_ils, or data/collect/usd_ils.csv: t,rate). Never raises.
-    V0.11 stage 2 (S2B): plan['ref']['vol'], the jump sentinel's daily inputs (ref_vol), when enforce.sentinel is not off."""
+    V0.11 stage 2 (S2B): plan['ref_vol'], the jump sentinel's daily inputs (ref_vol), when enforce.sentinel is not off. A field of its own (fix
+    round): plan['ref'] holds prices only, as in V0.06; the first build put a dict among them and the chase's inside-peg price was lost."""
     out={}
     try:
         R_=(getattr(REC[0],'book_now',None) or {}) if REC[0] else {}; ref_={}
         for v_ in ('binance','bitstamp'):
             b_=R_.get(v_)
             if b_ and time.time()-float(b_.get('t') or 0)<=120 and b_.get('bid') and b_.get('ask'): ref_[v_]=round((float(b_['bid'])+float(b_['ask']))/2,2)
+        if ref_: out['ref']=ref_
         try:
             v_=ref_vol(I_)
-            if v_: ref_['vol']=v_
+            if v_: out['ref_vol']=v_
         except Exception: pass
-        if ref_: out['ref']=ref_
     except Exception: pass
     try:
         r_=cfgv('tax','usd_ils',None)
@@ -5967,9 +5968,12 @@ LEGAL_URLS=(('terms','https://cex.io/legal/terms'),('privacy','https://cex.io/le
 def venue_watch_hourly(fetch=None,now=None):
     """V0.11 stage 2 (S2B, X4, enforce.venue on: records and alerts only): once an hour the keyless get_processing_info (L2b: BTC on bitcoin, or
     every cheap chain of USDC and USDT, closed for more than 6 hours) and get_pairs_info (L3: BTC-USD gone), once a day the Terms and the Privacy
-    Policy (L2c: a changed "Last update" line, a withdrawal-only or wind-down text); L3 also when L2a (the main account's ladder) and L2b held
-    together for 24 hours. The state is state/venuewatch.json; an alarm is said to the owner with the exit checklist. It never sells, never
-    withdraws and never places or cancels an order. fetch: (kind, arg) -> the answer (tests); the default calls the public endpoints."""
+    Policy (L2c: a document of the page with a new date, added or removed, or a withdrawal-only / wind-down sentence that was not there before;
+    fix round: the first reading is a baseline, and the text of a page alone is never L3); L3 also when L2a (the main account's ladder) and L2b
+    held together for 24 hours. The state is state/venuewatch.json; an alarm is said to the owner, L2a / L2b / L3 with the exit checklist, L2c
+    with the names of the documents that changed and the question whether one of them is theirs. A legal page that could not be read is tried
+    again at the next hour (4 times a day at most) and shown as not read. It never sells, never withdraws and never places or cancels an
+    order. fetch: (kind, arg) -> the answer (tests); the default calls the public endpoints."""
     if EN('venue')=='off': return None
     import venuewatch as VWM
     now=time.time() if now is None else now; h_=int(now//3600); d_=int(now//86400)
@@ -5987,26 +5991,28 @@ def venue_watch_hourly(fetch=None,now=None):
     out=dict(t=int(now))
     l2b_=VWM.l2b_step(W,get_('processing'),now); out['l2b']=l2b_
     pairs_=get_('pairs')
-    ch_=[]
-    if W.get('legal_d')!=d_:
-        W['legal_d']=d_
-        for nm_,u_ in LEGAL_URLS:
-            x_=VWM.l2c_step(W,nm_,get_('legal',u_),now)
-            if x_: ch_.append(x_)
+    ch_=[]; read_=0
+    for nm_,u_ in LEGAL_URLS:
+        P_=(W.get('legal') or {}).get(nm_) or {}; n_=int(P_.get('tries') or 0) if P_.get('try_d')==d_ else 0
+        if n_>=4 or (n_ and not P_.get('fail')): continue                     # read today, or not readable today
+        x_=VWM.l2c_step(W,nm_,get_('legal',u_),now); P_=W['legal'][nm_]; P_.update(try_d=d_,tries=n_+1); read_+=not P_.get('fail')
+        if x_: ch_.append(dict(x_,url=u_))
     l2a_=bool(((LVB.st.get('venue_l') or {}).get('flags') or {}).get('l2a')) if LVB is not None else False
-    l3_=VWM.l3_step(W,l2a_,l2b_,pairs_,now); out.update(l3=l3_,l2a=l2a_,l2c=ch_)
+    l3_=VWM.l3_step(W,l2a_,l2b_,pairs_,now); out.update(l3=l3_,l2a=l2a_,l2c=ch_,l2c_na=VWM.l2c_na(W),l2c_docs={k_:len(P_.get('docs') or {}) for k_,P_ in (W.get('legal') or {}).items()})
     try:
-        # the executor records the L2 buy freeze it would make (enforce.venue_freeze 'shadow'); the owner is told here (tell=False there)
+        # the executor records the L2 buy freeze it would make (enforce.venue_freeze 'shadow'); the owner is told here (tell=False there).
+        # Fix round: under the account's lock, as every other engine writer of an account's state (its step may be saving the same dicts)
         if LVB is not None:
-            if l2b_: LVB._venue_l2('l2b',f"{VWM.HE['l2b']} ({W.get('l2b_why')})",tell=False)
-            else: LVB.venue_l2_clear('l2b')
-            for x_ in ch_:
-                LVB.venue_l2_clear('l2c'); LVB._venue_l2('l2c',f"{VWM.HE['l2c']} ({x_.get('page')})",tell=False)
+            with LVB.lock:
+                if l2b_: LVB._venue_l2('l2b',f"{VWM.HE['l2b']} ({W.get('l2b_why')})",tell=False)
+                else: LVB.venue_l2_clear('l2b')
+                if ch_ or read_: LVB.venue_l2_clear('l2c')                    # a change of a document is the day's own episode
+                if ch_: LVB._venue_l2('l2c',VWM.HE['l2c']+'. '+' '.join(VWM.l2c_text(x_,x_['url']) for x_ in ch_),tell=False,extra=dict(pages=[x_['page'] for x_ in ch_],owner_check=True))
     except Exception: log('venue watch freeze record',traceback.format_exc()[-300:])
     try:
         if l2b_ and not W.get('l2b_told'): W['l2b_told']=int(now); tg(f"⚠️ סולם הזירה: {VWM.HE['l2b']} ({W.get('l2b_why')}). {VWM.CHECKLIST}")
         elif not l2b_: W.pop('l2b_told',None)
-        for x_ in ch_: tg(f"⚠️ סולם הזירה: {VWM.HE['l2c']} ({x_.get('page')}: {', '.join(x_.get('new') or [])}{' · הודעת משיכה בלבד / סגירה' if x_.get('notice') else ''}). קרא את ההודעה; אם החשבון שלך מושפע, הבוט נכנס ל-L2. {VWM.CHECKLIST}")
+        for x_ in ch_: tg(f"⚠️ סולם הזירה: {VWM.HE['l2c']}. {VWM.l2c_text(x_,x_['url'])}"[:3800])
         if l3_ and not W.get('l3_told'): W['l3_told']=int(now); tg(f"🛑 סולם הזירה: {VWM.HE['l3']} ({W.get('l3_why')}). הפסק לסחור ב-CEX.IO ומשוך הכול ליעדים שאישרת מראש (הבוט לא מוכר ולא מושך). {VWM.CHECKLIST}")
         elif not l3_: W.pop('l3_told',None)
     except Exception: log('venue watch tell',traceback.format_exc()[-300:])

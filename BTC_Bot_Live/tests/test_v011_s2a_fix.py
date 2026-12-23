@@ -173,7 +173,8 @@ def subswitches():
           'check on = the order is not sent and the denial is recorded; the check off = the order is sent and nothing of that check is recorded; the check in shadow = the '
           'order is sent and its would-deny is recorded', not bad and len(res) == 9, bad or res)
     # L3 mixed modes: the first reason belongs to a check that only watches, another check enforces
-    E = mk(dict(ALL_ON, **{'gate.side_size': 'shadow'}), usd=1000., core=.3); b = E.bot
+    # (B3's mechanisms off: each of them keeps its own would-deny of the same order beside these two, tests/test_v011_s2b_fix.py W4)
+    E = mk(dict(ALL_ON, **B3_OFF, **{'gate.side_size': 'shadow'}), usd=1000., core=.3); b = E.bot
     for _ in range(3): E.comp(E.plan); E.LOW[0] = E.P[0] * .99; E.step(1)
     held = b.st['core']['btc']; b.free_usd = lambda exclude=None: 5.
     k0 = len(blocks(b)); n0 = len(b.venue.ords); G0 = copy.deepcopy(b.gate_view())

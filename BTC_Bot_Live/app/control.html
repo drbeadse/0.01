@@ -146,7 +146,7 @@ function stateText(k,s){
   return 'שער: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[g.mode]||g.mode||'—')+' · '+w+' היו נדחות'+(d?' · '+d+' נדחו':'')+(na.length?' · לא רלוונטי: '+na.join(', '):'')+' · מצב מסחר (רישום): '+(t.he||'—')+((t.causes||[]).length?' ('+t.causes.join(', ')+')':'')+(t.wait?' · היה ממתין לחידוש שלך ("המשך מסחר" בדף החשבון הוא האישור)':'')+(t.resumes_left!=null?' · חידושים שנשארו '+t.resumes_left:'')+' · יציאות שלא יצאו בזמן: '+(m.pages||0)
   /* V0.11 stage 2 (S2B): the collar, the venue ladder, the flow brake and the headroom (records) */
   +(()=>{const c=s.collar||{},f=s.flow||{},h=s.headroom||{},v=c.venue||{},fl=v.flags||{},on=Object.keys(fl).filter(k=>fl[k]&&!k.includes('_'));
-   return (c.mode?' · רצועת מחיר: '+({shadow:'צל',on:'אוכפת',off:'כבויה'}[c.mode]||c.mode)+(c.w2_bp!=null?' ('+c.w2_bp+' נ״ב)':''):'')+(v.mode&&v.mode!='off'?' · סולם הזירה: '+(on.length?on.join(', '):'תקין'):'')
+   return (c.mode?' · רצועת מחיר: '+({shadow:'צל',on:'אוכפת',off:'כבויה'}[c.mode]||c.mode)+(c.w2_bp!=null?' ('+c.w2_bp+' נ״ב'+(c.n_src===2?', מקור ייחוס חיצוני אחד':c.n_src===1?', אין מקור ייחוס חיצוני':'')+')':''):'')+(v.mode&&v.mode!='off'?' · סולם הזירה: '+(on.length?on.join(', '):v.na?'חלקי (אין שתי זירות ייחוס: L1a, L1b ו-L2a לא נבדקים)':'תקין'):'')
     +(f.mode?' · בלם זרימה: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[f.mode]||f.mode)+(f.trips?' ('+f.trips+' היו עוצרים)':''):'')+(h.mode?' · מרווח: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[h.mode]||h.mode):'')})()}
  if(k=='rules_edit')return 'התנועה המינימלית: '+(s.mode||'—')+' · '+(s.min_move_pct==null?'—':s.min_move_pct+'%')+(s.pending?' · '+s.pending+' שינויים ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k.startsWith('margin_')&&s.exists===false)return "אין חשבון מרג'ין";

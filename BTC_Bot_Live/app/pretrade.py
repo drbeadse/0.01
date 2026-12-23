@@ -28,20 +28,23 @@ first denial wins; every code is registered in gapaudit.GATES):
   7  budget      G_SLEEVE_BUDGET: P_risk of the sleeve x price <= its approved budget + 1 lot (only for sleeves whose budget is given)
   8  cash        G_CASH: usable USD (S0-06's one_free_usd figure) >= notional x (1 + fee)
   9  exposure    G_EXPOSURE_CAP: the account's room under the owner's exposure cap (the Risk Authority's max_buy_usd: risk.py's own rule,
-                 an unset cap is no cap) less the open buys sent after that room was computed
+                 an unset cap is no cap) less what is in flight against it: every open buy of the bot, and the BTC bought since that room
+                 was computed (the room itself is the cap less the BTC value only: open orders are not in it)
   10 dup_intent  G_DUP_INTENT (M8 intent ids): n/a until enforce.intent_ids exists
   11 collar      (S2B, M4, enforce.collar: D10.4 arm C on the three-source median, O7) G_COLLAR_TOUCH: a buy above the CEX.IO ask x e^w1;
                  G_COLLAR_REF: a buy above the reference x e^w2, the CEX.IO mid more than w2 from the reference, a stop whose limit is more than
                  w2 from its own trigger or that would trigger at once; G_VELOCITY: a move of more than 2% in 5 minutes on CEX.IO alone (a
                  glitch: every risk-adding order) or on CEX.IO and a second venue (a real jump: the sleeves' buys, for a cool-off; never the core);
                  G_STALE_QUOTE: the venue ladder's L1a or L1b. One-sided: a buy far below the market cannot fill at a bad price and passes. An
-                 exit is never denied: what it would be re-priced to is a note. Bitstamp alone is evaluated beside as a shadow variant
+                 exit is never denied: what it would be re-priced to is a note. Bitstamp alone is evaluated beside as a shadow variant; an order
+                 judged with one outside source only is marked (collar_weak: a CEX.IO-only offset shows at half its size there), never held for it
   12 flow        (S2B, M5, enforce.flow_brake) G_FLOW: the send-versus-confirm brake is tripped (D9.6) or the day's turnover cap is passed;
                  G_CONSERVATION: the order's intent would pass filled + live quantity <= intended + 1 lot, its child count k, or the 10-minute
                  notional window (D8.3). Exit attempts feed none of them
                  (S2B, M6, enforce.headroom) G_HEADROOM, with check 9: an exposure (books + open buys at full size) within the largest single
-                 order of a cap set below the physical limit (the owner's cap split per sleeve, each sleeve's budget; D8.6) and beyond what the
-                 plan explains by more than 1 lot, or (a sleeve's own budget, a hard cap) its exposure + the order above it; n/a with check 9
+                 order of a cap set below the physical limit (the owner's cap for the account and, less the harvest's budget, for the core; the
+                 harvest's own budget; D8.6) and beyond what the plan explains by more than 1 lot, or (the harvest's budget, a hard cap) its
+                 exposure + the order above it; n/a with check 9
   13 venue       G_OPEN_CAP / G_RATE: at most 20 active orders (an exit at the cap names the oldest resting risk-adding order to cancel
                  first and is not denied); points used this minute + the call's cost within this process's share (risk-adding) or the
                  budget less the cancel reserve (exits)
@@ -508,6 +511,7 @@ def _venue(o, c, kind, ra, deny, notes, na):
 # ================================================================ V0.11 stage 2, batch S2B (B3): the collar (M4), the flow brake and conservation (M5),
 # the headroom (M6). Pure functions on the context the executor builds (refprice.context, LiveBot._flow_ctx, LiveBot._headroom_ctx).
 HE.update(G_HEADROOM='מרווח מתחת לתקרה: החשיפה (כולל קניות פתוחות) בתוך הפקודה הגדולה מהתקרה, ומעבר למה שהתוכנית מסבירה')
+HE_NOTE = dict(collar_bs='רצועת המחיר, גרסת Bitstamp לבד', collar_weak='רצועת המחיר נבדקה מול ייחוס חלקי')          # notes beside an answer: never a denial, so never a gate of the ledger (HE is)
 CODE_CHECK['G_HEADROOM'] = 'exposure'
 FAULTS.update(touch_off=('collar', 'G_COLLAR_TOUCH'), unit_error_x10=('collar', 'G_COLLAR_REF'), cex_only_spike=('collar', 'G_VELOCITY'), resend_storm=('flow', 'G_FLOW'),
               ack_loss=('flow', 'G_FLOW'), fills_not_fed_back=('flow', 'G_CONSERVATION'), unexplained_near_cap=('exposure', 'G_HEADROOM'))
@@ -541,6 +545,9 @@ def collar(o, C, ra, is_exit, sleeve=None, kind=None, now=None):
             else: codes.append(('G_VELOCITY', f'קפיצה אמיתית ({max(vm, vo) * 100:.1f}% ב-5 דקות בשתי זירות): קניות המסלולים ממתינות'))
         elif vm > vt: codes.append(('G_VELOCITY', f'CEX.IO לבד זז {vm * 100:.1f}% ב-5 דקות (תקלה בזירה)'))
         if l1.get('l1a') or l1.get('l1b'): codes.append(('G_STALE_QUOTE', 'L1a: מחיר ישן עם פער' if l1.get('l1a') else 'L1b: פער שעתי מול שתי הזירות'))
+        if C.get('n_src') == 2:                          # V0.11 S2B fix round: only one outside source: the order is marked, so the shadow counts are read right
+            x1_ = _num(C.get('bs')) or _num(C.get('bna'))
+            if x1_: notes.append(('collar_weak', f"מקור חיצוני אחד ({'Bitstamp' if _num(C.get('bs')) else 'Binance'}): האמצע של CEX.IO רחוק ממנו {abs(math.log(mid / x1_)) * 1e4:.0f} נ״ב, ומהייחוס {dm * 1e4:.0f} (רצועה {w2 * 1e4:.0f})"))
         rb = _num(C.get('ref_bs')); w2b = _num(C.get('w2_bs'))
         if rb is not None and w2b is not None:
             if px is not None and px > rb * math.exp(w2b) + tick: variant.append('G_COLLAR_REF')
@@ -582,8 +589,9 @@ def flow(o, F, q, px):
 
 def headroom(o, H, sleeve, q=None, px=None):
     """the headroom part of check 9 (M6, D8.6 split per sleeve): for each cap of the order's sleeve (its share of the owner's cap below 100%: the
-    cap less the other sleeves' budgets; its own budget; the account's cap for every order) the headroom: exposure >= the cap - the largest single
-    order there while it is beyond the plan's explained exposure by more than 1 lot (a plan that sits at a cap by design is no breach); and, for
+    cap less the harvest's budget; its own budget; the account's cap for every order) the headroom: exposure (the books + every open buy at
+    full size, whenever it was sent) >= the cap itself - the largest single order there while it is beyond the plan's explained exposure by
+    more than 1 lot (a plan that sits at a cap by design is no breach, however the price drifts: LiveBot._explained); and, for
     a cap marked hard (a sleeve's own budget: check 7 is n/a until the sleeve budgets are mapped), in-flight exposure + the order above it (+ 1
     lot). The account's own hard part is check 9 (G_EXPOSURE_CAP). Each sleeve's resting buys count against its own share only, so a resting
     range bid never takes the core's room (D8.6)."""
@@ -660,7 +668,26 @@ def _out(codes, notes, na, kind, ra, is_exit, cut, first, wait, pv=None):
     # a code whose check is n/a (its provider absent or off, its own sub-switch off, not built) is never a finding, wherever it was raised:
     # 'off' means not evaluated, so nothing of that check is denied, recorded as a would-deny or noted
     live_ = lambda xs: [x for x in xs if CODE_CHECK.get(x[0]) not in na]
-    r = _out0(live_(codes), live_(notes), na, kind, ra, is_exit, cut, first, live_(wait)); r['prov'] = live_(list(pv or [])); return r
+    wait = live_(wait)
+    r = _out0(live_(codes), live_(notes), na, kind, ra, is_exit, cut, first, wait); r['prov'] = live_(list(pv or []))
+    # V0.11 S2B fix round: the waits travel beside the denials. The verdict names the first denial, but which reasons act is decided one by
+    # one (enforced() below): a would-deny of a mechanism in shadow must not hide a wait that an 'on' check asks for
+    r['waits'] = list(wait) if (ra and not is_exit) else []
+    return r
+
+
+def enforced(g, on):
+    """what an answer of check() enforces, decided per reason (0.3-2: a mechanism in shadow changes no order). on(code, why): is this reason's own
+    chain of switches 'on' (the gate, the check's sub-switch, the mechanism's own switch). An enforced denial denies; without one an enforced
+    wait still waits, whatever a mechanism that only watches found beside it; every other reason is recorded and acts on nothing. Returns
+    (verdict, code, why): 'deny' or 'wait' with the reason that decided it, or (None, None, None) when nothing is enforced (the order goes)."""
+    if g.get('allow'): return None, None, None
+    waits = g.get('waits') or []
+    den = [x for x in g.get('codes') or [] if g.get('verdict') != 'wait']
+    for v, xs in (('deny', den), ('wait', waits)):
+        for code, why in xs:
+            if on(code, why): return v, code, why
+    return None, None, None
 
 
 def _out0(codes, notes, na, kind, ra, is_exit, cut, first, wait):

@@ -131,7 +131,9 @@ GATES.update(
 # G_CONSERVATION, G_HEADROOM) are registered from pretrade.HE above.
 GATES.update(
     collar_bs_would=_g('(צל) רצועת המחיר, גרסת Bitstamp לבד: הייתה נדחית (גרסה לצד, לא השער עצמו)', 'data', kind='would'),
+    collar_weak_would=_g('(צל) רצועת המחיר נבדקה עם מקור חיצוני אחד בלבד (פער של CEX.IO לבד נראה בחצי מגודלו)', 'data', kind='note'),
     collar_jump=_g('רצועת המחיר: קפיצה אמיתית בזירות הייחוס; קניות המסלולים היו ממתינות (הליבה לא)', 'data', kind='note'),
+    venue_na=_g('סולם הזירה: אין מחיר משתי זירות הייחוס, ולכן L1a, L1b ו-L2a לא נבדקים ("לא רלוונטי", לא עובר בשקט)', 'data', kind='note'),
     venue_l1a=_g('סולם הזירה L1a: מחיר ישן של CEX.IO עם פער (שלמות נתונים, רישום)', 'exchange', kind='note'),
     venue_l1b=_g('סולם הזירה L1b: פער שעתי מול שתי זירות הייחוס (שלמות נתונים, רישום)', 'exchange', kind='note'),
     venue_l1c=_g('סולם הזירה L1c: מרווח רחב שלוש שעות (אירוע איכות זירה, רישום)', 'exchange', kind='note'),

@@ -85,7 +85,8 @@ def _spy(E, sent):
     b.venue.place = spy
 
 
-def run(halt_mode='stop', enforce=None, app=None, steps=480, seed=20261223, hook=None, extra_cfg=None):
+def run(halt_mode='stop', enforce=None, app=None, steps=480, seed=20261223, hook=None, extra_cfg=None, prep=None):
+    """prep(E): what the executor holds from before the afternoon begins (the test gives its venue ladder the hours a running bot has)"""
     _paths(app)
     os.environ['BOT_NO_CONTINUE'] = '1'; os.environ['BOT_HALT_MODE'] = halt_mode
     import hx993 as HX, livebot as LB
@@ -99,6 +100,7 @@ def run(halt_mode='stop', enforce=None, app=None, steps=480, seed=20261223, hook
         _spy(E, sent)
         try: E.harvest_on(budget=150.)
         except Exception: pass
+        if prep: prep(E)
         quiet = hook == 'quiet'
         plan_t = {0: .5, 70: .8, 200: .2, 300: .9, 420: .6}
         day = 0

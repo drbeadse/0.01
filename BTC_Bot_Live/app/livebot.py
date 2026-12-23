@@ -735,6 +735,7 @@ class LiveBot:
         self._boot = clock(); self._my_cids = set(); self._twin_after = self._boot     # 9.9.5: this process's start and the order ids it sent (safety.twin_guard)
         # V0.11 (S0-01): what the books held when this process started (the previous run's last write, its orders and their fills)
         self._prev_saved_at = self.st.get('saved_at'); self._boot_cids = set(self.st.get('orders') or {}); self._booted = False; self._orphan_done = False
+        if isinstance(self.st.get('headroom_pub'), dict): self.st['headroom_pub']['booted_t'] = None      # V0.11 S2B fix round (M6): that process's stamp, not this one's
         r0_ = getattr(self, '_restored', None) or {}; self._gen_hold_t = None
         if r0_.get('name') not in (None, 'state.json') and not r0_.get('forced_off') and self.st.get('mode') == 'live' and self.safe('state_gen_hold', True):
             # V0.11 (B1 fix round, safety.state_gen_hold): the books came from an older copy with real money on: the exchange's archive is read at the
@@ -2893,9 +2894,9 @@ class LiveBot:
             if e.definite():          # 7.2: the exchange answered and refused, so no order exists: say so now instead of 'not found' two minutes later
                 rec.update(status='rejected', final=True, note=str(e)[:160]); self._rej_count(rec, d); self._event('reject', f'{SLEEVE_HE.get(sleeve, sleeve)}: הבורסה דחתה את הפקודה ({e})', push=True, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                 self._journal(kind='reject', sleeve=sleeve, side=side, qty=qty, price=price or '', cid=cid, cycle=rec.get('cycle') or '', note=str(e)[:120])
-                self._flow_note('sent', rec, ok=True); return rec          # V0.11 S2B (M5): answered (a refusal is a confirm)
+                self._flow_api(e); self._flow_note('sent', rec, ok=True); return rec          # V0.11 S2B (M5): answered (a refusal is a confirm)
             rec.update(status='unknown', note=str(e)[:160]); self._event('error', f'שליחת פקודה נכשלה: {e}')
-            self._flow_api_t = self.clock()                         # V0.11 S2B (M5): no answer: the flow brake's window is API-degraded
+            self._flow_api(e)                                       # V0.11 S2B (M5): no answer: the flow brake's window is API-degraded
             self._flow_note('sent', rec, ok=False); return rec      # no answer: resolved later by clientOrderId (V0.11 S2B, M5: a send not confirmed)
         self._update(rec, o); rec['note'] = o.get('reject')
         self._flow_note('sent', rec, ok=True)                      # V0.11 stage 2 (S2B, M5): a send and its answer, for the flow brake's minute
@@ -2966,9 +2967,11 @@ class LiveBot:
                 return p_ is None or prov_.get(p_) == 'on'
             # V0.11 S2A fix round: a denial is enforced by the reasons whose own check is on, and it is recorded under the first of THOSE; a
             # reason of a check that is only in shadow stays that check's would-deny (the per-check shadow counts are the evidence for
-            # moving each sub-switch on, so an enforced denial must never be booked under a check that only watched)
-            enf_ = [(c, w) for c, w in (g.get('codes') or []) if on_(c, w)] if not g.get('allow') else []
-            g['enforce'] = bool(enf_); g['code_enf'], g['why_enf'] = enf_[0] if enf_ else (None, None)
+            # moving each sub-switch on, so an enforced denial must never be booked under a check that only watched).
+            # V0.11 S2B fix round: the waits are decided the same way (pretrade.enforced). Until then a would-deny of a mechanism in shadow (a
+            # stale reference, a velocity hold, a headroom) replaced the settle wait an 'on' check asked for, and the order went out at once
+            g['verdict_enf'], g['code_enf'], g['why_enf'] = PT.enforced(g, on_)
+            g['enforce'] = g['verdict_enf'] is not None
             g['enforce_cut'] = bool(g.get('exit') and g.get('qty') is not None and subs.get('side_size') == 'on')
             g['enforce_cancel'] = bool(g.get('cancel_first') and subs.get('venue') == 'on')
             g['mode'] = m_; g['px'] = ctx.get('px'); g['E'] = ((ctx.get('explained') or {}).get(order.get('sleeve')) or {})
@@ -3048,9 +3051,10 @@ class LiveBot:
             risk_on = bool(self.safe('risk_gate', True)) and not (isinstance(pa, dict) and pa.get('risk') == 'off')
             if not risk_on: c['na'].setdefault('exposure', 'provider_off:risk')
             elif isinstance(rk_, dict) and rk_.get('max_buy_usd') is not None:
-                c['cap_room_usd'] = rk_.get('max_buy_usd'); t0_ = _f(rk_.get('t')) or 0.
-                c['cap_inflight_usd'] = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) * float(r.get('price') or mid or 0.) for r in self.st['orders'].values()
-                                            if r.get('side') == 'buy' and not r.get('final') and not r.get('external') and float(r.get('placed') or 0.) >= t0_)
+                # V0.11 S2B fix round (M6, "in-line: deny if P_risk + order > H"): the room is the cap less the BTC the risk decision knew; what is in
+                # flight against it is every open buy, also one older than that decision, and the BTC bought since it
+                c['cap_room_usd'] = rk_.get('max_buy_usd'); C_ = self._owner_cap(mid) if mid else None
+                c['cap_inflight_usd'] = sum(self._rest_btc(r) * float(r.get('price') or mid or 0.) for r in self._open_buys()) + (max(self._books_btc() - C_['btc0'], 0.) * mid if C_ else 0.)
             inp = dict(plan=dict(fn=lambda: (pl, self.plan_at), max_age_s=(c['plan_max_age_s'] or 1e18), key=None, kind='dict'),
                        balance=dict(fn=lambda: (dict(usd=(b_.get('USD') or {}).get('total')) if b_ else None, self._bal_t), max_age_s=300., key='usd', kind='num'))
             if risk_on: inp['risk'] = dict(fn=lambda: (rk_, _f((rk_ or {}).get('t')) if isinstance(rk_, dict) and rk_.get('t') is not None else self.plan_at), max_age_s=(c['plan_max_age_s'] or 1e18), key='block_entries', kind='bool')
@@ -3094,15 +3098,26 @@ class LiveBot:
         x_ = dict(gate=g.get('mode'), kind=g.get('kind'), codes=[c for c, _ in (g.get('codes') or [])][:6], vs_v7ns=('away' if core_ else 'toward') if side == 'buy' else None,
                   dev_usd=usd_ if core_ else 0., v7_gap_usd=gap_)
         if not g.get('allow'):
-            # the first reason found is the record in shadow ("the first denial wins"); an enforced denial is recorded under the first reason
-            # whose own check is on (code_enf), and the first reason, when its check only watched, is written beside it as that check's would-deny
-            first_ = str(g.get('code') or 'G_SAFETY_INPUT'); enf1_ = bool(g.get('enforce')) and g.get('code_enf') is not None
-            code_ = str(g['code_enf']) if enf1_ else first_; why_ = PT.HE.get(code_, code_) + ': ' + str((g.get('why_enf') if enf1_ else g.get('why')) or '')
-            if enf1_ and first_ != code_:
-                wk_ = 'wait' if g.get('verdict') == 'wait' else 'would'; k1_ = first_ + '_would' if wk_ == 'wait' else first_
-                G.setdefault(wk_, {})[k1_] = int((G.get(wk_) or {}).get(k1_) or 0) + 1
-                self._block(first_ + '_would', PT.HE.get(first_, first_) + ': ' + str(g.get('why') or ''), sleeve=sl, side=side, want_usd=usd_, got_usd=0., extra=dict(x_, sent=False, denied_by=code_))
-            if g.get('verdict') == 'wait':
+            # the first reason found is the record in shadow ("the first denial wins"); an enforced answer is recorded under the first reason
+            # whose own check is on (code_enf). V0.11 S2B fix round: beside it, each mechanism with a switch of its own (the gate's own checks,
+            # the collar, the flow brake, the headroom) keeps its first reason for this order as its would-record: the shadow counts are the
+            # evidence for moving each switch on, so a would-deny of one mechanism neither hides another's nor an enforced answer hides
+            # what only watched (sent: whether the order went out; denied_by / beside: the record that decided)
+            enf1_ = bool(g.get('enforce')) and g.get('code_enf') is not None
+            code_ = str((g['code_enf'] if enf1_ else g.get('code')) or 'G_SAFETY_INPUT'); why1_ = str((g.get('why_enf') if enf1_ else g.get('why')) or '')
+            vd_ = (g.get('verdict_enf') if enf1_ else None) or g.get('verdict'); why_ = PT.HE.get(code_, code_) + ': ' + why1_
+            pv_ = {(c_, w_): p_ for c_, w_, p_ in (g.get('prov') or [])}
+            def own_(c_, w_): return pv_.get((c_, w_)) or PT.CODE_PROVIDER.get(c_) or 'gate'
+            rs_ = ([(c_, w_, 'would') for c_, w_ in g.get('codes') or []] if g.get('verdict') != 'wait' else []) + [(c_, w_, 'wait') for c_, w_ in g.get('waits') or []]
+            main_ = own_(code_, why1_); seen_ = set()
+            for c_, w_, ck_ in rs_:
+                m1_ = own_(c_, w_)
+                if m1_ in seen_: continue
+                seen_.add(m1_)
+                if m1_ == main_ and c_ == code_: continue                                 # this one is the deciding record itself
+                k1_ = c_ + '_would' if ck_ == 'wait' else c_; G.setdefault(ck_, {})[k1_] = int((G.get(ck_) or {}).get(k1_) or 0) + 1
+                self._block(c_ + '_would', PT.HE.get(c_, c_) + ': ' + str(w_ or ''), sleeve=sl, side=side, want_usd=usd_, got_usd=0., extra=dict(x_, sent=not enf1_, **{'denied_by' if enf1_ else 'beside': code_}))
+            if vd_ == 'wait':
                 k_ = code_ if g.get('enforce') else code_ + '_would'; G.setdefault('wait', {})[k_] = int((G.get('wait') or {}).get(k_) or 0) + 1
                 self._block(k_, why_, sleeve=sl, side=side, want_usd=usd_, got_usd=0., extra=dict(x_, sent=not g.get('enforce')))
             elif g.get('enforce'):
@@ -3112,7 +3127,7 @@ class LiveBot:
                 G.setdefault('would', {})[code_] = int((G.get('would') or {}).get(code_) or 0) + 1
                 # want_usd: what the gate would have kept back (priced by the gap ledger as kind 'would'); the order itself went out whole (sent)
                 self._block(code_ + '_would', why_, sleeve=sl, side=side, want_usd=usd_, got_usd=0., extra=dict(x_, sent=True))
-            L_ = G.setdefault('last', []); L_.append(dict(t=round(self.clock()), sleeve=sl, side=side, code=code_, usd=usd_, enforced=bool(g.get('enforce')), wait=g.get('verdict') == 'wait', why=str(g.get('why') or '')[:120]))
+            L_ = G.setdefault('last', []); L_.append(dict(t=round(self.clock()), sleeve=sl, side=side, code=code_, usd=usd_, enforced=bool(g.get('enforce')), wait=vd_ == 'wait', why=why1_[:120]))
             del L_[:-20]
         for code_, why_ in g.get('notes') or ():
             if code_ == 'gate_na': self._block('gate_na', str(why_), sleeve=sl, side=side, key=('gate_na', 'side_size', sl), every=86400.); continue
@@ -3122,7 +3137,7 @@ class LiveBot:
             if code_ == 'G_SIZE' and g.get('qty') is not None: kb_ = max(q_ - float(g['qty']), 0.) * px_
             elif code_ in ('G_HALTED', 'G_REDUCING') and side == 'buy': kb_ = usd_
             else: kb_ = 0.
-            self._block(k_, PT.HE.get(code_, code_) + ': ' + str(why_), sleeve=sl, side=side, want_usd=round(kb_, 2), got_usd=0., extra=dict(x_, cut=g.get('qty'), cancel_first=g.get('cancel_first'), order_usd=usd_))
+            self._block(k_, (PT.HE.get(code_) or PT.HE_NOTE.get(code_, code_)) + ': ' + str(why_), sleeve=sl, side=side, want_usd=round(kb_, 2), got_usd=0., extra=dict(x_, cut=g.get('qty'), cancel_first=g.get('cancel_first'), order_usd=usd_))
 
     def _gate_cancel_first(self, cid):
         """M2 check 13 ('on' only): an exit at the open-order cap cancels the oldest resting risk-adding order first (the cancel reserve)"""
@@ -3428,10 +3443,11 @@ class LiveBot:
 
     # ---------- V0.11 stage 2, batch S2B (B3: price, flow and headroom): M4 collar, X4 venue ladder and fee watchdog, D13.2 sentinel, M5, M6
     def _b3_step(self, q):
-        """S2B, once a step after the guards and before any order: the collar's minute book, the venue ladder and the sentinel (_ref_step), the
-        flow brake's cycle (_flow_step) and the headroom record the guardian reads (_headroom_pub). Each part runs only while its own switch is
-        not off; none places, changes or cancels an order (they record what they would do while their switches are 'shadow')."""
-        for nm_, fn_ in (('ref', lambda: self._ref_step(q)), ('flow', self._flow_step), ('headroom', self._headroom_pub)):
+        """S2B, once a step after the guards and before any order: the collar's minute book, the venue ladder and the sentinel (_ref_step) and the
+        flow brake's cycle (_flow_step). Each part runs only while its own switch is not off; none places, changes or cancels an order (they
+        record what they would do while their switches are 'shadow'). The headroom record the guardian reads is written at the end of the step
+        (_headroom_pub in step(); fix round: written here, a buy of a decision that arrived in this very step was not explained until the next)"""
+        for nm_, fn_ in (('ref', lambda: self._ref_step(q)), ('flow', self._flow_step)):
             try: fn_()
             except Exception: self.log('live b3 ' + nm_, traceback.format_exc()[-400:])
 
@@ -3475,6 +3491,9 @@ class LiveBot:
                     kk_ = 'l2a' if k_ == 'l2a6' else k_
                     self._block('venue_' + kk_, VW.HE[kk_] + f" (CEX.IO מול Bitstamp {L.get('last_g') if L.get('last_g') is not None else '—'} נ״ב)", sleeve='*', side='buy',
                                 key=('venue_' + kk_, int(row['em']) // 60), extra=dict(level=kk_, g_bs=L.get('last_g'), g_bn=L.get('last_gn'), stale_min=L.get('stale_min')))
+            R['n_src'] = 1 + (row.get('bs') is not None) + (row.get('bna') is not None)          # the sources of the last complete minute (the page)
+            if mv != 'off' and L.get('ref_na') and R.get('_vna_day') != int(now // 86400):          # fix round: an hour without both references is said, once a UTC day
+                R['_vna_day'] = int(now // 86400); self._block('venue_na', VW.HE['na'], sleeve='*', side='*', key=('venue_na', R['_vna_day']))
             if mv != 'off' and L['flags'].get('l2a') and not f0.get('l2a'): self._venue_l2('l2a', VW.HE['l2a'])
             elif not L['flags'].get('l2a') and f0.get('l2a'): self.venue_l2_clear('l2a')
             if mc != 'off':
@@ -3483,23 +3502,29 @@ class LiveBot:
                     R['_jump_told'] = int(row['em'])
                     self._block('collar_jump', f'קפיצה אמיתית בזירות הייחוס ({v_ * 100:.1f}% ב-{int(p["vel_min"])} דקות): קניות המסלולים היו ממתינות {p["cool_off_min"]:g} דקות; הליבה לא', sleeve='*', side='buy', extra=dict(move_pct=round(v_ * 100, 2)))
             if ms != 'off':
-                r_ = RF.sentinel_step(R, row, ((self.plan or {}).get('ref') or {}).get('vol') if isinstance(self.plan, dict) else None, PL.param('sentinel.z', self.cfg), p['cool_off_min'])
+                r_ = RF.sentinel_step(R, row, self.plan.get('ref_vol') if isinstance(self.plan, dict) else None, PL.param('sentinel.z', self.cfg), p['cool_off_min'])
                 if r_ and r_.get('kind'):
                     txt_ = ('זקיף קפיצות: תקלה ב-CEX.IO בלבד' if r_['kind'] == 'glitch' else 'זקיף קפיצות: קפיצה אמיתית בשתי זירות') + f" (z {', '.join(f'{k}={v:.1f}' for k, v in sorted((r_.get('z') or {}).items()))}; סף {r_['thr']:g}): רישום בלבד"
                     self._block('sentinel_' + r_['kind'], txt_, sleeve='*', side='buy', extra=dict(z={k: round(v, 2) for k, v in (r_.get('z') or {}).items()}, thr=r_['thr']))
-                elif r_ and r_.get('na'): self._block('sentinel_na', 'זקיף הקפיצות: אין עדיין תנודתיות צפויה מהמנוע (לא רלוונטי, לא עובר בשקט)', sleeve='*', side='*', key=('sentinel_na',), every=86400.)
+                elif r_ and r_.get('na') and R.get('_na_day') != int(now // 86400):          # fix round: once a UTC day (the ledger's own episodes end after 5 quiet minutes, and this comes every 5)
+                    R['_na_day'] = int(now // 86400)
+                    self._block('sentinel_na', 'זקיף הקפיצות: אין עדיין תנודתיות צפויה מהמנוע (לא רלוונטי, לא עובר בשקט)', sleeve='*', side='*', key=('sentinel_na', R['_na_day']))
 
-    def _venue_l2(self, lvl, why, tell=True):
+    def _venue_l2(self, lvl, why, tell=True, extra=None):
         """an L2 alarm (X4): the owner is told once per episode with the exit checklist (enforce.venue on; tell=False: the engine's watch told the
         owner itself, the executor records it); the buy freeze it asks for is a would-record while enforce.venue_freeze is 'shadow' (its 'on' waits
-        for the owner's approval of the ladder, C10). The episode ends when its condition clears (venue_l2_clear). Never sells, never withdraws."""
+        for the owner's approval of the ladder, C10). An L2c (a legal page of the venue changed) carries its own words, and its freeze would be
+        asked only when the owner says that the changed document is theirs (extra owner_check). The episode ends when its condition clears
+        (venue_l2_clear). Never sells, never withdraws."""
         import venuewatch as VW
         V_ = self.st.setdefault('venue_w', {})
         if V_.get(lvl): return
         V_[lvl] = round(self.clock())
         if self._en('venue') == 'on':
-            self._event('warn', f'⚠️ סולם הזירה: {why}. {VW.CHECKLIST}', push=bool(tell), code='venue_l2')
-        if self._en('venue_freeze') != 'off': self._block('venue_freeze_would', f'סולם הזירה ({lvl}): היה מקפיא קניות חדשות (הקטנה בלבד); יציאות ממשיכות', sleeve='*', side='buy', extra=dict(level=lvl))
+            self._event('warn', f'⚠️ סולם הזירה: {why}' + ('' if lvl == 'l2c' else f'. {VW.CHECKLIST}'), push=bool(tell), code='venue_l2')
+        if self._en('venue_freeze') != 'off':
+            self._block('venue_freeze_would', f'סולם הזירה ({lvl}): היה מקפיא קניות חדשות (הקטנה בלבד); יציאות ממשיכות' + ('. רק אם תאשר שהמסמך שהשתנה הוא שלך' if lvl == 'l2c' else ''),
+                        sleeve='*', side='buy', key=('venue_freeze_would', lvl), extra=dict(extra or {}, level=lvl))
 
     def venue_l2_clear(self, lvl):
         """an L2 condition that cleared: its episode ends (the next one is told again)"""
@@ -3521,11 +3546,11 @@ class LiveBot:
         R = self.st.get('ref') or {}; L = self.st.get('venue_l') or {}
         try:
             import refprice as RF
-            w1, w2, w2b, nh = RF.bands(R, self._ref_p()) if RF.valid(R) else (None, None, None, 0)
+            w1, w2, w2b, nh = RF.bands(R, self._ref_p(), self.clock()) if RF.valid(R) else (None, None, None, 0)
         except Exception: w1 = w2 = w2b = None; nh = 0
         return dict(mode=self._en('collar'), w1_bp=None if w1 is None else round(w1 * 1e4, 1), w2_bp=None if w2 is None else round(w2 * 1e4, 1), w2_bs_bp=None if w2b is None else round(w2b * 1e4, 1),
-                    hours=nh, cool_until=R.get('cool_until'), sentinel=dict(mode=self._en('sentinel'), n=R.get('sent_n'), last=list(R.get('sent') or [])[-5:]),
-                    venue=dict(mode=self._en('venue'), freeze=self._en('venue_freeze'), flags=L.get('flags'), episodes=L.get('ep'), stale_min=L.get('stale_min'), g_bs=L.get('last_g'), g_bn=L.get('last_gn'),
+                    hours=nh, n_src=R.get('n_src'), cool_until=R.get('cool_until'), sentinel=dict(mode=self._en('sentinel'), n=R.get('sent_n'), last=list(R.get('sent') or [])[-5:]),
+                    venue=dict(mode=self._en('venue'), freeze=self._en('venue_freeze'), na=L.get('ref_na'), flags=L.get('flags'), episodes=L.get('ep'), stale_min=L.get('stale_min'), g_bs=L.get('last_g'), g_bn=L.get('last_gn'),
                                log=list(L.get('log') or [])[-8:], fee=self.st.get('fee_watch'), l2=self.st.get('venue_w')))
 
     # ---------- M5: the flow brake (D9.6), conservation (D8.3) and the day's turnover; exit attempts feed none of them
@@ -3556,6 +3581,12 @@ class LiveBot:
                 if new is not None and float(new) > float(rec.get('qty') or 0.) + 1e-9: A['echo'] += 1
             elif kind == 'resolved': A['acks'].append(cid)
         except Exception: pass
+
+    def _flow_api(self, e):
+        """M5 (a): the exchange's API is degraded now: no answer (a timeout, a 5xx) or its rate limit (HTTP 429). A trip of the brake in the next ten
+        minutes is a data-integrity cause then, never an owner-only stop. Any other answered refusal (no funds, no such order) is no degradation.
+        Fix round: a cancel that failed did not count, so an hour of 429s ended as a money rule."""
+        if getattr(e, 'http', None) == 429 or not e.definite(): self._flow_api_t = self.clock()
 
     def _flow_p(self):
         import policy as PL
@@ -3602,6 +3633,15 @@ class LiveBot:
                 elif T_.get('dk') is None: T_['expl'] = round(float(T_.get('expl') or 0.) + abs(w1 - float(self.st['core'].get('btc') or 0.)) * mid, 2)
                 T_['want'] = round(w1, 8)
             T_['dk'] = list(dk_)
+        if mid:
+            # V0.11 S2B fix round (M5 c): the approved sleeves' planned notional of the day: the largest amount the range buy and the swing planned, and
+            # the sum of the lab's target changes (its rules may turn several times a day)
+            S_ = T_.setdefault('sl', {}); P_ = self._sleeve_plan(q); eq_ = float(self.eq_used(q) or 0.)
+            for k_ in ('bid', 'swing'): S_[k_] = round(max(float(S_.get(k_) or 0.), P_[k_]), 2)
+            if eq_ > 0:                                                             # the lab's share of the account, so the equity's own moves are no target change
+                f1_ = P_['lab'] / eq_; f0_ = T_.get('lab0'); f0_ = self._held('lab') * mid / eq_ if f0_ is None else float(f0_)
+                if f1_ - f0_ > 1e-6: S_['lab'] = round(float(S_.get('lab') or 0.) + (f1_ - f0_) * eq_, 2)
+                T_['lab0'] = round(f1_, 8)
         tu = self._turnover(now, mid)
         if tu and tu['used'] > tu['cap'] and not T_.get('told'):
             T_['told'] = True
@@ -3618,8 +3658,11 @@ class LiveBot:
 
     def _turnover(self, now, mid):
         """M5 (c): used = the UTC day's risk-adding intents (a chase is one intent, its re-prices and IOC tries its children; any other buy is its
-        own intent) at max(intended, filled + live) x price; cap = m x explained + k_lots x lot, explained = the day's V7ns target changes in
-        dollars + the harvest's budget while it trades real money (its approved planned notional)"""
+        own intent; a cancelled order counts what it filled, so a re-placement after a cancel is no new turnover) at max(intended, filled +
+        live) x price; cap = m x explained + k_lots x lot. Explained = the day's V7ns target changes in dollars + the approved sleeves' planned
+        notional for the day: the harvest's budget while it trades real money, the range buy's and the swing's largest planned amount and
+        the lab's target changes of that day (fix round: until then only the core and the harvest, so one normal range buy on a day with no
+        V7ns change passed the cap)"""
         import policy as PL, pretrade as PT
         if not mid: return None
         d0 = (now // 86400) * 86400; F = self.st.get('flow') or {}; T_ = F.get('day') or {}
@@ -3628,17 +3671,29 @@ class LiveBot:
             if not isinstance(r, dict) or r.get('side') != 'buy' or r.get('external') or r.get('sleeve') in ('liq', 'manual', 'test', 'drill') or float(r.get('placed') or 0) < d0: continue
             k_ = 'ch|' + str(r['chase']) if r.get('chase') else 'o|' + str(r.get('cid'))
             x = I.setdefault(k_, dict(c=0., px=float(r.get('price') or mid), q=0.))
-            x['c'] += PT.counted(dict(qty=r.get('qty'), filled=r.get('filled'), final=r.get('final'), final_t=((self.st.get('gate') or {}).get('ft') or {}).get(r.get('cid'))), now)
+            x['c'] += PT.counted(dict(qty=r.get('qty'), filled=r.get('filled'), final=r.get('final')), now)          # a final order: what it filled, at once (a late fill is counted when it shows)
         for k_, x in I.items():
             if k_.startswith('ch|'):
                 ch = self.st['chases'].get(k_[3:]) or {}
                 x['q'] = float(ch.get('qty') or 0.)
         used = sum(max(x['c'], x['q']) * x['px'] for x in I.values())
         hv_ = self.st.get('harvest') or {}
-        expl = float(T_.get('expl') or 0.) + (float(hv_.get('budget') or 0.) if hv_.get('mode') == 'real' else 0.)
+        expl = float(T_.get('expl') or 0.) + (float(hv_.get('budget') or 0.) if hv_.get('mode') == 'real' else 0.) + sum(float(x_ or 0.) for x_ in (T_.get('sl') or {}).values())
         lot = self.venue.limits().min_usd(mid) if self.venue is not None else 10.
         cap = PL.param('flow.turnover_m', self.cfg) * expl + PL.param('flow.turnover_k_lots', self.cfg) * lot
         return dict(used=round(used, 2), cap=round(cap, 2), expl=round(expl, 2), intents=len(I))
+
+    def _chase_slices(self, ch, px):
+        """M5 (b): into how many orders the chase's own code path may cut its quantity beside its re-prices: the market state's slice while it is
+        enforced, max_order_usd, and the depth split (no slice under execution's minimum); each filled slice is followed by the next one"""
+        n = 1; usd = float(ch.get('qty') or 0.) * float(px or 0.)
+        try: s_ = self._num01((self._state_exec() or {}).get('slice', 1.))
+        except Exception: s_ = 1.
+        if 0. < s_ < 1.: n = max(n, math.ceil(1. / s_ - 1e-9))
+        mx = float(self.cfg.get('max_order_usd') or 0.)
+        if mx > 0 and usd > mx: n = max(n, math.ceil(usd / mx - 1e-9))
+        if self.cfg.get('exec_split') and self.depth_fn is not None and ch.get('sleeve') == 'core': n = max(n, math.ceil(usd / float(EXE.MIN_SLICE_USD) - 1e-9))
+        return max(int(n), 1)
 
     def _flow_ctx(self, order):
         """M5: check 12's context for one order: the brake's trip (held in the record of a 'shadow' run only for the episode's own step), the day's
@@ -3667,7 +3722,7 @@ class LiveBot:
                     seen.add(ck); c2 = self.st['chases'].get(r.get('chase')) if r.get('chase') else None
                     wp += (float(c2.get('qty') or 0.) if c2 else float(r.get('qty') or 0.)) * float(r.get('price') or px_)
             if k_ not in seen: wp += float(ch.get('qty') or 0.) * px_
-            out['cons'] = dict(id=k_, intended=float(ch.get('qty') or 0.), used=lo, used_hi=hi, children=len(kids), k=PT.k_children(self._wait_h(), slack=PL.param('flow.k_slack', self.cfg)),
+            out['cons'] = dict(id=k_, intended=float(ch.get('qty') or 0.), used=lo, used_hi=hi, children=len(kids), k=PT.k_children(self._wait_h(), slices=self._chase_slices(ch, px_), slack=PL.param('flow.k_slack', self.cfg)),
                                win_used=wu, win_used_hi=wh, win_plan=wp, lot=(lim.min_usd(px_) / px_) if px_ else PT.LOT)
         return out
 
@@ -3678,46 +3733,116 @@ class LiveBot:
                     turnover=self._turnover(float(self.clock()), _f((self.last_quote or {}).get('mid'))) if self._en('flow_brake') != 'off' else None)
 
     # ---------- M6: the headroom per sleeve (D8.6) and what the guardian's independent audit reads
-    def _headroom_ctx(self, order=None):
+    def _books_btc(self):
+        """every BTC the books hold for this account: the core, the sleeves' lots, the harvest's, the owner's manual lot"""
+        return sum(self._held(s_) for s_ in ('core', 'bid', 'swing', 'lab', 'harvest', 'manual'))
+
+    def _held(self, s):
+        if s == 'core': return float(self.st['core'].get('btc') or 0.)
+        if s == 'harvest': return self.hv_btc() + self.hv_pending_btc()
+        return float((self.st.get(s) or {}).get('lot') or 0.)
+
+    def _open_buys(self):
+        """the bot's buys that are not final (sent, acknowledged, unknown, resting, partly filled); a website order is not the bot's"""
+        return [r for r in self.st['orders'].values() if isinstance(r, dict) and not r.get('final') and not r.get('external') and r.get('side') == 'buy']
+
+    @staticmethod
+    def _rest_btc(r):
+        """what an open buy can still add: its unfilled rest, a stop-buy at full size"""
+        q_ = float(r.get('qty') or 0.); return q_ if r.get('stop') else max(q_ - float(r.get('filled') or 0.), 0.)
+
+    def _owner_cap(self, mid):
+        """the owner's exposure cap of this account, H of M6 and check 9: dict(cap: dollars, room: what the Risk Authority left under it, btc0: the BTC in
+        the books when that decision was first seen here), or None when no cap below the physical limit is set (the physical 100% gets no
+        headroom). The cap is the authority's own number (risk.py cap_usd). Its room (max_buy_usd) is the cap less the BTC VALUE only: open
+        orders are not in it, so an exposure that counts them is compared with the cap itself, never with 'exposure + room' (the first build
+        did, and every resting buy older than one risk decision cancelled out of the comparison). A decision without cap_usd (an engine before
+        it): the account's BTC value when the decision was first seen + its room."""
+        rk = (self.plan or {}).get('risk') if isinstance(self.plan, dict) else None
+        mb = _f(rk.get('max_buy_usd')) if isinstance(rk, dict) else None
+        if mb is None: return None
+        H = self.__dict__.setdefault('_cap_seen', {}); k = (rk.get('t'), mb)
+        if H.get('k') != k:
+            tot = _f(((self.last_bal or {}).get('BTC') or {}).get('total')); btc = self._books_btc()
+            H.clear(); H.update(k=k, btc0=btc, cap=(btc if tot is None else tot) * mid + mb)
+        c = _f(rk.get('cap_usd'))
+        return dict(cap=H['cap'] if c is None else c, room=mb, btc0=H['btc0'])
+
+    def _sleeve_plan(self, q):
+        """the planned notional now, in dollars, of the approved sleeves beside the core and the harvest (M5 c and M6: "the approved sleeves' planned
+        notional"): the range buy's own amount while its window rests in the plan, the swing's share of the account while a signal above its
+        threshold or a position is there (only when it trades this account), the lab's target share. A sleeve that is off plans nothing."""
+        out = dict(bid=0., swing=0., lab=0.); sl_ = self.cfg.get('sleeves') or {}; pl = self.plan if isinstance(self.plan, dict) else {}
+        eq = float(self.eq_used(q) or 0.); dl = self.dial(); tw = pl.get('twin') or {}; tb = tw.get('bid') or {}
+        n_, v_ = _f(tb.get('notional')), _f(tw.get('value'))
+        if sl_.get('bid', True) and tb.get('state') == 1 and n_ and v_: out['bid'] = min(max(n_ / v_, 0.), 1.) * eq * dl
+        sw = pl.get('swing') or {}; p_ = _f(sw.get('p')); live_ = self.st.get('mode') == 'live'
+        if sl_.get('swing', True) and (not live_ or self.swing_state()['real']) and ((p_ is not None and p_ >= float(sw.get('theta') or .65)) or self.st['swing'].get('state') not in (None, 'idle')):
+            out['swing'] = (float(self.safe('swing_max_share', 0) or 0) or 1.) * eq * dl
+        L = self.st['lab']; cap_ = float(self.safe('lab_share_cap', 0) or 0)
+        if sl_.get('lab', True):
+            t_ = sum(min(1., max(0., float(x or 0.))) for i_, x in (L.get('targets') or {}).items() if i_ in (self.cfg.get('lab_rules') or [])) * float(L.get('share') or 0.) * dl
+            out['lab'] = (min(t_, cap_ * dl) if cap_ > 0 else t_) * eq
+        return out
+
+    def _explained(self, q, mid, cap, keep=False):
+        """{sleeve: BTC} of the core and of the range buy, the swing and the lab that the plan explains (condition (ii) of M6). What it explains
+        now is min(its target or planned notional, the owner's cap); what it explained at an earlier decision stays explained
+        while it is still there (held or resting): the BTC was bought inside the plan and the cap, and only the price moved since, or an exit
+        toward a lower target is under way. So a plan that sits at the cap by design is no breach however the price drifts, and an order
+        nothing explained never becomes explained. BTC the core takes over with no order of its own (the owner's manual lot, a lot of a sleeve too
+        small to sell: the books count both) comes explained. keep: this step's values are kept in the books (st['hr'], persisted with them);
+        the first look of a cap, or of a new start of the account, takes what is held as explained."""
+        A = self._sleeve_plan(q); want = self._core_want(q); room_ = max(cap, 0.) / mid; H = self.st.get('hr'); out = {}; now = float(self.clock())
+        if not isinstance(H, dict) or H.get('from') != self.st.get('started_at'): H = None
+        if self.st.get('core_mode') == 'experiment': want = min(want or 0., float((self.st.get('experiment') or {}).get('budget_usd') or 0.) / mid)
+        lo_ = self.st.get('leftover') or {}; mv = float(lo_.get('merged_btc') or 0.) + float(lo_.get('hv_merged_btc') or 0.)
+        now_ = dict(core=min(want or 0., room_), **{k: min(v / mid, room_) for k, v in A.items()}); O = self._open_buys()
+        for s, x in now_.items():
+            h_ = self._held(s); was = _f((H or {}).get(s))
+            if was is not None and s == 'core': was += max(mv - float(H.get('mv') or 0.), 0.) + sum(float(a.get('btc') or 0.) for a in self.st.get('adopted') or [] if float(a.get('t') or 0.) > float(H.get('t') or 0.))
+            out[s] = max(x, h_ if was is None else min(was, h_ + sum(self._rest_btc(r) for r in O if r.get('sleeve') == s)))
+        if keep: self.st['hr'] = dict({k: round(v, 8) for k, v in out.items()}, mv=round(mv, 8), t=now, **{'from': self.st.get('started_at')})
+        return out
+
+    def _headroom_ctx(self, order=None, keep=False):
         """M6: the caps set below the physical limit, each with its exposure (books + every open buy at full size, stop-buys included), its largest
-        single order and the plan's explained exposure: the owner's exposure cap (when set: the Risk Authority's room) split per sleeve (the core's
-        share = the cap less the sleeves' budgets), the harvest's budget while it trades real money. The physical 100% cap gets no headroom."""
+        single order and the plan's explained exposure: the owner's exposure cap (when set) for the whole account and, less the sleeves'
+        budgets, as the core's share; the harvest's budget while it trades real money. The physical 100% cap gets no headroom. The explained
+        side holds the core and the sleeves (_explained), the harvest within its budget, the books' manual lot, and the owner's own page and
+        test orders."""
         q = self.last_quote or {}; mid = _f(q.get('mid'))
         if not mid: return None
         lim = self.venue.limits() if self.venue is not None else Limits(None)
-        lot_usd = lim.min_usd(mid)
-        O = [r for r in self.st['orders'].values() if isinstance(r, dict) and not r.get('final') and not r.get('external') and r.get('side') == 'buy']
-        def ob(s): return sum(((float(r.get('qty') or 0.)) if r.get('stop') else max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.)) * float(r.get('price') or mid) for r in O if s is None or r.get('sleeve') == s)
+        lot_usd = lim.min_usd(mid); O = self._open_buys(); usd_ = lambda r: self._rest_btc(r) * float(r.get('price') or mid)
+        def ob(*s): return sum(usd_(r) for r in O if not s or r.get('sleeve') in s)
         caps = {}; of = {}
-        hv_ = self.st.get('harvest') or {}; hv_b = 0.
+        hv_ = self.st.get('harvest') or {}; hv_b = 0.; hv_mo = 0.; hv_x = self._held('harvest') * mid + ob('harvest')
         if hv_.get('mode') == 'real' and _f(hv_.get('budget')):
             hv_b = float(hv_['budget'])
             hv_mo = max([float(r.get('qty') or 0.) * float(r.get('price') or mid) for r in O if r.get('sleeve') == 'harvest'] + [lot_usd * 1.1])
-            caps['harvest'] = dict(cap_usd=hv_b, mo_usd=round(hv_mo, 2), exp_usd=round((self.hv_btc() + self.hv_pending_btc()) * mid + ob('harvest'), 2), expl_usd=hv_b, hard=True)
+            caps['harvest'] = dict(cap_usd=hv_b, mo_usd=round(hv_mo, 2), exp_usd=round(hv_x, 2), expl_usd=hv_b, hard=True)
             of['harvest'] = ['harvest']
-        rk = (self.plan or {}).get('risk') if isinstance(self.plan, dict) else None
-        if isinstance(rk, dict) and _f(rk.get('max_buy_usd')) is not None:
-            t0_ = _f(rk.get('t')) or 0.
-            infl = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) * float(r.get('price') or mid) for r in O if float(r.get('placed') or 0.) >= t0_)
-            room = float(rk['max_buy_usd']) - infl
-            books = float(self.st['core'].get('btc') or 0.) + float(self.st['bid'].get('lot') or 0.) + float(self.st['swing'].get('lot') or 0.) + float(self.st['lab'].get('lot') or 0.) + self.hv_btc() + self.hv_pending_btc() + float((self.st.get('manual') or {}).get('lot') or 0.)
-            exp_a = books * mid + ob(None)
-            mo_a = max(lot_usd, float(self.cfg.get('max_order_usd') or 0.), (caps.get('harvest') or {}).get('mo_usd') or 0.)
-            want_ = self._core_want(q) if hasattr(self, '_core_want') else None
-            expl_c = (want_ or 0.) * mid
-            expl_a = expl_c + min((caps.get('harvest') or {}).get('exp_usd') or 0., hv_b) + float((self.st.get('manual') or {}).get('lot') or 0.) * mid
-            caps['acct'] = dict(cap_usd=round(exp_a + room, 2), mo_usd=round(mo_a, 2), exp_usd=round(exp_a, 2), expl_usd=round(expl_a, 2))
-            exp_c = float(self.st['core'].get('btc') or 0.) * mid + ob('core')
-            caps['acct:core'] = dict(cap_usd=round(exp_a + room - hv_b, 2), mo_usd=round(max(lot_usd, float(self.cfg.get('max_order_usd') or 0.)), 2), exp_usd=round(exp_c, 2), expl_usd=round(expl_c, 2))
+        C = self._owner_cap(mid)
+        if C is None:
+            if keep: self.st.pop('hr', None)              # no cap: nothing to explain; the next cap starts from what is held then
+        else:
+            X = self._explained(q, mid, C['cap'], keep)
+            exp_a = self._books_btc() * mid + ob(); exp_c = self._held('core') * mid + ob('core')
+            mo_c = max([lot_usd, float(self.cfg.get('max_order_usd') or 0.)] + [usd_(r) for r in O if r.get('sleeve') != 'harvest'])        # the largest order the bot can send, or has open
+            expl_a = sum(X.values()) * mid + min(hv_x, hv_b) + self._held('manual') * mid + ob('manual', 'test', 'drill')
+            caps['acct'] = dict(cap_usd=round(C['cap'], 2), mo_usd=round(max(mo_c, hv_mo), 2), exp_usd=round(exp_a, 2), expl_usd=round(expl_a, 2))
+            caps['acct:core'] = dict(cap_usd=round(C['cap'] - hv_b, 2), mo_usd=round(mo_c, 2), exp_usd=round(exp_c, 2), expl_usd=round(X['core'] * mid, 2))
             of['core'] = ['acct:core']; of.setdefault('harvest', []).append('acct')
             for s_ in ('manual', 'test', 'bid', 'swing', 'lab'): of[s_] = ['acct']
         return dict(caps=caps, of=of, lot_usd=round(lot_usd, 2))
 
     def _headroom_pub(self):
         """M6: what the guardian's audit reads beside its own exchange reader (the explained side only: the exposure side is the venue's): the caps
-        set below the physical limit with their largest order and the plan's explained exposure, the manual lot, the executor's booted stamp"""
-        if self._en('headroom') == 'off': return
-        H = self._headroom_ctx() or {}
+        set below the physical limit with their largest order and the plan's explained exposure, the manual lot, the executor's booted stamp
+        (None until this process's first sync read every order: a stamp of the process before says nothing about this one)"""
+        if self._en('headroom') == 'off': self.st.pop('hr', None); return          # turned on again later, it starts from what is held then
+        H = self._headroom_ctx(keep=True) or {}
         self.st['headroom_pub'] = dict(t=round(self.clock()), booted_t=getattr(self, '_booted_t', None), caps=H.get('caps') or {}, lot_usd=H.get('lot_usd'),
                                        manual_btc=round(float((self.st.get('manual') or {}).get('lot') or 0.), 8), ext_btc=0., mid=_f((self.last_quote or {}).get('mid')))
 
@@ -3728,7 +3853,7 @@ class LiveBot:
     # ---------- X4 (L2d): the fee watchdog, from fills only
     def _fee_watch(self, rec, o, delta, px, fee_d):
         """L2d: every fill the executor books, counted per {resting, taker} x {weekday, weekend}; a fill whose own fee fields show feeAmount > 0 or
-        tradingFeeBalanceAmount > 0 is the measured fee leaving 0% (the OVRS Terms make zero fees revocable): a record and, once a UTC day, an
+        tradingFeeBalanceAmount > 0 is the measured fee leaving 0% (the venue's Terms can make zero-fee pricing revocable): a record and, once a UTC day, an
         alert with the exit checklist's L2 meaning (enforce.venue on). It never changes an order."""
         if self._en('venue') == 'off' or delta <= 1e-12: return
         import venuewatch as VW
@@ -3967,7 +4092,7 @@ class LiveBot:
             rec['cancel_err'] = str(e)[:160]; rec['cancel_fails'] = int(rec.get('cancel_fails') or 0) + 1; rec['cancel_fail_t'] = self.clock()
             # 9.9.3 batch C7: did the exchange answer (a refusal such as 'not found', HTTP < 500), or was there no answer (timeout, 5xx: an outage)
             rec['cancel_answered'] = bool(e.definite() or (getattr(e, 'http', None) is not None and int(e.http) < 500))
-            self._flow_note('cancel', rec, ok=False, answered=rec['cancel_answered'])      # V0.11 stage 2 (S2B, M5): a cancel answered by an error, or not answered
+            self._flow_api(e); self._flow_note('cancel', rec, ok=False, answered=rec['cancel_answered'])      # V0.11 stage 2 (S2B, M5): a cancel answered by an error, or not answered
             if rec['cancel_fails'] in (1, 5, 20): self._event('error', f"ביטול נכשל ({rec['cancel_fails']} פעמים) {rec['cid']}: {e}", push=rec['cancel_fails'] > 1)
             return False
 
@@ -4327,7 +4452,7 @@ class LiveBot:
                 self._guards(q)
             try: self._kill_check()
             except Exception: self.log('live kill switch', traceback.format_exc()[-300:])
-            self._b3_step(q)                             # V0.11 stage 2 (S2B): the collar's minute book, the venue ladder, the sentinel, the flow brake, the headroom record
+            self._b3_step(q)                             # V0.11 stage 2 (S2B): the collar's minute book, the venue ladder, the sentinel, the flow brake
             if self.st.get('liq_pending'):
                 try: self._liq_followup(q)
                 except Exception as e: self._api_fail(e) if isinstance(e, CX.CexError) else self.log('live liq', traceback.format_exc()[-400:])
@@ -4368,6 +4493,8 @@ class LiveBot:
             except Exception: self.log('live states', traceback.format_exc()[-300:])
             try: self._monitors_step(q)                  # V0.11 stage 2 (S2A, M10): the temporal monitors and the exits-never-blocked watchdog
             except Exception: self.log('live monitors', traceback.format_exc()[-300:])
+            try: self._headroom_pub()                    # V0.11 stage 2 (S2B, M6): what the guardian's audit reads, with this step's orders and decisions in it
+            except Exception: self.log('live headroom', traceback.format_exc()[-400:])
             self._short(q); self._equity_log(q); self._publish(q); self.save()
 
     def set_safety(self, key, value, reason='', _ls=False):
@@ -6117,7 +6244,8 @@ class LiveBot:
         try:
             bid, ask, t = float(q['bid']), float(q['ask']), float(lim.tick)
             if not (bid > 0 and ask > bid): return None
-            ref = [float(v) for v in ((self.plan or {}).get('ref') or {}).values() if v]
+            rf_ = (self.plan or {}).get('ref') or {}
+            ref = [v for v in (_f(rf_.get(k_)) for k_ in ('binance', 'bitstamp')) if v]      # V0.11 S2B fix round: the two prices by name, so another field there can never pass for one
             refm = sum(ref) / len(ref) if ref else None
             u = min(1., max(0., (self.clock() - float(ch.get('start') or self.clock())) / max(self._wait_h() * 3600, 1.)))
             room = max(ask - bid - 2 * t, 0.)

@@ -40,7 +40,7 @@ def store_minutes(d0, d1, store=STORE, light=False):
     return out
 
 
-# ================================================================ the VEN Q5 ladder: 12 / 5 / 2 / 0 on 2024-09-30..2026-12-09
+# ================================================================ the VEN Q5 ladder on 2024-09-30..2026-12-09: 11 / 5 / 2 / 0 for the written rule (every gap against both references)
 def ladder(store=STORE, d0='2024-09-30', d1='2026-12-10', online=True):
     import numpy as np, venuewatch as VW
     A = store_minutes(day_of(d0), day_of(d1), store)

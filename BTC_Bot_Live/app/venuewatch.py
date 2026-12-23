@@ -1,46 +1,55 @@
 #!/usr/bin/env python3
 """V0.11 stage 2, batch S2B (X4 of the rule-enforcement design): the venue-health and counterparty ladder of CEX.IO, with the fee watchdog.
 
-Thresholds are VEN Q5's, fixed from 801 days of the bot's own minutes (2024-09-30..2026-12-09) and reproduced exactly in GV Q3; they are
-constants here, not tuned. Gaps are of the CEX.IO mid against Bitstamp (g_bs) and against Binance in USD (g_bn: Binance x the trailing
-24-hour median of the hourly Bitstamp / Binance medians, as refprice computes it).
+Thresholds are VEN Q5's, fixed from 801 days of the bot's own minutes (2024-09-30..2026-12-09); they are constants here, not tuned. Every gap
+is measured against BOTH references with the same sign, as the design (M4, X4) writes it: the CEX.IO mid against Bitstamp (g_bs) and against
+Binance in USD (g_bn: Binance x the trailing 24-hour median of the hourly Bitstamp / Binance medians, as refprice computes it). A minute, an
+hour or a day without one of the two references is not evaluated by L1a, L1b and L2a: the ladder says so (ref_na), it never passes in silence.
   L1a  stale-gap: CEX.IO's best bid and ask unchanged inside the minute and against the previous minute's close for at least 15 minutes in a
-       row, and |g_bs| >= 40 bp at some minute of that stale run. (VEN Q3's own count, 12 runs, is against Bitstamp: the same rule with "both
-       references, the same sign" gives 11 on the 801 days, 2026-05-04 dropping out; the exact reproduction the design asks for is the 12.)
+       row, and at some minute of that stale run g_bs and g_bn both at least 40 bp away with the same sign. (On the 801 days this written rule
+       gives 11 runs. The design's stated 12 counts the gap to Bitstamp alone and is not met as stated: tests/test_v011_s2b.py D4.)
   L1b  offset: an hour whose median g_bs and median g_bn are both above +50 bp or both below -50 bp; hours closer than 6 h are one episode
   L1c  spread: the hourly median spread above 25 bp for at least 3 hours in a row (6-hour merge)
-  L2a  persistent gap: a UTC day whose median g_bs is beyond +-20 bp, or L1b's condition held 6 hours in a row
+  L2a  persistent gap: a UTC day whose median g_bs and median g_bn are both above +20 bp or both below -20 bp, or L1b's condition held 6 hours
+       in a row
   L2b  withdrawals (keyless get_processing_info, hourly): BTC on 'bitcoin', or every cheap chain of USDC and USDT, not 'enabled' for more than
        6 hours (no maintenance announcements are read: every closure counts)
-  L2c  notice: a change of a "Last update" line of the Terms or the Privacy Policy, or a withdrawal-only / wind-down text in them
+  L2c  legal pages (the Terms, the Privacy Policy), read once a day. A page holds several separate documents, one per legal entity of the
+       venue, each with its own dated "Last update" line: every dated document is followed, and a new date, an added or a removed document is
+       said to the owner by its title, with the question whether it is theirs (which one applies to the account is the owner's private
+       matter: nothing here knows or assumes it). A sentence about withdrawal-only or a wind-down is an ordinary clause of such pages; only
+       one that was not there at the first reading is told, with its words
   L2d  fee drift (the fee watchdog): a fill with feeAmount > 0 or tradingFeeBalanceAmount > 0, measured per {resting, taker} x {weekday,
        weekend} from fills only (get_my_current_fee gives one rate per pair, without that split)
-  L3   suspected failure: L2a and L2b together for 24 hours, BTC-USD gone from get_pairs_info, or a wind-down notice
+  L3   suspected failure, from measured facts only: L2a and L2b together for 24 hours, or BTC-USD gone from get_pairs_info. The text of a page
+       alone is never L3 (a match cannot tell an official notice from a clause): a new sentence is an L2c message that says what to do if it is
+       an official notice of suspension or wind-down
 Actions (VEN Q5): L1a and L1b are a data-integrity REDUCING of scope 'quote' (risk-adding orders hold; the collar's G_STALE_QUOTE), L1c keeps
 marketable orders inside the collar and logs a venue-quality incident, L2 freezes new buys (enforce.venue_freeze, 'shadow') and alerts in
 Hebrew with the exit checklist, L3 asks the owner to withdraw and stop. Never: sell on an alarm, withdraw (the Spot API cannot), escalate L1
 to L2 by repetition, mark from a stale CEX.IO price. Pure logic here (no network, no clock of its own); the engine's job calls the public
 endpoints and hands the answers in."""
-import math, re, time
+import hashlib, html, math, re, time
 
 V = 1
 L1A_MIN, L1A_BP = 15, 40.
 L1B_BP, MERGE_H = 50., 6
 L1C_BP, L1C_H = 25., 3
-L2A_DAY_BP, L2A_RUN_H = 20., 6
+L2A_DAY_BP, L2A_RUN_H = 20., 6            # both references, the same sign
 L2B_H, L3_H = 6., 24.
 CHEAP = ('solana', 'polygon', 'base', 'arbitrum', 'avalanche', 'avalanche-c', 'avaxc', 'arbitrum-one')
-HE = dict(l1a='L1a: המחיר של CEX.IO ישן 15 דקות ויותר עם פער של 40 נ״ב ויותר מ-Bitstamp', l1b='L1b: שעה שלמה עם פער חציוני של יותר מ-50 נ״ב מול שתי זירות הייחוס',
-          l1c='L1c: מרווח חציוני של יותר מ-25 נ״ב שלוש שעות ברצף', l2a='L2a: פער מתמשך (חציון יומי מעבר ל-20 נ״ב, או 50 נ״ב שש שעות ברצף)',
-          l2b='L2b: משיכת ביטקוין, או כל רשתות ה-USDC וה-USDT הזולות, סגורות יותר מ-6 שעות', l2c='L2c: התנאים או מדיניות הפרטיות השתנו, או הודעת משיכה בלבד / סגירה',
-          l2d='L2d: עמלה נמדדה במילוי (העמלה של 0% בוטלה או השתנתה)', l3='L3: חשד לכשל של הזירה')
+HE = dict(l1a='L1a: המחיר של CEX.IO ישן 15 דקות ויותר עם פער של 40 נ״ב ויותר מול שתי זירות הייחוס, לאותו כיוון', l1b='L1b: שעה שלמה עם פער חציוני של יותר מ-50 נ״ב מול שתי זירות הייחוס',
+          l1c='L1c: מרווח חציוני של יותר מ-25 נ״ב שלוש שעות ברצף', l2a='L2a: פער מתמשך מול שתי זירות הייחוס (חציון יומי מעבר ל-20 נ״ב, או 50 נ״ב שש שעות ברצף)',
+          l2b='L2b: משיכת ביטקוין, או כל רשתות ה-USDC וה-USDT הזולות, סגורות יותר מ-6 שעות', l2c='L2c: מסמך משפטי של הזירה השתנה, או שנוסף בו משפט על משיכה בלבד / סגירה',
+          l2d='L2d: עמלה נמדדה במילוי (העמלה של 0% בוטלה או השתנתה)', l3='L3: חשד לכשל של הזירה',
+          na='סולם הזירה: אין מחיר טרי משתי זירות הייחוס (Bitstamp ו-Binance), ולכן L1a, L1b ו-L2a לא נבדקים (לא רלוונטי, לא עובר בשקט)')
 CHECKLIST = ('רשימת היציאה (לא מבוצעת לבד: ה-API לא יכול למשוך): 1) אל תפקיד עוד. 2) ביטקוין: משיכה לכתובת שלך שאושרה מראש (עמלה 0.000075 BTC, מינימום 0.00015). '
              '3) דולרים: המרה ל-USDC או USDT (מינימום 15) ומשיכה ברשת Solana או Polygon (עמלה 1$). 4) עקוב אחרי ההודעות של הזירה כל יום.')
 
 
 def fresh():
     return dict(v=V, prev=None, run=None, hours=[], hr=None, h=None, hot_last=None, ep=dict(l1a=0, l1b=0, l1c=0, l2a=0, l2a6=0), c_run=0, c_hr=None, c_last=None,
-                b_run=0, b_hr=None, b_last=None, day=None, dg=[], days=[], flags=dict(l1a=False, l1b=False, l1c=False, l2a=False), since={}, log=[], l1a_dates=[])
+                b_run=0, b_hr=None, b_last=None, day=None, dg=[], dn=[], days=[], flags=dict(l1a=False, l1b=False, l1c=False, l2a=False), since={}, log=[], l1a_dates=[], ref_na=None)
 
 
 def valid(L): return isinstance(L, dict) and L.get('v') == V and isinstance(L.get('flags'), dict) and isinstance(L.get('ep'), dict)
@@ -57,6 +66,13 @@ def _adj(L, hr):
     return _med(v) if len(v) >= 6 else None
 
 
+def same_side(a, b):
+    """how far CEX.IO is from both references on the same side (X4: 'against both references, the same sign'): the smaller of the two distances;
+    None when one of them is missing or they disagree on the side"""
+    if a is None or b is None or (a > 0) != (b > 0): return None
+    return min(abs(a), abs(b))
+
+
 def _note(L, ev, t, **k):
     L['log'].append(dict(ev=ev, t=int(t), **k)); del L['log'][:-60]
 
@@ -65,6 +81,7 @@ def _close_hour(L, hr_new):
     """the hour L['hr'] ended: its medians, L1b / L1c / L2a's 6-hour run, and the hours with no minute in between (they break a run)"""
     h = L['h'] or {}; hr = L['hr']
     gb = _med(h.get('g') or []); gn = _med(h.get('gn') or []); sp = _med(h.get('sp') or [])
+    L['ref_na'] = bool(gb is None or gn is None)          # an hour without one of the two references: L1a, L1b and L2a were not evaluated in it
     L['hours'].append([hr, _med(h.get('ratio') or []), gb, gn, sp]); del L['hours'][:-48]
     t_end = (hr + 1) * 3600
     hot = gb is not None and gn is not None and ((gb > L1B_BP and gn > L1B_BP) or (gb < -L1B_BP and gn < -L1B_BP))
@@ -89,13 +106,13 @@ def _close_hour(L, hr_new):
 
 
 def _close_day(L, day_new):
-    d = L['day']; m = _med(L['dg'])
-    L['days'].append([d, None if m is None else round(m, 2)]); del L['days'][:-14]
-    bad = m is not None and abs(m) > L2A_DAY_BP
-    if bad: L['ep']['l2a'] += 1; _note(L, 'l2a_day', (d + 1) * 86400, median_bp=round(m, 2))
+    d = L['day']; m = _med(L['dg']); mn = _med(L.get('dn') or [])
+    L['days'].append([d, None if m is None else round(m, 2), None if mn is None else round(mn, 2)]); del L['days'][:-14]
+    bad = m is not None and mn is not None and ((m > L2A_DAY_BP and mn > L2A_DAY_BP) or (m < -L2A_DAY_BP and mn < -L2A_DAY_BP))          # X4: both references, the same sign
+    if bad: L['ep']['l2a'] += 1; _note(L, 'l2a_day', (d + 1) * 86400, median_bp=round(m, 2), median_bn_bp=round(mn, 2))
     L['flags']['l2a_day'] = bool(bad)
     L['flags']['l2a'] = bool(bad or L['flags'].get('l2a_run'))
-    L['day'] = day_new; L['dg'] = []
+    L['day'] = day_new; L['dg'] = []; L['dn'] = []
 
 
 def on_minute(L, row):
@@ -114,7 +131,7 @@ def on_minute(L, row):
     gn = (mid / (bn * k) - 1.) * 1e4 if (bn and k) else None
     H = L['h']
     if g is not None: H['g'].append(g); L['dg'].append(round(g, 2))
-    if gn is not None: H['gn'].append(gn)
+    if gn is not None: H['gn'].append(gn); L.setdefault('dn', []).append(round(gn, 2))
     if mid > 0: H['sp'].append((ac - bc) / mid * 1e4)          # a crossed minute counts with its negative spread, as the note's check counted it
     if bs and bn: H['ratio'].append(bs / bn)
     # L1a: the stale run (flat inside the minute and equal to the previous minute's close, minutes in a row)
@@ -125,7 +142,8 @@ def on_minute(L, row):
     if stale:
         if R is None or R['end'] != em - 1: R = L['run'] = dict(start=em, end=em, n=0, mg=None, on=False)
         R['end'] = em; R['n'] += 1
-        if g is not None: R['mg'] = abs(g) if R['mg'] is None else max(R['mg'], abs(g))
+        mg = same_side(g, gn)                              # M4: against both references with the same sign (the smaller of the two distances)
+        if mg is not None: R['mg'] = mg if R['mg'] is None else max(R['mg'], mg)
         if not R['on'] and R['n'] >= L1A_MIN and R['mg'] is not None and R['mg'] >= L1A_BP:
             R['on'] = True; L['ep']['l1a'] += 1; L['l1a_dates'].append(R['start'] * 60); del L['l1a_dates'][:-30]
             _note(L, 'l1a', (em + 1) * 60, minutes=R['n'], gap_bp=round(R['mg'], 1))
@@ -149,8 +167,9 @@ def counts(L):
 
 
 def counts_vec(em, bo, bh, bl, bc, ao, ah, al, ac, bs, bn):
-    """the same counts computed over whole arrays (numpy), as the venue note's check and GV Q3 computed them: the reference the online ladder is
-    tested against. Arrays on a full minute grid (NaN where a source has no minute)."""
+    """the same counts computed over whole arrays (numpy): the reference the online ladder is tested against. Arrays on a full minute grid (NaN
+    where a source has no minute). Every gap against both references with the same sign, as the design writes it; l1a_one_ref is a side figure:
+    the count of the one-reference reading (the gap to Bitstamp alone) behind the design's stated 12."""
     import numpy as np, warnings
     warnings.simplefilter('ignore', RuntimeWarning)
     n = len(em); nh = n // 60
@@ -160,8 +179,9 @@ def counts_vec(em, bo, bh, bl, bc, ao, ah, al, ac, bs, bn):
     for i in range(nh):
         w = rh[max(0, i - 24):i]; w = w[np.isfinite(w)]
         if len(w) >= 6: rr[i] = np.median(w)
-    gn = (mid[:nh * 60] / (bn[:nh * 60] * np.repeat(rr, 60)) - 1) * 1e4
-    Hg = np.nanmedian(g[:nh * 60].reshape(nh, 60), axis=1); Hn = np.nanmedian(gn.reshape(nh, 60), axis=1); Hs = np.nanmedian(spr[:nh * 60].reshape(nh, 60), axis=1)
+    gn = np.full(n, np.nan); gn[:nh * 60] = (mid[:nh * 60] / (bn[:nh * 60] * np.repeat(rr, 60)) - 1) * 1e4
+    Hg = np.nanmedian(g[:nh * 60].reshape(nh, 60), axis=1); Hn = np.nanmedian(gn[:nh * 60].reshape(nh, 60), axis=1); Hs = np.nanmedian(spr[:nh * 60].reshape(nh, 60), axis=1)
+    near = np.where(np.isfinite(g) & np.isfinite(gn) & ((g > 0) == (gn > 0)), np.minimum(np.abs(g), np.abs(gn)), -1.)          # same_side(), minute by minute
 
     def episodes(cond, merge_h=MERGE_H):
         idx = np.where(np.nan_to_num(cond, nan=0).astype(bool))[0]; eps = []
@@ -175,7 +195,8 @@ def counts_vec(em, bo, bh, bl, bc, ao, ah, al, ac, bs, bn):
         for i in range(len(c)): run[i] = run[i - 1] + 1 if (c[i] and i) else c[i]
         return run >= k
     both = ((Hg > L1B_BP) & (Hn > L1B_BP)) | ((Hg < -L1B_BP) & (Hn < -L1B_BP))
-    nd = n // 1440; D = np.nanmedian(g[:nd * 1440].reshape(nd, 1440), axis=1)
+    nd = n // 1440; D = np.nanmedian(g[:nd * 1440].reshape(nd, 1440), axis=1); Dn = np.nanmedian(gn[:nd * 1440].reshape(nd, 1440), axis=1)
+    day = ((D > L2A_DAY_BP) & (Dn > L2A_DAY_BP)) | ((D < -L2A_DAY_BP) & (Dn < -L2A_DAY_BP))
     flat = (bo == bh) & (bh == bl) & (bl == bc) & (ao == ah) & (ah == al) & (al == ac)
     prev_same = np.r_[False, (bc[1:] == bc[:-1]) & (ac[1:] == ac[:-1])]
     st = flat & prev_same & np.isfinite(bc) & np.isfinite(ac)
@@ -186,9 +207,11 @@ def counts_vec(em, bo, bh, bl, bc, ao, ah, al, ac, bs, bn):
             while j + 1 < n and st[j + 1]: j += 1
             runs.append((i, j)); i = j + 1
         else: i += 1
-    l1a = [a for a, b in runs if b - a + 1 >= L1A_MIN and np.isfinite(g[a:b + 1]).any() and np.nanmax(np.abs(g[a:b + 1])) >= L1A_BP]
-    return dict(l1a=len(l1a), l1b=len(episodes(both)), l1c=len(episodes(consec(Hs > L1C_BP, L1C_H))), l2a=int((np.abs(D) > L2A_DAY_BP).sum()) + len(episodes(consec(both, L2A_RUN_H))),
-                l1a_dates=[int(em[a]) * 60 for a in l1a], max_daily_median_bp=round(float(np.nanmax(np.abs(D))), 2), stale_share=round(float(st.mean()), 4))
+    long_ = [(a, b) for a, b in runs if b - a + 1 >= L1A_MIN]
+    l1a = [a for a, b in long_ if near[a:b + 1].max() >= L1A_BP]
+    one = [a for a, b in long_ if np.isfinite(g[a:b + 1]).any() and np.nanmax(np.abs(g[a:b + 1])) >= L1A_BP]
+    return dict(l1a=len(l1a), l1b=len(episodes(both)), l1c=len(episodes(consec(Hs > L1C_BP, L1C_H))), l2a=int(day.sum()) + len(episodes(consec(both, L2A_RUN_H))),
+                l1a_dates=[int(em[a]) * 60 for a in l1a], l1a_one_ref=len(one), max_daily_median_bp=round(float(np.nanmax(np.abs(D))), 2), stale_share=round(float(st.mean()), 4))
 
 
 # ---------------------------------------------------------------- L2b, L2c, L3 (the engine's keyless job hands the answers in)
@@ -227,37 +250,109 @@ def l2b_step(W, resp, now):
     return W['l2b']
 
 
-LAST_RE = re.compile(r'last\s+update[d]?\s*[:\-]?\s*([^\n<]{4,40})', re.I)
+# L2c reads what a visitor of a legal page sees. The page carries every document three times (its visible text and two copies inside scripts), so
+# scripts are dropped and each paragraph is one line. A document starts with its title line and then its own dated line: "Last update: <date>".
+LAST_RE = re.compile(r'^last\s+updated?\s*[:\-\u2013\u2014]?\s*(.{6,40})$', re.I)
 NOTICE_RE = re.compile(r'withdrawal[- ]only|wind[- ]down|winding down|cease (?:all )?operations|suspend(?:ed|s)? all (?:trading|services)', re.I)
+_DROP = re.compile(r'<!--.*?-->|<(script|style|noscript|template)\b.*?</\1\s*>', re.S | re.I)
+_BLOCK = re.compile(r'<(?:/?(?:p|div|br|hr|h[1-6]|li|ul|ol|tr|td|th|table|section|article|header|footer|main|nav|aside|button|summary|details|dl|dt|dd|blockquote|title)\b)[^>]*>', re.I)
+_MONTHS = {m: i + 1 for i, m in enumerate(('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'))}
+LEGAL_V = 2; NOTICES_MAX = 3000
 
 
-def last_updates(text):
-    """the "Last update" dates of a legal page, in their order (one per entity section)"""
-    return [re.sub(r'\s+', ' ', m.group(1)).strip(' .,') for m in LAST_RE.finditer(text or '')]
+def page_lines(text):
+    """the visible paragraphs of a page, one a line (a page with no tags: its own lines)"""
+    t = str(text or '')
+    if re.search(r'<(?:html|body|div|p|br)\b', t, re.I):
+        t = _DROP.sub(' ', t); t = _BLOCK.sub('\n', re.sub(r'\s+', ' ', t)); t = re.sub(r'<[^>]*>', '', t)
+    t = html.unescape(t).replace('\xa0', ' ')
+    return [x for x in (re.sub(r'\s+', ' ', y).strip() for y in t.split('\n')) if x]
+
+
+def date_of(s):
+    """an ISO date when the text is a date and nothing else ('March 4, 2026', '3rd of February, 2025', '2026-05-10'), else None"""
+    x = re.sub(r'(\d)(?:st|nd|rd|th)\b', r'\1', str(s or '').lower()); x = re.sub(r'\s+', ' ', re.sub(r'\bof\b|[,.]', ' ', x)).strip()
+    m = re.fullmatch(r'(\d{4})-(\d{1,2})-(\d{1,2})', x)
+    if m: y, mo, d = (int(z) for z in m.groups())
+    else:
+        m = re.fullmatch(r'(\d{1,2}) ([a-z]{3,9}) (\d{4})', x); n = re.fullmatch(r'([a-z]{3,9}) (\d{1,2}) (\d{4})', x)
+        if m: d, mo, y = int(m.group(1)), _MONTHS.get(m.group(2)[:3]), int(m.group(3))
+        elif n: d, mo, y = int(n.group(2)), _MONTHS.get(n.group(1)[:3]), int(n.group(3))
+        else: return None
+    if not mo or not (1 <= mo <= 12 and 1 <= d <= 31 and 2000 <= y <= 2100): return None
+    return f'{y:04d}-{mo:02d}-{d:02d}'
+
+
+def legal_docs(text):
+    """the dated documents of a legal page, in their order: [dict(key, title, date, intro)]. A document is a line that is "Last update" and a date
+    and nothing else (a sentence that speaks of the "Last updated" date is prose); its title is the line before it, intro the first full
+    sentence after it (it tells two documents of the same title apart, for the owner). key = the title and its number among the same titles."""
+    L = page_lines(text); out = []; n = {}
+    for i, x in enumerate(L):
+        m = LAST_RE.match(x); d = date_of(m.group(1)) if m else None
+        if d is None: continue
+        ttl = (L[i - 1] if i else '')[:90]; n[ttl] = n.get(ttl, 0) + 1; nx = L[i + 1:i + 13]
+        out.append(dict(key=f'{ttl}#{n[ttl]}', title=ttl, date=d, intro=next((y for y in nx if len(y) >= 60), nx[0] if nx else '')[:110]))
+    return out
+
+
+def notices(text):
+    """the sentences of a page that speak of withdrawal-only, a wind-down or a suspension: {fingerprint: the sentence}. Such words are ordinary
+    clauses of a legal page: only a sentence that was not there before says something (l2c_step)"""
+    out = {}
+    for x in page_lines(text):
+        if not NOTICE_RE.search(x): continue
+        for s in re.split(r'(?<=[.;!?])\s+', x):
+            if NOTICE_RE.search(s): out[hashlib.sha1(re.sub(r'\W+', ' ', s.lower()).strip().encode('utf-8')).hexdigest()[:12]] = s[:400]
+    return out
 
 
 def l2c_step(W, name, text, now):
-    """a change of a page's "Last update" lines (the first reading is the baseline), or a withdrawal-only / wind-down text: returns the change or None"""
-    if text is None: return None
-    lu = last_updates(text); key = 'l2c_' + name; old = W.get(key)
-    notice = bool(NOTICE_RE.search(text or ''))
-    W[key] = lu; W[key + '_t'] = float(now)
-    ch = None
-    if old is not None and lu and lu != old: ch = dict(page=name, old=old[:6], new=lu[:6])
-    if notice and not W.get(key + '_notice'): ch = dict(ch or dict(page=name), notice=True)
-    W[key + '_notice'] = notice
-    return ch
+    """one reading of a legal page (name). The first reading that shows a dated document is the baseline and says nothing. After it: a document
+    whose date changed, a document added or removed, and a notice sentence that was not there before. Returns dict(page, changed, added, removed,
+    notices) or None. A page that could not be read, or that shows no dated document, changes nothing and is counted (fail): 'not read' is
+    said to be so, it never passes as 'no change'."""
+    P = W.setdefault('legal', {}).setdefault(name, {})
+    docs = legal_docs(text) if text else []
+    if not docs: P['fail'] = int(P.get('fail') or 0) + 1; return None
+    cur = {x['key']: x for x in docs}; nt = notices(text); old = P.get('docs') if P.get('v') == LEGAL_V else None; seen = set(P.get('notices') or ()) if old is not None else None
+    P.update(v=LEGAL_V, fail=0, t=float(now), docs={k: dict(title=x['title'], date=x['date'], intro=x['intro']) for k, x in cur.items()}, notices=sorted((seen or set()) | set(nt))[:NOTICES_MAX])
+    if old is None: P['since'] = float(now); return None
+    pub = lambda x, **k: dict(title=x.get('title'), intro=x.get('intro'), **k)
+    ch = dict(page=name, changed=[pub(x, old=old[k]['date'], new=x['date']) for k, x in cur.items() if k in old and old[k].get('date') != x['date']],
+              added=[pub(x, new=x['date']) for k, x in cur.items() if k not in old], removed=[pub(x, old=x.get('date')) for k, x in old.items() if k not in cur],
+              notices=[s for h, s in nt.items() if h not in seen])
+    return ch if any(ch[k] for k in ('changed', 'added', 'removed', 'notices')) else None
+
+
+def l2c_na(W):
+    """the legal pages that were not read at the last try (n/a: L2c says nothing about them)"""
+    return sorted(k for k, P in (W.get('legal') or {}).items() if int(P.get('fail') or 0) > 0 or P.get('v') != LEGAL_V)
+
+
+def l2c_text(ch, url=''):
+    """what the owner is told of a change (Hebrew): which documents of the page changed, by their own titles, and the question whether one of them is
+    theirs. The bot does not know which document applies to the account and does not say one."""
+    nm = lambda x: f"«{x.get('title') or 'ללא כותרת'}»" + (f" ({x['intro'][:70]}…)" if x.get('intro') else '')
+    P = [f"{nm(x)}: עודכן, {x.get('old')} ← {x.get('new')}" for x in ch.get('changed') or []] + [f"{nm(x)}: מסמך חדש ({x.get('new')})" for x in ch.get('added') or []] \
+        + [f"{nm(x)}: הוסר מהעמוד" for x in ch.get('removed') or []]
+    out = ''
+    if P: out = 'בעמוד של הזירה' + (f' ({url})' if url else '') + ': ' + ' · '.join(P[:8]) + ('' if len(P) <= 8 else f' · ועוד {len(P) - 8}') + \
+        '. בעמוד כמה מסמכים נפרדים, אחד לכל ישות של הזירה: בדוק אם אחד מאלה הוא המסמך שחל על החשבון שלך. אם כן, קרא מה השתנה; אם לא, אין מה לעשות.'
+    if ch.get('notices'):
+        out += (' ' if out else '') + 'משפט שלא היה קודם בעמוד' + (f' ({url})' if url and not P else '') + ', על משיכה בלבד או סגירה: ' + ' · '.join(f'"{s[:220]}"' for s in ch['notices'][:3]) + \
+            '. משפט כזה הוא לרוב סעיף רגיל. קרא אותו: רק אם זו הודעה רשמית של הזירה על השעיה או סגירה שחלה עליך, הפסק לסחור ומשוך הכול. ' + CHECKLIST
+    return out
 
 
 def l3_step(W, l2a, l2b, pairs, now):
-    """L3: L2a and L2b together for 24 hours, BTC-USD gone from get_pairs_info (pairs: the set of pair names, None when the read failed), or a
-    wind-down notice"""
+    """L3, from measured facts only: L2a and L2b together for 24 hours, or BTC-USD gone from get_pairs_info (pairs: the set of pair names, None when
+    the read failed). It clears when they do."""
     both = bool(l2a and l2b)
     W['l3_both_since'] = (W.get('l3_both_since') or float(now)) if both else None
     why = []
     if both and float(now) - float(W['l3_both_since']) >= L3_H * 3600: why.append('L2a + L2b יממה')
     if pairs is not None and len(pairs) > 10 and 'BTC-USD' not in pairs: why.append('BTC-USD לא ברשימת הצמדים')
-    if any(W.get(k) for k in W if str(k).endswith('_notice')): why.append('הודעת משיכה בלבד / סגירה')
     W['l3'] = bool(why); W['l3_why'] = ', '.join(why) or None
     return W['l3']
 
