@@ -253,6 +253,8 @@ def deviations(text):
     if sorted(out) != list(range(1, len(out) + 1)): raise ValueError(f'the ids of the deviations are not 1..n: {sorted(out)}')
     return [(f'D-V12-L2-{n}', out[n]) for n in sorted(out)]
 
+LAST = 16         # the last deviation that existed at the acceptance run of 2026-12-23. A later component of L2 may add its own entry: it touches no row of this
+                  # record unless TOUCHES names one, and is listed as added after it (the runner as it ran is in the commit of the acceptance record)
 TOUCHES = {       # the rows of the record that each deviation touches
     1: ('L2-2', 'L2-7', 'L2-14', 'A1', 'A2', 'A2b', 'A3', 'A3b', 'A3c', 'A5', 'A10', 'S3-guard'), 2: ('L2-23', 'L2-23-as-written'), 3: ('L2-16', 'L2-18', 'K3', 'K5'), 4: ('A4', 'A4-fixedb-as-written', 'L2-13'), 5: ('L2-4', 'L2-5', 'L2-6', 'L2-13', 'A4', 'L2-rules'),
     6: ('L2-4', 'L2-4-before-value-as-written'), 7: ('L2-5', 'SPA-audit'), 8: ('L2-7',), 9: ('S3-guard', 'L2-14', 'L2-15'), 10: ('L2-16', 'L2-20', 'K5', 'K8'), 11: ('L2-22',), 12: ('L2-rules', 'K6'),
@@ -478,9 +480,10 @@ class Accept:
         p = self.owner_file(); D = deviations(open(p, encoding='utf-8').read()); out = []
         for did, title in D:
             n = int(did.rsplit('-', 1)[1]); t = TOUCHES.get(n)
+            if n > LAST and t is None: out.append(dict(id=did, title=title, checks=[], decided_by_reading=[], added_after='L2 acceptance')); continue
             if not t or (rows is not None and any(x not in rows for x in t)): raise ValueError(f'{did}: the rows it touches are not listed, or one does not exist: {t}')
             out.append(dict(id=did, title=title, checks=list(t), decided_by_reading=[x for x in t if rows and rows[x].get('as_written')]))
-        if len(TOUCHES) != len(D): raise ValueError(f'{len(TOUCHES)} deviations have a list of rows, {len(D)} are in L2_OWNER_SESSION.md')
+        if not set(TOUCHES) <= set(range(1, len(D) + 1)): raise ValueError(f'{len(TOUCHES)} deviations have a list of rows, {len(D)} are in L2_OWNER_SESSION.md')
         return dict(item='the deviations of batch L2 (PREREG-2 2.14), from L2_OWNER_SESSION.md', source_sha256=sha(p), deviations=out, note='checks: the rows of the acceptance record that the deviation touches; decided_by_reading: the as-written results it records. The full text of each is in L2_OWNER_SESSION.md')
 
     # ------------------------------------------------------------------ the whole run

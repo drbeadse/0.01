@@ -196,17 +196,18 @@ def t_runner(R):
     R.run('ACC-trace', 'the lib files that an S3 check rests on are found while it runs', trace)
 
     def devs():
-        txt = open(os.path.join(l2t.R12, 'L2_OWNER_SESSION.md'), encoding='utf-8').read(); D = A.deviations(txt); ids = [d for d, _ in D]; touched = {f'D-V12-L2-{n}' for n in A.TOUCHES}
+        txt = open(os.path.join(l2t.R12, 'L2_OWNER_SESSION.md'), encoding='utf-8').read(); D = A.deviations(txt); ids = [d for d, _ in D]; touched = {f'D-V12-L2-{n}' for n in A.TOUCHES}; first = set(ids[:A.LAST]); later = [d for d in ids if d not in touched]
         rows = {**{i: {} for i in A.ITEMS}, **{i: {} for i in A.ACHECKS}, **{i: {} for i in A.OTHER}, **{i: {} for i in A.KEYED}, **{i: {} for i in A.BESIDE}, 'SPA-audit': {}}; known = all(x in rows for v in A.TOUCHES.values() for x in v)
         bad = {}
         for nm, t in (('an entry that is missing', txt.replace('## D-V12-L2-6:', '## (removed):')), ('one given twice', txt + '\n## D-V12-L2-6: again\n')):
             try: A.deviations(t); bad[nm] = 'read'
             except ValueError: bad[nm] = 'ValueError'
         more = [d for d, _ in A.deviations(txt + f'\n**D-V12-L2-{len(D) + 1} (K9 (a): a title in brackets).**\n')][-1] == f'D-V12-L2-{len(D) + 1}'; t14 = dict(D).get('D-V12-L2-14')
-        ok = len(ids) >= 16 and touched == set(ids) and known and set(bad.values()) == {'ValueError'} and more and t14 == 'L2-1 (d): the months of the klines' and all(t and not t.endswith('**') for _, t in D)
-        return ok, f"{len(ids)} entries in L2_OWNER_SESSION.md, numbered 1 to {len(ids)}, each with the rows it touches {touched == set(ids)}, all rows of the record {known}; {bad}"
+        ok = len(ids) >= 16 == A.LAST and first <= touched <= set(ids) and known and set(bad.values()) == {'ValueError'} and more and t14 == 'L2-1 (d): the months of the klines' and all(t and not t.endswith('**') for _, t in D)
+        return ok, f"{len(ids)} entries in L2_OWNER_SESSION.md, numbered 1 to {len(ids)}, the first {A.LAST} each with the rows it touches {first <= touched}, all rows of the record {known}; added after the acceptance run: {later}; {bad}"
     def owner_file():
         o = {}; T = Trial('owner'); rc = T.go(); rec, _ = T.record(); d = A.load(os.path.join(T.out, 'L2_deviations.json')); real = os.path.join(A.HERE, 'L2_OWNER_SESSION.md'); o['one entry per deviation, from the copy made at the start'] = rc == 0 and d['source_sha256'] == rec['owner_session_file_sha256'] == A.sha(real) and [x['id'] for x in d['deviations']] == rec['deviations'] and T.run.owner_file() != real; T.clear()
+        o['an entry after the acceptance run is listed as such, with no row'] = all((x.get('added_after') == 'L2 acceptance') == (not x['checks']) == (int(x['id'].rsplit('-', 1)[1]) not in A.TOUCHES) for x in d['deviations'])
         with patched(A, 'TOUCHES', {n: v for n, v in A.TOUCHES.items() if n != 16}):
             T = Trial('owner')
             try: T.go(); o['an entry without its rows'] = False
