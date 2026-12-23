@@ -55,6 +55,7 @@ V0.06: שלושה דברים חדשים שאפשר להגדיר
        ant auth login   # or set ANTHROPIC_API_KEY
    התקרה החודשית ב-config.json: aisuper.budget_usd_month (ברירת מחדל 2$). aisuper.on=false מכבה.
    אם Claude Code שלך מזהיר ש-/login שלו פג, הרץ /login לפני ההמשך: אחרת הוא עלול לעבור להתחברות הזו בלי לשאול.
-3. בדיקה אוטומטית ב-GitHub (CI): הקובץ .github/workflows/tests.yml מריץ את כל הבדיקות בכל push למאגר. בלי מפתחות ובלי אינטרנט
-   מעבר לשרתים מדומים.
+3. בדיקה אוטומטית ב-GitHub (CI): הקובץ .github/workflows/tests.yml מריץ את כל הבדיקות פעם אחת בכל דחיפה ל-pull request ופעם אחת
+   בכל דחיפה ל-main. בלי מפתחות ובלי אינטרנט מעבר לשרתים מדומים. ריצה אחת לוקחת כשעה. במאגר פרטי בחשבון GitHub חינמי יש 2,000 דקות
+   בחודש, כלומר כ-28 ריצות; דחיפה חדשה לאותו pull request עוצרת את הריצה הקודמת.
 ריצה ארוכה לפני שמגדילים סכום: python tests\soak_engine.py 24 (24 שעות; הדוח ב-tests\soak_report.json).

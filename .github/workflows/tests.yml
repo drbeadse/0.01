@@ -1,18 +1,25 @@
-# V0.06: the package's own check on every push (mock servers on 127.0.0.1 only: no internet, no keys, no real orders)
+# V0.06: the package's own check (mock servers on 127.0.0.1 only: no internet, no keys, no real orders)
 # V0.11 stage 1 (MB1B): plus the development-rule bots of BTC_Bot_Live/tools/ci/ (standard library only; each one 'report' or 'block' in
 # tools/ci/rules.toml; none edits code, uploads anything or opens state/ or secrets/). The checkrun step is kept as it was, run under the
 # temporary-directory leak check (D9); the bots run after it, each on its own, so a finding of one never hides the test run's result.
 # The privacy scanner reads the whole repository (research_notes/ and reports/ too) on every run of this job.
+# When it runs (2026-12-23, the repository becomes private: the free plan gives a private repository 2,000 minutes a month and one run takes
+# 60 to 70): once for each push to a pull request, and once for a push to main. Before, a push to a branch with an open pull request started
+# two runs of the same code. A newer push to the same pull request stops the older run, and the time limit is about twice a normal run.
 name: tests
 on:
   push:
+    branches: [main]
     paths: ['BTC_Bot_Live/**', '.github/workflows/tests.yml']
   pull_request:
-    paths: ['BTC_Bot_Live/**']
+    paths: ['BTC_Bot_Live/**', '.github/workflows/tests.yml']
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   checkrun:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 150
     defaults:
       run:
         working-directory: BTC_Bot_Live
