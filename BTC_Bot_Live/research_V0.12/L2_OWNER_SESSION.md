@@ -334,3 +334,47 @@ The program screen tests MV1 against zero and leaves out its margin of 1 point a
 - **(c) CMR's hurdle in bp.** δ\* is 0.15 σ_rem, so its size in bp grows with σ̄. The hurdle in bp can bind in the cells at 2.5% a day alone. The table prints δ\* and the MDE80 in bp per event.
 - **(d) MV1.** With 2 bp a side and the 0.3% floor its two ladders were identical in every smoke world. If this holds in the full run too, MV1 is an estimate whatever MV0 says.
 - **(e) TFR inherits D-V12-L2-18 (e).** Its per-frame mean gain varies more between PW worlds than its own standard error says, so a part of its passes in PW are false ones. The rate at effect 0 is printed for each PW cell and for HW, and the power under Holm with κ beside.
+
+**Owner's session on D-V12-L2-21 (2026-12-23, 15:54:22 UTC; C1's full run has started and has no output yet, no L2.P value exists).** The twelve readings stand, unless the independent check of C2 finds one against the text; then the text binds and the reading is corrected before the run.
+
+- **Reading 3.** More worlds only for cells whose own power is within 2 SE of 0.5: a cell far below 0.5 already decides the label, a cell far above cannot. The table prints the world count of every cell.
+- **Reading 7.** With and without MV1, the lower power binding, is the stricter reading.
+- **Reading 8.** Leaving out cells in which MV1's two ladders never differ follows the answer to D-V12-L2-18 (d). Those cells are named in the table, so that nobody reads their absence as power.
+- **Consequences (a) to (e)** are recorded as they are. An arm that falls below the power gate because of its registered bar or κ becomes an estimate; no bar and no κ is changed for it afterwards.
+
+**Owner's session on the check of C2 (2026-12-23, 16:23:12 UTC; C1's full run is under way without an output, no L2.P value exists).** The check found two serious and seven minor points. Both serious ones are faults of the code against the text (CMR was centred on two world types; a cut of the minimum pass could not finish) and are repaired. Decisions:
+
+- **HV2's two sides.** Each side has its own corrected critical value, as L2.C and section 7 say (the 2.5th and the 97.5th null percentile); the factor of the estimate's side is used, also in batch HV. The larger factor on both sides is a reading. L2.C's program screen uses the larger one, which is stricter there; it stays as it runs.
+- **SR** gives the power at δ\* only, as L2.P says. The grid of effects and the MDE80 come from the other world types; this corrects reading 12.
+- **A world whose statistic cannot be formed** (a variance of 0, a phase or window without an event) is no pass, stays in the count and is named in the table. Any other value that is not finite stops the run.
+- **Consequence (f), CMQ.** On the synthetic worlds the state hardly moves the quantiles, so the differential has almost no noise and the measured power is close to 1. PREREG planned with a dispersion of 0.3 to 0.8 and a power of 0.11 to 1.00. The label follows the registered rule; beside it the table prints the power at dispersions of 0.3, 0.55 and 0.8 and the dispersion that would bring it to 0.5. The label is quoted only together with these readings, and batch CM prints the dispersion of the real data beside its result.
+
+**D-V12-L2-22 (C2, L2.P; added by C2's repair round after its check, 2026-12-23): how the owner's session's decisions on the check are built, the details they leave open, and two more consequences of the text as written. Fixed before the full run; no L2.P value exists (the smoke run's numbers are in cache/dev/C2/ and are not results). For the owner's session to confirm before the full run.**
+
+*Corrections to D-V12-L2-21.*
+
+1. **CMR** (reading 5). The code had centred CMR on PW and W0. Its registered cells, the hurdle in bp, the phase means, the power after the gate and the rule for added worlds now use the statistic as it is. The centred daily average is the reading beside, on PW and W0.
+2. **SR** (reading 12). SR is evaluated at δ\* and at no other effect. The grid of effects and the MDE80 come from the arm's other world types, and the arm's row names them. A cell of SR says that no MDE80 is printed. MV1's equivalence reading (effects near 0) is not computed on SR either.
+3. **HV2's IR** (reading 12) divides by the tracking error in the gate state that binds, no longer by the mean over the six states.
+4. **HV2's κ** (reading 6). The factor of the estimate's side is used, for the arm itself and where it is a companion in the family's Holm test. The larger factor on both sides is a reading beside.
+
+*Details that the decisions leave open.*
+
+5. **Worlds without a test.**
+   - A frame world in which one member has a variance of 0 or a phase without an event is no pass for every member of the family, because the family's test needs all members jointly. It is left out of the pooled critical values and stays in every count.
+   - A window (S1i, S2 or an S3 segment) without an event concerns CMR alone, the only family without a value on every day. Only that member does not pass; for an S3 segment, only at its σ̄.
+   - HV2 has no test in a gate state whose gate never closes in S1i or S2.
+   - The table names these worlds by number per arm, cell and gate state, and the arm's row names every cell in which they are more than 1%.
+   - Any other value that is not finite stops the run at the unit that holds it, not at the end.
+6. **After a cut of the minimum pass** (L2.B, rule (b)).
+   - No added worlds start for any arm.
+   - An arm short of its minimum is judged on PW alone. Its distance from 0.5 is measured with the SE that a rate of 0.5 has, because a rate of 0 or 1 over a few worlds shows no error.
+   - If a PW cell has no world at all, the arm is an estimate, because the smallest power over the grid is not known. An arm without any world is an estimate too; TWF stays 'forward-descriptive'.
+   - Every arm and cell that a cut left out has a row that says so. K9 accepts such a row only beside the recorded cut.
+7. **Budget.** The runner writes the CPU time that each start has really used, its running workers included, to `spent.json` every ten seconds. The 30 core-hours are compared with the sum over all starts. This replaces the estimated cost of a lost unit by its measured one; at most the last ten seconds before a kill are missing.
+8. **CMQ at the planning dispersions** (consequence (f)). The noise of the differential is multiplied by one factor per cell, so that the cell's mean dispersion is the target. Rule, worlds and n stay the same. The readings use PW and W0 (PW alone after a cut), whose cells are centred. SR is left out: it has no centre, and the factor would also scale a mean that nobody may look at. The dispersion with power 0.5 is read on the line through 24 dispersions from 0.025 to 4.
+
+*Consequences of the text as written. Nothing is changed.*
+
+- **(g) CMR's power contains its lean.** On PW and W0 the daily average that the in-sample run computes leans towards the predicted side at effect 0 (consequence (c) of D-V12-L2-18). Without centring, this lean helps to pass, so CMR's power is higher and its MDE80 smaller than those of the centred reading. The table prints the mean and the pass rate at effect 0 for every cell of PW and W0. CMR's label should be quoted together with the centred reading.
+- **(h) HV1's and HV2's power has a ceiling.** In a falling market a ladder often stays fully invested and never differs from its matched twin. Such a world has no test and is no pass at any effect, so the power of a cell can never exceed the share of its worlds that have a test. In the smoke worlds this share was below one half in the PW cells with a drift of -40% a year. If the full run shows the same, HV1 and HV2 are estimates for this reason alone, whatever their bars and κ are, and their MDE80 is 'not reached on the grid'. The table prints the share for every cell; for HV1, power divided by that share is the power among the worlds with a test.
