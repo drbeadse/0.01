@@ -4,10 +4,18 @@ smoke page), L2-16 (the snapshot by the import-graph walk and its A8 analogue, K
 check; subprocess patched to raise; the K4 record), L2-18 (the register byte copy and its counts, K3) and L2-20 (lib.frame28 and the
 phase grids: the merge identity on synthetic minutes, bit equality with Store.frame, K8), each as the L2.1 table writes it.
 
-Run: python3 -I tests_l2/test_r3.py   (from research_V0.12; no network: the fixture server listens on 127.0.0.1, every socket elsewhere is
+Run: python3 -I tests_l2/test_r3.py [L2-16 L2-18 L2-17 L2-20 L2-7 S3] [--s3-batch=<batch>] [-k=<id>,<id>] [-x=<id>]   (from research_V0.12;
+no network: the fixture server listens on 127.0.0.1, every socket elsewhere is
 patched to raise where a check needs it). The checks of the single final runs (out/app_snapshot_k5.json, out/register_k3.json,
 out/frame28_k8.json, out/l2_k4.json, out/venue_api_terms.json, out/smoke_pages.json) read those files and their .sha256; a final run
 that has not happened yet is reported DEFERRED. Identity checks on stored data print booleans, counts and maximum differences only.
+
+S3 (D-V12-L2-1; D-V12-L2-16). One registered check of this file needs S3 data: L2-7d-S3, 'B6's OKX lending parses identically' on every
+row that B6 stored (43,871; the pages run into S3). It runs once, in the acceptance run (--s3-batch='L2 acceptance', through l2t.run_s3),
+and counts as one test in K. Every other run prints it DEFERRED; L2-7d, the same comparison on the rows before 2025-12-09, is an
+additional check that runs every time, and L2-7d-S3-dry runs the check's code on synthetic pages. The stored pages are byte copies under
+cache/ref/okx_lending with their hashes (raw venue data: not under version control).
+A machine without the gitignored data (a clean checkout) prints DEFERRED for the checks that need them, not a failure (finding B-11).
 Development results go to cache/dev/tests_l2/test_r3.json; temporary files to cache/tmp/tests_l2/r3/."""
 import sys; sys.dont_write_bytecode = True       # no __pycache__ in the research folder
 import ast, contextlib, csv, datetime as dt, glob, hashlib, http.server, io, json, os, re, shutil, socket, subprocess, threading, time
@@ -19,6 +27,7 @@ import lib
 UTC = dt.timezone.utc
 TMP3 = os.path.join(l2t.TMPD, 'r3')
 SMOKE_HOSTS = ('trade.cex.io', 'www.okx.com')
+S3_BATCH = [None]                    # the batch named with --s3-batch=<batch> (the acceptance run); None: L2-7d-S3 is not run here
 SECTION3_MODULES = ('minmove', 'hvgate', 'harvest', 'registry', 'learn28', 'seqtest', 'candlex', 'costs', 'measure', 'rangemodel', 'livebot', 'tf28', 'histstore', 'trials')
 R16 = {'F-CRASH': 31, 'F-SLEEVE': 36, 'F-RISK': 75, 'F-FALLBACK': 68, 'F-CORECLAIM': 12, 'F-EXEC': 17, 'F-SHORT': 2, 'F-VOL': 49, 'F-DIST': 63,
        'F-MULTI': 11, 'descriptive': 6, 'deterministic': 250, 'vault_2025': 29, 'infrastructure': 29}
@@ -40,6 +49,18 @@ def out_file_ok(name):
     ok = os.path.exists(h) and open(h).read().split()[0] == lib.sha256_file(p)
     return True, ok, json.load(open(p, encoding='utf-8'))
 
+
+def runs_of_record(what, path=None):
+    """(the register holds the two runs of record of a check, [(key, [its statuses])]) from the lines whose name holds `what`, by key in the
+    order of their first line. The first run and the fix round's run each have the lines registered and passed. A later step may run the
+    check again (the acceptance run does): its key is not judged here, only that its first line is its registration. Last fix round
+    (finding B-3 of the re-check): the first version asked for exactly four lines, so any rerun of K5 or K8 would have failed this file from then on."""
+    runs = {}
+    for r in (json.loads(x) for x in open(path or lib.REGISTER, encoding='utf-8') if x.strip()):
+        if what in str(r.get('name', '')): runs.setdefault(r['key'], []).append(r)
+    st = [(k, [r['status'] for r in v]) for k, v in runs.items()]
+    pid = all(str(r.get('prereg', '')).startswith('research_V0.12/PREREG.md#') for v in list(runs.values())[:2] for r in v)
+    return len(st) >= 2 and all(s_ == ['registered', 'passed'] for _, s_ in st[:2]) and all(s_[0] == 'registered' for _, s_ in st) and pid, st
 
 @contextlib.contextmanager
 def patched(obj, name, value):
@@ -109,13 +130,17 @@ class Fixture:
                        '/redir-https-out': 'https://example.com/landed', '/redir-loop': f'http://127.0.0.1:{fx.port}/redir-loop?n={c}',
                        '/redir-post': f'http://127.0.0.1:{fx.port}/ok?via=post'}.get(k)
                 if loc: code = 302
-                payload = json.dumps(dict(path=k, n=c)).encode()
+                if k in fx.odd: code, loc = fx.odd[k]                 # last fix round (finding B-10): the redirects that urllib does not follow itself
+                payload = json.dumps(dict(path=k, n=c)).encode() if code != 304 else b''
                 self.send_response(code)
                 if loc: self.send_header('Location', loc)
                 if code == 429: self.send_header('Retry-After', '1')
                 self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(payload))); self.end_headers(); self.wfile.write(payload)
             do_GET = _go; do_POST = _go
-        self.srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); self.port = self.srv.server_address[1]
+        self.srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); self.port = q = self.srv.server_address[1]
+        self.odd = {'/r-file': (302, 'file:///etc/hostname'), '/r-data': (302, 'data:text/plain,x'), '/r-js': (302, 'javascript:alert(1)'), '/r-none': (302, None), '/r-none-307': (307, None),
+                    '/r-300': (300, f'http://127.0.0.1:{q}/ok?via=300'), '/r-304': (304, None), '/r-305': (305, f'http://127.0.0.1:{q}/ok?via=305'), '/r-no-url': (302, 'http://[bad/x'),
+                    '/r-user': (302, f'http://user:pw@127.0.0.1:{q}/ok?via=user'), '/r-backslash': (302, f'http://localhost:{q}\\@127.0.0.1:{q}/ok?via=backslash')}
         self.th = threading.Thread(target=self.srv.serve_forever, daemon=True); self.th.start()
     def url(self, path): return f'http://127.0.0.1:{self.port}{path}'
     def close(self): self.srv.shutdown(); self.srv.server_close()
@@ -177,33 +202,7 @@ def t_l2_7(R):
             return ok, f'a file already in the cache is returned ({q == p}) with sockets opened {len(hits)} and no log line {not os.path.exists(os.path.join(root, "downloads.jsonl"))}'
         R.run('L2-7c', 'a cached file makes no request', c)
 
-        def d():
-            v11log = os.path.join(l2t.V011, 'out', 'downloads.jsonl')
-            pages = [json.loads(x) for x in open(v11log) if 'lending-rate-history' in x]
-            src = os.path.join(lib.V011_DLCACHE)
-            have = [r for r in pages if os.path.isfile(os.path.join(src, r['file']))]
-            if len(have) != len(pages): return False, f'V0.11 cached lending pages present {len(have)} of {len(pages)} (read-only, {src})'
-            root = fresh('okx_b6')
-            for r in pages:
-                dst = os.path.join(root, 'dl', r['file']); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copyfile(os.path.join(src, r['file']), dst)
-            hash_ok = all(lib.sha256_file(os.path.join(root, 'dl', r['file'])) == r['sha256'] for r in pages)
-            with lib.dl_fixture(root), no_sockets() as hits: x = lib.okx_lending('USDT')
-            ts = lib.epoch_ms(x.index); ref = pd.read_csv(os.path.join(l2t.V011, 'cache', 'b6_okx_lending.csv'))
-            # S3 (D-V12-L2-1 item 4; L2 fix round of R3): B6's history runs past 2025-12-08. Without an open vault lib.okx_lending cuts its
-            # rows at 2025-12-08 and the stored csv is cut the same way here before anything is compared; under an open vault (the
-            # acceptance run) both sides are whole.
-            closed = lib.s3_batch() is None
-            if closed: ref = ref[ref.ts.values.astype(np.int64) < lib.epoch_ms(lib.S3[0])]
-            pre = bool(len(ts) and (not closed or ts.max() < lib.epoch_ms(lib.S3[0])))
-            same_ts = len(ts) == len(ref) and np.array_equal(ts, ref.ts.values.astype(np.int64))
-            same_v = same_ts and np.array_equal(x.rate.values, ref.rate.values) and np.array_equal(x.lendingRate.values, ref.lendingRate.values)
-            mx = float(max(np.abs(x.rate.values - ref.rate.values).max(), np.abs(x.lendingRate.values - ref.lendingRate.values).max())) if same_ts else None
-            ok = hash_ok and same_ts and same_v and not hits and pre
-            span = 'the rows before 2025-12-09 only (no vault open: both sides cut before the comparison)' if closed else f'every row (vault open: {lib.s3_batch()})'
-            return ok, (f"B6's {len(pages)} cached OKX lending pages (V0.11's download cache, hashes as logged {hash_ok}) parsed by V0.12's lib.okx_lending through lib.dl "
-                        f"with no socket ({len(hits)} opened), compared on {span}: {len(ts):,} hourly rows, time stamps equal to cache/b6_okx_lending.csv {same_ts}, "
-                        f"both rate columns equal {same_v} (max |difference| {mx}); no row of S3 on either side {pre}")
-        R.run('L2-7d', "B6's OKX lending parses identically (equality with research_V0.11/cache/b6_okx_lending.csv)", d)
+        t_lending(R)
 
         def e():
             root = fresh('dl_refused'); slept = []; res = {}
@@ -258,6 +257,36 @@ def t_l2_7(R):
                         f"{n_loop - 1} followed hops ({res['loop'][0]}); a redirected POST is not sent again ({res['post'][0]}); a 302 to the fixture host itself is followed "
                         f"{followed}; log lines (status, redirects, final_url, hosts, refused_target) as written {log_ok}; files cached {len(cached)} (the followed one only)")
         R.run('L2-7g', 'a redirect is checked like a first URL on every hop: a disallowed host raises before any socket to it; the log names the hops', g_redirect)
+
+        def j_odd():
+            # last fix round (finding B-10 of the re-check): the redirects that urllib hands back as errors (a target that is not http or
+            # https, no Location, a target that is no URL, 300, 304, 305) counted as transient errors: up to four requests to the first host,
+            # then status 'error' with no redirect in the log. And a target with user details or a backslash in its host part.
+            root = fresh('dl_odd_redirects'); res = {}; slept = []; seen0 = len(fx.log)
+            with lib.dl_fixture(root), only_local_sockets() as outside:
+                for k in fx.odd:
+                    try: lib.dl(fx.url(k), sleep=slept.append); res[k] = 'returned'
+                    except Exception as ex: res[k] = type(ex).__name__
+                try: lib.dl(fx.url('/r-none'), post=dict(a=1), sleep=slept.append); posted = 'returned'
+                except Exception as ex: posted = type(ex).__name__
+                log = [json.loads(x) for x in open(lib.DL_LOG)]
+                cached = os.path.isdir(os.path.join(root, 'dl', '127.0.0.1')) and bool(os.listdir(os.path.join(root, 'dl', '127.0.0.1')))
+            paths = [x['path'] for x in fx.log[seen0:]]; one = {k: paths.count(k) for k in fx.odd}; by = {r['url'].split(str(fx.port))[1]: r for r in log if r.get('post') is None}
+            refused = all(v == 'DownloadRedirectRefused' for v in res.values()) and posted == 'DownloadRedirectRefused'; once = all(n == (2 if k == '/r-none' else 1) for k, n in one.items()) and not slept
+            quoted = lambda k: (by[k]['refused_target'] or '').replace('%5C', '\\') == fx.odd[k][1] if fx.odd[k][1] else by[k]['refused_target'] is None
+            logged = len(log) == len(fx.odd) + 1 and all(r['status'] == 'redirect_refused' and len(r['attempts']) == 1 and r['final_url'] is None and r['hosts'] == ['127.0.0.1'] and len(r['redirects']) == 1 for r in log) \
+                and all(quoted(k) and by[k]['http'] == fx.odd[k][0] for k in fx.odd)
+            followed = [p_ for p_ in paths if p_.startswith('/ok')]
+            urls = {}
+            for u in ('https://user:pw' + '@www.okx.com/x', 'https://www.okx.com\\@example.com/x', 'https://www.okx.com /x', 'https://www.okx.com/x'):
+                try: lib._dl_check_url(u); urls[u] = 'allowed'
+                except RuntimeError as ex: urls[u] = str(ex).startswith('host not allowed')
+            first = list(urls.values()) == [True, True, True, 'allowed']
+            ok = refused and once and logged and not followed and not outside and not cached and first
+            return ok, (f"{len(res)} redirects that dl does not follow ({sorted(res)}): {sorted(set(res.values()))}, a POST without a Location {posted}; one request each, no retry and no wait {once} (before: up to four "
+                        f"requests, status 'error'); every line of the log 'redirect_refused' with its status and target {logged}; requests for a target {len(followed)}, sockets or lookups for another host {len(outside)}, "
+                        f"files cached {cached}; lib._dl_check_url refuses user details, a backslash and a blank in the host part and allows the plain host {first}")
+        R.run('L2-7j', 'every redirect that dl does not follow ends at once as DownloadRedirectRefused, logged with its target (file:, data:, javascript:, no Location, no URL, 300, 304, 305)', j_odd)
 
         def h_handler():
             hd = lib._DlRedirect(False, []); rq = lambda u, m='GET': __import__('urllib.request').request.Request(u, method=m, headers=lib.dl_headers('www.okx.com'))
@@ -362,6 +391,103 @@ def urllib_host(u):
     return urllib.parse.urlparse(u).hostname
 
 
+# ---- L2-7's identity check on B6's lending pages (D-V12-L2-16: 'It is not cut'). The registered check covers every row that B6 stored
+# (43,871), and the stored pages run into S3, so it is an S3 check: L2-7d-S3, once, in the acceptance run. The fix round of R3 had cut the
+# check to the rows before S3 (34,926) without saying so (finding B-2 of the re-check); that comparison stays as the additional check
+# L2-7d. The six runs of the repair phase that compared every row (2026-12-22, 09:05 to 10:42 UTC) belong to the 'L2' vault line.
+OKX_REF = os.path.join(lib.REAL_CACHE, 'ref', 'okx_lending')              # byte copies of V0.11's cached pages, laid out as lib.dl's cache (<host>/<name>); not a fixture: not under cache/tmp
+OKX_REF_LIST_SHA = '88df7bd631d075ba6868dda77e1b6d837a07386ff9c42ad73f8aa3784062893b'      # SHA-256 of cache/ref/okx_lending.sha256, the list of their hashes
+B6_LENDING = os.path.join(l2t.V011, 'cache', 'b6_okx_lending.csv')        # what B6 stored from them
+B6_ROWS = 43871                                                           # its rows (D-V12-L2-16)
+OKX_DESC = "REGISTERED check of L2-7 (S3 check): B6's OKX lending parses identically, on every row that B6 stored (43,871; the pages run into S3)"
+
+def lending_here():
+    """(the lending pages and B6's file are on this machine, the reason when not): cache/ and research_V0.11/cache are not in the repository"""
+    miss = [os.path.relpath(p, l2t.ROOT) for p in (OKX_REF, OKX_REF + '.sha256', B6_LENDING) if not os.path.exists(p)]
+    return not miss, f'not on this machine: {miss} (raw venue data are not under version control)'
+
+def lending_pages_ok():
+    """(every page is the byte copy that V0.11's download log names, how many): the list of hashes is pinned, equals out/downloads.jsonl's
+    lines of research_V0.11 (committed), and matches every file"""
+    if lib.sha256_file(OKX_REF + '.sha256') != OKX_REF_LIST_SHA: return False, 0
+    want = lib.read_hash_file(OKX_REF + '.sha256'); log = {r['file']: r['sha256'] for r in (json.loads(x) for x in open(os.path.join(l2t.V011, 'out', 'downloads.jsonl')) if 'lending-rate-history' in x)}
+    return want == log and all(os.path.isfile(os.path.join(OKX_REF, f)) and lib.sha256_file(os.path.join(OKX_REF, f)) == h for f, h in want.items()), len(want)
+
+def cached_page(url, *a, **k):
+    """lib.dl for a check that must not download: the page from the download cache in use (lib.DLCACHE), FileNotFoundError when it is not there"""
+    p = lib.dl_cache_path(url, k.get('name'), k.get('post'))
+    if not os.path.isfile(p): raise FileNotFoundError(p)
+    return p
+
+def lending_compare(pages, stored):
+    """lib.okx_lending on the cached pages in `pages` against the rows in the csv `stored`: every row with the vault open for both, the
+    rows before 2025-12-09 without it (lib.okx_lending cuts its own; the stored rows are cut here before anything is compared).
+    Booleans, counts and the maximum difference only. Returns (equal, rows compared, rows from 2025-12-09 on, the detail text)."""
+    with patched(lib, 'DLCACHE', pages), patched(lib, 'dl', cached_page), no_sockets() as hits: x = lib.okx_lending('USDT')
+    ref = pd.read_csv(stored, float_precision='round_trip'); lim = lib.epoch_ms(lib.S3[0]); whole = lib.s3_allowed(pages, stored)
+    if not whole: ref = ref[ref.ts.values.astype(np.int64) < lim]
+    ts = lib.epoch_ms(x.index); same_ts = len(ts) == len(ref) and len(ts) > 0 and np.array_equal(ts, ref.ts.values.astype(np.int64))
+    same_v = same_ts and np.array_equal(x.rate.values, ref.rate.values) and np.array_equal(x.lendingRate.values, ref.lendingRate.values)
+    mx = float(max(np.abs(x.rate.values - ref.rate.values).max(), np.abs(x.lendingRate.values - ref.lendingRate.values).max())) if same_ts else None
+    n3 = int((ts >= lim).sum()); span = f'every row (vault open: {lib.s3_batch()})' if whole else 'the rows before 2025-12-09 only (no vault open: both sides cut before the comparison)'
+    return same_v and not hits, len(ts), n3, (f'compared on {span}: {len(ts):,} hourly rows, {n3:,} of them dated 2025-12-09 or later; time stamps equal {same_ts}, both rate columns equal {same_v} '
+                                              f'(max |difference| {mx}); sockets opened {len(hits)}')
+
+def lending_as_written(pages=OKX_REF, stored=B6_LENDING, rows=B6_ROWS):
+    """L2-7d-S3, L2-7's check as the L2.1 table writes it: identical on every row that B6 stored. It reads S3: the vault must be open
+    (l2t.run_s3, or the dry run's throw-away vault on synthetic pages); without it the row count cannot be right."""
+    good, n, n3, det = lending_compare(pages, stored)
+    return good and n == rows and n3 > 0, f"{det}; every row that B6 stored ({rows:,}) {n == rows}"
+
+def synth_lending(root, hours=240):
+    """synthetic lending pages in lib.dl's cache layout under root (newest first, 100 rows a page, then an empty page; hourly rows from
+    2025-12-04 00:00 UTC across the start of S3) and the csv B6 would have stored from them. Returns (pages folder, csv path)."""
+    pg = os.path.join(root, 'dl'); t = [ms(2025, 12, 4) + 3600000 * i for i in range(hours)]; r = [(.01 + .0001 * (i % 17), .012 + .0001 * (i % 23)) for i in range(hours)]
+    rows = sorted(zip(t, r), reverse=True); after = ''
+    for k in range(0, hours + 100, 100):
+        part = rows[k:k + 100]; url = 'https://www.okx.com/api/v5/finance/savings/lending-rate-history?ccy=USDT&limit=100' + (f'&after={after}' if after else '')
+        with patched(lib, 'DLCACHE', pg): p = lib.dl_cache_path(url)
+        os.makedirs(os.path.dirname(p), exist_ok=True); json.dump(dict(data=[dict(ts=str(a), rate=repr(b[0]), lendingRate=repr(b[1])) for a, b in part]), open(p, 'w'))
+        if not part: break
+        after = str(part[-1][0])
+    csv_ = os.path.join(root, 'stored.csv'); pd.DataFrame(dict(ts=t, rate=[x[0] for x in r], lendingRate=[x[1] for x in r])).to_csv(csv_, index=False); return pg, csv_
+
+def t_lending(R):
+    shutil.rmtree(os.path.join(TMP3, 'okx_b6'), ignore_errors=True)            # an earlier version copied the real pages under cache/tmp, where the S3 guard takes every file for a fixture
+    here, why = lending_here(); desc = "additional check (no S3): B6's OKX lending parses identically on the rows before 2025-12-09 (research_V0.11/cache/b6_okx_lending.csv)"
+    def d():
+        good, n, n3, det = lending_compare(OKX_REF, B6_LENDING); pages, k = lending_pages_ok()
+        return good and pages and n3 == 0, f"B6's {k} cached OKX lending pages (byte copies under cache/ref/okx_lending, their hashes pinned and equal to V0.11's download log {pages}) parsed by V0.12's lib.okx_lending, {det}"
+    if here: R.run('L2-7d', desc, d)
+    else: R.deferred('L2-7d', desc, why)
+    def dry():
+        root = fresh('okx_synth'); pg, st = synth_lending(root); bad = os.path.join(root, 'changed.csv'); y = pd.read_csv(st, float_precision='round_trip'); y.loc[len(y) - 1, 'rate'] += 1e-9; y.to_csv(bad, index=False)
+        closed = lending_compare(pg, st); shut = lending_as_written(pg, st, 240)[0]
+        with l2t.temp_vault('L2 test on synthetic lending pages'):
+            opened = lending_as_written(pg, st, 240); wrong = lending_as_written(pg, bad, 240)[0]; short = lending_as_written(pg, st, 241)[0]
+            real = lending_compare(OKX_REF, B6_LENDING)[2] if here else 0       # the real pages under a synthetic opening: still cut (cache/ref is not a fixture)
+        names = {}
+        for nm in ('L2', 'L2 acceptance (typo)', 'D3'):                         # the names rule of l2t.run_s3, with the check replaced: nothing can be read even if the rule failed
+            Q = Results('R3-s3-name-rule'); ran = []
+            with contextlib.redirect_stdout(io.StringIO()): l2t.run_s3(Q, 'L2-7d-S3', OKX_DESC, lambda: ran.append(1) or (True, ''), nm)
+            names[nm] = [(r['status'], r['detail'].startswith('not run: --s3-batch=')) for r in Q.rows] == [('FAIL', True)] and not ran
+        Results.LAST.pop('R3-s3-name-rule', None)
+        ok = closed[0] and closed[1] == 120 and closed[2] == 0 and not shut and opened[0] and not wrong and not short and real == 0 and all(names.values()) and lib.s3_batch() is None
+        return ok, (f"synthetic pages across the start of S3 (240 hourly rows, 120 of them dated 2025-12-09 or later): with no vault open {closed[3]} {closed[0]}, and the check as written does not pass {not shut}; under a "
+                    f"throw-away vault line it passes on every row {opened[0]} and fails when one S3 value or the row count is changed {not wrong and not short}; B6's own pages under that synthetic opening stay cut (rows from "
+                    f"2025-12-09: {real}); a batch name outside {list(l2t.S3_BATCHES)}, 'L2' among them, fails without running {names}")
+    R.run('L2-7d-S3-dry', 'the code of L2-7d-S3 is verified on synthetic pages before its one real run', dry)
+
+def t_lending_s3(R):
+    """L2-7d-S3 (D-V12-L2-16): the last check of the file; the acceptance run only"""
+    here, why = lending_here()
+    def f():
+        pages, k = lending_pages_ok(); ok, det = lending_as_written(); return ok and pages, f'{k} pages, hashes pinned and as V0.11 logged them {pages}; {det}'
+    l2t.run_s3(R, 'L2-7d-S3', OKX_DESC, f, S3_BATCH[0], state='ready' if here else 'absent', absent=why,
+               why="it runs once, in the final acceptance run, after lib.register().vault_open('L2 acceptance'), with --s3-batch='L2 acceptance' (D-V12-L2-16), and counts as one test in K; L2-7d is the same "
+                   "comparison on the rows before 2025-12-09 and L2-7d-S3-dry runs this check's code on synthetic pages")
+
+
 # ===================================================================================================================== L2-16 the snapshot
 def t_l2_16(R):
     def a():
@@ -378,10 +504,11 @@ def t_l2_16(R):
         P = json.load(open(lib.SNAP_PROV, encoding='utf-8')); mods = set(P['modules'])
         need = set(SECTION3_MODULES); roots = set(P['roots'])
         today = set(lib.snapshot_roots())                       # the roots the research code has today (snap() literals included)
+        st = os.path.join(lib.SNAP_SRC, 'SOURCE.txt'); here = os.path.isfile(st)         # last fix round (finding B-11): the source tree is gitignored; without it PROVENANCE.json's own hash is the record
         ok = need <= mods and need <= roots and today <= mods and set(lib.SNAP_ROOTS) <= roots and P['source_commit'] == 'fac90a9837f3150b071358ae8dbf613756a8b36f' \
-            and P['source_txt_sha256'] == lib.sha256_file(os.path.join(lib.SNAP_SRC, 'SOURCE.txt')) and 'engine' not in mods
+            and re.fullmatch('[0-9a-f]{64}', P['source_txt_sha256']) is not None and (not here or P['source_txt_sha256'] == lib.sha256_file(st)) and 'engine' not in mods
         return ok, (f"roots ({len(roots)}): {sorted(roots)}; closure ({len(mods)}): {sorted(mods)}; the 14 modules section 3 names all in it {need <= mods}; "
-                    f"every root of today's research code (lib.snapshot_roots(), snap() literals included) in the snapshot {today <= mods}; provenance names commit {P['source_commit']} and SOURCE.txt's hash; "
+                    f"every root of today's research code (lib.snapshot_roots(), snap() literals included) in the snapshot {today <= mods}; provenance names commit {P['source_commit']} and SOURCE.txt's hash ({'equal to the file' if here else 'the source tree is not on this machine'}); "
                     f"app/engine.py not a root ({P['not_roots'].get('engine', '')[:60]}...)")
     R.run('L2-16b', 'the list printed: every V0.12 entry import as a root, at least the modules section 3 names; the source commit recorded', b)
 
@@ -405,7 +532,8 @@ def t_l2_16(R):
     R.run('L2-16c', 'the import-graph walk follows every import at any depth and lists computed dynamic imports', c)
 
     def d():
-        app = {f[:-3] for f in os.listdir(lib.SNAP_SRC) if f.endswith('.py')}; bad = []
+        tree_ = os.path.isdir(lib.SNAP_SRC); names = json.load(open(lib.SNAP_PROV, encoding='utf-8'))['source_modules']      # the source tree's module names, recorded at the build (a clean checkout has no tree: finding B-11)
+        app = set(names); bad = []; same_names = not tree_ or {f[:-3] for f in os.listdir(lib.SNAP_SRC) if f.endswith('.py')} == app
         for p in lib.research_files():
             tree = ast.parse(open(p, encoding='utf-8').read())
             for n in ast.walk(tree):
@@ -413,8 +541,9 @@ def t_l2_16(R):
                 bad += [(os.path.relpath(p, l2t.R12), n.lineno, x) for x in names if x in app]
         import l2scan
         audit = [p for p in lib.research_files() if re.search(r'\.\s*audit\s*\(', l2scan.blank_strings_comments(open(p, encoding='utf-8').read()))]
-        ok = not bad and not audit
-        return ok, (f"{len(lib.research_files())} research files import no bot module except through lib.snap(): direct imports of app module names {bad}; "
+        ok = not bad and not audit and same_names and len(app) > 40
+        return ok, (f"{len(lib.research_files())} research files import no bot module except through lib.snap(): direct imports of the source tree's {len(app)} module names (PROVENANCE.json; equal to the tree's files "
+                    f"{same_names if tree_ else 'not checked, the tree is not on this machine'}) {bad}; "
                     f"none calls costs.audit (the one computed dynamic import of the snapshot) {not audit}")
     R.run('L2-16d', 'every lib import of a bot module goes through lib.snap (no direct import statement in the research code)', d)
 
@@ -436,9 +565,8 @@ def t_l2_16(R):
     def f():
         ex, ok, k5 = out_file_ok('app_snapshot_k5.json')
         if not ex: return False, 'out/app_snapshot_k5.json missing'
-        reg = [json.loads(x) for x in open(lib.REGISTER) if 'L2-16 K5' in x]
-        st = [r['status'] for r in reg]
-        first = ok and k5['ok'] and st[:2] == ['registered', 'passed'] and all(r.get('prereg', '').startswith('research_V0.12/PREREG.md#L2.1@') for r in reg)
+        two, runs = runs_of_record('L2-16 K5'); st = [s_ for _, s_ in runs]
+        first = ok and k5['ok'] and st[:1] == [['registered', 'passed']]
         # L2 fix round of R3: the snapshot gained its data file (guard_curve.json) in a registered fix run, and K5 was run again on it; the
         # first build's hash list is kept (out/app_snapshot_build1.sha256) and the first K5 record still describes it
         ex2, ok2, k5b = out_file_ok('app_snapshot_k5_fix1.json')
@@ -448,7 +576,7 @@ def t_l2_16(R):
         now = (ok2 and k5b['ok'] and k5b['app_snapshot_sha256_file_sha256'] == lib.sha256_file(lib.SNAP_HASHES) and k5b['data_files'] == sorted(lib.SNAP_DATA)
                and not k5b['module_folder_reads_unresolved'] and k5b['hash_files'] == len(lib.read_hash_file(lib.SNAP_HASHES)))
         fix = [json.loads(x) for x in open(lib.REGISTER) if 'L2-16 fix (R3 fix round)' in x]
-        reg_ok = st == ['registered', 'passed', 'registered', 'passed'] and [r['status'] for r in fix] == ['registered', 'ran']
+        reg_ok = two and [r['status'] for r in fix] == ['registered', 'ran']
         # the first build stays verifiable in full: every file of its hash list is unchanged today, except PROVENANCE.json, whose first-build
         # bytes are reproduced from the amended file (the keys the amendment added and the note it appended dropped) with the hash that list holds
         P = json.load(open(lib.SNAP_PROV, encoding='utf-8')); A = (P.get('amendments') or [{}])[0]
@@ -507,10 +635,11 @@ def t_l2_16(R):
         open(hf, 'w').write(''.join(f'{lib.sha256_file(os.path.join(sn, f_))}  {os.path.relpath(os.path.join(sn, f_), l2t.R12)}\n' for f_ in sorted(os.listdir(sn)) if os.path.isfile(os.path.join(sn, f_))))
         with patched(lib, 'SNAP', sn), patched(lib, 'SNAP_PROV', os.path.join(sn, 'PROVENANCE.json')), patched(lib, 'SNAP_HASHES', hf), patched(lib, 'SNAP_SRC', os.path.join(d, 'none')):
             t = lib.snapshot_check(import_all=False)
-        ok = (r['ok'] and r['source_tree_present'] is False and r['source_copy_ok'] and r['walk_reproduced_from_source'] and full['ok'] and full['source_tree_present'] is True
+        tree_ = os.path.isfile(os.path.join(lib.SNAP_SRC, 'SOURCE.txt'))                 # last fix round (finding B-11): this check must hold in the clean checkout it is about
+        ok = (r['ok'] and r['source_tree_present'] is False and r['source_copy_ok'] and r['walk_reproduced_from_source'] and full['ok'] and full['source_tree_present'] is tree_
               and not t['ok'] and not t['hash_mismatch'] and t['source_copy_ok'] is False)
         return ok, (f"without cache/app_src_fac90a9 (a clean checkout) lib.snapshot_check holds {r['ok']}: the modules against the source hashes PROVENANCE.json recorded {r['source_copy_ok']}, "
-                    f"the walk against its recorded edges {r['walk_reproduced_from_source']} ({r['source_checked_against'][:50]}...); with the source tree it holds {full['ok']}; a copy "
+                    f"the walk against its recorded edges {r['walk_reproduced_from_source']} ({r['source_checked_against'][:50]}...); with the folders as they are on this machine (source tree present {tree_}) it holds {full['ok']}; a copy "
                     f"with one module changed and the hash list changed to match fails without the source tree too (hash list clean {not t['hash_mismatch']}, source hashes {t['source_copy_ok']})")
     R.run('L2-16h', 'K5 can be verified from a clean checkout: without the gitignored source tree the check runs against PROVENANCE.json\'s record of it', h)
 
@@ -592,6 +721,20 @@ def t_l2_17(R):
 
 
 # ===================================================================================================================== L2-18 the register
+def appended_ok(path=None):
+    """(only V0.12's own lines follow the V0.11 copy, the rows appended, the vault openings among them, the vault marks): registration and
+    outcome lines carry a PREREG-2 id (or the label exploratory); a vault line is written as 2.9 gives it (T.add('vault_open', 'vault_2025',
+    'vault opened: research_V0.12 <batch>', 'research', status='ran')) and carries no PREREG id by 2.9's own form (L2 fix round of R3:
+    the first version of this check failed on the line the owner's session registered for D-V12-L2-1), and at most one mark that the line
+    is used may follow it, a line of the same key with the status archived (Register.vault_close; last fix round, findings A-3 and B-4)"""
+    v = open(lib.V011_REGISTER, 'rb').read(); b = open(path or lib.REGISTER, 'rb').read()
+    rows = [json.loads(x) for x in b[len(v):].decode('utf-8').splitlines() if x.strip()]; vault = [r for r in rows if r.get('kind') == 'vault_open']; seen = {}
+    ok = b[:len(v)] == v and all(r.get('prereg', '').startswith('research_V0.12/PREREG.md#') or r.get('label') == 'exploratory' for r in rows if r.get('kind') != 'vault_open')
+    for r in vault:
+        form = r.get('family') == 'vault_2025' and str(r.get('name', '')).startswith('vault opened: research_V0.12 ') and r.get('key') == f"vault_open|vault_2025|{r.get('name')}"
+        before = seen.setdefault(r.get('key'), []); ok = ok and form and r.get('status') == ('ran' if not before else 'archived') and len(before) < 2; before.append(r.get('status'))
+    return ok, rows, [r['name'] for r in vault if r['status'] == 'ran'], [r['name'] for r in vault if r['status'] == 'archived']
+
 def t_l2_18(R):
     TR = lib.snap('trials')
 
@@ -612,20 +755,12 @@ def t_l2_18(R):
     def c():
         ex, ok, k3 = out_file_ok('register_k3.json')
         if not ex: return False, 'out/register_k3.json missing'
-        v = open(lib.V011_REGISTER, 'rb').read(); tail = open(lib.REGISTER, 'rb').read()[len(v):].decode('utf-8').splitlines()
-        rows = [json.loads(x) for x in tail if x.strip()]
-        # a vault_open line is written as PREREG-2 2.9 gives it (T.add('vault_open', 'vault_2025', 'vault opened: research_V0.12 <batch>',
-        # 'research', status='ran')): it carries no PREREG id by 2.9's own form (L2 fix round of R3: the first version of this check
-        # failed on the line the owner's session registered for D-V12-L2-1)
-        vault = [r for r in rows if r.get('kind') == 'vault_open']
-        vault_ok = all(r.get('family') == 'vault_2025' and str(r.get('name', '')).startswith('vault opened: research_V0.12 ') and r.get('status') == 'ran'
-                       and r.get('key') == f"vault_open|vault_2025|{r.get('name')}" for r in vault)
-        ours = all(r.get('prereg', '').startswith('research_V0.12/PREREG.md#') or r.get('label') == 'exploratory' for r in rows if r.get('kind') != 'vault_open')
-        good = ok and k3['ok'] and ours and vault_ok
+        own, rows, vault, marks = appended_ok()
+        good = ok and k3['ok'] and own
         T = TR.Trials(lib.OUT); T.path = lib.REGISTER; T._rows = None
-        return good, (f"out/register_k3.json hashed {ok}, ok {k3['ok']} (keys {k3['keys']} on {k3['lines']:,} lines); {len(rows)} lines appended after the copy: "
-                      f"{len(rows) - len(vault)} V0.12 registration and outcome lines under research_V0.12/PREREG.md {ours} and {len(vault)} vault_open line(s) in 2.9's form {vault_ok} "
-                      f"({sorted({r['name'] for r in vault})}); the register now holds {T.count()} distinct keys")
+        return good, (f"out/register_k3.json hashed {ok}, ok {k3['ok']} (keys {k3['keys']} on {k3['lines']:,} lines); {len(rows)} lines appended after the copy, V0.12's own only {own}: "
+                      f"{len(rows) - len(vault) - len(marks)} registration and outcome lines under research_V0.12/PREREG.md, {len(vault)} vault_open line(s) in 2.9's form ({sorted(vault)}) and "
+                      f"{len(marks)} mark(s) that a line is used {sorted(marks)}; the register now holds {T.count()} distinct keys")
     R.run('L2-18c', "K3: the registered count check passed in its single final run (out/register_k3.json); only V0.12 appends follow the copy", c)
 
     def d():
@@ -672,6 +807,50 @@ def t_l2_18(R):
         return said and rec, (f"the L2-16 build and the L2-18 copy were registered after they ran (the register did not exist before them): their 'ran' lines say so {said}; "
                               f"the departure from 2.9 is recorded as deviation D-V12-L2-3 in L2_OWNER_SESSION.md {rec}")
     R.run('L2-18f', 'the two runs registered after they ran are a logged deviation (D-V12-L2-3, PREREG-2 2.14)', f)
+
+    def g():
+        # last fix round (finding B-3 of the re-check): L2-16f and L2-20-K8 asked for exactly four register lines, so any later rerun of K5 or
+        # K8, which the acceptance run makes, would have failed this file from then on. Tried on a copy of the register.
+        cp = os.path.join(fresh('l2_18g'), 'trials.jsonl'); shutil.copyfile(lib.REGISTER, cp); REG = lib.Register(cp); T = REG.T; pid = lib.prereg_id('L2.1'); n0 = T.count()
+        four = lambda what: [json.loads(x)['status'] for x in open(cp) if what in x] == ['registered', 'passed', 'registered', 'passed']      # the first version's rule
+        k0 = {w: runs_of_record(w, cp)[1][0][0] for w in ('L2-16 K5', 'L2-20 K8')}; row = {w: next(r for r in T.rows() if r['key'] == k) for w, k in k0.items()}
+        for w in k0:
+            lib.begin_run('deterministic', f'{w} (L2 acceptance): again under the final lib', dict(t=w), None, [], prereg=pid, kind='test', T=T).done('passed', n=1)      # a rerun under a name of its own
+            T.add('variant', 'deterministic', row[w]['name'], 'research', status='registered', key=k0[w] + '|rerun1', note='rerun', prereg=pid)                               # and one of the first run's own key, still running
+        lib.begin_run('deterministic', 'L2-20 K8 (L2 acceptance retry)', dict(t='retry'), None, [], prereg=pid, kind='test', T=T).done('failed', n=1)                        # a later run that failed: its own line says so
+        new = {w: runs_of_record(w, cp)[0] for w in k0}; old = {w: four(w) for w in k0}; own = appended_ok(cp)[0]
+        # what the rule still refuses: the record of the first run without its outcome, and a status line without its registration
+        lines = open(cp, encoding='utf-8').read().splitlines(True); hit = [i for i, x in enumerate(lines) if json.loads(x)['key'] == k0['L2-16 K5'] and json.loads(x)['status'] == 'passed']
+        p2 = cp + '.cut'; open(p2, 'w', encoding='utf-8').write(''.join(x for i, x in enumerate(lines) if i != hit[0])); cut = runs_of_record('L2-16 K5', p2)[0]
+        p3 = cp + '.odd'; open(p3, 'w', encoding='utf-8').write(''.join(lines) + json.dumps(dict(key='x' * 64, name='L2-16 K5 odd', status='passed', kind='test', family='deterministic', prereg=pid)) + '\n'); odd = runs_of_record('L2-16 K5', p3)[0]
+        ok = all(new.values()) and not any(old.values()) and own and not cut and not odd and T.count() == n0 + 5 and 'again under the final lib' not in open(lib.REGISTER, encoding='utf-8').read()
+        return ok, (f"a copy of the register with later runs of K5 and K8 appended (passed ones under their own names, a rerun key still running, a failed one): the two runs of record still hold {new}, where the first "
+                    f"version's rule of exactly four lines fails {old}; the appended lines are V0.12's own {own}; without the first run's outcome line {cut}, and with a status line that has no registration {odd}, it fails; "
+                    f"the real register is untouched")
+    R.run('L2-18g', 'a later rerun of K5 or K8 (the acceptance run) leaves the checks of their records as they are', g)
+
+    def h():
+        # last fix round (finding B-9 of the re-check): the register starts with V0.11's lines, and the registered-key guard took a key that
+        # only V0.11 had registered: a V0.12 backtest without a V0.12 registration, and a V0.12 status line under a V0.11 trial
+        cp = os.path.join(fresh('l2_18h'), 'trials.jsonl'); shutil.copyfile(lib.REGISTER, cp); REG = lib.Register(cp); rows = REG.T.rows(); own = rows[1493:]; same_own = getattr(REG, 'own_rows', lambda: None)() == own      # the lines after the V0.11 copy (L2-18b)
+        old = [r for r in lib.register_prefix_rows() if r.get('status') == 'registered']; mine = {r['key'] for r in own if r.get('status') == 'registered'}
+        only = sorted({r['key'] for r in old} - mine); sleeve = next(r['key'] for r in old if r['family'] == 'F-SLEEVE' and r['key'] in set(only)); size = os.path.getsize(cp); n0 = REG.T.count()
+        known = sum(REG.known(k) for k in only); in_file = all(any(r.get('key') == k and r.get('status') == 'registered' for r in rows) for k in only[:50])      # the version before: every one of them was known
+        ref = {}
+        for nm, fn in (('require', lambda: REG.require(sleeve)), ('update', lambda: REG.update(sleeve, 'passed', n=1))):
+            try: fn(); ref[nm] = 'accepted'
+            except lib.UnregisteredTrial: ref[nm] = 'refused'
+        with patched(lib, '_REG', REG):
+            try: lib.scored(pd.Series(1., index=pd.date_range('2022-01-01', periods=5, tz='UTC')), lib.S2, 1, key=sleeve); ref['a guarded entry point'] = 'ran'
+            except lib.UnregisteredTrial: ref['a guarded entry point'] = 'refused'
+        same = os.path.getsize(cp) == size and REG.T.count() == n0
+        k = REG.register('F-SLEEVE', 'L2-18h (synthetic)', dict(t=1), ('2018-01-01', '2025-12-08'), [], kind='test', label='exploratory', retest_of=sleeve); REG.update(k, 'passed', n=1)
+        good = REG.known(k) and all(REG.known(x) for x in mine) and same_own
+        with lib.temp_register() as TMP_: kt = TMP_.register('deterministic', 'x', dict(t=1), None, [], label='exploratory'); thrown = TMP_.known(kt) and not TMP_.known(sleeve)
+        ok = known == 0 and in_file and set(ref.values()) == {'refused'} and same and good and thrown and len(only) > 300
+        return ok, (f"{len(only)} keys that only V0.11 registered (their lines are in the register {in_file}; before, the guard accepted them): known now {known}; an F-SLEEVE one: {ref}, nothing written and the count "
+                    f"unchanged {same}; V0.12's {len(mine)} keys and a new registration that names it as retest_of are known {good}; a throw-away register knows its own keys {thrown}")
+    R.run('L2-18h', "the registered-key guard takes V0.12's own registrations only: a key that only V0.11 registered is refused", h)
 
 
 # ===================================================================================================================== L2-20 frame28, phase grids
@@ -789,14 +968,16 @@ def t_l2_20(R):
                       f"last_min {n_last} (Store.frame's question is answered from the day index: no block of 2026-12-09 is unpacked) {guard}; "
                       f"the first final run over all 28 frames, 2011-08-18 .. 2025-12-08 (out/frame28_k8.json, hashed {ok}): equal {k8['frame28_equals_Store_frame'] if k8 else None} "
                       f"on {k8['candles_compared_frame28'] if k8 else 0:,} candles")
-    R.run('L2-20c', 'bit equality with Store.frame on stored frames (no S3 row and not the store\'s last minute read)', c)
+    here, gone = l2t.store_here(); desc = "bit equality with Store.frame on stored frames (no S3 row and not the store's last minute read)"
+    if here: R.run('L2-20c', desc, c)
+    else: R.deferred('L2-20c', desc, gone)
 
     def d():
         ex, ok, k8 = out_file_ok('frame28_k8.json')
         if not ex: return False, 'out/frame28_k8.json missing'
-        reg = [json.loads(x) for x in open(lib.REGISTER) if 'L2-20 K8' in x]
+        two, runs = runs_of_record('L2-20 K8')
         per = {nm: (r['phase0_vs_stored']['equal'], r['phase0_vs_stored']['candles']) for nm, r in k8['frames'].items()}
-        first = ok and k8['phase0_equals_stored'] and all(v[0] for v in per.values()) and [r['status'] for r in reg][:2] == ['registered', 'passed']
+        first = ok and k8['phase0_equals_stored'] and all(v[0] for v in per.values()) and bool(runs) and runs[0][1] == ['registered', 'passed']
         # L2 fix round of R3 (the verifier's two findings on the K8 record): K8 reads 'the frame loader and the phase grids at offset 0
         # equal to the stored candles'; the first record compared lib.frame28 with Store.frame only, which for the 14 frames built from
         # minutes is the same tf28 code, never the bar table; and it ran through Store.frame's last_min. The fix-round run
@@ -809,8 +990,8 @@ def t_l2_20(R):
         clean = sc['last_min_calls'] == 0 and sc['max_m1_end_day'] <= l2t.S3_DAY and sc['max_bars_end_minute'] <= l2t.S3_DAY * 1440 and sc['guarded_store'] is True
         now = (ok2 and k8b['frame28_equals_Store_frame'] and k8b['phase0_equals_stored'] and k8b['frame28_equals_bar_table'] and bar and clean
                and k8b['window'] == ['2011-08-18', '2025-12-08'] and len(k8b['frames']) == 28)
-        regst = [r['status'] for r in reg]
-        return first and now and regst == ['registered', 'passed', 'registered', 'passed'], (
+        regst = [s_ for _, s_ in runs]
+        return first and now and two, (
             f"the first run, out/frame28_k8.json hashed {ok}: the phase grids at offset 0 (tf28.group under lib.phase_key) equal the stored candles field by field on all 28 frames "
             f"{k8['phase0_equals_stored']} ({k8['candles_compared_phase0']:,} candles). The fix-round run, out/frame28_k8_fix1.json hashed {ok2}: lib.frame28 == Store.frame "
             f"{k8b['frame28_equals_Store_frame']} ({k8b['candles_compared_frame28']:,} candles), phase grids at offset 0 == the stored candles {k8b['phase0_equals_stored']} "
@@ -971,7 +1152,7 @@ def t_s3(R):
             try:
                 nm = lib.s3_open_synthetic('batch X', REG); inside = (lib.s3_batch(), lib.s3_batch(real=True), LE._vault())
                 real_closed = refusals([('the real minute store, m1()', lambda: lib.store().m1()), ("the real minute store's last minute", lambda: lib.store().last_min()),
-                                        ("lib.frame28('1h') on the real store", lambda: lib.frame28('1h', log=None))])
+                                        ("lib.frame28('1h') on the real store", lambda: lib.frame28('1h', log=None))]) if l2t.store_here()[0] else {'the real minute store is not on this machine': 'S3Refused'}
             finally: lib.s3_close()
             after = lib.s3_batch()
             with lib.s3_reads('batch X', synthetic_reg=REG): a1 = (lib.s3_batch(), lib.s3_batch(real=True))
@@ -1003,6 +1184,164 @@ def t_s3(R):
                     f"the real register is unchanged and the state closed {untouched}; closed defaults: last day 2025-12-08 {ends[0]}, exclusive end 2025-12-09 00:00 {ends[1]}; an explicit end "
                     f"or window in S3: {ends[3]}")
     R.run('S3-state', 'S3 reads need a named batch whose vault_open line is in the real register (PREREG-2 2.9); the default is closed; a dry run or a test cannot open the real store', state)
+
+    def synthetic():
+        # last fix round (the re-check's serious finding B-1; the owner's session's third sitting: 'A synthetic opening (a throw-away
+        # register) reaches synthetic data only: no loader of real files accepts it'). lib's own synthetic opening is called directly here,
+        # without l2t.temp_vault, with lib's folders of real files as they are. The readers are stubs that record the file asked for and
+        # return made-up rows on both sides of the start of S3, so no real row is read whatever lib does.
+        import lib_engine as LE
+        days = pd.to_datetime(['2025-12-07', '2025-12-08', '2025-12-09', '2026-03-01'], utc=True); stamp = [int(x) for x in lib.epoch_ms(days)]; iso = [str(d_)[:10] for d_ in days]
+        root = fresh('s3_synthetic'); asked = []; calls = {}
+        late = lambda p_: (lambda m: bool(m) and (int(m[1]), int(m[2]), int(m[3] or 1)) >= (2025, 12, 9 if m[3] else 32))(re.search(r'(20\d\d)-(\d\d)(?:-(\d\d))?\.\w+$', os.path.basename(p_)))
+        def zips(path, header=True):
+            asked.append(path); f_ = os.path.basename(os.path.dirname(path))
+            if f_ == 'funding': return pd.DataFrame(dict(calc_time=stamp, last_funding_rate=1e-4, funding_interval_hours=8.))
+            if f_ == 'metrics': return pd.DataFrame(dict(create_time=[str(d_)[:19] for d_ in days], x=1.))
+            if 'bvol' in path: return pd.DataFrame(dict(calc_time=stamp, index_value=50.))
+            return pd.DataFrame([[t] + [1.] * 5 + [t + 1] + [1.] * 5 for t in stamp])
+        def csvs(path, *a, **k):
+            asked.append(str(path)); cm_ = os.path.basename(str(path)) == 'cm_btc.csv'; return pd.DataFrame({'time' if cm_ else 'DATE': iso, 'PriceUSD' if cm_ else 'X': 1.})
+        docs = {'deribit': lambda: dict(result=dict(data=[[t, 50, 51, 49, 50] for t in stamp], continuation=None)), 'trade.cex.io': lambda: dict(data=dict(trades=[dict(tradeId=i, dateISO=str(d_)[:10] + 'T00:00:00Z') for i, d_ in enumerate(days)])),
+                'hyperliquid': lambda: [dict(time=t, fundingRate='0.0001') for t in stamp], 'kraken': lambda: dict(rates=[dict(timestamp=str(d_)[:10] + 'T00:00:00Z', relativeFundingRate=1e-5) for d_ in days]),
+                'funding-rate-history': lambda: dict(data=[dict(fundingTime=str(t), fundingRate='0.0001') for t in stamp]), 'lending-rate-history': lambda: dict(data=[dict(ts=str(t), rate='0.01', lendingRate='0.01') for t in stamp])}
+        def fake_dl(url, name=None, post=None, **k):
+            if name and name.endswith(('.zip', '.csv')): asked.append(name); return os.path.join(where[0], name)      # read by the stubs above: the file need not exist
+            h_ = next(d_ for d_ in docs if d_ in url); calls[h_] = calls.get(h_, 0) + 1; p_ = os.path.join(where[0], 'answers', f'{h_}_{len(calls)}_{calls[h_]}.json'); os.makedirs(os.path.dirname(p_), exist_ok=True)
+            doc = docs[h_]() if calls[h_] == 1 else (dict(data=[]) if '-history' in h_ else (dict(data=dict(trades=[])) if h_ == 'trade.cex.io' else ([] if h_ == 'hyperliquid' else docs[h_]()))); json.dump(doc, open(p_, 'w')); return p_
+        where = [root]
+        L_ = {'cm': ('FROZEN', lambda: lib.cm(0)), 'rf': ('FROZEN', lambda: lib.rf()), 'funding': ('ROOT', lambda: lib.funding()), 'funding_daily': ('ROOT', lambda: lib.funding_daily()), 'metrics': ('ROOT', lambda: lib.metrics()),
+              'premium': ('ROOT', lambda: lib.premium()), 'fred': ('DLCACHE', lambda: lib.fred('X')), 'binance_klines': ('DLCACHE', lambda: lib.binance_klines('X', '1d', 'spot', '2025-10-01')),
+              'quarterly_klines': ('DLCACHE', lambda: pd.concat([x_ for _, x_ in lib.quarterly_klines('cm', '1d', '2025-10-01').values()])), 'bvol': ('DLCACHE', lambda: lib.bvol('B', '2025-12-05')),
+              'deribit_dvol': ('DLCACHE', lambda: lib.deribit_dvol('3600', '2025-12-05')), 'cex_trades': ('DLCACHE', lambda: lib.cex_trades('2025-12-05', '2026-06-01')), 'hl_funding': ('DLCACHE', lambda: lib.hl_funding('2025-12-05')),
+              'kraken_funding': ('DLCACHE', lambda: lib.kraken_funding()), 'okx_funding': ('DLCACHE', lambda: lib.okx_funding()), 'okx_lending': ('DLCACHE', lambda: lib.okx_lending())}
+        def run_all():
+            """{loader: (outcome, made-up rows dated in S3 that come back, files of S3 periods asked for)}"""
+            res = {}
+            for nm, (_, fn) in L_.items():
+                del asked[:]; calls.clear()
+                try: x = fn(); res[nm] = ('read', int((pd.DatetimeIndex(x.index) >= S3T).sum()), sum(late(a_) for a_ in asked))
+                except lib.S3Refused: res[nm] = ('S3Refused', 0, sum(late(a_) for a_ in asked))
+            return res
+        leaks = lambda res: sorted(nm for nm, v in res.items() if v[1] or v[2]); real = {n_: getattr(lib, n_) for n_ in ('ROOT', 'FROZEN', 'DLCACHE')}
+        fx = {n_: os.path.join(root, n_.lower()) for n_ in real}                                      # fixture folders with the real folders' file names (empty files)
+        for sub in ('funding', 'metrics', 'premium'):
+            os.makedirs(os.path.join(fx['ROOT'], 'data', 'research_cache', sub)); names_ = [f'x-{sub}-2025-12.zip', f'x-{sub}-2026-01.zip'] if sub != 'metrics' else [f'x-{sub}-2025-12-08.zip', f'x-{sub}-2025-12-09.zip']
+            for f_ in names_: open(os.path.join(fx['ROOT'], 'data', 'research_cache', sub, f_), 'w').close()
+        for n_ in ('FROZEN', 'DLCACHE'): os.makedirs(fx[n_])
+        here = os.path.isdir(os.path.join(real['ROOT'], 'data', 'research_cache', 'funding')); base_root = real['ROOT'] if here else os.path.join(l2t.R12, 'cache', 'no_data_here')
+        def folders(**kw):
+            for n_ in real: setattr(lib, n_, kw.get(n_, real[n_]))
+        old_csv = pd.read_csv
+        with patched(lib, '_zip_rows', zips), patched(pd, 'read_csv', csvs), patched(lib, 'dl', fake_dl):
+            try:
+                if not here: L_ = {k_: v_ for k_, v_ in L_.items() if v_[0] != 'ROOT'}                # a clean checkout has no data folder to list: its four loaders are covered by the fixture states below
+                closed = run_all()
+                with lib.temp_register() as REG:
+                    REG.vault_open('a dry run'); lib.s3_open_synthetic('a dry run', REG); direct = run_all()
+                    was = (lib.s3_batch(), lib.s3_batch(real=True), LE._vault(), lib.rv_cache_name('rv5'), os.path.basename(LE._bench_file('V7', 85., 'cex0', '2014-01-01')))
+                    ends = refusals([('engine_close', lambda: LE._real_end('2025-12-09', 'x')), ('daily_value', lambda: LE._real_end('2026-01-01', 'x')), ('build_inputs(force=True)', lambda: LE.build_inputs(force=True))]) if hasattr(LE, '_real_end') else {'_real_end': 'read'}
+                    if hasattr(lib, 's3_allowed'):
+                        with patched(lib, 's3_allowed', lambda *src: lib._S3['batch'] is not None): before = leaks(run_all())        # the first version's question: is some vault open?
+                    else: before = leaks(direct)
+                    # every folder moved to fixtures: the made-up S3 rows come back (positive control); each folder left real keeps its own loaders closed
+                    where[0] = fx['DLCACHE']; folders(**fx); L_ = dict(L_) if here else L_; full = run_all()
+                    one = {}
+                    for n_ in real:
+                        folders(**{k_: v_ for k_, v_ in fx.items() if k_ != n_}); where[0] = fx['DLCACHE'] if n_ != 'DLCACHE' else root; r_ = run_all(); one[n_] = sorted(nm for nm in L_ if L_[nm][0] == n_ and nm not in leaks(r_)) == sorted(nm for nm in L_ if L_[nm][0] == n_) and set(leaks(r_)) == {nm for nm in L_ if L_[nm][0] != n_}
+                    # a file outside cache/tmp handed to a download loader, or a file linked into a fixture folder, counts as real
+                    away = os.path.join(l2t.DEV, 'not_a_fixture'); shutil.rmtree(away, ignore_errors=True); os.makedirs(away)
+                    folders(**fx); where[0] = away; r_ = run_all(); outside = sorted(nm for nm in L_ if L_[nm][0] == 'DLCACHE' and r_[nm][1]); where[0] = fx['DLCACHE']; shutil.rmtree(away)
+                    cm_path = [int((lib.cm(0, p_).index >= S3T).sum()) for p_ in (os.path.join(real['FROZEN'], 'cm_btc.csv'), os.path.join(fx['FROZEN'], 'cm_btc.csv'))]
+                    lk = os.path.join(fx['ROOT'], 'data', 'research_cache', 'funding', 'y-2024-01.zip'); os.symlink(os.path.join(l2t.R12, 'PREREG.md'), lk); linked = int((lib.funding().index >= S3T).sum()) if here else 0; os.remove(lk)
+                    folders(); lib.s3_close()
+            finally:
+                folders(); lib.s3_close()
+        n_all = len(L_); rows_full = {nm: v[1] for nm, v in full.items()}
+        # the stored benchmark files, the minute store behind a link, and the real engine inputs with lib.CACHE pointed at a fixture folder
+        store_ok = True; eng_ok = 'not checked (the engine inputs are not on this machine)'
+        with lib.temp_register() as REG:
+            REG.vault_open('a dry run'); lib.s3_open_synthetic('a dry run', REG)
+            try:
+                rp = H.path_of(real['ROOT'])
+                if os.path.isfile(rp):
+                    ln = os.path.join(root, 'linked.sqlite'); os.symlink(rp, ln); G = lib.guarded_store(ln); store_ok = G.s3_closed() and refusals([('m1', lambda: G.m1())]) == {'m1': 'S3Refused'} and refusals([('m1', lambda: lib.store().m1())]) == {'m1': 'S3Refused'}; G.close(); os.remove(ln)
+                files_ = [os.path.join(LE.V011_CACHE, f_) for f_ in LE.ENGINE_INPUT_SHA]
+                if all(os.path.isfile(p_) for p_ in files_):
+                    cd = os.path.join(root, 'cache'); os.makedirs(cd)
+                    for p_ in files_: os.symlink(p_, os.path.join(cd, os.path.basename(p_)))
+                    with patched(lib, 'CACHE', cd), patched(LE, '_IN', {}):
+                        B = LE.inputs(); eng_ok = B['I']['idx'][-1] == lib.S2[1] and B['I']['b5'].index[-1] == S3T and B['RF'].index.max() < S3T and B['FUND'].index.max() < S3T and LE._vault() is None; del B
+            finally: lib.s3_close()
+        shutil.rmtree(root, ignore_errors=True)
+        ok = (leaks(closed) == [] and leaks(direct) == [] and direct['cex_trades'][0] == 'S3Refused' and was == ('a dry run', None, None, 'rv5_s2.csv', 'bench_V7_85_cex0_2014-01-01_s2.pkl') and set(ends.values()) == {'S3Refused'}
+              and len(before) == n_all and all(v > 0 for v in rows_full.values()) and all(one.values()) and outside == [] and cm_path[0] == 0 and cm_path[1] > 0 and linked == 0 and store_ok and eng_ok is not False
+              and lib.s3_batch() is None and all(getattr(lib, n_) == v for n_, v in real.items()) and pd.read_csv is old_csv)
+        return ok, (f"{n_all} loaders of files and cached downloads, stubbed readers with made-up rows on both sides of 2025-12-09. Closed: loaders that return an S3 row or ask for a file of an S3 period {leaks(closed)}. "
+                    f"lib.s3_open_synthetic called directly with a line in a throw-away register and lib's real folders: {leaks(direct)} (cex_trades with an end in S3: {direct['cex_trades'][0]}; before, by the first version's rule: "
+                    f"{len(before)} of {n_all}); the engine inputs, the benchmark files and the RV cache stay closed {was[2:]}, an end in S3 and the rebuild refused {ends}. With all three folders moved to fixtures every loader returns "
+                    f"the made-up S3 rows {all(v > 0 for v in rows_full.values())}; with one folder left real exactly its loaders stay closed {one}; downloaded files outside cache/tmp, each of the {sum(v[0] == 'DLCACHE' for v in L_.values())} download loaders {outside == []}, lib.cm(path=<the real file>) "
+                    f"{cm_path[0] == 0} and a real file linked into a fixture folder {linked == 0} count as real; the real minute store through a link under cache/tmp is refused {store_ok}; the engine inputs with lib.CACHE at a "
+                    f"fixture folder are cut at 2025-12-08 {eng_ok}")
+    R.run('S3-synthetic', "lib's synthetic opening reaches synthetic data only: no loader of real files, cached downloads, the real store or the engine inputs accepts it, whatever the caller does", synthetic)
+
+    def used():
+        # last fix round (findings A-3 and B-4 of the re-check; the owner's session's third sitting: 'A vault line opens S3 for the reads it
+        # was written for, and for nothing else. L2 was written for the repair-phase reads: it is closed, and lib.s3_open refuses it. A
+        # batch whose run has ended is marked as used and is refused afterwards'). No loader is called while a vault is open here.
+        # what writes a line (vault_open, vault_close) is called on a copy of the register only: whatever lib does, this test adds nothing to out/
+        l2_line = lib.vault_registered('L2'); real_l2 = refusals([("s3_open('L2')", lambda: lib.s3_open('L2')), ("s3_reads('L2')", lambda: lib.s3_reads('L2').__enter__())]); lib.s3_close(); reg0 = lib.sha256_file(lib.REGISTER)
+        cp = os.path.join(fresh('s3_used'), 'trials.jsonl'); shutil.copyfile(lib.REGISTER, cp); new = 'a batch of this test'; gate = {}
+        with patched(lib, 'REGISTER', cp), patched(lib, '_REG', lib.Register(cp)):
+            R_ = lib.register(); acc = l2t.S3_BATCHES[0]; had = lib.vault_registered(acc)              # after the acceptance run its line is there, and later marked
+            real_l2.update(refusals([("vault_open('L2')", lambda: R_.vault_open('L2'))]))
+            if not had: gate['no line'] = l2t.s3_gate(acc)
+            a = R_.vault_open(new); again = R_.vault_open(new); n1 = (R_.T.count(), R_.T.count('vault_2025', ('vault_open',))); lines1 = sum(new in x for x in open(cp, encoding='utf-8'))
+            try: lib.s3_open(new); opened = lib.s3_batch(real=True)
+            finally: lib.s3_close()
+            m = R_.vault_close(new); m2 = R_.vault_close(new); n2 = (R_.T.count(), R_.T.count('vault_2025', ('vault_open',))); lines2 = [json.loads(x) for x in open(cp, encoding='utf-8') if new in x]
+            after = refusals([('s3_open', lambda: lib.s3_open(new)), ('s3_reads', lambda: lib.s3_reads(new).__enter__()), ('vault_open again', lambda: R_.vault_open(new))]); lib.s3_close()
+            other = refusals([('a mark without a line', lambda: R_.vault_close('no such batch')), ('a line without a batch', lambda: R_.vault_open(None))]); nxt = R_.vault_open(new + ', a later round')['status']; own = appended_ok(cp)[0]
+            # the tests' gate, on the acceptance run's own names
+            def gated(batch):
+                Q = Results('R3-gate'); ran = []
+                with contextlib.redirect_stdout(io.StringIO()): l2t.run_s3(Q, 'X', 'x', lambda: ran.append(lib.s3_batch(real=True)) or (True, 'ran'), batch)
+                Results.LAST.pop('R3-gate', None); return Q.rows[0]['status'], ran
+            gate.update(none=gated(None), L2=gated('L2'), typo=gated('L2 acceptence'))
+            if not had: gate['without its line'] = gated(acc); R_.vault_open(acc)
+            used_up = lib.vault_used(acc) is not None
+            if not used_up: gate['with its line'] = (gated(acc), l2t.s3_gate(acc)); R_.vault_close(acc)
+            gate['marked as used'] = (gated(acc), 'opens S3 no more' in str(l2t.s3_gate(acc)))
+        want = dict(none=('DEFERRED', []), L2=('FAIL', []), typo=('FAIL', []), **{'marked as used': (('FAIL', []), True)})
+        if not had: want.update({'no line': gate['no line'], 'without its line': ('FAIL', [])}); had_ok = 'holds no line' in gate['no line']
+        else: had_ok = True
+        if not used_up: want['with its line'] = (('PASS', [acc]), None)
+        with lib.temp_register() as TMP_:
+            TMP_.vault_open('dry'); TMP_.vault_close('dry'); syn = refusals([('synthetic', lambda: lib.s3_open_synthetic('dry', TMP_))]); lib.s3_close()
+        args = [l2t.s3_batch_arg(x) for x in ([], ['-k=X'], ["--s3-batch=L2 acceptance"], ["--s3-batch='L2 acceptance'"], ['--s3-batch="L2 close"'], ['--s3-batch='])] == [None, None, 'L2 acceptance', 'L2 acceptance', 'L2 close', None]
+        same_list = all(re.search(r'S3_BATCHES\s*=\s*\(', open(os.path.join(l2t.T_DIR, f_), encoding='utf-8').read()) is None for f_ in os.listdir(l2t.T_DIR) if f_.startswith('test_') and f_.endswith('.py'))
+        ok = (l2_line and set(real_l2.values()) == {'S3Refused'} and a == again and lines1 == 1 and opened == new and m == m2 and n1 == n2 and [x['status'] for x in lines2] == ['ran', 'archived'] and len({x['key'] for x in lines2}) == 1
+              and set(after.values()) == {'S3Refused'} and other == {'a mark without a line': 'UnregisteredTrial', 'a line without a batch': 'ValueError'} and nxt == 'ran' and own and gate == want and had_ok
+              and syn == {'synthetic': 'S3Refused'} and args and same_list and lib.s3_batch() is None and lib.sha256_file(lib.REGISTER) == reg0)
+        return ok, (f"the register holds the line 'L2' {l2_line}, and it opens nothing any more: {real_l2}. On a copy of the register taken as the real one: a batch's line opens S3 {opened == new} (asked for twice it is written once "
+                    f"{lines1 == 1}); Register.vault_close adds one line of the same key with the status archived, the counts stay {n1 == n2}, and from then on {after}; a later round opens its own line {nxt == 'ran'}; the lines are in the "
+                    f"form L2-18c asks for {own}. The one gate of the tests' S3 checks (l2t.run_s3, l2t.S3_BATCHES; no test file has a list of its own {same_list}; the command-line switch is read alike with and without quotes {args}): {gate}. A synthetic opening follows the same mark {syn}")
+    R.run('S3-used', "a vault line opens S3 for its own run only: 'L2' is closed, a batch marked as used is refused, and every test file has the same list of batches", used)
+
+    def listed():
+        # last fix round: the acceptance run needs one list of L2's S3 checks, and no check outside it may open the real vault
+        import l2scan
+        files = sorted(f_ for f_ in os.listdir(l2t.T_DIR) if f_.endswith('.py')); src = {f_: open(os.path.join(l2t.T_DIR, f_), encoding='utf-8').read() for f_ in files}; code = {f_: l2scan.blank_strings_comments(src[f_]) for f_ in files}
+        via = {f_ for f_ in files if re.search(r'\brun_s3\s*\(', code[f_]) and f_ != 'l2t.py'}; named = all(f"'{c_}'" in src[f_] for f_, ids in l2t.S3_CHECKS.items() for c_ in ids)
+        # who opens the vault: s3_open and s3_reads are called in l2t.under_vault (and temp_vault: synthetic), in test_r3 (this file: a copy of the register, or refused) and once in test_r4 (stored_r3_row, off: D-V12-L2-11)
+        opens = {f_: len(re.findall(r'\blib\s*\.\s*(?:s3_open|s3_reads)\s*\(', code[f_])) for f_ in files}; opens = {k_: v for k_, v in opens.items() if v}
+        import test_r4 as T4_, test_k2 as K2_; row_off = T4_.R3_ROW_BATCH is None; named = named and tuple(x[0] for x in K2_.S3_CHECKS) == l2t.S3_CHECKS['test_k2.py']
+        ids = [c_ for v in l2t.S3_CHECKS.values() for c_ in v]; k_ = len(ids) - len(l2t.S3_SAME); pairs = all(a in ids and b in ids for a, b in l2t.S3_SAME.items())
+        rec = sorted({m for f_ in files for m in re.findall(r"R\.record\('([\w-]+)'", src[f_])}); told = all(r_ in src['l2t.py'] for r_ in rec)
+        ok = via == set(l2t.S3_CHECKS) and named and set(opens) <= {'l2t.py', 'test_r3.py', 'test_r4.py'} and opens.get('test_r4.py') == 1 and row_off and pairs and len(ids) == 12 and k_ == 10 and told
+        return ok, (f"l2t.S3_CHECKS names {len(ids)} S3 checks in {len(l2t.S3_CHECKS)} test files, {k_} tests in K (two pairs are the same computation: {l2t.S3_SAME}); exactly those files call l2t.run_s3 {via == set(l2t.S3_CHECKS)}, every id is in its "
+                    f"file {named}; lib.s3_open and lib.s3_reads are called only in {opens} (test_r4's one call is the switch of D-V12-L2-11, off {row_off}); the as-written results that are recorded, {rec}, are named beside the list {told}")
+    R.run('S3-list', "one list of L2's S3 checks for the acceptance run; no other check opens the real vault", listed)
 
     def store_guard():
         pth = s3_store(); G = guarded(pth); P = H.Store(pth, ro=True); exp = fresh('s3_export'); mon = int(lib._day('2025-12-08'))
@@ -1220,7 +1559,9 @@ def t_s3(R):
                     f"kept, the trips to the last bar {syn}; the real cache (pinned SHA-256 {pins}) loaded without a vault: {counts[0]:,} bars and {counts[1]:,} days kept, {real}; "
                     f"engine_close ends 2025-12-08 {close_ok}; refused: {ref}; an engine run from 2022-01-01 without an end hook stops on 2025-12-08 after S2's 1,438 days (and the "
                     f"engine's start-day row), equals the end-hook run, and its 'close', choices and ledger hold nothing after the cut {run_ok}; a changed cache file is not loaded {tam}; a missing one is copied byte for byte from V0.11's cache {copied}")
-    R.run('S3-engine', 'the engine inputs: pinned cache files, never rebuilt; cut at the end of S2 on the engine clock before anything is computed; the engine never steps into S3', engine_inputs)
+    eng, no_eng = l2t.engine_here(); sto, no_sto = l2t.store_here(); d_eng = 'the engine inputs: pinned cache files, never rebuilt; cut at the end of S2 on the engine clock before anything is computed; the engine never steps into S3'
+    if eng: R.run('S3-engine', d_eng, engine_inputs)
+    else: R.deferred('S3-engine', d_eng, no_eng)
 
     def fixtures_only():
         # a test's synthetic vault opening (l2t.temp_vault) reaches no real data: the real store and the real engine-input cache stay closed
@@ -1261,7 +1602,9 @@ def t_s3(R):
                     f"FileNotFoundError names a path in the empty folder {all(where.values())}); sockets tried {n_sock}; requests that reached the snapshot's Store {n_store}; the real "
                     f"engine-input cache is still cut at 2025-12-08 ({eng_cut[0]:,} days) {eng_cut[1]}; a process that had not opened the store yet looks for it under the empty folder "
                     f"{looked} and gets {unopened} (no file there); everything restored after the block {restored}")
-    R.run('S3-fixtures', "a test's synthetic vault opening reaches no real data: real files, cached downloads, the real store and the real engine inputs stay out of reach", fixtures_only)
+    d_fix = "a test's synthetic vault opening reaches no real data: real files, cached downloads, the real store and the real engine inputs stay out of reach"
+    if eng and sto: R.run('S3-fixtures', d_fix, fixtures_only)
+    else: R.deferred('S3-fixtures', d_fix, no_eng or no_sto)
 
     def real_cut():
         # the cut on the real store and the real engine inputs, rows before S3 only (booleans and counts): the bounded daily loaders against
@@ -1284,7 +1627,9 @@ def t_s3(R):
             f"days {eng}; rv5_daily ends on 2025-12-08 and equals V0.11's stored rv5.csv cut at 2025-12-08 bit for bit on {len(r5):,} days {rv}; the minute requests that reached the "
             f"store end at day {l2t.S3_DAY} (2025-12-09, exclusive), plus the one for the minute stamped 2025-12-09 00:00 that closes engine day 2025-12-08; no last_min, bars or quote "
             f"request; daily_close('utc0') ends on 2025-12-08 {reads}")
-    R.run('S3-real', 'on the real store and engine inputs, rows before S3 only: the bounded daily loaders agree with each other and with V0.11 to 2025-12-08', real_cut)
+    d_real = 'on the real store and engine inputs, rows before S3 only: the bounded daily loaders agree with each other and with V0.11 to 2025-12-08'
+    if eng and sto: R.run('S3-real', d_real, real_cut)
+    else: R.deferred('S3-real', d_real, no_eng or no_sto)
 
     def registry():
         import s3_registry as SR
@@ -1397,12 +1742,13 @@ GROUPS = (('L2-16', 't_l2_16'), ('L2-18', 't_l2_18'), ('L2-17', 't_l2_17'), ('L2
 
 def main(argv=()):
     """every group, or the groups named on the command line (L2-16 L2-18 L2-17 L2-20 L2-7 S3); a partial run is a development run and
-    is saved under another name"""
-    want = [a for a in argv if not a.startswith('-')]
+    is saved under another name. --s3-batch=<batch> is the acceptance run's switch (L2-7d-S3, t_lending_s3)."""
+    want = [a for a in argv if not a.startswith('-')]; S3_BATCH[0] = l2t.s3_batch_arg(argv)
     only = [x for a in argv if a.startswith('-k=') for x in a[3:].split(',') if x]; skip = [x for a in argv if a.startswith('-x=') for x in a[3:].split(',') if x]
     R = Results('R3', only=only, skip=skip)
     for name, fn in GROUPS:
         if not want or name in want: globals()[fn](R)
+    if not want or 'L2-7' in want: t_lending_s3(R)          # last: the one S3 check of this file (DEFERRED unless the acceptance run names its batch)
     R.save('test_r3' if not (want or only or skip) else 'test_r3_partial')
     return R.exit_code()
 

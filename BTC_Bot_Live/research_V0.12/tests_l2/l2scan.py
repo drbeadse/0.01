@@ -33,7 +33,13 @@ def functions(path):
 # body of the one helper, lib.epoch_s. The five patterns PREREG-2 names, the same numbers written with other digit grouping, and (L2 fix
 # round of R1, verifier finding) the other spellings of a raw conversion: 'asi8' read by name (getattr), an integer view of the
 # datetime64 data (.view('i8') and the like), a Timestamp's nanosecond .value divided by a number, and the nanosecond constants of a
-# second, a minute, an hour and a day in any spelling (1e9, 1_000_000_000, 10**9, 6e10, 3.6e12, 8.64e13).
+# second, a minute, an hour and a day in any spelling (1e9, 1_000_000_000, 10**9, 6e10, 3.6e12, 8.64e13). Last fix round (finding A-7 of
+# the re-check): the most common raw conversion of pandas code was missed, an integer cast of a time index (idx.astype('int64'),
+# np.asarray(idx, np.int64), idx.to_numpy('i8'), pd.to_numeric(idx)). It is looked for on expressions whose name says that they hold time
+# stamps (_TIMEY); the libs cast epoch numbers (em, bar numbers, epoch_s(...) + 60) in many places, which is no conversion of a stamp.
+_TIMEY = (r"(?:\b(?:\w+\s*\.\s*)*(?:index|idx|ix|dti?|stamps?|times?|dates?|days|ts|time_index|dt_index)\b|"
+          r"\b(?:to_datetime|DatetimeIndex|date_range|Timestamp)\([^()]*\))")
+_INT = r"(?:dtype\s*=\s*)?(?:np\s*\.\s*|numpy\s*\.\s*)?['\"]?<?(?:int64|int|i8)['\"]?\s*[,)]"
 LINT_PATTERNS = (
     ('.asi8', re.compile(r'\.asi8\b')),
     ('// 10 **', re.compile(r'//\s*10\s*\*\*')),
@@ -51,6 +57,9 @@ LINT_PATTERNS = (
     ('6e10 (ns per minute)', re.compile(r'(?<![\w.])6(?:\.0*)?e\+?10(?![\w])', re.I)),
     ('3.6e12 (ns per hour)', re.compile(r'(?<![\w.])(?:3\.6e\+?12|3600e9|3_?600_?000_?000_?000)(?![\w.])', re.I)),
     ('8.64e13 (ns per day)', re.compile(r'(?<![\w.])8\.64e\+?13(?![\w])', re.I)),
+    ('integer cast of a time index', re.compile(_TIMEY + r"(?:\s*\.\s*(?:values|array|to_numpy\(\s*\)))?\s*\.\s*(?:astype|to_numpy)\(\s*" + _INT)),
+    ('integer array of a time index', re.compile(r"\b\w*array\(\s*" + _TIMEY + r"\s*,\s*" + _INT)),
+    ('to_numeric of a time index', re.compile(r"\bto_numeric\(\s*" + _TIMEY + r"\s*[,)]")),
 )
 LINT_HELPERS = {'lib.epoch_s'}          # the one time-unit helper (PREREG-2 section 3); epoch_ms is built on it (L2 fix round of R1)
 

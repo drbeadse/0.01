@@ -369,6 +369,7 @@ def _dcvar_t(ra, rb, lag=10):
     convention (V0.11 floored the variance of the influence-function difference at 1e-300): identical arms (every ra - rb dust) are
     `constant`, t NaN; a variance per observation <= 1e-18 (for example arms that differ by a fixed amount every day, whose
     influence functions are equal) gives t = 0; otherwise V0.11's t"""
+    if len(ra) < 2: return np.nan, np.nan, np.nan     # one value has no measured variance (last fix round, finding A-6 on L2-11)
     ia, ea = _cvar_if(ra); ib, eb = _cvar_if(rb); x = LS.dust(ia - ib); n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
     for k in range(1, lag + 1): v += 2 * (1 - k / (lag + 1)) * np.dot(xc[k:], xc[:-k]) / n
     return _conv_t(v, lambda: (ea - eb) / np.sqrt(v / n), LS.all_dust(np.asarray(ra, float) - np.asarray(rb, float))), ea, eb
@@ -377,6 +378,7 @@ def _lrv_t(x, lag=10):
     """t of the mean with the Bartlett HAC variance (lag 10). V0.12 (L2-11; V0.11 deviations D-D5-3, D-D5-4): the convention (V0.11
     floored the variance at 1e-300): an all-dust series is `constant`, t NaN; a variance per observation <= 1e-18 gives t = 0;
     otherwise V0.11's t"""
+    if len(x) < 2: return np.nan                      # one value has no measured variance (last fix round, finding A-6 on L2-11)
     x = LS.dust(x); n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
     for k in range(1, lag + 1): v += 2 * (1 - k / (lag + 1)) * np.dot(xc[k:], xc[:-k]) / n
     return _conv_t(v, lambda: x.mean() / np.sqrt(v / n), LS.all_dust(x))

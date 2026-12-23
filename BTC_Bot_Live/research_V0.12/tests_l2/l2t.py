@@ -8,7 +8,9 @@ the test's choosing, for before/after and identity checks; research_V0.11 is nev
 Added by the completion round of the R1 and R2 fix rounds: seed_child (integer seeds derived from the seed table, D-V12-L2-5),
 Results.s3_only (how an S3 check reports outside the acceptance run, D-V12-L2-1), Results.LAST (the rows of the last run of each
 test file, for a caller in the same process), and snapshot_verified with the hash check inside snapshot_ready (the A8 analogue
-before any check uses the snapshot)."""
+before any check uses the snapshot). Added by the last fix round (2026-12-23): the one gate of every S3 check (S3_BATCHES, s3_batch_arg,
+s3_gate, under_vault, run_s3; the owner's session's third sitting, L2_OWNER_SESSION.md), and stored_ref, the check of a byte copy under
+cache/ref."""
 import ast, json, os, shutil, sys, time, traceback
 
 T_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -317,6 +319,68 @@ class counted:
         return False
 
 
+# ------------------------------------------------------------------ the one gate of the S3 checks (last fix round; findings A-3 and B-4 of the re-check)
+# The owner's session, third sitting ('The S3 guard, for the last fix round', L2_OWNER_SESSION.md): 'A vault line opens S3 for the reads it
+# was written for, and for nothing else ... One list of allowed batches serves every test file.' The first versions had the list in
+# test_r1.py only: test_r4.py took any batch, so --s3-batch=L2 would have read S3 under the line of the repair-phase reads. Every test
+# file with a registered S3 check now takes --s3-batch=<batch> through s3_batch_arg and runs the check through run_s3, and nothing else
+# opens the real vault in the tests. Outside the acceptance run no batch is named and no S3 check runs.
+S3_BATCHES = ('L2 acceptance', 'L2 acceptance retry', 'L2 close')      # D-V12-L2-1 item 2: the vault openings of L2's S3 checks; 'L2' (the repair-phase reads) is closed
+# The S3 checks of L2 (D-V12-L2-1 items 1, 2 and 6; D-V12-L2-13; D-V12-L2-16), by test file. In the acceptance run: register the opening
+# once (lib.register().vault_open('L2 acceptance')), run each of these files once with --s3-batch='L2 acceptance' (python3 -I
+# tests_l2/<file>, or its main([...]) in one process), and when the last one has ended mark the line as used
+# (lib.register().vault_close('L2 acceptance')). Each counts as one test in K, a pair in S3_SAME once: ten tests. The other test files
+# have no S3 check; they accept --s3-batch and ignore it. The results that do not hold as written print RECORDED (Results.record):
+# L2-4a-as-written, L2-5c-as-written, L2-13d-as-written (test_r2), L2-23b-as-written (test_r4), A4-fixedb-as-written (the same sub-check
+# as L2-13d-as-written), A6-rerun-as-written and A6-entry-points-as-written (test_k2). test_r3's S3-list checks this table.
+S3_CHECKS = {'test_r1.py': ('L2-2b-D3counts', 'A10-S3'), 'test_r3.py': ('L2-7d-S3',), 'test_r4.py': ('L2-14c-S3',), 'test_k2.py': ('A1', 'A2', 'A2b', 'A3', 'A3b', 'A3c', 'A5', 'A10')}
+S3_SAME = {'A10-S3': 'A10', 'L2-14c-S3': 'A2'}      # the same computation in two files: counted once in K
+
+def s3_batch_arg(argv):
+    """the batch named with --s3-batch=<batch> on a test file's command line, or None (quotes kept around the name by the shell are dropped)"""
+    v = [a.split('=', 1)[1].strip().strip("'\"").strip() for a in argv if a.startswith('--s3-batch=')]
+    return (v[-1] or None) if v else None
+
+def s3_gate(batch):
+    """None when L2's registered S3 checks may run under this batch now, else the reason: the name must be one of S3_BATCHES, the real
+    register must hold its vault_open line, and the line must not be marked as used (lib.vault_used). Reads the register only."""
+    if batch not in S3_BATCHES: return f"--s3-batch={batch!r} is not a vault opening under which L2's S3 checks run ({list(S3_BATCHES)}, D-V12-L2-1 item 2)"
+    if not lib.vault_registered(batch): return f'the register holds no line {lib.vault_line(batch)!r}: the acceptance step registers it first (lib.register().vault_open)'
+    why = lib.vault_used(batch)
+    return None if why is None else f'the line {lib.vault_line(batch)!r} opens S3 no more: {why}'
+
+def under_vault(batch, fn):
+    """fn() with S3 reads open for the named batch (lib.s3_reads: lib.S3Refused, and nothing is read, unless out/trials.jsonl holds the
+    line 'vault opened: research_V0.12 <batch>' and it is not marked as used); the vault is closed again when it ends, whatever fn does"""
+    with lib.s3_reads(batch): ok, det = fn()
+    closed = lib.s3_batch() is None
+    return ok and closed, f'under the registered vault opening {lib.vault_line(batch)!r}: {det}; the vault is closed again {closed}'
+
+def run_s3(R, cid, desc, fn, batch, why='', state='ready', absent='needs the real store through the V0.12 snapshot (L2-16 not built yet)'):
+    """one registered S3 check (D-V12-L2-1 items 1, 2 and 4): without a batch it is not run (R.s3_only: DEFERRED, 'not run here (S3 check,
+    acceptance run only)'); with a batch that s3_gate does not let through it FAILS and nothing is read; otherwise fn runs once with the
+    vault open (under_vault). state: 'ready', 'absent' (its data or the snapshot are not on this machine: DEFERRED with `absent`) or the
+    reason why it must not run (FAIL)."""
+    if batch is None: return R.s3_only(cid, desc, why)
+    no = None if batch in S3_BATCHES else s3_gate(batch)          # the name first; the line itself is lib.s3_reads' to refuse
+    if no: return R.check(cid, False, desc, f'not run: {no}; nothing was read')
+    if state == 'absent': return R.deferred(cid, desc, absent)
+    if state != 'ready': return R.check(cid, False, desc, 'not run: ' + state)
+    return R.run(cid, desc, lambda: under_vault(batch, fn))
+
+class RefMismatch(RuntimeError):
+    """a byte copy under cache/ref differs from its pinned SHA-256: it is not used and there is no fall-back"""
+
+def stored_ref(name, sha):
+    """the path of a reference file kept as a byte copy under research_V0.12/cache/ref after its check: FileNotFoundError when it is not on
+    this machine (cache/ is not under version control; the caller prints DEFERRED), RefMismatch when its SHA-256 is not the pinned one or
+    the hash file beside it does not hold it"""
+    p = os.path.join(lib.REAL_CACHE, 'ref', name)
+    if not os.path.isfile(p): raise FileNotFoundError(f'{os.path.relpath(p, R12)} is not on this machine')
+    if lib.sha256_file(p) != sha or lib.read_hash_file(p + '.sha256').get(name) != sha: raise RefMismatch(f'{os.path.relpath(p, R12)} does not match its pinned SHA-256')
+    return p
+
+
 _REAL_FILES = {n: getattr(lib, n) for n in ('ROOT', 'FROZEN', 'DLCACHE')}; _REAL_DL = lib.dl      # as imported: lib's folders of real files and its real download function
 
 def _no_download(url, *a, **k):
@@ -325,10 +389,11 @@ def _no_download(url, *a, **k):
 class temp_vault:
     """with temp_vault('<batch>') as REG: a throw-away register (lib.temp_register) that holds the batch's vault_open line, and S3 reads
     open under it for synthetic fixtures inside the block (lib.s3_open_synthetic). Nothing real can be read past 2025-12-08 inside it,
-    whatever the test calls: the real minute store and the real engine-input cache stay closed (lib's own rule); lib's folders of real
-    files (lib.ROOT, lib.FROZEN, lib.DLCACHE) point at an empty fixture folder unless the test already pointed them at its own fixtures,
-    and lib.dl raises unless the test gave a fake, so a loader of files or downloads that a test forgot to point at fixtures fails
-    loudly instead of reading a real file (lib.store() in a process that has not opened the store yet looks for it under the empty
+    whatever the test calls: lib's own rule keeps every loader of real data closed under a synthetic opening (lib.s3_allowed: only what
+    lies under cache/tmp is a fixture; finding B-1 of the re-check, and test_r3's S3-synthetic calls lib without this helper). On top of
+    it, so that a test which forgot its fixtures fails loudly instead of getting real rows from before S3: lib's folders of real files
+    (lib.ROOT, lib.FROZEN, lib.DLCACHE) point at an empty fixture folder unless the test already pointed them at its own fixtures, and
+    lib.dl raises unless the test gave a fake (lib.store() in a process that has not opened the store yet looks for it under the empty
     folder and finds none). The real register is never written."""
     def __init__(self, batch='test batch'): self.batch = batch
     def __enter__(self):
@@ -390,6 +455,20 @@ def snapshot_verified(refresh=False):
         bad = sorted(p for p in set(want) | set(have) if want.get(p) != have.get(p))
         _SNAP_OK[key] = (bool(want) and not bad, f'{len(have)} files of the snapshot against the {len(want)} lines of out/app_snapshot.sha256: missing, extra or changed {bad[:6]}')
     return _SNAP_OK[key]
+
+# ------------------------------------------------------------------ what a clean checkout does not have (last fix round, finding B-11 of the re-check)
+# data/ (the bot's minute store) and the cache folders are not in the repository. On a machine without them a check that needs them is
+# DEFERRED with the reason; it is no failure of the code, and never a PASS. The acceptance run needs them all.
+def store_here():
+    """(the bot's minute store is on this machine, the reason when not)"""
+    p = os.path.join(ROOT, 'data', 'hist', 'btc.sqlite'); ok = os.path.isfile(p)
+    return ok, '' if ok else 'data/hist/btc.sqlite is not on this machine (data/ is not in the repository)'
+
+def engine_here():
+    """(every engine-input cache file is on this machine, in research_V0.12/cache or in research_V0.11/cache, the reason when not)"""
+    import lib_engine as LE
+    miss = [f for f in LE.ENGINE_INPUT_SHA if not any(os.path.isfile(os.path.join(d, f)) for d in (lib.REAL_CACHE, LE.V011_CACHE))]
+    return not miss, '' if not miss else f'the engine-input cache is not on this machine ({miss}: the cache folders are not in the repository)'
 
 def snapshot_ready(kind='store', verify=True):
     """True once L2-16 has built research_V0.12/cache/app_snapshot with the modules a check needs: 'store' (histstore and tf28, for

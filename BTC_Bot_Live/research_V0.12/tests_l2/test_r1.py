@@ -17,17 +17,19 @@ dated 2025-12-09 or later), and they stand as registered:
 Both are S3 checks: they run only in the final acceptance run, which names its batch (--s3-batch='L2 acceptance') after
 lib.register().vault_open('L2 acceptance') has written that batch's vault_open line. lib.s3_reads opens the vault around each check
 and is refused unless the real register holds the line, so a run that names a batch without its line fails and reads nothing. Only
-the openings of D-V12-L2-1 item 2 are accepted as the batch (S3_BATCHES: 'L2 acceptance', and 'L2 acceptance retry' or 'L2 close' if
-that step reads S3 again); any other name fails both checks without reading, 'L2' included, whose line covers the repair-phase reads.
+the openings of D-V12-L2-1 item 2 are accepted as the batch (l2t.S3_BATCHES, one list for every test file: 'L2 acceptance', and 'L2
+acceptance retry' or 'L2 close' if that step reads S3 again); any other name fails both checks without reading, 'L2' included, whose
+line covers the repair-phase reads and is closed (lib.S3_SPENT; the owner's session's third sitting).
 In every other run both print 'not run here (S3 check, acceptance run only)' with the status DEFERRED, never PASS. Their code runs
 in every run on a synthetic store under a throw-away vault line (S3-checks-dry), so it is verified before its one real run. Each
 counts as one test in L2.C's K (D-V12-L2-1 item 6); A10-S3 is the same computation as K2's A10 and is counted once.
 Every other real-store check reads only days before S3 and runs inside l2t.no_s3(), a guard that refuses a store request reaching S3
 before the store is queried, on top of the same guard in lib (no-S3). Two of them are the identities on the days before S3, kept as
 additional checks: L2-2b (row by row, and the maximum and the >= 15-minute share from the two code paths, 2024-09-30..2025-12-08) and
-A10 (the same windows). L2-1 (d) opens V0.11's cached daily klines of months up to 2025-11 only. PREREG-2 registers it as 'ids equal
-split_assets_b1 / _b10 on cached klines' and names no span, so the months before S3 are within the registered text (owner-session
-decision of 2026-12-22); no file of a later month is opened and every row loaded is dated before 2025-12-09.
+A10 (the same windows). L2-1 (d) opens V0.11's cached daily klines of months up to 2025-11 only (21,901 of 26,379 files). PREREG-2
+registers it as 'ids equal split_assets_b1 / _b10 on cached klines (booleans)' and names no span, so the months before S3 are within
+the registered text (D-V12-L2-14, L2_OWNER_SESSION.md); no file of a later month is opened and every row loaded is dated before
+2025-12-09. Where the klines are not on the machine, or not all of them, the check prints DEFERRED, never PASS and not a failure.
 History: the first version of this file read S3 without a vault_open line (the kline files of 2025-12..2026-11 in L2-1 (d) in five
 runs, and the whole quote span in L2-2b and A10 in the regression run of sub-batch R4, 2026-12-22 10:00 UTC; D-V12-L2-1's table).
 The L2 fix round of R1 cut both checks to the days before S3; this version (the completion round) restores them as S3 checks.
@@ -56,6 +58,7 @@ def epoch(*a):
 LIBFILES = ('lib.py', 'lib_stats.py', 'lib_engine.py', 'lib_power.py')
 BOOT = l2t.SEED                      # the seed of every bootstrap inside a statistic called here: the seed table's L2 seed (module docstring, Seeds; D-V12-L2-5)
 S3_BATCH = [None]                    # the batch named with --s3-batch=<batch> (the acceptance run); None: the S3 checks of this file are not run here
+S3_BATCHES = l2t.S3_BATCHES; under_vault = l2t.under_vault            # the one list and the one path of every S3 check (l2t; findings A-3 and B-4)
 
 def snap_state(kind):
     """'ready' (the snapshot is built and matches out/app_snapshot.sha256), 'absent' (L2-16 has not built it: a real-store check is
@@ -63,12 +66,14 @@ def snap_state(kind):
     try: return 'ready' if l2t.snapshot_ready(kind) else 'absent'
     except l2t.SnapshotMismatch as e: return str(e)
 
-def real_checks(R, kind, checks, why_absent):
+def real_checks(R, kind, checks, why_absent, store=True):
     """run the real-store checks [(id, description, function)] when the snapshot is ready; DEFERRED while it is not built; FAIL, without
-    running, when it does not match its hashes (L2 completion round of R1, the R1 verifier's finding 10)"""
-    st = snap_state(kind)
+    running, when it does not match its hashes (L2 completion round of R1, the R1 verifier's finding 10). DEFERRED too when the bot's
+    minute store is not on this machine (last fix round, finding B-11); store=False: the checks use a synthetic store only."""
+    st = snap_state(kind); here, gone = l2t.store_here()
     for cid, desc, fn in checks:
-        if st == 'ready': R.run(cid, desc, fn)
+        if st == 'ready' and store and not here: R.deferred(cid, desc, gone)
+        elif st == 'ready': R.run(cid, desc, fn)
         elif st == 'absent': R.deferred(cid, desc, why_absent)
         else: R.check(cid, False, desc, 'not run: ' + st)
     return st == 'ready'
@@ -151,7 +156,18 @@ def t_systemic(R):
                 ('def epoch_ms(idx):', None), ('    return idx.as_unit("ms").asi8', '.asi8'), ('E = getattr(i, "asi8")', 'asi8 by name'),
                 ("F = i.view('i8')", 'integer view'), ('G = ts.value / 1e9', '.value / number'), ('H = x // 1_000_000_000', '1_000_000_000 (ns per second)'),
                 ('I = int(6e10)', '6e10 (ns per minute)'), ('J = 8.64e13', '8.64e13 (ns per day)'), ('K = x / 10 ** 9', '10 ** 9 (ns per second)'),
-                ('L = 3.6e12', '3.6e12 (ns per hour)'), ('M = t.value // 60', '.value / number'), ('N = 2.5e9 + 1e6 + 10 ** 6', None)]
+                ('L = 3.6e12', '3.6e12 (ns per hour)'), ('M = t.value // 60', '.value / number'), ('N = 2.5e9 + 1e6 + 10 ** 6', None),
+                # last fix round (finding A-7 of the re-check): an integer cast of a time index, in its common spellings; casts of epoch
+                # numbers and of counts are none
+                ("O = idx.astype('int64') // 60", 'integer cast of a time index'), ('P = idx.astype(np.int64) // 60', 'integer cast of a time index'), ("Q = x.index.values.astype('i8')", 'integer cast of a time index'),
+                ("R = pd.to_datetime(s, utc=True).astype(int)", 'integer cast of a time index'), ("S = df.index.to_numpy(dtype='int64')", 'integer cast of a time index'),
+                ("U = np.asarray(idx, dtype='int64')", 'integer array of a time index'), ('V = np.array(idx, np.int64)', 'integer array of a time index'), ('W = np.ascontiguousarray(b.index, int)', 'integer array of a time index'),
+                ('Y = pd.to_numeric(df.index)', 'to_numeric of a time index'),
+                ("a1 = M['em'].astype('int64') * 60; a2 = (epoch_s(m.index) + 60).astype(np.int64); a3 = np.asarray(epoch_day(v.index), np.int64)", None),
+                ("a4 = ((lab - d0).days).values.astype(np.int64); a5 = x.calc_time.astype('int64'); a6 = np.asarray(em, np.int64); a7 = lots.index.isin(c)", None)]
+        # the first version's patterns on the same lines (before)
+        was = [rx for lab, rx in l2scan.LINT_PATTERNS if not lab.endswith('of a time index')]; casts = [r for r, w in rows if w is not None and w.endswith('of a time index')]
+        before = sum(any(rx.search(r) for rx in was) for r in casts)
         open(p, 'w').write('\n'.join(r for r, _ in rows) + '\n')
         hits = l2scan.lint([p]); by_line = {}
         for _, ln, lab, _ in hits: by_line.setdefault(ln, set()).add(lab)
@@ -159,8 +175,10 @@ def t_systemic(R):
         extra = [(i, r, sorted(by_line[i])) for i, (r, w) in enumerate(rows, 1) if w is None and i in by_line]
         old = l2scan.lint([p], helpers={'lib.epoch_s', 'lib.epoch_ms'}); old_ms = any(h[1] == 12 for h in old)
         shutil.rmtree(d, ignore_errors=True)
-        return not miss and not extra and not old_ms, (f'probe file of {len(rows)} lines: every pattern caught (missed {miss}); the helper body and '
-                                                       f'other numbers not flagged (extra {extra}); epoch_ms body flagged now, exempt under the first version\'s two-helper lint {not old_ms}')
+        return not miss and not extra and not old_ms and len(casts) == 9 and before == 0, (
+            f'probe file of {len(rows)} lines: every pattern caught (missed {miss}); the helper body and '
+            f'other numbers not flagged (extra {extra}); epoch_ms body flagged now, exempt under the first version\'s two-helper lint {not old_ms}; '
+            f'{len(casts)} spellings of an integer cast of a time index caught, {before} of them before (finding A-7)')
     R.run('sys-lint-probe', 'the lint fails on each of the five patterns, the same numbers spelled otherwise, the other raw conversions and in comments; only lib.epoch_s is exempt', lint_probe)
 
     def env():
@@ -207,21 +225,49 @@ def t_l2_1(R):
         r = {u: fu_split(u) for u in UNITS}
         return True, f'30-day gap: 2 ids; 2-day gap with +95%: 2 ids; 2-day gap with +50%: 1 id (control); at {list(UNITS)}'
     R.run('L2-1b', 'a 30-day gap and a 2-day gap with +95% start new ids (at four units)', gaps)
-    R.run('L2-1d', 'ids equal split_assets_b1 / split_assets_b10 on cached klines (booleans)', l2_1d)
+    run_1d(R)
+    def absent():
+        # D-V12-L2-14: 'Where the klines are not on the machine the check prints DEFERRED, not a failure' (finding A-4 of the re-check: the
+        # first version raised FileNotFoundError). Tried on an empty folder and on one that holds a single file
+        d = os.path.join(l2t.TMPD, 'r1_no_klines'); shutil.rmtree(d, ignore_errors=True); os.makedirs(os.path.join(d, 'data.binance.vision')); old = lib.V011_DLCACHE; got = {}
+        try:
+            for nm in ('no klines', 'one file of them'):
+                if nm != 'no klines': open(os.path.join(d, 'data.binance.vision', 'spot_ETHUSDT_1d_2018-01.zip'), 'wb').write(b'x')
+                lib.V011_DLCACHE = d; Q = l2t.Results('R1-no-klines')
+                with contextlib.redirect_stdout(io.StringIO()): run_1d(Q)
+                got[nm] = [(r['status'], r['detail'].startswith('the cached klines are not on this machine')) for r in Q.rows]
+        finally: lib.V011_DLCACHE = old; l2t.Results.LAST.pop('R1-no-klines', None); shutil.rmtree(d, ignore_errors=True)
+        return all(v == [('DEFERRED', True)] for v in got.values()), f'L2-1d on a machine without the klines, and on one with a single file of them: {got}'
+    R.run('L2-1d-absent', 'where the cached klines are not on the machine, or not all of them, L2-1 (d) prints DEFERRED: no PASS on a part, no failure (D-V12-L2-14)', absent)
 
-# L2-1 (d) and S3 (owner-session decision of 2026-12-22 on D-V12-L2-1): PREREG-2 registers this identity as 'ids equal split_assets_b1 /
-# _b10 on cached klines' and names no span, so the cached months before S3 are within the registered text. It is not an S3 check and
-# needs no vault opening: no file of a month after LAST_KLINE_MONTH is opened, and every row loaded is dated before 2025-12-09.
+# L2-1 (d) and S3 (D-V12-L2-14, L2_OWNER_SESSION.md): PREREG-2 registers this identity as 'ids equal split_assets_b1 / _b10 on cached
+# klines (booleans)' and names no span, so the cached months before S3 are within the registered text. It is not an S3 check and needs
+# no vault opening: no file of a month after LAST_KLINE_MONTH is opened, and every row loaded is dated before 2025-12-09.
 LAST_KLINE_MONTH = '2025-11'      # the last month whose kline file holds no S3 day (S3 starts 2025-12-09)
+KLINE_FILES = 21901               # the files the check opens (D-V12-L2-14: 21,901 of 26,379); fewer on this machine: DEFERRED
+B1_ALTS = ('ETHUSDT', 'LTCUSDT', 'XRPUSDT', 'BNBUSDT', 'ADAUSDT', 'BCHUSDT', 'LINKUSDT', 'TRXUSDT')      # b1_crash.ALTS
 
 def kline_month(path):
     """'YYYY-MM' of a cached daily kline file name (spot_<SYMBOL>_1d_YYYY-MM.zip)"""
     return os.path.basename(path).rsplit('_', 1)[1][:7]
 
+def klines_missing():
+    """how many of the KLINE_FILES files of L2-1 (d) are not on this machine: V0.11's download cache (b1_crash's symbols, listed from the
+    folder) and the files that B10's own list names (research_V0.11/cache/b10/files.json); neither is in the repository"""
+    src = os.path.join(lib.V011_DLCACHE, 'data.binance.vision'); lst = os.path.join(l2t.V011, 'cache', 'b10', 'files.json')
+    if not os.path.isdir(src) or not os.path.isfile(lst): return KLINE_FILES
+    have = set(os.listdir(src)); n = sum(f.startswith(f'spot_{s}_1d_') and kline_month(f) <= LAST_KLINE_MONTH for s in B1_ALTS for f in have)
+    n += sum(f'spot_{b}USDT_1d_{m}.zip' in have for b, ms in json.load(open(lst)).items() for m in ms if m <= LAST_KLINE_MONTH)
+    return KLINE_FILES - n
+
+def run_1d(R):
+    desc = 'ids equal split_assets_b1 / split_assets_b10 on cached klines (booleans)'; miss = klines_missing()
+    if miss > 0: return R.deferred('L2-1d', desc, f'the cached klines are not on this machine: {miss:,} of {KLINE_FILES:,} files are missing (D-V12-L2-14)')
+    return R.run('L2-1d', desc, l2_1d)
+
 def l2_1d():
     b1 = l2t.v011_func('b1_crash.py', 'split_assets_b1'); b10 = l2t.v011_func('b10_data.py', 'split_assets_b10')
     src = os.path.join(lib.V011_DLCACHE, 'data.binance.vision')
-    if not os.path.isdir(src): raise FileNotFoundError(f'V0.11 kline cache not found: {src}')
     last_rows = []; cut_rows = [0]
     def frame(paths, normalize=False):
         parts = [lib._zip_rows(p, header=False) for p in paths]
@@ -231,16 +277,15 @@ def l2_1d():
         if normalize: x.index = x.index.normalize()
         return x
     res = {}; nsym = {}; nfiles = 0; skipped = 0; opened = []
-    alts = ('ETHUSDT', 'LTCUSDT', 'XRPUSDT', 'BNBUSDT', 'ADAUSDT', 'BCHUSDT', 'LINKUSDT', 'TRXUSDT')      # b1_crash.ALTS
     eq_b1 = []
-    for s in alts:
+    for s in B1_ALTS:
         # L2 fix round of R1: files of months after LAST_KLINE_MONTH hold S3 days and are not opened (the first version read every
         # cached month, through 2026-11); b1_crash itself cut its frames at 2025-12-08 (CUT_TRAD)
         allp = sorted(glob.glob(os.path.join(src, f'spot_{s}_1d_*.zip'))); ps = [p for p in allp if kline_month(p) <= LAST_KLINE_MONTH]
         skipped += len(allp) - len(ps); nfiles += len(ps); opened += ps
         x = frame(ps); a = lib.split_assets(x, s)['asset_id'].tolist(); b = b1(x, s)['asset_id'].tolist(); c = b10(x, s)['asset_id'].tolist()
         eq_b1.append(a == b == c)
-    res['B1 alts'] = all(eq_b1); nsym['B1 alts'] = len(alts)
+    res['B1 alts'] = all(eq_b1); nsym['B1 alts'] = len(B1_ALTS)
     files = json.load(open(os.path.join(l2t.V011, 'cache', 'b10', 'files.json')))
     eq_b10 = []; miss = 0
     for base, months in sorted(files.items()):
@@ -254,10 +299,10 @@ def l2_1d():
     res['B10 universe'] = all(eq_b10); nsym['B10 universe'] = len(eq_b10)
     no_s3 = all(kline_month(p) <= LAST_KLINE_MONTH for p in opened)
     rows_pre = all(t < lib.S3[0] for t in last_rows) and cut_rows[0] == 0 and lib.s3_batch() is None
-    return all(res.values()) and miss == 0 and no_s3 and rows_pre, (f'equal {res}; symbols {nsym}; kline files read {nfiles} (V0.11 cache, read-only), all of months up to '
+    return all(res.values()) and miss == 0 and no_s3 and rows_pre and nfiles == KLINE_FILES, (f'equal {res}; symbols {nsym}; kline files read {nfiles} (V0.11 cache, read-only), all of months up to '
                                                      f'{LAST_KLINE_MONTH} {no_s3}; files of S3 months not opened {skipped}; every row loaded is dated before 2025-12-09 (lib.s3_cut '
                                                      f'cut {cut_rows[0]} rows, no vault open) {rows_pre}; listed files missing {miss}; the months before S3 are within PREREG-2\'s text '
-                                                     f"('on cached klines', no span named; owner-session decision of 2026-12-22)")
+                                                     f"('on cached klines', no span named; D-V12-L2-14)")
 
 # ===================================================================================================================== L2-2 cex_quotes
 CHG = {0: 'both', 3: 'bid', 7: 'ask', 8: 'both', 40: 'bid', 400: 'ask', 1500: 'both', 2000: 'bid'}
@@ -533,34 +578,15 @@ def a10_full(book=A10_BOOK, pad=A10_PAD, pin=PIN, stored_json=True):
     return ok, det
 
 S3_CHECKS = (('L2-2b-D3counts', D3_DESC, 'store', d3_counts, 'L2-2b'), ('A10-S3', A10_DESC, 'venue', a10_full, 'A10'))
-# the vault openings under which L2's S3 checks may run (D-V12-L2-1 item 2): the acceptance run's, and a retry's or the close step's
-# only if that step reads S3 again. The line 'vault opened: research_V0.12 L2' is in the register too, but it covers the reads of the
-# repair phase: a run that names it (or any other batch) is refused here, so a development run cannot read S3 under an old line.
-S3_BATCHES = ('L2 acceptance', 'L2 acceptance retry', 'L2 close')
-
-def under_vault(batch, fn):
-    """fn() with S3 reads open for the named batch (lib.s3_reads: lib.S3Refused, and nothing is read, unless out/trials.jsonl holds
-    the line 'vault opened: research_V0.12 <batch>'); the vault is closed again when it ends, whatever fn does"""
-    with lib.s3_reads(batch): ok, det = fn()
-    closed = lib.s3_batch() is None
-    return ok and closed, f'under the registered vault opening {lib.vault_line(batch)!r}: {det}; the vault is closed again {closed}'
 
 def t_s3(R):
-    """the two registered checks that need S3 (D-V12-L2-1 items 1, 2 and 4): the last checks of the file. Outside the acceptance run
-    (no --s3-batch) they are not run: their lines say 'not run here (S3 check, acceptance run only)' and are DEFERRED, never PASS."""
-    batch = S3_BATCH[0]
+    """the two registered checks that need S3 (D-V12-L2-1 items 1, 2 and 4): the last checks of the file, through l2t.run_s3. Outside the
+    acceptance run (no --s3-batch) they are not run: their lines say 'not run here (S3 check, acceptance run only)' and are DEFERRED,
+    never PASS. A batch that is not in S3_BATCHES fails both without reading ('L2' too, whose line covers the repair-phase reads)."""
     for cid, desc, kind, fn, pre in S3_CHECKS:
-        if batch is None:
-            R.s3_only(cid, desc, f"it runs once, in the final acceptance run, after lib.register().vault_open('L2 acceptance'), with --s3-batch='L2 acceptance' "
-                                 f"(D-V12-L2-1 items 1, 2 and 4); {pre} is the same check on the days before S3 and S3-checks-dry runs this check's code on a synthetic store")
-            continue
-        if batch not in S3_BATCHES:
-            R.check(cid, False, desc, f"not run: --s3-batch={batch!r} is not a vault opening under which L2's S3 checks run ({list(S3_BATCHES)}, D-V12-L2-1 item 2); nothing was read")
-            continue
-        st = snap_state(kind)
-        if st == 'absent': R.deferred(cid, desc, 'needs the real store through the V0.12 snapshot (L2-16 not built yet)')
-        elif st != 'ready': R.check(cid, False, desc, 'not run: ' + st)
-        else: R.run(cid, desc, lambda fn=fn: under_vault(batch, fn))
+        l2t.run_s3(R, cid, desc, fn, S3_BATCH[0], state='ready' if S3_BATCH[0] is None else (snap_state(kind) if l2t.store_here()[0] else 'absent'),
+                   why=(f"it runs once, in the final acceptance run, after lib.register().vault_open('L2 acceptance'), with --s3-batch='L2 acceptance' "
+                        f"(D-V12-L2-1 items 1, 2 and 4); {pre} is the same check on the days before S3 and S3-checks-dry runs this check's code on a synthetic store"))
 
 DRY_CHG = {0: 'both', 3: 'bid', 700: 'ask', 2000: 'both', 2900: 'bid', 4000: 'ask', 5000: 'both', 5740: 'bid'}
 DRY_BATCH = 'L2 test on a synthetic store'
@@ -610,7 +636,8 @@ def s3_dry():
                 if not acc_line:
                     S3_BATCH[0] = acc; Q = l2t.Results('R1-s3-name-rule')
                     with contextlib.redirect_stdout(io.StringIO()): t_s3(Q)
-                    acc_ok = len(Q.rows) == 2 and all(r['status'] == 'FAIL' and r['detail'].startswith('S3Refused') for r in Q.rows)
+                    here = l2t.store_here()[0]            # without the bot's store on this machine both checks are DEFERRED before the vault is asked (finding B-11)
+                    acc_ok = len(Q.rows) == 2 and all((r['status'] == 'FAIL' and r['detail'].startswith('S3Refused')) if here else r['status'] == 'DEFERRED' for r in Q.rows)
                 else: acc_ok = True
             finally: S3_BATCH[0] = keep; l2t.Results.LAST.pop('R1-s3-name-rule', None)
             reached2 = len(calls2)
@@ -666,7 +693,7 @@ def t_no_s3(R):
             f"(run under the registered vault) and in s3_dry (a synthetic store) {s3_refs_ok}")
     R.run('no-S3', 'the checks outside the acceptance run read no S3 day: the S3 guard refuses an open or S3 range before the store is queried (PREREG-2 2.3, 2.9; D-V12-L2-1)', guard)
     real_checks(R, 'venue', [('S3-checks-dry', "the two S3 checks' code is verified on a synthetic store before its one real run: refused with no vault open, correct under a vault line, "
-                              "refused for a batch without its line or with another batch's name", s3_dry)], "needs the snapshot's histstore, replayvenue and livebot (L2-16 not built yet)")
+                              "refused for a batch without its line or with another batch's name", s3_dry)], "needs the snapshot's histstore, replayvenue and livebot (L2-16 not built yet)", store=False)
 
 def t_snapshot(R):
     """A8-snapshot (L2 completion round of R1, the R1 verifier's finding 10): the real-store checks of this file call lib.store() and
@@ -869,6 +896,41 @@ def l2_11_checks(R, real_fb):
                       + ', '.join(f'{k} {v if np.isfinite(v) else "nan"}' for k, v in before.items()))
     R.run('L2-11-nan', 'missing data are not under the convention: a NaN day gives NaN statistics, never t = 0, Sharpe 0, constant or var_floor', missing)
 
+    def one_value():
+        # last fix round (finding A-6 of the re-check): a series of one value has no measured variance. The comment above DUST promised NaN;
+        # newey_west, fixedb_t, paired_boot, clark_west, ledoit_wolf_sharpe and cluster_boot (one cluster) gave t = 0, p = 0.5, var_floor
+        o = np.array([.01]); q = np.array([.02]); out = {}; bad = []; isn = lambda v: isinstance(v, float) and v != v
+        def chk(name, r, keys, est=None, want=None):
+            v = {k: float(r[k]) for k in keys}; out[name] = v
+            if not all(isn(x_) for x_ in v.values()) or r['constant'] or r['var_floor']: bad.append((name, v, r['constant'], r['var_floor']))
+            if est is not None and r[est] != want: bad.append((name, est, r[est]))
+        chk('newey_west', LS._newey_west(o), ('t', 'se', 'p_one', 'p_two'), 'mean', .01); chk('newey_west of one 0', LS._newey_west([0.]), ('t', 'p_one'), 'mean', 0.)
+        chk('fixedb_t', LS._fixedb_t(o), ('t', 'se', 'p_one'), 'mean', .01); chk('clark_west', LS._clark_west(o, [0.], q), ('stat', 'p_one'))
+        for st in ('mean', 'cvar', 'sharpe'): chk(f'paired_boot {st}', LS._paired_boot(o, q, st, B=100, seed=BOOT, mean_block=1.), ('t', 'se', 'p'))
+        chk('paired_boot est', LS._paired_boot(o, q, 'mean', B=100, seed=BOOT, mean_block=1.), ('t',), 'est', -.01)
+        chk('ledoit_wolf_sharpe', LS._ledoit_wolf_sharpe(o, q, B=50, block=1, seed=BOOT), ('stat', 'p_one', 'p_two'))
+        chk('cluster_boot, one cluster', LS._cluster_boot(lambda i: float(np.mean(x[i])), np.zeros(600), B=50, seed=BOOT), ('t', 'se', 'p'), 'est', float(np.mean(x)))
+        ref = not LS._fixedb_t(o)['reject5'] and isn(LS.sharpe(o)) and isn(float(LS._dm_hln(o)['stat']))
+        def refuses(fn):
+            try: fn(); return False
+            except ValueError: return True
+        mcs1 = refuses(lambda: LS._mcs(np.c_[o ** 2, q ** 2], B=50, seed=BOOT))
+        # members of a family with one observation, or none, on the union of days; and an infinite value
+        D = np.c_[x + .0005, np.full(600, np.nan), y, np.full(600, np.nan)]; D[100, 1] = .3
+        inf = D.copy(); inf[7, 0] = np.inf; D2 = np.ascontiguousarray(D[:, [0, 2]])      # row order: numpy sums a column-ordered copy pairwise, which moves the last bit
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')                       # nanmean of a member without a day
+            s = LS._stepm(D, B=300, seed=BOOT); s2 = LS._stepm(D2, B=300, seed=BOOT); p1 = LS._spa(D, B=300, seed=BOOT, mean_block=10); p2 = LS._spa(D2, B=300, seed=BOOT, mean_block=10)
+        fam = (all(isn(float(s['t'][k])) and s['p_adj'][k] == 1. for k in (1, 3)) and not s['constant'].any() and not s['var_floor'].any() and not s['reject'][[1, 3]].any()
+               and np.array_equal(s['t'][[0, 2]], s2['t']) and np.array_equal(s['p_adj'][[0, 2]], s2['p_adj']) and s['block'] == s2['block'])
+        fam_spa = not p1['constant'].any() and not p1['var_floor'].any() and all(p1[k] == p2[k] for k in ('T', 'p', 'p_lower', 'p_upper'))
+        infs = (refuses(lambda: LS._stepm(inf, B=50, seed=BOOT)), refuses(lambda: LS._spa(inf, B=50, seed=BOOT)))
+        ok = not bad and ref and mcs1 and fam and fam_spa and infs == (True, True)
+        return ok, (f"a series of one value (one cluster for cluster_boot): t, SE and p NaN, no `constant` or `var_floor`, the estimate kept, in {len(out)} cases (failures {bad}), as sharpe and "
+                    f"dm_hln {ref}; mcs refuses one day {mcs1}. In a family a member with one observation or none has t NaN, adjusted p 1 and no flag, and the others' t, p and block are those of "
+                    f"a run without it: stepm {fam}, spa {fam_spa}; an infinite value is refused by stepm and spa {infs} (before: t 0 and var_floor)")
+    R.run('L2-11-one', 'a series of one value has no measured variance: NaN statistics and no flag; families: a member with fewer than two observations, an infinite value', one_value)
+
     def identity():
         # L2 fix round of R1 (verifier finding): t = est / se, V0.11's formula, so ordinary series give bit-identical t and p (the first
         # version computed est / sqrt(se * se * n / n), which differed in the last bit in a few percent of draws)
@@ -908,13 +970,15 @@ def l2_11_checks(R, real_fb):
         with warnings.catch_warnings(), np.errstate(all='ignore'):
             warnings.simplefilter('ignore')
             rows = {}
-            for nm, new, old, cases in (('_lrv_t', LP._lrv_t, v_lrv, (('constant 0.003', const, 0.), ('near-constant', near, 0.), ('all dust', dustd, 'nan'), ('zeros', zero, 'nan'), ('a missing day', xn, 'nan'))),
+            for nm, new, old, cases in (('_lrv_t', LP._lrv_t, v_lrv, (('constant 0.003', const, 0.), ('near-constant', near, 0.), ('all dust', dustd, 'nan'), ('zeros', zero, 'nan'), ('a missing day', xn, 'nan'),
+                                                                      ('one value', np.array([.01]), 'nan'))),
                                         ('_iid_t', LP._iid_t, v_iid, (('constant 0.003', const, 0.), ('near-constant', near, 0.), ('all dust', dustd, 'nan'), ('zeros', zero, 'nan'), ('a missing day', xn, 'nan'),
                                                                       ('one value', np.array([.01]), 'nan')))):
                 for cn, v, want in cases:
                     a_, b_ = float(new(v)), float(old(v)); rows[f'{nm} {cn}'] = (b_, a_, (nan(a_) if want == 'nan' else a_ == want))
             for cn, (ra, rb), want in (('identical arms', (x, x), 'nan'), ('identical up to float noise', (x + noise, x), 'nan'), ('arms a fixed 0.001 apart', (x + .001, x), 0.)):
                 a_, b_ = float(LP._dcvar_t(ra, rb)[0]), float(v_dcv(ra, rb)[0]); rows[f'_dcvar_t {cn}'] = (b_, a_, (nan(a_) if want == 'nan' else a_ == want))
+            rows['_dcvar_t one value'] = (np.nan, float(LP._dcvar_t(np.array([.01]), np.array([.02]))[0]), nan(float(LP._dcvar_t(np.array([.01]), np.array([.02]))[0])))      # finding A-6
             conv = all(ok_ for _, _, ok_ in rows.values())
             # ordinary series: V0.11's values bit for bit
             rg3 = l2t.rngs(8)[7]; diff = dict(_lrv_t=0, _dcvar_t=0, _iid_t=0); n_ = 200
@@ -1052,9 +1116,7 @@ def main(argv=()):
     """every check, or a development run on some of them (-k=<id>,<id> only these; -x=<id>,<id> without these; saved under another
     name). --s3-batch=<batch> is the acceptance run's switch: the two S3 checks run under that batch's registered vault opening
     (t_s3); without it they are not run here."""
-    S3_BATCH[0] = None
-    for a in argv:
-        if a.startswith('--s3-batch='): S3_BATCH[0] = a.split('=', 1)[1].strip().strip('\'"').strip() or None      # quotes around the name, if a caller passes them, are dropped
+    S3_BATCH[0] = l2t.s3_batch_arg(argv)
     only = [x for a in argv if a.startswith('-k=') for x in a[3:].split(',') if x]; skip = [x for a in argv if a.startswith('-x=') for x in a[3:].split(',') if x]
     R = Results('R1', only=only, skip=skip)
     t_start(R); t_registered(R); t_seeds(R); t_systemic(R)

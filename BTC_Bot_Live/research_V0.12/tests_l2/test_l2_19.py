@@ -385,6 +385,19 @@ def meta(R):
     R.check('L2-19-params', list(missed_before) == list(PARAM_FOUND) and list(found_after) == list(PARAM_FOUND),
             'functions with a time-named parameter count as time-touching (the token scan alone missed those that only pass a date on)',
             f'token scan alone (before): {len(tok)} functions, missing {missed_before}; with the parameter scan (after): {len(tt)}, added {len(by_param)} ({by_param}), all classified {not uncls}')
+    # last fix round (finding A-7 of the re-check): a parameter name that reads like a time is known, as a time input or as none
+    names = {}
+    for p in l2scan.lib_files():
+        for name, node, _ in l2scan.functions(p):
+            for a in l2scan.param_names(node): names.setdefault(a, []).append(name)
+    timey = {a for a in names if TR.TIME_NAME.search(a)}; unknown = {a: names[a] for a in sorted(timey - TR.TIME_PARAMS - set(TR.NOT_TIME))}
+    gone = sorted(set(TR.NOT_TIME) - set(names)); both = sorted(set(TR.NOT_TIME) & TR.TIME_PARAMS)
+    before = {'day0', 'day1', 'start', 'end', 'ts', 't_refit', 'origins', 'refits', 'dates', 'window', 'window_end', 'deps', 'close', 'series', 'series_by_day', 'b5', 'idx', 'index', 'day', 'vp'}
+    scale = 'lib_engine.scale_fn'; missed = scale not in l2scan.time_touching(params=before); now = scale in tt and reg.get(scale, ('',))[0] == 'via'
+    R.check('L2-19-names', not unknown and not gone and not both and missed and now,
+            'every lib parameter whose name reads like a time is in TIME_PARAMS or, with its reason, in NOT_TIME; scale_fn(m_daily) is found and classified',
+            f'{len(names)} parameter names, {len(timey)} read like a time: {len(timey & TR.TIME_PARAMS)} are time inputs, {len(timey & set(TR.NOT_TIME))} are reviewed as none; unknown {unknown}; '
+            f"stale {gone}; in both lists {both}; lib_engine.scale_fn missed by the first version's list (before) {missed}, classified 'via' bar_of_day now {now}")
     four = sorted(n for n, (c, *_) in reg.items() if c == 'four')
     res = l2t.run_four()
     missing = [n for n in four if n not in res]

@@ -34,7 +34,13 @@ A = 365.
 # (the first V0.12 version turned a NaN variance into the floor and ignored NaN in all_dust, so a missing day produced a plausible t = 0,
 # p = 0.5 or p = 1). Where V0.11 returned NaN, V0.12 returns NaN; where V0.11 returned a number computed from NaN (paired_boot's
 # p = 0.0, ledoit_wolf_sharpe's p = 1 / (B + 1), cluster_boot's p = 0.0 for a NaN estimate; sr_moments' 0), V0.12 returns NaN.
-# stepm and spa keep NaN as "no observation" (a member off its span, their documented input); mcs refuses NaN (its input has none).
+# One value (last fix round, finding A-6 of the re-check on L2-11; the same V0.11 deviations): newey_west, fixedb_t, paired_boot,
+# clark_west and ledoit_wolf_sharpe still gave t = 0, p = 0.5 and `var_floor` for a series of one value, and cluster_boot for one
+# cluster: a variance that was never measured. They return NaN now, as sharpe and dm_hln did (their estimate is kept).
+# stepm and spa keep NaN as "no observation" (a member off its span, their documented input). A member with fewer than two observations
+# has no measured variance: t NaN, neither `constant` nor `var_floor`, out of the step-downs and of T with adjusted p = 1 (it can never
+# be rejected). An infinite value is no observation and no loss: stepm and spa refuse it (ValueError; before, such a member got t = 0 and
+# `var_floor`). mcs refuses NaN, infinite values and fewer than two days (its input has none).
 DUST = 1e-12
 VAR_MIN = 1e-18
 
@@ -53,7 +59,8 @@ def all_dust(x, nan_ok=False):
     """True if x is the difference of identical series: it has at least one value, no NaN, and every value is dust. V0.12 fix round
     (L2-11; V0.11 deviations D-D5-3, D-D5-4): a NaN (a missing day) or an empty series is not `constant` (the first V0.12 version ignored
     NaN, so zeros and a NaN were `constant` with p = 1). nan_ok=True is for stepm and spa only, whose NaN entries mean that a member has no
-    observation on that day (off its span): there only the finite values count (a member with none counts as constant, p = 1)."""
+    observation on that day (off its span): there only the finite values count (a member with none is dust here; stepm and spa take a
+    member with fewer than two observations out before they ask, finding A-6)."""
     x = np.asarray(x, float)
     if nan_ok: x = x[np.isfinite(x)]; return bool(np.all(np.abs(x) < DUST))
     with np.errstate(invalid='ignore'): return bool(len(x) > 0 and np.all(np.abs(x) < DUST))
@@ -185,8 +192,9 @@ def paired_boot(ra, rb, stat='cvar', B=5000, seed=0, mean_block=None, floor=10, 
     # V0.12 fix round (L2-11; V0.11 deviations D-D5-3, D-D5-4): a missing day (NaN) in either arm gives a NaN result, never the
     # convention (V0.11 returned t NaN with p = 0.0 for 'mean' and finite numbers for 'cvar'; the first V0.12 version returned t = 0
     # flagged, p = 0.5, or a finite Sharpe difference)
-    if _nan_input(a, b):
-        return dict(est=np.nan, se=np.nan, t=np.nan, p=np.nan, ci90=(np.nan, np.nan), ci95=(np.nan, np.nan), block=float(mean_block), B=int(B), constant=False, var_floor=False)
+    if _nan_input(a, b) or len(a) < 2:             # one day (finding A-6): its estimate exists, its variance was never measured
+        e1 = np.nan if _nan_input(a, b) else float(f(a[None])[0] - f(b[None])[0])
+        return dict(est=e1, se=np.nan, t=np.nan, p=np.nan, ci90=(np.nan, np.nan), ci95=(np.nan, np.nan), block=float(mean_block), B=int(B), constant=False, var_floor=False)
     if all_dust(a - b):                            # V0.12 (L2-11; D-D5-3, D-D5-4): identical series are `constant` (t undefined, p = 1)
         return dict(est=0., se=0., t=np.nan, p=1., ci90=(0., 0.), ci95=(0., 0.), block=float(mean_block), B=int(B), constant=True, var_floor=False)
     est = float(f(a[None])[0] - f(b[None])[0]); rng = np.random.default_rng(seed); D = []
@@ -219,7 +227,7 @@ def lrv(x, M, kernel='bartlett'):
 def newey_west(x, lag=None):
     """t of the mean with the Newey-West (Bartlett, lag L, weights 1 - k/(L+1)) variance"""
     x = dust(x); n = len(x); L = int(lag if lag is not None else np.floor(4 * (n / 100) ** (2 / 9)))   # V0.12 (L2-11; D-D5-3): dust
-    if n == 0: return dict(mean=np.nan, se=np.nan, t=np.nan, p_one=np.nan, p_two=np.nan, lag=L, constant=False, var_floor=False)   # fix round: no data, NaN
+    if n < 2: return dict(mean=float(x[0]) if n else np.nan, se=np.nan, t=np.nan, p_one=np.nan, p_two=np.nan, lag=L, constant=False, var_floor=False)   # no data, or one value (finding A-6): NaN
     xc = x - x.mean(); v = float(np.dot(xc, xc) / n)
     for k in range(1, L + 1): v += 2 * (1 - k / (L + 1)) * _acov(xc, k)
     # V0.12 (L2-11, D-D5-4): no division by 1e-300; a constant (all-dust) series has t undefined and p = 1, a variance <= VAR_MIN t = 0;
@@ -347,7 +355,7 @@ def fixedb_t(x, b=.1, kernel='bartlett'):
     tab = fixedb_table(kernel, b); lv = np.array(tab['levels']); cv = np.array(tab['q'])
     c95 = float(np.interp(.95, lv, cv)); ckv = float(kv_cv(b, .95)) if kernel == 'bartlett' else np.nan
     src = dict(cv95_kv=ckv, cv_source='simulated', cv_seed=tab['seed'], cv_reps=tab['reps'], cv_steps=tab['steps'])
-    if n == 0: return dict(mean=np.nan, se=np.nan, t=np.nan, cv95=c95, p_one=np.nan, reject5=False, b=b, kernel=kernel, constant=False, var_floor=False, **src)
+    if n < 2: return dict(mean=float(x[0]) if n else np.nan, se=np.nan, t=np.nan, cv95=c95, p_one=np.nan, reject5=False, b=b, kernel=kernel, constant=False, var_floor=False, **src)   # finding A-6
     # V0.12 (L2-11, D-D5-4: V0.11 divided by 1e-300, so float noise gave t-values from rounding): the convention of conv_t; a series with
     # a NaN gives t and p NaN, as in V0.11 (fix round: the first V0.12 version read the NaN variance as the floor, t = 0 flagged)
     v = lrv(x, M, kernel); se = np.sqrt(max(v, 0.) / n); const = all_dust(x); t, vf = conv_t(x.mean(), v, n, const)
@@ -415,6 +423,7 @@ def stepm(D, B=5000, seed=0, mean_block=None, alpha=.05, floor=10):
     off a member's span; d > 0 favours the member). Each member: t_k = mean_k / se_k with se_k the SD of its bootstrap means over a
     shared resampling of calendar blocks. Returns t, step-down adjusted p (max-t), rejections at alpha."""
     names = list(D.columns) if isinstance(D, pd.DataFrame) else list(range(np.shape(D)[1])); D = dust(np.asarray(D, float))   # V0.12 (L2-11; D-D5-3): dust
+    if np.isinf(D).any(): raise ValueError(f'stepm needs finite differentials (NaN = no observation): {int(np.isinf(D).sum())} infinite value(s) found (finding A-6)')
     # V0.12 (L2-11; V0.11 deviation D-B6-16, the defect L2-4 names): a member whose differential is all dust (the difference of identical
     # series) is `constant`: t undefined, adjusted p = 1, and it leaves every step-down maximum and the block choice (V0.11 gave it the
     # t-value 0/0, its step found no maximum and it inherited the running maximum as its adjusted p). A member whose bootstrap variance
@@ -432,10 +441,11 @@ def stepm(D, B=5000, seed=0, mean_block=None, alpha=.05, floor=10):
     # (at most one pass per flagged member; an explicit mean_block needs no second pass). Before the L2-4 fix a zero-variance member stayed
     # in the step-down: its own step's maximum included its zero null column, so it set the running maximum to 1 for every member ranked
     # below it (and V0.11 gave a member with a positive constant differential t = inf and adjusted p = 0).
-    k_ = D.shape[1]; const = np.array([all_dust(D[:, j], nan_ok=True) for j in range(k_)], bool)     # NaN = off the member's span (L2-11 fix round; D-D5-3)
-    flat = ~const & np.array([_zero_var(D[:, j]) for j in range(k_)], bool)
-    m = np.where(const, 0., np.nanmean(np.where(const[None, :], 0., D), 0))
-    auto = mean_block is None; out = const | flat; n_k = np.sum(np.isfinite(D), 0)
+    k_ = D.shape[1]; n_k = np.sum(np.isfinite(D), 0); few = n_k < 2     # fewer than two observations: no measured variance (finding A-6)
+    const = ~few & np.array([all_dust(D[:, j], nan_ok=True) for j in range(k_)], bool)     # NaN = off the member's span (L2-11 fix round; D-D5-3)
+    flat = ~few & ~const & np.array([_zero_var(D[:, j]) for j in range(k_)], bool)
+    m = np.where(const, 0., np.nanmean(np.where((const | (n_k == 0))[None, :], 0., D), 0)); m = np.where(n_k == 0, np.nan, m)
+    auto = mean_block is None; out = const | flat | few
     while True:
         if auto:
             live = np.flatnonzero(~out)
@@ -444,9 +454,9 @@ def stepm(D, B=5000, seed=0, mean_block=None, alpha=.05, floor=10):
         se = np.nanstd(Mb, 0, ddof=1)
         boot = ~out & ~(se * se * np.maximum(n_k, 1) > VAR_MIN); out = out | boot     # zero variance found by the bootstrap
         if not (auto and boot.any()): break             # L2 fix round of R2 (L2-4; D-B6-16): choose the block again without them
-    vf = ~const & out
-    ok = ~const & ~vf; sse = np.where(ok, se, 1.)
-    t = np.where(const, np.nan, np.where(vf, 0., m / sse)); Z = np.where(ok[None, :], (Mb - m) / sse, 0.)
+    vf = ~const & ~few & out
+    ok = ~const & ~vf & ~few; sse = np.where(ok, se, 1.); se = np.where(few, np.nan, se)
+    t = np.where(const | few, np.nan, np.where(vf, 0., m / sse)); Z = np.where(ok[None, :], (Mb - m) / sse, 0.)
     step = np.flatnonzero(ok); order = step[np.argsort(-t[step])]; padj = np.ones(k_); run = 0.   # V0.11's ordering when every member is ok
     for r, k in enumerate(order):
         act = order[r:]; mx = np.nanmax(Z[:, act], 1); pk = float(np.mean(mx >= t[k])); run = max(run, pk); padj[k] = run
@@ -455,15 +465,17 @@ def stepm(D, B=5000, seed=0, mean_block=None, alpha=.05, floor=10):
 def spa(D, B=5000, seed=0, mean_block=None, floor=10):
     """Hansen (2005) SPA test (consistent, studentized) of H0: no member beats the benchmark; D (T, k): benchmark loss - member loss
     (d > 0 favours the member), NaN off a member's span. Returns the consistent p (and the lower and upper p)."""
-    D = dust(np.asarray(D, float)); n = np.sum(np.isfinite(D), 0); m = np.nanmean(D, 0)    # V0.12 (L2-11; D-D5-3): dust
+    D = dust(np.asarray(D, float))                                                         # V0.12 (L2-11; D-D5-3): dust
+    if np.isinf(D).any(): raise ValueError(f'spa needs finite differentials (NaN = no observation): {int(np.isinf(D).sum())} infinite value(s) found (finding A-6)')
+    n = np.sum(np.isfinite(D), 0); m = np.nanmean(D, 0); few = n < 2                       # few: fewer than two observations, no measured variance (finding A-6)
     # V0.12 (L2-11; V0.11 deviations D-D5-3, D-D5-4): constant members (all dust) and members whose variance per observation is <= VAR_MIN have t = 0 (om = inf) and are
     # flagged; a family of constant members only (identical series) has p = 1 (V0.11 gave p = 0 there). The p-value of a family whose
     # statistic is 0 otherwise is L2-5's fix (V0.11 deviations D-B4-8, D-B8-16), not this one.
-    const = np.array([all_dust(D[:, j], nan_ok=True) for j in range(D.shape[1])], bool)     # NaN = off the member's span (L2-11 fix round; D-D5-3)
+    const = ~few & np.array([all_dust(D[:, j], nan_ok=True) for j in range(D.shape[1])], bool)     # NaN = off the member's span (L2-11 fix round; D-D5-3)
     if mean_block is None: mean_block = block_of(np.nanmean(D, 1)[np.isfinite(np.nanmean(D, 1))], floor)
     if const.all(): return dict(T=0., p=1., p_lower=1., p_upper=1., block=mean_block, constant=const, var_floor=np.zeros(len(const), bool))
     idx = sb_indices(D.shape[0], B, mean_block, seed=seed); Mb = _joint_means(D, idx)
-    om = np.sqrt(n) * np.nanstd(Mb, 0, ddof=1); vf = ~const & ~(om * om > VAR_MIN); om = np.where(~const & ~vf & (om > 0), om, np.inf)
+    om = np.sqrt(n) * np.nanstd(Mb, 0, ddof=1); vf = ~const & ~few & ~(om * om > VAR_MIN); om = np.where(~const & ~vf & ~few & (om > 0), om, np.inf)
     # V0.12 fix (L2-5; V0.11 deviations D-B4-8 and D-B8-16, corrected locally there by b4_core.spa_p and b8_addons.spa_fixed): Hansen's
     # p-value is P*(T* >= T). V0.11 floored T at 0 and counted T* > T, so when no member beats its benchmark (T = 0) every bootstrap
     # draw with T* = 0 was missed and p could be 0, which reads as a passed gate. Now T <= 0 gives p = p_lower = p_upper = 1, and for
@@ -474,7 +486,7 @@ def spa(D, B=5000, seed=0, mean_block=None, floor=10):
     # that draw's T* NaN, and NaN >= T counted the draw as T* < T, so p was understated. Such a member is now left out of that draw's
     # maximum (as stepm's nanmax does; with the floor at 0 this equals a contribution of 0), so p is P*(T* >= T) over every draw and adding
     # a member whose t is below T can no longer lower p.
-    live_om = np.isfinite(om); m = np.where(const, 0., m)
+    live_om = np.isfinite(om); m = np.where(const | few, 0., m)
     tk = np.where(live_om, np.sqrt(n) * m / np.where(live_om, om, 1.), 0.)
     Tspa = float(np.max(tk))
     if not Tspa > 0.:
@@ -496,6 +508,7 @@ def mcs(L, alpha=.10, B=5000, seed=0, mean_block=None, floor=10):
     # V0.12 fix round (L2-11; V0.11 deviations D-D5-3, D-D5-4): the losses must be finite (V0.11's documented input); a NaN made every
     # variance degenerate, so the first V0.12 version returned p = 1 for every member and `constant` from a missing day
     if not np.all(np.isfinite(L)): raise ValueError(f'mcs needs finite losses (no NaN or infinite value): {int(np.sum(~np.isfinite(L)))} found')
+    if T_ < 2: raise ValueError(f'mcs needs at least two days: {T_} given (finding A-6)')
     if mean_block is None: mean_block = block_of(L.mean(1), floor)
     idx = sb_indices(T_, B, mean_block, seed=seed)
     Lb = np.stack([L[idx, j].mean(1) for j in range(k)], 1); Lm = L.mean(0)
@@ -550,7 +563,8 @@ def ledoit_wolf_sharpe(ra, rb, B=5000, block=None, seed=0):
     b = int(round(block if block is not None else max(10, politis_white(x - y))))
     # V0.12 fix round (L2-11; V0.11 deviations D-D5-3, D-D5-4, D-D12-7): a missing day (NaN) gives a NaN result (V0.11 gave stat NaN with
     # bootstrap p = 1 / (B + 1); the first V0.12 version read the NaN variance as the floor: stat 0, flagged)
-    if _nan_input(x, y): return dict(diff_ann=np.nan, se_ann=np.nan, stat=np.nan, p_two=np.nan, p_one=np.nan, block=b, constant=False, var_floor=False)
+    # and one day too (finding A-6: a Sharpe ratio needs two values)
+    if _nan_input(x, y) or n < 2: return dict(diff_ann=np.nan, se_ann=np.nan, stat=np.nan, p_two=np.nan, p_one=np.nan, block=b, constant=False, var_floor=False)
     # V0.12 (L2-11; D-D5-3, D-D5-4, D-D12-7): identical series are `constant` (p = 1); a series with variance <= VAR_MIN has Sharpe 0, and
     # the difference then gets t = 0, flagged (the delta-method SE divides by the SD cubed, so V0.11 gave inf or rounding t-values there)
     if all_dust(x - y): return dict(diff_ann=0., se_ann=0., stat=np.nan, p_two=1., p_one=1., block=b, constant=True, var_floor=False)
@@ -687,8 +701,22 @@ def logit(p, eps=1e-9): p = np.clip(np.asarray(p, float), eps, 1 - eps); return 
 # full step is then taken if it does not lower the likelihood (so the fit is the optimum to rounding, as V0.11's last step). (5) Without
 # info=True, an unconverged fit raises a RuntimeWarning (the return value carries no flag); info also reports the decrement, the
 # numerical rank of the scaled information and the largest scaled gradient left outside the identified subspace (grad_dropped).
+# Last fix round (finding A-2 of the re-check on L2-9; V0.11 deviation D-B7-12): two kinds of identified design still lost a real effect
+# with converged=True and no warning, although V0.11 fits them: a full set of dummies without a constant column beside a regressor whose
+# offset is large against its spread (the design was centred through an exact constant column only), and two columns that differ by less
+# than about 2e-5 of their spread (their difference direction lies below LOGIT_RCOND also when it carries information). grad_dropped does
+# not show it: its size says nothing without the direction's information. Now: (6) without a constant column the design is centred
+# through a set of columns that adds up to a constant, when there is one (_logit_frame); (7) at the fit, the log-likelihood gain that the
+# directions left out would still give is computed (gain_dropped = the sum of c^2 / (2 lambda) over them, c the scaled gradient along an
+# eigenvector, lambda its eigenvalue). At most LOGIT_DROP_GAIN (0.05 log-likelihood units, a likelihood-ratio statistic of 0.1) it is
+# noise, and the minimum-norm fit stands (L2-9's collinear designs leave 0.006 or less). Above it the directions are identified: the
+# iteration goes on from the fit with every direction above rounding (LOGIT_RCOND_FINE), and a fit that still leaves more than
+# LOGIT_DROP_GAIN out is not `converged` (a RuntimeWarning without info). Designs of full numerical rank are fitted as before, bit for bit.
 LOGIT_RCOND = 1e-10
 LOGIT_DTOL = 1e-20
+LOGIT_DROP_GAIN = .05
+LOGIT_RCOND_FINE = 1e-15
+LOGIT_DTOL_FINE = 1e-14                # per unit of total weight: along a direction of eigenvalue 1e-15 the rounding of the gradient alone leaves about this much
 
 def _softplus_change(z, dz):
     """log(1 + e^(z + dz)) - log(1 + e^z), accurate for small dz (log1p(sigmoid(z) expm1(dz))) and for large dz (the direct difference)"""
@@ -711,41 +739,64 @@ def _logit_gain(X, y, w, b, bn, l2):
 def _logit_frame(X, w):
     """the reparameterization of the Newton step (L2 fix round of R2 on L2-9; V0.11 deviation D-B7-12): T such that X T is the design with
     every column but the first nonzero constant column (the intercept) centred on its w-weighted mean through that column; b = T b' maps
-    the coefficients b' of the centred design back (model, likelihood and ridge on b unchanged). T = I without a constant column."""
+    the coefficients b' of the centred design back (model, likelihood and ridge on b unchanged). Without a constant column the other
+    columns are centred through a set of columns that adds up to a constant (a dummy for every class; _constant_combination; last fix
+    round, finding A-2); T = I when there is none."""
     n, k = X.shape; T = np.eye(k)
-    cst = [j for j in range(k) if n > 0 and X[0, j] != 0. and np.ptp(X[:, j]) == 0.]
-    if not cst: return T
-    c = cst[0]; sw = float(np.sum(w)); m = (w @ X) / sw if sw > 0. else X.mean(0)
-    T[c, :] = -m / X[0, c]; T[c, c] = 1.
+    if n == 0: return T
+    cst = [j for j in range(k) if X[0, j] != 0. and np.ptp(X[:, j]) == 0.]; sw = float(np.sum(w)); m = (w @ X) / sw if sw > 0. else X.mean(0)
+    if cst:
+        c = cst[0]; T[c, :] = -m / X[0, c]; T[c, c] = 1.
+        return T
+    a = _constant_combination(X)
+    if a is not None:
+        for j in np.flatnonzero(a == 0.): T[:, j] -= m[j] * a
     return T
 
-def _logit_step(X, Xc, T, y, w, b, l2):
+def _constant_combination(X):
+    """coefficients a with X a = 1 on every row (to 1e-9) over as few columns as take part, exact zeros elsewhere, or None: the constant
+    that a design without an intercept column can still hold (a dummy for every weekday or session). Last fix round, finding A-2 on L2-9
+    (V0.11 deviation D-B7-12)."""
+    s = np.max(np.abs(X), 0); a = np.zeros(X.shape[1]); use = s > 0.
+    if not np.all(np.isfinite(s)): return None
+    for _ in range(2):                                  # once over every column, once more over the columns that take part
+        if not use.any(): return None
+        c = np.linalg.lstsq(X[:, use] / s[use], np.ones(len(X)), rcond=None)[0]; a[:] = 0.; a[use] = c; use = np.abs(a) > 1e-6
+    a = np.where(use, a, 0.) / np.where(s > 0., s, 1.)
+    return a if float(np.max(np.abs(X @ a - 1.))) <= 1e-9 else None
+
+def _logit_step(X, Xc, T, y, w, b, l2, rcond=LOGIT_RCOND):
     """the Newton step at b (L2 fix round of R2 on L2-9; V0.11 deviation D-B7-12): the minimum-norm solution (relative rcond LOGIT_RCOND)
     of the Newton system of the centred design Xc = X T, Jacobi-scaled (H' / (D D'), D = sqrt(diag H')), mapped back to b. Returns the
     step in b, its size in scaled units, and dict(decrement = g' s' / 2 (the predicted gain of the full step), grad = the largest scaled
-    gradient on the identified subspace, grad_dropped = the largest scaled gradient outside it, rank = the numerical rank used)"""
+    gradient on the identified subspace, grad_dropped = the largest scaled gradient outside it, gain_dropped = the predicted
+    log-likelihood gain along the directions left out, 0 at full rank (last fix round, finding A-2), rank = the numerical rank used)"""
     from scipy.special import expit
     pz = expit(X @ b); g = Xc.T @ (w * (y - pz)) - l2 * (T.T @ b)
     H = (Xc * (w * pz * (1 - pz))[:, None]).T @ Xc + l2 * (T.T @ T)
     dH = np.diag(H); d = np.sqrt(np.where(dH > 0., dH, 1.)); Hs = H / np.outer(d, d); gs = g / d
-    ss, _, rank, _ = np.linalg.lstsq(Hs, gs, rcond=LOGIT_RCOND); pg = Hs @ ss
+    ss, _, rank, _ = np.linalg.lstsq(Hs, gs, rcond=rcond); pg = Hs @ ss
     mx = lambda v: float(np.max(np.abs(v))) if len(v) else 0.
-    return T @ (ss / d), mx(ss), dict(decrement=.5 * float(gs @ ss), grad=mx(pg), grad_dropped=mx(gs - pg), rank=int(rank))
+    gain = 0.
+    if rank < len(gs) and np.all(np.isfinite(Hs)):      # the directions left out: the smallest eigenvalues, none taken below their own rounding
+        lam, U = np.linalg.eigh(Hs); q = len(gs) - int(rank); c = U[:, :q].T @ gs
+        gain = float(np.sum(c * c / (2. * np.maximum(lam[:q], len(gs) * np.finfo(float).eps * lam[-1]))))
+    return T @ (ss / d), mx(ss), dict(decrement=.5 * float(gs @ ss), grad=mx(pg), grad_dropped=mx(gs - pg), gain_dropped=gain, rank=int(rank))
 
-def _logit_newton(X, y, w, b, l2, iters):
+def _logit_newton(X, y, w, b, l2, iters, rcond=LOGIT_RCOND, dtol=LOGIT_DTOL):
     """safeguarded Newton from b; returns (b, converged, iterations, the penalized log-likelihood path, the step sizes taken (scaled
     units), the iterates: the start and the coefficients after each accepted step, the last step's dict of _logit_step at the returned b:
-    decrement, grad, grad_dropped, rank, and tol). Converged: the Newton decrement at b is <= LOGIT_DTOL x max(1, sum of weights), after
+    decrement, grad, grad_dropped, gain_dropped, rank, and tol). Converged: the Newton decrement at b is <= dtol x max(1, sum of weights), after
     which the final full step is taken when it does not lower the likelihood and keeps the decrement within tol (L2 fix round of R2 on
     L2-9; V0.11 deviation D-B7-12: the first V0.12 version stopped on a step below 1e-10 without a gradient check)."""
-    T = _logit_frame(X, w); Xc = X @ T; tol = LOGIT_DTOL * max(1., float(np.sum(w)))
+    T = _logit_frame(X, w); Xc = X @ T; tol = dtol * max(1., float(np.sum(w)))
     f = _logit_obj(X, y, w, b, l2); path = [f]; steps = []; bs = [b.copy()]; conv = False; it = 0; st = None
     for it in range(1, iters + 1):
-        s, ssz, st = _logit_step(X, Xc, T, y, w, b, l2)
+        s, ssz, st = _logit_step(X, Xc, T, y, w, b, l2, rcond)
         if st['decrement'] <= tol:
             conv = True; bn = b + s; dg = _logit_gain(X, y, w, b, bn, l2)
             if ssz > 0. and np.isfinite(dg) and dg >= 0. and np.all(np.isfinite(bn)):
-                stn = _logit_step(X, Xc, T, y, w, bn, l2)[2]      # the final full step: the fit to rounding (as V0.11's last step), kept only
+                stn = _logit_step(X, Xc, T, y, w, bn, l2, rcond)[2]      # the final full step: the fit to rounding (as V0.11's last step), kept only
                 if stn['decrement'] <= tol:                       # if it does not lower the likelihood and leaves the decrement within tol
                     b = bn; f = f + dg; path.append(f); steps.append(float(ssz)); bs.append(b.copy()); st = stn
             break
@@ -757,7 +808,7 @@ def _logit_newton(X, y, w, b, l2, iters):
         if not moved: break                             # no step raises the likelihood while the decrement is above tol: not converged
         b = bn; f = f + dg; path.append(f); steps.append(float(t * ssz)); bs.append(b.copy())
     else:                                               # iterations used up (or iters = 0): judge the returned b
-        st = _logit_step(X, Xc, T, y, w, b, l2)[2]; conv = bool(st['decrement'] <= tol)
+        st = _logit_step(X, Xc, T, y, w, b, l2, rcond)[2]; conv = bool(st['decrement'] <= tol)
     st = dict(st, tol=tol)
     return b, conv, it, path, steps, bs, st
 
@@ -765,11 +816,13 @@ def logistic_fit(X, y, w=None, iters=100, l2=1e-8, b0=None, info=False):
     """logistic regression by safeguarded Newton (V0.12 fix, L2-9; V0.11 deviation D-B7-12, and its L2 fix round of R2: see the comment
     above LOGIT_RCOND; intercept included in X by the caller; ridge l2 as V0.11): returns coefficients and the
     Wald covariance (the inverse of the penalized information at the fit); b0 is an optional warm start; with info=True also a dict with
-    `converged` (the Newton decrement at the fit is <= LOGIT_DTOL x max(1, sum of weights)), `iterations`, `loglik_path` (the penalized
-    log-likelihood after each accepted step, non-decreasing by construction), `steps` (scaled units), `cold_start` (True if a warm start
-    was replaced by b = 0), `iterates` (the coefficients after each accepted step), `decrement`, `tol`, `rank` (numerical rank of the
-    scaled information; below the number of columns on a collinear design), `grad` and `grad_dropped` (the largest scaled gradient on and
-    outside the identified subspace). Without info, an unconverged fit raises a RuntimeWarning."""
+    `converged` (the Newton decrement at the fit is at most `tol`, and the directions left out of the step would add at most
+    LOGIT_DROP_GAIN to the log-likelihood), `iterations`, `loglik_path` (the penalized log-likelihood after each accepted step,
+    non-decreasing by construction), `steps` (scaled units), `cold_start` (True if a warm start was replaced by b = 0), `iterates` (the
+    coefficients after each accepted step), `decrement`, `tol`, `rank` (numerical rank of the scaled information; below the number of
+    columns on a collinear design), `grad` and `grad_dropped` (the largest scaled gradient on and outside the identified subspace),
+    `gain_dropped` (the predicted log-likelihood gain along the directions left out) and `fine` (True if the fit went on with every
+    direction above rounding, see above LOGIT_RCOND). Without info, an unconverged fit raises a RuntimeWarning."""
     from scipy.special import expit
     X = np.asarray(X, float); y = np.asarray(y, float); w = np.ones(len(y)) if w is None else np.asarray(w, float); k = X.shape[1]
     zero = np.zeros(k); cold = False
@@ -781,17 +834,21 @@ def logistic_fit(X, y, w=None, iters=100, l2=1e-8, b0=None, info=False):
     if not conv and b0 is not None and not cold:        # a warm start that does not converge: retry from b = 0, keep the better fit
         b2, conv2, it2, path2, steps2, bs2, st2 = _logit_newton(X, y, w, zero.copy(), l2, iters)
         if conv2 or path2[-1] > path[-1]: b, conv, it, path, steps, bs, st, cold = b2, conv2, it2, path2, steps2, bs2, st2, True
+    fine = bool(conv and st['gain_dropped'] > LOGIT_DROP_GAIN)
+    if fine:                                            # last fix round (finding A-2): the directions left out carry information, so the design is identified
+        b, conv, it2, path2, steps2, bs2, st = _logit_newton(X, y, w, b, l2, iters, LOGIT_RCOND_FINE, LOGIT_DTOL_FINE)
+        it += it2; path = path + path2[1:]; steps = steps + steps2; bs = bs + bs2[1:]; conv = bool(conv and st['gain_dropped'] <= LOGIT_DROP_GAIN)
     pz = expit(X @ b); H = (X * (w * pz * (1 - pz))[:, None]).T @ X + l2 * np.eye(k)
     try: C = np.linalg.inv(H)
     except np.linalg.LinAlgError: C = np.linalg.pinv(H)
     if not info:
         if not conv:                                    # L2 fix round of R2 (L2-9; D-B7-12): the plain return carries no flag
-            warnings.warn(f"logistic_fit did not converge in {it} iterations (Newton decrement {st['decrement']:.3g} > {st['tol']:.3g}; "
-                          f"rank {st['rank']} of {k}): the coefficients are not the penalized ML fit", RuntimeWarning, stacklevel=2)
+            warnings.warn(f"logistic_fit did not converge in {it} iterations (Newton decrement {st['decrement']:.3g}, limit {st['tol']:.3g}; rank {st['rank']} of {k}, "
+                          f"predicted gain of the directions left out {st['gain_dropped']:.3g}): the coefficients are not the penalized ML fit", RuntimeWarning, stacklevel=2)
         return b, C
     return b, C, dict(converged=bool(conv), iterations=int(it), loglik_path=[float(v) for v in path], steps=steps, cold_start=cold,
                       iterates=[v.tolist() for v in bs], decrement=float(st['decrement']), tol=float(st['tol']), rank=int(st['rank']),
-                      grad=float(st['grad']), grad_dropped=float(st['grad_dropped']))
+                      grad=float(st['grad']), grad_dropped=float(st['grad_dropped']), gain_dropped=float(st['gain_dropped']), fine=fine)
 
 def calib_slope(p, y):
     """logistic recalibration y ~ a + b logit(p): slope b, intercept a, Wald SE and 90% CI of b, calibration-in-the-large (obs/pred)"""
@@ -884,7 +941,7 @@ def cluster_boot(stat, clusters, B=5000, seed=0):
     est = float(stat(np.arange(len(cl)))); vals = []
     # V0.12 fix round (L2-11; V0.11 deviations D-D5-3, D-D5-4): a statistic that is NaN on the sample (missing data) gives a NaN result
     # (V0.11 returned t NaN with p = 0.0, which reads as a pass)
-    if not np.isfinite(est):
+    if not np.isfinite(est) or len(u) < 2:         # one cluster (finding A-6): every resample is the sample itself, so no variance is measured
         return dict(est=est, se=np.nan, t=np.nan, ci90=(np.nan, np.nan), ci95=(np.nan, np.nan), p=np.nan, clusters=len(u), constant=False, var_floor=False)
     if abs(est) < DUST: est = 0.                   # V0.12 (L2-11; D-D5-3): dust
     for _ in range(B):
@@ -1013,13 +1070,20 @@ def wf_platt(origins, p, y, H, refits):
     return _wf_logit(origins, logit(p)[:, None], y, H, refits)
 
 def wf_isotonic(origins, p, y, H, refits):
+    """expanding isotonic (PAV) recalibration on label-closed pairs: at each refit the fitted values of the distinct training forecasts,
+    interpolated linearly between them, applied to the origins up to the next refit"""
+    # V0.12 fix (L2-8's defect in a second function; last fix round, finding A-8 of the re-check; V0.11 deviation D-B7-3): V0.11 ran PAV
+    # over the outcomes in sorted forecast order without pooling tied forecasts, and np.interp then read the last, highest, fitted value
+    # of each tie, so tied forecasts were pushed upward (calibrated forecasts of 0.2, 0.5 and 0.8 became 0.37, 0.68 and 1.00). Ties are
+    # pooled first, as in corp: PAV on each distinct forecast's mean outcome, weighted by its count. Without ties the fit is V0.11's.
     o = pd.DatetimeIndex(origins); p = np.asarray(p, float); y = np.asarray(y, float); out = np.full(len(o), np.nan)
     refits = list(pd.DatetimeIndex(refits)) + [o.max() + pd.Timedelta(days=1)]
     for a, b in zip(refits[:-1], refits[1:]):
         k = _closed(o, H, a) & np.isfinite(y) & np.isfinite(p)
         if k.sum() < 10: continue
-        oo = np.argsort(p[k], kind='mergesort'); xs = p[k][oo]; fit = pav(y[k][oo]); te = (o >= a) & (o < b)
-        out[te] = np.interp(p[te], xs, fit)
+        u, inv = np.unique(p[k], return_inverse=True); cnt = np.bincount(inv, minlength=len(u)).astype(float)
+        fit = pav(np.bincount(inv, weights=y[k], minlength=len(u)) / cnt, cnt); te = (o >= a) & (o < b)
+        out[te] = np.interp(p[te], u, fit)
     return out
 
 def wf_base_rate(origins, y, H):

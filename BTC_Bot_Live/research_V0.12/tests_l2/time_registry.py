@@ -18,8 +18,11 @@ Classes:
 
 L2 fix round of R1 (verifier finding): tests_l2/l2scan.time_touching also counts every function with a parameter named in TIME_PARAMS
 (below), so a function that only passes a date argument on (lib_engine._run, _run_short, _rangebid_pair, bench, bench_path,
-MinuteData.__init__ were missed by the token scan) must be classified too.
+MinuteData.__init__ were missed by the token scan) must be classified too. Last fix round (finding A-7 of the re-check): one function
+of that kind was still missed, lib_engine.scale_fn(m_daily), because its parameter's name was in no list. A parameter whose name reads
+like a time (TIME_NAME) must now be in TIME_PARAMS or, with the reason why it is not a time input, in NOT_TIME (check L2-19-names).
 """
+import re
 
 REGISTRY = {
     # ---- lib.py: the time-unit helper, UTC normalization, loaders
@@ -100,6 +103,7 @@ REGISTRY = {
     'lib.r3_gate': ('four', 'day argument (L2-22)'),
     'lib.r3_gate_series': ('four', 'a DatetimeIndex of days (L2-22)'),
     'lib.r3_gate_flags': ('four', 'a time-indexed gate frame and window bounds (L2-22)'),
+    'lib._check_value_days': ('four', 'the days of a value series: distinct and in time order (L2-21; last fix round, finding B-8)'),
     # ---- lib_engine.py, sub-batch R4 (L2-15, L2-23): window benchmarks, the capped account, the harvest port (tests in test_r4)
     'lib_engine._end_bar': ('four', 'the end stamp against the engine\'s bar index (L2-15, hook vi)'),
     'lib_engine._end_guard': ('four', 'the end stamp of an engine path against the start of S3 (the S3 guard on hook vi; L2 fix round of R4)'),
@@ -111,6 +115,7 @@ REGISTRY = {
     'lib_engine.engine_days': ('four', 'the engine day of right-labelled bar stamps (L2-23)'),
     'lib_engine.utc_index': ('four', 'a bar index as a UTC DatetimeIndex (L2-23; L2 fix round of R4)'),
     'lib_engine._harvest_port': ('four', '5-minute bars on a time index; start/end arguments (L2-23)'),
+    'lib_engine._per_bar': ('four', "a dated per-bar input against the bars' stamps (L2-23; last fix round, finding B-6)"),
     # ---- lib_engine.py
     'lib_engine.build_inputs': ('source', 'no time argument of lib; the frozen loader\'s own cut argument (a.cut) is read inside the frozen build'),
     'lib_engine.reduced_inputs': ('via', "vp, a daily Series, reaches only vp_align (its alignment to the frozen build's feature index); the rest is the frozen build", dict(vp=('vp_align',))),
@@ -119,6 +124,8 @@ REGISTRY = {
     'lib_engine.deposit_bars': ('four', 'deposit time stamps against the engine\'s bar index'),
     'lib_engine.monthly_deposits': ('four', 'start/end arguments (L2-12)'),
     'lib_engine.bar_of_day': ('four', 'a daily Series aligned to the engine index'),
+    'lib_engine.scale_fn': ('via', 'm_daily, a daily multiplier Series, reaches only bar_of_day (last fix round, finding A-7)', dict(m_daily=('bar_of_day',))),
+    'lib_engine._real_end': ('via', 'end reaches only lib.s3_end (the S3 guard of series computed from the engine inputs; last fix round, finding B-1)', dict(end=('lib.s3_end',))),
     'lib_engine.daily_value': ('four', 'end argument on a time-indexed value series'),
     'lib_engine.engine_close': ('four', 'end argument; the engine index'),
     'lib_engine.build_benchmarks': ('four', 'start argument; the hold benchmark cut by the engine close index'),
@@ -164,4 +171,26 @@ REGISTRY = {
 
 # parameter names that carry a time input; a 'source' function must have none of them (a sanity check of the class)
 TIME_PARAMS = {'day0', 'day1', 'start', 'end', 'ts', 't_refit', 'origins', 'refits', 'dates', 'window', 'window_end', 'deps', 'close',
-               'series', 'series_by_day', 'b5', 'idx', 'index', 'day', 'vp'}
+               'series', 'series_by_day', 'b5', 'idx', 'index', 'day', 'vp', 'm_daily', 'days'}
+
+# a parameter name that reads like a time, and those among the libs' names that are none (reviewed by hand; last fix round, finding A-7)
+TIME_NAME = re.compile(r'day|date|time|stamp|daily|month|year|week|hour|minute|clock|period|origin|refit|expiry|since|until|asof|horizon|series|bars|frame|calendar', re.I)
+NOT_TIME = {
+    'clock': "ADWIN's check interval, a number of updates",
+    'end_day': 'an epoch day number (r3_years; r3_gate makes it with lib._day, four-tested)',
+    'engine_bars': 'a flag (s3_cut: keep the bar that closes engine day 2025-12-08)',
+    'frame': 'a flag (minutes: return a frame or the raw arrays)',
+    'gap_days': 'a number of days (date_clusters)',
+    'grace_period': "ADWIN's grace period, a number of updates",
+    'horizon': 'a number of days (closed_pairs)',
+    'horizon_rows': 'a flag (crash_events: count horizons in rows)',
+    'lag_days': 'a number of days (cm)',
+    'origin_rows': 'row numbers (_walk_lstsq)',
+    'refit_rows': 'a number of rows between refits (_walk_lstsq)',
+    'roll_days': 'a number of days before expiry (front_quarter)',
+    'series_id': "a FRED series name",
+    'timeout': 'seconds of a request (dl)',
+    'times': 'durations, numbers without a unit (kaplan_meier)',
+    'window_days': 'a number of days (r3_gate)',
+    'years': 'calendar years as integers (r3_stat)',
+}

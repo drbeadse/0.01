@@ -118,10 +118,20 @@ SIMX, ENGINE_SRC, SIM_SRC = _make()
 #    2025-12-08 and is the last bar kept) BEFORE Prep or anything else is computed from it, unless a vault is open (lib.s3_open). The
 #    engine then never steps through, and nothing is derived from, a bar of S3, whatever a caller passes; the end hook (vi) stays for
 #    shorter windows. The funding and risk-free series are cut the same way before the frozen loaders' arithmetic.
+#  * a synthetic opening (lib.s3_open_synthetic: tests, dry runs) never opens them (last fix round, 2026-12-23: the re-check's serious
+#    finding B-1 and the owner's session's third sitting, 'no loader of real files accepts it'). The engine inputs are real data wherever
+#    lib.CACHE points: _input_file accepts only the pinned files and copies them from V0.11's cache into an empty folder, and the frozen
+#    risk-free loader reads its own file. The first version asked only whether lib.CACHE was the real folder, so a test that pointed it
+#    at a fixture folder under a throw-away vault line would have got every S3 bar.
 def _vault():
-    """the batch whose vault opening allows S3 reads of the engine inputs and benchmark files, or None. While lib.CACHE is the real
-    cache, a synthetic opening (lib.s3_open_synthetic: tests) does not count: the real engine-input cache stays cut."""
-    return lib.s3_batch(real=lib.CACHE == lib.REAL_CACHE)
+    """the batch whose vault opening (its line in the real register) allows S3 reads of the engine inputs and of the benchmark paths
+    computed from them, or None; a synthetic opening does not count"""
+    return lib.s3_batch(real=True)
+
+def _real_end(end, what):
+    """lib.s3_end for a series computed from the engine inputs, which are real data: 2025-12-08 without an end, and an end inside S3
+    refused, unless a batch's line is in the real register and open (a synthetic opening does not count)"""
+    return lib.s3_end(end, what, src=(W7.__file__,))
 
 ENGINE_INPUT_SHA = {
     'I.pkl': '4d6c836e1d59dd8c914783a64816f8e85033200ad10a7205d61af0cade2bc848',
@@ -221,7 +231,7 @@ def inputs():
         if st is None: I, F, trips = cut_inputs(I, F, trips, lib.S2[1])
         _IN['I'] = I; _IN['F'] = F; _IN['trips'] = trips
         _IN['P'] = W7.Z.Prep(I, F)
-        _IN['FUND'] = _funding_daily(p['funding']); _IN['RF'] = lib.s3_cut(W7.load_rf(), 'rf')
+        _IN['FUND'] = _funding_daily(p['funding']); _IN['RF'] = lib.s3_cut(W7.load_rf(), 'rf', src=(W7.__file__,))
         _IN['s3_state'] = st
     return _IN
 
@@ -350,6 +360,8 @@ def _run(ex='cex0', X=None, short=None, no_rf=False, capital=1000., start='2014-
         return W7.simulate(I, start=start, capital=capital, F=B['F'], trips=TR[ex], rf=rf_, exchange=ex, funding=B['FUND'], P=P, **k)
     X = dict(X or {}); rule = min_rule_name(capital, min_rule)
     _end_guard(X)                                    # V0.12 (L2 fix round of R4, D-V12-L2-1 item 4): an end inside S3 is refused without an open vault
+    if X.get('dep') is not None and np.shape(X['dep']) != (P.n,):      # last fix round (the class of finding B-6): the compiled engine reads one deposit per bar, unchecked
+        raise ValueError(f"X['dep'] has the shape {np.shape(X['dep'])} for {P.n} bars (one value per bar: deposit_bars)")
     for a, b in MIN_RULES[rule].items(): X.setdefault(a, b)
     r = SIMX(X, I, start=start, capital=capital, F=B['F'], trips=TR[ex], rf=rf_, exchange=ex, funding=B['FUND'], P=P, **k)
     r['min_rule'] = rule if (X['minabs'], X['minbtc']) == (MIN_RULES[rule]['minabs'], MIN_RULES[rule]['minbtc']) else 'custom'
@@ -379,7 +391,7 @@ def scale_fn(m_daily, mode='down'):
 def daily_value(r, end=None):
     """the run's daily account value (r['days'].value), up to `end`"""
     e = r['days'].value
-    return e[e.index <= lib.s3_end(end, 'daily_value')]      # S3 guard: 2025-12-08 without an end (LAST_FULL with an open vault)
+    return e[e.index <= _real_end(end, 'daily_value')]       # S3 guard: 2025-12-08 without an end (LAST_FULL with an open vault)
 
 def engine_close(end=None):
     """the engine's daily close: P.C at the last 5-minute bar of each I['day'] (synth/verify_added_direction_notes/code/eng.py::daily_close),
@@ -388,7 +400,7 @@ def engine_close(end=None):
     B = inputs(); day = np.asarray(B['I']['day']); C = np.asarray(B['P'].C, dtype=float)
     last = pd.Series(np.arange(len(day))).groupby(day).max()
     s = pd.Series(C[last.values], index=B['I']['idx'][last.index.values])
-    return s[s.index <= lib.s3_end(end, 'engine_close')]
+    return s[s.index <= _real_end(end, 'engine_close')]
 
 # ------------------------------------------------------------------ 5. benchmark series (2.5, L.5)
 BENCH = dict(V7ns=dict(short=0., no_rf=True), v7z=dict(short=0., no_rf=True, share=0.), v7q=dict(short=0., no_rf=True, share=.25), V7=dict(short=None, no_rf=False))
@@ -403,7 +415,13 @@ def _start_key(start):
     t = lib.T(start)
     return str(t.date()) if t == t.normalize() else t.strftime('%Y-%m-%dT%H%M%S')
 
-def bench_path(name, capital, ex, start='2014-01-01'): return os.path.join(lib.CACHE, f'bench_{name}_{int(capital)}_{ex}_{_start_key(start)}.pkl')
+def _capital_key(capital):
+    """the capital as it appears in a benchmark file name: '85' for 85 USD (V0.11's names), '42.5' for 42.5 USD. V0.12 fix (last fix
+    round, finding B-12 of the re-check on L2-15; the class of _start_key, no V0.11 deviation: V0.11 ran whole-dollar sizes only): the
+    name held int(capital), so the paths of 42 and 42.5 USD shared one file and the later one replaced the earlier."""
+    c = float(capital); return str(int(c)) if c == int(c) else repr(c)
+
+def bench_path(name, capital, ex, start='2014-01-01'): return os.path.join(lib.CACHE, f'bench_{name}_{_capital_key(capital)}_{ex}_{_start_key(start)}.pkl')
 
 def _bench_file(name, capital, ex, start):
     """the benchmark file of the current vault state (S3 guard): V0.11's name (bench_path) with an open vault, where the path runs to
@@ -459,16 +477,18 @@ def reset_dates(start, end=None, resets='year'):
     """the reset dates of the capped account strictly after `start` and not after `end`: 'year' = every 1 January; 'window' = the first
     day of each window of WINDOW_BOUNDS; a list = those dates; None = no reset (the uncapped path)"""
     if resets is None: return []
-    a = lib.T(start).normalize(); z = lib.T(end).normalize() if end is not None else lib.s3_end(None, 'reset_dates')   # S3 guard: 2025-12-08 unless a vault is open
+    a = lib.T(start).normalize(); z = lib.T(end).normalize() if end is not None else _real_end(None, 'reset_dates')   # S3 guard: 2025-12-08 unless a vault is open
     if resets == 'year': ds = list(pd.date_range(pd.Timestamp(a.year + 1, 1, 1, tz='UTC'), z, freq='YS'))
     elif resets == 'window': ds = sorted({lib.T(w[0]) for w in WINDOW_BOUNDS.values()})
     else: ds = sorted(lib.T(x).normalize() for x in resets)
     return [d for d in ds if a < d <= z]
 
 def bench_key(name, capital, ex, start, end=None, resets=None, min_rule='auto'):
-    """the file name stem of a window or capped benchmark path"""
+    """the file name stem of a window or capped benchmark path. V0.12 fix (last fix round, finding B-12 of the re-check on L2-15): the
+    start by its date key (_start_key: a start inside a day keeps its time) and the capital with its fraction (_capital_key); the
+    first version kept the start's date and the whole dollars only, so two different paths could share one file."""
     rs = 'none' if not resets else (resets if isinstance(resets, str) else 'list' + lib.sha256_bytes(','.join(str(d.date()) for d in reset_dates(start, end, resets)).encode())[:8])
-    return f'benchw_{name}_{int(capital)}_{ex}_{lib.T(start).date()}_{"open" if end is None else lib.T(end).date()}_{rs}_{min_rule_name(capital, min_rule)}'
+    return f'benchw_{name}_{_capital_key(capital)}_{ex}_{_start_key(start)}_{"open" if end is None else lib.T(end).date()}_{rs}_{min_rule_name(capital, min_rule)}'
 
 def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets=None, min_rule='auto', key=None, save=True):
     """one benchmark path run fresh from `start` (a window's first day) to `end` (its last day; None = the data end), uncapped
@@ -484,7 +504,7 @@ def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets
     # S3 guard (D-V12-L2-1): without an open vault a path 'to the data end' ends on 2025-12-08 (the inputs are cut there) and its file
     # name says so; an end inside S3 is refused. With an open vault end=None is V0.11's 'open' path to the data end.
     if end is None and _vault() is None: end = str(lib.S2[1].date())
-    elif end is not None: lib.s3_end(end, 'bench_run')
+    elif end is not None: _real_end(end, 'bench_run')
     rd = reset_dates(start, end, resets); caps = [(d, float(capital)) for d in rd]
     if name == 'hold':
         lib.register().require(key)
@@ -501,7 +521,7 @@ def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets
                 aside[d] = prev.iloc[-1] * f - cap; f = cap / prev.iloc[-1]
             fac.loc[fac.index >= d] = f
         v = raw * fac
-        d_ = dict(days=pd.DataFrame(dict(value=v)), L=None, set_aside=aside, name='hold', capital=capital, ex='none', start=str(lib.T(start).date()),
+        d_ = dict(days=pd.DataFrame(dict(value=v)), L=None, set_aside=aside, name='hold', capital=capital, ex='none', start=_start_key(start),
                   end=None if end is None else str(lib.T(end).date()), resets=[str(x.date()) for x in rd], min_rule='none')
     else:
         kw = dict(BENCH[name]); rule = 'min10' if name == 'V7' else min_rule
@@ -511,7 +531,7 @@ def bench_run(name, capital=85., ex='cex0', start='2014-01-01', end=None, resets
         aside0 = r.get('set_aside', pd.Series(0., index=r['days'].index)); aside = aside0.reindex(r['days'].index).fillna(0.)
         if not aside0.index[np.asarray(aside0 != 0.)].isin(r['days'].index).all():     # L2 fix round of R4 (the unaligned-flow finding on L2-21): never dropped silently
             raise RuntimeError('bench_run: an amount was set aside on a day that the path does not hold')
-        d_ = dict(days=r['days'], L=r['L'], set_aside=aside, name=name, capital=capital, ex=ex, start=str(lib.T(start).date()),
+        d_ = dict(days=r['days'], L=r['L'], set_aside=aside, name=name, capital=capital, ex=ex, start=_start_key(start),
                   end=None if end is None else str(lib.T(end).date()), resets=[str(x.date()) for x in rd], min_rule=r['min_rule'])
     if save:
         p = os.path.join(lib.CACHE, bench_key(name, capital, ex, start, end, resets, 'min10' if name == 'V7' else min_rule) + '.pkl')
@@ -684,11 +704,32 @@ def harvest_engine(H, L, C, V, vol, gate, k, m, widen, N, fee, eps, cap, cash0, 
         eq[day[t]] = cash + (qty[:nl] * C[t]).sum()
     return eq, np.array(pnl), nl, ent[:nl].copy(), qty[:nl].copy(), np.array(et), np.array(es), np.array(ep), np.array(eqq)
 
+# V0.12 fix (L2-23; last fix round, finding B-6 of the re-check; V0.11's harvest sleeve had the same gap, out/B4 D-B4-3's port copied it):
+# the compiled kernels have no bounds check, so a per-bar input shorter than the bars was read past its end and the ladder was wrong
+# without an error. It matters more since the S3 guard: the engine inputs have two lengths, cut without an open vault and whole with one.
+# Every per-bar input now goes through _per_bar: one value per bar, on the bars' own stamps when it is dated, and nothing missing except a
+# volatility (NaN: no buy). A missing gate value is refused too: numpy reads NaN as True, which would open the gate.
+def _per_bar(x, n, idx, what, dflt=None, dt=np.float64, nan_ok=False):
+    """a per-bar input of the harvest kernels as an array with exactly one value for each of the n bars (idx: their UTC stamps): None
+    gives dflt and a scalar its value on every bar; anything else must hold n values, a dated Series on the same stamps (UTC instants),
+    and, unless nan_ok, no missing one. ValueError otherwise."""
+    if x is None: x = dflt
+    if np.ndim(x) == 0: a = np.full(n, x)
+    else:
+        if isinstance(x, (pd.Series, pd.DataFrame)) and isinstance(x.index, pd.DatetimeIndex) and not (len(x) == n and bool(np.all(np.asarray(utc_index(x.index) == idx)))):
+            raise ValueError(f'{what}: its {len(x)} time stamps are not those of the {n} bars')
+        a = np.asarray(x)
+        if a.shape != (n,): raise ValueError(f'{what}: {a.shape} values for {n} bars (one value per bar)')
+    if not nan_ok and bool(np.any(pd.isna(a))): raise ValueError(f'{what}: {int(np.sum(pd.isna(a)))} missing value(s)')
+    return np.ascontiguousarray(a.astype(dt))
+
 def _harvest_sleeve(b5, vol5, gate, budget, fee=.0025, params=None, minabs=MIN_USD, minbtc=0., N=20, eps=.0005, cap=.1, s=0, e=None):
     """the harvest sleeve on 5-minute bars b5 (high, low, close, volume), vol5 = the previous day's 30-day SD of daily log returns per bar,
-    gate per bar (bool). Returns daily equity (by b5 day) and the lot log."""
+    gate per bar (bool), each with one value per bar (_per_bar); s, e: the bars run, 0 <= s < e <= len(b5). Returns daily equity (by b5
+    day) and the lot log."""
     p = dict(k=1., m=2., widen=1.); p.update(params or {})
-    n = len(b5); e = n if e is None else e
+    n = len(b5); e = n if e is None else e; idx = utc_index(b5.index)
+    if not 0 <= int(s) < int(e) <= n: raise ValueError(f'harvest_sleeve: bars {s}..{e} of {n}')
     # V0.12 fix (L2 fix round of R4; the tz class of V0.11 deviations D-D2-10 and D-D10-15, L2-12): the engine day of each bar through
     # engine_days, which takes the index to UTC first. V0.11 floored the index in its own zone here, the defect the R4 verifier found in
     # engine_days; for a UTC or tz-naive index the day numbers are unchanged.
@@ -696,7 +737,7 @@ def _harvest_sleeve(b5, vol5, gate, budget, fee=.0025, params=None, minabs=MIN_U
     nd = int(day[-1]) + 1
     k = np.full(n, float(p['k'])); m = np.full(n, float(p['m'])); w = np.full(n, float(p['widen']))
     r = harvest_engine(b5.high.values.astype(float), b5.low.values.astype(float), b5.close.values.astype(float), b5.volume.values.astype(float),
-                       np.asarray(vol5, float), np.asarray(gate, np.bool_), k, m, w, int(N), float(fee), float(eps), float(cap), float(budget), int(s), int(e), day, nd, float(minabs), float(minbtc))
+                       _per_bar(vol5, n, idx, 'vol5', nan_ok=True), _per_bar(gate, n, idx, 'gate', dt=np.bool_), k, m, w, int(N), float(fee), float(eps), float(cap), float(budget), int(s), int(e), day, nd, float(minabs), float(minbtc))
     return dict(eq=r[0], pnl=r[1], open=r[2], ent=r[3], qty=r[4], ev=pd.DataFrame(dict(t=r[5], side=r[6], px=r[7], q=r[8])), day=day)
 
 harvest_sleeve = lib.guarded(_harvest_sleeve)
@@ -844,23 +885,25 @@ def _harvest_port(b5, vol5, gate5=None, budget=500., fee_m=0., fee_t=None, half5
     the R3 share of the lot (1 full, 0.25 soft, 0 none; default 1); params or k5 / m5 / w5: k, m, widen (default 1, 2, 1); half5: the
     half-spread per bar or a scalar (2.2 bp); fee_m: the maker fee (resting buys and target sells), fee_t: the taker fee (default fee_m);
     floor: the target floor (default 2 x fee_m + 0.3%, the stage-0 floor); min_rule: 'cexmin' (the harvest arms at every size, 2.6) or
-    'min10'; start / end: the first bar at or after start and the last engine day included. Returns dict(daily (by engine day), events,
-    lots, open_end, pnl)."""
+    'min10'; start / end: the first bar at or after start and the last engine day included. Every per-bar input holds one value for each
+    bar of b5, also when start or end leaves bars out (_per_bar: a wrong length, other stamps or a missing value, a NaN volatility
+    apart, raises ValueError). Returns dict(daily (by engine day), events, lots, open_end, pnl)."""
     # L2 fix round of R4 (verifier finding on L2-23, the tz class of L2-12): the bar index in UTC (utc_index) for the engine days, the
     # start and end searches and every stamp written to the event log and the lots table, whatever zone the bars came in
     n = len(b5); idx = utc_index(b5.index); day, days = engine_days(idx); nd = len(days)
     if fee_t is None: fee_t = fee_m
     if floor is None: floor = 2 * fee_m + .003
     p = dict(k=1., m=2., widen=1.); p.update(params or {})
-    arr = lambda x, dflt, dt=np.float64: np.ascontiguousarray(np.full(n, dflt, dt) if x is None else (np.full(n, x, dt) if np.ndim(x) == 0 else np.asarray(x, dt)))
+    arr = lambda x, dflt, what, **k: _per_bar(x, n, idx, 'harvest_port: ' + what, dflt, **k)
     O = b5['open'].values.astype(np.float64) if 'open' in b5 else b5['close'].shift(1).fillna(b5['close'].iloc[0]).values.astype(np.float64)
     s = 0 if start is None else int(np.searchsorted(idx, lib.T(start)))
     e = n if end is None else int(np.searchsorted(idx, lib.T(end).normalize() + pd.Timedelta(days=1), side='right'))
+    if not s < e: raise ValueError(f'harvest_port: no bar between start {start} and end {end}')
     if min_rule == 'auto': raise ValueError("the harvest port takes a named minimum-order rule ('cexmin' for the harvest arms at every size, 2.6; or 'min10')")
     mr = MIN_RULES[min_rule_name(1000., min_rule)]
     r = harvest_port_kernel(np.ascontiguousarray(O), b5.high.values.astype(np.float64), b5.low.values.astype(np.float64), b5.close.values.astype(np.float64),
-                            b5.volume.values.astype(np.float64), arr(half5, 2.2e-4), arr(vol5, np.nan), arr(gate5, True, np.bool_), arr(size5, 1.),
-                            arr(k5, float(p['k'])), arr(m5, float(p['m'])), arr(w5, float(p['widen'])), day, nd, s, e, float(budget), float(fee_m),
+                            b5.volume.values.astype(np.float64), arr(half5, 2.2e-4, 'half5'), arr(vol5, np.nan, 'vol5', nan_ok=True), arr(gate5, True, 'gate5', dt=np.bool_), arr(size5, 1., 'size5'),
+                            arr(k5, float(p['k']), 'k5'), arr(m5, float(p['m']), 'm5'), arr(w5, float(p['widen']), 'w5'), day, nd, s, e, float(budget), float(fee_m),
                             float(fee_t), float(eps), float(cap), float(floor), float(mr['minabs']), float(mr['minbtc']), int(nrule), int(Nfix), int(nmax), bool(rest))
     daily = pd.DataFrame(dict(value=r[0], lots_value=r[1], cash=r[2], N=r[3], open=r[4], buys=r[5], sells=r[6], taker=r[7], capped=r[8]), index=days)
     daily = daily[daily.value.notna()]

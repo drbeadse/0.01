@@ -29,6 +29,10 @@ is printed beside it and is the line that passes or fails):
     design. L2-13d-as-written records that; L2-13d is the adopted reading (cv95 == fixedb_cv(0.95), the simulated primary table;
     cv95_kv == kv_cv(0.1, 0.95); the polynomial's two-decimal check and its distance, within 0.03, from A4's own seed-11 simulation
     unchanged).
+  * D-V12-L2-15, L2-5: the table asks for 'equality with b4_core.spa_p and b8_addons.spa_fixed'. spa_fixed corrected p only, so on a
+    family whose members are all worse its lower and upper p differ from the repaired function's. L2-5c-as-written records the equality
+    in all three values with both functions (false); L2-5c is the reading beside it: equal in all three values with spa_p, and equal in
+    p with spa_fixed. The library does not change.
 L2-13 writes the primary fixed-b table to cache/fixedb_cv.json (it owns that cache); everything else goes to cache/dev/tests_l2
 (development results) and cache/tmp/tests_l2."""
 import sys; sys.dont_write_bytecode = True       # no __pycache__ in the research folder
@@ -251,16 +255,23 @@ def t_l2_5(R):
         return ok, f"planted family, T {pa['T']:.3f} > 0: (p, p_lower, p_upper) after {trip(pa)} = before {trip(pb)}: {trip(pa) == trip(pb)} (ties have probability 0 when T > 0)"
     R.run('L2-5b', 'unchanged when T > 0', b)
 
+    eqs = {}
+    def equalities():
+        if not eqs:
+            for nm, D, sd in (("carry.md's all-worse (c 0.2, bootstrap seed 0)", CARRY - .2, 0), ('all-worse', W, SEED), ('planted', P, SEED)):
+                with quiet(): new = LS._spa(D, B=5000, seed=sd); b4 = spa_p(D, 'synthetic', sd); b8 = spa_fixed(D, sd, 'synthetic')
+                eqs[nm] = (trip(b4) == trip(new), trip(b8) == trip(new), b8['p'] == new['p'], tuple(k for k in ('p', 'p_lower', 'p_upper') if b8[k] != new[k]), new['T'] > 0)
+        return eqs
+    def c_as_written():
+        q = equalities(); holds = all(e4 and e8 for e4, e8, _, _, _ in q.values())
+        return holds, ('(p, p_lower, p_upper) equal to the repaired spa: ' + '; '.join(f"{nm}: b4_core.spa_p {e4}, b8_addons.spa_fixed {e8}" + ('' if e8 else f' (differs in {list(df)})') for nm, (e4, e8, _, df, _) in q.items())
+                       + ". spa_fixed corrected p only and left p_lower and p_upper at V0.11's values when no member beats its benchmark. The acceptance record lists L2-5 among the "
+                         "checks that do not hold as written; the adopted reading beside it is L2-5c (D-V12-L2-15)")
+    R.record('L2-5c-as-written', 'the equality with b4_core.spa_p and b8_addons.spa_fixed as the L2.1 table writes it: in p, p_lower and p_upper with both', c_as_written)
     def c():
-        out = []; ok = True
-        for nm, D, sd in (("carry.md's all-worse (c 0.2, bootstrap seed 0)", CARRY - .2, 0), ('all-worse', W, SEED), ('planted', P, SEED)):
-            with quiet(): new = LS._spa(D, B=5000, seed=sd); b4 = spa_p(D, 'synthetic', sd); b8 = spa_fixed(D, sd, 'synthetic')
-            e4 = trip(b4) == trip(new); e8p = b8['p'] == new['p']; e8all = trip(b8) == trip(new)
-            ok &= e4 and e8p
-            out.append(f"{nm}: b4_core.spa_p equal in (p, p_lower, p_upper) {e4}; b8_addons.spa_fixed equal in p {e8p} (in all three {e8all}"
-                       + ('' if e8all else ': spa_fixed corrected p only and left p_lower, p_upper at V0.11\'s values') + ')')
-        return ok, '; '.join(out)
-    R.run('L2-5c', 'equality with b4_core.spa_p and b8_addons.spa_fixed on synthetic input', c)
+        q = equalities(); ok = all(e4 and e8p for e4, _, e8p, _, _ in q.values()) and all(e8 for _, e8, _, _, pos in q.values() if pos) and any(pos for *_, pos in q.values())
+        return ok, '; '.join(f"{nm}: b4_core.spa_p equal in (p, p_lower, p_upper) {e4}; b8_addons.spa_fixed equal in p {e8p}" for nm, (e4, _, e8p, _, _) in q.items()) + '; with T > 0 spa_fixed is equal in all three'
+    R.run('L2-5c', 'adopted reading (D-V12-L2-15): equal in all three values with b4_core.spa_p, and equal in p with b8_addons.spa_fixed, on synthetic input', c)
 
     def d():
         Kc = np.c_[np.zeros(n), W]                                              # a member identical to its benchmark + worse members: T = 0
@@ -371,6 +382,26 @@ def t_l2_8(R):
         props = all(LS._corp(p, y, score=s, B=50, seed=SEED)[k] >= -1e-15 for s in ('brier', 'log') for k in ('mcb', 'dsc'))
         return md <= 1e-12 and props, f"untied forecasts: V0.12 equals V0.11 (max |difference| {md:.1e}); with ties, MCB >= 0 and DSC >= 0 under the Brier and the log score {props}"
     R.run('L2-8c', 'no change without ties; the decomposition keeps MCB and DSC non-negative under both scores', c)
+
+    def d():
+        # last fix round (finding A-8 of the re-check): the walk-forward recalibration had the defect that corp lost
+        from sklearn.isotonic import IsotonicRegression
+        h = gen(8, 1); m = 1500; days = pd.date_range('2018-01-01', periods=m, freq='D', tz='UTC'); H = 1; refits = days[[1000]]; te = np.arange(m) >= 1000
+        pt = h.choice(np.array([.2, .5, .8]), m); yt = (h.random(m) < pt).astype(float)                    # perfectly calibrated forecasts of three values
+        r1 = LS._wf_isotonic(days, pt, yt, H, refits); r0 = V._wf_isotonic(days, pt, yt, H, refits)
+        k = np.asarray(lib.closed_pairs(days[1000], days, H)); want = dict(zip((.2, .5, .8), IsotonicRegression().fit(pt[k], yt[k]).predict([.2, .5, .8])))      # sklearn pools ties; the same closed pairs
+        val = lambda r: [float(r[te & (pt == v)][0]) for v in (.2, .5, .8)]; one = all(np.ptp(r1[te & (pt == v)]) == 0. for v in (.2, .5, .8)) and bool(np.all(np.isnan(r1[~te])))
+        md = max(abs(a_ - want[v]) for a_, v in zip(val(r1), (.2, .5, .8))); df = [b_ - a_ for a_, b_ in zip(val(r1), val(r0))]; up = min(df) > 0. and max(df) > .1      # V0.11 pushes every tie upward
+        # tie groups of unequal size whose outcome rates are out of order: the pooled value is the mean over the days, not over the groups (each distinct forecast weighs its count)
+        pw = h.choice(np.array([.2, .4, .6]), m, p=[.3, .6, .1]); yw = (h.random(m) < np.select([pw == .2, pw == .4], [.1, .6], .3)).astype(float); rw = LS._wf_isotonic(days, pw, yw, H, refits)
+        ww = IsotonicRegression().fit(pw[k], yw[k]).predict([.2, .4, .6]); gw = [float(rw[te & (pw == v)][0]) for v in (.2, .4, .6)]; mdw = max(abs(a_ - b_) for a_, b_ in zip(gw, ww))
+        plain = .5 * (yw[k][pw[k] == .4].mean() + yw[k][pw[k] == .6].mean()); weigh = mdw <= 1e-12 and gw[1] == gw[2] and abs(gw[1] - plain) > .05
+        q = h.random(m); yq = (h.random(m) < q).astype(float); same = np.array_equal(LS._wf_isotonic(days, q, yq, H, days[400::200]), V._wf_isotonic(days, q, yq, H, days[400::200]), equal_nan=True)
+        return one and md <= 1e-12 and up and weigh and same, (
+            f"perfectly calibrated forecasts 0.2, 0.5 and 0.8 ({m:,} days, one refit after 1,000, {int(k.sum())} closed pairs): recalibrated before (V0.11) {[round(v, 3) for v in val(r0)]}, after "
+            f"{[round(v, 3) for v in val(r1)]}, one value per forecast {one}; max |difference| to sklearn's isotonic fit of the same pairs {md:.1e}; two "
+            f"tie groups of unequal size with outcome rates out of order: pooled by their counts, {gw[1]:.4f} (sklearn's value to {mdw:.1e}; the plain mean of the two rates would be {plain:.4f}) {weigh}; without ties equal to V0.11 bit for bit {same}")
+    R.run('L2-8d', 'the walk-forward isotonic recalibration pools tied forecasts too; no change without ties', d)
 
 
 # ===================================================================================================================== L2-9 logistic_fit
@@ -495,7 +526,7 @@ def t_l2_9(R):
                         " (the ridge l2 = 1e-8 acts on the raw coefficients here, so V0.11, which maximizes the same objective, is the reference)"))
         ok &= wrong_before == len(cases)
         return ok, f"3,000 cases, y ~ Bernoulli(expit(-1 + 0.8 x)); {wrong_before} of {len(cases)} designs wrong but marked converged before: " + '; '.join(rows)
-    R.run('L2-9d', "badly scaled or offset-dominated identified designs give V0.11's (correct) fit and converge at it (a wrong fit is never marked converged)", d)
+    R.run('L2-9d', "badly scaled or offset-dominated identified designs with an intercept give V0.11's (correct) fit and converge at it", d)
 
     def e():
         # L2 fix round of R2 (L2-9): convergence is the Newton decrement, and an unconverged fit is never silent
@@ -513,6 +544,56 @@ def t_l2_9(R):
                     f"{len(warned) == 1} ({len(warned)} warned); the full fit: converged {inf['converged']} in {inf['iterations']} (decrement {dec(inf)[0]:.1e}, "
                     f"max scaled gradient {scaled_grad(X, yy, bf):.1e})")
     R.run('L2-9e', 'convergence is decided by the Newton decrement; an unconverged fit is flagged with info and warned without', e)
+
+    def f():
+        # last fix round (finding A-2 of the re-check): two kinds of identified design still lost a real effect with converged=True: a full
+        # set of dummies without a constant column beside a regressor dominated by its offset, and two columns that differ by less than
+        # about 2e-5 of their spread. The reference is V0.11's plain Newton on the same penalized log-likelihood. `old` is the version
+        # before this round: no centring through a set of dummies, and nothing said about the directions left out.
+        h = gen(9, 5); m = 3000; x = h.standard_normal(m); u = h.standard_normal(m); one = np.ones(m); odd = (np.arange(m) % 2).astype(float); D2 = np.c_[odd, 1. - odd]; wk = np.eye(7)[np.arange(m) % 7]
+        yx = (h.random(m) < 1 / (1 + np.exp(-(-1. + .8 * x)))).astype(float); yu = (h.random(m) < 1 / (1 + np.exp(-(-.5 + .8 * u)))).astype(float)
+        def fit(X, yy):
+            with warnings.catch_warnings(record=True) as W:
+                warnings.simplefilter('always'); b, _, inf = LS.logistic_fit(X, yy, info=True); LS.logistic_fit(X, yy)
+            return b, inf, sum(issubclass(w_.category, RuntimeWarning) and 'logistic_fit did not converge' in str(w_.message) for w_ in W)
+        def old(X, yy):
+            keep = {k: getattr(LS, k) for k in ('_constant_combination', 'LOGIT_DROP_GAIN') if hasattr(LS, k)}
+            try:
+                if keep: LS._constant_combination = lambda X_: None; LS.LOGIT_DROP_GAIN = np.inf
+                return fit(X, yy)
+            finally:
+                for k, v in keep.items(): setattr(LS, k, v)
+        def ref(X, yy):
+            with quiet():
+                try: b = V.logistic_fit(X, yy)[0]
+                except np.linalg.LinAlgError: return None
+            return obj_direct(X, yy, b) if np.all(np.isfinite(b)) else None
+        rows = []; ok = True
+        for nm, X, yy in (('2 dummies + epoch seconds over a day 1.7e9 +- 2.5e4', np.c_[D2, 1.7e9 + 2.5e4 * x], yx), ('2 dummies + a rate 1 +- 1e-5', np.c_[D2, 1. + 1e-5 * x], yx),
+                          ('7 weekday dummies + a price 6e4 +- 0.5', np.c_[wk, 6e4 + .5 * x], yx), ('intercept, price 6e4 +- 2e4, a second price 0.1 USD apart', np.c_[one, 6e4 + 2e4 * x, 6e4 + 2e4 * x + .1 * u], yu),
+                          ('intercept, x, x + 1e-6 u, the outcome on u', np.c_[one, x, x + 1e-6 * u], yu)):
+            r0 = ref(X, yy); b, inf, nw = fit(X, yy); bo, io, no = old(X, yy); lost = r0 - obj_direct(X, yy, bo); now = r0 - obj_direct(X, yy, b)
+            ok &= now <= 1e-6 and inf['converged'] and nw == 0 and inf.get('gain_dropped', np.inf) <= .05 and lost > 1. and io['converged'] and no == 0
+            rows.append(f"{nm}: log-likelihood below V0.11's before {lost:.1f} (converged {io['converged']}, warnings {no}), after {max(now, 0.):.1e} (converged {inf['converged']}, rank {inf['rank']} of {X.shape[1]})")
+        # a direction below rounding that carries information: no fit can use it, so the fit is flagged (V0.11's Newton is singular there)
+        X = np.c_[one, 6e4 + 2e4 * x, 6e4 + 2e4 * x + 1e-3 * u]; b, inf, nw = fit(X, yu); bo, io, no = old(X, yu)
+        flagged = not inf['converged'] and nw == 1 and inf.get('gain_dropped', 0.) > .05 and io['converged'] and no == 0; ok &= flagged; tiny = (inf['converged'], nw, io['converged'], no)
+        # random full sets of dummies beside an offset-dominated regressor
+        worse = [0, 0]; n_r = 0; silent = 0
+        for _ in range(200):
+            mm = int(h.integers(200, 1200)); q = int(h.integers(2, 8)); gr = h.integers(0, q, mm); gr[:q] = np.arange(q); z = h.standard_normal(mm); off = 10. ** h.uniform(0, 10); sp = off * 10. ** h.uniform(-7, 0)
+            X = np.c_[np.eye(q)[gr], off + sp * z]; yy = (h.random(mm) < 1 / (1 + np.exp(-(h.normal(0, .5, q)[gr] + h.uniform(.2, 1.2) * z)))).astype(float); r0 = ref(X, yy)
+            if r0 is None: continue
+            n_r += 1; b, inf, nw = fit(X, yy); bo, _, _ = old(X, yy); d_ = r0 - obj_direct(X, yy, b); worse[0] += r0 - obj_direct(X, yy, bo) > 1e-6; worse[1] += d_ > 1e-6; silent += d_ > .05 and inf['converged']
+        ok &= worse[1] == 0 and silent == 0 and worse[0] > 20 and n_r > 150
+        # and nothing else moves: L2-9a's collinear designs, L2-9d's and a well-conditioned one, bit for bit
+        same = all(np.array_equal(fit(X, yy)[0], old(X, yy)[0]) for X, yy in ((designs[0][1], designs[0][2]), (designs[1][1], designs[1][2]), (designs[2][1], designs[2][2]), (designs[3][1], designs[3][2]),
+                                                                            (np.c_[one, 1.7e9 + 2.5e4 * x], yx), (np.c_[one, x, u], yx), (np.c_[x, u], yx)))
+        left = max(LS.logistic_fit(X_, y_, info=True)[2].get('gain_dropped', np.nan) for _, X_, y_, _, _ in designs); ok &= same and left <= .05
+        return ok, ('; '.join(rows) + f"; a second price 0.001 USD apart (its direction is below rounding, so no fit can use it): (converged, warnings) before {tiny[2:]}, after {tiny[:2]}; "
+                    f"{n_r} random full sets of 2 to 7 dummies beside an offset-dominated regressor: worse than V0.11 before {worse[0]}, after {worse[1]}, a loss above 0.05 marked converged {silent}; the collinear designs of "
+                    f"L2-9a (they leave out at most {left:.2g} log-likelihood units), L2-9d's epoch seconds and two well-conditioned designs: fits unchanged bit for bit {same}")
+    R.run('L2-9f', "an identified effect is never dropped silently: dummies without an intercept, columns nearly equal; what is left out is measured (gain_dropped) and a fit that loses it is not converged", f)
 
 
 # ===================================================================================================================== L2-10 ledoit_wolf_sharpe
@@ -537,7 +618,7 @@ def t_l2_10(R):
 
 # ===================================================================================================================== L2-13 fixed-b critical values
 def t_l2_13(R):
-    v011_cache = json.load(open(os.path.join(l2t.V011, 'cache', 'fixedb_cv.json')))
+    v011_table = os.path.join(l2t.V011, 'cache', 'fixedb_cv.json'); v011_cache = json.load(open(v011_table)) if os.path.isfile(v011_table) else None      # not in the repository (finding B-11)
     A4 = json.load(open(os.path.join(l2t.V011, 'out', 'L', 'acceptance.json')))['A4']
     levels = [float(v) for v in LS.FB_LEVELS]; i95 = levels.index(.95)
 
@@ -559,7 +640,8 @@ def t_l2_13(R):
             ok &= md == 0.
             out.append(f"seed {sd}, {int(reps):,} paths of {T_} steps: max |difference| over {len(levels)} levels {md} ({time.time() - t0:.0f} s)")
         return ok, "V0.11's cached tables (research_V0.11/cache/fixedb_cv.json, a stored artefact) reproduced by fixedb_table at V0.11's seeds: " + '; '.join(out)
-    R.run('L2-13-v011', "V0.12's simulation code reproduces V0.11's cached fixed-b tables bit for bit", v011_tables)
+    if v011_cache is None: R.deferred('L2-13-v011', "V0.12's simulation code reproduces V0.11's cached fixed-b tables bit for bit", 'research_V0.11/cache/fixedb_cv.json is not on this machine (the cache folders are not in the repository)')
+    else: R.run('L2-13-v011', "V0.12's simulation code reproduces V0.11's cached fixed-b tables bit for bit", v011_tables)
 
     def primary():
         t0 = time.time(); key = f"bartlett|0.1|{LS.FB_REPS}|{LS.FB_STEPS}|{LS.FB_SEED}|v012"; had = key in LS._fb_load()
@@ -603,7 +685,7 @@ def t_l2_13(R):
     R.run('L2-13b', 'the known difference to the polynomial (0.023, out/L A4) printed', poly)
 
     def used():
-        shutil.copyfile(os.path.join(l2t.V011, 'cache', 'fixedb_cv.json'), V._FB_CACHE)   # V0.11's fixedb_t reads its own stored table
+        if v011_cache is not None: shutil.copyfile(v011_table, V._FB_CACHE)   # V0.11's fixedb_t reads its own stored table (without it, it simulates the table at its own seed)
         h = gen(13, 1); x0 = h.standard_normal(1500) * .01; r0 = LS._fixedb_t(x0); tab = LS.fixedb_table()
         meta = r0['cv95'] == tab['q'][i95] == LS.fixedb_cv(.95) and r0['cv95_kv'] == LS.kv_cv(.1, .95) and \
             (r0['cv_seed'], r0['cv_reps'], r0['cv_steps']) == (LS.FB_SEED, LS.FB_REPS, LS.FB_STEPS) and r0['reject5'] == (r0['t'] > r0['cv95'])
@@ -720,6 +802,8 @@ def t_l2_13(R):
 
 # ===================================================================================================================== every fix names its deviation
 FIX_IDS = {'stepm': ('L2-4', 'D-B6-16'), 'spa': ('L2-5', 'D-B4-8', 'D-B8-16'), 'DDM.update': ('L2-6', 'D-D6-8'), 'corp': ('L2-8', 'D-B7-3'),
+           # last fix round (findings A-8 and A-2 of the re-check)
+           'wf_isotonic': ('L2-8', 'D-B7-3'), '_constant_combination': ('L2-9', 'D-B7-12'),
            'logistic_fit': ('L2-9', 'D-B7-12'), 'ledoit_wolf_sharpe': ('L2-10', 'D-B4-15'), 'fixedb_t': ('L2-13', 'D-L4'), 'fixedb_table': ('L2-13', 'D-L4'),
            # L2 fix round of R2: the helpers added by that round, each fix marked 'L2 fix round of R2' besides its item and deviation
            '_zero_var': ('L2-4', 'D-B6-16', 'L2 fix round of R2'), '_logit_frame': ('L2-9', 'D-B7-12', 'L2 fix round of R2'),

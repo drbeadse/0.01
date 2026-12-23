@@ -7,8 +7,9 @@ data (SOURCES below) and requires each such function to be classified here, so a
 without saying how S3 is kept out of it. Pure reading: nothing here imports or runs a lib module.
 
 Classes (each checked on the function's code, comments and strings blanked):
-  'guard'     the function applies the guard itself: its code calls one of GUARDS (s3_days, s3_end, s3_cut, _dl_end, _files_before_s3,
-              _window_days, cut_inputs, _cut_bench, _funding_daily, s3_batch, lib_engine's _vault) before or right after it loads;
+  'guard'     the function applies the guard itself: its code calls one of GUARDS (s3_allowed, s3_days, s3_end, s3_cut, _dl_end,
+              _files_before_s3, _window_days, cut_inputs, _cut_bench, _funding_daily, s3_batch, lib_engine's _vault) before or right
+              after it loads. That a synthetic opening opens none of them on real data is test_r3's S3-synthetic (finding B-1);
   'store'     its only source is the minute store behind lib.store(), which is the guarded store (lib._guarded_store_class): a
               window without an end, or into S3, is refused there before the query; the code calls store() or takes a store argument;
   'via'       its data come only from the named lib functions, each of them classified 'guard', 'store' or 'via';
@@ -23,7 +24,7 @@ import l2scan
 # a call that can read stored or downloaded rows
 SOURCES = re.compile(r"\bstore\s*\(\s*\)|\.\s*(?:m1|alt|bars|one|frame|last_min|m1_minute|daily_closes|daily_rv)\s*\(|\bdl\s*\(|\bread_csv\s*\(|\b_zip_rows\s*\(|"
                      r"\bpickle\s*\.\s*load\s*\(|\bjson\s*\.\s*load\s*\(|\bopen\s*\(|\bload_rf\s*\(|\bload_funding\s*\(|\bread_pickle\s*\(")
-GUARDS = re.compile(r"\b(?:s3_days|s3_end|s3_cut|_dl_end|_files_before_s3|_window_days|cut_inputs|_cut_bench|_funding_daily|s3_batch|_vault)\s*\(|_S3\s*\[")
+GUARDS = re.compile(r"\b(?:s3_allowed|s3_days|s3_end|s3_cut|_dl_end|_files_before_s3|_window_days|cut_inputs|_cut_bench|_funding_daily|s3_batch|_vault)\s*\(|_S3\s*\[")
 RAW_FILES = re.compile(r"\bread_csv\s*\(|\b_zip_rows\s*\(|\bpickle\s*\.\s*load\s*\(|\bread_pickle\s*\(")
 
 REGISTRY = {
@@ -81,6 +82,7 @@ REGISTRY = {
     'lib.prereg_committed': ('not data', 'out/prereg.sha256'),
     'lib.v011_register_bytes': ('not data', 'the V0.11 register and its pinned hash'),
     'lib.check_register': ('not data', 'the first bytes of the register'),
+    'lib.Register.own_rows': ('not data', 'the first bytes of the register file (is it the V0.11 copy plus appends?)'),
     'lib.register_prefix_rows': ('not data', 'the V0.11 prefix of the register'),
     'lib.audit_raw_calls': ('not data', 'Python source of the running batch script'),
     'lib._dl_log': ('not data', 'appends a line to the download log'),
