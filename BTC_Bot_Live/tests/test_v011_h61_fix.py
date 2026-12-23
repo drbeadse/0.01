@@ -142,14 +142,19 @@ def f2_since():
           'line, not from now; the panel counts the days from it and says the ledger counts its skipped buys from now', len(TF) >= 2 and any(r.get('hb') for r in TF)
           and near(Ep.get('closed_since'), t_first, 1.) and Ep['since'] == E.T[0] and v.get('before') is True and near(v['days'], (E.T[0] - t_first) / 86400., .01)
           and near(v.get('closed_since'), t_first, 1.), (Ep.get('closed_since'), t_first, v))
-    E2 = hv_env(safety=OFF, test=failing()); b2 = E2.bot; walk(E2, [69500.] * 3)
-    b2.test_check = passing(); walk(E2, PATH[:5]); walk(E2, [68700.] * 3, dt=200.)      # the gate opens: the real ladder buys at 68,600 and rests the next buy
-    t_buy = max(float(o.get('placed') or 0) for o in b2.st['orders'].values() if o.get('sleeve') == 'harvest' and o.get('side') == 'buy')
-    b2.test_check = failing(); walk(E2, [68700.] * 3); t_close = min(float(r['t']) for r in blocks(b2, 'hv_test_fail') if float(r['t']) > t_buy)
-    sw(b2, **ON); walk(E2, [68700.])
-    Ep2 = G(b2)['episode']
+    def bought(gate_mode):
+        """a run of hv_test_fail lines, a real buy while the gate is open, a second run: (the lots, the closure's start, the second run's first line, the buy)"""
+        E2 = hv_env(safety=OFF, test=failing()); b2 = E2.bot; b2.cfg['enforce'] = dict(b2.cfg.get('enforce') or {}, gate=gate_mode); walk(E2, [69500.] * 3)
+        b2.test_check = passing(); walk(E2, PATH[:5]); walk(E2, [68700.] * 3, dt=200.)      # the gate opens: the real ladder buys at 68,600 and rests the next buy
+        t_buy = max(float(o.get('placed') or 0) for o in b2.st['orders'].values() if o.get('sleeve') == 'harvest' and o.get('side') == 'buy')
+        b2.test_check = failing(); walk(E2, [68700.] * 3); t_close = min(float(r['t']) for r in blocks(b2, 'hv_test_fail') if float(r['t']) > t_buy)
+        between = [r.get('code') for r in b2._hv_blocks(0.) if float(r['t']) < t_close and r.get('code') != 'hv_test_fail']
+        sw(b2, **ON); walk(E2, [68700.]); return len(b2.st['harvest']['real'].get('lots') or []), G(b2)['episode'].get('closed_since'), t_close, t_buy, between
+    # V0.11 stage 2: with the pre-trade gate off as well. With the gate in shadow its own record of the buy (gate_na) ends the first run too, and hid a break of this rule
+    off_, sh_ = bought('off'), bought('shadow')
     check('F2b. a real buy after the first run of hv_test_fail lines: the closure is dated from the first line after it (the gate was open when the '
-          'real ladder bought)', len(b2.st['harvest']['real'].get('lots') or []) >= 1 and near(Ep2.get('closed_since'), t_close, 1.) and Ep2['closed_since'] > t_buy, (Ep2.get('closed_since'), t_close, t_buy))
+          'real ladder bought), with the pre-trade gate off (nothing else stands between the two runs) and in shadow',
+          all(n_ >= 1 and near(c_, tc_, 1.) and c_ > tb_ for n_, c_, tc_, tb_, _ in (off_, sh_)) and off_[4] == [], (off_, sh_))
     E3 = hv_env(safety=OFF, test=failing()); b3 = E3.bot
     for gate_ in (True, False, True):                                           # hv_test_fail, then D's gate closed (hv_gate_closed), then hv_test_fail again
         E3.plan['harvest']['gate'] = gate_

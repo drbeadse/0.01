@@ -301,6 +301,9 @@ class _VenueDown:
     def cancel(s, *a, **k): raise RuntimeError('x')
 d1_ = mk_bot('d1'); d2_ = mk_bot('d2'); E.ACCTS['d1'] = d1_; E.ACCTS['d2'] = d2_; d1_.venue = _VenueDown()
 for n_ in ('d1', 'd2'): E.gov_request('harvest_real:' + n_, 'x', dict(acct=n_, mode='real', budget=30., confirm=True), check=lambda: True)
+# V0.11 stage 2: the other account's reserve is not up to date (its minute sync has not run), so there is something to change in it: since stage 0 an account
+# whose reserve is right is left without taking its lock, and the first form of this check no longer reached the wait it is about
+with d2_.lock: old_r2_ = d2_._hv().pop('reserve', None)
 held_ = threading.Event(); free_ = threading.Event(); lq_ = {}
 def hold_d2():
     with d2_.lock: held_.set(); free_.wait(30)
@@ -308,7 +311,7 @@ def do_liq(): lq_['r'] = post('/api/live/liquidate?acct=d1', dict(acct='d1', con
 threading.Thread(target=hold_d2, daemon=True).start(); held_.wait(5)
 tl_ = threading.Thread(target=do_liq, daemon=True); tl_.start(); tl_.join(8); back_ = not tl_.is_alive(); free_.set(); tl_.join(30)
 check('5as. the emergency sale ends its own account\'s waiting request without waiting for another account\'s lock (two sales at once, each holding its own lock, waited for each other for good)',
-      back_ and not pend('harvest_real:d1') and pend('harvest_real:d2') and 'בוטלה' in ((lq_.get('r') or {}).get('note') or ''), (back_, lq_))
+      bool(old_r2_) and back_ and not pend('harvest_real:d1') and pend('harvest_real:d2') and 'בוטלה' in ((lq_.get('r') or {}).get('note') or ''), (old_r2_, back_, lq_))
 E.gov_cancel('harvest_real:d2', 'test'); E.ACCTS.pop('d1', None); E.ACCTS.pop('d2', None)
 # (k) a second click while the request-time check fails for a moment; a budget that is not a number
 E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True); r9_ = E.gov_request('ai_authority', 'x', dict(on=True), check=lambda: True, pre=lambda: 'הבדיקה נכשלת לרגע')
