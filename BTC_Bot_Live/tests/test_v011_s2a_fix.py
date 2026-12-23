@@ -19,6 +19,14 @@ P  the restart budget inside the bot (a thread restart, a process start and a wa
 Q  the phone loop beside the setup's chat discovery and beside a second reader of the same Telegram bot (finding 7).
 R  the CI bots: a table of switch values that no test reads is no evidence (D3), the stage-0 catalogue mapped to its regression checks and
    the parts that are not built listed on every run (D4) (findings 3 and 13).
+The second fix round (after the re-check of the first one) adds:
+M11-M19  the exit watchdog follows the core's own last sizing (a deposit, a lower cap or dial, a release or a budget of the harvest inside a
+   decision day), not the target frozen at the decision; one plan period without a sizing falls back to the plan.
+L5-L7  an enforced wait (a late fill may still come) stays enforced whatever any other check does, for each of the 16 sub-switches.
+O6-O10  details no check noticed: the chase of an old decision, lost buys at the 20 order limit, an exit cut under the dollar minimum, the
+   price of that test, the core sleeve switched off by the owner.
+P9-P16  the record's own ticket: it clears the record and lifts nothing; a paper account; a loop name of an older build; the page's row.
+Q4-Q7  the Telegram setup never takes a stranger's chat.
 tests/fixtures/s2a_fix_equiv.json was recorded on the stage-1 code (fac90a9) by tests/s2a_fix_scen.py. Throwaway folders, the in-process
 paper venue, the replay venue and the mock CEX.IO and Telegram only: no internet, no keys, no real orders. No stored market data is read
 but the replay sample of O1 (the V7ns daily targets, 2017-11-15 to 2017-12-15)."""
@@ -711,6 +719,459 @@ def phone_engine():
 
 sect('phone_class', phone_class)
 sect('phone_engine', phone_engine)
+
+
+# ================================================================ M (second fix round). the watchdog holds the core to the target the core itself last sized to
+def core_env(usd, core, moving_clock=True, **kw):
+    """the executor with its pages caught, its monitors' records, and a step helper (fill: the resting orders of the step are filled)"""
+    en = kw.pop('enforce', None); E = mk(en, usd=usd, core=core, **kw); b = E.bot; E.pages = crit(b)
+    if moving_clock: moving(E)
+
+    def go(n, dt=10., fill=True, live=True):
+        for _ in range(n):
+            E.comp(E.plan)
+            if fill: E.LOW[0] = E.P[0] * .99; E.HIGH[0] = E.P[0] * 1.01
+            E.step(1, dt=dt)
+    E.go = go; E.mon = lambda: [x['code'] for x in blocks(b) if x['code'].startswith('mon_')]; E.money = lambda: [p for p in E.pages if p[0] == 'money']
+    E.sells = lambda: [o for o in b.st['orders'].values() if o.get('sleeve') == 'core' and o['side'] == 'sell']
+    E.W = lambda: (b.st.get('mon') or {}).get('exit') or {}; E.sized = lambda: b.st['core'].get('sized') or {}
+    return E
+
+
+def target_followed():
+    # M11 the owner deposits inside the decision day: the core invests it at once, and holds more than the target of the day's decision
+    res = {}
+    for usd in (85., 250.):
+        for tgt in (.5, .75, 1.):
+            E = core_env(usd, tgt); b = E.bot; E.go(6); h0 = float(b.st['core']['btc']); b.venue.bal['USD'] += 25.; E.go(20)
+            res[(usd, tgt)] = (round(float(b.st['core']['btc']) - h0, 8), len(E.sells()), E.mon(), len(E.money()), E.sized().get('why'), E.W().get('t_want'), len(b.st['flows']))
+    check('M11. a deposit of 25 USD inside a decision day (accounts of 85 and 250 USD, targets 50%, 75% and 100%): the core sizes itself again and holds more than the target the day '
+          'began with, so nothing is watched as an exit, no monitor record is written and the owner is not paged (the first fix round compared with the target frozen at the '
+          'decision and paged "an exit is wanted and no attempt was sent" after every such deposit); the core\'s own record says what made it size again: the flow',
+          len(res) == 6 and all(v[0] > 0 and v[1] == 0 and v[2] == [] and v[3] == 0 and 'flow' in (v[4] or []) and v[5] is None and v[6] >= 1 for v in res.values()), res)
+    # M12 the harvest gives its free cash back to the core inside the day (no owner action)
+    E = core_env(250., .75); b = E.bot; E.go(6)
+    r1 = b.set_harvest(budget=60.); r2 = b.set_harvest(mode='real', confirm=LB.HV_CONFIRM); E.plan['harvest'] = dict(vol=.02, gate=False, k=1., m=2., widen=1.); E.go(6)
+    E.T[0] += 86400; E.plan['twin']['decision_day'] = '2027-01-02'; E.go(6); h0 = float(b.st['core']['btc']); r3 = b.set_harvest(mode='paused')
+    for _ in range(9): E.go(1, dt=600.)
+    E.go(12); rel = b.st['harvest'].get('released') or {}
+    check('M12. the harvest cannot use its cash and gives it back to the core inside a decision day (_hv_release): the core invests it at once; no monitor record and no page (the first '
+          'fix round paged a blocked exit here, with no act of the owner at all); the record names the harvest as the cause',
+          r1.get('ok') and r2.get('ok') and r3.get('ok') and rel.get('usd') and float(b.st['core']['btc']) > h0 + 1e-6 and 'harvest' in (E.sized().get('why') or []) and E.mon() == [] and not E.money(),
+          (r1, r2, r3, rel, h0, b.st['core']['btc'], E.sized(), E.mon()))
+    # M13 no-flip and the core's own band: its own answer is 'no trade', also when the price moves afterwards
+    E = core_env(85., .5); b = E.bot; E.go(6); E.T[0] += 86400. - 60; eq = float(b.eq_used(b.last_quote))
+    E.plan['twin']['core_target'] = (b.st['core']['btc'] * E.P[0] - 10.5) / eq; E.plan['twin']['decision_day'] = '2027-02-01'
+    b.cfg.setdefault('safety', {})['core_band'] = .0; b.cfg['safety']['core_band_min_usd'] = 0.; E.go(8, fill=False); nf = (E.sized().get('ans'), len(E.sells()), E.mon(), len(E.money()))
+    mn = b.venue.limits().min_usd(E.P[0]) * float(b.safe('min_buffer', 1.1))
+    E = core_env(85., .75); b = E.bot; E.go(6); eq = float(b.eq_used(b.last_quote)); band = max(float(b.safe('core_band', .02)) * eq, float(b.safe('core_band_min_usd', 10.)))
+    E.plan['twin']['core_target'] = (b.st['core']['btc'] * E.P[0] - .99 * band) / eq; E.plan['twin']['decision_day'] = '2027-02-01'
+    E.go(3, fill=False); a0 = E.sized().get('ans'); E.P[0] *= 1.05; E.go(6, fill=False); bd = (a0, E.sized().get('ans'), len(E.sells()), E.mon(), len(E.money()))
+    gapb = (float(b.st['core']['btc']) - float(E.sized().get('want') or 0.)) * E.P[0]
+    check(f'M13. the core answered "no trade" by its own rules: a sell under the exchange minimum with the buffer ({mn:.2f} USD) that would undo its last trade (no flip, the band set to 0), and '
+          'a sell gap just under its own band followed by a price rise of 5% that carries the gap over the band before the core looks again (an hour): no sell, no monitor record '
+          'and no page (the first fix round paged both as a blocked exit)', nf == ('no_flip', 0, [], 0) and bd == ('band', 'band', 0, [], 0) and gapb > band, (nf, bd, gapb, band))
+    # M14 the owner causes an exit inside the day (a lower capital cap, a lower dial, the harvest taking money back) and the chase never sends
+    out = {}
+    for how in ('cap', 'dial', 'harvest'):
+        E = core_env(1000., 1.); b = E.bot; E.go(6); real_ch = b._chases; b._chases = lambda q: None; n_at = []
+        r = b.set_risk(max_equity_usd=500.) if how == 'cap' else b.set_risk(risk_dial=.5) if how == 'dial' else dict(ok=b.hv_set_reserve(True, 300.) is not False)
+        for _ in range(6): E.go(1, fill=False); n_at.append(E.mon().count('mon_exit_blocked'))
+        s_ = dict(E.sized()); rec = next((x for x in blocks(b) if x['code'] == 'mon_exit_blocked'), {}); n_p = len(E.money())
+        b._chases = real_ch; E.go(12); n_end = E.mon().count('mon_exit_blocked')
+        out[how] = (r.get('ok'), n_at, n_p, s_.get('ans'), how in (s_.get('why') or []), how in (rec.get('cause') or []), rec.get('ref'), len(E.sells()) >= 1, E.W().get('t_want'), n_end)
+    check('M14. an exit the owner causes inside the day is watched from the moment the core is sized down: with a lower capital cap (all in BTC, 1,000 to 500 USD), a lower risk '
+          'dial (x0.5) and 300 USD set aside for the harvest (his request for real money), and a chase that never sends: nothing within the 2 steps after the want was seen, then one record and one page '
+          '(the first fix round never saw these three); the record names the cause (cap, dial, harvest) and the target the core sized to; when the chase works again the exit '
+          'goes out and the watch ends', all(v[0] and v[1][:3] == [0, 0, 0] and v[1][-1] == 1 and sum(v[1]) == v[1].count(1) and v[2] == 1 and v[3] == 'sell' and v[4] and v[5] and v[6] == 'core' and v[7]
+                                              and v[8] is None and v[9] == 1 for v in out.values()) and len(out) == 3, out)
+    # M15 the tolerance: small exits, with the core working (its own sizing) and with the core dead (the plan's target)
+    out = {}
+    for how in ('core', 'plan'):
+        E = core_env(85., .75); b = E.bot; E.go(6); lim_ = b.venue.limits(); lot = lim_.min_usd(E.P[0]) / E.P[0]; eq = float(b.eq_used(b.last_quote))
+        tol = max(lot, max(float(b.safe('core_band', .02)) * eq, float(b.safe('core_band_min_usd', 10.))) / E.P[0]); x_ = 1.6 * tol * E.P[0]
+        if how == 'core': b._chases = lambda q: None
+        else: b._core = lambda q: None; b._chases = lambda q: None
+        E.plan['twin']['core_target'] = (b.st['core']['btc'] * E.P[0] - x_) / eq; E.plan['twin']['decision_day'] = '2027-02-01'; E.go(7, fill=False)
+        rec = next((x for x in blocks(b) if x['code'] == 'mon_exit_blocked'), {})
+        out[how] = (round(x_, 2), E.mon().count('mon_exit_blocked'), len(E.money()), rec.get('ref'), round((float(b.st['core']['btc']) - float(rec.get('want') or 0.)) / lot, 2))
+    check('M15. the tolerance is one lot (or the core\'s band): on an 85 USD account an exit of 1.6 times it that never goes out is recorded and paged, both when the core sized '
+          'itself and its chase is dead and when the core itself does not run (the plan\'s target); most exits of such an account are smaller than 5 times it',
+          all(v[1] == 1 and v[2] == 1 and v[4] < 5 for v in out.values()) and out['core'][3] == 'core' and out['plan'][3] == 'plan', out)
+    # M16 the core owes a sizing for longer than a plan period (it does not run): the plan's target is read again, so the owner's own cut is seen
+    E = core_env(1000., 1.); b = E.bot; E.go(6); b._core = lambda q: None; r = b.set_risk(max_equity_usd=500.); E.go(28, fill=False); n1 = E.mon().count('mon_exit_blocked'); E.go(12, fill=False)
+    rec = [x for x in blocks(b) if x['code'] == 'mon_exit_blocked']; want_ = .5 * 1000. / E.P[0]
+    check('M16. the core does not run any more (its step dies before it sizes itself) and the owner lowers his cap: for one plan period (300 s) the core\'s last answer counts, after it '
+          'the plan\'s target read again at the new cap: one record against 500 USD of BTC, and one page', r.get('ok') and n1 == 0 and len(rec) == 1 and rec[0].get('ref') == 'plan'
+          and abs(float(rec[0]['want']) - want_) < .02 * want_ and len(E.money()) == 1, (r, n1, rec[:2], want_))
+    # M17 the first run of this build on books the core already answered; no balance; experiment mode; a finished exit is not reopened by the price; off
+    E = core_env(250., .5); b = E.bot; E.go(6); b.venue.bal['USD'] += 25.; E.go(6); b.st['core'].pop('sized', None); b.st.pop('mon', None); E.go(6); up = (E.mon(), len(E.money()), (b.st['mon'].get('dec') or {}).get('src'))
+    E = core_env(1000., .5); b = E.bot; E.go(6); eu_ = b.eq_used; b.eq_used = lambda *a, **k: None; b.st.pop('mon', None); b.st['core'].pop('sized', None); E.go(1, fill=False)
+    w0 = (b.st['mon'].get('dec') or {}).get('want'); b.eq_used = eu_; E.go(6); w1 = (b.st['mon'].get('dec') or {}).get('want'); nb = (w0, w1 is not None and w1 > 0, E.mon(), len(E.money()))
+    E = core_env(1000., .6); b = E.bot; E.go(6); E.plan['twin']['core_target'] = .3; E.plan['twin']['decision_day'] = '2027-02-01'; E.go(12); s_ = dict(E.sized()); done = b.st['mon'].get('exit_done')
+    E.P[0] *= 1.4; E.go(8, fill=False); again = (s_.get('ans'), done == s_.get('t'), E.mon().count('mon_exit_blocked'), len(E.money()))
+    check('M17. an upgrade in the middle of a day (books the core already sized, no record of it): what the core holds is what it decided, no page; no balance read yet: the target is '
+          'unknown (never 0) and is read when the balance comes; an exit that was completed is done: a price rise of 40% afterwards does not reopen it',
+          up == ([], 0, 'held') and nb == (None, True, [], 0) and again == ('sell', True, 0, 0), (up, nb, again))
+    en = dict(OFF); E = core_env(1000., .5, enforce=en); b = E.bot; E.go(3); off_ = 'sized' in b.st['core']; b.cfg['enforce'] = dict(OFF, post_trade='shadow'); b.st['core']['pending'] = True; E.go(2); on_ = 'sized' in b.st['core']
+    b.cfg['enforce'] = dict(OFF); b.st['core']['pending'] = True; E.go(2); off2_ = 'sized' in b.st['core']
+    check('M18. with enforce.post_trade and enforce.flow_brake off the core keeps no record of its sizings (stage 1 exactly; one that was kept is dropped at the next sizing), '
+          'and with post_trade in shadow it does', not off_ and on_ and not off2_, (off_, on_, off2_))
+
+
+def target_pure():
+    # M19 which target counts: the table of the rule, on the pure functions
+    D0 = lambda **k: dict(dict(day='d1', tgt=.5, want=.004, t=0.), **k); S0 = lambda **k: dict(dict(t=100., day='d1', tgt=.5, mode='v7', want=.006, to=.006, ans='buy', why=['flow']), **k)
+    r = {}
+    r['core'] = MO.core_ref(D0(), S0(), 200.); r['other_day'] = MO.core_ref(D0(), S0(day='d0'), 200.); r['other_tgt'] = MO.core_ref(D0(), S0(tgt=.4), 200.); r['none'] = MO.core_ref(D0(want=None), None, 200.)
+    r['exp'] = MO.core_ref(D0(exp=True, day=None, tgt=None, want=None), S0(mode='experiment', day='x', tgt=.1), 200.); r['exp_v7'] = MO.core_ref(D0(), S0(mode='experiment'), 200.)
+    D = D0(); a1 = MO.core_ref(D, S0(), 200., pending=True, want_now=lambda: .002); a2 = MO.core_ref(D, S0(), 200. + MO.P['plan_s'], pending=True, want_now=lambda: .002)
+    a3 = MO.core_ref(D, S0(), 201. + MO.P['plan_s'], pending=True, want_now=lambda: .002); a4 = MO.core_ref(D, S0(t=900.), 901., pending=False)
+    D = D0(); MO.core_ref(D, S0(), 200., pending=True, want_now=lambda: .002); MO.core_ref(D, S0(t=300.), 400., pending=True, want_now=lambda: .002)
+    a5 = MO.core_ref(D, S0(t=300.), 520., pending=True, want_now=lambda: .002)          # it sized itself in between: the wait starts again
+    a6 = MO.core_ref(D0(), S0(), 9999., pending=True, want_now=lambda: None)
+    pl = MO.core_ref(D0(), None, 200.); sell = dict(src='core', t=100., ans='sell', want=.002, to=.002)
+    e = dict(plan_in=MO.core_exit(pl, .004 + .0001, .0001, .0001 * (1 + 1e-6)), plan_over=MO.core_exit(pl, .004 + .00011, .0001, .0001), buy=MO.core_exit(r['core'], .009, .0001, .0001),
+             none=MO.core_exit(None, .009, .0001, .0001), sell=MO.core_exit(sell, .00211, .0001, .0009)[0], lot=MO.core_exit(sell, .0021, .0001, .0009), latched=MO.core_exit(sell, .005, .0001, .0009, done=100.)[0],
+             again=MO.core_exit(dict(sell, t=101.), .005, .0001, .0009, done=100.)[0])
+    e['no_trade'] = [MO.core_exit(dict(sell, ans=a_, to=None), .009, .0001, .0001)[0] for a_ in MO.NO_TRADE]
+    g = (MO.core_gap(dict(sell, ans='band', to=None), .009), MO.core_gap(sell, .003), MO.core_gap(dict(sell, ans='buy_cut', to=.0025, want=.004), .0025), MO.core_gap(pl, .001), MO.core_gap(None, 1.))
+    check('M19. the target the core is held to: its own record when it serves the plan\'s decision (the same day and target, or the experiment\'s own rule), else the plan\'s target, else '
+          'none; a sizing the core owes for longer than a plan period hands over to the plan\'s target read again, until the core sizes itself; an exit is wanted against the plan '
+          'above the tolerance, against the core\'s own record only after a "sell" and until the rest is one lot, once (a later price does not reopen it); "no trade" and a buy want none; the '
+          'decision\'s gap counts what the core\'s order left out by the core\'s own answer as nothing, and what a risk limit cut as a gap',
+          r['core']['src'] == 'core' and r['core']['to'] == .006 and r['other_day']['src'] == 'plan' and r['other_tgt']['src'] == 'plan' and r['none'] is None and r['exp']['src'] == 'core' and r['exp_v7']['src'] == 'plan'
+          and a1['src'] == 'core' and a2['src'] == 'core' and a3['src'] == 'plan' and a3['want'] == .002 and a4['src'] == 'core' and a5['src'] == 'core' and a6['src'] == 'core'
+          and not e['plan_in'][0] and e['plan_over'][0] and not e['buy'][0] and not e['none'][0] and e['sell'] and e['lot'][0] is False and e['lot'][2] == 100. and not e['latched'] and e['again'] and not any(e['no_trade'])
+          and g[0] == 0. and abs(g[1] + .001) < 1e-12 and abs(g[2] - .0015) < 1e-12 and abs(g[3] - .003) < 1e-12 and g[4] == 0., (r, a1, a2, a3, a4, a5, a6, e, g))
+
+
+sect('target_followed', target_followed)
+sect('target_pure', target_pure)
+
+
+# ================================================================ L (second fix round). a check that only watches changes nothing of an enforced wait
+def settled(ctx):
+    """the context with one more thing in it: a buy of the same sleeve cancelled 5 s ago that would complete the core's target if it filled late (check 6 waits for it)"""
+    x = ctx(); hold = float((x['explained'].get('core') or {}).get('buy') or .004) - float(x['books']['core'])
+    x['orders'] = list(x['orders']) + [dict(cid='zz', sleeve='core', side='buy', qty=round(hold, 8), filled=0., final=True, status='cancelled', placed=1.8e9 - 60, final_t=1.8e9 - 5)]
+    return x
+
+
+def enforced_waits():
+    E = mk(dict(ALL_ON, collar='on')); b = E.bot; bad = []; n = 0; seen = set()
+    for key, mode in SUB_RUNS:
+        c = key[len('gate.'):]; o, ctx, codes = fault(c)
+        fx = ctx() if c == 'inflight' else settled(ctx)
+        if c == 'side_size': o = order(qty=.001); fx = settled(lambda: ctx0(explained=dict(core=dict(buy=.004, sell=.004, decision='d1', max_order=.0005))))      # twice the plan's largest order: the size check's own reason, beside the wait
+        b.cfg['enforce'] = dict(ALL_ON, collar='on', **{key: mode}); b._gate_ctx = lambda o_: dict(fx, na=dict(fx['na']))
+        E.T[0] += 400.; k0 = len(blocks(b)); G0 = copy.deepcopy(b.gate_view()); g = b._gate(dict(o)); new = [x['code'] for x in blocks(b)[k0:]]; n += 1; seen.add((c, mode))
+        wait_ = bool(g['enforce']) and not g['allow'] and g.get('verdict_enf') == 'wait' and g.get('code_enf') == 'G_SETTLE' and 'G_SETTLE' in new
+        if c == 'inflight': ok = g['allow'] if mode == 'off' else (not g['enforce'] and 'G_SETTLE_would' in new) if mode == 'shadow' else wait_
+        elif mode == 'off': ok = wait_ and not any(x in codes or x[:-6] in codes for x in new)
+        elif mode == 'shadow' or not codes or c == 'flow': ok = wait_ and not (set(new) & codes) and (not codes or bool({x + '_would' for x in codes} & set(new)))
+        else: ok = bool(g['enforce']) and g.get('verdict_enf') == 'deny' and g.get('code_enf') in codes and bool(set(new) & codes)
+        if not ok: bad.append((c, mode, g.get('verdict_enf'), g.get('code_enf'), g.get('verdict'), new))
+    fx = settled(lambda: ctx0()); b.cfg['enforce'] = dict(ALL_ON, **{'gate.side_size': 'off'}); g_ = [b._gate(order(qty=q_))['verdict_enf'] for q_ in (.0045, .001)]
+    if g_ != [None, 'wait']: bad.append(('side_size', 'off, both sizes', g_))
+    check(f'L5. mixed sub-switches and an enforced wait ({n} runs: each of the 16 checks off, in shadow and on, with a fault only it catches, while a buy that ended 5 s ago could still '
+          'show a late fill and gate.inflight is on): a check that is off or only watches leaves the wait enforced (G_SETTLE: the order does not go) and keeps its own would-deny; a '
+          'check that is on denies under its own code; the first fix round let the order out as soon as a watching check found anything beside the wait, and with gate.side_size '
+          'off the wait was not even looked at (an order over the plan\'s size with and without the late fill is the size check\'s alone: waiting would not change it)', not bad and seen == {(c, m) for c in CH for m in ('off', 'shadow', 'on')}, bad[:6])
+    # L6 the same end to end through _place: the free dollars are short and the same buy was cancelled 5 s ago
+    out = {}
+    for mode in ('off', 'shadow', 'on'):
+        E = mk(dict(ALL_ON, **B3_OFF, **{'gate.cash': mode}), usd=1000., core=.3); b = E.bot
+        for _ in range(3): E.comp(E.plan); E.LOW[0] = E.P[0] * .99; E.step(1)
+        b.st['core']['target'] = .6; cx = b._gate_ctx(dict(sleeve='core', side='buy', qty=.001, price=E.P[0] - 5)); gap = round(float(cx['explained']['core']['buy']) - PT.p_risk('core', cx, hi=False), 8)
+        b.st['orders']['blcoZZ'] = dict(cid='blcoZZ', sleeve='core', side='buy', qty=gap, filled=0., final=True, status='cancelled', placed=E.T[0] - 60, price=E.P[0]); b.st['gate']['ft']['blcoZZ'] = E.T[0] - 5
+        b.free_usd = lambda exclude=None: 5.; n0 = len(b.venue.ords); k0 = len(blocks(b)); r = b._place('core', 'buy', gap, E.P[0] - 5, tif='GTC'); L_ = (b.gate_view().get('last') or [{}])[-1]
+        out[mode] = (r is None, len(b.venue.ords) - n0, L_.get('code'), L_.get('enforced'), L_.get('wait'), sorted(x['code'] for x in blocks(b)[k0:] if x['code'].startswith('G_')))
+    check('L6. end to end through _place on the paper venue: gate.inflight waits for a buy cancelled 5 s ago and the free dollars are short: with gate.cash off or in shadow nothing is sent '
+          'and the record is the wait (in shadow with the cash check\'s own would-deny beside it); with gate.cash on nothing is sent and the record is its denial',
+          out['off'] == (True, 0, 'G_SETTLE', True, True, ['G_SETTLE']) and out['shadow'] == (True, 0, 'G_SETTLE', True, True, ['G_CASH_would', 'G_SETTLE'])
+          and out['on'][:5] == (True, 0, 'G_CASH', True, False) and 'G_CASH' in out['on'][5], out)
+    # L7 the counters: a wait is counted as a wait, also the one of a mechanism that only watches
+    E = mk(dict(ALL_ON, flow_brake='shadow')); b = E.bot; o, ctx, _ = fault('inflight'); x = ctx(); x['na'] = {a: v for a, v in x['na'].items() if a != 'flow'}
+    x['flow'] = dict(cons=dict(id='core:d1', intended=.004, used=.002, used_hi=.004, lot=1e-4, children=0, k=99)); b._gate_ctx = lambda o_: dict(x, na=dict(x['na']))
+    G0 = copy.deepcopy(b.gate_view()); g = b._gate(dict(o)); G1 = b.gate_view(); d_ = {k: {c: v - ((G0.get(k) or {}).get(c) or 0) for c, v in (G1.get(k) or {}).items() if v != ((G0.get(k) or {}).get(c) or 0)} for k in ('would', 'wait', 'deny')}
+    r_ = [dict(code='G_AAA', why='a'), dict(code='G_SETTLE', why='b')]; w_ = [(z['code'], z['why']) for z in r_]          # the first wait only watched, the second enforced
+    G0 = copy.deepcopy(b.gate_view()); b._gate_record(dict(o), dict(g, code='G_AAA', why='a', codes=w_, waits=w_, prov=[('G_AAA', 'a', 'flow_brake')], verdict='wait', verdict_enf='wait', code_enf='G_SETTLE', why_enf='b', enforce=True, notes=[]))
+    G1 = b.gate_view(); d2 = {k: {c: v - ((G0.get(k) or {}).get(c) or 0) for c, v in (G1.get(k) or {}).items() if v != ((G0.get(k) or {}).get(c) or 0)} for k in ('would', 'wait', 'deny')}
+    check('L7. a wait is booked as a wait, never as a would-deny: gate.inflight waits and the flow brake, in shadow, would wait too: one enforced wait (G_SETTLE) and one would-wait '
+          '(G_SETTLE_would), no would-deny; the same when the first reason found is the one that only watched', g.get('verdict_enf') == 'wait' and len(g.get('waits') or []) == 2
+          and d_ == dict(would={}, wait={'G_SETTLE': 1, 'G_SETTLE_would': 1}, deny={}) and d2 == dict(would={}, wait={'G_SETTLE': 1, 'G_AAA_would': 1}, deny={}), (g.get('waits'), d_, d2))
+
+
+sect('enforced_waits', enforced_waits)
+
+
+# ================================================================ O (second fix round). the gate's and the watchdog's details that no check noticed
+def gate_details_2():
+    # O6 cancel-on-cut credits the chase of the CURRENT decision only: a new decision cuts the target, whatever the chase of the old one wanted
+    out = {}
+    for day, tgt in (('2027-01-01', .5), ('2027-02-01', .1)):
+        E = mk(dict(ALL_ON), usd=1000., core=.5); b = E.bot; E.comp(E.plan); E.LOW[0] = E.P[0] * 1.001; E.HIGH[0] = E.P[0] * 1.002; E.step(1)
+        rb = [r_ for r_ in b.st['orders'].values() if r_.get('sleeve') == 'core' and r_['side'] == 'buy' and not r_.get('final')]; ch = b._chase_of('core') or {}
+        b.st['core'].update(day=day, target=tgt); cx = b._gate_ctx(dict(sleeve='core', side='sell', qty=0.)); X_ = cx['explained']['core']; b._gate_step()
+        out[day] = (len(rb), ch.get('dec'), round(float(X_['cut']) / float(X_['buy']), 3), len(PT.cut_list('core', cx)), [x['code'] for x in blocks(b) if x['code'].startswith('G_CUT')], [bool(r_.get('cancel_req')) for r_ in rb])
+    check('O6. a resting core buy of the 50% decision: while that decision stands nothing is cut; a new decision (10%) cuts it although its chase, of the old decision, is still there and '
+          'wanted 50%: cancel-on-cut credits only the chase of the current decision (the resting buy is cancelled, one G_CUT)', out['2027-01-01'] == (1, '2027-01-01', 1., 0, [], [False])
+          and out['2027-02-01'] == (1, '2027-01-01', 1., 1, ['G_CUT'], [True]), out)
+    # O7 a buy S0-10 holds as lost is no order the exchange could cancel: it is never the one named to make room for an exit at 20 orders
+    rs = [dict(cid=f'r{i}', sleeve='harvest', side='buy', qty=.0003, filled=0., final=False, status='open', placed=100. + i, lost=(i == 0)) for i in range(20)]
+    ex = dict(order(side='sell', qty=.001, price=50000.)); c_ = ctx0(open_n=20, orders=rs, explained=dict(core=dict(buy=0., sell=0., decision='d1')))
+    v1 = PT.check(ex, c_); v2 = PT.check(ex, dict(c_, orders=[dict(r_, lost=True) for r_ in rs]))
+    E = mk(dict(gate='shadow', **B3_OFF), usd=1000., core=.3); b = E.bot; E.comp(E.plan); E.step(1)
+    b.st['orders']['blhaL'] = dict(cid='blhaL', sleeve='harvest', side='buy', qty=.001, filled=0., final=True, status='lost', lost=True, lost_t=E.T[0] - 60, placed=E.T[0] - 600, price=E.P[0])
+    lost_ = next((x.get('lost') for x in b._gate_ctx(dict(sleeve='core', side='buy', qty=.001, price=E.P[0]))['orders'] if x['cid'] == 'blhaL'), None)
+    check('O7. an exit at 20 open orders names the oldest buy the exchange still holds to cancel first; the older one that is lost (not found on the exchange, S0-10 waits for it) is '
+          'never named: cancelling it frees no place; when only lost ones are left the exit is physically blocked (G_OPEN_CAP) and says so; the executor marks such a buy as lost',
+          v1['allow'] and v1['cancel_first'] == 'r1' and not v2['allow'] and v2['code'] == 'G_OPEN_CAP' and v2.get('cancel_first') is None and lost_ is True, (v1, v2, lost_))
+    # O8 "too little of the bot's BTC to sell" is the order path's own test, at the exit's own price: the BTC minimum and the dollar minimum
+    res = {}
+    for left in (.000105, .00013, .00016):
+        E = core_env(1000., .5, enforce=dict(ALL_ON), safety=dict(manage_manual=False)); b = E.bot
+        E.go(4); b.st.setdefault('manual', {})['lot'] = round(float(b.last_bal['BTC']['total']) - left, 8); E.plan['twin']['core_target'] = .2; E.plan['twin']['decision_day'] = '2027-02-01'
+        E.go(8, fill=False); L_ = b.venue.limits(); cb = float(b.st['core']['btc']); sent = E.sells()
+        res[left] = (round(left * E.P[0], 2), len(sent), b._exit_physical(cb - float(b.st['core']['sized']['want']), cb, L_, E.P[0]) if not sent else None, E.mon().count('mon_exit_blocked'), len(E.money()))
+    check(f'O8. the gate on, an exit wanted and only a little of the free BTC is the bot\'s own (0.000105, 0.00013 and 0.00016 BTC: above the exchange\'s BTC minimum of {L_.base_min:g}, the first two '
+          'under its 10 USD minimum): what the order path does not send is a physical reason (owner_btc), recorded and never paged; the third is sent (the first fix round looked at the '
+          'BTC minimum only and paged the owner about an exit his own BTC leaves no room for)', res[.000105][1:] == (0, 'owner_btc', 0, 0) and res[.00013][1:] == (0, 'owner_btc', 0, 0) and res[.00016][1] >= 1
+          and res[.00016][3:] == (0, 0), res)
+    # O9 the price that test uses is the price the chase sends at
+    bad = []; kinds = set()
+    for name, cfgs in (('maker', {}), ('wide', dict(spread=40.)), ('late', dict(late=True)), ('limit_only', dict(late=True, limit_only=True)), ('peg', dict(safety=dict(quote_policy='inside_peg'), spread=40.)), ('urgent', dict(urgent=True))):
+        E = mk(dict(gate='shadow'), usd=1000., core=.6, safety=cfgs.get('safety')); b = E.bot; got = []
+        for _ in range(4): E.comp(E.plan); E.LOW[0] = E.P[0] * .99; E.step(1)
+        if cfgs.get('spread'):
+            def wide(sp=cfgs['spread'], E=E):
+                p = E.P[0]; E.LOW[0] = E.HIGH[0] = None; return dict(bid=p - sp / 2, ask=p + sp / 2, last=p, t=E.T[0])
+            b.venue.qf = wide
+        pl0 = b._place
+
+        def place(sl, side, qty, price, *a, **k):
+            if sl == 'core' and side == 'sell': got.append((b._exit_px(b.venue.limits()), price, k.get('tif')))
+            return pl0(sl, side, qty, price, *a, **k)
+        b._place = place; b.st['limit_only'] = bool(cfgs.get('limit_only'))
+        E.plan['twin']['core_target'] = .2; E.plan['twin']['decision_day'] = '2027-02-01'
+        if cfgs.get('late') or cfgs.get('urgent'):
+            ch0 = b._chases; b._chases = lambda q: None; E.comp(E.plan); E.step(1); b._chases = ch0; ch = b._chase_of('core')
+            if cfgs.get('urgent'): ch['urgent'] = True
+            else: ch['start'] = E.T[0] - float(b._wait_h()) * 3600. - 60.
+        for _ in range(2): E.comp(E.plan); E.step(1)
+        kinds |= {(name, x[2]) for x in got}
+        if not got or any(x[0] is None or abs(x[0] - x[1]) > 1e-9 for x in got): bad.append((name, got))
+    check('O9. the exit price the physical test uses equals the price of every core sell the chase really sent: resting at the ask, one tick inside a wide spread, through the bid after its '
+          'waiting time and when urgent, resting for ever in limit-only mode, and under the inside_peg policy', not bad and {('maker', 'GTD'), ('late', 'IOC'), ('urgent', 'IOC'), ('limit_only', 'GTD'), ('peg', 'GTD'), ('wide', 'GTD')} <= kinds, (bad, sorted(kinds)))
+    # O10 the core sleeve switched off by the owner: V7's exit is held by his own choice, not blocked
+    E = core_env(1000., .6); b = E.bot; E.go(4); b.cfg['sleeves']['core'] = False; E.plan['twin']['core_target'] = .2; E.plan['twin']['decision_day'] = '2027-02-01'; E.go(8, fill=False)
+    m_ = b.st['mon']; a_ = (E.mon().count('mon_exit_blocked'), len(E.money()), (m_.get('held_last') or {}).get('hold'), int(m_.get('held') or 0) >= 6)
+    b.cfg['sleeves']['core'] = True; b._chases = lambda q: None; E.go(8, fill=False); b_ = (E.mon().count('mon_exit_blocked'), len(E.money()))
+    check('O10. the core sleeve switched off in the settings while V7 wants an exit: held (core_off), counted and shown, no page; switched on again with a chase that never sends, the page '
+          'comes', a_ == (0, 0, 'core_off', True) and b_ == (1, 1), (a_, b_))
+
+
+sect('gate_details_2', gate_details_2)
+
+
+# ================================================================ P (second fix round). the record's own ticket; it waits for nothing but the owner
+def waiting(b, T, why='resume_cap'):
+    """the record of an account brought to 'waits for the owner': the third data episode of a day (resume_cap), or a kill block stage 0 ended by itself"""
+    if why == 'resume_cap':
+        for _ in range(3):
+            b.st['pauses']['feed'] = 'x'; b._states_step(); b.st['pauses'].pop('feed'); T[0] += 60; b._states_step(); T[0] += 901; b._states_step()
+    else:
+        b.st['halts'].append(dict(kind='kill', reason='test', t=T[0], last=T[0], entry_only=True)); b._states_step(); b.st['halts'].pop(); T[0] += 60; b._states_step()
+    return (b.states_view()['wait'] or {}).get('why')
+
+
+def trade_state(b):
+    """everything the page's resume may touch and the record's ticket may not"""
+    x = {k: copy.deepcopy(b.st.get(k)) for k in ('halts', 'pauses', 'pending_mode', 'override', 'overrides', 'orders', 'chases', 'mode', 'halt_mode', 'core', 'guard_state', 'twin', 'harvest', 'accept', 'limit_only')}
+    if isinstance(x['guard_state'], dict): x['guard_state'].pop('at', None)
+    return json.dumps(x, sort_keys=True, default=str), b._streak
+
+
+def states_ticket():
+    # P9 the ticket clears the record and nothing else, whatever real block is on
+    out = {}
+    for name in ('none', 'twin', 'kill', 'manual', 'pause', 'pending'):
+        E = mk(dict(gate='shadow')); b = E.bot; b.st['halt_mode'] = 'warn'; b.not_trading_reason = lambda: None; E.comp(E.plan); E.step(1); w0 = waiting(b, E.T)
+        E.comp(E.plan); E.step(1)
+        if name == 'twin': b.halt('twin', 'עותק אחר שולח פקודות')
+        if name == 'kill': b.st['halts'].append(dict(kind='kill', reason='מתג עצירה', t=E.T[0], last=E.T[0], entry_only=True))
+        if name == 'manual': b.st['halt_mode'] = 'stop'; b.halt('manual', 'עצירה שלך')
+        if name == 'pause': b.st['pauses']['plan'] = 'התוכנית ישנה'
+        if name == 'pending': b.st['pending_mode'] = dict(mode='shadow', usd=None)
+        b._states_step(); v0 = b.states_view(); s0 = trade_state(b); g0 = bool(b.blocked(entry=True, sleeve='core')); r = b.states_ticket(); v1 = b.states_view(); s1 = trade_state(b); g1 = bool(b.blocked(entry=True, sleeve='core'))
+        kept = {h['kind'] for h in b.st['halts']} | set(b.st['pauses'])
+        r2 = b.resume() if name in ('twin', 'kill') else None
+        out[name] = dict(w0=w0, wait0=(v0['wait'] or {}).get('why'), block0=(v0['block'] or {}).get('code'), ok=r['ok'], cleared=r['cleared'], wait1=v1['wait'], state1=v1['state'], same=s0 == s1, g=(g0, g1), block=(r['block'] or {}).get('code'),
+                         lift=(r['block'] or {}).get('resume'), names=(r['block'] or {}).get('why', '-') in r['note'], kept=sorted(kept), lifted=(r2 or {}).get('lifted'))
+    want = dict(none=(None, None, False, []), twin=('twin', True, True, ['twin']), kill=('kill', True, True, ['kill']), manual=('manual', True, True, ['manual']), pause=('pause_plan', False, True, ['plan']), pending=(None, None, False, []))
+    ok = {k: x['w0'] == x['wait0'] == 'resume_cap' and x['ok'] and x['cleared'] == ['feed'] and x['wait1'] is None and x['same'] and x['g'] == (want[k][2], want[k][2]) and (x['block'], x['lift']) == want[k][:2] and x['block0'] == x['block']
+          and x['names'] == (want[k][0] is not None) and x['kept'] == want[k][3] for k, x in out.items()}
+    check('P9. the record\'s own ticket (states_ticket) while no block, another copy of the bot, the kill switch\'s block, the owner\'s own stop, a data pause or a mode change that waits is '
+          'on: the record no longer waits, and no halt, pause, waiting mode, order, chase or book of the trading changes: what was blocked for buying stays blocked; the answer and the '
+          'page\'s view name the real block and whether the page\'s resume lifts it (the first fix round sent the owner to "continue trading", which lifted the other copy\'s block without a question)',
+          all(ok.values()) and out['twin']['lifted'] == ['twin'] and out['kill']['lifted'] == ['kill'], (ok, {k: out[k] for k in out if not ok[k]}))
+    # P10 the page's resume gives the ticket too; nothing waiting; states off
+    E = mk(dict(gate='shadow')); b = E.bot; b.not_trading_reason = lambda: None; E.comp(E.plan); E.step(1); n_ = b.states_ticket(); w = waiting(b, E.T, 'owner_ticket'); r = b.resume(); b._states_step(); v = b.states_view()
+    Eo = mk(dict(OFF)); bo = Eo.bot; Eo.step(1); ro = bo.states_ticket()
+    check('P10. "continue trading" still gives the record\'s ticket too (a resume is the owner\'s yes to both); with nothing waiting the ticket changes nothing and says so; with enforce.states '
+          'off it is refused and writes no record', n_['ok'] and n_['cleared'] == [] and w == 'owner_ticket' and r['ok'] and v['wait'] is None and v['state'] == 'ACTIVE' and ro['ok'] is False
+          and not bo.st.get('tstate'), (n_, w, r, v['state'], ro, bo.st.get('tstate')))
+    # P11 a guard cause the owner himself lifted ends in the record; the guardian's own lift waits for the owner
+    res = {}
+    for by in ('user', 'guardian'):
+        E = mk(dict(gate='shadow')); b = E.bot; E.comp(E.plan); E.step(1); G = b.st.setdefault('guard_state', {}); G['causes'] = {'stop_new:x': dict(kind='money', t=E.T[0], why='test')}
+        b._states_step(); s1 = b.states_view()['state']; E.T[0] += 60; G['causes'] = {}; G['cleared'] = [dict(name='stop_new:x', by=by, t=E.T[0])]; b._states_step(); v = b.states_view(); res[by] = (s1, v['state'], (v['wait'] or {}).get('why'))
+    check('P11. a money-rule cause of the guardian that the owner himself lifted ends in the record at once; the same cause lifted by the guardian waits for the owner\'s ticket',
+          res == dict(user=('REDUCING', 'ACTIVE', None), guardian=('REDUCING', 'REDUCING', 'owner_ticket')), res)
+    # P12 the ticket refills the restart budget
+    n = {}
+    for tick in (False, True):
+        E = mk(dict(gate='shadow')); b = E.bot; run_loop(E); a = [b.restart_note('executor', 'exception') for _ in range(3)]
+        b._rb().s['escalated'] = dict(t=E.T[0], loop='executor', why='hang', n=3)
+        if tick: r = b.states_ticket()
+        n[tick] = (a, b._rb().escalated() is None, b.restart_note('executor', 'exception'))
+    check('P12. the owner\'s ticket ends an escalation of the restart budget and gives the loop a full budget again: the next failure is a restart, not an escalation; without the ticket it is escalated',
+          n[True] == (['restart'] * 3, True, 'restart') and r['ok'] and r['cleared'] == ['restart_budget'] and n[False][1] is False and n[False][2] == 'escalated', (n, r))
+    # P13 a paper account (no keys): its record can be cleared
+    b = HX.mk(usd=1000.); p = HX.plan(.5); HX.run(b, p, n=2); keys = bool(b.keys().get('key')); w = waiting(b, HX.T); r0 = b.resume(); b._states_step(); w1 = (b.states_view()['wait'] or {}).get('why'); r1 = b.states_ticket(); v = b.states_view()
+    check('P13. a paper account without keys: "continue trading" is refused (there is nothing to resume) and leaves its record waiting; the record\'s own ticket clears it (the first fix round had no way)',
+          b.st['mode'] == 'shadow' and not keys and w == 'resume_cap' and r0['ok'] is False and w1 == 'resume_cap' and r1['ok'] and v['wait'] is None and v['state'] == 'ACTIVE', (w, r0, w1, r1, v['state'], v['wait']))
+    # P14 an escalation of a loop this build does not have ends at the start of the process
+    E = mk(dict(gate='shadow')); b = E.bot; run_loop(E, 2); got = {}
+    for loop in ('thread', 'executor'):
+        b.st['tstate']['rb'] = dict(loops=dict(executor=dict(last_ok=E.T[0], restarts=[], fails=0), thread=dict(last_ok=E.T[0] - 600, restarts=[], fails=5)), escalated=dict(t=E.T[0] - 300, loop=loop, why='hang', n=3)); b.save()
+        b2 = LB.LiveBot(E.home, cfg=copy.deepcopy(b.cfg), notify=lambda *a: None, clock=E.clock, sim_quote=E.quote, log=lambda *a: None); b2._states_step(); got[loop] = ((b2._rb().escalated() or {}).get('loop'), b2.states_view()['causes'])
+    check('P14. an escalation an older build left under a loop name this build does not have (nothing could ever report a completed step for it) ends at the start of the process; one of the '
+          'executor\'s own loop stays until a step completes', got['thread'] == (None, []) and got['executor'] == ('executor', ['restart_budget']), got)
+
+
+PAGE2 = r"""// control.html's inline scripts with a small DOM, fed by a real /api/control answer: the row of one approval kind, its button, the approval window and what is sent
+const fs=require('fs');const html=fs.readFileSync(process.argv[2],'utf8');const C=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+const scr=[...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n;\n');
+class El{constructor(tag,id){this.tagName=tag;this.id=id||'';this.children=[];this.style={};this.className='';this._t='';this.dataset={};this.value='';this.checked=false;this.files=[]}
+ get textContent(){return this._t+this.children.map(c=>c.textContent).join('')} set textContent(v){this._t=String(v);this.children=[]}
+ set innerHTML(v){this._t=''} get innerHTML(){return ''} append(...c){this.children.push(...c)} appendChild(c){this.children.push(c);return c} replaceChildren(...c){this.children=[...c]}
+ setAttribute(){} addEventListener(){} querySelectorAll(){return []} querySelector(){return null} remove(){} focus(){} get classList(){return {add(){},remove(){},toggle(){},contains:()=>false}}}
+const E={};for(const m of html.matchAll(/<(\w+)[^>]*\sid="([A-Za-z0-9_]+)"/g))E[m[2]]=new El(m[1].toLowerCase(),m[2]);
+global.document={getElementById:i=>E[i]||(E[i]=new El('div',i)),createElement:t=>new El(t),createElementNS:(n,t)=>new El(t),querySelectorAll:()=>[],querySelector:()=>null,body:new El('body'),addEventListener(){}};
+global.window={addEventListener(){}};global.location={hash:'',search:'',pathname:'/control'};global.setInterval=()=>0;global.setTimeout=()=>0;global.localStorage={getItem:()=>null,setItem(){}};
+global.confirm=()=>true;global.alert=()=>{};
+const POSTS=[],ASKS=[];
+global.fetch=async(u,o)=>{u=String(u);if(o&&o.method==='POST'){POSTS.push([u,o.body?JSON.parse(o.body):null]);return {status:200,ok:true,json:async()=>C.answer}}
+ if(u.includes('/api/control'))return {status:200,ok:true,json:async()=>C.control};return {status:200,ok:true,json:async()=>({})}};
+process.on('unhandledRejection',e=>{console.log(JSON.stringify({unhandled:String((e&&e.stack)||e)}));process.exit(3)});
+try{(0,eval)(scr)}catch(e){console.log(JSON.stringify({evalerr:String(e)}));process.exit(2)}
+const spin=async n=>{for(let i=0;i<n;i++)await new Promise(r=>setImmediate(r))};
+(async()=>{await spin(8);draw(C.control);const approve0=global.approve;global.approve=async(k,ask)=>{ASKS.push([k,ask||null]);return 'T1'};const out={rows:{},buttons:{}};
+ const rows=E.groups.children.flatMap(w=>(w.children||[]).flatMap(t=>(t.children||[]).flatMap(b=>b.children||[])));
+ for(const k of C.kinds){const he=C.control.consent.kinds[k].he;const tr=rows.find(t=>t.tagName==='tr'&&t.children[0]&&t.children[0].textContent.startsWith(he));if(!tr){out.rows[k]=null;continue}
+  out.rows[k]=tr.children[1].textContent;const bs=tr.children[2].children.filter(x=>x.tagName==='button');out.buttons[k]=bs.map(b=>b.textContent);if(C.click.includes(k)&&bs[0]){await bs[0].onclick();await spin(6)}}
+ out.posts=POSTS;out.asks=ASKS;console.log(JSON.stringify(out))})();
+"""
+
+
+def page2(control, kinds, click=(), answer=None):
+    import subprocess
+    d = tempfile.mkdtemp(prefix='s2ap_'); HX.HOMES.append(d); js = os.path.join(d, 'p.js'); cf = os.path.join(d, 'c.json'); open(js, 'w', encoding='utf-8').write(PAGE2)
+    json.dump(dict(control=control, kinds=list(kinds), click=list(click), answer=answer or dict(ok=True, note='x')), open(cf, 'w', encoding='utf-8'), ensure_ascii=False, default=str)
+    r = subprocess.run([shutil.which('node') or shutil.which('nodejs'), js, os.path.join(APP, 'control.html'), cf], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    try: return json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception: return dict(_error=(r.stdout + r.stderr)[-900:])
+
+
+def states_ticket_page():
+    import http.client, consent as CN
+    home = EG.make_home(dict(verify_on_start=False, record=False, lab_on=False, eth=False, reconcile=False, news=dict(on=False)))
+    E = EG.import_engine(home); E.tg = lambda *a, **k: None
+    srv = E.Srv(('127.0.0.1', 0), E.H); port = srv.server_address[1]; E.PORT = port; E.S['port'] = port; E.TOKEN = 'tokS2Ax' + 'x' * 25; threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def req(method, path, body=None):
+        k = http.client.HTTPConnection('127.0.0.1', port, timeout=120); k.request(method, path, body=None if body is None else json.dumps(body), headers={'Content-Type': 'application/json', 'X-Bot-Token': E.TOKEN} if method == 'POST' else {})
+        r = k.getresponse(); x = r.read(); k.close(); return json.loads(x)
+    b = E.LVB; T = [1.8e9]; b.clock = lambda: T[0]; b.st['halt_mode'] = 'warn'; b.st['halts'] = []; b.st['pauses'] = {}
+    w = waiting(b, T, 'owner_ticket'); C0 = req('GET', '/api/control'); b.halt('twin', 'עותק אחר שולח פקודות'); b._states_step(); C1 = req('GET', '/api/control'); h0 = copy.deepcopy(b.st['halts'])
+    r_no = req('POST', '/api/live/states_ticket?acct=main', dict(acct='main')); w_no = (b.states_view()['wait'] or {}).get('why')
+    r_ok = req('POST', '/api/live/states_ticket?acct=main', dict(acct='main', confirm=CN.CLICK)); w_ok = b.states_view()['wait']; h1 = b.st['halts']; C2 = req('GET', '/api/control'); srv.shutdown()
+    S0, S1, S2 = (c_['state'].get('states_ticket') or {} for c_ in (C0, C1, C2)); K = C0['consent']['kinds'].get('states_ticket') or {}
+    check('P15. in the engine: POST /api/live/states_ticket needs the owner\'s click (without it: refused, the record still waits); with it the record is cleared and the other copy\'s block stays; '
+          '/api/control carries the row (the wait, and the real block while there is one)', w == w_no == 'owner_ticket' and r_no.get('ok') is False and r_ok.get('ok') and r_ok['cleared'] == ['kill'] and w_ok is None and h1 == h0 and [h['kind'] for h in h1] == ['twin']
+          and (S0.get('wait') or {}).get('why') == 'owner_ticket' and S0.get('block', {}) != S1.get('block') and (S1.get('block') or {}).get('code') == 'twin' and S2.get('wait') is None and K and not K.get('critical'), (w, r_no, w_no, r_ok, w_ok, S0, S1, S2, K))
+    if not (shutil.which('node') or shutil.which('nodejs')): print('NOTE: node is not installed: P16 (the control page in a DOM) not run'); return
+    kinds = ('states_ticket', 'gate_states', 'resume'); C1['state']['gate_states'] = dict(C1['state'].get('gate_states') or {}, monitors=dict((C1['state'].get('gate_states') or {}).get('monitors') or {}, resting=3))
+    p1 = page2(C1, kinds, click=('states_ticket',)); p2 = page2(C2, kinds)
+    C3 = copy.deepcopy(C1); C3['state']['states_ticket']['block'] = dict(code='loss_stop', entry_only=True, resume=False, why='קניות חדשות חסומות: עצירת הפסד'); r3_ = str((page2(C3, kinds).get('rows') or {}).get('states_ticket')); a_ = (p1.get('asks') or [[None, None]])[0]; r_ = (p1.get('rows') or {})
+    check('P16. the control page (its own script in a DOM, fed by the engine\'s answers): while the record waits and another copy of the bot blocks buying, its row names the block first and then '
+          'the record ("a record only"), its button is the record\'s own ("אשר את הרישום"), the approval window says the same, and the click sends /api/live/states_ticket, never the resume; '
+          'the row names the line that lifts that block, or says that the resume does not (a loss stop); the line of the gate shows how many buys rest at the exchange by design; once cleared there is no button',
+          str(r_.get('states_ticket')).startswith((S1.get('block') or {}).get('why', '?')) and 'רישום בלבד' in r_['states_ticket'] and p1['buttons']['states_ticket'] == ['אשר את הרישום'] and a_[0] == 'states_ticket' and (S1.get('block') or {}).get('why', '?') in str(a_[1])
+          and 'רישום בלבד' in str(a_[1]) and [u.split('?')[0] for u, _ in p1['posts'] if '/api/live/' in u] == ['/api/live/states_ticket'] and [x_.get('confirm') for u, x_ in p1['posts'] if '/api/live/' in u] == ['T1']
+          and 'מוסרת רק בשורה "המשך אחרי עותק שני"' in r_['states_ticket'] and 'לא מסירה אותה' in r3_ and 'מוסרת רק' not in r3_
+          and 'קניות שנחות בבורסה לפי התכנון: 3' in str(r_.get('gate_states')) and p2['buttons']['states_ticket'] == [], (p1, p2, r3_))
+
+
+sect('states_ticket', states_ticket)
+sect('states_ticket_page', states_ticket_page)
+
+
+# ================================================================ Q (second fix round). the setup never takes a stranger's chat
+def phone_stranger():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    U = [dict(update_id=5, message=dict(chat=dict(id=111), text='/status')), dict(update_id=6, message=dict(chat=dict(id=666), text='whose bot is this?'))]
+    h = tempfile.mkdtemp(prefix='s2af_st_'); HX.HOMES.append(h)
+    P = PH.Phone(os.path.join(h, 'phone.json'), mode=lambda: 'shadow', allow=lambda: ['111'], fetch=lambda off: [u for u in U if u['update_id'] >= off], reply=lambda c, t: None, status_fn=lambda: 'OK', kill_fn=lambda w: dict(ok=True),
+                 clock=lambda: 1000., log=lambda *a: None)
+    P.poll_once(); s1 = dict(P.st.get('seen') or {}); ig = P.st.get('ignored'); P.st.pop('seen', None); U.append(dict(update_id=7, message=dict(chat=dict(id=666), text='/kill'))); d2 = P.poll_once()
+    check('Q4. the phone loop keeps the chat of the last message only when that chat is on the list: a stranger who writes to the bot after the owner is ignored, counted and never kept (the first '
+          'fix round kept the last chat it saw, whoever\'s it was)', s1.get('chat') == '111' and ig == 1 and d2 == [] and 'seen' not in P.st and P.st.get('ignored') == 2, (s1, ig, d2, P.st))
+    home = EG.make_home(dict(verify_on_start=False, record=False, lab_on=False, eth=False, reconcile=False, news=dict(on=False))); E = EG.import_engine(home); sent = []; M = dict(updates=[])
+
+    class Hd(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self): self._a()
+        def do_POST(self): self._a(self.rfile.read(int(self.headers.get('Content-Length') or 0)))
+
+        def _a(self, body=b''):
+            if '/getUpdates' in self.path:
+                m = re.search(r'offset=(\d+)', self.path); off = int(m[1]) if m else 0
+                if off: M['updates'] = [u for u in M['updates'] if u['update_id'] >= off]            # Telegram drops the confirmed ones
+                o = dict(ok=True, result=list(M['updates']))
+            else: sent.append(json.loads(body or b'{}')); o = dict(ok=True, result=dict())
+            x = json.dumps(o).encode(); self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(x)
+    srv = ThreadingHTTPServer(('127.0.0.1', 0), Hd); threading.Thread(target=srv.serve_forever, daemon=True).start(); E.TGB = f'http://127.0.0.1:{srv.server_address[1]}'
+    tok, tok2 = '123456789:' + 'A' * 35, '987654321:' + 'B' * 35; msg = lambda i, c, **k: dict(update_id=i, message=dict(chat=dict(dict(id=c), **k), text='hi')); now = time.time(); out = {}
+
+    def find(updates, seen=None, token=tok, allow=None, chat='111', phone='shadow'):
+        M['updates'] = list(updates); E.conf['telegram_token'] = tok; E.conf['telegram_chat_id'] = chat; E.conf.pop('telegram_allow_chats', None); E.conf.setdefault('enforce', {})['phone'] = phone
+        if allow is not None: E.conf['telegram_allow_chats'] = allow
+        E.PHONE.st.pop('seen', None)
+        if seen: E.PHONE.st['seen'] = seen
+        return E.tg_find_chat(token)[0]
+    out = dict(stranger_waits=find([msg(9, 666)]), both=find([msg(8, 111), msg(9, 666)]), old_seen=find([], dict(chat='666', t=now)), own_seen=find([msg(9, 666)], dict(chat='111', t=now)), stale=find([], dict(chat='111', t=now - 90000)),
+               second=find([msg(8, 222), msg(9, 666)], allow=['111', '222']), named=find([msg(8, 5, username='owner'), msg(9, 666, username='x')], allow=['@owner']), new_token=find([msg(9, 777)], token=tok2), new_seen=find([], dict(chat='111', t=now), token=tok2),
+               first=find([msg(9, 777)], chat=''), off=find([msg(9, 666)], phone='off'), off_seen=find([], dict(chat='111', t=now), phone='off'))
+    want = dict(stranger_waits=None, both='111', old_seen=None, own_seen='111', stale=None, second='222', named='5', new_token='777', new_seen=None, first='777', off='666', off_seen=None)
+    check('Q5. the setup with the chat left blank, for the bot the phone already reads: only a chat on the list is taken (the owner\'s waiting message, not the stranger\'s later one; the last chat the '
+          'loop kept, 24 hours; a stranger an older version kept is not taken; any listed chat, also by its @name); for a new token, a first setup or with enforce.phone off as before (F4)', out == want, {k: (out[k], want[k]) for k in want if out[k] != want[k]})
+    # Q6 end to end: the owner writes, a stranger writes after him, both read by the loop; the owner opens the card again and leaves the chat blank
+    E.conf['enforce']['phone'] = 'shadow'; E.conf.update(telegram_token=tok, telegram_chat_id='111'); E.conf.pop('telegram_allow_chats', None); E.PHONE.st.pop('seen', None); E.PHONE.st['offset'] = 0
+    M['updates'] = [dict(update_id=50, message=dict(chat=dict(id=111), text='hello'))]; E.phone_tick(); M['updates'].append(dict(update_id=51, message=dict(chat=dict(id=666), text='/status'))); E.phone_tick(); n0 = len(sent)
+    r = E.tg_setup(tok, ''); a_ = E.conf['telegram_chat_id']; to_ = {str(x.get('chat_id')) for x in sent[n0:]}
+    E.PHONE.st['seen'] = dict(chat='666', t=now); M['updates'] = [msg(52, 666)]; r2 = E.tg_setup(tok, ''); b_ = E.conf['telegram_chat_id']; E.conf['telegram_chat_id'] = '111'; r3 = E.tg_setup(tok, '222'); c_ = E.conf['telegram_chat_id']
+    check('Q6. end to end: after a stranger wrote to the bot, the setup with a blank chat keeps the owner\'s chat and sends its test message there; when only the stranger\'s message is there it finds '
+          'nothing and changes nothing; a new chat is set by typing its number', r.get('ok') and a_ == '111' and to_ == {'111'} and r2.get('ok') is False and 'לא נמצאה הודעה' in r2.get('error', '') and b_ == '111' and r3.get('ok') and c_ == '222', (r, a_, to_, r2, b_, r3, c_))
+    # Q7 the loop's side of the lock: while the setup reads the bot, the phone's fetch waits
+    got = []; M['updates'] = []; E.conf['telegram_chat_id'] = '111'; E.TG_UPD.acquire(); th = threading.Thread(target=lambda: got.append(E.phone_fetch(0))); th.start(); th.join(.6); waiting_ = th.is_alive() and not got; E.TG_UPD.release(); th.join(20)
+    check('Q7. one getUpdates at a time, on both sides: the phone loop\'s fetch waits while the setup holds the bot\'s lock (Telegram answers 409 to the second reader), and goes on after it', waiting_ and got == [[]], (waiting_, got))
+    srv.shutdown()
+
+
+sect('phone_stranger', phone_stranger)
 
 
 # ================================================================ R. the CI bots (findings 3, 13)

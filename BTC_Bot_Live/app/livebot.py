@@ -4027,8 +4027,9 @@ class LiveBot:
         halts and pauses, the kill switch's block), the persisted guard state's causes (M7) and the restart budget go through
         tradestate.record_step, which applies the policy's own time rules: a data-integrity cause that is gone stays held for T_clear and
         then resumes by itself, at most N_resume times in a rolling day (the next one waits for the owner: resume_cap_would); a money-rule
-        or halt cause that stage 0 ended by itself stays held until the owner's resume (resume_owner_would): the page's resume button is
-        the consent ticket. Every change is a would_transition record (code state_would, and the audit journal with the step's events).
+        or halt cause that stage 0 ended by itself stays held until the owner's ticket (resume_owner_would): the record's own button on the
+        control page (states_ticket), or the page's resume, which gives it too. Every change is a would_transition record (code state_would,
+        and the audit journal with the step's events).
         Nothing here decides an order: the stage-0 paths decide every order as before, in every halt_mode."""
         if self._en('states') == 'off': return
         import tradestate as TS, policy as PL
@@ -4059,9 +4060,9 @@ class LiveBot:
             elif e_ == 'owner_resume': ex_['resume'] = 'owner'
             elif e_ == 'needs_owner' and x_.get('why') == 'resume_cap':
                 ex_['resume'] = 'needs_owner'
-                self._block('resume_cap_would', f'תקרת החידושים האוטומטיים ({nr_} ב-24 שעות): החידוש הזה היה ממתין לך (לחיצה על "המשך מסחר" בדף החשבון היא האישור)', key=('resume_cap_would',), extra=ex_)
+                self._block('resume_cap_would', f'תקרת החידושים האוטומטיים ({nr_} ב-24 שעות): החידוש הזה היה ממתין לך. זה רישום בלבד, שום דבר לא עצור בגללו; הכפתור "אשר את הרישום" בדף השליטה מנקה רק אותו', key=('resume_cap_would',), extra=ex_)
             elif e_ == 'needs_owner':
-                self._block('resume_owner_would', f"סיבה של כלל כסף ({', '.join(c_)}) הסתיימה בשלב 0 בלי אישור שלך: מצבי המסחר היו נשארים בהקטנה בלבד עד שתאשר (לחיצה על \"המשך מסחר\" בדף החשבון)", key=('resume_owner_would', ','.join(c_)), extra=ex_)
+                self._block('resume_owner_would', f"סיבה של כלל כסף ({', '.join(c_)}) הסתיימה בשלב 0 בלי אישור שלך: מצבי המסחר היו נשארים בהקטנה בלבד עד שתאשר. זה רישום בלבד, שום דבר לא עצור בגללו; הכפתור \"אשר את הרישום\" בדף השליטה מנקה רק אותו", key=('resume_owner_would', ','.join(c_)), extra=ex_)
         if st_ != prev or sorted(why_) != prev_why:
             if st_ != prev or why_:
                 self._block('state_would', f'מצב מסחר (רישום בלבד): {TS.HE_STATE.get(prev, prev)} → {TS.HE_STATE.get(st_, st_)}' + (f" ({', '.join(why_)})" if why_ else ''), key=('state_would', st_, ','.join(sorted(why_))), every=86400., extra=ex_)
@@ -4070,17 +4071,42 @@ class LiveBot:
         if evs:
             try: self._audit('state', dict(ev='would_transition', prev=prev, state=st_, causes=sorted(why_), events=ex_['events'], wait=ex_['wait']))
             except Exception: pass
-        R_['why'] = (', '.join(why_) or None) if not wt_ else (', '.join(why_) + ' · ממתין לחידוש שלך')
+        R_['why'] = (', '.join(why_) or None) if not wt_ else (', '.join(why_) + ' · הרישום ממתין לאישור שלך')
         R_['causes'] = sorted(cs); R_['enforced'] = False; R_['integrity_mode'] = self._en('integrity_mode')
         R_['resumes_left'] = max(int(nr_) - len([x for x in R_.get('resumes') or [] if now - float(x) < 86400]), 0)
         if wt_ and not wait0: R_['waits'] = int(R_.get('waits') or 0) + 1
 
     def _states_owner_resume(self):
-        """the owner resumed trading from the page (LiveBot.resume): for the record that is his consent ticket (the next step releases what
-        waited for him), and it ends an escalation of the restart budget. A record only."""
+        """the owner's consent ticket for the record: given by the record's own button (states_ticket) and by the page's resume (LiveBot.resume).
+        The next step releases what waited for him, and it ends an escalation of the restart budget. A record only."""
         self.st.setdefault('tstate', {})['owner_resume'] = round(float(self.clock()), 3)
         with self._rbl(): self._rb().owner_clear(self.clock())
         self._rb_persist()
+
+    def states_ticket(self):
+        """V0.11 stage 2 (S2A second fix round): the record's own ticket: the owner saw what the trading states would hold for him and releases it.
+        It clears the record only: no halt, no entry block of another copy of the bot, no pause, no override, no pending mode and no order is
+        touched (the page's resume lifts those; the first fix round sent the owner to that button for this record, and in warn mode it asks
+        nothing). It needs no keys, so the record of a paper account can be cleared too. The answer names a real stage-0 block that is on."""
+        if self._en('states') == 'off': return dict(ok=False, error='מצבי המסחר כבויים (enforce.states): אין רישום לאשר')
+        with self.lock:
+            R_ = self.st.get('tstate') or {}; w_ = R_.get('wait') if isinstance(R_.get('wait'), dict) else None
+            with self._rbl(): esc_ = self._rb().escalated()
+            cz_ = sorted(set((w_ or {}).get('causes') or []) | ({'restart_budget'} if esc_ else set())); bl_ = self._stage0_block()
+            note_ = '' if bl_ is None else ' שים לב: המסחר עצמו חסום עכשיו, והאישור הזה לא נוגע בזה: ' + bl_['why'] + '.'
+            if not cz_: return dict(ok=True, cleared=[], block=bl_, note='הרישום לא חיכה לאישור, ולכן לא השתנה דבר.' + note_)
+            self._states_owner_resume(); self._states_step(); self.save()
+        return dict(ok=True, cleared=cz_, state=(self.st.get('tstate') or {}).get('state'), block=bl_, note='הרישום של מצבי המסחר נוקה. שום עצירה או חסימה של המסחר לא הוסרה.' + note_)
+
+    def _stage0_block(self):
+        """the real block of stage 0 that holds new orders of the core now, for the page's words (a read, nothing is recorded): the halt that stops
+        everything, or the first reason new buys are blocked (_entry_gate); None when nothing does. resume: the page's resume lifts it."""
+        h_ = next(iter(self._hard()), None) or next((h for h in self.st.get('halts') or [] if self._entry_fresh(h)), None)
+        if h_ is not None:
+            k_ = h_.get('kind'); eo_ = bool(h_.get('entry_only') or k_ in HALT_ENTRY)
+            return dict(code=k_, entry_only=eo_, resume=True, why=('קניות חדשות חסומות: ' if eo_ else 'המסחר עצור: ') + str(h_.get('reason') or WARN_HE.get(k_, k_))[:160])
+        g_ = self._entry_gate('core', quiet=True)
+        return None if g_ is None else dict(code=str(g_[0]), entry_only=True, resume=False, why='קניות חדשות חסומות: ' + str(g_[1])[:160])
 
     def states_view(self):
         import tradestate as TS
@@ -4088,7 +4114,7 @@ class LiveBot:
         return dict(mode=self._en('states'), integrity_mode=self._en('integrity_mode'), state=R_.get('state') or TS.ACTIVE, he=TS.HE_STATE.get(R_.get('state') or TS.ACTIVE), causes=R_.get('why_c') or [],
                     since=R_.get('since'), resumes_left=R_.get('resumes_left'), restart_budget=((getattr(self, '_rb_state', None) or R_.get('rb') or {}) or {}).get('escalated'), enforced=False, hist=list(R_.get('hist') or [])[-8:],
                     wait=None if not wt_ else dict(since=wt_.get('since'), why=wt_.get('why'), causes=list(wt_.get('causes') or [])), waits=int(R_.get('waits') or 0),
-                    held=sorted((R_.get('held') or {}).keys()) if isinstance(R_.get('held'), dict) else [])
+                    held=sorted((R_.get('held') or {}).keys()) if isinstance(R_.get('held'), dict) else [], block=self._stage0_block() if wt_ else None)
 
     # ---------- V0.11 stage 2, batch S2A (M10): the temporal monitors, the exits-never-blocked watchdog, the level-triggered reconcile (D9.3)
     def _core_want(self, q, tgt=None):
@@ -4096,6 +4122,40 @@ class LiveBot:
         t_ = self.st['core'].get('target') if tgt is None else tgt
         if t_ is None or not (q or {}).get('mid'): return None
         return float(t_) * self.core_scale() * self.dial() * float(self.eq_used(q) or 0.) / float(q['mid'])
+
+    def _core_owes(self, q, tgt):
+        """what _core would size the core to now, in BTC (a read: V7's target, or the experiment's own rule, with the loss stop's cap); None when it
+        cannot be known (no balance yet, an experiment that waits for a plan)"""
+        eq = self.eq_used(q); mid = _f((q or {}).get('mid'))
+        if not eq or not mid: return None
+        if self.st.get('core_mode') == 'experiment':
+            w_ = self._ls_exp_btc(eq, q); return None if w_ is None else float(self._ls_exp_cap(w_, eq, q))
+        if tgt is None: return None
+        cap_ = self._ls_core_cap(float(tgt))
+        return (float(tgt) if cap_ is None else float(cap_)) * self.core_scale() * self.dial() * float(eq) / mid
+
+    def _core_sized(self, q, want, ans, qty=0.):
+        """V0.11 stage 2 (S2A second fix round, M10): the core's own record of the target it last sized itself to, kept in its books (st['core']
+        ['sized'], replaced at every sizing): t; day and tgt, the decision it served; mode; px and btc, the mid and the BTC held at that moment;
+        want, the target in BTC; ans, its answer ('buy', 'buy_cut' = less than it asked, 'sell'; no trade: 'on_target', 'band', 'no_flip', 'small',
+        'nothing_to_sell'; no order: 'wait' = the buy waits for a block or a lost order, 'blocked', 'cut_small'); to, the BTC its order leaves
+        it with (None without an order); usd, the order's dollars; why, what made it size again: 'decision', 'mode', 'dial', 'cap', 'scale', 'harvest' (the
+        harvest's money: its budget, a release, a reserve), 'flow' (a deposit or a withdrawal), else 'again' (its hourly look, a retry, a resolved order); more than
+        one is possible. The exit watchdog and the reconcile compare the core with it, and it is the one record of what the core's own
+        sizing did inside a day. A record: it decides nothing and never raises; not kept while both enforce.post_trade and
+        enforce.flow_brake are off."""
+        try:
+            c = self.st['core']
+            if self._en('post_trade') == 'off' and self._en('flow_brake') == 'off': c.pop('sized', None); return
+            h_ = self.st.get('harvest') or {}; mode_ = self.st.get('core_mode') or 'v7'; btc = float(c.get('btc') or 0.); mid = float(q['mid'])
+            in_ = dict(mode=[mode_, self.st.get('mode')], dial=self.dial(), cap=float(self.cfg.get('max_equity_usd') or 0), scale=self.core_scale(),
+                       harvest=[h_.get('mode'), h_.get('budget'), round(float(self.hv_reserve() or 0.), 2), (h_.get('released') or {}).get('t')], flow=[len(self.st.get('flows') or []), ((self.st.get('flows') or [{}])[-1] or {}).get('t')])
+            was = c.get('sized') if isinstance(c.get('sized'), dict) else {}; w0 = was.get('in') or {}
+            why = (['decision'] if (was.get('day'), was.get('tgt')) != (c.get('day'), c.get('target')) else []) + [k_ for k_ in ('mode', 'dial', 'cap', 'scale', 'harvest', 'flow') if was and in_[k_] != w0.get(k_)]
+            sg_ = {'buy': 1, 'buy_cut': 1, 'sell': -1}.get(ans)
+            c['sized'] = dict(t=round(float(self.clock()), 3), day=c.get('day'), tgt=c.get('target'), mode=mode_, px=round(mid, 2), btc=round(btc, 8), want=round(float(want), 8), ans=ans,
+                              to=None if sg_ is None else round(btc + sg_ * float(qty), 8), usd=round(float(qty) * mid, 2), why=why or ['again'], **{'in': in_})
+        except Exception: self.log('live core record', traceback.format_exc()[-300:])
 
     def _monitors_step(self, q):
         """M10 (enforce.post_trade, default 'shadow': alerts and records only). Never places, changes or cancels an order."""
@@ -4127,26 +4187,37 @@ class LiveBot:
             seen_ = M.get('exit_seen'); ss_ = set(seen_) if isinstance(seen_, list) else None
             new_ids = [c_ for c_ in O_ if (c_ not in ss_ if ss_ is not None else not O_[c_].get('final'))]
             M['exit_seen'] = sorted(O_)
-            tw = (self.plan or {}).get('twin') or {}; D = M.setdefault('dec', {})
-            day_, tg_ = tw.get('decision_day'), tw.get('core_target')
-            if self.st.get('core_mode') != 'experiment' and day_ is not None and tg_ is not None and (D.get('day') != day_ or D.get('tgt') != tg_):
-                w_ = self._core_want(q, tg_)
-                D.clear(); D.update(day=day_, tgt=tg_, t=now, want=None if w_ is None else round(w_, 8), btc0=round(float(self.st['core'].get('btc') or 0.), 8))
+            tw = (self.plan or {}).get('twin') or {}; D = M.setdefault('dec', {}); co_ = self.st['core']; S_ = co_.get('sized')
+            day_, tg_ = tw.get('decision_day'), tw.get('core_target'); acct_ = self.st.get('mode'); cb = float(co_.get('btc') or 0.)
+            # V0.11 S2A second fix round: the core is held to the target it last sized itself to (its own record, LiveBot._core_sized), not to one
+            # frozen at the day's decision: it sizes itself again inside a day (a deposit, cash the harvest gives back or takes, a lower capital
+            # cap or risk dial). Against the frozen one the owner's phone was paged about a blocked exit after every deposit the core had
+            # invested, and an exit he had caused himself by lowering his cap was never watched. The plan's target counts where the core has
+            # not answered the plan's decision, or owes a sizing for longer than a plan period (monitors.core_ref)
+            if self.st.get('core_mode') == 'experiment':                 # the experiment's own rule runs the core: V7's decision is not its target
+                if not D.get('exp') or D.get('acct') != acct_: D.clear(); D.update(exp=True, acct=acct_, t=now, day=None, tgt=None, want=None)
+            elif day_ is not None and tg_ is not None and (D.get('day') != day_ or D.get('tgt') != tg_ or D.get('acct') != acct_ or D.get('exp') or D.get('want') is None):
+                w_ = self._core_owes(q, tg_); src_ = 'plan'
+                if w_ is not None and not isinstance(S_, dict) and co_.get('day') == day_ and co_.get('target') == tg_ and not co_.get('pending') and self._chase_of('core') is None:
+                    w_ = cb; src_ = 'held'                               # the core answered this decision before its answers were recorded (the first run of this build): what it holds is what it decided
+                t_ = D.get('t') if (D.get('day'), D.get('tgt'), D.get('acct')) == (day_, tg_, acct_) and D.get('t') is not None else now
+                D.clear(); D.update(day=day_, tgt=tg_, acct=acct_, t=t_, want=None if w_ is None else round(w_, 8), btc0=round(cb, 8), src=src_)
+            ref_ = MO.core_ref(D, S_, now, bool(co_.get('pending')), lambda: self._core_owes(q, tg_))
             eq_ = float(self.eq_used(q) or 0.)
             band = max(float(self.safe('core_band', .02)) * eq_, float(self.safe('core_band_min_usd', 10.))) if self.safe('core_v006', True) else 0.
             tol = max(lot, band / mid) * (1 + 1e-6)
-            cb = float(self.st['core'].get('btc') or 0.)
             hold_ = self._stage0_hold('sell')
-            if D.get('want') is not None:
-                gap_ = float(D['want']) - cb
+            if ref_ is None: (M.get('exit') or {}).clear()             # no target is known (an experiment that has not sized yet): nothing is watched
+            else:
+                gap_ = MO.core_gap(ref_, cb)
                 wsec = float(self._wait_h()) * 3600. + PL.param('monitors.terminal_h', self.cfg) * 3600.
-                f_ = MO.decision_late(D, now, gap_ if abs(gap_) > tol else 0., lot, wsec, suspended=bool(stop_) or self.st.get('mode') != 'live' or hold_ in ('STOPPED', 'orderly_exit'))
+                f_ = None if D.get('exp') else MO.decision_late(D, now, gap_ if abs(gap_) > tol else 0., lot, wsec, suspended=bool(stop_) or self.st.get('mode') != 'live' or hold_ in ('STOPPED', 'orderly_exit'))
                 if f_: self._block('mon_decision_late', f_[1], sleeve='core', side='buy' if gap_ > 0 else 'sell', key=('mon_decision_late', str(day_)), extra=dict(kind=f_[0], gap_btc=round(gap_, 8), day=day_))
-                # the exits-never-blocked watchdog for the core's V7ns exits (the F24 / E23 / E25 class)
-                W = M.setdefault('exit', {}); wanted = cb > float(D['want']) + tol
+                # the exits-never-blocked watchdog for the core's exits (the F24 / E23 / E25 class)
+                W = M.setdefault('exit', {}); wanted, left_, M['exit_done'] = MO.core_exit(ref_, cb, lot, tol, M.get('exit_done'))
                 live_ = any(not r.get('final') for r in O_.values())
                 mk_ids = [c_ for c_, r in O_.items() if (not r.get('final') or c_ in new_ids) and (r.get('tif') == 'IOC' or r.get('rest') is False)]
-                phys_ = self._exit_physical(cb - float(D['want']), cb, lim, mid)
+                phys_ = self._exit_physical(left_, cb, lim, mid)
                 # the owner's own choices hold the exit like his stop does: the core sleeve switched off in the settings
                 hold_w = hold_ or (None if self.cfg['sleeves'].get('core', True) else 'core_off')
                 # the maker-first phase of the exit's chase against the chase's own waiting time (0.3-3; limit-only is the owner's choice: no bound)
@@ -4157,7 +4228,7 @@ class LiveBot:
                                                  maker_age_s=mage_, maker_s=float(self._wait_h()) * 3600.):
                     if kind_ == 'page':
                         real_ = self.st.get('mode') == 'live'          # the phone is paged for a real-money account only; a paper account's finding is a record
-                        self._block('mon_exit_blocked', 'ליבה: ' + why_, sleeve='core', side='sell', key=('mon_exit_blocked', why_[:20]), extra=dict(want=D.get('want'), btc=round(cb, 8), paged=real_))
+                        self._block('mon_exit_blocked', 'ליבה: ' + why_, sleeve='core', side='sell', key=('mon_exit_blocked', why_[:20]), extra=dict(want=ref_['to'] if ref_['ans'] else ref_['want'], btc=round(cb, 8), paged=real_, ref=ref_['src'], cause=ref_['why']))
                         M['pages'] = int(M.get('pages') or 0) + 1
                         if real_:
                             try: (getattr(self.notify, 'critical', None) or (lambda k_, t_: self.notify(t_)))('money', f'⚠️ {self.label}: יציאה של הליבה לא יצאה בזמן: {why_}')
@@ -4168,13 +4239,14 @@ class LiveBot:
                 if W.get('t_want') is not None: W['mkt_n'] = int(W.get('mkt_n') or 0) + len([c_ for c_ in mk_ids if c_ in new_ids])
                 if W.get('mkt_n') and MO.attempts_alert(W['mkt_n'], PL.param('monitors.t_exit_min', self.cfg), PL.param('monitors.n_exit_min', self.cfg)) and not W.get('att_told'):
                     W['att_told'] = True; self._block('mon_exit_attempts', f"ליבה: {W['mkt_n']} ניסיונות יציאה במחיר מיידי, יותר ממה שהקצב מסביר", sleeve='core', side='sell', key=('mon_exit_attempts', str(day_)))
-                # D9.3: desired (the decision's core target + every typed reservation) against venue truth (BTC + open buys - open sells)
+                # D9.3: desired (what the core's last sizing decided to hold: its order's end, or, when it wanted no order, what its books hold; else the
+                # plan's target; + every typed reservation) against venue truth (BTC + open buys - open sells)
                 b_ = self.last_bal or {}
                 if b_:
                     res_ = self.hv_btc() + float(self.st['bid'].get('lot') or 0.) + float(self.st['swing'].get('lot') or 0.) + float(self.st['lab'].get('lot') or 0.) + float((self.st.get('manual') or {}).get('lot') or 0.)
                     opn_ = [r for r in self.st['orders'].values() if isinstance(r, dict) and not r.get('final') and not r.get('external')]
                     act_ = float((b_.get('BTC') or {}).get('total') or 0.) + sum((float(r.get('qty') or 0.) - float(r.get('filled') or 0.)) * (1 if r.get('side') == 'buy' else -1) for r in opn_)
-                    g2_ = float(D['want']) + res_ - act_
+                    g2_ = (ref_['want'] if ref_['src'] == 'plan' else cb if ref_['to'] is None else ref_['to']) + res_ - act_
                     work_ = bool(self._chase_of('core')) or any(r.get('sleeve') == 'core' for r in opn_) or bool(self.st['core'].get('pending'))
                     f2_ = MO.recon_step(M.setdefault('recon', {}), g2_ if abs(g2_) > tol else 0., work_, lot, PL.param('monitors.recon_cycles', self.cfg), PL.param('monitors.recon_lots', self.cfg))
                     if f2_: self._block('mon_recon', f2_, sleeve='core', side='*', key=('mon_recon', str(day_)), extra=dict(gap_btc=round(g2_, 8)))
@@ -4192,6 +4264,19 @@ class LiveBot:
         if side == 'sell' and 'guards' in ps and self.safe('guards_failclosed', True) and getattr(self, '_guards_sells', True): ps.pop('guards')
         return ('pause_' + str(next(iter(ps)))) if ps else None
 
+    def _exit_px(self, lim):
+        """the price a sell of the core's chase would go out at now, as _chases prices it (a read; tests/test_v011_s2a_fix.py compares it with the
+        orders the chase sent): through the bid for an urgent chase, one in its immediate phase or past its waiting time; else resting, one
+        tick inside the spread (or the inside_peg policy's price while that is chosen). None without a book."""
+        q = self.last_quote or {}; bid, ask = _f(q.get('bid')), _f(q.get('ask'))
+        if not bid or not ask: return None
+        ch = self._chase_of('core'); t = lim.tick
+        if ch and ch.get('side') == 'sell' and not ch.get('urgent') and (self.st.get('limit_only') or self.clock() - float(ch.get('start') or 0.) < self._wait_h() * 3600):
+            p = ask - t if ask - bid > 2 * t else ask
+            a_ = self._quote_alt(ch, q, lim) if self.safe('quote_policy', 'current') == 'inside_peg' else None
+            return lim.px_sell(p if a_ is None else a_)
+        return lim.px_sell(bid * .997)
+
     def _exit_physical(self, excess, held, lim, mid):
         """a physical reason an exit cannot go now (0.3-3): below the minimum while not selling everything, no free BTC (beyond what the exit's
         own open orders lock), what is left free is the owner's BTC by the books, 20 active orders with none risk-adding, no readable books;
@@ -4199,6 +4284,10 @@ class LiveBot:
         if excess * mid < lim.min_usd(mid) and not (held * mid >= lim.min_usd(mid) and excess >= held - 1e-9): return 'below_min'
         b_ = self.last_bal or {}
         if b_:
+            # V0.11 S2A second fix round: "too little to sell" is the order path's own test (lim.ok: the BTC minimum and the dollar minimum) at the
+            # exit's own price. The first form looked at the BTC minimum only, so where the dollar minimum is the larger one (under about 38,500$ a
+            # bitcoin at 0.00026 BTC and 10$) an exit the gate had cut below it was not sent, had no reason, and the owner was paged
+            px_ = self._exit_px(lim) or mid; few_ = lambda x: not lim.ok(lim.qty(max(x, 0.)), px_)
             # V0.11 S2A fix round: the BTC the exit's own open orders lock is not "no free BTC" (the exit is going: read so, a full exit resting
             # at the exchange was a physical reason for ever, and the watchdog could not see it fail to complete); and what is left free
             # may be the owner's own BTC by the books (the manual lot his website sells do not already lock: 0.1-3)
@@ -4207,8 +4296,8 @@ class LiveBot:
             ext_ = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in O_ if r.get('external') and r.get('side') == 'sell')
             fb_ = float((b_.get('BTC') or {}).get('total', 0.)) - float((b_.get('BTC') or {}).get('hold', 0.))
             mu_ = max(float((self.st.get('manual') or {}).get('lot') or 0.) - ext_, 0.)
-            if fb_ + own_ < lim.base_min - 1e-12: return 'no_free_btc'
-            if max(fb_ - mu_, 0.) + own_ < lim.base_min - 1e-12: return 'owner_btc'
+            if few_(fb_ + own_): return 'no_free_btc'
+            if few_(max(fb_ - mu_, 0.) + own_): return 'owner_btc'
         opn_ = [r for r in self.st['orders'].values() if isinstance(r, dict) and not r.get('final')]
         if len(opn_) >= 20 and not any(r.get('side') == 'buy' and not r.get('external') for r in opn_): return 'open_cap'
         if self.st.get('unreadable'): return 'no_books'
@@ -4218,7 +4307,7 @@ class LiveBot:
         M = self.st.get('mon') or {}
         try: rest_ = __import__('monitors').resting(self.st.get('orders'))
         except Exception: rest_ = None
-        return dict(mode=self._en('post_trade'), pages=M.get('pages') or 0, held=M.get('held') or 0, held_last=M.get('held_last'), decision=M.get('dec'), exit=M.get('exit'), recon=M.get('recon'), resting=rest_)
+        return dict(mode=self._en('post_trade'), pages=M.get('pages') or 0, held=M.get('held') or 0, held_last=M.get('held_last'), decision=M.get('dec'), sized=(self.st.get('core') or {}).get('sized'), exit=M.get('exit'), recon=M.get('recon'), resting=rest_)
 
     # ---------- V0.11 stage 2, batch S2B (B3: price, flow and headroom): M4 collar, X4 venue ladder and fee watchdog, D13.2 sentinel, M5, M6
     def _b3_step(self, q):
@@ -7276,20 +7365,21 @@ class LiveBot:
             if cap_ is not None: t_ = cap_
             want = t_ * self.core_scale() * self.dial() * eq / q['mid']
         delta = want - c['btc']; lim = self.venue.limits(); lnet_ = None
+        def sz_(ans, qty=0.): self._core_sized(q, want, ans, qty)          # V0.11 stage 2 (S2A, M10): the target this sizing gave and its answer (a record)
         if delta > 1e-12 and self.safe('lost_hold', True) and (lh_ := self._lost_held('core')) > 1e-12:
             # V0.11 (S0-10, safety.lost_hold): a core buy not found on the exchange may still fill; a new move buys only what is left beyond it,
             # and waits (pending stays on) while that is under the minimum. A sale is never held.
             if (delta - lh_) * q['mid'] < lim.min_usd(q['mid']):
                 if c.get('lost_note') != round(lh_, 8): c['lost_note'] = round(lh_, 8); self._event('skip', f'ליבה: קנייה קודמת ({lh_:.8f} BTC) לא נמצאה בבורסה; הקנייה הבאה ממתינה שתתברר', code='lost_wait', ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
-                c['pending'] = True; return
+                c['pending'] = True; sz_('wait'); return
             delta -= lh_; lnet_ = self._lost_cids('core')          # fix round: the new chase is made without them (its own wait does not take them off again)
         if delta > 0 and self.blocked(entry=True, sleeve='core') and self.safe('keep_pending_on_pause', True):
             # 9.9.2: the buy waits (pending stays on) and runs when the block ends; 9.9.1 dropped it until the next daily target and blamed the floor
             why = self._entry_why('core')
             if c.get('blocked_why') != why: c['blocked_why'] = why; self._event('skip', f'ליבה: הקנייה ממתינה ({why}); תבוצע כשהחסימה תוסר', code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
-            return
+            sz_('wait'); return
         c['pending'] = False; c.pop('blocked_why', None)
-        if delta > 0 and self.blocked(entry=True, sleeve='core'): self._event('skip', f"ליבה: קנייה נדחתה ({self._entry_why('core')})", code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid'])); return
+        if delta > 0 and self.blocked(entry=True, sleeve='core'): self._event('skip', f"ליבה: קנייה נדחתה ({self._entry_why('core')})", code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid'])); sz_('blocked'); return
         mn = lim.min_usd(q['mid']) * (float(self.safe('min_buffer', 1.1)) if self.safe('core_v006', True) else 1.)      # V0.06: a learned minimum can sit just under the real one
         gap = delta * q['mid']; c.update(gap_usd=round(gap, 2), gap_t=self.clock())
         # V0.10: a sell that frees dollars a waiting harvest request still lacks is not held back by the band or the minimum's rounding rules
@@ -7297,13 +7387,13 @@ class LiveBot:
         if self.safe('core_v006', True):
             self._cliff_check(eq)
             band = max(float(self.safe('core_band', .02)) * eq, float(self.safe('core_band_min_usd', 10.)))
-            if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); return      # on target (also 0%): nothing to say
+            if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); sz_('on_target'); return      # on target (also 0%): nothing to say
             if abs(gap) < band and short_ <= .01:
                 # V0.06: the frozen V7 does not trade a change under 2% of the account or under $10 (reverse_bot_v7.py); the live core rebalanced
                 # every daily drift, at the exchange minimum, and so traded more than the V7 it follows
-                c.update(gap_why=f'ליבה: הפער ({abs(gap):.2f}$) קטן מהרצועה של V7 ({band:.2f}$): לא סוחרים, כמו V7', recheck_at=self.clock() + 3600); return
+                c.update(gap_why=f'ליבה: הפער ({abs(gap):.2f}$) קטן מהרצועה של V7 ({band:.2f}$): לא סוחרים, כמו V7', recheck_at=self.clock() + 3600); sz_('band'); return
         if delta < 0 and c['btc'] * q['mid'] < mn:
-            c.update(gap_usd=0., gap_why=f'ליבה: יש פחות מ-{mn:.0f}$ ביטקוין בליבה, אין מה למכור'); return
+            c.update(gap_usd=0., gap_why=f'ליבה: יש פחות מ-{mn:.0f}$ ביטקוין בליבה, אין מה למכור'); sz_('nothing_to_sell'); return
         if abs(gap) >= mn:
             qty = abs(delta) if delta > 0 else min(-delta, c['btc'])
             if delta < 0 and self.safe('core_v006', True) and 0 < (c['btc'] - qty) * q['mid'] < 1.5 * mn:
@@ -7316,15 +7406,15 @@ class LiveBot:
                 # (real account, 14.11-2.12: 10 of 19 core fills were minimum-size, 11 of 18 reversed the one before within 36 hours)
                 why = f'ליבה: פער של {abs(gap):.2f}$ קטן מהמינימום ({mn:.0f}$), והפקודה האחרונה של הליבה הייתה בכיוון ההפוך: לא מעגלים לפקודה שמבטלת אותה (נבדק כל שעה)'
                 if c.get('gap_why') != why: self._event('skip', why, code='core_min_flip', ctx=dict(sleeve='core', side='buy' if delta > 0 else 'sell', want_usd=abs(gap)))
-                c.update(gap_why=why, recheck_at=self.clock() + 3600); return
+                c.update(gap_why=why, recheck_at=self.clock() + 3600); sz_('no_flip'); return
             qty = lim.qty(mn * 1.02 / q['mid']) if delta > 0 else min(lim.qty(mn * 1.02 / q['mid']), c['btc'])
             self._event('core', f'ליבה: פער של {abs(gap):.2f}$ עוגל לפקודה בגודל המינימום ({mn:.0f}$)')
         else:
-            if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); return      # 9.9.8: on target (also 0%): nothing to say, nothing to recheck
+            if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); sz_('on_target'); return      # 9.9.8: on target (also 0%): nothing to say, nothing to recheck
             why = f'ליבה: פער של {abs(gap):.2f}$ מהיעד נצבר; יבוצע כשיגיע ל-{.5 * mn:.0f}$ ומעלה (נבדק כל שעה)'
             if c.get('gap_why') != why and (c.get('gap_logged') or 0) < self.clock() - 6 * 3600: self._event('skip', why, code='core_gap_small', ctx=dict(sleeve='core', side='buy' if delta > 0 else 'sell', want_usd=abs(gap))); c['gap_logged'] = self.clock()
-            c.update(gap_why=why, recheck_at=self.clock() + 3600); return
-        c.update(gap_usd=0., gap_why=None, recheck_at=0)
+            c.update(gap_why=why, recheck_at=self.clock() + 3600); sz_('small'); return
+        c.update(gap_usd=0., gap_why=None, recheck_at=0); cut_ = False
         if delta > 0:
             # 9.9.3 batch C5: a new core buy is at most what the Risk Authority, the allocator (enforced) and the market state (enforced) allow
             u0 = qty * q['mid']; u1, nt = self._entry_usd('core', u0)
@@ -7332,10 +7422,10 @@ class LiveBot:
                 q1 = lim.qty(u1 / q['mid'])
                 c.update(gap_usd=round(gap - q1 * q['mid'], 2), gap_why='ליבה: ' + ' · '.join(nt), recheck_at=self.clock() + 3600)
                 if c.get('cut_note') != nt: c['cut_note'] = nt; self._event('skip', f'ליבה: הקנייה הוקטנה ל-{q1 * q["mid"]:.2f}$ במקום {u0:.2f}$ (' + ' · '.join(nt) + ')', code='size_cut', ctx=dict(sleeve='core', side='buy', want_usd=u0, got_usd=q1 * q['mid'], parts=self._cut_parts))
-                if not lim.ok(q1, q['mid']): return
-                qty = q1
+                if not lim.ok(q1, q['mid']): sz_('cut_small'); return
+                qty = q1; cut_ = True
         self._scen('core', delta_btc=qty if delta > 0 else -qty, target_pct=float(c.get('target') or 0.) * 100, target_btc=want)
-        k_ = self._new_chase('core', 'buy' if delta > 0 else 'sell', qty)
+        k_ = self._new_chase('core', 'buy' if delta > 0 else 'sell', qty); sz_(('buy_cut' if cut_ else 'buy') if delta > 0 else 'sell', qty)
         if lnet_ and delta > 0: self.st['chases'][k_]['lost_net'] = lnet_
         if self._en('gate') != 'off': self.st['chases'][k_].update(dec=c.get('day'), want=round(float(want), 8))      # V0.11 S2A (M2): the decision it serves (D8.1's id) and its target
 

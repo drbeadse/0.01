@@ -416,7 +416,7 @@ def phone_status():
         try:
             sv_=b_.states_view(); gv_=b_.gate_view(); mv_=b_.monitors_view()
             hs_=', '.join(str(h_.get('kind')) for h_ in (b_.st.get('halts') or [])) or 'אין'; ps_=', '.join((b_.st.get('pauses') or {}).keys()) or 'אין'
-            L_.append(f"{getattr(b_,'label',n_)}: {b_.st.get('mode')} · מצב מסחר (רישום): {sv_.get('he')}{(' ('+', '.join(sv_.get('causes') or [])+')') if sv_.get('causes') else ''}{' · היה ממתין לחידוש שלך' if sv_.get('wait') else ''} · עצירות: {hs_} · השהיות: {ps_} · "
+            L_.append(f"{getattr(b_,'label',n_)}: {b_.st.get('mode')} · עצירות: {hs_} · השהיות: {ps_} · מצב מסחר (רישום בלבד): {sv_.get('he')}{(' ('+', '.join(sv_.get('causes') or [])+')') if sv_.get('causes') else ''}{' · הרישום ממתין לאישור שלך (כפתור משלו בדף השליטה)' if sv_.get('wait') else ''} · "
                       f"שער ({gv_.get('mode')}): {sum((gv_.get('would') or {}).values())} היה נדחה, {sum((gv_.get('deny') or {}).values())} נדחו · יציאות שלא יצאו בזמן: {mv_.get('pages') or 0}")
         except Exception as e_: L_.append(f'{n_}: לא נקרא ({type(e_).__name__})')
     return '📟 מצב הבוט\n'+('\n'.join(L_) if L_ else 'אין חשבונות')
@@ -451,7 +451,10 @@ def tg_find_chat(token):
     message sent from the phone. Returns (chat_id, None) or (None, why). The token is never returned or logged."""
     try:
         # V0.11 S2A fix round: never beside the phone loop's own getUpdates on the same bot (TG_UPD); and since that loop confirms the messages
-        # it reads, the owner's last message may be gone from Telegram's side: the loop keeps the chat of the last message it saw (24 hours)
+        # it reads, the owner's last message may be gone from Telegram's side: the loop keeps the chat of the last message it saw (24 hours).
+        # Second fix round: while the phone reads this bot, only a chat already on its list (phone_allow) is taken, from a waiting message or from
+        # the one the loop kept: anybody who knows the bot's name can write to it, and the alerts must never move to a stranger's chat. A new
+        # chat is typed by hand. A new token, an empty list, or enforce.phone 'off': as F4
         if not TG_UPD.acquire(timeout=PHONE_POLL_S+15): return None,'הבוט קורא עכשיו הודעות מהטלפון; נסה שוב בעוד רגע'
         try: o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{token}/getUpdates"),timeout=20).read() or b'{}')
         except urllib.error.HTTPError as e_:
@@ -459,11 +462,12 @@ def tg_find_chat(token):
             raise
         finally: TG_UPD.release()
         if not o_.get('ok'): return None,str(o_.get('description') or 'נדחה')[:160]
+        al_=set(phone_allow()) if EN('phone')!='off' and conf.get('telegram_token') and str(conf.get('telegram_token'))==str(token) else set()
         for u_ in reversed(o_.get('result') or []):
-            c_=((u_.get('message') or u_.get('channel_post') or {}).get('chat') or {}).get('id')
-            if c_ is not None: return str(c_),None
-        sn_=(PHONE.st.get('seen') or {}) if 'PHONE' in globals() and conf.get('telegram_token') and str(conf.get('telegram_token'))==str(token) else {}
-        if sn_.get('chat') and time.time()-float(sn_.get('t') or 0)<86400: return str(sn_['chat']),None
+            ch_=(u_.get('message') or u_.get('channel_post') or {}).get('chat') or {}; c_=ch_.get('id')
+            if c_ is not None and (not al_ or str(c_) in al_ or '@'+str(ch_.get('username') or '') in al_): return str(c_),None
+        sn_=(PHONE.st.get('seen') or {}) if al_ else {}
+        if str(sn_.get('chat') or '') in al_ and time.time()-float(sn_.get('t') or 0)<86400: return str(sn_['chat']),None
         return None,'לא נמצאה הודעה: שלח הודעה כלשהי לבוט שלך בטלגרם ונסה שוב'
     except Exception as e_: return None,type(e_).__name__
 def tg_setup(token,chat):
@@ -7061,6 +7065,8 @@ def control_view():
                                    monitors=(b_.monitors_view() if b_ is not None and hasattr(b_,'monitors_view') else None),phone=PHONE.view() if 'PHONE' in globals() else None,
                                    collar=(b_.collar_view() if b_ is not None and hasattr(b_,'collar_view') else None),flow=(b_.flow_view() if b_ is not None and hasattr(b_,'flow_view') else None),
                                    headroom=(b_.headroom_view() if b_ is not None and hasattr(b_,'headroom_view') else None)))      # V0.11 stage 2 (S2B): B3's records
+    # S2A second fix round: the record's own ticket (it clears the record only); while a real stage-0 block is on, the row names that block first
+    put('states_ticket',lambda: (lambda V_: dict(wait=V_.get('wait'),block=V_.get('block'),mode=V_.get('mode'),he=V_.get('he')))(b_.states_view() if b_ is not None and hasattr(b_,'states_ticket') else {}))
     # V0.11 stage 2 (S2C): the envelope and the routes' approvals, the stopped sleeves, the harm proposals (their buttons: the page's table)
     def env_row_():
         v_=env_view(getattr(b_,'name','main')) or {}; p_=v_.get('plan') or {}
@@ -9150,6 +9156,7 @@ class H(BaseHTTPRequestHandler):
             elif a=='limit_only': r=bot.set_limit_only(bool(b.get('on')))
             elif a=='halt': bot.halt('manual','עצירה ידנית מהדף'); r={'ok':True}
             elif a=='resume': r=bot.resume(b.get('kind'),b.get('confirm'))
+            elif a=='states_ticket': r=bot.states_ticket() if consent_ok('states_ticket',b) else dict(ok=False,error=consent_err('states_ticket'))     # V0.11 S2A second fix round: the trading states' record only; no halt or block is lifted
             elif a=='dismiss_warning': r=bot.dismiss_warning(b.get('kind'),b.get('hours') or 24)       # 9.9.15: a warning is dismissed, a stop is overridden, the mode is chosen
             elif a=='override':
                 r=bot.override(str(b.get('key') or ''),b.get('hours') or 24,off=bool(b.get('off'))); override_note(bot.name,'override',dict(key=b.get('key'),hours=b.get('hours'),off=bool(b.get('off'))),r)

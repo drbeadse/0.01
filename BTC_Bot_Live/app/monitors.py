@@ -28,7 +28,7 @@ import math
 
 LOT = 0.00026
 TOL = 1e-12
-P = dict(n_exit_min=5., t_exit_min=60., terminal_h=6., recon_lots=1., recon_cycles=2, decision_cap_h=6.)
+P = dict(n_exit_min=5., t_exit_min=60., terminal_h=6., recon_lots=1., recon_cycles=2, decision_cap_h=6., plan_s=300.)      # plan_s: one plan period (the engine's plan comes every bar, at most five minutes)
 
 
 def _f(x, d=None):
@@ -114,6 +114,54 @@ def exit_property(timeline, step_s, n_exit_min=None, t_exit_min=None, maker_s=No
         if mkt is not None and t - mkt > te + ne + 1e-6: return False
         if mage is not None and maker_s is not None and float(mage) > float(maker_s) + ne + 2 * st + 1e-6: return False
     return True
+
+
+# ---------------------------------------------------------------- the target the core is held to (V0.11 S2A, second fix round)
+NO_TRADE = ('on_target', 'band', 'no_flip', 'small', 'nothing_to_sell')      # the core's own answers that end in no trade (livebot._core)
+
+
+def core_ref(D, S, now, pending=False, want_now=None, plan_s=None):
+    """The target the exit watchdog, the decision monitor and the reconcile hold the core to now, or None (no target is known).
+    S: the core's own record of its last sizing (LiveBot._core_sized: what it wanted, what its order leaves it with, its answer, its time);
+    D: the monitor's record of the plan's decision (day, tgt, want; day None while an experiment's own rule runs the core). The core sizes itself
+    again inside a day (a deposit, cash the harvest gives back or takes, a lower capital cap or risk dial, its own hourly look), so the target
+    of the day's decision is not its target any more. The rule: the core's own record, when it serves the plan's decision (the same day and
+    target) and is not older than the monitor's own reading of it; else the plan's target. The core owes a sizing (pending) and has not
+    come to one for longer than a plan period (it raises, it waits for a cancel that never comes): the plan's target, read again at each
+    step (want_now(): what the core would size to now), so an exit the owner caused in such a time is seen too. D is updated in place
+    ('owed', 're')."""
+    ps = float(plan_s if plan_s is not None else P['plan_s']); exp = bool(D.get('exp'))
+    S = S if isinstance(S, dict) and _f(S.get('t')) is not None and (S.get('mode') == 'experiment') == exp else None
+    sid = None if S is None else S.get('t'); O = D.get('owed')
+    if not pending: D.pop('owed', None)
+    elif not isinstance(O, dict) or O.get('s') != sid: D['owed'] = dict(t=float(now), s=sid)
+    elif float(now) - float(O['t']) > ps and want_now is not None:
+        w = want_now()
+        if w is not None: D.update(want=round(float(w), 8), re=float(now), src='plan')
+    if S is not None and (exp or (S.get('day') == D.get('day') and S.get('tgt') == D.get('tgt'))) and (D.get('re') is None or float(S['t']) > float(D['re'])):
+        return dict(src='core', t=S['t'], ans=S.get('ans'), want=_f(S.get('want')), to=_f(S.get('to')), why=S.get('why'))
+    return None if D.get('want') is None else dict(src='plan', t=None, ans=None, want=float(D['want']), to=float(D['want']), why=None)
+
+
+def core_exit(ref, cb, lot, tol, done=None):
+    """does the core want an exit now: (wanted, how much BTC is left to sell, done). Against the plan's target: more than its band (or a lot) above
+    it. Against the core's own sizing: only when its answer was to sell, from that moment until what is left of that sale is under the
+    exchange's minimum (the chase's own end); once reached it is done for good (done: the sizing's time), so a price that moves later
+    cannot reopen it. An answer 'no trade' (its band, no-flip, the minimum) or a buy wants no exit."""
+    if ref is None: return False, 0., done
+    if ref['src'] == 'plan':
+        x = float(cb) - ref['want']; return x > float(tol), x, done
+    if ref['ans'] != 'sell' or ref['to'] is None: return False, 0., done
+    x = float(cb) - ref['to']
+    if x <= float(lot) * (1 + 1e-6): done = ref['t']
+    return done != ref['t'], x, done
+
+
+def core_gap(ref, cb):
+    """how far the core is from executing its decision (BTC, + = to buy): nothing after its own 'no trade'; what its order left out, for an order;
+    else (a buy that waits or was cut by a risk limit, the plan's target) the whole gap to the target"""
+    if ref is None or ref['ans'] in NO_TRADE: return 0.
+    return (ref['to'] if ref['ans'] in ('buy', 'sell') and ref['to'] is not None else ref['want']) - float(cb)
 
 
 def attempts_alert(n_attempts, t_exit_min=None, n_exit_min=None, forced=0):

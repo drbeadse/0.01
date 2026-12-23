@@ -322,10 +322,11 @@ class RestartBudget:
 
     def started(self, t, loops=None):
         """a process start, or the whole process woke after standing still: the hang clocks start now. loops (given): the supervised
-        loops of this build; a loop of any other name in a persisted state is dropped (nothing reports its steps, so it could only
-        ever look hung)."""
+        loops of this build; a loop of any other name in a persisted state is dropped, with its escalation (nothing reports its steps, so it
+        could only ever look hung, and nothing could end what it escalated)."""
         if loops is not None:
             for n in [n for n in self.s['loops'] if n not in loops]: self.s['loops'].pop(n, None)
+            if (self.s.get('escalated') or {}).get('loop') not in (None, *loops): self.s['escalated'] = None      # its escalation ends with it: no step of that name can end it
             for n in loops: self._L(n)
         for L in self.s['loops'].values(): L['last_ok'] = float(t)
 
@@ -401,7 +402,7 @@ def record_step(R, present, now, n_resume=2, t_clear=900., owner_resume=False, o
       wait     None, or dict(since, why, causes): the record waits for the owner. why 'resume_cap': the automatic resumes of the window
                are spent; 'owner_ticket': a money-rule or halt cause ended in stage 0 with no consent of the owner
     present: the causes named now (stage 0's halts and pauses, the persisted guard state, the restart budget). owner_resume: the owner
-    resumed trading since the last step (his consent ticket: the page's resume). owner_cleared: guard causes the owner himself lifted.
+    gave his consent ticket since the last step (the record's own button, or the page's resume). owner_cleared: guard causes the owner himself lifted.
     A cause that is no longer named is released by the rule of its kind (transition() is the rule book):
       integrity              by itself once it has been gone for t_clear seconds. When that release ends the REDUCING (nothing else is
                              held) it is an automatic resume: at most n_resume in any window_s; the next one waits for the owner, and

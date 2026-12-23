@@ -3835,6 +3835,8 @@ RT9.update({'/api/rules/set': 'raise:rules_edit+gov:rules'})
 # once), and /api/sleeve/<op>: stop a sleeve (lowers risk, its click), start a stopped one again (a ticket and the governance sleeve:<sleeve>:<acct>),
 # answer a harm proposal (its click; accepting demotes)
 RT9.update({'/api/envelope/route': 'raise:route_approve+gov:route', '/api/sleeve/': 'raise:sleeve_restart+gov:sleeve'})
+# V0.11 stage 2, batch S2A's second fix round (M3): the owner releases the trading states' record (its click); a record only, no halt, block or order changes
+RT9.update({'/api/live/states_ticket': 'none:states_ticket'})
 CP9[('engine.py', 'rules_apply', 'set_risk')] = 'rules_edit click; a raise (a cap up, the dial up) waits the governance rules:<acct>:<key> (engine_safety.rules_gov); a tighter limit at once'
 SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
         'resume', 'test_position', 'set_actions', 'pre_approve')        # B9 fix round: going on after a halt, the margin test position, its leverage, the ladder's advance approval

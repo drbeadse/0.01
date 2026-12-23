@@ -11,8 +11,9 @@
 No command raises risk, so a stolen Telegram token can at worst stop the bot. A message from a chat not on the list is ignored (counted).
 With no chat on the list nothing is polled at all (nobody could be answered; the messages stay on Telegram's side, where the setup card
 looks for the owner's chat). Telegram gives a bot's messages to one reader: when another program reads them (fetch raises Conflict: a second
-install on the same bot) the phone waits CONFLICT_HOLD_S and tries again, it never fights for them. The chat of the last message seen is
-kept (st['seen']) for the setup card, because a message this loop read is confirmed and gone from Telegram's side.
+install on the same bot) the phone waits CONFLICT_HOLD_S and tries again, it never fights for them. The chat of the last message from a
+chat on the list is kept (st['seen']) for the setup card, because a message this loop read is confirmed and gone from Telegram's side; a
+stranger's chat is never kept (S2A second fix round: the setup card took the last chat seen, whoever's it was).
 Replies go to the engine's critical-event outbox with priority (kind 'reply'), so they are kept until delivered. Pure dispatch: the caller
 gives fetch(offset) -> [update], reply(chat, text), and the account handlers; nothing here opens a socket. Switch: enforce.phone."""
 import json, os, time
@@ -66,8 +67,8 @@ class Phone:
             self.st['offset'] = uid + 1; self._save()
             msg = (u or {}).get('message') or {}; chat = str(((msg.get('chat') or {}).get('id')) or '')
             text = str(msg.get('text') or '').strip()
-            if chat: self.st['seen'] = dict(chat=chat, t=round(float(self.clock())))
             if not chat or chat not in allow: self.st['ignored'] = int(self.st.get('ignored') or 0) + 1; continue
+            self.st['seen'] = dict(chat=chat, t=round(float(self.clock())))
             cmd = text.split()[0].split('@')[0].lower() if text else ''
             if cmd not in CMDS: continue
             done.append(cmd); self.st['n'] = int(self.st.get('n') or 0) + 1; self.st['last'] = dict(t=round(float(self.clock())), cmd=cmd)

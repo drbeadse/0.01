@@ -395,6 +395,11 @@ def _check(order, ctx):
                     is_exit = True; b = max(pe, 0.)
                     if free is not None: b = min(b, max(free, 0.))
                     if q > b + step + TOL: cut = max(math.floor(b / step + 1e-9) * step, 0.); notes.append(('G_SIZE', f'{sl}: יציאה נחתכת ל-{cut:.8f} BTC (במקום {q:.8f})'))
+    elif kind == 'risk' and 'inflight' not in na and E is not None and _num(E.get('buy')) is not None:
+        # V0.11 S2A second fix round: the settle wait is check 6's (gate.inflight), not the size check's: with gate.side_size off it still waits
+        # for an order that only just ended (until then switching one check off also switched the wait of another one off)
+        r_hi = _buy_reasons(q, float(E['buy']), p_risk(sl, c, hi=True), px, lim, lot, c); r_lo = _buy_reasons(q, float(E['buy']), p_risk(sl, c, hi=False), px, lim, lot, c)
+        if r_hi and not r_lo: wait.append(('G_SETTLE', f'{sl}: ' + ', '.join(r_hi)))
     if is_exit:
         # exits skip every check below except the venue's physical limits; the collar only notes the re-price it would give (never a denial)
         if 'collar' not in na and isinstance(c.get('collar'), dict):

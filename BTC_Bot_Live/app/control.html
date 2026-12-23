@@ -123,6 +123,8 @@ const A={
  rules_edit:{link:'/rules'},
  /* V0.11 stage 2 (S2A): the gate, the trading states and the monitors: a reading row (the switches are on the rules page) */
  gate_states:{link:'/rules'},
+ /* S2A second fix round: the record's own ticket (it clears the record only; real trading is resumed in the "resume" row) */
+ states_ticket:{run:c=>lp('states_ticket',{confirm:c}),runtxt:'אשר את הרישום',need:s=>!!s.wait,ask:s=>(s.block?'קודם כול, המסחר עצמו חסום עכשיו: '+s.block.why+'. האישור כאן לא מסיר את החסימה הזו. ':'')+'לנקות את הרישום של מצבי המסחר? זה רישום בלבד: שום עצירה או חסימה לא תוסר, ושום פקודה לא תישלח או תבוטל.'},
  /* V0.11 stage 2 (S2C): the approvals of the real-money routes, a sleeve stopped or started again, the answer to a harm proposal: their buttons are in the table below */
  route_approve:{link:'#rt'},sleeve_stop:{link:'#rt'},sleeve_restart:{link:'#rt'},harm_answer:{link:'#rt'},
  quarantine_keys:{link:'#inst'},
@@ -149,11 +151,13 @@ function stateText(k,s){
  if(k=='route_accept')return s.waiting?s.waiting+' ממתינות':'אין הצעות';
  if(k=='autonomy')return 'רמה '+(s.level||0);
  if(k=='gate_states'){const g=s.gate||{},t=s.states||{},m=s.monitors||{},w=Object.values(g.would||{}).reduce((a,b)=>a+b,0),d=Object.values(g.deny||{}).reduce((a,b)=>a+b,0),na=Object.keys(g.na||{});
-  return 'שער: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[g.mode]||g.mode||'—')+' · '+w+' היו נדחות'+(d?' · '+d+' נדחו':'')+(na.length?' · לא רלוונטי: '+na.join(', '):'')+' · מצב מסחר (רישום): '+(t.he||'—')+((t.causes||[]).length?' ('+t.causes.join(', ')+')':'')+(t.wait?' · היה ממתין לחידוש שלך ("המשך מסחר" בדף החשבון הוא האישור)':'')+(t.resumes_left!=null?' · חידושים שנשארו '+t.resumes_left:'')+' · יציאות שלא יצאו בזמן: '+(m.pages||0)
+  return 'שער: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[g.mode]||g.mode||'—')+' · '+w+' היו נדחות'+(d?' · '+d+' נדחו':'')+(na.length?' · לא רלוונטי: '+na.join(', '):'')+' · מצב מסחר (רישום): '+(t.he||'—')+((t.causes||[]).length?' ('+t.causes.join(', ')+')':'')+(t.wait?' · הרישום ממתין לאישור שלך (בשורה הבאה)':'')+(t.resumes_left!=null?' · חידושים שנשארו '+t.resumes_left:'')+' · יציאות שלא יצאו בזמן: '+(m.pages||0)+' · קניות שנחות בבורסה לפי התכנון: '+(m.resting||0)
   /* V0.11 stage 2 (S2B): the collar, the venue ladder, the flow brake and the headroom (records) */
   +(()=>{const c=s.collar||{},f=s.flow||{},h=s.headroom||{},v=c.venue||{},fl=v.flags||{},on=Object.keys(fl).filter(k=>fl[k]&&!k.includes('_'));
    return (c.mode?' · רצועת מחיר: '+({shadow:'צל',on:'אוכפת',off:'כבויה'}[c.mode]||c.mode)+(c.w2_bp!=null?' ('+c.w2_bp+' נ״ב'+(c.n_src===2?', מקור ייחוס חיצוני אחד':c.n_src===1?', אין מקור ייחוס חיצוני':'')+')':''):'')+(v.mode&&v.mode!='off'?' · סולם הזירה: '+(on.length?on.join(', '):v.na?'חלקי (אין שתי זירות ייחוס: L1a, L1b ו-L2a לא נבדקים)':'תקין'):'')
     +(f.mode?' · בלם זרימה: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[f.mode]||f.mode)+(f.trips?' ('+f.trips+' היו עוצרים)':''):'')+(h.mode?' · מרווח: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[h.mode]||h.mode):'')})()}
+ /* S2A second fix round: a real block of the trading is named first; the record comes after it and says that it is only a record */
+ if(k=='states_ticket')return (s.block?s.block.why+' (חסימה אמיתית'+(s.block.resume?'; היא מוסרת רק בשורה "'+(s.block.code=='twin'?'המשך אחרי עותק שני':'המשך אחרי עצירה')+'"':'; השורה "המשך אחרי עצירה" לא מסירה אותה')+'). ':'')+(s.wait?'הרישום ממתין לאישור שלך מ-'+new Date(s.wait.since*1000).toISOString().slice(0,16).replace('T',' ')+' UTC: '+(s.wait.why=='resume_cap'?'נגמרו החידושים האוטומטיים של היממה':'סיבה של כלל כסף הסתיימה בלי אישור שלך')+((s.wait.causes||[]).length?' ('+s.wait.causes.join(', ')+')':'')+'. רישום בלבד: שום דבר לא עצור בגללו':(s.mode=='off'?'הרישום כבוי':'הרישום לא ממתין לאישור'));
  if(k=='route_approve')return ({shadow:'צל: רישום בלבד',on:'אוכפת',off:'כבויה'}[s.mode]||s.mode||'—')+(s.need&&s.need.length?' · בלי אישור בתוקף: '+s.need.join(', '):' · כל המסלולים בכסף אמיתי מאושרים')+(s.codes&&s.codes.length?' · '+s.why:'')+(s.pending?' · '+s.pending+' ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k=='sleeve_stop'||k=='sleeve_restart')return (s.stopped&&s.stopped.length)?'עצורים: '+s.stopped.join(', '):'אין מסלול עצור';
  if(k=='harm_answer')return s.waiting?s.waiting+' הצעות ממתינות':'אין הצעות';
