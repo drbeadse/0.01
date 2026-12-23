@@ -357,11 +357,13 @@ def fb13_cause():
         gate(mode); stop[0] = False; it[0] = 0; th = threading.Thread(target=research, daemon=True); th.start(); t_ = time.time()
         while it[0] < 3 and time.time() - t_ < 10: time.sleep(.01)          # the research thread is running
         i0 = it[0]; HLT.money_begin(); res[mode] = money_work(B); res[mode + '_units'] = it[0] - i0; c_ = HLT.money_end(); stop[0] = True; th.join(10); res[mode + '_c'] = c_
-    # with the gate the research thread finishes at most the unit it was in when the money step began (one numba call), then waits
+    # with the gate the research thread finishes at most the unit it was in when the money step began (one numba call), then waits.
+    # The slowdown asked for is twice the time alone and half a second (V0.11 stage 2; it was four times and a whole second): on a crowded machine the
+    # time alone grows too (0.40 s against 0.13 s), so the same second of waiting is only about three times it
     check(f'FB-13a. the cause of FB-12, reproduced: the money step\'s work (the frozen V4 forecast three times, {alone:.2f} s alone) beside one research thread running numba code '
           f'that holds the interpreter lock: {res["off"]:.1f} s in stage 0 (the research gate off; {res["off_units"]} research units ran during it); {res["idle"]:.2f} s with the gate '
           f'({res["idle_units"]} unit: the research waits at its checkpoint while the money step runs)',
-          res['off'] >= max(4 * alone, alone + 1.) and res['off_units'] >= 3 and res['idle_units'] <= 1 and res['idle'] <= 3 * alone + .8 and (res['off_c'] or {}).get('passed', 0) >= 1,
+          res['off'] >= max(2 * alone, alone + .5) and res['off_units'] >= 3 and res['idle_units'] <= 1 and res['idle'] <= 3 * alone + .8 and (res['off_c'] or {}).get('passed', 0) >= 1,
           (round(alone, 2), {k: (round(v, 2) if isinstance(v, float) else v) for k, v in res.items()}))
 
 
@@ -396,23 +398,35 @@ def fb13_jobs():
     gate('night', night=((h_ + 2) % 24, (h_ + 3) % 24)); J.run('reconcile', job, 'reconcile'); rec_ok_ = 'reconcile' in started
     check('FB-13e. jobs.research_gate night: a research job outside jobs.night_hours waits for the window (recorded, started again then); inside it runs; a non-research job runs any time',
           r_ is None and deferred_ and rec_.get('deferred_night') == 1 and inside_ and rec_ok_, (r_, rec_.get('deferred_night'), started))
-    # the CPU budget (duty) and the time budget
-    def py_work(secs):
-        t_ = time.time(); x = 0
-        while time.time() - t_ < secs:
-            HLT.checkpoint()
-            for i in range(20000): x += i
-        return x
-    gate('idle', duty=.4, budget_s=.5); J2 = HLT.Heavy(tempfile.mkdtemp(prefix='f3k_'), full_size=True, mem_fn=lambda: dict(free_mb=8000., commit_free_mb=8000., proc_mb=100.)); HOMES.append(J2.home)
-    res = {}
-    def measured(name):
-        c0 = time.thread_time(); w0 = time.time(); py_work(2.5); res[name] = (time.thread_time() - c0) / (time.time() - w0)
-    J2.run('learn28', measured, 'on', exclusive=False); rec2 = dict(J2.jobs.get('learn28') or {})      # F3 fix round: the budget applies beside the heavy slot (test_v011_f3_fix.py FX-2)
-    gate('off'); J2.run('learn28', measured, 'off', exclusive=False); rec3 = dict(J2.jobs.get('learn28') or {})
-    check(f'FB-13f. the CPU budget: a research thread (beside the heavy slot) under jobs.research_duty 0.4 uses {res.get("on", 0):.2f} of the wall clock, sleeping {rec2.get("duty_s")} s at its checkpoints '
-          f'(stage 0: {res.get("off", 0):.2f}, no sleep); a run over jobs.research_budget_s is recorded as over budget (nothing is cut)',
-          res.get('on', 1) <= .55 and (rec2.get('duty_s') or 0) > .5 and rec3.get('duty_s') == rec2.get('duty_s') and rec2.get('over_budget') == 1,
-          (res, {k: rec2.get(k) for k in ('over_budget', 'duty_s', 'last_over_s')}, rec3.get('duty_s')))
+    # the CPU budget (duty) and the time budget. V0.11 stage 2: on a machine that exists only in this clock. The first version measured a real thread for
+    # 2.5 s, and on a crowded computer the other programs decided the result (the thread got less than its budget, so there was nothing to sleep for)
+    class Clock:
+        """a machine that gives the thread `share` of a processor: work costs CPU time and, divided by the share, wall time; a sleep costs only wall time"""
+        def __init__(self, share): self.c = 0.; self.w = 5000.; self.share = share; self.slept = 0.; self.t0 = time.time()
+        def work(self, cpu): self.c += cpu; self.w += cpu / self.share
+        def thread_time(self): return self.c
+        def monotonic(self): return self.w
+        def time(self): return self.t0 + self.w - 5000.
+        def sleep(self, s): self.w += s; self.slept += s
+        def __getattr__(self, k): return getattr(time, k)
+    def budget(mode, share):
+        """2.5 s of research work in units of 10 ms beside the heavy slot: (the share of the wall clock it used, the seconds it slept, the job's record)"""
+        gate(mode, duty=.4, budget_s=.5); J2 = HLT.Heavy(tempfile.mkdtemp(prefix='f3k_'), full_size=True, mem_fn=lambda: dict(free_mb=8000., commit_free_mb=8000., proc_mb=100.)); HOMES.append(J2.home)
+        k = Clock(share); used = {}
+        def work():
+            w0 = k.w
+            for _ in range(250): HLT.checkpoint(); k.work(.01)
+            used['u'] = 2.5 / (k.w - w0)
+        real = HLT.time; HLT.time = k
+        try: J2.run('learn28', work, exclusive=False)      # F3 fix round: the budget applies beside the heavy slot (test_v011_f3_fix.py FX-2)
+        finally: HLT.time = real
+        return round(used.get('u', 9), 3), round(k.slept, 2), dict(J2.jobs.get('learn28') or {})
+    free_, busy_, off_ = budget('idle', 1.), budget('idle', .3), budget('off', 1.)
+    check(f'FB-13f. the CPU budget: 2.5 s of research work (beside the heavy slot) under jobs.research_duty 0.4 use {free_[0]:.2f} of the wall clock on a free machine, sleeping {free_[1]:.1f} s at its '
+          f'checkpoints (recorded); on a crowded machine that gives it {busy_[0]:.2f} there is nothing to sleep for; stage 0 (the gate off): {off_[0]:.2f}, no sleep. A run over '
+          'jobs.research_budget_s is recorded as over budget (nothing is cut)',
+          .35 <= free_[0] <= .45 and free_[1] > 3. and abs((free_[2].get('duty_s') or 0) - free_[1]) < .2 and free_[2].get('over_budget') == 1 and busy_[:2] == (.3, 0.) and not busy_[2].get('duty_s')
+          and off_[:2] == (1., 0.) and not off_[2].get('duty_s') and not off_[2].get('over_budget'), [(x[0], x[1], {k: x[2].get(k) for k in ('over_budget', 'duty_s', 'last_over_s', 'error')}) for x in (free_, busy_, off_)])
     gate('off'); J3 = HLT.Heavy(tempfile.mkdtemp(prefix='f3l_'), full_size=True, mem_fn=lambda: dict(free_mb=8000., commit_free_mb=8000., proc_mb=100.)); HOMES.append(J3.home)
     HLT.money_begin(); started.clear(); th = J3.thread('measure28', job, 'measure28', exclusive=False); th.join(3); HLT.money_end()
     t_ = time.time(); w_ = HLT.checkpoint(); g_ = HLT.gate_view()
