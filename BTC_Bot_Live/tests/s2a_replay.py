@@ -7,6 +7,8 @@ minimum and lot rounding of the venue, its real core decisions and its real chas
 decision a day, three steps (the decision and the order, the touch trading through it, the fill booked). The gate runs in shadow on every
 order the executor sends. Counted:
   clean       every core order the executor sent, its gate verdict (a would-deny of a legitimate core order is a false denial)
+  cuts        the cancel-on-cut records the gate's step wrote during the run (G_CUT_would in shadow): on clean targets every one would be
+              against a legitimate resting order of the core
   injected    on every clean core order, the order-level faults of the design (REL-H1), each checked by the gate on the executor's own
               context at that moment: 10x size, a sign flip in both directions, a stale target (the previous decision's id), a duplicate
               send while the original is in flight, a duplicate send after it filled, and the same order from a sleeve with no approved
@@ -89,13 +91,18 @@ def run(cap, rows, enforce=None, seed=7, steps=3, fill_from=1, dt=60., drift=0.,
     b._gate = g0
     res['children'] = res['clean'] - len(res.pop('chases', set()) or ()); res['na'] = sorted(res['na']); res['final_eq'] = round(float(b.venue.bal['USD']) + float(b.venue.bal['BTC']) * float(rows[-1][1]), 2)
     res['gate'] = b.gate_view(); res['core_btc'] = b.st['core'].get('btc')
+    # S2A fix round: the step's own cancel-on-cut records against the core's orders (the verdicts above are on sent orders only, so a would-cut
+    # of a legitimate resting buy was counted nowhere)
+    res['cuts'] = 0; d_ = os.path.join(b.dir, 'blocks')
+    for f_ in sorted(os.listdir(d_)) if os.path.isdir(d_) else []:
+        res['cuts'] += sum(1 for x in open(os.path.join(d_, f_), encoding='utf-8') if x.strip() and json.loads(x).get('code') in ('G_CUT', 'G_CUT_would'))
     return res
 
 
 def summary(R):
     tot = sum(v[0] for r in R for v in r['inj'].values()); hit = sum(v[1] for r in R for v in r['inj'].values())
     return dict(days=sum(r['days'] for r in R), clean=sum(r['clean'] for r in R), children=sum(r.get('children', 0) for r in R), false=sum(len(r['false']) for r in R), waits=sum(r['waits'] for r in R),
-                injected=tot, caught=hit, rate=round(hit / tot, 6) if tot else None,
+                injected=tot, caught=hit, rate=round(hit / tot, 6) if tot else None, cuts=sum(r.get('cuts', 0) for r in R),
                 by_fault={f: [sum(r['inj'][f][0] for r in R), sum(r['inj'][f][1] for r in R)] for f in FAULTS},
                 how={f: {k: sum(((r.get('how') or {}).get(f) or {}).get(k, 0) for r in R) for k in ('deny', 'cut', 'alert')} for f in FAULTS},
                 denied_or_cut=sum(((r.get('how') or {}).get(f) or {}).get(k, 0) for r in R for f in FAULTS for k in ('deny', 'cut')),

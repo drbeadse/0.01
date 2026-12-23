@@ -9,11 +9,20 @@
   /stopentry  REDUCING: waits for enforce.states 'on' (C9(a)); answered so
   /resume, /flatten   need a consent ticket from the page; answered so
 No command raises risk, so a stolen Telegram token can at worst stop the bot. A message from a chat not on the list is ignored (counted).
+With no chat on the list nothing is polled at all (nobody could be answered; the messages stay on Telegram's side, where the setup card
+looks for the owner's chat). Telegram gives a bot's messages to one reader: when another program reads them (fetch raises Conflict: a second
+install on the same bot) the phone waits CONFLICT_HOLD_S and tries again, it never fights for them. The chat of the last message seen is
+kept (st['seen']) for the setup card, because a message this loop read is confirmed and gone from Telegram's side.
 Replies go to the engine's critical-event outbox with priority (kind 'reply'), so they are kept until delivered. Pure dispatch: the caller
 gives fetch(offset) -> [update], reply(chat, text), and the account handlers; nothing here opens a socket. Switch: enforce.phone."""
 import json, os, time
 
 CMDS = ('/status', '/kill', '/stopentry', '/resume', '/flatten', '/help')
+CONFLICT_HOLD_S = 300.
+
+
+class Conflict(Exception):
+    """another program is reading this bot's updates (Telegram's 409 to a second getUpdates on the same token)"""
 HELP = ('פקודות מהטלפון: /status (מצב, קריאה בלבד) · /kill (עצירה ידנית וביטול קניות הבוט; פועל רק כשהפעלת אותו בדף) · '
         '/stopentry ממתין להחלטה על כפתורי העצירה (C9a) · /resume ו-/flatten רק מהדף עם אישור')
 
@@ -41,16 +50,23 @@ class Phone:
         """one poll: every new update handled once (its id is remembered before it is answered). Returns the commands handled."""
         m = self.mode()
         if m == 'off': return []
+        allow = {str(x) for x in (self.allow() or []) if str(x).strip()}
+        if not allow: return []                                    # nobody could be answered: nothing is read (and nothing confirmed away)
+        now = float(self.clock())
+        if now < float(getattr(self, 'hold_until', 0.) or 0.): return []
         try: ups = self.fetch(int(self.st.get('offset') or 0)) or []
+        except Conflict:
+            self.hold_until = now + CONFLICT_HOLD_S; c = self.st.setdefault('conflict', {}); c.update(n=int(c.get('n') or 0) + 1, t=round(now)); self._save()
+            self.log('phone', 'another program reads this Telegram bot (409): the phone waits 5 minutes'); return []
         except Exception as e: self.log('phone fetch', type(e).__name__); return []
         done = []
-        allow = {str(x) for x in (self.allow() or []) if str(x).strip()}
         for u in sorted(ups, key=lambda x: int((x or {}).get('update_id') or 0)):
             uid = int((u or {}).get('update_id') or 0)
             if uid < int(self.st.get('offset') or 0): continue
             self.st['offset'] = uid + 1; self._save()
             msg = (u or {}).get('message') or {}; chat = str(((msg.get('chat') or {}).get('id')) or '')
             text = str(msg.get('text') or '').strip()
+            if chat: self.st['seen'] = dict(chat=chat, t=round(float(self.clock())))
             if not chat or chat not in allow: self.st['ignored'] = int(self.st.get('ignored') or 0) + 1; continue
             cmd = text.split()[0].split('@')[0].lower() if text else ''
             if cmd not in CMDS: continue
@@ -77,4 +93,5 @@ class Phone:
 
     def view(self):
         return dict(mode=self.mode(), n=self.st.get('n') or 0, ignored=self.st.get('ignored') or 0, last=self.st.get('last'), kills=list(self.st.get('kills') or [])[-5:],
-                    would_kills=list(self.st.get('would_kills') or [])[-5:], allowed=len([x for x in (self.allow() or []) if str(x).strip()]))
+                    would_kills=list(self.st.get('would_kills') or [])[-5:], allowed=len([x for x in (self.allow() or []) if str(x).strip()]),
+                    conflict=self.st.get('conflict') if float(getattr(self, 'hold_until', 0.) or 0.) > float(self.clock()) else None)

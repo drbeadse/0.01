@@ -33,15 +33,13 @@ import tradestate as TS, outbox as OBX
 import s2a_scen as SC, s2a_replay as RP
 
 CH = ('state', 'plan', 'safety', 'exch', 'side_size', 'inflight', 'budget', 'cash', 'exposure', 'dup_intent', 'collar', 'flow', 'venue', 'clock', 'envelope', 'pair')
-# every check of the gate on (the states and the collar stay as they are: M2 test 15); spelled out, one line per sub-switch (D3 reads it)
+# every check of the gate on (the states and the collar stay as they are: M2 test 15); spelled out, one line per sub-switch (D3 reads it).
+# Each sub-switch is run off, in shadow and on, in the executor, by tests/test_v011_s2a_fix.py (section L); a table of 'off' values that no
+# test used stood here in the first build and D3 took it for that proof
 ALL_ON = {'gate': 'on',
           'gate.state': 'on', 'gate.plan': 'on', 'gate.safety': 'on', 'gate.exch': 'on', 'gate.side_size': 'on', 'gate.inflight': 'on',
           'gate.budget': 'on', 'gate.cash': 'on', 'gate.exposure': 'on', 'gate.dup_intent': 'on', 'gate.collar': 'on', 'gate.flow': 'on',
           'gate.venue': 'on', 'gate.clock': 'on', 'gate.envelope': 'on', 'gate.pair': 'on'}
-ALL_OFF = {'gate': 'on',
-           'gate.state': 'off', 'gate.plan': 'off', 'gate.safety': 'off', 'gate.exch': 'off', 'gate.side_size': 'off', 'gate.inflight': 'off',
-           'gate.budget': 'off', 'gate.cash': 'off', 'gate.exposure': 'off', 'gate.dup_intent': 'off', 'gate.collar': 'off', 'gate.flow': 'off',
-           'gate.venue': 'off', 'gate.clock': 'off', 'gate.envelope': 'off', 'gate.pair': 'off'}
 OFF = {'gate': 'off', 'states': 'off', 'post_trade': 'off', 'phone': 'off'}
 # V0.11 stage 2, batch S2B (B3) added the collar, the flow brake, the headroom, the venue ladder and the sentinel (each 'shadow' or 'on' by default).
 # This file's claims are about the gate's own checks with those providers absent (its fixture was recorded on the stage-1 code, before them), so
@@ -164,7 +162,8 @@ def sender():
         if mode == 'shadow': GV = b.gate_view(); T_ = (b.st.get('gate') or {}).get('tests') or []; oks = (r1.get('ok'), r2.get('ok'), r3.get('ok'))
     srv.shutdown()
     check('B3. the Trade-permission test, the order-type probe and the execution check each pass the gate (sleeve test) and leave a gate record; with the gate off and in shadow the '
-          'mock exchange receives exactly the same requests', len(reqs['off']) >= 3 and reqs['off'] == reqs['shadow'] and len(T_) >= 3 and {x.get('kind') for x in T_} == {'test'}
+          'mock exchange receives the same number of requests with the same time in force (its "sent" list keeps no more; every parameter of every request is compared with the '
+          'stage-1 recording in tests/test_v011_s2a_fix.py, check N1)', len(reqs['off']) >= 3 and reqs['off'] == reqs['shadow'] and len(T_) >= 3 and {x.get('kind') for x in T_} == {'test'}
           and GV['n'] >= 3, (len(reqs['off']), len(reqs['shadow']), T_[:3], oks))
 
 
@@ -189,9 +188,10 @@ def equivalence():
         for en in (OFF, S2A_SHADOW, ALL_ON):
             r = SC.run(hm, enforce=en, hook=vn)
             if SC.canon(r) != rec: bad.append((key, en and en.get('gate')))
-    check('C2. M2 test 15: with the gate on (and the states and the collar not on), and in shadow and off, the orders, books and halts equal stage 1 under each HALT_BLOCK kind '
-          '(manual, the books, an order the bot did not send, another copy), the orderly exit and each pause (feed, data quality, the exchange not answering, a price pause while the '
-          'core must sell: the exit stays held until it ends) in every halt_mode',
+    check('C2. M2 test 15: with the gate on (and the states and the collar not on), and in shadow and off, the orders, books and halts equal stage 1 under the HALT_BLOCK kinds '
+          'manual, the books (the scenario\'s own balance mismatch) and an order the bot did not send, the orderly exit, and a price pause while the core must sell (the exit stays '
+          'held until it ends), in every halt_mode. The variants named twin, feed, dq and api of this fixture never reached the executor (their hooks were overwritten before the '
+          'step, so they equal the base run); tests/test_v011_s2a_fix.py, check N2, runs those four holds for real against their own stage-1 recording',
           not bad and len(FIX['variants']) == 24, bad)
 
 
@@ -204,7 +204,7 @@ def replay():
     R = [RP.run(cap, rows, enforce=dict(gate='shadow', **B3_OFF)) for cap in (85., 250., 1000.)]; S = RP.summary(R)
     check(f"D1. replay sample ({S['days']} decision-days, the executor itself on V7ns's daily targets at 85, 250 and 1,000 USD, its real chase): 0 legitimate core orders would-denied "
           f"({S['clean']} core orders, {S['waits']} settle waits, which deny nothing); the checks whose provider is missing are n/a, not passes",
-          S['clean'] >= 80 and S['false'] == 0 and all(set(r['na']) >= {'collar', 'dup_intent', 'envelope', 'flow'} for r in R), (S, [x for r in R for x in r['false']][:5]))
+          S['clean'] >= 80 and S['false'] == 0 and S['cuts'] == 0 and all(set(r['na']) >= {'collar', 'dup_intent', 'envelope', 'flow'} for r in R), (S, [x for r in R for x in r['false']][:5]))
     check(f"D2. >= 99% of the injected order faults would-denied before send ({S['caught']} of {S['injected']}: 10x size, a sign flip both ways, a stale target, a duplicate in flight "
           f"and after its fill, an old rule re-activated); an exit is never denied, so a faulty sell that is still an exit is cut to its bound or alerted (counted apart)",
           S['injected'] >= 480 and S['rate'] >= .99 and S['by_fault']['signflip'][0] == S['by_fault']['signflip'][1] and S['by_fault']['size10'][0] == S['by_fault']['size10'][1], S)
@@ -218,7 +218,7 @@ def replay_chase():
     R = [RP.run(cap, rows, enforce=dict(gate='shadow', **B3_OFF), steps=24, fill_from=99, dt=60., drift=.0004, cfg_extra=dict(chase_max_hours=.3, reprice_minutes=5.)) for cap in (85., 250., 1000.)]; S = RP.summary(R)
     check(f"D3. the real chase's child orders on a sample ({S['days']} decision-days, the maker order re-priced and then crossed): 0 legitimate core orders would-denied "
           f"({S['clean']} core orders sent, {S['children']} of them chase children: re-prices and the crossing order; {S['waits']} settle waits), and the injected faults on them "
-          f"caught at the same rate (>= 99%)", S['children'] >= 40 and S['false'] == 0 and S['rate'] >= .99, S)
+          f"caught at the same rate (>= 99%); {S['cuts']} cancel-on-cut records against the core's own resting orders (the mid drifts up under them)", S['children'] >= 40 and S['false'] == 0 and S['cuts'] == 0 and S['rate'] >= .99, S)
 
 
 sect('replay', replay)
@@ -275,10 +275,14 @@ def gate_pure():
     # E4 the n/a rule (test 11)
     na = PT.na_checks({}, set(PL.ENFORCE), {'one_free_usd': True})
     na2 = PT.na_checks({'collar': 'shadow'}, set(PL.ENFORCE) | {'collar'}, {'one_free_usd': False})
+    na3 = PT.na_checks({}, set(PL.ENFORCE), {'plan_parts_gate': False})
     vnone = PT.check(order(qty=.001), ctx0(inputs=dict(risk=dict(fn=lambda: (None, 1.8e9), max_age_s=900., key='block_entries', kind='bool'))))
-    check('E4. the n/a rule (M2 test 11): with M4, M5, M8 and M9 not built, collar, flow, dup_intent and envelope are n/a (decided from the registry, never from an input); a provider '
-          'declared and on is no longer n/a; a stage-0 item switched off makes its check n/a; a deployed provider\'s None denies (G_SAFETY_INPUT), never n/a',
-          set(na) == {'collar', 'flow', 'dup_intent', 'envelope', 'state', 'headroom'} and 'collar' not in na2 and 'cash' in na2 and not vnone['allow'] and vnone['code'] == 'G_SAFETY_INPUT', (na, na2, vnone))
+    check('E4. the n/a rule (M2 test 11): with M4, M5, M8 and M9 not built, collar, flow, dup_intent and envelope are n/a (decided from the registry, never from an input); so is what '
+          'this build has not built (check 7\'s sleeve budgets; the shared per-key points counter, a part of check 13), from the build and never from an input; a provider '
+          'declared and on is no longer n/a; a stage-0 item switched off makes its check n/a, and plan_parts_gate off makes only the parts verdict of check 2 n/a (its freshness '
+          'and the decision id stay); a deployed provider\'s None denies (G_SAFETY_INPUT), never n/a',
+          set(na) == {'collar', 'flow', 'dup_intent', 'envelope', 'state', 'headroom', 'budget', 'points_shared'} and 'collar' not in na2 and 'cash' in na2 and 'plan_parts' in na3 and 'plan' not in na3
+          and 'plan_parts' not in na and not vnone['allow'] and vnone['code'] == 'G_SAFETY_INPUT', (na, na2, na3, vnone))
     # E5 check 2 follows stage 0 (test 12)
     pb = lambda **p: ctx0(parts_bad=p)
     r = dict(lessons=PT.check(order(qty=.001), pb(lessons='failed'))['allow'], alloc=PT.check(order(qty=.001), pb(alloc='failed'))['allow'],
@@ -570,13 +574,13 @@ def states():
                     n = TS.transition(s, e, c, own)
                     if n not in TS.STATES: bad.append((s, e, c, own, n)); continue
                     auto_looser = TS.RANK[n] < TS.RANK[s] and not own and e not in ('owner_resume',)
-                    if auto_looser and not (s == TS.REDUCING and e == 'clear' and TS.kind_of(c) == 'integrity'): bad.append(('looser', s, e, c))
+                    if auto_looser and not (s == TS.REDUCING and e == 'clear' and TS.kind_of(c) in ('integrity', 'twin')): bad.append(('looser', s, e, c))
                     if s in (TS.HALTED, TS.STOPPED) and e == 'clear' and n != s: bad.append(('halt ended by itself', s, c))
                     if e == 'owner_resume' and not own and n != s: bad.append(('resume without the owner', s))
     ex = all(TS.allows(s, 'exit') for s in (TS.ACTIVE, TS.REDUCING, TS.HALTED)) and not TS.allows(TS.STOPPED, 'exit') and all(TS.allows(s, 'liq') and TS.allows(s, 'cancel') for s in TS.STATES)
     ra = [TS.allows(s, 'risk') for s in TS.STATES]
     check('H1. the transition table, exhaustive (every state x event x cause x owner): no automatic move toward more risk except the bounded automatic resume of a data-integrity '
-          'REDUCING; HALTED and STOPPED never end by themselves; a resume needs the owner; an unknown cause is a money-rule REDUCING (fail closed); exits pass in ACTIVE, REDUCING and '
+          'REDUCING and the end of another copy\'s REDUCING by S0-11\'s own rule; HALTED and STOPPED never end by themselves; a resume needs the owner; an unknown cause is a money-rule REDUCING (fail closed); exits pass in ACTIVE, REDUCING and '
           'HALTED (STOPPED keeps the owner\'s stop: only the emergency sale and cancels); risk-adding orders only in ACTIVE; another copy (twin) is a REDUCING, never HALTED; the '
           'expectation floor is no cause (a drawdown entry brake)',
           not bad and ex and ra == [True, False, False, False] and TS.assign(['feed', 'balance'])[0] == TS.REDUCING and TS.assign(['manifest'])[0] == TS.HALTED and TS.assign(['zzz'])[0] == TS.REDUCING
@@ -609,11 +613,12 @@ def states():
     E = mk(dict(gate='shadow')); b = E.bot
     E.comp(E.plan); E.step(1); s0 = b.states_view()['state']
     b.px_live = (E.P[0], E.T[0] - 7200.); b.st['pauses']['feed'] = 'x'; b._states_step(); s1 = b.states_view()
-    b.st['pauses'].pop('feed'); b._states_step(); s2 = b.states_view()
+    b.st['pauses'].pop('feed'); b._states_step(); s2a = b.states_view(); E.T[0] += 901; b._states_step(); s2 = b.states_view()
     acts = [b.restart_note('executor', 'exception') for _ in range(4)]
     b._states_step(); s3 = b.states_view(); recs = [x['code'] for x in blocks(b)]
-    check('H3. the executor\'s record (states shadow): a pause is a would-transition to REDUCING (state_would) and back; the restart budget lets 3 restarts through and the 4th '
-          'escalates (restart_budget_would, a data-integrity REDUCING); nothing is enforced', s0 == 'ACTIVE' and s1['state'] == 'REDUCING' and s1['causes'] == ['feed'] and s2['state'] == 'ACTIVE'
+    check('H3. the executor\'s record (states shadow): a pause is a would-transition to REDUCING (state_would); when the pause ends the record stays REDUCING for T_clear (15 '
+          'minutes) and then resumes by itself; the restart budget lets 3 restarts through and the 4th escalates (restart_budget_would, a data-integrity REDUCING); nothing is '
+          'enforced', s0 == 'ACTIVE' and s1['state'] == 'REDUCING' and s1['causes'] == ['feed'] and s2a['state'] == 'REDUCING' and s2['state'] == 'ACTIVE' and s2['resumes_left'] == 1
           and acts == ['restart', 'restart', 'restart', 'escalate'] and s3['state'] == 'REDUCING' and 'restart_budget' in s3['causes'] and 'state_would' in recs and 'restart_budget_would' in recs
           and not s3['enforced'], (s0, s1, s2, acts, s3))
     # H4 the automatic-resume cap
@@ -621,10 +626,17 @@ def states():
     check('H4. the automatic-resume cap (N_resume 2 a rolling day, T_clear 15 minutes): a data-integrity REDUCING resumes by itself after its cause cleared for T_clear, at most N_resume times; '
           'the next one needs the owner', ok1 == (True, None) and ok2 == (False, 'needs_owner') and ok3 == (False, 'wait_clear'))
     E = mk(dict(gate='shadow')); b = E.bot; E.step(1)
+    seq = []
     for i in range(3):
-        b.st['pauses']['feed'] = 'x'; b._states_step(); b.st['pauses'].pop('feed'); E.T[0] += 60; b._states_step()
-    rc = [x for x in blocks(b) if x['code'] == 'resume_cap_would']
-    check('H5. in the executor: the third data-integrity episode of the day is recorded as waiting for the owner (resume_cap_would); the page shows the resumes left', bool(rc) and b.states_view()['resumes_left'] == 0, (rc, b.states_view()))
+        b.st['pauses']['feed'] = 'x'; b._states_step(); b.st['pauses'].pop('feed'); E.T[0] += 60; b._states_step(); E.T[0] += 901; b._states_step(); seq.append(b.states_view()['state'])
+    rc = [x for x in blocks(b) if x['code'] == 'resume_cap_would']; v5 = b.states_view()
+    E.T[0] += 3600; b._states_step(); v5b = b.states_view()                 # an hour later, no cause, no owner: still waiting
+    b.not_trading_reason = lambda: None                                     # (the harness's paper venue has no key file: resume() would answer "no keys")
+    r5 = b.resume(); b._states_step(); v5c = b.states_view()                # the owner's resume (the page's button) is the consent ticket
+    check('H5. in the executor: each data-integrity episode resumes by itself 15 minutes after its cause is gone, twice in a rolling day; the third is recorded as waiting for the '
+          'owner (resume_cap_would) and the record stays REDUCING, also an hour later, until the owner\'s resume; the page shows the resumes left and the wait',
+          seq == ['ACTIVE', 'ACTIVE', 'REDUCING'] and len(rc) == 1 and v5['resumes_left'] == 0 and (v5['wait'] or {}).get('why') == 'resume_cap' and v5b['state'] == 'REDUCING'
+          and r5.get('ok') and v5c['state'] == 'ACTIVE' and v5c['wait'] is None, (seq, rc, v5, v5b['state'], r5, v5c['state']))
     E = mk(dict(OFF)); b = E.bot; E.step(2); b.st['pauses']['feed'] = 'x'; b._states_step()
     check('H6. states off: no state record at all (stage 1)', not b.st.get('tstate') and b.restart_note('executor') is None)
     # H6b the hang check never waits for the account's lock (a hung step holds it): the engine's supervisor stays free
@@ -884,7 +896,9 @@ def ci_bots():
     G = GR.check(os.path.join(here, '..'))
     blk = [f for f in G if f.get('block')]; unc = sorted(f['where'] for f in G if f['rule'] == 'fault_uncovered')
     check('K3. D4 on the tree: every gate code is registered, every fault class of the gate\'s registry has a check (the ones whose check is n/a in this build are listed as uncovered: '
-          'duplicate intent and the envelope; the collar and the flow brake are built since S2B), every new switch is documented', not blk and set(unc) == {'dup_intent_after_restart', 'unapproved_route', 'envelope_breach'}, (blk[:3], unc))
+          'duplicate intent and the envelope; the collar and the flow brake are built since S2B; a sleeve over its budget is caught by the headroom part of check 9, check 7\'s own '
+          'mapping is not built), every new switch is documented', not blk and set(unc) == {'dup_intent_after_restart', 'unapproved_route', 'envelope_breach'}
+          and PT.FAULTS['over_budget'] == ('exposure', 'G_HEADROOM'), (blk[:3], unc))
     G2 = GR.check(os.path.join(here, '..'), lb_src=src('livebot.py') + "\n        self._block('zzz_unregistered_code', 'x')\n")
     G3 = GR.check(os.path.join(here, '..'), lb_src=src('livebot.py') + "\n        self._event('skip', 'x', code='zzz_event_code')\n")
     check('K4. D4 has power: an unregistered _block code and an unregistered _event(..., code=) code in a fixture are findings', any(f['where'] == 'zzz_unregistered_code' for f in G2) and any(f['where'] == 'zzz_event_code' for f in G3))

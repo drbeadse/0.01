@@ -143,7 +143,7 @@ function stateText(k,s){
  if(k=='route_accept')return s.waiting?s.waiting+' ממתינות':'אין הצעות';
  if(k=='autonomy')return 'רמה '+(s.level||0);
  if(k=='gate_states'){const g=s.gate||{},t=s.states||{},m=s.monitors||{},w=Object.values(g.would||{}).reduce((a,b)=>a+b,0),d=Object.values(g.deny||{}).reduce((a,b)=>a+b,0),na=Object.keys(g.na||{});
-  return 'שער: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[g.mode]||g.mode||'—')+' · '+w+' היו נדחות'+(d?' · '+d+' נדחו':'')+(na.length?' · לא רלוונטי: '+na.join(', '):'')+' · מצב מסחר (רישום): '+(t.he||'—')+((t.causes||[]).length?' ('+t.causes.join(', ')+')':'')+(t.resumes_left!=null?' · חידושים שנשארו '+t.resumes_left:'')+' · יציאות שלא יצאו בזמן: '+(m.pages||0)
+  return 'שער: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[g.mode]||g.mode||'—')+' · '+w+' היו נדחות'+(d?' · '+d+' נדחו':'')+(na.length?' · לא רלוונטי: '+na.join(', '):'')+' · מצב מסחר (רישום): '+(t.he||'—')+((t.causes||[]).length?' ('+t.causes.join(', ')+')':'')+(t.wait?' · היה ממתין לחידוש שלך ("המשך מסחר" בדף החשבון הוא האישור)':'')+(t.resumes_left!=null?' · חידושים שנשארו '+t.resumes_left:'')+' · יציאות שלא יצאו בזמן: '+(m.pages||0)
   /* V0.11 stage 2 (S2B): the collar, the venue ladder, the flow brake and the headroom (records) */
   +(()=>{const c=s.collar||{},f=s.flow||{},h=s.headroom||{},v=c.venue||{},fl=v.flags||{},on=Object.keys(fl).filter(k=>fl[k]&&!k.includes('_'));
    return (c.mode?' · רצועת מחיר: '+({shadow:'צל',on:'אוכפת',off:'כבויה'}[c.mode]||c.mode)+(c.w2_bp!=null?' ('+c.w2_bp+' נ״ב)':''):'')+(v.mode&&v.mode!='off'?' · סולם הזירה: '+(on.length?on.join(', '):'תקין'):'')

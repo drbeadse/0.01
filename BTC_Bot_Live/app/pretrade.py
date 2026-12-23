@@ -49,9 +49,14 @@ first denial wins; every code is registered in gapaudit.GATES):
   15 envelope    G_ENVELOPE / G_NO_APPROVAL (M9, T3): n/a until enforce.envelope exists
   16 pair        G_PAIR: any pair other than BTC-USD, always
 
-A check whose providing mechanism is absent from the switch registry in this build, or set 'off', or whose stage-0 item is missing, is
-'n/a' (ctx['na'] names them, decided from the registry and the build by na_checks(), never from an input's value). Once a provider is
-deployed, its missing input denies (check 3). Exits, protective orders and the owner's emergency sale skip every check except the pair,
+A check whose providing mechanism is absent from the switch registry in this build, or set 'off', or whose stage-0 item is missing, or
+that this build has not built (NOT_BUILT), is 'n/a' (ctx['na'] names them, decided from the registry and the build by na_checks(), never
+from an input's value); so is a check whose own sub-switch (enforce.gate.<check>) is off. A part of a check can be n/a on its own: the
+parts verdict of check 2 while stage 0's plan_parts_gate is off (its freshness and the decision-id match stay), the headroom of check 9,
+the shared per-key points counter of check 13 (not built: the points this process used are counted, the guardian's and the engine's
+calls on the same key are not seen). A code whose check is n/a is never a finding: _out() drops it, wherever it was raised. Once a
+provider is deployed, its missing input denies (check 3). LiveBot._send is the one sender of the spot orders; the margin account's
+positions (margin.py, the legacy API with its own switches) do not pass this gate. Exits, protective orders and the owner's emergency sale skip every check except the pair,
 the venue's physical limits and the exchange's plain minimum; manual (page) and test orders skip the plan checks (2, 5, 7) and test orders
 are capped at about 1.1 x the exchange minimum. The gate never creates, enlarges or flips an order and never raises a buy's price."""
 import math
@@ -65,7 +70,10 @@ CHECKS = ('state', 'plan', 'safety', 'exch', 'side_size', 'inflight', 'budget', 
 # the mechanism each check needs besides the gate itself (an enforce key) and the stage-0 item it reuses (a live.safety switch): n/a when the
 # key is not declared in the registry of this build or is 'off', or the stage-0 switch is off (the item is then as if not merged)
 PROVIDER = dict(state='states', dup_intent='intent_ids', collar='collar', flow='flow_brake', envelope='envelope', headroom='headroom')
-STAGE0 = dict(cash='one_free_usd', exch='fit_min', plan='plan_parts_gate')
+STAGE0 = dict(cash='one_free_usd', exch='fit_min', plan_parts='plan_parts_gate')      # plan_parts: only the parts verdict of check 2 (its freshness and the decision id need no stage-0 item)
+# what this build has not built (decided from the build, never from an input's value): check 7's own mapping of the sleeve budgets (a sleeve's
+# budget is a hard cap of check 9's headroom part meanwhile), and the per-key points counter shared by every process that uses the key
+NOT_BUILT = dict(budget='sleeve_budgets', points_shared='shared_points_counter')
 # V0.11 S2B: a code whose mechanism has its own enforce key is enforced only when that key is 'on' too (the weakest of the gate, the check's
 # sub-switch and the mechanism's own switch decides; 'headroom' is a part of check 9 with a provider of its own)
 CODE_PROVIDER = dict(G_COLLAR_TOUCH='collar', G_COLLAR_REF='collar', G_VELOCITY='collar', G_STALE_QUOTE='collar', G_FLOW='flow_brake', G_CONSERVATION='flow_brake', G_HEADROOM='headroom')
@@ -97,15 +105,17 @@ def _num(x):
 
 
 def na_checks(enforce, declared, stage0=None):
-    """the checks that are n/a in this build: their provider (an enforce key) is not declared in the switch registry or is 'off', or the
-    stage-0 item they reuse is switched off. enforce: the config's enforce section; declared: the enforce keys of policy.ENFORCE;
-    stage0: {live.safety key: value}. Decided from the registry and the build only, never from an input's value."""
+    """the checks (and parts of checks) that are n/a in this build: their provider (an enforce key) is not declared in the switch
+    registry or is 'off', or the stage-0 item they reuse is switched off, or this build has not built them (NOT_BUILT). enforce: the
+    config's enforce section; declared: the enforce keys of policy.ENFORCE; stage0: {live.safety key: value}. Decided from the registry
+    and the build only, never from an input's value."""
     out = {}; e = enforce or {}; s0 = stage0 or {}
     for c, k in PROVIDER.items():
         if k not in (declared or ()): out[c] = 'provider_absent:' + k
         elif str(e.get(k, 'off')) == 'off': out[c] = 'provider_off:' + k
     for c, k in STAGE0.items():
         if k in s0 and s0[k] is False: out[c] = 'stage0_off:' + k
+    for c, k in NOT_BUILT.items(): out.setdefault(c, 'not_built:' + k)
     return out
 
 
@@ -232,10 +242,14 @@ def _round_allow(gap_abs, qty, px, side, held, lim, min_buffer):
 
 def cut_list(sleeve, ctx):
     """cancel-on-cut (D8.2's owner note): the resting buys of a sleeve to cancel, newest first, until P_risk <= explained + 1 lot. Empty
-    when the sleeve has no explained quantity, or is within it."""
+    when the sleeve has no explained quantity, or is within it. The explained quantity here is E['cut'] when given: what the size check
+    credits the sleeve's resting orders, i.e. the larger of the target at the current price and the decision-time target of each live
+    chase of the current decision. A target is cut by a decision, not by the price moving under an order that was sized right: with the
+    current price alone, a rise while a core buy rests would cancel the core's own legitimate order, which the chase then places again."""
     E = (ctx.get('explained') or {}).get(sleeve)
     if not E or _num(E.get('buy')) is None: return []
-    lot = float(ctx.get('lot1', LOT)); over = p_risk(sleeve, ctx, hi=False) - (float(E['buy']) + lot)
+    tgt = float(E['buy']) if _num(E.get('cut')) is None else max(float(E['buy']), float(E['cut']))
+    lot = float(ctx.get('lot1', LOT)); over = p_risk(sleeve, ctx, hi=False) - (tgt + lot)
     if over <= TOL: return []
     rs = sorted([o for o in ctx.get('orders') or () if o.get('sleeve') == sleeve and o.get('side') == 'buy' and not o.get('final') and not o.get('external')],
                 key=lambda o: -(_num(o.get('placed')) or 0.))
@@ -335,8 +349,9 @@ def _check(order, ctx):
             age = _num(c.get('plan_age_s')); mx = _num(c.get('plan_max_age_s'))
             if age is None: deny('G_PLAN_STALE', 'אין תוכנית')
             elif mx is not None and mx > 0 and age > mx: deny('G_PLAN_STALE', f'התוכנית בת {age / 60:.0f} דקות')
-            for k_, v_ in sorted((c.get('parts_bad') or {}).items()):
-                if part_blocks(k_, sl, c): deny('G_PLAN_PART', f'{k_}: {v_}')
+            if 'plan_parts' not in na:              # the parts verdict alone waits for stage 0's plan_parts_gate (S0-13, S0-15)
+                for k_, v_ in sorted((c.get('parts_bad') or {}).items()):
+                    if part_blocks(k_, sl, c): deny('G_PLAN_PART', f'{k_}: {v_}')
         if E is not None and E.get('decision') is not None and o.get('decision') is not None and str(o['decision']) != str(E['decision']):
             deny('G_PLAN_STALE', f"יעד ישן: החלטה {o['decision']} במקום {E['decision']}")
     # 5 / 6: plan-bounded side and size on the in-flight projections
@@ -448,10 +463,12 @@ CODE_CHECK = dict(G_HALTED='state', G_REDUCING='state', G_PLAN_STALE='plan', G_P
 HE['G_STOP_INV'] = 'עצירות מכירה מעבר לביטקוין הפנוי בבורסה'
 # the fault registry (D4): every order-level fault class the design names, the check that catches it and its code. tools/ci/gapreg.py checks
 # that each one has a check of this gate, and lists as uncovered the ones whose check is n/a in this build (its provider is not built yet).
+# over_budget: check 7's own mapping of the sleeve budgets (G_SLEEVE_BUDGET) is not built (NOT_BUILT); a sleeve's budget is caught as a hard
+# cap by the headroom part of check 9 (G_HEADROOM, enforce.headroom), so that is the check the registry names for it.
 FAULTS = dict(size10=('side_size', 'G_SIZE'), signflip_buy=('side_size', 'G_SIDE'), signflip_sell=('side_size', 'G_SIDE'), stale_target=('plan', 'G_PLAN_STALE'),
               dup_inflight=('inflight', 'G_SIZE'), dup_settled=('side_size', 'G_SIDE'), old_rule=('side_size', 'G_SIDE'), safety_input=('safety', 'G_SAFETY_INPUT'),
               plan_stale=('plan', 'G_PLAN_STALE'), plan_part_failed=('plan', 'G_PLAN_PART'), below_min=('exch', 'G_EXCH_MIN'), raw_market=('exch', 'G_TYPE'),
-              over_budget=('budget', 'G_SLEEVE_BUDGET'), no_cash=('cash', 'G_CASH'), over_cap=('exposure', 'G_EXPOSURE_CAP'), target_cut_resting=('inflight', 'G_CUT'),
+              over_budget=('exposure', 'G_HEADROOM'), no_cash=('cash', 'G_CASH'), over_cap=('exposure', 'G_EXPOSURE_CAP'), target_cut_resting=('inflight', 'G_CUT'),
               stop_over_free=('inflight', 'G_STOP_INV'), late_fill_after_cancel=('inflight', 'G_SETTLE'), open_cap=('venue', 'G_OPEN_CAP'), points=('venue', 'G_RATE'),
               clock_skew=('clock', 'G_CLOCK'), other_pair=('pair', 'G_PAIR'), state_reducing=('state', 'G_REDUCING'),
               dup_intent_after_restart=('dup_intent', 'G_DUP_INTENT'), price_off_band=('collar', 'G_COLLAR_REF'), stale_quote=('collar', 'G_STALE_QUOTE'),
@@ -472,7 +489,7 @@ def _venue(o, c, kind, ra, deny, notes, na):
     n = c.get('open_n')
     if _num(n) is not None and int(n) >= int(c.get('open_cap', P['open_cap'])):
         if kind == 'exit':
-            rs = sorted([x for x in c.get('orders') or () if x.get('side') == 'buy' and not x.get('final') and not x.get('external') and x.get('sleeve') not in SLEEVES_OWNER],
+            rs = sorted([x for x in c.get('orders') or () if x.get('side') == 'buy' and not x.get('final') and not x.get('external') and not x.get('lost') and x.get('sleeve') not in SLEEVES_OWNER],
                         key=lambda x: _num(x.get('placed')) or 0.)
             if rs: first = rs[0].get('cid'); notes.append(('G_OPEN_CAP', 'יציאה ב-20 פקודות: הפקודה המוסיפה סיכון הוותיקה בוטלה קודם'))
             else: deny('G_OPEN_CAP', 'יציאה חסומה פיזית: 20 פקודות פעילות ואף אחת לא מוסיפה סיכון')
@@ -640,7 +657,10 @@ def k_children(wait_h, retries=2, slices=1, post_resend=1, slack=2):
 
 
 def _out(codes, notes, na, kind, ra, is_exit, cut, first, wait, pv=None):
-    r = _out0(codes, notes, na, kind, ra, is_exit, cut, first, wait); r['prov'] = list(pv or []); return r
+    # a code whose check is n/a (its provider absent or off, its own sub-switch off, not built) is never a finding, wherever it was raised:
+    # 'off' means not evaluated, so nothing of that check is denied, recorded as a would-deny or noted
+    live_ = lambda xs: [x for x in xs if CODE_CHECK.get(x[0]) not in na]
+    r = _out0(live_(codes), live_(notes), na, kind, ra, is_exit, cut, first, live_(wait)); r['prov'] = live_(list(pv or [])); return r
 
 
 def _out0(codes, notes, na, kind, ra, is_exit, cut, first, wait):

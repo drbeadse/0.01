@@ -239,8 +239,11 @@ pure function assign() of the causes, and transition() is the exhaustive transit
 'on' waits for the owner's decision C9(a)) and enforce.integrity_mode is 'stage0', nothing here decides an order: LiveBot._states_step
 records the state the policy would assign (a would_transition record, kind 'would'), and the stage-0 halt, pause, kill-switch, S0-11 and
 S0-17 paths decide every order exactly as before. RestartBudget is D9.2's restart budget (R restarts in T seconds per loop; the failure that
-would need restart R + 1 escalates to a data-integrity REDUCING, exits allowed); resume_allowed() is the automatic-resume cap (N_resume per
-rolling 24 h after the cause cleared for T_clear; the next resume needs the owner). Money-rule causes never resume by themselves."""
+would need restart R + 1 escalates to a data-integrity REDUCING, exits allowed; the cause is gone when the loop completes a step again);
+resume_allowed() is the automatic-resume cap (N_resume per rolling 24 h after the cause cleared for T_clear; the next resume needs the
+owner). Money-rule causes never resume by themselves. record_step() is the record itself with those time rules: a cause that stage 0
+no longer names stays held until the policy would release it (T_clear and the cap for a data-integrity cause, the owner's resume for a
+money-rule or halt cause), so the record shows what the policy would hold, not only what stage 0 names at this moment."""
 ACTIVE, REDUCING, HALTED, STOPPED = 'ACTIVE', 'REDUCING', 'HALTED', 'STOPPED'
 STATES = (ACTIVE, REDUCING, HALTED, STOPPED)
 RANK = {ACTIVE: 0, REDUCING: 1, HALTED: 2, STOPPED: 3}
@@ -273,9 +276,9 @@ def kind_of(c): return CAUSES.get(c, ('money', REDUCING))[0]
 
 def transition(state, event, cause=None, owner=False):
     """the transition table: the next state for (state, event). Events: 'cause' (a cause appears), 'clear' (a cause cleared; an automatic
-    resume only for an integrity cause, owner=False), 'owner_resume' (a consent ticket), 'owner_stop', 'owner_kill'. An automatic
-    transition never moves toward more risk except the bounded automatic resume of a data-integrity REDUCING; HALTED and STOPPED never end
-    by themselves."""
+    resume only for an integrity cause and for another copy, whose REDUCING ends by S0-11's own rule: owner=False), 'owner_resume' (a
+    consent ticket), 'owner_stop', 'owner_kill'. An automatic transition never moves toward more risk except the bounded automatic
+    resume of a data-integrity REDUCING and the end of a twin episode; HALTED and STOPPED never end by themselves."""
     if state not in STATES: return state
     if event == 'owner_stop': return STOPPED
     if event == 'owner_kill': return STOPPED          # until C9(a) maps /kill to HALTED, the owner's kill is today's stop
@@ -284,7 +287,7 @@ def transition(state, event, cause=None, owner=False):
         s = CAUSES.get(cause, ('money', REDUCING))[1]
         return s if RANK[s] > RANK[state] else state
     if event == 'clear':
-        if state == REDUCING and kind_of(cause) == 'integrity' and not owner: return ACTIVE
+        if state == REDUCING and kind_of(cause) in ('integrity', 'twin') and not owner: return ACTIVE
         if state == REDUCING and owner: return ACTIVE
         return state
     return state
@@ -301,10 +304,14 @@ def allows(state, order_kind):
 
 
 class RestartBudget:
-    """D9.2: an OTP-style restart budget per supervised loop. failed(loop, t) counts a failure (an exception escaping a step, or a hang that
-    watch() found); while fewer than R restarts happened within T seconds the loop is restarted ('restart'); the failure that would need
-    restart R + 1 inside T escalates ('escalate': the account would go to a data-integrity REDUCING, exits allowed) and the loop is left as
-    it is (a later failure is 'escalated'). ok(loop, t) records a completed step. State is a plain dict, persisted with the guard state."""
+    """D9.2: an OTP-style restart budget per supervised loop. failed(loop, t) counts a failure (an exception escaping a step, a restart of
+    the loop's thread, or a hang that watch() found); while fewer than R restarts happened within T seconds the loop is restarted
+    ('restart'); the failure that would need restart R + 1 inside T escalates ('escalate': the account would go to a data-integrity
+    REDUCING, exits allowed) and the loop is left as it is (a later failure is 'escalated'). ok(loop, t) records a completed step; a
+    completed step of the escalated loop ends the escalation (the cause is gone: the loop works again; M3's T_clear and its cap on
+    automatic resumes decide when the state follows), and so does the owner (owner_clear). started(t) is a process start: every loop's
+    hang clock starts then, and the start itself is no failure (the time stamps of the process before say nothing about this one).
+    State is a plain dict, persisted with the guard state."""
 
     def __init__(self, R=3, T=600., hang_s=90., state=None):
         self.R = int(R); self.T = float(T); self.hang_s = float(hang_s)
@@ -313,14 +320,28 @@ class RestartBudget:
 
     def _L(self, n): return self.s['loops'].setdefault(str(n), dict(last_ok=None, restarts=[], fails=0))
 
-    def ok(self, loop, t): self._L(loop)['last_ok'] = float(t)
+    def started(self, t, loops=None):
+        """a process start, or the whole process woke after standing still: the hang clocks start now. loops (given): the supervised
+        loops of this build; a loop of any other name in a persisted state is dropped (nothing reports its steps, so it could only
+        ever look hung)."""
+        if loops is not None:
+            for n in [n for n in self.s['loops'] if n not in loops]: self.s['loops'].pop(n, None)
+            for n in loops: self._L(n)
+        for L in self.s['loops'].values(): L['last_ok'] = float(t)
+
+    def ok(self, loop, t):
+        self._L(loop)['last_ok'] = float(t)
+        e = self.s.get('escalated')
+        if e and str(e.get('loop')) == str(loop):
+            self.s['escalated'] = None; self.s['cleared'] = dict(t=round(float(t), 3), loop=str(loop), by='ok', since=e.get('t'))
 
     def failed(self, loop, t, why='exception'):
-        L = self._L(loop); t = float(t); L['fails'] = int(L.get('fails') or 0) + 1
+        L = self._L(loop); t = float(t); L['fails'] = int(L.get('fails') or 0) + 1; L['last_fail'] = round(t, 3)
         L['restarts'] = [x for x in L.get('restarts') or [] if x > t - self.T]
         if len(L['restarts']) >= self.R:
-            if self.s.get('escalated') is None: self.s['escalated'] = dict(t=round(t, 3), loop=str(loop), why=str(why)[:120], n=len(L['restarts']))
-            return 'escalated' if self.s['escalated'].get('t') != round(t, 3) else 'escalate'
+            if self.s.get('escalated') is None:
+                self.s['escalated'] = dict(t=round(t, 3), loop=str(loop), why=str(why)[:120], n=len(L['restarts'])); return 'escalate'
+            return 'escalated'
         L['restarts'].append(t); L['last_ok'] = t
         return 'restart'
 
@@ -332,7 +353,11 @@ class RestartBudget:
             if float(t) - float(L['last_ok']) > self.hang_s: out.append((n, self.failed(n, t, 'hang')))
         return out
 
-    def owner_clear(self): self.s['escalated'] = None; [L.update(restarts=[]) for L in self.s['loops'].values()]
+    def owner_clear(self, t=None):
+        """the owner's resume ends an escalation and gives every loop a full budget again"""
+        e = self.s.get('escalated'); self.s['escalated'] = None
+        for L in self.s['loops'].values(): L.update(restarts=[])
+        if e: self.s['cleared'] = dict(t=None if t is None else round(float(t), 3), loop=e.get('loop'), by='owner', since=e.get('t'))
 
     def escalated(self): return self.s.get('escalated')
 
@@ -362,3 +387,73 @@ def stage0_causes(st, pauses=None, entry_fresh=None):
     for k in (pauses if pauses is not None else (s.get('pauses') or {})):
         if k in ('feed', 'plan', 'dq', 'price', 'api', 'guards'): out.add(k)
     return out
+
+
+SELF_END = ('owner', 'owner_approval', 'twin')      # kinds whose end stage 0 itself carries (see record_step)
+
+
+def record_step(R, present, now, n_resume=2, t_clear=900., owner_resume=False, owner_cleared=(), window_s=86400.):
+    """M3's record, one step (enforce.states 'shadow'): the state the policy would assign, with the policy's own time rules. The stage-0
+    paths decide every order; this is what would be decided. R is the record's plain dict, kept by the caller and persisted with the books:
+      held     {cause: dict(kind, since, cleared)}: every cause the policy still holds: the ones named now (cleared None) and the ones
+               that are gone in stage 0 but not yet released
+      resumes  [t] of the automatic resumes (a REDUCING ended with no owner) inside the rolling window
+      wait     None, or dict(since, why, causes): the record waits for the owner. why 'resume_cap': the automatic resumes of the window
+               are spent; 'owner_ticket': a money-rule or halt cause ended in stage 0 with no consent of the owner
+    present: the causes named now (stage 0's halts and pauses, the persisted guard state, the restart budget). owner_resume: the owner
+    resumed trading since the last step (his consent ticket: the page's resume). owner_cleared: guard causes the owner himself lifted.
+    A cause that is no longer named is released by the rule of its kind (transition() is the rule book):
+      integrity              by itself once it has been gone for t_clear seconds. When that release ends the REDUCING (nothing else is
+                             held) it is an automatic resume: at most n_resume in any window_s; the next one waits for the owner, and
+                             keeps waiting (held, marked denied) whatever else comes and goes, until the owner resumes
+      twin                   with stage 0: S0-11's own rule (30 minutes after the other copy's last new order, or the owner's phrase)
+      owner, owner_approval  with stage 0: the end is the owner's own act (his resume after his stop, his orderly exit's window, his
+                             approval of a manifest)
+      money, halt            only by the owner (owner_resume, or owner_cleared naming it)
+    Returns this step's events [(ev, [causes], extra)]: 'cause' (named now), 'clear' (gone in stage 0), 'release' (no longer held),
+    'auto_resume', 'owner_resume', 'needs_owner'; sets R['state'] and R['why_c'] (the held causes of that state)."""
+    now = float(now); ev = []
+    H = R.get('held')
+    if not isinstance(H, dict): H = R['held'] = {}
+    pres = set(present or ())
+    for c in sorted(pres):
+        h = H.get(c)
+        if h is None: H[c] = dict(kind=kind_of(c), since=round(now, 3), cleared=None); ev.append(('cause', [c], {}))
+        elif h.get('cleared') is not None: h['cleared'] = None; ev.append(('cause', [c], dict(again=True)))
+    for c in sorted(set(H) - pres):
+        if H[c].get('cleared') is None: H[c]['cleared'] = round(now, 3); ev.append(('clear', [c], {}))
+    gone = sorted(c for c in H if c not in pres)
+    if owner_resume:
+        for c in gone: H.pop(c, None)
+        if gone or R.get('wait'): ev.append(('owner_resume', gone, {}))
+        R['wait'] = None; gone = []
+    for c in gone:
+        if H[c].get('kind') in SELF_END or c in (owner_cleared or ()):
+            k = H.pop(c).get('kind'); ev.append(('release', [c], dict(by='stage0' if k in SELF_END else 'owner')))
+    ready = sorted(c for c in H if c not in pres and H[c].get('kind') == 'integrity' and not H[c].get('denied') and now - float(H[c].get('cleared') or now) >= float(t_clear))
+    if ready:
+        if all(c in ready for c in H):
+            R['resumes'] = [x for x in (R.get('resumes') or []) if now - float(x) < float(window_s)]
+            ok, _ = resume_allowed(R['resumes'], now, max(float(H[c]['cleared']) for c in ready), n_resume, t_clear, window_s)
+            if ok and all(transition(REDUCING, 'clear', c, owner=False) == ACTIVE for c in ready):
+                for c in ready: H.pop(c, None)
+                R['resumes'].append(round(now, 3)); ev.append(('auto_resume', ready, dict(n=len(R['resumes']))))
+            else:
+                for c in ready: H[c]['denied'] = True
+        else:
+            for c in ready: H.pop(c, None); ev.append(('release', [c], dict(by='t_clear')))
+    # a cause the cap denied waits for the owner from then on: no later step resumes it by itself (not another cause coming and going beside
+    # it, not the rolling window making room again, not a restart of the bot)
+    denied = sorted(c for c in H if c not in pres and H[c].get('denied'))
+    stuck = sorted(c for c in H if c not in pres and H[c].get('kind') not in ('integrity',) + SELF_END)
+    if stuck or denied:
+        why = 'owner_ticket' if stuck else 'resume_cap'; cz = sorted(set(stuck) | set(denied)); w = R.get('wait')
+        if not isinstance(w, dict): R['wait'] = dict(since=round(now, 3), why=why, causes=cz); ev.append(('needs_owner', cz, dict(why=why)))
+        else:
+            fresh_ = [c for c in cz if c not in (w.get('causes') or [])]
+            w.update(why=why, causes=cz)
+            if fresh_: ev.append(('needs_owner', fresh_, dict(why='owner_ticket' if any(c in stuck for c in fresh_) else 'resume_cap')))
+    else: R['wait'] = None
+    st, why_c = assign(list(H))
+    R['state'] = st; R['why_c'] = sorted(why_c)
+    return ev

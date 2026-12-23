@@ -392,9 +392,15 @@ def phone_allow():
     a_=conf.get('telegram_allow_chats')
     if isinstance(a_,list) and a_: return [str(x) for x in a_]
     return [str(conf.get('telegram_chat_id'))] if conf.get('telegram_chat_id') else []
+TG_UPD=threading.Lock()      # V0.11 S2A fix round: one getUpdates at a time on the bot's token (Telegram answers 409 to a second one): the phone loop's long poll and the setup's chat discovery
+PHONE_POLL_S=10              # the long poll's wait (the lock is held that long at most, so the setup's chat discovery waits no longer)
 def phone_fetch(off_):
     if not conf.get('telegram_token'): return []
-    o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/getUpdates?offset={int(off_)}&timeout=20"),timeout=30).read() or b'{}')
+    with TG_UPD:
+        try: o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/getUpdates?offset={int(off_)}&timeout={PHONE_POLL_S}"),timeout=PHONE_POLL_S+10).read() or b'{}')
+        except urllib.error.HTTPError as e_:
+            if e_.code==409: raise PHN.Conflict()          # another program reads this bot's messages (a second install on the same bot): the phone waits, it does not fight for them
+            raise
     return (o_.get('result') or []) if o_.get('ok') else []
 def phone_reply(chat_,t_):
     """a reply is a priority event of the outbox (kept until delivered, before the rest)"""
@@ -408,7 +414,7 @@ def phone_status():
         try:
             sv_=b_.states_view(); gv_=b_.gate_view(); mv_=b_.monitors_view()
             hs_=', '.join(str(h_.get('kind')) for h_ in (b_.st.get('halts') or [])) or 'אין'; ps_=', '.join((b_.st.get('pauses') or {}).keys()) or 'אין'
-            L_.append(f"{getattr(b_,'label',n_)}: {b_.st.get('mode')} · מצב מסחר (רישום): {sv_.get('he')}{(' ('+', '.join(sv_.get('causes') or [])+')') if sv_.get('causes') else ''} · עצירות: {hs_} · השהיות: {ps_} · "
+            L_.append(f"{getattr(b_,'label',n_)}: {b_.st.get('mode')} · מצב מסחר (רישום): {sv_.get('he')}{(' ('+', '.join(sv_.get('causes') or [])+')') if sv_.get('causes') else ''}{' · היה ממתין לחידוש שלך' if sv_.get('wait') else ''} · עצירות: {hs_} · השהיות: {ps_} · "
                       f"שער ({gv_.get('mode')}): {sum((gv_.get('would') or {}).values())} היה נדחה, {sum((gv_.get('deny') or {}).values())} נדחו · יציאות שלא יצאו בזמן: {mv_.get('pages') or 0}")
         except Exception as e_: L_.append(f'{n_}: לא נקרא ({type(e_).__name__})')
     return '📟 מצב הבוט\n'+('\n'.join(L_) if L_ else 'אין חשבונות')
@@ -423,13 +429,18 @@ def phone_kill(why_):
 PHONE=PHN.Phone(f'{HOME}/state/phone.json',mode=lambda: EN('phone'),allow=phone_allow,fetch=phone_fetch,reply=phone_reply,status_fn=phone_status,kill_fn=phone_kill,log=lambda *a: log(*a))
 try: OB.prio=EN('phone')!='off'
 except Exception: pass
+def phone_tick():
+    """one round of the phone loop; False when nothing may be polled: enforce.phone off, no token, or (S2A fix round) no chat on the list:
+    nobody could be answered then, so the messages stay on Telegram's side and the setup card still finds the owner's chat there (polling
+    confirmed them away, and two readers of one bot get 409)"""
+    OB.prio=EN('phone')!='off'            # the minimal priority outbox: state changes, money alerts and replies first
+    if EN('phone')=='off' or not conf.get('telegram_token') or not phone_allow(): return False
+    PHONE.poll_once(); return True
 def phone_loop():
-    """V0.11 stage 2 (S2A): polls the owner's Telegram bot for /status and /kill (long poll); idle while enforce.phone is off or no token"""
+    """V0.11 stage 2 (S2A): polls the owner's Telegram bot for /status and /kill (long poll); idle while phone_tick() says nothing may be polled"""
     while True:
         try:
-            OB.prio=EN('phone')!='off'            # the minimal priority outbox: state changes, money alerts and replies first
-            if EN('phone')=='off' or not conf.get('telegram_token'): time.sleep(30); continue
-            PHONE.poll_once()
+            if not phone_tick(): time.sleep(30); continue
         except Exception: log('phone',traceback.format_exc()[-300:]); time.sleep(30)
         time.sleep(2)
 TG_TOKEN_RE=RE_.compile(r'^\d{5,12}:[A-Za-z0-9_-]{30,64}$'); TG_CHAT_RE=RE_.compile(r'^(-?\d{3,20}|@[A-Za-z0-9_]{5,32})$')
@@ -437,11 +448,20 @@ def tg_find_chat(token):
     """V0.11 F4 (FB-15): the chat of the last message the owner sent to his bot (getUpdates), so the setup needs only the token and one
     message sent from the phone. Returns (chat_id, None) or (None, why). The token is never returned or logged."""
     try:
-        o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{token}/getUpdates"),timeout=20).read() or b'{}')
+        # V0.11 S2A fix round: never beside the phone loop's own getUpdates on the same bot (TG_UPD); and since that loop confirms the messages
+        # it reads, the owner's last message may be gone from Telegram's side: the loop keeps the chat of the last message it saw (24 hours)
+        if not TG_UPD.acquire(timeout=PHONE_POLL_S+15): return None,'הבוט קורא עכשיו הודעות מהטלפון; נסה שוב בעוד רגע'
+        try: o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{token}/getUpdates"),timeout=20).read() or b'{}')
+        except urllib.error.HTTPError as e_:
+            if e_.code==409: return None,'תוכנה אחרת קוראת עכשיו את ההודעות של הבוט הזה בטלגרם (התקנה נוספת של הבוט?). סגור אותה או הזן את מספר הצ׳אט ביד'
+            raise
+        finally: TG_UPD.release()
         if not o_.get('ok'): return None,str(o_.get('description') or 'נדחה')[:160]
         for u_ in reversed(o_.get('result') or []):
             c_=((u_.get('message') or u_.get('channel_post') or {}).get('chat') or {}).get('id')
             if c_ is not None: return str(c_),None
+        sn_=(PHONE.st.get('seen') or {}) if 'PHONE' in globals() and conf.get('telegram_token') and str(conf.get('telegram_token'))==str(token) else {}
+        if sn_.get('chat') and time.time()-float(sn_.get('t') or 0)<86400: return str(sn_['chat']),None
         return None,'לא נמצאה הודעה: שלח הודעה כלשהי לבוט שלך בטלגרם ונסה שוב'
     except Exception as e_: return None,type(e_).__name__
 def tg_setup(token,chat):
@@ -4269,7 +4289,7 @@ def mainloop():
     for n_,b_ in list(ACCTS.items()): SUP.keep('live_'+n_,b_.run,want=lambda b_=b_: not b_.stop and ACCTS.get(b_.name) is b_)
     # V0.11 stage 2 (S2A, M3 / D9.2): a restarted account thread counts against that account's restart budget, and the budget's hang check
     # runs here, outside the accounts' own loops (a record while enforce.states is a record)
-    SUP.on_restart=lambda n_: (ACCTS.get(n_[5:]).restart_note('thread','thread_restart') if str(n_).startswith('live_') and ACCTS.get(n_[5:]) is not None else None)
+    SUP.on_restart=lambda n_: (ACCTS.get(n_[5:]).restart_note('executor','thread_restart') if str(n_).startswith('live_') and ACCTS.get(n_[5:]) is not None else None)      # S2A fix round: the executor's own loop (a name of its own had no completed step to follow it: the hang check escalated a healthy account)
     SUP.watchers.append(lambda: [b_.states_watch() for b_ in list(ACCTS.values())])
     for n_,b_ in list(MARG.items()): SUP.keep('margin_'+n_,b_.run,want=lambda b_=b_: not b_.stop and MARG.get(b_.name) is b_)
     X7['accounts_started']=True

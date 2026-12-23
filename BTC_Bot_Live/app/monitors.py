@@ -4,16 +4,21 @@ level-triggered reconcile (D9.3). Small state machines over the executor's own b
 finding is an alert and a record, never an order, a cancel or a denial (enforce.post_trade, 'shadow' by default; its REDUCING action waits
 for calibration, so 'on' is not a value of this build).
 
-  terminal       every risk-adding order reaches a final state within terminal_h hours                      (mon_terminal)
+  terminal       every risk-adding order reaches a final state within terminal_h hours; an order that rests by design (the harvest
+                 ladder's buys, the range buy) within terminal_h hours of its own expiry                    (mon_terminal)
   buy_after_halt no bot buy is sent after the owner's stop (STOPPED) until a resume                          (mon_buy_after_halt)
   decision       every core decision is executed to within one lot of its target inside its window (the chase's waiting time + the IOC
                  phase + the 6 h cap); suspended while the owner's stop holds or real money is off            (mon_decision_late)
   exit watchdog  exits were never blocked, with the same bounds as the 0.3-3 property (so the two can never disagree): the books want an
                  exit and no first attempt is sent within 2 steps; no attempt is live within N_exit minutes + 2 steps while the exit is
-                 unfilled; the exit is not complete within T_exit + N_exit minutes of its first marketable attempt. A physical reason
+                 unfilled; the exit is not complete within T_exit + N_exit minutes of its first marketable attempt; the maker-first
+                 phase of a non-urgent chase lasts longer than the chase's own waiting time (chase_max_hours). A physical reason
                  (below the minimum while not selling everything, no free BTC, 20 orders with none risk-adding, the points budget, no
                  readable books, what is left is the owner's BTC) is no page; a stage-0 hold that M2's check 1 keeps (the owner's stop, a
-                 HALT_BLOCK halt, the orderly exit, a pause while the collar is not on) is recorded as such, never skipped (mon_exit_blocked)
+                 HALT_BLOCK halt, the orderly exit, a pause while the collar is not on) is recorded as such, never skipped (mon_exit_blocked).
+                 An attempt is an order, not a moment: the caller tells which orders are new by their ids (never by comparing clock
+                 reads), an order that rests is an attempt that was sent, "2 steps" are steps that ran (not 2 x poll_sec on a slow
+                 computer), and the clocks stand still while a physical reason or a stage-0 hold applies
   attempts       more exit attempts than the cadence explains (1 + T_exit / N_exit per exit intent) is an alert   (mon_exit_attempts)
   reconcile      D9.3: desired (the core target in BTC + every typed reservation) minus venue truth (the exchange's BTC + the rest of the
                  open buys - the rest of the open sells); a gap of more than recon_lots lots for recon_cycles steps that no order works
@@ -37,60 +42,77 @@ def min_qty(px, base_min=LOT, quote_min=10.):
 
 
 # ---------------------------------------------------------------- the exit watchdog (0.3-3 bounds)
-def exit_check(W, now, step_s, wanted, live, new_attempt, marketable, done, physical=None, hold=None, n_exit_min=None, t_exit_min=None):
+def exit_check(W, now, step_s, wanted, live, new_attempt, marketable, done, physical=None, hold=None, n_exit_min=None, t_exit_min=None, maker_age_s=None, maker_s=None):
     """one step of the watchdog for one exit (W: its plain-dict state, kept by the caller). wanted: the books want this exit now; live: an
-    attempt of it rests or is in flight at the venue; new_attempt: an attempt was sent this step; marketable: that attempt (or the live one)
-    crosses (an urgent exit, the IOC phase of a chase, a re-price); done: the exit is complete. physical: a physical reason (no page); hold:
-    the stage-0 hold that keeps it (recorded, not a page while it holds). Returns a list of findings [(kind, why)], kind 'page' or 'held'."""
+    attempt of it rests or is in flight at the venue; new_attempt: an attempt was sent since the last step (True, or how many: the caller
+    counts orders by their ids, never by comparing clock reads); marketable: that attempt (or the live one) crosses (an urgent exit, the IOC
+    phase of a chase, a re-price); done: the exit is complete. physical: a physical reason (no page); hold: the stage-0 hold that keeps it
+    (recorded, not a page while it holds). maker_age_s / maker_s: how long the exit's non-urgent chase has been in its maker-first phase,
+    and the chase's own bound for it (chase_max_hours); None when there is no such chase or no bound (limit-only is the owner's choice).
+    Returns a list of findings [(kind, why)], kind 'page' or 'held'.
+    A live attempt is an attempt that was sent (an order resting since before the watch began counts as the first attempt); "2 steps"
+    are steps that ran: the step counters beside the times, so a slow step (longer than poll_sec) is never read as two; while a physical
+    reason or a stage-0 hold applies the clocks stand still (the time under it is not the exit's)."""
     ne = float(n_exit_min if n_exit_min is not None else P['n_exit_min']) * 60.; te = float(t_exit_min if t_exit_min is not None else P['t_exit_min']) * 60.
     out = []; now = float(now); st = float(step_s)
     if not wanted or done:
         if W.get('t_want') is not None: W.clear()
         return out
-    if W.get('t_want') is None: W.update(t_want=now, t_first=None, t_mkt=None, t_live=None, paged=[], attempts=0)
-    if new_attempt:
-        W['attempts'] = int(W.get('attempts') or 0) + 1
-        if W.get('t_first') is None: W['t_first'] = now
-    if live or new_attempt: W['t_live'] = now
-    if marketable and W.get('t_mkt') is None and (live or new_attempt): W['t_mkt'] = now
-    if physical:
-        W['t_want'] = now if W.get('t_first') is None else W['t_want']; W['t_live'] = now if W.get('t_first') is not None else W.get('t_live')
-        return out
-    if hold:
-        out.append(('held', f'יציאה מוחזקת בידי שלב 0: {hold}'))
-        if W.get('t_first') is None: W['t_want'] = now
-        else: W['t_live'] = now
+    if W.get('t_want') is None: W.update(t_want=now, t_first=None, t_mkt=None, t_live=None, paged=[], attempts=0, n_want=0, n_idle=0, t_prev=now)
+    else: W['n_want'] = int(W.get('n_want') or 0) + 1; W['n_idle'] = int(W.get('n_idle') or 0) + 1
+    dt = max(now - float(W.get('t_prev') if W.get('t_prev') is not None else now), 0.); W['t_prev'] = now
+    n_new = (1 if new_attempt else 0) if isinstance(new_attempt, bool) else max(int(new_attempt or 0), 0)
+    if n_new: W['attempts'] = int(W.get('attempts') or 0) + n_new
+    if (n_new or live) and W.get('t_first') is None: W['t_first'] = now; W['attempts'] = max(int(W.get('attempts') or 0), 1)
+    if live or n_new: W['t_live'] = now; W['n_idle'] = 0
+    if marketable and W.get('t_mkt') is None and (live or n_new): W['t_mkt'] = now
+    if physical or hold:
+        if W.get('t_first') is None: W['t_want'] = now; W['n_want'] = 0
+        else:
+            W['t_live'] = now; W['n_idle'] = 0
+            if W.get('t_mkt') is not None: W['t_mkt'] = min(float(W['t_mkt']) + dt, now)
+        if hold and not physical: out.append(('held', f'יציאה מוחזקת בידי שלב 0: {hold}'))
         return out
     paged = W.setdefault('paged', [])
-    if W.get('t_first') is None and now - W['t_want'] > 2 * st + 1e-6 and 'first' not in paged:
+    if W.get('t_first') is None and int(W.get('n_want') or 0) > 2 and now - W['t_want'] > 2 * st + 1e-6 and 'first' not in paged:
         paged.append('first'); out.append(('page', f'יציאה רצויה ולא נשלח ניסיון ראשון תוך 2 צעדים ({now - W["t_want"]:.0f} שניות)'))
-    if W.get('t_first') is not None and not live and not new_attempt and now - float(W.get('t_live') or W['t_first']) > ne + 2 * st + 1e-6 and 'live' not in paged:
+    if W.get('t_first') is not None and not live and not n_new and int(W.get('n_idle') or 0) > 2 and now - float(W.get('t_live') or W['t_first']) > ne + 2 * st + 1e-6 and 'live' not in paged:
         paged.append('live'); out.append(('page', f'אין ניסיון חי של יציאה שלא התמלאה כבר {(now - float(W.get("t_live") or W["t_first"])) / 60:.0f} דקות'))
     if W.get('t_mkt') is not None and now - W['t_mkt'] > te + ne + 1e-6 and 'complete' not in paged:
         paged.append('complete'); out.append(('page', f'יציאה לא הושלמה {(now - W["t_mkt"]) / 60:.0f} דקות אחרי הניסיון הראשון במחיר מיידי'))
+    if maker_age_s is not None and maker_s is not None and float(maker_age_s) > float(maker_s) + ne + 2 * st + 1e-6 and 'maker' not in paged:
+        paged.append('maker'); out.append(('page', f'המרדף של היציאה ממתין כלימיט כבר {float(maker_age_s) / 3600:.1f} שעות, יותר מזמן ההמתנה שלו ({float(maker_s) / 3600:.1f} שעות)'))
     return out
 
 
-def exit_property(timeline, step_s, n_exit_min=None, t_exit_min=None):
+def exit_property(timeline, step_s, n_exit_min=None, t_exit_min=None, maker_s=None):
     """the 0.3-3 property itself, on a whole timeline (a reference, written apart from the watchdog): [(t, wanted, live, new, marketable,
-    done, physical, hold)]. True when every exit had its first attempt within 2 steps, a live attempt at least every N_exit minutes + 2
-    steps, and completed within T_exit + N_exit minutes of its first marketable attempt, outside physical reasons and stage-0 holds."""
+    done, physical, hold[, maker_age_s])]. True when every exit had its first attempt within 2 steps (a live attempt is one that was
+    sent), a live attempt at least every N_exit minutes + 2 steps, completed within T_exit + N_exit minutes of its first marketable
+    attempt, and no chase of it stayed in its maker-first phase beyond maker_s (the chase's own chase_max_hours; None = no bound),
+    outside physical reasons and stage-0 holds (the time under them is not counted). Steps are counted as they ran: the k-th entry is
+    the k-th step."""
     ne = float(n_exit_min if n_exit_min is not None else P['n_exit_min']) * 60.; te = float(t_exit_min if t_exit_min is not None else P['t_exit_min']) * 60.
-    st = float(step_s); start = None; first = None; last_live = None; mkt = None
-    for (t, wanted, live, new, marketable, done, physical, hold) in timeline:
+    st = float(step_s); start = None; first = None; last_live = None; mkt = None; k0 = ki = 0; prev = None
+    for k, row in enumerate(timeline):
+        (t, wanted, live, new, marketable, done, physical, hold) = row[:8]; mage = row[8] if len(row) > 8 else None
         t = float(t)
-        if not wanted or done: start = first = last_live = mkt = None; continue
-        if start is None: start = t
-        if new and first is None: first = t
-        if live or new: last_live = t
+        if not wanted or done: start = first = last_live = mkt = prev = None; continue
+        if start is None: start = t; k0 = ki = k; prev = t
+        d = max(t - prev, 0.); prev = t
+        if (new or live) and first is None: first = t
+        if live or new: last_live = t; ki = k
         if marketable and mkt is None and (live or new): mkt = t
         if physical or hold:
-            if first is None: start = t
-            else: last_live = t
+            if first is None: start = t; k0 = k
+            else:
+                last_live = t; ki = k
+                if mkt is not None: mkt = min(mkt + d, t)
             continue
-        if first is None and t - start > 2 * st + 1e-6: return False
-        if first is not None and not live and not new and t - (last_live or first) > ne + 2 * st + 1e-6: return False
+        if first is None and k - k0 > 2 and t - start > 2 * st + 1e-6: return False
+        if first is not None and not live and not new and k - ki > 2 and t - (last_live or first) > ne + 2 * st + 1e-6: return False
         if mkt is not None and t - mkt > te + ne + 1e-6: return False
+        if mage is not None and maker_s is not None and float(mage) > float(maker_s) + ne + 2 * st + 1e-6: return False
     return True
 
 
@@ -149,13 +171,31 @@ def recon_step(R, gap_btc, working, lot, cycles=None, lots=None):
 
 # ---------------------------------------------------------------- the temporal monitors over the books
 def terminal_late(orders, now, terminal_h=None, told=None):
-    """risk-adding orders (bot buys) not final within terminal_h hours of their sending: [(cid, age_h)] (each once: told is the set already said)"""
+    """risk-adding orders (bot buys) not final within terminal_h hours: [(cid, age_h)] (each once: told is the set already said). The
+    clock of an order that rests by design (no chase behind it, it does not cross, GTC or GTD: the harvest ladder's buys, the range buy)
+    starts at its own expiry: a GTD order still open terminal_h hours after the exchange should have ended it is late; a GTC order of
+    that kind has no end of its own and is not this monitor's (resting(orders) counts them for the page). Every other buy (a chase's
+    child, an order that crosses) is late terminal_h hours after it was sent."""
     T = float(terminal_h if terminal_h is not None else P['terminal_h']) * 3600.; out = []
     for cid, r in (orders or {}).items():
         if not isinstance(r, dict) or r.get('side') != 'buy' or r.get('final') or r.get('external') or r.get('sleeve') in ('liq', 'manual', 'test'): continue
-        age = float(now) - float(r.get('placed') or now)
+        t0 = _f(r.get('placed'))
+        if rests_by_design(r):
+            t0 = _f(r.get('expire_at'))
+            if t0 is None: continue
+        age = float(now) - float(t0 if t0 is not None else now)
         if age > T and (told is None or cid not in told): out.append((cid, round(age / 3600., 2)))
     return out
+
+
+def rests_by_design(r):
+    """an order that waits for its price by design: no chase re-prices it, it does not cross, and it is good till cancelled or till its date"""
+    return bool(isinstance(r, dict) and not r.get('chase') and r.get('rest') is True and r.get('tif') in ('GTC', 'GTD'))
+
+
+def resting(orders):
+    """how many bot buys rest by design now (not final): the count the page shows beside the terminal monitor"""
+    return sum(1 for r in (orders or {}).values() if isinstance(r, dict) and r.get('side') == 'buy' and not r.get('final') and not r.get('external') and rests_by_design(r))
 
 
 def buys_after_stop(orders, stop_t, resume_t=None):
