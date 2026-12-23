@@ -1,0 +1,44 @@
+{
+ "core_hours": 5.8791,
+ "budget_core_hours": 30.0,
+ "by_kind": {
+  "harvest_driftless": {
+   "worlds": 8000,
+   "cpu_seconds": 6371.2,
+   "cpu_seconds_per_world": 0.7964
+  },
+  "harvest_drift": {
+   "worlds": 16000,
+   "cpu_seconds": 3930.9,
+   "cpu_seconds_per_world": 0.2457
+  },
+  "discount": {
+   "worlds": 30000,
+   "cpu_seconds": 220.2,
+   "cpu_seconds_per_world": 0.0073
+  },
+  "frames_pw": {
+   "worlds": 2004,
+   "cpu_seconds": 7039.3,
+   "cpu_seconds_per_world": 3.5126
+  },
+  "frames_w0": {
+   "worlds": 2000,
+   "cpu_seconds": 1899.9,
+   "cpu_seconds_per_world": 0.9499
+  },
+  "frames_hw": {
+   "worlds": 2000,
+   "cpu_seconds": 1669.0,
+   "cpu_seconds_per_world": 0.8345
+  },
+  "program": {
+   "worlds": 4000,
+   "cpu_seconds": 34.4,
+   "cpu_seconds_per_world": 0.0086
+  }
+ },
+ "workers": 3,
+ "finished_utc": "2026-12-23 20:35:13",
+ "note": "CPU time of the finished units; a restart does not count the lost part of an unfinished unit"
+}
