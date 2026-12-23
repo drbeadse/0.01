@@ -1,7 +1,7 @@
 """9.9.22: the tests are tested. Each entry breaks the code in one place, on a copy, the way a real mistake would (a look ahead, a
 missing cost, a lock left open), and runs the test file that should notice. A break that no test notices is a hole in the tests.
 Run by the developer before a release; the result is shipped as app/mutation_report.json and shown on the learning page."""
-import os, sys, shutil, subprocess, tempfile, json, time
+import os, sys, re, ast, shutil, signal, subprocess, tempfile, threading, json, time
 here = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(here)
 MUT = [
     ('multi.py', ".where(C.notna(), 0.).div(n, axis=0).shift(1).fillna(0.)", ".where(C.notna(), 0.).div(n, axis=0).fillna(0.)", 'test_v9920.py', 'המסלול המהיר מחליט על נר שעוד לא נסגר'),
@@ -661,7 +661,7 @@ MUT = [
     ('tools/ci/tmproot.py', "            for k in ('TMPDIR', 'TEMP', 'TMP'): e[k] = p", '            pass', 'test_v011_mb1b.py', 'D9: הבדיקות לא מקבלות את התיקייה הזמנית של ההרצה (TMPDIR) והתיקיות שלהן נשארות'),
     ('checkrun.py', '            if sub: R.remove_sub(sub)', '            pass', 'test_v011_mb1b.py', 'D9: מה שקובץ בדיקה השאיר לא מתרוקן אחריו (התיקייה של ההרצה גדלה לאורך כל ההרצה)'),
     ('tools/ci/tmproot.py', '        if not m or not os.path.isdir(p) or not is_root(p): continue', '        if not m or not os.path.isdir(p): continue', 'test_v011_mb1b.py', 'D9: ניקוי התיקיות הישנות מוחק תיקייה בלי הסימן של הבדיקות'),
-    ('tests/mutate.py', '                if sub: env.update(' + "{k: os.path.join(sub, 'tmp') for k in ('TMPDIR', 'TEMP', 'TMP')})", '                pass', 'test_v011_mb1b.py', 'D9: הבדיקות של מוטציה כותבות לתיקייה הזמנית של המערכת'),
+    ('tests/mutate.py', '            if sub: env.update(' + "{k: os.path.join(sub, 'tmp') for k in ('TMPDIR', 'TEMP', 'TMP')})", '            pass', 'test_v011_mb1b.py', 'D9: הבדיקות של מוטציה כותבות לתיקייה הזמנית של המערכת'),
     ('trials.py', "        if mode == 'on': raise PreregRefused('no_prereg' if label in (None, 'confirmatory') else 'no_label')", '        pass', 'test_v011_mb1b.py', 'X2: ריצת מחקר בלי רישום מוקדם (PREREG) רצה'),
     ('trials.py', "hit = next((x for x in B if x['sha'].startswith(want)), None)", 'hit = B[0]', 'test_v011_mb1b.py', 'X2: קטע ששונה אחרי הרישום המוקדם מתקבל (בלי בדיקת הגיבוב)'),
     ('trials.py', "    if old:\n        key = f'{k}|rerun{len(old)}'", "    if False:\n        key = f'{k}|rerun{len(old)}'", 'test_v011_mb1b.py', 'X2: ריצה חוזרת לא נספרת'),
@@ -690,7 +690,7 @@ MUT = [
     ('tools/ci/suitegate.py', "    return 'ci' if (environ if environ is not None else os.environ).get('GITHUB_ACTIONS') == 'true' else None", '    return None', 'test_v011_suiteenv.py', 'D6 (#63+): ריצה ב-GitHub Actions לא מזוהה כסביבת CI'),
     ('tools/ci/suitegate.py', "    elif summ is None: o['_stopped'] =", "    elif False: o['_stopped'] =", 'test_v011_suiteenv.py', 'D6 (#63+): יומן קטוע בלי שורת סיכום נחשב ריצה שלמה'),
     ('trials.py', '    if PREREG_FILE_ONLY and not PREREG_FILE.match(', '    if False and not PREREG_FILE.match(', 'test_v011_mb1b_fix.py', 'X2-fix: כל קובץ טקסט שנשמר ב-git נחשב רישום מוקדם (גם הערה בקובץ Python)'),
-    ('tests/mutate.py', "                if not ok_: stopped = why_; print(" + "'STOPPED:', why_, flush=True); break", '                pass', 'test_v011_mb1b_fix.py', 'D9-fix: הרצת מוטציות לא בודקת את רצפת הדיסק (לא נעצרת כשהדיסק מתמלא)'),
+    ('tests/mutate.py', "            if not ok_: stopped = why_; print(" + "'STOPPED:', why_, flush=True); return", '            pass', 'test_v011_mb1b_fix.py', 'D9-fix: הרצת מוטציות לא בודקת את רצפת הדיסק (לא נעצרת כשהדיסק מתמלא)'),
     # V0.11 stage 1, batch P58 (the owner's decision, task 58): the minimum move in place of fees, the rules page, the tax profile
     ('minmove.py', "    u = stage0 if m in ('off', 'shadow') else pol", '    u = stage0', 'test_v011_p58.py', 'P58: מצב on לא משנה דבר: העמלה ממשיכה לקבוע בכל החלטה'),
     ('minmove.py', "    return any(r['lower'] for r in rows), rows", '    return False, rows', 'test_v011_p58.py', 'P58: שינוי שמוריד רצפה בכסף אמיתי לא נחשב אגרסיבי (חל מיד בלי 24 שעות)'),
@@ -927,7 +927,13 @@ MUT = [
     ('guardian.py', "        if side == 'BUY': buys.append((q if stop else max(q - f_, 0.)) * px)", "        if side == 'BUY' and not stop: buys.append(max(q - f_, 0.) * px)", 'test_v011_s2b.py', 'S2B M6-2: פקודות עצירה לא נספרות בחשיפה'),
     ('guardian.py', "        if exp >= cap - mo - 1e-9 and exp > ep_ + lot + 1e-9: out['findings'].append(", "        if exp >= cap - 1e-9 and exp > ep_ + lot + 1e-9: out['findings'].append(", 'test_v011_s2b.py', 'S2B M6-1: הסף הוא H במקום H פחות הפקודה הגדולה'),
     ('refprice.py', "    if 'bs' in al and ('bn' in al or 'bn' in prev) or ('bn' in al and 'bs' in prev): kind = 'jump'", "    if 'bs' in al: kind = 'jump'", 'test_v011_s2b.py', 'S2B D13.2: זקיף הקפיצות קורא ל-Bitstamp לבד קפיצה אמיתית'),
-    ('policy.py', "                   'flow_brake': ('on',), 'headroom': ('on',), 'venue_freeze': ('on',)}", "                   'headroom': ('on',), 'venue_freeze': ('on',)}", 'test_v011_s2b.py', 'S2B: בלם הזרימה מקבל on לפני המצבים האכופים')
+    ('policy.py', "                   'flow_brake': ('on',), 'headroom': ('on',), 'venue_freeze': ('on',)}", "                   'headroom': ('on',), 'venue_freeze': ('on',)}", 'test_v011_s2b.py', 'S2B: בלם הזרימה מקבל on לפני המצבים האכופים'),
+    # V0.11 stage 2: the quick verdict of this runner itself (the texts are split so that each one occurs once in this file)
+    ('tests/mutate.py', "r[0] != 0 and self." + "alone_ok(test, keep): how = 'sections'", "r[0] != 0: how = 'sections'", 'test_v011_mutquick.py', 'המריץ המהיר: קטע שנכשל גם על הקוד התקין נחשב תפיסה'),
+    ('tests/mutate.py', "            elif isinstance(" + "r, tuple): r = None", "            else: pass", 'test_v011_mutquick.py', 'המריץ המהיר: "לא נתפס" בלי שכל הקובץ רץ'),
+    ('tests/mutate.py', "(not self.whole and " + "test in self.green)", "(not self.whole)", 'test_v011_mutquick.py', 'המריץ המהיר: קובץ בלי ריצה ירוקה נעצר בכישלון הראשון'),
+    ('tests/mutate.py', "            if (sub + os.sep)" + ".encode() in c: os.kill(int(q), signal.SIGKILL)", "            pass", 'test_v011_mutquick.py', 'המריץ המהיר: תהליך שהבדיקה הפעילה נשאר אחרי העצירה'),
+    ('tests/mutate.py', "        cur = {t: {he: s for he, s in sorted(h.items()) if (t, " + "he) in labels}", "        cur = {t: {he: s for he, s in sorted(h.items())}", 'test_v011_mutquick.py', 'המריץ המהיר: רמז של שבירה שנמחקה נשאר בקובץ'),
 ]
 
 
@@ -944,47 +950,213 @@ def _target(d, f):
     return os.path.join(d, f) if f.startswith(('tools/', 'tests/')) or f.endswith('.cmd') else os.path.join(d, 'app', f)
 
 
-def main(only=None):
-    py = sys.executable; res = []; t0 = time.time(); R = _root(); L = [m for m in MUT if only is None or m[3] in only or m[0] in only]; stopped = None
+# ================================================================ V0.11 stage 2: the quick verdict
+# With 870 entries a run took about 35 hours one entry after another; 27 of them were the 250 entries of test_v011_stage0.py, a file that runs
+# for 6 minutes and was asked about one break at a time. Three things shorten it without asking less of the tests:
+#   * sections first. A test file made of sect('name', fn) calls runs first with only the sections that should notice the break: the one
+#     that noticed it last time (tests/mutate_hints.json), else the ones its label names. A FAIL there counts only if the same sections
+#     pass alone on the code without the break (checked once per set). Nothing noticed: the whole file runs, as before.
+#   * the first FAIL line ends the run of a file, if the file's last suite run (app/test_results.json) printed none.
+#   * --jobs N: N entries side by side, each in its own copy with its own temporary folder.
+# MISSED still means one thing only: the whole test file ran to its end on the broken code and passed. --whole turns the first two off.
+HINTS = os.path.join(here, 'mutate_hints.json')         # which section noticed an entry last time: it saves time and is never evidence
+
+
+def _calls(src):
+    """[(name, first byte, last byte)] of the module-level sect('name', ...) statements of a test file"""
+    b = src.encode('utf-8'); at = [0]
+    for ln in b.splitlines(keepends=True): at.append(at[-1] + len(ln))
+    out = []
+    for x in ast.parse(src).body:
+        c = x.value if isinstance(x, ast.Expr) else None
+        if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == 'sect' and c.args and isinstance(c.args[0], ast.Constant) and isinstance(c.args[0].value, str):
+            out.append((c.args[0].value, at[x.lineno - 1] + x.col_offset, at[x.end_lineno - 1] + x.end_col_offset))
+    return out
+
+
+def _marked(src, keep=None):
+    """the test file with a line '@SECT <name>' printed before each section, so a FAIL line can be placed; keep = only these sections run
+    (every other sect() call is blanked). Line numbers do not move"""
+    b = src.encode('utf-8'); out = []; i = 0
+    for name, a, z in _calls(src):
+        call = b[a:z]
+        new = b"[print('@SECT ' + " + repr(name).encode('utf-8') + b', flush=True), ' + call + b']' if keep is None or name in keep else b'(None' + b'\n' * call.count(b'\n') + b')'
+        out += [b[i:a], new]; i = z
+    return (b''.join(out) + b[i:]).decode('utf-8')
+
+
+def _guess(he, names):
+    """the sections an entry's label names: 'S0-23 ...' -> 'S0-23' and 'S0-23 fix round'; 'B2x: ...' -> 'B2x-1', 'B2x-2', ...; 'RISK-2x: ...' ->
+    'RISK-2' and its fix round"""
+    out = []
+    for t in re.findall(r'[A-Za-z][A-Za-z0-9]*(?:-[0-9]+[a-z]?)?', he[:80]):
+        if not re.search(r'\d', t): continue
+        for u in (t, re.sub(r'x$', '', t)):
+            out += [n for n in names if n not in out and re.match(re.escape(u) + r'(?![0-9])', n, re.I)]
+    return out
+
+
+def _end(p, sub):
+    """ends a test run early: Ctrl+C first (its finally blocks run), then its process group, then what still runs from this entry's folder"""
+    if os.name == 'nt': subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True); return
+    try: p.send_signal(signal.SIGINT); p.wait(timeout=5)
+    except Exception: pass
+    try: os.killpg(p.pid, signal.SIGKILL)
+    except Exception: pass
+    if not sub or not os.path.isdir('/proc'): return
+    for q in os.listdir('/proc'):
+        if not q.isdigit() or int(q) == os.getpid(): continue
+        try:
+            with open(f'/proc/{q}/cmdline', 'rb') as f: c = f.read()
+            if (sub + os.sep).encode() in c: os.kill(int(q), signal.SIGKILL)
+        except Exception: pass
+
+
+def _run_test(path, env, stop, sub, timeout=2400):
+    """runs one test file: (exit status, its FAIL lines, the section of the first one). stop = the first FAIL line ends the run"""
+    p = subprocess.Popen([sys.executable, '-u', '-X', 'utf8', path], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True,
+                         encoding='utf-8', errors='replace', **({} if os.name == 'nt' else dict(start_new_session=True)))
+    late = []; tm = threading.Timer(timeout, lambda: (late.append(1), _end(p, sub))); tm.daemon = True; tm.start()
+    fails, sec, cur = [], None, None
     try:
-        for i, (f, a, b, test, he) in enumerate(L):
-            # V0.11 (MB1B fix round, D9): the disk floor, as app/checkrun.py and tests/run_all.py have it: the run does not start, and stops
-            # before the next mutant, when the free disk is below both floors (its root is removed in the finally below); tools/ci/rules.toml
-            # [harness] disk_floor off (or BOT_TEST_DISK_FLOOR=off) = stage 0 (no floor). Until this round a mutation run never looked.
-            if R is not None:
-                ok_, why_ = R.floor_ok()
-                if not ok_: stopped = why_; print('STOPPED:', why_, flush=True); break
-            # V0.11 (MB1B, D9): each mutant's copy and its suite's temporary files live in one sub-root of the run's root, removed with it
-            # (also after a timeout); stage 0 (tmp_root off): a mkdtemp() copy, and the suite's own temporary files stayed behind
-            sub = R.sub(f'm{i}') if R is not None and R.path else None
-            d = os.path.join(sub, 'copy') if sub else tempfile.mkdtemp(); os.makedirs(d, exist_ok=True)
-            try:
-                shutil.copytree(os.path.join(ROOT, 'app'), os.path.join(d, 'app')); shutil.copytree(here, os.path.join(d, 'tests')); shutil.copy(os.path.join(ROOT, 'config.example.json'), d)
-                # V0.10: and frozen/ (read only): the engine tests (eng993.make_home: test_v004, test_v006_money/_loop/_research, test_v007_aitools, ...) copy it
-                # into their bot folder. Without it they stopped at the copy before any check, and every break they were meant to notice counted as caught.
-                shutil.copytree(os.path.join(ROOT, 'frozen'), os.path.join(d, 'frozen'), ignore=shutil.ignore_patterns('__pycache__'))
-                # V0.11 (MB1B): and tools/ (the CI bots and the harness's temporary root), so the bots' own entries break a copy and their self-tests run
-                if os.path.isdir(os.path.join(ROOT, 'tools')): shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(d, 'tools'), ignore=shutil.ignore_patterns('__pycache__'))
-                for c_ in ('HISTORY.cmd', 'ROLLBACK.cmd', 'UPGRADE.cmd'):        # F4 fix round: ROLLBACK.cmd and UPGRADE.cmd too (the F4 tests read them)
-                    if os.path.exists(os.path.join(ROOT, c_)): shutil.copy(os.path.join(ROOT, c_), d)
+        for ln in p.stdout:
+            if ln.startswith('@SECT '): cur = ln[6:].rstrip('\r\n')
+            elif ln.startswith('FAIL '):
+                if not fails: sec = cur
+                fails.append(ln[5:90].rstrip('\r\n'))
+                if stop: _end(p, sub); break
+        rc = p.wait()
+    finally: tm.cancel(); p.stdout.close()
+    if late: return 124, fails or ['timeout (a broken loop is caught too)'], sec or cur
+    return (1 if stop and fails else rc), fails, sec
+
+
+def _copy(d):
+    """what the tests need of the bot folder, in d"""
+    shutil.copytree(os.path.join(ROOT, 'app'), os.path.join(d, 'app')); shutil.copytree(here, os.path.join(d, 'tests')); shutil.copy(os.path.join(ROOT, 'config.example.json'), d)
+    # V0.10: and frozen/ (read only): the engine tests (eng993.make_home: test_v004, test_v006_money/_loop/_research, test_v007_aitools, ...) copy it
+    # into their bot folder. Without it they stopped at the copy before any check, and every break they were meant to notice counted as caught.
+    shutil.copytree(os.path.join(ROOT, 'frozen'), os.path.join(d, 'frozen'), ignore=shutil.ignore_patterns('__pycache__'))
+    # V0.11 (MB1B): and tools/ (the CI bots and the harness's temporary root), so the bots' own entries break a copy and their self-tests run
+    if os.path.isdir(os.path.join(ROOT, 'tools')): shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(d, 'tools'), ignore=shutil.ignore_patterns('__pycache__'))
+    for c_ in ('HISTORY.cmd', 'ROLLBACK.cmd', 'UPGRADE.cmd'):        # F4 fix round: ROLLBACK.cmd and UPGRADE.cmd too (the F4 tests read them)
+        if os.path.exists(os.path.join(ROOT, c_)): shutil.copy(os.path.join(ROOT, c_), d)
+
+
+class _Run:
+    """one mutation run: what its entries share"""
+
+    def __init__(self, R, whole=False):
+        self.R = R; self.whole = whole; self.lock = threading.Lock(); self.alone = {}; self.locks = {}; self.nb = 0; self.new = {}; self.unsaved = 0
+        try: self.hints = json.load(open(HINTS, encoding='utf-8'))
+        except Exception: self.hints = {}
+        try: t = json.load(open(os.path.join(ROOT, 'app', 'test_results.json'), encoding='utf-8'))
+        except Exception: t = {}
+        self.green = {k for k, v in t.items() if k.endswith('.py') and isinstance(v, dict) and v.get('pass') and v.get('fail') == 0}
+
+    def place(self, name, go):
+        """go(copy folder, environment, sub-root) in a fresh copy of the bot; the copy and everything its test made are removed afterwards"""
+        # V0.11 (MB1B, D9): each mutant's copy and its suite's temporary files live in one sub-root of the run's root, removed with it
+        # (also after a timeout); stage 0 (tmp_root off): a mkdtemp() copy, and the suite's own temporary files stayed behind
+        R = self.R; sub = R.sub(name) if R is not None and R.path else None
+        d = os.path.join(sub, 'copy') if sub else tempfile.mkdtemp(); os.makedirs(d, exist_ok=True)
+        try:
+            _copy(d); mr = os.path.join(d, 'app', 'mutation_report.json')
+            if not os.path.exists(mr): json.dump(dict(n=len(MUT), caught=len(MUT), missed=[]), open(mr, 'w'))
+            env = dict(os.environ, BOT_HALT_MODE='stop', BOT_NO_CONTINUE='1')
+            if sub: env.update({k: os.path.join(sub, 'tmp') for k in ('TMPDIR', 'TEMP', 'TMP')})
+            return go(d, env, sub)
+        finally:
+            if sub: R.remove_sub(sub)
+            else: shutil.rmtree(d, ignore_errors=True)
+
+    def alone_ok(self, test, keep):
+        """True when these sections pass alone on the code without the break, so a FAIL in them comes from the break (checked once per set)"""
+        k = (test, tuple(keep))
+        with self.lock: L = self.locks.setdefault(k, threading.Lock())
+        with L:
+            if k not in self.alone:
+                with self.lock: self.nb += 1; n = self.nb
+                def go(d, env, sub):
+                    p = os.path.join(d, 'tests', test); s = _marked(open(p, encoding='utf-8').read(), keep); open(p, 'w', encoding='utf-8').write(s)
+                    rc, fails, _ = _run_test(p, env, True, sub); return rc == 0 and not fails
+                self.alone[k] = self.place(f'b{n}', go)
+            return self.alone[k]
+
+    def entry(self, i, m):
+        """one entry: the break in a copy, the sections that should notice it, and the whole file unless they did"""
+        f, a, b, test, he = m
+        def run(name, keep):
+            def go(d, env, sub):
                 p = _target(d, f); t = open(p, encoding='utf-8').read()
-                if t.count(a) != 1: res.append(dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({t.count(a)})')); continue
-                open(p, 'w', encoding='utf-8').write(t.replace(a, b)); mr = os.path.join(d, 'app', 'mutation_report.json')
-                if not os.path.exists(mr): json.dump(dict(n=len(MUT), caught=len(MUT), missed=[]), open(mr, 'w'))
-                env = dict(os.environ, BOT_HALT_MODE='stop', BOT_NO_CONTINUE='1')
-                if sub: env.update({k: os.path.join(sub, 'tmp') for k in ('TMPDIR', 'TEMP', 'TMP')})
-                try:
-                    r = subprocess.run([py, '-X', 'utf8', os.path.join(d, 'tests', test)], capture_output=True, text=True, timeout=2400, env=env)
-                    rc, so = r.returncode, r.stdout
-                except subprocess.TimeoutExpired: rc, so = 124, 'FAIL timeout (a broken loop is caught too)'
-                failed = [l[5:90] for l in so.splitlines() if l.startswith('FAIL ')]; res.append(dict(file=f, he=he, test=test, caught=bool(rc != 0), by=failed[:2]))
-                print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True)
-            finally:
-                if sub: R.remove_sub(sub)
-                else: shutil.rmtree(d, ignore_errors=True)
+                if t.count(a) != 1: return t.count(a)
+                open(p, 'w', encoding='utf-8').write(t.replace(a, b)); q = os.path.join(d, 'tests', test); stop = keep is not None or (not self.whole and test in self.green)
+                if stop:
+                    try: s = _marked(open(q, encoding='utf-8').read(), keep)
+                    except SyntaxError: s = None
+                    if s: open(q, 'w', encoding='utf-8').write(s)
+                return _run_test(q, env, stop, sub)
+            return self.place(name, go)
+        names = []
+        if not self.whole:
+            try: names = [n for n, _, _ in _calls(open(os.path.join(here, test), encoding='utf-8').read())]
+            except Exception: pass
+        keep = [n for n in ((self.hints.get(test) or {}).get(he) or _guess(he, names)) if n in names] if len(set(names)) == len(names) else []
+        r = None; how = 'file'
+        if keep:
+            r = run(f'q{i}', keep)
+            if isinstance(r, tuple) and r[0] != 0 and self.alone_ok(test, keep): how = 'sections'
+            elif isinstance(r, tuple): r = None
+        if r is None: r = run(f'm{i}', None)
+        if not isinstance(r, tuple): return dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({r})')
+        rc, failed, sec = r
+        if rc != 0 and sec in names:
+            with self.lock:
+                self.new.setdefault(test, {})[he] = [sec]; self.unsaved += 1
+                if self.unsaved >= 25: self.unsaved = 0; self.save_hints()        # a run that is cut short keeps what it learned
+        print(('CAUGHT ' if rc != 0 else 'MISSED ') + f + ': ' + he, '|', '; '.join(failed[:2])[:160], flush=True)
+        return dict(file=f, he=he, test=test, caught=bool(rc != 0), by=failed[:2], how=how)
+
+    def save_hints(self):
+        """adds what this run learned to tests/mutate_hints.json (only when something changed)"""
+        if not self.new: return
+        try: cur = json.load(open(HINTS, encoding='utf-8'))
+        except Exception: cur = {}
+        old = json.dumps(cur, sort_keys=True)
+        for t, h in self.new.items(): cur.setdefault(t, {}).update(h)
+        labels = {(m[3], m[4]) for m in MUT}
+        cur = {t: {he: s for he, s in sorted(h.items()) if (t, he) in labels} for t, h in sorted(cur.items())}; cur = {t: h for t, h in cur.items() if h}
+        if json.dumps(cur, sort_keys=True) == old: return
+        tmp = HINTS + f'.{os.getpid()}.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f: json.dump(cur, f, ensure_ascii=False, indent=0)
+        os.replace(tmp, HINTS)
+
+
+def main(only=None, jobs=1, whole=False):
+    t0 = time.time(); R = _root(); L = [m for m in MUT if only is None or m[3] in only or m[0] in only]; X = _Run(R, whole); res = [None] * len(L); stopped = None
+    def one(i):
+        nonlocal stopped
+        if stopped: return
+        # V0.11 (MB1B fix round, D9): the disk floor, as app/checkrun.py and tests/run_all.py have it: the run does not start, and stops
+        # before the next mutant, when the free disk is below both floors (its root is removed in the finally below); tools/ci/rules.toml
+        # [harness] disk_floor off (or BOT_TEST_DISK_FLOOR=off) = stage 0 (no floor). Until this round a mutation run never looked.
+        if R is not None:
+            ok_, why_ = R.floor_ok()
+            if not ok_: stopped = why_; print('STOPPED:', why_, flush=True); return
+        res[i] = X.entry(i, L[i])
+    try:
+        if jobs > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(jobs) as ex: list(ex.map(one, range(len(L))))
+        else:
+            for i in range(len(L)): one(i)
     finally:
+        try: X.save_hints()
+        except Exception as e: print('(the hints were not saved:', type(e).__name__, ')')
         if R is not None: R.close()
-    out = dict(n=len(res), caught=sum(1 for x in res if x['caught']), missed=[x['he'] for x in res if not x['caught']], rows=res, made=time.strftime('%Y-%m-%d', time.gmtime()), secs=round(time.time() - t0))
+    res = [x for x in res if x is not None]
+    out = dict(n=len(res), caught=sum(1 for x in res if x['caught']), missed=[x['he'] for x in res if not x['caught']], rows=res, made=time.strftime('%Y-%m-%d', time.gmtime()), secs=round(time.time() - t0),
+               jobs=jobs, by_sections=sum(1 for x in res if x.get('how') == 'sections'))
     if stopped: out['stopped'] = stopped
     # a full run writes the report; one the disk floor stopped part way does not (the last full report stays)
     if only is None and not stopped: json.dump(out, open(os.path.join(ROOT, 'app', 'mutation_report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
@@ -992,4 +1164,9 @@ def main(only=None):
     return out
 
 
-if __name__ == '__main__': sys.exit(1 if main(set(sys.argv[1:]) or None).get('stopped') else 0)       # V0.11 (MB1B): python tests/mutate.py <test file or broken file> ... runs only those entries (the report is written only by a full run)
+# V0.11 (MB1B): python tests/mutate.py <test file or broken file> ... runs only those entries (the report is written only by a full run).
+# V0.11 stage 2: --jobs N runs N entries side by side; --whole runs every test file to its end, without the sections-first step
+if __name__ == '__main__':
+    a_ = sys.argv[1:]; j_ = 1
+    if '--jobs' in a_: k_ = a_.index('--jobs'); j_ = int(a_[k_ + 1]); del a_[k_:k_ + 2]
+    sys.exit(1 if main({x for x in a_ if not x.startswith('--')} or None, max(1, j_), '--whole' in a_).get('stopped') else 0)

@@ -322,7 +322,7 @@ def d9():
           rck == 0 and Fk == [] and rk['_failed'] == 0 and rk.get('test_k2.py', {}).get('pass') == 1, (rck, Fk, rk))
     ra = open(os.path.join(here, 'run_all.py'), encoding='utf-8').read(); mu = open(os.path.join(here, 'mutate.py'), encoding='utf-8').read()
     check('D9i. tests/run_all.py and tests/mutate.py use the root (each mutant in a sub-root removed with its copy, also after a timeout, and the CI bots copied with it)',
-          "TMR.Root('run_all'" in ra and "os.environ.update({k: R.path for k in ('TMPDIR', 'TEMP', 'TMP')})" in ra and "R.sub(f'm{i}')" in mu
+          "TMR.Root('run_all'" in ra and "os.environ.update({k: R.path for k in ('TMPDIR', 'TEMP', 'TMP')})" in ra and "sub = R.sub(name)" in mu and "run(f'm{i}', None)" in mu
           and "env.update({k: os.path.join(sub, 'tmp') for k in ('TMPDIR', 'TEMP', 'TMP')})" in mu and "if sub: R.remove_sub(sub)" in mu and "os.path.join(ROOT, 'tools')" in mu)
     if os.path.isfile(os.path.join(PKGD, 'app', 'upgrade.py')) and os.path.isdir(os.path.join(PKGD, 'frozen')):
         sysd = tmpdir('mb1b_sys_')
