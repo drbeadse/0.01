@@ -1078,6 +1078,7 @@ def b2x_3():
     # the loop itself: the books hold a range-buy lot of 0.0008 BTC, the account 0.0002 (every exit sell refused; warn mode trades on)
     ll_ = {}
     for on_ in (True, False):
+        CLK[0] = (int(CLK[0] // 86400) + 1) * 86400 + 60.          # (just after midnight UTC: the bound is per day, and a run that crossed midnight counted two days' refusals)
         b_ = bid_exit2(safety=None if on_ else dict(daycap_sell_rejects=False), btc=0.0002); n0_ = len(NOTES); d_ = b_._count_today()
         for _ in range(60): steps1(b_, 1, dt=30.)
         so_ = bisells(); ll_[on_] = dict(rej=sum(1 for x_ in so_ if x_[1] == 'REJECTED'), pushes=len(NOTES) - n0_, rs=b_.st.get('rej_sells'))
