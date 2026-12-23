@@ -18,7 +18,7 @@ check('1a. every phrase constant of the code belongs to an action of the registr
 code = ''.join(open(os.path.join(APP, f), encoding='utf-8').read() for f in os.listdir(APP) if f.endswith('.py'))
 check('1b. no phrase is compared by hand any more: every check goes through consent', not re.search(r"\(confirm or ''\)\.strip\(\) [!=]= [A-Z_]*CONFIRM", code) and not re.search(r"\.strip\(\)\s*!=\s*'(מכור הכול|מכור|העבר|מחק)'", code) and "!=KEYS_PHRASE" not in code,
       re.findall(r".{40}\(confirm or ''\)\.strip\(\) [!=]= [A-Z_]*CONFIRM.{20}", code)[:3])
-check('1c. the critical actions are the ones the user named and those like them', {k for k, v in CN.KINDS.items() if v[2]} == {'live_on', 'margin_live', 'margin_pre', 'margin_test', 'resume', 'twin', 'backup_keys', 'account_remove', 'liquidate', 'harvest_sell_all', 'verify_exec'})      # V0.06: two deliberate real orders
+check('1c. the critical actions are the ones the user named and those like them', {k for k, v in CN.KINDS.items() if v[2]} == {'live_on', 'margin_live', 'margin_pre', 'margin_test', 'resume', 'twin', 'backup_keys', 'account_remove', 'liquidate', 'harvest_sell_all', 'verify_exec', 'sleeve_restart'})      # V0.06: two deliberate real orders; V0.11 stage 2 (S2C, T1): a sleeve its loss budget (or you) stopped starts again only with a ticket
 check('1d. every action has a Hebrew name, a group of the page and a line on what it does', all(v[0] and v[1] in dict(CN.GROUPS) and v[4] for v in CN.KINDS.values()))
 
 # ---- 2. ordinary actions

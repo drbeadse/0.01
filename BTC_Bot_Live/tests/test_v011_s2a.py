@@ -44,7 +44,8 @@ OFF = {'gate': 'off', 'states': 'off', 'post_trade': 'off', 'phone': 'off'}
 # V0.11 stage 2, batch S2B (B3) added the collar, the flow brake, the headroom, the venue ladder and the sentinel (each 'shadow' or 'on' by default).
 # This file's claims are about the gate's own checks with those providers absent (its fixture was recorded on the stage-1 code, before them), so
 # its equivalence and replay runs pin them off; tests/test_v011_s2b.py runs the same scenarios with them in shadow.
-B3_OFF = {'collar': 'off', 'flow_brake': 'off', 'headroom': 'off', 'venue': 'off', 'venue_freeze': 'off', 'sentinel': 'off'}
+B3_OFF = {'collar': 'off', 'flow_brake': 'off', 'headroom': 'off', 'venue': 'off', 'venue_freeze': 'off', 'sentinel': 'off',
+          'envelope': 'off', 'intent_ids': 'off', 'order_fsm': 'off', 'sleeve_ctl': 'off', 'harm': 'off'}      # V0.11 S2C (B4): its records are measured in tests/test_v011_s2c.py (these plans carry no envelope)
 OFF.update(B3_OFF)
 S2A_SHADOW = dict(B3_OFF)                 # the gate and the states at their defaults ('shadow'), the B3 providers off
 FIX = json.load(open(os.path.join(here, 'fixtures', 's2a_equiv.json'), encoding='utf-8'))
@@ -327,7 +328,7 @@ def gate_pure():
     t2 = PT.check(order(sleeve='test', qty=round(10. / 50000. * 3, 8)), ctx0(lim=lim(base_min=1e-5)))
     check('E10. test orders are capped at about 1.1 x the exchange minimum (the tests size at x 1.05 and x 1.1); three times the minimum is G_SIZE', t1['allow'] and t2['code'] == 'G_SIZE', (t1['code'], t2['code']))
     # E11 check 1: a record while the states are a record
-    b3na = {'collar': 'provider_off:collar', 'flow': 'provider_off:flow_brake', 'headroom': 'provider_off:headroom'}      # S2B's providers are not check 1's claim
+    b3na = {'collar': 'provider_off:collar', 'flow': 'provider_off:flow_brake', 'headroom': 'provider_off:headroom', 'dup_intent': 'provider_off:intent_ids', 'envelope': 'provider_off:envelope'}      # S2B's and S2C's providers are not check 1's claim
     s1 = PT.check(order(qty=.001), ctx0(na=dict(b3na), state=dict(state='REDUCING', why='feed', enforced=False)))
     s2 = PT.check(order(qty=.001), ctx0(na=dict(b3na), state=dict(state='REDUCING', why='feed', enforced=True)))
     check('E11. check 1 (the trading state): while enforce.states is a record, REDUCING denies nothing and is a note; only an enforced state denies (G_REDUCING)', s1['allow'] and any(c_ == 'G_REDUCING' for c_, _ in s1['notes']) and s2['code'] == 'G_REDUCING')
@@ -895,9 +896,9 @@ def ci_bots():
     check('K2. D3 on the tree: every switch the code reads is declared; every switch of this batch is exercised off and on by a test (report mode in V0.11)', not und and not mine, (und[:3], mine[:5]))
     G = GR.check(os.path.join(here, '..'))
     blk = [f for f in G if f.get('block')]; unc = sorted(f['where'] for f in G if f['rule'] == 'fault_uncovered')
-    check('K3. D4 on the tree: every gate code is registered, every fault class of the gate\'s registry has a check (the ones whose check is n/a in this build are listed as uncovered: '
-          'duplicate intent and the envelope; the collar and the flow brake are built since S2B; a sleeve over its budget is caught by the headroom part of check 9, check 7\'s own '
-          'mapping is not built), every new switch is documented', not blk and set(unc) == {'dup_intent_after_restart', 'unapproved_route', 'envelope_breach'}
+    check('K3. D4 on the tree: every gate code is registered, every fault class of the gate\'s registry has a check (one whose check is n/a in this build would be listed as uncovered: '
+          'none is since S2C built the duplicate intent and the envelope; the collar and the flow brake are built since S2B; a sleeve over its budget is caught by the headroom part of check 9, '
+          'check 7\'s own mapping is not built), every new switch is documented', not blk and set(unc) == set()
           and PT.FAULTS['over_budget'] == ('exposure', 'G_HEADROOM'), (blk[:3], unc))
     G2 = GR.check(os.path.join(here, '..'), lb_src=src('livebot.py') + "\n        self._block('zzz_unregistered_code', 'x')\n")
     G3 = GR.check(os.path.join(here, '..'), lb_src=src('livebot.py') + "\n        self._event('skip', 'x', code='zzz_event_code')\n")

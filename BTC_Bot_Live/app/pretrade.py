@@ -30,7 +30,8 @@ first denial wins; every code is registered in gapaudit.GATES):
   9  exposure    G_EXPOSURE_CAP: the account's room under the owner's exposure cap (the Risk Authority's max_buy_usd: risk.py's own rule,
                  an unset cap is no cap) less what is in flight against it: every open buy of the bot, and the BTC bought since that room
                  was computed (the room itself is the cap less the BTC value only: open orders are not in it)
-  10 dup_intent  G_DUP_INTENT (M8 intent ids): n/a until enforce.intent_ids exists
+  10 dup_intent  (S2C, M8, enforce.intent_ids: D8.4) G_DUP_INTENT: the order's intent (sleeve, decision, leg) already has an attempt that can still
+                 fill: one that is not final, or a lost one its sleeve still holds for (S0-10); or the order carries no intent id
   11 collar      (S2B, M4, enforce.collar: D10.4 arm C on the three-source median, O7) G_COLLAR_TOUCH: a buy above the CEX.IO ask x e^w1;
                  G_COLLAR_REF: a buy above the reference x e^w2, the CEX.IO mid more than w2 from the reference, a stop whose limit is more than
                  w2 from its own trigger or that would trigger at once; G_VELOCITY: a move of more than 2% in 5 minutes on CEX.IO alone (a
@@ -49,7 +50,9 @@ first denial wins; every code is registered in gapaudit.GATES):
                  first and is not denied); points used this minute + the call's cost within this process's share (risk-adding) or the
                  budget less the cancel reserve (exits)
   14 clock       G_CLOCK: the PC clock more than clock_deny_s from the exchange's (risk-adding only); more than clock_alert_s is a note
-  15 envelope    G_ENVELOPE / G_NO_APPROVAL (M9, T3): n/a until enforce.envelope exists
+  15 envelope    (S2C, M9, enforce.envelope) G_ENVELOPE: the plan carries no decision of the envelope, or a core buy goes beyond the target it gave (more than
+                 the explained quantity scaled to it + 1 lot); G_NO_APPROVAL: the same beyond the target because the route has no approval of the
+                 owner in force, or a buy of a sleeve whose route has none
   16 pair        G_PAIR: any pair other than BTC-USD, always
 
 A check whose providing mechanism is absent from the switch registry in this build, or set 'off', or whose stage-0 item is missing, or
@@ -79,7 +82,8 @@ STAGE0 = dict(cash='one_free_usd', exch='fit_min', plan_parts='plan_parts_gate')
 NOT_BUILT = dict(budget='sleeve_budgets', points_shared='shared_points_counter')
 # V0.11 S2B: a code whose mechanism has its own enforce key is enforced only when that key is 'on' too (the weakest of the gate, the check's
 # sub-switch and the mechanism's own switch decides; 'headroom' is a part of check 9 with a provider of its own)
-CODE_PROVIDER = dict(G_COLLAR_TOUCH='collar', G_COLLAR_REF='collar', G_VELOCITY='collar', G_STALE_QUOTE='collar', G_FLOW='flow_brake', G_CONSERVATION='flow_brake', G_HEADROOM='headroom')
+CODE_PROVIDER = dict(G_COLLAR_TOUCH='collar', G_COLLAR_REF='collar', G_VELOCITY='collar', G_STALE_QUOTE='collar', G_FLOW='flow_brake', G_CONSERVATION='flow_brake', G_HEADROOM='headroom',
+                     G_DUP_INTENT='intent_ids', G_ENVELOPE='envelope', G_NO_APPROVAL='envelope')          # V0.11 S2C (M8, M9)
 # the parameters of this batch (policy.PARAMS declares them, every one 'uncalibrated' until PREREG fixes it)
 P = dict(settle_s=30., open_cap=20, points_total=150., points_reserve=25., points_exec=110., order_cost=1., clock_deny_s=15., clock_alert_s=5., test_cap_x=1.1,
          min_buffer=1.1, order_cap_x=1.5)
@@ -421,6 +425,12 @@ def _check(order, ctx):
         for code_, why_ in headroom(o, c['headroom'], sl, q, px): deny_p(code_, why_, 'headroom')
     elif not hn_ and px:
         deny_p('G_SAFETY_INPUT', 'המרווח מתחת לתקרה פעיל ואין לו הקשר', 'headroom')
+    # 10 (S2C, M8): the intent's own attempts (the books' write-ahead record of each one). A deployed provider without its context fails closed, under
+    # this check's own code: the switch that decides is the one of the check that raised the reason, never gate.safety's
+    if 'dup_intent' not in na and kind == 'risk':
+        I_ = c.get('intent')
+        if not isinstance(I_, dict) or not I_.get('id'): deny('G_DUP_INTENT', 'אין מזהה כוונה לפקודה')
+        elif I_.get('live'): deny('G_DUP_INTENT', f"{I_['id']}: כבר יש ניסיון חי ({I_['live'][0]})")
     # 11 (S2B, M4): the collar; 12 (S2B, M5): the flow brake, the turnover cap and conservation. A deployed mechanism without its context fails
     # closed for a risk-adding order (check 3's rule), and that denial follows the mechanism's own switch like its other codes
     variant = []
@@ -435,6 +445,20 @@ def _check(order, ctx):
         for code_, why_ in fw_: wait.append((code_, why_)); pv.append((code_, why_, 'flow_brake'))
     elif 'flow' not in na:
         deny_p('G_SAFETY_INPUT', 'בלם הזרימה פעיל ואין לו הקשר', 'flow_brake')
+    # 15 (S2C, M9): the envelope and the approvals of the real-money routes
+    if 'envelope' not in na and kind == 'risk':
+        V_ = c.get('env')
+        if not isinstance(V_, dict): deny('G_ENVELOPE', 'התוכנית בלי החלטה של המעטפת')
+        elif 'route' in V_:
+            r_ = V_['route'] if isinstance(V_['route'], dict) else {}
+            if not r_.get('ok'): deny('G_NO_APPROVAL', f"{sl}: {r_.get('why') or 'no_approval'}")
+        elif sl == 'core':
+            t_, e_ = _num(V_.get('target')), _num(V_.get('env_t'))
+            if e_ is None: deny('G_ENVELOPE', 'המעטפת לא נתנה יעד להחלטה הזו')
+            elif t_ is not None and t_ > e_ + 1e-9 and E is not None and _num(E.get('buy')) is not None:
+                b_ = float(E['buy']) * e_ / t_                       # the explained quantity at the envelope's target
+                if p_risk(sl, c, hi=False) + q > b_ + lot + _round_allow(max(b_ - p_risk(sl, c, hi=False), 0.), q, px, 'buy', None, lim, c.get('min_buffer', P['min_buffer'])) + TOL:
+                    deny('G_NO_APPROVAL' if V_.get('noap') else 'G_ENVELOPE', f"{sl}: יעד {t_ * 100:.0f}% מעבר ליעד של המעטפת {e_ * 100:.0f}% ({str(V_.get('why') or '')[:90]})")
     if variant: notes.append(('collar_bs', ', '.join(sorted(set(variant)))))
     # 13 venue limits; 14 clock
     _venue(o, c, kind, ra, deny, notes, na)

@@ -167,6 +167,17 @@ class Limits:
 
 
 # ---------------------------------------------------------------- venues
+def _put_back(d, was):
+    """V0.11 stage 2 (S2C, event_order): dict d becomes equal to was, in place: a nested dict that is still there is put back in place too"""
+    for k in [k for k in d if k not in was]: del d[k]
+    for k, v in was.items():
+        x = d.get(k)
+        if x is v and k in d: continue
+        if isinstance(x, dict) and isinstance(v, dict): _put_back(x, v)
+        elif isinstance(x, list) and isinstance(v, list): x[:] = v
+        else: d[k] = v
+
+
 def norm_status(s):
     s = (s or '').upper()
     if s in ('NEW', 'PENDING_NEW', 'PARTIALLY_FILLED', 'PENDING_CANCEL'): return 'open'
@@ -702,6 +713,25 @@ V006_SAFE.update(hv_gate_ledger=(True, 'פנקס שער המבחן של הקצי
 # also counts the core's buys whose chase has ended but whose cancel the exchange has not confirmed yet (after a halt, "turn off all real money"
 # or a mode change): for up to one step their dollars were neither free nor the core's, and a request made then was refused. Off = stage 0.
 V006_SAFE.update(hv_room_cancelling=(True, 'בקשת קציר בכסף אמיתי: הדולרים של קנייה של הליבה שהביטול שלה עוד לא אושר מול הבורסה (אחרי עצירה, "כבה את כל הכסף האמיתי" או החלפת מצב) נספרים ככסף של הליבה, כך שבקשה בשניות שעד האישור לא נדחית. כבוי = שלב 0 (רק קנייה של מרדף פעיל)'))
+# V0.11 stage 2, batch S2C (M8, found while its crash tests ran on the stage-1 executor; each is a bug fix that cannot deny an entry).
+# event_order: rule 4 of the crash-consistent send path. What the exchange says of an order (a fill, a cancel, an end) is applied whole or not
+# at all: when any part of it fails, the books go back to where they were, the event is kept as not applied (rec['ev_q']) and the next
+# read of that order applies everything it says. Until now the filled amount was written first, so a failure after it (a harvest lot that could
+# not be made, journal.csv open in Excel on Windows) lost the fill for good. A journal line that cannot be written waits in the books (journal_q)
+# and is written later; it never stops the money path (a 'place' line that failed left the order without its chase, which sent another one).
+# late_fill_book: a cancelled or expired order with an unfilled rest is read once more settle_s after its end (E18: a fill just before the cancel
+# is shown later; a read that failed, did not find it or answered with an older state of it is asked again), and a fill that shows after an order's end goes where it belongs (a harvest buy: its lot; the range buy's or the swing's,
+# whose sleeve has moved on: the core, which trades back to its target). net_hold_cycle: two opposite orders of one decision cycle: the later
+# one is held for THIS cycle; the hold looked at the cycle the chase was born in, so a sell of the core born with another sleeve's crossing
+# order was held for good (an exit blocked). old_fill_set: V0.08's guard on fills from before a start compared each with the balance alone, so a
+# buy and a sale that both filled while the bot was off for more than a day were both left out of the books, and both were sent again; and with a
+# balance read up to two minutes before, so a resting sale of the harvest from before the start that filled just now was left out, and sold again.
+V006_SAFE.update(event_order=(True, 'מה שהבורסה אומרת על פקודה (מילוי, ביטול, סיום) נרשם בספרים בשלמותו או בכלל לא: כשחלק מהרישום נכשל הספרים חוזרים לאחור והאירוע נרשם שוב בקריאה הבאה; שורת יומן שלא נכתבה (הקובץ פתוח ב-Excel) ממתינה ולא עוצרת את המסחר. כבוי = שלב 1'),
+                 late_fill_book=(True, 'פקודה שבוטלה או פגה עם שארית נקראת עוד פעם אחת 30 שניות אחרי הסיום, ומילוי שמופיע אחרי הסיום נרשם במקום הנכון (מנה של הקציר, או הליבה שחוזרת ליעד). כבוי = שלב 1'),
+                 net_hold_cycle=(True, 'פקודה הפוכה לפקודה של מסלול אחר מוחזקת רק במחזור הנוכחי; עד עכשיו מכירה של הליבה שנולדה באותו מחזור עם קנייה של מסלול אחר הוחזקה לתמיד. כבוי = שלב 1'),
+                 old_fill_set=(True, 'מילוי ישן (old_fill_guard) נבדק מול יתרה שנקראה אחריו, ויחד עם שאר הפקודות מלפני ההפעלה; עד עכשיו כל מילוי נבדק לבד ומול יתרה מלפני שניות, וקנייה ומכירה שבוצעו שתיהן כשהבוט היה כבוי יותר מיממה, או מכירה ישנה של הקציר שהתמלאה עכשיו, לא נרשמו ונשלחו שוב. כבוי = שלב 1'))
+EV_TRIES = 12                       # V0.11 S2C (event_order): after so many failures in a row an event is applied as in stage 1
+TX_SKIP = ('orders', 'events', 'journal_q')     # V0.11 S2C (event_order): what an event's rollback does not copy (its own order is copied alone; messages wait for the end)
 CRIT_KIND = dict(halt='halt')                   # V0.11 F4 (FB-15): the pushes of real money that are critical events (the engine's outbox keeps them)
 CRIT_CODE = dict(hv_stop='loss', loss_stop='loss', usd_no_owner='owner', usd_drift='integrity', kill_switch='halt')
 # V0.11 F4 fix round (FB-15): in warn mode (the owner's) an automatic halt is a warning (_warn), so these were plain pushes and, without Telegram,
@@ -709,6 +739,7 @@ CRIT_CODE = dict(hv_stop='loss', loss_stop='loss', usd_no_owner='owner', usd_dri
 CRIT_WARN = dict(balance='integrity', unknown='integrity', twin='integrity', expect='loss')
 STALE_REF_S = 120.                  # V0.11 F4 (FB-19): a send mid older than this is not a benchmark for the fill
 LS_SLEEVES = ('swing', 'harvest', 'lab')        # V0.11 F4 (FB-16): the real-money sleeves the loss stop covers (the range buy is V7's own track)
+CTL_SLEEVES = ('harvest', 'swing', 'lab', 'bid')      # V0.11 stage 2 (S2C, T1): the sleeves with a controller of their own (the core never stops for one)
 LS_LIMITS = dict(loss_stop_pct=(.1, 100.), loss_stop_min_usd=(0., 1e6))      # F4 fix round: the stop's limits (as policy.LIVE_NUM), checked and clamped
 BAD_VALUE = 'bad_value'          # the answer's code for a value outside its declaration (as policy.validate; not a gate code)
 HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait', 'lessons_error')      # V0.11 (S0-05): reasons that pass by themselves (no release); B5: a lessons part that failed is not the harvest's
@@ -750,6 +781,8 @@ class LiveBot:
         except Exception: self.log('live registry', traceback.format_exc()[-300:])
         try: self._boot_notes()                      # V0.11 (S0-17): the books came from an older copy, or none could be read
         except Exception: pass
+        try: self._ctl_boot()                        # V0.11 stage 2 (S2C, T1/T5): the owner's acts on a sleeve that these books do not have
+        except Exception: self.log('live sleeve ctl', traceback.format_exc()[-300:])
         self.status = {}; self._need_bal = False; self.last_bal = None; self.last_quote = None; self._bal_t = 0; self._streak = 0
         self._bal_n = 0; self._bal_id = '%08x' % random.getrandbits(32)      # V0.11 (S0-06): one number per balance read of this process (_bal_key)
         if not self.st.get('flows_v80') and self.st.get('started_at') and os.path.exists(f'{self.dir}/equity.csv'):
@@ -1113,6 +1146,28 @@ class LiveBot:
         return H
 
     def _journal(self, **r):
+        """one line of journal.csv. V0.11 stage 2 (S2C, live.safety.event_order): while an event is being applied the line waits for its end, and a
+        line that cannot be written (the file is open in Excel, the disk is full) is kept in the books (journal_q) and written before the next
+        one: a record never stops the money path."""
+        if self._tx_defer(self._journal, (), r): return
+        if not self.safe('event_order', True): return self._journal0(**r)
+        r = dict(r, _t=self.clock(), _mode=self.st.get('mode')); r['cycle'] = r.get('cycle') or self._cycle(); Q = self.st.get('journal_q') or []
+        try:
+            while Q: self._journal0(**Q[0]); Q.pop(0)
+            self.st.pop('journal_q', None); self._journal0(**r)
+        except Exception as e:                                             # locked, full, or saved by another program in an encoding that does not read
+            Q.append(r); del Q[:-1000]; self.st['journal_q'] = Q
+            nk_ = int(self.clock() // 3600)
+            if getattr(self, '_jq_note', None) != nk_: self._jq_note = nk_; self._event('warn', f'יומן העסקאות לא נכתב ({type(e).__name__}: {str(e)[:80]}); {len(Q)} שורות ממתינות וייכתבו כשהקובץ יהיה פנוי. המסחר ממשיך. אם journal.csv פתוח ב-Excel, סגור אותו.', push=True)
+
+    def _tx_defer(self, fn, a, k):
+        """S2C (event_order): inside an event that is being applied (_update), a journal line, a life record and a message wait for its end"""
+        W = self.__dict__.get('_tx')
+        if W is None or self.__dict__.get('_tx_id') != threading.get_ident(): return False          # (another thread's message is no part of this event)
+        W.append((fn, a, dict(k))); return True
+
+    def _journal0(self, **r):
+        t_ = r.pop('_t', None); m_ = r.pop('_mode', None)
         p = f'{self.dir}/journal.csv'; cols = ['t', 'mode', 'kind', 'sleeve', 'side', 'qty', 'price', 'usd', 'fee', 'cid', 'note', 'cycle']
         if os.path.exists(p):
             with open(p, encoding='utf-8') as f_: head = f_.readline()
@@ -1131,7 +1186,7 @@ class LiveBot:
         with open(p, 'a', newline='', encoding='utf-8') as f:
             w = csv.DictWriter(f, fieldnames=cols)
             if new: w.writeheader()
-            w.writerow({c: r.get(c, '') for c in cols} | {'t': time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), 'mode': self.st.get('mode')})
+            w.writerow({c: r.get(c, '') for c in cols} | {'t': time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock() if t_ is None else float(t_))), 'mode': self.st.get('mode') if t_ is None else m_})
 
     def _cycle(self):
         """9.9.3: the engine's decision cycle id of the plan in force (plan['cycle_id']), or '' before the engine sends one."""
@@ -1139,6 +1194,7 @@ class LiveBot:
         except Exception: return ''
 
     def _event(self, kind, text, push=False, code=None, ctx=None, crit=None):
+        if self._tx_defer(self._event, (kind, text), dict(push=push, code=code, ctx=ctx, crit=crit)): return
         e = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text); self.st['events'].append(e); self.log('live', kind, text)
         if kind in ('halt', 'pause', 'resume'): self._audit('state', dict(ev=kind, code=code, text=str(text)[:200]), fsync=True)      # V0.11 stage 1 (MB1A, T4): M7 replays them after a fallback
         if push:
@@ -2743,6 +2799,8 @@ class LiveBot:
             # V0.11 F4 fix round (FB-16): with the loss stop 'on' (the owner's click) and breached, no buy of its sleeves goes out at all: a lab
             # chase begun before the breach, a re-send; their entries were already denied. Sells and exits are never asked here
             self._block('loss_stop', 'עצירת הפסד בחשבון: קנייה של השרוול לא נשלחה', sleeve=sleeve, side='buy', want_usd=qty * (ref0 or 0)); return None
+        if side == 'buy' and sleeve in CTL_SLEEVES and self._ctl_gate(sleeve, qty * (ref0 or 0)): return None          # V0.11 stage 2 (S2C, T1): 'on', or a sleeve the owner stopped
+        if side == 'sell' and sleeve in LS_SLEEVES and self._stopping(sleeve): return None          # V0.11 stage 2 (S2C, T1): the owner stopped it a moment ago: its BTC is on its way to the core, which sells it
         if side == 'buy' and sleeve not in ('liq', 'test', 'manual') and self._gen_hold():
             # V0.11 (B1 fix round, safety.state_gen_hold): the books came from an older copy of the state file; no new buy until the orders sent after
             # it were looked for on the exchange (orphan_recover), or state_gen_hold_min minutes passed. Sells and exits go on.
@@ -2784,12 +2842,21 @@ class LiveBot:
                 if (self.st.get('harvest') or {}).get('_cap_noted') != d: self.st['harvest']['_cap_noted'] = d; self._hv_ev('pause', f'קציר טווח: הגיע לתקרה של {hc_} פקודות היום; ממשיך מחר', code='hv_daycap', ctx=dict(sleeve='harvest', side=side, want_usd=qty * ref))
                 return None
         elif not force and not rep_ and self.st['day'][d] >= (self._sell_cap(int(self.cfg['max_orders_per_day'])) if sf_ else int(self.cfg['max_orders_per_day'])): self.st['pauses']['daycap'] = 'הגעה לתקרת הפקודות היומית'; self._event('pause', 'תקרת פקודות יומית', code='pause_daycap', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref)); return None
+        # V0.11 stage 2 (S2C, M8 rule 2, enforce.lookup_before_resend): an earlier order of this intent whose outcome is not known is looked up at the
+        # exchange first. A buy waits for the answer (G_LOOKUP_WAIT, priced); an exit goes out once more after n_unknown_exit_s, at the size the
+        # balance leaves it; the order after one that has just ended with a rest leaves out what the balance shows that one filled (_after_end).
+        # Nothing here runs when no such order exists (a first order, a re-price once the ended order was read again)
+        rs_ = self._resend(sleeve, side, qty, ref, chase, meta, lim, tif)
+        if rs_ is not None:
+            if rs_.get('qty') is None: return None
+            qty = rs_['qty']
+        iid_ = self._intent(sleeve, side, chase, meta, extra)          # V0.11 stage 2 (S2C, M8 rule 1): None with enforce.intent_ids off
         # V0.11 stage 2 (S2A, M2, enforce.gate): the one pre-trade gate, asked here, after stage 0's own halt, pause, cap and minimum lines (they
         # stay check 1's stage-0 holds and decide as before) and before the order is written to the books. 'shadow' (the default) records what it
         # would deny and changes nothing; 'off' does not ask it. Only in 'on' (the owner's click) a risk-adding order it denies is not sent and an
         # exit above its bound is cut to the bound (an exit is never denied whole).
         g_ = self._gate(dict(sleeve=sleeve, side=side, qty=qty, price=price, otype=otype, tif=tif, chase=chase, force=force, pair=PAIR, stop=bool(extra and extra.get('stopPrice')),
-                             decision=(self.st['chases'].get(chase) or {}).get('dec') if chase else None, stop_px=_f((extra or {}).get('stopPrice'))))
+                             decision=(self.st['chases'].get(chase) or {}).get('dec') if chase else None, stop_px=_f((extra or {}).get('stopPrice')), intent=iid_))
         if g_ is not None:
             if g_.get('enforce') and not g_.get('allow'): return None
             q0_ = qty
@@ -2805,7 +2872,7 @@ class LiveBot:
                     self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: היציאה נחתכה בשער ל-{qty:.8f} BTC, מתחת למינימום של הבורסה ({lim.min_usd(ref):.2f}$); לא נשלחה בצעד הזה ותישלח כשיהיה מה למכור', code='exch_min', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
                 return None
             if g_.get('enforce_cancel') and g_.get('cancel_first'): self._gate_cancel_first(g_['cancel_first'])
-        cid = self._new_id(f"bl{sleeve[:2]}", self.st['orders'])
+        cid = self._new_id(f"bl{sleeve[:2]}", self.st['orders']) if iid_ is None else self._intent_cid(sleeve, iid_)
         rec = dict(cid=cid, sleeve=sleeve, side=side, type=otype, qty=qty, price=price, tif=tif, placed=self.clock(), status='sent', filled=0., avg=None, fee=0., final=False, chase=chase, cancel_req=False,
                    expire_at=(float(expire_ms) / 1000.) if expire_ms else None, mid=(self.last_quote or {}).get('mid'))     # 7.3: mid price when sent, for the execution report
         q_ = self.last_quote or {}                                        # V0.02: does it rest in the book (maker) or cross (taker)?
@@ -2822,9 +2889,13 @@ class LiveBot:
         # decision cycle would pay the taker fee twice and leave the exposure where it was. The later one is held for this cycle, with its
         # gate code; the books of each sleeve are untouched (it sends again in the next cycle if it still wants to). Exits that must go out
         # (liquidation, a forced order, a manual one) are never held.
+        # V0.11 stage 2 (S2C, live.safety.net_hold_cycle): "this cycle" is the plan's current one. The hold compared the cycle each chase was born in, so
+        # a core sell and another sleeve's crossing order born in one bar met again at every later try: the sell was held for good (702 tries in 2
+        # hours in tests/test_v011_s2c.py), the longest an exit may never wait. A plan with no cycle id: five minutes of the clock.
+        cx_ = (self._cycle() or f't{int(self.clock() // 300)}') if self.safe('net_hold_cycle', True) else cy_
         if not rec.get('rest') and not force and sleeve not in ('liq', 'test', 'manual') and self.safe('net_orders', True):
             X = getattr(self, '_cross', None)
-            if not X or X.get('cy') != cy_: X = self._cross = dict(cy=cy_, L=[])
+            if not X or X.get('cy') != cx_: X = self._cross = dict(cy=cx_, L=[])
             opp = next((x for x in X['L'] if x[0] != sleeve and x[1] != side), None)
             if opp:
                 self.st['net_held'] = int(self.st.get('net_held') or 0) + 1
@@ -2855,7 +2926,12 @@ class LiveBot:
             li_ = (self._lessons(raw=True) or {}).get('ids')
             if li_: rec['lessons'] = [str(x) for x in list(li_)[:20]]
         except Exception: pass
+        if iid_ is not None: self._intent_add(rec, iid_)                  # V0.11 stage 2 (S2C, M8): the intent and this attempt, in the same write as the order
+        if rs_ is not None: rec.update(rs_.get('rec') or {})              # V0.11 stage 2 (S2C, M8 rule 2b): the lost orders this one was sent after
         self.st['orders'][cid] = rec
+        if side == 'sell':                                             # V0.11 stage 2 (S2C, M8): the sales sent since the last balance read (_after_end)
+            if (self.__dict__.get('_sold_n') or (None,))[0] != self._bal_n: self._sold_n = (self._bal_n, [])
+            self._sold_n[1].append(cid)
         if sleeve == 'harvest': self.st['hv_day'][d] += 1
         elif not rep_:
             self.st['day'][d] += 1
@@ -2867,7 +2943,7 @@ class LiveBot:
             try: self._persist()
             except Exception as e_:
                 if side == 'buy' and not force and sleeve != 'liq':
-                    self.st['orders'].pop(cid, None)
+                    self.st['orders'].pop(cid, None); self._intent_drop(rec)
                     if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
                     elif not rep_: self._day_undo(d, ch_)
                     why_ = f'{SLEEVE_HE.get(sleeve, sleeve)}: הקנייה לא נשלחה: לא ניתן היה לשמור את הספרים לפני השליחה ({type(e_).__name__}); תישלח כשהשמירה תצליח'
@@ -2877,7 +2953,8 @@ class LiveBot:
                 rec['wal_fail'] = f'{type(e_).__name__}'[:60]
         t_send = time.time()
         try:
-            o = self._send(dict(cid=cid, sleeve=sleeve, side=side, otype=otype, qty=qty, price=price, tif=tif, expire_ms=expire_ms, extra=extra), verdict=g_ if g_ is not None else 'off')
+            try: o = self._send(dict(cid=cid, sleeve=sleeve, side=side, otype=otype, qty=qty, price=price, tif=tif, expire_ms=expire_ms, extra=extra), verdict=g_ if g_ is not None else 'off')
+            finally: rec['sent_t'] = round(float(self.clock()), 3)        # V0.11 stage 2 (S2C, M8): the last moment this request can have left (what "absent" counts from)
             rec['ack_ms'] = round((time.time() - t_send) * 1000)
             if extra and extra.get('postOnly'): rec['post_only'] = True; self.st['post_only']['sent'] = self.st['post_only'].get('sent', 0) + 1
             if extra and extra.get('stopPrice'): rec['stop'] = float(extra['stopPrice'])
@@ -2885,7 +2962,7 @@ class LiveBot:
             if getattr(e, 'not_sent', False):
                 # 9.9.3 (audit A3-F4): the local rate budget ran out before anything was sent: no order exists and nothing is recorded or counted;
                 # the sleeve asks again at a later step (9.9.2 recorded it 'unknown', then 'lost', and searched for it for 24 hours)
-                self.st['orders'].pop(cid, None)
+                self.st['orders'].pop(cid, None); self._intent_drop(rec)
                 if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
                 elif not rep_: self._day_undo(d, ch_)
                 if self.st.get('_notsent_note') != d + str(int(self.clock() // 600)):
@@ -2922,6 +2999,702 @@ class LiveBot:
                 self._event('warn', f'המינימום של הבורסה בפועל הוא {lm[2]:g} {unit}, לא {lm[1]:g} כפי שהיא מפרסמת. מעכשיו הבוט משתמש ב-{lm[2]:g} ולא שולח פקודה קטנה ממנו.', push=True)
         elif side == 'buy': self._dormant_clear(sleeve)    # V0.11 (S0-08): the sleeve buys again (its dormant record goes)
         return rec
+
+    # ---------- V0.11 stage 2, batch S2C (M8 of the rule-enforcement design): the crash-consistent send path (sendpath.py is its pure part)
+    def _sp(self, k): return __import__('policy').param('send.' + k, self.cfg)
+
+    def _lkb_on(self): return self._en('lookup_before_resend') == 'on'
+
+    def _intent(self, sleeve, side, chase=None, meta=None, extra=None):
+        """M8 rule 1: the intent of an order for its id and its record; None with enforce.intent_ids off"""
+        return None if self._en('intent_ids') == 'off' else self._intent_key(sleeve, side, chase, meta, extra)
+
+    def _intent_key(self, sleeve, side, chase=None, meta=None, extra=None):
+        """M8 rule 1: the intent this order serves, 'sleeve|decision|leg', derived from what the books hold (so a restart derives the same one): the
+        core and its decision day, the range buy and its window, the swing and its signal's time, the harvest and the number of the lot it
+        buys or sells, the lab and its trade. None for the orders that are no strategy intent (the emergency sale, the page's orders, the tests)."""
+        try:
+            import sendpath as SP
+            if sleeve not in SP.STRATEGY: return None
+            ch = self.st['chases'].get(chase or '') or {}; dec = None; leg = side
+            if sleeve == 'core': dec = ch.get('dec') or self.st['core'].get('day')
+            elif sleeve == 'bid': dec = self.st['bid'].get('window') if self.st['bid'].get('state') != 'idle' else (((self.plan or {}).get('twin') or {}).get('bid') or {}).get('placed') or self.st['bid'].get('last_window')
+            elif sleeve == 'swing': dec = self.st['swing'].get('last_at'); leg = 'stop' if (extra or {}).get('stopPrice') else side + ('' if chase or side == 'buy' else ':tp')
+            elif sleeve == 'harvest':
+                if side == 'sell': dec = f"lot{(meta or {}).get('hv_lot')}"
+                else:                                                      # the ladder's next lot: its last number, plus the resting buys already in the book
+                    n_ = sum(1 for r in self.st['orders'].values() if r.get('sleeve') == 'harvest' and r.get('side') == 'buy' and not r.get('final'))
+                    dec = f"lot{int((((self.st.get('harvest') or {}).get('real')) or {}).get('seq') or 0) + 1 + n_}"
+            if dec is None: dec = chase or 'x'
+            return SP.key(sleeve, dec, leg)
+        except Exception: return None
+
+    def _intent_cid(self, sleeve, iid):
+        """the id of the next attempt of an intent. 'shadow': the id of stage 1 goes out (_new_id) and the one this mechanism would send is computed
+        beside it and checked (its form, its send time as the readers of other copies' orders parse it, its uniqueness); 'on': it goes out."""
+        import sendpath as SP
+        I = self.st.setdefault('intents', {}); n = len((I.get(iid) or {}).get('att') or []) + int((I.get(iid) or {}).get('cut') or 0)
+        held = self.st['orders']; t = float(self.clock()); c = SP.make_cid(f'bl{sleeve[:2]}', t, iid, n); k = 0
+        S = self.st.setdefault('intent_sh', dict(n=0, clash=0, bad=0)); S['n'] = int(S.get('n') or 0) + 1
+        while c in held and k < 100: k += 1; S['clash'] = int(S.get('clash') or 0) + 1; c = SP.make_cid(f'bl{sleeve[:2]}', t, iid, n + k)
+        t_ = self._cid_time(c)
+        if t_ is None or abs(t_ - t) > .002 or c in held: S['bad'] = int(S.get('bad') or 0) + 1
+        if self._en('intent_ids') == 'on' and c not in held: self._my_cids.add(c); return c
+        S['last'] = dict(iid=iid, cid=c); return self._new_id(f'bl{sleeve[:2]}', held)
+
+    def _intent_add(self, rec, iid):
+        """the attempt, written with the order before the send: which intent, which attempt, when. The table (st['intents']) keeps every attempt's id and
+        send time after the order's own record has left the books"""
+        try:
+            import sendpath as SP
+            rec['intent'] = iid; rec['ep'] = SP.add_attempt(self.st.setdefault('intents', {}), iid, rec['cid'], rec['placed'], rec['qty'], rec['side'])
+        except Exception: pass
+
+    def _intent_drop(self, rec):
+        if not rec.get('intent'): return
+        try:
+            import sendpath as SP; SP.drop_attempt(self.st.get('intents') or {}, rec['intent'], rec['cid'])
+        except Exception: pass
+
+    def _intent_ctx(self, order):
+        """check 10's context: the intent of the order about to be sent and its attempts that can still fill (not final, or lost and still held for)"""
+        import sendpath as SP
+        iid = order.get('intent')
+        if not iid: return None
+        return dict(id=iid, live=SP.live_attempts(self.st.get('intents') or {}, iid, self.st['orders'], held=self._lost_wait))
+
+    def _t_last(self, rec):
+        """the last moment this order's request can have left the computer: the end of its send call, or, for an order of an earlier run, this start"""
+        if rec.get('cid') in self._my_cids: return float(rec.get('sent_t') or rec.get('placed') or self.clock())
+        return max(float(self._boot), float(rec.get('placed') or 0.)) if float(rec.get('placed') or 0.) <= float(self._boot) else float(rec.get('sent_t') or rec['placed'])
+
+    def _preds(self, sleeve, side, chase=None, meta=None):
+        """M8 rule 2: the sleeve's own earlier orders in this direction whose outcome is not known (sent with no answer, or not found) and that no new
+        attempt has passed yet (released). A harvest sell looks at its own lot only; a resting harvest buy the ladder points to is another lot's."""
+        out = []; lot = (meta or {}).get('hv_lot')
+        for c, r in self.st['orders'].items():
+            if r.get('sleeve') != sleeve or r.get('side') != side or r.get('external') or r.get('adopted') or r.get('released'): continue
+            open_ = not r.get('final') and r.get('status') in ('sent', 'unknown')
+            if not (open_ or (r.get('final') and (r.get('lost') or r.get('late_watch') or r.get('status') == 'lost'))): continue
+            if sleeve == 'harvest' and ((side == 'sell' and r.get('hv_lot') != lot) or (side == 'buy' and open_ and self._referenced(c))): continue
+            out.append(r)
+        return out
+
+    def _absent_note(self, rec, found=None):
+        """after a lookup of an order: found clears 'absent'; not found, answered by the exchange (open and finished orders, every page) transit_s or
+        more after the order can last have left this computer, confirms that it is not there (rec['absent']). A timeout alone never does. It stays on
+        the late watch (lost_watch_days): a venue that lists an order late is still believed."""
+        if not self._lkb_on(): return False
+        if found is not None: rec.pop('absent', None); return False
+        import sendpath as SP
+        x = (self.__dict__.get('_lk') or {}).get(rec.get('cid')) or (None, False)
+        if x[0] != self.__dict__.get('_step_i') or not x[1]: return bool(rec.get('absent'))
+        if rec.get('absent'): return True
+        if SP.verdict(False, True, self.clock(), self._t_last(rec), self._sp('transit_s')) != 'absent': return False
+        rec['absent'] = round(float(self.clock()), 1); self._life(rec, 'absent', age_s=round(float(self.clock()) - float(rec.get('placed') or self.clock()))); return True
+
+    def _lk_now(self, rec):
+        """M8 rule 2: this order's state at the exchange now, by its id and then in the archive (the answer of this step's own sync counts): 'found'
+        (the books take what it says), 'absent', 'pending' (asked before transit_s passed) or 'unknown' (no answer)"""
+        import sendpath as SP
+        cid = rec['cid']; x = (self.__dict__.get('_lk') or {}).get(cid)
+        if not x or x[0] != self.__dict__.get('_step_i') or not x[1]:
+            o_, g_ = self._order_lookup(cid, rec); x = (self.__dict__.get('_lk') or {}).get(cid) or (None, False, False)
+            if o_ is not None:
+                f0_ = float(rec.get('filled') or 0.); l0_ = bool(rec.get('lost') or rec.get('late_watch') or rec.get('status') == 'lost')
+                rec['lost'] = False; rec['late_watch'] = False; rec.pop('absent', None); self._update(rec, o_); self._late_fill(rec, f0_)
+                if l0_: self._event('warn', f"פקודה {cid} שנרשמה כאבודה נמצאה בבורסה לפני שליחה חוזרת ({o_.get('status')}); הספרים עודכנו ולא נשלחה פקודה נוספת", push=True)
+                return 'found'
+        ans_ = x[0] == self.__dict__.get('_step_i') and x[1]
+        if ans_ and x[2]: return 'found'                                   # this step's sync read it (a status the books do not know yet): not a missing order
+        if ans_ and self._absent_note(rec): return 'absent'
+        return SP.verdict(False, ans_, self.clock(), self._t_last(rec), self._sp('transit_s'))
+
+    def _resend(self, sleeve, side, qty, ref, chase, meta, lim, tif=None):
+        """M8 rule 2 (enforce.lookup_before_resend). None: no earlier order of this intent is unresolved, the order goes as it was asked. Else a dict:
+        qty None = nothing is sent in this step; qty = what may go out now; rec = fields for its record."""
+        import sendpath as SP
+        if sleeve not in SP.STRATEGY or not self._lkb_on(): return None
+        L = self._preds(sleeve, side, chase, meta)
+        if L and side != 'buy': return self._resend_exit(L, sleeve, qty, ref, chase, meta, lim, tif)
+        return (self._resend_buy(L, sleeve, qty, ref) if L else None) or self._after_end(sleeve, side, qty, ref, meta, lim, tif)
+
+    def _gap_note(self):
+        """M8 rule 2, after a balance read: the difference between the books and the exchange that no order of the bot explains, [BTC the books hold less
+        the exchange's total, BTC held there by no order the books know]. A new value is taken (st gap0.ok) only when it has stayed the same for two
+        minutes and no order's fill is in doubt; so a fill that the balance shows before the books do (a late record, a lost answer, an order not
+        read yet) never becomes part of it. What differs from it is such a fill (_gone). With no reference yet (a state file of an earlier version) while an
+        order's fill is in doubt, only BTC beyond the books' is taken: BTC that is missing can be that fill."""
+        if not self._lkb_on(): return
+        try: g = [round(x, 8) for x in self._bal_split(self.last_bal)]
+        except Exception: return
+        now = float(self.clock()); S = self.st.get('gap0'); same = lambda a, b: abs(a[0] - b[0]) <= 5e-8 and abs(a[1] - b[1]) <= 5e-8
+        if not isinstance(S, dict): self.st['gap0'] = dict(v=g, t=round(now, 1), ok=[min(g[0], 0.), 0.] if self._in_doubt(now) else g)
+        elif not same(g, S['v']): S.update(v=g, t=round(now, 1))
+        elif not same(g, S['ok']) and now - float(S['t']) >= 120 and not self._in_doubt(now): S['ok'] = g
+
+    def _in_doubt(self, now):
+        """is there an order whose fill the books may not know: not answered, lost (until ten minutes after the exchange's own answer that it is not there),
+        or ended with a rest and not read again"""
+        import sendpath as SP
+        st_ = float(__import__('policy').param('gate.settle_s', self.cfg)); hold = 5 * float(self._sp('n_unknown_exit_s'))
+        for r in self.st['orders'].values():
+            if SP.unsettled(r, now, st_) is not None: return True
+            if r.get('released') or not (r.get('lost') or r.get('status') == 'lost' or (not r.get('final') and r.get('status') in ('sent', 'unknown'))): continue
+            if not r.get('absent') or now - float(r['absent']) < hold: return True
+        return False
+
+    def _gone(self, b):
+        """(BTC gone from the exchange, BTC locked there) in the balance read b that neither the books nor what was there before (_gap_note) explains; and that reference"""
+        ok = (self.st.get('gap0') or {}).get('ok') or [0., 0.]; g = self._bal_split(b); return g[0] - float(ok[0]), g[1] - float(ok[1]), ok
+
+    def _just_ended(self, sleeve, side, lot):
+        """(the orders of this side that ended with a rest and were not read again since, those of this sleeve among them; of a harvest sale: of its lot)"""
+        import sendpath as SP
+        if not self.safe('late_fill_book', True): return [], []
+        now = float(self.clock()); st_ = float(__import__('policy').param('gate.settle_s', self.cfg)); E = [r for r in self.st['orders'].values() if r.get('side') == side and SP.unsettled(r, now, st_) is not None]
+        return E, [r for r in E if r.get('sleeve') == sleeve and not r.get('external') and not r.get('adopted') and (side == 'buy' or sleeve != 'harvest' or r.get('hv_lot') == lot)]
+
+    def _may_have(self, side, E, skip=(), open_=False):
+        """the rests of the orders of this side whose fill the books may not know: not answered, lost and not confirmed absent, or ended just now (E).
+        open_: those that rest too (one can have filled since it was read, or be shown open for a while after it filled)"""
+        return [max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if id(r) not in skip and r.get('side') == side and not r.get('absent') and not r.get('released')
+                and (r.get('lost') or r.get('status') in ('lost', 'sent', 'unknown') or any(r is x for x in E) or (open_ and r.get('status') == 'open' and not r.get('final')))]
+
+    def _late_part(self, side, ev, held, mine, E, ids, tol, wait):
+        """(how much of the BTC that moved, ev, is left out of the next order as the fill of this sleeve's own ended orders, whose rests are mine; is it in
+        doubt). It is in doubt when another order of this side explains it as well, or when one of the other side can have filled too (its BTC
+        moves the other way and hides part of this fill, or all of it). An open sale whose BTC the exchange no longer locks (held below 0) counts
+        among them: it has filled and is still shown open. Of a buy that rests nothing says so, so all of them count. wait: the second read is seconds away, so all that may be its own is left out;
+        otherwise only what cannot be another's."""
+        import sendpath as SP
+        gone_ = [-held] if held < -tol else []; oth = self._may_have(side, E, ids) + (gone_ if side == 'sell' else []); o_ = 'sell' if side == 'buy' else 'buy'; sure = min(SP.share(ev, mine, oth, tol), mine)
+        if not wait: return sure, False
+        opp = sum(self._may_have(o_, self._just_ended('', o_, None)[0], open_=side == 'sell') + (gone_ if side == 'buy' else [])); most = max(min(ev + opp, mine), 0.)
+        return most, most > max(sure, 0.) + tol
+
+    def _in_told(self, x, tol):
+        """x BTC came in: is that what the buys whose fill the books may not know explain, each in full or not at all (or are there none)? If not, a sale that has
+        just ended can have filled as well, hidden behind one of them"""
+        Y = self._may_have('buy', self._just_ended('', 'buy', None)[0], open_=True)[:10]
+        return not Y or any(abs(sum(y for i, y in enumerate(Y) if m >> i & 1) - x) <= tol for m in range(1 << len(Y)))
+
+    def _after_end(self, sleeve, side, qty, ref, meta, lim, tif=None):
+        """M8 rule 2 for a predecessor that has just ended. An order that was cancelled or expired with a rest can have filled just before its end, and its
+        record says so only later (E18). Until it is read once more (_settle_due), the sleeve's next order on that side is sized by a balance read taken
+        after that end: BTC that moved, and that neither the books nor another order explains (_gone), is its late fill and is
+        not traded a second time. So a buy does not repeat it, and a sale does not take it from the owner's manual lot or from another sleeve.
+        A sale does not wait while no BTC is missing and what came in is explained (_in_told). Whose fill it was can be in doubt (_late_part): the second read answers it within seconds and the next order
+        waits for that; a sale at most n_unknown_exit_s, then it leaves out only what cannot be another's, and one that crosses the market sends what is
+        certain at once. With no balance answer a buy waits for one (or for the second read); a sale waits at most settle_s,
+        and only while BTC that is not its own lies at the exchange. After ten minutes without the second read a sale no longer goes by whose the missing
+        BTC is, only by what is the bot's own: an exit is never held for good."""
+        import sendpath as SP
+        E, L = self._just_ended(sleeve, side, (meta or {}).get('hv_lot'))
+        if not L: return None
+        now = float(self.clock()); st_ = float(__import__('policy').param('gate.settle_s', self.cfg)); rest_ = lambda r: max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.)
+        ft_ = max(float(r['final_t']) for r in L); tol = 3 * lim.lot; mine = sum(rest_(r) for r in L); ids = {id(r) for r in L}; c = L[-1]['cid']
+        if self.last_bal is None or self._need_bal or float(self._bal_t or 0.) < ft_:
+            try: self.last_bal = self.venue.balances(); self._bal_t = self.clock(); self._bal_n += 1; self._need_bal = False
+            except Exception as e:
+                if isinstance(e, CX.CexError): self._api_fail(e)
+                if side == 'sell':
+                    if now - ft_ >= st_ or self._books_btc() - mine <= tol: return None          # (only this sale's own BTC is there: the exchange itself refuses more than that)
+                    return self._exit_wait(sleeve, qty, ref, f"המכירה הקודמת ({c}) הסתיימה עכשיו עם שארית והיתרה לא נענתה; ממתינה לה עד {st_:.0f} שניות, כדי לא למכור ביטקוין שאינו של המסלול", L[-1])
+                return self._buy_wait(sleeve, qty, ref, c, 'ended', 'הסתיימה עכשיו עם שארית, והיתרה לא נענתה', 0)
+        g_, held, ok = self._gone(self.last_bal); g_ = g_ if side == 'sell' else -g_; nx = float(self._sp('n_unknown_exit_s'))
+        if side == 'sell' and g_ <= tol and self._in_told(-g_, tol): return None
+        # another order that can explain it: one whose outcome is unknown, or that has just ended too. (An open one was read in this step: should it have filled
+        # since, this order leaves that part out for one step and no longer)
+        ev, dbt = (0., False) if side == 'sell' and now - ft_ > 5 * nx else self._late_part(side, g_, held, mine, E, ids, tol, side == 'buy' or now - ft_ < nx)
+        if dbt and side == 'buy': return self._buy_wait(sleeve, qty, ref, c, 'ended', 'הסתיימה עכשיו עם שארית, ולפי היתרה עוד לא ברור אם בוצעה', 0)
+        if dbt and tif != 'IOC': return self._exit_wait(sleeve, qty, ref, f"המכירה הקודמת ({c}) הסתיימה עכשיו עם שארית, ולפי היתרה עוד לא ברור אם היא בוצעה או פקודה אחרת; ממתינה לקריאה שלה, עד {nx:.0f} שניות", L[-1])
+        if g_ <= tol and not dbt: return None
+        q = float(qty) - ev
+        if side == 'sell':                                                  # whoever's fill it was: the owner's lot does not pay for it (a sale sent since that read is not in it yet)
+            sn_ = self.__dict__.get('_sold_n') or (None, ()); q = min(q, self._bot_free(self.last_bal, ok) - sum(rest_(r) for c_ in (sn_[1] if sn_[0] == self._bal_n else ()) for r in [self.st['orders'].get(c_) or {}] if not r.get('final')))
+        if q >= float(qty) - 1e-12: return None
+        ev = float(qty) - max(q, 0.); q = lim.qty(max(q, 0.) + 1e-12); ok_ = bool(lim.ok(q, ref))
+        self._block('late_fill_seen', f"{SLEEVE_HE.get(sleeve, sleeve)}: {'הקנייה' if side == 'buy' else 'המכירה'} הקודמת ({c}) הסתיימה עם שארית, {'ולפי היתרה בבורסה ייתכן' if dbt else 'אבל היתרה בבורסה מראה'} ש-{ev:.8f} BTC ממנה כן בוצעו; הם לא {'נקנים' if side == 'buy' else 'נמכרים'} שוב "
+                    + (f'(יוצאת פקודה על {q:.8f})' if ok_ else '(לא יוצאת פקודה)') + '. הספרים יתעדכנו כשהיא תיקרא שוב', sleeve=sleeve, side=side, want_usd=round(ev * float(ref or 0), 2), got_usd=0., key=('late_fill_seen', c), extra=dict(cid=c, late_btc=round(ev, 8), sent=ok_))
+        if ok_: return dict(qty=q, rec=dict(late_seen=round(ev, 8)))
+        self._lk_hold = (getattr(self, '_step_i', 0), sleeve); return dict(qty=None)
+
+    def _resend_buy(self, L, sleeve, qty, ref):
+        """(a) a risk-adding order: only when every earlier one is confirmed absent by a lookup of this step (after S0-10's hold, which is not
+        shortened). Otherwise the buy waits: G_LOOKUP_WAIT with its dollars. The wait ends with the exchange's answer, never by a clock."""
+        now = float(self.clock()); W = []
+        for r in L:
+            # a lookup that got no answer is asked again after 30 s, not at every step (5 points a call of the venue's budget); an answer decides at once
+            v = r['lk_v'] if r.get('lk_v') == 'unknown' and now - float(r.get('lk_t') or 0.) < 30 else self._lk_now(r)
+            if v != r.get('lk_v') or v != 'unknown' or now - float(r.get('lk_t') or 0.) >= 30: r.update(lk_v=v, lk_t=round(now, 1))
+            if v != 'absent': W.append((r, v))
+        if not W:
+            for r in L: r['released'] = round(now, 1)
+            return None
+        he_ = dict(found='נמצאה עכשיו בבורסה', pending='נשלחה לפני פחות מ-' + f"{self._sp('transit_s'):g}" + ' שניות', unknown='הבדיקה שלה לא נענתה')
+        r, v = W[0]; return self._buy_wait(sleeve, qty, ref, r['cid'], v, he_.get(v, v), 5)
+
+    def _buy_wait(self, sleeve, qty, ref, cid, v, why, lookups):
+        """a buy that waits for the exchange's answer about an earlier order: one G_LOOKUP_WAIT record with its dollars, heartbeats while it lasts"""
+        self._lk_hold = (getattr(self, '_step_i', 0), sleeve); G = self.st.setdefault('lookup_wait', dict(n=0)); G['n'] = int(G.get('n') or 0) + 1; G['last'] = dict(t=round(float(self.clock())), sleeve=sleeve, cid=cid, why=v)
+        self._block('G_LOOKUP_WAIT', f"{SLEEVE_HE.get(sleeve, sleeve)}: קנייה ממתינה: פקודה קודמת ({cid}) {why}; לא קונים שוב לפני שהבורסה עונה עליה", sleeve=sleeve, side='buy',
+                    want_usd=round(float(qty) * float(ref or 0), 2), got_usd=0., key=('G_LOOKUP_WAIT', sleeve, cid), extra=dict(cid=cid, state=v, lookups=lookups))
+        return dict(qty=None)
+
+    def _exit_wait(self, sleeve, qty, ref, why, r=None):
+        """an exit that sends nothing in this step because an earlier one may have done its work: a record (the exit watchdog, M10, still counts it)"""
+        self._block('exit_resend_wait', f'{SLEEVE_HE.get(sleeve, sleeve)}: {why}', sleeve=sleeve, side='sell', want_usd=round(float(qty) * float(ref or 0), 2), got_usd=0., key=('exit_resend_wait', sleeve, (r or {}).get('cid')))
+        return dict(qty=None)
+
+    def _bal_split(self, b):
+        """(the BTC the books hold less the exchange's total, the BTC held at the exchange by no order the books know)"""
+        x = b['BTC']; kn = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('side') == 'sell' and not r.get('final') and not r.get('stop') and r.get('status') == 'open')
+        return self._books_btc() - float(x.get('total') or 0.), float(x.get('hold') or 0.) - kn
+
+    def _bot_free(self, b, ok):
+        """the bot's own BTC free at the exchange in the balance read b: the total less what orders hold, less the owner's manual lot (the part no website sale
+        of his offers) and less BTC the books never knew (ok: _gone's reference)"""
+        x = b['BTC']; ext_ = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('external') and not r.get('final') and r.get('side') == 'sell')
+        mu_ = max(float((self.st.get('manual') or {}).get('lot') or 0.) - ext_, 0.) + max(-float(ok[0]), 0.)
+        return max(float(x.get('total') or 0.) - float(x.get('hold') or 0.) - mu_, 0.)
+
+    def _resend_exit(self, L, sleeve, qty, ref, chase, meta, lim, tif=None):
+        """(b) an exit never waits for a lost predecessor beyond n_unknown_exit_s (120 s, S0-10's own threshold): it goes out once more (forced, one per
+        exit while its predecessor is unknown; when the exchange has confirmed every earlier one absent it is a plain new attempt). Its size
+        comes from a balance read now, after the predecessor was sent: what the exit still needs, less what the balance shows the lost one
+        did (BTC gone or locked that no known order explains; another sleeve's lost sale explains its own part first), at most what no open
+        sell of the sleeve offers, at most the bot's own free BTC: the owner's manual lot and BTC the books never knew are never in it. An order of the
+        same exit that has just ended with a rest can have filled as well (_after_end): the two are weighed together."""
+        import sendpath as SP
+        now = float(self.clock()); lot = (meta or {}).get('hv_lot'); nx = float(self._sp('n_unknown_exit_s')); pend = []
+        for r in L:
+            v = self._lk_now(r)
+            if v == 'found': return dict(qty=None)                          # the books have it now: the sleeve asks again with them in the next step
+            if v != 'absent' and not r.get('absent'): pend.append(r)       # one the exchange confirmed absent before stays so for an exit while lookups fail
+        yng = next((r for r in pend if not r.get('final') and now - float(r.get('placed') or now) <= nx), None)
+        if yng is not None: return self._exit_wait(sleeve, qty, ref, f"מכירה קודמת ({yng['cid']}) עוד לא נענתה; אם לא תימצא תוך {nx:.0f} שניות תצא מכירה נוספת", yng)
+        # one per exit intent: a chase that ended inside the same decision (a deposit, the dial, its tries used up) and began again is the same exit. The lab's books name
+        # no decision, only its chase: its sales of one UTC day are one exit
+        key = SP.key('lab', time.strftime('%Y-%m-%d', time.gmtime(now)), 'sell') if sleeve == 'lab' else self._intent_key(sleeve, 'sell', chase, meta)
+        same = lambda r: (r.get('hv_lot') == lot) if sleeve == 'harvest' else (r.get('chase') == chase or (key is not None and r.get('exit_of') == key))
+        used = next((r for r in pend if r.get('forced') and same(r)), None)
+        if used is not None: return self._exit_wait(sleeve, qty, ref, f"המכירה החוזרת ({used['cid']}) גם היא לא נמצאה; ניסיון נוסף רק אחרי שהבורסה תענה עליה (בדוק באתר)", used)
+        E, N = self._just_ended(sleeve, 'sell', lot); N = [r for r in N if now - float(r['final_t']) <= 5 * nx]; rest_ = lambda r: max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.)
+        try: b = self.venue.balances(); self.last_bal = b; self._bal_t = self.clock(); self._bal_n += 1; self._need_bal = False; blind = 0.
+        except Exception as e:
+            # no balance now: the exit is not held for it. The last one read is used as if every lost sale, and every sale sent since that read,
+            # had filled: what is still the bot's own after that can be sold whatever really happened
+            if isinstance(e, CX.CexError): self._api_fail(e)
+            b = self.last_bal; blind = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('side') == 'sell' and (not r.get('final') or r.get('lost') or r.get('status') == 'lost') and not r.get('absent') and r.get('status') != 'open')
+            blind += sum(float(r.get('filled') or 0.) for r in self.st['orders'].values() if r.get('side') == 'sell' and float(r.get('placed') or 0.) >= float(self._bal_t or 0.))
+            blind += sum(rest_(r) for r in N if now - float(r['final_t']) < float(__import__('policy').param('gate.settle_s', self.cfg)))
+            if not b: return self._exit_wait(sleeve, qty, ref, 'אין אף קריאת יתרה; המכירה החוזרת תצא כשהיתרה תיקרא', L[0])
+        gone, held, ok = self._gone(b); ids = {id(r) for r in L + N}; tol = 3 * lim.lot if N else max(3 * lim.lot, .02 * qty)
+        ev = 0.; sure = not pend and all(now - float(r.get('absent') or now) >= 5 * nx for r in L); M = ([] if sure else L) + N      # (ten minutes of answers that none of them is there outweigh a balance that moved for another reason, a withdrawal say: an exit is never held for good)
+        if M:
+            ev = SP.exit_evidence(gone, 0., 0. if sure else held, 0., tol=tol)
+            ev, dbt = self._late_part('sell', ev if ev > 0 else gone, held, sum(rest_(r) for r in M), E, ids, tol, (ev > 0 or not self._in_told(-gone, tol)) and any(now - float(r['final_t']) < nx for r in N))
+            if dbt and tif != 'IOC': return self._exit_wait(sleeve, qty, ref, f"המכירה הקודמת ({N[-1]['cid']}) הסתיימה עכשיו עם שארית, ולפי היתרה עוד לא ברור אם היא בוצעה או פקודה אחרת; ממתינה לקריאה שלה, עד {nx:.0f} שניות", N[-1])
+        free = max(self._bot_free(b, ok) - blind, 0.)
+        bk = dict(core=self.st['core'].get('btc'), harvest=self.hv_btc() + self.hv_pending_btc()).get(sleeve, (self.st.get(sleeve) or {}).get('lot') if sleeve != 'core' else None)
+        pe = float(bk or 0.) - sum(rest_(r) for r in self.st['orders'].values() if id(r) not in ids and r.get('sleeve') == sleeve and r.get('side') == 'sell' and not r.get('final') and not r.get('external'))
+        q = lim.qty(SP.exit_qty(qty, pe, free, ev) + 1e-12)
+        if not lim.ok(q, ref):
+            r0 = (N or L)[0]
+            return self._exit_wait(sleeve, qty, ref, f"מכירה קודמת ({r0['cid']}) {'הסתיימה עכשיו עם שארית' if N else 'לא נמצאה'}, והיתרה בבורסה מראה שאין עוד מה למכור ({ev:.8f} BTC כבר נמכרו או נעולים, {free:.8f} פנויים של הבוט); הספרים יתעדכנו כשהיא {'תיקרא שוב' if N else 'תימצא'}", r0)
+        out = dict(qty=q, rec=dict(after=[r['cid'] for r in L][-10:]))
+        if N and ev > 0: out['rec']['late_seen'] = round(ev, 8)
+        if pend:
+            out['rec'].update(forced=True, exit_of=key)
+            self._event('warn', f"{SLEEVE_HE.get(sleeve, sleeve)}: מכירה קודמת ({pend[0]['cid']}) לא נמצאה בבורסה {now - float(pend[0].get('placed') or now):.0f} שניות; יוצאת מכירה חוזרת אחת של {q:.8f} BTC, רק מהביטקוין הפנוי של הבוט", push=True)
+        elif ev <= 0:
+            for r in L: r['released'] = round(now, 1)
+        return out
+
+    def _exit_lost_due(self, rec):
+        """(b) in the sync: an exit that the open orders do not show and no lookup finds is treated as not found after n_unknown_exit_s, counted from its send
+        when it was never seen, else from when it was first missing (a cancel whose outcome nothing tells); not after 30 failed lookups (about 5 minutes) or 15
+        minutes from its placement: its one resend is sized by the balance (_resend_exit)"""
+        import sendpath as SP
+        if rec.get('side') != 'sell' or rec.get('sleeve') not in SP.STRATEGY or rec.get('external') or rec.get('final') or not self._lkb_on(): return False
+        t0 = rec.get('placed') if rec.get('status') in ('sent', 'unknown') else rec.get('miss_t')
+        return t0 is not None and float(self.clock()) - float(t0) > float(self._sp('n_unknown_exit_s'))
+
+    def _lost_after(self, rec):
+        """seconds without a trace after which an unanswered order is 'lost' (S0-10: 120); an exit's is n_unknown_exit_s while M8 is on"""
+        import sendpath as SP
+        return float(self._sp('n_unknown_exit_s')) if rec.get('side') == 'sell' and rec.get('sleeve') in SP.STRATEGY and self._lkb_on() else 120.
+
+    def _settle_due(self, rec):
+        """late_fill_book: a cancelled or expired order with a rest is read once more settle_s after its end (at most 4 orders a step). A read that failed, that
+        did not find it, or that answered with an older state of it is asked again: at every step 30 times, then once a minute for a day"""
+        if rec.get('final_t') is None or rec.get('settled') or not self.safe('late_fill_book', True): return False
+        import sendpath as SP
+        if SP.unsettled(rec, self.clock(), __import__('policy').param('gate.settle_s', self.cfg)) != 0.: return False
+        n_ = self.__dict__.get('_settle_n') or (None, 0); i_ = self.__dict__.get('_step_i'); k_ = int(rec.get('settle_n') or 0)
+        if (n_[0] == i_ and n_[1] >= 4) or (k_ >= 30 and float(self.clock()) - float(rec.get('settle_t') or 0.) < 60): return False
+        self._settle_n = (i_, (n_[1] if n_[0] == i_ else 0) + 1); rec.update(settle_n=k_ + 1, settle_t=round(float(self.clock()), 1)); return True
+
+    def _late_home(self, rec, delta, px, h0, lot0):
+        """late_fill_book: a fill that shows after its order's end (a cancel that came after it, an order that was not found) is in the books already
+        (_apply_fill); here it goes where it belongs when the sleeve has moved on. Core: it trades back to its target. A harvest buy: a lot of its own
+        (or its lot, still open); a harvest sale: its lot, which holds less. The range buy and the swing, no longer in a trade: to the core. A
+        sale of a lot that is gone: from the core (one of the harvest that the core cannot cover: from the ladder's lot nearest in size)."""
+        s = rec.get('sleeve'); buy = rec.get('side') == 'buy'
+        if s == 'core': self.st['core']['pending'] = True
+        elif s in ('bid', 'swing'):
+            x = self.st[s]
+            if buy and x.get('state') == 'idle' and float(x.get('lot') or 0.) > 0:
+                q = float(x['lot']); x['lot'] = 0.; self.st['core']['btc'] = float(self.st['core'].get('btc') or 0.) + q; self.st['core']['pending'] = True
+                self._event('merge', f"{SLEEVE_HE.get(s, s)}: מילוי שהופיע אחרי סיום הפקודה ({q:.8f} BTC ב-{float(px or 0):,.1f}$) עבר לליבה, שחוזרת ליעד שלה", push=True)
+            elif not buy and delta > float(lot0 or 0.) + 1e-12 and not self._lost_sib(rec): self._sale_to_core(rec, delta - float(lot0 or 0.), px)
+        elif s == 'harvest' and h0 is not None:
+            q, usd, fee = (float(rec.get(k_) or 0.) - v_ for k_, v_ in zip(('hv_q', 'hv_usd', 'hv_fee'), h0)); h = self._hv(); R = h.get('real')
+            if q <= 1e-12: return
+            if not R: self.st['core']['btc'] = max(float(self.st['core'].get('btc') or 0.) + (q if buy else -q), 0.); self.st['core']['pending'] = True; return
+            L = HV.Ladder(state=R)
+            if buy:
+                lot = next((l for l in L.lots if l['id'] == rec.get('hv_lot_made')), None)
+                if lot is not None: lot['q'] += q; lot['amt'] += usd + fee; L.cash -= usd + fee; R.update(L.dump())
+                else: r2 = dict(rec, hv_q=q, hv_usd=usd, hv_fee=fee); self._hv_final(r2); rec['hv_lot_made'] = r2.get('hv_lot_made')
+            else:
+                lot = next((l for l in L.lots if l['id'] == rec.get('hv_lot')), None)
+                # its lot is gone (sold by the next sale): the core pays; when it holds less than that, the BTC was another lot's, the one nearest in size
+                if lot is None and float(self.st['core'].get('btc') or 0.) < q - 1e-12: lot = min(L.lots, key=lambda l: abs(float(l['q']) - q), default=None)
+                if lot is None: self._sale_to_core(rec, q, px); return
+                oc = lot.get('sell_cid'); o2 = self.st['orders'].get(oc or '') if oc != rec.get('cid') else None; q0 = float(lot['q'])
+                self._hv_final(dict(rec, hv_q=q, hv_usd=usd, hv_fee=fee, hv_lot=lot['id']))
+                if o2 is not None and not o2.get('final'):                  # another sale of this lot rests at its old size: cancelled, and sent again at the new one
+                    L = HV.Ladder(state=R); l2 = next((l for l in L.lots if l['id'] == lot['id']), None)
+                    if l2 is not None: l2['sell_cid'] = oc; R.update(L.dump())
+                    self._cancel(o2, why='קציר: מכירה קודמת של המנה התמלאה אחרי הביטול שלה')
+                if q > q0 + 1e-12: self._sale_to_core(rec, q - q0, px)
+
+    def _fsm_note(self, rec, o):
+        """M8 rule 5 (enforce.order_fsm, 'shadow': alarms only): what the exchange says of an order against what its state allows next"""
+        try:
+            import sendpath as SP
+            al = SP.fsm(('absent' if rec.get('absent') else rec.get('status'), rec.get('filled')), (o.get('status') or rec.get('status'), o.get('filled')), rec.get('qty'))
+            if not al: return
+            F = self.st.setdefault('fsm', dict(n=0, by={}, last=[])); s_ = rec.setdefault('fsm', [])
+            for k_, why_ in al:
+                key_ = f'{k_}:{why_}'[:80]
+                if key_ in s_: continue                                    # one alarm for one kind on one order (a lagging copy repeats its old answer)
+                s_.append(key_); del s_[:-10]; F['n'] = int(F.get('n') or 0) + 1; F['by'][k_] = int(F['by'].get(k_) or 0) + 1
+                F['last'] = (F.get('last') or [])[-19:] + [dict(t=round(self.clock()), cid=rec.get('cid'), kind=k_, why=why_)]
+                self._block('G_ORDER_FSM_would', f"{SLEEVE_HE.get(rec.get('sleeve'), rec.get('sleeve'))} {rec.get('cid')}: {why_}", sleeve=rec.get('sleeve') or '*', side=rec.get('side') or '*', key=('G_ORDER_FSM', rec.get('cid'), k_), extra=dict(cid=rec.get('cid'), kind=k_))
+        except Exception: pass
+
+    def _fsm_step(self):
+        """M8 rule 5, once a step: a risk-adding order whose outcome is unknown for more than t_unknown_min minutes would send its sleeve to REDUCING
+        (PAT-R4; an unknown exit follows rule 2b instead). A record: enforce.order_fsm has no 'on' in this version."""
+        if self._en('order_fsm') == 'off': return
+        import sendpath as SP
+        now = float(self.clock()); mx = float(self._sp('t_unknown_min')) * 60; U = {}
+        for c, r in self.st['orders'].items():
+            if r.get('side') != 'buy' or r.get('sleeve') not in SP.STRATEGY or r.get('external') or r.get('absent') or r.get('released'): continue
+            if ((not r.get('final') and r.get('status') in ('sent', 'unknown')) or r.get('lost') or r.get('status') == 'lost') and now - float(r.get('placed') or now) > mx: U.setdefault(r['sleeve'], []).append(c)
+        F = self.st.get('fsm')
+        if U or (F or {}).get('reducing'): F = self.st.setdefault('fsm', dict(n=0, by={}, last=[])); F['reducing'] = {k: v[:5] for k, v in U.items()}
+        for sl, cs in U.items():
+            self._block('G_UNKNOWN_would', f"{SLEEVE_HE.get(sl, sl)}: תוצאה של קנייה לא ידועה כבר יותר מ-{mx / 60:.0f} דקות ({cs[0]}); המסלול היה עובר להקטנה בלבד", sleeve=sl, side='buy', key=('G_UNKNOWN', sl), extra=dict(cids=cs[:5]))
+
+    def sendpath_view(self):
+        """M8: what the control page shows of the send path"""
+        F = self.st.get('fsm') or {}; I = self.st.get('intent_sh') or {}; W = self.st.get('lookup_wait') or {}
+        O_ = list(self.st['orders'].items())                                # the page's thread reads while the executor's writes
+        un = [c for c, r in O_ if not r.get('external') and not r.get('absent') and ((not r.get('final') and r.get('status') in ('sent', 'unknown')) or r.get('lost') or r.get('late_watch'))]
+        return dict(lookup=self._en('lookup_before_resend'), waits=int(W.get('n') or 0), wait_last=W.get('last'), intent_ids=self._en('intent_ids'), ids=int(I.get('n') or 0), id_clash=int(I.get('clash') or 0), id_bad=int(I.get('bad') or 0),
+                    order_fsm=self._en('order_fsm'), alarms=int(F.get('n') or 0), alarms_by=F.get('by') or {}, alarms_last=(F.get('last') or [])[-5:], reducing=F.get('reducing') or {}, unknown=un[:10], journal_wait=len(self.st.get('journal_q') or []),
+                    not_applied=[c for c, r in O_ if r.get('ev_q')][:10])
+
+    # ---------- V0.11 stage 2, batch S2C (T1): a controller of its own for every sleeve that is not V7ns (tradestate.py holds the states)
+    def _ctl(self, s=None):
+        import tradestate as TS
+        C = self.st.setdefault('ctl', dict(sl={}, fills=[]))
+        return C if s is None else C.setdefault('sl', {}).setdefault(s, TS.sleeve_new())
+
+    def _cp(self, k): return __import__('policy').param('sleeve_ctl.' + k, self.cfg)
+
+    def _ctl_op(self, **d):
+        """an act on a sleeve or a route (a stop, a start, a spent budget, a demotion) in the audit journal, on the disk before anything is done about it; the
+        books keep the hash of the last line they know, so a start sees which acts they do not have (_ctl_boot)"""
+        r = self._audit('sleeve', d, fsync=True)
+        if r: self._ctl().update(op=r['h'], op_t=round(float(self.clock()), 3))
+
+    def _ctl_boot(self):
+        """T1 and T5: the acts the loaded books do not have are read from the audit journal, as M7 does for the guards. Books that came from an older copy
+        (S0-17), or a crash between the owner's click and the write, would lose his stop and the sleeve would trade on. A stop is carried out
+        again (its orders cancelled, what it holds to the core); a start, a spent budget and a demoted route are marked as they were. No order here."""
+        if self._en('sleeve_ctl') == 'off' and self._en('harm') == 'off': return
+        import auditlog as AL, tradestate as TS
+        if not AL.on(self.cfg.get('enforce')): return
+        L = AL.entries(self.home, acct=self.name, kinds=('sleeve',)); C = self.st.get('ctl') or {}; h = C.get('op'); i = [k for k, x in enumerate(L) if h and x.get('h') == h]
+        L = L[i[-1] + 1:] if i else [x for x in L if float(x.get('t') or 0.) > float(C.get('op_t') or 0.)]          # (books from another folder: their last act is not in this journal, so its older lines are not news)
+        said = []
+        for x in L:
+            d = x.get('data') or {}; s, op, t = d.get('sleeve'), d.get('op'), float(x.get('t') or 0.)
+            if op in ('demote', 'demote_end'):
+                D = self.st.setdefault('harm', dict(s={}, cards={}, pages=[], demoted={})).setdefault('demoted', {}); r_ = str(d.get('route'))
+                if op == 'demote':
+                    if r_ == 'experiment' and (self.st.get('experiment') or {}).get('state') == 'on': self.st['experiment'].update(state='off', stopped='הורד לפי הצעת שומר הנזק'); self.st['core']['pending'] = True
+                    D[r_] = dict(t=round(t), id=d.get('id'), stream=d.get('stream')); said.append(f'{r_}: הורד לפי הצעת שומר הנזק')
+                elif D.pop(r_, None): said.append(f'{r_}: אושר מחדש')
+            elif s in CTL_SLEEVES and TS.sleeve_replay(self._ctl(s), d, t):
+                if op == 'stop': self._ctl(s)['stopping'] = dict(t=round(float(self.clock())), tries=0)
+                said.append(f"{SLEEVE_HE.get(s, s)}: " + dict(stop='נעצר; הפקודות שלו מבוטלות, ומה שהוא מחזיק עובר לליבה', restart='הבקר שוחרר', budget='תקציב ההפסד נגמר').get(op, op))
+            self._ctl().update(op=x.get('h'), op_t=t)
+        if said: self.__dict__.setdefault('last_quote', None); self._event('warn', 'הספרים שנטענו נכתבו לפני פעולות שנרשמו ביומן הביקורת; הן הוחזרו לתוקף. ' + '; '.join(said[-6:]), push=True)
+
+    def _ctl_exc(self, s, e):
+        """a step of one sleeve raised (its own fault: a failed call to the exchange is not counted). exc_n times in exc_window_s: that sleeve alone goes to
+        REDUCING (no new entries; its exits, the core and the others go on). The core's own exceptions are counted and never stop it. Never raises."""
+        try:
+            m_ = self._en('sleeve_ctl')
+            if m_ == 'off': return
+            import tradestate as TS
+            if not TS.sleeve_exc(self._ctl(s), self.clock(), f'{type(e).__name__}: {e}', n=self._cp('exc_n'), window_s=self._cp('exc_window_s'), core=s == 'core'): return
+            self._event('warn', f"{'(צל) ' if m_ == 'shadow' else ''}{SLEEVE_HE.get(s, s)}: {self._ctl(s)['why']}. " + ('המסלול היה עובר להקטנה בלבד; שום דבר לא השתנה' if m_ == 'shadow' else 'אין כניסות חדשות במסלול הזה בלבד; היציאות שלו, הליבה והמסלולים האחרים ממשיכים'), push=True)
+            self._block('sleeve_reducing_would' if m_ == 'shadow' else 'sleeve_reducing', f'{SLEEVE_HE.get(s, s)}: ' + str(self._ctl(s)['why']), sleeve=s, side='buy', key=('sleeve_reducing', s))
+        except Exception: self.log('live sleeve ctl', traceback.format_exc()[-300:])
+
+    def _ctl_gate(self, s, usd):
+        """True: this buy of the sleeve is not sent. Only when its controller holds new entries and either enforce.sleeve_ctl is 'on' (the owner's click)
+        or the owner stopped the sleeve (his own act holds in shadow too). 'shadow': the would-deny is recorded with its dollars. Exits never ask."""
+        try:
+            m_ = self._en('sleeve_ctl')
+            if m_ == 'off' or s not in CTL_SLEEVES: return False
+            import tradestate as TS
+            c = ((self.st.get('ctl') or {}).get('sl') or {}).get(s)
+            if not TS.sleeve_blocks(c) and not (c or {}).get('stopping'): return False
+            on_ = m_ == 'on' or bool(c.get('stopped') or c.get('stopping'))
+            self._block('sleeve_ctl' if on_ else 'sleeve_ctl_would', f"{SLEEVE_HE.get(s, s)}: {TS.SLEEVE_HE.get(c['state'], c['state'])} ({c.get('why')})", sleeve=s, side='buy', want_usd=round(float(usd or 0.), 2), got_usd=0., extra=dict(state=c['state']))
+            return on_
+        except Exception: self.log('live sleeve ctl', traceback.format_exc()[-300:]); return False
+
+    def _dev_route(self):
+        """which route moves the core away from V7ns now (the stream its result belongs to)"""
+        tw = (self.plan or {}).get('twin') or {}
+        if self.st.get('core_mode') == 'experiment': return 'experiment'
+        for k_, r_ in (('ai', 'ai_authority'), ('champion', 'champion'), ('one', 'one_real')):
+            if tw.get(k_): return r_
+        return 'v8_scale' if self.st.get('core_mode') == 'conservative' else 'other'
+
+    def _ctl_step(self, q, b):
+        """T1 and T5, once a step after the sleeves: the exceptions' own return, the result of every deviation from V7ns on each fresh balance read (its BTC
+        times the price change, and each fill against the price now, less its fee: against holding the cash, as the loss stop measures it, but
+        per deviation), the loss budgets (none until the owner sets one), the day's close (the cost speed limit, the harm monitors) and the
+        sleeves the owner stopped. Records; nothing here places an order."""
+        m_ = self._en('sleeve_ctl'); hm_ = self._en('harm')
+        if m_ == 'off' and hm_ == 'off': return
+        import tradestate as TS
+        now = float(self.clock()); C = self._ctl()
+        for s, c in list((C.get('sl') or {}).items()):
+            if TS.sleeve_tick(c, now, self._cp('clear_s'), self._cp('n_resume')): self._event('resume', f"{SLEEVE_HE.get(s, s)}: {'(צל) ' if m_ == 'shadow' else ''}הבקר חזר לפעיל לבד (אין תקלות)")
+            if c.get('stopping'):
+                try: self._stop_finish(s)
+                except Exception: self.log('live stop sleeve', traceback.format_exc()[-300:])
+        if self.st.get('mode') != 'live' or not q or not b: return
+        key = self._bal_key(); mid = float(q['mid'])
+        if C.get('n') == key: return
+        d_ = time.strftime('%Y-%m-%d', time.gmtime(now)); T = C.setdefault('d', {}); act = C.setdefault('act', {}); F = C.get('fills') or []
+        if C.get('px'):
+            px0 = float(C['px']); P = {k: float(v) * (mid - px0) for k, v in (C.get('pos') or {}).items()}
+            for s, v in (C.get('pos') or {}).items():
+                if abs(float(v)) > 1e-12: act[s] = True
+            for s, x_, p_, f_ in F: P[s] = P.get(s, 0.) + float(x_) * (mid - float(p_)) - float(f_); act[s] = True
+            for s, v in P.items():
+                T[s] = round(float(T.get(s) or 0.) + v, 6)
+                if s in LS_SLEEVES and m_ != 'off' and act.get(s):
+                    bd = float(self._cp('budget_' + s) or 0.)
+                    if TS.sleeve_pnl(self._ctl(s), v, bd, now):
+                        c = self._ctl(s); self._ctl_op(op='budget', sleeve=s, spent=c['spent'], why=c['why'], mode=m_); self._event('warn' if m_ == 'shadow' else 'halt', f"{'(צל) ' if m_ == 'shadow' else ''}{SLEEVE_HE.get(s, s)}: {c['why']}. " + ('היה נעצר עד שתפעיל אותו מחדש' if m_ == 'shadow' else 'המסלול לא נכנס יותר עד שתפעיל אותו מחדש (בלי חזרה אוטומטית); היציאות שלו ממשיכות'), push=True)
+                        self._block('sleeve_budget_would' if m_ == 'shadow' else 'sleeve_budget', f"{SLEEVE_HE.get(s, s)}: {c['why']}", sleeve=s, side='buy', key=('sleeve_budget', s))
+                        if m_ == 'on': self._stop_cancel(s, buys=True, why='תקציב ההפסד של המסלול נגמר')
+        sl, dev = self._ls_positions(q, b); pos = {k: round(float(v), 10) for k, v in sl.items()}
+        if abs(float(dev or 0.)) > 1e-12: pos['core:' + self._dev_route()] = round(float(dev), 10)
+        if C.get('day') not in (None, d_): self._ctl_day(C, C['day'], hm_, m_)
+        if C.get('day') != d_: C.update(day=d_, d={}, act={}, eq0=round(float(self.eq_used(q, b) or self.equity(q, b) or 0.), 4))
+        C.update(n=key, px=mid, pos=pos, fills=[], t=round(now))
+
+    def _ctl_day(self, C, day, hm, m):
+        """a UTC day closed: each deviation that held something or traded has one more day in its record; the cost speed limit and the harm e-process read it"""
+        import tradestate as TS
+        eq = float(C.get('eq0') or 0.); H = C.setdefault('hist', {})
+        for s in [s for s, a in (C.get('act') or {}).items() if a]:
+            H.setdefault(s, []).append([day, round(float((C.get('d') or {}).get(s) or 0.), 6), eq]); del H[s][:-400]
+            if hm != 'off' and eq > 0: self._harm_day(s, -float((C.get('d') or {}).get(s) or 0.) / eq, day)
+        if m == 'off': return
+        for s in LS_SLEEVES:
+            if not H.get(s): continue
+            was = self._ctl(s).get('state')
+            if TS.sleeve_cost(self._ctl(s), self._cost_sr(s, H[s]), self._cp('cost_sr'), self.clock()) and self._ctl(s)['state'] != was:
+                self._event('warn', f"{'(צל) ' if m == 'shadow' else ''}{SLEEVE_HE.get(s, s)}: {self._ctl(s)['why']}" + (': היה עובר לצל' if m == 'shadow' and self._ctl(s)['state'] == 'SHADOW' else ''), push=True)
+
+    def _cost_sr(self, s, days):
+        """a sleeve's measured cost in Sharpe points a year: its fees and the slippage of its crossing fills over its record, a year's worth, over the yearly
+        volatility of its result. None under 30 days of record or with no movement"""
+        if len(days) < 30: return None
+        t0 = calendar.timegm(time.strptime(days[0][0], '%Y-%m-%d')); span = max((float(self.clock()) - t0) / 86400., 1.); cost = 0.
+        for c in self.st.get('costs') or []:
+            if c.get('sleeve') != s or float(c.get('t') or 0.) < t0: continue
+            cost += float(c.get('fee') or 0.)
+            if c.get('rest') is False and c.get('mid') and c.get('px'): cost += max((1 if c.get('side') == 'buy' else -1) * (float(c['px']) - float(c['mid'])) * float(c.get('qty') or 0.), 0.)
+        x = [float(r[1]) for r in days]; mu = sum(x) / len(x); sd = math.sqrt(sum((v - mu) ** 2 for v in x) / (len(x) - 1))
+        return (cost * 365. / span) / (sd * math.sqrt(365.)) if sd > 1e-9 else None
+
+    def stop_sleeve(self, s, why='עצרת את המסלול'):
+        """T1 'stop sleeve' (the owner's click; it lowers risk, so at once): the sleeve takes no new entries until the owner starts it again; its resting orders
+        and chases are cancelled; when the exchange itself shows none of them open, what it holds goes to the core as a recorded transfer. Never a
+        market sale: the core then trades to its target in its own way. The range buy is V7's own track and is not stopped here."""
+        if s not in LS_SLEEVES: return dict(ok=False, error='אי אפשר לעצור כאן את המסלול הזה (קניית הטווח היא חלק מ-V7)')
+        if self._en('sleeve_ctl') == 'off': return dict(ok=False, error='בקר המסלולים כבוי (enforce.sleeve_ctl)')
+        if self.venue is None or self.st.get('mode') == 'off': return dict(ok=False, error='החשבון כבוי')
+        import tradestate as TS
+        with self.lock:
+            c = self._ctl(s); TS.sleeve_stop(c, self.clock(), why); c['stopping'] = dict(t=round(self.clock()), tries=0); self._ctl_op(op='stop', sleeve=s, why=why)
+            self._event('mode', f'{SLEEVE_HE.get(s, s)}: {why}. הפקודות שלו מבוטלות, ומה שהוא מחזיק יעבור לליבה (בלי מכירה בשוק)', push=True)
+            done = False
+            try: self._stop_cancel(s, why=why); done = self._stop_finish(s)
+            except Exception as e_: self.log('live stop sleeve', repr(e_)[:200])          # the exchange did not answer: the stop is in force, and every step goes on with it
+            self.save()
+        return dict(ok=True, stopped=True, done=bool(done), note='כל הפקודות של המסלול בוטלו ואושרו מול הבורסה, ומה שהחזיק עבר לליבה' if done else 'הביטולים נשלחו; ההעברה לליבה תיעשה כשהבורסה תאשר שאין פקודה פתוחה של המסלול')
+
+    def _stopping(self, s):
+        """a stop of the sleeve is under way (its orders being cancelled, its BTC not handed over yet): it sends nothing of its own meanwhile, or its next
+        take-profit would keep the stop from ever finishing. At most ten minutes: if the exchange does not confirm the cancels by then, its exits
+        go on as before (an exit is never held for good) while the stop is still tried every step."""
+        S = (((self.st.get('ctl') or {}).get('sl') or {}).get(s) or {}).get('stopping')
+        return bool(S) and float(self.clock()) - float(S.get('t') or 0.) < 600.
+
+    def _stop_cancel(self, s, buys=False, why=''):
+        for k_, ch in list(self.st['chases'].items()):
+            if ch.get('sleeve') == s and (not buys or ch.get('side') == 'buy'): self._chase_end(ch, why); del self.st['chases'][k_]
+        for r in self.st['orders'].values():
+            if r.get('sleeve') == s and not r.get('external') and (not r.get('final') or r.get('lost')) and (not buys or r.get('side') == 'buy'): self._cancel(r, resend=True, why=why)
+
+    def _stop_finish(self, s):
+        """the second half of a stop: only when the books have every order of the sleeve final and the exchange's own list shows none of them open (its records
+        and any order with the sleeve's prefix), the BTC and the harvest's cash go to the core. Called every step until it is done."""
+        c = self._ctl(s); S = c.get('stopping')
+        if not S: return True
+        S['tries'] = int(S.get('tries') or 0) + 1
+        own = {k: r for k, r in self.st['orders'].items() if r.get('sleeve') == s and not r.get('external')}
+        for k, r in own.items():
+            if r.get('final'): continue
+            o_, g_ = self._order_lookup(k, r)
+            if o_ is not None: self._update(r, o_)
+        op = [o.get('cid') for o in self.venue.open_orders() if o.get('cid') in own or str(o.get('cid') or '').startswith('bl' + s[:2])]
+        S['open'] = len(op)
+        for k in op:
+            r = own.get(k)
+            if r is not None and r.get('final') and not r.get('lost'): r['final'] = False
+            if r is not None: self._cancel(r, resend=True, why='עצירת מסלול')
+            else: self.venue.cancel(k)
+        if op or any(not r.get('final') for r in own.values()): return False
+        q = self.last_quote or self.venue.quote(); bid = float(q['bid']); btc = 0.; usd = 0.
+        if s == 'harvest':
+            h = self._hv(); R = h.get('real')
+            if R:
+                L = HV.Ladder(state=R)
+                for lot in list(L.lots): x = float(lot['q']); btc += x; L.close_lot(lot, self.clock(), bid, q=x, proceeds=x * bid, keep_partial=self.safe('hv_partial_closed', True))
+                R.update(L.dump())
+            h['buy'] = None; h['deep'] = []; h['mode'] = 'off'; self.st['core']['btc'] = float(self.st['core'].get('btc') or 0.) + btc
+            if R and float(R.get('cash') or 0.) >= .01: usd = float((self.hv_release_cash(save=False) or {}).get('usd') or 0.)
+        else:
+            x = self.st[s]; btc = float(x.get('lot') or 0.); x['lot'] = 0.; self.st['core']['btc'] = float(self.st['core'].get('btc') or 0.) + btc
+            if s == 'swing': x.update(state='idle', cid=None, tp_cid=None, sl_cid=None)
+        self.st['core']['pending'] = True; C = self._ctl(); tr = dict(t=round(self.clock()), sleeve=s, btc=round(btc, 8), px=round(bid, 2), usd=round(btc * bid, 2), cash=round(usd, 2), why=c.get('why'))
+        C['transfers'] = (C.get('transfers') or [])[-49:] + [tr]; c.pop('stopping', None)
+        self._journal(kind='transfer', sleeve=s, side='to_core', qty=round(btc, 8), price=round(bid, 2), usd=round(btc * bid, 2), cid='', note=f"עצירת מסלול: עבר לליבה{'' if usd < .01 else f' (ועוד {usd:.2f}$ מזומן)'}")
+        self._event('merge', f'{SLEEVE_HE.get(s, s)} נעצר: אין לו פקודה פתוחה בבורסה; {btc:.8f} BTC ({btc * bid:.2f}$) עברו לליבה', push=True)
+        return True
+
+    def restart_sleeve(self, s, confirm=None, via=None):
+        """the owner starts a sleeve again after its loss budget was spent, a stop, or more exceptions than its own returns: the only way back (a ticket).
+        via: the engine took the owner's ticket when he asked (a ticket is good once, for a minute; the governance applies the start 24 hours later)"""
+        if s not in CTL_SLEEVES: return dict(ok=False, error='מסלול לא מוכר')
+        if not via and not _consent('sleeve_restart', confirm): return dict(ok=False, error=_consent_err('sleeve_restart'), need_confirm=True)
+        import tradestate as TS
+        with self.lock:
+            c = self._ctl(s)
+            if c.get('stopping'): return dict(ok=False, error='העצירה עוד לא הסתיימה (ממתינה לאישור הבורסה שאין פקודות פתוחות)')
+            TS.sleeve_restart(c, self.clock()); self._ctl_op(op='restart', sleeve=s, via=via or 'ticket'); self._event('mode', f'{SLEEVE_HE.get(s, s)}: הבקר שוחרר באישור שלך; תקציב ההפסד נספר מעכשיו' + ('. הקציר עצמו כבוי מאז העצירה: כסף אמיתי רק באישור שלו' if s == 'harvest' and (self.st.get('harvest') or {}).get('mode') == 'off' else ''), push=True); self.save()
+        return dict(ok=True, state=c['state'])
+
+    def rule_facts(self):
+        """what the rule inventory (promote.py) reads of this account"""
+        live = self.st.get('mode') == 'live'; h = self.st.get('harvest') or {}; sw = self.swing_state(); sl = self.cfg.get('sleeves') or {}; ex = self.st.get('experiment') or {}; C = self.st.get('ctl') or {}; H = (self.st.get('harm') or {}).get('s') or {}
+        hm = h.get('mode') or 'off'; T3 = (((self.plan or {}).get('harvest') or {}).get('test')) or {}
+        return dict(state=dict(core='live' if live else ('shadow' if self.st.get('mode') == 'shadow' else 'off'), bid=('live' if live else 'shadow') if sl.get('bid', True) else 'off',
+                               harvest='live-small' if hm == 'real' else ('paper' if hm in ('shadow', 'paused') else 'off'), swing='live-small' if sw.get('real') else ('paper' if sw.get('paper') else 'off'),
+                               lab='live-small' if live and self.cfg.get('lab_rules') else 'off', experiment='live-small' if ex.get('state') == 'on' and self.st.get('core_mode') == 'experiment' else 'off',
+                               manual='live' if live else 'off', margin='paper'),
+                    limits=dict(core=dict(max_equity_usd=self.cfg.get('max_equity_usd'), risk_dial=self.cfg.get('risk_dial'), max_order_usd=self.cfg.get('max_order_usd')), harvest=dict(budget=h.get('budget'), max_loss_pct=h.get('max_loss_pct'), orders_per_day=self.cfg.get('harvest_orders_per_day')),
+                                swing=dict(max_share=self.safe('swing_max_share')), lab=dict(share=self.cfg.get('lab_trial_share')), experiment=dict(budget=ex.get('budget_usd'), loss_cap_pct=ex.get('loss_cap_pct'))),
+                    ctl=C.get('sl') or {}, budget={s: float(self._cp('budget_' + s) or 0.) for s in LS_SLEEVES}, assessed=dict(harvest=T3.get('t') or T3.get('at')),
+                    harm={k: dict(alarm=H.get(k, {}).get('alarm')) for k in LS_SLEEVES})
+
+    def sleeve_ctl_view(self):
+        C = self.st.get('ctl') or {}
+        return dict(mode=self._en('sleeve_ctl'), sl=C.get('sl') or {}, today=C.get('d') or {}, day=C.get('day'), days={k: len(v) for k, v in (C.get('hist') or {}).items()}, transfers=(C.get('transfers') or [])[-5:])
+
+    # ---------- V0.11 stage 2, batch S2C (T5): the harm monitors of every deviation from V7ns (monitors.HarmE): a record and a proposal, nothing else
+    def _harm_day(self, stream, y, day):
+        import monitors as MO
+        pr = lambda k: __import__('policy').param('harm.' + k, self.cfg)
+        H = self.st.setdefault('harm', dict(s={}, cards={}, pages=[], demoted={})); E = MO.HarmE(H.setdefault('s', {}).setdefault(stream, {}), c=pr('c'), alpha=pr('alpha'), n_min=pr('n_min'))
+        if E.update(y, day): self._harm_card(stream, E.st['alarm'], day)
+
+    def _harm_card(self, stream, a, day):
+        """the proposal of an alarm. act: what "accept" does (stop the sleeve, demote the route, end the experiment), None when the deviation is not a route
+        that can be demoted (the owner's own conservative mode; a difference no route names): then the text says what it is, and nothing is offered"""
+        import envelope as EV, monitors as MO
+        pr = lambda k: __import__('policy').param('harm.' + k, self.cfg); H = self.st.setdefault('harm', dict(s={}, cards={}, pages=[], demoted={}))
+        route = stream.split(':', 1)[1] if stream.startswith('core:') else {'harvest': 'harvest_real', 'swing': 'swing', 'lab': 'lab_rule'}.get(stream, stream)
+        act = 'stop' if stream in LS_SLEEVES else 'experiment' if route == 'experiment' else 'route' if (EV.ROUTES.get(route) or {}).get('where') == 'core' else None
+        he = SLEEVE_HE.get(stream, stream) if ':' not in stream else 'הסטייה של הליבה מ-V7 (' + {'v8_scale': 'מצב הליבה השמרני', 'other': 'בלי מסלול מוכר'}.get(route, (EV.ROUTES.get(route) or {}).get('he') or route) + ')'
+        end_ = {'experiment': 'מוצע לסיים את הניסוי; שום דבר לא ישתנה בלי התשובה שלך.', None: 'זו הגדרה שלך, ולכן אין כאן מה להוריד: כדי לחזור ל-V7ns בחר V7 בדף החשבון האמיתי, מצב הליבה.' if route == 'v8_scale' else 'ההפרש לא שייך למסלול שאפשר להוריד (למשל בין היעד לביצוע); הוא נרשם לבדיקה.'}.get(act, 'מוצע להוריד אותו ולחזור ל-V7ns; שום דבר לא ישתנה בלי התשובה שלך.')
+        tx = f"{he}: מזיק מול V7ns. ב-{a['n']} ימים פעילים הפסיד בממוצע {float(a['mean']) * 1e4:.1f} נ״ב ליום מהחשבון (e = {a['e']:.0f}, הסף {1 / float(pr('alpha')):.0f}). {end_}"
+        H.setdefault('cards', {})[stream] = dict(id=f"h{int(self.clock())}", stream=stream, route=route, act=act, he=he, day=day, t=round(self.clock()), state='waiting', text=tx, **{k: a[k] for k in ('n', 'e', 'mean')})
+        self._event('warn', tx, push=MO.page_budget(H.setdefault('pages', []), self.clock(), pr('pages_year')))
+        self._block('harm_would', tx, sleeve=stream if ':' not in stream else 'core', side='buy', key=('harm', stream), extra=dict(route=route, n=a['n'], e=a['e']))
+
+    def harm_answer(self, stream, accept):
+        """the owner's answer to a harm proposal. Accept: a sleeve is stopped (stop_sleeve: its orders cancelled, what it holds to the core); a route of the core
+        is demoted: the envelope refuses it until a new approval (the engine reads st['harm']['demoted']); an experiment ends. Dismiss: the count
+        starts again. Both lower risk or leave it: at once. A proposal with nothing to demote can only be dismissed (its text says what to do)."""
+        import monitors as MO
+        with self.lock:
+            H = self.st.get('harm') or {}; c = (H.get('cards') or {}).get(stream)
+            if not c or c.get('state') != 'waiting': return dict(ok=False, error='אין הצעה פתוחה כזו')
+            r = dict(ok=True)
+            if accept and c.get('act', '') is None: return dict(ok=False, error='אין כאן מה להוריד: ' + str(c.get('he')))
+            if accept:
+                if stream in LS_SLEEVES: r = self.stop_sleeve(stream, why='הורד לפי הצעת שומר הנזק, באישור שלך')
+                else:
+                    if c.get('route') == 'experiment': self.stop_experiment('הורד לפי הצעת שומר הנזק, באישור שלך')
+                    H.setdefault('demoted', {})[c['route']] = dict(t=round(self.clock()), id=c['id'], stream=stream); self._ctl_op(op='demote', route=c['route'], id=c['id'], stream=stream)
+                if not r.get('ok'): return r
+            c.update(state='accepted' if accept else 'dismissed', answered=round(self.clock())); MO.HarmE(H['s'].setdefault(stream, {})).answer()
+            self._event('mode', f"{c['he']}: " + ('ההורדה אושרה' if accept else 'ההצעה נדחתה; הספירה מתחילה מחדש'), push=False); self.save()
+        return dict(r, accepted=bool(accept))
+
+    def harm_view(self):
+        H = self.st.get('harm') or {}
+        return dict(mode=self._en('harm'), streams={k: {q: v.get(q) for q in ('n', 'logm', 'alarm')} for k, v in (H.get('s') or {}).items()}, cards=list((H.get('cards') or {}).values())[-10:], demoted=H.get('demoted') or {}, pages=len(H.get('pages') or []))
+
+    # ---------- V0.11 stage 2, batch S2C (M9): what the gate's check 15 reads of the plan's envelope
+    def _env_ctx(self, order):
+        e = (self.plan or {}).get('envelope'); s = order.get('sleeve')
+        if not isinstance(e, dict): return None
+        out = dict(mode=e.get('mode'), why=e.get('why'))
+        if s == 'core' and self.st.get('core_mode') == 'experiment': out['route'] = (e.get('sleeves') or {}).get('experiment') or dict(ok=False, why='no_approval')
+        elif s == 'core':
+            c = self.st['core']; out.update(target=c.get('target'), env_t=c.get('env_t'), noap=any(w in ('no_approval', 'expired', 'revoked') for _, w in e.get('codes') or []))
+        elif s in ('harvest', 'swing', 'lab'): out['route'] = (e.get('sleeves') or {}).get(s) or dict(ok=False, why='no_approval')
+        return out
 
     # ---------- V0.11 stage 2, batch S2A (M2 of the rule-enforcement design): the one sender and the pre-trade gate
     def _send(self, order, verdict=None, venue=None, raw=None):
@@ -3068,6 +3841,12 @@ class LiveBot:
         # V0.11 stage 2 (S2B): the contexts of checks 11 (the collar), 12 (the flow brake) and 9's headroom, each on its own (an error in one is that
         # mechanism's missing input: a provider-gated G_SAFETY_INPUT for a risk-adding order, never an error of the whole context)
         na_ = c.get('na') or {}
+        if 'dup_intent' not in na_:                          # V0.11 stage 2 (S2C, M8 rule 1): check 10
+            try: c['intent'] = self._intent_ctx(order)
+            except Exception: c['intent'] = None
+        if 'envelope' not in na_:                            # V0.11 stage 2 (S2C, M9): check 15
+            try: c['env'] = self._env_ctx(order)
+            except Exception: c['env'] = None
         if 'collar' not in na_:
             try: c['collar'] = self._collar_ctx()
             except Exception as e: c['collar'] = dict(ok=False, why=f'שגיאה ({type(e).__name__})')
@@ -3868,8 +4647,36 @@ class LiveBot:
             F['told'] = d; self._event('warn', f"⚠️ שומר העמלה: {VW.HE['l2d']} ({why}). העלויות בדף העלויות מחושבות מהעמלה שנמדדה; שום פקודה לא משתנה בגלל זה.", push=True, code='venue_l2')
 
     def _update(self, rec, o):
+        """what the exchange says of one order, into the books. V0.11 stage 2 (S2C, M8 rule 4, live.safety.event_order): whole or not at all. What the
+        exchange returns is cumulative, so an event that failed to apply leaves the order and the books as they were (rec['ev_q'] counts
+        it) and the next read applies it with everything after it, in one piece: a later fill or cancel is never applied on top of a failed
+        one. Journal lines, life records and messages are written after the books, once. An event that fails EV_TRIES times in a row (12, about
+        the two minutes an exit may wait) is applied as in stage 1 (nothing may hold an order for good) and says so. Returns False when the event was not applied."""
         if not o: return
-        new = float(o.get('filled') or 0.); old_ = float(rec.get('filled') or 0.)
+        if self._en('order_fsm') != 'off': self._fsm_note(rec, o)
+        if (self.__dict__.get('_tx') is not None or not self.safe('event_order', True)
+                or (abs(float(o.get('filled') or 0.) - float(rec.get('filled') or 0.)) <= 1e-12 and float(o.get('fee') or 0.) <= float(rec.get('fee_seen') or 0.) + 1e-12
+                    and o.get('status') == rec.get('status'))): return self._update0(rec, o)
+        r0 = copy.deepcopy(rec); s0 = copy.deepcopy({k: v for k, v in self.st.items() if k not in TX_SKIP}); nb_ = self._need_bal; self._tx_id = threading.get_ident(); W = self._tx = []
+        try: self._update0(rec, o)
+        except Exception as e:
+            self._tx = None; n_ = int((r0.get('ev_q') or {}).get('n') or 0) + 1
+            _put_back(rec, r0); _put_back(self.st, dict(s0, **{k: self.st[k] for k in TX_SKIP if k in self.st})); self._need_bal = nb_
+            rec['ev_q'] = dict(n=n_, t=round(self.clock()), err=f'{type(e).__name__}: {e}'[:160], status=o.get('status'), filled=o.get('filled'))
+            self.log('live event', traceback.format_exc()[-500:])
+            if n_ == 1: self._sync_fail = True                              # as in stage 1, where the failure ended the step's sync: no new buy in this step
+            if n_ in (1, 10): self._event('warn', f"רישום אירוע של פקודה {rec.get('cid')} נכשל ({rec['ev_q']['err'][:80]}); הספרים נשארו כמו שהיו והאירוע יירשם שוב בקריאה הבאה", push=True)
+            if n_ < EV_TRIES: return False
+            rec.pop('ev_q', None); self._event('error', f"אירוע של פקודה {rec.get('cid')} נכשל {n_} פעמים ונרשם חלקית; בדוק את היתרה מול הספרים", push=True)
+            return self._update0(rec, o)
+        self._tx = None; q_ = rec.pop('ev_q', None)
+        for f_, a_, k_ in W:
+            try: f_(*a_, **k_)
+            except Exception: self.log('live record', traceback.format_exc()[-300:])
+        if q_: self._event('fix', f"האירוע של פקודה {rec.get('cid')} שנכשל {q_.get('n')} פעמים נרשם עכשיו במלואו")
+
+    def _update0(self, rec, o):
+        was_ = bool(rec.get('final')); new = float(o.get('filled') or 0.); old_ = float(rec.get('filled') or 0.)
         st_regress = rec.get('final') and o.get('status') not in ('filled', 'cancelled', 'expired', 'rejected')
         if self.safe('fills_monotonic', True) and (new < old_ - 1e-12 or st_regress):
             # 9.9.6: an older snapshot that arrives after a newer one (a lagging archive read, a retry): the filled quantity never goes down
@@ -3890,7 +4697,8 @@ class LiveBot:
             delta -= max(fb - float(rec.get('fee_btc') or 0.), 0.); rec['fee_btc'] = fb
         if rec.get('status') == 'unknown' and o.get('status') not in (None, 'unknown', 'sent'): self._flow_note('resolved', rec)      # V0.11 S2B (M5): an unknown send found: its ack
         rec.update(status=o['status'], avg=o.get('avg') or rec.get('avg'), fee=o.get('fee') or rec.get('fee'), final=o['status'] in ('filled', 'cancelled', 'expired', 'rejected'))
-        rec['filled'] = new
+        rec['filled'] = new; lf_ = self.safe('late_fill_book', True)
+        if rec['final'] and rec.get('final_t') is None and lf_: rec['final_t'] = round(float(self.clock()), 1)      # V0.11 stage 2 (S2C): when its end was first seen (_settle_due)
         if o.get('created') and not rec.get('created'): rec['created'] = o['created']          # 9.9.3: the exchange's create time, for later archive lookups
         if delta > 1e-12 and not rec.get('first_fill_at'): rec['first_fill_at'] = self.clock()
         if fee_d > 1e-9 and float(rec.get('fee_hidden') or 0.) > 0:
@@ -3922,7 +4730,9 @@ class LiveBot:
                 if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)     # no lot (nothing filled in its books)
                 return
             jq_ = self._jr_take(rec, delta)              # V0.11 (S0-01): a fill journal.csv already holds is booked, not written a second time
+            h0_ = tuple(float(rec.get(k_) or 0.) for k_ in ('hv_q', 'hv_usd', 'hv_fee')) if was_ and rec.get('hv_done') else None; l0_ = float((self.st.get(rec.get('sleeve')) or {}).get('lot') or 0.) if rec.get('sleeve') in ('bid', 'swing') else 0.
             self._apply_fill(rec, delta, px, fee_d, **({} if jq_ is None else dict(jq=jq_))); self._need_bal = True
+            if was_ and lf_: self._late_home(rec, delta, px, h0_, l0_)     # V0.11 stage 2 (S2C, live.safety.late_fill_book): it shows after the order's end
             self._flow_note('fill', rec, new=new)        # V0.11 stage 2 (S2B, M5): a fill message (beyond the order's quantity: an echo)
             try: self._fee_watch(rec, o, delta, px, fee_d)          # V0.11 stage 2 (S2B, X4 L2d): the fee watchdog, from the fill's own fee fields
             except Exception: self.log('live fee watch', traceback.format_exc()[-300:])
@@ -4035,6 +4845,8 @@ class LiveBot:
         if s in LS_SLEEVES and self.st.get('mode') == 'live' and isinstance(self.st.get('loss_stop'), dict) and self._ls_mode() != 'off':
             # V0.11 F4 (FB-16): a sleeve fill for the loss stop's interval (as the core's growth index does)
             fl_ = self.st['loss_stop'].setdefault('fills', []); fl_.append((round(sign * delta, 10), round(float(px), 4), round(float(fee), 6))); del fl_[:-500]
+        if s in LS_SLEEVES and self.st.get('mode') == 'live' and (self._en('sleeve_ctl') != 'off' or self._en('harm') != 'off'):
+            fl_ = self._ctl().setdefault('fills', []); fl_.append([s, round(sign * delta, 10), round(float(px), 4), round(float(fee), 6)]); del fl_[:-500]      # V0.11 stage 2 (S2C, T1/T5)
         if self.st.get('mode') == 'live':                                # 9.9.3: known fills, for the deposit/withdrawal check
             self.st.setdefault('flow_fills', []).append((-sign * delta * px - fee, sign * delta, rec.get('cid'), delta * px))      # V0.02: and which fill, of what value
         if s in ('core', 'bid') and isinstance(self.st.get('core_idx'), dict) and self.safe('div_core_only', True):
@@ -4197,6 +5009,7 @@ class LiveBot:
         lost_hold_h hours from then. V0.10 treated 'not visible' as 'not working': the sleeve bought again at once, and when the first order
         showed up filled both were booked (two buys for one decision). Sells are never held (an exit is never blocked)."""
         if not rec or rec.get('side') != 'buy' or not (rec.get('lost') or rec.get('status') == 'lost') or not self.safe('lost_hold', True): return False
+        # (V0.11 stage 2, S2C: 'absent' does not shorten it: a venue may list an order late; the lookup before the next buy comes after it)
         return self.clock() - float(rec.get('lost_t') or rec.get('placed') or 0.) < float(self.safe('lost_hold_h', 2.) or 0.) * 3600
 
     def _lost_held(self, sleeve, skip=None):
@@ -4218,6 +5031,9 @@ class LiveBot:
         """V0.11 (S0-10): a lost order still looked up (lost, or late_watch within lost_watch_days) is kept in the books (not archived or deleted
         after 3 days), so a fill that shows up late is booked."""
         r = (self.st.get('orders') or {}).get(cid) or {}
+        # V0.11 stage 2 (S2C, late_fill_book): and one that ended with a rest and was not read again yet. The harvest's orders rest for days: one cancelled after
+        # three days left the books in the same step, and a fill from just before the cancel was never seen
+        if self.safe('late_fill_book', True) and __import__('sendpath').unsettled(r, self.clock(), 0.) is not None: return True
         if not (r.get('lost') or r.get('late_watch')) or not self.safe('lost_hold', True): return False
         return self.clock() - float(r.get('lost_t') or r.get('placed') or 0.) <= float(self.safe('lost_watch_days', 7) or 0) * 86400
 
@@ -4409,7 +5225,7 @@ class LiveBot:
                     if h.get('kind') in HALT_AUTO: h['entry_only'] = True; h['last'] = self.clock()
                 self._halt_now = None; self.save()
             if self.safe('prune_entry_halts', True) and self._prune_entry_halts(): self.save()     # V0.11 (S0-02)
-            v = self.venue
+            v = self.venue; self._step_i = int(self.__dict__.get('_step_i') or 0) + 1; self._lk = {}          # V0.11 stage 2 (S2C, M8): the lookups of this step
             try: q = v.quote(); self.last_quote = q
             except Exception as e:
                 self._api_fail(e); self._publish(None); return
@@ -4429,6 +5245,8 @@ class LiveBot:
                 self._gate_since = getattr(self, '_gate_since', None) or self.clock()
                 if self.clock() - self._gate_since > 600 and not self.st.get('_gate_noted'):
                     self.st['_gate_noted'] = True; self._event('warn', 'קניות חדשות עצורות כבר יותר מ-10 דקות: קריאת הפקודות מהבורסה נכשלת. יציאות ממשיכות. בדוק את החיבור ל-CEX.IO.', push=True)
+            try: self._fsm_step()                        # V0.11 stage 2 (S2C, M8 rule 5): unknown for too long (a record)
+            except Exception: self.log('live order fsm', traceback.format_exc()[-300:])
             try: self._enforce_cancels()
             except Exception: self.log('live cancels', traceback.format_exc()[-400:])
             try: self._gate_step()                       # V0.11 stage 2 (S2A, M2): settle times, n/a records, cancel-on-cut, the stop-sell invariant
@@ -4441,6 +5259,7 @@ class LiveBot:
             if self._need_bal or self.clock() - self._bal_t >= 30 or self.last_bal is None:
                 try: self.last_bal = v.balances(); self._bal_t = self.clock(); self._need_bal = False; self._bal_n += 1
                 except Exception as e: self._api_fail(e)
+                else: self._gap_note()                                         # V0.11 stage 2 (S2C, M8 rule 2): the books against this read
             if self.safe('flow_known_fills', True):
                 # 9.9.3: deposits and withdrawals are found before the guards, so the expectation floor never takes a withdrawal for a loss
                 try: self._flows_check(q, self.last_bal)
@@ -4460,7 +5279,7 @@ class LiveBot:
             self._dorm_seen = set(); ran_ = {'harvest'}                # B3 fix round: the sleeves that ran this step to its end (_dormant_sweep)
             try: self._harvest(q)
             except CX.CexError as e: self._api_fail(e); ran_.discard('harvest')
-            except Exception: self.log('live harvest', traceback.format_exc()[-600:]); ran_.discard('harvest')
+            except Exception as e_: self.log('live harvest', traceback.format_exc()[-600:]); ran_.discard('harvest'); self._ctl_exc('harvest', e_)      # V0.11 stage 2 (S2C, T1): its own controller counts it
             self._hv_lo = self._hv_hi = None
             if not any(h['kind'] in HALT_BLOCK for h in self._hard()):
                 for name, fn in (('core', self._core), ('bid', self._bid), ('swing', self._swing), ('lab', self._lab)):
@@ -4468,7 +5287,7 @@ class LiveBot:
                         ran_.add(name)
                         try: fn(q)
                         except CX.CexError as e: self._api_fail(e); ran_.discard(name)
-                        except Exception: self.log('live ' + name, traceback.format_exc()[-500:]); ran_.discard(name)
+                        except Exception as e_: self.log('live ' + name, traceback.format_exc()[-500:]); ran_.discard(name); self._ctl_exc(name, e_)
                 try: self._chases(q)
                 except CX.CexError as e: self._api_fail(e)
                 except Exception: self.log('live chases', traceback.format_exc()[-500:])
@@ -4489,6 +5308,8 @@ class LiveBot:
             except Exception: pass
             try: self._dormant_sweep(ran_)
             except Exception: self.log('live dormant', traceback.format_exc()[-300:])
+            try: self._ctl_step(q, self.last_bal)        # V0.11 stage 2 (S2C, T1/T5): the sleeves' controllers and the harm monitors (records)
+            except Exception: self.log('live sleeve ctl', traceback.format_exc()[-300:])
             try: self._states_step()                     # V0.11 stage 2 (S2A, M3): the state the policy would assign (a record only)
             except Exception: self.log('live states', traceback.format_exc()[-300:])
             try: self._monitors_step(q)                  # V0.11 stage 2 (S2A, M10): the temporal monitors and the exits-never-blocked watchdog
@@ -4582,6 +5403,7 @@ class LiveBot:
         price the engine gave, the time the exchange took to answer), fill (each piece: amount, price, fee, every raw fee field, maker or taker),
         cancel request (why, age) and final (status, filled, average, fee). The value in shekels for tax is added when the engine knows the rate
         (plan field 'usd_ils'). A record only: a failure here changes nothing."""
+        if self._tx_defer(self._life, (dict(rec), ev), kw): return
         try:
             if not self.safe('orders_life', True): return
             now = float(self.clock()); q = self.last_quote or {}
@@ -4667,6 +5489,7 @@ class LiveBot:
                 if self.clock() - float(rec.get('lost_check') or 0) >= 60:
                     rec['lost_check'] = self.clock(); o_, g_ = self._order_lookup(cid, rec)
                     if g_ is None: continue                                 # 9.9.6: the lookup failed this step; nothing is decided on this order
+                    self._absent_note(rec, o_)                              # V0.11 stage 2 (S2C, M8): an answered "not found" after the transit bound confirms it
                     if o_ is not None:
                         f0_ = float(rec.get('filled') or 0.)
                         rec['lost'] = False; self._update(rec, o_); self._event('warn', f"פקודה {cid} שנרשמה כאבודה נמצאה בבורסה ({o_.get('status')}); הספרים עודכנו", push=True)
@@ -4684,7 +5507,7 @@ class LiveBot:
                 # at 24 hours, and a fill that showed up later was never booked: BTC the books did not know). Found: booked like any fill.
                 if not self.safe('lost_hold', True) or self.clock() - float(rec.get('lost_t') or rec['placed']) > float(self.safe('lost_watch_days', 7) or 0) * 86400: rec['late_watch'] = False
                 elif self.clock() - float(rec.get('lost_check') or 0) >= 3600:
-                    rec['lost_check'] = self.clock(); o_, g_ = self._order_lookup(cid, rec)
+                    rec['lost_check'] = self.clock(); o_, g_ = self._order_lookup(cid, rec); self._absent_note(rec, o_)
                     if o_ is not None:
                         f0_ = float(rec.get('filled') or 0.); rec['late_watch'] = False; self._update(rec, o_)
                         self._event('warn', f"פקודה {cid} שלא נמצאה בבורסה יותר מיום נמצאה ({o_.get('status')}, בוצעו {float(rec.get('filled') or 0):.8f} BTC); הספרים עודכנו", push=True)
@@ -4692,6 +5515,13 @@ class LiveBot:
                         if not rec.get('final') and any(h['kind'] in HALT_BLOCK for h in self._hard()): self._cancel(rec, resend=True)
                 if rec.get('final'): continue
             if rec.get('final'):
+                if self._settle_due(rec):
+                    # V0.11 stage 2 (S2C, live.safety.late_fill_book): the read settle_s after a cancel or an expiry with a rest (a fill just before it)
+                    o_, g_ = self._order_lookup(cid, rec)
+                    # (no answer, an archive that does not list it yet, or an answer older than what is known here, open again or less filled: it is not read)
+                    if (o_ is not None and o_.get('status') in ('filled', 'cancelled', 'expired', 'rejected') and float(o_.get('filled') or 0.) >= float(rec.get('filled') or 0.) - 1e-12) or self.clock() - float(rec['final_t']) > 86400: rec['settled'] = True
+                    if o_ is not None: f0_ = float(rec.get('filled') or 0.); self._update(rec, o_); self._late_fill(rec, f0_)
+                    continue
                 if (self.safe('late_fee', True) and float(rec.get('filled') or 0) > 0 and not float(rec.get('fee_seen') or 0) and int(rec.get('fee_polls') or 0) < 3
                         and self.clock() - float(rec.get('fee_poll_t') or rec.get('filled_at') or rec['placed']) >= 30 and self.clock() - float(rec['placed']) < 86400):
                     # 9.9.3: a filled order that shows no fee yet is read again (up to 3 times), so a fee the exchange reports late is still booked
@@ -4700,18 +5530,21 @@ class LiveBot:
                     if o_ is not None: self._update(rec, o_)
                 continue
             if cid in open_:
-                self._update(rec, open_[cid])
+                rec.pop('miss_t', None); self._update(rec, open_[cid])
                 if rec.get('expire_at') and not rec.get('final') and not rec.get('cancel_req') and self.clock() >= rec['expire_at'] + 20:
                     rec['note'] = 'פג תוקף: בוטלה על ידי הבוט'; self._cancel(rec, why='פג תוקף')          # 7.2: the bot enforces the expiry itself (GTC fallback, or an exchange that expires late)
                 continue
             o, g_ = self._order_lookup(cid, rec)
-            if g_ is None: continue                                         # 9.9.6: the lookup failed this step; the other orders still sync
+            if o is not None: rec.pop('miss_t', None)
+            elif rec.get('miss_t') is None and self._lkb_on(): rec['miss_t'] = round(self.clock(), 1)      # V0.11 stage 2 (S2C, M8 rule 2b): since when the open orders do not show it and no lookup finds it
+            if g_ is None and not self._exit_lost_due(rec): continue        # 9.9.6: the lookup failed this step; the other orders still sync (S2C, M8 rule 2b: an exit does not wait for 30 failures)
             if o is None:
-                if (rec['status'] in ('sent', 'unknown') and self.clock() - rec['placed'] > 120) or self.clock() - rec['placed'] > 900:
+                if (rec['status'] in ('sent', 'unknown') and self.clock() - rec['placed'] > self._lost_after(rec)) or self.clock() - rec['placed'] > 900 or self._exit_lost_due(rec):
                     rec.update(status='lost', final=True); self._event('warn', f'פקודה {cid} לא נמצאה בבורסה; ההתאמה ליתרה תבדוק אם בוצעה', push=True)
                     if self.safe('lost_watch', True):
                         # 9.9.2: cancel it by its id (if it is open but hidden from the queries, it dies, so the sleeve's next order is no duplicate)
                         rec.update(lost=True, lost_t=self.clock(), lost_check=self.clock()); self._cancel(rec, resend=True)
+                    self._absent_note(rec)                              # V0.11 stage 2 (S2C, M8)
                 continue
             was_req = rec.get('cancel_req'); self._update(rec, o)
             early = rec['status'] == 'expired' and rec.get('expire_at') and self.clock() < rec['expire_at'] - 300
@@ -4727,7 +5560,10 @@ class LiveBot:
         cancelled by its id and watched for 24 hours), so one lookup that always fails cannot block the buys for good. 9.9.5: the exception
         left the whole sync and the orders after it in the books were not synced. Returns (order or None, found: True/False, None = failed now)."""
         try:
-            o = self.venue.order(cid, **self._lookup(rec)); rec.pop('lookup_fails', None); return o, o is not None
+            o = self.venue.order(cid, **self._lookup(rec)); rec.pop('lookup_fails', None)
+            # V0.11 stage 2 (S2C, M8): the exchange answered this step (an archive cut at its page limit is no answer about an order not in it)
+            self.__dict__.setdefault('_lk', {})[cid] = (self.__dict__.get('_step_i'), o is not None or not getattr(getattr(self.venue, 'api', None), 'page_truncated', False), o is not None)
+            return o, o is not None
         except Exception as e:
             if not self.safe('sync_isolate', True): raise
             rec['lookup_fails'] = int(rec.get('lookup_fails') or 0) + 1; rec['lookup_err'] = str(e)[:160]
@@ -6134,13 +6970,41 @@ class LiveBot:
         placed = float(rec.get('placed') or 0.); created = float(rec.get('created') or placed or 0.)
         if not placed or placed >= self._boot - 60: return False
         if self.clock() - min(placed, created or placed) < float(self.safe('old_fill_h', 24) or 24) * 3600: return False
-        try:
-            b = self.last_bal
-            if not b or self.clock() - float(self._bal_t or 0) > 120: b = self.venue.balances(); self.last_bal = b; self._bal_t = self.clock(); self._bal_n += 1
-            ex = float(b['BTC']['total'])
+        b = self.last_bal; set_ = self.safe('old_fill_set', True); age_ = self.clock() - float(self._bal_t or 0)
+        if not b or age_ > 120 or set_ and (age_ > 0 or self._need_bal):
+            # V0.11 stage 2 (S2C): the balance is read after the order's answer and after the last fill that was booked. An order from before the start can also
+            # have rested on and filled just now: a balance from seconds before does not show it yet, and its sale was sent again
+            try: b = self.venue.balances(); self.last_bal = b; self._bal_t = self.clock(); self._bal_n += 1
+            except Exception:
+                if set_ and self.__dict__.get('_tx') is not None: raise      # no answer: the event waits for the next step (event_order)
+                if not b or age_ > 120: return False
+        try: ex = float(b['BTC']['total'])
         except Exception: return False
         books = self._books_btc(); tol = max(1e-8, .02 * delta)
-        return (ex + tol < books + delta) if rec.get('side') == 'buy' else (ex - tol > books - delta)
+        if not ((ex + tol < books + delta) if rec.get('side') == 'buy' else (ex - tol > books - delta)): return False
+        return not self._old_fill_set(rec, delta, ex - books, tol)
+
+    def _old_fill_set(self, rec, delta, gap, tol):
+        """V0.11 stage 2 (S2C, M8, live.safety.old_fill_set): the balance shows the sum of everything that filled while no bot ran, so one fill alone can look
+        as if it were not there (a buy and a sale of two sleeves in an outage of more than old_fill_h hours: neither was booked and both were sent
+        again). The other orders whose fill the books may not know are looked up now, and a fill that explains the difference between the exchange and
+        the books together with some of theirs is booked. One that another copy of the bot undid still matches nothing. While one of them is not
+        answered this event waits for the next step (event_order)."""
+        if not self.safe('old_fill_set', True): return False
+        import sendpath as SP
+        st_ = getattr(self, '_step_i', 0); C = self.__dict__.get('_old_seen') or (None, {}); D = []
+        if C[0] != st_: C = self._old_seen = (st_, {})
+        for c, r in list(self.st['orders'].items()):
+            if r is rec or (r.get('final') and not r.get('lost') and not r.get('late_watch') and SP.unsettled(r, self.clock(), 0.) is None): continue      # (ended with a rest and not read again since: it can have filled too)
+            if c not in C[1]:
+                try: C[1][c] = self.venue.order(c, **self._lookup(r)) or {}
+                except Exception:
+                    if self.__dict__.get('_tx') is not None: raise
+                    C[1][c] = {}
+            o = C[1][c]; d = float(o.get('filled') or 0.) - float(r.get('filled') or 0.) - (float(o.get('fee') or 0.) - float(r.get('fee_btc') or 0.) if o.get('fee_ccy') == 'BTC' and r.get('side') == 'buy' else 0.)
+            if d > 1e-12: D.append(d if r.get('side') == 'buy' else -d)
+        D = D[:10]; need = gap + float(((self.st.get('gap0') or {}).get('ok') or [0.])[0]) - (delta if rec.get('side') == 'buy' else -delta)      # (gap0: BTC at the exchange that the books never held)
+        return any(abs(sum(x for i, x in enumerate(D) if m >> i & 1) - need) <= tol for m in range(1 << len(D)))
 
     def perf_restart(self, confirm=None, why='ביקשת', auto=False):
         """V0.08: a new starting point for the profit, the time-weighted return and the peak: the start value is the value now, and the
@@ -6375,7 +7239,9 @@ class LiveBot:
             pe = (self.plan or {}).get('experiment') or {}; t = pe.get('target') if (self.st.get('experiment') or {}).get('state') == 'on' else 0.; day = pe.get('day') or day
         if t is None or day is None: return
         if c.get('day') != day or c.get('target') is None:
-            c.update(target=float(t), day=day, pending=True); self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy'))
+            c.update(target=float(t), day=day, pending=True); c['env_t'] = _f(((self.plan or {}).get('envelope') or {}).get('target'))      # V0.11 stage 2 (S2C, M9): what the envelope gave for this decision
+            self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy'))
+        elif c.get('env_t') is None and isinstance((self.plan or {}).get('envelope'), dict): c['env_t'] = _f(self.plan['envelope'].get('target'))      # V0.11 stage 2 (S2C, M9): a decision of today taken before the envelope (an upgrade, or it was off)
         if self.safe('lost_hold', True):
             # V0.11 (S0-10 fix round): a lost core buy that resolved (final: found filled or cancelled, or its hold ended without it): the core looks at
             # its target again, so a move made without it is completed (or a late fill traded back) now, not at the next daily target. One found open
@@ -6809,6 +7675,7 @@ class LiveBot:
                 self._scen('bid', level=level, usd=usd, window_s=max(exp / 1000. - now, 60.), hold_days=int(tb.get('hold_days') or 2))
                 rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp)
                 if rec and rec['status'] not in ('rejected',): b.update(state='resting', cid=rec['cid'], level=level, window=w, expire=exp / 1000, hold_days=int(tb.get('hold_days') or 2)); b.pop('win_try', None); self._event('bid', f'קניית טווח הוצבה: {qty:.6f} BTC ב-{level:,.1f}$ עד {time.strftime("%d.%m %H:%M", time.gmtime(exp/1000))} UTC', push=True)
+                elif rec is None and self.__dict__.get('_lk_hold') == (self.__dict__.get('_step_i', 0), 'bid'): b['last_window'] = lw0_      # V0.11 stage 2 (S2C, M8): it waits for a lookup: asked again in the next step
                 elif self.safe('bid_window_retry', True): self._bid_retry(b, w, lw0_, rec, qty, level, now)
             return
         rec = self.st['orders'].get(b.get('cid') or '')

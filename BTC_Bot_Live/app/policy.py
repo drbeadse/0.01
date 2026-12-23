@@ -96,17 +96,45 @@ ENFORCE = {
     'sentinel': (('off', 'shadow'), 'shadow', False, 'אין זקיף קפיצות',
                  'זקיף קפיצות (D13.2): תנועה של 5 דקות חלקי התנודתיות הצפויה לאותה משבצת; מעל 11.5 בזירה אחת = תקלה בזירה, בשתי זירות = קפיצה אמיתית '
                  '(היו מורדות קניות ממתינות של המסלולים ל-30 דקות). רישום בלבד, לא משנה אף פקודה'),
+    # V0.11 stage 2, batch S2C (B4: M8, M9, T1, T5). lookup_before_resend is the one that ships 'on' although it can delay a buy: the design (M8, A.6)
+    # and the batch order say so, because a resend without the lookup is the duplicate it closes; it never denies a buy, never adds one, and every
+    # delay is recorded and priced (G_LOOKUP_WAIT).
+    'lookup_before_resend': (('off', 'on'), 'on', True, 'שליחה חוזרת אחרי 120 שניות בלי תשובה (מכירה) או אחרי שעתיים (קנייה), גם כשאף בדיקה לא נענתה, ובגודל שבספרים (שלב 1)',
+                             'בדיקה מול הבורסה לפני שליחה חוזרת (M8): פקודה קודמת שלא ידוע מה קרה לה נבדקת לפי המזהה שלה (וגם בארכיון) לפני שיוצאת פקודה נוספת '
+                             'לאותה כוונה. קנייה ממתינה לתשובה (נרשם G_LOOKUP_WAIT עם המחיר); היא מתעכבת, אף פעם לא נדחית ולא מתווספת. מכירה לא ממתינה יותר '
+                             'מ-120 שניות: יוצאת מכירה חוזרת אחת, בגודל שהיתרה בבורסה מאפשרת מהביטקוין של הבוט בלבד (המנה הידנית שלך לא נוגעת בה). פקודה שבאה אחרי '
+                             'פקודה שבוטלה לא חוזרת על מה שהיתרה מראה שהקודמת מילאה רגע לפני הביטול, גם כשהרשומה שלה עוד לא מראה את זה; כשלא ברור של איזו פקודה המילוי היא ממתינה '
+                             'לקריאה של הקודמת, כ-40 שניות (מכירה: לכל היותר 120)'),
+    'intent_ids': (('off', 'shadow', 'on'), 'shadow', True, 'מזהה פקודה לפי שעה ושתי ספרות אקראיות (שלב 1), בלי כוונה',
+                   'מזהי כוונה (D8.4): לכל פקודה נרשמת הכוונה שלה (מסלול, החלטה, רגל) יחד עם כל הניסיונות שלה, באותה כתיבה שלפני השליחה, כך שגם אחרי נפילה ידוע מה כבר נשלח. '
+                   'המזהה: bl + מסלול + זמן השליחה + 4 ספרות של הכוונה + מספר הניסיון. בצל: המזהה הקיים יוצא, החדש מחושב ונבדק לידו, ונרשם "היה נדחה" כשלכוונה כבר יש פקודה חיה'),
+    'order_fsm': (('off', 'shadow', 'on'), 'shadow', True, 'אין בדיקה של מעברי מצב של פקודה',
+                  'מכונת המצבים של פקודה: מעבר לא חוקי (מילוי אחרי ביטול, כמות שירדה, פקודה דחויה שנפתחה) נרשם כאזעקה, וקנייה שהתוצאה שלה לא ידועה יותר מכמה דקות: '
+                  '"המסלול היה עובר להקטנה בלבד". רישום בלבד; on ממתין למצבי המסחר האכיפים (C9a)'),
+    # M9: A.6 ships it 'on'. Here it ships 'shadow': with an override of the core active it can change a real-money order, and a change of that kind
+    # goes to 'on' only by the owner's click (the job's rule); with no override it changes nothing in any mode (tests/test_v011_s2c.py)
+    'envelope': (('off', 'shadow', 'on'), 'shadow', True, 'הסמכות "רק להורדה" של שלב 0 לבדה; אין אישור עם תוקף למסלולים',
+                 'המעטפת (Simplex, M9): החלקים שלומדים (מוח AI, האלוף, ההחלטה האחת, ניסוי, השרוולים) מציעים, ו-V7ns מחליט. יעד הליבה הוא V7ns אחרי ההמתנה וההחזקה של נתוני '
+                 'on-chain, אלא אם להצעה יש אישור שלך בתוקף (או מקום ברשימת החידוש עד המועד), היא בתוך הסטייה שאישרת (מנה אחת), הקלט שלה טרי, הקוד מאושר ואין לה אזעקת נזק. '
+                 'כל ספק מחזיר ל-V7ns; עלייה חזרה אליו עד מנה ביום. בצל: נרשם מה היה קורה, ושום יעד לא משתנה. on: רק בלחיצה שלך'),
+    'sleeve_ctl': (('off', 'shadow', 'on'), 'shadow', True, 'try/except לכל מסלול, בלי מצב משלו (שלב 1)',
+                   'בקר לכל מסלול (T1): שלוש תקלות ב-10 דקות מעבירות את המסלול הזה בלבד להקטנה בלבד; תקציב הפסד (לא נקבע עד שתקבע אותו) עוצר אותו עד שתפעיל מחדש; עלות מדודה '
+                   'מעל 0.13 נקודות שארפ בשנה מעבירה לצל. הליבה והיציאות לא נחסמות אף פעם. בצל: רישום בלבד. "עצור את המסלול" בדף הבקרה פועל תמיד: הפקודות שלו מבוטלות ומה שהוא מחזיק עובר לליבה'),
+    'harm': (('off', 'shadow'), 'shadow', False, 'אין מדידת נזק של הסטיות מ-V7ns',
+             'שומרי נזק (T5): כל סטייה מ-V7ns (שרוול, או מסלול שמזיז את הליבה) נמדדת כל יום מול V7ns; כשהראיות שהיא מזיקה חזקות (e מעל 20, מיום 28), נכתבת הצעה לך להוריד אותה. '
+             'רישום והצעה בלבד: שום דבר לא יורד לבד (החלטה O24), ושתיקה של השומר איננה ראיה לטובת המסלול'),
 }
 # the gate's sub-switches, one per check (enforce.gate.<check>): the effective mode of a check is the weaker of the gate's and its own
 GATE_SUB_HE = dict(state='מצב המסחר (M3)', plan='תוכנית טרייה, יעד לא ישן וחלקי הבטיחות של התוכנית', safety='קלטי בטיחות חסרים או ישנים נכשלים סגור (D9.5)',
                    exch='מינימום ודיוק של הבורסה, בלי פקודת שוק גולמית', side_size='כיוון וגודל מול התוכנית (D8.1)', inflight='פקודות שבדרך ופקודות ממתינות, וביטול קניות כשהיעד יורד (D8.2)',
-                   budget='תקציב המסלול', cash='דולרים פנויים כולל עמלה', exposure='תקרת החשיפה של רשות הסיכון, ומרווח מתחת לתקרות (M6, enforce.headroom)', dup_intent='כפילות כוונה (M8, עוד לא קיים)',
+                   budget='תקציב המסלול', cash='דולרים פנויים כולל עמלה', exposure='תקרת החשיפה של רשות הסיכון, ומרווח מתחת לתקרות (M6, enforce.headroom)', dup_intent='כפילות כוונה: לכוונה הזו כבר יש פקודה חיה (M8, enforce.intent_ids)',
                    collar='רצועת המחיר (M4, enforce.collar)', flow='בלם הזרימה ושימור הזרימה (M5, enforce.flow_brake)', venue='20 פקודות ותקציב הקריאות של הבורסה', clock='שעון המחשב מול הבורסה',
-                   envelope='המעטפת והאישור (M9, T3, עוד לא קיימים)', pair='רק BTC-USD')
+                   envelope='המעטפת והאישור של מסלולי הכסף האמיתי (M9, enforce.envelope)', pair='רק BTC-USD')
 for _c, _h in GATE_SUB_HE.items():
     ENFORCE['gate.' + _c] = (('off', 'shadow', 'on'), 'shadow', True, f'הבדיקה {_c} לא נבדקת', f'שער לפני כל פקודה, בדיקה {_c}: {_h}. בצל: נרשם בלבד; off: לא נבדקת')
 ENFORCE_NOT_YET = {'manifest_guard': ('on',), 'states': ('on',), 'integrity_mode': ('reducing',), 'post_trade': ('on',),      # values reserved for a later batch (refused with code not_yet)
-                   'flow_brake': ('on',), 'headroom': ('on',), 'venue_freeze': ('on',)}      # V0.11 S2B: they act through an owner-only REDUCING (M3 'on', C9a)
+                   'flow_brake': ('on',), 'headroom': ('on',), 'venue_freeze': ('on',),      # V0.11 S2B: they act through an owner-only REDUCING (M3 'on', C9a)
+                   'order_fsm': ('on',)}                                                     # V0.11 S2C: an unknown order's REDUCING needs the enforced states too
 # V0.11 stage 2 (S2A): the numeric parameters of the gate, the states and the monitors. They live here and PREREG fixes them; every one is at the
 # design's stated default and is marked uncalibrated until its pre-registered calibration ran. key: (type, default, lo, hi, Hebrew, source)
 PARAMS = {
@@ -148,6 +176,26 @@ PARAMS = {
     'flow.turnover_k_lots': ('float', 4., 0., 1000., 'תקרת המחזור היומי: כמה מנות מינימום מעבר למוסבר', 'M5 (c) k_lots (PREREG; no design value: 4 [?])'),
     'headroom.grace_s': ('float', 300., 0., 7200., 'השומר: כמה שניות אחרי שהמבצע סיים את הסנכרון הראשון לפני שפקודה בלי רישום נחשבת', 'M6 (default 5 minutes [?])'),
     'headroom.apply_s': ('float', 120., 10., 3600., 'השומר: כמה שניות המבצע מקבל ליישם דרישה לפני שהשומר מבטל קניות בעצמו', 'M6 (2 minutes)'),
+    # V0.11 stage 2, batch S2C (B4). M8: the transit bound is the exchange's own window for an order's timestamp (30 s, trade.cex.io/docs) plus room for a
+    # clock that is off; the exit's wait is S0-10's lost threshold; both uncalibrated until their pre-registered tests (REL-H8V, PAT-H12V) ran
+    'send.transit_s': ('float', 60., 30., 900., 'שליחה חוזרת: כמה שניות אחרי השליחה פקודה עוד יכולה להגיע לבורסה (הבורסה דוחה פקודה שחותמת הזמן שלה בת יותר מ-30 שניות); רק אז "לא נמצאה" פירושו שאינה', 'D8.4 (transit bound); CEX.IO docs: a 30,000 ms timestamp window'),
+    'send.n_unknown_exit_s': ('float', 120., 60., 900., 'שליחה חוזרת: אחרי כמה שניות בלי תשובה מכירה יוצאת פעם נוספת', 'M8 rule 2b (PREREG N_unknown_exit, default 120 = S0-10)'),
+    'send.t_unknown_min': ('float', 10., 1., 1440., 'מצבי פקודה: אחרי כמה דקות קנייה שהתוצאה שלה לא ידועה הייתה מעבירה את המסלול להקטנה בלבד', 'M8 rule 5 (N minutes: no design value; 10 [?])'),
+    'envelope.delta_lots': ('float', 1., 0., 100., 'המעטפת: כמה מנות מינימום מסלול שאישרת רשאי לסטות מ-V7ns', 'M9 rule 2 (live-small default: one lot; REL-R6)'),
+    'envelope.approval_days': ('float', 30., 1., 365., 'המעטפת: כמה ימים אישור של מסלול בתוקף', 'M9 / T3 (the renewal list uses 30 days [?])'),
+    'envelope.turn_max': ('float', 1., .05, 20., 'המעטפת: כמה מסלול רשאי להזיז את היעד ביום (חלק מהחשבון)', 'M9 rule 6 (the throttle: no design value; 1.0 [?])'),
+    'sleeve_ctl.exc_n': ('int', 3, 1, 1000, 'בקר מסלול: כמה תקלות בחלון מעבירות אותו להקטנה בלבד', 'T1 (R = 3)'),
+    'sleeve_ctl.exc_window_s': ('float', 600., 10., 86400., 'בקר מסלול: חלון התקלות בשניות', 'T1 (T = 10 minutes)'),
+    'sleeve_ctl.clear_s': ('float', 900., 0., 86400., 'בקר מסלול: כמה זמן בלי תקלות לפני חזרה לבד', 'M3 T_clear (15 minutes [?])'),
+    'sleeve_ctl.n_resume': ('int', 2, 0, 100, 'בקר מסלול: כמה חזרות לבד ב-24 שעות', 'M3 N_resume (2 [?])'),
+    'sleeve_ctl.cost_sr': ('float', .13, .01, 5., 'בקר מסלול: גבול העלות הנמדדת בנקודות שארפ לשנה', 'T1 (BKS-R9)'),
+    'sleeve_ctl.budget_harvest': ('float', 0., 0., 1e6, 'תקציב הפסד של הקציר בדולרים (0 = לא נקבע)', 'T1 (unset until the owner sets it, C10)'),
+    'sleeve_ctl.budget_swing': ('float', 0., 0., 1e6, 'תקציב הפסד של התנודה הקצרה בדולרים (0 = לא נקבע)', 'T1 (unset, C10)'),
+    'sleeve_ctl.budget_lab': ('float', 0., 0., 1e6, 'תקציב הפסד של כללי המעבדה בדולרים (0 = לא נקבע)', 'T1 (unset, C10)'),
+    'harm.c': ('float', 100., 1., 10000., 'שומר הנזק: קבוע התערובת של ה-e-process', 'PREREG-2 O1(b) (c = 100)'),
+    'harm.alpha': ('float', .05, .001, .5, 'שומר הנזק: אזעקה כש-e מגיע ל-1/alpha', 'PREREG-2 O1(b) (e >= 20)'),
+    'harm.n_min': ('int', 28, 5, 1000, 'שומר הנזק: מאיזה יום פעיל אפשר להתריע', 'PREREG-2 O1(b) (day 28)'),
+    'harm.pages_year': ('int', 6, 0, 365, 'שומר הנזק: כמה הודעות לטלפון בשנה, לכל השומרים יחד', 'T5 (at most 6 pages a year)'),
     'sentinel.z': ('float', 11.5, 3., 50., 'זקיף הקפיצות: הסף של התנועה ב-5 דקות חלקי התנודתיות הצפויה', 'D13.2 (theta* = 11.50; read as about 11-12)'),
 }
 

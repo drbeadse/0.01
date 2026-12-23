@@ -33,7 +33,8 @@ except ImportError: VW = None
 import s2b_scen as SC, s2b_ports as SP, s2a_replay as RP
 
 B3 = ('collar', 'flow_brake', 'headroom', 'venue', 'venue_freeze', 'sentinel')
-B3_OFF = {'collar': 'off', 'flow_brake': 'off', 'headroom': 'off', 'venue': 'off', 'venue_freeze': 'off', 'sentinel': 'off'}
+B3_OFF = {'collar': 'off', 'flow_brake': 'off', 'headroom': 'off', 'venue': 'off', 'venue_freeze': 'off', 'sentinel': 'off',
+          'envelope': 'off', 'intent_ids': 'off', 'order_fsm': 'off', 'sleeve_ctl': 'off', 'harm': 'off'}      # V0.11 S2C (B4): its records are measured in tests/test_v011_s2c.py (these plans carry no envelope)
 B3_SHADOW = {'collar': 'shadow', 'flow_brake': 'shadow', 'headroom': 'shadow', 'venue': 'on', 'venue_freeze': 'shadow', 'sentinel': 'shadow'}
 CH = ('state', 'plan', 'safety', 'exch', 'side_size', 'inflight', 'budget', 'cash', 'exposure', 'dup_intent', 'collar', 'flow', 'venue', 'clock', 'envelope', 'pair')
 # every check of the gate on, B3's own switches at their defaults (shadow): a B3 code is enforced only when its mechanism's switch is 'on' too
@@ -933,8 +934,8 @@ def ci_bots():
     G = GR.check(os.path.join(here, '..'))
     blk = [f for f in G if f.get('block')]; unc = sorted(f['where'] for f in G if f['rule'] == 'fault_uncovered')
     check('K2. D4 on the tree: every gate code is registered and every fault class of the gate\'s registry has a check; B3\'s classes (touch off, x10, a CEX.IO-only spike, a resend '
-          'storm, lost acks, fills not fed back, unexplained exposure near a cap) are covered; only duplicate intent and the envelope are not built yet',
-          not blk and set(unc) == {'dup_intent_after_restart', 'unapproved_route', 'envelope_breach'} and {'touch_off', 'resend_storm', 'fills_not_fed_back', 'unexplained_near_cap'} <= set(PT.FAULTS), (blk[:3], unc))
+          'storm, lost acks, fills not fed back, unexplained exposure near a cap) are covered; none is left uncovered since S2C built the duplicate intent and the envelope',
+          not blk and set(unc) == set() and {'touch_off', 'resend_storm', 'fills_not_fed_back', 'unexplained_near_cap'} <= set(PT.FAULTS), (blk[:3], unc))
 
 
 sect('ci_bots', ci_bots)

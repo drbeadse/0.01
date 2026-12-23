@@ -114,7 +114,8 @@ def m1_scan():
           and {k: R['enforce.' + k]['default'] for k in PL.ENFORCE} == dict(registry='on', guard_persist='on', audit='on', manifest_guard='shadow', switch_gov='shadow', hygiene='on',        # V0.11 MB1B: + hygiene (X2, research only)
                                                                             gate='shadow', states='shadow', integrity_mode='stage0', post_trade='shadow', phone='shadow',      # V0.11 stage 2 (S2A): + the gate, the states, the monitors, the phone
                                                                             **{'gate.' + c_: 'shadow' for c_ in ('state', 'plan', 'safety', 'exch', 'side_size', 'inflight', 'budget', 'cash', 'exposure', 'dup_intent', 'collar', 'flow', 'venue', 'clock', 'envelope', 'pair')},
-                                                                            collar='shadow', flow_brake='shadow', headroom='shadow', venue='on', venue_freeze='shadow', sentinel='shadow')      # V0.11 stage 2 (S2B): + B3
+                                                                            collar='shadow', flow_brake='shadow', headroom='shadow', venue='on', venue_freeze='shadow', sentinel='shadow',      # V0.11 stage 2 (S2B): + B3
+                                                                            lookup_before_resend='on', intent_ids='shadow', order_fsm='shadow', envelope='shadow', sleeve_ctl='shadow', harm='shadow')      # V0.11 stage 2 (S2C): + B4 (the lookup ships on by the design: it can only delay a buy)
           and all(R['enforce.' + k]['expires'] == 'V0.13' for k in PL.ENFORCE) and R['enforce.manifest_guard']['deny'] and R['enforce.switch_gov']['deny'] and not R['enforce.guard_persist']['deny'], bad[:6])
 
 

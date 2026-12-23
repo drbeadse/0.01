@@ -249,6 +249,8 @@ EN=lambda k: POL.mode(conf.get('enforce'),k)       # one key of the enforce sect
 # V0.11 stage 1, batch P58: the minimum-move policy (minmove.py, config "move_policy") and the tax profile (config "tax": profile), with the rules
 # page's changes (state/move_policy_set.json, state/tax_set.json) applied over config.json at every start, as enforce_set.json
 import minmove as MMV
+import promote as PRM               # V0.11 stage 2, batch S2C (T1): the inventory of the trading rules
+import envelope as ENVL              # V0.11 stage 2, batch S2C (M9): the envelope around the core's target and the approvals of the real-money routes
 import hvgate as HVG                # V0.11 stage 1, batch H61 (task 61): the harvest's R3 gate measured on paper, rule G1, the owner's proposals
 for f_,sec_ in (('move_policy_set.json','move_policy'),('tax_set.json','tax')):
     try:
@@ -1878,6 +1880,210 @@ def hold_champion_down(kept_):
     C2_=AUTH.A.get('champion')
     if c0_ is not None and isinstance(C2_,dict): C2_.clear(); C2_.update(c0_)
     return None
+# ---- V0.11 stage 2, batch S2C (M9, enforce.envelope): the parts that learn propose, V7ns decides (envelope.py)
+ENVM={'S':None}
+def env_state():
+    """state/envelope.json (one record per account: the last bar's target, the gap of a step up, each route's moves of the day). Memory first: a file
+    that cannot be read is no reason to forget a gap the process knows; at a start without it the core's own target in its books stands in"""
+    if ENVM['S'] is None: d_=rjson(f'{HOME}/state/envelope.json',None); ENVM['S']=d_ if isinstance(d_,dict) else {}
+    return ENVM['S']
+def env_approvals(acct):
+    """the owner's approvals in force for an account: the approval records (T4) and T3's renewal list until its deadline"""
+    return ENVL.approvals_of([r_ for r_ in ALG.approvals(HOME,5000) if r_.get('kind')=='route_approve'],rjson(f'{HOME}/state/renewals.json',{}) or {},time.time(),acct)
+def env_manifest():
+    """(True / False / None, hash): the running code and settings are the approved ones (T4's manifest); None: the audit is off, not known"""
+    if not ALG.on(conf.get('enforce')) or EN('manifest_guard')=='off': return None,None
+    M_=ALG.m_load(HOME)
+    if not M_.get('approved'): return None,None
+    return not M_.get('pending'),(M_['approved'] or {}).get('all')
+def env_active(LVB):
+    """the sleeves of an account that trade real money now by a route that is not V7ns (renewal_routes' own rules)"""
+    st_=LVB.st or {}; out_=[]
+    if (st_.get('harvest') or {}).get('mode')=='real': out_.append('harvest')
+    sw_=LVB.swing_state() if hasattr(LVB,'swing_state') else dict(real=bool((st_.get('swing_ok') or {}).get('on')))
+    if sw_.get('real'): out_.append('swing')
+    if LVB.cfg.get('lab_rules'): out_.append('lab')
+    if st_.get('core_mode')=='experiment' and (st_.get('experiment') or {}).get('state')=='on': out_.append('experiment')
+    return out_
+def env_demoted(LVB):
+    """(harmed, spent): the routes the owner demoted on a harm alarm's proposal (T5: no demotion is automatic, O24) and the ones whose loss budget is
+    spent (T1; a budget exists only after the owner set one)"""
+    H_=((LVB.st or {}).get('harm') or {}).get('demoted') or {}; C_=((LVB.st or {}).get('ctl') or {}).get('sl') or {}
+    return {str(k_) for k_ in H_},{ENVL.SLEEVE_ROUTE[k_] for k_,v_ in C_.items() if k_ in ENVL.SLEEVE_ROUTE and isinstance(v_,dict) and v_.get('spent')}
+def env_props(rt_,ch_,on_):
+    """the core's override of this bar as a proposal, with the age of what it was made from (stage 1 lets one route move the core at a time)"""
+    if rt_:
+        A_=dict(AB.AUTH_SAFE,**((AIB.st.get('cfg') or {}).get('auth_safety') or {})); d_=(AIB.st.get('decisions') or [{}])[-1]
+        return [dict(route='ai_authority',target=rt_.get('target'),as_of=d_.get('t'),max_age_s=float(A_.get('max_age_h') or 48)*3600)]
+    if ch_:
+        try: t_=float(pd.Timestamp(LOOP.exposure_series(ch_.get('family')).index[-1]).timestamp())+86400.
+        except Exception: t_=None
+        return [dict(route='champion',target=ch_.get('target'),as_of=t_,max_age_s=2*86400.)]
+    if on_: return [dict(route='one_real',target=on_.get('target'),as_of=CNB.get('t'),max_age_s=1800.)]
+    return []
+def env_plan(LVB,twin,tg_,dday,props_,parts_,px,hold_=None):
+    """plan['envelope'] of one account and bar, after wait_oc, oc_hold and every override of the core. 'shadow' (the default) records what the
+    envelope decides and changes nothing; 'on' (the owner's click) puts its target into the plan. A route the owner demoted (T5) falls back in either.
+    With no override the core's target and its decision id are stage 1's, bit for bit, in every mode. Never raises."""
+    mode_=EN('envelope')
+    if mode_=='off': return None
+    now_=time.time(); e_=None
+    try:
+        S_=env_state().setdefault(LVB.name,{}); st_=LVB.st or {}; eq_=(LVB.status or {}).get('equity') or LVB.capital(); lot_=ENVL.lot_frac(px,eq_)
+        A_=env_approvals(LVB.name); mok_,mh_=env_manifest(); harm_,spent_=env_demoted(LVB); day_=time.strftime('%Y-%m-%d',time.gmtime(now_))
+        bad_=[k_ for k_ in ('dq','risk','state') if (parts_ or {}).get(k_) not in (None,'ok','off','shadow')]
+        for p_ in props_:
+            p_['ok']=not bad_
+        turned_={p_['route']:ENVL.turned(S_,p_['route'],p_.get('target'),day_) for p_ in props_}
+        dem_=any(p_['route'] in harm_ for p_ in props_); on_now_=mode_=='on' or dem_
+        prev_=S_.get('env') if (S_.get('mode')=='on')==on_now_ else S_.get('real')
+        if prev_ is None and on_now_ and (st_.get('core') or {}).get('target') is not None: prev_=dict(T=float(st_['core']['target']),F=tg_,route=props_[0]['route'] if props_ else None)
+        cx_=dict(now=now_,lot=lot_,constraints={},hard_max=1.,manifest_ok=mok_,harmed=harm_,spent=spent_,turned=turned_,turn_max=POL.param('envelope.turn_max',conf),prev=prev_,
+                 step_ok=(A_.get('envelope_step') or {}).get('state')=='ok')
+        try: e_=ENVL.evaluate(tg_,props_,A_,cx_)
+        except Exception as x_:
+            log('envelope',LVB.name,traceback.format_exc()[-300:]); e_=dict(target=ENVL.floor_target(tg_),F=ENVL.floor_target(tg_),v7=tg_,accepted=[],codes=[('envelope','error:'+type(x_).__name__)],gap=0.,state=dict(t=now_,T=tg_,F=tg_,route=None))
+        sl_=ENVL.sleeves(env_active(LVB),A_,cx_); sent_=twin.get('core_target') if twin is not None else None
+        out_=dict(v=1,mode=mode_,t=round(now_),target=e_['target'],F=e_['F'],v7=e_['v7'],accepted=e_['accepted'],codes=[list(c_) for c_ in e_['codes']],why=ENVL.why_he(e_['codes']),gap=round(float(e_['gap'] or 0.),6),
+                  proposals=[dict(route=p_['route'],target=p_.get('target'),as_of=p_.get('as_of')) for p_ in props_],manifest=mh_,manifest_ok=mok_,lot=lot_,sleeves=sl_,
+                  approvals={k_:dict(v_) for k_,v_ in A_.items()},hold=(hold_ or {}).get('why') if isinstance(hold_,dict) else None,later=dict(cons_scale=(twin or {}).get('cons_scale')),applied=bool(on_now_ and twin is not None))
+        if twin is not None:
+            base_=twin.get('decision_day') if (not on_now_ or e_['accepted']) else dday
+            key_=[e_['accepted'],round(float(e_['gap'] or 0.),6)] if on_now_ else [[p_['route'] for p_ in props_[:1]],0.]
+            E_=S_.get('eff') or {}
+            n_=int(E_.get('n') or 0) if E_.get('day')==base_ else 0
+            if E_.get('day')==base_ and E_.get('key') not in (None,key_) and on_now_: n_+=1          # the envelope's own act inside a decision day (an approval that ended, a step): a new decision id, so the core follows within one bar
+            S_['eff']=dict(day=base_,key=key_,n=n_)
+            if on_now_:
+                twin.update(core_target=e_['target'],decision_day=f'{base_}~e{n_}' if n_ and base_ is not None else base_)
+                if not e_['accepted'] and props_:          # the override did not go through: the plan says so, and its fields no longer claim the core
+                    for k_ in ('ai','champion','one'):
+                        if k_ in twin: twin[k_+'_refused']=twin.pop(k_)
+            S_['real']=dict(T=twin.get('core_target'),F=e_['F'],route=(e_['accepted'] or [None])[0] if on_now_ else (props_[0]['route'] if props_ else None),t=now_,**({k_:e_['state'].get(k_) for k_ in ('gap0','gap_t','gap_route')} if on_now_ else {}))
+        S_['env']=e_['state']; S_['mode']='on' if on_now_ else 'shadow'
+        if [out_['codes'],{k_:v_['ok'] for k_,v_ in sl_.items()},out_['applied']]!=S_.get('told'):
+            S_['told']=[out_['codes'],{k_:v_['ok'] for k_,v_ in sl_.items()},out_['applied']]
+            if out_['codes'] or any(not v_['ok'] for v_ in sl_.values()):
+                log('envelope',LVB.name,mode_,out_['why'],{k_:v_['why'] for k_,v_ in sl_.items() if not v_['ok']})
+                if ALG.on(conf.get('enforce')): ALG.append(HOME,'envelope',dict(acct=LVB.name,mode=mode_,applied=out_['applied'],target=out_['target'],sent=sent_,F=out_['F'],codes=out_['codes'],sleeves={k_:v_['why'] for k_,v_ in sl_.items() if not v_['ok']}))
+            if out_['applied'] and out_['codes']: tg(f"🛡️ המעטפת ({LVB.name}): {out_['why']}. יעד הליבה {float(out_['target'] or 0)*100:.0f}% (V7: {float(tg_ or 0)*100:.0f}%).")      # what it did to the real target is said once
+        try: wjson(f'{HOME}/state/envelope.json',env_state(),default=str)
+        except Exception as x_: log('envelope','state not saved',repr(x_)[:120])
+        return out_
+    except Exception:
+        log('envelope',LVB.name,traceback.format_exc()[-400:])
+        # doubt: V7ns after its holds. In 'on' the plan falls back to it; in shadow the plan is untouched and the error is on record
+        if mode_=='on' and twin is not None and twin.get('core_target')!=tg_: twin.update(core_target=tg_,decision_day=(str(dday)+'~err') if dday is not None else dday)
+        return dict(v=1,mode=mode_,t=round(now_),target=tg_,F=tg_,v7=tg_,accepted=[],codes=[['envelope','error']],why=ENVL.WHY_HE['error'],gap=0.,sleeves={},error=True,applied=mode_=='on')
+def route_approval(route,acct,via,revoke=False):
+    """the owner's approval of one real-money route (a T4 record: kind route_approve): its deviation (envelope.delta_lots lots of the account), its
+    expiry (envelope.approval_days) and the manifest it was given on; revoke: the record that ends it. Written only on the owner's click or on
+    a governance request the owner made (gov_tick), never by the authority"""
+    now_=time.time(); mh_=env_manifest()[1]
+    lim_=dict(acct=acct,revoke=True) if revoke else dict(acct=acct,delta_lots=float(POL.param('envelope.delta_lots',conf)),state='live-small')
+    dd_=1. if route=='envelope_step' else float(POL.param('envelope.approval_days',conf))
+    r_=ALG.record_approval(HOME,'route_approve',route=route,limits=lim_,manifest=mh_,expires=None if revoke else round(now_+dd_*86400),by='user',via=via,acct=acct)
+    if r_.get('ok'): log('route approval',route,acct,'revoked' if revoke else 'until',r_.get('expires'),via)
+    if r_.get('ok') and not revoke:
+        # T5: a new approval of a route the owner had demoted ends the demotion (its own 24 hours have passed: env_route_set, gov_tick)
+        b_=ACCTS.get(acct); D_=((b_.st.get('harm') or {}).get('demoted') or {}) if b_ is not None else {}
+        if route in D_:
+            with b_.lock: D_.pop(route,None); b_._ctl_op(op='demote_end',route=route)
+    return r_
+def route_gov_approval(k_,p_):
+    """a governance request of the owner that came due and was applied turns on a real-money route: its approval record goes with it (gov_tick)"""
+    try:
+        if k_.startswith('harvest_real:'): return route_approval('harvest_real',k_.split(':',1)[1],'governance:'+k_)
+        if k_ in ('ai_authority','one_real'): return route_approval(k_,'main','governance:'+k_)
+        if k_.startswith('authority:') and k_.split(':',1)[1].startswith('champion'): return route_approval('champion','main','governance:'+k_)
+    except Exception as e_: log('route approval',k_,repr(e_)[:160])
+    return None
+def route_click_approval(route,acct):
+    """the same for a route turned on at once by the owner's click (the swing, the lab's rules, an experiment)"""
+    try: return route_approval(route,acct,'click')
+    except Exception as e_: log('route approval',route,repr(e_)[:160]); return None
+def route_clicked(bot,a_,b,r_,rules0=()):
+    """POST /api/live/<action>: what the owner's click turned on at once in real money is approved by that click (the swing, a rule of the lab that was not
+    on before, an experiment, the harvest when the governance delay is off). A refused or a waiting request approves nothing."""
+    if not (r_ or {}).get('ok') or (r_ or {}).get('pending'): return None
+    if a_=='swing' and bool(b.get('on')): return route_click_approval('swing',bot.name)
+    if a_=='experiment': return route_click_approval('experiment',bot.name)
+    if a_=='risk' and b.get('lab_rules') and set(bot.cfg.get('lab_rules') or [])-set(rules0 or ()): return route_click_approval('lab_rule',bot.name)
+    if a_=='harvest' and b.get('mode')=='real' and ((bot.st.get('harvest') or {}).get('mode'))=='real': return route_click_approval('harvest_real',bot.name)
+    return None
+def last_word(n_,why,sleeve=None,route=None):
+    """a click that lowers risk is the owner's last word: a request of his that still waits its 24 hours to raise the same thing is cancelled, or it would come
+    into force a day after he ended it (a route's approval, a start of a sleeve, the harvest in real money)"""
+    for k_ in ([f'sleeve:{sleeve}:{n_}']+([f'harvest_real:{n_}'] if sleeve=='harvest' else []) if sleeve else [])+([f'route:{route}:{n_}'] if route else []): gov_cancel(k_,why)
+def raises_end(why,acct=None):
+    """every waiting start of a sleeve and approval of a route (of one account, or of all) ends with a stop of everything, an emergency sale or the account's
+    removal, as the waiting harvest requests do (engine_safety.gov_stop_ends). Never raises: a sale does not wait for it"""
+    try:
+        for k_ in [k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith(('sleeve:','route:')) and (acct is None or str(k_).rsplit(':',1)[-1]==acct)]: gov_cancel(k_,why,sync=False)
+    except Exception as e_: log('raises_end',repr(e_)[:160])
+def env_route_set(b):
+    """the control page: approve or renew a route, or end its approval. Renewing one that is still in force keeps today's risk: at once. A new one, one
+    whose approval ended, and the step of the target back up at once raise risk: the 24-hour governance. Ending one: at once."""
+    r_=str(b.get('route') or ''); n_=str(b.get('acct') or 'main')
+    if r_ not in ENVL.ROUTES and r_!='envelope_step': return dict(ok=False,error='מסלול לא מוכר')
+    if n_ not in ACCTS: return dict(ok=False,error='אין חשבון כזה')
+    if not ALG.on(conf.get('enforce')): return dict(ok=False,error='יומן הביקורת כבוי (enforce.audit): אי אפשר לרשום אישור')
+    he_=ENVL.ROUTES.get(r_,{}).get('he') or 'עלייה חזרה ליעד של V7 בבת אחת'
+    if b.get('revoke'):
+        if r_=='envelope_step': return dict(ok=False,error='אין מה לבטל')
+        last_word(n_,'האישור בוטל',route=r_); out_=route_approval(r_,n_,'page',revoke=True); override_note(n_,'route_revoke',dict(route=r_),out_); return out_
+    if not consent_ok('route_approve',b): return dict(ok=False,error=consent_err('route_approve'),need_confirm=True)
+    dm_=r_ in ((((ACCTS[n_].st or {}).get('harm') or {}).get('demoted')) or {})
+    if (env_approvals(n_).get(r_) or {}).get('state')=='ok' and not dm_:
+        out_=route_approval(r_,n_,'page'); override_note(n_,'route_renew',dict(route=r_),out_); return dict(out_,renewed=True)
+    if not gov_delay_on(): out_=route_approval(r_,n_,'page'); override_note(n_,'route_approve',dict(route=r_),out_); return out_
+    return gov_request('route:'+r_+':'+n_,f'אישור מסלול: {he_}'+(f' ({n_})' if n_!='main' else ''),dict(route=r_,acct=n_))
+def _gov_route_apply(k_,p_):
+    a_=p_.get('args') or {}
+    if str(a_.get('acct') or 'main') not in ACCTS: return dict(ok=False,code='no_account',error='החשבון כבר לא קיים בבוט')
+    return route_approval(str(a_.get('route') or ''),str(a_.get('acct') or 'main'),'governance:'+k_)
+def env_view(name_):
+    """the envelope of an account for the pages: the last plan's, and every route's approval"""
+    b_=ACCTS.get(name_)
+    if b_ is None: return None
+    e_=dict(((b_.plan or {}).get('envelope')) or {}); A_=env_approvals(name_); act_=[]
+    try: act_=env_active(b_)
+    except Exception: pass
+    real_=[x_.get('kind') for x_ in renewal_routes() if x_.get('acct')==name_]
+    rows_=[dict(route=k_,he=v_['he'],real=bool(v_['kind'] in real_ or v_['where'] in act_),**{q_:(A_.get(k_) or {}).get(q_) for q_ in ('state','expires','src','delta_lots')}) for k_,v_ in ENVL.ROUTES.items()]
+    return dict(mode=EN('envelope'),plan={k_:e_.get(k_) for k_ in ('t','target','F','v7','accepted','codes','why','gap','applied','sleeves','manifest_ok','error')},routes=rows_,need=[r_['route'] for r_ in rows_ if r_['real'] and r_['state']!='ok'],lots=float(POL.param('envelope.delta_lots',conf)))
+# ---- V0.11 stage 2, batch S2C (T1, T5): the rule inventory, a sleeve stopped or started again, the owner's answer to a harm proposal
+def sleeve_view(name_):
+    b_=ACCTS.get(name_)
+    if b_ is None or not hasattr(b_,'rule_facts'): return None
+    try: return dict(inventory=PRM.inventory(dict(b_.rule_facts(),approvals=env_approvals(name_),ledger=PRM.ledger(b_.st))),ctl=b_.sleeve_ctl_view(),harm=b_.harm_view())
+    except Exception as e_: return dict(error=repr(e_)[:160])
+def sleeve_set(op_,b):
+    """POST /api/sleeve/<op>: stop (lowers risk: at once), restart (raises it: a ticket and the 24-hour governance), harm (accept: demotes, at once; dismiss)"""
+    n_=str(b.get('acct') or 'main'); b_=ACCTS.get(n_); s_=str(b.get('sleeve') or '')
+    if b_ is None: return dict(ok=False,error='אין חשבון כזה')
+    if op_=='stop':
+        if not consent_ok('sleeve_stop',b): return dict(ok=False,error=consent_err('sleeve_stop'),need_confirm=True)
+        last_word(n_,'המסלול נעצר',sleeve=s_); r_=b_.stop_sleeve(s_); override_note(n_,'sleeve_stop',dict(sleeve=s_),r_); return r_
+    if op_=='restart':
+        c_=((b_.st.get('ctl') or {}).get('sl') or {}).get(s_)
+        if not c_ or c_.get('state')=='ACTIVE': return dict(ok=False,error='המסלול לא עצור')
+        if not consent_ok('sleeve_restart',b): return dict(ok=False,error=consent_err('sleeve_restart'),need_confirm=True)
+        if not gov_delay_on(): r_=b_.restart_sleeve(s_,via='page'); override_note(n_,'sleeve_restart',dict(sleeve=s_),r_); return r_
+        return gov_request('sleeve:'+s_+':'+n_,f'הפעלה מחדש של מסלול: {LV.SLEEVE_HE.get(s_,s_)}'+(f' ({n_})' if n_!='main' else ''),dict(sleeve=s_,acct=n_))
+    if op_=='harm':
+        if not consent_ok('harm_answer',b): return dict(ok=False,error=consent_err('harm_answer'),need_confirm=True)
+        c_=((b_.st.get('harm') or {}).get('cards') or {}).get(str(b.get('stream') or '')) or {}; r_=b_.harm_answer(str(b.get('stream') or ''),bool(b.get('accept')))
+        if b.get('accept') and r_.get('ok'): last_word(n_,'המסלול הורד',sleeve=c_.get('stream') if c_.get('stream') in LV.LS_SLEEVES else None,route=c_.get('route'))
+        if b.get('accept') and r_.get('ok') and c_.get('route')=='experiment':          # the factory's idea ends with it, as from the page's own button
+            try: fac().stop_experiment(str((b_.st.get('experiment') or {}).get('id') or ''),'הורד לפי שומר הנזק')
+            except Exception as e_: log('harm answer','factory',repr(e_)[:160])
+        override_note(n_,'harm_answer',dict(stream=b.get('stream'),accept=bool(b.get('accept'))),r_); return r_
+    return dict(ok=False,error='פעולה לא מוכרת')
+def _gov_sleeve_apply(k_,p_):
+    a_=p_.get('args') or {}; b_=ACCTS.get(str(a_.get('acct') or 'main'))
+    if b_ is None: return dict(ok=False,code='no_account',error='החשבון כבר לא קיים בבוט')
+    return b_.restart_sleeve(str(a_.get('sleeve') or ''),via='governance')          # the owner's ticket was taken when he asked (sleeve_set)
 def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     """Everything one executor needs, from the frozen code and the swing model; the executor decides nothing on its own."""
     st_=LVB.st; t0=st_.get('started_at'); cap=LVB.capital()        # 8.0: start value plus deposits minus withdrawals
@@ -1887,7 +2093,9 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     oc_=(pr.get('onchain') or {}); wait_oc=bool(ES('onchain_wait_start') and oc_.get('on') and oc_.get('source')=='frozen' and oc_.get('mode')=='reduced'
                                               and (oc_.get('need_check') or 'אין עדיין' in str(oc_.get('why') or '')) and time.time()-STARTED<7200)
     if wait_oc: extra=dict(extra or {},waiting='ממתין לנתוני ה-on-chain החיים (נאספים ונבדקים אחרי הפעלה בתיקייה חדשה, עד שעתיים); עד אז אין החלטה של V7 לכסף האמיתי')
-    if st_.get('mode','off')=='off' or not t0 or not cap or wait_oc: LVB.set_plan(dict(t=str(m.index[-1]),px=px,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),**(extra or {}))); return
+    if st_.get('mode','off')=='off' or not t0 or not cap or wait_oc:
+        env0_=env_plan(LVB,None,None,None,[],(extra or {}).get('parts'),px) if wait_oc else None      # V0.11 stage 2 (S2C, M9): no V7 decision, so no core target; the sleeves' approvals go on
+        LVB.set_plan(dict(t=str(m.index[-1]),px=px,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),**(extra or {}),**({'envelope':env0_} if env0_ else {}))); return
     # like V7's own start (the day before launch): the frozen code then has the decision of the launch day and that day's range-buy window
     start=(pd.Timestamp(t0,unit='s',tz='UTC').floor('D')-pd.Timedelta(days=1)).strftime('%Y-%m-%d'); r=decide_rt(m,pr,I_,F,start,float(cap),bot=LVB)
     o=r['order']; D=r['days']; tv=W7.value_now(r,px); tg_=None; dday=None
@@ -1929,7 +2137,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
                 tg('מוח AI: הסמכות על הכסף האמיתי בוטלה אוטומטית, כי פסק הדין של המעגל הסגור השתנה. V7 מחליט.'); log('ai authority revoked by the loop verdict')
         except Exception: log('ai authority check',traceback.format_exc()[-300:])
     rt_=AIB.real_target(base=tg_) if LVB.name=='main' and not hold_err_ else None
-    ch_=None; kept_=hold_kept(st_) if hold_err_ and LVB.name=='main' else None
+    ch_=None; on_=None; kept_=hold_kept(st_) if hold_err_ and LVB.name=='main' else None
     if kept_ is not None:          # B5 fix round (S0-14): with no V7 target this bar, a lower target of the AI brain or the champion still goes through
         try: rt_=hold_ai_down(kept_)
         except Exception: log('ai hold down',traceback.format_exc()[-300:]); rt_=None
@@ -1947,6 +2155,9 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
             if on_: twin.update(core_target=on_['target'],one=on_)
         except Exception: log('one route',traceback.format_exc()[-300:])
     elif LVB.name=='main' and AIB.st['authority'].get('on'): twin.update(ai_off_why=AIB.st.get('rt_why'))
+    # V0.11 stage 2 (S2C, M9): the envelope, after the start wait, the on-chain hold and the override. The V7ns target it takes is tg_ (after oc_hold);
+    # in a bar with no V7 target (hold_err_) there is none, and none is sent
+    env_=env_plan(LVB,twin,None if hold_err_ else tg_,dday,env_props(rt_,ch_,on_),pp_,px,hold_)
     sw=None
     try:
         row=next((x for x in ((S.get('swing') or {}).get('rows') or []) if x.get('setup')==SWG.SEL['setup']),None)
@@ -1987,7 +2198,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
             al_=dict(v=1,enforce=True,failed=True,caps_usd={s_:0. for s_ in X28_SLV},why='המקצה נכשל בנר הזה: '+tb_.strip().splitlines()[-1][:120])
             stage_fail('alloc',tb_,money=True,he='המקצה (שנאכף) נכשל בנר הזה: אין קניות חדשות במסלולים שאינם הליבה')
     if pp_ or isinstance((extra or {}).get('parts'),dict): pp_['as_of']=pp_.get('as_of') or round(time.time()); extra=dict(extra or {},parts=pp_)
-    LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {})))
+    LVB.set_plan(dict(t=str(m.index[-1]),px=px,twin=twin,swing=sw,short=sh,decline=dec,lab=labt,harvest=auth_harvest(x28_harvest(harvest_inputs(pr))),experiment=ex_,**(extra or {}),**({'alloc':al_} if al_ else {}),**({'envelope':env_} if env_ else {})))
     if HTW.get(LVB.name)!=str(m.index[-1]):      # V0.08: the same bar is written once (a second plan of one bar duplicated its row, and a later reindex failed)
         HTW[LVB.name]=str(m.index[-1])
         pd.DataFrame([{'t':str(m.index[-1]),'twin':tv,'real':(LVB.status or {}).get('equity'),'px':px}]).to_csv(f'{LVB.dir}/history_twin.csv',mode='a',header=not os.path.exists(f'{LVB.dir}/history_twin.csv'),index=False)
@@ -2762,6 +2973,7 @@ def one_set(b):
         with GOV_LK:
             if not one_on_real(P_): return dict(ok=False,code='not_real',error=ONE_NOT_REAL,gov=gov_of('one_real'))
             r_=one_apply(a_,asked=time.time(),how='click')
+            if (r_ or {}).get('ok'): route_click_approval('one_real','main')      # V0.11 stage 2 (S2C, M9)
         r_['gov']=gov_of('one_real'); return r_
     r_=gov_request('one_real','ההחלטה האחת: צעד מעל V7 בכסף אמיתי',a_,check=lambda: CNSN.ok('one_real',b.get('confirm')),err=consent_err('one_real'),
                    pre=lambda: None if ES('consensus') else 'ההחלטה האחת כבויה (engine_safety.consensus)')
@@ -3528,6 +3740,7 @@ def halt_all(why='עצירה כללית מהדף',wait_s=90.):
         for k_ in sorted(set(ks_)|{'harvest_real:'+n_ for n_ in list(ACCTS.keys())}|({'one_real'} if ES('one_down_only',True) else set())):
             try: gov_cancel(k_,why,sync=False)
             except Exception as e_: log('halt_all gov_cancel',k_,repr(e_)[:160])
+        raises_end(why)          # V0.11 stage 2 (S2C): and the waiting starts of a sleeve and approvals of a route
     if not ES('halt_parallel'):
         for k_,n_,b_ in items:
             try: (b_.halt('manual',why) if k_=='spot' else b_.halt(why)); out_[n_]='עצר'
@@ -5316,11 +5529,14 @@ def gov_tick():
             elif k_.startswith('rules:'): r_=_gov_rules_apply(k_,p_)        # V0.11 stage 1 (P58): a change of the rules page that waited 24 hours
             elif k_.startswith('risk:'): r_=_gov_risk_apply(k_,p_)          # V0.11 stage 1 (MB1A fix round, enforce.switch_gov on): a cap of the live page widened after the delay
             elif k_.startswith('loss_stop:'): r_=_gov_loss_stop_apply(k_,p_)      # V0.11 F4 fix round (FB-16): leaving the loss stop's enforcement
+            elif k_.startswith('sleeve:'): r_=_gov_sleeve_apply(k_,p_)            # V0.11 stage 2 (S2C, T1): a stopped sleeve started again after the delay
+            elif k_.startswith('route:'): r_=_gov_route_apply(k_,p_)              # V0.11 stage 2 (S2C, M9): a real-money route approved after the delay
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         if k_=='ai_authority' and (r_ or {}).get('ok') and _gov_by_auth(p_):
             try: AUTH.ai_approved()            # V0.11 (B6 fix round): it belongs to the authority (turning the authority off turns it off)
             except Exception as e_: log('governance','ai by authority',repr(e_)[:160])
         r_=r_ or {}; ok_=bool(r_.get('ok')); t_=time.time()
+        if ok_: route_gov_approval(k_,p_)          # V0.11 stage 2 (S2C, M9): the owner's request that turned a real-money route on is its approval, with its expiry
         if ok_ and r_.get('recorded'):          # V0.10: applied and recorded in one step under the account's lock (_gov_harvest_apply)
             tg(f"✅ {p_.get('he')}: נכנס לתוקף"); continue
         again_=(not ok_ and rm_>0 and k_.startswith('harvest_real:') and (r_.get('code') in LV.HV_CLEARS or r_.get('code')=='error'))
@@ -5617,6 +5833,13 @@ def trail_view():
     v_['flow']={n_:(b_.flow_view() if hasattr(b_,'flow_view') else None) for n_,b_ in list(ACCTS.items())}
     v_['headroom']={n_:(b_.headroom_view() if hasattr(b_,'headroom_view') else None) for n_,b_ in list(ACCTS.items())}
     v_['venuewatch']=(rjson(f'{HOME}/state/venuewatch.json',{}) or {}).get('last')
+    # V0.11 stage 2 (S2C): the send path (M8), the envelope (M9), the rule inventory with the sleeves' controllers (T1) and the harm monitors (T5)
+    v_['sendpath']={n_:(b_.sendpath_view() if hasattr(b_,'sendpath_view') else None) for n_,b_ in list(ACCTS.items())}
+    v_['envelope']={}
+    for n_ in list(ACCTS):
+        try: v_['envelope'][n_]=env_view(n_)
+        except Exception as e_: v_['envelope'][n_]=dict(error=repr(e_)[:120])
+    v_['sleeves']={n_:sleeve_view(n_) for n_ in list(ACCTS)}
     return v_
 def trail_approve(b):
     """the owner approves the running code and settings (after an upgrade, a restore or a change by another path): consent 'manifest'"""
@@ -6838,6 +7061,14 @@ def control_view():
                                    monitors=(b_.monitors_view() if b_ is not None and hasattr(b_,'monitors_view') else None),phone=PHONE.view() if 'PHONE' in globals() else None,
                                    collar=(b_.collar_view() if b_ is not None and hasattr(b_,'collar_view') else None),flow=(b_.flow_view() if b_ is not None and hasattr(b_,'flow_view') else None),
                                    headroom=(b_.headroom_view() if b_ is not None and hasattr(b_,'headroom_view') else None)))      # V0.11 stage 2 (S2B): B3's records
+    # V0.11 stage 2 (S2C): the envelope and the routes' approvals, the stopped sleeves, the harm proposals (their buttons: the page's table)
+    def env_row_():
+        v_=env_view(getattr(b_,'name','main')) or {}; p_=v_.get('plan') or {}
+        return dict(mode=v_.get('mode'),need=v_.get('need') or [],codes=p_.get('codes') or [],why=p_.get('why'),pending=len([k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith('route:')]))
+    put('route_approve',env_row_)
+    sl_=((st_.get('ctl') or {}).get('sl') or {}); stp_=[LV.SLEEVE_HE.get(k_,k_) for k_,c_ in sl_.items() if (c_ or {}).get('state')=='HALTED']
+    put('sleeve_stop',lambda: dict(stopped=stp_)); put('sleeve_restart',lambda: dict(stopped=stp_))
+    put('harm_answer',lambda: dict(waiting=sum(1 for c_ in ((st_.get('harm') or {}).get('cards') or {}).values() if (c_ or {}).get('state')=='waiting')))
     put('backup_keys',lambda: dict())
     put('account_remove',lambda: dict(accounts=list(ACCTS.keys())))
     put('liquidate',lambda: dict(on=st_.get('mode')=='live',state=st_.get('mode') or 'off',halts=hl_,block=(b_.LIQ_OFF if b_ else 'אין חשבון אמיתי') if (st_.get('mode') or 'off')=='off' and (not b_ or b_.safe('liq_off_refuse',True)) else None))      # V0.10: off = nothing to sell through
@@ -6932,13 +7163,16 @@ def authority_approve(kind,confirm=None):
         vd_=((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')
         if not gov_delay_on():
             r_=AIB.set_authority(True,confirm,vd_) or {}
-            if r_.get('ok'): AUTH.ai_approved()
+            if r_.get('ok'): AUTH.ai_approved(); route_click_approval('ai_authority','main')      # V0.11 stage 2 (S2C, M9)
             return r_
         r_=gov_request('ai_authority','מוח AI מקבל סמכות על יעד הליבה',dict(on=True,confirm=confirm,by='authority'),check=lambda: CNSN.ok('ai_authority',confirm),err=consent_err('ai_authority'),pre=lambda: AIB.authority_block(vd_))
         r_['gov']=gov_of('ai_authority'); return r_
     if not CNSN.ok('route_accept',confirm): return dict(ok=False,error=consent_err('route_accept'),need_confirm=True)
     a_=dict(kind=kind,f=P_.get('f'),id=P_.get('id'))
-    if not gov_delay_on(): return authority_apply(kind,a_)
+    if not gov_delay_on():
+        r_=authority_apply(kind,a_)
+        if (r_ or {}).get('ok'): route_gov_approval('authority:'+str(kind),{})      # V0.11 stage 2 (S2C, M9): the champion's approval
+        return r_
     he_='הסמכות: '+str(P_.get('he') or kind)+(f" ({P_.get('f')})" if P_.get('f') else (f" ({P_.get('id')})" if P_.get('id') else ''))
     return gov_request('authority:'+kind,he_,a_,pre=lambda: None if (LOOP.st.get('authority') or {}).get('on') and not (LOOP.st.get('authority') or {}).get('frozen') else 'הסמכות כבויה או קפואה')
 def _gov_by_auth(p_):
@@ -8667,6 +8901,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send_(J(safety_switch_set(b)),jt)
             if self.path.startswith('/api/trail/approve'):        # V0.11 stage 1 (MB1A, T4): the owner approves the running code and settings
                 return self.send_(J(trail_approve(b)),jt)
+            if self.path.startswith('/api/envelope/route'):       # V0.11 stage 2 (S2C, M9): approve, renew or end a real-money route
+                return self.send_(J(env_route_set(b)),jt)
+            if self.path.startswith('/api/sleeve/'):              # V0.11 stage 2 (S2C, T1/T5): stop a sleeve, start a stopped one again, answer a harm proposal
+                return self.send_(J(sleeve_set(self.path.split('?')[0].rsplit('/',1)[-1],b)),jt)
             if self.path.startswith('/api/rules/set'):            # V0.11 stage 1 (P58): one rule or percentage from the rules page (a click; 24 hours when more aggressive)
                 return self.send_(J(rules_set(b)),jt)
             if self.path.startswith('/api/governance/cancel'):       # V0.06: a delayed change that raises risk, cancelled before it applies (lowers risk: at once)
@@ -8766,6 +9004,7 @@ class H(BaseHTTPRequestHandler):
                                 if x_ is not None: x_.stop=True
                             if bb is not None: trail_account(n_,'remove')      # MB1A fix round (T4): its manifest part leaves the approved baseline
                             if ES('gov_own_acct',True):     # V0.10: its waiting request to turn the harvest to real money ends with it (V0.09: it stayed)
+                                raises_end('החשבון הוסר',n_)          # V0.11 stage 2 (S2C): and its waiting starts of a sleeve and approvals of a route
                                 cx_=gov_cancel('harvest_real:'+n_,'החשבון הוסר')
                                 if cx_.get('cancelled'): r['note']=((r.get('note') or '')+' הבקשה הממתינה שלו להעביר את קציר הטווח לכסף אמיתי בוטלה.').strip()
                 else: r={'ok':False,'error':'פעולה לא מוכרת'}
@@ -8834,6 +9073,7 @@ class H(BaseHTTPRequestHandler):
                     else:
                         if not bool(b.get('on')): gov_cancel('ai_authority','כובה')
                         r=AIB.set_authority(bool(b.get('on')),b.get('confirm'),((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
+                        if bool(b.get('on')) and (r or {}).get('ok'): route_click_approval('ai_authority','main')      # V0.11 stage 2 (S2C, M9)
                 elif a=='rule':
                     ok_,err_,R_=RT.validate(b.get('rule'))
                     if not ok_: r={'ok':False,'error':err_}
@@ -8893,7 +9133,7 @@ class H(BaseHTTPRequestHandler):
             LVB_=bot_of(self.path,b)
             if LVB_ is None: return self.send_(J({'ok':False,'error':'המבצע לא עלה' if LVB is None else 'אין חשבון כזה'}),jt)
             bot=LVB_
-            a=self.path.split('/api/live/')[-1].split('?')[0]
+            a=self.path.split('/api/live/')[-1].split('?')[0]; rules0_=list((getattr(bot,'cfg',None) or {}).get('lab_rules') or [])
             if a=='mode': r=bot.set_mode(b.get('mode'),b.get('confirm'),b.get('usd'),keep_history=bool(b.get('keep_history')))
             elif a=='core_mode': r=bot.set_core_mode(b.get('mode'))
             elif a=='experiment':
@@ -8933,6 +9173,8 @@ class H(BaseHTTPRequestHandler):
                 # cancel gives the dollars set aside back in this account only, under the lock the sale already holds (gov_cancel), so two sales
                 # at the same moment on two accounts do not wait for each other's lock
                 cx_={}; bf_=(lambda: cx_.update(gov_cancel('harvest_real:'+bot.name,'מכירת חירום'))) if ES('gov_stop_ends',True) else None
+                if bf_ is not None:
+                    def bf_(bf1_=bf_): raises_end('מכירת חירום',bot.name); bf1_()          # V0.11 stage 2 (S2C): and its waiting starts of a sleeve and approvals of a route
                 if bf_ is not None and bot.name=='main' and ES('one_down_only',True):
                     # V0.11 (RISK-1 fix round): the sale of the main account (the one decision's real route moves its core) also ends a waiting
                     # request for steps above V7; a cancel that fails does not stop the sale (_one_cancel), and the request is not applied while stopped
@@ -8975,6 +9217,8 @@ class H(BaseHTTPRequestHandler):
                 with bot.lock: bot._holds_check(bot.last_bal,force=True); bot._publish(bot.last_quote)
                 r={'ok':True,'holds':bot.st.get('holds')}
             else: r={'ok':False,'error':'פעולה לא מוכרת'}
+            try: route_clicked(bot,a,b,r,rules0_)               # V0.11 stage 2 (S2C, M9): the click's approval record
+            except Exception: log('route approval',traceback.format_exc()[-200:])
             log('live control',bot.name,a,'ok' if (r or {}).get('ok',True) else (r or {}).get('error'))
             return self.send_(J(r),jt)
         except (BrokenPipeError,ConnectionAbortedError,ConnectionResetError): pass     # 9.9.4: as in do_GET

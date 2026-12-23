@@ -34,7 +34,8 @@ import s2a_scen as SC, s2a_replay as RP, s2a_fix_scen as FS
 
 CH = ('state', 'plan', 'safety', 'exch', 'side_size', 'inflight', 'budget', 'cash', 'exposure', 'dup_intent', 'collar', 'flow', 'venue', 'clock', 'envelope', 'pair')
 ALL_ON = dict({'gate': 'on'}, **{'gate.' + c: 'on' for c in CH})
-B3_OFF = {'collar': 'off', 'flow_brake': 'off', 'headroom': 'off', 'venue': 'off', 'venue_freeze': 'off', 'sentinel': 'off'}
+B3_OFF = {'collar': 'off', 'flow_brake': 'off', 'headroom': 'off', 'venue': 'off', 'venue_freeze': 'off', 'sentinel': 'off',
+          'envelope': 'off', 'intent_ids': 'off', 'order_fsm': 'off', 'sleeve_ctl': 'off', 'harm': 'off'}      # V0.11 S2C (B4): its records are measured in tests/test_v011_s2c.py (these plans carry no envelope)
 OFF = dict({'gate': 'off', 'states': 'off', 'post_trade': 'off', 'phone': 'off'}, **B3_OFF)
 S2A_SHADOW = dict(B3_OFF)
 FIX2 = json.load(open(os.path.join(here, 'fixtures', 's2a_fix_equiv.json'), encoding='utf-8'))

@@ -214,3 +214,48 @@ def decision_late(D, now, gap_btc, lot, window_s, suspended=False):
         D['told'] = True
         return ('digest' if suspended else 'alert', f'החלטת הליבה לא בוצעה בחלון שלה ({window_s / 3600:.1f} שעות): חסר {gap_btc:+.8f} BTC')
     return None
+
+
+# ================================================================ V0.11 stage 2, batch S2C (T5): the harm e-process of one deviation from V7ns
+# PREREG-2 O1(b): the unknown-variance t e-process of Wang and Ramdas on the deviation's daily result against V7ns (y = the harm: minus the excess, a
+# fraction of the account), one-sided. log M = 0.5 log(c / (n + c)) - (n / 2) log(1 - S^2 / ((n + c) V)), S = sum y, V = sum y^2, c = 100. An alarm
+# from day n_min on when M >= 1/alpha and S > 0: under no harm the chance that it ever alarms is at most alpha, however often it is looked at. Only
+# days on which the deviation held something or traded count. No CUSUM: D6.5 tested them and none was proposed (design T5's text names one).
+# An alarm is held until the owner answers it (accept: the route is demoted; dismiss: the count starts again): it never restarts by itself, and its
+# silence is evidence of nothing.
+HARM = dict(c=100., alpha=.05, n_min=28, pages_year=6)
+
+
+def harm_logm(n, S, V, c=100.):
+    if n <= 0 or V <= 0: return 0.
+    x = 1. - S * S / ((n + c) * V)
+    return .5 * math.log(c / (n + c)) - n / 2. * math.log(x) if x > 0 else float('inf')
+
+
+class HarmE:
+    """the e-process on a plain-dict state (kept in the books): update(y) one active day; alarm is held in st['alarm'] until answer()"""
+    def __init__(self, st, c=None, alpha=None, n_min=None):
+        self.st = st; self.c = float(c if c is not None else HARM['c']); self.alpha = float(alpha if alpha is not None else HARM['alpha']); self.n_min = int(n_min if n_min is not None else HARM['n_min'])
+        for k, v in (('n', 0), ('S', 0.), ('V', 0.), ('alarm', None)): st.setdefault(k, v)
+
+    @property
+    def logm(self): return harm_logm(int(self.st['n']), float(self.st['S']), float(self.st['V']), self.c)
+
+    def update(self, y, day=None):
+        """one active day's harm. Returns True when the alarm goes off on this day"""
+        y = _f(y)
+        if y is None: return False
+        s = self.st; s['n'] = int(s['n']) + 1; s['S'] = float(s['S']) + y; s['V'] = float(s['V']) + y * y; s['logm'] = round(min(self.logm, 1e6), 6)
+        if s['alarm'] is not None or s['n'] < self.n_min or s['S'] <= 0 or self.logm < math.log(1. / self.alpha): return False
+        s['alarm'] = dict(day=day, n=s['n'], e=round(math.exp(min(self.logm, 50.)), 2), mean=s['S'] / s['n']); return True
+
+    def answer(self):
+        """the owner answered the alarm: the count starts again from nothing"""
+        self.st.update(n=0, S=0., V=0., alarm=None, logm=0.)
+
+
+def page_budget(pages, now, per_year=6):
+    """may one more page go out (all the harm monitors share it): pages = the times of the pages sent; the old ones leave the list"""
+    pages[:] = [t for t in pages if float(now) - float(t) < 365.25 * 86400.]
+    if len(pages) >= int(per_year): return False
+    pages.append(round(float(now), 1)); return True

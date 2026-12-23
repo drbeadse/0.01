@@ -24,6 +24,13 @@ def days(path=None, start=None, end=None):
     return [r for r in d if (start is None or r[0] >= start) and (end is None or r[0] <= end)]
 
 
+def env_of(v7, now):
+    """the envelope's decision that the engine's plan carries (S2C, M9), made by its own function: no override, so V7ns itself"""
+    import envelope as EV
+    e = EV.evaluate(v7, [], {}, dict(now=now, lot=None, constraints={}, hard_max=1., manifest_ok=True, turn_max=1.))
+    return dict(v=1, mode='shadow', t=round(now), target=e['target'], F=e['F'], v7=e['v7'], accepted=e['accepted'], codes=[list(c) for c in e['codes']], why='', gap=0., sleeves={}, applied=False)
+
+
 def run(cap, rows, enforce=None, seed=7, steps=3, fill_from=1, dt=60., drift=0., cfg_extra=None):
     """steps a decision-day, the touch trading through resting orders from step fill_from on (later = the chase re-prices its maker order first:
     its child orders), dt seconds a step, the mid drifting up by drift (a fraction) a step (a buy's maker order is left behind: the chase re-prices it,
@@ -81,6 +88,7 @@ def run(cap, rows, enforce=None, seed=7, steps=3, fill_from=1, dt=60., drift=0.,
         if tw.get('decision_day') and tw['decision_day'] != day: prev_dec[0] = b.st['core'].get('day')
         tw['core_target'] = float(tgt); tw['decision_day'] = day
         E.plan['parts'] = dict(dq='ok', risk='ok', state='ok', lessons='ok', as_of=E.T[0]); E.plan['risk'] = dict(v=1, block_entries=False, why=[], max_buy_usd=None, t=E.T[0])
+        E.plan['envelope'] = env_of(float(tgt), E.T[0])
         E.P[0] = float(px)
         E.T[0] = float(int(E.T[0] // 86400 + 1) * 86400 + 300)          # the engine's newday bar, 00:05 UTC of the next simulated day
         for k in range(steps):

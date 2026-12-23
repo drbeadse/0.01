@@ -147,6 +147,21 @@ GATES.update(
     flow_brake_would=_g('(צל) בלם הזרימה: היה עובר להקטנה בלבד (שליחות מול אישורים)', 'risk', kind='would'),
     turnover_would=_g('(צל) תקרת המחזור היומי: היה עובר להקטנה בלבד', 'risk', kind='would'),
     kill_exits_would=_g('מתג העצירה ספר ניסיונות יציאה: בלי הם (M5 d) הוא לא היה נדלק (רישום)', 'risk', kind='note'))
+# V0.11 stage 2, batch S2C (B4). M8, the crash-consistent send path: a buy that waits for a lookup of an earlier order of its intent (enforced, priced
+# like any delay), an exit that sends nothing in a step because the balance shows the lost one did its work (no gate: the exit watchdog counts
+# it), an order that moved to a state it may not (an alarm), a buy unknown for too long (its sleeve would go to REDUCING).
+GATES.update(
+    G_LOOKUP_WAIT=_g('קנייה ממתינה לתשובה של הבורסה על פקודה קודמת של אותה כוונה (בדיקה לפני שליחה חוזרת)', 'exchange'),
+    exit_resend_wait=_g('מכירה חוזרת לא יצאה בצעד הזה: היתרה מראה שהקודמת כנראה בוצעה, או שהיא עוד לא נענתה (רישום; שומר היציאות סופר)', 'exchange', kind='note'),
+    late_fill_seen=_g('היתרה בבורסה מראה מילוי של פקודה שהסתיימה, לפני שהרשומה שלה מראה אותו; הפקודה הבאה הוקטנה בו (רישום)', 'exchange', kind='note'),
+    G_ORDER_FSM_would=_g('(צל) מצבי פקודה: מעבר שאסור לפקודה (מילוי אחרי סיום, כמות שירדה); אזעקה בלבד', 'exchange', kind='note'),
+    G_UNKNOWN_would=_g('(צל) תוצאה של קנייה לא ידועה יותר מכמה דקות: המסלול היה עובר להקטנה בלבד', 'exchange', kind='would'),
+    # T1, the controllers of the sleeves: a buy its controller held ('on', or a sleeve the owner stopped) and what it would have held; the moves
+    # themselves are notes (no order); T5, the harm monitors: a proposal
+    sleeve_ctl=_g('הבקר של המסלול: אין כניסות חדשות (הקטנה בלבד, צל, או עצור)', 'risk'), sleeve_ctl_would=_g('(צל) הבקר של המסלול: הכניסה הייתה נדחית', 'risk', kind='would'),
+    sleeve_reducing=_g('הבקר של המסלול: עבר להקטנה בלבד אחרי תקלות', 'risk', kind='note'), sleeve_reducing_would=_g('(צל) הבקר של המסלול: היה עובר להקטנה בלבד אחרי תקלות', 'risk', kind='note'),
+    sleeve_budget=_g('הבקר של המסלול: תקציב ההפסד נגמר, עצור עד שתפעיל מחדש', 'risk', kind='note'), sleeve_budget_would=_g('(צל) הבקר של המסלול: תקציב ההפסד נגמר, היה נעצר', 'risk', kind='note'),
+    harm_would=_g('שומר הנזק: סטייה מ-V7ns שמזיקה; הצעה להוריד אותה (רק בתשובה שלך)', 'risk', kind='note'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',

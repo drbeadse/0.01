@@ -457,3 +457,81 @@ def record_step(R, present, now, n_resume=2, t_clear=900., owner_resume=False, o
     st, why_c = assign(list(H))
     R['state'] = st; R['why_c'] = sorted(why_c)
     return ev
+
+
+# ================================================================ V0.11 stage 2, batch S2C (T1): one controller per sleeve
+# A sleeve's own state, kept in the account's books (st['ctl']['sl'][name]), so a restart cannot lift it; what the owner did after the books' last write
+# comes back from the audit journal (sleeve_replay). ACTIVE; REDUCING (no new entries of this
+# sleeve; its exits, the core and every other sleeve go on) after n exceptions of its step in window_s; SHADOW (its measured cost is over the speed
+# limit: no new real entries); HALTED (its loss budget is spent, or the owner stopped it: only the owner starts it again, never a timer). The
+# core is V7's own floor: its exceptions are counted and shown, and never change its state here.
+SLEEVE_STATES = ('ACTIVE', 'REDUCING', 'SHADOW', 'HALTED')
+SLEEVE_HE = dict(ACTIVE='פעיל', REDUCING='הקטנה בלבד', SHADOW='צל (בלי כניסות בכסף אמיתי)', HALTED='עצור')
+
+
+def sleeve_new(): return dict(state='ACTIVE', why=None, t=None, exc=[], n_exc=0, last_exc=None, cum=0., peak=0., dd=0., spent=None, stopped=None, resumes=[], cost=None)
+
+
+def _sleeve_to(c, state, why, now):
+    if c.get('state') == state: return False
+    c.update(state=state, why=str(why)[:200], t=round(float(now), 1)); return True
+
+
+def sleeve_exc(c, now, err='', n=3, window_s=600., core=False):
+    """one exception of the sleeve's step. True when it moves the sleeve to REDUCING now (n of them within window_s); the core never moves"""
+    now = float(now); c['exc'] = [t for t in c.get('exc') or [] if now - float(t) <= float(window_s)] + [round(now, 1)]; del c['exc'][:-50]
+    c['n_exc'] = int(c.get('n_exc') or 0) + 1; c['last_exc'] = str(err)[:160]
+    if core or c.get('state') != 'ACTIVE' or len(c['exc']) < int(n): return False
+    return _sleeve_to(c, 'REDUCING', f"{len(c['exc'])} תקלות ב-{float(window_s) / 60:.0f} דקות: {str(err)[:80]}", now)
+
+
+def sleeve_pnl(c, usd, budget=None, now=0.):
+    """the sleeve's result of one interval (USD against holding cash). budget (USD, None or 0: not set): the drop from the best point that stops the sleeve;
+    True when it is spent now. A spent budget stays spent (no automatic restart), also after a restart of the program."""
+    c['cum'] = round(float(c.get('cum') or 0.) + float(usd), 6); c['peak'] = round(max(float(c.get('peak') or 0.), c['cum']), 6); c['dd'] = round(c['peak'] - c['cum'], 6)
+    if not budget or float(budget) <= 0 or c.get('spent') or c['dd'] < float(budget): return False
+    c['spent'] = dict(t=round(float(now), 1), dd=c['dd'], budget=float(budget)); _sleeve_to(c, 'HALTED', f"תקציב ההפסד נגמר: ירידה של {c['dd']:.2f}$ מתוך {float(budget):.2f}$", now); return True
+
+
+def sleeve_tick(c, now, clear_s=900., n_resume=2):
+    """once a step: a sleeve that went to REDUCING for exceptions comes back by itself after clear_s with none, at most n_resume times in 24 hours (then the
+    owner's click); nothing else ends by itself. True when it is ACTIVE again now"""
+    now = float(now)
+    if c.get('state') != 'REDUCING' or c.get('spent') or c.get('stopped'): return False
+    if c.get('exc') and now - float(c['exc'][-1]) < float(clear_s): return False
+    if now - float(c.get('t') or now) < float(clear_s): return False
+    c['resumes'] = [t for t in c.get('resumes') or [] if now - float(t) < 86400.]
+    if len(c['resumes']) >= int(n_resume): c['wait'] = True; return False
+    c['resumes'].append(round(now, 1)); c['exc'] = []; c.pop('wait', None); return _sleeve_to(c, 'ACTIVE', 'חזר לבד: אין תקלות', now)
+
+
+def sleeve_cost(c, sr_cost, limit=.13, now=0.):
+    """the cost speed limit: a sleeve whose measured cost is over limit Sharpe points a year takes no new real entries (SHADOW); back when it is under it"""
+    c['cost'] = None if sr_cost is None else round(float(sr_cost), 4)
+    if sr_cost is None or c.get('state') not in ('ACTIVE', 'SHADOW'): return False
+    if float(sr_cost) > float(limit): return _sleeve_to(c, 'SHADOW', f'העלות הנמדדת {float(sr_cost):.2f} נקודות שארפ בשנה, מעל {float(limit):.2f}', now)
+    return _sleeve_to(c, 'ACTIVE', 'העלות הנמדדת מתחת לגבול', now) if c.get('state') == 'SHADOW' else False
+
+
+def sleeve_stop(c, now, why='עצרת את המסלול'):
+    c['stopped'] = dict(t=round(float(now), 1)); return _sleeve_to(c, 'HALTED', why, now)
+
+
+def sleeve_restart(c, now):
+    """the owner's click (a ticket): the only way out of a spent loss budget or a stop; the budget counts from here"""
+    c.update(spent=None, stopped=None, exc=[], peak=c.get('cum') or 0., dd=0.); c.pop('wait', None); return _sleeve_to(c, 'ACTIVE', 'הפעלת מחדש', now)
+
+
+def sleeve_replay(c, d, t):
+    """one act on a sleeve from the audit journal that the loaded books do not have (op 'stop', 'restart' or 'budget'), applied as it was; True when it is one"""
+    op = d.get('op')
+    if op == 'stop': sleeve_stop(c, t, d.get('why') or 'עצרת את המסלול')
+    elif op == 'restart': sleeve_restart(c, t)
+    elif op == 'budget': c['spent'] = d.get('spent') or dict(t=round(float(t), 1)); _sleeve_to(c, 'HALTED', d.get('why') or 'תקציב ההפסד נגמר', t)
+    else: return False
+    return True
+
+
+def sleeve_blocks(c):
+    """does the controller hold new entries of this sleeve now"""
+    return isinstance(c, dict) and c.get('state') in ('REDUCING', 'SHADOW', 'HALTED')

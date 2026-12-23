@@ -51,6 +51,10 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <h2>שינויים שמגדילים סיכון וממתינים 24 שעות (V0.06)</h2>
 <div class="c w"><div class="m">קציר בכסף אמיתי, סמכות למוח AI וההחלטה האחת בכסף אמיתי נכנסים לתוקף 24 שעות אחרי הבחירה, ואפשר לבטל אותם עד אז. כיבוי ושינוי שמקטין סיכון חלים מיד.</div><table><thead><tr><th>שינוי</th><th>נבחר</th><th>ייכנס לתוקף (UTC)</th><th></th></tr></thead><tbody id="gov"></tbody></table>
 <table style="margin-top:8px"><thead><tr><th>בקשות קודמות</th><th>נבחר</th><th>תוצאה</th><th>פירוט</th></tr></thead><tbody id="govd"></tbody></table><div class="m" id="cap"></div></div>
+<h2 id="rt">מסלולים, המעטפת ושומרי הנזק (V0.11)</h2>
+<div class="c w"><div class="m" id="rts">…</div>
+<table style="margin-top:8px"><thead><tr><th>מסלול</th><th>מצב</th><th>אישור</th><th>בקר</th><th>איך עוצרים</th><th></th></tr></thead><tbody id="rtt"></tbody></table>
+<table style="margin-top:8px"><thead><tr><th>הצעות של שומר הנזק</th><th></th></tr></thead><tbody id="rth"></tbody></table><div class="m" id="rtm"></div></div>
 <h2>מוקפא ב-V0.06, ושורת השירות היומית</h2>
 <div class="c w"><table><thead><tr><th>חלק</th><th>מצב</th><th>למה</th></tr></thead><tbody id="frz"></tbody></table><div class="m" id="frzh"></div>
 <table style="margin-top:10px"><thead><tr><th>יום</th><th>נתיב הכסף p50 / p95 (שנ')</th><th>נרות בלי החלטה</th><th>הפעלות מחדש</th><th>זיכרון (MB)</th><th>תוכנית שבוצעה תוך 60 שנ'</th><th>השלבים האיטיים (p95, שנ')</th><th>המתנה בנתיב הכסף p95 (שנ')</th></tr></thead><tbody id="slo"></tbody></table><div class="m" id="hb"></div></div>
@@ -119,6 +123,8 @@ const A={
  rules_edit:{link:'/rules'},
  /* V0.11 stage 2 (S2A): the gate, the trading states and the monitors: a reading row (the switches are on the rules page) */
  gate_states:{link:'/rules'},
+ /* V0.11 stage 2 (S2C): the approvals of the real-money routes, a sleeve stopped or started again, the answer to a harm proposal: their buttons are in the table below */
+ route_approve:{link:'#rt'},sleeve_stop:{link:'#rt'},sleeve_restart:{link:'#rt'},harm_answer:{link:'#rt'},
  quarantine_keys:{link:'#inst'},
  stop_other:{link:'#inst'},
  perf_restart:{run:c=>lp('perf_restart',{confirm:c}),runtxt:'התחל למדוד מעכשיו'},
@@ -148,6 +154,9 @@ function stateText(k,s){
   +(()=>{const c=s.collar||{},f=s.flow||{},h=s.headroom||{},v=c.venue||{},fl=v.flags||{},on=Object.keys(fl).filter(k=>fl[k]&&!k.includes('_'));
    return (c.mode?' · רצועת מחיר: '+({shadow:'צל',on:'אוכפת',off:'כבויה'}[c.mode]||c.mode)+(c.w2_bp!=null?' ('+c.w2_bp+' נ״ב'+(c.n_src===2?', מקור ייחוס חיצוני אחד':c.n_src===1?', אין מקור ייחוס חיצוני':'')+')':''):'')+(v.mode&&v.mode!='off'?' · סולם הזירה: '+(on.length?on.join(', '):v.na?'חלקי (אין שתי זירות ייחוס: L1a, L1b ו-L2a לא נבדקים)':'תקין'):'')
     +(f.mode?' · בלם זרימה: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[f.mode]||f.mode)+(f.trips?' ('+f.trips+' היו עוצרים)':''):'')+(h.mode?' · מרווח: '+({shadow:'צל',on:'אוכף',off:'כבוי'}[h.mode]||h.mode):'')})()}
+ if(k=='route_approve')return ({shadow:'צל: רישום בלבד',on:'אוכפת',off:'כבויה'}[s.mode]||s.mode||'—')+(s.need&&s.need.length?' · בלי אישור בתוקף: '+s.need.join(', '):' · כל המסלולים בכסף אמיתי מאושרים')+(s.codes&&s.codes.length?' · '+s.why:'')+(s.pending?' · '+s.pending+' ממתינים 24 שעות (ביטול בטבלה למטה)':'');
+ if(k=='sleeve_stop'||k=='sleeve_restart')return (s.stopped&&s.stopped.length)?'עצורים: '+s.stopped.join(', '):'אין מסלול עצור';
+ if(k=='harm_answer')return s.waiting?s.waiting+' הצעות ממתינות':'אין הצעות';
  if(k=='rules_edit')return 'התנועה המינימלית: '+(s.mode||'—')+' · '+(s.min_move_pct==null?'—':s.min_move_pct+'%')+(s.pending?' · '+s.pending+' שינויים ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k.startsWith('margin_')&&s.exists===false)return "אין חשבון מרג'ין";
  if(k=='margin_live')return s.on?'כסף אמיתי':(s.state||'—');
@@ -250,6 +259,27 @@ async function sw(){
 window.reasonBox=(k,on)=>new Promise(res=>{const d=el('div','c');d.style.cssText='position:fixed;inset:30% 20% auto 20%;z-index:99;background:#fff;padding:14px;box-shadow:0 4px 20px #0004';
  d.appendChild(el('div',null,on?'למה להדליק את '+k+'? ההדלקה מגדילה סיכון (נרשם ביומן)':'למה לכבות את '+k+'? (נרשם ביומן)'));const i=el('textarea');i.style.cssText='width:100%;height:60px';d.appendChild(i);const ok=el('button','p',on?'הדלק':'כבה'),no=el('button',null,'ביטול');
  ok.onclick=()=>{d.remove();res(i.value)};no.onclick=()=>{d.remove();res('')};d.appendChild(ok);d.appendChild(no);document.body.appendChild(d);i.focus()});
+/* V0.11 stage 2 (S2C): the rule inventory (T1), the envelope and the approvals (M9), the harm proposals (T5) */
+async function routes(){
+ try{const j=await (await fetch('/api/trail',{cache:'no-store'})).json(),E=(j.envelope||{})[ACCT]||{},V=(j.sleeves||{})[ACCT]||{},P=(j.sendpath||{})[ACCT]||{},T=$('rtt'),H=$('rth'),R={};T.replaceChildren();H.replaceChildren();
+  (E.routes||[]).forEach(r=>{R[r.route]=r});const pl=E.plan||{},M={shadow:'צל: רישום בלבד',on:'אוכפת',off:'כבויה'},pc=v=>v==null?'—':(v*100).toFixed(0)+'%';
+  $('rts').textContent='המעטפת: '+(M[E.mode]||E.mode||'—')+(pl.v7!=null?' · V7ns '+pc(pl.v7)+', המעטפת '+pc(pl.target)+((pl.accepted||[]).length?' (לפי '+pl.accepted.join(', ')+')':''):'')+(pl.why?' · '+pl.why:'')+
+   ' · שליחה חוזרת: '+(P.lookup=='on'?'נבדקת מול הבורסה':'כבויה')+(P.waits?' ('+P.waits+' המתנות)':'')+((P.unknown||[]).length?' · '+P.unknown.length+' פקודות שלא ידוע מה קרה להן':'')+(P.alarms?' · '+P.alarms+' מעברי מצב חריגים':'')+(P.journal_wait?' · '+P.journal_wait+' שורות יומן ממתינות':'');
+  const go=async(u,b,k,he,q)=>{const c=k?await approve(k,q):1;if(!c){$('rtm').textContent=he+': בוטל, לא נשלח דבר';return}if(k)b.confirm=c;const r=await p2(u,Object.assign({acct:ACCT},b));const x=answer(he,r);$('rtm').textContent=x[0];routes();gov()};
+  if(pl.applied&&pl.gap>0){const b=el('button','p','עלה ליעד של V7 בבת אחת'),h='עלייה חזרה ליעד של V7 בבת אחת';b.onclick=()=>go('/api/envelope/route',{route:'envelope_step'},'route_approve',h,h+'? בלי האישור היעד עולה מנה אחת ביום. האישור נכנס לתוקף אחרי 24 שעות.');$('rts').appendChild(b)}
+  (V.inventory||[]).forEach(x=>{const tr=el('tr'),r=R[x.route]||null,c=x.ctl||{},n=el('td');n.appendChild(el('b',null,x.he));n.appendChild(el('div','m',x.purpose));tr.appendChild(n);const s_=el('td',null,x.state_he),g=x.ledger;if(g&&(g.btc||g.cash||g.open))s_.appendChild(el('div','m',[g.btc?g.btc.toFixed(8)+' BTC':'',g.cash?g.cash.toFixed(2)+'$ שמורים לו':'',g.open?g.open+' פקודות פתוחות':''].filter(Boolean).join(' · ')));tr.appendChild(s_);
+   const live=x.state=='live'||x.state=='live-small';
+   tr.appendChild(el('td','wrap'+(live&&r&&r.state!='ok'?' bad':''),!x.route?(x.approval?x.approval.src:'—'):(!r||!r.state?'אין':({ok:'בתוקף',expired:'פג',revoked:'בוטל'}[r.state]||r.state)+(r.expires?' עד '+new Date(r.expires*1000).toLocaleDateString('he-IL'):'')+(r.src=='renewal'?' (רשימת החידוש)':'')+(r.delta_lots!=null?' · סטייה עד '+r.delta_lots+' מנות':''))));
+   tr.appendChild(el('td','wrap m',(c.state||'—')+(c.why?': '+c.why:'')+((x.flags||[]).length?' · '+x.flags.join(' · '):'')));tr.appendChild(el('td','wrap m',x.kill));
+   const td=el('td'),bt=(t,cl,f)=>{const b=el('button',cl,t);b.onclick=f;td.appendChild(b)};
+   if(x.route&&r){if(live||r.state)bt(r.state=='ok'?'חדש אישור':'אשר','p',()=>go('/api/envelope/route',{route:x.route},'route_approve',x.he));if(r.state=='ok')bt('בטל אישור',null,()=>go('/api/envelope/route',{route:x.route,revoke:true},null,x.he))}
+   if(['harvest','swing','lab'].includes(x.rule)){if(c.state&&c.state!='ACTIVE')bt('הפעל מחדש',null,()=>go('/api/sleeve/restart',{sleeve:x.rule},'sleeve_restart',x.he));if(!(c.stopped))bt('עצור את המסלול','r',()=>go('/api/sleeve/stop',{sleeve:x.rule},'sleeve_stop',x.he,'לעצור את '+x.he+'? הפקודות שלו מבוטלות, ומה שהוא מחזיק עובר לליבה. שום דבר לא נמכר בשוק בגלל העצירה.'))}
+   tr.appendChild(td);T.appendChild(tr)});
+  const C=((V.harm||{}).cards||[]).filter(c=>c.state=='waiting');C.forEach(c=>{const tr=el('tr');tr.appendChild(el('td','wrap',c.text));const td=el('td'),y=el('button','p',c.act=='experiment'?'סיים את הניסוי':'הורד'),n=el('button',null,c.act===null?'ראיתי':'דחה');
+   y.onclick=()=>go('/api/sleeve/harm',{stream:c.stream,accept:true},'harm_answer',c.he);n.onclick=()=>go('/api/sleeve/harm',{stream:c.stream,accept:false},'harm_answer',c.he);if(c.act!==null)td.appendChild(y);td.appendChild(n);tr.appendChild(td);H.appendChild(tr)});
+  if(!C.length){const tr=el('tr'),td=el('td','m','אין הצעות (שתיקה של השומר איננה ראיה לטובת מסלול)');td.colSpan=2;tr.appendChild(td);H.appendChild(tr)}
+ }catch(e){$('rts').textContent='לא נקרא'}
+}
 async function frz(){
  try{const f=await (await fetch('/api/frozen',{cache:'no-store'})).json(),T=$('frz');T.replaceChildren();(f.items||[]).forEach(x=>{const tr=el('tr');tr.appendChild(el('td',null,x.he));tr.appendChild(el('td',x.frozen?'m':'ok',x.frozen?'מוקפא':'פעיל'));tr.appendChild(el('td','wrap m',x.why));T.appendChild(tr)});$('frzh').textContent=f.how||'';
   const s=await (await fetch('/api/slo',{cache:'no-store'})).json(),S=$('slo');S.replaceChildren();(s.rows||[]).slice(-7).reverse().forEach(r=>{const tr=el('tr');[r.day,(r.money_p50_s??'—')+' / '+(r.money_p95_s??'—'),r.no_decision??'—',r.restarts??0,r.mem_peak_mb??'—',r.plan_applied_60s_pct==null?'—':r.plan_applied_60s_pct+'%',Object.entries(r.stages_p95||{}).slice(0,3).map(x=>x[0]+' '+x[1]).join(' · ')||'—',r.money_wait_p95_s??'—'].forEach(v=>tr.appendChild(el('td',null,String(v))));S.appendChild(tr)});
@@ -279,7 +309,7 @@ async function audit(){
   const A_=$('audita');A_.replaceChildren();if(j.action_he){A_.appendChild(el('span',null,'מה לעשות: '+j.action_he+' '));
    if(j.action=='perf_restart'){const b=el('button','p','נקודת התחלה חדשה לביצועים');b.onclick=()=>act('perf_restart','run','נקודת התחלה חדשה לביצועים');A_.appendChild(b)}}}catch(e){}
 }
-load();frz();gov();sw();inst();audit();alerts();setInterval(alerts,30000);setInterval(audit,60000);setInterval(inst,120000);setInterval(load,15000);setInterval(frz,120000);setInterval(gov,60000);
+load();frz();gov();sw();inst();audit();alerts();setTimeout(routes,800);setInterval(routes,30000);setInterval(alerts,30000);setInterval(audit,60000);setInterval(inst,120000);setInterval(load,15000);setInterval(frz,120000);setInterval(gov,60000);
 </script>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/auth.js" defer></script>

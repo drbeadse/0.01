@@ -533,7 +533,7 @@ def s10():
     fnd_ = any(H_['cid'] in e_['text'] and 'נמצאה' in e_['text'] for e_ in b_.st['events'][-8:])
     # the harvest: no new buy while one of its buys is lost; a lost SALE never holds anything (an exit is never blocked)
     def hv_lost(sw=None):
-        mreset(); b_ = bot1(safety=sw); live1(b_); steps1(b_); hv_real(b_, 40.)
+        mreset(); b_ = bot1(safety=sw, enforce=dict(lookup_before_resend='on' if sw is None else 'off')); live1(b_); steps1(b_); hv_real(b_, 40.)      # V0.11 S2C (M8): the lookup before a resend is a switch of its own (tests/test_v011_s2c.py)
         b_.st['orders']['blha100000000000011'] = dict(cid='blha100000000000011', sleeve='harvest', side='buy', qty=0.0003, price=47000., filled=0., status='lost', final=True, lost=True, lost_t=clock() - 200, placed=clock() - 400)
         b_._harvest(b_.last_quote); return b_
     hb_ = hv_lost()
@@ -692,7 +692,7 @@ sect('B1x-10', b1x_10)
 # (A lot the user keeps outside the bot holds BTC too, so the 8.2.1 repair, which needs the core to hold all the exchange's BTC, does not apply.)
 def b1x_10s():
     def run(b_first, sw=None):
-        mreset(usd=80., btc=0.0009); b_ = bot1(safety=sw); live1(b_); b_.st['halt_mode'] = 'warn'; steps1(b_)
+        mreset(usd=80., btc=0.0009); b_ = bot1(safety=sw, enforce=dict(lookup_before_resend='off')); live1(b_); b_.st['halt_mode'] = 'warn'; steps1(b_)      # V0.11 S2C (M8): with the lookup on, the balance shows the lost sale filled and no second one goes out (tests/test_v011_s2c.py); here both fill, as stage 1 sends them
         b_.st['manual'].update(lot=0.0003, keep=0.0003); b_.st['core']['btc'] = 0.0003
         hv_real(b_, 30., lots=[dict(id=1, t=clock(), q=0.0003, ent=48000., lv=48000., tp=60000., amt=14.6, vol=.02)]); b_.st['harvest']['mode'] = 'paused'
         H_, undo = lost_pre('blha', 400); bs_ = []
@@ -735,18 +735,19 @@ sect('B1x-10s', b1x_10s)
 # S0-17 / S0-01: books read from an older copy with real money on: the archive is read at the first step and no new buy goes out before the backstop ran
 def b1x_gen():
     def run(sw=None, sent_rec=False):
-        mreset(usd=200.); b_ = bot1(sleeves=True, safety=sw); live1(b_); steps1(b_); b_.st['halt_mode'] = 'warn'
+        m8_ = dict(lookup_before_resend='on' if sw is None else 'off')      # V0.11 S2C (M8): on, the balance shows the replacement's fill and the chase does not buy again, also with the hold off (tests/test_v011_s2c.py)
+        mreset(usd=200.); b_ = bot1(sleeves=True, safety=sw, enforce=m8_); live1(b_); steps1(b_); b_.st['halt_mode'] = 'warn'
         tgt_ = 0.0003 * 48500. / b_.eq_used(b_.last_quote); pl_ = dict(PLAN1, twin=dict(core_target=tgt_, decision_day='2099-01-01'))
         steps1(b_, 1, plan=pl_)                                      # the core's chase: its buy (A) rests
         k_, ch_ = next(iter(b_.st['chases'].items())); a_ = ch_['cid']; ch_['urgent'] = True
         if sent_rec:                                                 # an order still in flight in that copy (the backstop waits for it)
-            d0_ = f'blco{int(clock() * 1000)}55'; b_.st['orders'][d0_] = dict(cid=d0_, sleeve='core', side='sell', type='Limit', qty=0.0003, price=60000., filled=0., status='sent', final=False, placed=clock(), chase=None)
+            d0_ = f'blco{int(clock() * 1000) + 1}55'; b_.st['orders'][d0_] = dict(cid=d0_, sleeve='core', side='sell', type='Limit', qty=0.0003, price=60000., filled=0., status='sent', final=False, placed=clock(), chase=None)      # (+ 1: in the same millisecond it was the resting buy's own id, once in 90 runs)
         CLK[0] += 1; b_.st['_ext_scan'] = clock(); b_.save(); d_ = b_.dir
         shutil.copy(f'{d_}/state.json', f'{d_}/state.json.1')        # the older copy: the chase and its resting buy, the archive just read
         b_._cancel(b_.st['orders'][a_]); CLK[0] += 2
         rb_ = b_._place('core', 'buy', 0.0003, b_.last_quote['ask'] * 1.003, tif='IOC', chase=k_); b_.st['chases'][k_]['cid'] = rb_['cid']; b_.save()      # its replacement (B) fills
         open(f'{d_}/state.json', 'w').close(); CLK[0] += 1            # a power cut leaves state.json empty; the books come from state.json.1
-        b2_ = bot1(home=b_.home, sleeves=True, safety=sw); steps1(b2_, 1, plan=pl_)
+        b2_ = bot1(home=b_.home, sleeves=True, safety=sw, enforce=m8_); steps1(b2_, 1, plan=pl_)
         # the note is looked for in all of this run's events (not the last 15: a slow machine can add events at the first step), and the
         # first step's last events go with the result, so a failure on CI shows which block held the buy
         one_ = (round(b2_.st['core']['btc'], 8), nbuys(), evtxt(b2_, 'הספרים נקראו מעותק קודם של קובץ המצב', 400), [e_.get('text', '')[:48] for e_ in b2_.st['events'][-8:]])
@@ -3830,6 +3831,10 @@ RT9.update({'/api/trail/approve': 'raise:manifest'})
 # V0.11 stage 1, batch P58: the rules page sets one rule, percentage or the tax profile: its click (rules_edit), and a change that makes trading more
 # aggressive (a lower minimum move, a safety switch off, a limit raised, a sleeve on) waits the 24-hour governance rules:<acct>:<key>; a tighter one at once
 RT9.update({'/api/rules/set': 'raise:rules_edit+gov:rules'})
+# V0.11 stage 2, batch S2C (M9, T1, T5): a real-money route approved or renewed (its click; a new one waits the governance route:<route>:<acct>; ending one: at
+# once), and /api/sleeve/<op>: stop a sleeve (lowers risk, its click), start a stopped one again (a ticket and the governance sleeve:<sleeve>:<acct>),
+# answer a harm proposal (its click; accepting demotes)
+RT9.update({'/api/envelope/route': 'raise:route_approve+gov:route', '/api/sleeve/': 'raise:sleeve_restart+gov:sleeve'})
 CP9[('engine.py', 'rules_apply', 'set_risk')] = 'rules_edit click; a raise (a cap up, the dial up) waits the governance rules:<acct>:<key> (engine_safety.rules_gov); a tighter limit at once'
 SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
         'resume', 'test_position', 'set_actions', 'pre_approve')        # B9 fix round: going on after a halt, the margin test position, its leverage, the ladder's advance approval
@@ -3863,7 +3868,7 @@ def r3():
     gov_ = {v_.split('+gov:')[1] for v_ in rk_.values() if '+gov:' in v_}
     check('RISK-3b. each route that can raise real money needs an approval kind of the consent registry (the margin 2x leverage: its typed phrase), and the 24-hour governance where it is configured '
           '(the harvest in real money, the AI\'s authority, the authority\'s proposals, the one decision above V7)',
-          kinds_ <= set(E.CNSN.KINDS) and gov_ in ({'harvest_real', 'ai_authority', 'authority', 'one_real'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules'}) and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
+          kinds_ <= set(E.CNSN.KINDS) and gov_ in ({'harvest_real', 'ai_authority', 'authority', 'one_real'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve'}) and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
           dict(kinds=sorted(kinds_ - set(E.CNSN.KINDS)), gov=gov_))
     check('RISK-3c. every code path that calls a setter able to raise real-money exposure is listed with what stands in its way: none is missing, none is stale (the one route\'s set_route and approve, the margin ladder)',
           ps_ == set(CP9), dict(new=sorted(ps_ - set(CP9)), stale=sorted(set(CP9) - ps_)))
