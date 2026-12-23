@@ -3,23 +3,36 @@ beats its benchmark), L2-6 (DDM's warm start), L2-8 (corp with tied forecasts po
 (ledoit_wolf_sharpe's block floor 10) and L2-13 (simulated fixed-b critical values), each with its acceptance test as the L2.1 table
 writes it and the before/after where the table gives one.
 
-Run: python3 -I tests_l2/test_r2.py   (from research_V0.12; no network). Synthetic fixtures are drawn from the PREREG-2 2.8 seed-table
-seed of batch L2's shared inputs (l2t.SEED = 20262222) through numpy SeedSequence spawn keys (2, item, k) (R2's namespace); every stepm
-and spa bootstrap of the fixtures uses seed l2t.SEED. Five checks replay a computation recorded before PREREG-2 with that computation's
-own seeds, to reproduce the value it recorded: D6's six validation streams, V0.11's cached fixed-b tables, B6's stored stepm input and
-A4's fixed-b sub-check (stored V0.11 artefacts; for market data they print booleans, counts and maximum differences only, PREREG-2
-section 3, "Rules"), and carry.md's synthetic all-worse SPA family of L2-5 (data seed 2026, bootstrap seed 0, 5,000 draws). carry.md
-printed that family's numbers, (0.0, 0.0, 0.881), but not its code; the construction default_rng(2026).standard_normal((600, 3)) - c
-reproduces them exactly for every shift c >= 0.2 (L2 fix round of R2: the first version of this file called the family unrecorded and
-checked only (0.0, 0.0, x); the verifier showed it recoverable). Reading recorded here and for RESULTS-2: the 2.8 seed table governs the
-program's new random draws; a replay whose purpose is to reproduce a recorded value uses the seeds of the computation it replays (a
-section-16 entry can make this explicit). L2-4's literal before value 0.922 is NOT reproducible: carry.md did not record that family,
-and the seed-2026 construction gives 0.907 to 0.937 for an appended identically-0 member at shifts 0 to 0.005 (0.922 at no recorded
-setting; cache/tmp/r2fix/probe_carry.py and the verifier's 432-setting search), so L2-4a checks the mechanism on a seed-table family
-instead (RESULTS-2 needs a D-V12-L2 deviation entry saying so). L2-13 writes the primary fixed-b table to cache/fixedb_cv.json (it owns
-that cache); everything else goes to cache/dev/tests_l2 (results) and cache/tmp/tests_l2."""
+Run: python3 -I tests_l2/test_r2.py [-k=<id>,<id>] [-x=<id>]   (from research_V0.12; no network, no git, no real market row: every check
+uses synthetic series or stored V0.11 artefacts, for which it prints booleans, counts and maximum differences only, PREREG-2 section 3,
+"Rules"). No check of this file needs S3; --s3-batch is accepted and ignored, so the acceptance run can call every test file alike.
+
+Seeds (PREREG-2 2.8; owner-session decision D-V12-L2-5, L2_OWNER_SESSION.md). New fixtures and every new draw use the seed table:
+batch L2 (b = 1), shared inputs (a = 0), l2t.SEED = 20262222; fixture k of item L2-<item> comes from SeedSequence(SEED, spawn_key=(2,
+item, k)) (gen), and every stepm and spa bootstrap of a fixture uses seed SEED. A check whose purpose is to reproduce a value recorded
+before PREREG-2 replays that computation with the seeds it was recorded under; each such check names its seed where it draws:
+  * L2-5a and L2-5c: carry.md's synthetic all-worse SPA family (the design note's printed example, (0.0, 0.0, 0.881)): data seed 2026,
+    bootstrap seed 0, 5,000 draws; default_rng(2026).standard_normal((600, 3)) - c reproduces it exactly for every shift c >= 0.2;
+  * L2-4a-as-written: the same recorded construction with an identically-0 member appended (the search for the table's 0.922);
+  * L2-6a: D6's six validation streams, from b_D6.validate's generator (V0.11's SEED0 + 600 + 1);
+  * L2-13-v011, L2-13a, L2-13d: V0.11's cached fixed-b tables (seed 7: 200,000 paths of 500 steps; seed 11: 400,000 of 1,000);
+  * L2-4b: B6's stored stepm input (b6_short's SEED0 + 62 and its own block);
+  * L2-13d and L2-13d-as-written: A4's own input, default_rng(1).standard_normal(500).
+
+Recorded readings (PREREG-2 2.14; the as-written result is printed with the status RECORDED and is never replaced; the adopted reading
+is printed beside it and is the line that passes or fails):
+  * D-V12-L2-6, L2-4: the table's sentence 'its p goes from 0.922 to 1' names a before value that cannot be reproduced. carry.md
+    printed 0.922 for 'a synthetic family (600 days, one member identically 0)' and did not record the family; on its one recorded
+    construction the value is 0.907 at shift 0 and 0.937 at shift 0.005. L2-4a-as-written records that; L2-4a is the adopted reading,
+    the mechanism on a seed-table family (the running maximum before, 1 after, the others bit-identical), with L2-4b (B6.2-Q S2 = 1).
+  * D-V12-L2-4, K2's A4: V0.11's A4 holds the sub-check fixedb_t(...)['cv95'] == kv_cv(0.1, 0.95), which L2-13 makes false by
+    design. L2-13d-as-written records that; L2-13d is the adopted reading (cv95 == fixedb_cv(0.95), the simulated primary table;
+    cv95_kv == kv_cv(0.1, 0.95); the polynomial's two-decimal check and its distance, within 0.03, from A4's own seed-11 simulation
+    unchanged).
+L2-13 writes the primary fixed-b table to cache/fixedb_cv.json (it owns that cache); everything else goes to cache/dev/tests_l2
+(development results) and cache/tmp/tests_l2."""
 import sys; sys.dont_write_bytecode = True       # no __pycache__ in the research folder
-import ast, json, math, os, shutil, time, warnings
+import ast, json, math, os, shutil, threading, time, warnings
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from l2t import *          # noqa: F401,F403  (lib, np, pd, Results, ...)
 import l2t
@@ -66,13 +79,29 @@ def t_l2_4(R):
         same2 = bool(np.array_equal(a2['p_adj'][:3], w2['p_adj']) and np.array_equal(a2['t'][:3], w2['t']))
         v11 = bool(np.array_equal(w1['p_adj'], bw['p_adj']) and np.array_equal(w1['t'], bw['t']))
         ok = after_ok and same and same2 and before == run_max and before < 1.
-        return ok, (f"600 days, 3 members (one planted, t {w1['t'][0]:.2f}) + one identically-0 member: before (V0.11) its adjusted p {before:.3f}, the "
-                    f"running maximum of the others ({run_max:.3f}); after {a1['p_adj'][3]:.0f} (constant, t undefined). The others' adjusted p and t "
-                    f"bit-identical to a run without it: automatic block {same}, block 10 {same2}; that run equals V0.11's {v11}. "
-                    f"(The table's literal before value 0.922 is not reproducible: carry.md did not record that family; see the module "
-                    f"docstring and RESULTS-2's deviation entry. Checked instead: the mechanism, on this seed-table family, where the same "
-                    f"defect gives {before:.3f}, the running maximum.)")
-    R.run('L2-4a', "synthetic family with one identically-0 member: its p goes from the running maximum to 1, the others' p are bit-identical to a run without it", a)
+        return ok, (f"the reading adopted (D-V12-L2-6), on a seed-table family: 600 days, 3 members (one planted, t {w1['t'][0]:.2f}) + one identically-0 "
+                    f"member: before (V0.11) its adjusted p {before:.3f}, the running maximum of the others ({run_max:.3f}); after {a1['p_adj'][3]:.0f} "
+                    f"(constant, t undefined). The others' adjusted p and t bit-identical to a run without it: automatic block {same}, block 10 {same2}; "
+                    f"that run equals V0.11's {v11}. B6.2-Q S2 = 1 is L2-4b")
+
+    def as_written():
+        # D-V12-L2-6: the registered sentence is 'its p goes from 0.922 to 1'. carry.md 2.2 printed 0.922 for 'a synthetic family (600 days,
+        # one member identically 0)' without recording the family. Replayed here on the one construction carry.md left (the family of its
+        # L2-5 example: data seed 2026; V0.11's stepm, 5,000 draws, bootstrap seed 0: the design note's seeds, D-V12-L2-5) at the two shifts
+        # whose before values lie on either side of 0.922
+        base = np.random.default_rng(2026).standard_normal((n, 3)); vals = {}
+        for c in (0., .005):
+            E = np.c_[base - c, np.zeros(n)]
+            with quiet(): vals[c] = (float(V._stepm(E, B=5000, seed=0)['p_adj'][3]), float(LS._stepm(E, B=5000, seed=0)['p_adj'][3]))
+        holds = any(round(b_, 3) == .922 for b_, _ in vals.values())
+        return holds, (f"the registered sentence 'its p goes from 0.922 to 1': the before value 0.922 is not reproduced. carry.md printed it for 'a synthetic "
+                       f"family (600 days, one member identically 0)' and did not record the family; on its one recorded construction (data seed 2026, V0.11 "
+                       f"stepm, 5,000 draws, bootstrap seed 0) the identically-0 member's before value is "
+                       + ' and '.join(f'{b_:.3f} at shift {c}' for c, (b_, _) in vals.items())
+                       + f"; the R2 check's 432 settings and the fix round's scan found 0.922 at none (D-V12-L2-6). The after value on the same families is 1: "
+                       f"{all(a_ == 1. for _, a_ in vals.values())}. Adopted reading beside it: L2-4a (the mechanism on a seed-table family) and L2-4b")
+    R.record('L2-4a-as-written', "L2-4 as the L2.1 table writes it: the identically-0 member's p goes from 0.922 to 1 (the before value 0.922)", as_written)
+    R.run('L2-4a', "adopted reading (D-V12-L2-6): synthetic family with one identically-0 member: its p goes from the running maximum to 1, the others' p are bit-identical to a run without it", a)
 
     def a2():
         Y = gen(4, 1).standard_normal((n, 3)) * .01 + .002; E = np.c_[Y, np.zeros(n)]
@@ -140,8 +169,12 @@ def t_l2_4(R):
         B6D = os.path.join(l2t.V011, 'out', 'B6')
         dser = l2t.v011_func('b6_short.py', 'dser'); Bb = v011_const('b6_short.py', 'B_BOOT'); sd = V011_SEED0 + 62   # b6_short.SEEDS['B6.2']
         J = json.load(open(os.path.join(B6D, 'B6_fix1.json')))['stepm']
-        C = pd.read_csv(os.path.join(B6D, 'b6_daily_85usd.csv'), index_col=0, parse_dates=True)
-        det = []; ok = True
+        # S3 (owner-session decision D-V12-L2-1 items 3 and 4; L2 completion round of R2): the stored daily file also holds rows dated
+        # in S3 (it runs to 2026-12-08). They are cut by lib's own guard before anything is computed; only the S1 and S2 columns are used
+        raw = pd.read_csv(os.path.join(B6D, 'b6_daily_85usd.csv'), index_col=0, parse_dates=True); n_raw = len(raw)
+        C = lib.s3_cut(raw, "B6's stored daily values"); del raw
+        cut_ok = len(C) < n_raw and C.index.max() < lib.S3[0] and lib.s3_batch() is None
+        det = [f"the stored daily file: {n_raw:,} rows loaded, {len(C):,} kept: its rows from 2025-12-09 are cut before anything is computed {cut_ok}"]; ok = bool(cut_ok)
         for w in ('S1', 'S2'):
             cols = {}
             for a_, A_ in (('s', 'B6.2-S'), ('q', 'B6.2-Q')):
@@ -583,28 +616,106 @@ def t_l2_13(R):
                     f"{rn['reject5']} (one-sided p {rn['p_one']:.4f}); fixedb_cv(0.975) gives the two-sided value {LS.fixedb_cv(.975):.4f}")
     R.run('L2-13c', 'fixedb_t takes its critical value and p from the simulated table; the polynomial is printed beside', used)
 
+    def save():
+        # L2 completion round of R2 (the R2 verifier's finding 8): _fb_save wrote every save through one shared temporary name. Three
+        # orders of events between two workers, made exact with hooks (no real concurrency is needed to show them), then real threads.
+        # `first` is the first V0.12 version's _fb_save, transcribed. Everything happens on a temporary cache file.
+        d = os.path.join(l2t.TMPD, 'r2_fb_save'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); cache = os.path.join(d, 'fixedb_cv.json')
+        def first(C):
+            os.makedirs(os.path.dirname(LS._FB_CACHE), exist_ok=True); tmp = LS._FB_CACHE + '.tmp'
+            with open(tmp, 'w') as f: json.dump(C, f, indent=1)
+            os.replace(tmp, LS._FB_CACHE)
+        def state():
+            try: keys = sorted(json.load(open(cache)))
+            except Exception as e: keys = f'not readable ({type(e).__name__})'
+            return keys, sorted(f for f in os.listdir(d) if f != 'fixedb_cv.json')
+        def reset():
+            for f in os.listdir(d): os.remove(os.path.join(d, f))
+        def during_write(saver):
+            """worker A is writing its temporary file when worker B's whole save lands"""
+            reset(); real = json.dump; n_ = [0]
+            def dump(obj, f, *a, **k):
+                n_[0] += 1
+                if n_[0] == 1: saver({'B, the other worker': {'v': 2}})
+                return real(obj, f, *a, **k)
+            json.dump = dump
+            try: saver({'A': {'v': 1}}); res = 'no exception'
+            except Exception as e: res = type(e).__name__
+            finally: json.dump = real
+            return (res,) + state()
+        def after_read(saver):
+            """worker A read the cache (empty) before worker B saved, and saves its own table afterwards"""
+            reset(); C = LS._fb_load(); saver({'B': {'v': 2}}); C['A'] = {'v': 1}
+            try: saver(C); res = 'no exception'
+            except Exception as e: res = type(e).__name__
+            return (res,) + state()
+        def threads(saver, workers=6, saves=30):
+            reset(); errs = []; bad_reads = [0]; stop = threading.Event(); go = threading.Barrier(workers + 1)
+            def work(w):
+                go.wait()
+                for i in range(saves):
+                    try: saver({f'w{w}-{i}': {'v': [w, i] * 50}})
+                    except Exception as e: errs.append(type(e).__name__)
+            def read():
+                go.wait()
+                while not stop.is_set():
+                    if os.path.exists(cache):
+                        try: json.load(open(cache))
+                        except Exception: bad_reads[0] += 1
+            ts = [threading.Thread(target=work, args=(w,)) for w in range(workers)] + [threading.Thread(target=read)]
+            for t in ts: t.start()
+            for t in ts[:-1]: t.join()
+            stop.set(); ts[-1].join()
+            keys, left = state()
+            return len(errs), bad_reads[0], (len(keys) if isinstance(keys, list) else keys), left
+        old = LS._FB_CACHE; LS._FB_CACHE = cache
+        try:
+            b1, a1 = during_write(first), during_write(LS._fb_save)
+            b2, a2 = after_read(first), after_read(LS._fb_save)
+            at = threads(LS._fb_save)                                    # real threads, the fixed version only: the counts below are exact zeros, whatever the timing
+            rec = {'x|v012': dict(format='v012', q=[1.])}; reset(); LS._fb_save(rec); back = LS._fb_load() == rec          # a plain save and load
+        finally: LS._FB_CACHE = old
+        t_ok = at[0] == 0 and at[1] == 0 and isinstance(at[2], int) and at[2] >= 1 and not at[3]
+        ok = (a1[0] == 'no exception' and isinstance(a1[1], list) and 'A' in a1[1] and not a1[2] and a2 == ('no exception', ['A', 'B'], []) and t_ok and back
+              and b1[0] == 'FileNotFoundError' and not isinstance(b1[1], list) and b2[1] == ['A'] and LS._FB_CACHE == old)
+        return ok, (f"another worker's save lands while this one writes its temporary file: before (the first V0.12 version) {b1[0]}, the cache then {b1[1]}; after "
+                    f"{a1[0]}, cache {a1[1]}, temporary files left {a1[2]} (the other worker's table, saved inside that moment, is simulated again by a later call: same seed, "
+                    f"same values). Another worker saved since this one read the cache: before, its table is overwritten (cache {b2[1]}); after, both are kept (cache {a2[1]}). "
+                    f"6 threads with 30 saves each and a reader, at once, on the fixed version: saves that raised {at[0]}, reads of an unreadable cache {at[1]}, temporary files "
+                    f"left {at[3]}, a readable cache with tables at the end {t_ok}; a plain save and load returns the table {back}")
+    R.run('L2-13-save', 'the fixed-b cache is saved through a temporary file of its own and merged with what other workers saved: no exception, never a half-written cache', save)
+
     def a4_reading():
-        # L2 fix round of R2 (verifier finding on L2-13): K2 reruns V0.11's A1-A10, and A4's fixed-b sub-check (research_V0.11/test_lib.py,
-        # fb_ok) requires fixedb_t(...)['cv95'] == kv_cv(0.1, 0.95), which L2-13 makes False by design. This prints that sub-check as V0.11
-        # wrote it and under the reading proposed for section 16 (cv95 == fixedb_cv(0.95), the simulated primary table; cv95_kv ==
-        # kv_cv(0.1, 0.95), the polynomial beside; the polynomial's two-decimal check and its 0.03 check against A4's own seed-11 simulation
-        # unchanged). Information for K2 only: K2 itself runs after the owner's session has recorded a reading.
+        # Owner-session decision D-V12-L2-4 (the R2 verifier's finding; PREREG-2 2.14). K2 reruns V0.11's A1-A10 under the repaired
+        # library. A4's fixed-b sub-check (research_V0.11/test_lib.py, fb_ok) is: the polynomial's two decimals at four levels, and
+        # fixedb_t(default_rng(1).standard_normal(500))['cv95'] == kv_cv(0.1, 0.95). L2-13 makes cv95 the simulated value, so the second
+        # part is false by design. Returns the parts; the input is A4's own (a replay with A4's seed, D-V12-L2-5).
         KV_B01 = {.9: 1.42, .95: 1.87, .975: 2.26, .99: 2.75}                        # A4's table values
-        r = LS._fixedb_t(np.random.default_rng(1).standard_normal(500))             # A4's own input (a V0.11 replay)
-        literal = r['cv95'] == LS.kv_cv(.1, .95)
-        reading = r['cv95'] == LS.fixedb_cv(.95) and r['cv95_kv'] == LS.kv_cv(.1, .95)
+        r = LS._fixedb_t(np.random.default_rng(1).standard_normal(500))
         two_dp = all(round(LS.kv_cv(.1, lv), 2) == v for lv, v in KV_B01.items())
         k11 = 'bartlett|0.1|400000|1000|11'; s11 = ref.get(k11) or LS.fixedb_table('bartlett', .1, 400000, 1000, 11, cache=False)
         tab = LS.fixedb_table()
-        mc11 = max(abs(round(LS.kv_cv(.1, lv), 4) - round(s11['q'][levels.index(lv)], 4)) for lv in KV_B01)     # A4's fb_mc_maxdiff
+        mc11 = max(abs(round(LS.kv_cv(.1, lv), 4) - round(s11['q'][levels.index(lv)], 4)) for lv in KV_B01)     # A4's fb_mc_maxdiff, A4's own seed-11 simulation
         prim = max(abs(LS.kv_cv(.1, lv) - tab['q'][levels.index(lv)]) for lv in KV_B01)
-        ok = (not literal) and reading and two_dp and mc11 <= .03 and abs(mc11 - A4['fixedb_mc_maxdiff']) < 1e-12
-        return ok, (f"A4's fb_ok as V0.11 wrote it: cv95 == kv_cv(0.1, 0.95) is {literal} (by design under L2-13, so K2 needs the section-16 reading); "
-                    f"under the proposed reading: cv95 == fixedb_cv(0.95) and cv95_kv == kv_cv(0.1, 0.95) {reading}, the polynomial's two decimals {two_dp}, "
-                    f"its maximum difference to A4's own seed-11 simulation {mc11:.4f} <= 0.03 {mc11 <= .03} (equal to out/L A4's stored "
-                    f"{A4['fixedb_mc_maxdiff']:.4f}); against the primary table instead it would be {prim:.4f} {'>' if prim > .03 else '<='} 0.03, so A4 keeps "
-                    f"its own seed-11 simulation")
-    R.run('L2-13d', "information for K2: A4's fixed-b sub-check is False as V0.11 wrote it and True under the reading proposed for section 16", a4_reading)
+        return dict(literal_cv=r['cv95'] == LS.kv_cv(.1, .95), two_dp=two_dp, cv_sim=r['cv95'] == LS.fixedb_cv(.95), cv_kv=r['cv95_kv'] == LS.kv_cv(.1, .95),
+                    mc11=mc11, mc11_ok=mc11 <= .03, mc11_stored=abs(mc11 - A4['fixedb_mc_maxdiff']) < 1e-12, prim=prim)
+
+    def a4_as_written():
+        q = a4_reading(); holds = q['two_dp'] and q['literal_cv']                    # fb_ok exactly as V0.11 wrote it
+        return holds, (f"A4's fixed-b sub-check as V0.11 wrote it (fb_ok): the polynomial's two decimals {q['two_dp']} and fixedb_t(...)['cv95'] == kv_cv(0.1, 0.95) "
+                       f"{q['literal_cv']}. The second part is false by design: L2-13 makes cv95 the simulated value, the polynomial is printed beside (D-V12-L2-4). "
+                       f"The acceptance record lists A4's fixed-b sub-check among the checks that do not hold as written; the adopted reading beside it is L2-13d")
+    R.record('L2-13d-as-written', "K2, A4's fixed-b sub-check as V0.11 wrote it: fixedb_t's cv95 equals the polynomial kv_cv(0.1, 0.95)", a4_as_written)
+
+    def a4_adopted():
+        q = a4_reading()
+        ok = q['cv_sim'] and q['cv_kv'] and q['two_dp'] and q['mc11_ok'] and q['mc11_stored']
+        return ok, (f"the reading adopted (D-V12-L2-4), every part: cv95 == fixedb_cv(0.95), the simulated primary table {q['cv_sim']}; cv95_kv == kv_cv(0.1, 0.95), "
+                    f"the polynomial printed beside {q['cv_kv']}; the polynomial's two-decimal check, unchanged {q['two_dp']}; its maximum difference to A4's own "
+                    f"seed-11 simulation {q['mc11']:.4f} <= 0.03, unchanged {q['mc11_ok']} (equal to out/L A4's stored {A4['fixedb_mc_maxdiff']:.4f} {q['mc11_stored']}). "
+                    f"A4 keeps its own seed-11 simulation: against the primary table the difference would be {q['prim']:.4f} "
+                    f"{'>' if q['prim'] > .03 else '<='} 0.03. K2's line for A4 passes only if every part holds; every other part of A1-A10 and A10b runs as V0.11 wrote it")
+    R.run('L2-13d', "adopted reading (D-V12-L2-4) of A4's fixed-b sub-check: cv95 is the simulated value, cv95_kv the polynomial; the polynomial's two checks unchanged", a4_adopted)
 
 
 # ===================================================================================================================== every fix names its deviation
@@ -612,7 +723,9 @@ FIX_IDS = {'stepm': ('L2-4', 'D-B6-16'), 'spa': ('L2-5', 'D-B4-8', 'D-B8-16'), '
            'logistic_fit': ('L2-9', 'D-B7-12'), 'ledoit_wolf_sharpe': ('L2-10', 'D-B4-15'), 'fixedb_t': ('L2-13', 'D-L4'), 'fixedb_table': ('L2-13', 'D-L4'),
            # L2 fix round of R2: the helpers added by that round, each fix marked 'L2 fix round of R2' besides its item and deviation
            '_zero_var': ('L2-4', 'D-B6-16', 'L2 fix round of R2'), '_logit_frame': ('L2-9', 'D-B7-12', 'L2 fix round of R2'),
-           '_logit_step': ('L2-9', 'D-B7-12', 'L2 fix round of R2'), '_logit_newton': ('L2-9', 'D-B7-12', 'L2 fix round of R2')}
+           '_logit_step': ('L2-9', 'D-B7-12', 'L2 fix round of R2'), '_logit_newton': ('L2-9', 'D-B7-12', 'L2 fix round of R2'),
+           # L2 completion round of R2 (the R2 verifier's finding 8): the cache save and the docstring that named no deviation
+           '_fb_save': ('L2-13', 'D-L4', 'L2 completion round of R2'), 'fixedb_cv_sim': ('L2-13', 'D-L4')}
 FIX_ROUND_R2 = ('stepm', 'spa', 'logistic_fit')       # functions changed again by the R2 fix round: their text names it too
 
 def t_comments(R):
@@ -633,11 +746,14 @@ def t_comments(R):
 
 
 # ===================================================================================================================== main
-def main():
-    R = Results('R2')
+def main(argv=()):
+    """every check, or a development run on some of them (-k=<id>,<id> only these; -x=<id>,<id> without these; saved under another name).
+    No check of this file reads S3: --s3-batch=<batch> is accepted and ignored."""
+    only = [x for a in argv if a.startswith('-k=') for x in a[3:].split(',') if x]; skip = [x for a in argv if a.startswith('-x=') for x in a[3:].split(',') if x]
+    R = Results('R2', only=only, skip=skip)
     t_l2_4(R); t_l2_5(R); t_l2_6(R); t_l2_8(R); t_l2_9(R); t_l2_10(R); t_l2_13(R); t_comments(R)
-    R.save('test_r2')
+    R.save('test_r2' if not (only or skip) else 'test_r2_partial')
     return R.exit_code()
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

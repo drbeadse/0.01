@@ -57,31 +57,38 @@ def _as_dtindex(x):
     if isinstance(x, (list, tuple)): return pd.DatetimeIndex([T(v) for v in x]), False
     return pd.DatetimeIndex([T(x)]), True
 
+# Missing stamps (L2 completion round of R1, the R1 verifier's finding 12; part of the same systemic time-unit fix, V0.11 deviations
+# D-B1-16, D-B10-3, D-D3-9, D-D9-10, D-D10-12): a missing time stamp (NaT) has no epoch value. The raw integer view gives it the
+# smallest 64-bit integer, which the first V0.12 version returned from epoch_s and epoch_ms and floor-divided in epoch_min and
+# epoch_day into large negative minute and day numbers that mean nothing (and lib._day(NaT), so a loader's window start, became a day
+# number before every stored day). An integer array cannot hold a missing value, so epoch_s now raises ValueError on any NaT, and
+# with it every helper built on it (epoch_ms, epoch_min, epoch_day, _day). A caller with stamps that may be missing masks them first
+# (as r3_record does for the open lots' day1). V0.11's raw conversions returned the same meaningless integers without an error.
 def epoch_s(idx):
     """integer epoch seconds (UTC) of a time index or time stamp, whatever its resolution (s, ms, us, ns) or time zone; a sub-second
-    part is floored. epoch_s(idx) = idx.as_unit('s').asi8 (PREREG-2 section 3); a scalar input gives an int."""
-    i, sc = _as_dtindex(idx); v = i.as_unit('s').asi8.astype(np.int64)
+    part is floored. epoch_s(idx) = idx.as_unit('s').asi8 (PREREG-2 section 3); a scalar input gives an int. A missing stamp (NaT)
+    raises ValueError (see the comment above)."""
+    i, sc = _as_dtindex(idx)
+    if i.hasnans: raise ValueError(f'a missing time stamp (NaT) has no epoch value: {int(np.sum(np.asarray(i.isna())))} of {len(i)} stamps are missing; mask them before the conversion')
+    v = i.as_unit('s').asi8.astype(np.int64)
     return int(v[0]) if sc else v
 
 def epoch_ms(idx):
     """integer epoch milliseconds (UTC), for the public APIs that take or return millisecond stamps; floored like epoch_s. Built on
     epoch_s: the whole seconds from epoch_s plus the sub-second part (the stamp minus its floor to the second, a Timedelta) in whole
     milliseconds, so it reads no raw integer view (L2 fix round of R1, PREREG-2 section 3: one time-unit helper; the systemic fix of
-    V0.11 deviations D-B1-16, D-B10-3, D-D3-9, D-D9-10, D-D10-12)"""
-    i, sc = _as_dtindex(idx); s = np.asarray(epoch_s(i), np.int64)
+    V0.11 deviations D-B1-16, D-B10-3, D-D3-9, D-D9-10, D-D10-12). A missing stamp (NaT) raises ValueError, through epoch_s."""
+    i, sc = _as_dtindex(idx); s = np.asarray(epoch_s(i), np.int64)        # raises on NaT, so the remainder below has no missing value
     u = i.tz_convert('UTC') if i.tz is not None else i            # floor in UTC (no daylight-saving ambiguity)
-    nat = np.asarray(u.isna())
-    rem = np.asarray(((u - u.floor('s')) // pd.Timedelta(milliseconds=1)).fillna(0), np.int64) if nat.any() else np.asarray((u - u.floor('s')) // pd.Timedelta(milliseconds=1), np.int64)
-    v = s * 1000 + rem
-    if nat.any(): v[nat] = np.iinfo(np.int64).min                 # NaT as the raw view gives it
+    v = s * 1000 + np.asarray((u - u.floor('s')) // pd.Timedelta(milliseconds=1), np.int64)
     return int(v[0]) if sc else v
 
 def epoch_min(idx):
-    """integer epoch minutes (UTC), floored: the store's minute numbering (em)"""
+    """integer epoch minutes (UTC), floored: the store's minute numbering (em); a missing stamp (NaT) raises ValueError (epoch_s)"""
     v = epoch_s(idx); return v // 60
 
 def epoch_day(idx):
-    """integer epoch days (UTC), floored: the store's day numbering"""
+    """integer epoch days (UTC), floored: the store's day numbering; a missing stamp (NaT) raises ValueError (epoch_s)"""
     v = epoch_s(idx); return v // 86400
 
 def T(x):

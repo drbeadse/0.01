@@ -82,6 +82,44 @@ def _ma(e, h):
     if h <= 1: return e
     c = np.cumsum(np.r_[0., e]); return (c[h:] - c[:-h]) / np.sqrt(h)
 
+# ------------------------------------------------------------------ the zero-variance and dust convention in the power worlds
+# V0.12 fix (PREREG-2 L2-11, "one convention", and section 3's systemic fix; V0.11 deviations D-D5-3, D-D5-4 and D-D12-7; L2 completion
+# round of R1, the R1 verifier's finding 11): the power worlds' own t statistics had kept V0.11's handling. _lrv_t and _dcvar_t floored
+# the variance at 1e-300, so a near-constant difference got a t of 1e14 or more and float noise a t from rounding (the defect D-D5-4
+# names in fixedb_t); sim_crash's t, sim_ratio's log-ratio t and sim_mae's t used `SD > 0 else 0`, which also read a missing value as
+# t = 0. They now follow lib_stats' convention through lib_stats' own functions (dust, all_dust, loss_diff, conv_t):
+#   * abs(d) < 1e-12 is 0 in the series a statistic tests;
+#   * identical series (every value dust) are `constant`: t undefined (NaN), p = 1;
+#   * a variance per observation <= 1e-18 gives t = 0 (lib_stats flags it `var_floor`; here the 0 is the flag);
+#   * missing data (a NaN, fewer than two values) give NaN, never 0 (lib_stats' rule since the L2 fix round of R1).
+# On an ordinary series each statistic keeps V0.11's own formula, so its value is V0.11's bit for bit, unless the series holds a
+# nonzero value below 1e-12, which the convention sets to 0 first (as fixedb_t does on the other branch of money_conditions).
+# The pass rules: a rule of this file on a t statistic is `t >= c`, and one on a p-value is `p < c`. An undefined statistic (NaN:
+# `constant`, whose p is 1, or missing data) must never meet one, and V0.11's tests `t < c` and `p >= c` are both False for NaN, so
+# each such rule is written through _below and _not_below, which read NaN as "rule not met". lib_stats' own statistics return NaN
+# for `constant` since L2-11 (dm_hln's stat and fixedb_t's t reach the rules of sim_mean, sim_prob, sim_cov, money_conditions and
+# sim_fallback). V0.11's lib_stats gave such a series t = 0, which failed `t < c`; with L2-11's NaN the unchanged `t < c` let a world
+# of identical forecasts pass a t hurdle in the first V0.12 version (tests_l2/test_r1.py, L2-11-power, shows the three versions).
+# For a finite statistic both forms decide exactly as V0.11's comparisons did.
+def _below(t, c):
+    """True if the statistic t does not meet the pass rule t >= c: t is below c, or undefined (NaN)"""
+    return not (t >= c)
+
+def _not_below(p, c):
+    """True if the p-value p does not meet the pass rule p < c: p is at least c, or undefined (NaN)"""
+    return not (p < c)
+
+def _conv_t(var, v011, const=False):
+    """the t of a power-world statistic under lib_stats' convention (LS.conv_t decides): NaN if the tested series is `constant`
+    (const) or the variance per observation var is NaN, 0.0 if var <= LS.VAR_MIN, else v011(), V0.11's own formula for that statistic"""
+    t, floored = LS.conv_t(1., var, 1., const)
+    return t if (floored or t != t) else v011()
+
+def _iid_t(x):
+    """t of the mean of a series with its sample SD (ddof 1): sim_crash's statistic (V0.11: x.mean() / s * sqrt(n) if s > 0 else 0)"""
+    x = LS.dust(x); n = len(x); s = x.std(ddof=1) if n > 1 else np.nan
+    return _conv_t(s * s, lambda: x.mean() / s * np.sqrt(n), LS.all_dust(x))
+
 # ------------------------------------------------------------------ simulators
 def dm_t(d, h):
     r = LS._dm_hln(d, h); return r['stat'], r['p_one']
@@ -96,10 +134,11 @@ def sim_mean(A, delta, rng):
             e = _std_draw('qlike_diff', n + hz - 1, rng); d = delta + A['sigma_rel'] * _ma(e, hz)
             t, p = dm_t(d, hz); g = d.mean()
             if A.get('gain_bar') is not None and g < A['gain_bar']: ok = False
-            if A.get('p_bar') is not None and p >= A['p_bar'] / A.get('holm_m', 1): ok = False
-            if A.get('t_min') is not None and t < A['t_min']: ok = False
-            if A.get('hurdle') and t < A['hurdle']: ok = False
-            if cm is not None and W.get('stepm', True) and t < cm: ok = False
+            # V0.12 (L2-11; D-D5-3, D-D5-4): the rules through _below / _not_below, so an undefined t or p (NaN) never passes
+            if A.get('p_bar') is not None and _not_below(p, A['p_bar'] / A.get('holm_m', 1)): ok = False
+            if A.get('t_min') is not None and _below(t, A['t_min']): ok = False
+            if A.get('hurdle') and _below(t, A['hurdle']): ok = False
+            if cm is not None and W.get('stepm', True) and _below(t, cm): ok = False
             if not ok: return False
     for k in ('s3', 'second_venue'):
         if A.get(k):
@@ -136,10 +175,11 @@ def sim_prob(A, delta, rng):
         if A.get('score', 'bss') == 'bss': d = (c - y) ** 2 - (p - y) ** 2; ref = np.mean((c - y) ** 2)
         else: d = LS.log_score(p, y) - LS.log_score(c, y); ref = np.mean(-LS.log_score(c, y))
         t, pv = dm_t(d, 1)
-        if A.get('p_bar') is not None and pv >= A['p_bar'] / A.get('holm_m', 1): return False
+        # V0.12 (L2-11; D-D5-3, D-D5-4): the rules through _below / _not_below, so an undefined t or p (NaN) never passes
+        if A.get('p_bar') is not None and _not_below(pv, A['p_bar'] / A.get('holm_m', 1)): return False
         if A.get('gain_bar') is not None and d.mean() / ref < A['gain_bar']: return False
-        if A.get('hurdle') and t < A['hurdle']: return False
-        if cm is not None and t < cm: return False
+        if A.get('hurdle') and _below(t, A['hurdle']): return False
+        if cm is not None and _below(t, cm): return False
     if A.get('extra_prob'): return rng.random() < A['extra_prob']
     return True
 
@@ -151,19 +191,19 @@ def sim_crash(A, delta, rng):
         lp0 = np.log(p0 / (1 - p0)); p_true = 1 / (1 + np.exp(-(lp0 + (0. if mirror else beta) * F))); y = (rng.random(n) < p_true).astype(float)
         p_arm = 1 / (1 + np.exp(-(lp0 + beta * F))); base = np.full(n, p0)
         return LS.log_score(p_arm, y) - LS.log_score(base, y), p_arm, y
-    def tstat(x): s = x.std(ddof=1); return x.mean() / s * np.sqrt(len(x)) if s > 0 else 0.
+    tstat = _iid_t                 # V0.12 (L2-11; D-D5-3, D-D5-4): the convention (V0.11: `s > 0 else 0`); the rules below through _below
     ok = True
     if A.get('pooled'):           # B1.1 (i), B1.2: pooled traditional Delta log-score, CI excluding 0 (Holm over the batch's pooled tests)
         n, p0 = A['pooled']; d, _, _ = sample(n, p0); t = tstat(d)
         zc = sst.norm.ppf(1 - .025 / A.get('holm_m', 1))
-        if t < zc: return False
+        if _below(t, zc): return False
         if A.get('mirror'):
             dm_, _, _ = sample(n, A.get('mirror_rate', p0), mirror=True); dd = d - dm_
-            if tstat(dd) < 1.96: return False
+            if _below(tstat(dd), 1.96): return False
     for (n, p0) in A.get('btc', []):   # BTC windows
         d, pa, y = sample(n, p0)
         if A.get('btc_ci'):
-            if tstat(d) < 1.96: return False
+            if _below(tstat(d), 1.96): return False
         elif d.mean() <= 0: return False
         if A.get('calib'):
             try: cs = LS._calib_slope(pa, y)
@@ -171,7 +211,7 @@ def sim_crash(A, delta, rng):
             if not (.7 <= cs['slope'] <= 1.3) or cs['ci90'][1] < 1 or cs['ci90'][0] > 1: return False
     if A.get('pooled_hurdle'):
         n = sum(x[0] for x in A['btc']); p0 = np.mean([x[1] for x in A['btc']]); d, _, _ = sample(n, p0)
-        if tstat(d) < A['pooled_hurdle']: return False
+        if _below(tstat(d), A['pooled_hurdle']): return False
     for (n, p0) in A.get('same_sign', []):
         d, _, _ = sample(n, p0)
         if d.mean() <= 0: return False
@@ -207,8 +247,9 @@ def sim_ratio(A, delta, rng):
             if A.get('min_events') and y.sum() < A['min_events']: return False
             if A.get('poisson') and y.sum() < 20 and LS.exact_poisson_lower(int(y.sum())) / pred.sum() <= 1: return False
             if A.get('hurdle'):
-                lr = np.log(np.maximum(bs, 1e-9)); t = np.log(max(r, 1e-9)) / lr.std() if lr.std() > 0 else 0
-                if t < A['hurdle']: return False
+                # V0.12 (L2-11; D-D5-3, D-D5-4): the log-ratio t under the convention (V0.11: `lr.std() > 0 else 0`), the rule through _below
+                lr = np.log(np.maximum(bs, 1e-9)); sd = lr.std(); t = _conv_t(sd * sd, lambda: np.log(max(r, 1e-9)) / sd)
+                if _below(t, A['hurdle']): return False
     return True
 
 def sim_slope(A, delta, rng):
@@ -255,7 +296,9 @@ def sim_mae(A, delta, rng):
     """B5.1 D_nf: out-of-sample MAE of the drift model >= 10% lower than the constant's on the held-out events (Holm over 4); delta = the
     true MAE reduction; absolute errors t(4), the model's errors (1 - delta) x the constant's times a lognormal factor (SD 0.3)"""
     n = A['n']; e0 = np.abs(rng.standard_t(4, n)); e1 = (1 - delta) * e0 * np.exp(.3 * rng.standard_normal(n) - .045)
-    g = 1 - e1.mean() / e0.mean(); d = e0 - e1; sd = d.std(ddof=1); t = d.mean() / (sd / np.sqrt(n)) if sd > 0 else 0.
+    # V0.12 (L2-11; D-D5-3, D-D5-4): the differential through LS.loss_diff (dust) and its t under the convention (V0.11: `sd > 0 else 0`);
+    # an undefined t gives an undefined p, which fails the rule
+    g = 1 - e1.mean() / e0.mean(); d = LS.loss_diff(e0, e1); sd = d.std(ddof=1); t = _conv_t(sd * sd, lambda: d.mean() / (sd / np.sqrt(n)), LS.all_dust(d))
     return bool(g >= A['bar'] and (1 - sst.t.cdf(t, n - 1)) * A.get('holm_m', 1) < .05)
 
 def sim_ibs(A, delta, rng):
@@ -305,8 +348,8 @@ def sim_cov(A, delta, rng):
                 if A.get('ni_margin') is not None:
                     if not (-(d.mean()) + 1.645 * d.std(ddof=1) / np.sqrt(n) <= A['ni_margin']): return False
                 else:
-                    if p >= .05: return False
-                    if cm is not None and t < cm: return False
+                    if _not_below(p, .05): return False        # V0.12 (L2-11; D-D5-3, D-D5-4): an undefined p or t (NaN) never passes
+                    if cm is not None and _below(t, cm): return False
         if A.get('yearly_cov'):                             # daily arm: coverage error <= 2 points every year
             for _ in range(int(round(n / 365))):
                 if abs((rng.random(365) < .8).mean() - .8) > .02: return False
@@ -322,15 +365,21 @@ def _cvar_if(r, a=.05):
     return (r * I - q * (I - a)) / a - es, es
 
 def _dcvar_t(ra, rb, lag=10):
-    """t of CVaR_a - CVaR_b with the influence-function HAC SE (Bartlett, lag 10)"""
-    ia, ea = _cvar_if(ra); ib, eb = _cvar_if(rb); x = ia - ib; n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
+    """t of CVaR_a - CVaR_b with the influence-function HAC SE (Bartlett, lag 10). V0.12 (L2-11; V0.11 deviations D-D5-3, D-D5-4): the
+    convention (V0.11 floored the variance of the influence-function difference at 1e-300): identical arms (every ra - rb dust) are
+    `constant`, t NaN; a variance per observation <= 1e-18 (for example arms that differ by a fixed amount every day, whose
+    influence functions are equal) gives t = 0; otherwise V0.11's t"""
+    ia, ea = _cvar_if(ra); ib, eb = _cvar_if(rb); x = LS.dust(ia - ib); n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
     for k in range(1, lag + 1): v += 2 * (1 - k / (lag + 1)) * np.dot(xc[k:], xc[:-k]) / n
-    return (ea - eb) / np.sqrt(max(v, 1e-300) / n), ea, eb
+    return _conv_t(v, lambda: (ea - eb) / np.sqrt(v / n), LS.all_dust(np.asarray(ra, float) - np.asarray(rb, float))), ea, eb
 
 def _lrv_t(x, lag=10):
-    x = np.asarray(x, float); n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
+    """t of the mean with the Bartlett HAC variance (lag 10). V0.12 (L2-11; V0.11 deviations D-D5-3, D-D5-4): the convention (V0.11
+    floored the variance at 1e-300): an all-dust series is `constant`, t NaN; a variance per observation <= 1e-18 gives t = 0;
+    otherwise V0.11's t"""
+    x = LS.dust(x); n = len(x); xc = x - x.mean(); v = np.dot(xc, xc) / n
     for k in range(1, lag + 1): v += 2 * (1 - k / (lag + 1)) * np.dot(xc[k:], xc[:-k]) / n
-    return x.mean() / np.sqrt(max(v, 1e-300) / n)
+    return _conv_t(v, lambda: x.mean() / np.sqrt(v / n), LS.all_dust(x))
 
 def _money_draw(n, rng, noise='gate', scale=1.):
     """benchmark returns and tracking noise drawn jointly (same bootstrap blocks)"""
@@ -368,8 +417,9 @@ def money_conditions(A, ra, rb, rng, delta):
         if lb < -.1 * abs(rb.mean()): return False
     d = np.minimum(rb, 0) ** 2 - np.minimum(ra, 0) ** 2; td = LS._fixedb_t(d)['t'] if len(d) < 6000 else _lrv_t(d)
     m = A.get('fam_m', 1)
-    if m > 1 and A.get('spa', True) and td < c_max(m, .10): return False
-    if m > 1 and td < c_max(m, .05): return False
+    # V0.12 (L2-11; D-D5-3, D-D5-4): through _below: fixedb_t's t is NaN for a `constant` differential, which must not pass
+    if m > 1 and A.get('spa', True) and _below(td, c_max(m, .10)): return False
+    if m > 1 and _below(td, c_max(m, .05)): return False
     return True
 
 def sim_money(A, delta, rng):
@@ -480,7 +530,7 @@ def sim_fallback(A, delta, rng):
     for W in A['windows']:
         n = W['n']; _, eps = _money_draw(n, rng, 'gate', A.get('noise_scale', 1.)); d = delta / 100 / 365 + (eps - eps.mean())
         t = LS._fixedb_t(d)['t']
-        if t < 3.8 or d.mean() * 365 * 100 < .5 * A['gap']: return False
+        if _below(t, 3.8) or d.mean() * 365 * 100 < .5 * A['gap']: return False          # V0.12 (L2-11; D-D5-3, D-D5-4): an undefined t never passes
         if A.get('holm_m', 1) > 1 and (1 - sst.norm.cdf(t)) * A['holm_m'] >= .05: return False
         m = LS.sr_moments(d)
         if LS.dsr(m['sr'], m['n'], DSR_N['F_FALLBACK'], m['skew'], m['kurt'], 1. / m['n']) < .95: return False

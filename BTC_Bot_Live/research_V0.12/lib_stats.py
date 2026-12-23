@@ -261,9 +261,22 @@ def _fb_load():
     except Exception: return {}
 
 def _fb_save(C):
-    os.makedirs(os.path.dirname(_FB_CACHE), exist_ok=True); tmp = _FB_CACHE + '.tmp'
-    with open(tmp, 'w') as f: json.dump(C, f, indent=1)
-    os.replace(tmp, _FB_CACHE)
+    """add the tables in C to the cache file. V0.12 fix (L2-13; V0.11 deviation D-L4; L2 completion round of R2, the R2 verifier's finding
+    8): the first V0.12 version wrote every save through the one name <cache>.tmp and then renamed it (V0.11's fixedb_cv_sim wrote
+    straight into the cache file, which two writers cannot share either). Two workers that both found a table missing (cache/ is not
+    in the repository, so every worker of a fresh checkout does) wrote through the same file: the second rename raised
+    FileNotFoundError, which ends that worker's run, and the cache could be left as broken JSON, which _fb_load reads as an empty
+    cache. Now each save writes its own temporary file (process id and a random suffix, so two threads of one process differ too) and
+    renames it onto the cache, which replaces the file in one step; just before writing it reads the cache again and keeps every
+    table another worker saved meanwhile. A table lost in the short time between that read and the rename is only simulated again
+    later (same seed, same values). The temporary file is removed if the save fails."""
+    os.makedirs(os.path.dirname(_FB_CACHE), exist_ok=True); tmp = f'{_FB_CACHE}.{os.getpid()}.{os.urandom(6).hex()}.tmp'
+    cur = _fb_load(); cur.update(C)
+    try:
+        with open(tmp, 'w') as f: json.dump(cur, f, indent=1)
+        os.replace(tmp, _FB_CACHE)
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
 
 def _fb_abs_t(kernel, b, reps, T, seed):
     """|t| of `reps` simulated fixed-b t statistics of a mean: iid N(0, 1) paths of T steps, M = b T, generated in chunks of 4,000 paths
@@ -294,7 +307,8 @@ def fixedb_table(kernel='bartlett', b=.1, reps=FB_REPS, T=FB_STEPS, seed=FB_SEED
     '<kernel>|<b>|<reps>|<steps>|<seed>|v012'; cache=False computes without reading or writing the cache. The quantiles are V0.11's
     (np.quantile of the |t| values and their negatives, one call per level), so V0.11's cached tables are reproduced at its seeds.
     PREREG-2 uses the Bartlett kernel at b = 0.1; another b or kernel is simulated on first use with the same settings (the QS lag form
-    is slow at these settings)."""
+    is slow at these settings). A batch that starts worker processes calls fixedb_table() once before it starts them, so that no
+    worker simulates the table (about 30 s each on a fresh checkout); concurrent saves are safe either way (_fb_save)."""
     key = f'{kernel}|{b}|{reps}|{T}|{seed}|v012'
     if cache:
         rec = _FB_MEMO.get((_FB_CACHE, key)) or _fb_load().get(key)
@@ -312,8 +326,10 @@ def fixedb_table(kernel='bartlett', b=.1, reps=FB_REPS, T=FB_STEPS, seed=FB_SEED
     return rec
 
 def fixedb_cv_sim(kernel='bartlett', b=.1, reps=FB_REPS, T=FB_STEPS, seed=FB_SEED):
-    """quantiles {level: value} (levels FB_LEVELS) of the simulated fixed-b distribution of the t statistic of a mean (fixedb_table;
-    V0.12 defaults: the primary table of L2-13); the distribution is symmetric"""
+    """quantiles {level: value} (levels FB_LEVELS) of the simulated fixed-b distribution of the t statistic of a mean (fixedb_table);
+    the distribution is symmetric. V0.12 fix (L2-13; V0.11 deviation D-L4): the defaults are the primary table of L2-13 (seed FB_SEED
+    from PREREG-2's seed table, FB_REPS paths of FB_STEPS steps); V0.11's defaults were its own seed 7 with 200,000 paths of 500 steps,
+    and its fixedb_t took the critical value from the recollected polynomial instead (the comment above _FB_CACHE)"""
     rec = fixedb_table(kernel, b, reps, T, seed)
     return {float(lv): float(v) for lv, v in zip(rec['levels'], rec['q'])}
 

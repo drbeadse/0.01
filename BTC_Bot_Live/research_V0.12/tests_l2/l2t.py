@@ -4,7 +4,11 @@ research_V0.12: no network, nothing written outside research_V0.12/cache (develo
 Contents: the path set-up (python -I adds neither the script's folder nor the working folder), the result lines, the four index
 resolutions and the four-resolution test registry (L2-19), a fake minute store (synthetic data only; the real store is opened only by
 tests that need it, through the snapshot), and a read-only loader of single V0.11 functions (their source, executed in a namespace of
-the test's choosing, for before/after and identity checks; research_V0.11 is never imported as a package and never written)."""
+the test's choosing, for before/after and identity checks; research_V0.11 is never imported as a package and never written).
+Added by the completion round of the R1 and R2 fix rounds: seed_child (integer seeds derived from the seed table, D-V12-L2-5),
+Results.s3_only (how an S3 check reports outside the acceptance run, D-V12-L2-1), Results.LAST (the rows of the last run of each
+test file, for a caller in the same process), and snapshot_verified with the hash check inside snapshot_ready (the A8 analogue
+before any check uses the snapshot)."""
 import ast, json, os, shutil, sys, time, traceback
 
 T_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -29,13 +33,26 @@ def rngs(n):
     """n independent generators from the seed-table seed (SeedSequence children)"""
     return [np.random.default_rng(s) for s in np.random.SeedSequence(SEED).spawn(n)]
 
+def seed_child(*key):
+    """an integer seed for a draw inside a statistic that takes `seed=` and builds its own generator (a bootstrap): the first 32-bit word
+    of SeedSequence(SEED, spawn_key=key), so the draw descends from the seed-table seed of batch L2's shared inputs (PREREG-2 2.8: every
+    random draw of this program; owner-session decision D-V12-L2-5: every new draw of the L2 tests uses the seed table). SEED + k is not
+    used for this: 20262223 to 20262227 are the seed-table seeds of L2.C's calibration and size studies, of L2.N and of L2.F. Keys
+    (1, item, k) are sub-batch R1's namespace (R2's fixtures use (2, item, k))."""
+    return int(np.random.SeedSequence(SEED, spawn_key=tuple(int(v) for v in key)).generate_state(1)[0])
+
 
 # ------------------------------------------------------------------ result lines
+S3_NOT_RUN = 'not run here (S3 check, acceptance run only)'      # how an S3 check reports outside the acceptance run (D-V12-L2-1)
+
 class Results:
+    LAST = {}            # tag -> the Results of the last run of that test file in this process (an in-process caller, the acceptance run, reads its rows)
+
     def __init__(self, tag, only=None, skip=None):
         """only / skip: check ids to run alone or to leave out (development runs: python3 -I tests_l2/<file>.py -k=<id>,<id> or -x=<id>);
         a check that is left out is neither run nor recorded"""
         self.tag = tag; self.rows = []; self.t0 = time.time(); self.only = set(only or ()); self.skip = set(skip or ())
+        Results.LAST[tag] = self
 
     def wanted(self, cid):
         return (not self.only or cid in self.only) and cid not in self.skip
@@ -51,6 +68,13 @@ class Results:
 
     def deferred(self, cid, desc, why):
         return self.add(cid, 'DEFERRED', desc, why)
+
+    def s3_only(self, cid, desc, why=''):
+        """a registered check that needs S3 data (rows dated 2025-12-09 or later), outside the acceptance run (owner-session decision
+        D-V12-L2-1 items 1, 2 and 4): it is not run here. Its line says 'not run here (S3 check, acceptance run only)' and has the
+        status DEFERRED, never PASS; it runs once, in the final acceptance run, which names its batch (--s3-batch=<batch>) after
+        lib.register().vault_open(<batch>) has written that batch's vault_open line."""
+        return self.add(cid, 'DEFERRED', desc, S3_NOT_RUN + (': ' + why if why else ''), s3_only=True)
 
     def run(self, cid, desc, fn):
         """fn() -> (bool, detail); an exception is a FAIL with its last trace lines"""
@@ -348,8 +372,35 @@ def load_v011_module(fname, modname):
     spec.loader.exec_module(m); return m
 
 
-def snapshot_ready(kind='store'):
+class SnapshotMismatch(RuntimeError):
+    """the app snapshot does not match out/app_snapshot.sha256: no check may use it"""
+
+_SNAP_OK = {}
+
+def snapshot_verified(refresh=False):
+    """(ok, detail) of the A8 analogue's hash check on the snapshot in lib.SNAP: every file of the snapshot hashes to its line in
+    out/app_snapshot.sha256 and none is missing or extra (what lib.check_snapshot asserts for a batch script). Remembered per snapshot
+    folder for the process (refresh=True recomputes)."""
+    key = os.path.abspath(lib.SNAP)
+    if refresh or key not in _SNAP_OK:
+        # by file name inside the snapshot folder (the hash list names the files as cache/app_snapshot/<name>), so that a test can
+        # point lib.SNAP at a changed copy and see the check refuse it
+        want = {os.path.basename(k): v for k, v in lib.read_hash_file(lib.SNAP_HASHES).items()} if os.path.isfile(lib.SNAP_HASHES) else {}
+        have = {os.path.basename(k): v for k, v in lib.snapshot_files(lib.SNAP).items()} if os.path.isdir(lib.SNAP) else {}
+        bad = sorted(p for p in set(want) | set(have) if want.get(p) != have.get(p))
+        _SNAP_OK[key] = (bool(want) and not bad, f'{len(have)} files of the snapshot against the {len(want)} lines of out/app_snapshot.sha256: missing, extra or changed {bad[:6]}')
+    return _SNAP_OK[key]
+
+def snapshot_ready(kind='store', verify=True):
     """True once L2-16 has built research_V0.12/cache/app_snapshot with the modules a check needs: 'store' (histstore and tf28, for
-    the real minute store) or 'venue' (also replayvenue and livebot, for A10 and A10b)"""
+    the real minute store) or 'venue' (also replayvenue and livebot, for A10 and A10b); False while they are not there (the check is
+    then DEFERRED). L2 completion round of R1 (the R1 verifier's finding 10: the real-store checks call lib.store() directly, and this
+    function looked only at whether the files exist): when the files are there, the snapshot must also match its hashes
+    (snapshot_verified, the A8 analogue's hash check) before any check uses a module of it; if it does not, SnapshotMismatch is
+    raised, so a check on a changed snapshot fails loudly: it is never deferred and never passes."""
     need = ('histstore.py', 'tf28.py') + (('replayvenue.py', 'livebot.py') if kind == 'venue' else ())
-    return all(os.path.isfile(os.path.join(lib.SNAP, f)) for f in need)
+    if not all(os.path.isfile(os.path.join(lib.SNAP, f)) for f in need): return False
+    if verify:
+        ok, det = snapshot_verified()
+        if not ok: raise SnapshotMismatch(f'the app snapshot differs from out/app_snapshot.sha256 ({det}): no check may use it')
+    return True
