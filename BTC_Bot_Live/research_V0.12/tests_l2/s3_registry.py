@@ -84,6 +84,7 @@ REGISTRY = {
     'lib.check_register': ('not data', 'the first bytes of the register'),
     'lib.Register.own_rows': ('not data', 'the first bytes of the register file (is it the V0.11 copy plus appends?)'),
     'lib.register_prefix_rows': ('not data', 'the V0.11 prefix of the register'),
+    'lib.earlier_trials': ('not data', 'the counts of the earlier trials (out/L2_earlier_trials.json, K13)'),
     'lib.audit_raw_calls': ('not data', 'Python source of the running batch script'),
     'lib._dl_log': ('not data', 'appends a line to the download log'),
     'lib.replay_book': ('via', 'minutes and quotes of the caller\'s window', ('minutes', 'cex_quotes')),

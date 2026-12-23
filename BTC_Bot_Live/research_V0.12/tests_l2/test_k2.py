@@ -30,8 +30,8 @@ L2-13); A4 passes when every other part holds as V0.11 wrote it and fixedb_t's c
 K2-S3-dry runs the code of every S3 check with no vault open, on the days before S3 (D-V12-L2-1 item 4), so that it is verified before
 its one real run. A check whose data V0.11 asked for without a window (A3c, A10, A1's second function) is refused before anything is
 read; A3c and A10 then run with lib's loaders ended at 2025-12-09 for them, the others on what lib's guard leaves. A1's second function
-builds the engine inputs from every stored minute; its code was tried once on minutes and Coin Metrics rows cut at the end of S2 (a
-development run of the last fix round, cache/dev/k2/a1hook_rehearsal.py). V0.11's functions also read stored files directly (rv.csv,
+builds the daily model from every stored minute: it runs on minutes and Coin Metrics rows cut at the end of S2, by the frozen build's own
+cut (added by the acceptance step; the last fix round had tried it once outside this file). V0.11's functions also read stored files directly (rv.csv,
 cm_btc.csv, the two reference files): the harness gives them a pandas whose read_csv and read_pickle drop the rows dated 2025-12-09 or
 later unless the vault is open (GuardedPandas; K2-guard).
 
@@ -309,6 +309,10 @@ def t_dry(R):
                 with patched(lib, 'frame', lambda name, day0=None, day1=None, **k: frame0(name, day0, day1 or z, **k)): go('A3c to 2025-12-08', c_a3('A3c'))
             L1 = a5_study(REG_KEY); go('A10', c_a10)
             with patched(lib, 'cex_quotes', lambda day0=None, day1=None, **k: quotes0(day0, day1 or z, **k)), patched(lib, 'replay_book', lambda a, b, **k: book0(a, min(b, z), **k)): go('A10 to 2025-12-08', c_a10)
+            # A1's second function (added by the acceptance step): reduced_inputs' rebuild on minutes and on-chain rows cut before S3 by the frozen build's own cut, beside the cut inputs; the store's guard stays closed
+            V = LE.W7.V; build0, minutes0, base = V.build, lib.minutes, LE.inputs()
+            with patched(V, 'build', lambda hist, latest, cm, cut=None, tfs=(): build0(hist, latest, cm, z, tfs)), patched(lib, 'minutes', lambda *a, **k: minutes0(None, z)), patched(LE, 'inputs', lambda: base), patched(LE, '_vault', lambda: 'dry run'):
+                go('A1, the second function to 2025-12-08', lambda k: (call('A1_value_percentile_hook', k)['ok'], '', None))
         shutil.rmtree(cdir, ignore_errors=True)
         ran = {k: v[1] for k, v in out.items() if v[0] == 'ran'}; refused_ = sorted(k for k, v in out.items() if v[0] == 'S3Refused')
         n2, s2 = NOTES['A2']; fewer = dict(A2=[b - a for a, b in zip(n2, s2)], A3=st['A3']['common_days'] - NOTES['A3'], A3b=st['A3b']['h1_n'] - NOTES['A3b'], A3c=st['A3c']['common_days'] - NOTES['A3c'])
@@ -318,7 +322,7 @@ def t_dry(R):
         # every request that reached the snapshot's Store names its last day (exclusive), at or before 2025-12-09; no last_min
         at = {'m1': 1, 'alt': 2, 'frame': 2}; ends = [c[1][at[c[0]]] if c[0] in at and len(c[1]) > at[c[0]] else ('minute', c[1][2] if len(c[1]) > 2 else None) if c[0] == 'bars' else None for c in calls]
         late = [e for e in ends if e is None or (isinstance(e, tuple) and (e[1] is None or e[1] > l2t.S3_DAY * 1440)) or (not isinstance(e, tuple) and int(e) > l2t.S3_DAY)]; days = [int(e) for e in ends if e is not None and not isinstance(e, tuple)]
-        ok = (all(ran.values()) and sorted(ran) == ['A1', 'A10 to 2025-12-08', 'A2', 'A2b', 'A3', 'A3b', 'A3c to 2025-12-08'] and refused_ == ['A1, the second function', 'A10', 'A3c'] and fewer == dict(A2=[365, 365], A3=365, A3b=365, A3c=365)
+        ok = (all(ran.values()) and sorted(ran) == ['A1', 'A1, the second function to 2025-12-08', 'A10 to 2025-12-08', 'A2', 'A2b', 'A3', 'A3b', 'A3c to 2025-12-08'] and refused_ == ['A1, the second function', 'A10', 'A3c'] and fewer == dict(A2=[365, 365], A3=365, A3b=365, A3c=365)
               and NOTES['A2b']['max_diff'] == 0. and NOTES['A2b']['others_differ'] == 0
               and a5 and full and wrong and not late and lib.s3_batch() is None)
         return ok, (f"no vault open: {sorted(ran)} run on the days to 2025-12-08 and hold by V0.11's own rules {ran}; {refused_} ask for S3 and are refused before anything is read; days fewer than V0.11's stored counts {fewer}; A2b's fields equal "

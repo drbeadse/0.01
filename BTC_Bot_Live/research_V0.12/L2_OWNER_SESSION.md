@@ -164,6 +164,8 @@ These answers are the owner's session's; like every decision in this file they a
 
 **The S3 guard, for the last fix round (findings A-3, B-1 and B-4).** A vault line opens S3 for the reads it was written for, and for nothing else. `L2` was written for the repair-phase reads: it is closed, and `lib.s3_open` refuses it. A batch whose run has ended is marked as used and is refused afterwards; a later round that reads S3 again needs its own line. A synthetic opening (a throw-away register) reaches synthetic data only: no loader of real files accepts it. One list of allowed batches serves every test file.
 
+**How many of L2's checks count in L2.C's K (after the acceptance run of 2026-12-23).** Item 6 of D-V12-L2-1 counts every identity check of L2 that reads S3 once. `out/L2_accept.json` counts the ten of the acceptance run (`s3.count_in_k`). One more belongs to them: L2-1 (d), which read the S3 months of the cached klines in the repair phase, under the line `vault opened: research_V0.12 L2`, and which since D-V12-L2-14 opens no such file. L2.C adds it, so L2 contributes 11, and prints both parts. The other reads of the repair phase (L2-2b, A10 and the engine inputs) are the computations that the acceptance run repeated under L2-2b, A10 and A1, and are not counted a second time. This applies an existing decision; it is not a new deviation.
+
 ## Entries added by L2 steps
 
 A step that departs from PREREG-2 in any other way appends an entry here (next free id `D-V12-L2-<n>`: what, why, effect) and returns it in its result.

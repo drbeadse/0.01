@@ -1,0 +1,1638 @@
+{
+ "item": "K13: the earlier trials outside V0.11's register (PREREG-2 2.9), rebuilt from the app snapshot",
+ "lists": {
+  "harvest": {
+   "count": 22,
+   "rows": {
+    "R3": 1,
+    "R3b": 3,
+    "R8": 1,
+    "R18x": 1,
+    "R19": 1,
+    "R18e": 1,
+    "R28": 1,
+    "R30": 1,
+    "M31": 1,
+    "R33": 1,
+    "R34": 1,
+    "R42": 1,
+    "R51": 4,
+    "R57": 1,
+    "R59": 1,
+    "R61": 1,
+    "R63": 1
+   },
+   "listed": 28,
+   "same_rows_as_2_9": true,
+   "same_counts_as_2_9": true,
+   "planning": 22,
+   "equal": true
+  },
+  "band_range": {
+   "count": 6,
+   "rows": {
+    "R24": 1,
+    "R24b": 1,
+    "R25": 1,
+    "R25b": 1,
+    "R53": 1,
+    "R62": 1
+   },
+   "listed": 14,
+   "same_rows_as_2_9": true,
+   "same_counts_as_2_9": true,
+   "planning": 6,
+   "equal": true
+  },
+  "volatility": {
+   "count": 1,
+   "rows": {
+    "R62": 1
+   },
+   "listed": 6,
+   "same_rows_as_2_9": true,
+   "same_counts_as_2_9": true,
+   "planning": 1,
+   "equal": true
+  },
+  "execution": {
+   "count": 1,
+   "rows": {
+    "F3": 1
+   },
+   "listed": 1,
+   "same_rows_as_2_9": true,
+   "same_counts_as_2_9": true,
+   "planning": 1,
+   "equal": true
+  },
+  "direction": {
+   "count": 1353,
+   "rows": {
+    "lab": 386,
+    "R10": 2,
+    "R12": 1,
+    "R12d": 2,
+    "R12e": 1,
+    "R40": 3,
+    "R41": 1,
+    "R41x": 8,
+    "R48": 4,
+    "R49": 1,
+    "R50": 5,
+    "F2": 1,
+    "R52": 64,
+    "R52b": 3,
+    "F1": 1
+   },
+   "other": {
+    "9.9.24 cells": 276,
+    "9.9.24 learner's frames": 28,
+    "R38 cases": 124,
+    "R39 cases": 54,
+    "BACKFILL direction": 31,
+    "charter variants": 348,
+    "D12.1 lookbacks": 9
+   },
+   "listed": 1354,
+   "same_rows_as_2_9": true,
+   "same_counts_as_2_9": true,
+   "planning": 1353,
+   "equal": true
+  },
+  "frames28": {
+   "count": 28,
+   "rows": {},
+   "listed": 28,
+   "same_rows_as_2_9": true,
+   "same_counts_as_2_9": true,
+   "planning": 28,
+   "equal": true
+  },
+  "b3_3_keys": {
+   "count": 4,
+   "rows": {},
+   "listed": 4,
+   "same_rows_as_2_9": true,
+   "same_counts_as_2_9": true,
+   "planning": 4,
+   "equal": true
+  }
+ },
+ "arms": {
+  "HV1, HV2, MV1, HVG, CML-F": {
+   "family": "F-SLEEVE",
+   "lists": [
+    "harvest"
+   ],
+   "earlier_trials": 22,
+   "v011_dsr_n": 37,
+   "keys_planned_in_2_9": 70,
+   "planning_n_from_the_parts": 129,
+   "planning_n_of_2_9": 129
+  },
+  "CMR": {
+   "family": "F-SLEEVE",
+   "lists": [
+    "harvest",
+    "direction"
+   ],
+   "earlier_trials": 1375,
+   "v011_dsr_n": 37,
+   "keys_planned_in_2_9": 70,
+   "planning_n_from_the_parts": 1482,
+   "planning_n_of_2_9": 1482
+  },
+  "TFB": {
+   "family": "F-DIST",
+   "lists": [
+    "band_range",
+    "frames28"
+   ],
+   "earlier_trials": 34,
+   "v011_dsr_n": 65,
+   "keys_planned_in_2_9": 10,
+   "planning_n_from_the_parts": 109,
+   "planning_n_of_2_9": 109
+  },
+  "CMQ": {
+   "family": "F-DIST",
+   "lists": [
+    "band_range",
+    "frames28",
+    "b3_3_keys"
+   ],
+   "earlier_trials": 38,
+   "v011_dsr_n": 65,
+   "keys_planned_in_2_9": 10,
+   "planning_n_from_the_parts": 113,
+   "planning_n_of_2_9": 113
+  },
+  "TFR": {
+   "family": "F-VOL",
+   "lists": [
+    "volatility",
+    "frames28"
+   ],
+   "earlier_trials": 29,
+   "v011_dsr_n": 58,
+   "keys_planned_in_2_9": 8,
+   "planning_n_from_the_parts": 95,
+   "planning_n_of_2_9": 95
+  },
+  "TWF": {
+   "family": "F-EXEC",
+   "lists": [
+    "execution"
+   ],
+   "earlier_trials": 1,
+   "v011_dsr_n": 18,
+   "keys_planned_in_2_9": 6,
+   "planning_n_from_the_parts": 25,
+   "planning_n_of_2_9": 25
+  }
+ },
+ "registry_rows": [
+  {
+   "id": "lab",
+   "automatic": false,
+   "parts": [
+    "method",
+    "small"
+   ],
+   "ran": true,
+   "count": 386,
+   "how": "the number of cases its result names",
+   "listed": 386,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R1",
+   "automatic": false,
+   "parts": [
+    "cons",
+    "core"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R2",
+   "automatic": false,
+   "parts": [
+    "protect"
+   ],
+   "ran": true,
+   "count": 4,
+   "how": "the number of cases its result names",
+   "listed": 4,
+   "lists": []
+  },
+  {
+   "id": "R3",
+   "automatic": false,
+   "parts": [
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R3b",
+   "automatic": false,
+   "parts": [
+    "harvest"
+   ],
+   "ran": true,
+   "count": 3,
+   "how": "the cases its result reports one by one",
+   "listed": 3,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R4",
+   "automatic": false,
+   "parts": [
+    "brain"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R5",
+   "automatic": false,
+   "parts": [
+    "method"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R6",
+   "automatic": false,
+   "parts": [
+    "margin"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R7",
+   "automatic": false,
+   "parts": [
+    "protect"
+   ],
+   "ran": true,
+   "count": 4,
+   "how": "the number of cases its result names",
+   "listed": 4,
+   "lists": []
+  },
+  {
+   "id": "R8",
+   "automatic": false,
+   "parts": [
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R9",
+   "automatic": false,
+   "parts": [
+    "protect"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R10",
+   "automatic": false,
+   "parts": [
+    "dir"
+   ],
+   "ran": true,
+   "count": 2,
+   "how": "the cases its result reports one by one",
+   "listed": 2,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R11",
+   "automatic": false,
+   "parts": [
+    "planner"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R12",
+   "automatic": false,
+   "parts": [
+    "path"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R12d",
+   "automatic": false,
+   "parts": [
+    "dir"
+   ],
+   "ran": true,
+   "count": 2,
+   "how": "the cases its result reports one by one",
+   "listed": 2,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R13",
+   "automatic": false,
+   "parts": [
+    "method"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R14",
+   "automatic": false,
+   "parts": [
+    "book"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R16",
+   "automatic": false,
+   "parts": [
+    "planner"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R17",
+   "automatic": false,
+   "parts": [
+    "small"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R18x",
+   "automatic": false,
+   "parts": [
+    "hv_gate"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R22",
+   "automatic": false,
+   "parts": [
+    "core"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R19",
+   "automatic": false,
+   "parts": [
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R6b",
+   "automatic": false,
+   "parts": [
+    "margin"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R23",
+   "automatic": false,
+   "parts": [
+    "events"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R12e",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "path"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R11b",
+   "automatic": false,
+   "parts": [
+    "planner"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R18e",
+   "automatic": false,
+   "parts": [
+    "hv_gate"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R4b",
+   "automatic": false,
+   "parts": [
+    "brain"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R24",
+   "automatic": false,
+   "parts": [
+    "fmap"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "band_range"
+   ]
+  },
+  {
+   "id": "R24b",
+   "automatic": false,
+   "parts": [
+    "fmap"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "band_range"
+   ]
+  },
+  {
+   "id": "R25",
+   "automatic": false,
+   "parts": [
+    "levels"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "band_range"
+   ]
+  },
+  {
+   "id": "R25b",
+   "automatic": false,
+   "parts": [
+    "levels"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "band_range"
+   ]
+  },
+  {
+   "id": "R28",
+   "automatic": false,
+   "parts": [
+    "harvest",
+    "protect"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R30",
+   "automatic": false,
+   "parts": [
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "M31",
+   "automatic": false,
+   "parts": [
+    "core",
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R33",
+   "automatic": false,
+   "parts": [
+    "harvest",
+    "small"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R34",
+   "automatic": false,
+   "parts": [
+    "harvest",
+    "small"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R35",
+   "automatic": false,
+   "parts": [
+    "core",
+    "small"
+   ],
+   "ran": true,
+   "count": 16,
+   "how": "the number of cases its result names",
+   "listed": 16,
+   "lists": []
+  },
+  {
+   "id": "R38",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "method",
+    "small"
+   ],
+   "ran": true,
+   "count": 124,
+   "how": "the number of cases its result names",
+   "listed": 124,
+   "lists": [
+    "direction"
+   ],
+   "counted_in": "tf28.md 1.2's 513, by the cases of its own file (other_sources); its count here is not added"
+  },
+  {
+   "id": "R39",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "method"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "direction"
+   ],
+   "counted_in": "tf28.md 1.2's 513, by the cases of its own file (other_sources); its count here is not added"
+  },
+  {
+   "id": "R40",
+   "automatic": false,
+   "parts": [
+    "core",
+    "dir"
+   ],
+   "ran": true,
+   "count": 3,
+   "how": "the cases its result reports one by one",
+   "listed": 3,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R41",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "method"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R41x",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "method"
+   ],
+   "ran": true,
+   "count": 8,
+   "how": "the number of cases its result names",
+   "listed": 8,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R42",
+   "automatic": false,
+   "parts": [
+    "core",
+    "harvest",
+    "margin",
+    "portfolio"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 3,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R43",
+   "automatic": false,
+   "parts": [
+    "core",
+    "portfolio"
+   ],
+   "ran": false,
+   "count": 0,
+   "how": "not run again (its result says so)",
+   "listed": 0,
+   "lists": []
+  },
+  {
+   "id": "R36",
+   "automatic": false,
+   "parts": [
+    "harvest",
+    "small"
+   ],
+   "ran": false,
+   "count": 0,
+   "how": "not run again (its result says so)",
+   "listed": 0,
+   "lists": []
+  },
+  {
+   "id": "R48",
+   "automatic": false,
+   "parts": [
+    "core",
+    "small",
+    "steps"
+   ],
+   "ran": true,
+   "count": 4,
+   "how": "the number of cases its result names",
+   "listed": 4,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R49",
+   "automatic": false,
+   "parts": [
+    "method",
+    "small",
+    "steps"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R50",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "small",
+    "steps"
+   ],
+   "ran": true,
+   "count": 5,
+   "how": "the number of cases its result names",
+   "listed": 5,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "F2",
+   "automatic": false,
+   "parts": [
+    "method",
+    "steps"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R37",
+   "automatic": false,
+   "parts": [
+    "core",
+    "small"
+   ],
+   "ran": true,
+   "count": 6,
+   "how": "the number of cases its result names",
+   "listed": 6,
+   "lists": []
+  },
+  {
+   "id": "R44",
+   "automatic": false,
+   "parts": [
+    "core",
+    "sources"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R45",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "sources"
+   ],
+   "ran": true,
+   "count": 9,
+   "how": "the number of cases its result names",
+   "listed": 9,
+   "lists": []
+  },
+  {
+   "id": "R46",
+   "automatic": false,
+   "parts": [
+    "sources"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R51",
+   "automatic": false,
+   "parts": [
+    "harvest",
+    "small"
+   ],
+   "ran": true,
+   "count": 4,
+   "how": "the number of cases its result names",
+   "listed": 4,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R52",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "small"
+   ],
+   "ran": true,
+   "count": 64,
+   "how": "the number of cases its result names",
+   "listed": 64,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R52b",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "small"
+   ],
+   "ran": true,
+   "count": 3,
+   "how": "the number of cases its result names",
+   "listed": 3,
+   "lists": [
+    "direction"
+   ]
+  },
+  {
+   "id": "R32",
+   "automatic": false,
+   "parts": [
+    "books",
+    "core"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R32b",
+   "automatic": false,
+   "parts": [
+    "books",
+    "core"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R52c",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "sources"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "F4",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "sources"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R53",
+   "automatic": false,
+   "parts": [
+    "range"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "band_range"
+   ]
+  },
+  {
+   "id": "R54",
+   "automatic": false,
+   "parts": [
+    "risk"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R55",
+   "automatic": false,
+   "parts": [
+    "core",
+    "method"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R56",
+   "automatic": false,
+   "parts": [
+    "core",
+    "portfolio"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R57",
+   "automatic": false,
+   "parts": [
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R58",
+   "automatic": false,
+   "parts": [
+    "core",
+    "risk"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R59",
+   "automatic": false,
+   "parts": [
+    "harvest",
+    "margin",
+    "risk"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R60",
+   "automatic": false,
+   "parts": [
+    "method"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": []
+  },
+  {
+   "id": "R61",
+   "automatic": false,
+   "parts": [
+    "exec",
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "R62",
+   "automatic": false,
+   "parts": [
+    "forecast"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 6,
+   "lists": [
+    "band_range",
+    "volatility"
+   ]
+  },
+  {
+   "id": "R63",
+   "automatic": false,
+   "parts": [
+    "harvest"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 2,
+   "lists": [
+    "harvest"
+   ]
+  },
+  {
+   "id": "F3",
+   "automatic": false,
+   "parts": [
+    "exec"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "execution"
+   ]
+  },
+  {
+   "id": "F1",
+   "automatic": false,
+   "parts": [
+    "dir",
+    "method"
+   ],
+   "ran": true,
+   "count": 1,
+   "how": "once",
+   "listed": 1,
+   "lists": [
+    "direction"
+   ]
+  }
+ ],
+ "in_no_list": [
+  {
+   "id": "R1",
+   "parts": [
+    "cons",
+    "core"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R2",
+   "parts": [
+    "protect"
+   ],
+   "count": 4,
+   "ran": true
+  },
+  {
+   "id": "R4",
+   "parts": [
+    "brain"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R5",
+   "parts": [
+    "method"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R6",
+   "parts": [
+    "margin"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R7",
+   "parts": [
+    "protect"
+   ],
+   "count": 4,
+   "ran": true
+  },
+  {
+   "id": "R9",
+   "parts": [
+    "protect"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R11",
+   "parts": [
+    "planner"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R13",
+   "parts": [
+    "method"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R14",
+   "parts": [
+    "book"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R16",
+   "parts": [
+    "planner"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R17",
+   "parts": [
+    "small"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R22",
+   "parts": [
+    "core"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R6b",
+   "parts": [
+    "margin"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R23",
+   "parts": [
+    "events"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R11b",
+   "parts": [
+    "planner"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R4b",
+   "parts": [
+    "brain"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R35",
+   "parts": [
+    "core",
+    "small"
+   ],
+   "count": 16,
+   "ran": true
+  },
+  {
+   "id": "R43",
+   "parts": [
+    "core",
+    "portfolio"
+   ],
+   "count": 0,
+   "ran": false
+  },
+  {
+   "id": "R36",
+   "parts": [
+    "harvest",
+    "small"
+   ],
+   "count": 0,
+   "ran": false
+  },
+  {
+   "id": "R37",
+   "parts": [
+    "core",
+    "small"
+   ],
+   "count": 6,
+   "ran": true
+  },
+  {
+   "id": "R44",
+   "parts": [
+    "core",
+    "sources"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R45",
+   "parts": [
+    "dir",
+    "sources"
+   ],
+   "count": 9,
+   "ran": true
+  },
+  {
+   "id": "R46",
+   "parts": [
+    "sources"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R32",
+   "parts": [
+    "books",
+    "core"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R32b",
+   "parts": [
+    "books",
+    "core"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R52c",
+   "parts": [
+    "dir",
+    "sources"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "F4",
+   "parts": [
+    "dir",
+    "sources"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R54",
+   "parts": [
+    "risk"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R55",
+   "parts": [
+    "core",
+    "method"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R56",
+   "parts": [
+    "core",
+    "portfolio"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R58",
+   "parts": [
+    "core",
+    "risk"
+   ],
+   "count": 1,
+   "ran": true
+  },
+  {
+   "id": "R60",
+   "parts": [
+    "method"
+   ],
+   "count": 1,
+   "ran": true
+  }
+ ],
+ "other_sources": [
+  {
+   "source": "BACKFILL direction",
+   "count": 31,
+   "ok": true,
+   "how": "trials.BACKFILL of the snapshot: two lines, n = 30 and 1"
+  },
+  {
+   "source": "BACKFILL frames28",
+   "count": 28,
+   "ok": true,
+   "how": "trials.BACKFILL of the snapshot: one line, n = 28"
+  },
+  {
+   "source": "9.9.24 cells",
+   "count": 276,
+   "ok": true,
+   "how": "research_9.9.24: RESULTS.md's count and PREREG.md's arithmetic (28 x 2 x 4 + 13 x 4)"
+  },
+  {
+   "source": "9.9.24 learner's frames",
+   "count": 28,
+   "ok": true,
+   "how": "research_9.9.24/RESULTS.md's section on the learner; the frames of the snapshot's tf28"
+  },
+  {
+   "source": "R38 cases",
+   "count": 124,
+   "ok": true,
+   "how": "research_9.3/r9p.json: the number of its cases (keys only)"
+  },
+  {
+   "source": "R39 cases",
+   "count": 54,
+   "ok": true,
+   "how": "research_9.3/r9o.json: the number of its cases (keys only)"
+  },
+  {
+   "source": "D12.1 lookbacks",
+   "count": 9,
+   "ok": true,
+   "how": "research_V0.11/out/D12/D12_1_lookbacks.csv: the distinct lookbacks (that column only), 5 to 360 days with 20 among them; D12.1 is in the `deterministic` family, so no F-SLEEVE key holds them"
+  },
+  {
+   "source": "charter variants",
+   "count": 348,
+   "ok": true,
+   "how": "the charter's section 3 (348 variants); its 292 minute rules are part of them (zero_fee_edge.md: 348 = 56 + 292) and are not added; its 28 frames are 9.9.24's"
+  },
+  {
+   "source": "charter minute rules (inside the variants)",
+   "count": 0,
+   "ok": true,
+   "how": "292 rules, counted inside the 348 variants: a documented overlap"
+  },
+  {
+   "source": "charter frames (9.9.24)",
+   "count": 0,
+   "ok": true,
+   "how": "28 frames, the study that BACKFILL frames28 and the 276 cells hold: not counted twice"
+  },
+  {
+   "source": "B3.3 keys",
+   "count": 4,
+   "ok": true,
+   "how": "the V0.11 register: B3.3's four arms (kind test), as 2.9 counts them; with the 8 keys of its reruns (kind variant) the register holds 12. CMQ's N is printed only"
+  }
+ ],
+ "v011_dsr_n": {
+  "F-CRASH": {
+   "register_keys": 31,
+   "backfill": 2,
+   "dsr_n": 33
+  },
+  "F-SLEEVE": {
+   "register_keys": 36,
+   "backfill": 1,
+   "dsr_n": 37
+  },
+  "F-RISK": {
+   "register_keys": 75,
+   "backfill": 2,
+   "dsr_n": 77
+  },
+  "F-EXEC": {
+   "register_keys": 17,
+   "backfill": 1,
+   "dsr_n": 18
+  },
+  "F-SHORT": {
+   "register_keys": 2,
+   "backfill": 1,
+   "dsr_n": 3
+  },
+  "F-VOL": {
+   "register_keys": 49,
+   "backfill": 9,
+   "dsr_n": 58
+  },
+  "F-DIST": {
+   "register_keys": 63,
+   "backfill": 2,
+   "dsr_n": 65
+  },
+  "F-FALLBACK": {
+   "register_keys": 68,
+   "backfill": 0,
+   "dsr_n": 68
+  },
+  "F-MULTI": {
+   "register_keys": 11,
+   "backfill": 0,
+   "dsr_n": 11
+  }
+ },
+ "checks": {
+  "rows": 74,
+  "registry_rows": 74,
+  "automatic_rows": 0,
+  "ids_distinct": true,
+  "rows_as_2_9_says": true,
+  "never_ran": [
+   "R43",
+   "R36"
+  ],
+  "every_source_read": true,
+  "lists_hold_the_rows_2_9_names": true,
+  "counts_as_2_9": true,
+  "automatic_rows_in_a_list": 0,
+  "v011_n_as_r_1_6": true,
+  "arm_n_as_2_9": true
+ },
+ "equal_to_planning": {
+  "harvest": true,
+  "direction": true,
+  "band_range": true,
+  "volatility": true,
+  "execution": true,
+  "frames28": true,
+  "b3_3_keys": true
+ },
+ "ok": true,
+ "app_snapshot_sha256": "43702f73cd83bfc140e15f6b824b9587227239b601fbe03ce35c8e990605613e",
+ "prereg_sha256": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "note": "counts only. `count` is the number that enters N; `listed` is shown and not used, for the rows of the lists: the count if every result a row lists were a case of its own. A row in no list is a study that no family of 2.9 names (the core, the margin short, the planner, the protective exits, funding and other signals that are not the price, measurements). planning_n_from_the_parts repeats the arithmetic of the Family N table of 2.9; the bar N that binds is the one L2 writes to out/power.csv"
+}

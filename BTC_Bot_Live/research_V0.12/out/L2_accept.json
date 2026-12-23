@@ -1,0 +1,3336 @@
+{
+ "item": "PREREG-2 section 3, batch L2: acceptance of the repair part (K1 to K8, K13)",
+ "batch": "L2 acceptance",
+ "mode": "final",
+ "utc": "2026-12-23T11:06:26Z",
+ "passed": true,
+ "owner_acceptance_required": true,
+ "failures": [],
+ "as_written_failures": [
+  "L2-4-before-value-as-written",
+  "L2-5-as-written",
+  "A4-fixedb-as-written",
+  "L2-23-as-written",
+  "A6-rerun-as-written",
+  "A6-entry-points-as-written"
+ ],
+ "deviations": [
+  "D-V12-L2-1",
+  "D-V12-L2-2",
+  "D-V12-L2-3",
+  "D-V12-L2-4",
+  "D-V12-L2-5",
+  "D-V12-L2-6",
+  "D-V12-L2-7",
+  "D-V12-L2-8",
+  "D-V12-L2-9",
+  "D-V12-L2-10",
+  "D-V12-L2-11",
+  "D-V12-L2-12",
+  "D-V12-L2-13",
+  "D-V12-L2-14",
+  "D-V12-L2-15",
+  "D-V12-L2-16"
+ ],
+ "checks": [
+  {
+   "id": "K1",
+   "pass": true,
+   "line": "23 of 23 items L2-1 .. L2-23 pass, on 185 checks",
+   "decides": true,
+   "checks": []
+  },
+  {
+   "id": "L2-1",
+   "pass": true,
+   "line": "split_assets: one asset id across a +96% day at s, ms, us and ns; a 30-day gap and a 2-day gap with +95% start new ids; ids equal split_assets_b1 and _b10 on the cached klines: 4 of 4 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R1",
+     "L2-1a",
+     "PASS",
+     "one asset id for a synthetic +96% day at s, ms, us and ns units"
+    ],
+    [
+     "R1",
+     "L2-1b",
+     "PASS",
+     "a 30-day gap and a 2-day gap with +95% start new ids (at four units)"
+    ],
+    [
+     "R1",
+     "L2-1d",
+     "PASS",
+     "ids equal split_assets_b1 / split_assets_b10 on cached klines (booleans)"
+    ],
+    [
+     "R1",
+     "L2-1d-absent",
+     "PASS",
+     "where the cached klines are not on the machine, or not all of them, L2-1 (d) prints DEFERRED: no PASS on a part, no failure (D-V12-L2-14)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-2",
+   "pass": true,
+   "line": "cex_quotes: exact staleness on synthetic quotes; equal to b_D3_fix1.stale_minutes and to D3's printed counts on every stored quote; an empty frame and no exception before 2024-09-30: 5 of 5 checks pass. L2-2b-D3counts: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': rows 1,152,000, row-by-row equal True (maximum difference 0.0); D3's grid of 1,153,440 minutes (801 days): maximum staleness equals 322 minutes True; minutes stale >= 15: 10,223, their share rounds to 0.89% True; the same two numbers from b_D3_fix1.stale_minutes True; equal to the values stored in out/D3/D3_fix1.json exactly: maximum True, share True (shown, not a criterion); the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "R1",
+     "L2-2a",
+     "PASS",
+     "exact staleness on synthetic quotes at three units"
+    ],
+    [
+     "R1",
+     "L2-2ac",
+     "PASS",
+     "before/after: staleness 0 on every row and an exception on an empty range (V0.11) vs exact values and an empty frame"
+    ],
+    [
+     "R1",
+     "L2-2b",
+     "PASS",
+     "additional check (no S3): equality with b_D3_fix1.stale_minutes on the stored quotes of the CEX.IO fit and held windows (2024-09-30..2025-12-08)"
+    ],
+    [
+     "R1",
+     "L2-2c-real",
+     "PASS",
+     "no exception before 2024-09-30 on the real store"
+    ],
+    [
+     "R1",
+     "L2-2b-D3counts",
+     "PASS",
+     "REGISTERED check of L2-2 on the stored quotes (S3 check): on every stored quote (2024-09-30..2026-12-09) equality with b_D3_fix1.stale_minutes and D3's printed counts (maximum 322 minutes; 0.89% of minutes stale >= 15 minutes)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-3",
+   "pass": true,
+   "line": "replay_book: t strictly increasing and minute-aligned; equal to replay_book_d9 and _d10 on the pinned day; the same output at four units; fill times differ from send times by whole minutes (A10b): 5 of 5 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R1",
+     "L2-3a",
+     "PASS",
+     "t strictly increasing and minute-aligned (before: every row t = 61)"
+    ],
+    [
+     "R1",
+     "L2-3c",
+     "PASS",
+     "same output at four units"
+    ],
+    [
+     "R1",
+     "L2-3b-synth",
+     "PASS",
+     "equality with replay_book_d9 / _d10 on synthetic days (beside the pinned-day check)"
+    ],
+    [
+     "R1",
+     "L2-3b",
+     "PASS",
+     "equality with replay_book_d9 / _d10 on the pinned day 2025-03-03"
+    ],
+    [
+     "R1",
+     "A10b",
+     "PASS",
+     "on the pinned day the replay venue's fill times differ from the send times by whole minutes"
+    ]
+   ]
+  },
+  {
+   "id": "L2-4",
+   "pass": true,
+   "line": "stepm: an identically-0 member has p = 1 and is out of every step-down maximum, the others are bit-identical to a run without it; B6.2-Q S2 gives 1 (the reading of D-V12-L2-6): 5 of 5 checks pass. L2-4a: the reading adopted (D-V12-L2-6), on a seed-table family: 600 days, 3 members (one planted, t 3.78) + one identically-0 member: before (V0.11) its adjusted p 0.652, the running maximum of the others (0.652); after 1 (constant, t undefined). The others' adjusted p and t bit-identical to a run without it: automatic block True, block 10 True; that run equals V0.11's True. B6.2-Q S2 = 1 is L2-4b. L2-4b: the stored daily file: 3,264 rows loaded, 2,899 kept: its rows from 2025-12-09 are cut before anything is computed True; S1: input rebuilt (V0.11 stepm on it gives the stored t and p exactly) True; constant members as stored True; every cell's adjusted p equals b6_fix1.stepm_fix's True; t equal to V0.11's stepm on the dust-cleaned series True (max |t - stored t| 9.2e-09: 86 nonzero values below 1e-12 set to 0 by L2-11); S2: input rebuilt (V0.11 stepm on it gives the stored t and p exactly) True; constant members as stored True; B6.2-Q c1 and c2 give 1 (constant) True; every cell's adjusted p equals b6_fix1.stepm_fix's True; t equal to V0.11's stepm on the dust-cleaned series True (max |t - stored t| 2.6e-09: 89 nonzero values below 1e-12 set to 0 by L2-11)",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "L2-4a",
+     "PASS",
+     "adopted reading (D-V12-L2-6): synthetic family with one identically-0 member: its p goes from the running maximum to 1, the others' p are bit-identical to a run without it"
+    ],
+    [
+     "R2",
+     "L2-4a2",
+     "PASS",
+     "the same defect could reject a member identical to its benchmark (B6.2-Q S2 printed 0.0938): after the fix it cannot"
+    ],
+    [
+     "R2",
+     "L2-4a3",
+     "PASS",
+     "zero-variance members that are not dust (constant nonzero, near-constant, found by the bootstrap) leave every step-down maximum with p = 1"
+    ],
+    [
+     "R2",
+     "L2-4a4",
+     "PASS",
+     "a zero-variance member on a different span does not move the automatic block: the others are bit-identical to a run without it"
+    ],
+    [
+     "R2",
+     "L2-4b",
+     "PASS",
+     "B6.2-Q S2 gives 1 and the other cells equal b6_fix1.stepm_fix (stored V0.11 artefact; booleans and maximum differences)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-5",
+   "pass": true,
+   "line": "spa: an all-worse family gives p = 1 in all three values, unchanged when T > 0; equal to b4_core.spa_p in all three values and to b8_addons.spa_fixed in p (the reading of D-V12-L2-15): 6 of 6 checks pass. L2-5c: carry.md's all-worse (c 0.2, bootstrap seed 0): b4_core.spa_p equal in (p, p_lower, p_upper) True; b8_addons.spa_fixed equal in p True; all-worse: b4_core.spa_p equal in (p, p_lower, p_upper) True; b8_addons.spa_fixed equal in p True; planted: b4_core.spa_p equal in (p, p_lower, p_upper) True; b8_addons.spa_fixed equal in p True; with T > 0 spa_fixed is equal in all three",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "L2-5a",
+     "PASS",
+     "synthetic all-worse family: (0.0, 0.0, 0.881) before, (1, 1, 1) after (carry.md's family, as the L2.1 table writes it)"
+    ],
+    [
+     "R2",
+     "L2-5a2",
+     "PASS",
+     "the same on a seed-table family: (0.0, 0.0, x) before, (1, 1, 1) after"
+    ],
+    [
+     "R2",
+     "L2-5b",
+     "PASS",
+     "unchanged when T > 0"
+    ],
+    [
+     "R2",
+     "L2-5c",
+     "PASS",
+     "adopted reading (D-V12-L2-15): equal in all three values with b4_core.spa_p, and equal in p with b8_addons.spa_fixed, on synthetic input"
+    ],
+    [
+     "R2",
+     "L2-5d",
+     "PASS",
+     "T <= 0 through a constant member gives p = 1; an empty member cannot force p = 0 (it contributes 0 to T and T*)"
+    ],
+    [
+     "R2",
+     "L2-5e",
+     "PASS",
+     "a member without a drawn day in a bootstrap draw is left out of that draw's T*, so p = P*(T* >= T) over every draw"
+    ]
+   ]
+  },
+  {
+   "id": "L2-6",
+   "pass": true,
+   "line": "DDM: no check while n <= warm start; D6's six validation streams give [1, 3, 0, 1, 1, 3]: 2 of 2 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "L2-6a",
+     "PASS",
+     "D6's six validation streams give [1, 3, 0, 1, 1, 3]"
+    ],
+    [
+     "R2",
+     "L2-6b",
+     "PASS",
+     "no check while n <= warm start: a stream on which the n = 30 check made V0.11 alarm early"
+    ]
+   ]
+  },
+  {
+   "id": "L2-7",
+   "pass": true,
+   "line": "dl: the research-client identity, a disallowed host refused before any socket, the cache, one backoff, the log; B6's OKX lending parses identically on every stored row; one logged smoke page per host after the venues' terms: 14 of 14 checks pass. L2-7d-S3: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': 440 pages, hashes pinned and as V0.11 logged them True; compared on every row (vault open: L2 acceptance): 43,871 hourly rows, 8,945 of them dated 2025-12-09 or later; time stamps equal True, both rate columns equal True (max |difference| 0.0); sockets opened 0; every row that B6 stored (43,871) True; the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "R3",
+     "L2-7a",
+     "PASS",
+     "local fixture server checks headers (the research-client identity; no cookie or key; JSON content type only on POST) and the log line"
+    ],
+    [
+     "R3",
+     "L2-7b",
+     "PASS",
+     "a disallowed host raises before any socket"
+    ],
+    [
+     "R3",
+     "L2-7c",
+     "PASS",
+     "a cached file makes no request"
+    ],
+    [
+     "R3",
+     "L2-7d",
+     "PASS",
+     "additional check (no S3): B6's OKX lending parses identically on the rows before 2025-12-09 (research_V0.11/cache/b6_okx_lending.csv)"
+    ],
+    [
+     "R3",
+     "L2-7d-S3-dry",
+     "PASS",
+     "the code of L2-7d-S3 is verified on synthetic pages before its one real run"
+    ],
+    [
+     "R3",
+     "L2-7e",
+     "PASS",
+     "one backoff on 403/429, then \"refused\" (logged, nothing substituted); 404 and transient errors as written"
+    ],
+    [
+     "R3",
+     "L2-7g",
+     "PASS",
+     "a redirect is checked like a first URL on every hop: a disallowed host raises before any socket to it; the log names the hops"
+    ],
+    [
+     "R3",
+     "L2-7j",
+     "PASS",
+     "every redirect that dl does not follow ends at once as DownloadRedirectRefused, logged with its target (file:, data:, javascript:, no Location, no URL, 300, 304, 305)"
+    ],
+    [
+     "R3",
+     "L2-7h",
+     "PASS",
+     "the redirect rule outside the fixture: https and the allow-list on every hop; the followed hop carries the research client's headers only"
+    ],
+    [
+     "R3",
+     "L2-7i",
+     "PASS",
+     "which hosts have been seen to accept the research identity (the smoke hosts only); FRED's V0.11 note is kept and reported"
+    ],
+    [
+     "R3",
+     "L2-7-comments",
+     "PASS",
+     "the fix carries comments naming the V0.11 deviations"
+    ],
+    [
+     "R3",
+     "L2-7-terms",
+     "PASS",
+     "the venues' API terms checked and recorded before any request; the pages by host, and what was read outside the allowed hosts (addendum)"
+    ],
+    [
+     "R3",
+     "L2-7-smoke",
+     "PASS",
+     "one logged smoke page per host (trade.cex.io, www.okx.com); a refused smoke page ends the attempt (\"not run\")"
+    ],
+    [
+     "R3",
+     "L2-7d-S3",
+     "PASS",
+     "REGISTERED check of L2-7 (S3 check): B6's OKX lending parses identically, on every row that B6 stored (43,871; the pages run into S3)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-8",
+   "pass": true,
+   "line": "corp: tied forecasts are pooled first, equal forecasts get equal values; equal to corp_pooled: 4 of 4 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "L2-8a",
+     "PASS",
+     "equal forecasts get equal values"
+    ],
+    [
+     "R2",
+     "L2-8b",
+     "PASS",
+     "equality with corp_pooled on synthetic three-valued forecasts"
+    ],
+    [
+     "R2",
+     "L2-8c",
+     "PASS",
+     "no change without ties; the decomposition keeps MCB and DSC non-negative under both scores"
+    ],
+    [
+     "R2",
+     "L2-8d",
+     "PASS",
+     "the walk-forward isotonic recalibration pools tied forecasts too; no change without ties"
+    ]
+   ]
+  },
+  {
+   "id": "L2-9",
+   "pass": true,
+   "line": "logistic_fit: a collinear design converges with finite coefficients and a non-decreasing likelihood; within 1e-8 of the old fit on a well-conditioned design: 6 of 6 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "L2-9a",
+     "PASS",
+     "a collinear design converges with finite coefficients and non-decreasing likelihood"
+    ],
+    [
+     "R2",
+     "L2-9b",
+     "PASS",
+     "within 1e-8 of the old fit on a well-conditioned design"
+    ],
+    [
+     "R2",
+     "L2-9c",
+     "PASS",
+     "cold-start fallback"
+    ],
+    [
+     "R2",
+     "L2-9d",
+     "PASS",
+     "badly scaled or offset-dominated identified designs with an intercept give V0.11's (correct) fit and converge at it"
+    ],
+    [
+     "R2",
+     "L2-9e",
+     "PASS",
+     "convergence is decided by the Newton decrement; an unconverged fit is flagged with info and warned without"
+    ],
+    [
+     "R2",
+     "L2-9f",
+     "PASS",
+     "an identified effect is never dropped silently: dummies without an intercept, columns nearly equal; what is left out is measured (gain_dropped) and a fit that loses it is not converged"
+    ]
+   ]
+  },
+  {
+   "id": "L2-10",
+   "pass": true,
+   "line": "ledoit_wolf_sharpe: block = max(10, Politis-White) on iid input: 1 of 1 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "L2-10",
+     "PASS",
+     "block = max(10, Politis-White) on iid input"
+    ]
+   ]
+  },
+  {
+   "id": "L2-11",
+   "pass": true,
+   "line": "one zero-variance and dust convention in every guarded statistic: synthetic constant, near-constant and identical series: 10 of 10 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R1",
+     "L2-11-cover",
+     "PASS",
+     "every guarded statistic is either under the convention or listed with the reason it has none"
+    ],
+    [
+     "R1",
+     "L2-11-dust",
+     "PASS",
+     "abs(d) < 1e-12 is 0 in a loss differential (lib_stats.loss_diff, dust)"
+    ],
+    [
+     "R1",
+     "L2-11-sharpe",
+     "PASS",
+     "a constant series has Sharpe 0 (also near-constant; vectorized and per-day forms)"
+    ],
+    [
+     "R1",
+     "L2-11-t",
+     "PASS",
+     "newey_west, fixedb_t, dm_hln, clark_west: dust is 0, all-dust is constant (p = 1), variance <= 1e-18 gives t = 0 flagged"
+    ],
+    [
+     "R1",
+     "L2-11-pairs",
+     "PASS",
+     "paired_boot, ledoit_wolf_sharpe, cluster_boot, delong: identical series constant (p = 1), degenerate variance t = 0 flagged"
+    ],
+    [
+     "R1",
+     "L2-11-families",
+     "PASS",
+     "stepm, spa, mcs: constant members p = 1 and out of the step-down; identical families p = 1 and constant; shifted members var_floor only"
+    ],
+    [
+     "R1",
+     "L2-11-nan",
+     "PASS",
+     "missing data are not under the convention: a NaN day gives NaN statistics, never t = 0, Sharpe 0, constant or var_floor"
+    ],
+    [
+     "R1",
+     "L2-11-one",
+     "PASS",
+     "a series of one value has no measured variance: NaN statistics and no flag; families: a member with fewer than two observations, an infinite value"
+    ],
+    [
+     "R1",
+     "L2-11-identity",
+     "PASS",
+     "on ordinary series every statistic under the convention gives V0.11's t and p bit for bit (200 synthetic pairs)"
+    ],
+    [
+     "R1",
+     "L2-11-power",
+     "PASS",
+     "one convention also in lib_power: its own t statistics follow lib_stats' zero-variance and dust rules, and an undefined statistic never passes a rule"
+    ]
+   ]
+  },
+  {
+   "id": "L2-12",
+   "pass": true,
+   "line": "lib.T and monthly_deposits: tz-naive and tz-aware inputs agree: 2 of 2 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R1",
+     "L2-12",
+     "PASS",
+     "tz-naive and tz-aware inputs agree (lib.T, lib._day, lib_engine.monthly_deposits)"
+    ],
+    [
+     "R1",
+     "L2-12-day",
+     "PASS",
+     "lib._day: naive, UTC-aware and Tokyo-aware stamps give the same UTC day at four units (V0.11 dropped the zone)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-13",
+   "pass": true,
+   "line": "simulated fixed-b critical values, cached with seed and repetitions: the 95% value at b = 0.1 reproduced within its Monte Carlo SE; the known difference to the polynomial printed: 8 of 8 checks pass. L2-13d: the reading adopted (D-V12-L2-4), every part: cv95 == fixedb_cv(0.95), the simulated primary table True; cv95_kv == kv_cv(0.1, 0.95), the polynomial printed beside True; the polynomial's two-decimal check, unchanged True; its maximum difference to A4's own seed-11 simulation 0.0232 <= 0.03, unchanged True (equal to out/L A4's stored 0.0232 True). A4 keeps its own seed-11 simulation: against the primary table the difference would be 0.0310 > 0.03. K2's line for A4 passes only if every part holds; every other part of A1-A10 and A10b runs as V0.11 wrote it",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "L2-13-ps",
+     "PASS",
+     "the simulated statistic is fixedb_t's statistic (Kiefer-Vogelsang partial sums = the lag form at integer M)"
+    ],
+    [
+     "R2",
+     "L2-13-v011",
+     "PASS",
+     "V0.12's simulation code reproduces V0.11's cached fixed-b tables bit for bit"
+    ],
+    [
+     "R2",
+     "L2-13-cache",
+     "PASS",
+     "simulated fixed-b critical values cached with seed and repetitions (the cache reproduces from them)"
+    ],
+    [
+     "R2",
+     "L2-13a",
+     "PASS",
+     "the 95% value at b = 0.1 reproduced within its Monte Carlo SE"
+    ],
+    [
+     "R2",
+     "L2-13b",
+     "PASS",
+     "the known difference to the polynomial (0.023, out/L A4) printed"
+    ],
+    [
+     "R2",
+     "L2-13c",
+     "PASS",
+     "fixedb_t takes its critical value and p from the simulated table; the polynomial is printed beside"
+    ],
+    [
+     "R2",
+     "L2-13-save",
+     "PASS",
+     "the fixed-b cache is saved through a temporary file of its own and merged with what other workers saved: no exception, never a half-written cache"
+    ],
+    [
+     "R2",
+     "L2-13d",
+     "PASS",
+     "adopted reading (D-V12-L2-4) of A4's fixed-b sub-check: cv95 is the simulated value, cv95_kv the polynomial; the polynomial's two checks unchanged"
+    ]
+   ]
+  },
+  {
+   "id": "L2-14",
+   "pass": true,
+   "line": "two named minimum-order rules: A2 with min10 reproduces out/L A2's CAGR and MaxDD; cexmin reproduces A2's 85 USD correlation, on A2's own days too: 5 of 5 checks pass. L2-14c-S3: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': cexmin: correlation 1.000000 to 6 decimals True over 4724 days, max |daily return difference| 0.0e+00; min10: correlation 1.000000 to 6 decimals True over 4724 days, max |daily return difference| 0.0e+00; the day counts equal V0.11's stored A2 (4724 and 4724) True; the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "R4",
+     "L2-14a",
+     "PASS",
+     "two named minimum-order rules: min10 (the frozen engine's flat 10 USD) and cexmin (max(10 USD, 0.00026 BTC x price))"
+    ],
+    [
+     "R4",
+     "L2-14b",
+     "PASS",
+     "A2 with min10 reproduces CAGR 71.44% and MaxDD -65.51% (out/L A2), V7ns 2014-01-01..2025-12-08, 1,000 USD, cex0"
+    ],
+    [
+     "R4",
+     "L2-14c",
+     "PASS",
+     "cexmin reproduces A2's 85 USD correlation 1.000000 (and min10 beside it, as A2 printed both), on the days to 2025-12-08"
+    ],
+    [
+     "R4",
+     "L2-14c-S3-dry",
+     "PASS",
+     "the code of L2-14c-S3 is verified before its one real run: with no vault open it stops at 2025-12-08; another batch's name is refused"
+    ],
+    [
+     "R4",
+     "L2-14c-S3",
+     "PASS",
+     "A2's 85 USD correlation 1.000000 on A2's own window (4,724 days from 2014-01-02, 365 of them in S3), as V0.11 wrote A2"
+    ]
+   ]
+  },
+  {
+   "id": "L2-15",
+   "pass": true,
+   "line": "bench(capital, start) per window equals a fresh engine run; the capped account equals the uncapped one while below the cap: 7 of 7 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R4",
+     "L2-15-unit",
+     "PASS",
+     "reset dates (each year start or window start after the start), cache keys, window bounds of 2.3"
+    ],
+    [
+     "R4",
+     "L2-15a",
+     "PASS",
+     "the new hooks are neutral: the hooked engine reproduces V0.11's stored 2014-start benchmark paths exactly to 2025-12-08 (values and ledgers)"
+    ],
+    [
+     "R4",
+     "L2-15b",
+     "PASS",
+     "bench(capital, start) per window: the window-start path equals a fresh engine run from the window's first day, and the frozen engine's own run where it can make one"
+    ],
+    [
+     "R4",
+     "L2-15c",
+     "PASS",
+     "the fix does what D-L18 asked: in S2 the 85 USD window path meets the price-dependent minimum, the 2014-start path does not"
+    ],
+    [
+     "R4",
+     "L2-15d",
+     "PASS",
+     "the capped account (capital reset to the stated size at each year or window start, the excess set aside) equals the uncapped one while below the cap"
+    ],
+    [
+     "R4",
+     "L2-15e",
+     "PASS",
+     "bench_run on the real engine with tz-aware starts at four resolutions equals the date-string path (the frozen engine refuses a tz-aware start)"
+    ],
+    [
+     "R4",
+     "L2-15f",
+     "PASS",
+     "hold follows P 2.5, unchanged: BTC bought at the first daily close of the window (V0.11's stored hold path reproduced)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-16",
+   "pass": true,
+   "line": "the snapshot by the import-graph walk: hashes match, every lib import of a bot module resolves to it, the walk finds no import outside it: 9 of 9 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R1",
+     "A8-snapshot",
+     "PASS",
+     "before any real-store check uses the app snapshot, every file of it matches out/app_snapshot.sha256 (the A8 analogue); a changed snapshot is refused"
+    ],
+    [
+     "R3",
+     "L2-16a",
+     "PASS",
+     "A8 analogue: hashes match; every lib import of a bot module resolves to the snapshot; the walk finds no import outside it"
+    ],
+    [
+     "R3",
+     "L2-16b",
+     "PASS",
+     "the list printed: every V0.12 entry import as a root, at least the modules section 3 names; the source commit recorded"
+    ],
+    [
+     "R3",
+     "L2-16c",
+     "PASS",
+     "the import-graph walk follows every import at any depth and lists computed dynamic imports"
+    ],
+    [
+     "R3",
+     "L2-16d",
+     "PASS",
+     "every lib import of a bot module goes through lib.snap (no direct import statement in the research code)"
+    ],
+    [
+     "R3",
+     "L2-16e",
+     "PASS",
+     "the bot home stays invisible to the snapshot (BOT_HOME refused; config.json never read)"
+    ],
+    [
+     "R3",
+     "L2-16f",
+     "PASS",
+     "K5: the snapshot check registered and passed, on the first build and again on the snapshot with its data file (fix round of R3)"
+    ],
+    [
+     "R3",
+     "L2-16g",
+     "PASS",
+     "the snapshot holds the data file its livebot module loads from its own folder (guard_curve.json); such reads are found by a scan"
+    ],
+    [
+     "R3",
+     "L2-16h",
+     "PASS",
+     "K5 can be verified from a clean checkout: without the gitignored source tree the check runs against PROVENANCE.json's record of it"
+    ]
+   ]
+  },
+  {
+   "id": "L2-17",
+   "pass": true,
+   "line": "registration never calls subprocess.run (patched to raise); its lines equal begin_run's but for retest_of and seen: 5 of 5 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R3",
+     "L2-17a",
+     "PASS",
+     "a test that patches subprocess.run to raise shows that registration never calls it"
+    ],
+    [
+     "R3",
+     "L2-17b",
+     "PASS",
+     "its lines equal begin_run's except for the fields retest_of and seen; count() unchanged"
+    ],
+    [
+     "R3",
+     "L2-17c",
+     "PASS",
+     "committed= the pinned-hash check: True for the pinned PREREG, False (never None) otherwise; refusals as begin_run"
+    ],
+    [
+     "R3",
+     "L2-17d",
+     "PASS",
+     "no git command by any research script (syntax-tree scan of every research Python file)"
+    ],
+    [
+     "R3",
+     "L2-17-K4",
+     "PASS",
+     "K4: the pinned hash, no git call, and the owner's prereg_order.py pass line recorded"
+    ]
+   ]
+  },
+  {
+   "id": "L2-18",
+   "pass": true,
+   "line": "the register is a byte copy of V0.11's plus appends: 678 distinct keys on 1,493 lines, the per-family keys of R 1.6: 8 of 8 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R3",
+     "L2-18a",
+     "PASS",
+     "the register byte copy: its hash recorded (out/v011_register.sha256), V0.12 only appends"
+    ],
+    [
+     "R3",
+     "L2-18b",
+     "PASS",
+     "678 distinct keys on 1,493 lines and the per-family keys of R 1.6 exactly as listed"
+    ],
+    [
+     "R3",
+     "L2-18c",
+     "PASS",
+     "K3: the registered count check passed in its single final run (out/register_k3.json); only V0.12 appends follow the copy"
+    ],
+    [
+     "R3",
+     "L2-18d",
+     "PASS",
+     "lib.Register refuses a register that is not the byte copy plus appends"
+    ],
+    [
+     "R3",
+     "L2-18e",
+     "PASS",
+     "the rerun-key guard: a rerun key is known only by its own registration line; an unregistered one is refused and never counted"
+    ],
+    [
+     "R3",
+     "L2-18f",
+     "PASS",
+     "the two runs registered after they ran are a logged deviation (D-V12-L2-3, PREREG-2 2.14)"
+    ],
+    [
+     "R3",
+     "L2-18g",
+     "PASS",
+     "a later rerun of K5 or K8 (the acceptance run) leaves the checks of their records as they are"
+    ],
+    [
+     "R3",
+     "L2-18h",
+     "PASS",
+     "the registered-key guard takes V0.12's own registrations only: a key that only V0.11 registered is refused"
+    ]
+   ]
+  },
+  {
+   "id": "L2-19",
+   "pass": true,
+   "line": "every time-indexed function has a test at four index resolutions that checks time stamps and units; A10b: 41 of 41 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "L2-19",
+     "klines-stamps",
+     "PASS",
+     "lib._klines_frame stamps (a source function: ms and us open times)"
+    ],
+    [
+     "L2-19",
+     "L2-19-engine-start",
+     "PASS",
+     "lib_engine's date parameters (start of _run, _run_short, bench_path): one UTC instant at four resolutions and any zone"
+    ],
+    [
+     "L2-19",
+     "L2-19-classified",
+     "PASS",
+     "every time-touching lib function is classified (four / via / source / engine / none) and no entry is stale"
+    ],
+    [
+     "L2-19",
+     "L2-19-params",
+     "PASS",
+     "functions with a time-named parameter count as time-touching (the token scan alone missed those that only pass a date on)"
+    ],
+    [
+     "L2-19",
+     "L2-19-names",
+     "PASS",
+     "every lib parameter whose name reads like a time is in TIME_PARAMS or, with its reason, in NOT_TIME; scale_fn(m_daily) is found and classified"
+    ],
+    [
+     "L2-19",
+     "L2-19-four",
+     "PASS",
+     "each time-indexed lib function has a test at four index resolutions (s, ms, us, ns), passing with equal outputs"
+    ],
+    [
+     "L2-19",
+     "L2-19-source",
+     "PASS",
+     "every 'source' function takes no time parameter"
+    ],
+    [
+     "L2-19",
+     "L2-19-via",
+     "PASS",
+     "every 'via' function's time parameters reach only its four-tested helpers (syntax-tree check)"
+    ],
+    [
+     "L2-19",
+     "L2-19-A10b",
+     "PASS",
+     "A10b exists as an acceptance test (test_r1.a10b; it runs once the snapshot exists)"
+    ],
+    [
+     "L2-19",
+     "L2-19-lint",
+     "PASS",
+     "the time-unit lint is clean"
+    ],
+    [
+     "R3",
+     "L2-19:lib._window_days",
+     "PASS",
+     "lib._window_days: equal outputs and checked stamps at s, ms, us, ns (fu_windows)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.frame28",
+     "PASS",
+     "lib.frame28: equal outputs and checked stamps at s, ms, us, ns (fu_frame28)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.frame28_windows",
+     "PASS",
+     "lib.frame28_windows: equal outputs and checked stamps at s, ms, us, ns (fu_windows)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.phase_grid",
+     "PASS",
+     "lib.phase_grid: equal outputs and checked stamps at s, ms, us, ns (fu_phase_grid)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.s3_cut",
+     "PASS",
+     "lib.s3_cut: equal outputs and checked stamps at s, ms, us, ns (fu_s3)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.s3_days",
+     "PASS",
+     "lib.s3_days: equal outputs and checked stamps at s, ms, us, ns (fu_s3)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.s3_end",
+     "PASS",
+     "lib.s3_end: equal outputs and checked stamps at s, ms, us, ns (fu_s3)"
+    ],
+    [
+     "R3",
+     "L2-19:lib_engine._bench_file",
+     "PASS",
+     "lib_engine._bench_file: equal outputs and checked stamps at s, ms, us, ns (fu_cut_inputs)"
+    ],
+    [
+     "R3",
+     "L2-19:lib_engine._cut_bench",
+     "PASS",
+     "lib_engine._cut_bench: equal outputs and checked stamps at s, ms, us, ns (fu_cut_inputs)"
+    ],
+    [
+     "R3",
+     "L2-19:lib_engine.cut_inputs",
+     "PASS",
+     "lib_engine.cut_inputs: equal outputs and checked stamps at s, ms, us, ns (fu_cut_inputs)"
+    ],
+    [
+     "R4",
+     "L2-19:lib._check_value_days",
+     "PASS",
+     "lib._check_value_days: equal outputs and checked stamps at s, ms, us, ns (fu_value_days)"
+    ],
+    [
+     "R4",
+     "L2-19:lib._on_value_days",
+     "PASS",
+     "lib._on_value_days: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib._utc_stamps",
+     "PASS",
+     "lib._utc_stamps: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.flow_neutral_returns",
+     "PASS",
+     "lib.flow_neutral_returns: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.matched_excess",
+     "PASS",
+     "lib.matched_excess: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_gate",
+     "PASS",
+     "lib.r3_gate: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_gate_flags",
+     "PASS",
+     "lib.r3_gate_flags: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_gate_series",
+     "PASS",
+     "lib.r3_gate_series: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_record",
+     "PASS",
+     "lib.r3_record: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.sleeve_returns",
+     "PASS",
+     "lib.sleeve_returns: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._capv_bars",
+     "PASS",
+     "lib_engine._capv_bars: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._end_bar",
+     "PASS",
+     "lib_engine._end_bar: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._end_guard",
+     "PASS",
+     "lib_engine._end_guard: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._harvest_port",
+     "PASS",
+     "lib_engine._harvest_port: equal outputs and checked stamps at s, ms, us, ns (fu_port)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._per_bar",
+     "PASS",
+     "lib_engine._per_bar: equal outputs and checked stamps at s, ms, us, ns (fu_per_bar)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.bench_key",
+     "PASS",
+     "lib_engine.bench_key: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.bench_returns",
+     "PASS",
+     "lib_engine.bench_returns: equal outputs and checked stamps at s, ms, us, ns (fu_bench)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.bench_run",
+     "PASS",
+     "lib_engine.bench_run: equal outputs and checked stamps at s, ms, us, ns (fu_bench)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.engine_days",
+     "PASS",
+     "lib_engine.engine_days: equal outputs and checked stamps at s, ms, us, ns (fu_port)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.reset_dates",
+     "PASS",
+     "lib_engine.reset_dates: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.utc_index",
+     "PASS",
+     "lib_engine.utc_index: equal outputs and checked stamps at s, ms, us, ns (fu_port)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-20",
+   "pass": true,
+   "line": "frame28 is bit-equal to Store.frame on stored frames; merge(resample(m, child), parent) == resample(m, parent) for every nesting pair; n_eff and sample_verdict printed: 9 of 9 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R3",
+     "L2-20a",
+     "PASS",
+     "merge(resample(m, child), parent) == resample(m, parent) for every nesting pair on synthetic minutes"
+    ],
+    [
+     "R3",
+     "L2-20b-synthetic",
+     "PASS",
+     "lib.frame28 and lib.phase_grid(offset 0) reproduce tf28 on a synthetic store (gaps included)"
+    ],
+    [
+     "R3",
+     "L2-20c",
+     "PASS",
+     "bit equality with Store.frame on stored frames (no S3 row and not the store's last minute read)"
+    ],
+    [
+     "R3",
+     "L2-20-K8",
+     "PASS",
+     "K8: the frame loader and the phase grids at offset 0 equal the stored candles field by field (first run, and the fix-round run against the bar table)"
+    ],
+    [
+     "R3",
+     "L2-20e",
+     "PASS",
+     "phase grids at other offsets satisfy the same merge rule on synthetic minutes (TF-0.7, beside K8)"
+    ],
+    [
+     "R3",
+     "L2-20f",
+     "PASS",
+     "lib.frame28 prints n_eff and sample_verdict per window"
+    ],
+    [
+     "R3",
+     "L2-20-comments",
+     "PASS",
+     "the new loader carries a comment naming its item and the gap it closes"
+    ],
+    [
+     "R3",
+     "L2-20g",
+     "PASS",
+     "a window that starts inside a minute gap: lib.frame28 keeps the empty candles, as Store.frame and the bar table do"
+    ],
+    [
+     "R3",
+     "L2-20h",
+     "PASS",
+     "lib.frame28 and lib.phase_grid without a window, or with one into S3, are refused before any query unless a registered vault is open"
+    ]
+   ]
+  },
+  {
+   "id": "L2-21",
+   "pass": true,
+   "line": "one flow-neutral sleeve return: r = 0 on a flat price with any flows, the analytic value for known flows and prices, x_d = 0 at a constant BTC share, V0.11's three definitions where they agree: 8 of 8 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R4",
+     "L2-21a",
+     "PASS",
+     "r = 0 on a flat price with any flows (deposits, withdrawals, sweeps of all cash out and back)"
+    ],
+    [
+     "R4",
+     "L2-21b",
+     "PASS",
+     "r equals the analytic value for known flows and prices; x equals the analytic intraday-trade term"
+    ],
+    [
+     "R4",
+     "L2-21c",
+     "PASS",
+     "the twin's x_d = 0 when the sleeve holds a constant BTC share (flows included)"
+    ],
+    [
+     "R4",
+     "L2-21d",
+     "PASS",
+     "equality with V0.11's three definitions where they agree (no flows); with flows the before/after"
+    ],
+    [
+     "R4",
+     "L2-21e",
+     "PASS",
+     "HV2's exposure-matched excess m_d on the same base (lib.matched_excess)"
+    ],
+    [
+     "R4",
+     "L2-21f",
+     "PASS",
+     "flows, lots values and closes are aligned by UTC instant; a flow off the value series' days, a missing day and mismatched frames are refused, never dropped"
+    ],
+    [
+     "R4",
+     "L2-21g",
+     "PASS",
+     "synthetic harvest ladders with deposits, withdrawals and sweeps: r = 0 on a flat price, r and x equal the analytic values from the fills, x = 0 while the lots are held"
+    ],
+    [
+     "R4",
+     "L2-21h",
+     "PASS",
+     "a value series out of time order and a missing flow are refused, never read as something else"
+    ]
+   ]
+  },
+  {
+   "id": "L2-22",
+   "pass": true,
+   "line": "r3_gate: r3_remark's t and verdict on the stored row at R3_REF_PX; True, False and None in the constructed cases, the 30-lot branch; the 2% branch counted and never a state: 9 of 9 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R4",
+     "L2-22a",
+     "PASS",
+     "on the stored row of research_8.1/r3.json at R3_REF_PX lib.r3_stat reproduces registry.r3_remark's t and verdict exactly"
+    ],
+    [
+     "R4",
+     "L2-22b",
+     "PASS",
+     "the transformed arithmetic is r3_remark's on random rows; the 2% branch is a flag, not a state"
+    ],
+    [
+     "R4",
+     "L2-22c",
+     "PASS",
+     "synthetic records give passed True / False / None in the constructed cases (the 30-lot branch exercised)"
+    ],
+    [
+     "R4",
+     "L2-22d",
+     "PASS",
+     "the rolling 1,773-day window ending at the previous close, the one-day lag, the initial state and the expanding reading"
+    ],
+    [
+     "R4",
+     "L2-22e",
+     "PASS",
+     "the descriptive 2%-branch counter counts a constructed record correctly and never changes the gate state"
+    ],
+    [
+     "R4",
+     "L2-22f",
+     "PASS",
+     "the gate state maps to each ladder's lot share through the snapshot's hvgate.size_for; counted source patterns"
+    ],
+    [
+     "R4",
+     "L2-22g",
+     "PASS",
+     "lib.r3_gate, end to end, reproduces registry.r3_remark's t and verdict on a record rebuilt from the stored row of research_8.1/r3.json"
+    ],
+    [
+     "R4",
+     "L2-22h",
+     "PASS",
+     "the R3 record's calendar years are UTC years whatever zone its series are indexed in (r3_record)"
+    ],
+    [
+     "R4",
+     "L2-22i",
+     "PASS",
+     "the gate is open (None) only while the window holds fewer than 30 lots; a missing close or value of day - 1 raises"
+    ]
+   ]
+  },
+  {
+   "id": "L2-23",
+   "pass": true,
+   "line": "the harvest port, the reading of D-V12-L2-2: no fill in the bar that set the anchor; equal to hvgate.step(rest=...) lot for lot on bars that avoid six cases; one fixture per case; equal to harvest_engine with rest memory off; four resolutions: 12 of 12 checks pass. L2-23-K1: no fill in the bar that set the anchor (L2-23a) PASS; equality with hvgate.step on bars that avoid six cases (L2-23b-adopted) PASS; one fixture per case, six (L2-23c) PASS; equality with lib_engine.harvest_engine with rest memory off (L2-23d) PASS; four resolutions (L2-19: _harvest_port PASS, engine_days PASS). As written (L2-23b-as-written, RECORDED): the equality does not hold; the acceptance record lists L2-23 among the checks that do not hold as written",
+   "decides": true,
+   "checks": [
+    [
+     "R4",
+     "L2-23a",
+     "PASS",
+     "no fill in the bar that set the anchor (rest memory), where the frozen same-bar arithmetic fills"
+    ],
+    [
+     "R4",
+     "L2-23b-adopted",
+     "PASS",
+     "the adopted reading: with rest memory the port equals hvgate.step(rest=...) lot for lot on synthetic bars that avoid six cases (the four, E1 and E2)"
+    ],
+    [
+     "R4",
+     "L2-23c",
+     "PASS",
+     "one fixture per case, six (the four of L2-23: taker, volume cap, sell and buy in one bar, re-price within the fill bar; E1 and E2 of D-V12-L2-2), with the expected values of elements 3, 5 and 6"
+    ],
+    [
+     "R4",
+     "L2-23d",
+     "PASS",
+     "with rest memory off the port equals lib_engine.harvest_engine lot for lot (as b4_core's port did)"
+    ],
+    [
+     "R4",
+     "L2-23e",
+     "PASS",
+     "on random bars every filled level was set from closes before its bar (no same-bar anchor)"
+    ],
+    [
+     "R4",
+     "L2-23f",
+     "PASS",
+     "the port is a guarded backtest entry point; named minimum rule; the fix comment"
+    ],
+    [
+     "R4",
+     "L2-23g",
+     "PASS",
+     "element 9's lot rule at the close: N = min(20, floor(value / (cexmin x 1.02))), PREREG-2 2.6's numbers"
+    ],
+    [
+     "R4",
+     "L2-23h",
+     "PASS",
+     "on bars that avoid the four listed cases every first difference from hvgate.step is E1 or E2 (D-V12-L2-2); with one lot the two agree"
+    ],
+    [
+     "R4",
+     "L2-23i",
+     "PASS",
+     "the engine day of a bar is its UTC engine day whatever zone the bar index is in (engine_days, the port, _harvest_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-23j",
+     "PASS",
+     "every per-bar input of the harvest kernels has exactly one value per bar, on the bars' stamps, none missing (a volatility apart); anything else is refused"
+    ],
+    [
+     "R4",
+     "L2-23k",
+     "PASS",
+     "the port's lot share (HV2's 'soft' quarter lot and the shut gate's 0) equals the snapshot's hvgate.step with the same share"
+    ],
+    [
+     "R4",
+     "L2-23-K1",
+     "PASS",
+     "K1's line for L2-23 under the adopted reading (D-V12-L2-2 items 3 and 4): every part holds"
+    ]
+   ]
+  },
+  {
+   "id": "K2",
+   "pass": true,
+   "line": "16 of 16 lines pass: V0.11's A1 to A10 under the repaired library, and A10b",
+   "decides": true,
+   "checks": []
+  },
+  {
+   "id": "A1",
+   "pass": true,
+   "line": "the engine's hooks are neutral: 1 of 1 checks pass. A1: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': A1: ok True (4 configurations, ledgers equal True; bid mask and deposit hook; largest relative difference 0.0e+00); A1_value_percentile_hook: ok True (max |E0 difference| 0.0e+00); the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A1",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): the engine's hooks are neutral (both functions: the hooks, and the value-percentile patch)"
+    ]
+   ]
+  },
+  {
+   "id": "A2",
+   "pass": true,
+   "line": "V7ns reproduces the charter's numbers; the 85 USD correlation: 1 of 1 checks pass. A2: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': A2: ok True (CAGR within its tolerance True, MaxDD True, the 85 USD correlation True on 4724 days, the reference present True); against V0.11's stored record (shown, not a criterion): 6 numbers, max |difference| 0.0e+00; 0 of 5 other values differ; the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A2",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): V7ns reproduces the charter's numbers; the 85 USD correlation"
+    ]
+   ]
+  },
+  {
+   "id": "A2b",
+   "pass": true,
+   "line": "the S0 warm-up: 1 of 1 checks pass. A2b: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': A2b (V0.11 wrote it as a report, ok always): ok True; S0's first target day, spans and first model day against V0.11's stored record (shown, not a criterion): 2 numbers, max |difference| 0.0e+00; 0 of 6 other values differ; the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A2b",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): the S0 warm-up"
+    ]
+   ]
+  },
+  {
+   "id": "A3",
+   "pass": true,
+   "line": "daily RV against the bot's own file: 1 of 1 checks pass. A3: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': A3: ok True on 5,552 days (max_abs_rel 4.5e-14); the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A3",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): daily RV against the bot's own rv.csv"
+    ]
+   ]
+  },
+  {
+   "id": "A3b",
+   "pass": true,
+   "line": "the HAR port equals the snapshot's walk: 1 of 1 checks pass. A3b: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': A3b: ok True on 3,265 days (h1_max_rel 0.0e+00, h7_max_rel 0.0e+00); the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A3b",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): the HAR port equals the snapshot's magnitude.walk"
+    ]
+   ]
+  },
+  {
+   "id": "A3c",
+   "pass": true,
+   "line": "RV5 against the store's 5-minute frame: 1 of 1 checks pass. A3c: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': A3c: ok True on 5,551 days (p99_abs_rel 2.2e-16); the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A3c",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): RV5 against the store's 5-minute frame"
+    ]
+   ]
+  },
+  {
+   "id": "A4",
+   "pass": true,
+   "line": "the size of the joint tests, the DM test, the fixed-b table, Kaplan-Meier (the fixed-b value under D-V12-L2-4): 1 of 1 checks pass. A4: every part but the fixed-b critical value as V0.11 wrote it: {'families': True, 'dm_sizes': True, 'monte_carlo': True, 'kaplan_meier': True, 'polynomial_two_decimals': True}; the fixed-b part under D-V12-L2-4: cv95 is the simulated value and cv95_kv the polynomial True; the family, DM and Kaplan-Meier parts against V0.11's stored record (shown, not a criterion): 24 numbers, max |difference| 0.0e+00; 0 of 1 other values differ",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A4",
+     "PASS",
+     "V0.11's acceptance check under the repaired library: size of the joint tests, DM-HLN size, fixed-b table, Kaplan-Meier (the fixed-b critical value under D-V12-L2-4)"
+    ]
+   ]
+  },
+  {
+   "id": "A4_power_of_tests",
+   "pass": true,
+   "line": "the family tests detect a planted effect: 1 of 1 checks pass. A4_power_of_tests: V0.11's A4_power_of_tests: ok True; against V0.11's stored record (shown, not a criterion): 1 numbers, max |difference| 0.0e+00; 0 of 3 other values differ",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A4_power_of_tests",
+     "PASS",
+     "V0.11's acceptance check under the repaired library: the family tests detect a planted effect"
+    ]
+   ]
+  },
+  {
+   "id": "A5",
+   "pass": true,
+   "line": "V0.11's L.1 study equals its stored record (D-V12-L2-13): 1 of 1 checks pass. A5: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': V0.11's L.1 study recomputed under the repaired library equals its stored record True: L1.json: same fields True, 248 numbers with max |difference| 0.0e+00, 0 of 8 other values differ; L1_rerun.json: same fields True, 248 numbers with max |difference| 0.0e+00, 0 of 8 other values differ; the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A5",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): V0.11's L.1 study, as an identity with its stored record (D-V12-L2-13)"
+    ]
+   ]
+  },
+  {
+   "id": "A6",
+   "pass": true,
+   "line": "the trial wrapper refuses an unregistered call (two conditions under D-V12-L2-13): 1 of 1 checks pass. A6: every other part as V0.11 wrote it {'refused_without_key': True, 'refused_unregistered_key': True, 'ran_backtest': True, 'ran_forecast': True, 'bad_script_refused': True, 'good_script_passes': True, 'b_L_passes': True}; the rerun's key is the base key with |rerun1 and is in the register as a rerun True; the guarded entry points are V0.11's 32 and lib_engine.harvest_port, nothing else True (33)",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A6",
+     "PASS",
+     "V0.11's acceptance check under the repaired library: the trial wrapper refuses an unregistered call (the rerun's key and the entry points under D-V12-L2-13)"
+    ]
+   ]
+  },
+  {
+   "id": "A7",
+   "pass": true,
+   "line": "label closure: 1 of 1 checks pass. A7: V0.11's A7: ok True; against V0.11's stored record (shown, not a criterion): 0 numbers, max |difference| 0.0e+00; 0 of 11 other values differ",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A7",
+     "PASS",
+     "V0.11's acceptance check under the repaired library: label closure of every walk-forward fit and scorer"
+    ]
+   ]
+  },
+  {
+   "id": "A8",
+   "pass": true,
+   "line": "the snapshot: 1 of 1 checks pass. A8: V0.11's A8: ok True; against V0.11's stored record (shown, not a criterion): 0 numbers, max |difference| 0.0e+00; 0 of 3 other values differ",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A8",
+     "PASS",
+     "V0.11's acceptance check under the repaired library: the snapshot: hashes, no module from outside it, app/ not on the path"
+    ]
+   ]
+  },
+  {
+   "id": "A9",
+   "pass": true,
+   "line": "dsr always with var_sr; the power table on V0.11's stored table (D-V12-L2-13): 1 of 1 checks pass. A9: A9_dsr: ok True (raises without var_sr True, equals the snapshot's Trials.dsr True, 4 .dsr( call(s) in research_V0.12/*.py, none without var_sr True); A9_power_table on V0.11's stored out/power.csv with V0.12's lib_power: ok True (131 rows, 124 arms, missing [], hash as recorded True)",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A9",
+     "PASS",
+     "V0.11's acceptance check under the repaired library: dsr always with var_sr; the power table's arms and hash, on V0.11's stored table (D-V12-L2-13)"
+    ]
+   ]
+  },
+  {
+   "id": "A10",
+   "pass": true,
+   "line": "the replay book on the whole quote span: 3 of 3 checks pass. A10: quote minutes 626115 covered 626115; bid/ask identical True; pre-quote pad (1725 minutes) True; venue accepts True; every row before S3 True. A10-S3: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': quote minutes 1152000 covered 1152000; bid/ask identical True; pre-quote pad (1725 minutes) True; venue accepts True; the number of quote minutes equals V0.11's stored A10 (1,152,000) True (shown, not a criterion); the vault is closed again True. A10: under the registered vault opening 'vault opened: research_V0.12 L2 acceptance': A10: ok True (bid and ask identical True, every quote minute covered True, the pad True, the venue accepts True); quote minutes as V0.11 stored them True; the vault is closed again True",
+   "decides": true,
+   "checks": [
+    [
+     "R1",
+     "A10",
+     "PASS",
+     "additional check (no S3): V0.11's A10 under the repaired library on the CEX.IO fit and held windows (2024-09-29..2025-12-08)"
+    ],
+    [
+     "R1",
+     "A10-S3",
+     "PASS",
+     "REGISTERED check (S3 check): V0.11's A10 as V0.11 wrote it, on the whole quote span (the replay book of 2024-09-29..2026-12-09 against every quote minute)"
+    ],
+    [
+     "K2",
+     "A10",
+     "PASS",
+     "V0.11's acceptance check under the repaired library (S3 check): the synthetic replay book on the whole quote span"
+    ]
+   ]
+  },
+  {
+   "id": "A10b",
+   "pass": true,
+   "line": "fill times differ from send times by whole minutes: 1 of 1 checks pass. A10b: test_r1.a10b on the pinned day 2025-03-03: after: 12 of 12 resting orders filled, fill - send in whole minutes and > 0 True, fill times distinct and none at t = 61 True; before (V0.11 rows, 1 distinct t): 0 of 12 filled",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "A10b",
+     "PASS",
+     "PREREG-2's own check (L2-3) under the repaired library: on the pinned day the replay venue's fill times differ from the send times by whole minutes"
+    ]
+   ]
+  },
+  {
+   "id": "stats_closed_forms",
+   "pass": true,
+   "line": "the statistics' closed forms (V0.11's validations beside A4): 1 of 1 checks pass. stats_closed_forms: V0.11's stats_closed_forms: ok True; against V0.11's stored record (shown, not a criterion): 30 numbers, max |difference| 0.0e+00; 0 of 18 other values differ",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "stats_closed_forms",
+     "PASS",
+     "V0.11's acceptance check under the repaired library: the statistics' closed forms and worked examples (V0.11's validations beside A4)"
+    ]
+   ]
+  },
+  {
+   "id": "K3",
+   "pass": true,
+   "line": "out/trials.jsonl starts with research_V0.11/out/trials.jsonl byte for byte True (536,301 bytes; SHA-256 as pinned True); Trials.count() over the copy: 678 distinct keys on 1,493 lines, the keys of 14 families as R 1.6 lists them True, equal to count() over V0.11's own file True",
+   "decides": true,
+   "checks": [
+    [
+     "K3",
+     "K3",
+     "PASS",
+     "the register copy's hash and counts"
+    ]
+   ]
+  },
+  {
+   "id": "K4",
+   "pass": true,
+   "line": "out/prereg.sha256 matches PREREG.md True; 36 research Python files hold no call that starts a process True; every way to start a process was patched to raise during the whole run (registrations, tests, libs, snapshot): attempts 0, starts the interpreter reported 0; the line of the owner's session of 2026-12-22, recorded verbatim in out/l2_k4.json True: python3 tools/ci/prereg_order.py -> \"[prereg] mode report: 0 blocking, 1 report-only finding(s) / note no_prereg: BTC_Bot_Live/research_V0.04 ... / [prereg] passed\", rc=0: no finding for research_V0.12",
+   "decides": true,
+   "checks": [
+    [
+     "K4",
+     "K4",
+     "PASS",
+     "the pinned PREREG hash and no git call"
+    ]
+   ]
+  },
+  {
+   "id": "K5",
+   "pass": true,
+   "line": "30 files of the snapshot match out/app_snapshot.sha256, none missing or extra True; source commit as recorded True; its 28 modules imported from it, none from outside True; app/ on sys.path False; every snap() name of the research code is in it True; the import-graph walk reaches exactly its modules True and finds no import outside True (1 import with a computed name, listed); against the exported source tree True (present here True); without it, against PROVENANCE.json, True",
+   "decides": true,
+   "checks": [
+    [
+     "K5",
+     "K5",
+     "PASS",
+     "the snapshot's hashes and import resolution"
+    ]
+   ]
+  },
+  {
+   "id": "K6",
+   "pass": true,
+   "line": "lib.check_env() asserts out/env.json: python and 5 packages as recorded True; the file matches out/env.sha256 True; the versions are the ones PREREG-2 section 3 names True",
+   "decides": true,
+   "checks": [
+    [
+     "K6",
+     "K6",
+     "PASS",
+     "the package versions of out/env.json"
+    ],
+    [
+     "R1",
+     "sys-env",
+     "PASS",
+     "out/env.json holds the package versions and lib.check_env() asserts them"
+    ]
+   ]
+  },
+  {
+   "id": "K7",
+   "pass": true,
+   "line": "91 time-indexed lib functions, each with a test at s, ms, us and ns that gives equal outputs and checks its stamps; 46 of 46 lines on them, on the one time-unit helper and on the lint pass; the lint finds 0 raw conversions in the lib files",
+   "decides": true,
+   "checks": [
+    [
+     "L2-19",
+     "L2-19-engine-start",
+     "PASS",
+     "lib_engine's date parameters (start of _run, _run_short, bench_path): one UTC instant at four resolutions and any zone"
+    ],
+    [
+     "L2-19",
+     "L2-19-classified",
+     "PASS",
+     "every time-touching lib function is classified (four / via / source / engine / none) and no entry is stale"
+    ],
+    [
+     "L2-19",
+     "L2-19-params",
+     "PASS",
+     "functions with a time-named parameter count as time-touching (the token scan alone missed those that only pass a date on)"
+    ],
+    [
+     "L2-19",
+     "L2-19-names",
+     "PASS",
+     "every lib parameter whose name reads like a time is in TIME_PARAMS or, with its reason, in NOT_TIME; scale_fn(m_daily) is found and classified"
+    ],
+    [
+     "L2-19",
+     "L2-19-four",
+     "PASS",
+     "each time-indexed lib function has a test at four index resolutions (s, ms, us, ns), passing with equal outputs"
+    ],
+    [
+     "L2-19",
+     "L2-19-source",
+     "PASS",
+     "every 'source' function takes no time parameter"
+    ],
+    [
+     "L2-19",
+     "L2-19-via",
+     "PASS",
+     "every 'via' function's time parameters reach only its four-tested helpers (syntax-tree check)"
+    ],
+    [
+     "L2-19",
+     "L2-19-A10b",
+     "PASS",
+     "A10b exists as an acceptance test (test_r1.a10b; it runs once the snapshot exists)"
+    ],
+    [
+     "L2-19",
+     "L2-19-lint",
+     "PASS",
+     "the time-unit lint is clean"
+    ],
+    [
+     "R3",
+     "L2-19:lib._window_days",
+     "PASS",
+     "lib._window_days: equal outputs and checked stamps at s, ms, us, ns (fu_windows)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.frame28",
+     "PASS",
+     "lib.frame28: equal outputs and checked stamps at s, ms, us, ns (fu_frame28)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.frame28_windows",
+     "PASS",
+     "lib.frame28_windows: equal outputs and checked stamps at s, ms, us, ns (fu_windows)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.phase_grid",
+     "PASS",
+     "lib.phase_grid: equal outputs and checked stamps at s, ms, us, ns (fu_phase_grid)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.s3_cut",
+     "PASS",
+     "lib.s3_cut: equal outputs and checked stamps at s, ms, us, ns (fu_s3)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.s3_days",
+     "PASS",
+     "lib.s3_days: equal outputs and checked stamps at s, ms, us, ns (fu_s3)"
+    ],
+    [
+     "R3",
+     "L2-19:lib.s3_end",
+     "PASS",
+     "lib.s3_end: equal outputs and checked stamps at s, ms, us, ns (fu_s3)"
+    ],
+    [
+     "R3",
+     "L2-19:lib_engine._bench_file",
+     "PASS",
+     "lib_engine._bench_file: equal outputs and checked stamps at s, ms, us, ns (fu_cut_inputs)"
+    ],
+    [
+     "R3",
+     "L2-19:lib_engine._cut_bench",
+     "PASS",
+     "lib_engine._cut_bench: equal outputs and checked stamps at s, ms, us, ns (fu_cut_inputs)"
+    ],
+    [
+     "R3",
+     "L2-19:lib_engine.cut_inputs",
+     "PASS",
+     "lib_engine.cut_inputs: equal outputs and checked stamps at s, ms, us, ns (fu_cut_inputs)"
+    ],
+    [
+     "R4",
+     "L2-19:lib._check_value_days",
+     "PASS",
+     "lib._check_value_days: equal outputs and checked stamps at s, ms, us, ns (fu_value_days)"
+    ],
+    [
+     "R4",
+     "L2-19:lib._on_value_days",
+     "PASS",
+     "lib._on_value_days: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib._utc_stamps",
+     "PASS",
+     "lib._utc_stamps: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.flow_neutral_returns",
+     "PASS",
+     "lib.flow_neutral_returns: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.matched_excess",
+     "PASS",
+     "lib.matched_excess: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_gate",
+     "PASS",
+     "lib.r3_gate: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_gate_flags",
+     "PASS",
+     "lib.r3_gate_flags: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_gate_series",
+     "PASS",
+     "lib.r3_gate_series: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.r3_record",
+     "PASS",
+     "lib.r3_record: equal outputs and checked stamps at s, ms, us, ns (fu_r3)"
+    ],
+    [
+     "R4",
+     "L2-19:lib.sleeve_returns",
+     "PASS",
+     "lib.sleeve_returns: equal outputs and checked stamps at s, ms, us, ns (fu_sleeve)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._capv_bars",
+     "PASS",
+     "lib_engine._capv_bars: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._end_bar",
+     "PASS",
+     "lib_engine._end_bar: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._end_guard",
+     "PASS",
+     "lib_engine._end_guard: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._harvest_port",
+     "PASS",
+     "lib_engine._harvest_port: equal outputs and checked stamps at s, ms, us, ns (fu_port)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine._per_bar",
+     "PASS",
+     "lib_engine._per_bar: equal outputs and checked stamps at s, ms, us, ns (fu_per_bar)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.bench_key",
+     "PASS",
+     "lib_engine.bench_key: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.bench_returns",
+     "PASS",
+     "lib_engine.bench_returns: equal outputs and checked stamps at s, ms, us, ns (fu_bench)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.bench_run",
+     "PASS",
+     "lib_engine.bench_run: equal outputs and checked stamps at s, ms, us, ns (fu_bench)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.engine_days",
+     "PASS",
+     "lib_engine.engine_days: equal outputs and checked stamps at s, ms, us, ns (fu_port)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.reset_dates",
+     "PASS",
+     "lib_engine.reset_dates: equal outputs and checked stamps at s, ms, us, ns (fu_hooks)"
+    ],
+    [
+     "R4",
+     "L2-19:lib_engine.utc_index",
+     "PASS",
+     "lib_engine.utc_index: equal outputs and checked stamps at s, ms, us, ns (fu_port)"
+    ],
+    [
+     "R1",
+     "sys-epoch-floor",
+     "PASS",
+     "epoch_s/epoch_ms/epoch_min floor a sub-second part (also before 1970)"
+    ],
+    [
+     "R1",
+     "sys-epoch-nat",
+     "PASS",
+     "a missing time stamp (NaT) has no epoch value: epoch_s, epoch_ms, epoch_min, epoch_day and lib._day raise instead of returning a meaningless integer"
+    ],
+    [
+     "R1",
+     "sys-lint",
+     "PASS",
+     "lint: no .asi8, // 10 **, 60_000_000_000, 86400e9 or 86_400_000_000_000 (nor another spelling of a raw conversion) in lib*.py outside lib.epoch_s"
+    ],
+    [
+     "R1",
+     "sys-lint-before-after",
+     "PASS",
+     "the lint catches every V0.11 raw conversion (the sites behind L2-1, L2-2, L2-3)"
+    ],
+    [
+     "R1",
+     "sys-lint-probe",
+     "PASS",
+     "the lint fails on each of the five patterns, the same numbers spelled otherwise, the other raw conversions and in comments; only lib.epoch_s is exempt"
+    ],
+    [
+     "R1",
+     "sys-epoch-units",
+     "PASS",
+     "epoch_s, epoch_ms, epoch_min, epoch_day: exact epoch values at s, ms, us, ns (UTC, other zone, naive, Series, array)"
+    ]
+   ]
+  },
+  {
+   "id": "K8",
+   "pass": true,
+   "line": "28 frames from the first stored day to 2025-12-08, every field bit for bit: lib.frame28 equals Store.frame True (10,853,116 candles), the phase grids at offset 0 equal the stored candles True (10,853,116), lib.frame28 equals the bar table on the 27 frames that have one True (3,326,993); the counts are those of out/frame28_k8_fix1.json True; no row dated 2025-12-09 or later was asked for True",
+   "decides": true,
+   "checks": [
+    [
+     "K8",
+     "K8",
+     "PASS",
+     "the frame loader and the phase grids at offset 0 against the stored candles"
+    ]
+   ]
+  },
+  {
+   "id": "K13",
+   "pass": true,
+   "line": "rebuilt from the snapshot: 74 rows of registry.TESTS and 0 of registry.AUTO, 2 of them never ran again (R43, R36) and count 0; every row is in the list its own parts name or in none (33 in none), and each list holds exactly the rows 2.9 names True; every count is read from its source True. F-SLEEVE harvest arms: harvest rows 22 (2.9: 22); CMR also the direction inventory 1,353 (2.9: 1,353); F-DIST: band and range rows 6 (2.9: 6); F-VOL: volatility rows 1 (2.9: 1); F-EXEC: execution rows 1 (2.9: 1); frames28 28 (2.9: 28) for CMQ, TFR and TFB (CMR's is inside the inventory); B3.3's keys for CMQ 4 (2.9: 4). Every list equals its planning value True; V0.11's DSR N per family (register keys and mapped BACKFILL lines) as R 1.6 True; the planning N of 2.9's table follows from the parts for all 6 arm groups True",
+   "decides": true,
+   "checks": [
+    [
+     "K13",
+     "K13",
+     "PASS",
+     "the earlier-trial inventory of 2.9 rebuilt from the snapshot"
+    ]
+   ]
+  },
+  {
+   "id": "S3-guard",
+   "pass": true,
+   "line": "no loader, test or engine path reads a row dated 2025-12-09 or later without its batch's open vault line (D-V12-L2-1 item 4): 18 of 18 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "S3-registry",
+     "S3-registry-file",
+     "PASS",
+     "every lib function that reads stored or downloaded data is classified"
+    ],
+    [
+     "R1",
+     "no-S3",
+     "PASS",
+     "the checks outside the acceptance run read no S3 day: the S3 guard refuses an open or S3 range before the store is queried (PREREG-2 2.3, 2.9; D-V12-L2-1)"
+    ],
+    [
+     "R1",
+     "S3-checks-dry",
+     "PASS",
+     "the two S3 checks' code is verified on a synthetic store before its one real run: refused with no vault open, correct under a vault line, refused for a batch without its line or with another batch's name"
+    ],
+    [
+     "R3",
+     "S3-state",
+     "PASS",
+     "S3 reads need a named batch whose vault_open line is in the real register (PREREG-2 2.9); the default is closed; a dry run or a test cannot open the real store"
+    ],
+    [
+     "R3",
+     "S3-synthetic",
+     "PASS",
+     "lib's synthetic opening reaches synthetic data only: no loader of real files, cached downloads, the real store or the engine inputs accepts it, whatever the caller does"
+    ],
+    [
+     "R3",
+     "S3-used",
+     "PASS",
+     "a vault line opens S3 for its own run only: 'L2' is closed, a batch marked as used is refused, and every test file has the same list of batches"
+    ],
+    [
+     "R3",
+     "S3-list",
+     "PASS",
+     "one list of L2's S3 checks for the acceptance run; no other check opens the real vault"
+    ],
+    [
+     "R3",
+     "S3-store",
+     "PASS",
+     "the guarded store: every method that reads rows refuses an S3 request before the snapshot's Store is asked; allowed ranges are bit-identical"
+    ],
+    [
+     "R3",
+     "S3-windows",
+     "PASS",
+     "minutes, binance_minutes, cex_quotes, frame, replay_book and MinuteData: no window, or a window into S3, is refused before any query"
+    ],
+    [
+     "R3",
+     "S3-series",
+     "PASS",
+     "daily_close, rv5_daily and rv1_daily end on 2025-12-08 without an open vault; the engine close takes the one minute that closes that day"
+    ],
+    [
+     "R3",
+     "S3-files",
+     "PASS",
+     "cm, rf, funding, metrics and premium: the files of S3 periods are not opened and the rows from 2025-12-09 are cut before anything is computed"
+    ],
+    [
+     "R3",
+     "S3-downloads",
+     "PASS",
+     "the download loaders end on 2025-12-08 by default, refuse an end inside S3 before any download, and cut whole-history files"
+    ],
+    [
+     "R3",
+     "S3-engine",
+     "PASS",
+     "the engine inputs: pinned cache files, never rebuilt; cut at the end of S2 on the engine clock before anything is computed; the engine never steps into S3"
+    ],
+    [
+     "R3",
+     "S3-fixtures",
+     "PASS",
+     "a test's synthetic vault opening reaches no real data: real files, cached downloads, the real store and the real engine inputs stay out of reach"
+    ],
+    [
+     "R3",
+     "S3-real",
+     "PASS",
+     "on the real store and engine inputs, rows before S3 only: the bounded daily loaders agree with each other and with V0.11 to 2025-12-08"
+    ],
+    [
+     "R3",
+     "S3-registry",
+     "PASS",
+     "every lib function that reads stored or downloaded data is classified: it applies the guard, reads through the guarded store, or reads no market data"
+    ],
+    [
+     "R4",
+     "R4-inputs",
+     "PASS",
+     "the engine-input cache is pinned by hash, byte-identical to V0.11's and never rebuilt (D-V12-L2-1 item 5)"
+    ],
+    [
+     "R4",
+     "R4-cut",
+     "PASS",
+     "the test of the cut: no engine path and no stored artefact of this file holds a row after 2025-12-08; an end inside S3 is refused"
+    ]
+   ]
+  },
+  {
+   "id": "L2-rules",
+   "pass": true,
+   "line": "section 3's rules for the libs and the tests: byte copies at the start, two runs registered late (D-V12-L2-12), seeds from the seed table, every fix names its V0.11 deviation: 4 of 4 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "R2",
+     "R2-comments",
+     "PASS",
+     "every R2 fix carries a comment naming its L2 item and the V0.11 deviation that found it"
+    ],
+    [
+     "R1",
+     "start",
+     "PASS",
+     "research_V0.12/lib*.py began as byte copies of V0.11's four files, hashes in out/lib_provenance.csv"
+    ],
+    [
+     "R1",
+     "R1-registered",
+     "PASS",
+     "R1's two runs that wrote to out/ (the library copies, env.json) are registered as infrastructure keys; registered after they ran, a logged deviation (D-V12-L2-12)"
+    ],
+    [
+     "R1",
+     "R1-seeds",
+     "PASS",
+     "every bootstrap and generator of this file is seeded from the seed table (PREREG-2 2.8; D-V12-L2-5)"
+    ]
+   ]
+  },
+  {
+   "id": "K2-harness",
+   "pass": true,
+   "line": "V0.11's check functions run with their source unchanged, each registered once before it ran: 5 of 5 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "K2",
+     "K2-source",
+     "PASS",
+     "K2 runs V0.11's own check functions, source unchanged, all of them"
+    ],
+    [
+     "K2",
+     "K2-guard",
+     "PASS",
+     "V0.11's checks read stored files past lib's loaders: their reader drops the rows from 2025-12-09 unless the vault is open"
+    ],
+    [
+     "K2",
+     "K2-path",
+     "PASS",
+     "the acceptance run's path of this file is tried before its one real use: the real register, the opened vault, the used mark"
+    ],
+    [
+     "K2",
+     "K2-S3-dry",
+     "PASS",
+     "the code of K2's eight S3 checks is verified before its one real run: with no vault open it reads no S3 row"
+    ],
+    [
+     "K2",
+     "K2-registered",
+     "PASS",
+     "each check is registered once, before it runs, as a deterministic key of L2 (D-V12-L2-13 item 1)"
+    ]
+   ]
+  },
+  {
+   "id": "runner",
+   "pass": true,
+   "line": "the tests of this runner and of the inventory (tests_l2/test_accept.py): 14 of 14 checks pass",
+   "decides": true,
+   "checks": [
+    [
+     "ACC",
+     "ACC-tables",
+     "PASS",
+     "the runner's tables name the checks that the test files hold"
+    ],
+    [
+     "ACC",
+     "ACC-final",
+     "PASS",
+     "a final run registers first, opens S3 once and late, marks the line as used, writes its record once"
+    ],
+    [
+     "ACC",
+     "ACC-fails",
+     "PASS",
+     "one failed, missing or unknown check is enough to fail the run"
+    ],
+    [
+     "ACC",
+     "ACC-stopped",
+     "PASS",
+     "a failure before the S3 checks leaves S3 closed"
+    ],
+    [
+     "ACC",
+     "ACC-kept-facts",
+     "PASS",
+     "K4 answers for the whole run, also when it was restarted"
+    ],
+    [
+     "ACC",
+     "ACC-restart",
+     "PASS",
+     "a restart goes on where the run stopped and opens S3 no second time"
+    ],
+    [
+     "ACC",
+     "ACC-refusals",
+     "PASS",
+     "the final run is refused without a passed development run on the same code, for another batch name and under a used line"
+    ],
+    [
+     "ACC",
+     "ACC-process",
+     "PASS",
+     "K4: every way to start a process is refused and counted; the interpreter's own reports are noted"
+    ],
+    [
+     "ACC",
+     "ACC-trace",
+     "PASS",
+     "the lib files that an S3 check rests on are found while it runs"
+    ],
+    [
+     "ACC",
+     "ACC-owner-file",
+     "PASS",
+     "the list of deviations is checked before the run starts"
+    ],
+    [
+     "ACC",
+     "ACC-deviations",
+     "PASS",
+     "every deviation of L2_OWNER_SESSION.md is in the list with the rows it touches"
+    ],
+    [
+     "ACC",
+     "K13-table",
+     "PASS",
+     "2.9's inventory rebuilt from the snapshot equals its planning values"
+    ],
+    [
+     "ACC",
+     "K13-rules",
+     "PASS",
+     "the inventory follows the snapshot, not a stored list"
+    ],
+    [
+     "ACC",
+     "K13-lib",
+     "PASS",
+     "2.9: lib adds the earlier trials from the table that L2 builds"
+    ]
+   ]
+  },
+  {
+   "id": "run-rules",
+   "pass": true,
+   "line": "the run itself kept the rules of section 3: no process, no network, nothing written outside this folder, nothing opened in the bot's app/, state/ or secrets/: 1 of 1 checks pass. run-rules: as the interpreter reported it during the whole run: other hosts 0, written outside this folder 0, opened in app/, state/ or secrets/ 0; attempts to start a process 0",
+   "decides": true,
+   "checks": [
+    [
+     "K4",
+     "run-rules",
+     "PASS",
+     "the run itself kept the rules of section 3: no process, no network, nothing written outside this folder, nothing opened in the bot's app/, state/ or secrets/"
+    ]
+   ]
+  },
+  {
+   "id": "SPA-audit",
+   "pass": true,
+   "line": "the tests of the count-only audit of D-V12-L2-7 (not a K check): 10 of 10 checks pass",
+   "decides": false,
+   "checks": [
+    [
+     "AUDIT",
+     "AUD-count",
+     "PASS",
+     "the replayed count is the number of draws whose T* is NaN in V0.11's own spa, member by member; a constant member counts too"
+    ],
+    [
+     "AUDIT",
+     "AUD-effect",
+     "PASS",
+     "the count bounds the understatement: V0.11's p is below V0.12's by at most count / draws, and equal when the count is 0"
+    ],
+    [
+     "AUDIT",
+     "AUD-copy",
+     "PASS",
+     "D6's faster copy (fast_spa) has the same draws and the same defect"
+    ],
+    [
+     "AUDIT",
+     "AUD-cut",
+     "PASS",
+     "a line dated 2025-12-09 or later is dropped on its date, before anything else in it is looked at (D-V12-L2-1 item 3)"
+    ],
+    [
+     "AUDIT",
+     "AUD-days",
+     "PASS",
+     "every stored daily file the audit opens ends on 2025-12-08 once it is loaded"
+    ],
+    [
+     "AUDIT",
+     "AUD-code",
+     "PASS",
+     "the audit stops when V0.11's code has a caller, a seed or a bootstrap it was not written for"
+    ],
+    [
+     "AUDIT",
+     "AUD-found",
+     "PASS",
+     "every SPA result stored in research_V0.11/out belongs to a run of the tables, and an unlisted one is found"
+    ],
+    [
+     "AUDIT",
+     "AUD-run",
+     "PASS",
+     "a run with a member on few days, from its stored file and record to its row of counts"
+    ],
+    [
+     "AUDIT",
+     "AUD-four",
+     "PASS",
+     "the day functions give the same days at four index resolutions (L2-19)"
+    ],
+    [
+     "AUDIT",
+     "AUD-record",
+     "PASS",
+     "the single run: registered before it ran, once; a record of counts that matches its hash"
+    ]
+   ]
+  },
+  {
+   "id": "L2-4-before-value-as-written",
+   "pass": false,
+   "line": "AS WRITTEN: DOES NOT HOLD. the registered sentence 'its p goes from 0.922 to 1': the before value 0.922 is not reproduced. carry.md printed it for 'a synthetic family (600 days, one member identically 0)' and did not record the family; on its one recorded construction (data seed 2026, V0.11 stepm, 5,000 draws, bootstrap seed 0) the identically-0 member's before value is 0.907 at shift 0.0 and 0.937 at shift 0.005; the R2 check's 432 settings and the fix round's scan found 0.922 at none (D-V12-L2-6). The after value on the same families is 1: True. Adopted reading beside it: L2-4a (the mechanism on a seed-table family) and L2-4b (the reading adopted is the row L2-4)",
+   "decides": false,
+   "as_written": true,
+   "checks": [
+    [
+     "R2",
+     "L2-4a-as-written",
+     "RECORDED",
+     "L2-4 as the L2.1 table writes it: the identically-0 member's p goes from 0.922 to 1 (the before value 0.922)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-5-as-written",
+   "pass": false,
+   "line": "AS WRITTEN: DOES NOT HOLD. (p, p_lower, p_upper) equal to the repaired spa: carry.md's all-worse (c 0.2, bootstrap seed 0): b4_core.spa_p True, b8_addons.spa_fixed False (differs in ['p_lower', 'p_upper']); all-worse: b4_core.spa_p True, b8_addons.spa_fixed False (differs in ['p_lower', 'p_upper']); planted: b4_core.spa_p True, b8_addons.spa_fixed True. spa_fixed corrected p only and left p_lower and p_upper at V0.11's values when no member beats its benchmark. The acceptance record lists L2-5 among the checks that do not hold as written; the adopted reading beside it is L2-5c (D-V12-L2-15) (the reading adopted is the row L2-5)",
+   "decides": false,
+   "as_written": true,
+   "checks": [
+    [
+     "R2",
+     "L2-5c-as-written",
+     "RECORDED",
+     "the equality with b4_core.spa_p and b8_addons.spa_fixed as the L2.1 table writes it: in p, p_lower and p_upper with both"
+    ]
+   ]
+  },
+  {
+   "id": "A4-fixedb-as-written",
+   "pass": false,
+   "line": "AS WRITTEN: DOES NOT HOLD. cv95 == kv_cv(0.1, 0.95) False, V0.11's own fixedb_ok False: since L2-13 cv95 is the simulated value (D-V12-L2-4); the reading beside it is A4 (the reading adopted is the row A4)",
+   "decides": false,
+   "as_written": true,
+   "checks": [
+    [
+     "R2",
+     "L2-13d-as-written",
+     "RECORDED",
+     "K2, A4's fixed-b sub-check as V0.11 wrote it: fixedb_t's cv95 equals the polynomial kv_cv(0.1, 0.95)"
+    ],
+    [
+     "K2",
+     "A4-fixedb-as-written",
+     "RECORDED",
+     "A4's fixed-b sub-check as V0.11 wrote it: fixedb_t's cv95 equals the polynomial kv_cv(0.1, 0.95)"
+    ]
+   ]
+  },
+  {
+   "id": "L2-23-as-written",
+   "pass": false,
+   "line": "AS WRITTEN: DOES NOT HOLD. PREREG-2's L2-23 test (b) as written, on synthetic bars that never trigger the taker branch, the volume cap, a sell and a buy in the same bar, or a re-price within the fill bar. Paths tried: 54 (30 random-walk paths of 2,000 bars; 12 constructed paths of 3,000 bars that also avoid E2 but not E1; 12 that also avoid E1 but not E2). The four cases are absent in both runs on every path: True (paths cut before a bar where one would occur: 0; bars per path 2,000 to 3,000). The port equals hvgate.step(rest=...) lot for lot on 0 of 54 paths. Cause of the first difference: {'E1': 12, 'E2': 42} (random-walk paths {'E2': 30}; E2 avoided {'E1': 12}; E1 avoided {'E2': 12}); events that agree before it, per path: 1 to 30. E1: after a fill hvgate.step places the next level only at its next step. E2: it sizes W / N at the step's own close also without a sell in the step. The port follows section 7, element 3, and is unchanged (D-V12-L2-2); the adopted reading is L2-23b-adopted, L2-23c and L2-23d (the reading adopted is the row L2-23)",
+   "decides": false,
+   "as_written": true,
+   "checks": [
+    [
+     "R4",
+     "L2-23b-as-written",
+     "RECORDED",
+     "as PREREG-2 writes it: with rest memory the port equals hvgate.step(rest=...) lot for lot on synthetic bars that never trigger the four listed cases"
+    ]
+   ]
+  },
+  {
+   "id": "A6-rerun-as-written",
+   "pass": false,
+   "line": "AS WRITTEN: DOES NOT HOLD. V0.11's own rerun_registered_again False: L2-17's begin_run returns <key>|rerun1 (D-V12-L2-13); the reading beside it is A6 (the reading adopted is the row A6)",
+   "decides": false,
+   "as_written": true,
+   "checks": [
+    [
+     "K2",
+     "A6-rerun-as-written",
+     "RECORDED",
+     "A6's rerun condition as V0.11 wrote it: registering the same run again returns the base key"
+    ]
+   ]
+  },
+  {
+   "id": "A6-entry-points-as-written",
+   "pass": false,
+   "line": "AS WRITTEN: DOES NOT HOLD. 33 guarded entry points now, beyond V0.11's 32: ['lib_engine.harvest_port'] (L2-23); so V0.11's own ok of A6 is False (D-V12-L2-13); the reading beside it is A6 (the reading adopted is the row A6)",
+   "decides": false,
+   "as_written": true,
+   "checks": [
+    [
+     "K2",
+     "A6-entry-points-as-written",
+     "RECORDED",
+     "A6's entry points as V0.11 wrote them: the guarded entry points are exactly V0.11's 32"
+    ]
+   ]
+  }
+ ],
+ "s3": {
+  "checks": {
+   "L2-2b-D3counts": {
+    "file": "tests_l2/test_r1.py",
+    "reads": "CEX.IO best bid and ask minutes 2024-09-30..2026-12-09",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 1.0,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py"
+    ],
+    "other_code": {
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_r1.py": "ea5752ca13497705478abf0f7f0ed50c1aee3a209eec7cd32bb298db9d113108"
+    }
+   },
+   "A10-S3": {
+    "file": "tests_l2/test_r1.py",
+    "reads": "the same quotes and the Bitstamp minutes of the same days",
+    "passed": true,
+    "counted_in_k": false,
+    "same_as": "A10",
+    "secs": 1.8,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py"
+    ],
+    "other_code": {
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_r1.py": "ea5752ca13497705478abf0f7f0ed50c1aee3a209eec7cd32bb298db9d113108"
+    }
+   },
+   "L2-7d-S3": {
+    "file": "tests_l2/test_r3.py",
+    "reads": "B6's stored OKX lending pages and rows, 2021-12..2026-12",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 0.4,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py"
+    ],
+    "other_code": {
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_r3.py": "c48fa67b4509ba483151140c6db8e5a3bfb330f27571476419ca02a28af2b579"
+    }
+   },
+   "L2-14c-S3": {
+    "file": "tests_l2/test_r4.py",
+    "reads": "the engine inputs 2014-01-01..2026-12-08 and A2's reference series",
+    "passed": true,
+    "counted_in_k": false,
+    "same_as": "A2",
+    "secs": 2.7,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py",
+     "lib_engine.py"
+    ],
+    "other_code": {
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_r4.py": "648c3d9f24c5dd1b2ff8b88ebea62a7b8514ce9ebec4ccbbb75f011dfb533d11"
+    }
+   },
+   "A1": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "the engine inputs 2014-01-01..2026-12-08; its second function every stored Bitstamp minute and the Coin Metrics file",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 56.6,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py",
+     "lib_engine.py"
+    ],
+    "other_code": {
+     "research_V0.11/test_lib.py": "83a02ebd34c3616e0778dc793eeb7fbd3057e1cb272f742d12ab003a344bf8de",
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   },
+   "A2": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "the same as L2-14c-S3",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 5.7,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_stats.py"
+    ],
+    "other_code": {
+     "research_V0.11/test_lib.py": "83a02ebd34c3616e0778dc793eeb7fbd3057e1cb272f742d12ab003a344bf8de",
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   },
+   "A2b": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "the engine inputs 2011-08-18..2026-12-08",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 2.0,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py",
+     "lib_engine.py"
+    ],
+    "other_code": {
+     "research_V0.11/test_lib.py": "83a02ebd34c3616e0778dc793eeb7fbd3057e1cb272f742d12ab003a344bf8de",
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   },
+   "A3": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "daily realized variance 2011-08-18..2026-12-08 and the bot's own rv.csv",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 1.8,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py"
+    ],
+    "other_code": {
+     "research_V0.11/test_lib.py": "83a02ebd34c3616e0778dc793eeb7fbd3057e1cb272f742d12ab003a344bf8de",
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   },
+   "A3b": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "daily realized variance 2011-08-18..2026-12-08",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 0.2,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py"
+    ],
+    "other_code": {
+     "research_V0.11/test_lib.py": "83a02ebd34c3616e0778dc793eeb7fbd3057e1cb272f742d12ab003a344bf8de",
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   },
+   "A3c": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "daily realized variance and the store's 5-minute frame, 2011-08-18..2026-12-08",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 4.2,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py"
+    ],
+    "other_code": {
+     "research_V0.11/test_lib.py": "83a02ebd34c3616e0778dc793eeb7fbd3057e1cb272f742d12ab003a344bf8de",
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   },
+   "A5": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "daily closes 2014-01-01..2026-12-08 under three definitions and the V7ns paths of the engine",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 7.1,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py",
+     "lib_engine.py"
+    ],
+    "other_code": {
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   },
+   "A10": {
+    "file": "tests_l2/test_k2.py",
+    "reads": "the same as A10-S3",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "secs": 2.4,
+    "lib_files": {
+     "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+     "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+     "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+     "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+    },
+    "lib_files_run": [
+     "lib.py"
+    ],
+    "other_code": {
+     "research_V0.11/test_lib.py": "83a02ebd34c3616e0778dc793eeb7fbd3057e1cb272f742d12ab003a344bf8de",
+     "research_V0.12/tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+     "research_V0.12/tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997"
+    }
+   }
+  },
+  "in_k": [
+   "L2-2b-D3counts",
+   "L2-7d-S3",
+   "A1",
+   "A2",
+   "A2b",
+   "A3",
+   "A3b",
+   "A3c",
+   "A5",
+   "A10"
+  ],
+  "count_in_k": 10,
+  "opened": "2026-12-23 11:01:18",
+  "closed": "2026-12-23 11:06:25",
+  "note": "lib_files: the hashes of the lib files that the check's file imports; the close step reruns the check only if one of them has changed (D-V12-L2-1 item 2). lib_files_run: the ones whose functions the check itself ran, shown for the reader. Each check counts as one test in L2.C's K, a pair that is the same computation once (D-V12-L2-1 item 6)"
+ },
+ "vault_2025": {
+  "openings": 31,
+  "by_v011": 29,
+  "by_v012": [
+   {
+    "t": "2026-12-22 11:28:12",
+    "name": "vault opened: research_V0.12 L2"
+   },
+   {
+    "t": "2026-12-23 11:01:18",
+    "name": "vault opened: research_V0.12 L2 acceptance"
+   }
+  ],
+  "marked_as_used": [
+   {
+    "t": "2026-12-23 11:06:25",
+    "name": "vault opened: research_V0.12 L2 acceptance"
+   }
+  ],
+  "lines": [
+   "vault opened: research_V0.11 L",
+   "vault opened: research_V0.11 D13",
+   "vault opened: research_V0.11 B5",
+   "vault opened: research_V0.11 B7",
+   "vault opened: research_V0.11 B7 fix round 1",
+   "vault opened: research_V0.11 B7 fix round 2",
+   "vault opened: research_V0.11 B1",
+   "vault opened: research_V0.11 B1 fix round 1",
+   "vault opened: research_V0.11 B2",
+   "vault opened: research_V0.11 B3",
+   "vault opened: research_V0.11 B3 fix round 1",
+   "vault opened: research_V0.11 B6",
+   "vault opened: research_V0.11 B8",
+   "vault opened: research_V0.11 B9",
+   "vault opened: research_V0.11 B4",
+   "vault opened: research_V0.11 B4 fix round 1",
+   "vault opened: research_V0.11 B6 fix1",
+   "vault opened: research_V0.11 D3",
+   "vault opened: research_V0.11 D4",
+   "vault opened: research_V0.11 D7",
+   "vault opened: research_V0.11 D8",
+   "vault opened: research_V0.11 D9",
+   "vault opened: research_V0.11 D11",
+   "vault opened: research_V0.11 D10",
+   "vault opened: research_V0.11 D12",
+   "vault opened: research_V0.11 D12 fix round 1",
+   "vault opened: research_V0.11 D12 fix round 2",
+   "vault opened: research_V0.11 D3 fix round 1",
+   "vault opened: research_V0.11 D3 fix round 2",
+   "vault opened: research_V0.12 L2",
+   "vault opened: research_V0.12 L2 acceptance"
+  ]
+ },
+ "spa_audit": {
+  "what": "D-V12-L2-7, the count-only audit of V0.11's stored SPA runs (not a K check): out/L2_audit_spa.json's summary",
+  "summary": {
+   "calls_replayed": 131,
+   "draws_replayed": 243000,
+   "inputs_not_stored": [
+    "B4.5-2",
+    "D6.4 (100 synthetic program worlds)"
+   ],
+   "never_ran": [
+    "B8.2-guard"
+   ],
+   "runs_on_stored_input": 28,
+   "runs_with_a_count_above_zero": 0,
+   "stored_spa_results_found": 34,
+   "stored_spa_results_without_a_run": 0,
+   "synthetic_checks_replayed": 3,
+   "which": []
+  },
+  "sha256": "1a6df5bb338f4f840733c67b89d6906fddcdc33a89bcfb564d0b7a2ec2a12b8a"
+ },
+ "register": {
+  "lines": 1562,
+  "distinct_keys": 717,
+  "appended_by_v012": [
+   [
+    "2026-12-22 08:47:12",
+    "infrastructure",
+    "registered",
+    "L2-16: the V0.12 app snapshot from commit fac90a9 by the import-graph walk (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 08:47:12",
+    "infrastructure",
+    "ran",
+    "L2-16: the V0.12 app snapshot from commit fac90a9 by the import-graph walk (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 08:47:12",
+    "infrastructure",
+    "registered",
+    "L2-18: the V0.12 register as a byte copy of V0.11's (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 08:47:12",
+    "infrastructure",
+    "ran",
+    "L2-18: the V0.12 register as a byte copy of V0.11's (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 08:47:12",
+    "deterministic",
+    "registered",
+    "L2-18 K3: the register copy's hash and counts (678 distinct keys on 1,493 lines; R 1.6 per family)"
+   ],
+   [
+    "2026-12-22 08:47:12",
+    "deterministic",
+    "passed",
+    "L2-18 K3: the register copy's hash and counts (678 distinct keys on 1,493 lines; R 1.6 per family)"
+   ],
+   [
+    "2026-12-22 08:47:12",
+    "deterministic",
+    "registered",
+    "L2-16 K5: the A8 analogue of the snapshot (hashes, import resolution, the import-graph walk)"
+   ],
+   [
+    "2026-12-22 08:47:14",
+    "deterministic",
+    "passed",
+    "L2-16 K5: the A8 analogue of the snapshot (hashes, import resolution, the import-graph walk)"
+   ],
+   [
+    "2026-12-22 08:51:41",
+    "deterministic",
+    "registered",
+    "L2-20 K8: lib.frame28 vs Store.frame and the phase grids at offset 0 vs the stored candles, field by field (identity check)"
+   ],
+   [
+    "2026-12-22 08:54:36",
+    "deterministic",
+    "passed",
+    "L2-20 K8: lib.frame28 vs Store.frame and the phase grids at offset 0 vs the stored candles, field by field (identity check)"
+   ],
+   [
+    "2026-12-22 09:07:24",
+    "infrastructure",
+    "registered",
+    "L2-7: one logged smoke page per host (trade.cex.io, www.okx.com) with the research-client identity (O16; not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 09:07:26",
+    "infrastructure",
+    "ran",
+    "L2-7: one logged smoke page per host (trade.cex.io, www.okx.com) with the research-client identity (O16; not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 11:28:12",
+    "vault_2025",
+    "ran",
+    "vault opened: research_V0.12 L2"
+   ],
+   [
+    "2026-12-22 12:31:41",
+    "infrastructure",
+    "registered",
+    "L2-16 fix (R3 fix round): the snapshot gains the data file its livebot module loads (guard_curve.json) and a record of the source tree (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 12:31:42",
+    "infrastructure",
+    "ran",
+    "L2-16 fix (R3 fix round): the snapshot gains the data file its livebot module loads (guard_curve.json) and a record of the source tree (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 12:31:42",
+    "deterministic",
+    "registered",
+    "L2-16 K5 (R3 fix round): the A8 analogue of the snapshot with its data file (hashes, import resolution, the walk, data files; with and without the source tree)"
+   ],
+   [
+    "2026-12-22 12:31:47",
+    "deterministic",
+    "passed",
+    "L2-16 K5 (R3 fix round): the A8 analogue of the snapshot with its data file (hashes, import resolution, the walk, data files; with and without the source tree)"
+   ],
+   [
+    "2026-12-22 12:31:55",
+    "deterministic",
+    "registered",
+    "L2-20 K8 (R3 fix round): lib.frame28 vs Store.frame and vs the bar table, and the phase grids at offset 0 vs the stored candles, field by field (identity check; the store behind the S3 guard)"
+   ],
+   [
+    "2026-12-22 12:31:57",
+    "infrastructure",
+    "registered",
+    "L2-7 fix (R3 fix round): addendum to the venues' API terms record, pages by host (no request sent; not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 12:31:57",
+    "infrastructure",
+    "ran",
+    "L2-7 fix (R3 fix round): addendum to the venues' API terms record, pages by host (no request sent; not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 12:34:49",
+    "deterministic",
+    "passed",
+    "L2-20 K8 (R3 fix round): lib.frame28 vs Store.frame and vs the bar table, and the phase grids at offset 0 vs the stored candles, field by field (identity check; the store behind the S3 guard)"
+   ],
+   [
+    "2026-12-22 14:27:52",
+    "infrastructure",
+    "registered",
+    "L2 start: the four V0.12 library files as byte copies of V0.11's, hashes in out/lib_provenance.csv (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 14:27:52",
+    "infrastructure",
+    "ran",
+    "L2 start: the four V0.12 library files as byte copies of V0.11's, hashes in out/lib_provenance.csv (not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 14:27:52",
+    "infrastructure",
+    "registered",
+    "L2 env: the package versions written to out/env.json and asserted by every batch (K6; not a hypothesis test)"
+   ],
+   [
+    "2026-12-22 14:27:52",
+    "infrastructure",
+    "ran",
+    "L2 env: the package versions written to out/env.json and asserted by every batch (K6; not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 06:20:38",
+    "deterministic",
+    "registered",
+    "D-V12-L2-7: count-only audit of V0.11's stored SPA runs (bootstrap draws in which a member has a NaN mean; no p-value; not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 06:20:58",
+    "deterministic",
+    "ran",
+    "D-V12-L2-7: count-only audit of V0.11's stored SPA runs (bootstrap draws in which a member has a NaN mean; no p-value; not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K1: the L2-1 .. L2-23 acceptance tests (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K3: the register copy's hash and counts (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K4: the pinned PREREG hash and no git call (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K5: the snapshot's hashes and import resolution (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K6: the package versions of out/env.json (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K7: the four-resolution tests and the time-unit lint (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K8: the frame loader and the phase grids at offset 0 against the stored candles (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 10:56:56",
+    "deterministic",
+    "registered",
+    "L2 acceptance K13: the earlier-trial inventory of 2.9 rebuilt from the snapshot (not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:01:18",
+    "vault_2025",
+    "ran",
+    "vault opened: research_V0.12 L2 acceptance"
+   ],
+   [
+    "2026-12-23 11:04:39",
+    "deterministic",
+    "registered",
+    "L2 K2 stats_closed_forms: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:04:45",
+    "deterministic",
+    "passed",
+    "L2 K2 stats_closed_forms: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:04:45",
+    "deterministic",
+    "registered",
+    "L2 K2 A4: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:02",
+    "deterministic",
+    "passed",
+    "L2 K2 A4: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:02",
+    "deterministic",
+    "registered",
+    "L2 K2 A4_power_of_tests: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:02",
+    "deterministic",
+    "passed",
+    "L2 K2 A4_power_of_tests: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:02",
+    "deterministic",
+    "registered",
+    "L2 K2 A6: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "passed",
+    "L2 K2 A6: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "registered",
+    "L2 K2 A7: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "passed",
+    "L2 K2 A7: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "registered",
+    "L2 K2 A8: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "passed",
+    "L2 K2 A8: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "registered",
+    "L2 K2 A9: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "passed",
+    "L2 K2 A9: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:04",
+    "deterministic",
+    "registered",
+    "L2 K2 A10b: PREREG-2's own check (L2-3) under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:05",
+    "deterministic",
+    "passed",
+    "L2 K2 A10b: PREREG-2's own check (L2-3) under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:05:05",
+    "deterministic",
+    "registered",
+    "L2 K2 A1: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:01",
+    "deterministic",
+    "passed",
+    "L2 K2 A1: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:01",
+    "deterministic",
+    "registered",
+    "L2 K2 A2: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:07",
+    "deterministic",
+    "passed",
+    "L2 K2 A2: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:07",
+    "deterministic",
+    "registered",
+    "L2 K2 A2b: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:09",
+    "deterministic",
+    "passed",
+    "L2 K2 A2b: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:09",
+    "deterministic",
+    "registered",
+    "L2 K2 A3: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:11",
+    "deterministic",
+    "passed",
+    "L2 K2 A3: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:11",
+    "deterministic",
+    "registered",
+    "L2 K2 A3b: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:11",
+    "deterministic",
+    "passed",
+    "L2 K2 A3b: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:11",
+    "deterministic",
+    "registered",
+    "L2 K2 A3c: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:15",
+    "deterministic",
+    "passed",
+    "L2 K2 A3c: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:15",
+    "deterministic",
+    "registered",
+    "L2 K2 A5: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:22",
+    "deterministic",
+    "passed",
+    "L2 K2 A5: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:22",
+    "deterministic",
+    "registered",
+    "L2 K2 A10: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:25",
+    "deterministic",
+    "passed",
+    "L2 K2 A10: V0.11's acceptance check under the repaired library (D-V12-L2-13; a regression, not a hypothesis test)"
+   ],
+   [
+    "2026-12-23 11:06:25",
+    "vault_2025",
+    "archived",
+    "vault opened: research_V0.12 L2 acceptance"
+   ]
+  ],
+  "note": "the lines after V0.11's 1,493; this run's outcome lines for K1, K3 to K8 and K13 are written after this record"
+ },
+ "run": {
+  "started": "2026-12-23T10:56:56Z",
+  "parts": {
+   "K3": {
+    "secs": 0.1,
+    "utc": "2026-12-23T10:56:56Z",
+    "starts": 1
+   },
+   "K5": {
+    "secs": 3.5,
+    "utc": "2026-12-23T10:56:59Z",
+    "starts": 1
+   },
+   "K6": {
+    "secs": 0.1,
+    "utc": "2026-12-23T10:56:59Z",
+    "starts": 1
+   },
+   "K13": {
+    "secs": 0.1,
+    "utc": "2026-12-23T10:56:59Z",
+    "starts": 1
+   },
+   "S3-registry": {
+    "secs": 2.0,
+    "utc": "2026-12-23T10:57:01Z",
+    "starts": 1
+   },
+   "ACC": {
+    "secs": 32.8,
+    "utc": "2026-12-23T10:57:34Z",
+    "starts": 1
+   },
+   "R2": {
+    "secs": 49.7,
+    "utc": "2026-12-23T10:58:24Z",
+    "starts": 1
+   },
+   "L2-19": {
+    "secs": 14.0,
+    "utc": "2026-12-23T10:58:38Z",
+    "starts": 1
+   },
+   "AUDIT": {
+    "secs": 18.3,
+    "utc": "2026-12-23T10:58:56Z",
+    "starts": 1
+   },
+   "K8": {
+    "secs": 141.9,
+    "utc": "2026-12-23T11:01:18Z",
+    "starts": 1
+   },
+   "R1": {
+    "secs": 28.7,
+    "utc": "2026-12-23T11:01:47Z",
+    "starts": 1
+   },
+   "R3": {
+    "secs": 29.5,
+    "utc": "2026-12-23T11:02:16Z",
+    "starts": 1
+   },
+   "R4": {
+    "secs": 81.5,
+    "utc": "2026-12-23T11:03:38Z",
+    "starts": 1
+   },
+   "K2": {
+    "secs": 166.8,
+    "utc": "2026-12-23T11:06:25Z",
+    "starts": 1
+   },
+   "K4": {
+    "secs": 0.0,
+    "utc": "2026-12-23T11:06:26Z",
+    "starts": null
+   }
+  },
+  "development_run": {
+   "sig": "d4e1cb86e5bb575820ac7bd33792ea2c9fdc7ba2cf79c1f950b59b5b88cc19b0",
+   "passed": true,
+   "utc": "2026-12-23T10:55:57Z",
+   "checks": 60,
+   "s3_checks_off": 12
+  },
+  "process_starts": 0,
+  "hosts_other_than_this_machine": [],
+  "files_written_outside_this_folder": [],
+  "files_opened_in_app_state_or_secrets": []
+ },
+ "code_sha256": {
+  "l2_accept.py": "2aa268b2914c65b6a8d0353b3f25decee6779c9aff3f53d765ff3c723492b821",
+  "l2_audit_spa.py": "f728c5afd29831116533718cd2b67c8e9b4124dce6bb208ed32f20dd2d742447",
+  "l2_engine_inputs.py": "a105a05bd64cf0a0c8a8170a2059ef06e570b9e2d9b73a517a5524aa6e778cd2",
+  "l2_env.py": "f73e8288dd80caceaa7bdbd647ebc019cdf47769347180ad1edfbd14cdb0b8a5",
+  "l2_frame28.py": "bf5b34f1daf78be1c8fa7c639097ce7a9032ba4441854c19012ea5cebc589c59",
+  "l2_inventory.py": "26fc986c626d27af7af3752348bbb93943ef114e9fa6fa4bbeed1e56e4b68ed4",
+  "l2_k4.py": "b22d7524c8bc07692ea9629c3e731ab442f1a4eb95f053821141fe4cac33f866",
+  "l2_register.py": "b6a8221db3f6e488c2977f0a83ae5bede2e5092b7017ab42c70857eebc87a466",
+  "l2_register_r1.py": "088fe8a064805cb640a708136b6645ed0d0a42760cdcd14473c28f59d1ddef5d",
+  "l2_smoke.py": "0588eda7dc6e075310c51dab03441f0427035cb7edbf0588275cc5232cae0aa8",
+  "l2_snapshot.py": "eb47b5bd071fd4d2bcd99638d2b68354405d6ff60bd45c230f40aaaf9b2d594a",
+  "l2_start.py": "4b12a8d492f06c07fd2f926275e6683f3bfd42642ccb98fde492fd1c5cd0436c",
+  "l2_terms_fix1.py": "8accfb01ec008727ad00a2b53bef4334e0076322d5b8c65fc565a726c0be4f5d",
+  "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+  "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+  "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+  "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed",
+  "out/app_snapshot.sha256": "43702f73cd83bfc140e15f6b824b9587227239b601fbe03ce35c8e990605613e",
+  "out/env.json": "b8021cfb21eb685a480acc45ec86c975a1cb848fffc6af5e1046b5dc5d2fdb7b",
+  "out/prereg.sha256": "00913ca5093773887fba943fe6917b331453cd11af8c8a240ce3caf8db94785d",
+  "out/v011_register.sha256": "958b8f3c3447c9ee6cd44e561293b5fe69fa705999365336b8b2ef72d20079f6",
+  "tests_l2/l2scan.py": "aef337a46ef08c9534c8290ab5b1b4c1492f338ee773d46bb107908bcae3a6ad",
+  "tests_l2/l2t.py": "1e3596e4170a834d3d756096129d12f7a308ac5b5cd72729a17d483d82f0ea99",
+  "tests_l2/s3_registry.py": "151ec0e018ab35ef9751482875140544ded70e169f5c71ddb1bd8709559031b7",
+  "tests_l2/test_accept.py": "02849aedac9524f64001d33b3f1c86bdc53d4e7bc671e0e1bce48a9de3929fbc",
+  "tests_l2/test_audit_spa.py": "e25641d9dc0b06924db7e399fdabdfb0c062e067a392ae933fad8ca8a0cfdd4b",
+  "tests_l2/test_k2.py": "4712d3f1341bbf0260d4053ee3ff7c5a1028ca041e1e00b0f849302e76544997",
+  "tests_l2/test_l2_19.py": "7cdbeab4d74a15ccf2733258c320acdf51c0baeed8c3ff9bb99d96358e2b63c3",
+  "tests_l2/test_r1.py": "ea5752ca13497705478abf0f7f0ed50c1aee3a209eec7cd32bb298db9d113108",
+  "tests_l2/test_r2.py": "9d227a1015c50e36672cf795ffa93154a0224943595ed603a3eb5f46dcc288f9",
+  "tests_l2/test_r3.py": "c48fa67b4509ba483151140c6db8e5a3bfb330f27571476419ca02a28af2b579",
+  "tests_l2/test_r4.py": "648c3d9f24c5dd1b2ff8b88ebea62a7b8514ce9ebec4ccbbb75f011dfb533d11",
+  "tests_l2/time_registry.py": "bd0be20e9ac418584b7905b4f7439eca6c487f0719f611027b2dc863e2acf963"
+ },
+ "code_signature": "d4e1cb86e5bb575820ac7bd33792ea2c9fdc7ba2cf79c1f950b59b5b88cc19b0",
+ "prereg_sha256": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "owner_session_file_sha256": "f7adce6c04f86582cfee6b79035155b79d3ec29776a7b9907a467551995d5ccf",
+ "snapshot_list_sha256": "43702f73cd83bfc140e15f6b824b9587227239b601fbe03ce35c8e990605613e",
+ "note": "One row per check: id, pass, line; `checks`: the lines of the test files it rests on, as [file tag, id, status, what it checks]. `decides` false: the row does not decide `passed` (an as-written result, or the SPA audit). Booleans, counts and maximum differences only. The full lines of the tests are in the log of the run (cache/logs, not under version control). No other batch runs before the owner accepts this record with its deviations.",
+ "earlier_trials": {
+  "counts": {
+   "harvest": 22,
+   "band_range": 6,
+   "volatility": 1,
+   "execution": 1,
+   "direction": 1353,
+   "frames28": 28,
+   "b3_3_keys": 4
+  },
+  "read_back_by_lib": true
+ },
+ "files_written_beside": {
+  "L2_deviations.json": "4fd59ea5270b89f072e88697d03920ad777363c08886320b829618daa1b81230",
+  "L2_earlier_trials.json": "8100d7a9adb5adf8e52f1bafda34b38f5113409ba94c3861bf9f03a97e0c865c"
+ }
+}

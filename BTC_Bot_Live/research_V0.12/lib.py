@@ -672,6 +672,24 @@ def register_prefix_rows(path=None):
             except Exception: pass
     return out
 
+# V0.12 (PREREG-2 2.9: 'Earlier trials outside V0.11's register ... are added to N by lib from a table that L2 builds'; L2's acceptance check
+# K13. No V0.11 deviation: V0.11's DSR N held the register's keys and the mapped BACKFILL lines only, R 1.6). l2_inventory.py rebuilds the
+# table from the app snapshot, and the acceptance run writes it once.
+EARLIER_TRIALS = os.path.join(OUT, 'L2_earlier_trials.json')
+
+def earlier_trials(name=None, path=None):
+    """2.9's inventory of the trials that no register holds: {list: count} for harvest, direction, band_range, volatility, execution,
+    frames28 and b3_3_keys (which arms carry which list: 2.9's Family N table), or the count of one list (KeyError for another name).
+    RuntimeError when the table is missing, does not match its .sha256 or is not the record of a passed K13: no N is computed
+    without the inventory."""
+    p = path or EARLIER_TRIALS; h = p.rsplit('.', 1)[0] + '.sha256'
+    if not (os.path.isfile(p) and os.path.isfile(h)): raise RuntimeError(f'{os.path.basename(p)} or its .sha256 is missing: L2\'s acceptance run writes it (K13)')
+    if next(iter(read_hash_file(h).values()), None) != sha256_file(p): raise RuntimeError(f'{os.path.basename(p)} does not match its .sha256')
+    with open(p, encoding='utf-8') as f: t = json.load(f)
+    if t.get('ok') is not True: raise RuntimeError(f'{os.path.basename(p)} is not the record of a passed K13')
+    n = {k: int(v['count']) for k, v in t['lists'].items()}
+    return n if name is None else n[name]
+
 class Register:
     """the research register out/trials.jsonl, written through the snapshot's trials.Trials; V0.12 registrations through begin_run"""
     def __init__(self, path=None):
