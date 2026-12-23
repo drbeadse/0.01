@@ -222,7 +222,7 @@ LIVE_ENUM = {'quote_policy': (('current', 'inside_peg'), None, False), 'loss_sto
              'hv_buy_shadow': (('off', 'shadow'), None, False), 'hv_soft_gate': (('off', 'shadow'), None, False)}
 # boolean live switches whose ON state can deny or delay an entry (the rest only record, fix a measurement, or protect an exit)
 LIVE_DENY = {'plan_max_age_s', 'px_max_age_s', 'swing_needs_confirm', 'lab_needs_confirm', 'twin_guard', 'risk_gate', 'lessons_gate', 'alloc_gate', 'dq_clock_entry_only',
-             'resume_needs_kind', 'mode_halt_pending', 'core_v006', 'kill_switch', 'hv_test_gate', 'state_unreadable_halt', 'wal_place', 'lost_hold', 'state_gen_hold', 'one_gate',
+             'resume_needs_kind', 'mode_halt_pending', 'core_v006', 'core_room_open_buys', 'kill_switch', 'hv_test_gate', 'state_unreadable_halt', 'wal_place', 'lost_hold', 'state_gen_hold', 'one_gate',
              'twin_entry_always', 'fit_min', 'plan_parts_gate', 'guards_failclosed', 'hv_reserve', 'hv_reserve_band', 'sync_gate', 'sync_isolate', 'cap_min_floor', 'old_fill_guard',
              'net_orders', 'churn_alert', 'manual_sell_free', 'daycap_sell_rejects', 'halt_phrases', 'dq_pause', 'no_min_flip'}
 # switches whose ON state raises risk (turning them on needs the reason, not turning them off)

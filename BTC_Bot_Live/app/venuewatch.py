@@ -15,8 +15,8 @@ hour or a day without one of the two references is not evaluated by L1a, L1b and
   L2b  withdrawals (keyless get_processing_info, hourly): BTC on 'bitcoin', or every cheap chain of USDC and USDT, not 'enabled' for more than
        6 hours (no maintenance announcements are read: every closure counts)
   L2c  legal pages (the Terms, the Privacy Policy), read once a day. A page holds several separate documents, one per legal entity of the
-       venue, each with its own dated "Last update" line: every dated document is followed, and a new date, an added or a removed document is
-       said to the owner by its title, with the question whether it is theirs (which one applies to the account is the owner's private
+       venue, each with its own dated "Last update" line: every dated document is followed (by its title and first sentence: several can share a
+       title), and a new date, an added or a removed document is said to the owner by its title, with the question whether it is theirs (which one applies to the account is the owner's private
        matter: nothing here knows or assumes it). A sentence about withdrawal-only or a wind-down is an ordinary clause of such pages; only
        one that was not there at the first reading is told, with its words
   L2d  fee drift (the fee watchdog): a fill with feeAmount > 0 or tradingFeeBalanceAmount > 0, measured per {resting, taker} x {weekday,
@@ -242,7 +242,7 @@ def l2b_step(W, resp, now):
     if resp is None: W['l2b_fail'] = int(W.get('l2b_fail') or 0) + 1; return W.get('l2b', False)
     st = processing(resp)
     if not st: W['l2b_fail'] = int(W.get('l2b_fail') or 0) + 1; return W.get('l2b', False)
-    why = l2b_closed(st); W['l2b_fail'] = 0; W['l2b_why'] = why
+    why = l2b_closed(st); W['l2b_fail'] = 0; W['l2b_why'] = why; W['l2b_t'] = float(now)
     if why is None: W['l2b_since'] = None; W['l2b'] = False
     else:
         W['l2b_since'] = W.get('l2b_since') or float(now)
@@ -307,22 +307,76 @@ def notices(text):
     return out
 
 
+def _align(O, N):
+    """documents nobody can tell apart by their words (the same title and first sentence, or none left to compare), old O against new N, by order: the
+    ones whose date is still there are the same documents (the longest run of equal dates in both orders); between them, as many old as new are
+    each other's update. Returns (pairs, only old, only new, clear): clear False when that is a guess (some left on both sides that do not sit
+    at the same places)"""
+    n, m = len(O), len(N); T = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1): T[i][j] = T[i + 1][j + 1] + 1 if O[i].get('date') == N[j].get('date') else max(T[i + 1][j], T[i][j + 1])
+    i = j = 0; pairs = []; go = []; gn = []; a = []; b = []; clear = True
+
+    def close():
+        nonlocal clear
+        if len(go) == len(gn): pairs.extend(zip(go, gn))
+        else: a.extend(go); b.extend(gn); clear = clear and not (go and gn)
+        go.clear(); gn.clear()
+    while i < n or j < m:
+        if i < n and j < m and O[i].get('date') == N[j].get('date') and T[i][j] == T[i + 1][j + 1] + 1: close(); pairs.append((O[i], N[j])); i += 1; j += 1
+        elif j >= m or (i < n and T[i + 1][j] >= T[i][j + 1]): go.append(O[i]); i += 1
+        else: gn.append(N[j]); j += 1
+    close()
+    return pairs, a, b, clear and not (a and b)
+
+
+def match_docs(old, cur):
+    """V0.11 S2B second fix round: which document of the last reading is which of this one. old, cur: {key: dict(title, date, intro)}, the key the title
+    and its number on the page. Matched by title and first sentence, then by order among equals (_align); a document whose title is alone on
+    both sides is itself also when its first sentence changed. Until this round the number on the page decided, so one document added or removed in
+    the middle of a page whose documents share a title made every later one 'updated', some of them back to an older date. Returns (pairs [(old,
+    new)], only old, only new, unclear [dict(title, was, now)]): unclear names a title whose documents cannot be told apart this time."""
+    def by(D):
+        out = {}
+        for k, x in sorted(D.items(), key=lambda z: (str(z[1].get('title') or ''), int(z[0].rsplit('#', 1)[-1]) if z[0].rsplit('#', 1)[-1].isdigit() else 0)): out.setdefault(str(x.get('title') or ''), []).append(x)
+        return out
+    A, B = by(old), by(cur); pairs = []; gone = []; new = []; unclear = []
+    for ttl in list(dict.fromkeys([str(x.get('title') or '') for x in list(old.values()) + list(cur.values())])):
+        O, N = A.get(ttl) or [], B.get(ttl) or []; o_, n_ = [], []; bad = False
+        both = {str(x.get('intro') or '') for x in O} & {str(x.get('intro') or '') for x in N}
+        for t in dict.fromkeys(str(x.get('intro') or '') for x in O + N):
+            Ot, Nt = [x for x in O if str(x.get('intro') or '') == t], [x for x in N if str(x.get('intro') or '') == t]
+            if t not in both: o_ += Ot; n_ += Nt; continue
+            p, a, b, ok = _align(Ot, Nt)
+            if ok: pairs += p; gone += a; new += b
+            else: bad = True
+        # the ones whose first sentence is on one side only: one of each is a document whose first sentence changed; more than that cannot be told apart
+        if len(o_) == 1 and len(n_) == 1: pairs.append((o_[0], n_[0]))
+        elif o_ and n_:
+            p, a, b, _ = _align(o_, n_); bad = bad or bool(a or b) or any(x.get('date') != y.get('date') for x, y in p)
+        else: gone += o_; new += n_
+        if bad: unclear.append(dict(title=ttl, was=len(O), now=len(N)))
+    return pairs, gone, new, unclear
+
+
 def l2c_step(W, name, text, now):
     """one reading of a legal page (name). The first reading that shows a dated document is the baseline and says nothing. After it: a document
-    whose date changed, a document added or removed, and a notice sentence that was not there before. Returns dict(page, changed, added, removed,
-    notices) or None. A page that could not be read, or that shows no dated document, changes nothing and is counted (fail): 'not read' is
+    whose date changed, a document added or removed (match_docs says which is which; unclear: a title whose documents cannot be told apart this
+    time, said without a date), and a notice sentence that was not there before. Returns dict(page, changed, added, removed, unclear, notices) or None. A page that could not be read, or that shows no dated document, changes nothing and is counted (fail): 'not read' is
     said to be so, it never passes as 'no change'."""
     P = W.setdefault('legal', {}).setdefault(name, {})
     docs = legal_docs(text) if text else []
     if not docs: P['fail'] = int(P.get('fail') or 0) + 1; return None
     cur = {x['key']: x for x in docs}; nt = notices(text); old = P.get('docs') if P.get('v') == LEGAL_V else None; seen = set(P.get('notices') or ()) if old is not None else None
     P.update(v=LEGAL_V, fail=0, t=float(now), docs={k: dict(title=x['title'], date=x['date'], intro=x['intro']) for k, x in cur.items()}, notices=sorted((seen or set()) | set(nt))[:NOTICES_MAX])
-    if old is None: P['since'] = float(now); return None
+    if old is None: P['since'] = float(now); P.pop('chg', None); return None
     pub = lambda x, **k: dict(title=x.get('title'), intro=x.get('intro'), **k)
-    ch = dict(page=name, changed=[pub(x, old=old[k]['date'], new=x['date']) for k, x in cur.items() if k in old and old[k].get('date') != x['date']],
-              added=[pub(x, new=x['date']) for k, x in cur.items() if k not in old], removed=[pub(x, old=x.get('date')) for k, x in old.items() if k not in cur],
+    pr, gone, new, unc = match_docs(old, cur)
+    ch = dict(page=name, changed=[pub(x, old=o.get('date'), new=x['date']) for o, x in pr if o.get('date') != x['date']],
+              added=[pub(x, new=x['date']) for x in new], removed=[pub(x, old=x.get('date')) for x in gone], unclear=unc,
               notices=[s for h, s in nt.items() if h not in seen])
-    return ch if any(ch[k] for k in ('changed', 'added', 'removed', 'notices')) else None
+    if any(ch[k] for k in ('changed', 'added', 'removed', 'unclear', 'notices')): P['chg'] = float(now); return ch          # chg: L2c is on until the next reading without a change
+    P.pop('chg', None); return None
 
 
 def l2c_na(W):
@@ -330,12 +384,23 @@ def l2c_na(W):
     return sorted(k for k, P in (W.get('legal') or {}).items() if int(P.get('fail') or 0) > 0 or P.get('v') != LEGAL_V)
 
 
+def view(W, now, stale_h=3.):
+    """V0.11 S2B second fix round, for the control page's line of the ladder: what the engine's hourly watch knows: on [dict(k, why)] (L2b, L2c, L3 that are on
+    now), na [dict(k, t)] (what the last try could not read, with the time of its last good reading, None = never), t the watch's last run and
+    ran: it ran within stale_h hours (False = L2b, L2c and L3 are not checked: that is no 'OK')."""
+    W = W if isinstance(W, dict) else {}; t = (W.get('last') or {}).get('t'); L = W.get('legal') or {}
+    on = [dict(k=k.upper()[:1] + k[1:], why=W.get(k + '_why')) for k in ('l2b', 'l3') if W.get(k)] + [dict(k='L2c', why=n, t=P.get('chg')) for n, P in sorted(L.items()) if isinstance(P, dict) and P.get('chg')]
+    na = [dict(k=k, t=W.get(f + '_t')) for k, f in (('L2b', 'l2b'), ('L3', 'pairs')) if int(W.get(f + '_fail') or 0) > 0] + [dict(k='L2c', page=n, t=(L.get(n) or {}).get('t')) for n in l2c_na(W)]
+    return dict(t=t, ran=t is not None and float(now) - float(t) <= stale_h * 3600, on=sorted(on, key=lambda x: x['k']), na=na)
+
+
 def l2c_text(ch, url=''):
     """what the owner is told of a change (Hebrew): which documents of the page changed, by their own titles, and the question whether one of them is
     theirs. The bot does not know which document applies to the account and does not say one."""
     nm = lambda x: f"«{x.get('title') or 'ללא כותרת'}»" + (f" ({x['intro'][:70]}…)" if x.get('intro') else '')
     P = [f"{nm(x)}: עודכן, {x.get('old')} ← {x.get('new')}" for x in ch.get('changed') or []] + [f"{nm(x)}: מסמך חדש ({x.get('new')})" for x in ch.get('added') or []] \
-        + [f"{nm(x)}: הוסר מהעמוד" for x in ch.get('removed') or []]
+        + [f"{nm(x)}: הוסר מהעמוד" for x in ch.get('removed') or []] \
+        + [f"{nm(x)}: אחד המסמכים בכותרת הזו השתנה" + (f" (היו {x['was']}, עכשיו {x['now']})" if x.get('was') != x.get('now') else '') + '; אי אפשר לדעת איזה מהם' for x in ch.get('unclear') or []]
     out = ''
     if P: out = 'בעמוד של הזירה' + (f' ({url})' if url else '') + ': ' + ' · '.join(P[:8]) + ('' if len(P) <= 8 else f' · ועוד {len(P) - 8}') + \
         '. בעמוד כמה מסמכים נפרדים, אחד לכל ישות של הזירה: בדוק אם אחד מאלה הוא המסמך שחל על החשבון שלך. אם כן, קרא מה השתנה; אם לא, אין מה לעשות.'
@@ -347,12 +412,14 @@ def l2c_text(ch, url=''):
 
 def l3_step(W, l2a, l2b, pairs, now):
     """L3, from measured facts only: L2a and L2b together for 24 hours, or BTC-USD gone from get_pairs_info (pairs: the set of pair names, None when
-    the read failed). It clears when they do."""
+    the read failed: that changes nothing and is counted, as in l2b_step: the last answer stands until the next one). It clears when they do."""
+    if pairs is None: W['pairs_fail'] = int(W.get('pairs_fail') or 0) + 1
+    else: W.update(pairs_fail=0, pairs_t=float(now), pair_gone=len(pairs) > 10 and 'BTC-USD' not in pairs)
     both = bool(l2a and l2b)
     W['l3_both_since'] = (W.get('l3_both_since') or float(now)) if both else None
     why = []
     if both and float(now) - float(W['l3_both_since']) >= L3_H * 3600: why.append('L2a + L2b יממה')
-    if pairs is not None and len(pairs) > 10 and 'BTC-USD' not in pairs: why.append('BTC-USD לא ברשימת הצמדים')
+    if W.get('pair_gone'): why.append('BTC-USD לא ברשימת הצמדים')
     W['l3'] = bool(why); W['l3_why'] = ', '.join(why) or None
     return W['l3']
 

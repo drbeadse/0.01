@@ -17,10 +17,13 @@
    "guardian": 0,
    "days_found": [],
    "over_cap": 0.0,
+   "over_days": [],
+   "exposure_days": [],
    "examples": [],
    "capped_steps": 0,
    "at_cap_days": 0,
-   "escalation_days_per_year": 0.0
+   "escalation_days_per_year": 0.0,
+   "core_would": 0
   },
   {
    "usd": 250.0,
@@ -35,10 +38,13 @@
    "guardian": 0,
    "days_found": [],
    "over_cap": 0.0,
+   "over_days": [],
+   "exposure_days": [],
    "examples": [],
    "capped_steps": 0,
    "at_cap_days": 0,
-   "escalation_days_per_year": 0.0
+   "escalation_days_per_year": 0.0,
+   "core_would": 0
   },
   {
    "usd": 1000.0,
@@ -53,10 +59,13 @@
    "guardian": 0,
    "days_found": [],
    "over_cap": 0.0,
+   "over_days": [],
+   "exposure_days": [],
    "examples": [],
    "capped_steps": 0,
    "at_cap_days": 0,
-   "escalation_days_per_year": 0.0
+   "escalation_days_per_year": 0.0,
+   "core_would": 0
   },
   {
    "usd": 1000.0,
@@ -71,10 +80,13 @@
    "guardian": 0,
    "days_found": [],
    "over_cap": 0.0,
+   "over_days": [],
+   "exposure_days": [],
    "examples": [],
    "capped_steps": 0,
    "at_cap_days": 0,
-   "escalation_days_per_year": 0.0
+   "escalation_days_per_year": 0.0,
+   "core_would": 0
   },
   {
    "usd": 85.0,
@@ -89,10 +101,13 @@
    "guardian": 0,
    "days_found": [],
    "over_cap": 0.0,
+   "over_days": [],
+   "exposure_days": [],
    "examples": [],
    "capped_steps": 17435,
    "at_cap_days": 1333,
-   "escalation_days_per_year": 0.0
+   "escalation_days_per_year": 0.0,
+   "core_would": 0
   },
   {
    "usd": 250.0,
@@ -100,17 +115,20 @@
    "budget": 0.0,
    "days": 4359,
    "steps": 17435,
-   "orders": 652,
-   "buys": 372,
+   "orders": 653,
+   "buys": 373,
    "headroom_would": 0,
    "exposure_would": 0,
    "guardian": 0,
    "days_found": [],
-   "over_cap": 0.08,
+   "over_cap": 0.0,
+   "over_days": [],
+   "exposure_days": [],
    "examples": [],
    "capped_steps": 17435,
    "at_cap_days": 1333,
-   "escalation_days_per_year": 0.0
+   "escalation_days_per_year": 0.0,
+   "core_would": 0
   },
   {
    "usd": 1000.0,
@@ -125,10 +143,13 @@
    "guardian": 0,
    "days_found": [],
    "over_cap": 0.0,
+   "over_days": [],
+   "exposure_days": [],
    "examples": [],
    "capped_steps": 17435,
    "at_cap_days": 1333,
-   "escalation_days_per_year": 0.0
+   "escalation_days_per_year": 0.0,
+   "core_would": 0
   },
   {
    "usd": 1000.0,
@@ -136,68 +157,24 @@
    "budget": 150.0,
    "days": 4359,
    "steps": 17435,
-   "orders": 830,
+   "orders": 833,
    "buys": 491,
    "headroom_would": 0,
-   "exposure_would": 4,
+   "exposure_would": 1,
+   "core_would": 0,
    "guardian": 0,
    "days_found": [],
-   "over_cap": 4.96,
-   "over_days": [
-    [
-     "2014-06-05",
-     3.73,
-     {
-      "sent": "2014-06-04",
-      "usd": 27.18,
-      "room": 27.38,
-      "in_flight": 10.47,
-      "lot": 10.0,
-      "found": true
-     }
-    ],
-    [
-     "2014-06-14",
-     4.96,
-     {
-      "sent": "2014-06-14",
-      "usd": 10.58,
-      "room": 5.5,
-      "in_flight": 0.0,
-      "lot": 10.0,
-      "found": false
-     }
-    ]
-   ],
+   "over_cap": 0.0,
+   "over_days": [],
    "exposure_days": [
-    "2014-01-14",
-    "2014-06-03",
-    "2014-06-04"
+    "2014-06-12"
    ],
    "examples": [
     [
-     "2014-01-14",
+     "2014-06-12",
      "buy",
-     13.46,
-     "מקום מתחת לתקרה 13.46$"
-    ],
-    [
-     "2014-01-14",
-     "buy",
-     13.46,
-     "מקום מתחת לתקרה 13.46$"
-    ],
-    [
-     "2014-06-03",
-     "buy",
-     17.47,
-     "מקום מתחת לתקרה 17.47$"
-    ],
-    [
-     "2014-06-04",
-     "buy",
-     27.38,
-     "מקום מתחת לתקרה 27.38$"
+     10.93,
+     "מקום מתחת לתקרה 9.19$"
     ]
    ],
    "capped_steps": 17435,
@@ -205,5 +182,5 @@
    "escalation_days_per_year": 0.0
   }
  ],
- "note": "written by tests/s2b_fix_scen.py capped 2014-01-01 2025-12-08; the last run was repeated with the days of check 9 and the order behind every excess over the cap (its other numbers came out the same)"
+ "note": "written by tests/s2b_fix_scen.py capped 2014-01-01 2025-12-08 (S2B second fix round: the core sized under the cap with the ladder's open buys taken off), one process per cap; the run of 1,000 USD with the ladder under the 80% cap was made twice, the second time with core_would (its other numbers came out the same); core_would of the others is 0 because they have no would-denial at all"
 }

@@ -6247,6 +6247,11 @@ def venue_watch_hourly(fetch=None,now=None):
     try: wjson(f'{HOME}/state/venuewatch.json',W)
     except Exception: pass
     return out
+def venue_watch_view():
+    """V0.11 S2B second fix round (X4): what the hourly watch knows (L2b, L2c, L3 that are on, what could not be read and its last good reading), for the
+    control page's line of the ladder: until this round that line said 'OK' while withdrawals were closed or the pair was gone"""
+    import venuewatch as VWM
+    return VWM.view(rjson(f'{HOME}/state/venuewatch.json',{}) or {},time.time())
 def CEXPUB():
     """a keyless CEX.IO client for the public endpoints (BOT_CEX_PUBLIC in tests points nowhere)"""
     import cexapi as CXA
@@ -7064,7 +7069,7 @@ def control_view():
     put('gate_states',lambda: dict(gate=(b_.gate_view() if b_ is not None and hasattr(b_,'gate_view') else None),states=(b_.states_view() if b_ is not None and hasattr(b_,'states_view') else None),
                                    monitors=(b_.monitors_view() if b_ is not None and hasattr(b_,'monitors_view') else None),phone=PHONE.view() if 'PHONE' in globals() else None,
                                    collar=(b_.collar_view() if b_ is not None and hasattr(b_,'collar_view') else None),flow=(b_.flow_view() if b_ is not None and hasattr(b_,'flow_view') else None),
-                                   headroom=(b_.headroom_view() if b_ is not None and hasattr(b_,'headroom_view') else None)))      # V0.11 stage 2 (S2B): B3's records
+                                   headroom=(b_.headroom_view() if b_ is not None and hasattr(b_,'headroom_view') else None),watch=venue_watch_view()))      # V0.11 stage 2 (S2B): B3's records
     # S2A second fix round: the record's own ticket (it clears the record only); while a real stage-0 block is on, the row names that block first
     put('states_ticket',lambda: (lambda V_: dict(wait=V_.get('wait'),block=V_.get('block'),mode=V_.get('mode'),he=V_.get('he')))(b_.states_view() if b_ is not None and hasattr(b_,'states_ticket') else {}))
     # V0.11 stage 2 (S2C): the envelope and the routes' approvals, the stopped sleeves, the harm proposals (their buttons: the page's table)

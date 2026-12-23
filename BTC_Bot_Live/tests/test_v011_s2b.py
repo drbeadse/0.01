@@ -316,9 +316,9 @@ def collar_gate():
     check('C7. check 11 in the gate: a buy 1% over the ask is denied with the collar\'s codes, each marked as the collar\'s (provider-gated: enforced only when enforce.collar is on too); '
           'a buy at the ask passes; an exit 2% under the market is allowed (the re-price is a note); a deployed collar without its context fails closed for a buy (G_SAFETY_INPUT, '
           'the collar\'s); the collar off is n/a; the Bitstamp-alone variant is a note (collar_bs) on an allowed order',
-          not g1['allow'] and {c for c, _ in g1['codes']} == {'G_COLLAR_TOUCH', 'G_COLLAR_REF'} and all(p == 'collar' for _, _, p in g1['prov']) and g2['allow'] and g3['allow'] and g3['exit']
-          and any(c == 'G_COLLAR_REF' for c, _ in g3['notes']) and not g4['allow'] and g4['code'] == 'G_SAFETY_INPUT' and g4['prov'] and g4['prov'][0][2] == 'collar' and g5['allow']
-          and 'collar' in g5['na'] and g6['allow'] and any(c == 'collar_bs' for c, _ in g6['notes']), (g1, g3['notes'], g4['prov'], g5['na'], g6['notes']))
+          not g1['allow'] and {c for c, _ in g1['codes']} == {'G_COLLAR_TOUCH', 'G_COLLAR_REF'} and all((x.check, x.prov) == ('collar', 'collar') for x in g1['codes']) and g2['allow'] and g3['allow'] and g3['exit']
+          and any(c == 'G_COLLAR_REF' for c, _ in g3['notes']) and not g4['allow'] and g4['code'] == 'G_SAFETY_INPUT' and (g4['codes'][0].check, g4['codes'][0].prov) == ('collar', 'collar') and g5['allow']
+          and 'collar' in g5['na'] and g6['allow'] and any(c == 'collar_bs' for c, _ in g6['notes']), (g1, g3['notes'], g4['codes'], g5['na'], g6['notes']))
 
 
 GATE_COLLAR = {'gate': 'on', 'gate.collar': 'on', 'gate.safety': 'on', **{'gate.' + c: 'off' for c in CH if c not in ('collar', 'safety')}}
@@ -458,14 +458,14 @@ def ladder_l2():
     c1 = VW.l2c_step(W, 'terms', p1, t0); c2 = VW.l2c_step(W, 'terms', p1, t0 + 86400); c3 = VW.l2c_step(W, 'terms', p2, t0 + 2 * 86400); c4 = VW.l2c_step(W, 'terms', p3, t0 + 3 * 86400)
     c5 = VW.l2c_step(W, 'terms', None, t0 + 4 * 86400)
     pairs_ok = {f'P{i}-USD' for i in range(20)} | {'BTC-USD'}; pairs_no = {f'P{i}-USD' for i in range(20)}
-    W3 = {}; l3a = VW.l3_step(W3, False, False, pairs_ok, t0); l3b = VW.l3_step(W3, False, False, pairs_no, t0 + 3600); l3c = VW.l3_step(W3, False, False, None, t0 + 7200)
+    W3 = {}; l3a = VW.l3_step(W3, False, False, pairs_ok, t0); l3b = VW.l3_step(W3, False, False, pairs_no, t0 + 3600); l3c = VW.l3_step(W3, False, False, None, t0 + 7200); l3d = VW.l3_step(W3, False, False, pairs_ok, t0 + 10800); l3n = VW.l3_step({}, False, False, None, t0)
     W4 = {}; l4 = [VW.l3_step(W4, True, True, pairs_ok, t0 + h * 3600) for h in (0, 12, 23, 24)]
     l5 = VW.l3_step(W, False, False, pairs_ok, t0 + 5 * 86400)
     check('D6. L2c: the legal pages\' dated documents (the first reading is the baseline, an unchanged page is nothing, a changed date is that document\'s change, a withdrawal-only or wind-down '
           'sentence that was not there before is a notice; a failed read changes nothing); L3: BTC-USD gone from the pairs list, or L2a and L2b together for 24 hours (a failed read of the '
-          'pairs is not "gone", and a page\'s text alone is never L3)',
+          'pairs is not "gone" and ends no "gone" either: the last answer stands until the next one; a page\'s text alone is never L3)',
           c1 is None and c2 is None and c3 and [(x['title'], x['old'], x['new']) for x in c3['changed']] == [('Privacy Policy', '2026-05-10', '2026-12-15')] and not c3['notices'] and c4 and len(c4['notices']) == 1 and not c4['changed']
-          and c5 is None and not l3a and l3b and not l3c and l4 == [False, False, False, True] and not l5, (c1, c2, c3, c4, l3a, l3b, l3c, l4, l5))
+          and c5 is None and not l3a and l3b and l3c and not l3d and not l3n and l4 == [False, False, False, True] and not l5, (c1, c2, c3, c4, l3a, l3b, l3c, l3d, l3n, l4, l5))
     F = {}; tw = 1.8e9
     f1 = VW.fee_fill(F, {'feeAmount': '0', 'tradingFeeBalanceAmount': '0.0123'}, 0., 50., True, tw)
     f2 = VW.fee_fill(F, {'feeAmount': '0.01', 'feeCurrency': 'USD'}, .01, 50., False, tw)
@@ -600,8 +600,8 @@ def flow_pure():
     nf = PT.check(order(), ctx0(flow=None))
     check('E4. in the gate: an exit never meets the flow brake or the turnover cap (allowed with both tripped); a buy under a tripped brake is denied, marked as the flow brake\'s '
           '(provider-gated); a deployed brake without its context fails closed for a buy (G_SAFETY_INPUT, the flow brake\'s)',
-          ex['allow'] and ex['exit'] and not by['allow'] and by['code'] == 'G_FLOW' and by['prov'][0][2] == 'flow_brake' and not nf['allow'] and nf['code'] == 'G_SAFETY_INPUT'
-          and nf['prov'][0][2] == 'flow_brake', (ex, by['prov'], nf['prov']))
+          ex['allow'] and ex['exit'] and not by['allow'] and by['code'] == 'G_FLOW' and (by['codes'][0].check, by['codes'][0].prov) == ('flow', 'flow_brake') and not nf['allow'] and nf['code'] == 'G_SAFETY_INPUT'
+          and (nf['codes'][0].check, nf['codes'][0].prov) == ('flow', 'flow_brake'), (ex, by['codes'], nf['codes']))
 
 
 sect('flow_pure', flow_pure)
@@ -720,8 +720,8 @@ def headroom_pure():
     hx = PT.check(order(sleeve='harvest', qty=.0003), ctx0(headroom=H, na=dict(ctx0()['na'], exposure='switched_off')))
     check('E13. in the gate (check 9): a harvest buy at the account\'s headroom is denied G_HEADROOM, marked as the headroom\'s (provider-gated: enforced only when enforce.headroom is on, '
           'which this build reserves); a deployed headroom without its context fails closed for a buy (G_SAFETY_INPUT, the headroom\'s); with check 9 n/a (gate.exposure off) its '
-          'headroom part is n/a too', not hc['allow'] and hc['code'] == 'G_HEADROOM' and hc['prov'][0][2] == 'headroom' and not nh['allow'] and nh['code'] == 'G_SAFETY_INPUT'
-          and nh['prov'][0][2] == 'headroom' and hx['allow'], (hc, nh['prov'], hx))
+          'headroom part is n/a too', not hc['allow'] and hc['code'] == 'G_HEADROOM' and (hc['codes'][0].check, hc['codes'][0].prov) == ('exposure', 'headroom') and not nh['allow'] and nh['code'] == 'G_SAFETY_INPUT'
+          and (nh['codes'][0].check, nh['codes'][0].prov) == ('exposure', 'headroom') and hx['allow'], (hc, nh['codes'], hx))
 
 
 def headroom_bot():

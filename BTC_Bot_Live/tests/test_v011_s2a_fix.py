@@ -151,12 +151,12 @@ def subswitches():
         elif mode == 'shadow':
             if not (not g['allow'] and not g['enforce'] and g['code'] in codes and (g['code'] + '_would') in new and g['code'] not in new and c not in g['na']): bad.append((c, mode, g.get('code'), g.get('enforce'), new))
         else:
-            enf = c != 'flow'      # the flow brake's own switch cannot be on in this build (it waits for the enforced states), so its codes stay would-denies
+            enf = c not in ('flow', 'state')      # enforce.flow_brake and enforce.states cannot be on in this build (they wait for the enforced states), so their codes stay would-denies
             if not (not g['allow'] and bool(g['enforce']) == enf and g['code'] in codes and ((g['code'] in new) if enf else ((g['code'] + '_would') in new and g['code'] not in new))): bad.append((c, mode, g.get('code'), g.get('enforce'), new))
     check(f'L1. each of the 16 gate sub-switches run off, in shadow and on in the executor\'s own gate ({n} runs, one fault per check that only that check catches): off = the check is '
           'not evaluated (n/a "switched_off", none of its codes is a finding and nothing is recorded: the order goes), shadow = its would-deny is recorded (<code>_would) and nothing '
           'is enforced, on = the denial is enforced and recorded under its code; a check this build cannot raise (duplicate intent, the envelope) is n/a whatever its switch says; '
-          'the flow brake\'s codes stay would-denies because its own switch cannot be on yet',
+          'the codes of the flow brake and of the trading states stay would-denies because enforce.flow_brake and enforce.states cannot be on yet',
           not bad and seen == {(c, m) for c in CH for m in ('off', 'shadow', 'on')}, bad[:6])
     # L2 end to end through _place: a real order on the paper venue, three checks with a fault the executor itself can meet
     res = {}; bad = []
@@ -869,14 +869,14 @@ def enforced_waits():
         wait_ = bool(g['enforce']) and not g['allow'] and g.get('verdict_enf') == 'wait' and g.get('code_enf') == 'G_SETTLE' and 'G_SETTLE' in new
         if c == 'inflight': ok = g['allow'] if mode == 'off' else (not g['enforce'] and 'G_SETTLE_would' in new) if mode == 'shadow' else wait_
         elif mode == 'off': ok = wait_ and not any(x in codes or x[:-6] in codes for x in new)
-        elif mode == 'shadow' or not codes or c == 'flow': ok = wait_ and not (set(new) & codes) and (not codes or bool({x + '_would' for x in codes} & set(new)))
+        elif mode == 'shadow' or not codes or c in ('flow', 'state'): ok = wait_ and not (set(new) & codes) and (not codes or bool({x + '_would' for x in codes} & set(new)))
         else: ok = bool(g['enforce']) and g.get('verdict_enf') == 'deny' and g.get('code_enf') in codes and bool(set(new) & codes)
         if not ok: bad.append((c, mode, g.get('verdict_enf'), g.get('code_enf'), g.get('verdict'), new))
     fx = settled(lambda: ctx0()); b.cfg['enforce'] = dict(ALL_ON, **{'gate.side_size': 'off'}); g_ = [b._gate(order(qty=q_))['verdict_enf'] for q_ in (.0045, .001)]
     if g_ != [None, 'wait']: bad.append(('side_size', 'off, both sizes', g_))
     check(f'L5. mixed sub-switches and an enforced wait ({n} runs: each of the 16 checks off, in shadow and on, with a fault only it catches, while a buy that ended 5 s ago could still '
           'show a late fill and gate.inflight is on): a check that is off or only watches leaves the wait enforced (G_SETTLE: the order does not go) and keeps its own would-deny; a '
-          'check that is on denies under its own code; the first fix round let the order out as soon as a watching check found anything beside the wait, and with gate.side_size '
+          'check that is on (with its mechanism\'s own key: the flow brake\'s and the trading states\' cannot be yet) denies under its own code; the first fix round let the order out as soon as a watching check found anything beside the wait, and with gate.side_size '
           'off the wait was not even looked at (an order over the plan\'s size with and without the late fill is the size check\'s alone: waiting would not change it)', not bad and seen == {(c, m) for c in CH for m in ('off', 'shadow', 'on')}, bad[:6])
     # L6 the same end to end through _place: the free dollars are short and the same buy was cancelled 5 s ago
     out = {}

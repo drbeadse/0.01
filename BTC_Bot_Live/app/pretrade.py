@@ -73,6 +73,20 @@ TOL = 1e-12
 PAIR = 'BTC-USD'
 CHECKS = ('state', 'plan', 'safety', 'exch', 'side_size', 'inflight', 'budget', 'cash', 'exposure', 'dup_intent', 'collar', 'flow', 'venue', 'clock',
           'envelope', 'pair')
+
+
+class Reason(tuple):
+    """V0.11 S2B second fix round: one reason of an answer: the pair (code, why), as every reader of the gate unpacks it, and with it the check that
+    raised it (check, one of CHECKS) and the enforce key of the mechanism behind that check (prov, None for the gate's own checks). These two decide
+    which switches a reason answers to (effective()); its code is a label for the record and never decides a switch: G_SAFETY_INPUT is raised by
+    every check whose input is missing, and until this round it always answered to gate.safety, so a check in shadow could hold a real order."""
+    def __new__(cls, code, why, check, prov=None):
+        r = super().__new__(cls, (code, why)); r.check = check; r.prov = prov
+        return r
+
+    def __getnewargs__(self): return (self[0], self[1], self.check, self.prov)
+
+
 # the mechanism each check needs besides the gate itself (an enforce key) and the stage-0 item it reuses (a live.safety switch): n/a when the
 # key is not declared in the registry of this build or is 'off', or the stage-0 switch is off (the item is then as if not merged)
 PROVIDER = dict(state='states', dup_intent='intent_ids', collar='collar', flow='flow_brake', envelope='envelope', headroom='headroom')
@@ -80,8 +94,8 @@ STAGE0 = dict(cash='one_free_usd', exch='fit_min', plan_parts='plan_parts_gate')
 # what this build has not built (decided from the build, never from an input's value): check 7's own mapping of the sleeve budgets (a sleeve's
 # budget is a hard cap of check 9's headroom part meanwhile), and the per-key points counter shared by every process that uses the key
 NOT_BUILT = dict(budget='sleeve_budgets', points_shared='shared_points_counter')
-# V0.11 S2B: a code whose mechanism has its own enforce key is enforced only when that key is 'on' too (the weakest of the gate, the check's
-# sub-switch and the mechanism's own switch decides; 'headroom' is a part of check 9 with a provider of its own)
+# V0.11 S2B: the mechanism a code's label belongs to (the fault registry's coverage and the documents). Which switches a reason answers to is
+# decided by the reason's own check and mechanism (Reason.check, Reason.prov), never by this table
 CODE_PROVIDER = dict(G_COLLAR_TOUCH='collar', G_COLLAR_REF='collar', G_VELOCITY='collar', G_STALE_QUOTE='collar', G_FLOW='flow_brake', G_CONSERVATION='flow_brake', G_HEADROOM='headroom',
                      G_DUP_INTENT='intent_ids', G_ENVELOPE='envelope', G_NO_APPROVAL='envelope')          # V0.11 S2C (M8, M9)
 # the parameters of this batch (policy.PARAMS declares them, every one 'uncalibrated' until PREREG fixes it)
@@ -131,6 +145,20 @@ def sub_mode(gate, sub):
     r = dict(off=0, shadow=1, on=2)
     a = r.get(str(gate), 0); b = r.get(str(sub), 1)
     return ('off', 'shadow', 'on')[min(a, b)]
+
+
+def effective(mode, check, prov=None):
+    """V0.11 S2B second fix round: the effective mode of a check: the weakest of its whole chain of switches, the gate (enforce.gate), the check's own
+    sub-switch (enforce.gate.<check>) and, for a mechanism with a key of its own, that key (enforce.<prov>). mode: a function key -> 'off' |
+    'shadow' | 'on'. Returns (the effective mode, the keys of the chain that hold it there; [] when it is 'on')."""
+    ks = ['gate', 'gate.' + str(check)] + ([str(prov)] if prov else []); r = dict(off=0, shadow=1, on=2); v = [r.get(str(mode(k)), 0) for k in ks]; w = min(v)
+    return ('off', 'shadow', 'on')[w], [k for k, x in zip(ks, v) if x == w and w < 2]
+
+
+def who(reason):
+    """whose finding a reason is, for the counts and the records: its check, or the part of a check with a provider of its own ('headroom', in check 9)"""
+    p = getattr(reason, 'prov', None)
+    return next((c for c, k in PROVIDER.items() if p and k == p), None) or getattr(reason, 'check', None) or 'safety'
 
 
 # ---------------------------------------------------------------- D9.5: safety computations fail closed (hardened decision keys)
@@ -289,191 +317,214 @@ def classify(order, ctx):
 
 def check(order, ctx):
     """the verdict for one order about to be sent. Returns dict(allow, verdict ('allow' | 'deny' | 'wait' | 'cut'), code, why, codes
-    [(code, why)] (every reason found, the first decides), na [checks], kind, risk_adding, exit, qty (the bound an exit is cut to, else
-    None), cancel_first (the cid an exit at the open-order cap cancels first), notes [(code, why)] (records that deny nothing)).
-    Never raises: an exception inside the gate denies a risk-adding order (G_SAFETY_INPUT) and lets any other order go."""
-    try: return _check(order, ctx)
-    except Exception as e:
-        ra = (order or {}).get('side') == 'buy' and (order or {}).get('sleeve') not in SLEEVES_OWNER
-        why = f'שגיאה בשער ({type(e).__name__})'
-        return dict(allow=not ra, verdict='deny' if ra else 'allow', code='G_SAFETY_INPUT' if ra else None, why=why, codes=[('G_SAFETY_INPUT', why)] if ra else [], na=[],
-                    kind='error', risk_adding=ra, exit=False, qty=None, cancel_first=None, notes=[] if ra else [('G_SAFETY_INPUT', why)])
+    [Reason (code, why)] (every reason found, the first decides), waits, na [checks], kind, risk_adding, exit, qty (the bound an exit is cut to, else
+    None), cancel_first (the cid an exit at the open-order cap cancels first), notes [Reason] (records that deny nothing)).
+    Never raises. V0.11 S2B second fix round: a check that raises is that check's own missing input (G_SAFETY_INPUT under its own switches; a note
+    for a sell) and every other check is still asked: the answer is worked out again without it, so a fault inside a check that only watches
+    neither holds the order (through gate.safety) nor hides what an enforced check finds. An error outside every check denies a risk-adding
+    order under gate.safety and lets any other order go."""
+    bad = {}
+    while True:
+        at = [None]
+        try: return _check(order, ctx, at, bad)
+        except Exception as e:
+            why = f'שגיאה בשער ({type(e).__name__})'
+            if at[0] is None or at[0] in bad: break
+            bad[at[0]] = why
+    ra = (order or {}).get('side') == 'buy' and (order or {}).get('sleeve') not in SLEEVES_OWNER; R_ = Reason('G_SAFETY_INPUT', why, 'safety')
+    return dict(allow=not ra, verdict='deny' if ra else 'allow', code='G_SAFETY_INPUT' if ra else None, why=why, codes=[R_] if ra else [], waits=[], na=[],
+                kind='error', risk_adding=ra, exit=False, qty=None, cancel_first=None, notes=[] if ra else [R_])
 
 
-def _check(order, ctx):
+def _check(order, ctx, at, bad):
+    """at: [the (check, mechanism) being asked now]; bad: {(check, mechanism): why} of the checks that raised in this answer (check())"""
     o = order or {}; c = ctx or {}; now = float(c.get('now') or 0.); na = dict(c.get('na') or {})
     lim = c.get('lim') or {}; lot = float(c.get('lot1', LOT)); step = _num(lim.get('lot')) or QSTEP
     side = o.get('side'); sl = o.get('sleeve'); q = _num(o.get('qty')); kind = classify(o, c)
     px = _num(o.get('price')) or _num(c.get('px'))
-    codes = []; notes = []; cut = None; cancel_first = None; wait = []; pv = []
+    codes = []; notes = []; cut = None; cancel_first = None; wait = []
     ra = side == 'buy'                       # a buy is risk-adding on a spot account (the owner's page buys and test buys too)
     is_exit = False
 
-    def deny(code, why): codes.append((code, why))
+    # every reason names the check that raised it, and the enforce key of its mechanism when it has one (the switches it answers to)
+    def deny(ck, code, why, prov=None): codes.append(Reason(code, why, ck, prov))
 
-    def deny_p(code, why, prov):             # V0.11 S2B: a denial of a mechanism with its own enforce key (enforced only when that key is 'on' too)
-        codes.append((code, why)); pv.append((code, why, prov))
+    def note(ck, code, why, prov=None): notes.append(Reason(code, why, ck, prov))
+
+    def hold(ck, code, why, prov=None): wait.append(Reason(code, why, ck, prov))
+
+    def asked(ck, prov=None):
+        """is this check asked for this order? Not when it is n/a (its provider, its sub-switch or a stage-0 item is off); not when it raised a moment
+        ago in this same answer: then that is its own missing input, under its own switches (a sell is never denied for it)"""
+        if ck in na: return False
+        at[0] = (ck, prov)
+        if (ck, prov) not in bad: return True
+        (deny if ra else note)(ck, 'G_SAFETY_INPUT', bad[(ck, prov)], prov)
+        return False
 
     # 16 pair (always, every order)
-    if str(o.get('pair') or PAIR) != PAIR: deny('G_PAIR', f"צמד {o.get('pair')}")
+    if str(o.get('pair') or PAIR) != PAIR: deny('pair', 'G_PAIR', f"צמד {o.get('pair')}")
     if q is None or q <= 0:
-        deny('G_SAFETY_INPUT', 'כמות לא חוקית')
-        return _out(codes, notes, na, kind, ra, False, None, None, wait, pv)
+        deny('safety', 'G_SAFETY_INPUT', 'כמות לא חוקית')
+        return _out(codes, notes, na, kind, ra, False, None, None, wait)
     # 3 safety inputs fail closed: every risk-adding order needs its context and a price; a strategy buy also every deployed safety input
     # (the owner's page buys and the test orders have no plan, so the plan's safety inputs do not apply to them: M2 check 5)
-    if 'safety' not in na and ra:
-        if c.get('ctx_error'): deny('G_SAFETY_INPUT', 'בניית ההקשר נכשלה: ' + str(c['ctx_error'])[:80])
-        if px is None: deny('G_SAFETY_INPUT', 'אין מחיר ייחוס')
+    if ra and asked('safety'):
+        if c.get('ctx_error'): deny('safety', 'G_SAFETY_INPUT', 'בניית ההקשר נכשלה: ' + str(c['ctx_error'])[:80])
+        if px is None: deny('safety', 'G_SAFETY_INPUT', 'אין מחיר ייחוס')
         if kind == 'risk':
-            for n_, why_ in safety(c.get('inputs'), now): deny('G_SAFETY_INPUT', f'{n_}: {why_}')
+            for n_, why_ in safety(c.get('inputs'), now): deny('safety', 'G_SAFETY_INPUT', f'{n_}: {why_}')
     # 4 exchange rules: precision and the exchange's plain minimum at the order's own price (stage 0's Limits.ok, reused verbatim)
-    if 'exch' not in na:
-        if q is not None and abs(round(q / step) * step - q) > step * 1e-6 + TOL: deny('G_EXCH_MIN', 'כמות לא בדיוק של הבורסה')
+    if asked('exch'):
+        if q is not None and abs(round(q / step) * step - q) > step * 1e-6 + TOL: deny('exch', 'G_EXCH_MIN', 'כמות לא בדיוק של הבורסה')
         bm = _num(lim.get('base_min')); qm = _num(lim.get('quote_min'))
         if px is not None and bm is not None and qm is not None and not (q >= bm - 1e-12 and q * px >= qm - 1e-9):
-            if ra or kind in ('sell', 'owner', 'test'): deny('G_EXCH_MIN', f'{q:.8f} BTC מתחת למינימום')
+            if ra or kind in ('sell', 'owner', 'test'): deny('exch', 'G_EXCH_MIN', f'{q:.8f} BTC מתחת למינימום')
         if str(o.get('otype') or 'Limit').lower() == 'market':
-            if ra: deny('G_TYPE', 'פקודת שוק גולמית')
-            else: notes.append(('G_TYPE', 'פקודת שוק של יציאה: הייתה הופכת ללימיט IOC'))
+            if ra: deny('exch', 'G_TYPE', 'פקודת שוק גולמית')
+            else: note('exch', 'G_TYPE', 'פקודת שוק של יציאה: הייתה הופכת ללימיט IOC')
     # the owner's own orders: the pair, the plain minimum and the venue's physical limits only (the emergency sale skips everything else)
     if kind == 'owner' and not ra:
-        _venue(o, c, kind, ra, deny, notes, na)
-        return _out(codes, notes, na, kind, ra, False, None, None, wait, pv)
+        if asked('venue'): _venue(o, c, kind, ra, deny, note)
+        return _out(codes, notes, na, kind, ra, False, None, None, wait)
     # test and drill orders: capped at about 1.1 x the exchange minimum (the tests size at x 1.05 and x 1.1 of it)
-    if kind == 'test' and px:
+    if kind == 'test' and px and asked('side_size'):
         mu = max(_num(lim.get('quote_min')) or 10., (_num(lim.get('base_min')) or LOT) * px)
-        if q * px > float(c.get('test_cap_x', P['test_cap_x'])) * mu * 1.01 + 1e-9: deny('G_SIZE', f'פקודת בדיקה {q * px:.2f}$ מעל {P["test_cap_x"]:g} x המינימום')
+        if q * px > float(c.get('test_cap_x', P['test_cap_x'])) * mu * 1.01 + 1e-9: deny('side_size', 'G_SIZE', f'פקודת בדיקה {q * px:.2f}$ מעל {P["test_cap_x"]:g} x המינימום')
     # 1 state (M3): denies only while enforce.states is 'on' (this batch reserves 'on': a record only)
     stx = c.get('state') or {}
-    if 'state' not in na and ra and kind != 'test' and stx.get('state') in ('HALTED', 'REDUCING', 'STOPPED'):
+    if ra and kind != 'test' and asked('state', 'states') and stx.get('state') in ('HALTED', 'REDUCING', 'STOPPED'):
         code_ = 'G_HALTED' if stx['state'] in ('HALTED', 'STOPPED') else 'G_REDUCING'
-        if stx.get('enforced'): deny(code_, str(stx.get('why') or stx['state']))
-        else: notes.append((code_, 'מצב המסחר (רישום בלבד): ' + str(stx.get('why') or stx['state'])))
+        if stx.get('enforced'): deny('state', code_, str(stx.get('why') or stx['state']), 'states')
+        else: note('state', code_, 'מצב המסחר (רישום בלבד): ' + str(stx.get('why') or stx['state']), 'states')
     E = (c.get('explained') or {}).get(sl) if kind in ('risk', 'sell') else None
     # 2 plan completeness and freshness (strategy orders only; a risk-adding one for freshness and the parts)
-    if 'plan' not in na and kind in ('risk', 'sell'):
+    if kind in ('risk', 'sell') and asked('plan'):
         if ra:
             age = _num(c.get('plan_age_s')); mx = _num(c.get('plan_max_age_s'))
-            if age is None: deny('G_PLAN_STALE', 'אין תוכנית')
-            elif mx is not None and mx > 0 and age > mx: deny('G_PLAN_STALE', f'התוכנית בת {age / 60:.0f} דקות')
+            if age is None: deny('plan', 'G_PLAN_STALE', 'אין תוכנית')
+            elif mx is not None and mx > 0 and age > mx: deny('plan', 'G_PLAN_STALE', f'התוכנית בת {age / 60:.0f} דקות')
             if 'plan_parts' not in na:              # the parts verdict alone waits for stage 0's plan_parts_gate (S0-13, S0-15)
                 for k_, v_ in sorted((c.get('parts_bad') or {}).items()):
-                    if part_blocks(k_, sl, c): deny('G_PLAN_PART', f'{k_}: {v_}')
+                    if part_blocks(k_, sl, c): deny('plan', 'G_PLAN_PART', f'{k_}: {v_}')
         if E is not None and E.get('decision') is not None and o.get('decision') is not None and str(o['decision']) != str(E['decision']):
-            deny('G_PLAN_STALE', f"יעד ישן: החלטה {o['decision']} במקום {E['decision']}")
+            deny('plan', 'G_PLAN_STALE', f"יעד ישן: החלטה {o['decision']} במקום {E['decision']}")
     # 5 / 6: plan-bounded side and size on the in-flight projections
-    if 'side_size' not in na and kind in ('risk', 'sell'):
+    if kind == 'risk' and asked('side_size'):
         en_ = c.get('enabled')
-        if kind == 'risk' and isinstance(en_, dict) and not en_.get(sl, False):
-            deny('G_SIDE', f'{sl}: למסלול אין תוכנית מאושרת ופעילה (כלל ישן שהופעל מחדש)')
-        elif kind == 'risk':
-            if E is None: notes.append(('gate_na', f'{sl}: אין כמות מוסברת בגרסה הזו'))
-            elif _num(E.get('buy')) is None: deny('G_SIDE', f'{sl}: אין יעד (אין פקודת ליבה)')
-            else:
-                tgt = float(E['buy']); hi_ = p_risk(sl, c, hi=True); lo_ = p_risk(sl, c, hi=False)
-                r_hi = _buy_reasons(q, tgt, hi_, px, lim, lot, c); r_lo = _buy_reasons(q, tgt, lo_, px, lim, lot, c)
-                if r_hi and not r_lo: wait.append(('G_SETTLE', f'{sl}: ' + ', '.join(r_hi)))
-                for r in r_lo: deny('G_SIDE' if r == 'side' else 'G_SIZE', f'{sl}: יעד {tgt:.8f} BTC, מוחזק ובדרך {lo_:.8f}, פקודה {q:.8f}')
-                mo = _num(E.get('max_order'))
-                if mo is not None and q > float(c.get('order_cap_x', P['order_cap_x'])) * mo + step + TOL: deny('G_SIZE', f'{sl}: מעל {P["order_cap_x"]:g} x הפקודה הגדולה שהתוכנית מסבירה')
+        if isinstance(en_, dict) and not en_.get(sl, False):
+            deny('side_size', 'G_SIDE', f'{sl}: למסלול אין תוכנית מאושרת ופעילה (כלל ישן שהופעל מחדש)')
+        elif E is None: note('side_size', 'gate_na', f'{sl}: אין כמות מוסברת בגרסה הזו')
+        elif _num(E.get('buy')) is None: deny('side_size', 'G_SIDE', f'{sl}: אין יעד (אין פקודת ליבה)')
+        else:
+            tgt = float(E['buy']); lo_ = p_risk(sl, c, hi=False)
+            for r in _buy_reasons(q, tgt, lo_, px, lim, lot, c): deny('side_size', 'G_SIDE' if r == 'side' else 'G_SIZE', f'{sl}: יעד {tgt:.8f} BTC, מוחזק ובדרך {lo_:.8f}, פקודה {q:.8f}')
+            mo = _num(E.get('max_order'))
+            if mo is not None and q > float(c.get('order_cap_x', P['order_cap_x'])) * mo + step + TOL: deny('side_size', 'G_SIZE', f'{sl}: מעל {P["order_cap_x"]:g} x הפקודה הגדולה שהתוכנית מסבירה')
+    if kind == 'risk' and asked('inflight') and E is not None and _num(E.get('buy')) is not None:
+        # V0.11 S2A second fix round: the settle wait is check 6's (gate.inflight), not the size check's: whatever gate.side_size says, it waits for an
+        # order that only just ended (S2B second fix round: asked on its own, also beside a size check that found something else)
+        r_hi = _buy_reasons(q, float(E['buy']), p_risk(sl, c, hi=True), px, lim, lot, c); r_lo = _buy_reasons(q, float(E['buy']), p_risk(sl, c, hi=False), px, lim, lot, c)
+        if r_hi and not r_lo: hold('inflight', 'G_SETTLE', f'{sl}: ' + ', '.join(r_hi))
+    if kind == 'sell':
+        # V0.11 S2B second fix round: whether a sell is an exit is asked whatever gate.side_size says (switched off, no sell was an exit, so check 13
+        # treated it otherwise than in shadow); the reasons and the cut are that check's. A sell that cannot be classified counts as an exit
+        sz_ = asked('side_size'); at[0] = ('side_size', None)
+        if at[0] in bad: is_exit = True
         else:
             pe = p_exit(sl, c); held = _num((c.get('books') or {}).get(sl)) or 0.
             free = _num(c.get('bot_free_btc'))
             if E is not None:
                 tgt = _num(E.get('sell'))
-                if tgt is None: deny('G_SIDE', f'{sl}: אין יעד: אין פקודת ליבה')
-                elif pe <= tgt + step: deny('G_SIDE', f'{sl}: מכירה כשהיעד ({tgt:.8f}) לא מתחת למוחזק ({pe:.8f})')
+                if tgt is None: deny('side_size', 'G_SIDE', f'{sl}: אין יעד: אין פקודת ליבה')
+                elif pe <= tgt + step: deny('side_size', 'G_SIDE', f'{sl}: מכירה כשהיעד ({tgt:.8f}) לא מתחת למוחזק ({pe:.8f})')
                 else:
                     is_exit = True; gap = pe - tgt
                     b = min(gap + lot + _round_allow(gap, q, px, 'sell', held, lim, c.get('min_buffer', P['min_buffer'])), max(pe, 0.))
                     if free is not None: b = min(b, max(free, 0.))
-                    if q > b + TOL: cut = max(math.floor(b / step + 1e-9) * step, 0.); notes.append(('G_SIZE', f'{sl}: יציאה נחתכת ל-{cut:.8f} BTC (במקום {q:.8f})'))
+                    if q > b + TOL: cut = max(math.floor(b / step + 1e-9) * step, 0.); note('side_size', 'G_SIZE', f'{sl}: יציאה נחתכת ל-{cut:.8f} BTC (במקום {q:.8f})')
             else:
                 # a sleeve with no explained quantity in this build: an exit closes (part of) its lot
-                if pe <= step: deny('G_SIDE', f'{sl}: מכירה בלי מנה פתוחה')
+                if pe <= step: deny('side_size', 'G_SIDE', f'{sl}: מכירה בלי מנה פתוחה')
                 else:
                     is_exit = True; b = max(pe, 0.)
                     if free is not None: b = min(b, max(free, 0.))
-                    if q > b + step + TOL: cut = max(math.floor(b / step + 1e-9) * step, 0.); notes.append(('G_SIZE', f'{sl}: יציאה נחתכת ל-{cut:.8f} BTC (במקום {q:.8f})'))
-    elif kind == 'risk' and 'inflight' not in na and E is not None and _num(E.get('buy')) is not None:
-        # V0.11 S2A second fix round: the settle wait is check 6's (gate.inflight), not the size check's: with gate.side_size off it still waits
-        # for an order that only just ended (until then switching one check off also switched the wait of another one off)
-        r_hi = _buy_reasons(q, float(E['buy']), p_risk(sl, c, hi=True), px, lim, lot, c); r_lo = _buy_reasons(q, float(E['buy']), p_risk(sl, c, hi=False), px, lim, lot, c)
-        if r_hi and not r_lo: wait.append(('G_SETTLE', f'{sl}: ' + ', '.join(r_hi)))
+                    if q > b + step + TOL: cut = max(math.floor(b / step + 1e-9) * step, 0.); note('side_size', 'G_SIZE', f'{sl}: יציאה נחתכת ל-{cut:.8f} BTC (במקום {q:.8f})')
+            if not sz_: cut = None
     if is_exit:
         # exits skip every check below except the venue's physical limits; the collar only notes the re-price it would give (never a denial)
-        if 'collar' not in na and isinstance(c.get('collar'), dict):
-            _c, n_, _v = collar(o, c['collar'], False, True, sl, kind, now); notes.extend(n_)
-        cancel_first = _venue(o, c, 'exit', False, deny, notes, na)
-        return _out(codes, notes, na, kind, False, True, cut, cancel_first, wait, pv)
+        if asked('collar', 'collar') and isinstance(c.get('collar'), dict):
+            for n1_, n2_ in collar(o, c['collar'], False, True, sl, kind, now)[1]: note('collar', n1_, n2_, 'collar')
+        if asked('venue'): cancel_first = _venue(o, c, 'exit', False, deny, note)
+        return _out(codes, notes, na, kind, False, True, cut, cancel_first, wait)
     if not ra:
-        _venue(o, c, kind, ra, deny, notes, na)
-        return _out(codes, notes, na, kind, ra, False, None, None, wait, pv)
+        if asked('venue'): _venue(o, c, kind, ra, deny, note)
+        return _out(codes, notes, na, kind, ra, False, None, None, wait)
     # 7 sleeve budget
-    if 'budget' not in na and kind == 'risk' and E is not None and _num(E.get('budget')) is not None and px:
-        if (p_risk(sl, c, hi=False) + q) * px > float(E['budget']) + lot * px + 1e-9: deny('G_SLEEVE_BUDGET', f"{sl}: תקציב {float(E['budget']):.2f}$")
+    if kind == 'risk' and asked('budget') and E is not None and _num(E.get('budget')) is not None and px:
+        if (p_risk(sl, c, hi=False) + q) * px > float(E['budget']) + lot * px + 1e-9: deny('budget', 'G_SLEEVE_BUDGET', f"{sl}: תקציב {float(E['budget']):.2f}$")
     # 8 cash
-    if 'cash' not in na and px:
+    if asked('cash') and px:
         fu = _num(c.get('free_usd'))
-        if fu is None: deny('G_SAFETY_INPUT', 'הדולרים הפנויים לא ידועים')
-        elif q * px * (1 + float(c.get('fee') or 0.)) > fu + 1e-6: deny('G_CASH', f'צריך {q * px:.2f}$ ועוד עמלה, פנויים {fu:.2f}$')
+        if fu is None: deny('cash', 'G_SAFETY_INPUT', 'הדולרים הפנויים לא ידועים')
+        elif q * px * (1 + float(c.get('fee') or 0.)) > fu + 1e-6: deny('cash', 'G_CASH', f'צריך {q * px:.2f}$ ועוד עמלה, פנויים {fu:.2f}$')
     # 9 hard exposure cap (an unset cap is no cap: risk.py's own rule)
-    if 'exposure' not in na and px:
+    if asked('exposure') and px:
         room = c.get('cap_room_usd')
         if room is not None:
             r_ = _num(room)
-            if r_ is None: deny('G_SAFETY_INPUT', 'תקרת החשיפה לא מספר')
-            elif q * px + float(c.get('cap_inflight_usd') or 0.) > r_ + lot * px + 1e-6: deny('G_EXPOSURE_CAP', f'מקום מתחת לתקרה {r_:.2f}$')
+            if r_ is None: deny('exposure', 'G_SAFETY_INPUT', 'תקרת החשיפה לא מספר')
+            elif q * px + float(c.get('cap_inflight_usd') or 0.) > r_ + lot * px + 1e-6: deny('exposure', 'G_EXPOSURE_CAP', f'מקום מתחת לתקרה {r_:.2f}$')
     # 9 (S2B, M6): the headroom under the caps set below the physical limit, per sleeve (D8.6); part of check 9 (n/a with it)
-    hn_ = 'headroom' in na or 'exposure' in na
-    if not hn_ and isinstance(c.get('headroom'), dict) and px:
-        for code_, why_ in headroom(o, c['headroom'], sl, q, px): deny_p(code_, why_, 'headroom')
-    elif not hn_ and px:
-        deny_p('G_SAFETY_INPUT', 'המרווח מתחת לתקרה פעיל ואין לו הקשר', 'headroom')
+    if 'headroom' not in na and asked('exposure', 'headroom') and px:
+        if isinstance(c.get('headroom'), dict):
+            for code_, why_ in headroom(o, c['headroom'], sl, q, px): deny('exposure', code_, why_, 'headroom')
+        else: deny('exposure', 'G_SAFETY_INPUT', 'המרווח מתחת לתקרה פעיל ואין לו הקשר', 'headroom')
     # 10 (S2C, M8): the intent's own attempts (the books' write-ahead record of each one). A deployed provider without its context fails closed, under
     # this check's own code: the switch that decides is the one of the check that raised the reason, never gate.safety's
-    if 'dup_intent' not in na and kind == 'risk':
+    if kind == 'risk' and asked('dup_intent', 'intent_ids'):
         I_ = c.get('intent')
-        if not isinstance(I_, dict) or not I_.get('id'): deny('G_DUP_INTENT', 'אין מזהה כוונה לפקודה')
-        elif I_.get('live'): deny('G_DUP_INTENT', f"{I_['id']}: כבר יש ניסיון חי ({I_['live'][0]})")
+        if not isinstance(I_, dict) or not I_.get('id'): deny('dup_intent', 'G_DUP_INTENT', 'אין מזהה כוונה לפקודה', 'intent_ids')
+        elif I_.get('live'): deny('dup_intent', 'G_DUP_INTENT', f"{I_['id']}: כבר יש ניסיון חי ({I_['live'][0]})", 'intent_ids')
     # 11 (S2B, M4): the collar; 12 (S2B, M5): the flow brake, the turnover cap and conservation. A deployed mechanism without its context fails
-    # closed for a risk-adding order (check 3's rule), and that denial follows the mechanism's own switch like its other codes
+    # closed for a risk-adding order (check 3's rule), and that denial follows the mechanism's own switches like its other codes
     variant = []
-    if 'collar' not in na and isinstance(c.get('collar'), dict):
-        cc_, n_, variant = collar(o, c['collar'], True, False, sl, kind, now); notes.extend(n_)
-        for code_, why_ in cc_: deny_p(code_, why_, 'collar')
-    elif 'collar' not in na:
-        deny_p('G_SAFETY_INPUT', 'רצועת המחיר פעילה ואין לה הקשר', 'collar')
-    if 'flow' not in na and isinstance(c.get('flow'), dict):
-        fc_, fw_ = flow(o, c['flow'], q, px)
-        for code_, why_ in fc_: deny_p(code_, why_, 'flow_brake')
-        for code_, why_ in fw_: wait.append((code_, why_)); pv.append((code_, why_, 'flow_brake'))
-    elif 'flow' not in na:
-        deny_p('G_SAFETY_INPUT', 'בלם הזרימה פעיל ואין לו הקשר', 'flow_brake')
+    if asked('collar', 'collar'):
+        if isinstance(c.get('collar'), dict):
+            cc_, n_, variant = collar(o, c['collar'], True, False, sl, kind, now)
+            for code_, why_ in n_: note('collar', code_, why_, 'collar')
+            for code_, why_ in cc_: deny('collar', code_, why_, 'collar')
+        else: deny('collar', 'G_SAFETY_INPUT', 'רצועת המחיר פעילה ואין לה הקשר', 'collar')
+    if asked('flow', 'flow_brake'):
+        if isinstance(c.get('flow'), dict):
+            fc_, fw_ = flow(o, c['flow'], q, px)
+            for code_, why_ in fc_: deny('flow', code_, why_, 'flow_brake')
+            for code_, why_ in fw_: hold('flow', code_, why_, 'flow_brake')
+        else: deny('flow', 'G_SAFETY_INPUT', 'בלם הזרימה פעיל ואין לו הקשר', 'flow_brake')
     # 15 (S2C, M9): the envelope and the approvals of the real-money routes
-    if 'envelope' not in na and kind == 'risk':
+    if kind == 'risk' and asked('envelope', 'envelope'):
         V_ = c.get('env')
-        if not isinstance(V_, dict): deny('G_ENVELOPE', 'התוכנית בלי החלטה של המעטפת')
+        if not isinstance(V_, dict): deny('envelope', 'G_ENVELOPE', 'התוכנית בלי החלטה של המעטפת', 'envelope')
         elif 'route' in V_:
             r_ = V_['route'] if isinstance(V_['route'], dict) else {}
-            if not r_.get('ok'): deny('G_NO_APPROVAL', f"{sl}: {r_.get('why') or 'no_approval'}")
+            if not r_.get('ok'): deny('envelope', 'G_NO_APPROVAL', f"{sl}: {r_.get('why') or 'no_approval'}", 'envelope')
         elif sl == 'core':
             t_, e_ = _num(V_.get('target')), _num(V_.get('env_t'))
-            if e_ is None: deny('G_ENVELOPE', 'המעטפת לא נתנה יעד להחלטה הזו')
+            if e_ is None: deny('envelope', 'G_ENVELOPE', 'המעטפת לא נתנה יעד להחלטה הזו', 'envelope')
             elif t_ is not None and t_ > e_ + 1e-9 and E is not None and _num(E.get('buy')) is not None:
                 b_ = float(E['buy']) * e_ / t_                       # the explained quantity at the envelope's target
                 if p_risk(sl, c, hi=False) + q > b_ + lot + _round_allow(max(b_ - p_risk(sl, c, hi=False), 0.), q, px, 'buy', None, lim, c.get('min_buffer', P['min_buffer'])) + TOL:
-                    deny('G_NO_APPROVAL' if V_.get('noap') else 'G_ENVELOPE', f"{sl}: יעד {t_ * 100:.0f}% מעבר ליעד של המעטפת {e_ * 100:.0f}% ({str(V_.get('why') or '')[:90]})")
-    if variant: notes.append(('collar_bs', ', '.join(sorted(set(variant)))))
+                    deny('envelope', 'G_NO_APPROVAL' if V_.get('noap') else 'G_ENVELOPE', f"{sl}: יעד {t_ * 100:.0f}% מעבר ליעד של המעטפת {e_ * 100:.0f}% ({str(V_.get('why') or '')[:90]})", 'envelope')
+    if variant: note('collar', 'collar_bs', ', '.join(sorted(set(variant))), 'collar')
     # 13 venue limits; 14 clock
-    _venue(o, c, kind, ra, deny, notes, na)
-    if 'clock' not in na:
+    if asked('venue'): _venue(o, c, kind, ra, deny, note)
+    if asked('clock'):
         off = c.get('clock_off_s')
-        if off == 'unknown': notes.append(('G_CLOCK', 'הפרש השעון מהבורסה עוד לא נמדד (שעון המחשב נבדק גם בבדיקת איכות הנתונים של שלב 0)'))
+        if off == 'unknown': note('clock', 'G_CLOCK', 'הפרש השעון מהבורסה עוד לא נמדד (שעון המחשב נבדק גם בבדיקת איכות הנתונים של שלב 0)')
         elif _num(off) is not None:
-            if abs(float(off)) > float(c.get('clock_deny_s', P['clock_deny_s'])): deny('G_CLOCK', f'הפרש {float(off):+.1f} שניות')
-            elif abs(float(off)) > float(c.get('clock_alert_s', P['clock_alert_s'])): notes.append(('G_CLOCK', f'הפרש {float(off):+.1f} שניות (אזהרה)'))
-    return _out(codes, notes, na, kind, ra, False, None, None, wait, pv)
+            if abs(float(off)) > float(c.get('clock_deny_s', P['clock_deny_s'])): deny('clock', 'G_CLOCK', f'הפרש {float(off):+.1f} שניות')
+            elif abs(float(off)) > float(c.get('clock_alert_s', P['clock_alert_s'])): note('clock', 'G_CLOCK', f'הפרש {float(off):+.1f} שניות (אזהרה)')
+    return _out(codes, notes, na, kind, ra, False, None, None, wait)
 
 
 def part_blocks(part, sleeve, ctx):
@@ -488,6 +539,7 @@ def part_blocks(part, sleeve, ctx):
     return False
 
 
+# the check a code's label belongs to (its layer in the gap ledger, the fault registry). A reason's own check is Reason.check: this table decides no switch
 CODE_CHECK = dict(G_HALTED='state', G_REDUCING='state', G_PLAN_STALE='plan', G_PLAN_PART='plan', G_MANIFEST='plan', G_SAFETY_INPUT='safety', G_EXCH_MIN='exch', G_TYPE='exch',
                   G_SIDE='side_size', G_SIZE='side_size', G_SETTLE='inflight', G_CUT='inflight', G_STOP_INV='inflight', G_SLEEVE_BUDGET='budget', G_CASH='cash',
                   G_EXPOSURE_CAP='exposure', G_DUP_INTENT='dup_intent', G_COLLAR_TOUCH='collar', G_COLLAR_REF='collar', G_VELOCITY='collar', G_STALE_QUOTE='collar',
@@ -514,26 +566,25 @@ def _buy_reasons(q, tgt, cur, px, lim, lot, c):
     return r
 
 
-def _venue(o, c, kind, ra, deny, notes, na):
+def _venue(o, c, kind, ra, deny, note):
     """13: at most 20 active orders (an exit at the cap names the oldest resting risk-adding order to cancel first); points this minute"""
-    if 'venue' in na: return None
     first = None
     n = c.get('open_n')
     if _num(n) is not None and int(n) >= int(c.get('open_cap', P['open_cap'])):
         if kind == 'exit':
             rs = sorted([x for x in c.get('orders') or () if x.get('side') == 'buy' and not x.get('final') and not x.get('external') and not x.get('lost') and x.get('sleeve') not in SLEEVES_OWNER],
                         key=lambda x: _num(x.get('placed')) or 0.)
-            if rs: first = rs[0].get('cid'); notes.append(('G_OPEN_CAP', 'יציאה ב-20 פקודות: הפקודה המוסיפה סיכון הוותיקה בוטלה קודם'))
-            else: deny('G_OPEN_CAP', 'יציאה חסומה פיזית: 20 פקודות פעילות ואף אחת לא מוסיפה סיכון')
-        elif ra: deny('G_OPEN_CAP', f'{int(n)} פקודות פעילות')
+            if rs: first = rs[0].get('cid'); note('venue', 'G_OPEN_CAP', 'יציאה ב-20 פקודות: הפקודה המוסיפה סיכון הוותיקה בוטלה קודם')
+            else: deny('venue', 'G_OPEN_CAP', 'יציאה חסומה פיזית: 20 פקודות פעילות ואף אחת לא מוסיפה סיכון')
+        elif ra: deny('venue', 'G_OPEN_CAP', f'{int(n)} פקודות פעילות')
     used = _num(c.get('points_used'))
     if used is not None:
         cost = float(c.get('order_cost', P['order_cost']))
         cap_ = float(c.get('points_exec', P['points_exec'])) if ra else float(c.get('points_total', P['points_total']))
         if kind == 'exit' and first is not None: cap_ += float(c.get('points_reserve', P['points_reserve']))      # the cancel-then-send at the cap may use the reserve
         if used + cost > cap_ + 1e-9:
-            if ra: deny('G_RATE', f'{used:.0f} נקודות בדקה הזו (חלק המבצע {cap_:.0f})')
-            else: notes.append(('G_RATE', f'{used:.0f} נקודות בדקה הזו: יציאה ממתינה לדקה הבאה'))
+            if ra: deny('venue', 'G_RATE', f'{used:.0f} נקודות בדקה הזו (חלק המבצע {cap_:.0f})')
+            else: note('venue', 'G_RATE', f'{used:.0f} נקודות בדקה הזו: יציאה ממתינה לדקה הבאה')
     return first
 
 
@@ -693,12 +744,12 @@ def k_children(wait_h, retries=2, slices=1, post_resend=1, slack=2):
     return int(1 + 6 + math.ceil(max(w * 60. - 90., 0.) / 60.) + 5 + int(retries) + max(int(slices), 1) - 1 + int(post_resend) + int(slack))
 
 
-def _out(codes, notes, na, kind, ra, is_exit, cut, first, wait, pv=None):
-    # a code whose check is n/a (its provider absent or off, its own sub-switch off, not built) is never a finding, wherever it was raised:
+def _out(codes, notes, na, kind, ra, is_exit, cut, first, wait):
+    # a reason of a check that is n/a (its provider absent or off, its own sub-switch off, not built) is never a finding, wherever it was raised:
     # 'off' means not evaluated, so nothing of that check is denied, recorded as a would-deny or noted
-    live_ = lambda xs: [x for x in xs if CODE_CHECK.get(x[0]) not in na]
+    live_ = lambda xs: [x for x in xs if x.check not in na]
     wait = live_(wait)
-    r = _out0(live_(codes), live_(notes), na, kind, ra, is_exit, cut, first, wait); r['prov'] = live_(list(pv or []))
+    r = _out0(live_(codes), live_(notes), na, kind, ra, is_exit, cut, first, wait)
     # V0.11 S2B fix round: the waits travel beside the denials. The verdict names the first denial, but which reasons act is decided one by
     # one (enforced() below): a would-deny of a mechanism in shadow must not hide a wait that an 'on' check asks for
     r['waits'] = list(wait) if (ra and not is_exit) else []
@@ -706,17 +757,17 @@ def _out(codes, notes, na, kind, ra, is_exit, cut, first, wait, pv=None):
 
 
 def enforced(g, on):
-    """what an answer of check() enforces, decided per reason (0.3-2: a mechanism in shadow changes no order). on(code, why): is this reason's own
-    chain of switches 'on' (the gate, the check's sub-switch, the mechanism's own switch). An enforced denial denies; without one an enforced
-    wait still waits, whatever a mechanism that only watches found beside it; every other reason is recorded and acts on nothing. Returns
-    (verdict, code, why): 'deny' or 'wait' with the reason that decided it, or (None, None, None) when nothing is enforced (the order goes)."""
-    if g.get('allow'): return None, None, None
+    """what an answer of check() enforces, decided per reason (0.3-2: a mechanism in shadow changes no order). on(reason): is this reason's own
+    chain of switches 'on' (effective(): the gate, the sub-switch of the check that raised it, its mechanism's own key). An enforced denial denies;
+    without one an enforced wait still waits, whatever a mechanism that only watches found beside it; every other reason is recorded and acts on
+    nothing. Returns (verdict, reason): 'deny' or 'wait' with the reason that decided it, or (None, None) when nothing is enforced (the order goes)."""
+    if g.get('allow'): return None, None
     waits = g.get('waits') or []
     den = [x for x in g.get('codes') or [] if g.get('verdict') != 'wait']
     for v, xs in (('deny', den), ('wait', waits)):
-        for code, why in xs:
-            if on(code, why): return v, code, why
-    return None, None, None
+        for r in xs:
+            if on(r): return v, r
+    return None, None
 
 
 def _out0(codes, notes, na, kind, ra, is_exit, cut, first, wait):

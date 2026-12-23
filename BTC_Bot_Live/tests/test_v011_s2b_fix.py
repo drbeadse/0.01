@@ -93,15 +93,16 @@ def per_reason_pure():
     faults = dict(ref=dict(collar=dict(ok=False, why='test')), velocity=dict(collar=cctx(vel_mid=.03)), l1a=dict(collar=cctx(l1=dict(l1a=True))), headroom=dict(headroom=HEAD), flow=dict(flow=dict(tripped=dict(why='ratio'), turnover={})))
     mech = dict(ref='collar', velocity='collar', l1a='collar', headroom='headroom', flow='flow_brake'); bad = {}
     for nm, k in faults.items():
-        g = PT.check(order(qty=.002), ctx0(orders=SETTLING, **k)); own = {(c, w): p for c, w, p in g['prov']}
-        on = lambda live: (lambda c, w: own.get((c, w)) is None or own[(c, w)] in live)
-        r = (g['verdict'], [c for c, _ in g['waits']], PT.enforced(g, on(()))[:2], PT.enforced(g, on((mech[nm],)))[0], PT.enforced(g, lambda c, w: False)[0])
+        g = PT.check(order(qty=.002), ctx0(orders=SETTLING, **k))
+        on = lambda live: (lambda x: x.prov is None or x.prov in live)
+        v0, v1, v2 = PT.enforced(g, on(())), PT.enforced(g, on((mech[nm],))), PT.enforced(g, lambda x: False)
+        r = (g['verdict'], [c for c, _ in g['waits']], (v0[0], v0[1] and v0[1][0]), v1[0], v2[0])
         if r != ('deny', ['G_SETTLE'], ('wait', 'G_SETTLE'), 'deny', None): bad[nm] = r
     g0 = PT.check(order(qty=.002), ctx0(orders=SETTLING)); g1 = PT.check(order(qty=.002), ctx0()); gx = PT.check(order(side='sell', qty=.001), ctx0(orders=SETTLING, explained=dict(core=dict(buy=.0005, sell=.0005, decision='d1'))))
     check('W1. the answer of the gate carries its waits beside its denials, and what acts is decided reason by reason (pretrade.enforced): the core\'s re-priced buy inside the settle window '
           'of the child it replaces, with a would-deny of a mechanism that only watches (no fresh reference, a CEX.IO-only move, L1a, a headroom, a tripped brake), still waits (G_SETTLE); '
           'with that mechanism on it is denied; with every check in shadow nothing acts; an allowed order and an exit have nothing to enforce',
-          not bad and PT.enforced(g0, lambda c, w: True)[:2] == ('wait', 'G_SETTLE') and PT.enforced(g1, lambda c, w: True) == (None, None, None) and gx['allow'] and not gx['waits'], (bad, g0['verdict'], gx))
+          not bad and PT.enforced(g0, lambda x: True)[0] == 'wait' and PT.enforced(g0, lambda x: True)[1][0] == 'G_SETTLE' and PT.enforced(g1, lambda x: True) == (None, None) and gx['allow'] and not gx['waits'], (bad, g0['verdict'], gx))
 
 
 def per_reason_bot():
@@ -345,7 +346,7 @@ def owner_cap():
     two = d(A(max_btc_exposure_pct=50.), r('a', 900., .1 / 70), r('b', 700., .3 / 70)); full = d(A(max_btc_exposure_pct=15.), r('a', 900., .1 / 70), r('b', 700., .3 / 70))
     near = lambda x, y: x is not None and abs(x - y) < .02
     # the same number in the executor, whatever its own books say about the room; and the default cap gives no headroom at all
-    E = mk(core=.3); b = E.bot; fill(E, 4); E.comp(E.plan, cap=100., cap_usd=512.34); E.step(1); H1 = b._headroom_ctx()['caps']; E.comp(E.plan, cap=None); E.step(1); H0 = b._headroom_ctx(); hr = b.st.get('hr')
+    E = mk(core=.3); b = E.bot; fill(E, 4); E.comp(E.plan, cap=100., cap_usd=512.34); E.step(1); H1 = b._headroom_ctx()['caps']; E.comp(E.plan, cap=None); E.plan['risk']['cap_set'] = False; E.step(1); H0 = b._headroom_ctx(); hr = b.st.get('hr')
     check('H2. the cap in dollars comes from the Risk Authority\'s own decision (cap_usd beside max_buy_usd, only when a cap is set: a percentage, a dollar cap, two accounts that share the room; at or over the '
           'cap an account\'s number is its share, never above what it holds) and the executor uses that number; with the default 100% cap (the physical limit) there is no cap to keep a headroom from: no '
           'account cap in the context (M6: headroom against the physical cap would stop every bull phase)',
@@ -418,20 +419,19 @@ def check9_inflight():
 def capped_replay():
     rows = RP.days(start='2020-10-01', end='2021-05-31'); out = {}
     for usd, pct, bud in ((85., 80., 0.), (1000., 80., 0.), (1000., 100., 0.), (1000., 80., 150.)):
-        r = FS.capped(usd, rows, pct=pct, budget=bud); out[(usd, pct, bud)] = {k: r[k] for k in ('days', 'orders', 'buys', 'headroom_would', 'exposure_would', 'guardian', 'over_cap', 'at_cap_days', 'capped_steps')}; out[(usd, pct, bud)]['ex'] = r['examples'][:2]
+        r = FS.capped(usd, rows, pct=pct, budget=bud); out[(usd, pct, bud)] = {k: r[k] for k in ('days', 'orders', 'buys', 'headroom_would', 'exposure_would', 'core_would', 'guardian', 'over_cap', 'at_cap_days', 'capped_steps')}; out[(usd, pct, bud)]['ex'] = r['examples'][:2]
     F = json.load(open(os.path.join(here, 'fixtures', 's2b_fix_capped_2014_2025-12-08.json'), encoding='utf-8')); full = {(r['usd'], r['pct'], r['budget']): r for r in F['runs']}
-    ok = all(v['headroom_would'] == 0 and v['guardian'] == 0 and v['exposure_would'] <= (1 if k[2] else 0) and v['buys'] >= 2 for k, v in out.items()) and out[(1000., 80., 0.)]['at_cap_days'] > 60 and out[(1000., 100., 0.)]['capped_steps'] == 0
+    ok = all(v['headroom_would'] == 0 and v['guardian'] == 0 and v['core_would'] == 0 and v['exposure_would'] <= (1 if k[2] else 0) and v['over_cap'] <= .1 and v['buys'] >= 2 for k, v in out.items()) and out[(1000., 80., 0.)]['at_cap_days'] > 60 and out[(1000., 100., 0.)]['capped_steps'] == 0
     quiet_ = all(r['headroom_would'] == 0 and r['guardian'] == 0 and r['escalation_days_per_year'] <= 4. for r in full.values())
-    check(f'H6. M6\'s acceptance on the executor itself, V7ns\'s daily targets of the bull phase 2020-10-01 to 2021-05-31 with the real Risk Authority and the guardian\'s audit: no G_HEADROOM and no finding under an '
+    check(f'H6. M6\'s acceptance on the executor itself, V7ns\'s daily targets of the bull phase 2020-10-01 to 2021-05-31 with the real Risk Authority and the guardian\'s audit: no G_HEADROOM, no core order that check 9 would deny and no finding under an '
           f'owner cap of 80% (85 and 1,000 USD, and 1,000 USD with the harvest ladder beside the core) and none with the default 100% cap; the stand-alone run over {" to ".join(F["span"])} at 85, 250 and 1,000 USD, the '
           f'harvest\'s too, under both caps ({len(full)} runs, tests/fixtures/s2b_fix_capped_2014_2025-12-08.json) gives {max(r["escalation_days_per_year"] for r in full.values())} escalation days a year (the design allows 4)',
           ok and quiet_ and len(full) == 8 and F['span'][1] <= '2025-12-08', (out, {k: (r['headroom_would'], r['guardian'], r['escalation_days_per_year']) for k, r in full.items()}))
-    lad = full[(1000., 80., 150.)]; alone = max(r['over_cap'] for k, r in full.items() if not k[2]); O_ = [x[2] for x in lad['over_days']]
-    ladder_ = [o for o in O_ if o['found'] and o['in_flight'] > 0]; lot_ = [o for o in O_ if not o['found'] and o['usd'] - o['room'] <= o['lot'] + .01]          # the ladder's resting buy filled too; an order rounded up to the exchange minimum
-    check(f'H7. M6\'s "0 hard-cap breaches" in that run (the gate only watches): met for the core alone (at most {alone:.2f} USD above an 80% cap after a buy: a price step), NOT MET with the harvest ladder beside it: on '
-          f'{len(O_)} days of {lad["days"]} a core buy ended up to {lad["over_cap"]:.2f} USD above the cap: {len(ladder_)} because the executor sizes the core to the cap less the BTC it holds and the ladder\'s resting buy filled beside it '
-          f'(the gate\'s check 9, which counts resting buys, found that order when it was sent), {len(lot_)} because an order smaller than the exchange minimum was rounded up to it (inside check 9\'s allowance of one minimum order)',
-          alone <= .1 and O_ and len(ladder_) + len(lot_) == len(O_) and lad['over_cap'] < 10. and lad['exposure_would'] >= len(ladder_) >= 1, (alone, lad['over_days'], lad['exposure_days'], lad['exposure_would']))
+    lad = full[(1000., 80., 150.)]; most = max(r['over_cap'] for r in full.values())
+    check(f'H7. M6\'s "0 hard-cap breaches" in that run: met, for the core alone and with the harvest ladder beside it: after no core buy of {lad["days"]} days is the account more than {most:.2f} USD above an 80% cap (a price step). Until the '
+          f'second fix round the core was sized to the cap less the BTC it held, so with the ladder two buys ended up to 4.96 USD above it and check 9 would have denied 4 orders; now its size leaves the ladder\'s resting buys their '
+          f'room (live.safety.core_room_open_buys): check 9 would deny no core order, and {lad["exposure_would"]} order of the ladder itself, placed at the cap on {", ".join(lad["exposure_days"])}',
+          most <= .1 and lad['over_days'] == [] and lad['core_would'] == 0 and lad['exposure_would'] <= 1 and lad['at_cap_days'] > 1000 and all(r['exposure_would'] == 0 for k, r in full.items() if not k[2]), (most, lad))
 
 
 sect('H1_older_buys', headroom_older)
@@ -549,7 +549,7 @@ def conservation_bot():
     for _ in range(2): E.comp(E.plan); E.step(1, dt=30.)
     k = next(iter(b.st['chases'])); ch = b.st['chases'][k]; q0 = float(ch['qty']); mid = b.last_quote['mid']; now = b.clock(); kid = lambda i, **x: b.st['orders'].__setitem__(f'blk{i}', dict(dict(cid=f'blk{i}', sleeve='core', side='buy', qty=q0, price=mid, placed=now - 100., status='open', filled=0., final=False, chase=k), **x))
     def ask(q=q0, chase=k):
-        g = b._gate(dict(sleeve='core', side='buy', qty=round(q, 8), price=mid, otype='Limit', chase=chase, decision=ch.get('dec'))); return sorted({c for c, _ in g.get('codes') or [] if c in ('G_CONSERVATION', 'G_FLOW')}), sorted({c for c, w, p in g.get('prov') or [] if p == 'flow_brake'})
+        g = b._gate(dict(sleeve='core', side='buy', qty=round(q, 8), price=mid, otype='Limit', chase=chase, decision=ch.get('dec'))); return sorted({c for c, _ in g.get('codes') or [] if c in ('G_CONSERVATION', 'G_FLOW')}), sorted({x[0] for x in list(g.get('codes') or []) + list(g.get('waits') or []) if x.prov == 'flow_brake'})
     base = {c for c, r in b.st['orders'].items() if r.get('chase') == k}; cut = lambda: b._chase_slices(ch, mid) if hasattr(b, '_chase_slices') else None
     for c in base: b.st['orders'].pop(c)
     r = {}; r['nothing sent'] = ask()

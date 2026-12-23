@@ -181,7 +181,7 @@ def legal(docs, clauses=CLAUSES, extra=(), scripts=True):
 # ---------------------------------------------------------------- the executor under an owner cap, with the real Risk Authority and the guardian's audit
 def capped(usd, rows, pct=80., usd_cap=0., steps=3, dt=60., enforce=None, seed=7, on_day=None, budget=0.):
     """rows: (day, price, target); budget: the harvest ladder's, trading beside the core (0: none). Returns the would-denials of the headroom and of
-    check 9 (with their days), the guardian's findings (and the days that hold one: the owner's escalations if the mechanism were on), and the
+    check 9 (with their days; core_would: those of a core order), the guardian's findings (and the days that hold one: the owner's escalations if the mechanism were on), and the
     exposure over the cap after a core buy that filled: the largest, and every day with more than 0.50 USD beside the core's last order as it was
     when it was sent (its dollars, the room under the cap, the other open buys, the exchange minimum, and whether check 9 found it)"""
     os.environ['BOT_NO_CONTINUE'] = '1'
@@ -190,7 +190,7 @@ def capped(usd, rows, pct=80., usd_cap=0., steps=3, dt=60., enforce=None, seed=7
     E = HX.Env(usd=float(usd), px=float(rows[0][1]), core_target=0., cfg=dict(enforce=dict(enforce or {'gate': 'shadow'}))); b = E.bot          # the harness's own first step carries no risk decision: nothing to buy in it
     if budget: E.harvest_on(budget=budget)
     A = RK.Authority(E.home, cfg=dict(max_btc_exposure_pct=pct, max_btc_usd=usd_cap), clock=E.clock); E.bot.net_flows = lambda: 0.
-    out = dict(usd=usd, pct=pct, budget=budget, days=0, steps=0, orders=0, buys=0, headroom_would=0, exposure_would=0, guardian=0, days_found=[], over_cap=0., over_days=[], exposure_days=[], examples=[], capped_steps=0, at_cap_days=0)
+    out = dict(usd=usd, pct=pct, budget=budget, days=0, steps=0, orders=0, buys=0, headroom_would=0, exposure_would=0, core_would=0, guardian=0, days_found=[], over_cap=0., over_days=[], exposure_days=[], examples=[], capped_steps=0, at_cap_days=0)
     g0 = b._gate; last = {}
 
     def spy(order):
@@ -201,6 +201,7 @@ def capped(usd, rows, pct=80., usd_cap=0., steps=3, dt=60., enforce=None, seed=7
                 c_ = b._gate_ctx(order); last.clear(); last.update(sent=day, usd=round(order['qty'] * float(order.get('price') or E.P[0]), 2), room=None if c_.get('cap_room_usd') is None else round(c_['cap_room_usd'], 2),
                                                                    in_flight=round(float(c_.get('cap_inflight_usd') or 0.), 2), lot=round(b.venue.limits().min_usd(E.P[0]), 2), found='G_EXPOSURE_CAP' in cs)
             out['headroom_would'] += 'G_HEADROOM' in cs; out['exposure_would'] += 'G_EXPOSURE_CAP' in cs
+            out['core_would'] += order.get('sleeve') == 'core' and ('G_HEADROOM' in cs or 'G_EXPOSURE_CAP' in cs)
             if 'G_EXPOSURE_CAP' in cs and day not in out['exposure_days']: out['exposure_days'].append(day)
             if ('G_HEADROOM' in cs or 'G_EXPOSURE_CAP' in cs) and len(out['examples']) < 6: out['examples'].append((day, order.get('side'), round(order['qty'] * E.P[0], 2), g.get('why')))
         return g

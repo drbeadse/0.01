@@ -57,7 +57,8 @@ o = dec(a, [x, y], px=17500.)                     # 350 + 1000: -32.5%, between 
 check('2 back to -32.5% (still below -30%): the block stays', all(v['block_entries'] for v in o['accounts'].values()), o['groups'])
 o = dec(a, [x, y], px=22500.)                     # 450 + 1000: -27.5%
 check('2 back above -30%: the block ends by itself', not any(v['block_entries'] for v in o['accounts'].values()) and not o['groups']['live']['blocked_dd'], o['groups'])
-check('2 it never sells: a decision has no field that asks for a sale or a bigger size', all(set(v) <= {'v', 'group', 'block_entries', 'why', 'size_factor', 'max_buy_usd', 'dd_pct', 'warn', 'cycle_id', 't'} for v in o['accounts'].values()), o['accounts'])
+# cap_set (V0.11 S2B second fix round): a record, whether an owner's cap is set at all; beside a cap the decision says cap_usd and btc too, the numbers it used
+check('2 it never sells: a decision has no field that asks for a sale or a bigger size', all(set(v) <= {'v', 'group', 'block_entries', 'why', 'size_factor', 'max_buy_usd', 'dd_pct', 'warn', 'cycle_id', 't', 'cap_set'} for v in o['accounts'].values()), o['accounts'])
 
 # ---- 3. flow-adjusted: a withdrawal is not a loss
 a, msgs = RA(); x = FB('main', usd=1000.)
