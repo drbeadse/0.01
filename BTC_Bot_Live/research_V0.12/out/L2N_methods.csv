@@ -1,0 +1,191 @@
+alpha,method,world_type,null_pass,excess,better_in_every_world,nowhere_worse
+0.05,"fixed-b 0.1, tLD (registered)",SF-v7z,0.0198,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",SF-v7q,0.0166,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",SF-V7,0.0346,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",SYN-0.3,0.0087,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",SYN-0.6,0.0122,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",SYN-0.9,0.0094,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",ZI-57-10,0.0443,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",ZI-57-42,0.0371,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",ZI-70-10,0.0426,0.0,False,False
+0.05,"fixed-b 0.1, tLD (registered)",ZI-70-42,0.0225,0.0,False,False
+0.05,"fixed-b 0.1, zLD",SF-v7z,0.0431,0.0,False,False
+0.05,"fixed-b 0.1, zLD",SF-v7q,0.0376,0.0,False,False
+0.05,"fixed-b 0.1, zLD",SF-V7,0.0647,0.0147,False,False
+0.05,"fixed-b 0.1, zLD",SYN-0.3,0.0253,0.0,False,False
+0.05,"fixed-b 0.1, zLD",SYN-0.6,0.0277,0.0,False,False
+0.05,"fixed-b 0.1, zLD",SYN-0.9,0.0229,0.0,False,False
+0.05,"fixed-b 0.1, zLD",ZI-57-10,0.0789,0.0289,False,False
+0.05,"fixed-b 0.1, zLD",ZI-57-42,0.0678,0.0178,False,False
+0.05,"fixed-b 0.1, zLD",ZI-70-10,0.0718,0.0218,False,False
+0.05,"fixed-b 0.1, zLD",ZI-70-42,0.0482,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",SF-v7z,0.0198,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",SF-v7q,0.0166,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",SF-V7,0.0345,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",SYN-0.3,0.0087,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",SYN-0.6,0.0122,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",SYN-0.9,0.0094,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",ZI-57-10,0.0443,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",ZI-57-42,0.0371,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",ZI-70-10,0.0426,0.0,False,False
+0.05,"fixed-b 0.1, tLD from day 56",ZI-70-42,0.0225,0.0,False,False
+0.05,"fixed-b 0.1, zCal",SF-v7z,0.0168,0.0,False,False
+0.05,"fixed-b 0.1, zCal",SF-v7q,0.0141,0.0,False,False
+0.05,"fixed-b 0.1, zCal",SF-V7,0.0326,0.0,False,False
+0.05,"fixed-b 0.1, zCal",SYN-0.3,0.0073,0.0,False,False
+0.05,"fixed-b 0.1, zCal",SYN-0.6,0.0103,0.0,False,False
+0.05,"fixed-b 0.1, zCal",SYN-0.9,0.0082,0.0,False,False
+0.05,"fixed-b 0.1, zCal",ZI-57-10,0.0416,0.0,False,False
+0.05,"fixed-b 0.1, zCal",ZI-57-42,0.0341,0.0,False,False
+0.05,"fixed-b 0.1, zCal",ZI-70-10,0.0397,0.0,False,False
+0.05,"fixed-b 0.1, zCal",ZI-70-42,0.0193,0.0,False,False
+0.05,"fixed-b 0.2, tLD",SF-v7z,0.0208,0.0,False,False
+0.05,"fixed-b 0.2, tLD",SF-v7q,0.0191,0.0,False,False
+0.05,"fixed-b 0.2, tLD",SF-V7,0.0347,0.0,False,False
+0.05,"fixed-b 0.2, tLD",SYN-0.3,0.0108,0.0,False,False
+0.05,"fixed-b 0.2, tLD",SYN-0.6,0.0129,0.0,False,False
+0.05,"fixed-b 0.2, tLD",SYN-0.9,0.0117,0.0,False,False
+0.05,"fixed-b 0.2, tLD",ZI-57-10,0.0456,0.0,False,False
+0.05,"fixed-b 0.2, tLD",ZI-57-42,0.0365,0.0,False,False
+0.05,"fixed-b 0.2, tLD",ZI-70-10,0.0454,0.0,False,False
+0.05,"fixed-b 0.2, tLD",ZI-70-42,0.0211,0.0,False,False
+0.05,"QS 0.1, tLD",SF-v7z,0.0238,0.0,False,False
+0.05,"QS 0.1, tLD",SF-v7q,0.0201,0.0,False,False
+0.05,"QS 0.1, tLD",SF-V7,0.0364,0.0,False,False
+0.05,"QS 0.1, tLD",SYN-0.3,0.0104,0.0,False,False
+0.05,"QS 0.1, tLD",SYN-0.6,0.0123,0.0,False,False
+0.05,"QS 0.1, tLD",SYN-0.9,0.0114,0.0,False,False
+0.05,"QS 0.1, tLD",ZI-57-10,0.0455,0.0,False,False
+0.05,"QS 0.1, tLD",ZI-57-42,0.0379,0.0,False,False
+0.05,"QS 0.1, tLD",ZI-70-10,0.0458,0.0,False,False
+0.05,"QS 0.1, tLD",ZI-70-42,0.0215,0.0,False,False
+0.05,"QS 0.2, tLD",SF-v7z,0.0274,0.0,False,False
+0.05,"QS 0.2, tLD",SF-v7q,0.0266,0.0,False,False
+0.05,"QS 0.2, tLD",SF-V7,0.0395,0.0,False,False
+0.05,"QS 0.2, tLD",SYN-0.3,0.015,0.0,False,False
+0.05,"QS 0.2, tLD",SYN-0.6,0.0155,0.0,False,False
+0.05,"QS 0.2, tLD",SYN-0.9,0.0163,0.0,False,False
+0.05,"QS 0.2, tLD",ZI-57-10,0.0509,0.0009,False,False
+0.05,"QS 0.2, tLD",ZI-57-42,0.0421,0.0,False,False
+0.05,"QS 0.2, tLD",ZI-70-10,0.0477,0.0,False,False
+0.05,"QS 0.2, tLD",ZI-70-42,0.0229,0.0,False,False
+0.05,"Newey-West 10, zLD",SF-v7z,0.024,0.0,False,False
+0.05,"Newey-West 10, zLD",SF-v7q,0.021,0.0,False,False
+0.05,"Newey-West 10, zLD",SF-V7,0.0365,0.0,False,False
+0.05,"Newey-West 10, zLD",SYN-0.3,0.0214,0.0,False,False
+0.05,"Newey-West 10, zLD",SYN-0.6,0.0221,0.0,False,False
+0.05,"Newey-West 10, zLD",SYN-0.9,0.0195,0.0,False,False
+0.05,"Newey-West 10, zLD",ZI-57-10,0.0525,0.0025,False,False
+0.05,"Newey-West 10, zLD",ZI-57-42,0.0497,0.0,False,False
+0.05,"Newey-West 10, zLD",ZI-70-10,0.048,0.0,False,False
+0.05,"Newey-West 10, zLD",ZI-70-42,0.043,0.0,False,False
+0.05,"weekly sums, Student",SF-v7z,0.0276,0.0,False,False
+0.05,"weekly sums, Student",SF-v7q,0.0236,0.0,False,False
+0.05,"weekly sums, Student",SF-V7,0.0327,0.0,False,False
+0.05,"weekly sums, Student",SYN-0.3,0.0191,0.0,False,False
+0.05,"weekly sums, Student",SYN-0.6,0.0192,0.0,False,False
+0.05,"weekly sums, Student",SYN-0.9,0.0206,0.0,False,False
+0.05,"weekly sums, Student",ZI-57-10,0.0462,0.0,False,False
+0.05,"weekly sums, Student",ZI-57-42,0.046,0.0,False,False
+0.05,"weekly sums, Student",ZI-70-10,0.0457,0.0,False,False
+0.05,"weekly sums, Student",ZI-70-42,0.0412,0.0,False,False
+0.05,"iid, zLD",SF-v7z,0.0093,0.0,False,False
+0.05,"iid, zLD",SF-v7q,0.0082,0.0,False,False
+0.05,"iid, zLD",SF-V7,0.0388,0.0,False,False
+0.05,"iid, zLD",SYN-0.3,0.0049,0.0,False,False
+0.05,"iid, zLD",SYN-0.6,0.006,0.0,False,False
+0.05,"iid, zLD",SYN-0.9,0.0056,0.0,False,False
+0.05,"iid, zLD",ZI-57-10,0.051,0.001,False,False
+0.05,"iid, zLD",ZI-57-42,0.0483,0.0,False,False
+0.05,"iid, zLD",ZI-70-10,0.0468,0.0,False,False
+0.05,"iid, zLD",ZI-70-42,0.0434,0.0,False,False
+0.05,"iid, Student",SF-v7z,0.0091,0.0,False,False
+0.05,"iid, Student",SF-v7q,0.0082,0.0,False,False
+0.05,"iid, Student",SF-V7,0.0338,0.0,False,False
+0.05,"iid, Student",SYN-0.3,0.0048,0.0,False,False
+0.05,"iid, Student",SYN-0.6,0.0059,0.0,False,False
+0.05,"iid, Student",SYN-0.9,0.0054,0.0,False,False
+0.05,"iid, Student",ZI-57-10,0.0507,0.0007,False,False
+0.05,"iid, Student",ZI-57-42,0.0479,0.0,False,False
+0.05,"iid, Student",ZI-70-10,0.0462,0.0,False,False
+0.05,"iid, Student",ZI-70-42,0.043,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",SF-v7z,0.0051,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",SF-v7q,0.0044,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",SF-V7,0.0114,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",SYN-0.3,0.0033,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",SYN-0.6,0.0031,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",SYN-0.9,0.002,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",ZI-57-10,0.0208,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",ZI-57-42,0.0162,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",ZI-70-10,0.0182,0.0,False,False
+0.025,"fixed-b 0.1, tLD (registered)",ZI-70-42,0.0056,0.0,False,False
+0.025,"fixed-b 0.1, zLD",SF-v7z,0.0177,0.0,False,False
+0.025,"fixed-b 0.1, zLD",SF-v7q,0.015,0.0,False,False
+0.025,"fixed-b 0.1, zLD",SF-V7,0.0339,0.0089,False,False
+0.025,"fixed-b 0.1, zLD",SYN-0.3,0.008,0.0,False,False
+0.025,"fixed-b 0.1, zLD",SYN-0.6,0.011,0.0,False,False
+0.025,"fixed-b 0.1, zLD",SYN-0.9,0.0087,0.0,False,False
+0.025,"fixed-b 0.1, zLD",ZI-57-10,0.0427,0.0177,False,False
+0.025,"fixed-b 0.1, zLD",ZI-57-42,0.0353,0.0103,False,False
+0.025,"fixed-b 0.1, zLD",ZI-70-10,0.041,0.016,False,False
+0.025,"fixed-b 0.1, zLD",ZI-70-42,0.0203,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",SF-v7z,0.0051,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",SF-v7q,0.0044,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",SF-V7,0.0113,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",SYN-0.3,0.0033,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",SYN-0.6,0.0031,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",SYN-0.9,0.002,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",ZI-57-10,0.0208,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",ZI-57-42,0.0162,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",ZI-70-10,0.0182,0.0,False,False
+0.025,"fixed-b 0.1, tLD from day 56",ZI-70-42,0.0056,0.0,False,False
+0.025,"fixed-b 0.1, zCal",SF-v7z,0.0044,0.0,False,False
+0.025,"fixed-b 0.1, zCal",SF-v7q,0.0034,0.0,False,False
+0.025,"fixed-b 0.1, zCal",SF-V7,0.0117,0.0,False,False
+0.025,"fixed-b 0.1, zCal",SYN-0.3,0.0028,0.0,False,False
+0.025,"fixed-b 0.1, zCal",SYN-0.6,0.0023,0.0,False,False
+0.025,"fixed-b 0.1, zCal",SYN-0.9,0.0018,0.0,False,False
+0.025,"fixed-b 0.1, zCal",ZI-57-10,0.02,0.0,False,False
+0.025,"fixed-b 0.1, zCal",ZI-57-42,0.0153,0.0,False,False
+0.025,"fixed-b 0.1, zCal",ZI-70-10,0.0173,0.0,False,False
+0.025,"fixed-b 0.1, zCal",ZI-70-42,0.0046,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",SF-v7z,0.001,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",SF-v7q,0.0009,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",SF-V7,0.0037,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",SYN-0.3,0.0004,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",SYN-0.6,0.0005,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",SYN-0.9,0.0002,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",ZI-57-10,0.0091,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",ZI-57-42,0.0066,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",ZI-70-10,0.0073,0.0,False,False
+0.0125,"fixed-b 0.1, tLD (registered)",ZI-70-42,0.0014,0.0,False,False
+0.0125,"fixed-b 0.1, zLD",SF-v7z,0.0068,0.0,False,False
+0.0125,"fixed-b 0.1, zLD",SF-v7q,0.006,0.0,False,False
+0.0125,"fixed-b 0.1, zLD",SF-V7,0.017,0.0045,False,False
+0.0125,"fixed-b 0.1, zLD",SYN-0.3,0.0036,0.0,False,False
+0.0125,"fixed-b 0.1, zLD",SYN-0.6,0.004,0.0,False,False
+0.0125,"fixed-b 0.1, zLD",SYN-0.9,0.003,0.0,False,False
+0.0125,"fixed-b 0.1, zLD",ZI-57-10,0.025,0.0125,False,False
+0.0125,"fixed-b 0.1, zLD",ZI-57-42,0.0199,0.0074,False,False
+0.0125,"fixed-b 0.1, zLD",ZI-70-10,0.0238,0.0113,False,False
+0.0125,"fixed-b 0.1, zLD",ZI-70-42,0.0082,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",SF-v7z,0.001,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",SF-v7q,0.0009,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",SF-V7,0.0035,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",SYN-0.3,0.0004,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",SYN-0.6,0.0005,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",SYN-0.9,0.0002,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",ZI-57-10,0.0091,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",ZI-57-42,0.0066,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",ZI-70-10,0.0073,0.0,False,False
+0.0125,"fixed-b 0.1, tLD from day 56",ZI-70-42,0.0014,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",SF-v7z,0.0009,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",SF-v7q,0.0008,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",SF-V7,0.0038,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",SYN-0.3,0.0004,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",SYN-0.6,0.0004,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",SYN-0.9,0.0002,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",ZI-57-10,0.0087,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",ZI-57-42,0.0063,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",ZI-70-10,0.0065,0.0,False,False
+0.0125,"fixed-b 0.1, zCal",ZI-70-42,0.0013,0.0,False,False

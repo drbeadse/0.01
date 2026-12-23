@@ -1,0 +1,29 @@
+{
+ "core_hours": 0.2883055556,
+ "budget": 12.0,
+ "starts": 1,
+ "finished_utc": "2026-12-23 21:21:43",
+ "cpu_seconds": {
+  "null": {
+   "worlds": 140000,
+   "cpu_seconds": 438.1184091,
+   "cpu_seconds_per_world": 0.003129417208
+  },
+  "plan": {
+   "worlds": 28000,
+   "cpu_seconds": 187.9286408,
+   "cpu_seconds_per_world": 0.00671173717
+  },
+  "pool": {
+   "worlds": 24000,
+   "cpu_seconds": 150.5028861,
+   "cpu_seconds_per_world": 0.006270953588
+  },
+  "orders": {
+   "worlds": 360000,
+   "cpu_seconds": 245.3360749,
+   "cpu_seconds_per_world": 0.0006814890969
+  }
+ },
+ "evaluation_cpu_seconds": 12.87815098
+}
