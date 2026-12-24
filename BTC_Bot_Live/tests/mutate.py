@@ -1182,6 +1182,8 @@ MUT = [
     ('tests/mutate.py', "    for w in " + "(5, 2):", "    for w in (5,):", 'test_v011_mutquick.py', 'המריץ המהיר: בקשת עצירה שהלכה לאיבוד לא נשלחת שוב, והניקוי של הבדיקה לא רץ'),
     ('tests/mutate.py', "                for p_, sub_ in " + "list(LIVE.items()): _end(p_, sub_)", "                pass", 'test_v011_mutquick.py', 'המריץ המהיר: בקשת עצירה מחכה לסוף הבדיקות שרצות'),
     ('tests/mutate.py', "and (_busy() or 0) >= " + "max(1, (os.cpu_count() or 1)): time.sleep(2)", "and False: time.sleep(2)", 'test_v011_mutquick.py', 'המריץ המהיר: שבירה חדשה מתחילה גם כשהמעבד עמוס'),
+    ('tests/mutate.py', "how == 'file' and not " + "self.base_ok(test):", "False:", 'test_v011_mutquick.py', 'המריץ המהיר: קובץ בדיקה שנכשל בעותק גם בלי שבירה נספר כאילו תפס'),
+    ('tests/mutate.py', "                    if rc == 0: " + "break\n            return self.alone[k]", "                    break\n            return self.alone[k]", 'test_v011_mutquick.py', 'המריץ המהיר: ריצה נקייה שנכשלה פעם אחת במקרה פוסלת שבירה'),
     # V0.11 stage 2, batch S2D (B5): operations, data and security
     ('slo.py', '    return all(a is not None and a <= step_limit for a in step_ages)', '    return True', 'test_v011_s2d.py', 'S2D X3: שומר החיים שולח ping בלי לבדוק שהמבצע סיים צעד תקין'),
     ('slo.py', '        if not nl or not ns or bs < min_bad: continue', '        if not nl or not ns or bs < 1: continue', 'test_v011_s2d.py', 'S2D X3: נר מאחר אחד מצלצל'),
@@ -1354,15 +1356,17 @@ def _copy(d):
     shutil.copytree(os.path.join(ROOT, 'frozen'), os.path.join(d, 'frozen'), ignore=shutil.ignore_patterns('__pycache__'))
     # V0.11 (MB1B): and tools/ (the CI bots and the harness's temporary root), so the bots' own entries break a copy and their self-tests run
     if os.path.isdir(os.path.join(ROOT, 'tools')): shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(d, 'tools'), ignore=shutil.ignore_patterns('__pycache__'))
-    for c_ in ('HISTORY.cmd', 'ROLLBACK.cmd', 'UPGRADE.cmd', 'PRIVACY.txt', 'requirements.txt'):        # F4 fix round: ROLLBACK.cmd and UPGRADE.cmd too (the F4 tests read them); V0.11 S2D: the two documents its tests read
-        if os.path.exists(os.path.join(ROOT, c_)): shutil.copy(os.path.join(ROOT, c_), d)
+    # the bot folder's own texts and start files, all of them: test_v006_ai.py reads START_WINDOWS.cmd, which a list of names here had left out, so its
+    # one entry counted as caught without being asked. Never config.json (it can hold keys)
+    for c_ in sorted(os.listdir(ROOT)):
+        if c_.endswith(('.txt', '.cmd')) and os.path.isfile(os.path.join(ROOT, c_)): shutil.copy(os.path.join(ROOT, c_), d)
 
 
 class _Run:
     """one mutation run: what its entries share"""
 
     def __init__(self, R, whole=False):
-        self.R = R; self.whole = whole; self.lock = threading.Lock(); self.alone = {}; self.locks = {}; self.nb = 0; self.new = {}; self.unsaved = 0
+        self.R = R; self.whole = whole; self.lock = threading.Lock(); self.alone = {}; self.locks = {}; self.nb = 0; self.new = {}; self.unsaved = 0; self.why = {}; self.off = False      # off = the run was stopped: nothing new starts, and what was ended is no verdict
         try: self.hints = json.load(open(HINTS, encoding='utf-8'))
         except Exception: self.hints = {}
         try: t = json.load(open(os.path.join(ROOT, 'app', 'test_results.json'), encoding='utf-8'))
@@ -1390,12 +1394,28 @@ class _Run:
         k = (test, tuple(keep))
         with self.lock: L = self.locks.setdefault(k, threading.Lock())
         with L:
+            if self.off: return False
             if k not in self.alone:
                 with self.lock: self.nb += 1; n = self.nb
                 def go(d, env, sub):
                     p = os.path.join(d, 'tests', test); s = _marked(open(p, encoding='utf-8').read(), keep); open(p, 'w', encoding='utf-8').write(s)
                     rc, fails, _ = _run_test(p, env, True, sub); return rc == 0 and not fails
                 self.alone[k] = self.place(f'b{n}', go)
+            return self.alone[k]
+
+    def base_ok(self, test):
+        """True when the whole test file passes in a copy without any break (asked once per file, a second time after a failure): without it a file
+        that fails in the copy for a reason of its own (a file the copy lacks) would count every one of its entries as caught"""
+        k = ('base', test)
+        with self.lock: L = self.locks.setdefault(k, threading.Lock())
+        with L:
+            if k not in self.alone:
+                def go(d, env, sub): return _run_test(os.path.join(d, 'tests', test), env, False, sub)
+                for _ in range(2):
+                    if self.off: return False
+                    with self.lock: self.nb += 1; n = self.nb
+                    rc, fails, _s = self.place(f'b{n}', go); self.alone[k] = rc == 0; self.why[test] = '; '.join(fails[:2])[:160] or f'exit {rc}'
+                    if rc == 0: break
             return self.alone[k]
 
     def entry(self, i, m):
@@ -1422,9 +1442,15 @@ class _Run:
             r = run(f'q{i}', keep)
             if isinstance(r, tuple) and r[0] != 0 and self.alone_ok(test, keep): how = 'sections'
             elif isinstance(r, tuple): r = None
+        if self.off: return None
         if r is None: r = run(f'm{i}', None)
         if not isinstance(r, tuple): return dict(file=f, he=he, test=test, caught=None, note=f'המקום לשבירה לא נמצא ({r})')
         rc, failed, sec = r
+        if self.off: return None
+        if rc != 0 and how == 'file' and not self.base_ok(test):
+            if self.off: return None
+            print('NO BASE ' + f + ': ' + he + ' | ' + self.why[test] + '\n', end='', flush=True)
+            return dict(file=f, he=he, test=test, caught=None, by=failed[:2], how=how, note='קובץ הבדיקה נכשל בעותק גם בלי השבירה: ' + self.why[test])
         if rc != 0 and sec in names:
             with self.lock:
                 self.new.setdefault(test, {})[he] = [sec]; self.unsaved += 1
@@ -1445,6 +1471,21 @@ class _Run:
         tmp = HINTS + f'.{os.getpid()}.tmp'
         with open(tmp, 'w', encoding='utf-8') as f: json.dump(cur, f, ensure_ascii=False, indent=0)
         os.replace(tmp, HINTS)
+
+
+def bases(only=None, jobs=1):
+    """--base: only the baselines, one line per test file of MUT; returns the files that fail in a copy without a break"""
+    R = _root(); X = _Run(R); L = sorted({m[3] for m in MUT if only is None or m[3] in only or m[0] in only}); bad = []
+    def one(t):
+        t0 = time.time(); ok = X.base_ok(t)
+        if not ok: bad.append(t)
+        print(('BASE OK ' if ok else 'BASE FAILS ') + f'{t} {time.time() - t0:.0f}s' + ('' if ok else ' | ' + X.why[t]) + '\n', end='', flush=True)
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(jobs) as ex: list(ex.map(one, L))
+    finally:
+        if R is not None: R.close()
+    print('test files', len(L), 'fail without a break', sorted(bad)); return sorted(bad)
 
 
 def main(only=None, jobs=1, whole=False):
@@ -1470,7 +1511,7 @@ def main(only=None, jobs=1, whole=False):
             ex = ThreadPoolExecutor(jobs)
             try: list(ex.map(one, range(len(L))))
             except BaseException:                       # Ctrl+C, a stopped CI job: no new entry, and the running tests end with what they started
-                stopped = 'interrupted'
+                stopped = 'interrupted'; X.off = True
                 for p_, sub_ in list(LIVE.items()): _end(p_, sub_)
                 raise
             finally: ex.shutdown(wait=True, cancel_futures=True)
@@ -1491,8 +1532,11 @@ def main(only=None, jobs=1, whole=False):
 
 
 # V0.11 (MB1B): python tests/mutate.py <test file or broken file> ... runs only those entries (the report is written only by a full run).
-# V0.11 stage 2: --jobs N runs N entries side by side; --whole runs every test file to its end, without the sections-first step
+# V0.11 stage 2: --jobs N runs N entries side by side; --whole runs every test file to its end, without the sections-first step;
+# --base runs no break at all: every test file once in a clean copy, where it has to pass
 if __name__ == '__main__':
     a_ = sys.argv[1:]; j_ = 1
     if '--jobs' in a_: k_ = a_.index('--jobs'); j_ = int(a_[k_ + 1]); del a_[k_:k_ + 2]
-    sys.exit(1 if main({x for x in a_ if not x.startswith('--')} or None, max(1, j_), '--whole' in a_).get('stopped') else 0)
+    o_ = {x for x in a_ if not x.startswith('--')} or None
+    if '--base' in a_: sys.exit(1 if bases(o_, max(1, j_)) else 0)
+    sys.exit(1 if main(o_, max(1, j_), '--whole' in a_).get('stopped') else 0)

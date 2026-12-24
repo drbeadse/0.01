@@ -8,6 +8,7 @@ tiny bot folder whose test file has sections, and compare its verdicts with the 
   Q5  entries side by side give the rows of a run one by one, in the same order; a place that is not found stays 'not found'
   Q6  the run of a file ends at its first FAIL and nothing it started stays behind; a file without a green suite run goes to its end; a Ctrl+C that got lost is sent again
   Q8  a run that is stopped (Ctrl+C, a stopped job) ends in seconds and leaves nothing behind; a crowded machine delays a new entry, no more
+  Q9  a test file that fails in the copy without any break is no evidence: none of its entries counts as caught
   Q7  the marked copy keeps the line numbers and the sections' names; every test file of tests/mutate.py can be marked"""
 import os, sys, json, re, shutil, subprocess, tempfile, time
 sys.dont_write_bytecode = True
@@ -153,15 +154,15 @@ def q_stop():
     mut = [('x.py', 'A = 1', 'A = 2', 'test_fake.py', 'the first value')]
     o, log, s, left = run(home(test=SLEEPER, mut=mut)); kids = [int(x.split()[1]) for x in log if x.startswith('child ')]
     check('Q6a. the first FAIL ends the run of the file at once (not a minute later), its finally blocks still run, and a process it started in a session of its own is stopped too',
-          verdicts(o) == {'the first value': True} and s < 40 and 'cleaned' in log and 'end' not in log and kids and not any(alive(k) for k in kids) and left == [], (o['rows'], round(s, 1), log, [alive(k) for k in kids], left))
+          verdicts(o) == {'the first value': True} and s < 40 and 'cleaned' in runs(log)[0] and 'end' not in runs(log)[0] and kids and not any(alive(k) for k in kids) and left == [], (o['rows'], round(s, 1), log, [alive(k) for k in kids], left))
     late = TEST_X.replace("note('end')", "time.sleep(9); note('end')")          # nine seconds between the FAIL and the end: longer than the five after which a lost Ctrl+C is sent again, so a run that is cut short never notes its end
     o2, log2, _, _ = run(home(green=False, test=late, mut=[MUT_X[2]])); o5, log5, _, _ = run(home(test=late, mut=[MUT_X[2]]))
-    check('Q6b. a file with no green suite run in app/test_results.json is not cut short: it runs to its end and its exit status decides (with a green run it is cut at the FAIL)', verdicts(o2) == verdicts(o5) == {'a label without an id': True} and runs(log2) and all(x[-1] == 'end' for x in runs(log2)) and all(x[-1] != 'end' for x in runs(log5)),
+    check('Q6b. a file with no green suite run in app/test_results.json is not cut short: it runs to its end and its exit status decides (with a green run it is cut at the FAIL)', verdicts(o2) == verdicts(o5) == {'a label without an id': True} and runs(log2) and all(x[-1] == 'end' for x in runs(log2)) and runs(log5)[0][-1] != 'end',
           (o2['rows'], log2, log5))
     lost = SLEEPER.replace("note('start')", "import signal\ndef lose(*a): note('lost'); signal.signal(signal.SIGINT, signal.default_int_handler)\nsignal.signal(signal.SIGINT, lose); note('start')")
     o3, log3, s3, left3 = run(home(test=lost, mut=mut)); kids = [int(x.split()[1]) for x in log3 if x.startswith('child ')]
     check('Q6c. a first Ctrl+C that is lost in the test file is sent again after five seconds: the finally blocks still run, and nothing stays behind',
-          verdicts(o3) == {'the first value': True} and s3 < 40 and 'lost' in log3 and 'cleaned' in log3 and 'end' not in log3 and kids and not any(alive(k) for k in kids) and left3 == [], (o3['rows'], round(s3, 1), log3, left3))
+          verdicts(o3) == {'the first value': True} and s3 < 40 and 'lost' in runs(log3)[0] and 'cleaned' in runs(log3)[0] and 'end' not in runs(log3)[0] and kids and not any(alive(k) for k in kids) and left3 == [], (o3['rows'], round(s3, 1), log3, left3))
 
 
 def q_interrupt():
@@ -204,7 +205,18 @@ def q_mark():
     check('Q7d. tests/mutate.py has entries for its own quick verdict, run against this file', src.count("'test_v011_mutquick.py'") >= 4)
 
 
+def q_base():
+    # the file needs LACKS.txt, which stands in the bot folder and is not copied: every run of it in a copy fails, with or without a break
+    need = "sys.exit(0) if False else open(os.path.join(here, '..', 'LACKS.txt')).read()\n"; bad = TEST_X.replace("note('start')\n", "note('start')\n" + need)
+    h = home(test=bad, mut=MUT_X[:2] + [MUT_X[4]]); W(h, 'LACKS.txt', 'x'); o, log, _, left = run(h, how='whole')
+    check('Q9a. a test file that fails in the copy without any break proves nothing: its entries are not counted as caught and stand in the missed list with the reason; the clean copy is tried twice, once per file',
+          set(verdicts(o).values()) == {None} and o['caught'] == 0 and len(o['missed']) == 3 and all('בלי השבירה' in x.get('note', '') for x in o['rows']) and len(runs(log)) == 5 and left == [], (verdicts(o), len(runs(log)), left))
+    once = "if not os.path.exists(LOG + '.once') and X['A'] == 1: open(LOG + '.once', 'w').close(); sys.exit(1)\n"; h = home(test=TEST_X.replace("note('start')\n", "note('start')\n" + once), mut=MUT_X[:1]); o, log, _, _ = run(h, how='whole')
+    check('Q9b. a clean run that failed once by chance is tried again before the entry is thrown out', verdicts(o) == {'S0-01: the first value': True} and len(runs(log)) == 3, (verdicts(o), len(runs(log))))
+
+
 sect('Q verdicts', q_main)
+sect('Q base', q_base)
 sect('Q jobs', q_jobs)
 sect('Q stop', q_stop)
 sect('Q interrupt', q_interrupt)
