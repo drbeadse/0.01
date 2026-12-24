@@ -2,7 +2,7 @@
 
 The tests planned for the bot's version V0.12. They were **designed after the V0.11 results were seen** (`research_V0.11/RESULTS.md`), and every re-test of a V0.11 hypothesis counts as a new trial in the same register (`research_V0.11/out/trials.jsonl` semantics, `app/trials.py`).
 
-**Status (2026-12-24): approved by the owner on 2026-12-22 and hashed (`out/prereg.sha256`). Batch L2 (repair and calibration on synthetic worlds) is complete and closed: `out/L2_report_fix1.md`; its first close did not pass and is kept (`out/L2_report.md`). The owner has not yet accepted L2's record with its 25 deviations (`L2_OWNER_SESSION.md`), so no other batch has run.** No test of an idea has read a market outcome. Where L2 used real data, and how, is on the first page of its report.
+**Status (2026-12-24): approved by the owner on 2026-12-22 and hashed (`out/prereg.sha256`). Batch L2 (repair and calibration on synthetic worlds) is complete and closed: `out/L2_report_fix1.md`; its first close did not pass and is kept (`out/L2_report.md`). The owner accepted L2's record with its 25 deviations on 2026-12-24 and approved five changes and the run list (`L2_OWNER_SESSION.md`; `PREREG.md` section 16). Next: TF0, MV0, HV, CM, then five DX tables; batch TF is cancelled, the rest is deferred.** No test of an idea has read a market outcome. Where L2 used real data, and how, is on the first page of its report.
 
 Files:
 - `PREREG.md`: the pre-registration (method; 18 statistical arms, 17 in-sample and 1 forward that is expected to be forward-descriptive, in batches L2, TF0, P0, MV, HV, CM, TF, DX, FW; the owner's decisions in section 13, approved on 2026-12-22 and recorded in its "Decisions taken (2026-12-22)"; the limits in section 14; the review log in section 17).

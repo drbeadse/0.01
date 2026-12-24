@@ -1,6 +1,6 @@
 # research_V0.12: pre-registration (PREREG-2)
 
-**Status: APPROVED by the owner on 2026-12-22 (every recommendation of section 13); not yet hashed; no test of this PREREG has run.**
+**Status: APPROVED by the owner on 2026-12-22 (every recommendation of section 13) and hashed that day; batch L2 has run and the owner accepted it on 2026-12-24; no market outcome of this file has been read. Amended on 2026-12-24: where section 16 and the text above it differ, section 16 binds.**
 
 Written 2026-12-22 (UTC) for the bot's version V0.12, from the four design notes in `research_V0.12/design/` (`power.md`, `tf28.md`, `carry.md`, `hypotheses.md`) and the V0.11 files they cite; revised the same day after two adversarial reviews (a method review and a leakage review) and again after a re-check of that fix round and a final check of the approved file (every issue and what was done with it is in section 17).
 
@@ -822,7 +822,18 @@ On 2026-12-22 the owner approved every recommendation of the table above ("מא�
 
 ## 16. Amendments
 
-None. (A later change is a dated entry here, committed before the batch it affects runs; it never touches a test whose outcome has been seen.)
+(A later change is a dated entry here, committed before the batch it affects runs; it never touches a test whose outcome has been seen.)
+
+**2026-12-24: six entries (HV-A, HV-B, HV-a, CM-b, CM-c, RUN-R).** The owner approved them on 2026-12-24 (UTC), after batch L2, as they were put in the report `reports/כיול תוכנית הבדיקות V0.12 והחלטות.md`; the record is in `L2_OWNER_SESSION.md`. When they were written, TF0, MV0, HV, CM, TF, FW, P0 and DX had not run and no market outcome of this file had been read. The texts of sections 1 to 15 stay as they were registered (only the status line at the top was updated); the entries replace them where they say so. The wording of HV-A to CM-c was fixed before the values of L2's full runs were known; RUN-R was written after L2's results.
+
+- **HV-A (section 7, element 3, the sentence on `hvgate.step`).** It now reads: "`hvgate.step` differs in four places (it re-prices, sizes and sets N with the step's own close, after that step's sells if any; it places the next level only at the step after a fill; it buys a taker level at the step's ask; it has no volume input), so the port equals it only on fixtures that avoid those cases (L2-23, D-V12-L2-2)." The port, every rule, window, arm and threshold are unchanged.
+- **HV-B (section 7, the R3 gate's reference record).** The lots of the reference ladder carry the **0.25% fee alone**, as in the frozen code that R3 ran (`research_8.1/r3.py`, where the slippage applies to core trades only). This replaces "0.25% fee + 0.05% slippage" for the record that HV2 and HV1's 'gated' reading use. No number of L2 depends on it: its worlds use gate states that are set, not computed from a record.
+- **HV-a (section 7, HV2: critical values and test).** HV2's critical values are taken over the worlds, and its real arms are tested, only with **at least 30 days in S1i and at least 30 in S2 that matter**: days on which the absolute difference series that the test uses is at least 2e-5 of the sleeve (relative to the sleeve at every account size; one cent on the 500 USD sleeve that decides). The registered centres stay. The factors are L2.C's printed ones for this reading. A world without such days counts as no pass; a real arm without them is reported as "not tested: fewer than 30 days that matter", with its estimate. The registered reading is printed beside. By L2's power HV2 is an estimate with or without this entry.
+- **CM-b (section 8, CMQ).** CMQ's statistic is **not centred** on a zero-skill mean: the in-sample run computes the uncentred statistic, and the size study has to be the study of that statistic. Its size factors are L2.C's for the uncentred reading. Pass rule, family, δ\* and thresholds are unchanged.
+- **CM-c (section 8, CMR).** CMR's estimate weights **every event equally** (the ratio of the day sums, with the same day blocks), if its mean without an effect is within 0.005 σ_rem of zero on every driftless world type; otherwise the registered daily average is centred on its zero-skill mean. L2.C's finished run meets the condition, so the event-weighted estimate is the one that decides. The registered daily average is printed beside. Bars, family, δ\* and the effect floors are unchanged.
+- **RUN-R (section 1, the run order).** Run, in this order: TF0; MV0; HV (MV1 only if MV0 opens it); CM; then DX-MD, DX-EX, DX-HV, DX-PD and DX-ST. If CMQ passes, its forward record is made under the registered promotion rule of 2.10. **Cancelled**: batch TF (TFR-1h, -2h, -4h, -12h, -1d; TFB-2h, -12h), registered "not run: owner's decision before any outcome was read". Its keys stay counted, so no bar, family or N of another arm changes; the condition that DX waits for every statistical in-sample batch is met without TF; once DX-MD has been read, TF cannot run under this file; the frame-robustness label for B7.5-4h that section 9 would print is not made. **Deferred, not cancelled**: P0, HVG (to be offered to the owner with the installation of V0.11), TWF, DX-LD, DX-C24, DX-CP, DX-EL, DX-GT, DX-DP, DX-IP, DX-OPT and the other forward records.
+
+**Proposed and not adopted (2026-12-24).** TF (e), a size correction for TFR and TFB: not needed, because the batch is cancelled. FW (F), another promotion rule for forward records: not now; section 2.10 stays as registered, with the harm monitor's c = 100 and its kill at e ≥ 20.
 
 ## 17. Review log
 

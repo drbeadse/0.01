@@ -515,3 +515,15 @@ No number of L2 changes by any of this.
 - **Is cancelled:** batch TF (TFR-1h, -2h, -4h, -12h, -1d; TFB-2h, -12h), registered "not run: owner's decision before any outcome was read". Its keys stay counted: no bar, family or N of another arm changes (sections 2.8 and 2.9; N is fixed in `out/power.csv`). The words 'every statistical in-sample batch' that DX waits for (sections 1 and 11) are then met without TF. After DX-MD has been seen, TF cannot run under this file. The frame-robustness label for B7.5-4h that section 9 would print is not made; nothing depends on it.
 - **Is deferred, not cancelled:** P0, HVG, TWF, the other DX entries (DX-LD, DX-C24, DX-CP, DX-EL, DX-GT, DX-DP, DX-IP, DX-OPT) and the other forward records. HVG is to be offered with the installation of V0.11, because no day before its hash counts.
 - **Why.** All seven TF arms are estimates by the registered label, so no yes or no can come from them. The case against the cancelling: outside the hardest world type TFR is stronger (TFR-1h 79% to 100% of the worlds), and the owner's question about the 28 time frames keeps only CM and the tables.
+
+## The owner's decision on L2 (2026-12-24)
+
+On 2026-12-24, at about 09:05 UTC, the owner answered the three questions of the report `reports/כיול תוכנית הבדיקות V0.12 והחלטות.md` with "מאשר הכול" ("I approve everything"). The report says that this answer means yes to the three questions exactly as they are written there. It covers:
+
+1. **L2's record is accepted**, with its 25 deviations and the seven registered sentences that do not hold as written. The registered rules for forward records stay.
+2. **Five changes are approved:** HV (A), HV (B), HV (a), CM (b) and CM (c). **Two are not:** TF (e) (not needed: the batch is cancelled) and FW (F) (not now; the registered promotion rule stays).
+3. **The run list RUN (R) is approved** as proposed above.
+
+The six entries stand in section 16 of `PREREG.md` as HV-A, HV-B, HV-a, CM-b, CM-c and RUN-R. The order of the two commits is the header's item (3): first the amended `PREREG.md`, then the new `out/prereg.sha256` with the previous hash in `out/prereg_history.txt`. No price is read for these batches before both are pushed. Every entry above that waits for the owner to accept L2 is thereby settled.
+
+**Order inside the run list (owner's session, a reading, no change).** CMR's own numbers are made in batch CM. The words "no structural support", which its registered pass rule asks for if neither DX-PD nor DX-ST departs from the random-walk null, can be added only after those two have run. Until then a pass of CMR is reported as "structural support: not yet known".
