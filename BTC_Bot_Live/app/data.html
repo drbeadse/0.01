@@ -32,6 +32,8 @@ button.p{background:#1e88e5;color:#fff;border-color:#1e88e5}button.r{background:
 <h2>3 · מקורות נתונים ציבוריים</h2>
 <div class="c w"><table><thead><tr><th>מקור</th><th>מה הוא נותן</th><th>מצב</th><th>עדכון אחרון לפני (דקות)</th><th>שורות</th><th>שגיאה</th></tr></thead><tbody id="src"></tbody></table></div>
 <div class="g" id="vals"></div>
+<h2>שעון הנתונים (V0.11): מה נאסף קדימה, וכמה ימים חסרים לכל השערה</h2>
+<div class="c w"><table><thead><tr><th>זרם</th><th>ימים בנקודת הזמן</th><th>מאז</th><th>ימים חסרים</th><th>תשובה אחרונה לפני (שעות)</th><th>הספק שומר (ימים)</th><th>תיקונים</th><th>השערה וימים שנותרו</th></tr></thead><tbody id="fwd"></tbody></table><div class="m" id="fwdh"></div></div>
 <h2>4 · בדיקת ההתקנה במחשב הזה</h2>
 <div class="c"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="p" id="vb" onclick="verify(false)">הרץ בדיקה מלאה</button><button onclick="verify(true)">בדיקה מהירה</button><span class="m" id="vh"></span></div>
 <div class="m" style="margin-top:6px">הבדיקה רצה לבד פעם אחת בכל גרסה, כדקה וחצי אחרי ההפעלה. היא לא שולחת פקודות. סוגי פקודות (Stop Limit ו-post-only) נבדקים בכפתור נפרד בדף "חשבון אמיתי", כי שם נשלחות פקודות שאינן יכולות להתבצע ומבוטלות מיד.</div></div>
@@ -44,7 +46,8 @@ const $=id=>document.getElementById(id);const n=(x,d=0)=>x==null||x===''?'—':N
 function card(l,v,c){const d=document.createElement('div');d.className='c';d.innerHTML='<div class="k"></div><div class="l"></div>';d.firstChild.textContent=v;d.lastChild.textContent=l;if(c)d.firstChild.className='k '+c;return d}
 function td(t,v,c){const e=document.createElement('td');e.textContent=v==null||v===''?'—':v;if(c)e.className=c;t.append(e);return e}
 function rows(id,a,f,span){const b=$(id);b.replaceChildren();(a&&a.length?a:[null]).forEach(x=>{const t=document.createElement('tr');if(x==null){const e=document.createElement('td');e.textContent='אין';e.colSpan=span||10;t.append(e)}else f(t,x);b.append(t)})}
-const SRC={binance_now:['Binance מימון ועניין פתוח','כל דקה'],binance_funding:['Binance היסטוריית מימון',''],bybit_funding:['Bybit מימון',''],okx:['OKX מימון ועניין פתוח',''],deribit:['Deribit מימון',''],bybit_oi:['Bybit עניין פתוח',''],binance_oi_hist:['Binance עניין פתוח 5 דקות',''],
+const SRC={dvol_1m:['DVOL לדקה','הספק מוחק אחרי כחצי שנה'],okx_putcall:['OKX put/call','הספק מוחק אחרי 72 ימים'],kraken_funding:['Kraken מימון','היסטוריה של שנה'],venue_shadow:['ספרי Hyperliquid ו-OKX','בדקת ההחלטה'],ubtc_peg:['הצמדת UBTC','כל שעה'],forward_probe:['כמה הספקים שומרים','פעם בשבוע'],binance_1m:['Binance נרות אחרונים','השוואה למחיר'],
+ binance_now:['Binance מימון ועניין פתוח','כל דקה'],binance_funding:['Binance היסטוריית מימון',''],bybit_funding:['Bybit מימון',''],okx:['OKX מימון ועניין פתוח',''],deribit:['Deribit מימון',''],bybit_oi:['Bybit עניין פתוח',''],binance_oi_hist:['Binance עניין פתוח 5 דקות',''],
  etf:['זרימות ETF','TFTC'],fred:['מאקרו FRED','ריבית, דולר, VIX, S&P'],carry:['חשבון קארי (נייר)',''],dvol:['DVOL תנודתיות',''],vision_metrics:['Binance מדדים יומיים','יחסי לונג/שורט'],options_chain:['שרשרת אופציות יומית','Deribit'],vision_klines:['Binance נרות דקה','נפח קונים, 13 חודשים'],
  cex_quotes:['CEX.IO נרות ציטוט דקה','קונה ומוכר הכי טוב'],fear_greed:['מדד פחד ותאוות בצע','alternative.me'],macro_dates:['תאריכי ריבית ו-CPI','fedratecalc.com'],onchain_now:['שרשרת עכשיו','mempool.space, blockchain.info'],coinmetrics:['Coin Metrics יומי','MVRV, קצב האש, כתובות']};
 const GRP={clock:'שעון',sources:'מקורות',cex:'CEX.IO',account:'חשבון',margin:'מרג\'ין'};
@@ -58,6 +61,7 @@ async function load(){let o;try{o=await (await fetch('/api/data')).json()}catch(
  cards.append(card('מקורות מחוברים',`${S.filter(x=>x.state=='מחובר').length} מתוך ${S.filter(x=>x.enabled).length}`,S.some(x=>x.enabled&&x.state!='מחובר'&&x.state!='ממתין')?'warn':'ok'));
  cards.append(card('נפח ההקלטה GB',`${n(R.size_gb,2)} / ${n(R.budget_gb)}`));cards.append(card('MB ליום ('+(R.mb_per_day_basis||'ממוצע')+')',n(R.mb_per_day,1)));
  cards.append(card('ימים שמורים',n(R.days_kept)));cards.append(card('ימים עד מילוי התקציב',R.mb_per_day>0.5?n((R.budget_gb*1000-R.size_gb*1000)/R.mb_per_day):'—'));
+ rows('fwd',o.clock_rows||[],(t,x)=>{td(t,x.he);td(t,x.days);td(t,x.first_pit||x.first);td(t,x.missing,x.missing?'warn':'');td(t,x.last?n((Date.now()/1000-x.last)/3600,1):null);td(t,x.window_days==null?'הכול':x.window_days?n(x.window_days,0)+(x.oldest!=null?' (נמדד '+n(x.oldest,0)+')':''):'לא שומר');td(t,x.revised);td(t,(x.need||[]).map(q=>q.he+': עוד '+q.left).join('; '),'wrap')},8);$('fwdh').textContent=(o.alarms||[]).join(' · ')||'אין אזעקות. "בנקודת הזמן" = הבוט ראה את הערך ביום שהתפרסם, ולכן אפשר לבחון עליו בלי לדעת את העתיד.';$('fwdh').className='m'+((o.alarms||[]).length?' bad':'');
  {const Q=o.dq||{},OC=(o.onchain||{}).info||{},CK=(o.onchain||{}).check,CL=o.clock||{},FL=o.fill||{};     // 9.9.3: data quality of the last bar
   cards.append(card('איכות נתונים בנר האחרון',Q.ok===undefined?'—':(Q.ok?'תקינה':'חוסמת: '+(Q.blocked||[]).map(x=>x.why).join(' · ')),Q.ok===false?'bad':'ok'));
   cards.append(card('on-chain בליבה',(OC.mode==='full'?'מלא':'מופחת')+(OC.last?' · עד '+OC.last:'')+(OC.source==='frozen+cm_live'?' · כולל cm_live':'')+(OC.why?' · '+OC.why:''),OC.mode==='full'?'ok':'warn'));

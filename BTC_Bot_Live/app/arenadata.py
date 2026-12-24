@@ -19,6 +19,9 @@ import numpy as np, pandas as pd
 HE = dict(mvrv='שווי על השרשרת', exflow='זרימה לבורסות', fng='פחד ותאוות בצע', fund='מימון החוזים', oi='פוזיציות פתוחות', taker='יחס הקונים', top='יחס החשבונות הגדולים', dvol='תנודתיות גלומה',
           spx='מדד המניות', dxy='הדולר', vix='מדד הפחד של המניות')
 LAG = dict(spx=2, dxy=2, vix=2)
+# V0.11 S2D (D13.3, enforce.asof; the engine sets it): every series from the day its row was really out (dqmon.available): Binance's daily metrics two
+# days after their date (the live bot never had them earlier; the history read them after one), a US market series from the next US business day
+ASOF = dict(on=False)
 
 
 def _day(ix): 
@@ -61,6 +64,9 @@ def load(home):
 def hourly_z(series, days, name, look=365):
     """A daily series as an hourly array of z-scores (against its own last `look` days), usable only from the day after its date."""
     s = series[~series.index.duplicated(keep='last')]; z = (s - s.rolling(look, min_periods=90).mean()) / s.rolling(look, min_periods=90).std()
-    z.index = z.index + pd.Timedelta(days=LAG.get(name, 1))                       # known from the next day (public daily sources: two days)
+    if ASOF['on'] and len(z):
+        import dqmon as DQM
+        z.index = pd.DatetimeIndex([max(pd.Timestamp(DQM.available(name, d.date()), unit='s', tz='UTC').ceil('D'), d + pd.Timedelta(days=LAG.get(name, 1))) for d in z.index]); z = z[~z.index.duplicated(keep='last')]
+    else: z.index = z.index + pd.Timedelta(days=LAG.get(name, 1))                       # known from the next day (public daily sources: two days)
     d = pd.DatetimeIndex(days); d = d.tz_localize('UTC') if d.tz is None else d
     return z.reindex(d, method='ffill', tolerance=pd.Timedelta(days=5)).values.astype(float)

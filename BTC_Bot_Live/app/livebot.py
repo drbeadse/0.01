@@ -4243,6 +4243,12 @@ class LiveBot:
                 gap_ = MO.core_gap(ref_, cb)
                 wsec = float(self._wait_h()) * 3600. + PL.param('monitors.terminal_h', self.cfg) * 3600.
                 f_ = None if D.get('exp') else MO.decision_late(D, now, gap_ if abs(gap_) > tol else 0., lot, wsec, suspended=bool(stop_) or self.st.get('mode') != 'live' or hold_ in ('STOPPED', 'orderly_exit'))
+                if f_ and self._en('slo') != 'off':
+                    # V0.11 stage 2 (S2D, X3 (b)): a missed daily decision is one event a day, so it is told at once, never through a rate; while the
+                    # owner's stop holds or real money is off it waits for the day's summary
+                    n_ = getattr(self.notify, 'critical' if f_[0] == 'alert' else 'digest', None)
+                    try: n_ and (n_('decision', '⚠️ ' + f_[1] + f' (חשבון {self.name}, יום {day_})') if f_[0] == 'alert' else n_(f'decision:{self.name}:{day_}', f'חשבון {self.name}: ' + f_[1]))
+                    except Exception: self.log('live decision alert', traceback.format_exc()[-200:])
                 if f_: self._block('mon_decision_late', f_[1], sleeve='core', side='buy' if gap_ > 0 else 'sell', key=('mon_decision_late', str(day_)), extra=dict(kind=f_[0], gap_btc=round(gap_, 8), day=day_))
                 # the exits-never-blocked watchdog for the core's exits (the F24 / E23 / E25 class)
                 W = M.setdefault('exit', {}); wanted, left_, M['exit_done'] = MO.core_exit(ref_, cb, lot, tol, M.get('exit_done'))
@@ -5368,7 +5374,7 @@ class LiveBot:
             if self.safe('dq_pause', True):
                 dq = pl.get('dq') if isinstance(pl.get('dq'), dict) else None; bl = (dq or {}).get('blocked') or []
                 eo_ = (('clock', 'dq_error') if self.safe('plan_parts_gate', True) else ('clock',)) if self.safe('dq_clock_entry_only', True) else ()
-                if isinstance(bl, (list, tuple)) and any(x for x in bl if x and not (isinstance(x, dict) and x.get('k') in eo_)): return False
+                if isinstance(bl, (list, tuple)) and any(x for x in bl if x and not (isinstance(x, dict) and x.get('k') in eo_ + ('dq_monitor',))): return False      # V0.11 S2D: the monitor's cause never holds an exit
             if px:
                 px = float(px)
                 if px <= 0 or abs(float(q['mid']) / px - 1) * 100 > float(self.cfg['price_check_pct']): return False
@@ -5632,6 +5638,11 @@ class LiveBot:
 
     def _api_fail(self, e):
         self._flow_api_t = self.clock()                  # V0.11 stage 2 (S2B, M5): a refusal, a timeout or no answer: the flow brake's window is API-degraded
+        if getattr(e, 'http', None) == 401 and self.st.get('mode') == 'live' and self._en('security') != 'off' and self.clock() - float(getattr(self, '_t401', 0) or 0) > 86400:
+            # V0.11 stage 2 (S2D, X7): the exchange refuses the key itself: told once a day (a revoked key, a changed permission, an address off its list)
+            self._t401 = self.clock(); f_ = getattr(self.notify, 'critical', None)
+            try: f_ and f_('money', f'🔐 הבורסה דוחה את המפתח של החשבון {self.name} (401). אם לא שינית אותו: היכנס לבורסה, בדוק את רשימת המפתחות והפעילות, והחלף מפתח.')
+            except Exception: pass
         h = self.venue.health() if self.venue else {}
         if (h.get('consecutive_fails') or 0) >= 8 and 'api' not in self.st['pauses']:
             self.st['pauses']['api'] = f'הבורסה לא עונה ({e})'; self._event('pause', f'השהיה: הבורסה לא עונה ({e})', push=True, code='pause_api')
@@ -6920,18 +6931,22 @@ class LiveBot:
             # 9.9.3 (stage 1.6, engine batch C3): the plan's data-quality record. A plan the engine marked blocked (clock off against the
             # server, candles too old) pauses new orders like a stale plan; read defensively (an older engine sends no 'dq')
             dq = pl.get('dq') if isinstance(pl.get('dq'), dict) else None; bl = (dq or {}).get('blocked') or []
-            if self.safe('dq_clock_entry_only', True) and isinstance(bl, (list, tuple)):
+            # V0.11 stage 2 (S2D, X1): the data monitor's cause (enforce.dq 'on') holds what adds risk and nothing else, whatever the two switches
+            # below say: a bad candle or a late source is never a reason to hold a sale or an exit
+            mo_ = [x for x in bl if isinstance(x, dict) and x.get('k') == 'dq_monitor'] if isinstance(bl, (list, tuple)) else []
+            if mo_: bl = [x for x in bl if not (isinstance(x, dict) and x.get('k') == 'dq_monitor')]
+            if (self.safe('dq_clock_entry_only', True) or mo_) and isinstance(bl, (list, tuple)):
                 # 9.9.3 batch C7 (review): the clock cause only. The exchange calls use their own measured offset and the bar clock is corrected,
                 # so a PC clock 31 s off is no reason to stop V7's sales, take-profits and exits: it blocks new entries (like the Risk Authority)
                 # V0.11 (S0-13, safety.plan_parts_gate): a data-quality check that failed in the engine (k 'dq_error') blocks new entries the same
                 # way: what is unknown is whether to buy; V7's sales, the take-profits and the exits go on (never held by a failed check)
-                eo_ = ('clock', 'dq_error') if self.safe('plan_parts_gate', True) else ('clock',)
-                clk = [x for x in bl if isinstance(x, dict) and x.get('k') in eo_]; bl = [x for x in bl if not (isinstance(x, dict) and x.get('k') in eo_)]
+                eo_ = () if not self.safe('dq_clock_entry_only', True) else ('clock', 'dq_error') if self.safe('plan_parts_gate', True) else ('clock',)
+                clk = [x for x in bl if isinstance(x, dict) and x.get('k') in eo_] + mo_; bl = [x for x in bl if not (isinstance(x, dict) and x.get('k') in eo_)]
                 cw = ' · '.join(str(x.get('why') or x.get('k')) for x in clk)
                 if cw and self.st.get('dq_entry') != cw:
                     new_ = not self.st.get('dq_entry'); self.st['dq_entry'] = cw
-                    if new_: self._event('pause', f'איכות הנתונים: {cw}. אין כניסות חדשות עד ' + ('שהשעון יסונכרן' if all(x.get('k') == 'clock' for x in clk) else 'שהבדיקה תעבוד שוב') + '; מכירות, יעדים ויציאות ממשיכים', push=True, code='dq_entry', ctx=dict(side='buy'))
-                elif not cw and self.st.get('dq_entry'): self.st['dq_entry'] = None; self._event('resume', 'שעון המחשב תקין שוב: כניסות חדשות מותרות')
+                    if new_: self._event('pause', f'איכות הנתונים: {cw}. אין כניסות חדשות עד ' + ('שהשעון יסונכרן' if all(x.get('k') == 'clock' for x in clk) else 'שהנתונים יתוקנו, או שתאשר אותם בדף הבקרה' if mo_ and len(clk) == len(mo_) else 'שהבדיקה תעבוד שוב') + '; מכירות, יעדים ויציאות ממשיכים', push=True, code='dq_entry', ctx=dict(side='buy'))
+                elif not cw and self.st.get('dq_entry'): w0_ = str(self.st['dq_entry']); self.st['dq_entry'] = None; self._event('resume', ('הנתונים תקינים שוב' if w0_.startswith('ניטור הנתונים') else 'שעון המחשב תקין שוב') + ': כניסות חדשות מותרות')
             elif self.st.get('dq_entry'): self.st['dq_entry'] = None
             why = ' · '.join(str((x or {}).get('why') or (x or {}).get('k') or x) for x in bl if x) if isinstance(bl, (list, tuple)) else ''
             if why and self.st['pauses'].get('dq') != f'איכות הנתונים: {why}':

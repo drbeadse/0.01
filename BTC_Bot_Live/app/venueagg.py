@@ -61,6 +61,58 @@ def aggregate(home, today=None):
     return added
 
 
+DAILY = ('day', 'rows', 'mid_first', 'mid_last', 'spread_bp', 'bid_d50', 'ask_d50', 'imb50', 'trades', 'volume', 'buy_share', 'high', 'low')
+
+
+def _trades(path):
+    """one closed day's one-second trade bars as (trades, volume, the buyers' share, high, low)"""
+    n = 0; v = b = 0.; hi = lo = None
+    with gzip.open(path, 'rt', encoding='utf-8') as f:
+        hd = f.readline().strip().split(','); ix = {c: hd.index(c) for c in ('h', 'l', 'v', 'buy', 'n') if c in hd}
+        for x in f:
+            r = x.rstrip('\n').split(',')
+            try: h, l, q = float(r[ix['h']]), float(r[ix['l']]), float(r[ix['v']]); b += float(r[ix['buy']] or 0); n += int(float(r[ix['n']] or 0))
+            except (ValueError, IndexError, KeyError): continue
+            v += q; hi = h if hi is None else max(hi, h); lo = l if lo is None else min(lo, l)
+    return n, v, b / v if v > 0 else None, hi, lo
+
+
+def daily(home, today=None):
+    """V0.11 S2D (X5): one permanent line a day and venue (data/record_agg/<venue>/daily.csv) from the day's one-minute rows and its trades,
+    written once, before the budget deletes the raw day; returns {venue: days added}"""
+    today = today or time.strftime('%Y-%m-%d', time.gmtime()); added = {}
+    for v in VENUES:
+        d = os.path.join(home, 'data', 'record', v); ad = os.path.join(home, 'data', 'record_agg', v); op = os.path.join(ad, 'daily.csv'); have = set()
+        if not os.path.isdir(d): continue
+        if os.path.exists(op): have = {x.split(',', 1)[0] for x in open(op, encoding='utf-8')}
+        for day in sorted({f[:10] for f in os.listdir(d) if f[:4].isdigit() and f.endswith('.csv.gz')}):
+            if day >= today or day in have: continue
+            bk = os.path.join(d, f'{day}_book10s.csv.gz'); tr = os.path.join(d, f'{day}_trades1s.csv.gz'); M = _day_rows(bk) if os.path.exists(bk) else {}; r = dict(day=day, rows=len(M))
+            if M:
+                k = sorted(M); avg = lambda i: sum(M[m][i] / M[m][5] for m in k) / len(k); r.update(mid_first=round(M[k[0]][0] / M[k[0]][5], 2), mid_last=round(M[k[-1]][0] / M[k[-1]][5], 2), spread_bp=round(avg(1), 3), bid_d50=round(avg(2), 4), ask_d50=round(avg(3), 4), imb50=round(avg(4), 4))
+            if os.path.exists(tr): n, q, b, hi, lo = _trades(tr); r.update(trades=n, volume=round(q, 6), buy_share=None if b is None else round(b, 4), high=hi, low=lo)
+            os.makedirs(ad, exist_ok=True); new = not os.path.exists(op)
+            with open(op, 'a', encoding='utf-8') as f:
+                if new: f.write(','.join(DAILY) + '\n')
+                f.write(','.join('' if r.get(c) is None else str(r[c]) for c in DAILY) + '\n')
+            added[v] = added.get(v, 0) + 1
+    return added
+
+
+def done(home, day):
+    """V0.11 S2D (X5): every venue that recorded this day has its permanent rows (one minute and daily)"""
+    try: D = json.load(open(os.path.join(home, 'data', 'record_agg', '_done.json'), encoding='utf-8'))
+    except Exception: D = {}
+    for v in VENUES:
+        d = os.path.join(home, 'data', 'record', v)
+        if not os.path.isdir(d) or not any(f.startswith(day) for f in os.listdir(d)): continue
+        if os.path.exists(os.path.join(d, f'{day}_book10s.csv.gz')) and day not in (D.get(v) or []): return False
+        try:
+            if day not in {x.split(',', 1)[0] for x in open(os.path.join(home, 'data', 'record_agg', v, 'daily.csv'), encoding='utf-8')}: return False
+        except OSError: return False
+    return True
+
+
 def health_row(home, book_now, api_health=None, now=None):
     """one hour's line of state/venue_health.jsonl (see the module's text)"""
     now = time.time() if now is None else now; mids = {}; ages = {}

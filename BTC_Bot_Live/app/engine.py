@@ -303,8 +303,40 @@ SNAP=SN.Snapshots(HOME,budget_mb=float(conf.get('snapshot_budget_mb',1500))); TM
 tgq=queue.Queue(); TGD={'dropped':0}
 C=[None]; REC=[None]; VER={'busy':False,'res':None}; X7={'lab':None,'sw':None,'fc':None,'states':None,'busy':False,'fcb':None,'fcb_t':0,'err':None}
 LOGQ=collections.deque(maxlen=500); STARTED=time.time(); CUR={}
+# V0.11 stage 2, batch S2D (B5): operations (slo, drills), data quality (dqmon), forward data (forward), privacy (privacy), security (security)
+import privacy as PRVM, slo as SLOM, drills as DRL, dqmon as DQM, security as SEC, arenadata as ADT
+if EN('security')!='off':
+    try: SEC.ops_merge(HOME,conf)          # X7 S4: the credentials kept in secrets/ops.json win over config.json (in memory only)
+    except Exception: pass
+PRVC={'sig':{},'v':frozenset(),'l':threading.RLock()}
+def _prv_known():
+    """the strings that may not stand in any text: the credentials in memory and the values of the key files. A file is read again as soon as its time or
+    size changes (a key saved a second ago is masked in the next line); a file that cannot be read now keeps the values it had, and a value that was
+    replaced stays masked until the bot closes. The files' values are only kept in memory."""
+    try:
+        for x_ in os.scandir(f'{HOME}/secrets'):
+            if not x_.name.endswith('.json'): continue
+            try:
+                q_=os.stat(x_.path); g_=(q_.st_mtime_ns,q_.st_size)
+                if PRVC['sig'].get(x_.name)==g_: continue
+                with open(x_.path,encoding='utf-8') as f_: j_=json.load(f_)
+                with PRVC['l']: PRVC['v']=PRVC['v']|{str(v_) for v_ in (j_.values() if isinstance(j_,dict) else []) if isinstance(v_,(str,int)) and not isinstance(v_,bool) and len(str(v_))>5}; PRVC['sig'][x_.name]=g_      # a file that failed is tried again at the next line
+            except Exception: continue
+    except Exception: pass
+    return list(PRVC['v'])+[conf.get('telegram_token'),conf.get('telegram_chat_id'),(conf.get('ops') or {}).get('heartbeat_url')]
+def _prv_amounts():
+    """the balances of the accounts that hold (or copy) real money, as the executors last read them"""
+    out_=[]
+    for b_ in list((globals().get('ACCTS') or {}).values()):
+        if (b_.st.get('mode') or 'off') not in ('live','shadow'): continue
+        for x_ in (getattr(b_,'last_bal',None) or {}).values():
+            if isinstance(x_,dict): out_+=[x_.get(k_) for k_ in ('total','free','hold')]
+        out_+=[(b_.status or {}).get('equity'),b_.st.get('start_equity'),(b_.st.get('core') or {}).get('btc')]
+    return out_
+PRV=PRVM.Privacy(HOME,known=_prv_known,amounts=_prv_amounts,price=lambda: S.get('price'),on=lambda: EN('privacy')!='off')
+TL.PRIVACY_ON=lambda: EN('privacy')!='off'
 def log(*a):
-    s_=dt.datetime.now().strftime('%H:%M:%S')+' '+' '.join(str(x) for x in a); print(s_,flush=True); LOGQ.append(s_)
+    s_=PRV.line(dt.datetime.now().strftime('%H:%M:%S')+' '+' '.join(str(x) for x in a)); print(s_,flush=True); LOGQ.append(s_)      # V0.11 S2D (X6): every line, whatever it says about itself
     try:
         p_=f'{HOME}/state/engine.log'
         if os.path.exists(p_) and os.path.getsize(p_)>5e6: os.replace(p_,p_+'.1')
@@ -337,7 +369,7 @@ class TGMsg(str):
     """V0.11 F4 fix round: a message that is an outbox event (ob_id, set by alert()): the same text for every reader (tg, the queue, a test's
     stand-in); the queue skips it when the outbox already sent that event itself"""
 def tg_send(t):
-    d=json.dumps({'chat_id':conf['telegram_chat_id'],'text':t}).encode(); r=urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/sendMessage",d,{'Content-Type':'application/json'}); urllib.request.urlopen(r,timeout=20).read()
+    d=json.dumps({'chat_id':conf['telegram_chat_id'],'text':PRV.report(t)}).encode(); r=urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/sendMessage",d,{'Content-Type':'application/json'}); urllib.request.urlopen(r,timeout=20).read()
 def tg_loop():
     while True:
         t=tgq.get(); oid_=getattr(t,'ob_id',None)
@@ -359,19 +391,32 @@ def tg_now(t):
     """7.9: send one message now and say whether Telegram accepted it (the test-report button). The token is never returned."""
     if not (conf.get('telegram_token') and conf.get('telegram_chat_id')): return False,'טלגרם לא מוגדר ב-config.json'
     try:
-        d=json.dumps({'chat_id':conf['telegram_chat_id'],'text':t}).encode(); r=urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/sendMessage",d,{'Content-Type':'application/json'})
+        d=json.dumps({'chat_id':conf['telegram_chat_id'],'text':PRV.report(t)}).encode(); r=urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/sendMessage",d,{'Content-Type':'application/json'})
         o=json.loads(urllib.request.urlopen(r,timeout=20).read() or b'{}'); return bool(o.get('ok')),None if o.get('ok') else str(o.get('description') or 'נדחה')[:200]
     except Exception as e: return False,type(e).__name__
 import outbox as OBX, re as RE_            # V0.11 stage 1, batch F4 (FB-15): the critical-event outbox
 def tg_configured(): return bool(conf.get('telegram_token') and conf.get('telegram_chat_id'))
 OB=OBX.Outbox(f'{HOME}/state/outbox.json',send=lambda t: tg_now(t),configured=tg_configured,log=lambda *a: log(*a)); OBW=threading.Event()
-def alert(kind,t):
+def slo_param(k):
+    try: return POL.param(k,conf)
+    except Exception: return SLOM.DEFAULTS[k]
+SLOX=SLOM.Slo(f'{HOME}/state/slo_state.json',page=lambda k_,t_: alert(k_,t_,counted=True),tell=lambda t_: tg(t_),log=lambda *a: log(*a),param=slo_param)      # V0.11 S2D (X3)
+def _page_count(kind,t):
+    """V0.11 S2D (X3 (c)): a message that goes to the phone at once is counted against the year's six, by what it is about; the text comes back
+    with a line when it is over the budget or fired before with nobody acting on it. It is sent in every case"""
+    k_=str(kind); k_='money' if k_=='owner' else k_ if k_ in SLOM.PAGE else 'engine'
+    if 'יציאה' in str(t) and ('לא יצאה' in str(t) or 'חסומה' in str(t)): k_='exit_blocked' if 'חסומה' in str(t) else 'exit_late'
+    return SLOX.page(k_,k_+':'+RE_.sub(r'[\d.,:%$+-]+','',str(t))[:60],t,send=False).get('text') or t
+def alert(kind,t,counted=False):
     """V0.11 stage 1, batch F4 (FB-15, engine_safety.alert_outbox, default on): a critical event (a stop, an engine error, an integrity alarm,
     a real-money loss, dollars with no owner). It is kept in state/outbox.json until a channel delivers it, retried with a back-off, and every
     page shows it while no channel works (/api/bar 'alerts'); stage 0 put it on the bounded Telegram queue, which dropped it at once without
     Telegram and after two failed tries with it (and a restart lost the queue). The event still goes on that queue too when Telegram is
     configured (stage 0's message, at once); the queue's delivery takes it out of the outbox, and the outbox sends it itself only when the queue
     has not delivered it within OBX.QUEUED_S. Off: tg(t), stage 0."""
+    if not counted and EN('slo')!='off':
+        try: t=_page_count(kind,t)
+        except Exception: pass
     if not ES('alert_outbox',True): return tg(t)
     e_=None
     try: e_=OB.put(kind,t,queued=tg_configured()); OBW.set()
@@ -429,13 +474,14 @@ def phone_kill(why_):
         except Exception as e_: log('phone kill',n_,type(e_).__name__)
     return dict(ok=bool(out_),text=('העצירה הופעלה: '+', '.join(out_)+'. קניות הבוט מבוטלות; רק מכירת חירום וביטולים יוצאים. חידוש מהדף בלבד.') if out_ else 'אין חשבון בכסף אמיתי לעצור')
 PHONE=PHN.Phone(f'{HOME}/state/phone.json',mode=lambda: EN('phone'),allow=phone_allow,fetch=phone_fetch,reply=phone_reply,status_fn=phone_status,kill_fn=phone_kill,log=lambda *a: log(*a))
-try: OB.prio=EN('phone')!='off'
+def ob_prio(): return EN('phone')!='off' or EN('slo')!='off'      # V0.11 S2D (X3 (c)): the priority order is part of the alert budget too
+try: OB.prio=ob_prio()
 except Exception: pass
 def phone_tick():
     """one round of the phone loop; False when nothing may be polled: enforce.phone off, no token, or (S2A fix round) no chat on the list:
     nobody could be answered then, so the messages stay on Telegram's side and the setup card still finds the owner's chat there (polling
     confirmed them away, and two readers of one bot get 409)"""
-    OB.prio=EN('phone')!='off'            # the minimal priority outbox: state changes, money alerts and replies first
+    OB.prio=ob_prio()            # the minimal priority outbox: state changes, money alerts and replies first
     if EN('phone')=='off' or not conf.get('telegram_token') or not phone_allow(): return False
     PHONE.poll_once(); return True
 def phone_loop():
@@ -483,15 +529,21 @@ def tg_setup(token,chat):
     p_=f'{HOME}/config.json'; c_=rjson(p_,None)
     if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא; לא נשמר דבר')
     old_=(conf.get('telegram_token'),conf.get('telegram_chat_id'))
-    c_['telegram_token']=token; c_['telegram_chat_id']=chat
-    try: AIO.write_json(p_,c_,fsync=True,indent=1)
+    sec_=EN('security')!='off'; ops_=SEC.ops_load(HOME) if sec_ else {}          # V0.11 S2D (X7 S4): kept in secrets/ops.json, and config.json no longer holds them
+    c_['telegram_token']='' if sec_ else token; c_['telegram_chat_id']='' if sec_ else chat
+    try:
+        if sec_: SEC.ops_save(HOME,dict(telegram_token=token,telegram_chat_id=chat))
+        AIO.write_json(p_,c_,fsync=True,indent=1)
     except Exception as e_: return dict(ok=False,error=f'config.json לא נכתב ({type(e_).__name__}); לא נשמר דבר')
     conf['telegram_token']=token; conf['telegram_chat_id']=chat
     ok_,er_=tg_now('✅ בוט הביטקוין: ההתראות לטלפון הוגדרו. מעכשיו עצירות, תקלות, התראות שלמות והפסדים בכסף אמיתי יגיעו לכאן.')
     if ES('alert_outbox',True): OB.mark(ok_,er_)
     if not ok_:
         conf['telegram_token'],conf['telegram_chat_id']=old_; c_['telegram_token']=old_[0] or ''; c_['telegram_chat_id']=old_[1] or ''
-        try: AIO.write_json(p_,c_,fsync=True,indent=1)
+        try:
+            if sec_: SEC.ops_save(HOME,dict(telegram_token=ops_.get('telegram_token'),telegram_chat_id=ops_.get('telegram_chat_id')))
+            if ops_.get('telegram_token'): c_['telegram_token']=c_['telegram_chat_id']=''
+            AIO.write_json(p_,c_,fsync=True,indent=1)
         except Exception: pass
         return dict(ok=False,error='הודעת הבדיקה לא נשלחה ('+str(er_)+'); ההגדרה הקודמת נשארה')
     n_=OB.pump(force=True,limit=OBX.FORCE_MAX) if ES('alert_outbox',True) else 0      # F4 fix round: FORCE_MAX in this request; the rest by the loop, paced
@@ -523,6 +575,7 @@ def _live_critical(kind,t):
     try: A.ev('live',t,True,60)
     except Exception: pass
 live_notify.critical=_live_critical
+live_notify.digest=lambda key_,t_: SLOX.note('live',key_,t_) if EN('slo')!='off' else None      # V0.11 S2D (X3): what waits for the day's summary
 # ---------- data ----------
 def geturl(u,p=None):
     r=urllib.request.Request(u,headers={'User-Agent':'btc-paper-bot','Accept':'application/json'}); return urllib.request.urlopen(r,timeout=60).read()
@@ -1043,6 +1096,10 @@ def data_view():
     try: o['macro']=dict(upcoming=MC.upcoming(HOME,days=45),last_known=MC.last_known(HOME),near=MC.near(pd.Timestamp.now(tz='UTC'),HOME,before_h=24,after_h=24))
     except Exception as e: o['macro']={'error':type(e).__name__}
     o['files']=dict(collect=_files(f'{HOME}/data/collect'))
+    try: o['clock_rows']=C[0].fwd.clock_view() if C[0] is not None and EN('collect')!='off' else []; o['alarms']=[t_ for _,_,t_ in C[0].fwd.alarms(started=STARTED)] if C[0] is not None and EN('collect')!='off' else []      # V0.11 S2D (X5): the data clock
+    except Exception as e: o['clock_rows']=[]; o['alarms']=[type(e).__name__]
+    try: o['dq_monitor']=dict(mode=EN('dq'),**DQX.view())
+    except Exception as e: o['dq_monitor']=dict(error=type(e).__name__)
     # 9.9.3 (stage 1): on-chain source and its consistency check, the clock, the gap fill at start, the last bar's data-quality record
     o['onchain']=dict(info=OCK.get('info'),check=OCK.get('res') or (json.load(open(OCKF,encoding='utf-8')) if os.path.exists(OCKF) else None),busy=OCK['busy'])
     o['clock']=dict(offset_s=clock_offset(),samples=CLK.get('n'),limit_s=DQF('clock_pause_s',30)); o['fill']=S.get('data_fill'); o['dq']=CYC.get('dq')
@@ -1144,6 +1201,7 @@ def notify_for(label,main):
     if main: return live_notify
     def n_(t): live_notify(f'[{label}] {t}')
     n_.critical=lambda k_,t: _live_critical(k_,f'[{label}] {t}')       # V0.11 F4 (FB-15): the account's critical pushes to the outbox too
+    n_.digest=lambda key_,t: live_notify.digest(key_,f'[{label}] {t}')      # V0.11 S2D (X3)
     return n_
 try: LVB=LV.LiveBot(HOME,cfg=acct_cfg('main'),notify=live_notify,log=log)
 except Exception as e_: LVB=None; print('live executor failed to start:',e_)
@@ -3517,6 +3575,8 @@ def ready_view():
             rx_=S.get('last_trade_rx'); ctx['live_age_s']=None if not rx_ else max(0.,time.time()-float(rx_)); ctx['frame_age_s']=age; ctx['ws']=S.get('ws')
             try: ctx['sources']=[r_ for r_ in ((C[0].snapshot() if C[0] else {}).get('sources') or []) if r_.get('state') in ('מיושן','כשל')]
             except Exception as e_: ctx['sources']=[dict(name='collector',state='כשל',why=type(e_).__name__)]
+        if EN('drills')!='off': ctx['drill']=DRL.release_ok(HOME)             # V0.11 S2D (X3 (d))
+        if EN('security')!='off': ctx['attested']={n_:SEC.attested(HOME,n_) for n_,h_ in keys.items() if h_}      # V0.11 S2D (X7 S1)
         return RDY.check(HOME,ctx)
     return cached('ready',build,60)
 def portfolio_job(cl,days7,m):
@@ -3866,6 +3926,7 @@ def ops_ping():
     if not dtm: return
     age_=(dt.datetime.now(dt.timezone.utc)-dt.datetime.fromisoformat(dtm).replace(tzinfo=dt.timezone.utc)).total_seconds()
     if age_>900: return
+    if EN('slo')!='off' and not SLOM.heartbeat_ok(age_,step_ages(),step_limit=float(POL.param('slo.step_ok_s',conf))): return      # V0.11 S2D (X3 (a)): and the executor of every real-money account finished a good step lately
     HBP['t']=time.time()
     def go():
         try: urllib.request.urlopen(urllib.request.Request(u_,headers={'User-Agent':'btc-bot-live'}),timeout=10).read(64); HBP['last']=dict(t=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime()),ok=True)
@@ -3936,7 +3997,250 @@ def slo_daily(force_day=None):
 def slo_view():
     try: L_=[json.loads(x_) for x_ in open(f'{HOME}/state/slo.jsonl',encoding='utf-8').read().splitlines()[-30:] if x_.strip()]
     except Exception: L_=[]
-    return dict(ok=True,rows=L_,heartbeat=dict(url_set=bool(str(cfgv('ops','heartbeat_url','') or '').strip()),last=HBP['last']))
+    return dict(ok=True,rows=L_,heartbeat=dict(url_set=bool(str(cfgv('ops','heartbeat_url','') or '').strip()),last=HBP['last']),**b5_view())
+# ---------------------------------------------------------------- V0.11 stage 2, batch S2D (B5): X1, X3, X5, X7 in the engine
+DQX=DQM.Monitor(HOME,log=lambda *a: log(*a)); DQL={'h':None,'day':None,'err':None}; B5={'dig':None,'sec':0.,'ret':None,'s9':None,'s9_day':None,'busy':None}
+def b5_apply():
+    """the switches of S2D into the modules that act on them (at the start, and once a minute)"""
+    f_=EN('collect')!='off'; CLM.SAFE.update(forward=f_,alt1m=EN('dq')!='off' or EN('decision_feed')!='off')
+    RCD.AGG.update(first=f_,floor_gb=float(POL.param('collect.disk_floor_gb',conf)) if f_ else 0.)
+    a_=EN('asof')!='off'; ADT.ASOF['on']=a_; CRW.ASOF['on']=a_
+    NEWS.clean=(lambda t_: PRVM.forward(t_)) if EN('privacy')!='off' else None
+def live_accts(): return {n_:b_ for n_,b_ in list(ACCTS.items()) if b_.st.get('mode')=='live'}
+def owner_stop(b_): return any(h_.get('kind')=='manual' for h_ in (b_.st.get('halts') or []))
+# ---------- X1: the data-quality monitor
+def dq_params(): return {k_:POL.param('dq.'+k_,conf) for k_ in ('xv_k','xv_floor','rep_n','stale_min','stale_move','day_min_frac','cm_jump','cm_stale_cols','cm_age_days')}
+def dq_look(m,bar,force=False):
+    """X1 (enforce.dq): the look at the data, before the day's preparation reads it and then once an hour: the last whole day and today against
+    Binance's minutes, and the newest on-chain row. What it finds goes to data/quarantine and to the plan's part (dq_attach); the stored history is
+    never touched. Never raises: a look that failed is told as one, it is not a pass"""
+    if EN('dq')=='off': return None
+    h_=int(bar//3600); d_=time.strftime('%Y-%m-%d',time.gmtime(bar-1))
+    if not force and DQL['h']==h_ and DQL['day']==d_: return None
+    DQL.update(h=h_,day=d_)
+    try:
+        alt_=C[0].alt_minutes() if C[0] is not None else None
+        cm_=None
+        try: cm_=cm_live_frame()
+        except Exception: pass
+        r_=DQM.look(m,int(bar)+60,alt=alt_,cm=cm_,p=dq_params()); new_=DQX.step(r_,d_); DQL['err']=None
+        mo_=time.strftime('%Y-%m',time.gmtime(bar-1))
+        if DQX.st.get('refit')!=mo_:                  # the models are fitted again on the whole history: what was quarantined in it since the month before is told (never removed)
+            q_=DQM.quarantined(HOME,int(bar)-62*86400,int(bar)); DQX.refit(mo_,q_)
+            if q_ and EN('slo')!='off': SLOX.note('dq','refit:'+mo_,f'נתונים: בהיסטוריה שהמודלים נבנים עליה החודש יש {len(q_)} קטעים שסומנו (data/quarantine)')
+        for b_ in new_: log('data quality monitor',b_['k'],b_['what']); (SLOX.note('dq','dq:'+b_['key'],f"נתונים: {b_['he']} ({b_['what']})") if EN('slo')!='off' else None)
+        return r_
+    except Exception: DQL['err']=traceback.format_exc().strip().splitlines()[-1][:160]; log('data quality monitor',traceback.format_exc()[-300:]); return None
+def dq_attach(dq_):
+    """X1: the monitor's part of the plan's data-quality record, and in 'on' the cause that holds new entries only (the executor's entry-only
+    list; sales, exits and the state machine do not read it)"""
+    md_=EN('dq')
+    if md_=='off' or not isinstance(dq_,dict): return dq_
+    try:
+        p_,b_=DQX.part(md_)
+        if DQL['err']: p_.update(ok=None,error=DQL['err'])
+        o_=dict(dq_,monitor=p_)
+        if b_: o_.update(blocked=list(o_.get('blocked') or [])+[b_],ok=False)
+        return o_
+    except Exception: log('data quality part',traceback.format_exc()[-300:]); return dq_
+# ---------- D10.5, D11.2: the day after each daily decision
+RPH=f'{HOME}/state/replay_hash.jsonl'; DFD=f'{HOME}/state/decision_feed.jsonl'
+def replay_row(px,raw,cm,day,n=6):
+    """the inputs and the raw answer of V7ns on one whole day, from the frames given"""
+    d_=pd.Timestamp(day,tz='UTC'); i_=px.index.get_loc(d_); w_=px.index[max(0,i_-n+1):i_+1]; c_=cm[cm.index<d_] if cm is not None else None
+    row_={} if c_ is None or not len(c_) else {k_:c_[k_].iloc[-1] for k_ in ('CapMVRVCur','AdrActCnt','HashRate') if k_ in c_.columns}
+    return DQM.decision_row(day,[float(px[t_]) for t_ in w_],[None if t_ not in raw.index or not np.isfinite(raw[t_]) else float(raw[t_]) for t_ in w_],row_,PKG,CFG_SHA)
+def b5_daily(px,volx,E0,cm,idx,bsm,bnm):
+    """once a day, after the decision (a record; the decision never waits for it): yesterday's decision made again from today's longer history
+    and compared by its canonical hash (D10.5), and V7ns' target on the blended closes beside the live one (D11.2)"""
+    day_=str(idx[-2].date()); out_={}
+    if EN('dq')!='off':
+        L_=_jl_tail(RPH,5); old_=next((r_ for r_ in reversed(L_) if r_.get('day')<day_),None)
+        if old_ is not None:
+            try: same_,dif_=DQM.replay_check(old_,replay_row(px,E0,cm,old_['day']))
+            except KeyError: same_,dif_=None,['day']
+            out_['replay']=dict(day=old_['day'],same=same_,diff=dif_)
+            with open(f'{HOME}/state/replay_check.jsonl','a',encoding='utf-8') as f_: f_.write(json.dumps(dict(t=round(time.time()),day=old_['day'],same=same_,diff=dif_,code_then=old_.get('code'),code=PKG),ensure_ascii=False)+'\n')
+            if same_ is False:
+                log('replay hash',old_['day'],'differs',dif_)
+                if EN('slo')!='off': SLOX.note('dq','replay',f"ההחלטה של {old_['day']} חושבה שוב ויצאה אחרת ({', '.join(dif_)}): מקור תיקן נתונים, או שהקוד לא קובע")
+        if not any(r_.get('day')==day_ for r_ in L_): DQM.replay_note(HOME,replay_row(px,E0,cm,day_))
+    if EN('decision_feed')!='off':
+        R_={r_['day']:r_ for r_ in _jl_tail(DFD,500)}; new_={}
+        for d_ in idx[-5:-1]:
+            k_=str(d_.date())
+            if k_ in R_: continue
+            v_,used_=DQM.blend_close(int(d_.timestamp())+86400,bsm,bnm)
+            if used_: new_[k_]=v_
+        cl_={k_:r_.get('blend') for k_,r_ in R_.items() if r_.get('blend')}; cl_.update(new_); q_=px.iloc[:-1]; vx_=volx.iloc[:-1]; ix_=idx[:-1]
+        s_=DQM.shadow_target(q_,cl_,lambda p_: core_E(p_,vx_,cm,ix_)[4],lambda e_: V.confirm(e_,5)); out_['feed']=dict(s_,day=day_)
+        with open(DFD,'a',encoding='utf-8') as f_:
+            for k_ in sorted(set(new_)-{day_}): f_.write(json.dumps(dict(day=k_,blend=new_[k_]))+'\n')
+            if day_ not in R_: f_.write(json.dumps(dict(day=day_,t=round(time.time()),close=float(q_.iloc[-1]),blend=new_.get(day_),live=s_['live'],shadow=s_['shadow'],differs=s_['differs'],blended_days=s_['days']))+'\n')
+        if s_['differs'] and EN('slo')!='off': SLOX.note('dq','feed',f"מקור מחיר משולב היה נותן יעד {100*s_['shadow']:.0f}% במקום {100*s_['live']:.0f}% (רישום בלבד)")
+    B5['day']=out_; return out_
+def b5_new_day(pr,m):
+    """hands the day's frames to b5_daily in a thread of its own (copies: the bar goes on with the frames themselves)"""
+    if EN('dq')=='off' and EN('decision_feed')=='off': return None
+    d_=pr['d']; cm_=OCK.get('cm_used'); cm_=cm_ if cm_ is not None else cm_frozen(); px_,vx_=px_of(d_,cm_,d_.index); w_=m.iloc[-6*1440:]
+    bsm_=((w_.index-pd.Timestamp(0,tz='UTC'))//pd.Timedelta(seconds=1)).to_numpy(np.int64).copy(),w_.close.to_numpy(float).copy(); bnm_=C[0].alt_minutes() if C[0] is not None else None
+    return JOBS.thread('b5_daily',b5_daily,px_.copy(),vx_.copy(),pr['E0'].copy(),cm_.copy(),d_.index,bsm_,bnm_,wait=3600,tries=2,exclusive=False)
+def feed_view():
+    L_=[r_ for r_ in _jl_tail(DFD,500) if 'differs' in r_]; R_=_jl_tail(f'{HOME}/state/replay_check.jsonl',400)
+    return dict(mode=EN('decision_feed'),days=len(L_),differs=sum(1 for r_ in L_ if r_['differs']),last=L_[-7:][::-1],replay=dict(n=len(R_),bad=[r_ for r_ in R_ if r_.get('same') is False][-7:]))
+# ---------- X3: the heartbeat, the bars, the digest, the drill, the freeze
+def step_ages():
+    """seconds since the executor of each real-money account last finished a good step (its step_ok stamp); None: it has none"""
+    out_=[]
+    for b_ in live_accts().values():
+        try: out_.append(time.time()-os.path.getmtime(f'{b_.dir}/step_ok'))
+        except OSError: out_.append(None)
+    return out_
+def slo_bar(p_):
+    """the bar that just closed into the promises: every real-money account applied its plan within a minute. Without real money (or while the owner's
+    stop holds) it is counted and never told"""
+    if EN('slo')=='off' or not p_ or not p_.get('accts'): return
+    L_=live_accts(); run_={n_ for n_,b_ in L_.items() if not owner_stop(b_)}; w_=[v_ for n_,v_ in p_['accts'].items() if n_ in (run_ or p_['accts'])]
+    SLOX.bar(p_['end'],all(v_ is not None and v_<=60 for v_ in w_),live=bool(run_))
+def digest_extra():
+    """what the day before left in the records, for the day's summary: what the shadow checks would have denied"""
+    out_=[]
+    try:
+        for n_,b_ in list(ACCTS.items()):
+            w_=sum(((b_.gate_view() or {}).get('would') or {}).values())
+            if w_ and b_.st.get('mode') in ('live','shadow') and B5.get('would',{}).get(n_)!=w_: B5.setdefault('would',{})[n_]=w_; out_.append(('gate','would:'+n_,f'{n_}: שער הפקודות (צל) היה דוחה {w_} פקודות עד היום'))
+    except Exception: pass
+    return out_
+def slo_digest():
+    """the one message a day (from 06:00 UTC), and only when there is something to say"""
+    if EN('slo')=='off' or time.gmtime().tm_hour<6: return None
+    d_=time.strftime('%Y-%m-%d',time.gmtime())
+    if B5['dig']==d_: return None
+    B5['dig']=d_; x_=digest_extra(); ok_=any(k_<d_ for k_ in SLOX.st['digest'])
+    return SLOX.flush(x_ if ok_ else ())          # the shadow counts alone are no reason for a message
+def freeze_why():
+    try: return SLOX.freeze() if EN('slo')!='off' and EN('slo_freeze')!='off' else []
+    except Exception: return []
+def drill_job():
+    """X3 (d): the monthly restore drill, in a process of its own on a copy, and the weekly copy to another disk when the owner chose a folder"""
+    r_=DRL.run(HOME,PKG); log('restore drill','ok' if r_.get('ok') else r_.get('why'))
+    if r_.get('ok') is False and (r_.get('files') or DRL.newest(HOME)): alert('drill',f"⚠️ תרגיל השחזור נכשל: {r_.get('why')}. הגיבוי של היום אולי לא ישוחזר; הגרסה הבאה חסומה עד שתרגיל יעבור.")
+    return r_
+def drill_tick():
+    if EN('drills')=='off' or time.time()-STARTED<1800: return
+    if DRL.newest(HOME) and DRL.due(HOME,every_days=float(POL.param('drills.every_days',conf))) and not (B5.get('drill') and B5['drill'].is_alive()): B5['drill']=JOBS.thread('restore_drill',drill_job,wait=3600,tries=0)
+    o_=str(cfgv('backup','offsite_dir','') or '').strip()
+    if o_:
+        r_=DRL.offsite(HOME,o_)
+        if r_ and not r_.get('ok') and EN('slo')!='off': SLOX.note('drill','offsite','העותק השבועי לדיסק אחר לא נוצר: '+str(r_.get('why')))
+# ---------- X5: what is late and what is about to be lost
+def forward_tick():
+    if EN('collect')=='off' or C[0] is None or B5['ret']==time.strftime('%Y-%m-%d %H',time.gmtime()): return
+    B5['ret']=time.strftime('%Y-%m-%d %H',time.gmtime()); st_=C[0].fwd.st; t0_=min([float(x_['first']) for x_ in st_.values() if x_.get('first')] or [STARTED])
+    for lv_,n_,t_ in C[0].fwd.alarms(started=t0_,half=float(POL.param('collect.alarm_frac',conf))):
+        k_=f'{lv_}:{n_}'
+        if lv_=='deadline' and B5.setdefault('ret_told',{}).get(k_)!=(w_:=time.strftime('%G-%V',time.gmtime())): B5['ret_told'][k_]=w_; alert('data','⏳ '+t_,counted=True)
+        elif EN('slo')!='off' and lv_!='deadline': SLOX.note('data',k_,t_)
+# ---------- X7: the security checks
+SECT=SEC.Trip(HOME)
+def sec_would(b_,code,text,what):
+    """what enforce.security_act would do: a line in the account's gate ledger, nothing else"""
+    if EN('security_act')=='off': return
+    with b_.lock: b_._block(code,text,sleeve='*',side='*',key=(code,what),extra=dict(would=what))
+def security_accounts():
+    """S1 and S3 for every real-money account (reading only)"""
+    L_=live_accts(); now=time.time(); P_=lambda k_: float(POL.param('security.'+k_,conf))
+    for a_,ok_,why_,w_ in SEC.s1(HOME,list(L_),now,P_('attest_days'),P_('grace_days')):
+        if ok_: continue
+        if EN('slo')!='off': SLOX.note('security','s1:'+a_,f'אבטחה: חשבון {a_}: {why_}. אשר בדף הבקרה שהמפתח מוגבל לקריאה ומסחר')
+        if w_=='reducing': sec_would(L_[a_],'would_sec_reducing',f'אבטחה (צל): בלי אישור הרשאות המפתח החשבון היה עובר להקטנה בלבד ({why_})','reducing')
+    for n_,b_ in L_.items():
+        try: k_=b_.keys(); seen_,ords_=SEC.read_all(b_.api_factory(k_['key'],k_['secret']),b_.account(),now)
+        except Exception as e_: B5['s3_err']=dict(t=now,acct=n_,error=type(e_).__name__); continue
+        for r_ in SECT.look(n_,seen_,ords_,now,fee_ccy=cfgv('ops','fee_currencies',[]) or []):
+            t_=SEC.trip_text(n_,r_); log('security tripwire',n_,r_['level'],r_['asset'])
+            if r_['level']=='digest':
+                if EN('slo')!='off': SLOX.note('security','s3:'+n_+r_['asset'],t_)
+                continue
+            alert('foreign',t_)
+            if r_['level']=='halt': sec_would(b_,'would_sec_halt','אבטחה (צל): היה עוצר את החשבון: '+r_['what'],'halt:'+r_['asset'])
+        B5['s3']=dict(t=now,acct=n_,subs=len(seen_))
+def security_tick():
+    if EN('security')=='off' or time.time()-B5['sec']<600 or time.time()-STARTED<120: return
+    B5['sec']=time.time(); security_accounts()
+    d_=time.strftime('%Y-%m-%d',time.gmtime())
+    if B5['s9_day']!=d_ and time.time()-STARTED>3600:
+        B5['s9_day']=d_; n_,bad_=SEC.s9(sorted(SEC.lock_rows(f'{HOME}/requirements.txt'))); B5['s9']=dict(day=d_,n=n_,bad=bad_)
+        if bad_: log('security packages changed',len(bad_),bad_[:3]); (SLOX.note('security','s9',f'אבטחה: {len(bad_)} קבצים של החבילות המותקנות השתנו מאז ההתקנה') if EN('slo')!='off' else None)
+def ai_cloud(): return ES('aisuper',True) and (os.path.exists(AIB.key_path) or bool(os.environ.get('ANTHROPIC_API_KEY')))          # a key for the paid AI is there to be spent
+def security_rows():
+    return SEC.rows(HOME,list(live_accts()),ai_on=ai_cloud(),packages=B5['s9'],days=float(POL.param('security.attest_days',conf)),grace=float(POL.param('security.grace_days',conf)))
+def security_view():
+    if EN('security')=='off': return dict(ok=True,on=False,rows=[])
+    o_=SEC.load(HOME); L_=live_accts()
+    return dict(ok=True,on=True,act=EN('security_act'),statement=SEC.STATEMENT,rows=[dict(name=a_,ok=b_,detail=c_,fix=d_) for a_,b_,c_,d_ in security_rows()],
+                accounts=[dict(acct=n_,live=n_ in L_,attested=SEC.attested(HOME,n_,days=float(POL.param('security.attest_days',conf)),o=o_)[1],ok=SEC.attested(HOME,n_,days=float(POL.param('security.attest_days',conf)),o=o_)[0],btc_only=n_ in o_['btc_only'],answers=o_['answers'].get(n_) or {},
+                               told=(SECT.st.get(n_) or {}).get('told') or {}) for n_ in ACCTS],last=B5.get('s3'),error=B5.get('s3_err'),move=SEC.s4(CFG))
+def security_act(b):
+    """the owner's click on the control page: a statement (attest, btc_only, ai_cap), an answer to "was this you?", or moving the credentials to secrets/"""
+    op_=str(b.get('op') or ''); a_=str(b.get('acct') or 'main')
+    if EN('security')=='off': return dict(ok=False,error='בדיקות האבטחה כבויות')
+    if op_ in ('attest','btc_only') and a_ not in ACCTS: return dict(ok=False,error='אין חשבון כזה')
+    if op_=='attest': SEC.attest(HOME,a_); r_=dict(ok=True,note='נרשם. הבוט ישאל שוב בעוד 90 יום או כשהמפתח יוחלף')
+    elif op_=='btc_only': SEC.attest(HOME,a_,btc_only=bool(b.get('on'))); r_=dict(ok=True,note='נרשם')
+    elif op_=='ai_cap': SEC.attest(HOME,a_,kind='ai_cap'); r_=dict(ok=True,note='נרשם')
+    elif op_=='answer':
+        if a_ not in ACCTS or not SEC.answer(HOME,a_,b.get('asset'),b.get('who')): return dict(ok=False,error='תשובה לא מוכרת')
+        r_=dict(ok=True,note=SEC.REVOKE if b.get('who')=='not_me' else 'נרשם: פעילות בנכס הזה תופיע מעכשיו בסיכום היומי בלבד')
+    elif op_=='move':
+        c_=rjson(CFG,None)
+        if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא; לא הועבר דבר')
+        n_={k_:c_.get(k_) for k_ in ('telegram_token','telegram_chat_id') if c_.get(k_)}; h_=(c_.get('ops') or {}).get('heartbeat_url')
+        if h_: n_['heartbeat_url']=h_
+        if not n_: return dict(ok=True,note='אין מה להעביר')
+        SEC.ops_save(HOME,n_)
+        if any(SEC.ops_load(HOME).get(k_)!=v_ for k_,v_ in n_.items()): return dict(ok=False,error='הכתיבה ל-secrets לא אומתה; config.json לא השתנה')
+        for k_ in ('telegram_token','telegram_chat_id'):
+            if k_ in n_: c_[k_]=''
+        if h_: c_['ops']['heartbeat_url']=''
+        AIO.write_json(CFG,c_,fsync=True,indent=1); SEC.ops_merge(HOME,conf); r_=dict(ok=True,note=f'{len(n_)} פרטי גישה עברו ל-secrets/ops.json')
+    else: return dict(ok=False,error='פעולה לא מוכרת')
+    override_note(a_,'security',dict(op=op_,on=b.get('on'),asset=b.get('asset'),who=b.get('who')),r_); return r_
+def hold_lifts(op_,k_):
+    """would this answer really lift something now: the monitor's hold on new buys (enforce.dq 'on') or the freeze of what raises risk (enforce.slo_freeze 'on')"""
+    if op_=='dq_ok': return EN('dq')=='on' and any(x_['key']==k_ for x_ in DQX.held())
+    return EN('slo')!='off' and EN('slo_freeze')=='on' and (k_ in SLOX.st['frozen'] or any(i_['key']==k_ and i_.get('need') and not i_.get('action') for i_ in SLOX.st['incidents']))
+def slo_act(b):
+    """the owner's answer to an alarm: dealt with (ack), a postmortem with its action (postmortem), or "the data is right" (dq_ok)"""
+    op_=str(b.get('op') or ''); k_=str(b.get('key') or ''); t_=str(b.get('text') or '').strip()
+    if op_ in ('dq_ok','ack','postmortem') and hold_lifts(op_,k_) and not consent_ok('hold_release',b): return dict(ok=False,error=consent_err('hold_release'),need_confirm=True)
+    if op_=='dq_ok': r_=dict(ok=DQX.ack(k_))
+    elif op_=='postmortem' and len(t_)<5: return dict(ok=False,error='צריך לכתוב מה הפעולה')
+    elif op_ in ('ack','postmortem'): r_=dict(ok=bool(SLOX.act(k_,t_)))
+    else: return dict(ok=False,error='פעולה לא מוכרת')
+    if not r_['ok']: r_['error']='לא נמצא'
+    override_note('*','slo_act',dict(op=op_,key=k_,text=t_[:200]),r_); return r_
+def sec_live_on(bot):
+    """S1 at a new real-money activation: written down (a record until the enforced states are in: ENFORCE_NOT_YET)"""
+    if EN('security')=='off' or bot.st.get('mode')=='live': return
+    ok_,why_=SEC.attested(HOME,bot.name,days=float(POL.param('security.attest_days',conf)))
+    if not ok_: sec_would(bot,'would_sec_refuse',f'אבטחה (צל): הפעלת כסף אמיתי הייתה נדחית: {why_}','refuse'); (SLOX.note('security','s1:'+bot.name,f'אבטחה: כסף אמיתי הופעל בחשבון {bot.name} בלי אישור הרשאות המפתח') if EN('slo')!='off' else None)
+def agg_view():
+    """O15: the account in numbers without a unit (nothing here says how much money there is), for the export"""
+    out_=[]
+    for n_,b_ in list(ACCTS.items()):
+        try:
+            s_=b_.status or {}; eq_=float(s_.get('equity') or 0); px_=float(S.get('price') or 0); sh_=lambda q_: None if not eq_ or not px_ else round(float(q_ or 0)*px_/eq_,2)
+            out_.append(dict(account=len(out_)+1,mode=b_.st.get('mode'),exposure=sh_((b_.st.get('core') or {}).get('btc')),harvest=sh_(sum(float(l_.get('q') or 0) for l_ in (((b_.st.get('harvest') or {}).get('real') or {}).get('lots') or []))),
+                             pnl_pct=None if s_.get('pnl_pct') is None else round(float(s_['pnl_pct']),1),orders=len(b_.st.get('orders') or {}),halts=[h_.get('kind') for h_ in (b_.st.get('halts') or [])],pauses=sorted(b_.st.get('pauses') or {})))
+        except Exception: out_.append(dict(account=len(out_)+1,error=True))
+    return dict(accounts=out_,note='יחסים, אחוזים ומספרי פריטים בלבד')
+def b5_view(): return dict(budget=SLOX.view() if EN('slo')!='off' else None,freeze_mode=EN('slo_freeze'),drills=DRL.view(HOME),dq=dict(mode=EN('dq'),**DQX.view(),error=DQL['err']),feed=feed_view())
+def b5_tasks():
+    """the minute tasks of S2D, each on its own (ops_call)"""
+    for n_,f_ in (('b5 switches',b5_apply),('slo digest',slo_digest),('restore drill',drill_tick),('forward data',forward_tick),('security',security_tick)):
+        try: ops_call(n_,f_)
+        except Exception: log(n_,traceback.format_exc()[-300:])
 def stall_exit(why):
     """V0.06: the stall guard's exit: a Telegram message first (sent directly, with a short timeout: the queue thread dies with the process),
     a line in state/stall.jsonl, then exit so START_WINDOWS.cmd starts the bot again"""
@@ -4065,6 +4369,8 @@ def heartbeat_loop():
         h_=time.strftime('%Y-%m-%d %H',time.gmtime())
         if AISX['h']!=h_ and time.time()-STARTED>900 and ES('aisuper',True):
             AISX['h']=h_; JOBS.thread('aisuper',aisuper_job,wait=600,tries=0)
+        try: b5_tasks()                          # V0.11 stage 2 (S2D): the digest, the drill, the retention alarms, the security checks
+        except Exception: pass
         try: ops_call('slo',slo_daily)
         except Exception: log('slo',traceback.format_exc()[-300:])
         try:
@@ -4192,7 +4498,10 @@ def applied_close():
     """at the start of the next bar: the previous cycle's plans are applied by now or were not (a miss); tallied per UTC day and account"""
     p_=APD.get('prev'); APD['prev']=None
     if not p_: return
-    applied_look(p_); D_=applied_days(); d_=time.strftime('%Y-%m-%d',time.gmtime(p_['end']-60))
+    applied_look(p_)
+    try: slo_bar(p_)                     # V0.11 S2D (X3 (b))
+    except Exception: log('slo bar',traceback.format_exc()[-300:])
+    D_=applied_days(); d_=time.strftime('%Y-%m-%d',time.gmtime(p_['end']-60))
     for n_,lat_ in p_['accts'].items():
         r_=D_.setdefault(d_,{}).setdefault(n_,dict(bars=0,applied=0,in60=0,lat=[]))
         r_['bars']+=1
@@ -4427,7 +4736,7 @@ def bar_safety(m,q,bar,pr,px):
         try: CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None
         except Exception: CYC['risk']=None; log('risk brief',traceback.format_exc()[-300:])
     else: CYC['risk']=RSK.Authority.brief(rk_) if rk_ and rk_.get('on') else None
-    tk('risk')
+    tk('risk'); dq_=dq_attach(dq_); CYC['dq']=dq_             # V0.11 S2D (X1): after the state and the authority, which do not read it
     return dq_,sp_,stx_,rk_,parts
 def money_trades():
     """V0.11 (S0-16): an account whose plan moves money or would: a spot account live or in shadow, a margin account in its live stage"""
@@ -4481,6 +4790,7 @@ def mainloop():
         except Exception as e: set_(quality=f'השלמת החורים נכשלה ({type(e).__name__})'); log('gap backfill',traceback.format_exc()[-300:])
     try:
         from cexapi import CexSpot as _CS
+        b5_apply()                  # V0.11 S2D: the collectors' and the recorder's switches, before they start
         REC[0]=RCD.Recorder(HOME,cfg=conf,log=log,cex_public=_CS())
         if conf.get('record',True): log('recording: Bitstamp'+(', Binance' if conf.get('record_binance',True) else '')+(', CEX.IO' if conf.get('record_cex',True) else '')+(', liquidations' if conf.get('record_liq',True) else '')+f" to data/record (budget {conf.get('record_budget_gb',20)} GB)")
     except Exception as e_: REC[0]=None; log('recorder failed to start',type(e_).__name__,e_)
@@ -4503,7 +4813,7 @@ def mainloop():
     if 'v5_start' not in run:
         now=pd.Timestamp.now(tz='UTC'); run['v5_start']=(now.floor('D')-pd.Timedelta(days=1)).strftime('%Y-%m-%d'); wjson(RUN,run)
     threading.Thread(target=init_aware,args=(m0,),daemon=True).start(); SUP.keep('aware',aware_loop)
-    C[0]=Collector(HOME,run); C[0].start()
+    b5_apply(); C[0]=Collector(HOME,run); C[0].start()
     for n_,b_ in list(ACCTS.items()): SUP.keep('live_'+n_,b_.run,want=lambda b_=b_: not b_.stop and ACCTS.get(b_.name) is b_)
     # V0.11 stage 2 (S2A, M3 / D9.2): a restarted account thread counts against that account's restart budget, and the budget's hang check
     # runs here, outside the accounts' own loops (a record while enforce.states is a record)
@@ -4556,7 +4866,7 @@ def mainloop():
             today=(pd.Timestamp(bar,unit='s',tz='UTC')-pd.Timedelta(seconds=1)).strftime('%Y-%m-%d')
             try: oc_expire()                               # 9.9.5: the time limit of an on-chain expectation, once per bar, before any account compares
             except Exception: pass
-            dcut_=None
+            dcut_=None; dq_look(m,bar)                    # V0.11 S2D (X1): the data is looked at before the day's preparation reads it
             if pr is None or pr['day']!=today or OCK.get('reprep'):
                 if OCK.get('reprep'): OCK['reprep']=False; log('prep again: the on-chain source changed')
                 set_(phase='מכין את החלטות היום'); log('daily prep'); pr0_=pr; pr=prep(m,run['start']); log('prep ok'); need=True; tk('prep')
@@ -4582,6 +4892,8 @@ def mainloop():
                 except Exception: log('on-chain change note',traceback.format_exc()[-300:])
                 if (pr.get('onchain') or {}).get('need_check') and not OCK['busy']: JOBS.thread('onchain_check',onchain_check_job,pr['d'],wait=3600,tries=0)
                 c5_daily()
+                try: b5_new_day(pr,m)                      # V0.11 S2D (D10.5, D11.2): a record, in a thread of its own
+                except Exception: log('b5 daily',traceback.format_exc()[-300:])
             # 9.9.2 (audit, stage 0.3): the real-money path first, in its own block, before the paper accounts. In 9.9.1 everything ran in one
             # try in the order D, V3, V4 ... V7, live_plan, so an error in any paper account skipped the plan for real money, and decision_time
             # (set after V3) hid that from the stall guard. decision_time is now set only once the plan for real money was made.
@@ -5007,8 +5319,10 @@ def ai_ctx():
     except Exception: cn_=None
     try: d99['x28']=x28_digest()                             # 9.9.24: measured percents, the learner of the 28 frames, the gap audit, the lessons, the stamp
     except Exception: d99['x28']=None
-    try: d99['news']=[{k_:r_.get(k_) for k_ in ('t','source','he','severity','title')} for r_ in NEWS.recent(12)]     # V0.03: the news, context only
+    try: d99['news']=[{k_:r_.get(k_) for k_ in (('t','source','he','severity') if EN('security')!='off' else ('t','source','he','severity','title'))} for r_ in NEWS.recent(12)]      # V0.11 S2D (X7 S11): the kind, the severity, the source and the time; a title is outside text
+        # V0.03: the news, context only
     except Exception: d99['news']=None
+    if EN('privacy')!='off': acc,hv,fut,pm_=(PRV.walk(x_,acct=True) if isinstance(x_,(dict,list)) else x_ for x_ in (acc,hv,fut,pm_))      # V0.11 S2D (X6): no amounts of the account go to a brain outside this computer; percents and states do
     return dict(consensus=cn_,market=mk,plan=pl,forecasts=fc,research=res,families=fam,account=acc,harvest=hv,engine9=e9,rulebook=bk,events=ev_,registry=REG.digest(),future=fut,errors=er_,portfolio=pm_,steps=st_,
                 horizons=hz_,horizons_lines=hz_lines,dvol_bands=dvb_,ranking=rk_,**d99)
 def ai_decide(force=False):
@@ -5367,6 +5681,11 @@ def gov_request(kind,he,args,check=None,err=None,pre=None):
     if pre is not None and ES('gov_pre_check',True):
         e_=pre()
         if e_: return dict(ok=False,error=f'{he}: {e_}')
+    fz_=freeze_why()
+    if fz_:            # V0.11 S2D (X3 (b), enforce.slo_freeze): a spent error budget holds what raises risk, never an order
+        override_note('*','slo_freeze' if EN('slo_freeze')=='on' else 'would_slo_freeze',dict(kind=kind,why=fz_[:3]),dict(ok=EN('slo_freeze')!='on'))
+        if EN('slo_freeze')=='on': return dict(ok=False,code='slo_freeze',error=f'{he}: מוקפא עד שהתקלות יטופלו (דף הבקרה): '+'; '.join(fz_[:3]))
+        SLOX.note('slo','freeze:'+str(kind),f'{he}: היה מוקפא (צל): '+'; '.join(fz_[:2]))
     h_=float(cfgv('governance','delay_h',24)); now=time.time()
     with GOV_LK:
         G_=_gov_load(); p_=G_['pending'].get(kind) if keep_ else None
@@ -7079,6 +7398,7 @@ def control_view():
     put('route_approve',env_row_)
     sl_=((st_.get('ctl') or {}).get('sl') or {}); stp_=[LV.SLEEVE_HE.get(k_,k_) for k_,c_ in sl_.items() if (c_ or {}).get('state')=='HALTED']
     put('sleeve_stop',lambda: dict(stopped=stp_)); put('sleeve_restart',lambda: dict(stopped=stp_))
+    put('hold_release',lambda: dict(dq=EN('dq'),held=len(DQX.held()) if EN('dq')!='off' else 0,freeze=EN('slo_freeze'),why=freeze_why()))
     put('harm_answer',lambda: dict(waiting=sum(1 for c_ in ((st_.get('harm') or {}).get('cards') or {}).values() if (c_ or {}).get('state')=='waiting')))
     put('backup_keys',lambda: dict())
     put('account_remove',lambda: dict(accounts=list(ACCTS.keys())))
@@ -7488,6 +7808,11 @@ def sysinfo():
     return dict(f3_,version=PKG,python=sys.version.split()[0],platform=sys.platform,uptime_h=round((time.time()-STARTED)/3600,2),threads=len(th),phase=s.get('phase'),error=s.get('error'),quality=s.get('quality'),data_until=s.get('data_until'),decision_time=s.get('decision_time'),
                 learning=(learning_record()['text'] if ES('learning_one_record',True) else s.get('learning_status')),uptime=OPS.uptime(HOME),reconcile=s.get('reconcile'),keep_awake=KA[0],exchange=EXCH,monthly=MONTHLY,telegram=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')),run=json.load(open(RUN,encoding='utf-8')) if os.path.exists(RUN) else None,selfcheck=s.get('selfcheck'),files=files,log=list(LOGQ)[-200:])
 def scrub(t):
+    """what leaves this computer (exports, the diagnostics, the AI supervisor's answers): V0.11 S2D (X6): keys, ids, balances and personal
+    folders masked (privacy.py), and a text that cannot be scrubbed does not leave; enforce.privacy off: stage 1 (the keys and Telegram)"""
+    return PRV.out(t) if EN('privacy')!='off' else scrub_v1(t)
+scrub_file=lambda rel_,t_: PRV.file(rel_,t_) if EN('privacy')!='off' else scrub_v1(t_)
+def scrub_v1(t):
     for k in ('telegram_token','telegram_chat_id'):
         v=str(conf.get(k) or '')
         if len(v)>3: t=t.replace(v,'***')
@@ -7500,11 +7825,16 @@ def scrub(t):
             except Exception: pass
     except Exception: pass
     return t
+def scrubber():
+    """scrub for a whole export: with enforce.privacy on it also knows, by its path, which file belongs to an account"""
+    f_=lambda t_: scrub(t_)
+    if EN('privacy')!='off': f_.file=scrub_file
+    return f_
 def selfcheck_now():
     """one self-check (selfcheck_loop runs it every 10 minutes)"""
     s_=snapshot(); s_['telegram']=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')); s_['uptime']=OPS.uptime(HOME); s_['keep_awake']=KA[0]; s_['clock_offset_s']=clock_offset()
     if ES('learning_one_record',True): s_['learning_rec']=learning_record()      # V0.11 stage 1 (FB-7): the record the system block reads too
-    r_=SC.run(HOME,s_,STARTED); set_(selfcheck=r_); return r_
+    r_=SC.run(HOME,s_,STARTED,**(dict(extra=security_rows()) if EN('security')!='off' else {})); set_(selfcheck=r_); return r_
 def selfcheck_loop():
     time.sleep(90)
     while True:
@@ -8544,7 +8874,7 @@ def export_api_urls(app_dir=None):
     return sorted(out)
 def export_extra():
     ex={}
-    for nm_,fn_ in (('state',lambda:snapshot(True)),('system',sysinfo),('perf',perf),('orders',orders_view),('backups',lambda:TL.list_backups(HOME)),('log_tail',lambda:list(LOGQ)),
+    for nm_,fn_ in (('aggregates',agg_view),('state',lambda:snapshot(True)),('system',sysinfo),('perf',perf),('orders',orders_view),('backups',lambda:TL.list_backups(HOME)),('log_tail',lambda:list(LOGQ)),
                     ('live',lambda:{k_:v_ for k_,v_ in (LVB.status or {}).items() if k_!='keys'} if LVB else {}),('live_state',live_state),('restored',lambda:RESTORED),('opps',opps_view),
                     ('research',lambda:json.load(open(f'{HOME}/app/research.json',encoding='utf-8'))),('data',data_view),('lab',lab_view),('swings',swings_view),('forecasts',forecasts_view),('whynot',whynot),
                     ('accounts',accounts_view),('scorecard',lambda:scorecard_view(fresh=True)),('alerts',lambda:ALR[0].view() if ALR[0] else None),('report_state',lambda:{k_:v_ for k_,v_ in (RPT[0].st if RPT[0] else {}).items() if k_!='lab'}),
@@ -8718,10 +9048,10 @@ class H(BaseHTTPRequestHandler):
                 fn_=f'BTC_Bot_Backup_{dt.datetime.now().strftime("%Y%m%d_%H%M")}{"_WITH_KEYS" if keys_ else ""}.zip'
                 return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="{fn_}"'})
             if self.path.startswith('/api/tools/unified'):                 # 9.9.24: the unified snapshot as one ZIP, built now, with its completeness check
-                sn_=unified_job(); b_=UNI.zip_bytes(HOME,sn_,scrub); log('unified snapshot',len(sn_.get('views') or {}),'views','complete' if sn_.get('ok') else f"missing {sn_['completeness']['n_missing']}",round(len(b_)/1e6,2),'MB')
+                sn_=unified_job(); b_=UNI.zip_bytes(HOME,sn_,scrubber()); log('unified snapshot',len(sn_.get('views') or {}),'views','complete' if sn_.get('ok') else f"missing {sn_['completeness']['n_missing']}",round(len(b_)/1e6,2),'MB')
                 return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="BTC_Bot_Unified_Snapshot_{dt.datetime.now().strftime("%Y%m%d_%H%M")}.zip"'})
             if self.path.startswith('/api/tools/export'):
-                b_,m_=TL.export_for_claude(HOME,PKG,scrub,export_extra()); log('export for Claude',m_['files'],'files',m_['mb'],'MB')
+                b_,m_=TL.export_for_claude(HOME,PKG,scrubber(),export_extra()); log('export for Claude',m_['files'],'files',m_['mb'],'MB')
                 return self.send_(b_,'application/zip',{'Content-Disposition':f'attachment; filename="BTC_Bot_for_Claude_{dt.datetime.now().strftime("%Y%m%d_%H%M")}.zip"'})
             if self.path.startswith('/api/live/token'): self.send_error(404); return       # 9.9.3 (audit I1/Z14): the token is not served by GET; the pages carry it
             if self.path.startswith('/api/health'): return self.send_(J(health_view()),jt)
@@ -8789,7 +9119,7 @@ class H(BaseHTTPRequestHandler):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
             if self.path.startswith('/api/rules?'): return self.send_(J(rules_view(_q(self.path,'acct') or None)),jt)      # V0.11 stage 1 (P58 fix round): the rules of another account
-            for p_,fn_ in (('/api/policy',policy_view),('/api/rules',rules_view),('/api/trail',trail_view),('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/policy',policy_view),('/api/rules',rules_view),('/api/trail',trail_view),('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/security',security_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     if view_cached(p_): return self.view_(p_,fn_,J,jt,err=lambda e_: J({'ok':False,'error':f'{type(e_).__name__}'}))      # V0.11 F3 (FB-11): x28, books, goal
                     try: return self.send_(J(fn_()),jt)
@@ -8914,6 +9244,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send_(J(trail_approve(b)),jt)
             if self.path.startswith('/api/envelope/route'):       # V0.11 stage 2 (S2C, M9): approve, renew or end a real-money route
                 return self.send_(J(env_route_set(b)),jt)
+            if self.path.split('?')[0] in ('/api/slo/act','/api/security/act'):              # V0.11 stage 2 (S2D): the owner's answers to an alarm and to the security checks
+                op_=slo_act if self.path.split('?')[0]=='/api/slo/act' else security_act; r=op_(b); log('operations' if op_ is slo_act else 'security',str(b.get('op'))[:20],'ok' if r.get('ok') else r.get('error')); return self.send_(J(r),jt)
             if self.path.startswith('/api/sleeve/'):              # V0.11 stage 2 (S2C, T1/T5): stop a sleeve, start a stopped one again, answer a harm proposal
                 return self.send_(J(sleeve_set(self.path.split('?')[0].rsplit('/',1)[-1],b)),jt)
             if self.path.startswith('/api/rules/set'):            # V0.11 stage 1 (P58): one rule or percentage from the rules page (a click; 24 hours when more aggressive)
@@ -9140,11 +9472,14 @@ class H(BaseHTTPRequestHandler):
             if self.path.split('?')[0]=='/api/live/halt_all':
                 # 9.9.2: one stop for every real-money executor (spot accounts and margin), with the cancels sent and then confirmed by each
                 out_=halt_all('עצירה כללית מהדף')
-                log('halt all',out_); alert('halt','⛔ עצירה כללית: '+', '.join(f'{k_} {v_}' for k_,v_ in out_.items())); return self.send_(J({'ok':True,'accounts':out_}),jt)
+                log('halt all',out_); alert('halt','⛔ עצירה כללית: '+', '.join(f'{k_} {v_}' for k_,v_ in out_.items()),counted=True); return self.send_(J({'ok':True,'accounts':out_}),jt)
             LVB_=bot_of(self.path,b)
             if LVB_ is None: return self.send_(J({'ok':False,'error':'המבצע לא עלה' if LVB is None else 'אין חשבון כזה'}),jt)
             bot=LVB_
             a=self.path.split('/api/live/')[-1].split('?')[0]; rules0_=list((getattr(bot,'cfg',None) or {}).get('lab_rules') or [])
+            if a=='mode' and b.get('mode')=='live':
+                try: sec_live_on(bot)            # V0.11 S2D (X7 S1): a record
+                except Exception: log('security record',traceback.format_exc()[-300:])
             if a=='mode': r=bot.set_mode(b.get('mode'),b.get('confirm'),b.get('usd'),keep_history=bool(b.get('keep_history')))
             elif a=='core_mode': r=bot.set_core_mode(b.get('mode'))
             elif a=='experiment':

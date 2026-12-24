@@ -47,6 +47,9 @@ KINDS = {
     'gate_states': ('השער, מצבי המסחר והמעקב (V0.11 שלב 2)', 'safety', False, None, 'שורה לקריאה: מצב השער לפני כל פקודה (צל: "היה נדחה" בלבד), כמה פקודות היו נדחות ובאיזה קוד, אילו בדיקות "לא רלוונטיות" כי הספק שלהן עוד לא קיים, מצב המסחר שהיה נקבע (רישום בלבד) עם הסיבה וכמה חידושים נשארו (כשהרישום ממתין לאישור שלך, הכפתור שלו בשורה "אישור רישום מצבי המסחר"), כמה קניות נחות בבורסה לפי התכנון, והתראות "יציאה לא יצאה בזמן". השינוי עצמו בדף הכללים'),
     # V0.11 stage 2, S2A second fix round (M3): the trading states' record has its own ticket; it clears the record and nothing else
     'states_ticket': ('אישור רישום מצבי המסחר', 'safety', False, None, 'מנקה רק את הרישום של מצבי המסחר שממתין לאישור שלך. לא מסיר שום עצירה או חסימה של המסחר, לא מבטל ולא שולח שום פקודה; עצירה אמיתית מסירים בשורה "המשך אחרי עצירה", אחרי בדיקה'),
+    # V0.11 stage 2, batch S2D (X1, X3): an answer that really lifts a hold: "the data is right" while enforce.dq is 'on' (new buys go again), or an
+    # alarm answered while enforce.slo_freeze is 'on' (requests that raise risk go again). In shadow nothing is held and no approval is asked
+    'hold_release': ('שחרור החזקה של ניטור הנתונים או של ההתחייבויות', 'safety', False, None, 'כשניטור הנתונים פועל: קניות חדשות מותרות שוב למרות הממצא. כשהקפאת ההתחייבויות פועלת: אפשר שוב לבקש שינוי שמגדיל סיכון. מכירות ויציאות לא מוחזקות אף פעם'),
     # V0.11 stage 2, batch S2C (M9, T1): an approval of one real-money route with an expiry; a sleeve stopped now; a stopped sleeve started again
     'route_approve': ('אישור או חידוש של מסלול בכסף אמיתי', 'real', False, None, 'המסלול רשאי לסטות מ-V7ns במנה אחת עד מועד התפוגה; אישור חדש נכנס לתוקף אחרי 24 שעות, חידוש של אישור בתוקף מיד'),
     'sleeve_stop': ('עצירת מסלול', 'safety', False, None, 'הפקודות של המסלול מבוטלות ומה שהוא מחזיק עובר לליבה (בלי מכירה בשוק)'),

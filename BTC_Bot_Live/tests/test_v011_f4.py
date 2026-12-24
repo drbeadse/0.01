@@ -505,10 +505,10 @@ def fb15_engine():
     check('FB-15e. a token that is not a Telegram token is refused and nothing is saved', r_.get('ok') is False and not json.load(open(os.path.join(home, 'config.json'), encoding='utf-8')).get('telegram_token'), r_)
     tok = '123456789:' + 'A' * 35; un0 = len(E.OB.st['unsent'])
     st_, r_ = req('POST', '/api/alerts/setup', dict(token=tok, chat_id=''))
-    cfg = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8')); _, bar2 = req('GET', '/api/bar'); _, al2 = req('GET', '/api/outbox')
-    check('FB-15f. the setup card: the token only (the chat is found from the last message to the bot), saved in config.json and used at once, a test message sent, '
+    cfg = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8')); blank = not cfg.get('telegram_token') and not cfg.get('telegram_chat_id'); cfg = dict(cfg, **json.load(open(os.path.join(home, 'secrets', 'ops.json'), encoding='utf-8'))); _, bar2 = req('GET', '/api/bar'); _, al2 = req('GET', '/api/outbox')
+    check('FB-15f. the setup card: the token only (the chat is found from the last message to the bot), saved in secrets/ops.json and no longer in config.json (V0.11 S2D, X7 S4; with enforce.security off in config.json, as stage 1: test_v011_s2d H4) and used at once, a test message sent, '
           f'and the {un0} waiting events delivered; the answers never carry the token; the banner is gone',
-          r_.get('ok') is True and cfg.get('telegram_token') == tok and cfg.get('telegram_chat_id') == '424242' and r_.get('delivered') == un0 and not E.OB.st['unsent']
+          r_.get('ok') is True and blank and cfg.get('telegram_token') == tok and cfg.get('telegram_chat_id') == '424242' and r_.get('delivered') == un0 and not E.OB.st['unsent']
           and any(str(m.get('chat_id')) == '424242' for m in TGM.sent) and len(TGM.sent) >= un0 + 1 and tok not in json.dumps(r_) and tok not in json.dumps(al2)
           and 'alerts' in bar2 and bar2['alerts'] is None and al2.get('telegram') is True, (r_, len(TGM.sent), bar2.get('alerts')))
     TGM.fail = True; E.alert('engine', 'בדיקה: תקלה'); q_ = E.OB.st['unsent'][-1]['next'] - time.time(); E.OB.pump(force=True); _, bar3 = req('GET', '/api/bar'); st_, rt = req('POST', '/api/alerts/test', {})

@@ -3,7 +3,7 @@
 import hashlib, importlib, os, platform, shutil, sys, time
 
 
-def run(home, snap, started, sha_ok=None):
+def run(home, snap, started, sha_ok=None, extra=()):
     out = []
     def add(name, ok, detail, fix=''):
         out.append(dict(name=name, ok=ok, detail=detail, fix='' if ok else fix))
@@ -67,5 +67,6 @@ def run(home, snap, started, sha_ok=None):
     ka = snap.get('keep_awake'); add('מניעת שינה', None if ka is None else (True if ka else None), 'פעיל: Windows לא יירדם בזמן שהבוט רץ' if ka else 'לא פעיל במערכת הזאת (רק ב-Windows)')
     rc = snap.get('reconcile') or {}
     if rc: add('התאמה לקובץ הרשמי', True if rc.get('status') == 'תואם' else (False if rc.get('status') == 'לא תואם' else None), f"{rc.get('status')} · עד {rc.get('compared_until') or '—'} · {rc.get('actions', '—')} פעולות", 'הנתונים החיים שונים מהקובץ הרשמי, לרוב בגלל פער ב-WebSocket. הבוט ממשיך. אם חוזר כמה ימים, שלח קובץ אבחון.')
+    for r in extra: add(*r)              # V0.11 S2D (X7): the security rows (security.rows)
     add('זמן ריצה', True, f'{up / 3600:.1f} שעות')
     return dict(t=time.strftime('%Y-%m-%d %H:%M:%S'), ok=sum(1 for x in out if x['ok'] is True), fail=sum(1 for x in out if x['ok'] is False), checks=out)

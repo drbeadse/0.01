@@ -21,6 +21,10 @@ import asyncio, gzip, json, os, shutil, threading, time, traceback
 from collections import deque
 
 
+# V0.11 S2D (X5, enforce.collect; the engine sets it): a day is reduced to its permanent rows before the budget deletes it; floor_gb: free disk below which the oldest days go
+AGG = dict(first=False, floor_gb=0.)
+
+
 def _aio_safe():
     """V0.11 stage 1 (FB-4): engine_safety.view_tmp_safe through atomicio (on when atomicio cannot be read)"""
     try:
@@ -181,20 +185,38 @@ class Recorder:
                 except OSError: pass
         self.size_cache = (now, tot / 1e9); return tot / 1e9
 
+    def disk_low(self):
+        """V0.11 S2D (X5): the disk itself is under its floor (AGG['floor_gb']): the oldest recordings go, also under the folder's own budget"""
+        if not AGG['first'] or not AGG['floor_gb']: return False
+        try: return shutil.disk_usage(self.dir).free / 1e9 < float(AGG['floor_gb'])
+        except OSError: return False
+
+    def kept_small(self, day, today):
+        """V0.11 S2D (X5): the day's one-minute and daily rows exist (they are made now when they do not); False keeps the raw day"""
+        import venueagg as VAG
+        try:
+            if not VAG.done(self.home, day): VAG.aggregate(self.home, today); VAG.daily(self.home, today)
+            ok = VAG.done(self.home, day)
+        except Exception: ok = False; self.log('recording: the small form failed, the day is kept', day, traceback.format_exc()[-200:])
+        if not ok: self.agg_failed = day
+        return ok
+
     def retention(self, now=None):
         """Delete whole oldest days (all streams of that day) until the folder is under the budget. Today is never deleted."""
-        budget = float(self.cfg['record_budget_gb']); self.size_cache = (0., 0.)
-        if self.size_gb(now) <= budget: return []
+        budget = float(self.cfg['record_budget_gb']); self.size_cache = (0., 0.); low = self.disk_low()
+        if self.size_gb(now) <= budget and not low: return []
         days = sorted({f[:10] for s in STREAMS for f in os.listdir(f'{self.dir}/{s}') if f[:4].isdigit()}); today = time.strftime('%Y-%m-%d', time.gmtime(self.clock() if now is None else now)); out = []
         for d in days:
             if d >= today: break
+            if self.size_gb(now) <= budget and d >= time.strftime('%Y-%m-%d', time.gmtime((self.clock() if now is None else now) - 7 * 86400)): break      # the disk floor alone never takes the last week
+            if AGG['first'] and not self.kept_small(d, today): continue       # V0.11 S2D (X5): never deleted before its permanent one-minute and daily rows are written
             for s in STREAMS:
                 for f in os.listdir(f'{self.dir}/{s}'):
                     if f.startswith(d):
                         try: os.remove(f'{self.dir}/{s}/{f}')
                         except OSError: pass
             out.append(d); self.size_cache = (0., 0.)
-            if self.size_gb(now) <= budget: break
+            if self.size_gb(now) <= budget and not self.disk_low(): break
         if out: self.deleted_days = (self.deleted_days + out)[-30:]; self.log('recording: deleted old days for the storage budget', out)
         return out
 

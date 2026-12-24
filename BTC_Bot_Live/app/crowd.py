@@ -17,13 +17,19 @@ def _z(s):
     return (s - s.rolling(Z_DAYS, min_periods=Z_MIN).mean()) / s.rolling(Z_DAYS, min_periods=Z_MIN).std()
 
 
-def state(path):
+ASOF = dict(on=False)      # V0.11 S2D (D13.3, enforce.asof; the engine sets it): a day's row may be read from two days after it (dqmon.available), like the days the bot really had
+
+
+def state(path, now=None):
     """the latest z of each measure, and the day it belongs to (None until there are 90 days with the crowd's ratio)"""
     if not os.path.exists(path): return None
     try: d = pd.read_csv(path)
     except Exception: return None
     if 'crowd' not in d.columns or 'top' not in d.columns: return None
     d = d.dropna(subset=['crowd']); d = d[(d.crowd > 0) & (d.top > 0)]
+    if ASOF['on'] and len(d):
+        import time, dqmon as DQM
+        d = d[DQM.asof('crowd', [x.date() for x in pd.to_datetime(d.t.astype('int64'), unit='ms', utc=True)], time.time() if now is None else now)]
     if len(d) < Z_MIN: return None
     idx = pd.to_datetime(d.t.astype('int64'), unit='ms', utc=True); c = pd.Series(d.crowd.astype(float).values, index=idx).sort_index(); t = pd.Series(d.top.astype(float).values, index=idx).sort_index()
     zc = _z(c); zt = _z(np.log(t) - np.log(c))
@@ -37,7 +43,7 @@ def _p(lean):
 
 
 def sources(path, now=None, max_age_days=4):
-    s = state(path)
+    s = state(path, now)
     if not s: return []
     try: age = (pd.Timestamp(now, unit='s', tz='UTC') if now else pd.Timestamp.now(tz='UTC')) - pd.Timestamp(s['day'], tz='UTC')
     except Exception: age = pd.Timedelta(0)

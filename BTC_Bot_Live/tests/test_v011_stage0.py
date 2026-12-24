@@ -3837,6 +3837,10 @@ RT9.update({'/api/rules/set': 'raise:rules_edit+gov:rules'})
 RT9.update({'/api/envelope/route': 'raise:route_approve+gov:route', '/api/sleeve/': 'raise:sleeve_restart+gov:sleeve'})
 # V0.11 stage 2, batch S2A's second fix round (M3): the owner releases the trading states' record (its click); a record only, no halt, block or order changes
 RT9.update({'/api/live/states_ticket': 'none:states_ticket'})
+# V0.11 stage 2, batch S2D: an answer to an alarm or "the data is right" may lift a hold (new buys, or requests that raise risk): it needs the click
+# 'hold_release' whenever that hold is really on (test_v011_s2d I8). The security answers are the owner's own statements and the move of his own
+# credentials to secrets/: records today (enforce.security_act has no 'on' yet; the batch that enforces it must ask its own approval)
+RT9.update({'/api/slo/act': 'raise:hold_release', '/api/security/act': 'manual'})
 CP9[('engine.py', 'rules_apply', 'set_risk')] = 'rules_edit click; a raise (a cap up, the dial up) waits the governance rules:<acct>:<key> (engine_safety.rules_gov); a tighter limit at once'
 SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
         'resume', 'test_position', 'set_actions', 'pre_approve')        # B9 fix round: going on after a halt, the margin test position, its leverage, the ladder's advance approval

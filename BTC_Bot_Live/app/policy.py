@@ -123,6 +123,29 @@ ENFORCE = {
     'harm': (('off', 'shadow'), 'shadow', False, 'אין מדידת נזק של הסטיות מ-V7ns',
              'שומרי נזק (T5): כל סטייה מ-V7ns (שרוול, או מסלול שמזיז את הליבה) נמדדת כל יום מול V7ns; כשהראיות שהיא מזיקה חזקות (e מעל 20, מיום 28), נכתבת הצעה לך להוריד אותה. '
              'רישום והצעה בלבד: שום דבר לא יורד לבד (החלטה O24), ושתיקה של השומר איננה ראיה לטובת המסלול'),
+    # V0.11 stage 2, batch S2D (B5): operations, data quality, forward data, privacy, security
+    'slo': (('off', 'on'), 'on', False, 'ההתראות והדופק כמו בשלב 1',
+            'התחייבויות השירות (X3): הדופק החיצוני נשלח רק כשההחלטה טרייה וגם המבצע סיים צעד תקין; החלטה יומית שלא בוצעה מדווחת מיד; שיעור הנרות שהתוכנית שלהם הגיעה למבצע נמדד '
+            'מול תקציב שגיאות; עד 6 התראות מיידיות בשנה, והשאר בסיכום יומי אחד. לא חוסם פקודה'),
+    'slo_freeze': (('off', 'shadow', 'on'), 'shadow', True, 'תקציב שגיאות שנגמר לא מקפיא דבר',
+                   'תקציב שגיאות שנגמר מקפיא שינויים שמגדילים סיכון (בקשות שממתינות 24 שעות); אף פעם לא פקודה, מכירה או הקטנה. בצל: נרשם מה היה נדחה'),
+    'dq': (('off', 'shadow', 'on'), 'shadow', True, 'אין בדיקה של הנתונים מול מקור שני',
+           'ניטור איכות הנתונים (X1): קפיצה במחיר מול Binance, נרות שחוזרים, מחיר קפוא, יום חסר, on-chain חריג או ישן; נבדק לפני ההחלטה היומית. בצל: רישום; on: עוצר רק קניות חדשות. '
+           'ההיסטוריה השמורה לא משתנה, ומכירות לא נעצרות'),
+    'decision_feed': (('off', 'shadow'), 'shadow', False, 'אין חישוב של היעד על מחיר משולב',
+                      'מקור המחיר להחלטה (D11.2): היעד של V7ns מחושב גם על סגירה יומית שהיא הממוצע של Bitstamp ו-Binance, ונרשם ליד היעד האמיתי. רישום בלבד: הליבה ממשיכה לפי Bitstamp'),
+    'asof': (('off', 'on'), 'on', False, 'הקהל והזירה מצרפים נתונים לפי התאריך שלהם',
+             'צירוף לפי הזמן שבו הנתון באמת פורסם (D13.3): נתוני Binance היומיים אחרי יומיים, סדרות FRED מיום העסקים הבא. משפיע רק על מקורות שבמשקל 0 ועל הזירה'),
+    'collect': (('off', 'on'), 'on', False, 'רק האוסף של שלב 1',
+                'איסוף נתונים קדימה (X5): כל ערך נשמר עם הרגע שבו נראה לראשונה, הכתובת והתשובה הגולמית; זרמים שהספק מוחק (DVOL לדקה, מימון, put/call) עם אזעקה בחצי מהזמן שהוא שומר. כתובות ציבוריות בלבד'),
+    'drills': (('off', 'on'), 'on', False, 'אין תרגילי שחזור',
+               'תרגיל שחזור חודשי (X3): הגיבוי האחרון נפתח לתיקייה זמנית, המצב נטען, והספרים מושווים. תרגיל שנכשל מדווח וחוסם את הגרסה הבאה. לא נוגע במצב החי'),
+    'privacy': (('off', 'on'), 'on', False, 'הניקוי של שלב 1 (מפתחות וטלגרם בלבד)',
+                'ניקוי פרטיות (X6): יומנים, ייצוא, דוחות והודעות לא נושאים מפתחות, מזהים, יתרות או נתיבים אישיים; כותרות חדשות מנורמלות, בלי קישורים. off: סכומי החשבון נכללים בייצוא כמו קודם'),
+    'security': (('off', 'on'), 'on', False, 'אין בדיקות אבטחה',
+                 'בדיקות אבטחה (X7): אישור הרשאות המפתח כל 90 יום, פעילות במטבע או בצמד אחר, מיקום פרטי הגישה, הרשאות התיקייה, החבילות המותקנות, וכותרות חדשות שלא מגיעות למוח ה-AI. אזהרות בלבד'),
+    'security_act': (('off', 'shadow'), 'shadow', True, 'בדיקות האבטחה לא רושמות מה היו עוצרות',
+                     'מה שבדיקת אבטחה הייתה עוצרת: הפעלת כסף אמיתי בלי אישור המפתח, מעבר להקטנה בלבד אחרי 7 ימים, עצירה כשבחשבון שאושר "ביטקוין ודולר בלבד" מופיע נכס אחר. בצל: נרשם בלבד'),
 }
 # the gate's sub-switches, one per check (enforce.gate.<check>): the effective mode of a check is the weaker of the gate's and its own
 GATE_SUB_HE = dict(state='מצב המסחר (M3)', plan='תוכנית טרייה, יעד לא ישן וחלקי הבטיחות של התוכנית', safety='קלטי בטיחות חסרים או ישנים נכשלים סגור (D9.5)',
@@ -134,6 +157,7 @@ for _c, _h in GATE_SUB_HE.items():
     ENFORCE['gate.' + _c] = (('off', 'shadow', 'on'), 'shadow', True, f'הבדיקה {_c} לא נבדקת', f'שער לפני כל פקודה, בדיקה {_c}: {_h}. בצל: נרשם בלבד; off: לא נבדקת')
 ENFORCE_NOT_YET = {'manifest_guard': ('on',), 'states': ('on',), 'integrity_mode': ('reducing',), 'post_trade': ('on',),      # values reserved for a later batch (refused with code not_yet)
                    'flow_brake': ('on',), 'headroom': ('on',), 'venue_freeze': ('on',),      # V0.11 S2B: they act through an owner-only REDUCING (M3 'on', C9a)
+                   'decision_feed': ('on',), 'security_act': ('on',),      # V0.11 S2D: a live feed switch is a money-path change (the owner's approval + 24 h, D11.2); the stops of S1/S3 need the enforced states (C9a)
                    'order_fsm': ('on',)}                                                     # V0.11 S2C: an unknown order's REDUCING needs the enforced states too
 # V0.11 stage 2 (S2A): the numeric parameters of the gate, the states and the monitors. They live here and PREREG fixes them; every one is at the
 # design's stated default and is marked uncalibrated until its pre-registered calibration ran. key: (type, default, lo, hi, Hebrew, source)
@@ -196,6 +220,26 @@ PARAMS = {
     'harm.alpha': ('float', .05, .001, .5, 'שומר הנזק: אזעקה כש-e מגיע ל-1/alpha', 'PREREG-2 O1(b) (e >= 20)'),
     'harm.n_min': ('int', 28, 5, 1000, 'שומר הנזק: מאיזה יום פעיל אפשר להתריע', 'PREREG-2 O1(b) (day 28)'),
     'harm.pages_year': ('int', 6, 0, 365, 'שומר הנזק: כמה הודעות לטלפון בשנה, לכל השומרים יחד', 'T5 (at most 6 pages a year)'),
+    # V0.11 stage 2, batch S2D (B5). Every value is the design's; X1's thresholds are D10.1's, tested on 2014-2025 (6.3 false alarms a year)
+    'slo.pages_year': ('int', 6, 0, 365, 'התחייבויות: כמה התראות מיידיות בשנה, לכל הסוגים יחד', 'X3 (c) (at most 6 pages a year)'),
+    'slo.plan_applied_target': ('float', .995, .5, .9999, 'התחייבויות: שיעור הנרות שהתוכנית שלהם מיושמת תוך 60 שניות', 'X3 (b) (99.5%, to be set from measured data)'),
+    'slo.min_bad': ('int', 3, 1, 100, 'התחייבויות: כמה נרות מאחרים בחלון הקצר לפני התראה', 'X3 (one late bar never pages; 3 [?])'),
+    'slo.postmortem_share': ('float', .2, .01, 1., 'התחייבויות: איזה חלק מתקציב 4 השבועות באירוע אחד דורש סיכום עם פעולה', 'X3 (b) (20%)'),
+    'slo.step_ok_s': ('float', 300., 60., 3600., 'התחייבויות: כמה שניות אחרי הצעד התקין האחרון של המבצע הדופק עוד נשלח', 'X3 (a) (5 minutes [?])'),
+    'dq.xv_k': ('float', 8., 2., 50., 'איכות נתונים: קפיצה מול Binance, פי כמה מהפיזור הרגיל', 'D10.1 check a'),
+    'dq.xv_floor': ('float', .03, .001, .5, 'איכות נתונים: קפיצה מינימלית מול Binance (חלק מהמחיר)', 'D10.1 check a'),
+    'dq.rep_n': ('int', 10, 3, 240, 'איכות נתונים: כמה נרות זהים ברצף', 'D10.1 check b'),
+    'dq.stale_min': ('int', 30, 5, 720, 'איכות נתונים: כמה דקות בלי שינוי מחיר', 'D10.1 check c'),
+    'dq.stale_move': ('float', .005, .0005, .2, 'איכות נתונים: התנועה ב-Binance שבזמן שלה המחיר קפוא', 'D10.1 check c'),
+    'dq.day_min_frac': ('float', .95, .1, 1., 'איכות נתונים: איזה חלק מהדקות של יום צריך להיות', 'D10.1 check d'),
+    'dq.cm_jump': ('float', 5., 1.5, 100., 'איכות נתונים: קפיצה בעמודת on-chain מול חציון 7 ימים (פי כמה)', 'D10.1 check e'),
+    'dq.cm_stale_cols': ('int', 5, 1, 50, 'איכות נתונים: כמה עמודות on-chain שחוזרות על עצמן', 'D10.1 check e'),
+    'dq.cm_age_days': ('float', 4., 1., 60., 'איכות נתונים: גיל מרבי של שורת ה-on-chain האחרונה (ימים)', 'X1 (4 days stale)'),
+    'collect.alarm_frac': ('float', .5, .05, .95, 'איסוף: באיזה חלק מהזמן שהספק שומר יש אזעקה', 'X5 (50% of the window)'),
+    'collect.disk_floor_gb': ('float', 5., 0., 500., 'איסוף: מתחת לכמה ג׳יגה פנויים בדיסק נמחקות ההקלטות הישנות (אחרי שנשמרו הסיכומים)', 'X5 (a free-disk floor; 5 [?])'),
+    'drills.every_days': ('float', 30., 1., 365., 'תרגיל שחזור: כל כמה ימים', 'X3 (d) (monthly)'),
+    'security.attest_days': ('float', 90., 1., 365., 'אבטחה: כל כמה ימים מאשרים שוב את הרשאות המפתח', 'X7 S1 (90 days)'),
+    'security.grace_days': ('float', 7., 0., 90., 'אבטחה: כמה ימי אזהרה לפני שהחשבון היה עובר להקטנה בלבד', 'X7 S1 (7 days)'),
     'sentinel.z': ('float', 11.5, 3., 50., 'זקיף הקפיצות: הסף של התנועה ב-5 דקות חלקי התנודתיות הצפויה', 'D13.2 (theta* = 11.50; read as about 11-12)'),
 }
 

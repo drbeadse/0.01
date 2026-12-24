@@ -27,10 +27,11 @@ PUMP_MAX = 20
 GAP_S = 1.
 FORCE_MAX = 10
 KINDS_HE = dict(halt='עצירה', engine='תקלה במנוע', integrity='התראת שלמות', loss='הפסד בכסף אמיתי', money='נתיב הכסף', owner='דולרים בלי בעלים', other='התראה',
-                state='מצב מסחר', reply='תשובה לפקודה מהטלפון')
+                state='מצב מסחר', reply='תשובה לפקודה מהטלפון',
+                decision='החלטה יומית שלא בוצעה', plan_burn='התוכנית לא מגיעה למבצע', foreign='פעילות שאינה שלך בחשבון', drill='תרגיל שנכשל', data='נתונים')      # V0.11 S2D (X3, X5, X7)
 # V0.11 stage 2 (S2A, M3): the minimal priority outbox. With prio on (the engine turns it on while enforce.phone is not 'off'), the due events go
 # out state changes and money alerts first, then the rest, each class oldest first; off = stage 1 (oldest first). X3 completes it in B5.
-PRIO = dict(halt=0, state=0, money=0, loss=0, integrity=0, reply=0, owner=1, engine=1, other=2)
+PRIO = dict(halt=0, state=0, money=0, loss=0, integrity=0, reply=0, foreign=0, decision=0, plan_burn=0, owner=1, engine=1, drill=1, data=1, other=2)
 
 
 class Outbox:

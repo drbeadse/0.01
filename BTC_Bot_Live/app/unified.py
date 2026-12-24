@@ -261,16 +261,16 @@ def build(home, version, views, page_names, engine_src, scrub=None, lessons_view
 def zip_bytes(home, snap, scrub=None, extra_files=('CHANGELOG.txt', 'KNOWN_LIMITS.txt', 'CHECKLIST.txt', 'app/test_results.json', 'app/mutation_report.json', 'config.example.json')):
     """the snapshot as one ZIP: the check first, then every view in its own file, the summaries of the parts of 9.9.24 and the
     documents. Small on purpose: the folders are listed in the check with their sizes, and the full files are in the export for Claude."""
-    sc = scrub or (lambda s: s); buf = io.BytesIO()
+    sc = scrub or (lambda s: s); buf = io.BytesIO(); sf = getattr(scrub, 'file', None) or (lambda rel, s: sc(s))      # V0.11 S2D (X6): by the path, when the engine's scrubber knows it
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         z.writestr('UNIFIED_SNAPSHOT.json', sc(json.dumps({k: v for k, v in snap.items() if k != 'views'}, ensure_ascii=False, indent=1, default=str)))
         for k, v in (snap.get('views') or {}).items():
-            try: z.writestr(f'views/{k}.json', sc(json.dumps(v, ensure_ascii=False, indent=1, default=str)))
+            try: z.writestr(f'views/{k}.json', sf(f'views/{k}.json', json.dumps(v, ensure_ascii=False, indent=1, default=str)))
             except Exception as e: z.writestr(f'views/{k}.error.txt', f'{type(e).__name__}: {e}')
         for _, rel, _he in PARTS:
             p = os.path.join(home, *rel.split('/'))
             if os.path.isfile(p) and os.path.getsize(p) < 30e6:
-                try: z.writestr('parts/' + rel, sc(open(p, encoding='utf-8').read()))
+                try: z.writestr('parts/' + rel, sf(rel, open(p, encoding='utf-8').read()))
                 except Exception: pass
         for sub in ('state/measure', 'state/learn28', 'state/candlex'):
             d = os.path.join(home, *sub.split('/'))
@@ -278,7 +278,7 @@ def zip_bytes(home, snap, scrub=None, extra_files=('CHANGELOG.txt', 'KNOWN_LIMIT
                 for f in sorted(os.listdir(d)):
                     p = os.path.join(d, f)
                     if f.endswith('.json') and f != 'summary.json' and os.path.getsize(p) < 30e6:
-                        try: z.writestr(f'parts/{sub}/{f}', sc(open(p, encoding='utf-8').read()))
+                        try: z.writestr(f'parts/{sub}/{f}', sf(f'{sub}/{f}', open(p, encoding='utf-8').read()))
                         except Exception: pass
         for rel in extra_files:
             p = os.path.join(home, *rel.split('/'))

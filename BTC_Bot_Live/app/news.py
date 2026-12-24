@@ -50,7 +50,7 @@ def parse(raw):
 
 class News:
     def __init__(self, home, cfg=None, log=None, notify=None, fetch=None):
-        self.home = home; self.cfg = dict(on=True, feeds=list(FEEDS), timeout_s=15, keep=600); self.cfg.update({k: v for k, v in (cfg or {}).items() if not k.startswith('_')}); self.log = log or (lambda *a: None); self.notify = notify
+        self.clean = None; self.home = home; self.cfg = dict(on=True, feeds=list(FEEDS), timeout_s=15, keep=600); self.cfg.update({k: v for k, v in (cfg or {}).items() if not k.startswith('_')}); self.log = log or (lambda *a: None); self.notify = notify
         self.path = os.path.join(home, 'state', 'news.jsonl'); self.fetch = fetch or self._fetch; self.err = {}; self.last = None
         self.seen = set()
         for r in self.rows(5000): self.seen.add(r.get('id'))
@@ -91,7 +91,9 @@ class News:
                 tmp = self.path + '.tmp'; open(tmp, 'w', encoding='utf-8').write(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in L[-int(self.cfg['keep']):])); os.replace(tmp, self.path)
             hot = [r for r in new if r['severity'] >= 3]
             if hot and self.notify:
-                try: self.notify('חדשות חמורות (הקשר בלבד, לא משנה שום כלל): ' + ' | '.join(f"{r['he']}: {r['title']}" for r in hot[:3]))
+                try:
+                    ti = (lambda r: self.clean(r['title'])) if self.clean else (lambda r: r['title'])          # V0.11 S2D (X6): a headline is outside text: normalized, no links, marked
+                    self.notify('חדשות חמורות (הקשר בלבד, לא משנה שום כלל): ' + ' | '.join(f"{r['he']}: {ti(r)}" for r in hot[:3]))
                 except Exception: pass
         self.last = time.strftime('%Y-%m-%d %H:%M'); return new
 

@@ -5,9 +5,11 @@ import numpy as np
 import gzip, io, json, os, threading, time, urllib.error, urllib.request, zipfile
 import pandas as pd
 from carry import carry_backtest, summary
+import forward as FWD
 
 TB = os.environ.get('BOT_TEST_BASE')
 U = {'binance': 'https://fapi.binance.com', 'bybit': 'https://api.bybit.com', 'okx': 'https://www.okx.com', 'deribit': 'https://www.deribit.com', 'tftc': 'https://www.tftc.io', 'fred': 'https://fred.stlouisfed.org', 'vision': 'https://data.binance.vision',
+     'kraken': 'https://futures.kraken.com', 'hl': 'https://api.hyperliquid.xyz', 'bstamp': 'https://www.bitstamp.net', 'bapi': 'https://data-api.binance.vision',      # V0.11 S2D (X5, X1)
      'fng': 'https://api.alternative.me', 'mempool': 'https://mempool.space', 'bcinfo': 'https://api.blockchain.info', 'cm': 'https://community-api.coinmetrics.io', 'frc': 'https://fedratecalc.com'}
 if TB: U = {k: f'{TB}/{k}' for k in U}
 FRED = {'DTWEXBGS': 'דולר רחב', 'VIXCLS': 'VIX', 'DGS10': 'תשואה 10 שנים', 'SP500': 'S&P 500', 'DTB3': 'ריבית 3 חודשים'}
@@ -18,9 +20,19 @@ def get_bytes(u):
     return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'btc-paper-bot'}), timeout=40).read()
 
 
+LAST = threading.local()
+
+
+def post(u, o):
+    """V0.11 S2D (X5): a public question that is asked by POST (Hyperliquid's info address); no key, no account"""
+    r = urllib.request.Request(u, data=json.dumps(o).encode(), headers={'User-Agent': 'btc-paper-bot', 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(r, timeout=20) as f: b = f.read(); LAST.raw = b; LAST.url = u; LAST.srv = FWD.server_time(f.headers)
+    return json.loads(b)
+
+
 def get(u, as_text=False):
     r = urllib.request.Request(u, headers={'User-Agent': 'btc-paper-bot', 'Accept': 'application/json, text/csv, */*'})
-    b = urllib.request.urlopen(r, timeout=20).read()
+    with urllib.request.urlopen(r, timeout=20) as f: b = f.read(); LAST.raw = b; LAST.url = u; LAST.srv = FWD.server_time(f.headers)      # V0.11 S2D (X5): the answer as it came, for the point-in-time store
     return b.decode('utf-8', 'replace') if as_text else json.loads(b)
 
 
@@ -29,8 +41,9 @@ SEEN_MAX_BYTES = 8 * 1024 * 1024
 # thread, the long ones (history downloads, daily files) in another, so a download of many files no longer holds the minute sources behind it
 # (the owner's /ready: binance_now, okx, bybit_oi, carry and onchain_now stale), and the point-in-time scan (seen_scan) runs every seen_s in the
 # slow lane instead of after every job that succeeded (it re-hashed the minute-appended oi_1min.csv each time). A late row says why. Off = stage 0.
-SAFE = dict(lanes=True, seen_s=600)
-FAST = ('binance_now', 'okx', 'bybit_oi', 'carry', 'onchain_now', 'deribit')
+# V0.11 S2D (X5, enforce.collect): forward = the point-in-time store and its new streams; alt1m = Binance's last minutes in memory (X1's reference)
+SAFE = dict(lanes=True, seen_s=600, forward=False, alt1m=False)
+FAST = ('binance_now', 'okx', 'bybit_oi', 'carry', 'onchain_now', 'deribit', 'binance_1m')
 NON_PIT = ('metrics_daily.csv',)          # V0.06: series re-fetched for every day each time (Binance's daily metrics): their past rows may change
 
 
@@ -87,7 +100,103 @@ class Collector(threading.Thread):
                      # 7.6
                      ('cex_quotes', self.j_cex_quotes, 1800), ('fear_greed', self.j_fng, 21600), ('macro_dates', self.j_macro, 86400), ('onchain_now', self.j_onchain_now, 600), ('coinmetrics', self.j_cm, 43200)]
         self.cex = None; self.cm_ok = None
-        self.next = {n: 0 for n, _, _ in self.jobs}; self.period = {n: p for n, _, p in self.jobs}
+        # V0.11 S2D: the forward streams (X5) and Binance's minutes (X1); run only while their switch is on (all_jobs)
+        self.fwd = FWD.Store(home); self.alt = {}; self.fjobs = [('dvol_1m', self.j_dvol1m, 21600), ('okx_putcall', self.j_putcall, 43200), ('kraken_funding', self.j_kraken, 7 * 86400), ('venue_shadow', self.j_vshadow, 60),
+                                                    ('ubtc_peg', self.j_peg, 3600), ('forward_probe', self.j_probe, 86400)]; self.ajobs = [('binance_1m', self.j_alt1m, 240)]
+        A_ = self.jobs + self.fjobs + self.ajobs; self.next = {n: 0 for n, _, _ in A_}; self.period = {n: p for n, _, p in A_}
+
+    def all_jobs(self): return self.jobs + (self.fjobs if SAFE.get('forward') else []) + (self.ajobs if SAFE.get('alt1m') else [])
+
+    # ---------- V0.11 S2D (X5): the point-in-time store beside the existing files ----------
+    def _pit(self, name, parse, schema=None, bf=None):
+        """the answer just read, into the forward store: its values with when they were first seen. Never raises (the job it follows goes on)"""
+        if not SAFE.get('forward'): return
+        raw = getattr(LAST, 'raw', b'')
+        try: rows = parse()
+        except Exception as e:
+            try: self.fwd.parser_failed(name, raw, f'{type(e).__name__}: {e}')
+            except Exception: pass
+            return
+        try: self.fwd.pit_append(name, rows, getattr(LAST, 'url', ''), raw, getattr(LAST, 'srv', None), None if schema is None else FWD.shape(schema), bf=bf)
+        except Exception as e: self.fwd.failed(name, f'{type(e).__name__}: {e}')
+
+    def _ask(self, name, fn):
+        try: return fn()
+        except Exception as e: self.fwd.failed(name, f'{type(e).__name__}: {e}'); raise
+
+    def j_dvol1m(self, max_calls=40):
+        """DVOL minute by minute (Deribit deletes it after about 186 days): whole hours from the last one kept, or from the oldest it still has"""
+        now = int(time.time()); K = self.fwd._known('dvol_1m') if not os.path.exists(os.path.join(self.fwd.d, 'dvol_1m.known.json')) else FWD._load(os.path.join(self.fwd.d, 'dvol_1m.known.json'), {})
+        s = max([int(k) for k in K] + [now // 3600 * 3600 - 186 * 86400 - 3600]) + 3600; n = 0
+        while s + 3600 <= now and n < max_calls:
+            e = min(s + 16 * 3600, now // 3600 * 3600); u = f"{U['deribit']}/api/v2/public/get_volatility_index_data?currency=BTC&start_timestamp={s * 1000}&end_timestamp={e * 1000 - 1}&resolution=60"
+            j = self._ask('dvol_1m', lambda: get(u)); self._pit('dvol_1m', lambda: FWD.p_dvol_1m(j), schema=j, bf=lambda k: now - int(k) > 14 * 3600); s = e; n += 1; time.sleep(.2)
+        if s + 3600 <= now: self.next['dvol_1m'] = time.time() + 30              # still filling the past
+        return n
+
+    def j_putcall(self):
+        j = self._ask('okx_putcall', lambda: get(f"{U['okx']}/api/v5/rubik/stat/option/open-interest-volume-ratio?ccy=BTC&period=1D")); self._pit('okx_putcall', lambda: FWD.p_okx_putcall(j), schema=j); return len(j.get('data') or [])
+
+    def j_kraken(self):
+        j = self._ask('kraken_funding', lambda: get(f"{U['kraken']}/derivatives/api/v4/historicalfundingrates?symbol=PF_XBTUSD")); self._pit('kraken_funding', lambda: FWD.p_kraken_funding(j), schema=j); return len(j.get('rates') or [])
+
+    def _hl_ubtc(self): return FWD.hl_spot_name(post(f"{U['hl']}/info", dict(type='spotMeta')))
+
+    def j_vshadow(self, now=None):
+        """once a day at the decision's minute (00:05-00:30 UTC): the books of the venues the bot might one day trade on, their funding and the UBTC
+        peg. Public, keyless; a record for the venue study only"""
+        now = time.time() if now is None else now; day = time.strftime('%Y-%m-%d', time.gmtime(now)); s = self.fwd._s('venue_shadow')
+        if not 300 <= now % 86400 < 1800 or day in s['days']: return None
+        def ask():
+            nm = self._hl_ubtc(); o = dict(t=round(now, 1), hl_spot=FWD.p_hl_book(post(f"{U['hl']}/info", dict(type='l2Book', coin=nm))), hl_perp=FWD.p_hl_book(post(f"{U['hl']}/info", dict(type='l2Book', coin='BTC'))))
+            m = post(f"{U['hl']}/info", dict(type='metaAndAssetCtxs')); o['hl_funding'] = float(m[1][[x['name'] for x in m[0]['universe']].index('BTC')]['funding'])
+            o['okx_funding'] = float(get(f"{U['okx']}/api/v5/public/funding-rate?instId=BTC-USDT-SWAP")['data'][0]['fundingRate']); b = get(f"{U['okx']}/api/v5/market/books?instId=BTC-USDT&sz=50"); o['okx_spot'] = FWD.p_okx_book(b); return o, b
+        o, b = self._ask('venue_shadow', ask); self._pit('venue_shadow', lambda: [(day, o)], schema=o, bf=lambda k: False); return 1
+
+    def j_peg(self):
+        """hourly: UBTC (Hyperliquid's bridged bitcoin) against bitcoin, the dollar coin's own basis removed"""
+        def ask():
+            mid = lambda p: (lambda j: (float(j['bid']) + float(j['ask'])) / 2)(get(f"{U['bstamp']}/api/v2/ticker/{p}/"))
+            btc, usdc = mid('btcusd'), mid('usdcusd'); b = FWD.p_hl_book(post(f"{U['hl']}/info", dict(type='l2Book', coin=self._hl_ubtc()))); return dict(ubtc=b['mid'], btc=btc, usdc=usdc, bp=FWD.peg_bp(b['mid'], btc, usdc))
+        o = self._ask('ubtc_peg', ask); self._pit('ubtc_peg', lambda: [(int(time.time() // 3600 * 3600), o)], schema=o, bf=lambda k: False); return 1
+
+    def j_probe(self):
+        """once a week per stream: the oldest record its vendor still serves"""
+        now = time.time(); n = 0
+        def dvol(d): e = int((now - d * 86400) * 1000); return bool((get(f"{U['deribit']}/api/v2/public/get_volatility_index_data?currency=BTC&start_timestamp={e - 3600000}&end_timestamp={e}&resolution=60").get('result') or {}).get('data'))
+        def okx():
+            a = ''; old = now
+            for _ in range(12):
+                L = get(f"{U['okx']}/api/v5/public/funding-rate-history?instId=BTC-USDT-SWAP&limit=100" + (f'&after={a}' if a else '')).get('data') or []
+                if not L: break
+                a = min(int(x['fundingTime']) for x in L); old = a / 1000.; time.sleep(.3)
+            return (now - old) / 86400.
+        def pc(): return (now - min(int(x[0]) for x in get(f"{U['okx']}/api/v5/rubik/stat/option/open-interest-volume-ratio?ccy=BTC&period=1D")['data']) / 1000.) / 86400.
+        def kr():
+            import datetime as dt_
+            return (now - dt_.datetime.fromisoformat(get(f"{U['kraken']}/derivatives/api/v4/historicalfundingrates?symbol=PF_XBTUSD")['rates'][0]['timestamp'].replace('Z', '+00:00')).timestamp()) / 86400.
+        for name, fn in (('dvol_1m', lambda: FWD.oldest_by_halving(dvol)), ('okx_funding', okx), ('okx_putcall', pc), ('kraken_funding', kr)):
+            if not self.fwd.probe_due(name): continue
+            try: self.fwd.probe(name, fn()); n += 1
+            except Exception as e: self.fwd.failed(name, f'probe {type(e).__name__}')
+        return n
+
+    def j_alt1m(self):
+        """V0.11 S2D (X1): Binance's last four days of BTCUSDT minute closes, in memory: the reference of the price check, and the second price of the
+        shadow decision feed. Its address answers public market data only"""
+        now = int(time.time()); A = self.alt; s = max(A) - 600 if A else now - 4 * 86400
+        for _ in range(8):
+            L = get(f"{U['bapi']}/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000&startTime={s * 1000}")
+            for x in L:
+                if int(x[6]) < now * 1000: A[int(x[0]) // 1000] = float(x[4])
+            if len(L) < 1000: break
+            s = int(L[-1][0]) // 1000 + 60; time.sleep(.2)
+        for k in [k for k in A if k < now - 4 * 86400 - 3600]: A.pop(k)
+        return len(A)
+
+    def alt_minutes(self):
+        """(times, closes) of Binance's minutes held in memory, or None"""
+        A = dict(self.alt); t = sorted(A); return (np.array(t, dtype=np.int64), np.array([A[x] for x in t])) if t else None
 
     # ---------- storage ----------
     def _ff(self, k): return f'{self.dir}/funding_{k}.csv'
@@ -155,6 +264,7 @@ class Collector(threading.Thread):
             li = j.get('data') or []
             if not li: break
             for x in li: d[int(x['fundingTime'])] = float(x['fundingRate'])
+            self._pit('okx_funding', lambda: FWD.p_okx_funding(j), schema=j, bf=lambda k: time.time() - int(k) / 1000. > 2 * 86400)
             n += len(li); old = min(int(x['fundingTime']) for x in li)
             if old <= have or len(li) < 100: break
             after = old; time.sleep(.3)
@@ -188,12 +298,14 @@ class Collector(threading.Thread):
     def j_etf(self):
         a = get(f"{U['tftc']}/bitcoin-etf-flows/latest.json"); raw = get(f"{U['tftc']}/bitcoin-etf-flows/data.json", as_text=True)
         with open(f'{self.dir}/etf_flows.json', 'w', encoding='utf-8') as f: f.write(raw)
+        self._pit('etf_flows', lambda: FWD.p_etf(json.loads(raw)))
         with self.L: self.live['etf'] = {'net_usd': a.get('netFlowUsd'), 'through': a.get('updatedThrough'), 'credit': 'The Commoner Bitcoin ETF Tracker by TFTC (CC BY 4.0)'}
 
     def j_fred(self):
         for k in FRED:
             t = get(f"{U['fred']}/graph/fredgraph.csv?id={k}", as_text=True)
             with open(f'{self.dir}/fred_{k}.csv', 'w', encoding='utf-8') as f: f.write(t)
+            self._pit('fred', lambda: FWD.p_fred(k, t))
             rows = [l.split(',') for l in t.strip().splitlines()[1:]]; rows = [r for r in rows if len(r) == 2 and r[1] not in ('.', '')]
             if rows:
                 with self.L: self.live['macro'][FRED[k]] = {'date': rows[-1][0], 'value': float(rows[-1][1])}
@@ -323,6 +435,7 @@ class Collector(threading.Thread):
         """Crypto Fear & Greed index (alternative.me), daily since 2018, for round 13. Saved whole each time (a few thousand rows)."""
         j = get(f"{U['fng']}/fng/?limit=0&format=json"); rows = [(int(x['timestamp']), int(x['value']), x.get('value_classification', '')) for x in j.get('data') or []]
         if not rows: raise RuntimeError('empty')
+        self._pit('fear_greed', lambda: FWD.p_fear_greed(j), schema=j)
         d = pd.DataFrame(rows, columns=['t', 'value', 'cls']).drop_duplicates('t').sort_values('t'); p = f'{self.dir}/fear_greed.csv'; d.to_csv(p + '.tmp', index=False); os.replace(p + '.tmp', p)
         with self.L: self.live['fear_greed'] = dict(value=int(d.value.iloc[-1]), cls=d.cls.iloc[-1], date=time.strftime('%Y-%m-%d', time.gmtime(int(d.t.iloc[-1]))), since=time.strftime('%Y-%m-%d', time.gmtime(int(d.t.iloc[0]))))
         return len(d)
@@ -390,6 +503,7 @@ class Collector(threading.Thread):
             if not ok: raise
             self.cm_ok = ok; mets = ok; rows = fetch(ok)
         if not rows: return len(d)
+        self._pit('coinmetrics', lambda: FWD.p_coinmetrics(rows))
         n = pd.DataFrame(rows); n['time'] = n['time'].str[:10]; n = n[['time'] + [c for c in mets if c in n.columns]]
         for c in n.columns[1:]: n[c] = pd.to_numeric(n[c], errors='coerce')
         d = pd.concat([d, n]).drop_duplicates('time', keep='last').sort_values('time'); d.to_csv(p + '.tmp', index=False); os.replace(p + '.tmp', p)
@@ -404,7 +518,7 @@ class Collector(threading.Thread):
         """V0.11 stage 1 (FB-10, SAFE['lanes']): one lane's jobs in turn, each with its status as in stage 0; what it runs now is kept for the page"""
         while True:
             now = time.time()
-            for n, fn, per in self.jobs:
+            for n, fn, per in self.all_jobs():
                 if self.lane_of(n) != lane or now < self.next[n]: continue
                 self.next[n] = now + per; st = self.status.get(n, {}); self.running[lane] = (n, time.time())
                 try:
@@ -427,7 +541,7 @@ class Collector(threading.Thread):
             return self._lane('fast')
         while True:
             now = time.time()
-            for n, fn, per in self.jobs:
+            for n, fn, per in self.all_jobs():
                 if now < self.next[n]: continue
                 self.next[n] = now + per
                 st = self.status.get(n, {})
@@ -457,7 +571,7 @@ class Collector(threading.Thread):
         with self.L:
             o = {**self.live, 'funding_now': {k: round(v, 2) for k, v in self.live['funding_now'].items()}, 'oi': dict(self.live['oi'])}; st = dict(self.status)
         now = time.time(); rows = []
-        for n, _, per in self.jobs:
+        for n, _, per in self.all_jobs():
             s = st.get(n)
             if s is None: rows.append(dict(name=n, state='ממתין')); continue
             age = now - s['last_ok'] if s.get('last_ok') else None

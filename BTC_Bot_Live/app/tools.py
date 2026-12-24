@@ -177,7 +177,9 @@ def make_backup(home, version, include_keys=False, conf=None, record_days=None, 
             except OSError: continue
             if rel == 'config.json' and not include_keys:
                 try:
-                    c = json.loads(b.decode('utf-8')); c['telegram_token'] = ''; c['telegram_chat_id'] = ''; b = json.dumps(c, ensure_ascii=False, indent=1).encode()
+                    c = json.loads(b.decode('utf-8')); c['telegram_token'] = ''; c['telegram_chat_id'] = ''
+                    if PRIVACY_ON() and (c.get('ops') or {}).get('heartbeat_url'): c['ops']['heartbeat_url'] = ''      # V0.11 S2D (X7 S4): the heartbeat's address is a credential
+                    b = json.dumps(c, ensure_ascii=False, indent=1).encode()
                 except Exception: pass
             z.writestr(rel, b); files.append(dict(path=rel, bytes=len(b))); total += len(b)
         if include_keys:                                       # 7.8: every account's keys file (main and the others)
@@ -292,6 +294,8 @@ def apply_pending_restore(home, version, log=print):
             c = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8'))
             for k in ('telegram_token', 'telegram_chat_id'):
                 if not c.get(k) and old_conf.get(k): c[k] = old_conf[k]
+            hb_ = (old_conf.get('ops') or {}).get('heartbeat_url')
+            if hb_ and isinstance(c.get('ops'), dict) and c['ops'].get('heartbeat_url') == '': c['ops']['heartbeat_url'] = hb_      # V0.11 S2D: and its heartbeat address
             _wjson(os.path.join(home, 'config.json'), c, at_, ensure_ascii=False, indent=1)
         except Exception: pass
     was = None                                              # real trading is always off after a restore: two computers must never trade one sub-account
@@ -491,9 +495,11 @@ def _tail(b, limit):
     return head + cut[nl + 1:], True
 
 
+PRIVACY_ON = lambda: False              # V0.11 S2D (X6): the engine gives enforce.privacy here; False = stage 1
 EXPORT_DATA_OUT = {'historical': 'היסטוריית הדקות של Bitstamp: ציבורית וגדולה (מורידים אותה מחדש)', 'updates': 'עדכוני הדקות: ציבוריים',
                    'record': 'ההקלטות: נכנסת דגימה של יומיים ב-record_sample/',
-                   'hist': 'המאגר המלא של נרות הדקה ו-28 הטווחים (9.9.24): כחצי GB, נבנה מחדש מהקבצים הציבוריים; הסיכום שלו נמצא ב-state/hist28.json'}
+                   'hist': 'המאגר המלא של נרות הדקה ו-28 הטווחים (9.9.24): כחצי GB, נבנה מחדש מהקבצים הציבוריים; הסיכום שלו נמצא ב-state/hist28.json',
+                   'raw': 'התשובות הגולמיות של המקורות הציבוריים (V0.11): הערכים עצמם נמצאים ב-data/pit'}
 EXPORT_INCLUDES = ['views/: כל תצוגה שדף של הבוט קורא (כל ה-API), החשבונות, המעגל, המפעל, הלמידה, הטעויות, המרשם של המבחנים, מנוע התרחישים, מצב משימות הלמידה',
                    'files/state/: כל קובצי המצב (חשבונות, פקודות, מעגל, תחזיות, החלטות, משימות)',
                    'files/data/: כל מה שהבוט אסף וכתב (מקורות, יומן התרחישים, המפעל, הלמידה, הטווחים, האופקים, מבחני קדימה)',
@@ -523,12 +529,14 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
     """One ZIP with everything about the system for review and development: the live API views, every state file, logs,
     collected data (large files cut to their last part), settings and the code fingerprints. Keys and tokens are removed."""
     buf = io.BytesIO(); index = []; budget = int(limit_mb * 1e6); used = 0
+    by_path = getattr(scrub, 'file', None)          # V0.11 S2D (X6): the scrubber that knows by its path which file belongs to an account; None = stage 1
+    clean = by_path or (lambda rel, t: scrub(t))
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         def put(rel, b, note=''):
             nonlocal used
             z.writestr(rel, b); used += len(b); index.append(dict(path=rel, bytes=len(b), note=note))
         for k, v in extra.items():
-            try: put(f'views/{k}.json', scrub(json.dumps(v, ensure_ascii=False, indent=1, default=str)).encode())
+            try: put(f'views/{k}.json', clean(f'views/{k}.json', json.dumps(v, ensure_ascii=False, indent=1, default=str)).encode())
             except Exception as e: put(f'views/{k}.error.txt', f'{type(e).__name__}: {e}'.encode())
         files = []
         # 9.9.9: every folder the bot writes, not a list of three (9.9.8 left out data/scen, data/factory, data/learning, data/ranges,
@@ -565,8 +573,9 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
             except OSError: continue
             per = 6_000_000 if rel.startswith('data/collect') else 12_000_000
             b, cut = _tail(b, min(per, max(budget - used, 200_000)))
-            try: b = scrub(b.decode('utf-8', 'replace')).encode()
-            except Exception: pass
+            try: b = clean(rel, b.decode('utf-8', 'replace')).encode()
+            except Exception:
+                if by_path is not None: left_out.append(dict(path=rel, bytes=size, why='לא נוקה, ולכן לא נכלל')); continue      # V0.11 S2D (X6): what could not be scrubbed stays on this computer
             put(f'files/{rel}', b, 'cut: last part only' if cut else '')
             if cut: left_out.append(dict(path=rel, bytes=size, why='קובץ גדול: נכנס רק הסוף שלו'))
             if used > budget:
@@ -577,6 +586,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
             if os.path.isfile(p):
                 try:
                     c = json.load(open(p, encoding='utf-8')); c['telegram_token'] = '***' if c.get('telegram_token') else ''; c['telegram_chat_id'] = '***' if c.get('telegram_chat_id') else ''
+                    if by_path is not None: b = by_path(f, json.dumps(c, ensure_ascii=False, indent=1)); put(f'files/{f}', b.encode()); continue
                     put(f'files/{f}', json.dumps(c, ensure_ascii=False, indent=1).encode())
                 except Exception: pass
         # 7.6: a sample of the recording (the newest complete day and today), as the gzip files themselves, up to rec_mb
@@ -605,7 +615,10 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
                 if s_used + sz > 8_000_000: index.append(dict(path=f'snapshots/{f}', bytes=sz, note='not copied: over the snapshot budget of the export')); continue
                 try:
                     b = _read(q)
-                    if f.endswith('.jsonl'): b = scrub(b.decode('utf-8', 'replace')).encode()
+                    if by_path is not None:            # V0.11 S2D (X6): every line of the time machine, also of a packed day (stage 1 sent it as it was)
+                        import gzip as GZ
+                        t_ = by_path(f'state/live/{f[:-3] if f.endswith(".gz") else f}', (GZ.decompress(b) if f.endswith('.gz') else b).decode('utf-8', 'replace')); b = GZ.compress(t_.encode()) if f.endswith('.gz') else t_.encode()
+                    elif f.endswith('.jsonl'): b = scrub(b.decode('utf-8', 'replace')).encode()
                     put(f'snapshots/{f}', b, 'time machine: one line a minute plus events'); s_used += sz
                 except OSError: pass
         rl = os.path.join(home, 'state', 'restarts.log')
@@ -618,7 +631,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
                     if os.path.isfile(q): code[f'{d}/{f}'] = hashlib.sha256(open(q, 'rb').read()).hexdigest()
         put('code_sha256.json', json.dumps(code, indent=1).encode(), 'fingerprints of the code that runs, to match it to a version')
         man = dict(bot=BOT, kind='export_for_claude', version=version, created=dt.datetime.now(dt.timezone.utc).isoformat()[:19], files=len(index) + 1, mb=round(used / 1e6, 2),
-                   removed='מפתחות API, סוד, טוקן וצ׳אט של טלגרם הוסרו מכל הקבצים. מזהה תת-החשבון מוצג חלקית.',
+                   removed='מפתחות, טוקנים, מזהי חשבון ופקודה, יתרות וסכומים של החשבון ונתיבים אישיים הוסרו מכל הקבצים (***); אחוזים ומחירים נשארו. סיכום בלי יחידות: views/aggregates.json' if by_path is not None else 'מפתחות API, סוד, טוקן וצ׳אט של טלגרם הוסרו מכל הקבצים. מזהה תת-החשבון מוצג חלקית.',
                    how='לצרף את הקובץ לשיחה עם Claude. זה לא גיבוי ואי אפשר לשחזר ממנו.',
                    includes=EXPORT_INCLUDES, views=sorted(extra), not_included=[dict(path=f'data/{x}', why=EXPORT_DATA_OUT[x]) for x in EXPORT_DATA_OUT] + left_out, contents=index)
         z.writestr('PROMPT_FOR_CLAUDE.md', export_prompt(version, man))

@@ -123,6 +123,10 @@ def check(home, ctx=None):
     modes = c.get('modes') or {}
     out.append(_ok('מסחר אמיתי כבוי עד המשפט', True, ', '.join(f'{k}: {m}' for k, m in modes.items()) or 'אין חשבונות', None, level='info'))
     b = c.get('backups') or {}; out.append(_ok('גיבוי', (b.get('count') or 0) > 0, f"{b.get('count', 0)} גיבויים, אחרון {b.get('last') or '—'}", 'דף "גיבוי וייצוא": גיבוי (בלי מפתחות) לפני כל שדרוג', level='nice'))
+    if 'drill' in c:         # V0.11 stage 2 (S2D, X3 (d)): the backup was really restored, on a copy (drills.py)
+        dr = c['drill']; out.append(_ok('תרגיל שחזור', dr[0], dr[1], 'התרגיל רץ לבד פעם בחודש; אם נכשל, שלח את הפרטים מדף הבקרה', level='nice'))
+    if 'attested' in c:      # X7 S1: the owner's statement about each key
+        bad = [f'{k}: {v}' for k, (ok, v) in c['attested'].items() if not ok]; out.append(_ok('הרשאות המפתח אושרו', not bad, 'אושרו' if not bad else ' · '.join(bad), 'לאשר בדף הבקרה, בחלק "אבטחה"', level='nice'))
     routes = []
     open_ = dict(core=any(m == 'live' for m in modes.values()), harvest=c.get('harvest_mode') == 'real', margin_discovery=bool(c.get('margin_discovered')), margin=c.get('margin_stage') == 'live',
                  lev2=bool(c.get('lev2')), envelope=bool(c.get('envelope_on')), ai=bool(c.get('ai_authority')), experiment=bool(c.get('experiment')))

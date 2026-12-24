@@ -207,8 +207,13 @@ class Guardian:
         except Exception: return None
 
     def _conf(self):
-        try: return json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
+        try: c = json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
         except Exception: return {}
+        try:          # V0.11 stage 2 (S2D, X7 S4): the credentials the owner moved to secrets/ops.json (the engine reads them the same way)
+            import policy as PL, security as SEC
+            if PL.mode(c.get('enforce'), 'security') != 'off': SEC.ops_merge(self.home, c)
+        except Exception: pass
+        return c
 
     def _tg(self, text):
         if self.notify is not None: self.notify(text); return
@@ -226,6 +231,27 @@ class Guardian:
                 with open(os.path.join(self.home, 'state', 'outbox_in.jsonl'), 'a', encoding='utf-8') as f:
                     f.write(json.dumps(dict(t=round(self.clock(), 1), kind='engine', text=text), ensure_ascii=False) + '\n')
             except Exception: pass
+
+    def tripwire(self):
+        """V0.11 stage 2 (S2D, X7 S3; enforce.security): the guardian's own look at every sub-account the key can see (its own reader and its own
+        list): money or orders outside BTC and USD. A record in state/guardian.jsonl; the phone is told only when the engine has not told it
+        (the engine is down, or did not see it). It stops nothing: the HALTED of an attested account waits for the enforced states (C9a)."""
+        import policy as PL, security as SEC
+        conf = self._conf()
+        if PL.mode(conf.get('enforce'), 'security') == 'off': return None
+        now = self.clock()
+        if now - float(self.__dict__.get('_trip_t') or 0) < 600: return None
+        self._trip_t = now; T = self.__dict__.setdefault('_trip', None) or SEC.Trip(self.home, 'guardian'); self._trip = T; out = []
+        for name, d, kf in live_accounts(self.home):
+            try:
+                k = json.load(open(kf, encoding='utf-8')); seen, orders = SEC.read_all(self._api(k['key'], k['secret']), k['account_id'], now)
+            except Exception as e: self._rec(ev='trip_error', acct=name, error=type(e).__name__); continue
+            for r in T.look(name, seen, orders, now, fee_ccy=(conf.get('ops') or {}).get('fee_currencies') or []):
+                out.append(dict(r, acct=name)); self._rec(ev='trip', acct=name, level=r['level'], asset=r['asset'], what=r['what'], would='halt' if r['level'] == 'halt' else None)
+                try: eng = (json.load(open(os.path.join(self.home, 'state', 'security_trip_engine.json'), encoding='utf-8')).get(name) or {}).get('told') or {}
+                except Exception: eng = {}
+                if r['level'] != 'digest' and r['asset'] not in eng: self._tg(SEC.trip_text(name, r))
+        return out
 
     def _outbox_on(self, c):
         """engine_safety.alert_outbox as the engine reads it (V0.11 F4 fix round): config.json, and over it the value set on the safety page
@@ -496,6 +522,8 @@ def main():
         try: g.step()
         except Exception: pass
         try: g.audit()                       # V0.11 stage 2 (S2B, M6): the independent audit (enforce.headroom; records only in 'shadow')
+        except Exception: pass
+        try: g.tripwire()                    # V0.11 stage 2 (S2D, X7 S3)
         except Exception: pass
         hb = last_heartbeat(HOME)
         if g.episode is not None and hb is not None and _now() - hb > 6 * 3600: return 0          # the bot is off by choice: the guardian ends too (START_WINDOWS starts it again)

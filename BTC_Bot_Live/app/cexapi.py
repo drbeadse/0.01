@@ -334,6 +334,10 @@ class CexSpot:
     def balances(self, account):
         d = self.prv('get_my_account_status_v3', {'accountIds': [account]}) or {}; return ((d.get('balancesPerAccounts') or {}).get(account)) or {}
 
+    def all_balances(self):
+        """V0.11 S2D (X7 S3): the balances of every sub-account this key can see (the same read-only question, without naming one): {sub-account: {CUR: ...}}"""
+        d = self.prv('get_my_account_status_v3', {}) or {}; return dict(d.get('balancesPerAccounts') or {})
+
     def orders(self, account, archived=False, pair=None, client_id=None, since_ms=None):
         p = {'accountIds': [account]}
         if client_id: p = {'clientOrderId': client_id}

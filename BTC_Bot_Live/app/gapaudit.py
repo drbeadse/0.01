@@ -125,6 +125,11 @@ GATES.update(
     mon_exit_blocked=_g('יציאות לעולם לא נחסמו: יציאה לא יצאה בזמן בלי סיבה פיזית (התראה לבעלים)', 'risk', kind='note'),
     mon_exit_attempts=_g('מעקב זמנים: יותר ניסיונות יציאה ממה שהקצב מסביר (התראה, לא חסימה)', 'exchange', kind='note'),
     mon_recon=_g('התאמה מול הבורסה: הרצוי שונה ממה שיש בבורסה יותר ממנה (התראה)', 'risk', kind='note'))
+# V0.11 stage 2, batch S2D (B5, X7): what the engine's security checks would do (enforce.security_act 'shadow': lines in the ledger only)
+GATES.update(
+    would_sec_reducing=_g('(צל) אבטחה: בלי אישור הרשאות המפתח 7 ימים, החשבון היה עובר להקטנה בלבד', 'risk', kind='would'),
+    would_sec_halt=_g('(צל) אבטחה: פעילות מחוץ לביטקוין ודולר בחשבון שאושר "ביטקוין ודולר בלבד": החשבון היה נעצר', 'risk', kind='would'),
+    would_sec_refuse=_g('(צל) אבטחה: הפעלת כסף אמיתי בלי אישור הרשאות המפתח הייתה נדחית', 'risk', kind='would'))
 # V0.11 stage 2, batch S2B (B3): the collar's Bitstamp-alone variant (O7, a shadow record beside the gate's own), the velocity hold's real jump, the
 # venue ladder's episodes and its L2 alert and freeze, the fee watchdog, the jump sentinel (records only), the flow brake's and the turnover cap's
 # would-REDUCING and what M5 (d) would change in the kill switch. The gate's own codes (G_COLLAR_*, G_VELOCITY, G_STALE_QUOTE, G_FLOW,

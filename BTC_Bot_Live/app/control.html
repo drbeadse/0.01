@@ -58,6 +58,13 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <h2>מוקפא ב-V0.06, ושורת השירות היומית</h2>
 <div class="c w"><table><thead><tr><th>חלק</th><th>מצב</th><th>למה</th></tr></thead><tbody id="frz"></tbody></table><div class="m" id="frzh"></div>
 <table style="margin-top:10px"><thead><tr><th>יום</th><th>נתיב הכסף p50 / p95 (שנ')</th><th>נרות בלי החלטה</th><th>הפעלות מחדש</th><th>זיכרון (MB)</th><th>תוכנית שבוצעה תוך 60 שנ'</th><th>השלבים האיטיים (p95, שנ')</th><th>המתנה בנתיב הכסף p95 (שנ')</th></tr></thead><tbody id="slo"></tbody></table><div class="m" id="hb"></div></div>
+<h2 id="ops">התחייבויות, נתונים, תרגילים ואבטחה (V0.11)</h2>
+<div class="c w"><div class="m" id="opss">…</div>
+<div class="row"><input id="opst" maxlength="200" placeholder="מה נעשה, או מה קרה (נרשם עם &quot;טופל&quot; ועם הסיכום)" style="min-width:340px"></div>
+<table style="margin-top:8px"><thead><tr><th>התראה מיידית</th><th>מתי</th><th>פירוט</th><th></th></tr></thead><tbody id="opsp"></tbody></table>
+<table style="margin-top:8px"><thead><tr><th>ניטור הנתונים: אירועים פתוחים</th><th></th></tr></thead><tbody id="opsd"></tbody></table>
+<table style="margin-top:8px"><thead><tr><th>אבטחה</th><th>מצב</th><th>פירוט</th><th>מה לעשות</th></tr></thead><tbody id="opsc"></tbody></table>
+<div class="row" id="opsb"></div><div class="m" id="opsm"></div></div>
 <h2>מתגי הבטיחות (V0.06)</h2>
 <div class="c w"><div class="m" id="swn"></div><label><input type="checkbox" id="swall" onchange="sw()"> הצג את כל המתגים (ברירת המחדל: רק של V0.06 ומה ששונה)</label>
 <table><thead><tr><th>מתג</th><th>תחום</th><th>ברירת מחדל</th><th>עכשיו</th><th>שונה (סיבה)</th><th></th></tr></thead><tbody id="sw"></tbody></table></div>
@@ -127,6 +134,8 @@ const A={
  states_ticket:{run:c=>lp('states_ticket',{confirm:c}),runtxt:'אשר את הרישום',need:s=>!!s.wait,ask:s=>(s.block?'קודם כול, המסחר עצמו חסום עכשיו: '+s.block.why+'. האישור כאן לא מסיר את החסימה הזו. ':'')+'לנקות את הרישום של מצבי המסחר? זה רישום בלבד: שום עצירה או חסימה לא תוסר, ושום פקודה לא תישלח או תבוטל.'},
  /* V0.11 stage 2 (S2C): the approvals of the real-money routes, a sleeve stopped or started again, the answer to a harm proposal: their buttons are in the table below */
  route_approve:{link:'#rt'},sleeve_stop:{link:'#rt'},sleeve_restart:{link:'#rt'},harm_answer:{link:'#rt'},
+ /* V0.11 stage 2 (S2D): an answer that lifts a hold: its buttons are in the operations table below */
+ hold_release:{link:'#ops'},
  quarantine_keys:{link:'#inst'},
  stop_other:{link:'#inst'},
  perf_restart:{run:c=>lp('perf_restart',{confirm:c}),runtxt:'התחל למדוד מעכשיו'},
@@ -165,6 +174,7 @@ function stateText(k,s){
  if(k=='states_ticket')return (s.block?s.block.why+' (חסימה אמיתית'+(s.block.resume?'; היא מוסרת רק בשורה "'+(s.block.code=='twin'?'המשך אחרי עותק שני':'המשך אחרי עצירה')+'"':'; השורה "המשך אחרי עצירה" לא מסירה אותה')+'). ':'')+(s.wait?'הרישום ממתין לאישור שלך מ-'+new Date(s.wait.since*1000).toISOString().slice(0,16).replace('T',' ')+' UTC: '+(s.wait.why=='resume_cap'?'נגמרו החידושים האוטומטיים של היממה':'סיבה של כלל כסף הסתיימה בלי אישור שלך')+((s.wait.causes||[]).length?' ('+s.wait.causes.join(', ')+')':'')+'. רישום בלבד: שום דבר לא עצור בגללו':(s.mode=='off'?'הרישום כבוי':'הרישום לא ממתין לאישור'));
  if(k=='route_approve')return ({shadow:'צל: רישום בלבד',on:'אוכפת',off:'כבויה'}[s.mode]||s.mode||'—')+(s.need&&s.need.length?' · בלי אישור בתוקף: '+s.need.join(', '):' · כל המסלולים בכסף אמיתי מאושרים')+(s.codes&&s.codes.length?' · '+s.why:'')+(s.pending?' · '+s.pending+' ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k=='sleeve_stop'||k=='sleeve_restart')return (s.stopped&&s.stopped.length)?'עצורים: '+s.stopped.join(', '):'אין מסלול עצור';
+ if(k=='hold_release')return (s.held?(s.dq=='on'?'קניות חדשות מוחזקות: ':'צל, היו מוחזקות: ')+s.held+' ממצאים בנתונים':'אין החזקה בגלל הנתונים')+((s.why||[]).length?(s.freeze=='on'?' · שינויים שמגדילים סיכון מוקפאים':' · צל: היו מוקפאים שינויים שמגדילים סיכון'):'');
  if(k=='harm_answer')return s.waiting?s.waiting+' הצעות ממתינות':'אין הצעות';
  if(k=='rules_edit')return 'התנועה המינימלית: '+(s.mode||'—')+' · '+(s.min_move_pct==null?'—':s.min_move_pct+'%')+(s.pending?' · '+s.pending+' שינויים ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k.startsWith('margin_')&&s.exists===false)return "אין חשבון מרג'ין";
@@ -295,6 +305,19 @@ async function frz(){
   if(!(s.rows||[]).length){const tr=el('tr'),td=el('td','m','השורה הראשונה נכתבת אחרי יום מלא');td.colSpan=8;tr.appendChild(td);S.appendChild(tr)}
   const h=s.heartbeat||{};$('hb').textContent=h.url_set?('heartbeat חיצוני: מוגדר'+(h.last?(' · אחרון '+h.last.t+(h.last.ok?' (נשלח)':' (נכשל: '+h.last.error+')')):'')):'heartbeat חיצוני לא מוגדר (ops.heartbeat_url ב-config.json; ההסבר ב-INSTALL)'}catch(e){}
 }
+async function ops(){
+ const go=async(u,b,q)=>{if(q&&!confirm(q))return;const r=await p2(u,b);$('opsm').textContent=r.ok===false?(r.error||'לא נשלח'):(r.note||'נרשם');if(r.ok!==false)$('opst').value='';ops()},rel=async(on,b,q)=>{if(!on)return go('/api/slo/act',b);const c=await approve('hold_release',q);if(!c){$('opsm').textContent='בוטל, לא נשלח דבר';return}return go('/api/slo/act',{...b,confirm:c})},bt=(p,t,f,c)=>{const b=el('button',c,t);b.onclick=f;p.appendChild(b)},row=(T,c)=>{const tr=el('tr');c.forEach(x=>tr.appendChild(x));T.appendChild(tr);return tr},none=(T,n,t)=>{const d=el('td','m',t);d.colSpan=n;row(T,[d])};
+ try{const s=await (await fetch('/api/slo',{cache:'no-store'})).json(),B=s.budget,D=s.drills||{},Q=s.dq||{},F=s.feed||{};
+  $('opss').textContent=[B?'התראות מיידיות ב-12 חודשים: '+B.rates.pages+' מתוך '+B.rates.budget+' · תוכנית בזמן ב-4 שבועות: '+(B.month.pct==null?'—':B.month.pct+'% (היעד '+B.month.target+'%)'):'ההתחייבויות כבויות',D.release_why||'',(B&&B.freeze.length?(s.freeze_mode=='on'?'שינויים שמגדילים סיכון מוקפאים: ':'היה מוקפא (צל): ')+B.freeze.join('; '):''),F.days?'מקור מחיר משולב (רישום): שונה ב-'+F.differs+' מתוך '+F.days+' ימים':''].filter(x=>x).join(' · ');
+  const P=$('opsp');P.replaceChildren();((B||{}).pages||[]).slice(0,8).forEach(p=>{const d=el('td');if(!p.acted)bt(d,'טופל',()=>rel(s.freeze_mode=='on',{op:'ack',key:p.key,text:$('opst').value},'לסמן שטופל? אם ההתראה הזו מקפיאה שינויים שמגדילים סיכון, ההקפאה תוסר'));row(P,[el('td',p.over||p.again?'bad':null,p.kind+(p.n>1?' (×'+p.n+')':'')),el('td',null,p.day),el('td','wrap',p.text),d])});
+  ((B||{}).incidents||[]).filter(i=>!i.action).forEach(i=>{const d=el('td');bt(d,'כתוב סיכום',()=>rel(s.freeze_mode=='on',{op:'postmortem',key:i.key,text:$('opst').value},'לשמור את הסיכום ולהסיר את ההקפאה של שינויים שמגדילים סיכון?'));row(P,[el('td','bad','אירוע שמחכה לסיכום'),el('td',null,new Date(i.t*1000).toLocaleString('he-IL')),el('td','wrap',i.bad+' נרות בלי תוכנית בזמן'),d])});if(!P.children.length)none(P,4,'אין');
+  const U=$('opsd');U.replaceChildren();(Q.open||[]).forEach(x=>{const d=el('td');if(!x.acked)bt(d,'בדקתי, הנתון נכון',()=>rel(Q.mode=='on',{op:'dq_ok',key:x.key},'הנתון נכון? קניות חדשות יורשו שוב למרות הממצא'));row(U,[el('td','wrap',(x.he||x.k)+': '+x.what+(x.acked?' (אושר)':'')),d])});if(!U.children.length)none(U,2,Q.mode=='off'?'כבוי':'אין (מצב: '+(Q.mode=='on'?'עוצר קניות חדשות':'רישום בלבד')+')');
+  const S=await (await fetch('/api/security',{cache:'no-store'})).json(),T=$('opsc'),R=$('opsb');T.replaceChildren();R.replaceChildren();(S.rows||[]).forEach(x=>row(T,[el('td',null,x.name),el('td',x.ok===true?'ok':x.ok===false?'bad':'m',x.ok===true?'תקין':x.ok===false?'דורש טיפול':'לא נבדק'),el('td','wrap',x.detail),el('td','wrap m',x.ok===false?x.fix:'')]));if(!(S.rows||[]).length)none(T,4,'הבדיקות כבויות');
+  if(S.on){(S.accounts||[]).forEach(a=>{bt(R,'אשר הרשאות מפתח: '+a.acct,()=>go('/api/security/act',{op:'attest',acct:a.acct},a.acct+': '+S.statement+'. נכון?'),a.ok?null:'p');bt(R,(a.btc_only?'בטל':'אשר')+' "רק ביטקוין ודולר": '+a.acct,()=>go('/api/security/act',{op:'btc_only',acct:a.acct,on:!a.btc_only},a.btc_only?'לבטל את האישור?':'החשבון '+a.acct+' מחזיק רק ביטקוין ודולר, ואתה לא סוחר בו בשום דבר אחר. נכון?'));
+   Object.keys(a.told||{}).filter(k=>!(a.answers||{})[k]).forEach(k=>{bt(R,a.acct+', '+k+': זה אני',()=>go('/api/security/act',{op:'answer',acct:a.acct,asset:k,who:'me'}));bt(R,a.acct+', '+k+': זה לא אני',()=>go('/api/security/act',{op:'answer',acct:a.acct,asset:k,who:'not_me'}),'r')})});
+   bt(R,'קבעתי תקרת הוצאה אצל ספק ה-AI',()=>go('/api/security/act',{op:'ai_cap'}));if((S.move||[]).length)bt(R,'העבר פרטי גישה ל-secrets',()=>go('/api/security/act',{op:'move'},'להעביר את '+S.move.join(', ')+' מ-config.json ל-secrets/ops.json?'),'p')}
+ }catch(e){$('opss').textContent='לא נקרא'}
+}
 async function inst(){
  try{const j=await (await fetch('/api/installs',{cache:'no-store'})).json();const T=$('instt');T.replaceChildren();
   const m=[];if(j.origin)m.push(j.origin.text);(j.msgs||[]).forEach(x=>m.push(x));if(!(j.rows||[]).length)m.push('לא נמצאו התקנות נוספות.');m.push('נבדק: '+(j.checked||'—'));
@@ -318,7 +341,7 @@ async function audit(){
   const A_=$('audita');A_.replaceChildren();if(j.action_he){A_.appendChild(el('span',null,'מה לעשות: '+j.action_he+' '));
    if(j.action=='perf_restart'){const b=el('button','p','נקודת התחלה חדשה לביצועים');b.onclick=()=>act('perf_restart','run','נקודת התחלה חדשה לביצועים');A_.appendChild(b)}}}catch(e){}
 }
-load();frz();gov();sw();inst();audit();alerts();setTimeout(routes,800);setInterval(routes,30000);setInterval(alerts,30000);setInterval(audit,60000);setInterval(inst,120000);setInterval(load,15000);setInterval(frz,120000);setInterval(gov,60000);
+load();frz();ops();setInterval(ops,60000);gov();sw();inst();audit();alerts();setTimeout(routes,800);setInterval(routes,30000);setInterval(alerts,30000);setInterval(audit,60000);setInterval(inst,120000);setInterval(load,15000);setInterval(frz,120000);setInterval(gov,60000);
 </script>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/auth.js" defer></script>

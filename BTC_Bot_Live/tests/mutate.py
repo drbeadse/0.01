@@ -1182,6 +1182,51 @@ MUT = [
     ('tests/mutate.py', "    for w in " + "(5, 2):", "    for w in (5,):", 'test_v011_mutquick.py', 'המריץ המהיר: בקשת עצירה שהלכה לאיבוד לא נשלחת שוב, והניקוי של הבדיקה לא רץ'),
     ('tests/mutate.py', "                for p_, sub_ in " + "list(LIVE.items()): _end(p_, sub_)", "                pass", 'test_v011_mutquick.py', 'המריץ המהיר: בקשת עצירה מחכה לסוף הבדיקות שרצות'),
     ('tests/mutate.py', "and (_busy() or 0) >= " + "max(1, (os.cpu_count() or 1)): time.sleep(2)", "and False: time.sleep(2)", 'test_v011_mutquick.py', 'המריץ המהיר: שבירה חדשה מתחילה גם כשהמעבד עמוס'),
+    # V0.11 stage 2, batch S2D (B5): operations, data and security
+    ('slo.py', '    return all(a is not None and a <= step_limit for a in step_ages)', '    return True', 'test_v011_s2d.py', 'S2D X3: שומר החיים שולח ping בלי לבדוק שהמבצע סיים צעד תקין'),
+    ('slo.py', '        if not nl or not ns or bs < min_bad: continue', '        if not nl or not ns or bs < 1: continue', 'test_v011_s2d.py', 'S2D X3: נר מאחר אחד מצלצל'),
+    ('livebot.py', "                    n_ = getattr(self.notify, 'critical' if f_[0] == 'alert' else 'digest', None)", "                    n_ = getattr(self.notify, 'digest', None)", 'test_v011_s2d.py', 'S2D X3: החלטה יומית שלא בוצעה נבלעת בסיכום במקום להתריע'),
+    ('livebot.py', "                if f_ and self._en('slo') != 'off':", '                if f_:', 'test_v011_s2d.py', 'S2D X3: enforce.slo כבוי ועדיין מתריעים על החלטה מאחרת'),
+    ('slo.py', '            if not live: self._save(); return out\n', '', 'test_v011_s2d.py', 'S2D X3: עצירה של הבעלים נרשמת כתקלה (אירוע, תקציב)'),
+    ('slo.py', "r = self.st['hours' if live else 'idle'].setdefault(h, [0, 0])", "r = self.st['hours'].setdefault(h, [0, 0])", 'test_v011_s2d.py', 'S2D X3: נרות מזמן העצירה אוכלים את תקציב השגיאות'),
+    ('slo.py', 'burn(rows, t, max(tgt, 1e-9), BURN_PAGE, mb, bar_s)', 'burn(rows, t, max(tgt, base), BURN_PAGE, mb, bar_s)', 'test_v011_s2d.py', 'S2D X3: היעד לומד מתקלה ארוכה ומשתיק את ההתראה הבאה'),
+    ('slo.py', '            if kind not in PAGE: self.note(kind, key, text); return dict(sent=False, digest=True)\n', '', 'test_v011_s2d.py', 'S2D X3: סוג שלא מורשה לצלצל מצלצל'),
+    ('slo.py', "            if same and now - float(same[-1]['last']) < 86400.:", '            if False:', 'test_v011_s2d.py', 'S2D X3: אותו אירוע מצלצל שוב ושוב'),
+    ('slo.py', '        if send: self.page_(kind, t)', '        if send and not over: self.page_(kind, t)', 'test_v011_s2d.py', 'S2D X3: תקציב ההתראות בולע התראה'),
+    ('slo.py', "            if self.st['told'].get('digest') == today: return None\n", '', 'test_v011_s2d.py', 'S2D X3: הסיכום היומי נשלח שוב ושוב'),
+    ('slo.py', "if i.get('need') and not i.get('action')]", 'if False]', 'test_v011_s2d.py', 'S2D X3: אירוע גדול בלי סיכום לא מקפיא העלאת סיכון'),
+    ('drills.py', '    if not r.get(\'ok\'): return False, f"תרגיל השחזור האחרון ({r.get(\'day\')}) נכשל: {r.get(\'why\')}"\n', '', 'test_v011_s2d.py', 'S2D X8: בדיקת השחרור מתעלמת מתרגיל שנכשל'),
+    ('drills.py', "    if now - float(r['t']) > max_days * 86400.: return False", '    if False: return False', 'test_v011_s2d.py', 'S2D X8: תרגיל ישן פותח שחרור'),
+    ('dqmon.py', 'np.all(X[1:] == X[:-1], axis=1)', '(X[1:, 3] == X[:-1, 3])', 'test_v011_s2d.py', 'S2D X1: בדיקת הנתון החוזר משווה רק את מחיר הסגירה'),
+    ('dqmon.py', 'rolling(w, min_periods=w // 2).median().shift(1).values; dev = np.abs(lr - med)', 'rolling(w, min_periods=w // 2).median().values; dev = np.abs(lr - med)', 'test_v011_s2d.py', 'S2D X1: הדקה הנבדקת נמצאת בתוך החציון שלה'),
+    ('dqmon.py', "            if r['t0'] < t1 and r['t1'] >= t0: out.append(r)", '            out.append(r)', 'test_v011_s2d.py', 'S2D X1: קטע שנפסל מחוץ לטווח נספר בכיול'),
+    ('dqmon.py', "if h and mode == 'on' else None)", 'if h else None)', 'test_v011_s2d.py', 'S2D X1: ניטור הנתונים בצל חוסם כניסות'),
+    ('livebot.py', "x.get('k') in eo_ + ('dq_monitor',))): return False", "x.get('k') in eo_)): return False", 'test_v011_s2d.py', 'S2D X1: ממצא בנתונים מעכב יציאה'),
+    ('livebot.py', "            if mo_: bl = [x for x in bl if not (isinstance(x, dict) and x.get('k') == 'dq_monitor')]\n", '', 'test_v011_s2d.py', 'S2D X1: ממצא בנתונים עוצר גם מכירות'),
+    ('dqmon.py', '    if canonical_hash([a]) == canonical_hash([b]): return True, []\n', '    return True, []\n', 'test_v011_s2d.py', 'S2D D10.5: שדה שהשתנה אחרי ההחלטה לא מתגלה'),
+    ('dqmon.py', '    for ln in sorted(json.dumps(canon(r), sort_keys=True, ensure_ascii=False, default=str) for r in records):', '    for ln in (json.dumps(canon(r), sort_keys=True, ensure_ascii=False, default=str) for r in records):', 'test_v011_s2d.py', 'S2D D10.5: סדר הגעה אחר נראה כשינוי'),
+    ('dqmon.py', '    if not weight or bn is None or not len(bn[0]): return float(c[i]), False', '    if bn is None or not len(bn[0]): return float(c[i]), False', 'test_v011_s2d.py', 'S2D D11.2: משקל 0 ל-Binance לא מחזיר את Bitstamp'),
+    ('dqmon.py', "    if name in ('spx', 'dxy', 'vix', 'fred'): return z(_bday(d))", "    if name in ('spx', 'dxy', 'vix', 'fred'): return z(d)", 'test_v011_s2d.py', 'S2D D13.3: ערך של FRED נקרא ביום שלו'),
+    ('dqmon.py', "'top_vs_crowd', 'onchain', 'mvrv', 'exflow'): return z(d + dt.timedelta(days=2))", "'top_vs_crowd', 'onchain', 'mvrv', 'exflow'): return z(d)", 'test_v011_s2d.py', 'S2D D13.3: נתון יומי של Binance נקרא לפני שפורסם'),
+    ('engine.py', " and hold_lifts(op_,k_) and not consent_ok('hold_release',b): return", ' and False: return', 'test_v011_s2d.py', 'S2D X1: שחרור החזקה בלי אישור של הבעלים'),
+    ('engine.py', "    if op_=='dq_ok': return EN('dq')=='on' and any(", "    if op_=='dq_ok': return any(", 'test_v011_s2d.py', 'S2D X1: בצל נדרש אישור למרות ששום דבר לא מוחזק'),
+    ('forward.py', "with open(os.path.join(self.d, name + '.jsonl'), 'a', encoding='utf-8')", "with open(os.path.join(self.d, name + '.jsonl'), 'w', encoding='utf-8')", 'test_v011_s2d.py', 'S2D X5: pit_append דורס את הערך הקודם'),
+    ('forward.py', "            if o: r['rev_of'] = o[1]; rev += 1\n            else: new += 1", '            new += 1', 'test_v011_s2d.py', 'S2D X5: ערך שתוקן לא אומר מה הוא מתקן'),
+    ('forward.py', '        if K is None: K = self._known(name) ', '        if K is None: K = {} ', 'test_v011_s2d.py', 'S2D X5: אינדקס שאבד כותב הכול פעמיים'),
+    ('recorder.py', "            if AGG['first'] and not self.kept_small(d, today): continue ", '            if False: continue ', 'test_v011_s2d.py', 'S2D X5: יום נמחק לפני שהשורות הקבועות שלו נכתבו'),
+    ('recorder.py', '            if self.size_gb(now) <= budget and d >= time.strftime(', '            if False and d >= time.strftime(', 'test_v011_s2d.py', 'S2D X5: רצפת הדיסק מוחקת את השבוע האחרון'),
+    ('privacy.py', "        try: self.n['line'] += 1; return self.balances(self.secrets_(t))", "        if ' warning ' in t: return t\n        try: self.n['line'] += 1; return self.balances(self.secrets_(t))", 'test_v011_s2d.py', 'S2D X6: רמת warning עוברת בלי ניקוי'),
+    ('privacy.py', "        except Exception: self.n['refused'] += 1; return REFUSED\n\n    def walk", '        except Exception: return t\n\n    def walk', 'test_v011_s2d.py', 'S2D X6: שורה שהניקוי שלה נכשל יוצאת כמו שהיא'),
+    ('privacy.py', "    t = unicodedata.normalize('NFKC', str(text or ''))", "    t = str(text or '')", 'test_v011_s2d.py', 'S2D X6: אותיות מתחזות בכותרת'),
+    ('engine.py', "                if PRVC['sig'].get(x_.name)==g_: continue\n", "                if PRVC['sig'].get(x_.name): continue\n", 'test_v011_s2d.py', 'S2D X6: מפתח שהוחלף עכשיו לא מוסתר'),
+    ('engine.py', "with PRVC['l']: PRVC['v']=PRVC['v']|{str(v_)", "with PRVC['l']: PRVC['v']=frozenset()|{str(v_)", 'test_v011_s2d.py', 'S2D X6: מפתח שהוחלף מפסיק להיות מוסתר'),
+    ('security.py', '        for sub, B in sorted((seen or {}).items()):\n', '        for sub, B in sorted((seen or {}).items())[:1]:\n', 'test_v011_s2d.py', 'S2D X7: S3 לא רואה תתי-חשבון נוספים'),
+    ('security.py', "            lv = 'halt' if only else 'digest'", "            lv = 'halt' if True else 'digest'", 'test_v011_s2d.py', 'S2D X7: S3 פועל על חשבון שהבעלים לא אישר'),
+    ('security.py', "first = A['allow'] is None; out = []", 'first = False; out = []', 'test_v011_s2d.py', 'S2D X7: המבט הראשון כבר מתריע'),
+    ('engine.py', "(('t','source','he','severity') if EN('security')!='off' else ('t','source','he','severity','title'))", "('t','source','he','severity','title')", 'test_v011_s2d.py', 'S2D X7: S11 מעביר כותרות למוח ה-AI'),
+    ('livebot.py', "self.st.get('mode') == 'live' and self._en('security') != 'off' and self.clock() - float(getattr(self, '_t401', 0) or 0) > 86400:", "self.st.get('mode') == 'live' and self._en('security') != 'off':", 'test_v011_s2d.py', 'S2D X7: 401 מצלצל בכל צעד'),
+    ('livebot.py', "            try: f_ and f_('money', f'🔐 הבורסה דוחה", "            try: None and f_('money', f'🔐 הבורסה דוחה", 'test_v011_s2d.py', 'S2D X7: מפתח שנדחה (401) לא מגיע לבעלים'),
+    ('guardian.py', "                if r['level'] != 'digest' and r['asset'] not in eng: self._tg(", "                if r['level'] != 'digest': self._tg(", 'test_v011_s2d.py', 'S2D X7: השומר חוזר על מה שהמנוע כבר אמר'),
 ]
 
 
@@ -1309,7 +1354,7 @@ def _copy(d):
     shutil.copytree(os.path.join(ROOT, 'frozen'), os.path.join(d, 'frozen'), ignore=shutil.ignore_patterns('__pycache__'))
     # V0.11 (MB1B): and tools/ (the CI bots and the harness's temporary root), so the bots' own entries break a copy and their self-tests run
     if os.path.isdir(os.path.join(ROOT, 'tools')): shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(d, 'tools'), ignore=shutil.ignore_patterns('__pycache__'))
-    for c_ in ('HISTORY.cmd', 'ROLLBACK.cmd', 'UPGRADE.cmd'):        # F4 fix round: ROLLBACK.cmd and UPGRADE.cmd too (the F4 tests read them)
+    for c_ in ('HISTORY.cmd', 'ROLLBACK.cmd', 'UPGRADE.cmd', 'PRIVACY.txt', 'requirements.txt'):        # F4 fix round: ROLLBACK.cmd and UPGRADE.cmd too (the F4 tests read them); V0.11 S2D: the two documents its tests read
         if os.path.exists(os.path.join(ROOT, c_)): shutil.copy(os.path.join(ROOT, c_), d)
 
 
