@@ -360,13 +360,14 @@ def fx8():
     E.VC.E.clear(); sw('view_ttl', {p: .3 for p in HEAVY})
     for p in HEAVY: get(p, ua='btc-bot-export')
     wait_idle(60); time.sleep(.4)
-    bars = []
+    bars = []; bg = [0]
     def bar_loop():
-        for _ in range(8): t_ = time.time(); req('GET', '/api/bar'); bars.append(time.time() - t_); time.sleep(.1)
-    tb = threading.Thread(target=bar_loop); tb.start(); new = browser(list(HEAVY) + ['/api/goal']); tb.join(60); wait_idle(60)
+        for _ in range(8): t_ = time.time(); req('GET', '/api/bar'); bars.append(time.time() - t_); bg[0] = max(bg[0], sum(1 for v in E.VC.view()['views'].values() if v['computing'])); time.sleep(.1)
+    tb = threading.Thread(target=bar_loop); tb.start(); new = browser(list(HEAVY) + ['/api/goal', '/api/bar']); bar_new = new[(6, '/api/bar')]; tb.join(60); wait_idle(60)      # the same page as before, with the same six connections
     lim = max(1., .5 * bar_old)                                  # one second, or on a machine so busy that the queued answer took longer than two seconds, half of that answer
-    check(f'FX-8a. CPU-bound views (pure Python, about 0.8 s each, the interpreter lock passed every 5 ms): stage 0 queues /api/bar behind them ({bar_old:.1f} s); with the cache /api/bar answers '
-          f'while two of them compute in the background (the slowest of 8: {max(bars):.2f} s, allowed {lim:.1f} s)', bar_old >= 1. and max(bars) < lim, (round(bar_old, 2), [round(b, 2) for b in bars]))
+    check(f'FX-8a. CPU-bound views (pure Python, about 0.8 s each, the interpreter lock passed every 5 ms): stage 0 queues /api/bar behind them ({bar_old:.1f} s); with the cache the same page gets /api/bar after '
+          f'{bar_new:.2f} s, while {bg[0]} of them compute in the background (asked alone 8 times, the slowest {max(bars):.2f} s; allowed {lim:.1f} s)', bar_old >= 1. and bar_new < lim and max(bars) < lim and bg[0] >= 1,
+          (round(bar_old, 2), round(bar_new, 2), bg[0], [round(b, 2) for b in bars]))
     sw('view_ttl', None); real_views(); E.VC.E.clear()
     bl = (E.sysinfo() or {}).get('bar_latency') or {}
     check('FX-8b. each /api/bar answer is recorded from the accepted connection to the answer (sysinfo bar_latency: p50, p95, the slowest and what ran then)',
