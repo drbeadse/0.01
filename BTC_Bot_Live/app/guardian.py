@@ -175,6 +175,9 @@ def risky(o):
     return cid.startswith('bl') and side == 'BUY' and is_open(o)
 
 
+FIXED_TEXT = '🛡 השומר של הבוט מצא תקלה במסחר בכסף אמיתי וטיפל בה. הפרטים לא נכללים כאן, כי מנקה הטקסט לא פעל. פתח את דף הבקרה, ובדוק את הפקודות באתר הבורסה.'
+
+
 class Guardian:
     def __init__(self, home=HOME, cfg=None, api_factory=None, notify=None, clock=_now):
         self.home = home; self.cfg = dict(DEF); self.cfg.update({k: v for k, v in (cfg or {}).items() if k in DEF}); self.clock = clock
@@ -207,17 +210,61 @@ class Guardian:
         except Exception: return None
 
     def _conf(self):
+        """the settings as the engine reads them (V0.11 S2D fix round): config.json, over it the enforce keys changed on the page
+        (state/enforce_set.json, for every key the guardian uses), and over it the credentials of secrets/ops.json, which are read whenever that
+        file exists (where they are kept is not a check). A page's file that cannot be read: the configured values, and one record"""
         try: c = json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
-        except Exception: return {}
+        except Exception: c = {}
+        if not isinstance(c, dict): c = {}
+        p = os.path.join(self.home, 'state', 'enforce_set.json')
+        try:
+            import policy as PL
+            if os.path.exists(p):
+                try:
+                    with open(p, encoding='utf-8') as f: s = {k: x['v'] for k, x in json.load(f).items() if k in PL.ENFORCE and isinstance(x, dict) and 'v' in x}
+                    c['enforce'] = dict(c.get('enforce') if isinstance(c.get('enforce'), dict) else {}, **s); self._set_bad = False
+                except Exception as e:
+                    if not self.__dict__.get('_set_bad'): self._set_bad = True; self._rec(ev='enforce_set_unreadable', error=type(e).__name__, he='המתגים שנקבעו בדף לא נקראו: בתוקף הערכים של config.json')
+        except Exception: pass
         try:          # V0.11 stage 2 (S2D, X7 S4): the credentials the owner moved to secrets/ops.json (the engine reads them the same way)
-            import policy as PL, security as SEC
-            if PL.mode(c.get('enforce'), 'security') != 'off': SEC.ops_merge(self.home, c)
+            import security as SEC
+            SEC.ops_merge(self.home, c)
         except Exception: pass
         return c
 
+    def _clean(self, text, c):
+        """V0.11 S2D fix round (X6): what the guardian sends or hands to the engine's outbox goes through the scrubber (privacy.py), as the engine's
+        messages do. A critical message always goes out: when the scrubber cannot be loaded or fails, a fixed sentence without details goes instead"""
+        try:
+            import policy as PL
+            if PL.mode(c.get('enforce'), 'privacy') == 'off': return text
+        except Exception: pass
+        try:
+            import privacy as PRV
+            def known():
+                out = [c.get('telegram_token'), c.get('telegram_chat_id'), (c.get('ops') or {}).get('heartbeat_url')]
+                for x in os.scandir(os.path.join(self.home, 'secrets')):
+                    if not x.name.endswith('.json'): continue
+                    try:
+                        with open(x.path, encoding='utf-8') as f: o = json.load(f)
+                        out += [str(v) for v in (o.values() if isinstance(o, dict) else ()) if isinstance(v, (str, int)) and not isinstance(v, bool) and len(str(v)) > 5]
+                    except Exception: continue
+                return out
+            def amounts():
+                out = []
+                for _, d, _ in live_accounts(self.home):
+                    try:
+                        with open(os.path.join(d, 'state.json'), encoding='utf-8') as f: s = json.load(f)
+                        out += [s.get('start_equity'), (s.get('core') or {}).get('btc'), (s.get('headroom_pub') or {}).get('equity')]
+                    except Exception: continue
+                return out
+            P = PRV.Privacy(self.home, known=known, amounts=amounts); t = P.report(text)
+            return FIXED_TEXT if t == PRV.REFUSED else t
+        except Exception: return FIXED_TEXT
+
     def _tg(self, text):
+        c = self._conf(); text = self._clean(text, c); ok = False
         if self.notify is not None: self.notify(text); return
-        c = self._conf(); ok = False
         if c.get('telegram_token') and c.get('telegram_chat_id'):
             try:
                 import urllib.request
@@ -234,8 +281,8 @@ class Guardian:
 
     def tripwire(self):
         """V0.11 stage 2 (S2D, X7 S3; enforce.security): the guardian's own look at every sub-account the key can see (its own reader and its own
-        list): money or orders outside BTC and USD. A record in state/guardian.jsonl; the phone is told only when the engine has not told it
-        (the engine is down, or did not see it). It stops nothing: the HALTED of an attested account waits for the enforced states (C9a)."""
+        list): money or orders outside BTC and USD. A record in state/guardian.jsonl; the phone is told, at most once an hour for each asset, only
+        when the engine has not told about it in that hour (the engine is down, or did not see it). It stops nothing: the HALTED of an attested account waits for the enforced states (C9a)."""
         import policy as PL, security as SEC
         conf = self._conf()
         if PL.mode(conf.get('enforce'), 'security') == 'off': return None
@@ -244,13 +291,13 @@ class Guardian:
         self._trip_t = now; T = self.__dict__.setdefault('_trip', None) or SEC.Trip(self.home, 'guardian'); self._trip = T; out = []
         for name, d, kf in live_accounts(self.home):
             try:
-                k = json.load(open(kf, encoding='utf-8')); seen, orders = SEC.read_all(self._api(k['key'], k['secret']), k['account_id'], now)
+                k = json.load(open(kf, encoding='utf-8')); seen, orders = SEC.read_all(self._api(k['key'], k['secret']), k['account_id'], now, T.since(name, now))
             except Exception as e: self._rec(ev='trip_error', acct=name, error=type(e).__name__); continue
             for r in T.look(name, seen, orders, now, fee_ccy=(conf.get('ops') or {}).get('fee_currencies') or []):
                 out.append(dict(r, acct=name)); self._rec(ev='trip', acct=name, level=r['level'], asset=r['asset'], what=r['what'], would='halt' if r['level'] == 'halt' else None)
-                try: eng = (json.load(open(os.path.join(self.home, 'state', 'security_trip_engine.json'), encoding='utf-8')).get(name) or {}).get('told') or {}
+                try: eng = (json.load(open(os.path.join(self.home, 'state', 'security_trip_engine.json'), encoding='utf-8')).get(name) or {}).get('msg') or {}
                 except Exception: eng = {}
-                if r['level'] != 'digest' and r['asset'] not in eng: self._tg(SEC.trip_text(name, r))
+                if r.get('tell') and not (r['asset'] and 0 <= now - float(eng.get(r['asset']) or 0) < SEC.MSG_S): self._tg(SEC.trip_text(name, r))      # the engine told about this asset within the hour: not twice
         return out
 
     def _outbox_on(self, c):

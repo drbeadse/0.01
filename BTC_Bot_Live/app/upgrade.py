@@ -8,7 +8,7 @@ Three ways, all keep keys only on this computer and never print them:
 1. In place (UPGRADE.cmd, recommended): the new version's program files are copied over the old folder. state/, data/, learn/,
    secrets/ and config.json stay where they are, so accounts, history, recordings and keys continue. The old program files are
    kept in app_before_<version>/ for a way back. The running bot is asked to stop first.
-2. Import keys (button on the live page): copies secrets/cex_keys*.json from an earlier folder the bot found by itself.
+2. Import keys (button on the live page): copies secrets/cex_keys*.json (and secrets/ops.json: Telegram and the heartbeat) from an earlier folder the bot found by itself.
 3. Move history (button on the live page): on the next start the earlier folder's state/ and learn/ (and the small data files)
    are copied here; this folder's own state is kept aside in state_before_migrate_<time>/. Real-money trading starts OFF after a
    move, like after a restore.
@@ -229,7 +229,7 @@ def twins_check(home, installs=None):
 def import_keys(home, src, overwrite=False):
     """Copies the key files of an earlier install. Returns the file names copied (never their content)."""
     os.makedirs(os.path.join(home, 'secrets'), exist_ok=True); done = []; skipped = []
-    for p in glob.glob(os.path.join(src, 'secrets', 'cex_keys*.json')):
+    for p in sorted(glob.glob(os.path.join(src, 'secrets', 'cex_keys*.json'))) + [p for p in (os.path.join(src, 'secrets', 'ops.json'),) if os.path.isfile(p)]:      # V0.11 S2D fix round: the alerts' and the heartbeat's details too
         n = os.path.basename(p); dst = os.path.join(home, 'secrets', n)
         if os.path.exists(dst) and not overwrite: skipped.append(n); continue
         shutil.copy2(p, dst + '.tmp'); os.replace(dst + '.tmp', dst)

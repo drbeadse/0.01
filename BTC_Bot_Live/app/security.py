@@ -5,7 +5,9 @@ check would refuse or stop, default shadow: written down, nothing changes).
       of the key's file. Without it a new real-money activation WOULD be refused, and after 7 days a live account WOULD be reducing-only.
   S3  the tripwire: money or orders outside BTC and USD in ANY sub-account the key can see. On an account the owner attested as "BTC and USD
       only" it WOULD stop the account; on another it asks "was this you?" and says how to revoke the key. What stood there when it was switched
-      on is its list; what the owner confirmed goes to the daily digest. A stolen Trade key can empty an account through a thin pair.
+      on is its list (told, never taken in silence). Every new movement goes to the phone, at most one message an hour about each asset or pair,
+      until the owner answered "this was me" for it: only then it is a line of the daily summary. No answer and "not me" are never silence.
+      A stolen Trade key can empty an account through a thin pair.
   S4  credentials only in secrets/ (Telegram's token and chat, the heartbeat address)      S5  who may read secrets/      S6  not run as administrator
   S7  the install list has hashes    S8  what is installed is what the list names    S9  the installed files are the ones that were installed
   S10 a spending cap at the AI provider, stated by the owner; without it the supervisor and the brain WOULD stay off
@@ -16,6 +18,9 @@ rights only), never tries a Funds call, and never holds an exit. Stdlib only."""
 import base64, hashlib, json, os, re, subprocess, sys, time
 
 FILE = os.path.join('state', 'security.json')
+MSG_S = 3600.                # S3: at most one phone message an hour about one asset or pair (what came in between is in the next one)
+BACK_S = 7 * 86400.          # S3: finished orders are read from the last look on, at most this far back (what the exchange's list is asked for)
+OVERLAP_S = 600.             # and a little before it (an order that was created while the last look was being read)
 OWN = ('BTC', 'USD')
 STATEMENT = 'למפתח יש רק הרשאות קריאה ומסחר (Read, Trade), מוגדרת לו רשימת כתובות IP, ואין לו הרשאת כספים (Funds)'
 REVOKE = 'אם זה לא אתה: היכנס לבורסה ← הגדרות ← API, ומחק את המפתח של הבוט עכשיו; אחר כך החלף סיסמה ובדוק את רשימת המשיכות.'
@@ -84,32 +89,52 @@ def _f(x):
 
 class Trip:
     """one reader's memory (the engine's and the guardian's are apart: neither trusts the other's): what stood in each sub-account when it first
-    looked, and what it already told"""
+    looked, what it already told and when, and what waits for the hour's next message. The file has the copy before it beside it (.bak): an
+    unreadable file is told and the copy is used; when neither can be read, the new list is told as one"""
     def __init__(self, home, who='engine'):
-        self.home = home; self.path = os.path.join(home, 'state', f'security_trip_{who}.json'); self.st = {}
+        self.home = home; self.path = os.path.join(home, 'state', f'security_trip_{who}.json'); self.st = {}; self.bad = None
+        a = self._read(self.path); b = self._read(self.path + '.bak') if a is None or a is False else None
+        if a: self.st = a
+        elif b: self.st = b; self.bad = 'bak'
+        elif a is False or b is False: self.bad = 'lost'
+
+    @staticmethod
+    def _read(p):
+        """the memory in a file; None: there is none; False: it is there and cannot be read"""
+        if not os.path.exists(p): return None
         try:
-            with open(self.path, encoding='utf-8') as f: o = json.load(f)
-            if isinstance(o, dict): self.st = o
-        except Exception: pass
+            with open(p, encoding='utf-8') as f: o = json.load(f)
+            return o if isinstance(o, dict) and all(isinstance(x, dict) and isinstance(x.get('allow'), dict) for x in o.values()) and o else False
+        except Exception: return False
 
     def save(self):
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True); tmp = self.path + '.tmp'
-            with open(tmp, 'w', encoding='utf-8') as f: json.dump(self.st, f, ensure_ascii=False)
+            with open(tmp, 'w', encoding='utf-8') as f: json.dump(self.st, f, ensure_ascii=False); f.flush(); os.fsync(f.fileno())
+            if self._read(self.path): os.replace(self.path, self.path + '.bak')          # only a file that can be read becomes the copy
             os.replace(tmp, self.path)
         except Exception: pass
 
+    def since(self, acct, now):
+        """how many seconds back the finished orders are read: from the last look on, at most seven days"""
+        t = _f((self.st.get(acct) or {}).get('t')); return BACK_S if not t else min(BACK_S, max(0., now - t) + OVERLAP_S)
+
     def look(self, acct, seen, orders, now, fee_ccy=(), dust=1e-6, o=None):
         """seen: {sub-account: {CUR: {balance}}} of EVERY sub-account the key sees; orders: [(sub-account, order)] open and lately finished.
-        Returns [dict(key, what, level)]: level 'halt' (attested as BTC and USD only: the account would stop), 'ask' (the first time: was this
-        you?), 'digest' (an asset or a pair the owner already confirmed). The first look of an account only takes its list."""
-        o = o or load(self.home); A = self.st.setdefault(acct, dict(allow=None, told={}, orders=[], t=None)); first = A['allow'] is None; out = []; own = set(OWN) | {str(c).upper() for c in fee_ccy}
+        Returns [dict(key, asset, what, level, tell, say)]. level: 'halt' (attested as BTC and USD only: the account would stop), 'ask' (was this
+        you?), 'digest' (the owner answered "me" for this asset or pair), 'memory' (this reader's own file). tell: a message to the phone, at
+        most one an hour for each asset or pair until the answer is "me"; say: its text, with what waited since the last one. The first look of
+        an account takes its list, and says so."""
+        o = o or load(self.home); A = self.st.setdefault(acct, {}); A.update({k: v for k, v in dict(allow=None, told={}, orders=[], t=None, msg={}, wait={}).items() if k not in A})
+        first = A['allow'] is None; out = []; own = set(OWN) | {str(c).upper() for c in fee_ccy}; new = {}
         allow = A['allow'] = A['allow'] or {}; ans = o['answers'].get(acct) or {}; only = acct in o['btc_only']
+        def level(asset): return 'digest' if ans.get(asset) == 'me' else 'halt' if only else 'ask'
         def hit(k, asset, what):
             """one new thing about an asset or a pair"""
-            lv = 'halt' if only else 'digest' if ans.get(asset) == 'me' else 'ask' if asset not in A['told'] else 'digest'
-            A['told'].setdefault(asset, round(now)); out.append(dict(key=k, asset=asset, what=what, level=lv))
+            A['told'].setdefault(asset, round(now)); r = dict(key=k, asset=asset, what=what, level=level(asset), tell=False, say=None, answer=ans.get(asset)); out.append(r); new.setdefault(asset, []).append(r)
         for sub, B in sorted((seen or {}).items()):
+            if B and not first:              # a coin that stood in the list and is gone from the answer: its balance is zero
+                B = dict({k.split('|', 1)[1]: 0. for k, v in allow.items() if k.startswith(f'{sub}|') and _f(v) and k.split('|', 1)[1] not in {str(c).upper() for c in B}}, **B)
             for cur, x in sorted((B or {}).items()):
                 c = str(cur).upper(); v = _f(x.get('balance') if isinstance(x, dict) else x); k = f'{sub}|{c}'
                 if c in own: continue
@@ -117,16 +142,29 @@ class Trip:
                 w = _f(allow.get(k))
                 if abs(v - w) <= max(dust, 1e-9 * abs(w)): continue
                 allow[k] = v; hit(k, c, f"{c}: היתרה {'עלתה' if v > w else 'ירדה'}" if w else f'{c}: מטבע שלא היה בחשבון')
-        ids = set(A['orders'])
+        ids = set(A['orders']); pairs = set()
         for sub, r in orders or []:
             p = r.get('pair') or (f"{r.get('currency1')}-{r.get('currency2')}" if r.get('currency1') else None); i = str(r.get('orderId') or r.get('clientOrderId') or '')
             if not p or p == 'BTC-USD' or not i or i in ids: continue
-            ids.add(i); A['orders'] = (A['orders'] + [i])[-400:]
+            ids.add(i); A['orders'] = (A['orders'] + [i])[-400:]; pairs.add(p)
             if not first: hit(f'{sub}|{p}', p, f"פקודת {'קנייה' if str(r.get('side')).lower() == 'buy' else 'מכירה'} בצמד {p}")
+        for asset in sorted(set(new) | set(A['wait'])):
+            W = A['wait'].get(asset) or dict(n=0, what=[]); R = new.get(asset) or []; W = dict(n=W['n'] + len(R), what=list(dict.fromkeys(W['what'] + [r['what'] for r in R]))[-4:]); lv = level(asset)
+            if lv != 'digest' and 0 <= now - _f(A['msg'].get(asset)) < MSG_S: A['wait'][asset] = W; continue          # within the hour: it waits for the next message
+            A['wait'].pop(asset, None); say = '; '.join(W['what']) + (f" ({W['n']} תנועות מאז ההודעה הקודמת)" if W['n'] > 1 else '')
+            if not R: R = [dict(key=f'wait|{asset}', asset=asset, what=say, level=lv, answer=ans.get(asset), late=True)]; out += R
+            R[0].update(tell=lv != 'digest', say=say)
+            if lv != 'digest': A['msg'][asset] = int(now)          # never a time to come
+        L = sorted({k.split('|', 1)[1] for k, v in allow.items() if _f(v)}) + sorted(pairs)
+        if self.bad == 'bak' or self.bad and first:
+            out.insert(0, dict(key='memory', asset='', level='memory', tell=True, what='קובץ הזיכרון של הבדיקה לפעילות זרה לא נקרא. ' + ('הבדיקה ממשיכה מהעותק הטוב האחרון' if self.bad == 'bak' else
+                               'גם העותק שלו לא נקרא, ולכן הרשימה נלקחה מחדש ממה שיש בחשבון עכשיו: ' + (', '.join(L) or 'רק ביטקוין ודולר') + '. אם משהו מזה לא שלך, בדוק את החשבון')))
+        elif first: out.insert(0, dict(key='list', asset='', level='digest', tell=False, what='נלקחה הרשימה של מה שכבר יש בחשבון, חוץ מביטקוין ודולר: ' + (', '.join(L) or 'אין')))
+        if not first or self.bad == 'bak': self.bad = None          # 'lost': every account's new list is told, each at its first look
         A['t'] = round(now); self.save(); return out
 
 
-def read_all(api, acct_id, now, since_s=3600.):
+def read_all(api, acct_id, now, since_s=BACK_S):
     """the exchange's answer for S3 with this key: every sub-account it can see (their balances and their orders, every pair). Reading only"""
     seen = api.all_balances() or {}
     if acct_id not in seen: seen[acct_id] = api.balances(acct_id) or {}
@@ -137,14 +175,16 @@ def read_all(api, acct_id, now, since_s=3600.):
 
 
 def answer(home, acct, asset, who, now=None):
-    """the owner's answer to "was this you?": 'me' = later activity in it goes to the digest; 'not_me' = the revoke steps, kept"""
+    """the owner's answer to "was this you?": 'me' = later activity in it goes to the digest; 'not_me' = the revoke steps, kept, and every later
+    movement goes on to the phone (it can be changed to 'me')"""
     if who not in ('me', 'not_me'): return False
     o = load(home); o['answers'].setdefault(acct, {})[str(asset)[:20]] = who; o.setdefault('log', []).append(dict(t=round(time.time() if now is None else now), acct=acct, asset=str(asset)[:20], answer=who)); o['log'] = o['log'][-200:]; save(home, o); return True
 
 
 def trip_text(acct, r):
-    base = f"🔐 חשבון {acct}: {r['what']}"
+    base = f"🔐 חשבון {acct}: {r.get('say') or r['what']}"
     if r['level'] == 'halt': return f"{base}. אישרת שהחשבון הזה מחזיק רק ביטקוין ודולר. {REVOKE}"
+    if r['level'] == 'ask' and r.get('answer') == 'not_me': return f"{base}. ענית שזה לא אתה, והפעילות נמשכת. {REVOKE}"
     return f"{base}. זה אתה? ענה בדף הבקרה. {REVOKE}" if r['level'] == 'ask' else base
 
 
@@ -271,10 +311,15 @@ def s9(names, dist=_dist, limit_mb=600.):
 
 
 # ---------------------------------------------------------------- the rows of the self-check page
-def rows(home, live=(), now=None, ai_on=False, packages=None, days=90., grace=7.):
-    """[(name, ok True / False / None, detail, fix)]; ok None = not checked or informative. packages: s9's last answer (it runs once a day)"""
+NOT_COVERED = 'לא מכוסה'
+
+
+def rows(home, live=(), now=None, ai_on=False, packages=None, days=90., grace=7., uncovered=()):
+    """[(name, ok True / False / None, detail, fix)]; ok None = not checked or informative. packages: s9's last answer (it runs once a day);
+    uncovered: the margin accounts in their live stage, which S1 and S3 do not look at (that stage is frozen since V0.06)"""
     now = time.time() if now is None else now; out = []; o = load(home)
     for a, ok, why, w in s1(home, live, now, days, grace): out.append((f'S1 הרשאות המפתח ({a})', ok, why, f'אשר בדף הבקרה: "{STATEMENT}"' + ('. עברו יותר משבוע: כשהאכיפה תופעל החשבון יעבור להקטנה בלבד' if w == 'reducing' else '')))
+    for a in uncovered: out.append((f"S1, S3 חשבון מרג'ין ({a})", None, f"{NOT_COVERED}: הבדיקות של הרשאות המפתח ושל פעילות זרה, והדופק החיצוני, מכסים רק חשבונות ספוט", "בדוק באתר הבורסה את הרשאות המפתח ואת הפעילות בחשבון המרג'ין"))
     c = s4(os.path.join(home, 'config.json')); out.append(('S4 פרטי גישה', not c, 'רק בתיקיית secrets' if not c else 'עדיין ב-config.json: ' + ', '.join(c), 'לחץ "העבר ל-secrets" בדף הבקרה'))
     ok, why = s5(os.path.join(home, 'secrets')); out.append(('S5 מי רשאי לקרוא את secrets', ok, why, 'בחלון פקודה בתיקיית הבוט: icacls secrets /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" "SYSTEM:(OI)(CI)F"'))
     e = elevated(); out.append(('S6 הרשאות ההפעלה', None if e is None else not e, 'לא נבדק' if e is None else 'משתמש רגיל' if not e else 'הבוט רץ כמנהל מערכת', 'הפעל את START_WINDOWS.cmd בלחיצה כפולה רגילה, לא "הפעל כמנהל"'))

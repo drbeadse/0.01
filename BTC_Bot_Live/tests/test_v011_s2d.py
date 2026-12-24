@@ -52,7 +52,7 @@ class Sw:
 # ================================================================ A. X3
 def slo(clock, **par):
     import slo as SL
-    s = SL.Slo(os.path.join(home(), 'state', 'slo_state.json'), page=lambda k, t: PG.append((k, t)), tell=lambda t: DG.append(t), clock=lambda: clock[0], param=lambda k: dict(SL.DEFAULTS, **par)[k]); s._save = lambda: None; return s
+    s = SL.Slo(os.path.join(home(), 'state', 'slo_state.json'), page=lambda k, t: PG.append((k, t)), tell=lambda t: DG.append(t) or True, clock=lambda: clock[0], param=lambda k: dict(SL.DEFAULTS, **par)[k]); s._save = lambda: None; return s
 PG = []; DG = []
 
 
@@ -212,8 +212,8 @@ def b_drill():
     check('B6. a failed drill blocks the next release: the release check answers with exit code 1 and the reason, and not one of a year ago that passed', not DR.release_ok(h, T0 + 120)[0] and q.returncode == 1 and 'BLOCKED' in q.stdout, (q.returncode, q.stdout, q.stderr[-300:]))
     v = DR.run(h, 'test'); check('B7. the drill as the bot runs it: a process of its own, its record kept, and a passed one opens the release again', v['ok'] is True and DR.last(h)['ok'] and DR.release_ok(h)[0], v)
     d = home(); o = DR.offsite(h, d, now=T0); z = zipfile.ZipFile(os.path.join(d, o['file'])) if o and o.get('file') else None; names = z.namelist() if z else []
-    check('B8. the weekly copy to another disk carries no key, no personal configuration and no account\'s file, is made once a week, and a folder inside the bot\'s own is refused',
-          o['ok'] and 'state/ledger_0.csv' in names and not [n for n in names if n.startswith(('secrets/', 'state/live')) or n == 'config.json'] and DR.offsite(h, d, now=T0 + 86400) is None and not DR.offsite(h, f'{h}/backups', now=T0 + 8 * 86400)['ok'], (o, names[:20]))
+    check('B8. the weekly copy to another disk carries no key, no personal configuration and no account\'s folder; an account\'s file stands in it cleaned, apart; it is made once a week, and a folder inside the bot\'s own is refused',
+          o['ok'] and 'cleaned/state/ledger_0.csv' in names and 'state/ledger_0.csv' not in names and not [n for n in names if 'secrets/' in n or 'state/live' in n or n == 'config.json'] and DR.offsite(h, d, now=T0 + 86400) is None and not DR.offsite(h, f'{h}/backups', now=T0 + 8 * 86400)['ok'], (o, names[:20]))
 
 
 def b_engine():
@@ -396,9 +396,9 @@ def e_alarms():
     h = home(); c = [T0]; S = FW.Store(h, clock=lambda: c[0]); D = 86400.
     for k in FW.STREAMS: S.pit_append(k, [(1, 1)])
     at = lambda k, days: {x[0] for x in S.alarms(T0 + days * D) if x[1] == k}
-    check('E6. the retention alarms, tested on a silent source: DVOL by the minute (kept about 186 days) rings at 90 days of silence and not at 89; OKX funding (92) at 45, its put/call (72) at 36, Kraken\'s (371) at 180: at half of the window, while the rest can still be read back',
-          'deadline' in at('dvol_1m', 90.1) and 'deadline' not in at('dvol_1m', 89) and 'deadline' in at('okx_funding', 45.1) and 'deadline' not in at('okx_funding', 44) and 'deadline' in at('okx_putcall', 36.1) and 'deadline' not in at('okx_putcall', 35) and 'deadline' in at('kraken_funding', 180.1) and 'deadline' not in at('kraken_funding', 179)
-          and all(l <= .5 * w for _, _, w, l, _, _ in FW.STREAMS.values() if w))
+    half = dict(dvol_1m=(89, 90.1), okx_funding=(44, 45.1), okx_putcall=(35, 36.1), kraken_funding=(179, 180.1)); last = {k: FW.STREAMS[k][2] * .75 for k in half}
+    check('E6. the retention alarms, tested on a silent source: DVOL by the minute (kept about 186 days) is late after 90 days of silence and not after 89; OKX funding (92) after 45, its put/call (72) after 36, Kraken\'s (371) after 180: at half of the window, while the rest can still be read back. It is urgent only after three quarters of the window',
+          all('late' not in at(k, a) and 'late' in at(k, b) and 'deadline' not in at(k, last[k] - .5) and 'deadline' in at(k, last[k] + .5) for k, (a, b) in half.items()) and all(l <= .5 * w for _, _, w, l, _, _ in FW.STREAMS.values() if w), {k: (at(k, a), at(k, b), at(k, last[k] + .5)) for k, (a, b) in half.items()})
     check('E7. a stream that cannot be read back is told as late after two periods, a slow daily source is not', 'stale' in at('okx_funding', 3 / 24.) and 'stale' not in at('okx_funding', 1.9 / 24) and not at('fred', 3))
     q = {x[1] for x in FW.Store(home(), clock=lambda: T0).alarms(T0 + 91 * D, started=T0)}; check('E8. a source that never answered counts from the day the collectors were switched on', 'dvol_1m' in q, q)
     S.probe('dvol_1m', 185.); a = at('dvol_1m', 0); S.probe('dvol_1m', 120.); b = at('dvol_1m', 0); old = FW.oldest_by_halving(lambda d: d <= 184.9); check('E9. the weekly look at the oldest record a vendor still serves: a window that shrank is told', 'window' not in a and 'window' in b and abs(old - 184.9) < 4, (a, b, old))
@@ -472,8 +472,9 @@ def e_engine():
         with Sw(E, collect='on', slo='on'): E.forward_tick(); a = [r['kind'] for r in E.OB.st['unsent']]; E.B5['ret'] = None; E.forward_tick(); b = len(E.OB.st['unsent'])
         with Sw(E, collect='off'): E.B5.update(ret=None, ret_told={}); E.forward_tick(); c = len(E.OB.st['unsent'])
     finally: E.C[0] = C0
-    check('E22. in the engine: data that is about to be lost for good is an alert once a week (it is not one of the year\'s six pages), a late stream is a line of the digest', a.count('data') >= 1 and b == c == len(a) and not E.SLOX.st['pages'], (a, b, c, E.SLOX.st['pages']))
-    E.OB.st['unsent'].clear(); E.SLOX.st['digest'].clear()
+    pg = [p['kind'] for p in E.SLOX.st['pages']]; dg = {r['key'] for d in E.SLOX.st['digest'].values() for r in d}
+    check('E22. in the engine: when three quarters of a vendor\'s window have passed, one phone message for all the late streams together, once a week, counted in the year\'s budget; every late stream is a line of the digest', a == ['data'] and b == c == 1 and pg == ['data'] and {'late:dvol_1m', 'deadline:okx_funding'} <= dg, (a, b, c, pg, dg))
+    E.OB.st['unsent'].clear(); E.SLOX.st['digest'].clear(); E.SLOX.st['pages'].clear(); E.SLOX.st['weekly'].pop('data', None)
 
 
 # ================================================================ F. X6 the scrubber
@@ -536,7 +537,7 @@ def g_trip():
     import security as SE
     h = home(); A = SE.Trip(h, 'engine'); bal = lambda **k: {'BTC': dict(balance=.5), 'USD': dict(balance=900.), **{c: dict(balance=v) for c, v in k.items()}}
     a = A.look('main', dict(m=bal(DOGE=12.)), [('m', dict(orderId='0', pair='DOGE-USD', side='buy'))], T0); b = A.look('main', dict(m=bal(DOGE=12.)), [], T0 + 600); q = A.look('main', dict(m=bal(DOGE=12., ETH=1e-7)), [], T0 + 1200)
-    check('G1. what stood in the account when the check was switched on is its list; bitcoin, dollars and dust are silent', a == b == q == [], (a, b, q))
+    check('G1. what stood in the account when the check was switched on is its list, and the list itself is a line of the digest, never a message; bitcoin, dollars and dust are silent', [(x['key'], x['tell'], x['level']) for x in a] == [('list', False, 'digest')] and 'DOGE' in a[0]['what'] and b == q == [], (a, b, q))
     c = A.look('main', dict(m=bal(DOGE=12.), other=bal(XMR=3.)), [], T0 + 1800); d = A.look('main', dict(m=bal(DOGE=12.)), [('m', dict(orderId='9', pair='ETH-USD', side='sell')), ('m', dict(orderId='8', pair='BTC-USD', side='buy'))], T0 + 2400)
     t = SE.trip_text('main', c[0]); check('G2. another coin in ANY sub-account the key sees, and an order in another pair, are found; on an account nobody attested it asks "was this you?" and says how to delete the key; it does not stop anything', [x['level'] for x in c + d] == ['ask', 'ask'] and c[0]['asset'] == 'XMR' and d[0]['asset'] == 'ETH-USD' and 'זה אתה' in t and 'מחק את המפתח' in t, (c, d, t))
     SE.answer(h, 'main', 'XMR', 'me', now=T0); e = A.look('main', dict(m=bal(DOGE=12.), other=bal(XMR=5.)), [], T0 + 3000); SE.answer(h, 'main', 'ETH-USD', 'not_me', now=T0); L = SE.load(h)['log']; r = SE.Trip(h, 'engine').look('main', dict(m=bal(DOGE=12.), other=bal(XMR=5.)), [], T0 + 3600)
@@ -623,8 +624,8 @@ def g_guard():
     import guardian as GU, security as SE
     h = home('state/live'); json.dump(dict(mode='live'), open(f'{h}/state/live/state.json', 'w')); json.dump(dict(key='K' * 24, secret='S' * 40, account_id='m'), open(f'{h}/secrets/cex_keys.json', 'w')); json.dump(dict(telegram_token='', enforce=dict(security='on')), open(f'{h}/config.json', 'w')); SE.ops_save(h, dict(telegram_token='t', telegram_chat_id='c')); c = [T0]; A = Api()
     G = GU.Guardian(h, api_factory=lambda k, s: A, clock=lambda: c[0]); told = []; G._tg = lambda t: told.append(t); cf = G._conf(); a = G.tripwire(); c[0] += 60; z = G.tripwire(); A.bal['x'] = {'SHIB': dict(balance=5.)}; c[0] += 700; b = G.tripwire()
-    json.dump(dict(main=dict(told=dict(PEPE=1))), open(f'{h}/state/security_trip_engine.json', 'w')); A.bal['x']['PEPE'] = dict(balance=1.); c[0] += 700; d = G.tripwire(); json.dump(dict(enforce=dict(security='off')), open(f'{h}/config.json', 'w')); c[0] += 700; o = G.tripwire()
-    check('G18. the guardian looks for itself, with its own reader and its own list, every ten minutes: it tells what the engine did not, and stays silent about what the engine already told; it reads the credentials from secrets/', cf.get('telegram_token') == 't' and a == [] and z is None and [r['asset'] for r in b] == ['SHIB'] and [r['asset'] for r in d] == ['PEPE'] and len(told) == 1 and 'SHIB' in told[0] and o is None and set(A.calls) <= {'all', 'bal', 'ord'}, (cf, a, b, d, told))
+    json.dump(dict(main=dict(told={'x|PEPE': 1}, msg=dict(PEPE=c[0] + 600))), open(f'{h}/state/security_trip_engine.json', 'w')); A.bal['x']['PEPE'] = dict(balance=1.); c[0] += 700; d = G.tripwire(); json.dump(dict(enforce=dict(security='off')), open(f'{h}/config.json', 'w')); c[0] += 700; o = G.tripwire()
+    check('G18. the guardian looks for itself, with its own reader and its own list, every ten minutes: it tells what the engine did not, and stays silent about what the engine already told; it reads the credentials from secrets/', cf.get('telegram_token') == 't' and not [r for r in a if r['tell']] and z is None and [r['asset'] for r in b] == ['SHIB'] and [r['asset'] for r in d] == ['PEPE'] and len(told) == 1 and 'SHIB' in told[0] and o is None and set(A.calls) <= {'all', 'bal', 'ord'}, (cf, a, b, d, told))
 
 
 # ================================================================ H. the equivalence with the code before this batch
@@ -662,7 +663,7 @@ def i_reg():
           [k for k in want if en.get(k) != want[k] or 'enforce.' + k not in dv])
     nv = [PL.validate('enforce.security_act', 'on'), PL.validate('enforce.decision_feed', 'on')]; check('I2. what waits for a later decision cannot be switched on, from the page or by hand', all(x['code'] == 'not_yet' for x in nv) and PL.mode({'security_act': 'on'}, 'security_act') == 'shadow' and PL.validate('enforce.dq', 'on')['ok'], nv)
     P = {k: e for k, e in R.items() if e['scope'] == 'param' and k.split('.')[1] in ('slo', 'dq', 'collect', 'drills', 'security')}; import dqmon as Q, slo as SL
-    check('I3. every number of this batch is in the registry, marked uncalibrated; the monitor\'s are the ones it was measured with', len(P) == 19 and all(e['uncal'] for e in P.values()) and all(PL.param('dq.' + k) == Q.MON[k] for k in ('xv_k', 'xv_floor', 'rep_n', 'stale_min', 'stale_move', 'day_min_frac', 'cm_jump', 'cm_stale_cols', 'cm_age_days')) and all(PL.param(k) == v for k, v in SL.DEFAULTS.items()), sorted(P))
+    check('I3. every number of this batch is in the registry, marked uncalibrated; the monitor\'s are the ones it was measured with', len(P) == 20 and all(e['uncal'] for e in P.values()) and all(PL.param('dq.' + k) == Q.MON[k] for k in ('xv_k', 'xv_floor', 'rep_n', 'stale_min', 'stale_move', 'day_min_frac', 'cm_jump', 'cm_stale_cols', 'cm_age_days')) and all(PL.param(k) == v for k, v in SL.DEFAULTS.items()), sorted(P))
     check('I4. the codes the engine writes in an account\'s ledger are registered', all(c in GA.GATES for c in ('would_sec_reducing', 'would_sec_halt', 'would_sec_refuse')))
 
 

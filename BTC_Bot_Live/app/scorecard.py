@@ -276,6 +276,8 @@ def report_text(sc, extra=None):
         nx = [u for u in d.get('upcoming') or [] if (u.get('in_hours') or 0) > 0][:2]
         if nx: L.append('האירועים הבאים: ' + ', '.join(f"{u.get('kind')} {u.get('t')} UTC" for u in nx))
     L.append('')
+    for x in (e.get('security') or [])[:8]: L.append('🔐 ' + str(x)[:240])          # V0.11 S2D fix round: with enforce.slo off the security lines are here
+    if e.get('security'): L.append('')
     att = sc.get('attention') or []
     if att:
         L.append(f"לתשומת לבך ({len(att)}):")

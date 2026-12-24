@@ -6,7 +6,8 @@ Three kinds of promise (Google SRE's multi-window multi-burn-rate alerts work on
                      or real money is off;
   the plan each bar  the share of 5-minute bars whose plan the executor applied within 60 s (288 a day): the only series with a burn rate;
   integrity          the first event blocks (the stage-0 stops do) and is told.
-What reaches the phone at once (a page) is a symptom on a short list (PAGE); everything else waits for one message a day (the digest).
+What reaches the phone at once (a page) is a symptom on a short list (PAGE); everything else waits for one message a day (the digest). A line
+leaves the digest only when its message was delivered; the readiness page shows the lines of the last 14 days, delivered or not.
 Six pages a year are budgeted by design. A page over the budget still goes out, and says so: the budget is never exceeded silently, and an
 alarm is never swallowed. A page that fired twice with nobody acting on it is marked "fix or remove". The minute-by-minute tracking of the
 target never pages (D10.2).
@@ -19,8 +20,11 @@ BURN_TICKET = ((3 * 86400., 6 * 3600., 1.),)
 WEEKS4 = 28 * 86400.
 # what may page: the symptoms of design X3 (c). A kind that is not here goes to the digest
 PAGE = dict(decision='החלטה יומית שלא בוצעה', integrity='שלמות הספרים', exit_late='יציאה שלא יצאה בזמן', exit_blocked='יציאה שחסומה בבורסה', venue_risk='הבורסה (L2/L3)', foreign='פעילות שאינה שלך בחשבון',
-            drill='תרגיל שנכשל', plan_burn='התוכנית לא מגיעה למבצע', halt='עצירה', loss='הפסד', money='נתיב הכסף', engine='תקלה במנוע')
-DESIGNED = dict(decision=1., integrity=.5, exit_late=1., exit_blocked=.5, venue_risk=.5, foreign=.5, drill=.5, plan_burn=.5, halt=.25, loss=.25, money=.25, engine=.25)      # pages a year by design (they sum to 6)
+            drill='תרגיל שנכשל', plan_burn='התוכנית לא מגיעה למבצע', halt='עצירה', loss='הפסד', money='נתיב הכסף', engine='תקלה במנוע', data='נתונים שעומדים להיאבד')
+DESIGNED = dict(decision=1., integrity=.5, exit_late=1., exit_blocked=.5, venue_risk=.5, foreign=.5, drill=.25, plan_burn=.5, halt=.25, loss=.25, money=.25, engine=.25, data=.25)      # pages a year by design (they sum to 6)
+DIGEST_DAYS = 14             # how long a line is kept (the readiness page), delivered or not
+DIGEST_ROWS = 200            # the lines of one day; more are counted, not dropped in silence
+DIGEST_MSG = (25, 3600)      # a message: this many lines and characters (Telegram takes 4096); the rest goes out the day after
 
 
 def burn(rows, now, budget, windows=BURN_PAGE, min_bad=3, bar_s=300.):
@@ -44,8 +48,9 @@ def burn(rows, now, budget, windows=BURN_PAGE, min_bad=3, bar_s=300.):
 
 class Slo:
     def __init__(self, path, page=None, tell=None, clock=time.time, log=None, param=None):
-        """page(kind, text): the outbox (kept until delivered); tell(text): the plain message of the digest; param(key) -> a number of policy.PARAMS"""
-        self.path = path; self.page_ = page or (lambda k, t: None); self.tell = tell or (lambda t: None); self.clock = clock; self.log = log or (lambda *a: None)
+        """page(kind, text): the outbox (kept until delivered); tell(text): the plain message of the digest: True when it was delivered, anything
+        else = not known yet (delivered() is called when it was); param(key) -> a number of policy.PARAMS"""
+        self.path = path; self.page_ = page or (lambda k, t: None); self.tell = tell or (lambda t: True); self.clock = clock; self.log = log or (lambda *a: None)
         self.param = param or (lambda k: DEFAULTS[k]); self.lock = threading.RLock(); self.st = dict(pages=[], digest={}, bars=[], hours={}, idle={}, incidents=[], frozen={}, told={}, weekly={}, first=None)
         try:
             o = json.load(open(path, encoding='utf-8'))
@@ -71,9 +76,9 @@ class Slo:
             P[:] = [p for p in P if now - float(p['t']) < 365.25 * 86400.]
             over = len([p for p in P if not p.get('drill')]) >= int(self.param('slo.pages_year')); again = bool(same) and not same[-1].get('acted')
             p = dict(t=now, last=now, day=time.strftime('%Y-%m-%d %H:%M', time.gmtime(now)), kind=kind, key=str(key), text=str(text)[:300], n=1, over=over, again=again, acted=None); P.append(p); self._save()
-        t = str(text) + (f"\n(התראה {len(P)} ב-12 חודשים, מעל התקציב של {int(self.param('slo.pages_year'))}: אחת מהן צריכה תיקון או הסרה)" if over else '') + ('\n(הופעלה פעם שנייה בלי טיפול: לתקן או להסיר)' if again else '')
+        nt = (f"\n(התראה {len(P)} ב-12 חודשים, מעל התקציב של {int(self.param('slo.pages_year'))}: אחת מהן צריכה תיקון או הסרה)" if over else '') + ('\n(הופעלה פעם שנייה בלי טיפול: לתקן או להסיר)' if again else ''); t = str(text) + nt
         if send: self.page_(kind, t)
-        return dict(sent=bool(send), over=over, again=again, page=p, text=t)
+        return dict(sent=bool(send), over=over, again=again, page=p, text=t, note=nt)
 
     def act(self, key, note=''):
         """the owner dealt with an incident (its button): its pages are answered, its freeze ends, its postmortem has an action"""
@@ -88,27 +93,67 @@ class Slo:
 
     # ---------------------------------------------------------------- the daily digest
     def note(self, kind, key, text):
-        """a line of today's digest; the same key again only raises its count"""
-        d = time.strftime('%Y-%m-%d', time.gmtime(float(self.clock())))
+        """a line of today's digest; the same key again only raises its count (a line that already went out begins again)"""
+        d = self._day()
+        with self.lock: self._line(d, kind, key, text); self._save()
+
+    def _day(self, back=0): return time.strftime('%Y-%m-%d', time.gmtime(float(self.clock()) - back * 86400.))
+
+    def _line(self, d, kind, key, text):
+        D = self.st['digest'].setdefault(d, []); r = next((x for x in D if x['key'] == str(key)), None)
+        if r is None and len(D) >= DIGEST_ROWS: kind, key, text = 'slo', '_more', 'שורות נוספות ביום הזה (הפירוט ביומן)'; r = next((x for x in D if x['key'] == key), None)
+        if r: r['n'] = 1 if r.pop('sent', None) else r['n'] + 1; r['text'] = str(text)[:240]
+        else: D.append(dict(kind=str(kind), key=str(key), text=str(text)[:240], n=1))
+        for x in [x for x in self.st['digest'] if x <= self._day(DIGEST_DAYS)]: self.st['digest'].pop(x)
+
+    def waiting(self, before=None, kind=None):
+        """[(key, text, how many, [days])] of the lines nobody was told yet, the oldest first, one for each key (its newest text)"""
+        out = {}
         with self.lock:
-            D = self.st['digest'].setdefault(d, []); r = next((x for x in D if x['key'] == str(key)), None)
-            if r: r['n'] += 1; r['text'] = str(text)[:240]
-            elif len(D) < 60: D.append(dict(kind=str(kind), key=str(key), text=str(text)[:240], n=1))
-            self._save()
+            for d in sorted(self.st['digest']):
+                if before is not None and d >= before: continue
+                for r in self.st['digest'][d]:
+                    if r.get('sent') or kind is not None and r['kind'] != kind: continue
+                    x = out.setdefault(r['key'], [r['key'], r['text'], 0, []]); x[1] = r['text']; x[2] += int(r['n']); x[3].append(d)
+        return [tuple(x) for x in out.values()]
+
+    def delivered(self, rows=None, day=None):
+        """the message that carried these lines (waiting()'s; None: the last digest's) arrived: they leave the digest and stay on the page.
+        day: the digest's day (an answer about an older message says nothing about the last one)"""
+        with self.lock:
+            f = self.st['told'].get('flight') or [None, []]; n = 0; now = round(float(self.clock()))
+            if rows is None and day is not None and f[0] != day: return 0
+            F = [[x[0], x[3]] for x in rows] if rows is not None else self.st['told'].pop('flight', [None, []])[1]
+            for k, D in F:
+                for d in D:
+                    for r in self.st['digest'].get(d) or []:
+                        if r['key'] == k and not r.get('sent'): r['sent'] = now; n += 1
+            self._save(); return n
+
+    def lines(self, days=DIGEST_DAYS):
+        """the lines of the last days for the readiness page, the newest day first: delivered or not"""
+        with self.lock: return [dict(day=d, kind=r['kind'], text=r['text'], n=r['n'], sent=r.get('sent')) for d in sorted((x for x in self.st['digest'] if x > self._day(days)), reverse=True) for r in self.st['digest'][d]]
 
     def flush(self, extra=()):
-        """the digest of the days before today, once: one message, only when there is something to say; returns its text or None.
+        """the digest of the days before today, at most one message a day, only when there is something to say; returns its text or None. A line
+        leaves the digest when the message was delivered; one that was not (no channel, a failure, no room in this message) is in the next one.
         extra: [(kind, key, text)] read from the records of the day before (would-deny counts, tracking, automatic resumes)"""
-        today = time.strftime('%Y-%m-%d', time.gmtime(float(self.clock())))
+        today = self._day()
         with self.lock:
             if self.st['told'].get('digest') == today: return None
-            days = sorted(d for d in self.st['digest'] if d < today); rows = [r for d in days for r in self.st['digest'][d]]; self.st['told']['digest'] = today
-            for d in days: self.st['digest'].pop(d)
+            self.st['told']['digest'] = today; self.st['told'].pop('flight', None)
+            for k, y, x in extra: self._line(self._day(1), k, y, x)
+            R = self.waiting(today); L = []; n = 0
+            for k, x, c, D in R:
+                s = f'• {x}' + (f' (×{c})' if c > 1 else '')
+                if len(L) >= DIGEST_MSG[0] or n + len(s) + 1 > DIGEST_MSG[1]: break
+                L.append(s); n += len(s) + 1
+            if L: self.st['told']['flight'] = [today, [[k, D] for k, _, _, D in R[:len(L)]]]
             self._save()
-        rows += [dict(kind=k, key=y, text=t, n=1) for k, y, t in extra]
-        if not rows: return None
-        t = '🗒 סיכום יומי (לא דחוף, בלי צורך לפעול מיד):\n' + '\n'.join(f"• {r['text']}" + (f" (×{r['n']})" if r['n'] > 1 else '') for r in rows[:25]) + (f'\nועוד {len(rows) - 25} שורות בדף הבקרה' if len(rows) > 25 else '')
-        self.tell(t); return t
+        if not L: return None
+        t = '🗒 סיכום יומי (לא דחוף, בלי צורך לפעול מיד):\n' + '\n'.join(L) + (f'\nועוד {len(R) - len(L)} שורות בדף המוכנות; הן יישלחו בסיכום הבא' if len(R) > len(L) else '')
+        if self.tell(t) is True: self.delivered()
+        return t
 
     # ---------------------------------------------------------------- the plan applied on each bar
     def bar(self, t, ok, live=True, bar_s=300.):
@@ -153,8 +198,10 @@ class Slo:
 
     # ---------------------------------------------------------------- the error budget
     def integrity(self, key, text):
-        """an integrity breach: the budget is gone at once, until the owner deals with it"""
-        with self.lock: self.st['frozen'][str(key)] = dict(t=float(self.clock()), why=str(text)[:200]); self._save()
+        """an integrity breach (a cause of livebot.INTEGRITY, the one list the alerts use too): the budget is gone at once, until the owner deals with it (act). In the shadow record too"""
+        with self.lock:
+            o = self.st['frozen'].get(str(key)) or {}; now = float(self.clock())
+            self.st['frozen'][str(key)] = dict(t=o.get('t') or now, last=now, n=int(o.get('n') or 0) + 1, why=str(text)[:200]); self._save()
 
     def freeze(self, now=None):
         """why what raises risk is (or would be) frozen: a list of reasons, empty when it is not"""
@@ -175,7 +222,7 @@ class Slo:
         now = float(self.clock()); n, b = self.month(now)
         with self.lock:
             return dict(pages=[dict(p) for p in self.st['pages'][-12:]][::-1], rates=self.rates(now), freeze=self.freeze(now), month=dict(bars=n, late=b, pct=round(100. * (1 - b / n), 2) if n else None, target=100. * float(self.param('slo.plan_applied_target'))),
-                        digest=sorted(self.st['digest'].items())[-1:] and self.st['digest'][sorted(self.st['digest'])[-1]][:25], incidents=[dict(i) for i in self.st['incidents'] if i.get('need')][-5:])
+                        frozen=[dict(v, key=k) for k, v in self.st['frozen'].items()], digest=self.lines(1)[:25], incidents=[dict(i) for i in self.st['incidents'] if i.get('need')][-5:])
 
 
 def heartbeat_ok(decision_age, step_ages, limit=900., step_limit=300.):

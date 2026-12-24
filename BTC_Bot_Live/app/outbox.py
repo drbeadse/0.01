@@ -52,15 +52,20 @@ class Outbox:
             os.replace(tmp, self.path)
         except Exception as e: self.log('outbox save', type(e).__name__)
 
-    def put(self, kind, text, queued=False):
+    def put(self, kind, text, queued=False, note=''):
         """keeps one critical event until a channel delivers it; returns its record. queued: the engine's Telegram queue has it too (its
-        delivery calls delivered(); the outbox sends it only when that has not happened within QUEUED_S)"""
+        delivery calls delivered(); the outbox sends it only when that has not happened within QUEUED_S). note (V0.11 S2D fix round): a line
+        about the event (over the budget, fired before) that is added when it is sent and is not a part of what makes two events the same"""
         now = float(self.clock()); text = str(text)
         with self.lock:
             for e in reversed(self.st['unsent']):
-                if e['text'] == text and now - float(e['t']) <= DEDUP_S: e['n'] = int(e.get('n') or 1) + 1; e['last'] = round(now, 1); self._save(); return e
+                if e['text'] == text and now - float(e['t']) <= DEDUP_S:
+                    e['n'] = int(e.get('n') or 1) + 1; e['last'] = round(now, 1)
+                    if note: e['note'] = str(note)
+                    self._save(); return e
             self.st['seq'] = int(self.st.get('seq') or 0) + 1
             e = dict(id=self.st['seq'], kind=str(kind or 'other'), text=text, t=round(now, 1), ts=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now)), tries=0, next=round(now + QUEUED_S, 1) if queued else 0., n=1)       # due at once, or after the queue's grace
+            if note: e['note'] = str(note)
             self.st['unsent'].append(e)
             if len(self.st['unsent']) > MAX_UNSENT:          # the oldest beyond the bound are counted, never silently lost
                 drop = self.st['unsent'][:-MAX_UNSENT]; self.st['unsent'] = self.st['unsent'][-MAX_UNSENT:]; self.st['dropped'] = int(self.st.get('dropped') or 0) + len(drop)
@@ -122,7 +127,7 @@ class Outbox:
             with self.lock:              # F4 fix round: the queue may have delivered it meanwhile (delivered()): not sent twice
                 if not any(u['id'] == e['id'] for u in self.st['unsent']): continue
             if i and gap > 0: sleep(gap)
-            txt = e['text'] + (f" (×{e['n']})" if int(e.get('n') or 1) > 1 else '') + (f"\n(נשמר ב-{e['ts']} UTC ונשלח באיחור)" if now - float(e['t']) > 120 else '')
+            txt = e['text'] + (f" (×{e['n']})" if int(e.get('n') or 1) > 1 else '') + str(e.get('note') or '') + (f"\n(נשמר ב-{e['ts']} UTC ונשלח באיחור)" if now - float(e['t']) > 120 else '')
             try:
                 r = self.send(txt); ok, err = (r if isinstance(r, tuple) else (True, None))
             except Exception as x: ok, err = False, type(x).__name__
@@ -155,7 +160,7 @@ class Outbox:
     def view(self, n=20):
         with self.lock:
             un = list(self.st['unsent']); se = list(self.st.get('sent') or [])
-        return dict(configured=bool(self.configured()), working=self.working(), unsent=len(un), items=[dict(id=e['id'], kind=e['kind'], he=KINDS_HE.get(e['kind'], e['kind']), text=e['text'][:300], ts=e['ts'], tries=e.get('tries'), n=e.get('n'), err=e.get('err')) for e in un[::-1][:n]],
+        return dict(configured=bool(self.configured()), working=self.working(), unsent=len(un), items=[dict(id=e['id'], kind=e['kind'], he=KINDS_HE.get(e['kind'], e['kind']), text=(e['text'] + str(e.get('note') or ''))[:300], ts=e['ts'], tries=e.get('tries'), n=e.get('n'), err=e.get('err')) for e in un[::-1][:n]],
                     sent=[dict(id=e['id'], kind=e['kind'], text=e['text'][:200], ts=e['ts'], sent=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(float(e['sent'])))) for e in se[::-1][:10]],
                     last_ok=self.st.get('last_ok'), last_err=self.st.get('last_err'), dropped=int(self.st.get('dropped') or 0))
 

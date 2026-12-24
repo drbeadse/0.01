@@ -764,10 +764,14 @@ SHORT_HOLDS = ('dq_entry', 'sync_unconfirmed', 'cap_unknown', 'pause_feed', 'pau
 EV_TRIES = 12                       # V0.11 S2C (event_order): after so many failures in a row an event is applied as in stage 1
 TX_SKIP = ('orders', 'events', 'journal_q')     # V0.11 S2C (event_order): what an event's rollback does not copy (its own order is copied alone; messages wait for the end)
 CRIT_KIND = dict(halt='halt')                   # V0.11 F4 (FB-15): the pushes of real money that are critical events (the engine's outbox keeps them)
-CRIT_CODE = dict(hv_stop='loss', loss_stop='loss', usd_no_owner='owner', usd_drift='integrity', kill_switch='halt')
+# V0.11 stage 2 (S2D fix round, X3 b): what counts as an integrity breach, in ONE place. An alert about one of these causes is an integrity alert
+# (CRIT_CODE, CRIT_WARN below), and in every halt mode the first one freezes what raises risk until the owner's click (notify.breach -> slo.Slo.integrity;
+# 'history' is raised by the engine: decisions of the past that changed)
+INTEGRITY = dict(balance='הספרים והבורסה לא מסכימים', unknown='פקודה שהבוט לא שלח', twin='עותק נוסף של הבוט על החשבון', usd_drift='דולרים שהספרים לא מסבירים', history='החלטות קודמות השתנו')
+CRIT_CODE = dict(dict.fromkeys(INTEGRITY, 'integrity'), hv_stop='loss', loss_stop='loss', usd_no_owner='owner', kill_switch='halt')
 # V0.11 F4 fix round (FB-15): in warn mode (the owner's) an automatic halt is a warning (_warn), so these were plain pushes and, without Telegram,
 # lost as in stage 0: the books against the exchange, an order the bot did not send, another copy, the value under the expectation floor
-CRIT_WARN = dict(balance='integrity', unknown='integrity', twin='integrity', expect='loss')
+CRIT_WARN = dict(dict.fromkeys(INTEGRITY, 'integrity'), expect='loss')
 STALE_REF_S = 120.                  # V0.11 F4 (FB-19): a send mid older than this is not a benchmark for the fill
 LS_SLEEVES = ('swing', 'harvest', 'lab')        # V0.11 F4 (FB-16): the real-money sleeves the loss stop covers (the range buy is V7's own track)
 CTL_SLEEVES = ('harvest', 'swing', 'lab', 'bid')      # V0.11 stage 2 (S2C, T1): the sleeves with a controller of their own (the core never stops for one)
@@ -1227,8 +1231,8 @@ class LiveBot:
         try: return str((self.plan or {}).get('cycle_id') or '')
         except Exception: return ''
 
-    def _event(self, kind, text, push=False, code=None, ctx=None, crit=None):
-        if self._tx_defer(self._event, (kind, text), dict(push=push, code=code, ctx=ctx, crit=crit)): return
+    def _event(self, kind, text, push=False, code=None, ctx=None, crit=None, cause=None):
+        if self._tx_defer(self._event, (kind, text), dict(push=push, code=code, ctx=ctx, crit=crit, cause=cause)): return
         e = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text); self.st['events'].append(e); self.log('live', kind, text)
         if kind in ('halt', 'pause', 'resume'): self._audit('state', dict(ev=kind, code=code, text=str(text)[:200]), fsync=True)      # V0.11 stage 1 (MB1A, T4): M7 replays them after a fallback
         if push:
@@ -1240,6 +1244,10 @@ class LiveBot:
             cf_ = getattr(self.notify, 'critical', None) if ck_ else None
             if cf_ is not None: cf_(ck_, t_)
             else: self.notify(t_)
+            br_ = getattr(self.notify, 'breach', None) if self.st.get('mode') == 'live' and (cause or code) in INTEGRITY else None      # V0.11 S2D fix round (X3 b)
+            if br_ is not None:
+                try: br_(cause or code, str(text))
+                except Exception: pass
         if code: self._block(code, text, **(ctx or {}))          # 9.9.24: the gate code goes to the block ledger only; the event keeps exactly t, kind, text
 
     def _block(self, code, text='', sleeve='*', side='*', want_usd=None, got_usd=0., parts=None, every=3600., key=None, extra=None):
@@ -1476,7 +1484,7 @@ class LiveBot:
         if kind in W: W[kind].update(reason=reason, last=self.clock()); return
         if float((self.st.get('warn_snooze') or {}).get(kind) or 0) > self.clock(): return
         W[kind] = dict(kind=kind, reason=reason, t=self.clock(), last=self.clock())
-        self._event('warn', f'אזהרה (המסחר ממשיך): {reason}. {WARN_RISK.get(kind, "")}', push=push, crit=crit); self.save()
+        self._event('warn', f'אזהרה (המסחר ממשיך): {reason}. {WARN_RISK.get(kind, "")}', push=push, crit=crit, cause=kind); self.save()
 
     def dismiss_warning(self, kind=None, hours=24.):
         with self.lock:
@@ -1546,7 +1554,7 @@ class LiveBot:
                 if h_: h_['last'] = self.clock(); return
                 self.st['halts'].append(dict(kind=kind, reason=reason, t=self.clock(), last=self.clock(), entry_only=True))
                 if cancel: self._cancel_all_bot(reason, keep=lambda r: r.get('side') == 'sell')
-                self._event('halt', f'חסימת קניות: {reason} (מכירות ויציאות ממשיכות)', push=True); self.save()
+                self._event('halt', f'חסימת קניות: {reason} (מכירות ויציאות ממשיכות)', push=True, cause=kind); self.save()
             return
         # 9.9.2: the flag is set before waiting for the lock, so a step that is busy on the network places nothing new after this moment
         if kind in HALT_BLOCK: self._halt_now = (kind, reason)
@@ -1565,7 +1573,7 @@ class LiveBot:
                 return
             self.st['halts'].append(dict(kind=kind, reason=reason, t=self.clock()))
             if cancel and kind in HALT_BLOCK: self._cancel_all_bot(reason)
-            self._event('halt', f'עצירה: {reason}', push=True); self.save()
+            self._event('halt', f'עצירה: {reason}', push=True, cause=kind); self.save()
 
     def flag_halt(self, kind='manual', reason=''):
         """9.9.3: sets the early stop flag only, without waiting for the lock, so the engine's general stop can mark every account first and

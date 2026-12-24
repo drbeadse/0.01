@@ -307,9 +307,8 @@ C=[None]; REC=[None]; VER={'busy':False,'res':None}; X7={'lab':None,'sw':None,'f
 LOGQ=collections.deque(maxlen=500); STARTED=time.time(); CUR={}
 # V0.11 stage 2, batch S2D (B5): operations (slo, drills), data quality (dqmon), forward data (forward), privacy (privacy), security (security)
 import privacy as PRVM, slo as SLOM, drills as DRL, dqmon as DQM, security as SEC, arenadata as ADT
-if EN('security')!='off':
-    try: SEC.ops_merge(HOME,conf)          # X7 S4: the credentials kept in secrets/ops.json win over config.json (in memory only)
-    except Exception: pass
+try: SEC.ops_merge(HOME,conf)          # X7 S4: the credentials kept in secrets/ops.json win over config.json (in memory only). Whatever enforce.security says (fix round): where they are kept is not a check
+except Exception: pass
 PRVC={'sig':{},'v':frozenset(),'l':threading.RLock()}
 def _prv_known():
     """the strings that may not stand in any text: the credentials in memory and the values of the key files. A file is read again as soon as its time or
@@ -374,7 +373,7 @@ def tg_send(t):
     d=json.dumps({'chat_id':conf['telegram_chat_id'],'text':PRV.report(t)}).encode(); r=urllib.request.Request(f"{TGB}/bot{conf['telegram_token']}/sendMessage",d,{'Content-Type':'application/json'}); urllib.request.urlopen(r,timeout=20).read()
 def tg_loop():
     while True:
-        t=tgq.get(); oid_=getattr(t,'ob_id',None)
+        t=tgq.get(); oid_=getattr(t,'ob_id',None); done_=getattr(t,'on_ok',None)
         try:
             if oid_ is not None and OB.sent_itself(oid_): continue        # V0.11 F4 fix round: the outbox sent this event itself (this queue was slower than QUEUED_S)
         except Exception: pass
@@ -385,6 +384,9 @@ def tg_loop():
                 tg_send(t)
                 try: OB.delivered(t)            # V0.11 F4 (FB-15): a critical event the queue delivered leaves the outbox
                 except Exception: pass
+                if done_ is not None:           # V0.11 S2D fix round: and the lines of a summary leave the digest
+                    try: done_()
+                    except Exception: pass
                 break
             except Exception as e:
                 log('telegram failed:',type(e).__name__)
@@ -402,13 +404,16 @@ OB=OBX.Outbox(f'{HOME}/state/outbox.json',send=lambda t: tg_now(t),configured=tg
 def slo_param(k):
     try: return POL.param(k,conf)
     except Exception: return SLOM.DEFAULTS[k]
-SLOX=SLOM.Slo(f'{HOME}/state/slo_state.json',page=lambda k_,t_: alert(k_,t_,counted=True),tell=lambda t_: tg(t_),log=lambda *a: log(*a),param=slo_param)      # V0.11 S2D (X3)
+SLOX=SLOM.Slo(f'{HOME}/state/slo_state.json',page=lambda k_,t_: alert(k_,t_,counted=True),tell=lambda t_: _digest_tell(t_),log=lambda *a: log(*a),param=slo_param)      # V0.11 S2D (X3)
 def _page_count(kind,t):
-    """V0.11 S2D (X3 (c)): a message that goes to the phone at once is counted against the year's six, by what it is about; the text comes back
-    with a line when it is over the budget or fired before with nobody acting on it. It is sent in every case"""
+    """V0.11 S2D (X3 (c)): a message that goes to the phone at once is counted against the year's six, by what it is about; what comes
+    back is the line to add when it is over the budget or fired before with nobody acting on it ('' when there is none). It is sent in every case"""
     k_=str(kind); k_='money' if k_=='owner' else k_ if k_ in SLOM.PAGE else 'engine'
     if 'יציאה' in str(t) and ('לא יצאה' in str(t) or 'חסומה' in str(t)): k_='exit_blocked' if 'חסומה' in str(t) else 'exit_late'
-    return SLOX.page(k_,k_+':'+RE_.sub(r'[\d.,:%$+-]+','',str(t))[:60],t,send=False).get('text') or t
+    return SLOX.page(k_,k_+':'+RE_.sub(r'[\d.,:%$+-]+','',str(t))[:60],t,send=False).get('note') or ''
+def _digest_tell(t):
+    """V0.11 S2D fix round: the day's summary on the Telegram queue; its lines leave the digest when Telegram took it (tg_loop calls on_ok)"""
+    m_=TGMsg(t); d_=SLOX.st['told'].get('digest'); m_.on_ok=lambda: SLOX.delivered(day=d_); tg(m_)
 def alert(kind,t,counted=False):
     """V0.11 stage 1, batch F4 (FB-15, engine_safety.alert_outbox, default on): a critical event (a stop, an engine error, an integrity alarm,
     a real-money loss, dollars with no owner). It is kept in state/outbox.json until a channel delivers it, retried with a back-off, and every
@@ -416,15 +421,16 @@ def alert(kind,t,counted=False):
     Telegram and after two failed tries with it (and a restart lost the queue). The event still goes on that queue too when Telegram is
     configured (stage 0's message, at once); the queue's delivery takes it out of the outbox, and the outbox sends it itself only when the queue
     has not delivered it within OBX.QUEUED_S. Off: tg(t), stage 0."""
+    nt_=''
     if not counted and EN('slo')!='off':
-        try: t=_page_count(kind,t)
+        try: nt_=_page_count(kind,t)
         except Exception: pass
-    if not ES('alert_outbox',True): return tg(t)
+    if not ES('alert_outbox',True): return tg(t+nt_)
     e_=None
-    try: e_=OB.put(kind,t,queued=tg_configured()); OBW.set()
+    try: e_=OB.put(kind,t,queued=tg_configured(),note=nt_); OBW.set()          # S2D fix round: the outbox merges by the text without the note, and adds it when it sends
     except Exception: pass
-    m_=t
-    if (e_ or {}).get('id') is not None: m_=TGMsg(t); m_.ob_id=e_['id']          # F4 fix round: the queue knows which outbox event it carries
+    m_=t+nt_
+    if (e_ or {}).get('id') is not None: m_=TGMsg(m_); m_.ob_id=e_['id']          # F4 fix round: the queue knows which outbox event it carries
     tg(m_)            # the stage-0 push as well (it goes nowhere without Telegram); the outbox retries it when the queue does not deliver it
 def outbox_loop():
     """V0.11 F4 (FB-15): delivers the outbox: at once after a new event, else every 30 s (each event backs off on its own)"""
@@ -533,7 +539,7 @@ def tg_setup(token,chat):
     p_=f'{HOME}/config.json'; c_=rjson(p_,None)
     if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא; לא נשמר דבר')
     old_=(conf.get('telegram_token'),conf.get('telegram_chat_id'))
-    sec_=EN('security')!='off'; ops_=SEC.ops_load(HOME) if sec_ else {}          # V0.11 S2D (X7 S4): kept in secrets/ops.json, and config.json no longer holds them
+    ops_=SEC.ops_load(HOME); sec_=EN('security')!='off' or bool(ops_)          # V0.11 S2D (X7 S4): kept in secrets/ops.json, and config.json no longer holds them; fix round: also with the checks off, once that file holds them (it is always read, and wins)
     c_['telegram_token']='' if sec_ else token; c_['telegram_chat_id']='' if sec_ else chat
     try:
         if sec_: SEC.ops_save(HOME,dict(telegram_token=token,telegram_chat_id=chat))
@@ -579,6 +585,11 @@ def _live_critical(kind,t):
     try: A.ev('live',t,True,60)
     except Exception: pass
 live_notify.critical=_live_critical
+def _breach(who_,cause_,t):
+    """V0.11 S2D fix round (X3 (b)): an integrity breach (livebot.INTEGRITY) ends the error budget at once, in the shadow record too: what raises risk
+    is (or would be) frozen until the owner's click on the control page. It stops no order"""
+    if EN('slo')!='off': SLOX.integrity(f'{cause_}:{who_}',f'{LV.INTEGRITY.get(cause_,cause_)} ({who_}): {t}')
+live_notify.breach=lambda cause_,t: _breach('main',cause_,t)
 live_notify.digest=lambda key_,t_: SLOX.note('live',key_,t_) if EN('slo')!='off' else None      # V0.11 S2D (X3): what waits for the day's summary
 # ---------- data ----------
 def geturl(u,p=None):
@@ -1206,6 +1217,7 @@ def notify_for(label,main):
     def n_(t): live_notify(f'[{label}] {t}')
     n_.critical=lambda k_,t: _live_critical(k_,f'[{label}] {t}')       # V0.11 F4 (FB-15): the account's critical pushes to the outbox too
     n_.digest=lambda key_,t: live_notify.digest(key_,f'[{label}] {t}')      # V0.11 S2D (X3)
+    n_.breach=lambda cause_,t: _breach(label,cause_,t)
     return n_
 try: LVB=LV.LiveBot(HOME,cfg=acct_cfg('main'),notify=live_notify,log=log)
 except Exception as e_: LVB=None; print('live executor failed to start:',e_)
@@ -1538,6 +1550,7 @@ def integrity_alarms(counts,fresh=None):
         if k_=='V6': set_(error='החלטות קודמות של V6 השתנו'); log('V6 integrity',v_); continue
         nm_='' if k_=='D' else f'של {k_} '
         alert('integrity',f'⚠️ {v_} החלטות קודמות {nm_}השתנו. לבדוק את הנתונים.'); set_(error=f'החלטות קודמות {nm_}השתנו')      # V0.11 F4 (FB-15): critical
+        _breach(k_,'history',f'{v_} החלטות')          # V0.11 S2D fix round (X3 (b))
 def onchain_last(cm):
     x=cm.CapMVRVCur.dropna() if 'CapMVRVCur' in cm.columns else pd.Series(dtype=float); return None if not len(x) else x.index[-1]
 def cm_frame():
@@ -3786,7 +3799,8 @@ def ready_view():
         if EN('drills')!='off': ctx['drill']=DRL.release_ok(HOME)             # V0.11 S2D (X3 (d))
         if EN('security')!='off': ctx['attested']={n_:SEC.attested(HOME,n_) for n_,h_ in keys.items() if h_}      # V0.11 S2D (X7 S1)
         return RDY.check(HOME,ctx)
-    return cached('ready',build,60)
+    r_=cached('ready',build,60); L_=SLOX.lines()
+    return dict(r_,digest=L_) if L_ or EN('slo')!='off' else r_          # V0.11 S2D fix round (X3): the lines of the daily summary, 14 days, delivered or not
 def portfolio_job(cl,days7,m):
     """9.4: the portfolio manager (portfolio.py) in shadow, once a day: the seven answers, the sleeves and the risk checks; and the steps forward test (F2)."""
     try:
@@ -4324,7 +4338,7 @@ def slo_digest():
     if EN('slo')=='off' or time.gmtime().tm_hour<6: return None
     d_=time.strftime('%Y-%m-%d',time.gmtime())
     if B5['dig']==d_: return None
-    B5['dig']=d_; x_=digest_extra(); ok_=any(k_<d_ for k_ in SLOX.st['digest'])
+    B5['dig']=d_; x_=digest_extra(); ok_=bool(SLOX.waiting(d_))
     return SLOX.flush(x_ if ok_ else ())          # the shadow counts alone are no reason for a message
 def freeze_why():
     try: return SLOX.freeze() if EN('slo')!='off' and EN('slo_freeze')!='off' else []
@@ -4332,46 +4346,61 @@ def freeze_why():
 def drill_job():
     """X3 (d): the monthly restore drill, in a process of its own on a copy, and the weekly copy to another disk when the owner chose a folder"""
     r_=DRL.run(HOME,PKG); log('restore drill','ok' if r_.get('ok') else r_.get('why'))
-    if r_.get('ok') is False and (r_.get('files') or DRL.newest(HOME)): alert('drill',f"⚠️ תרגיל השחזור נכשל: {r_.get('why')}. הגיבוי של היום אולי לא ישוחזר; הגרסה הבאה חסומה עד שתרגיל יעבור.")
+    if r_.get('ok') or not (r_.get('files') or DRL.newest(HOME)): return r_
+    F_=DRL.streak(HOME); n_=len(F_)          # fix round: the first failure is told, and the third in a row (from then on one try a week); the rest are lines of the day's summary
+    if n_==DRL.FAILS: alert('drill',f"⚠️ תרגיל השחזור לא עבר {n_} פעמים ברצף: {r_.get('why')}. הניסיון הבא בעוד שבוע; הגרסה הבאה חסומה עד שתרגיל יעבור. צור גיבוי חדש בדף הכלים ובדוק שיש מקום בדיסק.")
+    elif r_.get('ok') is False and sum(1 for x_ in F_ if x_.get('ok') is False)==1: alert('drill',f"⚠️ תרגיל השחזור נכשל: {r_.get('why')}. הגיבוי של היום אולי לא ישוחזר; הגרסה הבאה חסומה עד שתרגיל יעבור.")
+    elif EN('slo')!='off': SLOX.note('drill','restore',f"תרגיל השחזור לא עבר ({n_} ברצף): {r_.get('why')}")
+    return r_
+def offsite_job(o_):
+    r_=DRL.offsite(HOME,o_,clean=PRV)          # the scrubber itself, also with enforce.privacy off: what leaves this computer by itself is always cleaned
+    if r_ and not r_.get('ok') and EN('slo')!='off': SLOX.note('drill','offsite','העותק השבועי לדיסק אחר לא נוצר: '+str(r_.get('why')))
     return r_
 def drill_tick():
     if EN('drills')=='off' or time.time()-STARTED<1800: return
     if DRL.newest(HOME) and DRL.due(HOME,every_days=float(POL.param('drills.every_days',conf))) and not (B5.get('drill') and B5['drill'].is_alive()): B5['drill']=JOBS.thread('restore_drill',drill_job,wait=3600,tries=0)
     o_=str(cfgv('backup','offsite_dir','') or '').strip()
-    if o_:
-        r_=DRL.offsite(HOME,o_)
-        if r_ and not r_.get('ok') and EN('slo')!='off': SLOX.note('drill','offsite','העותק השבועי לדיסק אחר לא נוצר: '+str(r_.get('why')))
+    if o_ and DRL.offsite_due(HOME) and not (B5.get('off') and B5['off'].is_alive()): B5['off']=JOBS.thread('offsite_copy',offsite_job,o_,wait=3600,tries=0)      # a thread of its own: every file goes through the filter
 # ---------- X5: what is late and what is about to be lost
 def forward_tick():
     if EN('collect')=='off' or C[0] is None or B5['ret']==time.strftime('%Y-%m-%d %H',time.gmtime()): return
     B5['ret']=time.strftime('%Y-%m-%d %H',time.gmtime()); st_=C[0].fwd.st; t0_=min([float(x_['first']) for x_ in st_.values() if x_.get('first')] or [STARTED])
-    for lv_,n_,t_ in C[0].fwd.alarms(started=t0_,half=float(POL.param('collect.alarm_frac',conf))):
-        k_=f'{lv_}:{n_}'
-        if lv_=='deadline' and B5.setdefault('ret_told',{}).get(k_)!=(w_:=time.strftime('%G-%V',time.gmtime())): B5['ret_told'][k_]=w_; alert('data','⏳ '+t_,counted=True)
-        elif EN('slo')!='off' and lv_!='deadline': SLOX.note('data',k_,t_)
+    A_=C[0].fwd.alarms(started=t0_,half=float(POL.param('collect.alarm_frac',conf)),last=float(POL.param('collect.alarm_last_frac',conf)))
+    if EN('slo')!='off':
+        for lv_,n_,t_ in A_: SLOX.note('data',f'{lv_}:{n_}',t_)          # every one of them is a line of the day's summary
+    # fix round (the owner session's decision): one phone message for all the late streams together, when three quarters of a vendor's window have
+    # passed on one of them; it counts in the budget. Again after a week, or a day later when another stream got there
+    D_=sorted(n_ for lv_,n_,_ in A_ if lv_=='deadline'); W_=SLOX.st['weekly'].get('data') or {}; age_=time.time()-float(W_.get('t') or 0)
+    if D_ and (not 0<=age_<7*86400 or (set(D_)-set(W_.get('names') or ()) and age_>=86400)):
+        SLOX.st['weekly']['data']=dict(t=int(time.time()),names=D_); L_=[t_ for lv_,_,t_ in A_ if lv_=='deadline']+[t_ for lv_,_,t_ in A_ if lv_=='late']
+        alert('data','⏳ נתונים שלא נאספים, ולחלקם עבר רוב הזמן שהספק שומר אותם: '+'; '.join(L_[:10]))
+    elif W_ and set(W_.get('names') or ())-set(D_): W_['names']=[n_ for n_ in W_['names'] if n_ in D_]
 # ---------- X7: the security checks
 SECT=SEC.Trip(HOME)
 def sec_would(b_,code,text,what):
     """what enforce.security_act would do: a line in the account's gate ledger, nothing else"""
     if EN('security_act')=='off': return
     with b_.lock: b_._block(code,text,sleeve='*',side='*',key=(code,what),extra=dict(would=what))
+def sec_note(key_,t_):
+    """a line about the security checks: in the day's summary, and with enforce.slo off in stage 1's daily report (report_loop)"""
+    SLOX.note('security',key_,t_)
 def security_accounts():
-    """S1 and S3 for every real-money account (reading only)"""
+    """S1 and S3 for every real-money spot account (reading only); a margin account in its live stage is not covered, and the table says so"""
     L_=live_accts(); now=time.time(); P_=lambda k_: float(POL.param('security.'+k_,conf))
     for a_,ok_,why_,w_ in SEC.s1(HOME,list(L_),now,P_('attest_days'),P_('grace_days')):
         if ok_: continue
-        if EN('slo')!='off': SLOX.note('security','s1:'+a_,f'אבטחה: חשבון {a_}: {why_}. אשר בדף הבקרה שהמפתח מוגבל לקריאה ומסחר')
+        sec_note('s1:'+a_,f'אבטחה: חשבון {a_}: {why_}. אשר בדף הבקרה שהמפתח מוגבל לקריאה ומסחר')
         if w_=='reducing': sec_would(L_[a_],'would_sec_reducing',f'אבטחה (צל): בלי אישור הרשאות המפתח החשבון היה עובר להקטנה בלבד ({why_})','reducing')
     for n_,b_ in L_.items():
-        try: k_=b_.keys(); seen_,ords_=SEC.read_all(b_.api_factory(k_['key'],k_['secret']),b_.account(),now)
+        try: k_=b_.keys(); seen_,ords_=SEC.read_all(b_.api_factory(k_['key'],k_['secret']),b_.account(),now,SECT.since(n_,now))
         except Exception as e_: B5['s3_err']=dict(t=now,acct=n_,error=type(e_).__name__); continue
         for r_ in SECT.look(n_,seen_,ords_,now,fee_ccy=cfgv('ops','fee_currencies',[]) or []):
-            t_=SEC.trip_text(n_,r_); log('security tripwire',n_,r_['level'],r_['asset'])
-            if r_['level']=='digest':
-                if EN('slo')!='off': SLOX.note('security','s3:'+n_+r_['asset'],t_)
+            t_=SEC.trip_text(n_,r_); log('security tripwire',n_,r_['level'],r_['asset'],r_['what'])
+            if r_['level']=='digest':                 # the owner said "this was me" for it (or it is the list taken at the first look)
+                if r_.get('say') or not r_['asset']: sec_note('s3:'+n_+r_['asset'],t_)
                 continue
-            alert('foreign',t_)
-            if r_['level']=='halt': sec_would(b_,'would_sec_halt','אבטחה (צל): היה עוצר את החשבון: '+r_['what'],'halt:'+r_['asset'])
+            if r_.get('tell'): alert('foreign' if r_['asset'] else 'engine',t_)          # fix round: every new movement, at most one message an hour for each asset, until the answer is "me"
+            if r_['level']=='halt' and not r_.get('late'): sec_would(b_,'would_sec_halt','אבטחה (צל): היה עוצר את החשבון: '+r_['what'],'halt:'+r_['asset'])
         B5['s3']=dict(t=now,acct=n_,subs=len(seen_))
 def security_tick():
     if EN('security')=='off' or time.time()-B5['sec']<600 or time.time()-STARTED<120: return
@@ -4379,14 +4408,15 @@ def security_tick():
     d_=time.strftime('%Y-%m-%d',time.gmtime())
     if B5['s9_day']!=d_ and time.time()-STARTED>3600:
         B5['s9_day']=d_; n_,bad_=SEC.s9(sorted(SEC.lock_rows(f'{HOME}/requirements.txt'))); B5['s9']=dict(day=d_,n=n_,bad=bad_)
-        if bad_: log('security packages changed',len(bad_),bad_[:3]); (SLOX.note('security','s9',f'אבטחה: {len(bad_)} קבצים של החבילות המותקנות השתנו מאז ההתקנה') if EN('slo')!='off' else None)
+        if bad_: log('security packages changed',len(bad_),bad_[:3]); sec_note('s9',f'אבטחה: {len(bad_)} קבצים של החבילות המותקנות השתנו מאז ההתקנה')
 def ai_cloud(): return ES('aisuper',True) and (os.path.exists(AIB.key_path) or bool(os.environ.get('ANTHROPIC_API_KEY')))          # a key for the paid AI is there to be spent
 def security_rows():
-    return SEC.rows(HOME,list(live_accts()),ai_on=ai_cloud(),packages=B5['s9'],days=float(POL.param('security.attest_days',conf)),grace=float(POL.param('security.grace_days',conf)))
+    return SEC.rows(HOME,list(live_accts()),ai_on=ai_cloud(),packages=B5['s9'],days=float(POL.param('security.attest_days',conf)),grace=float(POL.param('security.grace_days',conf)),
+                    uncovered=[n_ for n_,m_ in list(MARG.items()) if (m_.st or {}).get('stage')=='live'])
 def security_view():
     if EN('security')=='off': return dict(ok=True,on=False,rows=[])
     o_=SEC.load(HOME); L_=live_accts()
-    return dict(ok=True,on=True,act=EN('security_act'),statement=SEC.STATEMENT,rows=[dict(name=a_,ok=b_,detail=c_,fix=d_) for a_,b_,c_,d_ in security_rows()],
+    return dict(ok=True,on=True,act=EN('security_act'),statement=SEC.STATEMENT,rows=[dict(name=a_,ok=b_,detail=c_,fix=d_,**({'covered':False} if c_.startswith(SEC.NOT_COVERED) else {})) for a_,b_,c_,d_ in security_rows()],
                 accounts=[dict(acct=n_,live=n_ in L_,attested=SEC.attested(HOME,n_,days=float(POL.param('security.attest_days',conf)),o=o_)[1],ok=SEC.attested(HOME,n_,days=float(POL.param('security.attest_days',conf)),o=o_)[0],btc_only=n_ in o_['btc_only'],answers=o_['answers'].get(n_) or {},
                                told=(SECT.st.get(n_) or {}).get('told') or {}) for n_ in ACCTS],last=B5.get('s3'),error=B5.get('s3_err'),move=SEC.s4(CFG))
 def security_act(b):
@@ -4432,7 +4462,7 @@ def sec_live_on(bot):
     """S1 at a new real-money activation: written down (a record until the enforced states are in: ENFORCE_NOT_YET)"""
     if EN('security')=='off' or bot.st.get('mode')=='live': return
     ok_,why_=SEC.attested(HOME,bot.name,days=float(POL.param('security.attest_days',conf)))
-    if not ok_: sec_would(bot,'would_sec_refuse',f'אבטחה (צל): הפעלת כסף אמיתי הייתה נדחית: {why_}','refuse'); (SLOX.note('security','s1:'+bot.name,f'אבטחה: כסף אמיתי הופעל בחשבון {bot.name} בלי אישור הרשאות המפתח') if EN('slo')!='off' else None)
+    if not ok_: sec_would(bot,'would_sec_refuse',f'אבטחה (צל): הפעלת כסף אמיתי הייתה נדחית: {why_}','refuse'); sec_note('s1:'+bot.name,f'אבטחה: כסף אמיתי הופעל בחשבון {bot.name} בלי אישור הרשאות המפתח')
 def agg_view():
     """O15: the account in numbers without a unit (nothing here says how much money there is), for the export"""
     out_=[]
@@ -7067,7 +7097,7 @@ def aisuper_tool(name,inp):
         sw_=safety_switches_view(); out=dict(changed=sw_.get('changed'),governance=gov_view(),frozen=[x_['key'] for x_ in frozen_view()['items'] if x_['frozen']],overrides=_jl_tail(f'{HOME}/state/overrides.jsonl',30)[-20:])
     elif name=='research_registry': out=ai_tool('research',dict(query=str(inp.get('query') or '')[:120]))
     else: out=dict(error='כלי לא מוכר')
-    try: return json.loads(scrub(json.dumps(out,ensure_ascii=False,default=str)))
+    try: return json.loads(scrub_file(f'views/tool_{name}.json',json.dumps(out,ensure_ascii=False,default=str)) if name not in ('data_health','trials_register','loop_family','research_registry') else scrub(json.dumps(out,ensure_ascii=False,default=str)))      # V0.11 S2D fix round (X6): what a tool reads from the account's records is cleaned like an account's file
     except Exception: return dict(error='התוצאה לא נקראה')
 LOGX={'off':None}
 def log_new_problems():
@@ -7086,7 +7116,7 @@ def log_new_problems():
         k_=x_[20:120]
         if k_ in seen_: continue
         seen_.add(k_); out_.append(x_)
-    return [scrub(x_) for x_ in out_[-80:]]
+    return [scrub_file('state/engine.log',x_) for x_ in out_[-80:]]
 def costs_week_view():
     b_=ACCTS.get('main') or LVB
     if not b_: return dict(ok=False,why='אין חשבון')
@@ -8203,7 +8233,9 @@ def report_loop():
                 except Exception: pass
             R_=RPT[0]
             if R_.st.get('on',True) and R_.due(now):
-                o=scorecard_view(fresh=True); t_=R_.make(o,report_extra(SCC.get('snap') or {}),SCC.get('lab_rows'))
+                sl_=SLOX.waiting(kind='security')[:8] if EN('slo')=='off' else []          # V0.11 S2D fix round: without the day's summary the security lines go out here
+                o=scorecard_view(fresh=True); t_=R_.make(o,dict(report_extra(SCC.get('snap') or {}),**({'security':[x_[1] for x_ in sl_]} if sl_ else {})),SCC.get('lab_rows'))
+                if sl_: t_=TGMsg(t_); t_.on_ok=lambda s_=sl_: SLOX.delivered(rows=s_)
                 tg(t_); R_.mark(now,t_); log('daily report',len(t_),'chars','sent' if conf.get('telegram_token') else 'kept (no Telegram)')
         except Exception: log('report loop',traceback.format_exc()[-300:])
         time.sleep(60)
@@ -9239,7 +9271,7 @@ class H(BaseHTTPRequestHandler):
                 s_=snapshot(); [s_.pop(k,None) for k in ('history','ranges','plan','scoreboard','self_review')]
                 if LVB is not None: s_['live']={k_:v_ for k_,v_ in (LVB.status or {}).items() if k_ not in ('keys',)}
                 o=dict(created=dt.datetime.now(dt.timezone.utc).isoformat()[:19],system=sysinfo(),state=s_)
-                b=scrub(json.dumps(jclean(o),ensure_ascii=False,indent=1,allow_nan=False,default=lambda x:x.item() if hasattr(x,'item') else str(x))).encode()
+                b=scrub_file('views/diagnostics.json',json.dumps(jclean(o),ensure_ascii=False,indent=1,allow_nan=False,default=lambda x:x.item() if hasattr(x,'item') else str(x))).encode()      # V0.11 S2D fix round (X6): the account's part inside it too
                 return self.send_(b,jt,{'Content-Disposition':f'attachment; filename="btc_bot_diagnostics_{dt.datetime.now().strftime("%Y%m%d_%H%M")}.json"'})
             if self.path.startswith('/api/orders'): return self.send_(J(orders_view()),jt)
             if self.path.startswith('/api/perf'): return self.send_(J(perf()),jt)
@@ -9526,6 +9558,7 @@ class H(BaseHTTPRequestHandler):
                 except Exception: return self.send_(J({'ok':False,'error':'בחר התקנה מהרשימה'}),jt)
                 if self.path.startswith('/api/tools/import_keys'):
                     r_=UPG.import_keys(HOME,src_['folder'],overwrite=bool(b.get('overwrite')))
+                    if 'ops.json' in (r_.get('copied') or []): SEC.ops_merge(HOME,conf)          # V0.11 S2D fix round: Telegram and the heartbeat of the earlier folder
                     if r_.get('ok'):
                         for bb_ in list(ACCTS.values()):
                             with bb_.lock: bb_.public=None; bb_._build_venue(); bb_._publish(bb_.last_quote)

@@ -30,6 +30,7 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <h2>מה לעשות עכשיו</h2><div class="c"><ul class="v" id="nx"></ul></div>
 <h2>הבדיקות</h2><div class="c w"><table><thead><tr><th>בדיקה</th><th>מצב</th><th class="wrap">פירוט</th><th class="wrap">מה לעשות</th></tr></thead><tbody id="ck"></tbody></table></div>
 <h2>הנתיבים לכסף והמשפטים</h2><div class="c w"><table><thead><tr><th class="wrap">נתיב</th><th class="wrap">המשפט</th><th>מצב</th></tr></thead><tbody id="rt"></tbody></table></div>
+<div id="dgsec" style="display:none"><h2>הסיכום היומי: 14 הימים האחרונים</h2><div class="m">שורות שלא דחופות. שורה יוצאת מהסיכום רק כשההודעה נמסרה לטלגרם; כאן רואים את כולן, גם אלה שלא נמסרו.</div><div class="c w"><table><thead><tr><th>יום</th><th class="wrap">מה</th><th>נמסר</th></tr></thead><tbody id="dg"></tbody></table></div></div>
 <h2>מבחני קדימה</h2><div class="c w"><table><thead><tr><th>מבחן</th><th class="wrap">מצב</th></tr></thead><tbody id="fw"></tbody></table></div>
 <!--X28--><section id="x28card" data-x28="ready"></section><script src="/x28.js" defer></script><!--/X28--><section id="goalsec"><h2>דירוג מול המטרה (הבוט מחשב אותו בעצמו)</h2><div class="m" id="goalnote"></div><div class="g" id="goalcards"></div><div class="c w"><table><thead><tr><th>תחום</th><th>ציון</th><th class="wrap">מה נתן נקודות</th><th class="wrap">מה יעלה אותו ל-8</th></tr></thead><tbody id="goalrows"></tbody></table></div></section><section id="verdsec"><h2>ימים עד פסק דין</h2><div class="m" id="vnote"></div>
 <div class="c w"><table><thead><tr><th>משפחה בלולאה</th><th>פסק דין עכשיו</th><th>ימים</th><th>צריך</th><th>נקודת פתיחה</th><th>t מול V7</th><th>פסק דין בערך</th></tr></thead><tbody id="vfam"></tbody></table></div>
@@ -73,6 +74,7 @@ async function post(u,b){if(!TK)await token();const r=await fetch(u,{method:'POS
 let D=null;
 async function load(){try{D=await (await fetch('/api/ready',{cache:'no-store'})).json()}catch(e){$('err').style.display='block';$('err').textContent='הבוט לא ענה';return}
  if(D.ok===false){$('err').style.display='block';$('err').textContent=D.why||D.error||'';return}else $('err').style.display='none';
+ $('dgsec').style.display=D.digest?'block':'none';rows('dg',(D.digest||[]).slice(0,300),(t,x)=>{td(t,x.day);td(t,x.text+(x.n>1?' (×'+x.n+')':''),'wrap');td(t,x.sent?'כן':'עוד לא',x.sent?'up':'m')});empty('dg',3,'אין שורות');
 const c=$('cards');c.replaceChildren();card(c,'מוכן',D.ready?'כן':'עוד לא',D.ready?'ok':'warn');card(c,'גרסה',(D.version||'').replace('BTC_Bot_Live_v','').replace('.zip',''));card(c,'נבדק',D.made||'—');
  const u=$('nx');u.replaceChildren();(D.next&&D.next.length?D.next:['הכול מוכן. מסחר אמיתי נשאר כבוי עד המשפט שלך.']).forEach(s=>{const li=document.createElement('li');li.textContent=s;u.appendChild(li)});
  const LV={must:'',nice:'רצוי',wait:'מחכה',user:'תלוי בך',info:''};rows('ck',D.checks||[],(t,x)=>{td(t,x.name);td(t,x.ok?'תקין':(LV[x.level]||'צריך'),x.ok?'ok':x.level=='must'?'bad':'warn');td(t,x.detail,'wrap');td(t,x.todo||'—','wrap')});

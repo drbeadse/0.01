@@ -263,10 +263,13 @@ def zip_bytes(home, snap, scrub=None, extra_files=('CHANGELOG.txt', 'KNOWN_LIMIT
     documents. Small on purpose: the folders are listed in the check with their sizes, and the full files are in the export for Claude."""
     sc = scrub or (lambda s: s); buf = io.BytesIO(); sf = getattr(scrub, 'file', None) or (lambda rel, s: sc(s))      # V0.11 S2D (X6): by the path, when the engine's scrubber knows it
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        z.writestr('UNIFIED_SNAPSHOT.json', sc(json.dumps({k: v for k, v in snap.items() if k != 'views'}, ensure_ascii=False, indent=1, default=str)))
+        # V0.11 S2D fix round (X6): the check itself (names of pages, routes and files, and how many there are) holds no amount: its counts stay
+        J = lambda x: json.dumps(x, ensure_ascii=False, indent=1, default=str); top = {k: v for k, v in snap.items() if k not in ('views', 'completeness')}
+        try: z.writestr('UNIFIED_SNAPSHOT.json', J(dict(json.loads(sf('views/unified.json', J(top))), completeness=json.loads(sc(J(snap.get('completeness') or {}))))))
+        except ValueError: z.writestr('UNIFIED_SNAPSHOT.json', J(dict(ok=False, error='לא נוקה ולכן לא נכלל')))
         for k, v in (snap.get('views') or {}).items():
             try: z.writestr(f'views/{k}.json', sf(f'views/{k}.json', json.dumps(v, ensure_ascii=False, indent=1, default=str)))
-            except Exception as e: z.writestr(f'views/{k}.error.txt', f'{type(e).__name__}: {e}')
+            except Exception as e: z.writestr(f'views/{k}.error.txt', sc(f'{type(e).__name__}: {e}'))
         for _, rel, _he in PARTS:
             p = os.path.join(home, *rel.split('/'))
             if os.path.isfile(p) and os.path.getsize(p) < 30e6:
