@@ -77,7 +77,7 @@ def run(timeout=FILE_TIMEOUT, files=None, log=print):
             out[f] = {'pass': r['pass_'], 'fail': r['fail'], 'secs': r['secs']}
             if r.get('timeout'): out[f]['timeout'] = True
             log(f"[{i}/{len(L)}] {f:30s} pass {r['pass_']:4d}  fail {r['fail']}  {r['secs']:7.1f}s" + ('  (נגמר הזמן)' if r.get('timeout') else ''))
-            for l in r['lines']: log('      ' + l[:200])
+            for l in r['lines']: log('      ' + l[:900])                        # the measured numbers stand at the end of a line: a failure on another machine must be readable
             for l in r.get('tail') or []: log('      ' + l[:200])
             if seen0 is not None:
                 left_ = sorted(R.outside() - seen0)

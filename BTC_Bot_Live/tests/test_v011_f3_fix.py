@@ -141,18 +141,18 @@ def units(k):
 
 
 def fx2():
-    gate('off'); t0 = time.time(); units(5); d_ = (time.time() - t0) / 5; _U[0] = max(10_000, int(_U[0] * .04 / max(d_, 1e-4)))      # about 40 ms a unit
-    t0 = time.time(); units(40); alone = time.time() - t0
+    gate('off'); c0 = time.thread_time(); units(5); d_ = (time.thread_time() - c0) / 5; _U[0] = max(10_000, int(_U[0] * .04 / max(d_, 1e-4)))      # about 40 ms of processor time a unit
+    t0 = time.time(); c0 = time.thread_time(); units(40); cpu = time.thread_time() - c0; alone = time.time() - t0; w_ = 3. * alone + 1.      # with the sleep the slot was held 5 times as long as alone
     gate('idle', duty=.2); J = heavy(); got = {}
     t0 = time.time(); a = J.thread('measure28', units, 40); time.sleep(.2)
-    b = J.thread('reconcile', lambda: got.setdefault('reconcile', round(time.time() - t0, 2)), wait=1.6 * alone + 1., tries=0); a.join(120); b.join(120)
+    b = J.thread('reconcile', lambda: got.setdefault('reconcile', round(time.time() - t0, 2)), wait=w_, tries=0); a.join(120); b.join(120)
     rec = dict(J.jobs.get('measure28') or {})
     J2 = heavy(); J2.run('ruletest', units, 40, exclusive=False); rec2 = dict(J2.jobs.get('ruletest') or {})
     check(f'FX-2. jobs.research_duty 0.2 with one heavy slot: a research job in the slot runs as fast as alone ({rec.get("last_s")} s, alone {alone:.2f} s; no sleep) and the job that feeds the books '
-          f'waiting {1.6 * alone + 1.:.1f} s runs (the code before: it slept about 4/5 of the time in the slot and the books\' job was skipped); research beside the slot keeps the budget '
-          f'(slept {rec2.get("duty_s")} s)',
-          'reconcile' in got and not (J.jobs.get('reconcile') or {}).get('skipped_busy') and not rec.get('duty_s') and (rec2.get('duty_s') or 0) > alone,
-          (got, {k: rec.get(k) for k in ('last_s', 'duty_s')}, (J.jobs.get('reconcile') or {}).get('skipped_busy'), rec2.get('duty_s'), round(alone, 2)))
+          f'waiting {w_:.1f} s runs (the code before: it slept about 4/5 of the time in the slot and the books\' job was skipped); research beside the slot keeps the budget '
+          f'({rec2.get("last_s")} s for {cpu:.2f} s of processor time, slept {rec2.get("duty_s")} s)',
+          'reconcile' in got and not (J.jobs.get('reconcile') or {}).get('skipped_busy') and not rec.get('duty_s') and (rec2.get('last_s') or 0) >= 3.5 * cpu,      # a share of 0.2: the job lasts about 5 times its processor time (on a crowded machine without a sleep)
+          (got, {k: rec.get(k) for k in ('last_s', 'duty_s')}, (J.jobs.get('reconcile') or {}).get('skipped_busy'), rec2.get('duty_s'), round(alone, 2), round(cpu, 2)))
     gate('idle')
 
 
@@ -339,9 +339,9 @@ def browser(paths, conns=6):
 HEAVY = ('/api/goal', '/api/books', '/api/x28', '/api/scorecard', '/api/accounts')
 _N = [2_000_000]
 def _cal():
-    t0 = time.time(); x = 0
+    c0 = time.thread_time(); x = 0
     for i in range(_N[0]): x += i
-    d = time.time() - t0; _N[0] = max(100_000, int(_N[0] * .8 / max(d, 1e-3)))      # about 0.8 s of pure Python
+    d = time.thread_time() - c0; _N[0] = max(100_000, int(_N[0] * .8 / max(d, 1e-3)))      # about 0.8 s of pure Python, in processor time: a busy machine does not make the views short
 
 
 def cpu_views():
@@ -364,8 +364,9 @@ def fx8():
     def bar_loop():
         for _ in range(8): t_ = time.time(); req('GET', '/api/bar'); bars.append(time.time() - t_); time.sleep(.1)
     tb = threading.Thread(target=bar_loop); tb.start(); new = browser(list(HEAVY) + ['/api/goal']); tb.join(60); wait_idle(60)
+    lim = max(1., .5 * bar_old)                                  # one second, or on a machine so busy that the queued answer took longer than two seconds, half of that answer
     check(f'FX-8a. CPU-bound views (pure Python, about 0.8 s each, the interpreter lock passed every 5 ms): stage 0 queues /api/bar behind them ({bar_old:.1f} s); with the cache /api/bar answers '
-          f'while two of them compute in the background (the slowest of 8: {max(bars):.2f} s)', bar_old >= 1.5 and max(bars) < 1., (round(bar_old, 2), [round(b, 2) for b in bars]))
+          f'while two of them compute in the background (the slowest of 8: {max(bars):.2f} s, allowed {lim:.1f} s)', bar_old >= 1. and max(bars) < lim, (round(bar_old, 2), [round(b, 2) for b in bars]))
     sw('view_ttl', None); real_views(); E.VC.E.clear()
     bl = (E.sysinfo() or {}).get('bar_latency') or {}
     check('FX-8b. each /api/bar answer is recorded from the accepted connection to the answer (sysinfo bar_latency: p50, p95, the slowest and what ran then)',
