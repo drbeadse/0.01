@@ -8,6 +8,9 @@ own money (ledger(books))."""
 STATES = ('paper', 'shadow', 'live-small', 'live', 'retired', 'off')
 STATE_HE = {'paper': 'נייר', 'shadow': 'צל', 'live-small': 'כסף אמיתי קטן', 'live': 'כסף אמיתי', 'retired': 'פרש', 'off': 'כבוי'}
 # rule: (Hebrew, purpose, its kill switch on the pages, the envelope's route or None)
+# V0.11 stage 2 (S2E): the rules that are modules: each moves between real money and shadow by the owner's click, and has a paper twin (twins.py). The
+# experiment, the manual lot and the margin account have their own switches (a budget and a loss cap; the owner's own hands; paper) and are no modules
+MODULES = ('core', 'bid', 'harvest', 'swing', 'lab')
 RULES = dict(
     core=('ליבה (V7ns)', 'היעד של V7 הקפוא: הרצפה שאליה הכול חוזר', 'דף הבקרה: כיבוי המסחר בכסף אמיתי', None),
     bid=('קניית טווח', 'המסלול השני של V7 עצמו (לא סטייה ממנו)', 'הגדרות החשבון: sleeves.bid', None),
@@ -45,6 +48,6 @@ def inventory(f):
         if c.get('spent'): fl.append('תקציב ההפסד נגמר')
         if (H.get(k) or {}).get('alarm'): fl.append('אזעקת נזק ממתינה לתשובה שלך')
         if k in ('harvest', 'swing', 'lab') and not (f.get('budget') or {}).get(k): fl.append('אין תקציב הפסד (לא נקבע)')
-        out.append(dict(rule=k, he=he, owner='הבעלים', purpose=purpose, state=s, state_he=STATE_HE.get(s, s), limits=(f.get('limits') or {}).get(k) or {}, approval=ap, expires=ex, assessment=(f.get('assessed') or {}).get(k),
+        out.append(dict(rule=k, he=he, owner='הבעלים', purpose=purpose, module=k in MODULES, moved=(f.get('modules') or {}).get(k) == 'shadow', state=s, state_he=STATE_HE.get(s, s), limits=(f.get('limits') or {}).get(k) or {}, approval=ap, expires=ex, assessment=(f.get('assessed') or {}).get(k),
                         kill=kill, flags=fl, route=route, ledger=(f.get('ledger') or {}).get(k), ctl={q: c.get(q) for q in ('state', 'why', 't', 'n_exc', 'cum', 'dd', 'spent', 'stopped', 'cost', 'wait')} if c else None))
     return out

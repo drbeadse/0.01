@@ -129,6 +129,18 @@ ENFORCE = {
     'harm': (('off', 'shadow'), 'shadow', False, 'אין מדידת נזק של הסטיות מ-V7ns',
              'שומרי נזק (T5): כל סטייה מ-V7ns (שרוול, או מסלול שמזיז את הליבה) נמדדת כל יום מול V7ns; כשהראיות שהיא מזיקה חזקות (e מעל 20, מיום 28), נכתבת הצעה לך להוריד אותה. '
              'רישום והצעה בלבד: שום דבר לא יורד לבד (החלטה O24), ושתיקה של השומר איננה ראיה לטובת המסלול'),
+    # V0.11 stage 2, batch S2E (the owner's request, task 60): the two-way real / shadow layer with twins. The move itself is a button (live.safety.module_moves)
+    'twins': (('off', 'shadow'), 'shadow', False, 'אין תאום על נייר לחשבון; אין מדידה של נאמנות ואין הצעות שנשענות עליו',
+              'תאום על נייר לכל מסלול בכסף אמיתי: אותו קוד, אותן הגדרות, אותה תוכנית ואותם מחירים, עם מודל המילוי הנמדד. מודד כל יום את ההפרש בין האמיתי לתאום בנקודות בסיס '
+              'מהחשבון (P0-C1), וממשיך להריץ מסלול שהעברת לצל. נייר ורישום בלבד: אף פקודה, יעד או סכום אמיתי לא תלויים בו'),
+    'hv_move_cash': (('off', 'shadow', 'on'), 'shadow', False, 'הכסף של הקציר עובר לליבה לבד כשהוא יוצא מכסף אמיתי או לא יכול לקנות (V0.09)',
+                     'לאן הולך הכסף הפנוי של הקציר כשהוא מפסיק לסחור (השהיה, צל, כיבוי, עצירת מסלול, מבחן שלא עובר): בצל נרשם כמה עבר לליבה בלי אישור; on: הכסף נשמר בצד עד '
+                     'שתאשר שחרור (24 שעות), והליבה לא גדלה ממנו. "העבר לצל" בדף הכללים תמיד שומר את הכסף בצד, בכל מצב של המתג'),
+    'demote_by_owner': (('off', 'shadow', 'on'), 'shadow', False, 'הלולאה והסמכות משהות את הקציר לבד כשהמבחן שלו לא מחזיק (V0.10)',
+                        'הורדה של מסלול היא הצעה שלך להחליט (O24): בצל, ההשהיה האוטומטית של הלולאה ושל הסמכות עדיין מתבצעת, ונרשמת ליד ההצעות; on: היא לא מתבצעת, וממתינה '
+                        'כהצעה לתשובה שלך. עצירות הבטיחות (תקרת הפסד, מתג העצירה) לא משתנות. המעבר ל-on משאיר סיכון שהיה יורד לבד, ולכן ממתין 24 שעות'),
+    'raise_by_owner': (('off', 'shadow', 'on'), 'shadow', True, 'סולם הלולאה (רמה 2, שהפעלת בלחיצה) מעלה את הקציר בכסף אמיתי לבד, בצעדים (9.9.13)',
+                       'גם קידום הוא הצעה שלך להחליט (O24): בצל, העלאה של הסולם עדיין מתבצעת ונרשמת; on: היא לא מתבצעת, וממתינה כהצעה לאישור שלך ואז 24 שעות'),
     # V0.11 stage 2, batch S2D (B5): operations, data quality, forward data, privacy, security
     'slo': (('off', 'on'), 'on', False, 'ההתראות והדופק כמו בשלב 1',
             'התחייבויות השירות (X3): הדופק החיצוני נשלח רק כשההחלטה טרייה וגם המבצע סיים צעד תקין; החלטה יומית שלא בוצעה מדווחת מיד; שיעור הנרות שהתוכנית שלהם הגיעה למבצע נמדד '
@@ -165,6 +177,9 @@ ENFORCE_NOT_YET = {'manifest_guard': ('on',), 'states': ('on',), 'integrity_mode
                    'flow_brake': ('on',), 'headroom': ('on',), 'venue_freeze': ('on',),      # V0.11 S2B: they act through an owner-only REDUCING (M3 'on', C9a)
                    'decision_feed': ('on',), 'security_act': ('on',),      # V0.11 S2D: a live feed switch is a money-path change (the owner's approval + 24 h, D11.2); the stops of S1/S3 need the enforced states (C9a)
                    'order_fsm': ('on',)}                                                     # V0.11 S2C: an unknown order's REDUCING needs the enforced states too
+# V0.11 stage 2 (S2E): the enforce keys whose 'on' leaves more real-money risk than their 'off' (every other mode only lowers it): moving one up is the change that
+# raises risk, so it needs the reason and always waits the 24-hour governance, whatever enforce.switch_gov says (engine._switch_gov)
+ENFORCE_RISK_ON = {'demote_by_owner'}
 # V0.11 stage 2 (S2A): the numeric parameters of the gate, the states and the monitors. They live here and PREREG fixes them; every one is at the
 # design's stated default and is marked uncalibrated until its pre-registered calibration ran. key: (type, default, lo, hi, Hebrew, source)
 PARAMS = {
@@ -232,6 +247,15 @@ PARAMS = {
     'harm.n_min': ('int', 28, 5, 1000, 'שומר הנזק: מאיזה יום פעיל אפשר להתריע', 'PREREG-2 O1(b) (day 28)'),
     'harm.pages_year': ('int', 6, 0, 365, 'שומר הנזק: כמה הודעות לטלפון בשנה, לכל השומרים יחד', 'T5 (at most 6 pages a year)'),
     # V0.11 stage 2, batch S2D (B5). Every value is the design's; X1's thresholds are D10.1's, tested on 2014-2025 (6.3 false alarms a year)
+    # V0.11 stage 2, batch S2E. The first four are P0-C1's own pass rule (PREREG-2), 'plan_sd_bp' its planning value until P0-C1 has measured it
+    'twin.daily_bp': ('float', 5., .1, 1000., 'תאום: ההפרש היומי המותר מהאמיתי, בנקודות בסיס מהחשבון', 'PREREG-2 P0-C1 (5 bp)'),
+    'twin.day_share': ('float', .95, .5, 1., 'תאום: באיזה חלק מהימים ההפרש צריך להיות בתוך המותר', 'PREREG-2 P0-C1 (95% of days)'),
+    'twin.te_pts': ('float', .5, .01, 50., 'תאום: ההפרש המצטבר המותר, בנקודות אחוז לחודש', 'PREREG-2 P0-C1 (0.5 points a month)'),
+    'twin.days': ('int', 90, 5, 1000, 'תאום: כמה ימים של שתי הסדרות לפני פסק דין', 'PREREG-2 P0-C1 (90 days)'),
+    'twin.plan_sd_bp': ('float', 5., .1, 1000., 'תאום: פיזור ההפרש היומי לתכנון, עד שיימדד', 'PREREG-2 P0-C2 (planning value 5 bp of equity a day)'),
+    'twin.gap_min': ('float', 30., 1., 1440., 'תאום: הפסקה ארוכה מזו (דקות) במחירים היא יום בלי שתי הסדרות', 'S2E (no design value; 30 [?])'),
+    'twin.dense_fills': ('int', 200, 20, 100000, 'תאום: מכמה מילויים של המסלול עצמו מודל המילוי נלקח מהם', 'PREREG-2 section 10 (calibrate where data are dense; 200 [?])'),
+    'twin.save_s': ('float', 60., 5., 3600., 'תאום: כל כמה שניות הספרים שלו נשמרים', 'S2E (no design value; 60 [?])'),
     'slo.pages_year': ('int', 6, 0, 365, 'התחייבויות: כמה התראות מיידיות בשנה, לכל הסוגים יחד', 'X3 (c) (at most 6 pages a year)'),
     'slo.plan_applied_target': ('float', .995, .5, .9999, 'התחייבויות: שיעור הנרות שהתוכנית שלהם מיושמת תוך 60 שניות', 'X3 (b) (99.5%, to be set from measured data)'),
     'slo.min_bad': ('int', 3, 1, 100, 'התחייבויות: כמה נרות מאחרים בחלון הקצר לפני התראה', 'X3 (one late bar never pages; 3 [?])'),
@@ -495,7 +519,7 @@ def _small():
     out = {}
     for k, (vals, d, deny, om, he) in ENFORCE.items():
         md_ = set(vals) <= set(MODES)                # V0.11 S2A: integrity_mode (stage0 / reducing) is an enum with no off-shadow-on direction
-        out['enforce.' + k] = _e('enforce.' + k, 'enforce', 'mode' if md_ else 'enum', d, he, values=vals, risk='down' if md_ else None, deny=deny, off_means=om, since=NOW_V, expires='V0.13')
+        out['enforce.' + k] = _e('enforce.' + k, 'enforce', 'mode' if md_ else 'enum', d, he, values=vals, risk=('modeup' if k in ENFORCE_RISK_ON else 'down') if md_ else None, deny=deny, off_means=om, since=NOW_V, expires='V0.13')
     for k, (t, d, lo, hi, he, src) in PARAMS.items():           # V0.11 S2A: the design's defaults, uncalibrated until PREREG fixes them
         out['param.' + k] = _e('param.' + k, 'param', t, d, he, lo=lo, hi=hi, risk=None, deny=False, since=NOW_V, expires='V0.13', interp=f'{he} ({src}; לא מכויל: ברירת המחדל של התכנון)',
                                off_means='פרמטר, לא מתג: הערך של התכנון עד שהכיול שנרשם מראש קובע אותו', uncal=True)
@@ -583,7 +607,7 @@ def _rank(e, v):
         return (1. - b) if r == 'off' else b if r == 'on' else None
     if t == 'mode':
         if v not in MODES: return None
-        return float(2 - MODES.index(v)) if r == 'down' else None
+        return float(2 - MODES.index(v)) if r == 'down' else float(MODES.index(v) == 2) if r == 'modeup' else None          # (S2E: 'off' and 'shadow' do the same with money; only 'on' leaves risk in)
     x = _num(v)
     if x is None or r not in ('up', 'down'): return None
     if e.get('zero_off') and x == 0: return math.inf          # 0 = no cap / off: the loosest
@@ -604,7 +628,7 @@ def has_direction(key):
     'down'); a rule without one (core_band, min_buffer, quote_policy, a time or a size) cannot be judged by loosens(), so the rules page makes
     a change of it wait as one that raises risk"""
     e = spec(key) or {}; t = e.get('type'); r = e.get('risk')
-    return bool((t == 'bool' and r in ('on', 'off')) or (t == 'mode' and r == 'down') or (t in ('int', 'float') and r in ('up', 'down')))
+    return bool((t == 'bool' and r in ('on', 'off')) or (t == 'mode' and r in ('down', 'modeup')) or (t in ('int', 'float') and r in ('up', 'down')))
 
 
 def same_value(a, b):

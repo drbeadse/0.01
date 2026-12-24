@@ -39,7 +39,7 @@ MONEY = re.compile(r'(?:^|_)(usd|btc|usdt|eur|eq|equity|bal|balance|balances|tot
 SAFE = re.compile(r'(?:^|_)(pct|percent|bp|bps|price|px|mid|bid|ask|avg|ratio|share|frac|exposure|t|ts|time|day|days|hours|n|count|id|seq|ms|s|h|minutes|rate|target|fee_rate|bps?)(?:_|$)')
 IDS = re.compile(r'(?i)^(account|account_?id|sub_?account|user_?id|oid|order_?id|exchange_?id|chat_?id|telegram_chat_id|telegram_token|heartbeat_url|api_?key|key|secret|token|passphrase|nonce|signature|ip|email|e_?mail|address|wallet)$')
 # the folders and views that belong to a real account (paper accounts are not one)
-ACCT_PATH = re.compile(r'(^|/)(state/)?(live|live_[^/]+|margin[^/]*|forensic)(/|\.json|$)|(^|/)(usd_owners|flows|applied_slo|governance|approvals|consent_log|audit|overrides|cost_report|account_guard|guardian[^/]*|outbox[^/]*|phone)[^/]*\.(json|jsonl|csv)$')
+ACCT_PATH = re.compile(r'(^|/)(state/)?(live|live_[^/]+|margin[^/]*|forensic|twins)(/|\.json|$)|(^|/)(usd_owners|flows|applied_slo|governance|approvals|consent_log|audit|overrides|cost_report|account_guard|guardian[^/]*|outbox[^/]*|phone)[^/]*\.(json|jsonl|csv)$')
 ACCT_VIEW = re.compile(r'^(api_)?(live|live_state|spot_accounts|margin_accounts|margin|harvest|forensic|guardian|governance|outbox|control|bar|attrib|goal|loop|one|cost)')
 ACCT_KEY = re.compile(r'^(live|real|account|accounts_live|spot_accounts|margin_accounts|live_state|forensic|holds|bal|balances|core|books|main|status)$')
 ACCT_LINE = re.compile(r'(?:^|[\s\d])live(?:[\s_]|$)|כסף אמיתי|הצללה|margin|יתרה|שווי החשבון')

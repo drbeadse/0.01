@@ -58,7 +58,9 @@ def _rel_v2(b):
 
 def _hv_cut(b):
     """V0.11 (B4 fix round): the harvest's cash that can move to the core now (bot.hv_reserved(booked=True): a partly filled sell's dollars
-    reach its cash only with its lot's close; one_free_usd off: V0.10's hv_reserved)"""
+    reach its cash only with its lot's close; one_free_usd off: V0.10's hv_reserved). V0.11 stage 2 (S2E): 0 while it is held (the owner moved the
+    harvest to shadow, or enforce.hv_move_cash on): it moves only by the owner's release"""
+    if getattr(b, '_hv_keep', None) is not None and b._hv_keep(): return 0.
     try: return b.hv_reserved(booked=True)
     except TypeError: return b.hv_reserved()
 
@@ -165,7 +167,11 @@ class Authority:
                     bad = rc is not True and hv_t is not None and hv_t < 0
                     if first: S[n] = int(S.get(n) or 0) + 1 if bad else 0
                     if bad and S[n] >= int(self.lim['strike_days']):
-                        r1 = b.set_harvest('paused'); cut = _hv_cut(b); bi = float(((h.get('real') or {}).get('budget_in')) or 0.); r2 = None
+                        r1 = b.auto_pause('authority', f'המבחן שלו לא מחזיק {int(self.lim["strike_days"])} ימים ({rc}), t={hv_t:.2f} מול V7') if hasattr(b, 'auto_pause') else b.set_harvest('paused')
+                        if r1.get('code') == 'demote_wait':          # V0.11 stage 2 (S2E, enforce.demote_by_owner on): a proposal on the rules page waits for the owner; said there once, not a failure to repeat on every pass
+                            if first: acts.append(self._act('demote_wait', f"קציר טווח ({n}): המבחן שלו לא מחזיק {S[n]} ימים ({rc}). ההצעה להשהות אותו ממתינה לתשובה שלך, ושום דבר לא השתנה.", done=False, push=False, account=n))
+                            continue
+                        cut = _hv_cut(b); bi = float(((h.get('real') or {}).get('budget_in')) or 0.); r2 = None
                         # V0.11 (S0-05, live.safety.hv_release_v2): the free cash itself moves (bot.hv_release_cash); V0.10 set the budget to
                         # max(budget - cash, 0), so a harvest in profit kept the profit and each later day 'moved' it again
                         if r1.get('ok') and cut >= .01: r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))

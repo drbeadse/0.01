@@ -3817,7 +3817,7 @@ CP9 = {
     ('engine.py', 'do_POST', 'pre_approve'): 'the HTTP routes (RT9): margin_pre, a critical approval; with margin_safety.auto_down_only it moves nothing by itself (RISK-2)',
     ('factory.py', 'step', 'promote'): 'the factory\'s own pipeline (paper): no real money',
     ('livebot.py', '_hv_release', 'set_harvest'): 'release of the harvest\'s cash to the core (lower)',
-    ('loop.py', '_ladder', 'set_harvest'): 'level 2 only: the envelope (envelope click) + autonomy level 2 (autonomy click) + a harvest confirmed once (harvest_real click); a standing approval',
+    ('loop.py', '_raise', 'set_harvest'): 'level 2 only: the envelope (envelope click) + autonomy level 2 (autonomy click) + a harvest confirmed once (harvest_real click); a standing approval',
     ('loop.py', 'decide', 'set_harvest'): "pause (lower); 'real' only with research_safety.loop.promote_phrase off (on: a proposal accepted with route_accept)",
     ('loop.py', 'accept', 'set_harvest'): 'route_accept click',
     ('margin.py', 'auto_live', 'set_stage'): 'never with margin_safety.auto_down_only (RISK-2); V0.10: margin_pre ticket + every lock + FROZEN_LIVE',
@@ -3842,7 +3842,24 @@ RT9.update({'/api/live/states_ticket': 'none:states_ticket'})
 # credentials to secrets/: records today (enforce.security_act has no 'on' yet; the batch that enforces it must ask its own approval)
 RT9.update({'/api/slo/act': 'raise:hold_release', '/api/security/act': 'manual'})
 CP9[('engine.py', 'rules_apply', 'set_risk')] = 'rules_edit click; a raise (a cap up, the dial up) waits the governance rules:<acct>:<key> (engine_safety.rules_gov); a tighter limit at once'
-SET9 = ('set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
+# V0.11 stage 2, batch S2E (the owner's request, task 60): /api/module/<op>: a module to shadow lowers risk (its click, at once); back to real money, and the harvest's money
+# to the core, raise it (their click and the governance module:<module>:<acct>, harvest_real:<acct>, hv_release:<acct>); the answer to a proposal goes the same two ways
+RT9.update({'/api/module/': 'raise:module_real+gov:module'})
+CP9.update({
+    ('engine.py', '_gov_harvest_apply', 'hv_owner_real'): 'harvest_real click + governance harvest_real:<acct>', ('engine.py', 'do_POST', 'hv_owner_real'): 'the HTTP routes (RT9): harvest_real',
+    ('engine.py', 'module_set', 'hv_owner_real'): 'module_real click (governance off)', ('engine.py', 'module_set', 'module_real'): 'module_real click (governance off)',
+    ('engine.py', 'module_set', 'hv_move_release'): 'hv_release click (governance off)',
+    ('engine.py', '_gov_module_apply', 'module_real'): 'module_real click + governance module:<module>:<acct>', ('engine.py', '_gov_module_apply', 'hv_move_release'): 'hv_release click + governance hv_release:<acct>',
+    ('engine.py', '_gov_module_apply', 'accept'): 'proposal_answer click + governance loop:<id>', ('engine.py', '_gov_module_apply', 'raise_answer'): 'proposal_answer click + governance raise:<acct>',
+    ('engine.py', 'proposal_answer', 'raise_answer'): 'a refusal only (accept=False)',
+    ('livebot.py', 'hv_owner_real', 'set_harvest'): 'its callers above: the owner\'s own approved request', ('livebot.py', 'raise_answer', 'set_harvest'): 'its caller above (engine._gov_module_apply)',
+    ('loop.py', '_ladder', 'set_harvest'): "pause only (lower; its raises go through loop._raise)",
+    ('livebot.py', 'raise_answer', 'hv_owner_real'): 'its caller above (engine._gov_module_apply)', ('livebot.py', 'auto_pause', 'set_harvest'): "'paused' only (lower)",
+    ('livebot.py', 'auto_raise', 'set_harvest'): 'its caller loop._raise; with enforce.raise_by_owner on: a proposal instead',
+    ('loop.py', '_raise', 'auto_raise'): 'level 2 only, or research_safety.loop.promote_phrase off: the standing approvals of loop._raise\'s line above; with enforce.raise_by_owner on: a proposal',
+    ('loop.py', 'accept', 'hv_owner_real'): 'proposal_answer click + governance loop:<id>'})
+SET9 = ('hv_owner_real', 'module_real', 'hv_move_release', 'raise_answer', 'auto_raise',        # V0.11 stage 2 (S2E): the new setters able to raise
+        'set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
         'resume', 'test_position', 'set_actions', 'pre_approve')        # B9 fix round: going on after a halt, the margin test position, its leverage, the ladder's advance approval
 def routes9():
     s_ = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read(); i_ = s_.index('    def do_POST(self):'); j_ = s_.index('\nKA=[None]', i_); out_ = []; cur_ = None
@@ -3874,7 +3891,7 @@ def r3():
     gov_ = {v_.split('+gov:')[1] for v_ in rk_.values() if '+gov:' in v_}
     check('RISK-3b. each route that can raise real money needs an approval kind of the consent registry (the margin 2x leverage: its typed phrase), and the 24-hour governance where it is configured '
           '(the harvest in real money, the AI\'s authority, the authority\'s proposals, the one decision above V7)',
-          kinds_ <= set(E.CNSN.KINDS) and gov_ in ({'harvest_real', 'ai_authority', 'authority', 'one_real'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve'}) and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
+          kinds_ <= set(E.CNSN.KINDS) and gov_ in ({'harvest_real', 'ai_authority', 'authority', 'one_real'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve', 'module'}) and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
           dict(kinds=sorted(kinds_ - set(E.CNSN.KINDS)), gov=gov_))
     check('RISK-3c. every code path that calls a setter able to raise real-money exposure is listed with what stands in its way: none is missing, none is stale (the one route\'s set_route and approve, the margin ladder)',
           ps_ == set(CP9), dict(new=sorted(ps_ - set(CP9)), stale=sorted(set(CP9) - ps_)))

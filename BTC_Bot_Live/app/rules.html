@@ -29,7 +29,18 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <div class="m">כל מתג וגבול שהבוט קורא, עם התיאור, ברירת המחדל, הגבולות והערך עכשיו. שינוי נבדק מול הגבולות שלו ומאושר בלחיצה (בלי הקלדה). שינוי שהופך את המסחר לאגרסיבי יותר (אחוז נמוך יותר, מסלול שנדלק, גבול שעולה), וגם שינוי של כלל שאין לו כיוון סיכון מוצהר, ממתין 24 שעות וניתן לביטול; הקטנת סיכון חלה מיד. הלחיצה באה במקום הסיבה המוקלדת שדף הבטיחות מבקש (החלטת הבעלים: בלי הקלדה), והיומן רושם זאת. יעד הליבה של V7 לא נקבע כאן: הוא בא מהקוד הקפוא.</div>
 <div class="b" id="err"></div>
 <div class="row"><span class="m" id="msg"></span></div>
-<h2>התנועה המינימלית (במקום עמלה)</h2>
+<h2 id="modules">מסלולים: כסף אמיתי או צל</h2>
+<div class="c"><div class="m" id="mdnote"></div>
+ <div class="w"><table><thead><tr><th>מסלול</th><th>מצב</th><th>מחזיק (BTC)</th><th class="wrap">התאום על הנייר מול האמיתי</th><th></th></tr></thead><tbody id="mdrows"></tbody></table></div>
+ <div class="row" id="mdhold"></div>
+ <div class="row"><b>נאמנות התאום (P0-C1):</b><span id="mdc1"></span></div><div class="m" id="mdc1d"></div>
+ <div class="row"><b>איכות כללי ההצעה (P0-C2):</b><span class="pill">עוד לא חושב</span></div><div class="m" id="mdc2"></div>
+</div>
+<h2 id="proposals">הצעות פתוחות</h2>
+<div class="c"><div class="m">הצעה שברשימה לא מתבצעת בלי התשובה שלך. הורדה לצל חלה מיד אחרי הלחיצה; קידום לכסף אמיתי ממתין 24 שעות וניתן לביטול.</div>
+ <div class="w"><table><thead><tr><th>סוג</th><th class="wrap">מה</th><th class="wrap">הראיות</th><th class="wrap">כמה ניסיונות, ומה זה שווה</th><th>מקור</th><th></th></tr></thead><tbody id="prrows"></tbody></table></div>
+ <div class="w"><table><thead><tr><th>ממתין 24 שעות</th><th>נכנס לתוקף (UTC)</th><th></th></tr></thead><tbody id="mdpend"></tbody></table></div></div>
+<h2 id="mm">התנועה המינימלית (במקום עמלה)</h2>
 <div class="c"><div id="mmnote" class="m"></div>
  <div class="row"><b>מצב:</b><span id="mmmode"></span><button data-mm="off">כבוי</button><button data-mm="shadow">צל</button><button class="p" data-mm="on">פעיל</button><button data-mm="measured">עלות נמדדת</button></div>
  <div class="row"><label>תנועה מינימלית %: <input id="mmpct" type="number" min="0.1" max="5" step="0.05" style="width:90px"></label><button onclick="mmSet('move_policy.min_move_pct',Number($('mmpct').value))">שמור</button>
@@ -83,13 +94,37 @@ async function load(auto){let j;try{j=await (await fetch('/api/rules'+(ACCT?'?ac
  const T=j.tax||{};$('taxnote').textContent=T.note||'';const ts=$('taxsel');if(!ts.options.length){(T.types||[]).forEach(x=>{const o=el('option',null,(x.key||'(ריק)')+': '+x.he);o.value=x.key;ts.appendChild(o)})}if(document.activeElement!==ts)ts.value=T.profile||'';$('taxnow').textContent=T.set?('נקבע: '+T.profile):'לא נקבע (ייקבע בהמשך): הניתוחים כלליים';
  const G=j.gov||{};$('pendm').textContent=G.on?('שינוי שמגדיל סיכון ממתין '+G.delay_h+' שעות.'):'ההמתנה כבויה (engine_safety.rules_gov או governance.delay_h): שינוי חל מיד.';
  rows('pend',G.pending||[],(t,p)=>{td(t,p.he,'wrap');td(t,p.asked_s);td(t,p.at_s);const c=document.createElement('td');const b=el('button','r','בטל');b.onclick=()=>cancelG(p.kind);c.appendChild(b);t.appendChild(c)});
- const ac=$('acct');if(!ac.options.length){(j.accts||[]).forEach(a=>{const o=el('option',null,a.label||a.name);o.value=a.name;ac.appendChild(o)});ac.onchange=()=>{ACCT=ac.value;for(const k in DIRTY)delete DIRTY[k];load()}}if(document.activeElement!==ac)ac.value=j.acct||'';
+ const ac=$('acct');if(!ac.options.length){(j.accts||[]).forEach(a=>{const o=el('option',null,a.label||a.name);o.value=a.name;ac.appendChild(o)});ac.onchange=()=>{ACCT=ac.value;for(const k in DIRTY)delete DIRTY[k];load();mods()}}if(document.activeElement!==ac)ac.value=j.acct||'';
  const sc=$('sc');if(sc.options.length<2)Object.keys(j.by_scope||{}).forEach(k=>{const o=el('option',null,(SC[k]||k)+' ('+j.by_scope[k]+')');o.value=k;sc.appendChild(o)});
  rows('log',j.log||[],(t,x)=>{td(t,x.t);td(t,x.key);td(t,show(x.was));td(t,show(x.value));td(t,{applied:'חל',pending:'ממתין 24 שעות',refused:'נדחה',applied_after_wait:'חל אחרי ההמתנה',failed_after_wait:'נכשל אחרי ההמתנה'}[x.result]||x.result,x.result=='refused'||x.result=='failed_after_wait'?'bad':(x.result=='pending'?'warn':'ok'));td(t,x.error||(x.aggressive?'מגדיל סיכון':''),'wrap')});
  if(auto&&$('rows').contains(document.activeElement))return;       // the refresh does not rebuild the table under a value being typed
  draw()}
+/* V0.11 stage 2 (S2E): the modules between real money and shadow, their paper twins, the proposals */
+const MS={real:'כסף אמיתי',paused:'מושהה (לא קונה)',shadow:'צל',paper:'נייר',off:'כבוי',account:'החשבון לא בכסף אמיתי'},MC={real:'ok',shadow:'warn',paused:'warn'},VC1={pass:['עבר','ok'],fail:['לא נאמן','bad'],inconclusive:['עוד לא הוכרע','warn'],not_run:['לא נמדד','']};
+let MJ=null;
+async function mdo(op,body,kind,text){const c=await approve(kind,text);if(!c){say('בוטל, לא נשלח דבר');return}
+ const j=await p2('/api/module/'+op,Object.assign({acct:(MJ&&MJ.acct)||'main',confirm:c},body));say(j.pending?(j.note||'ממתין 24 שעות'):j.ok?('בוצע. '+(j.note||'')):('לא בוצע: '+(j.error||'שגיאה')),j.pending?'warn':j.ok?'ok':'bad');mods();load()}
+function pct(x){return x==null?'—':f(x*100,1)+'%'}
+function twinTxt(v,on){if(!on)return 'התאומים כבויים';if(!v||!v.n)return 'עוד אין יום מלא'+(v&&v.paper_days?' · על הנייר: '+f(v.paper_bp,1)+' נק׳ ב-'+v.paper_days+' ימים':'');return v.n+' ימים · '+pct(v.share)+' מהם בתוך המותר · פיזור '+f(v.sd_bp,2)+' נק׳ ביום'+(v.paper_days?' · על הנייר: '+f(v.paper_bp,1)+' נק׳ ב-'+v.paper_days+' ימים':'')}
+async function mods(){let j;try{j=await (await fetch('/api/modules'+(ACCT?'?acct='+encodeURIComponent(ACCT):''),{cache:'no-store'})).json()}catch(e){$('mdnote').textContent='אין קשר למנוע';return}
+ if(!j||!j.ok){$('mdnote').textContent=(j&&j.error)||'לא נקרא';return}MJ=j;$('mdnote').textContent=j.note||'';const T=j.twin||{},C=T.c1||{},H=(j.modules||{}).hold||{};
+ rows('mdrows',(j.modules||{}).rows,(t,x)=>{td(t,x.he);const s=td(t,'');s.appendChild(el('span','pill '+(MC[x.state]||''),MS[x.state]||x.state));if(x.state=='shadow'&&x.since)s.appendChild(el('div','l','מאז '+new Date(x.since*1000).toISOString().slice(0,16).replace('T',' ')+' UTC'+(x.flat?', יצא לגמרי':', עוד מחזיק')));
+  td(t,x.btc?f(x.btc,8):'—');td(t,twinTxt((T.mods||{})[x.module],T.on),'wrap');const c=td(t,'','wrap');
+  if(x.can_shadow){const b=el('button','r','העבר לצל');b.onclick=()=>mdo('shadow',{module:x.module},'module_shadow',x.he+' לצל. '+(x.say||''));c.appendChild(b)}
+  if(x.state=='shadow'){const b=el('button','p','החזר לכסף אמיתי (24 שעות)');let i=null;if(x.module=='harvest'){i=el('input');i.type='number';i.min=10;i.step=1;i.placeholder='תקציב $';i.setAttribute('aria-label','תקציב הקציר בדולרים');i.style.width='100px';c.appendChild(i)}
+   b.disabled=!x.can_real;b.onclick=()=>mdo('real',Object.assign({module:x.module},i&&i.value?{budget:Number(i.value)}:{}),'module_real',x.he+' יחזור לקנות בכסף אמיתי בעוד 24 שעות.'+(i&&i.value?' תקציב: '+i.value+'$.':''));c.appendChild(b);if(x.real_why)c.appendChild(el('div','l',x.real_why))}});
+ const h=$('mdhold');h.replaceChildren();if(H.value>=.01){h.appendChild(el('span',null,'הכסף של הקציר נשמר בצד: '+f(H.value,2)+'$ (פנוי עכשיו '+f(H.cash,2)+'$). הוא לא עובר לליבה בלי האישור שלך.'));if(H.rel)h.appendChild(el('span','pill warn','שחרור מאושר: '+f(H.rel.used,2)+'$ מתוך '+f(H.rel.cap,2)+'$'));else{const b=el('button',null,'שחרר לליבה (24 שעות)');b.onclick=()=>mdo('release',{},'hv_release','עד '+f(H.value,2)+'$ של הקציר יעברו לליבה בעוד 24 שעות, והיא תסחור בהם לפי היעד של V7.');h.appendChild(b)}}
+ const v=VC1[C.verdict]||VC1.not_run,c1=$('mdc1');c1.replaceChildren(el('span','pill '+v[1],v[0]));const L=C.limits||{};
+ $('mdc1d').textContent=(C.he||'')+(C.why?' ('+C.why+')':'')+'. '+(C.n||0)+' ימים מתוך '+(C.need||90)+(C.n?': '+pct(C.share)+' מהם בהפרש של עד '+f(L.daily_bp,0)+' נקודות בסיס מהחשבון (צריך '+pct(L.day_share)+'), הפרש מצטבר '+f(C.te_pts,2)+' נקודות לחודש (עד '+f(L.te_pts,2)+'), פיזור יומי '+f(C.sd_bp,2):'')+(C.uncounted?' · '+C.uncounted+' ימים לא נספרו (הפסקות במחירים)':'')+((T.anchors||[]).length?' · יישור הספרים: '+T.anchors.map(a=>a.he+' '+a.n).join(', '):'');
+ $('mdc2').textContent=(T.c2||{}).he||'';
+ rows('prrows',j.proposals,(t,p)=>{td(t,p.kind_he,p.kind=='promote'?'warn':p.kind=='demote'?'bad':'');td(t,p.he,'wrap');td(t,p.why+(p.note?' '+p.note:''),'wrap');td(t,p.trials_he+'. '+p.value,'wrap');td(t,p.src);const c=td(t,'');
+  if(p.link){const a=el('a',null,'פרטים');a.href=p.link;c.appendChild(a)}
+  if(p.yes){const b=el('button',p.kind=='demote'?'r':'p',p.yes);b.onclick=()=>mdo('answer',{id:p.id,accept:true},'proposal_answer',p.he+'. '+(p.gov?'נכנס לתוקף בעוד 24 שעות, וניתן לביטול.':'חל מיד. '+(p.note||'')));c.appendChild(b)}
+  if(p.no){const b=el('button',null,p.no);b.onclick=()=>mdo('answer',{id:p.id,accept:false},'proposal_answer',p.he+': להסיר מהרשימה?');c.appendChild(b)}});
+ if(!(j.proposals||[]).length)rows('prrows',[0],t=>{const x=td(t,j.proposals_error?'הרשימה לא נקראה: '+j.proposals_error:'אין הצעות פתוחות','m');x.colSpan=6});
+ const G=(j.gov||{}).pending||[];rows('mdpend',G.length?G:[0],(t,p)=>{if(!p){const x=td(t,'אין','m');x.colSpan=3;return}td(t,p.he,'wrap');td(t,p.at_s);const c=td(t,''),b=el('button','r','בטל');b.onclick=async()=>{await cancelG(p.kind);mods()};c.appendChild(b)})}
 $('q').oninput=draw;$('sc').onchange=draw;$('onlyset').onchange=draw;
-load();setInterval(()=>load(true),60000);
+load();mods();setInterval(()=>load(true),60000);setInterval(()=>{if(!$('mdrows').contains(document.activeElement))mods()},60000);
 </script>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/auth.js" defer></script>

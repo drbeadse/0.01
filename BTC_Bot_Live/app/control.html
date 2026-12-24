@@ -134,6 +134,8 @@ const A={
  states_ticket:{run:c=>lp('states_ticket',{confirm:c}),runtxt:'אשר את הרישום',need:s=>!!s.wait,ask:s=>(s.block?'קודם כול, המסחר עצמו חסום עכשיו: '+s.block.why+'. האישור כאן לא מסיר את החסימה הזו. ':'')+'לנקות את הרישום של מצבי המסחר? זה רישום בלבד: שום עצירה או חסימה לא תוסר, ושום פקודה לא תישלח או תבוטל.'},
  /* V0.11 stage 2 (S2C): the approvals of the real-money routes, a sleeve stopped or started again, the answer to a harm proposal: their buttons are in the table below */
  route_approve:{link:'#rt'},sleeve_stop:{link:'#rt'},sleeve_restart:{link:'#rt'},harm_answer:{link:'#rt'},
+ /* V0.11 stage 2 (S2E): the modules between real money and shadow and the proposals: their buttons are on the rules page */
+ module_shadow:{link:'/rules#modules'},module_real:{link:'/rules#modules'},hv_release:{link:'/rules#modules'},proposal_answer:{link:'/rules#proposals'},
  /* V0.11 stage 2 (S2D): an answer that lifts a hold: its buttons are in the operations table below */
  hold_release:{link:'#ops'},
  quarantine_keys:{link:'#inst'},
@@ -178,6 +180,9 @@ function stateText(k,s){
  if(k=='route_approve')return ({shadow:'צל: רישום בלבד',on:'אוכפת',off:'כבויה'}[s.mode]||s.mode||'—')+((s.by||[]).length?' (מחזיק אותה: '+s.by.map(y=>y.replace('enforce.','')).join(', ')+')':'')+(s.core_mode&&s.core_mode!='off'?' · על היעד של הליבה enforce.envelope פועל לבד: '+({shadow:'צל',on:'אוכף'}[s.core_mode]||s.core_mode):'')+(s.need&&s.need.length?' · בלי אישור בתוקף: '+s.need.join(', '):' · כל המסלולים בכסף אמיתי מאושרים')+(s.codes&&s.codes.length?' · '+s.why:'')+(s.pending?' · '+s.pending+' ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k=='sleeve_stop'||k=='sleeve_restart')return (s.stopped&&s.stopped.length)?'עצורים: '+s.stopped.join(', '):'אין מסלול עצור';
  if(k=='hold_release')return (s.held?(s.dq=='on'?'קניות חדשות מוחזקות: ':'צל, היו מוחזקות: ')+s.held+' ממצאים בנתונים':'אין החזקה בגלל הנתונים')+((s.why||[]).length?(s.freeze=='on'?' · שינויים שמגדילים סיכון מוקפאים':' · צל: היו מוקפאים שינויים שמגדילים סיכון'):'');
+ if(k=='module_shadow'||k=='module_real')return ((s.shadow||[]).length?'בצל: '+s.shadow.join(', '):'אף מסלול לא הועבר לצל')+(s.pending?' · '+s.pending+' ממתינים 24 שעות':'');
+ if(k=='hv_release')return (s.usd>=.01?Number(s.usd).toFixed(2)+'$ של הקציר שמורים בצד':'אין כסף שמור בצד')+(s.pending?' · שחרור ממתין 24 שעות':'');
+ if(k=='proposal_answer')return s.waiting?s.waiting+' הצעות ממתינות':'אין הצעות';
  if(k=='harm_answer')return s.waiting?s.waiting+' הצעות ממתינות':'אין הצעות';
  if(k=='rules_edit')return 'התנועה המינימלית: '+(s.mode||'—')+' · '+(s.min_move_pct==null?'—':s.min_move_pct+'%')+(s.pending?' · '+s.pending+' שינויים ממתינים 24 שעות (ביטול בטבלה למטה)':'');
  if(k.startsWith('margin_')&&s.exists===false)return "אין חשבון מרג'ין";

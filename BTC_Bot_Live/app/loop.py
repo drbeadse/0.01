@@ -257,6 +257,16 @@ class Loop:
             self.st['decisions'].append(dict(t=ts, family='autonomy', action=f'level_{lv}', done=True, text={2: 'סולם האוטונומיה: הלולאה רשאית להעלות לבד בצעדים, בתוך המעטפת', 1: 'סולם האוטונומיה: העלאה רק במשפט שלך', 0: 'סולם האוטונומיה: העלאה רק במשפט שלך'}[lv]))
             self.save(); return dict(ok=True, autonomy=A, level=self.level())
 
+    @staticmethod
+    def _raise(b, why, step, **kw):
+        """V0.11 stage 2 (S2E, O24(a)): a raise the loop makes by itself (level 2) goes through the account, where enforce.raise_by_owner may turn it into a proposal"""
+        return b.auto_raise('loop', why, step=step, **kw) if hasattr(b, 'auto_raise') else b.set_harvest(**kw)
+
+    def raised(self, n, step, budget):
+        """a raise the ladder proposed was approved by the owner and is in force: the ladder goes on from that step"""
+        with self.lock:
+            self.st.setdefault('autonomy', {}).setdefault('steps', {})[n] = dict(step=int(step or 1), since=time.strftime('%Y-%m-%d', time.gmtime(self.clock())), budget=round(float(budget or 0.), 2), off=0); self.st.get('loop_paused', {}).pop(n, None); self.save()
+
     def _ladder(self, f, v, n, b, h, bots, alloc, breach, lim, day, acts):
         """Level 2, one account, one weekly decision: the first step, the next step, a hold, or a pause. Returns the dollars newly committed."""
         E = self.st['envelope']; A = self.st['autonomy']; S = A.setdefault('steps', {}); s = S.get(n); mode = h.get('mode'); per = float(E.get('per_family_usd') or 0)
@@ -266,8 +276,9 @@ class Loop:
             if not cand:
                 s['off'] = int(s.get('off') or 0) + 1
                 if s['off'] >= LADDER['off_weeks']:
-                    r = b.set_harvest('paused'); ok = bool(r.get('ok'))
+                    r = b.auto_pause('loop', f"כבר לא מועמד {s['off']} שבועות ברצף: {v.get('why')}") if hasattr(b, 'auto_pause') else b.set_harvest('paused'); ok = bool(r.get('ok'))          # (V0.11 S2E, O24(a): enforce.demote_by_owner)
                     if ok: self.st.setdefault('loop_paused', {})[n] = day; S.pop(n, None)
+                    if r.get('code') == 'demote_wait': act('ladder_hold', f"{label}: כבר לא מועמד {s['off']} שבועות ברצף ({v.get('why')}). ההצעה להשהות אותו ממתינה לתשובה שלך (דף הכללים); שום דבר לא השתנה"); return 0.          # (S2E)
                     act('ladder_paused', f"{label}: כבר לא מועמד {s['off']} שבועות ברצף ({v.get('why')}). הסולם השהה את המסלול; המנות הפתוחות נשארות עם פקודות המכירה שלהן", ok)
                 else: act('ladder_hold', f"{label}: לא מועמד השבוע ({v.get('why')}). הצעד נשאר {s['step']} מתוך {len(LADDER['steps'])}; עוד שבוע כזה והמסלול יושהה")
                 return 0.
@@ -286,7 +297,8 @@ class Loop:
             if why: act('ladder_hold', f"{label}: הצעד נשאר {s['step']} מתוך {len(LADDER['steps'])}: {why}"); return 0.
             want = per * LADDER['steps'][s['step']]; add = min(want - put, self._budget(bots, alloc))
             if add < 1.: act('ladder_hold', f'{label}: אין יתרה פנויה במעטפת לצעד הבא'); return 0.
-            r = b.set_harvest(budget=put + add); ok = bool(r.get('ok'))
+            r = self._raise(b, f"{label}: צעד {s['step'] + 1} מתוך {len(LADDER['steps'])} ({v.get('why')})", s['step'] + 1, budget=put + add); ok = bool(r.get('ok'))
+            if r.get('code') == 'raise_wait': act('ladder_hold', f"{label}: הצעד הבא ({put + add:.0f}$) ממתין כהצעה לאישור שלך (דף הכללים); הצעד נשאר {s['step']} מתוך {len(LADDER['steps'])}"); return 0.          # V0.11 stage 2 (S2E)
             if ok: s.update(step=s['step'] + 1, since=day, budget=round(put + add, 2))
             act('ladder_up', f"{label}: צעד {s['step']} מתוך {len(LADDER['steps'])}, {put + add:.0f}$ ({v.get('why')})" if ok else f"{label}: הצעד נכשל: {r.get('error')}", ok, budget=round(put + add, 2))
             return add if ok else 0.
@@ -297,7 +309,8 @@ class Loop:
         if rc is not True: act('blocked_test', f"{v['why']} · לא הועלה: מבחן המסלול לא מחזיק היום ({rc})"); return 0.
         bud = min(per * LADDER['steps'][0], self._budget(bots, alloc))
         if bud < 10: act('propose_promote', v['why'] + ' (אין יתרה פנויה במעטפת לצעד הראשון)'); return 0.
-        r = b.set_harvest('real', budget=bud); ok = bool(r.get('ok'))
+        r = self._raise(b, f"{label}: צעד 1 מתוך {len(LADDER['steps'])} ({v['why']})", 1, mode='real', budget=bud); ok = bool(r.get('ok'))
+        if r.get('code') == 'raise_wait': act('propose_promote', f"{label}: מועמד ({v['why']}). ההצעה להעלות אותו לכסף אמיתי ({bud:.0f}$) ממתינה לאישור שלך (דף הכללים)"); return 0.          # V0.11 stage 2 (S2E)
         if ok: S[n] = dict(step=1, since=day, budget=round(bud, 2), off=0); self.st.get('loop_paused', {}).pop(n, None)
         act('ladder_up', f"{label}: הסולם העלה לכסף אמיתי, צעד 1 מתוך {len(LADDER['steps'])}, {bud:.0f}$ ({v['why']})" if ok else f"{label}: ההעלאה נכשלה: {r.get('error')}", ok, budget=round(bud, 2))
         return bud if ok else 0.
@@ -628,7 +641,7 @@ class Loop:
                     h = (b.st.get('harvest') or {})
                     if h.get('mode') == 'real':
                         if E.get('on') and 'harvest' in E.get('allowed', []):
-                            r = b.set_harvest('paused'); ok = bool(r.get('ok')); acts.append(dict(family='hv_real', account=n, action='paused', done=ok, text=v['why']))
+                            r = b.auto_pause('loop', v['why']) if hasattr(b, 'auto_pause') else b.set_harvest('paused'); ok = bool(r.get('ok')); acts.append(dict(family='hv_real', account=n, action='propose_pause' if r.get('code') == 'demote_wait' else 'paused', done=ok, text=v['why']))
                             if ok: self.st.setdefault('loop_paused', {})[n] = day
                         else: acts.append(dict(family='hv_real', account=n, action='propose_pause', done=False, text=v['why']))
             if v.get('verdict') == 'מועמד לקידום' and v.get('route') == 'experiment':
@@ -657,7 +670,7 @@ class Loop:
                     can = E.get('on') and 'harvest' in E.get('allowed', []) and h.get('confirmed'); bud = self._budget(bots, alloc)
                     if not C['promote_phrase']:
                         if can and bud >= 10:
-                            r = b.set_harvest('real', budget=bud); acts.append(dict(family='hv_shadow', account=n, action='promoted', budget=bud, done=bool(r.get('ok')), text=v['why'])); alloc += bud if r.get('ok') else 0.
+                            r = self._raise(b, v['why'], 1, mode='real', budget=bud); acts.append(dict(family='hv_shadow', account=n, action='promoted', budget=bud, done=bool(r.get('ok')), text=v['why'])); alloc += bud if r.get('ok') else 0.
                             if r.get('ok'): self.st.get('loop_paused', {}).pop(n, None)
                         else:
                             acts.append(dict(family='hv_shadow', account=n, action='propose_promote', done=False,
@@ -700,7 +713,7 @@ class Loop:
             if p.get('state') == 'waiting' or age <= 60: keep[k] = p
         self.st['pending'] = keep
 
-    def accept(self, pid, confirm, bots):
+    def accept(self, pid, confirm, bots, owner=False):
         """9.9.3 (K3): the user accepts a pending promotion by typing the harvest phrase (or the envelope phrase) again. Re-checked now:
         the envelope, its limits, the route's test recomputed on today's data, the budget left under total_usd."""
         with self.lock:
@@ -728,7 +741,9 @@ class Loop:
             if h.get('mode') == 'real': p['state'] = 'done'; self.save(); return dict(ok=False, error='המסלול כבר בכסף אמיתי')
             bud = min(float(p.get('budget') or 0), self._budget(bots))
             if bud < 10: return dict(ok=False, error='לא נשארה יתרה במעטפת (total_usd חל על כל החשבונות יחד)')
-            r = b.set_harvest('real', budget=bud, confirm=c if c not in (None, '', ENV_CONFIRM) else None)     # V0.03: the harvest phrase, or the user's click on this route
+            # V0.11 stage 2 (S2E): owner=True: from the list of proposals, after the 24 hours; only then may it bring back a harvest he had moved to shadow
+            kw_ = dict(mode='real', budget=bud, confirm=c if c not in (None, '', ENV_CONFIRM) else None)
+            r = b.hv_owner_real(**kw_) if owner and hasattr(b, 'hv_owner_real') else b.set_harvest(**kw_)     # V0.03: the harvest phrase, or the user's click on this route
             ts = time.strftime('%Y-%m-%d %H:%M', time.localtime(self.clock()))
             self.st['decisions'].append(dict(t=ts, family=p.get('family'), account=p.get('account'), action='promoted' if r.get('ok') else 'promote_failed', budget=bud, done=bool(r.get('ok')),
                                              text=('אישרת: ' + p.get('why', '')) if r.get('ok') else str(r.get('error'))))

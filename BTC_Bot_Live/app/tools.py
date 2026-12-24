@@ -549,6 +549,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
             if not os.path.isdir(p): continue
             for root, dirs, fs in os.walk(p):
                 dirs[:] = [x for x in dirs if x not in SKIP_PARTS and x != 'snapshots']     # 8.1: snapshots go in their own sample below
+                if os.path.basename(os.path.dirname(root)) == 'twins': dirs[:] = [x for x in dirs if x not in ('mirror', 'counter')]     # V0.11 stage 2 (S2E): the paper twins' books are a copy of the account's own: they stay on this computer
                 for f in fs:
                     full = os.path.join(root, f); rel = os.path.relpath(full, home).replace(os.sep, '/')
                     if safe_:              # V0.11 stage 1 (FB-4): the temporary file of an atomic write (or a file deleted meanwhile) no longer fails the export
