@@ -1,0 +1,121 @@
+{
+ "CMQ": {
+  "members": [
+   "CMQ-4h",
+   "CMQ-12h"
+  ],
+  "primary": "holm",
+  "block_days": 27.11512489,
+  "T": [
+   2.372950046,
+   2.238794169
+  ],
+  "p": [
+   0.01599680064,
+   0.0225954809
+  ],
+  "holm": [
+   0.03199360128,
+   0.03199360128
+  ],
+  "holm_rejects": [
+   true,
+   true
+  ],
+  "max_t_p": [
+   0.02179564087,
+   0.02619476105
+  ],
+  "pooled_T": 2.328597133,
+  "pooled_p": 0.01819636073,
+  "correlation": [
+   [
+    1.0,
+    0.9611540572
+   ],
+   [
+    0.9611540572,
+    1.0
+   ]
+  ],
+  "draws": 5000
+ },
+ "CMR": {
+  "members": [
+   "CMR-4h R-up",
+   "CMR-4h F-down"
+  ],
+  "primary": "holm",
+  "block_days": 20.20209059,
+  "T": [
+   -0.04643303131,
+   -0.09410484471
+  ],
+  "p": [
+   0.5122975405,
+   0.5206958608
+  ],
+  "holm": [
+   1.0,
+   1.0
+  ],
+  "holm_rejects": [
+   false,
+   false
+  ],
+  "max_t_p": [
+   0.7564487103,
+   0.774245151
+  ],
+  "pooled_T": -0.1008797136,
+  "pooled_p": 0.5124975005,
+  "correlation": [
+   [
+    1.0,
+    -0.02960378381
+   ],
+   [
+    -0.02960378381,
+    1.0
+   ]
+  ],
+  "draws": 5000
+ },
+ "stepm": {
+  "CMQ": {
+   "p_adj": [
+    0.0218,
+    0.0224
+   ],
+   "reject": [
+    true,
+    true
+   ]
+  },
+  "CMR": {
+   "p_adj": [
+    0.7558,
+    0.7558
+   ],
+   "reject": [
+    false,
+    false
+   ]
+  }
+ },
+ "pbo_of_the_four_CMR_arms_information_only": 0.3135975136,
+ "s3_discount": {
+  "t": 3.679949248,
+  "nw": 3.863568473,
+  "K": 651
+ },
+ "data": {
+  "minutes_missing": 0,
+  "minutes_from_2017_without_a_trade": 149329,
+  "sigma_hat_is_har_from": "2017-12-31",
+  "days_on_which_t20_differs_between_the_two_closes": 12,
+  "half_spread_days_measured": 435,
+  "years_removed_by_TF0": [],
+  "permutations": 200
+ }
+}

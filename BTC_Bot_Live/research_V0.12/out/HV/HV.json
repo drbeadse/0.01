@@ -1,0 +1,76 @@
+{
+ "read_this_first": "ESTIMATES THAT DECIDE NOTHING: HV1, HV2-buy, HV2-soft. No pass, no fail, no proposal to the owner, no forward record.",
+ "decides": false,
+ "outcomes": {
+  "HV1": {
+   "outcome": "Estimate only",
+   "why": "no power (L2 power gate)",
+   "parts": {}
+  },
+  "HV2-buy": {
+   "outcome": "Not applicable",
+   "why": "the reconstructed gate never closes in S1i or S2",
+   "parts": {}
+  },
+  "HV2-soft": {
+   "outcome": "Not applicable",
+   "why": "the reconstructed gate never closes in S1i or S2",
+   "parts": {}
+  }
+ },
+ "tested": [],
+ "power_gate": {
+  "HV1": {
+   "tested": false,
+   "power": 0.0,
+   "label": "estimate (descriptive-shadow)",
+   "reason": "binding power below 0.5",
+   "mde80": "not reached on the grid",
+   "seen_bar": 8.223056292,
+   "t_dsr_at_the_floor": 4.266649549
+  },
+  "HV2-buy": {
+   "tested": false,
+   "power": 0.0,
+   "label": "estimate (descriptive-shadow)",
+   "reason": "binding power below 0.5",
+   "mde80": "not reached on the grid",
+   "seen_bar": null,
+   "t_dsr_at_the_floor": null
+  },
+  "HV2-soft": {
+   "tested": false,
+   "power": 0.0,
+   "label": "estimate (descriptive-shadow)",
+   "reason": "binding power below 0.5",
+   "mde80": "not reached on the grid",
+   "seen_bar": null,
+   "t_dsr_at_the_floor": null
+  }
+ },
+ "hv1_at_85_usd": {
+  "mean": 2.175201349,
+  "must_be_below": -0.5070244123,
+  "centre_with_N_by_value": -0.4901102984,
+  "centre_with_N_by_price": -0.5070244123,
+  "holds": false
+ },
+ "hv1_cells_below_their_own_zero_skill_mean": [
+  0,
+  8
+ ],
+ "hv2_at_the_0_25_fee": {},
+ "soft_lot_at_least_90_percent_on": 0.1228009659,
+ "reference_ladder": {
+  "budget_usd": 1000.0,
+  "twenty_lots_fit": true,
+  "lots": 778,
+  "lots_closed": 761
+ },
+ "bars_compared_with_the_store": 1505224,
+ "last_engine_day": "2025-12-08",
+ "s3": {
+  "read_for": [],
+  "note": "S3 was not read: no arm of this batch is tested (L2's power gate), and S3 can only take a pass away"
+ }
+}

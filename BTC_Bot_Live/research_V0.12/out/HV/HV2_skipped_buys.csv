@@ -1,0 +1,25 @@
+arm,horizon,window,buys,known,spent_usd,mean_pct,median_pct,share_positive,sum_usd,still_open,open_mark_mean_pct,open_mark_usd
+HV2-buy,1d,S1i,0,0,0.0,,,,0.0,,,
+HV2-buy,1w,S1i,0,0,0.0,,,,0.0,,,
+HV2-buy,1M,S1i,0,0,0.0,,,,0.0,,,
+HV2-buy,lot close,S1i,0,0,0.0,,,,0.0,0,,0.0
+HV2-buy,1d,S2,0,0,0.0,,,,0.0,,,
+HV2-buy,1w,S2,0,0,0.0,,,,0.0,,,
+HV2-buy,1M,S2,0,0,0.0,,,,0.0,,,
+HV2-buy,lot close,S2,0,0,0.0,,,,0.0,0,,0.0
+HV2-buy,1d,S1i+S2,0,0,0.0,,,,0.0,,,
+HV2-buy,1w,S1i+S2,0,0,0.0,,,,0.0,,,
+HV2-buy,1M,S1i+S2,0,0,0.0,,,,0.0,,,
+HV2-buy,lot close,S1i+S2,0,0,0.0,,,,0.0,0,,0.0
+HV2-soft,1d,S1i,0,0,0.0,,,,0.0,,,
+HV2-soft,1w,S1i,0,0,0.0,,,,0.0,,,
+HV2-soft,1M,S1i,0,0,0.0,,,,0.0,,,
+HV2-soft,lot close,S1i,0,0,0.0,,,,0.0,0,,0.0
+HV2-soft,1d,S2,0,0,0.0,,,,0.0,,,
+HV2-soft,1w,S2,0,0,0.0,,,,0.0,,,
+HV2-soft,1M,S2,0,0,0.0,,,,0.0,,,
+HV2-soft,lot close,S2,0,0,0.0,,,,0.0,0,,0.0
+HV2-soft,1d,S1i+S2,0,0,0.0,,,,0.0,,,
+HV2-soft,1w,S1i+S2,0,0,0.0,,,,0.0,,,
+HV2-soft,1M,S1i+S2,0,0,0.0,,,,0.0,,,
+HV2-soft,lot close,S1i+S2,0,0,0.0,,,,0.0,0,,0.0
