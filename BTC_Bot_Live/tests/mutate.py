@@ -1458,6 +1458,7 @@ def _target(d, f):
 #     processors want to run (_busy), and N is an upper limit.
 # MISSED still means one thing only: the whole test file ran to its end on the broken code and passed. --whole turns the first two off.
 HINTS = os.path.join(here, 'mutate_hints.json')         # which section noticed an entry last time: it saves time and is never evidence
+ALL_LABELS = {(m[3], m[4]) for m in MUT}               # as the file lists them: a caller that cuts MUT down to a few entries must not wipe the hints of the others
 
 
 def _calls(src):
@@ -1666,7 +1667,7 @@ class _Run:
         except Exception: cur = {}
         old = json.dumps(cur, sort_keys=True)
         for t, h in self.new.items(): cur.setdefault(t, {}).update(h)
-        labels = {(m[3], m[4]) for m in MUT}
+        labels = ALL_LABELS | {(m[3], m[4]) for m in MUT}
         cur = {t: {he: s for he, s in sorted(h.items()) if (t, he) in labels} for t, h in sorted(cur.items())}; cur = {t: h for t, h in cur.items() if h}
         if json.dumps(cur, sort_keys=True) == old: return
         tmp = HINTS + f'.{os.getpid()}.tmp'
