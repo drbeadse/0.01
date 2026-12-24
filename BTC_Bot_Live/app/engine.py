@@ -234,6 +234,8 @@ ENGINE_V006.update(fee_display_min_move='V0.11: הדפים והדוחות מרא
                    fee_charge_alert='V0.11: התראה כש-CEX.IO מתחילה לגבות עמלה (מילוי בכסף אמיתי שהעמלה שלו, מהבורסה או מבדיקת היתרה, גדולה מ-0), כי ההחלטות לא סופרות עמלה',
                    route_last_word='V0.11: למסלול יש לכל היותר בקשת אישור ממתינה אחת, ומה שעשית אחרון קובע: בקשה או אישור מאוחרים יותר מחליפים את הממתינה (בקשה שכל המספרים שלה קטנים או שווים שומרת על השעון שלה), והדף מראה את המספרים שייכנסו לתוקף ומתי',
                    rules_gov='V0.11: שינוי מדף הכללים שהופך את המסחר לאגרסיבי יותר (אחוז נמוך יותר, מסלול שנדלק, גבול שעולה) ממתין 24 שעות וניתן לביטול; הקטנת סיכון חלה מיד')
+# V0.11 stage 2, batch S2F: the goal and expectation cards of the risk page (display only)
+ENGINE_V006.update(goal_cards='V0.11: כרטיסי המטרה והציפיות בדף סיכון (ירידות, חיכוך, מזל של תזמון, חוגת הגלישה, דגל לרואה חשבון, בורסה שנייה), וההערה "לא ברמת הכספת" בכל מקום שבו כלל G1 אומר שהשער של הקציר עולה כסף. תצוגה בלבד; כבוי = הדפים כמו קודם')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
 except Exception: pass
@@ -253,6 +255,7 @@ import minmove as MMV
 import promote as PRM               # V0.11 stage 2, batch S2C (T1): the inventory of the trading rules
 import twins as TW                  # V0.11 stage 2, batch S2E: the paper twins of the real-money modules (enforce.twins)
 import proposals as PRP             # V0.11 stage 2, batch S2E: the one list of proposals
+import goalcards as GLC, bandpid as BPD      # V0.11 stage 2, batch S2F: the goal cards with the glide's arithmetic, and the weight-0 forward log of B7.5-4h
 import envelope as ENVL              # V0.11 stage 2, batch S2C (M9): the envelope around the core's target and the approvals of the real-money routes
 import hvgate as HVG                # V0.11 stage 1, batch H61 (task 61): the harvest's R3 gate measured on paper, rule G1, the owner's proposals
 for f_,sec_ in (('move_policy_set.json','move_policy'),('tax_set.json','tax')):
@@ -1204,6 +1207,14 @@ def news_loop():
         except Exception: log('news',traceback.format_exc()[-300:])
         time.sleep(max(600.,float((conf.get('news') or {}).get('every_s',3600))))
 UEV=EVT.UserEvents(HOME); FMC={'t':0,'view':None,'key':None}; EVC={'day':None,'clock':None}; P9.oc_fn=lambda: onchain_live()
+def glide_plan():
+    """V0.11 stage 2 (S2F, D1.4): the owner's monthly deposit plan in dollars: what the risk page kept (state/glide.json, private), else config.json's
+    monthly_deposit (0 there = not set). None = not set, or a file that cannot be read (never replaced by the other source: it could be higher)"""
+    p_=f'{HOME}/state/glide.json'
+    try:
+        if os.path.exists(p_): v_=float(json.load(open(p_,encoding='utf-8'))['monthly_deposit']); return v_ if 0<=v_<=1e6 else None
+        v_=float(conf.get('monthly_deposit') or 0); return v_ if 0<v_<=1e6 else None
+    except Exception as e_: print('glide plan:',type(e_).__name__); return None
 def acct_cfg(name):
     """An account's executor settings: config.json's "live" section, then the account's own settings from the page."""
     c=json.loads(json.dumps(conf.get('live') or {}))
@@ -1212,6 +1223,7 @@ def acct_cfg(name):
         else: c[k_]=v_
     c['enforce']=dict(conf.get('enforce') or {})          # V0.11 stage 1 (MB1A): the executor reads the enforce section too
     c['move_policy']=dict(conf.get('move_policy') or {})  # V0.11 stage 1 (P58): and the minimum-move policy
+    if name=='main': c['glide_monthly']=glide_plan()      # V0.11 stage 2 (S2F, D1.4): the owner's deposit plan (None: not set); the deposits go to the main account
     return c
 def notify_for(label,main):
     if main: return live_notify
@@ -2415,6 +2427,66 @@ def modules_api(acct=None):
     except Exception as e_: P_=[]; pe_=repr(e_)[:160]; log('proposals',traceback.format_exc()[-400:])
     return dict(ok=True,acct=n_,accts=[dict(name=k_,label=getattr(x_,'label',k_)) for k_,x_ in list(ACCTS.items())],modules=b_.modules_view(),twin=TWL.view(n_),proposals=P_,proposals_error=pe_,gov=dict(on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=G_),
                 note='כל מסלול עובר בין כסף אמיתי לצל בלחיצה שלך. לצל: מיד. חזרה לכסף אמיתי: 24 שעות אחרי האישור, וניתן לביטול. '+modules_auto_he(b_))
+# ---- V0.11 stage 2, batch S2F: the goal and expectation cards (goalcards.py) and the glide dial's deposit plan (D1.4)
+def glide_store(v_):
+    """the plan is kept (state/glide.json, private: no export, log or public view carries the amount) and the main account gets it at once"""
+    try: v_=round(float(v_),2)
+    except (TypeError,ValueError): return dict(ok=False,code='bad_type',error='סכום לא תקין')
+    if not 0<=v_<=1e6: return dict(ok=False,code='bad_value',error='סכום מחוץ לטווח (0 עד מיליון דולר בחודש)')
+    try: os.makedirs(f'{HOME}/state',exist_ok=True); wjson(f'{HOME}/state/glide.json',dict(monthly_deposit=v_,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())))
+    except Exception as e_: return dict(ok=False,code='not_saved',error=f'התוכנית לא נשמרה ({type(e_).__name__})')
+    b_=ACCTS.get('main') or LVB
+    if b_ is not None: b_.cfg['glide_monthly']=glide_plan()
+    return dict(ok=True)
+def glide_set(b):
+    """POST /api/glide/plan: the owner's monthly deposit plan, with a click. It changes an exposure only while enforce.glide is 'on': there a lower plan (a
+    lower exposure) applies at once and takes back a raise that waits, and a higher one waits the 24-hour governance. The amount is in no message, log line or title"""
+    if not CNSN.ok('rules_edit',b.get('confirm')): return dict(ok=False,error=CNSN.err('rules_edit'),need_confirm=True)
+    try: v_=float(b.get('monthly'))
+    except (TypeError,ValueError): return dict(ok=False,code='bad_type',error='סכום לא תקין')
+    if not 0<=v_<=1e6: return dict(ok=False,code='bad_value',error='סכום מחוץ לטווח (0 עד מיליון דולר בחודש)')
+    cur_=glide_plan(); up_=cur_ is None or v_>cur_+1e-9
+    if EN('glide')=='on' and up_ and gov_delay_on():
+        def ov_(p_):          # the newest number is the one that waits: a higher one starts its own 24 hours, a lower one keeps the clock of the one it replaces
+            w_=float((p_.get('args') or {}).get('monthly_deposit') or 0); return 'same' if abs(w_-v_)<.005 else 'clock' if v_<w_ else 'new'
+        r_=gov_request('glide:plan','חוגת הגלישה: תוכנית הפקדות גבוהה יותר (חשיפה גבוהה יותר)',dict(monthly_deposit=round(v_,2)),over=ov_)
+        _rules_log(dict(key='glide.plan',result='pending' if r_.get('ok') else 'refused',aggressive=True,at=r_.get('at'),error=r_.get('error'))); return r_
+    r_=glide_store(v_)
+    if r_.get('ok') and (_gov_load().get('pending') or {}).get('glide:plan'): gov_cancel('glide:plan','שמרת תוכנית הפקדות חדשה אחרי הבקשה'); r_['cancelled']=True          # the newest number is his last word
+    _rules_log(dict(key='glide.plan',result='applied' if r_.get('ok') else 'refused',error=r_.get('error'))); return r_
+GCX={}
+def _by_mtime(key_,p_,fn_):
+    """one derived number of a file, computed again only when the file changed"""
+    try:
+        s_=os.stat(p_); k_=(s_.st_mtime_ns,s_.st_size)
+        if (GCX.get(key_) or (None,))[0]!=k_: GCX[key_]=(k_,fn_(p_))
+        return GCX[key_][1]
+    except Exception: return None
+def goal_own(b_):
+    """the cards' own numbers, from the bot's own books. A number that is not there is None and the card says so; nothing is filled in from the research"""
+    o_={}; y_=time.strftime('%Y',time.gmtime())
+    def n_():
+        g_=TL.daily_from_csv(LOGNS,'v7ns'); s_=TL.series_stats(list(g_['v7ns'].values)) if g_ is not None and len(g_)>=2 else None
+        return s_ and dict(max_dd_pct=s_['max_dd_pct'],ret_pct=s_['ret_pct'],days=(g_.index[-1]-g_.index[0]).days)
+    try: o_['v7ns']=cached('goal_v7ns',n_,600)
+    except Exception: pass
+    if b_ is None or not b_.st.get('started_at'): return o_
+    st_=b_.status or {}; t_=((st_.get('stats') or {}).get('total')) or {}; px_=(b_.last_quote or {}).get('mid')
+    o_.update(days=t_.get('days'),max_dd_pct=t_.get('max_dd_pct'),hold_pct=t_.get('hold_pct'),fees_usd=t_.get('fees'),equity=t_.get('equity'),divergence_pct=st_.get('divergence_pct'),since=time.strftime('%Y-%m-%d',time.gmtime(float(b_.st['started_at']))))
+    try: o_['twr_pct']=round((float(b_.perf_ratio(t_['equity']))-1)*100,2)
+    except Exception: pass
+    try: o_['min_usd']=float(b_.venue.limits().min_usd(px_))
+    except Exception: pass
+    o_['sells_year']=_by_mtime(f'sells:{y_}:{b_.name}',f'{b_.dir}/journal.csv',lambda p_: len({r_.get('cid') for r_ in CCH.read_journal(p_) if r_.get('kind')=='fill' and r_.get('mode')=='live' and r_.get('side')=='sell' and str(r_.get('t') or '').startswith(y_)}))
+    return o_
+def goalcards_view():
+    """GET /api/goalcards: the six cards of the risk page (goalcards.build); display only, for the main account"""
+    if not ES('goal_cards',True): return dict(ok=True,on=False,cards=[])
+    b_=ACCTS.get('main') or LVB; g_=b_.glide_view() if b_ is not None else dict(mode=EN('glide'),monthly=glide_plan()); w_=(_gov_load().get('pending') or {})
+    g_['waiting']=[dict(kind=k_,he=p_.get('he'),at=p_.get('at_s')) for k_,p_ in w_.items() if k_=='glide:plan' or k_.endswith(':enforce.glide') or k_.endswith(':glide')]
+    if b_ is not None: g_['dep90_usd']=round(sum(float(f_.get('usd') or 0) for f_ in b_.st.get('flows') or [] if isinstance(f_,dict) and float(f_.get('t') or 0)>=time.time()-90*86400),2) if b_.st.get('started_at') else None
+    return dict(ok=True,on=True,cards=GLC.build(goal_own(b_),g_,tax_profile(),POL.TAX_TYPES),glide=g_,consent='rules_edit',
+                note='מספר של המחקר: סימולציה של V7ns על העבר, בתוך המדגם. מספר שלך: מהספרים של הבוט. השניים לא מעורבבים, ואף החלטה או פקודה לא קוראת את הכרטיסים.')
 def _gov_sleeve_apply(k_,p_):
     a_=p_.get('args') or {}; b_=ACCTS.get(str(a_.get('acct') or 'main'))
     if b_ is None: return dict(ok=False,code='no_account',error='החשבון כבר לא קיים בבוט')
@@ -3030,6 +3102,18 @@ def rc99_daily(cl,days7,m,dc):
     except Exception: log('F3',traceback.format_exc()[-300:])
     try: JOBS.thread('tfsim',lambda m_: tfs().step(m_,f'{HOME}/data/record'),m,tries=0,exclusive=False)      # 9.9.1: the all-timeframes table, once a day, in the background
     except Exception: log('tfsim',traceback.format_exc()[-300:])
+def bpd():
+    """V0.11 stage 2 (S2F, enforce.band_pid): the weight-0 forward log of B7.5-4h (bandpid.py), or None while it is off"""
+    if EN('band_pid')=='off': return None
+    if R99.get('bpd') is None: R99['bpd']=BPD.Log(HOME,late_s=POL.param('band_pid.late_s',conf))
+    return R99['bpd']
+def band_pid_job(m):
+    """after every closed hour, in the background: the hour is given to the forecaster and one row is written, no matter what any decision does. The first run of a
+    process walks the whole history (about a second of work). Nothing reads its result but the page of the targets."""
+    try:
+        b_=bpd()
+        if b_ is not None: b_.tick(m)
+    except Exception: log('band pid',traceback.format_exc()[-300:]); R99.pop('bpd',None)          # a half-made state is not kept: the next hour starts again from the history
 def rc99_hourly(m):
     """Every new hour: write the 1h/4h ranges (graded later). The manager's event loop runs every minute (rc99_loop)."""
     try:
@@ -3101,7 +3185,14 @@ def factory_view():
         ex_=(b_.st.get('experiment') if b_ else None)
         if ex_: live_[n_]=dict(ex_,acct=n_)
     v_['experiments_live']=live_; v_['accounts']=[n_ for n_ in ACCTS if n_!='main']; return v_
-def ranges_view(): return cached('ranges_view',lambda: rgm().view(hourly_closes(),minute_close_at()),60)
+def band_pid_due(m):
+    """on the first bar that completes an hour, that hour's job, once"""
+    hc_=(m.index[-1]+pd.Timedelta(minutes=1)).floor('1h')
+    if EN('band_pid')=='off' or BHX.get('pid4')==hc_: return False
+    BHX['pid4']=hc_; JOBS.thread('band_pid',band_pid_job,m,tries=0,exclusive=False); return True
+def ranges_view():
+    v_=cached('ranges_view',lambda: rgm().view(hourly_closes(),minute_close_at()),60); b_=bpd()
+    return v_ if b_ is None else dict(v_,pid4=cached('band_pid_view',b_.view,60))          # V0.11 stage 2 (S2F): beside R53, weight 0
 def targets_view():
     pr=CUR.get('pr')
     if pr is None: return dict(ok=False,why='הנתונים עוד נטענים')
@@ -5367,6 +5458,7 @@ def mainloop():
                 except Exception: log('v8 candidate',traceback.format_exc()[-400:])
             try: rc99_loop(m)                                                   # 9.9: the event loop, every minute (cheap: no file read unless the journal changed)
             except Exception: log('9.9 loop',traceback.format_exc()[-300:])
+            band_pid_due(m)                                                    # V0.11 stage 2 (S2F): the weight-0 band, once an hour, in the background
             h1_=m.index[-1].floor('1h')
             if BHX.get('t')!=h1_:
                 BHX['t']=h1_; threading.Thread(target=arena_job,name='arena',daemon=True).start(); threading.Thread(target=multi_job,name='multi',daemon=True).start(); threading.Thread(target=replay_job,name='replay',daemon=True).start(); threading.Thread(target=super_job,name='super',daemon=True).start(); JOBS.thread('brain_shadow',brain_shadow_job,m,tries=0,exclusive=False); JOBS.thread('rc99_hourly',rc99_hourly,m,tries=0,exclusive=False)
@@ -6154,6 +6246,7 @@ def gov_tick():
             elif k_.startswith('loss_stop:'): r_=_gov_loss_stop_apply(k_,p_)      # V0.11 F4 fix round (FB-16): leaving the loss stop's enforcement
             elif k_.startswith('sleeve:'): r_=_gov_sleeve_apply(k_,p_)            # V0.11 stage 2 (S2C, T1): a stopped sleeve started again after the delay
             elif k_.startswith('route:'): r_=_gov_route_apply(k_,p_)              # V0.11 stage 2 (S2C, M9): a real-money route approved after the delay
+            elif k_=='glide:plan': r_=glide_store((p_.get('args') or {}).get('monthly_deposit'))          # V0.11 stage 2 (S2F, D1.4): a higher deposit plan while the glide is on
             elif k_.startswith(('module:','hv_release:','loop:','raise:')): r_=_gov_module_apply(k_,p_)          # V0.11 stage 2 (S2E): the modules, the harvest's money, the promotions
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         if k_=='ai_authority' and (r_ or {}).get('ok') and _gov_by_auth(p_):
@@ -6239,7 +6332,7 @@ def _switch_gov(sc_,k_,v_,why_,acct_):
     hours (cancellable on the control page, as every change that raises risk); turning one on or tightening applies at once. 'shadow' (the
     default): it applies at once, as stage 0, and the request it would have made is journaled (would_wait). 'off' = stage 0. None = go on."""
     m_=EN('switch_gov')
-    if sc_=='enforce' and k_ in POL.ENFORCE_RISK_ON and gov_delay_on():
+    if sc_=='enforce' and k_ in POL.ENFORCE_WAITS and gov_delay_on():
         # V0.11 stage 2 (S2E): a mode whose 'on' leaves more real money at risk always waits, whatever enforce.switch_gov says
         r0_=POL.validate('enforce.'+k_,v_)
         if r0_['ok'] and POL.loosens('enforce.'+k_,EN(k_),r0_['value']):
@@ -6299,6 +6392,11 @@ def _enforce_set(k_,v_,why_):
     if not r0_['ok']: return dict(ok=False,code=r0_['code'],error=r0_['error'])
     v_=r0_['value']; cur_=EN(k_); aud_=ALG.on(conf.get('enforce'))
     if POL.loosens('enforce.'+k_,cur_,v_) and len(why_)<4: return dict(ok=False,error='הורדה של מנגנון אכיפה דורשת סיבה (לפחות כמה מילים)')
+    if k_=='glide' and v_=='on' and cur_!='on':          # V0.11 stage 2 (S2F, D1.4): never on without the owner's own plan; from here the page's number alone rules
+        m0_=glide_plan()
+        if m0_ is None: return dict(ok=False,code='no_plan',error='חוגת הגלישה נשענת על תוכנית ההפקדות שלך: קבע אותה קודם בדף סיכון, בכרטיס "חוגת גלישה" (0 = בלי הפקדות)')
+        r0_=glide_store(m0_)
+        if not r0_.get('ok'): return r0_
     p_=f'{HOME}/state/enforce_set.json'
     try: S_=json.load(open(p_,encoding='utf-8'))
     except Exception: S_={}
@@ -6652,7 +6750,7 @@ def _rules_now(sc_,k_,acct_):
     b_=ACCTS.get(acct_) or LVB
     if sc_=='move': return MV().get(k_)
     if sc_=='tax': return str((conf.get('tax') or {}).get(k_) or '')
-    if sc_=='risk': return (b_.dial() if k_=='risk_dial' else b_.cfg.get(k_,(POL.spec('live.'+k_) or {}).get('default'))) if b_ else None
+    if sc_=='risk': return (b_.dial_own() if k_=='risk_dial' else b_.cfg.get(k_,(POL.spec('live.'+k_) or {}).get('default'))) if b_ else None
     return _switch_now(sc_,k_,acct_)
 def _rules_store(fname,sec_,k_,v_,cur_):
     p_=f'{HOME}/state/{fname}'
@@ -6714,7 +6812,7 @@ def rules_set(b):
     if not r0_['ok']: _rules_log(dict(key=key_,value=v_,acct=acct_,result='refused',code=r0_.get('code'),error=r0_.get('error'))); return r0_
     nv_=r0_['value']; cur_=_rules_now(sc_,k_,acct_)
     agg_,rows_=rules_loosens(key_,cur_,nv_,acct_)
-    if agg_ and ES('rules_gov',True) and gov_delay_on():
+    if agg_ and (ES('rules_gov',True) or (sc_=='enforce' and k_ in POL.ENFORCE_WAITS)) and gov_delay_on():          # (S2F: leaving 'on' of the glide always waits)
         fl_=None
         if sc_=='move': fl_=MMV.judge(MV(),k_,nv_,mm_ctx(),mm_pending())[2]
         ft_=MMV.floors_text(rows_) if sc_=='move' else ''
@@ -7073,6 +7171,7 @@ def trials_view():
     try: ex_['lessons']=len(x28_loop().st.get('lessons') or {})
     except Exception: pass
     v_['other_registers']=ex_; v_['n_all']=int(v_.get('n') or 0)+sum(ex_.values())
+    if ES('goal_cards',True): v_['last']=[dict(r_,label=PRP.G1_NOTE) if r_.get('family')=='harvest_gate' and r_.get('status')=='passed' else r_ for r_ in v_.get('last') or []]          # V0.11 stage 2 (S2F, O13 (a))
     try:
         vv_=LOOP.st.get('verdicts') or {}; best_=max(((f_,(v_x.get('vs_bench') or {}).get('t')) for f_,v_x in vv_.items() if (v_x.get('vs_bench') or {}).get('t') is not None),key=lambda z: z[1],default=None)
         if best_: v_['loop_best']=dict(family=best_[0],**TRLM.Trials.haircut(best_[1],max(TRL.count('loop'),len(vv_))))
@@ -7293,7 +7392,7 @@ def hv_gate_daily(day):
     r_=HVG.judge_day(LOOP,day,r3_days=G_.get('r3_days'),want=[v_ for v_,on_ in (('buy',bu_),('soft',so_)) if on_],trials=TRL,
                      starts={v_:(x_ or {}).get('started') for v_,x_ in (G_.get('trio') or {}).items()})
     for p_ in r_.get('new') or []:
-        try: tg('🌾 קציר טווח, שער המבחן R3 (H61): הצעה לך, לא מופעלת לבד. '+str(p_.get('text'))[:900])
+        try: tg('🌾 קציר טווח, שער המבחן R3 (H61): הצעה לך, לא מופעלת לבד. '+str(p_.get('text'))[:900]+(' '+PRP.G1_NOTE if ES('goal_cards',True) else ''))
         except Exception: log('hv gate notify',traceback.format_exc()[-200:])
     return r_
 HVG_GAP={}
@@ -7303,12 +7402,24 @@ def hv_gate_gap(refresh=False):
         try: HVG_GAP.clear(); HVG_GAP.update(HVG.gap_rows(GAP.view(HOME)),read=time.time())
         except Exception: log('hv gate gap',traceback.format_exc()[-200:])
     return dict(HVG_GAP)
+G1_NOT='לא ברמת הכספת'
+def g1_label(v_):
+    """V0.11 stage 2 (S2F; O13 (a), engine_safety.goal_cards): wherever G1 says 'the gate costs money', it also says that this is not vault-grade evidence (its
+    check passed a ladder with no edge in 0.148 of the runs of a V7 world, proposals.G1_FALSE). A copy: the loop's own record stays as it was written."""
+    if not ES('goal_cards',True): return v_
+    v_=json.loads(json.dumps(v_,default=str)); h_=(v_.get('verdict_he') or {}).get('costs')
+    if h_: v_['verdict_he']['costs']=f'{h_} ({G1_NOT})'
+    for e_ in [v_.get('standing')]+list(v_.get('evals') or []):
+        for r_ in ((e_ or {}).get('rows') or {}).values():
+            if r_.get('verdict')=='costs': r_['verdict_he']=f"{r_.get('verdict_he') or h_} ({G1_NOT})"
+    for p_ in v_.get('proposals') or []: p_['note']=PRP.G1_NOTE
+    return v_
 def hv_gate_view(b_):
     """V0.11 stage 1 (H61): the engine's part of the harvest panel (in /api/live): G1's standing, its last evaluation and the waiting
     proposals, and the gap audit's rows of the R3 gate. None when every H61 switch of the account is off (the panel of stage 0)."""
     try:
         if b_ is None or not b_._hv_gate_on(): return None
-        return dict(HVG.view(LOOP.st),gap=hv_gate_gap(),main=b_.name==((ACCTS.get('main') or LVB).name if (ACCTS.get('main') or LVB) else None))
+        return dict(g1_label(HVG.view(LOOP.st)),gap=hv_gate_gap(),main=b_.name==((ACCTS.get('main') or LVB).name if (ACCTS.get('main') or LVB) else None))
     except Exception:
         log('hv gate view',traceback.format_exc()[-200:]); return None
 def loop_job(pr,r7,px):
@@ -9437,7 +9548,7 @@ class H(BaseHTTPRequestHandler):
                     try: return self.send_(J(fn_(lambda k_: _q(self.path,k_))),jt)
                     except Exception as e_: log('9.9.24 view',p_,traceback.format_exc()[-300:]); return self.send_(J({'ok':False,'error':f'{type(e_).__name__}: {str(e_)[:160]}'}),jt)
             if self.path.startswith('/api/rules?'): return self.send_(J(rules_view(_q(self.path,'acct') or None)),jt)      # V0.11 stage 1 (P58 fix round): the rules of another account
-            for p_,fn_ in (('/api/policy',policy_view),('/api/rules',rules_view),('/api/modules',modules_api),('/api/trail',trail_view),('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/security',security_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
+            for p_,fn_ in (('/api/policy',policy_view),('/api/rules',rules_view),('/api/goalcards',goalcards_view),('/api/modules',modules_api),('/api/trail',trail_view),('/api/allhz',ahz_view),('/api/horizons',horizons_view),('/api/liqmap',liq_view),('/api/books',books_view),('/api/tfsim',tfsim_view),('/api/family_split',family_split_view),('/api/factory',factory_view),('/api/ranges',ranges_view),('/api/targets',targets_view),('/api/playbook',playbook_view),('/api/stress',stress_view),('/api/learning',learning_view),('/api/liveness',lambda: LVW.view()),('/api/execution',execution_view),('/api/ready',ready_view),('/api/hist28',hist28_view),('/api/measure',measure_view),('/api/gap',gap_view),('/api/lessons',lessons_view),('/api/influence',influence_view),('/api/goal',goal_view),('/api/lineage',lineage_view),('/api/startup_audit',startup_audit),('/api/control',control_view),('/api/security',security_view),('/api/switches',safety_switches_view),('/api/aisuper',lambda: AISUP.view()),('/api/capital',capital_view),('/api/governance',gov_view),('/api/l4',lambda: LOOP.l4_view()),('/api/trials',trials_view),('/api/costs_week',costs_week_view),('/api/frozen',frozen_view),('/api/slo',slo_view),('/api/verdicts',verdicts_view),('/api/magnitude',magnitude_view),('/api/attrib',attrib_view),('/api/models',models_view),('/api/basepoint',basepoint_view),('/api/stamp',stamp_view),('/api/unified',unified_view),('/api/x28',x28_view)):
                 if self.path.startswith(p_):
                     if view_cached(p_): return self.view_(p_,fn_,J,jt,err=lambda e_: J({'ok':False,'error':f'{type(e_).__name__}'}))      # V0.11 F3 (FB-11): x28, books, goal
                     try: return self.send_(J(fn_()),jt)
@@ -9568,6 +9679,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send_(J(sleeve_set(self.path.split('?')[0].rsplit('/',1)[-1],b)),jt)
             if self.path.startswith('/api/module/'):              # V0.11 stage 2 (S2E): a module to shadow or back, the harvest's money, the answer to a proposal
                 return self.send_(J(module_set(self.path.split('?')[0].rsplit('/',1)[-1],b)),jt)
+            if self.path.startswith('/api/glide/plan'):           # V0.11 stage 2 (S2F, D1.4): the owner's monthly deposit plan (a click; 24 hours when it raises the exposure of a glide that is on)
+                return self.send_(J(glide_set(b)),jt)
             if self.path.startswith('/api/rules/set'):            # V0.11 stage 1 (P58): one rule or percentage from the rules page (a click; 24 hours when more aggressive)
                 return self.send_(J(rules_set(b)),jt)
             if self.path.startswith('/api/governance/cancel'):       # V0.06: a delayed change that raises risk, cancelled before it applies (lowers risk: at once)

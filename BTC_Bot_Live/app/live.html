@@ -236,7 +236,7 @@ let RFILL=false;
 async function renderRisk(){const R=S.risk||{},Q=S.router||{},L=S.lab||{},C=S.costs||{};
  if(!RFILL&&document.activeElement.tagName!='INPUT'){$('rk_dial').value=R.dial??1;$('rk_cap').value=R.max_equity_usd??0;$('rk_ord').value=R.max_order_usd??0;$('rk_lab').value=L.share??0.1;$('rk_rep').value=Q.reprice_minutes??15;
   $('rk_po').checked=(S.cfg_router||{}).use_post_only??true;$('rk_st').checked=(S.cfg_router||{}).use_exchange_stop??true;$('rk_sp').checked=!!(S.cfg_router||{}).exec_split;const g=Q.event_guard||{};$('rk_ev').checked=!!g.on;$('rk_evb').value=g.before_min??30;$('rk_eva').value=g.after_min??30;RFILL=true}
- $('rkinfo').textContent=R.eq_used!=null?`הון שהתוכנית חלה עליו: ${f(R.eq_used)}$`:'';
+ $('rkinfo').textContent=(R.eq_used!=null?`הון שהתוכנית חלה עליו: ${f(R.eq_used)}$`:'')+(R.glide&&R.glide.mode=='on'?` · חוגת הגלישה פועלת (דף סיכון): החשיפה בפועל ×${f(R.glide.dial,2)}`:'');
  const po=Q.post_only||{};kv('router',[['post-only',po.on?`פעיל: נשלחו ${po.sent||0}, נדחו כי היו חוצות ${po.rejected||0}, מולאו כמייקר ${po.maker||0}, כטייקר ${po.taker||0}`:'כבוי (הבורסה לא אישרה את הדגל, או כובה)'],['עצירה בבורסה',Q.exchange_stop?'פעילה ליד מחיר העצירה':'לא (Stop Limit לא אומת או כובה)'],
   ['אירוע מאקרו',Q.event_now?`${Q.event_now.name} ${Q.event_now.t} UTC: קניות ממתינות`:((Q.event_guard||{}).on?'אין אירוע קרוב':'השמירה כבויה')],['יתרות קטנות',Q.leftover&&Object.keys(Q.leftover).length?JSON.stringify(Q.leftover):'אין']]);
  rows('costs',[C],(t,x)=>{td(t,f(x.fills,0));td(t,f(x.usd));td(t,f(x.slip_bp,1));td(t,f(x.fee_bp,1));td(t,f(x.maker_pct,0));td(t,f(x.cost_bp,1),x.cost_bp>x.model_bp?'warn':'ok');td(t,f(x.model_bp,1))});
@@ -424,7 +424,7 @@ function hvGate(){const H=S.harvest||{},G=H.gate,X=S.hv_gate||{},el=$('hv_gate_c
   h+=`<div class="m">מודל המילוי: מייקר ${hvn((F.maker||0)*100,3)}% (${F.src_maker||''}), טייקר ${hvn((F.taker||0)*100,3)}% (${F.src_taker||''}), מעבר ${hvn((F.through||0)*100,2)}% (${F.src_through||''}).</div>`;
   const sr=Object.keys(St);if(sr.length)h+=`<div class="m">מעמד זמני (${SD.day||''}; תאריך ההערכה הבא ${SD.next_eval||'—'}): ${sr.map(v=>`${v}: ${St[v].verdict_he||St[v].verdict} (${St[v].n||0} ימים, ${hvSgn(St[v].gap_pts,2,' נק׳')}, השער סגור ${St[v].closed_days||0} ימים)`).join(' · ')}</div>`;
  }
- P.forEach(p=>{h+=`<div class="warn" style="margin-top:6px"><b>הצעה לך (${p.day}, כלל ${p.rule}), לא מופעלת לבד:</b> ${p.what}. ${p.evidence}. ${p.how}</div>`});
+ P.forEach(p=>{h+=`<div class="warn" style="margin-top:6px"><b>הצעה לך (${p.day}, כלל ${p.rule}), לא מופעלת לבד:</b> ${p.what}. ${p.evidence}. ${p.how}${p.note?' <b>'+p.note+'</b>':''}</div>`});
  $('hv_gate').innerHTML=h}
 function hvCharts(){if(!window.BTCChart)return;const H=S.harvest||{},R=H.real||{},Sh=H.shadow||{};
  if(!LVC)LVC=BTCChart.price('#live_chart',{title:'המחיר והפקודות של החשבון האמיתי',sub:'חצים: מילויים · קווים: פקודות פתוחות, מדרגת הקנייה ויעדי המנות',tf:'15m',height:400});

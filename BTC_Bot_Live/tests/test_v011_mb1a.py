@@ -117,7 +117,8 @@ def m1_scan():
                                                                             collar='shadow', flow_brake='shadow', headroom='shadow', venue='on', venue_freeze='shadow', sentinel='shadow',      # V0.11 stage 2 (S2B): + B3
                                                                             lookup_before_resend='on', intent_ids='shadow', order_fsm='shadow', envelope='shadow', sleeve_ctl='shadow', harm='shadow',      # V0.11 stage 2 (S2C): + B4 (the lookup ships on by the design: it can only delay a buy)
                                                                             slo='on', slo_freeze='shadow', dq='shadow', decision_feed='shadow', asof='on', collect='on', drills='on', privacy='on', security='on', security_act='shadow',      # V0.11 stage 2 (S2D): + B5 (what may refuse or hold ships in shadow)
-                                                                            twins='shadow', hv_move_cash='shadow', demote_by_owner='shadow', raise_by_owner='shadow')      # V0.11 stage 2 (S2E): + the twins, the proposals in place of the automatic moves
+                                                                            twins='shadow', hv_move_cash='shadow', demote_by_owner='shadow', raise_by_owner='shadow',      # V0.11 stage 2 (S2E): + the twins, the proposals in place of the automatic moves
+                                                                            glide='off', band_pid='shadow')      # V0.11 stage 2 (S2F): + the glide dial (the owner's option, off) and the second 4-hour band (a record, weight 0)
           and all(R['enforce.' + k]['expires'] == 'V0.13' for k in PL.ENFORCE) and R['enforce.manifest_guard']['deny'] and R['enforce.switch_gov']['deny'] and not R['enforce.guard_persist']['deny'], bad[:6])
 
 

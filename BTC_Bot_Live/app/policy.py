@@ -142,6 +142,14 @@ ENFORCE = {
                         'כהצעה לתשובה שלך. עצירות הבטיחות (תקרת הפסד, מתג העצירה) לא משתנות. המעבר ל-on משאיר סיכון שהיה יורד לבד, ולכן ממתין 24 שעות'),
     'raise_by_owner': (('off', 'shadow', 'on'), 'shadow', True, 'סולם הלולאה (רמה 2, שהפעלת בלחיצה) מעלה את הקציר בכסף אמיתי לבד, בצעדים (9.9.13)',
                        'גם קידום הוא הצעה שלך להחליט (O24): בצל, העלאה של הסולם עדיין מתבצעת ונרשמת; on: היא לא מתבצעת, וממתינה כהצעה לאישור שלך ואז 24 שעות'),
+    # V0.11 stage 2, batch S2F: the goal and expectation cards' two mechanisms. The glide is an option of the owner (D1.4), so it ships off; the band has no 'on' at all
+    'glide': (('off', 'shadow', 'on'), 'off', True, 'החשיפה היא זו שקבעת (חוגת הסיכון), כמו בשלב 1',
+              'חוגת הגלישה (D1.4): החשיפה המרבית היא 0.75 כפול (1 ועוד 36 הפקדות חודשיות חלקי השווי), לא יותר מ-1. נמוכה מהכלל של היום או שווה לו, ומחושבת פעם ביום ההחלטה. '
+              'צל: נרשם מה הייתה מקטינה; on: החשיפה היא הנמוכה מבין שלך והחוגה, וההקטנה חלה מיד. יציאה מ-on מגדילה חשיפה, ולכן תמיד ממתינה 24 שעות. '
+              'תוכנית ההפקדות נקבעת בדף סיכון ונשמרת במחשב שלך בלבד'),
+    'band_pid': (('off', 'shadow'), 'shadow', False, 'הפס השני ל-4 השעות לא מחושב ולא נרשם',
+                 'פס 80% שני ל-4 השעות הבאות (B7.5, בקר PID), שנרשם קדימה כל שעה ליד R53 ונבדק באיחוד של ארבע הפאזות. משקל 0: שום החלטה, יעד או פקודה לא קוראים אותו. במחקר הוא עבר רק '
+                 'בפאזה אחת מארבע ונכשל באיחוד שלהן, ולכן זה תיעוד ולא ראיה'),
     # V0.11 stage 2, batch S2D (B5): operations, data quality, forward data, privacy, security
     'slo': (('off', 'on'), 'on', False, 'ההתראות והדופק כמו בשלב 1',
             'התחייבויות השירות (X3): הדופק החיצוני נשלח רק כשההחלטה טרייה וגם המבצע סיים צעד תקין; החלטה יומית שלא בוצעה מדווחת מיד; שיעור הנרות שהתוכנית שלהם הגיעה למבצע נמדד '
@@ -181,6 +189,10 @@ ENFORCE_NOT_YET = {'manifest_guard': ('on',), 'states': ('on',), 'integrity_mode
 # V0.11 stage 2 (S2E): the enforce keys whose 'on' leaves more real-money risk than their 'off' (every other mode only lowers it): moving one up is the change that
 # raises risk, so it needs the reason and always waits the 24-hour governance, whatever enforce.switch_gov says (engine._switch_gov)
 ENFORCE_RISK_ON = {'demote_by_owner'}
+# V0.11 stage 2 (S2F): the enforce keys whose 'on' only lowers the real exposure while 'off' and 'shadow' do the same with money: leaving 'on' is the one move that
+# raises risk, and it always waits the 24-hour governance, whatever enforce.switch_gov and engine_safety.rules_gov say
+ENFORCE_CUTS_ON = {'glide'}
+ENFORCE_WAITS = ENFORCE_RISK_ON | ENFORCE_CUTS_ON
 # V0.11 stage 2 (S2A): the numeric parameters of the gate, the states and the monitors. They live here and PREREG fixes them; every one is at the
 # design's stated default and is marked uncalibrated until its pre-registered calibration ran. key: (type, default, lo, hi, Hebrew, source)
 PARAMS = {
@@ -259,6 +271,8 @@ PARAMS = {
     'twin.gap_min': ('float', 30., 1., 1440., 'תאום: הפסקה ארוכה מזו (דקות) במחירים היא יום בלי שתי הסדרות', 'S2E (no design value; 30 [?])'),
     'twin.dense_fills': ('int', 200, 20, 100000, 'תאום: מכמה מילויים של המסלול עצמו מודל המילוי נלקח מהם', 'PREREG-2 section 10 (calibrate where data are dense; 200 [?])'),
     'twin.save_s': ('float', 60., 5., 3600., 'תאום: כל כמה שניות הספרים שלו נשמרים', 'S2E (no design value; 60 [?])'),
+    # V0.11 stage 2, batch S2F: the glide's 0.75 and 36 months are D1.4's registered definition (goalcards.py) and the band's numbers are B7.5's (bandpid.SPEC): no parameters
+    'band_pid.late_s': ('float', 900., 60., 3600., 'הפס השני ל-4 שעות: תוך כמה שניות מתחילת השעה הוא חייב להירשם כדי להיות רשומה קדימה', 'S2F (no design value; 900 [?])'),
     'slo.pages_year': ('int', 6, 0, 365, 'התחייבויות: כמה התראות מיידיות בשנה, לכל הסוגים יחד', 'X3 (c) (at most 6 pages a year)'),
     'slo.plan_applied_target': ('float', .995, .5, .9999, 'התחייבויות: שיעור הנרות שהתוכנית שלהם מיושמת תוך 60 שניות', 'X3 (b) (99.5%, to be set from measured data)'),
     'slo.min_bad': ('int', 3, 1, 100, 'התחייבויות: כמה נרות מאחרים בחלון הקצר לפני התראה', 'X3 (one late bar never pages; 3 [?])'),
@@ -523,7 +537,7 @@ def _small():
     out = {}
     for k, (vals, d, deny, om, he) in ENFORCE.items():
         md_ = set(vals) <= set(MODES)                # V0.11 S2A: integrity_mode (stage0 / reducing) is an enum with no off-shadow-on direction
-        out['enforce.' + k] = _e('enforce.' + k, 'enforce', 'mode' if md_ else 'enum', d, he, values=vals, risk=('modeup' if k in ENFORCE_RISK_ON else 'down') if md_ else None, deny=deny, off_means=om, since=NOW_V, expires='V0.13')
+        out['enforce.' + k] = _e('enforce.' + k, 'enforce', 'mode' if md_ else 'enum', d, he, values=vals, risk=('modeup' if k in ENFORCE_RISK_ON else 'modecut' if k in ENFORCE_CUTS_ON else 'down') if md_ else None, deny=deny, off_means=om, since=NOW_V, expires='V0.13')
     for k, (t, d, lo, hi, he, src) in PARAMS.items():           # V0.11 S2A: the design's defaults, uncalibrated until PREREG fixes them
         out['param.' + k] = _e('param.' + k, 'param', t, d, he, lo=lo, hi=hi, risk=None, deny=False, since=NOW_V, expires='V0.13', interp=f'{he} ({src}; לא מכויל: ברירת המחדל של התכנון)',
                                off_means='פרמטר, לא מתג: הערך של התכנון עד שהכיול שנרשם מראש קובע אותו', uncal=True)
@@ -611,7 +625,7 @@ def _rank(e, v):
         return (1. - b) if r == 'off' else b if r == 'on' else None
     if t == 'mode':
         if v not in MODES: return None
-        return float(2 - MODES.index(v)) if r == 'down' else float(MODES.index(v) == 2) if r == 'modeup' else None          # (S2E: 'off' and 'shadow' do the same with money; only 'on' leaves risk in)
+        return float(2 - MODES.index(v)) if r == 'down' else float(MODES.index(v) == 2) if r == 'modeup' else float(MODES.index(v) != 2) if r == 'modecut' else None          # (S2E: 'off' and 'shadow' do the same with money; only 'on' leaves risk in)
     x = _num(v)
     if x is None or r not in ('up', 'down'): return None
     if e.get('zero_off') and x == 0: return math.inf          # 0 = no cap / off: the loosest
@@ -632,7 +646,7 @@ def has_direction(key):
     'down'); a rule without one (core_band, min_buffer, quote_policy, a time or a size) cannot be judged by loosens(), so the rules page makes
     a change of it wait as one that raises risk"""
     e = spec(key) or {}; t = e.get('type'); r = e.get('risk')
-    return bool((t == 'bool' and r in ('on', 'off')) or (t == 'mode' and r in ('down', 'modeup')) or (t in ('int', 'float') and r in ('up', 'down')))
+    return bool((t == 'bool' and r in ('on', 'off')) or (t == 'mode' and r in ('down', 'modeup', 'modecut')) or (t in ('int', 'float') and r in ('up', 'down')))
 
 
 def same_value(a, b):

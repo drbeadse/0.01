@@ -2545,10 +2545,54 @@ class LiveBot:
                 self.st['core']['pending'] = True; self._event('core', f'מצב הליבה: {self.CORE_MODES[mode]} (במקום {self.CORE_MODES[old]})', push=True)
             self.save(); return dict(ok=True, core_mode=mode)
 
-    def dial(self):
-        """7.8: the risk dial (share of the plan's exposure this account takes), 0.05..1 on a spot account."""
+    def dial_own(self):
+        """7.8: the risk dial (share of the plan's exposure this account takes), 0.05..1 on a spot account: the owner's setting."""
         try: return min(1., max(.05, float(self.cfg.get('risk_dial', 1.))))
         except Exception: return 1.
+
+    def dial(self):
+        """the dial every sizing uses: the owner's (dial_own) and, only while enforce.glide is 'on' (V0.11 stage 2, S2F, D1.4), at most the glide of the
+        decision day (_glide_step). Never above the owner's, so the glide can only lower an exposure."""
+        d = self.dial_own()
+        if self._en('glide') != 'on': return d
+        G = self.st.get('glide'); g = _f(G.get('g')) if isinstance(G, dict) else None; return d if g is None else min(d, max(.05, g))
+
+    def _glide_step(self, q):
+        """V0.11 stage 2 (S2F, D1.4, enforce.glide, 'off' by default): goalcards.glide() with the account's value and the owner's monthly deposit plan
+        (cfg['glide_monthly'], given by the engine to the main account only), taken once a decision day and kept in the books (st['glide']); a plan lowered
+        inside the day lowers it at once. 'shadow': a record only (dial() does not read it), with one line a day of what the core would hold less. 'on': dial()
+        takes the lower of the two; when that lowers it inside a day (the owner's click) the core is sized again at once and may sell without waiting for a plan, as
+        after set_risk. A higher one waits for the next decision, as every raise. No plan or no balance: 'n/a', the dial of before stays and the reason is
+        written. V7ns's target, the exits and the safety lines are never touched."""
+        mode = self._en('glide')
+        if mode == 'off': self.st.pop('glide', None); return
+        import goalcards as GC
+        G = self.st['glide'] = self.st['glide'] if isinstance(self.st.get('glide'), dict) else {}; m = _f(self.cfg.get('glide_monthly')); W = _f(self.equity(q)); day = ((self.plan or {}).get('twin') or {}).get('decision_day') or self.st['core'].get('day'); g = GC.glide(W, m)
+        why = 'no_plan' if m is None else 'no_equity' if g is None else 'no_day' if day is None else None
+        g0 = _f(G.get('g')); m0 = _f(G.get('monthly_deposit'))
+        if why is None and (G.get('day') != day or g0 is None or (m0 is not None and m < m0 - 1e-9)):
+            if G.get('day') == day and g0 is not None: g = min(g, g0)          # (a plan raised inside the day waits for the next decision)
+            G.update(day=day, g=round(g, 6), equity=round(W, 2), monthly_deposit=m, t=round(self.clock()), less_usd=self._glide_less(q, g))
+            if mode == 'shadow' and G['less_usd']: G['would'] = [r for r in G.get('would') or [] if r.get('day') != day][-89:] + [dict(day=day, g=round(g, 4), less_usd=G['less_usd'])]
+        own = self.dial_own(); now = self.dial(); was = _f(G.get('used')); first = G.get('mode') != 'on'; same = G.get('used_day') == day; G.update(why=why, mode=mode, used=now, used_day=day)
+        if mode == 'on' and now < own - 1e-9 and (first or (same and was is not None and now < was - 1e-9)):
+            # the owner's click, or a plan lowered inside the day (a new day's own target sizes the core anyway)
+            self.st['core']['pending'] = True
+            if self.safe('cap_down_sells', True): self.st['core']['owner_down'] = True
+            self._event('risk', f'חוגת הגלישה: החשיפה ×{now:.2f} במקום ×{own:.2f}; הליבה מתאימה את עצמה', push=True)
+
+    def _glide_less(self, q, g):
+        """how many dollars less the core would hold at today's target with the glide g than with the owner's dial (0 when the glide does not bind)"""
+        if self.st.get('core_mode') == 'experiment': return 0.          # (an experiment has its own budget; the dial is not in its size)
+        t = _f(((self.plan or {}).get('twin') or {}).get('core_target')); eq = _f(self.eq_used(q)) if q else None; own = self.dial_own()
+        return None if t is None or eq is None or g is None else round(t * float(self.core_scale()) * max(0., own - g) * eq, 2)
+
+    def glide_view(self):
+        """the glide as the risk page shows it: what is kept while it is not off, else what it would be now (a read; nothing is kept)"""
+        import goalcards as GC
+        mode = self._en('glide'); G = self.st.get('glide'); G = G if isinstance(G, dict) else {}; q = self.last_quote; m = _f(self.cfg.get('glide_monthly')); g = _f(G.get('g')) if mode != 'off' else None
+        if g is None: g = GC.glide(self.equity(q), m)
+        return dict(mode=mode, dial_own=self.dial_own(), dial=self.dial(), g=None if g is None else round(g, 4), monthly=m, day=G.get('day'), why=G.get('why'), less_usd=self._glide_less(q, g), would=(G.get('would') or [])[-10:], would_n=len(G.get('would') or []))
 
     def eq_used(self, q, b=None):
         """Equity the plan is applied to: the whole account, or at most max_equity_usd when that cap is set.
@@ -7968,7 +8012,7 @@ class LiveBot:
         r = self.perf_ratio(eq) if (eq and se) else None              # 9.9.3 (N6): deposits and withdrawals are not gains or losses
         if eq and se and st0 and self.curves:
             days = (self.clock() - st0) / 86400; hf = floor_at(self.curves['halt']['curve'], days); wf = floor_at(self.curves['warn']['curve'], days)
-            k_ = self.dial()                                   # 7.8: at a lower dial the expected falls are smaller, so the lines move up in proportion
+            k_ = self.dial_own()                               # (S2F: the owner's dial, not the glide: its lines have no measured curve)  7.8: at a lower dial the expected falls are smaller, so the lines move up in proportion
             hf = None if hf is None else 1 - (1 - hf) * k_; wf = None if wf is None else 1 - (1 - wf) * k_
             lvl = (lambda f_: se * f_) if (r is None or r <= 0 or not self.st.get('flows')) else (lambda f_: eq * f_ / r)      # the value at which a line is crossed
             self.st['guard'] = dict(days=round(days, 2), ratio=round(r, 4), halt_floor=hf, warn_floor=wf, halt_usd=None if hf is None else round(lvl(hf), 2), warn_usd=None if wf is None else round(lvl(wf), 2))
@@ -8408,6 +8452,8 @@ class LiveBot:
     def _core(self, q):
         try: self._adopt_manual(q)
         except Exception: pass
+        try: self._glide_step(q)          # V0.11 stage 2 (S2F, enforce.glide): before the decision of the day is sized
+        except Exception: self.log('live glide', traceback.format_exc()[-300:])
         tw = (self.plan or {}).get('twin') or {}; t = tw.get('core_target'); day = tw.get('decision_day'); c = self.st['core']
         if self.st.get('core_mode') == 'experiment':                             # 9.9: the experiment's own rule instead of V7's target
             ex_ = self.st.get('experiment') or {}
@@ -9263,7 +9309,7 @@ class LiveBot:
                            fees=self.st.get('fees'), twin=pl.get('twin'), plan_swing=pl.get('swing'), plan_short=pl.get('short'), decline=pl.get('decline'), plan_t=pl.get('t'),
                            curves=dict(halt=(self.curves or {}).get('halt', {}).get('meaning'), warn=(self.curves or {}).get('warn', {}).get('meaning')), confirm_text=CONFIRM, breakeven=BREAKEVEN, cfg_short=self.cfg['short'], margin_test=self.st.get('margin_test'), margin_api_test=self.st.get('margin_api_test'), order_types=self.st.get('order_types'), exec_verify=self.st.get('exec_verify'), fee_daily=(self.st.get('fee_daily') or [])[-7:],
                            manual=self.st['manual'], exchange_orders=self.st.get('exchange_orders'), stats=self._stats_cached(),
-                           account=dict(name=self.name, label=self.label), risk=dict(dial=self.dial(), max_equity_usd=float(self.cfg.get('max_equity_usd') or 0), max_order_usd=float(self.cfg.get('max_order_usd') or 0), eq_used=self.eq_used(q) if q else None),
+                           account=dict(name=self.name, label=self.label), risk=dict(dial=self.dial_own(), max_equity_usd=float(self.cfg.get('max_equity_usd') or 0), max_order_usd=float(self.cfg.get('max_order_usd') or 0), eq_used=self.eq_used(q) if q else None, **({'glide': dict(mode=self._en('glide'), dial=self.dial())} if self._en('glide') != 'off' else {})),
                            router=dict(reprice_minutes=float(self.cfg.get('reprice_minutes') or self.cfg['chase_minutes']), chase_max_hours=float(self.cfg['chase_max_hours']), event_guard=self.cfg.get('event_guard'), event_now=self.event_window(),
                                        post_only=dict(self.st.get('post_only') or {}, on=bool(self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven'))),
                                        exchange_stop=bool(self.cfg.get('use_exchange_stop', True) and (self.st.get('order_types') or {}).get('stop_limit') is True), leftover=self.st.get('leftover')),
@@ -9396,7 +9442,7 @@ class LiveBot:
                     try: c_ = min(hi_, max(lo_, float(k[n_])))
                     except Exception: continue                  # not a number: the error below, as before
                     if not ((PL.spec('live.' + n_) or {}).get('zero_off') and c_ == 0): continue      # kept in range by the clamp, as before
-                    cur_ = self.dial() if n_ == 'risk_dial' else self.cfg.get(n_, (PL.spec('live.' + n_) or {}).get('default'))
+                    cur_ = self.dial_own() if n_ == 'risk_dial' else self.cfg.get(n_, (PL.spec('live.' + n_) or {}).get('default'))
                     if not PL.loosens('live.' + n_, cur_, c_): continue
                     self._audit('registry', dict(op='refused' if reg_ == 'on' else 'would_refuse', key=n_, value=str(k[n_])[:40], code=r_['code'], to=c_))
                     if reg_ == 'on': return dict(ok=False, code=r_['code'], error=r_['error'] + ' (הערך היה הופך לגבול רופף יותר מהנוכחי)')
@@ -9433,7 +9479,7 @@ class LiveBot:
             if k.get('event_guard') is not None:
                 g = dict(self.cfg.get('event_guard') or {}); g.update({a: (bool(b) if a == 'on' else float(b)) for a, b in k['event_guard'].items() if a in ('on', 'before_min', 'after_min')}); self.cfg['event_guard'] = g
             if k.get('lab_rules') is not None: self.cfg['lab_rules'] = [str(x) for x in k['lab_rules']][:20]
-            self._event('risk', f"הגדרות: חשיפה ×{self.dial():g}" + (f", תקרת הון {self.cfg['max_equity_usd']:.0f}$" if self.cfg.get('max_equity_usd') else '') + (f", תקרת פקודה {self.cfg['max_order_usd']:.0f}$" if self.cfg.get('max_order_usd') else '') + (f'. {low_}' if low_ else ''))
+            self._event('risk', f"הגדרות: חשיפה ×{self.dial_own():g}" + (f", תקרת הון {self.cfg['max_equity_usd']:.0f}$" if self.cfg.get('max_equity_usd') else '') + (f", תקרת פקודה {self.cfg['max_order_usd']:.0f}$" if self.cfg.get('max_order_usd') else '') + (f'. {low_}' if low_ else ''))
             self.save(); self._publish(self.last_quote)
             self._approve_page('risk', {x: self.cfg.get(x) for x in k if x in ('risk_dial', 'max_equity_usd', 'max_order_usd', 'lab_trial_share', 'reprice_minutes', 'use_post_only', 'use_exchange_stop', 'event_guard', 'lab_rules', 'exec_split') and k.get(x) is not None})      # V0.11 stage 1 (MB1A, T4)
             return dict(ok=True, cfg={x: self.cfg.get(x) for x in ('risk_dial', 'max_equity_usd', 'max_order_usd', 'lab_trial_share', 'reprice_minutes', 'use_post_only', 'use_exchange_stop', 'event_guard', 'lab_rules', 'exec_split')}, **(dict(warn=low_) if low_ else {}))

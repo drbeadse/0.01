@@ -29,6 +29,7 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <div class="g" id="cards"></div>
 <h2>התוכנית של היום</h2><div class="c w"><table><thead><tr><th>רמה</th><th>מחיר</th><th>סיכוי</th><th class="wrap">רווח מ-E1 (נטו)</th><th class="wrap">הערה</th></tr></thead><tbody id="plan"></tbody></table><div class="m" id="pm"></div></div>
 <h2>הטווח לשעה ול-4 שעות (R53)</h2><div class="c w"><table><thead><tr><th>טווח</th><th>10%</th><th>25%</th><th>75%</th><th>90%</th><th>תנודה</th><th>כיסוי חי 80% / 50%</th><th>במחקר 80%</th></tr></thead><tbody id="rg"></tbody></table></div>
+<section id="pid4" style="display:none"><h2>4 שעות: פס שני, בתיעוד קדימה בלבד (B7.5, V0.11)</h2><div class="c w"><div class="m" id="p4now"></div><table><thead><tr><th>מה נבדק</th><th>פסים שנסגרו</th><th>ציון הפס השני מול R53</th><th>כיסוי (צריך 80%)</th><th>פספוס אחרי פספוס</th><th>אותם מספרים ב-R53</th></tr></thead><tbody id="p4"></tbody></table><div class="m" id="p4n"></div></div></section>
 <h2>התוכנית המקוננת</h2><div class="c w"><table><thead><tr><th>רמה</th><th>שאלה</th><th class="wrap">התוכנית</th><th>מצב</th><th class="wrap">הגבול לרמה שמתחת</th></tr></thead><tbody id="nest"></tbody></table></div>
 <h2>כיול התוכניות: הסיכוי שנאמר מול מה שקרה</h2><div class="c w"><table><thead><tr><th>רמה</th><th>סיכוי שנאמר</th><th>הושג</th><th>ימים</th></tr></thead><tbody id="cal"></tbody></table></div>
 <h2>כל האופקים, מדקה עד חודש: מודל אחד, ומשקל לכל מודל לפי הציון החי (9.9.1)</h2><div class="c w"><div class="m" id="hzr"></div><table><thead><tr><th>אופק</th><th>R62 עכשיו</th><th>R62 מתגלגל (צל)</th><th>R53 עכשיו</th><th>R53 לפי שליש תנודתיות (צל)</th><th>מפת העתיד</th><th>מוצג (משוקלל, מקונן)</th><th>המשקלות</th><th>כיסוי חי (90 יום)</th><th>R62 במחקר</th></tr></thead><tbody id="hz"></tbody></table><div class="m" id="hzn"></div></div>
@@ -50,6 +51,12 @@ function empty(id,n,txt){const b=$(id);if(b.children.length)return;const t=docum
 
 async function post(u,b){if(!TK)await token();const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':TK},body:JSON.stringify(b||{})});if(r.status==403){await token();return {ok:false,error:'נסה שוב'}}return await r.json()}
 let D=null;
+/* V0.11 stage 2 (S2F): B7.5-4h, weight 0, scored pooled over the four phases; negative = a better interval score than R53 */
+function pid4(V){const s=$('pid4');if(!V){s.style.display='none';return}s.style.display='';const p1=x=>x==null?'—':f(x,1)+'%';
+ const N=V.now;$('p4now').textContent=N?('הפס של '+N.t+' UTC ל-4 השעות הבאות, 80%: \u2066'+f(N.pid[0],0)+' – '+f(N.pid[1],0)+'\u2069 · R53: \u2066'+f(N.r53[0],0)+' – '+f(N.r53[1],0)+'\u2069'):'הפס הראשון נכתב אחרי השעה המלאה הבאה.';
+ const row=(t,he,x,c)=>{td(t,he,c);td(t,String(x.n||0));td(t,pc(x.vs_pct));td(t,p1(x.cover_pid));td(t,p1(x.pmm_pid)+(x.nmm_pid?' ('+x.nmm_pid+')':''));td(t,'כיסוי '+p1(x.cover_r53)+', פספוס אחרי פספוס '+p1(x.pmm_r53))};
+ rows('p4',[['ארבע הפאזות יחד (המדד שנקבע מראש)',V.pooled||{}]].concat((V.phases||[]).map(x=>['התחלות ב-0'+x.phase+':00 וכל 4 שעות (תיאור)',x])),(t,x)=>row(t,x[0],x[1],'wrap'));
+ const R=V.research||{};$('p4n').textContent=(V.note||'')+' '+(R.label||'')+': '+Object.entries(R.windows||{}).map(e=>e[0]+': הציון '+pc(e[1].vs_pct)+' מול R53, פספוס אחרי פספוס '+f(e[1].pmm*100,1)+'%').join(' · ')+'. נרשמו מ-'+(V.first||'—')+(V.missing?', '+V.missing+' שעות לא נרשמו בזמן ולא הושלמו בדיעבד':'')+'. מזהה ההגדרה: '+(V.spec||'')}
 async function load(){try{D=await (await fetch('/api/targets',{cache:'no-store'})).json()}catch(e){$('err').style.display='block';$('err').textContent='הבוט לא ענה';return}
  if(D.ok===false){$('err').style.display='block';$('err').textContent=D.why||D.error||'';return}else $('err').style.display='none';
 const P=D.today,c=$('cards');c.replaceChildren();card(c,'יום',P?P.day:'—');card(c,'פתיחה',P?f(P.open,0):'—');card(c,'תנודה יומית',P?f(P.sigma_pct,2)+'%':'—');card(c,'ימים שנבדקו',String((D.calibration||{}).days||0));
@@ -57,7 +64,7 @@ const P=D.today,c=$('cards');c.replaceChildren();card(c,'יום',P?P.day:'—');
  rows('plan',L,(t,x)=>{td(t,x.name);td(t,f(x.price,0));td(t,x.chance==null?'—':f(x.chance*100,0)+'%');td(t,x.gain_from_E1_pct==null?'—':pc(x.gain_from_E1_pct)+' ('+pc(x.net_from_E1_pct)+')',x.covers_cost===false?'warn':'');td(t,x.note||(x.share?('חלק '+f(x.share*100,0)+'% מהמנה'):''),'wrap')});empty('plan',5,'התוכנית הראשונה נכתבת בסוף היום הראשון.');
  $('pm').textContent=D.money||'';
  fetch('/api/ranges',{cache:'no-store'}).then(r=>r.json()).then(G=>{const rs=[];for(const k of ['1h','4h']){const n=(G.now||{})[k],l=(G.live||{})[k]||{},r=(G.research||{})[k]||{};if(n)rs.push({k,n,l,r})}
-  rows('rg',rs,(t,x)=>{td(t,x.k=='1h'?'שעה':'4 שעות');td(t,f(x.n.q10,0));td(t,f(x.n.q25,0));td(t,f(x.n.q75,0));td(t,f(x.n.q90,0));td(t,f(x.n.sigma_pct,2)+'%');td(t,(x.l.band80_pct==null?'—':f(x.l.band80_pct,1)+'%')+' / '+(x.l.band50_pct==null?'—':f(x.l.band50_pct,1)+'%')+' ('+(x.l.n||0)+')');td(t,(x.r.band80||[]).map(v=>f(v,1)+'%').join(' / '))});empty('rg',8,'מחכה ל-400 ימים של שעות.')}).catch(()=>{});
+  rows('rg',rs,(t,x)=>{td(t,x.k=='1h'?'שעה':'4 שעות');td(t,f(x.n.q10,0));td(t,f(x.n.q25,0));td(t,f(x.n.q75,0));td(t,f(x.n.q90,0));td(t,f(x.n.sigma_pct,2)+'%');td(t,(x.l.band80_pct==null?'—':f(x.l.band80_pct,1)+'%')+' / '+(x.l.band50_pct==null?'—':f(x.l.band50_pct,1)+'%')+' ('+(x.l.n||0)+')');td(t,(x.r.band80||[]).map(v=>f(v,1)+'%').join(' / '))});empty('rg',8,'מחכה ל-400 ימים של שעות.');pid4(G.pid4)}).catch(()=>{});
  rows('nest',D.nested||[],(t,x)=>{td(t,x.level);td(t,x.question);td(t,x.plan,'wrap');td(t,x.state||'—');td(t,x.bound||'—','wrap')});
  const C=(D.calibration||{}).levels||{};rows('cal',Object.entries(C),(t,x)=>{const v=x[1];td(t,x[0]);td(t,v.chance_pct+'%');td(t,v.hit_pct==null?'—':f(v.hit_pct,1)+'%',v.hit_pct!=null&&Math.abs(v.hit_pct-v.chance_pct)>10?'warn':'');td(t,String(v.n))});empty('cal',4,'אחרי יום שלם ראשון.');}
 load();setInterval(load,60000);

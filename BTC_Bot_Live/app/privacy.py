@@ -55,7 +55,7 @@ IDS = re.compile(r'(?i)^(account|account_?id|sub_?account|user_?id|oid|order_?id
 # the files under state/, data/ and learn/ that are NOT an account's: market data, what was learned from it, and the paper accounts, which start from their own
 # 1,000$. A name stands here only after its writer was read; every other file is an account's, also one that a later version adds
 PUBLIC = re.compile(r'''^(?:
-    data/(?:hist|historical|updates|official|collect|pit|raw|record|record_agg|quarantine|coins|eth|ranges|horizons|tfsim|steps|targets|factory|forward)/.+
+    data/(?:hist|historical|updates|official|collect|pit|raw|record|record_agg|quarantine|coins|eth|ranges|bandpid|horizons|tfsim|steps|targets|factory|forward)/.+
   | data/live_1min\.csv
   | learn/(?:oos\.pkl|latest\.json|forecasts\.csv)
   | state/(?:ledger|history)(?:_(?:v\d[a-z]*|s1|controls|controls_ledger))?\.csv

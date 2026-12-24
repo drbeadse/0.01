@@ -3845,6 +3845,9 @@ CP9[('engine.py', 'rules_apply', 'set_risk')] = 'rules_edit click; a raise (a ca
 # V0.11 stage 2, batch S2E (the owner's request, task 60): /api/module/<op>: a module to shadow lowers risk (its click, at once); back to real money, and the harvest's money
 # to the core, raise it (their click and the governance module:<module>:<acct>, harvest_real:<acct>, hv_release:<acct>); the answer to a proposal goes the same two ways
 RT9.update({'/api/module/': 'raise:module_real+gov:module'})
+# V0.11 stage 2, batch S2F: the monthly deposit plan of the glide dial (its click): a higher plan while the glide is on lets the exposure rise (never above the owner's own dial), so it
+# waits the governance glide:plan; a lower one lowers the exposure at once. The glide itself is a rule of the rules page (/api/rules/set above; leaving 'on' always waits)
+RT9.update({'/api/glide/plan': 'raise:rules_edit+gov:glide'})
 CP9.update({
     ('engine.py', '_gov_harvest_apply', 'hv_owner_real'): 'harvest_real click + governance harvest_real:<acct>', ('engine.py', 'do_POST', 'hv_owner_real'): 'the HTTP routes (RT9): harvest_real',
     ('engine.py', 'module_set', 'hv_owner_real'): 'module_real click (governance off)', ('engine.py', 'module_set', 'module_real'): 'module_real click (governance off)',
@@ -3891,7 +3894,7 @@ def r3():
     gov_ = {v_.split('+gov:')[1] for v_ in rk_.values() if '+gov:' in v_}
     check('RISK-3b. each route that can raise real money needs an approval kind of the consent registry (the margin 2x leverage: its typed phrase), and the 24-hour governance where it is configured '
           '(the harvest in real money, the AI\'s authority, the authority\'s proposals, the one decision above V7)',
-          kinds_ <= set(E.CNSN.KINDS) and gov_ in ({'harvest_real', 'ai_authority', 'authority', 'one_real'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve', 'module'}) and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
+          kinds_ <= set(E.CNSN.KINDS) and gov_ in ({'harvest_real', 'ai_authority', 'authority', 'one_real'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve', 'module'}, {'harvest_real', 'ai_authority', 'authority', 'one_real', 'rules', 'route', 'sleeve', 'module', 'glide'}) and all(('gov_request(\'' + g_) in open(os.path.join(APP, 'engine.py'), encoding='utf-8').read() for g_ in gov_),
           dict(kinds=sorted(kinds_ - set(E.CNSN.KINDS)), gov=gov_))
     check('RISK-3c. every code path that calls a setter able to raise real-money exposure is listed with what stands in its way: none is missing, none is stale (the one route\'s set_route and approve, the margin ladder)',
           ps_ == set(CP9), dict(new=sorted(ps_ - set(CP9)), stale=sorted(set(CP9) - ps_)))
