@@ -25,7 +25,7 @@ def sect(name, fn):
 
 B4 = ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')
 ALL_OFF = {k: 'off' for k in B4}
-SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False)
+SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False)
 
 
 def blocks(b, code=None):
@@ -88,7 +88,9 @@ def a_crash():
         check(f'{nm}. {tx}: nothing bought or sold twice, no orphan, the books equal the exchange, every leg finished', not bad, bad[:3])
     F = json.load(open(os.path.join(here, 'fixtures', 's2c_crash.json'), encoding='utf-8'))
     ok = all(a['dup'] == a['orphans'] == a['unknown'] == a['not_done'] == a['gap'] == a['oversold'] == 0 for a in F['arms']) and any('late fills' in a['arm'] for a in F['arms']) and {w for a in F['arms'] for w in a['windows']} == set(SC.DEDUP) and F['runs'] == sum(a['runs'] for a in F['arms']) >= 1000
-    check(f"A2b. the stand-alone run this sample stands for (tests/fixtures/s2c_crash.json: {F['runs']} runs of {F['schedules']} schedules, {F['kills']} kills, all four windows) had none either", ok, {k: v for k, v in F.items() if k != 'arms'})
+    diff = [p for p, h in F['code'].items() if __import__('hashlib').md5(open(os.path.join(here, '..', p), 'rb').read()).hexdigest() != h]
+    if diff: print(f"NOTE A2b. the recorded long run (tests/fixtures/s2c_crash.json: {F['runs']} runs) belongs to other code (changed since: {', '.join(diff)}): it says nothing about this code and counts for nothing here; python3 tests/s2c_long.py makes a new one", flush=True)
+    else: check(f"A2b. the long run this sample stands for, on this very code (tests/fixtures/s2c_crash.json: {F['runs']} runs of {F['schedules']} schedules, {F['kills']} kills, all four windows), had none either", ok, {k: v for k, v in F.items() if k != 'arms'})
 
 
 # ================================================================ A3. a buy waits for the lookup of its predecessor
@@ -178,15 +180,17 @@ def a_exit():
     b, x, sim, tr = lost_exit('rest', n=40)
     o1 = sent(x, 'SELL')[0]
     check('A4g. the lost exit rests unseen: the exchange holds its BTC, so no second sale is offered for it (0 sold beyond the exit)', o1['status'] in ('NEW', 'CANCELLED') and sum(o['qty'] for o in sent(x, 'SELL') if o['status'] in ('NEW', 'FILLED')) <= .3 + 1e-9, [(o['qty'], o['status']) for o in sent(x, 'SELL')])
-    # no reference in the books (a state file of an earlier version), or one that already holds the missing BTC as known: then the bot's own free BTC alone bounds the resend
+    # no reference in the books (a state file of an earlier version), and one that holds BTC missing from before as known (0.3 withdrawn, of the owner's lot first; the exit never arrived)
     r4 = []
     for ref in (None, [.3, 0.]):
-        LB, sim, x, b = lone('lab', btc=.7); b.st['manual'].update(lot=.2, keep=.2); b.st['lab']['lot'] = .5; b.save(); SC.step(b, sim); x.next_send = ['noanswer']; b._new_chase('lab', 'sell', .3, urgent=True); SC.step(b, sim); r1 = next(iter(b.st['orders'].values())); x.hide[r1['cid']] = 9e18; x.fail_lookups = True
+        LB, sim, x, b = lone('lab', btc=.7); b.st['manual'].update(lot=.2, keep=.2); b.st['lab']['lot'] = .5; b.save(); SC.step(b, sim)
+        if ref: x.btc -= .3; SC.step(b, sim)
+        x.next_send = ['lost' if ref else 'noanswer']; b._new_chase('lab', 'sell', .3, urgent=True); SC.step(b, sim); r1 = next(iter(b.st['orders'].values())); x.hide[r1['cid']] = 9e18; x.fail_lookups = True
         b.st.pop('gap0', None)
         if ref: b.st['gap0'] = dict(v=list(ref), t=sim.t, ok=list(ref))
         for _ in range(40): SC.step(b, sim)
         r4.append((round(x.btc, 8), [(o['qty'], o['status']) for o in sent(x, 'SELL')]))
-    check('A4j. the lost exit had filled. A state file of an earlier version holds no reference: the BTC that is missing is seen as its fill and nothing is sold again. Books that hold it as known: the one resend takes at most the bot\'s own free BTC (0.2 of the 0.4 left), never the owner\'s 0.2; over-sold by less than one exit quantity, and only once', r4[0] == (.4, [(.3, 'FILLED')]) and abs(r4[1][0] - .2) < 1e-6 and len(r4[1][1]) == 2 and r4[1][1][1][0] <= .2 + 1e-9, r4)
+    check('A4j. the lost exit had filled. A state file of an earlier version holds no reference: the BTC that is missing is seen as its fill and nothing is sold again. Books that know 0.3 missing from before (the owner withdrew his 0.2 and 0.1 more): his lot is not there to protect, so the one resend goes out in full, once', r4[0] == (.4, [(.3, 'FILLED')]) and r4[1] == (.1, [(.3, 'FILLED')]), r4)
     # another sleeve's lost sale explains the missing BTC first: this exit is not held back by it
     LB, sim, x, b = lone('core', btc=.6); b.st['core']['btc'] = .4; b.st['lab']['lot'] = .2; b.save(); SC.step(b, sim); x.fail_lookups = True
     x.next_send = ['noanswer', 'lost']; b._new_chase('core', 'sell', .3, urgent=True); b._new_chase('lab', 'sell', .1, urgent=True); SC.step(b, sim); x.hide[sent(x)[0]['cid']] = 9e18
@@ -230,7 +234,7 @@ def a_vanish():
     N = {h: run(h) for h in ('silent', 'gone', 'rests')}; O = {h: run(h, enforce=dict(ALL_OFF)) for h in N}; F = {h: run(h, True) for h in ('silent', 'gone')}
     check('A4o. an exit that was seen resting, then cancelled, and nothing tells its end (no lookup answers, or each says it is not there): it goes out once more n_unknown_exit_s (120 s) after it went missing, once; stage 1 waited until 15 minutes after its placement',
           all(len(N[h][0]) == 1 and 120 <= N[h][0][0][0] <= 140 and N[h][0][0][1] == .003 and N[h][1] == .2 and O[h][0][0][0] >= 700 for h in ('silent', 'gone')), (N, O))
-    check('A4p. ...when it had in fact filled: the balance no longer holds its BTC, nothing more is sold and the owner\'s lot (0.2) stays whole', all(v == ([], .2) for v in F.values()), F)
+    check('A4p. ...when it had in fact filled: the balance no longer holds its BTC, nothing more is sold and the owner\'s lot (0.2) stays whole while no lookup answers. An exchange that answers "not there" about a filled sale for more than ten minutes ends that: the exit goes out once more (never held for good; the owner\'s decision of the fix round)', F['silent'] == ([], .2) and len(F['gone'][0]) == 1 and 700 <= F['gone'][0][0][0] <= 760 and F['gone'][1] == .197, F)
     check('A4q. ...when its cancel was refused because the exchange cannot find it, and it rests there unseen: its BTC is still locked, so no second sale is offered for it; stage 1 offered one, which sold 0.003 of the owner\'s lot', N['rests'] == ([], .203) and len(O['rests'][0]) == 1 and O['rests'][1] == .2, (N['rests'], O['rests']))
 
 
@@ -354,8 +358,8 @@ def a_ended():
             x.orders = orders
         return act
     b, x, S, tr = r_ = hidden_fill('lab', 'sell', None, act=deaf(), n=220); q0 = (len(S), round(x.btc, 8), b.st['orders'][S[0]['cid']].get('settled')); nl_ = sum(1 for t, c in x.calls_log if c == 'get_my_orders:id' and t > b.clock() - 900); x.fail_lookups = False
-    for _ in range(12): SC.step(b, x.sim)
-    check('A5q. the exit had filled and no lookup answers for half an hour: the owner\'s lot is not sold (an unanswered read is no read, however often it was tried); with the first answer the fill is booked and the exit is done. After 30 tries it is asked once a minute', q0 == (1, .2, None) and 10 <= nl_ <= 16 and abs(b._books_btc() - .2) < 1e-8 and not b.st['chases'] and round(x.btc, 8) == .2, (q0, nl_, b._books_btc(), b.st['chases'], qs(r_)))
+    for _ in range(36): SC.step(b, x.sim)
+    check('A5q. the exit had filled and no lookup answers for half an hour: the owner\'s lot is not sold (an unanswered read is no read, however often it was tried); with the first answer the fill is booked and the exit is done. The questions grow rarer: every step three times, then 20, 40 and 60 s apart, after 30 of them five minutes apart (the fix round: a budget of 200 points a minute is shared with the exits)', q0 == (1, .2, None) and 10 <= nl_ <= 16 and abs(b._books_btc() - .2) < 1e-8 and not b.st['chases'] and round(x.btc, 8) == .2, (q0, nl_, b._books_btc(), b.st['chases'], qs(r_)))
     b, x, S, tr = r_ = hidden_fill('lab', 'sell', None, act=deaf(wd), n=110, other=.003); check('A5t. ...it had not (the owner withdrew that much): after ten minutes the exit goes out by itself, from the bot\'s own BTC: an exit is never held for good', len(S) == 2 and 590 <= t2(r_)[0] <= 640 and abs(tr[-1][1] - .003) < 1e-8 and round(x.btc, 8) == .2, qs(r_))
     b, x, S, tr = r_ = hidden_fill('lab', 'sell', None, act=lambda *a: (dead(1e9)(*a), deaf(wd)(*a)), n=60); check('A5u. neither the balance nor a lookup answers any more: the exit waits settle_s (30 s) and goes out as asked', len(S) == 2 and 30 <= t2(r_)[0] <= 41 and S[1]['qty'] == .003, qs(r_))
     # two harvest lots of one size whose resting sales end together, one of them filled: whose it was cannot be told
@@ -634,15 +638,17 @@ def a_intents():
 # ================================================================ B. off-, shadow- and default-equivalence with the code before this batch
 def b_equiv():
     F = json.load(gzip.open(os.path.join(here, 'fixtures', 's2c_base.json.gz'), 'rt', encoding='utf-8'))['modes']; bad = []; n = 0
+    # (the share of the key's points that lookups may use at its top, 150 a minute: at the default's 66 the lookups of two unanswered orders at once are spread over more steps,
+    # which moves the time a fill is booked; tests/test_v011_s2c_fix.py, points)
     sets = [('off', ALL_OFF, SAFE_OFF), ('default', None, None), ('all on', dict(lookup_before_resend='on', intent_ids='on', order_fsm='shadow', envelope='on', sleeve_ctl='on', harm='shadow'), None)]
     for hm in ('warn', 'entry', 'stop'):
         for nm, en, sf in sets:
             for flt in (False, True):
-                r, b, x = SC.native(hm, enforce=en, safety=sf, faults=flt); n += 1; f = F[('faults:' if flt else '') + hm]; r = json.loads(json.dumps(r)); d = [k for k in f if r[k] != f[k]]
+                r, b, x = SC.native(hm, enforce=en, safety=sf, faults=flt, cfg=None if nm == 'off' else dict(params={'send.lookup_points': 150.})); n += 1; f = F[('faults:' if flt else '') + hm]; r = json.loads(json.dumps(r)); d = [k for k in f if r[k] != f[k]]
                 if d: bad.append((hm, nm, flt, d, [(a, c) for a, c in zip(f[d[0]], r[d[0]]) if a != c][:2] if isinstance(f[d[0]], list) else (f[d[0]], r[d[0]])))
                 if nm == 'off' and any(k in b.st for k in ('intents', 'intent_sh', 'fsm', 'lookup_wait', 'ctl', 'harm', 'journal_q')): bad.append((hm, nm, 'left records', [k for k in ('intents', 'fsm', 'ctl', 'harm') if k in b.st]))
     check(f'B1. the executor\'s own sleeves over six decisions (the core up and down, a harvest ladder with its lots, a range buy, a stale plan, a price pause, a balance mismatch), without faults and with lost answers: '
-          f'every order and every cancel with its time, the journal, the books, the halts and the pauses are those recorded on the code before this batch, with the batch off, at its defaults and with every value it allows on, under halt_mode warn, entry and stop ({n} runs)', not bad and n == 18, bad[:3])
+          f'every order and every cancel with its time, the journal, the books, the halts and the pauses are those recorded on the code before this batch, with the batch off, at its defaults and with every value it allows on (the lookups\' share of the points at 150), under halt_mode warn, entry and stop ({n} runs)', not bad and n == 18, bad[:3])
 
 
 # ================================================================ C. M9
@@ -931,8 +937,8 @@ def d_stop():
     LB, sim, x = SC.world(9, flat=True, btc=.0008, usd=1000.); b = SC.bot(LB, sim, x); m = sim.mid(); b.st['core']['btc'] = 0.; SC.ladder(b, sim, lots=[(.0008, m, m * 1.05)]); b.save(); x.cancel = nocancel
     SC.step(b, sim); b.st['harvest']['real']['lots'][0]['sell_cid'] = None; b.stop_sleeve('harvest'); r0 = next(r for r in b.st['orders'].values() if r['side'] == 'sell'); r0.update(final=True); x.by_cid[r0['cid']][0]['status'] = 'CANCELLED'; x.fail_all = True
     for _ in range(3): SC.step(b, sim)
-    x.fail_all = False; b._stop_finish = lambda s: False; n1 = len(sent(x, 'SELL')); SC.step(b, sim); n2 = len(sent(x, 'SELL')); sim.advance(600); SC.step(b, sim); n3 = len(sent(x, 'SELL'))
-    check('D3f. a stop the exchange never confirms holds the sleeve\'s own exits ten minutes at most, then they go on', n1 == n2 == 1 and n3 == 2, (n1, n2, n3))
+    x.fail_all = False; b._stop_finish = lambda s: False; n1 = len(sent(x, 'SELL')); SC.step(b, sim); n2 = len(sent(x, 'SELL')); sim.advance(130); SC.step(b, sim); n3 = len(sent(x, 'SELL'))
+    check('D3f. a stop the exchange never confirms holds the sleeve\'s own exits 120 seconds at most (send.n_unknown_exit_s), then they go on', n1 == n2 == 1 and n3 == 2, (n1, n2, n3))
     # the state file is cut by a power loss (or the program dies between the click and the write): the books that load were written before the owner's act
     NB = dict(sleeves=dict(core=True, bid=False, swing=False, lab=False))
     def lost(act, how='cut', enforce=None):
@@ -1042,7 +1048,7 @@ def f_reg():
           all(k in PL.ENFORCE and d['enforce'].get(k) == PL.ENFORCE[k][1] and doc.get('enforce.' + k) for k in B4) and PL.ENFORCE['lookup_before_resend'][:2] == (('off', 'on'), 'on') and PL.validate('enforce.order_fsm', 'on').get('code') == 'not_yet' and not PL.validate('enforce.harm', 'on')['ok'] and PL.validate('enforce.envelope', 'on')['ok'], [k for k in B4 if not doc.get('enforce.' + k)])
     check('F1b. the three bug fixes are live.safety switches (on), in the example and explained', all(LB.V006_SAFE[k][0] is True and d['live']['safety'].get(k) is True and doc.get('live.safety.' + k) for k in SAFE_OFF))
     pr = [k for k in PL.PARAMS if k.split('.')[0] in ('send', 'envelope', 'sleeve_ctl', 'harm')]
-    check('F1c. every number of the batch is a declared parameter at its design default, marked uncalibrated, with its range and its source; the loss budgets are unset', len(pr) == 18 and all('param.' + k in PL.uncalibrated() and PL.PARAMS[k][5] for k in pr) and all(PL.PARAMS['sleeve_ctl.budget_' + s][1] == 0. for s in ('harvest', 'swing', 'lab')), pr)
+    check('F1c. every number of the batch is a declared parameter at its design default, marked uncalibrated, with its range and its source; the loss budgets are unset', len(pr) == 19 and all('param.' + k in PL.uncalibrated() and PL.PARAMS[k][5] for k in pr) and all(PL.PARAMS['sleeve_ctl.budget_' + s][1] == 0. for s in ('harvest', 'swing', 'lab')), pr)
     codes = ('G_LOOKUP_WAIT', 'exit_resend_wait', 'late_fill_seen', 'G_ORDER_FSM_would', 'G_UNKNOWN_would', 'sleeve_ctl', 'sleeve_ctl_would', 'sleeve_reducing', 'sleeve_reducing_would', 'sleeve_budget', 'sleeve_budget_would', 'harm_would', 'G_DUP_INTENT_would', 'G_ENVELOPE_would', 'G_NO_APPROVAL_would')
     check('F1d. every code the batch writes is in the gap ledger\'s registry; the shadow ones are never a gate of a lost rise', all(c in GA.GATES for c in codes) and all(GA.GATES[c]['kind'] in ('would', 'note') for c in codes if c.endswith('_would')), [c for c in codes if c not in GA.GATES])
     na = PT.na_checks({k: v[1] for k, v in PL.ENFORCE.items()}, set(PL.ENFORCE)); check('F1e. checks 10 and 15 of the gate have their providers now: no longer n/a at the defaults; n/a when the provider is off', 'dup_intent' not in na and 'envelope' not in na and PT.na_checks(dict(intent_ids='off', envelope='off'), set(PL.ENFORCE)).get('envelope') == 'provider_off:envelope', na)

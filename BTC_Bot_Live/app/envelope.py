@@ -17,7 +17,7 @@ safe controller DECIDES: the V7ns target, which is what the frozen V7 code gives
       3  its inputs are fresh and complete
       4  the running code and settings are the approved manifest
       5  the route is not demoted for harm (T5) and its loss budget is not spent (T1)
-      6  its turnover of the day is within the route's throttle
+      6  its turnover of the day is within the route's throttle (the number the owner approved, or the setting when that is lower)
   The first valid proposal in the given order moves the core (stage 0 lets one route move it at a time); every other one is ignored. With no
   proposal at all T = V7ns: bit for bit the plan of stage 1, the executor's own multipliers after it.
 
@@ -26,7 +26,11 @@ safe controller DECIDES: the V7ns target, which is what the frozen V7 code gives
   owner's approval of the step (route 'envelope_step'). V7ns's own moves pass through that gap unchanged; a route that ends by its own
   rule or by the owner's click is not a step of the envelope.
 
-decide() and evaluate() are pure: no clock, no file, no network. The engine's plan builder (live_plan_one) calls them and publishes
+  An experiment (budgeted()) is the one controller whose proposal is not a deviation of one lot: the owner's click that starts it is its approval, and that
+  record carries its own limit, the budget in dollars. It passes as it is while the approval stands, names this idea, its inputs are fresh, its
+  loss cap is not spent and its target stays inside the budget; anything else is the V7ns target, on the experiment's own dollars.
+
+decide(), evaluate() and budgeted() are pure: no clock, no file, no network. The engine's plan builder (live_plan_one) calls them and publishes
 plan['envelope']; the pre-trade gate's check 15 reads it (G_ENVELOPE, G_NO_APPROVAL: risk-adding orders only, never an exit)."""
 import math
 
@@ -44,10 +48,11 @@ ROUTES = {
     'swing': dict(kind='swing', where='swing', he='תנודה קצרה בכסף אמיתי'),
     'lab_rule': dict(kind='lab_rule', where='lab', he='כללי מעבדה בכסף אמיתי'),
 }
+LIMITS = ('delta_lots', 'turn_max', 'budget_usd', 'loss_cap_pct')          # what an approval's record may limit; a larger number in a renewal waits like a new approval
 SLEEVE_ROUTE = dict(harvest='harvest_real', swing='swing', lab='lab_rule', experiment='experiment')
 WHY_HE = dict(no_approval='אין אישור שלך למסלול הזה', expired='האישור שלך פג', revoked='האישור בוטל', stale='הקלט של ההצעה ישן או חסר', manifest='הקוד או ההגדרות שרצים לא אושרו',
               harm='המסלול הורד בגלל נזק', loss_budget='תקציב ההפסד של המסלול נגמר', throttle='המסלול מעבר לתקרת השינויים היומית', bad_target='היעד המוצע לא מספר חוקי',
-              clipped='היעד המוצע נחתך לסטייה שאישרת', capped='היעד המוצע נחתך לתקרה או לאילוץ', no_target='אין יעד של V7 בנר הזה', step='עולה חזרה ליעד של V7 עד מנה ביום', error='החישוב של המעטפת נכשל')
+              budget='היעד גדול מהתקציב שאישרת', clipped='היעד המוצע נחתך לסטייה שאישרת', capped='היעד המוצע נחתך לתקרה או לאילוץ', no_target='אין יעד של V7 בנר הזה', step='עולה חזרה ליעד של V7 עד מנה ביום', error='החישוב של המעטפת נכשל')
 
 
 def _num(x):
@@ -94,7 +99,17 @@ def approvals_of(records, renewals, now, acct=None):
     for k, r in last.items():
         L = r.get('limits') or {}; ex = _num(r.get('expires'))
         st = 'revoked' if L.get('revoke') else ('expired' if ex is None or now >= ex else 'ok')      # a record without an expiry is no standing approval
-        out[k] = dict(expires=ex, delta_lots=_num(L.get('delta_lots')), src='approval', id=r.get('id'), t=_num(r.get('t')), state=st)
+        out[k] = dict(expires=ex, delta_lots=_num(L.get('delta_lots')), src='approval', id=r.get('id'), t=_num(r.get('t')), state=st, **{q: L[q] for q in ('turn_max', 'budget_usd', 'loss_cap_pct', 'idea') if L.get(q) is not None})
+    return out
+
+
+def larger(new, old):
+    """the limits (LIMITS) in which a new approval of a route asks for more than the one in force: such a renewal is a new approval (V0.11 S2C fix round). A
+    limit the one in force does not name (a renewal of the old list, a record written before the limit was) is no smaller than any"""
+    out = []
+    for k in LIMITS:
+        n, o = _num((new or {}).get(k)), _num((old or {}).get(k))
+        if o is not None and (n is None or n > o + 1e-9): out.append(k)
     return out
 
 
@@ -124,7 +139,8 @@ def evaluate(v7ns_target, proposals, approvals, ctx):
         if why is None and c.get('manifest_ok') is False: why = 'manifest'
         if why is None and r in (c.get('harmed') or ()): why = 'harm'
         if why is None and r in (c.get('spent') or ()): why = 'loss_budget'
-        if why is None and _num(c.get('turn_max')) is not None and (_num((c.get('turned') or {}).get(r)) or 0.) > float(c['turn_max']) + TOL: why = 'throttle'
+        tm = [v for v in (_num(c.get('turn_max')), _num(((approvals or {}).get(r) or {}).get('turn_max'))) if v is not None]
+        if why is None and tm and (_num((c.get('turned') or {}).get(r)) or 0.) > min(tm) + TOL: why = 'throttle'
         if why is not None: codes.append((r, why)); continue
         if acc: continue                                                # one route moves the core at a time: the first valid one
         d = (approvals[r] or {}).get('delta_lots'); y = x
@@ -160,6 +176,24 @@ def decide(v7ns_target, proposals, approvals, ctx):
         try: F = floor_target(v7ns_target, (ctx or {}).get('constraints'))
         except Exception: F = _num(v7ns_target)
         return F, [], [('envelope', f'error:{type(e).__name__}')]
+
+
+def budgeted(p, approvals, ctx):
+    """the experiment's proposal: (ok, why). p: dict(target 0..1 of the experiment's dollars, as_of, max_age_s, ok, idea, budget_usd: the dollars it runs on
+    (the smaller of its budget and the account), lost_usd: what it has lost). Its approval names the idea and the budget; one with no numbers of
+    its own (the renewal list: an experiment that ran before V0.11) keeps the experiment's own. ctx: now, manifest_ok, harmed, spent."""
+    c = ctx or {}; p = p or {}; now = float(c.get('now') or 0.); r = str(p.get('route') or 'experiment'); a = (approvals or {}).get(r) or {}; x = _num(p.get('target')); why = _valid(r, approvals, now)
+    if why is None and a.get('idea') is not None and str(a['idea']) != str(p.get('idea')): why = 'no_approval'          # the approval of another experiment
+    if why is None and x is None: why = 'bad_target'
+    if why is None and (p.get('ok') is False or _num(p.get('as_of')) is None or _num(p.get('max_age_s')) is None or now - float(p['as_of']) > float(p['max_age_s'])): why = 'stale'
+    if why is None and c.get('manifest_ok') is False: why = 'manifest'
+    if why is None and r in (c.get('harmed') or ()): why = 'harm'
+    bud = _num(a.get('budget_usd')); cap = _num(a.get('loss_cap_pct')); lost = _num(p.get('lost_usd'))
+    if why is None and (r in (c.get('spent') or ()) or (bud is not None and cap is not None and lost is not None and lost > bud * cap / 100. + 1e-9)): why = 'loss_budget'
+    if why is None and (x < -TOL or x > 1. + TOL): why = 'budget'                    # more than all of its dollars (or a short) is beyond any budget
+    use = _num(p.get('budget_usd'))
+    if why is None and bud is not None and (use is None or x * use > bud + .01): why = 'budget'
+    return why is None, why
 
 
 def sleeves(active, approvals, ctx):

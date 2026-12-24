@@ -75,7 +75,7 @@ const c=$('cards');c.replaceChildren();const R=D.results||[];card(c,'רעיונ�
  if(!EL.length||!(D.accounts||[]).length){$('exf').style.display='none';$('exn').textContent+=(D.accounts||[]).length?' אין עדיין רעיון במצב "מועמד לניסוי".':' אין חשבון נפרד: מוסיפים אותו בדף "חשבון אמיתי".'}
  else{$('exf').style.display='';if(xa.options.length!=D.accounts.length){xa.replaceChildren();for(const a of D.accounts){const o=document.createElement('option');o.value=a;o.textContent=a;xa.appendChild(o)}}
   if(xi.options.length!=EL.length){xi.replaceChildren();for(const i of EL){const o=document.createElement('option');o.value=i.id;o.textContent=i.text;xi.appendChild(o)}}
-  $('xgo').onclick=async()=>{const c=await approve('experiment');if(!c)return;const r=await post('/api/live/experiment',{acct:xa.value,id:xi.value,budget_usd:parseFloat($('xb').value),loss_cap_pct:parseFloat($('xl').value),confirm:c});$('xm').textContent=r.ok?'הניסוי פעיל':r.error;load()}}}
+  $('xgo').onclick=async()=>{const c=await approve('experiment');if(!c)return;const r=await post('/api/live/experiment',{acct:xa.value,id:xi.value,budget_usd:parseFloat($('xb').value),loss_cap_pct:parseFloat($('xl').value),confirm:c});$('xm').textContent=r.ok?'הניסוי פעיל'+(r.note?' · '+r.note:''):r.error;load()}}}
 load();setInterval(load,60000);
 </script><script>
 async function load991(){

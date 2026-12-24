@@ -9,13 +9,15 @@ Cex            the exchange as the bot's client sees it (the CexSpot calls RealV
                creates a second order), a transit delay of an order whose answer is lost, the 30-second window of the order's own timestamp (a
                request that arrives later is refused, as trade.cex.io/docs states), a lookup that lags (an order is not shown for a while after
                it arrived), lookups that fail, a late fill after a cancel (the record shows it up to 30 s later; late_bal: the balance too), a resting
-               order that fills and is shown open for up to 30 s more (p_open_late), stale snapshots (an older record after a newer one), and the owner's own orders.
+               order that fills and is shown open for up to 30 s more (p_open_late), stale snapshots (an older record after a newer one), the owner's own orders,
+               and the key's own budget (points: 200 a minute, the cost of each call as in cexapi.COST, a call waits up to 20 s for its points and is then refused).
 Sim            the clock, the price path (a geometric walk) and the wall clock of livebot's module (time.time) tied to the simulated one.
 Run            one kill schedule on one de-dup window: legs (buys and sells, urgent or resting) as chases of the core and the lab sleeve, 1-3
                kills at the named points of the send protocol (or at any line of the money-path functions: kill_lines), restarts after seconds,
                minutes, hours or days with a new LiveBot on the same folder. Measured on the exchange's own record: duplicate exposure of a leg
                (filled + open above its quantity), orders of the bot the books do not know (orphans), orders whose outcome the books do not know
-               (unknown), the books against the exchange's BTC, legs that never finished."""
+               (unknown), the books against the exchange's BTC, legs that never finished. p_book: the booking of an event fails (a disk error or any
+               exception, before or after the fill is in the books); gone: BTC of the owner's own lot that was withdrawn while the books still hold it."""
 import os, sys, json, math, random, shutil, tempfile, copy, traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 INF = float('inf')
@@ -81,12 +83,23 @@ class Cex:
         self.orders_ = []; self.by_cid = {}; self.pending = []; self.late = []; self.last_t = sim.t; self.calls_log = []; self.refused_late = 0; self.dups_created = 0
         self.lag_s = 0.; self.fail_lookups = False; self.fail_all = False; self.p_late = self.p_open_late = 0.; self.late_max_s = 30.; self.late_bal = False; self.next_send = []; self.stale = {}; self.hide = {}
         self.kill_send = None; self.kill_cancel = None                 # set by the harness: a callable(cid) that may raise Killed
+        self.points = None; self.pt_t = sim.t; self.pt_low = INF; self.pt_wait = 0.; self.pt_refused = 0; self.sell_wait = []; self.sell_refused = 0       # the key's points (None: no budget)
         self.base_min, self.quote_min = base_min, quote_min
         # what RealVenue and LiveBot read of the client
         self.offset = 0.; self.synced_at = sim.t; self.expire_mode = 'fix'; self.secret_mode = 'raw'; self.calls = 0; self.fails = 0; self.consecutive_fails = 0; self.last_error = None; self.prv_bucket = _Bucket(); self.pub_bucket = _Bucket()
 
     # ---- the client's calls
+    def _take(self, name, wait=20.):
+        """cexapi.Bucket.take on the simulated clock: 200 points a minute, a call that finds too few waits up to 20 s for them and is then refused (never sent)"""
+        n = float(self.CX.COST.get(name.split(':')[0], 1)); end = self.sim.t + wait
+        while True:
+            self.points = min(200., self.points + (self.sim.t - self.pt_t) * 200. / 60.); self.pt_t = self.sim.t
+            if self.points >= n: self.points -= n; self.pt_low = min(self.pt_low, self.points); return
+            if self.sim.t > end: self.pt_refused += 1; raise self.CX.CexError('rate budget exhausted (the request was not sent)', action=name, retry=True, not_sent=True)
+            self.sim.advance(.25); self.pt_wait += .25
+
     def _call(self, name):
+        if self.points is not None and name != 'get_ticker': self._take(name)
         self.settle(); self.calls += 1; self.calls_log.append((self.sim.t, name))
         if self.fail_all: self.fails += 1; self.consecutive_fails += 1; self.last_error = 'timeout'; raise self.CX.CexError(f'{name}: timeout', action=name, retry=True)
         self.consecutive_fails = 0
@@ -139,7 +152,10 @@ class Cex:
         return out
 
     def new_order(self, account, cid, side, otype, amount_base=None, amount_quote=None, price=None, tif=None, expire_ms=None, comment=None, pair='BTC-USD', extra=None):
-        self._call('do_my_new_order')
+        w0 = self.pt_wait
+        try: self._call('do_my_new_order')
+        except self.CX.CexError as e: self.sell_refused += side.upper() == 'SELL' and bool(getattr(e, 'not_sent', False)); raise
+        if side.upper() == 'SELL': self.sell_wait.append(self.pt_wait - w0)
         a = dict(cid=cid, side=side, otype=otype, qty=float(amount_base), price=None if price is None else float(price), tif=tif, exp=expire_ms, extra=dict(extra or {}), stamp=self.sim.t + self.offset)
         how = self.next_send.pop(0) if self.next_send else 'ok'
         if how == 'lost':                                             # the request never reached the exchange
@@ -284,12 +300,14 @@ def make_schedule(seed):
 class Run:
     PLAN = None
 
-    def __init__(self, sch, dedup_s, app=None, transit=None, lag_s=0., p_late=0., p_noanswer=0., p_stale=0., p_open_late=0., enforce=None, safety=None, cfg=None, lines=False, stamp_window_s=30., keep=False, dt=10., fast=False):
+    def __init__(self, sch, dedup_s, app=None, transit=None, lag_s=0., p_late=0., p_noanswer=0., p_stale=0., p_open_late=0., enforce=None, safety=None, cfg=None, lines=False, stamp_window_s=30., keep=False, dt=10., fast=False, p_book=0., gone=0., points=False):
         self.s = sch; self.LB, self.sim, self.x = world(sch['seed'], app=app, dedup_s=dedup_s, btc=1., usd=100000., stamp_window_s=stamp_window_s)
         self.x.lag_s = float(lag_s); self.x.p_late = float(p_late); self.x.p_open_late = float(p_open_late); self.rng = random.Random(sch['seed'] + 99); self.transit = transit; self.p_noanswer = p_noanswer; self.p_stale = p_stale; self.dt = dt
         self.kills = [dict(k, used=False) for k in sch['kills']]; self.leg = 0; self.leg_ch = {}; self.leg_cids = {i: set() for i in range(len(sch['legs']))}; self.attempt = {i: 0 for i in range(len(sch['legs']))}
         self.excess = 0.; self.restarts = 0; self.lines = lines; self.fast = fast; self.disk = None; self.left = None; self.enf = enforce; self.saf = safety; self.cfg = cfg; self.keep = keep; self.b = None; self.dead_t = None; self.killed_at = []
         self.x.kill_send = self._k_send; self.x.kill_cancel = self._k_cancel; self.in_place = False; self.on_disk = set()
+        self.p_book = float(p_book); self.rg_book = random.Random(sch['seed'] + 4242); self.booked_bad = 0; self.wdr = float(gone)
+        if points: self.x.points = 200.
         self.start(None)
 
     # ---- the process
@@ -298,7 +316,10 @@ class Run:
         c = dict(sleeves=dict(core=False, bid=False, swing=False, lab=False), chase_max_hours=wait_h, chase_minutes=15, max_orders_per_day=100000, harvest_orders_per_day=100000, poll_sec=10, adopt_external=True)
         c.update(self.cfg or {})
         self.b = b = bot(self.LB, self.sim, self.x, home=home, cfg=c, safety=dict(dict(kill_switch=False), **(self.saf or {})), enforce=self.enf)
-        if home is None: b.st['lab']['lot'] = .5; b.st['core']['btc'] = .5; b.save()
+        if home is None:
+            b.st['lab']['lot'] = .5; b.st['core']['btc'] = .5
+            if self.wdr and not isinstance(self, Pair): b.st['manual'].update(lot=Pair.OWN, keep=Pair.OWN); self.x.btc += Pair.OWN - self.wdr      # the owner withdrew BTC of the lot that is his own; the books still hold all of it
+            b.save()
         self.note_legs(); self.hook(b)
         if self.lines: self.arm_line()
         return b
@@ -306,7 +327,8 @@ class Run:
     # ---- a kill at any line: the process dies before the n-th line it runs inside the send path's own functions
     PATH = {'_place', '_send', '_sync', '_update', '_update0', '_apply_fill', '_chases', '_cancel', '_boot_relink', '_order_lookup', '_resend', '_resend_buy', '_resend_exit', '_lk_now', '_absent_note', '_preds', '_intent_add', '_intent_cid',
             '_late_home', '_late_fill', '_journal', '_journal0', '_persist', 'save', '_settle_due', '_put_back', '_new_chase', 'place', '_after_end', '_bal_split', '_bot_free', '_buy_wait', '_exit_wait', '_exit_lost_due',
-            '_may_have', '_late_part', '_in_told', '_late_keep', '_just_ended', '_gone', '_gap_note', '_in_doubt', '_old_fill_unsupported', '_old_fill_set'}
+            '_may_have', '_late_part', '_in_told', '_late_keep', '_just_ended', '_gone', '_gap_note', '_in_doubt', '_old_fill_unsupported', '_old_fill_set',
+            '_booked', '_lk_plan', '_lk_room', '_lk_used', '_lk_skip', '_stop_step', '_waits', '_passing', '_wait_rec', '_wait_missed'}
 
     def arm_line(self):
         k = next((k for k in self.kills if not k['used']), None); self.left = None if k is None else self.rng.randint(1, 1500); me = self
@@ -350,6 +372,16 @@ class Run:
             elif self.p_noanswer and self.rng.random() < self.p_noanswer: self.x.next_send.append(self.rng.choice(['noanswer', 'lost', ('late', self.rng.uniform(.5, 29.))]))
             return sd0(order, *a, **k)
         b._place = place; b._persist = persist; b._update = update; b._send = send
+        if self.p_book:
+            af0 = b._apply_fill
+
+            def apply_fill(*a, **k):                                      # the booking of an event fails: before anything is written, or with a part of it in the books
+                bad = self.p_book and self.rg_book.random() < self.p_book; first = bad and self.rg_book.random() < .5
+                if first: self.booked_bad += 1; raise RuntimeError('injected: the booking failed')
+                r = af0(*a, **k)
+                if bad: self.booked_bad += 1; raise OSError(28, 'injected: the disk is full')
+                return r
+            b._apply_fill = apply_fill
         if self.fast: ps0()
 
     def leg_of(self, order):
@@ -419,6 +451,7 @@ class Run:
 
     def settle_all(self):
         """everything in flight settles, then the last reads (two hours and a day of steps, as D8.4's final read)"""
+        self.p_book = 0.                                                  # the last reads have no booking fault: what they find must be booked
         try:
             if self.lines: sys.settrace(None)
             for dt in [10.] * 30 + [60.] * 30 + [600.] * 12 + [3600.] * 4 + [21600.] * 4: self.one(dt)
@@ -431,9 +464,11 @@ class Run:
         except OSError: pass
         orphans = [o['cid'] for o in x.orders_ if o['cid'] not in known and o['cid'] not in arch and o['cid'] not in getattr(self, 'gone', ()) and self.sim.t - o['t'] < 3 * DAY and o['status'] != 'REJECTED']
         unknown = [c for c, r in st.items() if not r.get('absent') and ((not r.get('final') and r.get('status') in ('sent', 'unknown')) or r.get('status') == 'lost' or r.get('lost'))]
-        books = b._books_btc(); done = self.leg >= len(self.s['legs'])
+        books = b._books_btc() - (float(b.st['manual'].get('lot') or 0.) - Pair.OWN + self.wdr if self.wdr else 0.); done = self.leg >= len(self.s['legs'])
         r = dict(seed=self.s['seed'], dup=self.excess > 1e-7, dup_excess=round(self.excess, 8), sell_excess=round(max(getattr(self, 'sell_excess', 0.), getattr(self, 'over', 0.)), 8), orphans=orphans, unknown=unknown, books=round(books, 8), btc=round(x.btc, 8),
                  gap=round(x.btc - books, 8), restarts=self.restarts, kills=self.killed_at, done=done, steps=n, venue_dups=x.dups_created, open_left=[o['cid'] for o in x.orders_ if o['status'] in ('NEW', 'PARTIALLY_FILLED')])
+        if self.booked_bad: r['book_faults'] = self.booked_bad
+        if x.points is not None: r.update(exit_wait=round(max(x.sell_wait, default=0.), 2), exit_refused=x.sell_refused, points_low=round(x.pt_low, 1), points_wait=round(x.pt_wait, 1), calls=x.calls)
         if not self.keep: shutil.rmtree(b.home, ignore_errors=True)
         return r
 
@@ -454,12 +489,12 @@ def ladder(b, sim, budget=200., lots=()):
 HV_PLAN = dict(vol=.03, k=1., m=1.2, widen=1., gate=True)
 
 
-def native(hm='warn', app=None, enforce=None, safety=None, faults=False, seed=11, envelope=False):
+def native(hm='warn', app=None, enforce=None, safety=None, faults=False, seed=11, envelope=False, cfg=None):
     """four compressed days of the executor's own sleeves on the fake exchange: core decisions up and down, a harvest ladder with lots and re-prices, a range buy
     window, a stale plan, a price pause, BTC taken out at the end (a balance mismatch); faults: answers that never came, requests that never arrived,
     a lagging lookup. Returns what the exchange saw, each with its time (every order and every cancel), and the books and halts at the end."""
     LB, sim, x = world(seed, app=app, usd=1000., btc=.0008, vol=1.6); os.environ['BOT_HALT_MODE'] = hm
-    b = bot(LB, sim, x, cfg=dict(sleeves=dict(core=True, bid=True, swing=False, lab=False), chase_max_hours=.5, chase_minutes=5, reprice_minutes=5, halt_mode=hm), safety=dict(safety or {}), enforce=enforce, halt_mode=hm)
+    b = bot(LB, sim, x, cfg=dict(dict(sleeves=dict(core=True, bid=True, swing=False, lab=False), chase_max_hours=.5, chase_minutes=5, reprice_minutes=5, halt_mode=hm), **(cfg or {})), safety=dict(safety or {}), enforce=enforce, halt_mode=hm)
     b.st['core'].update(btc=0.); m0 = sim.mid(); ladder(b, sim, lots=[(.0004, m0, m0 * 1.012), (.0004, m0 * .99, m0 * 1.03)]); T0 = sim.t; seen = []; st0 = dict(k=0)
     cancels = []; c0 = x.cancel
     def cancel(cid, oid=None): cancels.append((round(sim.t - T0, 1), next((o['side'] + ':' + str(o['qty']) for o in x.by_cid.get(cid, ())), '?'))); return c0(cid, oid)
@@ -513,7 +548,7 @@ class Pair(Run):
     OWN = .2
 
     def run(self, max_steps=6000):
-        legs = self.s['legs']; n = 0; nxt = 0; act = {}; b = self.b; self.x.btc += self.OWN; b.st['manual'].update(lot=self.OWN, keep=self.OWN); b.save()
+        legs = self.s['legs']; n = 0; nxt = 0; act = {}; b = self.b; self.x.btc += self.OWN - self.wdr; b.st['manual'].update(lot=self.OWN, keep=self.OWN); b.save()
         if self.fast: self.disk = json.dumps(b.st, default=str)
         while (nxt < len(legs) or act) and n < max_steps:
             try:

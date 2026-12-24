@@ -157,6 +157,7 @@ GATES.update(
 # it), an order that moved to a state it may not (an alarm), a buy unknown for too long (its sleeve would go to REDUCING).
 GATES.update(
     G_LOOKUP_WAIT=_g('קנייה ממתינה לתשובה של הבורסה על פקודה קודמת של אותה כוונה (בדיקה לפני שליחה חוזרת)', 'exchange'),
+    wait_missed=_g('כניסה שהמתינה (לתשובה של הבורסה, לקריאת הפקודות, להשהיה קצרה) עד שהזמן שלה עבר, ולא נשלחה באיחור', 'exchange'),
     exit_resend_wait=_g('מכירה חוזרת לא יצאה בצעד הזה: היתרה מראה שהקודמת כנראה בוצעה, או שהיא עוד לא נענתה (רישום; שומר היציאות סופר)', 'exchange', kind='note'),
     late_fill_seen=_g('היתרה בבורסה מראה מילוי של פקודה שהסתיימה, לפני שהרשומה שלה מראה אותו; הפקודה הבאה הוקטנה בו (רישום)', 'exchange', kind='note'),
     G_ORDER_FSM_would=_g('(צל) מצבי פקודה: מעבר שאסור לפקודה (מילוי אחרי סיום, כמות שירדה); אזעקה בלבד', 'exchange', kind='note'),

@@ -105,6 +105,16 @@ def unsettled(rec, now, settle_s):
     return max(float(settle_s) - (float(now) - float(ft)), 0.)
 
 
+# the gate's reasons (M2) that are about this moment, not about the order: a buy they hold is asked again, and its chance is not used (livebot._waits)
+PASSING = ('G_SETTLE', 'G_PLAN_STALE', 'G_PLAN_PART', 'G_SAFETY_INPUT', 'G_STALE_QUOTE', 'G_VELOCITY', 'G_RATE', 'G_OPEN_CAP', 'G_CLOCK', 'G_FLOW', 'G_DUP_INTENT')
+
+
+def settle_wait(n):
+    """seconds between the n-th unanswered settle read of an order and the next one: the first three at every step, then 20, 40 and 60 s apart,
+    after thirty five minutes apart (V0.11 S2C fix round: a budget of 200 points a minute is shared with the exits' own sends)"""
+    n = int(n or 0); return 0. if n < 3 else 300. if n >= 30 else (20., 40., 60.)[min(n - 3, 2)]
+
+
 # ---------------------------------------------------------------- the forced resend of a lost exit
 def exit_evidence(books_btc, ex_total, ex_hold, known_hold, tol=0.):
     """what a balance read taken after a lost exit was sent says about it: the BTC the books hold and the exchange no longer has (it filled) plus
