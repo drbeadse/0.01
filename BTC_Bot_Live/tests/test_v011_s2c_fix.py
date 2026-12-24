@@ -467,7 +467,7 @@ def g_larger():
     check('G1. renewing a route in force with the same numbers is at once; with a deviation of 50 minimum orders in place of 1 it is a new approval: it waits its 24 hours, one lot stays in force, and the core stays within one lot of V7ns',
           r0.get('renewed') and not n0 and r1.get('pending') and not r1.get('renewed') and 23.9 < (float(g.get('at') or 0) - time.time()) / 3600 <= 24.01 and a1 == 1. and abs(p1['twin']['core_target'] - (.1 + lot)) < 1e-9, (r0, r1, a1, p1['twin']['core_target'], lot))
     v = [z for z in E.env_view('main')['routes'] if z['route'] == 'one_real'][0]; say = v.get('say') or ''
-    check('G2. the page shows the number in force, and the confirm text the number that will be: 1, 50, and that it waits', '50 מנות מינימום' in say and '1 מנות מינימום' in say and '24' in say and '1 מנות' in (v.get('limits_he') or '') and v.get('wait'), v)
+    check('G2. the page shows the number in force, and the confirm text the number that will be: 1, 50, and when the request that waits comes into force', '50 מנות מינימום' in say and '1 מנות מינימום' in say and str(v.get('wait')) in say and '1 מנות' in (v.get('limits_he') or '') and v.get('wait'), v)
     E.conf['params'] = {'envelope.delta_lots': 80.}
     if k in pend(E): due(E, k)
     a2 = A().get('delta_lots'); E.conf['params'] = {'envelope.delta_lots': 2.}; r3 = E.env_route_set(dict(route='one_real', confirm=C)); a3 = A().get('delta_lots')
@@ -539,7 +539,7 @@ def t_texts():
 
 # ================================================================ the switches off: nothing of this round is written to the books (issue 9)
 def z_off():
-    OFF = dict(enforce={k: 'off' for k in ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')}, safety=dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False))
+    OFF = dict(enforce={k: 'off' for k in ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')}, safety=dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False))
     def keys(o, p=''):
         out = set()
         if isinstance(o, dict):
@@ -681,11 +681,15 @@ def w_chases():
 
 
 def w_liq():
-    LB, sim, x, b = lone('lab', btc=.02); o = b._place('lab', 'sell', .01, sim.mid() * 1.05, 'Limit', 'GTC'); SC.step(b, sim); import consent as CN; CN.CFG['min_wait_s'] = 0.
-    h0 = x.holds; x.holds = lambda: (h0()[0], .01)                        # the hold of a cancelled order is released a little later: that BTC is sold by the next steps
-    r = b.liquidate(CN.ticket('liquidate', {})['ticket']) if hasattr(CN, 'ticket') else b.liquidate(); x.holds = h0; k = nopoints(x, 6); T = []
-    for _ in range(12): SC.step(b, sim); T.append(int((b.st.get('liq_pending') or {}).get('n') or 0))
-    check('W15. the emergency sale\'s later parts: six steps without points use none of its five tries; what was left is sold', r.get('ok') and k[0] == 0 and x.btc < 1e-6 and max(T) <= 1, (r, k, x.btc, T))
+    import consent as CN
+    def go(parts):
+        LB, sim, x, b = lone('lab', btc=.02); b.cfg['safety']['liq_parts'] = parts; o = b._place('lab', 'sell', .01, sim.mid() * 1.05, 'Limit', 'GTC'); SC.step(b, sim); CN.CFG['min_wait_s'] = 0.
+        h0 = x.holds; x.holds = lambda: (h0()[0], .01)                    # the hold of a cancelled order is released a little later: that BTC is sold by the next steps
+        r = b.liquidate(CN.ticket('liquidate', {})['ticket']) if hasattr(CN, 'ticket') else b.liquidate(); x.holds = h0; k = nopoints(x, 6); T = []
+        for _ in range(12): SC.step(b, sim); T.append(int((b.st.get('liq_pending') or {}).get('n') or 0))
+        return r.get('ok'), k[0], round(x.btc, 8), max(T), T
+    W = {p: go(p) for p in (True, False)}
+    check('W15. the emergency sale\'s later parts: six steps without points use none of its five tries; what was left is sold (with live.safety.liq_parts on, and off: the way before it)', all(v[0] and v[1] == 0 and v[2] < 1e-6 and v[3] <= 1 for v in W.values()), W)
     LB, sim, x, b = lone('core', btc=.02); k = nopoints(x, 1); r1 = b.manual_order('sell', 'market', btc=.005); r2 = b.manual_order('sell', 'market', btc=.005)
     check('W16. an order from the page that was not sent says so and leaves nothing behind; the owner\'s second click sells once', not r1.get('ok') and r1.get('error') and r2.get('ok') and len([o for o in x.orders_ if o['qty'] == .005]) == 1 and abs(b.st['core']['btc'] - .015) < 1e-9, (r1, r2, b.st['core']['btc']))
 

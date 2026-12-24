@@ -232,6 +232,7 @@ ENGINE_V006.update(alert_outbox='V0.11: עצירות, תקלות במנוע, ה�
 # when CEX.IO starts charging; the rules page's governance for changes that make trading more aggressive
 ENGINE_V006.update(fee_display_min_move='V0.11: הדפים והדוחות מראים את סף ההחלטה כתנועה מינימלית ולא את שיעור העמלה (העמלות נשארות בספרים בלבד); כבוי = התצוגה של שלב 0',
                    fee_charge_alert='V0.11: התראה כש-CEX.IO מתחילה לגבות עמלה (מילוי בכסף אמיתי שהעמלה שלו, מהבורסה או מבדיקת היתרה, גדולה מ-0), כי ההחלטות לא סופרות עמלה',
+                   route_last_word='V0.11: למסלול יש לכל היותר בקשת אישור ממתינה אחת, ומה שעשית אחרון קובע: בקשה או אישור מאוחרים יותר מחליפים את הממתינה (בקשה שכל המספרים שלה קטנים או שווים שומרת על השעון שלה), והדף מראה את המספרים שייכנסו לתוקף ומתי',
                    rules_gov='V0.11: שינוי מדף הכללים שהופך את המסחר לאגרסיבי יותר (אחוז נמוך יותר, מסלול שנדלק, גבול שעולה) ממתין 24 שעות וניתן לביטול; הקטנת סיכון חלה מיד')
 try:
     for k_,x_ in (json.load(open(f'{HOME}/state/engine_safety_set.json',encoding='utf-8')) or {}).items(): conf.setdefault('engine_safety',{})[k_]=x_.get('v')
@@ -2069,7 +2070,8 @@ def env_plan(LVB,twin,tg_,dday,props_,parts_,px,hold_=None,exp_=None):
         if mode_=='on' and exp_ and not exp_.get('refused'): exp_.update(asked=exp_.get('target'),target=tg_,refused='error',day=(str(dday)+'~x') if dday is not None else dday)
         return dict(v=1,mode=mode_,t=round(now_),target=tg_,F=tg_,v7=tg_,accepted=[],codes=[['envelope','error']],why=ENVL.WHY_HE['error'],gap=0.,sleeves={},error=True,applied=mode_=='on')
 def exp_plan(LVB,pr,dday):
-    """the experiment of an account whose core runs one: its own rule's target today, with the close it was made from; None with none on, or when it fails"""
+    """the experiment of an account whose core runs one: its own rule's target today, with the close it was made from; None with none on. A rule that fails (V0.11 S2C
+    second fix round): with the envelope off None, as before; else a proposal with no target and the error's name, so the envelope answers it (env_exp)"""
     st_=LVB.st or {}
     if st_.get('core_mode')!='experiment' or (st_.get('experiment') or {}).get('state')!='on': return None
     try:
@@ -2077,17 +2079,20 @@ def exp_plan(LVB,pr,dday):
         ex_=dict(id=xid,target=fac().experiment_target(xid,C_),day=dday)
         if EN('envelope')!='off': ex_['as_of']=round(float(C_.index[-1].timestamp())+86400.) if len(C_) else None
         return ex_
-    except Exception: log('experiment plan',traceback.format_exc()[-300:]); return None
+    except Exception as x_:
+        log('experiment plan',traceback.format_exc()[-300:])
+        return dict(id=(st_.get('experiment') or {}).get('id'),target=None,day=dday,error=type(x_).__name__) if EN('envelope')!='off' else None
 def env_exp(LVB,exp_,A_,cx_,fresh_,eq_,mode_,tg_,dday,sl_):
     """V0.11 S2C fix round (M9: 'any experimental controller output passes the envelope'): the experiment's proposal through envelope.budgeted. Refused in 'on', or
     demoted by the owner in either mode: the plan's experiment gets V7ns' target of the day and a decision id of its own, so the core follows at its next step
-    (on the experiment's dollars: _experiment_target). Shadow records. The gate's check 15 reads the same answer (sleeves)."""
+    (on the experiment's dollars: _experiment_target). Shadow records. The gate's check 15 reads the same answer (sleeves). A rule that failed (exp_plan's error)
+    is an input that is missing: refused with its own code (rule_error), after what the approval itself says (revoked, expired, demoted: the same as with a target)."""
     X_=(LVB.st or {}).get('experiment') or {}
     if not exp_ or exp_.get('id')!=X_.get('id'): return None
-    bud_=float(X_.get('budget_usd') or 0.); ok_,why_=ENVL.budgeted(dict(route='experiment',idea=exp_.get('id'),target=exp_.get('target'),as_of=exp_.get('as_of'),max_age_s=2*86400.,ok=fresh_,budget_usd=min(float(eq_ or bud_),bud_),lost_usd=X_.get('lost_usd')),A_,cx_)
+    bud_=float(X_.get('budget_usd') or 0.); ok_,why_=ENVL.budgeted(dict(route='experiment',idea=exp_.get('id'),target=exp_.get('target'),as_of=exp_.get('as_of'),max_age_s=2*86400.,ok=fresh_,budget_usd=min(float(eq_ or bud_),bud_),lost_usd=X_.get('lost_usd'),error=exp_.get('error')),A_,cx_)
     act_=not ok_ and (mode_=='on' or 'experiment' in (cx_.get('harmed') or ()))
     if 'experiment' in sl_: sl_['experiment'].update(ok=ok_,why=why_)
-    d_=dict(id=exp_.get('id'),asked=exp_.get('target'),ok=ok_,why=why_,budget_usd=bud_,target=tg_ if act_ else exp_.get('target'),applied=act_)
+    d_=dict(id=exp_.get('id'),asked=exp_.get('target'),ok=ok_,why=why_,budget_usd=bud_,target=tg_ if act_ else exp_.get('target'),applied=act_,**({'error':exp_['error']} if exp_.get('error') else {}))
     if act_: exp_.update(asked=exp_.get('target'),target=tg_,refused=why_,day=f'{dday}~x' if dday is not None else dday)
     return d_
 def route_limits(route,acct):
@@ -2109,19 +2114,47 @@ def route_he(route,L_):
     if route=='experiment': return ' ו'.join([x_ for x_ in (f"תקציב {n_(L_['budget_usd'])}$" if L_.get('budget_usd') is not None else '',f"תקרת הפסד {n_(L_['loss_cap_pct'])}%" if L_.get('loss_cap_pct') is not None else '') if x_]) or 'בלי מספרים משלו'
     if (ENVL.ROUTES.get(route) or {}).get('where')!='core': return ''
     return 'סטייה של עד '+(f"{n_(L_['delta_lots'])} מנות מינימום מ-V7ns" if L_.get('delta_lots') is not None else 'מה שאישרת אז')+(f", והזזה של עד {float(L_['turn_max'])*100:g}% מהחשבון ביום" if L_.get('turn_max') is not None else '')
+def route_wait(route,acct):
+    """the waiting request of a route's approval (state/governance.json), or None"""
+    return (_gov_load().get('pending') or {}).get(f'route:{route}:{acct}')
+def route_wait_he(route,p_):
+    """a waiting request's own numbers in words: they are what comes into force when its time comes"""
+    L_=((p_ or {}).get('args') or {}).get('limits'); return route_he(route,L_) if L_ else ''
+def route_over(route,L_):
+    """V0.11 S2C second fix round (engine_safety.route_last_word): what a new request with these numbers is to the one that waits (gov_request's over): 'same' (nothing
+    new: it goes on waiting), 'clock' (the same idea and no number larger: these numbers replace its own, and its start time stays) or 'new' (a number is larger, or it is
+    of another experiment: it is replaced, and the new one waits 24 hours of its own)"""
+    def f_(p_):
+        W_=((p_ or {}).get('args') or {}).get('limits') or {}
+        if not L_ or (route!='experiment' and (ENVL.ROUTES.get(route) or {}).get('where')!='core') or W_==L_: return 'same'
+        return 'new' if not W_ or str(W_.get('idea'))!=str(L_.get('idea')) or ENVL.larger(L_,W_) else 'clock'
+    return f_
+def route_drop(route,acct,why,since=None):
+    """what the owner did last counts (engine_safety.route_last_word): an approval of a route that is in force now ends the request of the same route that still
+    waits, or the older numbers would replace it a day later. since: the time this approval was asked for (a request made after it stays). The dropped one in words, or None"""
+    if not ES('route_last_word',True): return None
+    p_=route_wait(route,acct)
+    if not p_ or (since is not None and float(p_.get('asked') or 0)>float(since)): return None
+    gov_cancel(f'route:{route}:{acct}',why); return f"{route_wait_he(route,p_) or p_.get('he')} (הייתה נכנסת לתוקף ב-{p_.get('at_s')} UTC)"
 def route_say(route,acct,A_):
-    """the confirm text of the page's approve button: the number that will be in force, the one in force now when it changes, and whether it waits"""
+    """the confirm text of the page's approve button: the number that will be in force, the one in force now when it changes, and when: at once, after the wait, or at
+    the time of the request that already waits (V0.11 S2C second fix round: route_over), and what happens to that one"""
     he_=(ENVL.ROUTES.get(route) or {}).get('he') or route; L_=route_limits(route,acct); a_=A_.get(route) or {}; d_=float(POL.param('envelope.approval_days',conf))
     if L_ is None: return f'{he_}: אין ניסוי פעיל בחשבון הזה, ולכן אין מה לאשר (האישור ניתן בלחיצה שמתחילה ניסוי).'
     dm_=route in ((((getattr(ACCTS.get(acct),'st',None) or {}).get('harm') or {}).get('demoted')) or {}); ok_=a_.get('state')=='ok'; more_=route_more(route,acct,A_,L_)
     now_he=route_he(route,L_); was_=route_he(route,a_) if ok_ else ''
-    w_=not (ok_ and not dm_ and not more_) and gov_delay_on()
+    w_=not (ok_ and not dm_ and not more_) and gov_delay_on(); p_=route_wait(route,acct) if ES('route_last_word',True) else None; hw_=route_over(route,L_)(p_) if p_ and w_ and ES('gov_keep_clock',True) else 'new'
+    was_w=f"{route_wait_he(route,p_)}{', ' if route_wait_he(route,p_) else ''}נכנסת לתוקף ב-{p_.get('at_s')} UTC" if p_ else ''
+    if p_ and w_ and hw_!='new':
+        return f"{he_}: לאשר ל-{d_:g} ימים?"+(f' ייכנס לתוקף: {now_he}.' if now_he else '')+(f' עכשיו בתוקף: {was_}.' if was_ and was_!=now_he else '')+(' הבקשה הזו כבר ממתינה, ולחיצה נוספת לא מתחילה את השעון מחדש:' if hw_=='same' else f' המספרים האלה מחליפים את הבקשה שממתינה ({route_wait_he(route,p_)}), והשעון שלה נשמר כי אף מספר לא גדול יותר:')+f" נכנס לתוקף ב-{p_.get('at_s')} UTC."
+    if p_: was_w=f' הבקשה שממתינה ({was_w}) '+('תבוטל.' if not w_ else 'תוחלף בזו.')
     return f"{he_}: "+('לחדש' if ok_ and not dm_ and not more_ else 'לאשר')+f" ל-{d_:g} ימים?"+(f' בתוקף אחרי האישור: {now_he}.' if now_he else '')+(f' עכשיו בתוקף: {was_}.' if was_ and was_!=now_he else '')+\
-        ((' המספר גדול ממה שבתוקף, ולכן זה אישור חדש:' if more_ else ' המסלול הורד או שאין לו אישור בתוקף:')+f" נכנס לתוקף אחרי {float(cfgv('governance','delay_h',24)):g} שעות." if w_ else ' נכנס לתוקף מיד.')
-def route_approval(route,acct,via,revoke=False,limits=None):
+        ((' המספר גדול ממה שבתוקף, ולכן זה אישור חדש:' if more_ else ' המסלול הורד או שאין לו אישור בתוקף:')+f" נכנס לתוקף אחרי {float(cfgv('governance','delay_h',24)):g} שעות." if w_ else ' נכנס לתוקף מיד.')+was_w
+def route_approval(route,acct,via,revoke=False,limits=None,since=None):
     """the owner's approval of one real-money route (a T4 record: kind route_approve): its limits (route_limits, or the ones the owner saw when he asked: a request that waited),
     its expiry (envelope.approval_days) and the manifest it was given on; revoke: the record that ends it. Written only on the owner's click or on
-    a governance request the owner made (gov_tick), never by the authority"""
+    a governance request the owner made (gov_tick), never by the authority. It ends the route's request that still waits (route_drop; since: when a request of another
+    kind that this approval comes from was made)"""
     now_=time.time(); mh_=env_manifest()[1]
     L_=None if revoke else (dict(limits) if limits else {} if route=='envelope_step' else route_limits(route,acct))
     if L_ is None and not revoke: return dict(ok=False,error='אין ניסוי פעיל בחשבון הזה: האישור ניתן בלחיצה שמתחילה ניסוי')
@@ -2134,23 +2167,30 @@ def route_approval(route,acct,via,revoke=False,limits=None):
         b_=ACCTS.get(acct); D_=((b_.st.get('harm') or {}).get('demoted') or {}) if b_ is not None else {}
         if route in D_:
             with b_.lock: D_.pop(route,None); b_._ctl_op(op='demote_end',route=route)
+    if r_.get('ok') and not str(via).startswith('governance:route:'):
+        d_=route_drop(route,acct,'האישור בוטל' if revoke else 'אישור מאוחר יותר של אותו מסלול נכנס לתוקף במקומה',since=since)
+        if d_ and not revoke: r_=dict(r_,dropped=d_)
     return r_
 def route_gov_approval(k_,p_):
     """a governance request of the owner that came due and was applied turns on a real-money route: its approval record goes with it (gov_tick)"""
+    s0_=p_.get('asked')          # V0.11 S2C second fix round: a route's request made after this one was asked goes on waiting (route_drop)
     try:
-        if k_.startswith('harvest_real:'): return route_approval('harvest_real',k_.split(':',1)[1],'governance:'+k_)
+        if k_.startswith('harvest_real:'): return route_approval('harvest_real',k_.split(':',1)[1],'governance:'+k_,since=s0_)
         if k_.startswith('module:'):          # V0.11 stage 2 (S2E): a module back in real money: his request is its route's approval
-            _,s_,n_=k_.split(':',2); rt_={'swing':'swing','lab':'lab_rule'}.get(s_); return route_approval(rt_,n_,'governance:'+k_) if rt_ else None
-        if k_.startswith('loop:') or (k_.startswith('raise:') and (p_.get('args') or {}).get('mode')=='real'): return route_approval('harvest_real',str((p_.get('args') or {}).get('acct') or 'main'),'governance:'+k_)
-        if k_ in ('ai_authority','one_real'): return route_approval(k_,'main','governance:'+k_)
-        if k_.startswith('authority:') and k_.split(':',1)[1].startswith('champion'): return route_approval('champion','main','governance:'+k_)
+            _,s_,n_=k_.split(':',2); rt_={'swing':'swing','lab':'lab_rule'}.get(s_); return route_approval(rt_,n_,'governance:'+k_,since=s0_) if rt_ else None
+        if k_.startswith('loop:') or (k_.startswith('raise:') and (p_.get('args') or {}).get('mode')=='real'): return route_approval('harvest_real',str((p_.get('args') or {}).get('acct') or 'main'),'governance:'+k_,since=s0_)
+        if k_ in ('ai_authority','one_real'): return route_approval(k_,'main','governance:'+k_,since=s0_)
+        if k_.startswith('authority:') and k_.split(':',1)[1].startswith('champion'): return route_approval('champion','main','governance:'+k_,since=s0_)
     except Exception as e_: log('route approval',k_,repr(e_)[:160])
     return None
 def route_ask(route,acct,why=''):
-    """the governance request of a route's approval (24 hours), with the numbers the owner is shown now: they are what comes into force"""
+    """the governance request of a route's approval (24 hours), with the numbers the owner is shown now: they are what comes into force. A route has one waiting
+    request, and the owner's last one counts (V0.11 S2C second fix round, engine_safety.route_last_word: route_over); the answer carries its numbers and its time"""
     he_=(ENVL.ROUTES.get(route) or {}).get('he') or 'עלייה חזרה ליעד של V7 בבת אחת'; L_=None if route=='envelope_step' else route_limits(route,acct); t_=route_he(route,L_)
     if route=='experiment' and L_ is None: return dict(ok=False,error='אין ניסוי פעיל בחשבון הזה: האישור ניתן בלחיצה שמתחילה ניסוי')
-    return gov_request('route:'+route+':'+acct,f'אישור מסלול: {he_}'+(f' ({acct})' if acct!='main' else '')+(f', {t_}' if t_ else ''),dict(route=route,acct=acct,**({'limits':L_} if L_ else {})))
+    lw_=bool(ES('route_last_word',True))
+    r_=gov_request('route:'+route+':'+acct,f'אישור מסלול: {he_}'+(f' ({acct})' if acct!='main' else '')+(f', {t_}' if t_ else ''),dict(route=route,acct=acct,**({'limits':L_} if L_ else {})),over=route_over(route,L_) if lw_ else None)
+    return dict(r_,limits_he=route_wait_he(route,route_wait(route,acct))) if lw_ and r_.get('pending') else r_          # (read back from the request itself)
 def route_click_approval(route,acct):
     """the same for a route turned on at once by the owner's click (the swing, the lab's rules, an experiment). V0.11 S2C fix round: a route the owner revoked or
     demoted, or a larger number for one in force, is a new approval on every button: it waits its 24 hours here too (the first build ended the hold at once)"""
@@ -2164,7 +2204,7 @@ def route_note(r_,g_):
     """the click's answer to the page when the route's approval waits: what waits, why and until when (the click itself was done)"""
     if not isinstance(r_,dict) or not isinstance(g_,dict) or not (g_.get('pending') or g_.get('ok') is False): return r_
     on_=EN('envelope')=='on' and EN('gate')=='on' and EN('gate.envelope')=='on'; x_=g_.get('route')=='experiment'
-    t_=(g_.get('wait_why') or 'האישור של המסלול בוטל')+(f", ולכן האישור שלו ממתין 24 שעות: נכנס לתוקף ב-{g_.get('at')} UTC. " if g_.get('pending') else f", והאישור החדש לא נרשם: {g_.get('error') or 'שגיאה'}. ")+\
+    t_=(g_.get('wait_why') or 'האישור של המסלול בוטל')+(f", ולכן האישור שלו ממתין 24 שעות: נכנס לתוקף ב-{g_.get('at')} UTC{', '+g_['limits_he'] if g_.get('limits_he') else ''}. "+(f"הבקשה הקודמת הוחלפה: {g_['dropped']}. " if g_.get('dropped') else '') if g_.get('pending') else f", והאישור החדש לא נרשם: {g_.get('error') or 'שגיאה'}. ")+\
        ('עד אז הליבה של החשבון הולכת לפי היעד של V7, בתוך התקציב של הניסוי.' if x_ and (EN('envelope')=='on' or g_.get('demoted')) else 'עד אז הניסוי רץ, והחריגה נרשמת (המעטפת עוד לא אוכפת).' if x_ else
         'עד אז המסלול לא קונה.' if on_ else 'עד אז קניות של המסלול נרשמות כחריגה (כדי לעצור אותן צריך שהשער, הבדיקה שלו למעטפת והמעטפת יהיו כולם במצב on).')
     r_['note']=((r_.get('note') or '')+' '+t_).strip(); r_['route_wait']=dict(at=g_.get('at'),why=g_.get('wait_why'),already=bool(g_.get('already')),kind=g_.get('kind')); return r_
@@ -2212,11 +2252,18 @@ def env_route_set(b):
         last_word(n_,'האישור בוטל',route=r_); out_=route_approval(r_,n_,'page',revoke=True); override_note(n_,'route_revoke',dict(route=r_),out_); return out_
     if not consent_ok('route_approve',b): return dict(ok=False,error=consent_err('route_approve'),need_confirm=True)
     dm_=r_ in ((((ACCTS[n_].st or {}).get('harm') or {}).get('demoted')) or {})
+    if ES('route_last_word',True) and isinstance(b.get('seen'),dict) and r_!='envelope_step' and b['seen']!=(route_limits(r_,n_) or {}):          # the numbers of the confirm window are the ones he approves
+        return dict(ok=False,code='changed',error=f"המספרים של המסלול השתנו מאז שהדף נטען (עכשיו: {route_he(r_,route_limits(r_,n_)) or 'אין'}). לא נרשם דבר; קרא את השורה שוב ואשר.")
     A_=env_approvals(n_)
     if (A_.get(r_) or {}).get('state')=='ok' and not dm_ and not route_more(r_,n_,A_):
-        out_=route_approval(r_,n_,'page'); override_note(n_,'route_renew',dict(route=r_),out_); return dict(out_,renewed=True)
-    if not gov_delay_on(): out_=route_approval(r_,n_,'page'); override_note(n_,'route_approve',dict(route=r_),out_); return out_
+        out_=route_approval(r_,n_,'page'); override_note(n_,'route_renew',dict(route=r_),out_); return dict(route_done(r_,out_),renewed=True)
+    if not gov_delay_on(): out_=route_approval(r_,n_,'page'); override_note(n_,'route_approve',dict(route=r_),out_); return route_done(r_,out_)
     return route_ask(r_,n_)
+def route_done(route,r_):
+    """the page's answer to an approval that is in force now: its numbers, until when, and the waiting request it ended (V0.11 S2C second fix round)"""
+    if not (r_ or {}).get('ok') or not ES('route_last_word',True): return r_
+    t_=route_he(route,r_.get('limits')) if r_.get('limits') else ''
+    return dict(r_,note=(f'בתוקף עכשיו: {t_}' if t_ else 'בתוקף עכשיו')+(f", עד {time.strftime('%Y-%m-%d',time.gmtime(float(r_['expires'])))}" if r_.get('expires') else '')+(f". הבקשה שהמתינה בוטלה: {r_['dropped']}" if r_.get('dropped') else ''))
 def _gov_route_apply(k_,p_):
     a_=p_.get('args') or {}
     if str(a_.get('acct') or 'main') not in ACCTS: return dict(ok=False,code='no_account',error='החשבון כבר לא קיים בבוט')
@@ -2229,8 +2276,8 @@ def env_view(name_):
     try: act_=env_active(b_)
     except Exception: pass
     real_=[x_.get('kind') for x_ in renewal_routes() if x_.get('acct')==name_]
-    rows_=[dict(route=k_,he=v_['he'],real=bool(v_['kind'] in real_ or v_['where'] in act_),**{q_:(A_.get(k_) or {}).get(q_) for q_ in ('state','expires','src','delta_lots','turn_max','budget_usd','loss_cap_pct','idea')},say=route_say(k_,name_,A_),limits_he=route_he(k_,A_.get(k_)) if (A_.get(k_) or {}).get('state')=='ok' else '',wait=((gov_of('route:'+k_+':'+name_).get('pending')) or {}).get('at_s')) for k_,v_ in ENVL.ROUTES.items()]
-    return dict(mode=EN('envelope'),plan={k_:e_.get(k_) for k_ in ('t','target','F','v7','accepted','codes','why','gap','applied','sleeves','manifest_ok','error')},routes=rows_,need=[r_['route'] for r_ in rows_ if r_['real'] and r_['state']!='ok'],lots=float(POL.param('envelope.delta_lots',conf)))
+    rows_=[dict(route=k_,he=v_['he'],real=bool(v_['kind'] in real_ or v_['where'] in act_),**{q_:(A_.get(k_) or {}).get(q_) for q_ in ('state','expires','src','delta_lots','turn_max','budget_usd','loss_cap_pct','idea')},say=route_say(k_,name_,A_),limits_he=route_he(k_,A_.get(k_)) if (A_.get(k_) or {}).get('state')=='ok' else '',wait=(route_wait(k_,name_) or {}).get('at_s'),wait_he=route_wait_he(k_,route_wait(k_,name_)),now=route_limits(k_,name_)) for k_,v_ in ENVL.ROUTES.items()]
+    return dict(mode=EN('envelope'),plan={k_:e_.get(k_) for k_ in ('t','target','F','v7','accepted','codes','why','gap','applied','sleeves','manifest_ok','error')},routes=rows_,need=[r_['route'] for r_ in rows_ if r_['real'] and r_['state']!='ok'],step_wait=(route_wait('envelope_step',name_) or {}).get('at_s'),lots=float(POL.param('envelope.delta_lots',conf)))
 # ---- V0.11 stage 2, batch S2C (T1, T5): the rule inventory, a sleeve stopped or started again, the owner's answer to a harm proposal
 def sleeve_view(name_):
     b_=ACCTS.get(name_)
@@ -2447,6 +2494,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
     # in a bar with no V7 target (hold_err_) there is none, and none is sent
     ex_=exp_plan(LVB,pr,dday)                             # the experiment's own target, a proposal like the others (V0.11 S2C fix round: it did not pass the envelope)
     env_=env_plan(LVB,twin,None if hold_err_ else tg_,dday,env_props(rt_,ch_,on_),pp_,px,hold_,exp_=ex_)
+    if ex_ and ex_.get('error') and not ex_.get('refused'): ex_=None          # V0.11 S2C second fix round: the rule failed and the envelope only records: the plan is the one of before (no experiment in it, the core keeps its last)
     sw=None
     try:
         row=next((x for x in ((S.get('swing') or {}).get('rows') or []) if x.get('setup')==SWG.SEL['setup']),None)
@@ -5904,7 +5952,7 @@ def _gov_already(he,kind,p_):
                     note=f'{he}: כבר ממתין מ-{p_.get("asked_s")}. הזמן שלו הגיע ב-{p_.get("at_s")} UTC, והבוט מנסה להפעיל אותו כל דקה עד {p_.get("until_s")} UTC ({p_.get("last_error") or ""}). אפשר לבטל בדף בקרה.')
     return dict(ok=True,pending=True,already=True,kind=kind,at=p_.get('at_s'),asked=p_.get('asked_s'),
                 note=f'{he}: כבר ממתין מ-{p_.get("asked_s")} ונכנס לתוקף ב-{p_.get("at_s")} UTC. לחיצה נוספת לא מתחילה את 24 השעות מחדש. אפשר לבטל עד אז בדף בקרה.')
-def gov_request(kind,he,args,check=None,err=None,pre=None):
+def gov_request(kind,he,args,check=None,err=None,pre=None,over=None):
     """V0.06 (the research's risk governance): a change the user makes by hand that raises risk (the harvest in real money, the AI brain's
     authority; the one-decision in real money keeps its own clock) takes effect 24 hours later (governance.delay_h) and can be cancelled
     before; a change that lowers risk applies at once. The approval is checked now; nothing is changed now.
@@ -5912,27 +5960,38 @@ def gov_request(kind,he,args,check=None,err=None,pre=None):
     dollars), so it is refused now and not a day later where nobody looks (engine_safety.gov_pre_check); a request of a kind that is
     already waiting keeps its clock (a second click restarted the 24 hours; engine_safety.gov_keep_clock), and says so before pre() runs
     (pre() can fail for a moment, the dollars in a core chase between two orders, while the request goes on waiting: the page said "not
-    done"); a missing approval says so (need_confirm), so the page shows its approval button."""
+    done"); a missing approval says so (need_confirm), so the page shows its approval button.
+    over (V0.11 S2C second fix round: the approval of a route, route_over): what this request is to the one that waits: 'same' (as above), 'clock' (this one's
+    numbers replace it and its start time stays) or 'new' (it is replaced, and this one waits its own 24 hours). A replaced request is on the list of what was
+    done, with the reason, and the event names it."""
     if check is not None and not check(): return dict(ok=False,error=err or 'צריך אישור',need_confirm=True)
     keep_=bool(ES('gov_keep_clock',True))
     if keep_:
         with GOV_LK: p0_=(_gov_load().get('pending') or {}).get(kind)
-        if p0_: return _gov_already(he,kind,p0_)
+        if p0_ and (over is None or over(p0_)=='same'): return _gov_already(he,kind,p0_)
+    else: p0_=None
     if pre is not None and ES('gov_pre_check',True):
         e_=pre()
         if e_: return dict(ok=False,error=f'{he}: {e_}')
-    fz_=freeze_why()
+    fz_=freeze_why() if not (p0_ and over(p0_)=='clock') else None          # (smaller numbers in place of a request that waits lower what will come into force)
     if fz_:            # V0.11 S2D (X3 (b), enforce.slo_freeze): a spent error budget holds what raises risk, never an order
         override_note('*','slo_freeze' if EN('slo_freeze')=='on' else 'would_slo_freeze',dict(kind=kind,why=fz_[:3]),dict(ok=EN('slo_freeze')!='on'))
         if EN('slo_freeze')=='on': return dict(ok=False,code='slo_freeze',error=f'{he}: מוקפא עד שהתקלות יטופלו (דף הבקרה): '+'; '.join(fz_[:3]))
         SLOX.note('slo','freeze:'+str(kind),f'{he}: היה מוקפא (צל): '+'; '.join(fz_[:2]))
     h_=float(cfgv('governance','delay_h',24)); now=time.time()
     with GOV_LK:
-        G_=_gov_load(); p_=G_['pending'].get(kind) if keep_ else None
-        if not p_:
-            n_=G_['pending'][kind]=dict(kind=kind,he=he,args=args,id=_secrets.token_hex(6),asked=round(now),at=round(now+h_*3600),asked_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now)),at_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+h_*3600)))
+        G_=_gov_load(); p_=G_['pending'].get(kind) if keep_ else None; w_=G_['pending'].get(kind) if over is not None else None; hw_=over(p_) if p_ and over is not None else 'same' if p_ else 'new'
+        if hw_!='same':
+            p_=None; n_=G_['pending'][kind]=dict(kind=kind,he=he,args=args,id=_secrets.token_hex(6),asked=round(now),at=round(now+h_*3600),asked_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now)),at_s=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+h_*3600)))
+            if w_ and hw_=='clock': n_.update({q_:w_.get(q_) for q_ in ('asked','at','asked_s','at_s')})
+            if w_: G_['done']=(G_.get('done') or [])[-49:]+[dict(w_,result='הוחלף',why=f"בקשה מאוחרת יותר באה במקומה: {he}, נכנסת לתוקף ב-{n_['at_s']} UTC",t=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now)))]
             _gov_save(G_)
     if p_: return _gov_already(he,kind,p_)
+    if w_:
+        override_note('*','gov_replace',dict(kind=kind,dropped=w_.get('he'),dropped_args=w_.get('args'),dropped_at=w_.get('at_s'),at=n_['at_s'],clock='kept' if hw_=='clock' else 'new'),dict(ok=True))
+        dr_=f"{w_.get('he')} (הייתה נכנסת לתוקף ב-{w_.get('at_s')} UTC)"; k_c=hw_=='clock'
+        tg(f"⏳ {he}: נכנס לתוקף ב-{n_['at_s']} UTC, במקום הבקשה שהמתינה: {dr_}. "+('אף מספר לא גדול יותר, ולכן השעון שלה נשמר' if k_c else f'השעון מתחיל מחדש ({h_:g} שעות)')+'. אפשר לבטל עד אז בדף בקרה.')
+        return dict(ok=True,pending=True,kind=kind,at=n_['at_s'],asked=n_['asked_s'],dropped=dr_,clock_kept=k_c,note=f"{he}: נכנס לתוקף ב-{n_['at_s']} UTC, במקום הבקשה שהמתינה: {dr_}"+(', והשעון שלה נשמר' if k_c else '')+'. אפשר לבטל עד אז בדף בקרה.')
     override_note('*','gov_request',dict(kind=kind,at=n_['at_s']),dict(ok=True))
     if _gov_acct(kind): _hv_reserve_sync(_gov_acct(kind))
     tg(f"⏳ {he}: נכנס לתוקף ב-{n_['at_s']} UTC (עוד {h_:g} שעות). אפשר לבטל עד אז בדף בקרה.")
@@ -6118,7 +6177,8 @@ def gov_tick():
                 else: err_=_gov_close(G_,k_,c_,ok_,err_,r_.get('code'),t_)
                 _gov_save(G_)
         if gone_:
-            if ok_: tg(f"⚠️ {p_.get('he')}: הופעל בזמן שהבקשה בוטלה. אם לא רצית אותו: העבר את הקציר למצב אחר בדף \"חשבון אמיתי\".")
+            if ok_ and k_.startswith('route:'): tg(f"⚠️ {p_.get('he')}: נכנס לתוקף באותו רגע שבו הבקשה בוטלה או הוחלפה. אם לא רצית אותו: בטל את האישור של המסלול בדף הבקרה.")
+            elif ok_: tg(f"⚠️ {p_.get('he')}: הופעל בזמן שהבקשה בוטלה. אם לא רצית אותו: העבר את הקציר למצב אחר בדף \"חשבון אמיתי\".")
             continue
         if tries_ is not None:
             if tries_==1: tg(f"⏳ {p_.get('he')}: הגיע הזמן, אבל עוד לא הופעל ({err_}). הבוט מנסה שוב כל דקה עד {time.strftime('%H:%M',time.gmtime(until_))} UTC, והדולרים נשארים שמורים לו.")
@@ -9749,6 +9809,7 @@ class H(BaseHTTPRequestHandler):
             elif a=='experiment_stop':
                 ex_=(bot.st.get('experiment') or {}); r=bot.stop_experiment('עצרת מהדף')
                 if r.get('ok') and ex_.get('id'): fac().stop_experiment(ex_['id'],'עצרת מהדף')
+                if r.get('ok') and ES('route_last_word',True): last_word(bot.name,'הניסוי נעצר',route='experiment')          # V0.11 S2C second fix round: his last word on it
             elif a=='risk':
                 g_=risk_gov(bot,{k_:b.get(k_) for k_ in ('risk_dial','max_equity_usd','max_order_usd','lab_trial_share','reprice_minutes','use_post_only','use_exchange_stop','event_guard','lab_rules','exec_split')})
                 r=bot.set_risk(confirm=b.get('confirm'),**g_['now'])      # MB1A fix round (enforce.switch_gov): a widened cap that waits is not in 'now'

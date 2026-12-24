@@ -77,9 +77,13 @@ let TK=null,ACCT='main',M=null,ST={};const RES={};async function token(){TK=(doc
 /* V0.10: a failed request or an answer that is not JSON is an answer too (until V0.09 the click then showed nothing at all) */
 async function p2(u,b){if(!TK)await token();let r;try{r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Bot-Token':TK},body:JSON.stringify(b||{})})}catch(e){return {ok:false,error:'הבוט לא ענה (אין קשר למנוע)'}}
  if(r.status==403){await token();return {ok:false,error:'נחסם, רענן את הדף'}}try{return await r.json()}catch(e){return {ok:false,error:'תשובה לא תקינה מהבוט (HTTP '+r.status+')'}}}
-/* V0.10: every answer is shown where the click was: in the line at the top, in a note at the bottom of the screen, and in the row itself */
+/* V0.10: every answer is shown where the click was: in the line at the top, in a note at the bottom of the screen, and in the row itself.
+   V0.11 S2C second fix round: in the row at the same moment too (put): until then it was only kept in RES and reached the row at the next redraw, so a redraw that
+   had started before the click showed the row without it. CLK counts the answers: a redraw whose request started before the last one is dropped (load) */
+let CLK=0,LSEQ=0,LDONE=0;
+function put(td,k){const R_=RES[k];if(!td||!R_||Date.now()-R_.at>=180000)return;let d=td.querySelector('.res');if(!d){d=el('div');td.appendChild(d)}d.className='res '+(R_.cls||'');d.textContent=R_.t}
 function say(t,cls,k){$('msg').textContent=t;$('msg').className='m '+(cls||'');const T=$('toast');T.textContent=t;T.className='toast '+(cls||'');T.style.display='block';
- clearTimeout(say.h);say.h=setTimeout(()=>{T.style.display='none'},cls=='bad'||cls=='warn'?20000:9000);if(k)RES[k]={t,cls,at:Date.now()}}
+ clearTimeout(say.h);say.h=setTimeout(()=>{T.style.display='none'},cls=='bad'||cls=='warn'?20000:9000);if(k){CLK++;RES[k]={t,cls,at:Date.now()};put([...document.querySelectorAll('#groups td[data-k]')].find(x=>x.dataset.k===k),k)}}
 const HK={manual:'עצירה ידנית',balance:'יתרה לא תואמת',unknown:'פקודה לא מוכרת',twin:'עותק שני',expect:'תוחלת',api:'תקלת בורסה'};
 const haltTxt=s=>(s.halts||[]).length?' · אבל המסחר עצור: '+s.halts.map(x=>(HK[x.kind]||x.kind)+(x.entry_only?' (רק קניות)':'')).join(', '):'';
 const HVM={off:'כבוי',shadow:'צל',real:'בכסף אמיתי',paused:'מושהה'};
@@ -87,7 +91,7 @@ const govAsk=(he,s,x)=>he+'? השינוי מגדיל סיכון, ולכן ייכ
 function answer(he,r){      /* what the server really did: done, waiting (with its time), nothing to do, or its error */
  if(!r)return [he+': הבוט לא ענה','bad'];
  if(r.ok===false)return [he+': לא בוצע · '+(r.error||(r.steps||[]).filter(x=>x&&x.ok===false).map(x=>x.step+': '+(x.detail||'')).join('; ')||'שגיאה לא ידועה'),'bad'];
- if(r.pending)return [he+': ממתין, ייכנס לתוקף ב-'+r.at+' UTC'+(r.already?' (כבר ממתין מ-'+r.asked+'; לחיצה נוספת לא מתחילה את 24 השעות מחדש)':'')
+ if(r.pending)return [he+': ממתין, ייכנס לתוקף ב-'+r.at+' UTC'+(r.limits_he?': '+r.limits_he:'')+(r.dropped?'. במקום הבקשה שהמתינה: '+r.dropped+(r.clock_kept?', והשעון שלה נשמר כי אף מספר לא גדול יותר':''):'')+(r.already?' (כבר ממתין מ-'+r.asked+'; לחיצה נוספת לא מתחילה את 24 השעות מחדש)':'')
   +'. השינוי מגדיל סיכון, ולכן לא חל מיד: עד אז הוא לא פועל'+(r.reserve?', ו-'+r.reserve+'$ שמורים לו (הליבה לא קונה בהם, ואם צריך מוכרת ביטקוין כדי לפנות אותם)':'')
   +'. אפשר לבטל עד אז בטבלה "שינויים שמגדילים סיכון וממתינים 24 שעות" למטה.'+(r.warning?' '+r.warning:''),'warn'];
  if(Array.isArray(r.lifted)&&!r.lifted.length)return [he+': לא הייתה עצירה פעילה מהסוג הזה, ולכן לא השתנה דבר'+(r.note?' · '+r.note:''),'warn'];
@@ -226,7 +230,7 @@ function draw(J){
    if(a.off&&on!==false){const b=el('button',null,a.offtxt||'כבה');b.onclick=()=>act(k,'off',K[k].he);td.appendChild(b)}
    if(a.run&&(!a.need||a.need(s))){const b=el('button',a.red?'r':null,a.runtxt||'בצע');b.onclick=()=>act(k,'run',K[k].he);td.appendChild(b)}
    if(a.link){const l=el('a',null,'לדף');l.href=a.link;l.style.marginInlineStart='8px';td.appendChild(l)}
-   const R_=RES[k];if(R_&&Date.now()-R_.at<180000)td.appendChild(el('div','res '+(R_.cls||''),R_.t));
+   td.dataset.k=k;put(td,k);
    tr.appendChild(td);tr.appendChild(el('td','wrap m',K[k].what));tb.appendChild(tr)});
   t.appendChild(tb);w.appendChild(t);G.appendChild(w)});
  const L=$('log');L.replaceChildren();(J.log||[]).forEach(x=>{const tr=el('tr');[x.t,x.he||x.kind,HOW[x.how]||x.how].forEach(v=>tr.appendChild(el('td',null,v)));L.appendChild(tr)});
@@ -260,7 +264,7 @@ async function alerts(){try{const A=await (await fetch('/api/outbox',{cache:'no-
 }catch(e){$('al_st').textContent='לא נקרא'}}
 $('al_save').onclick=async()=>{$('al_msg').textContent='שומר ושולח הודעת בדיקה…';const r=await p2('/api/alerts/setup',{token:$('al_tok').value,chat_id:$('al_chat').value});$('al_tok').value='';$('al_msg').textContent=r.ok?('נשמר. '+(r.note||'')):('לא נשמר: '+(r.error||''));$('al_msg').className='m '+(r.ok?'ok':'bad');alerts()};
 $('al_test').onclick=async()=>{$('al_msg').textContent='שולח…';const r=await p2('/api/alerts/test',{});$('al_msg').textContent=r.ok?('נשלחה'+(r.delivered?' · נשלחו גם '+r.delivered+' התראות שחיכו':'')+(r.left?' · עוד '+r.left+' יישלחו בדקות הקרובות, אחת בשנייה':'')):('לא נשלחה: '+(r.error||''));$('al_msg').className='m '+(r.ok?'ok':'bad');alerts()};
-async function load(){try{const r=await fetch('/api/control',{cache:'no-store'});const J=await r.json();if(!J.ok){$('err').style.display='block';$('err').textContent=J.error||'לא נקרא';return}$('err').style.display='none';M=J.margin||null;draw(J);cont()}catch(e){$('err').style.display='block';$('err').textContent='אין קשר למנוע'}}
+async function load(){const c0=CLK,n0=++LSEQ;try{const r=await fetch('/api/control',{cache:'no-store'});const J=await r.json();if(c0!==CLK||n0<LDONE)return;LDONE=n0;if(!J.ok){$('err').style.display='block';$('err').textContent=J.error||'לא נקרא';return}$('err').style.display='none';M=J.margin||null;draw(J);cont()}catch(e){$('err').style.display='block';$('err').textContent='אין קשר למנוע'}}
 async function gov(){
  try{const g=await (await fetch('/api/governance',{cache:'no-store'})).json(),T=$('gov');T.replaceChildren();(g.pending||[]).forEach(p=>{const tr=el('tr');[p.he,p.asked_s,p.at_s+(p.tries?' · עוד לא הופעל: '+(p.last_error||'')+' מנסה שוב כל דקה עד '+p.until_s+' UTC':'')].forEach(v=>tr.appendChild(el('td',null,v)));const td=el('td'),b=el('button',null,'בטל');b.onclick=async()=>{const r=await p2('/api/governance/cancel',{kind:p.kind});say(r.ok===false?p.he+': לא בוטל · '+(r.error||''):(r.cancelled?p.he+': בוטל. השינוי לא ייכנס לתוקף.':p.he+': כבר לא היה ממתין'),r.ok===false?'bad':(r.cancelled?'ok':'warn'),String(p.kind).split(':')[0]);gov();load()};td.appendChild(b);tr.appendChild(td);T.appendChild(tr)});
   if(!(g.pending||[]).length){const tr=el('tr'),td=el('td','m','אין שינוי ממתין');td.colSpan=4;tr.appendChild(td);T.appendChild(tr)}
@@ -293,13 +297,13 @@ async function routes(){
   $('rts').textContent='המעטפת: '+(M[E.mode]||E.mode||'—')+(pl.v7!=null?' · V7ns '+pc(pl.v7)+', המעטפת '+pc(pl.target)+((pl.accepted||[]).length?' (לפי '+pl.accepted.join(', ')+')':''):'')+(pl.why?' · '+pl.why:'')+
    ' · שליחה חוזרת: '+(P.lookup=='on'?'נבדקת מול הבורסה':'כבויה')+(P.waits?' ('+P.waits+' המתנות)':'')+((P.unknown||[]).length?' · '+P.unknown.length+' פקודות שלא ידוע מה קרה להן':'')+(P.alarms?' · '+P.alarms+' מעברי מצב חריגים':'')+(P.journal_wait?' · '+P.journal_wait+' שורות יומן ממתינות':'');
   const go=async(u,b,k,he,q)=>{const c=k?await approve(k,q):1;if(!c){$('rtm').textContent=he+': בוטל, לא נשלח דבר';return}if(k)b.confirm=c;const r=await p2(u,Object.assign({acct:ACCT},b));const x=answer(he,r);$('rtm').textContent=x[0];routes();gov()};
-  if(pl.applied&&pl.gap>0){const b=el('button','p','עלה ליעד של V7 בבת אחת'),h='עלייה חזרה ליעד של V7 בבת אחת';b.onclick=()=>go('/api/envelope/route',{route:'envelope_step'},'route_approve',h,h+'? בלי האישור היעד עולה מנה אחת ביום. האישור נכנס לתוקף אחרי 24 שעות.');$('rts').appendChild(b)}
+  if(pl.applied&&pl.gap>0){const b=el('button','p','עלה ליעד של V7 בבת אחת'),h='עלייה חזרה ליעד של V7 בבת אחת';b.onclick=()=>go('/api/envelope/route',{route:'envelope_step'},'route_approve',h,h+'? בלי האישור היעד עולה מנה אחת ביום. '+(E.step_wait?'הבקשה כבר ממתינה ונכנסת לתוקף ב-'+E.step_wait+' UTC; לחיצה נוספת לא מתחילה את השעון מחדש.':'האישור נכנס לתוקף אחרי 24 שעות.'));$('rts').appendChild(b)}
   (V.inventory||[]).forEach(x=>{const tr=el('tr'),r=R[x.route]||null,c=x.ctl||{},n=el('td');n.appendChild(el('b',null,x.he));n.appendChild(el('div','m',x.purpose));tr.appendChild(n);const s_=el('td',null,x.state_he),g=x.ledger;if(g&&(g.btc||g.cash||g.open))s_.appendChild(el('div','m',[g.btc?g.btc.toFixed(8)+' BTC':'',g.cash?g.cash.toFixed(2)+'$ שמורים לו':'',g.open?g.open+' פקודות פתוחות':''].filter(Boolean).join(' · ')));tr.appendChild(s_);
    const live=x.state=='live'||x.state=='live-small';
-   tr.appendChild(el('td','wrap'+(live&&r&&r.state!='ok'?' bad':''),!x.route?(x.approval?x.approval.src:'—'):(!r||!r.state?'אין':({ok:'בתוקף',expired:'פג',revoked:'בוטל'}[r.state]||r.state)+(r.expires?' עד '+new Date(r.expires*1000).toLocaleDateString('he-IL'):'')+(r.src=='renewal'?' (רשימת החידוש)':'')+(r.limits_he?' · '+r.limits_he:'')+(r.wait?' · אישור חדש ממתין, נכנס לתוקף ב-'+r.wait+' UTC':''))));
+   tr.appendChild(el('td','wrap'+(live&&r&&r.state!='ok'?' bad':''),!x.route?(x.approval?x.approval.src:'—'):(!r||!r.state?'אין':({ok:'בתוקף',expired:'פג',revoked:'בוטל'}[r.state]||r.state)+(r.expires?' עד '+new Date(r.expires*1000).toLocaleDateString('he-IL'):'')+(r.src=='renewal'?' (רשימת החידוש)':'')+(r.limits_he?' · '+r.limits_he:'')+(r.wait?' · אישור חדש ממתין'+(r.wait_he?' ('+r.wait_he+')':'')+', נכנס לתוקף ב-'+r.wait+' UTC':''))));
    tr.appendChild(el('td','wrap m',(c.state||'—')+(c.why?': '+c.why:'')+((x.flags||[]).length?' · '+x.flags.join(' · '):'')));tr.appendChild(el('td','wrap m',x.kill));
    const td=el('td'),bt=(t,cl,f)=>{const b=el('button',cl,t);b.onclick=f;td.appendChild(b)};
-   if(x.route&&r){if(live||r.state)bt(r.state=='ok'?'חדש אישור':'אשר','p',()=>go('/api/envelope/route',{route:x.route},'route_approve',x.he,r.say));if(r.state=='ok')bt('בטל אישור',null,()=>go('/api/envelope/route',{route:x.route,revoke:true},null,x.he))}
+   if(x.route&&r){if(live||r.state)bt(r.state=='ok'?'חדש אישור':'אשר','p',()=>go('/api/envelope/route',{route:x.route,seen:r.now},'route_approve',x.he,r.say));if(r.state=='ok')bt('בטל אישור',null,()=>go('/api/envelope/route',{route:x.route,revoke:true},null,x.he))}
    if(['harvest','swing','lab'].includes(x.rule)){if(c.state&&c.state!='ACTIVE')bt('הפעל מחדש',null,()=>go('/api/sleeve/restart',{sleeve:x.rule},'sleeve_restart',x.he));if(!(c.stopped))bt('עצור את המסלול','r',()=>go('/api/sleeve/stop',{sleeve:x.rule},'sleeve_stop',x.he,'לעצור את '+x.he+'? '+(((V.ctl||{}).stop_say||{})[x.rule]||'הפקודות שלו מבוטלות, ומה שהוא מחזיק והכסף הפנוי שלו עוברים לליבה מיד; היא סוחרת בהם לפי היעד של V7.')))}
    tr.appendChild(td);T.appendChild(tr)});
   const C=((V.harm||{}).cards||[]).filter(c=>c.state=='waiting');C.forEach(c=>{const tr=el('tr');tr.appendChild(el('td','wrap',c.text+(c.say?' אם תוריד: '+c.say:'')));const td=el('td'),y=el('button','p',c.act=='experiment'?'סיים את הניסוי':'הורד'),n=el('button',null,c.act===null?'ראיתי':'דחה');

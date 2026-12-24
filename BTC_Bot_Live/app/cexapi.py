@@ -94,6 +94,10 @@ class Bucket:
     def last_minute(self):
         now = time.time(); return sum(n for t, n in self.used if now - t < 60)
 
+    def left(self):
+        """V0.11 S2C second fix round: the points there are now, with what the clock has given back since the last call (nothing is taken)"""
+        with self.lock: return min(self.cap, self.tokens + max(time.time() - self.t, 0.) * self.cap / 60.)
+
 
 def _post(url, body, headers, timeout):
     req = urllib.request.Request(url, data=body.encode(), headers={**headers, 'User-Agent': 'btc-bot-live'}, method='POST')

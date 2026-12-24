@@ -25,7 +25,7 @@ def sect(name, fn):
 
 B4 = ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')
 ALL_OFF = {k: 'off' for k in B4}
-SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False)
+SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False)
 
 
 def blocks(b, code=None):
@@ -223,18 +223,18 @@ def a_exit():
 
 # ================================================================ A5. a late fill (E18), an event that fails to apply, the journal
 def a_vanish():
-    def run(how, filled=False, enforce=None):
+    def run(how, filled=False, enforce=None, safety=None):
         def act(b, x, sim):
             o = x.orders_[-1]; cid = o['cid']; f0 = x.orders
             if not filled: x.late.clear(); o['true'] = 0.; x.btc += .003; x.usd -= .003 * float(o['price'])
             if how == 'silent': x.fail_lookups = True                     # cancelled, and no lookup answers from then on
             elif how == 'rests': x.hide[cid] = sim.t + 1e9                # it cannot be found, so its cancel is refused: it rests unseen
             else: x.orders = lambda *a, **k: [r for r in f0(*a, **k) if r['clientOrderId'] != cid or r['status'] == 'NEW']          # cancelled, and every lookup answers that it is not there
-        b, x, S, tr = hidden_fill('lab', 'sell', None, act=act, n=130, enforce=enforce); return [(round(o['t'] - S[0].get('hid', S[0]['t'])), o['true']) for o in S[1:]], round(x.btc, 8)
-    N = {h: run(h) for h in ('silent', 'gone', 'rests')}; O = {h: run(h, enforce=dict(ALL_OFF)) for h in N}; F = {h: run(h, True) for h in ('silent', 'gone')}
+        b, x, S, tr = hidden_fill('lab', 'sell', None, act=act, n=130, enforce=enforce, **(dict(safety=safety) if safety else {})); return [(round(o['t'] - S[0].get('hid', S[0]['t'])), o['true']) for o in S[1:]], round(x.btc, 8)
+    N = {h: run(h) for h in ('silent', 'gone', 'rests')}; O = {h: run(h, enforce=dict(ALL_OFF)) for h in N}; F = {h: run(h, True) for h in ('silent', 'gone')}; F['gone, no cash check'] = run('gone', True, safety=dict(exit_cash_check=False))
     check('A4o. an exit that was seen resting, then cancelled, and nothing tells its end (no lookup answers, or each says it is not there): it goes out once more n_unknown_exit_s (120 s) after it went missing, once; stage 1 waited until 15 minutes after its placement',
           all(len(N[h][0]) == 1 and 120 <= N[h][0][0][0] <= 140 and N[h][0][0][1] == .003 and N[h][1] == .2 and O[h][0][0][0] >= 700 for h in ('silent', 'gone')), (N, O))
-    check('A4p. ...when it had in fact filled: the balance no longer holds its BTC, nothing more is sold and the owner\'s lot (0.2) stays whole while no lookup answers. An exchange that answers "not there" about a filled sale for more than ten minutes ends that: the exit goes out once more (never held for good; the owner\'s decision of the fix round)', F['silent'] == ([], .2) and len(F['gone'][0]) == 1 and 700 <= F['gone'][0][0][0] <= 760 and F['gone'][1] == .197, F)
+    check('A4p. ...when it had in fact filled: the balance no longer holds its BTC, nothing more is sold and the owner\'s lot (0.2) stays whole while no lookup answers. An exchange that answers "not there" about a filled sale for more than ten minutes ends that: the dollars it brought decide (live.safety.exit_cash_check, the second fix round), so it is booked and not sent again; with that switch off the exit goes out once more, out of the owner\'s own BTC', F['silent'] == F['gone'] == ([], .2) and len(F['gone, no cash check'][0]) == 1 and 700 <= F['gone, no cash check'][0][0][0] <= 760 and F['gone, no cash check'][1] == .197, F)
     check('A4q. ...when its cancel was refused because the exchange cannot find it, and it rests there unseen: its BTC is still locked, so no second sale is offered for it; stage 1 offered one, which sold 0.003 of the owner\'s lot', N['rests'] == ([], .203) and len(O['rests'][0]) == 1 and O['rests'][1] == .2, (N['rests'], O['rests']))
 
 
@@ -1048,7 +1048,7 @@ def f_reg():
           all(k in PL.ENFORCE and d['enforce'].get(k) == PL.ENFORCE[k][1] and doc.get('enforce.' + k) for k in B4) and PL.ENFORCE['lookup_before_resend'][:2] == (('off', 'on'), 'on') and PL.validate('enforce.order_fsm', 'on').get('code') == 'not_yet' and not PL.validate('enforce.harm', 'on')['ok'] and PL.validate('enforce.envelope', 'on')['ok'], [k for k in B4 if not doc.get('enforce.' + k)])
     check('F1b. the three bug fixes are live.safety switches (on), in the example and explained', all(LB.V006_SAFE[k][0] is True and d['live']['safety'].get(k) is True and doc.get('live.safety.' + k) for k in SAFE_OFF))
     pr = [k for k in PL.PARAMS if k.split('.')[0] in ('send', 'envelope', 'sleeve_ctl', 'harm')]
-    check('F1c. every number of the batch is a declared parameter at its design default, marked uncalibrated, with its range and its source; the loss budgets are unset', len(pr) == 19 and all('param.' + k in PL.uncalibrated() and PL.PARAMS[k][5] for k in pr) and all(PL.PARAMS['sleeve_ctl.budget_' + s][1] == 0. for s in ('harvest', 'swing', 'lab')), pr)
+    check('F1c. every number of the batch is a declared parameter at its design default, marked uncalibrated, with its range and its source; the loss budgets are unset', len(pr) == 21 and all('param.' + k in PL.uncalibrated() and PL.PARAMS[k][5] for k in pr) and all(PL.PARAMS['sleeve_ctl.budget_' + s][1] == 0. for s in ('harvest', 'swing', 'lab')), pr)
     codes = ('G_LOOKUP_WAIT', 'exit_resend_wait', 'late_fill_seen', 'G_ORDER_FSM_would', 'G_UNKNOWN_would', 'sleeve_ctl', 'sleeve_ctl_would', 'sleeve_reducing', 'sleeve_reducing_would', 'sleeve_budget', 'sleeve_budget_would', 'harm_would', 'G_DUP_INTENT_would', 'G_ENVELOPE_would', 'G_NO_APPROVAL_would')
     check('F1d. every code the batch writes is in the gap ledger\'s registry; the shadow ones are never a gate of a lost rise', all(c in GA.GATES for c in codes) and all(GA.GATES[c]['kind'] in ('would', 'note') for c in codes if c.endswith('_would')), [c for c in codes if c not in GA.GATES])
     na = PT.na_checks({k: v[1] for k, v in PL.ENFORCE.items()}, set(PL.ENFORCE)); check('F1e. checks 10 and 15 of the gate have their providers now: no longer n/a at the defaults; n/a when the provider is off', 'dup_intent' not in na and 'envelope' not in na and PT.na_checks(dict(intent_ids='off', envelope='off'), set(PL.ENFORCE)).get('envelope') == 'provider_off:envelope', na)

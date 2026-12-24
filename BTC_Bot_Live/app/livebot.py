@@ -731,6 +731,8 @@ V006_SAFE.update(event_order=(True, 'מה שהבורסה אומרת על פקו�
                  late_fill_book=(True, 'פקודה שבוטלה או פגה עם שארית נקראת עוד פעם אחת 30 שניות אחרי הסיום, ומילוי שמופיע אחרי הסיום נרשם במקום הנכון (מנה של הקציר, או הליבה שחוזרת ליעד). כבוי = שלב 1'),
                  net_hold_cycle=(True, 'פקודה הפוכה לפקודה של מסלול אחר מוחזקת רק במחזור הנוכחי; עד עכשיו מכירה של הליבה שנולדה באותו מחזור עם קנייה של מסלול אחר הוחזקה לתמיד. כבוי = שלב 1'),
                  exp_end_v7ns=(True, 'ניסוי בכסף קטן שנגמר (עצרת אותו, הוא הורד, או שהמעטפת סירבה ליעד שלו) מחזיר את הליבה ליעד של V7 לאותו יום כבר בצעד הבא, בתוך התקציב של הניסוי בלבד; וכשמצב הליבה חוזר ל-V7 היעד מחושב מחדש. כבוי = ליבה שחזרה ל-V7 באותו יום שמרה את היעד של הניסוי, על כל החשבון, עד ההחלטה של מחר'),
+                 liq_parts=(True, 'מכירת חירום: בכל צעד נמכר מה שהבורסה מראה כפנוי באותו רגע, בלי לחכות לביטול או לקריאה של שאר הפקודות; רק פקודה קודמת של המכירה עצמה שלא קיבלה תשובה עוצרת אותה, עד 2 דקות. ניסיון שהתמלא לא נספר בחמשת הניסיונות, והמכירה מוכרזת כגמורה רק כשאין עוד פקודה שיכולה לשחרר או לקנות ביטקוין. כבוי = שלב 1 (מחכה לכל הפקודות)'),
+                 exit_cash_check=(True, 'מכירה שלא קיבלה תשובה והבורסה עונה עליה "לא נמצאה" כבר 10 דקות: הדולרים מחליטים קודם. כשהביטקוין שלה חסר בבורסה והדולרים עלו בערך במה שהיא הייתה מביאה, היא בוצעה: היא נרשמת לפי היתרה, עם אזהרה, ולא נשלחת מכירה שנייה (שהייתה נעשית מהביטקוין שלך). כשהדולרים לא מראים את זה בבירור המכירה השנייה יוצאת כמו קודם, עם אזהרה. כבוי = המכירה השנייה יוצאת בכל מקרה'),
                  chance_kept=(True, 'הזדמנות של מסלול (חלון קניית הטווח, אות של התנודה הקצרה, ניסיון של מכירת החירום) מנוצלת רק כשיצאה פקודה או כשהדחייה סופית, ולא כשהכניסה רק המתינה (הפקודות לא נקראו, השהיה קצרה, אין קריאות פנויות בדקה הזו, הספרים לא נשמרו); גיל האות של התנודה (3 שעות) נשאר, וכניסה שהזמן שלה עבר נרשמת עם הסכום. כבוי = שלב 1 (המתנה לבדיקה של פקודה קודמת לא מנצלת הזדמנות בכל מצב)'),
                  old_fill_set=(True, 'מילוי ישן (old_fill_guard) נבדק מול יתרה שנקראה אחריו, ויחד עם שאר הפקודות מלפני ההפעלה; עד עכשיו כל מילוי נבדק לבד ומול יתרה מלפני שניות, וקנייה ומכירה שבוצעו שתיהן כשהבוט היה כבוי יותר מיממה, או מכירה ישנה של הקציר שהתמלאה עכשיו, לא נרשמו ונשלחו שוב. כבוי = שלב 1'))
 # V0.11 stage 2, batch S2B second fix round (M6, the owner's exposure cap): core_room_open_buys: the core's buy leaves room under the cap for the buys
@@ -2150,6 +2152,7 @@ class LiveBot:
         in 15 minutes. Website orders keep their BTC (it is on hold for them)."""
         lp = self.st.get('liq_pending')
         if not lp: return
+        if self.safe('liq_parts', True): self._liq_parts(q, lp); return              # V0.11 S2C second fix round
         if self.clock() - float(lp.get('t') or 0) > 900 or int(lp.get('n') or 0) >= 5:
             self.st.pop('liq_pending', None); b_ = self.last_bal or {}
             left = float((b_.get('BTC') or {}).get('total', 0.)) - float((b_.get('BTC') or {}).get('hold', 0.))
@@ -2165,6 +2168,48 @@ class LiveBot:
         for s_ in ('bid', 'swing'): self.st[s_].update(state='idle', lot=0.)
         self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.
         if self.safe('manual_reset', True): self._manual_after_liq(b)              # V0.11 (S0-03)
+
+    def _liq_open(self, now, t0=None):
+        """the orders of the bot that can still release or buy BTC at the exchange: not final, an event of theirs not booked yet, ended with a rest and not read
+        again, or not found and not confirmed absent. t0: only those sent up to then (an emergency sale of that moment)"""
+        import sendpath as SP
+        st_ = float(__import__('policy').param('gate.settle_s', self.cfg))
+        return [r for r in self.st['orders'].values() if not r.get('external') and (t0 is None or r.get('sleeve') == 'liq' or float(r.get('placed') or 0.) <= t0 + 1e-6)
+                and (not r.get('final') or r.get('ev_q') or SP.unsettled(r, now, st_) is not None or ((r.get('lost') or r.get('late_watch') or r.get('status') == 'lost') and not r.get('absent')))]
+
+    def _liq_parts(self, q, lp):
+        """V0.11 S2C second fix round (live.safety.liq_parts): after an emergency sale, in every step, the BTC the balance shows as free now is sold, whatever
+        orders are still being cancelled or read. Free BTC is the exchange's own number (what an order still holds is not in it), so this cannot
+        sell more than there is. Only an earlier order of the sale itself whose answer is unknown is waited for, at most send.n_unknown_exit_s. A
+        try that filled is not one of the five tries. It is done only when no order is left that can still release or buy BTC, 15 minutes at most.
+        (Until now it waited for the answer about every order: with twenty of them the last sale went out 90 seconds after the press.) When the
+        owner has resumed the trading and a sleeve has placed orders since, only BTC beyond the books is sold and the books stay as they are."""
+        now = float(self.clock()); t0 = float(lp.get('t') or 0.); O = list(self.st['orders'].values()); nx = float(self._sp('n_unknown_exit_s')); rest_ = lambda r: max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.)
+        own = [r for r in O if r.get('sleeve') == 'liq' and float(r.get('placed') or 0.) >= t0 - nx]
+        lp['n'] = int(lp.get('none') or 0) + sum(1 for r in own if float(r['placed']) > t0 + 1e-6 and r.get('final') and float(r.get('filled') or 0.) <= 1e-12)
+        if now - t0 > 900 or lp['n'] >= 5:
+            self.st.pop('liq_pending', None); x = (self.last_bal or {}).get('BTC') or {}; free = float(x.get('total') or 0.) - float(x.get('hold') or 0.); L = self._liq_open(now, t0); held = sum(rest_(r) for r in L if r.get('side') == 'sell' and not r.get('final'))
+            if free * q['mid'] > 1. or L:
+                self._event('warn', f"מכירת חירום הופסקה ({'חמישה ניסיונות לא התמלאו' if lp['n'] >= 5 else 'עברו 15 דקות'}): נשארו {max(free, 0.):.8f} BTC פנויים שלא נמכרו" + (f", ו-{len(L)} פקודות של הבוט שעוד לא ידוע איך הסתיימו ({', '.join(r['cid'] for r in L[:3])}" + (f"; הן מחזיקות {held:.8f} BTC" if held > 0 else '') + ')' if L else '') + '. בדוק באתר.', push=True)
+            else: self._event('liq', 'מכירת חירום הושלמה: אין ביטקוין פנוי בחשבון')
+            return
+        if any(not r.get('final') and r.get('status') in ('sent', 'unknown') and now - float(r['placed']) <= nx for r in own): return          # its own last order: not answered yet
+        since = [r for r in O if r.get('sleeve') != 'liq' and not r.get('external') and float(r.get('placed') or 0.) > t0 + 1e-6 and r.get('status') != 'rejected']
+        b = self.venue.balances(); self.last_bal = b; self._bal_t = self.clock(); self._bal_n += 1; lim = self.venue.limits(); free = float(b['BTC']['total']) - float(b['BTC']['hold'])
+        if since: free = min(free, float(b['BTC']['total']) - self._books_btc() - sum(rest_(r) for r in since if r.get('side') == 'buy' and (not r.get('final') or r.get('lost') or r.get('status') == 'lost') and not r.get('absent')))
+        qty = lim.qty(max(free, 0.))
+        if lim.ok(qty, q['bid']):
+            r_ = self._place('liq', 'sell', qty, lim.px_sell(q['bid'] * .995), tif='IOC', force=True); self._need_bal = True; f_ = float((r_ or {}).get('filled') or 0.)
+            if r_ is None:
+                if self._waits('liq'): return                             # nothing went out (no points left this minute): not one of its five tries
+                lp['none'] = int(lp.get('none') or 0) + 1
+            elif f_ > 0: self._event('liq', f'מכירת חירום: עוד {f_:.8f} BTC שהתפנו אחרי הביטולים נמכרו')
+            else: self._event('liq', f"מכירת חירום: מכירה של {qty:.8f} BTC {'נשלחה ועוד לא נענתה' if not r_.get('final') else 'לא התמלאה'}; הבוט ממשיך")
+        elif not self._liq_open(now, t0): self.st.pop('liq_pending', None); self._event('liq', 'מכירת חירום הושלמה: אין ביטקוין פנוי בחשבון')
+        if since: return
+        for s_ in ('bid', 'swing'): self.st[s_].update(state='idle', lot=0.)
+        self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.
+        if self.safe('manual_reset', True): self._manual_after_liq(b)
 
     def test_connection(self, trade=True):
         """Read: time, limits, fee, balances. Trade: a limit buy at half the price for the minimum size, cancelled at once."""
@@ -2446,14 +2491,17 @@ class LiveBot:
             if pe.get('refused') and pe.get('id') == ex.get('id'): return 'v7ns', pe.get('target'), pe.get('day') or day
             return 'experiment', None if pe.get('id') != ex.get('id') and self.safe('exp_end_v7ns', True) else pe.get('target'), pe.get('day') or day      # (a plan made for another experiment is no answer: the core waits for its own)
         if self.safe('exp_end_v7ns', True) and (self._en('envelope') == 'on' if ex.get('stopped') == EXP_CAP else ex.get('to') == 'v7ns'): return 'v7ns', tw.get('core_target'), day
-        return 'end', 0., pe.get('day') or day
+        day = pe.get('day') or day
+        if day is None and ex.get('stopped') == EXP_CAP and self.safe('exp_end_v7ns', True): day = 'loss_cap'          # (the cap was hit with no plan at all: the sale does not wait for one)
+        return 'end', 0., day
 
     def _experiment_target(self, eq):
         """The target of an experiment's core and the equity it may use (_exp_src: the experiment's own, V7ns' with the risk dial, or 0); None when it waits for a
-        plan. Ends the experiment when its loss cap is hit."""
+        plan. Ends the experiment when its loss cap is hit, also when the plan carries no experiment (its rule failed, or it did not arrive: V0.11 S2C second fix
+        round, live.safety.exp_end_v7ns): an experiment that traded has a loss whether its rule answers today or not."""
         ex = self.st.get('experiment') or {}; pe = (self.plan or {}).get('experiment') or {}; use = min(eq, float(ex.get('budget_usd') or 0) or eq); src, t, _ = self._exp_src()
         if ex.get('state') == 'on' and not (src == 'v7ns' and ex.get('start_equity') is None):      # (one the envelope refused before it traded has no loss yet)
-            if src == 'experiment' and (pe.get('id') != ex.get('id') or t is None): return None
+            if src == 'experiment' and (pe.get('id') != ex.get('id') or t is None) and (ex.get('start_equity') is None or not self.safe('exp_end_v7ns', True)): return None
             bud = float(ex['budget_usd'])
             if ex.get('start_equity') is None: ex['start_equity'] = round(float(eq), 2); ex['start_value'] = round(use, 2)
             lost = float(ex['start_equity']) - float(eq); ex['lost_usd'] = round(lost, 2)          # the loss since the start, measured on the account's equity
@@ -3267,22 +3315,30 @@ class LiveBot:
         the exchange's total, BTC held there by no order the books know]. A new value is taken (st gap0.ok) only when it has stayed the same for two
         minutes and no order's fill is in doubt; so a fill that the balance shows before the books do (a late record, a lost answer, an order not
         read yet) never becomes part of it. What differs from it is such a fill (_gone). With no reference yet (a state file of an earlier version) while an
-        order's fill is in doubt, only BTC beyond the books' is taken: BTC that is missing can be that fill."""
+        order's fill is in doubt, only BTC beyond the books' is taken: BTC that is missing can be that fill. V0.11 S2C second fix round: the two minutes
+        are counted between the balance reads of this run (s; at most 60 s for one gap): the hours the bot was off are no answer of the exchange."""
         if not self._lkb_on(): return
         try: g = [round(x, 8) for x in self._bal_split(self.last_bal)]
         except Exception: return
-        now = float(self.clock()); S = self.st.get('gap0'); same = lambda a, b: abs(a[0] - b[0]) <= 5e-8 and abs(a[1] - b[1]) <= 5e-8
-        if not isinstance(S, dict): self.st['gap0'] = dict(v=g, t=round(now, 1), ok=[min(g[0], 0.), 0.] if self._in_doubt(now) else g)
-        elif not same(g, S['v']): S.update(v=g, t=round(now, 1))
-        elif not same(g, S['ok']) and now - float(S['t']) >= 120 and not self._in_doubt(now): S['ok'] = g
+        now = float(self.clock()); S = self.st.get('gap0'); same = lambda a, b: abs(a[0] - b[0]) <= 5e-8 and abs(a[1] - b[1]) <= 5e-8; t_ = self.__dict__.get('_gap_t'); self._gap_t = now; dbt = self._in_doubt(now)
+        if not isinstance(S, dict): S = self.st['gap0'] = dict(v=g, t=round(now, 1), ok=[min(g[0], 0.), 0.] if dbt else g, s=0.)
+        elif not same(g, S['v']): S.update(v=g, t=round(now, 1), s=0.)
+        else:
+            S['s'] = 0. if t_ is None else round(float(S.get('s') or 0.) + min(max(now - t_, 0.), 60.), 1)
+            if not same(g, S['ok']) and S['s'] >= 120 and not dbt: S['ok'] = g
+        # exit_cash_check: the last balance the books explained in full (every fill booked since is added to it, _cash0_add): what the dollars are compared
+        # with when a sale is not found. It stays as it is while an order's fill is in doubt or a sale that was not found has had no new attempt yet
+        if not self.safe('exit_cash_check', True): self.st.pop('cash0', None)
+        elif not dbt and same(g, S['ok']) and not any(r.get('side') == 'sell' and (r.get('lost') or r.get('late_watch') or r.get('status') == 'lost') and not r.get('released') for r in self.st['orders'].values()):
+            self.st['cash0'] = dict(usd=float(self.last_bal['USD']['total']), btc=float(self.last_bal['BTC']['total']), t=round(now, 1))
 
     def _in_doubt(self, now):
         """is there an order whose fill the books may not know: not answered, lost (until ten minutes after the exchange's own answer that it is not there),
-        or ended with a rest and not read again"""
+        ended with a rest and not read again, or with an event whose booking failed and still waits (ev_q; V0.11 S2C second fix round)"""
         import sendpath as SP
         st_ = float(__import__('policy').param('gate.settle_s', self.cfg)); hold = 5 * float(self._sp('n_unknown_exit_s'))
         for r in self.st['orders'].values():
-            if SP.unsettled(r, now, st_) is not None: return True
+            if r.get('ev_q') or SP.unsettled(r, now, st_) is not None: return True
             if r.get('released') or not (r.get('lost') or r.get('status') == 'lost' or (not r.get('final') and r.get('status') in ('sent', 'unknown'))): continue
             if not r.get('absent') or now - float(r['absent']) < hold: return True
         return False
@@ -3332,26 +3388,42 @@ class LiveBot:
         certain at once. With no balance answer a buy waits for one (or for the second read); a sale waits at most settle_s,
         and only while BTC that is not its own lies at the exchange. After ten minutes without the second read a sale no longer goes by whose the missing
         BTC is, only by what is the bot's own (_bot_free; BTC missing then is the manual lot's first; after an hour when it is exactly what this sleeve's
-        ended sales left, which is their fill and not a withdrawal unless a read says otherwise): an exit is never held for good."""
+        ended sales left, which is their fill and not a withdrawal unless a read says otherwise): an exit is never held for good.
+        V0.11 S2C second fix round: an ended order that was read, but whose fill could not be booked yet (ev_q), needs no evidence: the exchange said how much
+        filled. That much is left out of the sleeve's next order on that side; without it a sale was repeated in the step in which its booking failed."""
         import sendpath as SP
         E, L = self._just_ended(sleeve, side, (meta or {}).get('hv_lot'))
         if not L: return None
+        K = [r for r in L if (r.get('ev_q') or {}).get('filled') is not None]; kn = sum(max(min(float(r['ev_q']['filled']), float(r.get('qty') or 0.)) - float(r.get('filled') or 0.), 0.) for r in K)
+        if kn > 1e-12:
+            q = lim.qty(max(float(qty) - kn, 0.) + 1e-12); ok_ = bool(lim.ok(q, ref)); L = [r for r in L if not r.get('ev_q')]
+            self._block('late_fill_seen', f"{SLEEVE_HE.get(sleeve, sleeve)}: {'הקנייה' if side == 'buy' else 'המכירה'} הקודמת ({K[-1]['cid']}) בוצעה ({kn:.8f} BTC) והרישום שלה בספרים נכשל; היא לא {'נקנית' if side == 'buy' else 'נמכרת'} שוב " + (f'(יוצאת פקודה על {q:.8f})' if ok_ else '(לא יוצאת פקודה)')
+                        + '. הרישום ינוסה שוב בצעד הבא', sleeve=sleeve, side=side, want_usd=round(kn * float(ref or 0), 2), got_usd=0., key=('late_fill_seen', K[-1]['cid']), extra=dict(cid=K[-1]['cid'], late_btc=round(kn, 8), sent=ok_))
+            if not ok_: self._lk_hold = (getattr(self, '_step_i', 0), sleeve); return dict(qty=None)
+            return (self._after_end_of([r for r in E if not r.get('ev_q')], L, sleeve, side, q, ref, lim, tif, K, kn) if L else None) or dict(qty=q, rec=dict(late_seen=round(kn, 8)))
+        return self._after_end_of(E, L, sleeve, side, qty, ref, lim, tif)
+
+    def _after_end_of(self, E, L, sleeve, side, qty, ref, lim, tif, K=(), kn=0.):
+        """_after_end for the orders L of the sleeve that ended and were not read since (E: those of every sleeve). K, kn: its orders whose fill is known and not booked yet"""
+        import sendpath as SP
         now = float(self.clock()); st_ = float(__import__('policy').param('gate.settle_s', self.cfg)); rest_ = lambda r: max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.)
-        ft_ = max(float(r['final_t']) for r in L); tol = 3 * lim.lot; mine = sum(rest_(r) for r in L); ids = {id(r) for r in L}; c = L[-1]['cid']
+        ft_ = max(float(r['final_t']) for r in [*L, *K]); tol = 3 * lim.lot; mine = sum(rest_(r) for r in L); ids = {id(r) for r in L}; c = L[-1]['cid']
         if self.last_bal is None or self._need_bal or float(self._bal_t or 0.) < ft_:
             try: self.last_bal = self.venue.balances(); self._bal_t = self.clock(); self._bal_n += 1; self._need_bal = False
             except Exception as e:
                 if isinstance(e, CX.CexError): self._api_fail(e)
                 if side == 'sell':
                     if now - ft_ >= st_ or self._books_btc() - mine <= tol: return None          # (only this sale's own BTC is there: the exchange itself refuses more than that)
+                    self._lk_for_exit(*L)
                     return self._exit_wait(sleeve, qty, ref, f"המכירה הקודמת ({c}) הסתיימה עכשיו עם שארית והיתרה לא נענתה; ממתינה לה עד {st_:.0f} שניות, כדי לא למכור ביטקוין שאינו של המסלול", L[-1])
                 return self._buy_wait(sleeve, qty, ref, c, 'ended', 'הסתיימה עכשיו עם שארית, והיתרה לא נענתה', 0)
-        g_, held, ok = self._gone(self.last_bal); g_ = g_ if side == 'sell' else -g_; nx = float(self._sp('n_unknown_exit_s'))
+        g_, held, ok = self._gone(self.last_bal); g_ = (g_ if side == 'sell' else -g_) - kn; nx = float(self._sp('n_unknown_exit_s'))
         if side == 'sell' and g_ <= tol and self._in_told(-g_, tol): return None
         # another order that can explain it: one whose outcome is unknown, or that has just ended too. (An open one was read in this step: should it have filled
         # since, this order leaves that part out for one step and no longer)
         ev, dbt = (0., False) if side == 'sell' and now - ft_ > 5 * nx else self._late_part(side, g_, held, mine, E, ids, tol, side == 'buy' or now - ft_ < nx)
         if dbt and side == 'buy': return self._buy_wait(sleeve, qty, ref, c, 'ended', 'הסתיימה עכשיו עם שארית, ולפי היתרה עוד לא ברור אם בוצעה', 0)
+        if dbt: self._lk_for_exit(*L)                                      # (a sale: one that waits, or one that leaves a part out until it is read)
         if dbt and tif != 'IOC': return self._exit_wait(sleeve, qty, ref, f"המכירה הקודמת ({c}) הסתיימה עכשיו עם שארית, ולפי היתרה עוד לא ברור אם היא בוצעה או פקודה אחרת; ממתינה לקריאה שלה, עד {nx:.0f} שניות", L[-1])
         if g_ <= tol and not dbt: return None
         q = float(qty) - ev
@@ -3389,6 +3461,7 @@ class LiveBot:
 
     def _exit_wait(self, sleeve, qty, ref, why, r=None):
         """an exit that sends nothing in this step because an earlier one may have done its work: a record (the exit watchdog, M10, still counts it)"""
+        self._lk_for_exit(r)
         self._block('exit_resend_wait', f'{SLEEVE_HE.get(sleeve, sleeve)}: {why}', sleeve=sleeve, side='sell', want_usd=round(float(qty) * float(ref or 0), 2), got_usd=0., key=('exit_resend_wait', sleeve, (r or {}).get('cid')))
         return dict(qty=None)
 
@@ -3417,7 +3490,7 @@ class LiveBot:
         sell of the sleeve offers, at most the bot's own free BTC: the owner's manual lot and BTC the books never knew are never in it. An order of the
         same exit that has just ended with a rest can have filled as well (_after_end): the two are weighed together."""
         import sendpath as SP
-        now = float(self.clock()); lot = (meta or {}).get('hv_lot'); nx = float(self._sp('n_unknown_exit_s')); pend = []
+        now = float(self.clock()); lot = (meta or {}).get('hv_lot'); nx = float(self._sp('n_unknown_exit_s')); pend = []; self._lk_for_exit(*L)
         for r in L:
             v = self._lk_now(r)
             if v == 'found': return dict(qty=None)                          # the books have it now: the sleeve asks again with them in the next step
@@ -3443,6 +3516,8 @@ class LiveBot:
             if not b and sure: return None                                 # (no balance was ever read, and ten minutes of answers that no earlier sale is there: stage 1's size)
             if not b: return self._exit_wait(sleeve, qty, ref, 'אין אף קריאת יתרה; המכירה החוזרת תצא כשהיתרה תיקרא', L[0])
         gone, held, ok = self._gone(b); ids = {id(r) for r in L + N}; tol = 3 * lim.lot if N else max(3 * lim.lot, .02 * qty)
+        cf = self._cash_fill(L, b, lim, held) if sure and not blind and self.safe('exit_cash_check', True) else (None, None)          # V0.11 S2C second fix round: the dollars decide first
+        if cf[0] == 'filled': return dict(qty=None)                        # it took place: the books have it, and the sleeve asks again with them in the next step
         ev = 0.; M = ([] if sure else L) + N
         if M:
             ev = SP.exit_evidence(gone, 0., 0. if sure else held, 0., tol=tol)
@@ -3462,7 +3537,51 @@ class LiveBot:
             self._event('warn', f"{SLEEVE_HE.get(sleeve, sleeve)}: מכירה קודמת ({pend[0]['cid']}) לא נמצאה בבורסה {now - float(pend[0].get('placed') or now):.0f} שניות; יוצאת מכירה חוזרת אחת של {q:.8f} BTC, רק מהביטקוין הפנוי של הבוט", push=True)
         elif ev <= 0:
             for r in L: r['released'] = round(now, 1)
+            if cf[0] == 'unclear':
+                self._event('warn', f"{SLEEVE_HE.get(sleeve, sleeve)}: מכירה קודמת ({L[0]['cid']}) לא נמצאת בבורסה כבר {(now - float(L[0].get('placed') or now)) / 60:.0f} דקות וחסר ביטקוין בחשבון, אבל לפי הדולרים לא ברור שהיא בוצעה ({cf[1]}). יוצאת מכירה שנייה של {q:.8f} BTC; "
+                            "אם הראשונה כן בוצעה, השנייה יכולה להיות מהביטקוין שלך, לכל היותר בגודל של הראשונה. בדוק באתר CEX.IO", push=True)
         return out
+
+    def _cash0_add(self, usd, btc):
+        """a fill or a fee booked after the reference balance (st cash0, _gap_note) goes into it: what differs from it is what the books do not explain"""
+        c = self.st.get('cash0')
+        if isinstance(c, dict): c['usd'] = float(c['usd']) + float(usd or 0.); c['btc'] = float(c['btc']) + float(btc or 0.)
+
+    def _cash_fill(self, L, b, lim, held):
+        """V0.11 S2C second fix round (live.safety.exit_cash_check): the exchange has answered "not there" about the sales L for ten minutes. Did they fill all the
+        same? The dollars decide: a fill lowers the BTC and raises the USD, a withdrawal of BTC does not. (state, why): 'filled': the BTC of exactly
+        one set of them is missing against the last balance the books explained (st cash0) and the dollars rose by what that set brings at the
+        prices of its time (from the lower of its limit and the mid at the send less the fee, to the higher; param.send.cash_tol_pct, 2%, each
+        way): it is booked from the balance, and nothing is sent again. 'unclear': BTC is missing and the dollars do not say so (a deposit, a withdrawal,
+        another order of unknown outcome in the same span). None: no BTC is missing."""
+        import sendpath as SP
+        c = self.st.get('cash0'); now = float(self.clock()); tol = 3 * lim.lot; rest_ = lambda r: max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.)
+        if not isinstance(c, dict): return ('unclear', 'אין יתרה קודמת להשוות אליה') if self._gone(b)[0] > tol else (None, None)
+        m = float(c['btc']) - float(b['BTC']['total']); u = float(b['USD']['total']) - float(c['usd'])
+        if m <= tol: return None, None
+        lost_ = lambda r: bool(r.get('lost') or r.get('late_watch') or r.get('status') == 'lost'); st_ = float(__import__('policy').param('gate.settle_s', self.cfg)); ids = {id(r) for r in L}
+        O = [r for r in self.st['orders'].values() if id(r) not in ids and not r.get('external')]
+        if held > tol or any(r.get('ev_q') or (not r.get('final') and r.get('status') in ('sent', 'unknown')) or (lost_(r) and not r.get('absent')) or SP.unsettled(r, now, st_) is not None for r in O): return 'unclear', 'יש עוד פקודה שלא ידוע איך הסתיימה'
+        P = (list(L) + [r for r in O if r.get('side') == 'sell' and lost_(r) and not r.get('released')])[:12]; W = []
+        for k in range(1, 1 << len(P)):
+            s = [r for i, r in enumerate(P) if k >> i & 1]
+            if abs(sum(rest_(r) for r in s) - m) <= tol: W.append(s)
+        if not W and len(P) == 1 and m < rest_(P[0]): W = [P]                  # a part of the only one
+        if len(W) != 1 or any(id(r) not in ids for r in W[0]): return 'unclear', f'חסרים {m:.8f} BTC, וזה לא בדיוק הגודל שלה'
+        fees = self.st.get('fees') or [0., 0.]; pt = float(self._sp('cash_tol_pct')) / 100.; tot = sum(rest_(r) for r in W[0]); R = []
+        for r in W[0]:
+            px = [float(x) for x in (r.get('price'), r.get('mid')) if x]; q = rest_(r) * m / tot
+            if not px: return 'unclear', 'המחיר שלה לא ידוע'
+            R.append((r, q, min(px), max(px), float(fees[0] if r.get('rest') else fees[-1])))
+        lo = sum(q * a * (1 - f - pt) for _, q, a, _, f in R); hi = sum(q * z * (1 + pt) for _, q, _, z, _ in R); w0 = sum(q * (a + z) for _, q, a, z, _ in R)
+        if not lo <= u <= hi: return 'unclear', f'הדולרים השתנו ב-{u:+,.2f}$, והיא הייתה מביאה {lo:,.2f}$ עד {hi:,.2f}$'
+        for r, q, a, z, f in R:
+            f0 = float(r.get('filled') or 0.); net = u * q * (a + z) / w0; g = net / (1 - f); fl = f0 + q; full = fl >= float(r.get('qty') or 0.) - tol; q0 = float(r.get('quote_seen') or f0 * float(r.get('avg') or r.get('price') or 0.))
+            o = dict(cid=r['cid'], side=r['side'], status='filled' if full else 'cancelled', filled=float(r['qty']) if full else round(fl, 8), quote=q0 + g, avg=(q0 + g) / fl, fee=float(r.get('fee_seen') or 0.) + g - net, fee_ccy='USD')
+            if not self._booked(r, o, lost=False, late_watch=False, settled=True, from_bal=dict(t=round(now), btc=round(q, 8), usd=round(net, 2))): return 'filled', None          # (its booking failed: the next step does it again)
+            self._late_fill(r, f0); self._life(r, 'from_balance', qty=round(q, 8), usd=round(net, 2))
+            self._event('warn', f"{SLEEVE_HE.get(r.get('sleeve'), r.get('sleeve'))}: מכירה קודמת ({r['cid']}) לא נמצאת בבורסה כבר {(now - float(r.get('placed') or now)) / 60:.0f} דקות, אבל היתרה מראה שהיא בוצעה: {q:.8f} BTC ירדו ו-{net:,.2f}$ נכנסו. היא נרשמה לפי היתרה ולא יוצאת מכירה נוספת. בדוק אותה באתר CEX.IO", push=True)
+        return 'filled', None
 
     def _exit_lost_due(self, rec):
         """(b) in the sync: an exit that the open orders do not show and no lookup finds is treated as not found after n_unknown_exit_s, counted from its send
@@ -3487,38 +3606,64 @@ class LiveBot:
         import sendpath as SP
         if SP.unsettled(rec, self.clock(), __import__('policy').param('gate.settle_s', self.cfg)) != 0.: return False
         n_ = self.__dict__.get('_settle_n') or (None, 0); i_ = self.__dict__.get('_step_i'); k_ = int(rec.get('settle_n') or 0)
-        if (mark and n_[0] == i_ and n_[1] >= 4) or float(self.clock()) - float(rec.get('settle_t') or 0.) < SP.settle_wait(k_): return False
+        if (mark and n_[0] == i_ and n_[1] >= 4 and not self._lk_exit_waits(rec.get('cid'))) or float(self.clock()) - float(rec.get('settle_t') or 0.) < SP.settle_wait(k_): return False
         if mark: self._settle_n = (i_, (n_[1] if n_[0] == i_ else 0) + 1); rec.update(settle_n=k_ + 1, settle_t=round(float(self.clock()), 1))
         return True
 
-    # ---- the points of the lookups (M8; V0.11 S2C fix round): the key has 200 a minute for everything. Settle reads and lookups may use param.send.lookup_points of
-    # them (66: a third), so an exit's send never waits for them. What does not fit waits for a later step, the one asked longest ago first.
+    # ---- the points of the lookups (M8; V0.11 S2C fix round): the key has 200 a minute for everything. Reads that no exit waits for (settle reads, the lost and
+    # the late watch, the lookups before a buy) may use param.send.lookup_points of them (66: a third); what does not fit waits for a later step, the
+    # one asked longest ago first. V0.11 S2C second fix round: an order that is not final (its cancel was asked, a take-profit the exchange ended, an
+    # emergency sale is on) and an order a sale waits for are outside that share. They are bounded by the key's real budget (cexapi.Bucket.left), of
+    # which param.send.exit_points (30) stay free for the exits themselves: a balance read is 5 points, a send 1. When it is short, the order a sale
+    # waits for is asked first (down to 10 points), then the sells, and the rest in the next steps; the first in line is asked in every step.
+    def _lk_for_exit(self, *recs):
+        """a sale waits for what the exchange says of these orders: they are read outside the share, and first when the key's points are short"""
+        M = self.__dict__.setdefault('_lk_exit', {}); i = int(self.__dict__.get('_step_i') or 0)
+        for c in [c for c, j in M.items() if i - j > 3]: del M[c]
+        for r in recs:
+            if r and r.get('cid'): M[r['cid']] = i
+
+    def _lk_exit_waits(self, cid): return int(self.__dict__.get('_step_i') or 0) - int((self.__dict__.get('_lk_exit') or {}).get(cid, -9)) <= 2          # (asked again at every step; two steps may pass without the sleeves, a quote that failed)
+
+    def _lk_left(self):
+        """the points of the key's 200 a minute that are left now; None: a venue that has no such budget"""
+        try: return float(self.venue.api.prv_bucket.left())
+        except Exception: return None
+
     def _lk_room(self, need=10.):
         """is there room for a lookup of `need` points (by the id and then in the archive: 2 calls of 5) in this minute's share?"""
         if not self._lkb_on() and not self.safe('late_fill_book', True): return True
         now = float(self.clock()); L = [x for x in (self.__dict__.get('_lk_pts') or []) if 0 <= now - x[0] < 60]; self._lk_pts = L
         return sum(x[1] for x in L) + float(need) <= float(self._sp('lookup_points')) + 1e-9
 
-    def _lk_used(self, n0):
-        """the points of the lookup that has just ended: 5 a call to the exchange (n0: the client's count of calls before it)"""
+    def _lk_used(self, n0, rec=None):
+        """the points of the lookup of rec that has just ended: 5 a call to the exchange (n0: the client's count of calls before it). Outside the share: an order
+        that is not final, or one a sale waits for"""
+        if rec is not None and (not rec.get('final') or self._lk_exit_waits(rec.get('cid'))): return
         try: n = int(getattr(getattr(self.venue, 'api', None), 'calls', None)) - int(n0)
         except (TypeError, ValueError): return                              # (a venue with no points: the shadow account's own)
         self.__dict__.setdefault('_lk_pts', []).append((float(self.clock()), 5. * max(n, 1)))
 
     def _lk_plan(self, open_):
-        """which orders this step's sync may look up: None = all of them (the share is not used up by what is due, both switches are off, or this is the
-        first sync after a start, which must read every order before anything else is done)"""
+        """which orders this step's sync may look up: None = all that are due (the points are there, both switches are off, or this is the first sync after
+        a start, which must read every order before anything else is done)"""
         if (not self._lkb_on() and not self.safe('late_fill_book', True)) or not getattr(self, '_booted', True): return None
-        now = float(self.clock()); D = []; at = self.__dict__.setdefault('_lk_at', {})
-        for c, r in self.st['orders'].items():
+        now = float(self.clock()); A = []; D = []; at = self.__dict__.setdefault('_lk_at', {}); O = self.st['orders']
+        for c, r in O.items():
             if c in open_: continue
-            if not r.get('final') or self._settle_due(r, mark=False): D.append(c)
-            elif r.get('lost') or r.get('late_watch'):
-                if now - float(r.get('lost_check') or 0) >= (60 if r.get('lost') else 3600): D.append(c)
+            due_ = not r.get('final') or self._settle_due(r, mark=False) or ((r.get('lost') or r.get('late_watch')) and now - float(r.get('lost_check') or 0) >= (60 if r.get('lost') else 3600))
+            if due_: (A if not r.get('final') or self._lk_exit_waits(c) else D).append(c)
+        for c in [c for c in at if c not in O]: del at[c]
+        left = self._lk_left(); free = float('inf') if left is None else left; keep = float(self._sp('exit_points')); ask = lambda c: float((at.get(c) or (0., 0.))[0]); may = set()
+        for c in sorted(A, key=lambda c: (not self._lk_exit_waits(c), O[c].get('side') != 'sell', ask(c))):
+            # the first in line is asked whatever is left, so every step gets one answer and no order waits for good (not while an emergency sale is out: its
+            # balance read and its send come first)
+            if free - 10. >= (min(10., keep) if self._lk_exit_waits(c) else keep) or not (may or self.st.get('liq_pending')): may.add(c); free -= 10.
         n = 0
-        while n < len(D) and self._lk_room(10. * (n + 1)): n += 1
-        for c in [c for c in at if c not in self.st['orders']]: del at[c]
-        return None if n >= len(D) else set(sorted(D, key=lambda c: (float((at.get(c) or (0., 0.))[0]), self.st['orders'][c].get('side') != 'sell'))[:n])
+        for c in sorted(D, key=lambda c: (ask(c), O[c].get('side') != 'sell')):
+            if (free - 10. < keep and (may or self.st.get('liq_pending'))) or not self._lk_room(10. * (n + 1)): break
+            may.add(c); free -= 10.; n += 1
+        return None if len(may) >= len(A) + len(D) else may
 
     def _lk_skip(self, cid):
         """an order this step does not look up, for want of points. True: nothing answered about it in the last minute, so this step has not confirmed the
@@ -5573,7 +5718,7 @@ class LiveBot:
             _put_back(rec, r0); _put_back(self.st, dict(s0, **{k: self.st[k] for k in TX_SKIP if k in self.st})); self._need_bal = nb_; self._jr_cred = jr_          # (S2C fix round: what journal.csv already holds of it is not used up either: _jr_take)
             rec['ev_q'] = dict(n=n_, t=round(self.clock()), err=f'{type(e).__name__}: {e}'[:160], status=o.get('status'), filled=o.get('filled'))
             self.log('live event', traceback.format_exc()[-500:])
-            if n_ == 1: self._sync_fail = True                              # as in stage 1, where the failure ended the step's sync: no new buy in this step
+            if n_ == 1: self._sync_fail = self.__dict__.get('_sync_fail') or 'book'          # as in stage 1, where the failure ended the step's sync: no new buy in this step ('book': the orders themselves were read, _boot_relink)
             if n_ in (1, 10): self._event('warn', f"רישום אירוע של פקודה {rec.get('cid')} נכשל ({rec['ev_q']['err'][:80]}); הספרים נשארו כמו שהיו והאירוע יירשם שוב בקריאה הבאה", push=True)
             if n_ < EV_TRIES: return False
             rec.pop('ev_q', None); self._event('error', f"אירוע של פקודה {rec.get('cid')} נכשל {n_} פעמים ונרשם חלקית; בדוק את היתרה מול הספרים", push=True)
@@ -5582,7 +5727,8 @@ class LiveBot:
         for f_, a_, k_ in W:
             try: f_(*a_, **k_)
             except Exception: self.log('live record', traceback.format_exc()[-300:])
-        if q_: self._event('fix', f"האירוע של פקודה {rec.get('cid')} שנכשל {q_.get('n')} פעמים נרשם עכשיו במלואו")
+        if q_ and rec.get('old_fill') != r0.get('old_fill'): self._event('fix', f"האירוע של פקודה {rec.get('cid')} שהרישום שלו נכשל {q_.get('n')} פעמים נקרא שוב, והמילוי שבו לא נרשם בספרים (היתרה בבורסה לא מכילה אותו). בדוק באתר", push=True)
+        elif q_: self._event('fix', f"האירוע של פקודה {rec.get('cid')} שנכשל {q_.get('n')} פעמים נרשם עכשיו במלואו")
 
     def _update0(self, rec, o):
         was_ = bool(rec.get('final')); new = float(o.get('filled') or 0.); old_ = float(rec.get('filled') or 0.)
@@ -5685,6 +5831,7 @@ class LiveBot:
                 if n_ > 0: c['fee_rate'] = round(c['fee'] / n_, 6); c['maker'] = self._maker_of(c['fee'] / n_)
                 break
         if self.st.get('mode') == 'live': self.st.setdefault('flow_fills', []).append((-fee, 0., rec.get('cid'), 0.))
+        self._cash0_add(-fee, 0.)
         self._journal(kind='fee', sleeve=s, side=rec['side'], qty=0, price='', usd='', fee=round(fee, 6), cid=rec['cid'], cycle=rec.get('cycle') or '', note='עמלה שדווחה אחרי המילוי')
 
     def _jr_take(self, rec, delta):
@@ -5760,6 +5907,7 @@ class LiveBot:
             fl_ = self._ctl().setdefault('fills', []); fl_.append([s, round(sign * delta, 10), round(float(px), 4), round(float(fee), 6)]); del fl_[:-500]      # V0.11 stage 2 (S2C, T1/T5)
         if self.st.get('mode') == 'live':                                # 9.9.3: known fills, for the deposit/withdrawal check
             self.st.setdefault('flow_fills', []).append((-sign * delta * px - fee, sign * delta, rec.get('cid'), delta * px))      # V0.02: and which fill, of what value
+        self._cash0_add(-sign * delta * px - fee, sign * delta)
         if s in ('core', 'bid') and isinstance(self.st.get('core_idx'), dict) and self.safe('div_core_only', True):
             # V0.11 (S0-12): a fill of V7's own part, for its growth index (_core_ratio): the BTC it moved, its price and its fee
             fl_ = self.st['core_idx'].setdefault('fills', []); fl_.append((round(sign * delta, 10), round(float(px), 4), round(float(fee), 6))); del fl_[:-500]
@@ -6147,12 +6295,17 @@ class LiveBot:
             # that reads them again lifts it. 9.9.5 ran every part of the account on the books of the step before.
             self._sync_fail = False
             try: self._sync(); self._scan_external(); self._sync_ok = not self._sync_fail
-            except Exception as e: self._api_fail(e); self._sync_ok = False
-            if self._sync_ok and not getattr(self, '_booted', True):
-                self._booted = True                       # V0.11 (S0-01): once per process, after the first sync that read every order
-                self._booted_t = round(self.clock())      # V0.11 stage 2 (S2B, M6): when, for the guardian's grace (published in headroom_pub)
-                if self.safe('wal_place', True) and isinstance(v, RealVenue) and not isinstance(v, SimVenue):
-                    try: self._boot_relink()
+            except Exception as e: self._api_fail(e); self._sync_ok = False; self._sync_fail = None          # (None: the orders were not read at all)
+            if self._sync_fail is not None and not getattr(self, '_booted', True):
+                # V0.11 stage 2 (S2C second fix round): exits go on in a step whose sync failed in part, so what the previous run left open is linked
+                # in it too. Until now it waited for a sync with no failure at all: a booking or one lookup that failed was enough, and a chase sold
+                # beside its own order that was still resting
+                all_ = self._sync_ok or (self._sync_fail == 'book' and self._lkb_on())
+                if all_:
+                    self._booted = True                   # V0.11 (S0-01): once per process, after the first sync that read every order
+                    self._booted_t = round(self.clock())  # V0.11 stage 2 (S2B, M6): when, for the guardian's grace (published in headroom_pub)
+                if (all_ or self._lkb_on()) and self.safe('wal_place', True) and isinstance(v, RealVenue) and not isinstance(v, SimVenue):
+                    try: self._boot_relink(link_only=not all_)
                     except Exception: self.log('live relink', traceback.format_exc()[-400:])
             if self._sync_ok: self._gate_since = None; self.st.pop('_gate_noted', None)
             elif self.safe('sync_gate', True):
@@ -6508,7 +6661,7 @@ class LiveBot:
         n0_ = getattr(getattr(self.venue, 'api', None), 'calls', None); at_ = self.__dict__.setdefault('_lk_at', {}); at_[cid] = (float(self.clock()), (at_.get(cid) or (0., 0.))[1])
         try:
             try: o = self.venue.order(cid, **self._lookup(rec))
-            finally: self._lk_used(n0_)                                     # V0.11 stage 2 (S2C fix round, M8): its points, in the lookups' share of the minute
+            finally: self._lk_used(n0_, rec)                                     # V0.11 stage 2 (S2C fix round, M8): its points, in the lookups' share of the minute
             rec.pop('lookup_fails', None); at_[cid] = (at_[cid][0], float(self.clock()))
             # V0.11 stage 2 (S2C, M8): the exchange answered this step (an archive cut at its page limit is no answer about an order not in it)
             self.__dict__.setdefault('_lk', {})[cid] = (self.__dict__.get('_step_i'), o is not None or not getattr(getattr(self.venue, 'api', None), 'page_truncated', False), o is not None)
@@ -6528,18 +6681,20 @@ class LiveBot:
         if rec.get('adopted') or rec.get('external'): since = float(rec.get('first_seen') or rec['placed']) - 7 * 86400
         return dict(since=since, created=rec['created']) if rec.get('created') else dict(since=since)
 
-    def _boot_relink(self):
+    def _boot_relink(self, link_only=False):
         """V0.11 (S0-01, safety.wal_place): once after a start. The books are written before each order is sent, but its sleeve points to it only
         after the exchange answers; a crash in between leaves an order the books know that no sleeve points to, and the sleeve would send another
         (two harvest buys, two range buys). The first sync has already looked every order up by its id, so what is still open here is linked back
         to its sleeve where the order itself says where it belongs (the chase it was sent for, the harvest lot it sells, the harvest buy's level,
         the range buy's window, the swing's target or stop), and cancelled otherwise (its sleeve places it again; a fill before the cancel is
-        booked as usual). The page's manual orders, the emergency sale, test orders and orders of the website are never touched."""
+        booked as usual). The page's manual orders, the emergency sale, test orders and orders of the website are never touched.
+        link_only (V0.11 S2C second fix round): some order could not be read yet: what the exchange lists open is linked, and nothing is cancelled."""
         h = self.st.get('harvest') or {}; R = h.get('real') or {}; done_ = []; gone_ = []
         live_ = lambda c_: c_ and (self.st['orders'].get(c_) or {}).get('final') is False
         for cid, rec in list(self.st['orders'].items()):
             if rec.get('final') or rec.get('external') or rec.get('adopted') or rec.get('sleeve') in ('manual', 'liq', 'test', 'stale'): continue
             if cid not in (getattr(self, '_boot_cids', None) or ()) or self._referenced(cid): continue          # only what the previous run left
+            if link_only and rec.get('status') in ('sent', 'unknown'): continue
             s = rec.get('sleeve'); how = None; ch = self.st['chases'].get(rec.get('chase') or '')
             if ch is not None:
                 if not live_(ch.get('cid')): ch['cid'] = cid; how = 'chase'
@@ -6561,6 +6716,7 @@ class LiveBot:
                 k_ = 'sl_cid' if (rec.get('type') == 'Stop Limit' or rec.get('stop')) else 'tp_cid'
                 if not live_(self.st['swing'].get(k_)): self.st['swing'][k_] = cid; how = 'swing'
             if how: rec['relinked'] = how; done_.append(cid); self._life(rec, 'relink', how=how)
+            elif link_only or (rec.get('ev_q') or {}).get('status') in ('filled', 'cancelled', 'expired', 'rejected'): continue          # (ended at the exchange: only its booking waits)
             else: self._cancel(rec, why='אחרי הפעלה: פקודה של הריצה הקודמת שאף מסלול לא מצביע עליה'); gone_.append(cid)
         if done_ or gone_:
             self._event('fix', 'אחרי ההפעלה: ' + (f"{len(done_)} פקודות של הריצה הקודמת חוברו חזרה למסלול שלהן ({', '.join(done_[:3])})" if done_ else '')
@@ -8300,7 +8456,12 @@ class LiveBot:
         ch = self._chase_of('core')
         if ch:
             rec = self.st['orders'].get(ch.get('cid') or '')
-            if rec and not rec.get('final'): self._cancel(rec); return
+            if rec and not rec.get('final'):
+                self._cancel(rec)
+                try: w_ = self._core_owes(q, c.get('target'), kept=own_)
+                except Exception: w_ = 0.                                # (not known: read as if a sale waited for it)
+                if w_ is not None and w_ < float(c['btc']) - 1e-12: self._lk_for_exit(rec)          # V0.11 S2C second fix round: a sale waits for it
+                return
             self._chase_end(ch, 'יעד חדש'); del self.st['chases'][ch['id']]
         eq = self.eq_used(q)
         if not eq: return
@@ -8956,15 +9117,15 @@ class LiveBot:
             arm = float(self.cfg.get('stop_arm_pct', 1.5)) / 100
             if self.cfg.get('use_exchange_stop', True) and (self.st.get('order_types') or {}).get('stop_limit') is True and not late:
                 if not resting and not stop and q['bid'] <= s['sl'] * (1 + arm):
-                    if tp and not tp.get('final'): self._cancel(tp); return
+                    if tp and not tp.get('final'): self._cancel(tp); self._lk_for_exit(tp); return
                     nr = self._place('swing', 'sell', s['lot'], lim.px_sell(s['sl'] * .99), otype='Stop Limit', tif='GTC', extra={'stopPrice': s['sl']})
                     if nr and nr['status'] != 'rejected': s['sl_cid'] = nr['cid']; self._event('swing', f'תנודה קצרה: עצירה הוצבה בבורסה ב-{s["sl"]:,.1f}$')
                     return
                 if resting and q['bid'] > s['sl'] * (1 + 2 * arm): self._cancel(slo); return
                 if resting and not stop: return
             if stop or late:
-                if tp and not tp.get('final'): self._cancel(tp); return
-                if resting: self._cancel(slo); return
+                if tp and not tp.get('final'): self._cancel(tp); self._lk_for_exit(tp); return
+                if resting: self._cancel(slo); self._lk_for_exit(slo); return
                 s['state'] = 'exiting'; self._new_chase('swing', 'sell', s['lot'], urgent=stop); self._event('swing', 'תנודה קצרה: ' + ('עצירה' if stop else 'תם הזמן') + ', יוצאת', push=True); return
             if resting: return
             if tp is None or tp.get('final'):

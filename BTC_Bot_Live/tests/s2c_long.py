@@ -11,7 +11,7 @@ import os, sys, json, time, glob, hashlib, argparse, collections, subprocess, te
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); PIECE = 25
 CODE = ('app/livebot.py', 'app/sendpath.py', 'app/pretrade.py', 'app/policy.py', 'tests/s2c_scen.py')
 LA = dict(p_late=.3); AN = dict(p_noanswer=.3, lag_s=45.); TR = dict(transit=(0., 29.)); OP = dict(p_open_late=.5); ALL = dict(LA, **AN, **TR, p_stale=.2, p_open_late=.3); LN = dict(lines=True)
-BK = dict(p_book=.35); PT = dict(points=True)
+BK = dict(p_book=.35); PT = dict(points=True); OUT = dict(outage=True)
 one_, two_, three_ = 'one sleeve at a time', 'the core and the lab at once', "the core, the lab and the harvest's ladder at once"
 # name, harness, what, faults
 ARMS = [('crash', 'Run', f'{one_}: crashes only', {}), ('late_req', 'Run', f'{one_}: requests that arrive up to 29 s late', TR), ('no_answer', 'Run', f'{one_}: 30% lost answers, 45 s lookup lag', AN),
@@ -23,7 +23,10 @@ ARMS = [('crash', 'Run', f'{one_}: crashes only', {}), ('late_req', 'Run', f'{on
         ('all3', 'Trio', f'{three_}: every fault together', ALL), ('all3_line', 'Trio', f'{three_}: every fault together, a kill at any line', dict(ALL, **LN)),
         ('book', 'Run', f'{one_}: 35% of the bookings of a fill fail, late fills after a cancel', dict(LA, **BK)), ('book2', 'Pair', f'{two_}: 35% of the bookings of a fill fail, lost answers and a lookup lag', dict(AN, **BK)), ('book3', 'Trio', f'{three_}: 35% of the bookings of a fill fail, every fault together', dict(ALL, **BK)),
         ('gone', 'Run', f"{one_}: the owner withdrew his own BTC, the books still hold it; lost answers", dict(AN, gone=.2)), ('gone2', 'Pair', f'{two_}: the owner withdrew half of his own BTC; every fault together', dict(ALL, gone=.1)), ('gone3', 'Trio', f'{three_}: the owner withdrew his own BTC; late fills after a cancel', dict(LA, gone=.2)),
-        ('points', 'Run', f"{one_}: the key's real budget (200 points a minute, a call waits up to 20 s); every fault together", dict(ALL, **PT)), ('points2', 'Pair', f"{two_}: the key's real budget; every fault together", dict(ALL, **PT)), ('points3', 'Trio', f"{three_}: the key's real budget, bookings that fail; every fault together", dict(ALL, **PT, **BK))]
+        ('points', 'Run', f"{one_}: the key's real budget (200 points a minute, a call waits up to 20 s); every fault together", dict(ALL, **PT)), ('points2', 'Pair', f"{two_}: the key's real budget; every fault together", dict(ALL, **PT)), ('points3', 'Trio', f"{three_}: the key's real budget, bookings that fail; every fault together", dict(ALL, **PT, **BK)),
+        ('out', 'Run', f"{one_}: 35% of the bookings of a fill fail, and every restart comes after an hour to two days", dict(AN, **BK, **OUT)), ('out2', 'Pair', f"{two_}: 35% of the bookings of a fill fail, late fills, restarts after an hour to two days", dict(LA, **BK, **OUT)), ('out3', 'Trio', f"{three_}: 35% of the bookings of a fill fail, every fault together, restarts after an hour to two days", dict(ALL, **BK, **OUT)),
+        ('sale', 'Sale', "sell everything with 3 to 20 resting orders on the key's real budget: cancels that land up to 35 s late, an archive that lags 45 s, up to 12 orders it does not list, a crash in the middle", {}),
+        ('sale_core', 'Sale', "the core's sale in the seconds after the exchange cancelled 3 to 20 resting orders, on the key's real budget", dict(core=True))]
 SEED0 = 200000                                                           # arm k: seeds from SEED0 + 10000 k (the sample of the suite uses others)
 # the records of the later batches are off (they write files, they decide nothing here); the three switches of the send path are at their defaults
 OFF = {k: 'off' for k in ('gate', 'states', 'post_trade', 'collar', 'flow_brake', 'headroom', 'venue', 'venue_freeze', 'sentinel', 'sleeve_ctl', 'harm', 'envelope')}
@@ -75,8 +78,8 @@ def total(a):
         if not X: continue
         K = collections.Counter(q[0] for r in G for q in r['kills']); s = {q: sum(f(r) for r in G) for q, f in dict(dup=lambda r: bool(r['dup']), orphans=lambda r: bool(r['orphans']), unknown=lambda r: bool(r['unknown']), not_done=lambda r: not r['done'], gap=lambda r: abs(r['gap']) > 1e-7, oversold=lambda r: r['sell_excess'] > 1e-7).items()}
         A.append(dict(arm=arm, harness=cls, seeds=[min(r['seed'] for r in X), max(r['seed'] for r in X)], runs=len(X), windows=dict(collections.Counter(r['w'] for r in X)), kills=dict(functions=len(K), total=sum(K.values())) if kw.get('lines') else dict(K), restarts=sum(r['restarts'] for r in G), steps=sum(r['steps'] for r in G), errors=len(X) - len(G), **s,
-                      **(dict(failed_bookings=sum(r.get('book_faults') or 0 for r in G)) if kw.get('p_book') else {}), **(dict(longest_exit_wait_s=max((r['exit_wait'] for r in G), default=0.), exits_refused=sum(r['exit_refused'] for r in G), fewest_points=min((r['points_low'] for r in G), default=None)) if kw.get('points') else {})))
-        print(f'{len(X):6d}', nm, {q: v for q, v in A[-1].items() if q in ('failed_bookings', 'longest_exit_wait_s', 'exits_refused', 'fewest_points')} or '', {q: v for q, v in dict(s, errors=len(X) - len(G)).items() if v} or 'none bad')
+                      **(dict(failed_bookings=sum(r.get('book_faults') or 0 for r in G)) if kw.get('p_book') else {}), **(dict(longest_exit_wait_s=max((r['exit_wait'] for r in G), default=0.), exits_refused=sum(r['exit_refused'] for r in G), fewest_points=min((r['points_low'] for r in G), default=None)) if kw.get('points') or cls == 'Sale' else {}), **(dict(most_steps_unsold=max((r['held'] for r in G), default=0)) if cls == 'Sale' else {})))
+        print(f'{len(X):6d}', nm, {q: v for q, v in A[-1].items() if q in ('failed_bookings', 'longest_exit_wait_s', 'exits_refused', 'fewest_points', 'most_steps_unsold')} or '', {q: v for q, v in dict(s, errors=len(X) - len(G)).items() if v} or 'none bad')
     if a.write:
         c = json.load(open(os.path.join(a.folder, 'code.json')))
         if c != code(): sys.exit('the code changed since this run: it does not go into the fixture')

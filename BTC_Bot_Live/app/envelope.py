@@ -51,7 +51,7 @@ ROUTES = {
 LIMITS = ('delta_lots', 'turn_max', 'budget_usd', 'loss_cap_pct')          # what an approval's record may limit; a larger number in a renewal waits like a new approval
 SLEEVE_ROUTE = dict(harvest='harvest_real', swing='swing', lab='lab_rule', experiment='experiment')
 WHY_HE = dict(no_approval='אין אישור שלך למסלול הזה', expired='האישור שלך פג', revoked='האישור בוטל', stale='הקלט של ההצעה ישן או חסר', manifest='הקוד או ההגדרות שרצים לא אושרו',
-              harm='המסלול הורד בגלל נזק', loss_budget='תקציב ההפסד של המסלול נגמר', throttle='המסלול מעבר לתקרת השינויים היומית', bad_target='היעד המוצע לא מספר חוקי',
+              harm='המסלול הורד בגלל נזק', loss_budget='תקציב ההפסד של המסלול נגמר', throttle='המסלול מעבר לתקרת השינויים היומית', bad_target='היעד המוצע לא מספר חוקי', rule_error='החישוב של הכלל שלו נכשל, ולכן אין הצעה',
               budget='היעד גדול מהתקציב שאישרת', clipped='היעד המוצע נחתך לסטייה שאישרת', capped='היעד המוצע נחתך לתקרה או לאילוץ', no_target='אין יעד של V7 בנר הזה', step='עולה חזרה ליעד של V7 עד מנה ביום', error='החישוב של המעטפת נכשל')
 
 
@@ -180,10 +180,11 @@ def decide(v7ns_target, proposals, approvals, ctx):
 
 def budgeted(p, approvals, ctx):
     """the experiment's proposal: (ok, why). p: dict(target 0..1 of the experiment's dollars, as_of, max_age_s, ok, idea, budget_usd: the dollars it runs on
-    (the smaller of its budget and the account), lost_usd: what it has lost). Its approval names the idea and the budget; one with no numbers of
+    (the smaller of its budget and the account), lost_usd: what it has lost, error: its rule failed). Its approval names the idea and the budget; one with no numbers of
     its own (the renewal list: an experiment that ran before V0.11) keeps the experiment's own. ctx: now, manifest_ok, harmed, spent."""
     c = ctx or {}; p = p or {}; now = float(c.get('now') or 0.); r = str(p.get('route') or 'experiment'); a = (approvals or {}).get(r) or {}; x = _num(p.get('target')); why = _valid(r, approvals, now)
     if why is None and a.get('idea') is not None and str(a['idea']) != str(p.get('idea')): why = 'no_approval'          # the approval of another experiment
+    if why is None and p.get('error'): why = 'harm' if r in (c.get('harmed') or ()) else 'rule_error'          # its rule raised: no input (V0.11 S2C second fix round)
     if why is None and x is None: why = 'bad_target'
     if why is None and (p.get('ok') is False or _num(p.get('as_of')) is None or _num(p.get('max_age_s')) is None or now - float(p['as_of']) > float(p['max_age_s'])): why = 'stale'
     if why is None and c.get('manifest_ok') is False: why = 'manifest'
