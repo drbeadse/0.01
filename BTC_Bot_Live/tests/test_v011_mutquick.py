@@ -206,9 +206,9 @@ def q_mark():
 
 
 def q_base():
-    # the file needs LACKS.txt, which stands in the bot folder and is not copied: every run of it in a copy fails, with or without a break
-    need = "sys.exit(0) if False else open(os.path.join(here, '..', 'LACKS.txt')).read()\n"; bad = TEST_X.replace("note('start')\n", "note('start')\n" + need)
-    h = home(test=bad, mut=MUT_X[:2] + [MUT_X[4]]); W(h, 'LACKS.txt', 'x'); o, log, _, left = run(h, how='whole')
+    # the file needs LACKS.dat, which stands in the bot folder and is not copied: every run of it in a copy fails, with or without a break
+    need = "sys.exit(0) if False else open(os.path.join(here, '..', 'LACKS.dat')).read()\n"; bad = TEST_X.replace("note('start')\n", "note('start')\n" + need)
+    h = home(test=bad, mut=MUT_X[:2] + [MUT_X[4]]); W(h, 'LACKS.dat', 'x'); o, log, _, left = run(h, how='whole')
     check('Q9a. a test file that fails in the copy without any break proves nothing: its entries are not counted as caught and stand in the missed list with the reason; the clean copy is tried twice, once per file',
           set(verdicts(o).values()) == {None} and o['caught'] == 0 and len(o['missed']) == 3 and all('בלי השבירה' in x.get('note', '') for x in o['rows']) and len(runs(log)) == 5 and left == [], (verdicts(o), len(runs(log)), left))
     once = "if not os.path.exists(LOG + '.once') and X['A'] == 1: open(LOG + '.once', 'w').close(); sys.exit(1)\n"; h = home(test=TEST_X.replace("note('start')\n", "note('start')\n" + once), mut=MUT_X[:1]); o, log, _, _ = run(h, how='whole')
