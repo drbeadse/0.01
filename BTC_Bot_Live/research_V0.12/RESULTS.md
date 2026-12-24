@@ -23,8 +23,91 @@ The harvest's target is twice the 30-day volatility, and the policy only sets a 
 
 By the rule of section 6 (at least 5% of days) MV1 is not run: "the policy does not bind". Its five keys are registered and archived, and they stay counted. The list of entries that can produce a proposal is therefore HV1 alone.
 
+## HV: the harvest and its R3 gate. Estimates; nothing decided (2026-12-24, 18:01 to 18:03 UTC)
+
+In plain words: over 2,899 days (2018-01-01 to 2025-12-08) the harvest's buying and selling neither added nor cost anything that can be told apart from chance, once its exposure to BTC is taken out. What the R3 gate costs or saves could not be measured, because the reconstructed gate never closed in those years.
+
+By L2's power gate HV1 and HV2 are estimates (registered label: descriptive-shadow), so there is no pass, no fail and no proposal. The sealed year was not opened. "Points a year" is the mean daily difference times 365, in percent of the 500 USD sleeve; one point is 5 USD a year there. 1,000 USD account, 0% fee and 2 bp a side.
+
+| HV1, the ladder less a twin with the same BTC share | Points a year | Size-corrected 90% | Nominal 90% |
+|---|---|---|---|
+| registered statistic | +1.2 (2018-2021 +2.1, 2022-2025 +0.3) | -15.9 to +5.8 | -1.8 to +4.2 |
+| twin matched at every 5-minute bar | -0.3 | -15.6 to +3.9 | -1.1 to +0.5 |
+| 85 USD account | +2.2 | -4.0 to +6.7 | -0.7 to +5.1 |
+| 250 USD account | +1.2 | -8.2 to +5.9 | -1.8 to +4.2 |
+| at the 0.25% fee | -0.5 | none | -3.3 to +2.3 |
+
+- **Without any skill** the first line would read -0.5 to -0.4, not 0. The registered seen bar was out of reach from the start.
+- **The far low end (-15.9)** is not something the prices show. It comes from L2.C's size factor of 5.72, measured in a group of synthetic worlds in which the ladder hardly traded (58 of 2,000 had a test). It is the registered number and stays the one quoted first.
+- **One year carries the estimate:** 2021 +12.6, 2020 -7.1, every other year between -0.8 and +1.8. Without 2021 the mean is -0.5.
+- **The line "time-weighted" in the files (+7.5, not centred) is no sign of skill.** Its twin's exposure already contains the buys made during a day's fall, so a ladder beats it without any skill.
+- The four fill rules and the two start years: none of the 8 lies below its zero-skill mean, so nothing points to a drag either.
+
+**The account, for orientation (exposure not matched, descriptive):**
+
+| | 2018-2021: growth a year | largest fall | 2022-2025: growth a year | largest fall |
+|---|---|---|---|---|
+| V7ns with 1,000 USD | 57.3% | -65.5% | 43.1% | -25.7% |
+| V7ns with 500 USD, harvest with 500 USD | 44.0% | -48.6% | 30.9% | -23.4% |
+| the harvest alone | 25.6% | -44.6% | 14.0% | -34.4% |
+| hold | 35.2% | -81.4% | 18.6% | -67.0% |
+
+The harvest holds about 36% in BTC on average. Half the money in it lowered growth by 12 to 13 points a year against a full core; it cut the largest fall by 17 points in the first four years and by 2 in the last four.
+
+**The R3 gate (HV2).** "+0.00" for 'buy' and 'soft' means "not measured", not "the gate is free": with a gate that is always open the three ladders are the same ladder. Closed days in the reconstruction: 0 of 2,899 on both record windows; 1,081 of the 1,461 days of 2014 to 2017, before the scoring starts; and one day of 2019 on which t was 2.48 against the bar of 2.4. The reconstruction counts lots. The ladder sells only at a target, so every closed lot is a win (761 of 761), and a fall shows only in the open lots, at most 20: on the tightest day of 2018 there were 283 closed lots at +7.6% and 20 open ones at -59%, together still +3.2% a lot.
+
+**The live gate is another thing, and this is the useful finding.** From its code (`app/registry.py`, `app/hvgate.py`): it re-marks the 20 open lots of a stored record at today's price. Lots that would have reached their target never leave that record, lots bought lower down never enter it, and the record was stored when the ladder was full. So the live gate depends on price alone and stays closed as long as the price stays low, whatever the ladder has earned since. The 0 closed days above say nothing about how often it closes. Whether a gate on a record that is kept up to date would serve the bot better is an open question. It would loosen a gate in front of real money, so it can only start as a shadow, and only with the owner's approval.
+
+- Notes: the bar stamped 00:00 (one in 288) uses the state of the close before, where the frozen backtest uses the state that its own close completes. The size factors were measured at the 0.05% fill, from 2018 and on the rolling record; the other fills, the same-bar form, the runs from 2020 and the expanding record borrow them. In the live rule the bar 2.4 meets the unrounded t and -1.96 the rounded one. The column t of `arms.csv` has no meaning for HV2. HV2 at 85 USD (+0.24, +0.22) is chance: the closed days before 2018 left the accounts slightly different. HV2 at 250 USD rests on 2 days that matter. The taker half-spread is the last fresh quote before the order (99.8% of the bars from 2024-09-30), else 2.2 bp; CM uses the day's mean. The skipped-buy tables ("1M" is 30 days) are empty.
+
+## CM: counter-moves inside a trend. All four tests fail (2026-12-24, 18:05 to 18:08 UTC)
+
+In plain words: after the price moves 0.5% against the 20-day trend, the rest of the candle does no better than any other minute of that trend. Knowing the trend makes the forecast of how deep a counter-move goes 0.3% to 0.4% more accurate, far less than the 2% asked for. There is nothing here to trade.
+
+| CMR: what follows a 0.5% counter-move, against a matched control | Move towards the trend | Cost to cover | Events | Outcome |
+|---|---|---|---|---|
+| 4h, a dip in an up state | -0.9 bp | 8.1 bp | 19,693 | fail |
+| 4h, a rise in a down state | -0.1 bp | 8.1 bp | 17,849 | fail |
+| 1h, a dip in an up state | +1.0 bp | 8.2 bp | 117,426 | estimate |
+| 1h, a rise in a down state | +0.3 bp | 8.2 bp | 112,123 | estimate |
+
+- **4h:** seven parts of the rule are not met, and each one alone is enough: Holm p is 1.0, the two windows have opposite signs, and an effect of 0.10 of the remaining volatility lies outside all four intervals. The high seen bar is not what fails them: a bar of 1.645 would give the same outcome.
+- **Cost:** only 10% to 13% of the events lie on days with a measured CEX.IO spread; the others use 2.2 bp a side. On the measured days the half-spread is about 1.0 bp and the cost about 6 bp. The outcome is the same.
+- **Structural support:** not yet known; it follows after DX-PD and DX-ST.
+
+| CMQ: does the trend improve the forecast of the depth? | Smaller forecast error | 90% interval | 2018-2021 | 2022-2025 | Outcome |
+|---|---|---|---|---|---|
+| 4h | 0.27% | -0.05% to 0.58% | 0.46% | 0.08% | fail |
+| 12h | 0.37% | -0.10% to 0.83% | 0.69% | 0.04% | fail |
+
+- **Parts not met:** the gain of at least 2%, and the S3 rule (in the sealed year both gains have the opposite sign: t -1.27 and -1.50, beside the discount t of 3.680, or 3.864 with Newey-West). The registered sentence for every fail: "the trend state adds nothing to sigma-hat for counter-move depth at this frame".
+- **The Holm test itself was passed (p 0.032)**, with the registered block bootstrap. The printed interval contains zero because it uses the fixed-b standard error, which is about 1.5 times larger. About four fifths of the gain come from 2018 alone, and most of it looks like a repair of the volatility scale rather than knowledge of the trend.
+
+Descriptive tables, without a test: counter-moves of 0.5% are a little rarer than in shuffled minutes in all six pairs (by 1 to 6 points, `CMD_Q1.csv`); a dip that is bought reaches its 0.5% target in the same candle about as often in a down state as in an up state, once the size of the candle's moves is taken out (`CMD_Q3.csv`; the two rates it prints first are raw); on daily candles under the 12-week trend the move goes on instead of turning back (few episodes, so nothing may be built on it); the census of 21 frames sets no threshold.
+
+How to read four lines of the files:
+
+- **Shuffled minutes.** The shuffled value is far from zero (for example -0.12 at 4h) and the real one is about zero. It is not support for the effect: in a random order the price comes back to the trend more often than in the real one. Neighbouring minutes that partly cancel each other would do that; this was shown on synthetic prices only.
+- **"Data defect flagged" (Binance check, both 4h arms).** The signs differ because all four values are within one standard error of zero. Nothing points to a defect in the data.
+- **"Power 0.0175" (1h).** It comes from synthetic worlds and a bar of 10.10. The real standard errors are 0.008 and 0.012 of the remaining volatility, so an effect of 0.15 would have been seen.
+- **Correction:** `CMD_R1d.csv` and the printed line give 41 and 44 episodes. The right numbers are 24 and 25; the count took the day of the event instead of the day of the candle. The means are right, the episode-cluster interval beside them is slightly off, and nothing hangs on it.
+
+Seeds of the shuffles: 20267233, 20267235, 20267237; of the bootstrap: 20267225. A price that meets a level to the cent is sometimes missed, because the code compares logarithms; in this run that moved one 1h event and the fifth decimal of two means. A reading in which an arm skips an event without a control skips it in the readings beside it too; there was no such event in the tested arms.
+
+## The independent recomputation of HV and CM (2026-12-24, 18:08 to 18:29 UTC)
+
+Two further readers computed the results again with code of their own, up to 2025-12-08, without starting the batches.
+
+- **HV: agrees.** All 35 rows of the estimates to 1e-8 points, the ladders, the lots, the accounts, and the gate day by day (the live function gave the same state on all 5,124 pairs of day and record that could be fed to it).
+- **CM: agrees.** 33 comparisons; the outcomes of the four tests follow from the numbers. The one wrong number is the count of episodes named above.
+- **Not recomputed:** L2's factors, power figures and bars; the numbers of the sealed year in CM; the census and the cluster intervals.
+
+Their full reports: `out/again_HV.json`, `out/again_CM.json`.
+
 ## Deviations and register
 
 - D-V12-TF0-1, D-V12-TF0-2 and the six keys of batch TF that no longer exist: see `BATCHES_OWNER_SESSION.md`. 1m is always a tie, by construction, and is not listed in `out/TF0/gate.json`; a later batch leaves it out itself.
 - During the run, for 43 seconds from 11:43:51 UTC, a helper of the owner's session wrote a later version of `v12_run.py` and `b_tf0.py` over the checked ones and put them back. The running process had loaded its code before that; `out/TF0/runtime.json` and the file hashes name the checked version, and nothing was written to the register meanwhile.
 - The register's note of TFB-2h and TFB-12h says only that they were not run. What was new in them against B7.5: the frame, and all hourly phases pooled.
+- D-V12-HV-1, D-V12-HV-2 and D-V12-CM-1 to -3: see `BATCHES_OWNER_SESSION.md` and each batch's `deviations.json`. That document says that a shuffled value as large as the real one would show that a CMR result is contained in the size of the candle's net move; the case did not arise.
+- CM opened the sealed year once, under its own register line, which is closed. HV did not open it.
