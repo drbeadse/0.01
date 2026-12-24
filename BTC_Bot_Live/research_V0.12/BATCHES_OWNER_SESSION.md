@@ -32,3 +32,7 @@ Deviations and disclosures:
 - The author and the checker each ran two read-only git commands before they had read the brief, which forbids git.
 - A stored day that cannot be unpacked makes TF0.1 stop with an error instead of a recorded failure. If that happens it is treated as a failed TF0.1.
 - 1m is not in the tie census (its tie share is 100% by construction). A later batch that loops over frames has to leave 1m out of first-extreme and fill-then-reach endpoints itself.
+
+## The shared run code after TF0 and MV0 (2026-12-24, 13:03 UTC)
+
+`v12_run.py` was improved after the check of TF0 and MV0, checked again by another reader (pass, eight minor remarks) and installed for the later batches. TF0 and MV0 ran with the version before it, which stands in commit 625dcde (SHA-256 a3954b48...); their files name that version. What is new: a run whose results were already being written can only be completed with its own code; the vault line is closed right after the last step that reads S3, when the batch names its steps, and a repeated reading gets a counted line of its own; PREREG.md is part of the resume check; at most two processes; a start is refused when a code file was written while it was being loaded. The improved `b_tf0.py` was not installed, because the tree keeps the code of the published result.

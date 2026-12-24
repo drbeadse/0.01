@@ -20,9 +20,12 @@ HOW A BATCH IS DECLARED (the whole interface)
              block: the first word of the PREREG heading that the arm belongs to. planned={family: n} checks the number of keys against 2.9.
   windows    a window is data of the arm (part of its key); the harness does not cut data. S3 is the exception: see ctx.s3.
   steps      [(id, function(ctx))], run in this order, each one a checkpoint. ctx.map(fn, items) makes every item its own checkpoint and uses
-             up to --workers processes. An interrupted run goes on at the first missing checkpoint.
+             up to --workers processes (at most 2). An interrupted run goes on at the first missing checkpoint.
   s3=True    the batch may read S3, only inside `with ctx.s3('what is read'):`. The first use writes the batch's own vault_open line; the line is
-             closed when the batch is complete. Outside the block every loader of lib refuses S3.
+             marked as used when the batch is complete. Outside the block every loader of lib refuses S3. s3=('step', ...) names the only
+             steps that may read S3: the line is then marked as used as soon as the last of them has its checkpoint. When S3 has to be
+             read again after that (a run after a fix, a damaged checkpoint), the reading gets a further line of its own in the register,
+             '<BATCH> reading 2': every opening is counted, no line is used twice.
   needs      batches that must be complete; ctx.gates[name] is their gate.json (a dry run takes World.gates[name] instead).
   blocked    ctx -> None or a reason: with a reason no step runs, every arm is registered and archived with it ('not run: data defect').
   worlds     {name: World(build, gates, about)} for --dry: build(ctx, folder) writes synthetic data once into folder (it lies under cache/tmp, the
@@ -44,9 +47,12 @@ COMMANDS
     python3 -B b_x.py                       the real run. Refused unless out/run_ok_<BATCH>.json holds the SHA-256 of every code file of the batch
     python3 -B b_x.py --dry W0 --to DIR     the same code path on a synthetic world: outputs, checkpoints and a throw-away register under DIR/W0
     python3 -B b_x.py --list                arms, worlds and the code files with their hashes, in the form that run_ok needs (nothing is written)
-  options: --workers N; dry only: --stop-after STEP (leaves an interrupted run), --keep (keeps the synthetic data);
+  options: --workers N (at most 2); dry only: --stop-after STEP (leaves an interrupted run), --keep (keeps the synthetic data);
            --after-fix 'reason': go on after an interrupted run whose code had to change. The old keys are archived (they stay counted), the
-           arms get new keys and every step runs again. Without it a changed code file is refused.
+           arms get new keys and every step runs again; the old run's vault line is marked as used, so S3 is read again under a further
+           line. Without it a changed code file is refused. It is refused itself when the register already holds outcomes of the
+           interrupted run: that run was cut off while it was being written, its results stand, and it is completed with its own code.
+           A PREREG.md that changed since the start is refused as well.
   exit codes: 0 complete, 1 a step failed (the run can go on later), 2 refused (nothing was run).
 
 out/run_ok_<BATCH>.json = {"batch": "<BATCH>", "files": {"b_x.py": "<sha256>", "v12_run.py": "<sha256>", "lib.py": "<sha256>", ...}}. Only the owner's session
@@ -58,9 +64,10 @@ and the seconds of the steps and nothing else (2.13): what the code prints is ke
 import sys; sys.dont_write_bytecode = True
 import os
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMBA_NUM_THREADS'): os.environ[_v] = '1'
-import argparse, ast, contextlib, csv, fcntl, glob, hashlib, io, json, math, pickle, re, resource, shutil, time, traceback
+import argparse, ast, contextlib, csv, fcntl, functools, glob, hashlib, io, json, math, pickle, re, resource, shutil, time, traceback
 from dataclasses import dataclass, field
 
+T_LOAD = time.time()                               # code files are loaded from here on
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0, HERE)
 import numpy as np
@@ -70,6 +77,8 @@ SEED0 = 20261222                                   # 2.8: seed = SEED0 + 1000 b 
 W_PW, W_SR, W_W0, W_HW, W_ZERO = 1, 2, 3, 4, 5     # 2.8's world types
 MAX_ROWS = 5000                                    # rows of one output table or entries of one list: more would be per-order or per-minute data
 MAX_NOTE = 300                                     # app/trials.py cuts longer notes silently
+MAX_WORKERS = 2                                    # the machine is shared: never more processes than this, whatever --workers says
+GIVEN_UP = 'interrupted run; the code changed before any result was written'      # the note of the keys that --after-fix archives
 STATUSES = ('ran', 'passed', 'failed', 'not applicable', 'archived')
 _NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.+-]*$')
 
@@ -101,7 +110,7 @@ class World:
 @dataclass
 class Batch:
     name: str; b: int; script: str; arms: object; steps: list; finish: object
-    about: str = ''; s3: bool = False; needs: tuple = (); blocked: object = None; worlds: dict = field(default_factory=dict); planned: dict = None
+    about: str = ''; s3: object = False; needs: tuple = (); blocked: object = None; worlds: dict = field(default_factory=dict); planned: dict = None
 
 
 # ------------------------------------------------------------------ small tools
@@ -159,6 +168,16 @@ def discount():
     with open(pinned('L2C_discount.json'), encoding='utf-8') as f: d = json.load(f)
     k = str(d['primary_K']); return dict(t=d['by_K'][k]['discount_t'], nw=d['by_K'][k]['discount_nw10_t'], K=int(k))
 
+@functools.lru_cache(maxsize=256)
+def _imports(text):
+    """the module names that a source text imports; kept by the text itself, because the code list is made again for every arm"""
+    m = []
+    for n in ast.walk(ast.parse(text)):
+        if isinstance(n, ast.Import): m += [a.name for a in n.names]
+        elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module: m.append(n.module)
+        elif isinstance(n, ast.Call) and getattr(n.func, 'attr', getattr(n.func, 'id', '')) == 'import_module' and n.args and isinstance(n.args[0], ast.Constant): m.append(str(n.args[0].value))
+    return tuple(m)
+
 def code_files(script):
     """the batch script and every research module it imports, directly or through others (also inside functions and by import_module('name')):
     {file name: path}. The bot's modules are pinned separately by out/app_snapshot.sha256"""
@@ -167,13 +186,8 @@ def code_files(script):
         p = todo.pop()
         if os.path.basename(p) in out: continue
         out[os.path.basename(p)] = p
-        with open(p, encoding='utf-8') as f: tree = ast.parse(f.read(), filename=p)
-        for n in ast.walk(tree):
-            m = []
-            if isinstance(n, ast.Import): m = [a.name for a in n.names]
-            elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module: m = [n.module]
-            elif isinstance(n, ast.Call) and getattr(n.func, 'attr', getattr(n.func, 'id', '')) == 'import_module' and n.args and isinstance(n.args[0], ast.Constant): m = [str(n.args[0].value)]
-            todo += [q for x in m if os.path.isfile(q := os.path.join(HERE, x.split('.')[0] + '.py'))]
+        with open(p, encoding='utf-8') as f: m = _imports(f.read())
+        todo += [q for x in m if os.path.isfile(q := os.path.join(HERE, x.split('.')[0] + '.py'))]
     return dict(sorted(out.items()))
 
 def code_hashes(script): return {k: lib.sha256_file(p) for k, p in code_files(script).items()}
@@ -251,6 +265,13 @@ class Env:
         self.dir = os.path.join(self.out, batch.name)
 
 
+def s3_line(name, REG):
+    """the vault line that a batch's S3 reads stand under now: its own name or, when that line is marked as used, the next line of its own"""
+    n, x = 1, name
+    while name not in lib.S3_SPENT and lib.vault_used(x, REG): n += 1; x = f'{name} reading {n}'
+    return x
+
+
 # ------------------------------------------------------------------ checkpoints: 64 hex digits of the hash, a line end, the pickled value
 def _save(p, x): b = pickle.dumps(x, protocol=5); write_atomic(p, hashlib.sha256(b).hexdigest().encode() + b'\n' + b)
 
@@ -292,11 +313,12 @@ class Ctx:
         """S3 reads inside the block, under the batch's own vault_open line (2.9), which the first use writes. In a dry run the line is in the
         throw-away register and lib lets synthetic data through only"""
         if not self._b.s3: raise lib.S3Refused(f'batch {self.batch} was declared without S3 (Batch.s3)')
+        if self._b.s3 is not True and self._step not in self._b.s3: raise lib.S3Refused(f'step {self._step} of batch {self.batch} is not declared as one that reads S3 (Batch.s3)')
         with open(os.path.join(self._env.state, 'vault.lock'), 'w') as lk:            # two worker processes must not write two lines
-            fcntl.flock(lk, fcntl.LOCK_EX); REG = lib.register(); REG.vault_open(self.batch)
-            with open(os.path.join(self._env.state, 's3_reads.jsonl'), 'a', encoding='utf-8') as f: f.write(json.dumps(dict(utc=utc(), step=self._step, what=str(what))) + '\n')
-        with lib.s3_reads(self.batch, synthetic_reg=None if self._env.real else REG):
-            if self._env.real and lib.s3_batch(real=True) != self.batch: raise lib.S3Refused('the vault is not open for this batch')
+            fcntl.flock(lk, fcntl.LOCK_EX); REG = lib.register(); line = s3_line(self.batch, REG); REG.vault_open(line)
+            with open(os.path.join(self._env.state, 's3_reads.jsonl'), 'a', encoding='utf-8') as f: f.write(json.dumps(dict(utc=utc(), step=self._step, what=str(what), line=line)) + '\n')
+        with lib.s3_reads(line, synthetic_reg=None if self._env.real else REG):
+            if self._env.real and lib.s3_batch(real=True) != line: raise lib.S3Refused('the vault is not open for this batch')
             yield
 
     def map(self, fn, items, workers=None):
@@ -387,12 +409,15 @@ class _Run:
         """checks that need no data, the permission, the lock, the state of an earlier start, the registration"""
         b, env = self.b, self.env
         if os.path.exists(os.path.join(env.dir, 'DONE.json')): raise Refused(f'{b.name} is complete ({env.dir}/DONE.json): it runs once')
-        lib.check_prereg(); lib.check_env(); lib.check_snapshot()
+        prereg = lib.check_prereg(); lib.check_env(); lib.check_snapshot()
+        if b.s3 and b.s3 is not True and (isinstance(b.s3, str) or set(b.s3) - {s for s, _ in b.steps}): raise Refused(f'Batch.s3 is True, False or a tuple of step ids, not {b.s3!r}')
         if self.env.real: lib.check_register()
         code = code_files(b.script)
         for n, p in code.items():
             if n.startswith(('b_', 'v12_')) or p == os.path.abspath(b.script): lib.audit_raw_calls(p, force=True)       # helpers too, not only the script
         if lib.s3_batch() is not None: raise Refused('S3 is already open in this process')
+        if os.path.abspath(getattr(sys.modules['__main__'], '__file__', None) or '') == os.path.abspath(b.script) and (late := [n for n, p in code.items() if os.stat(p).st_ctime > T_LOAD]):
+            raise Refused(f"code files were written while this process was loading them ({', '.join(late)}): what runs may not be what the hashes name; start again")
         ok = check_run_ok(b, env.out) if env.need_ok else None
         for n in b.needs:
             g = b.worlds[self.world].gates.get(n) if self.world else read_done(n, env.out)
@@ -408,17 +433,23 @@ class _Run:
         if self.block: arms = [Arm(**{**a.__dict__, 'archived': a.archived or self.block}) for a in arms]
         self.arms = arms; h = {n: lib.sha256_file(p) for n, p in code.items()}; dg = digest(h); keys = {a.id: _key(b, a, self.world) for a in arms}
         old = json.load(open(self.file, encoding='utf-8')) if os.path.exists(self.file) else None
-        REG = lib.register(); ended = [r['name'] for r in REG.own_rows() if r.get('key') in keys.values() and r.get('status') != 'registered']
-        if old is None and ended: raise Refused(f'the register already holds outcomes of this run ({len(ended)} keys) but its state folder is gone')
+        REG = lib.register(); lines = [r for r in REG.own_rows() if r.get('status') != 'registered']; given_up = {r['key'] for r in lines if str(r.get('note', '')).startswith(GIVEN_UP)}
+        holds = lambda ks: {r['key'] for r in lines if r.get('key') in ks} - given_up                  # keys with an outcome of a run
+        if given_up & set(keys.values()): raise Refused(f'this version of the code of {b.name} was given up by an earlier --after-fix and its keys are archived: go on with the changed one')
+        if old is None and (n := len(holds(keys.values()))): raise Refused(f'the register already holds outcomes of this run ({n} keys) but its state folder is gone')
         if old is not None and old['digest'] != dg:
-            ch = sorted(k for k in set(h) | set(old['code']) if h.get(k) != old['code'].get(k))
+            ch = sorted(k for k in set(h) | set(old['code']) if h.get(k) != old['code'].get(k)); okeys = {**old['keys'], **old.get('late', {})}
+            if n := len(holds(okeys.values())): raise Refused(f"the interrupted run of {b.name} was already being written ({n} keys hold outcomes in the register) and its code has changed since ({', '.join(ch)}). Its results stand: put the code (and its run_ok file) back and start again; --after-fix is refused")
             if not self.a.after_fix: raise Refused(f"an interrupted run of {b.name} exists and its code has changed since ({', '.join(ch)}): put the code back, or give --after-fix 'reason'")
-            for k in old['keys'].values():
-                if REG.known(k): REG.update(k, 'archived', note=_note('interrupted run; the code changed before any result was written', self.a.after_fix[:200]))
-            earlier = old['earlier'] + [dict(digest=old['digest'], keys=old['keys'], reason=self.a.after_fix, changed=ch, sessions=old['sessions'], steps=old['steps'])]; old = None
+            for k in okeys.values():
+                if REG.known(k): REG.update(k, 'archived', note=_note(GIVEN_UP, self.a.after_fix[:200]))
+            self.s3_end()                                         # what the old code read of S3 stays counted: the changed code reads under a line of its own, wherever the old run was cut off
+            earlier = old['earlier'] + [dict(digest=old['digest'], keys=okeys, reason=self.a.after_fix, changed=ch, prereg=old.get('prereg'), sessions=old['sessions'], steps=old['steps'])]; old = None
+            if earlier[-1]['prereg'] not in (None, prereg): self.say('the registered text (PREREG.md) also changed since the interrupted run was started: runtime.json names both hashes')
             self.say(f'after a fix: {len(earlier[-1]["keys"])} old keys archived, every step runs again')
         else: earlier = old['earlier'] if old else []
-        if old is None: self.st = dict(batch=b.name, dry=self.world, digest=dg, code=h, keys=keys, run_ok=ok, started=utc(), earlier=earlier, sessions=[], steps={})
+        if old is not None and old['prereg'] != prereg: raise Refused(f'PREREG.md has changed since the interrupted run of {b.name} was started: put it and its hash back and complete the run first')
+        if old is None: self.st = dict(batch=b.name, dry=self.world, digest=dg, code=h, prereg=prereg, keys=keys, late={}, run_ok=ok, started=utc(), earlier=earlier, sessions=[], steps={})
         else: self.st = old
         if self.st['keys'] != keys: raise Refused('the arms of the interrupted run differ from the arms declared now')
         self.st['sessions'].append(dict(started=utc(), pid=os.getpid(), steps_found=len(self.st['steps']))); self.save()
@@ -427,7 +458,21 @@ class _Run:
         n = len(self.st['sessions'])
         self.say(f'{"start" if n == 1 else f"resumed (session {n})"}: {len(arms)} arms registered, {len(b.steps)} steps' + (f'; {self.block}: no step runs' if self.block else ''))
 
+    def s3_log(self):
+        p = os.path.join(self.env.state, 's3_reads.jsonl')
+        if not os.path.exists(p): return []
+        with open(p, encoding='utf-8') as f: return [json.loads(x) for x in f]
+
+    def s3_lines(self): return list(dict.fromkeys(x.get('line', self.b.name) for x in self.s3_log()))
+
+    def s3_end(self):
+        """the vault lines open S3 for the reads of this run and for nothing else: they are marked as used, each one once"""
+        REG = lib.register()
+        for x in self.s3_lines():
+            if not lib.vault_used(x, REG): REG.vault_close(x)
+
     def steps(self):
+        last = None if self.b.s3 in (True, False) else [s for s, _ in self.b.steps if s in self.b.s3][-1:]
         for sid, fn in self.b.steps:
             p = os.path.join(self.ctx._ck, sid + '.pkl'); x = _load(p)
             if x is None:
@@ -441,23 +486,27 @@ class _Run:
                 self.say(f'step {sid} done ({s["wall_s"]} s, {s["cpu_s"]} s of CPU)')
             else: self.say(f'step {sid} kept from an earlier session')
             self.ctx.r[sid] = x['v']
+            if last == [sid]: self.s3_end()                       # after its checkpoint: a process that dies in between closes it at its next start
             if self.a.stop_after == sid: self.say(f'stopped after {sid} as asked'); return False
         return True
 
     def runtime(self):
-        s = list(self.st['steps'].values()); ses = self.st['sessions']; ses[-1].update(ended=utc(), wall_s=round(time.time() - self.t0, 1)); p = os.path.join(self.env.state, 's3_reads.jsonl')
-        s3 = [json.loads(x) for x in open(p, encoding='utf-8')] if os.path.exists(p) else []
+        s = list(self.st['steps'].values()); ses = self.st['sessions']; ses[-1].update(ended=utc(), wall_s=round(time.time() - self.t0, 1)); s3 = self.s3_log()
         return dict(batch=self.b.name, dry=self.world, steps=self.st['steps'], wall_minutes=round(sum(x['wall_s'] for x in s) / 60, 2), core_hours=round(sum(x['cpu_s'] for x in s) / 3600, 3),
                     note='finished steps only; the part of a step that was cut off is not counted', peak_rss_mb=_rss_mb(), workers=self.ctx.workers, sessions=ses, resumed=len(ses) > 1, earlier_runs=self.st['earlier'],
-                    s3_reads=s3, vault_line=lib.vault_line(self.b.name) if s3 else None, prereg_sha256=lib.sha256_file(lib.PREREG_FILE), run_ok_sha256=self.st['run_ok'], code=self.st['code'])
+                    s3_reads=s3, vault_line='; '.join(lib.vault_line(x) for x in self.s3_lines()) or None, prereg_sha256=self.st['prereg'], run_ok_sha256=self.st['run_ok'], code=self.st['code'])
 
     def result(self):
         if self.block: return Result(files={}, outcomes={}, summary=[f'{self.b.name}: {self.block}; {len(self.arms)} arms registered and archived, nothing was computed'], gate=dict(passed=False, blocked=self.block))
         with _captured(): return self.b.finish(self.ctx, dict(self.ctx.r))
 
     def publish(self, res):
-        """outputs, outcomes in the register, the vault closed, DONE last: every part can be repeated when the process dies in between"""
+        """outcomes in the register, the vault closed, outputs, DONE last. Everything is checked and computed before the first line is written, so
+        that afterwards only the machine can fail, and every part can be repeated by the same code when the process dies in between"""
         b, env, REG = self.b, self.env, lib.register()
+        if lib.check_prereg() != self.st['prereg']: raise RuntimeError('PREREG.md has changed since the run was started: put it and its hash back and start again')
+        h = code_hashes(b.script) if env.need_ok else self.st['code']; ch = sorted(k for k in set(h) | set(self.st['code']) if h.get(k) != self.st['code'].get(k))
+        if ch: raise RuntimeError(f"code files have changed while the run went on ({', '.join(ch)}): put them back and start again")
         live = {a.id for a in self.arms if not a.archived}
         if set(res.outcomes) != live: raise ValueError(f'outcomes and arms differ: missing {sorted(live - set(res.outcomes))}, unknown {sorted(set(res.outcomes) - live)}')
         if bad := [k for k, o in res.outcomes.items() if o.status not in STATUSES]: raise ValueError(f'unknown status for {bad}')
@@ -467,21 +516,26 @@ class _Run:
             if not str(d.get('id', '')).startswith(f'D-V12-{b.name}-'): raise ValueError(f'a deviation id is D-V12-{b.name}-<n> (2.14)')
         late = list(res.late_arms); _check_arms(Batch(b.name, b.b, b.script, late, [], None), late)
         files = {n: to_bytes(n, x) for n, x in res.files.items()}; lines = {a.id: _outcome_lines(a, res.outcomes.get(a.id)) for a in self.arms + late}       # every check before the first write
+        for i, x in lines.items():
+            for _, t, n, _ in x:
+                try: t is None or float(t); n is None or int(n)                # as the register will store them
+                except (TypeError, ValueError, OverflowError): raise ValueError(f'{i}: t or n is no number that the register can hold ({t!r}, {n!r})')
         if set(files) & {'arms.csv', 'gate.json', 'deviations.json', 'runtime.json', 'DONE.json', f'{b.name}.sha256'}: raise ValueError('a file of the batch has a name that the harness uses')
-        keys = {**self.st['keys'], **{a.id: _key(b, a, self.world) for a in late}}; _register(b, late, keys, [k for e in self.st['earlier'] for k in e['keys'].values()], self.world)
-        rows = []
+        lkeys = {a.id: _key(b, a, self.world) for a in late}; keys = {**self.st['keys'], **lkeys}; rows = []
         for a in self.arms + late:
-            for s, t, n, note in lines[a.id]: REG.update(keys[a.id], s, sr=t, n=n, note=note)          # a line that is already there is not written again (trials.add)
             o = res.outcomes.get(a.id); s, t, n, note = lines[a.id][-1]
             rows.append(dict(arm=a.id, family=a.family, name=a.name, kind=a.kind, block=a.block, status=s if a.archived else o.status, t=t, n=n, note=note, retest_of=a.retest_of, seen=a.seen, key=keys[a.id]))
-        used = os.path.exists(os.path.join(env.state, 's3_reads.jsonl'))
-        if used: REG.vault_close(b.name)                              # the line opens S3 for this run and for nothing else
         files.update({'arms.csv': to_bytes('arms.csv', rows), 'gate.json': to_bytes('gate.json', res.gate), 'deviations.json': to_bytes('deviations.json', res.deviations), 'runtime.json': to_bytes('runtime.json', self.runtime())})
         h = {n: hashlib.sha256(x).hexdigest() for n, x in sorted(files.items())}
+        self.st['late'] = lkeys; self.save(); _register(b, late, keys, [k for e in self.st['earlier'] for k in e['keys'].values()], self.world)
+        for a in self.arms + late:
+            for s, t, n, note in lines[a.id]: REG.update(keys[a.id], s, sr=t if t is not None and math.isfinite(t) else None, n=n, note=note)          # a line that is already there is not written again (trials.add)
+        self.s3_end()
         for n, x in files.items(): write_atomic(os.path.join(env.dir, n), x)
         write_atomic(os.path.join(env.dir, f'{b.name}.sha256'), ''.join(f'{s}  out/{b.name}/{n}\n' for n, s in h.items()))
         write_atomic(os.path.join(env.dir, 'DONE.json'), json.dumps(dict(batch=b.name, dry=self.world, utc=utc(), code_digest=self.st['digest'], files=h), indent=1) + '\n'); self.save()
         for s in res.summary: self.say(s)
+        if len(x := self.s3_lines()) > 1: self.say(f'S3 was read under {len(x)} vault lines, each of them counted: {", ".join(x)}')
         self.say(f'complete: {len(h)} files in {env.dir}')
 
 
@@ -495,7 +549,7 @@ def main(batch, argv=None, home=None):
     if not batch.name or not _NAME.match(batch.name): raise ValueError('a batch needs a simple name')
     run = None; syn = None
     try:
-        env = Env(batch, a.dry, a.to, home); ctx = Ctx(batch, env, a.dry, max(1, min(a.workers, 4)))
+        env = Env(batch, a.dry, a.to, home); ctx = Ctx(batch, env, a.dry, max(1, min(a.workers, MAX_WORKERS)))
         if env.real and (a.stop_after or a.keep): raise Refused('--stop-after and --keep belong to dry runs')
         run = _Run(batch, env, ctx, a); run.old_reg = lib._REG; run.lock = None; run.start()
         if not env.real:
@@ -529,7 +583,7 @@ def _list(batch):
         _check_arms(batch, batch.arms)
         for x in batch.arms: print(f'{x.id:16} {x.family:14} {x.kind:8} {"archived  " if x.archived else ""}{x.name}')
     for k, w in batch.worlds.items(): print(f'world {k}: {w.about}')
-    print('S3: ' + ('read inside ctx.s3 only' if batch.s3 else 'not read'), '| needs:', ', '.join(batch.needs) or 'nothing', '| steps:', ', '.join(s for s, _ in batch.steps))
+    print('S3: ' + ('not read' if not batch.s3 else 'read inside ctx.s3 only' + ('' if batch.s3 is True else f', in {", ".join(batch.s3)}')), '| needs:', ', '.join(batch.needs) or 'nothing', '| steps:', ', '.join(s for s, _ in batch.steps))
     print(json.dumps(dict(batch=batch.name, files=code_hashes(batch.script)), indent=1)); return 0
 
 

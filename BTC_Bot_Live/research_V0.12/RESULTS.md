@@ -27,3 +27,4 @@ By the rule of section 6 (at least 5% of days) MV1 is not run: "the policy does 
 
 - D-V12-TF0-1, D-V12-TF0-2 and the six keys of batch TF that no longer exist: see `BATCHES_OWNER_SESSION.md`. 1m is always a tie, by construction, and is not listed in `out/TF0/gate.json`; a later batch leaves it out itself.
 - During the run, for 43 seconds from 11:43:51 UTC, a helper of the owner's session wrote a later version of `v12_run.py` and `b_tf0.py` over the checked ones and put them back. The running process had loaded its code before that; `out/TF0/runtime.json` and the file hashes name the checked version, and nothing was written to the register meanwhile.
+- The register's note of TFB-2h and TFB-12h says only that they were not run. What was new in them against B7.5: the frame, and all hourly phases pooled.
