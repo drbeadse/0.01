@@ -37,6 +37,7 @@ GATES = dict(
     dq_entry=_g('שעון המחשב לא מדויק: אין כניסות חדשות', 'data', 'dq_entry'), sync_unconfirmed=_g('מצב הפקודות בבורסה לא אושר', 'exchange', 'sync'),
     # the risk authority, the allocator, the market state
     risk_block=_g('רשות הסיכון חוסמת כניסות', 'risk', 'risk'), risk_size=_g('רשות הסיכון: גודל מוקטן', 'risk', kind='cut'), risk_max_buy=_g('רשות הסיכון: תקרת קנייה', 'risk', kind='cut'),
+    cap_unknown=_g('תקרת החשיפה מוגדרת, והסכום שלה לכסף הזה עוד לא ידוע', 'risk'), cap_room=_g('אין מקום לקנייה מתחת לתקרת החשיפה', 'risk'),          # V0.11 S2B third fix round
     alloc_cap=_g('המקצה: תקרת המסלול', 'risk', kind='cut'), state_cash=_g('מצב השוק: נתח מהמזומן הפנוי', 'model', kind='cut'), size_cut=_g('הקטנת גודל (כמה סיבות יחד)', 'risk', kind='cut'),
     # the exchange and the budget
     exch_min=_g('מתחת למינימום של הבורסה', 'exchange'), exch_reject=_g('הבורסה דחתה את הפקודה', 'exchange'), api_budget=_g('תקציב הקריאות לבורסה נגמר לדקה', 'budget'), no_cash=_g('אין מספיק דולרים פנויים', 'budget'),
@@ -114,6 +115,7 @@ try:
 except Exception:          # the report never fails on the gate module (the gate codes then show as unregistered, as an old version's would)
     pass
 GATES.update(
+    gate_ctx=_g('שער לפני פקודה: בניית ההקשר שלו נכשלה (השורה בפרטים); קנייה מוחזקת רק כש-gate.safety אוכפת, יציאות ממשיכות', 'data', kind='note'),          # V0.11 S2B third fix round
     gate_na=_g('שער לפני פקודה: בדיקה שהספק שלה עוד לא קיים בגרסה הזו ("לא רלוונטי", לא עוברת בשקט)', 'rule', kind='note'),
     state_would=_g('(צל) מצבי המסחר: היה עובר מצב (הקטנה בלבד או עצור), רישום בלבד', 'risk', kind='would'),
     restart_budget_would=_g('(צל) תקציב ההפעלות מחדש נגמר: היה עובר להקטנה בלבד (יציאות ממשיכות)', 'data', kind='would'),
@@ -122,6 +124,8 @@ GATES.update(
     mon_terminal=_g('מעקב זמנים: פקודה שמוסיפה סיכון לא הגיעה למצב סופי בזמן (התראה)', 'exchange', kind='note'),
     mon_buy_after_halt=_g('מעקב זמנים: קנייה נשלחה אחרי עצירה בלי חידוש שלך (התראה)', 'risk', kind='note'),
     mon_decision_late=_g('מעקב זמנים: החלטת ליבה לא בוצעה בחלון שלה (התראה)', 'rule', kind='note'),
+    mon_core_stuck=_g('מעקב זמנים: הליבה לא הצליחה לחשב את עצמה יותר מ-5 דקות ואין יציאה שמחכה (התראה לבעלים)', 'rule', kind='note'),
+    late_target_would=_g('(צל) הערך של V7 להיום הגיע אחרי יעד מוחזק והוא נמוך יותר: מה הליבה הייתה מוכרת מיד', 'rule', kind='note'),
     mon_exit_blocked=_g('יציאות לעולם לא נחסמו: יציאה לא יצאה בזמן בלי סיבה פיזית (התראה לבעלים)', 'risk', kind='note'),
     mon_exit_attempts=_g('מעקב זמנים: יותר ניסיונות יציאה ממה שהקצב מסביר (התראה, לא חסימה)', 'exchange', kind='note'),
     mon_recon=_g('התאמה מול הבורסה: הרצוי שונה ממה שיש בבורסה יותר ממנה (התראה)', 'risk', kind='note'))
@@ -173,7 +177,7 @@ STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',
                 exit_early='נכנס ויצא מוקדם מדי', exit_late='נכנס ויצא מאוחר מדי', captured='נתפס')
 # the sentences of the versions before the codes (events and the missed report's reasons) -> the same codes, first match wins
-_TEXT = (('בדיקות הבטיחות של הצעד נכשלו', 'pause_guards'), ('מעגל הטעויות לא נקרא', 'lessons_error'), ('לא בוצע: התנודה הקצרה בכסף אמיתי כבויה', 'swing_needs_confirm'), ('ממתינה למשפט שלה', 'swing_needs_confirm'), ('רק עם safety.swing_real', 'swing_paper_only'), ('מתחת לסף', 'swing_below_theta'), ('האות ישן', 'swing_stale'),
+_TEXT = (('מתחת לתקרת החשיפה', 'cap_room'), ('תקרת החשיפה', 'cap_unknown'), ('בדיקות הבטיחות של הצעד נכשלו', 'pause_guards'), ('מעגל הטעויות לא נקרא', 'lessons_error'), ('לא בוצע: התנודה הקצרה בכסף אמיתי כבויה', 'swing_needs_confirm'), ('ממתינה למשפט שלה', 'swing_needs_confirm'), ('רק עם safety.swing_real', 'swing_paper_only'), ('מתחת לסף', 'swing_below_theta'), ('האות ישן', 'swing_stale'),
          ('המזומן שמור לקניית הטווח', 'swing_cash_reserved'), ('כלל A1', 'rule_a1_core0'), ('כלל A2', 'rule_a2_cap'), ('כלל D1', 'rule_d1_surprise'), ('קנייה ממתינה עד אחרי', 'event_window'),
          ('אין מספיק דולרים פנויים', 'no_cash'), ('תקציב הקריאות', 'api_budget'), ('מתחת למינימום של הבורסה', 'exch_min'), ('הבורסה דחתה', 'exch_reject'), ('הפקודה נדחתה', 'exch_reject'),
          ('לא מעגלים לפקודה', 'core_min_flip'), ('נצבר; יבוצע כשיגיע', 'core_gap_small'), ('הקנייה הוקטנה', 'size_cut'), ('הסכום הוקטן', 'size_cut'), ('רצפת הציפייה', 'halt_expect'), ('רשות הסיכון', 'risk_block'),

@@ -60,10 +60,13 @@ def late(mode='live', stop=False, enforce=None):
     def go(tg, day, dt): E.T[0] += dt; b.set_plan(pl(tg, day)); b.px_live = (E.P[0], E.T[0]); b._monitors_step(dict(mid=E.P[0], bid=E.P[0] * .9999, ask=E.P[0] * 1.0001, t=E.T[0]))
     b.st['core'].update(btc=round(.2 * 800. / 70000., 8), day='2027-01-14', target=.2, pending=False); go(.2, '2027-01-14', 10.)
     if stop: b.halt('manual', 'מבחן', cancel=False)
-    nt.sent.clear(); nt.critical_.clear(); go(.8, '2027-01-15', 10.); go(.8, '2027-01-15', 600.); early = len(nt.critical_) + len(nt.digest_)
+    # V0.11 S2A third fix round: this scenario never runs the core's own step, so after five minutes the watchdog also says, once, that the core does not
+    # compute itself (tests/test_v011_third.py, G10): that is not the late decision's message, and it is left out here
+    late_ = lambda: [x for x in nt.critical_ if 'לא הצליחה לחשב' not in x[1]]
+    nt.sent.clear(); nt.critical_.clear(); go(.8, '2027-01-15', 10.); go(.8, '2027-01-15', 600.); early = len(late_()) + len(nt.digest_)
     go(.8, '2027-01-15', float(b._wait_h()) * 3600 + 6 * 3600 + 60); go(.8, '2027-01-15', 60.)
     d = f'{b.dir}/blocks'; L = [json.loads(x) for f in sorted(os.listdir(d)) for x in open(f'{d}/{f}', encoding='utf-8')] if os.path.isdir(d) else []
-    return dict(rows=[(r['code'], r.get('kind')) for r in L if r['code'] == 'mon_decision_late'], critical=nt.critical_, digest=nt.digest_, early=early)
+    return dict(rows=[(r['code'], r.get('kind')) for r in L if r['code'] == 'mon_decision_late'], critical=late_(), digest=nt.digest_, early=early)
 
 
 def executor(enforce=None):

@@ -61,6 +61,10 @@ ENFORCE = {
                    'מעקב אחרי הפקודות לאורך זמן: כל פקודה שמוסיפה סיכון מסתיימת בזמן, אין קנייה אחרי עצירה עד שתחדש, כל החלטה של הליבה מבוצעת בחלון שלה, '
                    'ו"יציאות לעולם לא נחסמו": שומר שמוכיח שכל יציאה של הליבה יצאה בזמן, מול היעד שהיא עצמה חישבה לאחרונה (ניסיון ראשון בתוך 2 צעדים, ניסיון חי כל N_exit דקות, הושלמה בתוך T_exit), '
                    'והתאמה מול הבורסה (רצוי מול מה שיש בפועל). בצל: התראות ורישום בלבד, שום פקודה לא משתנה'),
+    'late_target': (('off', 'shadow', 'on'), 'shadow', False, 'הליבה לוקחת יעד פעם אחת ביום ההחלטה, גם כשהיעד שלקחה היה יעד מוחזק (V0.10)',
+                    'יעד שהגיע מאוחר באותו יום: כשהליבה לקחה בבוקר יעד מוחזק (נתוני on-chain ישנים), והערך של V7 לאותו יום הגיע אחר כך והוא נמוך יותר. בצל: נרשם מה הייתה מוכרת '
+                    'ומתי, והיא מחכה ליום הבא כמו היום. on (רק בלחיצה שלך): לוקחת את היעד הנמוך מיד. יעד גבוה יותר לא נלקח אף פעם מוקדם, ויעד שהאלוף או ההחלטה האחת שינו '
+                    'מחכה ליום הבא כמו קודם'),
     'phone': (('off', 'shadow', 'on'), 'shadow', True, 'אין פקודות נכנסות מטלגרם',
               'פקודות מהטלפון (טלגרם), רק מהצ\'אטים שברשימה: /status עונה מצב (קריאה בלבד); /kill = כפתור העצירה של היום (עצירה ידנית וביטול קניות הבוט). '
               'בצל /kill נרשם ונענה "לא הופעל"; on רק בלחיצה שלך. שום פקודה לא מעלה סיכון, ו-/stopentry והכפתורים החדשים ממתינים להחלטה C9a'),
@@ -202,6 +206,10 @@ PARAMS = {
     'flow.turnover_k_lots': ('float', 4., 0., 1000., 'תקרת המחזור היומי: כמה מנות מינימום מעבר למוסבר', 'M5 (c) k_lots (PREREG; no design value: 4 [?])'),
     'headroom.grace_s': ('float', 300., 0., 7200., 'השומר: כמה שניות אחרי שהמבצע סיים את הסנכרון הראשון לפני שפקודה בלי רישום נחשבת', 'M6 (default 5 minutes [?])'),
     'headroom.apply_s': ('float', 120., 10., 3600., 'השומר: כמה שניות המבצע מקבל ליישם דרישה לפני שהשומר מבטל קניות בעצמו', 'M6 (2 minutes)'),
+    # V0.11 stage 2, the third fix round of S2A and S2B: the owner's cap (live.safety.cap_unknown_waits, cap_core_first)
+    'cap.decision_max_s': ('float', 600., 60., 3600., 'תקרת החשיפה: מאיזה גיל (שניות) החלטה של רשות הסיכון כבר לא נחשבת אמירה על התקרה עכשיו (בדיקה 9 והמרווח, במתגים שלהן)', 'M6 / D9.5 (two bars, the owner session 2026-12-24)'),
+    'cap.ask_s': ('float', 30., 5., 600., 'תקרת החשיפה: כל כמה שניות לכל היותר המבצע מבקש החלטה חדשה כשהסכום של התקרה לא ידוע (הבקשה הראשונה מיד)', 'M6 (no design value; 30 s [?])'),
+    'cap.core_wait_s': ('float', 120., 0., 900., 'תקרת החשיפה: כמה שניות לכל היותר פקודה של הליבה ממתינה לאישור הביטול של קניית הטווח שהיא קודמת לה', 'M6 (no design value; 120 s = S0-10 lost [?])'),
     # V0.11 stage 2, batch S2C (B4). M8: the transit bound is the exchange's own window for an order's timestamp (30 s, trade.cex.io/docs) plus room for a
     # clock that is off; the exit's wait is S0-10's lost threshold; both uncalibrated until their pre-registered tests (REL-H8V, PAT-H12V) ran
     'send.transit_s': ('float', 60., 30., 900., 'שליחה חוזרת: כמה שניות אחרי השליחה פקודה עוד יכולה להגיע לבורסה (הבורסה דוחה פקודה שחותמת הזמן שלה בת יותר מ-30 שניות); רק אז "לא נמצאה" פירושו שאינה', 'D8.4 (transit bound); CEX.IO docs: a 30,000 ms timestamp window'),
@@ -269,7 +277,7 @@ LIVE_ENUM = {'quote_policy': (('current', 'inside_peg'), None, False), 'loss_sto
              'hv_buy_shadow': (('off', 'shadow'), None, False), 'hv_soft_gate': (('off', 'shadow'), None, False)}
 # boolean live switches whose ON state can deny or delay an entry (the rest only record, fix a measurement, or protect an exit)
 LIVE_DENY = {'plan_max_age_s', 'px_max_age_s', 'swing_needs_confirm', 'lab_needs_confirm', 'twin_guard', 'risk_gate', 'lessons_gate', 'alloc_gate', 'dq_clock_entry_only',
-             'resume_needs_kind', 'mode_halt_pending', 'core_v006', 'core_room_open_buys', 'kill_switch', 'hv_test_gate', 'state_unreadable_halt', 'wal_place', 'lost_hold', 'state_gen_hold', 'one_gate',
+             'resume_needs_kind', 'mode_halt_pending', 'core_v006', 'core_room_open_buys', 'cap_all_sleeves', 'cap_core_first', 'cap_unknown_waits', 'kill_switch', 'hv_test_gate', 'state_unreadable_halt', 'wal_place', 'lost_hold', 'state_gen_hold', 'one_gate',
              'twin_entry_always', 'fit_min', 'plan_parts_gate', 'guards_failclosed', 'hv_reserve', 'hv_reserve_band', 'sync_gate', 'sync_isolate', 'cap_min_floor', 'old_fill_guard',
              'net_orders', 'churn_alert', 'manual_sell_free', 'daycap_sell_rejects', 'halt_phrases', 'dq_pause', 'no_min_flip'}
 # switches whose ON state raises risk (turning them on needs the reason, not turning them off)

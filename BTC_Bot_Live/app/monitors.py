@@ -42,7 +42,7 @@ def min_qty(px, base_min=LOT, quote_min=10.):
 
 
 # ---------------------------------------------------------------- the exit watchdog (0.3-3 bounds)
-def exit_check(W, now, step_s, wanted, live, new_attempt, marketable, done, physical=None, hold=None, n_exit_min=None, t_exit_min=None, maker_age_s=None, maker_s=None):
+def exit_check(W, now, step_s, wanted, live, new_attempt, marketable, done, physical=None, hold=None, n_exit_min=None, t_exit_min=None, maker_age_s=None, maker_s=None, old=False):
     """one step of the watchdog for one exit (W: its plain-dict state, kept by the caller). wanted: the books want this exit now; live: an
     attempt of it rests or is in flight at the venue; new_attempt: an attempt was sent since the last step (True, or how many: the caller
     counts orders by their ids, never by comparing clock reads); marketable: that attempt (or the live one) crosses (an urgent exit, the IOC
@@ -50,7 +50,9 @@ def exit_check(W, now, step_s, wanted, live, new_attempt, marketable, done, phys
     (recorded, not a page while it holds). maker_age_s / maker_s: how long the exit's non-urgent chase has been in its maker-first phase,
     and the chase's own bound for it (chase_max_hours); None when there is no such chase or no bound (limit-only is the owner's choice).
     Returns a list of findings [(kind, why)], kind 'page' or 'held'.
-    A live attempt is an attempt that was sent (an order resting since before the watch began counts as the first attempt); "2 steps"
+    A live attempt is an attempt that was sent (an order resting since before the watch began counts as the first attempt; old: every live one was
+    sent before this exit was sized: it counts from the exit's second step, so the last order of the exit before it, which ends in the step where
+    this one starts, is not this one's attempt); "2 steps"
     are steps that ran: the step counters beside the times, so a slow step (longer than poll_sec) is never read as two; while a physical
     reason or a stage-0 hold applies the clocks stand still (the time under it is not the exit's)."""
     ne = float(n_exit_min if n_exit_min is not None else P['n_exit_min']) * 60.; te = float(t_exit_min if t_exit_min is not None else P['t_exit_min']) * 60.
@@ -58,12 +60,13 @@ def exit_check(W, now, step_s, wanted, live, new_attempt, marketable, done, phys
     if not wanted or done:
         if W.get('t_want') is not None: W.clear()
         return out
-    if W.get('t_want') is None: W.update(t_want=now, t_first=None, t_mkt=None, t_live=None, paged=[], attempts=0, n_want=0, n_idle=0, t_prev=now)
+    fresh = W.get('t_want') is None
+    if fresh: W.update(t_want=now, t_first=None, t_mkt=None, t_live=None, paged=[], attempts=0, n_want=0, n_idle=0, t_prev=now)
     else: W['n_want'] = int(W.get('n_want') or 0) + 1; W['n_idle'] = int(W.get('n_idle') or 0) + 1
     dt = max(now - float(W.get('t_prev') if W.get('t_prev') is not None else now), 0.); W['t_prev'] = now
     n_new = (1 if new_attempt else 0) if isinstance(new_attempt, bool) else max(int(new_attempt or 0), 0)
     if n_new: W['attempts'] = int(W.get('attempts') or 0) + n_new
-    if (n_new or live) and W.get('t_first') is None: W['t_first'] = now; W['attempts'] = max(int(W.get('attempts') or 0), 1)
+    if (n_new or (live and not (old and fresh))) and W.get('t_first') is None: W['t_first'] = now; W['attempts'] = max(int(W.get('attempts') or 0), 1)
     if live or n_new: W['t_live'] = now; W['n_idle'] = 0
     if marketable and W.get('t_mkt') is None and (live or n_new): W['t_mkt'] = now
     if physical or hold:
@@ -144,13 +147,15 @@ def core_ref(D, S, now, pending=False, want_now=None, plan_s=None):
 
 
 def core_exit(ref, cb, lot, tol, done=None):
-    """does the core want an exit now: (wanted, how much BTC is left to sell, done). Against the plan's target: more than its band (or a lot) above
-    it. Against the core's own sizing: only when its answer was to sell, from that moment until what is left of that sale is under the
+    """does the core want an exit now: (wanted, how much BTC is left to sell, done). Against the plan's target: the core's own answer to it now
+    (ref['ans'], ref['to']) is to sell; without that answer, more than its band (or a lot) above it. Against the core's own sizing: only when its answer was to sell, from that moment until what is left of that sale is under the
     exchange's minimum (the chase's own end); once reached it is done for good (done: the sizing's time), so a price that moves later
     cannot reopen it. An answer 'no trade' (its band, no-flip, the minimum) or a buy wants no exit."""
     if ref is None: return False, 0., done
     if ref['src'] == 'plan':
-        x = float(cb) - ref['want']; return x > float(tol), x, done
+        # V0.11 S2A third fix round: with the core's own answer to that target (LiveBot._core_answer: its band, no-flip, rounding), only when it is to sell
+        if ref.get('ans') is None: x = float(cb) - ref['want']; return x > float(tol), x, done
+        return (ref['ans'] == 'sell', float(cb) - ref['to'], done) if ref['ans'] == 'sell' else (False, 0., done)
     if ref['ans'] != 'sell' or ref['to'] is None: return False, 0., done
     x = float(cb) - ref['to']
     if x <= float(lot) * (1 + 1e-6): done = ref['t']

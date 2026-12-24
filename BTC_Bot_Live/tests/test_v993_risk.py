@@ -57,8 +57,9 @@ o = dec(a, [x, y], px=17500.)                     # 350 + 1000: -32.5%, between 
 check('2 back to -32.5% (still below -30%): the block stays', all(v['block_entries'] for v in o['accounts'].values()), o['groups'])
 o = dec(a, [x, y], px=22500.)                     # 450 + 1000: -27.5%
 check('2 back above -30%: the block ends by itself', not any(v['block_entries'] for v in o['accounts'].values()) and not o['groups']['live']['blocked_dd'], o['groups'])
+# acct and money (V0.11 S2B third fix round): records too, for which account and which money (paper or real, since when) the decision was made
 # cap_set (V0.11 S2B second fix round): a record, whether an owner's cap is set at all; beside a cap the decision says cap_usd and btc too, the numbers it used
-check('2 it never sells: a decision has no field that asks for a sale or a bigger size', all(set(v) <= {'v', 'group', 'block_entries', 'why', 'size_factor', 'max_buy_usd', 'dd_pct', 'warn', 'cycle_id', 't', 'cap_set'} for v in o['accounts'].values()), o['accounts'])
+check('2 it never sells: a decision has no field that asks for a sale or a bigger size', all(set(v) <= {'v', 'group', 'block_entries', 'why', 'size_factor', 'max_buy_usd', 'dd_pct', 'warn', 'cycle_id', 't', 'cap_set', 'acct', 'money'} for v in o['accounts'].values()), o['accounts'])
 
 # ---- 3. flow-adjusted: a withdrawal is not a loss
 a, msgs = RA(); x = FB('main', usd=1000.)
@@ -152,6 +153,8 @@ check('8 size_factor 0.5: the core buy is half', abs(core_buy_usd(dict(size_fact
 check('8 max_buy_usd 100: the core buy is at most 100$', 0 < core_buy_usd(dict(max_buy_usd=100.)) <= 100.01, core_buy_usd(dict(max_buy_usd=100.)))
 for junk in ('block', ['x'], 5, None, dict(size_factor='abc'), dict(size_factor=float('nan')), dict(size_factor=7.), dict(max_buy_usd='a'), dict(max_buy_usd=1e12), dict(block_entries='yes please')):
     v = core_buy_usd(junk)
+    # V0.11 S2B third fix round (live.safety.cap_unknown_waits): an amount that cannot be read is a cap that is not known, so the buy waits; with the switch off as before
+    if isinstance(junk, dict) and junk.get('max_buy_usd') == 'a': check('8 a cap whose amount cannot be read: the buy waits (with cap_unknown_waits off it went whole)', v == 0. and core_buy_usd(junk, safety=dict(cap_unknown_waits=False)) == base, v); continue
     ok = v == base if not (isinstance(junk, dict) and junk.get('block_entries')) else v <= base
     check(f'8 a broken risk field {str(junk)[:30]!r}: never a bigger buy (base {base})', ok and v <= base, v)
 check('8 safety.risk_gate false: the field is ignored', core_buy_usd(BLOCK, safety=dict(risk_gate=False)) == base)

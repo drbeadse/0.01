@@ -148,7 +148,9 @@ class Authority:
             changes = []
             # V0.11 S2B second fix round (M6), records beside max_buy_usd, which stays what it was: cap_set: is a cap below the physical limit set in the
             # settings (True with max_buy_usd None = a cap is set and this account's share is not known: no balance yet); btc: the BTC this decision
-            # counted for the account (the exchange's total), so the executor counts what it bought since from there
+            # counted for the account (the exchange's total), so the executor counts what it bought since from there. V0.11 S2B third fix round: acct,
+            # money: whose money this decision was made for (the row's key: the account's mode and when it started): a decision made on the paper
+            # balance says nothing of the real one, and the executor uses each for its own money only
             cap_on = float(self.C('max_btc_exposure_pct')) / 100. < 1. or float(self.C('max_btc_usd') or 0) > 0
             for gname in ('live', 'shadow'):
                 gr = [r for r in rows if r.get('group') == gname]
@@ -194,13 +196,13 @@ class Authority:
                         blk = True; why.append(f"החשבון מחזיק {r['eq'] / E * 100:.0f}% מההון של כל החשבונות (מותר עד {shp:.0f}%)")
                     if on_demand and r.get('plan_at') is not None and float(self.C('plan_max_age_s') or 0) > 0 and now - float(r['plan_at']) > float(self.C('plan_max_age_s')):
                         blk = True; why.append(f"התוכנית של החשבון ישנה ({(now - float(r['plan_at'])) / 60:.0f} דקות)")
-                    out['accounts'][r['name']] = clamp_decision(dict(v=1, group=gname, block_entries=blk, why=why, size_factor=sf, max_buy_usd=mbu, dd_pct=round(ddp, 2), warn=bool(warn), cycle_id=cycle_id, t=round(now), cap_set=cap_on,
+                    out['accounts'][r['name']] = clamp_decision(dict(v=1, group=gname, block_entries=blk, why=why, size_factor=sf, max_buy_usd=mbu, dd_pct=round(ddp, 2), warn=bool(warn), cycle_id=cycle_id, t=round(now), cap_set=cap_on, acct=r['name'], money=r.get('key'),
                                                                      **({} if capa is None else dict(cap_usd=round(capa, 2))), **({} if capa is None or _num(r.get('btc')) is None else dict(btc=round(float(r['btc']), 8)))))
             for r in rows:            # an account outside both groups (off, read-only) gets the real-money group's verdict, so turning it on cannot skip it
                 if r['name'] not in out['accounts']:
                     g = out['groups'].get('live') or {}
                     out['accounts'][r['name']] = clamp_decision(dict(v=1, group=None, block_entries=bool(g.get('blocked_dd')), why=['ירידה מהשיא בחשבונות האמיתיים'] if g.get('blocked_dd') else [],
-                                                                     size_factor=1., max_buy_usd=None, dd_pct=g.get('dd_pct'), warn=bool(g.get('warn')), cycle_id=cycle_id, t=round(now), cap_set=cap_on))
+                                                                     size_factor=1., max_buy_usd=None, dd_pct=g.get('dd_pct'), warn=bool(g.get('warn')), cycle_id=cycle_id, t=round(now), cap_set=cap_on, acct=r['name'], money=r.get('key')))
             self.st['last'] = out; self._save()
             sig = json.dumps({k: (v['block_entries'], v['size_factor'], None if v['max_buy_usd'] is None else round(v['max_buy_usd'], 0), v['why']) for k, v in out['accounts'].items()}, sort_keys=True, ensure_ascii=False)
             if sig != self.st.get('sig') or changes:

@@ -490,7 +490,9 @@ def audit_one(bal, opn, tk, pub, orders, now, grace=300., started=None, stale_s=
         if nm != 'acct': continue                     # the venue shows the account's exposure only: the account-wide cap is the one it can audit
         cap = _num(c.get('cap_usd')); mo = _num(c.get('mo_usd')) or 0.; ep = _num(c.get('expl_usd'))
         if cap is None: continue
-        ep_ = (ep or 0.) * k + float(pub.get('ext_btc') or 0.) * mid
+        # V0.11 S2B third fix round: the explained amount is cut at the owner's cap here too, whatever the executor wrote; only what it says was explained before
+        # and is still there (kept_usd: BTC bought inside the cap whose price rose since, and the owner's own lot) may stand above it
+        ep_ = min((ep or 0.) * k, max(cap, (_num(c.get('kept_usd')) or 0.) * k)) + float(pub.get('ext_btc') or 0.) * mid
         out['caps'][nm] = dict(cap_usd=cap, mo_usd=mo, expl_usd=round(ep_, 2))
         if exp >= cap - mo - 1e-9 and exp > ep_ + lot + 1e-9: out['findings'].append(dict(kind='headroom', cap=nm, exposure_usd=round(exp, 2), cap_usd=cap, mo_usd=mo, expl_usd=round(ep_, 2)))
     bt = _num(pub.get('booted_t'))

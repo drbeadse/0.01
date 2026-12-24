@@ -332,8 +332,9 @@ def _align(O, N):
 
 def match_docs(old, cur):
     """V0.11 S2B second fix round: which document of the last reading is which of this one. old, cur: {key: dict(title, date, intro)}, the key the title
-    and its number on the page. Matched by title and first sentence, then by order among equals (_align); a document whose title is alone on
-    both sides is itself also when its first sentence changed. Until this round the number on the page decided, so one document added or removed in
+    and its number on the page. Matched by title and first sentence, then by order among equals (_align: which of them is still there); a document
+    whose title is alone on both sides is itself also when its first sentence changed. A new date is claimed only of a document its title, or its
+    title and first sentence, name alone on both sides (third fix round). Until this round the number on the page decided, so one document added or removed in
     the middle of a page whose documents share a title made every later one 'updated', some of them back to an older date. Returns (pairs [(old,
     new)], only old, only new, unclear [dict(title, was, now)]): unclear names a title whose documents cannot be told apart this time."""
     def by(D):
@@ -348,10 +349,12 @@ def match_docs(old, cur):
             Ot, Nt = [x for x in O if str(x.get('intro') or '') == t], [x for x in N if str(x.get('intro') or '') == t]
             if t not in both: o_ += Ot; n_ += Nt; continue
             p, a, b, ok = _align(Ot, Nt)
-            if ok: pairs += p; gone += a; new += b
+            # third fix round: among documents with the same title and the same first sentence a new date on one is no more an update than one removed and one added
+            if ok and (len(Ot) == len(Nt) == 1 or all(x.get('date') == y.get('date') for x, y in p)): pairs += p; gone += a; new += b
             else: bad = True
-        # the ones whose first sentence is on one side only: one of each is a document whose first sentence changed; more than that cannot be told apart
-        if len(o_) == 1 and len(n_) == 1: pairs.append((o_[0], n_[0]))
+        # the ones whose first sentence is on one side only: with the title alone on both sides it is the document itself, its first sentence changed. Else (third
+        # fix round) one removed and one added look the same as one rewritten: no date is claimed, the title is said to be unclear
+        if len(O) == 1 and len(N) == 1 and o_ and n_: pairs.append((o_[0], n_[0]))
         elif o_ and n_:
             p, a, b, _ = _align(o_, n_); bad = bad or bool(a or b) or any(x.get('date') != y.get('date') for x, y in p)
         else: gone += o_; new += n_

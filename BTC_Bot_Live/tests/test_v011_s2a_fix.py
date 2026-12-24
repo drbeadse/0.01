@@ -280,7 +280,7 @@ def watchdog_bot():
         for _ in range(4): E.comp(E.plan); E.LOW[0] = E.P[0] * .99; E.step(1)
         b._core = lambda q: None; b._chases = lambda q: None
         E.plan['twin']['core_target'] = .2; E.plan['twin']['decision_day'] = '2027-02-04'
-        for i in range(16):
+        for i in range(18):                                                      # the first two are stamped before the exit's own sizing: they are not attempts of it (third fix round)
             b.st['orders'][f'blcoX{i}'] = dict(cid=f'blcoX{i}', sleeve='core', side='sell', qty=.001, filled=0., final=True, status='cancelled', placed=E.T[0], tif=tif, rest=rest, price=E.P[0])
             E.comp(E.plan); E.step(1)
         return [x for x in blocks(b) if x['code'] == 'mon_exit_attempts'], (b.st['mon'].get('exit') or {})
@@ -1155,9 +1155,9 @@ def phone_stranger():
     out = dict(stranger_waits=find([msg(9, 666)]), both=find([msg(8, 111), msg(9, 666)]), old_seen=find([], dict(chat='666', t=now)), own_seen=find([msg(9, 666)], dict(chat='111', t=now)), stale=find([], dict(chat='111', t=now - 90000)),
                second=find([msg(8, 222), msg(9, 666)], allow=['111', '222']), named=find([msg(8, 5, username='owner'), msg(9, 666, username='x')], allow=['@owner']), new_token=find([msg(9, 777)], token=tok2), new_seen=find([], dict(chat='111', t=now), token=tok2),
                first=find([msg(9, 777)], chat=''), off=find([msg(9, 666)], phone='off'), off_seen=find([], dict(chat='111', t=now), phone='off'))
-    want = dict(stranger_waits=None, both='111', old_seen=None, own_seen='111', stale=None, second='222', named='5', new_token='777', new_seen=None, first='777', off='666', off_seen=None)
+    want = dict(stranger_waits=None, both='111', old_seen=None, own_seen='111', stale=None, second='222', named='5', new_token=None, new_seen=None, first='777', off=None, off_seen=None)
     check('Q5. the setup with the chat left blank, for the bot the phone already reads: only a chat on the list is taken (the owner\'s waiting message, not the stranger\'s later one; the last chat the '
-          'loop kept, 24 hours; a stranger an older version kept is not taken; any listed chat, also by its @name); for a new token, a first setup or with enforce.phone off as before (F4)', out == want, {k: (out[k], want[k]) for k in want if out[k] != want[k]})
+          'loop kept, 24 hours; a stranger an older version kept is not taken; any listed chat, also by its @name), also for a new token and with enforce.phone off (the third fix round of S2B: the list is used whenever it is not empty); for a first setup, with an empty list, as before (F4)', out == want, {k: (out[k], want[k]) for k in want if out[k] != want[k]})
     # Q6 end to end: the owner writes, a stranger writes after him, both read by the loop; the owner opens the card again and leaves the chat blank
     E.conf['enforce']['phone'] = 'shadow'; E.conf.update(telegram_token=tok, telegram_chat_id='111'); E.conf.pop('telegram_allow_chats', None); E.PHONE.st.pop('seen', None); E.PHONE.st['offset'] = 0
     M['updates'] = [dict(update_id=50, message=dict(chat=dict(id=111), text='hello'))]; E.phone_tick(); M['updates'].append(dict(update_id=51, message=dict(chat=dict(id=666), text='/status'))); E.phone_tick(); n0 = len(sent)

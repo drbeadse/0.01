@@ -109,7 +109,8 @@ def every_reason():
     """(name, order, context) of one order for every place of pretrade.check that raises a reason, and for a fault inside each check"""
     E_ = lambda **k: dict(core=dict(dict(buy=.004, sell=.004, decision='d1'), **k)); L = []
     def a(nm, o=None, **k): L.append((nm, order(**(o or {})), ctx0(**k)))
-    a('pair', dict(pair='ETH-USD')); a('no quantity', dict(qty=0.)); a('context', ctx_error='x'); a('no price', dict(price=None), px=None)
+    a('pair', dict(pair='ETH-USD')); a('no quantity', dict(qty=0.)); a('context', ctx_error='x'); a('the cap is not known', cap_missing='x'); a('sell: the context failed', dict(side='sell'), **dict(SELL, ctx_error='x', books=None));          # (S2B third fix round: check 9 fails closed under its own switch; a sell whose books were not read goes)
+    a('no price', dict(price=None), px=None)
     a('input', inputs=dict(balance=dict(fn=lambda: (None, 1.8e9), max_age_s=300., key='usd', kind='num')))
     a('precision', dict(qty=.0010000049)); a('minimum', dict(qty=.00005)); a('market buy', dict(otype='Market')); a('market sell', dict(otype='Market', side='sell'), **SELL)
     a('test size', dict(sleeve='test', qty=.003, decision=None))
@@ -133,7 +134,7 @@ def every_reason():
     a('fault: safety', inputs=BOOM); a('fault: exch', lim=dict(lim(), lot=1e-320)); a('fault: state', state=BAD); a('fault: plan', parts_bad=BOOM); a('fault: side', explained=E_(max_order=.001), order_cap_x='x'); a('fault: size and settle', books=BOOM)
     a('fault: cash', fee='x'); a('fault: exposure', cap_room_usd=100., cap_inflight_usd='x'); a('fault: headroom', headroom=dict(caps=BOOM, of={'core': ['acct:core']})); a('fault: collar', collar=dict(ok=True)); a('fault: flow', flow=dict(tripped=None, turnover=BOOM))
     a('fault: intent', intent=dict(id='i1', live=5)); a('fault: envelope', env=BAD); a('fault: venue', open_n=20, open_cap='x'); a('fault: clock', clock_off_s=8., clock_deny_s='x'); a('fault: test', dict(sleeve='test', decision=None), test_cap_x='x')
-    a('fault: sell', dict(side='sell'), **dict(SELL, books=BOOM)); a('fault: exit collar', dict(side='sell'), **dict(SELL, collar=dict(ok=True)))
+    a('fault: sell', dict(side='sell'), **dict(SELL, min_buffer='x')); a('sell: the books raise', dict(side='sell'), **dict(SELL, books=BOOM)); a('fault: exit collar', dict(side='sell'), **dict(SELL, collar=dict(ok=True)))
     return L
 
 
@@ -208,7 +209,7 @@ def reason_exhaustive():
             (v, r, _, _), g = answer(o, c, mx)
             if v is not None and (mx['gate.' + r[1]] != 'on'): blame.append((nm, r))
     faults = {nm: (g['codes'] or g['notes']) for nm, (_, g) in base.items() if nm.startswith('fault')}
-    f_ok = all(any(x[0] == 'G_SAFETY_INPUT' and 'שגיאה בשער' in x[1] for x in v) for v in faults.values()); sells = {nm: base[nm][0][0] for nm, o, c in L if o['side'] == 'sell' and nm.startswith(('fault', 'exit re', 'exit at 20', 'exit at the', 'sell: cut', 'sell: lot'))}
+    f_ok = all(any(x[0] == 'G_SAFETY_INPUT' and 'שגיאה בשער' in x[1] for x in v) for v in faults.values()); sells = {nm: base[nm][0][0] for nm, o, c in L if o['side'] == 'sell' and nm.startswith(('fault', 'exit re', 'exit at 20', 'exit at the', 'sell: cut', 'sell: lot', 'sell: the'))}
     check(f'O2. every reason the gate can raise ({len(L)} orders reach all {len(sites)} places that raise one and a fault inside each check; {len(own)} owners): moving any of the 16 sub-switches or the six '
           f'mechanisms\' keys from off to shadow changes no answer, with every other switch on, off, or mixed, alone and with a second finding beside it ({n} pairs): the same reason, the same cut, the same '
           'order cancelled first; an order is held only by a check whose own switch is on',
@@ -368,7 +369,7 @@ def room_parts():
     def room(chase=None): r = b._core_room(mid, chase=chase); return None if r is None else (round(r[0], 1), round(r[1], 1))
     r = {}; base = 500. - h; ask = lambda sl='core': round(b._entry_usd(sl, 450.)[0], 1)
     E.plan['risk'] = risk(); b.set_plan(E.plan); r['nothing open'] = room(); z = [ask()]
-    put('h1', 'harvest', 60., filled=20. / mid); r['a ladder buy of 60, 20 of it filled'] = room(); z += [ask(), ask('manual')]; b.cfg['safety'] = dict(b.cfg.get('safety') or {}, core_room_open_buys=False); z.append(ask()); b.cfg['safety'].pop('core_room_open_buys')
+    put('h1', 'harvest', 60., filled=20. / mid); r['a ladder buy of 60, 20 of it filled'] = room(); z += [ask(), ask('manual')]; b.cfg['safety'] = dict(b.cfg.get('safety') or {}, core_room_open_buys=False); z.append(ask()); b.cfg['safety'] = dict(cap_all_sleeves=False); z.append(ask('manual')); b.cfg['safety'].pop('cap_all_sleeves')
     put('m1', 'manual', 30., stop=True, filled=10. / mid); r['and a stop buy of 30 of the owner, at full size'] = room()
     b.st['chases']['k1'] = dict(id='k1', sleeve='core', side='buy', qty=.001, filled=0., start=E.T[0]); put('c1', 'core', 50., chase='k1'); r['the core\'s own live chase'] = (room(), room('k1'))
     put('c2', 'core', 25., chase='gone'); r['a core buy of a chase that is over'] = room('k1')
@@ -379,8 +380,8 @@ def room_parts():
     b.cfg['safety'] = dict(b.cfg.get('safety') or {}, risk_gate=False); E.plan['risk'] = risk(); b.set_plan(E.plan); r['risk gate off'] = room(); b.cfg['safety'].pop('risk_gate')
     n = lambda x: round(base - x, 1); near = lambda a, b_: a is not None and abs(a[0] - b_) < .15
     check('K2. what the core may still buy under a cap of 500 USD: the cap less the BTC held, less the unfilled rest of every other sleeve\'s open buy (a stop buy at full size), less a buy S0-10 still holds as lost, once; '
-          'never its own order, but a core buy left by a chase that is over counts (it can still fill beside the new one); a sell counts for nothing; what was bought since the decision comes off too; with no cap, or the risk gate off, there is no such number. The core\'s sizing asks for that much (of 450 USD wanted), any other sleeve\'s and the core\'s with the switch off for the whole room',
-          all(abs(x - y) < .15 for x, y in zip(z, (n(0), n(40), n(0), n(0)))) and near(r['nothing open'], n(0)) and near(r['a ladder buy of 60, 20 of it filled'], n(40)) and near(r['and a stop buy of 30 of the owner, at full size'], n(70)) and all(near(x, n(70)) for x in r['the core\'s own live chase'])
+          'never its own order, but a core buy left by a chase that is over counts (it can still fill beside the new one); a sell counts for nothing; what was bought since the decision comes off too; with no cap, or the risk gate off, there is no such number. The core\'s sizing asks for that much (of 450 USD wanted), the core\'s with the switch off for the whole room; any other sleeve\'s asks for that much too since the third fix round (live.safety.cap_all_sleeves, off: the whole room)',
+          all(abs(x - y) < .15 for x, y in zip(z, (n(0), n(40), n(40), n(0), n(0)))) and len(z) == 5 and near(r['nothing open'], n(0)) and near(r['a ladder buy of 60, 20 of it filled'], n(40)) and near(r['and a stop buy of 30 of the owner, at full size'], n(70)) and all(near(x, n(70)) for x in r['the core\'s own live chase'])
           and near(r['a core buy of a chase that is over'], n(95)) and near(r['a lost buy, once'], n(135)) and r['a sell counts for nothing'] == r['a lost buy, once'] and near(r['30 bought since the decision'], n(165)) and r['no cap'] is None and r['risk gate off'] is None, (round(base, 1), z, r))
 
 
@@ -530,9 +531,9 @@ def same_titles():
           r['gone'][0] == ([], [], [(P_, 'BETA', '2026-04-02'), (C_, 'BETA', '2026-04-02')], []) and r['added'][0] == ([], [(P_, 'OMEGA', '2026-12-10'), (C_, 'OMEGA', '2026-12-10')], [], []) and r['moved'][0] is None
           and r['date'][0] == ([(P_, 'GAMMA', '2025-05-03', '2026-12-11')], [], [], []) and [(x[0], x[2], x[3]) for x in r['words'][0][0]] == [(P_, '2026-06-04', '2026-12-12')] and r['words'][0][1:] == ([], [], []) and all(x[2] is None for x in r.values()), {k: v[0] for k, v in r.items()})
     u = q['both'][1]
-    check('L2. documents that also share their first sentence are told apart by their order: one removed, one with a new date, one added between them are each named; when that cannot be said (one is gone and another has a '
-          'new date; or two at once got other words and other dates) the owner is told that one of the documents of that title changed, with how many there were and are, and no date is claimed; said once',
-          q['gone'][0] == ([], [], [(P_, 'ntenc', '2026-02-02')], []) and [(x[2], x[3]) for x in q['date'][0][0]] == [('2026-02-02', '2026-12-12')] and q['date'][0][1:] == ([], [], []) and [x[2] for x in q['added'][0][1]] == ['2026-12-12'] and not q['added'][0][0] and not q['added'][0][2]
+    check('L2. documents that also share their first sentence are told apart by their order: one removed, one added between them are each named; when that cannot be said (one has a new date: since the third fix round, '
+          'because one removed and one added look the same; one is gone and another has a new date; or two at once got other words and other dates) the owner is told that one of the documents of that title changed, with how many there were and are, and no date is claimed; said once',
+          q['gone'][0] == ([], [], [(P_, 'ntenc', '2026-02-02')], []) and q['date'][0] == ([], [], [], [(P_, 3, 3)]) and [x[2] for x in q['added'][0][1]] == ['2026-12-12'] and not q['added'][0][0] and not q['added'][0][2]
           and q['both'][0] == ([], [], [], [(P_, 3, 2)]) and q['words'][0] == ([], [], [], [(P_, 2, 3)]) and 'אחד המסמכים בכותרת הזו השתנה' in u and 'היו 3, עכשיו 2' in u and '2026-' not in u and 'שחל על החשבון שלך' in u and all(x[2] is None for x in q.values()),
           ({k: v[0] for k, v in q.items()}, u))
 
@@ -595,7 +596,7 @@ def ladder_line():
     check('P3. the page shows the mode a check really has and names the switch that holds it back: enforce.collar on under a gate in shadow is "shadow, held by gate, gate.collar" (it read "enforces"); with the whole chain on it '
           'enforces; with its sub-switch in shadow that one is named, and the gate\'s line lists the checks that are still in shadow',
           e == [dict(mode='shadow', by=['enforce.gate', 'enforce.gate.collar']), dict(mode='on', by=[]), dict(mode='shadow', by=['enforce.gate.collar']), dict(mode='off', by=['enforce.collar'])]
-          and 'רצועת מחיר: צל (מחזיק אותה: gate, gate.collar)' in t[0] and 'רצועת מחיר: אוכפת' in t[1] and 'רצועת מחיר: צל (מחזיק אותה: gate.collar)' in t[2] and 'בדיקות שעוד בצל: ' in t[2] and 'cash' in t[2].split('בדיקות שעוד בצל: ')[1].split(')')[0] and 'collar' in t[2].split('בדיקות שעוד בצל: ')[1].split(')')[0]
+          and 'רצועת מחיר: צל (מחזיק אותה: gate, gate.collar)' in t[0] and 'רצועת מחיר: אוכפת' in t[1] and 'רצועת מחיר: צל (מחזיק אותה: gate.collar)' in t[2] and 'בדיקות שעוד בצל: ' in t[2] and all(re.search(r'(^|, )%s(,|\)| \()' % x, t[2].split('בדיקות שעוד בצל: ')[1].split(' · ')[0]) for x in ('cash', 'collar'))
           and 'בדיקות שעוד בצל' not in t[0] and 'רצועת מחיר: כבויה' in t[3], (e, t))
 
 

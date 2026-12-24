@@ -500,7 +500,8 @@ def tg_find_chat(token):
         # it reads, the owner's last message may be gone from Telegram's side: the loop keeps the chat of the last message it saw (24 hours).
         # Second fix round: while the phone reads this bot, only a chat already on its list (phone_allow) is taken, from a waiting message or from
         # the one the loop kept: anybody who knows the bot's name can write to it, and the alerts must never move to a stranger's chat. A new
-        # chat is typed by hand. A new token, an empty list, or enforce.phone 'off': as F4
+        # chat is typed by hand. Third fix round: the list counts whenever it is not empty, also for a new token and with enforce.phone 'off' (the
+        # chat that is set now is on it: it stays). An empty list (a first setup): as F4
         if not TG_UPD.acquire(timeout=PHONE_POLL_S+15): return None,'הבוט קורא עכשיו הודעות מהטלפון; נסה שוב בעוד רגע'
         try: o_=json.loads(urllib.request.urlopen(urllib.request.Request(f"{TGB}/bot{token}/getUpdates"),timeout=20).read() or b'{}')
         except urllib.error.HTTPError as e_:
@@ -508,12 +509,13 @@ def tg_find_chat(token):
             raise
         finally: TG_UPD.release()
         if not o_.get('ok'): return None,str(o_.get('description') or 'נדחה')[:160]
-        al_=set(phone_allow()) if EN('phone')!='off' and conf.get('telegram_token') and str(conf.get('telegram_token'))==str(token) else set()
+        al_=set(phone_allow()); same_=bool(conf.get('telegram_token')) and str(conf.get('telegram_token'))==str(token)
         for u_ in reversed(o_.get('result') or []):
             ch_=(u_.get('message') or u_.get('channel_post') or {}).get('chat') or {}; c_=ch_.get('id')
             if c_ is not None and (not al_ or str(c_) in al_ or '@'+str(ch_.get('username') or '') in al_): return str(c_),None
-        sn_=(PHONE.st.get('seen') or {}) if al_ else {}
+        sn_=(PHONE.st.get('seen') or {}) if al_ and same_ and EN('phone')!='off' else {}
         if str(sn_.get('chat') or '') in al_ and time.time()-float(sn_.get('t') or 0)<86400: return str(sn_['chat']),None
+        if al_: return None,'לא נמצאה הודעה מצ׳אט שברשימה: שלח הודעה מהטלפון שלך לבוט ונסה שוב, או הזן את מספר הצ׳אט ביד (הודעות מצ׳אטים אחרים לא נלקחות)'
         return None,'לא נמצאה הודעה: שלח הודעה כלשהי לבוט שלך בטלגרם ונסה שוב'
     except Exception as e_: return None,type(e_).__name__
 def tg_setup(token,chat):
@@ -1205,7 +1207,16 @@ def notify_for(label,main):
     return n_
 try: LVB=LV.LiveBot(HOME,cfg=acct_cfg('main'),notify=live_notify,log=log)
 except Exception as e_: LVB=None; print('live executor failed to start:',e_)
-if LVB is not None: ACCTS['main']=LVB; LVB.depth_fn=lambda side: book_depth(side)          # 9.9: the depth split reads the recorder's book (only when exec_split is on)
+def risk_ask(b_):
+    """V0.11 S2B third fix round (live.safety.cap_unknown_waits): one spot account's decision, asked for from inside its own step while the amount of the
+    owner's cap is not known there (right after the click to real money, a balance that was missing at the bar). The Risk Authority reads every
+    account as at a bar; only the caller's plan changes, so no other bot's lock is taken."""
+    if not RA.C('on'): return None
+    rows=[RSK.read_spot(x_,S.get('price')) for x_ in list(ACCTS.values())]+[RSK.read_margin(x_,S.get('price')) for x_ in list(MARG.values())]
+    return RA.decide(rows,CYC.get('dq') or S.get('dq'),CYC.get('id'),on_demand=True)['accounts'].get(b_.name)
+def cap_hooks(b_):
+    b_.risk_fn=risk_ask; b_.cap_cfg=lambda: dict(on=bool(RA.C('on')),pct=RA.C('max_btc_exposure_pct'),usd=RA.C('max_btc_usd'))          # what the settings say of the owner's cap
+if LVB is not None: ACCTS['main']=LVB; LVB.depth_fn=lambda side: book_depth(side); cap_hooks(LVB)          # 9.9: the depth split reads the recorder's book (only when exec_split is on)
 SCN=None
 def build_accounts(start=False):
     """7.8: one executor per spot account and one margin bot per margin account (main is LVB, as before)."""
@@ -1214,7 +1225,7 @@ def build_accounts(start=False):
     for a in ACM.list():
         try:
             if a['kind']=='spot' and a['name'] not in ACCTS:
-                ACCTS[a['name']]=LV.LiveBot(HOME,cfg=acct_cfg(a['name']),notify=notify_for(a['label'],False),log=log,name=a['name'],label=a['label']); ACCTS[a['name']].depth_fn=lambda side: book_depth(side); ACCTS[a['name']].scen=SCN
+                ACCTS[a['name']]=LV.LiveBot(HOME,cfg=acct_cfg(a['name']),notify=notify_for(a['label'],False),log=log,name=a['name'],label=a['label']); ACCTS[a['name']].depth_fn=lambda side: book_depth(side); ACCTS[a['name']].scen=SCN; cap_hooks(ACCTS[a['name']])
                 try: halt_v006(ACCTS[a['name']])
                 except Exception: log('halt v006',traceback.format_exc()[-200:])
                 if start: threading.Thread(target=ACCTS[a['name']].run,name='live_'+a['name'],daemon=True).start()
@@ -7466,7 +7477,10 @@ def control_view():
     # V0.11 stage 2 (S2C): the envelope and the routes' approvals, the stopped sleeves, the harm proposals (their buttons: the page's table)
     def env_row_():
         v_=env_view(getattr(b_,'name','main')) or {}; p_=v_.get('plan') or {}
-        return dict(mode=v_.get('mode'),need=v_.get('need') or [],codes=p_.get('codes') or [],why=p_.get('why'),pending=len([k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith('route:')]))
+        # V0.11 S2B third fix round: a sleeve's buy without an approval is held by the gate, so the row's mode is the weakest of the chain (enforce.gate,
+        # enforce.gate.envelope, enforce.envelope) with what holds it there; on the core's target enforce.envelope acts alone (core_mode)
+        e_=b_._eff('envelope','envelope') if b_ is not None and hasattr(b_,'_eff') else dict(mode=v_.get('mode'),by=[])
+        return dict(mode=e_.get('mode'),by=e_.get('by') or [],core_mode=v_.get('mode'),need=v_.get('need') or [],codes=p_.get('codes') or [],why=p_.get('why'),pending=len([k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith('route:')]))
     put('route_approve',env_row_)
     sl_=((st_.get('ctl') or {}).get('sl') or {}); stp_=[LV.SLEEVE_HE.get(k_,k_) for k_,c_ in sl_.items() if (c_ or {}).get('state')=='HALTED']
     put('sleeve_stop',lambda: dict(stopped=stp_)); put('sleeve_restart',lambda: dict(stopped=stp_))

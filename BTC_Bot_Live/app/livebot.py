@@ -738,8 +738,25 @@ V006_SAFE.update(event_order=(True, 'מה שהבורסה אומרת על פקו�
 # check 9, which counts them, does not deny the core's whole order. It only makes a cap the owner set hold: never a larger order, and without a cap
 # (max_btc_exposure_pct 100 and max_btc_usd 0, the default) nothing changes. Off = the core asks for the whole room, as before.
 V006_SAFE.update(core_room_open_buys=(True, 'תקרת חשיפה שקבעת: הקנייה של הליבה משאירה מקום לקניות שכבר מחכות בבורסה (סולם הקציר, קניית טווח), כך שהתקרה מתקיימת גם אם כולן יתמלאו. בלי תקרה אין שינוי. כבוי = הליבה מבקשת את כל המקום שנשאר'))
+# V0.11 stage 2, the third independent check of S2A and S2B (its fix round), the owner's exposure cap. All three only make a cap the owner set hold: without a
+# cap (max_btc_exposure_pct 100 and max_btc_usd 0, the default) every order is identical, and off = the behaviour before this round.
+# cap_all_sleeves: one rule for every sleeve (_cap_room): a buy is sized to the cap less the BTC held now less every other buy of the bot that can still
+# fill (resting, or lost and waiting; the core's own too), never counting the order it replaces; a resting buy that a later decision, or a fill of
+# another sleeve, leaves above the cap is taken back and sent smaller in the same step (_cap_fit). Until this round only the core left room:
+# a range buy sent after the core's order rested took the whole cap a second time.
+# cap_core_first: inside the cap V7's core comes before V7's own range buy: the range buy gets what the core's target leaves (the third check's Q1).
+# cap_unknown_waits: a cap that is set while its amount for this account is not known (no balance at the decision, a decision made for other money, none at
+# all) is 'unknown', never 'no cap': no buy goes out until a decision with an amount, which is asked for at the next step; exits go on.
+V006_SAFE.update(cap_all_sleeves=(True, 'תקרת חשיפה שקבעת, כלל אחד לכל המסלולים: כל קנייה (ליבה, קניית טווח, תנודה, קציר, מעבדה) היא לכל היותר התקרה פחות הביטקוין שמוחזק עכשיו ופחות כל קנייה אחרת של הבוט שעוד יכולה להתמלא. קנייה שכבר מחכה ונמצאת מעל התקרה מוקטנת באותו צעד. בלי תקרה אין שינוי. כבוי = רק הליבה משאירה מקום'),
+                 cap_core_first=(True, 'בתוך תקרת החשיפה הליבה של V7 קודמת לקניית הטווח של V7: קניית הטווח מקבלת רק את מה שהיעד של הליבה משאיר, ומוקטנת כשהיעד עולה. בלי תקרה אין שינוי. כבוי = קניית טווח שכבר מחכה מקטינה את הליבה'),
+                 cap_unknown_waits=(True, 'הגדרת תקרת חשיפה, אבל הסכום שלה לחשבון הזה עוד לא ידוע (היתרה לא נקראה, או שההחלטה נעשתה על כסף אחר, למשל על הנייר לפני המעבר לכסף אמיתי): אין קניות חדשות עד החלטה עם סכום, והבוט מבקש אותה כבר בצעד הבא. מכירות ויציאות ממשיכות. בלי תקרה אין שינוי. כבוי = כאילו אין תקרה עד ההחלטה הבאה'))
+# cap_down_sells (issue 8): the owner's lower capital cap or dial is an exit order: the core is sized to the target it already keeps when the plan has none
+# (up to 2 hours after a start in a new folder, before the first plan, while the on-chain hold cannot be read), for sells only.
+# exit_pieces (issue 9): an exit that goes out in pieces (max_order_usd, exec_split) is not ended by its own filled pieces.
+V006_SAFE.update(cap_down_sells=(True, 'הורדת תקרת ההון או חוגת הסיכון מקטינה את הליבה גם כשבתוכנית אין כרגע יעד של V7 (אחרי הפעלה, לפני התוכנית הראשונה, או כשההחזקה של יעד ה-on-chain לא נקראת): מוכרים לפי היעד שהליבה כבר מחזיקה. מכירות בלבד, אף פעם לא קונים בלי תוכנית. כבוי = ממתינים עד שתבוא תוכנית עם יעד'),
+                 exit_pieces=(True, 'יציאה שיוצאת בחלקים (תקרת פקודה אחת או פיצול לפי עומק הספר): רק פקודה מיידית שלא התמלאה, או התמלאה בפחות מחצי, נספרת כאחד מחמשת הניסיונות, והיציאה ממשיכה עד סופה (לכל היותר מספר החלקים ועוד חמישה). קניות נספרות כמו קודם. כבוי = כל פקודה מיידית נספרת, גם כזאת שהתמלאה'))
 SETTLE_GIVE_UP = 300                                                    # V0.11 S2C fix round: the settle reads of one ended order before it is given up (30 in the first half hour, then one in five minutes: a day)
-SHORT_HOLDS = ('dq_entry', 'sync_unconfirmed', 'pause_feed', 'pause_plan', 'pause_api', 'pause_price', 'pause_dq', 'pause_guards')      # V0.11 S2C fix round (chance_kept): the entry gate's reasons that end by themselves within minutes
+SHORT_HOLDS = ('dq_entry', 'sync_unconfirmed', 'cap_unknown', 'pause_feed', 'pause_plan', 'pause_api', 'pause_price', 'pause_dq', 'pause_guards')      # V0.11 S2C fix round (chance_kept): the entry gate's reasons that end by themselves within minutes
 EV_TRIES = 12                       # V0.11 S2C (event_order): after so many failures in a row an event is applied as in stage 1
 TX_SKIP = ('orders', 'events', 'journal_q')     # V0.11 S2C (event_order): what an event's rollback does not copy (its own order is copied alone; messages wait for the end)
 CRIT_KIND = dict(halt='halt')                   # V0.11 F4 (FB-15): the pushes of real money that are critical events (the engine's outbox keeps them)
@@ -752,7 +769,7 @@ LS_SLEEVES = ('swing', 'harvest', 'lab')        # V0.11 F4 (FB-16): the real-mon
 CTL_SLEEVES = ('harvest', 'swing', 'lab', 'bid')      # V0.11 stage 2 (S2C, T1): the sleeves with a controller of their own (the core never stops for one)
 LS_LIMITS = dict(loss_stop_pct=(.1, 100.), loss_stop_min_usd=(0., 1e6))      # F4 fix round: the stop's limits (as policy.LIVE_NUM), checked and clamped
 BAD_VALUE = 'bad_value'          # the answer's code for a value outside its declaration (as policy.validate; not a gate code)
-HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait', 'lessons_error')      # V0.11 (S0-05): reasons that pass by themselves (no release); B5: a lessons part that failed is not the harvest's
+HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait', 'lessons_error', 'cap_unknown', 'cap_room')      # V0.11 (S0-05): reasons that pass by themselves (no release); B5: a lessons part that failed is not the harvest's; the owner's cap: the core could not use the cash either
 HV_DORMANT_END = frozenset(('hv_paused', 'hv_not_real', 'hv_stop', 'hv_all_lots'))      # V0.11 (B3 fix round, fit_min): the harvest stopped buying, or all its lots are open: its dormant record goes
 
 # 7.8: the account limits the page sets (set_risk), each kept in its range; V0.11 stage 1 (MB1A fix round): the same bounds as policy.LIMITS (a test pins it)
@@ -1310,9 +1327,12 @@ class LiveBot:
         with self.lock:
             # 9.9.5: a switch that fails (no quote, no balance, no pair limits) changes nothing: the books, the halts (a twin halt too),
             # the twin anchor and the venue are put back as they were (9.9.4 left them wiped, so a failed switch also lifted every halt)
-            snap_ = dict(self.st); ta_ = self._twin_after; venue_ = self.venue
+            snap_ = dict(self.st); ta_ = self._twin_after; venue_ = self.venue; bal_ = self.last_bal
             def undo_():
-                self.st.clear(); self.st.update(snap_); self._twin_after = ta_; self.venue = venue_
+                self.st.clear(); self.st.update(snap_); self._twin_after = ta_; self.venue = venue_; self.last_bal = bal_
+            # V0.11 S2B third fix round (live.safety.cap_unknown_waits): the balance of the old mode's money goes before the mode does: a bar that began right after
+            # the click read the paper balance and labelled its decision as made for the real money
+            if self.safe('cap_unknown_waits', True): self.last_bal = None
             self.st.pop('pending_mode', None)
             lost_ = [c for c, r in self.st['orders'].items() if r.get('lost')]       # 9.9.5: reported once the switch worked (a failed one keeps them)
             fresh = mode == 'live' and not (prev and prev.get('started_at') and prev.get('start_equity')) and self.safe('fresh_start_flows', True)
@@ -2499,6 +2519,8 @@ class LiveBot:
         if fe is not None: return ('kill_switch' if fe.get('kind') == 'kill' else 'halt_entry', 'חסימת קניות: ' + str(fe.get('reason') or WARN_HE.get(fe.get('kind'), fe.get('kind'))))
         rw = self._risk_block_why()
         if rw and not self._ov('risk'): return ('risk_block', rw)
+        cw_ = self._cap_why() if pauses else None          # V0.11 S2B third fix round: the owner's cap is set and its amount is not known: it passes like a pause
+        if cw_: return ('cap_unknown', cw_)
         if self.st.get('dq_entry') and not self._ov('dq_entry'): return ('dq_entry', 'איכות הנתונים: ' + str(self.st['dq_entry']))
         if sync and not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'): return ('sync_unconfirmed', 'מצב הפקודות בבורסה לא אושר בצעד הזה')
         ps = self._pauses() if pauses else {}
@@ -2538,7 +2560,7 @@ class LiveBot:
         he = [h['kind'] for h in self.st['halts'] if h.get('entry_only') and self.clock() - float(h.get('last') or h.get('t') or 0) < ENTRY_HALT_S]      # V0.06
         if any(k in HALT_BLOCK for k in hs) or any(not self._ov('pause_' + k) for k in self.st['pauses']): return True      # 9.9.15: a pause the user overrode does not block
         if entry and self.safe('one_gate', True): return self._entry_gate(sleeve) is not None        # V0.11 (S0-02): the same answer as the harvest and the skip messages
-        return entry and (any(k in HALT_ENTRY for k in hs) or bool(he) or (self._risk_block_why() is not None and not self._ov('risk')) or (bool(self.st.get('dq_entry')) and not self._ov('dq_entry'))
+        return entry and (any(k in HALT_ENTRY for k in hs) or bool(he) or (self._risk_block_why() is not None and not self._ov('risk')) or self._cap_why() is not None or (bool(self.st.get('dq_entry')) and not self._ov('dq_entry'))
                           or (not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'))
                           or (sleeve is not None and self._lesson_block(sleeve) is not None)       # 9.9.24: a lesson in force (entries of that sleeve only)
                           or (sleeve is not None and self._ls_gate_safe(sleeve) is not None))      # V0.11 F4 (FB-16)
@@ -2628,6 +2650,7 @@ class LiveBot:
         hs = [h['kind'] for h in self._hard()]; hb = next((k for k in hs if k in HALT_BLOCK), None)
         if any(k in HALT_ENTRY for k in hs): return 'halt_expect'
         if self._risk_block_why(): return 'risk_block'
+        if self._cap_why(): return 'cap_unknown'
         if self.st.get('dq_entry'): return 'dq_entry'
         if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return 'sync_unconfirmed'
         if self._pauses(): return 'pause_' + str(next(iter(self._pauses())))
@@ -2640,6 +2663,8 @@ class LiveBot:
         if any(h['kind'] in HALT_ENTRY for h in self.st['halts']): return 'רצפת הציפייה'
         rw = self._risk_block_why()
         if rw: return rw
+        cw_ = self._cap_why()
+        if cw_: return cw_
         if self.st.get('dq_entry'): return 'איכות הנתונים: ' + str(self.st['dq_entry'])       # 9.9.3 batch C7: the PC clock is off
         if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return 'מצב הפקודות בבורסה לא אושר בצעד הזה'
         if self._pauses(): return 'השהיה: ' + ' · '.join(self._pauses().values())
@@ -2654,7 +2679,8 @@ class LiveBot:
         self._cut_parts = cuts = []                 # 9.9.24: the gate codes of the cuts made here, for the block ledger
         try: u = max(float(usd), 0.)
         except Exception: return usd, []
-        notes = []
+        notes = []; cw_ = self._cap_why()
+        if cw_: u = 0.; notes.append(cw_); cuts.append('cap_unknown')          # V0.11 S2B third fix round: a cap whose amount is not known is no 'no cap'
         r = self._plan_part('risk', 'risk_gate')
         if r:
             f = self._num01(r.get('size_factor', 1.))
@@ -2666,6 +2692,10 @@ class LiveBot:
                 # V0.11 S2B second fix round: under an owner's cap the core leaves room for the buys that already rest (the harvest's ladder, a range buy)
                 try: mb, ob_ = self._core_room(float((self.last_quote or {})['mid']))
                 except Exception: ob_ = 0.
+            elif sleeve != 'core' and mb is not None and mb == mb and self.safe('cap_all_sleeves', True):
+                # V0.11 S2B third fix round: every sleeve leaves room for every other buy that can still fill, the core's own included (one function, _cap_room)
+                try: mb, ob_ = self._cap_room(float((self.last_quote or {})['mid']), sleeve) or (mb, 0.)
+                except Exception: mb = 0.; notes.append('רשות הסיכון: המקום מתחת לתקרה לא חושב')
             if mb is not None and mb == mb and u > max(mb, 0.):
                 u = max(mb, 0.); notes.append(f'רשות הסיכון: עד {u:.2f}$' + (f' (אחרי {ob_:.2f}$ בקניות אחרות שמחכות בבורסה)' if ob_ > .005 else '')); cuts.append('risk_max_buy')
         pg_ = self.safe('plan_parts_gate', True)     # V0.11 (S0-15): a part that cannot be read is no reason for more (fail-closed, never the core)
@@ -2829,6 +2859,10 @@ class LiveBot:
             if self.st.get('_sync_note') != int(self.clock() // 600):
                 self.st['_sync_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: מצב הפקודות בבורסה לא אושר בצעד הזה (קריאת הפקודות נכשלה); תישלח כשהקריאה תצליח', code='sync_unconfirmed', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
             return self._passing(sleeve, 'sync')
+        if side == 'buy' and sleeve not in ('liq', 'test', 'manual', 'drill') and (cw_ := self._cap_why()):
+            # V0.11 S2B third fix round (live.safety.cap_unknown_waits): the owner's cap is set and its amount for this money is not known: a chase begun before
+            # waits too. Sells and exits are never asked here
+            self._block('cap_unknown', f'{SLEEVE_HE.get(sleeve, sleeve)}: הקנייה ממתינה: {cw_}', sleeve=sleeve, side='buy', want_usd=qty * (ref0 or 0)); return self._passing(sleeve, 'cap')
         if side == 'buy' and sleeve in LS_SLEEVES and self._ls_on_breached():
             # V0.11 F4 fix round (FB-16): with the loss stop 'on' (the owner's click) and breached, no buy of its sleeves goes out at all: a lab
             # chase begun before the breach, a re-send; their entries were already denied. Sells and exits are never asked here
@@ -3042,7 +3076,7 @@ class LiveBot:
 
     # V0.11 S2C fix round: a chance is used by an order that went out, or by a denial that is final; never by a wait. The sleeves mark a window or a signal
     # used before the placement (the mark travels to the disk with the order, so a crash never doubles it) and take the mark back when nothing went out
-    WAIT_HE = dict(lookup='פקודה קודמת שעוד לא נבדקה', sync='קריאת הפקודות נכשלה', books='הספרים נקראו מעותק קודם', pause='השהיה', gate='השער ממתין לנתון', net='פקודה הפוכה באותו מחזור', disk='הספרים לא נשמרו', points='תקציב הקריאות נגמר')
+    WAIT_HE = dict(lookup='פקודה קודמת שעוד לא נבדקה', sync='קריאת הפקודות נכשלה', books='הספרים נקראו מעותק קודם', pause='השהיה', gate='השער ממתין לנתון', net='פקודה הפוכה באותו מחזור', disk='הספרים לא נשמרו', points='תקציב הקריאות נגמר', cap='הסכום של תקרת החשיפה לא ידוע')
 
     def _passing(self, sleeve, why):
         """_place sends nothing in this step for a reason that ends by itself (always None)"""
@@ -3910,8 +3944,12 @@ class LiveBot:
             except Exception: pass
         except Exception as e:
             ra_ = order.get('side') == 'buy'
+            # V0.11 S2B third fix round: this branch answers to gate.safety's own configured mode, and when even that cannot be read to its shipped default, never
+            # to the gate's: with the pretrade module broken every buy was held although gate.safety was off or in shadow
+            try: sm_ = self._en('gate.safety')
+            except Exception: sm_ = 'shadow'
             g = dict(allow=not ra_, verdict='deny' if ra_ else 'allow', code='G_SAFETY_INPUT' if ra_ else None, why=f'שגיאה בשער ({type(e).__name__})', codes=[('G_SAFETY_INPUT', type(e).__name__)] if ra_ else [], waits=[],
-                     na=[], kind='error', risk_adding=ra_, exit=False, qty=None, cancel_first=None, notes=[], mode=m_, enforce=bool(ra_ and m_ == 'on' and subs.get('safety', m_) == 'on'), enforce_cut=False, enforce_cancel=False)
+                     na=[], kind='error', risk_adding=ra_, exit=False, qty=None, cancel_first=None, notes=[], mode=m_, enforce=bool(ra_ and m_ == 'on' and sm_ == 'on'), enforce_cut=False, enforce_cancel=False)
             g['code_enf'] = 'G_SAFETY_INPUT' if g['enforce'] else None; g['why_enf'] = g['why'] if g['enforce'] else None
         try: self._gate_record(order, g)
         except Exception: self.log('live gate record', traceback.format_exc()[-300:])
@@ -3921,7 +3959,7 @@ class LiveBot:
         """M2: the gate's context for one order, built from the books (st), the last balance and quote, the plan, the live price, the limits and
         the registry. Any error here is ctx_error, which denies a risk-adding order (check 3: fail closed)."""
         import pretrade as PT, policy as PL
-        now = float(self.clock()); c = dict(now=now, na={})
+        now = float(self.clock()); c = dict(now=now, na=None)
         try:
             sl = order.get('sleeve'); side = order.get('side'); v = self.venue; q = self.last_quote or {}
             c['na'] = PT.na_checks({k: self._en(k) for k in PT.PROVIDER.values() if k in PL.ENFORCE}, set(PL.ENFORCE), {k: bool(self.safe(k, True)) for k in PT.STAGE0.values()})
@@ -3982,11 +4020,19 @@ class LiveBot:
             rk_ = (pl or {}).get('risk') if pl is not None else None
             risk_on = bool(self.safe('risk_gate', True)) and not (isinstance(pa, dict) and pa.get('risk') == 'off')
             if not risk_on: c['na'].setdefault('exposure', 'provider_off:risk')
+            elif self._cap_miss():
+                # V0.11 S2B third fix round: an owner's cap is set (the settings say so) and there is no decision with its amount for this money, or one from two
+                # bars ago: check 9 and the headroom fail closed under their own switches (the cap was not compared at all then)
+                c['cap_missing'] = self._cap_miss()
             elif isinstance(rk_, dict) and rk_.get('max_buy_usd') is not None:
                 # V0.11 S2B fix round (M6, "in-line: deny if P_risk + order > H"): the room is the cap less the BTC the risk decision knew; what is in
                 # flight against it is every open buy, also one older than that decision, and the BTC bought since it
                 c['cap_room_usd'] = rk_.get('max_buy_usd'); C_ = self._owner_cap(mid) if mid else None
                 c['cap_inflight_usd'] = sum(self._rest_btc(r) * float(r.get('price') or mid or 0.) for r in self._open_buys()) + (C_['since'] * mid if C_ else 0.)
+                if C_ and self.safe('cap_all_sleeves', True):
+                    # V0.11 S2B third fix round: the numbers of the sizing's own function, so the two never disagree: a buy that S0-10 holds as lost can still fill
+                    # (once), and the BTC held now is compared with the cap itself
+                    b9_, o9_ = self._cap_base(C_, mid); c['cap_inflight_usd'] = float(C_['room']) - b9_ + o9_
             inp = dict(plan=dict(fn=lambda: (pl, self.plan_at), max_age_s=(c['plan_max_age_s'] or 1e18), key=None, kind='dict'),
                        balance=dict(fn=lambda: (dict(usd=(b_.get('USD') or {}).get('total')) if b_ else None, self._bal_t), max_age_s=300., key='usd', kind='num'))
             if risk_on: inp['risk'] = dict(fn=lambda: (rk_, _f((rk_ or {}).get('t')) if isinstance(rk_, dict) and rk_.get('t') is not None else self.plan_at), max_age_s=(c['plan_max_age_s'] or 1e18), key='block_entries', kind='bool')
@@ -3996,7 +4042,14 @@ class LiveBot:
             ts_ = self.st.get('tstate') or {}
             if ts_.get('state'): c['state'] = dict(state=ts_.get('state'), why=ts_.get('why'), enforced=False)
         except Exception as e:
-            c['ctx_error'] = f'{type(e).__name__}: {str(e)[:60]}'
+            # V0.11 S2B third fix round: the error belongs to gate.safety alone (check 3) and may hold risk-adding orders only; it is recorded once a day per
+            # line, whatever the order was. A failure before the n/a checks were known leaves every mechanism of its own provider n/a for this
+            # order: whether it is switched on was not read
+            ln_ = next((f_.lineno for f_ in traceback.extract_tb(e.__traceback__) if f_.name == '_gate_ctx'), None)
+            c['ctx_error'] = f'שורה {ln_}: {type(e).__name__}: {str(e)[:60]}'; c['ctx_line'] = ln_
+            if c['na'] is None or not isinstance(c['na'], dict): c['na'] = {k: 'ctx_error' for k in PT.PROVIDER}
+            try: self._block('gate_ctx', f"בניית ההקשר של השער נכשלה ({c['ctx_error']}): קנייה מוחזקת רק כש-gate.safety אוכפת; יציאות ממשיכות", key=('gate_ctx', ln_, type(e).__name__), every=86400., extra=dict(line=ln_, error=f'{type(e).__name__}: {str(e)[:200]}'))
+            except Exception: pass
         # V0.11 stage 2 (S2B): the contexts of checks 11 (the collar), 12 (the flow brake) and 9's headroom, each on its own (an error in one is that
         # mechanism's missing input: a provider-gated G_SAFETY_INPUT for a risk-adding order, never an error of the whole context)
         na_ = c.get('na') or {}
@@ -4077,6 +4130,7 @@ class LiveBot:
             del L_[:-20]
         for r_ in g.get('notes') or ():
             code_, why_ = r_
+            if code_ == 'gate_ctx': continue                          # recorded where the context failed (_gate_ctx), once
             if code_ == 'gate_na': self._block('gate_na', str(why_), sleeve=sl, side=side, key=('gate_na', 'side_size', sl), every=86400.); continue
             k_ = code_ if (code_ == 'G_SIZE' and g.get('enforce_cut')) or (code_ == 'G_OPEN_CAP' and g.get('enforce_cancel')) else code_ + '_would'
             G.setdefault('notes', {})[k_] = int((G.get('notes') or {}).get(k_) or 0) + 1
@@ -4299,7 +4353,13 @@ class LiveBot:
         if t_ is None or not (q or {}).get('mid'): return None
         return float(t_) * self.core_scale() * self.dial() * float(self.eq_used(q) or 0.) / float(q['mid'])
 
-    def _core_owes(self, q, tgt, eq=None):
+    def _scale_kept(self):
+        """the core's scale while the plan has none (the conservative core's comes with the plan): the one of its last sizing"""
+        if ((self.plan or {}).get('twin') or {}).get('cons_scale') is not None: return self.core_scale()
+        x_ = _f((((self.st['core'].get('sized') or {}).get('in') or {}) if isinstance(self.st['core'].get('sized'), dict) else {}).get('scale'))
+        return self.core_scale() if x_ is None else min(max(x_, 0.), 1.)
+
+    def _core_owes(self, q, tgt, eq=None, kept=False):
         """what _core would size the core to now, in BTC (a read: V7's target, or the experiment's own rule, with the loss stop's cap); None when it
         cannot be known (no balance yet, an experiment that waits for a plan). eq: with this equity instead of the account's now (stop_preview)"""
         eq = self.eq_used(q) if eq is None else eq; mid = _f((q or {}).get('mid'))
@@ -4308,7 +4368,34 @@ class LiveBot:
             w_ = self._ls_exp_btc(eq, q); return None if w_ is None else float(self._ls_exp_cap(w_, eq, q))
         if tgt is None: return None
         cap_ = self._ls_core_cap(float(tgt))
-        return (float(tgt) if cap_ is None else float(cap_)) * self.core_scale() * self.dial() * float(eq) / mid
+        return (float(tgt) if cap_ is None else float(cap_)) * (self._scale_kept() if kept else self.core_scale()) * self.dial() * float(eq) / mid
+
+    def _core_answer(self, q, want):
+        """V0.11 S2A third fix round: what _core would answer now to this target in BTC, by its own rules (a read; it changes nothing): (answer, the order's
+        BTC), the answers of _core_sized: on_target, band, no_flip, small, nothing_to_sell, wait (a lost buy may still fill), buy, sell. The
+        watchdog asks it when it compares the core with the plan's target itself: without it a gap the core leaves alone (no-flip, the band) was
+        told as an exit that did not go out, and one it rounds up to a minimum sell (dollars set aside for the harvest) was not seen.
+        tests/test_v011_third.py compares it with the answers the core gave on random states."""
+        c = self.st['core']; btc = float(c.get('btc') or 0.); mid = float(q['mid']); lim = self.venue.limits(); delta = float(want) - btc
+        if delta > 1e-12 and self.safe('lost_hold', True) and (lh_ := self._lost_held('core')) > 1e-12:
+            if (delta - lh_) * mid < lim.min_usd(mid): return 'wait', 0.
+            delta -= lh_
+        v6_ = self.safe('core_v006', True); mn = lim.min_usd(mid) * (float(self.safe('min_buffer', 1.1)) if v6_ else 1.); gap = delta * mid
+        short_ = self.hv_reserve_short() if (delta < 0 and gap < -.01 and self.safe('hv_reserve_band', True)) else 0.
+        if v6_:
+            if abs(gap) < .01 and self.safe('core_retry', True): return 'on_target', 0.
+            if abs(gap) < max(float(self.safe('core_band', .02)) * float(self.eq_used(q) or 0.), float(self.safe('core_band_min_usd', 10.))) and short_ <= .01: return 'band', 0.
+        if delta < 0 and btc * mid < mn: return 'nothing_to_sell', 0.
+        sd_ = 'buy' if delta > 0 else 'sell'
+        if abs(gap) >= mn:
+            qty = abs(delta) if delta > 0 else min(-delta, btc)
+            if delta < 0 and v6_ and 0 < (btc - qty) * mid < 1.5 * mn: qty = btc
+            return sd_, qty
+        if abs(gap) >= .5 * mn or short_ > .01:
+            ls_ = c.get('last_trade') or {}
+            if short_ <= .01 and self.safe('no_min_flip', True) and ls_.get('side') and ls_['side'] != sd_ and self.clock() - float(ls_.get('t') or 0) < 3 * 86400: return 'no_flip', 0.
+            x_ = lim.qty(mn * 1.02 / mid); return sd_, x_ if delta > 0 else min(x_, btc)
+        return ('on_target' if abs(gap) < .01 and self.safe('core_retry', True) else 'small'), 0.
 
     def _core_sized(self, q, want, ans, qty=0.):
         """V0.11 stage 2 (S2A second fix round, M10): the core's own record of the target it last sized itself to, kept in its books (st['core']
@@ -4365,6 +4452,19 @@ class LiveBot:
             M['exit_seen'] = sorted(O_)
             tw = (self.plan or {}).get('twin') or {}; D = M.setdefault('dec', {}); co_ = self.st['core']; S_ = co_.get('sized')
             day_, tg_ = tw.get('decision_day'), tw.get('core_target'); acct_ = self.st.get('mode'); cb = float(co_.get('btc') or 0.)
+            # V0.11 S2A third fix round: the core takes a target once a decision day, so it is held to the target it TOOK for that day (its own record), not to
+            # one the engine changes inside the day (oc_hold's kept target replaced by today's own value paged about an exit the core never
+            # owed); and when the plan has no target at all, to the one it keeps, for what the owner's lower cap or dial makes it sell
+            noplan_ = False
+            if self.st.get('core_mode') != 'experiment' and co_.get('target') is not None:
+                if day_ is None or tg_ is None: noplan_ = True; day_, tg_ = co_.get('day'), co_['target']
+                elif co_.get('day') == day_ and tg_ != co_['target']:
+                    if (M.get('plan_moved') or {}).get('day') != day_ or M['plan_moved'].get('plan') != tg_: M['plan_moved'] = dict(day=day_, plan=tg_, core=co_['target'], t=round(now))
+                    tg_ = co_['target']
+            down_ = bool(noplan_ and co_.get('pending') and co_.get('owner_down') and self.safe('cap_down_sells', True))
+            def owes_():
+                if not noplan_: return self._core_owes(q, tg_)
+                w_ = self._core_owes(q, tg_, kept=True) if down_ else None; return None if w_ is None else min(w_, cb)          # sells only
             # V0.11 S2A second fix round: the core is held to the target it last sized itself to (its own record, LiveBot._core_sized), not to one
             # frozen at the day's decision: it sizes itself again inside a day (a deposit, cash the harvest gives back or takes, a lower capital
             # cap or risk dial). Against the frozen one the owner's phone was paged about a blocked exit after every deposit the core had
@@ -4373,16 +4473,23 @@ class LiveBot:
             if self.st.get('core_mode') == 'experiment':                 # the experiment's own rule runs the core: V7's decision is not its target
                 if not D.get('exp') or D.get('acct') != acct_: D.clear(); D.update(exp=True, acct=acct_, t=now, day=None, tgt=None, want=None)
             elif day_ is not None and tg_ is not None and (D.get('day') != day_ or D.get('tgt') != tg_ or D.get('acct') != acct_ or D.get('exp') or D.get('want') is None):
-                w_ = self._core_owes(q, tg_); src_ = 'plan'
+                w_ = owes_() if down_ or not noplan_ else cb; src_ = 'plan'
                 if w_ is not None and not isinstance(S_, dict) and co_.get('day') == day_ and co_.get('target') == tg_ and not co_.get('pending') and self._chase_of('core') is None:
                     w_ = cb; src_ = 'held'                               # the core answered this decision before its answers were recorded (the first run of this build): what it holds is what it decided
                 t_ = D.get('t') if (D.get('day'), D.get('tgt'), D.get('acct')) == (day_, tg_, acct_) and D.get('t') is not None else now
                 D.clear(); D.update(day=day_, tgt=tg_, acct=acct_, t=t_, want=None if w_ is None else round(w_, 8), btc0=round(cb, 8), src=src_)
-            ref_ = MO.core_ref(D, S_, now, bool(co_.get('pending')), lambda: self._core_owes(q, tg_))
+            ref_ = MO.core_ref(D, S_, now, bool(co_.get('pending')), owes_)
+            # the plan's target is judged by the core's own rules (_core_answer): its band, no-flip and rounding, with the dollars set aside for the harvest
+            if ref_ is not None and ref_['src'] == 'plan': a_ = self._core_answer(q, ref_['want']); ref_.update(ans=a_[0], to=cb if a_[0] not in ('buy', 'sell') else cb + (a_[1] if a_[0] == 'buy' else -a_[1]))
             eq_ = float(self.eq_used(q) or 0.)
             band = max(float(self.safe('core_band', .02)) * eq_, float(self.safe('core_band_min_usd', 10.))) if self.safe('core_v006', True) else 0.
             tol = max(lot, band / mid) * (1 + 1e-6)
             hold_ = self._stage0_hold('sell')
+            # V0.11 S2A third fix round: an attempt of this exit is an order sent after the exit was sized: the last fill of the exit before it, seen in the step where a
+            # new decision starts, counted as the new one's first attempt (the page came after 5 minutes, not after 2 steps)
+            z0_ = None if ref_ is None else _f(ref_['t'] if ref_['src'] == 'core' else D.get('t'))
+            mine_ = lambda c_: z0_ is None or float(O_[c_].get('placed') or now) >= z0_ + (-.002 if ref_['src'] == 'core' else .002)
+            new_ids = [c_ for c_ in new_ids if mine_(c_)]
             if ref_ is None: (M.get('exit') or {}).clear()             # no target is known (an experiment that has not sized yet): nothing is watched
             else:
                 gap_ = MO.core_gap(ref_, cb)
@@ -4395,8 +4502,22 @@ class LiveBot:
                     try: n_ and (n_('decision', '⚠️ ' + f_[1] + f' (חשבון {self.name}, יום {day_})') if f_[0] == 'alert' else n_(f'decision:{self.name}:{day_}', f'חשבון {self.name}: ' + f_[1]))
                     except Exception: self.log('live decision alert', traceback.format_exc()[-200:])
                 if f_: self._block('mon_decision_late', f_[1], sleeve='core', side='buy' if gap_ > 0 else 'sell', key=('mon_decision_late', str(day_)), extra=dict(kind=f_[0], gap_btc=round(gap_, 8), day=day_))
+                # V0.11 S2A third fix round: the core owes a sizing for longer than a plan period and wants no exit: said as what it is, once until it sizes
+                # itself again (told as an exit that was late, the message was right that something was wrong and wrong about what)
+                owe_ = not noplan_ and not D.get('exp') and day_ is not None and tg_ is not None and (bool(co_.get('pending')) or co_.get('day') != day_); K_ = M.get('stuck'); s_ = S_.get('t') if isinstance(S_, dict) else None
+                if not owe_ or hold_ or not self.cfg['sleeves'].get('core', True): M.pop('stuck', None)
+                elif not isinstance(K_, dict) or K_.get('s') != s_: M['stuck'] = dict(t=now, s=s_)          # a sizing (also one that waits) is the core running
+                elif not K_.get('told') and now - float(K_['t']) > MO.P['plan_s'] and ref_['ans'] != 'sell':
+                    K_['told'] = True; M['stuck_n'] = int(M.get('stuck_n') or 0) + 1; w_ = f"ליבה: לא הצליחה לחשב את עצמה כבר {(now - float(K_['t'])) / 60:.0f} דקות (אין יציאה שמחכה; הפער מהיעד {abs((ref_['want'] or cb) - cb) * mid:.2f}$)"
+                    self._block('mon_core_stuck', w_, sleeve='core', side='*', key=('mon_core_stuck', K_['t']), extra=dict(want=ref_['want'], btc=round(cb, 8), ans=ref_['ans'], since=K_['t']))
+                    if self.st.get('mode') == 'live':
+                        try: (getattr(self.notify, 'critical', None) or (lambda k_, t_: self.notify(t_)))('decision', f'⚠️ {self.label}: {w_}')
+                        except Exception: pass
                 # the exits-never-blocked watchdog for the core's exits (the F24 / E23 / E25 class)
                 W = M.setdefault('exit', {}); wanted, left_, M['exit_done'] = MO.core_exit(ref_, cb, lot, tol, M.get('exit_done'))
+                # V0.11 S2A third fix round: a new exit starts its own clock: when the core sized itself again and the exit before it had reached its end by
+                # then, that end is taken first (both can fall in one step, and the clock of the first then ran on into the second)
+                if ref_['src'] == 'core' and W.get('sz') is not None and W['sz'] != ref_['t'] and W.get('to') is not None and _f((S_ or {}).get('btc')) is not None and float(S_['btc']) - float(W['to']) <= lot * (1 + 1e-6): W.clear()
                 live_ = any(not r.get('final') for r in O_.values())
                 mk_ids = [c_ for c_, r in O_.items() if (not r.get('final') or c_ in new_ids) and (r.get('tif') == 'IOC' or r.get('rest') is False)]
                 phys_ = self._exit_physical(left_, cb, lim, mid)
@@ -4405,9 +4526,12 @@ class LiveBot:
                 # the maker-first phase of the exit's chase against the chase's own waiting time (0.3-3; limit-only is the owner's choice: no bound)
                 ch_ = self._chase_of('core')
                 mage_ = (now - float(ch_.get('start') or now)) if (ch_ and ch_.get('side') == 'sell' and not ch_.get('urgent') and not ch_.get('market') and not self.st.get('limit_only')) else None
-                for kind_, why_ in MO.exit_check(W, now, float(self.cfg.get('poll_sec') or 10), wanted, live_, len(new_ids), bool(mk_ids), not wanted, physical=phys_, hold=hold_w,
+                F_ = MO.exit_check(W, now, float(self.cfg.get('poll_sec') or 10), wanted, live_, len(new_ids), bool(mk_ids), not wanted, physical=phys_, hold=hold_w,
                                                  n_exit_min=PL.param('monitors.n_exit_min', self.cfg), t_exit_min=PL.param('monitors.t_exit_min', self.cfg),
-                                                 maker_age_s=mage_, maker_s=float(self._wait_h()) * 3600.):
+                                                 maker_age_s=mage_, maker_s=float(self._wait_h()) * 3600., old=not any(mine_(c_) for c_, r in O_.items() if not r.get('final')))
+                if W.get('t_want') is not None: W['sz'] = ref_['t'] if ref_['src'] == 'core' else None; W['to'] = ref_['to']
+                for kind_, why_ in F_:
+                    if kind_ == 'page' and getattr(self, '_phys_lost', None): why_ += f". מכירה קודמת של הבוט ({self._phys_lost}) לא נמצאת בבורסה, והביטקוין שלה עדיין מוחזק שם: בדוק באתר של CEX.IO"
                     if kind_ == 'page':
                         real_ = self.st.get('mode') == 'live'          # the phone is paged for a real-money account only; a paper account's finding is a record
                         self._block('mon_exit_blocked', 'ליבה: ' + why_, sleeve='core', side='sell', key=('mon_exit_blocked', why_[:20]), extra=dict(want=ref_['to'] if ref_['ans'] else ref_['want'], btc=round(cb, 8), paged=real_, ref=ref_['src'], cause=ref_['why']))
@@ -4419,7 +4543,8 @@ class LiveBot:
                 # the cadence alert counts the attempts that cross (1 + T_exit / N_exit of them per exit intent); a maker order re-priced through
                 # the chase's waiting hours is not that cadence
                 if W.get('t_want') is not None: W['mkt_n'] = int(W.get('mkt_n') or 0) + len([c_ for c_ in mk_ids if c_ in new_ids])
-                if W.get('mkt_n') and MO.attempts_alert(W['mkt_n'], PL.param('monitors.t_exit_min', self.cfg), PL.param('monitors.n_exit_min', self.cfg)) and not W.get('att_told'):
+                if ch_ and ch_.get('side') == 'sell' and W.get('t_want') is not None: W['pcs'] = max(int(W.get('pcs') or 1), self._chase_slices(ch_, mid))          # an exit in pieces needs one order a piece
+                if W.get('mkt_n') and MO.attempts_alert(int(W['mkt_n']) - int(W.get('pcs') or 1) + 1, PL.param('monitors.t_exit_min', self.cfg), PL.param('monitors.n_exit_min', self.cfg)) and not W.get('att_told'):
                     W['att_told'] = True; self._block('mon_exit_attempts', f"ליבה: {W['mkt_n']} ניסיונות יציאה במחיר מיידי, יותר ממה שהקצב מסביר", sleeve='core', side='sell', key=('mon_exit_attempts', str(day_)))
                 # D9.3: desired (what the core's last sizing decided to hold: its order's end, or, when it wanted no order, what its books hold; else the
                 # plan's target; + every typed reservation) against venue truth (BTC + open buys - open sells)
@@ -4428,7 +4553,7 @@ class LiveBot:
                     res_ = self.hv_btc() + float(self.st['bid'].get('lot') or 0.) + float(self.st['swing'].get('lot') or 0.) + float(self.st['lab'].get('lot') or 0.) + float((self.st.get('manual') or {}).get('lot') or 0.)
                     opn_ = [r for r in self.st['orders'].values() if isinstance(r, dict) and not r.get('final') and not r.get('external')]
                     act_ = float((b_.get('BTC') or {}).get('total') or 0.) + sum((float(r.get('qty') or 0.) - float(r.get('filled') or 0.)) * (1 if r.get('side') == 'buy' else -1) for r in opn_)
-                    g2_ = (ref_['want'] if ref_['src'] == 'plan' else cb if ref_['to'] is None else ref_['to']) + res_ - act_
+                    g2_ = (cb + MO.core_gap(ref_, cb) if ref_['src'] == 'plan' else cb if ref_['to'] is None else ref_['to']) + res_ - act_
                     work_ = bool(self._chase_of('core')) or any(r.get('sleeve') == 'core' for r in opn_) or bool(self.st['core'].get('pending'))
                     f2_ = MO.recon_step(M.setdefault('recon', {}), g2_ if abs(g2_) > tol else 0., work_, lot, PL.param('monitors.recon_cycles', self.cfg), PL.param('monitors.recon_lots', self.cfg))
                     if f2_: self._block('mon_recon', f2_, sleeve='core', side='*', key=('mon_recon', str(day_)), extra=dict(gap_btc=round(g2_, 8)))
@@ -4463,6 +4588,7 @@ class LiveBot:
         """a physical reason an exit cannot go now (0.3-3): below the minimum while not selling everything, no free BTC (beyond what the exit's
         own open orders lock), what is left free is the owner's BTC by the books, 20 active orders with none risk-adding, no readable books;
         None when there is none"""
+        self._phys_lost = None
         if excess * mid < lim.min_usd(mid) and not (held * mid >= lim.min_usd(mid) and excess >= held - 1e-9): return 'below_min'
         b_ = self.last_bal or {}
         if b_:
@@ -4478,8 +4604,14 @@ class LiveBot:
             ext_ = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in O_ if r.get('external') and r.get('side') == 'sell')
             fb_ = float((b_.get('BTC') or {}).get('total', 0.)) - float((b_.get('BTC') or {}).get('hold', 0.))
             mu_ = max(float((self.st.get('manual') or {}).get('lot') or 0.) - ext_, 0.)
-            if few_(fb_ + own_): return 'no_free_btc'
-            if few_(max(fb_ - mu_, 0.) + own_): return 'owner_btc'
+            # V0.11 S2A third fix round: a sell of the bot's own that was declared lost and that the exchange still holds BTC for (more on hold than the orders the
+            # books know explain) is no "no free BTC": the exit is stuck in an order nobody can see, and the owner must look at the site
+            kn_ = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in O_ if r.get('side') == 'sell')
+            L_ = [(c_, max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.)) for c_, r in self.st['orders'].items() if isinstance(r, dict) and r.get('side') == 'sell' and not r.get('external') and r.get('final') and (r.get('lost') or r.get('status') == 'lost')]
+            gl_ = min(sum(x for _, x in L_), max(float((b_.get('BTC') or {}).get('hold', 0.)) - kn_, 0.)); ns_ = few_(fb_ + own_); ow_ = few_(max(fb_ - mu_, 0.) + own_)
+            if (ns_ or ow_) and gl_ > 0 and not few_(max(fb_ - mu_, 0.) + own_ + gl_): self._phys_lost = ', '.join(c_ for c_, x in L_ if x > 0)[:80]
+            elif ns_: return 'no_free_btc'
+            elif ow_: return 'owner_btc'
         opn_ = [r for r in self.st['orders'].values() if isinstance(r, dict) and not r.get('final')]
         if len(opn_) >= 20 and not any(r.get('side') == 'buy' and not r.get('external') for r in opn_): return 'open_cap'
         if self.st.get('unreadable'): return 'no_books'
@@ -4489,7 +4621,7 @@ class LiveBot:
         M = self.st.get('mon') or {}
         try: rest_ = __import__('monitors').resting(self.st.get('orders'))
         except Exception: rest_ = None
-        return dict(mode=self._en('post_trade'), pages=M.get('pages') or 0, held=M.get('held') or 0, held_last=M.get('held_last'), decision=M.get('dec'), sized=(self.st.get('core') or {}).get('sized'), exit=M.get('exit'), recon=M.get('recon'), resting=rest_)
+        return dict(mode=self._en('post_trade'), pages=M.get('pages') or 0, held=M.get('held') or 0, held_last=M.get('held_last'), decision=M.get('dec'), sized=(self.st.get('core') or {}).get('sized'), late=(self.st.get('core') or {}).get('late'), stuck=M.get('stuck'), exit=M.get('exit'), recon=M.get('recon'), resting=rest_)
 
     # ---------- V0.11 stage 2, batch S2B (B3: price, flow and headroom): M4 collar, X4 venue ladder and fee watchdog, D13.2 sentinel, M5, M6
     def _b3_step(self, q):
@@ -4713,6 +4845,15 @@ class LiveBot:
         w = _f(z.get('want')) if isinstance(z, dict) else None
         if w is None or T_.get('sz_t') == z.get('t'): return None
         b = next((x for x in (_f(T_.get('want')), _f(T_.get('h0')), _f(z.get('btc'))) if x is not None), 0.)
+        if mid:
+            # V0.11 S2B third fix round: with an owner's cap only the part of the target the cap allows: the cap less what the others hold and what is open of
+            # them (a target above the cap explained target less cap on every quiet day, so a buy nothing explains of that size passed the
+            # limit). An increase only, and never from what the core holds: an extra buy must not explain itself
+            C = self._owner_cap(float(mid)) if self._plan_part('risk', 'risk_gate') else None
+            if w > b and self._cap_why() is not None: w = b
+            elif w > b and C is not None:
+                cf_ = self.safe('cap_core_first', True); b_, o_ = self._cap_base(C, float(mid), lambda r: r.get('sleeve') == 'core' or (cf_ and r.get('sleeve') == 'bid'))
+                w = max(b, min(w, self._held('core') + (b_ - o_) / float(mid)))
         return abs(w - b) * float(mid or z.get('px') or 0.), round(w, 8), z.get('t')
 
     def _turnover(self, now, mid):
@@ -4825,7 +4966,7 @@ class LiveBot:
         it): the account's BTC value when the decision was first seen + its room."""
         rk = (self.plan or {}).get('risk') if isinstance(self.plan, dict) else None
         mb = _f(rk.get('max_buy_usd')) if isinstance(rk, dict) else None
-        if mb is None: return None
+        if mb is None or self._cap_why() is not None: return None          # (V0.11 S2B third fix round: a decision for other money has no amount for this one)
         H = self.__dict__.setdefault('_cap_seen', {}); k = (rk.get('t'), mb)
         if H.get('k') != k:
             tot = _f(((self.last_bal or {}).get('BTC') or {}).get('total')); btc = self._books_btc()
@@ -4850,12 +4991,175 @@ class LiveBot:
         there (its cancel is not confirmed yet, or a lost one that was found open) can still fill beside the new one, so it counts. Check 9 of the
         gate counts the same buys: without this the core asked for exactly the room that was left, one resting ladder order was enough to deny it
         whole, and the ladder always rests. None when no cap is set: nothing changes then. Returns (dollars, the dollars of those buys)."""
+        if self.safe('cap_all_sleeves', True): return self._cap_room(mid, 'core', chase)          # V0.11 S2B third fix round: the one function of every sleeve
         C = self._owner_cap(mid) if self._plan_part('risk', 'risk_gate') else None
         if C is None: return None
         own_ = set(self.st.get('chases') or {}) if chase is None else {chase}
         ob = sum(self._rest_btc(r) * float(r.get('price') or mid) for r in self._open_buys() if not (r.get('sleeve') == 'core' and r.get('chase') in own_))
         ob += sum(self._rest_btc(r) * mid for r in self.st['orders'].values() if isinstance(r, dict) and self._lost_wait(r))
         return max(min(C['cap'] - self._books_btc() * mid, C['room'] - C['since'] * mid) - ob, 0.), ob
+
+    # ---------- V0.11 S2B third fix round: the owner's cap, one function for every sleeve, for check 9 and for the records
+    def _cap_money(self):
+        """whose money the books are now: the mode and when it started, as risk.read_spot names it in a decision"""
+        return f"{self.st.get('mode', 'off')}:{self.st.get('started_at')}"
+
+    def _cap_set_now(self):
+        """is a cap below the physical limit set in the owner's settings (cap_cfg, the engine's reading of config 'risk'): True or False; without the
+        engine's reading, what the last decision seen here said of it; None when nothing says"""
+        fn = getattr(self, 'cap_cfg', None)
+        if fn is not None:
+            try:
+                x = fn() or {}
+                return x.get('on') is not False and (float(x.get('pct', 100.)) < 100. or float(x.get('usd') or 0.) > 0)
+            except Exception: pass
+        return self.__dict__.get('_cap_told')
+
+    def _cap_why(self):
+        """live.safety.cap_unknown_waits: why the amount of the owner's cap is not known now, or None (it is known, or no cap applies). Unknown: a decision that
+        says a cap is set and gives no amount (no balance when it was made: risk.py), one made for other money (money, acct: the paper balance
+        before the click to real money), one whose numbers cannot be read, and none at all while the settings say a cap is set. Until this round
+        each of them was read as 'no cap'. A read: it asks nothing and changes nothing."""
+        if not self.safe('cap_unknown_waits', True) or not self.safe('risk_gate', True): return None
+        pl = self.plan if isinstance(self.plan, dict) else {}; pa = pl.get('parts'); rk = pl.get('risk')
+        if isinstance(pa, dict) and pa.get('risk') == 'off': return None
+        ok_ = lambda x: x is not None and x == x and abs(x) != float('inf')
+        if isinstance(rk, dict) and rk:
+            if rk.get('cap_set') is False: self._cap_told = False; return None
+            amt = [rk.get(k) for k in ('max_buy_usd', 'cap_usd')]
+            if rk.get('cap_set') is True or any(x is not None for x in amt):
+                self._cap_told = True
+                if rk.get('money') is not None and str(rk['money']) != self._cap_money() or rk.get('acct') is not None and rk['acct'] != self.name:
+                    return 'תקרת החשיפה: ההחלטה של רשות הסיכון נעשתה לכסף אחר (מצב קודם של החשבון); ממתינים להחלטה לכסף הזה'
+                if not ok_(_f(amt[0])) or amt[1] is not None and not ok_(_f(amt[1])): return 'תקרת החשיפה מוגדרת, אבל הסכום שלה לחשבון הזה עוד לא ידוע; ממתינים להחלטה של רשות הסיכון'
+                return None
+        return 'תקרת החשיפה מוגדרת ואין החלטה של רשות הסיכון' if self._cap_set_now() else None
+
+    def _cap_miss(self):
+        """why check 9 and the headroom cannot compare with the owner's cap (a reason: they fail closed under their own switches), or None: the cap is not
+        known (_cap_why), or its decision is older than two bars (cap.decision_max_s). The sizing itself goes on with an old amount less what is held now."""
+        w = self._cap_why()
+        if w is not None or not self.safe('cap_unknown_waits', True): return w
+        rk = (self.plan or {}).get('risk') if isinstance(self.plan, dict) else None
+        if not isinstance(rk, dict) or _f(rk.get('max_buy_usd')) is None or not self.safe('risk_gate', True): return None
+        import policy as PL
+        t = _f(rk.get('t')); t = self.plan_at if t is None else t; age = None if t is None else float(self.clock()) - float(t)
+        return None if age is not None and age <= PL.param('cap.decision_max_s', self.cfg) else f"ההחלטה על תקרת החשיפה {'בלי שעה' if age is None else f'בת {age / 60:.0f} דקות'}"
+
+    def _cap_ask(self):
+        """the next decision is asked for at the next step, not at the next bar: while the cap of this money is not known (or its decision is two bars old) and
+        the balance is read, the engine's risk_fn asks the Risk Authority again for this account (never a decision that blocks because the
+        authority itself failed: that one stands until the next bar)"""
+        fn = getattr(self, 'risk_fn', None)
+        if fn is None or not self.last_bal or not isinstance(self.plan, dict) or not self.safe('cap_unknown_waits', True): return False
+        rk = self.plan.get('risk'); rk = rk if isinstance(rk, dict) else {}
+        if not self._cap_miss() or (rk and rk.get('cap_set') is None and rk.get('max_buy_usd') is None): return False
+        k = (rk.get('money'), self._cap_money()); A = self.__dict__.setdefault('_cap_asked', {}); now = float(self.clock())
+        import policy as PL
+        if A.get('k') == k and 0 <= now - float(A.get('t') or 0.) < PL.param('cap.ask_s', self.cfg): return False
+        A.update(k=k, t=now)
+        try: d = fn(self)
+        except Exception: self.log('live cap ask', traceback.format_exc()[-300:]); return False
+        if not isinstance(d, dict): return False
+        self.plan = dict(self.plan, risk=d); return True
+
+    def _cap_base(self, C, mid, mine=None):
+        """(the dollars the owner's cap leaves over the BTC held now, before any open buy: below 0 when more is held; the dollars of every buy of the bot that can
+        still fill: open ones, a stop-buy at full size, and each one S0-10 holds as lost, once). mine(order): an open buy left out: the order that is replaced"""
+        ob = sum(self._rest_btc(r) * float(r.get('price') or mid) for r in self._open_buys() if mine is None or not mine(r))
+        ob += sum(self._rest_btc(r) * mid for r in self.st['orders'].values() if isinstance(r, dict) and self._lost_wait(r))
+        return min(C['cap'] - self._books_btc() * mid, C['room'] - C['since'] * mid), ob
+
+    def _core_due(self, mid):
+        """live.safety.cap_core_first: the dollars V7's core still lacks to its own target, beyond the BTC it holds and its buys that can still fill"""
+        if not self.safe('cap_core_first', True) or not (self.cfg.get('sleeves') or {}).get('core', True): return 0.
+        w = self._core_owes(self.last_quote, self.st['core'].get('target'))
+        if w is None: return 0.
+        has = float(self.st['core'].get('btc') or 0.) * mid + sum(self._rest_btc(r) * (float(r.get('price') or mid) if not r.get('final') else mid) for r in self.st['orders'].values()
+                                                                 if isinstance(r, dict) and r.get('sleeve') == 'core' and r.get('side') == 'buy' and not r.get('external') and (not r.get('final') or self._lost_wait(r)))
+        return max(float(w) * mid - has, 0.)
+
+    def _cap_room(self, mid, sleeve, chase=None, skip=()):
+        """live.safety.cap_all_sleeves, the one rule of the owner's cap: (the dollars a buy of this sleeve may use, the dollars of the other buys that were taken
+        off for it), or None when no cap is set (nothing changes then). The cap less the BTC held now (and never more than the room the Risk Authority
+        left less the BTC bought since), less every other buy of the bot that can still fill, the core's own included, but never the order it
+        replaces: chase, the chase this order serves; skip, the ids of the orders it replaces. The core's first sizing (chase None) leaves out
+        its own chases' orders, and with cap_core_first the resting range buy, which gives way (_bid takes it back in the same step); the range
+        buy leaves room for what the core's target still lacks. 0 while the amount of the cap is not known."""
+        if self._cap_why() is not None: return 0., 0.
+        C = self._owner_cap(mid) if self._plan_part('risk', 'risk_gate') else None
+        if C is None: return None
+        chs = self.st.get('chases') or {}; cf = sleeve == 'core' and chase is None and self.safe('cap_core_first', True)
+        mine = lambda r: r.get('cid') in skip or (chase is not None and r.get('chase') == chase) or (chase is None and sleeve == 'core' and r.get('sleeve') == 'core' and r.get('chase') in chs) or (cf and r.get('sleeve') == 'bid')
+        base, ob = self._cap_base(C, mid, mine)
+        if sleeve == 'bid': ob += self._core_due(mid)
+        return max(base - ob, 0.), ob
+
+    def _cap_same(self, have, want, px, room, lot):
+        """is a resting buy of `have` BTC still the size its sleeve wants (`want`, within 10% as always), or as much of it as the cap leaves (room: dollars with its
+        own order left out, None = no cap)? The price moves the room all day: under a difference of one order of the exchange's minimum (lot, dollars)
+        the resting order stays, so it is not cancelled and sent again on every move."""
+        if want <= 0: return False
+        if room is None or have >= .9 * want: return abs(have / want - 1) <= .10
+        return (min(want, max(room, 0.) / px) - have) * px < lot
+
+    def _end_now(self, rec):
+        """a resting buy whose cancel was just sent, read back in the same step: True when the exchange says it ended (its fills are booked and the balance is
+        read again, so its dollars are free for the smaller one); not confirmed: False, the next step's sync goes on with it"""
+        if not rec.get('final') and rec.get('cancel_req') and not rec.get('cancel_err'):
+            o, _ = self._order_lookup(rec['cid'], rec)
+            if o is not None: self._update(rec, o)
+            if rec.get('final'):
+                try: self.last_bal = self.venue.balances(); self._bal_t = self.clock(); self._need_bal = False; self._bal_n += 1
+                except Exception: self._need_bal = True
+        return bool(rec.get('final'))
+
+    def _cap_take(self, rec, keep, why):
+        """takes a resting buy that is above the owner's cap back, to be sent again with at most `keep` dollars; True when the exchange confirmed it in this step"""
+        if rec.get('cap_to') is None:
+            u = self._rest_btc(rec) * float(rec.get('price') or 0.); s = rec.get('sleeve'); rec['cap_t'] = self.clock()
+            self._event('skip', f"{SLEEVE_HE.get(s, s)}: קנייה של {u:.2f}$ שמחכה בבורסה מוקטנת ל-{keep:.2f}$: {why}", code='size_cut', ctx=dict(sleeve=s, side='buy', want_usd=u, got_usd=keep, parts=['risk_max_buy']))
+        rec['cap_to'] = round(keep, 2); self._cancel(rec, why='תקרת החשיפה: ' + why); return self._end_now(rec)
+
+    def _cap_fit(self, mid):
+        """the resting buys against the owner's cap, once a step before the sleeves: when all of them filled they would pass it by more than one minimum order (a
+        new decision, a cap that was lowered, a fill), the excess is taken back in this order: V7's range buy, the core (its chase sends the rest),
+        the lab, the swing, the ladder from its deepest level up. What is taken back is sent again smaller by its own sleeve in the same step when
+        the exchange confirms the cancel, else in the step that sees it. The owner's own orders are counted and never touched; no cap: nothing."""
+        if not self.safe('cap_all_sleeves', True) or self._cap_why() is not None: return
+        C = self._owner_cap(mid) if self._plan_part('risk', 'risk_gate') else None
+        if C is None: return
+        base, ob = self._cap_base(C, mid); over = ob - base; lot = self.venue.limits().min_usd(mid)
+        if over <= lot: return
+        deep = [d.get('cid') for d in (self.st.get('harvest') or {}).get('deep') or []]; U = lambda r: self._rest_btc(r) * float(r.get('price') or mid)
+        rank = lambda r: ({'bid': 0, 'core': 1, 'lab': 2, 'swing': 3}.get(r.get('sleeve'), 4), -deep.index(r['cid']) if r.get('cid') in deep else 1)
+        O = [r for r in self._open_buys() if r.get('sleeve') in ('bid', 'core', 'lab', 'swing', 'harvest')]
+        over -= sum(U(r) for r in O if r.get('cancel_req'))
+        for r in sorted([r for r in O if not r.get('cancel_req')], key=rank):
+            if over <= .01: break
+            u = U(r); keep = max(u - over, 0.); over -= u - keep
+            self._cap_take(r, keep, f"התקרה ({C['cap']:.2f}$) פחות הביטקוין שמוחזק ופחות הקניות האחרות שמחכות")
+
+    def _cap_step(self, q):
+        """once a step, before the sleeves: a cap that is not known is asked for again, and the resting buys are kept under the one that is"""
+        w0_ = self._cap_why()
+        if self._cap_ask() and w0_ and self._cap_why() is None: self._event('risk', 'רשות הסיכון נשאלה שוב בצעד הזה: הסכום של תקרת החשיפה לחשבון הזה ידוע עכשיו')
+        self._cap_fit(float(q['mid']))
+
+    def _cap_again(self, rec, sleeve, price, exp):
+        """a resting buy of the range buy or the swing that the owner's cap took back (rec['cap_to']) and that has ended: the rest of it, sent again at the same
+        price until the same time (exp, seconds) with what the cap leaves now. Returns the new record, 'wait' (asked again in the next step) or
+        None (no room for a minimum order, or its time is over: the sleeve goes on with what it holds)"""
+        if rec.get('cap_to') is None or rec.get('replaced'): return None
+        q = self.last_quote or {}; lim = self.venue.limits(); left = max(float(rec.get('qty') or 0.) - float(rec.get('filled') or 0.), 0.); R = self._cap_room(float(q['mid']), sleeve)
+        if self._cap_why() is not None and self.clock() < exp - 300: return 'wait'
+        qty = lim.qty(left if R is None else min(left, R[0] / price))
+        if self.clock() < exp - 300 and lim.ok(qty, price):
+            nr = self._place(sleeve, 'buy', qty, price, tif='GTD', expire_ms=exp * 1000)
+            if nr: rec['replaced'] = True; return nr
+            if self._waits(sleeve) or (not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True)): return 'wait'
+        elif R is not None: self._block('cap_room', f"{SLEEVE_HE.get(sleeve, sleeve)}: אין מקום לקנייה מתחת לתקרת החשיפה ({R[0]:.2f}$ אחרי {R[1]:.2f}$ של קניות אחרות והיעד של הליבה; המינימום {lim.min_usd(price):.2f}$)", sleeve=sleeve, side='buy', want_usd=left * price, got_usd=0.)
+        rec['replaced'] = True; return None
 
     def _sleeve_plan(self, q):
         """the planned notional now, in dollars, of the approved sleeves beside the core and the harvest (M5 c and M6: "the approved sleeves' planned
@@ -4919,11 +5223,20 @@ class LiveBot:
             # start, everything held became explained, and an excess the guardian had just found was gone from its audit
             if keep and self._cap_none(): self.st.pop('hr', None)
         else:
+            H0_ = self.st.get('hr'); H0_ = H0_ if isinstance(H0_, dict) and H0_.get('from') == self.st.get('started_at') else {}
             X = self._explained(q, mid, C['cap'], keep)
             exp_a = self._books_btc() * mid + ob(); exp_c = self._held('core') * mid + ob('core')
             mo_c = max([lot_usd, float(self.cfg.get('max_order_usd') or 0.)] + [usd_(r) for r in O if r.get('sleeve') != 'harvest'])        # the largest order the bot can send, or has open
-            expl_a = sum(X.values()) * mid + min(hv_x, hv_b) + self._held('manual') * mid + ob('manual', 'test', 'drill')
-            caps['acct'] = dict(cap_usd=round(C['cap'], 2), mo_usd=round(max(mo_c, hv_mo), 2), exp_usd=round(exp_a, 2), expl_usd=round(expl_a, 2))
+            # V0.11 S2B third fix round (the owner session's answer to M6's letter): what the plan explains is cut at the cap for the whole account, the core's
+            # part, the lots and the resting buys together: the sum passed the cap by the ladder's share, and an extra buy inside that share
+            # was not found. The owner's own orders of the page stand beside it (the cap is then what they leave), and what was explained before
+            # and is still held or resting stays explained (all, BTC, kept with the sleeves' own memory): the price may take it above the cap
+            man_ = self._held('manual') * mid + ob('manual', 'test', 'drill'); now_ = max(exp_a - man_, 0.); was_ = _f(H0_.get('all'))
+            if was_ is not None: was_ += sum(float(a.get('btc') or 0.) for a in self.st.get('adopted') or [] if float(a.get('t') or 0.) > float(H0_.get('t') or 0.))
+            kept_ = now_ if was_ is None else min(was_ * mid, now_)
+            tot_ = min(sum(X.values()) * mid + min(hv_x, hv_b), max(C['cap'] - man_, kept_)); expl_a = tot_ + man_
+            if keep and isinstance(self.st.get('hr'), dict): self.st['hr']['all'] = round(tot_ / mid, 8)
+            caps['acct'] = dict(cap_usd=round(C['cap'], 2), mo_usd=round(max(mo_c, hv_mo), 2), exp_usd=round(exp_a, 2), expl_usd=round(expl_a, 2), kept_usd=round(min(kept_, tot_) + man_, 2))
             caps['acct:core'] = dict(cap_usd=round(C['cap'] - hv_b, 2), mo_usd=round(mo_c, 2), exp_usd=round(exp_c, 2), expl_usd=round(X['core'] * mid, 2))
             of['core'] = ['acct:core']; of.setdefault('harvest', []).append('acct')
             for s_ in ('manual', 'test', 'bid', 'swing', 'lab'): of[s_] = ['acct']
@@ -5589,6 +5902,9 @@ class LiveBot:
                 try: self._liq_followup(q)
                 except Exception as e: self._api_fail(e) if isinstance(e, CX.CexError) else self.log('live liq', traceback.format_exc()[-400:])
             self._stop_step()                            # V0.11 stage 2 (S2C, T1): the stops the owner pressed, before the sleeves act
+            try: self._cap_step(q)                       # V0.11 S2B third fix round (M6): the owner's cap: asked for while it is not known, the resting buys kept under it
+            except CX.CexError as e: self._api_fail(e)
+            except Exception: self.log('live cap', traceback.format_exc()[-400:])
             self._hv_lo = min(getattr(self, '_hv_lo', None) or q['ask'], q['ask']); self._hv_hi = max(getattr(self, '_hv_hi', None) or q['bid'], q['bid'])
             self._dorm_seen = set(); ran_ = {'harvest'}                # B3 fix round: the sleeves that ran this step to its end (_dormant_sweep)
             try: self._harvest(q)
@@ -6655,6 +6971,10 @@ class LiveBot:
                 rr = self.st['orders'].get(d_.get('cid') or '')
                 if rr and not rr.get('final'): self._cancel(rr, why=f'קציר: אין קנייה חדשה ({no})')
             R.update(L.dump()); return
+        if (cw_ := self._cap_why()):                 # V0.11 S2B third fix round: the owner's cap is set and its amount is not known: like a pause
+            h['no_buy'] = cw_; self._block('cap_unknown', 'קציר טווח: ' + cw_, sleeve='harvest', side='buy', want_usd=amt)
+            if self._nbc_on(): h['no_buy_code'] = 'cap_unknown'
+            self._dormant_keep('harvest'); R.update(L.dump()); return
         if self._pauses():                           # a pause (API, price check, order cap) keeps the resting buy; nothing new is sent
             h['no_buy'] = 'השהיה: ' + ' · '.join(self._pauses().values()); self._block('pause_' + str(next(iter(self._pauses()))), 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt)
             # V0.11 (S0-05): a pause passes (no release). B3 fix round: with fit_min on and hv_release_v2 off too (the earlier reason's code stayed)
@@ -6684,12 +7004,20 @@ class LiveBot:
             # V0.11 (S0-04): the resting buy is compared with what _place sends under max_order_usd (V0.10 compared it with the uncut size, so a
             # binding cap cancelled the buy and sent it again every other step, up to the harvest's daily cap)
             qk_ = self._cap_qty(qty, price, cap_, lim, 'buy', False)
+        # V0.11 S2B third fix round (live.safety.cap_all_sleeves): the ladder's buy too takes only what the owner's cap leaves now
+        rm_ = self._cap_room(q['mid'], 'harvest', skip={rec['cid']} if rec and not rec.get('final') else ()) if self.safe('cap_all_sleeves', True) else None
+        if rm_ is not None and qty * price > rm_[0] + .01:
+            u0_ = qty * price; qty = lim.qty(rm_[0] / price)
+            if not lim.ok(qty, price) and not (rec and not rec.get('final')):
+                h['no_buy'] = f'אין מקום לקנייה מתחת לתקרת החשיפה ({rm_[0]:.2f}$ אחרי {rm_[1]:.2f}$ של קניות אחרות שמחכות; המינימום {lim.min_usd(price):.2f}$)'
+                if self._nbc_on(): h['no_buy_code'] = 'cap_room'
+                self._block('cap_room', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=u0_, got_usd=0.); self._dormant_keep('harvest'); R.update(L.dump()); return
         if rec and not rec.get('final'):
             # 8.1: re-priced only when the level moved by more than 0.5% (a rising anchor would otherwise re-send it on every new high);
             # until then it rests up to 0.5% under the tested level, so it fills a little later and a little lower than the rule
             # (B3 fix round: a cap under one lot cuts the size to 0, e.g. 0.0001$ from a file: no division by it; the resting buy is then over the
             # cap, as under any cap below the exchange's minimum, and is not kept)
-            if abs(float(rec.get('price') or 0) / price - 1) <= .005 and qk_ > 0 and abs(float(rec['qty']) / qk_ - 1) <= .10:
+            if abs(float(rec.get('price') or 0) / price - 1) <= .005 and self._cap_same(float(rec['qty']), qk_, price, None if rm_ is None else rm_[0], mn):
                 R.update(L.dump()); self._hv_deep(h, R, vol, k, m, w, lim, fee, q['mid'], mn); return
             if not self._hv_room(rec, amt):
                 R.update(L.dump()); return                           # 9.9.24 (hv_cap_keep): the cap would not let the new level go out: the old one stays
@@ -6737,6 +7065,7 @@ class LiveBot:
             return
         L = HV.Ladder(state=R); L.mark(mid); N = int(h['n_keep']) if self.safe('hv_n_sticky', True) and h.get('n_keep') is not None else L.n_allowed(mid, mn); want = []
         L.open_lot('sim', float(b['lv']), float(b['qty']) * float(b['price']) * (1 + fee), vol, m)
+        room_ = lambda skip=(): self._cap_room(mid, 'harvest', skip=skip) if self.safe('cap_all_sleeves', True) else None          # V0.11 S2B third fix round: under the owner's cap
         for _ in range(depth - 1):
             lv = L.level(vol, k, w)
             if lv is None or len(L.lots) >= N: break
@@ -6744,13 +7073,16 @@ class LiveBot:
             if amt < mn or not lim.ok(qty, price): break
             want.append((lv, price, qty)); L.open_lot('sim', lv, amt, vol, m)
         for i, d in enumerate(list(deep)):
-            if i >= len(want) or abs(float(d['price']) / want[i][1] - 1) > .005 or abs(float(d['qty']) / want[i][2] - 1) > .10:
+            if i >= len(want) or abs(float(d['price']) / want[i][1] - 1) > .005 or not self._cap_same(float(d['qty']), want[i][2], want[i][1], (room_({d.get('cid')}) or (None,))[0], mn):
                 r_ = rec_of(d)
                 if r_ and i < len(want) and not self._hv_room(r_, want[i][1] * want[i][2]): return     # 9.9.24 (hv_cap_keep): kept, as for the main buy
                 if r_ and not r_.get('final') and float(r_.get('filled') or 0) <= 0: self._cancel(r_, why='קציר: תמחור מחדש של קנייה עמוקה' if i < len(want) else 'קציר: קנייה עמוקה שכבר לא נדרשת')
                 return                                           # the new level is sent after the exchange confirms the cancel
         if len(deep) < len(want) and not self._pauses():
-            lv, price, qty = want[len(deep)]
+            lv, price, qty = want[len(deep)]; rm_ = room_()
+            if rm_ is not None and qty * price > rm_[0] + .01:
+                qty = lim.qty(rm_[0] / price)
+                if not lim.ok(qty, price): self._block('cap_room', f'קציר טווח: אין מקום לקנייה עמוקה מתחת לתקרת החשיפה ({rm_[0]:.2f}$)', sleeve='harvest', side='buy', want_usd=want[len(deep)][2] * price, got_usd=0.); return
             tm_ = getattr(self, '_hv_tmr', None)
             r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m, **(dict(hv_tmin=tm_) if tm_ else {})))
             if r and not r.get('final'): h['deep'] = deep + [dict(cid=r['cid'], lv=lv, price=price, qty=qty, t=self.clock())]
@@ -7510,6 +7842,12 @@ class LiveBot:
             if not lim.ok(left, q['mid']):
                 if left > 0 and ch['sleeve'] == 'core': lo_ = self.st['leftover']; lo_[f"core_{ch['side']}"] = round(lo_.get(f"core_{ch['side']}", 0.) + left, 8)
                 self._chase_end(ch, 'שארית מתחת למינימום'); del self.st['chases'][k]; self._done_chase(ch); continue
+            if ch['side'] == 'sell' and self.safe('exit_pieces', True):
+                # V0.11 S2B third fix round (live.safety.exit_pieces): an exit cut into pieces (the owner's largest order, the depth split) counts as one of its five
+                # tries only an immediate order that filled less than half: five filled pieces ended the exit, and nothing was on the exchange for
+                # an hour. At most as many immediate orders as the rest needs pieces, and five more. A buy counts as before
+                if rec and rec.get('final') and rec.get('tif') == 'IOC' and not rec.get('piece') and float(rec.get('filled') or 0.) >= .5 * float(rec.get('qty') or 0.) > 0: rec['piece'] = True; ch['ioc_tries'] = max(int(ch.get('ioc_tries') or 0) - 1, 0)
+                if ch.get('ioc_n') and int(ch['ioc_n']) >= int(ch.get('ioc_max') or 0): ch['ioc_tries'] = max(int(ch.get('ioc_tries') or 0), 5)
             if ch.get('ioc_tries', 0) >= 5:
                 self._chase_end(ch, '5 ניסיונות מיידיים'); del self.st['chases'][k]; self._core_retry(ch, 3600); self._event('warn', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: לא התמלא אחרי 5 ניסיונות מיידיים; נשאר {left:.6f} BTC", push=True); continue
             if ch['urgent'] or (not limit_only and self.clock() - ch['start'] >= self._wait_h() * 3600):
@@ -7532,19 +7870,25 @@ class LiveBot:
                         ch['no_usd'] = why_[:40]; ch['no_usd_why'] = why_; self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: {why_}", code='no_cash', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=float(ch['qty'] - ch.get('filled', 0.)) * p, got_usd=0.))
                     continue
                 ch.pop('no_usd', None); ch.pop('no_usd_why', None)
-                if ch['sleeve'] == 'core' and self.safe('core_room_open_buys', True):
+                if self.safe('core_room_open_buys' if ch['sleeve'] == 'core' else 'cap_all_sleeves', True):
                     # V0.11 S2B second fix round: every next order of the chase keeps under the owner's cap too (the ladder may have placed or filled a buy
                     # since the chase was sized). With less than a minimum order left, the chase ends and the core looks at its gap in an hour, as after any cut
-                    try: rm_ = self._core_room(q['mid'], chase=k)
+                    # V0.11 S2B third fix round: the same for every sleeve's chase (the lab's); a core order waits (cap.core_wait_s at most) for the exchange to confirm
+                    # that the range buy it comes before was taken back: together they would pass the cap
+                    import policy as PL
+                    if ch['sleeve'] == 'core' and any(r_.get('sleeve') == 'bid' and r_.get('cap_to') is not None and 0 <= self.clock() - float(r_.get('cap_t') or 0.) < PL.param('cap.core_wait_s', self.cfg) for r_ in self._open_buys()): continue
+                    try: rm_ = self._core_room(q['mid'], chase=k) if ch['sleeve'] == 'core' else self._cap_room(q['mid'], ch['sleeve'], chase=k)
                     except Exception: rm_ = None
                     pv_ = max(p, q['mid'])                   # the exposure is worth the mid; an immediate order is judged at its limit, as check 9 does
                     if rm_ is not None and left * pv_ > rm_[0] + .01:
                         l1_ = lim.qty(rm_[0] / pv_); u0_, u1_ = left * pv_, l1_ * pv_ if lim.ok(l1_, p) else 0.
-                        why_ = f"ליבה: הפקודה הבאה הוקטנה ל-{u1_:.2f}$ במקום {u0_:.2f}$: תקרת החשיפה פחות הביטקוין שמוחזק ופחות {rm_[1]:.2f}$ בקניות אחרות שמחכות בבורסה"
+                        why_ = f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: הפקודה הבאה הוקטנה ל-{u1_:.2f}$ במקום {u0_:.2f}$: תקרת החשיפה פחות הביטקוין שמוחזק ופחות {rm_[1]:.2f}$ בקניות אחרות שמחכות בבורסה"
                         if u0_ - u1_ > max(1., .01 * u0_) and ch.get('room_note') != round(u1_):          # the price's own drift inside a chase is no news
-                            ch['room_note'] = round(u1_); self._event('skip', why_, code='size_cut', ctx=dict(sleeve='core', side='buy', want_usd=u0_, got_usd=u1_, parts=['risk_max_buy']))
+                            ch['room_note'] = round(u1_); self._event('skip', why_, code='size_cut', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=u0_, got_usd=u1_, parts=['risk_max_buy']))
                         if u1_ <= 0:
-                            self._chase_end(ch, 'אין מקום מתחת לתקרת החשיפה'); del self.st['chases'][k]; self.st['core'].update(gap_usd=round(u0_, 2), gap_why=why_, recheck_at=self.clock() + 3600); continue
+                            self._chase_end(ch, 'אין מקום מתחת לתקרת החשיפה'); del self.st['chases'][k]
+                            if ch['sleeve'] == 'core': self.st['core'].update(gap_usd=round(u0_, 2), gap_why=why_, recheck_at=self.clock() + 3600)
+                            continue
                         left = l1_
             if sl_ < 1. and not ch['urgent'] and not ch['market']:
                 # a smaller slice of the chase per order (the chase sends the rest after it fills); never below the exchange minimum
@@ -7555,7 +7899,11 @@ class LiveBot:
                               expire_ms=int((self.clock() + float(self.safe('chase_gtd_h', 2.)) * 3600) * 1000) if tif == 'GTD' else None)
             if rec:
                 ch['cid'] = rec['cid']; ch['last'] = self.clock(); ch['reprices'] = ch.get('reprices', -1) + 1
-                if tif == 'IOC': ch['ioc_tries'] = ch.get('ioc_tries', 0) + 1
+                if tif == 'IOC':
+                    ch['ioc_tries'] = ch.get('ioc_tries', 0) + 1
+                    if ch['side'] == 'sell' and self.safe('exit_pieces', True):
+                        if not ch.get('ioc_max'): ch['ioc_max'] = max(self._chase_slices(dict(ch, qty=left), p), math.ceil(left / float(rec['qty']) - 1e-9) if float(rec.get('qty') or 0.) > 0 else 1) + 5
+                        ch['ioc_n'] = int(ch.get('ioc_n') or 0) + 1
 
     def _merge_small(self, s):
         """7.8: a lot left in the range-buy or swing part that is below the exchange minimum is moved to the core, which sells or keeps it
@@ -7600,7 +7948,12 @@ class LiveBot:
                     self._experiment_target(eq_); c['pending'] = True; c['target'] = None
             by_, t, day = self._exp_src(); by_ = f"experiment:{(self.st.get('experiment') or {}).get('id')}" if by_ == 'experiment' else by_
         else: by_ = None
-        if t is None or day is None: return
+        own_ = False
+        if t is None or day is None:
+            # V0.11 S2B third fix round (live.safety.cap_down_sells): the owner lowered his cap or his dial and the plan has no target of V7 now: the core is sized to
+            # the target it keeps, and only to sell (without a plan it never buys: the rest waits for the plan's target)
+            if not (self.safe('cap_down_sells', True) and self.st.get('core_mode') != 'experiment' and c.get('pending') and c.get('owner_down') and c.get('target') is not None and c.get('by') == by_): return
+            own_ = True; t, day = c['target'], c.get('day')
         if c.get('by') != by_ and self.safe('exp_end_v7ns', True):
             # V0.11 S2C fix round: who sets the target changed inside the day (an experiment that started, was stopped or refused by the envelope, the core set back
             # to V7): that is a decision of its own. Until then the core of V7 kept the experiment's target, on the whole account, until the next day
@@ -7608,10 +7961,13 @@ class LiveBot:
             if by_ is None: c.pop('by', None)
             else: c['by'] = by_
         if c.get('day') != day or c.get('target') is None:
-            c.update(target=float(t), day=day, pending=True)
+            c.update(target=float(t), day=day, pending=True); c.pop('late', None)
+            if self._en('late_target') != 'off' and self._standin(tw, by_): c['standin'] = True          # V0.11 S2A third fix round (enforce.late_target)
+            else: c.pop('standin', None)
             if self._en('envelope') != 'off': c['env_t'] = _f(((self.plan or {}).get('envelope') or {}).get('target'))      # V0.11 stage 2 (S2C, M9): what the envelope gave for this decision
             else: c.pop('env_t', None)
             self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy'))
+        elif not own_ and c.get('standin') and self._late_target(q, tw, t, day): pass
         elif self._en('envelope') != 'off' and c.get('env_t') is None and isinstance((self.plan or {}).get('envelope'), dict): c['env_t'] = _f(self.plan['envelope'].get('target'))      # V0.11 stage 2 (S2C, M9): a decision of today taken before the envelope (an upgrade, or it was off)
         if self.safe('lost_hold', True):
             # V0.11 (S0-10 fix round): a lost core buy that resolved (final: found filled or cancelled, or its hold ended without it): the core looks at
@@ -7645,7 +8001,8 @@ class LiveBot:
             try: cap_ = self._ls_core_cap(t_)               # V0.11 F4 (FB-16): 'on' and breached: a core above V7ns comes down to it (never up)
             except Exception: cap_ = None
             if cap_ is not None: t_ = cap_
-            want = t_ * self.core_scale() * self.dial() * eq / q['mid']
+            want = t_ * (self._scale_kept() if own_ else self.core_scale()) * self.dial() * eq / q['mid']
+        if own_ and want > c['btc'] - 1e-12: return                     # nothing to sell: it goes on owing the sizing until the plan has a target
         delta = want - c['btc']; lim = self.venue.limits(); lnet_ = None
         def sz_(ans, qty=0.): self._core_sized(q, want, ans, qty)          # V0.11 stage 2 (S2A, M10): the target this sizing gave and its answer (a record)
         if delta > 1e-12 and self.safe('lost_hold', True) and (lh_ := self._lost_held('core')) > 1e-12:
@@ -7660,7 +8017,7 @@ class LiveBot:
             why = self._entry_why('core')
             if c.get('blocked_why') != why: c['blocked_why'] = why; self._event('skip', f'ליבה: הקנייה ממתינה ({why}); תבוצע כשהחסימה תוסר', code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
             sz_('wait'); return
-        c['pending'] = False; c.pop('blocked_why', None)
+        c['pending'] = False; c.pop('blocked_why', None); c.pop('owner_down', None)
         if delta > 0 and self.blocked(entry=True, sleeve='core'): self._event('skip', f"ליבה: קנייה נדחתה ({self._entry_why('core')})", code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid'])); sz_('blocked'); return
         mn = lim.min_usd(q['mid']) * (float(self.safe('min_buffer', 1.1)) if self.safe('core_v006', True) else 1.)      # V0.06: a learned minimum can sit just under the real one
         gap = delta * q['mid']; c.update(gap_usd=round(gap, 2), gap_t=self.clock())
@@ -7710,6 +8067,34 @@ class LiveBot:
         k_ = self._new_chase('core', 'buy' if delta > 0 else 'sell', qty); sz_(('buy_cut' if cut_ else 'buy') if delta > 0 else 'sell', qty)
         if lnet_ and delta > 0: self.st['chases'][k_]['lost_net'] = lnet_
         if self._en('gate') != 'off': self.st['chases'][k_].update(dec=c.get('day'), want=round(float(want), 8))      # V0.11 S2A (M2): the decision it serves (D8.1's id) and its target
+
+    @staticmethod
+    def _standin(tw, by_=None):
+        """is this plan's core target a stand-in: the kept target of the on-chain hold (the prep has no fresh on-chain data yet), with nobody else's
+        target over it (the AI brain, the champion, the one decision, an experiment)"""
+        h_ = tw.get('onchain_hold'); return bool(by_ is None and isinstance(h_, dict) and h_.get('held') and h_.get('target') is not None and not any(tw.get(k_) for k_ in ('ai', 'champion', 'one')))
+
+    def _late_target(self, q, tw, t, day):
+        """V0.11 S2A third fix round (enforce.late_target, 'shadow' by default): the core takes a target once a decision day. When the one it took today was a
+        stand-in (_standin) and V7's own value for the same day has come since and is lower, 'on' (only by the owner's click) takes it at once;
+        'shadow' records, once a day, what the core would have sold and when. A higher one is never taken early, and a target the champion or
+        the one decision changed is not V7's own value: both wait for the next decision day, as before."""
+        c = self.st['core']; mode_ = self._en('late_target'); h_ = tw.get('onchain_hold')
+        if mode_ == 'off' or c.get('by') is not None or self._standin(tw) or (isinstance(h_, dict) and (h_.get('held') or h_.get('released') or h_.get('error'))) or any(tw.get(k_) for k_ in ('ai', 'champion', 'one')): return False
+        if float(t) >= float(c['target']) - 1e-9:
+            if float(t) > float(c['target']) + 1e-9: c.pop('standin', None)          # today's own value came and it is not lower: nothing is late
+            return False
+        if mode_ == 'on':
+            was_ = float(c['target']); c.update(target=float(t), pending=True, late=dict(day=day, was=was_, own=float(t), t=round(self.clock()), taken=True)); c.pop('standin', None)
+            self._event('core', f'יעד ליבה ליום {day}: {was_*100:.0f}% היה יעד מוחזק (נתוני on-chain ישנים); הערך של היום הגיע והוא נמוך יותר: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy')); return True
+        L_ = c.get('late') or {}
+        if L_.get('day') == day and L_.get('own') == float(t): return False
+        w_ = self._core_owes(q, t)
+        if w_ is None: return False
+        a_, x_ = self._core_answer(q, w_); mid = float(q['mid']); c['late'] = dict(day=day, was=float(c['target']), own=float(t), t=round(self.clock()), ans=a_, qty=round(x_, 8), usd=round(x_ * mid, 2), px=round(mid, 2))
+        self._block('late_target_would', f'(צל) ליבה: היעד של {day} היה יעד מוחזק ({float(c["target"])*100:.0f}%, נתוני on-chain ישנים) והערך של היום הגיע: {float(t)*100:.0f}%. ' + (f'הייתה מוכרת עכשיו {x_:.8f} BTC ({x_ * mid:.2f}$); בפועל מחר' if a_ == 'sell' else 'לא הייתה מוכרת עכשיו (הפער קטן מהסף שלה)'),
+                    sleeve='core', side='sell', want_usd=round(x_ * mid, 2) if a_ == 'sell' else 0., got_usd=0., key=('late_target_would', str(day), float(t)), extra=dict(c['late']))
+        return False
 
     def _hv_release(self):
         """V0.09 (safety.hv_release): the harvest's free cash goes back to the core of V7 (the tested route) when the harvest cannot take a new
@@ -8015,10 +8400,11 @@ class LiveBot:
                 wt_ = b.get('win_try') or {}
                 if wt_.get('w') == w and now < float(wt_.get('next') or 0) and self.safe('bid_window_retry', True): return      # V0.11 (S0-08): the next try comes later
                 gate_ = not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True)      # 9.9.6: a failed order read waits like a pause
-                if (self._pauses() or self.st.get('dq_entry') or gate_) and not any(h['kind'] in HALT_ENTRY for h in self.st['halts']) and self.safe('bid_window_pause_retry', True):
+                cap_ = self._cap_why()                                                            # V0.11 S2B third fix round: the owner's cap, its amount not known yet: likewise
+                if (self._pauses() or self.st.get('dq_entry') or gate_ or cap_) and not any(h['kind'] in HALT_ENTRY for h in self.st['halts']) and self.safe('bid_window_pause_retry', True):
                     # 9.9.3 (Z13): a short pause (feed, plan, API, price check) at the moment the window opens no longer uses the day's window up
                     # (C7: nor does the clock's entry block)
-                    if b.get('pause_note') != w: b['pause_note'] = w; self._event('skip', 'קניית טווח: ממתינה לסוף ההשהיה (' + ' · '.join(list(self._pauses().values()) + ([str(self.st['dq_entry'])] if self.st.get('dq_entry') else []) + (['מצב הפקודות בבורסה לא אושר בצעד הזה'] if gate_ else [])) + ')', code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy'))
+                    if b.get('pause_note') != w: b['pause_note'] = w; self._event('skip', 'קניית טווח: ממתינה לסוף ההשהיה (' + ' · '.join(list(self._pauses().values()) + ([str(self.st['dq_entry'])] if self.st.get('dq_entry') else []) + (['מצב הפקודות בבורסה לא אושר בצעד הזה'] if gate_ else []) + ([cap_] if cap_ else [])) + ')', code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy'))
                     return
                 lw0_ = b.get('last_window'); b['last_window'] = w; b.pop('wait', None); say_ = w0_.get('k') != w          # (say_: the notes of the size once, not at every step of a wait)
                 if self.blocked(entry=True, sleeve='bid'): self._event('skip', f"קניית טווח: לא הוצבה ({self._entry_why('bid')})", code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy')); return
@@ -8043,6 +8429,9 @@ class LiveBot:
                     if say_: self._event('bid', f'קניית טווח: הסכום הוקטן ל-{u1_:.2f}$ במקום {usd:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts))
                     usd = u1_
                 qty = lim.qty(usd / (level * 1.0026))
+                if 'risk_max_buy' in (self._cut_parts or ()) and not lim.ok(qty, level) and self.safe('cap_all_sleeves', True):
+                    # V0.11 S2B third fix round: the size is under the exchange's minimum because of the owner's cap, not of the account: said so, not 'dormant'
+                    self._block('cap_room', f"קניית טווח: אין מקום לקנייה מתחת לתקרת החשיפה ({' · '.join(nt_)}; המינימום {lim.min_usd(level):.2f}$)", sleeve='bid', side='buy', want_usd=float(tb['notional']) / float(tv) * eq * self.dial(), got_usd=0.); return
                 if self.safe('fit_min', True) and not lim.ok(qty, level):
                     # V0.11 (S0-08): the range buy's share of this account is under one order the exchange takes: dormant (the window is used; V0.10
                     # sent it anyway, to be refused as exch_min)
@@ -8059,12 +8448,25 @@ class LiveBot:
         if b['state'] == 'resting':
             if rec is None: b.update(state='idle'); return
             if not rec.get('final'):
-                if now >= b['expire'] + 60 or (tb.get('placed') and tb.get('placed') != b.get('window')): self._cancel(rec)
-                return
+                if now >= b['expire'] + 60 or (tb.get('placed') and tb.get('placed') != b.get('window')): self._cancel(rec); return
+                # V0.11 S2B third fix round (live.safety.cap_core_first): V7's core took a higher target: the range buy that rests gives way in the same step
+                if rec.get('cancel_req') or not (self.safe('cap_all_sleeves', True) and self.safe('cap_core_first', True)) or self._cap_why() is not None: return
+                rm_ = self._cap_room(q['mid'], 'bid', skip={rec['cid']})
+                if rm_ is None or self._rest_btc(rec) * b['level'] <= rm_[0] + lim.min_usd(q['mid']): return
+                if not self._cap_take(rec, rm_[0], 'בתוך תקרת החשיפה היעד של הליבה קודם לקניית הטווח'): return
             if rec.get('shutdown_cancel') and rec.get('filled', 0.) <= 0 and b.get('lot', 0.) <= 0:
                 b.update(state='idle', last_window=None); return            # 9.9.3: cancelled by an orderly exit: placed again in the same window after the start
+            if rec.get('cap_to') is not None and not rec.get('replaced'):
+                nr = self._cap_again(rec, 'bid', b['level'], b['expire'])          # V0.11 S2B third fix round: taken back for the owner's cap: the rest of it, smaller
+                if nr == 'wait': return
+                if nr: b['cid'] = nr['cid']; return
             if rec.get('exchange_cancel') and now < b['expire'] - 300 and rec.get('filled', 0.) <= 0 and not rec.get('replaced'):
-                nr = self._place('bid', 'buy', lim.qty(rec['qty']), b['level'], tif='GTD', expire_ms=b['expire'] * 1000)
+                # V0.11 S2B third fix round: with what the owner's cap leaves now (the core may have taken the room in this same step); while its amount is not known it waits
+                qx_ = lim.qty(rec['qty']); rm_ = self._cap_room(q['mid'], 'bid') if self.safe('cap_all_sleeves', True) and self._cap_why() is None else None
+                if rm_ is not None and qx_ * b['level'] > rm_[0] + .01: qx_ = lim.qty(rm_[0] / b['level'])
+                if rm_ is not None and not lim.ok(qx_, b['level']):
+                    self._block('cap_room', f"קניית טווח: אין מקום לקנייה מתחת לתקרת החשיפה ({rm_[0]:.2f}$ אחרי {rm_[1]:.2f}$ של קניות אחרות והיעד של הליבה; המינימום {lim.min_usd(b['level']):.2f}$)", sleeve='bid', side='buy', want_usd=float(rec['qty']) * float(b['level']), got_usd=0.); rec['replaced'] = True; b.update(state='idle'); return
+                nr = self._place('bid', 'buy', qx_, b['level'], tif='GTD', expire_ms=b['expire'] * 1000)
                 if nr: rec['replaced'] = True; b['cid'] = nr['cid']; b.pop('wait', None); return
                 if self._waits('bid'): self._wait_rec(b, b['window'], float(rec['qty']) * float(b['level']), self._waits('bid'), b.get('wait')); return          # V0.11 S2C fix round: it only waited: asked again in the next step, until five minutes before the window's end
                 if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return       # 9.9.6: placed again at the next step that reads the orders
@@ -8201,6 +8603,8 @@ class LiveBot:
                     if say_: self._event('swing', f'תנודה קצרה: הסכום הוקטן ל-{u1_:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='swing', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts))
                     usd = u1_
                 qty = lim.qty(usd / (price * 1.0026))
+                if 'risk_max_buy' in (self._cut_parts or ()) and not lim.ok(qty, price) and self.safe('cap_all_sleeves', True):
+                    self._block('cap_room', f"תנודה קצרה: אין מקום לקנייה מתחת לתקרת החשיפה ({' · '.join(nt_)}; המינימום {lim.min_usd(price):.2f}$)", sleeve='swing', side='buy', want_usd=self._swing_usd(q)[0], got_usd=0.); return
                 if not lim.ok(qty, price): self._dormant('swing', usd, lim.min_usd(price)); self._event('skip', f'תנודה קצרה: הסכום ({usd:.2f}$) מתחת למינימום של הבורסה', code='exch_min', ctx=dict(sleeve='swing', side='buy', want_usd=usd)); return
                 rec = self._place('swing', 'buy', qty, price, tif='GTD', expire_ms=(now + float(self.cfg['swing_entry_hours']) * 3600) * 1000)
                 if rec is None and self._waits('swing'): s['last_at'] = l0_; self._wait_rec(s, at, qty * price, self._waits('swing'), w0_)      # V0.11 S2C fix round: it only waited: the signal is not used, and is asked again in the next step
@@ -8210,6 +8614,10 @@ class LiveBot:
         if s['state'] == 'entry':
             if rec is None: s['state'] = 'idle'; return
             if not rec.get('final'): return
+            if rec.get('cap_to') is not None and not rec.get('replaced'):
+                nr = self._cap_again(rec, 'swing', rec['price'], float(rec.get('expire_at') or 0.))          # V0.11 S2B third fix round: as for the range buy
+                if nr == 'wait': return
+                if nr: s['cid'] = nr['cid']; return
             if s.get('lot', 0.) > 0 and lim.ok(s['lot'], q['mid']):
                 e = rec.get('avg') or rec['price']; lv_ = s.get('lv') or [1.05, .95, 7 * 86400, False]       # 9.9.24: the levels kept when the order was sent (the fixed 5% / 5% / 7 days unless a promoted lesson set measured ones)
                 s.update(state='holding', entry=e, tp=lim.px_sell(e * float(lv_[0])), sl=e * float(lv_[1]), until=now + float(lv_[2]), tp_cid=None)
@@ -8532,6 +8940,7 @@ class LiveBot:
                 # V0.10: a lower exposure or capital cap applies now (the core is sized again at once, as for the harvest's budget in 9.9.11),
                 # not at the next daily decision; the harvest's refusal "bigger than the free dollars" points here. A higher one waits as before.
                 self.st['core']['pending'] = True
+                if self.safe('cap_down_sells', True): self.st['core']['owner_down'] = True          # V0.11 S2B third fix round: it is an exit order, also without a target in the plan
             for n_ in ('use_post_only', 'use_exchange_stop', 'exec_split'):
                 if k.get(n_) is not None: self.cfg[n_] = bool(k[n_])
             if k.get('event_guard') is not None:

@@ -322,8 +322,9 @@ def audit(b, bal=None, opn=None, known=None, now=None, **k):
 
 def headroom_older():
     # the owner's cap is 40% of the account, the core sits on its plan of 30%; three buys nothing explains rest under the market for six minutes, through
-    # two later risk decisions whose room is the same (nothing filled: the authority sees the BTC value only)
-    E = mk(core=.3); b = E.bot; fill(E, 6); q = b.last_quote; mid = q['mid']; held = float(b.st['core']['btc']); room = round(.4 * b.equity(q) - held * mid, 2)
+    # two later risk decisions whose room is the same (nothing filled: the authority sees the BTC value only). (Third fix round: such buys are taken back to
+    # what the cap leaves, live.safety.cap_all_sleeves; it is off here, so that what the gate and the guardian find is seen)
+    E = mk(core=.3, cfg=dict(safety=dict(cap_all_sleeves=False))); b = E.bot; fill(E, 6); q = b.last_quote; mid = q['mid']; held = float(b.st['core']['btc']); room = round(.4 * b.equity(q) - held * mid, 2)
     clean = []
     for _ in range(4): E.comp(E.plan, cap=room); E.step(1, dt=30.)
     clean = [PT.headroom({}, b._headroom_ctx(), 'core', .0003, mid), audit(b)['findings']]
@@ -367,8 +368,8 @@ def explained_drift():
     # the faults, on the same path: today's core buy sent a second time (it fills), and a buy that nothing explains left resting
     def dup(E, b, day):
         if day == '2027-01-06': b._place('core', 'buy', round(150. / E.P[0], 8), round(E.P[0] * 1.002, 1), tif='IOC')
-    def rest(E, b, day):
-        if day == '2027-01-06': b._place('core', 'buy', round(120. / E.P[0], 8), round(E.P[0] * .97, 1), tif='GTC')
+    def rest(E, b, day):          # (third fix round: with live.safety.cap_all_sleeves on, the buy is taken back to what the cap leaves and there is nothing to find)
+        if day == '2027-01-06': b.cfg['safety'] = dict(b.cfg.get('safety') or {}, cap_all_sleeves=False); b._place('core', 'buy', round(120. / E.P[0], 8), round(E.P[0] * .97, 1), tif='GTC')
     d1 = run([(p, .7) for p in zz], dup); d2 = run([(p, .7) for p in zz], rest)
     check('H3. a plan that sits at the owner\'s cap is no breach however the price drifts (the real Risk Authority at a cap of 80%, twelve days: V7 at 100% in a rally, a fall and a zigzag, a target equal to the '
           'cap, one just under it, and exits from the cap that take their time): 0 G_HEADROOM, 0 findings of the guardian, 0 G_EXPOSURE_CAP, no buy that filled above the cap by more than one order; on the '
@@ -409,7 +410,7 @@ def check9_inflight():
     decide(100.); g1 = ask(90.); o = b.venue.place('blcoX', 'buy', 'Limit', round(80. / mid, 8), round(b.last_quote['bid'] * .99, 1), 'GTC', None)
     b.st['orders']['blcoX'] = dict(cid='blcoX', sleeve='core', side='buy', qty=round(80. / mid, 8), price=round(b.last_quote['bid'] * .99, 1), placed=E.T[0] - 200., status='open', filled=0., final=False)
     decide(100.); g2 = ask(90.); c2 = b._gate_ctx(dict(sleeve='core', side='buy', qty=.001, price=mid))['cap_inflight_usd']
-    b.st['orders']['blcoX'].update(status='filled', filled=round(80. / mid, 8), final=True); b.st['core']['btc'] = float(b.st['core']['btc']) + 80. / mid; g3 = ask(90.); c3 = b._gate_ctx(dict(sleeve='core', side='buy', qty=.001, price=mid))['cap_inflight_usd']
+    b.st['orders']['blcoX'].update(status='filled', filled=round(80. / mid, 8), final=True); b.st['core']['btc'] = float(b.st['core']['btc']) + 80. / mid; b.venue.bal['BTC'] += 80. / mid; b.last_bal = b.venue.balances(); g3 = ask(90.); c3 = b._gate_ctx(dict(sleeve='core', side='buy', qty=.001, price=mid))['cap_inflight_usd']
     decide(100.); g4 = ask(90.)
     check('H5. the gate\'s check 9 counts everything in flight against the owner\'s cap (M6 in-line: P_risk + the order <= the cap): with 100 USD of room a buy of 90 passes; with a resting buy of 80 older than '
           'the risk decision it is denied (G_EXPOSURE_CAP), and also after that buy filled, until the next decision knows the BTC (the first build counted only the buys placed since the decision)',

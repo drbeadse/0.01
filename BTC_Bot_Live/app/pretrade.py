@@ -336,6 +336,12 @@ def check(order, ctx):
                 kind='error', risk_adding=ra, exit=False, qty=None, cancel_first=None, notes=[] if ra else [R_])
 
 
+# V0.11 S2B third fix round: what each check reads of the context's first part. A context whose building failed (ctx_error) is gate.safety's finding alone,
+# so a check whose own input was not reached is not asked for this order (a cash check without the free dollars, a plan check without the plan's age)
+CTX_NEEDS = dict(plan=('plan_age_s', 'parts_bad'), side_size=('orders', 'books', 'explained', 'enabled'), inflight=('orders', 'books', 'explained'), budget=('orders', 'books', 'explained'), cash=('free_usd',),
+                 exposure=('inputs',), clock=('inputs',))
+
+
 def _check(order, ctx, at, bad):
     """at: [the (check, mechanism) being asked now]; bad: {(check, mechanism): why} of the checks that raised in this answer (check())"""
     o = order or {}; c = ctx or {}; now = float(c.get('now') or 0.); na = dict(c.get('na') or {})
@@ -357,6 +363,7 @@ def _check(order, ctx, at, bad):
         """is this check asked for this order? Not when it is n/a (its provider, its sub-switch or a stage-0 item is off); not when it raised a moment
         ago in this same answer: then that is its own missing input, under its own switches (a sell is never denied for it)"""
         if ck in na: return False
+        if c.get('ctx_error') and any(k_ not in c for k_ in CTX_NEEDS.get(ck, ())): return False          # the context failed before this check's input was read: gate.safety's alone
         at[0] = (ck, prov)
         if (ck, prov) not in bad: return True
         (deny if ra else note)(ck, 'G_SAFETY_INPUT', bad[(ck, prov)], prov)
@@ -431,6 +438,10 @@ def _check(order, ctx, at, bad):
         # treated it otherwise than in shadow); the reasons and the cut are that check's. A sell that cannot be classified counts as an exit
         sz_ = asked('side_size'); at[0] = ('side_size', None)
         if at[0] in bad: is_exit = True
+        elif c.get('ctx_error') or not isinstance(c.get('books'), dict):
+            # V0.11 S2B third fix round: a sell is judged on lots only when the books were read. An error in building the context left them out, they
+            # were read as 0 held, and an exit was denied as 'a sell with no open lot' for as long as the error lasted. It goes, whole
+            is_exit = True; note('safety', 'gate_ctx', 'הספרים לא נקראו: היציאה לא נבדקת מול המנה' + (f" ({str(c['ctx_error'])[:80]})" if c.get('ctx_error') else ''))
         else:
             pe = p_exit(sl, c); held = _num((c.get('books') or {}).get(sl)) or 0.
             free = _num(c.get('bot_free_btc'))
@@ -471,13 +482,16 @@ def _check(order, ctx, at, bad):
     # 9 hard exposure cap (an unset cap is no cap: risk.py's own rule)
     if asked('exposure') and px:
         room = c.get('cap_room_usd')
-        if room is not None:
+        # V0.11 S2B third fix round: an owner's cap is set and its amount for this money is missing or old (LiveBot._cap_miss): this check's own missing input
+        if c.get('cap_missing') and kind != 'test': deny('exposure', 'G_SAFETY_INPUT', str(c['cap_missing'])[:120])
+        elif room is not None:
             r_ = _num(room)
             if r_ is None: deny('exposure', 'G_SAFETY_INPUT', 'תקרת החשיפה לא מספר')
             elif q * px + float(c.get('cap_inflight_usd') or 0.) > r_ + lot * px + 1e-6: deny('exposure', 'G_EXPOSURE_CAP', f'מקום מתחת לתקרה {r_:.2f}$')
     # 9 (S2B, M6): the headroom under the caps set below the physical limit, per sleeve (D8.6); part of check 9 (n/a with it)
     if 'headroom' not in na and asked('exposure', 'headroom') and px:
-        if isinstance(c.get('headroom'), dict):
+        if c.get('cap_missing') and kind != 'test': deny('exposure', 'G_SAFETY_INPUT', str(c['cap_missing'])[:120], 'headroom')
+        elif isinstance(c.get('headroom'), dict):
             for code_, why_ in headroom(o, c['headroom'], sl, q, px): deny('exposure', code_, why_, 'headroom')
         else: deny('exposure', 'G_SAFETY_INPUT', 'המרווח מתחת לתקרה פעיל ואין לו הקשר', 'headroom')
     # 10 (S2C, M8): the intent's own attempts (the books' write-ahead record of each one). A deployed provider without its context fails closed, under
