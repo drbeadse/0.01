@@ -62,3 +62,29 @@ Written on synthetic data only, checked by a second reader, repaired and checked
 - The batch stops when the library's file of daily variances misses a day (`rv5_is_whole`). This was not asked for; it changes no number and is kept.
 - After the last check one test was added by the owner's session (which inputs the 00:00 reading gets; two broken versions of the code passed the tests before, both are caught now). The code of the batch did not change.
 - The author of the repair ran two read-only git commands before finishing the brief, which forbids git.
+
+## HV (decided 2026-12-24, 16:19 and 17:53 UTC; before any number of HV was computed on real data)
+
+Written on synthetic data only, checked by a second reader, repaired and checked again by a third (pass; the last check rebuilt the ladder, its twins, the gate and every interval of two synthetic worlds with code of its own, about 200 comparisons without a difference). HV1 and HV2 are ESTIMATES by L2's power gate: the batch prints a mean and its intervals, decides nothing and proposes nothing. MV1 is not run (MV0). 20 open places; those that can move a number:
+
+| Place | What is done | Printed beside it |
+|---|---|---|
+| The sealed year (S3) | not read. S3 can only take a pass away, and no arm of HV can pass; a read would spend the year for numbers that decide nothing. No value with a time after the close of 2025-12-08 reaches a step. (The engine's cached input is one file: its later rows pass through memory while it is opened and are cut before anything uses them.) | one sentence in the results |
+| Which interval is quoted | both on the first line: the nominal 90% interval, named so, and the size-corrected one from L2.C's own null quantiles (90% for HV1, 95% for HV2 and HV-a). The results document quotes the size-corrected one first | t against both ends of the zero-skill range |
+| The bar stamped 00:00 (one in 288) | it uses the state of the close before, as the registration's element 3 says. The frozen backtest gives that bar the values that its own close completes | |
+| Readings for which L2.C measured no zero-skill mean (the time-weighted exposure, the 'gated' ladder, the 0.25% fee) | shown uncentred, with the words "not centred" (**D-V12-HV-1**) | |
+| HV2's expanding-gate readings, and its cost rule | they borrow the zero-skill mean of the primary construction (**D-V12-HV-2**). HV1's primary ladder borrows it too, as section 7 registers: L2.C's worlds have no yearly choice, no meta gate and no volume cap | |
+| L2.C's size factors for HV2 | the extremes over imposed gate states: closed on 10%, 25% or 50% of the days | the real share of closed days per window, and whether it lies inside that grid |
+| The R3 gate | one series per record window, from the reference ladder (trade-through 0.05%, 0.25% fee, 20 lots). The live function's arithmetic: 2.4 meets the unrounded t, -1.96 the rounded one | days closed, longest run |
+| The reference ladder's budget | 1,000 USD, doubled until 20 lots fit at every close up to 2025-12-08 | the budget found |
+| HV2 at the 0.25% fee | not computed: the cost rule belongs to a verdict, and an estimate has none | one sentence |
+| The half-spread of a taker sale | the last quote at or before the close of the bar before, when it is fresh; else 2.2 bp. (CM uses the day's mean, because it needs a cost per event day) | share of bars with a measured value |
+| Days on which not even one lot fits | they stay in the mean | their share |
+| "1M" of the skipped buys | 30 days | |
+| Days that matter | no floor for HV1 (none is registered); HV-a's 30 days for HV2 | the count for both |
+
+- The first step rebuilds every 5-minute bar up to 2025-12-08 from the store's minutes and compares it with the engine's cached bars. One differing bar stops the run before any ladder. If that happens the owner's session decides; nothing is loosened in the code.
+- The key of an arm that is not tested names the window that was read (to 2025-12-08).
+- The per-episode table of the closed gate has no return of BTC in it: for an episode of one day that would be the return of a named day.
+- Three remarks of the last check change no number, so the checked code stays as it is and the results document carries them: the size factors were measured at the 0.05% fill, from 2018 on and on the rolling record, and the other fills, the same-bar form, the runs from 2020 and the expanding record borrow them; the column t of arms.csv has no meaning for an HV2 mean that lies inside the zero-skill range (HV_estimates.csv shows 0 there); the registered label of an estimate is "descriptive-shadow".
+- The last reader once used "git diff --no-index" on two files outside the repository, although the brief forbids git.
