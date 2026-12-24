@@ -1,0 +1,7 @@
+arm,family,name,kind,block,status,t,n,note,retest_of,seen,key
+MV0,deterministic,MV0 census of the decisions the 0.5% move changes,test,MV0,ran,,2899,the policy does not bind: MV1 does not run,,,ba2ea208a82335a3642d74025dd696c829ad039fd5fb25ef0b897060d3e5d689
+MV1,F-SLEEVE,MV1 policy against stage 0 at the 0% fee,test,MV1,archived,,,"related R61, not a re-test; not run: the policy does not bind",,False,af60f1c7da7b2777939571609ec63d2aa48a4223feab3a0d9c3a75c8f6efa2ca
+MV1-fee25,F-SLEEVE,MV1 at the 0.25% fee,variant,MV1,archived,,,readout; not run: the policy does not bind,,False,2fbd8a56a035bae97d73878cb472539fa26707919d078c5a37f9556166772bc5
+MV1-fill-0.10%,F-SLEEVE,MV1 with a trade-through of 0.10%,variant,MV1,archived,,,reading; not run: the policy does not bind,,False,ea6d2154ee416500ea8cb0376544d13ce7c187c00b5ee0494c99ade656ac4203
+MV1-fill-0.15%,F-SLEEVE,MV1 with a trade-through of 0.15%,variant,MV1,archived,,,reading; not run: the policy does not bind,,False,00693f5791e07a8c01e7a4a295d06acb3a44ee8fc04525df88de71bce9bc6743
+MV1-fill-1bp,F-SLEEVE,MV1 with a trade-through of 1bp,variant,MV1,archived,,,reading; not run: the policy does not bind,,False,fcab09e215203378b581af33ee6a100017bc12781295913bf1173001146449b4

@@ -1,0 +1,251 @@
+{
+ "ok": true,
+ "day0": 15204,
+ "day1": 20796,
+ "days": 5593,
+ "minutes": 8052007,
+ "traded": 6545030,
+ "volume_sat": 3831692783403428,
+ "flags": {
+  "with a trade": 6545030,
+  "without a trade": 1506977,
+  "repaired from exchange history": 0,
+  "recorded live": 0
+ },
+ "hash_bad": 0,
+ "count_bad": 0,
+ "order_bad": 0,
+ "first_min": 21894517,
+ "last_min": 29946523,
+ "expected_minutes": 8052007,
+ "missing_minutes": 0,
+ "frames": {
+  "5m": {
+   "candles": 1610402,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894515,
+   "last_t0": 29946520,
+   "whole": true
+  },
+  "10m": {
+   "candles": 805202,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894510,
+   "last_t0": 29946520,
+   "whole": true
+  },
+  "15m": {
+   "candles": 536801,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894510,
+   "last_t0": 29946510,
+   "whole": true
+  },
+  "30m": {
+   "candles": 268401,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894510,
+   "last_t0": 29946510,
+   "whole": true
+  },
+  "1h": {
+   "candles": 134201,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946480,
+   "whole": true
+  },
+  "2h": {
+   "candles": 67101,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946480,
+   "whole": true
+  },
+  "3h": {
+   "candles": 44734,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946420,
+   "whole": true
+  },
+  "4h": {
+   "candles": 33551,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946480,
+   "whole": true
+  },
+  "6h": {
+   "candles": 22367,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946240,
+   "whole": true
+  },
+  "10h": {
+   "candles": 13421,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894000,
+   "last_t0": 29946000,
+   "whole": true
+  },
+  "12h": {
+   "candles": 11184,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21894480,
+   "last_t0": 29946240,
+   "whole": true
+  },
+  "1d": {
+   "candles": 5593,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21893760,
+   "last_t0": 29946240,
+   "whole": true
+  },
+  "2d": {
+   "candles": 2797,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21893760,
+   "last_t0": 29946240,
+   "whole": true
+  },
+  "3d": {
+   "candles": 1865,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21893760,
+   "last_t0": 29946240,
+   "whole": true
+  },
+  "1w": {
+   "candles": 800,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21889440,
+   "last_t0": 29943360,
+   "whole": true
+  },
+  "2w": {
+   "candles": 400,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21889440,
+   "last_t0": 29933280,
+   "whole": true
+  },
+  "3w": {
+   "candles": 267,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21889440,
+   "last_t0": 29933280,
+   "whole": true
+  },
+  "1M": {
+   "candles": 185,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21869280,
+   "last_t0": 29934720,
+   "whole": true
+  },
+  "2M": {
+   "candles": 93,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21824640,
+   "last_t0": 29891520,
+   "whole": true
+  },
+  "4M": {
+   "candles": 47,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21736800,
+   "last_t0": 29803680,
+   "whole": true
+  },
+  "6M": {
+   "candles": 31,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21824640,
+   "last_t0": 29714400,
+   "whole": true
+  },
+  "1Y": {
+   "candles": 16,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21564000,
+   "last_t0": 29453760,
+   "whole": true
+  },
+  "2Y": {
+   "candles": 9,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21038400,
+   "last_t0": 29453760,
+   "whole": true
+  },
+  "3Y": {
+   "candles": 6,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21038400,
+   "last_t0": 28928160,
+   "whole": true
+  },
+  "4Y": {
+   "candles": 5,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 19985760,
+   "last_t0": 28401120,
+   "whole": true
+  },
+  "6Y": {
+   "candles": 3,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 21038400,
+   "last_t0": 27349920,
+   "whole": true
+  },
+  "8Y": {
+   "candles": 3,
+   "empty": 0,
+   "forming": 1,
+   "first_t0": 19985760,
+   "last_t0": 28401120,
+   "whole": true
+  }
+ },
+ "rebuilt_candles": 3559485,
+ "blocks_checked": 16,
+ "mismatches": 0,
+ "continuity_bad": 0,
+ "volume_bad": 0,
+ "shape_bad": 0,
+ "problems": [],
+ "dirty": false,
+ "built_to_day": 20796,
+ "secs": 32.0,
+ "file_bytes": 629190656
+}

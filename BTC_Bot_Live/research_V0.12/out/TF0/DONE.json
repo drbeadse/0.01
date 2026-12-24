@@ -1,0 +1,20 @@
+{
+ "batch": "TF0",
+ "dry": null,
+ "utc": "2026-12-24T11:45:50Z",
+ "code_digest": "113d56613a75732b95cac16b028f46b6b7b601723a0c327873013d06ea5d9be2",
+ "files": {
+  "TF0_1_verify.json": "1d8e44ee869629bc5b671169f7e0f2e39ee0c3ea114df6ad0fab0c08ad8e2b2d",
+  "TF0_2_minutes_by_year.csv": "d3f1a89acabad73d43a8c7dd64fe00249df4dc65fcf38808ef26207e3b242940",
+  "TF0_3_ties.csv": "bd8967639e7d42122d7b65b7ebe5aa12707e064d15b6dd8639f1941a863fef81",
+  "TF0_4_basis_by_year.json": "41d0355787cbe205349a63a825ce9ac8a66f45150f0b3d79f174df48d0768194",
+  "TF0_4_proxy.csv": "e708d2a03f15959500d311db007ec22776336002555d5a87c6fcb7f21618c3ef",
+  "TF0_4_readings.csv": "3f364d501911ff201b96045fc0deaeab4ae8ac014ac82e7a0948bcbb0e839e33",
+  "TF0_5_stale_by_month.csv": "d948b3c374ada1123d9676b8e54d815ed1e0ad625e07c1032780dee779ae3f64",
+  "TF0_6_grids.json": "7aab76ff3503f7a8f85220712294d2576f9bbffc898c3cea73c63afeb09d8296",
+  "arms.csv": "ae7bc526a7d890401cf19bb43779187ff88999409870b2baa9dc0e467f365588",
+  "deviations.json": "85327f09ec54c9fe5b12f9c339d6bc2ad191cd475c6af13722dac08297012575",
+  "gate.json": "747b6a2f2d83c6f19bed84deb25ab595fc36f021c479ec2278dd7f36feeac113",
+  "runtime.json": "ceb21b44a0c4dc3bd0cd07a93c4fc55ab35dbb79ade617c6742071386d7480b1"
+ }
+}

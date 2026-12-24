@@ -1,0 +1,6 @@
+decision,money,fee_pct,stage0_pct,policy_pct,largest_difference_points,counted,differs,share,by_the_largest,by_less,note
+hv_target,True,0.0,0.3,0.5,0.2,2899,0,0.0,0,0,days
+hv_target,True,0.25,0.8,0.5,-0.3,2899,0,0.0,0,0,days
+swing_target,True,,,0.5,0.5,,,,,,counted forward only: livebot._swing_levels was not ported
+missed_need,False,,0.51,0.5,-0.01,,,1.0,,,two constants: every decision
+cost_gate,False,,0.55,0.5,-0.05,,,1.0,,,two constants: every decision

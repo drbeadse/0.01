@@ -1,0 +1,15 @@
+arm,family,name,kind,block,status,t,n,note,retest_of,seen,key
+TF0.1,deterministic,TF0.1 full histstore verify,test,4,passed,,8052007,,,,cec65899d5983083da2d651af84904f53cb59fdf261ba07ae438ecaba480e6c5
+TF0.2,deterministic,TF0.2 flag census by year,test,4,passed,,15,years removed from intraday endpoints: none,,,cd6493cf8e1d7d6f9afe3fc9a5120de001ef9291aee4327f00ed2d96e01f02ed
+TF0.3,deterministic,TF0.3 tie census per frame and window,test,4,passed,,54,"frames above 10% ties, out of first-extreme and fill-then-reach endpoints: none",,,4745e75ac6166ab5e096efb3db3b2d006222c84bc67698cd0cc6f5e30f24163e
+TF0.4,deterministic,TF0.4 Bitstamp against CEX.IO candles,test,4,passed,,15,proxy not validated: none,,,aba5a877e12140c0bc4f376195e549e596a187632a99e5c294b6aec42c21f400
+TF0.4-readings,deterministic,TF0.4 other readings of the concordance,variant,4,ran,,15,reading,,,efe09039325c08ea1d2518eb5c62b0ac5844b686a4528a5afd68afb93de51794
+TF0.5,deterministic,TF0.5 CEX.IO staleness by month,test,4,ran,,626115,minutes without a quote change for 15 minutes or more leave the execution endpoints,,,d7f47e80eef6e4871ab87660982215b0a569bc540dd609914f34347de969fa16
+TF0.6,deterministic,TF0.6 phase grids,test,4,passed,,147,,,,ac21065bef8603d75292acbba535a318125a877661d6dafa30da704c7c901ac1
+TFR-1h,F-VOL,TFR-1h temporal-hierarchy reconciliation of realized variance,test,TFR,archived,,,not run: owner's decision before any outcome was read,,False,42ae664616278b66549611f370add07ef0ccae48aff91f5097197eb0846ec3f9
+TFR-2h,F-VOL,TFR-2h temporal-hierarchy reconciliation of realized variance,test,TFR,archived,,,not run: owner's decision before any outcome was read,,False,b2aabb8210591326292de18155206c6836abb0240d6ae441e5e80c70a3d50a99
+TFR-4h,F-VOL,TFR-4h temporal-hierarchy reconciliation of realized variance,test,TFR,archived,,,not run: owner's decision before any outcome was read,,False,04abfcc0baa0ec7ffb93ef9be83f36dbc340f7a76c87a1def0fa2d2337101a72
+TFR-12h,F-VOL,TFR-12h temporal-hierarchy reconciliation of realized variance,test,TFR,archived,,,not run: owner's decision before any outcome was read,,False,eef3abd1932795f5ea75536c1a6d14e335ad4c3272fd24390bcb30622cc64785
+TFR-1d,F-VOL,TFR-1d temporal-hierarchy reconciliation of realized variance,test,TFR,archived,,,not run: owner's decision before any outcome was read,,False,81a38a87b882a9570e54f0a3f8b3667e37a65d8adc49c2af746d2fd886a43a73
+TFB-2h,F-DIST,TFB-2h B7.5's band mechanism at a neighbour frame,test,TFB,archived,,,not run: owner's decision before any outcome was read,B7.5,True,24572ae066d99627ea93eff66b8af78ab8fafab0d4704d40b24765f87af03999
+TFB-12h,F-DIST,TFB-12h B7.5's band mechanism at a neighbour frame,test,TFB,archived,,,not run: owner's decision before any outcome was read,B7.5,True,db4e1fe63fcf75ab8f52551acd3ab1891cb0dfb698e124d4cc1623c167b65d23
