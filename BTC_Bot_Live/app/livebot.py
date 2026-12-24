@@ -96,7 +96,7 @@ DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minut
                        stamp_orders=True,         # plan['stamp'] (stamp.py): the confidence stamp is kept with each order's record (a record: it changes no order)
                        meas_paper=True,           # measured targets (measure.py) run beside the fixed ones on paper; real money takes them only after a lesson the user promoted
                        # 9.9.24 (the real account, 8-9.12): the harvest's buys were sent and cancelled every ~80 seconds. Each one off = 9.9.23
-                       hv_n_sticky=True,          # the harvest's number of lots changes only when the price leaves a 0.5% band (near the boundary it flipped 3<->4 lots, so the size 12.5$<->16.6$)
+                       hv_n_sticky=True,          # the harvest's number of lots changes only when the price leaves a 0.5% band (near the boundary it flipped 3<->4 lots, so the size changed by a third)
                        hv_cap_keep=True,          # a resting harvest buy is not cancelled for a re-price that the daily order cap would not let it send again
                        # V0.02. Each one off = V0.01
                        fee_measured=True,         # the fee is what the balance shows was taken: each fill checked against the next balance read; maker and taker apart
@@ -756,7 +756,7 @@ V006_SAFE.update(cap_all_sleeves=(True, 'תקרת חשיפה שקבעת, כלל 
 # (up to 2 hours after a start in a new folder, before the first plan, while the on-chain hold cannot be read), for sells only.
 # exit_pieces (issue 9): an exit that goes out in pieces (max_order_usd, exec_split) is not ended by its own filled pieces.
 V006_SAFE.update(cap_down_sells=(True, 'הורדת תקרת ההון או חוגת הסיכון מקטינה את הליבה גם כשבתוכנית אין כרגע יעד של V7 (אחרי הפעלה, לפני התוכנית הראשונה, או כשההחזקה של יעד ה-on-chain לא נקראת): מוכרים לפי היעד שהליבה כבר מחזיקה. מכירות בלבד, אף פעם לא קונים בלי תוכנית. כבוי = ממתינים עד שתבוא תוכנית עם יעד'),
-                 exit_pieces=(True, 'יציאה שיוצאת בחלקים (תקרת פקודה אחת או פיצול לפי עומק הספר): רק פקודה מיידית שלא התמלאה, או התמלאה בפחות מחצי, נספרת כאחד מחמשת הניסיונות, והיציאה ממשיכה עד סופה (לכל היותר מספר החלקים ועוד חמישה). קניות נספרות כמו קודם. כבוי = כל פקודה מיידית נספרת, גם כזאת שהתמלאה'))
+                 exit_pieces=(True, 'יציאה שיוצאת בחלקים (תקרת פקודה אחת או פיצול לפי עומק הספר): רק פקודה מיידית שלא התמלאה, או התמלאה בפחות מחצי, נספרת כאחד מחמשת הניסיונות, והיציאה ממשיכה עד סופה (לכל היותר הפקודות שנשלחו, החלקים שהשארית עדיין צריכה ועוד חמישה). קניות נספרות כמו קודם. כבוי = כל פקודה מיידית נספרת, גם כזאת שהתמלאה'))
 # V0.11 stage 2, batch S2E (the owner's request, task 60): the two-way move of a module between real money and shadow, by the owner's click. On = the buttons are
 # there; nothing changes without a click, so with no module moved every order is identical. A module already moved stays in shadow when the switch is turned off
 # (turning a page's button off never sends money back to a module); moving one back is refused then too, until the switch is on again.
@@ -1695,7 +1695,7 @@ class LiveBot:
         head = f"יעד הליבה של V7 ליום {c.get('day')}: {float(t) * 100:.0f}%" + (f" (אחרי התאמות: {float(t) * sc * 100:.0f}%)" if abs(sc - 1) > 1e-9 else '') + f" מתוך {eq:.2f}$ = {want:.2f}$. מוחזק: {held:.2f}$. "
         if eq <= 0: return dict(o, state='no_equity', text='אין הון לליבה: כל החשבון מוקצה לשרוול הקציר. הקטן את תקציב הקציר כדי שהליבה תפעל.')
         if eq * .25 < .5 * mn and held < .5 * mn:
-            # 9.9.16 (found in the export: 25$ in the account, 20$ of them in the harvest, the core left with 5$): one whole step of V7 (25
+            # 9.9.16 (found in the export: most of a small account in the harvest, the core left with less than one minimum order): one whole step of V7 (25
             # points) is smaller than half the exchange's minimum order, so the core can never trade, whatever V7 decides
             hvb = float(((self.st.get('harvest') or {}).get('real') or {}).get('budget_in') or (self.st.get('harvest') or {}).get('budget') or 0.) if (self.st.get('harvest') or {}).get('mode') in ('real', 'paused') else 0.
             return dict(o, state='too_small', need_usd=round(2 * mn, 2), text=head + f"ההון של הליבה קטן מדי כדי לסחור: צעד שלם של V7 (25%) שווה {eq * .25:.2f}$, והמינימום של הבורסה הוא {mn:.2f}$. הליבה תתחיל לסחור כשההון שלה יהיה {2 * mn:.0f}$ לפחות."
@@ -1920,7 +1920,7 @@ class LiveBot:
 
     def reconstruct_flows(self):
         """Once, on the first start of 8.0: the value log of the account (equity.csv) is read again with the same rule, so a deposit
-        that 7.x counted as profit (13.11 20:37: dollars 43.43 -> 72.43 with no fill) becomes a deposit."""
+        that 7.x counted as profit (the dollars rose with no fill) becomes a deposit."""
         t0 = self.st.get('started_at') or 0; rows = []; found = []
         try:
             with open(f'{self.dir}/equity.csv', encoding='utf-8') as f:
@@ -2559,7 +2559,7 @@ class LiveBot:
         if eq is not None and q: eq = max(eq - self.hv_value(q['mid']) - self.hv_reserve(), 0.)
         if eq is not None and self.safe('own_capital', True):
             # 9.9.10: dollars held by orders the bot did not send (another pair, the website) are not the bot's to plan with: the core
-            # wanted 50% of 106$ while 34$ were locked in JASMY orders, and the harvest's buys were refused 20 times a day
+            # wanted 50% of an account whose dollars were partly locked in orders of another pair, and the harvest's buys were refused 20 times a day
             eq = max(eq - float(((self.st.get('holds') or {}).get('foreign_usd')) or 0.), 0.)
         return None if eq is None else (min(eq, cap) if cap > 0 else eq)
 
@@ -4971,7 +4971,7 @@ class LiveBot:
                 # the cadence alert counts the attempts that cross (1 + T_exit / N_exit of them per exit intent); a maker order re-priced through
                 # the chase's waiting hours is not that cadence
                 if W.get('t_want') is not None: W['mkt_n'] = int(W.get('mkt_n') or 0) + len([c_ for c_ in mk_ids if c_ in new_ids])
-                if ch_ and ch_.get('side') == 'sell' and W.get('t_want') is not None: W['pcs'] = max(int(W.get('pcs') or 1), self._chase_slices(ch_, mid))          # an exit in pieces needs one order a piece
+                if ch_ and ch_.get('side') == 'sell' and W.get('t_want') is not None: W['pcs'] = max(int(W.get('pcs') or 1), int(ch_.get('ioc_ok') or 0) + self._chase_slices(dict(ch_, qty=max(float(ch_.get('qty') or 0.) - float(ch_.get('filled') or 0.), 0.)), mid))          # an exit in pieces needs one order a piece: those that filled at least half so far, and the pieces of the rest
                 if W.get('mkt_n') and MO.attempts_alert(int(W['mkt_n']) - int(W.get('pcs') or 1) + 1, PL.param('monitors.t_exit_min', self.cfg), PL.param('monitors.n_exit_min', self.cfg)) and not W.get('att_told'):
                     W['att_told'] = True; self._block('mon_exit_attempts', f"ליבה: {W['mkt_n']} ניסיונות יציאה במחיר מיידי, יותר ממה שהקצב מסביר", sleeve='core', side='sell', key=('mon_exit_attempts', str(day_)))
                 # D9.3: desired (what the core's last sizing decided to hold: its order's end, or, when it wanted no order, what its books hold; else the
@@ -7449,7 +7449,7 @@ class LiveBot:
         px_lv = lv
         if self.safe('hv_px_market', True) and q.get('ask') and lv >= float(q['ask']):
             # V0.08: the level is above the market (a flat ladder's anchor is the highest price since its last lot: 62,068$ from 26.11, the price
-            # 47,880$ on 13.12). The rule buys now; the order is priced and SIZED at the market. Sized at the level, 15$ became 0.000257 BTC,
+            # 47,880$ on 13.12). The rule buys now; the order is priced and SIZED at the market. Sized at the level, a small lot came out just
             # under the exchange's 0.00026 minimum, and the harvest was stuck with "the lot is under the minimum" for good.
             px_lv = float(q['ask'])
         price = lim.px_buy(px_lv); qty = lim.qty(amt / (price * (1 + fee)))
@@ -7493,8 +7493,8 @@ class LiveBot:
 
     def _hv_n(self, h, L, mid, lim, band=.005):
         """9.9.24 (safety.hv_n_sticky): the number of lots N of the real ladder, kept while the price stays inside +-band of where it would
-        still be allowed. HV.Ladder.n_allowed is int(value / (minimum x 1.02)): with 50$ and the exchange minimum 0.00026 BTC its 3/4 boundary
-        is at 47,134$, and the real account traded on that line for two days, so the buy's size flipped 12.5$ <-> 16.6$ on 0.05% moves and
+        still be allowed. HV.Ladder.n_allowed is int(value / (minimum x 1.02)): the real account's budget put the boundary between
+        3 and 4 lots exactly at the price of two days (8-9.12), so the buy's size changed by a third and back on 0.05% moves and
         every flip cancelled it (85 buys, all cancelled, a median life of 80 s, the daily cap of 40 spent by 02:28 and 03:46 UTC). The band is
         the re-price band of the level itself (0.5%); the 2% margin of n_allowed keeps each lot above the minimum inside it, and lim.ok still
         checks every order. The rule of harvest.py (the tested one) and the paper ladders are unchanged."""
@@ -8311,8 +8311,9 @@ class LiveBot:
             if ch['side'] == 'sell' and self.safe('exit_pieces', True):
                 # V0.11 S2B third fix round (live.safety.exit_pieces): an exit cut into pieces (the owner's largest order, the depth split) counts as one of its five
                 # tries only an immediate order that filled less than half: five filled pieces ended the exit, and nothing was on the exchange for
-                # an hour. At most as many immediate orders as the rest needs pieces, and five more. A buy counts as before
-                if rec and rec.get('final') and rec.get('tif') == 'IOC' and not rec.get('piece') and float(rec.get('filled') or 0.) >= .5 * float(rec.get('qty') or 0.) > 0: rec['piece'] = True; ch['ioc_tries'] = max(int(ch.get('ioc_tries') or 0) - 1, 0)
+                # an hour. At most as many immediate orders as were sent, as the rest still needs pieces, and five more (counted again at every one of
+                # them since the fix round after it), so what ends an exchange that fills nothing is the five tries. A buy counts as before
+                if rec and rec.get('final') and rec.get('tif') == 'IOC' and not rec.get('piece') and float(rec.get('filled') or 0.) >= .5 * float(rec.get('qty') or 0.) > 0: rec['piece'] = True; ch['ioc_tries'] = max(int(ch.get('ioc_tries') or 0) - 1, 0); ch['ioc_ok'] = int(ch.get('ioc_ok') or 0) + 1
                 if ch.get('ioc_n') and int(ch['ioc_n']) >= int(ch.get('ioc_max') or 0): ch['ioc_tries'] = max(int(ch.get('ioc_tries') or 0), 5)
             if ch.get('ioc_tries', 0) >= 5:
                 self._chase_end(ch, '5 ניסיונות מיידיים'); del self.st['chases'][k]; self._core_retry(ch, 3600); self._event('warn', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: לא התמלא אחרי 5 ניסיונות מיידיים; נשאר {left:.6f} BTC", push=True); continue
@@ -8368,7 +8369,8 @@ class LiveBot:
                 if tif == 'IOC':
                     ch['ioc_tries'] = ch.get('ioc_tries', 0) + 1
                     if ch['side'] == 'sell' and self.safe('exit_pieces', True):
-                        if not ch.get('ioc_max'): ch['ioc_max'] = max(self._chase_slices(dict(ch, qty=left), p), math.ceil(left / float(rec['qty']) - 1e-9) if float(rec.get('qty') or 0.) > 0 else 1) + 5
+                        # counted again at every immediate order: a piece that filled only in part, or a largest order the owner lowered on the way, needs more orders
+                        ch['ioc_max'] = int(ch.get('ioc_n') or 0) + max(self._chase_slices(dict(ch, qty=left), p), math.ceil(left / float(rec['qty']) - 1e-9) if float(rec.get('qty') or 0.) > 0 else 1) + 5
                         ch['ioc_n'] = int(ch.get('ioc_n') or 0) + 1
 
     def _merge_small(self, s):
@@ -8392,7 +8394,7 @@ class LiveBot:
     def _adopt_manual(self, q):
         """9.9.18 (the user's decision after the fall of 29.11-3.12): bitcoin in the sub-account that the bot did not buy (an order from the
         site, an old order that filled) is managed by the core like its own, so when V7's target is 0% it is sold with the rest. Until
-        9.9.17 it sat in a 'manual' lot the bot never touched: V7 said 0% and the account held 78% bitcoin on the way down.
+        9.9.17 it sat in a 'manual' lot the bot never touched: V7 said 0% and the account held mostly bitcoin on the way down.
         live.safety.manage_manual off = as before."""
         tot = float((self.st.get('manual') or {}).get('lot') or 0.); keep = min(tot, float((self.st.get('manual') or {}).get('keep') or 0.)); lot = tot - keep
         if lot <= 1e-9 or not self.safe('manage_manual', True): return False

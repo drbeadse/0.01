@@ -77,7 +77,7 @@ def steps(n=2):
 bot.set_plan(dict(t='x', px=59000., twin=dict(value=25., capital=25., core_target=.5, decision_day='d1', bid=dict(state=0)), short=dict(window=False))); steps(2)
 h = bot._hv(); h.update(mode='real', budget=20., confirmed=True, real=dict(cash=20., lots=[], closed=[], budget_in=20.)); steps(2); ex = bot.explain(bot.last_quote)
 told = [m for m in pushed if 'קטן מדי כדי לסחור' in m]; steps(2); told2 = [m for m in pushed if 'קטן מדי כדי לסחור' in m]
-check('3b. the export\'s case: 25$ in the account, 20$ of them in the harvest, 5$ for the core. The page says the core cannot trade, how much capital it needs, and that the harvest holds the rest; one message, not one every step',
+check('3b. a small account with most of its money in the harvest and less than one minimum order left for the core. The page says the core cannot trade, how much capital it needs, and that the harvest holds the rest; one message, not one every step',
       ex['state'] == 'too_small' and ex['need_usd'] > 15 and 'קציר' in ex['text'] and len(told) == 1 and len(told2) == 1, (ex['state'], ex.get('need_usd'), len(told), ex['text'][-120:]))
 h.update(mode='off', budget=0., real=None); steps(2); ex2 = bot.explain(bot.last_quote)
 check('3c. ... and with the harvest budget back to the core the sentence is gone', ex2['state'] != 'too_small', ex2['state'])

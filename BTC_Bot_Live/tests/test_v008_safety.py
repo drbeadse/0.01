@@ -123,7 +123,7 @@ check('E3. the startup audit (one verdict and one action) is served, and the dra
 # ---- H. the history merge: no real-account files from another account, no installs of another series
 import lineage as LIN
 H0 = tempfile.mkdtemp(); SRC = os.path.join(H0, 'src'); os.makedirs(os.path.join(SRC, 'state', 'live'))
-open(os.path.join(SRC, 'state', 'live', 'equity.csv'), 'w').write('t,equity,usd,btc,price,start_equity\n1796000000,56.0,56.0,0,60000,56\n')
+open(os.path.join(SRC, 'state', 'live', 'equity.csv'), 'w').write('t,equity,usd,btc,price,start_equity\n1796000000,60.0,60.0,0,60000,60\n')
 open(os.path.join(SRC, 'state', 'live', 'journal.csv'), 'w').write('t,mode,kind,sleeve,side,qty,price,usd,fee,cid,note,cycle\n2026-12-01 10:00:00,live,fill,core,buy,0.0002,60000,12,0,blco1,,\n')
 open(os.path.join(SRC, 'state', 'predictions.csv'), 'w').write('key,made\nk1,2026-12-01\n')
 json.dump(dict(version='9.9.22', live_ok=False), open(os.path.join(SRC, 'baseline.json'), 'w'))
@@ -191,7 +191,7 @@ b1._boot -= 2000; b1._twin_after -= 2000; steps(b1, 2)
 with MK.LK: s2 = MK.ST['orders']['blha179638800000001']['status']
 check('F2. after the hold, with no sign of another install, it is cancelled as a stale order (as before)', s2 == 'CANCELLED' and b1.st['orders']['blha179638800000001']['sleeve'] == 'stale', s2)
 
-# F3-F5: the old-fill guard (the two harvest buys of 3.12 that another bot had sold)
+# F3-F5: the old-fill guard (harvest buys that another bot had sold; invented sizes)
 reset(btc=0.00021111)
 b3 = new_bot(); go_live(b3); steps(b3, 1)
 b3.st['harvest'] = dict(LB.HV_DEF, mode='real', budget=50., confirmed=True, real=dict(HV.Ladder(cash=50., fee=.0025).dump(), budget_in=50.), shadow=None)
@@ -271,8 +271,8 @@ check('I2. with no lot and the level above the price the page says "now, at the 
       hv_['real'].get('next_now') is True and hv_['real'].get('next_level') > 50000, hv_['real'])
 bK.test_check = lambda k_: dict(passed=True, why=''); steps(bK, 3)
 check('I5. when the test holds again the buys come back by themselves', len(hv_buys()) >= 1, bK.st['harvest'].get('no_buy'))
-# I7-I9: the harvest's free cash goes back to the core of V7 when the harvest cannot buy for a lasting reason (the replay of the real
-# state of 13.12: about half of the account held by a harvest that could not buy; the core of V7 traded the rest)
+# I7-I9: the harvest's free cash goes back to the core of V7 when the harvest cannot buy for a lasting reason (found on 13.12:
+# about half of the account was held by a harvest that could not buy; the core of V7 traded the rest)
 bL = hv_bot(); bL.test_check = lambda k_: dict(passed=False, why='t=0.02 < 2.4'); steps(bL, 2); eq0 = float(bL.eq_used(bL.last_quote) or 0)
 bL.st['harvest']['blocked_since'] = bL.clock() - 25 * 3600; bL.st['harvest']['blocked_kind'] = 'test'; steps(bL, 2); eq1 = float(bL.eq_used(bL.last_quote) or 0)
 check('I7. the test fails for 24 hours: the free cash (30$) goes back to the core, the budget becomes what the lots hold, and it says so',

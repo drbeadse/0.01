@@ -8237,7 +8237,7 @@ def scorecard_inputs():
             try:
                 if b_ and tot.get('days') and tot.get('equity') and tot.get('start_equity'):
                     # 9.9.4: without deposits and withdrawals (the floors the executor checks use the same ratio, N6); 9.9.3 divided the equity
-                    # by the starting value, so moving 42$ to a sub-account read as 'below the halt floor'
+                    # by the starting value, so moving money to a sub-account read as 'below the halt floor'
                     pr_=b_.perf_ratio(tot['equity']) if hasattr(b_,'perf_ratio') else None
                     v100=(pr_ if pr_ is not None else tot['equity']/tot['start_equity'])*100; cv=b_.curves or {}
                     h0=LV.floor_at((cv.get('halt') or {}).get('curve'),tot['days']); w0=LV.floor_at((cv.get('warn') or {}).get('curve'),tot['days'])

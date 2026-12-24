@@ -1,18 +1,18 @@
 """9.9.24 (the real account's export of 9.12, version 9.9.23): the harvest's buys were sent and cancelled every ~80 seconds.
-50$ in the harvest and the exchange minimum 0.00026 BTC put the 3/4-lot boundary of HV.Ladder.n_allowed at 47,134$, the price of
-those two days: each 0.05% move flipped the size 12.5$ <-> 16.6$, every flip cancelled the buy, and the daily cap of 40 was gone by
-the early morning, with no buy on the book for the rest of the day. Each scenario runs with the switch off (9.9.23) and on."""
+The budget and the exchange's minimum put the 3/4-lot boundary of HV.Ladder.n_allowed at the price of those two days: each 0.05% move
+changed the size by a third, every change cancelled the buy, and the daily cap of 40 was gone by the early morning, with no buy on the
+book for the rest of the day. The prices and the budget here are inputs of the test. Each scenario runs with the switch off (9.9.23) and on."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hx993 import *
 
-BND = 50. / (4 * 1.02 * .00026)                       # 47,134.4$: where int(50 / (0.00026 x px x 1.02)) goes from 4 to 3
+BND = 50. / (4 * 1.02 * .00026)                       # where int(budget / (0.00026 x px x 1.02)) goes from 4 to 3
 EXP = [47069.35, 47109.60, 47118.90, 47128.30, 47149.25, 47137.65, 47110.80, 47155.15, 47143.90, 47119.35, 47129.00, 47151.10,
-       47162.45, 47200.95, 47117.65, 47134.00, 47161.35, 47159.10, 47139.70, 47112.55, 47147.30, 47166.20, 47295.55]   # mids of the export's journal
+       47162.45, 47200.95, 47117.65, 47134.00, 47161.35, 47159.10, 47139.70, 47112.55, 47147.30, 47166.20, 47295.55]   # prices around that boundary
 
 
 def env(**safety):
-    E = Env(usd=56., px=EXP[0], safety=safety); b = E.bot
+    E = Env(usd=60., px=EXP[0], safety=safety); b = E.bot
     b.venue.lim = LB.Limits({'baseMin': '0.00026', 'quoteMin': '10', 'baseLotSize': '0.00000001', 'pricePrecision': 1, 'basePrecision': 8})
     E.plan['harvest'].update(vol=.02); b.set_harvest(depth=3); E.harvest_on(50.); return E
 
@@ -25,15 +25,15 @@ def run_export(E, rounds=12):
 def cancels(E): return [c for _, c in E.bot.venue.cancels if c.startswith('blha')]
 
 
-check('the boundary of the export is where the code puts it', abs(BND - 47134.4) < 1 and
+check('the boundary of these prices is where the code puts it', abs(BND - 47134.4) < 1 and
       HV.Ladder(cash=50.).n_allowed(47130., LB.Limits({'baseMin': '0.00026'}).min_usd(47130.)) == 4 and
       HV.Ladder(cash=50.).n_allowed(47140., LB.Limits({'baseMin': '0.00026'}).min_usd(47140.)) == 3)
 
-# ---- the export, reproduced: switch off = 9.9.23 (which had no kill switch: V0.06 added it, and since V0.11 it stops the harvest's buys too)
+# ---- the loop, reproduced: switch off = 9.9.23 (which had no kill switch: V0.06 added it, and since V0.11 it stops the harvest's buys too)
 E = env(hv_n_sticky=False, hv_cap_keep=False, kill_switch=False); run_export(E)
 n_off = len(cancels(E)); sizes = sorted({round(o[2] * o[3], 1) for o in E.hv_orders()})
 check('9.9.23: the buys are cancelled again and again on 0.05% moves', n_off >= 20, n_off)
-check('9.9.23: two sizes, 12.5$ and 16.6$, as in the export', any(abs(s - 12.5) < .3 for s in sizes) and any(abs(s - 16.6) < .3 for s in sizes), sizes)
+check('9.9.23: two sizes, one a third larger than the other', any(abs(s - 12.5) < .3 for s in sizes) and any(abs(s - 16.6) < .3 for s in sizes), sizes)
 open_off = [o for o in E.hv_orders() if o[5] == 'open']
 check('9.9.23: the daily cap of 40 is reached', E.bot.st['hv_day'].get(E.bot._count_today(), 0) >= 40, E.bot.st.get('hv_day'))
 # V0.11 (S0-02, live.safety.one_gate): the kill switch's block (more than 12 orders of the bot in an hour) stops the harvest's new buys too;

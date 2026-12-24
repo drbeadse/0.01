@@ -8,7 +8,7 @@ fails = []
 def check(n, c, i=''): print(('PASS ' if c else 'FAIL ') + n, str(i)[:300]); (None if c else fails.append(n))
 def src(f): return open(os.path.join(APP, f), encoding='utf-8').read()
 MK.serve(9198); time.sleep(.3)
-def reset(usd=106., btc=0.):
+def reset(usd=120., btc=0.):
     with MK.LK: MK.ST.update(orders={}, sent=[], bal={'USD': usd, 'BTC': btc}, foreign=[], do429=0, orders_fail=0, px_fix=64000., strict_types=True, candle_422=0, type_refused=0)
 def live_bot():
     home = tempfile.mkdtemp(); os.makedirs(f'{home}/state'); pushed = []
@@ -17,22 +17,22 @@ def live_bot():
     b.set_plan(dict(t='x', px=64000.)); return b, pushed
 def steps(b, n=2):
     for _ in range(n): b._bal_t = 0; b.st['_ext_scan'] = 0; b.step(); time.sleep(.1)
-def plan(tg, day='2026-12-01'): return dict(t='x', px=64000., twin=dict(value=106., capital=106., core_target=tg, decision_day=day, bid=dict(state=0)), short=dict(window=False))
+def plan(tg, day='2026-12-01'): return dict(t='x', px=64000., twin=dict(value=120., capital=120., core_target=tg, decision_day=day, bid=dict(state=0)), short=dict(window=False))
 
 # ---------------------------------------------------------------- 1. the capital of an account that was switched on empty
 reset(); bot, pushed = live_bot()
-bot.st['start_equity'] = 0.0; bot.st['flows'] = [dict(id='f1', t=1, when='x', usd=106., kind='הפקדה', how='זוהתה')]
+bot.st['start_equity'] = 0.0; bot.st['flows'] = [dict(id='f1', t=1, when='x', usd=120., kind='הפקדה', how='זוהתה')]
 c0 = bot.capital(); bot.st['start_equity'] = None; c1 = bot.capital(); bot.st['start_equity'] = 0.0; bot.st['flows'] = []; c2 = bot.capital()
 check('1a. live switched on with an empty sub-account, then a deposit: the account has a capital (9.9.7: none, so V7 never traded it); with no money at all, none',
-      c0 == 106. and c1 is None and c2 is None, (c0, c1, c2))
-bot.st['start_equity'] = 106.; bot.set_plan(dict(t='x', px=64000.)); steps(bot, 1); ex = bot.explain()
+      c0 == 120. and c1 is None and c2 is None, (c0, c1, c2))
+bot.st['start_equity'] = 120.; bot.set_plan(dict(t='x', px=64000.)); steps(bot, 1); ex = bot.explain()
 check('1b. no decision of V7 for the account yet: the page says so in a sentence (9.9.7: nothing)', ex['state'] == 'no_twin' and 'V7' in ex['text'], ex)
 
 # ---------------------------------------------------------------- 2. one sentence for what the account holds
 bot.set_plan(plan(0.)); steps(bot, 2); ex = bot.explain(); ev = [e for e in bot.st['events'] if 'נצבר' in str(e.get('text'))]
 check('2a. V7\'s target is 0% and the core holds nothing: "0%, all in dollars, on purpose", and no "a gap accumulates" warning', ex['state'] == 'target_zero' and 'בכוונה' in ex['text'] and not ev and not bot.st['core'].get('gap_why'), (ex, ev))
 bot.set_plan(plan(.5, '2026-12-02')); steps(bot, 1); ex = bot.explain()
-check('2b. target 50% of 106$: the sentence gives the target, the dollars wanted and held, and that it is buying now', ex['state'] == 'moving' and abs(ex['want_usd'] - 53.) < .01 and 'קונה' in ex['text'], ex)
+check('2b. target 50%: the sentence gives the target, the dollars wanted and held, and that it is buying now', ex['state'] == 'moving' and abs(ex['want_usd'] - 60.) < .01 and 'קונה' in ex['text'], ex)
 bot._publish(None) if hasattr(bot, '_publish') else None
 check('2c. the sentence is in the status the live page reads, and the page shows it', 'explain=self.explain(q)' in src('livebot.py') and "s.explain||{}" in src('live.html'))
 

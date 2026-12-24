@@ -35,7 +35,7 @@ p2 = BP.write(h, '0.03', {}, once_per_version=False)
 check('1g. on request a new point is written beside it (a new file)', p2 and len(BP.points(h)) == 2)
 check('1h. no point yet: said, not guessed', BP.since(tempfile.mkdtemp(), {})['ok'] is False)
 import scorecard as SC
-bk = dict(churn=True, fee_measured=False, books_ok=True, equity=56., misallocated_usd=50., core_too_small=True, store_ok=True, backup_full=False, record_days=3, registry_bad=0, super_age_days=1,
+bk = dict(churn=True, fee_measured=False, books_ok=True, equity=100., misallocated_usd=90., core_too_small=True, store_ok=True, backup_full=False, record_days=3, registry_bad=0, super_age_days=1,
           alive_sources=0, fmap_calibrated=True, jobs_total=10, jobs_alive=9, lessons_promoted=0, loop_candidates=0, tests_total=3110, tests_failed=0, mut_n=52, mut_caught=52, live_days=3, t_vs_v7=None)
 g0 = SC.goal_rating(bk); g1 = SC.goal_rating(dict(bk, churn=False, fee_measured=True, backup_full=True, misallocated_usd=0., core_too_small=False, record_days=14))
 check('3a. the real rating is the five trading areas only; infrastructure (data, research, safety) is apart: 2.5 on the backup of 11.12, 5.7 after V0.02 and the authority',

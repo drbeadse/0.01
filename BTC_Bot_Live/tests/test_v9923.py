@@ -1,5 +1,5 @@
 """9.9.23: from the backup of the real account (4.12): the exchange published a minimum of 0.0002 BTC and enforced 0.00023, so the
-core's minimum-size buy (0.000204) was refused every hour, eleven times in a row. The bot now takes the minimum the exchange names
+core's minimum-size buy was refused every hour, eleven times in a row. The bot now takes the minimum the exchange names
 in its refusal, and reads the published limits again every 6 hours (they were read once per run).
 Mock exchange only: no internet, no keys, no real orders."""
 import os, sys, time, json, tempfile
@@ -23,7 +23,7 @@ L0 = LB.Limits(dict(baseMin='0.0002', quoteMin='10')); L1 = LB.Limits(dict(baseM
 check('1a. a learned minimum counts when it is above the published one, and only then', L0.base_min == .0002 and L1.base_min == .00023 and L2.base_min == .0003 and not L1.ok(.000204, 51000.) and L0.ok(.000204, 51000.) and L1.raw['learned'] == dict(baseMin=.00023))
 check('1b. the smallest order in dollars follows it', abs(L1.min_usd(51000.) - 11.73) < .01 and abs(L0.min_usd(51000.) - 10.2) < 1e-9)
 
-# ---------------------------------------------------------------- 2. the real case: published 0.0001 (10$), enforced 0.00023
+# ---------------------------------------------------------------- 2. published 0.0001 (10$), enforced 0.00023
 with MK.LK: MK.ST['real_base_min'] = .00023
 b.set_plan(plan(.5, '2026-12-04')); steps(3); co = core_orders(); rej = [o for o in co if o['status'] == 'rejected']
 check('2a. the first buy at the published minimum is refused by the exchange, as on the real account', len(rej) == 1 and float(rej[0]['qty']) < .00023 and 'minOrderAmountCcy1' in str(rej[0].get('note')), [(o['qty'], o['status']) for o in co])

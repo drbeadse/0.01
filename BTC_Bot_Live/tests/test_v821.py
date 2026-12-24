@@ -1,6 +1,6 @@
-"""8.2.1: the user's halt of 14.11 22:41 UTC, replayed on the mock exchange. The account held 0.00023458 BTC of its own and one harvest lot of
-0.00023272 BTC whose sell rested at 66,962.1. After a restore and a new activation 8.1-8.2 gave the whole exchange balance (0.0004673) to the
-core AND kept the lot (books 0.00070002), took the lot's own sell as 'manual', and 'align the books' repeated the same sum, so every resume
+"""8.2.1: the user's halt of 14.11 22:41 UTC, replayed on the mock exchange. The account held bitcoin of its own and one harvest lot whose sell
+rested above the market (the sizes and prices here are invented). After a restore and a new activation 8.1-8.2 gave the whole exchange
+balance to the core AND kept the lot (the books showed more than there was), took the lot's own sell as 'manual', and 'align the books' repeated the same sum, so every resume
 halted again. Here: the activation, the re-link of the sell, the self-repair of the books already wrong, the rebase, and a stale order."""
 import os, sys, time, json, tempfile
 os.environ['BOT_CEX_PUBLIC'] = 'http://127.0.0.1:9187/api/spot/rest-public'; os.environ['BOT_CEX_PRIVATE'] = 'http://127.0.0.1:9187/api/spot/rest'
@@ -8,20 +8,20 @@ here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.jo
 import mock_cex as MK, livebot as LB, harvest as HV
 MK.serve(9187); time.sleep(.3); fails = []
 def check(n, c, i=''): print(('PASS ' if c else 'FAIL ') + n, str(i)[:300]); (None if c else fails.append(n))
-OWN, LOT, TP = 0.00023458, 0.00023272, 66962.1
+OWN, LOT, TP = .00025, .00024, 67000.
 def order(cid, side, q, p):
     return dict(clientOrderId=cid, symbol='BTC-USD', side=side, orderType='Limit', amountCcy1=f'{q:.8f}', price=f'{p:.1f}', timeInForce='GTC', orderId=str(900 + len(MK.ST['orders'])),
                 status='NEW', executedAmountCcy1=0., executedAmountCcy2=0., feeAmount=0., feeCurrency='USD', _exp=None, expireTime=None)
 def reset(extra=()):
     with MK.LK:
-        MK.ST.update(orders={}, sent=[], bal={'USD': 72.43, 'BTC': OWN + LOT}, foreign=[], do429=0, only_spaced=False, strict_types=True, candle_422=0, type_refused=0, px_fix=64000.)
+        MK.ST.update(orders={}, sent=[], bal={'USD': 70., 'BTC': OWN + LOT}, foreign=[], do429=0, only_spaced=False, strict_types=True, candle_422=0, type_refused=0, px_fix=64000.)
         MK.ST['orders']['blha179469000000050'] = order('blha179469000000050', 'SELL', LOT, TP)
         for o in extra: MK.ST['orders'][o['clientOrderId']] = o
 def bot_with_lot(home):
     # V0.08: these checks are of the stale cancel itself, so the 15-minute hold of an unknown order (on by default) is off here; the hold is tested in test_v008_safety
     b = LB.LiveBot(home, cfg=dict(poll_sec=1, chase_minutes=.1, chase_max_hours=.01, safety=dict(stale_hold_s=0)), notify=lambda m: None, log=lambda *a: None); b.save_keys(MK.KEY, MK.SECRET, 'sub1')
-    L = HV.Ladder(cash=.0376, fee=.0025); lot = L.open_lot('2026-11-14 20:13', 64293.6, LOT * 64293.6 * 1.0025, .02, 2.)
-    lot.update(q=LOT, ent=64293.6, tp=TP, sell_cid='blha179469000000050'); L.cash = .0376
+    L = HV.Ladder(cash=.04, fee=.0025); lot = L.open_lot('2026-11-14 20:13', 64300., LOT * 64300. * 1.0025, .02, 2.)
+    lot.update(q=LOT, ent=64300., tp=TP, sell_cid='blha179469000000050'); L.cash = .04
     b.st['harvest'] = dict(LB.HV_DEF, mode='real', budget=15., confirmed=True, real=dict(L.dump(), budget_in=15.), shadow=None)
     b.save(); return b
 PLAN = dict(t='x', px=64000., harvest=dict(vol=.02, gate=True, k=1., m=2., widen=1.))
@@ -32,19 +32,19 @@ def steps(b, n=4):
 reset(extra=[order('blco179469600000055', 'BUY', .0002, 30000.)]); home = tempfile.mkdtemp(); os.makedirs(f'{home}/state')
 bot = bot_with_lot(home); bot.set_plan(dict(PLAN))
 r = bot.set_mode('live', LB.CONFIRM); t_ = getattr(bot, '_test_thread', None); (t_.join(30) if t_ else None)
-check('activation: the core gets only the BTC that is not the harvest lot\'s (0.00023458, not 0.0004673)', abs(bot.st['core']['btc'] - OWN) < 1e-9, bot.st['core'])
+check('activation: the core gets only the BTC that is not the harvest lot\'s (not the whole balance)', abs(bot.st['core']['btc'] - OWN) < 1e-9, bot.st['core'])
 rec = bot.st['orders'].get('blha179469000000050') or {}
 check('the lot\'s own sell on the exchange is linked back to lot 1, not taken as manual', rec.get('sleeve') == 'harvest' and rec.get('hv_lot') == 1, {k: rec.get(k) for k in ('sleeve', 'hv_lot', 'note')})
 with MK.LK: st_co = MK.ST['orders']['blco179469600000055']['status']
 check('an old order of the bot that nothing points to is cancelled at the exchange', st_co == 'CANCELLED' and bot.st['orders']['blco179469600000055']['sleeve'] == 'stale', st_co)
 bot.set_plan(dict(PLAN)); steps(bot)
 rc = bot.st.get('reconcile') or {}
-check('books = exchange (0.0004673 both: 0.00023458 core + 0.00023272 lot), no halt', rc.get('ok') and not any(h['kind'] == 'balance' for h in bot.st['halts']) and abs(rc.get('books_btc', 0) - (OWN + LOT)) < 1e-9, rc)
+check('books = exchange (the core\'s bitcoin and the lot), no halt', rc.get('ok') and not any(h['kind'] == 'balance' for h in bot.st['halts']) and abs(rc.get('books_btc', 0) - (OWN + LOT)) < 1e-9, rc)
 with MK.LK: sells = [o for o in MK.ST['orders'].values() if o['side'] == 'SELL' and o['status'] == 'NEW']
 check('one sell for the lot, at its target (no second sell, no "manual")', len(sells) == 1 and float(sells[0]['price']) == TP, [(o['clientOrderId'], o['price']) for o in sells])
 bot.stop = True
 
-# B. the state the user's PC is in now: core books already wrong (0.0004673) with the lot: repaired by itself, no halt
+# B. the core books already wrong (the whole balance) with the lot: repaired by itself, no halt
 reset(); home = tempfile.mkdtemp(); os.makedirs(f'{home}/state'); bot = bot_with_lot(home); bot.set_plan(dict(PLAN))
 bot.set_mode('live', LB.CONFIRM); t_ = getattr(bot, '_test_thread', None); (t_.join(30) if t_ else None); bot.set_plan(dict(PLAN))
 bot.st['core']['btc'] = OWN + LOT; steps(bot, 6)

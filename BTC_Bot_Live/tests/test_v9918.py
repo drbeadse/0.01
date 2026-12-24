@@ -81,16 +81,16 @@ def live_bot(**cfg):
     b.save_keys(MK.KEY, MK.SECRET, 'sub1'); b.set_plan(dict(t='x', px=56000.)); b.set_mode('live', LB.CONFIRM); t_ = getattr(b, '_test_thread', None); (t_.join(30) if t_ else None); return b, pushed
 def steps(b, n=2):
     for _ in range(n): b._bal_t = 0; b.st['_ext_scan'] = 0; b.step(); time.sleep(.1)
-def plan(tg, day): return dict(t='x', px=56000., twin=dict(value=32., capital=32., core_target=tg, decision_day=day, bid=dict(state=0)), short=dict(window=False))
-reset(7., .00046722); bot, pushed = live_bot(); steps(bot, 1); bot.st['manual']['lot'] = .00046722; bot.st['core']['btc'] = 0.
+def plan(tg, day): return dict(t='x', px=56000., twin=dict(value=36., capital=36., core_target=tg, decision_day=day, bid=dict(state=0)), short=dict(window=False))
+reset(8., .0005); bot, pushed = live_bot(); steps(bot, 1); bot.st['manual']['lot'] = .0005; bot.st['core']['btc'] = 0.
 bot.set_plan(plan(0., 'd1')); steps(bot, 3)
 sells = [c for c in bot.st['chases'].values() if c['sleeve'] == 'core' and c['side'] == 'sell']; sent = [o for o in MK.ST['sent'] if str(o.get('clientOrderId', '')).startswith('blco')]
-check('4a. the export\'s case: V7 says 0%, the account holds 0.00046722 BTC the bot did not buy (78% of it). The core takes them and sells them with its target; one message says what was taken and how to switch it off',
-      bot.st['manual']['lot'] == 0. and len(sells) == 1 and abs(sells[0]['qty'] - .00046722) < 2e-8 and len(sent) >= 1 and sum(1 for m in pushed if 'לקחה לניהול' in m) == 1 and (bot.st.get('adopted') or [{}])[0].get('btc') == .00046722,
+check('4a. V7 says 0%, and most of the account is bitcoin the bot did not buy. The core takes them and sells them with its target; one message says what was taken and how to switch it off',
+      bot.st['manual']['lot'] == 0. and len(sells) == 1 and abs(sells[0]['qty'] - .0005) < 2e-8 and len(sent) >= 1 and sum(1 for m in pushed if 'לקחה לניהול' in m) == 1 and (bot.st.get('adopted') or [{}])[0].get('btc') == .0005,
       (bot.st['manual'], len(sells), [m for m in pushed if 'לקחה' in m][:1]))
 bot.stop = True
-reset(7., .00046722); bot, pushed = live_bot(safety=dict(manage_manual=False)); steps(bot, 1); bot.st['manual']['lot'] = .00046722; bot.st['core']['btc'] = 0.; bot.set_plan(plan(0., 'd1')); steps(bot, 3)
-check('4b. live.safety.manage_manual off = 9.9.17: the bot does not touch what it did not buy', abs(bot.st['manual']['lot'] - .00046722) < 1e-12 and not [c for c in bot.st['chases'].values() if c['side'] == 'sell'] and not [o for o in MK.ST['sent'] if str(o.get('clientOrderId', '')).startswith('blco')])
+reset(8., .0005); bot, pushed = live_bot(safety=dict(manage_manual=False)); steps(bot, 1); bot.st['manual']['lot'] = .0005; bot.st['core']['btc'] = 0.; bot.set_plan(plan(0., 'd1')); steps(bot, 3)
+check('4b. live.safety.manage_manual off = 9.9.17: the bot does not touch what it did not buy', abs(bot.st['manual']['lot'] - .0005) < 1e-12 and not [c for c in bot.st['chases'].values() if c['side'] == 'sell'] and not [o for o in MK.ST['sent'] if str(o.get('clientOrderId', '')).startswith('blco')])
 bot.stop = True
 reset(60., 0.); bot, pushed = live_bot(); steps(bot, 1); bot.set_plan(plan(0., 'd1')); steps(bot, 1); r = bot.manual_order('buy', 'market', usd=15); steps(bot, 3)
 check('4b2. bitcoin the user bought with the bot\'s own manual-order page is his decision: it stays in the manual lot and the core does not sell it', r.get('ok') and bot.st['manual']['lot'] > 0 and abs(bot.st['manual']['lot'] - bot.st['manual'].get('keep', 0)) < 1e-12 and not bot.st.get('adopted')

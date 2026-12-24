@@ -1,6 +1,6 @@
 """8.0: the real-account fixes against the mock CEX.IO (which now enforces the documented candle and order-type rules):
 candles without the refused limit, StopLimit spelling (and the fallback), deposits and withdrawals (live detection and the
-reconstruction of the user's own 13.11 deposit from the 7.6 value log), money held by orders on other pairs, cancelling such an
+reconstruction of an old deposit from a 7.6 value log), money held by orders on other pairs, cancelling such an
 order only with a confirmation, the core gap below the 10$ minimum, the reason shown when "resume" cannot trade, the fee model."""
 import os, sys, time, json, tempfile, shutil, csv
 os.environ['BOT_CEX_PUBLIC'] = 'http://127.0.0.1:9181/api/spot/rest-public'; os.environ['BOT_CEX_PRIVATE'] = 'http://127.0.0.1:9181/api/spot/rest'
@@ -39,14 +39,18 @@ check('StopLimit: the next order goes straight with the remembered spelling', MK
 MK.ST.update(only_spaced=False, strict_types=True); r = bot.test_order_types()
 check('order-type test on the live page still passes', r.get('stop_limit') is True, r.get('steps'))
 
-# ---- 3. flows: the rule, and the user's own 13.11 deposit from the 7.6 value log
+# ---- 3. flows: the rule, and an old deposit from a 7.6 value log
 check('flow rule: a fill (USD down, BTC up by the same value less the fee) is not a flow', LB.LiveBot.flow_of(100., 0., 89.975, 10. / 70000, 70000., 100.) == 0.)
-check('flow rule: +29$ with no fill is a deposit of 29.00', LB.LiveBot.flow_of(43.4341, .00023458, 72.4341, .00023458, 68986., 88.6) == 29.)
-check('flow rule: 0.30$ noise is not a flow', LB.LiveBot.flow_of(43.4341, 0., 43.7341, 0., 69000., 60.) == 0.)
+check('flow rule: +25$ with no fill is a deposit of 25.00', LB.LiveBot.flow_of(40., .0003, 65., .0003, 70000., 86.) == 25.)
+check('flow rule: 0.30$ noise is not a flow', LB.LiveBot.flow_of(40., 0., 40.3, 0., 70000., 60.) == 0.)
 eq_rows = [('t', 'equity', 'usd', 'btc', 'price', 'start_equity')]
 src = '/tmp/ux/z/files/state/live/equity.csv'
+def deposit_of(rows):
+    """what the file itself says: the largest rise of the dollars between two rows while the bitcoin stayed, and its time (UTC)"""
+    B_ = [(float(r[0]), float(r[2]), float(r[3])) for r in rows[1:]]; D_ = [(b[1] - a[1], b[0]) for a, b in zip(B_, B_[1:]) if a[2] == b[2]]; d_, t_ = max(D_)
+    return round(d_, 2), time.strftime('%Y-%m-%d %H:%M', time.gmtime(t_))
 if os.path.exists(src):
-    rows = list(csv.reader(open(src)))
+    rows = list(csv.reader(open(src))); DEP, DEP_T = deposit_of(rows)
     home2 = tempfile.mkdtemp(); os.makedirs(f'{home2}/state/live')
     shutil.copy(src, f'{home2}/state/live/equity.csv')
     st76 = json.load(open('/tmp/ux/z/files/state/live/state.json'))
@@ -54,11 +58,11 @@ if os.path.exists(src):
     b2 = LB.LiveBot(home2, notify=lambda m: None, log=lambda *a: None)
     found = b2.st['flows']; again = b2.reconstruct_flows()          # 8.0: done at load already; a second pass adds nothing
     check('7.6 log: a second reconstruction adds nothing (no double count)', again == [] and len(b2.st['flows']) == 1)
-    check('7.6 log: exactly one flow found at load, a deposit of 29.00 on 13.11 at 20:37 UTC', len(found) == 1 and found[0]['usd'] == 29. and found[0]['when'] == '2026-11-13 20:37' and found[0]['kind'] == 'הפקדה', found)
-    last = rows[-1]; b2.last_bal = {'USD': dict(total=float(last[2]), hold=43.43), 'BTC': dict(total=float(last[3]), hold=0.)}; b2.last_quote = dict(bid=float(last[4]), ask=float(last[4]), mid=float(last[4]))
+    check('7.6 log: exactly one flow found at load, the deposit the log shows, at its time', len(found) == 1 and abs(found[0]['usd'] - DEP) < .011 and found[0]['when'] == DEP_T and found[0]['kind'] == 'הפקדה', found)
+    last = rows[-1]; b2.last_bal = {'USD': dict(total=float(last[2]), hold=0.), 'BTC': dict(total=float(last[3]), hold=0.)}; b2.last_quote = dict(bid=float(last[4]), ask=float(last[4]), mid=float(last[4]))
     tot = b2.stats()['total']
-    check('7.6 log: profit without the deposit is about 0% (7.6 showed +48%)', abs(tot['pnl_pct']) < .5 and tot['net_flows'] == 29., tot)
-    check('7.6 log: the twin capital = start + deposit', abs(b2.capital() - (st76['start_equity'] + 29.)) < .01, b2.capital())
+    check('7.6 log: profit without the deposit is about 0% (7.6 showed the deposit as profit)', abs(tot['pnl_pct']) < .5 and abs(tot['net_flows'] - DEP) < .011, tot)
+    check('7.6 log: the twin capital = start + deposit', abs(b2.capital() - (st76['start_equity'] + DEP)) < .02, b2.capital())
     shutil.rmtree(home2, ignore_errors=True)
 else: print('SKIP 7.6 reconstruction: the 7.6 value log is a file of the developer\'s computer (/tmp/ux), not part of the package')   # 9.9.2: was a FAIL on every other computer
 
@@ -78,10 +82,10 @@ r = bot.add_flow(-3.5, '2026-11-14 08:00', 'עמלת העברה'); check('manual
 r = bot.remove_flow(r['flow']['id']); check('manual flow removal', r['ok'] and bot.net_flows() == 15.)
 
 # ---- 4. held money: an order on another pair
-with MK.LK: MK.ST['foreign'] = [dict(clientOrderId='web_xrp_1', orderId='9001', pair='XRP-USD', currency1='XRP', currency2='USD', side='BUY', orderType='Limit', status='NEW', amountCcy1='86.86', requestedAmountCcy1='86.86', price='0.5', executedAmountCcy1='0')]
+with MK.LK: MK.ST['foreign'] = [dict(clientOrderId='web_xrp_1', orderId='9001', pair='XRP-USD', currency1='XRP', currency2='USD', side='BUY', orderType='Limit', status='NEW', amountCcy1='80', requestedAmountCcy1='80', price='0.5', executedAmountCcy1='0')]
 bot._bal_t = 0; bot.st['holds'] = None; bot.step()
 h = bot.st['holds'] or {}
-check('holds: the XRP-USD order is listed with the 43.43$ it holds (7.x asked only for BTC-USD)', any(x['pair'] == 'XRP-USD' and abs(x['held_usd'] - 43.43) < .01 and not x['mine'] for x in h.get('orders', [])), h)
+check('holds: the XRP-USD order is listed with the 40$ it holds (7.x asked only for BTC-USD)', any(x['pair'] == 'XRP-USD' and abs(x['held_usd'] - 40.) < .01 and not x['mine'] for x in h.get('orders', [])), h)
 check('holds: the held dollars are explained (nothing unexplained) and the free dollars exclude them', h.get('unexplained_usd', 9) < .5 and abs(h.get('free_usd', 0) - (MK.ST['bal']['USD'] - h['usd_hold'])) < .01, h)
 check('holds: a warning event names the other pair', any('XRP-USD' in e['text'] for e in bot.st['events']), [e['text'] for e in bot.st['events'][-3:]])
 r = bot.cancel_foreign('9001', confirm=False); check('cancel of a foreign order without confirmation is refused', not r['ok'])
@@ -117,9 +121,10 @@ if os.path.exists('/tmp/ux/z/files/state/live/equity.csv'):
     reset(100.); h5 = tempfile.mkdtemp(); os.makedirs(f'{h5}/state/live'); shutil.copy('/tmp/ux/z/files/state/live/equity.csv', f'{h5}/state/live/equity.csv')
     json.dump(json.load(open('/tmp/ux/z/files/state/live/state.json')), open(f'{h5}/state/live/state.json', 'w')); U.turn_live_off(f'{h5}/state')
     b5 = LB.LiveBot(h5, notify=lambda m: None, log=lambda *a: None)
-    check('after a move: trading off, the 29.00 deposit already listed, "continue" offered', b5.st['mode'] == 'off' and [f['usd'] for f in b5.st['flows']] == [29.] and b5.st.get('resume_live'), (b5.st['mode'], b5.st['flows']))
+    ST76 = json.load(open('/tmp/ux/z/files/state/live/state.json')); DEP = deposit_of(list(csv.reader(open('/tmp/ux/z/files/state/live/equity.csv'))))[0]
+    check('after a move: trading off, the old deposit already listed, "continue" offered', b5.st['mode'] == 'off' and len(b5.st['flows']) == 1 and abs(b5.st['flows'][0]['usd'] - DEP) < .011 and b5.st.get('resume_live'), (b5.st['mode'], b5.st['flows']))
     b5.save_keys(MK.KEY, MK.SECRET, 'sub1'); r = b5.set_mode('live', LB.CONFIRM, keep_history=True); t_ = getattr(b5, '_test_thread', None); (t_.join(30) if t_ else None)
-    check('continue: same start value and date as 7.6 (59.62 on 13.11)', r['ok'] and abs(b5.st['start_equity'] - 59.6168) < .01 and time.strftime('%Y-%m-%d', time.gmtime(b5.st['started_at'])) == '2026-11-13', b5.st.get('start_equity'))
+    check('continue: same start value and date as 7.6', r['ok'] and abs(b5.st['start_equity'] - ST76['start_equity']) < .01 and int(b5.st['started_at']) == int(ST76['started_at']), b5.st.get('start_equity'))
     check('continue: money that moved while trading was off is recorded as a flow', len(b5.st['flows']) == 2 and b5.st['flows'][-1]['how'] == 'נמצאה בהמשך אחרי הפסקה', b5.st['flows'])
     shutil.rmtree(h5, ignore_errors=True)
 for hh in (home, h3, h4): shutil.rmtree(hh, ignore_errors=True)

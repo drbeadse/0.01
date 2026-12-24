@@ -60,17 +60,17 @@ check('3d. under the minimum: the exchange\'s own refusal text (the bot learns t
 o4 = v2.place('blco4', 'buy', 'Limit', .8, 70001.)
 check('3e. a crossing order fills at the touch up to the size shown, the rest one tick deeper', o4['status'] == 'filled' and v2.ords['blco4']['avg'] > 70001., v2.ords['blco4'])
 
-# ---- 4. the harvest loop of 8-9.12, replayed: the fix off reproduces it, the fix on removes it
+# ---- 4. the harvest's buy-and-cancel loop: the fix off reproduces it, the fix on removes it
 EXP = [47069.35, 47109.60, 47118.90, 47128.30, 47149.25, 47137.65, 47110.80, 47155.15, 47143.90, 47119.35, 47129.00, 47151.10,
        47162.45, 47200.95, 47117.65, 47134.00, 47161.35, 47159.10, 47139.70, 47112.55, 47147.30, 47166.20, 47295.55]
 def replay_harvest(**safety):
     h = tempfile.mkdtemp(); os.makedirs(h + '/state', exist_ok=True); HOMES.append(h); t0_ = 1_800_000_000.
     bk = [(t0_ + 30 * i, p - 2., p + 2., .2, .2) for i, p in enumerate(EXP * 12)]
     lim = LB.Limits({'baseMin': '0.00026', 'quoteMin': '10', 'baseLotSize': '0.00000001', 'pricePrecision': 1, 'basePrecision': 8})
-    v_ = RV.ReplayVenue(bk, [], limits=lim, fm=0., bal={'USD': 56., 'BTC': 0.}, t0=t0_)
+    v_ = RV.ReplayVenue(bk, [], limits=lim, fm=0., bal={'USD': 60., 'BTC': 0.}, t0=t0_)
     c = dict(poll_sec=1, sleeves=dict(core=False, bid=False, swing=False, lab=False)); c['safety'] = dict(safety, kill_switch=False)
     bot = LB.LiveBot(h, cfg=c, clock=lambda: v_.now, sim_quote=v_._quote, log=lambda *a: None); bot.curves = None; bot.venue = v_
-    bot.st.update(mode='live', started_at=t0_, start_equity=56., start_price=EXP[0], flows_v80=True)
+    bot.st.update(mode='live', started_at=t0_, start_equity=60., start_price=EXP[0], flows_v80=True)
     pl = dict(t='x', px=EXP[0], harvest=dict(vol=.02, gate=True, k=1., m=2., widen=1.), short=dict(window=False)); bot.set_plan(pl)
     bot.step()                                           # a first step reads the balances (the harvest's budget is checked against free dollars)
     bot.set_harvest(depth=3); bot.set_harvest(budget=50.); r_ = bot.set_harvest(mode='real', confirm=LB.HV_CONFIRM); assert r_.get('ok'), r_
@@ -79,7 +79,7 @@ def replay_harvest(**safety):
     return [c_ for _, c_ in v_.cancels if c_.startswith('blha')], v_, bot
 c_off, v_off, b_off = replay_harvest(hv_n_sticky=False, hv_cap_keep=False)
 c_on, v_on, b_on = replay_harvest()
-check('4a. on the replay venue the old rule cancels the harvest\'s buys again and again (as the real account on 8-9.12: 85 cancels)', len(c_off) >= 20, (len(c_off), len(v_off.placed), [e['text'] for e in b_off.st['events'][-6:]]))
+check('4a. on the replay venue the old rule cancels the harvest\'s buys again and again (found in the real account)', len(c_off) >= 20, (len(c_off), len(v_off.placed), [e['text'] for e in b_off.st['events'][-6:]]))
 check('4b. with the fix (sticky lot count, keep at the cap) not one is cancelled', len(c_on) == 0, len(c_on))
 
 # ---- 5. the quote policy

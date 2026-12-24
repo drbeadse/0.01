@@ -9,7 +9,7 @@ fails = []
 def check(n, c, i=''): print(('PASS ' if c else 'FAIL ') + n, str(i)[:300]); (None if c else fails.append(n))
 def src(f): return open(os.path.join(APP, f), encoding='utf-8').read()
 MK.serve(9199); time.sleep(.3)
-def reset(usd=106., btc=0.):
+def reset(usd=120., btc=0.):
     with MK.LK: MK.ST.update(orders={}, sent=[], bal={'USD': usd, 'BTC': btc}, foreign=[], do429=0, orders_fail=0, px_fix=64000., strict_types=True, candle_422=0, type_refused=0)
 def live_bot():
     home = tempfile.mkdtemp(); os.makedirs(f'{home}/state'); pushed = []
@@ -18,23 +18,23 @@ def live_bot():
     b.set_plan(dict(t='x', px=64000.)); return b, pushed
 def steps(b, n=2):
     for _ in range(n): b._bal_t = 0; b.st['_ext_scan'] = 0; b.step(); time.sleep(.1)
-def plan(tg, day, **k): return dict(t='x', px=64000., twin=dict(value=106., capital=106., core_target=tg, decision_day=day, bid=dict(state=0)), short=dict(window=False), **k)
+def plan(tg, day, **k): return dict(t='x', px=64000., twin=dict(value=120., capital=120., core_target=tg, decision_day=day, bid=dict(state=0)), short=dict(window=False), **k)
 
 # ---------------------------------------------------------------- 1. the bot plans with its own money only
 reset(); bot, pushed = live_bot(); steps(bot, 1); q = bot.last_quote; e0 = bot.eq_used(q)
-bot.st['holds'] = dict(bot.st.get('holds') or {}, foreign_usd=34.49); e1 = bot.eq_used(q)
+bot.st['holds'] = dict(bot.st.get('holds') or {}, foreign_usd=40.); e1 = bot.eq_used(q)
 bot.cfg['safety'] = dict(bot.cfg.get('safety') or {}, own_capital=False); e2 = bot.eq_used(q); bot.cfg['safety']['own_capital'] = True
-check('1. 34.49$ held by orders the bot did not send (another pair) are not in the capital the plan is applied to (9.9.9: the core wanted 50% of money it could not use); off = as before',
-      abs(e0 - 106.) < .01 and abs(e1 - (106. - 34.49)) < .01 and abs(e2 - 106.) < .01, (e0, e1, e2))
+check('1. dollars held by orders the bot did not send (another pair) are not in the capital the plan is applied to (9.9.9: the core wanted 50% of money it could not use); off = as before',
+      abs(e0 - 120.) < .01 and abs(e1 - (120. - 40.)) < .01 and abs(e2 - 120.) < .01, (e0, e1, e2))
 bot.stop = True
 
 # ---------------------------------------------------------------- 2. no flip-flop of minimum-size orders
-reset(usd=94., btc=.0001875); bot, pushed = live_bot(); steps(bot, 1)            # holds 12$ of BTC in 106$
-bot.cfg['safety'] = dict(bot.cfg.get('safety') or {}, core_v006=False)          # V0.06: the 9.9.10 rule under the rounding of 8.0 (V0.06's band of 2%, at least 10$, keeps a 6.7$ gap anyway: test_v006_money)
+reset(usd=108., btc=.0001875); bot, pushed = live_bot(); steps(bot, 1)            # holds 12$ of BTC in an account of 120$
+bot.cfg['safety'] = dict(bot.cfg.get('safety') or {}, core_v006=False)          # V0.06: the 9.9.10 rule under the rounding of 8.0 (V0.06's band of 2%, at least 10$, keeps such a gap anyway: test_v006_money)
 bot.st['core']['btc'] = .0001875; bot.st['core']['last_trade'] = dict(side='buy', t=bot.clock() - 3600)
-bot.set_plan(plan(.05, 'd1')); steps(bot, 2)                                       # the target asks for 5.3$: a gap of -6.7$ (between half the minimum and the minimum)
+bot.set_plan(plan(.05, 'd1')); steps(bot, 2)                                       # the target asks for 6$: a gap of -6$ (between half the minimum and the minimum)
 sold = [o for o in MK.ST['sent'] if str(o.get('clientOrderId', '')).startswith('blco')]; why = bot.st['core'].get('gap_why') or ''
-check('2a. the core bought an hour ago; a gap of 6.7$ the other way is NOT rounded up to a minimum-size sell that undoes it (real account: 11 of 18 core fills reversed the one before)',
+check('2a. the core bought an hour ago; a gap of 6$ the other way is NOT rounded up to a minimum-size sell that undoes it (9.9.9: most core fills reversed the one before)',
       not sold and 'כיוון ההפוך' in why and not any(c.get('sleeve') == 'core' for c in bot.st['chases'].values()), (len(sold), why[:80]))
 bot.st['core']['last_trade'] = dict(side='buy', t=bot.clock() - 4 * 86400); bot.st['core'].update(pending=True, recheck_at=0); steps(bot, 2)
 check('2b. ... after 3 days (or in the same direction) the rounding works as before', any(c.get('sleeve') == 'core' for c in bot.st['chases'].values()) or any(str(o.get('clientOrderId', '')).startswith('blco') for o in MK.ST['sent']), list(bot.st['chases']))

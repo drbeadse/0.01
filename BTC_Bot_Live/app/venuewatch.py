@@ -332,9 +332,9 @@ def _align(O, N):
 
 def match_docs(old, cur):
     """V0.11 S2B second fix round: which document of the last reading is which of this one. old, cur: {key: dict(title, date, intro)}, the key the title
-    and its number on the page. Matched by title and first sentence, then by order among equals (_align: which of them is still there); a document
-    whose title is alone on both sides is itself also when its first sentence changed. A new date is claimed only of a document its title, or its
-    title and first sentence, name alone on both sides (third fix round). Until this round the number on the page decided, so one document added or removed in
+    and its number on the page. Matched by title and first sentence, then by order among equals (_align: which of them is still there). A new date is
+    claimed only of a document whose title and first sentence are the same on both sides and are its alone there (the last fix round after the third check: when both
+    the first sentence and the date changed it may be another document, also when its title is alone on the page). Until this round the number on the page decided, so one document added or removed in
     the middle of a page whose documents share a title made every later one 'updated', some of them back to an older date. Returns (pairs [(old,
     new)], only old, only new, unclear [dict(title, was, now)]): unclear names a title whose documents cannot be told apart this time."""
     def by(D):
@@ -352,10 +352,9 @@ def match_docs(old, cur):
             # third fix round: among documents with the same title and the same first sentence a new date on one is no more an update than one removed and one added
             if ok and (len(Ot) == len(Nt) == 1 or all(x.get('date') == y.get('date') for x, y in p)): pairs += p; gone += a; new += b
             else: bad = True
-        # the ones whose first sentence is on one side only: with the title alone on both sides it is the document itself, its first sentence changed. Else (third
-        # fix round) one removed and one added look the same as one rewritten: no date is claimed, the title is said to be unclear
-        if len(O) == 1 and len(N) == 1 and o_ and n_: pairs.append((o_[0], n_[0]))
-        elif o_ and n_:
+        # the ones whose first sentence is on one side only: one removed and one added look the same as one rewritten, also when the title has only one
+        # document: no date is claimed, the title is said to be unclear (a new first sentence under the same date says nothing)
+        if o_ and n_:
             p, a, b, _ = _align(o_, n_); bad = bad or bool(a or b) or any(x.get('date') != y.get('date') for x, y in p)
         else: gone += o_; new += n_
         if bad: unclear.append(dict(title=ttl, was=len(O), now=len(N)))
@@ -403,7 +402,8 @@ def l2c_text(ch, url=''):
     nm = lambda x: f"«{x.get('title') or 'ללא כותרת'}»" + (f" ({x['intro'][:70]}…)" if x.get('intro') else '')
     P = [f"{nm(x)}: עודכן, {x.get('old')} ← {x.get('new')}" for x in ch.get('changed') or []] + [f"{nm(x)}: מסמך חדש ({x.get('new')})" for x in ch.get('added') or []] \
         + [f"{nm(x)}: הוסר מהעמוד" for x in ch.get('removed') or []] \
-        + [f"{nm(x)}: אחד המסמכים בכותרת הזו השתנה" + (f" (היו {x['was']}, עכשיו {x['now']})" if x.get('was') != x.get('now') else '') + '; אי אפשר לדעת איזה מהם' for x in ch.get('unclear') or []]
+        + [f"{nm(x)}: " + ('המסמך בכותרת הזו השתנה, גם המשפט הראשון שלו וגם התאריך; אי אפשר לדעת אם הוא עודכן או הוחלף במסמך אחר' if x.get('was') == x.get('now') == 1
+                              else 'אחד המסמכים בכותרת הזו השתנה' + (f" (היו {x['was']}, עכשיו {x['now']})" if x.get('was') != x.get('now') else '') + '; אי אפשר לדעת איזה מהם') for x in ch.get('unclear') or []]
     out = ''
     if P: out = 'בעמוד של הזירה' + (f' ({url})' if url else '') + ': ' + ' · '.join(P[:8]) + ('' if len(P) <= 8 else f' · ועוד {len(P) - 8}') + \
         '. בעמוד כמה מסמכים נפרדים, אחד לכל ישות של הזירה: בדוק אם אחד מאלה הוא המסמך שחל על החשבון שלך. אם כן, קרא מה השתנה; אם לא, אין מה לעשות.'

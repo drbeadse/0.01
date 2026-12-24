@@ -78,7 +78,7 @@ check('3d. a candidate under the authority moves money now; with the authority o
       and 'סמכות' in (next(r for r in UNI.influence(LP.FAM, {'brain': dict(verdict='מועמד לקידום')}, dict(on=False), part_keys)['rows'] if r['key'] == 'brain')['needs'] or ''))
 
 # ---- 4. the rating against the goal
-base = dict(churn=True, fee_measured=False, books_ok=True, equity=56., misallocated_usd=50., core_too_small=True, store_ok=True, backup_full=False, record_days=2, registry_bad=0,
+base = dict(churn=True, fee_measured=False, books_ok=True, equity=100., misallocated_usd=90., core_too_small=True, store_ok=True, backup_full=False, record_days=2, registry_bad=0,
             super_age_days=1, alive_sources=0, fmap_calibrated=True, jobs_alive=23, jobs_total=23, lessons_promoted=0, loop_candidates=0, tests_total=3001, tests_failed=0, mut_n=42, mut_caught=42, live_days=4)
 r0 = SC.goal_rating(base)
 check('4a. the backup of 11.12 rates about 4.5 of 10 (as the rating written by hand)', 4. <= r0['total'] <= 5., r0['total'])

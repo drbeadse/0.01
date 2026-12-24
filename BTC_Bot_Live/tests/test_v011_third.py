@@ -9,6 +9,7 @@ E  issues 17 and 18: the control page's line of the gate and of the approvals.
 F  issues 19 and 20: what the plan explains is cut at the cap; the turnover explains the part of a buy the cap lets through.
 G  issues 7, 8, 9, 11, 12, 13 and 14: the exit watchdog, the target of the same day, exits in pieces, an exit the owner's lower cap causes.
 H  issue 15: the chat of the alerts.   I  issue 21: legal documents that look the same.   J  the switches in the registry, the example config and the page.
+K  the last fix round (after a re-check): the owner's own amounts are in no text of the package; the supervisor reads the account's size from its file of facts. (G13, G14 and the changed I1, I2 are of that round too.)
 Throwaway folders, the in-process paper venue, a fake Telegram on 127.0.0.1 and constructed pages only: no internet, no keys, no real orders. No stored market data is read."""
 import os, sys, json, time, copy, random, re, shutil, subprocess, tempfile, traceback, collections, itertools, inspect, threading
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
@@ -564,22 +565,33 @@ def owner_lowers():
     check('G5. the same with a chase that never sends its order: the owner is paged about the exit he caused, and the same when the core cannot size itself at all (before: silence)', dead['two'] == 0 and dead['pages'] == 1 and dead['codes'] == ['mon_exit_blocked'] and stuck['two'] == 0 and stuck['pages'] == 1, (dead, stuck))
 
 
-def in_pieces(usd=1000., piece=100., on=True, fills=True, split=False, buy=False):
-    """an exit (or a buy) in pieces of the owner's largest order: the chase waits a quarter of an hour, then crosses"""
+def in_pieces(usd=1000., piece=100., on=True, fills=True, split=False, buy=False, part=1., lower=None, dies=None):
+    """an exit (or a buy) in pieces of the owner's largest order: the chase waits a quarter of an hour, then crosses. part: the share of every immediate sell that the
+    exchange fills; lower: the owner's largest order once two of them were sent; dies: from this immediate sell on nothing is filled"""
     D = Dog(usd=usd, px=70000., core_target=0. if buy else 1., cfg=dict(chase_max_hours=.25, max_order_usd=0, exec_split=split), safety=dict(exit_pieces=on)); E, b = D.E, D.b; D.go(6, fill=True)
     if split: b.depth_fn = lambda side: piece * 4. / E.P[0]                 # exec_split cuts an order to a quarter of the BTC within 0.1% of the price
     else: b.cfg['max_order_usd'] = piece
     v = b.venue; side_ = 'buy' if buy else 'sell'
     if not fills:
         f0 = v._fill; v._fill = lambda o, q, *a, **k: None if o['side'] == side_ else f0(o, q, *a, **k)
+    n_ioc = lambda: sum(1 for r in b.st['orders'].values() if r['sleeve'] == 'core' and r['side'] == side_ and r.get('tif') == 'IOC')
+    if part < 1. or dies is not None:
+        p0 = v.place
+        def partly(cid, side, otype, qty, price=None, tif=None, expire_ms=None, extra=None):
+            if tif != 'IOC' or side != 'sell': return p0(cid, side, otype, qty, price, tif, expire_ms, extra=extra)
+            f1 = v._fill; v._fill = lambda o, q, *a, **k: f1(o, round(q * part, 8), *a, **k) if dies is None or n_ioc() <= dies else None
+            try: return p0(cid, side, otype, qty, price, tif, expire_ms, extra=extra)
+            finally: v._fill = f1
+        v.place = partly
     D.dec(1. if buy else 0., '2027-02-01'); t = D.now(); last = t; idle = 0.; w = lambda: b.st['core']['btc'] * E.P[0]
     for i in range(6 * 75):
+        if lower and n_ioc() >= 2: b.cfg['max_order_usd'] = lower
         n = len(b.st['orders']); D.go(1); live = any(r.get('sleeve') == 'core' and r['side'] == side_ and not r.get('final') for r in b.st['orders'].values())
         if live or len(b.st['orders']) > n: last = E.T[0]
         idle = max(idle, E.T[0] - last)
         if (w() > usd * .97 if buy else w() < 10.): break
     ioc = [r for r in b.st['orders'].values() if r['sleeve'] == 'core' and r['side'] == side_ and r.get('tif') == 'IOC' and r['placed'] >= t]
-    return dict(minutes=round((E.T[0] - t) / 60), left=round(w()), idle=round(idle), ioc=len(ioc), pages=len(D.exits()), ended=b._chase_of('core') is None)
+    return dict(minutes=round((E.T[0] - t) / 60), left=round(w()), idle=round(idle), ioc=len(ioc), pages=len(D.exits()), ended=b._chase_of('core') is None, said=sum(1 for x in blocks(b) if x.get('code') == 'mon_exit_attempts'))
 
 
 def pieces():
@@ -587,6 +599,12 @@ def pieces():
     check('G6. a full exit in pieces (10 to 17 of them: the owner\'s largest order, or the depth split, live.exec_split): once its waiting time is over the pieces follow each other to the end with no gap longer than two steps and no page; with live.safety.exit_pieces off the chase ended after five FILLED pieces and nothing '
           'was on the exchange for an hour', all(x['left'] < 10 and x['idle'] <= 20 and x['pages'] == 0 and x['minutes'] <= 22 for x in r.values()) and off['idle'] > 1800 and off['left'] > 300, (r, off))
     check('G7. an exchange that fills nothing still ends the chase after five immediate tries, and a buy in pieces counts its tries as before (both switch positions the same) (passes on both)', dead['ioc'] >= 5 and dead['left'] > 990 and dead['ioc'] <= 10 and b1 == b0, (dead, b1, b0))
+    p = {(u, m, x): in_pieces(u, m, part=x) for u, m, x in ((1000., 100., .6), (5000., 100., .6), (5000., 100., .75), (5000., 250., .6))}; p['lower'] = in_pieces(5000., 1000., lower=200.); p['lower, partly'] = in_pieces(5000., 1000., lower=200., part=.6)
+    check('G13. the pieces of an exit fill only in part (60 or 75% of each), or the owner lowers his largest order after two of them (from 1,000 to 200 USD): the exit runs to its end with no gap longer than two steps and no page. The bound on its immediate orders is counted from what is still unsold at every one of '
+          'them; counted once, at the first, it ended the chase with 9 to 34% unsold and nothing on the exchange for an hour. The watchdog counts the same way: no "more attempts than the cadence explains"',
+          all(x['left'] < 11 and x['idle'] <= 20 and x['pages'] == 0 and x['minutes'] <= 40 and x['said'] == 0 for x in p.values()), p)
+    d3, d0, d4 = in_pieces(5000., 250., dies=3), in_pieces(5000., 250., part=.4), in_pieces(5000., 100., part=.6, dies=20)
+    check('G14. what ends a chase is five immediate tries that fill less than half: an exchange that stops filling after 3 whole or 20 partial pieces, or fills 40% of every one, still ends it after five more (passes on both)', d3['ioc'] == 8 and d3['ended'] and d0['ioc'] == 5 and d0['ended'] and d4['ioc'] == 25 and d4['ended'], (d3, d0, d4))
 
 
 def two_exits():
@@ -732,10 +750,12 @@ def legal_documents():
     page = lambda D: '\n'.join(f'{t}\nLast update: {d}\n{i}\nMore words about lamps and kites follow here.' for t, d, i in D); P_ = 'Privacy Policy'; S = lambda k: f'The keeper number {k} of the village tells you here how the lamp is lit and put out.'
     def step(a, b_): W = {}; assert VW.l2c_step(W, 'privacy', page(a), 1.8e9) is None; return VW.l2c_step(W, 'privacy', page(b_), 1.8e9 + 86400)
     D = [(P_, '2026-01-01', S(1)), (P_, '2026-02-02', S(2)), ('Card Rules', '2026-03-03', S(3))]; f = lambda c: None if c is None else ([(x['title'], x['old'], x['new']) for x in c['changed']], [x['new'] for x in c['added']], [x['old'] for x in c['removed']], [(x['title'], x['was'], x['now']) for x in c['unclear']])
+    words = step(D, D[:2] + [('Card Rules', '2026-03-03', S(8))])
     r = dict(swap=step(D, [D[0], (P_, '2026-12-01', S(9)), D[2]]), alone=step(D, D[:2] + [('Card Rules', '2026-12-02', S(8))]), date=step(D, [(P_, '2026-12-03', S(1))] + D[1:]), same=step([(P_, '2026-01-01', S(1)), (P_, '2026-02-02', S(1))], [(P_, '2026-01-01', S(1)), (P_, '2026-12-04', S(1))]))
-    check('I1. one document of a title removed and another added at once are never told as an update of one document (its date "updated" from the old one\'s): the owner is told that a document of that title changed, without a date; a new date is claimed for a document whose title, or whose title and first '
-          'sentence, is alone on both sides (its first sentence may change too when the title is); two that share both are "one of them changed"', f(r['swap']) == ([], [], [], [(P_, 2, 2)]) and f(r['alone']) == ([('Card Rules', '2026-03-03', '2026-12-02')], [], [], []) and f(r['date']) == ([(P_, '2026-01-01', '2026-12-03')], [], [], [])
-          and f(r['same']) == ([], [], [], [(P_, 2, 2)]) and '2026-12' not in VW.l2c_text(r['swap']) and 'אי אפשר לדעת איזה מהם' in VW.l2c_text(r['swap']), {k: f(v) for k, v in r.items()})
+    check('I1. one document of a title removed and another added at once are never told as an update of one document (its date "updated" from the old one\'s): the owner is told that a document of that title changed, without a date, also when it is the only document of its title and its first sentence and its date '
+          'both changed; a new date is claimed only of a document whose title and first sentence are the same in both readings and its alone; two that share both are "one of them changed"; a new first sentence under the same date says nothing', f(r['swap']) == ([], [], [], [(P_, 2, 2)]) and f(r['alone']) == ([], [], [], [('Card Rules', 1, 1)]) and f(r['date']) == ([(P_, '2026-01-01', '2026-12-03')], [], [], [])
+          and f(r['same']) == ([], [], [], [(P_, 2, 2)]) and '2026-12' not in VW.l2c_text(r['swap']) and 'אי אפשר לדעת איזה מהם' in VW.l2c_text(r['swap'])
+          and '2026-' not in VW.l2c_text(r['alone']) and 'המסמך בכותרת הזו השתנה' in VW.l2c_text(r['alone']) and 'הוחלף במסמך אחר' in VW.l2c_text(r['alone']) and '2026-01-01 ← 2026-12-03' in VW.l2c_text(r['date']) and words is None, ({k: f(v) for k, v in r.items()}, VW.l2c_text(r['alone'])[:200], f(words)))
     T = ['General Terms Of The Blue Lamp', 'Privacy Note Of The Red Kite', 'Card Rules Of The Tin Drum']; bad = []; n = c_ = quiet = 0
     for seed in range(1500):
         g = random.Random(seed); day = lambda: f'20{g.randint(20, 26)}-{g.randint(1, 12):02d}-{g.randint(1, 28):02d}'; doc = lambda: (g.choice(T), day(), S(1) if g.random() < .4 else S(g.randint(2, 10 ** 6))); A = [doc() for _ in range(g.randint(2, 8))]; B = list(A)
@@ -750,9 +770,9 @@ def legal_documents():
         ch = step(A, B); n += 1; one = lambda D_, f_: collections.Counter(f_(x) for x in D_)
         if ch is None: quiet += sorted(x[:2] for x in A) != sorted(x[:2] for x in B); continue
         for x in ch['changed']:
-            c_ += 1; t = x['title']; o = [d for d in A if d[0] == t and d[1] == x['old']]; w = [d for d in B if d[0] == t and d[1] == x['new']]; ta, tb = one(A, lambda d: d[0]), one(B, lambda d: d[0]); sa, sb = one(A, lambda d: (d[0], d[2])), one(B, lambda d: (d[0], d[2]))
-            if not ((ta[t] == 1 and tb[t] == 1) or any(a[2] == b_[2] and sa[(t, a[2])] == 1 and sb[(t, b_[2])] == 1 for a in o for b_ in w)): bad.append((seed, x))
-    check(f'I2. on {n} random pages (three titles, a first sentence shared by many; documents removed, added, moved, dated anew, rewritten) every one of the {c_} "updated from ... to ..." names a document that its title, or its title and first sentence, names alone in both readings, and no change of a document or a date passes in '
+            c_ += 1; t = x['title']; o = [d for d in A if d[0] == t and d[1] == x['old']]; w = [d for d in B if d[0] == t and d[1] == x['new']]; sa, sb = one(A, lambda d: (d[0], d[2])), one(B, lambda d: (d[0], d[2]))
+            if not any(a[2] == b_[2] and sa[(t, a[2])] == 1 and sb[(t, b_[2])] == 1 for a in o for b_ in w): bad.append((seed, x))
+    check(f'I2. on {n} random pages (three titles, a first sentence shared by many; documents removed, added, moved, dated anew, rewritten) every one of the {c_} "updated from ... to ..." names a document whose title and first sentence are the same in both readings and its alone there, and no change of a document or a date passes in '
           'silence', not bad and c_ > 200 and quiet == 0, (len(bad), bad[:3], c_, quiet))
 
 
@@ -771,6 +791,44 @@ def documents():
 
 
 sect('J1_documents', documents)
+
+
+# ================================================================ K. the owner's own amounts are in no text of the package (the last fix round)
+def supervisor_size():
+    """the static prompt of the AI supervisor says no size; the file of facts sent with each question carries the account's value of now"""
+    import aisuper as AS
+    D = Acc(1000., 100., core=.5); D.go(4); b = D.b; E = EG.import_engine(EG.make_home()); keep = dict(E.ACCTS); out = {}
+    try:
+        for usd in (0., 777.):
+            b.last_bal = dict(b.last_bal, USD=dict((b.last_bal or {}).get('USD') or {}, total=float(b.last_bal['USD']['total']) + usd)); E.ACCTS.clear(); E.ACCTS['main'] = b
+            d = E.aisuper_dossier(); out[usd] = (round(float(b.equity(b.last_quote, b.last_bal)), 2), (d.get('capital') or {}).get('equity') if isinstance(d.get('capital'), dict) else str(d.get('capital'))[:80])
+    finally: E.ACCTS.clear(); E.ACCTS.update(keep)
+    h_ = tempfile.mkdtemp(prefix='third_k_'); os.makedirs(h_ + '/state', exist_ok=True); S = AS.Supervisor(h_); shutil.rmtree(h_, ignore_errors=True); body = json.dumps(S._params(d, AS.ASK_SCHEMA, 'medium', 1000, question='x'), ensure_ascii=False, default=str)
+    check('K1. the AI supervisor\'s prompt says "a small account" and no amount of one, and names where its value is; the file of facts sent with each question holds the account\'s value of that moment (capital.equity)',
+          'a small account' in AS.SYSTEM and 'capital.equity' in AS.SYSTEM and not re.search(r'account of (?:about |around )?\$?\d', AS.SYSTEM) and all(v == w for v, w in out.values()) and out[777.][1] == round(out[0.][1] + 777., 2) and str(out[777.][1]) in body, out)
+
+
+OWN = re.compile(r"אצלך|בחשבון שלך|בחשבון האמיתי|מהגיבוי|בגיבוי|בייצוא|מהייצוא|(?:the|your|user's|owner's) (?:own )?(?:export|backup)|(?:the|your) user's own|owner's own account|real account", re.I)
+AMOUNT = re.compile(r'(?<![\d.,])\d[\d,]*(?:\.\d+)?\$|\$\d|(?<!\d)0?\.000\d{3,}')
+GENERAL = ('פקודה אחת בגודל המינימום', 'צריך שווי של 10$ לפחות', 'V7 ספוט כמו בחשבון האמיתי', "real account's value against the cliff", 'expected range of the real account from $100')          # the exchange's minimum, a floor of the code, a model account
+
+
+def own_amounts():
+    root = os.path.join(here, '..'); bad = []; n = 0
+    F = [f for f in ('README.txt', 'CHANGELOG.txt', 'CHECKLIST.txt', 'KNOWN_LIMITS.txt', 'INSTALL.txt', 'DISCLAIMER.txt', 'config.example.json') if os.path.exists(os.path.join(root, f))]
+    for d, ext in (('app', ('.py', '.html', '.json')), ('tests', ('.py', '.json')), ('tools', ('.py',))):
+        for p, dd, ff in os.walk(os.path.join(root, d)): dd[:] = [x for x in dd if x not in ('__pycache__', 'fixtures')]; F += [os.path.relpath(os.path.join(p, x), root) for x in ff if x.endswith(ext)]
+    for f in F:
+        L = open(os.path.join(root, f), encoding='utf-8', errors='replace').read().split('\n'); n += len(L)
+        for i, l in enumerate(L):
+            for m in OWN.finditer(l):
+                x = l[max(0, m.start() - 90):m.end() + 90]
+                if AMOUNT.search(x) and not any(g in l for g in GENERAL): bad.append(f'{f}:{i + 1}')
+    check('K2. no line of the package names an amount beside words that say it is the owner\'s own account ("yours", "in the backup", "in the export", "the real account"): a text says what was learned, not how much was there (a general amount: the exchange\'s minimum, a model account)', not bad and n > 30000, (sorted(set(bad))[:20], n))
+
+
+sect('K1_supervisor', supervisor_size)
+sect('K2_own_amounts', own_amounts)
 
 if HX.FAILS: EG.FAILS.extend(HX.FAILS)
 EG.done()

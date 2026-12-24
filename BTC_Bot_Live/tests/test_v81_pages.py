@@ -51,11 +51,11 @@ else: check('node is not installed here: script syntax not checked (the browser 
 d = tempfile.mkdtemp()
 open(f'{d}/orders_archive.jsonl', 'w', encoding='utf-8').write(json.dumps(dict(cid='blha1', sleeve='harvest', side='buy', type='Limit', tif='GTC', qty=.0002, price=65000., filled=.0002, avg=65000., fee=.0325, status='filled', placed=1794665000.)) + '\n')
 json.dump(dict(rows={'1': dict(oid='1', cid='blha1', pair='BTC-USD', side='buy', status='filled', qty=.0002, filled=.0002, avg=65000., t=1794665000000, mine=True, sleeve='harvest'),
-                     '2': dict(oid='3687034', cid='1788006070419', pair='JASMY-USD', side='buy', status='open', qty=3045., filled=0, price=.0029, t=1788006070419, mine=False, open=True)}), open(f'{d}/exchange_history.json', 'w'))
+                     '2': dict(oid='7001', cid='1790000000000', pair='XRP-USD', side='buy', status='open', qty=100., filled=0, price=.4, t=1790000000000, mine=False, open=True)}), open(f'{d}/exchange_history.json', 'w'))
 rows = TL.live_extra_rows(d, [])
 check('archive: the archived harvest order is listed once', sum(1 for r in rows if r['id'] == 'blha1') == 1 and any(r['part'] == 'קציר טווח' for r in rows), [(r['id'], r['part']) for r in rows])
-j = [r for r in rows if r.get('pair') == 'JASMY-USD']
-check('exchange history: the JASMY-USD order made on the site is listed, open, from the site', len(j) == 1 and j[0]['status'] == 'פתוחה' and 'אתר' in j[0]['part'], j)
+j = [r for r in rows if r.get('pair') == 'XRP-USD']
+check('exchange history: the XRP-USD order made on the site is listed, open, from the site', len(j) == 1 and j[0]['status'] == 'פתוחה' and 'אתר' in j[0]['part'], j)
 rows2 = TL.live_extra_rows(d, ['blha1']); check('an order already listed is not repeated', not any(r['id'] == 'blha1' for r in rows2))
 # ---- 4. requirements
 st = RQ.status(dict(version='8.1', live=dict(harvest=dict(mode='shadow', shadow=dict(stats=dict(closed=2), lots=[]))), health=dict(memory=dict(ok=True, free_mb=600, total_mb=4007, commit_free_mb=5900), jobs={})), home=H)

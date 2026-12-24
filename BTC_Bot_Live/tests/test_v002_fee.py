@@ -49,7 +49,7 @@ C = [c for c in b.st['costs'] if c.get('mode') == 'live']
 check('3a. a window with a deposit marks no fill', C and not any(c.get('fee_verified') for c in C) and (b.st.get('fee_check') or {}).get('ok', 0) == 0, (C, b.st.get('fee_check')))
 check('3b. a fill with fee 0 that was never checked does not count: the declared 0.25% stays', abs(b.fee_model()['rate'] - .0025) < 1e-12 and not b.fee_model()['observed'], b.fee_model())
 
-# ---- 4. the fills from before the check, from equity.csv (the real account's numbers of 10.12)
+# ---- 4. the fills from before the check, from equity.csv (a made-up account)
 h = tempfile.mkdtemp(prefix='t002f_'); HOMES.append(h); d = f'{h}/state/live'; os.makedirs(d)
 t0 = 1796890165; tf = '2026-12-10 09:00:00'; import calendar, time as _t; tfs = calendar.timegm(_t.strptime(tf, '%Y-%m-%d %H:%M:%S'))
 with open(f'{d}/equity.csv', 'w', newline='') as f_:

@@ -1,8 +1,8 @@
 """8.0: the machine side: memory measurement and the one-heavy-job gate (postpone, busy, the cause of a failure), other bots on the
 computer, upgrade in place / key import / moving history (real money off after a move), the time machine (minute lines and events,
-the nearest moment, ranges, the difference of two moments, CSV, compression, and the rebuild of the user's 7.6 moment of 14.11 06:20),
-the decision board, the missed-opportunity report on the user's own 7.9 minutes, the requirements page, and engine wiring."""
-import os, sys, json, time, tempfile, shutil, threading, gzip, csv, io, re
+the nearest moment, ranges, the difference of two moments, CSV, compression, and the rebuild of a moment from a 7.6 export),
+the decision board, the missed-opportunity report on a 7.9 export's minutes, the requirements page, and engine wiring."""
+import os, sys, json, time, calendar, tempfile, shutil, threading, gzip, csv, io, re
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, APP)
 import health as HL, upgrade as UPG, snapshots as SN, board as BD, missed as MS, requirements as RQ
 fails = []
@@ -79,7 +79,7 @@ h2 = tempfile.mkdtemp(); os.makedirs(f'{h2}/state'); S = SN.Snapshots(h2, budget
 t0 = int(time.time()) // 60 * 60 - 7200
 for k in range(0, 121):
     t = t0 + 60 * k; px = 67000 + k
-    real = dict(main=dict(mode='live', equity=88. + k / 100, usd=72.43, usd_hold=43.43, btc=.00023458, core_target=.25, orders=[dict(cid='bl1', side='buy', type='Limit', qty=.0002, price=66000., filled=0.)] if k >= 60 else [],
+    real = dict(main=dict(mode='live', equity=88. + k / 100, usd=70., usd_hold=40., btc=.0003, core_target=.25, orders=[dict(cid='bl1', side='buy', type='Limit', qty=.0002, price=66000., filled=0.)] if k >= 60 else [],
                           _events=[dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(t0 + 3600)), kind='place', text='ליבה: פקודה')] if k >= 60 else []))
     S.minute(t, dict(px=px, paper=dict(v7=dict(value=1003 + k / 10, cash=749., btc=.00366, short_btc=.0073, short_entry=68349.)), real=real, board=[['core', '25%', 'decides']], ranges={'1d': {'80': [66000, 68000]}}))
 a = S.at(t0 + 1800 + 20); check('time machine: the moment at a time (last line before it)', a and a['t'] == t0 + 1800 and a['px'] == 67030 and a['source'] == 'snapshot', a and a['t'])
@@ -88,7 +88,7 @@ d = SN.compare(S.at(t0 + 600), S.at(t0 + 4200))
 check('compare: price and values changed, the new order appears', any(r['field'] == 'מחיר' and r['diff'] == 60 for r in d['rows']) and len(d['added']) == 1 and d['added'][0]['cid'] == 'bl1', d['added'])
 c_ = SN.to_csv(S.range(t0, t0 + 600)); check('CSV: one line per moment, Hebrew headers, opens in Excel (BOM)', c_.startswith('﻿') and c_.count('\n') >= 11 and 'נייר/v7/value' in c_)
 w = SN.what_if(S.at(t0 + 4200), 65900.)
-check('what if 65,900: the resting buy at 66,000 fills, the value is computed', w['accounts'][0]['fills'] and w['accounts'][0]['btc'] > .00023458, w['accounts'][0])
+check('what if 65,900: the resting buy at 66,000 fills, the value is computed', w['accounts'][0]['fills'] and w['accounts'][0]['btc'] > .0003, w['accounts'][0])
 # 9.9.3: the 121 minutes span midnight UTC when the test runs between about 00:21 and 02:00 UTC; take the day file that holds most of
 # them and expect all of its rows back (the old '> 100 rows' of the first day failed in that window)
 day = max({SN.DAY(t0), SN.DAY(t0 + 7200)}, key=lambda d_: len(S.day_rows(d_))); n_day = len(S.day_rows(day)); os.utime(S._path(day), None)
@@ -96,18 +96,19 @@ day = max({SN.DAY(t0), SN.DAY(t0 + 7200)}, key=lambda d_: len(S.day_rows(d_))); 
 y = time.strftime('%Y-%m-%d', time.gmtime(time.time() - 86400 * 2)); shutil.copy(S._path(day), S._path(y))
 hk = S.housekeep(); check('housekeeping: a finished day is compressed and still readable', os.path.exists(S._path(y, True)) and n_day >= 60 and len(S.day_rows(y)) == n_day, (hk, n_day))
 check('info for the page', S.info()['days'] >= 1)
-# rebuild of the user's own 7.6 moment (14.11 06:20 UTC) from the 7.6 export
+# rebuild of a moment (14.11 06:20 UTC) from a 7.6 export: what the account held then is read from the export itself
 X = '/tmp/ux/z/files/state'
 if os.path.isdir(X):
     h3 = tempfile.mkdtemp(); shutil.copytree(X, f'{h3}/state')
     r = SN.rebuild(h3, int(time.mktime(time.strptime('2026-11-14 06:20', '%Y-%m-%d %H:%M')) - time.timezone))
-    a = (r or {}).get('real', {}).get('main', {})
-    check('rebuild 14.11 06:20 (7.6): 72.43$ and 0.00023458 BTC, core target 25%, marked rebuilt', r and r['source'] == 'rebuilt' and abs((a.get('usd') or 0) - 72.4341) < 1e-3 and a.get('btc') == .00023458 and a.get('core_target') == .25, a)
+    a = (r or {}).get('real', {}).get('main', {}); T_ = calendar.timegm(time.strptime('2026-11-14 06:20', '%Y-%m-%d %H:%M'))
+    w_ = [x for x in csv.DictReader(open(f'{X}/live/equity.csv')) if float(x['t']) <= T_ + 59][-1]
+    check('rebuild 14.11 06:20 (7.6): the dollars and the bitcoin of the value log, core target 25%, marked rebuilt', r and r['source'] == 'rebuilt' and abs((a.get('usd') or 0) - float(w_['usd'])) < 1e-3 and a.get('btc') == float(w_['btc']) and a.get('core_target') == .25, a)
     check('rebuild: the paper V7 value comes from history_v7.csv', abs((r['paper'].get('v7') or {}).get('value', 0) - 1014.15) < .5, r['paper'].get('v7'))
     shutil.rmtree(h3, ignore_errors=True)
 else: print('SKIP 7.6 rebuild: the 7.6 export is a file of the developer\'s computer (/tmp/ux), not part of the package')   # 9.9.2: was a FAIL on every other computer
 
-# ---- 5. the decision board and the missed report on the user's own data
+# ---- 5. the decision board and the missed report on an export
 if os.path.exists('/tmp/ux2/e/views/state.json'):
     s = json.load(open('/tmp/ux2/e/views/state.json')); lv = json.load(open('/tmp/ux2/e/views/live.json'))
     b = BD.build(s, lv); K = {r['key']: r for r in b['rows']}
@@ -117,7 +118,7 @@ if os.path.exists('/tmp/ux2/e/views/state.json'):
 import pandas as pd
 if os.path.exists('/tmp/ux2/b/data/live_1min.csv'):
     dm = pd.read_csv('/tmp/ux2/b/data/live_1min.csv'); dm.index = pd.to_datetime(dm.timestamp, unit='s', utc=True)
-    rep = MS.build(dm, '2026-11-14', home=None, snaps=[], account_usd=72.43)
+    rep = MS.build(dm, '2026-11-14', home=None, snaps=[], account_usd=70.)
     check('missed report on 14.11 (7.5 hours of minutes): 3 hours of 7 moved 0.51%+, 8 swings', rep['summary']['1h']['with_move'] == 3 and len(rep['swings']) == 8, (rep['summary']['1h'], len(rep['swings'])))
     check('missed report: every window says what the real account did and why', all(r['real'] and (r['why'] or r['real'] == 'מילוי') for r in rep['rows']))
     MS.save(h2, rep); check('missed report: saved and listed', MS.load(h2)['report']['day'] == '2026-11-14')
