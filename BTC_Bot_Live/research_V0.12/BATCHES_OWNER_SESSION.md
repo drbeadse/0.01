@@ -36,3 +36,29 @@ Deviations and disclosures:
 ## The shared run code after TF0 and MV0 (2026-12-24, 13:03 UTC)
 
 `v12_run.py` was improved after the check of TF0 and MV0, checked again by another reader (pass, eight minor remarks) and installed for the later batches. TF0 and MV0 ran with the version before it, which stands in commit 625dcde (SHA-256 a3954b48...); their files name that version. What is new: a run whose results were already being written can only be completed with its own code; the vault line is closed right after the last step that reads S3, when the batch names its steps, and a repeated reading gets a counted line of its own; PREREG.md is part of the resume check; at most two processes; a start is refused when a code file was written while it was being loaded. The improved `b_tf0.py` was not installed, because the tree keeps the code of the published result.
+
+## CM (decided 2026-12-24, 13:04 to 16:20 UTC; before any statistic of CM was computed on real data)
+
+Written on synthetic data only, checked by a second reader, repaired and checked again by a third (pass; the last check rebuilt the statistics, the p-values and the verdicts of two synthetic worlds with code of its own and found the same outcomes). 26 open places; the readings that can move a pass or a fail:
+
+| Place | The reading that decides | Printed beside it |
+|---|---|---|
+| CMR, the cost floor "2 x (2 bp + the measured half-spread)" | a pass has to hold under both floors: the half-spread measured from 2024-09-30 on (2.2 bp before) and 2.2 bp throughout. Stricter than the text (**D-V12-CM-2**) | both floors |
+| CMQ and CMR, the engine close lies one minute inside a candle that opens at 00:00 (L10) | L10 as written; and a pass has to hold when T20 and sigma-hat come from the 00:00 closes too, on S1i and S2. Stricter than the text (**D-V12-CM-3**) | everything of CMQ and CMR on the 00:00 closes; S3 is not read a second time |
+| CMQ and CMR, no value in S3 | "S3 kill not applicable"; an S3 mean of zero or of the other sign takes the pass away | a pass whose S3 mean lies within one standard error of zero is marked |
+| CMR, the Holm family | the two 4h arms. CMR-1h is an estimate by L2's power gate | |
+| CMQ, the Holm family | the two arms, 4h and 12h | |
+| CMR, the t that meets the seen bar | the pooled fixed-b t; Holm's p comes from the joint block bootstrap | |
+| CMQ and CMR, L2.C's size factors | they are 1.000 for the statistics that CM-b and CM-c fix, so nothing is applied | the factors |
+| CMQ, a fail | the registered sentence is printed for every fail, with the parts that were not met before it | that Holm itself was passed, where only a floor, a hurdle or the S3 rule is missing |
+| CMR, the shuffled-minute value | no verdict hangs on it. A value as large as the real one shows that the result is contained in the size of the candle's net move, not that it is an artefact | |
+| CMR and CMQ, structural support (DX-PD, DX-ST) | "not yet known" until both have run | |
+| The reading "entry one minute earlier" | the events that have such an entry of their own | |
+| Seeds of the shuffled minutes | one set of orders per pair of frames, 20267233, 20267235 and 20267237; the bootstrap's family seed is 20267225 | |
+
+- **D-V12-CM-1.** Three counted keys more than section 2.9 plans: the other readings of CMQ, those of CMR, and the check on Binance's minutes. They decide nothing.
+- An event is skipped when no matched control exists yet; such events are counted for every CMR arm and both CMD-R1d arms. The readings beside CMR skip them too, without a count of their own.
+- A level that a minute's low meets to the cent is sometimes missed, because the code compares logarithms. L2's kernel, on which the power was sized, does the same. In a synthetic world of the full length one 1h candle was affected and no 4h candle.
+- The batch stops when the library's file of daily variances misses a day (`rv5_is_whole`). This was not asked for; it changes no number and is kept.
+- After the last check one test was added by the owner's session (which inputs the 00:00 reading gets; two broken versions of the code passed the tests before, both are caught now). The code of the batch did not change.
+- The author of the repair ran two read-only git commands before finishing the brief, which forbids git.
