@@ -1,0 +1,2071 @@
+{
+ "item": "PREREG-2 section 3, batch L2: the second close (D-V12-L2-25): K9 to K12, the rerun of K1 to K8 and K13 on the final tree",
+ "mode": "final",
+ "utc": "2026-12-24T07:23:20Z",
+ "register_key": "9be8ede75fd92e510e7afbd38d534ebd4c95a0b47b78dea47e64f80679ba29f5",
+ "passed": true,
+ "owner_acceptance_required": true,
+ "failures": [],
+ "as_written_failures": [
+  "L2-4-before-value-as-written",
+  "L2-5-as-written",
+  "A4-fixedb-as-written",
+  "L2-23-as-written",
+  "A6-rerun-as-written",
+  "A6-entry-points-as-written",
+  "A9-as-written"
+ ],
+ "checks": {
+  "K9": {
+   "id": "K9",
+   "pass": true,
+   "line": "out/power.csv: one row per statistical arm with its bar N, var_sr, t_DSR, every size-corrected critical value and every zero-skill mean; computed after L2.C under the final rules; the hash matches",
+   "parts": [
+    {
+     "what": "the SHA-256 in out/power.sha256 matches out/power.csv",
+     "ok": true,
+     "more": "68dc5e7f723eae6c"
+    },
+    {
+     "what": "one row for each of the 18 statistical arms of PREREG-2, no arm twice, none beside them",
+     "ok": true,
+     "more": 18
+    },
+    {
+     "what": "every arm carries its bar N, and every arm of a seen family var_sr, t_DSR and the bar in force",
+     "ok": true,
+     "more": 7
+    },
+    {
+     "what": "N, var_sr, t_DSR and max(3.8, t_DSR) of the seen arms equal out/var_sr.csv (component C0)",
+     "ok": true,
+     "more": "HV1, CMR-1h R-up, CMR-1h F-down, CMR-4h R-up, CMR-4h F-down, TFB-2h, TFB-12h"
+    },
+    {
+     "what": "every size-corrected critical value and kappa of L2.C's matched statistics stands in power.csv",
+     "ok": true,
+     "more": 6
+    },
+    {
+     "what": "the three harvest arms use the daily matched values of L2.C",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the kappa of every frame arm's own test equals L2.C's (13 members)",
+     "ok": true,
+     "more": 13
+    },
+    {
+     "what": "every zero-skill mean of L2.C stands in power.csv (both ends of the four driftless cells, every size, cost and fill rule)",
+     "ok": true,
+     "more": "126 centres, 526 means"
+    },
+    {
+     "what": "every matched arm names the zero-skill mean it is centred on",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the test procedure of every in-sample arm is the one that L2.C's size check chose",
+     "ok": true,
+     "more": "Holm"
+    },
+    {
+     "what": "the program screen of the arms' rows is the one that L2.C's rule leaves in force",
+     "ok": true,
+     "more": "the normal screen"
+    },
+    {
+     "what": "L2.P was registered and started after L2.C had ended and passed",
+     "ok": true,
+     "more": "L2.C passed 2026-12-23 21:27:25, L2.P registered 2026-12-23 21:49:17, ran 2026-12-24 02:56:20"
+    },
+    {
+     "what": "every input that power.csv lists by its SHA-256 is unchanged, wherever the file lies",
+     "ok": true,
+     "more": "50 files, 18 of them in out/"
+    },
+    {
+     "what": "every label follows from its own row: the binding power against 0.5, TWF's plan power against 0.8 (2.10)",
+     "ok": true,
+     "more": "13 estimate (descriptive-shadow), 4 test, 1 forward-descriptive"
+    }
+   ]
+  },
+  "K10": {
+   "id": "K10",
+   "pass": true,
+   "line": "L2.C: outputs written and hashed",
+   "parts": [
+    {
+     "what": "10 output files match out/L2C.sha256",
+     "ok": true,
+     "more": "out/L2C_harvest_mu0.csv, out/L2C_harvest_cv.csv, out/L2C_harvest_te.csv, out/L2C_frames.csv, out/L2C_single_tests.csv, out/L2C_null_means.csv, out/L2C_program.csv, out/L2C_discount.json, out/L2C.json, out/L2C_runtime.json"
+    },
+    {
+     "what": "registered before it ran, ran, and passed in the register",
+     "ok": true,
+     "more": "registered 2026-12-23 15:49:07; ran 2026-12-23 20:35:14; passed 2026-12-23 21:27:25"
+    },
+    {
+     "what": "every study ran on its full number of worlds, no cut",
+     "ok": true,
+     "more": "cuts: 0"
+    }
+   ]
+  },
+  "K11": {
+   "id": "K11",
+   "pass": true,
+   "line": "L2.N: outputs written and hashed",
+   "parts": [
+    {
+     "what": "4 output files match out/L2N.sha256",
+     "ok": true,
+     "more": "out/L2N.json, out/L2N_size.csv, out/L2N_methods.csv, out/L2N_retests.csv"
+    },
+    {
+     "what": "registered before it ran, ran, and passed in the register",
+     "ok": true,
+     "more": "registered 2026-12-23 21:01:09; ran 2026-12-23 21:21:43; passed 2026-12-24 03:20:36"
+    },
+    {
+     "what": "every study ran on its full number of worlds, no cut",
+     "ok": true,
+     "more": "cuts: 0"
+    },
+    {
+     "what": "the code files it names by hash are the files of the tree",
+     "ok": true,
+     "more": "32 files"
+    }
+   ]
+  },
+  "K12": {
+   "id": "K12",
+   "pass": true,
+   "line": "L2.F: outputs written and hashed",
+   "parts": [
+    {
+     "what": "4 output files match out/L2F.sha256",
+     "ok": true,
+     "more": "out/L2F.json, out/L2F_power.csv, out/L2F_pools.csv, out/L2F_orders.csv"
+    },
+    {
+     "what": "registered before it ran, ran, and passed in the register",
+     "ok": true,
+     "more": "registered 2026-12-23 21:01:09; ran 2026-12-23 21:21:43; passed 2026-12-24 03:20:36"
+    },
+    {
+     "what": "every study ran on its full number of worlds, no cut",
+     "ok": true,
+     "more": "cuts: 0"
+    },
+    {
+     "what": "the code files it names by hash are the files of the tree",
+     "ok": true,
+     "more": "32 files"
+    },
+    {
+     "what": "the hash of its run-time file is the one the run recorded",
+     "ok": true,
+     "more": "cache/dev/C3/DONE.json"
+    }
+   ]
+  },
+  "S3": {
+   "id": "S3",
+   "pass": true,
+   "line": "no S3 check has to be rerun: every lib file they import has the hash that out/L2_accept.json recorded",
+   "parts": [
+    {
+     "what": "L2-2b-D3counts: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py"
+    },
+    {
+     "what": "A10-S3: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py"
+    },
+    {
+     "what": "L2-7d-S3: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_stats.py; other files changed: tests_l2/l2t.py"
+    },
+    {
+     "what": "L2-14c-S3: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_stats.py; other files changed: tests_l2/l2t.py"
+    },
+    {
+     "what": "A1: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    },
+    {
+     "what": "A2: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    },
+    {
+     "what": "A2b: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    },
+    {
+     "what": "A3: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    },
+    {
+     "what": "A3b: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    },
+    {
+     "what": "A3c: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    },
+    {
+     "what": "A5: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    },
+    {
+     "what": "A10: lib files unchanged",
+     "ok": true,
+     "more": "lib.py, lib_engine.py, lib_power.py, lib_stats.py; other files changed: tests_l2/l2t.py, tests_l2/test_k2.py"
+    }
+   ]
+  },
+  "unchanged": {
+   "id": "unchanged",
+   "pass": true,
+   "line": "what was finished before this step has not changed, but for the files named here",
+   "parts": [
+    {
+     "what": "every file of out/ that existed before this step, the first close's three included, is unchanged, and no other file was added",
+     "ok": true,
+     "more": "65 files; changed []; added []"
+    },
+    {
+     "what": "the same files have the hashes that were listed before the first close, and those that the first close wrote down",
+     "ok": true,
+     "more": "64 files"
+    },
+    {
+     "what": "the register starts with its lines from before this step, and what follows are only lines of this close",
+     "ok": true,
+     "more": "1598 lines before, 1 after"
+    },
+    {
+     "what": "PREREG.md has the pinned SHA-256",
+     "ok": true,
+     "more": "c96414fbcd5e8074"
+    },
+    {
+     "what": "of the code that the acceptance run rested on, only 4 named files were edited since",
+     "ok": true,
+     "more": "edited ['l2_accept.py', 'tests_l2/l2t.py', 'tests_l2/test_accept.py', 'tests_l2/test_k2.py']; gone []"
+    },
+    {
+     "what": "of the code that the first close rested on, only 5 named files were edited since",
+     "ok": true,
+     "more": "edited ['l2_accept.py', 'tests_l2/l2t.py', 'tests_l2/test_accept.py', 'tests_l2/test_c3.py', 'tests_l2/test_k2.py']; gone []"
+    },
+    {
+     "what": "no code file was added since the first close but this script and its tests",
+     "ok": true,
+     "more": [
+      "l2_close_fix1.py",
+      "tests_l2/test_close_fix1.py"
+     ]
+    },
+    {
+     "what": "tests_l2/l2t.py has the syntax tree of the acceptance run: only a comment differs",
+     "ok": true,
+     "more": "compared with the copy whose hash the acceptance record names"
+    },
+    {
+     "what": "in tests_l2/test_k2.py only the row A9, its planted cases and the lines that call and print them have changed, none of the S3 checks' own functions",
+     "ok": true,
+     "more": "changed: ['NO_S3', 'c_a9', 'main', 'registered', 'run_checks'] and the text at its top"
+    }
+   ]
+  },
+  "repair": {
+   "id": "repair",
+   "pass": true,
+   "line": "the decision on D-V12-L2-25 was carried out as written",
+   "parts": [
+    {
+     "what": "the first close stands as it was written: not passed, seven rows failed",
+     "ok": true,
+     "more": "K1, L2-17, K2, A9, K4, K2-harness, runner"
+    },
+    {
+     "what": "each of the seven rows passes now",
+     "ok": true,
+     "more": "K1 pass, L2-17 pass, K2 pass, A9 pass, K4 pass, K2-harness pass, runner pass"
+    },
+    {
+     "what": "the scan of K4 (l2_k4.py) is the one of the acceptance run",
+     "ok": true,
+     "more": "b22d7524c8bc0769"
+    },
+    {
+     "what": "l2_c0_var_sr.py was not edited: it has the hash that the first close, var_sr.json and the lists of L2.C and L2.P name",
+     "ok": true,
+     "more": "8febc765279bdf50"
+    },
+    {
+     "what": "every file that the start lists of L2.C, L2.P, L2.N and L2.F name has the hash they name",
+     "ok": true,
+     "more": "107 entries; changed []"
+    },
+    {
+     "what": "no output of out/ but the first close names tests_l2/test_c3.py by its hash, so the repaired test breaks no chain",
+     "ok": true,
+     "more": "392a8f02397e70cd"
+    },
+    {
+     "what": "the repaired test file passed as a whole after its last edit, C3-ready and its planted faults with it",
+     "ok": true,
+     "more": "31 checks, 2026-12-24T06:18:24Z"
+    },
+    {
+     "what": "A9 passes on the syntax tree, and the text pattern's own result stands beside it and does not hold",
+     "ok": true,
+     "more": "trees of the 37 files that its scan reads (research_V0.12/*.py) 5 calls of dsr, by name 2 and as the sixth argument 3 (its place in both functions True), without var_sr, with hidden arguments or by a second name []"
+    },
+    {
+     "what": "the planted cases of A9's reading are part of the row K2-harness",
+     "ok": true,
+     "more": "K2-A9-planted"
+    },
+    {
+     "what": "no vault line was written after the acceptance run",
+     "ok": true,
+     "more": "31 openings"
+    }
+   ]
+  },
+  "budget": {
+   "id": "budget",
+   "pass": true,
+   "line": "inside the budget of 72 core-hours, no cut",
+   "parts": [
+    {
+     "what": "L2.C: 5.8791 of 30.0 core-hours",
+     "ok": true,
+     "more": "out/L2C_runtime.json"
+    },
+    {
+     "what": "L2.P: 7.5627 of 30.0 core-hours",
+     "ok": true,
+     "more": "out/power.csv, rows runtime"
+    },
+    {
+     "what": "L2.N and L2.F: 0.2883 of 12.0 core-hours",
+     "ok": true,
+     "more": "out/L2NF_runtime.json"
+    },
+    {
+     "what": "no cut rule of L2.B was used",
+     "ok": true,
+     "more": 0
+    }
+   ]
+  },
+  "rerun": {
+   "id": "rerun",
+   "pass": true,
+   "line": "the rerun of l2_accept.py --dev belongs to the present code and to L2_OWNER_SESSION.md as it is now, with the S3 checks off",
+   "parts": [
+    {
+     "what": "code signature, owner file and mode as they must be",
+     "ok": true,
+     "more": "8c768d7881ba549c"
+    },
+    {
+     "what": "no loader opened S3",
+     "ok": true,
+     "more": "S3-guard"
+    }
+   ]
+  },
+  "report": {
+   "id": "report",
+   "pass": true,
+   "line": "out/L2_report_fix1.md: what it must and must not hold",
+   "parts": [
+    {
+     "what": "no name of a country",
+     "ok": true,
+     "more": []
+    },
+    {
+     "what": "no name of a legal entity of the venue",
+     "ok": true,
+     "more": []
+    },
+    {
+     "what": "no market outcome: none of V0.11's benchmark figures, no return, drawdown or Sharpe ratio with a value",
+     "ok": true,
+     "more": []
+    },
+    {
+     "what": "every deviation has its section, once",
+     "ok": true,
+     "more": 25
+    },
+    {
+     "what": "no line of the entries is left out",
+     "ok": true,
+     "more": []
+    },
+    {
+     "what": "every line of L2_OWNER_SESSION.md stands in the report word for word (but for the two figures)",
+     "ok": true,
+     "more": []
+    },
+    {
+     "what": "proposal HV (A) is listed",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "proposal HV (B) is listed",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "proposal HV (a) is listed",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "proposal CM (b) is listed",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "proposal CM (c) is listed",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "proposal TF (e) is listed",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "proposal FW (F) is listed",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "every section with numbers names its source files",
+     "ok": true,
+     "more": []
+    },
+    {
+     "what": "the sentence on the owner's acceptance stands in the report",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "no unfinished value",
+     "ok": true,
+     "more": []
+    },
+    {
+     "what": "every label of the power table stands in the report",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "no emoji",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the number of registered sentences that do not hold is the same everywhere",
+     "ok": true,
+     "more": [
+      "Seven",
+      "Seven"
+     ]
+    },
+    {
+     "what": "section 2 has a row for each of them, and no other",
+     "ok": true,
+     "more": 7
+    },
+    {
+     "what": "the first page names the first close and that it did not pass",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the first page has the numbers of the forward rules",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the files that changed under the S3 checks are named",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "sections 1 to 15 stand in their order",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the first close is quoted by its own names, and this one's record by its own",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "no NOT NAMED file",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the one phrase of the owner's file that the report writes in other words stands there once and is named in section 14",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "sections 10 and 14 name their sources too",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the first page says what a yes is worth, when batch CM can start, and that no money record can be made",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the strength of CMR-4h without the lean is nowhere given without the note on SR",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "section 12 says when each proposal was worded, and that FW (F) came after the results and is not final",
+     "ok": true,
+     "more": ""
+    },
+    {
+     "what": "the false passes of D5.5 are not called 'at most 5%' where a point estimate is above it",
+     "ok": true,
+     "more": ""
+    }
+   ]
+  }
+ },
+ "first_close": {
+  "files": {
+   "L2_close.json": "cff18aff3c72368dc05b4ccb875c8d1c51ab0273c24a21a6bc5fb0a713ebf105",
+   "L2_report.md": "fcdf66caf33365341e7db030d96cdc14f6128c36bd98fa825b2a05457fd6be2d",
+   "L2_close.sha256": "43241a1568147947c4e80db64cab11187b3cef6239630911701115a3b71cfcb3"
+  },
+  "utc": "2026-12-24T04:02:42Z",
+  "passed": false,
+  "failures": [
+   "K1",
+   "L2-17",
+   "K2",
+   "A9",
+   "K4",
+   "K2-harness",
+   "runner"
+  ],
+  "as_written_failures": [
+   "L2-4-before-value-as-written",
+   "L2-5-as-written",
+   "A4-fixedb-as-written",
+   "L2-23-as-written",
+   "A6-rerun-as-written",
+   "A6-entry-points-as-written"
+  ],
+  "replaced": false
+ },
+ "rerun": {
+  "record_sha256": "2842c46217b5e476ce8ee5b9bdeed9d6f675e658947c952a09cbafa9f04beec3",
+  "utc": "2026-12-24T07:20:02Z",
+  "mode": "dev",
+  "code_signature": "8c768d7881ba549c136d51d770362e34b1559ab17f1d794588acb380bac6ad36",
+  "failures_as_it_lists_them": [],
+  "rows": [
+   {
+    "id": "K1",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "23 of 23 items L2-1 .. L2-23 pass, on 185 checks",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {},
+    "first_close": false
+   },
+   {
+    "id": "L2-1",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "split_assets: one asset id across a +96% day at s, ms, us and ns; a 30-day gap and a 2-day gap with +95% start new ids; ids equal split_assets_b1 and _b10 on the cached klines: 4 of 4 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 4
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-2",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "cex_quotes: exact staleness on synthetic quotes; equal to b_D3_fix1.stale_minutes and to D3's printed counts on every stored quote; an empty frame and no exception before 2024-09-30: 4 of 5 checks pass; not run ['L2-2b-D3counts']",
+    "deferred_s3_checks": [
+     "L2-2b-D3counts"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 4,
+     "DEFERRED": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-3",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "replay_book: t strictly increasing and minute-aligned; equal to replay_book_d9 and _d10 on the pinned day; the same output at four units; fill times differ from send times by whole minutes (A10b): 5 of 5 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 5
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-4",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "stepm: an identically-0 member has p = 1 and is out of every step-down maximum, the others are bit-identical to a run without it; B6.2-Q S2 gives 1 (the reading of D-V12-L2-6): 5 of 5 checks pass. L2-4a: the reading adopted (D-V12-L2-6), on a seed-table family: 600 days, 3 members (one planted, t 3.78) + one identically-0 member: before (V0.11) its adjusted p 0.652, the running maximum of the others (0.652); after 1 (constant, t undefined). The others' adjusted p and t bit-identical to a run without it: automatic block True, block 10 True; that run equals V0.11's True. B6.2-Q S2 = 1 is L2-4b. L2-4b: the stored daily file: 3,264 rows loaded, 2,899 kept: its rows from 2025-12-09 are cut before anything is computed True; S1: input rebuilt (V0.11 stepm on it gives the stored t and p exactly) True; constant members as stored True; every cell's adjusted p equals b6_fix1.stepm_fix's True; t equal to V0.11's stepm on the dust-cleaned series True (max |t - stored t| 9.2e-09: 86 nonzero values below 1e-12 set to 0 by L2-11); S2: input rebuilt (V0.11 stepm on it gives the stored t and p exactly) True; constant members as stored True; B6.2-Q c1 and c2 give 1 (constant) True; every cell's adjusted p equals b6_fix1.stepm_fix's True; t equal to V0.11's stepm on the dust-cleaned series True (max |t - stored t| 2.6e-09: 89 nonzero values below 1e-12 set to 0 by L2-11)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 5
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-5",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "spa: an all-worse family gives p = 1 in all three values, unchanged when T > 0; equal to b4_core.spa_p in all three values and to b8_addons.spa_fixed in p (the reading of D-V12-L2-15): 6 of 6 checks pass. L2-5c: carry.md's all-worse (c 0.2, bootstrap seed 0): b4_core.spa_p equal in (p, p_lower, p_upper) True; b8_addons.spa_fixed equal in p True; all-worse: b4_core.spa_p equal in (p, p_lower, p_upper) True; b8_addons.spa_fixed equal in p True; planted: b4_core.spa_p equal in (p, p_lower, p_upper) True; b8_addons.spa_fixed equal in p True; with T > 0 spa_fixed is equal in all three",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 6
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-6",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "DDM: no check while n <= warm start; D6's six validation streams give [1, 3, 0, 1, 1, 3]: 2 of 2 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 2
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-7",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "dl: the research-client identity, a disallowed host refused before any socket, the cache, one backoff, the log; B6's OKX lending parses identically on every stored row; one logged smoke page per host after the venues' terms: 13 of 14 checks pass; not run ['L2-7d-S3']",
+    "deferred_s3_checks": [
+     "L2-7d-S3"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 13,
+     "DEFERRED": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-8",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "corp: tied forecasts are pooled first, equal forecasts get equal values; equal to corp_pooled: 4 of 4 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 4
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-9",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "logistic_fit: a collinear design converges with finite coefficients and a non-decreasing likelihood; within 1e-8 of the old fit on a well-conditioned design: 6 of 6 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 6
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-10",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "ledoit_wolf_sharpe: block = max(10, Politis-White) on iid input: 1 of 1 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-11",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "one zero-variance and dust convention in every guarded statistic: synthetic constant, near-constant and identical series: 10 of 10 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 10
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-12",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "lib.T and monthly_deposits: tz-naive and tz-aware inputs agree: 2 of 2 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 2
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-13",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "simulated fixed-b critical values, cached with seed and repetitions: the 95% value at b = 0.1 reproduced within its Monte Carlo SE; the known difference to the polynomial printed: 8 of 8 checks pass. L2-13d: the reading adopted (D-V12-L2-4), every part: cv95 == fixedb_cv(0.95), the simulated primary table True; cv95_kv == kv_cv(0.1, 0.95), the polynomial printed beside True; the polynomial's two-decimal check, unchanged True; its maximum difference to A4's own seed-11 simulation 0.0232 <= 0.03, unchanged True (equal to out/L A4's stored 0.0232 True). A4 keeps its own seed-11 simulation: against the primary table the difference would be 0.0310 > 0.03. K2's line for A4 passes only if every part holds; every other part of A1-A10 and A10b runs as V0.11 wrote it",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 8
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-14",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "two named minimum-order rules: A2 with min10 reproduces out/L A2's CAGR and MaxDD; cexmin reproduces A2's 85 USD correlation, on A2's own days too: 4 of 5 checks pass; not run ['L2-14c-S3']",
+    "deferred_s3_checks": [
+     "L2-14c-S3"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 4,
+     "DEFERRED": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-15",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "bench(capital, start) per window equals a fresh engine run; the capped account equals the uncapped one while below the cap: 7 of 7 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 7
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-16",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the snapshot by the import-graph walk: hashes match, every lib import of a bot module resolves to it, the walk finds no import outside it: 9 of 9 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 9
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-17",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "registration never calls subprocess.run (patched to raise); its lines equal begin_run's but for retest_of and seen: 5 of 5 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 5
+    },
+    "first_close": false
+   },
+   {
+    "id": "L2-18",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the register is a byte copy of V0.11's plus appends: 678 distinct keys on 1,493 lines, the per-family keys of R 1.6: 8 of 8 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 8
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-19",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "every time-indexed function has a test at four index resolutions that checks time stamps and units; A10b: 41 of 41 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 41
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-20",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "frame28 is bit-equal to Store.frame on stored frames; merge(resample(m, child), parent) == resample(m, parent) for every nesting pair; n_eff and sample_verdict printed: 9 of 9 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 9
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-21",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "one flow-neutral sleeve return: r = 0 on a flat price with any flows, the analytic value for known flows and prices, x_d = 0 at a constant BTC share, V0.11's three definitions where they agree: 8 of 8 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 8
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-22",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "r3_gate: r3_remark's t and verdict on the stored row at R3_REF_PX; True, False and None in the constructed cases, the 30-lot branch; the 2% branch counted and never a state: 9 of 9 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 9
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-23",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the harvest port, the reading of D-V12-L2-2: no fill in the bar that set the anchor; equal to hvgate.step(rest=...) lot for lot on bars that avoid six cases; one fixture per case; equal to harvest_engine with rest memory off; four resolutions: 12 of 12 checks pass. L2-23-K1: no fill in the bar that set the anchor (L2-23a) PASS; equality with hvgate.step on bars that avoid six cases (L2-23b-adopted) PASS; one fixture per case, six (L2-23c) PASS; equality with lib_engine.harvest_engine with rest memory off (L2-23d) PASS; four resolutions (L2-19: _harvest_port PASS, engine_days PASS). As written (L2-23b-as-written, RECORDED): the equality does not hold; the acceptance record lists L2-23 among the checks that do not hold as written",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 12
+    },
+    "first_close": true
+   },
+   {
+    "id": "K2",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "9 of 16 lines pass: V0.11's A1 to A10 under the repaired library, and A10b; failed [], not run ['A1', 'A2', 'A2b', 'A3', 'A3b', 'A3c', 'A5']",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {},
+    "first_close": false
+   },
+   {
+    "id": "A1",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": null,
+    "rerun_line": "the engine's hooks are neutral: 0 of 1 checks pass; not run ['A1']",
+    "deferred_s3_checks": [
+     "A1"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "DEFERRED": 1
+    },
+    "first_close": null
+   },
+   {
+    "id": "A2",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": null,
+    "rerun_line": "V7ns reproduces the charter's numbers; the 85 USD correlation: 0 of 1 checks pass; not run ['A2']",
+    "deferred_s3_checks": [
+     "A2"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "DEFERRED": 1
+    },
+    "first_close": null
+   },
+   {
+    "id": "A2b",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": null,
+    "rerun_line": "the S0 warm-up: 0 of 1 checks pass; not run ['A2b']",
+    "deferred_s3_checks": [
+     "A2b"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "DEFERRED": 1
+    },
+    "first_close": null
+   },
+   {
+    "id": "A3",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": null,
+    "rerun_line": "daily RV against the bot's own file: 0 of 1 checks pass; not run ['A3']",
+    "deferred_s3_checks": [
+     "A3"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "DEFERRED": 1
+    },
+    "first_close": null
+   },
+   {
+    "id": "A3b",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": null,
+    "rerun_line": "the HAR port equals the snapshot's walk: 0 of 1 checks pass; not run ['A3b']",
+    "deferred_s3_checks": [
+     "A3b"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "DEFERRED": 1
+    },
+    "first_close": null
+   },
+   {
+    "id": "A3c",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": null,
+    "rerun_line": "RV5 against the store's 5-minute frame: 0 of 1 checks pass; not run ['A3c']",
+    "deferred_s3_checks": [
+     "A3c"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "DEFERRED": 1
+    },
+    "first_close": null
+   },
+   {
+    "id": "A4",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the size of the joint tests, the DM test, the fixed-b table, Kaplan-Meier (the fixed-b value under D-V12-L2-4): 1 of 1 checks pass. A4: every part but the fixed-b critical value as V0.11 wrote it: {'families': True, 'dm_sizes': True, 'monte_carlo': True, 'kaplan_meier': True, 'polynomial_two_decimals': True}; the fixed-b part under D-V12-L2-4: cv95 is the simulated value and cv95_kv the polynomial True; the family, DM and Kaplan-Meier parts against V0.11's stored record (shown, not a criterion): 24 numbers, max |difference| 0.0e+00; 0 of 1 other values differ",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "A4_power_of_tests",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the family tests detect a planted effect: 1 of 1 checks pass. A4_power_of_tests: V0.11's A4_power_of_tests: ok True; against V0.11's stored record (shown, not a criterion): 1 numbers, max |difference| 0.0e+00; 0 of 3 other values differ",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "A5",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": null,
+    "rerun_line": "V0.11's L.1 study equals its stored record (D-V12-L2-13): 0 of 1 checks pass; not run ['A5']",
+    "deferred_s3_checks": [
+     "A5"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "DEFERRED": 1
+    },
+    "first_close": null
+   },
+   {
+    "id": "A6",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the trial wrapper refuses an unregistered call (two conditions under D-V12-L2-13): 1 of 1 checks pass. A6: every other part as V0.11 wrote it {'refused_without_key': True, 'refused_unregistered_key': True, 'ran_backtest': True, 'ran_forecast': True, 'bad_script_refused': True, 'good_script_passes': True, 'b_L_passes': True}; the rerun's key is the base key with |rerun1 and is in the register as a rerun True; the guarded entry points are V0.11's 32 and lib_engine.harvest_port, nothing else True (33)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "A7",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "label closure: 1 of 1 checks pass. A7: V0.11's A7: ok True; against V0.11's stored record (shown, not a criterion): 0 numbers, max |difference| 0.0e+00; 0 of 11 other values differ",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "A8",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the snapshot: 1 of 1 checks pass. A8: V0.11's A8: ok True; against V0.11's stored record (shown, not a criterion): 0 numbers, max |difference| 0.0e+00; 0 of 3 other values differ",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "A9",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "dsr always with var_sr, read on the syntax tree (D-V12-L2-25); the power table on V0.11's stored table (D-V12-L2-13): 1 of 1 checks pass. A9: A9_dsr: raises without var_sr True, equals the snapshot's Trials.dsr True; on the syntax trees of the 37 files that its scan reads (research_V0.12/*.py) 5 calls of dsr, by name 2 and as the sixth argument 3 (its place in both functions True), without var_sr, with hidden arguments or by a second name [] (D-V12-L2-25; the text pattern's own result is A9-as-written); A9_power_table on V0.11's stored out/power.csv with V0.12's lib_power: ok True (131 rows, 124 arms, missing [], hash as recorded True)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": false
+   },
+   {
+    "id": "A10",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the replay book on the whole quote span: 1 of 3 checks pass; not run ['A10-S3', 'A10']. A10: quote minutes 626115 covered 626115; bid/ask identical True; pre-quote pad (1725 minutes) True; venue accepts True; every row before S3 True",
+    "deferred_s3_checks": [
+     "A10-S3",
+     "A10"
+    ],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1,
+     "DEFERRED": 2
+    },
+    "first_close": true
+   },
+   {
+    "id": "A10b",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "fill times differ from send times by whole minutes: 1 of 1 checks pass. A10b: test_r1.a10b on the pinned day 2025-03-03: after: 12 of 12 resting orders filled, fill - send in whole minutes and > 0 True, fill times distinct and none at t = 61 True; before (V0.11 rows, 1 distinct t): 0 of 12 filled",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "stats_closed_forms",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the statistics' closed forms (V0.11's validations beside A4): 1 of 1 checks pass. stats_closed_forms: V0.11's stats_closed_forms: ok True; against V0.11's stored record (shown, not a criterion): 30 numbers, max |difference| 0.0e+00; 0 of 18 other values differ",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "K3",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "out/trials.jsonl starts with research_V0.11/out/trials.jsonl byte for byte True (536,301 bytes; SHA-256 as pinned True); Trials.count() over the copy: 678 distinct keys on 1,493 lines, the keys of 14 families as R 1.6 lists them True, equal to count() over V0.11's own file True",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "K4",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "out/prereg.sha256 matches PREREG.md True; 61 research Python files hold no call that starts a process True; every way to start a process was patched to raise during the whole run (registrations, tests, libs, snapshot): attempts 0, starts the interpreter reported 0; the line of the owner's session of 2026-12-22, recorded verbatim in out/l2_k4.json True: python3 tools/ci/prereg_order.py -> \"[prereg] mode report: 0 blocking, 1 report-only finding(s) / note no_prereg: BTC_Bot_Live/research_V0.04 ... / [prereg] passed\", rc=0: no finding for research_V0.12",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": false
+   },
+   {
+    "id": "K5",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "30 files of the snapshot match out/app_snapshot.sha256, none missing or extra True; source commit as recorded True; its 28 modules imported from it, none from outside True; app/ on sys.path False; every snap() name of the research code is in it True; the import-graph walk reaches exactly its modules True and finds no import outside True (1 import with a computed name, listed); against the exported source tree True (present here True); without it, against PROVENANCE.json, True",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "K6",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "lib.check_env() asserts out/env.json: python and 5 packages as recorded True; the file matches out/env.sha256 True; the versions are the ones PREREG-2 section 3 names True",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 2
+    },
+    "first_close": true
+   },
+   {
+    "id": "K7",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "91 time-indexed lib functions, each with a test at s, ms, us and ns that gives equal outputs and checks its stamps; 46 of 46 lines on them, on the one time-unit helper and on the lint pass; the lint finds 0 raw conversions in the lib files",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 46
+    },
+    "first_close": true
+   },
+   {
+    "id": "K8",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "28 frames from the first stored day to 2025-12-08, every field bit for bit: lib.frame28 equals Store.frame True (10,853,116 candles), the phase grids at offset 0 equal the stored candles True (10,853,116), lib.frame28 equals the bar table on the 27 frames that have one True (3,326,993); the counts are those of out/frame28_k8_fix1.json True; no row dated 2025-12-09 or later was asked for True",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "K13",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "rebuilt from the snapshot: 74 rows of registry.TESTS and 0 of registry.AUTO, 2 of them never ran again (R43, R36) and count 0; every row is in the list its own parts name or in none (33 in none), and each list holds exactly the rows 2.9 names True; every count is read from its source True. F-SLEEVE harvest arms: harvest rows 22 (2.9: 22); CMR also the direction inventory 1,353 (2.9: 1,353); F-DIST: band and range rows 6 (2.9: 6); F-VOL: volatility rows 1 (2.9: 1); F-EXEC: execution rows 1 (2.9: 1); frames28 28 (2.9: 28) for CMQ, TFR and TFB (CMR's is inside the inventory); B3.3's keys for CMQ 4 (2.9: 4). Every list equals its planning value True; V0.11's DSR N per family (register keys and mapped BACKFILL lines) as R 1.6 True; the planning N of 2.9's table follows from the parts for all 6 arm groups True",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "S3-guard",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "no loader, test or engine path reads a row dated 2025-12-09 or later without its batch's open vault line (D-V12-L2-1 item 4): 18 of 18 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 18
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-rules",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "section 3's rules for the libs and the tests: byte copies at the start, two runs registered late (D-V12-L2-12), seeds from the seed table, every fix names its V0.11 deviation: 4 of 4 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 4
+    },
+    "first_close": true
+   },
+   {
+    "id": "K2-harness",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "V0.11's check functions run with their source unchanged, each registered once before it ran: 6 of 6 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 6
+    },
+    "first_close": false
+   },
+   {
+    "id": "runner",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the tests of this runner and of the inventory (tests_l2/test_accept.py): 14 of 14 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 14
+    },
+    "first_close": false
+   },
+   {
+    "id": "run-rules",
+    "decides": true,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the run itself kept the rules of section 3: no process, no network, nothing written outside this folder, nothing opened in the bot's app/, state/ or secrets/: 1 of 1 checks pass. run-rules: as the interpreter reported it during the whole run: other hosts 0, written outside this folder 0, opened in app/, state/ or secrets/ 0; attempts to start a process 0",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 1
+    },
+    "first_close": true
+   },
+   {
+    "id": "SPA-audit",
+    "decides": false,
+    "acceptance_run": true,
+    "rerun": true,
+    "rerun_line": "the tests of the count-only audit of D-V12-L2-7 (not a K check): 10 of 10 checks pass",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "PASS": 10
+    },
+    "first_close": true
+   },
+   {
+    "id": "L2-4-before-value-as-written",
+    "decides": false,
+    "acceptance_run": false,
+    "rerun": false,
+    "rerun_line": "AS WRITTEN: DOES NOT HOLD. the registered sentence 'its p goes from 0.922 to 1': the before value 0.922 is not reproduced. carry.md printed it for 'a synthetic family (600 days, one member identically 0)' and did not record the family; on its one recorded construction (data seed 2026, V0.11 stepm, 5,000 draws, bootstrap seed 0) the identically-0 member's before value is 0.907 at shift 0.0 and 0.937 at shift 0.005; the R2 check's 432 settings and the fix round's scan found 0.922 at none (D-V12-L2-6). The after value on the same families is 1: True. Adopted reading beside it: L2-4a (the mechanism on a seed-table family) and L2-4b (the reading adopted is the row L2-4)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "RECORDED": 1
+    },
+    "first_close": false
+   },
+   {
+    "id": "L2-5-as-written",
+    "decides": false,
+    "acceptance_run": false,
+    "rerun": false,
+    "rerun_line": "AS WRITTEN: DOES NOT HOLD. (p, p_lower, p_upper) equal to the repaired spa: carry.md's all-worse (c 0.2, bootstrap seed 0): b4_core.spa_p True, b8_addons.spa_fixed False (differs in ['p_lower', 'p_upper']); all-worse: b4_core.spa_p True, b8_addons.spa_fixed False (differs in ['p_lower', 'p_upper']); planted: b4_core.spa_p True, b8_addons.spa_fixed True. spa_fixed corrected p only and left p_lower and p_upper at V0.11's values when no member beats its benchmark. The acceptance record lists L2-5 among the checks that do not hold as written; the adopted reading beside it is L2-5c (D-V12-L2-15) (the reading adopted is the row L2-5)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "RECORDED": 1
+    },
+    "first_close": false
+   },
+   {
+    "id": "A4-fixedb-as-written",
+    "decides": false,
+    "acceptance_run": false,
+    "rerun": false,
+    "rerun_line": "AS WRITTEN: DOES NOT HOLD. cv95 == kv_cv(0.1, 0.95) False, V0.11's own fixedb_ok False: since L2-13 cv95 is the simulated value (D-V12-L2-4); the reading beside it is A4 (the reading adopted is the row A4)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "RECORDED": 2
+    },
+    "first_close": false
+   },
+   {
+    "id": "L2-23-as-written",
+    "decides": false,
+    "acceptance_run": false,
+    "rerun": false,
+    "rerun_line": "AS WRITTEN: DOES NOT HOLD. PREREG-2's L2-23 test (b) as written, on synthetic bars that never trigger the taker branch, the volume cap, a sell and a buy in the same bar, or a re-price within the fill bar. Paths tried: 54 (30 random-walk paths of 2,000 bars; 12 constructed paths of 3,000 bars that also avoid E2 but not E1; 12 that also avoid E1 but not E2). The four cases are absent in both runs on every path: True (paths cut before a bar where one would occur: 0; bars per path 2,000 to 3,000). The port equals hvgate.step(rest=...) lot for lot on 0 of 54 paths. Cause of the first difference: {'E1': 12, 'E2': 42} (random-walk paths {'E2': 30}; E2 avoided {'E1': 12}; E1 avoided {'E2': 12}); events that agree before it, per path: 1 to 30. E1: after a fill hvgate.step places the next level only at its next step. E2: it sizes W / N at the step's own close also without a sell in the step. The port follows section 7, element 3, and is unchanged (D-V12-L2-2); the adopted reading is L2-23b-adopted, L2-23c and L2-23d (the reading adopted is the row L2-23)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "RECORDED": 1
+    },
+    "first_close": false
+   },
+   {
+    "id": "A6-rerun-as-written",
+    "decides": false,
+    "acceptance_run": false,
+    "rerun": false,
+    "rerun_line": "AS WRITTEN: DOES NOT HOLD. V0.11's own rerun_registered_again False: L2-17's begin_run returns <key>|rerun1 (D-V12-L2-13); the reading beside it is A6 (the reading adopted is the row A6)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "RECORDED": 1
+    },
+    "first_close": false
+   },
+   {
+    "id": "A6-entry-points-as-written",
+    "decides": false,
+    "acceptance_run": false,
+    "rerun": false,
+    "rerun_line": "AS WRITTEN: DOES NOT HOLD. 33 guarded entry points now, beyond V0.11's 32: ['lib_engine.harvest_port'] (L2-23); so V0.11's own ok of A6 is False (D-V12-L2-13); the reading beside it is A6 (the reading adopted is the row A6)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "RECORDED": 1
+    },
+    "first_close": false
+   },
+   {
+    "id": "A9-as-written",
+    "decides": false,
+    "acceptance_run": null,
+    "rerun": false,
+    "rerun_line": "AS WRITTEN: DOES NOT HOLD. V0.11's own ok of A9_dsr False: of the 5 places that its text pattern finds it reports ['l2_c0_var_sr.py'] as without var_sr; the pattern ends at the first closing bracket, also at one inside an argument (D-V12-L2-25); the reading beside it is A9 (the reading adopted is the row A9)",
+    "deferred_s3_checks": [],
+    "failing_checks": [],
+    "counts": {
+     "RECORDED": 1
+    },
+    "first_close": null
+   }
+  ]
+ },
+ "s3": {
+  "rerun": false,
+  "why": "no library file that an S3 check uses has another hash than the one out/L2_accept.json recorded; so no check was rerun and no line 'vault opened: research_V0.12 L2 close' was registered",
+  "other_files_changed": [
+   "tests_l2/l2t.py",
+   "tests_l2/test_k2.py"
+  ],
+  "checks": [
+   {
+    "id": "L2-2b-D3counts",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "CEX.IO best bid and ask minutes 2024-09-30..2026-12-09",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py"
+    ]
+   },
+   {
+    "id": "A10-S3",
+    "passed": true,
+    "counted_in_k": false,
+    "same_as": "A10",
+    "reads": "the same quotes and the Bitstamp minutes of the same days",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py"
+    ]
+   },
+   {
+    "id": "L2-7d-S3",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "B6's stored OKX lending pages and rows, 2021-12..2026-12",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py"
+    ]
+   },
+   {
+    "id": "L2-14c-S3",
+    "passed": true,
+    "counted_in_k": false,
+    "same_as": "A2",
+    "reads": "the engine inputs 2014-01-01..2026-12-08 and A2's reference series",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py"
+    ]
+   },
+   {
+    "id": "A1",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "the engine inputs 2014-01-01..2026-12-08; its second function every stored Bitstamp minute and the Coin Metrics file",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   },
+   {
+    "id": "A2",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "the same as L2-14c-S3",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   },
+   {
+    "id": "A2b",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "the engine inputs 2011-08-18..2026-12-08",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   },
+   {
+    "id": "A3",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "daily realized variance 2011-08-18..2026-12-08 and the bot's own rv.csv",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   },
+   {
+    "id": "A3b",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "daily realized variance 2011-08-18..2026-12-08",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   },
+   {
+    "id": "A3c",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "daily realized variance and the store's 5-minute frame, 2011-08-18..2026-12-08",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   },
+   {
+    "id": "A5",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "daily closes 2014-01-01..2026-12-08 under three definitions and the V7ns paths of the engine",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   },
+   {
+    "id": "A10",
+    "passed": true,
+    "counted_in_k": true,
+    "same_as": null,
+    "reads": "the same as A10-S3",
+    "lib_files_unchanged": true,
+    "lib_files": [
+     "lib.py",
+     "lib_engine.py",
+     "lib_power.py",
+     "lib_stats.py"
+    ],
+    "other_files_unchanged": false,
+    "rerun": false,
+    "other_files_changed": [
+     "tests_l2/l2t.py",
+     "tests_l2/test_k2.py"
+    ]
+   }
+  ]
+ },
+ "budget": {
+  "parts": [
+   {
+    "part": "L2.C",
+    "core_hours": 5.8791,
+    "budget": 30.0,
+    "source": "out/L2C_runtime.json"
+   },
+   {
+    "part": "L2.P",
+    "core_hours": 7.5627,
+    "budget": 30.0,
+    "source": "out/power.csv, rows runtime"
+   },
+   {
+    "part": "L2.N and L2.F",
+    "core_hours": 0.2883,
+    "budget": 12.0,
+    "source": "out/L2NF_runtime.json"
+   }
+  ],
+  "used": 13.7301,
+  "budget": 72.0,
+  "within": true,
+  "cuts": []
+ },
+ "register": {
+  "lines": 1599,
+  "distinct_keys": 728,
+  "lines_by_v012": 105,
+  "by_status": {
+   "registered": 47,
+   "ran": 19,
+   "passed": 33,
+   "archived": 1,
+   "failed": 5
+  },
+  "sha256_when_read": "3d6bc40671104df50a8a6ea447af90bb6bb9b7d05b6d7632dd8497fa8f7547df"
+ },
+ "vault_2025": {
+  "openings": 31,
+  "by_v011": 29,
+  "by_v012": [
+   {
+    "t": "2026-12-22 11:28:12",
+    "name": "vault opened: research_V0.12 L2"
+   },
+   {
+    "t": "2026-12-23 11:01:18",
+    "name": "vault opened: research_V0.12 L2 acceptance"
+   }
+  ],
+  "marked_as_used": [
+   {
+    "t": "2026-12-23 11:06:25",
+    "name": "vault opened: research_V0.12 L2 acceptance"
+   }
+  ],
+  "lines": [
+   "vault opened: research_V0.11 L",
+   "vault opened: research_V0.11 D13",
+   "vault opened: research_V0.11 B5",
+   "vault opened: research_V0.11 B7",
+   "vault opened: research_V0.11 B7 fix round 1",
+   "vault opened: research_V0.11 B7 fix round 2",
+   "vault opened: research_V0.11 B1",
+   "vault opened: research_V0.11 B1 fix round 1",
+   "vault opened: research_V0.11 B2",
+   "vault opened: research_V0.11 B3",
+   "vault opened: research_V0.11 B3 fix round 1",
+   "vault opened: research_V0.11 B6",
+   "vault opened: research_V0.11 B8",
+   "vault opened: research_V0.11 B9",
+   "vault opened: research_V0.11 B4",
+   "vault opened: research_V0.11 B4 fix round 1",
+   "vault opened: research_V0.11 B6 fix1",
+   "vault opened: research_V0.11 D3",
+   "vault opened: research_V0.11 D4",
+   "vault opened: research_V0.11 D7",
+   "vault opened: research_V0.11 D8",
+   "vault opened: research_V0.11 D9",
+   "vault opened: research_V0.11 D11",
+   "vault opened: research_V0.11 D10",
+   "vault opened: research_V0.11 D12",
+   "vault opened: research_V0.11 D12 fix round 1",
+   "vault opened: research_V0.11 D12 fix round 2",
+   "vault opened: research_V0.11 D3 fix round 1",
+   "vault opened: research_V0.11 D3 fix round 2",
+   "vault opened: research_V0.12 L2",
+   "vault opened: research_V0.12 L2 acceptance"
+  ]
+ },
+ "deviations": [
+  {
+   "id": "D-V12-L2-1",
+   "title": "L2's identity checks read S3, so L2 counts vault openings"
+  },
+  {
+   "id": "D-V12-L2-2",
+   "title": "L2-23's equality with `hvgate.step` does not hold as written"
+  },
+  {
+   "id": "D-V12-L2-3",
+   "title": "two infrastructure runs were registered after they ran"
+  },
+  {
+   "id": "D-V12-L2-4",
+   "title": "the regression's A4 cannot hold as V0.11 wrote it once L2-13 is in"
+  },
+  {
+   "id": "D-V12-L2-5",
+   "title": "seeds of replays in L2's acceptance tests"
+  },
+  {
+   "id": "D-V12-L2-6",
+   "title": "L2-4's \"before\" value 0.922 cannot be reproduced"
+  },
+  {
+   "id": "D-V12-L2-7",
+   "title": "a second defect of `spa`, and the audit statement of section 3"
+  },
+  {
+   "id": "D-V12-L2-8",
+   "title": "part of the venues' terms was read from a host outside the allow-list, and CEX.IO's general Terms of Use only in part [L2-7]"
+  },
+  {
+   "id": "D-V12-L2-9",
+   "title": "the S3 boundary on the engine's daily clock. A reading of D-V12-L2-1 item 3, for the owner to confirm [the S3 guard]"
+  },
+  {
+   "id": "D-V12-L2-10",
+   "title": "three registered runs were made a second time after fixes; the first records stay [L2-16, K5, K8]"
+  },
+  {
+   "id": "D-V12-L2-11",
+   "title": "the stored R3 row is read as a fixture, not as an S3 read. A reading of D-V12-L2-1 items 3 and 4, for the owner to confirm [L2-22]"
+  },
+  {
+   "id": "D-V12-L2-12",
+   "title": "two more infrastructure runs were registered after they ran [the start step and K6]"
+  },
+  {
+   "id": "D-V12-L2-13",
+   "title": "K2: how V0.11's A1 to A10 run on the repaired library"
+  },
+  {
+   "id": "D-V12-L2-14",
+   "title": "L2-1 (d): the months of the klines"
+  },
+  {
+   "id": "D-V12-L2-15",
+   "title": "L2-5: the equality with `b8_addons.spa_fixed`"
+  },
+  {
+   "id": "D-V12-L2-16",
+   "title": "L2-7: \"B6's OKX lending parses identically\""
+  },
+  {
+   "id": "D-V12-L2-17",
+   "title": "how the sample behind var_sr is read. Readings of 2.8, fixed before any value was looked at, for the owner to confirm [C0, section 2.8]"
+  },
+  {
+   "id": "D-V12-L2-18",
+   "title": "how L2.C's studies are built where the text leaves a choice, and four consequences of the text as written. For the owner to confirm before the full run [C1, L2.C]"
+  },
+  {
+   "id": "D-V12-L2-19",
+   "title": "eight readings that building the owner's session's answers needed. For the owner's session to confirm; reading 1 before the full run starts [C1, L2.C]"
+  },
+  {
+   "id": "D-V12-L2-20",
+   "title": "five readings that building the owner's session's decisions on the second check needed. For the owner's session to confirm [C1, L2.C]"
+  },
+  {
+   "id": "D-V12-L2-21",
+   "title": "how the power table is built where the text leaves a choice, and five consequences of the text as written. Fixed before the full run; no L2.P value exists (the smoke run's numbers are in cache/dev/C2/ and are not results). For the owner's session to confirm before the full run [C2, L2.P]"
+  },
+  {
+   "id": "D-V12-L2-22",
+   "title": "how the owner's session's decisions on the check are built, the details they leave open, and two more consequences of the text as written. Fixed before the full run; no L2.P value exists (the smoke run's numbers are in cache/dev/C2/ and are not results). For the owner's session to confirm before the full run [C2, L2.P]"
+  },
+  {
+   "id": "D-V12-L2-23",
+   "title": "how the null, the boundaries and the forward-plan machinery are built where the text leaves a choice, and five consequences of the text as written. Fixed before the full run; no L2.N or L2.F value exists (the smoke run's numbers are in cache/dev/C3/ and are not results). For the owner's session to confirm before the full run [C3, L2.N and L2.F]"
+  },
+  {
+   "id": "D-V12-L2-24",
+   "title": "how the owner's session's decisions on the check are built, and the details they leave open. Fixed before the full run; no L2.N or L2.F value exists (the smoke run's numbers are in cache/dev/C3/ and are not results). For the owner's session to confirm before the full run [C3, L2.N and L2.F]"
+  },
+  {
+   "id": "D-V12-L2-25",
+   "title": "two scans of the acceptance fail on the final tree because of files that the calibration components added after the acceptance run. For the owner's session to decide; no reading is adopted here and no code was changed to make a row pass [K4, L2-17, K2's A9]"
+  }
+ ],
+ "code_sha256": {
+  "l2_accept.py": "c5421d73d9fba2917c1bb8e76fef19632f7ba5288ba1348a71ea30426ccbac34",
+  "l2_audit_spa.py": "f728c5afd29831116533718cd2b67c8e9b4124dce6bb208ed32f20dd2d742447",
+  "l2_c0_var_sr.py": "8febc765279bdf5081b9b9acf102d49bc71a7d68319b77c3094c7838dd3180d4",
+  "l2_c1_frames.py": "84b52979ae1805214a2d4073055dbfdaf2562dfecc19cbdc80416b1a6dfa4563",
+  "l2_c1_gates.py": "b34a87c87985039f2b9bf816ceaf93f26b999acf83a7bc4627b407c812ac3f54",
+  "l2_c1_harvest.py": "f5e8b0fec41dcd56fc22c6a62a8ebaa1ded137ae29386cc5108bf1afc0ef491c",
+  "l2_c1_run.py": "c8aec3154ddd0b38d4799403521e2bb6dd1ba7c02c28e0abba2575d252356df4",
+  "l2_c1_stats.py": "91d24de74bd4667cccf1ad7275eba7e0354f6658218d67afa6eebcba611ed6d5",
+  "l2_c1_worlds.py": "4d510f17faf050aede63575e9c1e2c273b20f351042db08a04aa2f07219e0043",
+  "l2_c2_frames.py": "b57ee32dcaa93632d9bcfa5784a8f21dbc0d629801f2e899c29b47f8fbed59bd",
+  "l2_c2_gates.py": "af9bf845d0c36a9c2dc42ec962b1a0fab17613e3690f17b10ae4e08d3928d3d7",
+  "l2_c2_harvest.py": "377c0fbd476cc0326af89470e3c4d1753f8c953f86bae8992f67f587b17b06c3",
+  "l2_c2_run.py": "37f1b3bc3e865fc090a6cde74fb6fcc31933f772793cb0becf9ce17ff21b9499",
+  "l2_c2_tables.py": "2a0d73410f4d1733eb986b4c60014b3a5f0734d90f01352752e3f9f217f604c7",
+  "l2_c2_worlds.py": "e2cc5695743ccafc22169ac06f43de593e018a18984246e528e5feb6a348937e",
+  "l2_c3_null.py": "abde4e87fbd5eb01d798ad5e2446c3e7f41d766280aa5256c099f2f24d143cb6",
+  "l2_c3_plan.py": "6e1724dd35324d283de5fa8ee29a63cfbd08aee4b3e00ef295b4a4c938b31faa",
+  "l2_c3_run.py": "64086468021b5be3d47d5f99f9b81a95a9e0baef9e0cba79c06d3da69c1d2ab4",
+  "l2_c3_stats.py": "1e7c3dd7d804cafa2d915e8cacd6f20eab19f2e13388d2c52e5de6094e7e89a5",
+  "l2_c3_worlds.py": "9f2bc4ed80d7532022d3a491717b31354af9bb1e244e0a0ce145e560e9601e9f",
+  "l2_close.py": "e0040442c8816796e7daae3bdeaef02eeb43429f56bdfb9c7e0417f75de7e312",
+  "l2_close_fix1.py": "73e2a5b5b669f8b30c62a95ac5e691bb10a0068c62e6d15b788ec26d6ee4fea9",
+  "l2_engine_inputs.py": "a105a05bd64cf0a0c8a8170a2059ef06e570b9e2d9b73a517a5524aa6e778cd2",
+  "l2_env.py": "f73e8288dd80caceaa7bdbd647ebc019cdf47769347180ad1edfbd14cdb0b8a5",
+  "l2_frame28.py": "bf5b34f1daf78be1c8fa7c639097ce7a9032ba4441854c19012ea5cebc589c59",
+  "l2_inventory.py": "26fc986c626d27af7af3752348bbb93943ef114e9fa6fa4bbeed1e56e4b68ed4",
+  "l2_k4.py": "b22d7524c8bc07692ea9629c3e731ab442f1a4eb95f053821141fe4cac33f866",
+  "l2_register.py": "b6a8221db3f6e488c2977f0a83ae5bede2e5092b7017ab42c70857eebc87a466",
+  "l2_register_r1.py": "088fe8a064805cb640a708136b6645ed0d0a42760cdcd14473c28f59d1ddef5d",
+  "l2_smoke.py": "0588eda7dc6e075310c51dab03441f0427035cb7edbf0588275cc5232cae0aa8",
+  "l2_snapshot.py": "eb47b5bd071fd4d2bcd99638d2b68354405d6ff60bd45c230f40aaaf9b2d594a",
+  "l2_start.py": "4b12a8d492f06c07fd2f926275e6683f3bfd42642ccb98fde492fd1c5cd0436c",
+  "l2_terms_fix1.py": "8accfb01ec008727ad00a2b53bef4334e0076322d5b8c65fc565a726c0be4f5d",
+  "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+  "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+  "lib_power.py": "c0b4f6bc749e7d70c662b2e966e1efa63d4797a29847dd487147595620a66042",
+  "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed",
+  "out/app_snapshot.sha256": "43702f73cd83bfc140e15f6b824b9587227239b601fbe03ce35c8e990605613e",
+  "out/env.json": "b8021cfb21eb685a480acc45ec86c975a1cb848fffc6af5e1046b5dc5d2fdb7b",
+  "out/prereg.sha256": "00913ca5093773887fba943fe6917b331453cd11af8c8a240ce3caf8db94785d",
+  "out/v011_register.sha256": "958b8f3c3447c9ee6cd44e561293b5fe69fa705999365336b8b2ef72d20079f6",
+  "tests_l2/l2scan.py": "aef337a46ef08c9534c8290ab5b1b4c1492f338ee773d46bb107908bcae3a6ad",
+  "tests_l2/l2t.py": "9a7d4c0c90f84e80339c396fb05bf023d20bede48d225e875d80aab628024ad5",
+  "tests_l2/s3_registry.py": "151ec0e018ab35ef9751482875140544ded70e169f5c71ddb1bd8709559031b7",
+  "tests_l2/test_accept.py": "a9c49b2d24b39ecc308db45fc4a9c7fee61dfb84aa32e92ac1740d4bc5bcd489",
+  "tests_l2/test_audit_spa.py": "e25641d9dc0b06924db7e399fdabdfb0c062e067a392ae933fad8ca8a0cfdd4b",
+  "tests_l2/test_c0.py": "ca87377380c1eaa983e8e8044641d3b6d8546a6776734fb03538f15e31af9b29",
+  "tests_l2/test_c1.py": "33e4dbf1d0537d05517561e0573b1f1e68d6af7956ca32e858beea64ced1d06d",
+  "tests_l2/test_c2.py": "5012389bb0ee3eb13d3903997e7a0edfc78437f947ba073977661fb92f2b931d",
+  "tests_l2/test_c3.py": "c701c33759e1295a8f5a71585be42b5e2a71be41c24742f231dfc2444d1e874c",
+  "tests_l2/test_close_fix1.py": "88dc82f1786eca04102e4b6561aba563bf979b0e0c8c4b06cad21a5655a3df25",
+  "tests_l2/test_k2.py": "d83b1e1799a799aaf0ec0ec8333c5c81342505dd9b7ad86bd57eb9279869abac",
+  "tests_l2/test_l2_19.py": "7cdbeab4d74a15ccf2733258c320acdf51c0baeed8c3ff9bb99d96358e2b63c3",
+  "tests_l2/test_r1.py": "ea5752ca13497705478abf0f7f0ed50c1aee3a209eec7cd32bb298db9d113108",
+  "tests_l2/test_r2.py": "9d227a1015c50e36672cf795ffa93154a0224943595ed603a3eb5f46dcc288f9",
+  "tests_l2/test_r3.py": "c48fa67b4509ba483151140c6db8e5a3bfb330f27571476419ca02a28af2b579",
+  "tests_l2/test_r4.py": "648c3d9f24c5dd1b2ff8b88ebea62a7b8514ce9ebec4ccbbb75f011dfb533d11",
+  "tests_l2/time_registry.py": "bd0be20e9ac418584b7905b4f7439eca6c487f0719f611027b2dc863e2acf963"
+ },
+ "code_signature": "8c768d7881ba549c136d51d770362e34b1559ab17f1d794588acb380bac6ad36",
+ "code_added_since_the_acceptance_run": [
+  "l2_c0_var_sr.py",
+  "l2_c1_frames.py",
+  "l2_c1_gates.py",
+  "l2_c1_harvest.py",
+  "l2_c1_run.py",
+  "l2_c1_stats.py",
+  "l2_c1_worlds.py",
+  "l2_c2_frames.py",
+  "l2_c2_gates.py",
+  "l2_c2_harvest.py",
+  "l2_c2_run.py",
+  "l2_c2_tables.py",
+  "l2_c2_worlds.py",
+  "l2_c3_null.py",
+  "l2_c3_plan.py",
+  "l2_c3_run.py",
+  "l2_c3_stats.py",
+  "l2_c3_worlds.py",
+  "l2_close.py",
+  "l2_close_fix1.py",
+  "tests_l2/test_c0.py",
+  "tests_l2/test_c1.py",
+  "tests_l2/test_c2.py",
+  "tests_l2/test_c3.py",
+  "tests_l2/test_close_fix1.py"
+ ],
+ "code_edited_since_the_acceptance_run": {
+  "l2_accept.py": "its tables only: later deviations are listed, and A9 has a row 'as written'",
+  "tests_l2/l2t.py": "one comment line, which names the new row",
+  "tests_l2/test_accept.py": "the runner's own tests follow those tables",
+  "tests_l2/test_k2.py": "the row A9 reads the syntax tree, and planted cases test that reading"
+ },
+ "code_edited_since_the_first_close": {
+  "l2_accept.py": "its tables only: later deviations are listed, and A9 has a row 'as written'",
+  "tests_l2/l2t.py": "one comment line, which names the new row",
+  "tests_l2/test_accept.py": "the runner's own tests follow those tables",
+  "tests_l2/test_c3.py": "C3-ready starts no program any more, and planted faults test it",
+  "tests_l2/test_k2.py": "the row A9 reads the syntax tree, and planted cases test that reading"
+ },
+ "code_added_since_the_first_close": [
+  "l2_close_fix1.py",
+  "tests_l2/test_close_fix1.py"
+ ],
+ "prereg_sha256": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "owner_session_file_sha256": "5c4d04af7ff5729520b7ad05760f5e25a85804a0cc84cb87f263b189837e7222",
+ "acceptance_record_sha256": "3753721285e18a68658adedd36d8882131e1696bf949433241feccd939864ee5",
+ "scans": {
+  "what": "a second, simpler reading of what the two scans look for; it decides nothing",
+  "research_files": 61,
+  "process_starts": [],
+  "git_call_among_them": false,
+  "dsr_calls": [
+   {
+    "file": "l2_c0_var_sr.py",
+    "line": 131,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_power.py",
+    "line": 454,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_power.py",
+    "line": 538,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_power.py",
+    "line": 503,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_stats.py",
+    "line": 599,
+    "passes_var_sr": true
+   }
+  ],
+  "every_dsr_call_passes_var_sr": true,
+  "dsr_calls_of_all_research_files": [
+   {
+    "file": "design/power_md_sims.py",
+    "line": 112,
+    "passes_var_sr": true
+   },
+   {
+    "file": "l2_c0_var_sr.py",
+    "line": 131,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_power.py",
+    "line": 454,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_power.py",
+    "line": 538,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_power.py",
+    "line": 503,
+    "passes_var_sr": true
+   },
+   {
+    "file": "lib_stats.py",
+    "line": 599,
+    "passes_var_sr": true
+   }
+  ]
+ },
+ "d56": {
+  "365|harm|r01": {
+   "rate": 0.0459,
+   "world_type": "SF-V7"
+  },
+  "365|harm|rstar": {
+   "rate": 0.0671,
+   "world_type": "SF-V7"
+  },
+  "365|promotion|r01": {
+   "rate": 0.0489,
+   "world_type": "SF-V7"
+  },
+  "365|promotion|rstar": {
+   "rate": 0.07,
+   "world_type": "SF-V7"
+  },
+  "730|harm|r01": {
+   "rate": 0.0466,
+   "world_type": "SF-V7"
+  },
+  "730|harm|rstar": {
+   "rate": 0.0581,
+   "world_type": "SF-V7"
+  },
+  "730|promotion|r01": {
+   "rate": 0.0498,
+   "world_type": "SF-V7"
+  },
+  "730|promotion|rstar": {
+   "rate": 0.0625,
+   "world_type": "SF-V7"
+  }
+ },
+ "note": "Booleans, counts, synthetic numbers and maximum differences only; no market outcome. No other batch runs before the owner accepts this record with its deviations.",
+ "report_sha256": "e95b73ddc861f5c57dd2bac510e19069559e31874de1c39edc6b0d06b505a932"
+}

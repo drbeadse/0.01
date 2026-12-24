@@ -5,11 +5,15 @@ Run: python3 -I tests_l2/test_c3.py [-k=<id>,<id>] [-x=<id>]   (from research_V0
 one real input (section 3's list, item (2)); of them booleans, counts and largest differences are printed, never a return, a score or a test
 statistic. V0.11's functions are compiled from their own source (read-only); its stored D5 results on the worlds without real data are references.
 
+This file starts no program (K4; D-V12-L2-25). C3-ready traces a whole run inside this process, on freshly loaded modules, with an audit hook that is switched
+off afterwards. The runner forks its own worker processes, there as in C3-cuts; they inherit the hook and its open log.
+
 Seeds: 2.8's table for the worlds under test, with world indices from 1,000,000 on that no unit of the run uses; numpy generators 0-99 for fixtures."""
 import sys; sys.dont_write_bytecode = True       # no __pycache__ in the research folder
 import os
 for _v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMBA_NUM_THREADS'): os.environ[_v] = '1'
-import contextlib, importlib.util, io, json, math, shutil, subprocess
+import atexit, contextlib, gc, importlib, importlib.util, io, json, linecache, math, multiprocessing, multiprocessing.popen_fork, multiprocessing.util, random, runpy, shutil, signal, socket, sqlite3, threading, warnings, weakref
+import _posixsubprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from l2t import *          # noqa: F401,F403  (lib, np, pd, Results, ...)
 import l2t
@@ -334,29 +338,170 @@ def bare(d, **k):
     for a, v in q.items(): setattr(o, a, v)
     return o
 
+# ---- a whole run inside this process (C3-ready). No program is started; the runner forks its own workers, as in every run
+SCRIPT = os.path.join(R12, 'l2_c3_run.py'); TOP = os.path.realpath(ROOT) + os.sep; SHELL = 'cache/dev/C3/run_full.sh'          # the script is read by bash; the runner only hashes it
+TR = dict(on=False, installed=False, log=-1, own='')        # an audit hook cannot be removed: `on` is its switch, and while it is off the hook returns at once
+REFUSED = {'subprocess.Popen', 'os.system', 'os.exec', 'os.posix_spawn', 'os.spawn', 'os.fork', 'os.forkpty', 'pty.spawn', 'socket.connect', 'socket.bind', 'socket.sendto', 'socket.sendmsg', 'socket.getaddrinfo', 'socket.gethostbyname', 'sqlite3.connect'}
+CHANGES = {'os.rename': (0, 1), 'os.remove': (0,), 'os.rmdir': (0,), 'os.truncate': (0,), 'os.mkdir': (0,), 'os.link': (1,), 'os.symlink': (1,)}      # event -> which of its arguments are paths that it changes
+class RunFault(RuntimeError):
+    """the traced run tried to write outside its folder, to reach the network or a database, or to start a process: refused before it happens"""
+
+def note(kind, what):
+    """one line of the log, '<pid> <kind> <what>'. O_APPEND keeps the lines of the forked workers whole"""
+    os.write(TR['log'], f'{os.getpid()} {kind} {what}\n'.encode())
+    if kind in 'WX': raise RunFault(f'{what}: refused in a traced run')
+
+def runners_worker(f):
+    """is the fork that the frame f makes the one of a multiprocessing.Process on the runner's own worker()?"""
+    c = getattr(getattr(f.f_locals.get('process_obj'), '_target', None), '__code__', None) if f.f_code is multiprocessing.popen_fork.Popen._launch.__code__ else None
+    return c is not None and (c.co_filename, c.co_name) == (SCRIPT, 'worker')
+
+def hook(e, a):
+    """the audit hook: R a file is read, H it is only hashed because it is in the list (the runner's verify(), the code hashes of the register's keys), O a write inside the run's folder, W one outside it, F the fork of a worker, X the
+    network, a database or any other process. W and X are refused; the event comes before the act, so nothing has happened then"""
+    if not TR['on']: return
+    mine = lambda p: 'O' if p.startswith((TR['own'], '/dev/')) else 'W'          # (a look at a frame is an event too, so only the events below may take one)
+    if e == 'open' and isinstance(a[0], (str, bytes)):
+        f = sys._getframe(1); p = os.path.realpath(os.fsdecode(a[0])); w = any(c in a[1] for c in 'wax+') if a[1] else a[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT); c = f.f_code.co_name; note(mine(p) if w else 'H' if c == '_sha_file' or (c == 'sha' and f.f_back.f_code.co_filename == SCRIPT and f.f_back.f_code.co_name == 'verify') else 'R', p)
+    elif e in CHANGES:
+        for x in (a[i] for i in CHANGES[e]):
+            if isinstance(x, (str, bytes)) and not (e == 'os.mkdir' and os.path.isdir(x)): p = os.path.realpath(os.fsdecode(x)); note(mine(p), p)          # makedirs(exist_ok=True) asks for folders that are there
+    elif e in REFUSED: note('F' if e == 'os.fork' and runners_worker(sys._getframe(1)) else 'X', e)
+
+@contextlib.contextmanager
+def traced(log, own):
+    """the switch is on inside the block"""
+    if not TR['installed']: sys.addaudithook(hook); TR['installed'] = True
+    fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_APPEND); old = _posixsubprocess.fork_exec; _posixsubprocess.fork_exec = lambda *a, **k: note('X', '_posixsubprocess.fork_exec')          # multiprocessing's spawn uses it, without an audit event
+    TR.update(log=fd, own=os.path.realpath(own) + os.sep, on=True)
+    try: yield
+    finally: TR.update(on=False, log=-1, own=''); _posixsubprocess.fork_exec = old; os.close(fd)
+
+@contextlib.contextmanager
+def as_started(argv, env):
+    """this process as a start of the script finds a new one: no module of the project is loaded, the script's folder is the first of the path, no source line is remembered. Afterwards the modules (the same objects), the
+    path, the arguments, the environment and the warning filters are the ones from before"""
+    ours = lambda: [n for n, m in list(sys.modules.items()) if n != '__main__' and os.path.realpath(getattr(m, '__file__', None) or os.sep).startswith(TOP)]
+    keep = {n: sys.modules[n] for n in ours()}; old = (sys.argv, list(sys.path), dict(os.environ))
+    for n in keep: del sys.modules[n]
+    sys.argv = argv; sys.path[:] = [os.path.dirname(argv[0])] + [p for p in old[1] if not os.path.realpath(p or os.curdir).startswith(TOP)]; os.environ.update(env); linecache.clearcache()
+    try:
+        with warnings.catch_warnings(): yield
+    finally:
+        for n in ours(): del sys.modules[n]
+        sys.modules.update(keep); sys.argv = old[0]; sys.path[:] = old[1]
+        for k in set(os.environ) - set(old[2]): del os.environ[k]
+        os.environ.update(old[2])
+
+def traced_run():
+    """a whole run at the tiny counts in a throw-away folder, prepared before the trace, with two workers a pass; stopped after 20 minutes. Returns how it ended, what it printed, what the log holds and
+    whether the hook was silent afterwards; folder and log are removed"""
+    def late(*a): raise TimeoutError('the traced run took more than 20 minutes')
+    d = os.path.join(l2t.TMPD, 'c3trace'); log = d + '.files'; shutil.rmtree(d, ignore_errors=True); out = io.StringIO(); end = 'no exit status'; kids = set(multiprocessing.active_children())
+    with quiet(): RUN.ready(d, 'test')
+    clock = signal.signal(signal.SIGALRM, late); signal.alarm(1200)
+    try:
+        gc.collect()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), traced(log, d):
+            with as_started([SCRIPT, 'run', d], dict(C3_WORKERS='2')):
+                try: runpy.run_path(SCRIPT, run_name='__main__')
+                except SystemExit as e: end = e.code
+                except Exception as e: end = f'{type(e).__name__}: {e}'
+            gc.collect()          # the run's modules are gone: what their objects do when they are released is still seen
+    finally: signal.alarm(0); signal.signal(signal.SIGALRM, clock)
+    for p in set(multiprocessing.active_children()) - kids: p.kill(); p.join()          # a run that ended with an error leaves its workers to the end of its process, which here goes on
+    gc.collect(); ls = [l.split(' ', 2) for l in open(log, encoding='utf-8').read().split('\n') if l]; t = dict(end=end, done=os.path.exists(os.path.join(d, 'DONE.json')), said=out.getvalue(), silent=silent(log), forks=sum(k == 'F' for _, k, _ in ls), worker_lines=sum(int(p) != os.getpid() for p, _, _ in ls), worker_pids=len({p for p, _, _ in ls} - {str(os.getpid())}))
+    t.update({k: {v for _, q, v in ls if q == k} for k in 'RHWX'}); shutil.rmtree(d, ignore_errors=True); os.remove(log); return t
+
+def whole_run():
+    """(what a traced run did, judged): it is good only if the hook was silent afterwards and the state of this process is the one from before; `state` names what is not"""
+    before = world(); t = traced_run(); j = judged(t); j['state'] = [k for k, v in world().items() if v != before[k]]; j['ok'] = j['ok'] and t['silent'] and not j['state']; return t, j
+
+def judged(t):
+    """what a traced run did, against the list of READY.json (RUN.CODE and RUN.INPUTS)"""
+    src = lambda x: importlib.util.source_from_cache(x) if x.endswith('.pyc') else x; own = os.path.realpath(os.path.join(l2t.TMPD, 'c3trace')) + os.sep; rel = lambda x: os.path.relpath(x, os.path.realpath(R12)).replace(os.sep, '/')
+    files = lambda k: {rel(src(x)) for x in t[k] if x.startswith(TOP) and not x.startswith(own)}; used = files('R'); op = used | files('H'); known = set(RUN.CODE + RUN.INPUTS); snap = {x for x in op if x.startswith('cache/app_snapshot/')}
+    end = t['end'] == 0 and t['done']; j = dict(ended=end, extra=sorted(op - known - snap - {'../research_V0.11/out/trials.jsonl'}), never=sorted(known - used - {SHELL}) if end else [], wrote=sorted(rel(x) for x in t['W']), bad=sorted(t['X'])); frozen = set(RUN.FROZEN) <= used; pins = {'out/app_snapshot.sha256', 'out/v011_register.sha256'} <= known & used
+    j['ok'] = j['ended'] and not (j['extra'] or j['never'] or j['wrote'] or j['bad']) and frozen and pins and {SHELL} <= known & op and t['forks'] == t['worker_pids'] > 0
+    j['text'] = (f"a whole run opens {len(op) - len(snap)} other files of the project beside {len(snap)} of the snapshot, the {len(RUN.FROZEN)} of the frozen engine included {frozen}; not listed: {j['extra']}, listed and used by nothing (beside {SHELL}, which bash reads): {j['never']}; it writes outside its folder: {j['wrote']}; "
+                 f"network, database or another process: {j['bad']}") + ('' if j['ended'] else f"; it did not end well: {t['end']} {t['said'][-600:]}"); return j
+
+def silent(log):
+    """is the hook off? A file written and removed outside the run's folder and a database opened in memory, three things that it refuses during a run, happen, and like the calls for a program and a connection they add nothing to the log"""
+    n = os.path.getsize(log); p = os.path.join(l2t.TMPD, 'c3off.txt')
+    with open(p, 'w') as f: f.write('x')
+    os.remove(p); sqlite3.connect(':memory:').close(); hook('subprocess.Popen', ('none', [], None, None)); hook('socket.connect', (None, ('127.0.0.1', 9))); return not TR['on'] and os.path.getsize(log) == n > 0
+
+def at_exit():
+    """how much waits for the end of this process: the callbacks of atexit, of weakref.finalize (without numba's, one for each function it compiles), of multiprocessing and of threading. What a run adds would happen when the hook is off, so it counts as a change"""
+    own = [f for f in weakref.finalize._registry.values() if f.atexit and not str(getattr(f.func, '__module__', '')).startswith('numba')]; return atexit._ncallbacks(), len(own), len(multiprocessing.util._finalizer_registry), len(threading._threading_atexits)
+
+def world():
+    """what the checks of this file share: the project's modules (by object), the path, the environment and the rest of the process's state"""
+    r = random.getstate(); q = np.random.get_state(); fd = '/proc/self/fd'
+    return dict(modules={n: id(m) for n, m in sys.modules.items() if os.path.realpath(getattr(m, '__file__', None) or os.sep).startswith(TOP)}, main=id(sys.modules['__main__']), argv=list(sys.argv), path=list(sys.path), environ=dict(os.environ), cwd=os.getcwd(), streams=(id(sys.stdout), id(sys.stderr)), filters=list(warnings.filters),
+                random=(r, q[0], q[1].tolist(), q[2:]), floats=(np.geterr(), pd.get_option('mode.chained_assignment')), signals={s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGCHLD, signal.SIGALRM)}, threads=threading.active_count(), children=len(multiprocessing.active_children()), open_files=len(os.listdir(fd)) if os.path.isdir(fd) else 0,
+                start=(multiprocessing.get_start_method(allow_none=True), _posixsubprocess.fork_exec), vault=lib.s3_batch(), register=lib.REGISTER, at_exit=at_exit())
+
+@contextlib.contextmanager
+def planted(act, where):
+    """act() inside the traced run: each time a worker process saves a unit (numpy.savez), or when the main process asks for its workers (multiprocessing.get_context)"""
+    obj, name = (np, 'savez') if where == 'worker' else (multiprocessing, 'get_context'); old = getattr(obj, name)
+    def f(*a, **k): act(); return old(*a, **k)
+    setattr(obj, name, f)
+    try: yield
+    finally: setattr(obj, name, old)
+
 def t_runner(R):
     def ready():
-        """READY.json names every file that a run executes or reads: a whole run at the tiny counts, started as run_full.sh starts it (l2_c3_run.py is the main
-        script, so the registration's source audit loads lib_engine and the frozen engine), under an audit hook that its worker processes inherit. A compiled
-        file counts as its source. Two kinds of file are not listed one by one: the snapshot's (check_snapshot holds each against out/app_snapshot.sha256) and
-        V0.11's register (held against out/v011_register.sha256 at every use); both hash files are listed"""
+        """READY.json names every file that a run executes or reads: a whole run at the tiny counts, as run_full.sh starts it (l2_c3_run.py is the main script, so
+        the registration's source audit loads lib_engine and the frozen engine), traced in this process (traced_run). A compiled file counts as its source. Two
+        kinds of file are not listed one by one: the snapshot's (check_snapshot holds each against out/app_snapshot.sha256) and V0.11's register (held against
+        out/v011_register.sha256 at every use); both hash files are listed. A file that the runner only hashes, because it is in the list, is not used by that:
+        run_full.sh is the one such file, and bash reads it"""
         p = os.path.join(RUN.DEV, 'READY.json'); r = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else None; fresh = r is not None and all(RUN.sha(os.path.join(R12, f)) == h for f, h in r['files'].items()) and set(r['files']) == set(RUN.CODE + RUN.INPUTS) and r['mode'] == 'full' and r['counts'] == RUN.FULL
-        d = os.path.join(l2t.TMPD, 'c3trace'); log = d + '.files'; shutil.rmtree(d, ignore_errors=True); open(log, 'w').close()
-        with quiet(): RUN.ready(d, 'test')
-        code = """import os, runpy, sys
-L = os.open(sys.argv[1], os.O_WRONLY | os.O_APPEND); W = os.O_WRONLY | os.O_RDWR | os.O_CREAT
-def h(e, a):
-    if e == 'open' and isinstance(a[0], (str, bytes)): os.write(L, (('W' if (any(c in a[1] for c in 'wax+') if a[1] else a[2] & W) else 'R') + ' ' + os.path.realpath(os.fsdecode(a[0])) + chr(10)).encode())
-    elif e in ('socket.connect', 'subprocess.Popen', 'os.system', 'sqlite3.connect', 'os.exec', 'os.posix_spawn'): os.write(L, f'BAD {e}{chr(10)}'.encode())
-s = sys.argv[2]; sys.path.insert(0, os.path.dirname(s)); sys.addaudithook(h); sys.argv = [s, 'run', sys.argv[3]]; runpy.run_path(s, run_name='__main__')"""
-        q = subprocess.run([sys.executable, '-I', '-B', '-c', code, log, os.path.join(R12, 'l2_c3_run.py'), d], capture_output=True, text=True, timeout=1200, env=dict(os.environ, C3_WORKERS='2')); fin = q.returncode == 0 and os.path.exists(os.path.join(d, 'DONE.json'))
-        if not fin: return False, (q.stdout + q.stderr)[-800:]
-        ls = {l for l in open(log, encoding='utf-8').read().split('\n') if l}; bad = sorted(l for l in ls if l.startswith('BAD')); own = os.path.realpath(d) + os.sep; wrote = sorted(l[2:] for l in ls if l.startswith('W ') and not l[2:].startswith((own, '/dev/')))
-        src = lambda x: importlib.util.source_from_cache(x) if x.endswith('.pyc') else x; op = {os.path.relpath(src(l[2:]), R12).replace(os.sep, '/') for l in ls if l.startswith('R ') and l[2:].startswith(os.path.realpath(ROOT) + os.sep) and not l[2:].startswith(own)}
-        known = set(RUN.CODE + RUN.INPUTS); snap = {x for x in op if x.startswith('cache/app_snapshot/')}; extra = sorted(op - known - snap - {'../research_V0.11/out/trials.jsonl'}); never = sorted(known - op); shutil.rmtree(d, ignore_errors=True); os.remove(log)
-        frozen = set(RUN.FROZEN) <= op; pins = {'out/app_snapshot.sha256', 'out/v011_register.sha256'} <= known & op
-        return fresh and not extra and not never and frozen and pins and not bad and not wrote, f"cache/dev/C3/READY.json holds the present hashes of {len(RUN.CODE)} code and {len(RUN.INPUTS)} input files {fresh}; a whole run opens {len(op) - len(snap)} other files of the project beside {len(snap)} of the snapshot, the {len(RUN.FROZEN)} of the frozen engine included {frozen}; not listed: {extra}, listed and never opened: {never}; it writes outside its folder: {wrote}; network, database or another program: {bad}"
+        t, j = whole_run()
+        return fresh and j['ok'], (f"cache/dev/C3/READY.json holds the present hashes of {len(RUN.CODE)} code and {len(RUN.INPUTS)} input files {fresh}; {j['text']}; no program is started: the run is traced in this process, and its {t['forks']} forked workers inherit "
+            f"the hook and its open log ({t['worker_lines']} lines from {t['worker_pids']} of them); afterwards the hook is off and notes and stops nothing {t['silent']}, and the state that the next checks find is the one from before, with nothing new that waits for the end of this process {not j['state']} {j['state'] or ''}")
     R.run('C3-ready', 'READY.json and the files a whole run opens', ready)
+
+    def faults():
+        """C3-ready's own test: one fault at a time planted in a whole run, by a function that the runner calls. Each makes the check fail and is the only thing it
+        names. A write outside the folder, a network call and a process start are refused before they happen, so nothing is left behind. What a run leaves for the end of
+        its process cannot be judged when it is left, so leaving it is the fault (`state`); each plant takes it back afterwards"""
+        mark = os.path.join(R12, 'cache', 'c3', 'planted.txt'); listed = lambda: {f: RUN.sha(os.path.join(R12, f)) for f in RUN.CODE + RUN.INPUTS}; tree = lambda: (listed(), {f: RUN.sha(os.path.join(lib.OUT, f)) for f in sorted(os.listdir(lib.OUT))}, sorted(os.listdir(os.path.dirname(mark)))); w0 = world(); t0 = tree(); out = {}
+        def connect():
+            with socket.socket() as c: c.connect(('127.0.0.1', 9))
+        def fork():                                                                # if it were not refused, the child would end here
+            if (pid := getattr(os, 'fork')()) == 0: os._exit(0)
+            os.waitpid(pid, 0)
+        spare = 'README.md'; read = lambda: open(os.path.join(R12, spare), encoding='utf-8').close(); start = lambda m, f, *a: lambda: getattr(importlib.import_module(m), f)(*a); write = lambda: open(mark, 'w').close(); undo = []; slots = []; here = os.getpid(); late = 'a write outside the folder when an object of the run is released'
+        def exit_plain(): atexit.register(write); undo.append(lambda: atexit.unregister(write)); slots.append(1)          # (atexit goes on counting the empty place of a callback that was taken back)
+        def exit_weakref(): o = type('Kept', (), {})(); f = weakref.finalize(o, write); undo.append(lambda: (f.detach(), o))
+        def exit_multiprocessing(): undo.append(multiprocessing.util.Finalize(None, write, exitpriority=0).cancel)
+        def exit_threading(): threading._register_atexit(lambda: os.getpid() == here and write()); undo.append(threading._threading_atexits.pop)          # (a worker ends with the hook on, so it would show the write itself)
+        class Late:
+            def __del__(self): write()
+        def released():
+            m = sys.modules['l2_c3_null']                                          # the run's own copy, which goes when the run has ended
+            if not hasattr(m, 'planted'): m.planted = Late()
+        for nm, where, act, key, want in (('a file read in a worker that the list does not hold', 'worker', read, 'extra', [spare]), ('the same in the main process', 'parent', read, 'extra', [spare]), ('a listed file that nothing uses', None, None, 'never', [spare]),
+                                          ('a write outside the folder, in a worker', 'worker', lambda: open(mark, 'w').close(), 'wrote', ['cache/c3/planted.txt']), ('a file removed outside the folder', 'parent', lambda: os.remove(mark), 'wrote', ['cache/c3/planted.txt']),
+                                          ('a network connection, in a worker', 'worker', connect, 'bad', ['socket.connect']), ('a program', 'parent', start('subprocess', 'run', ['true']), 'bad', ['subprocess.Popen']), ('a shell command, in a worker', 'worker', start('os', 'system', 'true'), 'bad', ['os.system']),
+                                          ('a fork that is no worker of the runner', 'parent', fork, 'bad', ['os.fork']), ('a program started below the audit events', 'parent', start('_posixsubprocess', 'fork_exec'), 'bad', ['_posixsubprocess.fork_exec']), ('a write left to atexit', 'parent', exit_plain, 'state', ['at_exit']), ('a write left to weakref.finalize', 'parent', exit_weakref, 'state', ['at_exit']),
+                                          ('a write left to a finalizer of multiprocessing', 'parent', exit_multiprocessing, 'state', ['at_exit']), ('a write left to the end of the threads', 'parent', exit_threading, 'state', ['at_exit']), (late, 'parent', released, 'wrote', ['cache/c3/planted.txt'])):
+            keep = RUN.INPUTS
+            try:
+                if act is None: RUN.INPUTS = keep + (spare,)
+                with planted(act, where) if act else contextlib.nullcontext(): t, j = whole_run()
+            finally:
+                RUN.INPUTS = keep
+                while undo: undo.pop()()
+            refused = key in ('wrote', 'bad'); tb = {'tests_l2/test_c3.py', '<unknown>'} if refused else set()               # the traceback of the refused call reads lines of this file
+            out[nm] = j['ok'] is False and j[key] == want and not any(set(j[k]) - (tb if k == 'extra' else set()) for k in ('extra', 'never', 'wrote', 'bad', 'state') if k != key) and j['ended'] is (not refused or nm == late) and t['silent']
+        w1 = world(); w1['at_exit'] = (w1['at_exit'][0] - len(slots), *w1['at_exit'][1:]); moved = [k for k, v in w1.items() if v != w0[k]]; same = tree() == t0 and not moved and not os.path.exists(mark); clean = whole_run()[1]['ok']
+        return all(out.values()) and same and clean, f'each alone makes the check fail and is named, nothing else is: {out}; the listed files, out/ and the state of this process are as before {same} {moved or ''}; without a fault the same check passes again {clean}'
+    R.run('C3-ready-faults', 'C3-ready finds each planted fault', faults)
 
     def refused():
         """each file of READY.json, changed or missing, ends the start with status 4 before a folder, a registration or an engine exists"""

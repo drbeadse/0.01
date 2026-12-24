@@ -19,6 +19,9 @@ What D-V12-L2-13 fixes and this file does:
      key with |rerun1 and is in the register as a rerun; the entry points are V0.11's 32 and lib_engine.harvest_port, nothing else; every
      other part as V0.11 wrote it.
   3. A9's power-table part runs on the table it was written for, V0.11's stored out/power.csv (read only), with V0.12's lib_power.
+     Its other part asks that every deflated-Sharpe call passes var_sr. V0.11 looks for that with a text pattern that ends at the first
+     closing bracket of a call; its own result is recorded, never replaced (A9-as-written). A9 decides the same rule on the syntax trees
+     of the same files (dsr_calls; the owner's session on D-V12-L2-25), and K2-A9-planted shows on planted calls what that reading finds.
   4. A5 is V0.11's L.1 study. Here it is an identity: recomputed under the repaired library, its numbers equal the stored record
      (research_V0.11/out/L/L1.json and L1_rerun.json). Booleans, counts and maximum differences only.
   5. The checks that V0.11 ran into S3 (A1, A2, A2b, A3, A3b, A3c, A5, A10) are S3 checks: they run once, in the acceptance run, under the
@@ -148,7 +151,7 @@ def registered(cid, window, fn):
     KEYS[cid] = run.key
     try: ok, det, n = fn(run.key)
     except BaseException as e: run.done('failed', note=f'{type(e).__name__}'); raise
-    how = 'the function of tests_l2/test_r1.py; result' if cid in OWN else "V0.11's own function(s), source unchanged; result " + ('under the recorded reading' if cid in ('A4', 'A6') else 'as V0.11 wrote it')
+    how = 'the function of tests_l2/test_r1.py; result' if cid in OWN else "V0.11's own function(s), source unchanged; result " + ('under the recorded reading' if cid in ('A4', 'A6', 'A9') else 'as V0.11 wrote it')
     run.done('passed' if ok else 'failed', n=n, note=f'{how} {bool(ok)}')
     return ok, det
 KEYS = {}
@@ -209,14 +212,47 @@ def c_a6(key):
                                                      f"{len(old)} and {NEW_ENTRY}, nothing else {points} ({len(now)})"), len(now)
 NOTES = {}
 
+def dsr_calls(paths, place=5):
+    """every place in these files where the deflated Sharpe ratio, the function `dsr` (lib_stats.dsr, the snapshot's Trials.dsr), is called or used in another way, read on their syntax trees: [dict(file, line, col, ok, why)].
+    A call is <anything>.dsr(...), dsr(...), or what is fetched by the text 'dsr' and called at once (getattr(x, 'dsr')(...), vars(x)['dsr'](...), x.get('dsr')(...)). It is ok when it shows a var_sr that is not None, by name or as its
+    sixth argument (`place`, counted from 0; both functions have it there, and V0.11's own pattern counts five commas). A call with * or ** hides its arguments and is not ok, whatever else it passes.
+    Every other use of the function is not ok, because the calls that follow from it are not followed: a second name (an assignment, :=, a class attribute, a default argument, an import with `as`), an argument, a list, functools.partial, an
+    attribute that is set. So a call by a second name is not looked for, and the place that makes the second name is the row. Not seen: a name that is computed when the code runs, text that exec runs, the function taken by the text 'dsr' from a
+    dictionary that is not called there and does not show that it holds a module's names (d = vars(x); f = d['dsr'], which looks like a table of numbers), and a second name that a file outside this list makes"""
+    text = lambda n: n.value if isinstance(n, ast.Constant) else None; called = lambda n: getattr(n.func, 'id', getattr(n.func, 'attr', None)); by_text = lambda n: (isinstance(n, ast.Subscript) and text(n.slice) == 'dsr') or (isinstance(n, ast.Call) and 'dsr' in map(text, n.args))
+    names_of = lambda n: getattr(n, 'attr', None) == '__dict__' or (isinstance(n, ast.Call) and called(n) in ('vars', 'globals', 'locals'))          # does the expression show that it is the dictionary of a module's names?
+    def the_function(n, here):
+        """does the expression n give the function itself? here: the file defines the plain name dsr or imports it"""
+        if isinstance(n, ast.Name): return n.id == 'dsr' and here and isinstance(n.ctx, ast.Load)
+        if isinstance(n, ast.Attribute): return n.attr == 'dsr'
+        return by_text(n) and (names_of(n.value) if isinstance(n, ast.Subscript) else called(n) in ('getattr', 'attrgetter', 'methodcaller', '__getattribute__') or names_of(getattr(n.func, 'value', None)))
+    def verdict(n):
+        if any(k.arg is None for k in n.keywords) or any(isinstance(x, ast.Starred) for x in n.args): return False, 'hides its arguments (* or **)'
+        v = next((k.value for k in n.keywords if k.arg == 'var_sr'), n.args[place] if len(n.args) > place else None); by = 'by name' if any(k.arg == 'var_sr' for k in n.keywords) else f'as argument {place + 1}'
+        return (False, 'no var_sr') if v is None else (False, f'var_sr {by} is None, the default') if isinstance(v, ast.Constant) and v.value is None else (True, f'var_sr {by}')
+    rows = []
+    for p in paths:
+        ns = list(ast.walk(ast.parse(open(p, encoding='utf-8').read(), filename=p))); add = lambda n, ok, why: rows.append(dict(file=os.path.basename(p), line=n.lineno, col=n.col_offset, ok=ok, why=why)); seen = set()
+        here = any((isinstance(n, ast.FunctionDef) and n.name == 'dsr') or (isinstance(n, ast.ImportFrom) and any(a.name in ('dsr', '*') for a in n.names)) for n in ns)
+        for n in ns:
+            if isinstance(n, ast.Call) and (the_function(n.func, here) or by_text(n.func) or getattr(n.func, 'id', None) == 'dsr'): seen.add(id(n.func)); add(n, *verdict(n))
+            elif isinstance(n, ast.ImportFrom) and any(a.name == 'dsr' and a.asname not in (None, 'dsr') for a in n.names): add(n, False, 'the function is imported under a second name, and calls by that name are not followed')
+        for n in ns:
+            if the_function(n, here) and id(n) not in seen: add(n, False, 'the function gets a second name or is handed on, and the calls that follow are not seen')
+    return sorted(rows, key=lambda r: (r['file'], r['line'], r['col']))
+
 def c_a9(key):
-    r = call('A9_dsr', key); import lib_power as LP; keep = dict(vars(LP)); arms = list(LP.ARMS)
+    """A9: V0.11's two functions, source unchanged. Of A9_dsr's own result the scan of the calls is recorded as it is (A9-as-written); here the same rule is decided on the syntax trees of the files that its scan reads (D-V12-L2-25)"""
+    r = call('A9_dsr', key); import inspect, lib_power as LP; keep = dict(vars(LP)); arms = list(LP.ARMS)
     try:
         with patched(lib, 'OUT', OUT11): p = call('A9_power_table', key)
     finally: LP.ARMS[:] = arms; LP.__dict__.update({k: v for k, v in keep.items() if k != 'ARMS'})
-    return bool(r['ok'] and p['ok']), (f"A9_dsr: ok {r['ok']} (raises without var_sr {r['raises_without_var_sr']}, equals the snapshot's Trials.dsr {r['equals_trials_dsr']}, {r['calls']} .dsr( call(s) in research_V0.12/*.py, none "
-                                       f"without var_sr {not r['calls_without_var_sr']}); A9_power_table on V0.11's stored out/power.csv with V0.12's lib_power: ok {p['ok']} ({p['rows']} rows, {p['arms']} arms, missing "
-                                       f"{p['missing']}, hash as recorded {p['hash_ok']})"), p['rows']
+    files = v011().glob.glob(os.path.join(lib.HERE, '*.py')); C = dsr_calls(files); bad = [f"{c['file']}:{c['line']} {c['why']}" for c in C if not c['ok']]; NOTES['A9'] = (bool(r['ok']), r['calls'], r['calls_without_var_sr'])
+    sixth = all(list(inspect.signature(f).parameters).index('var_sr') == 5 for f in (LS.dsr, lib.snap('trials').Trials.dsr))
+    return bool(r['raises_without_var_sr'] and r['equals_trials_dsr'] and C and not bad and sixth and p['ok']), (
+        f"A9_dsr: raises without var_sr {r['raises_without_var_sr']}, equals the snapshot's Trials.dsr {r['equals_trials_dsr']}; on the syntax trees of the {len(files)} files that its scan reads (research_V0.12/*.py) {len(C)} calls of dsr, by name "
+        f"{sum(c['why'] == 'var_sr by name' for c in C)} and as the sixth argument {sum(c['why'] == 'var_sr as argument 6' for c in C)} (its place in both functions {sixth}), without var_sr, with hidden arguments or by a second name {bad} (D-V12-L2-25; the text pattern's own result is A9-as-written); "
+        f"A9_power_table on V0.11's stored out/power.csv with V0.12's lib_power: ok {p['ok']} ({p['rows']} rows, {p['arms']} arms, missing {p['missing']}, hash as recorded {p['hash_ok']})"), p['rows']
 
 def c_a10b(key):
     import test_r1
@@ -228,7 +264,7 @@ NO_S3 = (('stats_closed_forms', "the statistics' closed forms and worked example
          ('A6', "the trial wrapper refuses an unregistered call (the rerun's key and the entry points under D-V12-L2-13)", ('2025-01-01', '2025-12-08'), c_a6),
          ('A7', 'label closure of every walk-forward fit and scorer', ('synthetic', 'synthetic'), c_simple('A7')),
          ('A8', 'the snapshot: hashes, no module from outside it, app/ not on the path', ('snapshot', 'snapshot'), c_simple('A8')),
-         ('A9', "dsr always with var_sr; the power table's arms and hash, on V0.11's stored table (D-V12-L2-13)", ('stored', 'stored'), c_a9),
+         ('A9', "dsr always with var_sr, read on the syntax tree (D-V12-L2-25); the power table's arms and hash, on V0.11's stored table (D-V12-L2-13)", ('stored', 'stored'), c_a9),
          ('A10b', "on the pinned day the replay venue's fill times differ from the send times by whole minutes", ('2025-03-03', '2025-03-03'), c_a10b))
 
 
@@ -361,6 +397,45 @@ def t_source(R):
         return ok, f"synthetic files with the names V0.11's checks read, rows from 2025-12-06 to 2025-12-11: rows given to V0.11's code with no vault open {closed}, under a throw-away vault line {opened}; a file without a rule {unknown}; every other pandas name is pandas' own {attr}"
     R.run('K2-guard', "V0.11's checks read stored files past lib's loaders: their reader drops the rows from 2025-12-09 unless the vault is open", g)
 
+A9_PLANTS = (        # (what is planted, its source, the verdict of every row in the order of the text: file, line, column); LS is lib_stats, T the snapshot's Trials. TOO is planted beside each source that names planted_too
+    ('without var_sr', 'LS.dsr(.1, 100, 5, 0., 3.)', [False]), ('with **kwargs', 'LS.dsr(.1, 100, 5, **kw)', [False]), ('with **kwargs beside var_sr', 'LS.dsr(.1, 100, 5, 0., 3., var_sr=v, **kw)', [False]), ('with *args', 'LS.dsr(*a)', [False]),
+    ('var_sr last, after a nested bracket', 'T.dsr(x / math.sqrt(n), n, N, skew=0., kurt=3., var_sr=v)', [True]), ('a nested bracket and no var_sr', 'T.dsr(x / math.sqrt(n), n, N, skew=0., kurt=3.)', [False]),
+    ('an alias, without', 'f = LS.dsr\nf(.1, 100, 5, 0., 3.)', [False]), ('an alias, with (its calls are not followed)', 'f = LS.dsr\nf(.1, 100, 5, 0., 3., var_sr=v)', [False]), ('an alias of an alias', 'f = LS.dsr\ng = f\ng(.1, 100, 5)', [False]),
+    ('a local name inside a function', "def h():\n    q = lib.snap('trials').Trials.dsr\n    return q(.1, 100, 5)", [False]), ('imported under another name', 'from lib_stats import dsr as d\nd(.1, 100, 5, 0., 3.)', [False]), ('imported with *', 'from lib_stats import *\ndsr(.1, 100, 5, 0., 3.)', [False]),
+    ('imported under its own name', 'from lib_stats import dsr\ndsr(.1, 100, 5, 0., 3., v)\ndsr(.1, 100, 5)\nf = dsr', [True, False, False]), ('an alias of another file', 'import planted_too as P\nP.e(.1, 100, 5)', [False]), ('imported from another file', 'from planted_too import e as z\nz(.1, 100, 5, 0., 3., v)', [False]),
+    ('getattr', "getattr(LS, 'dsr')(.1, 100, 5)", [False]), ("the module's dictionary", "vars(LS)['dsr'](.1, 100, 5)", [False]), ('getattr, with', "getattr(LS, 'dsr')(.1, 100, 5, 0., 3., v)", [True]),
+    ('as the sixth argument', "LS.dsr(m['sr'], m['n'], A['dsr'], m['skew'], m['kurt'], 1. / m['n'])", [True]), ('the sixth argument is None', 'LS.dsr(.1, 100, 5, 0., 3., None)', [False]), ('var_sr=None', 'T.dsr(.1, 100, 5, var_sr=None)', [False]), ('five arguments, the last with brackets and commas', 'LS.dsr(.1, 100, 5, 0., g(1, 2, 3))', [False]),
+    ('functools.partial', 'functools.partial(LS.dsr, var_sr=v)', [False]), ('handed on as an argument', 'map(LS.dsr, xs)', [False]), ('a call without inside a call with', 'LS.dsr(LS.dsr(.1, 100, 5), 100, 5, 0., 3., v)', [True, False]), ('no call at all', "# LS.dsr(.1, 100, 5)\nx = 'LS.dsr(.1, 100, 5)'\narm(dsr=3)\nA.get('dsr'); A['dsr']", []),
+    ('a class attribute', 'class K:\n    f = LS.dsr\nK.f(.1, 100, 5)', [False]), ('a class attribute, called by self', 'class K:\n    f = LS.dsr\n    def g(self): return self.f(.1, 100, 5)', [False]), ('imported in a class', 'class K:\n    from lib_stats import dsr as f\nK.f(.1, 100, 5)', [False]), (':= called at once', '(f := LS.dsr)(.1, 100, 5)', [False]),
+    ("a second name of the alias's module", 'import planted_too as P\nQ = P\nQ.e(.1, 100, 5)', [False]), ("the alias's module from importlib", "P = importlib.import_module('planted_too')\nP.e(.1, 100, 5)", [False]), ('a second name of the module itself', 'Q = LS\nQ.dsr(.1, 100, 5)', [False]),
+    ("vars().get", "vars(LS).get('dsr')(.1, 100, 5)", [False]), ("vars().get, kept", "f = vars(LS).get('dsr')\nf(.1, 100, 5)", [False]), ('__dict__.get', "LS.__dict__.get('dsr')(.1, 100, 5)", [False]), ('a kept dictionary, called at once', "d = vars(LS)\nd['dsr'](.1, 100, 5)\nd.get('dsr')(.1, 100, 5)", [False, False]),
+    ('a default argument', 'def h(q=LS.dsr): return q(.1, 100, 5)', [False]), ('returned by a function', 'def h(): return LS.dsr\nh()(.1, 100, 5)', [False]), ('in a dictionary', "D = {'f': LS.dsr}\nD['f'](.1, 100, 5)", [False]), ('__call__', 'LS.dsr.__call__(.1, 100, 5)', [False]), ('attrgetter', "operator.attrgetter('dsr')(LS)(.1, 100, 5)", [False]))
+TOO = 'import lib_stats as LS\ne = LS.dsr'
+A9_ROW = ('without var_sr', 'with **kwargs', 'var_sr last, after a nested bracket', 'an alias, without', 'a local name inside a function', 'as the sixth argument', 'handed on as an argument', 'a class attribute', ':= called at once', "a second name of the alias's module", 'vars().get')      # these go through the whole row A9 too
+def t_a9(R):
+    def f():
+        d = os.path.join(TMPK, 'a9'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); real = v011().glob.glob(os.path.join(lib.HERE, '*.py')); q = os.path.join(d, 'planted.py'); too = os.path.join(d, 'planted_too.py'); wrong = {}; row = {}; keep = dict(NOTES)
+        def plant(src):
+            """the source, and TOO beside it if the source names it; returns the planted files"""
+            fs = {q: src, **({too: TOO} if 'planted_too' in src else {})}
+            for p in (q, too): (open(p, 'w', encoding='utf-8').write(fs[p] + '\n') if p in fs else os.path.exists(p) and os.remove(p))
+            return list(fs)
+        for nm, src, want in A9_PLANTS:
+            got = [c['ok'] for c in dsr_calls(plant(src))]
+            if got != want: wrong[nm] = got
+        try:                                                                  # the row A9 itself on a copy of the folder's files, without and with one planted file; V0.11's function reads the same copy
+            for x in real: shutil.copyfile(x, os.path.join(d, os.path.basename(x)))
+            for p in (q, too): os.path.exists(p) and os.remove(p)
+            with patched(lib, 'HERE', d):
+                row['the files as they are'] = c_a9('no key: a planted copy')[0]; want = {'the files as they are': True}
+                for nm, src, w in A9_PLANTS:
+                    if nm in A9_ROW: plant(src); row[nm] = c_a9('no key: a planted copy')[0]; want[nm] = all(w)
+        finally: NOTES.clear(); NOTES.update(keep); shutil.rmtree(d, ignore_errors=True)
+        dec = "**Owner's session on D-V12-L2-25 (" in open(os.path.join(l2t.R12, 'L2_OWNER_SESSION.md'), encoding='utf-8').read()
+        return not wrong and row == want and len(row) == len(A9_ROW) + 1 and dec, (f"{len(A9_PLANTS)} planted sources are read as they must be {not wrong} {wrong or ''}: {', '.join(nm for nm, _, _ in A9_PLANTS)}; the whole row A9 on a copy of the {len(real)} files, as they are and with one planted file: passes {row}; "
+                                                   f"the decision is in L2_OWNER_SESSION.md {dec}")
+    R.run('K2-A9-planted', "A9's reading on the syntax tree finds planted calls without var_sr, also where the text pattern cannot (D-V12-L2-25)", f)
+
 def run_checks(R, no_s3, s3, here, why):
     """the checks without S3, then the S3 checks through l2t.run_s3, each registered before it runs in the register in use, and the check
     of those register lines"""
@@ -378,6 +453,10 @@ def run_checks(R, no_s3, s3, here, why):
                      "<key>|rerun1 (D-V12-L2-13); the reading beside it is A6"))
             R.record('A6-entry-points-as-written', "A6's entry points as V0.11 wrote them: the guarded entry points are exactly V0.11's 32", lambda: (a['points'][0], f"{a['points'][1]} guarded entry points now, beyond V0.11's 32: {a['points'][2]} "
                      f"(L2-23); so V0.11's own ok of A6 is {a['ok']} (D-V12-L2-13); the reading beside it is A6"))
+        if 'A9' in NOTES:
+            ok9, n9, bad9 = NOTES['A9']
+            R.record('A9-as-written', "A9's scan as V0.11 wrote it: in every .dsr( call the text up to the first closing bracket holds var_sr or five commas", lambda: (ok9, f"V0.11's own ok of A9_dsr {ok9}: of the {n9} places that its text pattern finds it "
+                     f"reports {[x[0] for x in bad9]} as without var_sr; the pattern ends at the first closing bracket, also at one inside an argument (D-V12-L2-25); the reading beside it is A9"))
         for cid, desc, window, fn in s3:
             l2t.run_s3(R, cid, f"V0.11's acceptance check under the repaired library (S3 check): {desc}", lambda cid=cid, window=window, fn=fn: registered(cid, window, fn), S3_BATCH[0], state='ready' if here else 'absent', absent=why,
                        why="it runs once, in the final acceptance run, after lib.register().vault_open('L2 acceptance'), with --s3-batch='L2 acceptance' (D-V12-L2-13), and counts as one test in K; K2-S3-dry runs its code on the days before S3")
@@ -438,7 +517,7 @@ def main(argv=()):
     only = [x for a in argv if a.startswith('-k=') for x in a[3:].split(',') if x]; skip = [x for a in argv if a.startswith('-x=') for x in a[3:].split(',') if x]
     R = Results('K2', only=only, skip=skip); os.makedirs(TMPK, exist_ok=True)
     if not l2t.snapshot_ready('venue'): R.deferred('K2', 'A1 to A10 under the repaired library', 'needs the V0.12 snapshot (L2-16)'); R.save('test_k2_partial'); return R.exit_code()
-    t_source(R); here, why = data_here(); t_path(R); t_dry(R); run_checks(R, NO_S3, S3_CHECKS, here, why)
+    t_source(R); t_a9(R); here, why = data_here(); t_path(R); t_dry(R); run_checks(R, NO_S3, S3_CHECKS, here, why)
     R.save('test_k2' if not (only or skip) else 'test_k2_partial')
     return R.exit_code()
 

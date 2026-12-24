@@ -332,7 +332,7 @@ S3_BATCHES = ('L2 acceptance', 'L2 acceptance retry', 'L2 close')      # D-V12-L
 # (lib.register().vault_close('L2 acceptance')). Each counts as one test in K, a pair in S3_SAME once: ten tests. The other test files
 # have no S3 check; they accept --s3-batch and ignore it. The results that do not hold as written print RECORDED (Results.record):
 # L2-4a-as-written, L2-5c-as-written, L2-13d-as-written (test_r2), L2-23b-as-written (test_r4), A4-fixedb-as-written (the same sub-check
-# as L2-13d-as-written), A6-rerun-as-written and A6-entry-points-as-written (test_k2). test_r3's S3-list checks this table.
+# as L2-13d-as-written), A6-rerun-as-written, A6-entry-points-as-written and A9-as-written (test_k2). test_r3's S3-list checks this table.
 S3_CHECKS = {'test_r1.py': ('L2-2b-D3counts', 'A10-S3'), 'test_r3.py': ('L2-7d-S3',), 'test_r4.py': ('L2-14c-S3',), 'test_k2.py': ('A1', 'A2', 'A2b', 'A3', 'A3b', 'A3c', 'A5', 'A10')}
 S3_SAME = {'A10-S3': 'A10', 'L2-14c-S3': 'A2'}      # the same computation in two files: counted once in K
 

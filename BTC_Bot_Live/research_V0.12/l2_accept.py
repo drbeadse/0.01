@@ -78,21 +78,22 @@ ITEMS = {
 ACHECKS = {       # K2: V0.11's checks (A9 holds its two functions; A5 is V0.11's L.1 study as an identity with its stored record) and A10b
     'A1': "the engine's hooks are neutral", 'A2': "V7ns reproduces the charter's numbers; the 85 USD correlation", 'A2b': 'the S0 warm-up', 'A3': "daily RV against the bot's own file", 'A3b': "the HAR port equals the snapshot's walk",
     'A3c': "RV5 against the store's 5-minute frame", 'A4': 'the size of the joint tests, the DM test, the fixed-b table, Kaplan-Meier (the fixed-b value under D-V12-L2-4)', 'A4_power_of_tests': 'the family tests detect a planted effect',
-    'A5': "V0.11's L.1 study equals its stored record (D-V12-L2-13)", 'A6': "the trial wrapper refuses an unregistered call (two conditions under D-V12-L2-13)", 'A7': 'label closure', 'A8': 'the snapshot', 'A9': "dsr always with var_sr; the power table on V0.11's stored table (D-V12-L2-13)",
+    'A5': "V0.11's L.1 study equals its stored record (D-V12-L2-13)", 'A6': "the trial wrapper refuses an unregistered call (two conditions under D-V12-L2-13)", 'A7': 'label closure', 'A8': 'the snapshot', 'A9': "dsr always with var_sr, read on the syntax tree (D-V12-L2-25); the power table on V0.11's stored table (D-V12-L2-13)",
     'A10': 'the replay book on the whole quote span', 'A10b': 'fill times differ from send times by whole minutes', 'stats_closed_forms': "the statistics' closed forms (V0.11's validations beside A4)"}
 OTHER = {       # rows that are no item of the L2.1 table and must hold as well
     'S3-guard': ("no loader, test or engine path reads a row dated 2025-12-09 or later without its batch's open vault line (D-V12-L2-1 item 4)", {'R1': ('no-S3', 'S3-checks-dry'), 'S3-registry': ('S3-registry-file',), 'R4': ('R4-inputs', 'R4-cut'),
                  'R3': ('S3-state', 'S3-synthetic', 'S3-used', 'S3-list', 'S3-store', 'S3-windows', 'S3-series', 'S3-files', 'S3-downloads', 'S3-engine', 'S3-fixtures', 'S3-real', 'S3-registry')}),
     'L2-rules': ("section 3's rules for the libs and the tests: byte copies at the start, two runs registered late (D-V12-L2-12), seeds from the seed table, every fix names its V0.11 deviation", {'R1': ('start', 'R1-registered', 'R1-seeds'), 'R2': ('R2-comments',)}),
-    'K2-harness': ("V0.11's check functions run with their source unchanged, each registered once before it ran", {'K2': ('K2-source', 'K2-guard', 'K2-path', 'K2-S3-dry', 'K2-registered')}),
+    'K2-harness': ("V0.11's check functions run with their source unchanged, each registered once before it ran", {'K2': ('K2-source', 'K2-guard', 'K2-path', 'K2-S3-dry', 'K2-registered', 'K2-A9-planted')}),
     'runner': ('the tests of this runner and of the inventory (tests_l2/test_accept.py)', {'ACC': ()}),
     'run-rules': ("the run itself kept the rules of section 3: no process, no network, nothing written outside this folder, nothing opened in the bot's app/, state/ or secrets/", {'K4': ('run-rules',)}),
 }
 K7_NEED = {'R1': ('sys-epoch-floor', 'sys-epoch-nat', 'sys-epoch-units', 'sys-lint', 'sys-lint-before-after', 'sys-lint-probe'), 'L2-19': ('L2-19-classified', 'L2-19-four', 'L2-19-lint')}
 # a registered test that does not hold as written: (file, its RECORDED line) -> the row of the record (the reading adopted is the row beside it)
 AS_WRITTEN = {('R2', 'L2-4a-as-written'): 'L2-4-before-value-as-written', ('R2', 'L2-5c-as-written'): 'L2-5-as-written', ('R2', 'L2-13d-as-written'): 'A4-fixedb-as-written', ('K2', 'A4-fixedb-as-written'): 'A4-fixedb-as-written',
-              ('R4', 'L2-23b-as-written'): 'L2-23-as-written', ('K2', 'A6-rerun-as-written'): 'A6-rerun-as-written', ('K2', 'A6-entry-points-as-written'): 'A6-entry-points-as-written'}
-BESIDE = {'L2-4-before-value-as-written': 'L2-4', 'L2-5-as-written': 'L2-5', 'A4-fixedb-as-written': 'A4', 'L2-23-as-written': 'L2-23', 'A6-rerun-as-written': 'A6', 'A6-entry-points-as-written': 'A6'}
+              ('R4', 'L2-23b-as-written'): 'L2-23-as-written', ('K2', 'A6-rerun-as-written'): 'A6-rerun-as-written', ('K2', 'A6-entry-points-as-written'): 'A6-entry-points-as-written',
+              ('K2', 'A9-as-written'): 'A9-as-written'}          # D-V12-L2-25
+BESIDE = {'L2-4-before-value-as-written': 'L2-4', 'L2-5-as-written': 'L2-5', 'A4-fixedb-as-written': 'A4', 'L2-23-as-written': 'L2-23', 'A6-rerun-as-written': 'A6', 'A6-entry-points-as-written': 'A6', 'A9-as-written': 'A9'}
 SHOWN = {'L2-4': ('L2-4a', 'L2-4b'), 'L2-5': ('L2-5c',), 'L2-13': ('L2-13d',), 'L2-23': ('L2-23-K1',)}        # the checks that hold the reading adopted: their own lines are quoted in the item's row
 # the parts, in the order of the run: K checks of this file by name, test files by tag. The files with S3 checks come last
 FILES = {'R2': 'test_r2.py', 'L2-19': 'test_l2_19.py', 'AUDIT': 'test_audit_spa.py', 'S3-registry': 's3_registry.py', 'ACC': 'test_accept.py', 'R1': 'test_r1.py', 'R3': 'test_r3.py', 'R4': 'test_r4.py', 'K2': 'test_k2.py'}
@@ -258,7 +259,8 @@ LAST = 16         # the last deviation that existed at the acceptance run of 202
 TOUCHES = {       # the rows of the record that each deviation touches
     1: ('L2-2', 'L2-7', 'L2-14', 'A1', 'A2', 'A2b', 'A3', 'A3b', 'A3c', 'A5', 'A10', 'S3-guard'), 2: ('L2-23', 'L2-23-as-written'), 3: ('L2-16', 'L2-18', 'K3', 'K5'), 4: ('A4', 'A4-fixedb-as-written', 'L2-13'), 5: ('L2-4', 'L2-5', 'L2-6', 'L2-13', 'A4', 'L2-rules'),
     6: ('L2-4', 'L2-4-before-value-as-written'), 7: ('L2-5', 'SPA-audit'), 8: ('L2-7',), 9: ('S3-guard', 'L2-14', 'L2-15'), 10: ('L2-16', 'L2-20', 'K5', 'K8'), 11: ('L2-22',), 12: ('L2-rules', 'K6'),
-    13: ('A1', 'A2', 'A2b', 'A3', 'A3b', 'A3c', 'A5', 'A6', 'A6-rerun-as-written', 'A6-entry-points-as-written', 'A9', 'A10', 'K2-harness'), 14: ('L2-1',), 15: ('L2-5', 'L2-5-as-written'), 16: ('L2-7', 'S3-guard')}
+    13: ('A1', 'A2', 'A2b', 'A3', 'A3b', 'A3c', 'A5', 'A6', 'A6-rerun-as-written', 'A6-entry-points-as-written', 'A9', 'A10', 'K2-harness'), 14: ('L2-1',), 15: ('L2-5', 'L2-5-as-written'), 16: ('L2-7', 'S3-guard'),
+    25: ('L2-17', 'K1', 'K2', 'K4', 'A9', 'A9-as-written', 'K2-harness', 'runner')}          # added after the acceptance run; it touches rows: the two scans that failed on the final tree
 
 
 # ===================================================================================================================== the run
