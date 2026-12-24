@@ -77,11 +77,11 @@ def i1_only_core_buys():
     E, b, rec = env()
     b.halt('manual', 'עצירה לבדיקה'); b.st['halts'] = []
     base = top(b.hv_real_check(500.)); want = want_top(b, rec)
-    O = b.st['orders']; added = {}
+    O = b.st['orders']; added = {}          # the made-up ids end in 01..05: the bot ends its own in 10..99 (_new_id), so none can be rec's own id (91..95 were, once in 18 runs)
     for k_, ch_ in (('lost', dict(lost=True)), ('lab', dict(sleeve='lab')), ('sell', dict(side='sell')), ('final', dict(final=True))):
-        r_ = copy.deepcopy(rec); r_.update(ch_); r_['cid'] = rec['cid'][:-2] + {'lost': '91', 'lab': '92', 'sell': '93', 'final': '94'}[k_]
+        r_ = copy.deepcopy(rec); r_.update(ch_); r_['cid'] = rec['cid'][:-2] + {'lost': '01', 'lab': '02', 'sell': '03', 'final': '04'}[k_]
         O[r_['cid']] = r_; added[k_] = top(b.hv_real_check(500.)); del O[r_['cid']]
-    r_ = copy.deepcopy(rec); r_['cid'] = rec['cid'][:-2] + '95'; O[r_['cid']] = r_; two = top(b.hv_real_check(500.)); del O[r_['cid']]
+    r_ = copy.deepcopy(rec); r_['cid'] = rec['cid'][:-2] + '05'; O[r_['cid']] = r_; two = top(b.hv_real_check(500.)); del O[r_['cid']]
     check('I1c. only the core\'s buys that are not final are counted: an order the books mark lost (the exchange does not hold it), another sleeve\'s buy, '
           'a sell and a final order add nothing; a second pending core buy adds its own dollars',
           base is not None and abs(base - want) < .011 and all(v is not None and abs(v - base) < .011 for v in added.values())
