@@ -543,6 +543,7 @@ ONE_SIDED = ((r'\.(?:core_idx|loss_stop|ctl)\.n#?\d*$', 'the number of a balance
              (r'(?:app|views)/research\.json |\.views\.research\.', 'the results of the package\'s own research, the same on every computer; the last sweep takes a constant whose digits are those of an amount'),
              (r'\.(?:price|bid|ask|avg|px)$|/journal\.csv .*\tarr=.*#\d+$', 'the exchange\'s price at the moment of an order, another moment in each world: open by its name (KNOWN_LIMITS says so), and taken by the last sweep when its digits are those of an amount'),
              (r'(?:api_hist28|api_measure)(?:\.json )?\.table\[\d+\]\.minutes$', 'how many minutes the public price history of a table has (14 days are 20,160); masked in two worlds of three it is no SAME'),
+             (r'\.id#?$', 'the random id of a waiting request when all its twelve letters are digits (one in 280): it is masked as a number, the others leave as a short name'),
              (r'\.(?:bytes|(?:min_|disk_)?free_mb|port)$', 'a figure of the computer itself: the size of a file, the free memory and disk; the same chance'),
              (SAME, 'one and the same number of five digits or more is open in every other world: money of the account is never the same at 1, 1.37 and 0.31 times the size'))
 ONLY_SOME = ((r'[/!]state/(?:walk_cache\.json|harvest_params\.json|pinned_rate\.csv)$', 'written while V7 is computed on the price history: only the first world of a kind computes it, the others read its result (market())'),)

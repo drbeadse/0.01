@@ -1,7 +1,7 @@
 {
  "_doc": "Names of fields whose numbers may leave this computer (app/privacy.py kind()), as the modules that hold an account's numbers write them. Each name was read by hand in the second fix round of V0.11 S2D. tests/test_v011_s2d_fix2.py G3 fails for a name that is neither here nor masked. Add a name here only after reading what is written under it: a price, a percent, a ratio, a time or a count. An amount goes into MONEY, UNIT or AMOUNT_N of app/privacy.py instead. The lists that end in _all_modules came with the fix round FIND (S2D-D10): the names that only the other modules of app/ write (the market, the research, the pages, the rules), read by hand on 2026-12-25.",
  "from_the_plan": ["ac", "ah", "al", "ao", "bc", "bh", "bl", "bo", "cons_scale", "v7_target"],
- "time": ["open_t", "t_l", "chase_t", "ask_t", "bo_t0", "bo_told", "bo_until", "dep90_since", "fees_since", "gap_since", "w_t", "H", "S", "T", "_eq_t", "_expect_ok_since", "_gen_t", "_lk_at", "_na_day", "_rej_t", "_t", "_vna_day", "a_t", "accepted_at", "ack_ms", "age_h",
+ "time": ["gone_t", "sq_t", "open_t", "t_l", "chase_t", "ask_t", "bo_t0", "bo_told", "bo_until", "dep90_since", "fees_since", "gap_since", "w_t", "H", "S", "T", "_eq_t", "_expect_ok_since", "_gen_t", "_lk_at", "_na_day", "_rej_t", "_t", "_vna_day", "a_t", "accepted_at", "ack_ms", "age_h",
   "applied_day", "approved_t", "at", "b_t", "bal_t", "bitstamp_age_s", "blocked_since", "bn_max_age_s", "boot", "boot_t", "booted_t", "borrow_day",
   "bs_max_age_s", "buy_backoff_until", "cancel_fail_t", "cancel_t", "cap_t", "cex_candle_depth_days", "changes_per_year", "chase_gtd_h",
   "chase_max_hours", "chase_minutes", "cliff_day", "clock_alert_s", "clock_deny_s", "clock_off_s", "closed_days", "closed_since", "confirmed_at",
@@ -46,7 +46,7 @@
   "twin_dd_pct", "twin_pct", "twin_sharpe", "unfilled_bps", "up_avg_pct", "up_pct", "v7_target_pct", "v8_scale", "vel_pct", "vol", "vol_daily_pct",
   "vol_hi_pctile", "vol_pctile", "vs_assumed_bps", "vs_bench_pts", "vs_h4_bp", "vs_limit_bp", "w1_bp", "w1_floor_bp", "w2_bp", "w2_bs_bp",
   "w2_floor_bp", "win_pct", "worse_share", "worst_now_pct", "worst_pts", "would_tp_pct"],
- "count": ["fill_wait", "_late", "bo_n", "_rej_n", "above_line", "arrival_fills", "bal_n", "bar", "bar_fill", "bar_only", "bars", "boots", "buys", "by_status", "c2_status", "caught",
+ "count": ["_end_n", "fill_wait", "_late", "bo_n", "_rej_n", "above_line", "arrival_fills", "bal_n", "bar", "bar_fill", "bar_only", "bars", "boots", "buys", "by_status", "c2_status", "caught",
   "chases", "checks", "closed", "code", "code_enf", "code_he", "core_n", "count", "ctx_line", "daycap_sell_rejects", "done", "exchange_orders",
   "exit_done", "exit_late", "files", "fills", "fills_not_fed_back", "fixed_rule_n", "follow_step", "fresh_checks", "http", "hv_done", "hv_n_sticky",
   "hv_partial_closed", "ioc_tries", "keep_sell_chases", "kill_rejects_30m", "last_code", "last_step", "last_trades", "late",

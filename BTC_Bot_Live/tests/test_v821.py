@@ -26,7 +26,10 @@ def bot_with_lot(home):
     b.save(); return b
 PLAN = dict(t='x', px=64000., harvest=dict(vol=.02, gate=True, k=1., m=2., widen=1.))
 def steps(b, n=4):
-    for _ in range(n): b._bal_t = 0; b.step(); time.sleep(.1)
+    for _ in range(n): points(b, 10.); b._bal_t = 0; b.step(); time.sleep(.1)
+def points(b, sec):
+    """the key's points of `sec` seconds (200 a minute): a step here stands for ten seconds and takes a tenth of one, and what needs a read of the orders (balance_confirm, books_first) would find none left"""
+    k = b.venue.api.prv_bucket; k.tokens = min(k.cap, k.tokens + sec * k.cap / 60.)
 
 # A. activation after a restore (the books come from the backup; the lot's sell rests on the exchange)
 reset(extra=[order('blco179469600000055', 'BUY', .0002, 30000.)]); home = tempfile.mkdtemp(); os.makedirs(f'{home}/state')
@@ -53,10 +56,10 @@ check('the known double count is found and fixed on the spot, with an event', ab
 check('and trading continues: no balance halt, nothing cancelled', not any(h['kind'] == 'balance' for h in bot.st['halts']) and (bot.st.get('reconcile') or {}).get('ok'), bot.st['halts'])
 
 # C. "align the books" (rebase) with the same wrong books
-bot.st['core']['btc'] = OWN + LOT; r = bot.rebase()
+bot.st['core']['btc'] = OWN + LOT; points(bot, 60.); r = bot.rebase()
 check('rebase keeps the harvest lot and gives the core only the rest', r['ok'] and abs(bot.st['core']['btc'] - OWN) < 1e-9 and abs(bot.hv_btc() - LOT) < 1e-12, bot.st['core'])
 with MK.LK: MK.ST['bal']['BTC'] = LOT * .5
-bot._bal_t = 0; bot.rebase()
+bot._bal_t = 0; points(bot, 60.); bot.rebase()
 check('when BTC really left (only half the lot remains), the core goes to zero first and then the lot is cut, with an event', bot.st['core']['btc'] == 0. and abs(bot.hv_btc() - LOT * .5) < 1e-9 and any('הוקטנה' in str(e.get('text')) for e in bot.st['harvest'].get('events') or []),
       (bot.st['core']['btc'], bot.hv_btc()))
 bot.stop = True

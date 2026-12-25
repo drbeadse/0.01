@@ -137,7 +137,7 @@ def w_doors():
     """the stops that are no POST: the list, and the phone's in its other modes"""
     E, b, sim, x, reset, bye_ = world_w()
     try:
-        L = halt_doors(); his = {'engine.phone_kill', 'engine.do_POST', 'engine.halt_all', 'engine.one'}; bot = {'engine.run_', 'livebot._twin_of', 'livebot._sync', 'livebot._guards'}; inner = {'livebot.set_mode', 'livebot.liquidate'}          # (inner: his POSTs account_off and liquidate)
+        L = halt_doors(); his = {'engine.phone_kill', 'engine.do_POST', 'engine.halt_all', 'engine.one'}; bot = {'engine.run_', 'livebot._twin_of', 'livebot._sync', 'livebot._guards'}; inner = {'livebot.set_mode', 'livebot.liquidate', 'livebot._liq_parts'}          # (inner: his POSTs account_off and liquidate, and the same sale going on after the program died in the press)
         check('W15. the places that stop an account are the ones this test knows: his page, his phone and the stop of everything (each ends what waits, W3), and the bot\'s own acts: a new one fails here until it is put on one of the lists', L == his | bot | inner, sorted(L ^ (his | bot | inner)))
         reset(); a = pend(E); r1 = phone(E, 'shadow'); s1 = (pend(E) == a, bool(b.st['halts']), r1['ok']); ES_ = E.conf.setdefault('engine_safety', {}); ES_['route_last_word'] = False; r2 = phone(E, 'on'); s2 = (pend(E) == a, bool(b.st['halts']), r2['ok'], 'שהמתינו' in r2['note']); ES_.pop('route_last_word')
         check('W16. enforce.phone in shadow: /kill stops nothing and ends no request; with engine_safety.route_last_word off it stops the account and ends no request, as before', s1 == (True, False, False) and s2 == (True, True, True, False), (s1, s2, r1['note'][:200], r2['note'][:200]))
@@ -416,12 +416,12 @@ def l_lost():
         run(b, sim, 20, 60., pl); old = _jbooks(b)
         while fell and b.hv_value(sim.mid()) > 172 and not b._hv().get('stop_buys') and n < 80: n += 1; sim.shift(-700); run(b, sim, 6, 60., pl)
         return LB, sim, x, b, pl, old
-    def back(b, sim, x, LB, pl, old=None, **k):
+    def back(b, sim, x, LB, pl, old=None, **k):          # (cash: with the lot of a buy that rested at the exchange when the books were lost and filled after the start: live.safety.own_rest_counts books it, and the money stays the harvest's)
         b2 = _jback(b, sim, x, LB, old, **k); t = told(b2); b2.set_mode('live', confirm=LB.CONFIRM); n0 = len(x.orders_)
         for i in range(12): run(b2, sim, 6, 60., pl); sim.shift(-600)
-        w = [e['text'] for e in b2.st['events'] if 'כסף אמיתי' in e['text'] and 'קציר' in e['text']]; R = b2._hv().get('real') or {}; return b2, dict(mode=b2._hv()['mode'], cash=round(float(R.get('cash') or 0.), 2), budget=R.get('budget_in'), keep=b2._hv_keep(), state=b2.module_state('harvest'), buys=len(hbuys(x, n0)), t=t, row=str(row(b2)), stop=bool(b2._hv().get('stop_buys')))
+        w = [e['text'] for e in b2.st['events'] if 'כסף אמיתי' in e['text'] and 'קציר' in e['text']]; R = b2._hv().get('real') or {}; return b2, dict(mode=b2._hv()['mode'], cash=round(float(R.get('cash') or 0.) + sum(float(l.get('amt') or 0.) for l in R.get('lots') or []), 2), gap=round(x.btc - b2._books_btc(), 8), budget=R.get('budget_in'), keep=b2._hv_keep(), state=b2.module_state('harvest'), buys=len(hbuys(x, n0)), t=t, row=str(row(b2)), stop=bool(b2._hv().get('stop_buys')))
     LB, sim, x, b, pl, old = world(); lots = len(b._hv()['real']['lots']); v0 = b.hv_value(sim.mid()); up = sum(1 for o in x.orders_ if str(o['cid']).startswith('blha') and o['status'] in ('NEW', 'PARTIALLY_FILLED')); b.save(); b2, a = back(b, sim, x, LB, pl)
-    LB, sim, x, bn, pl, _ = world(False); had = len(bn._hv()['real']['lots']) + len(bn._hv()['real'].get('closed') or []); bn2, n = back(bn, sim, x, LB, pl); want = lambda v: v['mode'] == 'paused' and v['cash'] == v['budget'] == 200. and v['keep'] == 'mod' and v['state'] == 'shadow' and v['buys'] == 0
+    LB, sim, x, bn, pl, _ = world(False); had = len(bn._hv()['real']['lots']) + len(bn._hv()['real'].get('closed') or []); bn2, n = back(bn, sim, x, LB, pl); want = lambda v: v['mode'] == 'paused' and v['cash'] == v['budget'] == 200. and v['keep'] == 'mod' and v['state'] == 'shadow' and v['buys'] == 0 and v['gap'] == 0.
     check('R1. (the checker\'s a_lost) approved in real money, lots bought after that line, a fall to near its loss cap (20%), and the books are lost: it waits paused, with the line\'s money set aside, and not one buy leaves while the price goes on falling; the same for a harvest that never bought', lots >= 2 and v0 < 173 and want(a) and had == 0 and want(n), dict(lots=lots, value=v0, a=a, had=had, n=n))
     say = lambda t: LOST_ in t and 'לא ידועות' in t and 'נספר עם הליבה' in t and 'CEX.IO' in t
     check('R2. the start\'s message and the row on the rules page say that the books were lost, that lots bought after the last line are not known and count with the core, and where to look; the message says that only his request, and 24 hours, turn it on again; and nothing says how much is missing', all(say(v['t']) and say(v['row']) and '24 שעות' in v['t'] and 'כפי שאישרת' not in v['t'] and '200.00$' not in v['t'].split(LOST_)[1] for v in (a, n)), (a['t'], a['row'][:900], n['t']))
@@ -635,6 +635,16 @@ def b_wait():
         run(b2, sim, 1, 30., pl)
         if at is None and any('לא המשיכה' in e['text'] for e in b2.st['events']): at = round((sim.t - T0) / 60., 1)
     check('B3. bitcoin that is missing with no such order: he is told when stale_hold_s and two minutes have passed (the time is read from the setting: 720 seconds here), and nothing is sold', at is not None and 13.5 <= at <= 15.5 and filled(hsells(x, n1)) == 0, (at, filled(hsells(x, n1)), [e['text'][:100] for e in b2.st['events'] if 'מנות' in e['text']][-3:]))
+    # the switch of these replays off: the ten minutes of before, and a lot that was just found is not linked to its order here
+    LB, sim, x, b, pl, old, n0, q = world(); [x.cancel(o['cid']) for o in hsells(x, 0) if o['status'] in ('NEW', 'PARTIALLY_FILLED')]; x.btc -= q; b2 = _jback(b, sim, x, LB, old, safety=dict(hv_real=True, module_moves=False)); T0 = sim.t; at = None
+    for i in range(60):
+        run(b2, sim, 1, 30., pl)
+        if at is None and any('לא המשיכה' in e['text'] for e in b2.st['events']): at = round((sim.t - T0) / 60., 1)
+    check('B4. with live.safety.module_moves off he is told after the ten minutes of before', at is not None and 10. <= at <= 11.5, at)
+    O = {}
+    for on in (True, False):
+        LB, sim, x, b, pl, n0, C = c_world(press=False, safety=dict(hv_real=True, module_moves=on)); l = b._hv()['real']['lots'][-1]; c = l['sell_cid']; o = b.st['orders'].pop(c); l['sell_cid'] = None; b._own_open = {c: dict(cid=c, side='sell', type='limit', qty=l['q'], price=o['price'], filled=0.)}; b._own_link(); O[on] = (b._hv()['real']['lots'][-1]['sell_cid'] == c, c in b.st['orders'], c in b._own_open)
+    check('B5. a lot that was just put in the books is linked to its own sell that rests at the exchange; with the switch off it is left as it is', O == {True: (True, True, False), False: (False, False, True)}, O)
 
 
 def c_world(seed=7, frac=.4, press=True, **k):
@@ -739,6 +749,8 @@ def p_mode():
         if how == 'lost': b2.set_mode('live', confirm=LB.CONFIRM)
         run(b2, sim, 40, 60., pl); O[how] = (r, b2._hv()['mode'], round(b2.hv_value(sim.mid()), 2), b2._hv_keep(), round(b2.st['core']['btc'] * sim.mid()))
     check('P6. (the checker\'s a_off_books) the harvest off, then paused, then to shadow with its 200$ set aside; a start on books of the moment when it was off, or on none: it is paused with its money, and the core does not buy with it', all(all(v[0]) and v[1:4] == ('paused', 200., 'mod') for v in O.values()) and max(v[4] for v in O.values()) - min(v[4] for v in O.values()) <= 1, O)
+    k = dict(safety=dict(hv_real=True, module_moves=False)); LB, sim, x, b = SE.real(7, 'warn', budget=200., flat=True, usd=1000., **K2); pl = SE.plan(sim, 1., 0, lab=0.); settle(b, sim, pl); b.set_harvest('off'); old = _jbooks(b); r = [b.set_harvest('paused').get('ok'), b.module_shadow('harvest', 'x').get('ok')]; b2 = _jback(b, sim, x, LB, old, **k)
+    check('P7. with live.safety.module_moves off the mode stays the one of the books, as before', all(r) and (b2._hv()['mode'], b2._hv_keep()) == ('off', 'mod'), (r, b2._hv()['mode'], b2._hv_keep()))
 
 
 def SEfall():
@@ -865,8 +877,48 @@ def z_core():
     finally: E.conf['engine_safety'].pop('route_last_word', None); end()
 
 
+def w_look():
+    """the last independent look (RULES-1 to RULES-3): a restored backup, a second request with more resting buys, a stop from the phone that could not be saved"""
+    E, b, sim, x, reset, bye_ = world_w(); C = E.CNSN.CLICK; import tools as TL; RP = os.path.join(E.HOME, 'state', 'restored.json'); ES_ = E.conf.setdefault('engine_safety', {}); iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(t))
+    try:
+        def restored(ask_age, off=False, sw=None, **rec):
+            reset(wait=False); E.WTG.clear(); G = E._gov_load(); G['done'] = []; E._gov_save(G); r = E.gov_request('risk:main', 'סיכון', dict(acct='main', values=dict(risk_dial=.95))); assert r.get('pending'), r; b.cfg['risk_dial'] = .5
+            with E.GOV_LK: G = E._gov_load(); G['pending']['risk:main'].update(asked=round(time.time()) - ask_age, was=None); E._gov_save(G)
+            json.dump(dict(dict(applied=iso(time.time() - 60), backup_created=iso(time.time() - 7200)), **rec), open(RP, 'w'))
+            if sw is not None: ES_['route_last_word'] = sw
+            E.gov_tick(); ES_.pop('route_last_word', None); os.remove(RP); d = [z for z in E._gov_load().get('done') or [] if z['kind'] == 'risk:main'][-1:]
+            return pend(E) == [], bool(d and d[0]['result'] == 'בוטל' and 'שוחזר גיבוי' in str(d[0].get('why')) and 'בקש שוב' in str(d[0].get('why')))
+        R = dict(before=restored(3600), after=restored(10), weekly=restored(3600, offsite=True), off=restored(3600, sw=False))
+        check('W18. a restored backup brings a request that waited back: it ends in the next minute and he is told to ask again; one he asked for after the restore, and one beside a weekly copy (it brings no account), go on; engine_safety.route_last_word off: as before', R == dict(before=(True, True), after=(False, False), weekly=(False, False), off=(False, False)), R)
+        # the whole way: made with a request that waits, cancelled, restored
+        reset(wait=False); E.gov_request('risk:main', 'סיכון', dict(acct='main', values=dict(risk_dial=.95))); json.dump(dict(engine_safety={}), open(f'{E.HOME}/config.json', 'w')); z, _ = TL.make_backup(E.HOME, 'x'); post(E, '/api/governance/cancel', dict(kind='risk:main')); a = pend(E); time.sleep(1.1)
+        h = __import__('tempfile').mkdtemp(); os.makedirs(h + '/state'); TL.stage_restore(h, z); r = TL.apply_pending_restore(h, 'x', log=lambda *k: None); g = json.load(open(h + '/state/governance.json', encoding='utf-8')); rec = json.load(open(h + '/state/restored.json', encoding='utf-8')); shutil.rmtree(h, ignore_errors=True)
+        json.dump(rec, open(RP, 'w'))
+        with E.GOV_LK: E._gov_save(g)
+        E.gov_tick(); os.remove(RP); check('W19. the same through a real backup and a real restore: the request he had cancelled stands in the restored file, and does not come into force', a == [] and r['ok'] and list(g['pending']) == ['risk:main'] and 'offsite' not in rec and pend(E) == [], (a, r.get('error'), list(g['pending']), rec, pend(E)))
+        def again(d0, **kw):
+            reset(wait=False); b.set_harvest(mode='shadow'); b.st['harvest'].pop('depth', None); b.st['harvest']['max_loss_pct'] = None if 'max_loss_pct' in kw else b.st['harvest'].get('max_loss_pct'); r0 = post(E, '/api/live/harvest', dict(mode='real', confirm=C, budget=180., **d0)); assert r0.get('pending'), r0
+            with E.GOV_LK: G = E._gov_load(); G['pending']['harvest_real:main'].update(asked=round(time.time()) - 7200, at=round(time.time()) + 79200); G['pending']['harvest_real:main']['args'].update({k: None for k in kw if k not in d0}); E._gov_save(G)
+            a0 = E._gov_load()['pending']['harvest_real:main']['at']; post(E, '/api/live/harvest', dict(mode='real', confirm=C, budget=170., **kw)); return round((E._gov_load()['pending']['harvest_real:main']['at'] - a0) / 3600)
+        D = dict(deeper=again({}, depth=3), one=again({}, depth=1), cap=again({}, max_loss_pct=90.), cap_less=again({}, max_loss_pct=20.))
+        check('W20. a second request with a smaller budget and a number that nobody had set before: more resting buys than one, or a loss cap over the usual 50%, start 24 hours of their own; the usual one, or a smaller one, keeps the clock', D == dict(deeper=2, one=0, cap=2, cap_less=0), D)
+        def stop(**f):
+            reset(); sv = b.save; ht = b.halt
+            if f.get('save'): b.save = lambda *a, **k: 1 / 0
+            if f.get('halt'): b.halt = lambda *a, **k: 1 / 0
+            if f.get('mode'): b.st['mode'] = f['mode']
+            try: r = phone(E, 'on')
+            finally: b.save, b.halt = sv, ht; b.st['mode'] = 'live'
+            return r, any(h_['kind'] == 'manual' for h_ in b.st['halts'])
+        (r1, s1), (r2, s2), (r3, s3) = stop(save=1), stop(halt=1), stop(mode='off')
+        check('W21. /kill when the file of the account cannot be written: the stop is in force, he is told so and that it was not saved, and the requests that wait end; a stop that failed says so and sends him to the page; "no account to stop" only when none is in real money',
+              s1 and 'העצירה הופעלה: main' in r1['note'] and 'לא נשמרה בקובץ: main' in r1['note'] and len(r1['ended']) > 20 and not s2 and 'העצירה נכשלה: main' in r2['note'] and 'אין חשבון' not in r2['note'] and not r2['ended'] and not s3 and r3['note'] == 'אין חשבון בכסף אמיתי לעצור', (s1, r1['note'], len(r1['ended']), s2, r2['note'], s3, r3['note']))
+    finally: ES_.pop('route_last_word', None); os.path.exists(RP) and os.remove(RP); bye_()
+
+
 sect('the table of the last word', w_table)
 sect('the last word: the doors', w_doors)
+sect('the last word, the last look', w_look)
 sect('the last word, second line', w_second)
 sect('the last word, asked again', w_again)
 sect('the last word, the cases', w_cases)

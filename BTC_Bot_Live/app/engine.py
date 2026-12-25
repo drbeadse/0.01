@@ -496,16 +496,20 @@ def phone_status():
     return '📟 מצב הבוט\n'+('\n'.join(L_) if L_ else 'אין חשבונות')
 def phone_kill(why_):
     """today's stop (STOPPED) on every real-money account: a manual halt that cancels the bot's orders (only the emergency sale and cancels go out)"""
-    out_=[]
+    out_=[]; no_=[]; sv_=[]          # stopped; not stopped; stopped, but not saved
     for n_,b_ in list(ACCTS.items()):
         if b_.st.get('mode')!='live': continue
         try: b_.halt('manual',why_,cancel=True); out_.append(n_)
-        except Exception as e_: log('phone kill',n_,type(e_).__name__)
+        except Exception as e_:          # V0.11 last look (RULES-3): the stop can be in force although its file could not be written (another program holds it): he is told what is so
+            log('phone kill',n_,type(e_).__name__)
+            if any(h_.get('kind')=='manual' for h_ in list(b_.st.get('halts') or [])): out_.append(n_); sv_.append(n_)
+            else: no_.append(n_)
     end_=[]
     for n_ in out_:          # V0.11 last checks, second fix round (S2E-E1): his stop from the phone is his last word too, as the page's: after every account is stopped, and never in its way
         try: end_+=last_word(n_,act='halt')
         except Exception as e_: log('phone kill','last word',n_,type(e_).__name__)
-    return dict(ok=bool(out_),text=('העצירה הופעלה: '+', '.join(out_)+'. קניות הבוט מבוטלות; רק מכירת חירום וביטולים יוצאים. חידוש מהדף בלבד.'+(f' בקשות להעלאה שהמתינו ובוטלו: {len(end_)}.' if end_ else '')) if out_ else 'אין חשבון בכסף אמיתי לעצור')
+    t_=(' העצירה נכשלה: '+', '.join(no_)+'. עצור מהדף, או באתר הבורסה.' if no_ else '')+(' העצירה לא נשמרה בקובץ: '+', '.join(sv_)+'. אם המחשב יופעל מחדש, עצור שוב.' if sv_ else '')
+    return dict(ok=bool(out_),text=('העצירה הופעלה: '+', '.join(out_)+'. קניות הבוט מבוטלות; רק מכירת חירום וביטולים יוצאים. חידוש מהדף בלבד.'+(f' בקשות להעלאה שהמתינו ובוטלו: {len(end_)}.' if end_ else '')+t_) if out_ else t_.strip() or 'אין חשבון בכסף אמיתי לעצור')
 PHONE=PHN.Phone(f'{HOME}/state/phone.json',mode=lambda: EN('phone'),allow=phone_allow,fetch=phone_fetch,reply=phone_reply,status_fn=phone_status,kill_fn=phone_kill,log=lambda *a: log(*a))
 def ob_prio(): return EN('phone')!='off' or EN('slo')!='off'      # V0.11 S2D (X3 (c)): the priority order is part of the alert budget too
 try: OB.prio=ob_prio()
@@ -2523,9 +2527,10 @@ def harvest_merge(b_,b):
     a_=p_.get('args') or {}; return dict(b,**{q_:a_.get(q_) for q_ in ('budget','max_loss_pct','depth') if b.get(q_) is None and a_.get(q_) is not None})
 def harvest_over(b_,b):
     """gov_request's over for that second request: 'clock' when a number of it is lower and none is larger (its numbers replace the first one's, whose time stays), 'new' when one is lower and another
-    larger (24 hours of its own), else 'same', as before. None = engine_safety.route_last_word is off"""
+    larger (24 hours of its own), else 'same', as before. A number that was never set counts as what the harvest does without it (LV.HV_DEF, one resting buy). None = engine_safety.route_last_word is off"""
+    D_=dict(budget=float(LV.HV_DEF['budget']),max_loss_pct=float(LV.HV_DEF['max_loss_pct']),depth=1.)
     def f_(p_):
-        now_=harvest_now(b_); W_=harvest_asks('harvest_real:',p_); x_=[(_num1(b.get(q_)),now_[q_] if W_[q_] is None else W_[q_]) for q_ in now_]; x_=[v_ for v_ in x_ if None not in v_]
+        now_=harvest_now(b_); W_=harvest_asks('harvest_real:',p_); x_=[(_num1(b.get(q_)),next((v_ for v_ in (W_[q_],now_[q_]) if v_ is not None),D_[q_])) for q_ in now_]; x_=[v_ for v_ in x_ if v_[0] is not None]
         return 'same' if not any(n_<w_-1e-9 for n_,w_ in x_) else 'new' if any(n_>w_+1e-9 for n_,w_ in x_) else 'clock'
     return f_ if ES('route_last_word',True) else None
 def subj_now(s_,b_):
@@ -2590,7 +2595,8 @@ def _state_word(k_,s_,was_,now_,b_,aud_):
 def later_word(k_,p_):
     """the second line of defence (V0.11 last checks, S2E-E1; engine_safety.route_last_word), when a request comes due: an act of the owner made after he asked for it that lowers the same thing, by the audit
     journal, by the approvals and by the state it was asked in (p_['was']): in words, with its time; None = there is none, and the request goes on to its own checks. It holds also when the act came through a
-    door that did not end the request, when that cancel failed, and when an older copy of governance.json came back with it"""
+    door that did not end the request, when that cancel failed, and when an older copy of governance.json came back by itself (a restored backup brings
+    the older journal back too: restored_waits_end)"""
     if not ES('route_last_word',True) or not (p_ or {}).get('asked'): return None
     try:
         S_,n_=wait_on(k_,p_); b_=ACCTS.get(n_ or 'main') or (LVB if n_ in (None,'main') else None); w_=p_.get('was') if isinstance(p_.get('was'),dict) else {}; t0_=float(w_.get('t') or p_['asked']); rv_=w_.get('revoked'); aud_=ALG.on(conf.get('enforce'))
@@ -2620,6 +2626,18 @@ def exp_waits_end():
         X_=(b_.st or {}).get('experiment') or {}; id_=(((p_ or {}).get('args') or {}).get('limits') or {}).get('idea'); on_=X_.get('state')=='on' and b_.st.get('core_mode')=='experiment'
         if on_ and id_ in (None,str(X_.get('id'))): continue
         gov_cancel(k_,f"הניסוי {id_ or X_.get('id') or ''} כבר לא פעיל: "+(f"ניסוי אחר ({X_.get('id')}) פועל במקומו" if on_ else str(X_.get('stopped') or 'הליבה כבר לא מריצה אותו'))+'. כדי להפעיל אותו שוב צריך לבקש מחדש')
+def restored_waits_end():
+    """V0.11 last look (RULES-1, engine_safety.route_last_word): a restored backup brings back the requests that waited when it was made, also those he ended or refused since, and
+    with them the older journal, so nothing shows his later word. Every request that was asked for before the restore ends, and he asks again for what he still wants (real money is
+    off after a restore as well). A weekly copy has no account in it and brings no request back. Every minute, before the requests that came due (gov_tick)"""
+    if not ES('route_last_word',True): return
+    try:
+        with open(f'{HOME}/state/restored.json',encoding='utf-8') as f_: r_=json.load(f_)
+    except FileNotFoundError: return
+    if not isinstance(r_,dict) or r_.get('offsite') or not r_.get('applied'): return
+    t_=pd.Timestamp(str(r_['applied'])[:19],tz='UTC').timestamp()          # (this and the request's time are kept in whole seconds: hence the second more)
+    for k_,p_ in list((_gov_load().get('pending') or {}).items()):
+        if float((p_ or {}).get('asked') or 0.)<t_+1.: gov_cancel(k_,f"שוחזר גיבוי מ-{str(r_.get('backup_created') or '')[:16].replace('T',' ')}, והבקשה הגיעה איתו. אם אתה עדיין רוצה אותה, בקש שוב")
 def envelope_word(was_,now_):
     """(S2E-E1) the loop's envelope turned off, or without the harvest: its promotions and the steps of its ladder that wait end, in every account; made smaller: the ones that ask for more than it gives now"""
     if not now_.get('on') or 'harvest' not in (now_.get('allowed') or []): return last_word(None,act='envelope_off')
@@ -6788,6 +6806,8 @@ def gov_tick():
     now=time.time()
     try: exp_waits_end()
     except Exception as e_: log('governance','experiment waits',repr(e_)[:160])
+    try: restored_waits_end()
+    except Exception as e_: log('governance','restored waits',repr(e_)[:160])
     with GOV_LK: all_=[(k_,dict(p_)) for k_,p_ in _gov_load()['pending'].items()]
     due_=[(k_,p_) for k_,p_ in all_ if now>=float(p_.get('at') or 0) or gov_eased(k_,p_)]          # V0.11 stage 2 (S2E second fix round, S2E-R3): an approved raise that lowers now is done at once
     rm_=gov_retry_min()

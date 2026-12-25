@@ -72,6 +72,8 @@ GATES = dict(
     # V0.11 (B1 fix round): the books were read from an older copy of the state file, so no new buy until the orders sent after it were looked for
     # on the exchange (live.safety.state_gen_hold)
     state_fallback=_g('הספרים נקראו מעותק קודם של קובץ המצב: אין קנייה חדשה עד שהפקודות שנשלחו אחריו נבדקות', 'data'),
+    # V0.11 last look (live.safety.own_rest_counts): an order of the same sleeve and side that the books do not have rests there, or has just ended
+    own_rest=_g('פקודה קודמת של המסלול לאותו צד, שהספרים לא מכירים, פתוחה בבורסה או הסתיימה עכשיו: ממתין לסוף שלה', 'exchange'),
     # V0.11 (stage 0, B3): a sleeve whose size is under one order the exchange takes at this account size (S0-08, live.safety.fit_min); a range buy
     # refused or not sent is tried again in its window (S0-08, live.safety.bid_window_retry)
     sleeve_dormant=_g('מסלול רדום: הגודל שלו מתחת למינימום של הבורסה בגודל החשבון הזה', 'budget'), bid_retry=_g('קניית טווח: ההצבה לא יצאה, תנוסה שוב באותו חלון', 'exchange'),

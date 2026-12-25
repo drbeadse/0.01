@@ -334,7 +334,7 @@ def apply_pending_restore(home, version, log=print):
             _wjson(mp, s, at_, ensure_ascii=False, default=str)
         except Exception: pass
     rec = dict(**(dict(id=os.urandom(8).hex()) if at_ else {}), applied=dt.datetime.now(dt.timezone.utc).isoformat()[:19], backup_created=info['manifest'].get('created'), backup_version=info['manifest'].get('version'),
-               files=info['files'], live_was=was, keys_included=info['has_keys'], saved_before=f'backups/before_restore_{stamp}.zip')
+               files=info['files'], live_was=was, keys_included=info['has_keys'], saved_before=f'backups/before_restore_{stamp}.zip', **(dict(offsite=True) if info['manifest'].get('offsite') else {}))          # (offsite: a weekly copy, which brought no account and no request back)
     _wjson(os.path.join(home, 'state', 'restored.json'), rec, at_, ensure_ascii=False)
     os.replace(pz, done)
     try: os.remove(os.path.join(home, 'restore', 'pending.json'))

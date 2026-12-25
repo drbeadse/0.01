@@ -39,12 +39,13 @@ RULES = [(re.compile(r'\b\d{6,12}:[A-Za-z0-9_-]{30,64}\b'), MASK),              
                      r'|account[_-]?id|accountid|user[_-]?id|heartbeat[_-]?url)(["\']?\s*[:=]\s*["\']?)([^\s"\',;}&\]]{4,})'), None),
          (re.compile(r'(?i)(\\users\\+)[^\\/:*?"<>|\r\n]+'), r'\1' + MASK),
          (re.compile(r'(?i)\b([a-z]:/users/)[^/:*?"<>|\r\n]+'), r'\1' + MASK),
+         (re.compile(r'(?i)((?<![\w/.])/(?:mnt/)?[a-z]/users/)(?!\*)[^/:*?"<>|\r\n]+(?=/)'), r'\1' + MASK),                      # the same folder as Git Bash and WSL write it (a name of two words too)
          (re.compile(r'(/home/|/Users/)(?!user\b|\*)[^/\s"\':]+'), r'\1' + MASK),
          (re.compile(r'\b[\w.+-]+@[\w-]+\.[\w.-]+\b'), MASK),                                                              # an e-mail address
          (re.compile(r'\b(?:[13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[ac-hj-np-z02-9]{11,71})\b'), MASK)]                         # a bitcoin address
 # a full path in any text (S2D-D7): the names of its folders can be the owner's own words (his name, his work), so between the drive and the last name only the
 # common ones stay. PATHS: Windows with either slash, a network folder, and the folders of a person on Linux and on a Mac
-PATHS = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]:\\+(?:[^\\/:?"<>|\r\n]+\\+)+|(?<![A-Za-z0-9])[A-Za-z]:/+(?:[^\\/:?"<>|\r\n]+/+)+|(?<![\\\w:])\\\\+(?:[^\\/:?"<>|\r\n]+\\+)+|(?<![\w/.])/(?:home|Users|mnt|media|run/media|Volumes)/(?:[^/\s"\'\\:?<>|]+/)+')
+PATHS = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]:\\+(?:[^\\/:?"<>|\r\n]+\\+)+|(?<![A-Za-z0-9])[A-Za-z]:/+(?:[^\\/:?"<>|\r\n]+/+)+|(?<![\\\w:])\\\\+(?:[^\\/:?"<>|\r\n]+\\+)+|(?<![\w/.])/(?:mnt/)?[A-Za-z]/[Uu]sers/(?:[^/:?"<>|\r\n]+/+)+|(?<![\w/.])/(?:home|Users|mnt|media|run/media|Volumes)/(?:[^/\s"\'\\:?<>|]+/)+')
 DIR_OK = re.compile(r'(?i)^(?:|\*\*\*|[a-z]:|users|home|user|run|mnt|media|volumes|[a-z]|public|desktop|downloads|documents|onedrive|appdata|local|roaming|programs?|program files(?: \(x86\))?|programdata|python[\d.]*|lib|site-packages|windows|system32|te?mp'
                     r'|app|state|data|secrets|learn|backups|restore|frozen|tests|0\.\d+|v?\d+(?:\.\d+)+|btc[_ -]?bot(?:[_ -]?(?:live|old|new|copy))*(?:[_ -]?v?\d[\d.]*)?(?: \(\d+\))?)$')
 TAG_T = re.compile(r'(decisions[\\/]+imported[\\/]+)[^\\/"\']+?_([0-9a-f]{8})(?![0-9a-f])')                                 # an imported record's folder: older versions named it by the folder above the source
@@ -134,6 +135,7 @@ AMT_L = re.compile(r'(?<![A-Za-z])(?:equity|balance|total|cash|budget|deposit|wi
 UNDER_L = re.compile(r'(?:מעל|מתחת|(?<![A-Za-z])(?:above|below|under|over)(?![A-Za-z]))[^\d\n]{0,14}$', re.I)                                  # a border of anything: of a price, or of the account's money
 OWN_T = re.compile(r'חשבון|הון|תקציב|יתר[הת]|שווי|(?<![A-Za-z])(?:account|budget|balance|equity)(?![A-Za-z])', re.I)        # a sentence that names the account's money: a border in it is dollars, also when it is as large as a price (S2D-D12)
 ID_T = re.compile(r'(?<![\w.#/-])[A-Za-z0-9][A-Za-z0-9_-]{6,}(?![\w/]|\.\w)')
+REQ_ID = re.compile(r'(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{12}')                                                                # the random id of a waiting request (engine.gov_request): one in twenty has too few digits to look like an id, or a piece that looks like a date
 DATE_T = re.compile(r'(?:19|20)\d{2}-?(?:0\d|1[0-2])(?:-?[0-3]\d)?(?:[T_ -]?\d{4,6}(?!\d))?')
 SUB_ID = re.compile(r'\bup\d{6,}\b')                                                                                   # how the exchange names an account
 ESC_T = re.compile(r'\\u(05[0-9a-fA-F]{2}|20[0-9a-fA-F]{2})')                                                               # a Hebrew letter as a JSON text inside a text spells it
@@ -527,7 +529,9 @@ class Privacy:
     def _ids(self, t):
         """the names that look like an id of an account or of an order (five digits or more in one word, dates and times aside) -> their short name"""
         def one(m):
-            w = m.group(0); r = DATE_T.sub('', w); n = sum(c.isdigit() for c in r)
+            w = m.group(0)
+            if REQ_ID.fullmatch(w): return self.ref(w)
+            r = DATE_T.sub('', w); n = sum(c.isdigit() for c in r)
             if n < 5 or w.isdigit() and (1.2e9 <= int(w) <= 2.2e9 or 1.2e12 <= int(w) <= 2.2e12 or len(w) < 8): return w
             return self.ref(w)
         return ID_T.sub(one, t)
@@ -594,7 +598,7 @@ class Privacy:
             if self._keep(key, x, money): return x
             self._gone(abs(x), key=key); return MASK
         t = str(x)
-        if re.fullmatch(r'\s*[+-]?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?\s*', t) and _num(t) is not None:
+        if not (REQ_ID.fullmatch(t) and key == 'id') and re.fullmatch(r'\s*[+-]?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?\s*', t) and _num(t) is not None:
             if self._keep(key, _int(t), money): return t
             self._gone(abs(_num(t)), key=key); return MASK
         return self.acct_text(t, amts)

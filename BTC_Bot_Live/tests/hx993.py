@@ -34,7 +34,7 @@ class Env:
             class _Api:
                 expire_mode = None
                 def orders(self, *a, **k): return []
-            api = _Api(); gtd = None
+            api = _Api(); gtd = None; account = 'spot'          # (account: _scan_external asks for the finished orders of an account; without it the list was never read here)
 
             def __init__(s, *a, **k):
                 LB.SimVenue.__init__(s, *a, **k); s.pend_cancel = []; s.cancel_fail = 0; s.cancels = []
