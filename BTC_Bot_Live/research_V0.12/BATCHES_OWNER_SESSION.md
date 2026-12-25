@@ -111,3 +111,25 @@ Written on synthetic data only, checked by a second reader, repaired, checked ag
   Correction (2026-12-25, 07:30 UTC, after the run, from the independent recomputation): that yardstick came from one kind of synthetic world. With the real size and clustering of the volatility the buy at the open reads -8.7 to -12.4 bp and the buys 0.25% and 0.5% below about -9 (-2.8 to -11.1 over all frames). RESULTS.md uses these.
 - The synthetic worlds behind the counts are small samples: "0 of 30" for a bounce of 3 bp was 2 of 16 in a repeat.
 - The correction of the ratio is a change of the owner's session after the last check: one function, one test, and a dry run whose other tables are byte-identical.
+
+## DX-EX and DX-HV (decided 2026-12-25, 04:52 to 08:45 UTC; before any number of these batches was seen)
+
+Written on synthetic data only, checked by a second reader (pass, 10 minor findings), repaired and checked again by a third (pass, 7 minor findings; the owner's session repaired them). Descriptive: no pass, no money, no S3. 23 decisions; those that can move a reading:
+
+| Place | The reading that decides | Printed beside it |
+|---|---|---|
+| DX-EX, the expected cost of resting | the registered reading is the draft's formula as written, which is no mean per order; the paper twins may adopt the shortfall against the mid at the open of the hour, because it alone has one value per order and one reference for every policy (**D-V12-DX-EX-2**) | all three forms |
+| DX-EX, when an order is priced | the registered table prices at the open of a minute and is live a minute later, as B5.2 and B5.3 did. The bot's own order is the row "live", priced at the open of its first live minute; a twin copies that row (**D-V12-DX-EX-4**) | both, side by side |
+| DX-EX, B5.3 made again | when it is not 6 of 6 equal to V0.11's file, the table is not adopted until that is explained | same: yes or no |
+| DX-EX, B5.3's held-out ratio 1.070 | Bitstamp's fill rate is divided by it | both numbers |
+| DX-EX, the paired scatter of the policies | 960 pairs for each of the two prices, for the plan of the next programme; it chooses nothing (**D-V12-DX-EX-3**) | |
+| DX-HV, how long the owner waits | from the first order after a purchase to the next purchase, counted once per purchase, is told first; the time from every start of a new wait stands beside it. The clocks "one price" and "next lot" are cut by what the price does and are no forecast (**D-V12-DX-HV-2**) | the number of waits that each cut ends |
+| DX-HV, fills a day by the number of lots | N fixed from 1 to 20, open gate, 50 USD a lot | with the gate, and with the lot rule's own accounts of 1,000, 250 and 85 USD |
+| DX-HV, share of lots closed within a day, a week, a month | of the lots that could be watched for so long; a month is 30 days | Kaplan-Meier over all lots |
+
+- **D-V12-DX-EX-1, D-V12-DX-HV-1.** One counted key more for the other readings of each batch. **D-V12-DX-HV-3.** The worth of the fills at the end of their own day, for the next plan.
+- The 90% intervals are too narrow where the windows are short: on synthetic series they covered 75% to 88% for DX-EX, 70% to 89% for the fills a day of DX-HV and 60% to 82% for its lots open. The results say so.
+- The price step of a buy can lie one rounding step above the true price; on two synthetic worlds it moved up to 0.07 points of the fills of a cell (0.14 of its buys) and stays, because B5.3 has to be made again as it was.
+- **Two slips against the blinding, neither with a number of these batches.** At about 06:47 and 07:00 UTC a test of the repair ran DX-EX's fill tables on the real minutes in memory; one true/false check came out ("a window without orders and one in which no order was passed read apart"), and no number was printed, stored or seen. The tests now stop when anything asks for the real store. After the last change of the code the repairer read one published line of DX-MD (1d). Arms, windows and readings had been fixed before, and the tables of the synthetic worlds are identical before and after the repair.
+- **After the last check, before the run:** the rows of the clock "one price" by lot group now file an order under the lots held when it was placed (before: when it ended; no other number moves); the text says that every wait starts with the first order, so that the time in which no order may rest is in no clock (long for a small account), and that the 75% and 90% points of the first two clocks can hang on one fill. The label line of DX-ST says that "structural support: yes" means no random walk, not the pattern that CMR looks for.
+- A run with the option --stop-after ends with exit code 0 also when a step failed. The real path refuses that option; the harness is changed with the next programme, because a change alters the hash of every batch.
