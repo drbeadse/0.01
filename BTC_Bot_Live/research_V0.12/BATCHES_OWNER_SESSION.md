@@ -108,5 +108,6 @@ Written on synthetic data only, checked by a second reader, repaired, checked ag
 
 - **D-V12-DX-PD-4, D-V12-DX-ST-3.** One counted key more for the other readings of each batch.
 - In a world without drift or structure DX-MD's line "earned x bp a fill" reads about -10 to -15 bp (cost, half-spread, one-minute data). Only the distance from that says something about the market.
+  Correction (2026-12-25, 07:30 UTC, after the run, from the independent recomputation): that yardstick came from one kind of synthetic world. With the real size and clustering of the volatility the buy at the open reads -8.7 to -12.4 bp and the buys 0.25% and 0.5% below about -9 (-2.8 to -11.1 over all frames). RESULTS.md uses these.
 - The synthetic worlds behind the counts are small samples: "0 of 30" for a bounce of 3 bp was 2 of 16 in a repeat.
 - The correction of the ratio is a change of the owner's session after the last check: one function, one test, and a dry run whose other tables are byte-identical.

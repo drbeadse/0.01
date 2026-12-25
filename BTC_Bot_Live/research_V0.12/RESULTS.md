@@ -104,6 +104,38 @@ Two further readers computed the results again with code of their own, up to 202
 
 Their full reports: `out/again_HV.json`, `out/again_CM.json`.
 
+## DX-MD: how often a 0.5% move happens, and what a fixed 0.5% target earns. Descriptive (2026-12-25, 06:41 to 07:05 UTC)
+
+In plain words: from 2018-01-01 to 2025-12-08 a move of 0.5% was common, its size could be told beforehand by the volatility forecast, and its direction was close to a coin toss in all 15 frames. A resting buy with a fixed target 0.5% above it reached that target often and still lost a little on average, about as much as it does in a synthetic market without any structure. No pass, no fail, no proposal; the sealed year was not read.
+
+| Frame | reaches +0.5% | reaches -0.5% | up first | down first | buy at the open: target reached | mean of a filled buy |
+|---|---|---|---|---|---|---|
+| 15m | 9.5% | 10.2% | 9.0% | 9.7% | 6.0% | -10.8 bp |
+| 1h | 27.6% | 28.5% | 24.3% | 25.5% | 22.8% | -10.4 bp |
+| 4h | 54.2% | 54.7% | 41.3% | 42.4% | 49.8% | -10.1 bp |
+| 12h | 73.0% | 73.3% | 47.7% | 48.8% | 70.1% | -10.0 bp |
+| 1d | 81.7% | 81.1% | 49.0% | 50.1% | 79.7% | -11.9 bp |
+| 1w | 93.5% | 93.5% | 46.4% | 53.6% | 92.7% | -19.2 bp |
+
+"Mean of a filled buy": sold 0.5% higher or at the candle's end, 0% fee, 2 bp a side, the half-spread on a sale at the end. All start hours together; the candles of 5m to 1d overlap (1h has 69,576 separate ones, 1d 2,899).
+
+- **A high hit rate is not a profit.** At 1d four buys of five reach the target and the mean is still negative: the fifth loses more than the four earn.
+- **The loss is not taken by the market.** Worlds with the real volatility and a random direction read -8.7 to -12.4 bp in the same line. For the buy at the open up to 12h it is 4 bp of assumed cost, 0.6 to 2 bp of half-spread and 5 to 6 bp because the price at the end of the fill minute stands below the limit. What comes after the fill minute is -0.1 to +0.6 bp: nothing to earn and nothing to lose.
+- **Buying 0.25% or 0.5% below the open** reads -6.5 to -10 bp up to 1d. That is not "better": the same worlds read about -9 there. What is left, 1 to 3 bp, passes the count of 45 cells once in 2022-2025 (2h, 0.25% below) and can come from the bounce between bid and ask.
+- **Size can be told, direction cannot.** On the third of the days with the lowest forecast 1h reaches +0.5% in 11.7% of the candles, on the highest third in 46.2% (the thirds come from the whole span). Volatility and the candle's length explain 96% to 99.7% of the differences between the frames.
+- **"Up first" is below one half in every frame and in both windows,** so no frame offers a buyer the better side. "Down first" stands out in both windows only at 5m to 30m, by 1.5 to 2.5 points of the candles that moved. It describes a candle after the fact.
+- **2d, 3d and 1w are one observation, not three.** They start only at 00:00 UTC, on the same days, and name the same first move. In 2018 to 2021 the first half percent after 00:00 UTC was down on 55 of 100 days (4.2 standard errors; p 0.0006 after counting 24 start hours); from 2022 to 2025-12-08 on 52 of 100, which chance explains (p 0.98). It was noticed after the results were read. It is a description of the past and no rule; at most a column of the shadow execution lab.
+- **From 1h on real candles reach +0.5% less often than their own minutes in random order,** by up to 10 points (4h, 2018-2021) and 3 points (2022-2025). The minutes undo each other in part. Whether that is the bounce between bid and ask or a real turning back is a question for DX-PD and DX-ST.
+
+**What the text file of the run says badly** (the numbers are right; the file stays as it came out):
+- "earned -10.4 bp a fill" is a loss, and it stands there without the yardstick of a market without structure.
+- The times are estimates of what would happen if the candle did not end. "Half of the candles are up 0.5% after 3.2 h" means that they have touched it by then.
+- "Within 1h" is 28.1% at 1d and 32.4% at 2d because of the start hour, not because of the length.
+- "Right 100%" in the table of the candle's own fields is so by construction: these fields only answer when they are certain.
+- `DX-MD_fills_from_2025_07.csv`: the ratio 1.070 was measured on orders at most 10 bp from the price. For buys 25 and 50 bp below and for candles of days its use is a guess.
+
+**The independent recomputation agrees.** Another program (prices in whole cents, one scan for each start minute) gave the same 2,811 numbers of the main tables and all 510 printed ones; intervals to 0.2 points and 0.55 bp, shuffled minutes to 0.09 points. Not recomputed: the intervals and the shuffles of 12 of the 15 frames, the one-minute-later setting, the barrier formula except roughly, and the volatility forecast itself. Full report: `out/again_DX-MD.json`.
+
 ## Deviations and register
 
 - D-V12-TF0-1, D-V12-TF0-2 and the six keys of batch TF that no longer exist: see `BATCHES_OWNER_SESSION.md`. 1m is always a tie, by construction, and is not listed in `out/TF0/gate.json`; a later batch leaves it out itself.
@@ -112,3 +144,4 @@ Their full reports: `out/again_HV.json`, `out/again_CM.json`.
 - D-V12-HV-1, D-V12-HV-2 and D-V12-CM-1 to -3: see `BATCHES_OWNER_SESSION.md` and each batch's `deviations.json`. That document says that a shuffled value as large as the real one would show that a CMR result is contained in the size of the candle's net move; the case did not arise.
 - **Correction (2026-12-25), one column of `out/CM/CMD_Q3.csv`; no test, label or decision changes.** `fill_rate_times_the_ratio` multiplies the fill rate since 2025-07-01 by B5.3's held-out ratio 1.070. The ratio is the fill rate by Bitstamp's minute trade-through over the fill rate by CEX.IO's quote crossing (`research_V0.11/out/B5/B5_3_haircut.json`, "rule"), so Bitstamp's rate is too high by it and has to be divided. The right values are 0.139 (P1, 1h), 0.376 (P2, 4h) and 0.678 (P3, 1d), not 0.160, 0.431 and 0.776. The file stays as the run wrote it. The implementer of DX-EX found it; DX-MD's script had the same slip and is corrected before its run.
 - CM opened the sealed year once, under its own register line, which is closed. HV did not open it.
+- D-V12-DX-MD-1 (one counted key more, for the other settings): see `out/DX-MD/deviations.json`. DX-MD did not open the sealed year. Its recomputer, looking up the ratio 1.070, saw four averages of the sealed year that V0.11 had published; none was used.
