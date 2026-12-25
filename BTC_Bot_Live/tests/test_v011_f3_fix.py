@@ -148,12 +148,12 @@ def fx2():
     b = J.thread('reconcile', lambda: got.setdefault('reconcile', round(time.time() - t0, 2)), wait=w_, tries=0); a.join(120); b.join(120)
     rec = dict(J.jobs.get('measure28') or {})
     own = {}
-    def metered(k): c_ = time.thread_time(); units(k); own['cpu'] = time.thread_time() - c_
+    def metered(k): c_ = time.thread_time(); units(k); HLT.checkpoint(); own['cpu'] = time.thread_time() - c_      # a last look: without it a burst of processor time in the last unit is counted here and never slept off
     J2 = heavy(); J2.run('ruletest', metered, 40, exclusive=False); rec2 = dict(J2.jobs.get('ruletest') or {}); cpu = own['cpu']      # its own processor time: on a crowded machine the same work costs a run up to half as much again as another
     check(f'FX-2. jobs.research_duty 0.2 with one heavy slot: a research job in the slot runs as fast as alone ({rec.get("last_s")} s, alone {alone:.2f} s; no sleep) and the job that feeds the books '
           f'waiting {w_:.1f} s runs (the code before: it slept about 4/5 of the time in the slot and the books\' job was skipped); research beside the slot keeps the budget '
           f'({rec2.get("last_s")} s for {cpu:.2f} s of processor time, slept {rec2.get("duty_s")} s)',
-          'reconcile' in got and not (J.jobs.get('reconcile') or {}).get('skipped_busy') and not rec.get('duty_s') and (rec2.get('last_s') or 0) >= 3.5 * cpu,      # a share of 0.2: the job lasts about 5 times its processor time (on a crowded machine without a sleep)
+          'reconcile' in got and not (J.jobs.get('reconcile') or {}).get('skipped_busy') and not rec.get('duty_s') and (rec2.get('last_s') or 0) >= 4.9 * cpu - .1,      # a share of 0.2: the job lasts 5 times its processor time, whatever else runs (a rest of up to 0.05 s is not slept)
           (got, {k: rec.get(k) for k in ('last_s', 'duty_s')}, (J.jobs.get('reconcile') or {}).get('skipped_busy'), rec2.get('duty_s'), round(alone, 2), round(cpu, 2)))
     # the same rule on a clock of its own: a crowded machine stretches the wall clock and would hide a budget that does not hold
     import types
