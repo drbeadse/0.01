@@ -147,12 +147,29 @@ def fx2():
     t0 = time.time(); a = J.thread('measure28', units, 40); time.sleep(.2)
     b = J.thread('reconcile', lambda: got.setdefault('reconcile', round(time.time() - t0, 2)), wait=w_, tries=0); a.join(120); b.join(120)
     rec = dict(J.jobs.get('measure28') or {})
-    J2 = heavy(); J2.run('ruletest', units, 40, exclusive=False); rec2 = dict(J2.jobs.get('ruletest') or {})
+    own = {}
+    def metered(k): c_ = time.thread_time(); units(k); own['cpu'] = time.thread_time() - c_
+    J2 = heavy(); J2.run('ruletest', metered, 40, exclusive=False); rec2 = dict(J2.jobs.get('ruletest') or {}); cpu = own['cpu']      # its own processor time: on a crowded machine the same work costs a run up to half as much again as another
     check(f'FX-2. jobs.research_duty 0.2 with one heavy slot: a research job in the slot runs as fast as alone ({rec.get("last_s")} s, alone {alone:.2f} s; no sleep) and the job that feeds the books '
           f'waiting {w_:.1f} s runs (the code before: it slept about 4/5 of the time in the slot and the books\' job was skipped); research beside the slot keeps the budget '
           f'({rec2.get("last_s")} s for {cpu:.2f} s of processor time, slept {rec2.get("duty_s")} s)',
           'reconcile' in got and not (J.jobs.get('reconcile') or {}).get('skipped_busy') and not rec.get('duty_s') and (rec2.get('last_s') or 0) >= 3.5 * cpu,      # a share of 0.2: the job lasts about 5 times its processor time (on a crowded machine without a sleep)
           (got, {k: rec.get(k) for k in ('last_s', 'duty_s')}, (J.jobs.get('reconcile') or {}).get('skipped_busy'), rec2.get('duty_s'), round(alone, 2), round(cpu, 2)))
+    # the same rule on a clock of its own: a crowded machine stretches the wall clock and would hide a budget that does not hold
+    import types
+    ck = types.SimpleNamespace(cpu=0., wall=0., slept=0.); real_ = HLT.time
+    class Clock:
+        def __getattr__(self, k): return getattr(real_, k)
+        def thread_time(self): return ck.cpu
+        def monotonic(self): return ck.wall
+        def sleep(self, s_): ck.wall += s_; ck.slept += s_
+    def fake(k):
+        for _ in range(k): HLT.checkpoint(); ck.cpu += .04; ck.wall += .05
+        HLT.checkpoint()
+    gate('idle', duty=.2); HLT.time = Clock()
+    try: heavy().run('ruletest', fake, 40, exclusive=False)
+    finally: HLT.time = real_
+    check(f'FX-2b. the same on a simulated clock: {ck.cpu:.2f} s of processor time at a share of 0.2 take {ck.wall:.2f} s (8.00 s, of which {ck.slept:.2f} s asleep)', abs(ck.cpu - 1.6) < 1e-6 and 7.95 <= ck.wall <= 8.05, vars(ck))
     gate('idle')
 
 
