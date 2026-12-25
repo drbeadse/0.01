@@ -281,8 +281,8 @@ class Guardian:
 
     def tripwire(self):
         """V0.11 stage 2 (S2D, X7 S3; enforce.security): the guardian's own look at every sub-account the key can see (its own reader and its own
-        list): money or orders outside BTC and USD. A record in state/guardian.jsonl; the phone is told, at most once an hour for each asset, only
-        when the engine has not told about it in that hour (the engine is down, or did not see it). It stops nothing: the HALTED of an attested account waits for the enforced states (C9a)."""
+        list): money or orders outside BTC and USD. A record in state/guardian.jsonl; the phone is told, at most once an hour for each asset. What it
+        sees within an hour of the engine's own message waits (V0.11 S2D second fix round), and is told afterwards unless the engine told the same. It stops nothing: the HALTED of an attested account waits for the enforced states (C9a)."""
         import policy as PL, security as SEC
         conf = self._conf()
         if PL.mode(conf.get('enforce'), 'security') == 'off': return None
@@ -293,11 +293,11 @@ class Guardian:
             try:
                 k = json.load(open(kf, encoding='utf-8')); seen, orders = SEC.read_all(self._api(k['key'], k['secret']), k['account_id'], now, T.since(name, now))
             except Exception as e: self._rec(ev='trip_error', acct=name, error=type(e).__name__); continue
-            for r in T.look(name, seen, orders, now, fee_ccy=(conf.get('ops') or {}).get('fee_currencies') or []):
+            try: eng = json.load(open(os.path.join(self.home, 'state', 'security_trip_engine.json'), encoding='utf-8')).get(name) or {}
+            except Exception: eng = {}
+            for r in T.look(name, seen, orders, now, fee_ccy=(conf.get('ops') or {}).get('fee_currencies') or [], eng=eng):
                 out.append(dict(r, acct=name)); self._rec(ev='trip', acct=name, level=r['level'], asset=r['asset'], what=r['what'], would='halt' if r['level'] == 'halt' else None)
-                try: eng = (json.load(open(os.path.join(self.home, 'state', 'security_trip_engine.json'), encoding='utf-8')).get(name) or {}).get('msg') or {}
-                except Exception: eng = {}
-                if r.get('tell') and not (r['asset'] and 0 <= now - float(eng.get(r['asset']) or 0) < SEC.MSG_S): self._tg(SEC.trip_text(name, r))      # the engine told about this asset within the hour: not twice
+                if r.get('tell'): self._tg(SEC.trip_text(name, r))
         return out
 
     def _outbox_on(self, c):

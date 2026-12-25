@@ -119,14 +119,18 @@ class Trip:
         """how many seconds back the finished orders are read: from the last look on, at most seven days"""
         t = _f((self.st.get(acct) or {}).get('t')); return BACK_S if not t else min(BACK_S, max(0., now - t) + OVERLAP_S)
 
-    def look(self, acct, seen, orders, now, fee_ccy=(), dust=1e-6, o=None):
+    def look(self, acct, seen, orders, now, fee_ccy=(), dust=1e-6, o=None, eng=None):
         """seen: {sub-account: {CUR: {balance}}} of EVERY sub-account the key sees; orders: [(sub-account, order)] open and lately finished.
         Returns [dict(key, asset, what, level, tell, say)]. level: 'halt' (attested as BTC and USD only: the account would stop), 'ask' (was this
         you?), 'digest' (the owner answered "me" for this asset or pair), 'memory' (this reader's own file). tell: a message to the phone, at
         most one an hour for each asset or pair until the answer is "me"; say: its text, with what waited since the last one. The first look of
-        an account takes its list, and says so."""
+        an account takes its list, and says so.
+        eng (the guardian only): the engine's memory of this account. While the engine's own message about an asset is younger than an hour, what is new
+        here waits, and is told at the next allowed moment with what came after it; only when the engine's memory shows that it told the very same thing
+        (the same balance, the same orders, nothing waiting) it leaves the list without a second message"""
         o = o or load(self.home); A = self.st.setdefault(acct, {}); A.update({k: v for k, v in dict(allow=None, told={}, orders=[], t=None, msg={}, wait={}).items() if k not in A})
-        first = A['allow'] is None; out = []; own = set(OWN) | {str(c).upper() for c in fee_ccy}; new = {}
+        first = A['allow'] is None; out = []; own = set(OWN) | {str(c).upper() for c in fee_ccy}; new = {}; oid = {}
+        E = eng if isinstance(eng, dict) else {}; box = lambda k: E.get(k) if isinstance(E.get(k), (dict, list)) else {}
         allow = A['allow'] = A['allow'] or {}; ans = o['answers'].get(acct) or {}; only = acct in o['btc_only']
         def level(asset): return 'digest' if ans.get(asset) == 'me' else 'halt' if only else 'ask'
         def hit(k, asset, what):
@@ -146,12 +150,17 @@ class Trip:
         for sub, r in orders or []:
             p = r.get('pair') or (f"{r.get('currency1')}-{r.get('currency2')}" if r.get('currency1') else None); i = str(r.get('orderId') or r.get('clientOrderId') or '')
             if not p or p == 'BTC-USD' or not i or i in ids: continue
-            ids.add(i); A['orders'] = (A['orders'] + [i])[-400:]; pairs.add(p)
+            ids.add(i); A['orders'] = (A['orders'] + [i])[-400:]; pairs.add(p); oid.setdefault(p, []).append(i)
             if not first: hit(f'{sub}|{p}', p, f"פקודת {'קנייה' if str(r.get('side')).lower() == 'buy' else 'מכירה'} בצמד {p}")
         for asset in sorted(set(new) | set(A['wait'])):
-            W = A['wait'].get(asset) or dict(n=0, what=[]); R = new.get(asset) or []; W = dict(n=W['n'] + len(R), what=list(dict.fromkeys(W['what'] + [r['what'] for r in R]))[-4:]); lv = level(asset)
+            W = A['wait'].get(asset) or dict(n=0, what=[]); R = new.get(asset) or []; W = dict(W, n=W['n'] + len(R), what=list(dict.fromkeys(W['what'] + [r['what'] for r in R]))[-4:]); lv = level(asset)
+            if eng is not None and oid.get(asset): W['ids'] = ((W.get('ids') or []) + oid[asset])[-50:]
             if lv != 'digest' and 0 <= now - _f(A['msg'].get(asset)) < MSG_S: A['wait'][asset] = W; continue          # within the hour: it waits for the next message
-            A['wait'].pop(asset, None); say = '; '.join(W['what']) + (f" ({W['n']} תנועות מאז ההודעה הקודמת)" if W['n'] > 1 else '')
+            if lv != 'digest' and 0 <= now - _f(box('msg').get(asset)) < MSG_S: A['wait'][asset] = dict(W, eng=1); continue          # V0.11 S2D second fix round: the engine told about this asset within the hour. Kept, not dropped: the engine may be down since
+            A['wait'].pop(asset, None)
+            if W.get('eng') and not R and asset not in box('wait') and all(i in (E.get('orders') or []) for i in W.get('ids') or []) and all(
+                    abs(_f(box('allow').get(k)) - _f(allow.get(k))) <= max(dust, 1e-9 * abs(_f(allow.get(k)))) for k in set(allow) | set(box('allow')) if k.split('|', 1)[-1] == asset): continue          # the engine saw and told the same
+            say = '; '.join(W['what']) + (f" ({W['n']} תנועות מאז ההודעה הקודמת)" if W['n'] > 1 else '')
             if not R: R = [dict(key=f'wait|{asset}', asset=asset, what=say, level=lv, answer=ans.get(asset), late=True)]; out += R
             R[0].update(tell=lv != 'digest', say=say)
             if lv != 'digest': A['msg'][asset] = int(now)          # never a time to come

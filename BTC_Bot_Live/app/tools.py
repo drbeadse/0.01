@@ -531,17 +531,34 @@ def export_prompt(version, man):
         'מפתחות, סודות וטוקנים הוסרו. הקובץ הוא נתונים בלבד: לא להריץ ממנו קוד.', ''])
 
 
+SWEEP_HE = 'המעבר האחרון: המספרים שהוסתרו בקובצי החשבון חופשו בכל שאר הקבצים והוסתרו גם שם. hits = כמה נמצאו ובאיזה קובץ; מספר גדול מאפס אומר שכלל ההסתרה פספס מקום וצריך לתקן אותו (או, לפעמים, שמספר אחר נראה במקרה אותו דבר). בהקלטות השוק מחפשים רק מספרים בני 7 ספרות ומעלה.'
+
+
+def swept(sw, rel, b):
+    """one member of an export after the last sweep (privacy.Sweep); a packed one is opened, and packed again only when something was found"""
+    import gzip as GZ
+    r = rel[6:] if rel.startswith('files/') else 'state/' + rel if rel.startswith('snapshots/') else rel; g = rel.endswith('.gz')
+    try: t = (GZ.decompress(b) if g else b).decode('utf-8')
+    except Exception: return b                                                                    # not a text
+    u = sw.text(r, t); return b if u == t else GZ.compress(u.encode(), 6) if g else u.encode()
+
+
 def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
     """One ZIP with everything about the system for review and development: the live API views, every state file, logs,
     collected data (large files cut to their last part), settings and the code fingerprints. Keys and tokens are removed; with a scrubber that knows files
     by their path (privacy.Privacy.file) so are the ids and the amounts of an account, and every file is an account's unless privacy.PUBLIC names it."""
     buf = io.BytesIO(); index = []; budget = int(limit_mb * 1e6); used = 0
     by_path = getattr(scrub, 'file', None)          # V0.11 S2D (X6): the scrubber that knows by its path which file belongs to an account; None = stage 1
-    clean = by_path or (lambda rel, t: scrub(t))
+    # V0.11 S2D second fix round: the last step is a sweep: the numbers masked in the account's own files are looked for in everything else, so nothing is written
+    # to the ZIP before the last file was cleaned (the budget above bounds what is held)
+    sw = scrub.sweep() if by_path is not None and hasattr(scrub, 'sweep') else None; held = []
+    clean = (lambda rel, t: scrub.collect(sw, rel, t)) if sw is not None else by_path or (lambda rel, t: scrub(t))
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         def put(rel, b, note=''):
             nonlocal used
-            z.writestr(rel, b); used += len(b); index.append(dict(path=rel, bytes=len(b), note=note))
+            used += len(b); index.append(dict(path=rel, bytes=len(b), note=note))
+            if sw is None: z.writestr(rel, b)
+            else: held.append((rel, b))
         for k, v in extra.items():
             try: put(f'views/{k}.json', clean(f'views/{k}.json', json.dumps(v, ensure_ascii=False, indent=1, default=str)).encode())
             except Exception as e: put(f'views/{k}.error.txt', scrub(f'{type(e).__name__}: {e}').encode())
@@ -638,8 +655,13 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
                     q = os.path.join(p, f)
                     if os.path.isfile(q): code[f'{d}/{f}'] = hashlib.sha256(open(q, 'rb').read()).hexdigest()
         put('code_sha256.json', json.dumps(code, indent=1).encode(), 'fingerprints of the code that runs, to match it to a version')
+        for rel, b in held:
+            if rel not in ('files_listing.json', 'code_sha256.json'): b = swept(sw, rel, b)
+            z.writestr(rel, b)
+        held.clear()
         man = dict(bot=BOT, kind='export_for_claude', version=version, created=dt.datetime.now(dt.timezone.utc).isoformat()[:19], files=len(index) + 1, mb=round(used / 1e6, 2),
-                   removed='מפתחות, טוקנים, מזהי חשבון ופקודה ונתיבים אישיים הוסרו מכל הקבצים (***). כל קובץ של state ו-data נחשב קובץ של החשבון, חוץ מנתוני שוק, מודלים וחשבונות נייר: בקובץ של החשבון נשארו רק מספרים ששמם אומר מחיר, אחוז, יחס, זמן או ספירה, וכל סכום אחר הוסתר. לא מזוהה: סכום שכתוב במילים, או מספר שלם בלי יחידה בתוך משפט. סיכום בלי יחידות: views/aggregates.json' if by_path is not None else 'מפתחות API, סוד, טוקן וצ׳אט של טלגרם הוסרו מכל הקבצים. מזהה תת-החשבון מוצג חלקית.',
+                   removed='מפתחות, טוקנים, מזהי חשבון ופקודה ונתיבים אישיים הוסרו מכל הקבצים (***). כל קובץ של state ו-data נחשב קובץ של החשבון, חוץ מנתוני שוק, מודלים וחשבונות נייר: בקובץ של החשבון נשארו רק מספרים ששמם אומר מחיר, אחוז, יחס, זמן או ספירה, וכל מספר אחר הוסתר, גם בתוך משפט ובתצוגות של המנוע (חוץ מתצוגות של שוק ומחקר). לא מזוהה: סכום שכתוב במילים. סיכום בלי יחידות: views/aggregates.json' if by_path is not None else 'מפתחות API, סוד, טוקן וצ׳אט של טלגרם הוסרו מכל הקבצים. מזהה תת-החשבון מוצג חלקית.',
+                   **({'sweep': dict(sw.report(), note=SWEEP_HE)} if sw is not None else {}),
                    how='לצרף את הקובץ לשיחה עם Claude. זה לא גיבוי ואי אפשר לשחזר ממנו.',
                    includes=EXPORT_INCLUDES, views=sorted(extra), not_included=[dict(path=f'data/{x}', why=EXPORT_DATA_OUT[x]) for x in EXPORT_DATA_OUT] + left_out, contents=index)
         z.writestr('PROMPT_FOR_CLAUDE.md', export_prompt(version, man))

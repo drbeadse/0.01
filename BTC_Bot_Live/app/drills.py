@@ -224,25 +224,29 @@ def offsite(home, dest, now=None, every_days=7., clean=None):
         if os.path.realpath(dest).startswith(os.path.realpath(home)): r['why'] = 'התיקייה בתוך תיקיית הבוט: זה לא עותק מחוץ למחשב'; return record(home, r)
         name = f"offsite_{r['day']}.zip"; tmp = os.path.join(dest, name + '.part'); left = n_clean = 0
         with zipfile.ZipFile(src) as z, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as w:
+            sw = P.sweep()                                 # V0.11 S2D second fix round: the numbers of the accounts' books (in memory, and in the backup itself) are looked for in every member that is cleaned
+            for m in z.namelist():
+                if PRV.ACCT_DIR.match(m) and m.endswith('/state.json'): P.collect(sw, m, z.read(m).decode('utf-8', 'replace'))
             for m in z.namelist():
                 if m == 'backup_manifest.json': continue
                 way = PRV.way(m)
                 if way == 'copy':
                     with z.open(m) as a, w.open(m, 'w') as b: shutil.copyfileobj(a, b, 1 << 20)
                     continue
-                c = P.pack(m, z.read(m)) if way == 'clean' and z.getinfo(m).file_size <= OFFSITE_MB * 1e6 else None
+                c = P.pack(m, z.read(m), sw) if way == 'clean' and z.getinfo(m).file_size <= OFFSITE_MB * 1e6 else None
                 if c is None: left += 1; continue
                 own = PRV.is_account(m); n_clean += own; w.writestr(('cleaned/' if own else '') + m, c)
             try: man = json.loads(z.read('backup_manifest.json'))
             except Exception: man = {}
             for k in ('key_fp', 'folders', 'left_out'): man.pop(k, None)
+            man['sweep'] = sw.report()
             man.update(offsite=True, include_keys=False, note='העותק השבועי לדיסק אחר: בלי מפתחות, בלי הגדרות אישיות ובלי תיקיות החשבונות. קובצי החשבון שנשארו עברו ניקוי ונמצאים תחת cleaned/ לקריאה בלבד; שחזור לוקח רק את השאר (נתוני שוק, מודלים וחשבונות הנייר) ולא מוחק דבר.')
             w.writestr('backup_manifest.json', json.dumps(man, ensure_ascii=False, indent=1))
         with zipfile.ZipFile(tmp) as w:
             if w.testzip(): raise RuntimeError('the copy does not open')
         os.replace(tmp, os.path.join(dest, name)); old = sorted(f for f in os.listdir(dest) if f.startswith('offsite_') and f.endswith('.zip'))
         for f in old[:-8]: os.remove(os.path.join(dest, f))
-        r.update(ok=True, file=name, left_out=left, cleaned=n_clean)
+        r.update(ok=True, file=name, left_out=left, cleaned=n_clean, swept=sum(sw.files.values()))
     except Exception as e:
         r['why'] = f'{type(e).__name__}: {str(e)[:120]}'
         if tmp and os.path.exists(tmp):

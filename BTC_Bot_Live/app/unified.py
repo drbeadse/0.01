@@ -262,7 +262,13 @@ def zip_bytes(home, snap, scrub=None, extra_files=('CHANGELOG.txt', 'KNOWN_LIMIT
     """the snapshot as one ZIP: the check first, then every view in its own file, the summaries of the parts of 9.9.24 and the
     documents. Small on purpose: the folders are listed in the check with their sizes, and the full files are in the export for Claude."""
     sc = scrub or (lambda s: s); buf = io.BytesIO(); sf = getattr(scrub, 'file', None) or (lambda rel, s: sc(s))      # V0.11 S2D (X6): by the path, when the engine's scrubber knows it
-    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+    # V0.11 S2D second fix round: every text is held until the last one was cleaned, and swept with the numbers masked in the account's own files (privacy.Sweep)
+    sw = scrub.sweep() if hasattr(scrub, 'file') and hasattr(scrub, 'sweep') else None; held = []
+    if sw is not None: sf = lambda rel, s: scrub.collect(sw, rel, s)
+    class Held:
+        def writestr(self, n, s): held.append((n, s))
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zz:
+        z = zz if sw is None else Held()
         # V0.11 S2D fix round (X6): the check itself (names of pages, routes and files, and how many there are) holds no amount: its counts stay
         J = lambda x: json.dumps(x, ensure_ascii=False, indent=1, default=str); top = {k: v for k, v in snap.items() if k not in ('views', 'completeness')}
         try: z.writestr('UNIFIED_SNAPSHOT.json', J(dict(json.loads(sf('views/unified.json', J(top))), completeness=json.loads(sc(J(snap.get('completeness') or {}))))))
@@ -288,6 +294,8 @@ def zip_bytes(home, snap, scrub=None, extra_files=('CHANGELOG.txt', 'KNOWN_LIMIT
             if os.path.isfile(p):
                 try: z.writestr('files/' + rel, sc(open(p, encoding='utf-8', errors='replace').read()))
                 except Exception: pass
+        for n, s in held: zz.writestr(n, sw.text(n[6:] if n.startswith(('parts/', 'files/')) else n, s))
+        if sw is not None: import tools as TL; zz.writestr('SWEEP.json', json.dumps(dict(sw.report(), note=TL.SWEEP_HE), ensure_ascii=False, indent=1))
     return buf.getvalue()
 
 

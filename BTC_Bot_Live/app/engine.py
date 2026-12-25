@@ -338,7 +338,13 @@ def _prv_amounts():
             if isinstance(x_,dict): out_+=[x_.get(k_) for k_ in ('total','free','hold')]
         out_+=[(b_.status or {}).get('equity'),b_.st.get('start_equity'),(b_.st.get('core') or {}).get('btc')]
     return out_
-PRV=PRVM.Privacy(HOME,known=_prv_known,amounts=_prv_amounts,price=lambda: S.get('price'),on=lambda: EN('privacy')!='off')
+def _prv_books():
+    """V0.11 S2D second fix round (X6): the accounts' own books in memory, for the last sweep of what leaves (privacy.Sweep). Read only"""
+    out_=[]
+    for b_ in list((globals().get('ACCTS') or {}).values()): out_.append(dict(st=b_.st,status=b_.status,last_bal=getattr(b_,'last_bal',None)))
+    for m_ in list((globals().get('MARG') or {}).values()): out_.append(dict(st=m_.st,status=m_.status))
+    return out_
+PRV=PRVM.Privacy(HOME,known=_prv_known,amounts=_prv_amounts,price=lambda: S.get('price'),on=lambda: EN('privacy')!='off',books=_prv_books)
 TL.PRIVACY_ON=lambda: EN('privacy')!='off'
 def log(*a):
     s_=PRV.line(dt.datetime.now().strftime('%H:%M:%S')+' '+' '.join(str(x) for x in a)); print(s_,flush=True); LOGQ.append(s_)      # V0.11 S2D (X6): every line, whatever it says about itself
@@ -4699,7 +4705,7 @@ def agg_view():
     for n_,b_ in list(ACCTS.items()):
         try:
             s_=b_.status or {}; eq_=float(s_.get('equity') or 0); px_=float(S.get('price') or 0); sh_=lambda q_: None if not eq_ or not px_ else round(float(q_ or 0)*px_/eq_,2)
-            out_.append(dict(account=len(out_)+1,mode=b_.st.get('mode'),exposure=sh_((b_.st.get('core') or {}).get('btc')),harvest=sh_(sum(float(l_.get('q') or 0) for l_ in (((b_.st.get('harvest') or {}).get('real') or {}).get('lots') or []))),
+            out_.append(dict(account=len(out_)+1,mode=b_.st.get('mode'),exposure=sh_((b_.st.get('core') or {}).get('btc')),harvest_share=sh_(sum(float(l_.get('q') or 0) for l_ in (((b_.st.get('harvest') or {}).get('real') or {}).get('lots') or []))),
                              pnl_pct=None if s_.get('pnl_pct') is None else round(float(s_['pnl_pct']),1),orders=len(b_.st.get('orders') or {}),halts=[h_.get('kind') for h_ in (b_.st.get('halts') or [])],pauses=sorted(b_.st.get('pauses') or {})))
         except Exception: out_.append(dict(account=len(out_)+1,error=True))
     return dict(accounts=out_,note='יחסים, אחוזים ומספרי פריטים בלבד')
@@ -5793,13 +5799,13 @@ def ai_ctx():
     try: d99['news']=[{k_:r_.get(k_) for k_ in (('t','source','he','severity') if EN('security')!='off' else ('t','source','he','severity','title'))} for r_ in NEWS.recent(12)]      # V0.11 S2D (X7 S11): the kind, the severity, the source and the time; a title is outside text
         # V0.03: the news, context only
     except Exception: d99['news']=None
-    if EN('privacy')!='off': acc,hv,fut,pm_=(PRV.walk(x_,acct=True) if isinstance(x_,(dict,list)) else x_ for x_ in (acc,hv,fut,pm_))      # V0.11 S2D (X6): no amounts of the account go to a brain outside this computer; percents and states do
-    return dict(consensus=cn_,market=mk,plan=pl,forecasts=fc,research=res,families=fam,account=acc,harvest=hv,engine9=e9,rulebook=bk,events=ev_,registry=REG.digest(),future=fut,errors=er_,portfolio=pm_,steps=st_,
-                horizons=hz_,horizons_lines=hz_lines,dvol_bands=dvb_,ranking=rk_,**d99)
+    if EN('privacy')!='off': acc,hv,fut,pm_=(PRV.clean(x_) if isinstance(x_,(dict,list)) else x_ for x_ in (acc,hv,fut,pm_))      # V0.11 S2D (X6): no amounts of the account go to a brain outside this computer; percents and states do
+    return scrub_ai('brain',dict(consensus=cn_,market=mk,plan=pl,forecasts=fc,research=res,families=fam,account=acc,harvest=hv,engine9=e9,rulebook=bk,events=ev_,registry=REG.digest(),future=fut,errors=er_,portfolio=pm_,steps=st_,
+                horizons=hz_,horizons_lines=hz_lines,dvol_bands=dvb_,ranking=rk_,**d99),None)          # V0.11 S2D second fix round: and the last sweep
 def ai_decide(force=False):
     px=float(S.get('price') or 0)
     if not px: return {'ok':False,'error':'אין מחיר עדיין'}
-    r=AIB.decide(ai_ctx(),px,force=force,local_fn=LBR.decide,tool_fn=ai_tool)
+    r=AIB.decide(ai_ctx(),px,force=force,local_fn=LBR.decide,tool_fn=ai_tool_out)
     if r.get('ok'):                                            # 9.1: a decision far from an active rule of the rule book is flagged
         bad=[b_['name'] for b_ in AIB.st.get('book',[]) if (b_.get('now') or {}).get('active') and abs(r['decision']['exposure']-b_['now']['exposure'])>.25]
         if bad: r['decision']['contradicts']=bad; AIB.save()
@@ -5982,6 +5988,10 @@ def ai_tool(name,inp):
         except Exception: pass
         return dict(counts_last_3_months=cnt,last=last)
     return dict(error='אין כלי כזה')
+def ai_tool_out(name,inp):
+    """V0.11 S2D second fix round (X6): ai_tool for a cloud model: the answer of a tool that reads an account is cleaned like an account's file, and every
+    answer is swept (the page's own button runs ai_tool itself: its answer stays on this computer)"""
+    return scrub_ai('aitool_'+str(name),ai_tool(name,inp),name not in PRVM.TOOL_PUBLIC)
 def v7_frame(r7=None):
     """V7's days with the day's prices, in the shape of the research files (o, h, c, value, target in %, short in BTC)."""
     r7=r7 or CUR.get('r7'); pr=CUR.get('pr')
@@ -7105,11 +7115,13 @@ def _brief(x_,n_=1500):
 def aisuper_dossier():
     """V0.06: what the supervisor reads, built from the bot's own records only (no keys, no account ids, no personal data)"""
     D_=dict(version=PKG,made=time.strftime('%Y-%m-%d %H:%M',time.gmtime()))
-    def put(k_,fn_,n_=2500):
-        try: D_[k_]=_brief(fn_(),n_)
+    def put(k_,fn_,n_=2500,clean_=scrub_ai):
+        try: D_[k_]=_brief(clean_('dossier_'+k_,fn_()),n_)          # V0.11 S2D second fix round (X6): no amount of the account goes to a cloud AI; percents, ratios and states do
         except Exception as e_: D_[k_]=f'לא נקרא: {type(e_).__name__}'
     put('rating',lambda: {k_:v_ for k_,v_ in (goal_view() or {}).items() if k_ in ('total','areas','real','infra','why','t_vs_v7','t_vs_v7_raw')},3000)
-    put('capital',lambda: {k_:v_ for k_,v_ in capital_view().items() if k_!='text'})
+    def capital_():          # the account's value is the one amount the supervisor is given (its prompt points at capital.equity, S2A); every other one is masked
+        v_={k_:v_ for k_,v_ in capital_view().items() if k_!='text'}; c_=scrub_ai('dossier_capital',v_); return dict(c_,**{k_:v_[k_] for k_ in ('equity','cliff','good') if k_ in v_})
+    put('capital',capital_,clean_=lambda n_,x_: x_)
     put('attribution',lambda: (attrib_view() or {}).get('windows') or attrib_view(),2500)
     put('costs_week',lambda: (costs_week_view() or {}).get('report'),2000)
     put('slo',lambda: (slo_view() or {}).get('rows',[])[-7:],1500)
@@ -7360,7 +7372,7 @@ def aisuper_tool(name,inp):
         sw_=safety_switches_view(); out=dict(changed=sw_.get('changed'),governance=gov_view(),frozen=[x_['key'] for x_ in frozen_view()['items'] if x_['frozen']],overrides=_jl_tail(f'{HOME}/state/overrides.jsonl',30)[-20:])
     elif name=='research_registry': out=ai_tool('research',dict(query=str(inp.get('query') or '')[:120]))
     else: out=dict(error='כלי לא מוכר')
-    try: return json.loads(scrub_file(f'views/tool_{name}.json',json.dumps(out,ensure_ascii=False,default=str)) if name not in ('data_health','trials_register','loop_family','research_registry') else scrub(json.dumps(out,ensure_ascii=False,default=str)))      # V0.11 S2D fix round (X6): what a tool reads from the account's records is cleaned like an account's file
+    try: return json.loads(scrub(json.dumps(out,ensure_ascii=False,default=str))) if EN('privacy')=='off' else scrub_ai('tool_'+name,out,name not in ('data_health','trials_register','loop_family','research_registry'))      # V0.11 S2D fix round (X6): what a tool reads from the account's records is cleaned like an account's file
     except Exception: return dict(error='התוצאה לא נקראה')
 LOGX={'off':None}
 def log_new_problems():
@@ -7379,7 +7391,7 @@ def log_new_problems():
         k_=x_[20:120]
         if k_ in seen_: continue
         seen_.add(k_); out_.append(x_)
-    return [scrub_file('state/engine.log',x_) for x_ in out_[-80:]]
+    return [scrub_v1(x_) if EN('privacy')=='off' else prv_leave('state/engine.log',x_) for x_ in out_[-80:]]
 def costs_week_view():
     b_=ACCTS.get('main') or LVB
     if not b_: return dict(ok=False,why='אין חשבון')
@@ -8363,8 +8375,18 @@ def scrub_v1(t):
 def scrubber():
     """scrub for a whole export: with enforce.privacy on it also knows, by its path, which file belongs to an account"""
     f_=lambda t_: scrub(t_)
-    if EN('privacy')!='off': f_.file=scrub_file
+    if EN('privacy')!='off': f_.file=scrub_file; f_.sweep=PRV.sweep; f_.collect=PRV.collect          # V0.11 S2D second fix round: and the last sweep of the whole export
     return f_
+def prv_leave(rel_,t_,acct_=True):
+    """V0.11 S2D second fix round (X6): one text on its way out by itself, cleaned and swept; a number that only the sweep caught is a line in the log"""
+    n_=PRV.n['swept']; t_=PRV.leave(rel_,t_,acct=acct_)
+    if PRV.n['swept']>n_: log('privacy sweep',rel_,PRV.n['swept']-n_)
+    return t_
+def scrub_ai(name_,x_,acct_=True):
+    """a value on its way to a cloud AI (the supervisor's file and tools, the brain's facts and tools): cleaned as an account's file (acct_: True; False: a text
+    of no account; None: it was cleaned already) and swept. enforce.privacy off: as it is"""
+    if EN('privacy')=='off': return x_
+    t_=json.dumps(x_,ensure_ascii=False,default=str); u_=prv_leave(f'views/{name_}.json',t_,acct_); return x_ if u_==t_ else json.loads(u_)
 def selfcheck_now():
     """one self-check (selfcheck_loop runs it every 10 minutes)"""
     s_=snapshot(); s_['telegram']=bool(conf.get('telegram_token') and conf.get('telegram_chat_id')); s_['uptime']=OPS.uptime(HOME); s_['keep_awake']=KA[0]; s_['clock_offset_s']=clock_offset()
@@ -9551,7 +9573,7 @@ class H(BaseHTTPRequestHandler):
                 s_=snapshot(); [s_.pop(k,None) for k in ('history','ranges','plan','scoreboard','self_review')]
                 if LVB is not None: s_['live']={k_:v_ for k_,v_ in (LVB.status or {}).items() if k_ not in ('keys',)}
                 o=dict(created=dt.datetime.now(dt.timezone.utc).isoformat()[:19],system=sysinfo(),state=s_)
-                b=scrub_file('views/diagnostics.json',json.dumps(jclean(o),ensure_ascii=False,indent=1,allow_nan=False,default=lambda x:x.item() if hasattr(x,'item') else str(x))).encode()      # V0.11 S2D fix round (X6): the account's part inside it too
+                b=(scrub_v1 if EN('privacy')=='off' else lambda t_: prv_leave('views/diagnostics.json',t_))(json.dumps(jclean(o),ensure_ascii=False,indent=1,allow_nan=False,default=lambda x:x.item() if hasattr(x,'item') else str(x))).encode()      # V0.11 S2D fix round (X6): the account's part inside it too
                 return self.send_(b,jt,{'Content-Disposition':f'attachment; filename="btc_bot_diagnostics_{dt.datetime.now().strftime("%Y%m%d_%H%M")}.json"'})
             if self.path.startswith('/api/orders'): return self.send_(J(orders_view()),jt)
             if self.path.startswith('/api/perf'): return self.send_(J(perf()),jt)
