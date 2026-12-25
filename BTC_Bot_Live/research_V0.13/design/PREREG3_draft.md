@@ -65,7 +65,7 @@ Every reading that can lead to a verdict or a proposal happens only on the grid 
 
 ### 2.4 Fees
 
-- Maker 0% (measured on balance-checked fills). Taker 0.25% (declared, **not measured**). The 0.25% binds. Every lab table is also printed at 0%.
+- Maker 0% (measured on balance-checked fills). Taker 0.25% (declared, **not measured**). The 0.25% binds. Every lab table is also printed at 0%. **Correction (2026-12-25):** "not measured" was too strong. Two deliberate test orders of an earlier version crossed the market, the exchange reported no fee for either, and the balance around them fits a fee of zero (indirect). The bot's own rule (two crossing fills checked by the present code) is not met yet and the exchange still declares 0.25%, so 0.25% goes on binding and nothing in this design changes.
 - **If the taker fee is measured later (P0-E2):** in the lab the cost is linear in the fee, and a verdict already needs the same sign at 0% and at 0.25%. So any measured fee between them changes nothing. A measured fee above 0.25% closes the lab's record. In the gate the fee is fixed for the life of the record; a measured fee is shown beside it. In the lost-money account the row "fee" always shows what was really charged.
 
 ### 2.5 Error budget and register

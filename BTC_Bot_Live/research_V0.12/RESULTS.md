@@ -136,6 +136,41 @@ In plain words: from 2018-01-01 to 2025-12-08 a move of 0.5% was common, its siz
 
 **The independent recomputation agrees.** Another program (prices in whole cents, one scan for each start minute) gave the same 2,811 numbers of the main tables and all 510 printed ones; intervals to 0.2 points and 0.55 bp, shuffled minutes to 0.09 points. Not recomputed: the intervals and the shuffles of 12 of the 15 frames, the one-minute-later setting, the barrier formula except roughly, and the volatility forecast itself. Full report: `out/again_DX-MD.json`.
 
+## DX-EX: how an order that rests on CEX.IO fills, and what resting costs. Descriptive (2026-12-25, 08:53 UTC)
+
+In plain words: at the end of the data (July to 2025-12-08) an order that rested at the quote was filled within an hour in about four cases of five and within a day in 96 of 100. Whether resting pays depends on one number, the fee of an order that crosses: above about 6 bp resting is cheaper, at zero trading at once is cheaper. No pass, no fail, no proposal; the sealed year was not read. It is a simulation on quotes; no real fill was used.
+
+The order at the quote that is live at once and lies still, window held (2025-07-01 to 2025-12-08), before any fee:
+
+| Rests for | filled, when the quote has to go through the price | filled, by Bitstamp's trades | resting costs | trading at once costs | taker fee at which both cost the same |
+|---|---|---|---|---|---|
+| 5m | 39.4% | 63.1% | 2.8 bp | 1.3 bp | 3.9 bp |
+| 15m | 60.1% | 77.6% | 4.4 bp | 1.3 bp | 5.1 bp |
+| 1h | 78.1% (76.2 to 80.0) | 88.2% | 5.8 bp (5.4 to 6.4) | 1.3 bp | 5.8 bp (5.1 to 6.5) |
+| 4h | 89.0% | 94.0% | 6.8 bp | 1.3 bp | 6.1 bp |
+| 1d | 96.0% (95.5 to 96.5) | 97.7% | 6.9 bp (5.7 to 8.2) | 1.3 bp | 5.8 bp (4.4 to 7.4) |
+
+"Resting costs" = the price paid against the mid at the decision; what did not fill crosses at the end. The last column is the recomputer's, from the registered numbers; by Bitstamp's looser rule it is 0.9 to 2.7 bp.
+
+- **The taker fee decides.** At the declared 25 bp resting for an hour saves about 15 bp an order (14.3 to 15.9); at zero trading at once saves about 4.5 bp (4.1 to 5.0). What is known of the fee stands under "The taker fee" below.
+- **The five rows are one measurement, not five.** The same orders, one fill curve cut at five ends (0.17 points apart at most). Nothing here belongs to a 5m or a 4h candle as such.
+- **The window fit (2024-09-30 to 2025-06-30: 94.6% within an hour, 0.7 bp at once) must not be quoted for today.** CEX.IO's quotes changed their nature twice: about 8 bp of spread in October 2024, exactly one price step (0.1 USD) in 99% of the minutes from December 2024 to June 2025, then 2 to 5 bp on average and many minutes that do not move, a minute behind Binance. The candles cannot say why. It is no error in how the candles join: a minute opens where the one before closed.
+- **A filled order reads -7.1 bp after an hour, and not all of that is bad luck.** About 3.2 bp follow from the definition (a fill needs the quote to go through the price; the mark is the mid). About 3.9 bp come from the slow quote: it catches up with a price that the other exchanges have already left. The market itself then moves only 0.4 bp more.
+- **What it does not know:** the queue, partial fills, the size of the order, the minimum order, and a direction. The orders here are placed every hour on both sides. After a real decision the price can run the trade's way (V0.11's B5.4: +27 bp within 4 hours, 95% interval +2 to +53), and then an order that waits costs more than this table says.
+- **It is not the bot's own order beyond the first minutes:** the core's order gets a new price after 15 minutes and crosses after the set wait.
+
+**The taker fee.** The registration (2.6) calls 0% taker measured. That rests on two deliberate test orders that crossed the market in an earlier version: the exchange reported no fee for either, and the balance around them fits a fee of zero (indirect: it was read back from the balance log). The bot's own rule (two crossing fills checked against the balance by the present code) is not met yet, the exchange still declares 0.25%, and a fee waiver can end. So 0.25% goes on binding where the registration says so, and both columns are printed. The design papers in `research_V0.13` said "not measured"; they carry a correction.
+
+**What the text file of the run says badly** (the numbers are right; the file stays as it came out):
+- The first six lines set resting (+1.7 bp) beside trading at once (+0.7 bp) without "before fees".
+- They mix two orders: "half of all", "was worth" and "had missed" belong to the order that is priced a minute earlier.
+- "Fills by quotes are the careful rule" holds in held only; in fit Bitstamp's rule is the careful one.
+- The column "divided by the ratio" (1.070, measured over 4 hours) is far too high at 5m and 15m, where the batch itself measures 1.26 to 1.90.
+- "An unfilled one had missed +261.5 bp" stands on 1.7% of the orders.
+- "2 bp a side and the 0.25% fee on every fill, resting or not" is the program's strict accounting, not the owner's fee.
+
+**The independent recomputation agrees.** Another program (whole price steps, one table of orders by minutes) gave all 180 cells of the main table, both windows, both fill rules, the 300 rows of the other settings, the 1,920 rows of the scatter and V0.11's six published numbers. With exact price steps instead of the kept rounding 16 of 360 fill rates move, by at most 0.023 points. Not checked: any real fill, why the quotes changed, and the intervals of 5m, 15m and 4h. Full report: `out/again_DX-EX.json`. While looking up B5.3 its author saw the summary lines of V0.11 for the sealed year; none was used.
+
 ## Deviations and register
 
 - D-V12-TF0-1, D-V12-TF0-2 and the six keys of batch TF that no longer exist: see `BATCHES_OWNER_SESSION.md`. 1m is always a tie, by construction, and is not listed in `out/TF0/gate.json`; a later batch leaves it out itself.
@@ -145,3 +180,4 @@ In plain words: from 2018-01-01 to 2025-12-08 a move of 0.5% was common, its siz
 - **Correction (2026-12-25), one column of `out/CM/CMD_Q3.csv`; no test, label or decision changes.** `fill_rate_times_the_ratio` multiplies the fill rate since 2025-07-01 by B5.3's held-out ratio 1.070. The ratio is the fill rate by Bitstamp's minute trade-through over the fill rate by CEX.IO's quote crossing (`research_V0.11/out/B5/B5_3_haircut.json`, "rule"), so Bitstamp's rate is too high by it and has to be divided. The right values are 0.139 (P1, 1h), 0.376 (P2, 4h) and 0.678 (P3, 1d), not 0.160, 0.431 and 0.776. The file stays as the run wrote it. The implementer of DX-EX found it; DX-MD's script had the same slip and is corrected before its run.
 - CM opened the sealed year once, under its own register line, which is closed. HV did not open it.
 - D-V12-DX-MD-1 (one counted key more, for the other settings): see `out/DX-MD/deviations.json`. DX-MD did not open the sealed year. Its recomputer, looking up the ratio 1.070, saw four averages of the sealed year that V0.11 had published; none was used.
+- D-V12-DX-EX-1 to -4: see `out/DX-EX/deviations.json` and `BATCHES_OWNER_SESSION.md`. V0.11's B5.3 made again: 6 of 6 equal, so the table is adopted.
