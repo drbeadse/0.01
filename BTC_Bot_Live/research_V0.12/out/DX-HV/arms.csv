@@ -1,0 +1,3 @@
+arm,family,name,kind,block,status,t,n,note,retest_of,seen,key
+DX-HV,descriptive,"DX-HV: waiting and holding times of the harvest ladder by frame, lots open per day, fills per day by lot count",test,11,ran,,1043,"descriptive: no alpha, no source, no rule; descriptive",,,e636f9452562293fc5f57a16425797a8c556ad12dc3b705944acc50b3c7eea67
+DX-HV other settings,descriptive,"DX-HV other settings: smaller accounts, 0.25% fee, R3 gate, fixed k m widen, start in 2018, other trade-through, floors, what fills were worth on their day, one wait per purchase",variant,11,ran,,87,"reading; not in the plan of 2.9 (D-V12-DX-HV-1); descriptive: DX-HV_settings.csv, DX-HV_next_programme.csv",,,0eba7758bb70a5d6a06c810816da632f7b4fb7fd3d6ba231b1fc0c70e8295d39

@@ -1,0 +1,10 @@
+{
+ "passed": true,
+ "decides": false,
+ "proxy_validated": true,
+ "twf_reads": "DX-HV.json: fills_a_day_by_lots",
+ "tables": [
+  "DX-HV_fills_by_lots.csv",
+  "DX-HV_times.csv"
+ ]
+}

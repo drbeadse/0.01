@@ -1,0 +1,4 @@
+arm,window,days,mean,p10,p50,p90,most,days_with_0,days_with_1,days_with_2,days_with_3,days_with_4,days_with_5,days_with_6,days_with_7,days_with_8,days_with_9,days_with_10,days_with_11,days_with_12,days_with_13,days_with_14,days_with_15,days_with_16,days_with_17,days_with_18,days_with_19,days_with_20
+DX-HV,S1i,1461,9.168377823,2.0,8.0,20.0,20,13,90,100,126,87,80,79,107,74,91,50,28,67,84,112,49,22,17,1,1,183
+DX-HV,S2,1438,8.874826147,1.0,7.0,19.0,20,53,160,92,127,118,83,72,47,28,23,62,82,48,27,21,18,18,51,137,96,75
+DX-HV,S1i+S2,2899,9.022766471,1.0,8.0,19.0,20,66,250,192,253,205,163,151,154,102,114,112,110,115,111,133,67,40,68,138,97,258

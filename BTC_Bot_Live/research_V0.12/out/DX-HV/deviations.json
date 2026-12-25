@@ -1,0 +1,17 @@
+[
+ {
+  "id": "D-V12-DX-HV-1",
+  "what": "one key in 'descriptive' that the plan of 2.9 does not list: 'DX-HV other settings' (accounts of 250 and 85 USD, the 0.25% fee, the R3 gate, k, m and widen fixed, a start in 2018, a trade-through of 1 and 10 bp, the target floors, the worth of the fills, the wait for the next purchase counted once per purchase)",
+  "why": "other readings are printed and therefore counted (G8); no bar of the frozen power table moves"
+ },
+ {
+  "id": "D-V12-DX-HV-2",
+  "what": "the time from placement to fill is measured by three clocks: for one price (cut off when the ladder moves it or no order may rest), for the next lot over every new price (cut off when a lot is sold first or no order may rest), and from the same first orders to the next purchase, whatever is sold or withdrawn in between. The number of waits that each cut ends is printed. The third clock starts anew after every purchase, every sale and every stretch without an order; the same wait counted once per purchase stands beside it under the extra key. Both start at the first order; the time before it, in which no order may rest, is in no clock",
+  "why": "section 11 does not say whether a price that the ladder moves is a new placement. Neither cut is a random one (a price moves with the volatility and with new highs, a lot is sold because the price rose), so the first two clocks are no forecast; the third answers how long the owner waits. The first two were confirmed by the owner's session on 2026-12-25 at 04:52 UTC, the third was added after the independent check, before any real run"
+ },
+ {
+  "id": "D-V12-DX-HV-3",
+  "what": "a table for the plan of the next programme: at 20 lots the fills, the days with at least one fill, and the fills' worth at the end of their own UTC day at the 0% and the 0.25% fee",
+  "why": "asked for by the owner's session on 2026-12-25 at 00:40 UTC, before any real run; it stands under the extra key, chooses nothing and decides nothing"
+ }
+]
