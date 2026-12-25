@@ -1,0 +1,19 @@
+{
+ "batch": "DX-PD",
+ "dry": null,
+ "utc": "2026-12-25T09:49:58Z",
+ "code_digest": "5700d27ade8c6c45a8e7e6d468c2e7f63eb3c0e380b8d352c36c1d099b0f7889",
+ "files": {
+  "DX-PD.json": "411f5ca1c3e0688361aea426defeefff34c36a30797c5869a9b8c382abd48bae",
+  "DX-PD_RESULTS.txt": "9cd8b0ea2c85e0af9316a23cf4c01dea7345b35b6415a55228aaa622c1db6bb4",
+  "DX-PD_curves.csv": "c0b79343692fa519182803b84551e203fb00b7addf3b4d2864e0865be8bdccfd",
+  "DX-PD_frames.csv": "4c5836c0af188bf396a1f25559e947569d2b27ac9bb2fe72b3d519a823a922cc",
+  "DX-PD_made.csv": "a2d7c19e8736e25d40b768a95d60d8b6eb88626182bc1486a734f4f4de3cb88d",
+  "DX-PD_phases.csv": "433583531253f69f0d354fb5840de0399455b038a587feab43831dc279d7413b",
+  "DX-PD_time_bins.csv": "db01430ec9d158fcc9eee57dc17b8e791f74927479a9d0c19d763d44afb72e5c",
+  "arms.csv": "707d31237f1763babb9a159cf489ef65586625589c6f7a43f4b67b1f2563fba9",
+  "deviations.json": "23d793e8b293c33f6ef77975b1dec169c54c44c48420ba982d7409ea2aff23d8",
+  "gate.json": "24ae29ade39793444bad5d1b205775bad79734c4791ab02fb4305e3403f8ed35",
+  "runtime.json": "4988259c11b5454d6c8f60101790b80915c0132f24ac3edf63bc6e0ef4430c29"
+ }
+}

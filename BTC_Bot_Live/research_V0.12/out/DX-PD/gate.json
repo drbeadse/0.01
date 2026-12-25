@@ -1,0 +1,54 @@
+{
+ "passed": true,
+ "departs": true,
+ "rule": "folded, one frame in both windows, confirmed by steps of an hour",
+ "five_minutes_per_window": {
+  "S1i": true,
+  "S2": true
+ },
+ "frames": [
+  "1h",
+  "2h",
+  "4h",
+  "6h",
+  "12h",
+  "1d"
+ ],
+ "frames_steps_of_an_hour": [
+  "2h",
+  "4h",
+  "6h",
+  "12h",
+  "1d"
+ ],
+ "by_reading": {
+  "folded, one frame in both windows, confirmed by steps of an hour": true,
+  "folded, one frame in both windows": true,
+  "folded, one frame in both windows, steps of an hour": true,
+  "folded, any frame, any window": true,
+  "one frame in both windows": true,
+  "any frame, any window": true,
+  "weaker window": true,
+  "day blocks: one frame in both windows": true,
+  "day blocks: any frame, any window": true
+ },
+ "roll_bounce_bp_to_each_side": {
+  "S1i": 2.987619314,
+  "S2": 0.686246426
+ },
+ "volatility_after_falls": {
+  "S1i": {
+   "r": -0.0285347523,
+   "level": -0.04629151611,
+   "pairs": 35056,
+   "hours_left_out": 5
+  },
+  "S2": {
+   "r": -0.02304260073,
+   "level": -0.03187443009,
+   "pairs": 34500,
+   "hours_left_out": 6
+  }
+ },
+ "order_left_out": []
+}

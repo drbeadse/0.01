@@ -1,0 +1,193 @@
+{
+ "rule": "folded, one frame in both windows, confirmed by steps of an hour",
+ "departs": true,
+ "readings": {
+  "folded, one frame in both windows, confirmed by steps of an hour": {
+   "rule": "time of the high and of the low as one curve, legs, both made: with random signs for steps of 5 minutes one of the 6 frames beyond the family-wise 95% limit in S1i and in S2, and also with steps of an hour one of the frames 2h to 1d beyond it in S1i and in S2; the frame need not be the same for the two sizes of a step",
+   "departs": true,
+   "where": [
+    "1h",
+    "2h",
+    "4h",
+    "6h",
+    "12h",
+    "1d"
+   ],
+   "p": null
+  },
+  "folded, one frame in both windows": {
+   "rule": "the folded curves, one frame beyond the family-wise 95% limit in S1i and in S2, steps of 5 minutes",
+   "departs": true,
+   "where": [
+    "1h",
+    "2h",
+    "4h",
+    "6h",
+    "12h",
+    "1d"
+   ],
+   "p": null
+  },
+  "folded, one frame in both windows, steps of an hour": {
+   "rule": "the folded curves, one frame beyond the family-wise 95% limit in S1i and in S2, steps of an hour",
+   "departs": true,
+   "where": [
+    "2h",
+    "4h",
+    "6h",
+    "12h",
+    "1d"
+   ],
+   "p": null
+  },
+  "folded, any frame, any window": {
+   "rule": "the folded curves, steps of 5 minutes, the largest distance over the 6 frames and both windows, p at most 0.05",
+   "departs": true,
+   "where": [
+    "1h in S1i",
+    "2h in S1i",
+    "4h in S1i",
+    "6h in S1i",
+    "12h in S1i",
+    "1d in S1i",
+    "1h in S2",
+    "2h in S2",
+    "4h in S2",
+    "6h in S2",
+    "12h in S2",
+    "1d in S2"
+   ],
+   "p": 0.0004997501249
+  },
+  "one frame in both windows": {
+   "rule": "all points, high and low apart and the share of high first among them: one frame beyond the family-wise 95% limit in S1i and in S2, steps of 5 minutes",
+   "departs": true,
+   "where": [
+    "1h",
+    "2h",
+    "4h",
+    "6h",
+    "12h",
+    "1d"
+   ],
+   "p": null
+  },
+  "any frame, any window": {
+   "rule": "all points, the largest distance over the 6 frames and both windows, p at most 0.05",
+   "departs": true,
+   "where": [
+    "1h in S1i",
+    "2h in S1i",
+    "4h in S1i",
+    "6h in S1i",
+    "12h in S1i",
+    "1d in S1i",
+    "1h in S2",
+    "2h in S2",
+    "4h in S2",
+    "6h in S2",
+    "12h in S2",
+    "1d in S2"
+   ],
+   "p": 0.0004997501249
+  },
+  "weaker window": {
+   "rule": "all points, a frame's smaller distance of the two windows, the largest over the frames, p at most 0.05",
+   "departs": true,
+   "where": [
+    "1h",
+    "2h",
+    "4h",
+    "6h",
+    "12h",
+    "1d"
+   ],
+   "p": 0.0004997501249
+  },
+  "day blocks: one frame in both windows": {
+   "rule": "all points, one frame in both windows, the limit from resampled blocks of days (the registered band)",
+   "departs": true,
+   "where": [
+    "1h",
+    "2h",
+    "4h",
+    "6h",
+    "12h",
+    "1d"
+   ],
+   "p": null
+  },
+  "day blocks: any frame, any window": {
+   "rule": "all points, the limit from resampled blocks of days, over frames and windows",
+   "departs": true,
+   "where": [
+    "1h in S1i",
+    "2h in S1i",
+    "4h in S1i",
+    "6h in S1i",
+    "12h in S1i",
+    "1d in S1i",
+    "1h in S2",
+    "2h in S2",
+    "4h in S2",
+    "6h in S2",
+    "12h in S2",
+    "1d in S2"
+   ],
+   "p": 0.000199960008
+  }
+ },
+ "limits": {
+  "folded_per_window": [
+   3.442706341,
+   3.452088666
+  ],
+  "steps_of_an_hour_per_window": [
+   3.462810285,
+   3.472206516
+  ],
+  "per_window": [
+   3.447792963,
+   3.47535393
+  ],
+  "frames_and_windows": 3.641517047,
+  "weaker_window": 2.855787185,
+  "day_blocks": [
+   10.01599783,
+   5.520373681
+  ]
+ },
+ "p_per_window": [
+  0.0004997501249,
+  0.0004997501249
+ ],
+ "p_per_window_folded": [
+  0.0004997501249,
+  0.0004997501249
+ ],
+ "p_per_window_steps_of_an_hour": [
+  0.0004997501249,
+  0.0004997501249
+ ],
+ "signed_paths": 2000,
+ "roll_bounce_bp_to_each_side": {
+  "S1i": 2.987619314,
+  "S2": 0.686246426
+ },
+ "volatility_after_falls": {
+  "S1i": {
+   "r": -0.0285347523,
+   "level": -0.04629151611,
+   "pairs": 35056,
+   "hours_left_out": 5
+  },
+  "S2": {
+   "r": -0.02304260073,
+   "level": -0.03187443009,
+   "pairs": 34500,
+   "hours_left_out": 6
+  }
+ },
+ "order_left_out": [],
+ "first_day_of_the_har_forecast": "2017-12-31"
+}
