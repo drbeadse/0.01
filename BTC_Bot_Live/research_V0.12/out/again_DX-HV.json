@@ -1,0 +1,209 @@
+{
+ "verdict": "agrees",
+ "compared": [
+  {
+   "what": "All values that I compared with the files",
+   "published": "2,920 values in DX-HV_times, _settings, _fills_by_lots, _by_year, _lots_open and _next_programme",
+   "mine": "2,881 equal to seven decimals; the other 39 are one column that my first pass read from the wrong ladder (see note)",
+   "note": "My own ladder in plain Python, written from section 7. Times: 210 values for all lots and 270 by lot group. Settings: 603. Fills by lots: 1,680. By year and lots open: 145. Worth of the fills: 12. The 39 are the column \"fills cut\" of the rows with the R3 gate: I first held my OPEN ladder against them (1 cut fill), the file says 0. My own gated ladders give 0 at 8 and 20 lots and 1 at 1 lot, as the file does."
+  },
+  {
+   "what": "S1i: buys, lots sold, fills a day, days with a fill, bought at the market",
+   "published": "252, 252, 0.345, 299, 20",
+   "mine": "252, 252, 0.345, 299, 20",
+   "note": ""
+  },
+  {
+   "what": "S2: the same",
+   "published": "277, 262, 0.375, 332, 16",
+   "mine": "277, 262, 0.375, 332, 16",
+   "note": ""
+  },
+  {
+   "what": "S1i+S2: the same",
+   "published": "529, 514, 0.360, 631, 36",
+   "mine": "529, 514, 0.360, 631, 36",
+   "note": ""
+  },
+  {
+   "what": "One price: n, filled, 25%, 50%, 75%, 90%",
+   "published": "S1i 608, 232, 13.4 h, 2.73 d, 8.7 d, not reached; S2 579, 261, 13.6 h, 2.41 d, 6.6 d, 19.8 d; both 1187, 493, 13.4 h, 2.54 d, 7.4 d, not reached",
+   "mine": "the same",
+   "note": "Only when the purchases at the market are left out (see differences)."
+  },
+  {
+   "what": "Next lot: the same six numbers",
+   "published": "S1i 499, 252, 8.3 h, 2.18 d, 6.9 d, 16.3 d; S2 533, 277, 11.0 h, 2.19 d, 6.1 d, 19.8 d; both 1032, 529, 10.3 h, 2.18 d, 6.5 d, 16.3 d",
+   "mine": "the same",
+   "note": ""
+  },
+  {
+   "what": "Next purchase: the same six numbers",
+   "published": "S1i 499, 498, 7.9 h, 1.96 d, 7.1 d, 16.3 d; S2 533, 532, 11.2 h, 2.34 d, 6.0 d, 20.0 d; both 1032, 1031, 9.4 h, 2.11 d, 6.4 d, 17.2 d",
+   "mine": "the same",
+   "note": ""
+  },
+  {
+   "what": "Once per purchase: the same six numbers",
+   "published": "S1i 252, 251, 3.2 h, 20.8 h, 4.7 d, 12.9 d; S2 277, 276, 4.9 h, 24.1 h, 4.6 d, 10.1 d; both 529, 528, 3.8 h, 22.2 h, 4.7 d, 12.0 d",
+   "mine": "the same",
+   "note": ""
+  },
+  {
+   "what": "Fill to target: the same six numbers",
+   "published": "S1i 252, 250, 1.0 d, 6.82 d, 34.0 d, 175.4 d; S2 277, 260, 1.8 d, 5.80 d, 32.1 d, 99.4 d; both 529, 512, 1.4 d, 6.20 d, 32.5 d, 155.0 d",
+   "mine": "the same",
+   "note": "The curves at 5 min, 1 h, 4 h, 1 d, 1 w, 30 d, 90 d and 365 d agree too."
+  },
+  {
+   "what": "How the waits end, one price",
+   "published": "S1i bought 232, moved 327, withdrawn 49; S2 261, 292, 25, and 1 at the end",
+   "mine": "the same; the last order of S2 is filed as withdrawn in my log",
+   "note": ""
+  },
+  {
+   "what": "How the waits end, next lot",
+   "published": "S1i bought 252, sold first 198, withdrawn 49; S2 277, 230, 25, and 1 at the end",
+   "mine": "the same, with the same remark",
+   "note": "All 74 withdrawn waits come from the quarterly meta gate. None comes from a full ladder or from too little cash."
+  },
+  {
+   "what": "Lots closed within a day, a week, 30 days",
+   "published": "S1i 24.2%, 50.0%, 70.6%; S2 17.7%, 53.6%, 74.7%; both 20.8%, 51.9%, 72.7%",
+   "mine": "the same, with the same number of lots watched",
+   "note": ""
+  },
+  {
+   "what": "Lots open at the end of the day: mean, 10%, median, 90%, days with all 20",
+   "published": "S1i 9.17, 2, 8, 20, 12.5%; S2 8.87, 1, 7, 19, 5.2%; both 9.02, 1, 8, 19, 8.9%",
+   "mine": "the same",
+   "note": "The count of days for 0 to 20 lots agrees as well."
+  },
+  {
+   "what": "Fills a day at 1, 2, 4, 8, 15, 20 fixed lots, S1i+S2",
+   "published": "0.018, 0.037, 0.080, 0.180, 0.310, 0.360",
+   "mine": "0.018, 0.037, 0.080, 0.180, 0.310, 0.360",
+   "note": "S1i and S2 one by one agree, and so do all other N from 1 to 20. Money doubled for N = 1 only, 14 cut fills in the 20 open ladders, 0 refused: equal."
+  },
+  {
+   "what": "Account of 85 USD",
+   "published": "S1i 0.283 fills a day, 15.3 lots allowed, 7.7 open, medians 2.8 / 2.4 / 3.4 / 5.3 d; S2 0.375, 19.8, 8.9, 2.4 / 2.2 / 2.3 / 5.8 d",
+   "mine": "the same",
+   "note": ""
+  },
+  {
+   "what": "Account of 250 USD",
+   "published": "S1i 0.345, 19.9 lots allowed; S2 0.375, 20.0; every time as registered",
+   "mine": "the same",
+   "note": ""
+  },
+  {
+   "what": "Other settings: 0.25% fee, R3 gate, k m widen fixed, start in 2018, trade-through 1 and 10 bp",
+   "published": "18 rows",
+   "mine": "the same",
+   "note": "The R3 gate comes from my own reference ladder and my own loop over the days (9 numbers a window)."
+  },
+  {
+   "what": "Worth of the fills, points a year, 0% and 0.25% fee",
+   "published": "S1i +2.0793 and +0.4847; S2 +0.2586 and -1.4669; both +1.1762 and -0.4834",
+   "mine": "S1i +2.0793 and +0.4847; S2 +0.2586 and -1.4669; both +1.1762 and -0.4834",
+   "note": ""
+  },
+  {
+   "what": "Interval of the fills a day, S1i+S2",
+   "published": "0.287 to 0.432",
+   "mine": "0.299 to 0.424",
+   "note": "Mine: blocks of 60 days in a circle, 4,000 draws. Theirs: random blocks of 109 days on average. S1i 0.257 to 0.440 (0.249 to 0.447), S2 0.291 to 0.460 (0.274 to 0.475)."
+  },
+  {
+   "what": "Interval of the median wait once per purchase",
+   "published": "S1i 15.5 h to 1.8 d; S2 17.8 h to 1.6 d; both 18.2 h to 1.3 d",
+   "mine": "S1i 15.3 h to 1.8 d; S2 17.6 h to 1.6 d; both 17.8 h to 1.4 d",
+   "note": "Same blocks. Fill to target, both windows: mine 4.8 to 9.0 d, theirs 4.5 to 9.1 d."
+  },
+  {
+   "what": "Fills a day from 2025-07-01 on, and divided by 1.070",
+   "published": "0.621 and 0.580; 1 lot 0.037 and 0.035; 4 lots 0.168 and 0.157",
+   "mine": "the same",
+   "note": ""
+  },
+  {
+   "what": "Bars against the store",
+   "published": "1,505,224 bars, none differs",
+   "mine": "1,505,224 bars, none differs",
+   "note": "My own grouping of the minutes, cut at the close of 2025-12-08."
+  }
+ ],
+ "differences": [
+  {
+   "what": "My first count of the clock 'one price' was S1i 628 orders, 252 filled, median 2.54 d. The file has 608, 232 and 2.73 d.",
+   "cause": "The batch leaves the 36 purchases at the market out of this clock and keeps them in the three others. The results text does not say so. With the same rule every value agrees.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "Withdrawn waits in S2: 26 in my log, 25 plus 1 'window over' in the file.",
+   "cause": "My ladder sets no order at the very last close. The file files that wait under the end of the window. No time changes.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "With the cost that section 7 writes for the gate's reference ladder (0.25% fee plus 0.05% slippage) the R3 gate is closed on 1 day of S1i. HV and DX-HV have 0 days.",
+   "cause": "The batches charge 0.25% alone and read the 0.05% as the trade-through (decided for HV before its run). The smallest t in S1i is 2.39 with my reading and 2.48 with theirs; the limit is 2.4. No lot changes on either reading: the gated ladder gives the same 27 numbers.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "My intervals are a little narrower for the fills a day.",
+   "cause": "Shorter blocks of days (60 against about 72 to 109 on average). Both are too narrow, as the text says.",
+   "moves_a_conclusion": false
+  }
+ ],
+ "answers": [
+  {
+   "question": "1. The accounts of 85 and 250 USD",
+   "answer": "The ladder gets half of the account, so they start with 42.5 and 125 USD in 2014. At the start of S1i the 85 USD ladder stood at 2.9 times its start, at the start of S2 at 7.6 times. The 250 USD ladder stood at 2.3 and 5.7 times, the 1,000 USD ladder at 2.4 and 5.9 times. So at the start of S2 the 'account of 85 USD' has the ladder money of an account of about 650 USD, and the 'account of 250 USD' that of about 1,400 USD. That is why they read like the 1,000 USD account: they had grown until all 20 lots fitted. What the rows say: how the ladder of somebody who started small in 2014 and never took money out would have traded. What they do not say: anything about somebody who starts with 85 or 250 USD in 2022 or today. Plain arithmetic of the exchange minimum shows the gap. Without growth, 42.5 USD in the ladder allows 1 to 4 lots in S2 (2.7 on average, and 1 lot on nearly every day of 2025), where the row says 19.8. In S1i it allows 2 to 4 (3.7 on average), where the row says 15.3. 125 USD allows 3 to 12 lots in S2 (8.7 on average, 4.2 in 2025), where the row says 20. No row of the batch answers 'how long does a small account wait'. The rows with a fixed number of lots come closest, because their lot count does not grow. They give how often it buys, not how long an order waits: 1 lot 26 purchases in 2,899 days, one in about 111 days; 2 lots one in 54 days; 4 lots one in 25 days; 8 lots one in 11 days; 20 lots one in 5.5 days. With 1 lot the ladder is full on 98% of the days, with 4 lots on 74%. Such an account does not wait for a price, it waits for a sale, and that time is in none of the clocks. An owner should be told these purchase counts and not the hours or days of the 85 USD row. The rows for 85 and 250 USD in batch HV start in 2014 too and have the same limit."
+  },
+  {
+   "question": "2. The rows equal to the registered one",
+   "answer": "Right for the scored windows, and the switches are not dead. In my own ladder all three runs hold exactly the same lots as the registered one from 2018 on: same purchase bar, price, target and sale bar. Before 2018 they differ. R3 gate: it is closed on 0 of 2,899 days in S1i and S2 (smallest t 2.48 in S1i and 5.16 in S2, limit 2.4; at least 3 positive years on each day). It is closed on 1,081 days of 2014 to 2017, on 368 of them only because it had fewer than three positive years so far. The gated ladder bought 692 lots since 2014 against 883, and its money at the start of S1i was 1.6 times the start against 2.4 times. The file shows a trace of this too: at 8 to 20 lots the open ladder has 1 cut fill since 2014 and the gated one has 0. Choice of k, m, widen: 1, 2, 1 every January from 2015 on at both fees. The one exception is 2014 at the 0% fee, where it was 1, 1, 1. So the fixed run and the 0.25% run bought 778 lots since 2014 against 883. 311 lots of 2014 are in only one of the two lists, and 6 of 2015 to 2017. From 2018 on none. Why the ladders meet again: with no lot open the ladder keeps only the highest close since it was last flat. After a time without lots its past is forgotten, except for the money. Floor of the 0.25% fee (0.8%): it never binds, the smallest target of any lot from 2018 on is 1.8%. The fee changes the money but no fill. So these six rows confirm the registered one, but they are no evidence that the gate or the fee does not matter. In S1i the gate was close to closing once."
+  },
+  {
+   "question": "3. The holding time and the slow lots",
+   "answer": "The lots in the ladder on a day's end are nearly all slow ones. Of the lots held at a day's end 92% are lots that need more than 30 days in all (S1i 93%, S2 91%), and 98% need more than a week. By money it is 90% at the day's price (S1i 91%, S2 89%) and 93% at the price paid. For 0.7% of these lot-days the end is not known yet. Yet only 25% to 29% of the lots bought are such slow ones. 75% of the lots held on a day's end have already been there for more than 30 days. Half of the lots seen on a day's end still need about 129 days or more (S1i 111, S2 156). 9% are sold within the next week and 23% within 30 days. On days with all 20 lots bought 98% of the lots are slow ones, 3% are sold within the next week, and lots hold about 76% of the ladder's money (36% on an average day). The average holding time is about 47 days, the median about 6. So yes: 'half within a week' is true for a lot at the moment it is bought and misleading for an owner who looks at a full ladder. The quick lots are gone before he looks. He should be told both: half of the new lots sell within a week, but most lots that he sees will stay for months."
+  },
+  {
+   "question": "4. The worth of the fills",
+   "answer": "Yes, it is HV1's daily match. In my own ladder the two are the same number on every day (largest gap 6e-16). HV published +1.1762, +2.0793 and +0.2586, and the table here has the same. 'Only the split between the two fees is new' is only half right: HV already printed its 0.25% row, -0.4862 with that fee's own ladder. Here it is -0.4834 with the same fills charged more. The gap between the two fees is no finding but arithmetic: the ladder trades about 6.6 times its money a year, and 0.25% of that is 1.66 points. An owner would be wrong to conclude the following. (a) That the harvest earns 1.18% a year or loses 0.48%. This is only what the fills of a day add to the coins held since the day before. The ladder as a whole made about 22.6 points a year here (simple daily mean times 365), and 21.4 of them are BTC's own rise on the coins it held. (b) That +1.18 is a proven gain. HV's interval is -1.8 to +4.2 nominal and -15.9 to +5.8 size-corrected; my own blocks of 30 days give -1.1 to +3.3. S2 alone has +0.26, and by HV's table the year 2021 carries the sum. (c) That -0.48 is what he pays or proof that the ladder loses at a fee. It is the declared fee and not the measured 0%, and it has no interval either. (d) That a lot is worth only this. The gain up to the target comes on later days and is counted under the coins held. (e) That it holds for a small account. These are 20 fixed lots."
+  },
+  {
+   "question": "5. Sentences that are wrong or misleading",
+   "answer": "I found no wrong number in the text. Twelve places can mislead a reader who reads once; they stand under wording_faults, the most important first. The first three should be said beside the numbers when the owner is told."
+  },
+  {
+   "question": "Rules and limits of my work",
+   "answer": "Every input was cut at the close of 2025-12-08 right after loading, and the cut is asserted in the code. The pinned cache file holds later rows, which pass through memory while it is opened and are dropped before anything is computed. I started no batch script and wrote only to the folder 'again'. Shared with the batch: the loaders, the frozen meta gate, the frozen harvest_walk and the frozen feature function. Section 7 leaves small rules to the ported engine (how the 0.5% is measured, when a price counts as at the market). I read them in lib_engine.py and hvgate.py before I wrote my ladder. So my ladder is new code with another structure, but it was not written blind. Of the batch's own code I read the loaders before the run and the rest after the comparison. My measures for question 3 and for the wait from any day use the registered ladder only."
+  }
+ ],
+ "wording_faults": [
+  "'An account of 85 USD, the one nearest to a small account, was allowed 15.3 lots on average in S1i and 19.8 lots on average in S2.' Misleading. That account started in 2014 and had grown to 2.9 and 7.6 times its start. A ladder that still has the money of an 85 USD account is allowed 1 to 4 lots in these windows and 1 lot on nearly every day of 2025. The settings rows 'account of 85 USD' and 'account of 250 USD' need the same remark.",
+  "'How long the owner waits: ... within 20.8 h' (S1i) and '1.0 d' (S2). True once per purchase, but purchases come in bunches. The average distance between two purchases is 5.6 days in S1i and 5.2 in S2. An owner who looks at the end of any day waits 9.4 days (S1i) and 8.0 days (S2) until the next purchase in half of the cases, and more than 24 to 31 days in a quarter. Say this beside it.",
+  "'Half of the lots reach their target within 6.8 d.' True for new lots. It hides that 92% of the lots held on a day's end are lots that take more than a month.",
+  "The text never says that the ladder gets only half of the account. '1,000 USD account' means 500 USD in the ladder. The table of fixed lots gives the ladder's own money (4 lots 200 USD). A reader who looks up his account there looks at a ladder with twice the money that his would have.",
+  "The text says once that the meta gate can withdraw an order, but not how much it does. It kept buying shut for 28.5% of the time, and it alone ended all 74 withdrawn waits. The list 'all lots are bought, the meta gate is closed or the cash is too small' lets the reader think of three causes. For the 1,000 USD ladder too no buy order rests for about 35% of the time; the text names this only for a small account.",
+  "'With the R3 gate 0.360' and the settings row 'no buy while the R3 gate is closed': the text does not say that the gate was closed on no day of these windows. A reader takes it as 'the gate costs nothing'. The rows for the 0.25% fee and for k, m, widen fixed at 1, 2, 1 need a half sentence as well (the yearly choice was 1, 2, 1, and the floor never binds).",
+  "The table 'worth, 0% fee +1.18; 0.25% fee -0.48' has no interval and no word that +1.18 cannot be told from chance, although HV printed both. The unit 'points a year of the sleeve' is not explained: it is what the fills add beyond the coins held, not the harvest's return.",
+  "'Only the split between the two fees is new.' HV had already printed -0.49 at the 0.25% fee. New is only that the same fills are priced at both fees.",
+  "The clock 'placement to fill, one price' leaves out the purchases at the market, and the text does not say so. That is why it has 232 purchases where the buys are 252. With them the median in S1i is 2.5 days and not 2.7. The line 'Buys that were taken at the market' should say that they are missing there and counted in the other clocks.",
+  "'Open ladder' means only that the R3 gate is open. The meta gate still works in it. One word more would avoid the mix-up.",
+  "The first lines give three answers to one question (2.0 d, 20.8 h, 2.2 d) in one sentence with the counts of a fourth thing in brackets. A reader who reads once cannot tell which one is meant for him. The owner's session decided on 'once per purchase' first, but the text puts it second.",
+  "The headings of the table of lots run into each other ('days with all bought money, USD fills cut bars that refused'), and 'Open ladder (the last three columns): 1,000 USD at 20 lots, doubled for N = 1' cannot be understood without the code."
+ ],
+ "not_checked": [
+  "The coverage numbers of the intervals (77% to 88%, 70% to 89%, 60% to 82%): not simulated again.",
+  "The intervals in the files one by one. I made one kind of interval of my own for four measures and three windows.",
+  "The frozen harvest_walk and meta_gate themselves. I called them on inputs that I built and cut; I did not write them again.",
+  "Of the ladders with fixed lots and the R3 gate I ran 1, 4, 8 and 20 lots myself. For the other N I compared the file with my open ladder, which must be equal because the gate is never closed in the windows.",
+  "CEX.IO's half-spread for purchases at the market was built from the stored quotes with my own code. Only single purchases from 2024-09-30 on depend on it.",
+  "Whether the ratio 1.070 of B5.3 is right. I only divided by it.",
+  "The files' hashes, the register lines and DX-HV_floors.csv beyond its zeros (no target at the floor of 0.3%, none under 0.8%).",
+  "Nothing after the close of 2025-12-08 was used, so nothing here speaks about the sealed year."
+ ]
+}

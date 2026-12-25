@@ -171,6 +171,35 @@ The order at the quote that is live at once and lies still, window held (2025-07
 
 **The independent recomputation agrees.** Another program (whole price steps, one table of orders by minutes) gave all 180 cells of the main table, both windows, both fill rules, the 300 rows of the other settings, the 1,920 rows of the scatter and V0.11's six published numbers. With exact price steps instead of the kept rounding 16 of 360 fill rates move, by at most 0.023 points. Not checked: any real fill, why the quotes changed, and the intervals of 5m, 15m and 4h. Full report: `out/again_DX-EX.json`. While looking up B5.3 its author saw the summary lines of V0.11 for the sealed year; none was used.
 
+## DX-HV: how long the harvest ladder waits and holds, and how often it trades. Descriptive (2026-12-25, 08:54 UTC)
+
+In plain words: the harvest ladder (20 lots, the owner's R3 rule, 1,000 USD account at the start of 2014) buys about once in five and a half days, in bunches. Half of the lots it buys are sold within a week. But the lots that an owner sees when he looks are the slow ones: 92 of 100 lots held at the end of a day belong to those that need more than a month. No pass, no fail, no proposal; the sealed year was not read. It is a simulation on Bitstamp's minutes; no real fill was used.
+
+| | S1i (2018 to 2021) | S2 (2022 to 2025-12-08) |
+|---|---|---|
+| Fills a day, purchases and sales together | 0.345 (0.249 to 0.447) | 0.375 (0.274 to 0.475) |
+| Purchases, and days between two of them on average | 252, 5.6 days | 277, 5.2 days |
+| Wait after a purchase until the next one: half within | 20.8 hours | 1.0 day |
+| Wait from the end of any day until the next purchase: half within (recomputer) | 9.4 days | 8.0 days |
+| From purchase to sale: half within | 6.8 days | 5.8 days |
+| Sold within a day / a week / 30 days | 24 / 50 / 71 of 100 | 18 / 54 / 75 of 100 |
+| Lots open at the end of a day, average, and days with all 20 | 9.2, 12.5% | 8.9, 5.2% |
+
+- **Two times for one question.** Purchases come in bunches: after one the next often follows within a day, and then nothing happens for a week or more. Who looks at the page on some day waits eight to nine days in half of the cases.
+- **A full ladder is slow.** The average holding time is about 47 days, the median 6. Of the lots that stand at the end of a day half still need about 129 days or more. On days with all 20 lots, 98 of 100 are slow ones and they hold about three quarters of the ladder's money.
+- **The number of lots decides how often it trades** (both windows together): 1 lot 0.018 fills a day, 2 lots 0.037, 4 lots 0.080, 8 lots 0.180, 20 lots 0.360. With 1 lot that is one purchase in about 111 days, and the ladder is full on 98% of the days: it does not wait for a price, it waits for a sale.
+- **What keeps it from buying:** the quarterly meta gate. It kept buying shut for 28.5% of the time and ended all 74 orders that were withdrawn. The R3 gate was closed on no day of these windows (it came close once in S1i), so the equal rows "with the R3 gate" say nothing about what that gate costs. The same holds for the rows with the 0.25% fee and with k, m, widen fixed at 1, 2, 1: the yearly choice was 1, 2, 1 anyway.
+- **What the fills add beyond the coins that are held:** +1.18 points a year at no fee, -0.48 at the declared 0.25%. This is HV's own number again. It is not the harvest's return, and +1.18 cannot be told from chance (HV: -1.8 to +4.2). The gap between the two fees is arithmetic: the ladder trades 6.6 times its money a year.
+
+**What the text file of the run says badly** (the numbers are right; the file stays as it came out):
+- The rows "account of 85 USD" and "account of 250 USD" began in 2014 and had grown to 2.3 to 7.6 times by the windows. They say nothing about somebody who starts small today: an 85 USD account gives its ladder 42.5 USD, and that allows 1 lot on nearly every day of 2025, not 19.8. The rows with a fixed number of lots are the ones to read, and their money is the ladder's own, half of the account.
+- "How long the owner waits: 20.8 h" is the time after a purchase, not from any day.
+- "Half of the lots reach their target within 6.8 days" is true for new lots only.
+- The clock "one price" leaves out the 36 purchases at the market and does not say so; with them the median in S1i is 2.5 days, not 2.7.
+- The table of the fills' worth has no interval, and "only the split between the two fees is new" is only half right (HV printed its own 0.25% row).
+
+**The independent recomputation agrees.** A new ladder in plain code, written from section 7, gave 2,881 of 2,920 values equal to seven decimals; the other 39 were one column that its first pass read from the wrong ladder, and they agree too. Not checked: the frozen walk and the meta gate themselves (they were called, not written again) and the coverage of the intervals. Full report: `out/again_DX-HV.json`.
+
 ## Deviations and register
 
 - D-V12-TF0-1, D-V12-TF0-2 and the six keys of batch TF that no longer exist: see `BATCHES_OWNER_SESSION.md`. 1m is always a tie, by construction, and is not listed in `out/TF0/gate.json`; a later batch leaves it out itself.
@@ -181,3 +210,4 @@ The order at the quote that is live at once and lies still, window held (2025-07
 - CM opened the sealed year once, under its own register line, which is closed. HV did not open it.
 - D-V12-DX-MD-1 (one counted key more, for the other settings): see `out/DX-MD/deviations.json`. DX-MD did not open the sealed year. Its recomputer, looking up the ratio 1.070, saw four averages of the sealed year that V0.11 had published; none was used.
 - D-V12-DX-EX-1 to -4: see `out/DX-EX/deviations.json` and `BATCHES_OWNER_SESSION.md`. V0.11's B5.3 made again: 6 of 6 equal, so the table is adopted.
+- D-V12-DX-HV-1 to -3: see `out/DX-HV/deviations.json` and `BATCHES_OWNER_SESSION.md`.
