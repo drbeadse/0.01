@@ -31,12 +31,22 @@ user's own click on the loop page). A champion or an AI authority turned on befo
 B6 fix round: a ladder at level 2 that the authority itself set before (V0.10's set(True) or release()) goes back to level 1 at the next
 daily (_ladder_own; a level 2 the user confirmed on the loop page stays); the AI's authority approved on this card belongs to the authority
 (the engine: turning it off cancels a waiting approval and turns an applied one off, and it is not applied while the authority is off or
-frozen); with expand_auto no proposal is stored, shown or approvable (V0.10 had none)."""
+frozen); with expand_auto no proposal is stored, shown or approvable (V0.10 had none).
+V0.11 stage 2 (S2E fix round, O24(a)): every act of the authority on real money goes through the owner's two switches, by its direction in
+proposals.AUTO: enforce.raise_by_owner for what can raise exposure, a budget or a variant's risk (a mixed or unknown direction counts as a
+raise), enforce.demote_by_owner for what lowers it. 'off' = as above; 'shadow' = as above, and the gap ledger keeps what would have waited;
+'on' = not done: one row on the list of proposals until the owner answers (_auto, _do, apply). The freeze and the setters' own locks never wait."""
 import time
 import pandas as pd
 
 LIMITS = dict(max_dd_pct=20., max_day_loss_pct=5., strike_days=3, expand_auto=False)      # V0.11 (S0-21): expand_auto True = V0.10 (raises by itself)
-PROPOSAL_HE = dict(ai='סמכות למוח ה-AI על יעד הליבה', follow='הליבה עוקבת אחרי האלוף של הלולאה', experiment='ניסוי בכסף קטן מהמפעל', lesson='קידום לקח מרחיב')
+PROPOSAL_HE = dict(ai='סמכות למוח ה-AI על יעד הליבה', follow='הליבה עוקבת אחרי האלוף של הלולאה', experiment='ניסוי בכסף קטן מהמפעל', lesson='קידום לקח מרחיב',
+                   # V0.11 stage 2 (S2E fix round): the acts that the two switches turn into proposals
+                   follow_step='הליבה עולה שלב במעקב אחרי האלוף', follow_off='הליבה מפסיקה לעקוב אחרי האלוף', cons_on='הליבה עוברת למצב השמרני (V8)', cons_off='הליבה חוזרת מהמצב השמרני ל-V7',
+                   gates_on='האכיפה של המקצה ושל מצב השוק נדלקת', gates_off='האכיפה של המקצה ושל מצב השוק נכבית', hv_variant='הקציר לוקח את השער של הגרסה השעתית', hv_variant_off='הקציר חוזר לשער הרגיל',
+                   release_cash='הכסף הפנוי של הקציר עובר לליבה')
+OFF_DAYS = 14          # a family that is no longer a candidate for this many days: what was turned on for it is undone
+REJECT_DAYS = 28       # the owner's no: the same act is not proposed again for this many days (as LiveBot.auto_pause)
 
 
 def t_of(v):
@@ -69,6 +79,38 @@ class Authority:
     def __init__(self, loop, notify=None, log=None, clock=time.time, limits=None):
         self.loop = loop; self.notify = notify or (lambda t: None); self.log = log or (lambda *a: None); self.clock = clock
         self.lim = dict(LIMITS, **(limits or {}))
+
+    # V0.11 stage 2 (S2E fix round): given by the engine (auth_sync): the account's mode of one enforce switch, and its gap ledger. None: 'off', nothing written
+    mode_fn = None; note_fn = None
+
+    def _mode(self, d):
+        """'off', 'shadow' or 'on' of the switch of a direction: 'lower' = enforce.demote_by_owner, anything else = enforce.raise_by_owner"""
+        try: m = self.mode_fn('demote_by_owner' if d == 'lower' else 'raise_by_owner') if self.mode_fn else 'off'
+        except Exception: m = 'off'
+        return m if m in ('shadow', 'on') else 'off'
+
+    def _xa(self):
+        """may the authority raise by itself: expand_auto (V0.10), and not while enforce.raise_by_owner is 'on'"""
+        return bool(self.lim.get('expand_auto')) and self._mode('raise') != 'on'
+
+    def asks(self):
+        """has the authority proposals for the owner: always without expand_auto, else only while one of the two switches is 'on'"""
+        return not self.lim.get('expand_auto') or 'on' in (self._mode('raise'), self._mode('lower'))
+
+    def _note(self, code, text, kind):
+        try: self.note_fn and self.note_fn(code, text, kind)
+        except Exception: pass
+
+    def _auto(self, kind, d, text, do, props, **k):
+        """S2E fix round (O24(a)): one act of the authority on real money, in the direction d ('lower' or 'raise') by its switch: 'off' = do() as before; 'shadow' = do(), and the gap ledger keeps
+        that with the switch 'on' it would have waited; 'on' = not done: the proposal `kind` in props, held while the reason for it holds. Returns the actions done (do() gives one, or None)"""
+        m = self._mode(d)
+        if m == 'on':
+            if d != 'lower' and self.A.get('frozen'): return []          # frozen: nothing that raises is offered (apply() would refuse it)
+            props[kind] = dict(k, text=text, dir=d); self._note('demote_wait' if d == 'lower' else 'raise_wait', 'הסמכות: ' + text, kind); return []
+        a = do()
+        if a and a.get('done') and m == 'shadow': self._note('demote_auto' if d == 'lower' else 'raise_auto', 'הסמכות: ' + str(a.get('text')), kind)
+        return [a] if a else []
 
     @property
     def A(self):
@@ -110,7 +152,8 @@ class Authority:
             self._act('on', f'הסמכות פעילה: מעטפת של כל החשבון ({eq:.2f}$), עצירה בירידה של {self.lim["max_dd_pct"]:g}% מהשיא או {self.lim["max_day_loss_pct"]:g}% ביום. '
                             + ('מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 יושהה והכסף שלו יעבור לליבה; מועמד בלולאה יעלה בהדרגה; לקחים מוכנים יקודמו.' if self.lim.get('expand_auto') else
                                'מסלול שהמבחן שלו לא מחזיק 3 ימים והוא מאחורי V7 יושהה והכסף שלו יעבור לליבה; לקחים מהדקים מוכנים יקודמו. כל הגדלה (מוח AI, הליבה עוקבת אחרי מועמד, ניסוי, לקח מרחיב) '
-                               'תוצע לך עם כפתור אישור, ותיכנס לתוקף 24 שעות אחרי האישור.'))
+                               'תוצע לך עם כפתור אישור, ותיכנס לתוקף 24 שעות אחרי האישור.')
+                            + (' גם הורדת סיכון של הסמכות היא הצעה שמחכה לתשובה שלך (demote_by_owner).' if self._mode('lower') == 'on' else ''))
         else:
             self.loop.set_autonomy(0); self.loop.set_envelope(False)
             if lessons is not None:
@@ -154,9 +197,10 @@ class Authority:
             if not A.get('frozen') and (dd >= self.lim['max_dd_pct'] or dl <= -self.lim['max_day_loss_pct']):
                 A['frozen'] = dict(t=self._ts(), why=f'ירידה של {dd:.1f}% מהשיא' if dd >= self.lim['max_dd_pct'] else f'הפסד של {-dl:.1f}% ביום')
                 self.loop.st.setdefault('autonomy', {})['level'] = 0          # no raise while frozen (the envelope stays on: the loop's level 1 still lowers)
-                acts.append(self._act('frozen', f"הסמכות קפואה: {A['frozen']['why']}. אין הגדלות ואין קידומים עד שתשחרר בדף; הקטנת סיכון ממשיכה."))
+                acts.append(self._act('frozen', f"הסמכות קפואה: {A['frozen']['why']}. אין הגדלות ואין קידומים עד שתשחרר בדף; הקטנת סיכון ממשיכה." + (' האלוף מחזיק את הליבה מתחת ליעד של V7, והיא נשארת שם עד שתשחרר או תכבה את הסמכות (raise_by_owner).' if self._mode('raise') == 'on' and A.get('champion') and self._follow_dir(A['champion']) == 'raise' and A['champion'].get('applied') is not None else '')))
         if equity is not None and float(equity) >= 10 and (self.loop.st.get('envelope') or {}).get('on'):
             E = self.loop.st['envelope']; E['total_usd'] = E['per_family_usd'] = round(float(equity), 2); E['max_day_loss_usd'] = round(float(equity) * self.lim['max_day_loss_pct'] / 100, 2)
+        xa = self._xa(); props = {}          # the proposals of this pass (V0.11, S0-21; S2E fix round: and the acts that wait for the owner)
         # 2. lower: a real harvest whose test does not hold today and that stands behind V7
         hv_t = t_of(vv.get('hv_shadow'))
         for n, b in (bots or {}).items():
@@ -172,44 +216,51 @@ class Authority:
                             if first: acts.append(self._act('demote_wait', f"קציר טווח ({n}): המבחן שלו לא מחזיק {S[n]} ימים ({rc}). ההצעה להשהות אותו ממתינה לתשובה שלך, ושום דבר לא השתנה.", done=False, push=False, account=n))
                             continue
                         cut = _hv_cut(b); bi = float(((h.get('real') or {}).get('budget_in')) or 0.); r2 = None
+                        if self._mode('raise') == 'on': self._cash_ask(n, b, cut, props); cut = 0.          # V0.11 stage 2 (S2E fix round): dollars that become the core's raise its exposure
                         # V0.11 (S0-05, live.safety.hv_release_v2): the free cash itself moves (bot.hv_release_cash); V0.10 set the budget to
                         # max(budget - cash, 0), so a harvest in profit kept the profit and each later day 'moved' it again
-                        if r1.get('ok') and cut >= .01: r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))
+                        if r1.get('ok') and cut >= .01:
+                            r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))
+                            if self._mode('raise') == 'shadow' and r2.get('ok'): self._note('raise_auto', f'הסמכות: {cut:.2f}$ של הקציר ({n}) עברו לליבה', 'release_cash')
                         ok = bool(r1.get('ok'))
                         if ok: D[n] = day; S[n] = 0; self.loop.st.setdefault('loop_paused', {})[n] = day
                         acts.append(self._act('demote', f"קציר טווח ({n}) הושהה: המבחן שלו לא מחזיק {int(self.lim['strike_days'])} ימים ({rc}), והעמידה שלו מול V7 t={hv_t:.2f}. "
-                                                        f"המנות הפתוחות נשארות עם פקודות המכירה; {cut:.2f}$ פנויים עוברים לליבה." if ok else f"השהיית הקציר ({n}) נכשלה: {r1.get('error')}",
+                                                        f"המנות הפתוחות נשארות עם פקודות המכירה; " + (f"{cut:.2f}$ פנויים עוברים לליבה." if self._mode('raise') != 'on' else 'הסמכות לא מעבירה את הכסף הפנוי שלו לליבה (raise_by_owner).') if ok else f"השהיית הקציר ({n}) נכשלה: {r1.get('error')}",
                                               done=ok, account=n))
                     elif bad: acts.append(self._act('strike', f"קציר טווח ({n}): המבחן לא מחזיק היום ({rc}), t={hv_t:.2f} מול V7. יום {S[n]} מתוך {int(self.lim['strike_days'])} לפני השהיה.", done=False, push=False, account=n))
                 elif mode == 'paused' and n in D:
                     cut = _hv_cut(b); bi = float(((h.get('real') or {}).get('budget_in')) or 0.)
-                    if cut >= .01:                                       # a lot sold since: its cash goes to the core too
+                    if cut >= .01 and self._mode('raise') == 'on': self._cash_ask(n, b, cut, props)          # V0.11 stage 2 (S2E fix round)
+                    elif cut >= .01:                                       # a lot sold since: its cash goes to the core too
                         r2 = b.hv_release_cash(cut) if _rel_v2(b) else b.set_harvest(budget=max(bi - cut, 0.))
-                        if r2.get('ok'): acts.append(self._act('release_cash', f'קציר טווח ({n}): {cut:.2f}$ ממנה שנמכרה עוברים לליבה', push=False, account=n))
+                        if r2.get('ok'):
+                            acts.append(self._act('release_cash', f'קציר טווח ({n}): {cut:.2f}$ ממנה שנמכרה עוברים לליבה', push=False, account=n))
+                            if self._mode('raise') == 'shadow': self._note('raise_auto', 'הסמכות: ' + acts[-1]['text'], 'release_cash')
             except Exception as e: acts.append(self._act('error', f'{n}: {type(e).__name__}: {str(e)[:120]}', done=False, push=False))
         # 3. while not frozen: the lessons that finished their shadow, and the AI when the loop calls it a candidate
         # V0.11 (S0-21): without expand_auto an expanding lesson and the AI's authority are proposals (props), approved by the user's click
-        xa = bool(self.lim.get('expand_auto')); props = {}
         if not A.get('frozen'):
             if lessons is not None:
                 for lid, L in list((lessons.st.get('lessons') or {}).items()):
                     if L.get('status') == 'ready' and L.get('kind') != 'report':
                         if not xa and L.get('kind') != 'tighten':
                             props['lesson:' + str(lid)] = dict(id=lid, text=f"לקח {lid} מוכן לקידום, והוא מרחיב ({str(L.get('text'))[:120]}): הקידום שלו צריך את האישור שלך (בתוקף 24 שעות אחרי האישור)"); continue
-                        r = lessons.promote(lid, by='authority')
-                        if r.get('ok'): acts.append(self._act('promote_lesson', f"לקח {lid} קודם: {str(L.get('text'))[:140]}"))
+                        d_ = 'lower' if L.get('kind') == 'tighten' else 'raise'
+                        acts += self._auto('lesson:' + str(lid), d_, f"לקח {lid} מוכן לקידום ({'מהדק' if d_ == 'lower' else 'מרחיב'}): {str(L.get('text'))[:120]}", lambda lid=lid, L=L: self._act('promote_lesson', f"לקח {lid} קודם: {str(L.get('text'))[:140]}") if lessons.promote(lid, by='authority').get('ok') else None, props, id=lid)
             if aib is not None and (vv.get('ai') or {}).get('verdict') == 'מועמד לקידום' and not (aib.st.get('authority') or {}).get('on') and not xa:
                 props['ai'] = dict(text='הלולאה קוראת למוח ה-AI מועמד; הסמכות שלו על יעד הליבה צריכה את האישור שלך (בתוקף 24 שעות אחרי האישור)')
             elif aib is not None and (vv.get('ai') or {}).get('verdict') == 'מועמד לקידום' and not (aib.st.get('authority') or {}).get('on'):
                 try:
                     from aibrain import CONFIRM_AI
                     r = aib.set_authority(True, confirm=CONFIRM_AI, loop_verdict='מועמד לקידום')
-                    if r.get('ok'): A['ai_by_authority'] = True; acts.append(self._act('ai_on', 'מוח ה-AI מועמד בלולאה: הסמכות שלו על יעד הליבה הופעלה (כל המנעולים שלו נשארים)'))
+                    if r.get('ok'):
+                        A['ai_by_authority'] = True; acts.append(self._act('ai_on', 'מוח ה-AI מועמד בלולאה: הסמכות שלו על יעד הליבה הופעלה (כל המנעולים שלו נשארים)'))
+                        if self._mode('raise') == 'shadow': self._note('raise_auto', 'הסמכות: ' + acts[-1]['text'], 'ai')          # (S2E fix round: 'on' is a proposal above, _xa)
                 except Exception: pass
         # 4. connect: the families that have no way to real money of their own (V0.02, section 5)
         try: acts += self._connect(vv, day, routes or {}, bool(A.get('frozen')), first, props=props)
         except Exception as e: acts.append(self._act('error', f'connect: {type(e).__name__}: {str(e)[:120]}', done=False, push=False))
-        if not xa: acts += self._propose(props, day)
+        if self.asks(): acts += self._propose(props, day)
         else: A.pop('proposals', None)          # V0.11 (B6 fix round): expand_auto = V0.10: no proposals stored (B6 left an empty {})
         A['last_day'] = day; self.loop.save(); return acts
 
@@ -258,12 +309,69 @@ class Authority:
         A = self.A; old = A.get('proposals') or {}; acts = []
         new = {k: v for k, v in old.items() if scope is not None and k.split(':')[0] not in scope}
         for k, p in props.items():
-            o = old.get(k) or {}; p = dict(p, kind=k, since=o.get('since') or day, told=o.get('told'), he=PROPOSAL_HE.get(k.split(':')[0], k))
+            if self._rejected(k, day): continue          # V0.11 stage 2 (S2E fix round): his no holds for REJECT_DAYS
+            o = old.get(k) or {}; p = dict(p, kind=k, since=o.get('since') or day, told=o.get('told'), he='קידום לקח מהדק' if k.startswith('lesson:') and p.get('dir') == 'lower' else PROPOSAL_HE.get(k.split(':')[0], k))
             try: due = p['told'] is None or (pd.Timestamp(day) - pd.Timestamp(p['told'])).days >= 7
             except Exception: due = p['told'] != day
             if due: p['told'] = day; acts.append(self._act(k.split(':')[0] + '_proposed', p['text'], done=False, proposal=k))
             new[k] = p
         A['proposals'] = new; return acts
+
+    def _age(self, day, d0):
+        try: return (pd.Timestamp(day) - pd.Timestamp(d0)).days
+        except Exception: return 0
+
+    def _rejected(self, kind, day):
+        x = (self.A.get('rejected') or {}).get(kind); return x is not None and self._age(day, x) < REJECT_DAYS
+
+    def reject(self, kind, day=None):
+        """S2E fix round: the owner's no to a proposal of the authority: it leaves the list, nothing changes, and the same act is not proposed again for 28 days"""
+        A = self.A; P = A.get('proposals') or {}
+        if kind not in P: return dict(ok=False, error='אין הצעה כזו של הסמכות עכשיו')
+        p = P.pop(kind); R = A.setdefault('rejected', {}); R[kind] = day or time.strftime('%Y-%m-%d', time.gmtime(self.clock())); A['rejected'] = dict(list(R.items())[-60:])
+        self._act('rejected', f"דחית: {p.get('he') or kind}. לא יוצע שוב {REJECT_DAYS} ימים", push=False, proposal=kind); self.loop.save(); return dict(ok=True)
+
+    def _cash_ask(self, n, b, cut, props):
+        """S2E fix round (enforce.raise_by_owner on): the authority does not move the harvest's cash to the core by itself. While the account's own release (V0.09, live.safety.hv_release, under
+        enforce.hv_move_cash) moves it, there is nothing to ask; with that release off, one proposal for the account"""
+        try: own = bool(b.safe('hv_release', True))
+        except Exception: own = False
+        if cut >= .01 and not own and not self.A.get('frozen'): props[f'release_cash:{n}'] = dict(dir='raise', acct=n, usd=round(cut, 2), text=f'קציר טווח ({n}): {cut:.2f}$ פנויים של הקציר המושהה. להעביר אותם לליבה? (בתוקף 24 שעות אחרי האישור)')
+
+    def _follow_dir(self, C):
+        """which way ending the champion's lead moves the core: 'lower' only when it holds the core above V7's own target now; below it, or not known: 'raise'"""
+        a, v = C.get('applied'), C.get('v7'); return 'lower' if a is not None and v is not None and float(a) > float(v) + 1e-9 else 'raise'
+
+    def _do(self, kind, day, routes, f=None, yes=''):
+        """S2E fix round: each act of _connect on real money, in one place: _connect does it by itself (or proposes it, _auto), apply() after the owner's yes. Returns its action, or None when
+        the account refused it (self._why says why)"""
+        A = self.A; C = A.get('champion') or {}; self._why = None
+        def route(name, v):
+            r = routes[name](v); self._why = r.get('error'); return bool(r.get('ok'))
+        if kind == 'follow_step': C.update(step=int(C['step']) + 1, since=day); return self._act(kind, f"{yes}הליבה עוקבת אחרי {C['f']}: שלב {C['step']} מתוך 3")
+        if kind == 'follow_off': A['champion'] = None; return self._act(kind, f"{yes}{C.get('f')} כבר לא מועמד {OFF_DAYS} ימים: יעד הליבה חוזר ל-V7")
+        if kind == 'cons_on':
+            if not route('core_mode', 'conservative'): return None
+            A['cons'] = dict(since=day, off=0); return self._act(kind, yes + 'V8 (ליבה שמרנית) מועמד בלולאה: הליבה עברה למצב השמרני')
+        if kind == 'cons_off': ok = route('core_mode', 'v7'); A['cons'] = None; return self._act(kind, f'{yes}V8 כבר לא מועמד {OFF_DAYS} ימים: הליבה חזרה ל-V7', done=ok)
+        if kind == 'gates_on':
+            if not route('gates', True): return None
+            A['gates'] = dict(since=day, off=0); return self._act(kind, yes + 'המקצה מועמד בלולאה: האכיפה של המקצה ושל מצב השוק נדלקה בכסף האמיתי (רק מקטינה או חוסמת כניסות)')
+        if kind == 'gates_off': routes['gates'](False); A['gates'] = None; return self._act(kind, f'{yes}המקצה כבר לא מועמד {OFF_DAYS} ימים: האכיפה כבתה')
+        if kind == 'hv_variant': A['hv_variant'] = f; A['hv_off'] = 0; return self._act(kind, f"{yes}{f} מועמד בלולאה: קציר הטווח האמיתי קונה רק כשהשער של {f} פתוח")
+        a = self._act(kind, f"{yes}{A['hv_variant']} כבר לא מועמד {OFF_DAYS} ימים: הקציר חוזר לשער הרגיל"); A['hv_variant'] = None; return a          # hv_variant_off
+
+    def _holds(self, kind, a, cand, day):
+        """S2E fix round: does the reason for a proposed act of _connect still hold now (asked again when the owner's yes comes into force)? None, or why not"""
+        A = self.A; C = A.get('champion') or {}; gone = 'הסיבה להצעה כבר לא מתקיימת'
+        if kind == 'follow_step': return None if C and C.get('f') == a.get('f') and C['f'] in cand and int(C.get('step') or 0) + 1 == int(a.get('step') or 0) <= 3 and self._age(day, C.get('since')) >= 7 else gone
+        if kind == 'follow_off': return None if C and C.get('f') == a.get('f') and C['f'] not in cand else gone
+        if kind == 'cons_on': return None if 'v7v' in cand and not A.get('cons') else gone
+        if kind == 'cons_off': return None if A.get('cons') and 'v7v' not in cand else gone
+        if kind == 'gates_on': return None if 'alloc' in cand and not A.get('gates') else gone
+        if kind == 'gates_off': return None if A.get('gates') and 'alloc' not in cand else gone
+        if kind == 'hv_variant': return None if a.get('f') in cand and A.get('hv_variant') != a.get('f') else gone
+        return None if A.get('hv_variant') and A['hv_variant'] not in cand else gone          # hv_variant_off
 
     def apply(self, kind, args=None, lessons=None, routes=None, day=None):
         """V0.11 (S0-21): the user approved a proposal and the governance delay passed (the engine's gov_tick; at once when the delay is off).
@@ -271,18 +379,18 @@ class Authority:
         same idea still a candidate, the lesson still ready). The AI's authority is not here: its approval is the AI page's own request."""
         A = self.A; a = args or {}; day = day or time.strftime('%Y-%m-%d', time.gmtime(self.clock())); vv = self.loop.st.get('verdicts') or {}
         if not A.get('on'): return dict(ok=False, error='הסמכות כבויה, ולכן ההצעה לא הופעלה')
-        if A.get('frozen'): return dict(ok=False, error='הסמכות קפואה: אין הגדלות עד שתשחרר בדף')
+        if A.get('frozen') and a.get('dir') != 'lower': return dict(ok=False, error='הסמכות קפואה: אין הגדלות עד שתשחרר בדף')          # (S2E fix round: a lowering act is allowed while frozen, as before)
         if kind == 'follow':
             C = A.get('champion'); r = dict(ok=True)
             if C:                                      # a champion of V0.10 (no approval): its next steps
                 if a.get('f') and C.get('f') != a.get('f'): return dict(ok=False, error=f"הליבה כבר עוקבת אחרי {C.get('f')}")
                 if (vv.get(C['f']) or {}).get('verdict') != 'מועמד לקידום': return dict(ok=False, error=f"{C['f']} כבר לא מועמד בלולאה")
-                C['approved'] = True; act = self._act('follow_on', f"אישרת: הליבה ממשיכה לעקוב אחרי {C['f']}, צעד כל שבוע (עד 25% שינוי ביום)")
+                C['approved'] = True; act = self._act('follow_on', f"אישרת: הליבה ממשיכה לעקוב אחרי {C['f']}, {self._next_he('צעד כל שבוע')} (עד 25% שינוי ביום)")
             else:
                 ch = self.loop.champion() if hasattr(self.loop, 'champion') else None
                 if not ch or (a.get('f') and ch[0] != a.get('f')): return dict(ok=False, error=f"{a.get('f') or 'המשפחה'} כבר לא האלוף של הלולאה" + (f" (עכשיו: {ch[0]})" if ch else ''))
                 A['champion'] = dict(f=ch[0], t=round(ch[1], 2), step=1, since=day, off=0, approved=True)
-                act = self._act('follow_on', f"אישרת: {ch[0]} מועמד בלולאה (t={ch[1]:.2f} מול V7): יעד הליבה זז 25% מהדרך אל היעד שלו, ועוד צעד כל שבוע (עד 25% שינוי ביום)")
+                act = self._act('follow_on', f"אישרת: {ch[0]} מועמד בלולאה (t={ch[1]:.2f} מול V7): יעד הליבה זז 25% מהדרך אל היעד שלו, {self._next_he()} (עד 25% שינוי ביום)")
         elif kind == 'experiment':
             f = str(a.get('f') or '')
             if not f.startswith('fx_') or (vv.get(f) or {}).get('verdict') != 'מועמד לקידום': return dict(ok=False, error=f'{f} כבר לא מועמד בלולאה')
@@ -298,86 +406,116 @@ class Authority:
             r = lessons.promote(lid, by='user')
             if not r.get('ok'): return r
             act = self._act('promote_lesson', f"אישרת: לקח {lid} קודם: {str(L.get('text'))[:140]}")
+        elif kind.startswith('release_cash:'):          # V0.11 stage 2 (S2E fix round)
+            if not (routes or {}).get('release'): return dict(ok=False, error='אין דרך להעביר את הכסף')
+            r = (routes or {})['release'](str(a.get('acct') or kind.split(':', 1)[1]), float(a.get('usd') or 0.))
+            if not r.get('ok'): return r
+            act = self._act('release_cash', f"אישרת: {float(r.get('usd') or 0.):.2f}$ של הקציר ({a.get('acct') or 'main'}) עברו לליבה")
+        elif kind in ('follow_step', 'follow_off', 'cons_on', 'cons_off', 'gates_on', 'gates_off', 'hv_variant', 'hv_variant_off'):          # V0.11 stage 2 (S2E fix round)
+            why = self._holds(kind, a, {f for f, v in vv.items() if v.get('verdict') == 'מועמד לקידום'}, day)
+            if why: return dict(ok=False, error=why)
+            if kind.startswith(('cons', 'gates')) and not (routes or {}).get('core_mode' if kind.startswith('cons') else 'gates'): return dict(ok=False, error='אין חשבון')
+            act = self._do(kind, day, routes or {}, f=a.get('f'), yes='אישרת: '); r = dict(ok=bool(act and act.get('done')), **({} if act and act.get('done') else {'error': self._why or 'החשבון לא קיבל את השינוי'}))
+            if not r['ok']: return r
         else: return dict(ok=False, error='הצעה לא מוכרת')
         (A.get('proposals') or {}).pop(kind, None); self.loop.save(); return dict(r, action=act)
+
+    def _next_he(self, each='ועוד צעד כל שבוע'):
+        """the champion's next steps, by the switch as it is"""
+        return each if self._mode('raise') != 'on' else 'וכל שלב נוסף הוא הצעה נפרדת שמחכה לאישור שלך'
 
     def _connect(self, vv, day, routes, frozen, first, props=None):
         """core_follow: the loop's best candidate without a route drives the core's target (the engine applies it: champion_target);
         V8 (core_conservative), a factory idea (the small-money experiment) and the hourly harvest variants (the real harvest takes
         their gate) by their own routes. A new one only when not frozen; one that is no longer a candidate for 14 days is undone."""
         A = self.A; acts = []; cand = {f for f, v in vv.items() if v.get('verdict') == 'מועמד לקידום'}
-        xa = bool(self.lim.get('expand_auto')); own = props is None; props = {} if own else props      # V0.11 (S0-21)
-        def age(d0):
-            try: return (pd.Timestamp(day) - pd.Timestamp(d0)).days
-            except Exception: return 0
+        xa = self._xa(); own = props is None; props = {} if own else props      # V0.11 (S0-21)
+        def do(kind, f=None): return lambda: self._do(kind, day, routes, f=f)          # V0.11 stage 2 (S2E fix round): done by itself, or proposed, by the act's direction (_auto)
         # the champion (core_follow): one step of 25%, 50%, 100% of the way from V7's target to its own, a week apart
         C = A.get('champion'); ch = self.loop.champion() if hasattr(self.loop, 'champion') else None
         if C:
             if C['f'] in cand:
                 C['off'] = 0
-                if not frozen and age(C['since']) >= 7 and int(C['step']) < 3 and (xa or C.get('approved')): C.update(step=int(C['step']) + 1, since=day); acts.append(self._act('follow_step', f"הליבה עוקבת אחרי {C['f']}: שלב {C['step']} מתוך 3"))
+                if not frozen and self._age(day, C['since']) >= 7 and int(C['step']) < 3 and (xa or C.get('approved')):
+                    acts += self._auto('follow_step', 'raise', f"הליבה עוקבת אחרי {C['f']} (שלב {C['step']} מתוך 3) כבר שבוע והוא עדיין מועמד: לעלות לשלב {int(C['step']) + 1}? (בתוקף 24 שעות אחרי האישור)", do('follow_step'), props, f=C['f'], step=int(C['step']) + 1)
                 elif not frozen and int(C['step']) < 3 and not xa and not C.get('approved'):      # V0.11 (S0-21): a champion of V0.10 stays where it is until you approve its next steps
                     props['follow'] = dict(f=C['f'], t=C.get('t'), text=f"הליבה עוקבת אחרי {C['f']} (שלב {C['step']} מתוך 3) מגרסה קודמת, בלי אישור שלך: הוא נשאר בשלב הזה. לאשר את השלבים הבאים? (בתוקף 24 שעות אחרי האישור)")
-            elif first:
-                C['off'] = int(C.get('off') or 0) + 1
-                if C['off'] >= 14: A['champion'] = None; acts.append(self._act('follow_off', f"{C['f']} כבר לא מועמד 14 ימים: יעד הליבה חוזר ל-V7"))
+            else:
+                if first: C['off'] = int(C.get('off') or 0) + 1
+                if int(C.get('off') or 0) >= OFF_DAYS:
+                    d_ = self._follow_dir(C); acts += self._auto('follow_off', d_, f"{C['f']} כבר לא מועמד {C['off']} ימים: להחזיר את יעד הליבה ל-V7? {'זה מוריד את החשיפה עכשיו' if d_ == 'lower' else 'זה יכול להעלות את החשיפה, ולכן בתוקף 24 שעות אחרי האישור'}", do('follow_off'), props, f=C['f'])
         elif ch and not frozen and not xa:             # V0.11 (S0-21): a proposal; the champion (approved=True) comes from apply()
             props['follow'] = dict(f=ch[0], t=round(ch[1], 2), text=f"{ch[0]} מועמד בלולאה (t={ch[1]:.2f} מול V7): לאשר שהליבה תעקוב אחריו? 25% מהדרך בשבוע הראשון, עד 25% שינוי ביום (בתוקף 24 שעות אחרי האישור)")
         elif ch and not frozen:
             A['champion'] = dict(f=ch[0], t=round(ch[1], 2), step=1, since=day, off=0)
             acts.append(self._act('follow_on', f"{ch[0]} מועמד בלולאה (t={ch[1]:.2f} מול V7): יעד הליבה זז 25% מהדרך אל היעד שלו, ועוד צעד כל שבוע (עד 25% שינוי ביום)"))
+            if self._mode('raise') == 'shadow': self._note('raise_auto', 'הסמכות: ' + acts[-1]['text'], 'follow')
         # V8, the conservative core
         if routes.get('core_mode'):
             if 'v7v' in cand and not A.get('cons') and not frozen:
-                r = routes['core_mode']('conservative')
-                if r.get('ok'): A['cons'] = dict(since=day, off=0); acts.append(self._act('cons_on', 'V8 (ליבה שמרנית) מועמד בלולאה: הליבה עברה למצב השמרני'))
-            elif A.get('cons') and 'v7v' not in cand and first:
-                A['cons']['off'] = int(A['cons'].get('off') or 0) + 1
-                if A['cons']['off'] >= 14:
-                    r = routes['core_mode']('v7'); A['cons'] = None; acts.append(self._act('cons_off', 'V8 כבר לא מועמד 14 ימים: הליבה חזרה ל-V7', done=bool(r.get('ok'))))
+                acts += self._auto('cons_on', 'lower', 'V8 (ליבה שמרנית) מועמד בלולאה: להעביר את הליבה למצב השמרני? הוא רק מקטין את החשיפה', do('cons_on'), props)
+            elif A.get('cons') and 'v7v' in cand and self._mode('raise') == 'on': A['cons']['off'] = 0          # a candidate again: the days are counted from the start (a proposal says "for N days")
+            elif A.get('cons') and 'v7v' not in cand:
+                if first: A['cons']['off'] = int(A['cons'].get('off') or 0) + 1
+                if int(A['cons'].get('off') or 0) >= OFF_DAYS: acts += self._auto('cons_off', 'raise', f"V8 כבר לא מועמד {A['cons']['off']} ימים: להחזיר את הליבה מהמצב השמרני ליעד המלא של V7? (בתוקף 24 שעות אחרי האישור)", do('cons_off'), props)
         # a factory idea: the small-money experiment, a quarter of the envelope (10$ at least)
         if routes.get('experiment') and not frozen and not A.get('experiment'):
             for f in sorted(x for x in cand if x.startswith('fx_')):
                 bud = max(10., round(float((self.loop.st.get('envelope') or {}).get('per_family_usd') or 0.) * .25, 2))
                 if not xa: props['experiment'] = dict(f=f, budget=bud, text=f"{f} מועמד בלולאה: לאשר ניסוי בכסף קטן, {bud:.2f}$ (תקרת הפסד 20%)? (בתוקף 24 שעות אחרי האישור)"); break
                 r = routes['experiment'](f[3:], bud)
-                if r.get('ok'): A['experiment'] = dict(f=f, since=day, budget=bud); acts.append(self._act('experiment', f"{f} מועמד בלולאה: ניסוי בכסף קטן, {bud:.2f}$ (תקרת הפסד 20%)")); break
+                if r.get('ok'):
+                    A['experiment'] = dict(f=f, since=day, budget=bud); acts.append(self._act('experiment', f"{f} מועמד בלולאה: ניסוי בכסף קטן, {bud:.2f}$ (תקרת הפסד 20%)"))
+                    if self._mode('raise') == 'shadow': self._note('raise_auto', 'הסמכות: ' + acts[-1]['text'], 'experiment')
+                    break
                 acts.append(self._act('experiment_blocked', f"{f} מועמד, אבל הניסוי לא התחיל: {r.get('error')}", done=False, push=False)); break
         # V0.03 (9.9.3.C5.12): the allocator's and the market state's enforcement in real money, while the loop calls the allocator a candidate
         if routes.get('gates'):
             if 'alloc' in cand and not A.get('gates') and not frozen:
-                r = routes['gates'](True)
-                if r.get('ok'): A['gates'] = dict(since=day, off=0); acts.append(self._act('gates_on', 'המקצה מועמד בלולאה: האכיפה של המקצה ושל מצב השוק נדלקה בכסף האמיתי (רק מקטינה או חוסמת כניסות)'))
+                acts += self._auto('gates_on', 'lower', 'המקצה מועמד בלולאה: להדליק את האכיפה של המקצה ושל מצב השוק בכסף האמיתי? היא רק מקטינה או חוסמת כניסות', do('gates_on'), props)
             elif A.get('gates'):
                 if 'alloc' in cand: A['gates']['off'] = 0; routes['gates'](True)
-                elif first:
-                    A['gates']['off'] = int(A['gates'].get('off') or 0) + 1
-                    if A['gates']['off'] >= 14: routes['gates'](False); A['gates'] = None; acts.append(self._act('gates_off', 'המקצה כבר לא מועמד 14 ימים: האכיפה כבתה'))
-                else: routes['gates'](True)                                 # after a restart the switches come back from the authority's state
+                else:
+                    if first: A['gates']['off'] = int(A['gates'].get('off') or 0) + 1
+                    due_ = int(A['gates'].get('off') or 0) >= OFF_DAYS
+                    if due_: acts += self._auto('gates_off', 'raise', f"המקצה כבר לא מועמד {A['gates']['off']} ימים: לכבות את האכיפה שלו ושל מצב השוק? כניסות שהיא מקטינה או חוסמת יחזרו (בתוקף 24 שעות אחרי האישור)", do('gates_off'), props)
+                    if A.get('gates') and (due_ or not first): routes['gates'](True)                                 # after a restart the switches come back from the authority's state (S2E fix round: and stay while the proposal waits)
         # the hourly harvest variants: the real harvest takes the variant's gate
         hv = next((f for f in ('hv_h_dir4e', 'hv_h_dir4') if f in cand), None)
-        if hv and not frozen and A.get('hv_variant') != hv: A['hv_variant'] = hv; A['hv_off'] = 0; acts.append(self._act('hv_variant', f"{hv} מועמד בלולאה: קציר הטווח האמיתי קונה רק כשהשער של {hv} פתוח"))
-        elif A.get('hv_variant') and A['hv_variant'] not in cand and first:
-            A['hv_off'] = int(A.get('hv_off') or 0) + 1
-            if A['hv_off'] >= 14: acts.append(self._act('hv_variant_off', f"{A['hv_variant']} כבר לא מועמד 14 ימים: הקציר חוזר לשער הרגיל")); A['hv_variant'] = None
-        if own and not xa: acts += self._propose(props, day, scope=('follow', 'experiment'))
+        if hv and not frozen and A.get('hv_variant') != hv:
+            w_ = A.get('hv_variant')          # S2E fix round: the first gate only takes buys away (an AND); another gate in its place may let through what the first one stopped: a raise
+            acts += self._auto('hv_variant', 'raise' if w_ else 'lower', f"{hv} מועמד בלולאה: שהקציר האמיתי יקנה רק כשהשער שלו פתוח{f', במקום השער של {w_}? (בתוקף 24 שעות אחרי האישור)' if w_ else '? הוא רק מוריד קניות'}", do('hv_variant', hv), props, f=hv)
+        elif A.get('hv_variant') and A['hv_variant'] in cand and self._mode('raise') == 'on': A['hv_off'] = 0
+        elif A.get('hv_variant') and A['hv_variant'] not in cand:
+            if first: A['hv_off'] = int(A.get('hv_off') or 0) + 1
+            if int(A.get('hv_off') or 0) >= OFF_DAYS: acts += self._auto('hv_variant_off', 'raise', f"{A['hv_variant']} כבר לא מועמד {A['hv_off']} ימים: להחזיר את הקציר לשער הרגיל? הוא ייתן יותר קניות (בתוקף 24 שעות אחרי האישור)", do('hv_variant_off'), props)
+        if own and self.asks(): acts += self._propose(props, day, scope=('follow', 'experiment', 'follow_step', 'follow_off', 'cons_on', 'cons_off', 'gates_on', 'gates_off', 'hv_variant', 'hv_variant_off'))
         elif own: A.pop('proposals', None)          # V0.11 (B6 fix round): expand_auto = V0.10: none stored
         return acts
 
     def champion_target(self, v7_target, exposure_of, now=None):
         """the real core's target when a champion leads: V7's target moved step x (its exposure - V7's), at most 0.25 from the target the
-        day before (as AUTH_SAFE.max_step of the AI brain); None when there is none, the authority is off or frozen, or no exposure is known."""
+        day before (as AUTH_SAFE.max_step of the AI brain); None when there is none, the authority is off or frozen, or no exposure is known
+        (S2E fix round: in the last two the lead may be held below V7, _lead_held)."""
         A = self.A; C = A.get('champion')
-        if not A.get('on') or A.get('frozen') or not C or v7_target is None: return None
-        ex = exposure_of(C['f'])
-        if ex is None: return None
+        if not A.get('on') or not C or v7_target is None: return None
+        ex = None if A.get('frozen') else exposure_of(C['f'])
+        if ex is None: return self._lead_held(C, v7_target)
         steps = (.25, .5, 1.); share = steps[max(0, min(2, int(C['step']) - 1))]
         rp = (((getattr(self.loop, 'st', None) or {}).get('verdicts') or {}).get(C['f']) or {}).get('l4', {}).get('ramp')
         if rp is not None and getattr(self.loop, 'cfg', {}).get('rules_l4'): share = min(share, float(rp))      # V0.06: rules L4's capital ramp (10%, 25%, 50% of the way)
         raw = float(v7_target) + share * (float(ex) - float(v7_target)); day = time.strftime('%Y-%m-%d', time.gmtime(now if now is not None else self.clock()))
+        C['v7'] = round(float(v7_target), 4)          # V0.11 stage 2 (S2E fix round): what the core would hold without the champion (_follow_dir)
         if C.get('applied_day') != day: C['base'] = float(C['applied']) if C.get('applied') is not None else float(v7_target); C['applied_day'] = day
         tgt = max(0., min(1., max(C['base'] - .25, min(C['base'] + .25, raw)))); C['applied'] = round(tgt, 4)
         return dict(target=round(tgt, 4), family=C['f'], step=int(C['step']), share=share, exposure=round(float(ex), 4), v7=round(float(v7_target), 4), raw=round(raw, 4))
+
+    def _lead_held(self, C, v7_target):
+        """S2E fix round (enforce.raise_by_owner on): the freeze, or a bar with no exposure of the champion, ends its lead by itself, and a core that it holds below V7 would then buy up to V7: an
+        automatic raise. It keeps the champion's last target until its lead is back, or the owner releases the freeze or turns the authority off. Never above V7's own target. Else None, as before"""
+        a = C.get('applied')
+        if self._mode('raise') != 'on' or a is None or float(a) >= float(v7_target) - 1e-9: return None
+        return dict(target=round(float(a), 4), family=C['f'], step=int(C['step']), share=0., exposure=None, v7=round(float(v7_target), 4), raw=round(float(a), 4), held=True)
 
     def harvest_gate(self, gate, dir_gate):
         """the real harvest's gate when an hourly variant leads: its own gate and the variant's (dir_gate(variant) -> bool or None)"""
@@ -388,6 +526,7 @@ class Authority:
 
     def view(self):
         A = dict(self.A); A['actions'] = (A.get('actions') or [])[-10:][::-1]; A['limits'] = self.lim
-        if not self.lim.get('expand_auto'): A['reduce_only'] = True; A['proposals'] = list((A.get('proposals') or {}).values())      # V0.11 (S0-21)
+        if not self.lim.get('expand_auto'): A['reduce_only'] = True      # V0.11 (S0-21)
+        if self.asks(): A['proposals'] = list((A.get('proposals') or {}).values())
         else: A.pop('proposals', None)          # B6 fix round: expand_auto = V0.10: no proposal on the card (one stored before is not approvable)
         return A

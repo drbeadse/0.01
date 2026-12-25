@@ -2287,7 +2287,11 @@ def s21():
         post('/api/loop/authority', dict(action='approve', kind='follow', confirm=CLICK)); r5_ = post('/api/loop/authority', dict(action='off'))
         check('S0-21d. checked again when due: frozen meanwhile, it is not applied; turning the authority off cancels the approvals it waits on',
               fz_.get('result') == 'נכשל' and not E.AUTH.A.get('champion') and r5_.get('ok') and not pend('authority:follow') and last('authority:follow').get('result') == 'בוטל', (fz_, r5_, last('authority:follow')))
-        setup(); sw('authority_reduce_only', False); E.auth_sync(); acts0_ = E.AUTH.daily({}, day_, aib=E.AIB, lessons=lp_, routes={}); iv_ = E.influence_view(); sw('authority_reduce_only', None); E.auth_sync()
+        # (V0.11 S2E, the owner's decision: enforce.raise_by_owner ships on and holds these raises whatever this switch says; V0.10 = both off)
+        rb_ = E.conf.setdefault('enforce', {}).get('raise_by_owner'); setup(); sw('authority_reduce_only', False); E.auth_sync(); on_ = [a_.get('action') for a_ in E.AUTH.daily({}, day_, aib=E.AIB, lessons=lp_, routes={})]; held_ = not (E.AIB.st.get('authority') or {}).get('on') and not E.AUTH.A.get('champion')
+        E.conf['enforce']['raise_by_owner'] = 'off'; setup(); sw('authority_reduce_only', False); E.auth_sync(); acts0_ = E.AUTH.daily({}, day_, aib=E.AIB, lessons=lp_, routes={}); iv_ = E.influence_view(); sw('authority_reduce_only', None)
+        E.conf['enforce'].pop('raise_by_owner'); E.conf['enforce'].update({} if rb_ is None else dict(raise_by_owner=rb_)); E.auth_sync()
+        check('S0-21e0. authority_reduce_only off with enforce.raise_by_owner as shipped (on): the AI\'s authority and the champion still wait for you', held_ and 'ai_on' not in on_ and E.EN('raise_by_owner') == 'on', on_)
         check('S0-21e. switch engine_safety.authority_reduce_only off: V0.10 (the AI\'s authority on at once with the phrase the authority supplies, the champion followed, the lesson promoted, no proposals)',
               (E.AIB.st.get('authority') or {}).get('on') and E.AUTH.A.get('champion') and lp_.st['lessons']['L71']['status'] == 'promoted' and not E.AUTH.A.get('proposals')
               and any(a_.get('action') == 'ai_on' for a_ in acts0_), [a_.get('action') for a_ in acts0_])
@@ -2411,6 +2415,8 @@ def b6x_3():
     k0_ = {k_: json.loads(json.dumps(E.LOOP.st.get(k_), default=str)) for k_ in ('authority', 'verdicts', 'ledger')}; lp_ = E.x28_loop(); ls0_ = json.loads(json.dumps(lp_.st, default=str))
     lo0_ = getattr(lp_, 'authority_on', False); acc0_ = dict(E.ACCTS)
     try:
+        # (V0.11 S2E: V0.10 = enforce.raise_by_owner off too; it ships on by the owner's decision, and then the raises stay proposals)
+        rb_ = E.conf.setdefault('enforce', {}).get('raise_by_owner'); E.conf['enforce']['raise_by_owner'] = 'off'
         setup6x(lp_); st0_ = set(E.LOOP.st['authority'].get('proposals') or {}); sw('authority_reduce_only', False); E.auth_sync()
         r1_ = post('/api/loop/authority', dict(action='approve', kind='follow', confirm=CLICK)); p1_ = pend('authority:follow')
         c_ = http.client.HTTPConnection('127.0.0.1', port_, timeout=30); c_.request('GET', '/api/loop'); la_ = (json.loads(c_.getresponse().read()) or {}).get('authority') or {}; c_.close()
@@ -2420,6 +2426,7 @@ def b6x_3():
               {'follow', 'ai'} <= st0_ and r1_.get('ok') is False and r1_.get('error') == 'פעולה לא מוכרת' and not p1_ and 'proposals' not in la_ and 'proposals' not in vw_ and 'reduce_only' not in vw_ and not kept_,
               (sorted(st0_), r1_, p1_, sorted(la_), kept_))
     finally:
+        E.conf['enforce'].pop('raise_by_owner', None); E.conf['enforce'].update({} if rb_ is None else dict(raise_by_owner=rb_))
         sw('authority_reduce_only', None); E.auth_sync(); E.AIB.set_authority(False); E.ACCTS.clear(); E.ACCTS.update(acc0_)
         for k_ in [k_ for k_ in (E._gov_load().get('pending') or {}) if k_.startswith('authority:') or k_ == 'ai_authority']: E.gov_cancel(k_, 'בדיקה')
         for k_, v_ in k0_.items():
@@ -3860,7 +3867,9 @@ CP9.update({
     ('livebot.py', 'raise_answer', 'hv_owner_real'): 'its caller above (engine._gov_module_apply)', ('livebot.py', 'auto_pause', 'set_harvest'): "'paused' only (lower)",
     ('livebot.py', 'auto_raise', 'set_harvest'): 'its caller loop._raise; with enforce.raise_by_owner on: a proposal instead',
     ('loop.py', '_raise', 'auto_raise'): 'level 2 only, or research_safety.loop.promote_phrase off: the standing approvals of loop._raise\'s line above; with enforce.raise_by_owner on: a proposal',
-    ('loop.py', 'accept', 'hv_owner_real'): 'proposal_answer click + governance loop:<id>'})
+    ('loop.py', 'accept', 'hv_owner_real'): 'proposal_answer click + governance loop:<id>',
+    # S2E fix round: the authority's own proposal to move a paused harvest's cash (enforce.raise_by_owner on)
+    ('engine.py', 'release_', 'hv_move_release'): "auth_routes, the authority's release of a paused harvest's cash to the core: only an approved proposal (click + governance authority:release_cash:<acct>)"})
 SET9 = ('hv_owner_real', 'module_real', 'hv_move_release', 'raise_answer', 'auto_raise',        # V0.11 stage 2 (S2E): the new setters able to raise
         'set_harvest', 'set_stage', 'set_authority', 'set_route', 'approve', 'set_mode', 'set_swing', 'set_experiment', 'set_core_mode', 'promote', 'set_envelope', 'set_autonomy', 'accept', 'set_risk',
         'resume', 'test_position', 'set_actions', 'pre_approve')        # B9 fix round: going on after a halt, the margin test position, its leverage, the ladder's advance approval

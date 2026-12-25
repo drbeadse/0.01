@@ -137,11 +137,15 @@ ENFORCE = {
     'hv_move_cash': (('off', 'shadow', 'on'), 'shadow', False, 'הכסף של הקציר עובר לליבה לבד כשהוא יוצא מכסף אמיתי או לא יכול לקנות (V0.09)',
                      'לאן הולך הכסף הפנוי של הקציר כשהוא מפסיק לסחור (השהיה, צל, כיבוי, עצירת מסלול, מבחן שלא עובר): בצל נרשם כמה עבר לליבה בלי אישור; on: הכסף נשמר בצד עד '
                      'שתאשר שחרור (24 שעות), והליבה לא גדלה ממנו. "העבר לצל" בדף הכללים תמיד שומר את הכסף בצד, בכל מצב של המתג'),
-    'demote_by_owner': (('off', 'shadow', 'on'), 'shadow', False, 'הלולאה והסמכות משהות את הקציר לבד כשהמבחן שלו לא מחזיק (V0.10)',
-                        'הורדה של מסלול היא הצעה שלך להחליט (O24): בצל, ההשהיה האוטומטית של הלולאה ושל הסמכות עדיין מתבצעת, ונרשמת ליד ההצעות; on: היא לא מתבצעת, וממתינה '
-                        'כהצעה לתשובה שלך. עצירות הבטיחות (תקרת הפסד, מתג העצירה) לא משתנות. המעבר ל-on משאיר סיכון שהיה יורד לבד, ולכן ממתין 24 שעות'),
-    'raise_by_owner': (('off', 'shadow', 'on'), 'shadow', True, 'סולם הלולאה (רמה 2, שהפעלת בלחיצה) מעלה את הקציר בכסף אמיתי לבד, בצעדים (9.9.13)',
-                       'גם קידום הוא הצעה שלך להחליט (O24): בצל, העלאה של הסולם עדיין מתבצעת ונרשמת; on: היא לא מתבצעת, וממתינה כהצעה לאישור שלך ואז 24 שעות'),
+    'demote_by_owner': (('off', 'shadow', 'on'), 'shadow', False, 'הלולאה והסמכות מורידות סיכון לבד (V0.10)',
+                        'כל הורדת סיכון של הלולאה ושל הסמכות היא הצעה שלך להחליט (O24): השהיית הקציר, הליבה השמרנית (V8), האכיפה של המקצה, שער ראשון לקציר, לקח מהדק, וסיום של מעקב '
+                        'או של סמכות AI שמחזיקים יותר מ-V7. בצל: הן מתבצעות לבד כמו קודם, ונרשמות; on: הן לא מתבצעות, וכל אחת מחכה כהצעה לתשובה שלך. עצירות הבטיחות (תקרת הפסד, '
+                        'מתג העצירה, ההקפאה של הסמכות) לא משתנות. המעבר ל-on משאיר סיכון שהיה יורד לבד, ולכן ממתין 24 שעות, ורק אתה מחליט עליו'),
+    # the owner's decision of the S2E fix round: ships 'on' (it withholds an automatic raise of risk; it stops no order of the core, no click of the owner and no exit)
+    'raise_by_owner': (('off', 'shadow', 'on'), 'on', True, 'הלולאה (רמה 2 של הסולם) והסמכות מעלות סיכון לבד במקומות שבהם הן עשו זאת קודם (9.9.13, V0.02)',
+                       'כל העלאת סיכון של הלולאה ושל הסמכות היא הצעה שלך להחליט (O24): צעדי הסולם, שלבי המעקב אחרי האלוף, חזרה מהליבה השמרנית ל-V7, כיבוי האכיפה של המקצה, שער '
+                       'מקל יותר לקציר, וכסף של הקציר שעובר לליבה בידי הסמכות; וגם מה שהכיוון שלו מעורב או לא ידוע. on (ברירת המחדל): היא לא מתבצעת, וממתינה לאישור שלך ואז 24 '
+                       'שעות, ונבדקת שוב; בצל: היא מתבצעת כמו קודם ונרשמת. לא עוצר אף מכירה ואף פקודה של הליבה'),
     # V0.11 stage 2, batch S2F: the goal and expectation cards' two mechanisms. The glide is an option of the owner (D1.4), so it ships off; the band has no 'on' at all
     'glide': (('off', 'shadow', 'on'), 'off', True, 'החשיפה היא זו שקבעת (חוגת הסיכון), כמו בשלב 1',
               'חוגת הגלישה (D1.4): החשיפה המרבית היא 0.75 כפול (1 ועוד 36 הפקדות חודשיות חלקי השווי), לא יותר מ-1. נמוכה מהכלל של היום או שווה לו, ומחושבת פעם ביום ההחלטה. '
@@ -191,7 +195,8 @@ ENFORCE_NOT_YET = {'manifest_guard': ('on',), 'states': ('on',), 'integrity_mode
 ENFORCE_RISK_ON = {'demote_by_owner'}
 # V0.11 stage 2 (S2F): the enforce keys whose 'on' only lowers the real exposure while 'off' and 'shadow' do the same with money: leaving 'on' is the one move that
 # raises risk, and it always waits the 24-hour governance, whatever enforce.switch_gov and engine_safety.rules_gov say
-ENFORCE_CUTS_ON = {'glide'}
+# (S2E fix round: and hv_move_cash, where 'on' keeps the harvest's cash out of the core, and raise_by_owner, where 'on' withholds the automatic raises)
+ENFORCE_CUTS_ON = {'glide', 'hv_move_cash', 'raise_by_owner'}
 ENFORCE_WAITS = ENFORCE_RISK_ON | ENFORCE_CUTS_ON
 # V0.11 stage 2 (S2A): the numeric parameters of the gate, the states and the monitors. They live here and PREREG fixes them; every one is at the
 # design's stated default and is marked uncalibrated until its pre-registered calibration ran. key: (type, default, lo, hi, Hebrew, source)

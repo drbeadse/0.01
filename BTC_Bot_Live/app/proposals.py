@@ -13,7 +13,58 @@ import json, os, hashlib
 G1_FALSE = .148        # O13: G1's 'costs' check passes a ladder with no edge this often in the V7 bootstrap world
 G1_NOTE = f'האות הזה (G1) אינו ראיה ברמת הכספת: בבדיקה בעולם של V7 הוא אישר מסלול בלי יתרון ב-{G1_FALSE:g} מהמקרים. הוא רק הצעה לבדוק.'
 FWD_NOTE = 'ראיה מנייר בזמן אמת בלבד: לא נבדקה בכספת המחקר.'
+NO_ROUTE = 'אין למסלול הזה דרך לכסף אמיתי: קודם צריך כלל כתוב ובדיקה שנרשמה מראש.'
 KIND_HE = dict(demote='הורדה', promote='קידום', info='לידיעה')
+
+# S2E fix round (O24(a)): THE table of every act that the loop, the authority or the lessons they set do by themselves on real money: its direction and where the code does it.
+#   d      'lower' = enforce.demote_by_owner; 'raise' = enforce.raise_by_owner (a mixed or an unknown direction is a raise); 'split' = by what it does now, asked each time
+#          'lock'  = a safety lock or the end of a permission the owner gave for as long as it holds: at once, never a proposal
+#          'click' = a part of the owner's own click (he turned the authority on or off, released its freeze, approved a proposal, sent a request)
+#   by     who acts; he: the act in words (the page and KNOWN_LIMITS name them from here); at: (file, function, what is called or set there)
+# tests/test_v011_s2e.py reads the code (authority.py, loop.py, lessons.py, and the setters' calls in engine.py): an act or a place that is not here, or that is here and not in the code, fails it.
+def _a(d, by, he, *at): return dict(d=d, by=by, he=he, at=tuple(at))
+AUTO = dict(
+    demote=_a('lower', 'authority', 'השהיית הקציר כשהמבחן שלו לא מחזיק', ('authority.py', 'daily', 'auto_pause'), ('authority.py', 'daily', 'set_harvest')),
+    paused=_a('lower', 'loop', 'השהיית הקציר לפי פסק הדין של הלולאה', ('loop.py', 'decide', 'auto_pause'), ('loop.py', 'decide', 'set_harvest')),
+    ladder_paused=_a('lower', 'loop', 'השהיית הקציר בידי הסולם', ('loop.py', '_ladder', 'auto_pause'), ('loop.py', '_ladder', 'set_harvest')),
+    cons_on=_a('lower', 'authority', 'הליבה עוברת למצב השמרני (V8)', ('authority.py', '_do', 'route:core_mode'), ('authority.py', '_do', 'A:cons')),
+    gates_on=_a('lower', 'authority', 'הדלקת האכיפה של המקצה ושל מצב השוק', ('authority.py', '_do', 'route:gates'), ('authority.py', '_do', 'A:gates'), ('authority.py', '_connect', 'route:gates')),
+    lessons_a=_a('lower', 'lessons', 'לקח מהדק שנכנס לתוקף במצב a שהסמכות הפעילה', ('lessons.py', '_apply_mode', 'active'), ('lessons.py', 'cycle', 'active')),
+    ladder_up=_a('raise', 'loop', 'הסולם מעלה את הקציר לכסף אמיתי או צעד', ('loop.py', '_raise', 'auto_raise'), ('loop.py', '_raise', 'set_harvest'), ('loop.py', '_ladder', '_raise')),
+    promoted=_a('raise', 'loop', 'הלולאה מעלה את הקציר לכסף אמיתי', ('loop.py', 'decide', '_raise')),
+    release_cash=_a('raise', 'authority', 'הסמכות מעבירה כסף פנוי של הקציר לליבה', ('authority.py', 'daily', 'hv_release_cash'), ('authority.py', 'daily', 'set_harvest'), ('authority.py', 'apply', 'route:release')),
+    ai_on=_a('raise', 'authority', 'מוח ה-AI מקבל סמכות על יעד הליבה', ('authority.py', 'daily', 'set_authority'), ('authority.py', 'daily', 'A:ai_by_authority'), ('authority.py', 'ai_approved', 'A:ai_by_authority')),
+    follow_on=_a('raise', 'authority', 'הליבה מתחילה לעקוב אחרי האלוף', ('authority.py', '_connect', 'A:champion'), ('authority.py', 'apply', 'A:champion'), ('authority.py', 'apply', 'C:approved')),
+    follow_step=_a('raise', 'authority', 'הליבה עולה שלב במעקב אחרי האלוף', ('authority.py', '_do', 'C:step')),
+    experiment=_a('raise', 'authority', 'ניסוי בכסף קטן', ('authority.py', '_connect', 'route:experiment'), ('authority.py', '_connect', 'A:experiment'), ('authority.py', 'apply', 'route:experiment'), ('authority.py', 'apply', 'A:experiment')),
+    cons_off=_a('raise', 'authority', 'הליבה חוזרת מהמצב השמרני ל-V7', ('authority.py', '_do', 'route:core_mode'), ('authority.py', '_do', 'A:cons')),
+    gates_off=_a('raise', 'authority', 'כיבוי האכיפה של המקצה ושל מצב השוק', ('authority.py', '_do', 'route:gates'), ('authority.py', '_do', 'A:gates')),
+    hv_variant_off=_a('raise', 'authority', 'הקציר חוזר לשער הרגיל שלו', ('authority.py', '_do', 'A:hv_variant')),
+    promote_lesson=_a('split', 'authority', 'קידום לקח (מהדק: הורדה; מרחיב: העלאה)', ('authority.py', 'daily', 'promote'), ('authority.py', 'apply', 'promote')),
+    hv_variant=_a('split', 'authority', 'הקציר לוקח את השער של הגרסה השעתית (שער ראשון: הורדה; שער אחר במקומו: העלאה)', ('authority.py', '_do', 'A:hv_variant')),
+    follow_off=_a('split', 'authority', 'הליבה מפסיקה לעקוב אחרי האלוף (הורדה כשהוא מחזיק יותר מ-V7 עכשיו; אחרת העלאה)', ('authority.py', '_do', 'A:champion')),
+    ai_off=_a('split', 'loop', 'הסמכות של מוח ה-AI נגמרת כשפסק הדין השתנה (הורדה כשהוא מחזיק יותר מ-V7 עכשיו; אחרת העלאה)', ('engine.py', 'ai_authority_end', 'check_authority'), ('engine.py', 'ai_off_apply', 'check_authority')),
+    frozen=_a('lock', 'authority', 'ההקפאה של הסמכות: אין הגדלות, והאלוף לא מוביל את הליבה (עם raise_by_owner על on הליבה לא עולה בגללה מעל היעד הנמוך שהאלוף החזיק)', ('authority.py', 'daily', 'A:frozen'), ('authority.py', 'daily', 'autonomy:0')),
+    l4_ramp=_a('lock', 'loop', 'הרמפה של כללי L4: המעקב אחרי האלוף נשאר מתחת לשלב שאושר, ואף פעם לא מעליו', ('loop.py', '_l4', 'F:ramp')),
+    ladder_down=_a('lock', 'authority', 'סולם שהסמכות של V0.10 הפעילה חוזר לרמה 1 (לא מזיז כסף)', ('authority.py', '_ladder_own', 'set_autonomy')),
+    experiment_decay=_a('lock', 'factory', 'ניסוי שנחלש מול ההבטחה שלו נעצר (factory.decay_stops_experiment, כבוי)', ('engine.py', 'rc99_daily', 'stop_experiment')),
+    authority_on=_a('click', 'owner', 'הפעלה, כיבוי ושחרור של הסמכות', ('authority.py', 'set', 'set_envelope'), ('authority.py', 'set', 'set_autonomy'), ('authority.py', 'set', 'set_mode'), ('authority.py', 'set', 'set_authority'),
+                    ('authority.py', 'set', 'A:ai_by_authority'), ('authority.py', 'set', 'A:frozen'), ('authority.py', 'release', 'A:frozen'), ('authority.py', 'release', 'set_autonomy'), ('authority.py', 'daily', 'route:gates'), ('authority.py', 'daily', 'A:gates')),
+    envelope_size=_a('click', 'owner', 'המעטפת נשארת בגודל החשבון, כפי שאישרת כשהפעלת את הסמכות (גבול לחישוב; כל העלאה בתוכה היא פעולה נפרדת בטבלה הזו)', ('authority.py', 'daily', 'E:total_usd')),
+    accept=_a('click', 'owner', 'הצעה של הלולאה שאישרת', ('loop.py', 'accept', 'hv_owner_real'), ('loop.py', 'accept', 'set_harvest')))
+AUTO_SWITCH = dict(lower='demote_by_owner', **{'raise': 'raise_by_owner'})
+AUTO_NOT = ('error', 'strike', 'demote_wait', 'rejected', 'experiment_blocked', 'release', 'on', 'off')          # records of the authority with no act of its own on real money
+
+
+def auto_he(lower, raise_, cash=None):
+    """what the loop and the authority do by themselves on real money, by the owner's two switches as they are now (the page; the acts are named from AUTO)"""
+    names = lambda d: '; '.join(a['he'] for a in AUTO.values() if a['d'] == d)
+    say = dict(on='הן הצעות שמחכות לך ברשימה, ושום דבר לא קורה בלי התשובה שלך', shadow='עדיין קורות לבד, וכל אחת נרשמת ביומן השערים', off='עדיין קורות לבד')
+    t = f"העלאות סיכון של הלולאה והסמכות {say.get(raise_, say['off'])}{'; אחרי האישור הן ממתינות עוד 24 שעות ונבדקות שוב' if raise_ == 'on' else ''} (raise_by_owner: {raise_}): {names('raise')}. "
+    t += f"הורדות סיכון שלהן {say.get(lower, say['off'])} (demote_by_owner: {lower}){'' if lower == 'on' else '; כשהמתג על on הן מחכות לך, והסיכון נשאר עד שתענה'}: {names('lower')}. "
+    t += f"לפי מה שהן עושות באותו רגע, הורדה או העלאה: {names('split')}. "
+    if cash is not None: t += 'כסף של קציר מושהה נשמר בצד עד שתאשר שחרור (hv_move_cash: on). ' if cash == 'on' else f'כסף פנוי של קציר מושהה עובר לליבה לבד אחרי שעה (hv_move_cash: {cash}). '
+    return t + 'עצירות הבטיחות פועלות תמיד לבד.'
 
 
 def _row(id_, acct, kind, module, he, why, src, trials=None, trials_he=None, value=None, note=None, yes=None, no='דחה', gov=False, sig=None, link=None, state='waiting'):
@@ -33,8 +84,13 @@ def _acct_rows(n, a):
     x = P.get('harvest')
     if x and x.get('state') == 'waiting':
         out.append(_row(f'pause:{n}', n, 'demote', 'harvest', 'השהיה של קציר הטווח', x.get('why'), 'הסמכות' if x.get('by') == 'authority' else 'הלולאה', trials=T.get('loop'), yes='העבר לצל', note=(a.get('say') or {}).get('harvest'), sig=x.get('id')))
+    x = a.get('lpause')          # S2E fix round: the loop's own verdict on a harvest in real money that it may not pause (no envelope): a row, and the owner's yes moves it to shadow at once
+    if x and (P.get('harvest') or {}).get('state') != 'waiting':
+        out.append(_row(f'lpause:{n}', n, 'demote', 'harvest', 'קציר הטווח: פסק הדין של הלולאה הוא להשהות', str(x.get('why') or '') + f". הלולאה לא משהה אותו לבד: {x.get('missing')}.", 'הלולאה', trials=T.get('loop'), yes='העבר לצל', note=(a.get('say') or {}).get('harvest'), sig=x.get('day')))
     x = P.get('harvest_up')
-    if x and x.get('state') == 'waiting':
+    if x and x.get('state') == 'waiting' and x.get('gone'):
+        out.append(_row(f'raise:{n}', n, 'info', 'harvest', 'קציר הטווח: הסולם הציע להעלות אותו', f"{x.get('why')}. אי אפשר לאשר עכשיו: {x['gone']}.", 'סולם הלולאה', trials=T.get('loop'), no='הסר', sig=x.get('id')))
+    elif x and x.get('state') == 'waiting':
         out.append(_row(f'raise:{n}', n, 'promote', 'harvest', 'קציר הטווח: ' + ('לכסף אמיתי' if (x.get('kw') or {}).get('mode') else 'הגדלת התקציב') + f" ({float((x.get('kw') or {}).get('budget') or 0):.0f}$)", x.get('why'), 'סולם הלולאה', trials=T.get('loop'), yes='אשר (24 שעות)', gov=True, sig=x.get('id')))
     c1 = (a.get('twin') or {}).get('c1') or {}; v = c1.get('verdict')
     for m, y in (a.get('paper') or {}).items():
@@ -54,13 +110,14 @@ def build(F, dismissed=None):
     for p in F.get('loop') or []:
         out.append(_row('loop:' + str(p.get('id')), p.get('account') or 'main', 'promote', 'harvest', f"קציר טווח לכסף אמיתי ({float(p.get('budget') or 0):.0f}$)", p.get('why'), 'הלולאה', trials=T.get('loop'), yes='אשר (24 שעות)', gov=True, sig=p.get('day')))
     for p in F.get('auth') or []:
-        out.append(_row('auth:' + str(p.get('kind')), 'main', 'promote', None, p.get('he') or p.get('kind'), p.get('text'), 'הסמכות', trials=T.get('loop'), yes='אשר (24 שעות)', gov=True, sig=p.get('since')))
+        lo = p.get('dir') == 'lower'          # S2E fix round: an act of the authority that lowers risk is a demotion: his yes holds at once
+        out.append(_row('auth:' + str(p.get('kind')), p.get('acct') or 'main', 'demote' if lo else 'promote', None, p.get('he') or p.get('kind'), p.get('text'), p.get('src') or 'הסמכות', trials=T.get('loop'), yes='אשר (חל מיד)' if lo else 'אשר (24 שעות)', gov=not lo, sig=p.get('since')))
     G = F.get('g1') or {}
     for p in G.get('proposals') or []:
         k = (p.get('numbers') or {}).get('trials')
         out.append(_row('g1:' + str(p.get('id')), 'main', 'info', 'harvest', p.get('what') or p.get('variant'), p.get('evidence'), 'קציר בצל (H61, G1)', trials=k, value=G1_NOTE, note=p.get('how'), no='ראיתי', sig=p.get('id')))
-    for c in F.get('candidates') or []:
-        out.append(_row('cand:' + str(c.get('family')), 'main', 'info', None, f"{c.get('he') or c.get('family')}: עבר את מבחן הלולאה", c.get('why'), 'הלולאה', trials=T.get('loop'), note='אין למסלול הזה דרך לכסף אמיתי: קודם צריך כלל כתוב ובדיקה שנרשמה מראש.', no='ראיתי', sig=c.get('day') or c.get('family')))
+    for c in F.get('candidates') or []:          # information only: never an approve button; missing: what stands between it and real money now (S2E fix round: every candidate, also one whose route is off)
+        out.append(_row('cand:' + str(c.get('family')), 'main', 'info', None, f"{c.get('he') or c.get('family')}: עבר את מבחן הלולאה", c.get('why'), 'הלולאה', trials=T.get('loop'), note=c.get('missing') or NO_ROUTE, no='ראיתי', sig=str(c.get('day') or c.get('family')) + '|' + str(c.get('missing') or '')))
     M = F.get('move') or {}
     if M.get('mode') == 'shadow' and sum(int((x or {}).get('n') or 0) for x in (M.get('by') or {}).values()):
         n = sum(int(x.get('n') or 0) for x in M['by'].values()); s = sum(int(x.get('stricter') or 0) for x in M['by'].values()); l = sum(int(x.get('looser') or 0) for x in M['by'].values())

@@ -173,14 +173,14 @@ GATES.update(
     sleeve_budget=_g('הבקר של המסלול: תקציב ההפסד נגמר, עצור עד שתפעיל מחדש', 'risk', kind='note'), sleeve_budget_would=_g('(צל) הבקר של המסלול: תקציב ההפסד נגמר, היה נעצר', 'risk', kind='note'),
     harm_would=_g('שומר הנזק: סטייה מ-V7ns שמזיקה; הצעה להוריד אותה (רק בתשובה שלך)', 'risk', kind='note'))
 # V0.11 stage 2, batch S2E: a buy of a module the owner moved to shadow; the harvest's cash held out of the core until his release, and what the hold would have held;
-# a pause of the harvest that waits for his answer (enforce.demote_by_owner on), or was made without it
+# an act of the loop or the authority on real money that waits for his answer (enforce.demote_by_owner, enforce.raise_by_owner on), or that was made without it (shadow); the acts: proposals.AUTO
 GATES.update(
     module_shadow=_g('המסלול הועבר לצל בלחיצה שלך: אין קניות חדשות בכסף אמיתי', 'user'),
     hv_cash_held=_g('הכסף של הקציר נשמר בצד ולא עבר לליבה: ממתין לאישור שחרור שלך', 'user', kind='note'),
     hv_move_cash_would=_g('(צל) כסף של הקציר עבר לליבה בלי אישור שחרור; עם המתג על on הוא היה נשמר בצד', 'user', kind='note'),
-    demote_wait=_g('השהיה אוטומטית של הקציר לא בוצעה: היא ממתינה כהצעה לתשובה שלך', 'user', kind='note'),
-    raise_wait=_g('העלאה של הקציר בידי הסולם לא בוצעה: היא ממתינה כהצעה לאישור שלך', 'user', kind='note'), raise_auto=_g('הסולם העלה את הקציר לבד; עם המתג על on זו הייתה הצעה', 'user', kind='note'),
-    demote_auto=_g('הקציר הושהה אוטומטית (הלולאה או הסמכות); עם המתג על on זו הייתה הצעה', 'user', kind='note'))
+    demote_wait=_g('הורדת סיכון של הלולאה או של הסמכות לא בוצעה: היא ממתינה כהצעה לתשובה שלך', 'user', kind='note'),
+    raise_wait=_g('העלאת סיכון של הלולאה או של הסמכות לא בוצעה: היא ממתינה כהצעה לאישור שלך', 'user', kind='note'), raise_auto=_g('הלולאה או הסמכות העלו סיכון לבד; עם המתג raise_by_owner על on זו הייתה הצעה', 'user', kind='note'),
+    demote_auto=_g('הלולאה או הסמכות הורידו סיכון לבד; עם המתג demote_by_owner על on זו הייתה הצעה', 'user', kind='note'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',

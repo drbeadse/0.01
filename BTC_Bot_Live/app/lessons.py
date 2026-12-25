@@ -265,13 +265,24 @@ class Loop:
         if m < 0: return f"{lab}: המנות שנסגרו מרוויחות בממוצע {-m * 100:.2f}% ({q}): הקטנת הקניות לא הייתה עוזרת"
         return f"{lab}: המנות שנסגרו בלי רווח ובלי הפסד בממוצע ({q})"
 
+    # V0.11 stage 2 (S2E fix round, O24(a)): given by the engine: the mode of enforce.demote_by_owner, and the gap ledger. A tightening lesson that mode a puts in force lowers risk by itself: when the
+    # authority set the mode (not the owner's own choice of it on the lessons page) it goes through his switch. 'on': the lesson stays in shadow, and once it is ready the authority proposes it
+    demote_fn = None; note_fn = None
+    def _auto_on(self, L):
+        """may mode a put this tightening lesson in force now"""
+        if self.st.get('mode_by') != 'הסמכות שהפעלת' or self.demote_fn is None: return True
+        try: m = self.demote_fn()
+        except Exception: m = 'off'
+        if m == 'shadow' and self.note_fn: self.note_fn('demote_auto', f"לקח מהדק {L.get('id')} נכנס לתוקף לבד במצב a שהסמכות הפעילה", 'lesson:' + str(L.get('id')))
+        return m != 'on'
+
     def _apply_mode(self):
         """mode a puts every tightening lesson whose evidence passed in force; mode c takes back the ones mode a put there (a lesson the
         user promoted stays promoted in both modes)"""
         now = round(self.clock())
         for L in self.st['lessons'].values():
             if L['kind'] != 'tighten': continue
-            if self.st['mode'] == 'a' and L['status'] in ('shadow', 'ready') and L.get('passed'):
+            if self.st['mode'] == 'a' and L['status'] in ('shadow', 'ready') and L.get('passed') and self._auto_on(L):
                 L.update(status='active', in_force_since=now); self._log(L['id'], 'מצב a: לקח מהדק נכנס לתוקף')
             elif self.st['mode'] == 'c' and L['status'] == 'active':
                 L.update(status='ready' if L.get('shadow_passed') else 'shadow', in_force_since=None, shadow_since=L.get('shadow_since') or now); self._log(L['id'], 'מצב c: הלקח חזר לצל (לא קודם בלחיצה)')
@@ -284,7 +295,7 @@ class Loop:
             ev = self._ev(L); L['evidence'] = ev; L['passed'] = bool(ev['n'] >= self.cfg['min_n'] and ev['t'] is not None and ev['t'] >= bar)
             if self.cfg.get('t_cases', True) and L.get('say'): L['text'] = self._say(L)[:300]          # V0.11 stage 1 (FB-5): the words follow the numbers
             if L['status'] == 'proposed' and L['passed']:
-                if self.st['mode'] == 'a' and L['kind'] == 'tighten': L.update(status='active', in_force_since=now, shadow_since=now); self._log(L['id'], f"הראיות עברו (n={ev['n']}, t={ev['t']} מול {bar}); מצב a: לקח מהדק בתוקף מיד")
+                if self.st['mode'] == 'a' and L['kind'] == 'tighten' and self._auto_on(L): L.update(status='active', in_force_since=now, shadow_since=now); self._log(L['id'], f"הראיות עברו (n={ev['n']}, t={ev['t']} מול {bar}); מצב a: לקח מהדק בתוקף מיד")
                 else: L.update(status='shadow', shadow_since=now); self._log(L['id'], f"הראיות עברו (n={ev['n']}, t={ev['t']} מול {bar}); הלקח רץ בצל ונמדד")
             if L.get('shadow_since'):
                 sh = self._ev(L, since=float(L['shadow_since'])); sh['days'] = round((now - float(L['shadow_since'])) / 86400., 1); L['shadow'] = sh

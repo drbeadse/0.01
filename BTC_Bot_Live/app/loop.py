@@ -262,6 +262,18 @@ class Loop:
         """V0.11 stage 2 (S2E, O24(a)): a raise the loop makes by itself (level 2) goes through the account, where enforce.raise_by_owner may turn it into a proposal"""
         return b.auto_raise('loop', why, step=step, **kw) if hasattr(b, 'auto_raise') else b.set_harvest(**kw)
 
+    def raise_holds(self, budget=None, full=True):
+        """V0.11 stage 2 (S2E fix round): would the ladder still make the raise it proposed? None, or why not: the envelope, its limits, the level, the verdict, the budget, and (full) the route's own
+        test on today's data. Asked by the list of proposals (full=False: no recomputation) and again when the owner's yes comes due, 24 hours later"""
+        E = self.st.get('envelope') or {}; vv = self.st.get('verdicts') or {}; v = (vv.get('hv_shadow') or {}).get('verdict'); lim = (vv.get('hv_real') or {}).get('limits') or {}
+        if not E.get('on') or 'harvest' not in (E.get('allowed') or []): return 'המעטפת כבויה, או שהקציר לא בתוכה'
+        if self.level() < 2 and self.cfg['promote_phrase']: return 'הסולם כבר לא ברמה 2'
+        if v != 'מועמד לקידום': return f'פסק הדין של הלולאה עכשיו הוא "{v}", לא "מועמד לקידום"'
+        if self.cfg['limits'] and lim.get('breach'): return 'גבול המעטפת: ' + str(lim.get('why'))
+        if budget is not None and float(budget) > float(E.get('per_family_usd') or 0) + .01: return f"התקציב שהוצע ({float(budget):.0f}$) גדול מהמעטפת עכשיו"
+        rc = self._route_ok('harvest') if full else True
+        return None if rc is True else f'מבחן המסלול לא מחזיק היום ({rc})'
+
     def raised(self, n, step, budget):
         """a raise the ladder proposed was approved by the owner and is in force: the ladder goes on from that step"""
         with self.lock:

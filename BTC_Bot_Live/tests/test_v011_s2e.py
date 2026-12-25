@@ -175,6 +175,98 @@ def b_random():
     check(f'B15. {n} random steps with {moves} moves: a module in shadow never sends a buy and leaves none resting, the harvest\'s money never leaves it, and the books equal the exchange', not bad and moves > 60 and sold > 3, (bad[:4], len(bad), moves))
 
 
+def _older(b, old):
+    """the account's books replaced by an older copy; the journal of the owner's acts stays"""
+    for f in os.listdir(b.dir):
+        if f.startswith('state.json'): os.remove(f'{b.dir}/{f}')
+    open(f'{b.dir}/state.json', 'w', encoding='utf-8').write(old)
+
+
+def b_replay():
+    """S2E fix round: the owner's acts replayed on books older than them end where living through them ended: each module, in each order of the acts; the harvest first"""
+    K = dict(sleeves=dict(bid=True, swing=True, lab=True), safety=dict(hv_real=True)); RT = lambda b, sim, x, LB: SE.real(7, home=b.home, sim=sim, x=x, LB=LB, **K)[3]
+    def rig_(w=1.):
+        LB, sim, x, b = SE.real(7, 'warn', budget=200., flat=True, **K); pl = SE.plan(sim, w, 0, lab=.5); settle(b, sim, pl); return LB, sim, x, b, SE.plan(sim, w, 1, lab=.5)
+    def back(b, s, LB, budget=200.): return b.hv_owner_real(mode='real', budget=budget, confirm=LB.HV_CONFIRM) if s == 'harvest' else b.module_real(s)
+    def sig(b): h = b._hv(); R = h.get('real') or {}; return dict({m: b.module_state(m) for m in ('core', 'harvest', 'bid', 'swing', 'lab')}, mode=h['mode'], budget=R.get('budget_in'), cash=round(float(R.get('cash') or 0.), 2), keep=b._hv_keep(), down=bool(b.st['core'].get('owner_down')), rel=bool(h.get('rel')), stop=h.get('stop_buys'), ok=bool(h.get('confirmed')))
+    for s in ('harvest', 'core', 'bid', 'swing', 'lab'):
+        out = {}
+        for acts in (('shadow',), ('shadow', 'real'), ('shadow', 'real', 'shadow')):
+            LB, sim, x, b, pl = rig_(); old = open(f'{b.dir}/state.json', encoding='utf-8').read(); ok = True
+            for a in acts:
+                r = b.module_shadow(s, 'מבחן') if a == 'shadow' else back(b, s, LB); ok &= bool(r.get('ok')); sim.advance(1.)
+            lived = sig(b); _older(b, old); b2 = RT(b, sim, x, LB); again = sig(b2); c0 = b2._held('core'); v0 = b2.hv_value(sim.mid()); n0 = x.usd; t0 = sim.t; run(b2, sim, 90, 120., pl)
+            rich = (b2._held('core') - c0) * sim.mid(); out['+'.join(acts)] = dict(ok=ok, same=lived == again, lived=lived, again=again, hv=(round(v0, 1), round(b2.hv_value(sim.mid()), 1)), core=round(rich, 1), doubt=b2._mod(s).get('doubt'))
+        good = all(o['ok'] and o['same'] and o['again'][s] == ('real' if k.endswith('real') else 'shadow') and not o['doubt'] and o['hv'][0] > 195. and o['hv'][1] > 195. and (o['core'] < (55. if s == 'lab' else 2.) if s != 'core' or k.endswith('real') else o['core'] < -400.) for k, o in out.items())
+        check(f'B16. {s}: a start on books older than the owner\'s acts (to shadow; and back; and to shadow again) ends in the same state as living through them, and in the three hours after it not a dollar of the harvest leaves it (the core gets at most what the laboratory\'s rule itself sold)', good, {k: {a: c for a, c in o.items() if a not in ('lived', 'again')} | {a: (c, o['again'][a]) for a, c in o['lived'].items() if c != o['again'][a]} for k, o in out.items()})
+    # the core that comes back: nothing is left of the exit order that its move gave (owner_down), as after module_real
+    LB, sim, x, b, pl = rig_(); b.module_shadow('core', 'מבחן'); old = open(f'{b.dir}/state.json', encoding='utf-8').read(); d0 = json.loads(old)['core'].get('owner_down'); b.module_real('core'); _older(b, old); b = RT(b, sim, x, LB)
+    check('B17. the core taken back to real money and read back from the journal: the exit order of its move to shadow is not left behind, as when he clicks', d0 is True and b.module_state('core') == 'real' and not b.st['core'].get('owner_down') and b.st['core'].get('pending'), (d0, b.st['core']))
+    # another budget was approved after these books were written; an approved release goes on
+    LB, sim, x, b, pl = rig_(.5); old = open(f'{b.dir}/state.json', encoding='utf-8').read(); b.module_shadow('harvest', 'מבחן'); r = back(b, 'harvest', LB, 260.); s0 = sig(b); _older(b, old); b = RT(b, sim, x, LB); s1 = sig(b)
+    check('B18. he took the harvest back with another budget: the replay gives it the budget he approved', r['ok'] and s0 == s1 and s1['budget'] == 260. and s1['cash'] == 260. and s1['mode'] == 'real', (r, s0, s1))
+    LB, sim, x, b, pl = rig_(); old = open(f'{b.dir}/state.json', encoding='utf-8').read(); b.module_shadow('harvest', 'מבחן'); r = b.hv_move_release(80.); v = b.hv_value(sim.mid()); _older(b, old); b = RT(b, sim, x, LB); run(b, sim, 5, 30., pl); w = b.hv_value(sim.mid())
+    check('B19. a release he approved, and a crash onto older books: the same sum leaves, once', r['ok'] and abs(v - 120.) < .5 and abs(w - v) < .5 and b.module_state('harvest') == 'shadow' and not b._hv().get('rel'), (r, v, w))
+    # what cannot be read with certainty: the harvest is held, and the page says why
+    res = {}
+    def cut(name, books=None, line=True, acts=('shadow', 'real')):
+        LB, sim, x, b, pl = rig_(); old = json.loads(open(f'{b.dir}/state.json', encoding='utf-8').read())
+        if not line: b._mod_facts = lambda s: {}          # the journal's line as the build before wrote it: the act and nothing of the money
+        for a in acts: b.module_shadow('harvest', 'מבחן') if a == 'shadow' else back(b, 'harvest', LB); sim.advance(1.)
+        if books: books(old, x)
+        _older(b, json.dumps(old)); b = RT(b, sim, x, LB); c0 = b._held('core'); v0 = b.hv_value(sim.mid()); run(b, sim, 90, 120., pl); row = next(r for r in b.modules_view()['rows'] if r['module'] == 'harvest')
+        res[name] = dict(state=b.module_state('harvest'), why=row.get('doubt'), core=round((b._held('core') - c0) * sim.mid(), 1), hv=(round(v0, 1), round(b.hv_value(sim.mid()), 1)), buys=len(live(x, 'harvest')))
+    cut('the line of an earlier build', line=False)
+    def lots_(o, x): x.btc += .001; x.usd -= 50.; o['harvest']['real'].update(started=1., seq=1, lots=[dict(id=1, t=1.79e9, q=.001, ent=50000., lv=50000., tp=50500., amt=50., vol=.02)], cash=150.)
+    cut('open lots of another ladder', lots_)
+    def less(o, x): o['harvest']['real'].update(budget_in=500.)
+    cut('a budget that does not fit', less)
+    check('B20. the mode or the budget cannot be read with certainty (a journal line of an earlier build; books with the lots of another ladder; a budget that does not fit): the harvest stays in shadow, its money set aside, and the page says why',
+          all(r['state'] == 'shadow' and r['why'] and r['core'] < 2. and r['buys'] == 0 and abs(r['hv'][0] - r['hv'][1]) < 1. for r in res.values()) and len({r['why'] for r in res.values()}) == 3 and all(k in src('rules.html') for k in ('x.doubt',)), res)
+    LB, sim, x, b, pl = rig_(); old = json.loads(open(f'{b.dir}/state.json', encoding='utf-8').read()); b.module_shadow('harvest', 'מבחן'); back(b, 'harvest', LB); old['harvest'] = dict(mode='shadow'); _older(b, json.dumps(old)); b = RT(b, sim, x, LB); s1 = sig(b); run(b, sim, 60, 60., pl)
+    check('B21. books that have no ladder at all: the harvest is made again from the journal, in real money with its budget; its first step is an ordinary one', s1['harvest'] == 'real' and s1['mode'] == 'real' and s1['budget'] == 200. and s1['cash'] == 200. and not b._hard(), (s1, b.st['halts']))
+    # a request that was cancelled while it ran (hv_restore): the journal says so too
+    LB, sim, x, b, pl = rig_(); old = open(f'{b.dir}/state.json', encoding='utf-8').read(); b.module_shadow('harvest', 'מבחן'); snap = b.hv_snapshot(); back(b, 'harvest', LB); b.hv_restore(snap, 'בוטל'); s0 = sig(b); _older(b, old); b = RT(b, sim, x, LB)
+    check('B22. a return to real money that was cancelled while it ran: the harvest is in shadow again, and stays there after a crash onto older books', s0['harvest'] == 'shadow' and sig(b)['harvest'] == 'shadow' and sig(b)['keep'] == 'mod', (s0, sig(b)))
+
+
+def b_dust():
+    """S2E fix round: a core in shadow leaves to the exchange's minimum, not to V7's trade band"""
+    res = {}
+    for hm in HM:
+        for usd, w in ((9820., 180.), (1000., 60.), (100., 25.)):
+            LB, sim, x, b = SE.real(5, hm, flat=True, usd=usd, btc=w / 50000.); pl = SE.plan(sim, w / (usd + w), 0); run(b, sim, 20, 30., pl); h0 = b._held('core') * sim.mid(); b.module_shadow('core', 'מבחן'); run(b, sim, 120, 60., pl); res[hm, w] = (round(h0, 1), round(b._held('core') * sim.mid(), 2), bool(b._mod('core').get('flat')), b._mod('core').get('dust'))
+    check('B23. a core under V7\'s 2% band moved to shadow is sold: two hours later it holds nothing, in each halt mode', all(h > 20. and a < .01 and f and not d for h, a, f, d in res.values()), res)
+    LB, sim, x, b = SE.real(5, 'warn', flat=True, usd=9820., btc=180. / 50000.); D = {}
+    for on in (True, False):
+        LB, sim, x, b = SE.real(5, 'warn', flat=True, usd=9820., btc=180. / 50000., safety=dict(module_moves=on)); run(b, sim, 20, 30., SE.plan(sim, .018, 0)); t0 = sim.t; run(b, sim, 60, 60., SE.plan(sim, 0., 1)); D[on] = (round(b._held('core') * sim.mid(), 1), b.st['core'].get('gap_why') or '', len(sells(x, 'core', t0)))
+    check('B24. V7\'s own band of a core in real money does not change: at V7\'s target 0 the same small core is kept, as before', D[True] == D[False] and D[True][0] > 170. and D[True][2] == 0, D)
+    # under the exchange's minimum: said in numbers, never as "flat"; and sold when the price brings it over
+    LB, sim, x, b = SE.real(5, 'warn', flat=True, usd=1000., btc=.00008); lim = b.venue.limits(); mn = lim.min_usd(sim.mid()); run(b, sim, 10, 30., SE.plan(sim, .004, 0)); b.module_shadow('core', 'מבחן'); run(b, sim, 30, 60., SE.plan(sim, .004, 0)); row = next(r for r in b.modules_view()['rows'] if r['module'] == 'core'); ev = [e for e in b.st['events'] if 'למינימום של הבורסה' in str(e)]
+    left = b._held('core') * sim.mid(); d = row.get('dust') or {}
+    check('B25. what is under the exchange\'s minimum: the page\'s row has what is left and the minimum, in numbers, the event says it once, and the module is not called empty', 0 < left < mn and not row['flat'] and abs(d.get('usd', 0) - left) < .02 and abs(d.get('min_usd', 0) - mn) < .02 and len(ev) == 1 and 'x.dust' in src('rules.html') and 'מתחת למינימום של הבורסה' in src('rules.html'), (left, mn, row, len(ev)))
+    L_ = {}
+    for lot in (.0012, .00012):          # 60$ of an account of about 10,000$: under a tenth of the rule's share, over the exchange's minimum; and 6$
+        LB, sim, x, b = SE.real(5, 'warn', flat=True, usd=9900., btc=lot, sleeves=dict(core=True, lab=True)); b.st['core']['btc'] = 0.; b.st['lab']['lot'] = lot; b.save(); pl = SE.plan(sim, .0, 0, lab=.01); run(b, sim, 3, 20., pl); l0 = b._held('lab') * sim.mid(); b.module_shadow('lab', 'מבחן'); run(b, sim, 60, 60., pl); L_[lot] = (round(l0, 1), round(b._held('lab') * sim.mid(), 2), b._mod('lab').get('flat'), b._mod('lab').get('dust'), len(buys(x, 'lab')))
+    check('B26. the laboratory\'s rule in shadow the same way: its own band (a tenth of its share) does not hold what the exchange takes; what the exchange does not take is said in numbers', L_[.0012][0] > 55. and L_[.0012][1] < .01 and L_[.0012][2] and L_[.00012][1] > 5. and not L_[.00012][2] and (L_[.00012][3] or {}).get('min_usd') and not any(v[4] for v in L_.values()), L_)
+
+
+def b_noex():
+    """S2E fix round: the click with no exchange at all; the texts; what module_moves refuses"""
+    LB, sim, x, b = SE.real(5, sleeves=dict(bid=True), flat=True, budget=200.); bd = dict(state=1, placed=iso(sim.t), level=sim.mid() * .99, notional=200., hold_days=2); pl = SE.plan(sim, .5, 0, bid=bd); settle(b, sim, pl); n = len(live(x, 'bid')); v = b.venue; b.venue = None
+    r = {s: b.module_shadow(s, 'מבחן') for s in ('bid', 'core')}; st_ = {s: b.module_state(s) for s in r}; still = len(live(x, 'bid')); rows = {q['module']: q for q in b.modules_view()['rows']}; ev = ' '.join(str(e) for e in b.st['events'][-4:]); jr = open(f'{b.dir}/state.json', encoding='utf-8').read(); b.venue = v; run(b, sim, 2, 10., pl); after = len(live(x, 'bid')); rows2 = {q['module']: q for q in b.modules_view()['rows']}
+    check('B27. no connection to the exchange at the click: the move is recorded at once, the answer, the event and the page\'s row say that the orders are cancelled at the first step in which the exchange answers; and they are', n == 1 and all(q['ok'] and 'בצעד הראשון שבו הבורסה עונה' in q['note'] and 'אין עכשיו חיבור לבורסה' in q['note'] for q in r.values()) and st_ == dict(bid='shadow', core='shadow')
+          and still == 1 and rows['bid'].get('waits') and 'אין עכשיו חיבור' in ev and json.loads(jr)['modules'].keys() >= {'bid', 'core'} and after == 0 and not rows2['bid'].get('waits') and 'x.waits' in src('rules.html'), (n, r, st_, still, rows['bid'], after, rows2['bid'].get('waits')))
+    T = {}
+    for m in ('off', 'shadow'):
+        LB, sim, x, b = SE.real(5, sleeves=dict(bid=True, swing=True, lab=True), flat=True, budget=200., enforce=dict(twins=m)); run(b, sim, 5, 10., SE.plan(sim, .5, 0)); T[m] = {s: b.module_say(s) for s in LB.MODULES}
+    check('B28. what a move says of the paper twin follows enforce.twins as it is: with the twins off no row promises that a twin goes on', all('התאום שלו ממשיך' in v and 'כבויים' not in v for v in T['shadow'].values()) and all('התאום שלו ממשיך' not in v and 'כבויים' in v for v in T['off'].values()), T)
+    LB, sim, x, b = SE.real(5, sleeves=dict(bid=True, lab=True), flat=True, budget=200., safety=dict(module_moves=False), enforce=dict(demote_by_owner='on')); run(b, sim, 5, 10., SE.plan(sim, .5, 0)); H = b.st.setdefault('harm', {}); out = {}
+    for s in ('harvest', 'lab'): H.setdefault('s', {})[s] = {}; H.setdefault('cards', {})[s] = dict(id='h' + s, stream=s, state='waiting', act='stop', he=s, text='x')
+    b.auto_pause('loop', 'x'); btn = b.module_shadow('bid', 'x'); out['pause'] = b.demote_answer(True); out['pause_state'] = b.module_state('harvest'); b._hv()['mode'] = 'real'; b.st['modules'].pop('harvest', None); out['harm'] = b.harm_answer('harvest', True, to='shadow'); out['lab'] = b.harm_answer('lab', True, to='shadow')
+    check('B29. live.safety.module_moves off closes the buttons only: his yes to a proposal that lowers risk (the pause, the harm monitor\'s) moves the module to shadow all the same', not btn['ok'] and all(out[k]['ok'] for k in ('pause', 'harm', 'lab')) and out['pause_state'] == 'shadow' and b.module_state('harvest') == b.module_state('lab') == 'shadow', (btn, out))
+
+
 # ================================================================ C. the harvest's cash never reaches the core without the owner's release
 def _hv(hm='warn', lots=(), enforce=None, safety=None, target=1.):
     LB, sim, x, b = SE.real(7, hm, budget=200., lots=lots, btc=sum(q for q, _, _ in lots), flat=True, enforce=enforce, safety=safety); settle(b, sim, SE.plan(sim, target, 0)); pl = SE.plan(sim, target, 1); settle(b, sim, pl); return LB, sim, x, b, pl          # (two decisions: the core is whole before the test starts)
@@ -407,13 +499,164 @@ def e_list():
     check(f'E11. the evidence count of a module in shadow, looked at on each of 365 days: with no edge it reaches the bar in {fp} of 300 (at most 5%), with a real edge of 0.3 of a day\'s spread in {tp} of 100', fp <= 15 and tp >= 80, (fp, tp))
 
 
+def _acts_in_code():
+    """every place where the loop, the authority or the lessons call something that changes real money, or set what the real core and harvest are led by: {(file, function, what)}; and what is not known here"""
+    import ast
+    SET = {'set_harvest', 'auto_pause', 'auto_raise', 'hv_release_cash', 'hv_owner_real', 'hv_move_release', 'module_shadow', 'module_real', 'set_core_mode', 'start_experiment', 'set_experiment', 'stop_experiment', 'set_envelope', 'set_autonomy', 'set_mode', 'set_authority', 'promote',
+           '_raise', 'check_authority', 'stop_sleeve', 'resume_sleeve', 'harm_answer', 'demote_answer', 'raise_answer', 'hv_restore', 'set_risk'}
+    READ = {'safe', '_hv_keep', 'hv_reserved', 'reindex'}          # what the two files ask of an account and that changes nothing
+    LED = {'A': {'cons', 'gates', 'hv_variant', 'champion', 'experiment', 'ai_by_authority', 'frozen'}, 'C': {'step', 'approved'}, 'E': {'total_usd'}, 'F': {'ramp'}}
+    REC = {'A': {'actions', 'on', 'at', 'peak', 'prev', 'last_day', 'strikes', 'equity_at_on', 'on_reduce_only', 'proposals', 'dd_pct', 'day_pct', 'demoted', 'rejected', 'hv_off', 'limits', 'reduce_only'}, 'C': {'since', 'off', 'v7', 'base', 'applied_day', 'applied'}, 'E': {'per_family_usd', 'max_day_loss_usd'}, 'F': {'archived', 'since'}}
+    out = set(); new = set()
+    def key(f, fn, name, k):
+        if name not in LED or f == 'lessons.py' or (f == 'loop.py' and name in ('A', 'C')): return
+        if k in LED[name]: out.add((f, fn, f'{name}:{k}'))
+        elif k not in REC[name]: new.add((f, fn, f'{name}:{k}'))
+    def walk(f, n, fn):
+        for c in ast.iter_child_nodes(n):
+            g = fn if fn else c.name if isinstance(c, ast.FunctionDef) else None
+            if isinstance(c, ast.Call):
+                F = c.func; a0 = c.args[0].value if c.args and isinstance(c.args[0], ast.Constant) else None
+                if isinstance(F, ast.Attribute):
+                    own = ast.unparse(F.value)
+                    if F.attr in SET: out.add((f, fn, F.attr))
+                    elif own in ('b', 'bot') and f != 'engine.py' and F.attr not in READ: new.add((f, fn, 'b.' + F.attr))
+                    if F.attr == 'update' and f != 'engine.py':
+                        for k in c.keywords:
+                            if k.arg and isinstance(F.value, ast.Name): key(f, fn, own, k.arg)
+                            if f == 'lessons.py' and k.arg == 'status' and "'active'" in ast.unparse(k.value): out.add((f, fn, 'active'))
+                    if F.attr == 'pop' and own == 'A' and f != 'engine.py' and a0: key(f, fn, own, a0)
+                if isinstance(F, ast.Subscript) and isinstance(F.slice, ast.Constant) and 'routes' in ast.unparse(F.value): out.add((f, fn, 'route:' + str(F.slice.value)))
+                if isinstance(F, ast.Name) and F.id == 'route' and a0: out.add((f, fn, 'route:' + a0))
+            if isinstance(c, (ast.Assign, ast.AugAssign)) and f != 'engine.py':
+                for T in (c.targets if isinstance(c, ast.Assign) else [c.target]):
+                    for z in ast.walk(T):
+                        if not (isinstance(z, ast.Subscript) and isinstance(z.slice, ast.Constant) and isinstance(z.ctx, ast.Store)): continue
+                        if isinstance(z.value, ast.Name): key(f, fn, z.value.id, z.slice.value)
+                        if z.slice.value == 'level' and 'autonomy' in ast.unparse(z.value): out.add((f, fn, 'autonomy:0'))
+                        if f == 'lessons.py' and z.slice.value == 'status' and 'active' in ast.unparse(c.value): out.add((f, fn, 'active'))
+            walk(f, c, g)
+    for f in ('authority.py', 'loop.py', 'lessons.py', 'engine.py'):
+        t = ast.parse(src(f))
+        for n in t.body: walk(f, n if isinstance(n, ast.ClassDef) else ast.Module(body=[n], type_ignores=[]), None)
+    # the setters' own bodies, and in the engine what runs only from the owner's click or from a request of his that came due
+    MINE = {'do_POST', 'sleeve_set', 'module_set', 'proposal_answer', '_gov_module_apply', '_gov_harvest_apply', '_gov_ai_apply', 'gov_tick', 'rules_apply', 'authority_approve', 'auth_routes'}
+    return {x for x in out if not (x[0] == 'engine.py' and x[1] in MINE)}, new
+
+
+def e_table():
+    """S2E fix round (O24(a)): one table of every act on real money that the loop and the authority do by themselves, with its direction; and the code has no other"""
+    import proposals as PR, authority as AU, gapaudit as GA
+    code, new = _acts_in_code(); tab = {tuple(p) for a in PR.AUTO.values() for p in a['at']}
+    check('E14. the table of the automatic acts (proposals.AUTO) and the code say the same: no call that moves real money, and nothing that the real core or harvest is led by, is set in authority.py, loop.py, lessons.py or a part of the engine that is not the owner\'s click, and is not in the table; and nothing in the table is gone from the code',
+          len(code) > 40 and code == tab and not new, dict(not_in_the_table=sorted(code - tab), not_in_the_code=sorted(tab - code), not_known=sorted(new)))
+    D = {k: a['d'] for k, a in PR.AUTO.items()}; lower = {'demote', 'paused', 'ladder_paused', 'cons_on', 'gates_on', 'lessons_a'}; up = {'ladder_up', 'promoted', 'release_cash', 'ai_on', 'follow_on', 'follow_step', 'experiment', 'cons_off', 'gates_off', 'hv_variant_off'}
+    kinds = set(re.findall(r"_act\('(\w+)'", src('authority.py'))) | set(re.findall(r"kind == '(\w+)'", src('authority.py'))) | {'hv_variant_off'}; nm = lambda k: dict(ai='ai_on', follow='follow_on', lesson='promote_lesson').get(k, k); kinds = set(map(nm, kinds)); P = set(map(nm, AU.PROPOSAL_HE))
+    check('E15. each act has its direction as the owner decided: what lowers risk goes by demote_by_owner, what raises it or is mixed by raise_by_owner; every act that the authority records, and every proposal it can make, is in the table or is a record of nothing done',
+          {k for k, d in D.items() if d == 'lower'} == lower and {k for k, d in D.items() if d == 'raise'} == up and {k for k, d in D.items() if d == 'split'} == {'promote_lesson', 'hv_variant', 'follow_off', 'ai_off'} and set(D.values()) == {'lower', 'raise', 'split', 'lock', 'click'}
+          and PR.AUTO_SWITCH == {'lower': 'demote_by_owner', 'raise': 'raise_by_owner'} and kinds <= set(D) | set(PR.AUTO_NOT) and P <= set(D), (sorted(kinds - set(D) - set(PR.AUTO_NOT)), sorted(P - set(D)), D))
+    T = {(d, r): PR.auto_he(d, r) for d in ('off', 'shadow', 'on') for r in ('off', 'shadow', 'on')}; he = lambda d: [a['he'] for a in PR.AUTO.values() if a['d'] == d]
+    S_ = dict(on='הן הצעות שמחכות לך ברשימה', shadow='עדיין קורות לבד, וכל אחת נרשמת', off='עדיין קורות לבד (')
+    check('E16. what the page says of these acts is made from the table and from the two switches as they are: the shipped ones (the raises wait for the owner, the reductions still happen by themselves), and every other pair', all(all(x in t for x in he('lower') + he('raise') + he('split')) and f'raise_by_owner: {r}' in t and f'demote_by_owner: {d}' in t for (d, r), t in T.items())
+          and all(('עוד 24 שעות' in t) == (r == 'on') and ('הסיכון נשאר עד שתענה' in t) == (d != 'on') for (d, r), t in T.items()) and len(set(T.values())) == 9
+          and all(f'העלאות סיכון של הלולאה והסמכות {S_[r]}' in t and f'הורדות סיכון שלהן {S_[d]}' in t for (d, r), t in T.items()), T['shadow', 'on'])
+
+
+def _auth(m_up='on', m_low='shadow', xa=False, enforce=None, target=.5, hv=False, cfg=None):
+    """the authority itself on the real executor of one account, with every act's route; what it wrote in the gap ledger"""
+    import authority as AU, threading
+    LB, sim, x, b, pl = _hv('warn', [], enforce=dict(demote_by_owner=m_low, raise_by_owner=m_up, **(enforce or {})), target=target)
+    class L:
+        lock = threading.RLock()
+        def __init__(s): s.st = dict(decisions=[], envelope=dict(on=True, per_family_usd=100., total_usd=1000.), autonomy=dict(level=1), verdicts={}); s.ch = None; s.cfg = {}
+        def save(s): pass
+        def champion(s): return s.ch
+        def set_autonomy(s, *a, **k): return dict(ok=True)
+    l = L(); N = []; T = []; A = AU.Authority(l, notify=T.append, clock=lambda: sim.t); A.lim['expand_auto'] = xa; A.A['on'] = True; A.mode_fn = lambda k: dict(raise_by_owner=m_up, demote_by_owner=m_low)[k]; A.note_fn = lambda c, t, k: N.append((c, k))
+    R = []; ro = dict(core_mode=lambda m: (R.append(('core_mode', m)), b.set_core_mode(m))[1], gates=lambda on: (R.append(('gates', on)), dict(ok=True))[1], experiment=lambda fam, bud: (R.append(('experiment', fam)), dict(ok=True))[1], release=lambda n, u: (R.append(('release', u)), b.hv_move_release(u, via='authority'))[1])
+    return A, l, b, sim, pl, R, ro, N, T
+
+
+CAND = dict(verdict='מועמד לקידום', why='t=2.9', label='x')
+
+
+def e_auth():
+    """the acts of the authority, each in off, shadow and on: what lowers, what raises, what depends on the moment"""
+    import datetime as dt
+    day = lambda i: str(dt.date(2027, 2, 1) + dt.timedelta(days=i))
+    def world(m_up, m_low, xa=True):
+        A, l, b, sim, pl, R, ro, N, T = _auth(m_up, m_low, xa); acts = []; log = {}
+        def go(i, passes=1):
+            for _ in range(passes): acts.extend((i, a['action'], a.get('done')) for a in A.daily({'main': b}, day(i), routes=ro))
+        l.st['verdicts'] = dict(v7v=dict(CAND), hv_h_dir4e=dict(CAND), alloc=dict(CAND), v7q=dict(CAND)); l.ch = ('v7q', 2.6); go(0, 3); log['day0'] = (b.st.get('core_mode', 'v7'), bool(A.A.get('gates')), A.A.get('hv_variant'), (A.A.get('champion') or {}).get('step'), sorted(A.A.get('proposals') or {}))
+        return A, l, b, sim, pl, R, ro, N, T, acts, go, log
+    O = {}
+    for m in ('off', 'shadow', 'on'):
+        A, l, b, sim, pl, R, ro, N, T, acts, go, log = world(m, m)
+        if m == 'on': A.A['cons'] = dict(since=day(0), off=0); b.set_core_mode('conservative'); A.A['gates'] = dict(since=day(0), off=0); A.A['hv_variant'] = 'hv_h_dir4e'; A.A['champion'] = dict(f='v7q', t=2.6, step=1, since=day(0), off=0, approved=True); acts.clear(); T.clear(); R.clear()
+        for i in range(1, 9): go(i, 2)
+        log['week'] = ((A.A.get('champion') or {}).get('step'), sorted(A.A.get('proposals') or {})); C = A.A['champion']; A.champion_target(.75, lambda f: .1, now=sim.t); l.st['verdicts'] = {}; l.ch = None
+        for i in range(9, 26): go(i, 2)
+        log['end'] = (b.st.get('core_mode', 'v7'), bool(A.A.get('gates')), A.A.get('hv_variant'), bool(A.A.get('champion')), {k: p['dir'] for k, p in (A.A.get('proposals') or {}).items()}); O[m] = dict(log, acts=[a for a in acts if a[2]], codes=collections.Counter(c for c, _ in N), told=len(T), R=list(R))
+    f, s, o = O['off'], O['shadow'], O['on']; same = {k: (f[k], s[k]) for k in ('day0', 'week', 'end', 'acts', 'R') if f[k] != s[k]}
+    check('E17. the authority with both switches off or in shadow does what V0.10 did (with expand_auto: V8, the allocator\'s enforcement, the hourly gate, the champion and its step; and 14 days after they stopped being candidates, all of it undone); in shadow each act leaves its line in the gap ledger',
+          not same and f['day0'][:4] == ('conservative', True, 'hv_h_dir4e', 1) and f['week'][0] == 2 and f['end'] == ('v7', False, None, False, {}) and not f['codes'] and s['codes']['raise_auto'] >= 5 and s['codes']['demote_auto'] == 3 and not (set(s['codes']) - {'raise_auto', 'demote_auto'}), (same, f, dict(s['codes'])))
+    check('E18. on: the next step of the champion, and the undoing of all four 14 days later, are not done: each is one proposal with its direction (the end of a champion that holds less than V7 is a raise), told once and not on each pass; what the account runs is what it ran',
+          o['week'] == (1, ['follow_step']) and o['end'] == ('conservative', True, 'hv_h_dir4e', True, dict(cons_off='raise', gates_off='raise', hv_variant_off='raise', follow_off='raise')) and not o['acts'] and o['told'] <= 5 and not [r for r in o['R'] if r[0] == 'core_mode' or r == ('gates', False)] and o['codes']['raise_wait'] >= 4 and not o['codes']['raise_auto'], (o, o['told']))
+    check('E18b. on, also when the authority may raise by itself (engine_safety.authority_reduce_only off, expand_auto): on the first day the champion is not followed; it is a proposal that waits, with the other three', o['day0'][:4] == ('v7', False, None, None) and set(o['day0'][4]) == {'cons_on', 'follow', 'gates_on', 'hv_variant'}, o['day0'])
+    A, l, b, sim, pl, R, ro, N, T, acts, go, log = world('on', 'on', False); ld = {k: p['dir'] for k, p in A.A['proposals'].items() if p.get('dir')}
+    check('E19. on, the first day: V8, the allocator\'s enforcement and a first gate are proposals that lower risk; the champion is one that raises it; nothing was done, in three passes', log['day0'][:4] == ('v7', False, None, None) and ld == dict(cons_on='lower', gates_on='lower', hv_variant='lower') and 'follow' in A.A['proposals'] and not [r for r in R if r != ('gates', True)] and not [r for r in R if r == ('gates', True)] and len(T) == 4, (log, ld, R, len(T)))
+    y = A.apply('cons_on', A.A['proposals']['cons_on'], routes=ro, day=day(0)); n = A.reject('gates_on', day(0)); no2 = A.reject('gates_on'); go(1, 2); again = 'gates_on' in A.A['proposals']; go(27); still = 'gates_on' in A.A['proposals']; go(28); back = 'gates_on' in A.A['proposals']
+    check('E20. the owner\'s yes does the act by its own route; his no takes the row off the list, and the same act comes back only after 28 days', y['ok'] and b.st.get('core_mode') == 'conservative' and A.A['cons'] and 'cons_on' not in A.A['proposals'] and n['ok'] and not no2['ok'] and not again and not still and back, (y, n, no2, again, still, back))
+    A.A['frozen'] = dict(why='x'); A.A['champion'] = dict(f='v7z', t=2., step=3, since=day(0), off=20, applied=.9, v7=.5, approved=True); A.A['cons']['off'] = 20; l.st['verdicts'].pop('v7v'); go(29); p = dict(A.A['proposals']); r2 = A.apply('cons_off', dict(dir='raise'), routes=ro, day=day(29)); r3 = A.apply('follow', dict(f='v7q'), routes=ro, day=day(29)); r1 = A.apply('follow_off', p.get('follow_off') or {}, routes=ro, day=day(29))
+    check('E21. a frozen authority offers and carries out what lowers risk (the end of a champion that holds more than V7), and nothing that raises it', list(p) == ['follow_off'] and p['follow_off']['dir'] == 'lower' and r1['ok'] and not A.A['champion'] and not r2['ok'] and not r3['ok'] and b.st.get('core_mode') == 'conservative', (p, r1, r2, r3))
+    # what the same act does now decides its direction; and the reason is asked again when the yes comes due
+    A, l, b, sim, pl, R, ro, N, T = _auth('on', 'shadow'); D = {}
+    for nm, ex, v in (('above', 1., .5), ('below', .0, .5), ('equal', .5, .5)): A.A['champion'] = dict(f='v7q', t=2., step=3, since=day(0), off=13); A.A['last_day'] = None; A.champion_target(v, lambda f: ex, now=sim.t); D[nm] = A._follow_dir(A.A['champion'])
+    A.A['champion'] = dict(f='v7q', t=2., step=3, since=day(0), off=20); unk = A._follow_dir(A.A['champion']); A.A['hv_variant'] = 'hv_a'; l.st['verdicts'] = dict(hv_h_dir4e=dict(CAND)); A.daily({'main': b}, day(1), routes=ro); sw = (A.A['proposals'].get('hv_variant') or {}).get('dir')
+    check('E22. the end of a champion\'s lead lowers risk only when it holds the core above V7 now; below it, equal or not known it is a raise; a first gate for the harvest lowers risk, another gate in place of one is a raise', D == dict(above='lower', below='raise', equal='raise') and unk == 'raise' and sw == 'raise', (D, unk, sw))
+    A.A['champion'] = dict(f='v7q', t=2., step=1, since=day(0), off=0, approved=True); l.st['verdicts'] = dict(v7q=dict(CAND)); A.daily({'main': b}, day(9), routes=ro); p = dict(A.A['proposals']['follow_step']); l.st['verdicts'] = {}; r1 = A.apply('follow_step', p, routes=ro, day=day(10)); st1 = A.A['champion']['step']; l.st['verdicts'] = dict(v7q=dict(CAND)); r2 = A.apply('follow_step', p, routes=ro, day=day(10)); st2 = A.A['champion']['step']; r3 = A.apply('follow_step', p, routes=ro, day=day(30))
+    check('E23. his yes is checked again when it comes due: a step whose reason is gone, or that was taken already, is not taken', not r1['ok'] and st1 == 1 and r2['ok'] and st2 == 2 and not r3['ok'] and A.A['champion']['step'] == 2, (r1, st1, r2, st2, r3))
+    # the freeze, and a bar in which the champion's exposure is not known, with the champion holding the core under V7
+    H = {}
+    for m in ('off', 'shadow', 'on'):
+        A, l, b, sim, pl, R, ro, N, T = _auth(m, 'shadow'); A.A['champion'] = dict(f='v7q', t=2., step=3, since=day(0), off=0, approved=True); c1 = A.champion_target(.5, lambda f: .3, now=sim.t)['target']; no = A.champion_target(.5, lambda f: None, now=sim.t); A.daily({'main': b}, day(1), ratio=1., routes=ro); A.daily({'main': b}, day(2), ratio=.7, routes=ro); fr = A.champion_target(.75, lambda f: .3, now=sim.t); lo = A.champion_target(.1, lambda f: .3, now=sim.t)
+        H[m] = (c1, no and no['target'], bool(A.A.get('frozen')), fr and fr['target'], lo and lo['target'], 'raise_by_owner' in str([a['text'] for a in A.A['actions'] if a['action'] == 'frozen']))
+    check('E24. the freeze of the authority (a fall of the account) ended the lead of a champion that holds the core under V7, and the core then bought up to V7 by itself: with raise_by_owner on it stays at the lower target until the owner answers, never above V7\'s own; off and shadow as before', H['off'] == H['shadow'] == (.3, None, True, None, None, False) and H['on'] == (.3, .3, True, .3, None, True), H)
+    # the harvest's cash that the authority moved to the core
+    Q = {}
+    for m in ('off', 'shadow', 'on'):
+        A, l, b, sim, pl, R, ro, N, T = _auth(m, 'shadow'); b.cfg['safety']['hv_release'] = False; l.st['verdicts'] = dict(hv_shadow=dict(t=-1., why='t=-1.0')); import authority as AU; keep = AU.t_of; AU.t_of = lambda w: -1. if w else None; c0 = b._held('core')
+        try:
+            for i in range(3): A.daily({'main': b}, day(i), route_ok=lambda r: 'לא עבר', routes=ro)
+            run(b, sim, 90, 60., pl); A.daily({'main': b}, day(3), route_ok=lambda r: 'לא עבר', routes=ro); run(b, sim, 90, 60., pl)
+        finally: AU.t_of = keep
+        Q[m] = dict(mode=b._hv()['mode'], core=round((b._held('core') - c0) * sim.mid(), 1), hv=round(b.hv_value(sim.mid()), 1), p=dict(A.A.get('proposals') or {}).get('release_cash:main'), codes=collections.Counter(c for c, _ in N), n=len([a for a in A.A['actions'] if a['action'] == 'release_cash' or 'עוברים לליבה' in a['text']]))
+        if m == 'on': r = A.apply('release_cash:main', dict(Q[m]['p'] or {}), routes=ro, day=day(4)); run(b, sim, 90, 60., pl); Q['yes'] = (r.get('ok'), round((b._held('core') - c0) * sim.mid(), 1), round(b.hv_value(sim.mid()), 1))
+    check('E25. the pause of the harvest and the move of its cash to the core are two acts: with raise_by_owner on the authority still pauses it (demote_by_owner in shadow), and its cash waits as a proposal, with the sum; on the owner\'s yes it moves; off and shadow move it by themselves', Q['off']['core'] == Q['shadow']['core'] > 90. and Q['shadow']['codes']['raise_auto'] >= 1 and Q['on']['mode'] == 'paused' and Q['on']['core'] < 2. and Q['on']['hv'] > 190. and (Q['on']['p'] or {}).get('dir') == 'raise' and Q['on']['p']['usd'] > 190. and Q['on']['n'] == 0 and Q['yes'][0] and Q['yes'][1] > 90. and Q['yes'][2] < 2., Q)
+
+
+def e_lessons():
+    """S2E fix round: a tightening lesson that mode a puts in force: the owner's own choice of the mode, and the authority's"""
+    import lessons as LS
+    out = {}
+    for by, md in (('user', 'on'), ('הסמכות שהפעלת', 'off'), ('הסמכות שהפעלת', 'shadow'), ('הסמכות שהפעלת', 'on')):
+        h = SC.tempfile.mkdtemp(); X = LS.Loop(h); N = []; X.demote_fn = lambda: md; X.note_fn = lambda c, t, k: N.append(c); X.st.update(mode='a', mode_by=by, lessons=dict(L1=dict(id='L1', kind='tighten', status='shadow', passed=True, text='x', samples=[], shadow_since=1.), L2=dict(id='L2', kind='expand', status='shadow', passed=True, text='x', samples=[], shadow_since=1.)))
+        X._apply_mode(); out[by == 'user', md] = (X.st['lessons']['L1']['status'], X.st['lessons']['L2']['status'], N); shutil.rmtree(h, ignore_errors=True)
+    check('E26. a tightening lesson: mode a that the owner chose himself puts it in force as before; mode a that the authority set does it by demote_by_owner: off as before, shadow with a line, on not (it stays in shadow, and the authority proposes it when it is ready); an expanding one never', out == {(True, 'on'): ('active', 'shadow', []), (False, 'off'): ('active', 'shadow', []), (False, 'shadow'): ('active', 'shadow', ['demote_auto']), (False, 'on'): ('shadow', 'shadow', [])}, out)
+    A, l, b, sim, pl, R, ro, N, T = _auth('on', 'on'); P = []
+    class LL: st = dict(lessons=dict(L1=dict(id='L1', kind='tighten', status='ready', text='x'), L2=dict(id='L2', kind='expand', status='ready', text='y'), L3=dict(id='L3', kind='report', status='ready', text='z'))); promote = staticmethod(lambda lid, by=None: P.append((lid, by)) or dict(ok=True))
+    A.daily({'main': b}, '2027-02-01', lessons=LL, routes=ro); p = {k: (v.get('dir'), v['he']) for k, v in A.A['proposals'].items()}; n0 = list(P); r = A.apply('lesson:L1', A.A['proposals']['lesson:L1'], lessons=LL, routes=ro, day='2027-02-01'); A2, l2, b2, *_ , N2, T2 = _auth('on', 'shadow'); A2.daily({'main': b2}, '2027-02-01', lessons=LL, routes=ro)
+    check('E27. a lesson that is ready: a tightening one is a proposal that lowers risk when demote_by_owner is on and is taken by itself in shadow; an expanding one is always a proposal', n0 == [] and p['lesson:L1'] == ('lower', 'קידום לקח מהדק') and 'lesson:L2' in p and 'lesson:L3' not in p and r['ok'] and P[0][0] == 'L1' and P[1][0] == 'L1' and len(P) == 2 and 'lesson:L2' in A2.A['proposals'] and ('demote_auto', 'lesson:L1') in N2, (p, n0, r, P, N2))
+
+
 # ================================================================ F. the engine: governance, the list's answers, the pages
 _E = {}
 def engine():
     """the engine in a throwaway folder (once for this file)"""
     if 'E' in _E: return _E['E']
     from eng993 import make_home, import_engine
-    h = make_home(dict(verify_on_start=False, record=False, lab_on=False, eth=False, reconcile=False, news=dict(on=False))); E = import_engine(h); E.tg = lambda *a, **k: _E.setdefault('tg', []).append(a[0] if a else ''); _E['E'] = E; return E
+    h = make_home(dict(verify_on_start=False, record=False, lab_on=False, eth=False, reconcile=False, news=dict(on=False))); E = import_engine(h); E.tg = lambda *a, **k: _E.setdefault('tg', []).append(a[0] if a else ''); _E['E'] = E; m_ = getattr(E.AUTH, '_mode', lambda d: None); _E['auth0'] = m_('raise'), m_('lower'); return E
 
 
 def rig(lots=(), target=1., **kw):
@@ -462,7 +705,7 @@ def f_harvest():
 
 
 def f_answers():
-    E, b, sim, x = rig(target=.5); C = E.CNSN.CLICK; E.conf.setdefault('enforce', {}); b.cfg.setdefault('enforce', {}).update(demote_by_owner='on', raise_by_owner='on'); b.auto_pause('authority', 'המבחן לא מחזיק'); b.auto_raise('loop', 'צעד 2 מתוך 4', step=2, budget=230.); md = b._hv()['mode']
+    E, b, sim, x = rig(target=.5); C = E.CNSN.CLICK; E.conf.setdefault('enforce', {}); _loop0(E); _ladder_ok(E); b.cfg.setdefault('enforce', {}).update(demote_by_owner='on', raise_by_owner='on'); b.auto_pause('authority', 'המבחן לא מחזיק'); b.auto_raise('loop', 'צעד 2 מתוך 4', step=2, budget=230.); md = b._hv()['mode']
     A = lambda: {r['id']: r for r in E.modules_api()['proposals']}; ids = set(A()); r0 = E.proposal_answer(dict(id='raise:main', accept=True)); r1 = E.proposal_answer(dict(id='raise:main', accept=True, confirm=C)); w = pend(E); bi = b._hv()['real']['budget_in']; due(E, 'raise:main'); bj = b._hv()['real']['budget_in']; stp = ((E.LOOP.st.get('autonomy') or {}).get('steps') or {}).get('main')
     check('F13. a raise that waits: his click asks for the 24 hours, and only then the budget changes; the ladder goes on from that step', md == 'real' and {'pause:main', 'raise:main'} <= ids and r0.get('need_confirm') and r1.get('pending') and w == ['raise:main'] and abs(bi - 200.) < 1e-6 and abs(bj - 230.) < 1e-6 and (stp or {}).get('step') == 2, (ids, r0, r1, w, bi, bj, stp, E.gov_of('raise:main')['last']))
     b.st['demote_props']['harvest_up'].update(state='waiting', id='u9', kw=dict(budget=260.)); E.proposal_answer(dict(id='raise:main', accept=True, confirm=C)); w0 = pend(E); r2 = E.proposal_answer(dict(id='pause:main', accept=True, confirm=C)); w1 = pend(E)
@@ -481,11 +724,12 @@ def f_answers():
 
 def f_view():
     E, b, sim, x = rig(lots=[(.001, 50000., 50500.)]); C = E.CNSN.CLICK; E.TWL.attach(); run(b, sim, 20, 20., SE.plan(sim, 1., 1)); n = E.TWL.tick(); E.module_set('shadow', dict(module='harvest', confirm=C)); run(b, sim, 5, 20., SE.plan(sim, 1., 1)); E.TWL.tick(); V = E.modules_api('main'); R = {r['module']: r for r in V['modules']['rows']}; json.dumps(V, default=str)
-    check('F18. GET /api/modules: every module with where it is, what a move does in numbers, the harvest\'s money that is set aside, the twin, both cards and what waits', V['ok'] and n >= 19 and set(R) == set(E.LV.MODULES) and R['harvest']['state'] == 'shadow' and R['core']['can_shadow'] and 'BTC' in R['core']['say'] and V['modules']['hold']['value'] > 190. and V['twin']['on'] and V['twin']['c1']['verdict'] == 'not_run' and V['twin']['c2']['sd_bp'] == 5. and 'שים לב' in V['note'], (n, R.get('harvest'), V['modules']['hold']))
+    check('F18. GET /api/modules: every module with where it is, what a move does in numbers, the harvest\'s money that is set aside, the twin, both cards and what waits', V['ok'] and n >= 19 and set(R) == set(E.LV.MODULES) and R['harvest']['state'] == 'shadow' and R['core']['can_shadow'] and 'BTC' in R['core']['say'] and V['modules']['hold']['value'] > 190. and V['twin']['on'] and V['twin']['c1']['verdict'] == 'not_run' and V['twin']['c2']['sd_bp'] == 5. and 'demote_by_owner: shadow' in V['note'], (n, R.get('harvest'), V['modules']['hold']))
     en = dict(b.cfg.get('enforce') or {}); T = {}
-    for d_, r_ in (('shadow', 'shadow'), ('on', 'shadow'), ('on', 'on')): b.cfg['enforce'] = dict(en, demote_by_owner=d_, raise_by_owner=r_); T[d_, r_] = E.modules_api('main')['note']
-    b.cfg['enforce'] = en; check('F18b. the page says what still happens by itself, by the switches as they are: with the shipped ones the loop still pauses and raises the harvest; only with both on does it say that nothing moves by itself',
-                                 all(k in T['shadow', 'shadow'] for k in ('demote_by_owner', 'raise_by_owner')) and 'demote_by_owner' not in T['on', 'shadow'] and 'raise_by_owner' in T['on', 'shadow'] and 'שום מסלול לא עובר' in T['on', 'on'] and not any('שום מסלול לא עובר' in v for k, v in T.items() if k != ('on', 'on')), T)
+    for d_, r_ in (('shadow', 'on'), ('shadow', 'shadow'), ('on', 'shadow'), ('on', 'on'), ('off', 'off')): b.cfg['enforce'] = dict(en, demote_by_owner=d_, raise_by_owner=r_); T[d_, r_] = E.modules_api('main')['note']
+    b.cfg['enforce'] = en; wait_, self_ = 'הן הצעות שמחכות לך ברשימה', 'עדיין קורות לבד'
+    check('F18b. the page says what still happens by itself, by the switches as they are: it says that an act waits for the owner only with that act\'s switch on, and that it still happens by itself with it in shadow; what the harvest\'s free cash does is said too',
+          all(k in t for t in T.values() for k in ('demote_by_owner: ', 'raise_by_owner: ', 'hv_move_cash: ')) and all((t.count(wait_), t.count(self_)) == ((d == 'on') + (r == 'on'), (d != 'on') + (r != 'on')) for (d, r), t in T.items()) and 'auto_he' in src('auth.js'), T)
     cv = E.control_view()['state']; check('F19. the control page\'s rows', cv['module_shadow']['shadow'] == ['קציר טווח'] and cv['hv_release']['usd'] > 190. and 'waiting' in cv['proposal_answer'] and cv['module_real']['pending'] == 0, {k: cv.get(k) for k in ('module_shadow', 'module_real', 'hv_release', 'proposal_answer')})
     P = b.modules_view(); s = E.PRM.inventory(b.rule_facts()); mods = [r['rule'] for r in s['rows']] if isinstance(s, dict) and 'rows' in s else [r['rule'] for r in (s if isinstance(s, list) else s.get('rules'))]; rows = s['rows'] if isinstance(s, dict) and 'rows' in s else s if isinstance(s, list) else s['rules']
     check('F20. the modules are exactly the rules the inventory marks as modules, and it says which one is in shadow', tuple(E.PRM.MODULES) == tuple(E.LV.MODULES) and [r['rule'] for r in rows if r['module']] == list(E.LV.MODULES) and [r['rule'] for r in rows if r['moved']] == ['harvest'], [(r['rule'], r['module'], r['moved']) for r in rows])
@@ -510,15 +754,125 @@ def f_plan():
     finally: E.decide_rt, E.harvest_inputs = sv
 
 
+def _sw(E, b, **kw):
+    """the switches of the engine and of the account, as _enforce_set leaves them (the same section)"""
+    E.conf.setdefault('enforce', {}).update(kw); b.cfg['enforce'] = dict(E.conf['enforce'])
+
+
+def _loop0(E):
+    """an empty loop and authority"""
+    for k in ('authority', 'ai_off', 'pending', 'loop_paused', 'decisions'): E.LOOP.st.pop(k, None)
+    E.LOOP.st.update(verdicts={}, envelope=dict(on=False, allowed=[], total_usd=0., per_family_usd=0.), autonomy=dict(level=1, steps={}), decisions=[], pending={}, misses=E.LOOP.st.get('misses') or []); E.AIB.st['authority'] = dict(on=False, at=None); E.wjson(E.PROPP, {})
+
+
+def _ladder_ok(E, on=True):
+    """the loop's state in which its ladder raises the harvest (and its route's test holds today)"""
+    E.LOOP.st['envelope'].update(on=on, allowed=['harvest'], total_usd=1000., per_family_usd=1000.); E.LOOP.st['autonomy'].update(level=2); E.LOOP.st['verdicts'] = dict(hv_shadow=dict(CAND, route='harvest')); E.LOOP._route_ok = lambda r: True
+
+
+def f_waits():
+    """S2E fix round: the three switches whose change leaves more real money at risk wait 24 hours at both doors, whatever rules_gov and switch_gov say; the amount is in the request"""
+    out = {}; E, b, sim, x = rig(); C = E.CNSN.CLICK; es = E.conf.setdefault('engine_safety', {}); rg0 = es.get('rules_gov')
+    door = dict(safety=lambda k, v: E.safety_switch_set(dict(scope='enforce', key=k, value=v, reason='ההחלטה שלי')), rules=lambda k, v: E.rules_set(dict(key='enforce.' + k, value=v, confirm=C)))
+    for page, f in door.items():
+        for k, a, z in (('demote_by_owner', 'shadow', 'on'), ('demote_by_owner', 'off', 'on'), ('hv_move_cash', 'on', 'shadow'), ('hv_move_cash', 'on', 'off'), ('raise_by_owner', 'on', 'shadow'), ('raise_by_owner', 'on', 'off')):
+            for sg, rg in (('off', False), ('shadow', True), ('on', False)):
+                es['rules_gov'] = rg; _sw(E, b, switch_gov=sg, **{k: a}); r = f(k, z); w = pend(E); g = E._gov_load()['pending'].get(w[0]) if w else {}; now = E.EN(k); at = g.get('at', 0) - time.time()
+                if w: due(E, w[0])
+                late = E.EN(k); r2 = f(k, a); out[page, k, a, z, sg] = (bool(r.get('pending')), len(w), now == a, 86000 < at < 86500, late == z, bool(r2.get('ok')) and not r2.get('pending') and E.EN(k) == a, k != 'hv_move_cash' or '200.00$' in g.get('he', ''))
+    es['rules_gov'] = True if rg0 is None else rg0
+    _sw(E, b, switch_gov='shadow', demote_by_owner='shadow', hv_move_cash='shadow', raise_by_owner='on')
+    check('F23. demote_by_owner to on, and hv_move_cash or raise_by_owner away from on: at both doors (the safety switches and the rules page), with switch_gov off, shadow or on and with rules_gov off, it waits 24 hours and only then changes; the way back is at once; the request of hv_move_cash says how many dollars it is about',
+          len(out) == 36 and all(all(v) for v in out.values()), {k: v for k, v in out.items() if not all(v)})
+    # the money that is set aside when the switch leaves 'on'
+    E, b, sim, x = rig(target=1.); pl = SE.plan(sim, 1., 1); _sw(E, b, hv_move_cash='on'); c0 = b._held('core'); b.set_harvest(mode='off'); run(b, sim, 90, 60., pl); V0 = b.modules_view()['hold']; r = E.safety_switch_set(dict(scope='enforce', key='hv_move_cash', value='shadow', reason='חזרה לצל')); he = E._gov_load()['pending'][pend(E)[0]]['he']
+    due(E, pend(E)[0]); run(b, sim, 200, 60., pl); c1 = b._held('core'); V1 = b.modules_view()['hold']; r1 = E.module_set('release', dict(confirm=E.CNSN.CLICK)); w = pend(E); due(E, 'hv_release:main'); run(b, sim, 90, 60., pl); c2 = b._held('core')
+    check('F24. what hv_move_cash already set aside stays set aside when the switch leaves on: three hours later the core has not a dollar of it, the page says so, and it moves only by the owner\'s approved release', E.EN('hv_move_cash') == 'shadow' and '200.00$' in he and 'נשארים שמורים' in he and V0['keep'] == 'on' and V1['keep'] == 'held' and V1['value'] > 190. and abs(c1 - c0) < 2e-5 and r1.get('pending') and w == ['hv_release:main'] and (c2 - c1) * sim.mid() > 150. and "H.keep=='held'" in src('rules.html'), (he, V0, V1, (c1 - c0) * sim.mid(), r1, w, (c2 - c1) * sim.mid()))
+    E, b, sim, x = rig(target=1.); _sw(E, b, hv_move_cash='on'); b.set_harvest(mode='paused'); run(b, sim, 90, 60., pl); _sw(E, b, hv_move_cash='shadow'); b.save(); LB, sim, x, b2 = SE.real(7, home=b.home, sim=sim, x=x, LB=E.LV, enforce=dict(hv_move_cash='shadow')); run(b2, sim, 60, 60., pl); k2 = b2._hv_keep(); b2.set_harvest(mode='real', budget=200., confirm=LB.HV_CONFIRM); run(b2, sim, 3, 20., pl); k3 = b2._hv_keep()
+    check('F25. the same for a paused harvest and over a restart; when it is in real money again the mark is gone', k2 == 'held' and b2.hv_value(sim.mid()) > 190. and k3 is None, (k2, k3, b2.hv_value(sim.mid())))
+    _sw(E, b, hv_move_cash='shadow')
+
+
+def f_lower():
+    """S2E fix round: every row of the list that lowers risk, with the buttons of the modules off: his yes holds at once"""
+    out = {}
+    for mv in (True, False):
+        for row in ('harm', 'harm_lab', 'pause', 'lpause', 'auth', 'ai_off'):
+            E, b, sim, x = rig(target=.5); C = E.CNSN.CLICK; _loop0(E); _sw(E, b, demote_by_owner='on', raise_by_owner='on'); b.cfg['safety']['module_moves'] = mv; H = b.st.setdefault('harm', {})
+            if row.startswith('harm'): s = 'lab' if row == 'harm_lab' else 'harvest'; H.setdefault('s', {})[s] = {}; H.setdefault('cards', {})[s] = dict(id='h1', stream=s, state='waiting', act='stop', he=s, text='מזיק'); id_ = f'harm:main:{s}'; done = lambda: b.module_state(s) == 'shadow'
+            elif row == 'pause': b.auto_pause('loop', 'x'); id_ = 'pause:main'; done = lambda: b.module_state('harvest') == 'shadow'
+            elif row == 'lpause': E.LOOP.st['verdicts'] = dict(hv_real=dict(verdict='להשהות', why='t=-3', route='harvest')); id_ = 'lpause:main'; done = lambda: b.module_state('harvest') == 'shadow'
+            elif row == 'auth': E.AUTH.A.update(on=True, frozen=None); E.LOOP.st['verdicts'] = dict(v7v=dict(CAND)); E.auth_sync(); E.AUTH.daily({'main': b}, '2027-02-01', routes=E.auth_routes(b)); id_ = 'auth:cons_on'; done = lambda: b.st.get('core_mode') == 'conservative'
+            else: E.AIB.st.update(authority=dict(on=True, at='x'), rt_hist=[[time.time(), .9]]); E.LOOP.st['verdicts'] = dict(ai=dict(verdict='נייר')); ended = E.ai_authority_end(.5); id_ = 'auth:ai_off'; done = lambda: not E.AIB.st['authority']['on']
+            R = {r['id']: r for r in E.modules_api()['proposals']}; q = R.get(id_) or {}; r0 = E.proposal_answer(dict(id=id_, accept=True)); was = done(); r = E.proposal_answer(dict(id=id_, accept=True, confirm=C)); out[mv, row] = dict(kind=q.get('kind'), gov=q.get('gov'), yes=bool(q.get('yes')), ask=bool(r0.get('need_confirm')), was=was, ok=r.get('ok'), wait=bool(r.get('pending')), done=done(), pend=pend(E), gone=id_ not in {r['id'] for r in E.modules_api()['proposals']}, r=r.get('error'))
+            b.cfg['safety']['module_moves'] = True; b.st.pop('core_mode', None)
+    want = dict(kind='demote', gov=False, yes=True, ask=True, was=False, ok=True, wait=False, done=True, pend=[], gone=True, r=None)
+    check('F26. every row that lowers risk (the harm monitor\'s for the harvest and the laboratory, a pause that waits, a pause the loop asks for and may not make, an act of the authority, the end of an AI authority that holds more than V7), with live.safety.module_moves on and off: his click, and it holds at once, with no 24 hours', len(out) == 12 and all(v == want for v in out.values()), {k: {a: c for a, c in v.items() if c != want[a]} for k, v in out.items() if v != want})
+    _loop0(E); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on')
+
+
+def f_missing():
+    """S2E fix round: the rows that were missing: every candidate of the loop, and its verdict to pause a harvest it may not pause"""
+    E, b, sim, x = rig(target=.5); C = E.CNSN.CLICK; _loop0(E); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on'); b._hv().update(mode='shadow', confirmed=False); 
+    fam = dict(v7v=dict(CAND, route='core_conservative'), fx_a1=dict(CAND, route='experiment'), v7q=dict(CAND), hv_shadow=dict(CAND, route='harvest'), alloc=dict(CAND), ai=dict(CAND), hv_h_dir4e=dict(CAND), zz_new=dict(CAND)); E.LOOP.st['verdicts'] = json.loads(json.dumps(fam)); L = lambda: {r['id']: r for r in E.modules_api()['proposals']}
+    R = L(); rows = {f: R.get('cand:' + f) for f in fam}
+    check('F27. a candidate of the loop whose way to real money does not exist or is off (the authority off, the loop\'s envelope off, a family with no rule) has a row that says what is missing, and nothing to approve in it', all(r and r['kind'] == 'info' and r['yes'] is None and r['note'] and ('חסר' in r['note'] or 'אין למסלול הזה דרך' in r['note']) for r in rows.values()) and 'הסמכות כבויה' in rows['zz_new']['note'] and 'הסמכות כבויה' in rows['v7v']['note'] and 'המעטפת' in rows['hv_shadow']['note'] and 'אין למסלול הזה דרך' in rows['v7q']['note'], {k: r and (r['kind'], r['yes'], r['note']) for k, r in rows.items()})
+    y = E.proposal_answer(dict(id='cand:v7v', accept=True, confirm=C)); n = E.proposal_answer(dict(id='cand:v7v', accept=False, confirm=C)); gone = 'cand:v7v' not in L()
+    # the way is there: the row is the authority's own proposal, and the information row leaves
+    E.AUTH.A.update(on=True, frozen=None); E.auth_sync(); _sw(E, b, demote_by_owner='on'); E.AUTH.daily({'main': b}, '2027-02-01', routes=E.auth_routes(b)); R2 = L(); _loop0(E); E.LOOP.st['verdicts'] = dict(hv_shadow=dict(CAND, route='harvest')); b._hv()['mode'] = 'real'; R3 = L()
+    check('F28. an approval of such a row does nothing, and "seen" takes it off the list; when the way is open the act\'s own proposal is there and the information row is not; a family that is in real money already has none', not y['ok'] and n['ok'] and gone and 'auth:cons_on' in R2 and 'auth:gates_on' in R2 and 'cand:v7v' not in R2 and 'cand:alloc' not in R2 and 'cand:hv_shadow' not in R3, (y, n, sorted(R2), sorted(R3)))
+    _loop0(E); _sw(E, b, demote_by_owner='shadow'); E.LOOP.st['verdicts'] = dict(hv_real=dict(verdict='להשהות', label='hv', why='t=-3.1', route='harvest')); acts = E.LOOP.decide(bots=E.ACCTS, day='2027-02-08'); q = L().get('lpause:main') or {}; md = b._hv()['mode']; r = E.proposal_answer(dict(id='lpause:main', accept=False, confirm=C)); g1 = 'lpause:main' in L(); P = E.PRP.load(E.PROPP); P['lpause:main']['t'] -= 29 * 86400; P['lpause:main']['sig'] = 'old'; E.wjson(E.PROPP, P); g2 = 'lpause:main' in L(); E.LOOP.st['envelope'].update(on=True, allowed=['harvest']); g3 = 'lpause:main' in L()
+    check('F29. the loop says that the harvest in real money should be paused and may not pause it (its envelope is off): a row, first in the list, with why the loop does not do it; his no holds for 28 days; with the envelope on the loop\'s own route is the only one', md == 'real' and q.get('kind') == 'demote' and q.get('yes') and 't=-3.1' in q['why'] and 'המעטפת' in q['why'] and r['ok'] and not g1 and g2 and not g3 and any(a['action'] == 'propose_pause' and not a['done'] for a in acts), (md, q, r, g1, g2, g3, acts))
+    _loop0(E)
+
+
+def f_raise():
+    """S2E fix round: a raise of the loop and of the authority in the engine: 24 hours, its reason asked again, a stopped account, a stop of everything"""
+    E, b, sim, x = rig(target=.5); C = E.CNSN.CLICK; _loop0(E); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on'); keep = E.LOOP._route_ok; L = lambda: {r['id']: r for r in E.modules_api()['proposals']}; B_ = lambda: round(b._hv()['real']['budget_in'], 2)
+    try:
+        _ladder_ok(E); b.auto_raise('loop', 'צעד 2', step=2, budget=230.); q0 = L()['raise:main']; res = {}
+        for nm, brk, fix in (('envelope', lambda: E.LOOP.st['envelope'].update(on=False), lambda: E.LOOP.st['envelope'].update(on=True)), ('level', lambda: E.LOOP.st['autonomy'].update(level=1), lambda: E.LOOP.st['autonomy'].update(level=2)), ('verdict', lambda: E.LOOP.st['verdicts']['hv_shadow'].update(verdict='נייר'), lambda: E.LOOP.st['verdicts']['hv_shadow'].update(verdict=CAND['verdict'])),
+                             ('limit', lambda: E.LOOP.st['verdicts'].update(hv_real=dict(limits=dict(breach=True, why='x'))), lambda: E.LOOP.st['verdicts'].pop('hv_real')), ('size', lambda: E.LOOP.st['envelope'].update(per_family_usd=100.), lambda: E.LOOP.st['envelope'].update(per_family_usd=1000.)), ('test', lambda: setattr(E.LOOP, '_route_ok', lambda r: 'לא עבר'), lambda: setattr(E.LOOP, '_route_ok', lambda r: True))):
+            r = E.proposal_answer(dict(id='raise:main', accept=True, confirm=C)); brk(); q = L().get('raise:main') or {}; due(E, 'raise:main'); last = E.gov_of('raise:main')['last']; res[nm] = (bool(r.get('pending')), q.get('kind'), q.get('yes'), B_() == 200., bool((last or {}).get('error'))); fix()
+        ok = {k: v[0] and v[3] and v[4] and (k in ('test', 'size') or (v[1] == 'info' and v[2] is None)) for k, v in res.items()}
+        check('F30. a step of the ladder that he approved is asked again when its 24 hours are over: the envelope, the ladder\'s level, the loop\'s verdict, the envelope\'s limits, its size and the route\'s test of today; when one of them does not hold any more nothing is raised, and its row has no approve button', q0['kind'] == 'promote' and q0['gov'] and all(ok.values()), res)
+        E.proposal_answer(dict(id='raise:main', accept=True, confirm=C)); due(E, 'raise:main'); check('F31. and with all of them holding it is raised, once', B_() == 230. and 'raise:main' not in L(), (B_(), E.gov_of('raise:main')['last']))
+    finally: E.LOOP._route_ok = keep
+    # the authority's raises
+    _loop0(E); E.AUTH.A.update(on=True, frozen=None, cons=dict(since='2027-01-01', off=20)); b.set_core_mode('conservative'); E.auth_sync(); out = {}
+    for ro_ in (True, False):          # engine_safety.authority_reduce_only off = V0.10's expand_auto: the proposals of raise_by_owner are on the card all the same
+        es = E.conf.setdefault('engine_safety', {}); k0 = es.get('authority_reduce_only'); es['authority_reduce_only'] = ro_; E.auth_sync(); E.AUTH.A['last_day'] = None; E.AUTH.daily({'main': b}, '2027-02-01', routes=E.auth_routes(b)); q = L().get('auth:cons_off') or {}; r = E.proposal_answer(dict(id='auth:cons_off', accept=True, confirm=C)); w = pend(E); m0 = b.st.get('core_mode'); b.st['halts'].append(dict(kind='manual', reason='מבחן', t=sim.t)); due(E, 'authority:cons_off'); m1 = b.st.get('core_mode'); b.st['halts'] = []; E.proposal_answer(dict(id='auth:cons_off', accept=True, confirm=C)); w1 = pend(E); E.raises_end('עצירה כללית'); w2 = pend(E)
+        E.proposal_answer(dict(id='auth:cons_off', accept=True, confirm=C)); due(E, 'authority:cons_off'); m2 = b.st.get('core_mode', 'v7'); out[ro_] = (q.get('kind'), q.get('gov'), bool(r.get('pending')), w, m0, m1, w1, w2, m2); b.set_core_mode('conservative'); E.AUTH.A['cons'] = dict(since='2027-01-01', off=20); es['authority_reduce_only'] = True if k0 is None else k0
+    want = ('promote', True, True, ['authority:cons_off'], 'conservative', 'conservative', ['authority:cons_off'], [], 'v7')
+    check('F32. the core back from V8 to V7 is a raise of risk: a row, his click, 24 hours, and then it holds; an account that was stopped meanwhile gets nothing, a stop of everything ends the request; the same with authority_reduce_only off; and the authority knows the two switches from the first moment of a start', out == {True: want, False: want} and _E['auth0'] == ('on', 'shadow'), (out, _E['auth0']))
+    b.st.pop('core_mode', None); _loop0(E); E.auth_sync()
+
+
+def f_aioff():
+    """S2E fix round: the end of the AI's authority when the loop's verdict changed: by the same two switches"""
+    E, b, sim, x = rig(target=.5); C = E.CNSN.CLICK; out = {}; L = lambda: {r['id']: r for r in E.modules_api()['proposals']}
+    for m in ('off', 'shadow', 'on'):
+        for nm, tgt in (('above', .9), ('below', .1)):
+            _loop0(E); _sw(E, b, demote_by_owner=m, raise_by_owner=m); E.AIB.st.update(authority=dict(on=True, at='x'), rt_hist=[[time.time(), tgt]]); E.LOOP.st['verdicts'] = dict(ai=dict(CAND)); a = E.ai_authority_end(.5); E.LOOP.st['verdicts'] = dict(ai=dict(verdict='נייר')); c0 = codes(b); e = [E.ai_authority_end(.5) for _ in range(3)]; q = L().get('auth:ai_off') or {}; out[m, nm] = (a, e, E.AIB.st['authority']['on'], q.get('kind'), q.get('gov'), sorted(k for k, n in (codes(b) - c0).items()))
+    base_ = (False, [True, False, False], False, None, None); check('F33. off and shadow: the AI\'s authority ends at once when the verdict changes, as before (shadow: with its line in the gap ledger, by the direction); on: it is a proposal, a demotion when it holds more than V7 and a raise when it holds less', all(out['off', k][:5] == base_ and out['shadow', k][:5] == base_ for k in ('above', 'below')) and out['shadow', 'above'][5] == ['demote_auto'] and out['shadow', 'below'][5] == ['raise_auto'] and out['on', 'above'][:5] == (False, [False] * 3, True, 'demote', False) and out['on', 'below'][:5] == (False, [False] * 3, True, 'promote', True), out)
+    r = E.proposal_answer(dict(id='auth:ai_off', accept=True, confirm=C)); w = pend(E); s0 = E.AIB.st['authority']['on']; due(E, 'ai_off'); s1 = E.AIB.st['authority']['on']; g = 'auth:ai_off' in L()
+    E.AIB.st['authority'] = dict(on=True, at='x'); E.ai_authority_end(.5); E.proposal_answer(dict(id='auth:ai_off', accept=False, confirm=C)); E.ai_authority_end(.5); n1 = 'auth:ai_off' in L(); E.LOOP.st['ai_off']['answered'] -= 29 * 86400; E.wjson(E.PROPP, {}); E.ai_authority_end(.5); n2 = 'auth:ai_off' in L(); E.proposal_answer(dict(id='auth:ai_off', accept=True, confirm=C)); w1 = pend(E); E.LOOP.st['verdicts'] = dict(ai=dict(CAND)); E.ai_authority_end(.5); w2 = pend(E)
+    check('F34. its raise waits 24 hours after his yes; his no holds for 28 days; when the AI is a candidate again the request ends', r.get('pending') and w == ['ai_off'] and s0 and not s1 and not g and not n1 and n2 and w1 == ['ai_off'] and w2 == [] and E.AIB.st['authority']['on'], (r, w, s0, s1, g, n1, n2, w1, w2))
+    _loop0(E); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on')
+
+
 # ================================================================ G. the registry and the documents
 def g_reg():
     import policy as PL, gapaudit as GA, consent as CN, promote as PM, livebot as LB
     R = PL.registry(); c = json.load(open(os.path.join(here, '..', 'config.example.json'), encoding='utf-8')); dv = c['_doc_V0.11']; en = c['enforce']
-    want = dict(twins=('shadow', False), hv_move_cash=('shadow', False), demote_by_owner=('shadow', False), raise_by_owner=('shadow', True))
+    want = dict(twins=('shadow', False), hv_move_cash=('shadow', False), demote_by_owner=('shadow', False), raise_by_owner=('on', True))          # S2E fix round: raise_by_owner ships 'on' (the owner's decision: it withholds only automatic raises)
     check('G1. the four switches and the buttons\' switch: declared at the shipped defaults, in config.example.json, explained there twice; the twins have no "on" to turn on', all(R['enforce.' + k]['default'] == v == en[k] and bool(R['enforce.' + k]['deny']) == d and 'enforce.' + k in dv and k in en['_doc'] for k, (v, d) in want.items()) and R['enforce.twins']['values'] == ('off', 'shadow') and R['live.safety.module_moves']['default'] is True and c['live']['safety']['module_moves'] is True and 'live.safety.module_moves' in dv, {k: R['enforce.' + k]['default'] for k in want})
     L = PL.loosens; check('G2. which way raises risk: demote_by_owner to on (and only that way); for the others lowering the mechanism', L('enforce.demote_by_owner', 'shadow', 'on') and L('enforce.demote_by_owner', 'off', 'on') and not L('enforce.demote_by_owner', 'on', 'off') and not L('enforce.demote_by_owner', 'off', 'shadow') and L('enforce.hv_move_cash', 'on', 'shadow') and not L('enforce.hv_move_cash', 'shadow', 'on') and L('enforce.raise_by_owner', 'on', 'off') and all(PL.has_direction('enforce.' + k) for k in want if k != 'twins'), None)
     p = [k for k in PL.PARAMS if k.startswith('twin.')]; check('G3. the numbers of the layer are declared, marked as not calibrated, and those of P0-C1 are its registered ones', len(p) == 8 and all('param.' + k in PL.uncalibrated() for k in p) and (PL.param('twin.daily_bp'), PL.param('twin.day_share'), PL.param('twin.te_pts'), PL.param('twin.days'), PL.param('twin.plan_sd_bp')) == (5., .95, .5, 90, 5.) and 'params.twin' in dv, p)
     codes_ = ('module_shadow', 'hv_cash_held', 'hv_move_cash_would', 'demote_wait', 'demote_auto', 'raise_wait', 'raise_auto'); check('G4. every new code is in the gap registry, and the four approvals are declared (no typing, none of them critical: a raise has its 24 hours)', all(k in GA.GATES for k in codes_) and all(k in CN.KINDS and not CN.KINDS[k][2] and CN.KINDS[k][3] is None for k in ('module_shadow', 'module_real', 'hv_release', 'proposal_answer')), None)
+    kl = re.sub(r'\s+', ' ', open(os.path.join(here, '..', 'KNOWN_LIMITS.txt'), encoding='utf-8').read()); d_ = {k: R['enforce.' + k]['default'] for k in want}
+    check('G6. the documents say what happens by itself by the shipped values of the switches: KNOWN_LIMITS, the text of the settings file and the declaration; no text says that nothing moves by itself', all(f'enforce.{k} על {d_[k]}' in kl for k in ('raise_by_owner', 'demote_by_owner')) and 'proposals.py' in kl and 'hv_move_cash, והוא בצל' in kl.replace('enforce.', '') and 'demote_by_owner (shadow) and raise_by_owner (on)' in en['_doc'] and 'on (ברירת המחדל' in dv['enforce.raise_by_owner']
+          and 'בצל (ברירת המחדל)' in dv['enforce.demote_by_owner'] and 'מתבצעות לבד' in kl and "by the owner's decision: raise_by_owner" in en['_doc'], [x for x in ('enforce.raise_by_owner על on', 'enforce.demote_by_owner על shadow') if x not in kl])
     t = src('twins.py') + src('proposals.py'); no_net = not re.search(r'^\s*(import|from)\s+[^\n]*\b(urllib|http|socket|requests|cexapi|websockets)\b', t, re.M); check('G5. the new files have no network code and send no order', no_net and '.place(' not in t and '_send(' not in t, None)
 
 
@@ -526,6 +880,9 @@ sect('equivalence', a_equiv)
 sect('core', b_core)
 sect('sleeves', b_sleeves)
 sect('faults', b_faults)
+sect('replay', b_replay)
+sect('dust', b_dust)
+sect('no exchange', b_noex)
 sect('refusals', b_refuse)
 sect('random', b_random)
 sect('cash', c_cash)
@@ -539,10 +896,18 @@ sect('export', d_export)
 sect('automatic', e_auto)
 sect('routes', e_routes)
 sect('list', e_list)
+sect('table', e_table)
+sect('authority', e_auth)
+sect('lessons', e_lessons)
 sect('governance', f_gov)
 sect('harvest', f_harvest)
 sect('answers', f_answers)
 sect('view', f_view)
+sect('waits', f_waits)
+sect('lower', f_lower)
+sect('missing', f_missing)
+sect('raise', f_raise)
+sect('ai off', f_aioff)
 sect('plan', f_plan)
 sect('registry', g_reg)
 SC.cleanup()

@@ -1178,11 +1178,47 @@ if 'rules_l4' not in (RSF('loop') or {}): LOOP.cfg['rules_l4']=str(cfgv('loop','
 LOOP.real_bench='v7' if cfgv('profit','real_earns_interest',False) else ('v7ns' if str(cfgv('profit','bench','v7ns'))=='v7n' and ES('spot_bench_v006') else str(cfgv('profit','bench','v7ns')))      # V0.06: v7n kept V7's short, which a spot account cannot hold      # V0.05: the real account against V7 without the interest it cannot earn
 import authority as AUT
 AUTH=AUT.Authority(LOOP,notify=lambda t: tg(t),log=lambda *a: log(*a),limits=dict(expand_auto=not ES('authority_reduce_only',True)))      # V0.02: the authority the user turns on (authority.py)
+AUTH.mode_fn=EN; AUTH.note_fn=lambda *a: auto_note(*a)          # V0.11 stage 2 (S2E fix round): from the first bar after a start (AUTH.champion_target), not only from the first auth_sync
 def auth_sync():
     """V0.11 (S0-21, engine_safety.authority_reduce_only, default on): the authority acts by itself only to lower risk; what raises it (the AI's
     authority, the champion the core follows, the experiment, an expanding lesson) is a proposal the user approves through the governance
     delay. Read at every call, so the safety page's switch applies at once. Off = V0.10 (expand_auto: it raises by itself)."""
-    AUTH.lim['expand_auto']=not bool(ES('authority_reduce_only',True))
+    AUTH.lim['expand_auto']=not bool(ES('authority_reduce_only',True)); AUTH.mode_fn=EN      # V0.11 stage 2 (S2E fix round): the owner's two switches
+def auto_note(code_,text_,kind_):
+    """V0.11 stage 2 (S2E fix round, O24(a)): one line in the main account's gap ledger for an act on real money that was made, or that waits, by enforce.raise_by_owner / demote_by_owner"""
+    b_=ACCTS.get('main') or LVB
+    if b_ is not None and hasattr(b_,'_block'): b_._block(code_,text_,sleeve='harvest' if str(kind_).startswith(('hv_','release')) else 'core',side='*',key=(code_,str(kind_)))
+def _auth_asks():
+    """may a proposal of the authority be on the card and approved: engine_safety.authority_reduce_only, or one of the owner's two switches on 'on' (V0.11 stage 2, S2E fix round)"""
+    return bool(ES('authority_reduce_only',True)) or 'on' in (EN('raise_by_owner'),EN('demote_by_owner'))
+def ai_off_dir(v7_):
+    """which way the end of the AI's authority moves the core now: 'lower' only when its target in force is above V7's own; below it, equal or not known: 'raise'"""
+    h_=AIB.st.get('rt_hist') or []
+    try: return 'lower' if v7_ is not None and h_ and float(h_[-1][1])>float(v7_)+1e-9 else 'raise'
+    except Exception: return 'raise'
+def ai_authority_end(v7_):
+    """9.9.2: the AI's authority over the real core ends when the loop's verdict is no longer 'candidate'. V0.11 stage 2 (S2E fix round, O24(a)): the core then goes back to V7's own target, so it is
+    an act with a direction like the others: 'off' = at once; 'shadow' = at once, and recorded; 'on' = one row on the list of proposals until the owner answers. True when it ended now"""
+    vd_=((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')
+    if not (AIB.st.get('authority') or {}).get('on') or vd_ is None or vd_=='מועמד לקידום':
+        if LOOP.st.pop('ai_off',None) is not None: gov_cancel('ai_off','הסיבה להצעה כבר לא מתקיימת')
+        return False
+    d_=ai_off_dir(v7_); m_=EN('demote_by_owner' if d_=='lower' else 'raise_by_owner')
+    if m_=='on':
+        o_=LOOP.st.get('ai_off') or {}; new_=o_.get('state') not in ('waiting','rejected') or (o_.get('state')=='rejected' and time.time()-float(o_.get('answered') or 0)>28*86400)
+        if new_ or (o_.get('state')=='waiting' and o_.get('dir')!=d_):
+            LOOP.st['ai_off']=dict(state='waiting',dir=d_,since=o_.get('since') if not new_ else time.strftime('%Y-%m-%d',time.gmtime()),verdict=str(vd_)); LOOP.save()
+            if new_: tg('מוח AI: פסק הדין של המעגל הסגור השתנה, והסמכות שלו על יעד הליבה מחכה לתשובה שלך (דף הכללים, הצעות). עד אז היא נשארת בתוקף, עם כל המנעולים שלה.')
+        auto_note('demote_wait' if d_=='lower' else 'raise_wait','סיום הסמכות של מוח ה-AI על יעד הליבה מחכה לתשובה שלך','ai_off'); return False
+    r_=AIB.check_authority(vd_)
+    if r_:
+        LOOP.st.pop('ai_off',None)
+        if m_=='shadow': auto_note('demote_auto' if d_=='lower' else 'raise_auto','הסמכות של מוח ה-AI על יעד הליבה נגמרה לבד: פסק הדין השתנה','ai_off')
+    return r_
+def ai_off_apply():
+    """the owner's yes to the end of the AI's authority (a lowering one: at once; else 24 hours after it): checked again now"""
+    if not AIB.check_authority(((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')): return dict(ok=False,error='הסיבה להצעה כבר לא מתקיימת')
+    LOOP.st.pop('ai_off',None); LOOP.save(); return dict(ok=True)
 TL.BACKUP_CFG.update({k_:v_ for k_,v_ in (conf.get('backup') or {}).items() if k_ in TL.BACKUP_CFG})      # V0.02: the full backup (config.json "backup")
 REG.SAFE.update({k_:bool(v_) for k_,v_ in RSF('registry').items() if k_ in REG.SAFE})          # 9.9.3 batch C4: recheck and caveats
 for M_,sec_ in ((HNS,'harness'),(FAC,'factory'),(LRN,'learning'),(MS,'missed'),(RGM,'forecasts'),(HZM,'forecasts'),(PLG,'forecasts')): M_.SAFE.update({k_:bool(v_) for k_,v_ in RSF(sec_).items() if k_ in M_.SAFE})
@@ -2249,6 +2285,7 @@ def raises_end(why,acct=None):
     removal, as the waiting harvest requests do (engine_safety.gov_stop_ends). Never raises: a sale does not wait for it"""
     try:
         for k_ in [k_ for k_ in (_gov_load().get('pending') or {}) if str(k_).startswith(('sleeve:','route:','module:','hv_release:','raise:')) and (acct is None or str(k_).rsplit(':',1)[-1]==acct)]: gov_cancel(k_,why,sync=False)
+        for k_ in [k_ for k_ in (_gov_load().get('pending') or {}) if (str(k_).startswith('authority:') or k_=='ai_off') and acct in (None,'main')]: gov_cancel(k_,why,sync=False)          # S2E fix round: the authority acts on the main account
         for k_ in [k_ for n_ in ([acct] if acct is not None else list(ACCTS)) for k_ in loop_waiting(n_)]: gov_cancel(k_,why,sync=False)          # V0.11 stage 2 (S2E)
     except Exception as e_: log('raises_end',repr(e_)[:160])
 def env_route_set(b):
@@ -2367,9 +2404,54 @@ def _gov_module_apply(k_,p_):
     if k_.startswith('hv_release:'): return b_.hv_move_release(a_.get('usd'),via='governance')
     if b_._hard(): return dict(ok=False,code='halt',error='המסחר בחשבון עצור, ולכן הקציר לא הועלה')
     if k_.startswith('loop:'): return LOOP.accept(str(a_.get('id') or ''),CNSN.CLICK,ACCTS,owner=True)
+    e_=LOOP.raise_holds(budget=(((b_.st.get('demote_props') or {}).get('harvest_up') or {}).get('kw') or {}).get('budget'))          # S2E fix round: the ladder's reason, asked again now, a day after his yes
+    if e_: return dict(ok=False,code='reason',error='הסולם לא היה מעלה עכשיו: '+e_)
     r_=b_.raise_answer(True,confirm=CNSN.CLICK)
     if r_.get('ok'): LOOP.raised(n_,r_.get('step'),r_.get('budget'))
     return r_
+def cand_missing(f_,v_,U_,name_='main'):
+    """V0.11 stage 2 (S2E fix round): what stands between a family that passed the loop's test and real money now, in words; None when it is there already"""
+    rt_=v_.get('route'); A_=LOOP.st.get('authority') or {}; u_=U_.get(f_) or {}; b_=ACCTS.get(name_) or LVB
+    if rt_=='harvest':
+        h_=((b_.st.get('harvest') if b_ is not None else None) or {}); E_=LOOP.st.get('envelope') or {}
+        if h_.get('mode')=='real': return None
+        x_=([] if E_.get('on') and 'harvest' in (E_.get('allowed') or []) else ['המעטפת של הלולאה כבויה, או שהקציר לא בתוכה (דף הלולאה)'])+([] if h_.get('confirmed') else ['הקציר עוד לא אושר אצלך בכסף אמיתי פעם אחת'])
+        l_=next((d_ for d_ in reversed(LOOP.st.get('decisions') or []) if d_.get('family')=='hv_shadow' and d_.get('account') in (None,name_)),None)
+        if not x_ and l_ and str(l_.get('action')).startswith(('blocked','left_as')): x_=[str(l_.get('text'))[:260]]
+        return 'חסר: '+('; '.join(x_) if x_ else 'ההחלטה השבועית הבאה של הלולאה')+'. אפשר גם להחזיר את הקציר בעצמך בטבלת המסלולים, או בדף החשבון.'
+    if f_=='v7v' and (b_ is not None and b_.st.get('core_mode')=='conservative'): return None
+    if (f_=='ai' and (AIB.st.get('authority') or {}).get('on')) or f_ in ((A_.get('champion') or {}).get('f'),(A_.get('experiment') or {}).get('f'),A_.get('hv_variant')) or (f_=='alloc' and A_.get('gates')): return None if A_.get('on') or f_=='ai' else 'חסר: הסמכות כבויה (דף הלולאה)'
+    if rt_=='margin': return 'חסר: המרג\'ין מוקפא בגרסה הזו; הסולם שלו רק מציע, בדף המרג\'ין.'
+    if u_.get('channel') in ('follow','route') and u_.get('channel') and f_ not in ('v7','hv_h'):
+        if u_.get('channel')=='follow' and f_ in LOOP.FOLLOW_NOT: return PRP.NO_ROUTE
+        ch_=LOOP.champion() if u_.get('channel')=='follow' or f_=='alloc' else None
+        if f_=='alloc' and A_.get('on') and not A_.get('frozen'): return 'חסר: הריצה היומית הבאה של הסמכות.'
+        if not A_.get('on'): return 'חסר: הסמכות כבויה, והיא הדרך שלו לכסף אמיתי (דף הלולאה)'+('; ניסוי בכסף קטן מתחילים גם בדף המפעל' if f_.startswith('fx_') else '; מצב הליבה השמרני נבחר גם בדף החשבון' if f_=='v7v' else '; אישור נפרד יש גם בדף מוח ה-AI' if f_=='ai' else '')+'.'
+        if A_.get('frozen'): return 'חסר: הסמכות קפואה עד שתשחרר אותה.'
+        if u_.get('channel')=='follow' and ch_ and ch_[0]!=f_: return f'חסר: הליבה עוקבת רק אחרי המועמד עם ה-t הגבוה ביותר (עכשיו: {ch_[0]}).'
+        if u_.get('channel')=='follow' and not ch_: return 'חסר: החשיפה היומית שלו לא נרשמת, ולכן הליבה לא יכולה לעקוב אחריו.'
+        return 'חסר: '+str(u_.get('needs') or 'הריצה היומית הבאה של הסמכות')+'.'
+    return PRP.NO_ROUTE
+def cand_rows(auth_,accts_):
+    """every candidate of the loop that no other row of the list carries and that is not in real money already (S2E fix round: a candidate whose route is off had no row at all)"""
+    V_=LOOP.st.get('verdicts') or {}; C_={f_:v_ for f_,v_ in V_.items() if (v_ or {}).get('verdict')=='מועמד לקידום'}
+    if not C_: return []
+    try: U_={r_['key']:r_ for r_ in influence_view()['rows'] if r_.get('kind')=='family'}
+    except Exception as e_: U_={}; log('proposals','influence',repr(e_)[:160])
+    kd_={str(p_.get('kind')) for p_ in auth_}; has_={p_.get('f') for p_ in auth_}|({'v7v'} if 'cons_on' in kd_ else set())|({'alloc'} if 'gates_on' in kd_ else set())|({'ai'} if 'ai' in kd_ else set())
+    if any((p_ or {}).get('state')=='waiting' for p_ in (LOOP.st.get('pending') or {}).values()) or any(((a_.get('demote') or {}).get('harvest_up') or {}).get('state')=='waiting' for a_ in accts_.values()): has_.add('hv_shadow')
+    out_=[]
+    for f_,v_ in C_.items():
+        if f_ in has_: continue
+        m_=cand_missing(f_,v_,U_)
+        if m_: out_.append(dict(family=f_,he=v_.get('label') or f_,why=v_.get('why'),day=LOOP.st.get('last_week'),missing=m_))
+    return out_
+def loop_pause_row(b_,md_):
+    """the loop's own verdict 'pause' on a harvest in real money that the loop may not carry out (its envelope is off, or the harvest is not in it): a row of the list (S2E fix round)"""
+    v_=(LOOP.st.get('verdicts') or {}).get('hv_real') or {}; E_=LOOP.st.get('envelope') or {}
+    if md_.get('harvest')!='real' or v_.get('verdict')!='להשהות' or (E_.get('on') and 'harvest' in (E_.get('allowed') or [])): return None
+    if time.time()-float((PRP.load(PROPP).get('lpause:'+b_.name) or {}).get('t') or 0)<28*86400: return None          # his no holds for 28 days, as for a pause the loop proposes (auto_pause)
+    return dict(why=v_.get('why'),day=LOOP.st.get('last_week'),missing='המעטפת שלה כבויה' if not E_.get('on') else 'הקציר לא במעטפת שלה')
 def proposals_facts():
     """what the list is built of (proposals.build): the harm monitors, the pauses and raises that wait, the paper results of the modules in shadow, the loop, the authority, the harvest gate's
     G1, the move policy's shadow records"""
@@ -2377,13 +2459,17 @@ def proposals_facts():
     for n_,b_ in list(ACCTS.items()):
         if not hasattr(b_,'modules_view'): continue
         md_={m_: b_.module_state(m_) for m_ in LV.MODULES}
-        A_[n_]=dict(label=getattr(b_,'label',n_),sleeve_he=LV.SLEEVE_HE,modules={m_: v_ for m_,v_ in md_.items() if v_!='account'},harm=b_.harm_view().get('cards'),demote=b_.st.get('demote_props'),say={m_: b_.module_say(m_) for m_,v_ in md_.items() if v_ in ('real','paused')},
+        D_=dict(b_.st.get('demote_props') or {}); g_=LOOP.raise_holds(full=False) if (D_.get('harvest_up') or {}).get('state')=='waiting' else None
+        if g_: D_['harvest_up']=dict(D_['harvest_up'],gone=g_)          # S2E fix round: a raise whose reason is gone cannot be approved, and the row says why
+        A_[n_]=dict(label=getattr(b_,'label',n_),sleeve_he=LV.SLEEVE_HE,modules={m_: v_ for m_,v_ in md_.items() if v_!='account'},harm=b_.harm_view().get('cards'),demote=D_,lpause=loop_pause_row(b_,md_),say={m_: b_.module_say(m_) for m_,v_ in md_.items() if v_ in ('real','paused')},
                     twin=dict(c1=TWL.verdict(n_)),paper={m_: PRP.benefit(TWL.paper(n_,m_)) for m_,v_ in md_.items() if v_=='shadow'})
-    L_=LOOP.st; V_=L_.get('verdicts') or {}; au_=(L_.get('authority') or {})
+    L_=LOOP.st; au_=(L_.get('authority') or {}); P_=[dict(p_,kind=k_) for k_,p_ in (au_.get('proposals') or {}).items() if not au_.get('frozen') or p_.get('dir')=='lower'] if au_.get('on') and _auth_asks() else []      # (S2E fix round: while the authority is frozen its lowering proposals stay)
+    o_=L_.get('ai_off') or {}
+    if o_.get('state')=='waiting' and (AIB.st.get('authority') or {}).get('on'):          # S2E fix round: the AI's authority may have been given on its own page: its row does not need the authority's card
+        P_.append(dict(kind='ai_off',dir=o_.get('dir'),since=o_.get('since'),src='הלולאה',he='סיום הסמכות של מוח ה-AI על יעד הליבה',text=f"פסק הדין של הלולאה על מוח ה-AI הוא עכשיו {o_.get('verdict')}, והוא עדיין קובע את יעד הליבה. לסיים את הסמכות שלו ולחזור ליעד של V7? "+('זה מוריד את החשיפה עכשיו.' if o_.get('dir')=='lower' else 'זה יכול להעלות את החשיפה, ולכן בתוקף 24 שעות אחרי האישור.')))
     try: tr_=dict(loop=TRL.count('loop'),twins=TRL.count('twins'))
     except Exception: tr_={}
-    return dict(accts=A_,trials=tr_,loop=[p_ for p_ in (L_.get('pending') or {}).values() if (p_ or {}).get('state')=='waiting'],auth=[dict(p_,kind=k_) for k_,p_ in (au_.get('proposals') or {}).items()] if au_.get('on') and not au_.get('frozen') else [],
-                g1=HVG.view(L_),candidates=[dict(family=f_,he=v_.get('label') or f_,why=v_.get('why'),day=L_.get('last_week')) for f_,v_ in V_.items() if (v_ or {}).get('verdict')=='מועמד לקידום' and not v_.get('route')],
+    return dict(accts=A_,trials=tr_,loop=[p_ for p_ in (L_.get('pending') or {}).values() if (p_ or {}).get('state')=='waiting'],auth=P_,g1=HVG.view(L_),candidates=cand_rows(P_,A_),
                 move=dict(mode=MMV.cfg_of(conf.get('move_policy')).get('mode'),by=MMV.summary([x_.dir for x_ in list(ACCTS.values())]+[f'{HOME}/state'])))
 def proposal_answer(b):
     """the owner's click on a row of the list. No: the row leaves it until its evidence changes. Yes on a demotion: at once; on a promotion: the 24-hour governance"""
@@ -2392,37 +2478,42 @@ def proposal_answer(b):
     if not consent_ok('proposal_answer',b): return dict(ok=False,error=consent_err('proposal_answer'),need_confirm=True)
     if yes_ and not x_['yes']: return dict(ok=False,error='אין כאן מה לאשר')
     src_,_,k_=id_.partition(':'); n_=x_['acct']; b_=ACCTS.get(n_)
-    if src_ in ('harm','pause','raise','twin') and b_ is None: return dict(ok=False,error='אין חשבון כזה')
+    if src_ in ('harm','pause','raise','twin','lpause') and b_ is None: return dict(ok=False,error='אין חשבון כזה')
     if src_=='harm':
         if yes_: last_word(n_,'המסלול הורד',sleeve=x_['module'] if x_['module'] in LV.MODULES else None)
         r_=b_.harm_answer(x_['module'],yes_,to='shadow') if x_['module'] in LV.MODULES else sleeve_set('harm',dict(acct=n_,stream=x_['module'],accept=yes_,confirm=CNSN.CLICK))
     elif src_=='pause':
         if yes_: last_word(n_,'המסלול הורד',module='harvest')
         r_=b_.demote_answer(yes_)
+    elif src_=='lpause' and yes_:          # S2E fix round: the loop's verdict to pause, carried out by the owner: at once, with live.safety.module_moves off too
+        last_word(n_,'המסלול הורד',module='harvest'); r_=b_.module_shadow('harvest',why='פסק הדין של הלולאה, באישור שלך',answer=True) if b_ is not None else dict(ok=False,error='אין חשבון כזה')
     elif not yes_:
-        r_=LOOP.reject(k_) if src_=='loop' else b_.raise_answer(False) if src_=='raise' else dict(ok=True)
+        auth_sync(); r_=LOOP.reject(k_) if src_=='loop' else b_.raise_answer(False) if src_=='raise' else dict(ok=True) if src_!='auth' else AUTH.reject(k_) if k_!='ai_off' else dict(ok=True)
+        if k_=='ai_off' and src_=='auth': LOOP.st['ai_off']=dict(LOOP.st.get('ai_off') or {},state='rejected',answered=time.time()); LOOP.save(); gov_cancel('ai_off','דחית את ההצעה')
+        elif src_=='auth': gov_cancel('ai_authority' if k_=='ai' and _gov_by_auth((_gov_load().get('pending') or {}).get('ai_authority')) else 'authority:'+k_,'דחית את ההצעה')
         if src_ in ('loop','raise'): gov_cancel(id_,'דחית את ההצעה')
         if r_.get('ok'): PRP.dismiss(PROPP,id_,x_['sig'],time.time())
     elif src_=='raise':
         kw_=(((b_.st.get('demote_props') or {}).get('harvest_up') or {}).get('kw') or {}); r_=gov_request('raise:'+n_,x_['he'],dict(acct=n_,**kw_)) if gov_delay_on() else _gov_module_apply('raise:'+n_,dict(args=dict(acct=n_)))
     elif src_=='loop': r_=gov_request(id_,x_['he'],dict(acct=n_,id=k_)) if gov_delay_on() else _gov_module_apply(id_,dict(args=dict(acct=n_,id=k_)))
+    elif src_=='auth' and k_=='ai_off': r_=gov_request('ai_off',x_['he'],{}) if x_['gov'] and gov_delay_on() else ai_off_apply()
     elif src_=='auth': r_=authority_approve(k_,CNSN.CLICK)
     elif src_=='twin':
         if x_['module']=='harvest':
             bi_=round(float((((b_.st.get('harvest') or {}).get('real')) or {}).get('budget_in') or 0.),2); r_=module_set('real',dict(acct=n_,module='harvest',budget=bi_ or None,confirm=CNSN.CLICK))
         else: r_=module_set('real',dict(acct=n_,module=x_['module'],confirm=CNSN.CLICK))
     else: r_=dict(ok=False,error='אין כאן מה לאשר')
-    if yes_ and r_.get('ok') and src_ in ('harm','pause') and x_['module'] in LV.MODULES: twin_trial(x_['module'])
+    if yes_ and r_.get('ok') and src_ in ('harm','pause','lpause') and x_['module'] in LV.MODULES: twin_trial(x_['module'])
     override_note(n_,'proposal',dict(id=id_,accept=yes_),r_); return r_
 def modules_auto_he(b_):
-    """what still moves by itself between real money and shadow, by the switches of this account as they are now (never 'nothing' while one of them only records)"""
-    x_=([] if b_._en('demote_by_owner')=='on' else ['הלולאה והסמכות עדיין משהות את הקציר לבד (enforce.demote_by_owner)'])+([] if b_._en('raise_by_owner')=='on' else ['סולם הלולאה, אם הפעלת אותו (רמה 2), עדיין מעלה את הקציר לבד (enforce.raise_by_owner)'])
-    return ('שים לב: '+'; '.join(x_)+'. כשהמתג על on, זו הצעה שמחכה לך. ' if x_ else 'שום מסלול לא עובר לכסף אמיתי או לצל לבד: השהיה והעלאה הן הצעות שמחכות לך. ')+'עצירות הבטיחות פועלות תמיד לבד.'
+    """what the loop and the authority still do by themselves on real money, by the switches of this account as they are now (never 'nothing' while one of them only records); the acts are named from
+    the one table, proposals.AUTO"""
+    return PRP.auto_he(b_._en('demote_by_owner'),b_._en('raise_by_owner'),b_._en('hv_move_cash'))
 def modules_api(acct=None):
     """GET /api/modules (?acct=<account>): every module with where it is, its paper twin and how faithful it is (P0-C1), the P0-C2 card, what waits 24 hours, and the open proposals"""
     b_=ACCTS.get(str(acct or 'main')) or ACCTS.get('main') or LVB
     if b_ is None or not hasattr(b_,'modules_view'): return dict(ok=False,error='אין חשבון בכסף אמיתי')
-    n_=b_.name; pr_=('module:','hv_release:','loop:','raise:','harvest_real:','authority:','sleeve:'); G_=[p_ for k_,p_ in (_gov_load().get('pending') or {}).items() if str(k_).startswith(pr_)]
+    n_=b_.name; pr_=('module:','hv_release:','loop:','raise:','harvest_real:','authority:','sleeve:','ai_off'); G_=[p_ for k_,p_ in (_gov_load().get('pending') or {}).items() if str(k_).startswith(pr_)]
     try: P_=PRP.build(proposals_facts(),PRP.load(PROPP)); pe_=None
     except Exception as e_: P_=[]; pe_=repr(e_)[:160]; log('proposals',traceback.format_exc()[-400:])
     return dict(ok=True,acct=n_,accts=[dict(name=k_,label=getattr(x_,'label',k_)) for k_,x_ in list(ACCTS.items())],modules=b_.modules_view(),twin=TWL.view(n_),proposals=P_,proposals_error=pe_,gov=dict(on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=G_),
@@ -2540,7 +2631,7 @@ def live_plan_one(LVB,m,pr,I_,F,px,bar,labt=None,extra=None):
               cash=r['cash'],btc=r['btc']+r['bid_btc'],actions=[{'t':str(x.time)[:16],'track':x.track,'side':x.side,'price':round(x.price,2),'usd':round(x.usd,2)} for x in r['L'].tail(12).itertuples()][::-1])
     if LVB.name=='main':
         try:
-            if AIB.check_authority(((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict')):     # 9.9.2: authority ends when the verdict changes
+            if ai_authority_end(None if hold_err_ else tg_):     # 9.9.2: authority ends when the verdict changes (V0.11 stage 2, S2E fix round: by the owner's two switches)
                 tg('מוח AI: הסמכות על הכסף האמיתי בוטלה אוטומטית, כי פסק הדין של המעגל הסגור השתנה. V7 מחליט.'); log('ai authority revoked by the loop verdict')
         except Exception: log('ai authority check',traceback.format_exc()[-300:])
     rt_=AIB.real_target(base=tg_) if LVB.name=='main' and not hold_err_ else None
@@ -6239,6 +6330,7 @@ def gov_tick():
             elif k_=='ai_authority': r_=_gov_ai_apply(k_,p_) if ES('gov_ai_atomic',True) else AIB.set_authority(True,CNSN.CLICK,((LOOP.st.get('verdicts') or {}).get('ai') or {}).get('verdict'))
             elif k_.startswith('harvest_real:'): r_=_gov_harvest_apply(k_,p_)
             elif k_.startswith('authority:'): r_=authority_apply(k_.split(':',1)[1],a_)      # V0.11 (S0-21): an approved proposal of the authority
+            elif k_=='ai_off': r_=ai_off_apply()          # V0.11 stage 2 (S2E fix round): the end of the AI's authority that would raise the core's exposure
             elif k_=='one_real': r_=_gov_one_apply(k_,p_)      # V0.11 (RISK-1): the user's approval of the one decision's steps above V7
             elif k_.startswith('safety:'): r_=_gov_safety_apply(k_,p_)      # V0.11 stage 1 (MB1A, enforce.switch_gov): a safety switch turned off after the delay
             elif k_.startswith('rules:'): r_=_gov_rules_apply(k_,p_)        # V0.11 stage 1 (P58): a change of the rules page that waited 24 hours
@@ -6327,6 +6419,18 @@ def _switch_now(sc_,k_,acct_):
     if sc_=='engine': return ES(k_,e_.get('default',True))
     b_=ACCTS.get(acct_) or LVB
     return b_.safe(k_,(LV.DEF.get('safety') or {}).get(k_,LV.V006_SAFE.get(k_,(e_.get('default'),))[0])) if b_ else e_.get('default')
+def switch_money_he(k_,new_):
+    """V0.11 stage 2 (S2E fix round): what a request to take enforce.hv_move_cash away from 'on' is about, in dollars of every account ('' for any other change)"""
+    if k_!='hv_move_cash' or EN(k_)!='on' or new_=='on': return ''
+    h_=u_=0.
+    for b_ in list(ACCTS.values()):
+        if not hasattr(b_,'modules_view'): continue
+        try:
+            px_=float((b_.last_quote or {}).get('mid') or 0.); v_=b_.hv_value(px_) if (b_.st.get('harvest') or {}).get('real') else 0.
+            if (b_.st.get('harvest') or {}).get('mode')=='real': u_+=v_
+            elif b_._hv_keep(): h_+=v_
+        except Exception as e_: log('switch money',repr(e_)[:160])
+    return f' · {h_:.2f}$ של הקציר ששמורים בצד עכשיו נשארים שמורים עד שתאשר שחרור. מעכשיו מה שהקציר יחזיק כשייצא מכסף אמיתי ({u_:.2f}$ עכשיו) יעבור לליבה לבד'
 def _switch_gov(sc_,k_,v_,why_,acct_):
     """V0.11 stage 1 (MB1A, M1, enforce.switch_gov): turning a safety switch off, or widening a limit, from the page waits governance.delay_h
     hours (cancellable on the control page, as every change that raises risk); turning one on or tightening applies at once. 'shadow' (the
@@ -6337,7 +6441,7 @@ def _switch_gov(sc_,k_,v_,why_,acct_):
         r0_=POL.validate('enforce.'+k_,v_)
         if r0_['ok'] and POL.loosens('enforce.'+k_,EN(k_),r0_['value']):
             if len(why_)<4: return dict(ok=False,error='שינוי שמגדיל סיכון דורש סיבה (לפחות כמה מילים)',need_reason=True)
-            return gov_request(f'safety:{sc_}:{acct_}:{k_}',f'{k_}: {EN(k_)} → {r0_["value"]}',dict(scope=sc_,acct=acct_,key=k_,value=r0_['value'],reason=why_[:200]))
+            return gov_request(f'safety:{sc_}:{acct_}:{k_}',f'{k_}: {EN(k_)} → {r0_["value"]}'+switch_money_he(k_,r0_['value']),dict(scope=sc_,acct=acct_,key=k_,value=r0_['value'],reason=why_[:200]))
     if m_=='off' or len(why_)<4: return None                       # no reason: the setter itself refuses it
     if sc_=='live' and k_=='loss_stop': return None                # V0.11 F4 fix round: its own route (loss_stop_route); the setter refuses it here
     full_={'engine':'engine_safety.','enforce':'enforce.'}.get(sc_,'live.safety.')+k_
@@ -6816,7 +6920,7 @@ def rules_set(b):
         fl_=None
         if sc_=='move': fl_=MMV.judge(MV(),k_,nv_,mm_ctx(),mm_pending())[2]
         ft_=MMV.floors_text(rows_) if sc_=='move' else ''
-        he_=f'דף הכללים: {key_} {cur_} → {nv_}'+(f' (חשבון {acct_})' if sc_ in ('live','risk') else '')+(f' · רצפה בכסף אמיתי: {ft_}' if ft_ else '')
+        he_=f'דף הכללים: {key_} {cur_} → {nv_}'+(f' (חשבון {acct_})' if sc_ in ('live','risk') else '')+(f' · רצפה בכסף אמיתי: {ft_}' if ft_ else '')+(switch_money_he(k_,nv_) if sc_=='enforce' else '')
         ka_=acct_ if sc_ in ('live','risk') else 'main'          # fix round: a section shared by every account waits as one request, whichever account the page shows
         r_=gov_request('rules:'+ka_+':'+key_,he_,dict(key=key_,value=nv_,acct=acct_,**({'floors':fl_} if fl_ is not None else {})))
         _rules_log(dict(key=key_,was=cur_,value=nv_,acct=acct_,result='pending' if r_.get('ok') else 'refused',aggressive=True,moves=rows_,at=r_.get('at'),error=r_.get('error')))
@@ -7575,13 +7679,15 @@ def auth_harvest(hv_):
     return dict(hv_,gate=AUTH.harvest_gate(hv_.get('gate',True),dg_),gate_variant=(LOOP.st.get('authority') or {}).get('hv_variant'))
 def auth_routes(b_):
     """the routes the authority may use for the families that have them: V8's core mode, and a factory idea's small-money experiment"""
+    def release_(n_,usd_):                                 # V0.11 stage 2 (S2E fix round): only an approved proposal of the authority (24 hours)
+        x_=ACCTS.get(n_); return x_.hv_move_release(usd_,via='authority') if x_ is not None else dict(ok=False,error='אין חשבון')
     def exp_(id_,bud_):
         r_=b_.set_experiment(id_,bud_,20.,LV.EXP_CONFIRM,eligible=[i_['id'] for i_ in fac().eligible()])
         if r_.get('ok'): fac().set_experiment(str(id_),bud_,20.,FAC.EXPERIMENT_CONFIRM)
         return r_
     def gates_(on_):                                       # V0.03: the allocator's and the market state's enforcement (allocator.enforce, state.enforce:
         ALLOC.cfg['enforce']=bool(on_); SMC.cfg['enforce']=bool(on_); return dict(ok=True)      # they only shrink or block entries; the executors' alloc_gate/state_exec stay on)
-    return dict(core_mode=lambda m_: b_.set_core_mode(m_),experiment=exp_,gates=gates_) if b_ else {}
+    return dict(core_mode=lambda m_: b_.set_core_mode(m_),experiment=exp_,gates=gates_,release=release_) if b_ else {}
 PKGV=PKG.replace('BTC_Bot_Live_v','').replace('.zip','')          # V0.03: the version as text ('0.03')
 XPF=f'{HOME}/state/experience_fills.json'
 def xp_real_fills():
@@ -7898,13 +8004,14 @@ def authority_set(action,kind=None,confirm=None):
             if k_.startswith('authority:') or (k_=='ai_authority' and _gov_by_auth(p_)): gov_cancel(k_,'הסמכות כובתה')      # B6 fix round: the AI's from its card too
         return AUTH.set(False,lessons=ls_,aib=AIB)
     if action=='release': return AUTH.release()
-    if action=='approve' and ES('authority_reduce_only',True): return authority_approve(str(kind or ''),confirm)      # B6 fix round: off = V0.10 (no proposal is approvable)
+    if action=='approve' and _auth_asks(): return authority_approve(str(kind or ''),confirm)      # B6 fix round: off = V0.10 (no proposal is approvable)
     return dict(ok=False,error='פעולה לא מוכרת')
 def loop_view_auth():
     """/api/loop: the loop's view; V0.11 (S0-21): its authority card says the authority only lowers risk by itself (engine_safety.authority_reduce_only)"""
     v_=LOOP.view()
     if ES('authority_reduce_only',True): v_['authority']=dict(v_.get('authority') or {},reduce_only=True)
-    elif 'proposals' in (v_.get('authority') or {}): v_['authority']={k_:x_ for k_,x_ in v_['authority'].items() if k_!='proposals'}      # B6 fix round: off = V0.10 (none on the card)
+    elif 'proposals' in (v_.get('authority') or {}) and not _auth_asks(): v_['authority']={k_:x_ for k_,x_ in v_['authority'].items() if k_!='proposals'}      # B6 fix round: off = V0.10 (none on the card)
+    if 'on' in (EN('raise_by_owner'),EN('demote_by_owner')) or 'shadow' in (EN('raise_by_owner'),EN('demote_by_owner')): v_['authority']=dict(v_.get('authority') or {},auto_he=PRP.auto_he(EN('demote_by_owner'),EN('raise_by_owner')))      # V0.11 stage 2 (S2E fix round)
     return v_
 def authority_approve(kind,confirm=None):
     """V0.11 (S0-21): the user's click on a proposal of the authority (the card on the live, loop and control pages). It raises risk, so it
@@ -7926,8 +8033,8 @@ def authority_approve(kind,confirm=None):
         r_=gov_request('ai_authority','מוח AI מקבל סמכות על יעד הליבה',dict(on=True,confirm=confirm,by='authority'),check=lambda: CNSN.ok('ai_authority',confirm),err=consent_err('ai_authority'),pre=lambda: AIB.authority_block(vd_))
         r_['gov']=gov_of('ai_authority'); return r_
     if not CNSN.ok('route_accept',confirm): return dict(ok=False,error=consent_err('route_accept'),need_confirm=True)
-    a_=dict(kind=kind,f=P_.get('f'),id=P_.get('id'))
-    if not gov_delay_on():
+    a_=dict(kind=kind,f=P_.get('f'),id=P_.get('id'),**{k_:P_[k_] for k_ in ('dir','step','acct','usd') if P_.get(k_) is not None})
+    if P_.get('dir')=='lower' or not gov_delay_on():          # V0.11 stage 2 (S2E fix round): his yes to an act that lowers risk holds at once
         r_=authority_apply(kind,a_)
         if (r_ or {}).get('ok'): route_gov_approval('authority:'+str(kind),{})      # V0.11 stage 2 (S2C, M9): the champion's approval
         return r_
@@ -7943,6 +8050,7 @@ def _auth_live():
 def authority_apply(kind,args):
     """V0.11 (S0-21): an approved proposal of the authority, applied now (gov_tick when it comes due), checked again by AUTH.apply"""
     auth_sync(); b_=ACCTS.get('main') or LVB; ls_=x28_loop() if cfgv('lessons','on',True) else None
+    if (args or {}).get('dir')=='raise' and b_ is not None and hasattr(b_,'_hard') and b_._hard(): return dict(ok=False,code='halt',error='המסחר בחשבון עצור, ולכן ההצעה לא הופעלה')      # V0.11 stage 2 (S2E fix round)
     r_=AUTH.apply(kind,args,lessons=ls_,routes=auth_routes(b_) if b_ else {})
     if r_.get('ok') and str(kind).startswith('lesson:'):
         try: x28_extra(force=True)
@@ -8501,6 +8609,7 @@ def x28_loop():
         if X28['loop'] is None:
             X28['loop']=LSN.Loop(HOME,cfg={k_:v_ for k_,v_ in (conf.get('lessons') or {}).items() if k_ in LSN.DEF})
             X28['loop'].authority_on=bool((LOOP.st.get('authority') or {}).get('on'))         # V0.02: the authority may promote ready lessons
+            X28['loop'].demote_fn=lambda: EN('demote_by_owner'); X28['loop'].note_fn=auto_note      # V0.11 stage 2 (S2E fix round): a lesson that the authority's mode a puts in force
         return X28['loop']
 def x28_file(rel,key):
     """a saved summary of one of the parts, read again only when its file changed"""
