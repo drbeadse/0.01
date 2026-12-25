@@ -431,13 +431,14 @@ def _nums(v): return [(m.group(0).replace(',', ''), float(m.group(0).replace(','
 
 
 REF_P = re.compile(r'(?<![\w#])#[0-9a-f]{6}(?![0-9A-Za-z])')          # an id as it leaves (Privacy.ref): other letters in every world
+CLOCK_P = re.compile(r'(?<![\d.:])(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?(?![\d:])')          # a time of day: the worlds are made at different seconds, and 36, 50 and 11 stand by chance in the ratio of their sizes
 
 
 def _lines(t, name=''):
     """a text as {the line's shape and its running number: the line}, or a JSON value as it is. The ids are made alike first: a row that holds one (a fill in the journal,
     an order) had another shape in every world, so it was compared with nothing (second fix round FIND, S2D-D0). A table
     (name: *.csv) is read by its columns, because "5,1234.5" is two numbers there and one in a sentence"""
-    s = REF_P.sub('#id', t).strip()
+    s = CLOCK_P.sub('#clock', REF_P.sub('#id', t)).strip()
     if name.endswith('.csv'): s = '\n'.join('\t'.join(r) for r in csv.reader(s.split('\n')))
     if s[:1] in '{[':
         try: return json.loads(s)
