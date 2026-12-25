@@ -121,7 +121,7 @@ async function mods(){let j;try{j=await (await fetch('/api/modules'+(ACCT?'?acct
  $('mdc2').textContent=(T.c2||{}).he||'';
  rows('prrows',j.proposals,(t,p)=>{td(t,p.kind_he,p.kind=='promote'?'warn':p.kind=='demote'?'bad':'');td(t,p.he,'wrap');td(t,p.why+(p.note?' '+p.note:''),'wrap');td(t,p.trials_he+'. '+p.value,'wrap');td(t,p.src);const c=td(t,'');
   if(p.link){const a=el('a',null,'פרטים');a.href=p.link;c.appendChild(a)}
-  if(p.yes){const b=el('button',p.kind=='demote'?'r':'p',p.yes);b.onclick=()=>mdo('answer',{id:p.id,accept:true},'proposal_answer',p.he+'. '+(p.gov?'נכנס לתוקף בעוד 24 שעות, וניתן לביטול.':'חל מיד. '+(p.note||'')));c.appendChild(b)}
+  if(p.yes){const b=el('button',p.kind=='demote'?'r':'p',p.yes);b.onclick=()=>mdo('answer',{id:p.id,accept:true,gov:!!p.gov},'proposal_answer',p.he+'. '+(p.gov?'נכנס לתוקף בעוד 24 שעות, וניתן לביטול.':'חל מיד. '+(p.note||'')));c.appendChild(b)}
   if(p.no){const b=el('button',null,p.no);b.onclick=()=>mdo('answer',{id:p.id,accept:false},'proposal_answer',p.he+': להסיר מהרשימה?');c.appendChild(b)}});
  if(!(j.proposals||[]).length)rows('prrows',[0],t=>{const x=td(t,j.proposals_error?'הרשימה לא נקראה: '+j.proposals_error:'אין הצעות פתוחות','m');x.colSpan=6});
  const G=(j.gov||{}).pending||[];rows('mdpend',G.length?G:[0],(t,p)=>{if(!p){const x=td(t,'אין','m');x.colSpan=3;return}td(t,p.he,'wrap');td(t,p.at_s);const c=td(t,''),b=el('button','r','בטל');b.onclick=async()=>{await cancelG(p.kind);mods()};c.appendChild(b)})}

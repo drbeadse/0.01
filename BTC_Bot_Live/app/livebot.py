@@ -792,6 +792,8 @@ CTL_SLEEVES = ('harvest', 'swing', 'lab', 'bid')      # V0.11 stage 2 (S2C, T1):
 MODULES = ('core', 'bid', 'harvest', 'swing', 'lab')      # V0.11 stage 2 (S2E): the modules the owner moves between real money and shadow (promote.RULES marks them: module=True; a test pins the two)
 LS_LIMITS = dict(loss_stop_pct=(.1, 100.), loss_stop_min_usd=(0., 1e6))      # F4 fix round: the stop's limits (as policy.LIVE_NUM), checked and clamped
 MOD_WHY = 'העברת את המסלול לצל: אין קניות חדשות בכסף אמיתי; היציאות שלו ממשיכות'          # V0.11 stage 2 (S2E)
+MOD_J = 2          # V0.11 stage 2 (S2E second fix round): the audit journal's lines of the modules from this version on: every change of a mode or a budget has its line, so a last line that says real money is the last word
+MOD_OPS = ('mod_shadow', 'mod_real', 'mod_release', 'mod_set')
 HV_HELD = 'הכסף של הקציר שמור בצד: הוא עובר לליבה רק באישור שלך ("שחרר את הכסף של הקציר לליבה" בדף הכללים, 24 שעות)'          # V0.11 stage 2 (S2E)
 BAD_VALUE = 'bad_value'          # the answer's code for a value outside its declaration (as policy.validate; not a gate code)
 HV_TRANSIENT = ('hv_backoff', 'hv_daycap', 'sync_unconfirmed', 'lost_wait', 'lessons_error', 'cap_unknown', 'cap_room')      # V0.11 (S0-05): reasons that pass by themselves (no release); B5: a lessons part that failed is not the harvest's; the owner's cap: the core could not use the cash either
@@ -2162,12 +2164,17 @@ class LiveBot:
             if r_.get('sleeve') == 'harvest' and not r_.get('hv_done'): r_['hv_liq'] = True      # its fill, if any, was sold with the rest
         h.update(buy=None, deep=[])
         if not R: return
-        L = HV.Ladder(state=R); n = len(L.lots); px = float(q.get('bid') or q.get('mid') or 0.)
-        for lot in list(L.lots):
-            L.close_lot(lot, self.clock(), px, q=lot['q'], proceeds=lot['q'] * px * (1 - L.fee), keep_partial=self.safe('hv_partial_closed', True))
-        R.update(L.dump())
+        n = len(R.get('lots') or []); px = float(q.get('bid') or q.get('mid') or 0.)
+        if h.get('mode') != 'off' or n: self._mod_line('harvest', mode='off', lots=0, sold=round(px, 2))          # V0.11 stage 2 (S2E second fix round): the journal, before the books
+        self._hv_close_at(R, px)
         if h.get('mode') != 'off' or n:
             h['mode'] = 'off'; h['since'] = self.clock(); self._hv_ev('mode', f'קציר טווח: מכירת חירום. {n} מנות נסגרו במחיר {px:,.1f}$ והמסלול כבוי. כדי להפעיל שוב: מצב "כסף אמיתי" (יתרה חדשה).', push=True)
+
+    def _hv_close_at(self, R, px):
+        """the ladder's open lots closed in the books at px (sold with everything in an emergency sale)"""
+        L = HV.Ladder(state=R)
+        for lot in list(L.lots): L.close_lot(lot, self.clock(), px, q=lot['q'], proceeds=lot['q'] * px * (1 - L.fee), keep_partial=self.safe('hv_partial_closed', True))
+        R.update(L.dump())
 
     def _liq_followup(self, q):
         """9.9.3: after an emergency sale, BTC still free on the exchange (a hold released after its cancel landed) is sold too, up to 5 times
@@ -2480,7 +2487,7 @@ class LiveBot:
         try: return min(1., max(0., float(((self.plan or {}).get('twin') or {}).get('cons_scale', 1.))))
         except Exception: return 1.
 
-    def set_experiment(self, idea_id, budget_usd, loss_cap_pct, confirm=None, eligible=None):
+    def set_experiment(self, idea_id, budget_usd, loss_cap_pct, confirm=None, eligible=None, by='owner'):
         """9.9 (board rec 12): a small-money experiment for one idea of the research factory that is a candidate (passed its test and 56
         days of paper). Only in an account other than the main one, only after the phrase, only inside the budget; the loss cap ends it."""
         with self.lock:
@@ -2490,16 +2497,17 @@ class LiveBot:
             try: b = float(budget_usd); lc = float(loss_cap_pct)
             except Exception: return dict(ok=False, error='תקציב או תקרה לא תקינים')
             if not (10 <= b <= 500) or not (5 <= lc <= 50): return dict(ok=False, error='תקציב 10$ עד 500$, תקרת הפסד 5% עד 50%')
-            self.st['experiment'] = dict(id=str(idea_id), budget_usd=b, loss_cap_pct=lc, state='on', start_value=None, start_equity=None, lost_usd=0., confirmed_at=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())))
+            ex = dict(id=str(idea_id), budget_usd=b, loss_cap_pct=lc, state='on', start_value=None, start_equity=None, lost_usd=0., confirmed_at=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())))
+            self._mod_line('core', by=by, core_mode='experiment', exp=ex); self.st['experiment'] = ex
             self.st['core_mode'] = 'experiment'; self.st['core']['pending'] = True
             self._event('core', f'ניסוי בכסף קטן: {idea_id}, תקציב {b:.0f}$, תקרת הפסד {lc:.0f}%', push=True); self.save(); return dict(ok=True)
 
-    def stop_experiment(self, why='עצרת'):
+    def stop_experiment(self, why='עצרת', by='owner'):
         with self.lock:
             ex = self.st.get('experiment')
             if not ex: return dict(ok=False, error='אין ניסוי')
-            ex['state'] = 'off'; ex['stopped'] = why; self.st['core']['pending'] = True; v7_ = self.safe('exp_end_v7ns', True)
-            if v7_: ex['to'] = 'v7ns'
+            v7_ = self.safe('exp_end_v7ns', True); new = dict(state='off', stopped=why, **({'to': 'v7ns'} if v7_ else {}))
+            self._mod_line('core', by=by, exp=dict(ex, **new)); ex.update(new); self.st['core']['pending'] = True
             self._event('core', f'הניסוי נעצר: {why}' + ('. הליבה חוזרת ליעד של V7 בתוך התקציב של הניסוי; כדי שתנהל את כל החשבון בחר V7 במצב הליבה' if v7_ else ''), push=True); self.save(); return dict(ok=True)
 
     def _exp_src(self):
@@ -2525,19 +2533,20 @@ class LiveBot:
         if ex.get('state') == 'on' and not (src == 'v7ns' and ex.get('start_equity') is None):      # (one the envelope refused before it traded has no loss yet)
             if src == 'experiment' and (pe.get('id') != ex.get('id') or t is None) and (ex.get('start_equity') is None or not self.safe('exp_end_v7ns', True)): return None
             bud = float(ex['budget_usd'])
-            if ex.get('start_equity') is None: ex['start_equity'] = round(float(eq), 2); ex['start_value'] = round(use, 2)
+            if ex.get('start_equity') is None:          # (in the journal too: a start on older books counts the loss from the same point, not from the crash)
+                new = dict(start_equity=round(float(eq), 2), start_value=round(use, 2)); self._mod_line('core', by='bot', exp=dict(ex, **new)); ex.update(new)
             lost = float(ex['start_equity']) - float(eq); ex['lost_usd'] = round(lost, 2)          # the loss since the start, measured on the account's equity
             if lost > bud * float(ex['loss_cap_pct']) / 100:                                         # against the budget (not the account), so a large account cannot hide it
-                ex['state'] = 'off'; ex['stopped'] = EXP_CAP; self._event('core', f"הניסוי נעצר: תקרת הפסד ({ex['loss_cap_pct']:.0f}% מ-{bud:.0f}$, הפסד {lost:.2f}$)", push=True); src, t, _ = self._exp_src()
+                self._mod_line('core', by='bot', exp=dict(ex, state='off', stopped=EXP_CAP)); ex['state'] = 'off'; ex['stopped'] = EXP_CAP; self._event('core', f"הניסוי נעצר: תקרת הפסד ({ex['loss_cap_pct']:.0f}% מ-{bud:.0f}$, הפסד {lost:.2f}$)", push=True); src, t, _ = self._exp_src()
         if src == 'end': return 0., use
         return None if t is None else (float(min(1., max(0., t))) * (self.dial() if src == 'v7ns' else 1.), use)
 
-    def set_swing(self, on, confirm=None):
+    def set_swing(self, on, confirm=None, by='owner'):
         """9.9.2: the swing sleeve in real money (and shadow) needs its own phrase; off at once, without a phrase. An open swing lot is
         still managed (target, stop, time exit) when it is turned off; only new entries stop."""
         with self.lock:
             if on and not _consent('swing', confirm): return dict(ok=False, error=f'התנודה הקצרה לא נבדקה במרשם המחקרים ונבדקה בעמלה נמוכה מזו של החשבון. ' + _consent_err('swing'), need_confirm=SWING_CONFIRM)
-            self.st['swing_ok'] = dict(on=bool(on), t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())))
+            ok_ = dict(on=bool(on), t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))); self._mod_line('swing', by=by, consent=bool(on), ok=ok_['on'], approved_t=ok_['t']); self.st['swing_ok'] = ok_
             self._event('swing', 'תנודה קצרה: ' + ('הופעלה עם המשפט' if on else 'כבויה לכניסות חדשות'), push=True); self.save(); self._publish(self.last_quote)
             return dict(ok=True, swing_ok=self.st['swing_ok'])
 
@@ -2556,13 +2565,15 @@ class LiveBot:
         else: he = 'בכסף אמיתי: המתג safety.swing_real דלוק' + (f" והאישור ניתן ב-{ok_.get('t')}" if appr else ' (בלי צורך באישור)')
         return dict(real=real, approved=appr, approved_t=ok_.get('t'), switch=sw, needs_approval=need, sleeve_on=sl, mode=self.st.get('mode'), paper=bool(sl and live and not real), he=he)
 
-    def set_core_mode(self, mode):
+    def set_core_mode(self, mode, by='owner'):
         """8.2: V7's core target as it is, or the conservative one (smaller when volatility is high). Takes effect at once: the core rebalances.
         No phrase: it can only lower the BTC share (never above V7's own target)."""
         with self.lock:
             if mode not in self.CORE_MODES: return dict(ok=False, error='מצב לא מוכר')
             if mode == 'experiment' and not (self.st.get('experiment') or {}).get('state') == 'on': return dict(ok=False, error='ניסוי מתחיל רק דרך "ניסוי בכסף קטן" עם המשפט שלו')
-            old = self.st.get('core_mode', 'v7'); self.st['core_mode'] = mode
+            old = self.st.get('core_mode', 'v7')
+            if old != mode: self._mod_line('core', by=by, core_mode=mode)
+            self.st['core_mode'] = mode
             if old != mode:
                 self.st['core']['pending'] = True; self._event('core', f'מצב הליבה: {self.CORE_MODES[mode]} (במקום {self.CORE_MODES[old]})', push=True)
             self.save(); return dict(ok=True, core_mode=mode)
@@ -3903,8 +3914,8 @@ class LiveBot:
         if not AL.on(self.cfg.get('enforce')): return
         L = AL.entries(self.home, acct=self.name, kinds=('sleeve',)); C = self.st.get('ctl') or {}; h = C.get('op'); i = [k for k, x in enumerate(L) if h and x.get('h') == h]
         L = L[i[-1] + 1:] if i else [x for x in L if float(x.get('t') or 0.) > float(C.get('op_t') or 0.)]          # (books from another folder: their last act is not in this journal, so its older lines are not news)
-        said = []
-        for x in L:
+        said = []; end_ = {str((x.get('data') or {}).get('sleeve')): i for i, x in enumerate(L) if (x.get('data') or {}).get('op') in MOD_OPS}          # the last act on each module: only it can start or raise anything
+        for i_, x in enumerate(L):
             d = x.get('data') or {}; s, op, t = d.get('sleeve'), d.get('op'), float(x.get('t') or 0.)
             if op in ('demote', 'demote_end'):
                 D = self.st.setdefault('harm', dict(s={}, cards={}, pages=[], demoted={})).setdefault('demoted', {}); r_ = str(d.get('route'))
@@ -3912,7 +3923,7 @@ class LiveBot:
                     if r_ == 'experiment' and (self.st.get('experiment') or {}).get('state') == 'on': self.st['experiment'].update(state='off', **({'to': 'v7ns'} if self.safe('exp_end_v7ns', True) else {}), stopped='הורד לפי הצעת שומר הנזק'); self.st['core']['pending'] = True
                     D[r_] = dict(t=round(t), id=d.get('id'), stream=d.get('stream')); said.append(f'{r_}: הורד לפי הצעת שומר הנזק')
                 elif D.pop(r_, None): said.append(f'{r_}: אושר מחדש')
-            elif op in ('mod_shadow', 'mod_real', 'mod_release'): said += self._mod_replay(s, op, d, t)          # V0.11 stage 2 (S2E)
+            elif op in MOD_OPS: said += self._mod_replay(s, op, d, t, last=end_.get(str(s)) == i_)          # V0.11 stage 2 (S2E)
             elif s in CTL_SLEEVES and TS.sleeve_replay(self._ctl(s), d, t):
                 if op == 'stop': self._ctl(s)['stopping'] = dict(t=round(float(self.clock())), tries=0)
                 said.append(f"{SLEEVE_HE.get(s, s)}: " + dict(stop='נעצר; הפקודות שלו מבוטלות, ומה שהוא מחזיק עובר לליבה', restart='הבקר שוחרר', budget='תקציב ההפסד נגמר').get(op, op))
@@ -4082,14 +4093,14 @@ class LiveBot:
             return False
         q = self.last_quote or self.venue.quote(); bid = float(q['bid']); btc = 0.; usd = 0.
         if s == 'harvest':
-            h = self._hv(); R = h.get('real')
+            h = self._hv(); R = h.get('real'); self._mod_line('harvest', by='stop', mode='paused' if self._hv_keep() and R else 'off', lots=0)          # (S2E second fix round) a start that has the stop again carries it out again: _mod_replay skips the lines of 'stop'
             if R:
                 L = HV.Ladder(state=R)
                 for lot in list(L.lots): x = float(lot['q']); btc += x; L.close_lot(lot, self.clock(), bid, q=x, proceeds=x * bid, keep_partial=self.safe('hv_partial_closed', True))
                 R.update(L.dump())
             h['buy'] = None; h['deep'] = []; h['mode'] = 'paused' if self._hv_keep() and R else 'off'; self.st['core']['btc'] = float(self.st['core'].get('btc') or 0.) + btc          # (V0.11 S2E: held money stays the harvest's: paused, not off)
             if R and float(R.get('cash') or 0.) >= .01 and h['mode'] == 'off' and self._en('hv_move_cash') == 'shadow': self._hv_would(float(R['cash']), 'stop')
-            if R and float(R.get('cash') or 0.) >= .01: usd = float((self.hv_release_cash(save=False) or {}).get('usd') or 0.)
+            if R and float(R.get('cash') or 0.) >= .01: usd = float((self.hv_release_cash(save=False, by='stop') or {}).get('usd') or 0.)
         else:
             x = self.st[s]; btc = float(x.get('lot') or 0.); x['lot'] = 0.; self.st['core']['btc'] = float(self.st['core'].get('btc') or 0.) + btc
             if s == 'swing': x.update(state='idle', cid=None, tp_cid=None, sl_cid=None)
@@ -4186,12 +4197,22 @@ class LiveBot:
         return 'התאום שלו ממשיך על הנייר. ' if self._en('twins') != 'off' else 'התאומים על הנייר כבויים (enforce.twins), ולכן אין מדידה שלו בצל. '
 
     def _mod_facts(self, s):
-        """S2E fix round: what the journal's line of a move of the harvest keeps of its money: its mode, budget, cash and what it paid out, and which ladder it is (when it started, how many lots).
-        With them a start on older books ends where the acts ended (_hv_replay_set). The other modules have no money of their own beside what they hold"""
-        if s != 'harvest': return {}
-        h = self.st.get('harvest') or {}; R = h.get('real') or {}; x = dict(mode=h.get('mode'), max_loss_pct=h.get('max_loss_pct'), depth=h.get('depth'))
-        if R: x.update(budget=round(float(R.get('budget_in') or 0.), 8), cash=round(float(R.get('cash') or 0.), 8), paid=round(float(R.get('paid_out') or 0.), 8), started=R.get('started'), lots=len(R.get('lots') or []))
+        """S2E second fix round: a module's whole mode and money as its journal line keeps them, so a start on older books ends where the acts ended, whatever the books missed. off: the words of the
+        owner's move to shadow. The harvest: its mode, budget, consent, cash and what it paid out, and which ladder it is (when it started, how many lots); the core: its mode and its experiment;
+        the swing: its approval; the laboratory: its rules and their share. The range buy has only the move"""
+        x = dict(off=(self._mod(s).get('why') or 'העברת לצל') if self._mod(s).get('state') == 'shadow' else None)
+        if s == 'core': ex = self.st.get('experiment'); x.update(core_mode=self.st.get('core_mode', 'v7'), exp=copy.deepcopy(ex) if isinstance(ex, dict) else None)
+        elif s == 'swing': k = self.st.get('swing_ok') or {}; x.update(ok=bool(k.get('on')), approved_t=k.get('t'))
+        elif s == 'lab': x.update(rules=[str(i) for i in self.cfg.get('lab_rules') or []], share=self.cfg.get('lab_trial_share'))
+        elif s == 'harvest':
+            h = self.st.get('harvest') or {}; R = h.get('real') or {}; x.update(mode=h.get('mode'), max_loss_pct=h.get('max_loss_pct'), depth=h.get('depth'), budget_set=h.get('budget'), consent=bool(h.get('confirmed')), held=h.get('held'), rel=copy.deepcopy(h.get('rel')))
+            if R: x.update(budget=round(float(R.get('budget_in') or 0.), 8), cash=round(float(R.get('cash') or 0.), 8), paid=round(float(R.get('paid_out') or 0.), 8), started=R.get('started'), lots=len(R.get('lots') or []))
         return x
+
+    def _mod_line(self, s, op='mod_set', by='owner', **new):
+        """S2E second fix round (S2E-R2): the one line in the audit journal of a change of a module's mode or budget, written before the change takes effect: who did it (owner, governance, loop,
+        authority, bot, stop), and what the module is after it (_mod_facts with new over it). j says that this build writes every such change"""
+        self._ctl_op(op=op, sleeve=s, by=by, j=MOD_J, **dict(self._mod_facts(s), **new))
 
     def _mod_set(self, s, t, why):
         """the books of a move to shadow, with no order (also replayed from the audit journal at a start)"""
@@ -4214,7 +4235,7 @@ class LiveBot:
             m = self.module_state(s)
             if m == 'shadow': return dict(ok=True, already=True, state=m, note='המסלול כבר בצל')
             if m not in ('real', 'paused'): return dict(ok=False, state=m, error='החשבון כולו לא בכסף אמיתי' if m == 'account' else 'המסלול לא בכסף אמיתי: אין מה להעביר')
-            say = self.module_say(s); self._ctl_op(op='mod_shadow', sleeve=s, why=why, **self._mod_facts(s)); self._mod_set(s, self.clock(), why)
+            say = self.module_say(s); self._mod_line(s, op='mod_shadow', why=why); self._mod_set(s, self.clock(), why)
             try: self._mod_orders(s)
             except Exception as e_: self.log('live module', s, repr(e_)[:200])
             if (w_ := self._mod_wait_say(s)): say += ' ' + w_
@@ -4234,9 +4255,9 @@ class LiveBot:
         return (('אין עכשיו חיבור לבורסה. ' if self.venue is None else 'הבורסה לא ענתה לביטול. ') + 'ההעברה כבר נרשמה, וקנייה חדשה של המסלול לא תצא. '
                 + (f'{n} פקודות קנייה שלו עוד רשומות בבורסה ויבוטלו' if n else 'היציאות שלו ימשיכו') + ' בצעד הראשון שבו הבורסה עונה.')
 
-    def _mod_orders(self, s):
+    def _mod_orders(self, s, why='המסלול הועבר לצל'):
         """the resting buys and the buy chases of a module in shadow, off the exchange (its sells stay); True when none is left"""
-        self._stop_cancel(s, buys=True, why='המסלול הועבר לצל')
+        self._stop_cancel(s, buys=True, why=why)
         return not self._mod_buys(s)
 
     def _mod_min(self, s, q=None):
@@ -4250,6 +4271,7 @@ class LiveBot:
         """once a step, before the sleeves: a buy of a module in shadow that is still open is cancelled again (the exchange may not have answered at the click), the
         approved release of the harvest's cash goes on as its lots are sold, and the moment a module holds nothing more is recorded once"""
         if self.st.get('mode') != 'live': return
+        if (h_ := self.st.get('harvest') or {}).get('x_buys') and (h_.get('mode') == 'real' or self._mod_orders('harvest', 'הקציר לא קונה: כך נרשם ביומן הביקורת')): h_.pop('x_buys')          # S2E second fix round: a start that brought back its pause or its end from the journal: the buys of the older books
         for s in MODULES:
             if not self.mod_off(s): continue
             x = self._mod(s); o = any(r.get('sleeve') == s and not r.get('external') and not r.get('final') for r in self.st['orders'].values()); ch = any(c.get('sleeve') == s for c in self.st['chases'].values())
@@ -4290,9 +4312,9 @@ class LiveBot:
             e = self.module_real_why(s)
             if e: return dict(ok=False, error=e)
             if s == 'harvest': return dict(ok=False, error='הקציר חוזר לכסף אמיתי בבקשה שלו (harvest_real), עם תקציב')
-            self.st['modules'].pop(s, None)
+            self._mod_line(s, op='mod_real', by='governance', via=via, off=None); self.st['modules'].pop(s, None)
             if s == 'core': self.st['core'].update(pending=True); self.st['core'].pop('owner_down', None)
-            self._ctl_op(op='mod_real', sleeve=s, via=via); self._event('mode', f'{SLEEVE_HE.get(s, s)} חזר לכסף אמיתי, באישור שלך', push=True); self.save()
+            self._event('mode', f'{SLEEVE_HE.get(s, s)} חזר לכסף אמיתי, באישור שלך', push=True); self.save()
             try: self._publish(self.last_quote)
             except Exception: self.log('live module', traceback.format_exc()[-200:])
         return dict(ok=True, state=self.module_state(s))
@@ -4304,13 +4326,13 @@ class LiveBot:
             x = copy.deepcopy(self._mod('harvest')); w_ = self._hv_back_why(kw.get('budget'))
             if w_: return dict(ok=False, code='hv_cash_held', error=w_)
             if x: self.st['modules'].pop('harvest', None)
-            try: r = self.set_harvest(**kw)
+            try: r = self.set_harvest(**dict(dict(by='governance'), **kw))
             except BaseException:
-                if x: self.st['modules']['harvest'] = x
+                if x: self.st['modules']['harvest'] = x; self._mod_line('harvest', by='governance')
                 raise
             if not x: return r
             if not (r or {}).get('ok'): self.st['modules']['harvest'] = x; return r
-            self._ctl_op(op='mod_real', sleeve='harvest', via='harvest_real', **self._mod_facts('harvest')); self.save(); return r
+            self._mod_line('harvest', op='mod_real', by='governance', via='harvest_real'); self.save(); return r
 
     def _hv_back_why(self, budget):
         """a harvest in shadow comes back with the money it has, or more: a smaller budget would send the rest to the core by an approval that is not the release's"""
@@ -4355,7 +4377,7 @@ class LiveBot:
             if not self._hv_keep() and via != 'authority': return dict(ok=False, error='הכסף של הקציר לא שמור בצד')          # (S2E fix round: an approved proposal of the authority to move a paused harvest's cash)
             cap = round(self.hv_value(px) if usd is None else min(max(float(usd), 0.), self.hv_value(px) * 1.05), 2)
             if cap < .01: return dict(ok=False, error='סכום לא תקין')
-            self._ctl_op(op='mod_release', sleeve='harvest', usd=cap, via=via); h['rel'] = dict(cap=cap, used=0., t=round(self.clock()), via=via)
+            rel = dict(cap=cap, used=0., t=round(self.clock()), via=via); self._mod_line('harvest', op='mod_release', by='authority' if via == 'authority' else 'governance', usd=cap, via=via, rel=rel); h['rel'] = rel
             u = self._hv_rel_step(); self.save()
             try: self._publish(self.last_quote)
             except Exception: self.log('live module', traceback.format_exc()[-200:])
@@ -4368,20 +4390,22 @@ class LiveBot:
         if h.get('mode') == 'real' or not R: h.pop('rel', None); return 0.
         room = float(x.get('cap') or 0.) - float(x.get('used') or 0.); free = min(self.hv_reserved(booked=True), room); u = 0.
         if free >= .01:
-            r = self.hv_release_cash(free, save=False, approved=True)
+            n_ = round(float(x.get('used') or 0.) + free, 6); r = self.hv_release_cash(free, save=False, approved=True, by='governance', rel=dict(x, used=n_) if float(x.get('cap') or 0.) - n_ >= .01 else None)
             if r.get('ok'):
                 u = free; x['used'] = round(float(x.get('used') or 0.) + free, 6); self._hv_ev('release', f"קציר טווח: {free:.2f}$ הועברו לליבה באישור שלך (מתוך {float(x['cap']):.2f}$ שאישרת)", push=True)
-        if not R.get('lots') and float(R.get('cash') or 0.) < .01 and not any(r_.get('sleeve') == 'harvest' and not r_.get('final') for r_ in self.st['orders'].values()): h['mode'] = 'shadow'; h.pop('rel', None); h.pop('held', None)
+        if not R.get('lots') and float(R.get('cash') or 0.) < .01 and not any(r_.get('sleeve') == 'harvest' and not r_.get('final') for r_ in self.st['orders'].values()): self._mod_line('harvest', by='governance', mode='shadow', rel=None, held=None); h['mode'] = 'shadow'; h.pop('rel', None); h.pop('held', None)
         elif room - u < .01: h.pop('rel', None)
         return u
 
-    def _hv_replay_set(self, d, t):
+    def _hv_replay_set(self, d, t, buys=True):
         """S2E fix round: the harvest's money in the loaded books brought to what the journal wrote at an act of the owner (_mod_facts). The same ladder: the budget he gave or released since these
         books were written, and what was paid out, go in and out of its cash (its fills come from the exchange). A ladder these books do not have: made again from the journal's cash. Returns
-        what cannot be known with certainty, or None. Nothing goes to the core here: the caller holds the harvest in shadow whenever this returns a reason"""
+        what cannot be known with certainty, or None (buys: it is to buy again, so lots that these books do not have are a reason also in the same ladder; one that is paused waits for their fills from
+        the exchange). Nothing goes to the core here: the caller holds the harvest in shadow whenever this returns a reason"""
         h = self._hv(); R = h.get('real') or {}; b, c, st_ = _f(d.get('budget')), _f(d.get('cash')), _f(d.get('started')); n = int(d.get('lots') or 0)
         if b is None or c is None or st_ is None: return 'ביומן לא רשומים התקציב והמזומן שלו'
-        if R and abs(float(R.get('started') or 0.) - st_) < 1.:
+        same = bool(R) and abs(float(R.get('started') or 0.) - st_) < 1.
+        if same:
             c_ = float(R.get('cash') or 0.) + (b - float(R.get('budget_in') or 0.)) - (float(d.get('paid') or 0.) - float(R.get('paid_out') or 0.))
             if c_ < -.01: return 'התקציב שביומן לא מתאים לספרים שנטענו'
             R.update(cash=max(c_, 0.), budget_in=b)
@@ -4390,40 +4414,104 @@ class LiveBot:
         else:
             h['real'] = dict(HV.Ladder(cash=max(c, 0.), fee=self._hv_fee()).dump(), budget_in=b, started=st_, peak=b); h['mode'] = 'paused'; h.pop('reserve', None)
         h['budget'] = b
-        return f'הספרים שנטענו ישנים מהקציר הזה, ו-{n} מנות שהיו פתוחות לא רשומות בהם' if n and not h['real'].get('lots') else None
+        return f'הספרים שנטענו ישנים מהקציר הזה, ו-{n} מנות שהיו פתוחות לא רשומות בהם' if n and not h['real'].get('lots') and (buys or not same) else None
 
-    def _mod_replay(self, s, op, d, t):
-        """a start whose books do not have the owner's last moves (_ctl_boot): his move to shadow holds again; one he took back is taken back; an approved release goes on"""
+    def _mod_replay(self, s, op, d, t, last=True):
+        """a start whose books do not have the last acts on a module (_ctl_boot goes through the journal's lines in order). S2E second fix round (S2E-R2), one rule for the five modules: what lowers or
+        stops real money is always done again; what starts or raises it only as the LAST act on the module (last), and only when that line says its mode, its budget and its consent, so the
+        end is as living through them, or safer. The replay gives no consent of its own. A last return to real money that an earlier build wrote (no j) proves nothing about what came
+        after it: that build did not write a later pause or switch-off"""
         he = SLEEVE_HE.get(s, s)
         if s not in MODULES: return []
-        if op == 'mod_shadow':
-            w_ = self._hv_replay_set(d, t) if s == 'harvest' else None; self._mod_set(s, t, d.get('why') or 'העברת לצל')
+        if op in ('mod_shadow', 'mod_release') and not (op == 'mod_release' and d.get('j')):
+            h = self._hv() if s == 'harvest' else {}
+            if op == 'mod_release':          # an earlier build's line: an approved release goes on
+                if h.get('real') and h.get('mode') != 'real' and float(d.get('usd') or 0.) >= .01: h['rel'] = dict(cap=float(d['usd']), used=0., t=round(float(t)), via='replay'); return [f"{he}: שחרור של עד {float(d['usd']):.2f}$ לליבה"]
+                return []
+            w_ = self._hv_replay_set(d, t) if s == 'harvest' else None
+            if last and d.get('j') and s != 'harvest': self._mod_apply(s, d, t)
+            self._mod_set(s, t, d.get('why') or 'העברת לצל')
             if w_: self._mod(s)['doubt'] = w_
-            return [f'{he}: בצל']
-        if op == 'mod_real' and s == 'harvest':
-            # S2E fix round: his approved return brings back what it brought: real money with the approved budget (it only took the move away, and the harvest was left paused with nothing
-            # that keeps its money: the money went to the core). What cannot be read with certainty leaves it in shadow, its money set aside, and the page says why
-            w_ = self._hv_replay_set(d, t) if d.get('mode') == 'real' and float(d.get('budget') or 0.) >= .01 else 'ביומן לא רשומים המצב והתקציב שאישרת'
-            if w_:
-                self._mod_set(s, t, 'חזרה לכסף אמיתי שלא שוחזרה'); self._mod(s)['doubt'] = w_
-                return [f'{he}: נשאר בצל והכסף שלו שמור בצד, כי אי אפשר לשחזר בוודאות את החזרה שלו לכסף אמיתי ({w_})']
-            h = self._hv(); (self.st.get('modules') or {}).pop(s, None); h.pop('rel', None); h.pop('held', None); h.update(mode='real', since=self.clock(), stop_buys=None, confirmed=True)
-            h.update({k: d[k] for k in ('max_loss_pct', 'depth') if d.get(k) is not None}); self.st['core']['pending'] = True
-            return [f"{he}: חזר לכסף אמיתי עם התקציב שאישרת ({float(d['budget']):.2f}$)"]
-        if op == 'mod_real':
-            (self.st.get('modules') or {}).pop(s, None)
+            if s == 'harvest':
+                h['x_buys'] = True
+                if last and d.get('j'): h['confirmed'] = bool(d.get('consent')); h.update({k: d[k] for k in ('max_loss_pct', 'depth') if d.get(k) is not None})
+            return [f'{he}: בצל'] if last else []
+        if s == 'harvest' and d.get('by') == 'stop' and self._ctl(s).get('stopping'): return []          # the stop itself is carried out again, with its hand-over (_stop_finish)
+        if not last:
+            # not the last act: only what it lowers. (The last one's line has the whole of the module)
+            if s == 'harvest' and self._hv().get('mode') == 'real' and d.get('mode') in ('off', 'shadow', 'paused'): self._hv().update(mode='paused', x_buys=True)
+            if s == 'swing' and d.get('ok') is False: self.st['swing_ok'] = dict(on=False, t=d.get('approved_t'))
+            if s == 'lab': self._mod_apply(s, d, t)
+            return []
+        if s == 'harvest': return [f'{he}: ' + self._hv_replay_last(op, d, t)]
+        if not d.get('j'):
+            # an earlier build's return to real money: the approved move back is certain; what that build did not write is not (a swing switched off, an experiment stopped)
+            (self.st.get('modules') or {}).pop(s, None); more = ''; ex = self.st.get('experiment') or {}
             if s == 'core': self.st['core'].update(pending=True); self.st['core'].pop('owner_down', None)          # as module_real
-            return [f'{he}: חזר לכסף אמיתי']
-        h = self._hv()
-        if h.get('real') and h.get('mode') != 'real' and float(d.get('usd') or 0.) >= .01: h['rel'] = dict(cap=float(d['usd']), used=0., t=round(float(t)), via='replay'); return [f"{he}: שחרור של עד {float(d['usd']):.2f}$ לליבה"]
-        return []
+            if s == 'core' and ex.get('state') == 'on': ex.update(state='off', stopped='היומן של הגרסה הקודמת לא אומר אם הוא עוד רץ', **({'to': 'v7ns'} if self.safe('exp_end_v7ns', True) else {})); more = '; הניסוי שלה נעצר, כי הגרסה הקודמת לא רשמה אם הוא עוד רץ'
+            if s == 'swing' and (self.st.get('swing_ok') or {}).get('on'): self.st['swing_ok'] = dict(on=False, t=None); more = '; האישור שלה כבוי עד שתאשר שוב, כי הגרסה הקודמת לא רשמה אם כיבית אותה'
+            return [f'{he}: חזר לכסף אמיתי{more}']
+        self._mod_apply(s, d, t)
+        if d.get('off'):
+            if self._mod(s).get('state') != 'shadow': self._mod_set(s, t, d['off'])
+            return [f'{he}: בצל']
+        was = (self.st.get('modules') or {}).pop(s, None)
+        if s == 'core': self.st['core']['pending'] = True; self.st['core'].pop('owner_down', None)
+        ex = self.st.get('experiment') or {}
+        return [f'{he}: ' + ('חזר לכסף אמיתי' if was or op == 'mod_real' else self.CORE_MODES.get(self.st.get('core_mode'), '') + (f" ({ex.get('stopped')})" if self.st.get('core_mode') == 'experiment' and ex.get('state') == 'off' else '') if s == 'core'
+                             else ('מאושרת' if (self.st.get('swing_ok') or {}).get('on') else 'כבויה לכניסות חדשות') if s == 'swing' else 'כללים בכסף אמיתי: ' + (', '.join(self.cfg.get('lab_rules') or []) or 'אין'))]
+
+    def _mod_apply(self, s, d, t):
+        """the settings of a module (not the harvest) as the journal's line has them. The laboratory's rules live in the account's settings, a file of its own that can be newer than the line:
+        there the journal only takes away (a rule that is not in the line, a larger share), and cfg_back asks the engine to write it"""
+        if s == 'core' and d.get('core_mode') in self.CORE_MODES:
+            self.st['core_mode'] = d['core_mode']; self.st['core']['pending'] = True; ex = d.get('exp')
+            if isinstance(ex, dict): self.st['experiment'] = copy.deepcopy(ex)
+            elif 'exp' in d: self.st.pop('experiment', None)
+            if d['core_mode'] == 'experiment' and not isinstance(ex, dict): self.st['core_mode'] = 'v7'
+        if s == 'swing' and 'ok' in d: self.st['swing_ok'] = dict(on=bool(d['ok']) and (d.get('consent') is not False or not d['ok']), t=d.get('approved_t'))
+        if s == 'lab' and isinstance(d.get('rules'), list):
+            now, sh, s1 = [str(i) for i in self.cfg.get('lab_rules') or []], _f(self.cfg.get('lab_trial_share')), _f(d.get('share')); new = [i for i in now if i in set(map(str, d['rules']))]; back = {}
+            if new != now: back['lab_rules'] = new
+            if s1 is not None and sh is not None and s1 < sh - 1e-12: back['lab_trial_share'] = s1
+            if back: self.cfg.update(back); self.cfg_back = dict(getattr(self, 'cfg_back', None) or {}, **back)
+
+    def _hv_replay_last(self, op, d, t):
+        """the harvest's last line in the journal, on the loaded books: its money (_hv_replay_set), then its mode. What cannot be known with certainty leaves it paused, with its money set aside (in shadow: only the
+        owner's request brings it back), and the module's row says why. Returns what the start's event says"""
+        h = self._hv(); m = d.get('mode'); real = m == 'real'; w = None; has = d.get('started') is not None
+        if real and not d.get('j'): w = 'את היומן כתבה גרסה קודמת, שלא רשמה השהיה או כיבוי שבאו אחרי החזרה לכסף אמיתי'
+        elif m not in ('off', 'shadow', 'paused', 'real') or (real and float(d.get('budget') or 0.) < .01): w = 'ביומן לא רשומים המצב והתקציב שאישרת'
+        elif real and not d.get('consent'): w = 'ביומן לא רשום האישור שלך לכסף אמיתי'
+        if has or (real and w is None):
+            if d.get('sold') and (R := h.get('real') or {}).get('lots') and abs(float(R.get('started') or 0.) - float(d.get('started') or 0.)) < 1.: self._hv_close_at(R, float(d['sold']))          # an emergency sale: its lots were sold with everything
+            w1 = self._hv_replay_set(d, t, buys=real); w = w or w1          # (its money as the line has it, also when its mode is not taken from it: it stays the harvest's)
+        if w is None and m in ('off', 'shadow') and (h.get('real') or {}).get('lots'): m = 'paused'          # as set_harvest: open lots keep their sells
+        if m != 'real' or w: h['x_buys'] = True
+        self.st['core']['pending'] = True
+        if w:
+            self._mod_set('harvest', t, 'חזרה לכסף אמיתי שלא שוחזרה' if real or m is None else 'מצב הקציר לא שוחזר'); self._mod('harvest')['doubt'] = w
+            if h.get('real') and m not in ('off', 'shadow'): h['mode'] = 'paused'          # (its cash is its own: hv_value)
+            return f'נשאר בצל, לא קונה, והכסף שלו שמור בצד, כי אי אפשר לשחזר בוודאות את המצב האחרון שלו ({w})'
+        if d.get('off'):
+            if self._mod('harvest').get('state') != 'shadow': self._mod_set('harvest', t, d['off'])
+        else: (self.st.get('modules') or {}).pop('harvest', None)
+        if real and h.get('mode') != 'real': h['stop_buys'] = None
+        if h.get('mode') != m: h.update(mode=m, since=self.clock())
+        h['confirmed'] = bool(d.get('consent')); h.update({k: d[k] for k in ('max_loss_pct', 'depth') if d.get(k) is not None})
+        if d.get('budget_set') is not None: h['budget'] = d['budget_set']
+        for k in ('rel', 'held'):
+            if d.get(k): h[k] = copy.deepcopy(d[k])
+            else: h.pop(k, None)
+        x = f" (תקציב {float(d['budget']):.2f}$)" if d.get('budget') else ''
+        return ('בצל' + x if d.get('off') else f'כסף אמיתי{x}, כפי שאישרת' if m == 'real' else ('מושהה' + x if m == 'paused' else 'כבוי' if m == 'off' else 'צל, על הנייר'))
 
     def auto_pause(self, by, why):
         """the loop's and the authority's own pause of a harvest in real money (they lower risk without asking, V0.10). O24(a): a demotion is the owner's decision. enforce.demote_by_owner:
         'off' = as before; 'shadow' (the default) = as before, and recorded beside the proposals; 'on' = not done: a proposal that waits for the owner's click. The hard
         safety stops (the loss cap, the halts, the kill switch) are not here and never wait."""
         m = self._en('demote_by_owner')
-        if m == 'off': return self.set_harvest('paused')
+        if m == 'off': return self.set_harvest('paused', by=by)
         with self.lock:
             P = self.st.setdefault('demote_props', {}); o = P.get('harvest') or {}
             if m == 'on':
@@ -4431,7 +4519,7 @@ class LiveBot:
                     P['harvest'] = dict(id=f'd{int(self.clock())}', by=str(by), why=str(why)[:400], t=round(self.clock()), state='waiting', module='harvest')
                     self._event('warn', f'קציר טווח: {"הסמכות" if by == "authority" else "הלולאה"} מציעה להשהות אותו ({str(why)[:200]}). שום דבר לא משתנה בלי התשובה שלך (דף הכללים, הצעות)', push=True); self.save()
                 self._block('demote_wait', 'קציר טווח: ההשהיה האוטומטית לא בוצעה, היא ממתינה כהצעה לתשובה שלך', sleeve='harvest', side='*'); return dict(ok=False, code='demote_wait', error='ההשהיה ממתינה כהצעה לאישור שלך (דף הכללים)')
-            r = self.set_harvest('paused')
+            r = self.set_harvest('paused', by=by)
             if r.get('ok'): P['harvest'] = dict(id=f'd{int(self.clock())}', by=str(by), why=str(why)[:400], t=round(self.clock()), state='done', module='harvest'); self._block('demote_auto', 'קציר טווח: הושהה אוטומטית; עם enforce.demote_by_owner על on זו הייתה הצעה שממתינה לך', sleeve='harvest', side='*')
             return r
 
@@ -4440,7 +4528,7 @@ class LiveBot:
         'off' = as before; 'shadow' = made, and recorded; 'on' (the default: it only withholds a raise) = not made: a proposal that waits for his click, and then the 24 hours"""
         m = self._en('raise_by_owner')
         if m != 'on':
-            r = self.set_harvest(**kw)
+            r = self.set_harvest(**dict(kw, by=by))
             if m == 'shadow' and r.get('ok'): self._block('raise_auto', 'קציר טווח: הסולם העלה אותו לבד; עם enforce.raise_by_owner על on זו הייתה הצעה שממתינה לך', sleeve='harvest', side='*')
             return r
         with self.lock:
@@ -4456,7 +4544,7 @@ class LiveBot:
         with self.lock:
             p = (self.st.get('demote_props') or {}).get('harvest_up') or {}
             if p.get('state') != 'waiting': return dict(ok=False, error='אין הצעה פתוחה כזו')
-            kw = dict(p.get('kw') or {}); r = dict(ok=True) if not accept else self.hv_owner_real(**dict(kw, confirm=confirm)) if kw.get('mode') == 'real' else self.set_harvest(budget=kw.get('budget'), confirm=confirm)
+            kw = dict(p.get('kw') or {}); r = dict(ok=True) if not accept else self.hv_owner_real(**dict(kw, confirm=confirm)) if kw.get('mode') == 'real' else self.set_harvest(budget=kw.get('budget'), confirm=confirm, by='governance')
             if r.get('ok'): p.update(state='accepted' if accept else 'rejected', answered=round(self.clock())); self.save()
             return dict(r, accepted=bool(accept), step=p.get('step'), budget=kw.get('budget'))
 
@@ -4474,7 +4562,7 @@ class LiveBot:
         px = float((self.last_quote or {}).get('mid') or 0.); h = self.st.get('harvest') or {}; out = []
         for s in MODULES:
             m = self.module_state(s); x = self._mod(s); btc = self._held(s)
-            out.append(dict(module=s, he=SLEEVE_HE.get(s, s), state=m, since=x.get('t'), why=x.get('why'), flat=x.get('flat'), doubt=x.get('doubt'), dust=x.get('dust') if m == 'shadow' else None, waits=(self._mod_wait_say(s) or None) if m == 'shadow' else None, btc=round(btc, 8), usd=round(btc * px, 2), can_shadow=m in ('real', 'paused') and bool(self.safe('module_moves', True)),
+            out.append(dict(module=s, he=SLEEVE_HE.get(s, s), state=m, since=x.get('t'), why=x.get('why'), flat=x.get('flat'), doubt=(f"{x['doubt']}. לכן {SLEEVE_HE.get(s, s)} לא קונה והכסף שלו שמור בצד. אם הוא צריך לקנות, הפעל אותו מחדש כאן: \"החזר לכסף אמיתי\" (24 שעות).") if x.get('doubt') else None, dust=x.get('dust') if m == 'shadow' else None, waits=(self._mod_wait_say(s) or None) if m == 'shadow' else None, btc=round(btc, 8), usd=round(btc * px, 2), can_shadow=m in ('real', 'paused') and bool(self.safe('module_moves', True)),
                             can_real=m == 'shadow' and self.module_real_why(s) is None, real_why=self.module_real_why(s) if m == 'shadow' else None, say=self.module_say(s) if m in ('real', 'paused') else None))
         rel = h.get('rel') if isinstance(h.get('rel'), dict) else None
         return dict(rows=out, moves=bool(self.safe('module_moves', True)), hold=dict(keep=self._hv_keep(), mode=self._en('hv_move_cash'), cash=round(self._hv_leaving(), 2) if self._hv_keep() else 0., value=round(self.hv_value(px), 2) if self._hv_keep() and h.get('mode') != 'real' else 0., rel=rel),
@@ -6571,7 +6659,7 @@ class LiveBot:
                 except Exception as e: self._api_fail(e) if isinstance(e, CX.CexError) else self.log('live liq', traceback.format_exc()[-400:])
             self._stop_step()                            # V0.11 stage 2 (S2C, T1): the stops the owner pressed, before the sleeves act
             self._hv_held_mark()
-            if self.st.get('modules') or (self.st.get('harvest') or {}).get('rel'):
+            if self.st.get('modules') or (self.st.get('harvest') or {}).get('rel') or (self.st.get('harvest') or {}).get('x_buys'):
                 try: self._mod_step()                    # V0.11 stage 2 (S2E): the modules the owner moved to shadow: their buys off the exchange, the approved release
                 except CX.CexError as e: self._api_fail(e)
                 except Exception: self.log('live modules', traceback.format_exc()[-400:])
@@ -7256,10 +7344,8 @@ class LiveBot:
         """V0.10: the harvest back to snap (hv_snapshot), its events kept and the undo added; the core is sized again"""
         with self.lock:
             ev = list(self._hv().get('events') or []); h = copy.deepcopy(snap); m_ = h.pop('_mod', None); h['events'] = ev; self.st['harvest'] = h
-            if m_ and not self._mod('harvest'):
-                # S2E fix round: the journal's last line said that it is back in real money: undone there too, or a start on older books would bring it back
-                self.st.setdefault('modules', {})['harvest'] = m_; self._ctl_op(op='mod_shadow', sleeve='harvest', why=m_.get('why') or 'העברת לצל', **self._mod_facts('harvest'))
-                if isinstance(h.get('rel'), dict): self._ctl_op(op='mod_release', sleeve='harvest', usd=round(max(float(h['rel'].get('cap') or 0.) - float(h['rel'].get('used') or 0.), 0.), 2), via='undo')
+            if m_ and not self._mod('harvest'): self.st.setdefault('modules', {})['harvest'] = m_
+            self._mod_line('harvest', by='governance')          # S2E second fix round: the journal's last line said real money: what it is again now, whole, or a start on older books would bring the cancelled act back
             if self.safe('core_resize_on_budget', True): self.st['core']['pending'] = True
             self._hv_ev('mode', why, push=True); self.save()
             try: self._publish(self.last_quote)
@@ -7276,7 +7362,7 @@ class LiveBot:
         h = self._hv(); h['events'] = (h.get('events') or [])[-199:] + [dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text)]
         self._event('harvest', text, push=push, code=code, ctx=ctx)
 
-    def set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None):
+    def set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None, by='owner'):
         """Modes: off (nothing), shadow (paper lots on live CEX.IO prices), real (orders), paused (real lots keep their sells, no new buys).
         real needs the account in live mode and the typed phrase once. The budget comes out of the free dollars of the sub-account.
         V0.11 (B0 fix round, live.safety.hv_refuse_whole; off = V0.10): a request that is refused, or raises, changes nothing: the harvest goes
@@ -7284,10 +7370,11 @@ class LiveBot:
         so only the values in memory needed it: V0.10 kept those read before the refusal (a max loss sent with a budget that is not a number;
         a budget raise, the real ladder's cash included, sent with mode real on an account that is not live), and the next step saved them."""
         with self.lock:
-            snap_ = copy.deepcopy(self._hv()) if self.safe('hv_refuse_whole', True) else None
-            try: r_ = self._set_harvest(mode, budget, confirm, max_loss_pct, shadow_budget, depth)
+            snap_ = copy.deepcopy(self._hv()) if self.safe('hv_refuse_whole', True) else None; op_ = (self.st.get('ctl') or {}).get('op')
+            try: r_ = self._set_harvest(mode, budget, confirm, max_loss_pct, shadow_budget, depth, by)
             except BaseException:
                 if snap_ is not None: self._hv_unrefuse(snap_)
+                if (self.st.get('ctl') or {}).get('op') != op_: self._mod_line('harvest', by=by)          # S2E second fix round: its line is in the journal already: what the harvest is after all
                 raise
             if snap_ is not None and not (r_ or {}).get('ok'): self._hv_unrefuse(snap_)
             return r_
@@ -7298,10 +7385,10 @@ class LiveBot:
         h = self._hv(); keep_ = {k: h[k] for k in ('confirmed', 'events') if k in h}
         h.clear(); h.update(snap); h.update(keep_)
 
-    def _set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None):
+    def _set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None, by='owner'):
         """set_harvest's body (V0.10's set_harvest, unchanged)"""
         with self.lock:
-            h = self._hv(); q = self.last_quote or {}; px = q.get('mid'); fee = self._hv_fee()
+            h = self._hv(); q = self.last_quote or {}; px = q.get('mid'); fee = self._hv_fee(); was_ = self._mod_facts('harvest')
             if self.safe('hv_bad_value', True):           # V0.11: every value checked before any is set (live.safety.hv_bad_value; off = V0.10)
                 bv_ = self.hv_values_why(max_loss_pct, depth, shadow_budget)
                 if bv_: return dict(ok=False, **bv_)
@@ -7355,6 +7442,7 @@ class LiveBot:
                         self._hv_would(c_, 'mode')
                 if mode == 'off' and (h.get('real') or {}).get('lots'):
                     mode = 'paused'; self._hv_ev('mode', 'קציר טווח: יש מנות פתוחות, לכן המסלול מושהה ולא כבוי. כל מנה נשארת עם פקודת המכירה שלה. כדי לסגור עכשיו: "מכור את כל המנות".')
+                self._mod_line('harvest', by=by, mode=mode)          # V0.11 stage 2 (S2E second fix round): the act in the journal: after the last refusal, before the first cancel
                 if mode in ('off', 'shadow', 'paused') and h.get('buy'):
                     rec = self.st['orders'].get(h['buy'].get('cid') or '')
                     if rec and not rec.get('final'): self._cancel(rec)
@@ -7367,6 +7455,7 @@ class LiveBot:
                 old = h['mode']; h['mode'] = mode; h['since'] = self.clock()
                 self._hv_ev('mode', {'off': 'קציר טווח: כבוי', 'shadow': 'קציר טווח: צל (מנות על נייר במחירי CEX.IO)', 'real': f'קציר טווח: כסף אמיתי, יתרה {h["budget"]:.2f}$',
                                      'paused': 'קציר טווח: מושהה (אין קניות חדשות, המנות הפתוחות נשארות עם פקודת המכירה שלהן)'}[mode] + (f' (היה: {old})' if old != mode else ''), push=mode == 'real')
+            elif self._mod_facts('harvest') != was_: self._mod_line('harvest', by=by)          # (a budget, a loss cap or a depth alone; no order is touched by it)
             if self.safe('core_resize_on_budget', True) and (budget is not None or mode is not None):
                 # 9.9.11: the harvest budget comes out of the core's capital, so the core is sized again now (an open core chase is
                 # cancelled and sent again at the new size) instead of at the next daily target
@@ -7469,6 +7558,7 @@ class LiveBot:
         with self.lock:
             if not _consent('harvest_sell_all', confirm): return dict(ok=False, error=_consent_err('harvest_sell_all'))
             h = self._hv(); R = h.get('real') or {}; n = 0
+            if h.get('mode') == 'real': self._mod_line('harvest', mode='paused')
             for lot in R.get('lots') or []:
                 rec = self.st['orders'].get(lot.get('sell_cid') or '')
                 if rec and not rec.get('final'): self._cancel(rec)
@@ -8289,8 +8379,9 @@ class LiveBot:
         if c.get('bal_t') is None or c.get('bal_t') == self._bal_t:
             if c.get('bal_t') is None: self.st['_hvcash'] = dict(bal_t=self._bal_t)
             self._need_bal = True; return
+        bud_ = max(float(R.get('budget_in') or 0.) - over, 0.); self._mod_line('harvest', by='bot', budget=round(bud_, 8), budget_set=bud_, cash=round(float(R.get('cash') or 0.) - over, 8))
         self.st.pop('_hvcash', None); R['cash'] = float(R.get('cash') or 0.) - over
-        R['budget_in'] = max(float(R.get('budget_in') or 0.) - over, 0.); h['budget'] = R['budget_in']
+        R['budget_in'] = bud_; h['budget'] = R['budget_in']
         self._hv_ev('cash', f'קציר טווח: המזומן של המסלול ({claim:.2f}$) גדול מהדולרים בבורסה ({usd:.2f}$), כנראה אחרי משיכה. המסלול הוקטן ב-{over:.2f}$ (גם התקציב), והליבה לא מוכרת ביטקוין כדי לכסות אותו.', push=True)
 
     # ---------- free cash
@@ -8792,7 +8883,7 @@ class LiveBot:
     def _standin(tw, by_=None):
         """is this plan's core target a stand-in: the kept target of the on-chain hold (the prep has no fresh on-chain data yet), with nobody else's
         target over it (the AI brain, the champion, the one decision, an experiment)"""
-        h_ = tw.get('onchain_hold'); return bool(by_ is None and isinstance(h_, dict) and h_.get('held') and h_.get('target') is not None and not any(tw.get(k_) for k_ in ('ai', 'champion', 'one')))
+        h_ = tw.get('onchain_hold'); return bool(by_ is None and isinstance(h_, dict) and h_.get('held') and h_.get('target') is not None and not any(tw.get(k_) for k_ in ('ai', 'champion', 'one', 'lead_end')))
 
     def _late_target(self, q, tw, t, day):
         """V0.11 S2A third fix round (enforce.late_target, 'shadow' by default): the core takes a target once a decision day. When the one it took today was a
@@ -8800,7 +8891,7 @@ class LiveBot:
         'shadow' records, once a day, what the core would have sold and when. A higher one is never taken early, and a target the champion or
         the one decision changed is not V7's own value: both wait for the next decision day, as before."""
         c = self.st['core']; mode_ = self._en('late_target'); h_ = tw.get('onchain_hold')
-        if mode_ == 'off' or c.get('by') is not None or self._standin(tw) or (isinstance(h_, dict) and (h_.get('held') or h_.get('released') or h_.get('error'))) or any(tw.get(k_) for k_ in ('ai', 'champion', 'one')): return False
+        if mode_ == 'off' or c.get('by') is not None or self._standin(tw) or (isinstance(h_, dict) and (h_.get('held') or h_.get('released') or h_.get('error'))) or any(tw.get(k_) for k_ in ('ai', 'champion', 'one', 'lead_end')): return False
         if float(t) >= float(c['target']) - 1e-9:
             if float(t) > float(c['target']) + 1e-9: c.pop('standin', None)          # today's own value came and it is not lower: nothing is late
             return False
@@ -8842,7 +8933,7 @@ class LiveBot:
             r = self.hv_release_cash(free, save=False)          # the cash itself moves (once); the budget never under what the open lots cost
             if r.get('ok'): new_b = float(r.get('budget') or 0.); free = float(r.get('usd') or free)
         elif self._hv_keep(): return None          # V0.11 stage 2 (S2E): held until the owner's release (with v2 the same: hv_release_cash refuses)
-        else: r = self.set_harvest(budget=new_b)
+        else: r = self.set_harvest(budget=new_b, by='bot')
         if r.get('ok'):
             if self.safe('fit_min', True): self._dormant_clear('harvest')      # B3 fix round: released (hv_release_v2 off too): no dormant record left behind
             why = 'הוא מושהה' if paused else 'המבחן שלו (R3) לא עובר במחיר של היום'
@@ -9083,7 +9174,7 @@ class LiveBot:
         """V0.11: the harvest stores the gate code of why it does not buy (no_buy_code) for S0-08 (fit_min) and for the release (S0-05)"""
         return bool(self.safe('fit_min', True) or self.safe('hv_release_v2', True))
 
-    def hv_release_cash(self, free=None, save=True, approved=False):
+    def hv_release_cash(self, free=None, save=True, approved=False, by='bot', rel=None):
         """V0.11 (S0-05, live.safety.hv_release_v2): the real harvest's free cash (hv_reserved: not on a resting buy, not spent by a partly
         filled one; at most `free`) moves to the core of V7: the ladder's cash goes down by exactly that and its budget by as much, but not
         under what its open lots cost (so its loss cap, budget x (1 - max loss), still means something for them) and never up. The core is
@@ -9102,8 +9193,11 @@ class LiveBot:
             if not approved and self._en('hv_move_cash') == 'shadow':
                 self._hv_would(free, 'release')
             bi = float(R.get('budget_in') or h.get('budget') or 0.); cost_ = sum(float(l.get('amt') or 0.) for l in R.get('lots') or [])
+            bn_ = round(max(bi - free, min(cost_, bi), 0.), 2); po0_ = free - (bi - bn_)
+            if not approved: rel = copy.deepcopy(h.get('rel'))
+            self._mod_line('harvest', by=by, budget=bn_, budget_set=bn_, cash=round(float(R.get('cash') or 0.) - free, 8), paid=round(float(R.get('paid_out') or 0.) + (po0_ if abs(po0_) >= 1e-9 else 0.), 8), rel=rel)          # S2E second fix round: the journal first (rel: what is left of the owner's approved release)
             R['cash'] = float(R.get('cash') or 0.) - free
-            R['budget_in'] = round(max(bi - free, min(cost_, bi), 0.), 2); h['budget'] = R['budget_in']
+            R['budget_in'] = bn_; h['budget'] = R['budget_in']
             # B4 fix round: what left the cash beyond the budget's cut (the ladder's realized profit, when the budget stays at what its open lots
             # cost, and the cent of rounding) is paid out to the core, a flow like the cut: the books (hv_view's result, the envelope's day loss and
             # drawdown, the loop's ladder) read budget_in less paid_out, so a release changes the value and the budget by the same amount and
@@ -9636,7 +9730,7 @@ class LiveBot:
         if out['model_bp'] is not None: out['model_bp'] = round(out['model_bp'], 1)
         return out
 
-    def set_risk(self, confirm=None, **k):
+    def set_risk(self, confirm=None, by='owner', **k):
         """7.8: risk dial and caps from the page (kept in the account's settings by the engine)."""
         with self.lock:
             if k.get('lab_rules') is not None and self.safe('lab_needs_confirm', True):
@@ -9682,7 +9776,7 @@ class LiveBot:
                     need_ = math.ceil(mn_ * 1.02 * 100 - 1e-6) / 100
                     if not same_: return dict(ok=False, error=f'תקרת פקודה אחת של {mo_:g}$ קטנה מהמינימום של הבורסה: לפחות {need_:.2f}$, או 0 בלי תקרה')
                     low_ = f'תקרת הפקודה השמורה ({mo_:g}$) קטנה מהמינימום של הבורסה עכשיו: קניות לא יוצאות, מכירות לא נחתכות מתחת למינימום. לתיקון: לפחות {need_:.2f}$, או 0 בלי תקרה'
-            was_ = (self.dial(), float(self.cfg.get('max_equity_usd') or 0))
+            was_ = (self.dial(), float(self.cfg.get('max_equity_usd') or 0)); lab0_ = self._mod_facts('lab')
             for n_, lo, hi in RISK_BOUNDS:
                 if k.get(n_) is not None:
                     try: self.cfg[n_] = min(hi, max(lo, float(k[n_])))
@@ -9697,7 +9791,9 @@ class LiveBot:
                 if k.get(n_) is not None: self.cfg[n_] = bool(k[n_])
             if k.get('event_guard') is not None:
                 g = dict(self.cfg.get('event_guard') or {}); g.update({a: (bool(b) if a == 'on' else float(b)) for a, b in k['event_guard'].items() if a in ('on', 'before_min', 'after_min')}); self.cfg['event_guard'] = g
-            if k.get('lab_rules') is not None: self.cfg['lab_rules'] = [str(x) for x in k['lab_rules']][:20]
+            lab1_ = [str(x) for x in k['lab_rules']][:20] if k.get('lab_rules') is not None else lab0_['rules']
+            if lab1_ != lab0_['rules'] or self.cfg.get('lab_trial_share') != lab0_['share']: self._mod_line('lab', by=by, rules=lab1_)          # V0.11 stage 2 (S2E second fix round)
+            if k.get('lab_rules') is not None: self.cfg['lab_rules'] = lab1_
             self._event('risk', f"הגדרות: חשיפה ×{self.dial_own():g}" + (f", תקרת הון {self.cfg['max_equity_usd']:.0f}$" if self.cfg.get('max_equity_usd') else '') + (f", תקרת פקודה {self.cfg['max_order_usd']:.0f}$" if self.cfg.get('max_order_usd') else '') + (f'. {low_}' if low_ else ''))
             self.save(); self._publish(self.last_quote)
             self._approve_page('risk', {x: self.cfg.get(x) for x in k if x in ('risk_dial', 'max_equity_usd', 'max_order_usd', 'lab_trial_share', 'reprice_minutes', 'use_post_only', 'use_exchange_stop', 'event_guard', 'lab_rules', 'exec_split') and k.get(x) is not None})      # V0.11 stage 1 (MB1A, T4)

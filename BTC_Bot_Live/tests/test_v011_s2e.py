@@ -505,7 +505,7 @@ def _acts_in_code():
     SET = {'set_harvest', 'auto_pause', 'auto_raise', 'hv_release_cash', 'hv_owner_real', 'hv_move_release', 'module_shadow', 'module_real', 'set_core_mode', 'start_experiment', 'set_experiment', 'stop_experiment', 'set_envelope', 'set_autonomy', 'set_mode', 'set_authority', 'promote',
            '_raise', 'check_authority', 'stop_sleeve', 'resume_sleeve', 'harm_answer', 'demote_answer', 'raise_answer', 'hv_restore', 'set_risk'}
     READ = {'safe', '_hv_keep', 'hv_reserved', 'reindex'}          # what the two files ask of an account and that changes nothing
-    LED = {'A': {'cons', 'gates', 'hv_variant', 'champion', 'experiment', 'ai_by_authority', 'frozen'}, 'C': {'step', 'approved'}, 'E': {'total_usd'}, 'F': {'ramp'}}
+    LED = {'A': {'cons', 'gates', 'hv_variant', 'champion', 'experiment', 'ai_by_authority', 'frozen'}, 'C': {'step', 'approved', 'end'}, 'E': {'total_usd'}, 'F': {'ramp'}}
     REC = {'A': {'actions', 'on', 'at', 'peak', 'prev', 'last_day', 'strikes', 'equity_at_on', 'on_reduce_only', 'proposals', 'dd_pct', 'day_pct', 'demoted', 'rejected', 'hv_off', 'limits', 'reduce_only'}, 'C': {'since', 'off', 'v7', 'base', 'applied_day', 'applied'}, 'E': {'per_family_usd', 'max_day_loss_usd'}, 'F': {'archived', 'since'}}
     out = set(); new = set()
     def key(f, fn, name, k):
@@ -525,7 +525,7 @@ def _acts_in_code():
                         for k in c.keywords:
                             if k.arg and isinstance(F.value, ast.Name): key(f, fn, own, k.arg)
                             if f == 'lessons.py' and k.arg == 'status' and "'active'" in ast.unparse(k.value): out.add((f, fn, 'active'))
-                    if F.attr == 'pop' and own == 'A' and f != 'engine.py' and a0: key(f, fn, own, a0)
+                    if F.attr == 'pop' and own in ('A', 'C') and f != 'engine.py' and a0: key(f, fn, own, a0)
                 if isinstance(F, ast.Subscript) and isinstance(F.slice, ast.Constant) and 'routes' in ast.unparse(F.value): out.add((f, fn, 'route:' + str(F.slice.value)))
                 if isinstance(F, ast.Name) and F.id == 'route' and a0: out.add((f, fn, 'route:' + a0))
             if isinstance(c, (ast.Assign, ast.AugAssign)) and f != 'engine.py':
@@ -547,13 +547,14 @@ def _acts_in_code():
 def e_table():
     """S2E fix round (O24(a)): one table of every act on real money that the loop and the authority do by themselves, with its direction; and the code has no other"""
     import proposals as PR, authority as AU, gapaudit as GA
-    code, new = _acts_in_code(); tab = {tuple(p) for a in PR.AUTO.values() for p in a['at']}
-    check('E14. the table of the automatic acts (proposals.AUTO) and the code say the same: no call that moves real money, and nothing that the real core or harvest is led by, is set in authority.py, loop.py, lessons.py or a part of the engine that is not the owner\'s click, and is not in the table; and nothing in the table is gone from the code',
-          len(code) > 40 and code == tab and not new, dict(not_in_the_table=sorted(code - tab), not_in_the_code=sorted(tab - code), not_known=sorted(new)))
-    D = {k: a['d'] for k, a in PR.AUTO.items()}; lower = {'demote', 'paused', 'ladder_paused', 'cons_on', 'gates_on', 'lessons_a'}; up = {'ladder_up', 'promoted', 'release_cash', 'ai_on', 'follow_on', 'follow_step', 'experiment', 'cons_off', 'gates_off', 'hv_variant_off'}
+    import s2e_writers as WR
+    code, new = _acts_in_code(); tab = {tuple(p) for a in PR.AUTO.values() for p in a['at']}; wr, wt = WR.scan(APP), WR.table(); more = {k: sorted(wr.get(k, set()) - wt.get(k, set())) for k in wr if wr[k] - wt.get(k, set())}; less = {k: sorted(wt[k] - wr.get(k, set())) for k in wt if wt[k] - wr.get(k, set())}
+    check('E14. the table of the automatic acts (proposals.AUTO) and the code say the same: no call that moves real money, and nothing that the real core or harvest is led by, is set in authority.py, loop.py, lessons.py or a part of the engine that is not the owner\'s click, and is not in the table; and nothing in the table is gone from the code. And in the whole of app/ every call that changes real money, and every write of the state it reads (the harvest, the core\'s mode, the experiment, the swing\'s approval, the laboratory\'s rules, the modules, the enforcement of the allocator, the champion and its step, the AI\'s authority), stands in a function of the list in tests/s2e_writers.py. It does not see: a key or a function name built at run time, a part of the state kept under another function\'s name, and one more line inside a function that is allowed',
+          len(code) > 40 and code == tab and not new and not more and not less and len(wr) > 40, dict(not_in_the_table=sorted(code - tab), not_in_the_code=sorted(tab - code), not_known=sorted(new), not_allowed=more, gone=less))
+    D = {k: a['d'] for k, a in PR.AUTO.items()}; lower = {'demote', 'paused', 'ladder_paused', 'gates_on', 'lessons_a'}; up = {'ladder_up', 'promoted', 'release_cash', 'ai_on', 'follow_on', 'follow_step', 'experiment', 'cons_off', 'gates_off', 'hv_variant_off'}
     kinds = set(re.findall(r"_act\('(\w+)'", src('authority.py'))) | set(re.findall(r"kind == '(\w+)'", src('authority.py'))) | {'hv_variant_off'}; nm = lambda k: dict(ai='ai_on', follow='follow_on', lesson='promote_lesson').get(k, k); kinds = set(map(nm, kinds)); P = set(map(nm, AU.PROPOSAL_HE))
     check('E15. each act has its direction as the owner decided: what lowers risk goes by demote_by_owner, what raises it or is mixed by raise_by_owner; every act that the authority records, and every proposal it can make, is in the table or is a record of nothing done',
-          {k for k, d in D.items() if d == 'lower'} == lower and {k for k, d in D.items() if d == 'raise'} == up and {k for k, d in D.items() if d == 'split'} == {'promote_lesson', 'hv_variant', 'follow_off', 'ai_off'} and set(D.values()) == {'lower', 'raise', 'split', 'lock', 'click'}
+          {k for k, d in D.items() if d == 'lower'} == lower and {k for k, d in D.items() if d == 'raise'} == up and {k for k, d in D.items() if d == 'split'} == {'promote_lesson', 'hv_variant', 'follow_off', 'ai_off', 'cons_on'} and set(D.values()) == {'lower', 'raise', 'split', 'lock', 'click'}
           and PR.AUTO_SWITCH == {'lower': 'demote_by_owner', 'raise': 'raise_by_owner'} and kinds <= set(D) | set(PR.AUTO_NOT) and P <= set(D), (sorted(kinds - set(D) - set(PR.AUTO_NOT)), sorted(P - set(D)), D))
     T = {(d, r): PR.auto_he(d, r) for d in ('off', 'shadow', 'on') for r in ('off', 'shadow', 'on')}; he = lambda d: [a['he'] for a in PR.AUTO.values() if a['d'] == d]
     S_ = dict(on='הן הצעות שמחכות לך ברשימה', shadow='עדיין קורות לבד, וכל אחת נרשמת', off='עדיין קורות לבד (')
@@ -861,6 +862,264 @@ def f_aioff():
     _loop0(E); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on')
 
 
+# ================================================================ H. S2E second fix round
+def h_champion():
+    """S2E-R1, the champion on the authority itself and the real executor of one account: from the day its end is due (14 days no candidate) it decides nothing (the checker's v1, and the no, a restart, a V7 target that is not known, a candidate again)"""
+    import authority as AU, datetime as dt
+    day = lambda i: str(dt.date(2027, 2, 1) + dt.timedelta(days=i)); O = {}
+    for m in ('off', 'shadow', 'on'):
+        A, l, b, sim, pl, R, ro, N, T = _auth(m, 'shadow'); A.A['champion'] = dict(f='v7q', t=2.6, step=3, since=day(0), off=0, approved=True); ex = [.5]; V = [.5]; seq = []; n0 = None
+        for i in range(24):
+            A.daily({'main': b}, day(i), routes=ro)
+            if i == 15: n0 = buys_of(b)
+            if i == 17: ex[0] = 1.          # the failed family's own rule goes to 100%
+            r = A.champion_target(V[0], lambda f: ex[0], now=sim.t + i * 86400); tg = r['target'] if r else V[0]; seq.append((bool(A.A['champion']), tg)); run(b, sim, 6, 3600., SE.plan(sim, tg, i))
+        O[m] = dict(seq=seq, buys=buys_of(b) - n0, row=(A.A.get('proposals') or {}).get('follow_off'))
+    due_ = 13          # the daily pass of day 13 is the 14th with no candidate
+    check('H1. (the checker\'s v1) a champion that was no candidate for 14 days and whose end waits for the owner: when its own rule goes to 100% the core stays at V7\'s 50%, and not one order is sent; with the switches off or in shadow its lead ends by itself on that day, as before',
+          all(c and tg <= .5 for c, tg in O['on']['seq'][due_:]) and O['on']['buys'] == 0 and (O['on']['row'] or {}).get('dir') == 'raise' and O['off']['seq'] == O['shadow']['seq'] and not any(c for c, _ in O['off']['seq'][due_:]) and all(tg == .5 for _, tg in O['off']['seq'][due_:]), {k: (v['seq'][due_ - 1:], v['buys']) for k, v in O.items()})
+    # the level it held under V7, V7 moving around it, the no, a restart, an unknown V7, the freeze, and a candidate again
+    A, l, b, sim, pl, R, ro, N, T = _auth('on', 'shadow'); t0 = sim.t; A.A['champion'] = dict(f='v7q', t=2.6, step=3, since=day(0), off=0, approved=True); l.st['verdicts'] = dict(v7q=dict(CAND)); G = lambda v, i, e=1., a=A: (a.champion_target(v, lambda f: e, now=t0 + i * 86400) or {}).get('target')
+    A.daily({'main': b}, day(0), routes=ro); s0 = G(.5, 0, .3); l.st['verdicts'] = {}
+    for i in range(1, 15): A.daily({'main': b}, day(i), routes=ro)
+    p0 = dict(A.A['proposals']['follow_off']); s1 = [G(v, 14 + k) for k, v in enumerate((.5, 1., .1, .25, 1., 0., .3, .5))]; p1 = dict(A.A['proposals']['follow_off']); told = [x for x in T if 'כבר לא מועמד' in x]
+    check('H2. a champion that held the core at 30% under V7\'s 50%: the core is min(V7 now, 30%) on every bar: down with V7, up again to 30% and not above it, whatever the family asks; the row says the three numbers and that the family decides nothing, and it was sent once', s0 == .3 and s1 == [.3, .3, .1, .25, .3, 0., .3, .3] and all(x in p1['text'] for x in ('30%', '50%', 'לא מחליט יותר כלום')) and p1['dir'] == 'raise' and p1['since'] == p0['since'] and len(told) == 1, (s0, s1, p1['text'], told))
+    r = A.reject('follow_off', day(15)); s2 = [G(1., 22), G(.2, 23), G(1., 24)]; A.daily({'main': b}, day(20), routes=ro); q1 = 'follow_off' in A.A['proposals']; back = AU.Authority(type(l)(), clock=lambda: sim.t); back.loop.st.update(json.loads(json.dumps(l.st))); back.mode_fn = A.mode_fn; s3 = [G(1., 25, a=back), G(.2, 26, a=back)]
+    s4 = [back.champion_target(None, lambda f: 1.), back.champion_target(None, lambda f: 0.)]; s5 = G(1., 27, a=back); A.daily({'main': b}, day(43), routes=ro); q2 = 'follow_off' in A.A['proposals']; A.A['frozen'] = dict(why='x'); s6 = G(1., 28); A.A.pop('frozen')
+    check('H3. his no keeps the level and gives the family nothing back; it is asked again after 28 days; a restart keeps the level; with no V7 target the last target holds and does not rise; and so with the freeze', r['ok'] and s2 == [.3, .2, .3] and not q1 and q2 and s3 == [.3, .2] and [x and x['target'] for x in s4] == [.2, .2] and s5 == .3 and s6 == .3, (r, s2, s3, s4, s5, s6, q1, q2))
+    l.st['verdicts'] = dict(v7q=dict(CAND)); A.daily({'main': b}, day(44), routes=ro); s7 = [G(.5, 44 + k, 1.) for k in range(4)]; gone = 'follow_off' not in A.A['proposals'] and 'end' not in A.A['champion']; held = A.held()
+    check('H4. a candidate again: it leads again, from what the core holds and a quarter a day at most; its row and its record are gone', s7 == [.55, .8, 1., 1.] and gone and held is None, (s7, gone))
+    # a level above V7: the core comes down to V7 at once although demote_by_owner waits for the owner, and the end is offered as one that raises nothing now
+    A, l, b, sim, pl, R, ro, N, T = _auth('on', 'on'); t0 = sim.t; A.A['champion'] = dict(f='v7q', t=2.6, step=3, since=day(0), off=13, approved=True); s8 = G(.5, 0, .7, a=A); A.daily({'main': b}, day(1), routes=ro); s9 = [G(v, 1 + k, 1., a=A) for k, v in enumerate((.5, .6, .4))]; p = A.A['proposals']['follow_off']; d1 = p['dir']; s9 += [G(1., 5, 1., a=A)]; d2 = A.A['proposals']['follow_off']['dir']
+    check('H5. a champion above V7 whose end waits: the core is V7\'s own target from then on and never above it; the row\'s direction follows V7 on every bar', s8 == .7 and s9 == [.5, .6, .4, .7] and (d1, d2) == ('lower', 'raise'), (s8, s9, d1, d2))
+    # held under V7, V7 comes under the level for a while: the end is not made by itself then (demote_by_owner in shadow), so the core does not rise above the level later without his answer
+    A, l, b, sim, pl, R, ro, N, T = _auth('on', 'shadow'); t0 = sim.t; A.A['champion'] = dict(f='v7q', t=2.6, step=3, since=day(0), off=13, approved=True); G(.5, 0, .3, a=A); A.daily({'main': b}, day(1), routes=ro); a = [G(v, 1, 1., a=A) for v in (.5, .1)]; A.daily({'main': b}, day(2), routes=ro); a.append(G(1., 2, 1., a=A))
+    check('H6. a moment in which V7 is under the level does not end the lead by itself: the core goes down with V7 and comes back to the level, not above it', a == [.3, .1, .3] and bool(A.A['champion']), (a, A.A.get('champion')))
+
+
+def buys_of(b): return len([r for r in b.st['orders'].values() if r.get('sleeve') == 'core' and str(r.get('side')).lower() == 'buy'])
+
+
+def _prig(target=.5):
+    """the engine's own plan of a bar (live_plan_one) for a real-money executor on the fake exchange: bar(v7, k) makes the plan of the decision day k with V7's target v7 and gives the executor two steps of it"""
+    import numpy as np, pandas as pd
+    E = engine(); LB, sim, x = SC.world(6, flat=True, btc=.01, usd=500., p0=50000.); sim.t = time.time(); sim.t0 = sim.t - 100; x.last_t = sim.t; b = SC.bot(LB, sim, x, cfg=dict(sleeves=dict(core=True, bid=False, swing=False, lab=False))); b.st['core']['btc'] = .01; b.st['started_at'] = sim.t - 86400 * 40; b.st['start_equity'] = 1000.; SC.step(b, sim)
+    ix = pd.date_range(end=pd.Timestamp.now(tz='UTC').floor('min') - pd.Timedelta(minutes=1), periods=3 * 1440, freq='1min'); c = np.full(len(ix), 50000.); M = pd.DataFrame(dict(open=c, high=c, low=c, close=c, volume=1.), index=ix); T = dict(v=target, k=0, oc={}); d = lambda k: time.strftime('%Y-%m-%d', time.gmtime(time.time() + 86400 * k))
+    def stub(m, pr, I_, F, start, capital, short=0., roll=0., pcost=.001, bot=None):
+        return dict(order=dict(state=0, level=0., notional=0., placed_or_filled=0, setting={}), days=pd.DataFrame(dict(target=[T['v']] * 2), index=pd.to_datetime([d(T['k'] - 1), d(T['k'])]).tz_localize('UTC')), cash=500., btc=.01, bid_btc=0., short_btc=0., short_entry=None, gate=True, L=pd.DataFrame(columns=['time', 'track', 'side', 'price', 'usd']))
+    sv = (E.decide_rt, E.harvest_inputs, E.loop_exposure, E.AIB.clock); E.decide_rt = stub; E.harvest_inputs = lambda pr: None; E.ACCTS.clear(); E.ACCTS['main'] = b; E.LVB = b; E.OCHM.update(H=None, alert_day=None, rel={}); E.ENVM['S'] = {}
+    with E.GOV_LK: G = E._gov_load(); G['pending'].clear(); E._gov_save(G)
+    E.wjson(E.PROPP, {}); _loop0(E); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on', envelope='shadow'); E.AIB.st.update(rt_hist=[], decisions=[]); now = [time.time()]; E.AIB.clock = lambda: now[0]
+    def bar(v7, k, steps=2, dt=300.):
+        T.update(v=v7, k=k); now[0] += dt; E.live_plan_one(b, M, dict(day=d(k), onchain=dict(T['oc']), d=None), dict(b5=M), None, 50000., int(ix[-1].timestamp()), labt=[], extra=dict(cycle_id='c', parts=dict(dq='ok', risk='ok', state='ok'))); P = b.plan
+        for _ in range(steps): SC.step(b, sim, dt=60., plan=lambda: P)
+        return P['twin']['core_target']
+    def end():
+        E.decide_rt, E.harvest_inputs, E.loop_exposure, E.AIB.clock = sv; _loop0(E); E.AIB.st.update(rt_hist=[], decisions=[]); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on', envelope='shadow'); E.ENVM['S'] = {}
+        try: os.remove(E.OCH_PATH())
+        except OSError: pass
+    dec = lambda e: E.AIB.st['decisions'].append(dict(id=f'd{len(E.AIB.st["decisions"])}', t=now[0], exposure=e, next_h=24, source='claude', harvest=False))
+    return E, b, sim, x, bar, end, dec, now, T, d
+
+
+def h_ai():
+    """S2E-R1, the AI's authority through the engine's own plan: the checker's v2, v10 and v16, and the no, the 24 hours, a restart, a V7 target that is not known, the envelope"""
+    E, b, sim, x, bar, end, dec, now, T, d = _prig(); C = E.CNSN.CLICK; tg0 = E.tg; said = []; E.tg = lambda t, *a, **k: said.append(str(t)); buys = lambda: len([o for o in x.orders_ if o['side'] == 'BUY']); L = lambda: {r['id']: r for r in E.modules_api()['proposals']}; cand = lambda on: E.LOOP.st.update(verdicts=dict(ai=dict(verdict=CAND['verdict'] if on else 'נייר')))
+    try:
+        E.AIB.st['authority'] = dict(on=True, at='x'); cand(True); dec(.5); a0 = bar(.5, 0); n0 = buys(); cand(False); a1 = bar(.5, 0); now[0] += 20 * 3600; dec(1.); a2 = [bar(.5, 1) for _ in range(3)]; now[0] += 86400; dec(1.); a3 = [bar(.5, 2) for _ in range(3)]
+        q = L().get('auth:ai_off') or {}; push = [s for s in said if 'הנמוך מבין' in s]
+        check('H7. (the checker\'s v2) the loop\'s verdict on the AI fell and the end of its authority waits for the owner: when the AI decides 100% a day later the core stays at V7\'s 50%, no order is sent, and the authority is formally still on; one push when it starts, the row says the numbers and that the AI decides nothing',
+              (a0, a1) == (.5, .5) and a2 == a3 == [.5] * 3 and buys() == n0 and E.AIB.st['authority']['on'] and len(push) == 1 and '50%' in push[0] and all(s in q.get('why', '') for s in ('לא מחליט יותר כלום', 'V7 רוצה עכשיו 50%')) and 'בתוקף, עם כל המנעולים' not in ' '.join(said), (a0, a1, a2, a3, buys() - n0, q.get('why'), push))
+        # the level it held: 20% under V7's 50% (v10: also in the 24 hours after his yes; the no; a restart)
+        _loop0(E); E.AIB.st.update(rt_hist=[], decisions=[]); E.AIB.st['authority'] = dict(on=True, at='x'); cand(True); dec(.2); b0 = bar(.5, 3); cand(False); b1 = [bar(v, k) for v, k in ((.5, 3), (1., 4), (.1, 5), (.1, 5), (.3, 6))]; q = L()['auth:ai_off']; r = E.proposal_answer(dict(id='auth:ai_off', accept=True, confirm=C)); now[0] += 5 * 3600; dec(1.); b2 = [bar(.5, 6), bar(1., 7), bar(.1, 8), bar(1., 9)]; core = b.st['core']['target']
+        check('H8. (the checker\'s v10) an AI that held the core at 20% under V7: the core is min(V7 now, 20%) on every bar while its end waits, and also during the 24 hours after his yes, whatever the AI decides; the executor\'s own core target is the plan\'s', b0 == .2 and b1 == [.2, .2, .1, .1, .2] and r.get('pending') and E.AIB.st['authority']['on'] and b2 == [.2, .2, .1, .2] and core == .2 and q['kind'] == 'promote' and q['gov'], (b0, b1, b2, core, r, q['kind']))
+        due(E, 'ai_off'); b3 = bar(1., 10); on1 = E.AIB.st['authority']['on']; low = bar(1., 11)
+        check('H9. when his yes comes into force the core is V7\'s own target again', b3 == 1. and not on1 and low == 1. and 'auth:ai_off' not in L(), (b3, on1, low))
+        _loop0(E); E.AIB.st.update(rt_hist=[], decisions=[]); E.AIB.st['authority'] = dict(on=True, at='x'); cand(True); dec(.2); bar(.5, 12); cand(False); bar(.5, 12); E.proposal_answer(dict(id='auth:ai_off', accept=False, confirm=C)); dec(1.); c1 = [bar(1., 13), bar(.1, 14), bar(1., 15)]; gone = 'auth:ai_off' not in L(); wk = str(E.weekly_report(force=True))
+        import aibrain as AB; f = E.AIB.path if hasattr(E.AIB, 'path') else None; B2 = AB.AIBrain(E.HOME, state=os.path.basename(f) if f else 'aibrain.json'); B2.clock = lambda: now[0]; c2 = [B2.real_target(base=v)['target'] for v in (1., .1, 1.)]; s1 = E.AIB.st; E.AIB.st = B2.st; E.LOOP.st['verdicts'] = {}; c3 = [bar(1., 16), bar(.5, 17)]; E.AIB.st = s1
+        check('H10. his no keeps the level and gives the AI nothing back (the weekly digest says it, with the numbers); a restart keeps it, also while the loop has no verdict yet', c1 == [.2, .1, .2] and gone and 'מחכה לתשובה שלך. מוח AI' in wk and '20%' in wk and c2 == [.2, .1, .2] and c3 == [.2, .2], (c1, gone, wk, c2, c3))
+        # (v16) five days, a decision of 100% every day, V7 at 25%, in both modes of demote_by_owner
+        mx = {}
+        for dm in ('shadow', 'on'):
+            _loop0(E); _sw(E, b, demote_by_owner=dm); E.AIB.st.update(rt_hist=[], decisions=[]); E.AIB.st['authority'] = dict(on=True, at='x'); cand(True); dec(.25); seq = [bar(.25, 19)]; cand(False)
+            for i in range(6):
+                if i: now[0] += 86400 - 600; dec(1.)
+                seq += [bar(.25, 20 + i), bar(.25, 20 + i)]
+            mx[dm] = max(seq)
+        check('H11. (the checker\'s v16) an AI with no verdict that decides 100% on each of five days, V7 at 25%: the core\'s highest target is 25%, with demote_by_owner in shadow and on', mx == dict(shadow=.25, on=.25), mx)
+        # above V7: the core comes down to V7 in the bar in which the end becomes due (a new decision id), in both modes of demote_by_owner
+        z = {}
+        for dm in ('shadow', 'on'):
+            _loop0(E); _sw(E, b, demote_by_owner=dm); E.AIB.st.update(rt_hist=[], decisions=[]); E.AIB.st['authority'] = dict(on=True, at='x'); cand(True); dec(.7); u = [bar(.5, 30)]; t1 = b.st['core']['target']; cand(False); u.append(bar(.5, 30)); z[dm] = (u, t1, b.st['core']['target'], E.AIB.st['authority']['on'])
+        check('H12. an AI above V7: in the bar in which its end becomes due the core\'s target is V7\'s (in the plan and in the executor, inside the same decision day); with demote_by_owner on the end itself waits for the owner', z == dict(shadow=([.7, .5], .7, .5, False), on=([.7, .5], .7, .5, True)), z)
+        # a V7 target that is not known (the on-chain hold cannot be read, S0-14): the last target holds
+        _loop0(E); _sw(E, b, demote_by_owner='shadow'); E.AIB.st.update(rt_hist=[], decisions=[]); E.AIB.st['authority'] = dict(on=True, at='x'); cand(True); dec(.2); bar(.5, 32); cand(False); bar(.5, 32); bar(.1, 33); g0 = b.st['core']['target']; T['oc'] = dict(on=True, source='live', mode='reduced', age_days=3.2, why='mock'); open(E.OCH_PATH(), 'w').write('{'); E.OCHM.update(H=None, alert_day=None, rel={}); dec(1.); g1 = bar(1., 34); g2 = b.st['core']['target']; row = L()['auth:ai_off']; T['oc'] = {}; os.remove(E.OCH_PATH()); E.OCHM.update(H=None, alert_day=None, rel={}); g3 = bar(1., 35)
+        check('H13. a bar with no V7 target: the core keeps its last target (10%), does not rise to the level, and the row says that V7\'s target is not known; the next bar with one is min(V7, 20%)', g0 == .1 and g1 is None and g2 == .1 and g3 == .2 and 'V7 רוצה עכשיו לא ידוע' in row['why'] and row['kind'] == 'promote', (g0, g1, g2, g3, row['why']))
+        # the envelope: the held level is a constraint, not a proposal whose age or approval is asked
+        e = {}
+        for en in ('off', 'shadow', 'on'):
+            _loop0(E); _sw(E, b, envelope=en); E.ENVM['S'] = {}; E.AIB.st.update(rt_hist=[[now[0] - 60, .2]], decisions=[dict(id='z', t=now[0] - 30 * 86400, exposure=.2, next_h=24, source='claude', harvest=False)]); E.AIB.st['authority'] = dict(on=True, at='x'); cand(False); e[en] = [bar(v, k) for v, k in ((.5, 40), (1., 41), (.1, 42))]; ev = b.plan.get('envelope')
+        check('H14. with the envelope off, in shadow and on the held level is the same: a constraint that only lowers, with no approval and no age; the envelope\'s own floor is it', e == {k: [.2, .2, .1] for k in ('off', 'shadow', 'on')} and ev['F'] == .1 and ev['target'] == .1 and not ev['codes'], (e, ev))
+        # off and shadow: at once, as before
+        w = {}
+        for m in ('off', 'shadow'):
+            _loop0(E); _sw(E, b, demote_by_owner=m, raise_by_owner=m, envelope='shadow'); E.AIB.st.update(rt_hist=[], decisions=[]); E.AIB.st['authority'] = dict(on=True, at='x'); cand(True); dec(.2); u = [bar(.5, 50)]; cand(False); u += [bar(.5, 50), bar(.5, 51)]; w[m] = (u, E.AIB.st['authority']['on'], b.plan['twin']['decision_day'], 'lead_end' in b.plan['twin'])
+        check('H15. with both switches off or in shadow the lead ends at once and the plan is V7\'s own, as before', all(v == ([.2, .5, .5], False, d(51), False) for v in w.values()), w)
+        # an AI that did not lead when its end became due (its last decision is old) while the champion leads: its end moves nothing
+        _loop0(E); _sw(E, b, demote_by_owner='shadow', raise_by_owner='on'); E.AIB.st.update(rt_hist=[[now[0] - 60, .1]], decisions=[dict(id='z', t=now[0] - 30 * 86400, exposure=.1, next_h=24, source='claude', harvest=False)]); E.AIB.st['authority'] = dict(on=True, at='x'); E.loop_exposure = lambda f: .6; E.LOOP.st['authority'] = dict(on=True, at='x', peak=None, prev=None, last_day=None, frozen=None, strikes={}, demoted={}, actions=[], champion=dict(f='v7q', t=2.6, step=3, since='2026-01-01', off=0, approved=True)); cand(False)
+        y = [bar(.5, 60), bar(.5, 61)]; q = L()['auth:ai_off']; check('H16. an AI whose decisions were too old to lead, with an approved champion that leads: the champion goes on, and the row of the AI\'s end says that it did not lead', y == [.6, .6] and 'לא הוביל' in q['why'] and q['kind'] == 'promote', (y, q['why']))
+    finally: E.tg = tg0; end()
+
+
+def h_dir():
+    """S2E-R3: the direction of an act that depends on the state is asked at the click and again when it comes into force; the checker's v3"""
+    E, b, sim, x, bar, end, dec, now, T, d = _prig(.3); C = E.CNSN.CLICK; L = lambda: {r['id']: r for r in E.modules_api()['proposals']}; auth0 = lambda **k: E.LOOP.st.update(authority=dict(on=True, at='x', peak=None, prev=None, last_day=None, frozen=None, strikes={}, demoted={}, actions=[], **k)); ex = [.55]; E.loop_exposure = lambda f: ex[0]; ans = lambda i, **k: E.proposal_answer(dict(id=i, accept=True, confirm=C, **k)); today = time.strftime('%Y-%m-%d', time.gmtime())
+    try:
+        _sw(E, b, demote_by_owner='on', raise_by_owner='on'); auth0(champion=dict(f='v7q', t=2.6, step=3, since='2026-01-01', off=13, approved=True)); a0 = bar(.3, 0); E.authority_daily(today); q0 = L()['auth:follow_off']; a1 = bar(1., 1); q1 = L()['auth:follow_off']; r = ans('auth:follow_off', gov=q0['gov']); w = pend(E); a2 = bar(1., 1); on = bool(E.AUTH.A['champion'])
+        check('H17. (the checker\'s v3) the row of the champion\'s end said "at once" in the morning, and V7 rose since: the row follows V7 on every bar; his yes waits 24 hours, the answer says so with the numbers, and the core does not rise', a0 == .55 and q0['kind'] == 'demote' and not q0['gov'] and q1['kind'] == 'promote' and q1['gov'] and r.get('pending') and r.get('turned') == 'raise' and all(s in r['note'] for s in ('100%', '55%', 'הפכה להעלאת חשיפה')) and w == ['authority:follow_off'] and a1 == a2 == .55 and on, (a0, a1, a2, q0['kind'], q1['kind'], r, w))
+        a3 = bar(.3, 2); E.gov_tick(); a4 = (bool(E.AUTH.A['champion']), pend(E), bar(.3, 2)); check('H18. an approved raise that has become a reduction (V7 came down under the level) is done at once, not when its 24 hours are over', a3 == .3 and a4 == (False, [], .3), (a3, a4))
+        # the AI
+        _loop0(E); _sw(E, b, demote_by_owner='on', raise_by_owner='on'); E.AIB.st.update(rt_hist=[], decisions=[]); E.AIB.st['authority'] = dict(on=True, at='x'); E.LOOP.st['verdicts'] = dict(ai=dict(CAND)); dec(.55); bar(.3, 3); bar(.3, 4); E.LOOP.st['verdicts'] = dict(ai=dict(verdict='נייר')); bar(.3, 4); q0 = L()['auth:ai_off']; bar(1., 5); r = ans('auth:ai_off', gov=q0['gov']); w = pend(E); on = E.AIB.st['authority']['on']; bar(.3, 6); E.gov_tick(); s1 = (E.AIB.st['authority']['on'], pend(E))
+        check('H19. the same for the end of the AI\'s authority', q0['kind'] == 'demote' and r.get('pending') and r.get('turned') == 'raise' and '100%' in r['note'] and w == ['ai_off'] and on and s1 == (False, []), (q0['kind'], r, w, on, s1))
+        # the harvest's hourly gate: a first gate lowers, another in place of one is a raise
+        _loop0(E); _sw(E, b, demote_by_owner='on', raise_by_owner='on'); auth0(); E.LOOP.st['verdicts'] = dict(hv_h_dir4e=dict(CAND)); E.auth_sync(); E.authority_daily(today); q0 = L()['auth:hv_variant']; E.AUTH.A['hv_variant'] = 'hv_h_dir4'; r = ans('auth:hv_variant', gov=q0['gov']); w = pend(E); p = E.AUTH.A['proposals']['hv_variant']; g0 = E.AUTH.A['hv_variant']; E.AUTH.A['hv_variant'] = None; E.gov_tick(); g1 = (E.AUTH.A['hv_variant'], pend(E))
+        check('H20. the harvest\'s gate: a first gate when the row was made, one in place of another at the click: 24 hours, and the row is corrected; when there is none again it is done at once', q0['kind'] == 'demote' and r.get('pending') and r.get('turned') == 'raise' and w == ['authority:hv_variant'] and p['dir'] == 'raise' and 'במקום השער' in p['text'] and g0 == 'hv_h_dir4' and g1 == ('hv_h_dir4e', []), (q0['kind'], r, w, p, g0, g1))
+        # V8's conservative core in place of an experiment that runs the core: not known to lower
+        _loop0(E); _sw(E, b, demote_by_owner='on', raise_by_owner='on'); auth0(); E.LOOP.st['verdicts'] = dict(v7v=dict(CAND)); E.auth_sync(); E.authority_daily(today); q0 = L()['auth:cons_on']; b.st['core_mode'] = 'experiment'; r = ans('auth:cons_on', gov=q0['gov']); w = pend(E); m0 = b.st['core_mode']; b.st['core_mode'] = 'v7'; E.gov_tick(); m1 = (b.st['core_mode'], pend(E)); b.st['core_mode'] = 'v7'
+        check('H21. V8\'s conservative core in place of a running experiment may be more than the experiment holds: 24 hours; without the experiment it only lowers: at once', q0['kind'] == 'demote' and r.get('pending') and r.get('turned') == 'raise' and w == ['authority:cons_on'] and m0 == 'experiment' and m1 == ('conservative', []), (q0['kind'], r, w, m0, m1))
+        # his yes to the champion's end waits its 24 hours, and the family is a candidate again meanwhile: the request does not wait on
+        _loop0(E); _sw(E, b, demote_by_owner='on', raise_by_owner='on'); auth0(champion=dict(f='v7q', t=2.6, step=3, since='2026-01-01', off=13, approved=True)); bar(.3, 0); E.authority_daily(today); bar(1., 1); ans('auth:follow_off', gov=True); w = pend(E); E.LOOP.st['verdicts'] = dict(v7q=dict(CAND)); E.authority_daily(today)
+        check('H23. a champion that is a candidate again leads again, and the request that ends its lead, which waited its 24 hours, is cancelled', w == ['authority:follow_off'] and pend(E) == [] and not isinstance(E.AUTH.A['champion'].get('end'), dict) and 'follow_off' not in (E.AUTH.A.get('proposals') or {}), (w, pend(E), E.AUTH.A['champion']))
+        # a lesson whose kind changed, and an act that came into force as a reduction and is a raise by then
+        class LL: st = dict(lessons=dict(L1=dict(id='L1', kind='expand', status='ready', text='x'))); promote = staticmethod(lambda lid, by=None: dict(ok=True))
+        import authority as AU; A, l, b2, sim2, pl, R, ro, N, T2 = _auth('on', 'on'); A.A['proposals'] = {'lesson:L1': dict(dir='lower', text='x', id='L1')}; k = A.apply('lesson:L1', dict(dir='lower', id='L1'), lessons=LL, routes=ro, day='2027-02-01'); d1 = A.recheck('lesson:L1', lessons=LL, routes=ro)
+        A.A['champion'] = dict(f='v7q', t=2., step=3, since='2026-01-01', off=20, applied=.3, v7=.9); j = A.apply('follow_off', dict(f='v7q', dir='lower'), routes=ro, day='2027-02-01'); fixed = [kk for kk, a in __import__('proposals').AUTO.items() if a['d'] == 'split']; dirs = {kk: A.act_dir({'promote_lesson': 'lesson:L1'}.get(kk, kk), dict(f='x'), LL, ro) for kk in fixed if kk != 'ai_off'}
+        check('H22. an act approved as a reduction that raises by the time it would come into force is refused there too; every act of the table whose direction depends on the state has its direction asked (none is left out)', not k['ok'] and k.get('dir') == 'raise' and d1 == 'raise' and A.A['proposals']['lesson:L1']['dir'] == 'raise' and not j['ok'] and j.get('dir') == 'raise' and A.A['champion'] and set(fixed) == {'promote_lesson', 'hv_variant', 'follow_off', 'ai_off', 'cons_on'} and all(v in ('raise', 'lower') for v in dirs.values()), (k, d1, j, fixed, dirs))
+    finally: end()
+
+
+# ---- S2E-R2: the audit journal and the modules' modes and budgets
+K2 = dict(sleeves=dict(bid=True, swing=True, lab=True), safety=dict(hv_real=True))
+CLK = __import__('consent').CLICK
+def _jrig(budget=200., w=1., **k):
+    LB, sim, x, b = SE.real(7, 'warn', budget=budget, flat=True, **dict(K2, **k)); settle(b, sim, SE.plan(sim, w, 0, lab=.5)); return LB, sim, x, b, SE.plan(sim, w, 1, lab=.5)
+def _jbooks(b): return open(f'{b.dir}/state.json', encoding='utf-8').read()
+def _jback(b, sim, x, LB, old=None, **k):
+    """the process ends here and the next one starts on older books (old), or with none at all; the journal stays"""
+    for f in os.listdir(b.dir):
+        if f.startswith('state') and os.path.isfile(f'{b.dir}/{f}'): os.remove(f'{b.dir}/{f}')
+    if old is not None: open(f'{b.dir}/state.json', 'w', encoding='utf-8').write(old)
+    b2 = SE.real(7, 'warn', home=b.home, sim=sim, x=x, LB=LB, **dict(K2, **k))[3]; b2.notify = lambda t: None; return b2
+def _jsig(b):
+    h = b._hv(); R = h.get('real') or {}; ex = b.st.get('experiment') or {}
+    return dict(mode=h['mode'], ok=bool(h.get('confirmed')), budget=R.get('budget_in'), cash=round(float(R.get('cash') or 0.), 2), maxl=h.get('max_loss_pct'), keep=b._hv_keep(), rel=bool(h.get('rel')), off={m: b._mod(m).get('state') for m in ('core', 'bid', 'harvest', 'swing', 'lab')},
+                core=b.st.get('core_mode', 'v7'), ex=(ex.get('state'), ex.get('start_equity'), ex.get('to')) if ex else None, sw=bool((b.st.get('swing_ok') or {}).get('on')), lab=list(b.cfg.get('lab_rules') or []), share=b.cfg.get('lab_trial_share'))
+def _jold(home):
+    """the journal as the build before this one wrote it: the owner's moves and releases, with the money of the harvest, and no other line"""
+    import auditlog as AL; p = AL.jpath(home); L = AL.entries(home); os.remove(p); AL._TAIL.clear(); keep = ('op', 'sleeve', 'why', 'via', 'usd', 'mode', 'max_loss_pct', 'depth', 'budget', 'cash', 'paid', 'started', 'lots', 'route', 'id', 'stream')
+    for o in L:
+        d = o.get('data') or {}
+        if o['kind'] == 'sleeve' and d.get('op') == 'mod_set': continue
+        AL.append(home, o['kind'], {k: v for k, v in d.items() if k in keep} if o['kind'] == 'sleeve' else d, acct=o.get('acct'), t=o['t'])
+
+
+def h_journal():
+    """S2E-R2: a start on lost or older books ends as living through the acts, or safer; an act that lowers real money is never undone by it"""
+    import auditlog as AL; hb = lambda x, n0: len([o for o in x.orders_[n0:] if o['side'] == 'BUY' and str(o['cid']).startswith('blha')])
+    # the checker's v13: to shadow and back (approved), and later off, paused, or paused by the loop or the authority; the emergency sale and "sell all" the same
+    later = dict(off=lambda b, LB: b.set_harvest(mode='off'), paused=lambda b, LB: b.set_harvest(mode='paused'), loop=lambda b, LB: b.auto_pause('loop', 'לא מחזיק'), authority=lambda b, LB: b.auto_pause('authority', 'לא מחזיק'), sell_all=lambda b, LB: b.hv_sell_all('מכור'), shadow=lambda b, LB: b.module_shadow('harvest', 'מבחן'), less=lambda b, LB: b.set_harvest(budget=120.)); res = {}
+    for case in ('older', 'lost'):
+        for nm, act in later.items():
+            LB, sim, x, b, pl = _jrig(); old = _jbooks(b); b.module_shadow('harvest', 'מבחן'); run(b, sim, 3, 30., pl); q = b.hv_owner_real(mode='real', budget=200., confirm=LB.HV_CONFIRM); run(b, sim, 3, 30., pl); r = act(b, LB); by = [(o['data'].get('by'), o['data'].get('mode')) for o in AL.entries(b.home, kinds=('sleeve',))][-1]; b.save(); lived = {k: v for k, v in _jsig(b).items() if k not in ('sw', 'share', 'lab')}
+            b2 = _jback(b, sim, x, LB, old if case == 'older' else None); s = {k: v for k, v in _jsig(b2).items() if k in lived}; n0 = len(x.orders_); run(b2, sim, 100, 60., pl) if case == 'older' else None
+            res[case, nm] = dict(ok=bool(q.get('ok') and r.get('ok')), same=lived == s, diff={k: (lived[k], s[k]) for k in lived if lived[k] != s[k]}, mode=s['mode'], buys=hb(x, n0) if nm != 'less' else 0, by=by)
+    check('J1. (the checker\'s v13) the harvest to shadow, back in real money with his approval, and later switched off, paused (by him, by the loop, by the authority), sold, moved to shadow or cut: a start on books older than all of it, and one with no books, ends as living through it; not one buy of it leaves',
+          all(v['ok'] and v['same'] and v['buys'] == 0 for v in res.values()) and all((v['mode'] != 'real') == (k[1] != 'less') for k, v in res.items()) and res['older', 'loop']['by'] == ('loop', 'paused') and res['older', 'authority']['by'] == ('authority', 'paused') and res['older', 'off']['by'][0] == 'owner', {k: v for k, v in res.items() if not v['ok'] or not v['same'] or v['buys']} or res)
+    # v14: the books are lost after "off", and one click turns the account to real money
+    LB, sim, x, b, pl = _jrig(w=.5); b.module_shadow('harvest', 'מבחן'); run(b, sim, 3, 30., pl); b.hv_owner_real(mode='real', budget=200., confirm=LB.HV_CONFIRM); run(b, sim, 3, 30., pl); b.set_harvest(mode='off'); run(b, sim, 100, 60., pl)
+    b2 = _jback(b, sim, x, LB); m0 = b2._hv()['mode']; n0 = len(x.orders_); r = b2.set_mode('live', confirm=LB.CONFIRM); run(b2, sim, 200, 60., pl)
+    check('J2. (the checker\'s v14) the harvest was switched off and the books were lost: his one click that turns the account to real money turns on the account, not the harvest: it stays off and sends no buy', r.get('ok') and m0 == 'off' and b2._hv()['mode'] == 'off' and b2.hv_value(sim.mid()) == 0. and hb(x, n0) == 0, (r.get('ok'), m0, b2._hv()['mode'], hb(x, n0)))
+    # v15: no module move at all in the journal; the click is newer than the books. And the resting buy that the older books know is cancelled
+    out = {}
+    for nm in ('off', 'paused', 'loop', 'authority'):
+        LB, sim, x, b, pl = _jrig(); run(b, sim, 30, 60., pl); rest = [r_['cid'] for r_ in b._mod_buys('harvest')]; old = _jbooks(b); b.venue.cancel = lambda *a, **k: (_ for _ in ()).throw(LB.CX.CexError('mock')); later[nm](b, LB); b2 = _jback(b, sim, x, LB, old); m0 = b2._hv()['mode']; run(b2, sim, 3, 30., pl); open_ = [o['cid'] for o in b2.venue.open_orders() if str(o['cid']).startswith('blha') and str(o.get('side')).lower() == 'buy']; n0 = len(x.orders_); run(b2, sim, 100, 60., pl); out[nm] = (m0, len(rest), len(open_), hb(x, n0))
+    check('J3. (the checker\'s v15) with no move of a module in the journal at all, a harvest that was switched off or paused after the books were written stays so; the resting buy that the books still have is cancelled at the first steps, also when the exchange did not take the first cancel', all(v[0] != 'real' and v[2] == 0 and v[3] == 0 for v in out.values()) and any(v[1] for v in out.values()), out)
+    # the journal of the build before: its last word on the harvest is "real", and that build did not write a pause
+    old_ = {}
+    for case in ('older', 'lost'):
+        LB, sim, x, b, pl = _jrig(); old = _jbooks(b); b.module_shadow('harvest', 'מבחן'); run(b, sim, 3, 30., pl); b.hv_owner_real(mode='real', budget=200., confirm=LB.HV_CONFIRM); run(b, sim, 3, 30., pl); b.set_harvest(mode='paused'); _jold(b.home)
+        b2 = _jback(b, sim, x, LB, old if case == 'older' else None); s = _jsig(b2); row = next(r for r in b2.modules_view()['rows'] if r['module'] == 'harvest'); v0 = b2.hv_value(sim.mid()); n0 = len(x.orders_); rel = b2.hv_release_cash(); live_ = b2.set_mode('live', confirm=LB.CONFIRM) if case == 'lost' else None; run(b2, sim, 200, 60., pl); old_[case] = (s['mode'], s['keep'], s['ok'], round(v0, 2), round(b2.hv_value(sim.mid()), 2), hb(x, n0), rel.get('code'), row['doubt'])
+    r1 = b2.hv_owner_real(mode='real', budget=200., confirm=LB.HV_CONFIRM)
+    check('J4. a journal that the build before wrote, whose last line is the return to real money, does not prove that nothing came after it: the harvest comes back paused with its cash held, no consent is made up (books with none have none), the page says why and how he turns it on, the cash does not go to the core without his approved release, and his own request brings it back',
+          all(v[0] == 'paused' and v[1] == 'mod' and v[3] == v[4] == 200. and v[5] == 0 and v[6] == 'hv_cash_held' and 'גרסה קודמת' in v[7] and 'החזר לכסף אמיתי' in v[7] for v in old_.values()) and old_['lost'][2] is False and r1['ok'] and b2._hv()['mode'] == 'real', (old_, r1.get('error')))
+    # the consent is the line's, never the replay's
+    LB, sim, x, b, pl = _jrig(); old = json.loads(_jbooks(b)); old['harvest'].update(mode='off', confirmed=False); b._ctl_op(op='mod_set', sleeve='harvest', by='owner', j=LB.MOD_J, **dict(b._mod_facts('harvest'), consent=False)); b2 = _jback(b, sim, x, LB, json.dumps(old)); s1 = _jsig(b2)
+    LB, sim, x, b, pl = _jrig(); old = json.loads(_jbooks(b)); old['harvest'].update(mode='off', confirmed=False); b.set_harvest(mode='paused'); b.set_harvest(mode='real', confirm=LB.HV_CONFIRM); b2 = _jback(b, sim, x, LB, json.dumps(old)); s2 = _jsig(b2)
+    check('J5. a last line that says real money with no consent in it does not start the harvest, and gives it no consent; one that has it does, as his click did', s1['mode'] == 'paused' and s1['keep'] == 'mod' and not s1['ok'] and s2['mode'] == 'real' and s2['ok'] and s2['budget'] == 200., (s1, s2))
+    # the other modules: each act alone, and in both orders
+    acts = dict(sw_on=lambda b, LB: b.set_swing(True, CLK), sw_off=lambda b, LB: b.set_swing(False), cons=lambda b, LB: b.set_core_mode('conservative'), v7=lambda b, LB: b.set_core_mode('v7'), lab_off=lambda b, LB: b.set_risk(lab_rules=[]), lab_less=lambda b, LB: b.set_risk(lab_trial_share=.05),
+                bid_sh=lambda b, LB: b.module_shadow('bid', 'מבחן'), bid_re=lambda b, LB: b.module_real('bid'), sw_sh=lambda b, LB: b.module_shadow('swing', 'מבחן'), sw_re=lambda b, LB: b.module_real('swing'), lab_sh=lambda b, LB: b.module_shadow('lab', 'מבחן'), lab_re=lambda b, LB: b.module_real('lab'), core_sh=lambda b, LB: b.module_shadow('core', 'מבחן'), core_re=lambda b, LB: b.module_real('core')); M = {}
+    for seq in (('sw_on',), ('sw_on', 'sw_off'), ('sw_off', 'sw_on'), ('sw_sh', 'sw_re', 'sw_off'), ('sw_on', 'sw_sh', 'sw_re'), ('cons',), ('cons', 'v7'), ('core_sh', 'cons', 'core_re'), ('cons', 'core_sh'), ('lab_off',), ('lab_less',), ('lab_sh', 'lab_re', 'lab_off'), ('bid_sh', 'bid_re'), ('bid_sh', 'bid_re', 'bid_sh')):
+        for case in ('older', 'lost'):
+            LB, sim, x, b, pl = _jrig(); b.st['swing_ok'] = dict(on='sw_on' not in seq, t='x'); b.save(); old = _jbooks(b); rs = [bool(acts[a](b, LB).get('ok')) for a in seq]; lived = _jsig(b); b2 = _jback(b, sim, x, LB, old if case == 'older' else None); s = _jsig(b2); keys = {'sw': ('sw',), 'co': ('core',), 'ca': ('core',), 'v7': ('core',), 'la': ('lab', 'share'), 'bi': ()}[seq[0][:2]] + ('off',); M[case, '+'.join(seq)] = (all(rs), {k: (lived[k], s[k]) for k in keys if lived[k] != s[k]}, b2.cfg_back if hasattr(b2, 'cfg_back') else None)
+    check('J6. the swing\'s approval, the core\'s mode, the laboratory\'s rules and share and the range buy, in every order of the acts: a start on older books and one with no books end as living through them; the laboratory\'s rules that were taken away are given to the engine to be written in the settings', all(v[0] and not v[1] for v in M.values()) and M['older', 'lab_off'][2] == dict(lab_rules=[]) and M['older', 'lab_less'][2] == dict(lab_trial_share=.05) and "ACM.save_settings(n_,x_)" in src('engine.py'), {k: v for k, v in M.items() if not v[0] or v[1]} or M)
+    # a rule of the laboratory that is not in the settings is not added from the journal
+    LB, sim, x, b, pl = _jrig(); old = _jbooks(b); b.set_risk(lab_rules=[SE.LAB, 'other'], confirm=CLK); b2 = _jback(b, sim, x, LB, old); l1 = list(b2.cfg['lab_rules']); L = AL.entries(b.home, kinds=('sleeve',)); has = L[-1]['data'].get('rules')
+    check('J7. a rule that the journal has and the account\'s settings do not is not added by a start: the settings file can be newer than the line', l1 == [SE.LAB] and has == [SE.LAB, 'other'], (l1, has))
+    # an experiment (a separate account): started, its first equity, stopped by him, by its loss cap, by the harm monitor
+    E_ = {}
+    for nm in ('start', 'traded', 'stop', 'cap', 'harm'):
+        for case in ('older', 'lost'):
+            LB, sim, x, b, pl = _jrig(budget=0.); b.name = 'main2'; old = _jbooks(b); ok = b.set_experiment('f1', 100., 20., CLK)
+            if nm != 'start': b.plan = dict(pl() if callable(pl) else pl, experiment=dict(id='f1', target=.5, day='d1')); b._experiment_target(1000.)
+            if nm == 'stop': b.stop_experiment('עצרת מהדף')
+            if nm == 'cap': b._experiment_target(970.)
+            if nm == 'harm': b.stop_experiment('הורד', by='owner')
+            lived = _jsig(b); L = [json.loads(l) for l in open(AL.jpath(b.home), encoding='utf-8')]; b.name = 'main'; os.remove(AL.jpath(b.home)); AL._TAIL.clear(); [AL.append(b.home, o['kind'], o['data'], acct='main', t=o['t']) for o in L]; b2 = _jback(b, sim, x, LB, old if case == 'older' else None); s = _jsig(b2); E_[case, nm] = (ok.get('ok'), lived['core'], lived['ex'], {k: (lived[k], s[k]) for k in ('core', 'ex') if lived[k] != s[k]})
+    check('J8. an experiment: its start, the equity that its loss is counted from, his stop and its loss cap are read back from the journal: a start on older books does not start it again and does not forget what it lost', all(v[0] and not v[3] for v in E_.values()) and E_['older', 'traded'][2][:2] == ('on', 1000.) and E_['older', 'cap'][2][0] == 'off', E_)
+    # an earlier build's return of the core and of the swing
+    LB, sim, x, b, pl = _jrig(); b.st['swing_ok'] = dict(on=True, t='x'); b.st['experiment'] = dict(id='f1', budget_usd=100., loss_cap_pct=20., state='on', start_equity=1000.); b.st['core_mode'] = 'experiment'; b.save(); old = _jbooks(b)
+    for m in ('core', 'swing', 'bid', 'lab'): b.module_shadow(m, 'מבחן'); b.module_real(m)
+    _jold(b.home); b2 = _jback(b, sim, x, LB, old); s = _jsig(b2); said = str(b2.st['events'][-3:])
+    check('J9. the same for the other four: the move back that he approved is done, and what that build did not write is not taken as granted: the swing\'s approval is off until he gives it again, an experiment is ended, and the start says so; nothing is left of the exit order that the core\'s move to shadow gave', not any(s['off'].values()) and b2.st['core'].get('pending') and not b2.st['core'].get('owner_down') and s['sw'] is False and s['ex'][0] == 'off' and 'האישור שלה כבוי' in said and 'הניסוי שלה נעצר' in said, (s, said[-600:]))
+    # his stop of a sleeve, the emergency sale, and the bot's own release of a paused harvest's cash
+    Z = {}
+    for nm in ('stop', 'liquidate', 'release'):
+        LB, sim, x, b, pl = _jrig(enforce=dict(sleeve_ctl='shadow')); old = _jbooks(b)
+        if nm == 'stop': r = b.stop_sleeve('harvest')
+        elif nm == 'liquidate': r = b.liquidate('מכור הכול')
+        else: r = b.set_harvest(mode='paused'); run(b, sim, 90, 60., pl)
+        lived = _jsig(b); b2 = _jback(b, sim, x, LB, old, enforce=dict(sleeve_ctl='shadow')); run(b2, sim, 4, 30., pl); s = _jsig(b2); run(b2, sim, 60, 60., pl); s2 = _jsig(b2); Z[nm] = (bool(r.get('ok')), {k: (lived[k], s[k]) for k in ('mode', 'budget', 'cash', 'keep') if lived[k] != s[k]}, s2['mode'], s2['cash'])
+    check('J10. his stop of the harvest, the emergency sale and the hourly release of a paused harvest\'s cash: the same after a start on older books, and the cash moves once', all(v[0] and not v[1] and v[2] != 'real' for v in Z.values()) and Z['release'][3] == 0., Z)
+
+
+def h_first():
+    """S2E-R2: every change of a module's mode or budget has its line, and the line is written before the change"""
+    import auditlog as AL
+    def one(nm, act, look, prep=None, budget=200., name=None):
+        LB, sim, x, b, pl = _jrig(budget=budget, enforce=dict(sleeve_ctl='shadow'))
+        if name: b.name = name
+        if prep: prep(b, LB, sim, pl)
+        a0 = look(b); seen = []; f = b._ctl_op; cancels = []; c0 = b._cancel; b._cancel = lambda *a, **k: (cancels.append(len(seen)), c0(*a, **k))[1]
+        def spy(**d): seen.append((look(b), d)); return f(**d)
+        b._ctl_op = spy; r = act(b, LB); return nm, bool((r or {}).get('ok', True)), a0, [s for s, _ in seen][:1], look(b), [d.get('by') for _, d in seen], [d.get('op') for _, d in seen], sum(1 for c in cancels if c == 0)
+    hm = lambda b: (b._hv()['mode'], round(float((b._hv().get('real') or {}).get('budget_in') or 0.), 2)); disk = lambda b: round(float(json.loads(_jbooks(b))['harvest']['real']['budget_in']), 2); sh = lambda b, LB, sim, pl: b.module_shadow('harvest', 'מבחן'); lab = lambda b: (list(b.cfg.get('lab_rules') or []),); ex = lambda b: (b.st.get('core_mode', 'v7'), (b.st.get('experiment') or {}).get('state')); sw = lambda b: bool((b.st.get('swing_ok') or {}).get('on')); mod = lambda s: lambda b: b._mod(s).get('state'); exp = lambda b, LB, sim, pl: (b.set_experiment('f1', 100., 20., CLK), b.st['experiment'].update(start_equity=1000.), setattr(b, 'plan', dict(pl() if callable(pl) else pl, experiment=dict(id='f1', target=.5, day='d1'))))
+    T = [one('harvest off', lambda b, LB: b.set_harvest(mode='off'), hm), one('harvest paused', lambda b, LB: b.set_harvest(mode='paused'), hm), one('harvest budget', lambda b, LB: b.set_harvest(budget=150.), disk), one('harvest real', lambda b, LB: b.set_harvest(mode='real', confirm=LB.HV_CONFIRM), hm, lambda b, LB, sim, pl: b.set_harvest(mode='paused')),
+         one('harvest pause of the loop', lambda b, LB: b.auto_pause('loop', 'x'), hm), one('harvest pause of the authority', lambda b, LB: b.auto_pause('authority', 'x'), hm), one('harvest raise of the ladder', lambda b, LB: b.auto_raise('loop', 'x', budget=155.), disk, lambda b, LB, sim, pl: (b.cfg.setdefault('enforce', {}).update(raise_by_owner='off'), b.set_harvest(budget=150.))),
+         one('harvest sell all', lambda b, LB: b.hv_sell_all('מכור'), hm), one('harvest release', lambda b, LB: b.hv_release_cash(50.), hm), one('harvest move', lambda b, LB: b.hv_move_release(80.), lambda b: bool(b._hv().get('rel')) or hm(b), sh), one('harvest back', lambda b, LB: b.hv_owner_real(mode='real', budget=200., confirm=LB.HV_CONFIRM), hm, sh), one('emergency sale', lambda b, LB: b.liquidate('מכור הכול'), hm), one('harvest stop', lambda b, LB: b.stop_sleeve('harvest'), hm),
+         one('core mode', lambda b, LB: b.set_core_mode('conservative'), ex), one('swing on', lambda b, LB: b.set_swing(True, CLK), sw, lambda b, LB, sim, pl: b.set_swing(False)), one('swing off', lambda b, LB: b.set_swing(False), sw, lambda b, LB, sim, pl: b.set_swing(True, CLK)), one('lab', lambda b, LB: b.set_risk(lab_rules=[]), lab),
+         one('experiment', lambda b, LB: b.set_experiment('f1', 100., 20., CLK), ex, name='main2'), one('experiment stop', lambda b, LB: b.stop_experiment(), ex, exp, name='main2'), one('experiment cap', lambda b, LB: (b._experiment_target(900.), dict(ok=True))[1], ex, exp, name='main2')] + [one(f'{s} to shadow', lambda b, LB, s=s: b.module_shadow(s, 'x'), mod(s)) for s in ('core', 'bid', 'harvest', 'swing', 'lab')] + [one(f'{s} back', lambda b, LB, s=s: b.module_real(s), mod(s), lambda b, LB, sim, pl, s=s: b.module_shadow(s, 'x')) for s in ('core', 'bid', 'swing', 'lab')]
+    bad = [t for t in T if not (t[1] and t[2] != t[4] and t[3] and t[3][0] == t[2] and (t[7] == 0 or t[0] == 'emergency sale'))]          # (the emergency sale stops the account and cancels first: that act has its own line)
+    who = {t[0]: (t[5] or [None])[0] for t in T}
+    check('J11. each of the acts that change a module\'s mode or budget writes its line in the audit journal before the change (a budget: before it is saved), and before the first cancel, with who did it', not bad and who['harvest pause of the loop'] == 'loop' and who['harvest pause of the authority'] == 'authority' and who['harvest release'] == 'bot' and who['harvest move'] == 'governance' and who['harvest off'] == 'owner' and who['experiment cap'] == 'bot', (bad, who))
+    # a request that is refused writes nothing; one that raises in the middle ends in the journal as it ended
+    LB, sim, x, b, pl = _jrig(); n = lambda: len(AL.entries(b.home, kinds=('sleeve',))); n0 = n(); r1 = b.set_harvest(mode='real', budget='x'); r2 = b.set_harvest(budget=1e9); r3 = b.set_core_mode('nothing'); r4 = b.set_swing(True, None); n1 = n(); old = _jbooks(b); f = b._event; b._event = lambda *a, **k: (_ for _ in ()).throw(RuntimeError('mock'))
+    try: b.set_harvest(mode='paused'); boom = False
+    except RuntimeError: boom = True
+    b._event = f; m0 = b._hv()['mode']; b2 = _jback(b, sim, x, LB, old)
+    check('J12. a request that is refused leaves no line; one that fails in the middle is undone, and the journal ends with what the harvest is', not any(r['ok'] for r in (r1, r2, r3, r4)) and n1 == n0 and boom and m0 == 'real' and b2._hv()['mode'] == 'real', (n0, n1, boom, m0, b2._hv()['mode']))
+
+
 # ================================================================ G. the registry and the documents
 def g_reg():
     import policy as PL, gapaudit as GA, consent as CN, promote as PM, livebot as LB
@@ -909,6 +1168,11 @@ sect('missing', f_missing)
 sect('raise', f_raise)
 sect('ai off', f_aioff)
 sect('plan', f_plan)
+sect('lead: champion', h_champion)
+sect('lead: ai', h_ai)
+sect('direction', h_dir)
+sect('journal', h_journal)
+sect('journal first', h_first)
 sect('registry', g_reg)
 SC.cleanup()
 try:

@@ -27,7 +27,6 @@ AUTO = dict(
     demote=_a('lower', 'authority', 'השהיית הקציר כשהמבחן שלו לא מחזיק', ('authority.py', 'daily', 'auto_pause'), ('authority.py', 'daily', 'set_harvest')),
     paused=_a('lower', 'loop', 'השהיית הקציר לפי פסק הדין של הלולאה', ('loop.py', 'decide', 'auto_pause'), ('loop.py', 'decide', 'set_harvest')),
     ladder_paused=_a('lower', 'loop', 'השהיית הקציר בידי הסולם', ('loop.py', '_ladder', 'auto_pause'), ('loop.py', '_ladder', 'set_harvest')),
-    cons_on=_a('lower', 'authority', 'הליבה עוברת למצב השמרני (V8)', ('authority.py', '_do', 'route:core_mode'), ('authority.py', '_do', 'A:cons')),
     gates_on=_a('lower', 'authority', 'הדלקת האכיפה של המקצה ושל מצב השוק', ('authority.py', '_do', 'route:gates'), ('authority.py', '_do', 'A:gates'), ('authority.py', '_connect', 'route:gates')),
     lessons_a=_a('lower', 'lessons', 'לקח מהדק שנכנס לתוקף במצב a שהסמכות הפעילה', ('lessons.py', '_apply_mode', 'active'), ('lessons.py', 'cycle', 'active')),
     ladder_up=_a('raise', 'loop', 'הסולם מעלה את הקציר לכסף אמיתי או צעד', ('loop.py', '_raise', 'auto_raise'), ('loop.py', '_raise', 'set_harvest'), ('loop.py', '_ladder', '_raise')),
@@ -42,8 +41,10 @@ AUTO = dict(
     hv_variant_off=_a('raise', 'authority', 'הקציר חוזר לשער הרגיל שלו', ('authority.py', '_do', 'A:hv_variant')),
     promote_lesson=_a('split', 'authority', 'קידום לקח (מהדק: הורדה; מרחיב: העלאה)', ('authority.py', 'daily', 'promote'), ('authority.py', 'apply', 'promote')),
     hv_variant=_a('split', 'authority', 'הקציר לוקח את השער של הגרסה השעתית (שער ראשון: הורדה; שער אחר במקומו: העלאה)', ('authority.py', '_do', 'A:hv_variant')),
+    cons_on=_a('split', 'authority', 'הליבה עוברת למצב השמרני (V8) (הורדה; במקום ניסוי שרץ בליבה: העלאה)', ('authority.py', '_do', 'route:core_mode'), ('authority.py', '_do', 'A:cons')),
     follow_off=_a('split', 'authority', 'הליבה מפסיקה לעקוב אחרי האלוף (הורדה כשהוא מחזיק יותר מ-V7 עכשיו; אחרת העלאה)', ('authority.py', '_do', 'A:champion')),
     ai_off=_a('split', 'loop', 'הסמכות של מוח ה-AI נגמרת כשפסק הדין השתנה (הורדה כשהוא מחזיק יותר מ-V7 עכשיו; אחרת העלאה)', ('engine.py', 'ai_authority_end', 'check_authority'), ('engine.py', 'ai_off_apply', 'check_authority')),
+    lead_held=_a('lock', 'authority', 'מוביל שהסיום שלו הגיע ומחכה לתשובה שלך (מוח ה-AI שפסק הדין שלו השתנה, אלוף שכבר לא מועמד 14 ימים) לא מחליט יותר כלום: הליבה מחזיקה את הנמוך מבין היעד של V7 והיעד האחרון שהוחל', ('authority.py', '_ended', 'C:end'), ('authority.py', '_connect', 'C:end')),
     frozen=_a('lock', 'authority', 'ההקפאה של הסמכות: אין הגדלות, והאלוף לא מוביל את הליבה (עם raise_by_owner על on הליבה לא עולה בגללה מעל היעד הנמוך שהאלוף החזיק)', ('authority.py', 'daily', 'A:frozen'), ('authority.py', 'daily', 'autonomy:0')),
     l4_ramp=_a('lock', 'loop', 'הרמפה של כללי L4: המעקב אחרי האלוף נשאר מתחת לשלב שאושר, ואף פעם לא מעליו', ('loop.py', '_l4', 'F:ramp')),
     ladder_down=_a('lock', 'authority', 'סולם שהסמכות של V0.10 הפעילה חוזר לרמה 1 (לא מזיז כסף)', ('authority.py', '_ladder_own', 'set_autonomy')),
@@ -63,6 +64,7 @@ def auto_he(lower, raise_, cash=None):
     t = f"העלאות סיכון של הלולאה והסמכות {say.get(raise_, say['off'])}{'; אחרי האישור הן ממתינות עוד 24 שעות ונבדקות שוב' if raise_ == 'on' else ''} (raise_by_owner: {raise_}): {names('raise')}. "
     t += f"הורדות סיכון שלהן {say.get(lower, say['off'])} (demote_by_owner: {lower}){'' if lower == 'on' else '; כשהמתג על on הן מחכות לך, והסיכון נשאר עד שתענה'}: {names('lower')}. "
     t += f"לפי מה שהן עושות באותו רגע, הורדה או העלאה: {names('split')}. "
+    if raise_ == 'on': t += AUTO['lead_held']['he'] + ', ולכן היא יכולה להישאר מתחת ל-V7 כל עוד אין תשובה. '          # S2E second fix round (S2E-R1)
     if cash is not None: t += 'כסף של קציר מושהה נשמר בצד עד שתאשר שחרור (hv_move_cash: on). ' if cash == 'on' else f'כסף פנוי של קציר מושהה עובר לליבה לבד אחרי שעה (hv_move_cash: {cash}). '
     return t + 'עצירות הבטיחות פועלות תמיד לבד.'
 

@@ -49,6 +49,48 @@ OFF_DAYS = 14          # a family that is no longer a candidate for this many da
 REJECT_DAYS = 28       # the owner's no: the same act is not proposed again for this many days (as LiveBot.auto_pause)
 
 
+# ---- V0.11 stage 2 (S2E second fix round, S2E-R1): a lead over the real core that has ended
+def lead_end(X, v7):
+    """THE rule of a lead that has ended (the AI's authority once the loop's verdict is no longer 'candidate'; the champion once it was no candidate for OFF_DAYS days), from the moment its end is
+    due and until the end is in force or the family is a candidate again: the family decides nothing any more, and the core's target is min(V7's own target now, the last target that was applied
+    when the end became due). It holds while the proposal waits, during the 24 hours after the owner's yes, after his no, after a restart, and in a bar whose V7 target is not known (S0-14).
+    X: the record of the end, dict(level=that last target, now=what this gave last). V7 moves the core under the level at any time, down and up again to the level. v7 None (not known): the last
+    target holds and never rises. None only when nothing at all is known"""
+    l, n = X.get('level'), X.get('now')
+    if v7 is None: t = n if n is not None else l
+    else: t = float(v7) if l is None else min(float(l), float(v7))
+    if t is not None: X['now'] = round(float(t), 4)
+    return t
+
+
+def lead_day(X, day, t):
+    """the decision id of a target of lead_end: one a day, and a new one inside the day when the target falls (the core takes a target once per id): down at once, up with the next day's decision.
+    None without V7's day: the core then keeps the target it has"""
+    if day is None or t is None: return None
+    if X.get('day') != day or X.get('low') is None or float(t) < float(X['low']) - 1e-9: X.update(day=day, low=round(float(t), 4))
+    return f"{day}~end{round(float(X['low']) * 1e4)}"
+
+
+def lead_dir(X, v7):
+    """which way the end of a held lead moves the core now: 'lower' only when the level it holds is above V7's own target now (nothing rises); under it, equal or not known: 'raise'"""
+    l = X.get('level')
+    if X.get('led') is False: return 'raise'          # it did not lead the core: what its end moves is not known
+    return 'lower' if l is not None and v7 is not None and float(l) > float(v7) + 1e-9 else 'raise'
+
+
+def lead_he(X, v7):
+    """what the row on the list, the push and the weekly digest say of a lead that ended, in numbers: what the core holds, what V7 wants now, and that the family decides nothing any more"""
+    p = lambda x: 'לא ידוע' if x is None else f'{float(x) * 100:.0f}%'; l = X.get('level'); t = X.get('now') if v7 is None else v7 if l is None else min(float(l), float(v7))
+    return f"הוא לא מחליט יותר כלום על הליבה. הליבה מחזיקה {p(t)}, V7 רוצה עכשיו {p(v7)}, והיעד האחרון שהוחל לפני הסיום היה {p(l)}. עד שהסיום ייכנס לתוקף הליבה מחזיקה את הנמוך מבין היעד של V7 והיעד האחרון הזה, ולכן היא יכולה להישאר מתחת ל-V7 כל עוד אין תשובה."
+
+
+def lead_ask(d, X, v7):
+    """what the owner's yes does now, by the direction"""
+    if d == 'lower': return 'הסיום לא מעלה את החשיפה עכשיו, ולכן אישור חל מיד.'
+    l = X.get('level'); up = 0. if l is None or v7 is None else float(v7) - float(l)
+    return f"הסיום {f'מעלה את החשיפה עכשיו ב-{up * 100:.0f} נקודות' if up > 1e-9 else 'יכול להעלות את החשיפה'}, ולכן אישור נכנס לתוקף אחרי 24 שעות."
+
+
 def t_of(v):
     """the loop's standing of a family against V7: the full verdict's t, else the interim one, else the starting point's from history"""
     v = v or {}
@@ -82,6 +124,7 @@ class Authority:
 
     # V0.11 stage 2 (S2E fix round): given by the engine (auth_sync): the account's mode of one enforce switch, and its gap ledger. None: 'off', nothing written
     mode_fn = None; note_fn = None
+    level_fn = None          # S2E second fix round (S2E-R1): the engine's (route, own record) -> (the last target that was applied, whether this family led the core at all); None: the own record
 
     def _mode(self, d):
         """'off', 'shadow' or 'on' of the switch of a direction: 'lower' = enforce.demote_by_owner, anything else = enforce.raise_by_owner"""
@@ -313,6 +356,7 @@ class Authority:
             o = old.get(k) or {}; p = dict(p, kind=k, since=o.get('since') or day, told=o.get('told'), he='קידום לקח מהדק' if k.startswith('lesson:') and p.get('dir') == 'lower' else PROPOSAL_HE.get(k.split(':')[0], k))
             try: due = p['told'] is None or (pd.Timestamp(day) - pd.Timestamp(p['told'])).days >= 7
             except Exception: due = p['told'] != day
+            if k == 'follow_off' and p['told'] is not None: due = False          # S2E second fix round: said once when it starts; the weekly digest repeats it while it waits
             if due: p['told'] = day; acts.append(self._act(k.split(':')[0] + '_proposed', p['text'], done=False, proposal=k))
             new[k] = p
         A['proposals'] = new; return acts
@@ -340,7 +384,78 @@ class Authority:
 
     def _follow_dir(self, C):
         """which way ending the champion's lead moves the core: 'lower' only when it holds the core above V7's own target now; below it, or not known: 'raise'"""
+        if isinstance(C.get('end'), dict): return lead_dir(C['end'], C.get('v7'))          # (S2E second fix round: it ended, and is held)
         a, v = C.get('applied'), C.get('v7'); return 'lower' if a is not None and v is not None and float(a) > float(v) + 1e-9 else 'raise'
+
+    def _ended(self, C):
+        """S2E second fix round (S2E-R1): has the champion's lead ended: it has not been a candidate for OFF_DAYS days. Then C['end'] is the record of lead_end, with the last target of it that was
+        applied; written to disk when it is made, so a restart keeps it. None while it leads (a candidate again: the record goes)"""
+        if int(C.get('off') or 0) < OFF_DAYS: C.pop('end', None); return None
+        if not isinstance(C.get('end'), dict):
+            l, led = C.get('applied'), True
+            try:
+                if self.level_fn: l, led = self.level_fn('champion', l)
+            except Exception as e: self.log('authority', 'lead level', repr(e)[:160])
+            C['end'] = dict(level=None if l is None else round(float(l), 4), since=time.strftime('%Y-%m-%d', time.gmtime(self.clock())), **({} if led else dict(led=False)))
+            try: self.loop.save()
+            except Exception as e: self.log('authority', 'lead end not saved', repr(e)[:160])
+        return C['end']
+
+    def _off_text(self, C, d):
+        """the text of the champion's end, with the numbers of now"""
+        E = C.get('end') if isinstance(C.get('end'), dict) else None; h = f"{C.get('f')} כבר לא מועמד {int(C.get('off') or 0)} ימים"
+        if E is None: return h + f": להחזיר את יעד הליבה ל-V7? {'זה מוריד את החשיפה עכשיו' if d == 'lower' else 'זה יכול להעלות את החשיפה, ולכן בתוקף 24 שעות אחרי האישור'}"
+        if E.get('led') is False: return h + '. הוא לא מוביל את הליבה עכשיו (מוח ה-AI מוביל), ולא יוביל אותה גם אחרי שהמוח יפסיק. להפסיק לעקוב אחריו? בתוקף 24 שעות אחרי האישור.'
+        return h + ', ולכן ' + lead_he(E, C.get('v7')) + ' להחזיר את יעד הליבה ל-V7? ' + lead_ask(d, E, C.get('v7'))
+
+    def _off_row(self, C):
+        """S2E second fix round (S2E-R3): the row of the champion's end follows V7 on every bar, as the AI's row does: its direction and its numbers"""
+        p = (self.A.get('proposals') or {}).get('follow_off')
+        if p: d = self._follow_dir(C); p.update(dir=d, text=self._off_text(C, d))
+
+    def held(self):
+        """the champion's lead that ended and is held for the owner's answer: dict(he, text) for the weekly digest; None: there is none"""
+        A = self.A; C = A.get('champion') or {}
+        if not A.get('on') or not isinstance(C.get('end'), dict): return None
+        return dict(he=f"הליבה עקבה אחרי {C.get('f')}", text=self._off_text(C, self._follow_dir(C)))
+
+    def act_dir(self, kind, args=None, lessons=None, routes=None):
+        """S2E second fix round (S2E-R3): the direction, now, of an act of the authority whose direction depends on the state ('split' in proposals.AUTO), asked again at the owner's click and when his
+        yes comes into force; None: the act has one direction only. Not known: a raise"""
+        A = self.A; a = args or {}
+        if kind == 'follow_off': C = A.get('champion') or {}; return self._follow_dir(C) if C else 'raise'
+        if kind == 'hv_variant': w = A.get('hv_variant'); return 'raise' if w and w != a.get('f') else 'lower'
+        if kind == 'cons_on': return self._cons_dir(routes)
+        if kind.startswith('lesson:'):
+            L = ((lessons.st.get('lessons') or {}) if lessons is not None else {}).get(kind.split(':', 1)[1]) or {}; return 'lower' if L.get('kind') == 'tighten' else 'raise'
+        return None
+
+    @staticmethod
+    def _cons_dir(routes):
+        """V8's conservative core only lowers V7's target; put in place of an experiment that runs the core it may be more than the experiment holds: a raise"""
+        f = (routes or {}).get('core_now')
+        try: return 'raise' if f and f() == 'experiment' else 'lower'
+        except Exception: return 'raise'
+
+    def recheck(self, kind, lessons=None, routes=None):
+        """S2E second fix round (S2E-R3): the row of an act whose direction depends on the state, corrected to the direction of now (its direction and its text). Returns the direction of now"""
+        p = (self.A.get('proposals') or {}).get(kind); d = self.act_dir(kind, p, lessons, routes)
+        if d is None or p is None: return d if d is not None else (p or {}).get('dir')
+        if kind == 'follow_off': self._off_row(self.A.get('champion') or {})
+        elif p.get('dir') != d:
+            p['dir'] = d
+            if kind == 'hv_variant': p['text'] = self._hv_text(p.get('f'), self.A.get('hv_variant'))
+            elif kind == 'cons_on': p['text'] = self._cons_text(d)
+            else: p['text'] = f"לקח {kind.split(':', 1)[1]}: הכיוון שלו השתנה, ועכשיו הוא {'מהדק (חל מיד אחרי אישור)' if d == 'lower' else 'מרחיב (בתוקף 24 שעות אחרי האישור)'}"
+        return d
+
+    @staticmethod
+    def _hv_text(hv, w):
+        return f"{hv} מועמד בלולאה: שהקציר האמיתי יקנה רק כשהשער שלו פתוח{f', במקום השער של {w}? (בתוקף 24 שעות אחרי האישור)' if w else '? הוא רק מוריד קניות'}"
+
+    @staticmethod
+    def _cons_text(d):
+        return 'V8 (ליבה שמרנית) מועמד בלולאה: להעביר את הליבה למצב השמרני? ' + ('הוא רק מקטין את החשיפה' if d == 'lower' else 'עכשיו רץ ניסוי בליבה, והמצב השמרני בא במקומו: זה יכול להעלות את החשיפה (בתוקף 24 שעות אחרי האישור)')
 
     def _do(self, kind, day, routes, f=None, yes=''):
         """S2E fix round: each act of _connect on real money, in one place: _connect does it by itself (or proposes it, _auto), apply() after the owner's yes. Returns its action, or None when
@@ -365,7 +480,7 @@ class Authority:
         """S2E fix round: does the reason for a proposed act of _connect still hold now (asked again when the owner's yes comes into force)? None, or why not"""
         A = self.A; C = A.get('champion') or {}; gone = 'הסיבה להצעה כבר לא מתקיימת'
         if kind == 'follow_step': return None if C and C.get('f') == a.get('f') and C['f'] in cand and int(C.get('step') or 0) + 1 == int(a.get('step') or 0) <= 3 and self._age(day, C.get('since')) >= 7 else gone
-        if kind == 'follow_off': return None if C and C.get('f') == a.get('f') and C['f'] not in cand else gone
+        if kind == 'follow_off': return None if C and C.get('f') == a.get('f') and C['f'] not in cand and int(C.get('off') or 0) >= OFF_DAYS else gone          # (S2E second fix round: a family that led again since is another end)
         if kind == 'cons_on': return None if 'v7v' in cand and not A.get('cons') else gone
         if kind == 'cons_off': return None if A.get('cons') and 'v7v' not in cand else gone
         if kind == 'gates_on': return None if 'alloc' in cand and not A.get('gates') else gone
@@ -379,6 +494,9 @@ class Authority:
         same idea still a candidate, the lesson still ready). The AI's authority is not here: its approval is the AI page's own request."""
         A = self.A; a = args or {}; day = day or time.strftime('%Y-%m-%d', time.gmtime(self.clock())); vv = self.loop.st.get('verdicts') or {}
         if not A.get('on'): return dict(ok=False, error='הסמכות כבויה, ולכן ההצעה לא הופעלה')
+        d_ = self.act_dir(kind, a, lessons, routes)          # S2E second fix round (S2E-R3): the direction of now, not the one the row had when it was made
+        if d_ == 'raise' and a.get('dir') == 'lower': return dict(ok=False, code='dir', dir='raise', error='בינתיים הפעולה הזו מעלה את החשיפה, ולכן היא לא חלה מיד')
+        if d_ is not None: a = dict(a, dir=d_)
         if A.get('frozen') and a.get('dir') != 'lower': return dict(ok=False, error='הסמכות קפואה: אין הגדלות עד שתשחרר בדף')          # (S2E fix round: a lowering act is allowed while frozen, as before)
         if kind == 'follow':
             C = A.get('champion'); r = dict(ok=True)
@@ -435,7 +553,7 @@ class Authority:
         C = A.get('champion'); ch = self.loop.champion() if hasattr(self.loop, 'champion') else None
         if C:
             if C['f'] in cand:
-                C['off'] = 0
+                C['off'] = 0; C.pop('end', None)
                 if not frozen and self._age(day, C['since']) >= 7 and int(C['step']) < 3 and (xa or C.get('approved')):
                     acts += self._auto('follow_step', 'raise', f"הליבה עוקבת אחרי {C['f']} (שלב {C['step']} מתוך 3) כבר שבוע והוא עדיין מועמד: לעלות לשלב {int(C['step']) + 1}? (בתוקף 24 שעות אחרי האישור)", do('follow_step'), props, f=C['f'], step=int(C['step']) + 1)
                 elif not frozen and int(C['step']) < 3 and not xa and not C.get('approved'):      # V0.11 (S0-21): a champion of V0.10 stays where it is until you approve its next steps
@@ -443,7 +561,13 @@ class Authority:
             else:
                 if first: C['off'] = int(C.get('off') or 0) + 1
                 if int(C.get('off') or 0) >= OFF_DAYS:
-                    d_ = self._follow_dir(C); acts += self._auto('follow_off', d_, f"{C['f']} כבר לא מועמד {C['off']} ימים: להחזיר את יעד הליבה ל-V7? {'זה מוריד את החשיפה עכשיו' if d_ == 'lower' else 'זה יכול להעלות את החשיפה, ולכן בתוקף 24 שעות אחרי האישור'}", do('follow_off'), props, f=C['f'])
+                    # S2E second fix round (S2E-R1): when its end waits for the owner it decides nothing from now on (champion_target, lead_end). One that is held already goes on waiting while
+                    # raise_by_owner is on, also in a moment when V7 is under its level: ended by itself then, the core would later rise with V7 above that level without his answer
+                    d_ = self._follow_dir(C); held_ = isinstance(C.get('end'), dict) and self._mode('raise') == 'on'
+                    if held_ or self._mode(d_) == 'on':
+                        self._ended(C); d_ = self._follow_dir(C); self._note('demote_wait' if d_ == 'lower' else 'raise_wait', 'הסמכות: ' + self._off_text(C, d_), 'follow_off')
+                        if d_ == 'lower' or not frozen: props['follow_off'] = dict(f=C['f'], text=self._off_text(C, d_), dir=d_)          # (frozen: nothing that raises is offered)
+                    else: acts += self._auto('follow_off', d_, self._off_text(C, d_), do('follow_off'), props, f=C['f'])
         elif ch and not frozen and not xa:             # V0.11 (S0-21): a proposal; the champion (approved=True) comes from apply()
             props['follow'] = dict(f=ch[0], t=round(ch[1], 2), text=f"{ch[0]} מועמד בלולאה (t={ch[1]:.2f} מול V7): לאשר שהליבה תעקוב אחריו? 25% מהדרך בשבוע הראשון, עד 25% שינוי ביום (בתוקף 24 שעות אחרי האישור)")
         elif ch and not frozen:
@@ -453,7 +577,7 @@ class Authority:
         # V8, the conservative core
         if routes.get('core_mode'):
             if 'v7v' in cand and not A.get('cons') and not frozen:
-                acts += self._auto('cons_on', 'lower', 'V8 (ליבה שמרנית) מועמד בלולאה: להעביר את הליבה למצב השמרני? הוא רק מקטין את החשיפה', do('cons_on'), props)
+                d_ = self._cons_dir(routes); acts += self._auto('cons_on', d_, self._cons_text(d_), do('cons_on'), props)          # (S2E second fix round: a raise while an experiment runs the core)
             elif A.get('cons') and 'v7v' in cand and self._mode('raise') == 'on': A['cons']['off'] = 0          # a candidate again: the days are counted from the start (a proposal says "for N days")
             elif A.get('cons') and 'v7v' not in cand:
                 if first: A['cons']['off'] = int(A['cons'].get('off') or 0) + 1
@@ -484,7 +608,7 @@ class Authority:
         hv = next((f for f in ('hv_h_dir4e', 'hv_h_dir4') if f in cand), None)
         if hv and not frozen and A.get('hv_variant') != hv:
             w_ = A.get('hv_variant')          # S2E fix round: the first gate only takes buys away (an AND); another gate in its place may let through what the first one stopped: a raise
-            acts += self._auto('hv_variant', 'raise' if w_ else 'lower', f"{hv} מועמד בלולאה: שהקציר האמיתי יקנה רק כשהשער שלו פתוח{f', במקום השער של {w_}? (בתוקף 24 שעות אחרי האישור)' if w_ else '? הוא רק מוריד קניות'}", do('hv_variant', hv), props, f=hv)
+            acts += self._auto('hv_variant', 'raise' if w_ else 'lower', self._hv_text(hv, w_), do('hv_variant', hv), props, f=hv)
         elif A.get('hv_variant') and A['hv_variant'] in cand and self._mode('raise') == 'on': A['hv_off'] = 0
         elif A.get('hv_variant') and A['hv_variant'] not in cand:
             if first: A['hv_off'] = int(A.get('hv_off') or 0) + 1
@@ -496,9 +620,17 @@ class Authority:
     def champion_target(self, v7_target, exposure_of, now=None):
         """the real core's target when a champion leads: V7's target moved step x (its exposure - V7's), at most 0.25 from the target the
         day before (as AUTH_SAFE.max_step of the AI brain); None when there is none, the authority is off or frozen, or no exposure is known
-        (S2E fix round: in the last two the lead may be held below V7, _lead_held)."""
+        (S2E fix round: in the last two the lead may be held below V7, _lead_held). S2E second fix round (S2E-R1): once its lead has ended (_ended) its exposure is not asked at all: lead_end"""
         A = self.A; C = A.get('champion')
-        if not A.get('on') or not C or v7_target is None: return None
+        if not A.get('on') or not C: return None
+        E = self._ended(C)
+        if E is not None:
+            if v7_target is not None: C['v7'] = round(float(v7_target), 4)
+            t = None if E.get('led') is False else lead_end(E, v7_target); self._off_row(C)
+            if t is None: return None
+            C['applied'] = round(float(t), 4); C['applied_day'] = time.strftime('%Y-%m-%d', time.gmtime(now if now is not None else self.clock())); C['base'] = C['applied']          # (a candidate again: its ramp starts from what the core holds)
+            return dict(target=round(float(t), 4), family=C['f'], step=int(C['step']), share=0., exposure=None, v7=None if v7_target is None else round(float(v7_target), 4), raw=round(float(t), 4), held=True, ended=True, level=E.get('level'), end=E)
+        if v7_target is None: return None
         ex = None if A.get('frozen') else exposure_of(C['f'])
         if ex is None: return self._lead_held(C, v7_target)
         steps = (.25, .5, 1.); share = steps[max(0, min(2, int(C['step']) - 1))]

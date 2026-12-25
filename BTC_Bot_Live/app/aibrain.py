@@ -14,6 +14,7 @@ Stages, so that money follows evidence:
 A model that has read about bitcoin's past cannot be tested fairly on that past, so the forward record is the only test it gets."""
 import json, os, re, time, threading, math, ipaddress
 import urllib.request, urllib.parse
+from authority import lead_end
 
 
 def _consent(kind, given):
@@ -480,8 +481,20 @@ class AIBrain:
         if v is not None and (not H or abs(H[-1][1] - round(float(v), 4)) > 1e-9 or now - H[-1][0] >= 3600): H.append([now, round(float(v), 4)])
         self.st['rt_hist'] = H[-400:]
 
+    def says(self):
+        """V0.11 stage 2 (S2E second fix round, S2E-R1): has the brain a decision that sets the real core's target now (authority on, and real_target's own conditions on the decision)? Its id, or
+        None. Changes nothing"""
+        A = dict(AUTH_SAFE, **(self.st['cfg'].get('auth_safety') or {})); d = (self.st.get('decisions') or [None])[-1]
+        if not self.st['authority'].get('on') or not d or (A['claude_only'] and d.get('source', 'claude') != 'claude'): return None
+        return None if A['stale'] and self.clock() > self._until(d, A) else d['id']
+
+    def _until(self, d, A):
+        """until when a decision holds: its own next decision time plus grace_h, and never longer than max_age_h"""
+        nh = min(int(self.st['cfg'].get('every_h', 24) or 24), int(d.get('next_h') or 24)); return float(d['t']) + min(nh * 3600 + A['grace_h'] * 3600, A['max_age_h'] * 3600)
+
     def real_target(self, base=None):
         """The core target and a decision id while the brain has authority, else None (V7 decides).
+        V0.11 stage 2 (S2E second fix round, S2E-R1): once the end of its authority is due (authority['end'], engine.ai_authority_end), no decision of the brain is read: authority.lead_end.
         9.9.2 (audit, stage 0.7), each part can be turned off in AUTH_SAFE:
           claude_only  only a decision made by Claude itself counts; the local brain, a local model and a pasted (relay) answer stay on
                        paper (9.9.1 let them inherit the authority, and the local fallback echoed the brain's own last target)
@@ -498,13 +511,18 @@ class AIBrain:
                        held back (V7 would be in force without the brain); 9.9.2 also slowed a move down, 90% -> 0% took 72 hours"""
         A = dict(AUTH_SAFE, **(self.st['cfg'].get('auth_safety') or {})); self.st['rt_why'] = None; now = self.clock()
         note_v7 = (lambda: self._rt_note(now, base)) if (A.get('gap_ref') and base is not None and A['max_step'] and A['max_step'] > 0) else (lambda: None)
+        E = self.st['authority'].get('end') if self.st['authority'].get('on') else None
+        if isinstance(E, dict):
+            if E.get('led') is False: self.st['rt_why'] = 'הסמכות של המוח מחכה לסיום, והוא לא הוביל את הליבה כשהגיע הזמן: הוא לא מחליט כלום'; note_v7(); return None
+            t = lead_end(E, base); self.st['rt_why'] = 'הסמכות של המוח מחכה לסיום: הוא לא מחליט יותר, והליבה מחזיקה את הנמוך מבין היעד של V7 והיעד האחרון שהוחל'
+            if t is None: return None
+            if base is not None and A['max_step'] and A['max_step'] > 0: self._rt_note(now, t)          # (a candidate again: its clamp starts from what the core holds)
+            return dict(target=round(float(t), 4), decision=f"end:{E.get('since')}:{t:.4f}", harvest=None, raw=round(float(t), 4), clamped=False, ended=True, level=E.get('level'), end=E)
         if not self.st['authority'].get('on') or not self.st['decisions']: note_v7(); return None
         d = self.st['decisions'][-1]
         if A['claude_only'] and d.get('source', 'claude') != 'claude': self.st['rt_why'] = f"ההחלטה האחרונה ממקור {d.get('source')}: V7 מחליט"; note_v7(); return None
         if A['stale']:
-            nh = min(int(self.st['cfg'].get('every_h', 24) or 24), int(d.get('next_h') or 24))
-            until = float(d['t']) + min(nh * 3600 + A['grace_h'] * 3600, A['max_age_h'] * 3600)
-            if now > until: self.st['rt_why'] = 'ההחלטה האחרונה של המוח ישנה: V7 מחליט'; note_v7(); return None
+            if now > self._until(d, A): self.st['rt_why'] = 'ההחלטה האחרונה של המוח ישנה: V7 מחליט'; note_v7(); return None
         raw = float(d['exposure']) if A['paper_conds'] else float(self.st['paper'].get('exposure', d['exposure']))
         did = d['id'] if A['paper_conds'] else (self.st.get('target_id') or d['id']); out = raw
         if A['max_step'] and A['max_step'] > 0:

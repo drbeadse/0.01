@@ -64,7 +64,7 @@
   "high", "hv_stop", "level", "limit", "limit_only", "lo", "lo_done", "lo_mid", "low", "mid", "mid0", "mid1", "mid_fill", "mid_src", "next_level",
   "open", "open_attempt", "open_confirm", "open_orders", "p_sl", "p_tp", "prune_entry_halts", "route_open", "sl", "sl_cid", "sl_rel", "sleeve_stop",
   "still_open", "stop", "stop_buys", "stop_k", "stop_limit", "stop_other", "stop_say", "stop_x", "t1", "tp", "tp_cid", "tp_rel", "tp_residual",
-  "twin_entry_always", "use_exchange_stop", "would_tp"],
+  "twin_entry_always", "use_exchange_stop", "would_tp", "x_buys"],
  "frac": ["bad_target", "core_target", "core_target_from", "dial", "dial_bad", "dial_checked", "dial_own", "dial_would", "exposure", "exposure_after", "fixed_targets", "ft", "glide_dial", "maker", "maker_known",
   "maker_measured", "max_exposure", "n_maker", "n_taker", "n_taker_verify", "no_target", "risk_dial", "slip", "slip_measured", "slip_src",
   "slo.plan_applied_target", "source_taker", "src_maker", "src_taker", "stale_target", "taker", "taker_measured", "target", "target_cut_resting",

@@ -135,6 +135,8 @@ import http.client, threading, re
 CLICK = E.CNSN.CLICK
 def mk_bot(name, usd=100., btc=0., budget=30.):          # a fresh executor (its own state folder emptied first: the engine's 'main' saved its halts there)
     import shutil; shutil.rmtree(f'{home}/state/live' if name == 'main' else f'{home}/state/live_{name}', ignore_errors=True)
+    # V0.11 stage 2 (S2E second fix round, S2E-R2): and the audit journal: a start with no books brings back from it what he last approved for the same account (tests/test_v011_s2e.py J1, J2), and this one is to be new
+    import auditlog as AL; os.path.exists(AL.jpath(home)) and os.remove(AL.jpath(home)); AL._TAIL.clear()
     b_ = E.LV.LiveBot(home, name=name, notify=lambda m: None, log=lambda *a: None)
     b_.st['mode'] = 'live'; b_.last_quote = dict(mid=70000., bid=69990., ask=70010.); b_.last_bal = {'USD': dict(total=usd, hold=0.), 'BTC': dict(total=btc, hold=0.)}
     b_.set_harvest(budget=budget); return b_
