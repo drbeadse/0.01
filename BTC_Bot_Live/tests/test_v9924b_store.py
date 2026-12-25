@@ -58,6 +58,16 @@ check('2e. frame() (rebuilt from the minute blocks, for analysis) gives the same
 t_a = int(B['t0'][500]); t_b = int(B['t0'][520]); Q = S.bars('10m', t_a, t_b); T = S.bars('10m', limit=7, tail=True); one = S.one('10m', int(B['cid'][500]))
 check('2f. a range read is [from, to) by the candle\'s open; tail gives the last ones in order; one() gives one candle', len(Q['cid']) == 20 and int(Q['t0'][0]) == t_a and int(Q['t0'][-1]) == int(B['t0'][519]) and np.array_equal(T['cid'], B['cid'][-7:]) and one['t0'] == t_a and one['o'] == B['o'][500])
 
+# V0.11: a gap longer than a 30-day block, and windows that begin inside it (found by the V0.12 research; the real history has no such gap)
+SG = HS.Store(os.path.join(tmp, 'g', 'btc.sqlite')); eg = np.r_[np.arange(1440 * 3), 1440 * 80 + np.arange(1440 * 3)].astype(np.int64) + D0 * 1440; cg = np.round(30000. + np.cumsum(rng.normal(0, 5, len(eg))), 2)
+SG.ingest(eg, cg, cg + 1., cg - 1., cg, np.ones(len(eg)), 'test'); SG.derive(full=True); bad_ = []; lead_ = 0
+for d_ in (None, D0, D0 + 20, D0 + 40, D0 + 70, D0 + 80):
+    a_ = ((D0 if d_ is None else d_) // HS.STEP_DAYS) * HS.STEP_DAYS
+    for nm in HS.LOW:                                                        # days are read from the rows, from the day itself; the frames under a day from the 30-day block on
+        X = SG.frame(nm, day0=d_, done_only=False); Y = SG.bars(nm, (a_ if nm != '1d' or d_ is None else d_) * 1440, None, limit=None); lead_ += int(len(X['n']) > 0 and X['n'][0] == 0)
+        if not all(np.array_equal(X[k], Y[k]) for k in HS.COLS): bad_.append((nm, d_, len(X['cid']), len(Y['cid'])))
+check('2g. a window that begins inside a gap longer than a block holds the empty candles before its first minute too: frame() equals the stored rows in every frame', not bad_ and lead_ > 0, (len(bad_), bad_[:3], lead_))
+
 # ---------------------------------------------------------------- 3. an update == a full build; a cut build resumes
 P2 = os.path.join(tmp, 'b', 'btc.sqlite'); S2 = HS.Store(P2); cut = int(np.searchsorted(em, (D0 + 22) * 1440 + 300)); S2.ingest(em[:cut], o[:cut], h[:cut], l[:cut], c[:cut], v[:cut], 'test'); S2.derive(full=True)
 S2.ingest(em[cut:], o[cut:], h[cut:], l[cut:], c[cut:], v[cut:], 'test'); d2 = S2.derive(); rows = lambda s: s.con().execute('SELECT * FROM bar ORDER BY tf, cid').fetchall()

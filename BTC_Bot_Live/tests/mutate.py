@@ -29,6 +29,7 @@ MUT = [
     ('arena.py', "            if g.get('kind') in M.kinds() and not (", "            if True or not (", 'test_v9922.py', 'הצעה מסוג לא קיים נכנסת לזירה'),
     # 9.9.24: the measuring order, the store, the candle's inside, the lessons loop, the stamp and the unified snapshot
     ('tf28.py', "return ((em // 1440 + 3) // 7) // N ", "return ((em // 1440) // 7) // N ", 'test_v9924a_tf28.py', 'שבוע בלי ההזזה ליום שני'),
+    ('histstore.py', "pc = None if name == '1m' else self._close_before(a) ", "pc = None ", 'test_v9924b_store.py', 'חלון שמתחיל בתוך חור ארוך בהיסטוריה מאבד את הנרות הריקים שלפני הדקה הראשונה'),
     ('histstore.py', "    if sha is not None and hashlib.sha256(raw).hexdigest() != sha: raise", "    if False: raise", 'test_v9924b_store.py', 'יום שהשתנה בדיסק לא מתגלה'),
     ('candlex.py', "first = '?' if tie else ('high' if ih < il else 'low')", "first = '?' if tie else ('high' if c < o else 'low')", 'test_v9924c_candlex.py', 'הקצה הראשון מונח מצבע הנר'),
     ('measure.py', "        for i in range(b - 1, a - 1, -1):\n            while j >= 0 and pos[j] == i:", "        for i in range(b - 1, a - 1, -1):\n            if mh[i] > hi: hi = mh[i]\n            while j >= 0 and pos[j] == i:", 'test_v9924d_measure.py', 'היעד נספר בדקת המילוי עצמה'),

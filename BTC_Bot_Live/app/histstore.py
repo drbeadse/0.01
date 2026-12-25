@@ -279,6 +279,12 @@ class Store:
         name = TF.name_of(name); r = self.con().execute(f'SELECT {",".join(COLS)} FROM bar WHERE tf=? AND cid=?', (TF.CODE[name], int(cid))).fetchone()
         return None if r is None else dict(zip(COLS, r))
 
+    def _close_before(self, day):
+        """the close of the last minute stored before this day (None when the history begins there)"""
+        r = self.con().execute('SELECT MAX(day) FROM m1day WHERE day<?', (int(day),)).fetchone()
+        if r is None or r[0] is None: return None
+        c = self.m1(int(r[0]), int(r[0]) + 1)['c']; return float(c[-1]) if len(c) else None
+
     def frame(self, name, day0=None, day1=None, done_only=True, cols=None):
         """one frame as arrays for analysis, rebuilt from the minute blocks in numpy (never a bulk read of rows): the same candles as
         the rows, block by block so that a 4 GB machine holds one block of minutes at a time. day0/day1 are widened to whole blocks."""
@@ -287,7 +293,8 @@ class Store:
         last = self.last_min()
         if name in HIGH or name == '1d':
             r = self.bars(name, None if day0 is None else int(day0) * 1440, None if day1 is None else int(day1) * 1440, limit=None, done_only=done_only); return {k: r[k] for k in keep}
-        a = (int(sp['day0'] if day0 is None else max(day0, sp['day0'])) // STEP_DAYS) * STEP_DAYS; b = int(sp['day1'] + 1 if day1 is None else min(day1, sp['day1'] + 1)); x = a; parts = []; pc = None
+        a = (int(sp['day0'] if day0 is None else max(day0, sp['day0'])) // STEP_DAYS) * STEP_DAYS; b = int(sp['day1'] + 1 if day1 is None else min(day1, sp['day1'] + 1)); x = a; parts = []
+        pc = None if name == '1m' else self._close_before(a)                   # V0.11: a window that begins inside a long gap keeps the empty candles before its first minute, as the rows do
         while x < b:
             y = min((x // BLOCK_DAYS + 1) * BLOCK_DAYS, b); M = self.m1(x, y); end_min = min(y * 1440, last + 1) - 1
             if name == '1m': r = TF.minute_rows(M['em'], M['o'], M['h'], M['l'], M['c'], M['vs'], M['flag'])
