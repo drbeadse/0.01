@@ -396,7 +396,7 @@ def fx8():
         s = 0.
         for i in range(k): s += np.sqrt(i * 1.)
         return s
-    burn(10); K = [50_000_000]; t0 = time.time(); burn(K[0]); d = time.time() - t0; K[0] = max(1_000_000, int(K[0] * .7 / max(d, 1e-3)))
+    burn(10); K = [50_000_000]; t0 = time.thread_time(); burn(K[0]); d = time.thread_time() - t0; K[0] = max(1_000_000, int(K[0] * .7 / max(d, 1e-3)))
     gate('idle'); M = HLT.LagMonitor(every=.1).start(); time.sleep(.5); durs = []
     def rfn():
         for _ in range(3): t_ = time.time(); burn(K[0]); durs.append(time.time() - t_)

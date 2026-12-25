@@ -27,7 +27,20 @@ import sys, os, json, time, math, shutil, tempfile, subprocess, threading, gzip,
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 HERE = os.path.dirname(os.path.abspath(__file__)); PKG = os.path.dirname(HERE)
-PORT = int(os.environ.get('V009UI_PORT') or 8811); RP, CP, WP = PORT + 100, PORT + 200, PORT + 300
+def base_port():
+    """8811 as before; another base when one of its ports is taken (a second copy of this file runs on the same computer). A fifth port, base + 400, stays taken until this copy ends, so a copy that
+    starts a few seconds later does not choose the same base before the four are in use"""
+    import socket
+    for b_ in [8811] + [8811 + 7 * k for k in range(1, 14)]:
+        k_ = socket.socket()
+        try:
+            k_.bind(('127.0.0.1', b_ + 400)); k_.listen(1)
+            for p_ in (b_, b_ + 100, b_ + 200, b_ + 300):
+                with socket.socket() as s_: s_.bind(('127.0.0.1', p_))
+            base_port.held = k_; return b_
+        except OSError: k_.close()
+    return 8811
+PORT = int(os.environ.get('V009UI_PORT') or base_port()); RP, CP, WP = PORT + 100, PORT + 200, PORT + 300
 T_START = time.time()
 fails = []
 def check(name, cond, info=''):
