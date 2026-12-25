@@ -1,0 +1,23 @@
+{
+ "passed": true,
+ "departs": false,
+ "rule": "both windows, confirmed by hourly returns",
+ "five_minutes_per_window": {
+  "S1i": true,
+  "S2": true
+ },
+ "by_reading": {
+  "both windows, confirmed by hourly returns": false,
+  "both windows": true,
+  "both windows, hourly returns": false,
+  "any window": true,
+  "both windows, random signs": true
+ },
+ "dx_pd_departs": true,
+ "structural_support": "by DX-PD alone, not confirmed by DX-ST",
+ "label": "structural support: by DX-PD alone, not confirmed by DX-ST",
+ "roll_bounce_bp_to_each_side": {
+  "S1i": 2.987619314,
+  "S2": 0.686246426
+ }
+}

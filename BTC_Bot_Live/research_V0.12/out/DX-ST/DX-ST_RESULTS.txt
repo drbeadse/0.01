@@ -1,0 +1,50 @@
+DX-ST: one joint test of the random walk over horizons from 15 minutes to a week. It decides nothing and creates no rule; with DX-PD it labels CMR.
+Bitstamp minutes 2018-01-01..2025-12-08, windows S1i (2018-2021) and S2 (2022 to 2025-12-08); S3 (from 2025-12-09) was not read
+
+Label for CMR: structural support: by DX-PD alone, not confirmed by DX-ST. DX-ST does not depart, DX-PD departs. No arm of CMR passed, so the label changes no result.
+  Departs by the registered statistic alone (DX-ST, returns of 5 minutes): S1i yes (p = 0.0020), S2 yes (p = 0.0010). By steps of 5 minutes alone (DX-PD): S1i yes, S2 yes.
+  How strict: on synthetic worlds of the same length one of the two departs in 0 of 420 without structure (a bounce between bid and ask of up to 3 bp to each side among them, in worlds whose volatility does not cluster within the day; where it does, 2 to 3 bp can be enough for DX-PD; of a volatility that rises after falls only a weak one, so the 0 covers weak leverage only), and with a planted structure in 20 of 20 (a part of the moves, 0.5% of the minute variance, that turns back with a half-life of 30 minutes); 20 of 20 (the same with 2% and 2 hours); 3 of 20 (a trend for 6 hours at a time that adds 2% to each minute's move); 20 of 20 (the same with 5%). A small study: 20 to 200 worlds of a kind without structure, 20 of a planted kind, each world with at most 199 random paths or draws of a kind (19 for steps of 5 minutes in 100 of the 420 worlds); the run itself uses 2,000.
+  DX-PD departs alone. Two causes without any structure to trade on could do that, and DX-ST's rule departed for neither: in 0 of 64 synthetic worlds of the first (5 or 8 bp to each side in both windows) and in 0 of 119 of the second (41 of them from day to day only):
+  a bounce between bid and ask could do this without any structure; Roll's estimate of it, to each side: S1i 2.99 bp, S2 0.69 bp, read from the prices; too low when the side of the last trade tends to persist, so it is no upper limit (synthetic worlds without structure in which DX-PD's rule departs, by the bounce to each side: where the volatility changes from day to day only, 3 bp in both windows 0 of 30, in a repeat 2 of 16; 1 bp with 8 bp 0 of 40; 3 bp with 8 bp 5 of 40; 5 bp in both 5 of 8; 8 bp in both 8 of 8; 5 bp with half of the sides kept 9 of 20; 8 bp with 65% kept 20 of 20; where it also clusters within the day, 3 bp in both 8 of 8; 2.5 bp 6 of 6; 2 bp 2 of 8; 1.5 bp 0 of 6; 1 bp with 8 bp 0 of 6; 3 bp when the bounce grows with the volatility 0 of 8, with its square root 0 of 6; which kind of volatility the prices read here have is not measured).
+  a volatility that rises after falls within the day could do this without any structure as well; the correlation of an hour's return (its signed root) with the change of the log realized variance to the next hour: S1i -0.029, S2 -0.023; with the level of the log realized variance of that next hour: S1i -0.046, S2 -0.032 (pairs of hours: S1i 35056, S2 34500); a value near zero does not rule this cause out.
+    What these two numbers read in synthetic worlds, by the correlation between a minute's fall and the next shock of the volatility: the change reads -0.07 at 0.3, -0.10 at 0.4 and -0.13 at 0.5 when a rise of the volatility has a half-life of 2.3 hours; when it fades within the hour the change reads near zero (35 minutes, 0.5: 0.00 to -0.04) or positive (10 minutes, 0.5: +0.12 to +0.15), although the rule departs there; the level reads at 0.5 -0.02 to -0.05 with a half-life of 10 minutes, -0.11 to -0.16 with 35 minutes, -0.13 to -0.16 with 2.3 hours and -0.07 to -0.10 with 11.5 hours (7 to 11 worlds each), and -0.015 to +0.017 without such a rise (93 worlds, 61 of them with a bounce); no limit either way: the worlds are synthetic.
+    Synthetic worlds without structure in which DX-PD's rule departs, by strength: a correlation of 0.3 between a minute's fall and the next shock of the volatility: 0 or 1 of 12, depending on the random signs; 0.4: 8 of 12; 0.5: 12 of 12, all three with a half-life of the volatility of 2.3 hours; with 35 minutes 0.3: 2 of 6, 0.5: 6 of 6; with 10 minutes 0.5: 3 of 3; from day to day only, 0.4: 0 of 31, 0.7: 0 of 10; within the day and from day to day, 0.15 and 0.3: 0 of 14, 0.3 and 0.5: 1 of 20, 0.5 and 0.7: 8 of 8.
+
+DX-ST does not depart from a random walk (rule: p at most 0.05 in S1i and in S2, from returns of 5 minutes over 15m to 1w and also from returns of 1 hour over 4h to 1w).
+  How strict: on synthetic worlds of the same length the rule departs in 0 of 430 without structure (a bounce between bid and ask of up to 3 bp to each side among them, in worlds whose volatility does not cluster within the day; where it does, DX-ST's rule departed in 0 of 40 with a bounce of 1 to 8 bp; of a volatility that rises after falls only a weak one, so the 0 covers weak leverage only), and with a planted structure in 17 of 20 (a part of the moves, 0.5% of the minute variance, that turns back with a half-life of 30 minutes); 20 of 20 (the same with 2% and 2 hours); 3 of 20 (a trend for 6 hours at a time that adds 2% to each minute's move); 20 of 20 (the same with 5%). A small study: 20 to 200 worlds of a kind without structure, 20 of a planted kind, each world with at most 99 draws from returns of 5 minutes and 199 from hourly ones; the run itself uses 2,000.
+  S1i: largest |z| 4.42 at 4h, variance ratio 0.8280: the moves partly turn back (below 1); p = 0.0020
+  S2: largest |z| 5.04 at 15m, variance ratio 0.9682: the moves partly turn back (below 1); p = 0.0010
+  returns of 1 hour over 4h, 1d and 1w: p = 0.0265 in S1i and 0.5727 in S2.
+  Returns of 5 minutes depart and returns of 1 hour do not: the bounce between bid and ask can be all of it.
+
+A variance ratio of 1 is a random walk. Below 1, part of a move is given back within the horizon; above 1, part of it goes on. The size of the ratio, not the p-value, says how much:
+with about 420,000 returns in a window a ratio that differs from 1 by one or two percent at a short horizon can already be significant, and the bounce between bid and ask alone makes the
+ratios from 5-minute returns smaller than 1: at 15m by about 0.3 percent for 1 bp to each side (rarely enough to depart), by about 3 percent for 3 bp (always enough).
+
+window returns horizon variance ratio       z  p alone p alone, signs
+S1i         5m     15m         0.9543   -4.05   0.0005         0.0005
+S1i         5m      1h         0.9008   -4.09   0.0015         0.0005
+S1i         5m      4h         0.8280   -4.42   0.0010         0.0005
+S1i         5m      1d         0.8293   -2.44   0.0235         0.0145
+S1i         5m      1w         0.8080   -1.39   0.1409         0.1479
+S1i         1h      4h         0.9215   -2.62   0.0075
+S1i         1h      1d         0.9305   -0.96   0.3203
+S1i         1h      1w         0.9062   -0.65   0.4838
+S2          5m     15m         0.9682   -5.04   0.0005         0.0005
+S2          5m      1h         0.9581   -3.00   0.0010         0.0030
+S2          5m      4h         0.9434   -2.25   0.0235         0.0215
+S2          5m      1d         0.9553   -0.87   0.3698         0.3618
+S2          5m      1w         1.0076    0.07   0.9445         0.9460
+S2          1h      4h         0.9789   -1.07   0.2854
+S2          1h      1d         0.9929   -0.15   0.8876
+S2          1h      1w         1.0450    0.41   0.6782
+
+Readings of "departs" (the first is the rule):
+reading                                          p departs rule
+both windows, confirmed by hourly returns   0.5727      no   p at most 0.05 in S1i and in S2, from returns of 5 minutes over 15m to 1w and also from returns of 1 hour over 4h to 1w
+both windows                                0.0020     yes   p at most 0.05 in S1i and in S2: the registered statistic alone, returns of 5 minutes over 15m, 1h, 4h, 1d and 1w
+both windows, hourly returns                0.5727      no   p at most 0.05 in S1i and in S2 from returns of 1 hour over 4h, 1d and 1w alone: hardly touched by the bounce between bid and ask
+any window                                  0.0020     yes   the registered statistic, the largest |z| over the horizons and both windows, p at most 0.05
+both windows, random signs                  0.0025     yes   the registered statistic in S1i and in S2, the returns times +1 or -1 instead of N(0, 1)
+
+2000 draws per window and kind of weights. Minutes missing in the store: 0; minutes without a trade from 2018 on: 107060.

@@ -1,0 +1,17 @@
+[
+ {
+  "id": "D-V12-DX-ST-1",
+  "what": "'departs' = p at most 0.05 in S1i and in S2, from returns of 5 minutes over 15m to 1w and also from returns of 1 hour over 4h to 1w (wild-bootstrap p of the largest |z|); the other readings, the registered statistic alone among them, are printed",
+  "why": "the text gives no level and no rule for the two windows, and a bounce between bid and ask of 3 bp to each side makes the statistic from 5-minute returns depart on a pure random walk (30 of 30 synthetic worlds) and hourly returns not (0 of 30); fixed before the run"
+ },
+ {
+  "id": "D-V12-DX-ST-2",
+  "what": "DX-PD is a condition of this batch",
+  "why": "the label for CMR needs both entries, and the run order (section 1 and the entry RUN-R of section 16) puts DX-PD first"
+ },
+ {
+  "id": "D-V12-DX-ST-3",
+  "what": "one key that the plan of 2.9 does not list: 'DX-ST other readings' (the other forms of the rule for the label; Roll's estimate of the bounce between bid and ask)",
+  "why": "other readings of the text are printed and therefore counted (G8); the family is descriptive and has no bar, so nothing else moves"
+ }
+]

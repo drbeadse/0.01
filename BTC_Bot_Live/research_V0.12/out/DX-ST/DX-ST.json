@@ -1,0 +1,121 @@
+{
+ "rule": "both windows, confirmed by hourly returns",
+ "departs": false,
+ "p": {
+  "normal": [
+   0.0019990005,
+   0.0009995002499
+  ],
+  "signs": [
+   0.002498750625,
+   0.001499250375
+  ],
+  "hourly": [
+   0.02648675662,
+   0.5727136432
+  ]
+ },
+ "any_window": 0.0019990005,
+ "readings": {
+  "both windows, confirmed by hourly returns": {
+   "rule": "p at most 0.05 in S1i and in S2, from returns of 5 minutes over 15m to 1w and also from returns of 1 hour over 4h to 1w",
+   "p": 0.5727136432,
+   "departs": false
+  },
+  "both windows": {
+   "rule": "p at most 0.05 in S1i and in S2: the registered statistic alone, returns of 5 minutes over 15m, 1h, 4h, 1d and 1w",
+   "p": 0.0019990005,
+   "departs": true
+  },
+  "both windows, hourly returns": {
+   "rule": "p at most 0.05 in S1i and in S2 from returns of 1 hour over 4h, 1d and 1w alone: hardly touched by the bounce between bid and ask",
+   "p": 0.5727136432,
+   "departs": false
+  },
+  "any window": {
+   "rule": "the registered statistic, the largest |z| over the horizons and both windows, p at most 0.05",
+   "p": 0.0019990005,
+   "departs": true
+  },
+  "both windows, random signs": {
+   "rule": "the registered statistic in S1i and in S2, the returns times +1 or -1 instead of N(0, 1)",
+   "p": 0.002498750625,
+   "departs": true
+  }
+ },
+ "windows": {
+  "S1i": {
+   "returns": 420768,
+   "variance_ratio": [
+    0.9542755005,
+    0.9008112427,
+    0.8279671774,
+    0.8293289413,
+    0.8080226952
+   ],
+   "z": [
+    -4.049626314,
+    -4.088357003,
+    -4.416271436,
+    -2.44014237,
+    -1.385462556
+   ],
+   "max_abs_z": 4.416271436,
+   "critical_5pct": 2.618773353,
+   "critical_5pct_random_signs": 2.49956544,
+   "hourly": {
+    "variance_ratio": [
+     0.9215022863,
+     0.9305464951,
+     0.9062277889
+    ],
+    "z": [
+     -2.619796679,
+     -0.9607301988,
+     -0.6548813237
+    ],
+    "critical_5pct": 2.307380819
+   }
+  },
+  "S2": {
+   "returns": 414144,
+   "variance_ratio": [
+    0.9682114686,
+    0.9581499001,
+    0.9433707796,
+    0.9552923723,
+    1.007604385
+   ],
+   "z": [
+    -5.036830828,
+    -2.99734146,
+    -2.248126507,
+    -0.8705880229,
+    0.06690919097
+   ],
+   "max_abs_z": 5.036830828,
+   "critical_5pct": 2.537870605,
+   "critical_5pct_random_signs": 2.545014753,
+   "hourly": {
+    "variance_ratio": [
+     0.9789311903,
+     0.9928510705,
+     1.044998123
+    ],
+    "z": [
+     -1.068329073,
+     -0.1473335411,
+     0.405401354
+    ],
+    "critical_5pct": 2.376548385
+   }
+  }
+ },
+ "dx_pd_departs": true,
+ "structural_support": "by DX-PD alone, not confirmed by DX-ST",
+ "label": "structural support: by DX-PD alone, not confirmed by DX-ST",
+ "roll_bounce_bp_to_each_side": {
+  "S1i": 2.987619314,
+  "S2": 0.686246426
+ }
+}

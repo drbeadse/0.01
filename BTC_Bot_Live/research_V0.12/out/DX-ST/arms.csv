@@ -1,0 +1,3 @@
+arm,family,name,kind,block,status,t,n,note,retest_of,seen,key
+DX-ST,descriptive,DX-ST joint random-walk test over horizons: Chow-Denning with a wild bootstrap,test,11,ran,5.036830828,834912,"descriptive: no alpha, no source, no rule; does not depart (both windows, confirmed by hourly returns)",,,6580965b9575581084162c1b402e4730c34e9ac6e8dc0ba5d0bd6ed53d7e547f
+DX-ST other readings,descriptive,"DX-ST other readings: the other forms of the rule for the label, the bounce by Roll",variant,11,ran,,,"reading; not in the plan of 2.9 (D-V12-DX-ST-3); descriptive: both windows, any window, both windows, random signs depart",,,64f1fc3cdee12b89411ac6f3d2e684d966d53bad62ec892f221cacab98071ad0
