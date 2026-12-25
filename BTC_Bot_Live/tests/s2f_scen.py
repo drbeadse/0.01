@@ -60,6 +60,7 @@ def research(root=os.path.join(here, '..', 'research_V0.11', 'out')):
         if len(q) == 8 and q[0] in ('10', '25', '50') and q[5].endswith('%'): o.update({f'glide {q[0]} median': _num(q[1]), f'glide {q[0]} p10': _num(q[2]), f'glide {q[0]} wins': _num(q[5])})
     D3 = rd('D3', 'RESULTS_D3.md'); r = next(q for q in tb(D3) if q[:3] == [cap, '2%', '100%'] and q[5].endswith('%')); o['venue single'] = _num(r[5]); o['venue split'] = _num(r[10])
     y = re.search(r'the split pays in (\d+) of (\d+) rows, all at p (\d)%/LGD 100%.*?about (\d) points \(([\d.]+)-[\d.]+ in the bootstrap without failures, [\d.]+-([\d.]+) on', D3); o.update({'venue ' + q: float(v) for q, v in zip(('pays', 'of', 'haz', 'cost', 'cost_lo', 'cost_hi'), y.groups())})
+    y = re.search(r'In the 2022-start sensitivity [^\n]*?the split pays in (\d+)/(\d+) rows at ' + cap + r' USD, (\d+)/\2 rows at 1000 USD \(p ' + y.group(3) + '%/LGD 100%', D3); o.update({'venue ' + q: float(v) for q, v in zip(('s2_small', 's2_of', 's2_big'), y.groups())})
     P = json.load(open(os.path.join(root, 'B7', 'B7.json')))['B7.5_fix2']['4h']['pooled']
     for k in ('S1', 'S2'): o.update({f'band {k} n': P[k]['n'], f'band {k} is_pid': P[k]['pid']['is_mean'], f'band {k} is_r53': P[k]['r53']['is_mean'], f'band {k} pmm': P[k]['pid']['p_miss_after_miss']})
     return {k: round(float(v), 6) for k, v in o.items()}

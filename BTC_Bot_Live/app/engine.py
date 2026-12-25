@@ -1249,14 +1249,54 @@ def news_loop():
         except Exception: log('news',traceback.format_exc()[-300:])
         time.sleep(max(600.,float((conf.get('news') or {}).get('every_s',3600))))
 UEV=EVT.UserEvents(HOME); FMC={'t':0,'view':None,'key':None}; EVC={'day':None,'clock':None}; P9.oc_fn=lambda: onchain_live()
-def glide_plan():
-    """V0.11 stage 2 (S2F, D1.4): the owner's monthly deposit plan in dollars: what the risk page kept (state/glide.json, private), else config.json's
-    monthly_deposit (0 there = not set). None = not set, or a file that cannot be read (never replaced by the other source: it could be higher)"""
-    p_=f'{HOME}/state/glide.json'
+GCX={}
+def _by_mtime(key_,p_,fn_):
+    """one derived number of a file, computed again only when the file changed"""
     try:
-        if os.path.exists(p_): v_=float(json.load(open(p_,encoding='utf-8'))['monthly_deposit']); return v_ if 0<=v_<=1e6 else None
-        v_=float(conf.get('monthly_deposit') or 0); return v_ if 0<v_<=1e6 else None
-    except Exception as e_: print('glide plan:',type(e_).__name__); return None
+        s_=os.stat(p_); k_=(s_.st_mtime_ns,s_.st_size)
+        if (GCX.get(key_) or (None,))[0]!=k_: GCX[key_]=(k_,fn_(p_))
+        return GCX[key_][1]
+    except Exception: return None
+def glide_hash(v_):
+    """V0.11 stage 2, S2F fix round (T4): the deposit plan as the manifest and the approval records hold it: a hash with this install's own salt (state/privacy_salt.txt, which
+    no export carries), so nobody can try amounts against it. Never the amount"""
+    return 'gp_'+hashlib.sha256(f'{PRV.salt()}|glide|{float(v_):.2f}'.encode()).hexdigest()[:32]
+def glide_approved():
+    """the hash of the last deposit plan the owner stored on the page (its approval record), or None"""
+    return _by_mtime('glide_ok',f'{HOME}/state/approvals.jsonl',lambda p_: next((str((r_.get('limits') or {}).get('plan')) for r_ in reversed(ALG.approvals(HOME,10**9)) if isinstance(r_,dict) and r_.get('kind')=='glide_plan'),None))
+def glide_plan_state():
+    """V0.11 stage 2 (S2F, D1.4): the owner's monthly deposit plan in dollars: what the risk page kept (state/glide.json, private), else config.json's monthly_deposit
+    (0 there = not set). dict(v: the plan that rules, or None; why: no_plan, plan_unreadable (a file that cannot be read is never replaced by the other source: it could be
+    higher) or plan_unapproved; found: the amount that was found; hash; file: the page's file is there).
+    S2F fix round (D1.4 'a change goes through the manifest and approvals'): only the plan the owner stored on the page counts. One that was written by hand, into
+    state/glide.json or config.json, is a plan that is not known: the glide stays at its last value until it is stored on the page"""
+    p_=f'{HOME}/state/glide.json'; o_=dict(v=None,why='no_plan',found=None,hash=None,file=os.path.exists(p_))
+    try:
+        x_=json.load(open(p_,encoding='utf-8'))['monthly_deposit'] if o_['file'] else conf.get('monthly_deposit') or 0
+        if isinstance(x_,bool): raise ValueError('bool')
+        v_=float(x_)
+        if not 0<=v_<=1e6: raise ValueError('range')
+    except Exception as e_: print('glide plan:',type(e_).__name__); return dict(o_,why='plan_unreadable',hash='unreadable')
+    if not o_['file'] and v_==0: return o_
+    h_=glide_hash(v_); ok_=h_==glide_approved(); return dict(o_,v=v_ if ok_ else None,why=None if ok_ else 'plan_unapproved',found=v_,hash=h_)
+def glide_plan():
+    """the deposit plan that rules (glide_plan_state), or None"""
+    return glide_plan_state()['v']
+def _glide_cfg(c_):
+    """the plan as the main account's executor gets it: the amount, and why there is none"""
+    s_=glide_plan_state(); c_['glide_monthly']=s_['v']
+    if s_['why']: c_['glide_plan_why']=s_['why']
+    else: c_.pop('glide_plan_why',None)
+    return c_
+def eng_part(plan=None,running=False):
+    """the engine's part of the manifest: policy.subset_engine and, S2F fix round, the hash of the deposit plan, once there is a stored plan or the glide is not off.
+    running: the plan that is there now. Else what a click of the owner approves: the plan he stored last (or `plan`, the hash he stores now), so that a click on
+    another setting never approves a plan that was written by hand"""
+    d_=POL.subset_engine(conf); s_=glide_plan_state()
+    if s_['file'] or EN('glide')!='off':
+        h_=s_['hash'] if running else plan or glide_approved()
+        if h_: d_['glide_plan']=h_
+    return d_
 def acct_cfg(name):
     """An account's executor settings: config.json's "live" section, then the account's own settings from the page."""
     c=json.loads(json.dumps(conf.get('live') or {}))
@@ -1265,7 +1305,7 @@ def acct_cfg(name):
         else: c[k_]=v_
     c['enforce']=dict(conf.get('enforce') or {})          # V0.11 stage 1 (MB1A): the executor reads the enforce section too
     c['move_policy']=dict(conf.get('move_policy') or {})  # V0.11 stage 1 (P58): and the minimum-move policy
-    if name=='main': c['glide_monthly']=glide_plan()      # V0.11 stage 2 (S2F, D1.4): the owner's deposit plan (None: not set); the deposits go to the main account
+    if name=='main': _glide_cfg(c)      # V0.11 stage 2 (S2F, D1.4): the owner's deposit plan (None: not set, not readable or not approved); the deposits go to the main account
     return c
 def notify_for(label,main):
     if main: return live_notify
@@ -2525,63 +2565,79 @@ def modules_api(acct=None):
     return dict(ok=True,acct=n_,accts=[dict(name=k_,label=getattr(x_,'label',k_)) for k_,x_ in list(ACCTS.items())],modules=b_.modules_view(),twin=TWL.view(n_),proposals=P_,proposals_error=pe_,gov=dict(on=gov_delay_on(),delay_h=float(cfgv('governance','delay_h',24)),pending=G_),
                 note='כל מסלול עובר בין כסף אמיתי לצל בלחיצה שלך. לצל: מיד. חזרה לכסף אמיתי: 24 שעות אחרי האישור, וניתן לביטול. '+modules_auto_he(b_))
 # ---- V0.11 stage 2, batch S2F: the goal and expectation cards (goalcards.py) and the glide dial's deposit plan (D1.4)
-def glide_store(v_):
-    """the plan is kept (state/glide.json, private: no export, log or public view carries the amount) and the main account gets it at once"""
+def glide_store(v_,via='page'):
+    """the plan is kept (state/glide.json, private: no export, log or public view carries the amount) with its approval record (T4, auditlog.approve_part: the hash
+    of the plan, never the amount), and the main account gets it at once. A plan whose approval cannot be written is not kept: the file goes back to what it was.
+    Where the amount is: this file, config.json's monthly_deposit when it was typed there, and, while a higher plan waits its 24 hours, the request in
+    state/governance.json; all of them on this computer only, and every export masks them. No message, log line, title or override row holds it"""
     try: v_=round(float(v_),2)
     except (TypeError,ValueError): return dict(ok=False,code='bad_type',error='סכום לא תקין')
     if not 0<=v_<=1e6: return dict(ok=False,code='bad_value',error='סכום מחוץ לטווח (0 עד מיליון דולר בחודש)')
-    try: os.makedirs(f'{HOME}/state',exist_ok=True); wjson(f'{HOME}/state/glide.json',dict(monthly_deposit=v_,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())))
+    p_=f'{HOME}/state/glide.json'; h_=glide_hash(v_)
+    try: was_=open(p_,'rb').read() if os.path.exists(p_) else None
+    except OSError: was_=None
+    try: os.makedirs(f'{HOME}/state',exist_ok=True); wjson(p_,dict(monthly_deposit=v_,t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())))
     except Exception as e_: return dict(ok=False,code='not_saved',error=f'התוכנית לא נשמרה ({type(e_).__name__})')
+    try: r_=ALG.approve_part(HOME,'engine',eng_part(plan=h_),'glide_plan',route='engine',limits=dict(plan=h_),by='user',via=via)
+    except Exception as e_: r_=dict(ok=False,error=type(e_).__name__)
+    if not r_.get('ok'):
+        try:
+            if was_ is None: os.remove(p_)
+            else: open(p_,'wb').write(was_)
+        except OSError: pass
+        return dict(ok=False,code='not_saved',error=f"התוכנית לא נשמרה: האישור שלה לא נרשם ({r_.get('error')})")
     b_=ACCTS.get('main') or LVB
-    if b_ is not None: b_.cfg['glide_monthly']=glide_plan()
+    if b_ is not None: _glide_cfg(b_.cfg)
     return dict(ok=True)
 def glide_set(b):
     """POST /api/glide/plan: the owner's monthly deposit plan, with a click. It changes an exposure only while enforce.glide is 'on': there a lower plan (a
-    lower exposure) applies at once and takes back a raise that waits, and a higher one waits the 24-hour governance. The amount is in no message, log line or title"""
+    lower exposure) applies at once and takes back a raise that waits, and a higher one waits the 24-hour governance. The amount is in no message, log line, title or
+    row of state/overrides.jsonl; while a request waits, the request itself holds it in state/governance.json, on this computer (every export masks it).
+    S2F fix round: while the plan in force is not known (unreadable, or written by hand) any amount but 0, or but the plan approved last, may be a raise: it waits, and says so"""
     if not CNSN.ok('rules_edit',b.get('confirm')): return dict(ok=False,error=CNSN.err('rules_edit'),need_confirm=True)
     try: v_=float(b.get('monthly'))
     except (TypeError,ValueError): return dict(ok=False,code='bad_type',error='סכום לא תקין')
     if not 0<=v_<=1e6: return dict(ok=False,code='bad_value',error='סכום מחוץ לטווח (0 עד מיליון דולר בחודש)')
-    cur_=glide_plan(); up_=cur_ is None or v_>cur_+1e-9
+    v_=round(v_,2); s_=glide_plan_state(); cur_=s_['v']; up_=v_>0 and glide_hash(v_)!=glide_approved() if cur_ is None else v_>cur_+1e-9
     if EN('glide')=='on' and up_ and gov_delay_on():
         def ov_(p_):          # the newest number is the one that waits: a higher one starts its own 24 hours, a lower one keeps the clock of the one it replaces
             w_=float((p_.get('args') or {}).get('monthly_deposit') or 0); return 'same' if abs(w_-v_)<.005 else 'clock' if v_<w_ else 'new'
-        r_=gov_request('glide:plan','חוגת הגלישה: תוכנית הפקדות גבוהה יותר (חשיפה גבוהה יותר)',dict(monthly_deposit=round(v_,2)),over=ov_)
+        r_=gov_request('glide:plan','חוגת הגלישה: תוכנית הפקדות גבוהה יותר (חשיפה גבוהה יותר)',dict(monthly_deposit=v_),over=ov_)
+        if r_.get('pending') and cur_ is None: r_['note']=str(r_.get('note') or '')+' '+GLC.WAIT_UNKNOWN.format(why=str(GLC.STUCK.get(s_['why'],s_['why'])).split('. ')[0])
         _rules_log(dict(key='glide.plan',result='pending' if r_.get('ok') else 'refused',aggressive=True,at=r_.get('at'),error=r_.get('error'))); return r_
     r_=glide_store(v_)
     if r_.get('ok') and (_gov_load().get('pending') or {}).get('glide:plan'): gov_cancel('glide:plan','שמרת תוכנית הפקדות חדשה אחרי הבקשה'); r_['cancelled']=True          # the newest number is his last word
     _rules_log(dict(key='glide.plan',result='applied' if r_.get('ok') else 'refused',error=r_.get('error'))); return r_
-GCX={}
-def _by_mtime(key_,p_,fn_):
-    """one derived number of a file, computed again only when the file changed"""
-    try:
-        s_=os.stat(p_); k_=(s_.st_mtime_ns,s_.st_size)
-        if (GCX.get(key_) or (None,))[0]!=k_: GCX[key_]=(k_,fn_(p_))
-        return GCX[key_][1]
-    except Exception: return None
 def goal_own(b_):
-    """the cards' own numbers, from the bot's own books. A number that is not there is None and the card says so; nothing is filled in from the research"""
-    o_={}; y_=time.strftime('%Y',time.gmtime())
+    """the cards' own numbers, from the bot's own books. A number that is not there is None and the card says so; nothing is filled in from the research.
+    S2F fix round (issue 1): every number that a new starting point begins again (return, holding, drawdown, days, gap) comes with that point's date, from one helper
+    (livebot.perf_base); before a full day of data there is no number. The fees and this year's sales are of the whole journal and carry their own base"""
+    o_={}; day_=lambda t_: time.strftime('%Y-%m-%d',time.gmtime(float(t_)))
     def n_():
         g_=TL.daily_from_csv(LOGNS,'v7ns'); s_=TL.series_stats(list(g_['v7ns'].values)) if g_ is not None and len(g_)>=2 else None
-        return s_ and dict(max_dd_pct=s_['max_dd_pct'],ret_pct=s_['ret_pct'],days=(g_.index[-1]-g_.index[0]).days)
+        return s_ and dict(max_dd_pct=s_['max_dd_pct'],ret_pct=s_['ret_pct'],days=(g_.index[-1]-g_.index[0]).days,since=str(g_.index[0])[:10])
     try: o_['v7ns']=cached('goal_v7ns',n_,600)
     except Exception: pass
     if b_ is None or not b_.st.get('started_at'): return o_
-    st_=b_.status or {}; t_=((st_.get('stats') or {}).get('total')) or {}; px_=(b_.last_quote or {}).get('mid')
-    o_.update(days=t_.get('days'),max_dd_pct=t_.get('max_dd_pct'),hold_pct=t_.get('hold_pct'),fees_usd=t_.get('fees'),equity=t_.get('equity'),divergence_pct=st_.get('divergence_pct'),since=time.strftime('%Y-%m-%d',time.gmtime(float(b_.st['started_at']))))
-    try: o_['twr_pct']=round((float(b_.perf_ratio(t_['equity']))-1)*100,2)
+    st_=b_.status or {}; t_=((st_.get('stats') or {}).get('total')) or {}; px_=(b_.last_quote or {}).get('mid'); now_=float(b_.clock()); y_=time.strftime('%Y',time.gmtime(now_))
+    base_,new_=b_.perf_base(); days_=(now_-base_)/86400; full_=days_>=1; D_=b_.st.get('div_from') if new_ else None; gb_=(D_ or {}).get('since') if new_ else base_
+    o_.update(since=day_(base_),new_point=new_,started=day_(b_.st['started_at']),days=days_ if full_ else None,equity=t_.get('equity'),fees_usd=t_.get('fees'),
+              max_dd_pct=t_.get('max_dd_pct') if full_ else None,hold_pct=t_.get('hold_pct') if full_ else None,gap_since=gb_ and day_(gb_),divergence_pct=st_.get('divergence_pct') if gb_ and now_-gb_>=86400 else None)
+    try: o_['twr_pct']=round((float(b_.perf_ratio(t_['equity']))-1)*100,2) if full_ else None
     except Exception: pass
     try: o_['min_usd']=float(b_.venue.limits().min_usd(px_))
     except Exception: pass
     o_['sells_year']=_by_mtime(f'sells:{y_}:{b_.name}',f'{b_.dir}/journal.csv',lambda p_: len({r_.get('cid') for r_ in CCH.read_journal(p_) if r_.get('kind')=='fill' and r_.get('mode')=='live' and r_.get('side')=='sell' and str(r_.get('t') or '').startswith(y_)}))
+    o_['fees_since']=_by_mtime(f'first:{b_.name}',f'{b_.dir}/journal.csv',lambda p_: min((str(r_.get('t'))[:10] for r_ in CCH.read_journal(p_) if r_.get('kind') in ('fill','fee') and r_.get('mode')=='live' and r_.get('t')),default=None))
     return o_
 def goalcards_view():
     """GET /api/goalcards: the six cards of the risk page (goalcards.build); display only, for the main account"""
     if not ES('goal_cards',True): return dict(ok=True,on=False,cards=[])
-    b_=ACCTS.get('main') or LVB; g_=b_.glide_view() if b_ is not None else dict(mode=EN('glide'),monthly=glide_plan()); w_=(_gov_load().get('pending') or {})
+    b_=ACCTS.get('main') or LVB; s_=glide_plan_state()
+    if b_ is not None: _glide_cfg(b_.cfg)          # (a plan changed by hand while the bot runs: the card and the executor see the same one)
+    g_=b_.glide_view() if b_ is not None else dict(mode=EN('glide'),monthly=s_['v'],why=s_['why']); g_['plan_usd']=s_['found'] if s_['why']=='plan_unapproved' else None; w_=(_gov_load().get('pending') or {})
     g_['waiting']=[dict(kind=k_,he=p_.get('he'),at=p_.get('at_s')) for k_,p_ in w_.items() if k_=='glide:plan' or k_.endswith(':enforce.glide') or k_.endswith(':glide')]
-    if b_ is not None: g_['dep90_usd']=round(sum(float(f_.get('usd') or 0) for f_ in b_.st.get('flows') or [] if isinstance(f_,dict) and float(f_.get('t') or 0)>=time.time()-90*86400),2) if b_.st.get('started_at') else None
+    if b_ is not None: d_=b_.deposits_in(90.) if b_.st.get('started_at') else {}; g_.update(dep90_usd=d_.get('usd'),dep90_since=d_.get('since'),dep90_gaps=d_.get('gaps'))
     return dict(ok=True,on=True,cards=GLC.build(goal_own(b_),g_,tax_profile(),POL.TAX_TYPES),glide=g_,consent='rules_edit',
                 note='מספר של המחקר: סימולציה של V7ns על העבר, בתוך המדגם. מספר שלך: מהספרים של הבוט. השניים לא מעורבבים, ואף החלטה או פקודה לא קוראת את הכרטיסים.')
 def _gov_sleeve_apply(k_,p_):
@@ -6145,6 +6201,12 @@ def _gov_already(he,kind,p_):
                     note=f'{he}: כבר ממתין מ-{p_.get("asked_s")}. הזמן שלו הגיע ב-{p_.get("at_s")} UTC, והבוט מנסה להפעיל אותו כל דקה עד {p_.get("until_s")} UTC ({p_.get("last_error") or ""}). אפשר לבטל בדף בקרה.')
     return dict(ok=True,pending=True,already=True,kind=kind,at=p_.get('at_s'),asked=p_.get('asked_s'),
                 note=f'{he}: כבר ממתין מ-{p_.get("asked_s")} ונכנס לתוקף ב-{p_.get("at_s")} UTC. לחיצה נוספת לא מתחילה את 24 השעות מחדש. אפשר לבטל עד אז בדף בקרה.')
+def no_amounts(x_,key_=''):
+    """V0.11 stage 2, S2F fix round: a request's fields for the journal of overrides: every number whose field privacy.py takes for an amount becomes 'changed' (the
+    field's name stays; {key, value} of a rule is judged by the rule's own name)"""
+    if isinstance(x_,dict): return {k_: no_amounts(v_,str(x_['key']).split('.')[-1] if k_=='value' and isinstance(x_.get('key'),str) else str(k_)) for k_,v_ in x_.items()}
+    if isinstance(x_,(list,tuple)): return [no_amounts(v_,key_) for v_ in x_]
+    return 'changed' if x_ is not None and not isinstance(x_,bool) and PRVM.kind(key_)=='amount' else x_
 def gov_request(kind,he,args,check=None,err=None,pre=None,over=None):
     """V0.06 (the research's risk governance): a change the user makes by hand that raises risk (the harvest in real money, the AI brain's
     authority; the one-decision in real money keeps its own clock) takes effect 24 hours later (governance.delay_h) and can be cancelled
@@ -6181,7 +6243,7 @@ def gov_request(kind,he,args,check=None,err=None,pre=None,over=None):
             _gov_save(G_)
     if p_: return _gov_already(he,kind,p_)
     if w_:
-        override_note('*','gov_replace',dict(kind=kind,dropped=w_.get('he'),dropped_args=w_.get('args'),dropped_at=w_.get('at_s'),at=n_['at_s'],clock='kept' if hw_=='clock' else 'new'),dict(ok=True))
+        override_note('*','gov_replace',dict(kind=kind,dropped=PRV.money_text(str(w_.get('he') or '')),dropped_args=no_amounts(w_.get('args')),dropped_at=w_.get('at_s'),at=n_['at_s'],clock='kept' if hw_=='clock' else 'new'),dict(ok=True))
         dr_=f"{w_.get('he')} (הייתה נכנסת לתוקף ב-{w_.get('at_s')} UTC)"; k_c=hw_=='clock'
         tg(f"⏳ {he}: נכנס לתוקף ב-{n_['at_s']} UTC, במקום הבקשה שהמתינה: {dr_}. "+('אף מספר לא גדול יותר, ולכן השעון שלה נשמר' if k_c else f'השעון מתחיל מחדש ({h_:g} שעות)')+'. אפשר לבטל עד אז בדף בקרה.')
         return dict(ok=True,pending=True,kind=kind,at=n_['at_s'],asked=n_['asked_s'],dropped=dr_,clock_kept=k_c,note=f"{he}: נכנס לתוקף ב-{n_['at_s']} UTC, במקום הבקשה שהמתינה: {dr_}"+(', והשעון שלה נשמר' if k_c else '')+'. אפשר לבטל עד אז בדף בקרה.')
@@ -6348,7 +6410,7 @@ def gov_tick():
             elif k_.startswith('loss_stop:'): r_=_gov_loss_stop_apply(k_,p_)      # V0.11 F4 fix round (FB-16): leaving the loss stop's enforcement
             elif k_.startswith('sleeve:'): r_=_gov_sleeve_apply(k_,p_)            # V0.11 stage 2 (S2C, T1): a stopped sleeve started again after the delay
             elif k_.startswith('route:'): r_=_gov_route_apply(k_,p_)              # V0.11 stage 2 (S2C, M9): a real-money route approved after the delay
-            elif k_=='glide:plan': r_=glide_store((p_.get('args') or {}).get('monthly_deposit'))          # V0.11 stage 2 (S2F, D1.4): a higher deposit plan while the glide is on
+            elif k_=='glide:plan': r_=glide_store((p_.get('args') or {}).get('monthly_deposit'),via='governance')          # V0.11 stage 2 (S2F, D1.4): a higher deposit plan while the glide is on
             elif k_.startswith(('module:','hv_release:','loop:','raise:')): r_=_gov_module_apply(k_,p_)          # V0.11 stage 2 (S2E): the modules, the harvest's money, the promotions
         except Exception as e_: r_=dict(ok=False,code='error',error=repr(e_)[:160])
         if k_=='ai_authority' and (r_ or {}).get('ok') and _gov_by_auth(p_):
@@ -6507,9 +6569,9 @@ def _enforce_set(k_,v_,why_):
     v_=r0_['value']; cur_=EN(k_); aud_=ALG.on(conf.get('enforce'))
     if POL.loosens('enforce.'+k_,cur_,v_) and len(why_)<4: return dict(ok=False,error='הורדה של מנגנון אכיפה דורשת סיבה (לפחות כמה מילים)')
     if k_=='glide' and v_=='on' and cur_!='on':          # V0.11 stage 2 (S2F, D1.4): never on without the owner's own plan; from here the page's number alone rules
-        m0_=glide_plan()
-        if m0_ is None: return dict(ok=False,code='no_plan',error='חוגת הגלישה נשענת על תוכנית ההפקדות שלך: קבע אותה קודם בדף סיכון, בכרטיס "חוגת גלישה" (0 = בלי הפקדות)')
-        r0_=glide_store(m0_)
+        s0_=glide_plan_state()
+        if s0_['v'] is None: return dict(ok=False,code='no_plan',error='חוגת הגלישה נשענת על תוכנית ההפקדות שלך: קבע אותה קודם בדף סיכון, בכרטיס "חוגת גלישה" (0 = בלי הפקדות)'+('' if s0_['why']=='no_plan' else f". עכשיו: {GLC.STUCK[s0_['why']]}"))
+        r0_=dict(ok=True) if s0_['file'] else glide_store(s0_['v'])
         if not r0_.get('ok'): return r0_
     p_=f'{HOME}/state/enforce_set.json'
     try: S_=json.load(open(p_,encoding='utf-8'))
@@ -6519,7 +6581,7 @@ def _enforce_set(k_,v_,why_):
     for b_ in list(ACCTS.values()):
         try: b_.cfg['enforce']=dict(conf.get('enforce') or {})
         except Exception: pass
-    if aud_: ALG.approve_part(HOME,'engine',POL.subset_engine(conf),'enforce',route='engine',limits={k_:v_,'was':cur_,'reason':why_[:120]},by='user',via='page')
+    if aud_: ALG.approve_part(HOME,'engine',eng_part(),'enforce',route='engine',limits={k_:v_,'was':cur_,'reason':why_[:120]},by='user',via='page')
     return dict(ok=True,key=k_,value=v_,was=cur_)
 def safety_switch_set(b,_gov=False):
     sc_=str(b.get('scope') or 'live'); k_=str(b.get('key') or ''); v_=b.get('value'); why_=str(b.get('reason') or '').strip(); reg_=EN('registry')
@@ -6552,7 +6614,7 @@ def safety_switch_set(b,_gov=False):
         except Exception: S_={}
         S_[k_]=dict(v=v_,was=cur_,reason=why_[:200],t=time.strftime('%Y-%m-%d %H:%M',time.gmtime())); wjson(p_,S_); conf.setdefault('engine_safety',{})[k_]=v_
         r_=dict(ok=True,key=k_,value=v_,was=cur_)
-        if ALG.on(conf.get('enforce')): ALG.approve_part(HOME,'engine',POL.subset_engine(conf),'safety',route='engine',limits={k_:v_,'was':cur_,'reason':why_[:120]},by='user',via='page')      # V0.11 stage 1 (MB1A, T4)
+        if ALG.on(conf.get('enforce')): ALG.approve_part(HOME,'engine',eng_part(),'safety',route='engine',limits={k_:v_,'was':cur_,'reason':why_[:120]},by='user',via='page')      # V0.11 stage 1 (MB1A, T4)
     else:
         b_=ACCTS.get(str(b.get('acct') or 'main')) or LVB
         if not b_: return dict(ok=False,error='אין חשבון')
@@ -6565,7 +6627,7 @@ def gov_view(): G_=_gov_load(); return dict(ok=True,on=gov_delay_on(),delay_h=fl
 TRAIL={'t':0.,'boot':None}
 def trail_manifest():
     """the running manifest: the code, frozen/, the engine's policy-relevant settings and each spot account's (auditlog.manifest)"""
-    parts_={'engine':POL.subset_engine(conf)}
+    parts_={'engine':eng_part(running=True)}
     for n_,b_ in list(ACCTS.items()):
         try: parts_['live:'+n_]=POL.subset_live(b_.cfg)
         except Exception: pass
@@ -6644,6 +6706,10 @@ def trail_tick():
     """every hour (the heartbeat): the manifest again (a hand edit while the bot runs is a change by another path)"""
     if not ALG.on(conf.get('enforce')) or time.time()-float(TRAIL.get('t') or 0)<3600: return None
     TRAIL['t']=time.time()
+    try:
+        b_=ACCTS.get('main') or LVB
+        if b_ is not None: _glide_cfg(b_.cfg)          # (S2F fix round: a deposit plan that was changed by hand stops ruling with the check that finds it)
+    except Exception as e_: log('glide plan',repr(e_)[:160])
     r_=ALG.check(HOME,trail_manifest(),EN('manifest_guard'),version=PKG)
     if r_.get('new') and r_.get('would'): trail_would(r_)
     d_=time.strftime('%Y-%m-%d',time.gmtime())
@@ -6688,7 +6754,9 @@ def trail_approve(b):
     """the owner approves the running code and settings (after an upgrade, a restore or a change by another path): consent 'manifest'"""
     if not consent_ok('manifest',b): return dict(ok=False,error=consent_err('manifest'),need_confirm=True)
     if not ALG.on(conf.get('enforce')): return dict(ok=False,error='יומן הביקורת כבוי (enforce.audit)')
-    r_=ALG.approve_pending(HOME,trail_manifest(),by='user',via='page'); override_note('*','manifest_approve',dict(diff=r_.get('diff')),r_); return r_
+    r_=ALG.approve_pending(HOME,trail_manifest(),by='user',via='page'); override_note('*','manifest_approve',dict(diff=r_.get('diff')),r_)
+    if r_.get('ok') and glide_plan_state()['why']=='plan_unapproved': r_['note']='תוכנית ההפקדות שנכתבה ביד לא מאושרת בלחיצה הזו: שמור אותה בכרטיס "חוגת גלישה" בדף סיכון (הגדלה ממתינה 24 שעות)'          # S2F fix round: a raise never goes around the 24 hours
+    return r_
 def policy_view():
     """M1: the switch registry with the values now (the management page reads it)"""
     b_=ACCTS.get('main') or LVB
@@ -6894,7 +6962,7 @@ def rules_apply(key,value,acct_='main',why=RULES_WHY):
         r0_=POL.validate('tax.'+k_,value)
         if not r0_['ok']: return r0_
         _rules_store('tax_set.json','tax',k_,r0_['value'],cur_)
-    if ALG.on(conf.get('enforce')): ALG.approve_part(HOME,'engine',POL.subset_engine(conf),'rules',route='engine',limits={key:r0_['value'],'was':cur_,'reason':why[:120]},by='user',via='page')
+    if ALG.on(conf.get('enforce')): ALG.approve_part(HOME,'engine',eng_part(),'rules',route='engine',limits={key:r0_['value'],'was':cur_,'reason':why[:120]},by='user',via='page')
     return dict(ok=True,key=key,value=r0_['value'],was=cur_)
 def rules_loosens(key,cur_,new_,acct_='main'):
     """(True, rows) when the change makes trading more aggressive: a lower minimum move or a mode that lowers a real-money floor (minmove), a

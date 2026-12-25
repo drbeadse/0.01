@@ -6,7 +6,7 @@ throwaway folder. No internet, no keys, no real orders; synthetic prices only: n
 targets up to 2025-12-08; the cards' numbers are compared with the text of the V0.11 research files, which is computed on nothing).
 
 Each section stands alone. A = the equivalence with the code before this batch (tests/fixtures/s2f_base.json.gz, recorded on it), B = the glide in the executor, C = the
-glide in the engine (plan, governance, privacy), D = the band, E = the cards and the G1 note, F = the registry and the documents."""
+glide in the engine (plan, governance, privacy), D = the band, E = the cards and the G1 note, F = the registry and the documents, G = the fix round of its check."""
 import os, sys, json, time, math, random, re, shutil, tempfile, traceback, csv, gzip
 here = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(here, '..'); APP = os.path.join(ROOT, 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'; os.environ.setdefault('BOT_HALT_MODE', 'warn')
@@ -42,7 +42,7 @@ def a_equiv():
     check(f'A1. six compressed days with every module in real money, under halt_mode warn, entry and stop, at the owner\'s dial 1 and 0.6: with the glide off, and in shadow with a plan, every order, cancel, book, halt and journal line is the one of the code before this batch ({n} orders)', not bad and n > 200, bad[:6])
     w = W['shadow', 'warn:1'] or {}; w6 = W['shadow', 'warn:0.6'] or {}
     check('A2. the shadow is not empty: one line a decision day of what the core would hold less, and none where the owner\'s own dial is lower; off keeps nothing',
-          len(w.get('would') or []) >= 4 and all(.75 <= r['g'] < 1 and r['less_usd'] > 0 for r in w['would']) and len({r['day'] for r in w['would']}) == len(w['would']) and not w6.get('would') and w6.get('g') and all(W['off', k] is None for k in ('warn:1', 'stop:0.6')), (w, w6))
+          len(w.get('would') or []) >= 4 and all(.75 <= r['g'] < 1 and r['less_usd'] >= 0 and r['mode'] == 'shadow' for r in w['would']) and sum(r['less_usd'] > 0 for r in w['would']) >= 4 and len({r['day'] for r in w['would']}) == len(w['would']) and w6.get('would') and not any(r['less_usd'] for r in w6['would']) and w6.get('g') and all(W['off', k] is None for k in ('warn:1', 'stop:0.6')), (w, w6))
 
 
 def a_on():
@@ -79,7 +79,7 @@ def b_on():
     check('B3. the owner\'s click to on, inside the day: the core is sized again at once, sells down to 0.75 of the target and buys nothing', s0 > .97 and abs(s1 - .75) < .02 and sell and not orders(x, 'BUY', t0) and b.dial() == .75 and b.dial_own() == 1. and len(ev) == 1, (s0, s1, len(sell), ev))
     n = len(x.orders_); run(b, sim, 200, 60., SE.plan(sim, 1., 0)); check('B4. and that is all for the day: no second order', len(x.orders_) == n, len(x.orders_) - n)
     t1 = sim.t; b.cfg['enforce'] = dict(glide='off'); settle(b, sim, SE.plan(sim, 1., 0)); a = len(orders(x, 'BUY', t1)); settle(b, sim, SE.plan(sim, .9, 1)); s2 = share(b, sim)
-    check('B5. leaving on: nothing is bought inside the day; the next decision is sized with the owner\'s own dial', a == 0 and abs(s2 - .9) < .02 and b.st.get('glide') is None, (a, s2))
+    check('B5. leaving on: nothing is bought inside the day; the next decision is sized with the owner\'s own dial', a == 0 and abs(s2 - .9) < .02 and list(b.st['glide']) == ['would'] and {r['mode'] for r in b.st['glide']['would']} == {'on'}, (a, s2, b.st.get('glide')))
     LB, sim, x, b = glider(cfg=dict(risk_dial=.6)); n = len(x.orders_); s0 = share(b, sim); b.cfg['enforce'] = dict(glide='on'); settle(b, sim, SE.plan(sim, 1., 0)); check('B6. an owner\'s dial that is lower than the glide stays the one in force, and nothing is traded', abs(s0 - .6) < .02 and b.dial() == .6 and len(x.orders_) == n, (s0, b.dial(), len(x.orders_) - n))
 
 
@@ -155,7 +155,7 @@ def engine():
 
 def rig(plan=None, mode='off', **kw):
     E = engine(); LB, sim, x, b = SE.real(7, flat=True, enforce=dict(glide=mode), **kw); settle(b, sim, SE.plan(sim, 1., 0)); E.ACCTS.clear(); E.ACCTS['main'] = b; E.LVB = b; _E['tg'] = []
-    for f in ('glide.json', 'enforce_set.json', 'rules_log.jsonl'):
+    for f in ('glide.json', 'enforce_set.json', 'rules_log.jsonl', 'approvals.jsonl', 'manifest.json', 'overrides.jsonl'):
         if os.path.exists(f'{E.HOME}/state/{f}'): os.remove(f'{E.HOME}/state/{f}')
     E.conf.setdefault('enforce', {}).update(glide=mode); E.conf['monthly_deposit'] = 0; b.cfg['enforce'] = dict(E.conf['enforce'])
     with E.GOV_LK: G = E._gov_load(); G['pending'].clear(); G['done'] = []; E._gov_save(G)
@@ -195,8 +195,8 @@ def c_plan():
     E.glide_set(dict(monthly=9, confirm=C)); due(E, 'glide:plan'); g0 = b.dial(); run(b, sim, 5, 60., SE.plan(sim, 1., 0)); g1 = b.dial(); settle(b, sim, SE.plan(sim, .99, 1)); g2 = b.dial(); check('C9. a raise that came due is stored, and the exposure rises only at the next decision', E.glide_plan() == 9. and b.cfg['glide_monthly'] == 9. and g0 == g1 == d2 and g2 > g1 and pend(E) == [], (E.glide_plan(), g0, g1, g2, pend(E)))
     bad = [E.glide_set(dict(monthly=v, confirm=C)) for v in (-1, 1e7, 'x', None, float('nan'), float('inf'))]; check('C10. what is not an amount is refused and nothing changes', not any(r.get('ok') for r in bad) and E.glide_plan() == 9., bad)
     bad = [E.glide_set(dict(monthly=8, **q)) for q in ({}, dict(confirm=''), dict(confirm=False), dict(confirm='yes'))]; check('C10b. without his click no plan is stored', all(r.get('need_confirm') and not r.get('ok') for r in bad) and E.glide_plan() == 9., bad)
-    p = f'{E.HOME}/state/glide.json'; open(p, 'w').write('{broken'); E.conf['monthly_deposit'] = 50; n = E.glide_plan(); os.remove(p); c = E.glide_plan(); E.conf['monthly_deposit'] = 0; z = E.glide_plan(); E.conf['monthly_deposit'] = 'x'; q = E.glide_plan(); E.conf['monthly_deposit'] = 0
-    check('C11. a plan file that cannot be read is "not known", never replaced by another number; without a file config.json\'s monthly_deposit holds, and 0 there is "not set"', n is None and c == 50. and z is None and q is None, (n, c, z, q))
+    p = f'{E.HOME}/state/glide.json'; E.conf['monthly_deposit'] = 9; open(p, 'w').write('{broken'); n = E.glide_plan(); os.remove(p); c = E.glide_plan(); E.conf['monthly_deposit'] = 0; z = E.glide_plan(); E.conf['monthly_deposit'] = 'x'; q = E.glide_plan(); E.conf['monthly_deposit'] = 0
+    check('C11. a plan file that cannot be read is "not known", never replaced by another number (not even by the approved one, in config.json); without a file config.json\'s monthly_deposit holds when it is the approved plan, and 0 there is "not set"', n is None and c == 9. and z is None and q is None, (n, c, z, q))
     wj = E.wjson
     def full(*a, **k): raise OSError('disk full')
     try: E.wjson = full; r = E.glide_store(3)
@@ -318,7 +318,7 @@ def d_weight():
     rd = sorted(f for f in os.listdir(APP) if f.endswith('.py') and re.search(r'\bbandpid\b|\bpid4\b|band_pid', src(f)) and f != 'bandpid.py'); E = src('engine.py'); use = [l.strip() for l in E.splitlines() if re.search(r'\bBPD\b|\bbpd\(|band_pid_job|band_pid_due|band_pid_view|pid4', l) and not l.strip().startswith('#')]
     pages = sorted(f for f in os.listdir(APP) if f.endswith('.html') and 'pid4' in src(f)); import policy as PL
     check('D16. weight 0: only its declaration, the privacy list and the engine name it; the engine writes it once an hour and shows it on the page of the targets; it has no "on"', rd == ['engine.py', 'policy.py', 'privacy.py'] and pages == ['targets.html'] and len(use) == 11 and PL.registry()['enforce.band_pid']['values'] == ('off', 'shadow'), (rd, pages, len(use), use))
-    gc = [f for f in os.listdir(APP) if f.endswith('.py') and re.search(r'^\s*import .*\bgoalcards\b', src(f), re.M)]; lv = re.findall(r'GC\.(\w+)', src('livebot.py')); check('D17. and the executor reads of the cards only the arithmetic of the dial', sorted(gc) == ['engine.py', 'livebot.py'] and set(lv) == {'glide'}, (gc, set(lv)))
+    gc = [f for f in os.listdir(APP) if f.endswith('.py') and re.search(r'^\s*import .*\bgoalcards\b', src(f), re.M)]; lv = re.findall(r'GC\.(\w+)', src('livebot.py')); check('D17. and the executor reads of the cards only the arithmetic of the dial and its lower end', sorted(gc) == ['engine.py', 'livebot.py'] and set(lv) == {'glide', 'GLIDE_DIAL'}, (gc, set(lv)))
     E = engine(); E.R99.pop('bpd', None); s = prices(7000, 4, '2016-01-01'); m = minutes(s); lg = []; L0 = E.log; E.conf.setdefault('enforce', {})['band_pid'] = 'off'; d = f'{E.HOME}/data/bandpid'
     try:
         E.log = lambda *a: lg.append(a); E.band_pid_job(m); off = not os.path.exists(d) and E.R99.get('bpd') is None; vw = E.cached; E.R99['t'].pop('ranges_view', None); E.cached = lambda k, f, t=0: dict(ok=True, rows=[]) if k == 'ranges_view' else f(); v0 = E.ranges_view(); E.conf['enforce']['band_pid'] = 'shadow'; E.band_pid_job(m); v1 = E.ranges_view()
@@ -368,11 +368,11 @@ def e_numbers():
 
 
 def e_view():
-    E, b, sim, x = rig(5.); b.st['journal_n'] = 1; b.st['flows'] = [dict(t=time.time() - 5 * 86400, usd=30.), dict(t=time.time() - 200 * 86400, usd=500.)]; b.st['started_at'] = time.time() - 40 * 86400; b._publish(b.last_quote); r = E.goalcards_view(); c = {q['id']: q for q in r.get('cards') or []}; gl = {q['he']: q for q in c['D1.4']['rows']}
+    E, b, sim, x = rig(5.); b.st['journal_n'] = 1; b.st['flows'] = [dict(t=sim.t - 5 * 86400, usd=30.), dict(t=sim.t - 200 * 86400, usd=500.)]; b.st['started_at'] = sim.t - 40 * 86400; b._publish(b.last_quote); r = E.goalcards_view(); c = {q['id']: q for q in r.get('cards') or []}; gl = {q['he']: q for q in c['D1.4']['rows']}
     check('E9. the page\'s address: the cards with the account\'s own facts, the deposits of the last 90 days, the plan and what waits', r['ok'] and r['on'] and len(c) == 6 and not any(q.get('error') for q in c.values()) and next(v for k, v in gl.items() if 'ב-90' in k)['usd'] == 30. and r['glide']['mode'] == 'off' and r['glide']['monthly'] == 5. and r['consent'] == 'rules_edit' and 'לא קוראת' in r['note'], {k: v.get('error') for k, v in c.items()})
     C = E.CNSN.CLICK; E.rules_set(dict(key='enforce.glide', value='on', confirm=C)); E.glide_set(dict(monthly=50, confirm=C)); E.rules_set(dict(key='enforce.glide', value='off', confirm=C)); w = [q['kind'] for q in E.goalcards_view()['glide']['waiting']]; check('E10. both requests that raise the exposure are on the card, with their cancel', sorted(w) == ['glide:plan', 'rules:main:enforce.glide'], w)
     b.cfg['enforce'] = dict(E.conf['enforce']); b._glide_step(b.last_quote); q = next(q for q in E.rules_view()['rows'] if q['key'] == 'live.risk_dial'); z = E.rules_set(dict(key='live.risk_dial', value=.95, confirm=C)); check('E10b. the rules page shows and changes the owner\'s own dial while the glide holds the exposure lower: 1 to 0.95 is a cut and applies at once', b.dial() < .93 and q['now'] == 1. and z.get('ok') and not z.get('pending') and b.dial_own() == .95, (b.dial(), q['now'], z))
-    n = len(orders(x, 'SELL')); p = f'{b.dir}/journal.csv'; y = time.strftime('%Y', time.gmtime()); rows = [dict(t=f'{y}-03-01 10:00:00', mode='live', kind='fill', side='sell', cid='a'), dict(t=f'{y}-03-01 10:00:05', mode='live', kind='fill', side='sell', cid='a'), dict(t=f'{y}-03-02 10:00:00', mode='live', kind='fill', side='buy', cid='b'), dict(t='2001-03-02 10:00:00', mode='live', kind='fill', side='sell', cid='c'), dict(t=f'{y}-04-02 10:00:00', mode='shadow', kind='fill', side='sell', cid='d'), dict(t=f'{y}-04-02 10:00:00', mode='live', kind='place', side='sell', cid='e')]
+    n = len(orders(x, 'SELL')); p = f'{b.dir}/journal.csv'; y = time.strftime('%Y', time.gmtime(sim.t)); rows = [dict(t=f'{y}-03-01 10:00:00', mode='live', kind='fill', side='sell', cid='a'), dict(t=f'{y}-03-01 10:00:05', mode='live', kind='fill', side='sell', cid='a'), dict(t=f'{y}-03-02 10:00:00', mode='live', kind='fill', side='buy', cid='b'), dict(t='2001-03-02 10:00:00', mode='live', kind='fill', side='sell', cid='c'), dict(t=f'{y}-04-02 10:00:00', mode='shadow', kind='fill', side='sell', cid='d'), dict(t=f'{y}-04-02 10:00:00', mode='live', kind='place', side='sell', cid='e')]
     with open(p, 'w', newline='', encoding='utf-8') as f: q = csv.DictWriter(f, fieldnames=['t', 'mode', 'kind', 'sleeve', 'side', 'qty', 'price', 'usd', 'fee', 'cid', 'note', 'cycle']); q.writeheader(); q.writerows(rows)
     o = E.goal_own(b); check('E11. a sale counts once, only real ones, only this year\'s', o['sells_year'] == 1, o)
     E.ACCTS.clear(); lv = E.LVB; E.LVB = None
@@ -407,6 +407,156 @@ def e_pages():
     check('E19. the targets page: the second band under R53\'s, with the pooled score first and its note', "pid4(G.pid4)" in T and T.index("[['ארבע הפאזות יחד") < T.index('V.phases') and 'V.note' in T and 'id="pid4" style="display:none"' in T, None)
     check('E20. the live page says when the glide holds the exposure lower than the number in its field', 'R.glide&&R.glide.mode==\'on\'' in L, None)
     check('E21. the addresses: the cards are read, the plan is a POST', "('/api/goalcards',goalcards_view)" in s and re.search(r"self\.path\.startswith\('/api/glide/plan'\):[^\n]*\n\s*return self\.send_\(J\(glide_set\(b\)\),jt\)", s), None)
+
+
+# ================================================================ G. the fix round of S2F: the eight findings of its independent check
+def rows_of(b, code):
+    """the lines of one code in the account's blocks ledger"""
+    d = f'{b.dir}/blocks'; out = []
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []: out += [r for r in map(json.loads, open(f'{d}/{f}', encoding='utf-8')) if r['code'] == code]
+    return out
+
+
+def day(t): return time.strftime('%Y-%m-%d', time.gmtime(t))
+def card(cs, id): return {r['he']: r for r in next(c for c in cs if c['id'] == id)['rows']}
+def silent(b, sim, dt=20.): sim.advance(dt); b.px_live = (sim.mid(), sim.t); b.step()          # a step without a new plan of the engine
+def books_of(b, sim, days_=40):
+    """an account that started days_ ago, with deposits, an opening gap, an earlier run and a journal"""
+    f = lambda t, usd, **k: dict(id=f'f{int(t)}', t=int(t), usd=usd, **k); t = sim.t; b.st.update(started_at=t - days_ * 86400, start_price=sim.mid() / 2, flows=[f(t - 10 * 86400, 30.), f(t - 9 * 86400, 7., gap_h=30.)], flows_prev=[f(t - 80 * 86400, 11.), f(t - 200 * 86400, 500.)])
+    with open(f'{b.dir}/journal.csv', 'w', newline='', encoding='utf-8') as h:
+        q = csv.DictWriter(h, fieldnames=['t', 'mode', 'kind', 'sleeve', 'side', 'qty', 'price', 'usd', 'fee', 'cid', 'note', 'cycle']); q.writeheader(); q.writerow(dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(t - 39 * 86400)), mode='live', kind='fill', sleeve='core', side='buy', qty=.01, price=100., usd=1., fee=.25, cid='a'))
+    return f
+
+
+def g_base():
+    """issue 1: every own number and its date come from one base"""
+    for how in ('page', 'auto'):
+        E, b, sim, x = rig(5.); f = books_of(b, sim); t0 = sim.t; b._st_t = 0; b._publish(b.last_quote); o0 = E.goal_own(b); c0 = E.goalcards_view()['cards']; first = day(t0 - 40 * 86400)
+        if how == 'page': r = b.perf_restart(confirm=E.CNSN.CLICK)
+        else:
+            p = f'{E.HOME}/state/continued.json'; json.dump(dict(ok=True, at='z', version='9.15.3', idle_days=12), open(p, 'w')); E.LVB = b; E.perf_restart_auto(); os.remove(p); r = dict(ok=bool(b.st.get('perf_from')))
+        tp = sim.t; settle(b, sim, SE.plan(sim, 1., 0), k=30, dt=60.); b._st_t = 0; b._publish(b.last_quote); o1 = E.goal_own(b); c1 = E.goalcards_view()['cards']; e1 = b.st.get('divergence_pct')
+        eq = b.equity(b.last_quote); sim.advance(2 * 86400); b.st['flows'].append(f(sim.t, 20., eq_before=round(eq, 4))); settle(b, sim, SE.plan(sim, 1., 2), k=30, dt=60.); b._st_t = 0; b._publish(b.last_quote); o2 = E.goal_own(b); V = E.goalcards_view(); c2 = V['cards']; t2 = sim.t; dp = V['glide']
+        if how == 'page':
+            check('G1. before any new starting point: the numbers are counted from the account\'s start, and the words say so', o0['since'] == first and not o0['new_point'] and abs(o0['days'] - 40) < .1 and o0['hold_pct'] == 100. and f'מאז ההתחלה, {first}' in card(c0, 'D7.3')['הירידה המרבית בחשבון שלך']['note'] and card(c0, 'D14.4')['מתי החשבון התחיל']['value'] == first, o0)
+        check(f'G2 ({how}). after a new starting point: the date, the days, the return, the holding, the drawdown and the gap are all counted from it, and the words name it (never the old date beside a number of the new period)',
+              r['ok'] and o2['new_point'] and o2['since'] == day(tp) == o2['gap_since'] and abs(o2['days'] - (t2 - tp) / 86400) < 1e-6 and abs(o2['hold_pct'] - (sim.mid() / b.st['start_price'] - 1) * 100) < .02 and abs(o2['twr_pct'] - (b.perf_ratio(b.equity(b.last_quote)) - 1) * 100) < .05 and o2['divergence_pct'] == b.st['divergence_pct'] and o2['max_dd_pct'] is not None
+              and f'מאז נקודת ההתחלה האחרונה, {day(tp)}' in card(c2, 'D7.3')['הירידה המרבית בחשבון שלך']['note'] and card(c2, 'D14.4')['נקודת ההתחלה האחרונה של המספרים שלך']['value'] == day(tp) and f'החשבון עצמו התחיל ב-{first}' in card(c2, 'D14.4')['נקודת ההתחלה האחרונה של המספרים שלך']['note']
+              and day(tp) in card(c2, 'D7.4')['הפער בין החשבון שלך לתאום של V7 על נייר']['note'] and not any(first in str(q.get('note')) + str(q.get('value')) for c in ('D7.3', 'D14.4') for k, q in card(c2, c).items() if q['src'] == 'own' and 'נקודת ההתחלה' not in k) and 'מאז ההתחלה' not in json.dumps([card(c2, c) for c in ('D7.3', 'D7.4', 'D14.4')], ensure_ascii=False), (o2, card(c2, 'D7.4')))
+        nd = [card(c1, 'D7.3')['הירידה המרבית בחשבון שלך'], card(c1, 'D7.4')['הפער בין החשבון שלך לתאום של V7 על נייר'], card(c1, 'D14.4')['התשואה שלך מאז, בלי הפקדות ומשיכות']]
+        check(f'G3 ({how}). on the first day, before a full day of data: "no data yet" for the return, the holding, the drawdown and the gap', all(o1[k] is None for k in ('days', 'hold_pct', 'twr_pct', 'max_dd_pct', 'divergence_pct')) and o1['since'] == day(tp) and all(q['value'] == 'עוד אין נתון' for q in nd) and 'פחות מיממה' in nd[0]['note'] and e1 is not None, (o1, nd))
+        check(f'G4 ({how}). the net deposits of 90 days are counted over the new starting point and an earlier run; an opening gap is left out, and said', dp['dep90_usd'] == 61. and dp['dep90_gaps'] == 1 and dp['dep90_since'] is None and 'פערי פתיחה' in card(c2, 'D1.4')['הפקדות נטו ב-90 הימים האחרונים']['note'], dp)
+        n = card(c2, 'D7.4')['עמלות ששולמו בפועל']; check(f'G5 ({how}). the fees and this year\'s sales are of the whole journal and name their own base', n['usd'] == .25 and day(t0 - 39 * 86400) in n['note'] and 'מכל היומן' in n['note'] and 'מכל היומן' in card(c2, 'D2.2')['מכירות בחשבון שלך השנה']['note'], n)
+    b.st.update(perf_from=sim.t - 50 * 86400, started_at=sim.t - 3 * 86400); check('G6. a real start after the last starting point is the base (an old point says nothing of a new run)', b.perf_base() == (sim.t - 3 * 86400, False), b.perf_base())
+    b.st.update(flows=[], flows_prev=[], perf_segments=[]); d = b.deposits_in(90.); check('G6b. a history shorter than the 90 days says from when it is counted', d == dict(usd=0., n=0, gaps=0, since=day(sim.t - 3 * 86400)), d)
+
+
+def g_gap():
+    """issue 1, the gap itself: both sides from one point"""
+    LB, sim, x, b = glider(); P = lambda v, **q: lambda: dict(SE.plan(sim, 1., 0)(), twin=dict(SE.plan(sim, 1., 0)()['twin'], value=1000. * v, capital=1000., **q)); ev = lambda: sum('נקודות מול התאום' in str(e) for e in b.st['events'])
+    b.st.update(started_at=sim.t - 40 * 86400, start_equity=b.equity(b.last_quote) / 1.2); run(b, sim, 5, 20., P(1.2)); d0 = b.st['divergence_pct']; sim.advance(5.); b.perf_restart(auto=True); silent(b, sim); none = b.st.get('divergence_pct'); run(b, sim, 3, 20., P(1.2)); d1 = b.st['divergence_pct']; n = ev(); run(b, sim, 3, 20., P(1.26)); d2 = b.st['divergence_pct']
+    check('G7. after a new starting point V7 on paper is measured from the same point: no gap before a plan that came after it, then 0, then what really opened (before: the account of a day against V7 since the start, minus 20 points, and an alert)', abs(d0) < .3 and none is None and abs(d1) < .05 and n == 0 and abs(d2 + 5) < .1, (d0, none, d1, n, d2))
+    run(b, sim, 2, 20., P(1.26, basis='b0')); run(b, sim, 2, 20., P(1.38, basis='b1')); d3 = b.st['divergence_pct']; b.cfg['safety']['div_perf_base'] = False; b.st.pop('div_offset'); run(b, sim, 2, 20., P(1.26, basis='b1')); d4 = b.st['divergence_pct']; off = 'div_from' in b.st
+    check('G8. a jump of the twin\'s own data after it is still left out; with the switch off the gap is the one of before', abs(d3 + 5) < .1 and abs(d4 + 26) < .1 and not off, (d3, d4, off))
+    b.cfg['safety']['div_perf_base'] = True; sim.advance(3 * 86400); silent(b, sim); wait = b.st.get('divergence_pct'); run(b, sim, 2, 20., P(1.5)); D = b.st['div_from']; check('G9. a point whose first plan came days later: the gap starts at that plan and carries its own date', wait is None and abs(b.st['divergence_pct']) < .05 and abs(D['since'] - sim.t) < 60 and D['t'] == b.st['perf_from'], (wait, D))
+
+
+def g_plan():
+    """issue 2: the plan is part of the approved settings"""
+    E, b, sim, x = rig(); C = E.CNSN.CLICK; H = E.HOME; p = f'{H}/state/glide.json'; rd = lambda f: open(f'{H}/state/{f}', encoding='utf-8').read(); chk = lambda: E.ALG.check(H, E.trail_manifest(), 'shadow', version=E.PKG); why = lambda: E.glide_plan_state()['why']
+    chk(); E.trail_approve(dict(confirm=C)); m0 = chk().get('diff'); same = []
+    for d in (0, 50):
+        E.conf['monthly_deposit'] = d; same.append(E.eng_part() == E.eng_part(running=True) == E.POL.subset_engine(E.conf))
+    E.conf['monthly_deposit'] = 0; check('G10. while the glide is off and no plan was stored, the approved settings are exactly those of before', not m0 and all(same), (m0, same))
+    amt = 7313.77; r = E.glide_set(dict(monthly=amt, confirm=C)); a = E.ALG.approvals(H, 5)[-1]; h = E.glide_hash(amt); s0 = E.PRV._salt; E.PRV._salt = 'y' * 32; h2 = E.glide_hash(amt); E.PRV._salt = s0; t = rd('approvals.jsonl') + rd('audit.jsonl') + rd('manifest.json')
+    check('G11. a plan stored on the page writes its approval, as every other setting: the hash of the plan (with this install\'s own salt), never the amount; and the settings that run are the approved ones', r['ok'] and a['kind'] == 'glide_plan' and a['limits'] == dict(plan=h) and a['by'] == 'user' and 'part' not in str(a['limits']) and list(a['manifest']) == ['engine'] and h != h2 and '7313' not in t and E.eng_part()['glide_plan'] == h and not chk().get('diff') and E.glide_plan() == amt, (r, a, chk()))
+    E.glide_set(dict(monthly=1, confirm=C)); E.rules_set(dict(key='enforce.glide', value='on', confirm=C)); settle(b, sim, SE.plan(sim, 1., 0)); d0 = b.dial(); json.dump(dict(monthly_deposit=1e5), open(p, 'w')); E.TRAIL['t'] = 0; E.trail_tick(); k1 = (b.cfg.get('glide_monthly'), b.cfg.get('glide_plan_why')); f1 = chk(); settle(b, sim, SE.plan(sim, .99, 1)); settle(b, sim, SE.plan(sim, 1., 2)); d1 = b.dial(); s1 = share(b, sim); c = E.acct_cfg('main'); V = E.goalcards_view(); w = card(V['cards'], 'D1.4')['למה היא עומדת']
+    check('G12. a plan written by hand into state/glide.json does not count: the exposure stays at its last value over the next decisions (before: up to full), the manifest shows the change, and the card says why', abs(d0 - .777) < .002 and d1 == d0 and abs(s1 - d0) < .02 and k1 == (None, 'plan_unapproved') and E.glide_plan() is None and why() == 'plan_unapproved' and c['glide_monthly'] is None and c['glide_plan_why'] == 'plan_unapproved' and (f1.get('diff') or (E.ALG.m_load(H).get('pending') or {}).get('diff')) == ['part:engine'] and 'נכתבה ביד' in w['value'] and 'בערכה האחרון' in w['note'] and V['glide']['plan_usd'] == 1e5, (d0, d1, s1, k1, f1, w))
+    k0 = len(E.ALG.approvals(H, 10 ** 6)); g1 = []
+    for q in (lambda: E.rules_set(dict(key='tax.profile', value='F20', confirm=C)), lambda: E.safety_switch_set(dict(scope='enforce', key='band_pid', value='shadow')), lambda: E.safety_switch_set(dict(scope='engine', key='goal_cards', value=True))):
+        r = q(); g1.append((bool(r.get('ok')), E.eng_part()['glide_plan'] == E.glide_hash(1), E.ALG.m_load(H)['approved']['parts']['engine'] == E.ALG.part_hash(E.eng_part()) != E.trail_manifest()['parts']['engine']))
+    kinds = [q['kind'] for q in E.ALG.approvals(H, 10 ** 6)[k0:]]; E.conf.pop('tax', None); r = E.trail_approve(dict(confirm=C))
+    check('G13. a click on another setting does not approve it (the rules page, the enforcement, the safety switches), and neither does the approval of the running code and settings (a raise never goes around the 24 hours): the answer says what to do', g1 == [(True, True, True)] * 3 and kinds == ['rules', 'enforce', 'safety'] and r.get('ok') and 'שמור אותה' in r.get('note', '') and E.glide_plan() is None, (g1, kinds, r))
+    r1 = E.glide_set(dict(monthly=5, confirm=C)); w1 = pend(E); E.gov_cancel('glide:plan', 'x'); r2 = E.glide_set(dict(monthly=1, confirm=C)); w2 = E.glide_plan(); json.dump(dict(monthly_deposit=1e5), open(p, 'w')); r3 = E.glide_set(dict(monthly=0, confirm=C)); w3 = E.glide_plan()
+    check('G14. while the plan in force is not known: a typed plan waits 24 hours and the answer says why; the plan approved last, and 0, cannot raise and hold at once', r1.get('pending') and 'לא ידועה' in r1['note'] and 'בערכה האחרון' in r1['note'] and w1 == ['glide:plan'] and r2['ok'] and not r2.get('pending') and w2 == 1. and r3['ok'] and not r3.get('pending') and w3 == 0., (r1, w1, r2, w2, r3, w3))
+    E, b, sim, x = rig(3.); was = rd('glide.json'); ap = E.ALG.record_approval
+    try: E.ALG.record_approval = lambda *a, **k: dict(ok=False, code='write', error='OSError'); r = E.glide_store(9.); now = rd('glide.json'); os.remove(p); r0 = E.glide_store(9.); gone = not os.path.exists(p)
+    finally: E.ALG.record_approval = ap
+    check('G15. a plan whose approval cannot be written is not stored: the one of before stays', not r['ok'] and r['code'] == 'not_saved' and now == was and not r0['ok'] and gone, (r, now, was, r0, gone))
+    E, b, sim, x = rig(); E.conf['monthly_deposit'] = 50; V = E.goalcards_view(); r = E.rules_set(dict(key='enforce.glide', value='on', confirm=C)); f0 = chk().get('diff'); E.rules_set(dict(key='enforce.glide', value='shadow', confirm=C)); run_ = E.eng_part(running=True).get('glide_plan'); ok_ = E.eng_part().get('glide_plan'); E.glide_set(dict(monthly=50, confirm=C)); z = E.glide_plan(); E.conf['monthly_deposit'] = 0
+    check('G16. a number in config.json is shown in the field and does not count before he stores it on the page: the glide is not turned on with it and the refusal says why; with the glide not off the manifest shows it', V['glide']['monthly'] is None and V['glide']['plan_usd'] == 50. and r.get('code') == 'no_plan' and 'נכתבה ביד' in r['error'] and run_ == E.glide_hash(50) and ok_ is None and z == 50., (V['glide'], r, f0, run_, ok_, z))
+    open(p, 'w').write('{broken'); u = E.glide_plan_state(); y = E.eng_part(running=True)['glide_plan']; os.remove(p); check('G17. a file that cannot be read is its own reason and a change of the manifest', u['v'] is None and u['why'] == 'plan_unreadable' and y == 'unreadable', (u, y))
+
+
+def g_ledger():
+    """issue 3: the shadow in the blocks ledger, and what stays when it goes off"""
+    LB, sim, x, b = glider(5., 'shadow'); a = rows_of(b, 'glide_would'); b.cfg['glide_monthly'] = 1.; settle(b, sim, SE.plan(sim, 1., 0), k=5); low = b.st['glide']['would'][-1]['g']; b._blk = {}; b.st['glide'].pop('t'); settle(b, sim, SE.plan(sim, 1., 0), k=5); one = rows_of(b, 'glide_would'); settle(b, sim, SE.plan(sim, .5, 1), k=60); settle(b, sim, SE.plan(sim, .5, 2), k=60); L = rows_of(b, 'glide_would'); W = b.st['glide']['would']; r = L[-1]
+    check('G18. in shadow one line a decision day in the blocks ledger (a plan lowered inside the day and a restart write no second one), with the dollars and the percent of the account the core would hold less', len(a) == len(one) == 1 and low < .8 and [q['day'] for q in L] == [q['day'] for q in W] and len(L) == 3 and r['sleeve'] == 'core' and r['want_usd'] == W[-1]['less_usd'] > 0 and r['got_usd'] == 0 and abs(r['less_pct'] - 50 * (1 - W[-1]['g'])) < .02 and f"{r['less_pct']:.1f}%" in r['text'] and '$' not in r['text'], (len(a), len(one), L, W))
+    b.cfg['risk_dial'] = .6; settle(b, sim, SE.plan(sim, .5, 3), k=60); z = rows_of(b, 'glide_would')[-1]; b.cfg['risk_dial'] = 1.; check('G19. a day on which it would change nothing has its line too, and says so', z['want_usd'] == 0. and z['less_pct'] == 0. and 'לא הייתה מקטינה' in z['text'], z)
+    b.cfg['enforce'] = dict(glide='on'); settle(b, sim, SE.plan(sim, .5, 4), k=60); n = len(rows_of(b, 'glide_would')); b.cfg['enforce'] = dict(glide='off'); settle(b, sim, SE.plan(sim, .5, 4), k=3); G = b.st.get('glide'); v = b.glide_view(); m = [q['mode'] for q in G['would']]
+    check('G20. on writes no "would" line; and switching off deletes nothing: the days stay with their mode, and only they', n == 4 and set(G) == {'would'} and m == ['shadow'] * 4 + ['on'] and v['would_days'] == 4 and v['would_n'] == 3 and 'glide_dial' not in b.st, (n, G, v))
+    import gapaudit as GA, privacy as PV
+    t = PV.Privacy(b.dir, price=lambda: 50000.).file('state/live/blocks/2027-01.jsonl', '\n'.join(json.dumps(q, ensure_ascii=False) for q in L)); o = [json.loads(q) for q in t.splitlines()]; k = GA.GATES['glide_would']; g = GA.ledger([dict(q, t=float(q['t'])) for q in L], None, None)['rows']
+    check('G21. its code is registered as a note (it holds back no entry, so it is never judged as a gate that costs money), and an export masks the dollars and keeps the percent', k['kind'] == 'note' and k['layer'] == 'user' and all(q['want_usd'] == PV.MASK for q in o) and [q['less_pct'] for q in o] == [q['less_pct'] for q in L] and g[0]['blocks'] == 0, (k, o[:1], g[:1]))
+
+
+def g_stuck():
+    """issue 4: a glide that stands still says so"""
+    import goalcards as GC
+    LB, sim, x, b = glider(2., 'on'); show = lambda: {r['he']: r for r in GC.glide_card(b.glide_view())['rows']}; ok = show(); g = GC.glide; S = {}; D = b.dial()
+    def broken(*a): raise ValueError('x')
+    def keep(k): c = show(); S[k] = (c['המצב']['value'], c.get('למה היא עומדת') or {}, b.dial() == D, b.glide_view()['why'])
+    try:
+        b.cfg.update(glide_monthly=None); t1 = sim.t; run(b, sim, 40, 60., SE.plan(sim, 1., 1)); keep('no_plan'); b.cfg['glide_plan_why'] = 'plan_unapproved'; run(b, sim, 2, 60., SE.plan(sim, 1., 1)); keep('plan_unapproved'); b.cfg['glide_plan_why'] = 'plan_unreadable'; keep('plan_unreadable'); b.cfg.pop('glide_plan_why'); b.cfg['glide_monthly'] = 2.
+        GC.glide = lambda *a: None; run(b, sim, 2, 60., SE.plan(sim, 1., 1)); keep('no_equity'); GC.glide = broken; run(b, sim, 2, 60., SE.plan(sim, 1., 1)); GC.glide = g; keep('error'); run(b, sim, 2, 60., SE.plan(sim, 1., 1)); back = show(); t2 = sim.t; D = b.dial()
+        for _ in range(60): silent(b, sim)
+        keep('no_engine'); since = b.glide_view()['why_since']; run(b, sim, 2, 60., SE.plan(sim, 1., 1)); m = b.st['mode']; b.st['mode'] = 'off'; keep('acct_off'); b.st['mode'] = m
+    finally: GC.glide = g
+    bad = [k for k, (a, w, same, y) in S.items() if not (a.startswith('עומדת') and w.get('value') == GC.STUCK[k] and 'בערכה האחרון' in w.get('note', '') and same and y == k)]
+    check('G22. the glide that stands still says why, that the exposure stays at its last value, and since when: no plan, a plan not approved or not readable, no value of the account, an error, an engine that sends nothing, an account that is off', not bad and len(S) == 7 and len({w['value'] for _, w, _, _ in S.values()}) == 7, (bad, S))
+    check('G23. "working" is written only when the last decision used what is known now; the time is that of the first step without it', ok['המצב']['value'].startswith('פועלת') and 'למה היא עומדת' not in ok and back['המצב']['value'].startswith('פועלת') and 'למה היא עומדת' not in back and time.strftime('%Y-%m-%d %H:%M', time.gmtime(t1 + 60)) in S['no_plan'][1]['note'] and since == time.strftime('%Y-%m-%d %H:%M', time.gmtime(t2)), (ok['המצב'], back['המצב'], S['no_plan'][1], since))
+    LB, sim, x, b = glider(2.); b.cfg['enforce'] = dict(glide='on'); y = b.glide_view(); b.cfg['enforce'] = dict(glide='shadow'); GC.glide = lambda *a: None
+    try: run(b, sim, 2, 60., SE.plan(sim, 1., 0)); z = show()
+    finally: GC.glide = g
+    check('G24. between the click and the bot\'s next step it says "not computed yet"; in shadow it says that nothing is recorded, and never that an exposure is held', y['why'] == 'not_yet' and z['המצב']['value'].startswith('עומדת: בצל') and 'שום פקודה' in z['למה היא עומדת']['note'], (y, z['המצב']))
+
+
+def g_replaced():
+    """issue 5: the amount of a request that was replaced"""
+    E, b, sim, x = rig(5.); C = E.CNSN.CLICK; H = E.HOME; E.rules_set(dict(key='enforce.glide', value='on', confirm=C)); E.glide_set(dict(monthly=7313.77, confirm=C)); E.glide_set(dict(monthly=8424.88, confirm=C)); over = lambda p: 'new'
+    for q in (85.5, 97.25): E.gov_request('route:t:main', f'אישור מסלול: ניסוי, עד {q}$', dict(route='t', limits=dict(idea='i1', budget_usd=q, loss_cap_pct=20., slices=3)), over=over)
+    R = [json.loads(l) for l in open(f'{H}/state/overrides.jsonl', encoding='utf-8')]; R = [r['args'] for r in R if r['what'] == 'gov_replace']; t = json.dumps(R, ensure_ascii=False); gv = open(f'{H}/state/governance.json', encoding='utf-8').read(); ex = E.PRV.file('state/governance.json', gv); n = E.no_amounts
+    check('G25. the row that a replaced request leaves in state/overrides.jsonl names the field and holds no amount: the deposit plan, and any other request (its text too); what is no amount stays', len(R) == 2 and R[0]['dropped_args'] == dict(monthly_deposit='changed') and R[1]['dropped_args']['limits'] == dict(idea='i1', budget_usd='changed', loss_cap_pct=20., slices=3) and not any(a in t for a in ('7313', '8424', '85.5')) and n(dict(key='live.max_equity_usd', value=500.)) == dict(key='live.max_equity_usd', value='changed') and n(dict(key='live.risk_dial', value=.5))['value'] == .5 and n(dict(ok=True, budget=None)) == dict(ok=True, budget=None), R)
+    check('G26. where the amount is while a raise waits: in the request itself, on this computer (the documentation says so), and an export of that file has none', '8424.88' in gv and '8424' not in ex and '7313' not in ex and 'monthly_deposit' in ex and 'governance.json' in E.glide_set.__doc__ and 'governance.json' in E.glide_store.__doc__, ex[:300])
+    with E.GOV_LK: G = E._gov_load(); G['pending'].clear(); G['done'] = []; E._gov_save(G)
+
+
+BAD = (float('nan'), float('inf'), float('-inf'), 'x', '', True, False, None, [], -3., 0., .05, .74, 1.2, 1e12)
+def g_damaged():
+    """issue 6: a damaged number in the books or in the settings is not a dial of 0.05"""
+    LB, sim, x, b = glider(5., 'on'); g0 = b.dial(); out = []; ev = lambda s: sum(s in str(e) for e in b.st['events'])
+    for v in BAD:
+        b.st['glide']['g'] = v; d = b.dial(); k = b.st.pop('glide_dial'); d2 = b.dial(); b.st['glide_dial'] = k; n = ev('הייתה פגומה'); m = len(x.orders_); run(b, sim, 3, 20., SE.plan(sim, 1., 0)); out.append((d == g0, d2 == 1., ev('הייתה פגומה') - n == 1, b.st['glide']['g'] == g0 == b.dial(), len(x.orders_) == m))
+    check(f'G27. {len(BAD)} damaged values of the glide\'s record (NaN, infinity, text, a boolean, a negative number, one outside 0.75 to 1): the last good value holds, or the owner\'s own dial when there is none; nothing is traded, one event says it, and the record is right again', all(all(o) for o in out), [(v, o) for v, o in zip(BAD, out) if not all(o)][:4])
+    q = {k: v * .5 if k in ('bid', 'ask', 'mid') else v for k, v in b.last_quote.items()}; b.last_quote = q; up = min(1., .75 * (1 + 180 / b.equity(q)))
+    for rec in (dict(g=float('nan'), day=b.st['glide']['day']), dict(g=.9, day='zz'), 'x'): b.st['glide'] = rec; b._glide_step(q); out.append(b.st['glide']['g'] == g0)
+    check('G28. a record that is computed again inside the day is never above the last good value (the account fell meanwhile, and the glide alone would be higher)', up > g0 + .05 and all(out[-3:]), (up, g0, out[-3:], b.st['glide']))
+    LB, sim, x, b = glider(cfg=dict(risk_dial=.5)); s0 = share(b, sim); out = []
+    for n, v in enumerate((float('nan'), float('inf'), 'x', True, None)):
+        m = len(x.orders_); e = sum('פגומה' in str(q) for q in b.st['events']); b.cfg['risk_dial'] = v; d = b.dial_own(); settle(b, sim, SE.plan(sim, 1., n + 1), k=40); e2 = sum('פגומה' in str(q) for q in b.st['events']); out.append((d == .5 == b.dial(), len(x.orders_) == m, e2 - e == 1)); b.cfg['risk_dial'] = .5; run(b, sim, 2, 20., SE.plan(sim, 1., n + 1))
+    check('G29. the owner\'s own dial is no number (a damaged settings file): the last good one stays, nothing is sold or bought, one event', abs(s0 - .5) < .02 and all(all(o) for o in out), out)
+    LB, sim, x, b = glider(); t0 = sim.t; b.cfg['risk_dial'] = float('nan'); settle(b, sim, SE.plan(sim, .99, 1), k=60); s1 = share(b, sim); k = 'dial_own' in b.st; b.cfg['safety']['dial_checked'] = False; o = {repr(v): (b.cfg.update(risk_dial=v), b.dial_own())[1] for v in (float('nan'), 'x', None, .3)}; b.cfg['safety']['dial_checked'] = True; z = {repr(v): (b.cfg.update(risk_dial=v), b.dial_own())[1] for v in ('0.5', 0, 3, -1, .3)}
+    b.cfg['risk_dial'] = 1.; m = len(x.orders_); w = [b.set_risk(risk_dial=v) for v in (float('nan'), float('inf'), 'x', True)]; same = b.cfg['risk_dial'] == 1. and not any(q['ok'] for q in w); u = b.set_risk(risk_dial=.8)['ok'] and b.cfg['risk_dial'] == .8; b.cfg['safety']['dial_checked'] = False; b.set_risk(risk_dial=float('nan')); was = b.cfg['risk_dial']; b.cfg['safety']['dial_checked'] = True; b.set_risk(risk_dial=1.)
+    check('G30b. such a value is not stored from the page either (before: NaN was saved as 0.05 and infinity as 1); a number is; with the switch off as before', same and len(x.orders_) == m and u and was == .05, (w, u, was))
+    check('G30. a NaN there at the full exposure sells nothing (before: 95% of the core); with the switch off it reads as before; a number out of its range is still cut to it', s1 > .97 and not k and o == {'nan': .05, "'x'": 1., 'None': 1., '0.3': .3} and z == {"'0.5'": .5, '0': .05, '3': 1., '-1': .05, '0.3': .3}, (s1, o, z))
+
+
+def g_words():
+    """issues 7 and 8: what is said before the click, and the years from 2022 on"""
+    import goalcards as GC
+    R = src('risk.html'); i = R.index('GMODE.forEach'); w = R[i:R.index('(G.waiting||[])', i)]; a = [q for q in ("if(G.mode!='on')", 'חלה מיד', 'תמכור את ההפרש', 'יציאה מהחוגה ממתינה 24 שעות', 'נמוך מחשיפה מלאה ברוב החלונות') if q not in w]
+    check('G31. beside the buttons, before the click: it applies at once, the core sells the difference, leaving waits 24 hours, and in the research it ended lower than full exposure in most windows', not a and max(v['wins'] for v in GC.GLIDE_R.values()) < 50, a)
+    n = next(r for r in GC.venue({})['rows'] if 'הנחות' in r['he'])['note']; check('G32. the second venue\'s card has the numbers of the runs from 2022 on, as the other two cards have theirs', f"{GC.VENUE['s2_small']} מ-12 בחשבון קטן" in n and f"{GC.VENUE['s2_big']} מ-12 בחשבון של 1,000$" in n and '2022' in n and (GC.VENUE['s2_small'], GC.VENUE['s2_big'], GC.VENUE['s2_of']) == (0, 2, 12), n)
 
 
 # ================================================================ F. the registry and the documents
@@ -444,6 +594,14 @@ sect('view', e_view)
 sect('G1', e_g1)
 sect('pages', e_pages)
 sect('registry', f_reg)
+sect('base', g_base)
+sect('gap base', g_gap)
+sect('approved plan', g_plan)
+sect('ledger', g_ledger)
+sect('stuck', g_stuck)
+sect('replaced', g_replaced)
+sect('damaged', g_damaged)
+sect('words', g_words)
 SC.cleanup()
 try:
     from eng993 import HOMES

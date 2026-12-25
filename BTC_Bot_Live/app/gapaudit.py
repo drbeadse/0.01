@@ -181,6 +181,10 @@ GATES.update(
     demote_wait=_g('הורדת סיכון של הלולאה או של הסמכות לא בוצעה: היא ממתינה כהצעה לתשובה שלך', 'user', kind='note'),
     raise_wait=_g('העלאת סיכון של הלולאה או של הסמכות לא בוצעה: היא ממתינה כהצעה לאישור שלך', 'user', kind='note'), raise_auto=_g('הלולאה או הסמכות העלו סיכון לבד; עם המתג raise_by_owner על on זו הייתה הצעה', 'user', kind='note'),
     demote_auto=_g('הלולאה או הסמכות הורידו סיכון לבד; עם המתג demote_by_owner על on זו הייתה הצעה', 'user', kind='note'))
+# V0.11 stage 2, batch S2F (fix round): one row a decision day of the glide dial in shadow (enforce.glide): what the core would hold less, in dollars and in percent of the
+# account. A note: it holds back exposure that is already there, not an entry, and the ledger's what-if would charge a buy and a sale for every day of it
+GATES.update(
+    glide_would=_g('(צל) חוגת הגלישה: כמה הליבה הייתה קטנה יותר בגללה (שורה אחת ליום החלטה)', 'user', kind='note'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',

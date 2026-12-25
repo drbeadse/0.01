@@ -249,7 +249,7 @@ def run_killed(fn, n):
 
 def m7_cycles():
     N = 1000; rng = random.Random(20261217); E = mkenv(); E.step(2)
-    mism, lost_halt, buys_kill, kills, hows, armed_n = [], [], [], 0, {}, 0
+    mism, lost_halt, buys_kill, kills, hows, armed_n, late = [], [], [], 0, {}, 0, 0
     for i in range(N):
         b = E.bot; now = E.T[0]; g = b.st['guard_state']; r = rng.random()
         if r < .2: TS.demand(b.dir, 'guardian', rng.choice(['guardian_stall', 'guardian_exec_stall']), ttl_s=rng.choice([60, 180, 600]), why='test', now=now)
@@ -262,8 +262,8 @@ def m7_cycles():
         elif r < .82 and not any(h['kind'] == 'kill' for h in b.st['halts']): b.st['halts'].append(dict(kind='kill', reason='בדיקה', t=now, last=now, entry_only=True))
         if rng.random() < .5: b.save()
         E.P[0] = 70000. * (1 + rng.uniform(-.01, .01))
-        k = run_killed(lambda: E.step(rng.randint(1, 3)), rng.randint(1, 4000)); kills += k
-        disk = json.load(open(b.dir + '/state.json', encoding='utf-8'))
+        k = run_killed(lambda: E.step(rng.randint(1, 3)), rng.randint(1, 12000)); kills += k          # 1 to 3 steps are 2,900 to 11,700 lines in stage 2 (at 4,000 nearly every kill came before the step's own save)
+        disk = json.load(open(b.dir + '/state.json', encoding='utf-8')); late += bool(k and float(disk.get('saved_at') or 0) > now)
         E.T[0] += math.exp(rng.uniform(0., math.log(86400.))); t1 = E.T[0]
         fl = dict(guardian=rng.random() < .5, engine=rng.random() < .5); alive = lambda s_, f=fl: bool(f.get(s_))
         ref = oracle(disk['guard_state'], t1, alive)
@@ -277,9 +277,9 @@ def m7_cycles():
         if kh:
             nb = sum(1 for o in b2.venue.ords.values() if o['side'] == 'buy'); E.step(1, dt=5.)
             if sum(1 for o in b2.venue.ords.values() if o['side'] == 'buy') != nb or not any(h['kind'] == 'kill' for h in E.bot.st['halts']): buys_kill.append(i)
-    check(f'M7a. {N} kill/restart cycles at random lines ({kills} killed inside a step), restart delays from 1 s to 24 h, with causes, holds, overrides, approvals, EWMAs and the kill '
+    check(f'M7a. {N} kill/restart cycles at random lines ({kills} killed inside a step, {late} of them after a save of it), restart delays from 1 s to 24 h, with causes, holds, overrides, approvals, EWMAs and the kill '
           f'switch armed at random ({armed_n} restarts with a guard armed): the restored guard state equals an independent reference of the same elapsed time with no crash, every '
-          'cycle; the restart counter grows by one', N == 1000 and kills > 500 and armed_n > 300 and not mism and hows.get('restored') == N, (mism[:3], hows))
+          'cycle; the restart counter grows by one', N == 1000 and kills > 500 and late > 100 and armed_n > 300 and not mism and hows.get('restored') == N, (mism[:3], hows, kills, late, armed_n))
     check('M7b. ... the stage-0 guards (halts, overrides) come back exactly as written, and 0 risk-adding orders come from a kill switch that should have stayed armed after the restart',
           not lost_halt and not buys_kill, (lost_halt[:5], buys_kill[:5]))
 
