@@ -88,3 +88,25 @@ Written on synthetic data only, checked by a second reader, repaired and checked
 - The per-episode table of the closed gate has no return of BTC in it: for an episode of one day that would be the return of a named day.
 - Three remarks of the last check change no number, so the checked code stays as it is and the results document carries them: the size factors were measured at the 0.05% fill, from 2018 on and on the rolling record, and the other fills, the same-bar form, the runs from 2020 and the expanding record borrow them; the column t of arms.csv has no meaning for an HV2 mean that lies inside the zero-skill range (HV_estimates.csv shows 0 there); the registered label of an estimate is "descriptive-shadow".
 - The last reader once used "git diff --no-index" on two files outside the repository, although the brief forbids git.
+
+## DX-MD, DX-PD and DX-ST (decided 2026-12-24 and 2026-12-25; before any number of these batches was computed on real data)
+
+Written on synthetic data only, checked by a second reader, repaired, checked again by a third and repaired once more (texts, one more yardstick, two tests). They are descriptive: no pass, no money, no S3. One thing hangs on them: the words "structural support" of batch CM (section 8). 22 decisions; those that can move a reading:
+
+| Place | The reading that decides | Printed beside it |
+|---|---|---|
+| DX-MD, costs of a filled order | 2 bp a side, the half-spread only on a sale at the candle's end. A resting order pays 2 bp here by convention | |
+| DX-MD, fills and targets | 1 bp through the price, live from the second minute of the candle; the reach of 0.5% needs no trade-through | 5 bp; one minute later; moves of 0.3% and 0.8% (**D-V12-DX-MD-1**, one counted key more) |
+| DX-MD, B5.3's held-out ratio 1.070 | the fill rate since 2025-07-01 is DIVIDED by it: Bitstamp's trades show more fills than CEX.IO's quotes. The script multiplied until 2026-12-25; CM's column of the same kind is corrected in RESULTS.md | both numbers |
+| DX-MD, times | Kaplan-Meier over all candles; "never" where fewer reach the level | |
+| DX-PD, the null | the real path with random signs for its 5-minute steps (**D-V12-DX-PD-1**). The walk with sigma-hat and the arcsine law are rejected on worlds without any structure | both |
+| DX-PD, "departs" | the strict rule of **D-V12-DX-PD-2**: the time of the high and of the low as one curve, the legs and "both made", beyond the family-wise 95% limit in S1i AND in S2, with steps of 5 minutes AND of an hour | every other form of the rule |
+| DX-PD, an extreme printed twice at the same price | half at its first and half at its last print (**D-V12-DX-PD-3**) | first prints alone |
+| DX-PD, what the rule cannot tell from structure | a larger bounce between bid and ask, and a volatility that rises after falls. No sentence calls either too small | Roll's estimate of the bounce; two yardsticks (the change and the level of the next hour's variance, **D-V12-DX-PD-5**); the counts of the synthetic worlds |
+| DX-ST, "departs" | the wild-bootstrap p of the largest z at most 0.05 in S1i and in S2, from returns of 5 minutes and of an hour (**D-V12-DX-ST-1**) | the registered statistic alone, among others |
+| The words for CM | "no structural support" only when neither departs; "by DX-PD alone, not confirmed by DX-ST" when only DX-PD does; a bare "yes" needs DX-ST. DX-ST runs after DX-PD and writes them (**D-V12-DX-ST-2**) | |
+
+- **D-V12-DX-PD-4, D-V12-DX-ST-3.** One counted key more for the other readings of each batch.
+- In a world without drift or structure DX-MD's line "earned x bp a fill" reads about -10 to -15 bp (cost, half-spread, one-minute data). Only the distance from that says something about the market.
+- The synthetic worlds behind the counts are small samples: "0 of 30" for a bounce of 3 bp was 2 of 16 in a repeat.
+- The correction of the ratio is a change of the owner's session after the last check: one function, one test, and a dry run whose other tables are byte-identical.
