@@ -6,7 +6,7 @@ throwaway folder. No internet, no keys, no real orders; synthetic prices only: n
 targets up to 2025-12-08; the cards' numbers are compared with the text of the V0.11 research files, which is computed on nothing).
 
 Each section stands alone. A = the equivalence with the code before this batch (tests/fixtures/s2f_base.json.gz, recorded on it), B = the glide in the executor, C = the
-glide in the engine (plan, governance, privacy), D = the band, E = the cards and the G1 note, F = the registry and the documents, G = the fix round of its check."""
+glide in the engine (plan, governance, privacy), D = the band, E = the cards and the G1 note, F = the registry and the documents, G = the fix round of its check, H = the second fix round."""
 import os, sys, json, time, math, random, re, shutil, tempfile, traceback, csv, gzip
 here = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(here, '..'); APP = os.path.join(ROOT, 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 os.environ['BOT_NO_CONTINUE'] = '1'; os.environ.setdefault('BOT_HALT_MODE', 'warn')
@@ -120,7 +120,7 @@ def b_never():
 
 def b_page():
     LB, sim, x, b = glider(0., 'on'); b._publish(b.last_quote); r = b.status['risk']; j = b.set_risk(risk_dial=r['dial'], max_order_usd=0.); own = b.cfg['risk_dial']; b.cfg['enforce'] = dict(glide='off'); b._publish(b.last_quote); r2 = b.status['risk']
-    check('B14. the live page shows and saves the owner\'s own dial (saving the page does not freeze the glide\'s number into it), and the glide beside it only while it is not off', r['dial'] == 1. and r['glide'] == dict(mode='on', dial=.75) and j['ok'] and own == 1. and 'glide' not in r2, (r, own, r2))
+    check('B14. the live page shows and saves the owner\'s own dial (saving the page does not freeze the glide\'s number into it), and the glide beside it only while it is not off', r['dial'] == 1. and {k: r['glide'][k] for k in ('mode', 'dial', 'why')} == dict(mode='on', dial=.75, why=None) and j['ok'] and own == 1. and 'glide' not in r2, (r, own, r2))
     LB, sim, x, b = glider(0., 'on'); b.curves = dict(halt=dict(curve=[[0., .6], [4000., .6]]), warn=dict(curve=[[0., .8], [4000., .8]])); settle(b, sim, SE.plan(sim, 1., 0), k=40); g = b.st.get('guard') or {}
     b.cfg['risk_dial'] = .5; settle(b, sim, SE.plan(sim, 1., 0), k=40); g2 = b.st.get('guard') or {}
     check('B15. the expectation lines stay on the owner\'s dial: the glide moves none of them (a tighter line than the measured one would halt entries for no reason)', abs(g.get('halt_floor', 0) - .6) < 1e-6 and abs(g.get('warn_floor', 0) - .8) < 1e-6 and abs(g2.get('halt_floor', 0) - .8) < 1e-6, (g, g2))
@@ -318,7 +318,7 @@ def d_weight():
     rd = sorted(f for f in os.listdir(APP) if f.endswith('.py') and re.search(r'\bbandpid\b|\bpid4\b|band_pid', src(f)) and f != 'bandpid.py'); E = src('engine.py'); use = [l.strip() for l in E.splitlines() if re.search(r'\bBPD\b|\bbpd\(|band_pid_job|band_pid_due|band_pid_view|pid4', l) and not l.strip().startswith('#')]
     pages = sorted(f for f in os.listdir(APP) if f.endswith('.html') and 'pid4' in src(f)); import policy as PL
     check('D16. weight 0: only its declaration, the privacy list and the engine name it; the engine writes it once an hour and shows it on the page of the targets; it has no "on"', rd == ['engine.py', 'policy.py', 'privacy.py'] and pages == ['targets.html'] and len(use) == 11 and PL.registry()['enforce.band_pid']['values'] == ('off', 'shadow'), (rd, pages, len(use), use))
-    gc = [f for f in os.listdir(APP) if f.endswith('.py') and re.search(r'^\s*import .*\bgoalcards\b', src(f), re.M)]; lv = re.findall(r'GC\.(\w+)', src('livebot.py')); check('D17. and the executor reads of the cards only the arithmetic of the dial and its lower end', sorted(gc) == ['engine.py', 'livebot.py'] and set(lv) == {'glide', 'GLIDE_DIAL'}, (gc, set(lv)))
+    gc = [f for f in os.listdir(APP) if f.endswith('.py') and re.search(r'^\s*import .*\bgoalcards\b', src(f), re.M)]; lv = re.findall(r'GC\.(\w+)', src('livebot.py')); check('D17. and the executor reads of the cards only the arithmetic of the dial and its lower end, and for the live page the two functions of the words', sorted(gc) == ['engine.py', 'livebot.py'] and set(lv) == {'glide', 'GLIDE_DIAL', 'glide_words', 'gap_words'} and src('livebot.py').count('GC.glide_words') == src('livebot.py').count('GC.gap_words') == 1, (gc, set(lv)))
     E = engine(); E.R99.pop('bpd', None); s = prices(7000, 4, '2016-01-01'); m = minutes(s); lg = []; L0 = E.log; E.conf.setdefault('enforce', {})['band_pid'] = 'off'; d = f'{E.HOME}/data/bandpid'
     try:
         E.log = lambda *a: lg.append(a); E.band_pid_job(m); off = not os.path.exists(d) and E.R99.get('bpd') is None; vw = E.cached; E.R99['t'].pop('ranges_view', None); E.cached = lambda k, f, t=0: dict(ok=True, rows=[]) if k == 'ranges_view' else f(); v0 = E.ranges_view(); E.conf['enforce']['band_pid'] = 'shadow'; E.band_pid_job(m); v1 = E.ranges_view()
@@ -405,7 +405,7 @@ def e_pages():
     R, T, L, s = src('risk.html'), src('targets.html'), src('live.html'), src('engine.py')
     check('E18. the risk page: the section of the cards, the plan\'s field, the three modes with a click each, and the cancel of what waits', all(x in R for x in ("fetch('/api/goalcards'", "'/api/glide/plan'", "key:'enforce.glide'", "approve('rules_edit'", "'/api/governance/cancel'", 'id="goal"', "'מחקר'", "'שלך'")) and "x.src=='own'" in R, None)
     check('E19. the targets page: the second band under R53\'s, with the pooled score first and its note', "pid4(G.pid4)" in T and T.index("[['ארבע הפאזות יחד") < T.index('V.phases') and 'V.note' in T and 'id="pid4" style="display:none"' in T, None)
-    check('E20. the live page says when the glide holds the exposure lower than the number in its field', 'R.glide&&R.glide.mode==\'on\'' in L, None)
+    check('E20. the live page says when the glide holds the exposure lower than the number in its field', 'R.glide&&R.glide.text' in L, None)
     check('E21. the addresses: the cards are read, the plan is a POST', "('/api/goalcards',goalcards_view)" in s and re.search(r"self\.path\.startswith\('/api/glide/plan'\):[^\n]*\n\s*return self\.send_\(J\(glide_set\(b\)\),jt\)", s), None)
 
 
@@ -571,6 +571,211 @@ def f_reg():
     K = open(os.path.join(ROOT, 'KNOWN_LIMITS.txt'), encoding='utf-8').read(); check('F6. the limits file says what these are not', K.count('S2F') >= 3 and 'לא תחזית' in K, None)
 
 
+# ================================================================ H. the second fix round (recheck_S2F: S2F-r1 to r5, S2F-N1)
+def h_percent():
+    """S2F-r1: the percent of the shadow's row is of the whole account"""
+    out = {}
+    for k, cf, bud in (('whole', {}, 0.), ('cap', dict(max_equity_usd=300.), 0.), ('harvest', {}, 600.)):
+        LB, sim, x, b = glider(0., 'off', cfg=cf, usd=1000.)
+        if bud: SC.ladder(b, sim, budget=bud, lots=[])
+        b.cfg['enforce'] = dict(glide='shadow'); settle(b, sim, SE.plan(sim, 1., 1), k=60); r = rows_of(b, 'glide_would')[-1]; W = b.equity(b.last_quote); out[k] = (r['less_pct'], round(r['want_usd'] / W * 100, 2), f"{r['less_pct']:.1f}% מהחשבון" in r['text'])
+    check('H1. the percent of the row is the dollars over the value of the whole account, also when the plan is applied to a part of it: the owner\'s cap on the capital, the harvest\'s own money (before: 25% in all three)',
+          all(abs(a - t) < .05 and w for a, t, w in out.values()) and abs(out['whole'][0] - 25) < .3 and abs(out['cap'][0] - 7.5) < .2 and abs(out['harvest'][0] - 10) < .3, out)
+    b._glide_would('d1', .75, 50., None); b._glide_would('d2', .75, 50., 0.); b._glide_would('d3', .75, None, 1000.); z = {r['day']: r for r in rows_of(b, 'glide_would')}
+    check('H2. the account\'s value, or the core\'s target, is not known: no percent (never 0), and the row says which', all(z[k]['less_pct'] is None and '%' not in z[k]['text'] for k in ('d1', 'd2', 'd3')) and 'שווי החשבון לא ידוע' in z['d1']['text'] and 'שווי החשבון לא ידוע' in z['d2']['text'] and 'יעד הליבה לא ידוע' in z['d3']['text'], z)
+
+
+def h_live():
+    """S2F-r2: the live page writes of the glide what the risk page's card writes"""
+    import goalcards as GC
+    LB, sim, x, b = glider(2., 'on'); st = b._glide_stuck; T = b.clock() - 7200; bad = []; seen = set(); card_ = lambda: {r['he']: r for r in GC.glide_card(b.glide_view())['rows']}
+    def same(tag):
+        b._publish(b.last_quote); g = b.status['risk']['glide']; c = card_(); w = c.get('למה היא עומדת'); want = c['המצב']['value'] + ('' if w is None else f". {w['value']}. {w['note']}"); seen.add(g.get('text')); bad.extend([] if g.get('text') == want else [(tag, g.get('text'), want)])
+    try:
+        for md in ('on', 'shadow'):
+            b.cfg['enforce'] = dict(glide=md)
+            for why in (None,) + tuple(GC.STUCK):
+                for t in (None, T): b._glide_stuck = lambda q, r=(why, t): r; same((md, why, t))
+    finally: b._glide_stuck = st
+    codes = set(re.findall(r"return '(\w+)', ", src('livebot.py')[src('livebot.py').index('def _glide_stuck'):src('livebot.py').index('def glide_note')])) | {'no_plan', 'no_equity', 'no_day', 'plan_unapproved', 'plan_unreadable'}
+    check('H3. for every reason a glide can stand still, in on and in shadow, with and without its time: the live page\'s words are the risk card\'s words, from one function; every code has its words', not bad and codes == set(GC.STUCK) and len(seen) > 30 and all(seen), (bad[:3], codes ^ set(GC.STUCK), len(seen)))
+    E, b, sim, x = rig(5.); C = E.CNSN.CLICK; E.rules_set(dict(key='enforce.glide', value='on', confirm=C)); settle(b, sim, SE.plan(sim, 1., 0), k=30); ok = b.status['risk']['glide']; json.dump(dict(monthly_deposit=1e5), open(f'{E.HOME}/state/glide.json', 'w')); E.goalcards_view(); settle(b, sim, SE.plan(sim, 1., 1), k=5); g = b.status['risk']['glide']
+    check('H4. a plan written by hand into the file: the live page says that the glide stands still, why and that the exposure stays (before: "working")', ok.get('text', '').startswith('פועלת') and ok['why'] is None and g['why'] == 'plan_unapproved' and g['text'].startswith('עומדת') and 'נכתבה ביד' in g['text'] and 'ולא עולה' in g['text'], (ok, g))
+    b._glide_stuck = lambda q: 1 / 0
+    try: n = b.glide_note()
+    finally: del b._glide_stuck
+    L = src('live.html'); i = L.index("$('rkinfo').textContent"); line = L[i:L.index('\n', i)]; check('H5. an error inside it is a reason too, never an error of the page; and the page prints the text as it came, with no words of its own on the state', n['why'] == 'error' and n['text'].startswith('עומדת') and 'R.glide.text' in line and 'פועלת' not in line, (n, line))
+
+
+AMT = (7313.77, 8424.88, 6.66)
+def h_where():
+    """S2F-r3: every place on this computer that holds the amount of the plan, and none in an export"""
+    E, b, sim, x = rig(5.); C = E.CNSN.CLICK; H = E.HOME; rd = lambda p: open(p, encoding='utf-8').read(); E.rules_set(dict(key='enforce.glide', value='on', confirm=C)); settle(b, sim, SE.plan(sim, 1., 0), k=30)
+    E.glide_set(dict(monthly=AMT[0], confirm=C)); E.glide_set(dict(monthly=AMT[1], confirm=C)); E.gov_cancel('glide:plan', 'x'); E.glide_set(dict(monthly=AMT[2], confirm=C)); due(E, 'glide:plan'); settle(b, sim, SE.plan(sim, .99, 1), k=30); b.save()
+    has = lambda t: [a for a in AMT if repr(a) in t]; F = {}
+    for root, _, fs in list(os.walk(f'{H}/state')) + list(os.walk(b.dir)):
+        for f in fs:
+            try: t = rd(os.path.join(root, f))
+            except (OSError, UnicodeDecodeError): continue
+            if has(t): F[f] = t
+    G = json.loads(F['governance.json']); d = [p.get('args') or {} for p in G['done']]; hold = [E.glide_store.__doc__, E.glide_set.__doc__]; doc = E.glide_store.__doc__
+    check('H6. the amounts stand where the documentation says and nowhere else: state/glide.json, the list of what was done in state/governance.json, the books (st["glide"]) and their two copies; the docstrings name each of them, and the 50', set(F) - {'state.json.1', 'state.json.2'} == {'glide.json', 'governance.json', 'state.json'} and [q.get('monthly_deposit') for q in d] == list(AMT) and not G['pending'] and has(json.dumps(b.st['glide'])) == [AMT[2]]
+          and all(w in doc for w in ('state/glide.json', 'config.json', 'state/governance.json', "'done'", 'last 50', '/api/governance', 'state/live/state.json', 'state.json.1', 'state.json.2', "st['glide']", 'backup')) and '[-49:]' in src('engine.py') and '[-10:]' in src('engine.py') and all('governance.json' in q and '50' in q for q in hold), (sorted(F), d, doc))
+    ex = {k: E.PRV.file({'state.json': 'state/live/state.json', 'state.json.1': 'state/live/state.json.1', 'state.json.2': 'state/live/state.json.2'}.get(k, f'state/{k}'), t) for k, t in F.items()}; gv = E.PRV.data(E.gov_view(), 'x') if hasattr(E.PRV, 'data') else None
+    check('H7. and an export of each of these files has none of them (the list of what was done and st["glide"] too); the names stay', not {k: has(t) for k, t in ex.items() if has(t)} and 'monthly_deposit' in ex['governance.json'] and 'monthly_deposit' in ex['state.json'], {k: has(t) for k, t in ex.items()})
+
+
+def h_gap():
+    """S2F-r4: the gap of an older starting point is no number of the present one"""
+    E, b, sim, x = rig(5.); books_of(b, sim); P = lambda v: (lambda: dict(SE.plan(sim, 1., 0)(), twin=dict(SE.plan(sim, 1., 0)()['twin'], value=1000. * v, capital=1000.))); G = 'הפער בין החשבון שלך לתאום של V7 על נייר'; c4 = lambda: card(E.goalcards_view()['cards'], 'D7.4')[G]
+    b.perf_restart(auto=True); run(b, sim, 3, 20., P(1.2)); d1 = day(sim.t); sim.advance(12 * 86400); run(b, sim, 3, 20., P(1.14)); g1 = b.status['divergence_pct']; o1 = E.goal_own(b); D1 = dict(b.st['div_from']); sim.advance(2 * 86400); b.perf_restart(auto=True); d2 = day(sim.t)
+    a = (E.goal_own(b), c4(), b.status['divergence_pct'], b.status['bases'], [k for k in b.GAP_KEYS + ('div_from',) if k in b.st]) if hasattr(b, 'GAP_KEYS') else (E.goal_own(b), c4(), b.status['divergence_pct'], None, None)
+    check('H8. two starting points, and no plan of the engine since the second: the card says "not measured yet", and neither page shows the first point\'s gap or its date (before: the old gap beside the new date)', g1 is not None and abs(g1 - 5) < .1 and o1['gap_since'] == d1 and o1['divergence_pct'] == g1 and d1 != d2 and a[0]['since'] == d2 and a[0]['gap_since'] is None and a[0]['divergence_pct'] is None and a[1]['value'] == 'עוד אין נתון' and 'עוד לא נמדד' in a[1]['note'] and d1 not in a[1]['note'] and a[2] is None and a[4] == [], (g1, a))
+    b.st.update(div_from=D1, divergence_pct=-5., divergence_core=True); b._publish(b.last_quote); o = E.goal_own(b); s = b.status; b.st['div_from'] = dict(D1, t=b.st['perf_from'], since=round(sim.t)); b._publish(b.last_quote); s2 = b.status['divergence_pct']
+    check('H9. books that an earlier version left with the gap of an older point: nothing of it is shown; the gap of the present point is', o['gap_since'] is None and o['divergence_pct'] is None and s['divergence_pct'] is None and s['bases']['gap'] is None and s2 == -5., (o, s.get('bases'), s2))
+    b.cfg['safety']['div_perf_base'] = False; b.st.update(div_from=D1, divergence_pct=-5.); b._publish(b.last_quote); s = b.status; o = E.goal_own(b); b.perf_restart(auto=True); k = b.st.get('divergence_pct'); b.cfg['safety']['div_perf_base'] = True
+    check('H10. with live.safety.div_perf_base off the live page shows the gap as before (and says that its two sides are of two periods), a new point deletes nothing, and the card, whose number needs one period, has none', s['divergence_pct'] == -5. and 'שתי תקופות שונות' in s['bases']['gap_he'] and k == -5. and o['divergence_pct'] is None, (s['divergence_pct'], s['bases'], k, o))
+
+
+def page_rows(status):
+    """the comparison table and the floors of live.html, drawn by the page's own lines in node; None without node"""
+    import subprocess
+    node = shutil.which('node') or shutil.which('nodejs')
+    if not node: return None
+    L = src('live.html'); i = L.index(" kv('grd',["); g = L[i:L.index('\n', i)]; j = L.index("kv('cmp',["); j = L.rindex('\n', 0, L.rindex('\n', 0, j) if "const BS=" in L[L.rindex('\n', 0, L.rindex('\n', 0, j)):j] else j); c = L[j:L.index('\n', L.index("kv('cmp',["))]; c = c[:c.rindex('}')]
+    js = "const f=(x,d=2)=>x==null||x!==x?'—':Number(x).toFixed(d);const O={};const kv=(id,a)=>{O[id]=a};const s=JSON.parse(require('fs').readFileSync(0,'utf8'));const g=s.guard||{},tw=s.twin||{},sh=s.plan_short||{};\n" + g + '\n' + c + '\nconsole.log(JSON.stringify(O))'
+    r = subprocess.run([node, '-e', js], input=json.dumps(status, default=str), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    if r.returncode: raise RuntimeError(r.stderr[-600:])
+    return json.loads(r.stdout)
+
+
+def h_dates():
+    """S2F-r5: every value of the live page's comparison says from which date it counts"""
+    LB, sim, x, b = glider(); P = lambda v: (lambda: dict(SE.plan(sim, 1., 0)(), twin=dict(SE.plan(sim, 1., 0)()['twin'], value=1000. * v, capital=1000., start=day(sim.t0_ - 86400)))); sim.t0_ = sim.t - 40 * 86400
+    b.st.update(started_at=sim.t0_, start_equity=b.equity(b.last_quote) / 1.2); run(b, sim, 5, 20., P(1.2)); s0 = dict(b.status); R0 = page_rows(s0); b.st['divergence_pct'] = 7.; sim.advance(5.); b.perf_restart(auto=True); s1 = dict(b.status); R1 = page_rows(s1); sim.advance(3 * 86400); run(b, sim, 5, 20., P(1.2)); s2 = dict(b.status); R2 = page_rows(s2)
+    A, T, D, N = day(sim.t0_), day(sim.t0_ - 86400), day(sim.t), day(b.st['perf_from'])
+    check('H11. the status names the dates: the account since the last starting point, the twin since the first day of its replay, the gap since the first plan that came after the point; before that plan: not measured, and no date', s0['bases'] == dict(account=A, twin=T, gap=A, gap_he=f'שני הצדדים נמדדים מ-{A}') and s1['bases']['account'] == N and s1['bases']['gap'] is None and 'עוד לא נמדד' in s1['bases']['gap_he'] and s1['divergence_pct'] is None and s2['bases'] == dict(account=N, twin=T, gap=D, gap_he=f'שני הצדדים נמדדים מ-{D}') and len({A, T, D, N}) == 4, (s0['bases'], s1['bases'], s2['bases'], A, T, D, N))
+    if R0 is None: check('H12. (node is not here: the page\'s own lines are not drawn)', True)
+    else:
+        Q = [[r[1] for r in R['cmp'][:3]] for R in (R0, R1, R2)]
+        check('H12. and the page writes them beside each value of the table (its own lines, drawn in node)', all(f'נספר מ-{T}' in q[0] for q in Q) and f'נספר מ-{A}' in Q[0][1] and f'נספר מ-{N}' in Q[1][1] and f'נספר מ-{N}' in Q[2][1] and f'נמדדים מ-{A}' in Q[0][2] and 'עוד לא נמדד' in Q[1][2] and f'נמדדים מ-{D}' in Q[2][2] and Q[2][2].startswith(f"{s2['divergence_pct']:.2f}"), Q)
+    b.st['mode'] = 'off'; b.st['started_at'] = None; z = b.bases(); check('H13. an account that is off compares nothing', z == dict(account=None, twin=None, gap=None, gap_he=None), z)
+    K = open(os.path.join(ROOT, 'KNOWN_LIMITS.txt'), encoding='utf-8').read(); check('H14. the limits file says from when the goal rating\'s days count', 'ימי המבחן של ציון המטרה' in K and 'נספרים מתחילת החשבון האמיתי' in K, None)
+
+
+# ---------------- S2F-N1: the expectation floors after a new starting point (live.safety.expect_perf_base)
+def aged(mode, r, days_=200, since=0., hm='stop', point=True, dial=1., target=1.):
+    """an account that started days_ ago; a new starting point `since` seconds ago (none: point=False), and its value now is r of the start value"""
+    LB, sim, x, b = SE.real(7, hm, flat=True, safety=dict(expect_perf_base=mode), cfg=dict(risk_dial=dial)); settle(b, sim, SE.plan(sim, target, 0)); b.st.update(started_at=sim.t - days_ * 86400); b.curves = LB.load_curve(os.path.join(APP, 'guard_curve.json'))
+    if point: b.st['perf_from'] = sim.t - since
+    b.st['start_equity'] = b.equity(b.last_quote) / r; b.st['flows'] = []; return LB, sim, x, b
+
+
+FL = lambda LB, b, d, w='halt', k=1.: 1 - (1 - LB.floor_at(b.curves[w]['curve'], d)) * k
+def halted(b): return [h['kind'] for h in b.st['halts']]
+
+
+def h_same():
+    """without a newer starting point the three settings are one step, bit for bit"""
+    S = {}; n = 0
+    def curves(b, i):          # (the scenarios have none of their own)
+        if not i: b.curves = CV
+    CV = json.load(open(os.path.join(APP, 'guard_curve.json'), encoding='utf-8'))
+    for hm in ('warn', 'entry', 'stop'):
+        for v in ('off', 'shadow', 'on'):
+            random.seed(11); r, b, x = SE.mods(hm, safety=dict(expect_perf_base=v), hook=curves); t = json.loads(json.dumps(b.st, default=str)); n += len(r['orders']); S[hm, v] = json.dumps((json.loads(json.dumps(r)), t), sort_keys=True); bl = rows_of(b, 'expect_base_would'); S[hm, v, 'rows'] = len(bl); S[hm, v, 'by'] = 'by' in (t.get('guard') or {'by': 1})
+    for q, r in ((200, .5), (200, .7), (3, .9), (0., 1.)):
+        for v in ('off', 'shadow', 'on'):
+            random.seed(11); LB, sim, x, b = aged(v, r, days_=q, point=False); b._publish(b.last_quote); run(b, sim, 4, 20., SE.plan(sim, 1., 0)); S[q, r, v] = json.dumps((b.st, b.status.get('expect_he'), [str(o['cid'])[:2] for o in x.orders_]), sort_keys=True, default=str); S[q, r, v, 'rows'] = len(rows_of(b, 'expect_base_would')); S[q, r, v, 'by'] = 'by' in b.st['guard'] or b.expect_he() is not None if hasattr(b, 'expect_he') else True
+    ks = {k[:-1] for k in S if k[-1] in ('off', 'shadow', 'on')}; bad = [k for k in ks if not S[k + ('off',)] == S[k + ('shadow',)] == S[k + ('on',)]]; bad += [k for k, v in S.items() if k[-1] in ('rows', 'by') and v]
+    check(f'H15. no newer starting point: off, shadow and on give the same books, orders, halts, warnings and pages, bit for bit: six compressed days of every module in three halt modes ({n} orders), and an account under the halt floor, between the floors, in its first days, and on its first step', not bad and len(ks) == 7 and n > 150, (bad, n))
+
+
+def h_shadow():
+    LB, sim, x, b = aged('shadow', .88); LB2, sim2, x2, b2 = aged('off', .88); P, P2 = SE.plan(sim, 1., 0), SE.plan(sim2, 1., 0); run(b, sim, 5, 20., P); run(b2, sim2, 5, 20., P2); g, g2 = b.st['guard'], b2.st['guard']; y = g.get('by') or {}; R = rows_of(b, 'expect_base_would')
+    main = lambda q: {k: v for k, v in q.items() if k != 'by'}; s, p = y.get('start') or {}, y.get('point') or {}
+    check('H16. shadow, an account of 200 days a few minutes after a new starting point, at 88% of it: nothing is stopped and nothing is said; the floors in force are those of 200 days, and the guard has both pairs',
+          not halted(b) and not halted(b2) and main(g) == main(g2) and 'by' not in g2 and b2.expect_he() is None and [o['side'] for o in x.orders_] == [o['side'] for o in x2.orders_] and y['mode'] == 'shadow' and abs(s['halt_floor'] - FL(LB, b, 200)) < 1e-3 and s['halt_floor'] == g['halt_floor'] and s['halt_usd'] == g['halt_usd'] and p['halt_floor'] == FL(LB, b, .001) == .9162 and p['warn_floor'] == .9643 and abs(p['halt_usd'] - .9162 * b.st['start_equity']) < .02 and p['since'] == day(sim.t) and s['since'] == day(sim.t - 200 * 86400), (g, g2, halted(b)))
+    r = (R or [{}])[0]; run(b, sim, 30, 60., P); b._blk = {}; b.save(); n1 = len(rows_of(b, 'expect_base_would')); m = b.st['expect_would']
+    check('H17. one row in the blocks ledger (expect_base_would): a stop, with the value and both floors as shares, no dollars; a restart inside the day writes no second one', len(R) == 1 and n1 == 1 and r['would'] == 'halt' and r['ratio'] == .88 and r['halt_floor_point'] == .9162 and r['halt_floor'] < .7 and r['want_usd'] is None and '$' not in r['text'] and 'עוצרת כניסות' in r['text'] and m == [dict(day=day(sim.t), would='halt')], (n1, R, m))
+    sim.advance(86400.); b.st['start_equity'] = b.equity(b.last_quote) / .94; run(b, sim, 5, 20., P); w1 = [dict(q) for q in b.st['expect_would']]; b.st['start_equity'] = b.equity(b.last_quote) / .8; run(b, sim, 5, 20., P); w2 = b.st['expect_would']; R = rows_of(b, 'expect_base_would')
+    check('H18. the next day has its own row; a day that would only warn says so, and one that gets worse keeps its one row and is counted as a stop', len(R) == 2 and R[1]['would'] == 'warn' and 'מזהירה' in R[1]['text'] and w1[-1]['would'] == 'warn' and w2[-1] == dict(day=day(sim.t), would='halt') and len(w2) == 2 and not halted(b), (w1, w2, R))
+    sim.advance(86400.); b.st['start_equity'] = b.equity(b.last_quote) / .99; run(b, sim, 5, 20., P); q1 = len(rows_of(b, 'expect_base_would')); b.st['start_equity'] = b.equity(b.last_quote) / .4; run(b, sim, 5, 20., P); q2 = len(rows_of(b, 'expect_base_would')); k = halted(b)
+    check('H19. a day over both floors has no row, and neither has a day on which the floor in force stops by itself', q1 == q2 == 2 and k == ['expect'], (q1, q2, k))
+    LB, sim, x, b = aged('shadow', .88); b.st['flow_cand'] = dict(t=sim.t); b._flows_check = lambda q, bal: None; run(b, sim, 3, 20., SE.plan(sim, 1., 0)); f1 = len(rows_of(b, 'expect_base_would')); b.st['flow_cand'] = None; run(b, sim, 2, 20., SE.plan(sim, 1., 0)); check('H20. while a withdrawal is being confirmed the shadow waits for the next read, as the halt itself does', f1 == 0 and len(rows_of(b, 'expect_base_would')) == 1, f1)
+    LB, sim, x, b = aged('shadow', .95, dial=.5); run(b, sim, 3, 20., SE.plan(sim, 1., 0)); p = b.st['guard']['by']['point']; check('H21. the second pair moves with the owner\'s own dial as the first does', abs(p['halt_floor'] - (1 - (1 - .9162) * .5)) < 1e-9 and rows_of(b, 'expect_base_would')[-1]['would'] == 'halt', p)
+    import gapaudit as GA; k = GA.GATES['expect_base_would']; check('H22. its code is registered as a note (it holds back no entry)', k['kind'] == 'note' and k['layer'] == 'risk', k)
+
+
+def h_on():
+    LB, sim, x, b = aged('on', .88, target=.5); run(b, sim, 5, 20., SE.plan(sim, .5, 0)); g = b.st['guard']; n = len(x.orders_); t0 = sim.t; settle(b, sim, SE.plan(sim, 1., 1), k=40); buys = len(orders(x, 'BUY', t0)); t1 = sim.t; settle(b, sim, SE.plan(sim, 0., 2), k=130); left = float(b.st['core']['btc']); R = rows_of(b, 'expect_base_would')
+    check('H23. on: the floors are those of the days since the point: the same account is stopped, no entry goes out, and the exit of the core goes out in full', halted(b) == ['expect'] and g['halt_floor'] == .9162 and g['warn_floor'] == .9643 and g['days'] < .1 and g['by']['mode'] == 'on' and g['by']['start']['halt_floor'] < .7 and buys == 0 and orders(x, 'SELL', t1) and left < 1e-6 and not R, (halted(b), g, buys, left, R))
+    LB, sim, x, b = aged('on', .94); run(b, sim, 3, 20., SE.plan(sim, 1., 0)); e = [q for q in b.st['events'] if 'קו האזהרה' in str(q)]; check('H24. on, between the two new lines: a warning, no stop', not halted(b) and len(e) == 1, (halted(b), e))
+    LB, sim, x, b = aged('on', .8, since=100 * 86400); run(b, sim, 3, 20., SE.plan(sim, 1., 0)); g = b.st['guard']; check('H25. on, a point of 100 days ago: the floor of 100 days, not of 200 and not of the first day', abs(g['halt_floor'] - FL(LB, b, 100)) < 1e-3 and FL(LB, b, 200) < g['halt_floor'] < .9162 and abs(g['days'] - 100) < .1 and b.expect_days(200.) > 99.9, g)
+    LB, sim, x, b = aged('on', .88); b.cfg['safety'].update(expect_lift=True, expect_lift_h=1.); run(b, sim, 3, 20., SE.plan(sim, 1., 0)); h0 = halted(b); b.st['start_equity'] = b.equity(b.last_quote) / .94; run(b, sim, 90, 60., SE.plan(sim, 1., 0)); h1 = halted(b); b.st['start_equity'] = b.equity(b.last_quote) / .99; run(b, sim, 90, 60., SE.plan(sim, 1., 0)); check('H26. on: a stop that may lift by itself (expect_lift) lifts over the new warning line, not over the old one', h0 == h1 == ['expect'] and not halted(b), (h0, h1, halted(b)))
+    LB, sim, x, b = aged('on', .88); b.curves = {}; run(b, sim, 2, 20., SE.plan(sim, 1., 0)); LB, sim, x, b2 = aged('on', .5); up = [[1, .3], [400, .6]]; b2.curves = dict(halt=dict(curve=up), warn=dict(curve=up)); run(b2, sim, 2, 20., SE.plan(sim, 1., 0)); g = b2.st['guard']
+    LB, sim, x, b3 = aged('on', .88); b3._expect_by = lambda *a: 1 / 0; run(b3, sim, 2, 20., SE.plan(sim, 1., 0)); g3 = b3.st['guard']
+    check('H27. no curves: no floors, as before; a curve that rises with the days (none does) never lowers a floor; an error inside it leaves the floors of before in force and stops nothing else', not halted(b) and abs(g['halt_floor'] - LB.floor_at(up, 200)) < 1e-3 and 'by' not in g3 and abs(g3['halt_floor'] - FL(LB, b3, 200)) < 1e-3 and not halted(b3) and 'guards' not in str(b3.st['pauses']), (g, g3, b3.st['pauses']))
+    C = json.load(open(os.path.join(APP, 'guard_curve.json'), encoding='utf-8')); f = {w: [LB.floor_at(C[w]['curve'], d) for d in [.001] + list(range(1, 900))] for w in ('halt', 'warn')}
+    check('H28. the shipped curves never rise with the days: a newer point can only stop and warn earlier, so turning it on lowers risk', all(a >= z for v in f.values() for a, z in zip(v, v[1:])), None)
+    b.cfg['safety']['expect_perf_base'] = 'ON'; m = [b._expect_mode()]; b.cfg['safety']['expect_perf_base'] = None; m.append(b._expect_mode()); b.cfg['safety'].pop('expect_perf_base'); m.append(b._expect_mode()); check('H29. an unknown value in the settings is the shipped one, shadow', m == ['shadow'] * 3, m)
+
+
+def h_doors():
+    """who may change it, and when it holds"""
+    E, b, sim, x = rig(); C = E.CNSN.CLICK; K = 'live.safety.expect_perf_base'; now = lambda: b.safe('expect_perf_base'); sw = lambda v, why='': E.safety_switch_set(dict(scope='live', key='expect_perf_base', value=v, reason=why, acct='main')); ru = lambda v: E.rules_set(dict(key=K, value=v, confirm=C, acct='main')); out = {}
+    b.cfg['safety'].pop('expect_perf_base', None); e = E.POL.spec(K); gv = 'safety:live:main:expect_perf_base'; rg = 'rules:main:' + K
+    check('H30. declared: off, shadow and on, shadow by default, it may stop an entry, and only leaving on raises risk', e and e['type'] == 'mode' and e['values'] == ('off', 'shadow', 'on') and e['default'] == 'shadow' and e['deny'] and e['risk'] == 'modecut' and E.POL.always_waits(K) and E.POL.always_waits('enforce.glide') and not E.POL.always_waits('live.safety.div_perf_base') and not E.POL.always_waits('enforce.expect_perf_base') and not E.POL.always_waits('enforce.gate')
+          and [E.POL.loosens(K, a, z) for a, z in (('on', 'shadow'), ('on', 'off'), ('shadow', 'off'), ('off', 'shadow'), ('shadow', 'on'), ('off', 'on'))] == [True, True, False, False, False, False], e)
+    a = [sw('off'), now(), sw('shadow'), now(), sw('on'), now()]; r0 = sw('shadow'); r1 = sw('off', 'מספיק נתונים'); w1 = now(); p1 = pend(E); due(E, gv); w2 = now()
+    check('H31. the control page: between off and shadow, and to on: at once; leaving on: a reason, and 24 hours whatever enforce.switch_gov says (it ships in shadow), then it holds', [q['ok'] if isinstance(q, dict) else q for q in a] == [True, 'off', True, 'shadow', True, 'on'] and not any(isinstance(q, dict) and q.get('pending') for q in a) and not r0['ok'] and r0.get('need_reason') and r1.get('pending') and w1 == 'on' and p1 == [gv] and w2 == 'off' and E.EN('switch_gov') == 'shadow', (a, r0, r1, w1, p1, w2))
+    es = dict(E.conf.get('engine_safety') or {})
+    try: E.conf['engine_safety'] = dict(es, rules_gov=False); r2 = ru('on'); w3 = now(); r3 = ru('shadow'); w4 = now(); p2 = pend(E); due(E, rg); w5 = now(); r4 = ru('off'); w6 = now()
+    finally: E.conf['engine_safety'] = es
+    check('H32. the rules page: on at once, leaving it waits 24 hours even with the rules page\'s own governance off, and then holds', r2['ok'] and not r2.get('pending') and w3 == 'on' and r3.get('pending') and w4 == 'on' and p2 == [rg] and w5 == 'shadow' and r4['ok'] and w6 == 'off', (r2, w3, r3, w4, p2, w5, r4, w6))
+    sw('on'); bad = []; en = b.cfg.get('enforce')
+    try:
+        for reg in ('on', 'shadow', 'off'):
+            b.cfg['enforce'] = dict(en or {}, registry=reg); assert b._en('registry') == reg
+            bad += [(reg, repr(v), r, now()) for v in ('ON', 'x', '', True, False, None, 1) for r in (b.set_safety('expect_perf_base', v, 'סיבה טובה'),) if r.get('ok') or now() != 'on']; b.cfg['safety']['expect_perf_base'] = 'on'
+            bad += [(reg, v, r, now()) for v in ('zz',) for r in (sw(v, 'סיבה טובה'),) if r.get('ok') or now() != 'on']; b.cfg['safety']['expect_perf_base'] = 'on'
+    finally: b.cfg['enforce'] = en or {}
+    check('H33. a value it does not know is refused with enforce.registry on, in shadow and off: it would leave on without the 24 hours', not bad and now() == 'on', bad)
+    b.cfg['safety']['expect_perf_base'] = 'shadow'
+    with E.GOV_LK: G = E._gov_load(); G['pending'].clear(); G['done'] = []; E._gov_save(G)
+
+
+def h_show():
+    """both floors on the pages, and the scorecard's dates"""
+    import scorecard as SCO
+    E, b, sim, x = rig(); b.curves = E.LV.load_curve(os.path.join(APP, 'guard_curve.json')); b.st.update(started_at=sim.t - 200 * 86400, start_equity=b.equity(b.last_quote) / .88, flows=[]); run(b, sim, 3, 20., SE.plan(sim, 1., 0)); b._st_t = 0; b._publish(b.last_quote); n0 = (E.expect_floors_he(), b.status.get('expect_he')); a0 = E.scorecard_inputs()[0]['accounts'][0]
+    b.st['perf_from'] = sim.t - 86400.; run(b, sim, 3, 20., SE.plan(sim, 1., 0)); b._st_t = 0; b._publish(b.last_quote); y = b.st['guard']['by']; t = b.status.get('expect_he') or ''; E.R99['stress'] = dict(ok=True)
+    try: v = E.stress_view()
+    finally: E.R99.pop('stress', None)
+    f = lambda z: f'{z:,.2f}$'; pg = page_rows(b.status); R = src('risk.html')
+    check('H34. after a new starting point one line on the risk page and on the live page has both floors with their dates and which of them holds; without one there is no line', n0 == (None, None) and v['expect_he'] == t and all(f(y[s][k]) in t for s in ('start', 'point') for k in ('halt_usd', 'warn_usd')) and day(sim.t - 200 * 86400) in t and day(b.st['perf_from']) in t and 'בתוקף: מתחילת החשבון' in t and 'עוצרת כניסות ב-1 ימים' in t and '\n' not in t and 'id="exf"' in R and 'D.expect_he' in R and (pg is None or pg['grd'][0][1] == t), (n0, t, v))
+    b.cfg['safety']['expect_perf_base'] = 'on'; run(b, sim, 2, 20., SE.plan(sim, 1., 0)); t2 = b.expect_he(); a2 = E.scorecard_inputs()[0]['accounts'][0]; b.cfg['safety']['expect_perf_base'] = 'off'; run(b, sim, 2, 20., SE.plan(sim, 1., 0)); t3 = (b.expect_he(), 'by' in b.st['guard']); b.cfg['safety']['expect_perf_base'] = 'shadow'; a1 = E.scorecard_inputs()[0]['accounts'][0]
+    check('H35. on: the line says that the newer one holds; off: no line and no second pair', 'בתוקף: לפי נקודת ההתחלה האחרונה' in t2 and t3 == (None, False), (t2, t3))
+    d_ = f'{E.HOME}/state/live'; os.makedirs(d_, exist_ok=True); pf = {}; p_ = f'{d_}/equity.csv'; old_ = open(p_, encoding='utf-8').read() if os.path.exists(p_) else None
+    try:
+        for m_, at_ in (('off', None), ('shadow', None), ('on', None), ('none', 0.)):          # (its own file starts again at the new point; 'none': there was no such point)
+            k_ = b.st['perf_from']; b.cfg['safety']['expect_perf_base'] = 'shadow' if m_ == 'none' else m_; b.st['perf_from'] = k_ if at_ is None else None; open(p_, 'w', encoding='utf-8').write('t,equity,start_equity,price\n' + ''.join(f'{sim.t - 86400. + 3600 * i},{b.equity(b.last_quote)},{b.st["start_equity"]},50000\n' for i in range(25)))
+            E.PERF_C.clear(); X = (E.perf().get('real') or {}).get('expect_now') or {}; pf[m_] = (X.get('days'), X.get('halt'), X.get('warn')); b.st['perf_from'] = k_
+    finally:
+        E.PERF_C.clear(); b.cfg['safety']['expect_perf_base'] = 'shadow'
+        if old_ is None: os.remove(p_)
+        else: open(p_, 'w', encoding='utf-8').write(old_)
+    one = (round(FL(E.LV, b, 1.) * 100, 1), round(FL(E.LV, b, 1., 'warn') * 100, 1)); all_ = (round(FL(E.LV, b, 200.) * 100, 1), round(FL(E.LV, b, 200., 'warn') * 100, 1))
+    check('H40. the performance page, whose file starts again at a new point: its two lines are the ones in force (of 200 days in shadow, of the point when it is on); off, and without a newer point: as before', pf['shadow'] == (1.0, *all_) and pf['on'] == pf['off'] == pf['none'] == (1.0, *one), (pf, one, all_))
+    s = lambda q: ' '.join(z['text'] for z in SCO.spot_account(dict(q, mode='live', halts=[], pauses={}))['verdicts']); old = SCO.spot_account(dict(name='x', running=True, mode='live', days=12.))['verdicts'][0]['text']; F = day(b.st['started_at']); N = day(b.st['perf_from'])
+    check('H36. the scorecard says from which date its days count, and from which its profit; the number of the days is the one of before', a0['since'] == F and 'point' not in a0 and a1['since'] == F and a1['point'] == N and abs(a1['days'] - 200) < .2 and f'מ-{F}' in s(a1) and f'נקודת ההתחלה האחרונה, {N}' in s(a1) and 'נקודת' not in s(a0) and f'ימים מ-{F}; צריך 30' in s(dict(a0, days=3.)) and '(12.0 ימים; צריך 30 לפחות)' in old, (a0, a1, s(a1), old))
+    check('H37. its floors are the ones in force: by the account\'s start in shadow, by the point when it is on', a1['halt_floor'] < 70 and abs(a2['halt_floor'] - 91.62) < .1 and a2['days'] == a1['days'], (a1['halt_floor'], a2['halt_floor']))
+    ex = E.PRV.file('state/live/state.json', json.dumps(dict(b.st, guard=dict(b.st['guard'], by=y)), default=str)); st = E.PRV.file('state/live/status.json', json.dumps(dict(expect_he=t), ensure_ascii=False)); am = [f'{y[s][k]:.2f}' for s in ('start', 'point') for k in ('halt_usd', 'warn_usd')]
+    check('H38. an export has no dollars of them, in the books or in the line', not [q for q in am if q in ex or q in st], ([q for q in am if q in ex or q in st], st))
+    c = json.load(open(os.path.join(ROOT, 'config.example.json'), encoding='utf-8')); K = open(os.path.join(ROOT, 'KNOWN_LIMITS.txt'), encoding='utf-8').read(); w = c['_doc_V0.11'].get('live.safety.expect_perf_base', '') if '_doc_V0.11' in c else json.dumps(c, ensure_ascii=False)
+    check('H39. it is in the example settings at its shipped value and explained there, and the limits file says what the floors do after a new point', c['live']['safety'].get('expect_perf_base') == 'shadow' and '24 שעות' in w and 'expect_perf_base' in K and 'רצפות הציפייה אחרי נקודת התחלה חדשה' in K, w[:200])
+
+
 sect('equivalence', a_equiv)
 sect('on', a_on)
 sect('arithmetic', b_math)
@@ -602,6 +807,16 @@ sect('stuck', g_stuck)
 sect('replaced', g_replaced)
 sect('damaged', g_damaged)
 sect('words', g_words)
+sect('percent', h_percent)
+sect('live words', h_live)
+sect('where the amount is', h_where)
+sect('older gap', h_gap)
+sect('dates', h_dates)
+sect('floors same', h_same)
+sect('floors shadow', h_shadow)
+sect('floors on', h_on)
+sect('floors doors', h_doors)
+sect('floors shown', h_show)
 SC.cleanup()
 try:
     from eng993 import HOMES

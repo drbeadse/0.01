@@ -42,8 +42,8 @@ def worst(vs):
 
 # ---------------------------------------------------------------- accounts
 def spot_account(a):
-    """a: name, label, running, mode, equity, start_equity, pnl_pct, hold_pct, divergence_pct, divergence_alert_pct, max_dd_pct, days,
-    fills, fees, costs (cost_report), halts, pauses, value_per100, warn_floor, halt_floor, dial."""
+    """a: name, label, running, mode, equity, start_equity, pnl_pct, hold_pct, divergence_pct, divergence_alert_pct, max_dd_pct, days (since: from
+    which date they count; point: the last starting point, when newer), fills, fees, costs (cost_report), halts, pauses, value_per100, warn_floor, halt_floor, dial."""
     vs = []; lab = a.get('label') or a.get('name')
     if not a.get('running'):
         vs.append(V('bad', lab, 'המבצע של החשבון לא עלה. בדוק את הקובץ של המפתחות ואת הלוג.', 'עמוד "אמיתי"'))
@@ -55,7 +55,9 @@ def spot_account(a):
     if md == 'off': vs.append(V('info', lab, 'כבוי: אין פקודות, גם לא על נייר.'))
     else:
         days = a.get('days'); dv = a.get('divergence_pct'); lim = float(a.get('divergence_alert_pct') or 3.)
-        if days is None or days < 30: vs.append(V('info', lab, f"{MODE_HE.get(md, md)}: מוקדם מדי לשפוט ({_n(days or 0, 1)} ימים; צריך 30 לפחות)."))
+        # V0.11 stage 2 (S2F second fix round): the days count from the account's real start and the profit from the last starting point: the text says both dates
+        frm = f" מ-{a['since']}" if a.get('since') else ''; pt = f" הרווח, ההחזקה והירידה נספרים מנקודת ההתחלה האחרונה, {a['point']}." if a.get('point') else ''
+        if days is None or days < 30: vs.append(V('info', lab, f"{MODE_HE.get(md, md)}: מוקדם מדי לשפוט ({_n(days or 0, 1)} ימים{frm}; צריך 30 לפחות).{pt}"))
         if dv is not None:
             if abs(dv) > 2 * lim: vs.append(V('bad', lab, f'פער של {dv:+.1f} נקודות מול התאום על נייר (גבול האזהרה {lim:g}). כנראה שהביצוע או הנתונים שונים ממה שהתאום מניח.', 'עמוד "אמיתי" ← השוואה לתאום'))
             elif abs(dv) > lim: vs.append(V('warn', lab, f'פער של {dv:+.1f} נקודות מול התאום על נייר (גבול האזהרה {lim:g}).'))
@@ -67,7 +69,7 @@ def spot_account(a):
         if v is not None and h is not None and v < h: vs.append(V('bad', lab, f'השווי {_n(v, 1)} לכל 100 מתחת לרצפת העצירה ({_n(h, 1)}).'))
         elif v is not None and w is not None and v < w: vs.append(V('warn', lab, f'השווי {_n(v, 1)} לכל 100 מתחת לרצפת האזהרה ({_n(w, 1)}).'))
         if not any(x['level'] in ('warn', 'bad') for x in vs) and days is not None and days >= 30:
-            vs.append(V('ok', lab, f"כמצופה: {_pct(a.get('pnl_pct'))} מול החזקה {_pct(a.get('hold_pct'))}, ירידה מרבית {_pct(a.get('max_dd_pct'), sign=False)}, פער מהתאום {_n(dv, 1)} נקודות."))
+            vs.append(V('ok', lab, f"כמצופה: {_pct(a.get('pnl_pct'))} מול החזקה {_pct(a.get('hold_pct'))}, ירידה מרבית {_pct(a.get('max_dd_pct'), sign=False)}, פער מהתאום {_n(dv, 1)} נקודות." + (f" {_n(days, 1)} ימים{frm}." if frm else '') + pt))
     return dict(a, verdicts=vs, level=worst(vs))
 
 

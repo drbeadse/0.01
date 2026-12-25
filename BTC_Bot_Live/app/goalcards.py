@@ -60,6 +60,22 @@ STUCK = dict(no_plan='לא קבעת תוכנית הפקדות', plan_unreadable=
 WAIT_UNKNOWN = 'למה זה ממתין: התוכנית שבתוקף לא ידועה ({why}), ולכן אי אפשר לדעת אם זו הגדלה, והיא מטופלת כהגדלה. עד אז החשיפה נשארת בערכה האחרון.'
 
 
+def glide_words(g):
+    """S2F second fix round (S2F-r2): the state of the glide in words, for the risk page's card and for the live page alike (livebot.glide_note), so the two never disagree. g: mode,
+    dial (the exposure in force), why (a code of STUCK) and why_since. now = the state; why, note = why it stands still and what stays meanwhile; line = all of it in one line"""
+    md = g.get('mode') or 'off'; why = g.get('why') if md != 'off' else None; dl = _f(g.get('dial'))
+    now = {'off': 'כבויה: שום פקודה לא תלויה בה', 'shadow': 'בצל: נרשם מה היא הייתה עושה', 'on': 'פועלת: החשיפה היא הנמוכה מבין החשיפה שקבעת והחוגה' + (f', עכשיו ×{dl:.2f}' if dl is not None else '')}[md]
+    if not why: return dict(now=now, why=None, note=None, line=now)
+    now = 'עומדת: ' + ('החשיפה נשארת בערכה האחרון' + (f', ×{dl:.2f}' if dl is not None else '') if md == 'on' else 'בצל, ואין עכשיו מה לרשום')
+    he = STUCK.get(why, str(why)); note = (f"מאז {g['why_since']} UTC. " if g.get('why_since') else '') + {'on': 'החשיפה נשארת בערכה האחרון ולא עולה עד שהחוגה מחושבת שוב', 'shadow': 'שום פקודה לא תלויה בה'}[md]
+    return dict(now=now, why=he, note=note, line=f'{now}. {he}. {note}')
+
+
+def gap_words(since, new_point):
+    """S2F second fix round (S2F-r5): from which date the gap from V7's paper twin counts, in words, for the risk page's card and for the live page's table (livebot.bases)"""
+    return f'שני הצדדים נמדדים מ-{since}' if since else 'עוד לא נמדד מנקודת ההתחלה האחרונה: החשבון והתאום צריכים להימדד מאותו יום' if new_point else None
+
+
 def _r(he, v, note=None): return dict(he=he, value=v, src='research', note=note)
 def _o(he, v, note=None, usd=None): return dict(he=he, value=NOT_YET if v is None and usd is None else v, usd=usd, src='own', note=note)
 def _p(x, d=1, sign=True): return None if _f(x) is None else _s(float(x), d, '%') if sign else f'{float(x):.{d}f}%'
@@ -89,7 +105,7 @@ def drawdown(own):
 
 def friction(own):
     m, e = _f(own.get('min_usd')), _f(own.get('equity')); st = None if not m or not e or e <= 0 else m / e * 100; ot = 'כולל גם עמלות, מילויים ומסלולים אחרים, לא רק את המינימום'
-    gap = (f"שני הצדדים נמדדים מ-{own['gap_since']}. " if own.get('gap_since') else 'עוד לא נמדד מנקודת ההתחלה האחרונה: החשבון והתאום צריכים להימדד מאותו יום. ' if own.get('new_point') else '') + ot
+    gw = gap_words(own.get('gap_since'), own.get('new_point')); gap = (gw + '. ' if gw else '') + ot
     return _card('D7.4', 'חיכוך של חשבון קטן', 'בחשבון קטן חלק מהצעדים של V7 קטנים מהמינימום של הבורסה, ולכן הם מחכים או מתעגלים.', [
         _o('הצעד הקטן ביותר שהחשבון שלך יכול לבצע', _p(st, sign=False), 'המינימום של הבורסה חלקי השווי: שינוי יעד קטן מזה ממתין'),
         _o('הפער בין החשבון שלך לתאום של V7 על נייר', None if _f(own.get('divergence_pct')) is None else f"{_s(float(own['divergence_pct']), 2)} נקודות", gap),
@@ -139,10 +155,7 @@ def glide_card(g):
     """g: livebot.glide_view() with the engine's dep90 facts and waiting. S2F fix round (issue 4): 'on' reads as working only when the last decision used the plan, the
     account's value and the engine's plan of now; else a row says why it stands still, since when, and that the exposure stays at its last value"""
     md = g.get('mode') or 'off'; m = _f(g.get('monthly')); x = _f(g.get('g')); own = _f(g.get('dial_own'))
-    why = g.get('why'); wh = STUCK.get(why, str(why)) if why else None; dl = _f(g.get('dial')); at = f"מאז {g['why_since']} UTC. " if g.get('why_since') else ''
-    now = {'off': 'כבויה: שום פקודה לא תלויה בה', 'shadow': 'בצל: נרשם מה היא הייתה עושה', 'on': 'פועלת: החשיפה היא הנמוכה מבין החשיפה שקבעת והחוגה'}[md]
-    if why and md != 'off': now = 'עומדת: ' + ('החשיפה נשארת בערכה האחרון' + (f', ×{dl:.2f}' if dl is not None else '') if md == 'on' else 'בצל, ואין עכשיו מה לרשום')
-    stay = {'on': 'החשיפה נשארת בערכה האחרון ולא עולה עד שהחוגה מחושבת שוב', 'shadow': 'שום פקודה לא תלויה בה', 'off': ''}[md]
+    why = g.get('why'); wh = STUCK.get(why, str(why)) if why else None; w = glide_words(g)          # (the live page writes the same words: glide_words)
     if x is None: s = 'לא חושבה: ' + (wh or ('לא קבעת תוכנית הפקדות' if m is None else 'אין עדיין שווי חשבון'))
     elif own is not None and own <= x + 1e-9: s = f'×{x:.2f}: לא מקטינה (החשיפה שלך ×{own:g})'
     else: s = f'×{x:.2f} במקום ×{own:g}' if own is not None else f'×{x:.2f}'
@@ -150,7 +163,7 @@ def glide_card(g):
              rows=[[f'{k}$', f"{v['over']:,}$", _p((v['median'] - 1) * 100), _p((v['p10'] - 1) * 100), f"{v['wins']:g}%"] for k, v in GLIDE_R.items()])
     dep = 'אם ההפקדות לא מגיעות, הקטן את התוכנית' + (f". נספר מ-{g['dep90_since']}" if g.get('dep90_since') else '') + (f". בלי {g['dep90_gaps']} פערי פתיחה: שינוי שנמצא אחרי שעות בלי קריאת יתרה, ולא ידוע אם הוא הפקדה" if g.get('dep90_gaps') else '')
     return dict(_card('D1.4', 'חוגת גלישה לפי ההפקדות (אפשרות שלך)', 'כשההפקדות העתידיות גדולות מול החשבון, הוא נשאר בחשיפה מלאה. כשהחשבון גדל, החשיפה יורדת בהדרגה עד 0.75.', [
-        _o('המצב', now)] + ([_o('למה היא עומדת', wh, at + stay)] if why and md != 'off' else []) + [_o('החוגה עכשיו', s),
+        _o('המצב', w['now'])] + ([_o('למה היא עומדת', w['why'], w['note'])] if w['why'] else []) + [_o('החוגה עכשיו', s),
         _o('תוכנית ההפקדות שלך, בחודש', (STUCK['plan_unapproved'] if why == 'plan_unapproved' else NOT_YET) if m is None else None, 'נשמרת במחשב שלך בלבד. מה שאושר בדף הוא מה שקובע; במסמכי האישור יש רק טביעה שלה, לא הסכום', usd=m),
         _o('החוגה מקטינה מעל שווי של', NOT_YET if m is None else None, 'פי 3 מ-36 הפקדות', usd=binds_over(m)),
         _o('הפקדות נטו ב-90 הימים האחרונים', None, dep, usd=_f(g.get('dep90_usd'))),

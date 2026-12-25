@@ -8,13 +8,13 @@ outgoing()   everything that leaves the computer, built by the engine itself and
 hits()       every place where a seeded amount, or one that the bot derived from it (its dollar value, a sum, an equity, a result), stands in
              any printed form: 0 to 8 decimals, rounded or cut, with commas, as an exponent, with a unit or a name glued to it.
 Synthetic numbers only: no internet, no keys, no orders."""
-import bisect, gzip, io, json, os, re, sys, threading, time, zipfile
+import bisect, gzip, io, json, os, re, shutil, sys, threading, time, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PX = 88123.5
 # made-up amounts (nobody's): eight digits or more, so that a printed form is not a market number by chance
 M = dict(usd=27182.8137, core=.31234567, hv1=.12345678, hv2=.07654329, hv_cost1=10741.3183, hv_cost2=6693.4271, hv_cash=1618.0339, hv_budget=19337.4181, swing=.06412096, lab=.05773502, manual=.01936491, exp_budget=7389.0561,
          exp_start=71457.1289, exp_eq=98217.3461, exp_lost=413.6187, dep=4242.6407, wd=1732.0508, tr1=.02236068, tr2=.03316625, start=90453.2719, flows=2510.5899, cut=.00893147, ls_pnl=-271.8317, ls_dd=618.0341, day_pnl=-141.4217, hist1=223.6068, hist2=-331.6625,
-         usd2=13591.4159, core2=.20710678, start2=55128.9117, m_dep=8414.7098, m_start=8660.2541, m_day=8775.8256, m_pos=.04531927, m_real=173.2051, m_paper=966.0917, glide=1234.5678, fill=.12399331, push=.23606797)
+         usd2=13591.4159, core2=.20710678, start2=55128.9117, m_dep=8414.7098, m_start=8660.2541, m_day=8775.8256, m_pos=.04531927, m_real=173.2051, m_paper=966.0917, glide=1234.5678, glide2=3419.2837, fill=.12399331, push=.23606797)
 M.update(btc=round(sum(M[k] for k in ('core', 'hv1', 'hv2', 'swing', 'lab', 'manual')), 8), btc2=M['core2'])
 
 
@@ -171,10 +171,15 @@ def play(E, h, b, sim, x, n=14):
     try: b._audit('sleeve', dict(op='budget', sleeve='swing', spent=M['ls_dd'], why='מבחן'), fsync=True)
     except Exception as e: print('audit', repr(e)[:160])
     E.log('live', 'main', f"equity {M['start']} cash {M['hv_cash']:.2f} lots {M['hv1']}"); E.log('live', 'main', f"order failed: qty {M['core']} of {M['btc']}, balance {M['usd']} USD"); _put(f'{h}/state/glide.json', dict(monthly_deposit=M['glide'], t='2027-01-14 08:00'))
+    # (S2F second fix round: the other places of the deposit plan: the request that waits, the list of what was done, and the books of the glide)
+    q = lambda v, **k: dict(kind='glide:plan', he='חוגת הגלישה: תוכנית הפקדות גבוהה יותר (חשיפה גבוהה יותר)', args=dict(monthly_deposit=v), asked=sim.t, at=sim.t + 86400, **k)
+    _put(f'{h}/state/governance.json', dict(pending={'glide:plan': q(M['glide2'])}, done=[q(M['glide2'], result='בוטל', why='מבחן', t='2027-01-13 08:00'), q(M['glide'], result='הופעל', t='2027-01-14 08:00')]))
+    b.st['glide'] = dict(day=day(0), g=.91, equity=M['start'], monthly_deposit=M['glide'], t=round(sim.t), less_usd=M['ls_dd'], mode='shadow', why=None, used=1., used_day=day(0), would=[dict(day=day(0), mode='shadow', g=.91, less_usd=M['ls_dd'])])
     for a in (b, b2):
         try: a._publish(a.last_quote)
         except Exception as e: print('publish', repr(e)[:160])
         a.save()
+    for k in ('1', '2'): shutil.copy(f'{b.dir}/state.json', f'{b.dir}/state.json.{k}')          # the two older copies of the books
     E.XL.save(h, dict(ok=True, made='2027-01-14 08:00', reality=E.XL.reality(b.st.get('orders') or {})))          # the execution study's file, with what the account's own orders were worth
     try: E.SNAP.minute(time.time(), E.snap_payload())
     except Exception as e: print('snap', repr(e)[:160])

@@ -200,6 +200,16 @@ ENFORCE_RISK_ON = {'demote_by_owner'}
 # (S2E fix round: and hv_move_cash, where 'on' keeps the harvest's cash out of the core, and raise_by_owner, where 'on' withholds the automatic raises)
 ENFORCE_CUTS_ON = {'glide', 'hv_move_cash', 'raise_by_owner'}
 ENFORCE_WAITS = ENFORCE_RISK_ON | ENFORCE_CUTS_ON
+# (S2F second fix round: and an account's own switch of the same kind: 'on' reads the expectation floors at the days since the last starting point, so it only stops earlier)
+LIVE_CUTS_ON = {'expect_perf_base'}
+
+
+def always_waits(key):
+    """V0.11 stage 2 (S2F second fix round): the change of this key that raises risk waits the 24-hour governance at both doors (the control page's switches and the rules
+    page), whatever enforce.switch_gov and engine_safety.rules_gov say. key: the full name (enforce.*, live.safety.*)"""
+    sec, _, k = str(key).rpartition('.'); return k in ENFORCE_WAITS if sec == 'enforce' else sec == 'live.safety' and k in LIVE_CUTS_ON
+
+
 # V0.11 stage 2 (S2A): the numeric parameters of the gate, the states and the monitors. They live here and PREREG fixes them; every one is at the
 # design's stated default and is marked uncalibrated until its pre-registered calibration ran. key: (type, default, lo, hi, Hebrew, source)
 PARAMS = {
@@ -321,6 +331,8 @@ LIVE_NUM = {
     'loss_stop_pct': ('float', .1, 100., False, 'up', True), 'loss_stop_min_usd': ('float', 0., 1e6, False, 'up', True),
 }
 LIVE_ENUM = {'quote_policy': (('current', 'inside_peg'), None, False), 'loss_stop': (('off', 'shadow', 'on'), 'mode', True),
+             # V0.11 stage 2 (S2F second fix round, S2F-N1): only 'on' stops more; 'off' and 'shadow' do the same with money
+             'expect_perf_base': (('off', 'shadow', 'on'), 'modecut', True),
              # V0.11 stage 1 (H61, task 61): paper ladders only, so no direction of money risk and no denial; 'on' is not a value in this version
              # (the softened gate reaches real money only through a proposal the owner approved)
              'hv_buy_shadow': (('off', 'shadow'), None, False), 'hv_soft_gate': (('off', 'shadow'), None, False)}
@@ -516,7 +528,7 @@ def _live():
         name = 'live.safety.' + k; om = _off_means(he)
         if k in LIVE_ENUM:
             vals, kind, deny = LIVE_ENUM[k]
-            out[name] = _e(name, 'live', 'mode' if kind == 'mode' else 'enum', d, he, values=vals, risk='down' if kind == 'mode' else None, deny=deny, off_means=om)
+            out[name] = _e(name, 'live', 'mode' if kind in ('mode', 'modecut') else 'enum', d, he, values=vals, risk={'mode': 'down', 'modecut': 'modecut'}.get(kind), deny=deny, off_means=om)
         elif k in LIVE_NUM:
             t, lo, hi, zo, risk, deny = LIVE_NUM[k]
             out[name] = _e(name, 'live', t, d, he, lo=lo, hi=hi, zero_off=zo, risk=risk, deny=deny or k in LIVE_DENY, off_means=om)

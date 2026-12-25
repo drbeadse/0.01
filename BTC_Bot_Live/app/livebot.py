@@ -424,6 +424,13 @@ class SimVenue:
     def health(self): return dict(calls=self.calls, fails=self.fails, consecutive_fails=self.consecutive_fails, last_error=self.last_error, budget_used=None, secret_mode=None)
 
 
+def _utc_min(t):          # a time in words, UTC to the minute; None stays None
+    return None if t is None else time.strftime('%Y-%m-%d %H:%M', time.gmtime(float(t)))
+
+
+def _utc_day(t): return None if t is None else time.strftime('%Y-%m-%d', time.gmtime(float(t)))
+
+
 # ---------------------------------------------------------------- guard curve
 def load_curve(path):
     try:
@@ -773,6 +780,10 @@ V006_SAFE.update(module_moves=(True, 'כפתורי "העבר לצל" ו"החזר
 # the core. div_perf_base (issue 1): after a new starting point the account's growth starts again and V7's paper twin's does not, so the gap paired two periods.
 V006_SAFE.update(dial_checked=(True, 'חשיפה שמורה שאינה מספר תקין (קובץ הגדרות פגום) לא מוכרת את הליבה: הערך התקין האחרון ממשיך, או חשיפה מלאה כשלא היה ערך אחר, ואירוע אחד אומר את זה. כבוי = מספר פגום (NaN) נקרא כחשיפה 0.05'),
                  div_perf_base=(True, 'אחרי "נקודת התחלה חדשה לביצועים" הפער מול התאום על נייר נמדד מאותה נקודה בשני הצדדים (החשבון והתאום). כבוי = החשבון נמדד מהנקודה החדשה והתאום מתחילת החשבון'))
+# S2F second fix round (S2F-N1). expect_perf_base: a new starting point begins the measured value again, while the expectation floors went on being read at the days since the
+# account's real start, where they are lower: a fall that the first weeks of the curve would stop passed. Turning it on can stop entries, so it ships in shadow (a
+# record and both floors on the pages); 'on' is the owner's click and holds at once, leaving 'on' waits the 24-hour governance (policy.LIVE_CUTS_ON).
+V006_SAFE.update(expect_perf_base=('shadow', "אחרי נקודת התחלה חדשה לביצועים רצפות הציפייה (עצירה ואזהרה) נקראות לפי הימים מאותה נקודה, כמו השווי שנמדד מולן; הן גבוהות יותר ולכן עוצרות מוקדם יותר. 'shadow' רק רושם מתי זה היה עוצר ומציג את שתי הרצפות; 'on' חל מיד, חזרה ממנו אחרי 24 שעות; 'off' = הימים מתחילת החשבון בלבד. בלי נקודה חדשה אין הבדל"))
 SETTLE_GIVE_UP = 300                                                    # V0.11 S2C fix round: the settle reads of one ended order before it is given up (30 in the first half hour, then one in five minutes: a day)
 SHORT_HOLDS = ('dq_entry', 'sync_unconfirmed', 'cap_unknown', 'pause_feed', 'pause_plan', 'pause_api', 'pause_price', 'pause_dq', 'pause_guards')      # V0.11 S2C fix round (chance_kept): the entry gate's reasons that end by themselves within minutes
 EV_TRIES = 12                       # V0.11 S2C (event_order): after so many failures in a row an event is applied as in stage 1
@@ -1369,7 +1380,7 @@ class LiveBot:
             fresh = mode == 'live' and not (prev and prev.get('started_at') and prev.get('start_equity')) and self.safe('fresh_start_flows', True)
             twin_ = any(h['kind'] == 'twin' for h in self.st['halts'])
             if not (prev and prev.get('started_at') and prev.get('start_equity')):
-                for k_ in ('div_offset', 'div_raw', 'div_raw_t', 'div_raw_pa', 'div_basis'): self.st.pop(k_, None)     # 9.9.5: a new start, a new twin: no old offset
+                for k_ in ('div_offset', 'div_raw', 'div_raw_t', 'div_raw_pa', 'div_basis') + (('divergence_pct', 'divergence_core', 'div_from') if self.safe('div_perf_base', True) else ()): self.st.pop(k_, None)     # 9.9.5: a new start, a new twin: no old offset (S2F: and no old gap)
             self.st.update(mode=mode, orders={}, chases={}, halts=[], pauses={}, started_at=None, start_equity=None, core=dict(btc=0., target=None, day=None, pending=False),
                            bid=dict(state='idle', lot=0., last_window=None), swing=dict(state='idle', lot=0., last_at=None), sim=None, lab=dict(lots={}, targets={}, lot=0.), leftover={})
             if self.safe('fit_min', True): self.st.pop('dormant', None)       # B3 fix round: the sizes of the old mode's account say nothing of the new one
@@ -2646,7 +2657,7 @@ class LiveBot:
             if G.get('day') == day and g0 is not None: g = min(g, g0)          # (a plan raised inside the day waits for the next decision)
             if mode == 'on' and k0 is not None and K.get('day') == day: g = min(g, k0)          # (and so does a record that lost its day)
             G.update(day=day, g=round(g, 6), equity=round(W, 2), monthly_deposit=m, t=now_, less_usd=self._glide_less(q, g)); W_ = [r for r in G.get('would') or [] if isinstance(r, dict)]
-            if mode == 'shadow' and not any(r.get('day') == day and r.get('mode', 'shadow') == 'shadow' for r in W_): self._glide_would(day, g, G['less_usd'])
+            if mode == 'shadow' and not any(r.get('day') == day and r.get('mode', 'shadow') == 'shadow' for r in W_): self._glide_would(day, g, G['less_usd'], W)
             G['would'] = [r for r in W_ if r.get('day') != day or r.get('mode', 'shadow') != mode][-179:] + [dict(day=day, mode=mode, g=round(g, 4), less_usd=G['less_usd'])]
         if why is None: G.pop('why_t', None)
         elif G.get('why') != why: G['why_t'] = now_
@@ -2659,10 +2670,12 @@ class LiveBot:
             if self.safe('cap_down_sells', True): self.st['core']['owner_down'] = True
             self._event('risk', f'חוגת הגלישה: החשיפה ×{now:.2f} במקום ×{own:.2f}; הליבה מתאימה את עצמה', push=True)
 
-    def _glide_would(self, day, g, less):
-        """the shadow's row of one decision day in the blocks ledger (code glide_would): the dollars and the share of the account that the core would hold less"""
-        own = self.dial_own(); t = _num(((self.plan or {}).get('twin') or {}).get('core_target')); pct = None if t is None or self.st.get('core_mode') == 'experiment' else round(t * float(self.core_scale()) * max(0., own - g) * 100, 2)
-        self._block('glide_would', f'(צל) חוגת הגלישה: ×{g:.2f}, החשיפה שלך ×{own:.2f}. ' + ('יעד הליבה לא ידוע עכשיו' if pct is None else f'הליבה הייתה קטנה יותר ב-{pct:.1f}% מהחשבון' if pct > 0 else 'היא לא הייתה מקטינה את הליבה'),
+    def _glide_would(self, day, g, less, W):
+        """the shadow's row of one decision day in the blocks ledger (code glide_would): the dollars that the core would hold less, and their share of the whole
+        account (S2F second fix round: of its value W, never of the part of it that the plan is applied to, which max_equity_usd and the harvest's own money make
+        smaller). No target or no value: no percent, never 0"""
+        own = self.dial_own(); W = _num(W); pct = None if less is None or W is None or W <= 0 else round(less / W * 100, 2)
+        self._block('glide_would', f'(צל) חוגת הגלישה: ×{g:.2f}, החשיפה שלך ×{own:.2f}. ' + ('יעד הליבה לא ידוע עכשיו' if less is None else 'שווי החשבון לא ידוע עכשיו' if pct is None else f'הליבה הייתה קטנה יותר ב-{pct:.1f}% מהחשבון' if pct > 0 else 'היא לא הייתה מקטינה את הליבה'),
                     sleeve='core', side='*', want_usd=less, got_usd=0., key=('glide_would', day), extra=dict(day=day, dial=round(own, 4), dial_would=round(min(own, g), 4), less_pct=pct))
 
     def _glide_failed(self):
@@ -2684,6 +2697,14 @@ class LiveBot:
         if G.get('mode') != mode or G.get('day') != day or self._dial_ok(G.get('g'), GC.GLIDE_DIAL) is None: return 'not_yet', None
         return None, None
 
+    def glide_note(self):
+        """V0.11 S2F second fix round (S2F-r2): what the live page says of the glide (status['risk']['glide']): the mode, the exposure in force and, in the words of the
+        risk page's card (goalcards.glide_words, the one function of both pages), whether it works or stands still, why and since when"""
+        import goalcards as GC
+        try: why, t_ = self._glide_stuck(self.last_quote)
+        except Exception: why, t_ = 'error', None
+        g = dict(mode=self._en('glide'), dial=self.dial(), why=why, why_since=_utc_min(t_)); return dict(g, text=GC.glide_words(g)['line'])
+
     def _glide_less(self, q, g):
         """how many dollars less the core would hold at today's target with the glide g than with the owner's dial (0 when the glide does not bind)"""
         if self.st.get('core_mode') == 'experiment': return 0.          # (an experiment has its own budget; the dial is not in its size)
@@ -2696,7 +2717,7 @@ class LiveBot:
         mode = self._en('glide'); G = self.st.get('glide'); G = G if isinstance(G, dict) else {}; q = self.last_quote; m, W, day, g1, why = self._glide_facts(q); g = self._dial_ok(G.get('g'), GC.GLIDE_DIAL) if mode != 'off' else None
         if g is None: g = g1
         w_ = [r for r in G.get('would') or [] if isinstance(r, dict) and r.get('mode', 'shadow') == 'shadow']; b_ = [r for r in w_ if r.get('less_usd')]; why, t_ = self._glide_stuck(q) if mode != 'off' else (why, None)
-        return dict(mode=mode, dial_own=self.dial_own(), dial=self.dial(), g=None if g is None else round(g, 4), monthly=m, day=G.get('day'), why=why, why_since=None if t_ is None else time.strftime('%Y-%m-%d %H:%M', time.gmtime(t_)), t=G.get('t'),
+        return dict(mode=mode, dial_own=self.dial_own(), dial=self.dial(), g=None if g is None else round(g, 4), monthly=m, day=G.get('day'), why=why, why_since=_utc_min(t_), t=G.get('t'),
                     less_usd=self._glide_less(q, g), would=b_[-10:], would_n=len(b_), would_days=len(w_))
 
     def eq_used(self, q, b=None):
@@ -2767,6 +2788,50 @@ class LiveBot:
         for k in dict.fromkeys(h.get('kind') for h in gone):
             self._event('resume', f'חסימת הקניות הסתיימה: {WARN_HE.get(k, k)} לא נראה {ENTRY_HALT_S // 60} דקות. קניות חדשות מותרות שוב', push=True)
         return len(gone)
+
+    # ---------- V0.11 stage 2, S2F second fix round (S2F-N1, live.safety.expect_perf_base): the expectation floors after a new starting point
+    def _expect_mode(self):
+        m = self.safe('expect_perf_base', 'shadow'); return m if m in ('off', 'shadow', 'on') else 'shadow'
+
+    def expect_days(self, days):
+        """the days the floors in force are read at: days (since the account's real start), or, only while expect_perf_base is 'on' and there is a newer starting point,
+        the days since that point"""
+        at, new = self.perf_base(); return max((self.clock() - at) / 86400, 1e-6) if new and self._expect_mode() == 'on' else days
+
+    def _expect_by(self, r, days, hf, wf, k_, lvl, d):
+        """the two expectation floors by both dates: 'start' = as before (the days since the account's real start), 'point' = the days since the last starting point, from
+        which the value (r) is measured too. The curves fall with the days, so the floors of a newer point are higher: 'on' only stops and warns earlier. None (nothing
+        computed, nothing written) while there is no newer point, or in 'off': then every setting is the same step. 'shadow': the floors in force are 'start', and a day
+        on which only 'point' would have stopped or warned has one row in the blocks ledger (expect_base_would) and its place in st['expect_would'] (the worst of the day)"""
+        at, new = self.perf_base(); m = self._expect_mode()
+        if not new or m == 'off': return None
+        dp = max((self.clock() - at) / 86400, 1e-6); up = lambda f_: None if f_ is None else 1 - (1 - f_) * k_          # (as the lines above: the owner's own dial)
+        hi = lambda a, b: b if a is None or b is not None and b > a else a          # (never under the floor of before, whatever a curve file says)
+        hp, wp = hi(hf, up(floor_at(self.curves['halt']['curve'], dp))), hi(wf, up(floor_at(self.curves['warn']['curve'], dp)))
+        side = lambda t_, n_, h_, w_: dict(since=_utc_day(t_), days=round(n_, 2), halt_floor=h_, warn_floor=w_, halt_usd=None if h_ is None else round(lvl(h_), 2), warn_usd=None if w_ is None else round(lvl(w_), 2))
+        out = dict(mode=m, start=side(self.st['started_at'], days, hf, wf), point=side(at, dp, hp, wp))
+        if m != 'shadow' or r is None: return out
+        wait = bool(self.st.get('flow_cand')) and self.safe('flows_in_guards', True); now = 2 if hf is not None and r < hf else 1 if wf is not None and r < wf else 0
+        would = 2 if hp is not None and r < hp else 1 if wp is not None and r < wp else 0
+        if would <= now or (would == 2 and wait): return out          # (a deposit or a withdrawal being confirmed: the halt decides on the next read, here too)
+        what = {2: 'halt', 1: 'warn'}[would]; W = [x for x in self.st.get('expect_would') or [] if isinstance(x, dict)]; last = W[-1] if W and W[-1].get('day') == d else None
+        if last is None:
+            self.st['expect_would'] = W[-179:] + [dict(day=d, would=what)]
+            self._block('expect_base_would', f'(צל) רצפת הציפייה לפי נקודת ההתחלה האחרונה ({out["point"]["since"]}) הייתה ' + ('עוצרת כניסות' if would == 2 else 'מזהירה') + f': השווי {r * 100:.1f}% מנקודת הפתיחה, הקו {(hp if would == 2 else wp) * 100:.1f}%. הקו שבתוקף, מתחילת החשבון: ' + f'{((hf if would == 2 else wf) or 0) * 100:.1f}%',
+                        key=('expect_base_would', d), extra=dict(day=d, would=what, ratio=round(r, 4), halt_floor=hf, warn_floor=wf, halt_floor_point=hp, warn_floor_point=wp))
+        elif would == 2 and last.get('would') != 'halt': last['would'] = 'halt'          # (one row a day; the count below keeps the worst of the day)
+        return out
+
+    def expect_he(self):
+        """both floors in one line, for the risk page and the live page (None while there is no newer starting point, or with the switch off)"""
+        by = (self.st.get('guard') or {}).get('by')
+        if not isinstance(by, dict) or self._expect_mode() == 'off' or not self.perf_base()[1]: return None
+        s, p = by['start'], by['point']; f = lambda x: '—' if x is None else f'{x:,.2f}$'
+        one = lambda he, x: f"{he} ({x['since']}, {x['days']:.0f} ימים): עצירה מתחת ל-{f(x['halt_usd'])}, אזהרה מתחת ל-{f(x['warn_usd'])}"
+        W = [x for x in self.st.get('expect_would') or [] if isinstance(x, dict) and str(x.get('day')) >= p['since']]; n = lambda k: sum(x.get('would') == k for x in W)
+        return 'רצפת הציפייה לפי שני תאריכים. ' + one('מתחילת החשבון', s) + '. ' + one('מנקודת ההתחלה האחרונה', p) + '. ' + (
+            'בתוקף: לפי נקודת ההתחלה האחרונה (expect_perf_base = on).' if by.get('mode') == 'on' else
+            f"בתוקף: מתחילת החשבון. השנייה בצל בלבד (expect_perf_base): מאז הנקודה היא לבדה הייתה עוצרת כניסות ב-{n('halt')} ימים ומזהירה ב-{n('warn')} ימים.")
 
     def _expect_lift(self, r, wf):
         """V0.11 (S0-02, live.safety.expect_lift, OFF by default: stop mode is the user's choice that an automatic halt waits for him): a
@@ -6735,6 +6800,7 @@ class LiveBot:
             # V0.11 F4 fix round (FB-16): leaving 'on' lets the sleeves in again: only the control page's button (the click, a reason and the
             # governance wait of enforce.switch_gov), never the generic safety switch
             if self._ls_mode() == 'on' and str(value) != 'on' and not _ls: return dict(ok=False, error='יציאה מאכיפת עצירת ההפסד רק בכפתור בדף הבקרה (באישור בלחיצה ועם סיבה)')
+        if key == 'expect_perf_base' and (not isinstance(value, str) or value not in ('off', 'shadow', 'on')): return dict(ok=False, code=BAD_VALUE, error='ערך לא מוכר (off, shadow או on)')          # (S2F: an unknown one would leave 'on' without its 24 hours)
         if key in ('loss_stop_pct', 'loss_stop_min_usd'):
             # V0.11 F4 fix round (FB-16): the stop's limits are checked here whatever enforce.registry says (new in F4: no stage-0 value to keep):
             # a number in range, a reason to loosen one, and none loosened while it enforces (it would end the enforcement while 'on' still shows)
@@ -8292,7 +8358,10 @@ class LiveBot:
             k_ = self.dial_own()                               # (S2F: the owner's dial, not the glide: its lines have no measured curve)  7.8: at a lower dial the expected falls are smaller, so the lines move up in proportion
             hf = None if hf is None else 1 - (1 - hf) * k_; wf = None if wf is None else 1 - (1 - wf) * k_
             lvl = (lambda f_: se * f_) if (r is None or r <= 0 or not self.st.get('flows')) else (lambda f_: eq * f_ / r)      # the value at which a line is crossed
-            self.st['guard'] = dict(days=round(days, 2), ratio=round(r, 4), halt_floor=hf, warn_floor=wf, halt_usd=None if hf is None else round(lvl(hf), 2), warn_usd=None if wf is None else round(lvl(wf), 2))
+            try: by_ = self._expect_by(r, days, hf, wf, k_, lvl, d)          # V0.11 S2F second fix round (S2F-N1): the same two lines by the last starting point
+            except Exception: self.log('live expect base', traceback.format_exc()[-300:]); by_ = None
+            if by_ and by_['mode'] == 'on': days, hf, wf = by_['point']['days'], by_['point']['halt_floor'], by_['point']['warn_floor']
+            self.st['guard'] = dict(days=round(days, 2), ratio=round(r, 4), halt_floor=hf, warn_floor=wf, halt_usd=None if hf is None else round(lvl(hf), 2), warn_usd=None if wf is None else round(lvl(wf), 2), **({'by': by_} if by_ else {}))
             if hf is not None and r < hf and self.st.get('flow_cand') and self.safe('flows_in_guards', True): pass      # a deposit/withdrawal being confirmed: decide on the next read
             elif hf is not None and r < hf: self.halt('expect', f'השווי {eq:.2f}$ מתחת לרצפת הציפייה ({lvl(hf):.2f}$): המציאות גרועה ממה שהמודל מאפשר. אין כניסות חדשות; יציאות ממשיכות.', cancel=False)
             elif wf is not None and r < wf and self.st.get('_warned') != d: self.st['_warned'] = d; self._event('warn', f'אזהרה: השווי {eq:.2f}$ מתחת לקו האזהרה ({lvl(wf):.2f}$). המסחר ממשיך.', push=True, crit='loss')      # F4 fix round (FB-15): a real-money loss
@@ -8311,7 +8380,7 @@ class LiveBot:
         elif eq and se and tw.get('value') and tw.get('capital'):
             r_ = r if ci_ is None else ci_; tb_ = self._div_base(r_, tw['value'] / tw['capital'], tw.get('basis'))
             if tb_ is None:          # V0.11 S2F fix round (issue 1): a new starting point, and no plan that came after it yet: no gap (never one of two periods)
-                for x_ in ('divergence_pct', 'divergence_core', 'div_raw', 'div_raw_t', 'div_raw_pa'): self.st.pop(x_, None)
+                for x_ in self.GAP_KEYS: self.st.pop(x_, None)
         if tb_ is not None:
             dv = (r_ - tw['value'] / tw['capital'] / tb_) * 100
             # 9.9.5 (safety.div_rebase): when the engine's on-chain data changed on purpose (plan twin.basis), the twin's whole past is replayed
@@ -8492,6 +8561,8 @@ class LiveBot:
             self.st['start_equity'] = round(eq, 6); self.st['start_price'] = q['mid']; self.st['perf_from'] = self.clock(); self.st['flows'] = []
             self.st['flow_ref'] = dict(usd=b['USD']['total'], btc=b['BTC']['total'], t=self.clock())
             for k_ in ('usd_drift', 'usd_carry', 'core_idx'): self.st.pop(k_, None)      # V0.11 (S0-09, S0-12): a new starting point for them too
+            if self.safe('div_perf_base', True):          # S2F second fix round (S2F-r4): the gap of the older point is no number of this one, on any page
+                for k_ in self.GAP_KEYS + ('div_from',): self.st.pop(k_, None)
             g = self.st.get('governance')
             if isinstance(g, dict): g.update(peak=eq, reference_equity=eq, day_start=eq, current_adjusted=eq, drawdown_pct=0.)
             moved_ = []
@@ -8506,6 +8577,8 @@ class LiveBot:
                         except Exception: pass
             seg[-1]['archived'] = moved_
             self._event('mode', f'נקודת התחלה חדשה לביצועים ({why}): השווי {eq:.2f}$ הוא נקודת הפתיחה. הקודם נשמר בצד; שום פקודה לא נשלחה.', push=True); self.save()
+            try: self._st_c = None; self._publish(self.last_quote)          # (S2F second fix round: the pages follow at once, not at the next step)
+            except Exception: self.log('live publish', traceback.format_exc()[-300:])
             return dict(ok=True, start_equity=round(eq, 2))
 
     def _twin_lifted(self):
@@ -8955,6 +9028,29 @@ class LiveBot:
         (its time, True when it is a point after the account's real start). perf_from counts only when it is later than started_at: a fresh live start is newer"""
         t0 = _num(self.st.get('started_at')) or 0.; p = _num(self.st.get('perf_from')) or 0.
         return (max(t0, p) or None), p > t0
+
+    def gap_view(self):
+        """V0.11 S2F second fix round (S2F-r4): the gap from the paper twin as a page may show it: (the time both sides are measured from, the gap). After a new starting
+        point that time is st['div_from'], and only when it belongs to the present point (its t): until then (None, None), never the gap of an older point. With
+        live.safety.div_perf_base off the gap is the one of before, and it has no common base after a new point: (None, gap)"""
+        at, new = self.perf_base(); v = self.st.get('divergence_pct'); D = self.st.get('div_from')
+        if not new: return at, v
+        if not self.safe('div_perf_base', True): return None, v
+        return (_num(D.get('since')), v) if isinstance(D, dict) and D.get('t') == at and (_num(D.get('twin')) or 0.) > 0 and _num(D.get('since')) is not None else (None, None)
+
+    def bases(self):
+        """V0.11 S2F second fix round (S2F-r5): from which date each number of the live page's comparison counts: the account (its last starting point), the twin (the first
+        day of the engine's replay: the account's real start, whatever the point) and the gap, in words (goalcards.gap_words, as on the risk page)"""
+        import goalcards as GC
+        t0 = _num(self.st.get('started_at'))
+        if not t0: return dict(account=None, twin=None, gap=None, gap_he=None)          # (the account is off: nothing is compared)
+        at, new = self.perf_base(); tw = (self.plan or {}).get('twin') or {}; ts = str(tw.get('start') or '')[:10] or None; since, v = self.gap_view(); acct = _utc_day(at)
+        if new and not self.safe('div_perf_base', True): he = f'החשבון נספר מ-{acct}, והתאום מ-{ts or _utc_day(t0)}: שתי תקופות שונות (המתג div_perf_base כבוי)'
+        elif at is None or v is None and (not new or self.mod_off('core') or self.mod_off('bid')): he = None          # (no gap, for another reason: V7 is not in real money, or no plan yet)
+        else: he = GC.gap_words(_utc_day(since), new)
+        return dict(account=acct, twin=ts, gap=_utc_day(since) if v is not None else None, gap_he=he)
+
+    GAP_KEYS = ('divergence_pct', 'divergence_core', 'div_raw', 'div_raw_t', 'div_raw_pa')          # the gap's own numbers in the books
 
     def _div_base(self, r, tr, basis):
         """V0.11 S2F fix round (live.safety.div_perf_base): what the paper twin's growth is divided by, so that the gap covers one period on both sides. The engine
@@ -9615,12 +9711,12 @@ class LiveBot:
                            flows=self.st.get('flows') or [], net_flows=self.net_flows(), resume_live=bool(self.st.get('resume_live')), capital=self.capital(), explain=self.explain(q), holds=self.st.get('holds'), not_trading=self.not_trading_reason(), fee_model=self.fee_model(),
                            core_gap=dict(usd=self.st['core'].get('gap_usd'), t=self.st['core'].get('gap_t'), why=self.st['core'].get('gap_why')), started=None if not self.st.get('started_at') else time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.st['started_at'])),
                            core=self.st['core'], bid=self.st['bid'], swing=self.st['swing'], short=self.st['short'], chases=list(self.st['chases'].values()), orders=sorted(ords, key=lambda r: r['cid'])[-40:],
-                           halts=self.st['halts'], pauses=self.st['pauses'], guard=self.st.get('guard'), reconcile=self.st.get('reconcile'), divergence_pct=self.st.get('divergence_pct'),
+                           halts=self.st['halts'], pauses=self.st['pauses'], guard=self.st.get('guard'), reconcile=self.st.get('reconcile'), divergence_pct=self.gap_view()[1], bases=self.bases(),
                            health=self.venue.health() if self.venue else None, events=self.st['events'][-60:][::-1], limits=getattr(self.venue.limits(), 'raw', None) if self.venue else self.st.get('limits'),
                            fees=self.st.get('fees'), twin=pl.get('twin'), plan_swing=pl.get('swing'), plan_short=pl.get('short'), decline=pl.get('decline'), plan_t=pl.get('t'),
                            curves=dict(halt=(self.curves or {}).get('halt', {}).get('meaning'), warn=(self.curves or {}).get('warn', {}).get('meaning')), confirm_text=CONFIRM, breakeven=BREAKEVEN, cfg_short=self.cfg['short'], margin_test=self.st.get('margin_test'), margin_api_test=self.st.get('margin_api_test'), order_types=self.st.get('order_types'), exec_verify=self.st.get('exec_verify'), fee_daily=(self.st.get('fee_daily') or [])[-7:],
                            manual=self.st['manual'], exchange_orders=self.st.get('exchange_orders'), stats=self._stats_cached(),
-                           account=dict(name=self.name, label=self.label), risk=dict(dial=self.dial_own(), max_equity_usd=float(self.cfg.get('max_equity_usd') or 0), max_order_usd=float(self.cfg.get('max_order_usd') or 0), eq_used=self.eq_used(q) if q else None, **({'glide': dict(mode=self._en('glide'), dial=self.dial())} if self._en('glide') != 'off' else {})),
+                           account=dict(name=self.name, label=self.label), risk=dict(dial=self.dial_own(), max_equity_usd=float(self.cfg.get('max_equity_usd') or 0), max_order_usd=float(self.cfg.get('max_order_usd') or 0), eq_used=self.eq_used(q) if q else None, **({'glide': self.glide_note()} if self._en('glide') != 'off' else {})),
                            router=dict(reprice_minutes=float(self.cfg.get('reprice_minutes') or self.cfg['chase_minutes']), chase_max_hours=float(self.cfg['chase_max_hours']), event_guard=self.cfg.get('event_guard'), event_now=self.event_window(),
                                        post_only=dict(self.st.get('post_only') or {}, on=bool(self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven'))),
                                        exchange_stop=bool(self.cfg.get('use_exchange_stop', True) and (self.st.get('order_types') or {}).get('stop_limit') is True), leftover=self.st.get('leftover')),
@@ -9636,6 +9732,8 @@ class LiveBot:
                                        swing_real=bool(self.safe('swing_real', False)), **({'swing_state': self.swing_state()} if self.safe('swing_truth', True) else {}), swing_paper=dict((self.st.get('swing_paper') or {}), trades=((self.st.get('swing_paper') or {}).get('trades') or [])[-10:]),
                                        rules=self.cfg.get('rules'), fees_known=self.st.get('fees_known'), cycle=self._cycle() or None, flows_prev=len(self.st.get('flows_prev') or []),
                                        dq_entry=self.st.get('dq_entry')))
+        try: self.status.update({'expect_he': x_ for x_ in (self.expect_he(),) if x_})          # V0.11 S2F second fix round (S2F-N1): both floors after a new starting point
+        except Exception: self.log('live expect text', traceback.format_exc()[-300:])
         if self.safe('fit_min', True): self.status['dormant'] = dict(self.st.get('dormant') or {})      # V0.11 (S0-08): the sleeves under the exchange minimum
         if self.safe('usd_owners', True) and self.st.get('usd_owners'): self.status['usd_owners'] = self.st['usd_owners']       # V0.11 F4 (FB-20)
         if str(self.safe('loss_stop', 'shadow')) != 'off' and self.st.get('loss_stop'): self.status['loss_stop'] = self.loss_stop_view()      # V0.11 F4 (FB-16)

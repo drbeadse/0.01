@@ -28,6 +28,7 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <div class="m">מבחני הלחץ (R54) לכל שרוול, ומה היה קורה לחשבון אם חלון לחץ היה חוזר עכשיו; תקציב הירידה; זיהוי שחיקה; והביצוע: העמלה האמיתית, העומק בספר, פיצול, וביטול המגן (F3) על ההקלטות. <b>הבוט לא חותך לבד בירידה</b>: R7 הראה שזה עולה יותר ממה שחוסך.</div>
 <div class="b" id="err"></div>
 <div class="g" id="cards"></div>
+<div class="c m" id="exf" style="display:none"></div>
 <section id="goal" style="display:none"><h2>המטרה והציפיות (V0.11)</h2><div class="m" id="goal_note"></div><div class="m" id="goal_msg"></div><div id="goal_cards"></div></section>
 <h2>מבחני לחץ (R54)</h2><div class="c w"><table><thead><tr><th>שרוול</th><th>הגרוע</th><th>מרץ 2020</th><th>מאי-יולי 2021</th><th>לונה ו-3AC</th><th>FTX</th><th>אוגוסט 2024</th></tr></thead><tbody id="sl"></tbody></table></div>
 <h2>הפסקה של 3 ימים בנפילה הגדולה של כל שנה (R54)</h2><div class="c w"><table><thead><tr><th>שנה</th><th>הנפילה התחילה</th><th>הנפילה</th><th>V7 שינה יעד בחלון</th><th>סוף שנה רגיל</th><th>סוף שנה עם הפסקה</th><th>העלות</th></tr></thead><tbody id="out"></tbody></table></div>
@@ -61,6 +62,7 @@ async function post(u,b){if(!TK)await token();const r=await fetch(u,{method:'POS
 let D=null;
 async function load(){try{D=await (await fetch('/api/stress',{cache:'no-store'})).json()}catch(e){$('err').style.display='block';$('err').textContent='הבוט לא ענה';return}
  if(D.ok===false){$('err').style.display='block';$('err').textContent=D.why||D.error||'';return}else $('err').style.display='none';
+$('exf').textContent=D.expect_he||'';$('exf').style.display=D.expect_he?'':'none';          // V0.11 S2F (S2F-N1): the expectation floors by both dates, after a new starting point
 const c=$('cards');c.replaceChildren();const B=D.budget||{};card(c,'ירידה מהשיא',B.now==null?'—':pc(B.now),B.state=='בתוך התקציב'?'ok':B.state?'warn':'');card(c,'מקור הירידה',D.dd_source||'—');card(c,'הגרוע אם חלון חוזר',D.worst_now_pct==null?'—':pc(D.worst_now_pct),'warn');
  rows('sl',D.sleeves||[],(t,x)=>{td(t,x.he);td(t,pc(x.worst_dd),x.warning?'bad':'');for(const w of ['מרץ 2020','מאי-יולי 2021','לונה ו-3AC','FTX','אוגוסט 2024']){const v=(x.windows||{})[w];td(t,v?pc(v.dd):'—')}});
  rows('out',Object.entries(D.outage||{}),(t,x)=>{const v=x[1];td(t,x[0]);td(t,v.fall_start);td(t,pc(v.fall_pct),'bad');td(t,v.v7_changed_in_window?'כן':'לא');td(t,f(v.year_end_normal,0));td(t,f(v.year_end_outage,0));td(t,pc(v.cost_pct),v.cost_pct<0?'bad':'')});

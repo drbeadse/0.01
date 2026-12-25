@@ -185,6 +185,10 @@ GATES.update(
 # account. A note: it holds back exposure that is already there, not an entry, and the ledger's what-if would charge a buy and a sale for every day of it
 GATES.update(
     glide_would=_g('(צל) חוגת הגלישה: כמה הליבה הייתה קטנה יותר בגללה (שורה אחת ליום החלטה)', 'user', kind='note'))
+# (second fix round) a day on which the expectation floors read at the days since the last starting point (live.safety.expect_perf_base) would have stopped entries or warned, and the
+# floors in force did not. A note: nothing was held back
+GATES.update(
+    expect_base_would=_g('(צל) רצפת הציפייה לפי נקודת ההתחלה האחרונה הייתה עוצרת כניסות או מזהירה, והרצפה שבתוקף לא (שורה אחת ליום)', 'risk', kind='note'))
 RELAXABLE = tuple(sorted(k for k, v in GATES.items() if v['relax']))
 STAGES = ('no_signal', 'signal_blocked', 'sized_down', 'placed_unfilled', 'exit_early', 'exit_late', 'captured')
 STAGE_HE = dict(no_signal='אף חלק לא הציע כניסה', signal_blocked='הייתה כוונה ושער חסם אותה', sized_down='נשלחה פקודה קטנה מהמבוקש', placed_unfilled='פקודה הוצבה ולא התמלאה',

@@ -2626,8 +2626,11 @@ def modules_api(acct=None):
 def glide_store(v_,via='page'):
     """the plan is kept (state/glide.json, private: no export, log or public view carries the amount) with its approval record (T4, auditlog.approve_part: the hash
     of the plan, never the amount), and the main account gets it at once. A plan whose approval cannot be written is not kept: the file goes back to what it was.
-    Where the amount is: this file, config.json's monthly_deposit when it was typed there, and, while a higher plan waits its 24 hours, the request in
-    state/governance.json; all of them on this computer only, and every export masks them. No message, log line, title or override row holds it"""
+    Every place that holds the amount, all of them on this computer only: 1. state/glide.json (this file); 2. config.json's monthly_deposit, when it was typed there;
+    3. state/governance.json: the request of a higher plan, while it waits its 24 hours and after it, in 'done', the list of the last 50 requests that were applied,
+    cancelled or refused (GET /api/governance answers the pages of this computer with the last ten); 4. state/live/state.json and its two copies (state.json.1, state.json.2):
+    st['glide']['monthly_deposit'], the plan the last decision of the glide used, while enforce.glide is not off; 5. a backup to restore from (backups/, and upgrades/state_before_*.zip) holds these
+    files as they are. Every export masks it in all of them. No message, log line, title, blocks row or override row holds it"""
     try: v_=round(float(v_),2)
     except (TypeError,ValueError): return dict(ok=False,code='bad_type',error='סכום לא תקין')
     if not 0<=v_<=1e6: return dict(ok=False,code='bad_value',error='סכום מחוץ לטווח (0 עד מיליון דולר בחודש)')
@@ -2650,7 +2653,8 @@ def glide_store(v_,via='page'):
 def glide_set(b):
     """POST /api/glide/plan: the owner's monthly deposit plan, with a click. It changes an exposure only while enforce.glide is 'on': there a lower plan (a
     lower exposure) applies at once and takes back a raise that waits, and a higher one waits the 24-hour governance. The amount is in no message, log line, title or
-    row of state/overrides.jsonl; while a request waits, the request itself holds it in state/governance.json, on this computer (every export masks it).
+    row of state/overrides.jsonl; the request itself holds it in state/governance.json, while it waits and afterwards in the list of the last 50 that were done (glide_store
+    names every place that holds the amount; every export masks them all).
     S2F fix round: while the plan in force is not known (unreadable, or written by hand) any amount but 0, or but the plan approved last, may be a raise: it waits, and says so"""
     if not CNSN.ok('rules_edit',b.get('confirm')): return dict(ok=False,error=CNSN.err('rules_edit'),need_confirm=True)
     try: v_=float(b.get('monthly'))
@@ -2678,9 +2682,9 @@ def goal_own(b_):
     except Exception: pass
     if b_ is None or not b_.st.get('started_at'): return o_
     st_=b_.status or {}; t_=((st_.get('stats') or {}).get('total')) or {}; px_=(b_.last_quote or {}).get('mid'); now_=float(b_.clock()); y_=time.strftime('%Y',time.gmtime(now_))
-    base_,new_=b_.perf_base(); days_=(now_-base_)/86400; full_=days_>=1; D_=b_.st.get('div_from') if new_ else None; gb_=(D_ or {}).get('since') if new_ else base_
+    base_,new_=b_.perf_base(); days_=(now_-base_)/86400; full_=days_>=1; gb_,dv_=b_.gap_view()          # (second fix round, S2F-r4: only the gap of the present point, livebot.gap_view)
     o_.update(since=day_(base_),new_point=new_,started=day_(b_.st['started_at']),days=days_ if full_ else None,equity=t_.get('equity'),fees_usd=t_.get('fees'),
-              max_dd_pct=t_.get('max_dd_pct') if full_ else None,hold_pct=t_.get('hold_pct') if full_ else None,gap_since=gb_ and day_(gb_),divergence_pct=st_.get('divergence_pct') if gb_ and now_-gb_>=86400 else None)
+              max_dd_pct=t_.get('max_dd_pct') if full_ else None,hold_pct=t_.get('hold_pct') if full_ else None,gap_since=gb_ and day_(gb_),divergence_pct=dv_ if gb_ and now_-gb_>=86400 else None)
     try: o_['twr_pct']=round((float(b_.perf_ratio(t_['equity']))-1)*100,2) if full_ else None
     except Exception: pass
     try: o_['min_usd']=float(b_.venue.limits().min_usd(px_))
@@ -3435,7 +3439,21 @@ def stress_view():
         pr=CUR.get('pr')
         if pr is None: return dict(ok=False,why='הנתונים עוד נטענים')
         dn_,ds_=account_dd(); ac_,as_=stress_account(None,float(pr['d'].close.iloc[-1])); v_=dict(STR.view(HOME,pr['d'].close.astype(float),ac_,dn_),dd_source=ds_,account_source=as_)
-    return dict(v_,learning_decay=R99.get('decay'))
+    return dict(v_,learning_decay=R99.get('decay'),expect_he=expect_floors_he())
+def floors_days(b_,days_):
+    """V0.11 stage 2 (S2F second fix round, S2F-N1): the days the performance page reads the expectation floors at. Its file starts again at a new starting point, so its own
+    days (days_) gave the floors of the newer point also while the executor stops by the older ones: the floors in force instead. days_ itself without a newer point, or in 'off'"""
+    try: return b_.expect_days((b_.clock()-float(b_.st['started_at']))/86400) if b_.perf_base()[1] and b_._expect_mode()!='off' else days_
+    except Exception: return days_
+def expect_floors_he():
+    """V0.11 stage 2 (S2F second fix round, S2F-N1): the expectation floors of a real account by both dates, one line an account (livebot.expect_he), None while no account has a newer
+    starting point"""
+    out_=[]
+    for n_,b_ in list(ACCTS.items()):
+        try: x_=b_.expect_he()
+        except Exception: x_=None
+        if x_: out_.append(x_ if n_=='main' else f"{getattr(b_,'label',None) or n_}: {x_}")
+    return ' · '.join(out_) or None
 CNB={'board':None,'t':0,'log':None}
 def consensus_sources():
     """9.9.13 (track 4): what each forecasting part says now, as one list (consensus.py). Every part is optional; one that fails is left out."""
@@ -6570,12 +6588,14 @@ def _switch_gov(sc_,k_,v_,why_,acct_):
     hours (cancellable on the control page, as every change that raises risk); turning one on or tightening applies at once. 'shadow' (the
     default): it applies at once, as stage 0, and the request it would have made is journaled (would_wait). 'off' = stage 0. None = go on."""
     m_=EN('switch_gov')
-    if sc_=='enforce' and k_ in POL.ENFORCE_WAITS and gov_delay_on():
-        # V0.11 stage 2 (S2E): a mode whose 'on' leaves more real money at risk always waits, whatever enforce.switch_gov says
-        r0_=POL.validate('enforce.'+k_,v_)
-        if r0_['ok'] and POL.loosens('enforce.'+k_,EN(k_),r0_['value']):
+    fw_={'engine':'engine_safety.','enforce':'enforce.'}.get(sc_,'live.safety.')+k_
+    if POL.always_waits(fw_) and gov_delay_on():
+        # V0.11 stage 2 (S2E): a mode whose 'on' leaves more real money at risk always waits, whatever enforce.switch_gov says (S2F second fix round:
+        # and leaving live.safety.expect_perf_base 'on', per account)
+        r0_=POL.validate(fw_,v_); was_=_switch_now(sc_,k_,acct_)
+        if r0_['ok'] and POL.loosens(fw_,was_,r0_['value']):
             if len(why_)<4: return dict(ok=False,error='שינוי שמגדיל סיכון דורש סיבה (לפחות כמה מילים)',need_reason=True)
-            return gov_request(f'safety:{sc_}:{acct_}:{k_}',f'{k_}: {EN(k_)} → {r0_["value"]}'+switch_money_he(k_,r0_['value']),dict(scope=sc_,acct=acct_,key=k_,value=r0_['value'],reason=why_[:200]))
+            return gov_request(f'safety:{sc_}:{acct_}:{k_}',f'{k_}: {was_} → {r0_["value"]}'+(f' (חשבון {acct_})' if sc_=='live' else '')+(switch_money_he(k_,r0_['value']) if sc_=='enforce' else ''),dict(scope=sc_,acct=acct_,key=k_,value=r0_['value'],reason=why_[:200]))
     if m_=='off' or len(why_)<4: return None                       # no reason: the setter itself refuses it
     if sc_=='live' and k_=='loss_stop': return None                # V0.11 F4 fix round: its own route (loss_stop_route); the setter refuses it here
     full_={'engine':'engine_safety.','enforce':'enforce.'}.get(sc_,'live.safety.')+k_
@@ -7056,7 +7076,7 @@ def rules_set(b):
     if not r0_['ok']: _rules_log(dict(key=key_,value=v_,acct=acct_,result='refused',code=r0_.get('code'),error=r0_.get('error'))); return r0_
     nv_=r0_['value']; cur_=_rules_now(sc_,k_,acct_)
     agg_,rows_=rules_loosens(key_,cur_,nv_,acct_)
-    if agg_ and (ES('rules_gov',True) or (sc_=='enforce' and k_ in POL.ENFORCE_WAITS)) and gov_delay_on():          # (S2F: leaving 'on' of the glide always waits)
+    if agg_ and (ES('rules_gov',True) or POL.always_waits(key_)) and gov_delay_on():          # (S2F: leaving 'on' of the glide always waits)
         fl_=None
         if sc_=='move': fl_=MMV.judge(MV(),k_,nv_,mm_ctx(),mm_pending())[2]
         ft_=MMV.floors_text(rows_) if sc_=='move' else ''
@@ -8623,6 +8643,14 @@ def jclean(o):
         except Exception: return o
     return o
 SCC={'t':0,'o':None}; RPT=[None]; ALR=[None]
+def account_dates(b_):
+    """V0.11 stage 2 (S2F second fix round): from which dates the scorecard's numbers of an account count: since = its days (the account's real start), point = its profit, holding
+    and drawdown, when there is a newer starting point (livebot.perf_base)"""
+    try:
+        if not b_.st.get('started_at'): return {}
+        at_,new_=b_.perf_base(); d_=lambda t_: time.strftime('%Y-%m-%d',time.gmtime(float(t_)))
+        return dict(since=d_(b_.st['started_at']),**({'point':d_(at_)} if new_ else {}))
+    except Exception: return {}
 def scorecard_inputs():
     """7.9: everything the scorecard judges, from what the engine already publishes. No key or token is read here."""
     snap=snapshot(); sysi=sysinfo(); accs=[]; mgs=[]
@@ -8636,12 +8664,13 @@ def scorecard_inputs():
                     # by the starting value, so moving money to a sub-account read as 'below the halt floor'
                     pr_=b_.perf_ratio(tot['equity']) if hasattr(b_,'perf_ratio') else None
                     v100=(pr_ if pr_ is not None else tot['equity']/tot['start_equity'])*100; cv=b_.curves or {}
-                    h0=LV.floor_at((cv.get('halt') or {}).get('curve'),tot['days']); w0=LV.floor_at((cv.get('warn') or {}).get('curve'),tot['days'])
+                    d0_=b_.expect_days(tot['days']) if hasattr(b_,'expect_days') else tot['days']          # (S2F second fix round: the floors in force, as the executor reads them)
+                    h0=LV.floor_at((cv.get('halt') or {}).get('curve'),d0_); w0=LV.floor_at((cv.get('warn') or {}).get('curve'),d0_)
                     h_=None if h0 is None else h0*100; w_=None if w0 is None else w0*100
             except Exception: pass
             accs.append(dict(name=a['name'],label=a['label'],running=b_ is not None,mode=st_.get('mode') or (b_.st.get('mode') if b_ else None),equity=st_.get('equity'),start_equity=st_.get('start_equity'),
                              pnl_pct=tot.get('pnl_pct') if tot.get('pnl_pct') is not None else st_.get('pnl_pct'),hold_pct=tot.get('hold_pct'),divergence_pct=st_.get('divergence_pct'),
-                             divergence_alert_pct=(b_.cfg.get('divergence_alert_pct') if b_ else None),max_dd_pct=tot.get('max_dd_pct'),days=tot.get('days'),fills=tot.get('fills'),fees=tot.get('fees'),
+                             divergence_alert_pct=(b_.cfg.get('divergence_alert_pct') if b_ else None),max_dd_pct=tot.get('max_dd_pct'),days=tot.get('days'),**account_dates(b_),fills=tot.get('fills'),fees=tot.get('fees'),
                              costs=st_.get('costs'),halts=st_.get('halts'),pauses=st_.get('pauses'),value_per100=v100,warn_floor=w_,halt_floor=h_,dial=b_.dial() if b_ else None))
         else:
             mb=MARG.get(a['name'])
@@ -9527,7 +9556,7 @@ def perf():
                 real['expect_now']=dict(days=round(days_,1),value_per100=round(v100,1),**TL.expect_at(days_))
                 cv=(LVB.curves or {}) if LVB else {}
                 try:
-                    h_=LV.floor_at((cv.get('halt') or {}).get('curve'),days_); w_=LV.floor_at((cv.get('warn') or {}).get('curve'),days_)
+                    d0_=floors_days(LVB,days_); h_=LV.floor_at((cv.get('halt') or {}).get('curve'),d0_); w_=LV.floor_at((cv.get('warn') or {}).get('curve'),d0_)
                     real['expect_now'].update(halt=None if h_ is None else round(h_*100,1),warn=None if w_ is None else round(w_*100,1))
                 except Exception: pass
         tp=f'{HOME}/state/live/history_twin.csv'
