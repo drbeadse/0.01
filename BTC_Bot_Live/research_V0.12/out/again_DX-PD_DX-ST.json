@@ -1,0 +1,168 @@
+{
+ "verdict": "agrees",
+ "compared": [
+  {
+   "what": "Number of candles and ties, 6 frames, S1i / S2",
+   "published": "1h 420,757 / 414,133; 2h 35,063 / 34,511; 4h 35,061 / 34,509; 6h 35,059 / 34,507; 12h 35,053 / 34,501; 1d 35,041 / 34,489; ties 1h 221.5 / 232.5",
+   "mine": "the same in all 12 cells, ties too",
+   "note": "My scan runs on blocks of 5 and 60 minutes and once more minute by minute; both give the same sums."
+  },
+  {
+   "what": "Share of high first, 6 frames, S1i / S2",
+   "published": "1h 49.37% / 49.59%; 2h 49.37% / 49.32%; 4h 49.52% / 49.37%; 6h 49.23% / 49.51%; 12h 49.36% / 49.94%; 1d 48.55% / 49.88%",
+   "mine": "the same in all 12 cells"
+  },
+  {
+   "what": "Time of the high and of the low by tenths (240 shares)",
+   "published": "DX-PD_time_bins.csv, e.g. 1d S2, last tenth: high 15.0%, low 13.7%",
+   "mine": "equal; largest gap 5e-11"
+  },
+  {
+   "what": "All points of the real curves: times, legs 1 to 3 at nine sizes, both made (692 shares)",
+   "published": "DX-PD_curves.csv",
+   "mine": "692 of 692 equal within the rounding of the file"
+  },
+  {
+   "what": "Leg 1 up to 0.12 / 0.42 / 1 sigma, 1d: real and walk",
+   "published": "S1i real less walk +1.44 / +4.97 / +1.56 points; S2 +0.74 / +2.93 / +0.57",
+   "mine": "S1i 23.6 against 22.2, 69.1 against 64.2, 95.9 against 94.3; S2 25.0 against 24.3, 68.5 against 65.5, 94.9 against 94.3"
+  },
+  {
+   "what": "Leg 2 up to 0.8 / 1.35 / 2.15 sigma, 1h and 1d: real and walk",
+   "published": "1h S1i +7.28 / +4.70 / +0.46 points, S2 +3.23 / +1.58 / -0.19; 1d S1i +7.30 / +5.49 / +0.03, S2 +4.83 / +1.97 / -2.30",
+   "mine": "1h S1i 30.2 against 22.9, 70.9 against 66.2, 90.0 against 89.5; S2 37.0 / 33.8, 71.7 / 70.2, 90.0 / 90.2; 1d S1i 18.8 / 11.5, 60.7 / 55.2, 87.1 / 87.1; S2 20.7 / 15.8, 57.3 / 55.3, 84.4 / 86.7"
+  },
+  {
+   "what": "Leg 3 up to 0.1 / 0.32 / 1 sigma, 1h and 1d: real and walk",
+   "published": "1h S1i -3.69 / -5.14 / -0.84 points, S2 -3.10 / -4.01 / -1.08; 1d S1i -9.55 / -5.29 / -0.18, S2 -10.31 / -8.16 / -0.36",
+   "mine": "1h S1i 15.3 against 19.0, 51.0 against 56.1, 94.0 against 94.9; S2 24.4 / 27.5, 59.5 / 63.5, 94.6 / 95.6; 1d S1i 7.9 / 17.4, 46.4 / 51.6, 93.9 / 94.1; S2 9.7 / 19.9, 45.8 / 53.9, 93.9 / 94.2"
+  },
+  {
+   "what": "Both extremes made at a quarter / half / three quarters, real and difference from the walk",
+   "published": "1h S1i 3.5 / 18.1 / 45.7% (+1.05 / +4.16 / +6.89); 1d S2 5.1 / 20.6 / 47.2% (+2.23 / +6.09 / +9.19)",
+   "mine": "1h S1i 3.5 / 18.1 / 45.7% against 2.4 / 13.9 / 38.8%; 1d S2 5.1 / 20.6 / 47.2% against 2.9 / 14.5 / 38.1%; the other ten rows agree as well"
+  },
+  {
+   "what": "The walk: mean and SD of every point, 200 random-sign paths of my own",
+   "published": "2,000 paths, DX-PD_curves.csv",
+   "mine": "my means lie 1.01 standard errors (root mean square) from theirs, as chance gives; my SDs are 0.996 of theirs on average (0.87 to 1.19); largest gap of a difference real less walk 0.10 points"
+  },
+  {
+   "what": "Printed tables of DX-PD_RESULTS.txt (times, legs, both made)",
+   "published": "276 shares and 480 numbers that need the walk",
+   "mine": "shares equal to the printed digit; the 480 others within 0.10 points"
+  },
+  {
+   "what": "Largest distance per frame, up and down folded, steps of 5 minutes, S1i / S2, in SDs",
+   "published": "1h 68.0 / 41.8; 2h 44.2 / 30.9; 4h 46.4 / 35.4; 6h 40.8 / 34.1; 12h 37.8 / 32.5; 1d 30.4 / 28.1",
+   "mine": "1h 69.4 / 42.7; 2h 46.2 / 31.8; 4h 47.5 / 31.9; 6h 45.5 / 32.6; 12h 36.6 / 34.7; 1d 27.9 / 29.6",
+   "note": "The place is the same in 7 of 12 cells (12h and 1d: leg 3 up to 0.1 sigma). In the other five it is a neighbour or another curve with nearly the same distance."
+  },
+  {
+   "what": "The same with steps of an hour, 2h to 1d",
+   "published": "S1i 28.2, 33.9, 29.3, 27.8, 23.1; S2 22.7, 26.3, 25.6, 26.2, 22.9",
+   "mine": "S1i 26.8, 31.9, 28.8, 29.4, 23.6; S2 22.1, 25.7, 26.4, 27.2, 25.0"
+  },
+  {
+   "what": "Family-wise 95% limit over the frames, steps of 5 minutes",
+   "published": "3.44 / 3.45",
+   "mine": "3.59 / 3.60 (200 paths)"
+  },
+  {
+   "what": "Roll's estimate of the bounce, S1i / S2",
+   "published": "2.99 / 0.69 bp",
+   "mine": "2.9876 / 0.6862 bp"
+  },
+  {
+   "what": "Volatility after falls: change / level, S1i and S2",
+   "published": "-0.029 / -0.046 and -0.023 / -0.032; pairs 35,056 and 34,500",
+   "mine": "-0.0285 / -0.0463 and -0.0230 / -0.0319; same pairs"
+  },
+  {
+   "what": "DX-ST: 16 variance ratios and 16 z",
+   "published": "DX-ST_horizons.csv, e.g. S1i 4h 0.8280 (z -4.42), S2 15m 0.9682 (z -5.04)",
+   "mine": "all 32 equal, largest gap 5e-10",
+   "note": "Cumulative sums and an FFT, not their running loop."
+  },
+  {
+   "what": "DX-ST: largest |z| and p of the window",
+   "published": "5-minute returns: S1i 4.42, p 0.0020; S2 5.04, p 0.0010. Hourly: S1i 2.62, p 0.0265; S2 1.07, p 0.5727",
+   "mine": "4.42, p 0.0040; 5.04, p 0.0020; 2.62, p 0.0339; 1.07, p 0.5409 (500 draws of my own; 0.0020 is the smallest p they allow)"
+  }
+ ],
+ "differences": [
+  {
+   "what": "Distances in SDs differ by up to 5 SD, and the farthest point is another one in 5 of 12 cells.",
+   "cause": "My SDs come from 200 paths, theirs from 2,000. Several points have nearly the same distance.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "p values of DX-ST differ a little (0.0265 against 0.0339, 0.5727 against 0.5409).",
+   "cause": "500 draws against 2,000.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "The numbers agree, but the texts' explanation does not hold. The two causes they name move the main curve the other way than the real prices do, and a third cause that fits is not named (questions 2 and 4).",
+   "cause": "The study on synthetic worlds counted only whether the rule departs. It did not compare the direction and the size of the departure.",
+   "moves_a_conclusion": true
+  }
+ ],
+ "answers": [
+  {
+   "question": "1. Is the size of the departure real or an error of the batch?",
+   "answer": "It is real. I took only the candles from 00:00 UTC, one a day, and only 5-minute closes. The close is within 0.1 sigma-hat of the later extreme in 17.7% (S1i) and 16.6% (S2); with random signs in 25.0% and 25.3% (6.7 and 7.8 SDs). With the candle's own range in place of sigma-hat, 'within a tenth of the range' is 21.1% and 20.1% against 29.4% and 29.2%. With the highs and lows of the minutes, as the batch does it, still 00:00 only: 8.1% and 8.9% against 17.2% and 19.7% (10.7 and 11.0 SDs); in units of the own range 13.0% and 13.1% against 23.3% and 24.9%. Same direction, same size as the batch (7.9% and 9.7% against 17.5% and 20.0%). The many SDs come from the unit. It is the spread of random-sign paths on one fixed volatility, over all overlapping start times: 0.35 points for 1d, 0.07 points for 1h. Why the walk has 17% to 20% and not 16%: a Brownian motion has 15.6% within 0.1 of its true sigma (my simulation). But the forecast sigma-hat is on average 1.24 (S1i) and 1.28 (S2) times the volatility that the day then has. So 0.1 sigma-hat is about 0.125 true sigma, and there a Brownian motion has 19.3%. Measured in the day's own realized volatility the walk reads 14.0% and 15.7%. There is no conflict with ratios near 1: a variance ratio sees only whether moves go on or turn back, not when the volatility is high."
+  },
+  {
+   "question": "2a. Do the two causes that the texts name explain the pattern? (synthetic worlds of the real length, 2 of each kind)",
+   "answer": "No. Both, built as the texts describe them, move the main curve the wrong way. Share of 1d candles with the close within 0.1 sigma of the later extreme, less the walk: real -9.5 (S1i) and -10.3 (S2) points. Volatility after falls: +0.8, +2.3 and +5.8 points at a correlation of 0.3, 0.5 and 0.8, and +0.6 to +2.3 for four memories from 10 minutes to 11.5 hours at 0.5. Bounce of 1, 3 and 5 bp: +0.2, +1.0 and +1.8. A bounce does make small ranges more frequent (leg 2 up to 0.8 sigma at 1h: +6.3 at 3 bp; real +7.3 and +3.2), so it can be part of that curve, above all in S1i. A price that partly turns back, built to have variance ratios like those of S1i (0.98, 0.94, 0.89, 0.83, 0.82), gives only -0.7 points at 1d. One more sign needs no model: a pure bounce or a pure turning back looks the same when the film runs backwards, so the first and the last tenth of the candle would lose alike. In the real 1d candles the first tenth gains 1.6 and 1.3 points and the last tenth loses 5.4 and 4.7."
+  },
+  {
+   "question": "2b. Does the third cause (volatility that rises after a net move in either direction, or at new extremes) give the pattern, and at what strength?",
+   "answer": "Yes, nearly the whole pattern, in worlds whose next move is a fair coin toss by construction. The strength is the share of the minute variance that follows the squared trend of the last hours (four half-lives from 15 minutes to 16 hours together). At a share of 0.6: within 0.1 sigma of the later extreme -4.1 points at 1h, -6.7 at 4h, -8.3 at 1d (real S2 -3.1, -6.8, -10.3); both extremes made at half time +2.2, +4.1, +5.3 (real S2 +2.6, +4.8, +6.0); last tenth at 1d -3.9 (real S2 -4.7). To reach the size of leg 3 takes a share of 0.44 to 0.75 (S2) and 0.53 to 0.69 (S1i). 'Both made' takes 0.72 to 0.78 in S2 and more than 0.8 in S1i. A share of 0.4 together with twice the variance right after a new 24-hour extreme (fading by half in an hour) gives -2.9, -5.2 and -9.8 for leg 3 and -5.2 for the last tenth, close to S2. So it takes a strong link, not a trace. DX-ST does not see it: in 40 worlds with a share of 0.6 the mean variance ratios are 0.992 to 1.000, and its rule departed in 0 of 40 (I ran the hourly part, which the rule needs in both windows). The curve of leg 2 at 1h is not reached this way (about +1 point). There a bounce or a small turning back has to help."
+  },
+  {
+   "question": "2c. The one yardstick on the real minutes",
+   "answer": "Fixed in a file (10:11 UTC), tried on synthetic worlds, then run once on the real minutes (10:21 UTC). The batches' results were known to me, this number was not. Definition: the partial correlation of |net move of the hour| / sum of its absolute 5-minute steps with the log realized variance of the next hour, given the log of that sum. S1i: +0.069; random signs -0.004 (SD 0.005); distance 13.8 SDs. S2: +0.078; random signs +0.003 (SD 0.005); distance 15.3 SDs. So after an hour with a net move, up or down, the next hour is more volatile than after an equally long way without one. In my worlds the number less that of random signs is 0.001 to 0.009 without the link, 0.057 at a share of 0.4 and 0.080 at 0.6. The real ones are 0.074 and 0.075. They correspond to a share of about 0.55, the same order that the curves need. Limits: counted the same way, a bounce of 3 bp alone reads 0.034, so the number of S1i (Roll 3.0 bp) can be bounce in part; a bounce of 1 bp reads 0.004 to 0.008, so Roll's 0.7 bp does not explain S2. Volatility after falls reads -0.03 to +0.02. It makes the third cause likely and does not prove it. A second reason why the two batches differ: DX-ST weights by squared moves, so violent days decide, while DX-PD counts every candle once."
+  },
+  {
+   "question": "3. What may an owner conclude, and what would be wrong?",
+   "answer": "He may conclude: (1) Inside a candle Bitcoin is not a coin toss with an independent volatility: highs and lows are made earlier and the close lies farther from the later extreme than in a random walk. (2) That says when the market is restless, most likely after net moves in either direction, and it says nothing about up or down. (3) DX-ST finds no turning back or going on that is confirmed by hourly returns in both windows, so nothing here can be traded. He would be wrong to conclude that a price at the high of the day tends to fall. The high of a finished candle is known only at its end, and in my worlds the same pattern appears although the next move is a fair coin toss. He would also be wrong to think that an open candle can be traded. Batch CM tested one form of that directly, and no arm passed: -0.9 to +1.0 bp against about 8 bp of cost. Size, from DX-ST's ratios and my typical moves: after a typical hour (mean size 51 bp in S1i, 35 bp in S2) the next three hours give back about 4.0 bp (S1i) and 0.7 bp (S2), if spread evenly. After a typical day (279 and 187 bp) the next six days give back about 7 bp in S1i, which is within chance (z -0.65), and nothing in S2, where the ratio is above 1. A purchase and a sale cost 4 bp at 2 bp a side, before the half-spread. After a large hour (one SD, 87 and 55 bp) it is 6.9 and 1.2 bp, against 6 to 8 bp with the half-spread. The largest reading of all is no trade: a typical day is 27 bp (S1i) and 4 bp (S2) smaller than the walk of the same 5-minute steps would make it. That is the sum of up to 288 small turns, each of which would cost 4 bp."
+  },
+  {
+   "question": "4. If the third cause explains the result, which sentences are wrong or miss it, and what should the label for CM say?",
+   "answer": "Three places. (a) 'Two causes without any structure to trade on' (DX-PD, also under LIMIT OF THE LABEL, and DX-ST): there are at least three, and the two named ones push the main curve the other way. (b) 'The rule departs in 0 of 480 without structure': none of these worlds had a volatility linked to the net move. In mine the strict rule departs in 0 of 4 at a share of 0.05, 4 of 4 at 0.1, 4 of 4 at 0.2, 4 of 4 with 1.5 times the variance after a new 24-hour extreme, and 0 of 4 without a link (30 random paths a world and a wider limit of 4.5). Steps of an hour do not protect against it. (c) 'It does not keep ... a volatility that depends on the direction of the moves before': it has to say 'on the direction or the size of the net moves before'. Folding up and down does not cancel the second at all. Label for CM: the registered words were fixed before the run and stay (2.14). Beside them should stand: 'DX-PD's departure needs no direction. A volatility that rises after net moves in either direction makes it as well, and the two batches show no support for a direction after a counter-move.' No arm of CM passed, so nothing else changes."
+  },
+  {
+   "question": "5. Is the weaker 5-minute effect since 2022 the bounce?",
+   "answer": "At 15 minutes yes, at 4 hours no: by Roll's numbers the bounce took 1.7 points off the ratio in S1i and 0.2 in S2, which is the whole change at 15 minutes (the gap to 1 shrank by 1.4 points, from 4.6 to 3.2), but at 4 hours it accounts for only 2.1 of the 11.5 points by which the gap shrank (17.2 to 5.7), and what is left in each window is mostly not the bounce that Roll measures."
+  },
+  {
+   "question": "6. Any other sentence wrong or misleading?",
+   "answer": "Yes, see wording_faults. No number that I checked is wrong. The faults are in the explanations."
+  }
+ ],
+ "wording_faults": [
+  "DX-PD and DX-ST: 'Two causes without any structure to trade on ... could do this'. Wrong for the pattern that was found. In my worlds a bounce and a volatility that rises after falls make the close nearer to the later extreme more often, not less. The cause that fits, a volatility that rises after net moves in either direction or at new extremes, is not named.",
+  "DX-ST: 'Returns of 5 minutes depart and returns of 1 hour do not: the bounce between bid and ask can be all of it.' Wrong for S1i: the hourly returns depart there too (p 0.0265 on the page itself, 0.034 in mine; ratio 0.92 at 4 hours). By Roll's own numbers the bounce explains about a third of the gap at 15 minutes and a seventh at 4 hours in S1i, and less than a tenth in S2.",
+  "Label 'structural support: by DX-PD alone, not confirmed by DX-ST'. An owner reads half a support for the counter-move idea. What departs shows no direction. The sentence that says so is missing beside the label.",
+  "Both texts: 'on synthetic worlds ... the rule departs in 0 of 480 (0 of 420) without structure'. It reads like 'a departure proves structure'. No world with a volatility tied to the net move was among them; the rule departs in 4 of 4 of mine when a tenth of the variance follows the trend.",
+  "DX-PD, first lines: 'departs from a random walk at a strict rule'. For an owner the first line should say what departs (the timing of highs and lows and the size of swings, through the volatility) and that no direction was found.",
+  "DX-PD: 'confirmed by steps of an hour'. It confirms only that a small bounce is not the whole reason. The third cause passes both sizes of a step.",
+  "DX-PD: distances of 28 to 68 SDs and p 0.0005 sound like strength. The unit is the spread of random signs on one fixed volatility. The registered band from blocks of days has limits of 10.0 and 5.5 in the same unit, not 3.45; these stand only in the csv and json files. The departure passes them too, but the reader should see them.",
+  "DX-PD: the column 'walk' (17.5% and 20.0% at 1d) has no explanation why it is not the 16% of a Brownian motion. Sigma-hat is about a quarter larger than the volatility the day then has. 'Sigma' in the leg tables is the forecast, not the real one.",
+  "DX-ST: 'the moves partly turn back (below 1)' without a size in bp. In S2 the largest |z| stands for 3% at 15 minutes, less than 1 bp.",
+  "DX-ST: 'at 15m by about 0.3 percent for 1 bp to each side, by about 3 percent for 3 bp'. That holds for the synthetic volatility. With the real 5-minute moves (SD 26.6 bp in S1i, 16.3 bp in S2) 3 bp gives 1.7% and 4.5%.",
+  "Both texts: the lists of synthetic worlds in brackets are longer than the results; they stand twice in DX-PD and once in DX-ST. Nobody takes them in at one reading. One line with the direction of each effect would say more."
+ ],
+ "not_checked": [
+  "The sealed year: nothing after 2025-12-08 was read.",
+  "Sigma-hat itself. I used the values that the recomputation of DX-MD had made with the library's forecast and cut at 2025-12-08. The intraday profile is my own from the minutes since 2016.",
+  "The day-block band and its limits, the 90% intervals of high first, the arcsine and Gaussian columns, the shares per start time (DX-PD_phases.csv), and the p values with random-sign weights and over both windows in DX-ST.",
+  "The counts of the batches' own synthetic worlds (0 of 480, 0 of 64, 0 of 119 and so on). I did not run their code.",
+  "My synthetic worlds are few: 2 of a kind for the curves, 4 for the strict rule, 40 for the variance ratios, all with one kind of within-day volatility. The strengths are readings of a panel, not a fit. A volatility that rises only after falling trends of hours was not built.",
+  "Whether the real volatility really works like the third cause. One yardstick was allowed and one was measured, once per window. Its distance is in SDs of random signs, not in sampling errors. A direction that both batches miss cannot be excluded by them.",
+  "The giving back in bp assumes that it is spread evenly over the hours or days that follow; the ratios alone do not fix that.",
+  "Own slips. For some seconds a short script of mine ran beside my synthetic study, so two processes instead of one. My script for question 1 also printed five side shares of the 00:00 candles that nobody asked for (close exactly at the later extreme, close more than half the range away, a small net move, extremes in the first and in the last tenth). I use none of them.",
+  "Nothing in this report comes from stored memory."
+ ]
+}

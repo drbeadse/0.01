@@ -94,6 +94,8 @@ How to read four lines of the files:
 
 Seeds of the shuffles: 20267233, 20267235, 20267237; of the bootstrap: 20267225. A price that meets a level to the cent is sometimes missed, because the code compares logarithms; in this run that moved one 1h event and the fifth decimal of two means. A reading in which an arm skips an event without a control skips it in the readings beside it too; there was no such event in the tested arms.
 
+- **Label from DX-PD and DX-ST (2026-12-25):** "structural support: by DX-PD alone, not confirmed by DX-ST". DX-PD's departure needs no direction, and neither batch supports a turning back after a counter-move; see their section.
+
 ## The independent recomputation of HV and CM (2026-12-24, 18:08 to 18:29 UTC)
 
 Two further readers computed the results again with code of their own, up to 2025-12-08, without starting the batches.
@@ -200,6 +202,48 @@ In plain words: the harvest ladder (20 lots, the owner's R3 rule, 1,000 USD acco
 
 **The independent recomputation agrees.** A new ladder in plain code, written from section 7, gave 2,881 of 2,920 values equal to seven decimals; the other 39 were one column that its first pass read from the wrong ladder, and they agree too. Not checked: the frozen walk and the meta gate themselves (they were called, not written again) and the coverage of the intervals. Full report: `out/again_DX-HV.json`.
 
+## DX-PD and DX-ST: is the inside of a candle a random walk? Descriptive (2026-12-25, 09:27 and 09:53 UTC)
+
+In plain words: the inside of a candle differs clearly from a coin toss, but not in a way that can be traded. Highs and lows are made earlier and the close lies farther from the last extreme than chance gives. That says when the market is restless. It says nothing about up or down. No pass, no fail, no proposal; the sealed year was not read.
+
+**DX-PD** compares the candles of Bitstamp's minutes with the same steps of 5 minutes (and of an hour) under random signs. It departs in all six frames (1h to 1d), in S1i (2018 to 2021) and in S2 (2022 to 2025-12-08):
+
+| Candles of a day (all start times) | S1i, real | S1i, random signs | S2, real | S2, random signs |
+|---|---|---|---|---|
+| The high falls into the last tenth of the candle | 14.8% | 19.0% | 15.0% | 19.0% |
+| The low falls into the last tenth | 12.3% | 19.0% | 13.7% | 19.0% |
+| The close is within 0.1 sigma of the later extreme | 7.9% | 17.5% | 9.7% | 20.0% |
+| High and low are both made at half time | 20.4% | 13.5% | 20.6% | 14.5% |
+| The high comes before the low | 48.6% (47.1 to 50.1) | 50% | 49.9% (48.2 to 51.4) | 50% |
+
+**DX-ST** asks whether moves go on or turn back, by variance ratios from 15 minutes to a week (1 = random walk). By its rule it does not depart: returns of 5 minutes do in both windows (p = 0.002 and 0.001), returns of an hour in S1i only (p = 0.027 and 0.57).
+
+| Horizon | Ratio S1i | Ratio S2 |
+|---|---|---|
+| 15 minutes | 0.954 | 0.968 |
+| 1 hour | 0.901 | 0.958 |
+| 4 hours | 0.828 | 0.943 |
+| 1 day | 0.829 | 0.955 |
+| 1 week | 0.808 | 1.008 |
+| 4 hours, from hourly returns | 0.922 | 0.979 |
+
+- **The registered label for batch CM:** "structural support: by DX-PD alone, not confirmed by DX-ST". It was fixed before the run and stays. What has to stand beside it: DX-PD's departure needs no direction, and neither batch supports the idea that a price turns back after a counter-move. No arm of CM passed, so the label changes nothing.
+- **How much is given back, by DX-ST's own ratios:** since 2022 about 0.7 bp over the three hours after a typical hour, and nothing after a typical day. A purchase and a sale cost 4 bp at 2 bp a side, before the half-spread.
+- **Why the two batches differ.** Both texts name two harmless causes, a bounce between bid and ask and a volatility that rises after falls. **That explanation is wrong for the main pattern:** in the recomputer's synthetic worlds both move it the other way. A third cause gives nearly all of it: a volatility that rises after a net move in either direction, or at a new extreme. The next move there is a fair coin toss by construction, the variance ratios stay near 1, and folding up and down does not cancel it. The curve of small swings at 1h needs a bounce or a little turning back besides.
+- **One number on the real minutes for that third cause,** fixed before it was read: after an hour with a net move the next hour is more volatile than after an equally long way without one (partial correlation +0.069 in S1i and +0.078 in S2, against -0.004 and +0.003 with random signs, SD 0.005). In S1i a bounce can be part of it. It makes the cause likely and does not prove it.
+- **What nobody may conclude:** that a price at the high of the day tends to fall (the high of a candle is known only at its end), or that an open candle can be traded.
+
+**What else the two text files say badly** (the numbers are right; the files stay as they came out):
+- "The rule departs in 0 of 480 worlds without structure" reads like proof of a structure. None of those worlds had a volatility tied to the net move; the rule departs in 4 of 4 of the recomputer's when a tenth of the variance follows the trend.
+- DX-ST: "the bounce between bid and ask can be all of it" is wrong for S1i, where hourly returns depart as well (p 0.027 on the same page). By Roll's estimate the bounce is about a third of the gap at 15 minutes and a seventh at 4 hours in S1i, and under a tenth in S2.
+- Distances of 28 to 68 SDs are in the spread of random signs on one fixed volatility. In blocks of days the limit in the same unit is 10.0 and 5.5, not 3.45. The departure passes that too.
+- "Walk 17.5%" is above the 16% of a Brownian motion because the forecast sigma is about a quarter larger than the volatility the day then has.
+- The effect at 5 minutes became weaker since 2022. At 15 minutes that is the bounce; at 4 hours the bounce explains 2 of 11.5 points.
+
+**The independent recomputation agrees.** Another program gave all 12 counts and shares of high first, 240 shares of the times, 692 of the curves, and 16 ratios with their z; 200 random paths and 500 draws of its own gave the same limits and p within chance. Ten lines on one candle a day (from 00:00 UTC, closes only) show the same departure (17.7% against 25.0%, 16.6% against 25.3%), so it is no artifact of the overlap. Not checked: the forecast sigma, the band from blocks of days, and the batches' own synthetic worlds. Full report: `out/again_DX-PD_DX-ST.json`.
+
+**With this the batches approved on 2026-12-24 have all run:** TF0, MV0, HV, CM, DX-MD, DX-EX, DX-HV, DX-PD and DX-ST. None of them found an edge that passes its own test; what they found is in their sections (the size of moves can be told, the direction cannot; what waiting costs; how the harvest really behaves).
+
 ## Deviations and register
 
 - D-V12-TF0-1, D-V12-TF0-2 and the six keys of batch TF that no longer exist: see `BATCHES_OWNER_SESSION.md`. 1m is always a tie, by construction, and is not listed in `out/TF0/gate.json`; a later batch leaves it out itself.
@@ -211,3 +255,5 @@ In plain words: the harvest ladder (20 lots, the owner's R3 rule, 1,000 USD acco
 - D-V12-DX-MD-1 (one counted key more, for the other settings): see `out/DX-MD/deviations.json`. DX-MD did not open the sealed year. Its recomputer, looking up the ratio 1.070, saw four averages of the sealed year that V0.11 had published; none was used.
 - D-V12-DX-EX-1 to -4: see `out/DX-EX/deviations.json` and `BATCHES_OWNER_SESSION.md`. V0.11's B5.3 made again: 6 of 6 equal, so the table is adopted.
 - D-V12-DX-HV-1 to -3: see `out/DX-HV/deviations.json` and `BATCHES_OWNER_SESSION.md`.
+- D-V12-DX-PD-1 to -5 and D-V12-DX-ST-1 to -3: see each batch's `deviations.json` and `BATCHES_OWNER_SESSION.md`.
+- D-V12-DX-PD-6 (after the run, 2026-12-25, 10:05 UTC): the owner's session asked the recomputer for one more descriptive number per window on S1i and S2, the partial correlation of an hour's net move with the next hour's volatility. Its definition was written down at 10:11 UTC and read once at 10:21 UTC, after the results of both batches were known. It is no arm, has no bar and changes no label; it is counted here as one more look.
