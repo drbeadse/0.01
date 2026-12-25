@@ -20,13 +20,14 @@ def h_cut():
 
 
 def h_same():
-    def run(f, lots, hm='warn', web=True):
+    def run(f, lots, hm='warn', web=True, safety=None):
         """no lot of the owner; he sells on the site (web), or withdraws, about as much as all the harvest's lots together"""
-        Q = .0032; w = W(core=.02, own=0., lots=[(Q / lots, 1 - .002 * (i + 1), 1.02 + .004 * i) for i in range(lots)], hm=hm, vol=.02).step(9); q = round(Q * f, 8)
+        Q = .0032; w = W(core=.02, own=0., lots=[(Q / lots, 1 - .002 * (i + 1), 1.02 + .004 * i) for i in range(lots)], hm=hm, vol=.02, safety=safety).step(9); q = round(Q * f, 8)
         if web: w.web('SELL', q)
         else: w.x.settle(); w.x.btc = round(w.x.btc - q, 8)
         w.step(40); r = (gap(w), any(k == 'fix' for _, k, _ in w.told), 'balance' in w.bad()); SC.cleanup(); return r
     R = {(f, n, hm): run(f, n, hm) for f in (.97, 1., 1.03) for n, hm in ((1, 'warn'), (2, 'stop'))}; check('H13. he sells on the site as much as the harvest holds: the sale is booked once, the books are not "corrected" for a double count, and nothing stops', all(v == (0., False, False) for v in R.values()), R)
+    R = {(f, n): run(f, n, 'warn', True, dict(exit_cash_check=False)) for f in (.97, 1., 1.03) for n in (1, 2)}; check('H13c. the same when the bot keeps no balance to compare with (exit_cash_check off): his sale is looked for on the exchange before anything is "corrected"', all(v == (0., False, False) for v in R.values()), R)
     R = {(f, hm): run(f, 1, hm, False) for f in (1., 1.03) for hm in ('warn', 'stop')}; check('H13b. as much as the harvest holds leaves the account: it is told as a difference of the balance (or stops the account), and not written off as a correction', all(v[0] < 0. and not v[1] and v[2] for v in R.values()), R)
 
 
@@ -80,6 +81,7 @@ def r_doubt():
 
 
 def r_mixed():
+    ref = {}
     def run(sil, side, mv, hide=0.):
         """an order of the core filled and is not in the books; bitcoin came in or left while the computer was off; the list of the finished orders gets no answer for `sil` s, or shows that order `hide` s late"""
         w = W(core=.02, own=.05, usd=5000.).step(8); x = w.x; old = w.disk(); w.sim.advance(100.); x.settle(); w.target(END[side]); o = w.out()[0]
@@ -89,8 +91,8 @@ def r_mixed():
         def orders(a, archived=False, client_id=None, **kw):
             if archived and not client_id and w.sim.t < t0 + sil: raise x.CX.CexError('get_my_orders: timeout', action='get_my_orders', retry=True)
             return l0(a, archived=archived, client_id=client_id, **kw)
-        x.orders = orders; w.b = w.boot(h); w.step(250); r = round(gap(w) - mv, 8) + 0.; SC.cleanup(); return r
-    R = {k: run(*k) for k in ((600., 'BUY', .005), (600., 'SELL', -.005), (430., 'BUY', .005))}; check('R17. the list of finished orders is not answered for ten minutes after the start, and bitcoin was moved while the computer was off: the fill is booked when it appears, and only the transfer is told', all(v == 0. for v in R.values()), R)
+        x.orders = orders; w.b = w.boot(h); g0 = list((w.b.st.get('gap0') or {}).get('ok') or [0., 0.]); w.step(50); ref[sil, side, hide] = [round(a - b, 8) + 0. for a, b in zip((w.b.st.get('gap0') or {}).get('ok') or [0., 0.], g0)]; w.step(200); r = round(gap(w) - mv, 8) + 0.; SC.cleanup(); return r
+    R = {k: run(*k) for k in ((600., 'BUY', .005), (600., 'SELL', -.005), (430., 'BUY', .005))}; check('R17b. until the list was read once, that difference does not become the one the bot measures from', ref[600., 'BUY', 0.] == ref[600., 'SELL', 0.] == [0., 0.], ref); check('R17. the list of finished orders is not answered for ten minutes after the start, and bitcoin was moved while the computer was off: the fill is booked when it appears, and only the transfer is told', all(v == 0. for v in R.values()), R)
     R = {k: run(*k) for k in ((0., 'SELL', 0., 900.), (0., 'BUY', 0., 1500.))}; check('R18. the exchange lists the filled order only 15 or 25 minutes after the start: while the difference stands the look goes on, and the fill is booked', all(v == 0. for v in R.values()), R)
 
 
@@ -104,14 +106,14 @@ def r_ref():
 
     def rests(part, hm='warn'):
         """two exits of one sleeve that the books do not have: one filled whole, the other rests with a part filled"""
-        w = W(core=.04, hm=hm).step(8); old = w.disk(); w.x.settle(); a = w.send('co', 'SELL', .01, round(w.sim.mid() * 1.02, 1)); w.sim.advance(3.); b = w.send('co', 'SELL', .012, round(w.sim.mid() * 1.03, 1)); w.fill(a); w.fill(b, part); w.again(60., old, 'cut').step(8); r = (w.first('נרשמו בספרים'), w.heard('לא מראה עדיין')); w.step(200); r += (gap(w),); SC.cleanup(); return r
+        w = W(core=.04, hm=hm).step(8); old = w.disk(); w.sim.advance(4000.); w.x.settle(); a = w.send('co', 'SELL', .01, round(w.sim.mid() * 1.02, 1)); w.sim.advance(3.); b = w.send('co', 'SELL', .012, round(w.sim.mid() * 1.03, 1)); w.fill(a); w.fill(b, part); w.again(60., old).step(8); r = (w.first('נרשמו בספרים'), w.heard('לא מראה עדיין')); w.step(200); r += (gap(w),); SC.cleanup(); return r
     R = {p: rests(p) for p in (.3, .7)}; check('R20. beside the fill to book another order of the bot still rests with a part filled: that part is counted in the comparison, and the fill is booked at once', all(v[0] is not None and v[0] <= 60 and v[1:] == (False, 0.) for v in R.values()), R)
 
 
 def r_base():
     def run(p1, end, hm='warn'):
         """an exit that the books do not have rests with p1 filled; the owner aligns the books (that part is in the balance); then the rest fills (or it is cancelled at the exchange)"""
-        w = W(core=.03, hm=hm).step(8); old = w.disk(); w.x.settle(); o = w.send('co', 'SELL', .02, round(w.sim.mid() * 1.02, 1)); w.fill(o, p1); w.again(60., old, 'cut').step(3); r = {}; k = 0
+        w = W(core=.03, hm=hm).step(8); old = w.disk(); w.sim.advance(4000.); w.x.settle(); o = w.send('co', 'SELL', .02, round(w.sim.mid() * 1.02, 1)); w.fill(o, p1); w.again(60., old).step(3); r = {}; k = 0
         while not r.get('ok') and k < 40: r = w.b.rebase(); k += 1; r.get('ok') or w.step(3)
         g = gap(w); (w.fill(o) if end == 'fills' else w.x.cancel(o['cid'])) if o['status'] in ('NEW', 'PARTIALLY_FILLED') else None; w.step(120); z = (bool(r.get('ok')), g, gap(w), w.bad()); SC.cleanup(); return z
     R = {(p, e): run(p, e) for p in (.3, .6) for e in ('fills', 'ends')}; check('R21. he aligns the books while an order of the bot that they do not have rests with a part filled: that part is in the balance once, and only what fills after the alignment is booked', all(v == (True, 0., 0., []) for v in R.values()), R)
@@ -129,4 +131,26 @@ def h_once():
     check('H18. the alignment reads the balance once: the books are set from the very read that was checked against the orders', r.get('ok') and n[0] == 1 and gap(w) == 0., (r, n, gap(w))); SC.cleanup()
 
 
-if __name__ == '__main__': main([('cut', h_cut), ('the same size', h_same), ('after the sale', h_after), ('silent', h_mute), ('dead', h_dead), ('in doubt', r_doubt), ('moved', r_mixed), ('the reference', r_ref), ('aligned', r_base), ('dropped', r_old), ('one read', h_once)])
+def h_parts():
+    def run(side, lag, ago):
+        """an exit (or a buy) of the core fills in two parts, a minute apart; he aligns the books `ago` s after the second, and the balance has only the first"""
+        w = W(own=.01).step(6); s_ = 1 if side == 'BUY' else -1; w.target(END[side]); w.sim.shift(5 * s_); w.step(1); w.sim.shift(40 * s_); o = next(o for o in w.x.orders_ if o['status'] == 'NEW' and o['cid'].startswith('blco')); w.fill(o, .4); w.step(6); q = round(o['qty'] - o['true'], 8)
+        w.fill(o); w.behind(lag, -s_ * q, o['price']); w.sim.advance(ago); r = w.b.rebase(); w.step(60); v = (q > .005, r.get('ok'), gap(w), w.bad()); SC.cleanup(); return v
+    R = {(s, l): run(s, l, a) for s in ('SELL', 'BUY') for l, a in ((8., 3.), (15., 6.))}; check('H19. an order that filled in two parts, and the balance has only the first when he aligns: what is missing is no whole order, and the press still asks for half a minute more', all(v == (True, False, 0., []) for v in R.values()), R)
+
+
+def c_hidden():
+    def run(what):
+        """long after the start. new: an exit is sent, half of it fills two seconds later, and the exchange lists the order only 58 s after it was sent; open: a resting exit fills, and for two minutes its record shows it open and empty"""
+        w = W(hm='stop', vol=.02).step(45)
+        if what == 'new':
+            w.x.lag_s = 58.; w.target(0.); w.sim.shift(-5); w.step(1); w.sim.shift(-40); w.x.settle(); o = next(o for o in w.x.orders_ if o['status'] == 'NEW' and o['cid'].startswith('blco')); w.sim.advance(2.); w.fill(o, .5)
+        else: w.target(0.); w.sim.shift(-5); w.step(1); w.sim.shift(60); w.x.settle(); o = next(o for o in w.x.orders_ if o['status'] == 'NEW' and o['cid'].startswith('blco')); w.fill(o, record=False); w.x.late.append((w.sim.t + 120., o, o['qty']))
+        seen = set()
+        for _ in range(11): seen |= set(w.step(1).bad())
+        n = len(w.x.orders_); w.x.lag_s = 0.; w.sim.shift(80); w.step(90); r = (sorted(seen), gap(w), w.bad(), w.core() <= 1e-8); SC.cleanup(); return r
+    r = run('new'); check('C4. half of an exit fills two seconds after it was sent, and the exchange lists the order only 58 s after it was sent: the balance is not called wrong before the order is listed', r == ([], 0., [], True), r)
+    r = run('open'); check('C5. a sale filled, its bitcoin is neither there nor locked, and its record still says open and empty for two minutes: the account waits for the record and is not stopped', r == ([], 0., [], True), r)
+
+
+if __name__ == '__main__': main([('cut', h_cut), ('the same size', h_same), ('after the sale', h_after), ('silent', h_mute), ('dead', h_dead), ('in doubt', r_doubt), ('moved', r_mixed), ('the reference', r_ref), ('aligned', r_base), ('dropped', r_old), ('one read', h_once), ('two parts', h_parts), ('hidden', c_hidden)])

@@ -9445,7 +9445,7 @@ class LiveBot:
             for c, r in list(O.items()):
                 if r.get('final'): continue
                 o, g = (open_[c], True) if c in open_ else self._order_lookup(c, r)
-                if o is None and g and self.safe('own_fill_book', True) and now - float(r.get('placed') or 0.) < 60.: return late          # V0.11 last recheck (RESTART-11): sent less than a minute ago and not listed yet: not read
+                if o is None and g is False and self.safe('own_fill_book', True) and now - float(r.get('placed') or 0.) < 60.: return late          # V0.11 last recheck (RESTART-11): sent less than a minute ago and not listed yet: not read
                 if g is None or (o is not None and self._update(r, o) is False and self._fw(c) is None): return late          # (no answer about it, or its fill is not booked)
             for c, r in sorted(((c, r) for c, r in O.items() if hid(r) is not None and self._fw(c) is None), key=lambda x: float(x[1]['final_t'])):
                 o = self._order_lookup(c, r)[0] if fits(15.) else None; f0_ = float(r.get('filled') or 0.)          # (also after BAL_CONFIRM_S: a read of an ended order never takes an exit's points)
@@ -9565,7 +9565,8 @@ class LiveBot:
             # 9.9.3 (K9): the 8.2.1 fix looks the same as a harvest sale that filled between the order poll and the balance read, and as harvest BTC
             # that is gone (core at 0). It now needs a core that holds the BTC and the same picture on a second, fresh balance read
             if known and self.st['core']['btc'] <= tol: known = False
-            if own_ and (abs(diff) <= tol or (known and (c0_ := self.st.get('cash0')) and float(c0_.get('btc') or 0.) - b['BTC']['total'] > .5 * hv_)): self.st['hv_lost'] = round(diff, 8) if abs(diff) > tol else None          # V0.11 fourth look (H4-3): the bitcoin was there when the books last agreed: it left the account, and is not counted twice
+            if own_ and abs(diff) <= tol: self.st.pop('hv_lost', None)
+            elif own_ and known and (c0_ := self.st.get('cash0')) and float(c0_.get('btc') or 0.) - b['BTC']['total'] > .5 * hv_: self.st['hv_lost'] = round(diff, 8)          # V0.11 fourth look (H4-3): the bitcoin was there when the books last agreed: it left the account, and is not counted twice
             if known and own_ and self.st.get('hv_lost') is not None and abs(diff - self.st['hv_lost']) <= tol: known = False
             if known and not self._hv_there(b): known = False          # V0.11 last look (MONEY-1): a take-profit whose fill the exchange tells late looks the same
             if known:
