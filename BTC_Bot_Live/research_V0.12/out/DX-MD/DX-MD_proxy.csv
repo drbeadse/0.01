@@ -1,0 +1,76 @@
+arm,frame,endpoint,among,candles,share_decided,share_undetermined,right_when_decided
+DX-MD 5m,5m,first passage,all candles,4174552,0.9997197304,0.0002802695954,1.0
+DX-MD 5m,5m,"first passage, the extreme that came first",candles that reached both,7107,0.9710144928,0.02898550725,0.8758150993
+DX-MD 5m,5m,buy at the open,all candles,4174552,0.8382497092,0.1617502908,1.0
+DX-MD 5m,5m,buy 0.25% below,all candles,4174552,0.9902447017,0.009755298293,1.0
+DX-MD 5m,5m,buy 0.5% below,all candles,4174552,0.9933149713,0.006685028717,1.0
+DX-MD 10m,10m,first passage,all candles,834910,0.9994538333,0.0005461666527,1.0
+DX-MD 10m,10m,"first passage, the extreme that came first",candles that reached both,4500,0.9933333333,0.006666666667,0.9165548098
+DX-MD 10m,10m,buy at the open,all candles,834910,0.8767364147,0.1232635853,1.0
+DX-MD 10m,10m,buy 0.25% below,all candles,834910,0.9853864488,0.01461355116,1.0
+DX-MD 10m,10m,buy 0.5% below,all candles,834910,0.9826412428,0.01735875723,1.0
+DX-MD 15m,15m,first passage,all candles,834908,0.9990286355,0.0009713645096,1.0
+DX-MD 15m,15m,"first passage, the extreme that came first",candles that reached both,8287,0.9963798721,0.003620127911,0.9155867749
+DX-MD 15m,15m,buy at the open,all candles,834908,0.8948542833,0.1051457167,1.0
+DX-MD 15m,15m,buy 0.25% below,all candles,834908,0.9792001035,0.02079989652,1.0
+DX-MD 15m,15m,buy 0.5% below,all candles,834908,0.9705775966,0.02942240343,1.0
+DX-MD 30m,30m,first passage,all candles,834902,0.997224824,0.002775176009,1.0
+DX-MD 30m,30m,"first passage, the extreme that came first",candles that reached both,21939,0.9988604768,0.001139523223,0.906543762
+DX-MD 30m,30m,buy at the open,all candles,834902,0.9094708121,0.09052918786,1.0
+DX-MD 30m,30m,buy 0.25% below,all candles,834902,0.9576225713,0.04237742873,1.0
+DX-MD 30m,30m,buy 0.5% below,all candles,834902,0.9333035494,0.0666964506,1.0
+DX-MD 1h,1h,first passage,all candles,834890,0.9920336811,0.007966318916,1.0
+DX-MD 1h,1h,"first passage, the extreme that came first",candles that reached both,52104,0.9995777675,0.0004222324582,0.886601897
+DX-MD 1h,1h,buy at the open,all candles,834890,0.902951287,0.097048713,1.0
+DX-MD 1h,1h,buy 0.25% below,all candles,834890,0.9159374289,0.08406257112,1.0
+DX-MD 1h,1h,buy 0.5% below,all candles,834890,0.8695361066,0.1304638934,1.0
+DX-MD 2h,2h,first passage,all candles,69574,0.9764710955,0.02352890448,1.0
+DX-MD 2h,2h,"first passage, the extreme that came first",candles that reached both,9635,0.9996886352,0.0003113648158,0.8524709302
+DX-MD 2h,2h,buy at the open,all candles,69574,0.8653951189,0.1346048811,1.0
+DX-MD 2h,2h,buy 0.25% below,all candles,69574,0.8452007934,0.1547992066,1.0
+DX-MD 2h,2h,buy 0.5% below,all candles,69574,0.7777330612,0.2222669388,1.0
+DX-MD 3h,3h,first passage,all candles,69572,0.9602713735,0.03972862646,1.0
+DX-MD 3h,3h,"first passage, the extreme that came first",candles that reached both,13891,0.9997120438,0.0002879562307,0.8294808094
+DX-MD 3h,3h,buy at the open,all candles,69572,0.8396050135,0.1603949865,1.0
+DX-MD 3h,3h,buy 0.25% below,all candles,69572,0.7987408728,0.2012591272,1.0
+DX-MD 3h,3h,buy 0.5% below,all candles,69572,0.7209653309,0.2790346691,1.0
+DX-MD 4h,4h,first passage,all candles,69570,0.9434095156,0.0565904844,1.0
+DX-MD 4h,4h,"first passage, the extreme that came first",candles that reached both,17504,0.9997714808,0.0002285191956,0.8088
+DX-MD 4h,4h,buy at the open,all candles,69570,0.8152364525,0.1847635475,1.0
+DX-MD 4h,4h,buy 0.25% below,all candles,69570,0.7642805807,0.2357194193,1.0
+DX-MD 4h,4h,buy 0.5% below,all candles,69570,0.6811412965,0.3188587035,1.0
+DX-MD 6h,6h,first passage,all candles,69566,0.9126009832,0.08739901676,1.0
+DX-MD 6h,6h,"first passage, the extreme that came first",candles that reached both,23341,0.9999143139,8.56861317e-05,0.7855520802
+DX-MD 6h,6h,buy at the open,all candles,69566,0.7793031078,0.2206968922,1.0
+DX-MD 6h,6h,buy 0.25% below,all candles,69566,0.7188712877,0.2811287123,1.0
+DX-MD 6h,6h,buy 0.5% below,all candles,69566,0.6348647328,0.3651352672,1.0
+DX-MD 10h,10h,first passage,all candles,69558,0.8548693177,0.1451306823,1.0
+DX-MD 10h,10h,"first passage, the extreme that came first",candles that reached both,31504,0.999968258,3.174200102e-05,0.7434847475
+DX-MD 10h,10h,buy at the open,all candles,69558,0.730843325,0.269156675,1.0
+DX-MD 10h,10h,buy 0.25% below,all candles,69558,0.6651715115,0.3348284885,1.0
+DX-MD 10h,10h,buy 0.5% below,all candles,69558,0.5836280514,0.4163719486,1.0
+DX-MD 12h,12h,first passage,all candles,69554,0.8286654973,0.1713345027,1.0
+DX-MD 12h,12h,"first passage, the extreme that came first",candles that reached both,34521,1.0,0.0,0.727586107
+DX-MD 12h,12h,buy at the open,all candles,69554,0.7134312908,0.2865687092,1.0
+DX-MD 12h,12h,buy 0.25% below,all candles,69554,0.648359548,0.351640452,1.0
+DX-MD 12h,12h,buy 0.5% below,all candles,69554,0.5687523363,0.4312476637,1.0
+DX-MD 1d,1d,first passage,all candles,69530,0.7183374083,0.2816625917,1.0
+DX-MD 1d,1d,"first passage, the extreme that came first",candles that reached both,44266,1.0,0.0,0.6740387656
+DX-MD 1d,1d,buy at the open,all candles,69530,0.6604343449,0.3395656551,1.0
+DX-MD 1d,1d,buy 0.25% below,all candles,69530,0.6026894866,0.3973105134,1.0
+DX-MD 1d,1d,buy 0.5% below,all candles,69530,0.5382424853,0.4617575147,1.0
+DX-MD 2d,2d,first passage,all candles,2897,0.6123576113,0.3876423887,1.0
+DX-MD 2d,2d,"first passage, the extreme that came first",candles that reached both,2195,1.0,0.0,0.6464692483
+DX-MD 2d,2d,buy at the open,all candles,2897,0.630652399,0.369347601,1.0
+DX-MD 2d,2d,buy 0.25% below,all candles,2897,0.5802554367,0.4197445633,1.0
+DX-MD 2d,2d,buy 0.5% below,all candles,2897,0.5288229203,0.4711770797,1.0
+DX-MD 3d,3d,first passage,all candles,2895,0.5367875648,0.4632124352,1.0
+DX-MD 3d,3d,"first passage, the extreme that came first",candles that reached both,2332,1.0,0.0,0.6200686106
+DX-MD 3d,3d,buy at the open,all candles,2895,0.6117443869,0.3882556131,1.0
+DX-MD 3d,3d,buy 0.25% below,all candles,2895,0.5723661485,0.4276338515,1.0
+DX-MD 3d,3d,buy 0.5% below,all candles,2895,0.5271157168,0.4728842832,1.0
+DX-MD 1w,1w,first passage,all candles,2887,0.4076896432,0.5923103568,1.0
+DX-MD 1w,1w,"first passage, the extreme that came first",candles that reached both,2511,1.0,0.0,0.5766626842
+DX-MD 1w,1w,buy at the open,all candles,2887,0.5798406651,0.4201593349,1.0
+DX-MD 1w,1w,buy 0.25% below,all candles,2887,0.5576723242,0.4423276758,1.0
+DX-MD 1w,1w,buy 0.5% below,all candles,2887,0.5285763769,0.4714236231,1.0
