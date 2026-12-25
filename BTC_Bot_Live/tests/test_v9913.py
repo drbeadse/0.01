@@ -102,7 +102,7 @@ now[0] = 1000. + 31 * 86400; g2 = G.grade(lambda t: 60100. if t > 1000. + 20 * 8
 check('3d. a move smaller than the cost of acting (0.5%) makes a lean neither right nor wrong; few cases are marked as too few', g2 == 2 and rec['v7']['n'] == 1 and rec['v7']['right'] == 0 and rec['v7']['wrong'] == 0 and rec['v7']['note'], rec.get('v7'))
 check('3e. the price is asked only for a time that passed (no grade from a price that is not known yet)', CN.Log(tempfile.mkdtemp() + '/x', clock=lambda: 0).grade(lambda t: 1.) == 0 and G.grade(lambda t: None) == 0)
 check('3f. the board goes to the decision record, to the brains\' context, to the learning page and to the export; it is written once a day and its liveness is watched',
-      "consensus=CNS.digest(CNB.get('board'))" in eng and 'return dict(consensus=cn_,market=mk' in eng and "ex['consensus']=consensus_view()" in eng and "/api/consensus" in eng and 'consensus_daily(day)' in eng
+      "consensus=CNS.digest(CNB.get('board'))" in eng and "dict(consensus=cn_,market=mk" in eng and "ex['consensus']=consensus_view()" in eng and "/api/consensus" in eng and 'consensus_daily(day)' in eng
       and 'cntb' in src('learning.html') and any(p[0] == 'consensus' for p in LIV.PARTS))
 cx = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8'))
 check('4. the switches are in config.example.json, on, and explained', cx['research_safety']['loop'].get('ladder') is True and cx['research_safety']['loop'].get('factory_families') is True and cx['engine_safety'].get('consensus') is True
