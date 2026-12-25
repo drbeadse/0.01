@@ -1,0 +1,23 @@
+A. bar A
+  0 days a year late by 24 h         year 1   0.0%, 2 years   0.0%, median month of the first - | without the light   0.0% /   0.0%
+  1 days a year late by 24 h         year 1   0.0%, 2 years   0.0%, median month of the first - | without the light   0.0% /   0.0%
+  3 days a year late by 24 h         year 1   0.3%, 2 years   0.7%, median month of the first 15 | without the light   0.3% /   0.7%
+  6 days a year late by 24 h         year 1  10.4%, 2 years  22.7%, median month of the first 13 | without the light  10.5% /  23.0%
+  12 days a year late by 24 h        year 1  72.4%, 2 years  94.5%, median month of the first 7 | without the light  72.7% /  94.7%
+  18 days a year late by 24 h        year 1  97.8%, 2 years 100.0%, median month of the first 5 | without the light  97.9% / 100.0%
+  26 days a year late by 24 h        year 1 100.0%, 2 years 100.0%, median month of the first 4 | without the light 100.0% / 100.0%
+  12 days a year late by 4 h         year 1   0.0%, 2 years   0.0%, median month of the first - | without the light   0.0% /   0.0%
+  52 days a year late by 4 h         year 1  99.0%, 2 years 100.0%, median month of the first 6 | without the light  99.1% / 100.0%
+   bar B
+  5% of the trades late by 24 h      year 1  12.7%, 2 years  26.0%, median month of the first 13 | without the light  12.8% /  26.2%
+  10% of the trades late by 24 h     year 1  34.3%, 2 years  59.0%, median month of the first 11 | without the light  34.4% /  59.2%
+  20% of the trades late by 24 h     year 1  69.9%, 2 years  91.8%, median month of the first 7 | without the light  70.0% /  92.0%
+  20% of the trades late by 4 h      year 1  68.3%, 2 years  91.7%, median month of the first 7 | without the light  68.5% /  91.8%
+B. perfect bot, a year, 200 records a cell
+  target 25%, volatility 50% | 00:05 only: days open 2.90%, light red 20.0% | hourly, own minute: days open 0.32%, light red 0.6% | at every real look: days open 0.00%, light red 0.0%
+  target 50%, volatility 50% | 00:05 only: days open 5.16%, light red 45.2% | hourly, own minute: days open 0.59%, light red 1.7% | at every real look: days open 0.00%, light red 0.0%
+  target 75%, volatility 50% | 00:05 only: days open 2.91%, light red 20.2% | hourly, own minute: days open 0.34%, light red 1.3% | at every real look: days open 0.00%, light red 0.0%
+  target 25%, volatility 80% | 00:05 only: days open 9.41%, light red 79.2% | hourly, own minute: days open 1.54%, light red 10.2% | at every real look: days open 0.00%, light red 0.0%
+  target 50%, volatility 80% | 00:05 only: days open 15.92%, light red 95.7% | hourly, own minute: days open 2.70%, light red 21.4% | at every real look: days open 0.00%, light red 0.0%
+  target 75%, volatility 80% | 00:05 only: days open 9.28%, light red 79.1% | hourly, own minute: days open 1.59%, light red 10.7% | at every real look: days open 0.00%, light red 0.0%
+68s

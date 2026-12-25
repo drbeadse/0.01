@@ -1,0 +1,23 @@
+scatter of one event, bp: 4 h 155, 24 h 452; events to prove the mean from money (5% one-sided, 80%): 4 h 200, 24 h 154
+threshold in days of the last 182: missed (24 h) 7, 12 h 9, 8 h 12, 4 h 21, 2 h 61
+('PC off 1 separate day a year', 0.25, 0.01, 0.015, 0.015, 1.8, 0.01)
+('3 separate days a year', 0.74, 0.04, 0.089, 0.093, 1.8, 0.05)
+('6 a year', 1.48, 0.09, 0.338, 0.433, 1.8, 0.28)
+('12 a year', 2.98, 0.18, 0.877, 0.977, 1.8, 1.2)
+('24 a year', 5.96, 0.35, 1.0, 1.0, 1.8, 0.7)
+('one holiday of about 7 days a year', 1.7, 0.1, 0.174, 0.341, 12.0, 0.2)
+('2 breaks of about 3 days a year', 1.47, 0.09, 0.315, 0.536, 10.1, 0.36)
+('4 h late, 12 days a year', 0.9, 0.05, 0.002, 0.002, 1.8, 0.0)
+('4 h late, 52 days a year', 3.87, 0.23, 0.997, 1.0, 1.8, 0.95)
+('4 h late, 120 days a year', 8.97, 0.53, 1.0, 1.0, 1.8, 0.5)
+('30 min late every day', 0.0, 0.0, 0.0, 0.0, None, 0.0)
+('2 h late every day', 9.08, 0.53, 1.0, 1.0, 1.8, 0.5)
+columns: true mean cost bp a day; cost in points a year; P(proposal in year 1); in 2 years; median months to it; new proposals a year
+weekly, largest realised cause above 3 bp, causes without the harvest : proposals a year 17.0 | above 0: 31.5
+weekly, largest realised cause above 3 bp, with the harvest : proposals a year 30.8 | above 0: 39.7
+scatter of a year of realised luck in a healthy bot, bp of the account: 212
+seconds 2.2
+
+real	0m2.549s
+user	0m1.057s
+sys	0m0.207s

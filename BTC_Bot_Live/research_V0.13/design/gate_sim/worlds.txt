@@ -1,0 +1,8 @@
+Synthetic worlds of gate_sim (no price store, no quotes). 15-minute steps (t0: 5-minute). 300 paths x 2,548 days each (t1, t2).
+world | annual vol | vol spread sv | drift a year | tracking error of x median | days that matter a year | sleeves traded a year | mean x at zero skill (points a year)
+like  | 75% | 0.9 | +50% | 4.70 | 51 | 4.73 | -1.98
+calm  | 60% | 0.6 |   0  | 1.78 | 45 | 3.37 | -0.99
+rise  | 60% | 0.6 | +50% | 2.66 | 89 | 6.70 | -1.81
+fall  | 60% | 0.6 | -50% | 1.04 | 20 | 1.50 | -0.42
+HV1 for comparison (committed): 4.6 (arithmetic) | 78 | 6.6 | taker fee in the worlds 0.25%, maker 0%, trade-through 0.05%
+Files: gsim.py (engine), t2.py + t2.txt (gate windows and thresholds), t3.py + t3.txt (false proposals), t4.py + t4.txt (power, long fall), t5.py + t5.txt (reopening), first_rule/ (the same with a rule that let a thin record end a closure; replaced)

@@ -1,0 +1,366 @@
+{
+ "made": "2026-12-25",
+ "attack": "attack.json, 28 issues, verdict \"needs changes\"",
+ "counts": {
+  "taken": 28,
+  "refused": 0,
+  "serious": 8,
+  "minor": 20
+ },
+ "base": "/tmp/claude-0/s/396923183262/scratchpad/v13",
+ "synthetic_runs": "settle_sim/, about 5 minutes in all, one thread, synthetic series only",
+ "issues": [
+  {
+   "n": 1,
+   "item": "LOST 2.5 + 4.2 + 4.3 + owner line 7: the size condition blocks true proposals",
+   "severity": "serious",
+   "decision": "taken",
+   "done": "The comparison of \"not explained\" with the realised money of a cause is dropped. The only condition of this kind is the light \"the account closes\": fixed limits (2 bp or 5 cents a day, 1 open day in 20, sum 10 bp) over the last 28 days. The bars read the last 182 days. Both windows are now named. The simulation was run again with every condition inside: 12 missed days a year 72% / 94% (year 1 / two years), 18 days 98% / 100%, 26 days 100% / 100%, 6 days 10% / 23%, 3 days 0.3% / 0.7%. The sentence \"no price enters a bar\" is true now.",
+   "where": [
+    "PREREG3_draft.md LOST (light), LOST-A, LOST-B (table)",
+    "BUILD_plan.md B3: F17, E14",
+    "settle_sim/s1_lost.txt"
+   ]
+  },
+  {
+   "n": 2,
+   "item": "LOST 2.4 + 4.4 + F13: `data_late` never fires for the case that `late_target` repairs",
+   "severity": "serious",
+   "decision": "taken",
+   "done": "A second clock is recorded: the first plan that carried the day's own value. The reason `data_late` counts only when the own value is lower (sales), and only the part that the repair can save: list(taken) less list(arrived). The paper core uses the day's own value from 00:05, set when it is known. Rule K8, fixed before the hash: if on-chain data normally arrives after 00:05, it is a row of its own and the proposal is dropped.",
+   "where": [
+    "PREREG3_draft.md LOST \"Missed or late\", section 3 K8",
+    "BUILD_plan.md B3: F13"
+   ]
+  },
+  {
+   "n": 3,
+   "item": "LOST 1.2 + rule 5: a healthy bot turns the light \"the account closes\" red",
+   "severity": "serious",
+   "decision": "taken",
+   "done": "The paper core carries its own share of coins and looks at 00:05 and at every look of the real core (hourly when the real one does not look), with the same 2% band. Rule 5 also covers \"both inside the band of the same target\" and \"the real core's next look is not due yet\". A perfect bot: 0.0% open days and 0.0% red in six cells (targets 25/50/75%, volatility 50/80%). An hourly look at an own minute was tried too and was not enough: red 0.6% to 21%.",
+   "where": [
+    "PREREG3_draft.md LOST \"Two paths\", rule 5, LOST-B (last paragraph)",
+    "BUILD_plan.md B3: N15",
+    "settle_sim/s1_lost.txt, s1b_lost.txt"
+   ]
+  },
+  {
+   "n": 4,
+   "item": "LOST 2.7 table and E8: two of the made-up cases put money in the wrong row",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "The interval is cut at the fill with the middle of the book at that time. The example is now waiting 2.00, fill price -0.04, total 1.96, and test E8 uses these numbers.",
+   "where": [
+    "PREREG3_draft.md LOST definitions",
+    "BUILD_plan.md B3: E8"
+   ]
+  },
+  {
+   "n": 5,
+   "item": "LOST E5 against 2.7: a deposit in the middle of a fall is not 0 in all rows",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Test E5 now says: 0 at the moment of the deposit. The part that is not invested yet goes to the normal rows with the tag \"deposit\". The example of -5.13 is a test.",
+   "where": [
+    "PREREG3_draft.md LOST definitions",
+    "BUILD_plan.md B3: E5"
+   ]
+  },
+  {
+   "n": 6,
+   "item": "LOST 2.3/2.5: a crash, and what one lost fill does",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Fills are rebuilt from the journal and orders_life when the day is closed, not from the feed. A hard kill between a fill and the drain is a test.",
+   "where": [
+    "PREREG3_draft.md LOST definitions",
+    "BUILD_plan.md B3: `fills(day)`, N16"
+   ]
+  },
+  {
+   "n": 7,
+   "item": "LOST 2.2 + decision 9 + E1: the closing test proves nothing",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "`books` is computed by a second function (balance change less order log) that never uses the ladder. E1 compares two independent numbers. The owner page says: the sum always closes, the split rests on the bot's own records.",
+   "where": [
+    "PREREG3_draft.md LOST \"Not explained has two parts\"",
+    "BUILD_plan.md B3: `books(day)`, E1",
+    "owner_he.md, second item"
+   ]
+  },
+  {
+   "n": 8,
+   "item": "LOST: gaps in the definitions",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Each gap has one rule and one test: the old target's rung is the coins it gave, drifting; days with the computer off use the frozen engine's own targets from bars, marked; a hand sale with an unreadable price is \"not measured\"; a bitcoin deposit is valued when first seen and booked as a deposit; in bar B an order resting inside its wait counts only the delay beyond the wait.",
+   "where": [
+    "PREREG3_draft.md LOST definitions, LOST-B",
+    "BUILD_plan.md B3: N17, N18, N19, N20"
+   ]
+  },
+  {
+   "n": 9,
+   "item": "LOST owner line 9: \"a real fault cannot hide\"",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Rewritten: a fault that comes back shows up here with its reason; a single one is reported at once by the alarm that exists already.",
+   "where": [
+    "PREREG3_draft.md LOST-B \"What money can never show here\"",
+    "owner_he.md, second item"
+   ]
+  },
+  {
+   "n": 10,
+   "item": "GATE 3.2 + owner lines 2, 3, 8 + the card: the number does not see whether the harvest works",
+   "severity": "serious",
+   "decision": "taken",
+   "done": "The number stays, with an honest name: \"were the fills good or bad by the end of the day\". Beside it, without a verdict, stands the ladder against a constant share of the same average size. A win of U1 may never be called a proof that the harvest helps (it is in the list of forbidden things, and a text test checks the card). The attack's runs were repeated: harvest -13.8 and -15.7 in trending markets while x showed -1.7 and -1.2; +7.4 while x showed -2.4.",
+   "where": [
+    "PREREG3_draft.md GATE-U \"What x does not say\", section 7, section 9 point 3",
+    "BUILD_plan.md B4: `u_const`, N24, N25; B5 card text",
+    "owner_he.md, third item",
+    "settle_sim/again_ag4.txt"
+   ]
+  },
+  {
+   "n": 11,
+   "item": "GATE 5: an omitted way of opening again, and it loosens",
+   "severity": "serious",
+   "decision": "taken",
+   "done": "A shut gate stays shut until the record is ready again AND the middle is at least -1. A thin record keeps it shut and the page says why. Only the owner's click may end it earlier. The designers' second column (28/35/46/44% and 11/26/32/20%) is printed in the plan. New numbers with the new rule: at -10, 5% and 3% of the closures open again within 24 months; at -20 none; at 0, 81% and 91%.",
+   "where": [
+    "PREREG3_draft.md GATE-U states and tables",
+    "BUILD_plan.md B4: F7",
+    "settle_sim/s3_gate.txt"
+   ]
+  },
+  {
+   "n": 12,
+   "item": "GATE 7.1 + 8 + 9: U1 was simulated with 20 lots, the ladders have about 4 to 7",
+   "severity": "serious",
+   "decision": "taken",
+   "done": "U1 gets its own pair of 20-lot ladders on 10,000 paper dollars (`line20` = today's price line, `updating`), beside `ref` and the untouched trio. Power was computed again with 20 lots and the new rule: a true +10 is found in 11% and 31% of the paths within 48 months, +20 in 29% and 50%, and the first reading never comes in 15% to 66%. The owner is told that the most likely end is \"not decided\".",
+   "where": [
+    "PREREG3_draft.md GATE-U ladders, GATE-U1 power",
+    "BUILD_plan.md B4",
+    "settle_sim/s3_gate.txt",
+    "owner_he.md, third item"
+   ]
+  },
+  {
+   "n": 13,
+   "item": "GATE 4 + 10 + card: the harvest's history is quoted from its best side",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "All readings of the harvest's history are quoted (+1.2 daily match, -0.3 at every bar, -0.5 at a 0.25% fee, -0.5 without 2021). The gain is written as \"not known, estimates from -0.5 to +1.2 points\". The reason for the daily match is given: it needs one row a day, and it scatters about four times as much (1.62 against 0.43).",
+   "where": [
+    "PREREG3_draft.md GATE-U1 \"What history says\"",
+    "BUILD_plan.md B5 card text",
+    "owner_he.md"
+   ]
+  },
+  {
+   "n": 14,
+   "item": "GATE 6 + owner line 5: the worst fall is left out",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "The fourth row (BTC -87%: -66 / -17 / -65) is in the table, and the text says 29 to 48 points more.",
+   "where": [
+    "PREREG3_draft.md GATE-U fall table",
+    "owner_he.md"
+   ]
+  },
+  {
+   "n": 15,
+   "item": "GATE 5: harm of 5 points is found less often, and slowly",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Stated in the plan and on the owner's page: a loss of 5 points a year is seen within a year in one case out of two to five. Own runs: 18% to 23%; the designers: 28% to 51%.",
+   "where": [
+    "PREREG3_draft.md GATE-U",
+    "settle_sim/s3_gate.txt",
+    "owner_he.md"
+   ]
+  },
+  {
+   "n": 16,
+   "item": "GATE 7.4: U1 is nearly HVG-buy with an error budget and a way to a proposal",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Said plainly in the entry: U1 is close to HVG-buy and is a repeat of HV2 on new days, allowed by the owner's session on 2026-12-24. It is read only together with \"updating against always buying\". If that is near 0, the card says that the win belongs to the open line. The 7.5% for three correlated chances is printed.",
+   "where": [
+    "PREREG3_draft.md GATE-U1, section 2.6",
+    "BUILD_plan.md B4: N23"
+   ]
+  },
+  {
+   "n": 17,
+   "item": "GATE 14.9: the paper comparison is not what the account would do",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "One sentence stands under the fall table and on the card: in the real account the free cash of a harvest that is closed for 24 hours goes to the core and buys bitcoin there, so today's real line protects less than the table shows. It is also a decision for the owner (W5).",
+   "where": [
+    "PREREG3_draft.md GATE-U after the fall table, section 8 W5",
+    "BUILD_plan.md B5",
+    "owner_he.md, decisions"
+   ]
+  },
+  {
+   "n": 18,
+   "item": "LAB 5: the check of the judge can pass without one order at the touch",
+   "severity": "serious",
+   "decision": "taken",
+   "done": "Only orders within 2 ticks of the best price open the way to a proposal: at least 30, at least 10 not filled, too kind in at most 10% (upper limit), and, added here, from at least 20 different decisions, because several orders of one decision are not independent. Far orders are a separate table that opens nothing. The plan and the owner page say that a proposal from the lab is unlikely soon.",
+   "where": [
+    "PREREG3_draft.md LAB-J",
+    "BUILD_plan.md B2: LAB 28",
+    "owner_he.md, first item"
+   ]
+  },
+  {
+   "n": 19,
+   "item": "LAB 2 + 8: the simulated `inside_peg` is not the one in the code",
+   "severity": "serious",
+   "decision": "taken, with a correction",
+   "done": "Simulated again with the cap and a gap between the venues; the drift line is added; the rule is written as one true sentence; the kinship with the basis window of B5.6 (failed, final) and the USDT price are named; the share of orders under the cap is printed at every look. With a correction to the attack: in `livebot._quote_alt` the cap does not act when the spread is one tick (the function then returns the best price), only when it is wider. With a one-tick narrow spread 0% to 7% of the orders start under the best price (scatter 0.14 to 0.45 bp), with two ticks 50% to 65% (0.85 to 1.87 bp). Which one is true on CEX.IO is not known. Both cases are in the plan.",
+   "where": [
+    "PREREG3_draft.md LAB rule table, LAB-1, LAB-D, section 10 point 4",
+    "BUILD_plan.md B2: LAB 2",
+    "settle_sim/s2_lab.txt, s4_tick.txt, again_al4.txt"
+   ]
+  },
+  {
+   "n": 20,
+   "item": "LAB 8: the table of months leaves out the lab's own second condition",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "The table was computed again with both t conditions, with \"no difference\" read first, and with rows for days that are alike (correlation 0.3). At 8 bp a 2 bp gain is now \"never in a year\". At most eleven looks are allowed, because the numbers were computed for eleven.",
+   "where": [
+    "PREREG3_draft.md LAB \"How long it takes\"",
+    "settle_sim/s2_lab.txt"
+   ]
+  },
+  {
+   "n": 21,
+   "item": "LAB owner line 6: \"a difference of 0.02% is then normally seen\"",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Rewritten: the first verdict can come after 3 to 4 months if the days are quiet, later if not. Most likely it says \"no difference that matters\". A proposal needs also 30 real orders at the best price.",
+   "where": [
+    "PREREG3_draft.md section 1, LAB-J",
+    "owner_he.md, first item"
+   ]
+  },
+  {
+   "n": 22,
+   "item": "LAB 1: \"I found no earlier arm on the re-pricing step. Every file has it fixed at 15 minutes\"",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "The sentence is corrected: the bot already moves after 10 minutes in a turbulent market and after 5 in a crash or a dislocated one, when that part is enforced; neither was ever tested. The state table and its switch are part of the record key, and hours in which the live rule is not 15 minutes are marked.",
+   "where": [
+    "PREREG3_draft.md LAB rule table, LAB-2",
+    "BUILD_plan.md B2: N10"
+   ]
+  },
+  {
+   "n": 23,
+   "item": "LAB 2: r5 and the kill switch",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "For each hour the lab counts the orders that the bot really sent plus what the tested rule would add, refusals included. If 12 an hour or 5 refusals in 30 minutes was ever passed, there is no proposal. The card shows the count.",
+   "where": [
+    "PREREG3_draft.md LAB \"A proposal needs\", point 4, LAB-2",
+    "BUILD_plan.md B2: N11"
+   ]
+  },
+  {
+   "n": 24,
+   "item": "LAB 6: the average path makes waiting look cheaper than it was",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "A fourth path is added: the same average from few large moves (0.9 of the plain replay plus 0.1 of ten times the centre path). Repeated runs: today 0.83 against 2.13 bp, r5 0.52 against 1.20. The card calls the drift part a lower estimate.",
+   "where": [
+    "PREREG3_draft.md LAB-D",
+    "BUILD_plan.md B2: N12",
+    "settle_sim/again_al3.txt"
+   ]
+  },
+  {
+   "n": 25,
+   "item": "LAB 7: \"no difference\" is read first, but it is not said for which judge and fee",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "\"No difference\" needs all six series (three judges, two fees) inside 2 bp. \"Dearer\" needs all six above 0. If they do not agree at the last look, the outcome is \"depends on the judge\".",
+   "where": [
+    "PREREG3_draft.md LAB outcomes",
+    "BUILD_plan.md B2: N7"
+   ]
+  },
+  {
+   "n": 26,
+   "item": "ALL: load on the money path, API, disk, orders",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "One common budget of 1 ms at the 99th percentile for all new shadow work of a step, measured with the twins and the trio running. All switches are off at the first install and go to shadow only after the measurement. Over the budget later: off for the day. A checkpoint is also called inside each replayed hour.",
+   "where": [
+    "PREREG3_draft.md section 2.10",
+    "BUILD_plan.md B1 `shadowload.py`, N4; B2 N13; B6"
+   ]
+  },
+  {
+   "n": 27,
+   "item": "ALL: false proposals a year, the whole chain",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "One table in the common plan: lab 0% to 0.6% for each test and year, U1 0 of 600 without skill and 1 of 600 at zero, the lost-money account 0 by construction, G1 5% by its rule and 14.8% in a rising market, with the sentence that G1 is the weak one.",
+   "where": [
+    "PREREG3_draft.md section 2.6"
+   ]
+  },
+  {
+   "n": 28,
+   "item": "ALL: what I recomputed and could not refute",
+   "severity": "minor",
+   "decision": "taken",
+   "done": "Kept as they are. The checked numbers are used in the plan (price line 68,583 and 88,918; 0 of 30 and 1 of 46; 303 events; 154 and 200 cases; 7, 9, 12, 21 and 61 days). The disclosure about rows of the sealed year is repeated in the plan.",
+   "where": [
+    "PREREG3_draft.md head, LAB-J, LOST-A, LOST-B, GATE-U"
+   ]
+  }
+ ],
+ "found_while_settling": [
+  {
+   "id": "S1",
+   "what": "At most eleven looks in the lab. The designs allowed looks until 540 calendar days, which can be more than the eleven that every simulation used.",
+   "where": "PREREG3_draft.md LAB looks"
+  },
+  {
+   "id": "S2",
+   "what": "The 30 orders that check the judge must come from at least 20 different decisions.",
+   "where": "PREREG3_draft.md LAB-J"
+  },
+  {
+   "id": "S3",
+   "what": "A price rule of the lab is neither looser nor tighter, and PREREG-2 2.12 allows, before stage L3, only proposals that lower risk or tighten. So it is written as the one listed exception and is a decision of the owner (W7).",
+   "where": "PREREG3_draft.md 2.8, W7"
+  },
+  {
+   "id": "S4",
+   "what": "A win of U1 would open a gate. PREREG-2 2.12 does not allow that before L3. So this plan creates only an information card, and a real use needs a later plan.",
+   "where": "PREREG3_draft.md 2.8, GATE-U1"
+  },
+  {
+   "id": "S5",
+   "what": "The count \"78 days with a trade a year\" (618 of 2,899) of the gate design is not printed in a committed result file. The committed number is 1,043 fills in 2,899 days (out/HV/HV_lots.csv). DX-HV has to give the count; the rule for it is K3.",
+   "where": "PREREG3_draft.md section 3 K3"
+  },
+  {
+   "id": "S6",
+   "what": "The size of x without skill depends on the length of the step: about -0.5 on 5-minute bars, down to -3.9 in coarser synthetic worlds. If live steps give much less than -1, the gate would shut a normal harvest. Written as not known, and `line20` shows the same number beside it.",
+   "where": "PREREG3_draft.md section 10 point 5"
+  }
+ ]
+}

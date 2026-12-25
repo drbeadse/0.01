@@ -1,0 +1,6 @@
+extra cost of the drift, bp (now, wait 15 min, today, r5): average path [0.   0.56 0.83 0.52] | same mean, scatter of events 155 bp [0.   0.58 1.07 0.63] | one event in ten moves 272 bp, others 0 [0.   0.8  2.13 1.2 ]
+share closed by crossing: none [1.    0.199 0.    0.   ] average path [1.    0.219 0.    0.   ] one in ten [1.    0.219 0.002 0.001] 10s
+
+real	0m12.323s
+user	0m5.507s
+sys	0m0.266s
