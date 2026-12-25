@@ -102,7 +102,10 @@ shutil.rmtree(home)
 # 8. rebase when bitcoin left the account: the parts are cut too, so the books match (found in the 7.2 engine run)
 reset('fix'); bot, home, clk = newbot(); live_on(bot); bot.step()
 bot.st['manual']['lot'] = .00016078; bot.st['swing'].update(state='holding', lot=.0001); bot.st['core']['btc'] = .0002
-r = bot.rebase(); bot.step(); bot.step()
+r = bot.rebase()          # V0.11 (live.safety.books_first): without points for the list of finished orders he is asked to press again
+for _ in range(12):
+    if not r['ok']: clk[0] += 35.; bot.step(); r = bot.rebase()
+bot.step(); bot.step()
 check('rebase cuts the parts when BTC left', r.get('ok') and bot.st['manual']['lot'] == 0 and bot.st['swing']['lot'] == 0 and bot.st['swing']['state'] == 'idle' and bot.st['core']['btc'] == 0, (bot.st['manual'], bot.st['swing'].get('state')))
 check('reconcile ok after rebase', (bot.st.get('reconcile') or {}).get('ok') and not bot.st['halts'], (bot.st.get('reconcile'), bot.st['halts']))
 bot.set_mode('off'); shutil.rmtree(home)

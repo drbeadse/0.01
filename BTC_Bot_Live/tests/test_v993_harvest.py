@@ -6,7 +6,7 @@ from hx993 import *
 
 # ---- K7: a partial fill of a resting harvest order (e1_partial)
 for flag in (False, True):
-    E = Env(part=.4, safety=dict(hv_partial_reconcile=flag)); E.harvest_on(100.); E.step(2)
+    E = Env(part=.4, safety=dict(hv_partial_reconcile=flag, **({} if flag else dict(own_fill_book=False)))); E.harvest_on(100.); E.step(2)          # (own_fill_book, V0.11: a stop also waits half a minute after every fill)
     E.LOW[0] = 68500.; E.step(1); E.step(4)
     if not flag: check('K7 9.9.2: one partial buy fill halts the whole account (balance)', 'balance' in E.halts(), E.halts())
     else:

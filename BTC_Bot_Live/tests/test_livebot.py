@@ -103,7 +103,10 @@ check('bid re-placed after an exchange cancel', bot.st['bid'].get('cid') != cid 
 bot.venue.bal['BTC'] += .001; bot._bal_t = 0
 for _ in range(4): adv(31)
 check('outside BTC deposit halts', any(h['kind'] == 'balance' for h in bot.st['halts']), bot.st.get('reconcile'))
-r = bot.rebase(); adv(31); check('rebase clears the mismatch', r['ok'] and not any(h['kind'] == 'balance' for h in bot.st['halts']) and bot.st['reconcile']['ok'], bot.st.get('reconcile'))
+r = bot.rebase()          # V0.11 (live.safety.books_first): an order that ended this minute can still show a fill: he is asked to press again
+for _ in range(4):
+    if not r['ok']: adv(31); r = bot.rebase()
+adv(31); check('rebase clears the mismatch', r['ok'] and not any(h['kind'] == 'balance' for h in bot.st['halts']) and bot.st['reconcile']['ok'], bot.st.get('reconcile'))
 # daily order cap. V0.11 (S0-07, live.safety.daycap_decisions): a chase is one decision; it counts once a day, and its re-prices are neither counted
 # nor refused (until V0.10 the chase's first re-price hit the cap here and paused). A new decision at the cap is refused and pauses, as before
 d_cap = bot._count_today(); n_cap = bot.st['day'].get(d_cap, 0); o_cap = set(bot.st['orders'])

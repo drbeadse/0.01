@@ -551,7 +551,7 @@ def z_off():
     for flt in (False, True):
         out, b, x = SC.native('warn', faults=flt, **OFF); st = json.load(open(f'{b.dir}/state.json', encoding='utf-8')); got[flt] = sorted(keys(st))
     if os.environ.get('S2C_KEYS'): json.dump({str(k): v for k, v in got.items()}, open(os.environ['S2C_KEYS'], 'w'), indent=0)
-    later = ('.core.sized', '.flow.', '.mon.')                             # the records that batch S2B's second fix round added after this batch (M10's sizing, the flow book, the monitors)
+    later = ('.core.sized', '.flow.', '.mon.', '.bal_lag', '.lock', '.orders.*.fill_t')                             # the records that batch S2B's second fix round added after this batch (M10's sizing, the flow book, the monitors), and the records of live.safety.own_fill_book (how late the balance is, whether it shows locks, the time of the last fill)
     got = {k: [z for z in v if not z.startswith(later)] for k, v in got.items()}; base = {k: [z for z in v if not z.startswith(later)] for k, v in base.items()}
     more = {k: [z for z in v if z not in set(base[str(k)])] for k, v in got.items()}; less = {k: [z for z in base[str(k)] if z not in set(v)] for k, v in got.items()}
     check('Z1. with every switch of the batch off, state.json after four days of the executor\'s own sleeves (with and without faults) has exactly the fields of the code before the batch (tests/fixtures/s2c_off_paths.json, recorded on it; without the records of the flow book, the monitors and the core\'s sizing, which came later)', not any(more.values()) and not any(less.values()), (more, less))

@@ -218,7 +218,7 @@ def e_gap():
     for i in range(40):
         b2._need_bal = True; SC.step(b2, sim)
         if at is None and abs((b2.st['gap0'].get('ok') or [0.])[0] - .05) < 1e-7: at = round(sim.t - t0)
-    check('E3. BTC is missing, and the bot is off for five hours a few seconds later: the hours are no answer of the exchange, so the difference is taken for a withdrawal only two minutes of reads after the start, not at the first read', abs(g0['v'][0] - .05) < 1e-7 and abs(g0['ok'][0]) < 1e-7 and at is not None and 120 <= at <= 180, (g0, at))
+    check('E3. BTC is missing, and the bot is off for five hours a few seconds later: the hours are no answer of the exchange, so the difference is taken for a withdrawal only after two minutes of reads and the first five minutes of the run (live.safety.own_fill_book: until then it can be a fill the exchange has not listed yet), not at the first read', abs(g0['v'][0] - .05) < 1e-7 and abs(g0['ok'][0]) < 1e-7 and at is not None and 300 <= at <= 360, (g0, at))
     LB, sim, x, b = lone('lab', btc=.01, manual=.2)
     for _ in range(20): SC.step(b, sim)
     r = b._place('lab', 'sell', .001, 60000., 'Limit', 'GTC'); SC.step(b, sim); x.btc -= .001

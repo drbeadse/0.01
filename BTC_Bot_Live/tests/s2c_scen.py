@@ -240,7 +240,7 @@ class Cex:
                     if u > t: self.late.append((u, o, q))
         for o in self.orders_:
             if o['status'] in ('NEW', 'PARTIALLY_FILLED') and o.get('exp') and t * 1000 >= float(o['exp']): o['status'] = 'EXPIRED'
-        for x in [x for x in self.late if x[0] <= t]: x[1]['filled'] = round(x[1]['filled'] + x[2], 12); x[1]['quote'] += x[2] * float(x[1]['price']); x[1]['status'] = 'FILLED' if x[1]['status'] == 'NEW' and x[1]['filled'] >= x[1]['qty'] - 1e-12 else x[1]['status']
+        for x in [x for x in self.late if x[0] <= t]: x[1]['filled'] = round(x[1]['filled'] + x[2], 12); x[1]['quote'] += x[2] * float(x[1]['price']); x[1]['status'] = 'FILLED' if x[1]['status'] in ('NEW', 'PARTIALLY_FILLED') and x[1]['filled'] >= x[1]['qty'] - 1e-12 else x[1]['status']
         self.late = [x for x in self.late if x[0] > t]; self.last_t = t
 
 

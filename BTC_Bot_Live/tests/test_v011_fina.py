@@ -190,7 +190,7 @@ def a_arm():
 # ================================================================ F. one lot of the harvest has at most one live sale, checked where it is sent (issue 2)
 def f_lot():
     def go(hid, core=.02, own_=.05, enforce=None, newer_part=False):
-        LB, sim, x, b = lone('core', btc=core, manual=own_, enforce=enforce); m = sim.mid(); P = dict(harvest=dict(SC.HV_PLAN)); q = .01; SC.ladder(b, sim, budget=3000., lots=[(q, m * .99, m * 1.004)]); x.btc += q; b.save(); t0 = sim.t; x.next_send = ['noanswer']; n0 = len(x.orders_)
+        LB, sim, x, b = lone('core', btc=core, manual=own_, enforce=enforce); m = sim.mid(); P = dict(harvest=dict(SC.HV_PLAN)); q = .01; SC.ladder(b, sim, budget=3000., lots=[(q, m * .99, m * 1.004)]); x.btc += q; b._need_bal = True; b.save(); t0 = sim.t; x.next_send = ['noanswer']; n0 = len(x.orders_)          # (_need_bal: the lot is put in the books by hand; the balance read before it does not have it)
         SC.step(b, sim, plan=P)
         for o in x.orders_[n0:]: x.hide[o['cid']] = t0 + hid
         two = 0; S = lambda: [o for o in x.orders_ if o['side'] == 'SELL' and o['cid'].startswith('blha')]
@@ -544,7 +544,7 @@ def o_wait():
 
 def o_lost():
     """the order that hides the old fill is one the bot never had an answer for, and the exchange's archive lists it only 25 minutes after the start"""
-    LB, sim, x, b = lone('core', btc=0., manual=.05); m = sim.mid(); P = dict(harvest=dict(SC.HV_PLAN)); SC.ladder(b, sim, budget=1000., lots=[(.001, m * .99, m * 1.02)]); x.btc += .001; b.save(); x.next_send = ['ok', 'noanswer']; SC.step(b, sim, plan=P)
+    LB, sim, x, b = lone('core', btc=0., manual=.05); m = sim.mid(); P = dict(harvest=dict(SC.HV_PLAN)); SC.ladder(b, sim, budget=1000., lots=[(.001, m * .99, m * 1.02)]); x.btc += .001; b._need_bal = True; b.save(); x.next_send = ['ok', 'noanswer']; SC.step(b, sim, plan=P)
     s, y = (next(o for o in x.orders_ if o['side'] == k) for k in ('SELL', 'BUY')); b.save(); sim.advance(2 * 86400.); x._fill(s, s['qty'], s['price']); x._fill(y, y['qty'], y['price']); t1 = sim.t; x.hide[y['cid']] = t1 + 1500.
     b2 = SC.bot(LB, sim, x, home=b.home, cfg=dict(sleeves=dict(core=False, bid=False, swing=False, lab=False)), safety=dict(kill_switch=False)); up = None
     lost = None
@@ -651,7 +651,7 @@ def stopped(sleeve='core', dep=0., hv=None, urgent=True, part=.5, hours=6., safe
         if sell_all is not None and sim.t - t0 >= sell_all and not pressed: pressed = b2.liquidate('מכור הכול').get('ok')
         if k == 3 and not b2._chase_of(sleeve): b2._new_chase(sleeve, 'sell', b2.st['core']['btc'] if sleeve == 'core' else b2.st['lab']['lot'], urgent=urgent)
         SC.step(b2, sim, dt=10. if k < 60 else 30., plan=P); k += 1; sure = sure and x.btc >= .05 + (.004 if hv == 'tp' else 0.) + min(dep, 0.) - 1e-8 or pressed
-        if done is None and sold() >= q - 1e-7: done = round(sim.t - t0)
+        if done is None and sold() >= q + min(dep, 0.) - 1e-7: done = round(sim.t - t0)          # (what the balance lacks right after a start waits five minutes with its part of the exit: live.safety.own_fill_book)
         if at is None and b2.st['orders'][s['cid']].get('filled'): at = round((sim.t - t0) / 60., 1)
     r = dict(done=done, at=at, sold=sold(), gap=round(gap(b2, x) - dep, 8), left=round((b2.st['core']['btc'] if sleeve == 'core' else b2.st['lab']['lot']), 8), manual=b2.st['manual']['lot'], hv=round(b2.hv_btc() + b2.hv_pending_btc(), 8), others=sure, wait=len(b2.st.get('fill_wait') or {}), told=[t for _, t in told if 'מלפני ההפעלה' in t]); r.update(b=b2, x=x, s=s, flows=[f['usd'] for f in b2.st.get('flows') or [] if f['t'] > t0], halts=[h.get('kind') for h in b2.st.get('halts') or []])
     return r

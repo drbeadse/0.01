@@ -25,7 +25,7 @@ def sect(name, fn):
 
 B4 = ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')
 ALL_OFF = {k: 'off' for k in B4}
-SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False, exit_backoff=False, balance_confirm=False, module_moves=False)          # (module_moves: the journal's lines of the modules, S2E)
+SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False, exit_backoff=False, balance_confirm=False, module_moves=False, own_fill_book=False)          # (module_moves: the journal's lines of the modules, S2E)
 
 
 def blocks(b, code=None):
@@ -344,7 +344,7 @@ def a_ended():
     r_ = hidden_fill('lab', 'buy', .4565, act=dead(1e9)); w_ = [r for r in blocks(r_[0], 'G_LOOKUP_WAIT') if r.get('state') == 'ended']
     check('A5s. a buy waits for it (one G_LOOKUP_WAIT with its dollars), and buys only the rest once the ended order is read again', abs(own(r_) - .003) < 1e-8 and len(r_[2]) == 2 and t2(r_)[0] <= 41 and len([w for w in w_ if not w.get('hb')]) == 1 and w_[0]['want_usd'] > 100, (qs(r_), w_[:2]))
     # BTC that leaves the account just then for another reason (a withdrawal) looks the same: the exit is smaller until the ended order is read again, then the rest goes
-    def wd(b, x, sim): x.late.clear(); o = x.orders_[-1]; o['true'] = 0.; x.usd -= .003 * float(o['price'])      # the order did not fill; 0.003 BTC was withdrawn
+    def wd(b, x, sim): x.late.clear(); o = x.orders_[-1]; o['true'] = 0.; x.usd -= .003 * float(o['price']); b._boot -= 3600.      # the order did not fill; 0.003 BTC was withdrawn (in the first five minutes after a start what is missing waits longer: live.safety.own_fill_book, test_v011_look3)
     b, x, S, tr = hidden_fill('lab', 'sell', None, act=wd); t0 = S[0]['hid']; t1 = next((t for t, q in tr if q > 0), 1e12)
     check('A5n. BTC the owner withdraws at that very moment looks like the fill: the exit waits only until the ended order is read again (under a minute), then all of it goes out', 20. < t1 - t0 <= 60. and abs(tr[-1][1] - .003) < 1e-8, (t1 - t0, tr[-1]))
     def deaf(also=None):                                               # the exchange tells the end of the order, and from then on answers no lookup
@@ -509,7 +509,7 @@ def a_two():
         x.balances = bal
     w2 = ended(L('sell', .003), lost=30, own=.003, before=only, act=lambda b, x, sim: (SC.step(b, sim), setattr(x, 'fail_lookups', True)), n=1)
     check('A10j. an exit whose first order was lost, and whose resend had filled when it ended: the resend\'s fill is seen beside the older lost order (alone, with a buy of the other sleeve that hides part of it or all of it, and with a sale of the other sleeve that could explain it: then both wait for the read); with no balance and no lookup nothing more goes out in the seconds after the end than is surely the bot\'s own',
-          all(ALLQ(z) for z in k) and ALLQ(m) and ALLQ(m2) and ALLQ(v) and v[3]['lab'] == v[3]['core'] == 40 and w[1].btc - (w[2]['lab'] - .003) >= .2 + .004 - 1e-9 and w2[2]['lab'] == .003 and abs(w2[1].btc - .2) < 1e-9, ([z[2:] for z in k], m[2:], m2[2:], v[2:], w[1].btc, w[2:], w2[1].btc, w2[2:]))
+          all(ALLQ(z) for z in k) and ALLQ(m) and ALLQ(m2) and ALLQ(v) and v[3]['lab'] == v[3]['core'] == 30 and w[1].btc - (w[2]['lab'] - .003) >= .2 + .004 - 1e-9 and w2[2]['lab'] == .003 and abs(w2[1].btc - .2) < 1e-9, ([z[2:] for z in k], m[2:], m2[2:], v[2:], w[1].btc, w[2:], w2[1].btc, w2[2:]))
     # an answer older than the end at the second read
     def old(b, x, sim):
         f0 = x.orders; o = x.orders_[-1]; t0 = sim.t; n = []
@@ -522,7 +522,7 @@ def a_two():
 
 def a_ref():
     """the difference between the books and the exchange that no order explains (st gap0.ok)"""
-    LB, sim, x, b = lone('lab', btc=.5); b.st['orders'].clear(); ok = lambda: tuple(b.st['gap0']['ok']); SC.step(b, sim); a0 = ok(); x.btc += .01; T = []
+    LB, sim, x, b = lone('lab', btc=.5); b._boot -= 3600.; b.st['orders'].clear(); ok = lambda: tuple(b.st['gap0']['ok']); SC.step(b, sim); a0 = ok(); x.btc += .01; T = []
     for _ in range(16): SC.step(b, sim); T.append(ok()[0])
     n1 = sum(t == 0. for t in T); x.btc -= .004; b.st['orders']['zz'] = z = dict(cid='zz', sleeve='core', side='sell', type='Limit', qty=.004, filled=0., price=50000., placed=sim.t, status='lost', final=True, lost=True, lost_t=sim.t, lost_check=sim.t)
     b._order_lookup = lambda cid, rec: (None, None)

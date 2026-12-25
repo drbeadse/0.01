@@ -62,7 +62,7 @@ def h_hand():
                 w = W(hm='stop', vol=.3).step(20 + off); w.web(side, q); w.step(30); R[(side, q, off)] = dict(halts=w.halts(), gap=w.gap(), warn=w.warns(), told=w.heard('נקלטה לחלק הידני')); SC.cleanup()
     bad = {k: v for k, v in R.items() if v != dict(halts=[], gap=0., warn=[], told=True)}
     check('H1. the owner buys or sells at the market on the site, at any moment of the two minutes between two looks at the finished orders, in the mode that stops: nothing stops, and the trade is in the books', not bad, bad)
-    w = W(hm='stop').step(20); w.x.btc -= .003; w.step(30); t = next((a for a, k, _ in w.told if k == 'halt'), None); check('H2. bitcoin that is really gone still stops the account within a minute and a half', w.halts() == ['balance'] and t is not None and t - 200 <= 90, (w.halts(), t))
+    w = W(hm='stop').step(40); w.x.btc -= .003; w.step(30); t = next((a for a, k, _ in w.told if k == 'halt'), None); check('H2. bitcoin that is really gone still stops the account within a minute and a half', w.halts() == ['balance'] and t is not None and t - 400 <= 90, (w.halts(), t))
     w = W(hm='stop').step(20); a0 = w.b.venue.api.orders
     def orders(*a, **k):
         if k.get('archived'): raise w.LB.CX.CexError('timeout')
@@ -75,8 +75,8 @@ def a_align():
     R = {}
     for side in ('SELL', 'BUY'):
         for wait in (0, 1, 3):
-            w = W(vol=.3).step(20); w.web(side, .003); w.step(wait); w.sim.advance(5.); r = w.b.rebase(); w.step(30); R[(side, wait)] = (r.get('ok'), w.gap(), round(w.b.st['manual']['lot'] + w.b.st['core']['btc'], 8), w.warns()); SC.cleanup()
-    check('A1. a trade of his on the site, and "align the books" seconds later: the trade is in the books once', all(v[0] and v[1] == 0. and v[2] == (.043 if k[0] == 'BUY' else .037) and not v[3] for k, v in R.items()), R)
+            w = W(vol=.3).step(20); w.web(side, .003); w.step(wait); w.sim.advance(5.); r = w.b.rebase(); w.sim.advance(31.); r2 = w.b.rebase(); w.step(30); R[(side, wait)] = (not r.get('ok') and 'התמלאה לפני פחות מ-' in r['error'] and r2.get('ok') if wait < 3 else r2.get('ok'), w.gap(), round(w.b.st['manual']['lot'] + w.b.st['core']['btc'], 8), w.warns()); SC.cleanup()
+    check('A1. a trade of his on the site, and "align the books" seconds later: half a minute more is asked for (the balance can be behind the trade), and the trade is in the books once', all(v[0] and v[1] == 0. and v[2] == (.043 if k[0] == 'BUY' else .037) and not v[3] for k, v in R.items()), R)
     w = W(vol=.3, safety=dict(manage_manual=False)).step(20); w.web('BUY', .003); w.sim.advance(5.); w.b.rebase(); check('A2. what he bought is his (his lot), not the core\'s', round(w.b.st['manual']['lot'], 8) == .023 and round(w.b.st['core']['btc'], 8) == .02, (w.b.st['manual'], w.b.st['core']['btc']))
     w = W(vol=.3).step(20); w.x.hide['web1'] = w.sim.t + 900.; w.web('SELL', .003); w.sim.advance(5.); r = w.b.rebase(); n0 = w.gap(); w.step(120); check('A3. the exchange lists his sale only fifteen minutes later: it was in the balance the books were set from, so it is not booked again, and he is told', r.get('ok') and n0 == 0. and w.gap() == 0. and w.heard('בוצעה לפני שהספרים יושרו') and not w.warns(), (r, n0, w.gap(), w.warns()))
     w.web('SELL', .002, 'web2'); w.step(20); check('A4. a trade after the alignment is booked as always', w.gap() == 0. and round(w.x.btc, 8) == .035, (w.gap(), w.x.btc)); SC.cleanup()
@@ -85,14 +85,14 @@ def a_align():
         w = W(own=.01, lots=[(.002, .995, 1.01)], seed=5).step(6)
         if k == 'take-profit': pre = 'blha'
         else: s_ = 1 if k == 'buy' else -1; pre = 'blco'; w.target(.45 if s_ > 0 else 0.); w.sim.shift(5 * s_); w.step(1); w.sim.shift(-60 * s_)
-        w.sim.advance(4.); w.x.settle(); [w.x._fill(o, o['qty'] - o['true'], o['price']) for o in w.x.orders_ if o['status'] == 'NEW' and o['cid'].startswith(pre)]; f = w.sold('bl') + w.sold('bl', 'BUY'); r = w.b.rebase(); w.step(60); R[k] = (f > 0, r.get('ok'), w.gap(), w.warns()); SC.cleanup()
-    check('A5. an order of the bot that filled in the seconds before the alignment (a buy, a sale, a take-profit): booked first, and once', all(v == (True, True, 0., []) for v in R.values()), R)
+        w.sim.advance(4.); w.x.settle(); [w.x._fill(o, o['qty'] - o['true'], o['price']) for o in w.x.orders_ if o['status'] == 'NEW' and o['cid'].startswith(pre)]; f = w.sold('bl') + w.sold('bl', 'BUY'); r = w.b.rebase(); w.sim.advance(31.); r2 = w.b.rebase(); w.step(60); R[k] = (f > 0, not r.get('ok') and r2.get('ok'), w.gap(), w.warns()); SC.cleanup()
+    check('A5. an order of the bot that filled in the seconds before the alignment (a buy, a sale, a take-profit): booked first, and once; the books are set half a minute later', all(v == (True, True, 0., []) for v in R.values()), R)
     w = W(vol=.3, safety=dict(books_first=False)).step(20); w.web('SELL', .003); w.sim.advance(5.); w.b.rebase(); w.step(30); check('A6. live.safety.books_first off: as before (his sale is taken off twice)', w.gap() == .003, w.gap())
 
 
 def a_wait():
-    w = W(own=.01, lots=[(.002, .995, 1.01)], seed=5).step(6); o = next(o for o in w.x.orders_ if o['side'] == 'SELL'); w.x._fill(o, o['qty'], o['price'], False); w.x.late.append((w.sim.t + 20., o, o['qty'])); r = w.b.rebase(); c = w.b.st['core']['btc']; w.sim.advance(25.); r2 = w.b.rebase(); w.step(30)
-    check('A7. a take-profit has filled and the exchange still shows it open, with nothing locked for it: the books are not set now, and he is asked to press again; half a minute later they are, and everything is right', not r['ok'] and 'לחץ שוב' in r['error'] and abs(c - .02) < 1e-9 and r2.get('ok') and w.gap() == 0. and abs(w.b.st['core']['btc'] - .02) < 1e-9, (r, r2, w.gap(), c)); SC.cleanup()
+    w = W(own=.01, lots=[(.002, .995, 1.01)], seed=5).step(6); o = next(o for o in w.x.orders_ if o['side'] == 'SELL'); w.x._fill(o, o['qty'], o['price'], False); w.x.late.append((w.sim.t + 20., o, o['qty'])); r = w.b.rebase(); c = w.b.st['core']['btc']; w.sim.advance(25.); r1 = w.b.rebase(); w.sim.advance(31.); r2 = w.b.rebase(); w.step(30)
+    check('A7. a take-profit has filled and the exchange still shows it open, with nothing locked for it: the books are not set now, and he is asked to press again until half a minute after the fill was told; then they are, and everything is right', not r['ok'] and not r1['ok'] and 'לחץ שוב' in r['error'] and abs(c - .02) < 1e-9 and r2.get('ok') and w.gap() == 0. and abs(w.b.st['core']['btc'] - .02) < 1e-9, (r, r1, r2, w.gap(), c)); SC.cleanup()
     w = W(seed=5).step(6); w.target(0.); w.sim.shift(-5); w.step(1); o = next(o for o in w.x.orders_ if o['side'] == 'SELL'); w.x.cancel(o['cid']); w.sim.advance(5.); r = w.b.rebase(); w.sim.advance(35.); r2 = w.b.rebase()
     check('A8. an order that ended a moment ago with a rest can still show a fill: the same', not r['ok'] and o['cid'] in r['error'] and r2.get('ok'), (r, r2)); SC.cleanup()
     w = W(seed=5).step(6); a0 = w.b.venue.api.orders
@@ -174,7 +174,7 @@ def s_sell():
 
 def s_loss():
     def run(loss, nl):
-        w = W(own=.01, lots=[(.004, .995 - .001 * i, 1.02 + .01 * i) for i in range(nl)], budget=1500., usd=6000., hm='stop', seed=5, vol=.05, cfg=dict(chase_minutes=5, max_orders_per_day=100000, harvest_orders_per_day=100000)).step(4); x = w.x; rc = x._receive; drop = [0]; t0 = w.sim.t
+        w = W(own=.01, lots=[(.004, .995 - .001 * i, 1.02 + .01 * i) for i in range(nl)], budget=1500., usd=6000., hm='stop', seed=5, vol=.05, cfg=dict(chase_minutes=5, max_orders_per_day=100000, harvest_orders_per_day=100000)).step(35); x = w.x; rc = x._receive; drop = [0]; t0 = w.sim.t
         def receive(t, a):
             if a['side'] != 'SELL' or not a['cid'].startswith('blha'): return rc(t, a)
             f0 = x._fill; x._fill = lambda o, q, px, record=True: f0(o, round(q * .3, 8), px, record)

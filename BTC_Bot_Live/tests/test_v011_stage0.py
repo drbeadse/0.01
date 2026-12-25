@@ -437,7 +437,11 @@ def s01d():
           abs(b2_.st['core']['btc'] - 0.0003) < 1e-9 and (b2_.st['orders'].get(cid_) or {}).get('recovered') and any(cid_ in e_['text'] for e_ in b2_.st['events'] if e_['kind'] == 'fix') and rec_ok(b2_),
           (b2_.st['core']['btc'], b2_.st['orders'].get(cid_), b2_.st['events'][-4:]))
     b2_, cid_ = orphan(extra_btc=0.0001)
-    check('S0-01e. ...but when the balance shows something else too (0.0001 BTC more), nothing is booked and a warning names it',
+    a_ = (b2_.st['core']['btc'], cid_ in b2_.st['orders'], [e_['text'] for e_ in b2_.st['events'] if e_['kind'] == 'warn' and cid_ in e_['text']]); steps1(b2_, 4, dt=60.); z_ = [e_['text'] for e_ in b2_.st['events'] if e_['kind'] == 'warn' and cid_ in e_['text']]
+    check('S0-01e. ...but when the balance shows something else too (0.0001 BTC more), nothing is booked for five minutes and one warning names it; then it is booked by the exchange\'s own record, and the rest of the difference is told (live.safety.own_fill_book)',
+          a_[0] < 1e-12 and not a_[1] and len(a_[2]) == 1 and abs(b2_.st['core']['btc'] - .0003) < 1e-9 and (b2_.st['orders'].get(cid_) or {}).get('recovered') and len(z_) == 2 and '+0.00010000' in z_[1], (a_, b2_.st['core']['btc'], z_))
+    b2_, cid_ = orphan(extra_btc=0.0001, sw=dict(own_fill_book=False))
+    check('S0-01e2. ...live.safety.own_fill_book off: as before, nothing is booked and a warning names it',
           b2_.st['core']['btc'] < 1e-12 and cid_ not in b2_.st['orders'] and cid_ in b2_.st['ext_seen'] and any(cid_ in e_['text'] for e_ in b2_.st['events'] if e_['kind'] == 'warn'), (b2_.st['core']['btc'], b2_.st['events'][-3:]))
     b2_, cid_ = orphan(sw=dict(orphan_recover=False))
     check('S0-01j. switch live.safety.orphan_recover off: V0.10 (nothing booked)', b2_.st['core']['btc'] < 1e-12 and cid_ not in b2_.st['orders'], b2_.st['core']['btc'])
@@ -3450,10 +3454,10 @@ def s27r():
     finally:
         E.ACCTS.clear(); E.ACCTS.update(acc0_); E._gov_save(G0_)
     # all seven minute tasks stuck at once (a network outage): the pass waits out each one (ops_task_limit_s), and that is not "heartbeat_loop stuck"
-    sw('ops_task_limit_s', .3); sw('hb_loop_alert_s', .9); HANG = threading.Event(); hang_ = lambda *a, **k: HANG.wait(30)
+    sw('ops_task_limit_s', .6); sw('hb_loop_alert_s', 2.4); HANG = threading.Event(); hang_ = lambda *a, **k: HANG.wait(30)          # (real seconds: one wait is a quarter of the alert, so a crowded machine does not look like a stuck loop; the whole pass, 4.2 s, is well over it)
     E.HBL.update(t=None, late=None); n0_ = len(SENT); m0_ = len(LOG8)
     loop8('heartbeat_loop', LVW=_ty8.SimpleNamespace(step=hang_), ops_ping=hang_, gov_tick=hang_, venue_meta_daily=hang_, venue_health_hourly=hang_, _twins_perf=hang_, slo_daily=hang_)
-    hbp_, _ = loop8('pulse_loop'); REAL_SLEEP8(2.8)
+    hbp_, _ = loop8('pulse_loop'); REAL_SLEEP8(5.6)
     lp_ = [t_ for t_ in SENT[n0_:] if 'לולאת משימות הרקע' in t_]; tk_ = [t_ for t_ in SENT[n0_:] if 'משימת הרקע' in t_]; ls_ = [l_ for l_ in LOG8[m0_:] if 'heartbeat loop stuck' in l_]
     HANG.set(); REAL_SLEEP8(.4); stop8(); sw('ops_task_limit_s', None); sw('hb_loop_alert_s', None)
     check('S0-27n. (fix round) seven minute tasks stuck at once: each is told once, and heartbeat_loop, which moves on after each wait, is not told as stuck (B8: its pass took 60 s plus '

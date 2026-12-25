@@ -20,7 +20,7 @@ def lone(sleeves=None, manual=0., safety=None, enforce=None, cfg=None, usd=10000
     b.st['core']['btc'] = q.get('core', 0.); b.st['lab']['lot'] = q.get('lab', 0.)
     if q.get('bid'): b.st['bid'].update(lot=q['bid'], state='exiting')
     if manual: b.st['manual'].update(lot=manual, keep=manual)
-    b.save(); b.told = []; b.notify = lambda t, _b=b, _s=sim: _b.told.append((_s.t, str(t))); SC.step(b, sim); return LB, sim, x, b
+    b.save(); b.told = []; b.notify = lambda t, _b=b, _s=sim: _b.told.append((_s.t, str(t))); SC.step(b, sim); b._boot -= 3600.; return LB, sim, x, b          # (running for an hour: in the first five minutes after a start a difference waits, live.safety.own_fill_book, test_v011_look3)
 
 
 def ev(b, *w): return [str(e.get('text')) for e in b.st['events'] if all(z in str(e.get('text')) for z in w)]
@@ -200,7 +200,7 @@ def b_late():
     a, c = (R['warn', on]['sizes'] for on in (True, False)); sent_ = lambda L, u: sum(z for v, z in L if v <= u); check('B16. ...and the exit itself never waits for that reading: at no second has less of it been sent with the confirmation than without it (warn mode, where nothing is held; the reads can only show an earlier piece sooner)',
           all(sent_(a, u) >= sent_(c, u) - 1e-9 for u in range(0, 330, 10)) and len(a) >= 15, (a, c))
     L = {d: parts(Q, 'stop', True, late=d) for d in (3., 12., 22., 29.)}; check('B17. ...whatever the delay is inside param.gate.settle_s (3, 12, 22 and 29 seconds)', all(not r['halts'] and not r['told'] and r['gap'] == 0. for r in L.values()), {d: slim(r) for d, r in L.items()})
-    z = parts(Q, 'stop', True, late=lambda i, r: 55.); check('B18. a record that comes after param.gate.settle_s cannot be told from bitcoin that is gone, and stops the account (the limit KNOWN_LIMITS names: nothing was widened to hide it)', 'balance' in z['halts'] and 'settle_s' in open(os.path.join(APP, '..', 'KNOWN_LIMITS.txt'), encoding='utf-8').read(), slim(z))
+    z = parts(Q, 'stop', True, late=lambda i, r: 55.); z0 = parts(Q, 'stop', True, late=lambda i, r: 55., safety=dict(own_fill_book=False)); check('B18. records that come 55 seconds late: the exchange\'s list of finished orders is read before the stop, and what it shows by then is booked (live.safety.own_fill_book; off: such a record cannot be told from bitcoin that is gone, and stops the account); the limit is named in KNOWN_LIMITS', not z['halts'] and z['gap'] == 0. and 'balance' in z0['halts'] and 'settle_s' in open(os.path.join(APP, '..', 'KNOWN_LIMITS.txt'), encoding='utf-8').read(), slim(z))
 
 
 def b_late_loss():
@@ -743,7 +743,7 @@ def z_same():
           and d['engine_safety'].get('exec_propose') is True and 'engine_safety.exec_propose' in R and R['engine_safety.exec_propose'].get('off_means', '').startswith('כבוי =') and 'exec_propose' in R['engine_safety.exec_auto'].get('he', '') + str(R['engine_safety.exec_auto']) and 'רק מציע' in D['engine_safety.exec_propose'], (R.get('engine_safety.exec_propose'), R.get('engine_safety.exec_auto')))
     kl = [x for x in open(os.path.join(APP, '..', 'KNOWN_LIMITS.txt'), encoding='utf-8').read().split('\n- ') if 'live.safety.balance_confirm' in x]
     check('Z3. the switch says that ended orders are read again too, for how long (param.gate.settle_s), what the outer limit is (5 minutes from the first difference, whatever else goes out), and that a late record is an assumption and not a measurement of the exchange; the limit of a record later than that is named, with a number',
-          all('param.gate.settle_s' in x and '5 דקות מההפרש הראשון, גם כש' in x and 'לא מדידה של הבורסה' in x and 'שהסתיימו לא מזמן' in x for x in (LB.V006_SAFE['balance_confirm'][1], D['live.safety.balance_confirm'])) and len(kl) == 1 and 'param.gate.settle_s' in kl[0] and 'מתוך 60' in kl[0] and 'לא נמדד' in kl[0], (LB.V006_SAFE['balance_confirm'][1], kl))
+          all('param.gate.settle_s' in x and '5 דקות מההפרש הראשון, גם כש' in x and 'לא מדידה של הבורסה' in x and 'שהסתיימו לא מזמן' in x for x in (LB.V006_SAFE['balance_confirm'][1], D['live.safety.balance_confirm'])) and any('param.gate.settle_s' in x and 'מתוך 60' in x and 'לא נמדד' in x for x in kl), (LB.V006_SAFE['balance_confirm'][1], kl))
     # a healthy exchange: the same orders and the same calls with the confirmation of the balance and without it
     def go(on):
         LB_, sim, x, b = lone(dict(core=.3, lab=.2), flat=False, halt='warn', safety=dict(balance_confirm=on)); b._new_chase('core', 'sell', .1, urgent=False); [SC.step(b, sim) for _ in range(40)]; b._new_chase('lab', 'sell', .2, urgent=True); [SC.step(b, sim) for _ in range(40)]

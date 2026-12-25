@@ -137,7 +137,7 @@ def w_doors():
     """the stops that are no POST: the list, and the phone's in its other modes"""
     E, b, sim, x, reset, bye_ = world_w()
     try:
-        L = halt_doors(); his = {'engine.phone_kill', 'engine.do_POST', 'engine.halt_all', 'engine.one'}; bot = {'engine.run_', 'livebot._twin_of', 'livebot._sync', 'livebot._guards'}; inner = {'livebot.set_mode', 'livebot.liquidate', 'livebot._liq_parts'}          # (inner: his POSTs account_off and liquidate, and the same sale going on after the program died in the press)
+        L = halt_doors(); his = {'engine.phone_kill', 'engine.do_POST', 'engine.halt_all', 'engine.one'}; bot = {'engine.run_', 'livebot._twin_of', 'livebot._sync', 'livebot._guards', 'livebot._own_decide'}; inner = {'livebot.set_mode', 'livebot.liquidate', 'livebot._liq_parts'}          # (inner: his POSTs account_off and liquidate, and the same sale going on after the program died in the press; _own_decide: his emergency sale that the older books forgot, found again at the start)
         check('W15. the places that stop an account are the ones this test knows: his page, his phone and the stop of everything (each ends what waits, W3), and the bot\'s own acts: a new one fails here until it is put on one of the lists', L == his | bot | inner, sorted(L ^ (his | bot | inner)))
         reset(); a = pend(E); r1 = phone(E, 'shadow'); s1 = (pend(E) == a, bool(b.st['halts']), r1['ok']); ES_ = E.conf.setdefault('engine_safety', {}); ES_['route_last_word'] = False; r2 = phone(E, 'on'); s2 = (pend(E) == a, bool(b.st['halts']), r2['ok'], 'שהמתינו' in r2['note']); ES_.pop('route_last_word')
         check('W16. enforce.phone in shadow: /kill stops nothing and ends no request; with engine_safety.route_last_word off it stops the account and ends no request, as before', s1 == (True, False, False) and s2 == (True, True, True, False), (s1, s2, r1['note'][:200], r2['note'][:200]))
@@ -636,11 +636,11 @@ def b_wait():
         if at is None and any('לא המשיכה' in e['text'] for e in b2.st['events']): at = round((sim.t - T0) / 60., 1)
     check('B3. bitcoin that is missing with no such order: he is told when stale_hold_s and two minutes have passed (the time is read from the setting: 720 seconds here), and nothing is sold', at is not None and 13.5 <= at <= 15.5 and filled(hsells(x, n1)) == 0, (at, filled(hsells(x, n1)), [e['text'][:100] for e in b2.st['events'] if 'מנות' in e['text']][-3:]))
     # the switch of these replays off: the ten minutes of before, and a lot that was just found is not linked to its order here
-    LB, sim, x, b, pl, old, n0, q = world(); [x.cancel(o['cid']) for o in hsells(x, 0) if o['status'] in ('NEW', 'PARTIALLY_FILLED')]; x.btc -= q; b2 = _jback(b, sim, x, LB, old, safety=dict(hv_real=True, module_moves=False)); T0 = sim.t; at = None
+    LB, sim, x, b, pl, old, n0, q = world(); [x.cancel(o['cid']) for o in hsells(x, 0) if o['status'] in ('NEW', 'PARTIALLY_FILLED')]; x.btc -= q; b2 = _jback(b, sim, x, LB, old, safety=dict(hv_real=True, module_moves=False, own_fill_book=False)); T0 = sim.t; at = None
     for i in range(60):
         run(b2, sim, 1, 30., pl)
         if at is None and any('לא המשיכה' in e['text'] for e in b2.st['events']): at = round((sim.t - T0) / 60., 1)
-    check('B4. with live.safety.module_moves off he is told after the ten minutes of before', at is not None and 10. <= at <= 11.5, at)
+    check('B4. with live.safety.module_moves (and own_fill_book) off he is told after the ten minutes of before', at is not None and 10. <= at <= 11.5, at)
     O = {}
     for on in (True, False):
         LB, sim, x, b, pl, n0, C = c_world(press=False, safety=dict(hv_real=True, module_moves=on)); l = b._hv()['real']['lots'][-1]; c = l['sell_cid']; o = b.st['orders'].pop(c); l['sell_cid'] = None; b._own_open = {c: dict(cid=c, side='sell', type='limit', qty=l['q'], price=o['price'], filled=0.)}; b._own_link(); O[on] = (b._hv()['real']['lots'][-1]['sell_cid'] == c, c in b.st['orders'], c in b._own_open)

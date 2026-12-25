@@ -46,7 +46,7 @@ W = dict(  # what: 'file:function,function file:function'. Dictionaries of a pag
     write_swing_ok='livebot.py:_mod_apply,_mod_replay,set_swing',
     # V0.11 last checks (S2E-E9): an order, a halt and its end, the core's target, the harvest's release, held money and stops, a stopped sleeve, a demoted route
     call__place='livebot.py:_bid,_cap_again,_chases,_harvest,_hv_deep,_liq_followup,_liq_parts,_swing,liquidate,manual_order',
-    call_halt='engine.py:do_POST,halt_all,phone_kill,twins_tick livebot.py:_guards,_liq_parts,_sync,_twin_of,liquidate,set_mode', call_override='engine.py:do_POST', call_resume='engine.py:do_POST',
+    call_halt='engine.py:do_POST,halt_all,phone_kill,twins_tick livebot.py:_guards,_liq_parts,_own_decide,_sync,_twin_of,liquidate,set_mode', call_override='engine.py:do_POST', call_resume='engine.py:do_POST',
     write_core_target='livebot.py:_core,_late_target',
     write_ctl_stopping='livebot.py:_ctl_boot,_stop_finish,stop_sleeve', write_stopping='livebot.py:_ctl_boot,_stop_finish,stop_sleeve',
     write_demoted='authority.py:daily livebot.py:_ctl_boot,harm_answer',          # (authority.daily: its own record of what it demoted)
