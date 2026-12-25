@@ -565,10 +565,11 @@ def owner_lowers():
     check('G5. the same with a chase that never sends its order: the owner is paged about the exit he caused, and the same when the core cannot size itself at all (before: silence)', dead['two'] == 0 and dead['pages'] == 1 and dead['codes'] == ['mon_exit_blocked'] and stuck['two'] == 0 and stuck['pages'] == 1, (dead, stuck))
 
 
-def in_pieces(usd=1000., piece=100., on=True, fills=True, split=False, buy=False, part=1., lower=None, dies=None):
+def in_pieces(usd=1000., piece=100., on=True, fills=True, split=False, buy=False, part=1., lower=None, dies=None, back=True):
     """an exit (or a buy) in pieces of the owner's largest order: the chase waits a quarter of an hour, then crosses. part: the share of every immediate sell that the
-    exchange fills; lower: the owner's largest order once two of them were sent; dies: from this immediate sell on nothing is filled"""
-    D = Dog(usd=usd, px=70000., core_target=0. if buy else 1., cfg=dict(chase_max_hours=.25, max_order_usd=0, exec_split=split), safety=dict(exit_pieces=on)); E, b = D.E, D.b; D.go(6, fill=True)
+    exchange fills; lower: the owner's largest order once two of them were sent; dies: from this immediate sell on nothing is filled; back: live.safety.exit_backoff (the last
+    checks' rule for an exit nothing fills, tests/test_v011_fina.py B)"""
+    D = Dog(usd=usd, px=70000., core_target=0. if buy else 1., cfg=dict(chase_max_hours=.25, max_order_usd=0, exec_split=split), safety=dict(exit_pieces=on, exit_backoff=on and back)); E, b = D.E, D.b; D.go(6, fill=True)
     if split: b.depth_fn = lambda side: piece * 4. / E.P[0]                 # exec_split cuts an order to a quarter of the BTC within 0.1% of the price
     else: b.cfg['max_order_usd'] = piece
     v = b.venue; side_ = 'buy' if buy else 'sell'
@@ -595,16 +596,16 @@ def in_pieces(usd=1000., piece=100., on=True, fills=True, split=False, buy=False
 
 
 def pieces():
-    r = {(u, p): in_pieces(u, p) for u, p in ((1000., 100.), (1000., 60.), (10000., 700.))}; r['exec_split'] = in_pieces(split=True); off = in_pieces(on=False); dead = in_pieces(fills=False); b1, b0 = in_pieces(buy=True), in_pieces(buy=True, on=False)
+    r = {(u, p): in_pieces(u, p) for u, p in ((1000., 100.), (1000., 60.), (10000., 700.))}; r['exec_split'] = in_pieces(split=True); off = in_pieces(on=False); dead = in_pieces(fills=False, back=False); b1, b0 = in_pieces(buy=True), in_pieces(buy=True, on=False)
     check('G6. a full exit in pieces (10 to 17 of them: the owner\'s largest order, or the depth split, live.exec_split): once its waiting time is over the pieces follow each other to the end with no gap longer than two steps and no page; with live.safety.exit_pieces off the chase ended after five FILLED pieces and nothing '
           'was on the exchange for an hour', all(x['left'] < 10 and x['idle'] <= 20 and x['pages'] == 0 and x['minutes'] <= 22 for x in r.values()) and off['idle'] > 1800 and off['left'] > 300, (r, off))
-    check('G7. an exchange that fills nothing still ends the chase after five immediate tries, and a buy in pieces counts its tries as before (both switch positions the same) (passes on both)', dead['ioc'] >= 5 and dead['left'] > 990 and dead['ioc'] <= 10 and b1 == b0, (dead, b1, b0))
+    check('G7. with live.safety.exit_backoff off an exchange that fills nothing ends the chase after five immediate tries, and a buy in pieces counts its tries as before (both switch positions the same) (passes on both)', dead['ioc'] >= 5 and dead['left'] > 990 and dead['ioc'] <= 10 and b1 == b0, (dead, b1, b0))
     p = {(u, m, x): in_pieces(u, m, part=x) for u, m, x in ((1000., 100., .6), (5000., 100., .6), (5000., 100., .75), (5000., 250., .6))}; p['lower'] = in_pieces(5000., 1000., lower=200.); p['lower, partly'] = in_pieces(5000., 1000., lower=200., part=.6)
     check('G13. the pieces of an exit fill only in part (60 or 75% of each), or the owner lowers his largest order after two of them (from 1,000 to 200 USD): the exit runs to its end with no gap longer than two steps and no page. The bound on its immediate orders is counted from what is still unsold at every one of '
           'them; counted once, at the first, it ended the chase with 9 to 34% unsold and nothing on the exchange for an hour. The watchdog counts the same way: no "more attempts than the cadence explains"',
           all(x['left'] < 11 and x['idle'] <= 20 and x['pages'] == 0 and x['minutes'] <= 40 and x['said'] == 0 for x in p.values()), p)
-    d3, d0, d4 = in_pieces(5000., 250., dies=3), in_pieces(5000., 250., part=.4), in_pieces(5000., 100., part=.6, dies=20)
-    check('G14. what ends a chase is five immediate tries that fill less than half: an exchange that stops filling after 3 whole or 20 partial pieces, or fills 40% of every one, still ends it after five more (passes on both)', d3['ioc'] == 8 and d3['ended'] and d0['ioc'] == 5 and d0['ended'] and d4['ioc'] == 25 and d4['ended'], (d3, d0, d4))
+    d3, d0, d4 = in_pieces(5000., 250., dies=3, back=False), in_pieces(5000., 250., part=.4, back=False), in_pieces(5000., 100., part=.6, dies=20, back=False)
+    check('G14. (live.safety.exit_backoff off) what ends a chase is five immediate tries that fill less than half: an exchange that stops filling after 3 whole or 20 partial pieces, or fills 40% of every one, still ends it after five more (passes on both)', d3['ioc'] == 8 and d3['ended'] and d0['ioc'] == 5 and d0['ended'] and d4['ioc'] == 25 and d4['ended'], (d3, d0, d4))
 
 
 def two_exits():
@@ -753,8 +754,8 @@ def legal_documents():
     words = step(D, D[:2] + [('Card Rules', '2026-03-03', S(8))])
     r = dict(swap=step(D, [D[0], (P_, '2026-12-01', S(9)), D[2]]), alone=step(D, D[:2] + [('Card Rules', '2026-12-02', S(8))]), date=step(D, [(P_, '2026-12-03', S(1))] + D[1:]), same=step([(P_, '2026-01-01', S(1)), (P_, '2026-02-02', S(1))], [(P_, '2026-01-01', S(1)), (P_, '2026-12-04', S(1))]))
     check('I1. one document of a title removed and another added at once are never told as an update of one document (its date "updated" from the old one\'s): the owner is told that a document of that title changed, without a date, also when it is the only document of its title and its first sentence and its date '
-          'both changed; a new date is claimed only of a document whose title and first sentence are the same in both readings and its alone; two that share both are "one of them changed"; a new first sentence under the same date says nothing', f(r['swap']) == ([], [], [], [(P_, 2, 2)]) and f(r['alone']) == ([], [], [], [('Card Rules', 1, 1)]) and f(r['date']) == ([(P_, '2026-01-01', '2026-12-03')], [], [], [])
-          and f(r['same']) == ([], [], [], [(P_, 2, 2)]) and '2026-12' not in VW.l2c_text(r['swap']) and 'אי אפשר לדעת איזה מהם' in VW.l2c_text(r['swap'])
+          'both changed; a new date is claimed only of a document whose title and first sentence are the same in both readings and its alone; two that share both are "documents of this title changed"; a new first sentence under the same date says nothing', f(r['swap']) == ([], [], [], [(P_, 2, 2)]) and f(r['alone']) == ([], [], [], [('Card Rules', 1, 1)]) and f(r['date']) == ([(P_, '2026-01-01', '2026-12-03')], [], [], [])
+          and f(r['same']) == ([], [], [], [(P_, 2, 2)]) and '2026-12' not in VW.l2c_text(r['swap']) and 'מסמכים בכותרת הזו השתנו' in VW.l2c_text(r['swap']) and 'אי אפשר לדעת אילו מהם' in VW.l2c_text(r['swap'])
           and '2026-' not in VW.l2c_text(r['alone']) and 'המסמך בכותרת הזו השתנה' in VW.l2c_text(r['alone']) and 'הוחלף במסמך אחר' in VW.l2c_text(r['alone']) and '2026-01-01 ← 2026-12-03' in VW.l2c_text(r['date']) and words is None, ({k: f(v) for k, v in r.items()}, VW.l2c_text(r['alone'])[:200], f(words)))
     T = ['General Terms Of The Blue Lamp', 'Privacy Note Of The Red Kite', 'Card Rules Of The Tin Drum']; bad = []; n = c_ = quiet = 0
     for seed in range(1500):
@@ -797,34 +798,90 @@ sect('J1_documents', documents)
 def supervisor_size():
     """the static prompt of the AI supervisor says no size; the file of facts sent with each question carries the account's value of now"""
     import aisuper as AS
-    D = Acc(1000., 100., core=.5); D.go(4); b = D.b; E = EG.import_engine(EG.make_home()); keep = dict(E.ACCTS); out = {}
+    D = Acc(1000., 100., core=.5); D.go(4); b = D.b; D.fill() if not float(b.last_bal['BTC']['total']) else None; D.go(2); btc = float(b.last_bal['BTC']['total']); E = EG.import_engine(EG.make_home()); keep = dict(E.ACCTS); out = {}          # (with bitcoin in the account: its value is not the dollars alone)
     try:
         for usd in (0., 777.):
             b.last_bal = dict(b.last_bal, USD=dict((b.last_bal or {}).get('USD') or {}, total=float(b.last_bal['USD']['total']) + usd)); E.ACCTS.clear(); E.ACCTS['main'] = b
             d = E.aisuper_dossier(); out[usd] = (round(float(b.equity(b.last_quote, b.last_bal)), 2), (d.get('capital') or {}).get('equity') if isinstance(d.get('capital'), dict) else str(d.get('capital'))[:80])
+        # batch FINB (THIRD-T6): what is not known is None with its reason, never 0 and never the dollars alone; whose value it is stands beside it
+        cap = lambda: E.aisuper_dossier()['capital']; bal, q, md = b.last_bal, b.last_quote, b.st['mode']; W = dict(live=cap())
+        b.last_bal = None; W['no_bal'] = cap(); b.last_bal = {}; W['empty'] = cap(); b.last_bal = dict(USD=bal['USD']); W['half'] = cap(); b.last_bal, b.last_quote = bal, None; W['no_px'] = cap(); b.last_quote = q
+        b.st['mode'] = 'shadow'; W['paper'] = cap(); txt = E.capital_view()['text']; b.st['mode'] = md; E.ACCTS.clear(); lv, E.LVB = E.LVB, None
+        try: W['none'] = cap()
+        finally: E.LVB = lv
     finally: E.ACCTS.clear(); E.ACCTS.update(keep)
     h_ = tempfile.mkdtemp(prefix='third_k_'); os.makedirs(h_ + '/state', exist_ok=True); S = AS.Supervisor(h_); shutil.rmtree(h_, ignore_errors=True); body = json.dumps(S._params(d, AS.ASK_SCHEMA, 'medium', 1000, question='x'), ensure_ascii=False, default=str)
     check('K1. the AI supervisor\'s prompt says "a small account" and no amount of one, and names where its value is; the file of facts sent with each question holds the account\'s value of that moment (capital.equity)',
-          'a small account' in AS.SYSTEM and 'capital.equity' in AS.SYSTEM and not re.search(r'account of (?:about |around )?\$?\d', AS.SYSTEM) and all(v == w for v, w in out.values()) and out[777.][1] == round(out[0.][1] + 777., 2) and str(out[777.][1]) in body, out)
+          'a small account' in AS.SYSTEM and 'capital.equity' in AS.SYSTEM and not re.search(r'account of (?:about |around )?\$?\d', AS.SYSTEM) and all(v == w for v, w in out.values()) and out[777.][1] == round(out[0.][1] + 777., 2) and str(out[777.][1]) in body and btc * b.last_quote['mid'] > 100., (out, btc))
+    N_ = ('no_bal', 'empty', 'half', 'no_px', 'none')
+    check('K1b. with the balance not read yet, half read or empty, with no price, and with no account the value is None with its reason (it was 0.0, or the dollars alone, or no key); the mode beside it says live or paper, the page\'s line says "on paper", and the prompt says that a missing value is not known',
+          all(W[k].get('equity', 0) is None and W[k].get('ok') is False and len(str(W[k].get('why') or '')) > 10 for k in N_) and W['live']['equity'] == out[777.][1] and (W['live']['mode'], W['paper']['mode'], W['no_px']['mode'], W['none']['mode']) == ('live', 'paper', 'live', None)
+          and W['paper']['equity'] == W['live']['equity'] and 'על הנייר' in txt and 'capital.mode' in AS.SYSTEM and 'the value is not known' in AS.SYSTEM, W)
 
 
 OWN = re.compile(r"אצלך|בחשבון שלך|בחשבון האמיתי|מהגיבוי|בגיבוי|בייצוא|מהייצוא|(?:the|your|user's|owner's) (?:own )?(?:export|backup)|(?:the|your) user's own|owner's own account|real account", re.I)
 AMOUNT = re.compile(r'(?<![\d.,])\d[\d,]*(?:\.\d+)?\$|\$\d|(?<!\d)0?\.000\d{3,}')
 GENERAL = ('פקודה אחת בגודל המינימום', 'צריך שווי של 10$ לפחות', 'V7 ספוט כמו בחשבון האמיתי', "real account's value against the cliff", 'expected range of the real account from $100')          # the exchange's minimum, a floor of the code, a model account
+# batch FINB (THIRD-T1): an amount that is not written can still be worked out: a budget, a minimum and a count of lots beside words about the real account, or two counts of
+# lots alone (the price of that day is public). Read per paragraph: up to three lines before the words and four after, and never past an empty line
+LOTS = re.compile(r"(?<![\d.])\d{1,2} ?(?:<->|/|-| to | or | and | ל-| או )\d{0,2} ?-?(?:lots?\b|מנות)|(?<![\d.])\d{1,2}[ -]lots?\b|(?<![\d.])\d{1,2} מנות|(?<![\d.])\d{1,2} ל-\d{1,2}\b")
+LOTS2 = re.compile(r"(?<![\d.])\d{1,2} ?(?:<->|/|-| to | or | and | ל-| או )\d{1,2}[ -]?(?:lots?\b|מנות)")
+BUDGET = re.compile(r'budget|תקציב', re.I); MINIMUM = re.compile(r'minimum|מינימום|(?<!\d)0?\.000\d+', re.I)
+
+
+def worked_out(L):
+    """the lines (1..) of L whose paragraph gives away an amount of the owner's own account by its parts"""
+    out = []
+    for i, l in enumerate(L):
+        for m in OWN.finditer(l):
+            a = b = i
+            while a > 0 and i - a < 3 and L[a - 1].strip(): a -= 1
+            while b + 1 < len(L) and b - i < 4 and L[b + 1].strip(): b += 1
+            t = '\n'.join([x[-500:] for x in L[a:i]] + [l[max(0, m.start() - 500):m.end() + 500]] + [x[:500] for x in L[i + 1:b + 1]])
+            if LOTS2.search(t) or (LOTS.search(t) and BUDGET.search(t) and MINIMUM.search(t)): out.append(i + 1); break
+    return out
+
+
+# batch FINB, second fix round: a share of the owner's account is a detail of it too, also with no amount: a half, a third or a percent of the account in a paragraph that tells what was kept for
+# a harvest that could not buy (the story of V0.09)
+SHARE = re.compile(r"מחצית|חצי (?:מה|ישב|היה|מכל)|שליש|רבע מה|(?:about |only )?half (?:of|the)|other half|third of the|quarter of the|\d+(?:\.\d+)?% (?:of the|מה)(?:account|money|חשבון|כסף)", re.I)
+STORY = re.compile(r"קציר שלא יכול|שמור(?:ה|ים)? לקציר|harvest that could not buy|(?:held|kept) (?:by|for) (?:a|the) harvest|paused harvest still held|מצב האמיתי של החשבון", re.I)
+
+
+def shares(L):
+    """the lines (1..) of L that name such a share within two lines of the story (never past an empty line)"""
+    out = []
+    for i, l in enumerate(L):
+        for m in STORY.finditer(l):
+            a = b = i
+            while a > 0 and i - a < 2 and L[a - 1].strip(): a -= 1
+            while b + 1 < len(L) and b - i < 2 and L[b + 1].strip(): b += 1
+            if SHARE.search('\n'.join([x[-300:] for x in L[a:i]] + [l[max(0, m.start() - 300):m.end() + 300]] + [x[:300] for x in L[i + 1:b + 1]])): out.append(i + 1); break
+    return out
 
 
 def own_amounts():
-    root = os.path.join(here, '..'); bad = []; n = 0
+    root = os.path.join(here, '..'); bad = []; n = 0; parts = []; share = []
     F = [f for f in ('README.txt', 'CHANGELOG.txt', 'CHECKLIST.txt', 'KNOWN_LIMITS.txt', 'INSTALL.txt', 'DISCLAIMER.txt', 'config.example.json') if os.path.exists(os.path.join(root, f))]
     for d, ext in (('app', ('.py', '.html', '.json')), ('tests', ('.py', '.json')), ('tools', ('.py',))):
         for p, dd, ff in os.walk(os.path.join(root, d)): dd[:] = [x for x in dd if x not in ('__pycache__', 'fixtures')]; F += [os.path.relpath(os.path.join(p, x), root) for x in ff if x.endswith(ext)]
     for f in F:
-        L = open(os.path.join(root, f), encoding='utf-8', errors='replace').read().split('\n'); n += len(L)
+        L = open(os.path.join(root, f), encoding='utf-8', errors='replace').read().split('\n'); n += len(L); parts += [f'{f}:{i}' for i in worked_out(L)]; share += [f'{f}:{i}' for i in shares(L) if os.path.basename(f) != 'mutation_report.json' and not any(x.startswith('def shares(') for x in L)]
         for i, l in enumerate(L):
             for m in OWN.finditer(l):
                 x = l[max(0, m.start() - 90):m.end() + 90]
                 if AMOUNT.search(x) and not any(g in l for g in GENERAL): bad.append(f'{f}:{i + 1}')
     check('K2. no line of the package names an amount beside words that say it is the owner\'s own account ("yours", "in the backup", "in the export", "the real account"): a text says what was learned, not how much was there (a general amount: the exchange\'s minimum, a model account)', not bad and n > 30000, (sorted(set(bad))[:20], n))
+
+    me = 'the real ' + 'account'; o_ = 'בחשבון ' + 'האמיתי'                      # texts of the kind that was in the package, with numbers of their own
+    S = ([f'{o_}: the reason is int(budget / (0.0009 x price x 1.02))', 'which goes from 5 ל-4 at the price of those days'], [f'{me}: its budget and the minimum put', 'the 5/4-lot border at the price of two days'], [f'{o_} המחיר נע על הגבול בין 5 ל-4 מנות'],
+         [f'({me}, two days) the number of lots', 'flipped 5<->4 lots'])
+    ok_ = ([f'{me}: the price stood on the border between two numbers of lots'], [f'{me} is read', '', 'budget, minimum and 5 lots of a made-up ladder'])
+    check('K2b. ...nor the parts it can be worked out from: a budget, a minimum and a count of lots in one paragraph beside such words, or two counts of lots alone (four made-up texts of that kind are all reported; the plain words "between two numbers of lots" and a paragraph of its own are not)',
+          not parts and all(worked_out(x) for x in S) and not any(worked_out(x) for x in ok_), (parts[:20], [worked_out(x) for x in S], [worked_out(x) for x in ok_]))
+    H = (['הליבה ראתה רק ' + 'שליש מהחשבון,', 'כי השאר היה שמור לקציר'], ['about a ' + 'quarter of the account was held', 'by a harvest that could not buy'], ['70% ' + 'מהחשבון ישב בקציר שלא יכול לקנות']); G = (['הליבה ראתה רק חלק מהחשבון,', 'כי השאר היה שמור לקציר'], ['half of the account in a short', '', 'a harvest that could not buy'])
+    check('K2c. ...nor a share of it: no half, third or percent of the account beside the story of the harvest that could not buy (three made-up texts of that kind are reported; "a part of the account" is not). app/mutation_report.json keeps the names of the checks of its last run and is written again by the next one',
+          not share and all(shares(x) for x in H) and not any(shares(x) for x in G), (share[:20], [shares(x) for x in H], [shares(x) for x in G]))
 
 
 sect('K1_supervisor', supervisor_size)

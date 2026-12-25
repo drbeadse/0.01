@@ -97,7 +97,7 @@ const GMODE=[['off','כבויה'],['shadow','צל'],['on','פועלת']];
 function gel(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function gsay(t,c){$('goal_msg').textContent=t;$('goal_msg').className='m '+(c||'')}
 async function gdo(u,b,text){const c=await approve('rules_edit',text);if(!c){gsay('בוטל, לא נשלח דבר');return}
- const j=await post(u,Object.assign({confirm:c},b));gsay(j.pending?(j.note||'ממתין 24 שעות'):j.ok?'נשמר':('לא נשמר: '+(j.error||'שגיאה')),j.pending?'warn':j.ok?'ok':'bad');loadGoal(true)}
+ const j=await post(u,Object.assign({confirm:c},b));gsay(j.pending?(j.note||'ממתין 24 שעות'):j.ok?'נשמר'+(j.ended&&j.note?'. '+j.note:''):('לא נשמר: '+(j.error||'שגיאה')),j.pending?'warn':j.ok?'ok':'bad');loadGoal(true)}
 function gvalue(x){return x.usd!=null?'\u2066'+f(x.usd,2)+'$\u2069':(x.value==null?'עוד אין נתון':x.value)}
 function gctl(G){const d=gel('div');const r=gel('div','row');r.appendChild(gel('span','m','הפקדה מתוכננת בחודש ($)'));const i=gel('input');i.type='number';i.min=0;i.step='any';i.id='glide_in';i.style.width='110px';i.value=G.monthly!=null?G.monthly:G.plan_usd!=null?G.plan_usd:'';
  const b=gel('button',null,'שמור תוכנית');b.onclick=()=>{if(i.value===''){gsay('כתוב סכום (0 = בלי הפקדות)','warn');return}gdo('/api/glide/plan',{monthly:Number(i.value)},'לשמור את תוכנית ההפקדות? כשהחוגה פועלת, תוכנית גבוהה יותר מגדילה חשיפה ולכן ממתינה 24 שעות.')};r.append(i,b);d.appendChild(r);

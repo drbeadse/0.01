@@ -8,8 +8,8 @@
   var CLICK = 'אישור בלחיצה', KINDS = null;
   function tok() { var m = document.querySelector('meta[name=bot-token]'); return m ? m.content : ''; }
   function el(t, css, x) { var e = document.createElement(t); if (css) e.style.cssText = css; if (x != null) e.textContent = x; return e; }
-  function kinds() {
-    if (KINDS) return Promise.resolve(KINDS);
+  function kinds(fresh) {
+    if (KINDS && !fresh) return Promise.resolve(KINDS);
     return fetch('/api/control', { cache: 'no-store' }).then(function (r) { return r.json(); })
       .then(function (j) { KINDS = ((j || {}).consent || {}).kinds || {}; return KINDS; }).catch(function () { KINDS = {}; return KINDS; });
   }
@@ -39,7 +39,8 @@
   }
   window.CONSENT_CLICK = CLICK;
   window.approve = function (kind, msg, extra) {
-    return kinds().then(function (K) {
+    return kinds().then(function (K) { return (K[kind] || {}).fresh ? kinds(true).then(function (F) { return F[kind] ? F : null; }) : K; }).then(function (K) {      // V0.11 FINB: a text with numbers of now is read again at the click
+      if (!K) { alert('הבוט לא ענה'); return null; }      // (its numbers could not be read: nothing is approved unseen)
       var k = K[kind] || {};
       if (!k.critical) return window.confirm(msg || ((k.he || 'לאשר') + '? ' + (k.what || ''))) ? CLICK : null;
       return fetch('/api/consent/ticket', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bot-Token': tok() },

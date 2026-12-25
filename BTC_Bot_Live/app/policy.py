@@ -19,7 +19,7 @@ reads the network. allows() / tighter() are the pure interpretation of the order
 will use; here they are only tested (a tighter limit set never allows an order the looser one denied).
 
 The registry feeds the management page (built later in this stage) through table() and the engine's GET /api/policy."""
-import ast, json, math, os
+import ast, json, math, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODES = ('off', 'shadow', 'on')
@@ -262,6 +262,7 @@ PARAMS = {
     'send.t_unknown_min': ('float', 10., 1., 1440., 'מצבי פקודה: אחרי כמה דקות קנייה שהתוצאה שלה לא ידועה הייתה מעבירה את המסלול להקטנה בלבד', 'M8 rule 5 (N minutes: no design value; 10 [?])'),
     'send.lookup_points': ('float', 66., 20., 150., 'תקציב הבדיקות: כמה מ-200 הנקודות לדקה של המפתח רשאיות בדיקות של פקודות (קריאה חוזרת אחרי סיום, חיפוש פקודה שלא נענתה) לקחת, כדי ששליחת יציאה לא תחכה להן', 'M8 (a third of the key; a lookup is 2 calls of 5 points)'),
     'send.cash_tol_pct': ('float', 2., .1, 10., 'שליחה חוזרת: בכמה אחוזים, לכל צד, עליית הדולרים יכולה להיות שונה ממה שמכירה שלא נמצאה הייתה מביאה במחירים של זמנה, כדי שהיא תיחשב לבוצעה (הביטקוין שלה חסר בבורסה)', 'M8 (no design value; 2% [?])'),
+    'send.old_fill_wait_s': ('float', 1800., 900., 86400., 'מילוי ישן מלפני ההפעלה שהיתרה עוד לא מראה: כמה שניות הרישום שלו ממתין לפני שהוא נרשם לפי התשובה של הבורסה על הפקודה, עם הודעה (הארכיון של הבורסה יכול לאחר, והבוט עצמו מחכה 15 דקות לפני שפקודה נחשבת לאבודה); כל עוד פקודה בלי תשובה יכולה להסתיר אותו, עד פי ארבעה מזה. יציאות לא מחכות לו', 'M8 (no design value; twice the 900 s after which the bot calls an order lost [?])'),
     'send.exit_points': ('float', 30., 10., 100., 'תקציב הבדיקות: כמה מ-200 הנקודות לדקה של המפתח נשארות פנויות ליציאות עצמן (קריאת יתרה היא 5 נקודות, שליחה היא 1): כשהן קצרות נבדקת בכל צעד רק הפקודה הראשונה בתור, והשאר בצעדים הבאים', 'M8 (no design value; 30 = two balance reads, one lookup with its archive read and ten sends [?])'),
     'envelope.delta_lots': ('float', 1., 0., 100., 'המעטפת: כמה מנות מינימום מסלול שאישרת רשאי לסטות מ-V7ns', 'M9 rule 2 (live-small default: one lot; REL-R6)'),
     'envelope.approval_days': ('float', 30., 1., 365., 'המעטפת: כמה ימים אישור של מסלול בתוקף', 'M9 / T3 (the renewal list uses 30 days [?])'),
@@ -354,7 +355,7 @@ LIVE_EXTRA = {
     'no_min_flip': (True, 'הליבה לא מעגלת לפקודה בגודל המינימום שמבטלת את הקודמת'),
     'halt_phrases': (None, 'עצירה מוסרת רק במשפט שלה (ברירת המחדל: רק במצב stop)'),
     'dq_pause': (True, 'איכות נתונים ירודה משהה כניסות חדשות'),
-    'exec_auto': (True, 'זמן ההמתנה של לימיט משתנה לבד לפי מחקר הביצוע'),
+    'exec_auto': (True, 'מחקר הביצוע רשאי לקבוע את זמן ההמתנה של לימיט: אחרי אישור שלך (engine_safety.exec_propose), או לבד כשהוא כבוי. כבוי = תמיד chase_max_hours'),
     'hv_reject_backoff': (True, 'קציר: אחרי דחייה של הבורסה, ניסיון חוזר במרווח שגדל'),
     'hv_test_alert': (True, 'קציר: הודעה כשהמבחן שנקבע מראש מפסיק לעבור'),
     'under_target_alert': (True, 'הודעה כשהליבה מתחת ליעד של V7 זמן רב'),
@@ -387,7 +388,8 @@ ENGINE_EXTRA = {
     'arena': (True, 'הזירה ומחולל הכללים (מוקפא ב-freeze)'), 'attrib': (True, 'פירוק התשואה של החשבון מול V7'), 'autoresearch': (True, 'המחקר האוטומטי'),
     'bar_cache': (True, 'מטמון הנרות של המנוע'), 'cancel_on_exit': (True, 'ביטול קניות הבוט ביציאה מסודרת מהתוכנה'), 'combined_after_learner': (True, 'התחזית המשולבת אחרי הלומד'),
     'consensus': (True, 'לוח ההסכמה'), 'd_newday_bar': (True, 'יום חדש נסגר בנר הראשון שלו'), 'days_close_fix': (True, 'סגירת יום לפי השעון של הבורסה'),
-    'decision_log': (True, 'יומן ההחלטות של כל נר'), 'dvol_bands': (True, 'רצועות התנודתיות המשתמעת'), 'exec_auto': (True, 'מחקר הביצוע משנה לבד את זמן ההמתנה של לימיט'),
+    'decision_log': (True, 'יומן ההחלטות של כל נר'), 'dvol_bands': (True, 'רצועות התנודתיות המשתמעת'), 'exec_auto': (True, 'מחקר הביצוע עוסק בזמן ההמתנה של לימיט: מציע לך לשנות אותו (exec_propose), או משנה אותו לבד כש-exec_propose כבוי. כבוי = לא מציע ולא משנה'),
+    'exec_propose': (True, 'V0.11: מחקר הביצוע רק מציע זמן המתנה אחר ללימיט, ואתה מאשר בדף הכללים: ארוך יותר נכנס לתוקף אחרי 24 שעות, קצר יותר מיד. כבוי = הבוט משנה אותו לבד כמו קודם, על פי הזמנים המתוקנים של המחקר'),
     'exit_cancel_wait_s': (30, 'כמה שניות ממתינים לביטולים ביציאה מהתוכנה'), 'f_fresh': (True, 'התחזית של הנר הזה גם כש-V4 נכשל'),
     'fail_counts_end': (True, 'מוני הכשלים מתאפסים בסוף הנר'), 'forecast_check_n': (36, 'כמה תחזיות נבדקות בכל בדיקה'), 'fsync_writes': (True, 'כתיבת קבצי מצב עד הדיסק'),
     'halt_parallel': (True, 'עצירה של כל החשבונות במקביל'), 'hb_loop_alert_s': (600, 'אחרי כמה שניות בלי התקדמות הדופק מודיע'), 'http_backlog': (64, 'תור החיבורים של השרת המקומי'),
@@ -491,9 +493,15 @@ def _e(key, scope, type_, default, he, lo=None, hi=None, zero_off=False, values=
 
 
 def _off_means(he):
-    """the "off = ..." part of a switch's own Hebrew text (V006_SAFE writes it as 'כבוי = V0.10'), else None"""
-    i = str(he or '').find('כבוי')
-    return str(he)[i:].strip(' ()') if i >= 0 else None
+    """the "off = ..." part of a switch's own Hebrew text (V006_SAFE writes it as 'כבוי = V0.10'), else None. V0.11 FINB (S2C-B7): the clause that says it ('כבוי =' or
+    'כבוי:', not the first time the word is written), up to its end: the closing bracket of a bracket opened inside it stays, one opened before it ends it"""
+    m = re.search(r'(?<!\w)כבוי\s*[=:]', str(he or '')); d = 0
+    if not m: return None
+    t = str(he)[m.start():]
+    for i, c in enumerate(t):
+        d += (c == '(') - (c == ')')
+        if d < 0: t = t[:i]; break
+    return t.strip()
 
 
 def set_engine_switches(d):

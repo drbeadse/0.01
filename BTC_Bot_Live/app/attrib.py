@@ -79,6 +79,14 @@ def build(snaps, real, v7, v7n, windows=(7, 30, None), v7ns=None):
     return out
 
 
+def named(view):
+    """the view with the unit in every name (gap_pts, x_real_pct): for a reader outside this computer, where a number under a bare name such as 'gap' or 'costs'
+    is taken for dollars and masked (privacy.py). Every one of them is a ratio of two amounts"""
+    N = dict({k: k + '_pts' for k in KEYS}, x_real='x_real_pct', x_v7='x_v7_pct', hv_share='hv_share_pct', r_btc='r_btc_pct', hv_share_avg='hv_share_avg_pct'); go = lambda r: {N.get(k, k): v for k, v in r.items()}
+    v = dict(view or {}); v.pop('he', None)
+    return dict(v, **({'rows': [go(r) for r in v['rows']]} if v.get('rows') else {}), **({'windows': {w: go(x) for w, x in v['windows'].items()}} if v.get('windows') else {}))
+
+
 def text(view, w='7'):
     """one line for the weekly report"""
     x = (view or {}).get('windows', {}).get(w)

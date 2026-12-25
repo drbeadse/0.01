@@ -3,7 +3,8 @@
 The executor has one fixed answer: a limit at the best price, repriced every 15 minutes, and after 4 hours the rest at once (or never,
 in limit-only mode). Nothing ever measured whether 4 hours is right for this market. This module measures it, on paper:
 
-  events    every change of V7's own daily target since 2022 (the trades the core really has to make), at 00:05 UTC of the next day;
+  events    every change of V7's own daily target since 2022 (the trades the core really has to make), at 00:05 UTC of the day of that
+            target: the engine trades row D's target in the first 5 minutes of day D (V0.11 FINB, OWN-1: until then a day later);
   policies  wait 0 (at once), 15 minutes, 1 hour, 4 hours (today), 24 hours, each then at once; and limit-only (never at once, given
             up after 72 hours);
   the fill  a limit rests at the best price of its side (the minute's close less half a spread) and is moved every 15 minutes. It is
@@ -13,7 +14,8 @@ in limit-only mode). Nothing ever measured whether 4 hours is right for this mar
             taker for an order at once), signed so that higher is worse. An order limit-only never filled costs the move it missed.
 
 Learning honestly: the best waiting time is chosen on the first 60% of the events and reported on the last 40%, which it never saw.
-The result is a recommendation on a page. It changes no order: applying it is the user's decision (chase_max_hours in the settings).
+The result is a recommendation. It changes no order: a choice that passes is a proposal that waits for the owner's answer
+(engine_safety.exec_propose; off = 9.9.17: the engine sets the wait by itself, engine.exec_apply).
 
 A second table compares the model with reality: the account's own filled orders (what they cost against the mid when they were placed)
 beside what the model says for the policy that produced them. If the two differ a lot, the model is not to be trusted yet."""
@@ -23,6 +25,7 @@ import numpy as np, pandas as pd
 POLICIES = (('now', 0.), ('m15', .25), ('h1', 1.), ('h4', 4.), ('h24', 24.), ('limit_only', None))
 POLICY_HE = dict(now='מיד', m15='לימיט 15 דקות ואז מיד', h1='לימיט שעה ואז מיד', h4='לימיט 4 שעות ואז מיד (היום)', h24='לימיט 24 שעות ואז מיד', limit_only='לימיט בלבד (ויתור אחרי 72 שעות)')
 REPRICE_MIN = 15; GIVE_UP_H = 72.
+TIMES = 2          # the version of the events' times, kept with a study and with a wait it set: 2 = the engine's own (D 00:05 UTC); without it: a day late (until V0.11 FINB)
 
 
 def simulate(side, o, h, l, c, wait_h, maker=.0015, taker=.0025, half_spread=.00015):
@@ -41,11 +44,12 @@ def simulate(side, o, h, l, c, wait_h, maker=.0015, taker=.0025, half_spread=.00
 
 
 def events_from_v7(days, since='2022-01-01'):
-    """V7's own target changes: [(time of the order, side)]. days: V7's daily frame with 'target' (index = the day)."""
+    """V7's own target changes: [(time of the order, side)]. days: V7's daily frame with 'target' (index = the day D the target is traded in: the engine's ledger has
+    row D's trade at D 00:05 UTC, the end of the day's first 5-minute bar)."""
     t = pd.to_numeric(days['target'], errors='coerce').ffill(); d = t.diff(); out = []
     for day, x in d.items():
         if x is None or not np.isfinite(x) or abs(x) < 1e-9 or str(day)[:10] < since: continue
-        out.append((pd.Timestamp(day) + pd.Timedelta(days=1, minutes=5), 1 if x > 0 else -1))
+        out.append((pd.Timestamp(day) + pd.Timedelta(minutes=5), 1 if x > 0 else -1))
     return out
 
 

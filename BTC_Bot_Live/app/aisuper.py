@@ -32,7 +32,7 @@ DEF = dict(on=True, budget_usd_month=2.0, weekly=True, week_day=6, events=True, 
            review_effort='high', ask_effort='medium', fallbacks=True, batch=True, timeout_s=300,
            tools=True, tool_rounds=6, triage=True, triage_max_per_day=1)      # V0.07: the supervisor's tools, the log triage
 
-SYSTEM = """You are the supervisor of a small Bitcoin spot trading bot (CEX.IO, BTC-USD, a small account: its value now is capital.equity in the dossier; the exchange minimum order is about $13; maker fee measured 0%, taker 0.25%).
+SYSTEM = """You are the supervisor of a small Bitcoin spot trading bot (CEX.IO, BTC-USD, a small account: its value now is capital.equity in the dossier, and capital.mode says whether that is real money (live) or paper; when capital.equity is missing or null the value is not known: say so and do not take it for zero; the exchange minimum order is about $13; maker fee measured 0%, taker 0.25%).
 The bot's core follows a frozen strategy, V7 (an on-chain and trend exposure target with a range buy), and judges every other idea forward against it in a loop.
 Its own pre-registered research found: no edge in predicting direction (price, volatility, positioning, sentiment all failed out of sample); the size of tomorrow's move is predictable (HAR, passed the vault at t=5.59) and is used for context only; execution is close to optimal; deposits and staying above the ~$52 cliff matter more than any rule; the loop needs a very high information ratio to promote anything honestly, so most families stay in shadow.
 You read a dossier the engine built from its own records. You have no authority over money: nothing you write is applied. A proposal becomes a hypothesis in the trials register and waits for a pre-registered test.
@@ -143,6 +143,7 @@ class Supervisor:
             self.st.setdefault(k, json.loads(json.dumps(v)))
         self.cfg.update({k: v for k, v in (self.st.get('cfg_set') or {}).items() if k in DEF})      # V0.07: what the user set on the AI page outlives a restart
         self.tool_fn = None            # V0.07: set by the engine (engine.aisuper_tool); None = the dossier only
+        self.cut = lambda t, n: str(t)[:n]          # V0.11 second fix round FIND (S2D-D7): set by the engine (Privacy.cut)
 
     # ---- the plumbing
     def save(self):
@@ -252,7 +253,7 @@ class Supervisor:
                 if why:
                     res.append({'type': 'tool_result', 'tool_use_id': b.id, 'is_error': True, 'content': json.dumps({'INVALID_JSON': getattr(b, 'input', None), 'why': why}, ensure_ascii=False, default=str)}); continue
                 try: out = self.tool_fn(b.name, dict(b.input)); err = False
-                except Exception as e: out = {'error': type(e).__name__ + ': ' + str(e)[:200]}; err = True
+                except Exception as e: out = {'error': type(e).__name__ + ': ' + self.cut(e, 200)}; err = True
                 s = json.dumps(out, ensure_ascii=False, default=str)
                 if len(s) > 7000: s = s[:7000] + '…(קוצר)'
                 used.append(dict(name=b.name, input=dict(b.input), chars=len(s), error=err or None))

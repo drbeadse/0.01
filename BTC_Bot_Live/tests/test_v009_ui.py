@@ -264,6 +264,11 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
         await sleep(400); const c = { id, answer: ans, modal, reason, reason_boxes_left: await page.locator('div.c:has(textarea)').count(), dialogs: R.dialogs.slice(d0).map(d => d.text), posts: R.posts.slice(n0).map(p => ({ url: p.url, body: p.body, status: p.status, json: p.json })) };
         R.clicks.push(c); return c;
       }
+      // FINA fix round: the page asks for the table again 0.3 s after an answer, and this file read the row after a fixed 0.4 s. On a busy machine the
+      // new table was not there yet: the harvest row was read as before the click (one run of ten failed), and the second button of a toggle was
+      // skipped without a word. redrawn() waits for the table whose request started after the last answer (the page drops the older ones: CLK in load)
+      await page.evaluate(() => { const d = draw; draw = function (J) { d(J); window.__drew = CLK; }; });
+      const redrawn = () => waitFor(() => page.evaluate(() => window.__drew === CLK), 20000), not_redrawn = [];
       const rows = () => page.evaluate(() => [...document.querySelectorAll('#groups tbody tr')].map(tr => ({ label: (tr.children[0].querySelector('b') || {}).textContent, state: tr.children[1].textContent, btns: [...tr.children[2].querySelectorAll('button')].map(b => b.textContent) })).filter(r => r.label));
       const rowBtn = (label, text) => page.locator('#groups tbody tr', { has: page.locator('td:nth-child(1) b', { hasText: new RegExp('^' + esc(label) + '$') }) }).locator('td:nth-child(3) button', { hasText: new RegExp('^' + esc(text) + '$') });
       const rowOf = async label => (await rows()).find(r => r.label === label);
@@ -275,7 +280,7 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
           const cur = await rowOf(r.label); if (!cur) break;
           for (const b of cur.btns) {
             if (done.has(b)) continue; done.add(b); n++;
-            const c = await press(r.label + ' / ' + b, rowBtn(r.label, b));
+            const c = await press(r.label + ' / ' + b, rowBtn(r.label, b)); if (!await redrawn()) not_redrawn.push(r.label + ' / ' + b);
             const row = await rowOf(r.label); c.row_after = row && row.state;
             const shown = c.answer && c.answer.text;
             check(`control: "${b}" in the row "${r.label}" gets an answer the page shows`, shown && (shown.includes(r.label) || /^בוטל/.test(shown)), c);
@@ -309,6 +314,7 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
         }
       }
       check('control: the row buttons were found and pressed', n >= 12, R0);
+      check('control: after every answer the page draws the table again with the state after it', n && !not_redrawn.length, not_redrawn);
       const ai = R.clicks.find(c => c.id === 'סמכות למוח AI / הפעל');
       check('control: "הפעל" for the AI authority says at once why it cannot be given now (not a promotion candidate); no approval asked, nothing queued (V0.09: "takes effect in 24 h", then failed)',
             ai && ai.answer && /מועמד לקידום/.test(ai.answer.text) && /bad/.test(ai.answer.cls) && !ai.dialogs.length && !ai.posts.length, ai);

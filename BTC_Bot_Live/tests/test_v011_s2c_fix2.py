@@ -378,9 +378,9 @@ def x_cap():
             SC.step(b, sim, dt=20., plan=P(has, tw))
             if at is None and b.st['experiment']['state'] == 'off': at = round(sim.t - t0)
         return dict(before=round(a, 5), left=round(b.st['core']['btc'], 5), state=b.st['experiment']['state'], at=at)
-    R = {(h, e): go(h, e) for h in (True, False) for e in ('shadow', 'on')}; N = go(False, tw=False); O = go(False, sf=dict(exp_end_v7ns=False))
+    R = {(h, e): go(h, e) for h in (True, False) for e in ('shadow', 'on')}; N = go(False, tw=False); O = go(False, sf=dict(exp_end_v7ns=False)); NO = go(False, 'on', tw=False)
     check('X5. an experiment on 400$ of an account that lost 35% of them (its cap is 20%): it ends in the next step and its BTC is sold, with the experiment in the plan and also when the plan carries none (its rule failed); until this fix the core kept it', all(v['before'] == .008 and v['left'] == 0. and v['state'] == 'off' and v['at'] <= 40 for v in R.values()), R)
-    check('X6. ...and when the plan has no target of V7 either (a start in a new folder); with the switch off (live.safety.exp_end_v7ns) it stays, as before', N['left'] == 0. and N['state'] == 'off' and O['left'] == .008 and O['state'] == 'on', (N, O))
+    check('X6. ...and when the plan has no target of V7 either (a start in a new folder), with the envelope on too (until the last checks\' fix it was marked ended there and its BTC was not sold until a plan came); with the switch off (live.safety.exp_end_v7ns) it stays, as before', all(v['left'] == 0. and v['state'] == 'off' and v['at'] <= 40 for v in (N, NO)) and O['left'] == .008 and O['state'] == 'on', (N, NO, O))
 
 
 # ================================================================ C. the control page: the answer is in the row in the same moment (the extra item)

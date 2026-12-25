@@ -1,5 +1,5 @@
 """V0.06 package 3 (execution): the lifecycle record of every order, the markouts and the week's cost report, the replay venue (a queue,
-not a touch), the harvest's buy-and-cancel loop of 8-9.12 reproduced on it with the fix off and gone with it on, and the shadow quote."""
+not a touch), the harvest's buy-and-cancel loop reproduced on it with the fix off and gone with it on, and the shadow quote."""
 import os, sys, json, gzip, time, tempfile
 here = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(here, '..', 'app'); sys.path.insert(0, here); sys.path.insert(0, APP)
 from hx993 import *
@@ -61,25 +61,25 @@ o4 = v2.place('blco4', 'buy', 'Limit', .8, 70001.)
 check('3e. a crossing order fills at the touch up to the size shown, the rest one tick deeper', o4['status'] == 'filled' and v2.ords['blco4']['avg'] > 70001., v2.ords['blco4'])
 
 # ---- 4. the harvest's buy-and-cancel loop: the fix off reproduces it, the fix on removes it
-EXP = [47069.35, 47109.60, 47118.90, 47128.30, 47149.25, 47137.65, 47110.80, 47155.15, 47143.90, 47119.35, 47129.00, 47151.10,
-       47162.45, 47200.95, 47117.65, 47134.00, 47161.35, 47159.10, 47139.70, 47112.55, 47147.30, 47166.20, 47295.55]
+# (the budget, the minimum and the prices are made up: they put the price on the border between two numbers of lots)
+EXP = [round(300. / (5 * 1.02 * .0009) * (1 + b_ / 1e4), 2) for b_ in (-7, 2, -4, 6, -1, 9, -8, 3, -5, 1, 11, -3, 5, -10, 4, -2, 8, -6, 7, -9, 12, -11, 10, 24)]
 def replay_harvest(**safety):
     h = tempfile.mkdtemp(); os.makedirs(h + '/state', exist_ok=True); HOMES.append(h); t0_ = 1_800_000_000.
     bk = [(t0_ + 30 * i, p - 2., p + 2., .2, .2) for i, p in enumerate(EXP * 12)]
-    lim = LB.Limits({'baseMin': '0.00026', 'quoteMin': '10', 'baseLotSize': '0.00000001', 'pricePrecision': 1, 'basePrecision': 8})
-    v_ = RV.ReplayVenue(bk, [], limits=lim, fm=0., bal={'USD': 60., 'BTC': 0.}, t0=t0_)
+    lim = LB.Limits({'baseMin': '0.0009', 'quoteMin': '10', 'baseLotSize': '0.00000001', 'pricePrecision': 1, 'basePrecision': 8})
+    v_ = RV.ReplayVenue(bk, [], limits=lim, fm=0., bal={'USD': 330., 'BTC': 0.}, t0=t0_)
     c = dict(poll_sec=1, sleeves=dict(core=False, bid=False, swing=False, lab=False)); c['safety'] = dict(safety, kill_switch=False)
     bot = LB.LiveBot(h, cfg=c, clock=lambda: v_.now, sim_quote=v_._quote, log=lambda *a: None); bot.curves = None; bot.venue = v_
-    bot.st.update(mode='live', started_at=t0_, start_equity=60., start_price=EXP[0], flows_v80=True)
+    bot.st.update(mode='live', started_at=t0_, start_equity=330., start_price=EXP[0], flows_v80=True)
     pl = dict(t='x', px=EXP[0], harvest=dict(vol=.02, gate=True, k=1., m=2., widen=1.), short=dict(window=False)); bot.set_plan(pl)
     bot.step()                                           # a first step reads the balances (the harvest's budget is checked against free dollars)
-    bot.set_harvest(depth=3); bot.set_harvest(budget=50.); r_ = bot.set_harvest(mode='real', confirm=LB.HV_CONFIRM); assert r_.get('ok'), r_
+    bot.set_harvest(depth=3); bot.set_harvest(budget=300.); r_ = bot.set_harvest(mode='real', confirm=LB.HV_CONFIRM); assert r_.get('ok'), r_
     while v_.now < bk[-1][0]:
         v_.step(v_.now + 30); pl['px'] = v_._quote()['last']; bot.set_plan(pl); bot.px_live = (pl['px'], v_.now); bot._bal_t = 0; bot.step()
     return [c_ for _, c_ in v_.cancels if c_.startswith('blha')], v_, bot
 c_off, v_off, b_off = replay_harvest(hv_n_sticky=False, hv_cap_keep=False)
 c_on, v_on, b_on = replay_harvest()
-check('4a. on the replay venue the old rule cancels the harvest\'s buys again and again (found in the real account)', len(c_off) >= 20, (len(c_off), len(v_off.placed), [e['text'] for e in b_off.st['events'][-6:]]))
+check('4a. on the replay venue the old rule cancels the harvest\'s buys again and again', len(c_off) >= 20, (len(c_off), len(v_off.placed), [e['text'] for e in b_off.st['events'][-6:]]))
 check('4b. with the fix (sticky lot count, keep at the cap) not one is cancelled', len(c_on) == 0, len(c_on))
 
 # ---- 5. the quote policy

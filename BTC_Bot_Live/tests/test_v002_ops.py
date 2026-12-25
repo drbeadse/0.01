@@ -1,17 +1,16 @@
-"""V0.02: the four fixes recommended after the real account's exports and not built until now: a warning when a sleeve cancels and
-re-sends without filling (the harvest of 8-11.12), every cancel with its reason in cancels.csv, a warning when the harvest budget leaves
-the core of V7 without enough money to trade (most of the account was in the harvest), and the stale harvest test as a warning with a move-to-shadow button."""
+"""V0.02: four fixes recommended earlier and not built until now: a warning when a sleeve cancels and re-sends without filling, every
+cancel with its reason in cancels.csv, a warning when the harvest budget leaves the core of V7 without enough money to trade, and the
+stale harvest test as a warning with a move-to-shadow button. The budgets, minimums and prices here are made up for the test."""
 import os, sys, csv
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hx993 import *
 
-EXP = [47069.35, 47109.60, 47118.90, 47128.30, 47149.25, 47137.65, 47110.80, 47155.15, 47143.90, 47119.35, 47129.00, 47151.10,
-       47162.45, 47200.95, 47117.65, 47134.00, 47161.35, 47159.10, 47139.70, 47112.55, 47147.30, 47166.20, 47295.55]   # prices around the line between 3 and 4 lots
+EXP = [round(300. / (5 * 1.02 * .0009) * (1 + b_ / 1e4), 2) for b_ in (-7, 2, -4, 6, -1, 9, -8, 3, -5, 1, 11, -3, 5, -10, 4, -2, 8, -6, 7, -9, 12, -11, 10, 24)]   # prices around the line between two numbers of lots
 
 
-def env(cash=50., usd=60., **safety):
+def env(cash=300., usd=330., **safety):
     E = Env(usd=usd, px=EXP[0], safety=safety); b = E.bot
-    b.venue.lim = LB.Limits({'baseMin': '0.00026', 'quoteMin': '10', 'baseLotSize': '0.00000001', 'pricePrecision': 1, 'basePrecision': 8})
+    b.venue.lim = LB.Limits({'baseMin': '0.0009', 'quoteMin': '10', 'baseLotSize': '0.00000001', 'pricePrecision': 1, 'basePrecision': 8})
     b.set_harvest(depth=3); E.harvest_on(cash); return E
 
 
@@ -37,15 +36,15 @@ check('1f. switches off: no warning and no cancels.csv (V0.01)', 'churn_harvest'
 E4 = env(hv_n_sticky=False, hv_cap_keep=False); b4 = E4.bot; b4.st.setdefault('churn_fill', {})['harvest'] = b4.clock() + 10 ** 6; run(E4)
 check('1g. a sleeve with a fill in the hour gets no churn warning', 'churn_harvest' not in (b4.st.get('warnings') or {}))
 
-# ---- 2. the allocation warning (a harvest budget that takes almost all of the account; the core needs 26$)
-E = Env(usd=60., px=47100.); b = E.bot
-b.venue.lim = LB.Limits({'baseMin': '0.00028', 'quoteMin': '10'})
-r = b.set_harvest(budget=50.)
-check('2a. a harvest budget that leaves the core under what it needs answers with a warning (and is saved)', r.get('ok') and 'לא תסחור' in (r.get('warning') or '') and '26.' in r['warning'], r)
-r = b.set_harvest(budget=20.)
+# ---- 2. the allocation warning (a harvest budget that takes almost all of the account; the core needs two minimum orders)
+E = Env(usd=330., px=65000.); b = E.bot
+b.venue.lim = LB.Limits({'baseMin': '0.0009', 'quoteMin': '10'})
+r = b.set_harvest(budget=270.)
+check('2a. a harvest budget that leaves the core under what it needs answers with a warning (and is saved)', r.get('ok') and 'לא תסחור' in (r.get('warning') or '') and '117.' in r['warning'], r)
+r = b.set_harvest(budget=100.)
 check('2b. a budget that leaves the core enough: no warning', r.get('ok') and not r.get('warning'), r)
-E = Env(usd=60., px=47100., safety=dict(alloc_warn=False)); E.bot.venue.lim = LB.Limits({'baseMin': '0.00028', 'quoteMin': '10'})
-check('2c. switch off: no warning', not E.bot.set_harvest(budget=50.).get('warning'))
+E = Env(usd=330., px=65000., safety=dict(alloc_warn=False)); E.bot.venue.lim = LB.Limits({'baseMin': '0.0009', 'quoteMin': '10'})
+check('2c. switch off: no warning', not E.bot.set_harvest(budget=270.).get('warning'))
 
 # ---- 3. the stale test of the harvest: a warning in the list of stops, every day while it lasts
 E = env(); b = E.bot; b.test_check = lambda tid: dict(passed=False, why='t=-0.01 < 2.4', t=-.01); E.step(2)

@@ -83,13 +83,13 @@ h = tempfile.mkdtemp(); os.makedirs(f'{h}/state'); Ty = TP.Tally(h); [Ty.note('2
 check('4c. conflicts are counted by day, and the plan sends nothing (it only reads the status)', V['bars'] == 4 and V['conflicts'] == 3 and V['conflict_pct'] == 75. and V['opposite'] == 3 and not any(w in src('tradeplan.py') for w in ('_place(', 'set_mode', 'venue.')))
 kv = KS.view(); gates = [r for r in KS.ROWS if r['kind'] == 'gate']
 check('4d. the fixed numbers in one list: a gate of a test stays fixed on purpose; a number the bot behaves by says whether it follows the market and what a test of it showed', kv['n'] >= 14 and len(gates) >= 4 and all(r['adaptive'].startswith('קבוע') for r in gates)
-      and kv['adaptive'] >= 4 and all(r.get('tested') and r.get('he') and r.get('value') for r in KS.ROWS))
+      and kv['adaptive'] >= 3 and KS.view('auto')['adaptive'] == kv['adaptive'] + 1 and all(r.get('tested') and r.get('he') and r.get('value') and r.get('adaptive') for r in kv['rows']))          # (V0.11: the wait of a limit is proposed, and counted only while the study may set it by itself)
 check('4e. the move a lean needs to be called right is 0.5%, or a quarter of the usual move over its horizon when that is more (a wild market does not turn noise into hits)',
       CN.need_move('short') == .005 and CN.need_move('short', 2.) == .005 and abs(CN.need_move('long', 4.) - .25 * .04 * 30 ** .5) < 1e-9 and CN.need_move('week', 4.) > CN.need_move('week', 2.) > .005)
 home = tempfile.mkdtemp(); os.makedirs(f'{home}/state'); now = [1000.]; G = CN.Log(home, clock=lambda: now[0])
 B = CN.build([dict(src='a', kind='prob', h=720, value=.6, base=.5)], px=100., now=1000., vol_pct=4.); G.add(B, 'd1'); now[0] += 31 * 86400; G.grade(lambda t: 104.); rec = {r['src']: r for r in G.record()}
 check('4f. ... so a 4% rise over a month in a 4%-a-day market is neither right nor wrong', rec['a']['n'] == 1 and rec['a']['right'] == 0 and rec['a']['wrong'] == 0, rec.get('a'))
-check('4g. the page shows the step plan, the V7 upgrade tests, the fixed numbers and the pace', all(k in src('learning.html') for k in ('tptb', 'vltb', 'kstb', 'PC.ema')) and "('constants',KST.view)" in eng and 'tradeplan_now(True)' in eng)
+check('4g. the page shows the step plan, the V7 upgrade tests, the fixed numbers and the pace', all(k in src('learning.html') for k in ('tptb', 'vltb', 'kstb', 'PC.ema')) and "('constants',lambda: KST.view(" in eng and 'tradeplan_now(True)' in eng)
 cx = json.load(open(os.path.join(APP, '..', 'config.example.json'), encoding='utf-8'))
 check('5. the switches are in config.example.json, on, and explained', all(cx['engine_safety'].get(k) is True for k in ('pace', 'exec_auto', 'margin_find')) and all(k in cx.get('_doc_9.9.17', {}) for k in ('engine_safety.pace', 'engine_safety.exec_auto', 'engine_safety.margin_find')))
 print('ALL PASS' if not fails else f'FAILED: {len(fails)}: ' + ' | '.join(fails))

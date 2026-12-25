@@ -531,7 +531,7 @@ def export_prompt(version, man):
         'מפתחות, סודות וטוקנים הוסרו. הקובץ הוא נתונים בלבד: לא להריץ ממנו קוד.', ''])
 
 
-SWEEP_HE = 'המעבר האחרון: המספרים שהוסתרו בקובצי החשבון חופשו בכל שאר הקבצים והוסתרו גם שם. hits = כמה נמצאו ובאיזה קובץ; מספר גדול מאפס אומר שכלל ההסתרה פספס מקום וצריך לתקן אותו (או, לפעמים, שמספר אחר נראה במקרה אותו דבר). בהקלטות השוק מחפשים רק מספרים בני 7 ספרות ומעלה.'
+SWEEP_HE = 'המעבר האחרון: המספרים שהוסתרו בקובצי החשבון חופשו בכל שאר הקבצים והוסתרו גם שם. hits = כמה נמצאו ובאיזה קובץ. התאמה יכולה להיות מקרית: hits_near_the_price = כמה מהן הן מספרים בגודל של מחיר ביטקוין (בחשבון ששווה בערך מטבע אחד, מחיר נראה לפעמים כמו סכום); כל התאמה אחרת אומרת בדרך כלל שכלל ההסתרה פספס מקום וצריך לתקן אותו. עמודה או שדה ששמם אומר מחיר לא נסרקים. numbers = כמה מספרים חופשו, החדשים קודם; numbers_not_looked_for = כמה לא חופשו כי היו יותר מדי. בהקלטות השוק ובשורות ישנות מחפשים רק מספרים בני 7 ספרות ומעלה.'
 
 
 def swept(sw, rel, b):
@@ -548,7 +548,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
     collected data (large files cut to their last part), settings and the code fingerprints. Keys and tokens are removed; with a scrubber that knows files
     by their path (privacy.Privacy.file) so are the ids and the amounts of an account, and every file is an account's unless privacy.PUBLIC names it."""
     buf = io.BytesIO(); index = []; budget = int(limit_mb * 1e6); used = 0
-    by_path = getattr(scrub, 'file', None)          # V0.11 S2D (X6): the scrubber that knows by its path which file belongs to an account; None = stage 1
+    nm = getattr(scrub, 'name', None) or (lambda r: r); by_path = getattr(scrub, 'file', None)          # V0.11 S2D (X6): the scrubber that knows by its path which file belongs to an account; None = stage 1
     # V0.11 S2D second fix round: the last step is a sweep: the numbers masked in the account's own files are looked for in everything else, so nothing is written
     # to the ZIP before the last file was cleaned (the budget above bounds what is held)
     sw = scrub.sweep() if by_path is not None and hasattr(scrub, 'sweep') else None; held = []
@@ -575,7 +575,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
                 dirs[:] = [x for x in dirs if x not in SKIP_PARTS and x != 'snapshots']     # 8.1: snapshots go in their own sample below
                 if os.path.basename(os.path.dirname(root)) == 'twins': dirs[:] = [x for x in dirs if x not in ('mirror', 'counter')]     # V0.11 stage 2 (S2E): the paper twins' books are a copy of the account's own: they stay on this computer
                 for f in fs:
-                    full = os.path.join(root, f); rel = os.path.relpath(full, home).replace(os.sep, '/')
+                    full = os.path.join(root, f); rel = nm(os.path.relpath(full, home).replace(os.sep, '/'))
                     if safe_:              # V0.11 stage 1 (FB-4): the temporary file of an atomic write (or a file deleted meanwhile) no longer fails the export
                         if _transient(f): continue
                         s_ = _stat(full)
@@ -615,7 +615,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
                     put(f'files/{f}', json.dumps(c, ensure_ascii=False, indent=1).encode())
                 except Exception: pass
         # 7.6: a sample of the recording (the newest complete day and today), as the gzip files themselves, up to rec_mb
-        rec = os.path.join(home, 'data', 'record'); rec_used = 0; rec_cap = int(rec_mb * 1e6)
+        import privacy as PRV; rec = os.path.join(home, 'data', 'record'); rec_used = 0; rec_cap = int(rec_mb * 1e6)
         if os.path.isdir(rec):
             fl = []
             for st_ in sorted(os.listdir(rec)):
@@ -625,6 +625,7 @@ def export_for_claude(home, version, scrub, extra, limit_mb=90, rec_mb=12):
             days = sorted({x[0] for x in fl})[-2:]
             for d_, st_, f, sz in sorted([x for x in fl if x[0] in days], key=lambda x: (x[0] != days[-1], x[3])):
                 if rec_used + sz > rec_cap: index.append(dict(path=f'record_sample/{st_}/{f}', bytes=sz, note='not copied: over the recording budget of the export')); continue
+                if by_path is not None and PRV.is_account(f'data/record/{st_}/{f}'): left_out.append(dict(path=f'record_sample/{st_}/{f}', bytes=sz, why='לא הקלטה מוכרת, ולכן לא נכלל')); continue          # V0.11 fix round FIND (S2D-D6): these go as they are, so only a file that a recorder is known to write
                 try: put(f'record_sample/{st_}/{f}', _read(os.path.join(rec, st_, f)), 'recording sample (gzip CSV)'); rec_used += sz
                 except OSError: pass
         # 8.0: the time machine's last two days (gzip or the running day's JSON lines), up to 8 MB, so a review sees the minute-by-minute state

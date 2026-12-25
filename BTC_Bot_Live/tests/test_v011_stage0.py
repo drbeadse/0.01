@@ -543,6 +543,10 @@ def s10():
     check('S0-10g. a lost sale never holds its sleeve (an exit is never blocked), and a lost buy holds for lost_hold_h hours only',
           not hb_._lost_wait(dict(side='sell', lost=True, lost_t=clock())) and bot1()._lost_wait(dict(side='buy', lost=True, lost_t=clock() - 3600))
           and not bot1()._lost_wait(dict(side='buy', lost=True, lost_t=clock() - 2.1 * 3600)))
+    def late_(sw=None):          # (_late_home of stage 2 asks for the same with live.safety.late_fill_book on; this one holds without it)
+        mreset(); b_ = bot1(safety=sw); live1(b_); b_.st['core']['pending'] = False; b_._late_fill(dict(cid='blco100000000000012', sleeve='core', side='buy', qty=0.0003, filled=0.0003), 0.); return b_.st['core']['pending']
+    b0_, ln_, lf_ = b_, late_(), late_(dict(lost_hold=False)); b_ = b0_
+    check('S0-10d2. a late fill of a lost core buy asks the core to trade back by itself, whatever live.safety.late_fill_book says; live.safety.lost_hold off: V0.10, it does not', ln_ is True and lf_ is False, (ln_, lf_))
     check('S0-10d. not shown for 24 hours: still looked up (late_watch), kept in the books past 3 days, and its fill shown on day 4 is booked; the core is asked to trade back to its target '
           '(V0.10: the search stopped at 24 hours, the order was deleted on day 3 and the BTC never booked)',
           lw_ and kept_ and fnd_ and abs(b_.st['core']['btc'] - 0.0003) < 1e-9 and b_.st['core'].get('pending') and len(jrows(b_, H_['cid'])) == 1, (lw_, kept_, fnd_, o_.get('status'), b_.st['core'], len(jrows(b_, H_['cid']))))
@@ -1080,7 +1084,7 @@ def b2x_3():
     ll_ = {}
     for on_ in (True, False):
         CLK[0] = (int(CLK[0] // 86400) + 1) * 86400 + 60.          # (just after midnight UTC: the bound is per day, and a run that crossed midnight counted two days' refusals)
-        b_ = bid_exit2(safety=None if on_ else dict(daycap_sell_rejects=False), btc=0.0002); n0_ = len(NOTES); d_ = b_._count_today()
+        b_ = bid_exit2(safety=dict(exit_backoff=False) if on_ else dict(daycap_sell_rejects=False, exit_backoff=False), btc=0.0002); n0_ = len(NOTES); d_ = b_._count_today()
         for _ in range(60): steps1(b_, 1, dt=30.)
         so_ = bisells(); ll_[on_] = dict(rej=sum(1 for x_ in so_ if x_[1] == 'REJECTED'), pushes=len(NOTES) - n0_, rs=b_.st.get('rej_sells'))
     check('B2x-3c. a range-buy exit the exchange refuses every time, 30 minutes of steps: at most 30 refused sells, then it waits for midnight (switch off, B2: more than 30, on to 90 a day)',
@@ -3812,7 +3816,7 @@ CP9 = {
     ('engine.py', '_gov_ai_apply', 'set_authority'): 'ai_authority click + governance ai_authority',
     ('engine.py', 'gov_tick', 'set_authority'): 'ai_authority click + governance (engine_safety.gov_ai_atomic off)',
     ('engine.py', 'exp_', 'set_experiment'): 'auth_routes, the authority\'s experiment route: only an approved proposal (S0-21)',
-    ('engine.py', 'gates_', 'set_core_mode'): "auth_routes, the authority's core-mode route: 'conservative' lowers; 'experiment' needs an experiment on",
+    ('engine.py', 'mode_', 'set_core_mode'): "auth_routes, the authority's core-mode route: 'conservative' lowers; 'experiment' needs an experiment on; a request that he ended meanwhile sets nothing (gov_still, S2E-E1)",
     ('engine.py', 'authority_approve', 'set_authority'): 'ai_authority click (governance off)',
     ('engine.py', 'do_POST', 'set_mode'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_stage'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'promote'): 'the HTTP routes (RT9)',
     ('engine.py', 'do_POST', 'approve'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_envelope'): 'the HTTP routes (RT9)', ('engine.py', 'do_POST', 'set_autonomy'): 'the HTTP routes (RT9)',

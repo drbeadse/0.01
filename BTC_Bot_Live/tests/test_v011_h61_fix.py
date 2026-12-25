@@ -208,7 +208,7 @@ def f4_gates():
     S4 = G(b4)['episode']['skipped']
     check('F4d. a promoted measured minimum target (target_real): the twin\'s lot is sent with it, as the real buy would be (68,600 x 1.08)',
           len(S4) == 1 and near(S4[0]['tp'], 68600. * 1.08, .05), S4)
-    L = HV.Ladder(cash=50., fee=0.); fn = lambda p: .00026 * p; p_ = 47134. * 1.004
+    L = HV.Ladder(cash=300., fee=0.); fn = lambda p: .0009 * p; p_ = 300. / (5 * 1.02 * .0009) * 1.004
     n0 = L.n_allowed(p_, fn(p_)); a = HVG.n_sticky(L, p_, fn, keep=n0 + 1); b_ = HVG.n_sticky(L, p_, fn, keep=None); c_ = HVG.n_sticky(L, p_, fn, keep=n0 + 1, on=False)
     check('F4e. N as the real ladder keeps it (hv_n_sticky): the kept N while it is allowed within 0.5% of the price, the rule\'s N otherwise or when '
           'the switch is off; the executor keeps the twin\'s own', a == (n0 + 1, n0 + 1) and b_ == (n0, n0) and c_ == (n0, None) and G(b)['episode'].get('n_keep') is not None, (n0, a, b_, c_))

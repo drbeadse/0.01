@@ -16,7 +16,7 @@ class AIStub:
 def world(route_ok=False, t=-2.11, limits=dict(expand_auto=True)):
     # V0.11 (S0-21): sections 1-5 are V0.02's authority that raises by itself (expand_auto True = engine_safety.authority_reduce_only off,
     # V0.10 exactly); section 6 is the default since V0.11 (limits=None: it lowers risk by itself, a raise is a proposal you approve)
-    E = Env(usd=60., px=47100.); b = E.bot; E.harvest_on(50.); E.step(3)
+    E = Env(usd=120., px=65000.); b = E.bot; E.harvest_on(91.); E.step(3)
     L = LP.Loop(E.home, log=lambda *a: None, notify=lambda t: None, clock=E.clock)
     L.st['verdicts']['hv_shadow'] = dict(verdict='אוסף נתונים', route='harvest', start=dict(t=t, days=364))
     L.route_check = lambda route: dict(ok=route_ok, why=None if route_ok else 't=-0.01 < 2.4')
@@ -27,16 +27,16 @@ def world(route_ok=False, t=-2.11, limits=dict(expand_auto=True)):
 
 def days(A, b, L, ls, n, start=1, ratio=1., aib=None):
     out = []
-    for i in range(n): out += A.daily({'main': b}, f'2026-12-{start + i:02d}', ratio=ratio, equity=60., lessons=ls, aib=aib, route_ok=L._route_ok)
+    for i in range(n): out += A.daily({'main': b}, f'2026-12-{start + i:02d}', ratio=ratio, equity=120., lessons=ls, aib=aib, route_ok=L._route_ok)
     return out
 
 
 # ---- 1. the click
 E, b, L, ls, A, msgs = world()
-r = A.set(True, equity=60., lessons=ls)
+r = A.set(True, equity=120., lessons=ls)
 Ev = L.st['envelope']
 check('1a. one click: the envelope is the whole account, 20% drawdown, 5% a day; the ladder at level 2; the lessons in mode a',
-      r['ok'] and Ev['on'] and Ev['total_usd'] == 60. and Ev['per_family_usd'] == 60. and Ev['max_dd_pct'] == 20. and abs(Ev['max_day_loss_usd'] - 3.) < 1e-9 and L.level() == 2 and ls.st['mode'] == 'a', (r, Ev, L.level(), ls.st['mode']))
+      r['ok'] and Ev['on'] and Ev['total_usd'] == 120. and Ev['per_family_usd'] == 120. and Ev['max_dd_pct'] == 20. and abs(Ev['max_day_loss_usd'] - 6.) < 1e-9 and L.level() == 2 and ls.st['mode'] == 'a', (r, Ev, L.level(), ls.st['mode']))
 check('1b. it says what it may do, in a message', msgs and 'הסמכות פעילה' in msgs[-1])
 check('1c. without it, the authority cannot set the lesson mode or promote', LSN.Loop(E.home).set_mode('a', by='authority').get('ok') is False)
 
@@ -48,11 +48,11 @@ h = b.st['harvest']
 check('2b. day 3: paused (lots keep their sells), the free cash taken off its budget, the core sized again', h['mode'] == 'paused' and float(h['real']['budget_in']) < before
       and b.st['core'].get('pending') and L.st['loop_paused'].get('main') == '2026-12-03' and any(a['action'] == 'demote' and a['done'] for a in acts), (h['mode'], before, h['real'].get('budget_in'), acts))
 check('2c. it is in the loop\'s decisions and was sent to you', any(d.get('family') == 'authority' and d.get('action') == 'demote' for d in L.st['decisions']) and any('הושהה' in m for m in msgs))
-E2, b2, L2, ls2, A2, _ = world(); A2.set(True, equity=60., lessons=ls2); days(A2, b2, L2, ls2, 2)
+E2, b2, L2, ls2, A2, _ = world(); A2.set(True, equity=120., lessons=ls2); days(A2, b2, L2, ls2, 2)
 L2.route_check = lambda route: dict(ok=True); days(A2, b2, L2, ls2, 1, start=3)
 L2.route_check = lambda route: dict(ok=False, why='x'); days(A2, b2, L2, ls2, 2, start=4)
 check('2d. a day on which the test holds again resets the count (no pause after 4 days with a break)', b2.st['harvest']['mode'] == 'real' and A2.A['strikes']['main'] == 2, (b2.st['harvest']['mode'], A2.A['strikes']))
-E3, b3, L3, ls3, A3, _ = world(t=.5); A3.set(True, equity=60., lessons=ls3); days(A3, b3, L3, ls3, 5)
+E3, b3, L3, ls3, A3, _ = world(t=.5); A3.set(True, equity=120., lessons=ls3); days(A3, b3, L3, ls3, 5)
 check('2e. a harvest whose test fails but that stands ahead of V7 (t>0) is not paused', b3.st['harvest']['mode'] == 'real')
 E4, b4, L4, ls4, A4, _ = world(); days(A4, b4, L4, ls4, 5)
 check('2f. authority off: nothing happens, ever', b4.st['harvest']['mode'] == 'real' and not L4.st.get('decisions'))
@@ -68,13 +68,13 @@ L6 = LSN.Loop(E.home); L6.st['lessons']['Lz'] = dict(L5['Lx'], id='Lz', status='
 check('3c. without the authority on, by="authority" is refused (only the user\'s click)', L6.promote('Lz', by='authority').get('ok') is False)
 
 # ---- 4. the freeze
-E7, b7, L7, ls7, A7, m7 = world(); A7.set(True, equity=60., lessons=ls7)
+E7, b7, L7, ls7, A7, m7 = world(); A7.set(True, equity=120., lessons=ls7)
 days(A7, b7, L7, ls7, 1, ratio=1.); days(A7, b7, L7, ls7, 1, start=2, ratio=1.05); acts = days(A7, b7, L7, ls7, 1, start=3, ratio=.83)
 check('4a. 21% under the peak: frozen, no raise (the ladder down to 0), a message', A7.A.get('frozen') and L7.level() == 1 and any('קפואה' in m for m in m7), (A7.A.get('frozen'), L7.level()))
 ls7.st['lessons']['Lq'] = dict(L5['Lx'], id='Lq', status='ready'); ai7 = AIStub(); L7.st['verdicts']['ai'] = dict(verdict='מועמד לקידום'); days(A7, b7, L7, ls7, 1, start=4, ratio=.83, aib=ai7)
 check('4b. frozen: no promotion and no AI authority', ls7.st['lessons']['Lq']['status'] == 'ready' and not ai7.st['authority']['on'])
 check('4c. frozen: lowering still goes on (the harvest paused on its 3rd day)', b7.st['harvest']['mode'] == 'paused', b7.st['harvest']['mode'])
-E8, b8, L8, ls8, A8, _ = world(); A8.set(True, equity=60., lessons=ls8); days(A8, b8, L8, ls8, 1, ratio=1.); days(A8, b8, L8, ls8, 1, start=2, ratio=.94)
+E8, b8, L8, ls8, A8, _ = world(); A8.set(True, equity=120., lessons=ls8); days(A8, b8, L8, ls8, 1, ratio=1.); days(A8, b8, L8, ls8, 1, start=2, ratio=.94)
 check('4d. a 6% loss in one day freezes too', bool(A8.A.get('frozen')) and 'ביום' in A8.A['frozen']['why'], A8.A.get('frozen'))
 r = A7.release()
 check('4e. only your click lifts the freeze; the ladder back to level 2', r['ok'] and not A7.A.get('frozen') and L7.level() == 2)
@@ -87,7 +87,7 @@ check('5b. nothing is sold by that: the paused harvest stays paused, its lots ke
 # ---- 6. V0.11 (S0-21): the default: the authority lowers risk by itself; what raises it is a proposal you approve (through the governance
 # delay in the engine: tests/test_v011_stage0.py, B6). V0.10 turned on the AI brain's authority over the core with the AI's consent phrase it
 # supplied itself, promoted expanding lessons (a rule gate lifted) and raised the ladder to level 2, with no click and no 24 hours.
-E9, b9, L9, ls9, A9, m9 = world(limits=None); r = A9.set(True, equity=60., lessons=ls9)
+E9, b9, L9, ls9, A9, m9 = world(limits=None); r = A9.set(True, equity=120., lessons=ls9)
 check('6a. on: the envelope and the lessons in mode a, but the ladder is NOT raised to level 2 (V0.10: level 2 with the phrase it supplied); the message says raises are proposed to you',
       r['ok'] and AUT.LIMITS['expand_auto'] is False and A9.lim['expand_auto'] is False and L9.st['envelope']['on'] and L9.level() == 1 and ls9.st['mode'] == 'a' and 'תוצע לך' in m9[-1], (L9.level(), m9[-1:]))
 LT = ls9.st['lessons']; LT['L91'] = dict(L5['Lx'], id='L91', status='ready'); LT['L92'] = dict(L5['Lx'], id='L92', kind='expand', effect='gate_relax', value='event_window', sleeve='*', status='ready')
@@ -108,7 +108,7 @@ L9.st['autonomy']['level'] = 0; rr_ = A9.release()
 check('6g. lifting a freeze does not raise the ladder to level 2 (V0.10 did)', rr_['ok'] and L9.level() == 1, L9.level())
 days(A9, b9, L9, ls9, 1, start=9, aib=ai9); A9.set(False, lessons=ls9, aib=ai9)
 check('6h. turned off: its proposals go with it', 'proposals' not in A9.A and not A9.view().get('proposals'))
-E10, b10, L10, ls10, A10, _ = world(); A10.set(True, equity=60., lessons=ls10); ai10 = AIStub(); L10.st['verdicts']['ai'] = dict(verdict='מועמד לקידום'); days(A10, b10, L10, ls10, 1, start=6, aib=ai10)
+E10, b10, L10, ls10, A10, _ = world(); A10.set(True, equity=120., lessons=ls10); ai10 = AIStub(); L10.st['verdicts']['ai'] = dict(verdict='מועמד לקידום'); days(A10, b10, L10, ls10, 1, start=6, aib=ai10)
 check('6i. expand_auto True (engine_safety.authority_reduce_only off): V0.10 exactly: level 2, the AI on with the phrase it supplies, no proposals on the card',
       L10.level() == 2 and ai10.st['authority']['on'] and ai10.calls and not A10.A.get('proposals') and 'proposals' not in A10.view() and 'reduce_only' not in A10.view())
 

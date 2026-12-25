@@ -170,13 +170,16 @@ def orders_check(orders, stamp_since=None, stamp_on=True, now=None, days=ORDER_D
     return rows, miss
 
 
+cut = lambda t, n: str(t)[:n]          # V0.11 second fix round FIND (S2D-D7): set by the engine (Privacy.cut): the text of a view that failed is cleaned, then cut
+
+
 def view_state(v, reasons=True):
     """V0.11 stage 1 (FB-3): a collected view's state and its written reason. 'ok'; 'building' (a heavy view that answers from its saved
     result has none yet: the engine says so and why, it is not missing); 'error' with the error text (a timeout says how long it was given).
     reasons False: stage 0 ('error' only for a view that is nothing but an error, without its text; a building view counts as 'ok')."""
     if v is None: return None, None
-    if isinstance(v, dict) and set(v) == {'error'}: return 'error', (str(v.get('error'))[:200] if reasons else None)
-    if reasons and isinstance(v, dict) and v.get('building'): return 'building', str(v.get('why') or 'נבנית ברקע: עוד אין תוצאה שמורה')[:300]
+    if isinstance(v, dict) and set(v) == {'error'}: return 'error', (cut(v.get('error'), 200) if reasons else None)
+    if reasons and isinstance(v, dict) and v.get('building'): return 'building', cut(v.get('why') or 'נבנית ברקע: עוד אין תוצאה שמורה', 300)
     return 'ok', None
 
 

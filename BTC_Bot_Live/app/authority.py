@@ -36,7 +36,7 @@ V0.11 stage 2 (S2E fix round, O24(a)): every act of the authority on real money 
 proposals.AUTO: enforce.raise_by_owner for what can raise exposure, a budget or a variant's risk (a mixed or unknown direction counts as a
 raise), enforce.demote_by_owner for what lowers it. 'off' = as above; 'shadow' = as above, and the gap ledger keeps what would have waited;
 'on' = not done: one row on the list of proposals until the owner answers (_auto, _do, apply). The freeze and the setters' own locks never wait."""
-import time
+import copy, time
 import pandas as pd
 
 LIMITS = dict(max_dd_pct=20., max_day_loss_pct=5., strike_days=3, expand_auto=False)      # V0.11 (S0-21): expand_auto True = V0.10 (raises by itself)
@@ -45,6 +45,7 @@ PROPOSAL_HE = dict(ai='סמכות למוח ה-AI על יעד הליבה', follow
                    follow_step='הליבה עולה שלב במעקב אחרי האלוף', follow_off='הליבה מפסיקה לעקוב אחרי האלוף', cons_on='הליבה עוברת למצב השמרני (V8)', cons_off='הליבה חוזרת מהמצב השמרני ל-V7',
                    gates_on='האכיפה של המקצה ושל מצב השוק נדלקת', gates_off='האכיפה של המקצה ושל מצב השוק נכבית', hv_variant='הקציר לוקח את השער של הגרסה השעתית', hv_variant_off='הקציר חוזר לשער הרגיל',
                    release_cash='הכסף הפנוי של הקציר עובר לליבה')
+NEXT_ERR = 'מי שיוביל את הליבה אחרי הסיום השתנה מאז האישור, ולכן הוא לא חל. השורה ברשימת ההצעות מראה את המספרים של עכשיו'          # V0.11 last checks (S2E-E3)
 OFF_DAYS = 14          # a family that is no longer a candidate for this many days: what was turned on for it is undone
 REJECT_DAYS = 28       # the owner's no: the same act is not proposed again for this many days (as LiveBot.auto_pause)
 
@@ -71,24 +72,35 @@ def lead_day(X, day, t):
     return f"{day}~end{round(float(X['low']) * 1e4)}"
 
 
-def lead_dir(X, v7):
-    """which way the end of a held lead moves the core now: 'lower' only when the level it holds is above V7's own target now (nothing rises); under it, equal or not known: 'raise'"""
-    l = X.get('level')
+def lead_to(v7, nxt=None):
+    """V0.11 last checks (S2E-E3): the highest target the core comes to once the lead has ended: V7's own, or of the one who leads then (nxt: dict(key, he, now=its target in the first step, full=where its
+    ramp ends, ramp), from the engine's lead_after). None: not known"""
+    if nxt is None or nxt.get('key') == 'v7': return None if v7 is None else float(v7)
+    return None if nxt.get('now') is None or nxt.get('full') is None else max(float(nxt['now']), float(nxt['full']))
+
+
+def lead_dir(X, v7, nxt=None):
+    """which way the end of a held lead moves the core now: 'lower' only when the level it holds is above the target of who leads after it (V7, or nxt) and that one is not above what the core holds
+    now (nothing rises); under it, equal or not known: 'raise'"""
+    l = X.get('level'); to = lead_to(v7, nxt)
     if X.get('led') is False: return 'raise'          # it did not lead the core: what its end moves is not known
-    return 'lower' if l is not None and v7 is not None and float(l) > float(v7) + 1e-9 else 'raise'
+    return 'lower' if l is not None and v7 is not None and to is not None and float(l) > to + 1e-9 and to <= float(v7) + 1e-9 else 'raise'
 
 
 def lead_he(X, v7):
     """what the row on the list, the push and the weekly digest say of a lead that ended, in numbers: what the core holds, what V7 wants now, and that the family decides nothing any more"""
     p = lambda x: 'לא ידוע' if x is None else f'{float(x) * 100:.0f}%'; l = X.get('level'); t = X.get('now') if v7 is None else v7 if l is None else min(float(l), float(v7))
-    return f"הוא לא מחליט יותר כלום על הליבה. הליבה מחזיקה {p(t)}, V7 רוצה עכשיו {p(v7)}, והיעד האחרון שהוחל לפני הסיום היה {p(l)}. עד שהסיום ייכנס לתוקף הליבה מחזיקה את הנמוך מבין היעד של V7 והיעד האחרון הזה, ולכן היא יכולה להישאר מתחת ל-V7 כל עוד אין תשובה."
+    return f"הוא לא מחליט יותר כלום על הליבה. הליבה מחזיקה {p(t)}, {'היעד של V7 לא ידוע עכשיו' if v7 is None else f'V7 רוצה עכשיו {p(v7)}'}, והיעד האחרון שהוחל לפני הסיום היה {p(l)}. עד שהסיום ייכנס לתוקף הליבה מחזיקה את הנמוך מבין היעד של V7 והיעד האחרון הזה, ולכן היא יכולה להישאר מתחת ל-V7 כל עוד אין תשובה."
 
 
-def lead_ask(d, X, v7):
-    """what the owner's yes does now, by the direction"""
-    if d == 'lower': return 'הסיום לא מעלה את החשיפה עכשיו, ולכן אישור חל מיד.'
-    l = X.get('level'); up = 0. if l is None or v7 is None else float(v7) - float(l)
-    return f"הסיום {f'מעלה את החשיפה עכשיו ב-{up * 100:.0f} נקודות' if up > 1e-9 else 'יכול להעלות את החשיפה'}, ולכן אישור נכנס לתוקף אחרי 24 שעות."
+def lead_ask(d, X, v7, nxt=None):
+    """what the owner's yes does now, by the direction. V0.11 last checks (S2E-E3): with who leads the core after it when that is not V7, its target now, and the rise to that target with its ramp"""
+    p = lambda x: f'{float(x) * 100:.0f}%'; l = X.get('level'); to = lead_to(v7, nxt); own = nxt is None or nxt.get('key') == 'v7'
+    who = '' if own else f"אחרי הסיום {nxt['he']} מוביל את הליבה, והיעד שלו {'לא ידוע עכשיו' if to is None else 'עכשיו ' + p(nxt['full'])}. "
+    if d == 'lower': return who + 'הסיום לא מעלה את החשיפה עכשיו, ולכן אישור חל מיד.'
+    up = 0. if l is None or v7 is None or to is None else to - min(float(l), float(v7)); how = ''
+    if up > 1e-9 and not own: how = f" (מ-{p(min(float(l), float(v7)))} ל-{p(to)}" + (f": {p(nxt['now'])} בצעד הראשון, ואחר כך {nxt['ramp']}" if float(nxt['now']) < float(nxt['full']) - 1e-9 else '') + ')'
+    return who + f"הסיום {f'מעלה את החשיפה עכשיו ב-{up * 100:.0f} נקודות{how}' if up > 1e-9 else 'יכול להעלות את החשיפה'}, ולכן אישור נכנס לתוקף אחרי 24 שעות." + ('' if own else str(nxt.get('note') or ''))
 
 
 def t_of(v):
@@ -124,6 +136,7 @@ class Authority:
 
     # V0.11 stage 2 (S2E fix round): given by the engine (auth_sync): the account's mode of one enforce switch, and its gap ledger. None: 'off', nothing written
     mode_fn = None; note_fn = None
+    next_fn = None           # V0.11 last checks (S2E-E3): the engine's (V7's target) -> who leads the core after the champion's end (lead_after); None: V7
     level_fn = None          # S2E second fix round (S2E-R1): the engine's (route, own record) -> (the last target that was applied, whether this family led the core at all); None: the own record
 
     def _mode(self, d):
@@ -384,8 +397,21 @@ class Authority:
 
     def _follow_dir(self, C):
         """which way ending the champion's lead moves the core: 'lower' only when it holds the core above V7's own target now; below it, or not known: 'raise'"""
-        if isinstance(C.get('end'), dict): return lead_dir(C['end'], C.get('v7'))          # (S2E second fix round: it ended, and is held)
-        a, v = C.get('applied'), C.get('v7'); return 'lower' if a is not None and v is not None and float(a) > float(v) + 1e-9 else 'raise'
+        nxt = self._next(C)          # V0.11 last checks (S2E-E3): against who leads after it, which is not always V7
+        if nxt and str(nxt.get('key')).startswith('ai'): return 'raise'          # (the AI leads the core now, and after it: what this end would move later is not known)
+        return lead_dir(C['end'] if isinstance(C.get('end'), dict) else dict(level=C.get('applied')), C.get('v7'), nxt)          # (S2E second fix round: 'end': it ended, and is held)
+
+    def _next(self, C):
+        """who leads the core once the champion's lead has ended (the engine's lead_after, S2E-E3); None: V7, or not known here"""
+        try: return self.next_fn(C.get('v7')) if self.next_fn else None
+        except Exception as e: self.log('authority', 'next lead', repr(e)[:160]); return dict(key='?', he='מי שיוביל אחריו', now=None, full=None, ramp='')
+
+    def peek(self, v7_target, exposure_of):
+        """V0.11 last checks (S2E-E3): what champion_target gives now, by the same code on a copy: nothing here or on the disk changes"""
+        from types import SimpleNamespace as NS
+        X = copy.copy(self); st = getattr(self.loop, 'st', None) or {}; X.loop = NS(st=dict(authority=copy.deepcopy(self.A), verdicts=st.get('verdicts')), cfg=getattr(self.loop, 'cfg', {}), save=lambda: None)
+        X.next_fn = X.note_fn = None; X.log = lambda *a: None
+        return X.champion_target(v7_target, exposure_of)
 
     def _ended(self, C):
         """S2E second fix round (S2E-R1): has the champion's lead ended: it has not been a candidate for OFF_DAYS days. Then C['end'] is the record of lead_end, with the last target of it that was
@@ -404,9 +430,11 @@ class Authority:
     def _off_text(self, C, d):
         """the text of the champion's end, with the numbers of now"""
         E = C.get('end') if isinstance(C.get('end'), dict) else None; h = f"{C.get('f')} כבר לא מועמד {int(C.get('off') or 0)} ימים"
-        if E is None: return h + f": להחזיר את יעד הליבה ל-V7? {'זה מוריד את החשיפה עכשיו' if d == 'lower' else 'זה יכול להעלות את החשיפה, ולכן בתוקף 24 שעות אחרי האישור'}"
+        if E is None: return h + f": {'להחזיר את יעד הליבה ל-V7' if str((self._next(C) or {}).get('key') or 'v7') == 'v7' else 'להפסיק לעקוב אחריו'}? {'זה מוריד את החשיפה עכשיו' if d == 'lower' else 'זה יכול להעלות את החשיפה, ולכן בתוקף 24 שעות אחרי האישור'}"
         if E.get('led') is False: return h + '. הוא לא מוביל את הליבה עכשיו (מוח ה-AI מוביל), ולא יוביל אותה גם אחרי שהמוח יפסיק. להפסיק לעקוב אחריו? בתוקף 24 שעות אחרי האישור.'
-        return h + ', ולכן ' + lead_he(E, C.get('v7')) + ' להחזיר את יעד הליבה ל-V7? ' + lead_ask(d, E, C.get('v7'))
+        nxt = self._next(C); l_ = E.get('level')
+        if nxt and str(nxt.get('key')).startswith('ai'): return h + f". {nxt['he']} מוביל עכשיו את הליבה{'' if nxt.get('full') is None else ' (היעד שלו ' + format(float(nxt['full']) * 100, '.0f') + '%)'}, וימשיך להוביל אותה גם אחרי הסיום. אם הוא יפסיק: בלי הסיום הליבה מחזיקה את הנמוך מבין היעד של V7 והיעד האחרון של האלוף{'' if l_ is None else ' (' + format(float(l_) * 100, '.0f') + '%)'}, ואחרי הסיום את היעד של V7. להפסיק לעקוב אחריו? בתוקף 24 שעות אחרי האישור."
+        return h + ', ולכן ' + lead_he(E, C.get('v7')) + (' להחזיר את יעד הליבה ל-V7? ' if nxt is None or nxt.get('key') == 'v7' else ' להפסיק לעקוב אחריו? ') + lead_ask(d, E, C.get('v7'), nxt)
 
     def _off_row(self, C):
         """S2E second fix round (S2E-R3): the row of the champion's end follows V7 on every bar, as the AI's row does: its direction and its numbers"""
@@ -495,6 +523,8 @@ class Authority:
         A = self.A; a = args or {}; day = day or time.strftime('%Y-%m-%d', time.gmtime(self.clock())); vv = self.loop.st.get('verdicts') or {}
         if not A.get('on'): return dict(ok=False, error='הסמכות כבויה, ולכן ההצעה לא הופעלה')
         d_ = self.act_dir(kind, a, lessons, routes)          # S2E second fix round (S2E-R3): the direction of now, not the one the row had when it was made
+        if kind == 'follow_off' and d_ == 'raise' and a.get('next') and (n_ := self._next(A.get('champion') or {}) or dict(key='v7')).get('key') != a['next']:
+            return dict(ok=False, code='next', error=NEXT_ERR)          # V0.11 last checks (S2E-E3): he approved a rise to the target of another one
         if d_ == 'raise' and a.get('dir') == 'lower': return dict(ok=False, code='dir', dir='raise', error='בינתיים הפעולה הזו מעלה את החשיפה, ולכן היא לא חלה מיד')
         if d_ is not None: a = dict(a, dir=d_)
         if A.get('frozen') and a.get('dir') != 'lower': return dict(ok=False, error='הסמכות קפואה: אין הגדלות עד שתשחרר בדף')          # (S2E fix round: a lowering act is allowed while frozen, as before)
@@ -625,12 +655,12 @@ class Authority:
         if not A.get('on') or not C: return None
         E = self._ended(C)
         if E is not None:
-            if v7_target is not None: C['v7'] = round(float(v7_target), 4)
+            C['v7'] = None if v7_target is None else round(float(v7_target), 4)          # V0.11 last checks (S2E-E6): not known is None, never the last one that was: the row says so, and his yes waits 24 hours
             t = None if E.get('led') is False else lead_end(E, v7_target); self._off_row(C)
             if t is None: return None
             C['applied'] = round(float(t), 4); C['applied_day'] = time.strftime('%Y-%m-%d', time.gmtime(now if now is not None else self.clock())); C['base'] = C['applied']          # (a candidate again: its ramp starts from what the core holds)
             return dict(target=round(float(t), 4), family=C['f'], step=int(C['step']), share=0., exposure=None, v7=None if v7_target is None else round(float(v7_target), 4), raw=round(float(t), 4), held=True, ended=True, level=E.get('level'), end=E)
-        if v7_target is None: return None
+        if v7_target is None: C['v7'] = None; return None
         ex = None if A.get('frozen') else exposure_of(C['f'])
         if ex is None: return self._lead_held(C, v7_target)
         steps = (.25, .5, 1.); share = steps[max(0, min(2, int(C['step']) - 1))]

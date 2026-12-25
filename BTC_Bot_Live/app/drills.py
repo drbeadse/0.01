@@ -235,11 +235,11 @@ def offsite(home, dest, now=None, every_days=7., clean=None):
                     continue
                 c = P.pack(m, z.read(m), sw) if way == 'clean' and z.getinfo(m).file_size <= OFFSITE_MB * 1e6 else None
                 if c is None: left += 1; continue
-                own = PRV.is_account(m); n_clean += own; w.writestr(('cleaned/' if own else '') + m, c)
+                own = PRV.is_account(m); n_clean += own; w.writestr(('cleaned/' if own else '') + P.outname(m), c)
             try: man = json.loads(z.read('backup_manifest.json'))
             except Exception: man = {}
             for k in ('key_fp', 'folders', 'left_out'): man.pop(k, None)
-            man['sweep'] = sw.report()
+            import tools as TL; man['sweep'] = dict(sw.report(), note=TL.SWEEP_HE)
             man.update(offsite=True, include_keys=False, note='העותק השבועי לדיסק אחר: בלי מפתחות, בלי הגדרות אישיות ובלי תיקיות החשבונות. קובצי החשבון שנשארו עברו ניקוי ונמצאים תחת cleaned/ לקריאה בלבד; שחזור לוקח רק את השאר (נתוני שוק, מודלים וחשבונות הנייר) ולא מוחק דבר.')
             w.writestr('backup_manifest.json', json.dumps(man, ensure_ascii=False, indent=1))
         with zipfile.ZipFile(tmp) as w:

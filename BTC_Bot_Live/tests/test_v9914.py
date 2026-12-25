@@ -39,7 +39,8 @@ rng = np.random.default_rng(5); N = 400 * 1440; ix = pd.date_range('2024-01-01',
 m = pd.DataFrame(dict(open=px, high=px * 1.0004, low=px * .9996, close=np.r_[px[1:], px[-1]]), index=ix)
 days = pd.DataFrame(dict(target=np.repeat([0., .5, .25, .75, 1., .5, 0., .25], 45)[:360]), index=pd.date_range('2024-01-01', periods=360, freq='D', tz='UTC')); days.iloc[::9, 0] = days.iloc[::9, 0].values[::-1][:len(days.iloc[::9])]
 ev = XL.events_from_v7(days, since='2024-01-01'); S = XL.study(m, ev)
-check('2d. the events are V7\'s own target changes, the order goes at 00:05 UTC of the next day, a rise is a buy', len(ev) >= 20 and all(t.hour == 0 and t.minute == 5 for t, _ in ev) and ev[0][1] in (1, -1), len(ev))
+chg = days['target'].diff().fillna(0.); chg = chg[chg.abs() > 1e-9]      # V0.11 FINB (OWN-1): the engine trades row D's target at D 00:05 (test_v011_finb.py checks it against its ledger); until then a day later
+check('2d. the events are V7\'s own target changes, the order goes at 00:05 UTC of the day of the new target, a rise is a buy', len(ev) >= 20 and [t for t, _ in ev] == [d + pd.Timedelta(minutes=5) for d in chg.index] and [s for _, s in ev] == [1 if x > 0 else -1 for x in chg], len(ev))
 check('2e. the waiting time is chosen on the first 60% and reported on the last 40% it never saw; limit-only is reported and never chosen; the answer is a sentence, with its t',
       S['ok'] and S['n_train'] + S['n_test'] == S['n'] and S['n_train'] == int(S['n'] * .6) and S['chosen']['policy'] != 'limit_only' and set(S['test']) == {p for p, _ in XL.POLICIES} and S['text'] and S['chosen']['n'] == S['n_test'], S.get('chosen'))
 check('2f. too few events = no study, with the reason', XL.study(m, ev[:5])['ok'] is False)

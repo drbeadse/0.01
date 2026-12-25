@@ -102,7 +102,7 @@ def describe(folder):
     except Exception: pass
     hbf = os.path.join(folder, 'state', 'heartbeat.csv')
     beat = os.path.getmtime(hbf) if os.path.exists(hbf) else None
-    return dict(folder=os.path.abspath(folder), name=os.path.basename(os.path.dirname(os.path.abspath(folder))) + '/' + os.path.basename(os.path.abspath(folder)), version=v,
+    return dict(folder=os.path.abspath(folder), name=os.path.basename(os.path.abspath(folder)), version=v,          # V0.11 fix round FIND (S2D-D7): the last folder only (the one above it can be the owner's own name); a page and a sentence on this computer tell two installs apart by the folder
                 key_files=sec, has_keys=bool(sec), live_mode=mode, live_started=started, v7_start=(run or {}).get('v7_start'),
                 last_active=None if hb is None else time.strftime('%Y-%m-%d %H:%M', time.localtime(hb)), last_active_t=hb,
                 running=bool(beat and time.time() - beat <= RUNNING_S),           # V0.08: its decision heartbeat is fresh (a bar every 5 minutes)
@@ -1039,7 +1039,7 @@ def continue_decision(home, now=None, max_idle_days=None):
     # active a minute ago and 9.9.22 stopped on the same day: V0.07 is the clear choice)
     recent = [d for d in find_installs(home) if d['folder'] != best['folder'] and d.get('last_active_t') and now - d['last_active_t'] <= md * 86400 and not d.get('moved')
               and (d.get('running') or vkey(d['version']) >= vkey(best['version']))]
-    if recent: why.append('עוד התקנה פעלה בימים האחרונים: ' + ', '.join(f"{d['name']} (גרסה {d['version']})" for d in recent[:3]))
+    if recent: why.append('עוד התקנה פעלה בימים האחרונים: ' + ', '.join(f"{d['folder']} (גרסה {d['version']})" for d in recent[:3]))
     cand = [dict(idx=d['idx'], name=d['name'], folder=d['folder'], version=d['version'], lineage=d.get('lineage'), last_active=d.get('last_active'),
                  running=d.get('running'), has_keys=d.get('has_keys'), live_mode=d.get('live_mode')) for d in L]
     return dict(auto=not why, src=best['folder'], version=best['version'], why=why, candidates=cand)

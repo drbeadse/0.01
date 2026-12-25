@@ -333,7 +333,9 @@ class Run:
             '_late_home', '_late_fill', '_journal', '_journal0', '_persist', 'save', '_settle_due', '_put_back', '_new_chase', 'place', '_after_end', '_bal_split', '_bot_free', '_buy_wait', '_exit_wait', '_exit_lost_due',
             '_may_have', '_late_part', '_in_told', '_late_keep', '_just_ended', '_gone', '_gap_note', '_in_doubt', '_old_fill_unsupported', '_old_fill_set',
             '_booked', '_lk_plan', '_lk_room', '_lk_used', '_lk_skip', '_stop_step', '_waits', '_passing', '_wait_rec', '_wait_missed',
-            '_liq_followup', '_liq_parts', '_liq_open', '_lk_for_exit', '_lk_exit_waits', '_lk_left', '_cash_fill', '_cash0_add', '_resend_exit', '_late_fee', 'liquidate'}
+            '_liq_followup', '_liq_parts', '_liq_open', '_lk_for_exit', '_lk_exit_waits', '_lk_left', '_cash_fill', '_cash0_add', '_resend_exit', '_late_fee', 'liquidate',
+            '_liq_start', '_liq_sums', '_liq_own', '_refound', '_lot_live', '_fill_waits', '_old_fill_asks', '_old_fill_left', '_exit_waits', '_exit_back', '_exit_over', '_exit_ok', '_cash_other', '_bal_back', '_take_back', '_take_back0', '_hv_unsell', '_scan_external', '_adopt', '_sale_to_own', '_hv_final',
+            '_fw', '_fw_pop', '_fw_btc', '_fw_near', '_rest_of', '_fw_over', '_fw_due', '_fw_sync', '_fw_book', '_fw_flush', '_fw_drop', '_fw_booked', '_fw_gate', '_ext_unsure', '_ext_fill', '_ext_in_span', '_ext_ask', '_liq_late', '_cap_over'}
 
     def arm_line(self):
         k = next((k for k in self.kills if not k['used']), None); self.left = None if k is None else self.rng.randint(1, 1500); me = self
@@ -650,4 +652,99 @@ class Sale:
         books = b._books_btc()
         res = dict(seed=self.s['seed'], dup=False, dup_excess=0., sell_excess=round(max(-low, 0.), 8), orphans=[o['cid'] for o in x.orders_ if o['cid'] not in b.st['orders'] and o['status'] != 'REJECTED'], unknown=[], books=round(books, 8), btc=round(x.btc, 8), gap=round(x.btc - books, 8), restarts=restarts,
                    kills=[('sale', 'minutes')] * restarts, done=at is not None and held <= 2, steps=125, held=held, at=at, n=len(self.rest), land=self.land, lag=self.lag, ended=self.ended, free=self.free, sales=[(round(o['t'] - t0), round(o['true'], 8)) for o in x.orders_[n0:] if o['side'] == 'SELL'], exit_wait=round(max(x.sell_wait, default=0.), 2), exit_refused=x.sell_refused, points_low=round(x.pt_low, 1))
+        shutil.rmtree(b.home, ignore_errors=True); return res
+
+
+class Hand:
+    """V0.11 last checks: a sale of the bot whose answer is lost meets the owner's own trades on the site. Drawn from the seed: whose sale it is (the core's by V7's target,
+    the lab's, a harvest lot's) and its size (above V7's band of 2%); whether it reached the exchange (it never arrived, it filled and nobody was told, it arrived some seconds later) and whether the
+    second try is lost too; one to three trades by hand of random size (four in ten exactly the sale's, one in five a buy) from two minutes before it
+    to 25 minutes after it; how long the archive does not list the bot's order (0 to 50 minutes) and the hand trades (0 to 40 minutes each); resting orders of
+    the harvest beside it whose fills are shown up to 30 s late; dollars put in or taken out; for one in five the bot is off for 5 to 40 minutes.
+    Judged at the end, when the exchange lists everything: the books are the exchange's (gap), and the exit took place, or the owner was told (done).
+    sell_excess: BTC the bot sold beyond its own without a message that says so. band: dollars that came in while the exit was half done make the core decide again, and V7's own band of 2% keeps what is
+    left of it (an older rule, the page says so): counted, not bad. BTC taken out together with dollars of the same worth put in cannot be told
+    from the sale (a stated limit): not drawn here"""
+    OWN = 1.
+
+    def __init__(self, sch, dedup_s, app=None, enforce=None, safety=None, fast=False, **pin):
+        r = random.Random(sch['seed'] * 37 + 11); D = lambda k, v: pin.get(k, v)
+        self.s = sch; self.app = app; self.fast = fast; self.sl = D('sleeve', r.choice(('core', 'lab', 'harvest'))); self.q = D('qty', round(r.uniform(.004, .02) if self.sl == 'harvest' else r.uniform(.03, .2), 8)); self.how = D('how', r.choices(('lost', 'noanswer', 'late'), (.65, .25, .1))[0]); self.late = r.uniform(1., 29.)
+        self.two = D('two', r.random() < .2); self.now = D('now', r.random() < .75); self.hide = D('hide', r.choice((0., r.uniform(60., 3000.)))); self.own_usd = D('own_usd', r.choice((0., 0., 0., 0., 300., -300., 4000.))); self.ut = r.uniform(0., 600.); n = r.choice((1, 1, 1, 2, 3)); H = []
+        for _ in range(n):
+            sz = self.q if r.random() < .4 else round(self.q * r.choice((r.uniform(.05, 1.), r.uniform(.05, 1.), r.uniform(1., 1.6))), 8); H.append((r.choice((r.uniform(0., 130.), r.uniform(0., 130.), r.uniform(0., 130.), r.uniform(0., 600.), r.uniform(-120., 1500.))), 'BUY' if r.random() < .2 else 'SELL', sz, r.choice((0., r.uniform(30., 900.), r.uniform(900., 2400.), r.uniform(900., 2400.), r.uniform(900., 2400.)))))
+        self.hand = sorted(D('hand', H)); self.beside = D('beside', r.random() < .35); self.off = D('off', (r.uniform(20., 1500.), r.uniform(300., 2400.)) if r.random() < .2 else None); base = self.q if self.sl != 'harvest' else 0.
+        self.LB, self.sim, self.x = world(sch['seed'], app=app, flat=False, btc=base + self.OWN, usd=100000., dedup_s=dedup_s); x, sim = self.x, self.sim; x.p_open_late = 1. if self.beside else 0.
+        self.kw = dict(cfg=dict(sleeves=dict(core=self.sl == 'core', bid=False, swing=False, lab=False), chase_max_hours=1., chase_minutes=15, harvest_orders_per_day=100000, max_orders_per_day=100000), safety=dict(dict(kill_switch=False), **(safety or {})), enforce=enforce)
+        self.b = b = bot(self.LB, sim, x, **self.kw); b.st['core']['btc'] = base if self.sl == 'core' else 0.; b.st['lab']['lot'] = base if self.sl == 'lab' else 0.; b.st['manual'].update(lot=self.OWN, keep=self.OWN); m = sim.mid(); L = []
+        if self.sl == 'harvest': L.append((self.q, m * .99, m * (1.2 if self.now else 1.004)))
+        if self.beside: L += [(round(r.uniform(.003, .01), 8), m * .99, m * (1.0015 + .001 * i)) for i in range(3)]
+        if L: ladder(b, sim, budget=20000., lots=L); x.btc += sum(l[0] for l in L)
+        self.T = (.99, 'd1') if self.sl == 'core' else None
+        if self.sl == 'core': x.usd = 5.                                  # (the core is full: it does not buy; what the owner buys on the site is the core's, _adopt_manual)
+        b.save(); self.sent = 0; self.hook()
+
+    def hook(self):
+        """the answer of the first sale of this exit is lost (and of the second one, two)"""
+        b = self.b; sd0 = b._send; self.persist = b._persist
+        if self.fast: b._persist = lambda: None; b._publish = lambda q: None          # (thousands of schedules: the state file is written only when the bot goes off, the page is not drawn)
+
+        def send(order, *a, **k):
+            rec = b.st['orders'].get(order.get('cid')) or {}
+            if self.armed and rec.get('sleeve') == self.sl and rec.get('side') == 'sell' and (self.sl != 'harvest' or rec.get('hv_lot') == 1) and self.sent < (2 if self.two else 1):
+                self.sent += 1; self.x.next_send.append((('late', self.late) if self.how == 'late' else self.how) if self.sent == 1 else 'lost')
+                r = None
+                try: return sd0(order, *a, **k)
+                finally:
+                    if self.hide: self.x.hide[order.get('cid')] = self.sim.t + self.hide
+            return sd0(order, *a, **k)
+        b._send = send
+    armed = False
+
+    def step(self, dt=10.):
+        P = {}
+        if self.T: P['twin'] = twin(self.T[0], self.T[1], self.sim)
+        if self.sl == 'harvest' or self.beside: P['harvest'] = dict(HV_PLAN)
+        step(self.b, self.sim, dt=dt, plan=P)
+
+    def trade(self, side, q, hide):
+        """the owner trades by hand on the site, at the market"""
+        x, sim = self.x, self.sim; x.settle(); cid = f'web{len(x.orders_)}_{int(sim.t)}'
+        if hide: x.hide[cid] = sim.t + hide
+        x._receive(sim.t, dict(cid=cid, side=side, otype='Market', qty=q, price=None, tif='IOC', exp=None, extra={}, stamp=sim.t))
+
+    def run(self):
+        x, sim = self.x, self.sim; H = list(self.hand); restarts = 0; pre = max(130., -min(h[0] for h in H) if H else 0.) if H else 130.; t1 = sim.t + pre; usd = self.own_usd; off = self.off
+        n0 = None; said = []; grab = lambda: said.extend(str(e.get('text')) for e in self.b.st['events'] if str(e.get('text')) not in said)
+
+        def hands():
+            nonlocal usd
+            while H and sim.t + 10. >= t1 + H[0][0]: h = H.pop(0); sim.advance(max(t1 + h[0] - sim.t, 0.)); self.trade(h[1], h[2], h[3])
+            if usd and sim.t >= t1 + self.ut: x.usd += usd; usd = 0.
+        while sim.t < t1 - 10.: hands(); self.step()
+        self.armed = True; n0 = len(x.orders_); b = self.b
+        if self.sl == 'core': self.T = (0., 'd2')
+        elif self.sl == 'lab': b._new_chase('lab', 'sell', self.q, urgent=self.now)
+        else:
+            old = [o for o in x.orders_ if o['side'] == 'SELL' and o['status'] == 'NEW' and abs(o['qty'] - self.q) < 1e-9]
+            for l in b.st['harvest']['real']['lots']:
+                if l['id'] != 1: continue
+                if self.now: b._cancel(b.st['orders'][l['sell_cid']]); l['sell_now'] = True          # the owner's "sell now" (hv_sell_all, one lot)
+                else: l['tp'] = sim.mid() * 1.0005                          # a take-profit near the price that has to rest again
+            if not self.now:
+                for o in old: o['status'] = 'CANCELLED'                    # (the exchange ended the one that rested)
+        for i in range(240):
+            hands()
+            if off and sim.t >= t1 + off[0]:
+                self.persist(); sim.advance(off[1]); off = None; restarts += 1; self.b = b = bot(self.LB, sim, x, home=b.home, **self.kw); self.hook()
+            self.step(); grab()
+        for dt in [60.] * 45 + [600.] * 8: hands(); self.step(dt); grab()
+        x.p_open_late = 0.; [(self.step(20.), grab()) for _ in range(3)]          # (the records of the last fills)
+        b = self.b; books = b._books_btc(); mine = lambda o: (b.st['orders'].get(o['cid']) or {}).get('sleeve') == self.sl and (self.sl != 'harvest' or (b.st['orders'].get(o['cid']) or {}).get('hv_lot') == 1) and o['side'] == 'SELL' and o['cid'].startswith('bl')
+        sold = round(sum(o['true'] for o in x.orders_ if mine(o)), 8); has = lambda *w: [t for t in said if all(z in t for z in w)]
+        left = dict(core=b.st['core']['btc'], lab=b.st['lab'].get('lot') or 0., harvest=sum(l['q'] for l in ((b.st.get('harvest') or {}).get('real') or {}).get('lots') or [] if l['id'] == 1))[self.sl]
+        took = sold >= self.q - .00025; band = self.sl == 'core' and not took and 'קטן מהרצועה של V7' in str(b.st['core'].get('gap_why')) and left * sim.mid() < .02 * (x.usd + x.btc * sim.mid()); live = self.sl == 'harvest' and any(mine(o) and o['status'] in ('NEW', 'PARTIALLY_FILLED') for o in x.orders_) and abs(left + sold - self.q) < 1e-7          # (a lot whose sale rests at the exchange: the exit is out)
+        bal = has('היתרה מראה שהיא בוצעה'); back = has('שנרשמה לפי היתרה, לא בוצעה'); warn = has('יוצאת מכירה שנייה') + has('שתי המכירות בוצעו') + has('יוצאת מכירה חוזרת'); over = max(sold - self.q - (sum(o['true'] for o in x.orders_ if o['side'] == 'BUY' and (o['cid'].startswith('blco') or o['cid'].startswith('web'))) if self.sl == 'core' else 0.), 0.); told = bool(bal) and not back
+        res = dict(seed=self.s['seed'], dup=False, dup_excess=0., sell_excess=0. if over <= 1e-7 or warn else round(over, 8), over=round(over, 8), orphans=[], unknown=[], books=round(books, 8), btc=round(x.btc, 8), gap=round(x.btc - books, 8), restarts=restarts, kills=[('off', 'minutes')] * restarts, done=bool(took or live or told or band), band=band, tried=self.sent,
+                   took=took, steps=313, sleeve=self.sl, q=self.q, how=self.how, sold=sold, left=round(left, 8), booked=len(bal), back=len(back), second=len(has('יוצאת מכירה שנייה')), hand=[(round(h[0]), h[1], h[2], round(h[3])) for h in self.hand], errors=len(has('נכשל')))
         shutil.rmtree(b.home, ignore_errors=True); return res

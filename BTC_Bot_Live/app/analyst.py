@@ -40,8 +40,8 @@ def attribution(eq_path, flows, fills=None, now=None, windows=(1, 7, 30)):
         fl = sum(float(f.get('usd') or 0) for f in (flows or []) if t0 < float(f.get('t') or 0) <= t1)
         fee = sum(float(f.get('fee') or 0) for f in (fills or []) if t0 < float(f.get('t') or 0) <= t1)
         dE = float(r1.equity - r0.equity); pe = float(r0.btc) * float(r1.price - r0.price); rest = dE - fl - pe
-        out[f'{w}d'] = dict(start=round(float(r0.equity), 2), end=round(float(r1.equity), 2), change=round(dE, 2), flows=round(fl, 2), price_effect=round(pe, 2),
-                            trading=round(rest, 2), fees=round(fee, 4), btc_share_start_pct=round(float(r0.btc) * float(r0.price) / float(r0.equity) * 100, 1) if r0.equity else None,
+        out[f'{w}d'] = dict(start=round(float(r0.equity), 2), end=round(float(r1.equity), 2), change=round(dE, 2), flows=round(fl, 2), price_effect_usd=round(pe, 2),
+                            trading=round(rest, 2), fees=round(fee, 4), **({f'{k}_pct': round(x / float(r0.equity) * 100, 2) for k, x in (('change', dE), ('flows', fl), ('price_effect', pe), ('trading', rest))} if r0.equity else {}), btc_share_start_pct=round(float(r0.btc) * float(r0.price) / float(r0.equity) * 100, 1) if r0.equity else None,
                             price_change_pct=round((float(r1.price) / float(r0.price) - 1) * 100, 2) if r0.price else None,
                             main_cause=max((('הפקדה או משיכה', abs(fl)), ('מחיר הביטקוין שהוחזק', abs(pe)), ('המסחר עצמו (כולל עמלות)', abs(rest))), key=lambda x: x[1])[0])
     return out

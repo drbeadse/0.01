@@ -146,9 +146,10 @@ def r_older():
         for i in range(n):
             SC.step(b, sim); r = b.st['orders'].get(S['cid']) or {}
             if r.get('final') and 't' not in at: at['t'] = round(sim.t - t0)
-        return dict(sold=len(sent(x, 'SELL')), bought=len(sent(x, 'BUY')), lab=round(b.st['lab']['lot'], 8), core=round(b.st['core']['btc'], 8), gap=round(x.btc - b._books_btc(), 8), refused=sum('מילוי ישן' in e['text'] for e in b.st['events'])), at.get('t')
+        return dict(sold=len(sent(x, 'SELL')), bought=len(sent(x, 'BUY')), lab=round(b.st['lab']['lot'], 8), core=round(b.st['core']['btc'], 8), gap=round(x.btc - b._books_btc(), 8), refused=sum('מילוי ישן' in e['text'] for e in b.st['events'])), at.get('t'), [sum(w in e['text'] and S['cid'] in e['text'] for e in b.st['events']) for w in ('רק הרישום ממתין', 'היתרה לא אישרה אותו')]
     r = [run(35., opn=o)[0] for o in (True, False)]; check("R4a. after three days off the lab's sale and the core's buy had both filled, and for 35 s the exchange's answer about the buy is older than its balance (still open, or expired, with nothing filled): the sale waits, both are booked and neither is sent again", all(z == dict(sold=1, bought=1, lab=.199, core=.303, gap=0., refused=0) for z in r), r)
-    r, t = run(0., undone=True, filled=False); check("R4b. the buy is really still open and the sale's BTC is still there (another copy of the bot bought it back): the wait is a minute or two, not for good, and then the sale is refused as before and sent again", r['refused'] == 1 and t is not None and 50 <= t <= 130 and r['sold'] >= 2 and abs(r['gap']) < 1e-8, (r, t))
+    # V0.11 last checks, second fix round (the owner's decision on FINA-R1): only the booking waits; it ends by the exchange's own word about the order, not by leaving the fill out (until then: refused after a minute or two, and sent again)
+    r, t, w = run(0., undone=True, filled=False); r2, t2, w2 = run(0., undone=True, filled=False, n=200); check("R4b. the buy is really still open and the sale's BTC is still there (another copy of the bot bought it back): the sale is over at once and only its booking waits; after thirty minutes, not for good, it is booked by what the exchange says of the order, with a message that the balance did not confirm it. It is never sent again", t == t2 and t <= 20 and r['sold'] == r2['sold'] == 1 and r['refused'] == r2['refused'] == 0 and r['lab'] == .2 and w == [1, 0] and r2['lab'] == .199 and w2 == [1, 1] and abs(r2['gap'] - .001) < 1e-8, (r, t, w, r2, t2, w2))
 
 
 # ================================================================ R3. the reads of ended orders leave the key's points to the exits (issue 10)
@@ -539,7 +540,7 @@ def t_texts():
 
 # ================================================================ the switches off: nothing of this round is written to the books (issue 9)
 def z_off():
-    OFF = dict(enforce={k: 'off' for k in ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')}, safety=dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False))
+    OFF = dict(enforce={k: 'off' for k in ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')}, safety=dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False, exit_backoff=False, balance_confirm=False, module_moves=False))          # (module_moves: the journal's lines of the modules, S2E)
     def keys(o, p=''):
         out = set()
         if isinstance(o, dict):

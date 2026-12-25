@@ -524,11 +524,14 @@ def sleeve_restart(c, now):
 
 
 def sleeve_replay(c, d, t):
-    """one act on a sleeve from the audit journal that the loaded books do not have (op 'stop', 'restart' or 'budget'), applied as it was; True when it is one"""
+    """one act on a sleeve from the audit journal that the loaded books do not have (op 'stop', 'restart', 'budget' or 'state'), applied as it was; True when it is one"""
     op = d.get('op')
     if op == 'stop': sleeve_stop(c, t, d.get('why') or 'עצרת את המסלול')
     elif op == 'restart': sleeve_restart(c, t)
     elif op == 'budget': c['spent'] = d.get('spent') or dict(t=round(float(t), 1)); _sleeve_to(c, 'HALTED', d.get('why') or 'תקציב ההפסד נגמר', t)
+    elif op == 'state':          # V0.11 last checks (S2E-E2): the controller's own change (faults, the cost limit, its return); never over a stop or a spent budget
+        if c.get('spent') or c.get('stopped') or d.get('state') not in ('ACTIVE', 'REDUCING', 'SHADOW'): return False
+        c.update({k: d[k] for k in ('exc', 'resumes', 'cost') if d.get(k) is not None}); return _sleeve_to(c, d['state'], d.get('why') or '', t)
     else: return False
     return True
 

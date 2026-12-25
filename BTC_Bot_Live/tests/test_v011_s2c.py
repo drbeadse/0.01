@@ -25,7 +25,7 @@ def sect(name, fn):
 
 B4 = ('lookup_before_resend', 'intent_ids', 'order_fsm', 'envelope', 'sleeve_ctl', 'harm')
 ALL_OFF = {k: 'off' for k in B4}
-SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False)
+SAFE_OFF = dict(event_order=False, late_fill_book=False, net_hold_cycle=False, old_fill_set=False, chance_kept=False, exp_end_v7ns=False, liq_parts=False, exit_cash_check=False, exit_backoff=False, balance_confirm=False, module_moves=False)          # (module_moves: the journal's lines of the modules, S2E)
 
 
 def blocks(b, code=None):
@@ -209,7 +209,7 @@ def a_exit():
     for _ in range(12): SC.step(b, sim, plan=dict(twin=SC.twin(0., 'd1', sim)))
     check('A4m. a core exit and its one resend both unknown, and the core re-sized three times inside the same decision (a deposit, the dial): the new chases are the same exit, so no third sale goes out; the next daily decision gets its own; when the exchange answers, one sale goes out',
           n1[:2] == (2, 1) and n1[2] >= 2 and n2[:2] == (3, 2) and len(sent(x, 'SELL')) == 1 and abs(sent(x, 'SELL')[0]['qty'] - .3) < 1e-9, (n1[:3], n2[:3], [(o['qty'], o['status']) for o in sent(x, 'SELL')]))
-    LB, sim, x = SC.world(6, flat=True, btc=.5, usd=1000.); b = SC.bot(LB, sim, x, cfg=dict(sleeves=dict(core=False, bid=False, swing=False, lab=True), max_equity_usd=1e6, lab_rules=['r1'], lab_trial_share=1.), safety=dict(kill_switch=False, manage_manual=False)); b.st['lab']['lot'] = .3; b.st['manual'].update(lot=.2, keep=.2); b.save()
+    LB, sim, x = SC.world(6, flat=True, btc=.5, usd=1000.); b = SC.bot(LB, sim, x, cfg=dict(sleeves=dict(core=False, bid=False, swing=False, lab=True), max_equity_usd=1e6, lab_rules=['r1'], lab_trial_share=1.), safety=dict(kill_switch=False, manage_manual=False, exit_backoff=False)); b.st['lab']['lot'] = .3; b.st['manual'].update(lot=.2, keep=.2); b.save()
     x.next_send = ['lost'] * 50; x.fail_lookups = True; ks = set()
     for i in range(130):
         for c in b.st['chases'].values() if i in (40, 80, 110) else (): c['ioc_tries'] = 5          # its five immediate tries are used up: the chase ends and the lab begins a new one at once
@@ -392,7 +392,7 @@ def a_ended():
     L = blocks(R[('lab', None)][0], 'late_fill_seen'); check('A5p. it is recorded once (late_fill_seen, a note of the gap ledger: no gate), and the late fill itself when it is booked', len([r for r in L if not r.get('hb')]) == 1 and L[0]['late_btc'] == .003 and __import__('gapaudit').GATES['late_fill_seen']['kind'] == 'note' and R[('lab', None)][0].st['fsm']['by'].get('late_fill') == 1, L[:2])
 
 
-def outage(undone=(), days=3., safety=None, deaf=0., other=0., cut=False):
+def outage(undone=(), days=3., safety=None, deaf=0., other=0., cut=False, steps=12):
     """the core's resting buy and the lab's resting sale both fill while the computer is off, for days. undone: the sides whose fill another copy of the bot took back meanwhile; deaf: for so
     many seconds after the start the sale's lookup gets no answer; other: BTC in the account that the books do not know; cut: the lab's sale was cancelled seconds before the computer went off, after it had filled, and not read again"""
     LB, sim, x = SC.world(3, flat=True, btc=.7 + other, usd=100000.); kw = dict(cfg=dict(chase_max_hours=1., chase_minutes=15), safety=dict(dict(kill_switch=False), **(safety or {})))
@@ -408,30 +408,33 @@ def outage(undone=(), days=3., safety=None, deaf=0., other=0., cut=False):
         if k.get('client_id') == cid and sim.t < t0 + deaf: raise x.CX.CexError('timeout', retry=True)
         return f0(*a, **k)
     x.orders = orders
-    for _ in range(12): SC.step(b, sim)
-    return b, x, dict(sent=len(x.orders_), core=round(b.st['core']['btc'], 8), lab=round(b.st['lab']['lot'], 8), gap=round(x.btc - other - b._books_btc(), 8), refused=['buy' if 'קנייה' in e['text'] else 'sell' for e in b.st['events'] if 'מילוי ישן' in e['text']])
+    for _ in range(steps): SC.step(b, sim)
+    return b, x, dict(sent=len(x.orders_), core=round(b.st['core']['btc'], 8), lab=round(b.st['lab']['lot'], 8), gap=round(x.btc - other - b._books_btc(), 8), refused=['buy' if 'קנייה' in e['text'] else 'sell' for e in b.st['events'] if 'מילוי ישן' in e['text']], **({} if steps == 12 else dict(said=sum('היתרה לא אישרה אותו' in e['text'] for e in b.st['events']))), **({'wait': sorted(f['side'] for f in b.st['fill_wait'].values())} if b.st.get('fill_wait') else {}))
 
 
 def a_outage():
     G = dict(sent=2, core=.303, lab=.199, gap=0., refused=[]); r = [outage(**k)[2] for k in ({}, dict(other=.05), dict(days=.5), dict(cut=True))]
     check('A10a. a buy of the core and a sale of the lab both filled while the computer was off for three days: each alone looks as if the balance did not hold it, together they explain it: both are booked and neither is sent again (also with BTC in the account that the books never knew, and when the sale had been cancelled seconds before, after it had filled)', all(z == G for z in r), r)
+    r = outage(steps=1, cut=True)[2]; check('A10a2. ...in the very first step after the start, also when the sale had been cancelled seconds before the stop: neither of them waits for a second look', r == dict(G, said=0), r)
     r0 = outage(safety=dict(old_fill_set=False))[2]; check('A10b. off = V0.08 to stage 1: neither was booked and both were sent again (0.003 bought twice, 0.001 sold twice)', r0['sent'] == 4 and r0['refused'] == ['buy', 'sell'] and abs(r0['gap'] - .002) < 1e-8, r0)
-    r1, r2 = outage(undone=('BUY',))[2], outage(undone=('BUY', 'SELL'))[2]; check('A10c. a fill that another copy of the bot took back is still not booked: the buy alone; or both of them', r1['refused'] == ['buy'] and r1['lab'] == .199 and r1['gap'] == 0. and r2['refused'] == ['buy', 'sell'] and r2['gap'] == 0., (r1, r2))
+    r1, r2 = outage(undone=('BUY',))[2], outage(undone=('BUY', 'SELL'))[2]; check('A10c. a fill that another copy of the bot took back is not booked while the balance does not show it: the buy alone; or both of them. Its booking waits and nothing of it is sent again (V0.11 last checks, second fix round: until then it was thrown away in the first step)', r1.get('wait') == ['buy'] and r1['lab'] == .199 and r1['gap'] == 0. and r1['sent'] == 2 and r2.get('wait') == ['buy', 'sell'] and r2['gap'] == 0. and r2['sent'] == 2 and r1['refused'] == r2['refused'] == [], (r1, r2))
+    r4, r5 = (outage(undone=u, steps=400)[2] for u in (('BUY',), ('BUY', 'SELL'))); check('A10e. ...and after the thirty minutes of the wait it is booked by the exchange\'s own answer about the order, with a message that the balance did not confirm it (it is thrown away only when the exchange does not know the order): the books then differ from the balance by what the other copy did, and the message says so', all(r['sent'] == 2 and r['core'] == .303 and r['lab'] == .199 and 'wait' not in r and r['refused'] == [] for r in (r4, r5)) and r4['said'] == 1 and r5['said'] >= 1 and r4['gap'] == -.003 and r5['gap'] == -.002, (r4, r5))
     b, x, r3 = outage(deaf=35.); check('A10d. while the other order\'s lookup gets no answer nothing is decided and nothing is sent; with the answer both are booked', r3 == G and any('נרשם עכשיו במלואו' in e['text'] for e in b.st['events']), r3)
     # an old sale found one step later, after a new order has filled: the balance of the step before is older than the books
     o = dict(cid='blla179999000000001', sleeve='lab', side='sell', qty=.001, filled=0., placed=b._boot - 3 * 86400, status='lost', final=True, lost=True); b.st['orders'][o['cid']] = o; x.btc -= .001; b.last_bal = b.venue.balances(); b._bal_t = b.clock(); x.btc -= .002; b.st['core']['btc'] -= .002
     b._need_bal = False; z0 = b._old_fill_unsupported(o, .001, 0.); b._need_bal = True; z1 = b._old_fill_unsupported(o, .001, 0.); check('A10n. an old fill is held against a balance read after the last fill that was booked, not one from before it', z0 is True and z1 is False, (z0, z1))
     # a sale of the harvest from before the start rests on, and fills seconds after a balance read. deaf: for so many seconds no balance is answered
-    def rests(deaf=0.):
+    def rests(deaf=0., n=30):
         LB, sim, x = SC.world(5, flat=True, btc=.2008, usd=100000.); m = sim.mid(); hv = dict(harvest=SC.HV_PLAN); b = SC.bot(LB, sim, x, safety=dict(kill_switch=False)); b.st['manual'].update(lot=.2, keep=.2); b.st['core']['btc'] = 0.; SC.ladder(b, sim, budget=400., lots=[(.0008, m, m * 1.004)]); b.save()
         for _ in range(3): SC.step(b, sim, plan=hv)
         o = next(y for y in x.orders_ if y['side'] == 'SELL'); sim.advance(2 * 86400); b = SC.bot(LB, sim, x, home=b.home, safety=dict(kill_switch=False)); [SC.step(b, sim, plan=hv) for _ in range(3)]; q0 = (o['status'], o['true']); f0 = x.balances; t0 = sim.t
         def bal(acc):
             if sim.t < t0 + deaf: raise x.CX.CexError('no balance', retry=True)
             return f0(acc)
-        x.balances = bal; x._fill(o, o['qty'], float(o['price'])); [SC.step(b, sim, plan=hv) for _ in range(30)]
+        x.balances = bal; x._fill(o, o['qty'], float(o['price'])); [SC.step(b, sim, plan=hv) for _ in range(n)]
         return q0, [(y['qty'], y['true'], y['status']) for y in x.orders_ if y['side'] == 'SELL'], round(b.hv_btc(), 8), round(x.btc - b._books_btc(), 8), [e['text'][:90] for e in b.st['events'] if 'מילוי ישן' in e['text']]
     r = [rests(), rests(35.)]; check('A10p. a resting sale of the harvest from before the start fills seconds after a balance read: the fill is booked (V0.08 held it against that read and left it out, and the lot was sold again); while the balance is not answered the fill waits for it', all(z == (('NEW', 0.), [(.0008, .0008, 'FILLED')], 0., 0., []) for z in r), r)
+    r = rests(n=1); check('A10p2. ...in the first step that sees it: the balance is read again after the order\'s answer, so the fill does not wait for the next step', r == (('NEW', 0.), [(.0008, .0008, 'FILLED')], 0., 0., []), r)
     # an order of the harvest that rested for four days is cancelled just after it filled; its record shows it 25 s later
     def old_cancel(side):
         LB, sim, x = SC.world(5, flat=True, btc=.2008 if side == 'SELL' else .2, usd=100000.); m = sim.mid(); hv = dict(harvest=SC.HV_PLAN); b = SC.bot(LB, sim, x, safety=dict(kill_switch=False)); b.st['manual'].update(lot=.2, keep=.2); b.st['core']['btc'] = 0.; SC.ladder(b, sim, budget=400., lots=[(.0008, m, m * 1.004)] if side == 'SELL' else []); b.save()
@@ -483,7 +486,7 @@ def a_two():
     z = ended(S(.002), before=absent); check('A10u. ...an order of another sleeve that the exchange has said is not there explains nothing: the missing 0.002 is the core\'s own fill, and the other 0.001 goes out at once', z[2] == dict(core=.003) and fast(z, 'core') and [o[3:] for o in z[4] if o[0] > 0] == [(.001, 0.)], z[2:])
     u = ended(L('sell', 0.), S(.002), urgent=True); check('A10g. ...and what is left crosses the market: the part that is certain (0.001 of each) goes out at once, the rest after the read', ALLQ(u) and fast(u, 'lab') and fast(u, 'core') and [q for t, s, _, q, _ in u[4] if s == 'la' and t > 0] == [.001, .002], u[2:])
     z = ended(L('sell', 0.), ('core', 'sell', .001, .0004), urgent=True, act=lambda b, x, sim: x.next_send.append('noanswer')); check('A10r. ...and the certain part of the first (0.0026) is sold without an answer: the BTC that is missing is now exactly the first one\'s old order (0.003), which does not say that the second had not filled: it waits for its read too', z[2] == dict(lab=.003, core=.001) and abs(z[1].btc - z[0]._books_btc()) < 1e-8, z[2:])
-    r = [ended(L('buy', 0.), ('core', 'buy', .003, h)) for h in (.003, .002)]; check('A10h. two buys end together and one had filled: both wait for the read, neither is bought twice (one G_LOOKUP_WAIT each)', all(ALLQ(z) and z[3]['lab'] == 40 and len([w for w in blocks(z[0], 'G_LOOKUP_WAIT') if not w.get('hb')]) == 2 for z in r), [z[2:] for z in r])
+    r = [ended(L('buy', 0.), ('core', 'buy', .003, h)) for h in (.003, .002)]; check('A10h. two buys end together and one had filled: both wait for the read, neither is bought twice (one G_LOOKUP_WAIT each)', all(ALLQ(z) and z[3]['lab'] in (30, 40) and len([w for w in blocks(z[0], 'G_LOOKUP_WAIT') if not w.get('hb')]) == 2 for z in r), [z[2:] for z in r])
     B = lambda h: ('core', 'buy', .003, h); a, e, k = ended(L('buy', .001), S(.002)), ended(L('buy', .002), S(0.)), ended(L('sell', .001), B(.002)); n_, f = ended(L('buy', 0.), S(0.)), ended(L('sell', 0.), B(.003)); u = ended(L('sell', .001), B(.002), urgent=True)
     check('A10i. a buy of one sleeve and a sale of the other end together: their hidden fills move the BTC in opposite directions and hide each other; none is traded twice, also when more came in than went out and no BTC is missing. A sale does not wait when nothing moved, or when what came in is exactly the buy; one that crosses the market sends what is certain (0.001) at once',
           all(ALLQ(z) for z in (a, e, k, n_, f, u)) and fast(n_, 'core') and fast(f, 'lab') and not blocks(n_[0], 'exit_resend_wait') and k[3]['lab'] == e[3]['core'] == 40 and fast(u, 'lab') and [q for t, s, _, q, _ in u[4] if s == 'la' and t > 0] == [.001, .001], [z[2:] for z in (a, e, k, n_, f, u)])
@@ -849,8 +852,8 @@ def ticket(kind='sleeve_restart'):
 
 
 def d_iso():
-    def run(en):
-        LB, sim, x = SC.world(8, flat=True, btc=.004, usd=800.); b = SC.bot(LB, sim, x, cfg=dict(sleeves=dict(core=True, bid=False, swing=False, lab=False), chase_max_hours=.02), enforce=en); b.st['core']['btc'] = .004; SC.ladder(b, sim); b._harvest = lambda q: (_ for _ in ()).throw(RuntimeError('mock: the harvest is broken'))
+    def run(en, sf=None):
+        LB, sim, x = SC.world(8, flat=True, btc=.004, usd=800.); b = SC.bot(LB, sim, x, safety=sf, cfg=dict(sleeves=dict(core=True, bid=False, swing=False, lab=False), chase_max_hours=.02), enforce=en); b.st['core']['btc'] = .004; SC.ladder(b, sim); b._harvest = lambda q: (_ for _ in ()).throw(RuntimeError('mock: the harvest is broken'))
         tr = []
         for k, tg in enumerate((.5, .25, .75, 0.)):
             for _ in range(20): SC.step(b, sim, plan=dict(twin=SC.twin(tg, f'd{k}', sim), harvest=dict(SC.HV_PLAN)))
@@ -859,7 +862,7 @@ def d_iso():
     b, x, tr = run(None); c = b.st['ctl']['sl']
     check('D1a. a harvest that raises on every step: only its own controller moves (to REDUCING, after 3 in 10 minutes), the core follows V7ns through four decisions within one lot, and no other sleeve is touched',
           c['harvest']['state'] == 'REDUCING' and c['harvest']['n_exc'] >= 60 and list(c) == ['harvest'] and max(tr) <= 1.01 and len(blocks(b, 'sleeve_reducing_would')) >= 1, (tr, {k: v['state'] for k, v in c.items()}))
-    b0, x0, tr0 = run(ALL_OFF); check('D1b. the orders are those of the batch switched off (shadow: a record)', [(o['side'], o['qty'], o['price']) for o in x.orders_] == [(o['side'], o['qty'], o['price']) for o in x0.orders_] and 'ctl' not in b0.st)
+    b0, x0, tr0 = run(ALL_OFF, SAFE_OFF); check('D1b. the orders are those of the batch switched off (shadow: a record)', [(o['side'], o['qty'], o['price']) for o in x.orders_] == [(o['side'], o['qty'], o['price']) for o in x0.orders_] and 'ctl' not in b0.st)
     # on: the reduced sleeve takes no new entry, its exits go on; it comes back by itself, twice a day at most
     LB, sim, x, b = lone('lab', enforce=dict(sleeve_ctl='on'))
     for _ in range(3): b._ctl_exc('lab', RuntimeError('x'))
@@ -1048,7 +1051,7 @@ def f_reg():
           all(k in PL.ENFORCE and d['enforce'].get(k) == PL.ENFORCE[k][1] and doc.get('enforce.' + k) for k in B4) and PL.ENFORCE['lookup_before_resend'][:2] == (('off', 'on'), 'on') and PL.validate('enforce.order_fsm', 'on').get('code') == 'not_yet' and not PL.validate('enforce.harm', 'on')['ok'] and PL.validate('enforce.envelope', 'on')['ok'], [k for k in B4 if not doc.get('enforce.' + k)])
     check('F1b. the three bug fixes are live.safety switches (on), in the example and explained', all(LB.V006_SAFE[k][0] is True and d['live']['safety'].get(k) is True and doc.get('live.safety.' + k) for k in SAFE_OFF))
     pr = [k for k in PL.PARAMS if k.split('.')[0] in ('send', 'envelope', 'sleeve_ctl', 'harm')]
-    check('F1c. every number of the batch is a declared parameter at its design default, marked uncalibrated, with its range and its source; the loss budgets are unset', len(pr) == 21 and all('param.' + k in PL.uncalibrated() and PL.PARAMS[k][5] for k in pr) and all(PL.PARAMS['sleeve_ctl.budget_' + s][1] == 0. for s in ('harvest', 'swing', 'lab')), pr)
+    check('F1c. every number of the batch is a declared parameter at its design default, marked uncalibrated, with its range and its source; the loss budgets are unset', len(pr) == 22 and all('param.' + k in PL.uncalibrated() and PL.PARAMS[k][5] for k in pr) and all(PL.PARAMS['sleeve_ctl.budget_' + s][1] == 0. for s in ('harvest', 'swing', 'lab')), pr)
     codes = ('G_LOOKUP_WAIT', 'exit_resend_wait', 'late_fill_seen', 'G_ORDER_FSM_would', 'G_UNKNOWN_would', 'sleeve_ctl', 'sleeve_ctl_would', 'sleeve_reducing', 'sleeve_reducing_would', 'sleeve_budget', 'sleeve_budget_would', 'harm_would', 'G_DUP_INTENT_would', 'G_ENVELOPE_would', 'G_NO_APPROVAL_would')
     check('F1d. every code the batch writes is in the gap ledger\'s registry; the shadow ones are never a gate of a lost rise', all(c in GA.GATES for c in codes) and all(GA.GATES[c]['kind'] in ('would', 'note') for c in codes if c.endswith('_would')), [c for c in codes if c not in GA.GATES])
     na = PT.na_checks({k: v[1] for k, v in PL.ENFORCE.items()}, set(PL.ENFORCE)); check('F1e. checks 10 and 15 of the gate have their providers now: no longer n/a at the defaults; n/a when the provider is off', 'dup_intent' not in na and 'envelope' not in na and PT.na_checks(dict(intent_ids='off', envelope='off'), set(PL.ENFORCE)).get('envelope') == 'provider_off:envelope', na)

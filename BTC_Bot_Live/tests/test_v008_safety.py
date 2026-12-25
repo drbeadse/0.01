@@ -202,9 +202,15 @@ def hv_rec(cid, q, p):
 r3 = hv_rec('blha00000000000000000000000a', 0.00023000, 57600.0); b3.st['orders'][r3['cid']] = r3
 b3.last_bal = b3.venue.balances(); b3._bal_t = b3.clock(); books0 = b3._books_btc(); n_lots0 = len((b3.st['harvest']['real'] or {}).get('lots') or [])
 b3._update(r3, dict(cid=r3['cid'], status='filled', filled=0.00023000, avg=57600.0, fee=0., quote=13.25, created=old_t))
+# V0.11 last checks, second fix round (live.safety.old_fill_set): its booking waits in a record of its own (30 minutes, then the exchange's answer about the order decides); with the
+# switch off it is left out for good at once, as V0.08 did
 check('F3. a fill of 10 days ago that the balance does not hold makes no lot and no loss, and says why',
-      len((b3.st['harvest']['real'] or {}).get('lots') or []) == n_lots0 and abs(b3._books_btc() - books0) < 1e-12 and r3.get('old_fill') and r3.get('final')
+      len((b3.st['harvest']['real'] or {}).get('lots') or []) == n_lots0 and abs(b3._books_btc() - books0) < 1e-12 and not r3.get('filled') and r3.get('final') and r3['cid'] in b3.st['fill_wait']
+      and any(r3['cid'] in e['text'] and 'רק הרישום ממתין' in e['text'] for e in b3.st['events'][-3:]), (b3.st['harvest']['real'].get('lots'), b3.st.get('fill_wait')))
+b3._fw_pop(r3['cid']); r3.pop('ev_q', None); b3.cfg['safety'] = dict(b3.cfg.get('safety') or {}, old_fill_set=False); b3._update(r3, dict(cid=r3['cid'], status='filled', filled=0.00023000, avg=57600.0, fee=0., quote=13.25, created=old_t))
+check('F3b. the same with live.safety.old_fill_set off: left out at once', len((b3.st['harvest']['real'] or {}).get('lots') or []) == n_lots0 and abs(b3._books_btc() - books0) < 1e-12 and r3.get('old_fill') and r3.get('final')
       and any('מילוי ישן' in e['text'] for e in b3.st['events'][-3:]), (b3.st['harvest']['real'].get('lots'), r3.get('old_fill')))
+b3.cfg['safety'].pop('old_fill_set')
 with MK.LK: MK.ST['bal']['BTC'] = 0.00021111 + 0.00023500
 r4 = hv_rec('blha00000000000000000000000b', 0.00023500, 56200.0); b3.st['orders'][r4['cid']] = r4; b3._bal_t = 0
 b3._update(r4, dict(cid=r4['cid'], status='filled', filled=0.00023500, avg=56200.0, fee=0., quote=13.21, created=old_t))
@@ -272,13 +278,13 @@ check('I2. with no lot and the level above the price the page says "now, at the 
 bK.test_check = lambda k_: dict(passed=True, why=''); steps(bK, 3)
 check('I5. when the test holds again the buys come back by themselves', len(hv_buys()) >= 1, bK.st['harvest'].get('no_buy'))
 # I7-I9: the harvest's free cash goes back to the core of V7 when the harvest cannot buy for a lasting reason (found on 13.12:
-# about half of the account was held by a harvest that could not buy; the core of V7 traded the rest)
+# a part of the account was held by a harvest that could not buy; the core of V7 traded the rest)
 bL = hv_bot(); bL.test_check = lambda k_: dict(passed=False, why='t=0.02 < 2.4'); steps(bL, 2); eq0 = float(bL.eq_used(bL.last_quote) or 0)
 bL.st['harvest']['blocked_since'] = bL.clock() - 25 * 3600; bL.st['harvest']['blocked_kind'] = 'test'; steps(bL, 2); eq1 = float(bL.eq_used(bL.last_quote) or 0)
 check('I7. the test fails for 24 hours: the free cash (30$) goes back to the core, the budget becomes what the lots hold, and it says so',
       bL.st['harvest'].get('budget') is not None and float(bL.st['harvest']['budget']) < 1. and eq1 > eq0 + 25 and any('הוחזרו לליבה' in e.get('text', '') for e in (bL.st['harvest'].get('events') or [])) , (bL.st['harvest'].get('budget'), eq0, eq1))
 bM = hv_bot(); bM.set_harvest('paused'); steps(bM, 1); bM.st['harvest']['blocked_since'] = bM.clock() - 2 * 3600; bM.st['harvest']['blocked_kind'] = 'paused'; steps(bM, 2)
-check('I8. paused for an hour: the same (13.12: the paused harvest still held about half of the account)', float(bM.st['harvest'].get('budget') or 0) < 1., bM.st['harvest'].get('budget'))
+check('I8. paused for an hour: the same (13.12: the paused harvest still held its part of the account)', float(bM.st['harvest'].get('budget') or 0) < 1., bM.st['harvest'].get('budget'))
 bN = hv_bot(dict(safety=dict(hv_release=False))); bN.set_harvest('paused'); steps(bN, 1); bN.st['harvest']['blocked_since'] = bN.clock() - 48 * 3600; bN.st['harvest']['blocked_kind'] = 'paused'; steps(bN, 2)
 check('I9. switch off (safety.hv_release false): the money stays with the harvest (V0.08)', float(bN.st['harvest'].get('budget') or 0) >= 29.9, bN.st['harvest'].get('budget'))
 check('I6. after a merge of another series\' account files the starting point restarts once by itself, and the page code reads "now"',

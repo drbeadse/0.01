@@ -109,11 +109,11 @@ const A={
  swing:{on:c=>lp('swing',{on:true,confirm:c}),off:()=>lp('swing',{on:false})},
  lab_rule:{off:()=>lp('risk',{lab_rules:[]}),link:'/live',offtxt:'הסר את כל הכללים'},
  experiment:{link:'/factory'},
- one_real:{on:c=>p2('/api/one',{approve:true,confirm:c}),off:()=>p2('/api/one',{approve:false}),offtxt:'בטל את האישור',link:'/learning',ask:s=>s.delay_h?govAsk('ההחלטה האחת: צעד מעל V7 בכסף אמיתי',s):null},
+ one_real:{on:c=>p2('/api/one',{approve:true,confirm:c}),off:()=>p2('/api/one',{approve:false}),offtxt:'בטל את האישור',link:'/learning',ask:s=>s.delay_h?govAsk('ההחלטה האחת: צעד מעל V7 בכסף אמיתי',s,s.route_he?s.route_he+'.':''):null},
  envelope:{off:()=>p2('/api/loop/envelope',{on:false}),link:'/loop'},
  route_accept:{link:'/loop'},
  autonomy:{on:c=>p2('/api/loop/autonomy',{level:2,confirm:c}),off:()=>p2('/api/loop/autonomy',{level:0})},
- ai_authority:{on:c=>p2('/api/aibrain/authority',{on:true,confirm:c}),off:()=>p2('/api/aibrain/authority',{on:false}),ask:s=>s.delay_h?govAsk('סמכות למוח AI על יעד הליבה',s):null,pre:s=>s.block||null},
+ ai_authority:{on:c=>p2('/api/aibrain/authority',{on:true,confirm:c}),off:()=>p2('/api/aibrain/authority',{on:false}),ask:s=>s.delay_h?govAsk('סמכות למוח AI על יעד הליבה',s,s.route_he?s.route_he+'.':''):null,pre:s=>s.block||null},
  margin_live:{on:c=>mp('stage',{stage:'live',confirm:c}),off:()=>mp('stage',{stage:'read'})},
  margin_pre:{on:c=>mp('pre_approve',{confirm:c}),off:()=>mp('pre_approve',{confirm:''})},
  margin_discover:{run:c=>mp('discover',{confirm:c}),runtxt:'גלה'},
@@ -130,7 +130,7 @@ const A={
  loss_stop:{on:c=>lp('loss_stop',{mode:'on',confirm:c}),off:async()=>{const c=await approve('loss_stop','להחזיר את עצירת ההפסד לצל (רישום בלבד)? השרוולים יוכלו להיכנס שוב גם אחרי ירידה מעבר לגבול. השינוי מגדיל סיכון: נדרשת סיבה, וכשהמתנת 24 השעות דלוקה הוא חל רק אחריה.');if(!c)return {ok:false,error:'בוטל, לא נשלח דבר'};const why=(window.reasonBox?await window.reasonBox('loss_stop'):'')||'';if(why.trim().length<4)return {ok:false,error:'יציאה מאכיפת עצירת ההפסד דורשת סיבה (4 תווים לפחות); לא נשלח דבר'};return lp('loss_stop',{mode:'shadow',confirm:c,reason:why})},offtxt:'החזר לצל (רישום בלבד)',run:c=>lp('loss_stop_reset',{confirm:c}),runtxt:'אפס את המדידה',need:s=>!!s.breached},
  continue:{run:c=>{const k=(ST.continue||{}).candidates||[];return p2('/api/tools/continue',k.length==1?{idx:k[0].idx,confirm:c}:{confirm:c})},runtxt:'המשך מהתיקייה הקודמת',
   pre:s=>{const k=s.candidates||[];return !k.length?'אין תיקייה קודמת עם מצב להמשיך ממנה':(k.length>1?'יש כמה תיקיות שאפשר להמשיך מהן: בחר אחת בטבלת ההתקנות למטה ("המשך מכאן")':null)},
-  ask:s=>{const x=(s.candidates||[])[0];return x?'להמשיך מ-'+x.name+' (גרסה '+x.version+')? הבוט שם ייעצר, המצב, הנתונים, המפתחות וההגדרות שלו יעברו לכאן, והבוט הזה יופעל מחדש.':null}},
+  ask:s=>{const x=(s.candidates||[])[0];return x?'להמשיך מ-'+x.folder+' (גרסה '+x.version+')? הבוט שם ייעצר, המצב, הנתונים, המפתחות וההגדרות שלו יעברו לכאן, והבוט הזה יופעל מחדש.':null}},
  rules_edit:{link:'/rules'},
  /* V0.11 stage 2 (S2A): the gate, the trading states and the monitors: a reading row (the switches are on the rules page) */
  gate_states:{link:'/rules'},
@@ -195,7 +195,7 @@ function stateText(k,s){
  if(k=='manifest')return s.audit===false?'יומן הביקורת כבוי (enforce.audit)':((s.pending&&s.pending.length)?('ממתין לאישורך: '+(s.pending_he||s.pending).join(', ')+(s.origin?' ('+({upgrade:'שדרוג',restore:'שחזור',continue:'המשך מתיקייה קודמת'}[s.origin]||s.origin)+')':'')+' · '+(s.guard=='shadow'?'צל: '+(s.would=='wait'?'היה ממתין':'היה עוצר')+', שום דבר לא נעצר':'')):('מאושר'+(s.approved_at?' מ-'+new Date(s.approved_at*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'')));
  if(k=='verify_exec')return s.t?('נבדק '+s.t+': post-only '+({proven:'מוכח',ignored:'לא נאכף',unproven:'לא הוכרע',refused_unclear:'לא הוכרע'}[s.post_only]||'—')+(s.taker_rate!=null?' · taker '+(s.taker_rate*100).toFixed(3)+'%':'')):('לא נבדק'+(s.post_only_state?' · מצב post-only: '+s.post_only_state:''));
  if(k=='resume'||k=='twin')return (s.active||[]).length?('עצירה פעילה: '+s.active.map(x=>(HK[x.kind]||x.kind)+(x.entry_only?' (רק קניות)':'')+': '+x.reason).join('; ')):'אין עצירה';
- if(k=='continue')return (s.candidates||[]).length?('אפשר להמשיך מ: '+s.candidates.map(x=>x.version+' ('+x.name+')').join(', ')):'אין תיקייה קודמת עם מצב';
+ if(k=='continue')return (s.candidates||[]).length?('אפשר להמשיך מ: '+s.candidates.map(x=>x.version+' ('+x.folder+')').join(', ')):'אין תיקייה קודמת עם מצב';
  if(k=='move_back')return s.possible?'אפשר להחזיר':'התיקייה הזו לא המשיכה תיקייה קודמת';
  if(k=='account_remove')return 'חשבונות: '+(s.accounts||[]).join(', ');
  if(k=='harvest_sell_all')return (s.lots||0)+' מנות פתוחות';
@@ -336,15 +336,15 @@ async function inst(){
   const m=[];if(j.origin)m.push(j.origin.text);(j.msgs||[]).forEach(x=>m.push(x));if(!(j.rows||[]).length)m.push('לא נמצאו התקנות נוספות.');m.push('נבדק: '+(j.checked||'—'));
   $('instm').textContent=m.join(' ');$('instm').className='m'+((j.twins||[]).length?' bad':'');
   const A_=$('instask');if(j.ask&&j.ask.why){A_.style.display='';A_.textContent='הבוט לא המשיך לבד תיקייה קודמת, כי: '+j.ask.why.join('; ')+'. בחר בטבלה מאיזו תיקייה להמשיך ("המשך מכאן"), או המשך כך (תיקייה חדשה, בלי מפתחות).'}else A_.style.display='none';
-  (j.rows||[]).forEach(r=>{const tr=el('tr');tr.appendChild(el('td','wrap',r.name));
+  (j.rows||[]).forEach(r=>{const tr=el('tr');tr.appendChild(el('td','wrap',r.folder));
    tr.appendChild(el('td',null,r.version+(r.lineage=='foreign'?' (סדרה אחרת)':'')));
    tr.appendChild(el('td',r.running?'bad':null,r.running?'כן':'לא'));
    tr.appendChild(el('td',r.same_key?'bad':null,r.has_keys?(r.same_key?'כן, של החשבון הזה':'כן'):(r.quarantined?'בהסגר':'אין')));
    tr.appendChild(el('td',null,r.moved?'הועברה':(r.live_mode||'—')));tr.appendChild(el('td',null,r.last_active||'—'));
    const td=el('td');
-   if(r.has_keys){const b=el('button',null,'העבר מפתחות להסגר');b.onclick=async()=>{const c=await approve('quarantine_keys','להעביר את קבצי המפתחות של '+r.name+' לתיקיית הסגר שלה? היא לא תוכל לסחור עד שתחזיר אותם.');if(!c){say('בוטל, לא נשלח דבר','m');return}const x=await p2('/api/installs/quarantine',{idx:r.idx,confirm:c});say(x.ok?(r.name+': הועברו להסגר: '+(x.moved||[]).join(', ')):(r.name+': לא בוצע · '+(x.error||'')),x.ok?'ok':'bad');inst()};td.appendChild(b)}
-   if(r.running){const b=el('button',null,'עצור אותו');b.onclick=async()=>{const c=await approve('stop_other','לבקש מהבוט שב-'+r.name+' לעצור?');if(!c){say('בוטל, לא נשלח דבר','m');return}const x=await p2('/api/installs/stop',{idx:r.idx,confirm:c});say(x.ok===false?(r.name+': לא נעצר · '+(x.error||'')):(x.stopped===true?r.name+': נעצר':r.name+': '+(x.note||'הבוט ההוא לא ענה')),x.ok===false?'bad':(x.stopped===true?'ok':'warn'));inst()};td.appendChild(b)}
-   if(!r.moved&&!r.running){const b=el('button',null,'המשך מכאן');b.onclick=async()=>{const c=await approve('continue','להעביר לכאן את המצב, הנתונים, המפתחות וההגדרות של '+r.name+' (גרסה '+r.version+')? הבוט יופעל מחדש.');if(!c){say('בוטל, לא נשלח דבר','m');return}const L=await (await fetch('/api/control',{cache:'no-store'})).json();const k=((L.state||{}).continue||{}).candidates||[];const f=k.find(x=>x.name==r.name);if(!f){say(r.name+': לא בוצע · התיקייה הזו לא יכולה להימשך (אין בה מצב, או שהיא מגרסה חדשה יותר)','bad');return}const x=await p2('/api/tools/continue',{idx:f.idx,confirm:c});say(x.ok?'הבוט מופעל מחדש וממשיך מ-'+r.name:(r.name+': לא בוצע · '+(x.error||'')),x.ok?'ok':'bad')};td.appendChild(b)}
+   if(r.has_keys){const b=el('button',null,'העבר מפתחות להסגר');b.onclick=async()=>{const c=await approve('quarantine_keys','להעביר את קבצי המפתחות של '+r.folder+' לתיקיית הסגר שלה? היא לא תוכל לסחור עד שתחזיר אותם.');if(!c){say('בוטל, לא נשלח דבר','m');return}const x=await p2('/api/installs/quarantine',{idx:r.idx,confirm:c});say(x.ok?(r.folder+': הועברו להסגר: '+(x.moved||[]).join(', ')):(r.folder+': לא בוצע · '+(x.error||'')),x.ok?'ok':'bad');inst()};td.appendChild(b)}
+   if(r.running){const b=el('button',null,'עצור אותו');b.onclick=async()=>{const c=await approve('stop_other','לבקש מהבוט שב-'+r.folder+' לעצור?');if(!c){say('בוטל, לא נשלח דבר','m');return}const x=await p2('/api/installs/stop',{idx:r.idx,confirm:c});say(x.ok===false?(r.folder+': לא נעצר · '+(x.error||'')):(x.stopped===true?r.folder+': נעצר':r.folder+': '+(x.note||'הבוט ההוא לא ענה')),x.ok===false?'bad':(x.stopped===true?'ok':'warn'));inst()};td.appendChild(b)}
+   if(!r.moved&&!r.running){const b=el('button',null,'המשך מכאן');b.onclick=async()=>{const c=await approve('continue','להעביר לכאן את המצב, הנתונים, המפתחות וההגדרות של '+r.folder+' (גרסה '+r.version+')? הבוט יופעל מחדש.');if(!c){say('בוטל, לא נשלח דבר','m');return}const L=await (await fetch('/api/control',{cache:'no-store'})).json();const k=((L.state||{}).continue||{}).candidates||[];const f=k.find(x=>x.folder==r.folder);if(!f){say(r.folder+': לא בוצע · התיקייה הזו לא יכולה להימשך (אין בה מצב, או שהיא מגרסה חדשה יותר)','bad');return}const x=await p2('/api/tools/continue',{idx:f.idx,confirm:c});say(x.ok?'הבוט מופעל מחדש וממשיך מ-'+r.folder:(r.folder+': לא בוצע · '+(x.error||'')),x.ok?'ok':'bad')};td.appendChild(b)}
    tr.appendChild(td);T.appendChild(tr)})}catch(e){$('instm').textContent='לא נקרא'}
 }
 async function audit(){

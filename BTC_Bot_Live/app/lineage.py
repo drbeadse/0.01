@@ -399,10 +399,9 @@ LIVE_RE = re.compile(r'^state/(live|reconcile)/')
 
 
 def _tag(src):
-    """a source's folder under state/decisions/imported/: the folder that holds it (every install's own folder is named BTC_Bot_Live), and
-    8 characters of its path's hash (two folders of the same name stay apart)"""
-    p = os.path.abspath(src.path); base = os.path.basename(p)
-    if base == 'BTC_Bot_Live' or not base: base = os.path.basename(os.path.dirname(p)) or 'source'
+    """a source's folder under state/decisions/imported/: its own last folder, and 8 characters of its path's hash (two folders of the same name stay apart).
+    V0.11 fix round FIND (S2D-D7): never the folder above it, which can be the owner's own name"""
+    p = os.path.abspath(src.path); base = os.path.basename(p) or 'source'
     return re.sub(r'[^A-Za-z0-9_.-]', '_', base)[:40] + '_' + hashlib.sha1(p.encode('utf-8')).hexdigest()[:8]
 
 
@@ -411,7 +410,10 @@ def import_chain(home, src, rel, rep):
     inside this folder's chain. The same bytes again: nothing; other bytes: replaced (the source's chain is the record)."""
     b = src.read(rel)
     if not b: return 0
-    dst = f'{IMPORTED}/{_tag(src)}/{rel.split("/")[-1]}'; p = os.path.join(home, *dst.split('/'))
+    tag = _tag(src); top = os.path.join(home, *IMPORTED.split('/'))
+    for x in os.listdir(top) if os.path.isdir(top) and not os.path.exists(os.path.join(top, tag)) else []:          # the same source, imported by a version that named it by the folder above it: one folder, under the new name
+        if x[-9:] == tag[-9:]: os.rename(os.path.join(top, x), os.path.join(top, tag)); break
+    dst = f'{IMPORTED}/{tag}/{rel.split("/")[-1]}'; p = os.path.join(home, *dst.split('/'))
     if os.path.exists(p) and open(p, 'rb').read() == b: return 0
     n = sum(1 for l in b.splitlines() if l.strip()); _w(p, b); rep[dst] = rep.get(dst, 0) + n; return n
 

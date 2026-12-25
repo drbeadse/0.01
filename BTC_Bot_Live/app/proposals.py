@@ -14,7 +14,8 @@ G1_FALSE = .148        # O13: G1's 'costs' check passes a ladder with no edge th
 G1_NOTE = f'האות הזה (G1) אינו ראיה ברמת הכספת: בבדיקה בעולם של V7 הוא אישר מסלול בלי יתרון ב-{G1_FALSE:g} מהמקרים. הוא רק הצעה לבדוק.'
 FWD_NOTE = 'ראיה מנייר בזמן אמת בלבד: לא נבדקה בכספת המחקר.'
 NO_ROUTE = 'אין למסלול הזה דרך לכסף אמיתי: קודם צריך כלל כתוב ובדיקה שנרשמה מראש.'
-KIND_HE = dict(demote='הורדה', promote='קידום', info='לידיעה')
+KIND_HE = dict(demote='הורדה', promote='קידום', change='שינוי', info='לידיעה')
+EXEC_HIDE_D = 28          # V0.11 FINB (OWN-1): a refused wait of the execution study is proposed again after this many days (the owner's decision)
 
 # S2E fix round (O24(a)): THE table of every act that the loop, the authority or the lessons they set do by themselves on real money: its direction and where the code does it.
 #   d      'lower' = enforce.demote_by_owner; 'raise' = enforce.raise_by_owner (a mixed or an unknown direction is a raise); 'split' = by what it does now, asked each time
@@ -69,10 +70,11 @@ def auto_he(lower, raise_, cash=None):
     return t + 'עצירות הבטיחות פועלות תמיד לבד.'
 
 
-def _row(id_, acct, kind, module, he, why, src, trials=None, trials_he=None, value=None, note=None, yes=None, no='דחה', gov=False, sig=None, link=None, state='waiting'):
-    """yes: the text of the approve button (None: nothing to approve); gov: the approval waits the 24 hours; value: what the evidence is worth, in words"""
+def _row(id_, acct, kind, module, he, why, src, trials=None, trials_he=None, value=None, note=None, yes=None, no='דחה', gov=False, sig=None, link=None, state='waiting', hide_d=None):
+    """yes: the text of the approve button (None: nothing to approve); gov: the approval waits the 24 hours; value: what the evidence is worth, in words; hide_d: a refused row
+    comes back after this many days even when its sig is the same (None: only when the sig changes)"""
     return dict(id=id_, acct=acct, kind=kind, kind_he=KIND_HE[kind], module=module, he=he, why=str(why or '')[:900], src=src, trials=trials, trials_he=trials_he or ('מספר הניסיונות לא ידוע' if trials is None else f'{trials} ניסיונות'), vault=False,
-                value=value or FWD_NOTE, note=note, yes=yes, no=no, gov=bool(gov), sig=hashlib.sha256(str(sig if sig is not None else why).encode()).hexdigest()[:16], link=link, state=state)
+                value=value or FWD_NOTE, note=note, yes=yes, no=no, gov=bool(gov), sig=hashlib.sha256(str(sig if sig is not None else why).encode()).hexdigest()[:16], link=link, state=state, **({'hide_d': hide_d} if hide_d else {}))
 
 
 def _acct_rows(n, a):
@@ -105,6 +107,17 @@ def _acct_rows(n, a):
     return out
 
 
+def _exec_row(x):
+    """V0.11 FINB (OWN-1): the execution study's proposal for the wait of a limit (engine.exec_prop). Longer than now = an unfilled exit stays open longer: 24 hours"""
+    now, to = float(x['now']), float(x['to']); up = to > now
+    why = {'study': f"הבחירה של המחקר היא שוב ההמתנה שבהגדרה, {to:g} שעות.", 'fills': f"המילויים האמיתיים מאז השינוי עלו {x.get('base_bp')} נקודות בסיס לפקודה, מול {x.get('was_bp')} לפניו."}.get(x.get('back')) or \
+        f"{x.get('label')}: זולה מ-4 שעות ב-{-float(x['bp']):.1f} נקודות בסיס לפקודה, t={x['t']}, על {x['n']} שינויי יעד של V7 שלא שימשו לבחירה (מתוך {x.get('events')}, {x.get('since')} עד {x.get('until')})."
+    r = _row('exec_wait:main', 'main', 'change', None, f'זמן ההמתנה של פקודת לימיט: מ-{now:g} ל-{to:g} שעות', why + f' ההמתנה עכשיו: {now:g} שעות; המוצעת: {to:g}. המחקר נקרא מחדש בכל יום ורץ שוב על מדגם שגדל (כל 30 יום, ואחרי 20 מילויים חדשים), וה-t לא מתוקן לקריאות החוזרות: תוצאה מקרית סבירה יותר ממה שהמספר אומר.',
+             'מחקר הביצוע', trials=5, trials_he='5 זמני המתנה נבדקו על אותם שינויי יעד', value='מדידה על נייר, על נרות דקה: לא נבדקה בכספת המחקר.', yes='אשר (24 שעות)' if up else 'אשר', no=f'דחה ל-{EXEC_HIDE_D} ימים', gov=up, sig=f'{to:g}', hide_d=EXEC_HIDE_D,
+             note='המתנה ארוכה יותר משאירה גם מכירה שלא התמלאה פתוחה יותר זמן.' if up else None)
+    return dict(r, wait=dict(now=now, to=to))
+
+
 def build(F, dismissed=None):
     """F: dict(accts={name: facts}, loop=[...waiting promotions], auth=[...], g1=hvgate.view(...), candidates=[...], move=minmove summary, trials={family: n}). Rows that raise or lower risk first"""
     out = []; T = F.get('trials') or {}
@@ -113,7 +126,8 @@ def build(F, dismissed=None):
         out.append(_row('loop:' + str(p.get('id')), p.get('account') or 'main', 'promote', 'harvest', f"קציר טווח לכסף אמיתי ({float(p.get('budget') or 0):.0f}$)", p.get('why'), 'הלולאה', trials=T.get('loop'), yes='אשר (24 שעות)', gov=True, sig=p.get('day')))
     for p in F.get('auth') or []:
         lo = p.get('dir') == 'lower'          # S2E fix round: an act of the authority that lowers risk is a demotion: his yes holds at once
-        out.append(_row('auth:' + str(p.get('kind')), p.get('acct') or 'main', 'demote' if lo else 'promote', None, p.get('he') or p.get('kind'), p.get('text'), p.get('src') or 'הסמכות', trials=T.get('loop'), yes='אשר (חל מיד)' if lo else 'אשר (24 שעות)', gov=not lo, sig=p.get('since')))
+        out.append(_row('auth:' + str(p.get('kind')), p.get('acct') or 'main', 'demote' if lo else 'promote', None, str(p.get('he') or p.get('kind')) + (f" (אישור המסלול שייכנס לתוקף איתו: {p['route_he']})" if p.get('route_he') else ''), p.get('text'), p.get('src') or 'הסמכות', trials=T.get('loop'), yes='אשר (חל מיד)' if lo else 'אשר (24 שעות)', gov=not lo, sig=p.get('since')))
+    if F.get('exec'): out.append(_exec_row(F['exec']))
     G = F.get('g1') or {}
     for p in G.get('proposals') or []:
         k = (p.get('numbers') or {}).get('trials')
@@ -124,8 +138,8 @@ def build(F, dismissed=None):
     if M.get('mode') == 'shadow' and sum(int((x or {}).get('n') or 0) for x in (M.get('by') or {}).values()):
         n = sum(int(x.get('n') or 0) for x in M['by'].values()); s = sum(int(x.get('stricter') or 0) for x in M['by'].values()); l = sum(int(x.get('looser') or 0) for x in M['by'].values())
         out.append(_row('move', 'main', 'info', None, 'מדיניות התנועה המינימלית, בצל', f'ב-31 הימים האחרונים היא הייתה משנה {n} החלטות: {s} לכיוון מחמיר, {l} לכיוון מקל. זו ספירה בלבד: היא לא אומרת אם ההחלטות היו טובות יותר.', 'צל של המדיניות', trials=1, trials_he='מדיניות אחת, שאתה קבעת', no=None, link='#mm', sig='move'))
-    D = dismissed or {}; out = [r for r in out if (D.get(r['id']) or {}).get('sig') != r['sig']]
-    return sorted(out, key=lambda r: ({'demote': 0, 'promote': 1, 'info': 2}[r['kind']], r['id']))
+    D = dismissed or {}; out = [r for r in out if (D.get(r['id']) or {}).get('sig') != r['sig'] or (r.get('hide_d') and float(F.get('now') or 0.) - float(D[r['id']].get('t') or 0.) >= r['hide_d'] * 86400.)]
+    return sorted(out, key=lambda r: ({'demote': 0, 'promote': 1, 'change': 1, 'info': 2}[r['kind']], r['id']))
 
 
 def benefit(days):

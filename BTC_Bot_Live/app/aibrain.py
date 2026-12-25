@@ -171,6 +171,7 @@ class AIBrain:
     def __init__(self, home, key_path=None, opener=None, clock=time.time, log=None, state='aibrain.json'):
         self.home = home; self.path = f'{home}/state/{state}'; self.key_path = key_path or f'{home}/secrets/anthropic_key.json'
         self.opener = opener or urllib.request.urlopen; self.clock = clock; self.log = log or (lambda *a: None); self.lock = threading.RLock()
+        self.cut = lambda t, n: str(t)[:n]          # V0.11 second fix round FIND (S2D-D7): set by the engine (Privacy.cut)
         try: self.st = json.load(open(self.path, encoding='utf-8'))
         except Exception: self.st = {}
         for k, v in (('cfg', dict(DEF)), ('paper', dict(cash=1000., btc=0., sq=0., sent=0., exposure=0., short=0., t=None, start_px=None)), ('decisions', []),
@@ -306,7 +307,7 @@ class AIBrain:
             for b in calls:
                 name = str(b.get('name')); inp = b.get('input') if isinstance(b.get('input'), dict) else {}
                 try: out = tool_fn(name, inp) if any(t['name'] == name for t in TOOLS) else dict(error='אין כלי כזה')
-                except Exception as e: out = dict(error=f'{type(e).__name__}: {e}'[:200])
+                except Exception as e: out = dict(error=self.cut(f'{type(e).__name__}: {e}', 200))
                 txt = json.dumps(out, ensure_ascii=False, default=str)[:4000]; used.append(dict(name=name, input=json.dumps(inp, ensure_ascii=False)[:300], result=txt[:400]))
                 self.st['tool_stats'][name] = self.st['tool_stats'].get(name, 0) + 1; res.append(dict(type='tool_result', tool_use_id=b.get('id'), content=txt))
             msgs += [dict(role='assistant', content=blocks), dict(role='user', content=res)]

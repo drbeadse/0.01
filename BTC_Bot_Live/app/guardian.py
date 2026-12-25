@@ -282,7 +282,7 @@ class Guardian:
     def tripwire(self):
         """V0.11 stage 2 (S2D, X7 S3; enforce.security): the guardian's own look at every sub-account the key can see (its own reader and its own
         list): money or orders outside BTC and USD. A record in state/guardian.jsonl; the phone is told, at most once an hour for each asset. What it
-        sees within an hour of the engine's own message waits (V0.11 S2D second fix round), and is told afterwards unless the engine told the same. It stops nothing: the HALTED of an attested account waits for the enforced states (C9a)."""
+        sees within an hour of the engine's own message waits (V0.11 S2D second fix round), and is told afterwards unless the engine's own list of told movements holds it (fix round FIND, S2D-D1). It stops nothing: the HALTED of an attested account waits for the enforced states (C9a)."""
         import policy as PL, security as SEC
         conf = self._conf()
         if PL.mode(conf.get('enforce'), 'security') == 'off': return None

@@ -100,7 +100,7 @@ function empty(id,n,txt){const b=$(id);if(b.children.length)return;const t=docum
 function pill(v){const c=/לא עבר|נכשל|להשהות|פספוס/.test(v||"")?"bad":/עבר|מועמד|פועל/.test(v||"")?"ok":"warn";return `<span class="pill ${c}">${v||"—"}</span>`}
 
 async function load(){const o=await (await fetch('/api/analyst',{cache:'no-store'})).json();
- rows('at',Object.entries(o.attribution||{}),(t,e)=>{const x=e[1];td(t,e[0]);td(t,f(x.start));td(t,f(x.end));td(t,f(x.change),cls(x.change));td(t,f(x.flows));td(t,f(x.price_effect),cls(x.price_effect));td(t,f(x.trading),cls(x.trading));td(t,f(x.fees,4));td(t,x.btc_share_start_pct==null?'—':f(x.btc_share_start_pct,1)+'%');td(t,pc(x.price_change_pct),cls(x.price_change_pct));td(t,x.main_cause)});
+ rows('at',Object.entries(o.attribution||{}),(t,e)=>{const x=e[1];td(t,e[0]);td(t,f(x.start));td(t,f(x.end));td(t,f(x.change),cls(x.change));td(t,f(x.flows));td(t,f(x.price_effect_usd),cls(x.price_effect_usd));td(t,f(x.trading),cls(x.trading));td(t,f(x.fees,4));td(t,x.btc_share_start_pct==null?'—':f(x.btc_share_start_pct,1)+'%');td(t,pc(x.price_change_pct),cls(x.price_change_pct));td(t,x.main_cause)});
  if(!o.attribution){$('at').replaceChildren();empty('at',11,'צריך לפחות שתי נקודות ביומן השווי של החשבון האמיתי (נרשם כל כמה דקות כשהוא פעיל).')}
  $('rk').textContent=[(o.rank7||{}).text,(o.rank28||{}).text].filter(Boolean).join(' · ')||'צריך לפחות יומיים של רישום בלולאה';
  const m7={};((o.rank7||{}).rows||[]).forEach(r=>m7[r.key]=r);rows('rkt',(o.rank28||{}).rows&&(o.rank28.rows.length)?o.rank28.rows:(o.rank7||{}).rows,(t,x)=>{td(t,x.label,'wrap');td(t,pc((m7[x.key]||{}).ret),cls((m7[x.key]||{}).ret));td(t,pc(x.ret),cls(x.ret));td(t,x.dd==null?'—':f(x.dd,1)+'%','dn');const z=td(t,'');z.innerHTML=pill(x.verdict)});
@@ -162,7 +162,7 @@ async function bSave(){const j=await post2('/api/aibrain/cfg',{on:$('b_on').chec
 async function bDecide(){$('b_msg').textContent='המוח חושב…';const j=await post2('/api/aibrain/decide',{});$('b_msg').textContent=j.ok?'התקבלה החלטה':'לא בוצע: '+(j.error||'');bLoad();load()}
 async function bPrev(){const o=await (await fetch('/api/aibrain/preview',{cache:'no-store'})).json();$('b_pv').style.display='block';$('b_pv').textContent=JSON.stringify(o,null,1)}
 async function bRule(){let r;try{r=JSON.parse($('b_rule').value)}catch(e){$('b_msg').textContent='JSON לא תקין';return}const j=await post2('/api/aibrain/rule',{rule:r});$('b_msg').textContent=j.ok?'נשלח לבדיקה, התוצאה בעוד דקה':'לא נשלח: '+(j.error||'');setTimeout(bLoad,5000)}
-async function bAuth(on){let c=null;if(on){c=await approve('ai_authority');if(!c)return}const j=await post2('/api/aibrain/authority',{on,confirm:c});$('b_msg').textContent=j.ok?(on?'למוח יש סמכות':'הסמכות חזרה ל-V7'):'לא בוצע: '+(j.error||'');bLoad()}
+async function bAuth(on){let c=null;if(on){c=await approve('ai_authority');if(!c)return}const j=await post2('/api/aibrain/authority',{on,confirm:c});$('b_msg').textContent=j.ok?(j.pending?(j.note||'ממתין 24 שעות'):on?'למוח יש סמכות':'הסמכות חזרה ל-V7'+(j.ended&&j.note?'. '+j.note:'')):'לא בוצע: '+(j.error||'');bLoad()}
 bLoad();setInterval(bLoad,60000);
 load();setInterval(load,60000);
 

@@ -113,7 +113,7 @@ async function rng(){const R=await J('/api/tm/range?'+rq());const q=($('rtext').
  $('rnote').textContent=L.length+' שורות'+(L.length>1500?' (מוצגות 1,500 האחרונות; ה-CSV כולל הכול)':'')+'. טווח של עד 31 ימים בכל פעם.'}
 function csv(){location.href='/api/tm/csv?'+rq()}
 async function fut(){let R;try{R=await J('/api/tm/future')}catch(e){return}$('fnote').textContent=R.note||'';
- rows('frows',R.ranges||[],(t,r)=>{td(t,r.level+'%');td(t,f(r.low,0));td(t,f(r.high,0));td(t,(r.accounts||[]).map(a=>(PN[a.acct]||a.acct)+' '+f(a.low,0)+'–'+f(a.high,0)).join(' · '),'wrap')});
+ rows('frows',R.ranges||[],(t,r)=>{td(t,r.level+'%');td(t,f(r.low,0));td(t,f(r.high,0));td(t,(r.accounts||[]).map(a=>(PN[a.acct]||a.acct)+' '+f(a.low_usd??a.low,0)+'–'+f(a.high_usd??a.high,0)).join(' · '),'wrap')});
  rows('fh',R.horizons||[],(t,h)=>{td(t,h.h);td(t,f(h.p_up,1));td(t,f(h.low,0));td(t,f(h.high,0))});
  rows('fl',R.ladder||[],(t,l)=>{td(t,f(l.price,0));td(t,f(l.dist,2));td(t,l.touch);td(t,l.side);td(t,l.action,'wrap')});
  rows('fo',R.orders||[],(t,o)=>{td(t,o.cid);td(t,o.acct);td(t,HE[o.side]||o.side);td(t,f(o.qty,8));td(t,f(o.price,1))})}

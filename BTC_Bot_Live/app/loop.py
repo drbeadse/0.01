@@ -725,7 +725,7 @@ class Loop:
             if p.get('state') == 'waiting' or age <= 60: keep[k] = p
         self.st['pending'] = keep
 
-    def accept(self, pid, confirm, bots, owner=False):
+    def accept(self, pid, confirm, bots, owner=False, still=None):
         """9.9.3 (K3): the user accepts a pending promotion by typing the harvest phrase (or the envelope phrase) again. Re-checked now:
         the envelope, its limits, the route's test recomputed on today's data, the budget left under total_usd."""
         with self.lock:
@@ -755,7 +755,10 @@ class Loop:
             if bud < 10: return dict(ok=False, error='לא נשארה יתרה במעטפת (total_usd חל על כל החשבונות יחד)')
             # V0.11 stage 2 (S2E): owner=True: from the list of proposals, after the 24 hours; only then may it bring back a harvest he had moved to shadow
             kw_ = dict(mode='real', budget=bud, confirm=c if c not in (None, '', ENV_CONFIRM) else None)
-            r = b.hv_owner_real(**kw_) if owner and hasattr(b, 'hv_owner_real') else b.set_harvest(**kw_)     # V0.03: the harvest phrase, or the user's click on this route
+            if still is not None:          # V0.11 last checks (S2E-E1): the route's test above takes time: a click that ended his approval meanwhile stays the last word (asked under the account's lock)
+                with b.lock: r = b.hv_owner_real(**kw_) if still() else dict(ok=False, code='gone', error='הבקשה בוטלה בינתיים')
+                if r.get('code') == 'gone': return r
+            else: r = b.hv_owner_real(**kw_) if owner and hasattr(b, 'hv_owner_real') else b.set_harvest(**kw_)     # V0.03: the harvest phrase, or the user's click on this route
             ts = time.strftime('%Y-%m-%d %H:%M', time.localtime(self.clock()))
             self.st['decisions'].append(dict(t=ts, family=p.get('family'), account=p.get('account'), action='promoted' if r.get('ok') else 'promote_failed', budget=bud, done=bool(r.get('ok')),
                                              text=('אישרת: ' + p.get('why', '')) if r.get('ok') else str(r.get('error'))))

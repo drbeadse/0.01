@@ -20,6 +20,7 @@ import base64, hashlib, json, os, re, subprocess, sys, time
 FILE = os.path.join('state', 'security.json')
 MSG_S = 3600.                # S3: at most one phone message an hour about one asset or pair (what came in between is in the next one)
 BACK_S = 7 * 86400.          # S3: finished orders are read from the last look on, at most this far back (what the exchange's list is asked for)
+GONE_S = 1800.               # S3: an engine whose memory is older than this has stopped looking (it looks every 10 minutes)
 OVERLAP_S = 600.             # and a little before it (an order that was created while the last look was being read)
 OWN = ('BTC', 'USD')
 STATEMENT = 'למפתח יש רק הרשאות קריאה ומסחר (Read, Trade), מוגדרת לו רשימת כתובות IP, ואין לו הרשאת כספים (Funds)'
@@ -87,6 +88,60 @@ def _f(x):
     except (TypeError, ValueError): return 0.
 
 
+def _near(a, b, dust=1e-6): return abs(_f(a) - _f(b)) <= max(dust, 1e-9 * abs(_f(b)))
+
+
+def held(G, D, dust=1e-6, known=(), ends=False):
+    """{place in G: place in D}: the movements of one reader (G) that stand in the other reader's list (D). An order is known by its id. A movement of a balance: one of D's, or
+    some of them one after the other without a gap, leads from the balance before it to the one after it (or before and after a few of G's that go the same way: the two
+    readers do not look at the same second). V0.11 second fix round FIND (S2D-D1): each one of D proves at most one, the last one first; and the two looks must be able to have
+    seen the same thing: none of the two readers saw the old balance after, or the balance move on before, the other one's look that saw the new one. So a coin that comes and
+    goes twice with the same amounts is two. known: what else D's reader saw (it proves nothing, but says when the balance moved on).
+    ends: the same coin moving the same way to the same balance is enough, one by one"""
+    out = {}; ids = {d.get('id'): j for j, d in enumerate(D) if d.get('id')}; T = lambda m: _f(m.get('t')); up = lambda m: _f(m.get('v')) > _f(m.get('w')); bal = lambda x: [(i, m) for i, m in enumerate(x) if not m.get('id')]
+    out.update({i: ids[m['id']] for i, m in enumerate(G) if m.get('id') in ids})
+    for k in dict.fromkeys(m.get('k') for _, m in bal(G)):
+        A = sorted(((i, m) for i, m in bal(G) if m.get('k') == k), key=lambda x: T(x[1])); L = sorted([x for x in bal(D) if x[1].get('k') == k] + [(None, d) for _, d in bal(known) if d.get('k') == k], key=lambda x: T(x[1])); free = len(L); e = len(A) - 1
+        def lead(s, e):
+            """the place in L where a chain begins that says the same as A[s..e], or None"""
+            x, y = A[s][1], A[e][1]; w, v, p = x.get('w'), y.get('v'), lambda m: _f(m.get('p')); on = T(A[e + 1][1]) if e + 1 < len(A) else float('inf')          # on: when this reader saw the balance move on
+            for b in range(free - 1, -1, -1):
+                if T(L[b][1]) < p(y): break
+                if not _near(L[b][1].get('v'), v, dust) or T(L[b][1]) >= on or p(L[b][1]) > T(y) or b + 1 < len(L) and T(L[b + 1][1]) <= T(y): continue
+                for a in range(b, -1, -1):
+                    if L[a][0] is None or T(L[a][1]) < p(x) or a < b and not _near(L[a + 1][1].get('w'), L[a][1].get('v'), dust): break
+                    if (up(L[a][1]) == up(y) if ends else _near(L[a][1].get('w'), w, dust)) and p(L[a][1]) <= T(x): return a
+                    if ends: break
+        while e >= 0:
+            s = e
+            while s and not ends and up(A[s - 1][1]) == up(A[e][1]) and _near(A[s][1].get('w'), A[s - 1][1].get('v'), dust): s -= 1          # the ones before it that go the same way without a gap
+            n = next(((i, a) for i in range(s, e + 1) for a in [lead(i, e)] if a is not None), None)
+            if n: out.update({A[i][0]: L[n[1]][0] for i in range(n[0], e + 1)}); e, free = n
+            e -= 1
+    return out
+
+
+def untold(mv, done, dust=1e-6, wait=()):
+    """the movements of mv that the other reader's list of told movements does not hold (held()). wait: what that reader saw and did not tell yet"""
+    H = held(mv, [d for d in done if isinstance(d, dict)] if isinstance(done, list) else [], dust, [d for d in wait or [] if isinstance(d, dict)]); return [m for i, m in enumerate(mv) if i not in H]
+
+
+def words(asset, mv, told, allow, dust=1e-6):
+    """what is said about a coin's balance, one sentence for each sub-account ([]: nothing with an amount is known, the first time a coin is told). Direction and size come from
+    the balance when the last message about it was said and the balance now, so the text never says "fell" while the balance is up. A coin that came and left (or left and came back)
+    in between is said with its amount. told: every movement that a message told, of this reader and of the other one; allow: the balances now"""
+    out = []; up = lambda m: _f(m.get('v')) > _f(m.get('w')); one = lambda P, u: all(up(m) == u for m in P)
+    for k in dict.fromkeys(m.get('k') for m in mv if not m.get('id') and m.get('v') is not None):
+        L = [m for m in mv if m.get('k') == k and not m.get('id')]; w = _f(L[0].get('w')); end = _f(L[-1].get('v')); now = _f(allow.get(k)); d = max((d for d in told if d.get('k') == k and not d.get('id')), key=lambda d: (_f(d.get('told')), _f(d.get('t'))), default=None); a = _f((d or {}).get('bal', (d or {}).get('v')))
+        far = max((_f(m.get('v')) for m in L), key=lambda x: abs(x - w)); u = far > w; at = max(i for i, m in enumerate(L) if _f(m.get('v')) == far)
+        if at < len(L) - 1 and one(L[:at + 1], u) and one(L[at + 1:], not u) and _near(end, now, dust) and (not d or _near(a, now, dust)):          # it turned around once, and stands where the last message left it
+            back = '' if _near(end, w, dust) else f' ב-{abs(end - far):,.8g}'; out.append(f"{asset}: היתרה {'עלתה' if u else 'ירדה'} ב-{abs(far - w):,.8g} {'וירדה' if u else 'ועלתה'} שוב{back}"); continue
+        if not d: return []
+        way = f"ובדרך {'גם ' if not _near(a, now, dust) else ''}{'עלתה' if one(L, True) else 'ירדה' if one(L, False) else 'עלתה וירדה'}, בתנועות של עד {max(abs(_f(m.get('v')) - _f(m.get('w'))) for m in L):,.8g}"
+        out.append(f"{asset}: היתרה עכשיו כמו בהודעה הקודמת, {way}" if _near(a, now, dust) else f"{asset}: היתרה {'עלתה' if now > a else 'ירדה'} ב-{abs(now - a):,.8g} מאז ההודעה הקודמת" + ('' if one(L, now > a) else ', ' + way))
+    return out
+
+
 class Trip:
     """one reader's memory (the engine's and the guardian's are apart: neither trusts the other's): what stood in each sub-account when it first
     looked, what it already told and when, and what waits for the hour's next message. The file has the copy before it beside it (.bak): an
@@ -126,15 +181,18 @@ class Trip:
         most one an hour for each asset or pair until the answer is "me"; say: its text, with what waited since the last one. The first look of
         an account takes its list, and says so.
         eng (the guardian only): the engine's memory of this account. While the engine's own message about an asset is younger than an hour, what is new
-        here waits, and is told at the next allowed moment with what came after it; only when the engine's memory shows that it told the very same thing
-        (the same balance, the same orders, nothing waiting) it leaves the list without a second message"""
+        here waits (two hours at most), and is told at the next allowed moment with what came after it. V0.11 fix round FIND (S2D-D1): a movement leaves the
+        list without a message only when the engine's own list of told movements (done) holds it: the same coin, the same direction, from the same balance
+        to the same balance, at a time when both can have seen it, and each told one stands for one (held()); that the balance is the same now proves
+        nothing. What still waited in the engine's memory when the engine stopped is told from here"""
         o = o or load(self.home); A = self.st.setdefault(acct, {}); A.update({k: v for k, v in dict(allow=None, told={}, orders=[], t=None, msg={}, wait={}).items() if k not in A})
-        first = A['allow'] is None; out = []; own = set(OWN) | {str(c).upper() for c in fee_ccy}; new = {}; oid = {}
+        first = A['allow'] is None; out = []; at = _f(A['t']); own = set(OWN) | {str(c).upper() for c in fee_ccy}; new = {}; mvs = {}
         E = eng if isinstance(eng, dict) else {}; box = lambda k: E.get(k) if isinstance(E.get(k), (dict, list)) else {}
         allow = A['allow'] = A['allow'] or {}; ans = o['answers'].get(acct) or {}; only = acct in o['btc_only']
         def level(asset): return 'digest' if ans.get(asset) == 'me' else 'halt' if only else 'ask'
-        def hit(k, asset, what):
-            """one new thing about an asset or a pair"""
+        def hit(k, asset, what, **m):
+            """one new thing about an asset or a pair. m: from which balance (w) to which (v), or the order (id); p, t: this reader's look before it and now"""
+            mvs.setdefault(asset, []).append(dict(m, k=k, p=round(at), t=round(now), what=what))
             A['told'].setdefault(asset, round(now)); r = dict(key=k, asset=asset, what=what, level=level(asset), tell=False, say=None, answer=ans.get(asset)); out.append(r); new.setdefault(asset, []).append(r)
         for sub, B in sorted((seen or {}).items()):
             if B and not first:              # a coin that stood in the list and is gone from the answer: its balance is zero
@@ -145,25 +203,41 @@ class Trip:
                 if first: allow[k] = v; continue
                 w = _f(allow.get(k))
                 if abs(v - w) <= max(dust, 1e-9 * abs(w)): continue
-                allow[k] = v; hit(k, c, f"{c}: היתרה {'עלתה' if v > w else 'ירדה'}" if w else f'{c}: מטבע שלא היה בחשבון')
+                allow[k] = v; hit(k, c, f"{c}: היתרה {'עלתה' if v > w else 'ירדה'}" if w else f'{c}: מטבע שלא היה בחשבון', w=w, v=v)
         ids = set(A['orders']); pairs = set()
         for sub, r in orders or []:
             p = r.get('pair') or (f"{r.get('currency1')}-{r.get('currency2')}" if r.get('currency1') else None); i = str(r.get('orderId') or r.get('clientOrderId') or '')
             if not p or p == 'BTC-USD' or not i or i in ids: continue
-            ids.add(i); A['orders'] = (A['orders'] + [i])[-400:]; pairs.add(p); oid.setdefault(p, []).append(i)
-            if not first: hit(f'{sub}|{p}', p, f"פקודת {'קנייה' if str(r.get('side')).lower() == 'buy' else 'מכירה'} בצמד {p}")
+            ids.add(i); A['orders'] = (A['orders'] + [i])[-400:]; pairs.add(p)
+            if not first: hit(f'{sub}|{p}', p, f"פקודת {'קנייה' if str(r.get('side')).lower() == 'buy' else 'מכירה'} בצמד {p}", id=i)
+        if eng is not None and E and now - _f(E.get('t')) > GONE_S:          # the engine has not looked for a while: what it saw and had not told yet waits here now, once
+            for asset, x in box('wait').items():
+                took = A.setdefault('took', {}); t0 = _f(took.get(asset)); got = {}; mv = ((A['wait'].get(asset) or {}).get('mv') or []) + (mvs.get(asset) or []); mine = (A.get('done') or []) + mv
+                Q = [m for m in (x.get('mv') if isinstance(x, dict) else None) or [] if _f(m.get('t')) > t0]; L = untold(mv, E.get('done'), dust, Q); mv = [m for m in mv if not any(m is y for y in L)]
+                L = (A.get('done') or []) + L; H = held(Q, L, dust, mv, ends=True)          # which of them this reader saw itself, and told or will tell: one of its own (never one that the engine told) stands for one of the engine's
+                for i, m in enumerate(Q):
+                    took[asset] = max(_f(took.get(asset)), _f(m.get('t')))
+                    if i not in H: got.setdefault(m.get('k'), []).append(m)
+                for k, L in got.items():
+                    e, v = _f(L[-1].get('v')), _f(allow.get(k))          # and where the balance is now, when no look of its own saw it go there
+                    if not L[-1].get('id') and not _near(e, v, dust) and not any(y.get('k') == k and _f(y.get('t')) > _f(L[-1].get('t')) and (_f(y.get('v')) > _f(y.get('w'))) == (v > e) for y in mine):
+                        L.append(dict(k=k, w=e, v=v, p=L[-1].get('t'), t=round(now), what=f"{asset}: היתרה {'עלתה' if v > e else 'ירדה'}"))
+                    W = A['wait'].setdefault(asset, dict(n=0, what=[])); W.update(n=W['n'] + len(L), what=list(dict.fromkeys(W['what'] + [m.get('what') or asset for m in L]))[-4:], mv=sorted((W.get('mv') or []) + L, key=lambda m: _f(m.get('t'))), t=W.get('t') or round(now))
         for asset in sorted(set(new) | set(A['wait'])):
             W = A['wait'].get(asset) or dict(n=0, what=[]); R = new.get(asset) or []; W = dict(W, n=W['n'] + len(R), what=list(dict.fromkeys(W['what'] + [r['what'] for r in R]))[-4:]); lv = level(asset)
-            if eng is not None and oid.get(asset): W['ids'] = ((W.get('ids') or []) + oid[asset])[-50:]
+            W['mv'] = ((W.get('mv') or []) + (mvs.get(asset) or []))[-60:]; W.setdefault('t', round(now))
             if lv != 'digest' and 0 <= now - _f(A['msg'].get(asset)) < MSG_S: A['wait'][asset] = W; continue          # within the hour: it waits for the next message
-            if lv != 'digest' and 0 <= now - _f(box('msg').get(asset)) < MSG_S: A['wait'][asset] = dict(W, eng=1); continue          # V0.11 S2D second fix round: the engine told about this asset within the hour. Kept, not dropped: the engine may be down since
-            A['wait'].pop(asset, None)
-            if W.get('eng') and not R and asset not in box('wait') and all(i in (E.get('orders') or []) for i in W.get('ids') or []) and all(
-                    abs(_f(box('allow').get(k)) - _f(allow.get(k))) <= max(dust, 1e-9 * abs(_f(allow.get(k)))) for k in set(allow) | set(box('allow')) if k.split('|', 1)[-1] == asset): continue          # the engine saw and told the same
-            say = '; '.join(W['what']) + (f" ({W['n']} תנועות מאז ההודעה הקודמת)" if W['n'] > 1 else '')
+            if lv != 'digest' and 0 <= now - _f(box('msg').get(asset)) < MSG_S and now - _f(W['t']) < 2 * MSG_S: A['wait'][asset] = W; continue          # V0.11 S2D second fix round: the engine told about this asset within the hour. Kept, not dropped: the engine may be down since, or never have seen this
+            A['wait'].pop(asset, None); part = False
+            if eng is not None and lv != 'digest':
+                L = untold(W['mv'], E.get('done'), dust, (box('wait').get(asset) or {}).get('mv')); n = W['n'] - len(W['mv']) + len(L); part = len(L) < len(W['mv'])          # one without a record of its own (an older version's memory) is not proven
+                if n <= 0: continue          # the engine told every one of them
+                if part: W.update(n=n, mv=L, what=list(dict.fromkeys(m['what'] for m in L))[-4:] or W['what'])
+            q = words(asset, W['mv'], [d for D in (A.get('done'), E.get('done')) if isinstance(D, list) for d in D if isinstance(d, dict)], allow, dust); W['what'] = q + [x for x in W['what'] if not q or 'היתרה' not in x and 'מטבע שלא היה' not in x]
+            say = '; '.join(W['what']) + (f" ({W['n']} תנועות {'שעוד לא נאמרו' if part else 'מאז ההודעה הקודמת'})" if W['n'] > 1 else '')
             if not R: R = [dict(key=f'wait|{asset}', asset=asset, what=say, level=lv, answer=ans.get(asset), late=True)]; out += R
             R[0].update(tell=lv != 'digest', say=say)
-            if lv != 'digest': A['msg'][asset] = int(now)          # never a time to come
+            if lv != 'digest': A['msg'][asset] = int(now); A['done'] = ((A.get('done') or []) + [dict(m, told=int(now), **({} if m.get('id') else dict(bal=allow.get(m.get('k'))))) for m in W['mv']])[-300:]          # never a time to come; done: the movements that this message told, for the other reader, and the balance when it was said (bal)
         L = sorted({k.split('|', 1)[1] for k, v in allow.items() if _f(v)}) + sorted(pairs)
         if self.bad == 'bak' or self.bad and first:
             out.insert(0, dict(key='memory', asset='', level='memory', tell=True, what='קובץ הזיכרון של הבדיקה לפעילות זרה לא נקרא. ' + ('הבדיקה ממשיכה מהעותק הטוב האחרון' if self.bad == 'bak' else

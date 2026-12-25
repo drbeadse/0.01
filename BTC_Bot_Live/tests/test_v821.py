@@ -65,6 +65,7 @@ bot.stop = True
 reset(); home = tempfile.mkdtemp(); os.makedirs(f'{home}/state'); bot = bot_with_lot(home); bot.set_plan(dict(PLAN))
 bot.set_mode('live', LB.CONFIRM); t_ = getattr(bot, '_test_thread', None); (t_.join(30) if t_ else None); bot.set_plan(dict(PLAN))
 with MK.LK: MK.ST['bal']['BTC'] += .0003
+bk_ = bot.venue.api.prv_bucket; bk_.tokens = bk_.cap          # (a minute's points: before the halt the orders and the balance are read once more, live.safety.balance_confirm; the steps above, a tenth of a second apart, used them all)
 steps(bot, 6)
 check('an unexplained difference still halts the account (the repair is only for the known cause)', any(h['kind'] == 'balance' for h in bot.st['halts']), bot.st['halts'])
 bot.stop = True

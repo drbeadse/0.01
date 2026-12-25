@@ -62,7 +62,9 @@ def a_views():
     class One:
         def __getattr__(s, k): seen.add('LVB.' + k); return getattr(b, k)
     get = lambda u: json.loads(U.urlopen(f'http://127.0.0.1:{E.PORT}{u}', timeout=120).read())
-    names = [n for n in 'research registry swings forecasts allhz ranges horizons steps tfsim timeframes analog magnitude hist28 tm_info verdicts frozen'.split() if PR.VIEW_PUBLIC.match(n)]
+    import unified as UNI          # fix round FIND (S2D-D10): the names come from the engine's own routes and from the export's own list, so a view that a later version puts on VIEW_PUBLIC is run too
+    src = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read(); x = src[src.index('def export_extra():'):]; x = x[:x.index('\ndef ', 9)]; X = set(re.findall(r"\('(\w+)',(?:lambda|\w+[,)])", x)); V = {UNI.view_name(u): u for u in UNI.routes_of(src)}
+    names = sorted({re.sub(r'^api_', '', n) for n in set(V) | X if PR.VIEW_PUBLIC.match(n)}); words = {w for w in re.sub(r'account_\(\?:[^)]*\)', '', PR.VIEW_PUBLIC.pattern).replace('api_', '').split('history')[0].replace('(?:', '|').replace(')?', '|').strip('^|').split('|') if w}
     H = {n: (lambda n=n: get('/api/' + n)) for n in names if n not in ('research', 'tm_info')}; H['research'] = lambda: json.load(open(f'{h}/app/research.json', encoding='utf-8')); H['tm_info'] = lambda: dict(E.SNAP.info(), last=E.TMC.get('last'), error=E.TMC.get('err'))
     for k in E.ACC: H[f'account_{k}'] = lambda k=k: E.jclean(E.account(k))
     keep = (E.ACCTS, E.MARG, E.LVB, builtins.open); op = builtins.open; bad = {}; out = {}
@@ -78,6 +80,7 @@ def a_views():
         seen.clear(); E.modules_api(); c1 = bool(seen); seen.clear(); E.factory_view(); c2 = bool(seen)
     finally: E.ACCTS, E.MARG, E.LVB, builtins.open = keep
     hit = MK.hits(out, marks); check('A1. every view on the list of open views is made by a handler that reads no account, and holds none of the seeded amounts', not bad and not hit and len(out) >= 25, (bad, [x[:3] for x in hit][:5], len(out)))
+    check('A1b. every name on that list is a view that the engine serves or exports, so nothing on it was left out of A1', len(V) > 80 and len(X) > 20 and words == set(names) - set(n for n in names if n.startswith('history_')), (sorted(words ^ set(names)), len(V), len(X)))
     check('A2. the same trap sees the accounts in the views that do read them (modules, factory)', c1 and c2, (c1, c2))
     T = ast.parse(open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()); N = {n.name: {x.id for x in ast.walk(n) if isinstance(x, ast.Name)} for n in T.body if isinstance(n, ast.FunctionDef)}
     def reach(f, was=None):
@@ -120,7 +123,7 @@ def c_forms():
     check('C1. an amount is found in every printed form with five digits: 2 to 8 decimals, rounded or cut, with commas, as an exponent; a number near today\'s price only with seven digits', r == {f: f not in ('0.3123', '84776.9') for f in F}, r)
     x = S.text('views/x.json', json.dumps(dict(a=.31234567, b='x 1,618.03 y', c=[1618.034, 5], h='c0161803e', t=1800000000))); y = json.loads(x)
     check('C2. a JSON file stays a JSON file; digits inside a hash and a time stamp stay', y == dict(a=PR.MASK, b=f'x {PR.MASK} y', c=[PR.MASK, 5], h='c0161803e', t=1800000000), y)
-    m = S.text('data/hist/x.csv', '1618.03,1618.0340,0.31234567\n'); rep = S.report(); check('C3. in a recording of the market only a number of seven digits is looked for, and the report says how many were found and where', m == f'1618.03,1618.0340,{PR.MASK}\n' or m == f'1618.03,{PR.MASK},{PR.MASK}\n', m)
+    m = S.text('data/hist/export/btcusd_m1.csv', '1618.03,1618.0340,0.31234567\n'); rep = S.report(); check('C3. in a recording of the market only a number of seven digits is looked for, and the report says how many were found and where', m == f'1618.03,1618.0340,{PR.MASK}\n' or m == f'1618.03,{PR.MASK},{PR.MASK}\n', m)
     check('C3b. the report: numbers, hits, files', rep['numbers'] == 3 and rep['files']['views/x.json'] == 3 and rep['hits'] == sum(rep['files'].values()), rep)
     P = scrub(); S = P.sweep(); L = ''.join(f'{1800000000 + i},{i + 1000.123:.3f},{i}.5\n' for i in range(2500)); P.collect(S, 'state/live/equity.csv', 't,equity_usd,pnl_pct\n' + L)
     a, b = S.text('views/a.txt', '3499.123'), S.text('views/a.txt', '1000.123 1005.12'); check('C4. of a table that grows for years the last numbers are looked for in every form, the old ones only by seven digits', a == PR.MASK and b == f'{PR.MASK} 1005.12', (a, b))
@@ -188,8 +191,7 @@ def f_text():
 
 
 # ---------------------------------------------------------------- G: the names
-MODULES = ('livebot sendpath envelope margin promote twins proposals attrib hvgate auditlog allocator alloc decisions tradeplan markouts outbox guardian security slo tradestate books harvest swings_live aware monitors costs authority loop scen '
-           'lablive swing accounts ledgercheck fills consent verify risk basepoint missed scenlive portfolio execlearn selfcheck pretrade goalcards snapshots phone').split()
+MODULES = sorted(f[:-3] for f in os.listdir(APP) if f.endswith('.py'))          # fix round FIND (S2D-D10): every module of app/, not a list of some
 PROBES = (1618.0339, .01234567, 57.25, 412, 8.5, 84776.91, 27182)          # amounts of an account, large and small
 
 

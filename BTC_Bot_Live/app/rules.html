@@ -72,7 +72,7 @@ const show=v=>v===true?'כן':v===false?'לא':v===''?'(ריק)':(v==null?'—':
 async function setv(key,value,label){
  const c=await approve('rules_edit',(label||key)+' → '+show(value)+'. שינוי שהופך את המסחר לאגרסיבי יותר ימתין 24 שעות; הקטנת סיכון חלה מיד.');if(!c){say('בוטל, לא נשלח דבר');return}
  const j=await p2('/api/rules/set',{key:key,value:value,confirm:c,acct:ACCT||(R&&R.acct)||'main'});delete DIRTY[key];
- if(j.pending)say(j.note||('ממתין 24 שעות: '+key),'warn');else if(j.ok)say('נשמר: '+key+' = '+show(j.value)+(j.was!==undefined?' (היה '+show(j.was)+')':''),'ok');else say('לא נשמר: '+(j.error||'שגיאה'),'bad');load()}
+ if(j.pending)say(j.note||('ממתין 24 שעות: '+key),'warn');else if(j.ok)say('נשמר: '+key+' = '+show(j.value)+(j.was!==undefined?' (היה '+show(j.was)+')':'')+(j.ended&&j.note?'. '+j.note:''),'ok');else say('לא נשמר: '+(j.error||'שגיאה'),'bad');load()}
 function mmSet(k,v){setv(k,v,{'move_policy.min_move_pct':'התנועה המינימלית %','move_policy.measured_fallback_pct':'הסף כשאין מדידה %','move_policy.mode':'מצב התנועה המינימלית'}[k])}
 function taxSet(){setv('tax.profile',$('taxsel').value,'פרופיל המס')}
 async function cancelG(kind){const j=await p2('/api/governance/cancel',{kind:kind});say(j.ok?'בוטל':'לא בוטל: '+(j.error||''),j.ok?'ok':'bad');load()}
@@ -110,7 +110,7 @@ async function mods(){let j;try{j=await (await fetch('/api/modules'+(ACCT?'?acct
  if(!j||!j.ok){$('mdnote').textContent=(j&&j.error)||'לא נקרא';return}MJ=j;$('mdnote').textContent=j.note||'';const T=j.twin||{},C=T.c1||{},H=(j.modules||{}).hold||{};
  rows('mdrows',(j.modules||{}).rows,(t,x)=>{td(t,x.he);const s=td(t,'');s.appendChild(el('span','pill '+(MC[x.state]||''),MS[x.state]||x.state));if(x.state=='shadow'&&x.since)s.appendChild(el('div','l','מאז '+new Date(x.since*1000).toISOString().slice(0,16).replace('T',' ')+' UTC'+(x.flat?', יצא לגמרי':x.dust?', נשארה שארית':', עוד מחזיק')));
   if(x.dust)s.appendChild(el('div','warn wrap','אי אפשר למכור: מתחת למינימום של הבורסה. נשארו '+f(x.dust.btc,8)+' BTC ('+f(x.dust.usd,2)+'$), והמינימום לפקודה הוא '+f(x.dust.min_usd,2)+'$'));
-  if(x.waits)s.appendChild(el('div','warn wrap',x.waits));if(x.doubt)s.appendChild(el('div','bad wrap',x.doubt));
+  if(x.waits)s.appendChild(el('div','warn wrap',x.waits));if(x.doubt)s.appendChild(el('div','bad wrap',x.doubt));(x.notes||[]).forEach(n=>s.appendChild(el('div','warn wrap',n)));
   td(t,x.btc?f(x.btc,8):'—');td(t,twinTxt((T.mods||{})[x.module],T.on),'wrap');const c=td(t,'','wrap');
   if(x.can_shadow){const b=el('button','r','העבר לצל');b.onclick=()=>mdo('shadow',{module:x.module},'module_shadow',x.he+' לצל. '+(x.say||''));c.appendChild(b)}
   if(x.state=='shadow'){const b=el('button','p','החזר לכסף אמיתי (24 שעות)');let i=null;if(x.module=='harvest'){i=el('input');i.type='number';i.min=10;i.step=1;i.placeholder='תקציב $';i.setAttribute('aria-label','תקציב הקציר בדולרים');i.style.width='100px';c.appendChild(i)}

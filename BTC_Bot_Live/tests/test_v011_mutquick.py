@@ -10,7 +10,7 @@ tiny bot folder whose test file has sections, and compare its verdicts with the 
   Q8  a run that is stopped (Ctrl+C, a stopped job) ends in seconds and leaves nothing behind; a crowded machine delays a new entry, no more
   Q9  a test file that fails in the copy without any break is no evidence: none of its entries counts as caught
   Q7  the marked copy keeps the line numbers and the sections' names; every test file of tests/mutate.py can be marked"""
-import os, sys, json, re, shutil, subprocess, tempfile, time
+import os, sys, json, re, shutil, signal, subprocess, tempfile, time
 sys.dont_write_bytecode = True
 here = os.path.dirname(os.path.abspath(__file__)); PKGD = os.path.dirname(here); CI = os.path.join(PKGD, 'tools', 'ci')
 sys.path.insert(0, here)
@@ -82,12 +82,13 @@ def home(green=True, test=TEST_X, mut=MUT_X, hints=None):
     return h
 
 
-def run(h, jobs=1, how='quick'):
+def run(h, jobs=1, how='quick', bg=False):
     """(the run's result, the test file's own log, seconds, the system temporary folder's content afterwards)"""
     sysd = tmpdir('mq_sys_'); log = os.path.join(h, 'log.txt')
     if os.path.exists(log): os.remove(log)
     e = dict(os.environ, TMPDIR=sysd, TEMP=sysd, TMP=sysd, MQ_LOG=log, BOT_TEST_DISK_FLOOR='off'); e.pop('BOT_TEST_TMPROOT', None); t = time.time()
-    r = subprocess.run([sys.executable, os.path.join(h, 'driver.py'), h, str(jobs), how], capture_output=True, text=True, encoding='utf-8', env=e, timeout=300)
+    r = subprocess.run([sys.executable, os.path.join(h, 'driver.py'), h, str(jobs), how], capture_output=True, text=True, encoding='utf-8', env=e, timeout=300,
+                       preexec_fn=(lambda: signal.signal(signal.SIGINT, signal.SIG_IGN)) if bg else None)          # bg: Ctrl+C is ignored, as in a run that a shell put in the background
     m = re.search(r'^RESULT (.*)$', r.stdout, re.M)
     if not m: raise RuntimeError(r.stdout[-600:] + r.stderr[-900:])
     return json.loads(m.group(1)), (open(log).read().splitlines() if os.path.exists(log) else []), time.time() - t, os.listdir(sysd)
@@ -155,6 +156,9 @@ def q_stop():
     o, log, s, left = run(home(test=SLEEPER, mut=mut)); kids = [int(x.split()[1]) for x in log if x.startswith('child ')]
     check('Q6a. the first FAIL ends the run of the file at once (not a minute later), its finally blocks still run, and a process it started in a session of its own is stopped too',
           verdicts(o) == {'the first value': True} and s < 40 and 'cleaned' in runs(log)[0] and 'end' not in runs(log)[0] and kids and not any(alive(k) for k in kids) and left == [], (o['rows'], round(s, 1), log, [alive(k) for k in kids], left))
+    o6, log6, s6, left6 = run(home(test=SLEEPER, mut=mut), bg=True); kids = [int(x.split()[1]) for x in log6 if x.startswith('child ')]
+    check('Q6d. the same when the whole run was started with Ctrl+C ignored (a run in the background): the finally blocks still run',
+          verdicts(o6) == {'the first value': True} and s6 < 40 and 'cleaned' in runs(log6)[0] and 'end' not in runs(log6)[0] and kids and not any(alive(k) for k in kids) and left6 == [], (o6['rows'], round(s6, 1), log6, left6))
     late = TEST_X.replace("note('end')", "time.sleep(9); note('end')")          # nine seconds between the FAIL and the end: longer than the five after which a lost Ctrl+C is sent again, so a run that is cut short never notes its end
     o2, log2, _, _ = run(home(green=False, test=late, mut=[MUT_X[2]])); o5, log5, _, _ = run(home(test=late, mut=[MUT_X[2]]))
     check('Q6b. a file with no green suite run in app/test_results.json is not cut short: it runs to its end and its exit status decides (with a green run it is cut at the FAIL)', verdicts(o2) == verdicts(o5) == {'a label without an id': True} and runs(log2) and all(x[-1] == 'end' for x in runs(log2)) and runs(log5)[0][-1] != 'end',

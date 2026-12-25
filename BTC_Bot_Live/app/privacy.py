@@ -24,7 +24,7 @@ What stays: prices, percents, shares, times, counts and the paper accounts: a un
 The values it masks come from the engine's memory (known(): the configuration, the accounts' states, the values the keys files hold): this
 module opens no secret for a check. A text it fails to scrub is not sent (out() raises nothing: it answers with a refusal line).
 The bot never asks for a key, a password or a code in a message. Stdlib only."""
-import csv, functools, gzip, hashlib, io, json, os, re, secrets, threading, time, unicodedata
+import csv, functools, gzip, hashlib, io, json, os, re, secrets, sys, tempfile, threading, time, unicodedata
 
 MASK = '***'
 REFUSED = '[הטקסט לא נוקה ולכן לא נכלל]'
@@ -37,11 +37,17 @@ RULES = [(re.compile(r'\b\d{6,12}:[A-Za-z0-9_-]{30,64}\b'), MASK),              
          (re.compile(r'(?i)\b(authorization|x-aggr-(?:key|signature|timestamp)|x-api-key)(["\']?\s*[:=]\s*["\']?)(?:bearer\s+|basic\s+)?[^\s"\',}]{4,}'), r'\1\2' + MASK),
          (re.compile(r'(?i)\b(api[_-]?key|api[_-]?secret|secret[_-]?key|secret|passw(?:or)?d|passphrase|access[_-]?token|bot[_-]?token|telegram[_-]?token|token|signature|chat[_-]?id|telegram[_-]?chat[_-]?id'
                      r'|account[_-]?id|accountid|user[_-]?id|heartbeat[_-]?url)(["\']?\s*[:=]\s*["\']?)([^\s"\',;}&\]]{4,})'), None),
-         (re.compile(r'(?i)\b([a-z]:\\+users\\+)[^\\/:*?"<>|\r\n]+'), r'\1' + MASK),
+         (re.compile(r'(?i)(\\users\\+)[^\\/:*?"<>|\r\n]+'), r'\1' + MASK),
          (re.compile(r'(?i)\b([a-z]:/users/)[^/:*?"<>|\r\n]+'), r'\1' + MASK),
          (re.compile(r'(/home/|/Users/)(?!user\b|\*)[^/\s"\':]+'), r'\1' + MASK),
          (re.compile(r'\b[\w.+-]+@[\w-]+\.[\w.-]+\b'), MASK),                                                              # an e-mail address
          (re.compile(r'\b(?:[13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[ac-hj-np-z02-9]{11,71})\b'), MASK)]                         # a bitcoin address
+# a full path in any text (S2D-D7): the names of its folders can be the owner's own words (his name, his work), so between the drive and the last name only the
+# common ones stay. PATHS: Windows with either slash, a network folder, and the folders of a person on Linux and on a Mac
+PATHS = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]:\\+(?:[^\\/:?"<>|\r\n]+\\+)+|(?<![A-Za-z0-9])[A-Za-z]:/+(?:[^\\/:?"<>|\r\n]+/+)+|(?<![\\\w:])\\\\+(?:[^\\/:?"<>|\r\n]+\\+)+|(?<![\w/.])/(?:home|Users|mnt|media|run/media|Volumes)/(?:[^/\s"\'\\:?<>|]+/)+')
+DIR_OK = re.compile(r'(?i)^(?:|\*\*\*|[a-z]:|users|home|user|run|mnt|media|volumes|[a-z]|public|desktop|downloads|documents|onedrive|appdata|local|roaming|programs?|program files(?: \(x86\))?|programdata|python[\d.]*|lib|site-packages|windows|system32|te?mp'
+                    r'|app|state|data|secrets|learn|backups|restore|frozen|tests|0\.\d+|v?\d+(?:\.\d+)+|btc[_ -]?bot(?:[_ -]?(?:live|old|new|copy))*(?:[_ -]?v?\d[\d.]*)?(?: \(\d+\))?)$')
+TAG_T = re.compile(r'(decisions[\\/]+imported[\\/]+)[^\\/"\']+?_([0-9a-f]{8})(?![0-9a-f])')                                 # an imported record's folder: older versions named it by the folder above the source
 _WORDS = {'true', 'false', 'null', 'none', 'set', 'ok', 'missing', MASK}
 # the words in the name of a field (kind() reads them; a name is cut at '_' and at a capital letter). UNIT and MONEY say an amount of an account; RATIO, PRICE,
 # TIME and COUNT say that it is not one
@@ -52,27 +58,37 @@ RATIO = set('pct pcts percent bp bps ratio share frac rate rates prob corr sharp
 PRICE = set('price prices px'.split())
 LEVEL = set('bid ask mid avg open high low close stop entry level limit tp sl hi lo vwap top bottom anchor arr mid0 mid1 bo bh bl bc ao ah al ac e1 e2 e3 t1 t2 t3 q5 q10 q25 q50 q75 q90 q95'.split())          # a price, or a sleeve's name ('bid'): only a number near the price is a price
 FRAC = set('target targets exposure dial weight weights maker taker fm ft slip'.split())                                  # a part of the account: stays while it is not above 1, or a whole percent
+OPEN_N = set('core_band min_buffer daycap_sell_x gone_reads tg_queue_max view_workers keep research_duty slice tool_rounds ask_max_tokens review_max_tokens sd_floor_rel'.split())          # settings whose names hold no word of the lists above and that are a share, a factor or a count
+SET_END = set('s ms sec secs seconds min mins minutes h hours d days fills lots calls reads rounds n cnt count x k z pct bp bps'.split())          # the unit of a setting stands at the end of its name: 'state_gen_hold_min' is minutes, 'core_band_min_usd' is dollars
+RULE_OPEN = set('key scope type default lo hi zero_off values risk deny off_means since expires interp he uncal valid settable no_direction'.split())          # the fields of a rule (policy.table) that are the same for every account: constants of the code
 STAGES = set('stages timings cpu'.split())                                                                             # a box of durations: its names are the names of the steps
 TIME = set('t ts time day days date hour hours minutes mins sec secs seconds ms s h age at since until month year week boot expires due dur wait'.split())
-AMOUNT_N = set('day_start lo_left used_hi win_used_hi'.split())                                                                     # whole names that hold a word of a time or a price and are amounts: the day's first value of an account, what is left of an order, what a window used
+AMOUNT_N = set('day_start lo_left used_hi win_used_hi price_effect price_effect_usd'.split())                                                                     # whole names that hold a word of a time or a price and are amounts: the day's first value of an account, what is left of an order, what a window used, the dollars that the price moved on what is held
 BARE_T = set('t ts time day date at since until month year week boot expires due'.split())                           # a moment, not a duration: a date, a time stamp, or a small number
 T_CAP = dict(ms=1e11, minutes=1e7, mins=1e7, min=1e7, hours=1e6, hour=1e6, h=1e6, days=1e5)                           # the longest duration in each unit; anything else is seconds
 LONG = set('days hours h s ms mins minutes sec secs seconds age at ts t since until n count cnt'.split())            # at the end of a name with a money word: how long, when or how many ('hold_h', 'loss_n')
 COUNT = set('n count cnt seq version rank bars bar port pid code http status orders fills trades rejects rejected errors tries streak files rows checks boots runs sent placed line lines step steps done signals sells buys closed pass windows analogs paths jobs tests chases pages late caught'.split())
 IDS = re.compile(r'(?i)^(account|account_?id|sub_?account|user_?id|oid|order_?id|exchange_?id|chat_?id|telegram_chat_id|telegram_token|heartbeat_url|api_?key|key|secret|token|passphrase|nonce|signature|ip|email|e_?mail|address|wallet)$')
 # the files under state/, data/ and learn/ that are NOT an account's: market data, what was learned from it, and the paper accounts, which start from their own
-# 1,000$. A name stands here only after its writer was read; every other file is an account's, also one that a later version adds
+# 1,000$. A name stands here only after its writer was read; every other file is an account's, also one that a later version adds. Fix round FIND (S2D-D6): files by
+# their names, never a folder, so a new file beside them (data/factory/state.json held the owner's experiments in dollars) is an account's from its first day
+STREAMS = ('dvol_1m', 'okx_funding', 'okx_putcall', 'kraken_funding', 'fear_greed', 'fred', 'etf_flows', 'coinmetrics', 'venue_shadow', 'ubtc_peg')          # forward.STREAMS (a test compares them)
 PUBLIC = re.compile(r'''^(?:
-    data/(?:hist|historical|updates|official|collect|pit|raw|record|record_agg|quarantine|coins|eth|ranges|bandpid|horizons|tfsim|steps|targets|factory|forward)/.+
+    data/(?:hist/(?:btc\.sqlite(?:-wal|-shm|-journal)?|export/btcusd_(?:m|h|d|w|mo|y)\d{1,2}\.(?:csv|parquet))|(?:historical|updates|official)/btcusd_[a-z]+_1min_[\w-]+\.csv(?:\.part)?
+        |collect/(?:(?:_seen/)?(?:oi_1min|oi_hist_binance|funding_[a-z]+|fred_[A-Z0-9]+|dvol|metrics_daily|fear_greed|onchain_now|cm_live|micro_1min|usd_ils|vision_klines_1m|cex_quotes_1m)\.csv(?:\.jsonl|\.keys\.json)?|_seen/_state\.json|etf_flows\.json|macro_extra\.json|cex_quotes_state\.json|options/\d{4}-\d\d-\d\d\.json)
+        |pit/(?:\d{4}-\d\d-\d\d\.json|streams/(?:_status\.json|STREAM(?:\.jsonl|\.known\.json)))|raw/STREAM/\d{4}-\d\d/\d{4}-\d\d-\d\d_[0-9a-f]{24}
+        |record/(?:bitstamp|binance|cex|liq)/\d{4}-\d\d-\d\d_(?:trades1s|book10s|liq)\.csv|record_agg/(?:_done\.json|(?:cex|bitstamp|binance)/(?:\d{4}-\d\d|daily)\.csv)|quarantine/\d{4}-\d\d\.jsonl
+        |coins/(?:status\.json|[A-Z0-9]{5,20}_(?:1h|fund)\.csv)|eth/ethusd_5m\.csv|ranges/log(?:_t)?\.jsonl|bandpid/(?:log|scores)\.jsonl|horizons/bands\.jsonl|tfsim/latest\.json|steps/f2\.json|targets/plans\.jsonl|factory/(?:prereg|results)\.jsonl|forward/f4\.jsonl)
   | data/live_1min\.csv
   | learn/(?:oos\.pkl|latest\.json|forecasts\.csv)
   | state/(?:ledger|history)(?:_(?:v\d[a-z]*|s1|controls|controls_ledger))?\.csv
-  | state/(?:history_all_[\w.-]+|baseline(?:_v\d[a-z]*)?|ledger_prep|ledger_stamps|onchain_check|onchain_used|funding_gate|walk_cache|v7lab|futuremap|gbm28|hist28|analog2|allhz|arena|multi|magnitude|obmodel|r13|path9|pf|regime
+  | state/(?:history_all_\d{4}-\d\d-\d\d|baseline(?:_v\d[a-z]*)?|ledger_prep|ledger_stamps|onchain_check|onchain_used|funding_gate|walk_cache|v7lab|futuremap|gbm28|hist28|analog2|allhz|arena|multi|magnitude|obmodel|r13|path9|pf|regime
         |lab|eth|fill_audit|replay|superaudit|ideas|vaults|predictions_history|market_state|venuewatch|brain_shadow)\.json
   | state/(?:arena_plans|magnitude|market_state_log|news|regime|replay_check|replay_hash|research_log|trials|venue_health|venue_meta)\.jsonl
   | state/(?:predictions|mtf_log|magnitude_rv|pinned_funding|pinned_funding_rt|pinned_rate|gaps|heartbeat|engine_starts)\.csv
-  | state/(?:lab|swings|forecasts|surprise|analog|candlex|learn28|measure|replay_arena|minmove)/.+
-)$''', re.X)
+  | state/(?:lab/(?:registry\.json|hist\.json|live\.pkl)|swings/(?:live|hist)\.json|forecasts/swq(?:_model\.json|\.csv)|surprise/(?:log\.jsonl|alerts\.json)|analog/(?:[a-z0-9]+_(?:t|feat|out)\.npy|meta\.json|now\.json)
+        |(?:candlex|learn28|measure)/(?:summary|grade|(?:m|h|d|w|mo|y)\d{1,2})\.json|replay_arena/state/arena(?:\.json|_plans\.jsonl)|minmove/\d{4}-\d\d\.jsonl)
+)$'''.replace('STREAM', '(?:' + '|'.join(STREAMS) + ')'), re.X)
 PACKED = re.compile(r'(?:\.(?:gz|tmp|bak|old|incompatible|[12]))+$')
 # a real-money or margin account's own folders and what stands for them: they never go to the weekly copy, not even cleaned
 ACCT_DIR = re.compile(r'^state/(?:live|live_[^/]+|margin[^/]*|forensic|twins)(?:[/.]|$)')
@@ -104,16 +120,19 @@ NUM_X = re.compile(r'''(?P<skip>\#[0-9a-f]{6}(?![0-9A-Za-z])
 CUR = {'btc', 'usd', 'usdt', 'usdc', 'eur', 'ils', 'gbp'}
 CUR_R = re.compile(r'[\u200e\u200f]?\s?(?:[$\u20ac\u20aa\u20bf]|(?:USDT?|USDC|BTC|EUR|ILS|GBP|sats?|dollars?)\b|דולר|ביטקוין|שקל|יורו)', re.I)
 CUR_L = re.compile(r'(?:[$\u20ac\u20aa\u20bf]|(?<![A-Za-z])(?:USDT?|USDC|BTC|EUR|ILS|GBP)\s*[=:]?)[\s\u200e\u200f]*$', re.I)
-PCT_R = re.compile(r'[\u200e\u200f]?\s?(?:[%\u2030]|(?:bps?|pct|pp)(?![A-Za-z])|נק"ב|נ"ב|נקודות|נקודה|אחוז)')
-MEASURE = re.compile(r'\s?(?:(?:ms|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?|weeks?|KB|MB|GB|TB|bytes)(?![A-Za-z])|x(?!\s*[\d$]|[A-Za-z])|(?:שני(?:ות|יה|ה)|דק(?:ות|ה|\')|שע(?:ות|ה)|ש\'|ימים|ימי|יום|הימים|השעות|הדקות|שבוע(?:ות)?|חודש(?:ים)?|שנ(?:ים|ה)|פעמים|מ"ש)(?![א-ת]))')      # after a number: a time, a size, times
-NOUN_R = re.compile(r'\s(?:(?:orders?|files?|rows?|lines?|steps?|fills?|trades?|bars?|candles?|checks?|views?|accounts?|pages?|tries|times|calls?|errors?|events?|lots|jobs?|tests?|windows?|points?|records?|items?|sources?|actions?|threads?|runs?|entries|missing|of|UTC)(?![A-Za-z])'
-                    r'|(?:ה|ב|מ|ל)?(?:פקוד|מנות|קריא|נרות|שורות|קבצים|קובצי|פוזיצי|החלט|מילויים|עצירות|השהי|מכירות|קניות|עסקאות|ניסיונ|בקשות|צעדים|הודעות|התראות|כללים|חבילות|רשומות|פעולות|סבבים|בדיקות|מבחנים|טווחים|הגדרות|גרסאות|מקרים|תכונות|הזדמנויות|שערים|חשבונות|מצבים|משפחות|כניסות|יציאות|משתנים|ציונים|רעיונות|שיטות|לקחים|דפים|תחזיות|שאלות|מתוך|קטעים|מסלולים|תצוגות|שגיאות|כשלים|זירות|מקורות))')      # after a whole number: what it counts
-NOUN_L = re.compile(r'(?:(?<![A-Za-z])(?:line|step|try|attempt|code|http|port|pid|seq|version|page|errno|rule|stage|check|test|rank|bar|round|day)|(?<![א-ת])(?:ב|ל|מ|ה)?(?:שלב|צעד|ניסיון|מתוך|רמה|מנה|סבב|מבחן|שורה|דף|גרסה|מספר|מינוף|פי))[\s:#]*$', re.I)
+QQ = r'\\*["\u05f4\u2033\u201d]'; Q1 = r"['\u05f3\u2032\u2019]"                                                                    # the sign inside a Hebrew short word, however it was typed (S2D-D12)
+PCT_R = re.compile(r'[\u200e\u200f]?\s?(?:[%\u2030]|(?:bps?|pct|pp)(?![A-Za-z])|נק' + QQ + 'ב|נ' + QQ + r'ב|נקודות|נקודה|אחוז)')
+MEASURE = re.compile(r'\s?(?:(?:ms|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?|weeks?|KB|MB|GB|TB|bytes)(?![A-Za-z])|x(?!\s*[\d$]|[A-Za-z])|(?:שני(?:ות|יה|ה)|דק(?:ות|ה|' + Q1 + r')|שע(?:ות|ה)|ש' + Q1 + r'|ימים|ימי|יום|הימים|השעות|הדקות|שבוע(?:ות)?|חודש(?:ים)?|שנ(?:ים|ה)|פעמים|מ' + QQ + r'ש)(?![א-ת]))')      # after a number: a time, a size, times
+NOUN_R = re.compile(r'\s(?:(?:orders?|files?|rows?|lines?|steps?|fills?|trades?|positions?|neighbou?rs?|pieces?|bars?|candles?|checks?|views?|accounts?|pages?|tries|times|calls?|errors?|events?|lots|jobs?|tests?|windows?|points?|records?|items?|sources?|actions?|threads?|runs?|entries|missing|of|UTC)(?![A-Za-z])'
+                    r'|(?:ה|ב|מ|ל)?(?:פקוד|מנות|חתיכ|שכנ|קריא|נרות|שורות|קבצים|קובצי|פוזיצי|החלט|מילויים|עצירות|השהי|מכירות|קניות|עסקאות|ניסיונ|בקשות|צעדים|הודעות|התראות|כללים|חבילות|רשומות|פעולות|סבבים|בדיקות|מבחנים|טווחים|הגדרות|גרסאות|מקרים|תכונות|הזדמנויות|שערים|חשבונות|מצבים|משפחות|כניסות|יציאות|משתנים|ציונים|רעיונות|שיטות|לקחים|דפים|תחזיות|שאלות|מתוך|קטעים|מסלולים|תצוגות|שגיאות|כשלים|זירות|מקורות))')      # after a whole number: what it counts
+NOUN_L = re.compile(r'(?:(?<![A-Za-z])(?:line|step|try|attempt|code|http|port|pid|seq|version|page|errno|rule|stage|check|test|rank|bar|round|day|positions?|neighbou?rs?|days|trades|pieces)|(?<![א-ת])(?:ב|ל|מ|ה)?(?:שלב|צעד|ניסיון|מתוך|רמה|מנה|סבב|מבחן|שורה|דף|גרסה|מספר|מינוף|פי|פוזיציות|שכנים|ימים|עסקאות|חתיכות|מנות))[\s:#]*$', re.I)
 OF_CUR = re.compile(r'\s?(?:/|מתוך|of|out of)\s?[$\u20ac\u20aa]?\d[\d,]*(?:\.\d+)?' + CUR_R.pattern, re.I)                                          # "27 of 130$": both are amounts
 KV_L = re.compile(r'([A-Za-z_][\w.]*)\\*["\']?\s*[=:]\s*\\*["\']?\$?$')
 PRICE_L = re.compile(r'(?:@|(?<![A-Za-z])(?:price|px|mid|bid|ask|limit|stop|tp|sl|entry|level|quote|high|low)(?![A-Za-z])|מחיר|שער|לימיט|סטופ|יעד|רמה|מדרגה|מעל|מתחת|כניסה|עצירה)[^\d\n]{0,14}$', re.I)
 AT_L = re.compile(r'(?:^|[\s(])ב[-\u05be]?[\s$\u200e\u200f]*$')                                                        # "BTC ב-88,123.5$"
 AMT_L = re.compile(r'(?<![A-Za-z])(?:equity|balance|total|cash|budget|deposit|withdrawal|profit|loss|worth|value|amount|spent|fees?|capital)(?![A-Za-z])|שווי|יתר[הת]|הון|סכום|תקציב|רווח|הפסד|הפקד|משיכ|עמל[הת]|כסף|מזומן|נשאר|תקר[הת]|גבול', re.I)
+UNDER_L = re.compile(r'(?:מעל|מתחת|(?<![A-Za-z])(?:above|below|under|over)(?![A-Za-z]))[^\d\n]{0,14}$', re.I)                                  # a border of anything: of a price, or of the account's money
+OWN_T = re.compile(r'חשבון|הון|תקציב|יתר[הת]|שווי|(?<![A-Za-z])(?:account|budget|balance|equity)(?![A-Za-z])', re.I)        # a sentence that names the account's money: a border in it is dollars, also when it is as large as a price (S2D-D12)
 ID_T = re.compile(r'(?<![\w.#/-])[A-Za-z0-9][A-Za-z0-9_-]{6,}(?![\w/]|\.\w)')
 DATE_T = re.compile(r'(?:19|20)\d{2}-?(?:0\d|1[0-2])(?:-?[0-3]\d)?(?:[T_ -]?\d{4,6}(?!\d))?')
 SUB_ID = re.compile(r'\bup\d{6,}\b')                                                                                   # how the exchange names an account
@@ -184,7 +203,7 @@ def way(rel):
     recordings, and what is not a text and no account's), 'clean' (every other text)"""
     r = str(rel).replace('\\', '/'); b = PACKED.sub('', r.rsplit('/', 1)[-1])
     if r.split('/')[0] not in ('state', 'data', 'learn') or ACCT_DIR.match(r) or b in ('privacy_salt.txt', 'token.txt'): return 'leave'
-    if re.match(r'data/(?:hist|historical|updates|official|record|record_agg|raw)/', r): return 'copy'
+    if re.match(r'data/(?:hist|historical|updates|official|record|record_agg|raw)/', r) and not is_account(r): return 'copy'
     if b.endswith(('.json', '.jsonl', '.csv', '.txt', '.log', '.flag', '.md')): return 'clean'
     return 'leave' if is_account(r) else 'copy'
 
@@ -202,64 +221,133 @@ def spelled(tok):
     return t.rstrip('0').rstrip('.') if '.' in t else t
 
 
+SEP_R = re.compile(r'[\\/]+'); NAME_L = re.compile(r'[\w.-]'); NAME_R = re.compile(r'[\w-]|\.\w')
+
+
+def _dirs(t): return PATHS.sub(lambda m: ''.join(x if DIR_OK.match(x) or not x.strip('\\/') else MASK for x in re.split(r'([\\/]+)', m.group(0))), t)
+
+
+@functools.lru_cache(maxsize=8)
+def _borders(paths):
+    """{(the last letter of a folder's name, the first letter of the name inside it): [(the two names, is the second one the last)]} for the folders this bot knows by
+    their full path (V0.11 second fix round FIND, S2D-D7): so a piece of such a path is known where a text was cut inside it. Only a folder whose names PATHS would mask"""
+    D = {}
+    for p in paths:
+        p = str(p).rstrip('\\/').lower(); z = '\\' if '\\' in p else '/'; K = [x for x in SEP_R.split(p) if x]
+        if _dirs(p + z + 'x') == p + z + 'x': continue
+        for i, (x, y) in enumerate(zip(K, K[1:])):
+            for k in ((x[-1], y[0]), ('*', y[0])): L = D.setdefault(k, []); q = (x, y, i + 2 == len(K)); L += [] if q in L else [q]          # '*': the name before it was masked by another rule
+    return D
+
+
+def _parts(name): return [x for x in re.split(r'[^a-z0-9]+', re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', str(name)).lower()) if x]
+
+
+def _head(t):
+    """the columns of a table whose name says price: (their places, one cell with its separator, how many columns, the separator), or () when it has none"""
+    a = t[:t.find('\n') + 1 or len(t)].rstrip('\r\n'); sep = max(',\t;|', key=lambda c: (a.count(c), c == ',')); h = next(csv.reader([a], delimiter=sep), [])
+    at = {i for i, c in enumerate(h) if kind(c.strip()) == 'price'}; z = re.escape(sep)
+    return (at, re.compile(rf'(?:"(?:[^"]|"")*"|[^"{z}])*(?:{z}|$)'), len(h), sep) if at and len(h) > 1 else ()
+
+
 class Sweep:
     """the last step before anything leaves: the numbers the account rule masked in the account's own files and books (at least five significant digits) are
     masked wherever they still stand, in every printed form (0 to 8 decimals, rounded or cut, with commas, as an exponent). A safety net, and it says when
     it caught something: files = {file: hits}; a hit means that a rule missed a place, and the rule is what has to be mended.
     A number near today's price is looked for only with seven digits or more, or every price in the files would be a hit; so is any number in the recordings
     of the market (is_account() says no), where millions of numbers would meet a five-digit one by chance, and so is an old line of an account's tables
-    (old: beyond the last RECENT numbers of a table). At most MOST numbers are looked for, the books and the newest first; report() says how many were not"""
+    (old: beyond the last RECENT numbers of a table). At most MOST numbers are looked for, the books and the newest of every table first; report() says how
+    many were not. A column or a key whose name says price is not looked at while the number can be a price of Bitcoin (S2D-D13): on an account worth about one
+    coin a price meets an amount by chance; what else was met near the price (a sentence, say) is counted as a possible chance"""
     MOST = 100000; RECENT = 1000
 
-    def __init__(self, price=0.): self.price = float(price or 0.); self.short = set(); self.long = set(); self.files = {}; self.seen = set(); self.left = 0
+    def __init__(self, price=0.): self.price = float(price or 0.); self.short = set(); self.long = set(); self.files = {}; self.seen = set(); self.left = set(); self.later = []; self.chance = 0
 
     def add(self, vals, old=False):
         for v in vals:
             try: a = round(abs(float(v)), 10)
             except (TypeError, ValueError): continue
             if a in self.seen or not a or a >= 1e12 or 1.2e9 <= a <= 2.2e9: continue
-            if len(self.seen) >= self.MOST: self.left += 1; continue
+            if len(self.seen) >= self.MOST: self.left.add(a); continue
             self.seen.add(a); near = old or self.price > 0 and .5 * self.price <= a <= 2. * self.price; f = f'{a:.9f}'; i = f.index('.')
-            for d in range(9):
-                for q in (f'{a:.{d}f}', f[:i + 1 + d]):
+            for d in range(10):                                                                                             # the last one: the number as it is stored, with every decimal it has (S2D-D9)
+                for q in (f'{a:.{d}f}', f[:i + 1 + d]) if d < 9 else (spelled(repr(abs(float(v)))),):
                     q = q.rstrip('0').rstrip('.') if '.' in q else q; n = len(q.replace('.', '').lstrip('0'))
                     if n >= 7: self.long.add(q)
                     elif n >= 5 and not near: self.short.add(q)
         return self
 
-    def text(self, rel, t):
+    def old(self, vals):
+        """the older numbers of a table, the newest first: they wait until every file was cleaned (text() asks for them), and then the newest of each table go first"""
+        self.later.append(list(vals))
+
+    def _late(self):
+        L, self.later = self.later, []; i = 0
+        while any(i < len(x) for x in L):
+            for x in L: self.add(x[i:i + 500], old=True)
+            i += 500
+
+    def _hit(self, w, F):
+        q = spelled(w)
+        if any(q in f for f in F): return True
+        return len(q.partition('.')[2]) > 8 and (lambda z: any(z in f for f in F))(spelled(f'{float(q):.8f}'))          # more decimals than are looked for: compared as rounded (S2D-D9)
+
+    def _as_price(self, w):
+        """can this number be a price of Bitcoin? (under a name that says price it is one)"""
+        v = _num(w); return v is not None and (.1 * self.price <= abs(v) <= 10. * self.price if self.price > 0 else True)
+
+    def text(self, rel, t, head=None):
         """the text without those numbers; what it finds is counted under rel"""
+        if self.later: self._late()
         if not self.seen: return t
+        tab = head if head is not None else _head(t) if PACKED.sub('', str(rel)).endswith('.csv') else ()
         if len(t) > 6e6:                                                                                                    # a big file part by part, so that its numbers are never all in memory
             out = []; i = 0
-            while i < len(t): j = t.find('\n', i + 4000000) + 1 or len(t); out.append(self.text(rel, t[i:j])); i = j
+            while i < len(t): j = t.find('\n', i + 4000000) + 1 or len(t); out.append(self.text(rel, t[i:j], tab)); i = j
             return ''.join(out)
         r = str(rel); own = r.startswith('views/') or is_account(r) or r.split('/')[0] not in ('state', 'data', 'learn', 'record_sample'); F = (self.long, self.short) if own else (self.long,)
-        bad = {w for w in set(SWEEP_X.findall(t)) if len(w) >= 5 and any(spelled(w) in f for f in F)}
+        bad = {w for w in set(SWEEP_X.findall(t)) if len(w) >= 5 and self._hit(w, F)}
         if not bad: return t
-        n = [0]; js = PACKED.sub('', r).endswith(('.json', '.jsonl'))
+        n = [0]; key = ['']; js = PACKED.sub('', r).endswith(('.json', '.jsonl'))
         def num(m):
             a, b = m.span(); w = m.group(0)
             if w not in bad or '.' not in w and ',' not in w and (GLUE.match(m.string[a - 1:a]) or GLUE.match(m.string[b:b + 1])): return w          # digits inside a hash or a name
-            n[0] += 1; return MASK
+            n[0] += 1; self.chance += self.price > 0 and .5 * self.price <= (_num(w) or 0.) <= 2. * self.price; return MASK
+        def free(k, w): return kind(k) == 'price' and '_'.join(_parts(k)) not in AMOUNT_N and self._as_price(w)
         def part(m):
             q = m.group(0)
-            if q[0] == '"': return SWEEP_X.sub(num, q)
+            if m.group(2): key[0] = m.group(1)
+            if q[0] == '"': return q if not m.group(2) and re.fullmatch(r'"[\d.,]+"', q) and free(key[0], q[1:-1]) else SWEEP_X.sub(num, q)
+            if free(key[0], q): return q
             w = SWEEP_X.sub(num, q); return q if w == q else '"' + MASK + '"'
-        t = JSON_T.sub(part, t) if js else SWEEP_X.sub(num, t)
+        def line(x):
+            c = re.findall(tab[1], x) if any(w in bad for w in SWEEP_X.findall(x)) else []; c = c[:-1] if len(c) > 1 and not c[-1] and c[-2][-1:] != tab[3] else c
+            return x if not c else SWEEP_X.sub(num, x) if len(c) != tab[2] else ''.join(y if i in tab[0] and self._as_price(y.strip('," \t;|\r')) else SWEEP_X.sub(num, y) for i, y in enumerate(c))
+        t = JSON_T.sub(part, t) if js else '\n'.join(line(x) for x in t.split('\n')) if tab else SWEEP_X.sub(num, t)
         if n[0]: self.files[r] = self.files.get(r, 0) + n[0]
         return t
 
     def report(self):
-        return dict(numbers=len(self.seen), hits=sum(self.files.values()), files=dict(self.files), **({'numbers_not_looked_for': self.left} if self.left else {}))
+        return dict(numbers=len(self.seen), numbers_not_looked_for=len(self.left), hits=sum(self.files.values()), hits_near_the_price=int(self.chance), files=dict(self.files))
+
+
+def real_family(k):
+    """a family of the loop whose values are the money of a real account ('real', 'real_<account>')"""
+    return str(k) == 'real' or str(k).startswith('real_')
+
+
+def index_of(L):
+    """[[day, value, ...], ...] with every value as an index, the first one = 100 (S2D-D5)"""
+    a = next((float(x[1]) for x in L if x[1]), 0.); return [[x[0], round(float(x[1]) / a * 100, 3) if a and x[1] is not None else None] + list(x[2:]) for x in L]
 
 
 class Privacy:
-    def __init__(self, home, known=None, amounts=None, price=None, on=None, salt_file=None, books=None):
+    def __init__(self, home, known=None, amounts=None, price=None, on=None, salt_file=None, books=None, folders=None):
         """known() -> the secret strings and ids in memory; amounts() -> the balances of the real-money accounts now (dollars and BTC);
         price() -> the last price (a number near it is a price, not an amount); on() -> enforce.privacy is on; books() -> the accounts' own books as they stand in
-        memory (what the last sweep of a single text looks for)"""
-        self.books = books or (lambda: [])
+        memory (what the last sweep of a single text looks for); folders() -> the full paths of other folders that the bot writes about (other installs, the copy's
+        folder), beside its own, the user's and Python's"""
+        self.books = books or (lambda: []); self.folders = folders or (lambda: [])
         self.home = str(home or ''); self.known = known or (lambda: []); self.amounts = amounts or (lambda: []); self.price = price or (lambda: None); self.on = on or (lambda: True)
         self.salt_file = salt_file or (os.path.join(self.home, 'state', 'privacy_salt.txt') if self.home else None); self._salt = None; self.n = dict(line=0, out=0, refused=0, swept=0)
         self._tl = threading.local(); self._net = (None, 0.)
@@ -283,7 +371,8 @@ class Privacy:
 
     def secrets_(self, t):
         """keys, tokens, ids and personal folders: masked in every text, whatever its level or its kind"""
-        for v in self._ctx()['known']: t = t.replace(v, MASK)
+        c = self._ctx()
+        for v in c['known']: t = t.replace(v, MASK)
         if not RAW_T.search(t): return t
         for rx, sub in RULES:
             if sub is None: t = rx.sub(lambda m: m.group(0) if m.group(3).lower() in _WORDS or m.group(3)[:1] in '{[(' else m.group(1) + m.group(2) + MASK, t)
@@ -291,7 +380,40 @@ class Privacy:
         t = SUB_ID.sub(lambda m: self.ref(m.group(0)), CID.sub(lambda m: self.ref(m.group(0)), t))
         if self.home and len(self.home) > 3:
             for h in {self.home, self.home.replace('/', '\\'), self.home.replace('\\', '\\\\'), self.home.replace('\\', '/')}: t = t.replace(h, '<bot>')
-        return t
+        if c['dirs']: t = self._shards(t, c['dirs'])
+        return TAG_T.sub(r'\1src_\2', _dirs(t))
+
+    @staticmethod
+    def _shards(t, D):
+        """a piece of a path that this bot knows, in a text that was cut inside it (the end of a trace, the first letters of a reason): the names of its folders go like in a
+        whole path, also half a name. D: _borders()"""
+        low = t.lower(); S = []
+        if len(low) != len(t): low = t
+        for m in SEP_R.finditer(t):
+            s, e = m.span()
+            for x, y, last in D.get((low[s - 1:s], low[e:e + 1]), ()):
+                a = 0 if low[s - 3:s] == MASK else next((i for i in range(1, len(x)) if low[s - i - 1:s - i] != x[-i - 1]), len(x)); b = next((i for i in range(1, len(y)) if low[e + i:e + i + 1] != y[i]), len(y))
+                if a and NAME_L.match(low[s - a - 1:s - a]) or NAME_R.match(low, e + b): continue          # the same letters at the border of two other names
+                if a and not DIR_OK.match(x): S.append((s - a, s))
+                if not last and not DIR_OK.match(y): S.append((e, e + b))
+        o = []; i = 0
+        for a, b in sorted(set(S)):
+            if a >= i and t[a:b].strip('*'): o += [t[i:a], MASK]; i = b
+        return ''.join(o) + t[i:]
+
+    def cut(self, t, n, acct=False):
+        """a text that leaves shortened to n letters (n < 0: its last ones): the whole of it is cleaned first and cut after that, so no half of a folder's name and no half of
+        an amount is left at the cut (V0.11 second fix round FIND, S2D-D7). acct: by the rule of an account's text. Every place that shortens a text on its way out asks here"""
+        t = str(t)
+        if self.on():
+            t = t[:n + 20000] if n >= 0 else t[n - 20000:]; t = self.account(t, 'text') if acct else self.line(t)          # (a very long text: what lies far beyond the cut is not read)
+        return t[:n] if n >= 0 else t[n:]
+
+    def _known_dirs(self):
+        """the folders of _borders(): the bot's own, those the engine names, the user's, Python's and the one of temporary files"""
+        try: more = [str(x) for x in self.folders() if x]
+        except Exception: more = []
+        own = os.path.expanduser('~').rstrip('\\/'); return _borders(tuple(dict.fromkeys([self.home, *more, own + ('\\' if '\\' in own else '/') + 'x', os.path.dirname(os.__file__), sys.prefix, sys.base_prefix, tempfile.gettempdir()])))
 
     def _ctx(self):
         """what one file is cleaned with: the secrets, the balances and the price are asked for once for the whole of it, not once for every text inside"""
@@ -303,7 +425,7 @@ class Privacy:
         except Exception: am = []
         try: px = float(self.price() or 0)
         except Exception: px = 0.
-        return dict(known=kn, amts=am, price=px, text={})
+        return dict(known=kn, amts=am, price=px, text={}, dirs=self._known_dirs())
 
     def _one(self, f, *a):
         """f(*a) with one _ctx() for all of it"""
@@ -439,6 +561,7 @@ class Privacy:
             k = kind(kv.group(1)); ok = self._keep(kv.group(1), x) and not (cur and k not in ('price', 'level', 'ratio')); return ok and not (k in ('price', 'level', '') and self._bal(d, v))
         if self._is_price(v) and not self._bal(d, v):
             a = [m.start() for m in AMT_L.finditer(L)]; p = PRICE_L.search(L)                                                 # after a word of an amount only a word that says 'price' itself is believed ("the value above 90,000$" is no price)
+            if p and UNDER_L.match(p.group(0)) and OWN_T.search(re.split(r'\n|[.!?](?=\s)', t[:s])[-1] + re.split(r'\n|[.!?](?=\s)', t[e:])[0]): return False
             if p and (not a or a[-1] < p.start() and re.match(r'(?i)@|price|px|מחיר|שער', p.group(0))) or not a and AT_L.search(L) and len(d.partition('.')[2]) <= 1: return True
         if cur or OF_CUR.match(t[e:e + 40]): return False
         if MEASURE.match(R): return True
@@ -551,26 +674,52 @@ class Privacy:
         try: return self.file(rel, t)
         finally:
             self._tl.gone = None; n = len(g) if PACKED.sub('', r).endswith('.json') else Sweep.RECENT          # a table or a log grows for years: its last numbers in every form, the older ones only by seven digits
-            sw.add(g[::-1][:n]); sw.add(g[::-1][n:], old=True)
+            sw.add(g[::-1][:n]); sw.old(g[::-1][n:])
 
     def leave(self, rel, t, acct=True):
         """one text on its way out by itself (the diagnostics file, an answer of the AI supervisor's tools, what a cloud brain reads): cleaned, and swept with the
         numbers of the accounts' books, which are read again at most once a minute. acct False: a text that reads no account; None: only the sweep"""
         t = self.file(rel, t) if acct else t if acct is None else self.out(t); sw, at = self._net
         if sw is None or not 0 <= time.time() - at < 60.: sw = self.sweep(); self._net = (sw, time.time())
-        q = Sweep(); q.seen, q.short, q.long = sw.seen, sw.short, sw.long; t = q.text(rel, t); self.n['swept'] += sum(q.files.values()); return t
+        q = Sweep(sw.price); q.seen, q.short, q.long = sw.seen, sw.short, sw.long; t = q.text(rel, t); self.n['swept'] += sum(q.files.values()); return t
+
+    @staticmethod
+    def setting(name, v, default=None, box=''):
+        """may the value of a setting leave? The package's own may; so may one whose unit is a percent, a time, a count, a factor or basis points. A dollar or
+        BTC value that the owner set may not, and a number whose name says nothing may not either (S2D-D14)"""
+        if isinstance(v, bool) or v is None or v == default or not isinstance(v, (int, float)): return True
+        p = _parts(name); q = p[-1] if p else ''; k = kind(name)
+        if q in UNIT or '_'.join(p) in AMOUNT_N: return False
+        return q in SET_END or k in ('ratio', 'time', 'count') or k == 'price' and q in SET_END or (k == 'frac' or box == 'caps') and abs(v) <= 1. or '_'.join(p) in OPEN_N
+
+    def rules(self, t):
+        """the page of the rules (/api/rules): what the code itself says about a rule stays as it is, and its value now by setting(); everything beside the
+        rules, and a value now that is no number, by the account rule"""
+        def go():
+            x = json.loads(t); amts = self._amts()
+            if not isinstance(x, dict) or not isinstance(x.get('rows'), list): return self.account(t, 'json')          # an error, or an answer of another shape
+            def row(r):
+                n = str(r.get('key') or '').split('.')
+                return {k: v if k in RULE_OPEN or k == 'now' and isinstance(v, (int, float)) and self.setting(n[-1], v, r.get('default'), n[-2] if len(n) > 1 else '') else self.acct_walk(v, n[-1] if k == 'now' else k, False, amts) for k, v in r.items()}
+            rows = [row(r) if isinstance(r, dict) else self.acct_walk(r, '', False, amts) for r in x.pop('rows')]; by = x.pop('by_scope', None); o = self.acct_walk(x, '', False, amts)
+            return json.dumps(dict(o, by_scope=by, rows=rows), ensure_ascii=False, indent=1)
+        try: self.n['out'] += 1; return self._one(go)
+        except Exception: self.n['refused'] += 1; return REFUSED
 
     def settings(self, t, example=None):
-        """config.json: the settings that are the package's own stay as they are; an amount or an id that the owner set himself is masked"""
+        """config.json: the settings that are the package's own stay as they are, and so does one of a unit that says nothing about the account (setting()); an
+        amount or an id that the owner set himself is masked. A text under a key that the example does not know is the owner's own words, so it is read like a note that he
+        typed on a page (V0.11 second fix round FIND, S2D-D12)"""
         try: ex = json.load(open(example or os.path.join(self.home, 'config.example.json'), encoding='utf-8'))
         except Exception: ex = {}
         amts = self._amts()
-        def go(a, b, k):
-            if isinstance(a, dict): return {(n if isinstance(b, dict) and n in b else self._ids(self.secrets_(str(n)))): go(v, b.get(n) if isinstance(b, dict) else None, str(n)) for n, v in a.items()}
+        def go(a, b, k, box='', mine=False):
+            if isinstance(a, dict): return {(n if isinstance(b, dict) and n in b else self._ids(self.secrets_(str(n)))): go(v, b.get(n) if isinstance(b, dict) else None, str(n), k, mine or not isinstance(b, dict) or n not in b) for n, v in a.items()}
             if a == b: return a
+            if isinstance(a, str) and mine: return MASK if a and IDS.match(k) and not self._named(k, a) else self.acct_walk(a, k, False, amts)
             if isinstance(a, str): return MASK if a and IDS.match(k) and not self._named(k, a) else self.walk(a, False, k, amts) if kind(k) != 'amount' or _num(a) is None else MASK
-            if isinstance(a, list): return [go(v, None, k) for v in a]
-            return MASK if a and not isinstance(a, bool) and isinstance(a, (int, float)) and kind(k) == 'amount' else self.walk(a, False, k, amts)
+            if isinstance(a, list): return [go(v, None, k, '', mine) for v in a]
+            return MASK if a and isinstance(a, (int, float)) and not self.setting(k, a, b, box) else self.walk(a, False, k, amts)
         try: return json.dumps(go(json.loads(t), ex, ''), ensure_ascii=False, indent=1)
         except Exception: self.n['refused'] += 1; return REFUSED
 
@@ -613,10 +762,20 @@ class Privacy:
         if b == os.path.basename(self.salt_file or 'privacy_salt.txt') or b == 'token.txt': return MASK
         k = 'jsonl' if b.endswith('.jsonl') else 'csv' if b.endswith('.csv') else 'json' if b.endswith('.json') else 'text'
         if r == 'config.json': return self.settings(t)
+        if PACKED.sub('', r) == 'state/loop.json': return self.loop(t)
         view = r.startswith('views/'); v = b.rsplit('.', 1)[0]; mixed = PAPER_AT.get(v[4:] if v.startswith('api_') else v) if view else PAPER_SNAP if r.startswith('state/snapshots/') else None          # the time machine's lines hold the paper accounts beside the real one
+        if view and v in ('rules', 'api_rules'): return self.rules(t)
         if view and VIEW_PUBLIC.match(v): return self.out(t, kind=k)
         if not view and not is_account(r): return self.out(t, kind=k, least=6 if r.split('/')[0] in ('state', 'data', 'learn') else 0)      # a paper account's 1,000$ is not the owner's
         return self.account(t, k, paper=mixed)
+
+    def loop(self, t):
+        """the loop's state: the days of a real account are its money, so they leave as an index, the first day = 100 (S2D-D5); the rest by the account rule"""
+        try: L = {k: index_of(v) for k, v in (json.loads(t).get('ledger') or {}).items() if real_family(k)}
+        except Exception: L = None
+        o = self.account(t, 'json')
+        if not L: return o          # no ledger yet, or no real account in it
+        o = json.loads(o); o['ledger'].update(L); return json.dumps(o, ensure_ascii=False)
 
     def pack(self, rel, b, sw=None):
         """the bytes of one file on their way to the weekly copy (way(rel) == 'clean'): cleaned like in an export; a packed text is opened, cleaned and packed
@@ -625,6 +784,11 @@ class Privacy:
         try: t = self.file(r, (gzip.decompress(b) if z else b).decode('utf-8')); t = sw.text(r, t) if sw is not None and t not in (REFUSED, MASK) else t
         except Exception: return None
         return None if t in (REFUSED, MASK) else gzip.compress(t.encode(), 6) if z else t.encode()
+
+    @staticmethod
+    def outname(rel):
+        """the name of a file in what leaves the computer (S2D-D7)"""
+        return TAG_T.sub(r'\1src_\2', str(rel))
 
     def report(self, t):
         """a report or an alert sent by Telegram: no secret, no id, no personal folder, no balance"""

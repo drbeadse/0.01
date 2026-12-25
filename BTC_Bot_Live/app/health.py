@@ -705,6 +705,6 @@ def other_bots(my_home, ports=range(8765, 8800), timeout=.6):
             if r.status != 200 or b'BTC_Bot_Live' not in b: continue
             d = json.loads(b.decode('utf-8', 'replace'))
             if d.get('home_id') == me: continue
-            out.append(dict(port=p, version=str(d.get('version') or '?').replace('BTC_Bot_Live_v', '').replace('.zip', ''), folder=d.get('folder') or '?', id=d.get('home_id') or '?'))
+            out.append(dict(port=p, version=str(d.get('version') or '?').replace('BTC_Bot_Live_v', '').replace('.zip', ''), folder=str(d.get('folder') or '?').replace('\\', '/').rstrip('/').rsplit('/', 1)[-1] or '?', id=d.get('home_id') or '?'))
         except Exception: continue
     return out

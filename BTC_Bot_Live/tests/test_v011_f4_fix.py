@@ -51,7 +51,7 @@ def fx15_warn():
         E = Env(usd=300., px=70000., core_target=.5); b = E.bot; b.st['halt_mode'] = hm; N = Crit(); b.notify = N
         E.step(3)
         b.venue.bal['BTC'] += 0.01                           # BTC on the exchange the books do not know: the balance alarm after 3 reads
-        for _ in range(5): E.step(1)
+        for _ in range(8): E.step(1)                         # (balance_confirm: the buy that was replaced a moment ago is waited for, param.gate.settle_s after its end, before the alarm)
         bal_ = [k for k, t in N.crit if 'לא תואם' in t]
         b.halt('expect', 'השווי מתחת לרצפת הציפייה (בדיקה)', cancel=False); exp_ = [k for k, t in N.crit if 'רצפת הציפייה' in t]
         b.halt('unknown', 'נמצאו 1 פקודות פתוחות שהבוט לא שלח (בדיקה)'); unk_ = [k for k, t in N.crit if 'שהבוט לא שלח' in t]
@@ -69,7 +69,7 @@ def fx15_warn():
     check('FX-15b. the value under the warning line is a critical event (loss), in warn mode too', wl_ == ['loss'] and not any('קו האזהרה' in t for t in N.plain), (N.crit, [t for t in N.plain if 'קו האזהרה' in t]))
     # off-equivalence: without the engine's critical channel every message is the same plain push as before
     E0 = Env(usd=300., px=70000., core_target=.5); b0 = E0.bot; b0.st['halt_mode'] = 'warn'; E0.step(3); b0.venue.bal['BTC'] += 0.01
-    for _ in range(5): E0.step(1)
+    for _ in range(8): E0.step(1)
     check('FX-15c. without notify.critical (the switch off in the engine) the warn-mode alarm is the stage-0 push, word for word', any('כסף אמיתי: אזהרה (המסחר ממשיך)' in t and 'לא תואם' in t for t in E0.msgs), E0.msgs[-3:])
 
 

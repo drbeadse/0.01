@@ -286,12 +286,11 @@ def date_of(s):
 def legal_docs(text):
     """the dated documents of a legal page, in their order: [dict(key, title, date, intro)]. A document is a line that is "Last update" and a date
     and nothing else (a sentence that speaks of the "Last updated" date is prose); its title is the line before it, intro the first full
-    sentence after it (it tells two documents of the same title apart, for the owner). key = the title and its number among the same titles."""
-    L = page_lines(text); out = []; n = {}
-    for i, x in enumerate(L):
-        m = LAST_RE.match(x); d = date_of(m.group(1)) if m else None
-        if d is None: continue
-        ttl = (L[i - 1] if i else '')[:90]; n[ttl] = n.get(ttl, 0) + 1; nx = L[i + 1:i + 13]
+    sentence after it (it tells two documents of the same title apart, for the owner), searched only up to the title of the next document (last checks:
+    a document without a long line took the first sentence of its neighbour). key = the title and its number among the same titles."""
+    L = page_lines(text); out = []; n = {}; at = [(i, date_of(m.group(1))) for i, x in enumerate(L) for m in (LAST_RE.match(x),) if m]; at = [z for z in at if z[1] is not None]
+    for k, (i, d) in enumerate(at):
+        ttl = (L[i - 1] if i else '')[:90]; n[ttl] = n.get(ttl, 0) + 1; nx = L[i + 1:min([i + 13] + [j - 1 for j, _ in at[k + 1:k + 2]])]
         out.append(dict(key=f'{ttl}#{n[ttl]}', title=ttl, date=d, intro=next((y for y in nx if len(y) >= 60), nx[0] if nx else '')[:110]))
     return out
 
@@ -403,7 +402,7 @@ def l2c_text(ch, url=''):
     P = [f"{nm(x)}: עודכן, {x.get('old')} ← {x.get('new')}" for x in ch.get('changed') or []] + [f"{nm(x)}: מסמך חדש ({x.get('new')})" for x in ch.get('added') or []] \
         + [f"{nm(x)}: הוסר מהעמוד" for x in ch.get('removed') or []] \
         + [f"{nm(x)}: " + ('המסמך בכותרת הזו השתנה, גם המשפט הראשון שלו וגם התאריך; אי אפשר לדעת אם הוא עודכן או הוחלף במסמך אחר' if x.get('was') == x.get('now') == 1
-                              else 'אחד המסמכים בכותרת הזו השתנה' + (f" (היו {x['was']}, עכשיו {x['now']})" if x.get('was') != x.get('now') else '') + '; אי אפשר לדעת איזה מהם') for x in ch.get('unclear') or []]
+                              else 'מסמכים בכותרת הזו השתנו או החליפו מקום' + (f" (היו {x['was']}, עכשיו {x['now']})" if x.get('was') != x.get('now') else '') + '; אי אפשר לדעת אילו מהם') for x in ch.get('unclear') or []]
     out = ''
     if P: out = 'בעמוד של הזירה' + (f' ({url})' if url else '') + ': ' + ' · '.join(P[:8]) + ('' if len(P) <= 8 else f' · ועוד {len(P) - 8}') + \
         '. בעמוד כמה מסמכים נפרדים, אחד לכל ישות של הזירה: בדוק אם אחד מאלה הוא המסמך שחל על החשבון שלך. אם כן, קרא מה השתנה; אם לא, אין מה לעשות.'

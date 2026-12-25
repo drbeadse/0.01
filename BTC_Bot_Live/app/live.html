@@ -250,7 +250,7 @@ async function addFlow(){const j=await post('add_flow',{usd:$('fl_usd').value,wh
 let INST_T=0;async function installs(force){if(!force&&Date.now()-INST_T<60000)return;INST_T=Date.now();let J;try{J=await (await fetch('/api/installs',{cache:'no-store'})).json()}catch(e){return}
  const L=J.installs||[],C=J.continuity||{},box=$('inst80');const needKeys=S&&S.not_trading&&S.not_trading.indexOf('אין מפתחות')>=0;const older=(C.older_history||[]).length>0;
  if(!L.length||(!needKeys&&!older&&!(J.migrated))){box.style.display='none';return}box.style.display='';
- rows('inst_rows',L,(t,x)=>{td(t,x.version);td(t,x.name);td(t,x.has_keys?'יש':'אין',x.has_keys?'ok':'');td(t,x.live_mode||'—',x.live_mode=='live'?'bad':'');td(t,x.v7_start||'—');td(t,x.last_active||'—');const c=document.createElement('td');
+ rows('inst_rows',L,(t,x)=>{td(t,x.version);td(t,x.folder);td(t,x.has_keys?'יש':'אין',x.has_keys?'ok':'');td(t,x.live_mode||'—',x.live_mode=='live'?'bad':'');td(t,x.v7_start||'—');td(t,x.last_active||'—');const c=document.createElement('td');
   if(x.has_keys&&needKeys){const b=document.createElement('button');b.className='s p';b.textContent='ייבא מפתחות';b.onclick=async()=>{const j=await post2('/api/tools/import_keys',{idx:x.idx});$('msg').textContent=j.ok?('יובאו: '+j.copied.join(', ')+'. בחר מצב כדי להתחיל.'):(j.error||'נכשל');tick();installs(true)};c.appendChild(b)}
   if(C.v7_start&&x.v7_start&&x.v7_start<C.v7_start){const b=document.createElement('button');b.className='s';b.textContent='העבר היסטוריה לכאן';b.onclick=async()=>{const k=await approve('migrate','ההיסטוריה (חשבונות הנייר, החשבון האמיתי, הקלטות קטנות) תועתק מגרסה '+x.version+' לכאן, והבוט יופעל מחדש. מה שיש כאן יישמר בצד. המסחר האמיתי יתחיל כבוי. להמשיך?');if(!k)return;const j=await post2('/api/tools/migrate',{idx:x.idx,confirm:k});$('msg').textContent=j.ok?'ההעברה תתבצע בהפעלה מחדש (כמה שניות)':(j.error||'נכשל')};c.appendChild(b)}
   t.appendChild(c)});
@@ -352,7 +352,7 @@ sfy();setInterval(sfy,30000);
 let HVC=null,LVC=null,EQC=null,HVlast='';
 const hvn=(x,d=2)=>x==null||x!==x?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 function hvkpi(l,v,s,c){return `<div class="kpi"><span class="l">${l}</span><span class="k ${c||''}">${v}</span>${s?`<span class="s">${s}</span>`:''}</div>`}
-async function coreSet(){const r=await post2('/api/live/core_mode?acct='+ACCT,{acct:ACCT,mode:$('core_mode').value});$('core_msg').textContent=r.ok?'נשמר':(r.error||'שגיאה')}
+async function coreSet(){const r=await post2('/api/live/core_mode?acct='+ACCT,{acct:ACCT,mode:$('core_mode').value});$('core_msg').textContent=r.ok?'נשמר'+(r.ended&&r.note?'. '+r.note:''):(r.error||'שגיאה')}
 /* V0.10: the answer as it is (until V0.09 "saved" also for a change that waits 24 hours, and the old values came back for 8-13 s) */
 async function hvSet(b){$('hv_msg').textContent='שולח…';$('hv_msg').className='m';let r;try{r=await post2('/api/live/harvest?acct='+ACCT,Object.assign({acct:ACCT},b))}catch(e){r={ok:false,error:'אין קשר למנוע'}}
  const t=r.ok===false?(r.error||'שגיאה'):(r.pending?(r.note||('ממתין: ייכנס לתוקף ב-'+r.at+' UTC')):((r.warning?'נשמר. '+r.warning:'נשמר')+(r.note?'. '+r.note:'')));
@@ -369,7 +369,7 @@ function hvReal(){const G=(S&&S.gov_harvest)||{},d=G.on?G.delay_h:0,H=(S&&S.harv
 async function hvGovCancel(){const p=((S&&S.gov_harvest)||{}).pending;if(!p)return;let r;try{r=await post2('/api/governance/cancel',{kind:p.kind,where:'live'})}catch(e){r={ok:false,error:'אין קשר למנוע'}}
  $('hv_msg').textContent=r.ok===false?('לא בוטל: '+(r.error||'')):(r.cancelled?'הבקשה בוטלה: הקציר לא יעבור לכסף אמיתי, והיתרה שנשמרה לו חזרה לליבה':'הבקשה כבר לא הייתה ממתינה');$('hv_msg').className='m '+(r.ok===false?'bad':'ok');
  if(S&&r.ok!==false){S.gov_harvest=r.gov||Object.assign({},S.gov_harvest,{pending:null});if(S.harvest)S.harvest.reserve=null;try{hvRender()}catch(e){console.log(e)}}tick()}      /* V0.10: the panel at once (the waiting row stayed up to 3 s) */
-async function hvSellAll(){const w=await approve('harvest_sell_all');if(!w)return;const r=await post2('/api/live/harvest_sell_all?acct='+ACCT,{acct:ACCT,confirm:w});$('hv_msg').textContent=r.ok?('נשלח: '+r.lots+' מנות'):(r.error||'שגיאה');tick()}
+async function hvSellAll(){const w=await approve('harvest_sell_all');if(!w)return;const r=await post2('/api/live/harvest_sell_all?acct='+ACCT,{acct:ACCT,confirm:w});$('hv_msg').textContent=r.ok?('נשלח: '+r.lots+' מנות'+(r.ended&&r.note?'. '+r.note:'')):(r.error||'שגיאה');tick()}
 function hvRender(){if(!S||!S.harvest)return;const H=S.harvest,R=H.real||{},Sh=H.shadow||{},I=H.inputs||{},T=H.test||{};
  const M={off:'כבוי',shadow:'צל',real:'כסף אמיתי',paused:'מושהה'};
  if(document.activeElement!==$('hv_depth'))$('hv_depth').value=H.depth||1;$('hv_deep').textContent=(H.deep||[]).length?'עוד '+H.deep.length+' ממתינות: '+H.deep.map(d=>f(d.price,1)).join(', '):'';

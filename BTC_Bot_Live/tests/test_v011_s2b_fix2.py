@@ -527,14 +527,14 @@ def same_titles():
     P_, C_ = 'Privacy Policy', 'Cookie Notice'
     check('L1. eight documents with two titles between them: two removed in the middle, or two added, are named by their own first sentence and date, and no other document is told as updated (each later one of the same title '
           'was compared with its neighbour, some "updated" back to an older date); the same documents in another order are no change; a new date is that document\'s; a document whose first sentence and date both changed is '
-          'told as "one of the documents of that title changed", with no date (the last fix round after the third check: it may be another document)',
+          'told as "documents of that title changed", with no date (the last fix round after the third check: it may be another document)',
           r['gone'][0] == ([], [], [(P_, 'BETA', '2026-04-02'), (C_, 'BETA', '2026-04-02')], []) and r['added'][0] == ([], [(P_, 'OMEGA', '2026-12-10'), (C_, 'OMEGA', '2026-12-10')], [], []) and r['moved'][0] is None
           and r['date'][0] == ([(P_, 'GAMMA', '2025-05-03', '2026-12-11')], [], [], []) and r['words'][0] == ([], [], [], [(P_, 4, 4)]) and all(x[2] is None for x in r.values()), {k: v[0] for k, v in r.items()})
     u = q['both'][1]
     check('L2. documents that also share their first sentence are told apart by their order: one removed, one added between them are each named; when that cannot be said (one has a new date: since the third fix round, '
-          'because one removed and one added look the same; one is gone and another has a new date; or two at once got other words and other dates) the owner is told that one of the documents of that title changed, with how many there were and are, and no date is claimed; said once',
+          'because one removed and one added look the same; one is gone and another has a new date; or two at once got other words and other dates) the owner is told that documents of that title changed, with how many there were and are, and no date is claimed; said once',
           q['gone'][0] == ([], [], [(P_, 'ntenc', '2026-02-02')], []) and q['date'][0] == ([], [], [], [(P_, 3, 3)]) and [x[2] for x in q['added'][0][1]] == ['2026-12-12'] and not q['added'][0][0] and not q['added'][0][2]
-          and q['both'][0] == ([], [], [], [(P_, 3, 2)]) and q['words'][0] == ([], [], [], [(P_, 2, 3)]) and 'אחד המסמכים בכותרת הזו השתנה' in u and 'היו 3, עכשיו 2' in u and '2026-' not in u and 'שחל על החשבון שלך' in u and all(x[2] is None for x in q.values()),
+          and q['both'][0] == ([], [], [], [(P_, 3, 2)]) and q['words'][0] == ([], [], [], [(P_, 2, 3)]) and 'מסמכים בכותרת הזו השתנו או החליפו מקום' in u and 'אחד המסמכים' not in u and 'היו 3, עכשיו 2' in u and '2026-' not in u and 'שחל על החשבון שלך' in u and all(x[2] is None for x in q.values()),
           ({k: v[0] for k, v in q.items()}, u))
 
 

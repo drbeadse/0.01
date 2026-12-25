@@ -25,7 +25,7 @@
     function btn(t, action, ask, cls, kind, where) {
       var b = el('button', cls || 's', t); b.onclick = function () {
         if (ask && !confirm(ask)) { LAST = { t: t + ': בוטל, לא נשלח דבר', cls: 'm', at: Date.now() }; msg.textContent = LAST.t; return; } msg.textContent = 'שולח…';
-        post(action, kind).then(function (r) { LAST = { t: t + ': ' + (r.ok ? (r.pending ? (r.note || 'ממתין 24 שעות') : 'בוצע') : 'לא בוצע · ' + (r.error || '')), cls: r.ok ? 'm ok' : 'm bad', at: Date.now() }; msg.textContent = LAST.t; msg.className = LAST.cls; load(host); });
+        post(action, kind).then(function (r) { LAST = { t: t + ': ' + (r.ok ? (r.pending ? (r.note || 'ממתין 24 שעות') : 'בוצע' + (r.ended && r.note ? '. ' + r.note : '')) : 'לא בוצע · ' + (r.error || '')), cls: r.ok ? 'm ok' : 'm bad', at: Date.now() }; msg.textContent = LAST.t; msg.className = LAST.cls; load(host); });
       }; (where || row).appendChild(b);
     }
     if (!on) btn('הפעל סמכות מלאה במעטפת', 'on', A.auto_he ? 'להפעיל את הסמכות? מעטפת של כל החשבון, עצירה בירידה של 20%. ' + A.auto_he + ' כל פעולה תישלח אליך, ולחיצה אחת מכבה הכול.' : 'להפעיל את הסמכות? המערכת תוכל להשהות מסלול, להעביר כסף לליבה, לקדם לקחים ולהגדיל מועמדים בתוך מעטפת של כל החשבון, ותיעצר בירידה של 20%. כל פעולה תישלח אליך, ולחיצה אחת מכבה הכול.', 's p');

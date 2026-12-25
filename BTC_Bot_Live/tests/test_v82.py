@@ -101,7 +101,7 @@ with open(f'{lv}/equity.csv', 'w') as f_:
     f_.write(time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(t0)) + ',100,50,0.0007142857,70000,100\n')
     f_.write(time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time())) + ',125,80,0.0007142857,63000,100\n')
 A = AN.attribution(f'{lv}/equity.csv', [dict(t=time.time() - 86400, usd=30.)], [dict(t=time.time() - 3600, fee=.05)], windows=(30,))
-a = A['30d']; check('attribution: +25$ = 30$ deposit - 5$ from the BTC price + 0$ from trading', a['change'] == 25. and a['flows'] == 30. and a['price_effect'] == -5. and a['trading'] == 0. and a['fees'] == .05, a)
+a = A['30d']; check('attribution: +25$ = 30$ deposit - 5$ from the BTC price + 0$ from trading', a['change'] == 25. and a['flows'] == 30. and a['price_effect_usd'] == -5. and a['trading'] == 0. and a['fees'] == .05, a)
 rk = AN.rank([dict(key='real', label='אמיתי', m28=dict(ret_pct=1.)), dict(key='v7', label='V7', m28=dict(ret_pct=3.5))])
 check('ranking: the best family and the gap of the real account', rk['best']['key'] == 'v7' and rk['gap_pts'] == 2.5 and 'פער' in rk['text'], rk)
 ev = [dict(kind='harvest', text='קנייה במחיר 70000', t=1000.), dict(kind='harvest', text='מכירה במחיר 72000', t=2000.)]
