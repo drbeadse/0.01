@@ -10,7 +10,7 @@ if not exist "%PY%" (
   pause
   exit /b 1
 )
-echo Running the package's tests (local mock servers only: no internet, no keys, no real orders). This takes a few minutes...
+echo Running the package's tests (local mock servers only: no internet, no keys, no real orders). This takes an hour or more; the bot can go on running meanwhile.
 "%PY%" app\checkrun.py
 if errorlevel 1 (
   echo.

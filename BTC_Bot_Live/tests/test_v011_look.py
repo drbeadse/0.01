@@ -46,6 +46,9 @@ def tp(late, sd=0, safety=None, twice=0., hold=True, hm='warn', n=40):
 def t_late():
     R = {(l, s): tp(l, s) for l in (12, 18, 28) for s in range(4)}; bad = {k: v for k, v in R.items() if v['fix'] or v['gap'] or v['warn'] or v['halts'] or v['lots']}
     check('T1. a take-profit whose fill is told 12, 18 or 28 seconds late, in 12 runs: the core\'s books stay whole, the lot is closed, no warning and no stop', not bad, bad)
+    # (the newer rule off: own_fill_book waits for the same fill in another way, and hid a rule that was broken on purpose)
+    OFF = dict(own_fill_book=False); R = {(l, s): tp(l, s, safety=OFF) for l in (28, 45, 70) for s in range(2)}; bad = {k: v for k, v in R.items() if v['fix'] or v['gap'] or v['warn'] or v['halts'] or v['lots']}
+    check('T7. live.safety.own_fill_book off, the fill told 28 to 70 seconds late: the order still stands open in the list and nothing is locked for it, so the comparison waits: no warning', not bad, bad)
     r = tp(28, 1, hm='stop'); check('T2. the same in the mode that stops: nothing stops', not r['fix'] and not r['halts'] and r['gap'] == 0., r)
     r = tp(0, 1, twice=1.); check('T3. bitcoin that the core\'s books and the harvest\'s both hold is still corrected: the lot\'s own sell rests at the exchange, which keeps that bitcoin locked', r['fix'] and r['gap'] == 0. and r['core'] == .018 and r['lots'] == 1, r)
     r = tp(0, 1, twice=1., hold=False); check('T4. the same picture, but the exchange shows nothing locked: no proof that the lot is there, so the books are not touched and the ordinary comparison tells the owner', not r['fix'] and r['core'] == .02 and r['warn'] == ['balance'], r)
@@ -108,6 +111,8 @@ def o_hold():
     r = older('sell', 'older state.json', .02, age=4000., shift=1500.); check('O7. the same exit that does not fill: after the fifteen minutes it is cancelled as before, and what V7 decided is sold then, once', once(r, 'sell') and r['manual'] == .02 and r['first'][0] == 'CANCELLED' and r['at'] >= 900, r)
     (r, b, sim, x, pl, o1) = older('sell', 'older state.json', .02, age=4000., steps=20, shift=9e9, away=300, keep=True); x.cancel(o1['cid']); [SC.step(b, sim, dt=10., plan=pl()) for _ in range(12)]; new = [o for o in x.orders_ if o is not o1]
     check('O8. the owner cancels it on the site, nothing filled: it is let go, and V7\'s exit goes out within two minutes', len(new) == 1 and new[0]['qty'] == r['want'] and not b.__dict__.get('_own_gone'), (len(new), b.__dict__.get('_own_gone')))
+    (r, b, sim, x, pl, o1) = older('sell', 'older state.json', .02, age=4000., steps=20, shift=9e9, away=300, keep=True, safety=dict(own_fill_book=False)); x.cancel(o1['cid']); [SC.step(b, sim, dt=10., plan=pl()) for _ in range(12)]; new = [o for o in x.orders_ if o is not o1]
+    check('O17. the same with live.safety.own_fill_book off: it is let go by its own rule, and V7\'s exit goes out within two minutes', len(new) == 1 and new[0]['qty'] == r['want'] and not b.__dict__.get('_own_gone') and not b.safe('own_fill_book', True), (len(new), b.__dict__.get('_own_gone')))
     r = older('buy', 'state.json.1', .02, pre='ha', fill=300., steps=200); check('O9. a buy of the harvest that rests there after such a start: no new buy goes out while it does, nothing is cancelled in the fifteen minutes, and its fill is booked', r['first'][0] == 'FILLED' and r['gap'] == 0. and all(t[1] != 'cancel' for t in r['told']), r)
     r = older('buy', 'state.json.1', .02, pre='ma', fill=600., steps=200); check('O10. his own order from the page is not cancelled: it goes on, and its fill is his', r['first'][0] == 'FILLED' and r['gap'] == 0. and r['manual'] == round(.02 + r['want'], 8), r)
 

@@ -43,6 +43,7 @@ if "%CODE%"=="4" goto noport
 if "%CODE%"=="5" goto restore
 if "%CODE%"=="6" goto upgraded
 if "%CODE%"=="7" goto frozen
+if "%CODE%"=="8" goto elsewhere
 set "BOT_OPEN=0"
 set /a RESTARTS+=1
 if not exist state mkdir state
@@ -61,6 +62,11 @@ goto loop
 echo.
 echo The bot was stopped for an upgrade (UPGRADE.cmd). Start it again from its folder when the upgrade says it is done.
 timeout /t 10 >nul
+exit /b 0
+:elsewhere
+echo.
+echo This folder was only used to upgrade the bot. The bot is in the folder named above: run START_WINDOWS.cmd there.
+pause >nul
 exit /b 0
 :frozen
 echo.

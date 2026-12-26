@@ -12,10 +12,12 @@ if exist "%HERE%runtime\python\python.exe" set "PY=%HERE%runtime\python\python.e
 if not defined PY for /d %%D in ("%HERE%..\*") do if not defined PY if exist "%%~fD\runtime\python\python.exe" set "PY=%%~fD\runtime\python\python.exe"
 if not defined PY for /d %%D in ("%HERE%..\*") do if not defined PY if exist "%%~fD\BTC_Bot_Live\runtime\python\python.exe" set "PY=%%~fD\BTC_Bot_Live\runtime\python\python.exe"
 if not defined PY for /d %%D in ("%HERE%..\..\*") do if not defined PY if exist "%%~fD\BTC_Bot_Live\runtime\python\python.exe" set "PY=%%~fD\BTC_Bot_Live\runtime\python\python.exe"
+if not defined PY for /d %%D in ("%HERE%..\..\*") do if not defined PY if exist "%%~fD\runtime\python\python.exe" set "PY=%%~fD\runtime\python\python.exe"
 if not defined PY where py >nul 2>nul && set "PY=py"
 if not defined PY where python >nul 2>nul && set "PY=python"
 if not defined PY (
-  echo Python was not found. Run START_WINDOWS.cmd in this folder once ^(it downloads a private Python^), close it, then run this file again.
+  echo Python was not found, so nothing was changed. The other way: close the old bot's window, then run START_WINDOWS.cmd in THIS folder.
+  echo It downloads a private Python and goes on from the old folder by itself: state, keys and settings move here. UPGRADE.cmd is not needed then.
   pause >nul
   exit /b 1
 )

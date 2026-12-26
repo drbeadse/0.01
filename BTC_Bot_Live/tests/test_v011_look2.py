@@ -112,6 +112,10 @@ def l_sale():
             w = W(vol=.3).step(20); w.web(side, .003); w.step(wait); w.sim.advance(5.); r = w.b.liquidate(BUTTON); w.step(40); R[(side, wait)] = (r.get('ok'), round(w.x.btc, 8), round(w.b._books_btc(), 8), w.warns()); SC.cleanup()
     check('L1. a trade of his on the site and the emergency sale seconds later: everything is sold, and the trade is not booked after it', all(v == (True, 0., 0., []) for v in R.values()), R)
     R = {}
+    for side in ('BUY', 'SELL'):
+        w = W(vol=.3, safety=dict(own_fill_book=False)).step(20); w.web(side, .003); w.step(3); w.sim.advance(5.); r = w.b.liquidate(BUTTON); w.step(40); R[side] = (r.get('ok'), round(w.x.btc, 8), round(w.b._books_btc(), 8), w.warns()); SC.cleanup()
+    check('L1b. the same with live.safety.own_fill_book off (it marks the time of the balance too)', all(v == (True, 0., 0., []) for v in R.values()), R)
+    R = {}
     for off in (2., 26., 60.):
         for n in (0, 3):
             w = W(own=.01, lots=[(.002, .995, 1.01)], seed=5).step(6); w.target(.45); w.sim.shift(5); w.step(1); w.sim.advance(5.); w.sim.shift(-60); w.again(off * 3600.); w.x.fail_lookups = True; w.step(n); w.b.liquidate(BUTTON); w.step(6); w.x.fail_lookups = False; w.step(260); R[(off, n)] = (w.sold('blco', 'BUY') > .02, round(w.x.btc, 8), round(w.b._books_btc(), 8)); SC.cleanup()
@@ -202,11 +206,11 @@ def n_reads():
 
 
 # ================================================================ O. older books, and he traded too
-def o_older():
+def older_(safety=None):
     R = {}
     for side in ('sale', 'buy'):
         for hand in (None, 'SELL', 'BUY'):
-            w = W(seed=5).step(8); old = w.disk(); n0 = len(w.x.orders_); w.target(0. if side == 'sale' else .45)
+            w = W(seed=5, safety=safety).step(8); old = w.disk(); n0 = len(w.x.orders_); w.target(0. if side == 'sale' else .45)
             for i in range(12):
                 w.step(1); [w.x._fill(o, o['qty'] - o['true'], o['price']) for o in w.x.orders_[n0:] if o['status'] == 'NEW' and o['cid'].startswith('blco')]
                 if hand and i == 5: w.web(hand, .003)
@@ -214,7 +218,13 @@ def o_older():
             for i in range(60):
                 w.step(1); [w.x._fill(o, o['qty'] - o['true'], o['price']) for o in w.x.orders_[n1:] if o['status'] == 'NEW' and i % 20 == 19]
             own = .02 - .003 * (hand == 'SELL'); more = round(w.sold('blco') - q[0], 8); R[(side, hand)] = (w.gap(), w.warns(), round(w.b.st['manual']['lot'], 8) >= own - 1e-8, w.x.btc >= own - 1e-8, more <= 3e-4, max(q) >= .02); SC.cleanup()
+    return R
+
+
+def o_older():
+    R = older_()
     check('O1. a start on books from two minutes ago, after the core\'s order filled and the owner traded on the site: his trade is booked first, then the bot\'s fill, which the balance shows exactly; nothing goes out twice', all(v == (0., [], True, True, True, True) for v in R.values()), R)
+    R = older_(dict(own_fill_book=False)); check('O2. the same with live.safety.own_fill_book off (it finds the same fills in another way): his trade first, then the bot\'s', all(v == (0., [], True, True, True, True) for v in R.values()), R)
 
 
 S = [('his own trade', h_hand), ('align', a_align), ('align: not now', a_wait), ('emergency sale', l_sale), ('it dies in the press', l_dies), ('sell all', s_sell), ('a loss during a chase', s_loss), ('the order of the reads', n_reads), ('older books', o_older)]

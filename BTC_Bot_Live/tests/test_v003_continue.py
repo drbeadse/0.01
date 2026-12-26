@@ -99,7 +99,7 @@ check('5c. a continue staged from the page (after the first start made a fresh s
 
 # ---- 6. the engine and the runners
 eng = open(os.path.join(here, '..', 'app', 'engine.py'), encoding='utf-8').read()
-check('6a. the engine continues before anything reads state, and only when the switch says so', eng.index('CONTINUED=UPG.auto_continue(HOME,print)') < eng.index('MIGRATED=UPG.apply_migration(HOME,print)') < eng.index('conf=json.load(open(CFG')
+check('6a. the engine continues before anything reads state, and only when the switch says so', eng.index('CONTINUED=UPG.auto_continue(HOME,print)') < eng.index('MIGRATED=UPG.apply_migration(HOME,print)') < eng.index('conf,CONFNOTE=CFL.load(CFG')
       and 'if (UPG.continue_on(HOME) or UPG.continue_staged(HOME)) and not TL.bot_running(' in eng)
 check('6b. the page can continue now, or move back (each restarts the bot)', "self.path.startswith('/api/tools/continue')" in eng and "self.path.startswith('/api/tools/move_back')" in eng and "consent_ok('continue',b)" in eng)
 ra = open(os.path.join(here, 'run_all.py'), encoding='utf-8').read(); ck = open(os.path.join(here, '..', 'app', 'checkrun.py'), encoding='utf-8').read(); mu = open(os.path.join(here, 'mutate.py'), encoding='utf-8').read()

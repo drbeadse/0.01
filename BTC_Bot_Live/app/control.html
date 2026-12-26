@@ -34,7 +34,7 @@ pre.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;border:1px dashe
 <section id="authcard"></section>
 <h2 id="alerts">התראות לטלפון וגיבויים (V0.11)</h2>
 <div class="c" id="alc"><div class="head"><span class="big" id="al_st">טוען...</span><span class="m" id="al_why"></span></div>
-<div class="m">עצירות, תקלות במנוע, התראות שלמות, הפסדים בכסף אמיתי ודולרים בלי בעלים נשמרים בתיבת יציאה עד שהם מגיעים לטלפון, ומוצגים בכל דף כל עוד שום ערוץ לא עובד. הטוקן נשמר רק ב-config.json במחשב שלך.</div>
+<div class="m">עצירות, תקלות במנוע, התראות שלמות, הפסדים בכסף אמיתי ודולרים בלי בעלים נשמרים בתיבת יציאה עד שהם מגיעים לטלפון, ומוצגים בכל דף כל עוד שום ערוץ לא עובד. הטוקן נשמר רק במחשב שלך, בתיקיית secrets.</div>
 <ol class="m" id="al_how"></ol>
 <div class="row"><input id="al_tok" type="password" autocomplete="off" placeholder="הטוקן מ-BotFather" style="min-width:280px"><input id="al_chat" placeholder="מספר הצ׳אט (ריק: הבוט ימצא)" style="min-width:180px"><button class="p" id="al_save">שמור ובדוק</button><button id="al_test">שלח הודעת בדיקה</button><span class="m" id="al_msg"></span></div>
 <table><thead><tr><th>נשמר</th><th>סוג</th><th>ההתראה</th><th>ניסיונות</th></tr></thead><tbody id="al_out"></tbody></table>
@@ -254,7 +254,7 @@ $('linb').onclick=async()=>{const f=$('linf').files[0];if(!f){$('linm').textCont
  const r=await fetch('/api/lineage/import',{method:'POST',headers:{'Content-Type':'application/zip','X-Bot-Token':TK},body:f});const j=await r.json().catch(()=>({ok:false,error:'הבוט לא ענה'}));$('linm').textContent=j.ok?('התקבל ('+j.files+' קבצים). הבוט מופעל מחדש ומאחד.'):(j.error||'לא התקבל')};
 /* V0.11 F4 (FB-15, FB-17, FB-18): the phone channel, the critical-event outbox, the automatic backups and the way back from the last upgrade */
 async function alerts(){try{const A=await (await fetch('/api/outbox',{cache:'no-store'})).json(),O=A.outbox||{};
- $('al_st').textContent=A.telegram?(O.working?'טלגרם מוגדר ועובד':'טלגרם מוגדר, אבל השליחה האחרונה נכשלה'):'טלגרם לא מוגדר: התראות קריטיות לא מגיעות לטלפון';$('al_st').className='big '+(A.telegram&&O.working?'ok':'bad');
+ $('al_st').textContent=A.telegram?(!O.working?'טלגרם מוגדר, אבל השליחה האחרונה נכשלה':O.last_ok?'טלגרם מוגדר ועובד':'טלגרם מוגדר, עוד לא נבדק: לחץ "שלח הודעת בדיקה"'):'טלגרם לא מוגדר: התראות קריטיות לא מגיעות לטלפון';$('al_st').className='big '+(A.telegram&&O.working?'ok':'bad');
  $('al_why').textContent=(O.unsent?O.unsent+' התראות ממתינות':'אין התראות ממתינות')+(O.last_err&&O.last_err.error?' · שגיאה אחרונה: '+O.last_err.error:'')+(O.dropped?' · '+O.dropped+' ישנות נמחקו (יותר מ-500)':'');
  const H=$('al_how');H.replaceChildren();if(!A.telegram)(A.how||[]).forEach(x=>H.appendChild(el('li',null,x)));
  const T=$('al_out');T.replaceChildren();(O.items||[]).forEach(x=>{const tr=el('tr');[x.ts,x.he,x.text+(x.n>1?' (×'+x.n+')':''),String(x.tries||0)+(x.err?' · '+x.err:'')].forEach((v,i)=>tr.appendChild(el('td',i==2?'wrap':null,v)));T.appendChild(tr)});

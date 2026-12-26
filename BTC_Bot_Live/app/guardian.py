@@ -213,7 +213,9 @@ class Guardian:
         """the settings as the engine reads them (V0.11 S2D fix round): config.json, over it the enforce keys changed on the page
         (state/enforce_set.json, for every key the guardian uses), and over it the credentials of secrets/ops.json, which are read whenever that
         file exists (where they are kept is not a check). A page's file that cannot be read: the configured values, and one record"""
-        try: c = json.load(open(os.path.join(self.home, 'config.json'), encoding='utf-8'))
+        try:
+            import confload as CFL          # V0.11 (release check): a config.json that cannot be read: the settings the engine runs on (its last good copy)
+            c = CFL.load(os.path.join(self.home, 'config.json'), os.path.join(self.home, CFL.KEEP), write=False)[0]
         except Exception: c = {}
         if not isinstance(c, dict): c = {}
         p = os.path.join(self.home, 'state', 'enforce_set.json')
@@ -549,25 +551,94 @@ def audit_one(bal, opn, tk, pub, orders, now, grace=300., started=None, stale_s=
     return out
 
 
-def _lock(home):
+LOCK_S = 180.                           # a lock file nobody refreshed for this long belongs to no running guardian
+STOP_UP = 'upgrade'                     # the first word of state/guardian.stop when UPGRADE.cmd or ROLLBACK.cmd wrote it (upgrade.stop_guardian)
+
+
+def _waits():
+    """V0.11 (release check): engine_safety.startup_lock (the switch of "one bot in a folder"); off: V0.10, one look at the lock file and no waiting"""
+    try:
+        import instlock as ILK; return ILK.on(HOME)
+    except Exception: return True
+
+
+def _up_stop(home):
+    """the stop file an upgrade or a rollback left: the guardian of the program before ends, and the one started after it takes its place"""
+    try:
+        with open(os.path.join(home, 'state', 'guardian.stop'), encoding='utf-8') as f: return f.read(20).startswith(STOP_UP)
+    except Exception: return False
+
+
+def _ended(home):
+    """the folder's state was moved away (MOVED_TO.txt, and no state here: one that came back is managed again), or the stop file"""
+    return (os.path.exists(os.path.join(home, 'MOVED_TO.txt')) and not (_waits() and os.path.exists(os.path.join(home, 'state', 'run.json')))) or os.path.exists(os.path.join(home, 'state', 'guardian.stop'))
+
+
+def _mt(p):
+    try: return os.path.getmtime(p)
+    except OSError: return None
+
+
+def _lock(home, wait=None, sleep=time.sleep):
+    """one guardian per folder. V0.11 (release check): a fresh lock file is no proof that a guardian runs. After a power cut or a restart of the
+    computer it was seconds old, the new guardian ended at once, START_WINDOWS.cmd starts it only once, and the account had none until the next
+    start. And after UPGRADE.cmd the guardian of the version before went on from memory and kept the new one out. Now a fresh lock is watched: refreshed
+    = a guardian runs, this one ends; not refreshed for LOCK_S = nobody's, taken. After an upgrade (_up_stop) the refreshing one is on its way out: waited for."""
+    p = os.path.join(home, 'state', 'guardian.lock'); wait = _waits() if wait is None else wait
+    try:
+        if not wait:
+            if os.path.exists(p) and _now() - os.path.getmtime(p) < LOCK_S:
+                pid = int(open(p).read().strip() or 0)
+                if pid and pid != os.getpid(): return False
+        else:
+            m0 = _mt(p); t0 = _now()
+            while True:
+                m = _mt(p)
+                if m is None or _now() - m >= LOCK_S or _now() - t0 >= LOCK_S: break          # (the second: a clock that was set back)
+                if m != m0:
+                    if not _up_stop(home): return False
+                    m0 = m; t0 = _now()
+                sleep(5.)
+    except Exception: pass
+    if _up_stop(home):
+        try: os.remove(os.path.join(home, 'state', 'guardian.stop'))
+        except OSError: pass
+    _hold(home)
+    return True
+
+
+def _hold(home):
+    try:
+        with open(os.path.join(home, 'state', 'guardian.lock'), 'w') as f: f.write(str(os.getpid()))
+    except Exception: pass
+
+
+def _free(home):
+    """the end of this guardian: its lock goes with it, so the next one (and ROLLBACK.cmd) does not wait for it to get old"""
     p = os.path.join(home, 'state', 'guardian.lock')
     try:
-        if os.path.exists(p) and _now() - os.path.getmtime(p) < 180:
-            pid = int(open(p).read().strip() or 0)
-            if pid and pid != os.getpid(): return False
+        with open(p) as f: mine = f.read().strip() == str(os.getpid())
+        if mine: os.remove(p)
     except Exception: pass
-    try: open(p, 'w').write(str(os.getpid()))
-    except Exception: pass
-    return True
+
+
+def _nap(home, s, sleep=time.sleep):
+    """the wait between two rounds; the stop file is seen within seconds, so an upgrade or a rollback does not wait a round. True: it is time to end"""
+    t1 = _now() + s; t2 = _now() + 30.
+    while _now() < t1:
+        if _ended(home): return True
+        sleep(max(.05, min(2., t1 - _now())))
+        if _now() >= t2: _hold(home); t2 = _now() + 30.
+    return False
 
 
 def main():
     os.makedirs(os.path.join(HOME, 'state'), exist_ok=True)
-    if not _lock(HOME): return 0
+    if not _lock(HOME, wait=False if '--once' in sys.argv else None): return 0
     g = Guardian(HOME, cfg=(Guardian(HOME)._conf().get('guardian') or {}))
-    if '--once' in sys.argv: print(json.dumps(g.step(), ensure_ascii=False)); return 0
+    if '--once' in sys.argv: print(json.dumps(g.step(), ensure_ascii=False)); _free(HOME); return 0
     while True:
-        if os.path.exists(os.path.join(HOME, 'MOVED_TO.txt')) or os.path.exists(os.path.join(HOME, 'state', 'guardian.stop')): return 0
+        if _ended(HOME): _free(HOME); return 0
         try: g.step()
         except Exception: pass
         try: g.audit()                       # V0.11 stage 2 (S2B, M6): the independent audit (enforce.headroom; records only in 'shadow')
@@ -575,10 +646,8 @@ def main():
         try: g.tripwire()                    # V0.11 stage 2 (S2D, X7 S3)
         except Exception: pass
         hb = last_heartbeat(HOME)
-        if g.episode is not None and hb is not None and _now() - hb > 6 * 3600: return 0          # the bot is off by choice: the guardian ends too (START_WINDOWS starts it again)
-        try: os.utime(os.path.join(HOME, 'state', 'guardian.lock'), None)
-        except Exception: pass
-        time.sleep(float(g.cfg.get('every_s', 60)))
+        if g.episode is not None and hb is not None and _now() - hb > 6 * 3600: _free(HOME); return 0          # the bot is off by choice: the guardian ends too (START_WINDOWS starts it again)
+        _hold(HOME); _nap(HOME, float(g.cfg.get('every_s', 60)))
 
 
 if __name__ == '__main__':

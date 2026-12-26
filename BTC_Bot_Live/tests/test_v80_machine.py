@@ -133,7 +133,7 @@ eng = open(os.path.join(APP, 'engine.py'), encoding='utf-8').read()
 for name, ok in [('version 8.x', re.search(r"PKG='BTC_Bot_Live_v\d+\.\d+(\.\d+)?\.zip'", eng) is not None), ('paper accounts pay the account fee', "W6.EXCHANGES['account']=PFP" in eng and "PAPER_FEE_MODE=str(conf.get('paper_fee','account'))" in eng),
                  ('an older bot is another program, not "already running"', "if d_.get('home_id')!=HLT.home_id(HOME)" in eng), ('heavy jobs go through the gate', eng.count('JOBS.thread(') >= 9),
                  ('routes: health, installs, time machine, missed, requirements, flows, holds, shutdown', all(x in eng for x in ("'/api/health'", "'/api/installs'", "'/api/tm/'", "'/api/missed'", "'/api/requirements'", "a=='add_flow'", "a=='cancel_foreign'", "'/api/tools/shutdown'"))),
-                 ('migration before anything reads state', eng.index('UPG.apply_migration') < eng.index('conf=json.load')), ('twin capital includes deposits', 'cap=LVB.capital()' in eng),
+                 ('migration before anything reads state', eng.index('UPG.apply_migration') < eng.index('conf,CONFNOTE=CFL.load(CFG')), ('twin capital includes deposits', 'cap=LVB.capital()' in eng),
                  ('pages served', "'timemachine','missed','requirements'" in eng)]:
     check('engine: ' + name, ok)
 for p_ in ('timemachine.html', 'missed.html', 'requirements.html'):

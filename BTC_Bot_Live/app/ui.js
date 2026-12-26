@@ -51,6 +51,12 @@
           ab.textContent = '⚠ ' + d.alerts.unsent + ' התראות קריטיות לא הגיעו לטלפון (' + (d.alerts.why || '') + ')' + (L.text ? ': ' + L.ts + ' · ' + L.text : '') + ' · ';
           var lk = document.createElement('a'); lk.href = '/control#alerts'; lk.textContent = d.alerts.configured ? 'בדוק את הערוץ בדף הבקרה' : 'הגדר התראות לטלפון בדף הבקרה'; ab.appendChild(lk);
         } else if (ab) { ab.remove(); }
+        // V0.11 (release check): config.json cannot be read and the bot runs on the settings from before: on every page until it is repaired
+        var cn = document.getElementById('ui-config-note');
+        if (d.config_note) {
+          if (!cn) { cn = document.createElement('div'); cn.id = 'ui-config-note'; cn.setAttribute('role', 'alert'); cn.style.cssText = 'margin:6px 0;padding:8px 12px;border-radius:8px;background:#c6282822;border:1px solid #c62828;font-size:14px'; bar.parentNode.insertBefore(cn, bar.nextSibling); }
+          cn.textContent = '⚠ ' + d.config_note;
+        } else if (cn) { cn.remove(); }
       }).catch(function () { if (px) px.className = 'chip'; });
     }
     var bk = document.createElement('span'); bk.className = 'chip'; bk.id = 'ui-books'; bk.title = 'שני ספרים: החשבון האמיתי בדולרים, בביטקוין ומול קו הסל (חצי-חצי מההתחלה)'; bk.textContent = '₿/$ —';

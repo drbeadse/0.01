@@ -13,10 +13,11 @@ if exist "%HERE%runtime\python\python.exe" set "PY=%HERE%runtime\python\python.e
 if not defined PY for /d %%D in ("%HERE%..\*") do if not defined PY if exist "%%~fD\runtime\python\python.exe" set "PY=%%~fD\runtime\python\python.exe"
 if not defined PY for /d %%D in ("%HERE%..\*") do if not defined PY if exist "%%~fD\BTC_Bot_Live\runtime\python\python.exe" set "PY=%%~fD\BTC_Bot_Live\runtime\python\python.exe"
 if not defined PY for /d %%D in ("%HERE%..\..\*") do if not defined PY if exist "%%~fD\BTC_Bot_Live\runtime\python\python.exe" set "PY=%%~fD\BTC_Bot_Live\runtime\python\python.exe"
+if not defined PY for /d %%D in ("%HERE%..\..\*") do if not defined PY if exist "%%~fD\runtime\python\python.exe" set "PY=%%~fD\runtime\python\python.exe"
 if not defined PY where py >nul 2>nul && set "PY=py"
 if not defined PY where python >nul 2>nul && set "PY=python"
 if not defined PY (
-  echo Python was not found. Run START_WINDOWS.cmd in this folder once ^(it downloads a private Python^), close it, then run this file again.
+  echo Python was not found, so nothing was changed. This file runs in the folder the bot runs from ^(the one that has a runtime folder^).
   pause >nul
   exit /b 1
 )

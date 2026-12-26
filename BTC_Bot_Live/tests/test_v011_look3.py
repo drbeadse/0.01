@@ -143,13 +143,19 @@ def r_other():
     R = {(p, m): run(p, m) for p in (.3, .7) for m in ('warn', 'stop')}; check('R3b. one exit filled before the start and another still rests with a part filled: the first is booked at once, the part of the other is not taken for a difference of the balance', all(v[:2] == (True, False) and v[2] is not None and v[2] <= 40 and v[3:] == (False, 0., 0.) for v in R.values()), R)
 
 
+W0 = []          # own_win of the copies that r_filled starts on
+
+
 def r_filled():
-    def run(age, side='SELL', how='older', hm='warn', own=.02, safety=None):
-        w = W(hm=hm, own=own, safety=safety).step(8); old = w.disk(); w.step(int(age // 10)); w.target(END[side]); o = w.out()[0]; w.fill(o); w.again(40., old, how); w.sim.shift(5 if side == 'SELL' else -5); w.step(120)
+    def run(age, side='SELL', how='older', hm='warn', own=.02, safety=None, n0=8):
+        w = W(hm=hm, own=own, safety=safety).step(n0); old = w.disk(); W0.append(w.b.st.get('own_win')); w.step(int(age // 10)); w.target(END[side]); o = w.out()[0]; w.fill(o); w.again(40., old, how); w.sim.shift(5 if side == 'SELL' else -5); w.step(120)
         r = (more(w, o['qty'], side), w.gap(), w.bad(), w.x.btc >= own - 1e-7); SC.cleanup(); return r
     R = {str(a): run(*a) for a in ((200.,), (400.,), (4000.,), (400., 'BUY'), (400., 'SELL', 'cut'), (400., 'SELL', 'older', 'stop'), (400., 'SELL', 'older', 'warn', 0.))}
     check('R4. books that are minutes or an hour old, and the exit (or the buy) filled before the start: booked at the first look, nothing goes out again', all(v == (False, 0., [], True) for v in R.values()), R)
     r = run(400., safety=OFF); check('R4b. off: as before (the exit is sold a second time)', r[0], r)
+    # (the copy above is from the first minutes after a start, whose own search was still open and reaches back far enough: here that search was over)
+    W0.clear(); R = {str(a): run(*a, n0=90) for a in ((400.,), (400., 'BUY'), (4000.,))}
+    check('R4c. the same from a copy that was written when no search was open any more: the search begins before the copy was written, not at the start of the program', W0 == [None] * 3 and all(v == (False, 0., [], True) for v in R.values()), (W0, R))
 
 
 def r_beside():
@@ -263,6 +269,8 @@ def h_warn():
 def h_silent():
     L = [(.002, .995, 1.02), (.003, .99, 1.03)]; w = W(own=.01, lots=L).step(6); w.silent(('get_', 'do_'), 1200.); r = w.b.liquidate(BUTTON); w.step(140)
     check('H5. the emergency sale, and the exchange answers nothing for twenty minutes: nothing was sold, so no lot is closed in the books, and he is told why (the program did not stop)', not r.get('ok') and len(w.lots()) == 2 and w.gap() == 0. and w.done() == 0. and w.heard('הבורסה לא נתנה את היתרה או את המחיר') and not w.heard('התוכנית נפסקה באמצע'), (r, len(w.lots()), w.gap(), w.done(), [t for t in w.told if 'חירום' in t[2]])); SC.cleanup()
+    w = W(own=.01, lots=L).step(6); w.silent(('get_my_account',), 60.); w.x.next_send = ['lost'] * 300; r = w.b.liquidate(BUTTON); f = lambda: (len(w.lots()), w.core(), w.his(), w.done(), w.gap()); w.step(30); a = f(); w.step(110)
+    check('H5c. the balance is back after a minute, and none of the sale\'s orders reaches the exchange: nothing was sold, so the books stay whole while it tries and after it gave up', a == f() == (2, .02, .01, 0., 0.) and w.bad() == ['manual'], (a, f(), w.bad())); SC.cleanup()
     w = W(own=.01, lots=L).step(6); w.silent(('get_my_account',), 300.); r = w.b.liquidate(BUTTON); w.step(140); check('H5b. the balance is silent for five minutes only: the sale goes on by itself, and then the lots are closed', w.done() == .035 and not w.lots() and w.gap() == 0. and round(w.x.btc, 8) == 0. and w.bad() == ['manual'], (r, w.done(), w.lots(), w.gap(), w.x.btc, w.bad())); SC.cleanup()
 
 

@@ -100,6 +100,11 @@ try:      # V0.03 (continuity.auto): a new folder continues the previous one by 
     # false, or not on Windows); until V0.09 the bot restarted, said it continues, and nothing moved
     if (UPG.continue_on(HOME) or UPG.continue_staged(HOME)) and not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)): CONTINUED=UPG.auto_continue(HOME,print)
 except Exception as _e: print('continue failed:',type(_e).__name__,_e); CONTINUED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
+if (CONTINUED or {}).get('upgraded'):      # V0.11 (release check): this folder was only the source of an in-place upgrade; the bot is in the folder that was upgraded
+    print(CONTINUED['error'],flush=True)
+    try: os.makedirs(f'{HOME}/state',exist_ok=True); open(f'{HOME}/state/guardian.stop','w',encoding='utf-8').write('upgrade: this folder runs no bot\n')          # the guardian START_WINDOWS.cmd started here ends too
+    except OSError: pass
+    sys.exit(8)
 if STARTLK.get('guard')=='held':          # V0.11 (S0-22): the other bot on this computer must have exited before this start goes on
     if not ILK.guard_wait(60):
         print('Another copy of the bot is still running on this computer (maybe from an older folder). Close it first: Task Manager, python.exe.',flush=True); sys.exit(3)
@@ -109,7 +114,10 @@ try:
     UPG.record_install(HOME)
 except Exception as _e: print('migration failed:',type(_e).__name__,_e); MIGRATED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
 if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
-conf=json.load(open(CFG,encoding='utf-8')); PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
+import confload as CFL
+conf,CONFNOTE=CFL.load(CFG,f'{HOME}/{CFL.KEEP}')          # V0.11 (release check): a config.json that cannot be read no longer keeps the bot down (confload.py)
+if CONFNOTE: print('config.json:',CONFNOTE,flush=True)
+PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
 import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGT, attrib as ATR, crowd as CRW, markouts as MKO, trials as TRLM, seqtest as SQT, venueagg as VAG, aisuper as AIS
 LINEAGE=None
 try:      # V0.03 (continuity.merge): the history of earlier folders, of the package's baseline and of staged backup zips, added before anything reads state
@@ -453,6 +461,7 @@ def alert(kind,t,counted=False):
     m_=t+nt_
     if (e_ or {}).get('id') is not None: m_=TGMsg(m_); m_.ob_id=e_['id']          # F4 fix round: the queue knows which outbox event it carries
     tg(m_)            # the stage-0 push as well (it goes nowhere without Telegram); the outbox retries it when the queue does not deliver it
+if CFL.say(CONFNOTE): alert('engine',CFL.say(CONFNOTE))          # V0.11 (release check): the bot runs on the settings from before
 def outbox_loop():
     """V0.11 F4 (FB-15): delivers the outbox: at once after a new event, else every 30 s (each event backs off on its own)"""
     w_=30.
@@ -572,7 +581,7 @@ def tg_setup(token,chat):
     c_['telegram_token']='' if sec_ else token; c_['telegram_chat_id']='' if sec_ else chat
     try:
         if sec_: SEC.ops_save(HOME,dict(telegram_token=token,telegram_chat_id=chat))
-        AIO.write_json(p_,c_,fsync=True,indent=1)
+        AIO.write_json(p_,c_,fsync=True,indent=1); CFL.fresh(p_,f'{HOME}/{CFL.KEEP}')
     except Exception as e_: return dict(ok=False,error=f'config.json לא נכתב ({type(e_).__name__}); לא נשמר דבר')
     conf['telegram_token']=token; conf['telegram_chat_id']=chat
     ok_,er_=tg_now('✅ בוט הביטקוין: ההתראות לטלפון הוגדרו. מעכשיו עצירות, תקלות, התראות שלמות והפסדים בכסף אמיתי יגיעו לכאן.')
@@ -582,7 +591,7 @@ def tg_setup(token,chat):
         try:
             if sec_: SEC.ops_save(HOME,dict(telegram_token=ops_.get('telegram_token'),telegram_chat_id=ops_.get('telegram_chat_id')))
             if ops_.get('telegram_token'): c_['telegram_token']=c_['telegram_chat_id']=''
-            AIO.write_json(p_,c_,fsync=True,indent=1)
+            AIO.write_json(p_,c_,fsync=True,indent=1); CFL.fresh(p_,f'{HOME}/{CFL.KEEP}')
         except Exception: pass
         return dict(ok=False,error='הודעת הבדיקה לא נשלחה ('+str(er_)+'); ההגדרה הקודמת נשארה')
     n_=OB.pump(force=True,limit=OBX.FORCE_MAX) if ES('alert_outbox',True) else 0      # F4 fix round: FORCE_MAX in this request; the rest by the loop, paced
@@ -5139,7 +5148,7 @@ def security_act(b):
         for k_ in ('telegram_token','telegram_chat_id'):
             if k_ in n_: c_[k_]=''
         if h_: c_['ops']['heartbeat_url']=''
-        AIO.write_json(CFG,c_,fsync=True,indent=1); SEC.ops_merge(HOME,conf); r_=dict(ok=True,note=f'{len(n_)} פרטי גישה עברו ל-secrets/ops.json')
+        AIO.write_json(CFG,c_,fsync=True,indent=1); CFL.fresh(CFG,f'{HOME}/{CFL.KEEP}'); SEC.ops_merge(HOME,conf); r_=dict(ok=True,note=f'{len(n_)} פרטי גישה עברו ל-secrets/ops.json')
     else: return dict(ok=False,error='פעולה לא מוכרת')
     override_note(a_,'security',dict(op=op_,on=b.get('on'),asset=b.get('asset'),who=b.get('who')),r_); return r_
 def hold_lifts(op_,k_):
@@ -10124,7 +10133,7 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/api/bar'):                  # 8.1: the top bar of every page (price, connection, real account, harvest)
                 st_=(LVB.status or {}) if LVB else {}
                 r_=self.send_(J(dict(price=S.get('price'),ws=S.get('ws'),phase=S.get('phase'),version=PKG.replace('BTC_Bot_Live_v','').replace('.zip',''),mode=st_.get('mode'),equity=st_.get('equity'),pnl_pct=st_.get('pnl_pct'),
-                                         harvest=((st_.get('harvest') or {}).get('mode')),jobs=JOBS.running,**({'alerts':OB.banner()} if ES('alert_outbox',True) else {}))),jt)
+                                         harvest=((st_.get('harvest') or {}).get('mode')),jobs=JOBS.running,**({'alerts':OB.banner()} if ES('alert_outbox',True) else {}),**({'config_note':CFL.say(CONFNOTE)} if CFL.say(CONFNOTE) else {}))),jt)
                 if getattr(self,'t_acc',None) is not None: bar_latency_note(self.t_acc)      # V0.11 F3 fix round (FB-11): accepted -> answered
                 return r_
             if self.path.startswith('/api/outbox'): return self.send_(J(alerts_view()),jt)            # V0.11 F4 (FB-15): the phone channel, the outbox, the backups

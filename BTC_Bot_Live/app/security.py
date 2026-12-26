@@ -403,7 +403,7 @@ def rows(home, live=(), now=None, ai_on=False, packages=None, days=90., grace=7.
     now = time.time() if now is None else now; out = []; o = load(home)
     for a, ok, why, w in s1(home, live, now, days, grace): out.append((f'S1 הרשאות המפתח ({a})', ok, why, f'אשר בדף הבקרה: "{STATEMENT}"' + ('. עברו יותר משבוע: כשהאכיפה תופעל החשבון יעבור להקטנה בלבד' if w == 'reducing' else '')))
     for a in uncovered: out.append((f"S1, S3 חשבון מרג'ין ({a})", None, f"{NOT_COVERED}: הבדיקות של הרשאות המפתח ושל פעילות זרה, והדופק החיצוני, מכסים רק חשבונות ספוט", "בדוק באתר הבורסה את הרשאות המפתח ואת הפעילות בחשבון המרג'ין"))
-    c = s4(os.path.join(home, 'config.json')); out.append(('S4 פרטי גישה', not c, 'רק בתיקיית secrets' if not c else 'עדיין ב-config.json: ' + ', '.join(c), 'לחץ "העבר ל-secrets" בדף הבקרה'))
+    c = s4(os.path.join(home, 'config.json')); out.append(('S4 פרטי גישה', not c, 'רק בתיקיית secrets' if not c else 'עדיין ב-config.json: ' + ', '.join(c), 'לחץ "העבר פרטי גישה ל-secrets" בדף הבקרה'))
     ok, why = s5(os.path.join(home, 'secrets')); out.append(('S5 מי רשאי לקרוא את secrets', ok, why, 'בחלון פקודה בתיקיית הבוט: icacls secrets /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" "SYSTEM:(OI)(CI)F"'))
     e = elevated(); out.append(('S6 הרשאות ההפעלה', None if e is None else not e, 'לא נבדק' if e is None else 'משתמש רגיל' if not e else 'הבוט רץ כמנהל מערכת', 'הפעל את START_WINDOWS.cmd בלחיצה כפולה רגילה, לא "הפעל כמנהל"'))
     L = lock_rows(os.path.join(home, 'requirements.txt')); nh = [n for n, (_, h) in L.items() if not h]
