@@ -285,7 +285,7 @@
   }
  },
  "files": 148,
- "made": "2026-12-26 03:24 UTC",
- "reason": "raised after the green full run of the V0.11 stage-1 integration (123 files, 4694 checks, 0 failed)",
+ "made": "2026-12-26 07:38 UTC",
+ "reason": "raised after the green full run of the V0.11 release tree (2026-12-26, 148 files, 6504 checks, 0 failed)",
  "total": 6504
 }

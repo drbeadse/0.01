@@ -1,6 +1,6 @@
 """V0.11 stage 1, batch MB1B, D1: the privacy and secret scanner (recommendations A.2 D1; charter section 6 and 9).
 
-The repository is public. Charter section 6 forbids in it: account data, real amounts, order ids, folder names and personal details; keys
+Whoever can see the repository, charter section 6 forbids in it: account data, real amounts, order ids, folder names and personal details; keys
 are never committed. This bot reads every file of the repository (git ls-files: the tracked and the untracked-not-ignored files; without
 git, a walk of the folder) and checks five groups, each 'block' or 'report' in tools/ci/rules.toml [privacy]:
 
