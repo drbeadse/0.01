@@ -1,0 +1,2484 @@
+{
+ "app_snapshot_sha256": "43702f73cd83bfc140e15f6b824b9587227239b601fbe03ce35c8e990605613e",
+ "candles_compared_bar_table": 3326993,
+ "candles_compared_frame28": 10853116,
+ "candles_compared_phase0": 10853116,
+ "dev": false,
+ "frame28_equals_Store_frame": true,
+ "frame28_equals_bar_table": true,
+ "frames": {
+  "10h": {
+   "frame": "10h",
+   "frame28_vs_Store_frame": {
+    "candles": 12544,
+    "candles_other": 12544,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 12544,
+    "candles_other": 12544,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 12544,
+    "candles_other": 12544,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 6.4,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420400,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 2080,
+     "end": "2013-12-31",
+     "n_eff": 2079.5383333333334,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 7012,
+     "end": "2021-12-31",
+     "n_eff": 7012.8,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 3506,
+     "end": "2021-12-31",
+     "n_eff": 3506.4,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 3505,
+     "end": "2017-12-31",
+     "n_eff": 3506.4,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 3450,
+     "end": "2025-12-08",
+     "n_eff": 3451.2,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "10m": {
+   "frame": "10m",
+   "frame28_vs_Store_frame": {
+    "candles": 752613,
+    "candles_other": 752613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 752613,
+    "candles_other": 752613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 752613,
+    "candles_other": 752613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 11.2,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 124773,
+     "end": "2013-12-31",
+     "n_eff": 124772.3,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 420768,
+     "end": "2021-12-31",
+     "n_eff": 420768.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 210384,
+     "end": "2021-12-31",
+     "n_eff": 210384.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 210384,
+     "end": "2017-12-31",
+     "n_eff": 210384.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 207072,
+     "end": "2025-12-08",
+     "n_eff": 207072.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "12h": {
+   "frame": "12h",
+   "frame28_vs_Store_frame": {
+    "candles": 10453,
+    "candles_other": 10453,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 10453,
+    "candles_other": 10453,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 10453,
+    "candles_other": 10453,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 6.5,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 1733,
+     "end": "2013-12-31",
+     "n_eff": 1732.9486111111112,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 5844,
+     "end": "2021-12-31",
+     "n_eff": 5844.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 2922,
+     "end": "2021-12-31",
+     "n_eff": 2922.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 2922,
+     "end": "2017-12-31",
+     "n_eff": 2922.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 2876,
+     "end": "2025-12-08",
+     "n_eff": 2876.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "15m": {
+   "frame": "15m",
+   "frame28_vs_Store_frame": {
+    "candles": 501742,
+    "candles_other": 501742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 501742,
+    "candles_other": 501742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 501742,
+    "candles_other": 501742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 9.5,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 83182,
+     "end": "2013-12-31",
+     "n_eff": 83181.53333333334,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 280512,
+     "end": "2021-12-31",
+     "n_eff": 280512.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 140256,
+     "end": "2021-12-31",
+     "n_eff": 140256.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 140256,
+     "end": "2017-12-31",
+     "n_eff": 140256.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 138048,
+     "end": "2025-12-08",
+     "n_eff": 138048.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "1M": {
+   "frame": "1M",
+   "frame28_vs_Store_frame": {
+    "candles": 172,
+    "candles_other": 172,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 172,
+    "candles_other": 172,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 172,
+    "candles_other": 172,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.1,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29409120,
+    "max_m1_end_day": 20423
+   },
+   "window_end_day": 20423,
+   "windows": [
+    {
+     "candles": 28,
+     "end": "2013-12-31",
+     "n_eff": 28.467328313940225,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S0"
+    },
+    {
+     "candles": 96,
+     "end": "2021-12-31",
+     "n_eff": 96.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 48,
+     "end": "2021-12-31",
+     "n_eff": 48.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 48,
+     "end": "2017-12-31",
+     "n_eff": 48.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 47,
+     "end": "2025-12-08",
+     "n_eff": 46.98151950718686,
+     "span_min": 2059200,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "1Y": {
+   "frame": "1Y",
+   "frame28_vs_Store_frame": {
+    "candles": 14,
+    "candles_other": 14,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 14,
+    "candles_other": 14,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 14,
+    "candles_other": 14,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.0,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 28,
+    "max_bars_end_minute": 28928160,
+    "max_m1_end_day": 20089
+   },
+   "window_end_day": 20089,
+   "windows": [
+    {
+     "candles": 2,
+     "end": "2013-12-31",
+     "n_eff": 2.3722773594950186,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 8,
+     "end": "2021-12-31",
+     "n_eff": 8.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1"
+    },
+    {
+     "candles": 4,
+     "end": "2021-12-31",
+     "n_eff": 4.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1i"
+    },
+    {
+     "candles": 4,
+     "end": "2017-12-31",
+     "n_eff": 4.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1e"
+    },
+    {
+     "candles": 3,
+     "end": "2025-12-08",
+     "n_eff": 3.0006844626967832,
+     "span_min": 1578240,
+     "start": "2022-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S2"
+    }
+   ]
+  },
+  "1d": {
+   "frame": "1d",
+   "frame28_vs_Store_frame": {
+    "candles": 5227,
+    "candles_other": 5227,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 5227,
+    "candles_other": 5227,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 5227,
+    "candles_other": 5227,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.1,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 867,
+     "end": "2013-12-31",
+     "n_eff": 866.4743055555556,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 2922,
+     "end": "2021-12-31",
+     "n_eff": 2922.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 1461,
+     "end": "2021-12-31",
+     "n_eff": 1461.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 1461,
+     "end": "2017-12-31",
+     "n_eff": 1461.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 1438,
+     "end": "2025-12-08",
+     "n_eff": 1438.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "1h": {
+   "frame": "1h",
+   "frame28_vs_Store_frame": {
+    "candles": 125436,
+    "candles_other": 125436,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 125436,
+    "candles_other": 125436,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 125436,
+    "candles_other": 125436,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 7.4,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 20796,
+     "end": "2013-12-31",
+     "n_eff": 20795.383333333335,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 70128,
+     "end": "2021-12-31",
+     "n_eff": 70128.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 35064,
+     "end": "2021-12-31",
+     "n_eff": 35064.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 35064,
+     "end": "2017-12-31",
+     "n_eff": 35064.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 34512,
+     "end": "2025-12-08",
+     "n_eff": 34512.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "1m": {
+   "frame": "1m",
+   "frame28_vs_Store_frame": {
+    "candles": 7526123,
+    "candles_other": 7526123,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": null,
+   "phase0_vs_stored": {
+    "candles": 7526123,
+    "candles_other": 7526123,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 13.9,
+   "store_requests": {
+    "bars_requests": 0,
+    "last_min_calls": 0,
+    "m1_requests": 60,
+    "max_bars_end_minute": 0,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 1247723,
+     "end": "2013-12-31",
+     "n_eff": 1247723.0,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 4207680,
+     "end": "2021-12-31",
+     "n_eff": 4207680.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 2103840,
+     "end": "2021-12-31",
+     "n_eff": 2103840.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 2103840,
+     "end": "2017-12-31",
+     "n_eff": 2103840.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 2070720,
+     "end": "2025-12-08",
+     "n_eff": 2070720.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "1w": {
+   "frame": "1w",
+   "frame28_vs_Store_frame": {
+    "candles": 747,
+    "candles_other": 747,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 747,
+    "candles_other": 747,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 747,
+    "candles_other": 747,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.0,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29419200,
+    "max_m1_end_day": 20430
+   },
+   "window_end_day": 20430,
+   "windows": [
+    {
+     "candles": 123,
+     "end": "2013-12-31",
+     "n_eff": 123.78204365079365,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 416,
+     "end": "2021-12-31",
+     "n_eff": 417.42857142857144,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 208,
+     "end": "2021-12-31",
+     "n_eff": 208.71428571428572,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 208,
+     "end": "2017-12-31",
+     "n_eff": 208.71428571428572,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 205,
+     "end": "2025-12-08",
+     "n_eff": 205.28571428571428,
+     "span_min": 2069280,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "2M": {
+   "frame": "2M",
+   "frame28_vs_Store_frame": {
+    "candles": 86,
+    "candles_other": 86,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 86,
+    "candles_other": 86,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 86,
+    "candles_other": 86,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.2,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29365920,
+    "max_m1_end_day": 20393
+   },
+   "window_end_day": 20393,
+   "windows": [
+    {
+     "candles": 14,
+     "end": "2013-12-31",
+     "n_eff": 14.233664156970113,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S0"
+    },
+    {
+     "candles": 48,
+     "end": "2021-12-31",
+     "n_eff": 48.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 24,
+     "end": "2021-12-31",
+     "n_eff": 24.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S1i"
+    },
+    {
+     "candles": 24,
+     "end": "2017-12-31",
+     "n_eff": 24.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S1e"
+    },
+    {
+     "candles": 23,
+     "end": "2025-12-08",
+     "n_eff": 22.99794661190965,
+     "span_min": 2016000,
+     "start": "2022-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S2"
+    }
+   ]
+  },
+  "2Y": {
+   "frame": "2Y",
+   "frame28_vs_Store_frame": {
+    "candles": 7,
+    "candles_other": 7,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 7,
+    "candles_other": 7,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 7,
+    "candles_other": 7,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 3.6,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 26,
+    "max_bars_end_minute": 28401120,
+    "max_m1_end_day": 19723
+   },
+   "window_end_day": 19723,
+   "windows": [
+    {
+     "candles": 1,
+     "end": "2013-12-31",
+     "n_eff": 1.1861386797475093,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 4,
+     "end": "2021-12-31",
+     "n_eff": 4.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1"
+    },
+    {
+     "candles": 2,
+     "end": "2021-12-31",
+     "n_eff": 2.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1i"
+    },
+    {
+     "candles": 2,
+     "end": "2017-12-31",
+     "n_eff": 2.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1e"
+    },
+    {
+     "candles": 1,
+     "end": "2025-12-08",
+     "n_eff": 0.999315537303217,
+     "span_min": 1051200,
+     "start": "2022-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S2"
+    }
+   ]
+  },
+  "2d": {
+   "frame": "2d",
+   "frame28_vs_Store_frame": {
+    "candles": 2613,
+    "candles_other": 2613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 2613,
+    "candles_other": 2613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 2613,
+    "candles_other": 2613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 6.0,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29419200,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 433,
+     "end": "2013-12-31",
+     "n_eff": 433.2371527777778,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 1460,
+     "end": "2021-12-31",
+     "n_eff": 1461.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 730,
+     "end": "2021-12-31",
+     "n_eff": 730.5,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 730,
+     "end": "2017-12-31",
+     "n_eff": 730.5,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 718,
+     "end": "2025-12-08",
+     "n_eff": 719.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "2h": {
+   "frame": "2h",
+   "frame28_vs_Store_frame": {
+    "candles": 62718,
+    "candles_other": 62718,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 62718,
+    "candles_other": 62718,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 62718,
+    "candles_other": 62718,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 7.2,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 10398,
+     "end": "2013-12-31",
+     "n_eff": 10397.691666666668,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 35064,
+     "end": "2021-12-31",
+     "n_eff": 35064.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 17532,
+     "end": "2021-12-31",
+     "n_eff": 17532.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 17532,
+     "end": "2017-12-31",
+     "n_eff": 17532.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 17256,
+     "end": "2025-12-08",
+     "n_eff": 17256.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "2w": {
+   "frame": "2w",
+   "frame28_vs_Store_frame": {
+    "candles": 373,
+    "candles_other": 373,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 373,
+    "candles_other": 373,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 373,
+    "candles_other": 373,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 3.9,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29409120,
+    "max_m1_end_day": 20423
+   },
+   "window_end_day": 20423,
+   "windows": [
+    {
+     "candles": 61,
+     "end": "2013-12-31",
+     "n_eff": 61.89102182539683,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 207,
+     "end": "2021-12-31",
+     "n_eff": 208.71428571428572,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 103,
+     "end": "2021-12-31",
+     "n_eff": 104.35714285714286,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 103,
+     "end": "2017-12-31",
+     "n_eff": 104.35714285714286,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 102,
+     "end": "2025-12-08",
+     "n_eff": 102.14285714285714,
+     "span_min": 2059200,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "30m": {
+   "frame": "30m",
+   "frame28_vs_Store_frame": {
+    "candles": 250871,
+    "candles_other": 250871,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 250871,
+    "candles_other": 250871,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 250871,
+    "candles_other": 250871,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 7.9,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 41591,
+     "end": "2013-12-31",
+     "n_eff": 41590.76666666667,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 140256,
+     "end": "2021-12-31",
+     "n_eff": 140256.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 70128,
+     "end": "2021-12-31",
+     "n_eff": 70128.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 70128,
+     "end": "2017-12-31",
+     "n_eff": 70128.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 69024,
+     "end": "2025-12-08",
+     "n_eff": 69024.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "3Y": {
+   "frame": "3Y",
+   "frame28_vs_Store_frame": {
+    "candles": 5,
+    "candles_other": 5,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 5,
+    "candles_other": 5,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 5,
+    "candles_other": 5,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.0,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 28,
+    "max_bars_end_minute": 28928160,
+    "max_m1_end_day": 20089
+   },
+   "window_end_day": 20089,
+   "windows": [
+    {
+     "candles": 0,
+     "end": "2013-12-31",
+     "n_eff": 0.7907591198316729,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 2,
+     "end": "2021-12-31",
+     "n_eff": 2.6666666666666665,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1"
+    },
+    {
+     "candles": 1,
+     "end": "2021-12-31",
+     "n_eff": 1.3333333333333333,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1i"
+    },
+    {
+     "candles": 0,
+     "end": "2017-12-31",
+     "n_eff": 1.3333333333333333,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1e"
+    },
+    {
+     "candles": 1,
+     "end": "2025-12-08",
+     "n_eff": 1.000228154232261,
+     "span_min": 1578240,
+     "start": "2022-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S2"
+    }
+   ]
+  },
+  "3d": {
+   "frame": "3d",
+   "frame28_vs_Store_frame": {
+    "candles": 1742,
+    "candles_other": 1742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 1742,
+    "candles_other": 1742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 1742,
+    "candles_other": 1742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 6.6,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29419200,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 289,
+     "end": "2013-12-31",
+     "n_eff": 288.8247685185185,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 974,
+     "end": "2021-12-31",
+     "n_eff": 974.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 487,
+     "end": "2021-12-31",
+     "n_eff": 487.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 487,
+     "end": "2017-12-31",
+     "n_eff": 487.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 479,
+     "end": "2025-12-08",
+     "n_eff": 479.3333333333333,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "3h": {
+   "frame": "3h",
+   "frame28_vs_Store_frame": {
+    "candles": 41812,
+    "candles_other": 41812,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 41812,
+    "candles_other": 41812,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 41812,
+    "candles_other": 41812,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 7.0,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 6932,
+     "end": "2013-12-31",
+     "n_eff": 6931.794444444445,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 23376,
+     "end": "2021-12-31",
+     "n_eff": 23376.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 11688,
+     "end": "2021-12-31",
+     "n_eff": 11688.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 11688,
+     "end": "2017-12-31",
+     "n_eff": 11688.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 11504,
+     "end": "2025-12-08",
+     "n_eff": 11504.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "3w": {
+   "frame": "3w",
+   "frame28_vs_Store_frame": {
+    "candles": 249,
+    "candles_other": 249,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 249,
+    "candles_other": 249,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 249,
+    "candles_other": 249,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.2,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29419200,
+    "max_m1_end_day": 20430
+   },
+   "window_end_day": 20430,
+   "windows": [
+    {
+     "candles": 40,
+     "end": "2013-12-31",
+     "n_eff": 41.26068121693122,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 138,
+     "end": "2021-12-31",
+     "n_eff": 139.14285714285714,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 69,
+     "end": "2021-12-31",
+     "n_eff": 69.57142857142857,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 69,
+     "end": "2017-12-31",
+     "n_eff": 69.57142857142857,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 68,
+     "end": "2025-12-08",
+     "n_eff": 68.42857142857143,
+     "span_min": 2069280,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "4M": {
+   "frame": "4M",
+   "frame28_vs_Store_frame": {
+    "candles": 43,
+    "candles_other": 43,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 43,
+    "candles_other": 43,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 43,
+    "candles_other": 43,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.2,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29278080,
+    "max_m1_end_day": 20332
+   },
+   "window_end_day": 20332,
+   "windows": [
+    {
+     "candles": 7,
+     "end": "2013-12-31",
+     "n_eff": 7.116832078485056,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 24,
+     "end": "2021-12-31",
+     "n_eff": 24.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S1"
+    },
+    {
+     "candles": 12,
+     "end": "2021-12-31",
+     "n_eff": 12.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S1i"
+    },
+    {
+     "candles": 12,
+     "end": "2017-12-31",
+     "n_eff": 12.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S1e"
+    },
+    {
+     "candles": 11,
+     "end": "2025-12-08",
+     "n_eff": 10.99794661190965,
+     "span_min": 1928160,
+     "start": "2022-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S2"
+    }
+   ]
+  },
+  "4Y": {
+   "frame": "4Y",
+   "frame28_vs_Store_frame": {
+    "candles": 4,
+    "candles_other": 4,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 4,
+    "candles_other": 4,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 4,
+    "candles_other": 4,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 3.6,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 26,
+    "max_bars_end_minute": 28401120,
+    "max_m1_end_day": 19723
+   },
+   "window_end_day": 19723,
+   "windows": [
+    {
+     "candles": 0,
+     "end": "2013-12-31",
+     "n_eff": 0.5930693398737547,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 1,
+     "end": "2021-12-31",
+     "n_eff": 2.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1"
+    },
+    {
+     "candles": 0,
+     "end": "2021-12-31",
+     "n_eff": 1.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1i"
+    },
+    {
+     "candles": 0,
+     "end": "2017-12-31",
+     "n_eff": 1.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1e"
+    },
+    {
+     "candles": 0,
+     "end": "2025-12-08",
+     "n_eff": 0.4996577686516085,
+     "span_min": 1051200,
+     "start": "2022-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S2"
+    }
+   ]
+  },
+  "4h": {
+   "frame": "4h",
+   "frame28_vs_Store_frame": {
+    "candles": 31359,
+    "candles_other": 31359,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 31359,
+    "candles_other": 31359,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 31359,
+    "candles_other": 31359,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 6.5,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 5199,
+     "end": "2013-12-31",
+     "n_eff": 5198.845833333334,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 17532,
+     "end": "2021-12-31",
+     "n_eff": 17532.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 8766,
+     "end": "2021-12-31",
+     "n_eff": 8766.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 8766,
+     "end": "2017-12-31",
+     "n_eff": 8766.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 8628,
+     "end": "2025-12-08",
+     "n_eff": 8628.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "5m": {
+   "frame": "5m",
+   "frame28_vs_Store_frame": {
+    "candles": 1505225,
+    "candles_other": 1505225,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 1505225,
+    "candles_other": 1505225,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 1505225,
+    "candles_other": 1505225,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 16.6,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 249545,
+     "end": "2013-12-31",
+     "n_eff": 249544.6,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 841536,
+     "end": "2021-12-31",
+     "n_eff": 841536.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 420768,
+     "end": "2021-12-31",
+     "n_eff": 420768.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 420768,
+     "end": "2017-12-31",
+     "n_eff": 420768.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 414144,
+     "end": "2025-12-08",
+     "n_eff": 414144.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "6M": {
+   "frame": "6M",
+   "frame28_vs_Store_frame": {
+    "candles": 28,
+    "candles_other": 28,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 28,
+    "candles_other": 28,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 28,
+    "candles_other": 28,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 4.1,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 30,
+    "max_bars_end_minute": 29188800,
+    "max_m1_end_day": 20270
+   },
+   "window_end_day": 20270,
+   "windows": [
+    {
+     "candles": 4,
+     "end": "2013-12-31",
+     "n_eff": 4.744554718990037,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 16,
+     "end": "2021-12-31",
+     "n_eff": 16.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05de\u05d3\u05d5\u05d5\u05d7 \u05d1\u05dc\u05d1\u05d3",
+     "verdict_en": "descriptive",
+     "window": "S1"
+    },
+    {
+     "candles": 8,
+     "end": "2021-12-31",
+     "n_eff": 8.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1i"
+    },
+    {
+     "candles": 8,
+     "end": "2017-12-31",
+     "n_eff": 8.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1e"
+    },
+    {
+     "candles": 7,
+     "end": "2025-12-08",
+     "n_eff": 6.992470910335387,
+     "span_min": 1838880,
+     "start": "2022-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S2"
+    }
+   ]
+  },
+  "6Y": {
+   "frame": "6Y",
+   "frame28_vs_Store_frame": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 2.9,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 22,
+    "max_bars_end_minute": 27349920,
+    "max_m1_end_day": 18993
+   },
+   "window_end_day": 18993,
+   "windows": [
+    {
+     "candles": 0,
+     "end": "2013-12-31",
+     "n_eff": 0.39537955991583645,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 1,
+     "end": "2021-12-31",
+     "n_eff": 1.3333333333333333,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1"
+    },
+    {
+     "candles": 0,
+     "end": "2021-12-31",
+     "n_eff": 0.6666666666666666,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1i"
+    },
+    {
+     "candles": 0,
+     "end": "2017-12-31",
+     "n_eff": 0.6666666666666666,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1e"
+    }
+   ]
+  },
+  "6h": {
+   "frame": "6h",
+   "frame28_vs_Store_frame": {
+    "candles": 20906,
+    "candles_other": 20906,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 20906,
+    "candles_other": 20906,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 20906,
+    "candles_other": 20906,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 6.7,
+   "store_requests": {
+    "bars_requests": 15,
+    "last_min_calls": 0,
+    "m1_requests": 45,
+    "max_bars_end_minute": 29420640,
+    "max_m1_end_day": 20431
+   },
+   "window_end_day": 20431,
+   "windows": [
+    {
+     "candles": 3466,
+     "end": "2013-12-31",
+     "n_eff": 3465.8972222222224,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S0"
+    },
+    {
+     "candles": 11688,
+     "end": "2021-12-31",
+     "n_eff": 11688.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1"
+    },
+    {
+     "candles": 5844,
+     "end": "2021-12-31",
+     "n_eff": 5844.0,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1i"
+    },
+    {
+     "candles": 5844,
+     "end": "2017-12-31",
+     "n_eff": 5844.0,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S1e"
+    },
+    {
+     "candles": 5752,
+     "end": "2025-12-08",
+     "n_eff": 5752.0,
+     "span_min": 2070720,
+     "start": "2022-01-01",
+     "verdict": "\u05e0\u05de\u05d3\u05d3",
+     "verdict_en": "measured",
+     "window": "S2"
+    }
+   ]
+  },
+  "8Y": {
+   "frame": "8Y",
+   "frame28_vs_Store_frame": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "phase0_vs_stored": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "secs": 3.6,
+   "store_requests": {
+    "bars_requests": 2,
+    "last_min_calls": 0,
+    "m1_requests": 26,
+    "max_bars_end_minute": 28401120,
+    "max_m1_end_day": 19723
+   },
+   "window_end_day": 19723,
+   "windows": [
+    {
+     "candles": 0,
+     "end": "2013-12-31",
+     "n_eff": 0.2965346699368773,
+     "span_min": 1247723,
+     "start": "2011-08-18",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S0"
+    },
+    {
+     "candles": 0,
+     "end": "2021-12-31",
+     "n_eff": 1.0,
+     "span_min": 4207680,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1"
+    },
+    {
+     "candles": 0,
+     "end": "2021-12-31",
+     "n_eff": 0.5,
+     "span_min": 2103840,
+     "start": "2018-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1i"
+    },
+    {
+     "candles": 0,
+     "end": "2017-12-31",
+     "n_eff": 0.5,
+     "span_min": 2103840,
+     "start": "2014-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S1e"
+    },
+    {
+     "candles": 0,
+     "end": "2025-12-08",
+     "n_eff": 0.24982888432580425,
+     "span_min": 1051200,
+     "start": "2022-01-01",
+     "verdict": "\u05dc\u05d0 \u05d4\u05d5\u05db\u05e8\u05e2",
+     "verdict_en": "undecided",
+     "window": "S2"
+    }
+   ]
+  }
+ },
+ "item": "L2-20, K8 (fix round of R3)",
+ "lib_sha256": "7cc9f6c9575f1743a91de0e8d58e2b708a6ae7e3ba0139073dcbca6791dd595d",
+ "no_row_dated_2025_12_09_or_later_read": true,
+ "note": "booleans, counts and maximum differences only. Every request that reached the snapshot's Store is counted in store_requests: no minute request ends after day 20431 (2025-12-09, exclusive), no bar request after minute 29420640, and Store.last_min is not called (the guarded store answers Store.frame from the day index), so no row dated 2025-12-09 or later is read; frames read from the bar table end at their last whole candle before S3. The first record (out/frame28_k8.json) is unchanged: its Store.frame calls read the stamp of the store's last minute (a day block of 2026-12-09; no price) and it did not compare lib.frame28 with the bar table.",
+ "phase0_equals_stored": true,
+ "prereg": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "secs": 174.0,
+ "store_requests": {
+  "bars_requests": 223,
+  "first_s3_day": 20431,
+  "first_s3_minute": 29420640,
+  "guarded_store": true,
+  "last_min_calls": 0,
+  "m1_requests": 1041,
+  "max_bars_end_minute": 29420640,
+  "max_m1_end_day": 20431
+ },
+ "utc": "2026-12-22T12:34:49Z",
+ "window": [
+  "2011-08-18",
+  "2025-12-08"
+ ],
+ "window_days": [
+  15204,
+  20431
+ ]
+}

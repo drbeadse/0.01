@@ -1,0 +1,1238 @@
+{
+ "arms": [
+  {
+   "N": 129,
+   "arms": "HV1",
+   "backfill": 1,
+   "earlier_lists": {
+    "harvest": 22
+   },
+   "earlier_trials": 22,
+   "family": "F-SLEEVE",
+   "keys_v012_registered": 0,
+   "planned_keys": 70,
+   "planning_n": 129,
+   "register_keys": 36,
+   "seen": true,
+   "t_dsr_by_reading": {
+    "binding": {
+     "t_dsr": 8.223056292277226,
+     "var_sr": 0.002169784219617193
+    },
+    "every_key": {
+     "t_dsr": 7.778724801096977,
+     "var_sr": 0.0018867713404259164
+    },
+    "register_n": {
+     "t_dsr": 8.223056292277226,
+     "var_sr": 0.002169784219617193
+    },
+    "stored_series": {
+     "t_dsr": 9.27488597194045,
+     "var_sr": 0.0029183582579890913
+    }
+   }
+  },
+  {
+   "N": 129,
+   "arms": "HV2, MV1, HVG, CML-F",
+   "backfill": 1,
+   "earlier_lists": {
+    "harvest": 22
+   },
+   "earlier_trials": 22,
+   "family": "F-SLEEVE",
+   "keys_v012_registered": 0,
+   "planned_keys": 70,
+   "planning_n": 129,
+   "register_keys": 36,
+   "seen": false
+  },
+  {
+   "N": 1482,
+   "arms": "CMR",
+   "backfill": 1,
+   "earlier_lists": {
+    "direction": 1353,
+    "harvest": 22
+   },
+   "earlier_trials": 1375,
+   "family": "F-SLEEVE",
+   "keys_v012_registered": 0,
+   "planned_keys": 70,
+   "planning_n": 1482,
+   "register_keys": 36,
+   "seen": true,
+   "t_dsr_by_reading": {
+    "binding": {
+     "t_dsr": 10.099981237909763,
+     "var_sr": 0.002169784219617193
+    },
+    "every_key": {
+     "t_dsr": 9.52871984018808,
+     "var_sr": 0.0018867713404259164
+    },
+    "register_n": {
+     "t_dsr": 10.099981237909763,
+     "var_sr": 0.002169784219617193
+    },
+    "stored_series": {
+     "t_dsr": 11.452359286427438,
+     "var_sr": 0.0029183582579890913
+    }
+   }
+  },
+  {
+   "N": 109,
+   "arms": "TFB",
+   "backfill": 2,
+   "earlier_lists": {
+    "band_range": 6,
+    "frames28": 28
+   },
+   "earlier_trials": 34,
+   "family": "F-DIST",
+   "keys_v012_registered": 0,
+   "planned_keys": 10,
+   "planning_n": 109,
+   "register_keys": 63,
+   "seen": true,
+   "t_dsr_by_reading": {
+    "binding": {
+     "t_dsr": 14.569349585509205,
+     "var_sr": 0.008745986312892947
+    },
+    "every_key": {
+     "t_dsr": 15.833181045936639,
+     "var_sr": 0.010536508372468532
+    },
+    "register_n": {
+     "t_dsr": 12.731133073010449,
+     "var_sr": 0.006438237362781122
+    },
+    "stored_series": {
+     "t_dsr": 14.892835372269456,
+     "var_sr": 0.009188472491974546
+    }
+   }
+  },
+  {
+   "N": 113,
+   "arms": "CMQ",
+   "backfill": 2,
+   "earlier_lists": {
+    "b3_3_keys": 4,
+    "band_range": 6,
+    "frames28": 28
+   },
+   "earlier_trials": 38,
+   "family": "F-DIST",
+   "keys_v012_registered": 0,
+   "planned_keys": 10,
+   "planning_n": 113,
+   "register_keys": 63,
+   "seen": false
+  },
+  {
+   "N": 95,
+   "arms": "TFR",
+   "backfill": 9,
+   "earlier_lists": {
+    "frames28": 28,
+    "volatility": 1
+   },
+   "earlier_trials": 29,
+   "family": "F-VOL",
+   "keys_v012_registered": 0,
+   "planned_keys": 8,
+   "planning_n": 95,
+   "register_keys": 49,
+   "seen": false
+  },
+  {
+   "N": 25,
+   "arms": "TWF",
+   "backfill": 1,
+   "earlier_lists": {
+    "execution": 1
+   },
+   "earlier_trials": 1,
+   "family": "F-EXEC",
+   "keys_v012_registered": 0,
+   "planned_keys": 6,
+   "planning_n": 25,
+   "register_keys": 17,
+   "seen": false
+  }
+ ],
+ "blind": false,
+ "checks": {
+  "days_whole": true,
+  "every_arm_once": {
+   "F-DIST": true,
+   "F-SLEEVE": true
+  },
+  "series_constant": {
+   "B3.4-cooldown": true
+  },
+  "sr_is_the_stored_t": {
+   "F-DIST": true,
+   "F-SLEEVE": true
+  },
+  "superseded_t_checked": {
+   "F-DIST": 3,
+   "F-SLEEVE": 7
+  }
+ },
+ "code_sha256": {
+  "research_V0.12/l2_c0_var_sr.py": "8febc765279bdf5081b9b9acf102d49bc71a7d68319b77c3094c7838dd3180d4",
+  "research_V0.12/l2_inventory.py": "26fc986c626d27af7af3752348bbb93943ef114e9fa6fa4bbeed1e56e4b68ed4",
+  "research_V0.12/lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+  "research_V0.12/lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed"
+ },
+ "counts": {
+  "F-DIST": {
+   "arms": 28,
+   "keys": 63,
+   "no_value": 31,
+   "sr_not_a_t": 0,
+   "superseded_t": 4,
+   "value_series": 0,
+   "value_t": 28
+  },
+  "F-SLEEVE": {
+   "arms": 15,
+   "keys": 36,
+   "no_value": 14,
+   "sr_not_a_t": 0,
+   "superseded_t": 7,
+   "value_series": 1,
+   "value_t": 14
+  }
+ },
+ "dsr_bar": 0.95,
+ "earlier_trials_sha256": "8100d7a9adb5adf8e52f1bafda34b38f5113409ba94c3861bf9f03a97e0c865c",
+ "item": "C0: var_sr, bar N and t_DSR (PREREG-2 2.8, 2.9)",
+ "key": "3b707fa4711d04bd745d215b24b6934a641f2c6d1c5a86b7aa7f90528ca8a818",
+ "kurt": 3.0,
+ "lines": [
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|0",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|1",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|2",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|3",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|4",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|5",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|6",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|7",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": null,
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "earlier|Mstar|8",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": "B3.1-G1-M0",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "63f156a5c52ba876",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.1-G2-M0",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "98903b67db3f8377",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.1-G1-Mstar",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "38fd2044969adcf5",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.1-G2-Mstar",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "a25165da9e548240",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.1-rangebid-report",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "0be648dbf600ee0f",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-crashbuy-A",
+   "cls": "superseded_t",
+   "family": "F-SLEEVE",
+   "key": "f7cc73419b7ac0a8",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-crashbuy-B",
+   "cls": "superseded_t",
+   "family": "F-SLEEVE",
+   "key": "7ab18d26a22c304a",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-ladder-A",
+   "cls": "superseded_t",
+   "family": "F-SLEEVE",
+   "key": "c596e40f158d92c4",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-ladder-B",
+   "cls": "superseded_t",
+   "family": "F-SLEEVE",
+   "key": "82a062cac27dd3a0",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.4-delayed_stop",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "7b0161c5d80e4685",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.4-cooldown",
+   "cls": "value_series",
+   "family": "F-SLEEVE",
+   "key": "f5a87ea7836ff7c5",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": "B3.4-dd_stop",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "a4be4fa34f626e9f",
+   "sr_checked": true
+  },
+  {
+   "archived": true,
+   "arm": "B3.3-crashbuy-A",
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "2f4076617ebfcbaa",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B3.3-crashbuy-B",
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "5c9cba2482074051",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B3.3-ladder-A",
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "0e9236f2dc525502",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B3.3-ladder-B",
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "d57edffa25b1c087",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-crashbuy-A",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "52e59adc2da34481",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-crashbuy-B",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "636c44692de26c02",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-ladder-A",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "16eab3ee7c3b20b5",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B3.3-ladder-B",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "dbba124ecb7e8d29",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B4.2-b",
+   "cls": "superseded_t",
+   "family": "F-SLEEVE",
+   "key": "a20a91ed1892b4d9",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B4.2-e",
+   "cls": "superseded_t",
+   "family": "F-SLEEVE",
+   "key": "d7d2f8889b51e45c",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B4.2-off",
+   "cls": "superseded_t",
+   "family": "F-SLEEVE",
+   "key": "b11bdfe7f3337f74",
+   "sr_checked": true
+  },
+  {
+   "archived": true,
+   "arm": "B8.2-guard",
+   "cls": "no_value",
+   "family": "F-SLEEVE",
+   "key": "be44e69822c77f89",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": "B4.2-b",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "6866252c5640be40",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B4.2-e",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "e8746da0b1bac4e5",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B4.2-off",
+   "cls": "value_t",
+   "family": "F-SLEEVE",
+   "key": "1a23ae0ea211e88b",
+   "sr_checked": true
+  },
+  {
+   "archived": true,
+   "arm": "B7.2-t",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "a9921b742f4b3284",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.2-evt",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "90819af2fe4ddbfd",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.2-evt_hmm",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "d3c2d8c9d266d33e",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.2-cqr",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "f0cef44f03b3b0de",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.2-qgbm",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "d320526838169569",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.3-mag_1d-isotonic",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "f1806d9df46b3383",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.3-mag_1d-platt",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "092995d54e57c4ac",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.3-mag_7d-isotonic",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "7c30ddf3c9ecf9d3",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.3-mag_7d-platt",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "96cac01d2cd1c33e",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.3-mag_1d_cal-isotonic",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "724f619e52e33663",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.3-mag_1d_cal-platt",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "89e6f35a950e3ca7",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-b",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "aa069520c2ea9275",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-c",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "5812b60788515c26",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-d",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "8e82c3a364aac1d0",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-e",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "e2423c0248184239",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-f",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "ddce3905b7cd3eae",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-g",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "06f57ca776bba831",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-h",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "d8e1c1ec2b288811",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-ii",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "9db35f6316957e06",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-iii",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "0310f931a5c6b8c4",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-iv",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "87dcd7762ab1ec3c",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.4-v",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "2f975abf80a64c62",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.5-1h",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "e509437d3dcf2973",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.5-4h",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "a0997594289baf1d",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.5-1d",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "50369ceb0f32ed29",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.5-daily-hl",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "bef75b92bfab5fc2",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.6-allhz",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "39cf5406aa962908",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.6-logistic",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "34b74b0d410a2d08",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": "B7.2-t",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "fe85e89e5b57287d",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.2-evt",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "79aa5d1f5a0ed6ef",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.2-evt_hmm",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "713f02587cdd514e",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.2-cqr",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "a7956a3134e1c509",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.2-qgbm",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "3880dd2dc0e2d911",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.3-mag_1d-isotonic",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "dce9239fb390280a",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.3-mag_1d-platt",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "8750d8e9a58144b2",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.3-mag_7d-isotonic",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "cdd880afb9b1cd9f",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.3-mag_7d-platt",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "97a5a89f3bf8686d",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.3-mag_1d_cal-isotonic",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "8ad0a8f80ed0a90a",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.3-mag_1d_cal-platt",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "3c64f261cf6cb6b5",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-b",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "8e441fb58ae7aa58",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-c",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "1f800c1f5d1e55e7",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-d",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "7218d6787ee28a3b",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-e",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "dbfbf5645b4e0f28",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-f",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "103ec4d9f621e0f5",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-g",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "d206d25fc08d6c63",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-h",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "7625d12b7e5dd18d",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-ii",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "0719f7855d3e8aa7",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-iii",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "63cdc971d46c8035",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-iv",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "16eea2545c802251",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.4-v",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "32566be82299c296",
+   "sr_checked": true
+  },
+  {
+   "archived": true,
+   "arm": "B7.5-1h",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "784824366ac09cb6",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.5-4h",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "80c3fea074a5e0b8",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.5-1d",
+   "cls": "no_value",
+   "family": "F-DIST",
+   "key": "31888948869a1350",
+   "sr_checked": false
+  },
+  {
+   "archived": false,
+   "arm": "B7.5-daily-hl",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "b01b3273bbe670be",
+   "sr_checked": true
+  },
+  {
+   "archived": true,
+   "arm": "B7.6-allhz",
+   "cls": "superseded_t",
+   "family": "F-DIST",
+   "key": "b384c677a5c093d6",
+   "sr_checked": true
+  },
+  {
+   "archived": true,
+   "arm": "B7.6-logistic",
+   "cls": "superseded_t",
+   "family": "F-DIST",
+   "key": "b21d8f69720f92d9",
+   "sr_checked": false
+  },
+  {
+   "archived": true,
+   "arm": "B7.6-allhz",
+   "cls": "superseded_t",
+   "family": "F-DIST",
+   "key": "888b43a0b34d4cdb",
+   "sr_checked": true
+  },
+  {
+   "archived": true,
+   "arm": "B7.6-logistic",
+   "cls": "superseded_t",
+   "family": "F-DIST",
+   "key": "1b16f803e6c9711f",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.5-1h",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "337dfffb954a2e6a",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.5-4h",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "8445c70dd1dcf68d",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.5-1d",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "bd2ce52743951eed",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.6-allhz",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "99ee6de7121c4d95",
+   "sr_checked": true
+  },
+  {
+   "archived": false,
+   "arm": "B7.6-logistic",
+   "cls": "value_t",
+   "family": "F-DIST",
+   "key": "a326f2c765e93926",
+   "sr_checked": true
+  }
+ ],
+ "lines_after_2025_12_08_dropped_unread": {
+  "B3/b34_sleeve_daily.csv": 365
+ },
+ "n_days": 2899,
+ "note": "var_sr is per day, never annualized; the binding reading was fixed before any value was read (D-V12-L2-17), the others are printed beside and move nothing (G8). An unseen arm has its N printed only (2.9). keys_v012_registered are printed and never move the bar (2.8)",
+ "planned_keys": {
+  "F-DIST": {
+   "CMQ": [
+    "arm 1",
+    "arm 2",
+    "1d under T12 readout",
+    "1w under T12 readout"
+   ],
+   "CMQ-F": [
+    "conditional source record"
+   ],
+   "TFB": [
+    "arm 1",
+    "arm 2",
+    "S1e readout, arm 1",
+    "S1e readout, arm 2"
+   ],
+   "TFB-F": [
+    "conditional source record"
+   ]
+  },
+  "F-EXEC": {
+   "DX-EX": [
+    "DX-EX entry 1",
+    "DX-EX entry 2",
+    "DX-EX entry 3",
+    "DX-EX entry 4",
+    "DX-EX entry 5"
+   ],
+   "TWF": [
+    "forward record of pool slot 1"
+   ]
+  },
+  "F-SLEEVE": {
+   "CML-F": [
+    "forward record (conditional)"
+   ],
+   "CMR": [
+    "arm 1",
+    "arm 2",
+    "arm 3",
+    "arm 4",
+    "arm 1, τ+1 entry reading",
+    "arm 2, τ+1 entry reading",
+    "arm 3, τ+1 entry reading",
+    "arm 4, τ+1 entry reading",
+    "arm 1, shuffled-minute readout",
+    "arm 2, shuffled-minute readout",
+    "arm 3, shuffled-minute readout",
+    "arm 4, shuffled-minute readout"
+   ],
+   "HV1": [
+    "primary",
+    "specification curve: fill rule 2, start 2018",
+    "specification curve: fill rule 3, start 2018",
+    "specification curve: fill rule 4, start 2018",
+    "specification curve: fill rule 1, start 2020",
+    "specification curve: fill rule 2, start 2020",
+    "specification curve: fill rule 3, start 2020",
+    "specification curve: fill rule 4, start 2020",
+    "time-weighted exposure reading",
+    "bar-level twin reading",
+    "'gated' sleeve reading",
+    "fixed (1, 2, 1) walk reading",
+    "frozen same-bar fill reading",
+    "85 USD readout",
+    "250 USD readout",
+    "0.25% fee readout",
+    "sleeve against hold (descriptive)",
+    "account against V7ns (descriptive)"
+   ],
+   "HV1-F": [
+    "forward record"
+   ],
+   "HV1-M": [
+    "money-pool record"
+   ],
+   "HV2": [
+    "buy: primary",
+    "buy: raw excess",
+    "buy: expanding-record gate",
+    "buy: bar-level matched reading",
+    "buy: other fill rule 1",
+    "buy: other fill rule 2",
+    "buy: other fill rule 3",
+    "buy: 85 USD readout",
+    "buy: 250 USD readout",
+    "soft: primary",
+    "soft: raw excess",
+    "soft: expanding-record gate",
+    "soft: bar-level matched reading",
+    "soft: other fill rule 1",
+    "soft: other fill rule 2",
+    "soft: other fill rule 3",
+    "soft: 85 USD readout",
+    "soft: 250 USD readout",
+    "buy: P&L of the closed-gate episodes",
+    "buy: skipped buys valued at 1d",
+    "buy: skipped buys valued at 1w",
+    "buy: skipped buys valued at 1M",
+    "buy: skipped buys valued at lot close",
+    "soft: P&L of the closed-gate episodes",
+    "soft: skipped buys valued at 1d",
+    "soft: skipped buys valued at 1w",
+    "soft: skipped buys valued at 1M",
+    "soft: skipped buys valued at lot close",
+    "the reconstructed gate's flags (shared)"
+   ],
+   "HVG": [
+    "buy",
+    "soft"
+   ],
+   "MV1": [
+    "primary",
+    "0.25% fee readout",
+    "other fill rule 1",
+    "other fill rule 2",
+    "other fill rule 3"
+   ],
+   "MV1-F": [
+    "forward record (conditional)"
+   ]
+  },
+  "F-VOL": {
+   "TFR": [
+    "arm 1",
+    "arm 2",
+    "arm 3",
+    "arm 4",
+    "arm 5",
+    "max-t readout",
+    "offset-0 reading"
+   ],
+   "TFR-F": [
+    "conditional source record"
+   ]
+  }
+ },
+ "prereg_sha256": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "readings": {
+  "binding": "one value per arm, t / sqrt(n in days), else the stored daily series (2.8, D-V12-L2-17)",
+  "every_key": "as binding, plus every earlier registration of an arm that holds a t",
+  "register_n": "as binding, with the register's own n for B7.5-1h and B7.5-4h (candles, so a ratio per candle)",
+  "stored_series": "one value per arm: V0.11's stored mean / SD of the daily test series where it stored one, else as binding"
+ },
+ "secs": 0.6,
+ "seeds": [],
+ "skew": 0.0,
+ "utc": "2026-12-23T11:39:14Z",
+ "v011_files_sha256": {
+  "B3/B3.json": "47196054a1f78c305479a19e0c85822ed555037a2d55bed27cc2f053849d618b",
+  "B3/B3_fix1.json": "91b9b392750afbbae0cec461b53cba1640023ded06eb9ad41716e0ae35cc2b4e",
+  "B3/b34_sleeve_daily.csv": "43f84fa0b41ccd808fab32f9be6bd13c1c7962737b4b0aa1f63794b98718f93c",
+  "B4/B4.json": "77c6a8f7084da8a9b98f53b9435086c4cd8306068cd8d959d1c7ef61d16d91fe",
+  "B4/B4_fix1.json": "fef92994ff1d7c081e11ae89120861ecf9f3529aeb4fe9615d6ea38c7a40a10f",
+  "B7/B7.json": "3ea477c7b808b17d48c1294666b8cff67c69f3c49f0ede9253f85fe56b41db23"
+ },
+ "v011_register_sha256": "a2b52dd906319d105473317a043bdce20691ec7680d699a4fe0c5ce80750b53a",
+ "variance": {
+  "F-DIST": {
+   "binding": {
+    "floor_binds": false,
+    "measured": 0.008745986312892947,
+    "sd_over_floor": 5.035336564826293,
+    "values": 28,
+    "var_sr": 0.008745986312892947
+   },
+   "every_key": {
+    "floor_binds": false,
+    "measured": 0.010536508372468532,
+    "sd_over_floor": 5.52678367332993,
+    "values": 32,
+    "var_sr": 0.010536508372468532
+   },
+   "register_n": {
+    "floor_binds": false,
+    "measured": 0.006438237362781122,
+    "sd_over_floor": 4.3202372752781155,
+    "values": 28,
+    "var_sr": 0.006438237362781122
+   },
+   "stored_series": {
+    "floor_binds": false,
+    "measured": 0.009188472491974546,
+    "sd_over_floor": 5.161141516586636,
+    "values": 28,
+    "var_sr": 0.009188472491974546
+   }
+  },
+  "F-SLEEVE": {
+   "binding": {
+    "floor_binds": false,
+    "measured": 0.002169784219617193,
+    "sd_over_floor": 2.5080280007747606,
+    "values": 15,
+    "var_sr": 0.002169784219617193
+   },
+   "every_key": {
+    "floor_binds": false,
+    "measured": 0.0018867713404259164,
+    "sd_over_floor": 2.338749690731082,
+    "values": 22,
+    "var_sr": 0.0018867713404259164
+   },
+   "register_n": {
+    "floor_binds": false,
+    "measured": 0.002169784219617193,
+    "sd_over_floor": 2.5080280007747606,
+    "values": 15,
+    "var_sr": 0.002169784219617193
+   },
+   "stored_series": {
+    "floor_binds": false,
+    "measured": 0.0029183582579890913,
+    "sd_over_floor": 2.908663024468523,
+    "values": 15,
+    "var_sr": 0.0029183582579890913
+   }
+  }
+ },
+ "worlds": 0
+}

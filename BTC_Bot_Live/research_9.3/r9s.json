@@ -1,0 +1,169 @@
+{
+ "2022+": {
+  "one": {
+   "final": 1369.3,
+   "dd": -47.8,
+   "closed": 306
+  },
+  "three": {
+   "final": 1382.4,
+   "dd": -44.4,
+   "closed": 1197,
+   "years_better": 3
+  },
+  "alone": {
+   "small": {
+    "final": 1359.2,
+    "dd": -57.0,
+    "closed": 773
+   },
+   "medium": {
+    "final": 1369.3,
+    "dd": -47.8,
+    "closed": 306
+   },
+   "large": {
+    "final": 1418.7,
+    "dd": -28.0,
+    "closed": 118
+   }
+  }
+ },
+ "2018-2021": {
+  "one": {
+   "final": 2431.6,
+   "dd": -46.8,
+   "closed": 308
+  },
+  "three": {
+   "final": 2079.4,
+   "dd": -47.8,
+   "closed": 976
+  },
+  "alone": {
+   "small": {
+    "final": 2023.8,
+    "dd": -57.1,
+    "closed": 568
+   },
+   "medium": {
+    "final": 2431.6,
+    "dd": -46.8,
+    "closed": 308
+   },
+   "large": {
+    "final": 1783.0,
+    "dd": -40.4,
+    "closed": 100
+   }
+  }
+ },
+ "2016+": {
+  "one": {
+   "final": 6314.4,
+   "dd": -55.2,
+   "closed": 796
+  },
+  "three": {
+   "final": 5555.7,
+   "dd": -57.7,
+   "closed": 2906
+  },
+  "alone": {
+   "small": {
+    "final": 6468.3,
+    "dd": -67.8,
+    "closed": 1828
+   },
+   "medium": {
+    "final": 6367.9,
+    "dd": -55.2,
+    "closed": 796
+   },
+   "large": {
+    "final": 3831.0,
+    "dd": -42.5,
+    "closed": 282
+   }
+  }
+ },
+ "R30_passed": false,
+ "M31": {
+  "2016+": {
+   "hold": {
+    "final": 174240.0,
+    "basket_line": 87620.0,
+    "above_pct": 97.5,
+    "surplus_pct": 98.9
+   },
+   "basket_rebalanced": {
+    "final": 25616.0,
+    "basket_line": 87620.0,
+    "above_pct": 5.4,
+    "surplus_pct": -70.8
+   },
+   "v7_core": {
+    "final": 349244.0,
+    "basket_line": 87803.0,
+    "above_pct": 90.1,
+    "surplus_pct": 297.8
+   },
+   "v7_half_short": {
+    "final": 378491.0,
+    "basket_line": 87620.0,
+    "above_pct": 89.7,
+    "surplus_pct": 332.0
+   },
+   "harvest": {
+    "final": 6314.0,
+    "basket_line": 87803.0,
+    "above_pct": 3.4,
+    "surplus_pct": -92.8
+   },
+   "harvest_three_sizes": {
+    "final": 5555.0,
+    "basket_line": 87803.0,
+    "above_pct": 3.5,
+    "surplus_pct": -93.7
+   }
+  },
+  "2022+": {
+   "hold": {
+    "final": 1582.0,
+    "basket_line": 1291.0,
+    "above_pct": 56.5,
+    "surplus_pct": 22.5
+   },
+   "basket_rebalanced": {
+    "final": 1491.0,
+    "basket_line": 1291.0,
+    "above_pct": 83.0,
+    "surplus_pct": 15.5
+   },
+   "v7_core": {
+    "final": 3245.0,
+    "basket_line": 1293.0,
+    "above_pct": 96.1,
+    "surplus_pct": 151.0
+   },
+   "v7_half_short": {
+    "final": 3320.0,
+    "basket_line": 1291.0,
+    "above_pct": 96.3,
+    "surplus_pct": 157.2
+   },
+   "harvest": {
+    "final": 1369.0,
+    "basket_line": 1293.0,
+    "above_pct": 84.1,
+    "surplus_pct": 5.9
+   },
+   "harvest_three_sizes": {
+    "final": 1382.0,
+    "basket_line": 1293.0,
+    "above_pct": 87.1,
+    "surplus_pct": 6.9
+   }
+  }
+ }
+}

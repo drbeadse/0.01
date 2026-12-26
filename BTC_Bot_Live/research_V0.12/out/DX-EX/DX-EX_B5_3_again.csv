@@ -1,0 +1,7 @@
+arm,window,order,orders,orders_V011,bitstamp,bitstamp_V011,quotes,quotes_V011,median_minutes_bitstamp,median_minutes_bitstamp_V011,median_minutes_quotes,median_minutes_quotes_V011,same
+DX-EX other settings,fit,join,13134,13134,0.9566011878,0.9566,0.9548500076,0.9549,1.0,1,1.0,1,True
+DX-EX other settings,fit,2 bp,13134,13134,0.9377950358,0.9378,0.9349779199,0.935,2.0,2,2.0,2,True
+DX-EX other settings,fit,5 bp,13134,13134,0.9074158672,0.9074,0.9040657835,0.9041,4.0,4,4.0,4,True
+DX-EX other settings,held,join,7720,7720,0.9461139896,0.9461,0.8908031088,0.8908,1.0,1,5.0,5,True
+DX-EX other settings,held,2 bp,7720,7720,0.9237046632,0.9237,0.8682642487,0.8683,2.0,2,8.0,8,True
+DX-EX other settings,held,5 bp,7720,7720,0.8888601036,0.8889,0.8229274611,0.8229,5.0,5,15.0,15,True

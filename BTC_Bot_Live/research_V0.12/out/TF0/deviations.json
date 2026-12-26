@@ -1,0 +1,7 @@
+[
+ {
+  "id": "D-V12-TF0-1",
+  "what": "TF0.4 also writes other readings of kappa and of the lag (per side, per window, all phases, signed) and the number of candles compared, in a file of their own and under one counted key; section 4 says that kappa, median lag and pass or fail per frame are printed 'only'",
+  "why": "the readings show whether an open detail of the text decided a verdict; the registered table and the verdict do not use them, and no reach rate or count of reaches is written anywhere"
+ }
+]

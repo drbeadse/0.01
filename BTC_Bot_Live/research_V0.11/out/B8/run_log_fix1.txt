@@ -1,0 +1,7 @@
+08:56:44 PREREG 2b8d6648194dc2bf b8_addons.py registered 51db1256e58b real
+08:56:44 registered infrastructure 4012db7a0035f321
+08:56:53 data built {'hourly_sum_vs_rv5_max_rel': 4.440892098500626e-16, 'days': 4723, 'rv5_vs_lib_max_rel': 0.0, 'rv5_days': 4724, 'engine_close_days': 4726}
+08:56:53 reproduction 2017-12-31 0.0
+08:56:53 readings {'B8.1-txtfr': (False, False), 'B8.1-exflow': (False, False), 'B8.1-adract': (False, False), 'B8.1-hash': (False, False), 'B8.1-fee': (False, False), 'B8.4-premium': (False, False), 'B8.4-discount': (False, False), 'B8.2-cpi': (False, False), 'B8.2-fomc': (False, False), 'B8.2-fomc_next': (False, False), 'B8.3-holiday': (False, False)} verdict changes []
+08:56:53 written /home/user/0.01/BTC_Bot_Live/research_V0.11/out/B8/B8.json
+08:56:53 done 10.0 s

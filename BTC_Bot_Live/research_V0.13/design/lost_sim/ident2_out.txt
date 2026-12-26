@@ -1,0 +1,16 @@
+3000 clean worlds of 60 days: every interval, day and world closes exactly; largest books row of a world, USD: 9.9943559e-07
+balances shown in whole cents: largest books row of a world of 60 days, USD: 0.00999848456136
+a fill missing from the log or written twice: {'caught': 26937, 'too small to see': 4}
+one day stored as 1, 10, 60 and 300 rows, total and waiting row (USD): [(1.450748, 1.450747), (1.450748, 1.450747), (1.450748, 1.450747), (1.450748, 1.450747)]
+by hand: an account of 1,000 USD (made up), price 80,000
+  gate held a 500 USD buy, price -4% | lost -20.0 {'gate': -20.0}
+  gate held a 500 USD buy, price +4% | lost 20.0 {'gate': 20.0}
+  deposit of 400 USD in a 5% fall, core on target | lost 0.0 {}
+  hand sale of half the core at -2%, then on to -5% | lost -7.5 {'hand': -7.5}
+  300 of 500 USD filled at the bid, +1% | lost 1.96 {'waiting': 5.0, 'fill_price': -3.04}
+  PC off over a decision to sell all, -9% | lost 90.0 {'missed': 90.0}
+  PC off over a decision to sell all, +6% | lost -60.0 {'missed': -60.0}
+  leftover 6 USD under the minimum, +3% | lost 0.18 {'minimum': 0.18}
+  half the money in the harvest, holding 100 USD of coins, +5% | lost 7.5 {'harvest': 7.5}
+  taker fee 0.25% on 500 USD | lost 1.31 {'fill_price': 0.06, 'fee': 1.25}
+seconds 101.7

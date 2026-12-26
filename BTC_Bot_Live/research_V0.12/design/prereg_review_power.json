@@ -1,0 +1,451 @@
+{
+ "written_utc": "2026-12-22 03:14:22",
+ "seed": 20261223,
+ "RA": {
+  "200": {
+   "bound": 0.0808,
+   "accept_k_bound": 16,
+   "accept_k_point": 10,
+   "p_accept_bound": {
+    "0.03": 1.0,
+    "0.04": 0.997,
+    "0.045": 0.991,
+    "0.05": 0.976,
+    "0.06": 0.905,
+    "0.07": 0.762,
+    "0.08": 0.566,
+    "0.1": 0.207
+   },
+   "p_accept_point": {
+    "0.03": 0.96,
+    "0.04": 0.82,
+    "0.045": 0.709,
+    "0.05": 0.583,
+    "0.06": 0.341,
+    "0.07": 0.166,
+    "0.08": 0.069,
+    "0.1": 0.008
+   }
+  },
+  "1000": {
+   "bound": 0.0638,
+   "accept_k_bound": 63,
+   "accept_k_point": 50,
+   "p_accept_bound": {
+    "0.03": 1.0,
+    "0.04": 1.0,
+    "0.045": 0.996,
+    "0.05": 0.972,
+    "0.06": 0.685,
+    "0.07": 0.212,
+    "0.08": 0.024,
+    "0.1": 0.0
+   },
+   "p_accept_point": {
+    "0.03": 1.0,
+    "0.04": 0.951,
+    "0.045": 0.801,
+    "0.05": 0.538,
+    "0.06": 0.101,
+    "0.07": 0.006,
+    "0.08": 0.0,
+    "0.1": 0.0
+   }
+  },
+  "2000": {
+   "bound": 0.0597,
+   "accept_k_bound": 119,
+   "accept_k_point": 100,
+   "p_accept_bound": {
+    "0.03": 1.0,
+    "0.04": 1.0,
+    "0.045": 0.999,
+    "0.05": 0.975,
+    "0.06": 0.487,
+    "0.07": 0.034,
+    "0.08": 0.0,
+    "0.1": 0.0
+   },
+   "p_accept_point": {
+    "0.03": 1.0,
+    "0.04": 0.988,
+    "0.045": 0.87,
+    "0.05": 0.527,
+    "0.06": 0.031,
+    "0.07": 0.0,
+    "0.08": 0.0,
+    "0.1": 0.0
+   }
+  },
+  "4000": {
+   "bound": 0.0569,
+   "accept_k_bound": 227,
+   "accept_k_point": 200,
+   "p_accept_bound": {
+    "0.03": 1.0,
+    "0.04": 1.0,
+    "0.045": 1.0,
+    "0.05": 0.975,
+    "0.06": 0.203,
+    "0.07": 0.0,
+    "0.08": 0.0,
+    "0.1": 0.0
+   },
+   "p_accept_point": {
+    "0.03": 1.0,
+    "0.04": 0.999,
+    "0.045": 0.939,
+    "0.05": 0.519,
+    "0.06": 0.004,
+    "0.07": 0.0,
+    "0.08": 0.0,
+    "0.1": 0.0
+   }
+  }
+ },
+ "RB": {
+  "c 2.125": {
+   "0.3": 0.78,
+   "0.5": 0.92,
+   "0.8": 0.999,
+   "0.86": 1.0,
+   "0.9": 1.0,
+   "0.95": 1.0,
+   "0.98": 1.0
+  },
+  "c 1.96": {
+   "0.3": 0.766,
+   "0.5": 0.909,
+   "0.8": 0.998,
+   "0.86": 1.0,
+   "0.9": 1.0,
+   "0.95": 1.0,
+   "0.98": 1.0
+  }
+ },
+ "RC": {
+  "T20 drift 0%": {
+   "median_min_state_window": 68,
+   "median_up_S1i": 74,
+   "p_min_below_30": 0.0,
+   "draws": 2000
+  },
+  "T12 drift 0%": {
+   "median_min_state_window": 12,
+   "median_up_S1i": 14,
+   "p_min_below_30": 1.0,
+   "draws": 2000
+  },
+  "T20 drift 40%": {
+   "median_min_state_window": 68,
+   "median_up_S1i": 73,
+   "p_min_below_30": 0.0,
+   "draws": 2000
+  },
+  "T12 drift 40%": {
+   "median_min_state_window": 11,
+   "median_up_S1i": 13,
+   "p_min_below_30": 1.0,
+   "draws": 2000
+  }
+ },
+ "RD": {
+  "g": 0.03,
+  "p_measured_T20": 1.0,
+  "power": {
+   "4h|T20 kappa 0.3 DE 1": 1.0,
+   "4h|T20 kappa 0.3 DE 4": 0.99,
+   "4h|T20 kappa 0.3 DE 8": 0.947,
+   "4h|T20 kappa 0.5 DE 1": 0.997,
+   "4h|T20 kappa 0.5 DE 4": 0.897,
+   "4h|T20 kappa 0.5 DE 8": 0.666,
+   "4h|T20 kappa 0.8 DE 1": 0.958,
+   "4h|T20 kappa 0.8 DE 4": 0.558,
+   "4h|T20 kappa 0.8 DE 8": 0.301,
+   "12h|T20 kappa 0.3 DE 1": 0.997,
+   "12h|T20 kappa 0.3 DE 4": 0.879,
+   "12h|T20 kappa 0.3 DE 8": 0.633,
+   "12h|T20 kappa 0.5 DE 1": 0.943,
+   "12h|T20 kappa 0.5 DE 4": 0.489,
+   "12h|T20 kappa 0.5 DE 8": 0.257,
+   "12h|T20 kappa 0.8 DE 1": 0.682,
+   "12h|T20 kappa 0.8 DE 4": 0.202,
+   "12h|T20 kappa 0.8 DE 8": 0.108,
+   "1d|T12 (reference) kappa 0.3 DE 1": 0.0,
+   "1d|T12 (reference) kappa 0.3 DE 4": 0.0,
+   "1d|T12 (reference) kappa 0.3 DE 8": 0.0,
+   "1d|T12 (reference) kappa 0.5 DE 1": 0.0,
+   "1d|T12 (reference) kappa 0.5 DE 4": 0.0,
+   "1d|T12 (reference) kappa 0.5 DE 8": 0.0,
+   "1d|T12 (reference) kappa 0.8 DE 1": 0.0,
+   "1d|T12 (reference) kappa 0.8 DE 4": 0.0,
+   "1d|T12 (reference) kappa 0.8 DE 8": 0.0
+  }
+ },
+ "RE": {
+  "F-SLEEVE harvest arms (HV1, HV2, MV1, HVG, CML-F)": {
+   "N": 116,
+   "t_n2899": 4.23,
+   "t_n1438": 4.233
+  },
+  "F-SLEEVE CMR (direction inventory added)": {
+   "N": 1469,
+   "t_n2899": 5.012,
+   "t_n1438": 5.016
+  },
+  "F-DIST TFB": {
+   "N": 107,
+   "t_n2899": 4.202,
+   "t_n1438": 4.205
+  },
+  "F-DIST CMQ": {
+   "N": 111,
+   "t_n2899": 4.215,
+   "t_n1438": 4.218
+  },
+  "F-VOL TFR": {
+   "N": 94,
+   "t_n2899": 4.156,
+   "t_n1438": 4.159
+  },
+  "F-EXEC TWF": {
+   "N": 25,
+   "t_n2899": 3.644,
+   "t_n1438": 3.646
+  }
+ },
+ "RF": {
+  "conjunction, t >= 2.1 in each window": {
+   "ir50": 1.37,
+   "ir80": 1.73
+  },
+  "conjunction, t >= 3.8 in each window (V0.11)": {
+   "ir50": 2.19,
+   "ir80": 2.54
+  },
+  "pooled one-arm screen, z >= 1.645": {
+   "ir50": 0.73,
+   "ir80": 1.11
+  }
+ },
+ "RG": {
+  "bar": 4.23,
+  "delta_points": 2.0,
+  "power_by_te": {
+   "0.5": 1.0,
+   "0.75": 0.996,
+   "1.0": 0.899,
+   "1.25": 0.577,
+   "1.5": 0.29,
+   "2.0": 0.067,
+   "3.0": 0.007
+  },
+  "te_for_50pct": 1.31
+ },
+ "RH": {
+  "Holm over 3, two-sided (z >= 2.394)": {
+   "ir50": 0.94,
+   "ir80": 1.29
+  },
+  "Holm over 4, two-sided (z >= 2.498)": {
+   "ir50": 0.98,
+   "ir80": 1.31
+  }
+ },
+ "RI": {
+  "sleeve 42.5": {
+   "10000": {
+    "cexmin": 10.0,
+    "N": 4,
+    "full_lot": 10.62,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.96
+   },
+   "20000": {
+    "cexmin": 10.0,
+    "N": 4,
+    "full_lot": 10.62,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.96
+   },
+   "30000": {
+    "cexmin": 10.0,
+    "N": 4,
+    "full_lot": 10.62,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.96
+   },
+   "40000": {
+    "cexmin": 10.4,
+    "N": 4,
+    "full_lot": 10.62,
+    "soft_lot": 10.61,
+    "soft_over_full": 0.998
+   },
+   "60000": {
+    "cexmin": 15.6,
+    "N": 2,
+    "full_lot": 21.25,
+    "soft_lot": 15.91,
+    "soft_over_full": 0.749
+   },
+   "80000": {
+    "cexmin": 20.8,
+    "N": 2,
+    "full_lot": 21.25,
+    "soft_lot": 21.22,
+    "soft_over_full": 0.998
+   },
+   "100000": {
+    "cexmin": 26.0,
+    "N": 1,
+    "full_lot": 42.5,
+    "soft_lot": 26.52,
+    "soft_over_full": 0.624
+   },
+   "126000": {
+    "cexmin": 32.76,
+    "N": 1,
+    "full_lot": 42.5,
+    "soft_lot": 33.42,
+    "soft_over_full": 0.786
+   }
+  },
+  "sleeve 125.0": {
+   "10000": {
+    "cexmin": 10.0,
+    "N": 12,
+    "full_lot": 10.42,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.979
+   },
+   "20000": {
+    "cexmin": 10.0,
+    "N": 12,
+    "full_lot": 10.42,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.979
+   },
+   "30000": {
+    "cexmin": 10.0,
+    "N": 12,
+    "full_lot": 10.42,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.979
+   },
+   "40000": {
+    "cexmin": 10.4,
+    "N": 11,
+    "full_lot": 11.36,
+    "soft_lot": 10.61,
+    "soft_over_full": 0.934
+   },
+   "60000": {
+    "cexmin": 15.6,
+    "N": 7,
+    "full_lot": 17.86,
+    "soft_lot": 15.91,
+    "soft_over_full": 0.891
+   },
+   "80000": {
+    "cexmin": 20.8,
+    "N": 5,
+    "full_lot": 25.0,
+    "soft_lot": 21.22,
+    "soft_over_full": 0.849
+   },
+   "100000": {
+    "cexmin": 26.0,
+    "N": 4,
+    "full_lot": 31.25,
+    "soft_lot": 26.52,
+    "soft_over_full": 0.849
+   },
+   "126000": {
+    "cexmin": 32.76,
+    "N": 3,
+    "full_lot": 41.67,
+    "soft_lot": 33.42,
+    "soft_over_full": 0.802
+   }
+  },
+  "sleeve 500.0": {
+   "10000": {
+    "cexmin": 10.0,
+    "N": 20,
+    "full_lot": 25.0,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.408
+   },
+   "20000": {
+    "cexmin": 10.0,
+    "N": 20,
+    "full_lot": 25.0,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.408
+   },
+   "30000": {
+    "cexmin": 10.0,
+    "N": 20,
+    "full_lot": 25.0,
+    "soft_lot": 10.2,
+    "soft_over_full": 0.408
+   },
+   "40000": {
+    "cexmin": 10.4,
+    "N": 20,
+    "full_lot": 25.0,
+    "soft_lot": 10.61,
+    "soft_over_full": 0.424
+   },
+   "60000": {
+    "cexmin": 15.6,
+    "N": 20,
+    "full_lot": 25.0,
+    "soft_lot": 15.91,
+    "soft_over_full": 0.636
+   },
+   "80000": {
+    "cexmin": 20.8,
+    "N": 20,
+    "full_lot": 25.0,
+    "soft_lot": 21.22,
+    "soft_over_full": 0.849
+   },
+   "100000": {
+    "cexmin": 26.0,
+    "N": 18,
+    "full_lot": 27.78,
+    "soft_lot": 26.52,
+    "soft_over_full": 0.955
+   },
+   "126000": {
+    "cexmin": 32.76,
+    "N": 14,
+    "full_lot": 35.71,
+    "soft_lot": 33.42,
+    "soft_over_full": 0.936
+   }
+  }
+ },
+ "RJ": {
+  "stage 0 at 0% fee (0.3%)": {
+   "daily_sd_below": 0.15,
+   "annualized_pct": 2.87
+  },
+  "policy (0.5%)": {
+   "daily_sd_below": 0.25,
+   "annualized_pct": 4.78
+  },
+  "stage 0 at 0.25% fee (0.8%)": {
+   "daily_sd_below": 0.4,
+   "annualized_pct": 7.64
+  }
+ },
+ "RK": {
+  "fills_per_day_at_N20": 0.277,
+  "fills_in_730_days": 203,
+  "needed_for_50pct": "120-270 (hyp.md C3)"
+ },
+ "secs": 2.8
+}

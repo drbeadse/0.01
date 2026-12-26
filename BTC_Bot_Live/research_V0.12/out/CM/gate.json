@@ -1,0 +1,20 @@
+{
+ "passed": true,
+ "cmq": {
+  "CMQ-4h": "fail",
+  "CMQ-12h": "fail"
+ },
+ "cmr": {
+  "CMR-1h R-up": "estimate",
+  "CMR-1h F-down": "estimate",
+  "CMR-4h R-up": "fail",
+  "CMR-4h F-down": "fail"
+ },
+ "cmq_sources": [],
+ "cmq_4h_for_cml_f": false,
+ "structural_support": "not yet known",
+ "binance_flags": [
+  "CMR-4h R-up",
+  "CMR-4h F-down"
+ ]
+}

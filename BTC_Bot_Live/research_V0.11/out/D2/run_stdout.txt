@@ -1,0 +1,20 @@
+11:50:07 D2 run start; PREREG 2b8d6648194dc2bf
+11:50:07 registered 8 trials + infrastructure f487d8b6ab5fd3cc
+11:50:26 neutral checks ok {'v7ns_85': 0.0, 'v7ns_85_25': 0.0, 'v7ns_1000': 0.0, 'v7z_85': 0.0, 'v7ns_window': 0.0}
+11:50:26 full-span ledgers built 19 s
+11:50:27 D2.1 done 20 s
+11:50:37 D2.2 windows 1/84, 1 s
+11:51:01 D2.2 windows 13/84, 25 s
+11:51:27 D2.2 windows 25/84, 51 s
+11:51:51 D2.2 windows 37/84, 75 s
+11:52:15 D2.2 windows 49/84, 99 s
+11:52:38 D2.2 windows 61/84, 122 s
+11:53:03 D2.2 windows 73/84, 147 s
+11:53:24 D2.2 done 198 s
+11:53:28 D2.3 done 201 s
+11:53:49 D2.4 main runs 21 s
+11:53:58 D2.4 pw-block variant 9 s
+11:53:58 D2.4 done 232 s
+11:54:01 D2.5 done 234 s
+11:54:03 exact calibration done 236 s
+11:54:03 D2 done 236 s

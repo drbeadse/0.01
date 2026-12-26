@@ -1,0 +1,88 @@
+{
+ "passed": true,
+ "stop_reason": null,
+ "years_removed_intraday": [],
+ "frames_excluded_ties": [],
+ "proxy": {
+  "5m": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "10m": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "15m": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "30m": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "1h": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "2h": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "3h": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "4h": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "6h": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "10h": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "12h": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "1d": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "2d": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "3d": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  },
+  "1w": {
+   "validated": true,
+   "label": "",
+   "trade_through_bp": 1
+  }
+ },
+ "stale_minutes_excluded_from": 15,
+ "fill_ratio_held_out": {
+  "from": "2025-07-01",
+  "ratio": 1.07
+ }
+}

@@ -1,0 +1,2 @@
+registered {'D9.1-fix1': 'c43988c8b8a8e77987f77a48a6d3d64d27c1d85a6a8bdca1916d14ccbb225269', 'D9.1-ref-fix1': '21fb75274b88d1c14df378b030ee31f14e0059aef1b4450eb1806dcdbca33047'}
+done {'pass_': True, 'detect': {'F1a': 0, 'F1b': 0, 'F2': 0}, 'blocked_exits': 0, 'cagr_cost_pts': 0.0, 'strict_all22_detected': 3, 'n': 24, 'note': "fix round 1 (D-D9-11): F1/F2 detection steps {'F1a': 0, 'F1b': 0, 'F2': 0}; blocked exits 0; CAGR cost 0.0000 pt; strict reading: 3 of 24 pairs flagged"}

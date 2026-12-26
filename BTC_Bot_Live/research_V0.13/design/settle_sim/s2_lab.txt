@@ -1,0 +1,27 @@
+corr 0.0 scatter  1.5 | no difference: 80% by 84, in a year 100%, false cheaper 0.00% | cheaper 2: 80% by 84, in a year 100% | cheaper 3: 80% by 84, in a year 100% | cheaper 5: 80% by 84, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.0 scatter  3.0 | no difference: 80% by 84, in a year 100%, false cheaper 0.00% | cheaper 2: 80% by 84, in a year 100% | cheaper 3: 80% by 84, in a year 100% | cheaper 5: 80% by 84, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.0 scatter  5.0 | no difference: 80% by 224, in a year 98%, false cheaper 0.07% | cheaper 2: 80% by 168, in a year 99% | cheaper 3: 80% by 84, in a year 100% | cheaper 5: 80% by 84, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.0 scatter  8.0 | no difference: 80% by never, in a year 63%, false cheaper 0.00% | cheaper 2: 80% by never, in a year 75% | cheaper 3: 80% by 196, in a year 98% | cheaper 5: 80% by 84, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.0 scatter 12.0 | no difference: 80% by never, in a year 15%, false cheaper 0.07% | cheaper 2: 80% by never, in a year 24% | cheaper 3: 80% by never, in a year 74% | cheaper 5: 80% by 168, in a year 99% | cheaper 10: 80% by 84, in a year 100%
+corr 0.3 scatter  1.5 | no difference: 80% by 84, in a year 100%, false cheaper 0.00% | cheaper 2: 80% by 84, in a year 100% | cheaper 3: 80% by 84, in a year 100% | cheaper 5: 80% by 84, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.3 scatter  3.0 | no difference: 80% by 140, in a year 100%, false cheaper 0.13% | cheaper 2: 80% by 112, in a year 100% | cheaper 3: 80% by 84, in a year 100% | cheaper 5: 80% by 84, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.3 scatter  5.0 | no difference: 80% by 364, in a year 81%, false cheaper 0.40% | cheaper 2: 80% by 280, in a year 91% | cheaper 3: 80% by 140, in a year 100% | cheaper 5: 80% by 84, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.3 scatter  8.0 | no difference: 80% by never, in a year 25%, false cheaper 0.33% | cheaper 2: 80% by never, in a year 53% | cheaper 3: 80% by 308, in a year 88% | cheaper 5: 80% by 140, in a year 100% | cheaper 10: 80% by 84, in a year 100%
+corr 0.3 scatter 12.0 | no difference: 80% by never, in a year 2%, false cheaper 0.60% | cheaper 2: 80% by never, in a year 21% | cheaper 3: 80% by never, in a year 52% | cheaper 5: 80% by 252, in a year 93% | cheaper 10: 80% by 84, in a year 100%
+4s
+gap 1 bp, USDT 0 inside_peg | day scatter 0.85, corr 0.00, mean main/kind/harsh -0.06/-0.13/-0.05 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 | order under the best price at the start 65%
+gap 1 bp, USDT 0 r5 | day scatter 1.51, corr 0.03, mean main/kind/harsh -0.00/0.03/-0.05 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 
+   11s
+gap 2 bp, USDT 5 bp inside_peg | day scatter 1.16, corr -0.01, mean main/kind/harsh -0.12/-0.26/-0.10 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 | order under the best price at the start 52%
+gap 2 bp, USDT 5 bp r5 | day scatter 1.50, corr 0.04, mean main/kind/harsh 0.03/0.04/0.01 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 
+   14s
+gap 2 bp, USDT 10 bp inside_peg | day scatter 1.58, corr 0.02, mean main/kind/harsh -0.12/-0.24/-0.06 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 | order under the best price at the start 51%
+gap 2 bp, USDT 10 bp r5 | day scatter 1.50, corr 0.04, mean main/kind/harsh 0.03/0.04/0.01 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 
+   18s
+wild 90%, gap 3 bp, USDT 10 bp inside_peg | day scatter 1.87, corr -0.00, mean main/kind/harsh -0.23/-0.35/-0.16 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 | order under the best price at the start 50%
+wild 90%, gap 3 bp, USDT 10 bp r5 | day scatter 2.21, corr 0.05, mean main/kind/harsh 0.06/0.06/0.08 | {'cheaper': 0, 'same': 6, 'dearer': 0, 'open': 0} days 84.0 
+   21s
+
+real	0m21.902s
+user	0m15.025s
+sys	0m0.435s

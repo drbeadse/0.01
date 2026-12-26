@@ -1,0 +1,112 @@
+[
+ {
+  "name": "seed 1: same orders as the frozen code",
+  "ok": true,
+  "detail": "frozen 52 ladder 52"
+ },
+ {
+  "name": "seed 1: same closed-lot results",
+  "ok": true,
+  "detail": "16 lots"
+ },
+ {
+  "name": "seed 1: same final value",
+  "ok": true,
+  "detail": "721.0529 vs 721.0529"
+ },
+ {
+  "name": "seed 1: same open lots",
+  "ok": true,
+  "detail": "20 open"
+ },
+ {
+  "name": "seed 2: same orders as the frozen code",
+  "ok": true,
+  "detail": "frozen 20 ladder 20"
+ },
+ {
+  "name": "seed 2: same closed-lot results",
+  "ok": true,
+  "detail": "0 lots"
+ },
+ {
+  "name": "seed 2: same final value",
+  "ok": true,
+  "detail": "358.4859 vs 358.4859"
+ },
+ {
+  "name": "seed 2: same open lots",
+  "ok": true,
+  "detail": "20 open"
+ },
+ {
+  "name": "seed 3: same orders as the frozen code",
+  "ok": true,
+  "detail": "frozen 0 ladder 0"
+ },
+ {
+  "name": "seed 3: same closed-lot results",
+  "ok": true,
+  "detail": "0 lots"
+ },
+ {
+  "name": "seed 3: same final value",
+  "ok": true,
+  "detail": "1000.0000 vs 1000.0000"
+ },
+ {
+  "name": "seed 3: same open lots",
+  "ok": true,
+  "detail": "0 open"
+ },
+ {
+  "name": "seed 4: same orders as the frozen code",
+  "ok": true,
+  "detail": "frozen 97 ladder 97"
+ },
+ {
+  "name": "seed 4: same closed-lot results",
+  "ok": true,
+  "detail": "47 lots"
+ },
+ {
+  "name": "seed 4: same final value",
+  "ok": true,
+  "detail": "1205.9858 vs 1205.9858"
+ },
+ {
+  "name": "seed 4: same open lots",
+  "ok": true,
+  "detail": "3 open"
+ },
+ {
+  "name": "60$ with a 12.5$ minimum allows 4 lots",
+  "ok": true,
+  "detail": "4"
+ },
+ {
+  "name": "buy size is equity / N",
+  "ok": true,
+  "detail": "15.0"
+ },
+ {
+  "name": "first level is 2.2% under the anchor",
+  "ok": true,
+  "detail": "65320.6"
+ },
+ {
+  "name": "target is +4.4% (2 x vol) above the level",
+  "ok": true,
+  "detail": "68194.7"
+ },
+ {
+  "name": "next level is under the last entry",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "stats with an open lot",
+  "ok": true,
+  "detail": "{'closed': 0, 'open': 1, 'wins': 0, 'mean_closed_pct': None, 'mean_all_pct': -0.987, 't': None, 'realized_usd': 0, 'open_mtm_pct': [-0.99], 'open_usd': 14.89}"
+ }
+]

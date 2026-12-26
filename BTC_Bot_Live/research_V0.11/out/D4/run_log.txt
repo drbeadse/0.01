@@ -1,0 +1,20 @@
+12:57:00 run start; PREREG 2b8d6648194dc2bf
+12:57:03 inputs built; switch date 2017-12-31
+12:57:41 engine checks {'neutral_v7ns_85_vs_run_b6': 0.0, 'neutral_ref_85_vs_run_b6': 0.0, 'neutral_v7ns_1000_vs_run_b6': 0.0, 'neutral_ref_1000_vs_run_b6': 0.0, 'instrument_as_short_85': 4.440892098500626e-16, 'instrument_as_short_250': 1.1102230246251565e-15, 'carry_off_vs_v7ns': 0.0, 'carry_conservation_resid_usd': 3.126388037344441e-13, 'carry_zero_cost_moves': 68, 'carry_zero_cost_calls': 25, 'ok': True}
+12:57:41 registered 7 trials
+12:57:41 engine runs 420
+12:58:33   runs 50/420
+12:59:43   runs 100/420
+13:00:45   runs 150/420
+13:01:51   runs 200/420
+13:02:51   runs 250/420
+13:03:51   runs 300/420
+13:04:39   runs 350/420
+13:05:27   runs 400/420
+13:05:44 runs done 483 s
+13:05:46 D4.1 done
+13:05:47 D4.2 done
+13:05:47 D4.3 done
+13:05:47 D4.4 done
+13:05:55 D4.5 done
+13:05:55 done 536 s

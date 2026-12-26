@@ -1,0 +1,22 @@
+[
+ {
+  "id": "D-V12-DX-EX-1",
+  "what": "one key in F-EXEC that the plan of 2.9 does not list: 'DX-EX other settings' (the price from the first live minute, one more minute of latency, a Bitstamp trade-through of 5 bp and of any amount, stale minutes kept, three other forms of the cost, V0.11's B5.3 made again)",
+  "why": "other readings are printed and therefore counted (G8). The bars of L2 are fixed in power.csv and do not move; the N that is printed for TWF grows by one"
+ },
+ {
+  "id": "D-V12-DX-EX-2",
+  "what": "the expected cost of resting is printed in three forms: as tf28.md writes it (the registered reading), with the markout weighted by P(fill), and as a shortfall against the mid at the decision, beside a trade at once. The paper twins may adopt the shortfall",
+  "why": "section 11 names the cost without a formula; the draft's formula is no mean per order. Fixed by the owner's session on 2026-12-25 at 04:52 UTC, before any real run"
+ },
+ {
+  "id": "D-V12-DX-EX-3",
+  "what": "a table for the plan of the next programme: the standard deviation of the UTC-day means and their lag-1 correlation for the difference of every pair of policies, per side: 960 rows for orders priced at the open of the hour, and the same 960 pairs again for orders priced from the open of their first live minute (column price of DX-EX_policy_scatter.csv, 1,920 rows; in the text three more columns)",
+  "why": "the first 960 were asked for by the owner's session on 2026-12-25 at 00:40 UTC, the 960 for the second price were added because a twin copies that order and were accepted at 06:00 UTC, both before any real run; the table stands under the extra key, chooses nothing and decides nothing"
+ },
+ {
+  "id": "D-V12-DX-EX-4",
+  "what": "beside every registered row stands the row of an order priced from the open of its first live minute, and the share filled when an order that the market has passed before it is live counts as refused; a twin copies the row 'live'",
+  "why": "L12 and B5.2 price an order one minute before it is live; the bot's own order is live within seconds of its quote. Fixed by the owner's session on 2026-12-25 at 04:52 UTC, before any real run; the rows stand under the extra key"
+ }
+]

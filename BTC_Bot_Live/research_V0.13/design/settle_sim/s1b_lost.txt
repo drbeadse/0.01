@@ -1,0 +1,9 @@
+target 50%, volatility 50% | rule 5 as first written: days open 0.02%, light red 0.2% | as settled: days open 0.00%, light red 0.0%
+target 75%, volatility 50% | rule 5 as first written: days open 0.01%, light red 0.1% | as settled: days open 0.00%, light red 0.0%
+target 50%, volatility 80% | rule 5 as first written: days open 0.01%, light red 0.1% | as settled: days open 0.00%, light red 0.0%
+target 75%, volatility 80% | rule 5 as first written: days open 0.02%, light red 0.2% | as settled: days open 0.00%, light red 0.0%
+12s
+
+real	0m13.211s
+user	0m9.644s
+sys	0m0.092s

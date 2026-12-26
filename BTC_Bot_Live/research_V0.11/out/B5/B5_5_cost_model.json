@@ -1,0 +1,23 @@
+{
+ "written": "2026-12-16 21:38:19",
+ "entry": "B5.5 microstructure_orderflow-H6",
+ "AR_passed": false,
+ "CS_passed": false,
+ "model": null,
+ "use": "flat 2 bp stays for pre-2024-09 backtests; the measured CEX.IO half-spread distribution below is the stress",
+ "cex_distribution_pre_s3": {
+  "daily_mean_bp": {
+   "p10": 0.004832077387392998,
+   "p50": 0.00804780616220176,
+   "p90": 3.455432325904896,
+   "mean": 0.9123554298565947
+  },
+  "minute_bp": {
+   "p50": 0.005415214261390269,
+   "p90": 4.001928543310501,
+   "p99": 4.592842755910355,
+   "mean": 0.9181963441803657
+  }
+ },
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab"
+}

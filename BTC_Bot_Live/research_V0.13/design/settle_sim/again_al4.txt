@@ -1,0 +1,8 @@
+venue gap 1, USDT gap 0 | extra cost, average path: today 0.83, inside_peg 0.96 | 53 bp in 4 h: today 1.74, inside_peg 2.04 | crossed at the end, no drift: 0.0000, 0.0000; average path 0.0000, 0.0000 | cap under the best price at the start: all 65%, narrow spread only 84%
+venue gap 2, USDT gap 5 | extra cost, average path: today 0.79, inside_peg 1.05 | 53 bp in 4 h: today 1.68, inside_peg 2.22 | crossed at the end, no drift: 0.0000, 0.0000; average path 0.0000, 0.0001 | cap under the best price at the start: all 52%, narrow spread only 62%
+venue gap 2, USDT gap 10 | extra cost, average path: today 0.79, inside_peg 1.28 | 53 bp in 4 h: today 1.68, inside_peg 2.76 | crossed at the end, no drift: 0.0000, 0.0005; average path 0.0000, 0.0012 | cap under the best price at the start: all 51%, narrow spread only 57%
+14s
+
+real	0m16.950s
+user	0m7.687s
+sys	0m0.343s

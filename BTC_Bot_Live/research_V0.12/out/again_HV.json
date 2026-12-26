@@ -1,0 +1,278 @@
+{
+ "verdict": "agrees",
+ "compared": [
+  {
+   "what": "all 35 rows of HV_estimates.csv (mean, SE, S1i, S2, intervals, days that matter)",
+   "published": "35 rows",
+   "mine": "35 rows recomputed; largest difference 1e-8 points a year",
+   "note": "this is the rounding of the file. The rows below are examples of it, in points a year at the sleeve"
+  },
+  {
+   "what": "HV1 pooled, 1,000 USD, 0% fee",
+   "published": "mean +1.1762, SE 1.6214, S1i +2.0793, S2 +0.2586, nominal 90% -1.8103 to +4.1627, size-corrected -15.9052 to +5.8410, days that matter 297/321",
+   "mine": "mean +1.1762, SE 1.6214, S1i +2.0793, S2 +0.2586, nominal 90% -1.8103 to +4.1627, size-corrected -15.9052 to +5.8410, days that matter 297/321",
+   "note": "points a year at the sleeve, 2,899 days"
+  },
+  {
+   "what": "HV1 by calendar year 2018 to 2025",
+   "published": "2018 +1.648, 2019 +1.219, 2020 -7.136, 2021 +12.612, 2022 +0.361, 2023 -0.755, 2024 -0.279, 2025 +1.806",
+   "mine": "2018 +1.648, 2019 +1.219, 2020 -7.136, 2021 +12.612, 2022 +0.361, 2023 -0.755, 2024 -0.279, 2025 +1.806",
+   "note": ""
+  },
+  {
+   "what": "HV1 85 USD",
+   "published": "mean +2.1752, SE 1.5637, S1i +4.0563, S2 +0.2640, nominal 90% -0.7051 to +5.0555, size-corrected -3.9665 to +6.6641, days that matter 255/321",
+   "mine": "mean +2.1752, SE 1.5637, S1i +4.0563, S2 +0.2640, nominal 90% -0.7051 to +5.0555, size-corrected -3.9665 to +6.6641, days that matter 255/321",
+   "note": ""
+  },
+  {
+   "what": "HV1 250 USD",
+   "published": "mean +1.1762, SE 1.6214, S1i +2.0793, S2 +0.2586, nominal 90% -1.8103 to +4.1627, size-corrected -8.2292 to +5.8724, days that matter 297/321",
+   "mine": "mean +1.1762, SE 1.6214, S1i +2.0793, S2 +0.2586, nominal 90% -1.8103 to +4.1627, size-corrected -8.2292 to +5.8724, days that matter 297/321",
+   "note": ""
+  },
+  {
+   "what": "HV1 fee 0.25%",
+   "published": "mean -0.4862, SE 1.5374, S1i +0.4785, S2 -1.4664, nominal 90% -3.3180 to +2.3455, days that matter 298/329",
+   "mine": "mean -0.4862, SE 1.5374, S1i +0.4785, S2 -1.4664, nominal 90% -3.3180 to +2.3455, days that matter 298/329",
+   "note": ""
+  },
+  {
+   "what": "HV1 hold",
+   "published": "mean -23.3680, SE 21.6225, S1i -32.0860, S2 -14.5104, nominal 90% -63.1956 to +16.4597, days that matter 1458/1434",
+   "mine": "mean -23.3680, SE 21.6225, S1i -32.0860, S2 -14.5104, nominal 90% -63.1956 to +16.4597, days that matter 1458/1434",
+   "note": ""
+  },
+  {
+   "what": "HV1 time-weighted",
+   "published": "mean +7.5206, SE 2.1022, S1i +9.0786, S2 +5.9376, nominal 90% +3.6483 to +11.3928, days that matter 830/632",
+   "mine": "mean +7.5206, SE 2.1022, S1i +9.0786, S2 +5.9376, nominal 90% +3.6483 to +11.3928, days that matter 830/632",
+   "note": ""
+  },
+  {
+   "what": "HV1 bar twin",
+   "published": "mean -0.3145, SE 0.4260, S1i -0.3740, S2 -0.2541, nominal 90% -1.0991 to +0.4701, size-corrected -15.6194 to +3.8636, days that matter 283/295",
+   "mine": "mean -0.3145, SE 0.4260, S1i -0.3740, S2 -0.2541, nominal 90% -1.0991 to +0.4701, size-corrected -15.6194 to +3.8636, days that matter 283/295",
+   "note": ""
+  },
+  {
+   "what": "HV1 same bar",
+   "published": "mean +0.0685, SE 1.9002, S1i +3.3952, S2 -3.3115, nominal 90% -3.4316 to +3.5685, size-corrected -19.9501 to +5.5354, days that matter 290/289",
+   "mine": "mean +0.0685, SE 1.9002, S1i +3.3952, S2 -3.3115, nominal 90% -3.4316 to +3.5685, size-corrected -19.9501 to +5.5354, days that matter 290/289",
+   "note": ""
+  },
+  {
+   "what": "HV1 gated and HV1 k121",
+   "published": "both equal to HV1: +1.1762",
+   "mine": "both equal to HV1: +1.1762",
+   "note": ""
+  },
+  {
+   "what": "HV1 fills 0.10%, 0.15%, 1 bp from 2018 / from 2020; 0.05% from 2020",
+   "published": "+1.1755, +1.0015, +1.3084 / +1.0631, +0.7102, +1.2208; +1.0897",
+   "mine": "+1.1755, +1.0015, +1.3084 / +1.0631, +0.7102, +1.2208; +1.0897",
+   "note": "intervals equal too"
+  },
+  {
+   "what": "HV2-buy and HV2-soft at 1,000 USD, and their raw, expanding, bar-twin and fill rows",
+   "published": "+0.00, no variation",
+   "mine": "+0.00, no variation",
+   "note": ""
+  },
+  {
+   "what": "HV2-buy / HV2-soft at 85 USD",
+   "published": "+0.2376 / +0.2249; size-corrected (HV-a) -0.58 to +1.05 / -0.50 to +1.02",
+   "mine": "+0.2376 / +0.2249; size-corrected (HV-a) -0.58 to +1.05 / -0.50 to +1.02",
+   "note": ""
+  },
+  {
+   "what": "HV2-buy / HV2-soft at 250 USD",
+   "published": "-0.0096 / -0.0096",
+   "mine": "-0.0096 / -0.0096",
+   "note": "only 2 days that matter in S1i and none in S2"
+  },
+  {
+   "what": "open ladder at 1,000 USD, S1i",
+   "published": "252 buys, 252 sells, 20 taker buys, 0 cut fills, 9.168 open lots, BTC share 0.3520",
+   "mine": "252 buys, 252 sells, 20 taker buys, 0 cut fills, 9.168 open lots, BTC share 0.3520",
+   "note": ""
+  },
+  {
+   "what": "open ladder at 1,000 USD, S2",
+   "published": "277 buys, 262 sells, 16 taker buys, 0 cut fills, 8.875 open lots, BTC share 0.3596",
+   "mine": "277 buys, 262 sells, 16 taker buys, 0 cut fills, 8.875 open lots, BTC share 0.3596",
+   "note": ""
+  },
+  {
+   "what": "number of lots N at 85 USD",
+   "published": "S1i 7 to 20, median 16; S2 17 to 20, median 20",
+   "mine": "S1i 7 to 20, median 16; S2 17 to 20, median 20",
+   "note": ""
+  },
+  {
+   "what": "number of lots N at 250 USD",
+   "published": "S1i 17 to 20, median 20; S2 20 to 20",
+   "mine": "S1i 17 to 20, median 20; S2 20 to 20",
+   "note": ""
+  },
+  {
+   "what": "reference ladder",
+   "published": "budget 1,000 USD, 778 lots, 761 closed",
+   "mine": "budget 1,000 USD, 778 lots, 761 closed",
+   "note": ""
+  },
+  {
+   "what": "R3 gate, days closed of 2,899 (rolling / expanding record)",
+   "published": "0 / 0",
+   "mine": "0 / 0",
+   "note": "my own loop over the days; the live r3_remark gives the same state on all 5,124 day-and-record pairs that I could feed to it, t equal to its two decimals"
+  },
+  {
+   "what": "share of days on which the 2% branch would fire",
+   "published": "S1i 0.4271, S2 0.3609",
+   "mine": "S1i 0.4271, S2 0.3609",
+   "note": ""
+  },
+  {
+   "what": "days on which the soft lot is at least 90% of the full lot (merge rule)",
+   "published": "0.1228",
+   "mine": "0.1228",
+   "note": ""
+  },
+  {
+   "what": "5-minute bars against the store",
+   "published": "1,505,224 compared, none differs",
+   "mine": "1,505,224 compared, 0 differ",
+   "note": "my own grouping of the minutes; the bar stamped 2025-12-09 00:00 is the last one used"
+  },
+  {
+   "what": "k, m, widen each January",
+   "published": "1, 2, 1 from 2015 on at the 0% fee and from 2014 on at 0.25%; m = 1 in 2014 at the 0% fee",
+   "mine": "the same",
+   "note": "the frozen harvest_walk, called with inputs that I built"
+  },
+  {
+   "what": "zero-skill means in the table",
+   "published": "29 rows with a centre",
+   "mine": "29 of 29 equal the values of L2C.json",
+   "note": ""
+  },
+  {
+   "what": "account table S1i: the sleeve alone",
+   "published": "CAGR 25.5618%, largest fall -44.6405%, worst 5% of days -4.2007%",
+   "mine": "CAGR 25.5618%, largest fall -44.6405%, worst 5% of days -4.2007%",
+   "note": ""
+  },
+  {
+   "what": "account table S1i: V7ns 1000",
+   "published": "CAGR 57.2749%, largest fall -65.5061%, worst 5% of days -7.4541%",
+   "mine": "CAGR 57.2749%, largest fall -65.5061%, worst 5% of days -7.4541%",
+   "note": "core from the hooked library engine; the frozen engine without a hook and with a flat 10 USD minimum gives the same to 0.001 point"
+  },
+  {
+   "what": "account table S1i: V7ns 500 + sleeve 500",
+   "published": "CAGR 44.0296%, largest fall -48.5617%, worst 5% of days -5.6445%",
+   "mine": "CAGR 44.0296%, largest fall -48.5617%, worst 5% of days -5.6445%",
+   "note": ""
+  },
+  {
+   "what": "account table S1i: hold",
+   "published": "CAGR 35.1685%, largest fall -81.3966%, worst 5% of days -9.2752%",
+   "mine": "CAGR 35.1685%, largest fall -81.3966%, worst 5% of days -9.2752%",
+   "note": ""
+  },
+  {
+   "what": "account table S2: the sleeve alone",
+   "published": "CAGR 14.0331%, largest fall -34.4015%, worst 5% of days -3.0355%",
+   "mine": "CAGR 14.0331%, largest fall -34.4015%, worst 5% of days -3.0355%",
+   "note": ""
+  },
+  {
+   "what": "account table S2: V7ns 1000",
+   "published": "CAGR 43.1110%, largest fall -25.7332%, worst 5% of days -4.3091%",
+   "mine": "CAGR 43.1110%, largest fall -25.7332%, worst 5% of days -4.3091%",
+   "note": "core from the hooked library engine; the frozen engine without a hook and with a flat 10 USD minimum gives the same to 0.001 point"
+  },
+  {
+   "what": "account table S2: V7ns 500 + sleeve 500",
+   "published": "CAGR 30.9291%, largest fall -23.3506%, worst 5% of days -3.5556%",
+   "mine": "CAGR 30.9291%, largest fall -23.3506%, worst 5% of days -3.5556%",
+   "note": ""
+  },
+  {
+   "what": "account table S2: hold",
+   "published": "CAGR 18.6287%, largest fall -67.0076%, worst 5% of days -6.2093%",
+   "mine": "CAGR 18.6287%, largest fall -67.0076%, worst 5% of days -6.2093%",
+   "note": ""
+  },
+  {
+   "what": "account less V7ns 1,000",
+   "published": "-14.03, nominal 90% -27.46 to -0.59; S1i -16.8907, S2 -11.1137",
+   "mine": "-14.0251, SE 7.2940, nominal 90% -27.4603 to -0.5899; S1i -16.8907, S2 -11.1137",
+   "note": ""
+  },
+  {
+   "what": "fixed-b critical value of the nominal 90% interval",
+   "published": "1.842",
+   "mine": "1.840 (own simulation, 40,000 paths)",
+   "note": "the published value was used for the intervals"
+  }
+ ],
+ "differences": [],
+ "answers": [
+  {
+   "question": "1a. Is \"the reconstructed gate was closed on 0 of 2,899 days\" right?",
+   "answer": "Yes, on both record windows. My own ladder and my own loop over the days give 0. The live function r3_remark gives the same state on all 5,124 day-and-record pairs that I could feed to it. Two facts belong beside the 0. First, the same gate was closed on 1,081 of the 1,461 days of 2014 to 2017, before the scoring starts (320, 365, 366 and 30 days). Second, on the rolling record it was a near thing in 2019: on one day t was 2.48 against the bar of 2.4, and a further price fall of 1.8% would have closed it. The registration's first cost wording (0.25% plus 0.05% slippage, replaced by HV-B before the run) would by hand arithmetic put that day at about t 2.39, so just closed. I did not run that ladder. One closed day would still be far under the 30 that HV-a asks for."
+  },
+  {
+   "question": "1b. Per calendar year, rolling record: the smallest t, the smallest mean per lot, the lots and positive years in the record on the day of the smallest t",
+   "answer": "2014: t -1.83, mean -4.78%, 45 closed + 19 open, positive years 0, gate closed on 320 days; 2015: t -2.52, mean -7.41%, 84 closed + 20 open, positive years 0, gate closed on 365 days; 2016: t 0.69, mean +1.13%, 92 closed + 13 open, positive years 1, gate closed on 366 days; 2017: t 6.47, mean +5.33%, 128 closed + 11 open, positive years 2, gate closed on 30 days; 2018: t 3.13, mean +3.16%, 283 closed + 20 open, positive years 3, gate closed on 0 days; 2019: t 2.48, mean +2.75%, 247 closed + 20 open, positive years 3, gate closed on 0 days; 2020: t 5.49, mean +4.23%, 281 closed + 20 open, positive years 3, gate closed on 0 days; 2021: t 11.62, mean +5.88%, 365 closed + 16 open, positive years 4, gate closed on 0 days; 2022: t 5.16, mean +4.14%, 280 closed + 19 open, positive years 3, gate closed on 0 days; 2023: t 5.16, mean +4.14%, 280 closed + 19 open, positive years 3, gate closed on 0 days; 2024: t 20.39, mean +6.33%, 321 closed + 5 open, positive years 3, gate closed on 0 days; 2025: t 11.57, mean +4.25%, 328 closed + 20 open, positive years 4, gate closed on 0 days. The smallest mean falls on the day of the smallest t, except in 2024, where the mean on that day was +6.35%. 2014 has 45 days without a state (fewer than 30 lots; the gate is open then)."
+  },
+  {
+   "question": "1c. The same on the expanding record, 2018 to 2025 (2014 to 2017 are the same as on the rolling one)",
+   "answer": "2018: t 3.27, mean +3.23%, 291 + 20; 2019: t 3.52, mean +3.37%, 291 + 20; 2020: t 7.96, mean +4.84%, 365 + 20; 2021: t 15.13, mean +6.21%, 478 + 16; 2022: t 11.77, mean +5.60%, 541 + 19; 2023: t 12.36, mean +5.69%, 541 + 19; 2024: t 31.71, mean +6.89%, 612 + 5; 2025: t 27.20, mean +5.98%, 754 + 20. Positive years are the same as in 1b."
+  },
+  {
+   "question": "1d. Which of the three conditions came closest to failing?",
+   "answer": "2014, 2015 and 2016: the year count failed on every judged day; t also failed on 215, 361 and 137 days, the mean on 114, 307 and 0. 2017: only the year count failed, on 30 days. 2018 to 2025: t came closest in every year, clearly in 2019, then 2018 (3.13); all other years were above 5. The mean can never be the closest, because t of 2.4 or more already needs a mean above 0. The year count stood at exactly 3, the minimum, on 520 of the 2,899 days, but it could not fail: from 2018 on, three of the four finished years were already positive on every 1 January, so the running year could not change it."
+  },
+  {
+   "question": "1e. Why did the gate not close in 2018 and 2022, when the price fell by three quarters?",
+   "answer": "The test counts lots, not dollars or price. The ladder sells a lot only at its target, so every closed lot is a win: 761 of 761, the smallest +1.3%. A fall shows up only in the open lots, and there are at most 20 of them, bought step by step on the way down. On the tightest day of 2018 the record held 283 closed lots at +7.6% on average and 20 open ones at -59%: together still +3.2% a lot. In 2022 it held 280 closed at +7.4% and 19 open at -44%: +4.1% a lot. The price would have had to fall a further 18% (2018) and 43% (2022) to close the gate. In 2015 the same 20 open lots, at -68%, stood against only 84 closed ones: -7.4% a lot, so the gate was closed. The gate therefore closes when the record is young or when old winners leave the window (2019), more than when the price falls. On the expanding record, in 2021 to 2025, not even a price of zero on the tightest day would have closed it."
+  },
+  {
+   "question": "2. Why does the live gate close where the reconstructed one does not? (from code and text only)",
+   "answer": "(1) The winners are frozen. The live record has 246 closed lots for ever; the reconstruction adds each new closed lot. (2) The 20 open lots never leave. A stored lot that would have reached its target stays open in the record and is marked down again at the next fall; in the reconstruction it becomes a win. New lots bought lower down are not added either. (3) The record was stored when the ladder was full, 20 open lots, its worst state. The reconstruction held 9 open lots on average and 20 on only 258 of the 2,899 days. (4) So the live gate is a function of price alone. Under one fixed price it is closed, and it stays closed as long as the price stays there, whatever the ladder earns meanwhile. (5) The live record starts flat on 2022-01-01, just before a long fall, and holds no earlier winners. The reconstruction runs from 2014 and enters 2018 and 2022 with hundreds of winners. (6) The live gate looks at every price, so a short dip inside a day can close it. The reconstruction looks once a day, at the close, one day late. (7) Without a price, or when r3.json cannot be read, registry.recheck answers passed False, which closes the gate. The reconstruction has no such state. The stored year list never closes it: it is fixed and it passed. In the other direction, the 2% branch opens the live gate (passed None) when the price stands more than 2% above the cost of the cheapest stored lot; the reconstruction leaves that branch out. The 0 closed days therefore say nothing about how often the live gate closes."
+  },
+  {
+   "question": "3. Remarks on the registration, none moves a number",
+   "answer": "Section 7 says the anchor is the highest close 'since the ladder was last flat'. The frozen ladder never resets its anchor, and element 6 speaks of a 'stale anchor'; I used the frozen form, as the batch does. A level 'at or above the market' can be read against the last close or against the ask; no order of the reference ladder or of the 1,000, 250, 85 USD and 0.25% fee ladders ever lay between the two."
+  }
+ ],
+ "wording_faults": [
+  "HV1 time-weighted: '+7.52, interval +3.65 to +11.39, not centred'. It is the only HV1 line that lies clearly above zero, and a reader will take it for skill. The day's mean exposure already contains the buys made during that day's fall and the sales made during its rise, so a ladder beats this twin without any skill. The bar-level twin, which has no such effect, gives -0.31. The file should say so. (This is reasoning; L2.C measured no zero-skill mean for it.)",
+  "HV2-buy and HV2-soft: '+0.00 points a year' reads as 'the gate costs nothing'. It means 'not measured': with the gate always open the ladders are the same ladder. The file should say this in its first HV2 line, together with three facts it leaves out: the reconstructed gate was closed on 1,081 days of 2014 to 2017, it came within 0.08 of closing in 2019, and the live gate works differently and can close. 'An approximation and not the live gate' stands only far down, in the flags line.",
+  "HV1 account: '-14.03 points a year, nominal interval -27.46 to -0.59' reads as proof that the sleeve loses money. The comparison is not matched for exposure: the sleeve holds about 36% in BTC on average, and the core has its own results. The file does not print that the largest fall was smaller with the sleeve (S1i -48.6% against -65.5%, S2 -23.4% against -25.7%). It only points to a CSV.",
+  "HV1 hold: '-23.37 points a year' is the average daily difference times 365, not a difference of yearly growth. The growth rates differ by much less: S1i 25.6% against 35.2%, S2 14.0% against 18.6%, with a largest fall of about half of hold's. The file should name the unit once, at the top, for every 'points a year'.",
+  "HV1 headline: '+1.18' without the years. 2021 alone gives +12.61 and 2020 gives -7.14; without 2021 the mean is -0.47. The years stand only in HV_years.csv.",
+  "HV1 size-corrected interval '-15.91 to +5.84', 'quote this one first': the low end is not something the data show. It comes from a factor of 5.72 that was measured in a group of synthetic worlds where only 58 of 2,000 had any test, because the ladder hardly traded there. The real ladder differs from its twin on 631 days. L2.C's own (not registered) reading for worlds with at least 30 such days has a factor of 1.24 on that side. The registered number is right, but it needs one sentence of explanation. The 85 USD line uses another factor, so its interval looks narrower although its standard error is about the same.",
+  "HV2 at 85 USD: '+0.24' and '+0.22' beside 'the gate never closes in a window' looks like a contradiction. The gate's closed days of 2014 to 2017 left the two accounts with slightly different values at the start of 2018. After that the lot-count rule sends them on different paths (S2: BTC share 37% against 15%). It is chance history, not the effect of the gate in the window.",
+  "HV2 at 250 USD: the narrow interval '-0.04 to +0.02' rests on 2 days that matter in S1i and none in S2. HV-a's words 'fewer than 30 days that matter' are missing.",
+  "The third line says 'where it is missing L2.C has no factor for the series'. For the two main HV2 lines this is not the reason: L2.C has factors, but the two series do not differ. The same lines still print the factors' source and a 'without skill it would be' range, which mean nothing for a series that is zero every day.",
+  "Not said: the size factors were measured at the 0.05% fill, from 2018 on, on the rolling record. The lines for the other fills, for the start in 2020, for the same-bar form and for the expanding record borrow them. BATCHES_OWNER_SESSION.md says that the results document will carry this remark.",
+  "The unit 'points a year at the sleeve' is not translated: one point is 5 USD a year on the 500 USD sleeve. The account line uses another base, the whole 1,000 USD.",
+  "'the half-spread of the taker branch is measured on 100% of the bars from 2024-09-30 on': it is 99.8% (278 of 125,281 bars have no fresh quote). Rounding, without effect.",
+  "'the other centred series borrow the mean for the yearly choice too': true as a rule, but the yearly choice was 1, 2, 1 every January from 2015 on, so in the scored years nothing is borrowed on this point. It is also why the k121 line repeats HV1; the file does not say so.",
+  "Words an owner cannot read: kappa, PW cell, MDE80, fixed-b, 1/n floor, 'S-P', 'exposure component'."
+ ],
+ "not_checked": [
+  "L2's factors, zero-skill means and power numbers themselves. I took them as given and checked only that the table copies them correctly (29 of 29 centres, all intervals). The sentences on L2's power (0.000, 0.005, '15% to 100% of the worlds have a test', MDE80) are not recomputed.",
+  "The V7ns core was not written again. I ran the library's engine and, as a second path, the frozen engine without any hook; both agree. The frozen harvest_walk, meta_gate and features were called, not rewritten.",
+  "The account rows 'capped at its size every 1 January'.",
+  "The fixed-fraction line (1.4, 10.4, 2.8, 17.6 CAGR points): copied from an earlier report, not checked.",
+  "HV_provenance.csv and arms.csv, the register's lines, the seen bar and the lot tables of the fill-rule ladders. TF0's proxy verdict was not checked. For MV0 I only saw that the smallest 30-day volatility of 2018 to 2025 (0.91% a day) is far above what the 0.5% floor needs to decide.",
+  "The live gate on real prices, as asked. registry.py's own text gives results from the sealed year; I do not repeat them.",
+  "Nothing after the close of 2025-12-08 was used: the cached file was cut and asserted right after loading, and minutes and quotes were read only up to 2025-12-08. Opening the price store read-only updated the time stamp of its helper file btc.sqlite-shm; the store itself is unchanged. No other file of the project was touched.",
+  "The second reader's mine.py was read, but not used or run. I had also read the batch's code and lib_engine's ladder before I wrote mine, so my code is separate, but it was not written blind."
+ ]
+}

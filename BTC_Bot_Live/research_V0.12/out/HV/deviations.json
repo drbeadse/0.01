@@ -1,0 +1,12 @@
+[
+ {
+  "id": "D-V12-HV-1",
+  "what": "HV1 time-weighted, HV1 gated and HV1 fee 0.25% are printed without a zero-skill mean",
+  "why": "section 7 centres every harvest series on the zero-skill mean of its fill rule; L2.C measured none for these series, and no other mean may stand in for it. They are readings and readouts and enter no rule"
+ },
+ {
+  "id": "D-V12-HV-2",
+  "what": "the HV2 readings on the expanding record are centred on the zero-skill mean of the primary construction",
+  "why": "L2.C measured no mean of their own. That mean, the registered centre of the primary ladder too, comes from worlds with imposed gate states, k, m, widen fixed at 1, 2, 1, the meta gate open and unlimited volume (section 7), so not from the yearly choice, the meta gate or the volume cap of the real ladders"
+ }
+]

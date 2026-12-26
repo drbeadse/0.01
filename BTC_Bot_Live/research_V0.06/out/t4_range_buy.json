@@ -1,0 +1,54 @@
+{
+ "what": "V7 ספוטי (בלי ריבית ובלי שורט), קניית טווח מלאה / רבע / בלי, בקוד הקפוא על הדקות האמיתיות",
+ "bar": "MDD וגם CVaR נמוכים מהמלא, ו-CAGR לא יותר מנקודה מתחתיו, בשתי התקופות",
+ "before": {
+  "full": {
+   "n": 3634,
+   "cagr_pct": 80.97,
+   "mdd_pct": -59.03,
+   "cvar5_pct": -6.358,
+   "vol_pct": 51.86
+  },
+  "quarter": {
+   "n": 3634,
+   "cagr_pct": 82.22,
+   "mdd_pct": -50.91,
+   "cvar5_pct": -5.629,
+   "vol_pct": 47.1
+  },
+  "none": {
+   "n": 3634,
+   "cagr_pct": 82.13,
+   "mdd_pct": -49.54,
+   "cvar5_pct": -5.469,
+   "vol_pct": 46.16
+  }
+ },
+ "vault": {
+  "full": {
+   "n": 363,
+   "cagr_pct": -6.79,
+   "mdd_pct": -32.84,
+   "cvar5_pct": -3.902,
+   "vol_pct": 32.45
+  },
+  "quarter": {
+   "n": 363,
+   "cagr_pct": -1.23,
+   "mdd_pct": -21.99,
+   "cvar5_pct": -2.411,
+   "vol_pct": 20.06
+  },
+  "none": {
+   "n": 363,
+   "cagr_pct": -0.26,
+   "mdd_pct": -18.7,
+   "cvar5_pct": -2.215,
+   "vol_pct": 18.98
+  }
+ },
+ "passed": {
+  "quarter": true,
+  "none": true
+ }
+}

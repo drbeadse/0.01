@@ -1,0 +1,7 @@
+16:45:47 D10 run start; arms ['D10.3'] ; PREREG 2b8d6648194dc2bf ; guards_ref_d10 d10c92828192cb2f
+16:45:47 registered {'D10.3': 'f712f6ff8eee920b'} rerun after code error, D-D10-15
+16:45:55 D10.3 85.0 done
+16:45:57 D10.3 250.0 done
+16:45:59 D10.3 1000.0 done
+16:45:59 D10.3 done 12 s
+16:45:59 D10 run end 12 s; PREREG 2b8d6648194dc2bf

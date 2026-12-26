@@ -1,0 +1,71 @@
+ESTIMATES THAT DECIDE NOTHING: HV1, HV2-buy, HV2-soft. No pass, no fail, no proposal to the owner, no forward record.
+L2's power gate gives each of them less than 0.5 power at 2 points a year, so none was run as a test; each number below is a mean with its interval, once.
+'Nominal': the interval of the fixed-b t as if it had its textbook size. 'Size-corrected': from the null quantiles of L2.C (HV1 90%; HV2 95%, HV-a); quote this one first. Where it is missing L2.C has no factor for the series
+MV1 is not run: MV0 found that the 0.5% floor never decides at the 0% fee; its five keys were registered and archived there
+HV1: ESTIMATE ONLY, no power (L2 power gate). The ladder's own trading beyond its exposure-matched twin: +1.18 points a year, nominal 90% interval -1.81 to +4.16, size-corrected 90% interval -15.91 to +5.84 at the sleeve (1,000 USD account, 0% fee and 2 bp a side)
+  without skill it would be -0.54 to -0.40; S1i +2.08, S2 +0.26; days that matter S1i 297, S2 321
+  size-corrected interval from out/L2C.json (matched_statistics), registered: low side kappa 1.562 (PW cell 5, 1956 worlds), high side kappa 5.719 (PW cell 8, 58 worlds)
+  the seen bar would have been t 8.22 (3.8 and 4.27 at the 1/n floor beside) times kappa 1.562, low side; MDE80 not reached on the grid
+  L2's power at 2 points a year is 0.000 (0.5 is needed): 15% to 100% of the worlds of a cell have a test, and the power among them is 0.00 to 0.45
+HV2-buy: ESTIMATE ONLY, not applicable: the reconstructed gate never closes in S1i or S2. 'buy' beyond 'gated', net of exposure: +0.00 points a year, no interval (no variation) at the sleeve (1,000 USD account, 0% fee and 2 bp a side)
+  without skill it would be -0.15 to -0.01; S1i +0.00, S2 +0.00; days that matter S1i 0, S2 0
+  size-corrected interval from out/L2C.json (matched_statistics), HV-a: low side kappa 1.541 (PW cell 5, gate closed 50% in episodes of 60 days, 1970 worlds), high side kappa 1.473 (PW cell 8, gate closed 50% in episodes of 60 days, 148 worlds); the reconstructed gate was closed on 0% of the days of S1i (0 of 1461) and 0% of the days of S2 (0 of 1438); L2's worlds: 10%, 25%, 50%; outside their range in S1i and S2
+  the estimate lies on no side: the two series do not differ
+  L2's power at 2 points a year is 0.000 (0.5 is needed): 13% to 90% of the worlds of a cell have a test in the worst gate state, and the power among them is 0.00 to 0.00; with at least 30 days that matter in each window (HV-a) it is 0.000
+HV2-soft: ESTIMATE ONLY, not applicable: the reconstructed gate never closes in S1i or S2. 'soft' beyond 'gated', net of exposure: +0.00 points a year, no interval (no variation) at the sleeve (1,000 USD account, 0% fee and 2 bp a side)
+  without skill it would be +0.00 to +0.06; S1i +0.00, S2 +0.00; days that matter S1i 0, S2 0
+  size-corrected interval from out/L2C.json (matched_statistics), HV-a: low side kappa 1.433 (PW cell 4, gate closed 50% in episodes of 60 days, 1974 worlds), high side kappa 1.204 (PW cell 10, gate closed 50% in episodes of 14 days, 343 worlds); the reconstructed gate was closed on 0% of the days of S1i (0 of 1461) and 0% of the days of S2 (0 of 1438); L2's worlds: 10%, 25%, 50%; outside their range in S1i and S2
+  the estimate lies on no side: the two series do not differ
+  L2's power at 2 points a year is 0.000 (0.5 is needed): 11% to 88% of the worlds of a cell have a test in the worst gate state, and the power among them is 0.00 to 0.00; with at least 30 days that matter in each window (HV-a) it is 0.005
+HV1 fill 0.05% from 2020 (beside): +1.09 points a year, nominal 90% interval -2.64 to +4.81, size-corrected 90% interval -20.22 to +6.91; without skill -0.54 to -0.40
+HV1 fill 0.10% from 2018 (beside): +1.18 points a year, nominal 90% interval -1.74 to +4.09, size-corrected 90% interval -15.51 to +5.73; without skill -0.68 to -0.53
+HV1 fill 0.10% from 2020 (beside): +1.06 points a year, nominal 90% interval -2.60 to +4.73, size-corrected 90% interval -19.90 to +6.79; without skill -0.68 to -0.53
+HV1 fill 0.15% from 2018 (beside): +1.00 points a year, nominal 90% interval -1.96 to +3.96, size-corrected 90% interval -15.95 to +5.63; without skill -0.82 to -0.66
+HV1 fill 0.15% from 2020 (beside): +0.71 points a year, nominal 90% interval -2.98 to +4.40, size-corrected 90% interval -20.42 to +6.48; without skill -0.82 to -0.66
+HV1 fill 1bp from 2018 (beside): +1.31 points a year, nominal 90% interval -1.71 to +4.33, size-corrected 90% interval -15.96 to +6.03; without skill -0.43 to -0.29
+HV1 fill 1bp from 2020 (beside): +1.22 points a year, nominal 90% interval -2.56 to +5.00, size-corrected 90% interval -20.41 to +7.13; without skill -0.43 to -0.29
+HV1 time-weighted (beside): +7.52 points a year, nominal 90% interval +3.65 to +11.39, no size-corrected one; not centred
+HV1 bar twin (beside): -0.31 points a year, nominal 90% interval -1.10 to +0.47, size-corrected 90% interval -15.62 to +3.86; without skill -0.54 to -0.40
+HV1 gated (beside): +1.18 points a year, nominal 90% interval -1.81 to +4.16, no size-corrected one; not centred
+HV1 k121 (beside): +1.18 points a year, nominal 90% interval -1.81 to +4.16, size-corrected 90% interval -15.91 to +5.84; without skill -0.54 to -0.40
+HV1 same bar (beside): +0.07 points a year, nominal 90% interval -3.43 to +3.57, size-corrected 90% interval -19.95 to +5.54; without skill -0.54 to -0.40
+HV1 85 USD (beside): +2.18 points a year, nominal 90% interval -0.71 to +5.06, size-corrected 90% interval -3.97 to +6.66; without skill -0.49 to -0.35; N S1i 7 to 20 lots, median 16; N S2 17 to 20 lots, median 20
+HV1 250 USD (beside): +1.18 points a year, nominal 90% interval -1.81 to +4.16, size-corrected 90% interval -8.23 to +5.87; without skill -0.52 to -0.38; N S1i 17 to 20 lots, median 20; N S2 20 to 20 lots, median 20
+HV1 fee 0.25% (beside): -0.49 points a year, nominal 90% interval -3.32 to +2.35, no size-corrected one; not centred
+HV1 hold (beside): -23.37 points a year, nominal 90% interval -63.20 to +16.46, no size-corrected one; not centred
+HV2-buy raw (beside): +0.00 points a year, no interval (no variation); not centred; exposure component +0.00; the gate never closes in a window
+HV2-buy expanding (beside): +0.00 points a year, no interval (no variation); without skill -0.15 to -0.01; the gate never closes in a window
+HV2-buy bar twin (beside): +0.00 points a year, no interval (no variation); without skill -0.15 to -0.02; the gate never closes in a window
+HV2-buy fill 0.10% (beside): +0.00 points a year, no interval (no variation); without skill -0.19 to -0.01; the gate never closes in a window
+HV2-buy fill 0.15% (beside): +0.00 points a year, no interval (no variation); without skill -0.23 to -0.02; the gate never closes in a window
+HV2-buy fill 1bp (beside): +0.00 points a year, no interval (no variation); without skill -0.12 to -0.01; the gate never closes in a window
+HV2-buy 85 USD (beside): +0.24 points a year, nominal 90% interval -0.26 to +0.73, size-corrected 95% interval -0.58 to +1.05; without skill -0.15 to -0.01; N S1i 7 to 20 lots, median 16; N S2 17 to 20 lots, median 20; the gate never closes in a window
+HV2-buy 250 USD (beside): -0.01 points a year, nominal 90% interval -0.03 to +0.01, size-corrected 95% interval -0.04 to +0.02; without skill -0.16 to -0.01; N S1i 17 to 20 lots, median 20; N S2 20 to 20 lots, median 20; the gate never closes in a window
+HV2-soft raw (beside): +0.00 points a year, no interval (no variation); not centred; exposure component +0.00; the gate never closes in a window
+HV2-soft expanding (beside): +0.00 points a year, no interval (no variation); without skill +0.00 to +0.06; the gate never closes in a window
+HV2-soft bar twin (beside): +0.00 points a year, no interval (no variation); without skill +0.01 to +0.06; the gate never closes in a window
+HV2-soft fill 0.10% (beside): +0.00 points a year, no interval (no variation); without skill +0.01 to +0.08; the gate never closes in a window
+HV2-soft fill 0.15% (beside): +0.00 points a year, no interval (no variation); without skill +0.01 to +0.09; the gate never closes in a window
+HV2-soft fill 1bp (beside): +0.00 points a year, no interval (no variation); without skill +0.00 to +0.06; the gate never closes in a window
+HV2-soft 85 USD (beside): +0.22 points a year, nominal 90% interval -0.26 to +0.71, size-corrected 95% interval -0.50 to +1.02; without skill -0.10 to +0.00; N S1i 7 to 20 lots, median 16; N S2 17 to 20 lots, median 20; the gate never closes in a window
+HV2-soft 250 USD (beside): -0.01 points a year, nominal 90% interval -0.03 to +0.01, size-corrected 95% interval -0.04 to +0.02; without skill -0.07 to +0.02; N S1i 16 to 20 lots, median 20; N S2 20 to 20 lots, median 20; the gate never closes in a window
+HV1 specification curve (beside; four fill rules, from 2018 and from 2020): 0 of 8 cells lie below their own most negative zero-skill mean
+HV1 account (descriptive): V7ns with 500 USD and the sleeve with 500 USD less V7ns with 1,000 USD, both at hour 0 (no 24-hour band, 2.2): -14.03 points a year of the account, nominal 90% interval -27.46 to -0.59; risk per window in HV1_account.csv beside the fixed-fraction line: holding 85% of V7ns costs 1.4 CAGR points in the central planning row and 10.4 in history; 75% costs 2.8 and 17.6
+HV2-buy episodes (descriptive): closed-gate episodes: 0, matched excess inside them +0.00 points of the sleeve in all, +0.00 up to the next episode
+HV2-buy skipped 1d (descriptive): no buy on a closed day
+HV2-buy skipped 1w (descriptive): no buy on a closed day
+HV2-buy skipped 1M (descriptive): no buy on a closed day
+HV2-buy skipped lot close (descriptive): no buy on a closed day
+HV2-soft episodes (descriptive): closed-gate episodes: 0, matched excess inside them +0.00 points of the sleeve in all, +0.00 up to the next episode
+HV2-soft skipped 1d (descriptive): no buy on a closed day
+HV2-soft skipped 1w (descriptive): no buy on a closed day
+HV2-soft skipped 1M (descriptive): no buy on a closed day
+HV2-soft skipped lot close (descriptive): no buy on a closed day
+HV2 gate flags (descriptive, an approximation and not the live gate): S1i closed on 0 of 1461 days, longest run 0, 0 buys skipped, open at its end, the 2% branch would have fired on 43% of days; S2 closed on 0 of 1438 days, longest run 0, 0 buys skipped, open at its end, the 2% branch would have fired on 36% of days
+S3 was not read: no arm of this batch is tested (L2's power gate), and S3 can only take a pass away. The last engine day of every step is 2025-12-08, the last bar closes 2025-12-09 00:00 UTC
+HV2 at the 0.25% fee: not computed. That cost rule is a part of a test, the arms are estimates, and 2.9 has no key for such a series
+The zero-skill means come from worlds with k, m, widen at 1, 2, 1, the meta gate open and unlimited volume (section 7). HV1 k121 has the k, m, widen of those worlds; the other centred series borrow the mean for the yearly choice too, and all of them for the meta gate and the volume cap
+Skipped buys: 1M is 30 days; a mark carries the buying cost alone
+The stage-0 floors behind every sleeve number: 0.3% at the 0% fee, 0.8% at the 0.25% fee
+Ladder data: k, m, widen each January and the meta gate from the frozen code; the half-spread of the taker branch is measured on 100% of the bars from 2024-09-30 on, else 2.2 bp; the reference ladder of the gate ran with 1,000 USD and closed 761 of 778 lots
+TF0 on Bitstamp's 5-minute bars in place of CEX.IO's: proxy validated

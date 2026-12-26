@@ -1,0 +1,27 @@
+[
+ {
+  "id": "D-V12-DX-PD-1",
+  "what": "the null is the real path with random signs for its 5-minute steps, not a simulated walk with sigma-hat and the intraday profile; the arcsine law and that walk are printed beside",
+  "why": "on driftless one-minute worlds the Gaussian walk with sigma-hat is rejected in every world (36 of 36: fat tails, a volatility that the forecast does not know), and the arcsine law in most windows (21 of 24) of the worlds whose minutes do not show the path between their open and close"
+ },
+ {
+  "id": "D-V12-DX-PD-2",
+  "what": "'departs' = time of the high and of the low as one curve, legs, both made: with random signs for steps of 5 minutes one of the 6 frames beyond the family-wise 95% limit in S1i and in S2, and also with steps of an hour one of the frames 2h to 1d beyond it in S1i and in S2; the frame need not be the same for the two sizes of a step; the limits come from the signed paths. The other readings, all points with high and low apart and the registered day-block band among them, are computed and printed",
+  "why": "the text gives no level and no rule for windows, frames and points; without any direction to trade on, a weak volatility that rises after falls within the day makes the reading with high and low apart depart in 17 of 40 synthetic worlds, minutes that lean to one side in 20 of 20, and the folded one in 0 of 40 and 0 of 20; a bounce of 3 bp to each side makes every reading from steps of 5 minutes depart (8 of 8) and the one from steps of an hour not (0 of 30), where the volatility changes from day to day only. The rule fails without any structure for a larger bounce (5 bp in both windows: 5 of 8), for one of 2 to 3 bp when the volatility also clusters within the day (3 bp: 8 of 8, 2.5 bp: 6 of 6, 2 bp: 2 of 8) and for a stronger volatility that rises after falls (worlds of the independent checks: a correlation of 0.3 between a minute's fall and the next shock of the volatility: 0 or 1 of 12, depending on the random signs; 0.4: 8 of 12; 0.5: 12 of 12, all three with a half-life of the volatility of 2.3 hours; with 35 minutes 0.3: 2 of 6, 0.5: 6 of 6; with 10 minutes 0.5: 3 of 3; from day to day only, 0.4: 0 of 31, 0.7: 0 of 10; within the day and from day to day, 0.15 and 0.3: 0 of 14, 0.3 and 0.5: 1 of 20, 0.5 and 0.7: 8 of 8). Fixed before the run"
+ },
+ {
+  "id": "D-V12-DX-PD-3",
+  "what": "a high or low that is printed again at the same price later in the candle counts half at its first and half at its last print; the share of high first by first prints alone is printed beside",
+  "why": "with first prints alone the grid of prices makes extremes look early: on driftless worlds with a grid of 0.6 bp the rule then called a departure in every world, with halves it does not"
+ },
+ {
+  "id": "D-V12-DX-PD-4",
+  "what": "one key that the plan of 2.9 does not list: 'DX-PD other readings' (the other forms of the rule for the label, the arcsine law and the Gaussian walk with sigma-hat, Roll's estimate of the bounce between bid and ask, the two yardsticks of D-V12-DX-PD-5)",
+  "why": "other readings of the text are printed and therefore counted (G8); the family is descriptive and has no bar, so nothing else moves"
+ },
+ {
+  "id": "D-V12-DX-PD-5",
+  "what": "two numbers per window that the text does not name, yardsticks for a volatility that rises after falls within the day: the Pearson correlation of sign(r_h) x sqrt(|r_h|) with log RV(h+1) - log RV(h), the change, and with log RV(h+1), the level, both over the same pairs of UTC hours h, h+1 of the window; r_h the log return of the hour, RV the sum of the squares of its twelve 5-minute log returns (plus 1e-14 inside the log); an hour with RV 0 or with a minute that the store does not hold is left out with its pairs; the number of pairs is printed. They are the forms in which the independent checks measured their synthetic worlds (5-minute returns, not the 1-minute returns of the first decision's first wording). They decide nothing and change no rule and no label",
+  "why": "without them a departure of DX-PD alone cannot be read: such a volatility makes the rule depart without any structure. The change alone is not enough: when the rise fades within the hour it is in the variance of the same hour already, and the change reads near zero or positive although the rule departs; the level kept its sign in the synthetic worlds of all four half-lives measured (10 minutes to 11.5 hours). Fixed by the owner's session on 2026-12-25, the change at 01:32 UTC and the level at 04:23 UTC, before any reading of the real series"
+ }
+]

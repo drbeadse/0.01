@@ -1,0 +1,17 @@
+{
+ "passed": true,
+ "decides": false,
+ "estimates": [
+  "HV1",
+  "HV2-buy",
+  "HV2-soft"
+ ],
+ "s3_read_for": [],
+ "outcomes": {
+  "HV1": "Estimate only",
+  "HV2-buy": "Not applicable",
+  "HV2-soft": "Not applicable"
+ },
+ "proposals": [],
+ "mv1": "not run: the policy does not bind"
+}

@@ -1,0 +1,5599 @@
+{
+ "batch": "D13",
+ "prereg_sha256": "2b8d6648194dc2bf426b6c7e5560f0d8142e74295a259796afcba876a28014ab",
+ "keys": {
+  "D13.1": "b533f8d8a994e15005656f3eebeeb3a00549e71af457597f21327beec6a801d7",
+  "D13.2": "6d702683dbcb56ee56f6ac7da1d46d3654445113e92df7f21dca6cf1c355f464",
+  "D13.3": "e942a5646db25ab548958d681056e15108acd27ff4b5fa64bdf5586f32b96197",
+  "D13.4": "fad21623092fb9d7a49f85bcf6e4f4a85e06d7ddd469e4babd8e75eb0d63e2a0"
+ },
+ "started": "2026-12-16 18:11:44",
+ "entries": {
+  "D13.4": {
+   "samples": {
+    "backfilled": {
+     "rows": 1127,
+     "first": "2018-01-01",
+     "last": "2021-01-31"
+    },
+    "first": {
+     "rows": 1910,
+     "first": "2021-03-01",
+     "last": "2026-05-23"
+    }
+   },
+   "completion": {
+    "backfilled_completion_months": [
+     "2021-02"
+    ],
+    "first_lag_days_max": 5.932986,
+    "first_lag_days_median": 1.17169
+   },
+   "tests": [
+    {
+     "name": "CapMVRVCur",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.279236,
+     "p": 3.558965315268721e-49,
+     "p_eff_ref": 2.2254336491437056e-49,
+     "share_beyond_1_99_ref": 0.018325,
+     "median_backfilled": 1.561847,
+     "median_first": 1.841094
+    },
+    {
+     "name": "CapMVRVCur",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.137738,
+     "p": 6.328337614737608e-12,
+     "p_eff_ref": 0.7250230440525963,
+     "share_beyond_1_99_ref": 0.0,
+     "median_backfilled": 0.014566,
+     "median_first": -0.013458
+    },
+    {
+     "name": "AdrActCnt",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.226684,
+     "p": 2.0435268593285084e-32,
+     "p_eff_ref": 1.6910947132963855e-32,
+     "share_beyond_1_99_ref": 0.009424,
+     "median_backfilled": 740918.0,
+     "median_first": 844899.5
+    },
+    {
+     "name": "AdrActCnt",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.074685,
+     "p": 0.0008223377308044001,
+     "p_eff_ref": 0.9983654309608949,
+     "share_beyond_1_99_ref": 0.004787,
+     "median_backfilled": 0.005162,
+     "median_first": -0.004949
+    },
+    {
+     "name": "HashRate",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.89591,
+     "p": 0.0,
+     "p_eff_ref": 0.0,
+     "share_beyond_1_99_ref": 0.902618,
+     "median_backfilled": 66020895.935346,
+     "median_first": 436868920.709677
+    },
+    {
+     "name": "HashRate",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.105021,
+     "p": 4.1228598503714455e-07,
+     "p_eff_ref": 0.9386150760204033,
+     "share_beyond_1_99_ref": 0.019149,
+     "median_backfilled": 0.063245,
+     "median_first": 0.035927
+    },
+    {
+     "name": "TxTfrCnt",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.509871,
+     "p": 1.4049278687071067e-168,
+     "p_eff_ref": 1.8883595334851761e-171,
+     "share_beyond_1_99_ref": 0.220942,
+     "median_backfilled": 681037.0,
+     "median_first": 863507.0
+    },
+    {
+     "name": "TxTfrCnt",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.038075,
+     "p": 0.25929459198760685,
+     "p_eff_ref": 0.9999999999982688,
+     "share_beyond_1_99_ref": 0.031915,
+     "median_backfilled": 0.014368,
+     "median_first": 0.007343
+    },
+    {
+     "name": "FlowInExNtv",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.206789,
+     "p": 5.1641152672913434e-27,
+     "p_eff_ref": 4.559114334664415e-27,
+     "share_beyond_1_99_ref": 0.036649,
+     "median_backfilled": 31946.367528,
+     "median_first": 26270.899012
+    },
+    {
+     "name": "FlowInExNtv",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.028923,
+     "p": 0.5949060910679039,
+     "p_eff_ref": 1.0,
+     "share_beyond_1_99_ref": 0.027128,
+     "median_backfilled": 0.010286,
+     "median_first": -0.007693
+    },
+    {
+     "name": "FlowOutExNtv",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 0.177584,
+     "p": 5.2696098485423377e-20,
+     "p_eff_ref": 4.9672992078330983e-20,
+     "share_beyond_1_99_ref": 0.033508,
+     "median_backfilled": 31473.083316,
+     "median_first": 26249.792544
+    },
+    {
+     "name": "FlowOutExNtv",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.025165,
+     "p": 0.7600331395776431,
+     "p_eff_ref": 1.0,
+     "share_beyond_1_99_ref": 0.025532,
+     "median_backfilled": 0.032678,
+     "median_first": 0.007578
+    },
+    {
+     "name": "SplyCur",
+     "kind": "level",
+     "n_backfilled": 1127,
+     "n_first": 1910,
+     "ks": 1.0,
+     "p": 0.0,
+     "p_eff_ref": 0.0,
+     "share_beyond_1_99_ref": 1.0,
+     "median_backfilled": 17824867.323315,
+     "median_first": 19511383.658673
+    },
+    {
+     "name": "SplyCur",
+     "kind": "change30_log",
+     "n_backfilled": 1097,
+     "n_first": 1880,
+     "ks": 0.843579,
+     "p": 0.0,
+     "p_eff_ref": 6.452745604215964e-19,
+     "share_beyond_1_99_ref": 0.446277,
+     "median_backfilled": 0.003112,
+     "median_first": 0.001392
+    },
+    {
+     "name": "ex_flow (7-day net flow / supply)",
+     "kind": "feature7",
+     "n_backfilled": 1121,
+     "n_first": 1904,
+     "ks": 0.172056,
+     "p": 1.0192630765073005e-18,
+     "p_eff_ref": 0.004387645017307986,
+     "share_beyond_1_99_ref": 0.026786,
+     "median_backfilled": 0.000219,
+     "median_first": -6.6e-05
+    }
+   ],
+   "flagged": [
+    "CapMVRVCur",
+    "AdrActCnt",
+    "HashRate",
+    "SplyCur",
+    "ex_flow (7-day net flow / supply)"
+   ],
+   "rule": "a column with KS p < 0.01 on its 30-day changes (or the 7-day net-flow feature) is flagged; B8.1 and any V7ns ex_flow analysis report the 2021-03+ subsample beside the full one",
+   "secs": 0.2
+  },
+  "D13.1": {
+   "venues": {
+    "bitstamp": [
+     {
+      "year": 2014,
+      "start": "2014-01-01",
+      "end": "2014-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": -0.443586,
+       "omega": 0.008829,
+       "alpha": 0.001853,
+       "gamma": -0.101368,
+       "beta": 0.99732,
+       "se": 0.033597,
+       "z": -3.017207,
+       "p": 0.002551,
+       "ll": -990.796118,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 36,
+       "n_admissible": 168,
+       "n_reach_best": 1,
+       "score_max": 1.7e-05,
+       "lyapunov": -0.00316,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        8.506386,
+        -1.115347,
+        1.688936,
+        0.268014,
+        0.156851
+       ],
+       "est": -2.804283,
+       "se_fb": 0.729398,
+       "t_fb": -3.844652,
+       "se_nw": 0.979393,
+       "t_nw": -2.863288,
+       "cv_fb": 2.260568,
+       "p_nw": 0.004193,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.164545,
+       "lo": -0.303114,
+       "hi": 0.006736,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.282849,
+       "hi_one": -0.023651
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2015,
+      "start": "2015-01-01",
+      "end": "2015-12-31",
+      "n_days": 362,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 361,
+       "mu": 0.054268,
+       "omega": 0.140813,
+       "alpha": 0.28782,
+       "gamma": -0.036423,
+       "beta": 0.949739,
+       "se": 0.053447,
+       "z": -0.681478,
+       "p": 0.495569,
+       "ll": -916.286733,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 90,
+       "n_admissible": 113,
+       "n_reach_best": 84,
+       "score_max": 2e-06,
+       "lyapunov": -0.176159,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": -8311.110634,
+       "nonadmissible_best_gamma": -1.0,
+       "nonadmissible_best_beta": 0.999,
+       "nonadmissible_best_lyapunov": -0.001151
+      },
+      "shar": {
+       "n": 360,
+       "beta": [
+        9.132201,
+        0.602653,
+        0.394718,
+        -0.031169,
+        0.158648
+       ],
+       "est": 0.207936,
+       "se_fb": 1.102548,
+       "t_fb": 0.188596,
+       "se_nw": 1.090665,
+       "t_nw": 0.190651,
+       "cv_fb": 2.260568,
+       "p_nw": 0.848799,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 359,
+       "est": 0.098199,
+       "lo": -0.016105,
+       "hi": 0.245097,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": 0.003527,
+       "hi_one": 0.219805
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "n_inverted_sig_one_sided_ref": 1
+     },
+     {
+      "year": 2016,
+      "start": "2016-01-01",
+      "end": "2016-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 366,
+       "mu": 0.318977,
+       "omega": 0.222704,
+       "alpha": 0.434438,
+       "gamma": 0.022556,
+       "beta": 0.908103,
+       "se": 0.093452,
+       "z": 0.241367,
+       "p": 0.809271,
+       "ll": -806.652855,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 61,
+       "n_admissible": 143,
+       "n_reach_best": 124,
+       "score_max": 0.0,
+       "lyapunov": -0.284758,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.065678,
+        1.172337,
+        -0.17894,
+        0.136287,
+        0.203571
+       ],
+       "est": 1.351278,
+       "se_fb": 1.048337,
+       "t_fb": 1.288973,
+       "se_nw": 1.083922,
+       "t_nw": 1.246655,
+       "cv_fb": 2.260568,
+       "p_nw": 0.212524,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.090327,
+       "lo": -0.018555,
+       "hi": 0.211498,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.00113,
+       "hi_one": 0.192736
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 3,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2017,
+      "start": "2017-01-01",
+      "end": "2017-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": 0.750862,
+       "omega": 0.238485,
+       "alpha": 0.356791,
+       "gamma": -0.021982,
+       "beta": 0.929657,
+       "se": 0.054155,
+       "z": -0.405916,
+       "p": 0.684804,
+       "ll": -1066.950109,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 56,
+       "n_admissible": 147,
+       "n_reach_best": 122,
+       "score_max": 3e-06,
+       "lyapunov": -0.239651,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": -9065.711825,
+       "nonadmissible_best_gamma": 1.0,
+       "nonadmissible_best_beta": 0.999,
+       "nonadmissible_best_lyapunov": -0.000409
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        11.524969,
+        0.795528,
+        -0.064198,
+        0.054098,
+        0.344778
+       ],
+       "est": 0.859726,
+       "se_fb": 0.716521,
+       "t_fb": 1.199861,
+       "se_nw": 0.697661,
+       "t_nw": 1.232297,
+       "cv_fb": 2.260568,
+       "p_nw": 0.217838,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.122437,
+       "lo": 0.023006,
+       "hi": 0.212435,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": 0.041541,
+       "hi_one": 0.199397
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 2,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "n_inverted_sig_one_sided_ref": 1
+     },
+     {
+      "year": 2018,
+      "start": "2018-01-01",
+      "end": "2018-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": -0.468663,
+       "omega": 0.037394,
+       "alpha": 0.000687,
+       "gamma": -0.109445,
+       "beta": 0.98663,
+       "se": 0.037536,
+       "z": -2.915741,
+       "p": 0.003548,
+       "ll": -1032.571411,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 56,
+       "n_admissible": 148,
+       "n_reach_best": 2,
+       "score_max": 0.00055,
+       "lyapunov": -0.014931,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.832262,
+        -0.312464,
+        1.613094,
+        0.0924,
+        0.174821
+       ],
+       "est": -1.925557,
+       "se_fb": 0.7335,
+       "t_fb": -2.625164,
+       "se_nw": 0.763549,
+       "t_nw": -2.52185,
+       "cv_fb": 2.260568,
+       "p_nw": 0.011674,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.047111,
+       "lo": -0.133707,
+       "hi": 0.03799,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.118726,
+       "hi_one": 0.022395
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2019,
+      "start": "2019-01-01",
+      "end": "2019-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": 0.089531,
+       "omega": 0.770279,
+       "alpha": 0.323608,
+       "gamma": -0.000562,
+       "beta": 0.709528,
+       "se": 0.09398,
+       "z": -0.005979,
+       "p": 0.99523,
+       "ll": -975.275174,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.000121,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 48,
+       "n_admissible": 156,
+       "n_reach_best": 72,
+       "score_max": 0.034269,
+       "lyapunov": -0.533486,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        4.786414,
+        0.407671,
+        0.060586,
+        0.407197,
+        0.046637
+       ],
+       "est": 0.347085,
+       "se_fb": 0.436427,
+       "t_fb": 0.795287,
+       "se_nw": 0.428838,
+       "t_nw": 0.809361,
+       "cv_fb": 2.260568,
+       "p_nw": 0.418308,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.061039,
+       "lo": -0.031037,
+       "hi": 0.146988,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.017438,
+       "hi_one": 0.131622
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2020,
+      "start": "2020-01-01",
+      "end": "2020-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 366,
+       "mu": 0.409066,
+       "omega": 0.189833,
+       "alpha": 0.082056,
+       "gamma": -0.181784,
+       "beta": 0.933106,
+       "se": 0.123388,
+       "z": -1.473263,
+       "p": 0.14068,
+       "ll": -1010.550774,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 34,
+       "n_admissible": 170,
+       "n_reach_best": 98,
+       "score_max": 0.0,
+       "lyapunov": -0.101465,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.257219,
+        -2.549511,
+        3.561494,
+        0.091782,
+        0.124928
+       ],
+       "est": -6.111005,
+       "se_fb": 1.543222,
+       "t_fb": -3.9599,
+       "se_nw": 1.620185,
+       "t_nw": -3.771794,
+       "cv_fb": 2.260568,
+       "p_nw": 0.000162,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.043366,
+       "lo": -0.090201,
+       "hi": 0.239428,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.071886,
+       "hi_one": 0.219364
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2021,
+      "start": "2021-01-01",
+      "end": "2021-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": 0.101542,
+       "omega": 0.08849,
+       "alpha": 0.065863,
+       "gamma": -0.045482,
+       "beta": 0.969386,
+       "se": 0.02841,
+       "z": -1.600892,
+       "p": 0.109401,
+       "ll": -1039.058906,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 40,
+       "n_admissible": 164,
+       "n_reach_best": 49,
+       "score_max": 0.0,
+       "lyapunov": -0.057879,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        9.30951,
+        0.436958,
+        -0.040297,
+        0.435187,
+        -0.003024
+       ],
+       "est": 0.477255,
+       "se_fb": 0.292915,
+       "t_fb": 1.629327,
+       "se_nw": 0.376971,
+       "t_nw": 1.266027,
+       "cv_fb": 2.260568,
+       "p_nw": 0.205503,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.027265,
+       "lo": -0.070767,
+       "hi": 0.116009,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.054043,
+       "hi_one": 0.101865
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2022,
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": -0.284644,
+       "omega": 0.96715,
+       "alpha": 0.415094,
+       "gamma": -0.285452,
+       "beta": 0.597452,
+       "se": 0.102937,
+       "z": -2.773083,
+       "p": 0.005553,
+       "ll": -937.984468,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.000345,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 57,
+       "n_admissible": 147,
+       "n_reach_best": 145,
+       "score_max": 0.123969,
+       "lyapunov": -0.819427,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.53713,
+        -0.063224,
+        1.377175,
+        0.080771,
+        -0.024858
+       ],
+       "est": -1.440399,
+       "se_fb": 0.557502,
+       "t_fb": -2.583664,
+       "se_nw": 0.514986,
+       "t_nw": -2.796965,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005159,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.01931,
+       "lo": -0.112162,
+       "hi": 0.083476,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.099572,
+       "hi_one": 0.06665
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2023,
+      "start": "2023-01-01",
+      "end": "2023-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": 0.148811,
+       "omega": 1.405267,
+       "alpha": 0.41071,
+       "gamma": 0.197967,
+       "beta": 0.133574,
+       "se": 0.109543,
+       "z": 1.807203,
+       "p": 0.070731,
+       "ll": -805.583195,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 1e-06,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 43,
+       "n_admissible": 161,
+       "n_reach_best": 153,
+       "score_max": 1e-05,
+       "lyapunov": -2.46448,
+       "n_polished_regular": 3,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.904514,
+        0.809757,
+        -0.185436,
+        0.188546,
+        0.116201
+       ],
+       "est": 0.995193,
+       "se_fb": 0.377796,
+       "t_fb": 2.634206,
+       "se_nw": 0.359884,
+       "t_nw": 2.76532,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005687,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.040862,
+       "lo": -0.037558,
+       "hi": 0.118896,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.025597,
+       "hi_one": 0.107026
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 3,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 2
+     },
+     {
+      "year": 2024,
+      "start": "2024-01-01",
+      "end": "2024-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 366,
+       "mu": 0.220628,
+       "omega": 0.264897,
+       "alpha": 0.182534,
+       "gamma": -0.019348,
+       "beta": 0.872801,
+       "se": 0.052617,
+       "z": -0.367704,
+       "p": 0.713094,
+       "ll": -887.17673,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 47,
+       "n_admissible": 157,
+       "n_reach_best": 100,
+       "score_max": 1e-06,
+       "lyapunov": -0.219773,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        3.695643,
+        -0.078765,
+        0.621512,
+        0.12657,
+        0.122373
+       ],
+       "est": -0.700277,
+       "se_fb": 0.627175,
+       "t_fb": -1.116558,
+       "se_nw": 0.60366,
+       "t_nw": -1.160052,
+       "cv_fb": 2.260568,
+       "p_nw": 0.246028,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 365,
+       "est": -0.019191,
+       "lo": -0.118143,
+       "hi": 0.072253,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.099277,
+       "hi_one": 0.05748
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2025,
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": -0.030538,
+       "omega": 0.124785,
+       "alpha": 0.187448,
+       "gamma": -0.072456,
+       "beta": 0.923247,
+       "se": 0.050669,
+       "z": -1.429973,
+       "p": 0.152725,
+       "ll": -790.037137,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 55,
+       "n_admissible": 149,
+       "n_reach_best": 112,
+       "score_max": 1.2e-05,
+       "lyapunov": -0.161351,
+       "n_polished_regular": 4,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.754245,
+        -0.194235,
+        0.624987,
+        0.453919,
+        0.011726
+       ],
+       "est": -0.819221,
+       "se_fb": 0.759541,
+       "t_fb": -1.078574,
+       "se_nw": 0.746926,
+       "t_nw": -1.09679,
+       "cv_fb": 2.260568,
+       "p_nw": 0.272733,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.072276,
+       "lo": -0.182729,
+       "hi": 0.040332,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.165232,
+       "hi_one": 0.022452
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2026,
+      "start": "2026-01-01",
+      "end": "2026-12-08",
+      "n_days": 342,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 342,
+       "mu": -0.143007,
+       "omega": 0.898553,
+       "alpha": 0.413804,
+       "gamma": -0.223615,
+       "beta": 0.485582,
+       "se": 0.094209,
+       "z": -2.373604,
+       "p": 0.017615,
+       "ll": -771.095165,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 1.3e-05,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 66,
+       "n_admissible": 134,
+       "n_reach_best": 130,
+       "score_max": 0.004654,
+       "lyapunov": -1.152575,
+       "n_polished_regular": 3,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": -777.974801,
+       "nonadmissible_best_gamma": -0.096654,
+       "nonadmissible_best_beta": 0.988225,
+       "nonadmissible_best_lyapunov": 0.001026
+      },
+      "shar": {
+       "n": 341,
+       "beta": [
+        0.847639,
+        0.000966,
+        1.553015,
+        -0.226011,
+        0.386526
+       ],
+       "est": -1.552048,
+       "se_fb": 0.243996,
+       "t_fb": -6.360952,
+       "se_nw": 0.360911,
+       "t_nw": -4.300369,
+       "cv_fb": 2.260568,
+       "p_nw": 1.7e-05,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 341,
+       "est": -0.073425,
+       "lo": -0.144644,
+       "hi": -0.00401,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.134383,
+       "hi_one": -0.015245
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": true
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     }
+    ],
+    "binance": [
+     {
+      "year": 2017,
+      "start": "2017-08-18",
+      "end": "2017-12-31",
+      "n_days": 136,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 135,
+       "mu": 1.088894,
+       "omega": 1.002326,
+       "alpha": 0.349098,
+       "gamma": -0.119503,
+       "beta": 0.717719,
+       "se": 0.119995,
+       "z": -0.9959,
+       "p": 0.319299,
+       "ll": -422.192582,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 34,
+       "n_admissible": 170,
+       "n_reach_best": 155,
+       "score_max": 0.0,
+       "lyapunov": -0.558199,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 114,
+       "beta": [
+        21.069237,
+        -0.442597,
+        1.070599,
+        0.035268,
+        0.393413
+       ],
+       "est": -1.513196,
+       "se_fb": 1.061155,
+       "t_fb": -1.42599,
+       "se_nw": 1.060782,
+       "t_nw": -1.426491,
+       "cv_fb": 2.260568,
+       "p_nw": 0.153727,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 134,
+       "est": 0.036501,
+       "lo": -0.128113,
+       "hi": 0.173718,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.101239,
+       "hi_one": 0.156035
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2018,
+      "start": "2018-01-01",
+      "end": "2018-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": -0.42783,
+       "omega": 0.082679,
+       "alpha": 0.07535,
+       "gamma": -0.082315,
+       "beta": 0.971974,
+       "se": 0.037718,
+       "z": -2.182375,
+       "p": 0.029082,
+       "ll": -1028.673799,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 63,
+       "n_admissible": 141,
+       "n_reach_best": 67,
+       "score_max": 1e-06,
+       "lyapunov": -0.058764,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        2.679561,
+        -0.082672,
+        1.108427,
+        0.045757,
+        0.308514
+       ],
+       "est": -1.191099,
+       "se_fb": 0.300085,
+       "t_fb": -3.969205,
+       "se_nw": 0.42563,
+       "t_nw": -2.798439,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005135,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.024456,
+       "lo": -0.103835,
+       "hi": 0.055855,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.090919,
+       "hi_one": 0.041896
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2019,
+      "start": "2019-01-01",
+      "end": "2019-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": 0.14513,
+       "omega": 0.783931,
+       "alpha": 0.342489,
+       "gamma": -0.01631,
+       "beta": 0.69825,
+       "se": 0.095326,
+       "z": -0.171095,
+       "p": 0.864149,
+       "ll": -964.666599,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 1e-06,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 49,
+       "n_admissible": 154,
+       "n_reach_best": 148,
+       "score_max": 2.6e-05,
+       "lyapunov": -0.572445,
+       "n_polished_regular": 2,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": -8318.582184,
+       "nonadmissible_best_gamma": -0.077094,
+       "nonadmissible_best_beta": 0.999,
+       "nonadmissible_best_lyapunov": -0.002227
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.466993,
+        0.805454,
+        0.086173,
+        0.219718,
+        0.08269
+       ],
+       "est": 0.719281,
+       "se_fb": 0.322475,
+       "t_fb": 2.230504,
+       "se_nw": 0.324315,
+       "t_nw": 2.217844,
+       "cv_fb": 2.260568,
+       "p_nw": 0.026566,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.08964,
+       "lo": 0.000726,
+       "hi": 0.167939,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": 0.017805,
+       "hi_one": 0.155648
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 2,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": true,
+       "corr": true
+      },
+      "n_inverted_sig_one_sided_ref": 2
+     },
+     {
+      "year": 2020,
+      "start": "2020-01-01",
+      "end": "2020-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 366,
+       "mu": 0.396605,
+       "omega": 0.198786,
+       "alpha": 0.081762,
+       "gamma": -0.191272,
+       "beta": 0.929965,
+       "se": 0.126427,
+       "z": -1.512911,
+       "p": 0.130302,
+       "ll": -1009.834714,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 33,
+       "n_admissible": 171,
+       "n_reach_best": 107,
+       "score_max": 3.2e-05,
+       "lyapunov": -0.104049,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.054013,
+        -1.984548,
+        3.298341,
+        0.063127,
+        0.060663
+       ],
+       "est": -5.282889,
+       "se_fb": 0.691819,
+       "t_fb": -7.636232,
+       "se_nw": 0.731183,
+       "t_nw": -7.225123,
+       "cv_fb": 2.260568,
+       "p_nw": 0.0,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.046432,
+       "lo": -0.083346,
+       "hi": 0.24364,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.064456,
+       "hi_one": 0.221912
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2021,
+      "start": "2021-01-01",
+      "end": "2021-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": 0.115329,
+       "omega": 0.086981,
+       "alpha": 0.063157,
+       "gamma": -0.045338,
+       "beta": 0.96978,
+       "se": 0.028141,
+       "z": -1.611094,
+       "p": 0.107159,
+       "ll": -1038.277648,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 40,
+       "n_admissible": 164,
+       "n_reach_best": 46,
+       "score_max": 0.0,
+       "lyapunov": -0.05643,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        10.975711,
+        0.238896,
+        -0.010815,
+        0.453039,
+        0.002505
+       ],
+       "est": 0.249711,
+       "se_fb": 0.249328,
+       "t_fb": 1.001534,
+       "se_nw": 0.363437,
+       "t_nw": 0.687082,
+       "cv_fb": 2.260568,
+       "p_nw": 0.492031,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.035957,
+       "lo": -0.065966,
+       "hi": 0.125474,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.050114,
+       "hi_one": 0.111811
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2022,
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": -0.283139,
+       "omega": 0.965758,
+       "alpha": 0.417366,
+       "gamma": -0.284567,
+       "beta": 0.597077,
+       "se": 0.104527,
+       "z": -2.722429,
+       "p": 0.00648,
+       "ll": -936.867436,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 57,
+       "n_admissible": 147,
+       "n_reach_best": 144,
+       "score_max": 7e-06,
+       "lyapunov": -0.81809,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.800228,
+        0.047237,
+        1.2293,
+        0.08126,
+        -0.032698
+       ],
+       "est": -1.182062,
+       "se_fb": 0.61517,
+       "t_fb": -1.921523,
+       "se_nw": 0.546944,
+       "t_nw": -2.161212,
+       "cv_fb": 2.260568,
+       "p_nw": 0.030679,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.018274,
+       "lo": -0.11423,
+       "hi": 0.087171,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.099837,
+       "hi_one": 0.069912
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2023,
+      "start": "2023-01-01",
+      "end": "2023-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": 0.138805,
+       "omega": 1.432102,
+       "alpha": 0.416323,
+       "gamma": 0.199063,
+       "beta": 0.115398,
+       "se": 0.10968,
+       "z": 1.814946,
+       "p": 0.069532,
+       "ll": -805.013709,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 1e-06,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 43,
+       "n_admissible": 161,
+       "n_reach_best": 150,
+       "score_max": 1e-05,
+       "lyapunov": -2.520618,
+       "n_polished_regular": 3,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.221603,
+        0.758268,
+        -0.093579,
+        0.091829,
+        -0.02664
+       ],
+       "est": 0.851847,
+       "se_fb": 0.290291,
+       "t_fb": 2.934464,
+       "se_nw": 0.288716,
+       "t_nw": 2.950465,
+       "cv_fb": 2.260568,
+       "p_nw": 0.003173,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.053514,
+       "lo": -0.03321,
+       "hi": 0.132633,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.017659,
+       "hi_one": 0.121493
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 3,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 2
+     },
+     {
+      "year": 2024,
+      "start": "2024-01-01",
+      "end": "2024-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 366,
+       "mu": 0.226277,
+       "omega": 0.26514,
+       "alpha": 0.183527,
+       "gamma": -0.020749,
+       "beta": 0.871814,
+       "se": 0.052935,
+       "z": -0.39198,
+       "p": 0.695073,
+       "ll": -884.380026,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.0,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 46,
+       "n_admissible": 158,
+       "n_reach_best": 105,
+       "score_max": 0.0,
+       "lyapunov": -0.221433,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        4.100886,
+        0.043757,
+        0.442433,
+        0.125784,
+        0.110273
+       ],
+       "est": -0.398677,
+       "se_fb": 0.730507,
+       "t_fb": -0.545754,
+       "se_nw": 0.682826,
+       "t_nw": -0.583863,
+       "cv_fb": 2.260568,
+       "p_nw": 0.559312,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 365,
+       "est": -0.017998,
+       "lo": -0.118918,
+       "hi": 0.084748,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.103094,
+       "hi_one": 0.066321
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2025,
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 365,
+       "mu": -0.031478,
+       "omega": 0.132862,
+       "alpha": 0.192073,
+       "gamma": -0.072612,
+       "beta": 0.917687,
+       "se": 0.051636,
+       "z": -1.406237,
+       "p": 0.159654,
+       "ll": -788.138487,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 0.000423,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 57,
+       "n_admissible": 147,
+       "n_reach_best": 105,
+       "score_max": 0.134155,
+       "lyapunov": -0.169988,
+       "n_polished_regular": 5,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        2.617493,
+        0.339736,
+        -0.018902,
+        0.381482,
+        0.003185
+       ],
+       "est": 0.358638,
+       "se_fb": 0.435221,
+       "t_fb": 0.824037,
+       "se_nw": 0.445912,
+       "t_nw": 0.80428,
+       "cv_fb": 2.260568,
+       "p_nw": 0.421235,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.055509,
+       "lo": -0.176581,
+       "hi": 0.05996,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.157287,
+       "hi_one": 0.042904
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     },
+     {
+      "year": 2026,
+      "start": "2026-01-01",
+      "end": "2026-11-30",
+      "n_days": 334,
+      "egarch": {
+       "ok": true,
+       "why": null,
+       "n": 334,
+       "mu": -0.111053,
+       "omega": 0.532005,
+       "alpha": 0.367465,
+       "gamma": -0.126398,
+       "beta": 0.679167,
+       "se": 0.075892,
+       "z": -1.665504,
+       "p": 0.095812,
+       "ll": -735.031628,
+       "converged": true,
+       "regular": true,
+       "newton_ratio": 1e-06,
+       "at_bound": false,
+       "equals_start": false,
+       "n_starts": 204,
+       "n_unmoved": 62,
+       "n_admissible": 142,
+       "n_reach_best": 141,
+       "score_max": 3e-06,
+       "lyapunov": -0.652221,
+       "n_polished_regular": 2,
+       "ref_regular_ll": null,
+       "ref_regular_gamma": null,
+       "ref_regular_z": null,
+       "nonadmissible_best_ll": null,
+       "nonadmissible_best_gamma": null,
+       "nonadmissible_best_beta": null,
+       "nonadmissible_best_lyapunov": null
+      },
+      "shar": {
+       "n": 333,
+       "beta": [
+        1.097218,
+        -0.100164,
+        1.446236,
+        0.104065,
+        0.050024
+       ],
+       "est": -1.5464,
+       "se_fb": 0.509776,
+       "t_fb": -3.033488,
+       "se_nw": 0.491124,
+       "t_nw": -3.148694,
+       "cv_fb": 2.260568,
+       "p_nw": 0.00164,
+       "cv_fb_one": 1.866289
+      },
+      "corr": {
+       "n": 333,
+       "est": -0.079217,
+       "lo": -0.15267,
+       "hi": 9e-06,
+       "block": 10.0,
+       "B": 5000,
+       "lo_one": -0.141594,
+       "hi_one": -0.013765
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false,
+      "inverted_sig_one_sided_ref": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig_one_sided_ref": 0
+     }
+    ]
+   },
+   "years": {
+    "2015": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": null
+    },
+    "2016": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": null
+    },
+    "2017": {
+     "bitstamp_sig": [
+      "corr"
+     ],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2018": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2019": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2020": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2021": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2022": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2023": {
+     "bitstamp_sig": [
+      "shar"
+     ],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2024": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2025": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    }
+   },
+   "shown_years": [],
+   "rationale": "absent",
+   "reference_readings": {
+    "one_sided_5pct": {
+     "shown_years": [
+      2023
+     ],
+     "rationale": "present"
+    },
+    "point_sign": {
+     "shown_years": [
+      2015,
+      2016,
+      2017,
+      2019,
+      2021,
+      2023
+     ],
+     "rationale": "present"
+    }
+   },
+   "s3_2026": {
+    "bitstamp": {
+     "n_inverted_sig": 0,
+     "shows": false
+    },
+    "binance": {
+     "n_inverted_sig": 0,
+     "shows": false
+    }
+   },
+   "checks": {
+    "rv5_vs_lib_max_rel": 0.0,
+    "rv5_vs_lib_days": 4782
+   },
+   "secs": 14.8
+  },
+  "D13.2": {
+   "params": {
+    "K1": 603,
+    "K5": 270,
+    "q": 0.05,
+    "window": [
+     "2018-01-01",
+     "2025-12-08"
+    ],
+    "cex_window": [
+     "2024-09-30",
+     "2025-12-08"
+    ],
+    "tol_min": 5
+   },
+   "jumps": {
+    "bitstamp_1m": {
+     "tested": 4174560,
+     "bh_threshold_p": 0.0006500167826211697,
+     "detections": 54272,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 364,
+       "share_days": 0.99726,
+       "jumps": 6459,
+       "neg_share_count": 0.521133,
+       "neg_share_size": 0.507491,
+       "skew_signed": 0.179493,
+       "median_abs_bp": 38.599441
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 5672,
+       "neg_share_count": 0.525564,
+       "neg_share_size": 0.545057,
+       "skew_signed": 0.84669,
+       "median_abs_bp": 34.866182
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 4834,
+       "neg_share_count": 0.518204,
+       "neg_share_size": 0.544113,
+       "skew_signed": -0.017046,
+       "median_abs_bp": 35.597694
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 5084,
+       "neg_share_count": 0.466562,
+       "neg_share_size": 0.469211,
+       "skew_signed": -0.208393,
+       "median_abs_bp": 42.396717
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 7379,
+       "neg_share_count": 0.503998,
+       "neg_share_size": 0.490893,
+       "skew_signed": 0.178206,
+       "median_abs_bp": 27.541329
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 9203,
+       "neg_share_count": 0.493969,
+       "neg_share_size": 0.507345,
+       "skew_signed": 0.063752,
+       "median_abs_bp": 15.868464
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 8031,
+       "neg_share_count": 0.504171,
+       "neg_share_size": 0.511876,
+       "skew_signed": -0.343789,
+       "median_abs_bp": 21.816764
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 342,
+       "share_days": 1.0,
+       "jumps": 7610,
+       "neg_share_count": 0.501051,
+       "neg_share_size": 0.50154,
+       "skew_signed": -0.062622,
+       "median_abs_bp": 16.802607
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2898,
+      "share_days": 0.999655,
+      "neg_share_count": 0.503962,
+      "neg_share_size": 0.509486,
+      "skew_signed": 0.143773
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.094587,
+      "2019": 0.082255,
+      "2020": 0.036872,
+      "2021": 0.010533,
+      "2022": 0.077203,
+      "2023": 0.131758,
+      "2024": 0.063301,
+      "2025": 0.058999
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.0,
+      "2019": 0.0,
+      "2020": 0.0,
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "bitstamp_5m": {
+     "tested": 834912,
+     "bh_threshold_p": 0.0006363248852188314,
+     "detections": 10630,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 338,
+       "share_days": 0.926027,
+       "jumps": 1294,
+       "neg_share_count": 0.548686,
+       "neg_share_size": 0.530432,
+       "skew_signed": 0.461483,
+       "median_abs_bp": 95.667543
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 331,
+       "share_days": 0.906849,
+       "jumps": 1222,
+       "neg_share_count": 0.520458,
+       "neg_share_size": 0.550557,
+       "skew_signed": -0.130441,
+       "median_abs_bp": 73.058937
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 331,
+       "share_days": 0.904372,
+       "jumps": 1259,
+       "neg_share_count": 0.521843,
+       "neg_share_size": 0.551822,
+       "skew_signed": -0.019536,
+       "median_abs_bp": 68.78914
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 316,
+       "share_days": 0.865753,
+       "jumps": 1102,
+       "neg_share_count": 0.480944,
+       "neg_share_size": 0.488072,
+       "skew_signed": -0.533578,
+       "median_abs_bp": 94.129209
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 341,
+       "share_days": 0.934247,
+       "jumps": 1486,
+       "neg_share_count": 0.512113,
+       "neg_share_size": 0.498119,
+       "skew_signed": 0.247718,
+       "median_abs_bp": 65.063218
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 328,
+       "share_days": 0.89863,
+       "jumps": 1605,
+       "neg_share_count": 0.511526,
+       "neg_share_size": 0.514696,
+       "skew_signed": 0.291283,
+       "median_abs_bp": 43.653996
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 320,
+       "share_days": 0.874317,
+       "jumps": 1407,
+       "neg_share_count": 0.52452,
+       "neg_share_size": 0.538763,
+       "skew_signed": -0.192729,
+       "median_abs_bp": 53.136957
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 295,
+       "share_days": 0.862573,
+       "jumps": 1255,
+       "neg_share_count": 0.491633,
+       "neg_share_size": 0.490725,
+       "skew_signed": -0.080838,
+       "median_abs_bp": 43.995516
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2600,
+      "share_days": 0.896861,
+      "neg_share_count": 0.514581,
+      "neg_share_size": 0.521813,
+      "skew_signed": -0.060282
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.013185,
+      "2019": 0.007572,
+      "2020": 0.003216,
+      "2021": 0.000875,
+      "2022": 0.016828,
+      "2023": 0.029994,
+      "2024": 0.00924,
+      "2025": 0.007858
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.0,
+      "2019": 0.0,
+      "2020": 0.0,
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "binance_1m": {
+     "tested": 4173147,
+     "bh_threshold_p": 0.0006162172886854515,
+     "detections": 51436,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 363,
+       "share_days": 0.994521,
+       "jumps": 6411,
+       "neg_share_count": 0.503666,
+       "neg_share_size": 0.479566,
+       "skew_signed": 0.372696,
+       "median_abs_bp": 37.974821
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 5843,
+       "neg_share_count": 0.513435,
+       "neg_share_size": 0.538422,
+       "skew_signed": -0.391655,
+       "median_abs_bp": 29.28824
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 6015,
+       "neg_share_count": 0.501912,
+       "neg_share_size": 0.535928,
+       "skew_signed": 0.195047,
+       "median_abs_bp": 29.198897
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 4818,
+       "neg_share_count": 0.455791,
+       "neg_share_size": 0.45998,
+       "skew_signed": -0.268696,
+       "median_abs_bp": 42.183356
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 6404,
+       "neg_share_count": 0.482823,
+       "neg_share_size": 0.47079,
+       "skew_signed": -0.069784,
+       "median_abs_bp": 27.979187
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 365,
+       "share_days": 1.0,
+       "jumps": 8499,
+       "neg_share_count": 0.485234,
+       "neg_share_size": 0.501616,
+       "skew_signed": -0.408992,
+       "median_abs_bp": 16.000281
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 366,
+       "share_days": 1.0,
+       "jumps": 6708,
+       "neg_share_count": 0.50328,
+       "neg_share_size": 0.512733,
+       "skew_signed": -0.568908,
+       "median_abs_bp": 23.154244
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 342,
+       "share_days": 1.0,
+       "jumps": 6738,
+       "neg_share_count": 0.500445,
+       "neg_share_size": 0.502685,
+       "skew_signed": -0.637788,
+       "median_abs_bp": 17.774702
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2897,
+      "share_days": 0.99931,
+      "neg_share_count": 0.493973,
+      "neg_share_size": 0.498735,
+      "skew_signed": -0.042561
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.025367,
+      "2019": 0.010276,
+      "2020": 0.00606,
+      "2021": 0.003181,
+      "2022": 0.003455,
+      "2023": 0.048238,
+      "2024": 0.026131,
+      "2025": 0.03388
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.004897,
+      "2019": 0.003356,
+      "2020": 0.002376,
+      "2021": 0.001889,
+      "2022": 0.0,
+      "2023": 0.000152,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "binance_5m": {
+     "tested": 834777,
+     "bh_threshold_p": 0.0006292440887652594,
+     "detections": 10507,
+     "by_year": {
+      "2018": {
+       "days": 365,
+       "jump_days": 332,
+       "share_days": 0.909589,
+       "jumps": 1320,
+       "neg_share_count": 0.540152,
+       "neg_share_size": 0.501532,
+       "skew_signed": 0.484698,
+       "median_abs_bp": 91.428214
+      },
+      "2019": {
+       "days": 365,
+       "jump_days": 329,
+       "share_days": 0.90137,
+       "jumps": 1210,
+       "neg_share_count": 0.522314,
+       "neg_share_size": 0.548542,
+       "skew_signed": -0.193278,
+       "median_abs_bp": 68.1376
+      },
+      "2020": {
+       "days": 366,
+       "jump_days": 332,
+       "share_days": 0.907104,
+       "jumps": 1275,
+       "neg_share_count": 0.505882,
+       "neg_share_size": 0.54751,
+       "skew_signed": 0.750634,
+       "median_abs_bp": 65.29689
+      },
+      "2021": {
+       "days": 365,
+       "jump_days": 314,
+       "share_days": 0.860274,
+       "jumps": 1093,
+       "neg_share_count": 0.463861,
+       "neg_share_size": 0.475504,
+       "skew_signed": -0.444645,
+       "median_abs_bp": 94.18398
+      },
+      "2022": {
+       "days": 365,
+       "jump_days": 339,
+       "share_days": 0.928767,
+       "jumps": 1433,
+       "neg_share_count": 0.507327,
+       "neg_share_size": 0.492852,
+       "skew_signed": 0.139931,
+       "median_abs_bp": 65.592862
+      },
+      "2023": {
+       "days": 365,
+       "jump_days": 322,
+       "share_days": 0.882192,
+       "jumps": 1554,
+       "neg_share_count": 0.513514,
+       "neg_share_size": 0.520374,
+       "skew_signed": -0.91948,
+       "median_abs_bp": 44.939824
+      },
+      "2024": {
+       "days": 366,
+       "jump_days": 317,
+       "share_days": 0.86612,
+       "jumps": 1387,
+       "neg_share_count": 0.519106,
+       "neg_share_size": 0.535424,
+       "skew_signed": -0.397958,
+       "median_abs_bp": 53.357606
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 289,
+       "share_days": 0.845029,
+       "jumps": 1235,
+       "neg_share_count": 0.495547,
+       "neg_share_size": 0.491272,
+       "skew_signed": -1.034456,
+       "median_abs_bp": 44.755826
+      }
+     },
+     "total": {
+      "days": 2899,
+      "jump_days": 2574,
+      "share_days": 0.887892,
+      "neg_share_count": 0.509565,
+      "neg_share_size": 0.51309,
+      "skew_signed": 0.057845
+     },
+     "zero_return_share_by_year": {
+      "2018": 0.009592,
+      "2019": 0.004975,
+      "2020": 0.003121,
+      "2021": 0.00214,
+      "2022": 0.000304,
+      "2023": 0.005166,
+      "2024": 0.002505,
+      "2025": 0.002579
+     },
+     "empty_bin_share_by_year": {
+      "2018": 0.006277,
+      "2019": 0.003349,
+      "2020": 0.002362,
+      "2021": 0.001874,
+      "2022": 0.0,
+      "2023": 0.000152,
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    },
+    "cex_1m": {
+     "tested": 624960,
+     "bh_threshold_p": 0.0011669933008521067,
+     "detections": 14587,
+     "by_year": {
+      "2024": {
+       "days": 92,
+       "jump_days": 92,
+       "share_days": 1.0,
+       "jumps": 2056,
+       "neg_share_count": 0.488813,
+       "neg_share_size": 0.48626,
+       "skew_signed": -1.214839,
+       "median_abs_bp": 20.686637
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 342,
+       "share_days": 1.0,
+       "jumps": 12531,
+       "neg_share_count": 0.507461,
+       "neg_share_size": 0.50478,
+       "skew_signed": -0.055305,
+       "median_abs_bp": 12.781573
+      }
+     },
+     "total": {
+      "days": 434,
+      "jump_days": 434,
+      "share_days": 1.0,
+      "neg_share_count": 0.504833,
+      "neg_share_size": 0.501184,
+      "skew_signed": -0.386409
+     },
+     "zero_return_share_by_year": {
+      "2024": 0.014047,
+      "2025": 0.111306
+     },
+     "empty_bin_share_by_year": {
+      "2024": 3.8e-05,
+      "2025": 4e-06
+     }
+    },
+    "cex_5m": {
+     "tested": 124954,
+     "bh_threshold_p": 0.000924018350220121,
+     "detections": 2311,
+     "by_year": {
+      "2024": {
+       "days": 92,
+       "jump_days": 83,
+       "share_days": 0.902174,
+       "jumps": 376,
+       "neg_share_count": 0.457447,
+       "neg_share_size": 0.464542,
+       "skew_signed": -0.736117,
+       "median_abs_bp": 49.188274
+      },
+      "2025": {
+       "days": 342,
+       "jump_days": 310,
+       "share_days": 0.906433,
+       "jumps": 1935,
+       "neg_share_count": 0.49509,
+       "neg_share_size": 0.489855,
+       "skew_signed": -0.084714,
+       "median_abs_bp": 35.250246
+      }
+     },
+     "total": {
+      "days": 434,
+      "jump_days": 393,
+      "share_days": 0.90553,
+      "neg_share_count": 0.488966,
+      "neg_share_size": 0.484805,
+      "skew_signed": -0.239468
+     },
+     "zero_return_share_by_year": {
+      "2024": 0.006501,
+      "2025": 0.045596
+     },
+     "empty_bin_share_by_year": {
+      "2024": 0.0,
+      "2025": 0.0
+     }
+    }
+   },
+   "data_quality": {
+    "bitstamp_zero_volume_minute_share": 0.025646
+   },
+   "coincidence": {
+    "bitstamp_vs_binance_1m": {
+     "window": [
+      "2018-01-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 54272,
+     "jumps_b": 51436,
+     "share_a_seen_on_b": 0.78582,
+     "share_b_seen_on_a": 0.821915,
+     "days_both": 2899,
+     "joint_jump_days": 2881,
+     "joint_jump_day_rate": 0.993791
+    },
+    "cex_vs_bitstamp_1m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 14587,
+     "jumps_b": 9783,
+     "share_a_seen_on_b": 0.66854,
+     "share_b_seen_on_a": 0.861086,
+     "days_both": 434,
+     "joint_jump_days": 434,
+     "joint_jump_day_rate": 1.0
+    },
+    "cex_vs_binance_1m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 14587,
+     "jumps_b": 8306,
+     "share_a_seen_on_b": 0.652979,
+     "share_b_seen_on_a": 0.931134,
+     "days_both": 434,
+     "joint_jump_days": 434,
+     "joint_jump_day_rate": 1.0
+    },
+    "bitstamp_vs_binance_5m": {
+     "window": [
+      "2018-01-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 10630,
+     "jumps_b": 10507,
+     "share_a_seen_on_b": 0.867827,
+     "share_b_seen_on_a": 0.876844,
+     "days_both": 2899,
+     "joint_jump_days": 2475,
+     "joint_jump_day_rate": 0.853743
+    },
+    "cex_vs_bitstamp_5m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 2311,
+     "jumps_b": 1584,
+     "share_a_seen_on_b": 0.67936,
+     "share_b_seen_on_a": 0.930556,
+     "days_both": 434,
+     "joint_jump_days": 367,
+     "joint_jump_day_rate": 0.845622
+    },
+    "cex_vs_binance_5m": {
+     "window": [
+      "2024-10-01",
+      "2025-12-08"
+     ],
+     "jumps_a": 2311,
+     "jumps_b": 1554,
+     "share_a_seen_on_b": 0.674167,
+     "share_b_seen_on_a": 0.944659,
+     "days_both": 434,
+     "joint_jump_days": 364,
+     "joint_jump_day_rate": 0.83871
+    }
+   },
+   "sentinel": {
+    "theta_star": 11.5,
+    "rule": "smallest grid value with single-venue alarm days <= 1% for Bitstamp (vs Binance), Binance (vs Bitstamp) and CEX.IO (vs both)",
+    "at_theta_star": {
+     "single_bitstamp": 0.009659,
+     "single_binance": 0.006899,
+     "single_cex": 0.0,
+     "two_venue_day_rate": 0.052087,
+     "joint_jump_day_rate_5m": 0.853743
+    },
+    "theta_match_joint_rate": {
+     "theta": 3.0,
+     "two_venue_day_rate": 0.708175
+    },
+    "days_bitstamp_binance": 2899,
+    "days_cex": 434,
+    "table": [
+     {
+      "theta": 3.0,
+      "single_bitstamp": 0.278717,
+      "single_binance": 0.259055,
+      "single_cex": 0.133641,
+      "two_venue_bitstamp_binance": 0.708175,
+      "two_venue_cex": 0.631336
+     },
+     {
+      "theta": 3.5,
+      "single_bitstamp": 0.187651,
+      "single_binance": 0.167644,
+      "single_cex": 0.103687,
+      "two_venue_bitstamp_binance": 0.589514,
+      "two_venue_cex": 0.476959
+     },
+     {
+      "theta": 4.0,
+      "single_bitstamp": 0.149707,
+      "single_binance": 0.121421,
+      "single_cex": 0.078341,
+      "two_venue_bitstamp_binance": 0.480855,
+      "two_venue_cex": 0.361751
+     },
+     {
+      "theta": 4.5,
+      "single_bitstamp": 0.103139,
+      "single_binance": 0.088306,
+      "single_cex": 0.048387,
+      "two_venue_bitstamp_binance": 0.395654,
+      "two_venue_cex": 0.292627
+     },
+     {
+      "theta": 5.0,
+      "single_bitstamp": 0.086237,
+      "single_binance": 0.06761,
+      "single_cex": 0.039171,
+      "two_venue_bitstamp_binance": 0.326664,
+      "two_venue_cex": 0.235023
+     },
+     {
+      "theta": 5.5,
+      "single_bitstamp": 0.064505,
+      "single_binance": 0.049672,
+      "single_cex": 0.029954,
+      "two_venue_bitstamp_binance": 0.273888,
+      "two_venue_cex": 0.179724
+     },
+     {
+      "theta": 6.0,
+      "single_bitstamp": 0.047258,
+      "single_binance": 0.041739,
+      "single_cex": 0.025346,
+      "two_venue_bitstamp_binance": 0.229044,
+      "two_venue_cex": 0.140553
+     },
+     {
+      "theta": 6.5,
+      "single_bitstamp": 0.043808,
+      "single_binance": 0.03277,
+      "single_cex": 0.011521,
+      "two_venue_bitstamp_binance": 0.190755,
+      "two_venue_cex": 0.112903
+     },
+     {
+      "theta": 7.0,
+      "single_bitstamp": 0.031045,
+      "single_binance": 0.023801,
+      "single_cex": 0.009217,
+      "two_venue_bitstamp_binance": 0.164884,
+      "two_venue_cex": 0.092166
+     },
+     {
+      "theta": 7.5,
+      "single_bitstamp": 0.029665,
+      "single_binance": 0.018282,
+      "single_cex": 0.006912,
+      "two_venue_bitstamp_binance": 0.143498,
+      "two_venue_cex": 0.073733
+     },
+     {
+      "theta": 8.0,
+      "single_bitstamp": 0.024491,
+      "single_binance": 0.016902,
+      "single_cex": 0.006912,
+      "two_venue_bitstamp_binance": 0.124181,
+      "two_venue_cex": 0.064516
+     },
+     {
+      "theta": 8.5,
+      "single_bitstamp": 0.017937,
+      "single_binance": 0.014143,
+      "single_cex": 0.004608,
+      "two_venue_bitstamp_binance": 0.110038,
+      "two_venue_cex": 0.052995
+     },
+     {
+      "theta": 9.0,
+      "single_bitstamp": 0.017592,
+      "single_binance": 0.012418,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.09486,
+      "two_venue_cex": 0.050691
+     },
+     {
+      "theta": 9.5,
+      "single_bitstamp": 0.020697,
+      "single_binance": 0.011728,
+      "single_cex": 0.002304,
+      "two_venue_bitstamp_binance": 0.082442,
+      "two_venue_cex": 0.043779
+     },
+     {
+      "theta": 10.0,
+      "single_bitstamp": 0.017592,
+      "single_binance": 0.011038,
+      "single_cex": 0.002304,
+      "two_venue_bitstamp_binance": 0.073819,
+      "two_venue_cex": 0.041475
+     },
+     {
+      "theta": 10.5,
+      "single_bitstamp": 0.015523,
+      "single_binance": 0.011038,
+      "single_cex": 0.002304,
+      "two_venue_bitstamp_binance": 0.063815,
+      "two_venue_cex": 0.036866
+     },
+     {
+      "theta": 11.0,
+      "single_bitstamp": 0.012073,
+      "single_binance": 0.010348,
+      "single_cex": 0.006912,
+      "two_venue_bitstamp_binance": 0.057951,
+      "two_venue_cex": 0.025346
+     },
+     {
+      "theta": 11.5,
+      "single_bitstamp": 0.009659,
+      "single_binance": 0.006899,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.052087,
+      "two_venue_cex": 0.020737
+     },
+     {
+      "theta": 12.0,
+      "single_bitstamp": 0.008279,
+      "single_binance": 0.005519,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.049327,
+      "two_venue_cex": 0.020737
+     },
+     {
+      "theta": 15.0,
+      "single_bitstamp": 0.007589,
+      "single_binance": 0.004829,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.028631,
+      "two_venue_cex": 0.011521
+     },
+     {
+      "theta": 20.0,
+      "single_bitstamp": 0.003794,
+      "single_binance": 0.00276,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.013453,
+      "two_venue_cex": 0.002304
+     },
+     {
+      "theta": 25.0,
+      "single_bitstamp": 0.00276,
+      "single_binance": 0.001725,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.008279,
+      "two_venue_cex": 0.0
+     },
+     {
+      "theta": 30.0,
+      "single_bitstamp": 0.001035,
+      "single_binance": 0.002415,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.004829,
+      "two_venue_cex": 0.0
+     },
+     {
+      "theta": 40.0,
+      "single_bitstamp": 0.00069,
+      "single_binance": 0.00069,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.002415,
+      "two_venue_cex": 0.0
+     },
+     {
+      "theta": 50.0,
+      "single_bitstamp": 0.000345,
+      "single_binance": 0.00138,
+      "single_cex": 0.0,
+      "two_venue_bitstamp_binance": 0.00069,
+      "two_venue_cex": 0.0
+     }
+    ],
+    "sigma_source": "har5_cal_bc 1-day (2.5), first forecast for 2018-01-01; slot shares: Bitstamp trailing 365 days"
+   },
+   "secs": 18.7
+  },
+  "D13.3": {
+   "inventory": [
+    {
+     "source": "v7 (core target)",
+     "where": "engine.consensus_sources; frozen reverse_bot_v2.features, v3.build",
+     "kind": "exposure, 30 days",
+     "inputs": "Coin Metrics daily rows into the daily decision",
+     "current_join": "a = cm.reindex(px.index).shift(1): day D reads row D-1; traded at D+1 00:05",
+     "strict": "row D-1 completes about D 02:00-06:00 UTC (AssetCompletionTime); late rows violate",
+     "status": "recomputed"
+    },
+    {
+     "source": "comb1 / comb7 / comb30 (combined direction)",
+     "where": "engine.combined_refresh, app/learner.py, selfcorr.combined",
+     "kind": "prob, 1/7/30 days",
+     "inputs": "Coin Metrics daily rows (learner uses M.features, the core's join)",
+     "current_join": "same join as the core (row D-1 at the close of D)",
+     "strict": "same as the core",
+     "status": "not run: the learning layer (learner.py, data/updates, learn/oos.pkl) is outside the batch-L snapshot and its inputs are owner-PC files"
+    },
+    {
+     "source": "p9_dir0 (4-hour engine)",
+     "where": "pathmodel.features, Engine (P9)",
+     "kind": "prob, 4 hours",
+     "inputs": "minutes into hourly bars",
+     "current_join": "features(h).shift(1): an hour reads bars that closed before it opens",
+     "strict": "strict by construction (no daily input)",
+     "status": "recomputed"
+    },
+    {
+     "source": "p9_dir0e (4-hour engine, rich model)",
+     "where": "pathmodel.features_rich, onchain_frame",
+     "kind": "prob, 4 hours",
+     "inputs": "Coin Metrics daily rows into hourly decisions",
+     "current_join": "onchain_frame: row D usable from D+2 00:00 (index + 2 days, ffill to hours)",
+     "strict": "row D completes about D+1 03:00; late rows violate",
+     "status": "recomputed"
+    },
+    {
+     "source": "ai, ai_local (AI and local brain)",
+     "where": "aibrain.AIBrain",
+     "kind": "exposure, 1 day",
+     "inputs": "everything the bot shows (LLM context)",
+     "current_join": "not a feature join",
+     "strict": "not assessable",
+     "status": "not run: no reproducible history (model calls, owner key)"
+    },
+    {
+     "source": "brain (continuous brain)",
+     "where": "brainshadow.features",
+     "kind": "plan, 4 hours",
+     "inputs": "hourly bars only",
+     "current_join": "f.shift(1)",
+     "strict": "no daily or on-chain input",
+     "status": "out of scope (no cross-timeframe daily input)"
+    },
+    {
+     "source": "planner",
+     "where": "pathmodel plans (P9)",
+     "kind": "plan, 4 hours",
+     "inputs": "hourly bars only",
+     "current_join": "features(h).shift(1)",
+     "strict": "no daily or on-chain input",
+     "status": "out of scope (no cross-timeframe daily input)"
+    },
+    {
+     "source": "scen4 / scen24 (scenario engine)",
+     "where": "scenlive / scen",
+     "kind": "prob, 4 and 24 hours",
+     "inputs": "minutes only",
+     "current_join": "minute windows",
+     "strict": "no daily or on-chain input",
+     "status": "out of scope (no cross-timeframe daily input)"
+    },
+    {
+     "source": "analog_1d / 7d / 30d",
+     "where": "analog.py",
+     "kind": "prob, 1-30 days",
+     "inputs": "minute bars into hourly and daily grids",
+     "current_join": "bars labelled <= T - 1 minute only",
+     "strict": "strict by construction",
+     "status": "out of scope (explicit as-of cut on minutes)"
+    },
+    {
+     "source": "arena_meta",
+     "where": "arena.py, arenadata.hourly_z",
+     "kind": "exposure, 1 day",
+     "inputs": "11 daily series into hourly decisions",
+     "current_join": "value of day D used from D+1 00:00 (2 days for FRED series)",
+     "strict": "Coin Metrics rows (mvrv, exflow) complete about D+1 02:00-06:00: the first hours of every day read a row not yet published",
+     "status": "not run: inputs include the fear-and-greed index (alternative.me, not reachable, 2.1) and the account population is state-dependent"
+    },
+    {
+     "source": "tf28_<frame> (28-frame learner)",
+     "where": "learn28.py, tf28.py",
+     "kind": "prob, next candle",
+     "inputs": "minutes into the frame's own candles",
+     "current_join": "closed candles of the same frame",
+     "strict": "no cross-frame join",
+     "status": "out of scope (no cross-timeframe join)"
+    },
+    {
+     "source": "gbm28",
+     "where": "gbm28.features / run",
+     "kind": "prob, 1 day",
+     "inputs": "daily candles; funding and fear-and-greed daily series",
+     "current_join": "extra.reindex(day, ffill).shift(1): day D reads D-1",
+     "strict": "funding of D-1 is published by D-1 16:00; strict = current",
+     "status": "recomputed (without fear-and-greed: not reachable, 2.1)"
+    },
+    {
+     "source": "analog2",
+     "where": "analog2.run (gbm28 features)",
+     "kind": "prob, 1 day",
+     "inputs": "as gbm28",
+     "current_join": "as gbm28",
+     "strict": "as gbm28",
+     "status": "recomputed (without fear-and-greed)"
+    },
+    {
+     "source": "crowd_contra, top_vs_crowd",
+     "where": "crowd.py, collector.metrics_daily",
+     "kind": "prob, 7 days",
+     "inputs": "Binance daily metrics files into daily decisions",
+     "current_join": "docstring and history: day D reads row D-1",
+     "strict": "the collector fetches a day's file only from two days later (row D-2 at day D)",
+     "status": "recomputed"
+    },
+    {
+     "source": "mag_1d, mag_7d, mag_1d_cal (+ HAR level)",
+     "where": "magnitude.py (snapshot)",
+     "kind": "prob, 1 and 7 days; HAR level",
+     "inputs": "1-minute returns into daily RV",
+     "current_join": "rv of the complete UTC day t, forecast for t+1 (daily prep)",
+     "strict": "strict by construction",
+     "status": "recomputed"
+    },
+    {
+     "source": "swing (selected setup, board row \"swing\")",
+     "where": "swing.features",
+     "kind": "prob, setup long 5% / 7 days",
+     "inputs": "funding daily sum and the core's daily target into 4-hour decisions",
+     "current_join": "day = floor(hour) - 1 day for every 4-hour close",
+     "strict": "the 00:00 close reads the core target of the day that just closed, published at 00:05",
+     "status": "recomputed"
+    },
+    {
+     "source": "direction / cost_gate (aware horizons)",
+     "where": "aware.py",
+     "kind": "prob, 1 minute to 4 hours",
+     "inputs": "live trades and book",
+     "current_join": "live only",
+     "strict": "no daily input",
+     "status": "out of scope (live inputs, owner PC)"
+    },
+    {
+     "source": "ranges (calibrated ranges)",
+     "where": "rangemodel.py, selfcorr",
+     "kind": "coverage band",
+     "inputs": "returns",
+     "current_join": "future window from t+1",
+     "strict": "coverage forecast, no base rate",
+     "status": "out of scope (no hit-rate source; bands are B7.5's)"
+    },
+    {
+     "source": "bid (range bid funding gate)",
+     "where": "engine.funding_gate",
+     "kind": "rule",
+     "inputs": "funding daily into the day's bids",
+     "current_join": "day D reads D-1 (shift(1, freq=D))",
+     "strict": "strict (events of D-1 are known by D-1 16:00)",
+     "status": "static check only (a rule, no forecast)"
+    }
+   ],
+   "sources": {
+    "mag_1d": {
+     "current": {
+      "n": 2899,
+      "hit": 0.678855,
+      "base": 0.541911,
+      "skill_pts": 13.694377,
+      "brier": 0.211309,
+      "brier_skill": 0.148784,
+      "qlike_har_level": 0.250997,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "strict": {
+      "n": 2899,
+      "hit": 0.678855,
+      "base": 0.541911,
+      "skill_pts": 13.694377,
+      "brier": 0.211309,
+      "brier_skill": 0.148784,
+      "qlike_har_level": 0.250997,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "delta_hit_pts": 0.0,
+     "delta_qlike_pct": 0.0
+    },
+    "mag_7d": {
+     "current": {
+      "n": 2893,
+      "hit": 0.647079,
+      "base": 0.541998,
+      "skill_pts": 10.508123,
+      "brier": 0.223486,
+      "brier_skill": 0.099705,
+      "qlike_har_level": 0.196683,
+      "span": [
+       "2017-12-31",
+       "2025-12-01"
+      ]
+     },
+     "strict": {
+      "n": 2893,
+      "hit": 0.647079,
+      "base": 0.541998,
+      "skill_pts": 10.508123,
+      "brier": 0.223486,
+      "brier_skill": 0.099705,
+      "qlike_har_level": 0.196683,
+      "span": [
+       "2017-12-31",
+       "2025-12-01"
+      ]
+     },
+     "delta_hit_pts": 0.0,
+     "delta_qlike_pct": 0.0
+    },
+    "mag_1d_cal": {
+     "current": {
+      "n": 2899,
+      "hit": 0.701276,
+      "base": 0.541911,
+      "skill_pts": 15.93653,
+      "brier": 0.200092,
+      "brier_skill": 0.193967,
+      "qlike_har_level": 0.22903,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "strict": {
+      "n": 2899,
+      "hit": 0.701276,
+      "base": 0.541911,
+      "skill_pts": 15.93653,
+      "brier": 0.200092,
+      "brier_skill": 0.193967,
+      "qlike_har_level": 0.22903,
+      "span": [
+       "2017-12-31",
+       "2025-12-07"
+      ]
+     },
+     "delta_hit_pts": 0.0,
+     "delta_qlike_pct": 0.0
+    },
+    "har5_cal_bc (RV5 reference)": {
+     "current": {
+      "qlike": 0.301423,
+      "n": 2899
+     },
+     "strict": {
+      "qlike": 0.301423,
+      "n": 2899,
+      "note": "same RV5 days (A3c identity; strict = current)"
+     },
+     "delta_qlike_pct": 0.0
+    },
+    "v7 (core target)": {
+     "current": {
+      "graded_days": 3600,
+      "leans": 3414,
+      "hit": 0.507909,
+      "base": 0.459343,
+      "skill": 0.048565,
+      "base_up": 0.477778,
+      "base_down": 0.320833
+     },
+     "strict": {
+      "graded_days": 3600,
+      "leans": 3414,
+      "hit": 0.507909,
+      "base": 0.459343,
+      "skill": 0.048565,
+      "base_up": 0.477778,
+      "base_down": 0.320833
+     },
+     "days_target_differs": 0,
+     "delta_hit_pts": 0.0
+    },
+    "p9_dir0 (4-hour engine)": {
+     "current": {
+      "n": 87117,
+      "hit": 0.541043,
+      "base": 0.517086,
+      "skill_pts": 2.395629,
+      "brier": 0.24806,
+      "brier_skill": 0.006601
+     },
+     "strict": {
+      "n": 87117,
+      "hit": 0.541043,
+      "base": 0.517086,
+      "skill_pts": 2.395629,
+      "brier": 0.24806,
+      "brier_skill": 0.006601,
+      "note": "identical inputs (no daily input): strict = current"
+     },
+     "delta_hit_pts": 0.0,
+     "fits": 40
+    },
+    "p9_dir0e (4-hour engine, rich model)": {
+     "current": {
+      "n": 87117,
+      "hit": 0.537978,
+      "base": 0.517086,
+      "skill_pts": 2.089144,
+      "brier": 0.248482,
+      "brier_skill": 0.004911
+     },
+     "strict": {
+      "n": 87117,
+      "hit": 0.53776,
+      "base": 0.517086,
+      "skill_pts": 2.067335,
+      "brier": 0.24848,
+      "brier_skill": 0.004917
+     },
+     "delta_hit_pts": -0.0218,
+     "hours_with_unpublished_row": 166,
+     "hours_differing_features": 166,
+     "late_hours_by_month": {
+      "2024-08": 95,
+      "2025-05": 71
+     },
+     "fits": {
+      "dir0": 40,
+      "dir0e_cur": 40,
+      "dir0e_str": 6,
+      "dir0e_str_reused": 34
+     },
+     "protocol": "quarterly expanding refits from 2016-01-01, training rows from 2014-01-01 to 72 hours before the refit"
+    },
+    "gbm28": {
+     "current": {
+      "n": 3629,
+      "hit": 0.534031,
+      "base": 0.524662,
+      "skill_pts": 0.936897,
+      "brier": 0.252002,
+      "brier_skill": -0.010466
+     },
+     "strict": {
+      "n": 3629,
+      "hit": 0.534031,
+      "base": 0.524662,
+      "skill_pts": 0.936897,
+      "brier": 0.252002,
+      "brier_skill": -0.010466,
+      "note": "identical inputs: strict = current"
+     },
+     "delta_hit_pts": 0.0,
+     "features": [
+      "r1",
+      "r3",
+      "r7",
+      "r14",
+      "r30",
+      "range1",
+      "body1",
+      "high_first",
+      "dip_in",
+      "pos7",
+      "pos30",
+      "vol7",
+      "vol30",
+      "volr",
+      "ma50",
+      "ma200",
+      "wd"
+     ],
+     "funding_dropped": true,
+     "rows_with_unpublished_input": 0
+    },
+    "analog2": {
+     "current": {
+      "n": 3629,
+      "hit": 0.539267,
+      "base": 0.524662,
+      "skill_pts": 1.460457,
+      "brier": 0.25024,
+      "brier_skill": -0.003403
+     },
+     "strict": {
+      "n": 3629,
+      "hit": 0.539267,
+      "base": 0.524662,
+      "skill_pts": 1.460457,
+      "brier": 0.25024,
+      "brier_skill": -0.003403,
+      "note": "identical inputs: strict = current"
+     },
+     "delta_hit_pts": 0.0,
+     "features": [
+      "r1",
+      "r3",
+      "r7",
+      "r14",
+      "r30",
+      "range1",
+      "body1",
+      "high_first",
+      "dip_in",
+      "pos7",
+      "pos30",
+      "vol7",
+      "vol30",
+      "volr",
+      "ma50",
+      "ma200"
+     ],
+     "funding_dropped": true,
+     "rows_with_unpublished_input": 0
+    },
+    "crowd_contra": {
+     "current": {
+      "graded_days": 3623,
+      "leans": 694,
+      "hit": 0.413545,
+      "base": 0.368601,
+      "skill": 0.044944,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1513
+     },
+     "strict": {
+      "graded_days": 3623,
+      "leans": 694,
+      "hit": 0.412104,
+      "base": 0.368601,
+      "skill": 0.043503,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1512
+     },
+     "delta_hit_pts": -0.1441
+    },
+    "top_vs_crowd": {
+     "current": {
+      "graded_days": 3623,
+      "leans": 701,
+      "hit": 0.406562,
+      "base": 0.376114,
+      "skill": 0.030448,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1513
+     },
+     "strict": {
+      "graded_days": 3623,
+      "leans": 701,
+      "hit": 0.393723,
+      "base": 0.376114,
+      "skill": 0.017609,
+      "base_up": 0.42451,
+      "base_down": 0.322937,
+      "days_with_value": 1512
+     },
+     "delta_hit_pts": -1.2839
+    },
+    "swing (selected setup long 5% / 7 d, LR)": {
+     "current": {
+      "n": 19537,
+      "hit": 0.527717,
+      "base": 0.515125,
+      "skill_pts": 1.259149,
+      "brier": 0.257042,
+      "brier_skill": -0.029109
+     },
+     "strict": {
+      "n": 19537,
+      "hit": 0.527,
+      "base": 0.515125,
+      "skill_pts": 1.18749,
+      "brier": 0.257059,
+      "brier_skill": -0.029176
+     },
+     "delta_hit_pts": -0.0717,
+     "rows_core_differs": 144,
+     "rows_scored": 21733,
+     "protocol": "swing.walk_forward (LR, yearly from 2017, trained on trades that ended before the year), setup SEL long 5% / 7 days"
+    }
+   },
+   "cm_publication": {
+    "q99_lag_days": 1.427112,
+    "median_lag_days": 1.17169,
+    "max_lag_days": 5.932986,
+    "n_first_published": 1913,
+    "n_backfilled": 4437,
+    "late_rows": [
+     "2024-08-14",
+     "2024-08-15",
+     "2024-08-16",
+     "2024-08-17",
+     "2025-05-01",
+     "2025-05-02",
+     "2025-05-03"
+    ]
+   },
+   "magnitude_inputs": {
+    "minutes_excluded_by_strict_cut": 0,
+    "days_common": 5551,
+    "max_rel_diff_rv_float": 0.0,
+    "note": "strict daily rv uses every minute whose close + 1 minute is before the daily prep at t+1 00:05; when no minute is excluded the strict inputs are the current ones (float rounding of a second summation is not a difference)"
+   },
+   "v7_affected_days": [
+    "2024-08-15",
+    "2024-08-16",
+    "2024-08-17",
+    "2024-08-18",
+    "2025-05-02",
+    "2025-05-03",
+    "2025-05-04"
+   ],
+   "v7_neutral_build_max_abs_diff": 0.0,
+   "v7_builds": [
+    {
+     "unpublished_rows": [
+      "2024-08-14",
+      "2024-08-15",
+      "2024-08-16",
+      "2024-08-17"
+     ],
+     "decision_days": [
+      "2024-08-15",
+      "2024-08-16",
+      "2024-08-17",
+      "2024-08-18"
+     ],
+     "e0_current": [
+      0.5,
+      0.5,
+      0.5,
+      0.0
+     ],
+     "e0_strict": [
+      0.5,
+      0.5,
+      0.5,
+      0.0
+     ]
+    },
+    {
+     "unpublished_rows": [
+      "2025-05-01",
+      "2025-05-02",
+      "2025-05-03"
+     ],
+     "decision_days": [
+      "2025-05-02",
+      "2025-05-03",
+      "2025-05-04"
+     ],
+     "e0_current": [
+      1.0,
+      1.0,
+      0.5
+     ],
+     "e0_strict": [
+      1.0,
+      1.0,
+      0.5
+     ]
+    }
+   ],
+   "verdict": {
+    "mag_1d": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "mag_7d": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "mag_1d_cal": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "har5_cal_bc (RV5 reference)": {
+     "abs_delta_hit_pts": null,
+     "abs_delta_qlike_pct": 0.0,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "v7 (core target)": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "p9_dir0 (4-hour engine)": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "p9_dir0e (4-hour engine, rich model)": {
+     "abs_delta_hit_pts": 0.0218,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "gbm28": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "analog2": {
+     "abs_delta_hit_pts": 0.0,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "crowd_contra": {
+     "abs_delta_hit_pts": 0.1441,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    },
+    "top_vs_crowd": {
+     "abs_delta_hit_pts": 1.2839,
+     "abs_delta_qlike_pct": null,
+     "no_leak": false,
+     "data_fault": true
+    },
+    "swing (selected setup long 5% / 7 d, LR)": {
+     "abs_delta_hit_pts": 0.0717,
+     "abs_delta_qlike_pct": null,
+     "no_leak": true,
+     "data_fault": false
+    }
+   },
+   "no_leak_all_run": false,
+   "secs": 182.5
+  }
+ },
+ "errors": {},
+ "final_status": {
+  "D13.1": "failed",
+  "D13.3": "failed"
+ },
+ "secs": 246.4,
+ "reruns": [
+  {
+   "entry": "D13.2",
+   "key": "6d702683dbcb56ee56f6ac7da1d46d3654445113e92df7f21dca6cf1c355f464",
+   "first_key": "f5feb869141b97822044401cecfd753e72eafab15582a9178d2ee04de588b47e",
+   "note": "rerun after crash fixes (D-D13-1: jump_summary .dt.year; run_g28 tz-aware comparison); the crashed run produced no result for this entry",
+   "crash": "le \"/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D13.py\", line 248, in jump_summary\n    d = pd.DataFrame(dict(t=t_min, r=r)); d['day'] = d.t // 1440; d['year'] = pd.to_datetime(d.day * 86400, unit='s', utc=True).year\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/generic.py\", line 6194, in __getattr__\n    return object.__getattribute__(self, name)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAttributeError: 'Series' object has no attribute 'year'\n",
+   "t": "2026-12-16 18:17:57"
+  },
+  {
+   "entry": "D13.3",
+   "key": "b2fbc352bd605fb644983f661dbb50136eaf1ec0c27242ffbae17c89266dbca6",
+   "first_key": "3b58892baf154bf07ed3db4ddd38666c87e2e9a4cbafce014025dd51ca1ece59",
+   "note": "rerun after crash fixes (D-D13-1: jump_summary .dt.year; run_g28 tz-aware comparison); the crashed run produced no result for this entry",
+   "crash": "/local/lib/python3.13/site-packages/pandas/core/arraylike.py\", line 58, in __gt__\n    return self._cmp_method(other, operator.gt)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/arrays/datetimelike.py\", line 995, in _cmp_method\n    return invalid_comparison(self, other, op)\n  File \"/usr/local/lib/python3.13/site-packages/pandas/core/ops/invalid.py\", line 55, in invalid_comparison\n    raise TypeError(f\"Invalid comparison between dtype={left.dtype} and {typ}\")\nTypeError: Invalid comparison between dtype=datetime64[us] and DatetimeArray\n",
+   "t": "2026-12-16 18:17:57"
+  },
+  {
+   "entry": "D13.3",
+   "key": "e942a5646db25ab548958d681056e15108acd27ff4b5fa64bdf5586f32b96197",
+   "first_key": "b2fbc352bd605fb644983f661dbb50136eaf1ec0c27242ffbae17c89266dbca6",
+   "note": "second rerun of D13.3 after fixes D-D13-9: the p9 strict on-chain join lost its time zone (all-NaN strict features) and the Coin Metrics backfill test counted the 2021-02-16..25 rows of the backfill batch as late first publications; the first rerun's D13.3 result is superseded",
+   "crash": "",
+   "t": "2026-12-16 18:26:02"
+  },
+  {
+   "entry": "D13.1",
+   "key": "b533f8d8a994e15005656f3eebeeb3a00549e71af457597f21327beec6a801d7",
+   "first_key": "60d4445a7ee7c134455dbd8feb6e6f7f67b60eebaca9211c375387ec9bd1703b",
+   "note": "verification-round rerun of D13.1 after the EGARCH optimizer fix D-D13-11 (exact score, 204 starts, unmoved ends rejected, invertible region, polish, regular-maximum gate) with one-sided and point-sign reference readings (not the rule); supersedes the first run's D13.1 result",
+   "crash": "",
+   "t": "2026-12-16 20:20:38"
+  }
+ ],
+ "secs_rerun_2": 267.1,
+ "secs_rerun_3": 182.8,
+ "superseded": {
+  "D13.1|60d4445a7ee7c134": {
+   "venues": {
+    "bitstamp": [
+     {
+      "year": 2014,
+      "start": "2014-01-01",
+      "end": "2014-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.191307,
+       "omega": 0.005901,
+       "alpha": 0.033637,
+       "gamma": -0.048433,
+       "beta": 0.997691,
+       "se": 0.09106,
+       "z": -0.531878,
+       "p": 0.59481,
+       "ll": -996.864576,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        8.506386,
+        -1.115347,
+        1.688936,
+        0.268014,
+        0.156851
+       ],
+       "est": -2.804283,
+       "se_fb": 0.729398,
+       "t_fb": -3.844652,
+       "se_nw": 0.979393,
+       "t_nw": -2.863288,
+       "cv_fb": 2.260568,
+       "p_nw": 0.004193
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.164545,
+       "lo": -0.303114,
+       "hi": 0.006736,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2015,
+      "start": "2015-01-01",
+      "end": "2015-12-31",
+      "n_days": 362,
+      "egarch": {
+       "ok": true,
+       "n": 361,
+       "mu": 0.064883,
+       "omega": 0.263016,
+       "alpha": 0.2,
+       "gamma": 0.05,
+       "beta": 0.9,
+       "se": 0.072277,
+       "z": 0.69178,
+       "p": 0.489075,
+       "ll": -932.804791,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 360,
+       "beta": [
+        9.132201,
+        0.602653,
+        0.394718,
+        -0.031169,
+        0.158648
+       ],
+       "est": 0.207936,
+       "se_fb": 1.102548,
+       "t_fb": 0.188596,
+       "se_nw": 1.090665,
+       "t_nw": 0.190651,
+       "cv_fb": 2.260568,
+       "p_nw": 0.848799
+      },
+      "corr": {
+       "n": 359,
+       "est": 0.098199,
+       "lo": -0.016105,
+       "hi": 0.245097,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2016,
+      "start": "2016-01-01",
+      "end": "2016-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.318972,
+       "omega": 0.222705,
+       "alpha": 0.434435,
+       "gamma": 0.022553,
+       "beta": 0.908102,
+       "se": 0.093454,
+       "z": 0.241325,
+       "p": 0.809303,
+       "ll": -806.652855,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.065678,
+        1.172337,
+        -0.17894,
+        0.136287,
+        0.203571
+       ],
+       "est": 1.351278,
+       "se_fb": 1.048337,
+       "t_fb": 1.288973,
+       "se_nw": 1.083922,
+       "t_nw": 1.246655,
+       "cv_fb": 2.260568,
+       "p_nw": 0.212524
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.090327,
+       "lo": -0.018555,
+       "hi": 0.211498,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2017,
+      "start": "2017-01-01",
+      "end": "2017-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.750862,
+       "omega": 0.238486,
+       "alpha": 0.356791,
+       "gamma": -0.021983,
+       "beta": 0.929657,
+       "se": 0.054154,
+       "z": -0.405924,
+       "p": 0.684798,
+       "ll": -1066.950109,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        11.524969,
+        0.795528,
+        -0.064198,
+        0.054098,
+        0.344778
+       ],
+       "est": 0.859726,
+       "se_fb": 0.716521,
+       "t_fb": 1.199861,
+       "se_nw": 0.697661,
+       "t_nw": 1.232297,
+       "cv_fb": 2.260568,
+       "p_nw": 0.217838
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.122437,
+       "lo": 0.023006,
+       "hi": 0.212435,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2018,
+      "start": "2018-01-01",
+      "end": "2018-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.415271,
+       "omega": 0.115172,
+       "alpha": 0.089932,
+       "gamma": -0.089771,
+       "beta": 0.961392,
+       "se": 0.041816,
+       "z": -2.146817,
+       "p": 0.031808,
+       "ll": -1032.71055,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.832262,
+        -0.312464,
+        1.613094,
+        0.0924,
+        0.174821
+       ],
+       "est": -1.925557,
+       "se_fb": 0.7335,
+       "t_fb": -2.625164,
+       "se_nw": 0.763549,
+       "t_nw": -2.52185,
+       "cv_fb": 2.260568,
+       "p_nw": 0.011674
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.047111,
+       "lo": -0.133707,
+       "hi": 0.03799,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2019,
+      "start": "2019-01-01",
+      "end": "2019-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.089536,
+       "omega": 0.770368,
+       "alpha": 0.323654,
+       "gamma": -0.000572,
+       "beta": 0.709494,
+       "se": 0.094072,
+       "z": -0.006083,
+       "p": 0.995147,
+       "ll": -975.275174,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        4.786414,
+        0.407671,
+        0.060586,
+        0.407197,
+        0.046637
+       ],
+       "est": 0.347085,
+       "se_fb": 0.436427,
+       "t_fb": 0.795287,
+       "se_nw": 0.428838,
+       "t_nw": 0.809361,
+       "cv_fb": 2.260568,
+       "p_nw": 0.418308
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.061039,
+       "lo": -0.031037,
+       "hi": 0.146988,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2020,
+      "start": "2020-01-01",
+      "end": "2020-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.409063,
+       "omega": 0.189829,
+       "alpha": 0.082053,
+       "gamma": -0.181781,
+       "beta": 0.933107,
+       "se": 0.123388,
+       "z": -1.473246,
+       "p": 0.140685,
+       "ll": -1010.550774,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.257219,
+        -2.549511,
+        3.561494,
+        0.091782,
+        0.124928
+       ],
+       "est": -6.111005,
+       "se_fb": 1.543222,
+       "t_fb": -3.9599,
+       "se_nw": 1.620185,
+       "t_nw": -3.771794,
+       "cv_fb": 2.260568,
+       "p_nw": 0.000162
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.043366,
+       "lo": -0.090201,
+       "hi": 0.239428,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2021,
+      "start": "2021-01-01",
+      "end": "2021-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.101525,
+       "omega": 0.088482,
+       "alpha": 0.065874,
+       "gamma": -0.045477,
+       "beta": 0.969388,
+       "se": 0.028398,
+       "z": -1.601412,
+       "p": 0.109286,
+       "ll": -1039.058906,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        9.30951,
+        0.436958,
+        -0.040297,
+        0.435187,
+        -0.003024
+       ],
+       "est": 0.477255,
+       "se_fb": 0.292915,
+       "t_fb": 1.629327,
+       "se_nw": 0.376971,
+       "t_nw": 1.266027,
+       "cv_fb": 2.260568,
+       "p_nw": 0.205503
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.027265,
+       "lo": -0.070767,
+       "hi": 0.116009,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2022,
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.284644,
+       "omega": 0.967211,
+       "alpha": 0.415297,
+       "gamma": -0.285495,
+       "beta": 0.597447,
+       "se": 0.102921,
+       "z": -2.773926,
+       "p": 0.005538,
+       "ll": -937.984469,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.53713,
+        -0.063224,
+        1.377175,
+        0.080771,
+        -0.024858
+       ],
+       "est": -1.440399,
+       "se_fb": 0.557502,
+       "t_fb": -2.583664,
+       "se_nw": 0.514986,
+       "t_nw": -2.796965,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005159
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.01931,
+       "lo": -0.112162,
+       "hi": 0.083476,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2023,
+      "start": "2023-01-01",
+      "end": "2023-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.141535,
+       "omega": 1.403787,
+       "alpha": 0.412889,
+       "gamma": 0.196944,
+       "beta": 0.134373,
+       "se": 0.109766,
+       "z": 1.794219,
+       "p": 0.072778,
+       "ll": -805.584264,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.904514,
+        0.809757,
+        -0.185436,
+        0.188546,
+        0.116201
+       ],
+       "est": 0.995193,
+       "se_fb": 0.377796,
+       "t_fb": 2.634206,
+       "se_nw": 0.359884,
+       "t_nw": 2.76532,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005687
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.040862,
+       "lo": -0.037558,
+       "hi": 0.118896,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2024,
+      "start": "2024-01-01",
+      "end": "2024-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.220621,
+       "omega": 0.264909,
+       "alpha": 0.182542,
+       "gamma": -0.019339,
+       "beta": 0.872796,
+       "se": 0.052616,
+       "z": -0.367553,
+       "p": 0.713207,
+       "ll": -887.17673,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        3.695643,
+        -0.078765,
+        0.621512,
+        0.12657,
+        0.122373
+       ],
+       "est": -0.700277,
+       "se_fb": 0.627175,
+       "t_fb": -1.116558,
+       "se_nw": 0.60366,
+       "t_nw": -1.160052,
+       "cv_fb": 2.260568,
+       "p_nw": 0.246028
+      },
+      "corr": {
+       "n": 365,
+       "est": -0.019191,
+       "lo": -0.118143,
+       "hi": 0.072253,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2025,
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.030537,
+       "omega": 0.124785,
+       "alpha": 0.187448,
+       "gamma": -0.072456,
+       "beta": 0.923247,
+       "se": 0.050669,
+       "z": -1.429969,
+       "p": 0.152726,
+       "ll": -790.037137,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        1.754245,
+        -0.194235,
+        0.624987,
+        0.453919,
+        0.011726
+       ],
+       "est": -0.819221,
+       "se_fb": 0.759541,
+       "t_fb": -1.078574,
+       "se_nw": 0.746926,
+       "t_nw": -1.09679,
+       "cv_fb": 2.260568,
+       "p_nw": 0.272733
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.072276,
+       "lo": -0.182729,
+       "hi": 0.040332,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2026,
+      "start": "2026-01-01",
+      "end": "2026-12-08",
+      "n_days": 342,
+      "egarch": {
+       "ok": true,
+       "n": 342,
+       "mu": -0.142857,
+       "omega": 0.898559,
+       "alpha": 0.413771,
+       "gamma": -0.223599,
+       "beta": 0.485564,
+       "se": 0.094403,
+       "z": -2.368565,
+       "p": 0.017857,
+       "ll": -771.095166,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 341,
+       "beta": [
+        0.847639,
+        0.000966,
+        1.553015,
+        -0.226011,
+        0.386526
+       ],
+       "est": -1.552048,
+       "se_fb": 0.243996,
+       "t_fb": -6.360952,
+       "se_nw": 0.360911,
+       "t_nw": -4.300369,
+       "cv_fb": 2.260568,
+       "p_nw": 1.7e-05
+      },
+      "corr": {
+       "n": 341,
+       "est": -0.073425,
+       "lo": -0.144644,
+       "hi": -0.00401,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": true
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     }
+    ],
+    "binance": [
+     {
+      "year": 2017,
+      "start": "2017-08-18",
+      "end": "2017-12-31",
+      "n_days": 136,
+      "egarch": {
+       "ok": true,
+       "n": 135,
+       "mu": 1.088934,
+       "omega": 1.002307,
+       "alpha": 0.349099,
+       "gamma": -0.119504,
+       "beta": 0.717724,
+       "se": 0.119995,
+       "z": -0.995914,
+       "p": 0.319292,
+       "ll": -422.192582,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 114,
+       "beta": [
+        21.069237,
+        -0.442597,
+        1.070599,
+        0.035268,
+        0.393413
+       ],
+       "est": -1.513196,
+       "se_fb": 1.061155,
+       "t_fb": -1.42599,
+       "se_nw": 1.060782,
+       "t_nw": -1.426491,
+       "cv_fb": 2.260568,
+       "p_nw": 0.153727
+      },
+      "corr": {
+       "n": 134,
+       "est": 0.036501,
+       "lo": -0.128113,
+       "hi": 0.173718,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2018,
+      "start": "2018-01-01",
+      "end": "2018-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.427848,
+       "omega": 0.082677,
+       "alpha": 0.075349,
+       "gamma": -0.082314,
+       "beta": 0.971975,
+       "se": 0.037699,
+       "z": -2.183444,
+       "p": 0.029003,
+       "ll": -1028.673799,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        2.679561,
+        -0.082672,
+        1.108427,
+        0.045757,
+        0.308514
+       ],
+       "est": -1.191099,
+       "se_fb": 0.300085,
+       "t_fb": -3.969205,
+       "se_nw": 0.42563,
+       "t_nw": -2.798439,
+       "cv_fb": 2.260568,
+       "p_nw": 0.005135
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.024456,
+       "lo": -0.103835,
+       "hi": 0.055855,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2019,
+      "start": "2019-01-01",
+      "end": "2019-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.145132,
+       "omega": 0.783948,
+       "alpha": 0.342482,
+       "gamma": -0.01631,
+       "beta": 0.698243,
+       "se": 0.095326,
+       "z": -0.171093,
+       "p": 0.864151,
+       "ll": -964.666599,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.466993,
+        0.805454,
+        0.086173,
+        0.219718,
+        0.08269
+       ],
+       "est": 0.719281,
+       "se_fb": 0.322475,
+       "t_fb": 2.230504,
+       "se_nw": 0.324315,
+       "t_nw": 2.217844,
+       "cv_fb": 2.260568,
+       "p_nw": 0.026566
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.08964,
+       "lo": 0.000726,
+       "hi": 0.167939,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": true
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2020,
+      "start": "2020-01-01",
+      "end": "2020-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.396589,
+       "omega": 0.198793,
+       "alpha": 0.081762,
+       "gamma": -0.191275,
+       "beta": 0.929963,
+       "se": 0.126427,
+       "z": -1.512927,
+       "p": 0.130298,
+       "ll": -1009.834714,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        2.054013,
+        -1.984548,
+        3.298341,
+        0.063127,
+        0.060663
+       ],
+       "est": -5.282889,
+       "se_fb": 0.691819,
+       "t_fb": -7.636232,
+       "se_nw": 0.731183,
+       "t_nw": -7.225123,
+       "cv_fb": 2.260568,
+       "p_nw": 0.0
+      },
+      "corr": {
+       "n": 365,
+       "est": 0.046432,
+       "lo": -0.083346,
+       "hi": 0.24364,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2021,
+      "start": "2021-01-01",
+      "end": "2021-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.115291,
+       "omega": 0.087007,
+       "alpha": 0.063162,
+       "gamma": -0.045331,
+       "beta": 0.969771,
+       "se": 0.02813,
+       "z": -1.611492,
+       "p": 0.107072,
+       "ll": -1038.277649,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        10.975711,
+        0.238896,
+        -0.010815,
+        0.453039,
+        0.002505
+       ],
+       "est": 0.249711,
+       "se_fb": 0.249328,
+       "t_fb": 1.001534,
+       "se_nw": 0.363437,
+       "t_nw": 0.687082,
+       "cv_fb": 2.260568,
+       "p_nw": 0.492031
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.035957,
+       "lo": -0.065966,
+       "hi": 0.125474,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 2,
+      "shows": false
+     },
+     {
+      "year": 2022,
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.283135,
+       "omega": 0.965756,
+       "alpha": 0.417358,
+       "gamma": -0.284568,
+       "beta": 0.597077,
+       "se": 0.104527,
+       "z": -2.722436,
+       "p": 0.00648,
+       "ll": -936.867436,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.800228,
+        0.047237,
+        1.2293,
+        0.08126,
+        -0.032698
+       ],
+       "est": -1.182062,
+       "se_fb": 0.61517,
+       "t_fb": -1.921523,
+       "se_nw": 0.546944,
+       "t_nw": -2.161212,
+       "cv_fb": 2.260568,
+       "p_nw": 0.030679
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.018274,
+       "lo": -0.11423,
+       "hi": 0.087171,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": true,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2023,
+      "start": "2023-01-01",
+      "end": "2023-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": 0.138805,
+       "omega": 1.432103,
+       "alpha": 0.416323,
+       "gamma": 0.199064,
+       "beta": 0.115398,
+       "se": 0.10968,
+       "z": 1.81495,
+       "p": 0.069532,
+       "ll": -805.013709,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        3.221603,
+        0.758268,
+        -0.093579,
+        0.091829,
+        -0.02664
+       ],
+       "est": 0.851847,
+       "se_fb": 0.290291,
+       "t_fb": 2.934464,
+       "se_nw": 0.288716,
+       "t_nw": 2.950465,
+       "cv_fb": 2.260568,
+       "p_nw": 0.003173
+      },
+      "corr": {
+       "n": 364,
+       "est": 0.053514,
+       "lo": -0.03321,
+       "hi": 0.132633,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": 1,
+       "shar": 1,
+       "corr": 1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 1,
+      "n_inverted_sign": 3,
+      "shows": false
+     },
+     {
+      "year": 2024,
+      "start": "2024-01-01",
+      "end": "2024-12-31",
+      "n_days": 366,
+      "egarch": {
+       "ok": true,
+       "n": 366,
+       "mu": 0.226342,
+       "omega": 0.264842,
+       "alpha": 0.183531,
+       "gamma": -0.020776,
+       "beta": 0.871968,
+       "se": 0.052922,
+       "z": -0.392583,
+       "p": 0.694628,
+       "ll": -884.38003,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 365,
+       "beta": [
+        4.100886,
+        0.043757,
+        0.442433,
+        0.125784,
+        0.110273
+       ],
+       "est": -0.398677,
+       "se_fb": 0.730507,
+       "t_fb": -0.545754,
+       "se_nw": 0.682826,
+       "t_nw": -0.583863,
+       "cv_fb": 2.260568,
+       "p_nw": 0.559312
+      },
+      "corr": {
+       "n": 365,
+       "est": -0.017998,
+       "lo": -0.118918,
+       "hi": 0.084748,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     },
+     {
+      "year": 2025,
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "n_days": 365,
+      "egarch": {
+       "ok": true,
+       "n": 365,
+       "mu": -0.031478,
+       "omega": 0.132883,
+       "alpha": 0.192077,
+       "gamma": -0.072625,
+       "beta": 0.917674,
+       "se": 0.051639,
+       "z": -1.406412,
+       "p": 0.159602,
+       "ll": -788.138487,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 364,
+       "beta": [
+        2.617493,
+        0.339736,
+        -0.018902,
+        0.381482,
+        0.003185
+       ],
+       "est": 0.358638,
+       "se_fb": 0.435221,
+       "t_fb": 0.824037,
+       "se_nw": 0.445912,
+       "t_nw": 0.80428,
+       "cv_fb": 2.260568,
+       "p_nw": 0.421235
+      },
+      "corr": {
+       "n": 364,
+       "est": -0.055509,
+       "lo": -0.176581,
+       "hi": 0.05996,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": 1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 1,
+      "shows": false
+     },
+     {
+      "year": 2026,
+      "start": "2026-01-01",
+      "end": "2026-11-30",
+      "n_days": 334,
+      "egarch": {
+       "ok": true,
+       "n": 334,
+       "mu": -0.111056,
+       "omega": 0.532011,
+       "alpha": 0.367467,
+       "gamma": -0.126398,
+       "beta": 0.679164,
+       "se": 0.075892,
+       "z": -1.665501,
+       "p": 0.095813,
+       "ll": -735.031628,
+       "converged": true,
+       "at_bound": false
+      },
+      "shar": {
+       "n": 333,
+       "beta": [
+        1.097218,
+        -0.100164,
+        1.446236,
+        0.104065,
+        0.050024
+       ],
+       "est": -1.5464,
+       "se_fb": 0.509776,
+       "t_fb": -3.033488,
+       "se_nw": 0.491124,
+       "t_nw": -3.148694,
+       "cv_fb": 2.260568,
+       "p_nw": 0.00164
+      },
+      "corr": {
+       "n": 333,
+       "est": -0.079217,
+       "lo": -0.15267,
+       "hi": 9e-06,
+       "block": 10.0,
+       "B": 5000
+      },
+      "sign": {
+       "egarch": -1,
+       "shar": -1,
+       "corr": -1
+      },
+      "inverted_sig": {
+       "egarch": false,
+       "shar": false,
+       "corr": false
+      },
+      "leverage_sig": {
+       "egarch": false,
+       "shar": true,
+       "corr": false
+      },
+      "n_inverted_sig": 0,
+      "n_inverted_sign": 0,
+      "shows": false
+     }
+    ]
+   },
+   "years": {
+    "2015": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": null
+    },
+    "2016": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": null
+    },
+    "2017": {
+     "bitstamp_sig": [
+      "corr"
+     ],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2018": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2019": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2020": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2021": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2022": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2023": {
+     "bitstamp_sig": [
+      "shar"
+     ],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2024": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    },
+    "2025": {
+     "bitstamp_sig": [],
+     "bitstamp_shows": false,
+     "binance_same_sign": null,
+     "shows": false,
+     "binance_shows_alone": false
+    }
+   },
+   "shown_years": [],
+   "rationale": "absent",
+   "s3_2026": {
+    "bitstamp": {
+     "n_inverted_sig": 0,
+     "shows": false
+    },
+    "binance": {
+     "n_inverted_sig": 0,
+     "shows": false
+    }
+   },
+   "checks": {
+    "rv5_vs_lib_max_rel": 0.0,
+    "rv5_vs_lib_days": 4782
+   },
+   "secs": 6.8
+  }
+ },
+ "secs_rerun_4": 15.1
+}

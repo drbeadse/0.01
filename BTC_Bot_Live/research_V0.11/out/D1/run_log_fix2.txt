@@ -1,0 +1,11 @@
+00:20:52 [fix2] fix round 2 start; PREREG 2b8d6648194dc2bf
+00:20:52 [fix2] trial filter: old 124 strict 54
+00:20:52 [fix2] cross-family: D1 p diff 0.0 B7.5 p diff 0.0 Holm vs D11 0.0 met []
+00:20:52 [fix2] registered cde2836e22fcdb86
+00:20:56 [fix2] D1.2 path start 1/96, 4 s
+00:21:28 [fix2] D1.2 path start 25/96, 35 s
+00:21:59 [fix2] D1.2 path start 49/96, 67 s
+00:22:30 [fix2] D1.2 path start 73/96, 98 s
+00:22:59 [fix2] fixed10 reproduction {'tw_lump_max_abs_diff': 3.637978807091713e-12, 'tw_dca_max_abs_diff': 1.8189894035458565e-12, 'stats_max_abs_diff': 0.0, 'cond_max_abs_diff': 0.0, 'decisions_equal': True, 'n_bucket_equal': True} maxdev from DCA end {'max': 0.002806547661971859, 'median': 6.661338147750939e-16, 'n_above_1e9': 11} orders after {'n_same': 93, 'n_starts': 96, 'qty_ratio_maxdev': 0.1611244057913923, 'total_lump': 5606, 'total_dca': 5604}
+00:22:59 [fix2] price reproduction {'tw_lump_max_abs_diff': 3.637978807091713e-12, 'tw_dca_max_abs_diff': 1.8189894035458565e-12, 'stats_max_abs_diff': 0.0, 'cond_max_abs_diff': 0.0, 'decisions_equal': True, 'n_bucket_equal': True} maxdev from DCA end {'max': 0.002806547661971859, 'median': 6.661338147750939e-16, 'n_above_1e9': 11} orders after {'n_same': 93, 'n_starts': 96, 'qty_ratio_maxdev': 0.1611244057913923, 'total_lump': 5606, 'total_dca': 5604}
+00:22:59 [fix2] done 127 s

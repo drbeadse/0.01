@@ -1,0 +1,19 @@
+{
+ "written": "2026-12-16 19:47:08",
+ "entry": "D6.4 methodology-H10",
+ "primary_family_test": "holm",
+ "gate_as_written": {
+  "FDR": 0.0,
+  "FWER": 0.0,
+  "power": 0.044444444444444446
+ },
+ "tighter_gate": {
+  "FDR": 0.0,
+  "FWER": 0.0,
+  "power": 0.0044444444444444444
+ },
+ "verdicts_stand": true,
+ "tighter_gate_applies": false,
+ "descriptive_only": false,
+ "use": "the measured FDR is printed next to every family verdict in RESULTS.md (section 1, D6.4)"
+}

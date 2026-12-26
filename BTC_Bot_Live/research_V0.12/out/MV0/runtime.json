@@ -1,0 +1,40 @@
+{
+ "batch": "MV0",
+ "dry": null,
+ "steps": {
+  "census": {
+   "wall_s": 0.3,
+   "cpu_s": 0.2,
+   "session": 1
+  }
+ },
+ "wall_minutes": 0.01,
+ "core_hours": 0.0,
+ "note": "finished steps only; the part of a step that was cut off is not counted",
+ "peak_rss_mb": 337.4,
+ "workers": 1,
+ "sessions": [
+  {
+   "started": "2026-12-24T11:45:56Z",
+   "pid": 30326,
+   "steps_found": 0,
+   "ended": "2026-12-24T11:45:59Z",
+   "wall_s": 4.3
+  }
+ ],
+ "resumed": false,
+ "earlier_runs": [],
+ "s3_reads": [],
+ "vault_line": null,
+ "prereg_sha256": "4c0587f5b9daf20379bf26a299d42eb3bea79acc1b254da9296d337f25b1dfd0",
+ "run_ok_sha256": "4824306cc03a8dd98e482085a7dde8a9d8b340bfb3bf73f28cd5bff49d613bed",
+ "code": {
+  "b_mv0.py": "7b9fd440676979412f432adbb2c8068220c4e0bd57c01c6690c6e99b589bf763",
+  "l2_c1_worlds.py": "4d510f17faf050aede63575e9c1e2c273b20f351042db08a04aa2f07219e0043",
+  "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+  "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+  "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed",
+  "v12_run.py": "a3954b48b44db9c88f996769eb635ff9d331d3130f182085e899a444a2d1df26",
+  "v12_worlds.py": "a84666d9bec3fc2f183025a03092fd2ccc61755c07a6a9c6a286c07dab7dbf49"
+ }
+}

@@ -1,0 +1,135 @@
+{
+ "verdict": "agrees",
+ "compared": [
+  {
+   "what": "Number of orders, 5 frames x 2 windows x 3 orders x 2 prices, both sides and each side",
+   "published": "1h: 13,128 in fit; 7,598 (hour) and 7,586 (live) in held",
+   "mine": "the same in all 180 cells",
+   "note": "My code works in whole price steps of 0.1 USD on a table of orders x minutes with a running extreme. It is not the batch's loop per order. Only the store loader is shared. Everything was cut at the close of 2025-12-08 and asserted first."
+  },
+  {
+   "what": "Share filled, by quotes and by Bitstamp trades",
+   "published": "1h, at the quote, live: fit 94.6% and 91.7%, held 78.1% and 88.2%",
+   "mine": "equal to the last printed digit in all 360 cells, when I copy the batch's rounding of the price step",
+   "note": "With exact price steps 16 of the 360 cells move, all at 2 or 5 bp, by at most 0.023 points (0.046 points of the buys)."
+  },
+  {
+   "what": "Share passed, and share if refused",
+   "published": "hour, at the quote: fit 42.4% (by 4.9 bp), held 13.9% (by 4.4 bp); if refused 1h: 48.5% and 64.4%",
+   "mine": "the same; the 2 bp cells of fit differ by 0.015 points (27.13% against 27.14%)",
+   "note": "The cause is the same price-step rounding, buys only."
+  },
+  {
+   "what": "Minutes until half of all are filled, and median of the filled",
+   "published": "at the quote: hour 2 min fit, 8 min held; live 1 min fit, 8 min held",
+   "mine": "the same whole minutes in every cell"
+  },
+  {
+   "what": "Markout of the filled at the candle's end and one candle later",
+   "published": "1h live: -1.6 bp fit, -7.1 bp held",
+   "mine": "-1.62 and -7.07; all cells equal"
+  },
+  {
+   "what": "Drift of the unfilled",
+   "published": "1h live: +38.9 bp fit, +30.8 bp held; 1d hour +261.5 and +208.0",
+   "mine": "the same in all cells"
+  },
+  {
+   "what": "Cost in its three forms (as written, per order, shortfall) and a trade at once",
+   "published": "1h live: fit +3.7 / +3.6 / +1.68, held +13.7 / +12.2 / +5.84; at once +0.71 and +1.32",
+   "mine": "the same in all cells"
+  },
+  {
+   "what": "V0.11's B5.3 made again, share within 240 minutes by Bitstamp / by quotes",
+   "published": "fit 0.9566/0.9549, 0.9378/0.9350, 0.9074/0.9041; held 0.9461/0.8908, 0.9237/0.8683, 0.8889/0.8229; 13,134 and 7,720 orders",
+   "mine": "6 of 6 the same, with the number of orders and both medians",
+   "note": "Also 6 of 6 with exact price steps."
+  },
+  {
+   "what": "Fill curve of the order that rests for a day, 24 curves x 12 points",
+   "published": "at the quote, live, after 60 min: fit 94.6%, held 78.5%",
+   "mine": "largest difference 0.00005 points"
+  },
+  {
+   "what": "90% intervals for 1h and 1d, own day blocks (fixed length, 4,000 draws)",
+   "published": "1h live: filled 90.7% to 97.8% fit, 76.2% to 80.0% held; shortfall +0.96 to +2.51 fit, +5.35 to +6.35 held. 1d live shortfall +0.91 to +3.52 fit, +5.70 to +8.21 held",
+   "mine": "20-day blocks: 91.2% to 97.3%, 76.1% to 80.2%; +1.09 to +2.39, +5.36 to +6.36; 1d +1.00 to +3.40, +5.82 to +8.03. 10-day blocks: fit narrower (shortfall 1h +1.20 to +2.21), held the same",
+   "note": "Median width against the published: 1.00 to 1.01 with 20 days, 0.92 (fit) and 0.99 (held) with 10 days."
+  },
+  {
+   "what": "What is left out: stale minutes, minutes without a quote, hours without an order, orders without a mark",
+   "published": "fit 329 stale, 285 missing, 11 of 6,576 hours; held 3,324 stale, 64 (live 70) of 3,864 hours",
+   "mine": "the same"
+  },
+  {
+   "what": "Other settings (300 rows), phases of 4h and 1d (672 cells), scatter of the policies (1,920 rows)",
+   "published": "the csv files",
+   "mine": "all equal; only the share passed moves by up to 0.015 points for the same rounding"
+  },
+  {
+   "what": "The text against its own csv: the six first lines, 180 rows of the three tables, 12 curve rows, 20 buy/sell rows",
+   "published": "DX-EX_RESULTS.txt",
+   "mine": "no row differs beyond its rounding"
+  }
+ ],
+ "differences": [
+  {
+   "what": "Buys at 2 and 5 bp: with exact price steps the share filled is lower by at most 0.023 points of a cell (0.046 of its buys), the shortfall moves by at most 0.003 bp (0.006 for buys), the share passed in fit at 2 bp by 0.015 points.",
+   "cause": "The batch makes the price as a number of steps times 0.1 in floating point. It can lie one rounding error above the stored price. An ask exactly at that price then counts as through it. The text says so. On real data the effect is a third of what it was on the synthetic worlds.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "In fit my 10-day blocks give narrower intervals than the batch (down to 0.6 of the width for the cost at once).",
+   "cause": "The batch's rule chose blocks of 19 to 25 days in fit, most likely because the level changes once inside this window (question 2). With 20-day blocks the widths agree. No block length describes a window that holds two different books.",
+   "moves_a_conclusion": false
+  }
+ ],
+ "answers": [
+  {
+   "question": "1. At which taker fee do resting for one candle and trading at once cost the same?",
+   "answer": "Break-even fee = (shortfall of live - cost at once) / share that filled. Orders at the quote, fills by quotes, in bp, for 5m / 15m / 1h / 4h / 1d. Fit: 0.9 / 1.0 / 1.0 / 1.0 / 1.4. Held: 3.9 / 5.1 / 5.8 / 6.1 / 5.8. Intervals (90%, own 10-day blocks; 20-day blocks give nearly the same): 1h fit 0.8 to 1.3, held 5.1 to 6.5; 1d fit 0.8 to 2.2, held 4.4 to 7.4. They are somewhat too narrow, as the batch says of its own. With fills by Bitstamp's trades: fit 2.2 to 2.9, held 0.9 / 1.7 / 2.1 / 2.4 / 2.7. At 2 and 5 bp away the picture is the same: no estimate lies above 6.1 bp. AT 25 BP: resting is cheaper in every frame, window, order and fill rule. At the quote it saves, on average over all orders, 20 / 22 / 23 / 23 / 23 bp in fit and 8 / 12 / 15 / 17 / 18 bp in held. Intervals: 1h fit 22.0 to 23.3, held 14.3 to 15.9; 1d fit 22.5 to 24.0, held 16.9 to 19.8. AT ZERO: trading at once is cheaper at the quote in every frame and window, by 0.7 to 1.4 bp in fit and by 1.5 / 3.1 / 4.5 / 5.4 / 5.6 bp in held (1h held 4.1 to 5.0; 1d held 4.2 to 7.1). So the answer hangs on the taker fee. It turns between about 1 and 6 bp. Two sources disagree about that fee: section 2.6 of the registration writes \"the measured 0% maker and 0% taker\", while this task says 0.25% is declared and not measured. That has to be cleared up before anyone uses this table. WHAT IT ASSUMES: a fill as soon as the quote goes through the price, no queue, no partial fill, an order that moves nothing, no minimum order, the whole rest crosses at the candle's end at the quote and pays the fee, the maker fee is 0%, the order lies still and is not re-priced. Two assumptions carry the most weight. (a) The orders have no direction: buys and sells are placed every hour. After a real decision the price may run the trade's way (B5.4: +27 bp in 4 hours, interval +2 to +53). Then more orders stay unfilled when it hurts, and the break-even is higher than here. (b) A fill needs the quote to go through the price. That builds a cost into resting: in a world without any structure, with the same minutes, the break-even is already 0.9 bp in fit and 1.9 to 2.1 bp in held. Real orders that are filled by a trade at the price would do better."
+  },
+  {
+   "question": "2. Why do the windows differ so much: the market, or the way the quotes are made? Which window describes the venue, and what may the owner be told?",
+   "answer": "Mostly the quotes. They change their nature twice, by month. (a) October and part of November 2024: a spread near 8 bp in almost every minute (median 8.0 bp in October). (b) December 2024 to June 2025: a spread of exactly one price step, 0.1 USD or about 0.01 bp, in 99% of the minutes. Both sides stand still in only 0.3% to 1.6% of the minutes. The mid moves with Binance minute by minute, without delay (correlation 0.95 to 0.98, closer than Bitstamp is to Binance). This is not how the later book behaves. (c) From July 2025: July keeps the one-step spread in 87% of the minutes, but both sides stand still in 41% of them. August to December: mean spread 2.0 to 5.1 bp, both sides still in 7% to 29% of the minutes, the bid alone in 34% to 48%. The mid moves only 0.67 to 0.85 times as much as Binance's and follows it a minute late (correlation with the minute before 0.17 to 0.26; until June at most 0.08). It is NOT the jump between a close and the next open: the open equals the close before in 99.9% to 100% of the minutes in every month. The market did become calmer: Bitstamp's minute moves fell from 6.9 to 5.3 bp. That is worth about 3.5 points: Bitstamp's rule went from 91.7% to 88.2%. The quotes' rule fell by 16.5 points. In my synthetic worlds about 5 points come from the wider spread and smaller moves, about 6 more from the lumpy and unmoved minutes, the rest from the order in which the moves come. The 42.4% passed are also an effect of the spread. With a spread of one step an order is passed whenever the mid moves its way: 49.4% to 49.9% in every month from December to June, a coin toss. In October 2024 it was 7.7%, from August on 9% to 14%. So fit is a mix of two books, and 94.6% describes neither the first month (76.7%) nor the end. I cannot see from the candles why the feed changed. HELD describes the venue as it was at the end of the data, with July as a month of transition. By month in held 1h live is 74% to 82% by quotes and 87% to 90% by Bitstamp. THE OWNER MAY BE TOLD, for an order at the quote that is live at once and lies still, as a simulation: within 5 minutes 39% (35 to 44), 15 minutes 60% (57 to 63), 1 hour 78% (76 to 80), 4 hours 89% (88 to 90), a day 96% (95.5 to 96.5). By the looser Bitstamp rule 63%, 78%, 88%, 94%, 98%. No real fill was used. My judgement, not a measurement, is that the truth lies between the two. He should not be told 94.6%, any other fit number, or an average of the windows."
+  },
+  {
+   "question": "3. How much of the negative markout follows from the definition, how much is adverse selection?",
+   "answer": "Orders at the quote, live, 1h. I made two worlds without direction. \"Walk\": a random walk with the real spread and the real size of moves. \"Mirror\": every real minute kept whole, but turned up or down by a coin toss. FIT: real -1.6 bp; walk -1.0; mirror -1.5 (one world scatters by 0.1). Half the spread alone is 0.6. So all of it follows from the definition and from the fact that quotes move in steps. Nothing is left for adverse selection (-0.1 bp, within the noise). After the fill minute the price moves on by only -0.1 bp. HELD: real -7.1 bp; half the spread is 1.3, walk -1.3, mirror -3.2 (scatter 0.2). So about 3.2 bp follow from the definition and the lumpy quotes. About 3.9 bp do not. The quote goes on in the same direction after the fill: -3.4 bp from the close of the fill minute to the end of the hour. This is mainly a slow quote catching up. When the quotes went through the price, Bitstamp had already moved 7.6 bp against the order and the quote 5.0. After that Bitstamp moved only 0.4 bp more, the quote 3.4. For an order that rests in this book it is a real cost: it is filled late, at a price the market has left. It is not a forecast that the market will go on falling after a fill. The other frames read the same: mirror -1.2 to -1.6 in fit and -3.2 to -3.3 in held, against real -1.2 to -2.1 and -5.1 to -7.4. For the registered order \"hour\" the -3.7 in fit also holds the orders that were already passed and are still filled at their old price."
+  },
+  {
+   "question": "4. How much of the difference between frames is only the time an order may rest?",
+   "answer": "For the share filled: all of it. The orders are the same, placed at every full hour at the same price. If I take one set of orders (those of 1d) and cut its one curve at 5, 15, 60, 240 and 1,440 minutes, I get the five rows of the table. The largest distance over all 120 cells is 0.17 points. It comes only from the last orders of a window, which the longer frames leave out. For the shortfall it is the same orders again. Between 1h and 1d only those that were unfilled after one hour can differ: 5% in fit, 21% in held. On the same orders it reads 1.4 / 1.6 / 1.7 / 1.7 / 2.1 bp in fit and 2.9 / 4.4 / 5.8 / 6.7 / 6.9 in held. The five frames are one measurement read at five ends, not five findings. Nothing here belongs to a 5m or a 4h candle as such."
+  },
+  {
+   "question": "5. Is any sentence of DX-EX_RESULTS.txt wrong or misleading for an owner who reads it once?",
+   "answer": "No number is wrong. Several sentences mislead; the first two matter most. They stand under wording_faults."
+  },
+  {
+   "question": "Something noticed on the side",
+   "answer": "The published half-spread of CEX.IO that other batches use as a cost is an average over the same two kinds of book, so its low value until June 2025 should not be read as the cost of the later venue."
+  }
+ ],
+ "wording_faults": [
+  "The first six lines set \"Shortfall ... +1.7 bp\" beside \"a trade at once +0.7 bp\" and do not say \"before fees\". An owner reads: trade at once. With the declared 25 bp for an order that crosses the opposite holds, by 15 to 23 bp at 1h to 1d. \"Before any fee\" comes only further down. The break-even fee belongs in the first lines.",
+  "Nowhere does the text say that the quotes changed their nature. The fit lines (94.6% filled, +0.7 bp at once) read like the venue at its normal. They are an average of a book with 8 bp of spread and a book with a spread of one price step for seven months. The first lines should name held as the window that counts, and say why.",
+  "\"the bot's own order\" for the row live. The bot's core order is re-priced after 15 minutes and, in automatic mode, crosses after 4 hours (app/livebot.py). An order that lies still for 1h, 4h or 1d is not the bot's order. Only its first minutes are.",
+  "The first six lines mix two orders. \"Half of all\", \"a filled one was worth\" and \"had missed\" belong to the order priced a minute earlier. Only two numbers at the end belong to the live one. In fit the filled one is worth -3.7 bp for the first and -1.6 bp for the second.",
+  "\"A filled one was worth -3.7 bp / -7.1 bp\" sounds like a loss from bad fills. Beside it must stand what a market without structure reads: about -1.5 bp in fit and -3.2 bp in held for the live order, because a fill needs the quote to go through the price.",
+  "\"Fills by quotes are the careful rule.\" In held yes. In fit the quotes fill more often than Bitstamp in all 30 rows (ratio 0.86 to 0.998), so there the Bitstamp rule is the careful one.",
+  "\"a Bitstamp rate is divided by it (1.070)\". That ratio was measured over 4 hours. In held the batch itself measures 1.50 to 1.90 at 5m, 1.26 to 1.41 at 15m and 1.12 to 1.16 at 1h. The column fill_rate_divided_by_the_ratio is far too high for 5m and 15m and should not be used there.",
+  "\"half of all orders within 2 min\" in fit: 2 is the smallest value this order can have, because it is not live before the second minute. The live order reads 1 minute.",
+  "\"an unfilled one had missed +261.5 bp\" (1d): it stands on 1.7% of the orders in fit (223 orders) and 4.2% in held (312). The line does not say so.",
+  "\"The program charges 2 bp a side, and the 0.25% fee where it applies, on every fill alike, resting or not\": an owner who has measured 0% for resting orders will read that resting costs 0.25%. It should say that this is the program's stricter accounting, not his fee.",
+  "\"how orders ... fill, by the length of the candle they rest for\" and five rows per order suggest that the frame matters. That all frames are one curve cut at five ends is said only near the end."
+ ],
+ "not_checked": [
+  "Real fills, the queue, partial fills and order size: there are none in the data. No fill rate here has been compared with one real order.",
+  "Why the quotes changed (another feed, another market maker, another way of making the candles). The candles alone cannot say. I compared months with Binance and Bitstamp only.",
+  "The intervals of 5m, 15m and 4h, of each side and each phase, and the published intervals of the fill curve except at the quote, live. I took fixed block lengths of 10 and 20 days and did not remake the batch's rule for the block length.",
+  "The sentence that the intervals cover 77% to 88%: not simulated again.",
+  "The mirrored and walking worlds were run for orders at the quote with the live price only (40 and 12 worlds).",
+  "B5.4's drift numbers were copied by the batch from V0.11. I did not make them again.",
+  "For the owner of the process: when I looked up B5.3 in V0.11's published file research_V0.11/out/B5/RESULTS_B5.md, my search also printed that file's own summary lines for S3 (B5.1 to B5.3). I computed nothing from them and used none of them here. My own code never loaded a minute after 2025-12-08. The Binance minutes for question 2 were an extra input, cut at the same place."
+ ]
+}

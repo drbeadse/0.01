@@ -1,0 +1,438 @@
+DX-EX: how orders that rest in the CEX.IO book fill, by the length of the candle they rest for. It measures an execution table and decides nothing.
+CEX.IO best bid and ask and Bitstamp trades by minute, 2024-09-30..2025-12-08, in two windows that are never pooled: fit (to 2025-06-30) and held (from 2025-07-01). S3 (from 2025-12-09) was not read.
+
+fit, 1h, orders at the quote: filled before the candle ended in 91.0% of the cases by the quotes and in 89.4% by Bitstamp's trades; half of all orders within 2 min. A filled one was worth -3.7 bp at the candle's end, an unfilled one had missed +43.8 bp. Shortfall against the mid at the decision +3.5 bp; priced when it goes live (the bot's own order) 94.6% filled, +1.7 bp; a trade at once +0.7 bp.
+fit, 4h, orders at the quote: filled before the candle ended in 95.5% of the cases by the quotes and in 94.7% by Bitstamp's trades; half of all orders within 2 min. A filled one was worth -3.6 bp at the candle's end, an unfilled one had missed +91.2 bp. Shortfall against the mid at the decision +3.5 bp; priced when it goes live (the bot's own order) 97.4% filled, +1.7 bp; a trade at once +0.7 bp.
+fit, 1d, orders at the quote: filled before the candle ended in 98.3% of the cases by the quotes and in 98.0% by Bitstamp's trades; half of all orders within 2 min. A filled one was worth -3.9 bp at the candle's end, an unfilled one had missed +261.5 bp. Shortfall against the mid at the decision +3.8 bp; priced when it goes live (the bot's own order) 98.9% filled, +2.1 bp; a trade at once +0.7 bp.
+held, 1h, orders at the quote: filled before the candle ended in 78.3% of the cases by the quotes and in 87.4% by Bitstamp's trades; half of all orders within 8 min. A filled one was worth -7.1 bp at the candle's end, an unfilled one had missed +30.8 bp. Shortfall against the mid at the decision +5.8 bp; priced when it goes live (the bot's own order) 78.1% filled, +5.8 bp; a trade at once +1.3 bp.
+held, 4h, orders at the quote: filled before the candle ended in 89.2% of the cases by the quotes and in 93.6% by Bitstamp's trades; half of all orders within 8 min. A filled one was worth -7.3 bp at the candle's end, an unfilled one had missed +72.2 bp. Shortfall against the mid at the decision +6.7 bp; priced when it goes live (the bot's own order) 89.0% filled, +6.7 bp; a trade at once +1.3 bp.
+held, 1d, orders at the quote: filled before the candle ended in 95.8% of the cases by the quotes and in 97.5% by Bitstamp's trades; half of all orders within 8 min. A filled one was worth -7.5 bp at the candle's end, an unfilled one had missed +208.0 bp. Shortfall against the mid at the decision +7.3 bp; priced when it goes live (the bot's own order) 96.0% filled, +6.9 bp; a trade at once +1.3 bp.
+Two prices stand side by side. 'hour' is the registered one: priced at the open of the hour and live one minute later (L12), as in B5.2 and B5.3, which this batch measures again. By then the market may have gone through the price of an order at the quote (42.4% of the orders in fit, by 4.9 bp on average; 13.9% of the orders in held, by 4.4 bp on average); such an order is filled at its own price, which can make resting look worse than it is for an order that is live within seconds.
+'live' is priced from the open of its first live minute. A twin copies this one, because the bot's own order is live within seconds of the quote that gives its price.
+V0.11's B5.3 made again from the same minutes: 6 of 6 cells equal the published numbers.
+
+Signs: a markout is good for the order when positive; a drift, a cost and a shortfall are bad when positive. All in bp, before any fee; intervals 90%, from whole days in blocks.
+The intervals are too narrow, because the windows hold few independent blocks of days: in simulations with windows this short these intervals covered 77% to 88%, not 90% (daily shares of filled orders; a second set gave 75% to 88%); the more one day is like the day before, the less.
+Orders are placed at every UTC hour, both sides together here; an order of 4h or 1d so covers every phase of the hourly grid (each phase, and each side: DX-EX_table.csv).
+
+WINDOW FIT. How many fill before the candle ends, by quotes and by Bitstamp trades, and after how many minutes, counted from the minute that gives the price ("half of all" = never when fewer fill).
+'passed' = the market was through the price before the order was live; 'if refused' = the share filled (quotes) when a passed order counts as refused, as a post-only order would be:
+frame order price  orders  passed           filled, quotes if refused         filled, Bitstamp  ratio half of all median of the filled same, Bitstamp
+5m    join  hour    13130   42.4%   72.9% (65.3% to 78.9%)      30.4%   68.1% (64.0% to 71.3%)  0.934       2 min                2 min          2 min
+5m    join  live    13130    0.0%   83.5% (72.3% to 92.7%)      83.5%   71.8% (66.0% to 76.5%)  0.859       1 min                1 min          1 min
+5m    2 bp  hour    13130   27.1%   62.7% (55.2% to 68.7%)      35.5%   58.4% (53.8% to 62.2%)  0.932       3 min                2 min          2 min
+5m    2 bp  live    13130    0.0%   63.9% (55.0% to 71.3%)      63.9%   57.5% (52.1% to 62.2%)  0.900       2 min                1 min          1 min
+5m    5 bp  hour    13130   13.6%   48.0% (41.2% to 53.8%)      34.4%   44.0% (39.2% to 48.3%)  0.917       never                2 min          2 min
+5m    5 bp  live    13130    0.0%   45.0% (37.9% to 51.2%)      45.0%   41.1% (36.2% to 45.7%)  0.915       never                2 min          2 min
+15m   join  hour    13130   42.4%   83.2% (78.1% to 87.4%)      40.8%   80.7% (78.1% to 82.9%)  0.970       2 min                2 min          2 min
+15m   join  live    13130    0.0%   89.9% (82.9% to 95.7%)      89.9%   84.0% (80.3% to 87.0%)  0.934       1 min                1 min          1 min
+15m   2 bp  hour    13130   27.1%   76.7% (71.5% to 81.1%)      49.6%   74.6% (71.3% to 77.4%)  0.972       3 min                2 min          2 min
+15m   2 bp  live    13130    0.0%   78.3% (72.1% to 83.6%)      78.3%   75.5% (71.6% to 78.8%)  0.963       2 min                1 min          2 min
+15m   5 bp  hour    13130   13.6%   66.4% (60.9% to 71.0%)      52.8%   63.9% (60.1% to 67.2%)  0.963       6 min                3 min          3 min
+15m   5 bp  live    13130    0.0%   65.8% (59.8% to 71.1%)      65.8%   63.4% (59.2% to 67.2%)  0.963       6 min                3 min          3 min
+1h    join  hour    13128   42.4%   91.0% (88.0% to 93.3%)      48.5%   89.4% (87.7% to 90.8%)  0.983       2 min                2 min          2 min
+1h    join  live    13128    0.0%   94.6% (90.7% to 97.8%)      94.6%   91.7% (89.6% to 93.4%)  0.970       1 min                1 min          1 min
+1h    2 bp  hour    13128   27.1%   87.1% (84.0% to 89.5%)      60.0%   86.0% (84.0% to 87.6%)  0.987       3 min                2 min          3 min
+1h    2 bp  live    13128    0.0%   88.7% (85.1% to 91.6%)      88.7%   87.0% (84.8% to 88.7%)  0.980       2 min                2 min          2 min
+1h    5 bp  hour    13128   13.6%   81.3% (78.0% to 84.0%)      67.7%   79.9% (77.5% to 81.9%)  0.982       6 min                4 min          5 min
+1h    5 bp  live    13128    0.0%   81.8% (78.3% to 84.7%)      81.8%   80.5% (78.0% to 82.7%)  0.984       6 min                4 min          4 min
+4h    join  hour    13116   42.4%   95.5% (94.2% to 96.5%)      53.1%   94.7% (93.9% to 95.3%)  0.991       2 min                2 min          2 min
+4h    join  live    13116    0.0%   97.4% (95.7% to 98.8%)      97.4%   95.9% (95.0% to 96.7%)  0.985       1 min                1 min          1 min
+4h    2 bp  hour    13116   27.2%   93.5% (92.2% to 94.6%)      66.3%   92.8% (91.9% to 93.5%)  0.992       3 min                3 min          3 min
+4h    2 bp  live    13116    0.0%   94.5% (92.9% to 95.8%)      94.5%   93.5% (92.4% to 94.3%)  0.989       2 min                2 min          3 min
+4h    5 bp  hour    13116   13.6%   90.4% (88.9% to 91.7%)      76.8%   89.6% (88.5% to 90.7%)  0.992       6 min                5 min          6 min
+4h    5 bp  live    13116    0.0%   90.7% (89.1% to 92.1%)      90.7%   90.0% (88.9% to 91.0%)  0.992       6 min                5 min          5 min
+1d    join  hour    13036   42.4%   98.3% (97.7% to 98.7%)      55.9%   98.0% (97.6% to 98.3%)  0.997       2 min                2 min          2 min
+1d    join  live    13036    0.0%   98.9% (98.2% to 99.6%)      98.9%   98.5% (98.0% to 98.8%)  0.995       1 min                1 min          1 min
+1d    2 bp  hour    13036   27.2%   97.5% (96.8% to 98.0%)      70.3%   97.3% (96.9% to 97.7%)  0.998       3 min                3 min          4 min
+1d    2 bp  live    13036    0.0%   97.9% (97.2% to 98.5%)      97.9%   97.6% (97.1% to 97.9%)  0.996       2 min                2 min          3 min
+1d    5 bp  hour    13036   13.6%   96.4% (95.6% to 97.0%)      82.7%   96.1% (95.5% to 96.7%)  0.998       6 min                6 min          6 min
+1d    5 bp  live    13036    0.0%   96.6% (95.9% to 97.2%)      96.6%   96.4% (95.8% to 96.9%)  0.998       6 min                5 min          6 min
+  Orders 'hour' and 'live'. Left out because a minute of the candle has no quote: 5m 0.00% and 0.00%, 15m 0.00% and 0.00%, 1h 0.00% and 0.00%, 4h 0.00% and 0.00%, 1d 0.00% and 0.00%. In the fill rate but without a mark at the candle's end (stale quote), so not in the numbers in bp: 5m 0.03% and 0.03%, 15m 0.02% and 0.02%, 1h 0.08% and 0.08%, 4h 0.09% and 0.09%, 1d 0.09% and 0.09%; without a mark one candle later, so not in that column: 5m 0.03% and 0.03%, 15m 0.02% and 0.02%, 1h 0.08% and 0.08%, 4h 0.09% and 0.09%, 1d 0.09% and 0.09%.
+  Buys 2 or 5 bp away only: the price can lie one rounding error above its step of 0.1 USD, and an ask exactly at that step then counts as through it. V0.11 has it too and it was kept, so that B5.3 can be made again; on two synthetic worlds it made up to 0.07 percentage points of the fills of a cell and up to 0.14 of its buys.
+
+Window fit, fills by quotes. What happens afterwards: the markout of a filled order at the candle's end and one candle later, and how far the price had gone from an unfilled one at the candle's end.
+  A markout starts from the order's own price. The drift starts from the mid at the open of the hour, for both prices: for 'live' it so holds one minute of market movement from before the order exists:
+frame order price       markout at the end         one candle later            drift, unfilled
+5m    join  hour       -3.8 (-4.3 to -3.4)      -3.7 (-4.1 to -3.3)      +11.5 (+9.0 to +14.7)
+5m    join  live       -1.2 (-1.7 to -0.9)      -1.2 (-1.7 to -0.9)       +7.8 (+6.0 to +12.7)
+5m    2 bp  hour       -3.3 (-3.7 to -2.9)      -3.2 (-3.6 to -2.7)       +9.5 (+7.5 to +11.9)
+5m    2 bp  live       -1.7 (-2.1 to -1.4)      -1.6 (-2.1 to -1.3)        +7.2 (+5.8 to +9.2)
+5m    5 bp  hour       -2.8 (-3.2 to -2.4)      -2.6 (-3.0 to -2.2)        +7.5 (+6.1 to +9.2)
+5m    5 bp  live       -1.7 (-2.1 to -1.4)      -1.4 (-1.9 to -1.1)        +5.8 (+4.7 to +7.1)
+15m   join  hour       -3.8 (-4.3 to -3.4)      -3.9 (-4.4 to -3.5)     +21.6 (+18.1 to +26.3)
+15m   join  live       -1.5 (-2.2 to -0.9)      -1.5 (-2.2 to -0.9)     +17.4 (+14.6 to +23.7)
+15m   2 bp  hour       -3.2 (-3.6 to -2.9)      -3.4 (-3.8 to -3.0)     +19.0 (+16.1 to +22.7)
+15m   2 bp  live       -1.9 (-2.5 to -1.4)      -1.9 (-2.6 to -1.4)     +16.2 (+13.9 to +19.2)
+15m   5 bp  hour       -2.6 (-3.0 to -2.2)      -2.8 (-3.2 to -2.4)     +16.0 (+13.6 to +18.8)
+15m   5 bp  live       -1.9 (-2.6 to -1.4)      -1.9 (-2.6 to -1.3)     +14.4 (+12.4 to +16.8)
+1h    join  hour       -3.7 (-4.2 to -3.3)      -3.6 (-4.0 to -3.3)     +43.8 (+37.9 to +52.1)
+1h    join  live       -1.6 (-2.4 to -1.0)      -1.6 (-2.3 to -1.1)     +38.9 (+34.5 to +48.1)
+1h    2 bp  hour       -3.3 (-3.7 to -2.9)      -3.3 (-3.7 to -3.0)     +40.0 (+34.9 to +46.7)
+1h    2 bp  live       -2.1 (-2.7 to -1.5)      -2.2 (-2.7 to -1.8)     +37.1 (+33.0 to +42.8)
+1h    5 bp  hour       -2.8 (-3.3 to -2.4)      -3.0 (-3.4 to -2.6)     +36.8 (+32.5 to +42.0)
+1h    5 bp  live       -2.1 (-2.6 to -1.6)      -2.4 (-2.7 to -2.0)     +34.9 (+30.9 to +39.8)
+4h    join  hour       -3.6 (-4.0 to -3.2)      -3.3 (-3.7 to -2.9)    +91.2 (+81.0 to +104.6)
+4h    join  live       -1.7 (-2.5 to -1.0)      -1.7 (-2.4 to -1.1)    +88.9 (+75.0 to +111.2)
+4h    2 bp  hour       -3.3 (-3.8 to -2.8)      -3.0 (-3.6 to -2.5)     +86.3 (+75.5 to +99.0)
+4h    2 bp  live       -2.0 (-2.7 to -1.5)      -2.2 (-2.7 to -1.7)     +82.1 (+71.9 to +95.2)
+4h    5 bp  hour       -3.1 (-3.7 to -2.5)      -2.8 (-3.6 to -2.1)     +82.6 (+72.4 to +94.0)
+4h    5 bp  live       -2.1 (-2.6 to -1.7)      -2.0 (-2.7 to -1.4)     +77.0 (+69.0 to +86.4)
+1d    join  hour       -3.9 (-4.9 to -3.0)      -4.8 (-6.6 to -3.4)  +261.5 (+225.1 to +301.2)
+1d    join  live       -2.1 (-3.5 to -0.9)      -2.5 (-4.6 to -1.0)  +260.2 (+206.3 to +322.0)
+1d    2 bp  hour       -3.8 (-5.0 to -2.6)      -5.0 (-7.0 to -3.4)  +253.0 (+219.4 to +288.5)
+1d    2 bp  live       -2.7 (-3.9 to -1.7)      -3.6 (-5.6 to -2.1)  +251.5 (+218.9 to +289.0)
+1d    5 bp  hour       -3.5 (-5.0 to -2.1)      -5.0 (-7.6 to -3.0)  +243.2 (+214.6 to +275.0)
+1d    5 bp  live       -2.8 (-4.1 to -1.7)      -4.0 (-6.0 to -2.2)  +240.6 (+209.9 to +273.3)
+  Orders 'hour' and 'live'. Left out because a minute of the candle has no quote: 5m 0.00% and 0.00%, 15m 0.00% and 0.00%, 1h 0.00% and 0.00%, 4h 0.00% and 0.00%, 1d 0.00% and 0.00%. In the fill rate but without a mark at the candle's end (stale quote), so not in the numbers in bp: 5m 0.03% and 0.03%, 15m 0.02% and 0.02%, 1h 0.08% and 0.08%, 4h 0.09% and 0.09%, 1d 0.09% and 0.09%; without a mark one candle later, so not in that column: 5m 0.03% and 0.03%, 15m 0.02% and 0.02%, 1h 0.08% and 0.08%, 4h 0.09% and 0.09%, 1d 0.09% and 0.09%.
+
+Window fit, fills by quotes. What it costs to rest for one candle, in three forms, and what a trade at once costs.
+  'as written' = P(no fill) x drift - markout of the filled: the registered reading (tf28.md). It is no mean per order: the markout of the filled stands at full weight, whatever share fills. The drift in it starts from the mid at the open of the hour for 'live' too.
+  'shortfall' = price against the mid at the decision (the open of the hour, for both prices and for a trade at once), what did not fill trades at the quote at the candle's end. This is the form that the paper twins may adopt: it alone has one value per order and one reference for every policy.
+              For the row 'live', and for a trade at once, both of which take their price a minute after that mid, it holds one minute of market movement. In rows of both sides that minute cancels between the buy and the sell of an hour; on one side alone it adds noise.
+  'per order' = the first form with the markout times P(fill). 'at once' = the quote of the next minute. 'B5.4' = V0.11's drift in the trade's direction after core decisions, 95% interval:
+frame order price               as written                per order                 shortfall  at once                       B5.4
+5m    join  hour       +7.0 (+6.2 to +7.7)      +5.9 (+5.3 to +6.5)    +3.21 (+2.86 to +3.55)    +0.71        +1.0 (-3.1 to +4.7)
+5m    join  live       +2.5 (+1.8 to +3.4)      +2.3 (+1.7 to +3.0)    +1.43 (+0.87 to +2.10)    +0.71
+5m    2 bp  hour       +6.8 (+6.1 to +7.6)      +5.6 (+5.0 to +6.2)    +2.52 (+2.11 to +2.94)    +0.71
+5m    2 bp  live       +4.3 (+3.9 to +4.8)      +3.7 (+3.4 to +4.0)    +1.56 (+1.07 to +2.15)    +0.71
+5m    5 bp  hour       +6.7 (+6.1 to +7.4)      +5.3 (+4.7 to +5.9)    +1.88 (+1.42 to +2.40)    +0.71
+5m    5 bp  live       +4.9 (+4.4 to +5.3)      +3.9 (+3.5 to +4.3)    +1.30 (+0.77 to +1.94)    +0.71
+15m   join  hour       +7.4 (+6.5 to +8.5)      +6.8 (+6.0 to +7.6)    +3.44 (+3.03 to +3.87)    +0.71       +3.5 (-3.7 to +10.6)
+15m   join  live       +3.2 (+1.9 to +4.8)      +3.1 (+1.9 to +4.5)    +1.57 (+0.92 to +2.35)    +0.71
+15m   2 bp  hour       +7.7 (+6.9 to +8.5)      +6.9 (+6.3 to +7.6)    +2.79 (+2.38 to +3.22)    +0.71
+15m   2 bp  live       +5.4 (+4.4 to +6.7)      +5.0 (+4.2 to +6.0)    +1.81 (+1.24 to +2.50)    +0.71
+15m   5 bp  hour       +8.0 (+7.3 to +8.7)      +7.1 (+6.5 to +7.7)    +2.10 (+1.65 to +2.62)    +0.71
+15m   5 bp  live       +6.8 (+6.0 to +7.8)      +6.1 (+5.5 to +6.9)    +1.63 (+1.03 to +2.34)    +0.71
+1h    join  hour       +7.7 (+6.5 to +9.0)      +7.3 (+6.3 to +8.5)    +3.55 (+3.10 to +4.00)    +0.71       +2.5 (-7.8 to +13.2)
+1h    join  live       +3.7 (+2.0 to +5.8)      +3.6 (+2.0 to +5.6)    +1.68 (+0.96 to +2.51)    +0.71
+1h    2 bp  hour       +8.5 (+7.4 to +9.6)      +8.0 (+7.1 to +9.0)    +3.05 (+2.62 to +3.50)    +0.71
+1h    2 bp  live       +6.2 (+4.9 to +7.9)      +6.0 (+4.8 to +7.5)    +2.00 (+1.43 to +2.68)    +0.71
+1h    5 bp  hour      +9.7 (+8.7 to +10.9)     +9.2 (+8.3 to +10.2)    +2.53 (+2.06 to +3.05)    +0.71
+1h    5 bp  live       +8.4 (+7.4 to +9.6)      +8.0 (+7.2 to +9.1)    +1.91 (+1.43 to +2.46)    +0.71
+4h    join  hour       +7.7 (+6.6 to +9.0)      +7.6 (+6.5 to +8.8)    +3.54 (+3.14 to +3.93)    +0.71      +27.2 (+2.4 to +53.0)
+4h    join  live       +4.0 (+2.1 to +6.2)      +3.9 (+2.1 to +6.1)    +1.71 (+1.03 to +2.52)    +0.71
+4h    2 bp  hour      +8.9 (+7.7 to +10.2)      +8.7 (+7.5 to +9.9)    +3.19 (+2.72 to +3.64)    +0.71
+4h    2 bp  live       +6.5 (+5.0 to +8.3)      +6.4 (+5.0 to +8.1)    +2.02 (+1.47 to +2.65)    +0.71
+4h    5 bp  hour     +11.0 (+9.7 to +12.3)    +10.7 (+9.4 to +12.0)    +2.90 (+2.34 to +3.43)    +0.71
+4h    5 bp  live      +9.2 (+8.1 to +10.5)     +9.0 (+8.0 to +10.2)    +2.03 (+1.62 to +2.48)    +0.71
+1d    join  hour      +8.3 (+6.2 to +11.0)     +8.3 (+6.1 to +10.9)    +3.82 (+2.93 to +4.85)    +0.71    +90.5 (+18.1 to +165.7)
+1d    join  live       +4.8 (+1.9 to +8.4)      +4.8 (+1.9 to +8.3)    +2.08 (+0.91 to +3.52)    +0.71
+1d    2 bp  hour     +10.1 (+7.5 to +13.2)    +10.0 (+7.4 to +13.0)    +3.72 (+2.60 to +4.97)    +0.71
+1d    2 bp  live      +7.9 (+5.5 to +10.9)     +7.9 (+5.5 to +10.8)    +2.66 (+1.68 to +3.84)    +0.71
+1d    5 bp  hour     +12.3 (+9.4 to +15.7)    +12.2 (+9.3 to +15.5)    +3.41 (+2.07 to +4.85)    +0.71
+1d    5 bp  live     +11.0 (+8.4 to +14.1)    +11.0 (+8.4 to +13.9)    +2.77 (+1.65 to +4.01)    +0.71
+  Orders 'hour' and 'live'. Left out because a minute of the candle has no quote: 5m 0.00% and 0.00%, 15m 0.00% and 0.00%, 1h 0.00% and 0.00%, 4h 0.00% and 0.00%, 1d 0.00% and 0.00%. In the fill rate but without a mark at the candle's end (stale quote), so not in the numbers in bp: 5m 0.03% and 0.03%, 15m 0.02% and 0.02%, 1h 0.08% and 0.08%, 4h 0.09% and 0.09%, 1d 0.09% and 0.09%; without a mark one candle later, so not in that column: 5m 0.03% and 0.03%, 15m 0.02% and 0.02%, 1h 0.08% and 0.08%, 4h 0.09% and 0.09%, 1d 0.09% and 0.09%.
+
+WINDOW HELD. How many fill before the candle ends, by quotes and by Bitstamp trades, and after how many minutes, counted from the minute that gives the price ("half of all" = never when fewer fill).
+'passed' = the market was through the price before the order was live; 'if refused' = the share filled (quotes) when a passed order counts as refused, as a post-only order would be:
+frame order price  orders  passed           filled, quotes if refused         filled, Bitstamp  ratio half of all median of the filled same, Bitstamp
+5m    join  hour     7600   13.9%   41.5% (38.0% to 45.0%)      27.7%   62.3% (61.0% to 63.5%)  1.501       never                2 min          2 min
+5m    join  live     7588    0.0%   39.4% (34.7% to 44.4%)      39.4%   63.1% (61.7% to 64.4%)  1.601       never                2 min          1 min
+5m    2 bp  hour     7600    9.0%   33.5% (30.2% to 36.6%)      24.5%   51.6% (49.7% to 53.3%)  1.537       never                2 min          2 min
+5m    2 bp  live     7588    0.0%   31.0% (27.5% to 34.3%)      31.0%   51.1% (48.9% to 53.0%)  1.648       never                2 min          1 min
+5m    5 bp  hour     7600    3.9%   21.3% (17.9% to 24.9%)      17.4%   37.1% (33.7% to 40.1%)  1.740       never                3 min          2 min
+5m    5 bp  live     7588    0.0%   18.8% (15.5% to 22.2%)      18.8%   35.6% (32.0% to 38.7%)  1.895       never                2 min          2 min
+15m   join  hour     7600   13.9%   60.5% (57.8% to 63.2%)      46.7%   76.2% (75.3% to 77.2%)  1.260       8 min                3 min          2 min
+15m   join  live     7588    0.0%   60.1% (56.9% to 63.4%)      60.1%   77.6% (76.5% to 78.6%)  1.290       8 min                3 min          1 min
+15m   2 bp  hour     7600    9.0%   53.7% (50.7% to 56.7%)      44.7%   68.3% (66.8% to 69.7%)  1.270      12 min                4 min          2 min
+15m   2 bp  live     7588    0.0%   53.1% (49.8% to 56.3%)      53.1%   69.1% (67.6% to 70.7%)  1.303      12 min                4 min          2 min
+15m   5 bp  hour     7600    3.9%   41.2% (37.0% to 45.6%)      37.2%   56.1% (53.4% to 59.0%)  1.363       never                5 min          3 min
+15m   5 bp  live     7588    0.0%   40.0% (35.5% to 44.7%)      40.0%   56.3% (53.1% to 59.4%)  1.406       never                5 min          3 min
+1h    join  hour     7598   13.9%   78.3% (76.6% to 80.0%)      64.4%   87.4% (86.6% to 88.1%)  1.116       8 min                5 min          2 min
+1h    join  live     7586    0.0%   78.1% (76.2% to 80.0%)      78.1%   88.2% (87.4% to 89.0%)  1.129       8 min                4 min          1 min
+1h    2 bp  hour     7598    9.0%   73.9% (71.9% to 75.8%)      64.8%   82.9% (81.9% to 83.9%)  1.122      12 min                6 min          3 min
+1h    2 bp  live     7586    0.0%   74.0% (71.9% to 76.1%)      74.0%   83.2% (82.2% to 84.3%)  1.125      12 min                6 min          3 min
+1h    5 bp  hour     7598    3.9%   65.1% (62.4% to 67.9%)      61.1%   75.1% (73.3% to 76.9%)  1.154      24 min               10 min          6 min
+1h    5 bp  live     7586    0.0%   65.1% (62.0% to 68.4%)      65.1%   75.5% (73.6% to 77.5%)  1.159      24 min               10 min          5 min
+4h    join  hour     7586   13.9%   89.2% (88.3% to 90.1%)      75.3%   93.6% (93.1% to 94.2%)  1.050       8 min                6 min          3 min
+4h    join  live     7574    0.0%   89.0% (88.0% to 90.1%)      89.0%   94.0% (93.6% to 94.5%)  1.057       8 min                6 min          2 min
+4h    2 bp  hour     7586    9.1%   86.9% (85.9% to 88.1%)      77.9%   91.4% (90.8% to 92.0%)  1.051      12 min                9 min          4 min
+4h    2 bp  live     7574    0.0%   86.9% (85.8% to 88.1%)      86.9%   91.6% (91.1% to 92.3%)  1.054      12 min                9 min          3 min
+4h    5 bp  hour     7586    4.0%   82.4% (80.9% to 84.1%)      78.5%   87.6% (86.6% to 88.6%)  1.063      24 min               16 min          7 min
+4h    5 bp  live     7574    0.0%   82.3% (80.7% to 84.1%)      82.3%   87.8% (86.8% to 88.9%)  1.066      24 min               15 min          7 min
+1d    join  hour     7506   14.0%   95.8% (95.4% to 96.2%)      81.9%   97.5% (97.3% to 97.7%)  1.017       8 min                7 min          3 min
+1d    join  live     7494    0.0%   96.0% (95.5% to 96.5%)      96.0%   97.7% (97.5% to 98.0%)  1.018       8 min                7 min          2 min
+1d    2 bp  hour     7506    9.1%   95.1% (94.6% to 95.7%)      86.0%   96.5% (96.1% to 96.8%)  1.014      12 min               11 min          5 min
+1d    2 bp  live     7494    0.0%   95.1% (94.5% to 95.6%)      95.1%   96.7% (96.3% to 97.0%)  1.017      12 min               10 min          4 min
+1d    5 bp  hour     7506    4.0%   93.4% (92.7% to 94.2%)      89.4%   95.2% (94.8% to 95.6%)  1.019      24 min               20 min          9 min
+1d    5 bp  live     7494    0.0%   93.4% (92.5% to 94.2%)      93.4%   95.4% (94.9% to 95.9%)  1.022      24 min               20 min          9 min
+  Orders 'hour' and 'live'. Left out because a minute of the candle has no quote: 5m 0.00% and 0.00%, 15m 0.00% and 0.00%, 1h 0.00% and 0.00%, 4h 0.00% and 0.00%, 1d 0.00% and 0.00%. In the fill rate but without a mark at the candle's end (stale quote), so not in the numbers in bp: 5m 0.53% and 0.40%, 15m 0.84% and 0.82%, 1h 1.16% and 1.16%, 4h 1.32% and 1.24%, 1d 1.36% and 1.36%; without a mark one candle later, so not in that column: 5m 0.79% and 0.76%, 15m 1.24% and 1.19%, 1h 1.37% and 1.34%, 4h 1.45% and 1.45%, 1d 1.47% and 1.47%.
+  Buys 2 or 5 bp away only: the price can lie one rounding error above its step of 0.1 USD, and an ask exactly at that step then counts as through it. V0.11 has it too and it was kept, so that B5.3 can be made again; on two synthetic worlds it made up to 0.07 percentage points of the fills of a cell and up to 0.14 of its buys.
+
+Window held, fills by quotes. What happens afterwards: the markout of a filled order at the candle's end and one candle later, and how far the price had gone from an unfilled one at the candle's end.
+  A markout starts from the order's own price. The drift starts from the mid at the open of the hour, for both prices: for 'live' it so holds one minute of market movement from before the order exists:
+frame order price       markout at the end         one candle later            drift, unfilled
+5m    join  hour       -5.9 (-6.8 to -5.1)      -6.6 (-7.3 to -5.8)        +5.1 (+4.0 to +6.4)
+5m    join  live       -5.1 (-6.0 to -4.2)      -6.1 (-6.9 to -5.2)        +4.5 (+3.4 to +5.6)
+5m    2 bp  hour       -5.6 (-6.4 to -4.8)      -6.4 (-7.0 to -5.7)        +4.5 (+3.5 to +5.7)
+5m    2 bp  live       -4.8 (-5.6 to -4.1)      -5.9 (-6.4 to -5.4)        +4.0 (+3.1 to +5.0)
+5m    5 bp  hour       -6.4 (-7.1 to -5.7)      -7.0 (-7.7 to -6.4)        +3.5 (+2.6 to +4.5)
+5m    5 bp  live       -5.5 (-6.2 to -4.8)      -6.3 (-7.1 to -5.6)        +3.0 (+2.3 to +3.9)
+15m   join  hour       -6.7 (-7.4 to -6.0)      -7.0 (-7.7 to -6.4)     +12.6 (+10.3 to +15.3)
+15m   join  live       -6.4 (-7.1 to -5.7)      -6.7 (-7.4 to -6.0)      +12.2 (+9.9 to +15.0)
+15m   2 bp  hour       -6.3 (-6.9 to -5.7)      -6.8 (-7.4 to -6.2)      +11.4 (+9.4 to +13.9)
+15m   2 bp  live       -6.0 (-6.6 to -5.4)      -6.4 (-7.0 to -5.8)      +11.1 (+9.0 to +13.6)
+15m   5 bp  hour       -6.8 (-7.5 to -6.1)      -7.2 (-8.1 to -6.5)       +9.4 (+7.5 to +11.7)
+15m   5 bp  live       -6.5 (-7.2 to -5.7)      -6.9 (-7.7 to -6.2)       +9.0 (+7.2 to +11.3)
+1h    join  hour       -7.1 (-7.7 to -6.5)      -7.5 (-8.4 to -6.7)     +30.8 (+26.5 to +35.9)
+1h    join  live       -7.1 (-7.6 to -6.5)      -7.5 (-8.3 to -6.8)     +30.8 (+26.4 to +36.2)
+1h    2 bp  hour       -6.7 (-7.3 to -6.1)      -7.1 (-8.0 to -6.3)     +28.7 (+24.9 to +33.4)
+1h    2 bp  live       -6.5 (-7.1 to -6.0)      -7.0 (-7.8 to -6.2)     +28.8 (+24.8 to +33.8)
+1h    5 bp  hour       -7.0 (-7.8 to -6.3)      -7.2 (-8.2 to -6.3)     +25.3 (+21.7 to +29.8)
+1h    5 bp  live       -6.8 (-7.5 to -6.0)      -7.3 (-8.3 to -6.3)     +25.1 (+21.3 to +29.9)
+4h    join  hour       -7.3 (-8.3 to -6.4)      -7.6 (-8.7 to -6.5)     +72.2 (+61.0 to +85.9)
+4h    join  live       -7.4 (-8.2 to -6.6)      -7.6 (-8.8 to -6.5)     +71.8 (+61.4 to +84.1)
+4h    2 bp  hour       -6.9 (-7.8 to -6.0)      -7.1 (-8.2 to -5.9)     +68.8 (+58.9 to +81.1)
+4h    2 bp  live       -7.0 (-7.8 to -6.1)      -7.3 (-8.5 to -6.1)     +69.5 (+59.7 to +81.5)
+4h    5 bp  hour       -7.2 (-8.2 to -6.1)      -7.6 (-9.0 to -6.2)     +64.3 (+55.0 to +76.0)
+4h    5 bp  live       -7.1 (-8.2 to -6.1)      -7.7 (-9.2 to -6.2)     +64.0 (+55.1 to +75.1)
+1d    join  hour       -7.5 (-9.0 to -6.2)      -7.9 (-9.6 to -6.3)  +208.0 (+172.3 to +249.8)
+1d    join  live       -7.1 (-8.5 to -5.9)      -7.4 (-8.9 to -6.0)  +205.8 (+172.8 to +246.6)
+1d    2 bp  hour       -6.9 (-8.4 to -5.5)      -7.4 (-9.4 to -5.6)  +202.5 (+170.5 to +240.7)
+1d    2 bp  live       -6.8 (-8.4 to -5.2)      -7.3 (-9.4 to -5.3)  +198.7 (+169.0 to +232.7)
+1d    5 bp  hour       -7.4 (-9.3 to -5.6)     -8.2 (-10.6 to -5.9)  +195.9 (+167.5 to +230.3)
+1d    5 bp  live       -7.1 (-9.0 to -5.4)     -7.7 (-10.3 to -5.4)  +192.5 (+166.1 to +223.3)
+  Orders 'hour' and 'live'. Left out because a minute of the candle has no quote: 5m 0.00% and 0.00%, 15m 0.00% and 0.00%, 1h 0.00% and 0.00%, 4h 0.00% and 0.00%, 1d 0.00% and 0.00%. In the fill rate but without a mark at the candle's end (stale quote), so not in the numbers in bp: 5m 0.53% and 0.40%, 15m 0.84% and 0.82%, 1h 1.16% and 1.16%, 4h 1.32% and 1.24%, 1d 1.36% and 1.36%; without a mark one candle later, so not in that column: 5m 0.79% and 0.76%, 15m 1.24% and 1.19%, 1h 1.37% and 1.34%, 4h 1.45% and 1.45%, 1d 1.47% and 1.47%.
+
+Window held, fills by quotes. What it costs to rest for one candle, in three forms, and what a trade at once costs.
+  'as written' = P(no fill) x drift - markout of the filled: the registered reading (tf28.md). It is no mean per order: the markout of the filled stands at full weight, whatever share fills. The drift in it starts from the mid at the open of the hour for 'live' too.
+  'shortfall' = price against the mid at the decision (the open of the hour, for both prices and for a trade at once), what did not fill trades at the quote at the candle's end. This is the form that the paper twins may adopt: it alone has one value per order and one reference for every policy.
+              For the row 'live', and for a trade at once, both of which take their price a minute after that mid, it holds one minute of market movement. In rows of both sides that minute cancels between the buy and the sell of an hour; on one side alone it adds noise.
+  'per order' = the first form with the markout times P(fill). 'at once' = the quote of the next minute. 'B5.4' = V0.11's drift in the trade's direction after core decisions, 95% interval:
+frame order price               as written                per order                 shortfall  at once                       B5.4
+5m    join  hour      +8.9 (+7.6 to +10.4)      +5.5 (+4.5 to +6.5)    +3.26 (+2.68 to +3.87)    +1.31        +1.0 (-3.1 to +4.7)
+5m    join  live       +7.8 (+6.4 to +9.2)      +4.7 (+3.8 to +5.7)    +2.84 (+2.30 to +3.42)    +1.31
+5m    2 bp  hour      +8.7 (+7.3 to +10.0)      +4.9 (+4.0 to +5.9)    +2.77 (+2.20 to +3.38)    +1.31
+5m    2 bp  live       +7.6 (+6.3 to +8.9)      +4.2 (+3.4 to +5.2)    +2.41 (+1.88 to +2.99)    +1.31
+5m    5 bp  hour      +9.2 (+7.9 to +10.3)      +4.1 (+3.2 to +5.1)    +2.37 (+1.81 to +2.97)    +1.31
+5m    5 bp  live       +8.0 (+6.8 to +9.1)      +3.5 (+2.7 to +4.4)    +2.08 (+1.57 to +2.65)    +1.31
+15m   join  hour    +11.6 (+10.3 to +13.1)     +9.0 (+7.8 to +10.3)    +4.61 (+4.03 to +5.25)    +1.32       +3.5 (-3.7 to +10.6)
+15m   join  live     +11.2 (+9.8 to +12.7)     +8.7 (+7.5 to +10.0)    +4.39 (+3.84 to +5.02)    +1.32
+15m   2 bp  hour    +11.5 (+10.2 to +12.9)      +8.6 (+7.5 to +9.9)    +4.00 (+3.45 to +4.59)    +1.32
+15m   2 bp  live     +11.1 (+9.9 to +12.6)      +8.3 (+7.2 to +9.6)    +3.80 (+3.27 to +4.40)    +1.32
+15m   5 bp  hour    +12.3 (+10.9 to +13.7)      +8.3 (+7.1 to +9.7)    +3.54 (+3.00 to +4.12)    +1.32
+15m   5 bp  live    +11.8 (+10.6 to +13.2)      +8.0 (+6.9 to +9.3)    +3.33 (+2.86 to +3.89)    +1.32
+1h    join  hour    +13.7 (+12.5 to +15.0)   +12.2 (+11.1 to +13.4)    +5.84 (+5.36 to +6.39)    +1.32       +2.5 (-7.8 to +13.2)
+1h    join  live    +13.7 (+12.6 to +15.0)   +12.2 (+11.1 to +13.4)    +5.84 (+5.35 to +6.35)    +1.32
+1h    2 bp  hour    +14.1 (+13.0 to +15.4)   +12.4 (+11.3 to +13.6)    +5.30 (+4.83 to +5.82)    +1.32
+1h    2 bp  live    +14.0 (+12.8 to +15.1)   +12.3 (+11.2 to +13.4)    +5.19 (+4.72 to +5.68)    +1.32
+1h    5 bp  hour    +15.8 (+14.4 to +17.2)   +13.3 (+12.1 to +14.7)    +5.02 (+4.46 to +5.63)    +1.32
+1h    5 bp  live    +15.4 (+14.1 to +16.8)   +13.1 (+11.9 to +14.3)    +4.86 (+4.33 to +5.39)    +1.32
+4h    join  hour    +15.1 (+13.2 to +17.2)   +14.3 (+12.5 to +16.3)    +6.68 (+5.87 to +7.60)    +1.32      +27.2 (+2.4 to +53.0)
+4h    join  live    +15.3 (+13.6 to +16.9)   +14.4 (+12.9 to +16.0)    +6.75 (+6.05 to +7.45)    +1.32
+4h    2 bp  hour    +15.8 (+14.0 to +17.7)   +14.9 (+13.2 to +16.7)    +6.15 (+5.37 to +6.98)    +1.32
+4h    2 bp  live    +16.0 (+14.3 to +17.8)   +15.1 (+13.5 to +16.8)    +6.23 (+5.50 to +6.99)    +1.32
+4h    5 bp  hour    +18.4 (+16.3 to +20.5)   +17.1 (+15.2 to +19.1)    +6.14 (+5.24 to +7.06)    +1.32
+4h    5 bp  live    +18.3 (+16.5 to +20.2)   +17.1 (+15.4 to +18.8)    +6.11 (+5.28 to +6.94)    +1.32
+1d    join  hour    +16.1 (+13.4 to +19.1)   +15.8 (+13.1 to +18.7)    +7.29 (+5.99 to +8.71)    +1.31    +90.5 (+18.1 to +165.7)
+1d    join  live    +15.3 (+12.8 to +18.0)   +15.0 (+12.6 to +17.7)    +6.90 (+5.70 to +8.21)    +1.31
+1d    2 bp  hour    +16.6 (+13.9 to +19.6)   +16.3 (+13.6 to +19.2)    +6.59 (+5.26 to +8.03)    +1.31
+1d    2 bp  live    +16.4 (+13.5 to +19.6)   +16.1 (+13.3 to +19.2)    +6.50 (+5.06 to +8.04)    +1.31
+1d    5 bp  hour    +20.2 (+16.8 to +23.8)   +19.7 (+16.4 to +23.2)    +6.95 (+5.30 to +8.73)    +1.31
+1d    5 bp  live    +19.8 (+16.4 to +23.3)   +19.3 (+16.1 to +22.7)    +6.75 (+5.09 to +8.49)    +1.31
+  Orders 'hour' and 'live'. Left out because a minute of the candle has no quote: 5m 0.00% and 0.00%, 15m 0.00% and 0.00%, 1h 0.00% and 0.00%, 4h 0.00% and 0.00%, 1d 0.00% and 0.00%. In the fill rate but without a mark at the candle's end (stale quote), so not in the numbers in bp: 5m 0.53% and 0.40%, 15m 0.84% and 0.82%, 1h 1.16% and 1.16%, 4h 1.32% and 1.24%, 1d 1.36% and 1.36%; without a mark one candle later, so not in that column: 5m 0.79% and 0.76%, 15m 1.24% and 1.19%, 1h 1.37% and 1.34%, 4h 1.45% and 1.45%, 1d 1.47% and 1.47%.
+
+B5.4's line is the drift after the bot's own core decisions, which had a direction; the orders here are placed every hour on both sides, so their mean drift says nothing about a decision.
+The fill curve (Kaplan-Meier) of orders that rest for a day, by quotes: the share filled within ... minutes. A shorter candle cuts the same curve at its own end. This is the table for the paper twins; both rules, sides and the intervals are in DX-EX_curve.csv. The orders are those of the rows 1d above, with the same ones left out:
+window order price       1       2       5      10      15      30      60     120     240     480     720    1440
+fit    join  hour     0.0%   59.8%   72.8%   80.5%   83.2%   87.6%   90.9%   93.5%   95.5%   96.9%   97.5%   98.3%
+fit    join  live    74.5%   79.3%   85.0%   88.6%   90.2%   92.6%   94.6%   96.2%   97.4%   98.2%   98.6%   98.9%
+fit    2 bp  hour     0.0%   46.1%   62.8%   72.8%   76.8%   82.5%   87.1%   90.7%   93.5%   95.5%   96.4%   97.5%
+fit    2 bp  live    43.0%   54.1%   67.5%   75.8%   79.0%   84.4%   88.8%   92.0%   94.6%   96.4%   97.1%   97.9%
+fit    5 bp  hour     0.0%   29.9%   48.1%   60.9%   66.5%   74.6%   81.4%   86.5%   90.5%   93.5%   94.7%   96.4%
+fit    5 bp  live    21.1%   32.8%   49.6%   61.5%   67.0%   75.1%   82.0%   87.0%   90.8%   93.8%   95.1%   96.6%
+held   join  hour     0.0%   25.6%   41.6%   54.7%   60.7%   70.1%   78.4%   84.2%   89.2%   92.5%   94.0%   95.8%
+held   join  live    19.7%   28.7%   43.5%   55.2%   61.4%   70.5%   78.5%   84.1%   89.1%   92.5%   94.0%   96.0%
+held   2 bp  hour     0.0%   18.0%   33.6%   47.1%   53.9%   64.6%   74.0%   81.3%   86.9%   91.0%   92.8%   95.1%
+held   2 bp  live    11.9%   20.5%   35.3%   47.7%   54.4%   65.2%   74.4%   81.3%   87.0%   91.0%   92.9%   95.1%
+held   5 bp  hour     0.0%    9.4%   21.4%   34.1%   41.2%   53.8%   65.1%   74.9%   82.4%   87.8%   90.3%   93.4%
+held   5 bp  live     5.1%   10.7%   22.8%   34.1%   41.6%   54.1%   65.4%   74.9%   82.4%   87.7%   90.4%   93.4%
+
+Buys and sells apart, orders at the quote, fills by quotes (the orders of the tables above, with the same ones left out):
+window frame price      filled, buy     filled, sell     markout, buy    markout, sell   shortfall, buy  shortfall, sell
+fit    5m    hour             71.6%            74.2%             -3.7             -4.0            +3.38            +3.04
+fit    5m    live             83.1%            84.0%             -1.2             -1.2            +1.80            +1.06
+fit    15m   hour             82.3%            84.1%             -3.0             -4.6            +3.67            +3.21
+fit    15m   live             89.5%            90.3%             -0.9             -2.0            +2.04            +1.11
+fit    1h    hour             90.3%            91.6%             -3.0             -4.5            +3.79            +3.30
+fit    1h    live             94.2%            95.0%             -1.1             -2.1            +2.14            +1.21
+fit    4h    hour             94.9%            96.1%             -0.1             -7.1            +3.89            +3.18
+fit    4h    live             97.0%            97.8%             +1.3             -4.7            +2.48            +0.94
+fit    1d    hour             97.9%            98.7%            +17.1            -24.6            +5.40            +2.24
+fit    1d    live             98.6%            99.3%            +18.7            -22.7            +3.69            +0.47
+held   5m    hour             43.1%            39.9%             -6.2             -5.6            +2.93            +3.58
+held   5m    live             41.1%            37.7%             -5.5             -4.7            +2.56            +3.12
+held   15m   hour             61.8%            59.2%             -6.7             -6.7            +4.25            +4.97
+held   15m   live             61.4%            58.8%             -6.5             -6.2            +4.13            +4.65
+held   1h    hour             79.0%            77.6%             -7.0             -7.1            +5.42            +6.27
+held   1h    live             79.0%            77.3%             -7.0             -7.2            +5.40            +6.28
+held   4h    hour             89.2%            89.2%             -8.6             -6.1            +6.08            +7.29
+held   4h    live             89.1%            88.9%             -8.6             -6.2            +6.11            +7.38
+held   1d    hour             95.7%            96.0%            -18.2             +3.0            +7.22            +7.36
+held   1d    live             95.9%            96.1%            -17.9             +3.6            +6.78            +7.02
+
+The same construction as V0.11's B5.3 (4 hours, stale minutes in, Bitstamp beyond the price by any amount; its minutes count one less than the ones above), beside what was published then:
+window order  orders published  Bitstamp published    quotes published  same
+fit    join    13134     13134    0.9566    0.9566    0.9549    0.9549   yes
+fit    2 bp    13134     13134    0.9378    0.9378    0.9350    0.9350   yes
+fit    5 bp    13134     13134    0.9074    0.9074    0.9041    0.9041   yes
+held   join     7720      7720    0.9461    0.9461    0.8908    0.8908   yes
+held   2 bp     7720      7720    0.9237    0.9237    0.8683    0.8683   yes
+held   5 bp     7720      7720    0.8889    0.8889    0.8229    0.8229   yes
+
+Other settings, orders at the quote (all orders and frames: DX-EX_settings.csv):
+setting                                                window fills by  filled 5m filled 15m  filled 1h  filled 4h  filled 1d  shortfall 1h  shortfall 4h  shortfall 1d
+registered                                             fit    quotes        72.9%      83.2%      91.0%      95.5%      98.3%         +3.55         +3.54         +3.82
+registered                                             fit    bitstamp      68.1%      80.7%      89.4%      94.7%      98.0%         +4.13         +4.19         +4.37
+registered                                             held   quotes        41.5%      60.5%      78.3%      89.2%      95.8%         +5.84         +6.68         +7.29
+registered                                             held   bitstamp      62.3%      76.2%      87.4%      93.6%      97.5%         +3.67         +3.91         +4.35
+price from the open of the first live minute           fit    quotes        83.5%      89.9%      94.6%      97.4%      98.9%         +1.68         +1.71         +2.08
+price from the open of the first live minute           fit    bitstamp      71.8%      84.0%      91.7%      95.9%      98.5%         +2.88         +2.86         +3.53
+price from the open of the first live minute           held   quotes        39.4%      60.1%      78.1%      89.0%      96.0%         +5.84         +6.75         +6.90
+price from the open of the first live minute           held   bitstamp      63.1%      77.6%      88.2%      94.0%      97.7%         +3.20         +3.59         +3.92
+live one minute later                                  fit    quotes        66.4%      79.8%      89.2%      94.6%      97.9%         +4.62         +4.71         +4.96
+live one minute later                                  fit    bitstamp      62.1%      77.7%      87.9%      93.9%      97.7%         +5.08         +5.25         +5.31
+live one minute later                                  held   quotes        39.4%      59.3%      77.5%      88.8%      95.7%         +6.20         +7.08         +7.60
+live one minute later                                  held   bitstamp      57.9%      73.8%      86.0%      92.9%      97.2%         +4.27         +4.66         +4.97
+Bitstamp trade-through 5 bp                            fit    bitstamp      48.8%      67.7%      81.9%      90.7%      96.6%         +6.45         +7.16         +7.58
+Bitstamp trade-through 5 bp                            held   bitstamp      41.9%      60.6%      77.8%      88.9%      95.7%         +5.90         +6.82         +7.26
+Bitstamp beyond the price by any amount (B5.3's rule)  fit    bitstamp      72.9%      83.9%      91.3%      95.7%      98.4%         +3.45         +3.33         +3.45
+Bitstamp beyond the price by any amount (B5.3's rule)  held   bitstamp      67.2%      79.6%      89.5%      94.6%      97.9%         +3.05         +3.34         +3.63
+stale minutes kept                                     fit    quotes        72.8%      83.2%      90.9%      95.5%      98.3%         +3.55         +3.54         +3.82
+stale minutes kept                                     fit    bitstamp      68.1%      80.7%      89.4%      94.7%      98.0%         +4.12         +4.19         +4.36
+stale minutes kept                                     held   quotes        41.2%      60.2%      78.0%      89.0%      95.8%         +5.81         +6.68         +7.32
+stale minutes kept                                     held   bitstamp      62.3%      76.1%      87.3%      93.6%      97.5%         +3.64         +3.88         +4.27
+
+FOR THE PLAN OF THE NEXT PROGRAMME, DECIDES NOTHING. The difference of the shortfalls of two policies on the same decisions, in bp: the standard deviation of its UTC-day means and their correlation from one day to the next. Fills by quotes; policies of the same candle and
+each against a trade at once. The last three columns are for orders priced from the open of their first live minute, as a twin's are. All 1920 rows (120 pairs of 16 policies, both sides, rules, windows and prices): DX-EX_policy_scatter.csv:
+window side policy       against       days     mean SD of the days   lag 1  mean, live  SD, live lag 1, live
+fit    buy  join for 5m  2 bp for 5m    274    +0.66           0.68   +0.10       -0.08      1.09       -0.04
+fit    sell join for 5m  2 bp for 5m    274    +0.72           0.65   +0.09       -0.18      1.13       +0.11
+held   buy  join for 5m  2 bp for 5m    161    +0.53           0.44   +0.12       +0.47      0.42       +0.28
+held   sell join for 5m  2 bp for 5m    161    +0.44           0.45   +0.01       +0.39      0.44       +0.04
+fit    buy  join for 5m  5 bp for 5m    274    +1.22           1.23   +0.16       +0.18      1.40       -0.02
+fit    sell join for 5m  5 bp for 5m    274    +1.45           1.25   +0.15       +0.07      1.58       -0.01
+held   buy  join for 5m  5 bp for 5m    161    +0.92           0.76   +0.19       +0.79      0.76       +0.13
+held   sell join for 5m  5 bp for 5m    161    +0.84           0.74   -0.02       +0.72      0.71       +0.06
+fit    buy  join for 5m  at once        274    +2.38           2.15   +0.19       +0.80      1.20       -0.06
+fit    sell join for 5m  at once        274    +2.63           2.49   +0.30       +0.65      1.29       +0.10
+held   buy  join for 5m  at once        161    +1.56           1.69   +0.22       +1.20      1.74       +0.21
+held   sell join for 5m  at once        161    +2.30           1.64   +0.26       +1.83      1.71       +0.13
+fit    buy  2 bp for 5m  5 bp for 5m    274    +0.56           0.96   +0.11       +0.26      0.96       +0.03
+fit    sell 2 bp for 5m  5 bp for 5m    274    +0.73           0.91   +0.09       +0.25      1.12       -0.08
+held   buy  2 bp for 5m  5 bp for 5m    161    +0.39           0.54   +0.09       +0.33      0.56       -0.04
+held   sell 2 bp for 5m  5 bp for 5m    161    +0.41           0.49   -0.03       +0.33      0.52       -0.01
+fit    buy  2 bp for 5m  at once        274    +1.72           2.12   +0.12       +0.88      1.65       +0.03
+fit    sell 2 bp for 5m  at once        274    +1.91           2.38   +0.25       +0.83      1.72       +0.16
+held   buy  2 bp for 5m  at once        161    +1.03           1.73   +0.19       +0.73      1.79       +0.14
+held   sell 2 bp for 5m  at once        161    +1.86           1.65   +0.30       +1.44      1.73       +0.12
+fit    buy  5 bp for 5m  at once        274    +1.16           2.13   -0.03       +0.61      1.83       -0.02
+fit    sell 5 bp for 5m  at once        274    +1.18           2.31   +0.14       +0.58      2.00       +0.07
+held   buy  5 bp for 5m  at once        161    +0.64           1.91   +0.14       +0.40      1.92       +0.15
+held   sell 5 bp for 5m  at once        161    +1.46           1.69   +0.23       +1.11      1.82       +0.10
+fit    buy  join for 15m 2 bp for 15m   274    +0.57           1.17   +0.01       -0.19      1.78       +0.02
+fit    sell join for 15m 2 bp for 15m   274    +0.73           0.97   +0.03       -0.28      1.75       +0.09
+held   buy  join for 15m 2 bp for 15m   161    +0.66           0.85   +0.04       +0.65      0.76       -0.01
+held   sell join for 15m 2 bp for 15m   161    +0.57           0.68   +0.16       +0.54      0.85       -0.04
+fit    buy  join for 15m 5 bp for 15m   274    +1.20           1.82   +0.04       +0.02      2.27       -0.02
+fit    sell join for 15m 5 bp for 15m   274    +1.48           1.76   +0.05       -0.12      2.29       +0.04
+held   buy  join for 15m 5 bp for 15m   161    +1.01           1.33   +0.03       +1.09      1.34       -0.02
+held   sell join for 15m 5 bp for 15m   161    +1.14           1.13   +0.05       +1.02      1.23       +0.09
+fit    buy  join for 15m at once        274    +2.66           2.89   +0.05       +1.03      2.09       +0.08
+fit    sell join for 15m at once        274    +2.80           2.82   +0.29       +0.70      1.87       +0.03
+held   buy  join for 15m at once        161    +2.90           2.62   +0.18       +2.78      2.66       +0.17
+held   sell join for 15m at once        161    +3.68           2.60   +0.19       +3.36      2.70       +0.07
+fit    buy  2 bp for 15m 5 bp for 15m   274    +0.63           1.47   +0.12       +0.21      1.48       +0.01
+fit    sell 2 bp for 15m 5 bp for 15m   274    +0.74           1.42   -0.00       +0.16      1.57       -0.05
+held   buy  2 bp for 15m 5 bp for 15m   161    +0.35           1.00   -0.04       +0.44      1.02       -0.05
+held   sell 2 bp for 15m 5 bp for 15m   161    +0.57           0.85   -0.12       +0.48      0.92       +0.04
+fit    buy  2 bp for 15m at once        274    +2.09           3.07   +0.01       +1.23      2.79       +0.09
+fit    sell 2 bp for 15m at once        274    +2.07           2.86   +0.21       +0.98      2.56       +0.03
+held   buy  2 bp for 15m at once        161    +2.24           2.81   +0.12       +2.13      2.81       +0.10
+held   sell 2 bp for 15m at once        161    +3.11           2.70   +0.15       +2.82      2.76       +0.05
+fit    buy  5 bp for 15m at once        274    +1.46           3.22   +0.04       +1.02      3.16       +0.06
+fit    sell 5 bp for 15m at once        274    +1.32           3.08   +0.15       +0.83      2.90       +0.04
+held   buy  5 bp for 15m at once        161    +1.89           3.00   +0.09       +1.69      3.03       +0.11
+held   sell 5 bp for 15m at once        161    +2.54           2.86   +0.11       +2.34      2.87       +0.01
+fit    buy  join for 1h  2 bp for 1h    274    +0.44           1.90   -0.03       -0.28      2.61       +0.05
+fit    sell join for 1h  2 bp for 1h    274    +0.54           1.90   -0.00       -0.37      2.83       +0.05
+held   buy  join for 1h  2 bp for 1h    161    +0.60           1.77   +0.03       +0.60      1.69       +0.06
+held   sell join for 1h  2 bp for 1h    161    +0.48           1.32   +0.08       +0.68      1.38       -0.04
+fit    buy  join for 1h  5 bp for 1h    274    +0.80           3.07   +0.01       -0.13      3.42       -0.02
+fit    sell join for 1h  5 bp for 1h    274    +1.23           3.00   +0.08       -0.32      4.02       +0.03
+held   buy  join for 1h  5 bp for 1h    161    +0.69           2.65   +0.06       +0.77      3.03       -0.00
+held   sell join for 1h  5 bp for 1h    161    +0.95           2.15   -0.07       +1.18      2.15       -0.05
+fit    buy  join for 1h  at once        274    +2.78           3.69   -0.04       +1.14      2.83       -0.04
+fit    sell join for 1h  at once        274    +2.89           3.85   +0.26       +0.81      2.62       +0.14
+held   buy  join for 1h  at once        161    +4.13           4.18   +0.15       +4.10      4.19       +0.16
+held   sell join for 1h  at once        161    +4.99           4.61   +0.02       +5.00      4.74       -0.01
+fit    buy  2 bp for 1h  5 bp for 1h    274    +0.36           2.62   +0.06       +0.15      2.42       -0.03
+fit    sell 2 bp for 1h  5 bp for 1h    274    +0.68           2.37   -0.03       +0.05      2.85       -0.04
+held   buy  2 bp for 1h  5 bp for 1h    161    +0.09           2.13   -0.02       +0.17      2.28       -0.05
+held   sell 2 bp for 1h  5 bp for 1h    161    +0.47           1.80   -0.00       +0.50      1.76       -0.01
+fit    buy  2 bp for 1h  at once        274    +2.33           4.17   -0.02       +1.42      3.84       +0.02
+fit    sell 2 bp for 1h  at once        274    +2.35           4.16   +0.22       +1.17      3.79       +0.07
+held   buy  2 bp for 1h  at once        161    +3.52           4.80   +0.17       +3.50      4.64       +0.21
+held   sell 2 bp for 1h  at once        161    +4.51           4.82   +0.03       +4.32      4.98       -0.02
+fit    buy  5 bp for 1h  at once        274    +1.98           4.71   +0.01       +1.27      4.39       -0.05
+fit    sell 5 bp for 1h  at once        274    +1.67           4.51   +0.19       +1.12      4.61       +0.09
+held   buy  5 bp for 1h  at once        161    +3.44           5.20   +0.16       +3.33      5.43       +0.17
+held   sell 5 bp for 1h  at once        161    +4.03           5.20   -0.00       +3.83      5.29       -0.04
+fit    buy  join for 4h  2 bp for 4h    274    +0.28           4.00   -0.06       -0.38      4.24       +0.03
+fit    sell join for 4h  2 bp for 4h    274    +0.41           3.14   -0.01       -0.23      3.87       -0.03
+held   buy  join for 4h  2 bp for 4h    161    +0.65           2.52   -0.03       +0.39      2.86       +0.02
+held   sell join for 4h  2 bp for 4h    161    +0.42           2.72   +0.05       +0.61      2.92       -0.06
+fit    buy  join for 4h  5 bp for 4h    274    +0.32           6.39   -0.04       -0.17      5.66       +0.08
+fit    sell join for 4h  5 bp for 4h    274    +0.95           5.18   +0.20       -0.47      6.26       +0.03
+held   buy  join for 4h  5 bp for 4h    161    +0.46           5.33   -0.00       +0.32      6.35       -0.01
+held   sell join for 4h  5 bp for 4h    161    +0.60           4.75   -0.02       +0.91      4.46       -0.10
+fit    buy  join for 4h  at once        274    +2.88           6.12   -0.00       +1.47      5.30       -0.02
+fit    sell join for 4h  at once        274    +2.76           5.75   +0.19       +0.53      4.07       +0.20
+held   buy  join for 4h  at once        161    +4.81           7.46   +0.08       +4.84      7.35       +0.16
+held   sell join for 4h  at once        161    +5.93           9.11   +0.05       +6.04      8.69       +0.01
+fit    buy  2 bp for 4h  5 bp for 4h    274    +0.04           4.87   -0.01       +0.20      3.58       +0.05
+fit    sell 2 bp for 4h  5 bp for 4h    274    +0.53           3.84   +0.09       -0.23      4.29       +0.06
+held   buy  2 bp for 4h  5 bp for 4h    161    -0.18           4.38   -0.08       -0.08      4.74       -0.04
+held   sell 2 bp for 4h  5 bp for 4h    161    +0.18           3.45   +0.00       +0.30      3.22       -0.05
+fit    buy  2 bp for 4h  at once        274    +2.60           7.59   -0.02       +1.84      6.85       -0.01
+fit    sell 2 bp for 4h  at once        274    +2.35           6.80   +0.19       +0.77      5.65       +0.10
+held   buy  2 bp for 4h  at once        161    +4.17           8.58   +0.10       +4.45      8.72       +0.12
+held   sell 2 bp for 4h  at once        161    +5.52           9.63   +0.03       +5.43      9.51       -0.02
+fit    buy  5 bp for 4h  at once        274    +2.56           9.41   -0.01       +1.64      8.17       +0.01
+fit    sell 5 bp for 4h  at once        274    +1.82           8.11   +0.24       +1.00      7.66       +0.10
+held   buy  5 bp for 4h  at once        161    +4.33          10.52   +0.09       +4.53     11.25       +0.11
+held   sell 5 bp for 4h  at once        161    +5.34          10.95   +0.00       +5.13     10.74       -0.05
+fit    buy  join for 1d  2 bp for 1d    273    -0.06           6.40   +0.05       -0.79      8.55       +0.02
+fit    sell join for 1d  2 bp for 1d    273    +0.28           7.68   -0.01       -0.36      8.11       +0.01
+held   buy  join for 1d  2 bp for 1d    160    +0.64           4.59   -0.05       -0.09      5.94       +0.14
+held   sell join for 1d  2 bp for 1d    160    +0.76           4.04   +0.01       +0.86      3.53       +0.05
+fit    buy  join for 1d  5 bp for 1d    273    -0.19          11.88   +0.02       -1.35     13.88       +0.08
+fit    sell join for 1d  5 bp for 1d    273    +1.06          11.90   +0.04       +0.02     12.65       +0.10
+held   buy  join for 1d  5 bp for 1d    160    -0.27          11.86   +0.13       -0.71     13.86       +0.12
+held   sell join for 1d  5 bp for 1d    160    +0.93           8.82   +0.08       +0.95      9.24       +0.04
+fit    buy  join for 1d  at once        273    +4.37          15.46   +0.09       +2.67     13.09       +0.16
+fit    sell join for 1d  at once        273    +1.82           8.03   +0.23       +0.06      5.12       +0.18
+held   buy  join for 1d  at once        160    +5.89          17.30   +0.15       +5.55     16.19       +0.23
+held   sell join for 1d  at once        160    +5.94          16.50   +0.05       +5.66     15.71       +0.02
+fit    buy  2 bp for 1d  5 bp for 1d    273    -0.13           7.57   +0.00       -0.56      8.64       +0.02
+fit    sell 2 bp for 1d  5 bp for 1d    273    +0.78           6.26   +0.07       +0.37      6.80       +0.03
+held   buy  2 bp for 1d  5 bp for 1d    160    -0.91           9.27   +0.06       -0.62      9.67       +0.08
+held   sell 2 bp for 1d  5 bp for 1d    160    +0.17           7.53   +0.05       +0.09      7.95       +0.04
+fit    buy  2 bp for 1d  at once        273    +4.43          18.33   +0.14       +3.46     16.57       +0.13
+fit    sell 2 bp for 1d  at once        273    +1.54          12.06   +0.27       +0.42      9.70       +0.07
+held   buy  2 bp for 1d  at once        160    +5.24          20.27   +0.14       +5.64     20.25       +0.22
+held   sell 2 bp for 1d  at once        160    +5.17          17.38   +0.06       +4.81     16.14       +0.07
+fit    buy  5 bp for 1d  at once        273    +4.57          22.35   +0.18       +4.02     21.49       +0.13
+fit    sell 5 bp for 1d  at once        273    +0.76          15.83   +0.21       +0.05     14.11       +0.13
+held   buy  5 bp for 1d  at once        160    +6.21          26.80   +0.17       +6.26     26.76       +0.19
+held   sell 5 bp for 1d  at once        160    +5.03          21.11   +0.07       +4.71     20.23       +0.07
+
+Which field of a minute each step reads, and why nothing looks ahead. 'hour': the price is the open of bid or ask at the hour, the order is live from the next minute on, so a fill needs a later minute than the price (L12).
+'live': the price is the open of that next minute, and the fill may come in that same minute. Nothing looks ahead here either, because a minute's open comes before its high and its low; but the minute of latency that L12 asks for is not there: it is the bot's own order, live within seconds of its quote.
+For both: a mark is the close of the last minute. Whether a quote is stale (no change for 15 minutes or more) is known when its minute ends. The two minutes that an order 'hour' needs are over before it is live; an order 'live' is left out when its own first minute turns out stale, which nobody knows at that minute's open.
+How many: fit: 329 of 394560 minutes with a stale quote, 285 without a quote, 11 of 6576 hours without an order (11 without an order 'live'); held: 3324 of 231840 minutes with a stale quote, 0 without a quote, 64 of 3864 hours without an order (70 without an order 'live').
+Fills by quotes are the careful rule: the other side has to come through the price, so a place in the queue is not needed; a trade at the price that leaves the quote where it is does not count. The program charges 2 bp a side, and the 0.25% fee where it applies, on every fill alike, resting or not (2.6); neither is added here.
+The two fill rules differ for three reasons at least: Bitstamp has to trade beyond the price and not only quote it, the two venues trade at slightly different prices (the order is priced from CEX.IO), and a minute without a Bitstamp trade fills nothing.
+Bitstamp's rule in the held window: B5.3's ratio is Bitstamp's fill rate over that of the quotes (1.070), so a Bitstamp rate is divided by it (column fill_rate_divided_by_the_ratio); the ratio measured here stands in the first table.
+Files: DX-EX_table.csv (every frame, order, rule, side and phase), DX-EX_curve.csv, DX-EX_settings.csv, DX-EX_B5_3_again.csv, DX-EX_policy_scatter.csv, DX-EX.json.

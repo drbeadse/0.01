@@ -1,0 +1,6 @@
+00:59:49 D3 fix round 2 start; PREREG 2b8d6648194dc2bf ; b_D3.py 8b9cd54ee0a5 ; b_D3_fix1.py 209e7832ef8a
+00:59:49 registered {'D3.1': '97e5a5b91398f77e', 'D3.3': '3ad64ffcc1a79b48', 'D3.2-check': 'c658ab3a8fc07763'} + vault_open D3 fix round 1 (added now, per-run convention) and D3 fix round 2
+00:59:55 D3.1 rerun done 6 s; reproduce max rel diff 0.0
+01:00:48 D3.3 replicates done 59 s; replicate 0 reproduce max diff 0.0
+01:00:50 D3.2 S3 check done 61 s
+01:00:50 D3 fix round 2 done 61 s

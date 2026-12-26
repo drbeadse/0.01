@@ -1,0 +1,10 @@
+11:26:06 [fix1] fix round 1 start; PREREG 2b8d6648194dc2bf
+11:26:06 [fix1] registered 96bb02ca74d79e09 fd8088c7e41e65e3 infra 2b48ee8f02b98aec
+11:26:11 [fix1] D1.3 rerun 85+25|price done
+11:26:11 [fix1] D1.3 rerun 85+25|fixed10 done
+11:26:11 [fix1] D1.3 rerun 250+25|price done
+11:26:11 [fix1] D1.3 rerun 250+25|fixed10 done
+11:26:11 [fix1] D1.3 rerun 1000+50|fixed10 done
+11:26:11 [fix1] D1.3 rerun 1000+50|price done
+11:26:11 [fix1] reproduction of the registered D1.3 numbers: max abs diff 0.0 decisions equal True
+11:26:12 [fix1] done 5 s

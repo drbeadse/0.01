@@ -1,0 +1,17 @@
+[
+ {
+  "id": "D-V12-CM-1",
+  "what": "three keys that the plan of 2.9 does not list: 'CMQ other readings' and 'CMR other readings' (the registered daily average, T20 from the 00:00 closes, each of the two floors alone) and 'CM Binance check'",
+  "why": "other readings of the text are printed and therefore counted (G8); the bars, families and N of out/power.csv were fixed before and do not move (2.8)"
+ },
+ {
+  "id": "D-V12-CM-2",
+  "what": "a CMR pass has to hold under two floors in basis points: with the half-spread measured from 2024-09-30 on, and with 2.2 bp throughout as L2.P sized it",
+  "why": "2.6 does not say which half-spread holds on the days without quotes; decided by the owner's session on 2026-12-24 at 11:48 UTC, before CM ran; it can only take a pass away"
+ },
+ {
+  "id": "D-V12-CM-3",
+  "what": "a pass of CMQ or CMR has to hold with T20 and sigma-hat from the last minute stamped before 00:00 as well, before the S3 rule",
+  "why": "the engine close (L10) lies one minute inside a candle that opens at 00:00 (L1); decided by the owner's session on 2026-12-24 at 11:48 UTC, before CM ran; it can only take a pass away"
+ }
+]

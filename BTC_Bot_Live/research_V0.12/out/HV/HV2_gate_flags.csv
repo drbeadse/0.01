@@ -1,0 +1,23 @@
+record,window,days,days_closed,longest_closed_run,closed_to_end,final_closed_run,branch2_share,lots_skipped
+rolling 1773 days,S1i,1461,0,0,False,0,0.4271047228,0
+rolling 1773 days,S2,1438,0,0,False,0,0.3609179416,0
+rolling 1773 days,S1i+S2,2899,0,0,False,0,0.3942738875,0
+rolling 1773 days,2018,365,0,0,False,0,0.3780821918,0
+rolling 1773 days,2019,365,0,0,False,0,0.2602739726,0
+rolling 1773 days,2020,366,0,0,False,0,0.6174863388,0
+rolling 1773 days,2021,365,0,0,False,0,0.4520547945,0
+rolling 1773 days,2022,365,0,0,False,0,0.3287671233,0
+rolling 1773 days,2023,365,0,0,False,0,0.3369863014,0
+rolling 1773 days,2024,366,0,0,False,0,0.5683060109,0
+rolling 1773 days,2025,342,0,0,False,0,0.1988304094,0
+expanding from 2014,S1i,1461,0,0,False,0,0.4271047228,0
+expanding from 2014,S2,1438,0,0,False,0,0.3609179416,0
+expanding from 2014,S1i+S2,2899,0,0,False,0,0.3942738875,0
+expanding from 2014,2018,365,0,0,False,0,0.3780821918,0
+expanding from 2014,2019,365,0,0,False,0,0.2602739726,0
+expanding from 2014,2020,366,0,0,False,0,0.6174863388,0
+expanding from 2014,2021,365,0,0,False,0,0.4520547945,0
+expanding from 2014,2022,365,0,0,False,0,0.3287671233,0
+expanding from 2014,2023,365,0,0,False,0,0.3369863014,0
+expanding from 2014,2024,366,0,0,False,0,0.5683060109,0
+expanding from 2014,2025,342,0,0,False,0,0.1988304094,0

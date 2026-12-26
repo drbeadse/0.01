@@ -1,0 +1,8360 @@
+{
+ "ok": true,
+ "at": "2026-12-12 12:09",
+ "cells": 324,
+ "t_required": 3.9,
+ "candles": [
+  "דקה",
+  "5 דקות",
+  "15 דקות",
+  "שעה",
+  "4 שעות",
+  "יום"
+ ],
+ "venues": {
+  "cex": {
+   "he": "CEX.IO ספוט",
+   "round_trip_pct": 0.6,
+   "counts": {
+    "מת": 267,
+    "לא הוכרע": 57
+   },
+   "alive": [],
+   "interesting": []
+  },
+  "perp": {
+   "he": "בורסת חוזים",
+   "round_trip_pct": 0.14,
+   "counts": {
+    "מת": 211,
+    "לא הוכרע": 113
+   },
+   "alive": [],
+   "interesting": []
+  }
+ },
+ "floor": [
+  {
+   "H": 1,
+   "he": "דקה",
+   "median_move_pct": 0.024,
+   "cex": {
+    "ratio": 0.04,
+    "possible": false
+   },
+   "perp": {
+    "ratio": 0.17,
+    "possible": false
+   }
+  },
+  {
+   "H": 5,
+   "he": "5 דקות",
+   "median_move_pct": 0.059,
+   "cex": {
+    "ratio": 0.1,
+    "possible": false
+   },
+   "perp": {
+    "ratio": 0.42,
+    "possible": false
+   }
+  },
+  {
+   "H": 15,
+   "he": "15 דקות",
+   "median_move_pct": 0.106,
+   "cex": {
+    "ratio": 0.18,
+    "possible": false
+   },
+   "perp": {
+    "ratio": 0.75,
+    "possible": false
+   }
+  },
+  {
+   "H": 60,
+   "he": "שעה",
+   "median_move_pct": 0.204,
+   "cex": {
+    "ratio": 0.34,
+    "possible": false
+   },
+   "perp": {
+    "ratio": 1.46,
+    "possible": true
+   }
+  },
+  {
+   "H": 240,
+   "he": "4 שעות",
+   "median_move_pct": 0.427,
+   "cex": {
+    "ratio": 0.71,
+    "possible": false
+   },
+   "perp": {
+    "ratio": 3.05,
+    "possible": true
+   }
+  },
+  {
+   "H": 1440,
+   "he": "יום",
+   "median_move_pct": 1.152,
+   "cex": {
+    "ratio": 1.92,
+    "possible": true
+   },
+   "perp": {
+    "ratio": 8.23,
+    "possible": true
+   }
+  },
+  {
+   "H": 10080,
+   "he": "שבוע",
+   "median_move_pct": 3.411,
+   "cex": {
+    "ratio": 5.68,
+    "possible": true
+   },
+   "perp": {
+    "ratio": 24.36,
+    "possible": true
+   }
+  }
+ ],
+ "wider": [
+  {
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה 4 שעות, עם האות",
+   "same_bp": -16.9,
+   "best_H": "שבוע",
+   "best_bp": 162.0,
+   "best_t": 1.33,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה 4 שעות, נגד האות",
+   "same_bp": -1.7,
+   "best_H": "יום",
+   "best_bp": 42.1,
+   "best_t": 1.32,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה שעה, נגד האות",
+   "same_bp": -11.3,
+   "best_H": "יום",
+   "best_bp": 16.3,
+   "best_t": 0.71,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה שעה, עם האות",
+   "same_bp": -16.1,
+   "best_H": "שבוע",
+   "best_bp": 36.8,
+   "best_t": 0.61,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 4 שעות (נר 4 שעות), החזקה 4 שעות, עם האות",
+   "same_bp": -18.3,
+   "best_H": "שבוע",
+   "best_bp": 28.5,
+   "best_t": 0.41,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה שעה, עם האות",
+   "same_bp": -16.7,
+   "best_H": "שבוע",
+   "best_bp": 20.1,
+   "best_t": 0.29,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה שעה, עם האות",
+   "same_bp": -14.2,
+   "best_H": "שבוע",
+   "best_bp": 13.6,
+   "best_t": 0.24,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה 5 דקות, עם האות",
+   "same_bp": -14.1,
+   "best_H": "שבוע",
+   "best_bp": 8.3,
+   "best_t": 0.15,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה שעה, נגד האות",
+   "same_bp": -14.4,
+   "best_H": "שבוע",
+   "best_bp": 8.3,
+   "best_t": 0.15,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה 15 דקות, נגד האות",
+   "same_bp": -13.7,
+   "best_H": "שבוע",
+   "best_bp": 4.4,
+   "best_t": 0.08,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה 5 דקות, נגד האות",
+   "same_bp": -13.1,
+   "best_H": "שבוע",
+   "best_bp": 3.1,
+   "best_t": 0.06,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "מקום בטווח, חלון 12 ימים (נר יום), החזקה יום, נגד האות",
+   "same_bp": -5.8,
+   "best_H": "שבוע",
+   "best_bp": 5.8,
+   "best_t": 0.05,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה 4 שעות, נגד האות",
+   "same_bp": -11.1,
+   "best_H": "יום",
+   "best_bp": 2.2,
+   "best_t": 0.04,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה 5 דקות, עם האות",
+   "same_bp": -14.0,
+   "best_H": "שבוע",
+   "best_bp": 1.3,
+   "best_t": 0.02,
+   "best_verdict": "לא הוכרע"
+  },
+  {
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה 4 שעות, עם האות",
+   "same_bp": -26.3,
+   "best_H": "שבוע",
+   "best_bp": 1.1,
+   "best_t": 0.01,
+   "best_verdict": "לא הוכרע"
+  }
+ ],
+ "n_wider": 15,
+ "all": [
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1400162,
+   "n_hold": 43084,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -1003.25,
+    "net_fit_bp": -63.9,
+    "t_fit": -2499.34
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -235.31,
+    "net_fit_bp": -17.9,
+    "t_fit": -700.59
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה דקה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1400162,
+   "n_hold": 43084,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -1000.07,
+    "net_fit_bp": -56.1,
+    "t_fit": -2193.05
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -232.14,
+    "net_fit_bp": -10.1,
+    "t_fit": -394.3
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה דקה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 3994184,
+   "n_hold": 343260,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -5557.6,
+    "net_fit_bp": -61.6,
+    "t_fit": -6223.8
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -1286.87,
+    "net_fit_bp": -15.6,
+    "t_fit": -1574.58
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה דקה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 3994184,
+   "n_hold": 343260,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -5583.45,
+    "net_fit_bp": -58.4,
+    "t_fit": -5904.59
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -1312.71,
+    "net_fit_bp": -12.4,
+    "t_fit": -1255.37
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה דקה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1400162,
+   "n_hold": 44530,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -1010.35,
+    "net_fit_bp": -63.5,
+    "t_fit": -2288.69
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -236.38,
+    "net_fit_bp": -17.5,
+    "t_fit": -629.45
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה דקה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1400162,
+   "n_hold": 44530,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -1008.71,
+    "net_fit_bp": -56.5,
+    "t_fit": -2039.77
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -234.73,
+    "net_fit_bp": -10.5,
+    "t_fit": -380.53
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה דקה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 2096003,
+   "n_hold": 158659,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -3601.81,
+    "net_fit_bp": -61.9,
+    "t_fit": -3946.38
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -834.65,
+    "net_fit_bp": -15.9,
+    "t_fit": -1012.79
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה דקה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 2096003,
+   "n_hold": 158659,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -3616.89,
+    "net_fit_bp": -58.1,
+    "t_fit": -3706.47
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -849.72,
+    "net_fit_bp": -12.1,
+    "t_fit": -772.88
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה דקה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1400161,
+   "n_hold": 48171,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -1050.84,
+    "net_fit_bp": -62.6,
+    "t_fit": -2209.27
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -245.41,
+    "net_fit_bp": -16.6,
+    "t_fit": -586.2
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה דקה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1400161,
+   "n_hold": 48171,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -1050.28,
+    "net_fit_bp": -57.4,
+    "t_fit": -2024.82
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -244.85,
+    "net_fit_bp": -11.4,
+    "t_fit": -401.75
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה דקה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1382520,
+   "n_hold": 96816,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -2598.19,
+    "net_fit_bp": -61.9,
+    "t_fit": -2899.87
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -603.3,
+    "net_fit_bp": -15.9,
+    "t_fit": -745.68
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה דקה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1382520,
+   "n_hold": 96816,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -2605.86,
+    "net_fit_bp": -58.1,
+    "t_fit": -2719.76
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -610.98,
+    "net_fit_bp": -12.1,
+    "t_fit": -565.57
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה דקה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 5,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 868331,
+   "n_hold": 29312,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -438.95,
+    "net_fit_bp": -64.8,
+    "t_fit": -1286.97
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -101.97,
+    "net_fit_bp": -18.8,
+    "t_fit": -372.78
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 5,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 868331,
+   "n_hold": 29312,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -440.13,
+    "net_fit_bp": -55.2,
+    "t_fit": -1097.87
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -103.15,
+    "net_fit_bp": -9.2,
+    "t_fit": -183.68
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 5,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1570802,
+   "n_hold": 132361,
+   "gross_hold_bp": 0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.8,
+    "t_hold": -1560.81,
+    "net_fit_bp": -61.9,
+    "t_fit": -2201.82
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.8,
+    "t_hold": -361.18,
+    "net_fit_bp": -15.9,
+    "t_fit": -566.78
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 5,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1570802,
+   "n_hold": 132361,
+   "gross_hold_bp": -0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.2,
+    "t_hold": -1568.66,
+    "net_fit_bp": -58.1,
+    "t_fit": -2063.51
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.2,
+    "t_hold": -369.03,
+    "net_fit_bp": -12.1,
+    "t_fit": -428.47
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 5,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 566509,
+   "n_hold": 19201,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -339.75,
+    "net_fit_bp": -65.3,
+    "t_fit": -913.99
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -79.72,
+    "net_fit_bp": -19.3,
+    "t_fit": -270.25
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 5,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 566509,
+   "n_hold": 19201,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -338.59,
+    "net_fit_bp": -54.7,
+    "t_fit": -765.33
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -78.56,
+    "net_fit_bp": -8.7,
+    "t_fit": -121.59
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 5,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 770220,
+   "n_hold": 61663,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -1021.33,
+    "net_fit_bp": -63.0,
+    "t_fit": -1382.51
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -237.46,
+    "net_fit_bp": -17.0,
+    "t_fit": -372.31
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 5,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 770220,
+   "n_hold": 61663,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -1023.56,
+    "net_fit_bp": -57.0,
+    "t_fit": -1252.8
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -239.69,
+    "net_fit_bp": -11.0,
+    "t_fit": -242.6
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 5,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 444859,
+   "n_hold": 15301,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -293.46,
+    "net_fit_bp": -65.0,
+    "t_fit": -733.07
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -68.45,
+    "net_fit_bp": -19.0,
+    "t_fit": -214.54
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 5,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 444859,
+   "n_hold": 15301,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -293.52,
+    "net_fit_bp": -55.0,
+    "t_fit": -619.61
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -68.51,
+    "net_fit_bp": -9.0,
+    "t_fit": -101.08
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 5,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 464101,
+   "n_hold": 35516,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -727.59,
+    "net_fit_bp": -63.4,
+    "t_fit": -936.62
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -168.86,
+    "net_fit_bp": -17.4,
+    "t_fit": -257.28
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 5,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 464101,
+   "n_hold": 35516,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -729.96,
+    "net_fit_bp": -56.6,
+    "t_fit": -835.57
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -171.23,
+    "net_fit_bp": -10.6,
+    "t_fit": -156.23
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 464163,
+   "n_hold": 18630,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -230.73,
+    "net_fit_bp": -64.8,
+    "t_fit": -583.06
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -54.02,
+    "net_fit_bp": -18.8,
+    "t_fit": -168.85
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 464163,
+   "n_hold": 18630,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -230.26,
+    "net_fit_bp": -55.2,
+    "t_fit": -497.5
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -53.55,
+    "net_fit_bp": -9.2,
+    "t_fit": -83.28
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 701167,
+   "n_hold": 58674,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -603.2,
+    "net_fit_bp": -62.1,
+    "t_fit": -872.84
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -139.69,
+    "net_fit_bp": -16.1,
+    "t_fit": -225.93
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 701167,
+   "n_hold": 58674,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -605.95,
+    "net_fit_bp": -57.9,
+    "t_fit": -814.76
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -142.45,
+    "net_fit_bp": -11.9,
+    "t_fit": -167.85
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 344330,
+   "n_hold": 13472,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -185.82,
+    "net_fit_bp": -65.6,
+    "t_fit": -486.61
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -43.48,
+    "net_fit_bp": -19.6,
+    "t_fit": -145.42
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 344330,
+   "n_hold": 13472,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -185.5,
+    "net_fit_bp": -54.4,
+    "t_fit": -403.47
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -43.16,
+    "net_fit_bp": -8.4,
+    "t_fit": -62.27
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 434069,
+   "n_hold": 35101,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -467.68,
+    "net_fit_bp": -63.5,
+    "t_fit": -703.28
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -109.36,
+    "net_fit_bp": -17.5,
+    "t_fit": -193.66
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 434069,
+   "n_hold": 35101,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -467.06,
+    "net_fit_bp": -56.5,
+    "t_fit": -626.15
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -108.74,
+    "net_fit_bp": -10.5,
+    "t_fit": -116.54
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 233053,
+   "n_hold": 8779,
+   "gross_hold_bp": 0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.6,
+    "t_hold": -141.77,
+    "net_fit_bp": -66.3,
+    "t_fit": -365.67
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.6,
+    "t_hold": -32.39,
+    "net_fit_bp": -20.3,
+    "t_fit": -112.07
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 233053,
+   "n_hold": 8779,
+   "gross_hold_bp": -0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.4,
+    "t_hold": -143.56,
+    "net_fit_bp": -53.7,
+    "t_fit": -295.88
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.4,
+    "t_hold": -34.19,
+    "net_fit_bp": -7.7,
+    "t_fit": -42.29
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 252106,
+   "n_hold": 19784,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -330.48,
+    "net_fit_bp": -64.4,
+    "t_fit": -484.46
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -77.19,
+    "net_fit_bp": -18.4,
+    "t_fit": -138.38
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 252106,
+   "n_hold": 19784,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -330.28,
+    "net_fit_bp": -55.6,
+    "t_fit": -418.36
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -76.99,
+    "net_fit_bp": -9.6,
+    "t_fit": -72.28
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 165424,
+   "n_hold": 8395,
+   "gross_hold_bp": -0.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.7,
+    "t_hold": -91.46,
+    "net_fit_bp": -65.0,
+    "t_fit": -229.89
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.7,
+    "t_hold": -22.18,
+    "net_fit_bp": -19.0,
+    "t_fit": -67.2
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 165424,
+   "n_hold": 8395,
+   "gross_hold_bp": 0.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.3,
+    "t_hold": -89.26,
+    "net_fit_bp": -55.0,
+    "t_fit": -194.53
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.3,
+    "t_hold": -19.99,
+    "net_fit_bp": -9.0,
+    "t_fit": -31.83
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 204261,
+   "n_hold": 16698,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -162.96,
+    "net_fit_bp": -62.4,
+    "t_fit": -276.38
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -37.97,
+    "net_fit_bp": -16.4,
+    "t_fit": -72.79
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 204261,
+   "n_hold": 16698,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -163.09,
+    "net_fit_bp": -57.6,
+    "t_fit": -254.72
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -38.11,
+    "net_fit_bp": -11.6,
+    "t_fit": -51.13
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 140069,
+   "n_hold": 6796,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -75.85,
+    "net_fit_bp": -65.9,
+    "t_fit": -204.7
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -17.68,
+    "net_fit_bp": -19.9,
+    "t_fit": -61.87
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 140069,
+   "n_hold": 6796,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -75.88,
+    "net_fit_bp": -54.1,
+    "t_fit": -167.9
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -17.72,
+    "net_fit_bp": -8.1,
+    "t_fit": -25.07
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 175384,
+   "n_hold": 14165,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -149.18,
+    "net_fit_bp": -64.6,
+    "t_fit": -266.75
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -35.46,
+    "net_fit_bp": -18.6,
+    "t_fit": -76.71
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 175384,
+   "n_hold": 14165,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -147.48,
+    "net_fit_bp": -55.4,
+    "t_fit": -228.99
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -33.76,
+    "net_fit_bp": -9.4,
+    "t_fit": -38.96
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 111879,
+   "n_hold": 5094,
+   "gross_hold_bp": 0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.5,
+    "t_hold": -63.26,
+    "net_fit_bp": -67.1,
+    "t_fit": -172.96
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.5,
+    "t_hold": -14.37,
+    "net_fit_bp": -21.1,
+    "t_fit": -54.43
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 111879,
+   "n_hold": 5094,
+   "gross_hold_bp": -0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.5,
+    "t_hold": -64.29,
+    "net_fit_bp": -52.9,
+    "t_fit": -136.25
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.5,
+    "t_hold": -15.39,
+    "net_fit_bp": -6.9,
+    "t_fit": -17.72
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 125275,
+   "n_hold": 9895,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -122.81,
+    "net_fit_bp": -65.7,
+    "t_fit": -213.52
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -29.06,
+    "net_fit_bp": -19.7,
+    "t_fit": -64.07
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 125275,
+   "n_hold": 9895,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -121.74,
+    "net_fit_bp": -54.3,
+    "t_fit": -176.33
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -27.99,
+    "net_fit_bp": -8.3,
+    "t_fit": -26.89
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 49783,
+   "n_hold": 3095,
+   "gross_hold_bp": -0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.6,
+    "t_hold": -31.03,
+    "net_fit_bp": -65.8,
+    "t_fit": -73.33
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.6,
+    "t_hold": -7.46,
+    "net_fit_bp": -19.8,
+    "t_fit": -22.06
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 49783,
+   "n_hold": 3095,
+   "gross_hold_bp": 0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.4,
+    "t_hold": -30.46,
+    "net_fit_bp": -54.2,
+    "t_fit": -60.41
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.4,
+    "t_hold": -6.89,
+    "net_fit_bp": -8.2,
+    "t_fit": -9.14
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 54426,
+   "n_hold": 4327,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -40.99,
+    "net_fit_bp": -63.9,
+    "t_fit": -77.67
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -9.49,
+    "net_fit_bp": -17.9,
+    "t_fit": -21.75
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 54426,
+   "n_hold": 4327,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -41.19,
+    "net_fit_bp": -56.1,
+    "t_fit": -68.21
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -9.69,
+    "net_fit_bp": -10.1,
+    "t_fit": -12.29
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 46042,
+   "n_hold": 2708,
+   "gross_hold_bp": -0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.5,
+    "t_hold": -28.18,
+    "net_fit_bp": -67.1,
+    "t_fit": -69.28
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.5,
+    "t_hold": -6.76,
+    "net_fit_bp": -21.1,
+    "t_fit": -21.78
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 46042,
+   "n_hold": 2708,
+   "gross_hold_bp": 0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.5,
+    "t_hold": -27.71,
+    "net_fit_bp": -52.9,
+    "t_fit": -54.63
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.5,
+    "t_hold": -6.28,
+    "net_fit_bp": -6.9,
+    "t_fit": -7.13
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 52270,
+   "n_hold": 4126,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -39.88,
+    "net_fit_bp": -65.1,
+    "t_fit": -78.36
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -9.37,
+    "net_fit_bp": -19.1,
+    "t_fit": -22.98
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 52270,
+   "n_hold": 4126,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -39.72,
+    "net_fit_bp": -54.9,
+    "t_fit": -66.11
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -9.21,
+    "net_fit_bp": -8.9,
+    "t_fit": -10.73
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 41122,
+   "n_hold": 2284,
+   "gross_hold_bp": 0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.4,
+    "t_hold": -24.34,
+    "net_fit_bp": -68.3,
+    "t_fit": -65.63
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.4,
+    "t_hold": -5.5,
+    "net_fit_bp": -22.3,
+    "t_fit": -21.41
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 41122,
+   "n_hold": 2284,
+   "gross_hold_bp": -0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.6,
+    "t_hold": -24.79,
+    "net_fit_bp": -51.7,
+    "t_fit": -49.72
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.6,
+    "t_hold": -5.96,
+    "net_fit_bp": -5.7,
+    "t_fit": -5.5
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 47176,
+   "n_hold": 3681,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -37.76,
+    "net_fit_bp": -67.3,
+    "t_fit": -76.56
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -8.97,
+    "net_fit_bp": -21.3,
+    "t_fit": -24.26
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 47176,
+   "n_hold": 3681,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -37.34,
+    "net_fit_bp": -52.7,
+    "t_fit": -59.87
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -8.55,
+    "net_fit_bp": -6.7,
+    "t_fit": -7.57
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 9279,
+   "n_hold": 674,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -6.89,
+    "net_fit_bp": -68.1,
+    "t_fit": -14.73
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -1.58,
+    "net_fit_bp": -22.1,
+    "t_fit": -4.78
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 9279,
+   "n_hold": 674,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -6.96,
+    "net_fit_bp": -51.9,
+    "t_fit": -11.22
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.3,
+    "t_hold": -1.65,
+    "net_fit_bp": -5.9,
+    "t_fit": -1.27
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 9471,
+   "n_hold": 727,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -7.25,
+    "net_fit_bp": -65.0,
+    "t_fit": -14.3
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -1.68,
+    "net_fit_bp": -19.0,
+    "t_fit": -4.17
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 9471,
+   "n_hold": 727,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -7.28,
+    "net_fit_bp": -55.0,
+    "t_fit": -12.11
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -1.71,
+    "net_fit_bp": -9.0,
+    "t_fit": -1.99
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 9103,
+   "n_hold": 640,
+   "gross_hold_bp": 0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.6,
+    "t_hold": -6.58,
+    "net_fit_bp": -69.4,
+    "t_fit": -14.63
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.6,
+    "t_hold": -1.5,
+    "net_fit_bp": -23.4,
+    "t_fit": -4.93
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 9103,
+   "n_hold": 640,
+   "gross_hold_bp": -0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.4,
+    "t_hold": -6.67,
+    "net_fit_bp": -50.6,
+    "t_fit": -10.68
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.4,
+    "t_hold": -1.59,
+    "net_fit_bp": -4.6,
+    "t_fit": -0.97
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 9414,
+   "n_hold": 720,
+   "gross_hold_bp": 0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.8,
+    "t_hold": -7.15,
+    "net_fit_bp": -68.2,
+    "t_fit": -15.29
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.8,
+    "t_hold": -1.65,
+    "net_fit_bp": -22.2,
+    "t_fit": -4.98
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 9414,
+   "n_hold": 720,
+   "gross_hold_bp": -0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.2,
+    "t_hold": -7.2,
+    "net_fit_bp": -51.8,
+    "t_fit": -11.61
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.2,
+    "t_hold": -1.7,
+    "net_fit_bp": -5.8,
+    "t_fit": -1.3
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 8822,
+   "n_hold": 609,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -6.26,
+    "net_fit_bp": -71.1,
+    "t_fit": -14.66
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -1.45,
+    "net_fit_bp": -25.1,
+    "t_fit": -5.18
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 8822,
+   "n_hold": 609,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -6.27,
+    "net_fit_bp": -48.9,
+    "t_fit": -10.07
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.1,
+    "t_hold": -1.47,
+    "net_fit_bp": -2.9,
+    "t_fit": -0.59
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 9238,
+   "n_hold": 706,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -7.02,
+    "net_fit_bp": -69.5,
+    "t_fit": -15.04
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -1.62,
+    "net_fit_bp": -23.5,
+    "t_fit": -5.09
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 9238,
+   "n_hold": 706,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -7.08,
+    "net_fit_bp": -50.5,
+    "t_fit": -10.92
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.3,
+    "t_hold": -1.68,
+    "net_fit_bp": -4.5,
+    "t_fit": -0.97
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1376,
+   "n_hold": 102,
+   "gross_hold_bp": 2.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -57.8,
+    "t_hold": -1.13,
+    "net_fit_bp": -72.5,
+    "t_fit": -2.13
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -11.8,
+    "t_hold": -0.23,
+    "net_fit_bp": -26.5,
+    "t_fit": -0.78
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1376,
+   "n_hold": 102,
+   "gross_hold_bp": -2.2,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -62.2,
+    "t_hold": -1.22,
+    "net_fit_bp": -47.5,
+    "t_fit": -1.4
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -16.2,
+    "t_hold": -0.32,
+    "net_fit_bp": -1.5,
+    "t_fit": -0.05
+   },
+   "text": "תנועה בחלון, חלון דקה (נר דקה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1380,
+   "n_hold": 102,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -1.18,
+    "net_fit_bp": -70.0,
+    "t_fit": -2.15
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -13.7,
+    "t_hold": -0.27,
+    "net_fit_bp": -24.0,
+    "t_fit": -0.74
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1380,
+   "n_hold": 102,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -60.3,
+    "t_hold": -1.2,
+    "net_fit_bp": -50.0,
+    "t_fit": -1.54
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.3,
+    "t_hold": -0.28,
+    "net_fit_bp": -4.0,
+    "t_fit": -0.12
+   },
+   "text": "מקום בטווח, חלון דקה (נר דקה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1373,
+   "n_hold": 100,
+   "gross_hold_bp": 4.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -56.0,
+    "t_hold": -1.06,
+    "net_fit_bp": -67.9,
+    "t_fit": -2.16
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -10.0,
+    "t_hold": -0.19,
+    "net_fit_bp": -21.9,
+    "t_fit": -0.7
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1373,
+   "n_hold": 100,
+   "gross_hold_bp": -4.0,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -64.0,
+    "t_hold": -1.21,
+    "net_fit_bp": -52.1,
+    "t_fit": -1.65
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -18.0,
+    "t_hold": -0.34,
+    "net_fit_bp": -6.1,
+    "t_fit": -0.19
+   },
+   "text": "תנועה בחלון, חלון 4 דקות (נר דקה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1378,
+   "n_hold": 102,
+   "gross_hold_bp": -2.5,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -62.5,
+    "t_hold": -1.29,
+    "net_fit_bp": -65.0,
+    "t_fit": -1.93
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -16.5,
+    "t_hold": -0.34,
+    "net_fit_bp": -19.0,
+    "t_fit": -0.57
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1378,
+   "n_hold": 102,
+   "gross_hold_bp": 2.5,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -57.5,
+    "t_hold": -1.19,
+    "net_fit_bp": -55.0,
+    "t_fit": -1.63
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -11.5,
+    "t_hold": -0.24,
+    "net_fit_bp": -9.0,
+    "t_fit": -0.27
+   },
+   "text": "מקום בטווח, חלון 4 דקות (נר דקה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1365,
+   "n_hold": 101,
+   "gross_hold_bp": 11.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -48.7,
+    "t_hold": -0.85,
+    "net_fit_bp": -69.2,
+    "t_fit": -2.24
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -2.7,
+    "t_hold": -0.05,
+    "net_fit_bp": -23.2,
+    "t_fit": -0.75
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1365,
+   "n_hold": 101,
+   "gross_hold_bp": -11.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -71.3,
+    "t_hold": -1.25,
+    "net_fit_bp": -50.8,
+    "t_fit": -1.65
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -25.3,
+    "t_hold": -0.44,
+    "net_fit_bp": -4.8,
+    "t_fit": -0.16
+   },
+   "text": "תנועה בחלון, חלון 12 דקות (נר דקה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1375,
+   "n_hold": 101,
+   "gross_hold_bp": -8.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -68.5,
+    "t_hold": -1.21,
+    "net_fit_bp": -72.2,
+    "t_fit": -2.31
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -22.5,
+    "t_hold": -0.4,
+    "net_fit_bp": -26.2,
+    "t_fit": -0.84
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1375,
+   "n_hold": 101,
+   "gross_hold_bp": 8.5,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -51.5,
+    "t_hold": -0.91,
+    "net_fit_bp": -47.8,
+    "t_fit": -1.53
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -5.5,
+    "t_hold": -0.1,
+    "net_fit_bp": -1.8,
+    "t_fit": -0.06
+   },
+   "text": "מקום בטווח, חלון 12 דקות (נר דקה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 5,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 280032,
+   "n_hold": 9058,
+   "gross_hold_bp": -0.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.9,
+    "t_hold": -219.84,
+    "net_fit_bp": -64.8,
+    "t_fit": -560.43
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.9,
+    "t_hold": -53.72,
+    "net_fit_bp": -18.8,
+    "t_fit": -162.3
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 5,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 280032,
+   "n_hold": 9058,
+   "gross_hold_bp": 0.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.1,
+    "t_hold": -213.51,
+    "net_fit_bp": -55.2,
+    "t_fit": -478.18
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.1,
+    "t_hold": -47.39,
+    "net_fit_bp": -9.2,
+    "t_fit": -80.04
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 5,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 795608,
+   "n_hold": 65992,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -1079.49,
+    "net_fit_bp": -62.1,
+    "t_fit": -1491.04
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -253.38,
+    "net_fit_bp": -16.1,
+    "t_fit": -387.18
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 5,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 795608,
+   "n_hold": 65992,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -1075.58,
+    "net_fit_bp": -57.9,
+    "t_fit": -1388.59
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -249.47,
+    "net_fit_bp": -11.9,
+    "t_fit": -284.73
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 5,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 280032,
+   "n_hold": 9823,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -227.4,
+    "net_fit_bp": -63.7,
+    "t_fit": -519.14
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -53.94,
+    "net_fit_bp": -17.7,
+    "t_fit": -144.17
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 5,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 280032,
+   "n_hold": 9823,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -225.1,
+    "net_fit_bp": -56.3,
+    "t_fit": -459.06
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -51.64,
+    "net_fit_bp": -10.3,
+    "t_fit": -84.08
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 5,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 376682,
+   "n_hold": 28736,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -636.84,
+    "net_fit_bp": -62.7,
+    "t_fit": -851.45
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -148.86,
+    "net_fit_bp": -16.7,
+    "t_fit": -226.98
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 5,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 376682,
+   "n_hold": 28736,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -636.14,
+    "net_fit_bp": -57.3,
+    "t_fit": -777.59
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -148.17,
+    "net_fit_bp": -11.3,
+    "t_fit": -153.13
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 5,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 280030,
+   "n_hold": 10125,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -230.87,
+    "net_fit_bp": -62.6,
+    "t_fit": -502.03
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -54.17,
+    "net_fit_bp": -16.6,
+    "t_fit": -133.25
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 5,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 280030,
+   "n_hold": 10125,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -230.08,
+    "net_fit_bp": -57.4,
+    "t_fit": -460.02
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -53.38,
+    "net_fit_bp": -11.4,
+    "t_fit": -91.23
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 5,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 270524,
+   "n_hold": 19902,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -485.91,
+    "net_fit_bp": -63.0,
+    "t_fit": -636.1
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -113.49,
+    "net_fit_bp": -17.0,
+    "t_fit": -171.48
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה 5 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 5,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 270524,
+   "n_hold": 19902,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -485.61,
+    "net_fit_bp": -57.0,
+    "t_fit": -575.97
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -113.2,
+    "net_fit_bp": -11.0,
+    "t_fit": -111.34
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה 5 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 211077,
+   "n_hold": 7214,
+   "gross_hold_bp": -0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.5,
+    "t_hold": -122.71,
+    "net_fit_bp": -65.6,
+    "t_fit": -362.05
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.5,
+    "t_hold": -29.33,
+    "net_fit_bp": -19.6,
+    "t_fit": -108.18
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 211077,
+   "n_hold": 7214,
+   "gross_hold_bp": 0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.5,
+    "t_hold": -120.88,
+    "net_fit_bp": -54.4,
+    "t_fit": -300.22
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.5,
+    "t_hold": -27.5,
+    "net_fit_bp": -8.4,
+    "t_fit": -46.35
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 431160,
+   "n_hold": 35326,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -468.6,
+    "net_fit_bp": -62.8,
+    "t_fit": -740.86
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -110.84,
+    "net_fit_bp": -16.8,
+    "t_fit": -197.96
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 431160,
+   "n_hold": 35326,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -464.68,
+    "net_fit_bp": -57.2,
+    "t_fit": -675.39
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -106.92,
+    "net_fit_bp": -11.2,
+    "t_fit": -132.49
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 146498,
+   "n_hold": 5295,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -104.89,
+    "net_fit_bp": -65.7,
+    "t_fit": -257.62
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -24.58,
+    "net_fit_bp": -19.7,
+    "t_fit": -77.15
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 146498,
+   "n_hold": 5295,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -104.6,
+    "net_fit_bp": -54.3,
+    "t_fit": -213.18
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -24.3,
+    "net_fit_bp": -8.3,
+    "t_fit": -32.71
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 197071,
+   "n_hold": 15524,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -283.53,
+    "net_fit_bp": -63.9,
+    "t_fit": -434.25
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -66.43,
+    "net_fit_bp": -17.9,
+    "t_fit": -121.59
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 197071,
+   "n_hold": 15524,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -282.82,
+    "net_fit_bp": -56.1,
+    "t_fit": -381.39
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -65.72,
+    "net_fit_bp": -10.1,
+    "t_fit": -68.72
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 119740,
+   "n_hold": 4453,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -90.7,
+    "net_fit_bp": -64.6,
+    "t_fit": -214.66
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -21.09,
+    "net_fit_bp": -18.6,
+    "t_fit": -61.79
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 119740,
+   "n_hold": 4453,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -90.9,
+    "net_fit_bp": -55.4,
+    "t_fit": -184.12
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -21.28,
+    "net_fit_bp": -9.4,
+    "t_fit": -31.26
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 127997,
+   "n_hold": 9759,
+   "gross_hold_bp": -0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -206.09,
+    "net_fit_bp": -64.7,
+    "t_fit": -314.88
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -48.17,
+    "net_fit_bp": -18.7,
+    "t_fit": -91.06
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 127997,
+   "n_hold": 9759,
+   "gross_hold_bp": 0.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.0,
+    "t_hold": -205.87,
+    "net_fit_bp": -55.3,
+    "t_fit": -268.99
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.0,
+    "t_hold": -47.95,
+    "net_fit_bp": -9.3,
+    "t_fit": -45.18
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 105725,
+   "n_hold": 4320,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -56.71,
+    "net_fit_bp": -66.3,
+    "t_fit": -171.73
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -13.3,
+    "net_fit_bp": -20.3,
+    "t_fit": -52.66
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 105725,
+   "n_hold": 4320,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -56.53,
+    "net_fit_bp": -53.7,
+    "t_fit": -138.89
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -13.12,
+    "net_fit_bp": -7.7,
+    "t_fit": -19.82
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 175439,
+   "n_hold": 14168,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -150.69,
+    "net_fit_bp": -63.7,
+    "t_fit": -267.11
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -35.7,
+    "net_fit_bp": -17.7,
+    "t_fit": -74.36
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 175439,
+   "n_hold": 14168,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -149.28,
+    "net_fit_bp": -56.3,
+    "t_fit": -235.73
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -34.29,
+    "net_fit_bp": -10.3,
+    "t_fit": -42.97
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 77632,
+   "n_hold": 3243,
+   "gross_hold_bp": 0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.4,
+    "t_hold": -48.0,
+    "net_fit_bp": -67.1,
+    "t_fit": -136.77
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.4,
+    "t_hold": -10.84,
+    "net_fit_bp": -21.1,
+    "t_fit": -43.01
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 77632,
+   "n_hold": 3243,
+   "gross_hold_bp": -0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.6,
+    "t_hold": -48.93,
+    "net_fit_bp": -52.9,
+    "t_fit": -107.81
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.6,
+    "t_hold": -11.78,
+    "net_fit_bp": -6.9,
+    "t_fit": -14.06
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 98385,
+   "n_hold": 7724,
+   "gross_hold_bp": 0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.8,
+    "t_hold": -108.23,
+    "net_fit_bp": -65.2,
+    "t_fit": -191.02
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.8,
+    "t_hold": -25.04,
+    "net_fit_bp": -19.2,
+    "t_fit": -56.3
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 98385,
+   "n_hold": 7724,
+   "gross_hold_bp": -0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.2,
+    "t_hold": -108.79,
+    "net_fit_bp": -54.8,
+    "t_fit": -160.44
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.2,
+    "t_hold": -25.6,
+    "net_fit_bp": -8.8,
+    "t_fit": -25.71
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 48580,
+   "n_hold": 1973,
+   "gross_hold_bp": 0.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.2,
+    "t_hold": -34.35,
+    "net_fit_bp": -67.9,
+    "t_fit": -95.98
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.2,
+    "t_hold": -7.68,
+    "net_fit_bp": -21.9,
+    "t_fit": -30.92
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 48580,
+   "n_hold": 1973,
+   "gross_hold_bp": -0.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.8,
+    "t_hold": -35.23,
+    "net_fit_bp": -52.1,
+    "t_fit": -73.74
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.8,
+    "t_hold": -8.56,
+    "net_fit_bp": -6.1,
+    "t_fit": -8.68
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 57691,
+   "n_hold": 4554,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -77.78,
+    "net_fit_bp": -66.6,
+    "t_fit": -133.5
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -17.84,
+    "net_fit_bp": -20.6,
+    "t_fit": -41.3
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 57691,
+   "n_hold": 4554,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -78.6,
+    "net_fit_bp": -53.4,
+    "t_fit": -107.01
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -18.65,
+    "net_fit_bp": -7.4,
+    "t_fit": -14.82
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 40117,
+   "n_hold": 2046,
+   "gross_hold_bp": -0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.6,
+    "t_hold": -22.44,
+    "net_fit_bp": -67.4,
+    "t_fit": -65.34
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.6,
+    "t_hold": -5.4,
+    "net_fit_bp": -21.4,
+    "t_fit": -20.75
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 40117,
+   "n_hold": 2046,
+   "gross_hold_bp": 0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.4,
+    "t_hold": -22.0,
+    "net_fit_bp": -52.6,
+    "t_fit": -50.98
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.4,
+    "t_hold": -4.97,
+    "net_fit_bp": -6.6,
+    "t_fit": -6.39
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 52262,
+   "n_hold": 4130,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -41.05,
+    "net_fit_bp": -65.2,
+    "t_fit": -79.53
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -9.73,
+    "net_fit_bp": -19.2,
+    "t_fit": -23.4
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 52262,
+   "n_hold": 4130,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -40.67,
+    "net_fit_bp": -54.8,
+    "t_fit": -66.9
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -9.34,
+    "net_fit_bp": -8.8,
+    "t_fit": -10.77
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 33750,
+   "n_hold": 1729,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -20.05,
+    "net_fit_bp": -68.6,
+    "t_fit": -58.13
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -4.71,
+    "net_fit_bp": -22.6,
+    "t_fit": -19.16
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 33750,
+   "n_hold": 1729,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -19.97,
+    "net_fit_bp": -51.4,
+    "t_fit": -43.52
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -4.63,
+    "net_fit_bp": -5.4,
+    "t_fit": -4.55
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 42884,
+   "n_hold": 3308,
+   "gross_hold_bp": 0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.6,
+    "t_hold": -34.94,
+    "net_fit_bp": -67.9,
+    "t_fit": -75.52
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.6,
+    "t_hold": -7.95,
+    "net_fit_bp": -21.9,
+    "t_fit": -24.38
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 42884,
+   "n_hold": 3308,
+   "gross_hold_bp": -0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.4,
+    "t_hold": -35.46,
+    "net_fit_bp": -52.1,
+    "t_fit": -57.88
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.4,
+    "t_hold": -8.48,
+    "net_fit_bp": -6.1,
+    "t_fit": -6.74
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 25576,
+   "n_hold": 1215,
+   "gross_hold_bp": 1.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.0,
+    "t_hold": -15.76,
+    "net_fit_bp": -70.5,
+    "t_fit": -48.26
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.0,
+    "t_hold": -3.48,
+    "net_fit_bp": -24.5,
+    "t_fit": -16.75
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 25576,
+   "n_hold": 1215,
+   "gross_hold_bp": -1.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.0,
+    "t_hold": -16.28,
+    "net_fit_bp": -49.5,
+    "t_fit": -33.93
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.0,
+    "t_hold": -4.0,
+    "net_fit_bp": -3.5,
+    "t_fit": -2.42
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 29086,
+   "n_hold": 2241,
+   "gross_hold_bp": 1.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.6,
+    "t_hold": -27.64,
+    "net_fit_bp": -68.3,
+    "t_fit": -60.94
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.6,
+    "t_hold": -5.95,
+    "net_fit_bp": -22.3,
+    "t_fit": -19.89
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 29086,
+   "n_hold": 2241,
+   "gross_hold_bp": -1.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.4,
+    "t_hold": -28.95,
+    "net_fit_bp": -51.7,
+    "t_fit": -46.16
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.4,
+    "t_hold": -7.26,
+    "net_fit_bp": -5.7,
+    "t_fit": -5.1
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 8758,
+   "n_hold": 586,
+   "gross_hold_bp": -1.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.7,
+    "t_hold": -5.93,
+    "net_fit_bp": -68.9,
+    "t_fit": -14.02
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.7,
+    "t_hold": -1.51,
+    "net_fit_bp": -22.9,
+    "t_fit": -4.66
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 8758,
+   "n_hold": 586,
+   "gross_hold_bp": 1.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.3,
+    "t_hold": -5.61,
+    "net_fit_bp": -51.1,
+    "t_fit": -10.4
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -12.3,
+    "t_hold": -1.18,
+    "net_fit_bp": -5.1,
+    "t_fit": -1.04
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 9407,
+   "n_hold": 720,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -7.17,
+    "net_fit_bp": -67.2,
+    "t_fit": -14.62
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -1.66,
+    "net_fit_bp": -21.2,
+    "t_fit": -4.62
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 9407,
+   "n_hold": 720,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -7.2,
+    "net_fit_bp": -52.8,
+    "t_fit": -11.48
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.1,
+    "t_hold": -1.69,
+    "net_fit_bp": -6.8,
+    "t_fit": -1.47
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 8237,
+   "n_hold": 539,
+   "gross_hold_bp": 0.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.1,
+    "t_hold": -5.51,
+    "net_fit_bp": -71.3,
+    "t_fit": -14.29
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.1,
+    "t_hold": -1.22,
+    "net_fit_bp": -25.3,
+    "t_fit": -5.07
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 8237,
+   "n_hold": 539,
+   "gross_hold_bp": -0.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.9,
+    "t_hold": -5.67,
+    "net_fit_bp": -48.7,
+    "t_fit": -9.76
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.9,
+    "t_hold": -1.39,
+    "net_fit_bp": -2.7,
+    "t_fit": -0.54
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 9072,
+   "n_hold": 691,
+   "gross_hold_bp": -0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.5,
+    "t_hold": -6.95,
+    "net_fit_bp": -69.4,
+    "t_fit": -14.89
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.5,
+    "t_hold": -1.66,
+    "net_fit_bp": -23.4,
+    "t_fit": -5.01
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 9072,
+   "n_hold": 691,
+   "gross_hold_bp": 0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.5,
+    "t_hold": -6.84,
+    "net_fit_bp": -50.6,
+    "t_fit": -10.87
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -13.5,
+    "t_hold": -1.56,
+    "net_fit_bp": -4.6,
+    "t_fit": -1.0
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 7338,
+   "n_hold": 461,
+   "gross_hold_bp": -1.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.2,
+    "t_hold": -5.48,
+    "net_fit_bp": -69.0,
+    "t_fit": -12.41
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.2,
+    "t_hold": -1.36,
+    "net_fit_bp": -23.0,
+    "t_fit": -4.14
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 7338,
+   "n_hold": 461,
+   "gross_hold_bp": 1.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.8,
+    "t_hold": -5.26,
+    "net_fit_bp": -51.0,
+    "t_fit": -9.16
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -12.8,
+    "t_hold": -1.14,
+    "net_fit_bp": -5.0,
+    "t_fit": -0.89
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 8276,
+   "n_hold": 635,
+   "gross_hold_bp": -1.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.0,
+    "t_hold": -6.85,
+    "net_fit_bp": -65.2,
+    "t_fit": -13.83
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.0,
+    "t_hold": -1.69,
+    "net_fit_bp": -19.2,
+    "t_fit": -4.07
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 8276,
+   "n_hold": 635,
+   "gross_hold_bp": 1.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.0,
+    "t_hold": -6.61,
+    "net_fit_bp": -54.8,
+    "t_fit": -11.61
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -13.0,
+    "t_hold": -1.45,
+    "net_fit_bp": -8.8,
+    "t_fit": -1.86
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1363,
+   "n_hold": 99,
+   "gross_hold_bp": -17.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -77.1,
+    "t_hold": -1.35,
+    "net_fit_bp": -73.3,
+    "t_fit": -2.3
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -31.1,
+    "t_hold": -0.55,
+    "net_fit_bp": -27.3,
+    "t_fit": -0.86
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1363,
+   "n_hold": 99,
+   "gross_hold_bp": 17.1,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -42.9,
+    "t_hold": -0.75,
+    "net_fit_bp": -46.7,
+    "t_fit": -1.47
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 3.1,
+    "t_hold": 0.06,
+    "net_fit_bp": -0.7,
+    "t_fit": -0.02
+   },
+   "text": "תנועה בחלון, חלון 5 דקות (נר 5 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1378,
+   "n_hold": 102,
+   "gross_hold_bp": 1.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.5,
+    "t_hold": -1.2,
+    "net_fit_bp": -71.6,
+    "t_fit": -2.12
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -12.5,
+    "t_hold": -0.26,
+    "net_fit_bp": -25.6,
+    "t_fit": -0.76
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1378,
+   "n_hold": 102,
+   "gross_hold_bp": -1.5,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -61.5,
+    "t_hold": -1.27,
+    "net_fit_bp": -48.4,
+    "t_fit": -1.43
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -15.5,
+    "t_hold": -0.32,
+    "net_fit_bp": -2.4,
+    "t_fit": -0.07
+   },
+   "text": "מקום בטווח, חלון 5 דקות (נר 5 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1348,
+   "n_hold": 99,
+   "gross_hold_bp": -7.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -67.3,
+    "t_hold": -1.19,
+    "net_fit_bp": -67.1,
+    "t_fit": -2.01
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -21.3,
+    "t_hold": -0.38,
+    "net_fit_bp": -21.1,
+    "t_fit": -0.63
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1348,
+   "n_hold": 99,
+   "gross_hold_bp": 7.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -52.7,
+    "t_hold": -0.93,
+    "net_fit_bp": -52.9,
+    "t_fit": -1.59
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -6.7,
+    "t_hold": -0.12,
+    "net_fit_bp": -6.9,
+    "t_fit": -0.21
+   },
+   "text": "תנועה בחלון, חלון 20 דקות (נר 5 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1370,
+   "n_hold": 102,
+   "gross_hold_bp": 1.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.1,
+    "t_hold": -1.09,
+    "net_fit_bp": -73.0,
+    "t_fit": -2.18
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -12.1,
+    "t_hold": -0.23,
+    "net_fit_bp": -27.0,
+    "t_fit": -0.81
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1370,
+   "n_hold": 102,
+   "gross_hold_bp": -1.9,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -61.9,
+    "t_hold": -1.16,
+    "net_fit_bp": -47.0,
+    "t_fit": -1.4
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -15.9,
+    "t_hold": -0.3,
+    "net_fit_bp": -1.0,
+    "t_fit": -0.03
+   },
+   "text": "מקום בטווח, חלון 20 דקות (נר 5 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1311,
+   "n_hold": 96,
+   "gross_hold_bp": 22.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -37.7,
+    "t_hold": -0.67,
+    "net_fit_bp": -56.3,
+    "t_fit": -1.58
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 8.3,
+    "t_hold": 0.15,
+    "net_fit_bp": -10.3,
+    "t_fit": -0.29
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1311,
+   "n_hold": 96,
+   "gross_hold_bp": -22.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -82.3,
+    "t_hold": -1.47,
+    "net_fit_bp": -63.7,
+    "t_fit": -1.79
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -36.3,
+    "t_hold": -0.65,
+    "net_fit_bp": -17.7,
+    "t_fit": -0.5
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 5 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1352,
+   "n_hold": 100,
+   "gross_hold_bp": 15.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -44.7,
+    "t_hold": -0.8,
+    "net_fit_bp": -62.2,
+    "t_fit": -1.96
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 1.3,
+    "t_hold": 0.02,
+    "net_fit_bp": -16.2,
+    "t_fit": -0.51
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 5,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1352,
+   "n_hold": 100,
+   "gross_hold_bp": -15.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -75.3,
+    "t_hold": -1.35,
+    "net_fit_bp": -57.8,
+    "t_fit": -1.82
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -29.3,
+    "t_hold": -0.52,
+    "net_fit_bp": -11.8,
+    "t_fit": -0.37
+   },
+   "text": "מקום בטווח, חלון שעה (נר 5 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 93344,
+   "n_hold": 3194,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -79.83,
+    "net_fit_bp": -65.4,
+    "t_fit": -196.68
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -18.89,
+    "net_fit_bp": -19.4,
+    "t_fit": -58.32
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 93344,
+   "n_hold": 3194,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -79.13,
+    "net_fit_bp": -54.6,
+    "t_fit": -164.26
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -18.19,
+    "net_fit_bp": -8.6,
+    "t_fit": -25.9
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 265340,
+   "n_hold": 21351,
+   "gross_hold_bp": -0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.4,
+    "t_hold": -353.5,
+    "net_fit_bp": -62.9,
+    "t_fit": -516.76
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.4,
+    "t_hold": -84.25,
+    "net_fit_bp": -16.9,
+    "t_fit": -138.87
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 265340,
+   "n_hold": 21351,
+   "gross_hold_bp": 0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.6,
+    "t_hold": -348.89,
+    "net_fit_bp": -57.1,
+    "t_fit": -469.05
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.6,
+    "t_hold": -79.64,
+    "net_fit_bp": -11.1,
+    "t_fit": -91.16
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 93344,
+   "n_hold": 3330,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -77.79,
+    "net_fit_bp": -64.6,
+    "t_fit": -188.39
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -18.01,
+    "net_fit_bp": -18.6,
+    "t_fit": -54.14
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 93344,
+   "n_hold": 3330,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -78.16,
+    "net_fit_bp": -55.4,
+    "t_fit": -161.82
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -18.38,
+    "net_fit_bp": -9.4,
+    "t_fit": -27.57
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 120628,
+   "n_hold": 9107,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -202.07,
+    "net_fit_bp": -64.2,
+    "t_fit": -278.49
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -47.81,
+    "net_fit_bp": -18.2,
+    "t_fit": -79.02
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 120628,
+   "n_hold": 9107,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -200.33,
+    "net_fit_bp": -55.8,
+    "t_fit": -241.86
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -46.08,
+    "net_fit_bp": -9.8,
+    "t_fit": -42.4
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 15,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 93342,
+   "n_hold": 3543,
+   "gross_hold_bp": 0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.4,
+    "t_hold": -85.51,
+    "net_fit_bp": -63.7,
+    "t_fit": -180.83
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.4,
+    "t_hold": -19.24,
+    "net_fit_bp": -17.7,
+    "t_fit": -50.24
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 15,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 93342,
+   "n_hold": 3543,
+   "gross_hold_bp": -0.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.6,
+    "t_hold": -87.36,
+    "net_fit_bp": -56.3,
+    "t_fit": -159.84
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.6,
+    "t_hold": -21.09,
+    "net_fit_bp": -10.3,
+    "t_fit": -29.25
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 15,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 91769,
+   "n_hold": 7075,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -164.92,
+    "net_fit_bp": -64.1,
+    "t_fit": -157.24
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -38.18,
+    "net_fit_bp": -18.1,
+    "t_fit": -44.38
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה 15 דקות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 15,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 91769,
+   "n_hold": 7075,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -165.72,
+    "net_fit_bp": -55.9,
+    "t_fit": -137.17
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -38.97,
+    "net_fit_bp": -9.9,
+    "t_fit": -24.31
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה 15 דקות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 62206,
+   "n_hold": 2318,
+   "gross_hold_bp": 0.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.1,
+    "t_hold": -38.91,
+    "net_fit_bp": -67.1,
+    "t_fit": -116.27
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.1,
+    "t_hold": -8.62,
+    "net_fit_bp": -21.1,
+    "t_fit": -36.5
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 62206,
+   "n_hold": 2318,
+   "gross_hold_bp": -0.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.9,
+    "t_hold": -40.1,
+    "net_fit_bp": -52.9,
+    "t_fit": -91.81
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.9,
+    "t_hold": -9.81,
+    "net_fit_bp": -6.9,
+    "t_fit": -12.05
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 127028,
+   "n_hold": 10020,
+   "gross_hold_bp": -0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.5,
+    "t_hold": -127.3,
+    "net_fit_bp": -64.2,
+    "t_fit": -222.79
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.5,
+    "t_hold": -30.53,
+    "net_fit_bp": -18.2,
+    "t_fit": -63.17
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 127028,
+   "n_hold": 10020,
+   "gross_hold_bp": 0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.5,
+    "t_hold": -125.14,
+    "net_fit_bp": -55.8,
+    "t_fit": -193.61
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.5,
+    "t_hold": -28.37,
+    "net_fit_bp": -9.8,
+    "t_fit": -33.99
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 38858,
+   "n_hold": 1522,
+   "gross_hold_bp": 1.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.8,
+    "t_hold": -30.41,
+    "net_fit_bp": -68.6,
+    "t_fit": -81.1
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.8,
+    "t_hold": -6.63,
+    "net_fit_bp": -22.6,
+    "t_fit": -26.75
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 38858,
+   "n_hold": 1522,
+   "gross_hold_bp": -1.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.2,
+    "t_hold": -31.64,
+    "net_fit_bp": -51.4,
+    "t_fit": -60.7
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.2,
+    "t_hold": -7.85,
+    "net_fit_bp": -5.4,
+    "t_fit": -6.34
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 55718,
+   "n_hold": 4354,
+   "gross_hold_bp": -0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.2,
+    "t_hold": -76.49,
+    "net_fit_bp": -66.4,
+    "t_fit": -136.24
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.2,
+    "t_hold": -18.05,
+    "net_fit_bp": -20.4,
+    "t_fit": -41.86
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 55718,
+   "n_hold": 4354,
+   "gross_hold_bp": 0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.8,
+    "t_hold": -75.94,
+    "net_fit_bp": -53.6,
+    "t_fit": -109.98
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.8,
+    "t_hold": -17.51,
+    "net_fit_bp": -7.6,
+    "t_fit": -15.6
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 32014,
+   "n_hold": 1231,
+   "gross_hold_bp": 1.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.7,
+    "t_hold": -27.56,
+    "net_fit_bp": -68.0,
+    "t_fit": -71.35
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.7,
+    "t_hold": -5.97,
+    "net_fit_bp": -22.0,
+    "t_fit": -23.08
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 32014,
+   "n_hold": 1231,
+   "gross_hold_bp": -1.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.3,
+    "t_hold": -28.77,
+    "net_fit_bp": -52.0,
+    "t_fit": -54.57
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.3,
+    "t_hold": -7.17,
+    "net_fit_bp": -6.0,
+    "t_fit": -6.3
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 36414,
+   "n_hold": 2856,
+   "gross_hold_bp": 1.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.6,
+    "t_hold": -55.46,
+    "net_fit_bp": -66.3,
+    "t_fit": -66.59
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.6,
+    "t_hold": -11.93,
+    "net_fit_bp": -20.3,
+    "t_fit": -20.37
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 36414,
+   "n_hold": 2856,
+   "gross_hold_bp": -1.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.4,
+    "t_hold": -58.1,
+    "net_fit_bp": -53.7,
+    "t_fit": -53.99
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.4,
+    "t_hold": -14.57,
+    "net_fit_bp": -7.7,
+    "t_fit": -7.77
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 29650,
+   "n_hold": 1372,
+   "gross_hold_bp": -1.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.1,
+    "t_hold": -17.72,
+    "net_fit_bp": -68.1,
+    "t_fit": -52.38
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.1,
+    "t_hold": -4.37,
+    "net_fit_bp": -22.1,
+    "t_fit": -16.98
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 29650,
+   "n_hold": 1372,
+   "gross_hold_bp": 1.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.9,
+    "t_hold": -17.1,
+    "net_fit_bp": -51.9,
+    "t_fit": -39.97
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.9,
+    "t_hold": -3.75,
+    "net_fit_bp": -5.9,
+    "t_fit": -4.57
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 47373,
+   "n_hold": 3701,
+   "gross_hold_bp": -1.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.1,
+    "t_hold": -37.9,
+    "net_fit_bp": -66.2,
+    "t_fit": -78.59
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.1,
+    "t_hold": -9.37,
+    "net_fit_bp": -20.2,
+    "t_fit": -23.95
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 47373,
+   "n_hold": 3701,
+   "gross_hold_bp": 1.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.9,
+    "t_hold": -36.53,
+    "net_fit_bp": -53.8,
+    "t_fit": -63.95
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.9,
+    "t_hold": -8.0,
+    "net_fit_bp": -7.8,
+    "t_fit": -9.31
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 22154,
+   "n_hold": 1000,
+   "gross_hold_bp": 3.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -56.8,
+    "t_hold": -13.52,
+    "net_fit_bp": -70.9,
+    "t_fit": -43.16
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -10.8,
+    "t_hold": -2.57,
+    "net_fit_bp": -24.9,
+    "t_fit": -15.16
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 22154,
+   "n_hold": 1000,
+   "gross_hold_bp": -3.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -63.2,
+    "t_hold": -15.05,
+    "net_fit_bp": -49.1,
+    "t_fit": -29.87
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -17.2,
+    "t_hold": -4.1,
+    "net_fit_bp": -3.1,
+    "t_fit": -1.88
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 28729,
+   "n_hold": 2212,
+   "gross_hold_bp": 0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.7,
+    "t_hold": -27.48,
+    "net_fit_bp": -68.2,
+    "t_fit": -61.59
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.7,
+    "t_hold": -6.3,
+    "net_fit_bp": -22.2,
+    "t_fit": -20.05
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 28729,
+   "n_hold": 2212,
+   "gross_hold_bp": -0.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.3,
+    "t_hold": -27.77,
+    "net_fit_bp": -51.8,
+    "t_fit": -46.78
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.3,
+    "t_hold": -6.59,
+    "net_fit_bp": -5.8,
+    "t_fit": -5.24
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 14160,
+   "n_hold": 583,
+   "gross_hold_bp": 4.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -56.0,
+    "t_hold": -9.91,
+    "net_fit_bp": -74.2,
+    "t_fit": -33.12
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -10.0,
+    "t_hold": -1.77,
+    "net_fit_bp": -28.2,
+    "t_fit": -12.58
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 14160,
+   "n_hold": 583,
+   "gross_hold_bp": -4.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -64.0,
+    "t_hold": -11.32,
+    "net_fit_bp": -45.8,
+    "t_fit": -20.46
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -18.0,
+    "t_hold": -3.18,
+    "net_fit_bp": 0.2,
+    "t_fit": 0.07
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 16928,
+   "n_hold": 1329,
+   "gross_hold_bp": 1.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.2,
+    "t_hold": -19.71,
+    "net_fit_bp": -66.3,
+    "t_fit": -29.95
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.2,
+    "t_hold": -4.14,
+    "net_fit_bp": -20.3,
+    "t_fit": -9.17
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 16928,
+   "n_hold": 1329,
+   "gross_hold_bp": -1.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.8,
+    "t_hold": -20.92,
+    "net_fit_bp": -53.7,
+    "t_fit": -24.25
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.8,
+    "t_hold": -5.34,
+    "net_fit_bp": -7.7,
+    "t_fit": -3.47
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 7856,
+   "n_hold": 486,
+   "gross_hold_bp": 6.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -53.9,
+    "t_hold": -4.82,
+    "net_fit_bp": -68.7,
+    "t_fit": -13.3
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -7.9,
+    "t_hold": -0.71,
+    "net_fit_bp": -22.7,
+    "t_fit": -4.39
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 7856,
+   "n_hold": 486,
+   "gross_hold_bp": -6.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -66.1,
+    "t_hold": -5.91,
+    "net_fit_bp": -51.3,
+    "t_fit": -9.95
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -20.1,
+    "t_hold": -1.8,
+    "net_fit_bp": -5.3,
+    "t_fit": -1.03
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 9242,
+   "n_hold": 708,
+   "gross_hold_bp": -2.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -62.0,
+    "t_hold": -7.11,
+    "net_fit_bp": -68.9,
+    "t_fit": -15.01
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -16.0,
+    "t_hold": -1.84,
+    "net_fit_bp": -22.9,
+    "t_fit": -4.99
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 9242,
+   "n_hold": 708,
+   "gross_hold_bp": 2.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.0,
+    "t_hold": -6.65,
+    "net_fit_bp": -51.1,
+    "t_fit": -11.11
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -12.0,
+    "t_hold": -1.37,
+    "net_fit_bp": -5.1,
+    "t_fit": -1.1
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 6904,
+   "n_hold": 423,
+   "gross_hold_bp": 3.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -56.5,
+    "t_hold": -4.94,
+    "net_fit_bp": -65.1,
+    "t_fit": -11.32
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -10.5,
+    "t_hold": -0.92,
+    "net_fit_bp": -19.1,
+    "t_fit": -3.32
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 6904,
+   "n_hold": 423,
+   "gross_hold_bp": -3.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -63.5,
+    "t_hold": -5.56,
+    "net_fit_bp": -54.9,
+    "t_fit": -9.54
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -17.5,
+    "t_hold": -1.53,
+    "net_fit_bp": -8.9,
+    "t_fit": -1.55
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 8266,
+   "n_hold": 637,
+   "gross_hold_bp": -2.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -62.1,
+    "t_hold": -6.96,
+    "net_fit_bp": -67.6,
+    "t_fit": -14.4
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -16.1,
+    "t_hold": -1.81,
+    "net_fit_bp": -21.6,
+    "t_fit": -4.59
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 8266,
+   "n_hold": 637,
+   "gross_hold_bp": 2.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -57.9,
+    "t_hold": -6.48,
+    "net_fit_bp": -52.4,
+    "t_fit": -11.17
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -11.9,
+    "t_hold": -1.33,
+    "net_fit_bp": -6.4,
+    "t_fit": -1.37
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 5517,
+   "n_hold": 295,
+   "gross_hold_bp": 19.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -41.0,
+    "t_hold": -2.84,
+    "net_fit_bp": -64.3,
+    "t_fit": -9.45
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": 5.0,
+    "t_hold": 0.34,
+    "net_fit_bp": -18.3,
+    "t_fit": -2.69
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 5517,
+   "n_hold": 295,
+   "gross_hold_bp": -19.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -79.0,
+    "t_hold": -5.47,
+    "net_fit_bp": -55.7,
+    "t_fit": -8.19
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -33.0,
+    "t_hold": -2.28,
+    "net_fit_bp": -9.7,
+    "t_fit": -1.43
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 6560,
+   "n_hold": 510,
+   "gross_hold_bp": -8.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -68.3,
+    "t_hold": -6.47,
+    "net_fit_bp": -61.0,
+    "t_fit": -11.2
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -22.3,
+    "t_hold": -2.11,
+    "net_fit_bp": -15.0,
+    "t_fit": -2.76
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 6560,
+   "n_hold": 510,
+   "gross_hold_bp": 8.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -51.7,
+    "t_hold": -4.9,
+    "net_fit_bp": -59.0,
+    "t_fit": -10.81
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -5.7,
+    "t_hold": -0.54,
+    "net_fit_bp": -13.0,
+    "t_fit": -2.38
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1335,
+   "n_hold": 98,
+   "gross_hold_bp": -18.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -78.4,
+    "t_hold": -1.44,
+    "net_fit_bp": -70.8,
+    "t_fit": -2.04
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -32.4,
+    "t_hold": -0.59,
+    "net_fit_bp": -24.8,
+    "t_fit": -0.71
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1335,
+   "n_hold": 98,
+   "gross_hold_bp": 18.4,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -41.6,
+    "t_hold": -0.76,
+    "net_fit_bp": -49.2,
+    "t_fit": -1.42
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 4.4,
+    "t_hold": 0.08,
+    "net_fit_bp": -3.2,
+    "t_fit": -0.09
+   },
+   "text": "תנועה בחלון, חלון 15 דקות (נר 15 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1375,
+   "n_hold": 102,
+   "gross_hold_bp": -13.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -73.1,
+    "t_hold": -1.26,
+    "net_fit_bp": -73.9,
+    "t_fit": -2.27
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -27.1,
+    "t_hold": -0.47,
+    "net_fit_bp": -27.9,
+    "t_fit": -0.86
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1375,
+   "n_hold": 102,
+   "gross_hold_bp": 13.1,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -46.9,
+    "t_hold": -0.81,
+    "net_fit_bp": -46.1,
+    "t_fit": -1.42
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -0.9,
+    "t_hold": -0.02,
+    "net_fit_bp": -0.1,
+    "t_fit": -0.0
+   },
+   "text": "מקום בטווח, חלון 15 דקות (נר 15 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1295,
+   "n_hold": 91,
+   "gross_hold_bp": 12.6,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -47.4,
+    "t_hold": -0.87,
+    "net_fit_bp": -63.4,
+    "t_fit": -1.8
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -1.4,
+    "t_hold": -0.03,
+    "net_fit_bp": -17.4,
+    "t_fit": -0.49
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1295,
+   "n_hold": 91,
+   "gross_hold_bp": -12.6,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -72.6,
+    "t_hold": -1.33,
+    "net_fit_bp": -56.6,
+    "t_fit": -1.6
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -26.6,
+    "t_hold": -0.49,
+    "net_fit_bp": -10.6,
+    "t_fit": -0.3
+   },
+   "text": "תנועה בחלון, חלון שעה (נר 15 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1352,
+   "n_hold": 100,
+   "gross_hold_bp": 1.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.4,
+    "t_hold": -1.07,
+    "net_fit_bp": -67.7,
+    "t_fit": -2.09
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -12.4,
+    "t_hold": -0.23,
+    "net_fit_bp": -21.7,
+    "t_fit": -0.67
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1352,
+   "n_hold": 100,
+   "gross_hold_bp": -1.6,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -61.6,
+    "t_hold": -1.13,
+    "net_fit_bp": -52.3,
+    "t_fit": -1.61
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -15.6,
+    "t_hold": -0.28,
+    "net_fit_bp": -6.3,
+    "t_fit": -0.2
+   },
+   "text": "מקום בטווח, חלון שעה (נר 15 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1215,
+   "n_hold": 85,
+   "gross_hold_bp": 26.5,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -33.5,
+    "t_hold": -0.6,
+    "net_fit_bp": -46.0,
+    "t_fit": -1.24
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 12.5,
+    "t_hold": 0.22,
+    "net_fit_bp": 0.0,
+    "t_fit": 0.0
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1215,
+   "n_hold": 85,
+   "gross_hold_bp": -26.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -86.5,
+    "t_hold": -1.54,
+    "net_fit_bp": -74.0,
+    "t_fit": -1.99
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -40.5,
+    "t_hold": -0.72,
+    "net_fit_bp": -28.0,
+    "t_fit": -0.75
+   },
+   "text": "תנועה בחלון, חלון 3 שעות (נר 15 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1300,
+   "n_hold": 94,
+   "gross_hold_bp": 12.4,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -47.6,
+    "t_hold": -0.88,
+    "net_fit_bp": -49.8,
+    "t_fit": -1.44
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -1.6,
+    "t_hold": -0.03,
+    "net_fit_bp": -3.8,
+    "t_fit": -0.11
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 15,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1300,
+   "n_hold": 94,
+   "gross_hold_bp": -12.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -72.4,
+    "t_hold": -1.34,
+    "net_fit_bp": -70.2,
+    "t_fit": -2.04
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -26.4,
+    "t_hold": -0.49,
+    "net_fit_bp": -24.2,
+    "t_fit": -0.7
+   },
+   "text": "מקום בטווח, חלון 3 שעות (נר 15 דקות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 23336,
+   "n_hold": 825,
+   "gross_hold_bp": -0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.2,
+    "t_hold": -22.1,
+    "net_fit_bp": -68.9,
+    "t_fit": -63.23
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.2,
+    "t_hold": -5.21,
+    "net_fit_bp": -22.9,
+    "t_fit": -21.0
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 23336,
+   "n_hold": 825,
+   "gross_hold_bp": 0.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.8,
+    "t_hold": -21.95,
+    "net_fit_bp": -51.1,
+    "t_fit": -46.95
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.8,
+    "t_hold": -5.06,
+    "net_fit_bp": -5.1,
+    "t_fit": -4.71
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 66773,
+   "n_hold": 5337,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -86.97,
+    "net_fit_bp": -65.1,
+    "t_fit": -156.1
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -20.2,
+    "net_fit_bp": -19.1,
+    "t_fit": -45.82
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 66773,
+   "n_hold": 5337,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -87.22,
+    "net_fit_bp": -54.9,
+    "t_fit": -131.57
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -20.45,
+    "net_fit_bp": -8.9,
+    "t_fit": -21.3
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 23338,
+   "n_hold": 885,
+   "gross_hold_bp": -2.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -62.1,
+    "t_hold": -24.14,
+    "net_fit_bp": -67.2,
+    "t_fit": -59.29
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -16.1,
+    "t_hold": -6.25,
+    "net_fit_bp": -21.2,
+    "t_fit": -18.72
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 23338,
+   "n_hold": 885,
+   "gross_hold_bp": 2.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -57.9,
+    "t_hold": -22.54,
+    "net_fit_bp": -52.8,
+    "t_fit": -46.56
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -11.9,
+    "t_hold": -4.65,
+    "net_fit_bp": -6.8,
+    "t_fit": -5.98
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 29043,
+   "n_hold": 2192,
+   "gross_hold_bp": 0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.6,
+    "t_hold": -50.38,
+    "net_fit_bp": -65.8,
+    "t_fit": -54.84
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.6,
+    "t_hold": -11.53,
+    "net_fit_bp": -19.8,
+    "t_fit": -16.49
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 29043,
+   "n_hold": 2192,
+   "gross_hold_bp": -0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.4,
+    "t_hold": -50.98,
+    "net_fit_bp": -54.2,
+    "t_fit": -45.2
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.4,
+    "t_hold": -12.12,
+    "net_fit_bp": -8.2,
+    "t_fit": -6.85
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 23334,
+   "n_hold": 842,
+   "gross_hold_bp": -2.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -62.7,
+    "t_hold": -25.37,
+    "net_fit_bp": -63.2,
+    "t_fit": -39.45
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -16.7,
+    "t_hold": -6.77,
+    "net_fit_bp": -17.2,
+    "t_fit": -10.72
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 60,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 23334,
+   "n_hold": 842,
+   "gross_hold_bp": 2.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -57.3,
+    "t_hold": -23.16,
+    "net_fit_bp": -56.8,
+    "t_fit": -35.49
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -11.3,
+    "t_hold": -4.56,
+    "net_fit_bp": -10.8,
+    "t_fit": -6.76
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 23248,
+   "n_hold": 1695,
+   "gross_hold_bp": -1.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.4,
+    "t_hold": -44.89,
+    "net_fit_bp": -64.3,
+    "t_fit": -43.42
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.4,
+    "t_hold": -11.28,
+    "net_fit_bp": -18.3,
+    "t_fit": -12.37
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה שעה, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 60,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 23248,
+   "n_hold": 1695,
+   "gross_hold_bp": 1.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.6,
+    "t_hold": -42.77,
+    "net_fit_bp": -55.7,
+    "t_fit": -37.59
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.6,
+    "t_hold": -9.17,
+    "net_fit_bp": -9.7,
+    "t_fit": -6.54
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה שעה, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 15698,
+   "n_hold": 625,
+   "gross_hold_bp": 0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.5,
+    "t_hold": -10.97,
+    "net_fit_bp": -72.9,
+    "t_fit": -35.43
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.5,
+    "t_hold": -2.48,
+    "net_fit_bp": -26.9,
+    "t_fit": -13.08
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 15698,
+   "n_hold": 625,
+   "gross_hold_bp": -0.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.5,
+    "t_hold": -11.17,
+    "net_fit_bp": -47.1,
+    "t_fit": -22.89
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.5,
+    "t_hold": -2.68,
+    "net_fit_bp": -1.1,
+    "t_fit": -0.53
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 32378,
+   "n_hold": 2517,
+   "gross_hold_bp": -1.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.1,
+    "t_hold": -31.13,
+    "net_fit_bp": -67.4,
+    "t_fit": -66.58
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.1,
+    "t_hold": -7.69,
+    "net_fit_bp": -21.4,
+    "t_fit": -21.16
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 32378,
+   "n_hold": 2517,
+   "gross_hold_bp": 1.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.9,
+    "t_hold": -30.01,
+    "net_fit_bp": -52.6,
+    "t_fit": -51.91
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.9,
+    "t_hold": -6.57,
+    "net_fit_bp": -6.6,
+    "t_fit": -6.49
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 9462,
+   "n_hold": 394,
+   "gross_hold_bp": -3.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -63.9,
+    "t_hold": -8.91,
+    "net_fit_bp": -74.5,
+    "t_fit": -26.28
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -17.9,
+    "t_hold": -2.49,
+    "net_fit_bp": -28.5,
+    "t_fit": -10.05
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 9462,
+   "n_hold": 394,
+   "gross_hold_bp": 3.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -56.1,
+    "t_hold": -7.83,
+    "net_fit_bp": -45.5,
+    "t_fit": -16.07
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -10.1,
+    "t_hold": -1.42,
+    "net_fit_bp": 0.5,
+    "t_fit": 0.17
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 13750,
+   "n_hold": 1064,
+   "gross_hold_bp": -0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.1,
+    "t_hold": -17.91,
+    "net_fit_bp": -64.9,
+    "t_fit": -25.35
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -14.1,
+    "t_hold": -4.21,
+    "net_fit_bp": -18.9,
+    "t_fit": -7.39
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 13750,
+   "n_hold": 1064,
+   "gross_hold_bp": 0.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.9,
+    "t_hold": -17.83,
+    "net_fit_bp": -55.1,
+    "t_fit": -21.5
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.9,
+    "t_hold": -4.13,
+    "net_fit_bp": -9.1,
+    "t_fit": -3.54
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 7863,
+   "n_hold": 302,
+   "gross_hold_bp": -4.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -64.6,
+    "t_hold": -9.4,
+    "net_fit_bp": -64.2,
+    "t_fit": -13.78
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -18.6,
+    "t_hold": -2.7,
+    "net_fit_bp": -18.2,
+    "t_fit": -3.91
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 7863,
+   "n_hold": 302,
+   "gross_hold_bp": 4.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -55.4,
+    "t_hold": -8.07,
+    "net_fit_bp": -55.8,
+    "t_fit": -11.97
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -9.4,
+    "t_hold": -1.37,
+    "net_fit_bp": -9.8,
+    "t_fit": -2.1
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 9315,
+   "n_hold": 703,
+   "gross_hold_bp": -4.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -64.3,
+    "t_hold": -16.02,
+    "net_fit_bp": -60.2,
+    "t_fit": -16.47
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -18.3,
+    "t_hold": -4.57,
+    "net_fit_bp": -14.2,
+    "t_fit": -3.89
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 9315,
+   "n_hold": 703,
+   "gross_hold_bp": 4.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -55.7,
+    "t_hold": -13.86,
+    "net_fit_bp": -59.8,
+    "t_fit": -16.35
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -9.7,
+    "t_hold": -2.41,
+    "net_fit_bp": -13.8,
+    "t_fit": -3.77
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 5867,
+   "n_hold": 326,
+   "gross_hold_bp": 0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.6,
+    "t_hold": -4.45,
+    "net_fit_bp": -67.8,
+    "t_fit": -10.53
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.6,
+    "t_hold": -1.02,
+    "net_fit_bp": -21.8,
+    "t_fit": -3.39
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 5867,
+   "n_hold": 326,
+   "gross_hold_bp": -0.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -60.4,
+    "t_hold": -4.51,
+    "net_fit_bp": -52.2,
+    "t_fit": -8.1
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -14.4,
+    "t_hold": -1.08,
+    "net_fit_bp": -6.2,
+    "t_fit": -0.96
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 8521,
+   "n_hold": 655,
+   "gross_hold_bp": -1.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.0,
+    "t_hold": -6.84,
+    "net_fit_bp": -65.1,
+    "t_fit": -14.19
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.0,
+    "t_hold": -1.68,
+    "net_fit_bp": -19.1,
+    "t_fit": -4.17
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 8521,
+   "n_hold": 655,
+   "gross_hold_bp": 1.0,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -59.0,
+    "t_hold": -6.62,
+    "net_fit_bp": -54.9,
+    "t_fit": -11.96
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -13.0,
+    "t_hold": -1.46,
+    "net_fit_bp": -8.9,
+    "t_fit": -1.94
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 4391,
+   "n_hold": 228,
+   "gross_hold_bp": -5.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -65.5,
+    "t_hold": -3.88,
+    "net_fit_bp": -67.1,
+    "t_fit": -8.31
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -19.5,
+    "t_hold": -1.16,
+    "net_fit_bp": -21.1,
+    "t_fit": -2.61
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 4391,
+   "n_hold": 228,
+   "gross_hold_bp": 5.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -54.5,
+    "t_hold": -3.22,
+    "net_fit_bp": -52.9,
+    "t_fit": -6.55
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -8.5,
+    "t_hold": -0.5,
+    "net_fit_bp": -6.9,
+    "t_fit": -0.85
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 5743,
+   "n_hold": 452,
+   "gross_hold_bp": -14.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -74.7,
+    "t_hold": -6.53,
+    "net_fit_bp": -52.9,
+    "t_fit": -9.01
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -28.7,
+    "t_hold": -2.51,
+    "net_fit_bp": -6.9,
+    "t_fit": -1.18
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 5743,
+   "n_hold": 452,
+   "gross_hold_bp": 14.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -45.3,
+    "t_hold": -3.96,
+    "net_fit_bp": -67.1,
+    "t_fit": -11.41
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": 0.7,
+    "t_hold": 0.06,
+    "net_fit_bp": -21.1,
+    "t_fit": -3.58
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 2881,
+   "n_hold": 141,
+   "gross_hold_bp": -30.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -90.3,
+    "t_hold": -3.95,
+    "net_fit_bp": -51.4,
+    "t_fit": -4.69
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -44.3,
+    "t_hold": -1.94,
+    "net_fit_bp": -5.4,
+    "t_fit": -0.49
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 2881,
+   "n_hold": 141,
+   "gross_hold_bp": 30.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -29.7,
+    "t_hold": -1.3,
+    "net_fit_bp": -68.6,
+    "t_fit": -6.26
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 16.3,
+    "t_hold": 0.71,
+    "net_fit_bp": -22.6,
+    "t_fit": -2.06
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 3423,
+   "n_hold": 281,
+   "gross_hold_bp": -16.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -76.4,
+    "t_hold": -5.5,
+    "net_fit_bp": -28.3,
+    "t_fit": -1.73
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -30.4,
+    "t_hold": -2.19,
+    "net_fit_bp": 17.7,
+    "t_fit": 1.09
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה יום, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 3423,
+   "n_hold": 281,
+   "gross_hold_bp": 16.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -43.6,
+    "t_hold": -3.14,
+    "net_fit_bp": -91.7,
+    "t_fit": -5.61
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": 2.4,
+    "t_hold": 0.17,
+    "net_fit_bp": -45.7,
+    "t_fit": -2.8
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1239,
+   "n_hold": 86,
+   "gross_hold_bp": 27.6,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -32.4,
+    "t_hold": -0.56,
+    "net_fit_bp": -49.4,
+    "t_fit": -1.34
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 13.6,
+    "t_hold": 0.24,
+    "net_fit_bp": -3.4,
+    "t_fit": -0.09
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1239,
+   "n_hold": 86,
+   "gross_hold_bp": -27.6,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -87.6,
+    "t_hold": -1.53,
+    "net_fit_bp": -70.6,
+    "t_fit": -1.92
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -41.6,
+    "t_hold": -0.73,
+    "net_fit_bp": -24.6,
+    "t_fit": -0.67
+   },
+   "text": "תנועה בחלון, חלון שעה (נר שעה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1360,
+   "n_hold": 99,
+   "gross_hold_bp": 11.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -48.2,
+    "t_hold": -0.87,
+    "net_fit_bp": -64.6,
+    "t_fit": -2.0
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -2.2,
+    "t_hold": -0.04,
+    "net_fit_bp": -18.6,
+    "t_fit": -0.58
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1360,
+   "n_hold": 99,
+   "gross_hold_bp": -11.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -71.8,
+    "t_hold": -1.3,
+    "net_fit_bp": -55.4,
+    "t_fit": -1.72
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -25.8,
+    "t_hold": -0.47,
+    "net_fit_bp": -9.4,
+    "t_fit": -0.29
+   },
+   "text": "מקום בטווח, חלון שעה (נר שעה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1126,
+   "n_hold": 74,
+   "gross_hold_bp": 50.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -9.2,
+    "t_hold": -0.15,
+    "net_fit_bp": -33.0,
+    "t_fit": -0.83
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 36.8,
+    "t_hold": 0.61,
+    "net_fit_bp": 13.0,
+    "t_fit": 0.33
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1126,
+   "n_hold": 74,
+   "gross_hold_bp": -50.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -110.8,
+    "t_hold": -1.83,
+    "net_fit_bp": -87.0,
+    "t_fit": -2.2
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -64.8,
+    "t_hold": -1.07,
+    "net_fit_bp": -41.0,
+    "t_fit": -1.03
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר שעה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1266,
+   "n_hold": 94,
+   "gross_hold_bp": -22.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -82.3,
+    "t_hold": -1.51,
+    "net_fit_bp": -47.4,
+    "t_fit": -1.45
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -36.3,
+    "t_hold": -0.66,
+    "net_fit_bp": -1.4,
+    "t_fit": -0.04
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1266,
+   "n_hold": 94,
+   "gross_hold_bp": 22.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -37.7,
+    "t_hold": -0.69,
+    "net_fit_bp": -72.6,
+    "t_fit": -2.22
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 8.3,
+    "t_hold": 0.15,
+    "net_fit_bp": -26.6,
+    "t_fit": -0.81
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר שעה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 955,
+   "n_hold": 59,
+   "gross_hold_bp": 34.1,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -25.9,
+    "t_hold": -0.37,
+    "net_fit_bp": -22.0,
+    "t_fit": -0.52
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 20.1,
+    "t_hold": 0.29,
+    "net_fit_bp": 24.0,
+    "t_fit": 0.57
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 955,
+   "n_hold": 59,
+   "gross_hold_bp": -34.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -94.1,
+    "t_hold": -1.34,
+    "net_fit_bp": -98.0,
+    "t_fit": -2.32
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -48.1,
+    "t_hold": -0.69,
+    "net_fit_bp": -52.0,
+    "t_fit": -1.23
+   },
+   "text": "תנועה בחלון, חלון 12 שעות (נר שעה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1085,
+   "n_hold": 83,
+   "gross_hold_bp": 4.2,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -55.8,
+    "t_hold": -0.96,
+    "net_fit_bp": -24.6,
+    "t_fit": -0.66
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -9.8,
+    "t_hold": -0.17,
+    "net_fit_bp": 21.4,
+    "t_fit": 0.57
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 60,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1085,
+   "n_hold": 83,
+   "gross_hold_bp": -4.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -64.2,
+    "t_hold": -1.11,
+    "net_fit_bp": -95.4,
+    "t_fit": -2.55
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -18.2,
+    "t_hold": -0.31,
+    "net_fit_bp": -49.4,
+    "t_fit": -1.32
+   },
+   "text": "מקום בטווח, חלון 12 שעות (נר שעה), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 5833,
+   "n_hold": 218,
+   "gross_hold_bp": -4.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -64.3,
+    "t_hold": -7.19,
+    "net_fit_bp": -72.3,
+    "t_fit": -18.6
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -18.3,
+    "t_hold": -2.05,
+    "net_fit_bp": -26.3,
+    "t_fit": -6.77
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר 4 שעות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 5833,
+   "n_hold": 218,
+   "gross_hold_bp": 4.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -55.7,
+    "t_hold": -6.22,
+    "net_fit_bp": -47.7,
+    "t_fit": -12.27
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -9.7,
+    "t_hold": -1.08,
+    "net_fit_bp": -1.7,
+    "t_fit": -0.43
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר 4 שעות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 16839,
+   "n_hold": 1327,
+   "gross_hold_bp": -1.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -61.8,
+    "t_hold": -22.6,
+    "net_fit_bp": -63.0,
+    "t_fit": -29.01
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -15.8,
+    "t_hold": -5.78,
+    "net_fit_bp": -17.0,
+    "t_fit": -7.84
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר 4 שעות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 16839,
+   "n_hold": 1327,
+   "gross_hold_bp": 1.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -58.2,
+    "t_hold": -21.28,
+    "net_fit_bp": -57.0,
+    "t_fit": -26.21
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -12.2,
+    "t_hold": -4.46,
+    "net_fit_bp": -11.0,
+    "t_fit": -5.05
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר 4 שעות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 5834,
+   "n_hold": 190,
+   "gross_hold_bp": -12.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -72.3,
+    "t_hold": -7.05,
+    "net_fit_bp": -55.0,
+    "t_fit": -9.01
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -26.3,
+    "t_hold": -2.56,
+    "net_fit_bp": -9.0,
+    "t_fit": -1.48
+   },
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 5834,
+   "n_hold": 190,
+   "gross_hold_bp": 12.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -47.7,
+    "t_hold": -4.66,
+    "net_fit_bp": -65.0,
+    "t_fit": -10.64
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -1.7,
+    "t_hold": -0.17,
+    "net_fit_bp": -19.0,
+    "t_fit": -3.11
+   },
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 7469,
+   "n_hold": 539,
+   "gross_hold_bp": -2.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -62.7,
+    "t_hold": -13.41,
+    "net_fit_bp": -58.0,
+    "t_fit": -13.19
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -16.7,
+    "t_hold": -3.57,
+    "net_fit_bp": -12.0,
+    "t_fit": -2.72
+   },
+   "text": "מקום בטווח, חלון 16 שעות (נר 4 שעות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 7469,
+   "n_hold": 539,
+   "gross_hold_bp": 2.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -57.3,
+    "t_hold": -12.26,
+    "net_fit_bp": -62.0,
+    "t_fit": -14.12
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -11.3,
+    "t_hold": -2.42,
+    "net_fit_bp": -16.0,
+    "t_fit": -3.65
+   },
+   "text": "מקום בטווח, חלון 16 שעות (נר 4 שעות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 5832,
+   "n_hold": 144,
+   "gross_hold_bp": -2.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -62.9,
+    "t_hold": -5.21,
+    "net_fit_bp": -58.7,
+    "t_fit": -9.5
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -16.9,
+    "t_hold": -1.4,
+    "net_fit_bp": -12.7,
+    "t_fit": -2.06
+   },
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 240,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 5832,
+   "n_hold": 144,
+   "gross_hold_bp": 2.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -57.1,
+    "t_hold": -4.73,
+    "net_fit_bp": -61.3,
+    "t_fit": -9.91
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -11.1,
+    "t_hold": -0.92,
+    "net_fit_bp": -15.3,
+    "t_fit": -2.47
+   },
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 5826,
+   "n_hold": 380,
+   "gross_hold_bp": -4.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -64.4,
+    "t_hold": -10.54,
+    "net_fit_bp": -51.0,
+    "t_fit": -9.02
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -18.4,
+    "t_hold": -3.0,
+    "net_fit_bp": -5.0,
+    "t_fit": -0.89
+   },
+   "text": "מקום בטווח, חלון 2 ימים (נר 4 שעות), החזקה 4 שעות, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 240,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 5826,
+   "n_hold": 380,
+   "gross_hold_bp": 4.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -55.6,
+    "t_hold": -9.11,
+    "net_fit_bp": -69.0,
+    "t_fit": -12.2
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -9.6,
+    "t_hold": -1.58,
+    "net_fit_bp": -23.0,
+    "t_fit": -4.07
+   },
+   "text": "מקום בטווח, חלון 2 ימים (נר 4 שעות), החזקה 4 שעות, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 3292,
+   "n_hold": 153,
+   "gross_hold_bp": 8.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -51.6,
+    "t_hold": -2.42,
+    "net_fit_bp": -55.6,
+    "t_fit": -5.67
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -5.6,
+    "t_hold": -0.26,
+    "net_fit_bp": -9.6,
+    "t_fit": -0.98
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר 4 שעות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 3292,
+   "n_hold": 153,
+   "gross_hold_bp": -8.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -68.4,
+    "t_hold": -3.21,
+    "net_fit_bp": -64.4,
+    "t_fit": -6.57
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -22.4,
+    "t_hold": -1.05,
+    "net_fit_bp": -18.4,
+    "t_fit": -1.88
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר 4 שעות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 6337,
+   "n_hold": 498,
+   "gross_hold_bp": -6.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -66.2,
+    "t_hold": -6.34,
+    "net_fit_bp": -56.9,
+    "t_fit": -10.77
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -20.2,
+    "t_hold": -1.93,
+    "net_fit_bp": -10.9,
+    "t_fit": -2.06
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר 4 שעות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 6337,
+   "n_hold": 498,
+   "gross_hold_bp": 6.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -53.8,
+    "t_hold": -5.15,
+    "net_fit_bp": -63.1,
+    "t_fit": -11.96
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -7.8,
+    "t_hold": -0.74,
+    "net_fit_bp": -17.1,
+    "t_fit": -3.25
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר 4 שעות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 2020,
+   "n_hold": 85,
+   "gross_hold_bp": -56.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -116.1,
+    "t_hold": -3.64,
+    "net_fit_bp": -43.5,
+    "t_fit": -3.04
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -70.1,
+    "t_hold": -2.2,
+    "net_fit_bp": 2.5,
+    "t_fit": 0.18
+   },
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 2020,
+   "n_hold": 85,
+   "gross_hold_bp": 56.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -3.9,
+    "t_hold": -0.12,
+    "net_fit_bp": -76.5,
+    "t_fit": -5.35
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 42.1,
+    "t_hold": 1.32,
+    "net_fit_bp": -30.5,
+    "t_fit": -2.13
+   },
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 2819,
+   "n_hold": 224,
+   "gross_hold_bp": -10.9,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -70.9,
+    "t_hold": -4.72,
+    "net_fit_bp": -23.4,
+    "t_fit": -1.19
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -24.9,
+    "t_hold": -1.66,
+    "net_fit_bp": 22.6,
+    "t_fit": 1.15
+   },
+   "text": "מקום בטווח, חלון 16 שעות (נר 4 שעות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 2819,
+   "n_hold": 224,
+   "gross_hold_bp": 10.9,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -49.1,
+    "t_hold": -3.26,
+    "net_fit_bp": -96.6,
+    "t_fit": -4.93
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -3.1,
+    "t_hold": -0.2,
+    "net_fit_bp": -50.6,
+    "t_fit": -2.58
+   },
+   "text": "מקום בטווח, חלון 16 שעות (נר 4 שעות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1469,
+   "n_hold": 42,
+   "gross_hold_bp": -16.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -76.2,
+    "t_hold": -1.53,
+    "net_fit_bp": -48.4,
+    "t_fit": -2.84
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -30.2,
+    "t_hold": -0.61,
+    "net_fit_bp": -2.4,
+    "t_fit": -0.14
+   },
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1469,
+   "n_hold": 42,
+   "gross_hold_bp": 16.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -43.8,
+    "t_hold": -0.88,
+    "net_fit_bp": -71.6,
+    "t_fit": -4.2
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 2.2,
+    "t_hold": 0.04,
+    "net_fit_bp": -25.6,
+    "t_fit": -1.5
+   },
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1798,
+   "n_hold": 133,
+   "gross_hold_bp": -13.4,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -73.4,
+    "t_hold": -3.43,
+    "net_fit_bp": -9.4,
+    "t_fit": -0.7
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -27.4,
+    "t_hold": -1.28,
+    "net_fit_bp": 36.6,
+    "t_fit": 2.75
+   },
+   "text": "מקום בטווח, חלון 2 ימים (נר 4 שעות), החזקה יום, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1798,
+   "n_hold": 133,
+   "gross_hold_bp": 13.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -46.6,
+    "t_hold": -2.17,
+    "net_fit_bp": -110.6,
+    "t_fit": -8.32
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -0.6,
+    "t_hold": -0.03,
+    "net_fit_bp": -64.6,
+    "t_fit": -4.86
+   },
+   "text": "מקום בטווח, חלון 2 ימים (נר 4 שעות), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 1015,
+   "n_hold": 62,
+   "gross_hold_bp": 42.5,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -17.5,
+    "t_hold": -0.25,
+    "net_fit_bp": -32.2,
+    "t_fit": -0.76
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 28.5,
+    "t_hold": 0.41,
+    "net_fit_bp": 13.8,
+    "t_fit": 0.33
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר 4 שעות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 1015,
+   "n_hold": 62,
+   "gross_hold_bp": -42.5,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -102.5,
+    "t_hold": -1.49,
+    "net_fit_bp": -87.8,
+    "t_fit": -2.08
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -56.5,
+    "t_hold": -0.82,
+    "net_fit_bp": -41.8,
+    "t_fit": -0.99
+   },
+   "text": "תנועה בחלון, חלון 4 שעות (נר 4 שעות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1288,
+   "n_hold": 96,
+   "gross_hold_bp": -7.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -67.7,
+    "t_hold": -1.18,
+    "net_fit_bp": -57.7,
+    "t_fit": -1.72
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -21.7,
+    "t_hold": -0.38,
+    "net_fit_bp": -11.7,
+    "t_fit": -0.35
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר 4 שעות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1288,
+   "n_hold": 96,
+   "gross_hold_bp": 7.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -52.3,
+    "t_hold": -0.91,
+    "net_fit_bp": -62.3,
+    "t_fit": -1.86
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -6.3,
+    "t_hold": -0.11,
+    "net_fit_bp": -16.3,
+    "t_fit": -0.49
+   },
+   "text": "מקום בטווח, חלון 4 שעות (נר 4 שעות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 806,
+   "n_hold": 46,
+   "gross_hold_bp": 15.1,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -44.9,
+    "t_hold": -0.53,
+    "net_fit_bp": 18.2,
+    "t_fit": 0.39
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 1.1,
+    "t_hold": 0.01,
+    "net_fit_bp": 64.2,
+    "t_fit": 1.38
+   },
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 806,
+   "n_hold": 46,
+   "gross_hold_bp": -15.1,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -75.1,
+    "t_hold": -0.89,
+    "net_fit_bp": -138.2,
+    "t_fit": -2.96
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -29.1,
+    "t_hold": -0.34,
+    "net_fit_bp": -92.2,
+    "t_fit": -1.98
+   },
+   "text": "תנועה בחלון, חלון 16 שעות (נר 4 שעות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 972,
+   "n_hold": 77,
+   "gross_hold_bp": -8.2,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -68.2,
+    "t_hold": -1.16,
+    "net_fit_bp": 49.7,
+    "t_fit": 1.22
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -22.2,
+    "t_hold": -0.38,
+    "net_fit_bp": 95.7,
+    "t_fit": 2.35
+   },
+   "text": "מקום בטווח, חלון 16 שעות (נר 4 שעות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 972,
+   "n_hold": 77,
+   "gross_hold_bp": 8.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -51.8,
+    "t_hold": -0.88,
+    "net_fit_bp": -169.7,
+    "t_fit": -4.18
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -5.8,
+    "t_hold": -0.1,
+    "net_fit_bp": -123.7,
+    "t_fit": -3.04
+   },
+   "text": "מקום בטווח, חלון 16 שעות (נר 4 שעות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 570,
+   "n_hold": 20,
+   "gross_hold_bp": 176.0,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 116.0,
+    "t_hold": 0.96,
+    "net_fit_bp": 72.9,
+    "t_fit": 1.19
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 162.0,
+    "t_hold": 1.33,
+    "net_fit_bp": 118.9,
+    "t_fit": 1.93
+   },
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 570,
+   "n_hold": 20,
+   "gross_hold_bp": -176.0,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -236.0,
+    "t_hold": -1.94,
+    "net_fit_bp": -192.9,
+    "t_fit": -3.14
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -190.0,
+    "t_hold": -1.57,
+    "net_fit_bp": -146.9,
+    "t_fit": -2.39
+   },
+   "text": "תנועה בחלון, חלון 2 ימים (נר 4 שעות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 623,
+   "n_hold": 48,
+   "gross_hold_bp": -4.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -64.7,
+    "t_hold": -0.82,
+    "net_fit_bp": 124.7,
+    "t_fit": 2.53
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -18.7,
+    "t_hold": -0.24,
+    "net_fit_bp": 170.7,
+    "t_fit": 3.47
+   },
+   "text": "מקום בטווח, חלון 2 ימים (נר 4 שעות), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 240,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 623,
+   "n_hold": 48,
+   "gross_hold_bp": 4.7,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -55.3,
+    "t_hold": -0.71,
+    "net_fit_bp": -244.7,
+    "t_fit": -4.97
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -9.3,
+    "t_hold": -0.12,
+    "net_fit_bp": -198.7,
+    "t_fit": -4.03
+   },
+   "text": "מקום בטווח, חלון 2 ימים (נר 4 שעות), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 974,
+   "n_hold": 28,
+   "gross_hold_bp": -44.4,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -104.4,
+    "t_hold": -1.96,
+    "net_fit_bp": -71.0,
+    "t_fit": -3.53
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -58.4,
+    "t_hold": -1.1,
+    "net_fit_bp": -25.0,
+    "t_fit": -1.24
+   },
+   "text": "תנועה בחלון, חלון יום (נר יום), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 974,
+   "n_hold": 28,
+   "gross_hold_bp": 44.4,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -15.6,
+    "t_hold": -0.29,
+    "net_fit_bp": -49.0,
+    "t_fit": -2.44
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 30.4,
+    "t_hold": 0.57,
+    "net_fit_bp": -3.0,
+    "t_fit": -0.15
+   },
+   "text": "תנועה בחלון, חלון יום (נר יום), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 2901,
+   "n_hold": 227,
+   "gross_hold_bp": -9.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -69.4,
+    "t_hold": -4.33,
+    "net_fit_bp": -38.7,
+    "t_fit": -4.43
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -23.4,
+    "t_hold": -1.46,
+    "net_fit_bp": 7.3,
+    "t_fit": 0.83
+   },
+   "text": "מקום בטווח, חלון יום (נר יום), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 2901,
+   "n_hold": 227,
+   "gross_hold_bp": 9.4,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -50.6,
+    "t_hold": -3.16,
+    "net_fit_bp": -81.3,
+    "t_fit": -9.29
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -4.6,
+    "t_hold": -0.29,
+    "net_fit_bp": -35.3,
+    "t_fit": -4.03
+   },
+   "text": "מקום בטווח, חלון יום (נר יום), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 972,
+   "n_hold": 18,
+   "gross_hold_bp": -121.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -181.7,
+    "t_hold": -2.13,
+    "net_fit_bp": -57.5,
+    "t_fit": -2.62
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -135.7,
+    "t_hold": -1.59,
+    "net_fit_bp": -11.5,
+    "t_fit": -0.52
+   },
+   "text": "תנועה בחלון, חלון 4 ימים (נר יום), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 972,
+   "n_hold": 18,
+   "gross_hold_bp": 121.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 61.7,
+    "t_hold": 0.72,
+    "net_fit_bp": -62.5,
+    "t_fit": -2.84
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 107.7,
+    "t_hold": 1.27,
+    "net_fit_bp": -16.5,
+    "t_fit": -0.75
+   },
+   "text": "תנועה בחלון, חלון 4 ימים (נר יום), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1367,
+   "n_hold": 105,
+   "gross_hold_bp": -29.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -89.6,
+    "t_hold": -3.69,
+    "net_fit_bp": -25.5,
+    "t_fit": -1.82
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -43.6,
+    "t_hold": -1.79,
+    "net_fit_bp": 20.5,
+    "t_fit": 1.46
+   },
+   "text": "מקום בטווח, חלון 4 ימים (נר יום), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1367,
+   "n_hold": 105,
+   "gross_hold_bp": 29.6,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -30.4,
+    "t_hold": -1.25,
+    "net_fit_bp": -94.5,
+    "t_fit": -6.74
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": 15.6,
+    "t_hold": 0.64,
+    "net_fit_bp": -48.5,
+    "t_fit": -3.46
+   },
+   "text": "מקום בטווח, חלון 4 ימים (נר יום), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 970,
+   "n_hold": 7,
+   "gross_hold_bp": -69.2,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -129.2,
+    "t_hold": -2.41,
+    "net_fit_bp": -69.2,
+    "t_fit": -3.09
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -83.2,
+    "t_hold": -1.55,
+    "net_fit_bp": -23.2,
+    "t_fit": -1.04
+   },
+   "text": "תנועה בחלון, חלון 12 ימים (נר יום), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 1440,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 970,
+   "n_hold": 7,
+   "gross_hold_bp": 69.2,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 9.2,
+    "t_hold": 0.17,
+    "net_fit_bp": -50.8,
+    "t_fit": -2.27
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 55.2,
+    "t_hold": 1.03,
+    "net_fit_bp": -4.8,
+    "t_fit": -0.21
+   },
+   "text": "תנועה בחלון, חלון 12 ימים (נר יום), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 1063,
+   "n_hold": 74,
+   "gross_hold_bp": -8.2,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -68.2,
+    "t_hold": -2.23,
+    "net_fit_bp": 11.2,
+    "t_fit": 0.66
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -22.2,
+    "t_hold": -0.73,
+    "net_fit_bp": 57.2,
+    "t_fit": 3.39
+   },
+   "text": "מקום בטווח, חלון 12 ימים (נר יום), החזקה יום, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 1440,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 1063,
+   "n_hold": 74,
+   "gross_hold_bp": 8.2,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -51.8,
+    "t_hold": -1.69,
+    "net_fit_bp": -131.2,
+    "t_fit": -7.77
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": -5.8,
+    "t_hold": -0.19,
+    "net_fit_bp": -85.2,
+    "t_fit": -5.05
+   },
+   "text": "מקום בטווח, חלון 12 ימים (נר יום), החזקה יום, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 524,
+   "n_hold": 23,
+   "gross_hold_bp": -36.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -96.8,
+    "t_hold": -0.79,
+    "net_fit_bp": 2.8,
+    "t_fit": 0.04
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -50.8,
+    "t_hold": -0.41,
+    "net_fit_bp": 48.8,
+    "t_fit": 0.75
+   },
+   "text": "תנועה בחלון, חלון יום (נר יום), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 524,
+   "n_hold": 23,
+   "gross_hold_bp": 36.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -23.2,
+    "t_hold": -0.19,
+    "net_fit_bp": -122.8,
+    "t_fit": -1.89
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 22.8,
+    "t_hold": 0.19,
+    "net_fit_bp": -76.8,
+    "t_fit": -1.18
+   },
+   "text": "תנועה בחלון, חלון יום (נר יום), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 944,
+   "n_hold": 78,
+   "gross_hold_bp": -30.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -90.8,
+    "t_hold": -1.52,
+    "net_fit_bp": 32.0,
+    "t_fit": 0.82
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -44.8,
+    "t_hold": -0.75,
+    "net_fit_bp": 78.0,
+    "t_fit": 2.0
+   },
+   "text": "מקום בטווח, חלון יום (נר יום), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 1,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 944,
+   "n_hold": 78,
+   "gross_hold_bp": 30.8,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": -29.2,
+    "t_hold": -0.49,
+    "net_fit_bp": -152.0,
+    "t_fit": -3.89
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": 16.8,
+    "t_hold": 0.28,
+    "net_fit_bp": -106.0,
+    "t_fit": -2.71
+   },
+   "text": "מקום בטווח, חלון יום (נר יום), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 324,
+   "n_hold": 11,
+   "gross_hold_bp": -94.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -154.7,
+    "t_hold": -0.72,
+    "net_fit_bp": 112.4,
+    "t_fit": 1.28
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -108.7,
+    "t_hold": -0.51,
+    "net_fit_bp": 158.4,
+    "t_fit": 1.8
+   },
+   "text": "תנועה בחלון, חלון 4 ימים (נר יום), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 324,
+   "n_hold": 11,
+   "gross_hold_bp": 94.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 34.7,
+    "t_hold": 0.16,
+    "net_fit_bp": -232.4,
+    "t_fit": -2.64
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 80.7,
+    "t_hold": 0.38,
+    "net_fit_bp": -186.4,
+    "t_fit": -2.12
+   },
+   "text": "תנועה בחלון, חלון 4 ימים (נר יום), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 449,
+   "n_hold": 38,
+   "gross_hold_bp": -103.3,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -163.3,
+    "t_hold": -1.82,
+    "net_fit_bp": 153.1,
+    "t_fit": 2.49
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -117.3,
+    "t_hold": -1.31,
+    "net_fit_bp": 199.1,
+    "t_fit": 3.24
+   },
+   "text": "מקום בטווח, חלון 4 ימים (נר יום), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 4,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 449,
+   "n_hold": 38,
+   "gross_hold_bp": 103.3,
+   "cex": {
+    "verdict": "מת",
+    "net_hold_bp": 43.3,
+    "t_hold": 0.48,
+    "net_fit_bp": -273.1,
+    "t_fit": -4.45
+   },
+   "perp": {
+    "verdict": "מת",
+    "net_hold_bp": 89.3,
+    "t_hold": 0.99,
+    "net_fit_bp": -227.1,
+    "t_fit": -3.7
+   },
+   "text": "מקום בטווח, חלון 4 ימים (נר יום), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "עם האות",
+   "n_fit": 229,
+   "n_hold": 3,
+   "gross_hold_bp": -31.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -91.7,
+    "t_hold": -0.17,
+    "net_fit_bp": 87.0,
+    "t_fit": 0.81
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -45.7,
+    "t_hold": -0.09,
+    "net_fit_bp": 133.0,
+    "t_fit": 1.24
+   },
+   "text": "תנועה בחלון, חלון 12 ימים (נר יום), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 10080,
+   "sig": "mom",
+   "side": "נגד האות",
+   "n_fit": 229,
+   "n_hold": 3,
+   "gross_hold_bp": 31.7,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -28.3,
+    "t_hold": -0.05,
+    "net_fit_bp": -207.0,
+    "t_fit": -1.92
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 17.7,
+    "t_hold": 0.03,
+    "net_fit_bp": -161.0,
+    "t_fit": -1.5
+   },
+   "text": "תנועה בחלון, חלון 12 ימים (נר יום), החזקה שבוע, נגד האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "עם האות",
+   "n_fit": 283,
+   "n_hold": 21,
+   "gross_hold_bp": -19.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -79.8,
+    "t_hold": -0.67,
+    "net_fit_bp": 323.2,
+    "t_fit": 3.86
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -33.8,
+    "t_hold": -0.28,
+    "net_fit_bp": 369.2,
+    "t_fit": 4.41
+   },
+   "text": "מקום בטווח, חלון 12 ימים (נר יום), החזקה שבוע, עם האות"
+  },
+  {
+   "tf": 1440,
+   "w": 12,
+   "H": 10080,
+   "sig": "place",
+   "side": "נגד האות",
+   "n_fit": 283,
+   "n_hold": 21,
+   "gross_hold_bp": 19.8,
+   "cex": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": -40.2,
+    "t_hold": -0.34,
+    "net_fit_bp": -443.2,
+    "t_fit": -5.29
+   },
+   "perp": {
+    "verdict": "לא הוכרע",
+    "net_hold_bp": 5.8,
+    "t_hold": 0.05,
+    "net_fit_bp": -397.2,
+    "t_fit": -4.74
+   },
+   "text": "מקום בטווח, חלון 12 ימים (נר יום), החזקה שבוע, נגד האות"
+  }
+ ],
+ "rules": {
+  "q": 0.1,
+  "min_n": 30,
+  "hold_days": 365,
+  "vault_days": 365
+ }
+}

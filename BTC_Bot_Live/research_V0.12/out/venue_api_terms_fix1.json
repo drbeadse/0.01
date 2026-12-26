@@ -1,0 +1,159 @@
+{
+ "allowed_hosts": [
+  "data.binance.vision",
+  "www.bitstamp.net",
+  "trade.cex.io",
+  "fred.stlouisfed.org",
+  "www.deribit.com",
+  "api.hyperliquid.xyz",
+  "futures.kraken.com",
+  "www.okx.com"
+ ],
+ "deviation": "D-V12-L2-8",
+ "deviation_text": "CEX.IO's general Terms of Use were read from cex.io (outside the allowed hosts) and only through section 8.2 before the smoke request was sent; the send decision rests on the API documentation on trade.cex.io, which was read in full. The request cannot be unsent; its page is byte-identical to V0.11's cached copy and nothing but booleans, counts and hashes was recorded from it",
+ "finding": "the first record did not separate the pages by host: three of its six pages are on cex.io, a host outside the allow-list, and two of those were only partly served; its terms_read values were written by hand",
+ "first_record": {
+  "file": "out/venue_api_terms.json",
+  "recorded_utc": "2026-12-22T09:07:24Z",
+  "sha256": "88305b4d8e527cdfe0cd0752449cff59f1f25eb64aa1db92043f1e30f43c7d93",
+  "unchanged": true
+ },
+ "for_the_owner": "before a later batch downloads CEX.IO trade prints, the rest of CEX.IO's general Terms of Use (from section 8.2 on) should be read, which needs cex.io on the allow-list or the owner's own reading; OKX market data may not be published or redistributed (API Agreement 9.4), as the first record says",
+ "hosts": {
+  "trade.cex.io": {
+   "api_terms_read_in_full_from_the_allowed_hosts": true,
+   "basis_of_the_send_decision": "the API documentation on trade.cex.io, read in full before the request: public calls need no API key and are limited to 100 points a minute by IP; the smoke page was one public call of cost 1. The general Terms of Use (cex.io) add nothing to that basis: they were read from a host outside the allow-list and only through section 8.2 (deviation D-V12-L2-8)",
+   "first_record": {
+    "decision": "send",
+    "terms_read": true
+   },
+   "not_read": [
+    "CEX.IO's general Terms of Use after section 8.2 (the text served from cex.io ended inside 8.2); they live on cex.io, a host outside the allow-list, so they were not read again in the fix round"
+   ],
+   "pages": [
+    {
+     "host": "trade.cex.io",
+     "kind": "api_terms",
+     "on_allowed_host": true,
+     "read": true,
+     "read_again_in_the_fix_round": null,
+     "read_when": "before the smoke request (the first record)",
+     "same_host_as_the_request": true,
+     "url": "https://trade.cex.io/docs/",
+     "what": "the venue's API documentation, read in full (412,215 characters)"
+    },
+    {
+     "host": "cex.io",
+     "kind": "general_terms",
+     "on_allowed_host": false,
+     "read": "partly",
+     "read_again_in_the_fix_round": null,
+     "read_when": "before the smoke request (the first record)",
+     "same_host_as_the_request": false,
+     "url": "https://cex.io/terms",
+     "what": "the general Terms of Use (CEX.IO Corp, US); sections 1 to 8.2 readable, the text served ended inside 8.2"
+    },
+    {
+     "host": "cex.io",
+     "kind": "general_terms",
+     "on_allowed_host": false,
+     "read": "partly",
+     "read_again_in_the_fix_round": null,
+     "read_when": "before the smoke request (the first record)",
+     "same_host_as_the_request": false,
+     "url": "https://cex.io/legal/terms",
+     "what": "the same Terms of Use text, ending at the same place"
+    },
+    {
+     "host": "cex.io",
+     "kind": "general_terms",
+     "on_allowed_host": false,
+     "read": false,
+     "read_again_in_the_fix_round": null,
+     "read_when": "before the smoke request (the first record)",
+     "same_host_as_the_request": false,
+     "url": "https://cex.io/terms-of-use",
+     "what": "HTTP 404"
+    }
+   ],
+   "pages_on_the_allowed_hosts_read_in_full": [
+    "https://trade.cex.io/docs/"
+   ],
+   "pages_outside_the_allowed_hosts": [
+    "https://cex.io/terms",
+    "https://cex.io/legal/terms",
+    "https://cex.io/terms-of-use"
+   ],
+   "smoke_request": {
+    "sent_utc": "2026-12-22T09:07:24Z",
+    "status": "accepted"
+   }
+  },
+  "www.okx.com": {
+   "api_terms_read_in_full_from_the_allowed_hosts": true,
+   "basis_of_the_send_decision": "the OKX API Agreement on www.okx.com, read in full before the request (3.2(a) and 9.4: public market-data endpoints are accessible without a key or an account and remain subject to the Agreement; market data for personal, non-commercial use, no redistribution), and the documentation's rule that public unauthenticated REST limits are by IP; the endpoint's own documentation section was not served",
+   "first_record": {
+    "decision": "send",
+    "terms_read": true
+   },
+   "not_read": [
+    "the documentation section of the lending-rate-history endpoint (its own rate limit and permission lines): not in the served text of the documentation page"
+   ],
+   "pages": [
+    {
+     "host": "www.okx.com",
+     "kind": "api_documentation",
+     "on_allowed_host": true,
+     "read": "partly",
+     "read_again_in_the_fix_round": {
+      "found": [
+       "\"Public unauthenticated REST rate limits are based on IP address.\" (characters 0 to 100,000)",
+       "the notice that the OKX API Agreement governs and that continued use means acceptance (characters 0 to 100,000)",
+       "the navigation menu lists 'GET / Public borrow history (public)' under Simple Earn Flexible"
+      ],
+      "not_found": "the endpoint's own section (GET /api/v5/finance/savings/lending-rate-history: its rate limit and permission lines): the served text ends inside the Trading Account section, before the Financial Product section; neither portion read again holds the string 'lending-rate-history'",
+      "portions_read": [
+       [
+        0,
+        100000
+       ],
+       [
+        300000,
+        400000
+       ]
+      ],
+      "read": "partly",
+      "served_characters": 405109
+     },
+     "read_when": "before the smoke request (the first record)",
+     "same_host_as_the_request": true,
+     "url": "https://www.okx.com/docs-v5/en/",
+     "what": "the venue's API documentation (404,860 characters served; the Simple Earn section with the lending-rate-history endpoint was not in the served text)"
+    },
+    {
+     "host": "www.okx.com",
+     "kind": "api_terms",
+     "on_allowed_host": true,
+     "read": true,
+     "read_again_in_the_fix_round": null,
+     "read_when": "before the smoke request (the first record)",
+     "same_host_as_the_request": true,
+     "url": "https://www.okx.com/help/okx-api-agreement",
+     "what": "the OKX API Agreement (Last Updated 28 July 2026), linked from the documentation's notice"
+    }
+   ],
+   "pages_on_the_allowed_hosts_read_in_full": [
+    "https://www.okx.com/help/okx-api-agreement"
+   ],
+   "pages_outside_the_allowed_hosts": [],
+   "smoke_request": {
+    "sent_utc": "2026-12-22T09:07:25Z",
+    "status": "accepted"
+   }
+  }
+ },
+ "item": "L2-7: addendum to the venues' API terms record (fix round of sub-batch R3)",
+ "recorded_utc": "2026-12-22T12:31:57Z",
+ "requests_in_the_fix_round": "none: no API request and no request of the research client; two portions of one documentation page on www.okx.com were read again through the session's page reader",
+ "rule": "the venues' API terms are read from the venue's own documentation pages on the allowed hosts (lib.ALLOWED_HOSTS) and recorded before any request; if they cannot be read, that is recorded and nothing is sent"
+}

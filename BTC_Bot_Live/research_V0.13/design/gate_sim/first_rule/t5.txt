@@ -1,0 +1,15 @@
+--- reopening while the harm goes on (window 13, t, RE -1)
+like truth 0 closures 29 | spell med 10 mo | back open within 12 mo by the numbers 52% (any time) , left because the record thinned 45% | of armed dates shut 2% | changes a year 0.41 max in any 364 d 4
+like truth -2 closures 117 | spell med 12 mo | back open within 12 mo by the numbers 59% (any time) , left because the record thinned 30% | of armed dates shut 12% | changes a year 0.48 max in any 364 d 4
+like truth -5 closures 278 | spell med 27 mo | back open within 12 mo by the numbers 38% (any time) , left because the record thinned 40% | of armed dates shut 60% | changes a year 0.59 max in any 364 d 5
+like truth -10 closures 203 | spell med 38 mo | back open within 12 mo by the numbers 11% (any time) , left because the record thinned 53% | of armed dates shut 90% | changes a year 0.51 max in any 364 d 5
+like truth -20 closures 94 | spell med 52 mo | back open within 12 mo by the numbers 0% (any time) , left because the record thinned 55% | of armed dates shut 97% | changes a year 0.44 max in any 364 d 5
+like grid dates until 30 days that matter: med 4 p90 5 matter a yr 51
+like half width of the one-sided 95% bound at 13 blocks: med 0.0 pts a year
+rise truth 0 closures 51 | spell med 11 mo | back open within 12 mo by the numbers 94% (any time) , left because the record thinned 4% | of armed dates shut 3% | changes a year 0.39 max in any 364 d 6
+rise truth -2 closures 247 | spell med 17 mo | back open within 12 mo by the numbers 68% (any time) , left because the record thinned 12% | of armed dates shut 22% | changes a year 0.55 max in any 364 d 6
+rise truth -5 closures 349 | spell med 50 mo | back open within 12 mo by the numbers 28% (any time) , left because the record thinned 30% | of armed dates shut 80% | changes a year 0.57 max in any 364 d 6
+rise truth -10 closures 166 | spell med 920 mo | back open within 12 mo by the numbers 2% (any time) , left because the record thinned 37% | of armed dates shut 96% | changes a year 0.42 max in any 364 d 7
+rise truth -20 closures 82 | spell med 920 mo | back open within 12 mo by the numbers 0% (any time) , left because the record thinned 33% | of armed dates shut 99% | changes a year 0.38 max in any 364 d 5
+rise grid dates until 30 days that matter: med 3 p90 4 matter a yr 89
+rise half width of the one-sided 95% bound at 13 blocks: med 3.1 pts a year

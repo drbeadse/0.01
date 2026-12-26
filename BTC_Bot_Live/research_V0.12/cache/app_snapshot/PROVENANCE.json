@@ -1,0 +1,1096 @@
+{
+ "amendments": [
+  {
+   "added": {
+    "files": [
+     "guard_curve.json"
+    ],
+    "provenance_keys": [
+     "data_files",
+     "data_reads_not_copied",
+     "module_file_reads",
+     "source_modules",
+     "amendments"
+    ]
+   },
+   "by": "research_V0.12/l2_snapshot.py --fix1 (L2 fix round of sub-batch R3)",
+   "first_build": {
+    "built_utc": "2026-12-22T08:44:16Z",
+    "hash_list": "out/app_snapshot_build1.sha256",
+    "hash_list_lines": 29,
+    "hash_list_sha256": "025047a0b101c327db84f3f3844cc77b5fc9735a372d632c7673b96a9da63fd8",
+    "provenance_sha256": "9e64771d1439d19b7536c87c8c119a69716dd6758f40d04eddd49fb0f6130f54"
+   },
+   "id": "fix1",
+   "modules_unchanged": true,
+   "utc": "2026-12-22T12:31:42Z",
+   "why": "the R3 verifier's findings: a LiveBot from the snapshot ran without guard_curve.json and raised nothing; lib.snapshot_check could not run without the gitignored source tree"
+  }
+ ],
+ "builder": "research_V0.12/l2_snapshot.py (L2-16)",
+ "built_utc": "2026-12-22T08:44:16Z",
+ "data_files": {
+  "guard_curve.json": {
+   "bytes": 1944,
+   "read_by": [
+    "livebot"
+   ],
+   "sha256": "7bf4c5643fed88c86798496e2362c3f71617f1311d13396b75364cde22f6d173",
+   "source_sha256": "7bf4c5643fed88c86798496e2362c3f71617f1311d13396b75364cde22f6d173",
+   "why": "livebot.LiveBot.__init__ (load_curve): the expectation-floor curves of the shipped bot's guard; without the file load_curve returns None and the guard is silently off"
+  }
+ },
+ "data_reads_not_copied": {
+  "engine.py": {
+   "read_by": [
+    "policy"
+   ],
+   "why": "policy.engine_switches() parses the engine's source for the rules page's table of engine switches; app/engine.py is not a snapshot module (SNAP_NOT_ROOTS) and a .py file in the snapshot folder would be importable, so it is not copied: engine_switches() returns {} in research unless the caller gives the switches with policy.set_engine_switches(...)"
+  }
+ },
+ "dynamic_unresolved": [
+  {
+   "candidates": [
+    "arena",
+    "board",
+    "consensus",
+    "evaluate",
+    "harness",
+    "missed",
+    "pathmodel",
+    "ruletest",
+    "scanner",
+    "steps",
+    "swings_live",
+    "tfengine",
+    "tfsim"
+   ],
+   "candidates_from": "LEGACY",
+   "candidates_in_snapshot": [],
+   "line": 137,
+   "module": "costs",
+   "scope": "nested",
+   "source": "dynamic: importlib.import_module(mod)",
+   "verdict": "not followed: a computed name; its candidates (from costs.LEGACY) are page-helper modules outside the snapshot; app/ is never on sys.path in research, so such an import can only fail, never load a module from outside the snapshot"
+  }
+ ],
+ "edges": {
+  "atomicio": [],
+  "auditlog": [],
+  "candlex": [
+   [
+    "atomicio",
+    458,
+    "nested",
+    "import"
+   ],
+   [
+    "health",
+    489,
+    "nested",
+    "import"
+   ],
+   [
+    "tf28",
+    26,
+    "module",
+    "import"
+   ]
+  ],
+  "cexapi": [],
+  "consent": [],
+  "costs": [
+   [
+    "atomicio",
+    85,
+    "nested",
+    "import"
+   ],
+   [
+    "execmodel",
+    122,
+    "nested",
+    "import"
+   ],
+   [
+    "livebot",
+    108,
+    "nested",
+    "import"
+   ]
+  ],
+  "execlearn": [],
+  "execmodel": [],
+  "execution": [],
+  "harvest": [],
+  "health": [],
+  "histfetch": [
+   [
+    "histstore",
+    92,
+    "nested",
+    "import"
+   ],
+   [
+    "histstore",
+    103,
+    "nested",
+    "import"
+   ],
+   [
+    "histstore",
+    181,
+    "nested",
+    "import"
+   ]
+  ],
+  "histstore": [
+   [
+    "atomicio",
+    557,
+    "nested",
+    "import"
+   ],
+   [
+    "histfetch",
+    569,
+    "nested",
+    "import"
+   ],
+   [
+    "tf28",
+    30,
+    "module",
+    "import"
+   ]
+  ],
+  "hvgate": [
+   [
+    "harvest",
+    66,
+    "module",
+    "import"
+   ],
+   [
+    "seqtest",
+    352,
+    "nested",
+    "import"
+   ]
+  ],
+  "learn28": [
+   [
+    "costs",
+    19,
+    "module",
+    "import"
+   ],
+   [
+    "health",
+    172,
+    "nested",
+    "import"
+   ],
+   [
+    "measure",
+    19,
+    "module",
+    "import"
+   ],
+   [
+    "tf28",
+    19,
+    "module",
+    "import"
+   ]
+  ],
+  "livebot": [
+   [
+    "auditlog",
+    803,
+    "nested",
+    "import"
+   ],
+   [
+    "auditlog",
+    820,
+    "nested",
+    "import"
+   ],
+   [
+    "auditlog",
+    3570,
+    "nested",
+    "import"
+   ],
+   [
+    "cexapi",
+    18,
+    "module",
+    "import"
+   ],
+   [
+    "consent",
+    26,
+    "nested",
+    "import"
+   ],
+   [
+    "consent",
+    32,
+    "nested",
+    "import"
+   ],
+   [
+    "costs",
+    788,
+    "nested",
+    "import"
+   ],
+   [
+    "execution",
+    20,
+    "module",
+    "import"
+   ],
+   [
+    "harvest",
+    19,
+    "module",
+    "import"
+   ],
+   [
+    "hvgate",
+    4622,
+    "nested",
+    "import"
+   ],
+   [
+    "hvgate",
+    4647,
+    "nested",
+    "import"
+   ],
+   [
+    "hvgate",
+    4691,
+    "nested",
+    "import"
+   ],
+   [
+    "hvgate",
+    4709,
+    "nested",
+    "import"
+   ],
+   [
+    "hvgate",
+    4819,
+    "nested",
+    "import"
+   ],
+   [
+    "hvgate",
+    4840,
+    "nested",
+    "import"
+   ],
+   [
+    "macro",
+    2378,
+    "nested",
+    "import"
+   ],
+   [
+    "minmove",
+    784,
+    "nested",
+    "import"
+   ],
+   [
+    "minmove",
+    796,
+    "nested",
+    "import"
+   ],
+   [
+    "policy",
+    775,
+    "nested",
+    "import"
+   ],
+   [
+    "policy",
+    860,
+    "nested",
+    "import"
+   ],
+   [
+    "policy",
+    3505,
+    "nested",
+    "import"
+   ],
+   [
+    "policy",
+    3570,
+    "nested",
+    "import"
+   ],
+   [
+    "policy",
+    6231,
+    "nested",
+    "import"
+   ],
+   [
+    "tradestate",
+    812,
+    "nested",
+    "import"
+   ],
+   [
+    "tradestate",
+    820,
+    "nested",
+    "import"
+   ],
+   [
+    "tradestate",
+    840,
+    "nested",
+    "import"
+   ],
+   [
+    "tradestate",
+    852,
+    "nested",
+    "import"
+   ]
+  ],
+  "macro": [],
+  "magnitude": [],
+  "measure": [
+   [
+    "atomicio",
+    422,
+    "nested",
+    "import"
+   ],
+   [
+    "candlex",
+    29,
+    "module",
+    "import"
+   ],
+   [
+    "costs",
+    29,
+    "module",
+    "import"
+   ],
+   [
+    "health",
+    529,
+    "nested",
+    "import"
+   ],
+   [
+    "tf28",
+    29,
+    "module",
+    "import"
+   ]
+  ],
+  "minmove": [],
+  "policy": [
+   [
+    "livebot",
+    251,
+    "nested",
+    "import"
+   ],
+   [
+    "minmove",
+    193,
+    "nested",
+    "import"
+   ],
+   [
+    "minmove",
+    494,
+    "nested",
+    "import"
+   ]
+  ],
+  "rangemodel": [],
+  "registry": [],
+  "replayvenue": [
+   [
+    "livebot",
+    23,
+    "module",
+    "import"
+   ]
+  ],
+  "seqtest": [],
+  "tf28": [],
+  "tradestate": [],
+  "trials": []
+ },
+ "external_imports": {
+  "atomicio": [
+   "json",
+   "os",
+   "pickle",
+   "re",
+   "time"
+  ],
+  "auditlog": [
+   "hashlib",
+   "json",
+   "os",
+   "secrets",
+   "threading",
+   "time"
+  ],
+  "candlex": [
+   "glob",
+   "gzip",
+   "numba",
+   "numpy",
+   "os",
+   "pandas",
+   "sys",
+   "time"
+  ],
+  "cexapi": [
+   "base64",
+   "calendar",
+   "hashlib",
+   "hmac",
+   "json",
+   "os",
+   "threading",
+   "time",
+   "urllib"
+  ],
+  "consent": [
+   "json",
+   "os",
+   "secrets",
+   "threading",
+   "time"
+  ],
+  "costs": [
+   "importlib",
+   "json",
+   "math",
+   "os",
+   "time"
+  ],
+  "execlearn": [
+   "json",
+   "numpy",
+   "os",
+   "pandas",
+   "time"
+  ],
+  "execmodel": [
+   "gzip",
+   "numpy",
+   "os",
+   "pandas",
+   "time"
+  ],
+  "execution": [
+   "csv",
+   "glob",
+   "gzip",
+   "io",
+   "json",
+   "math",
+   "numpy",
+   "os",
+   "pandas",
+   "time"
+  ],
+  "harvest": [
+   "math"
+  ],
+  "health": [
+   "collections",
+   "ctypes",
+   "gc",
+   "hashlib",
+   "http",
+   "json",
+   "os",
+   "shutil",
+   "socket",
+   "sys",
+   "threading",
+   "time",
+   "traceback"
+  ],
+  "histfetch": [
+   "argparse",
+   "concurrent",
+   "hashlib",
+   "io",
+   "json",
+   "numpy",
+   "os",
+   "sys",
+   "time",
+   "urllib",
+   "zipfile"
+  ],
+  "histstore": [
+   "argparse",
+   "csv",
+   "glob",
+   "gzip",
+   "hashlib",
+   "json",
+   "numpy",
+   "os",
+   "pandas",
+   "pathlib",
+   "pyarrow",
+   "sqlite3",
+   "sys",
+   "threading",
+   "time",
+   "zlib"
+  ],
+  "hvgate": [
+   "copy",
+   "json",
+   "math",
+   "time"
+  ],
+  "learn28": [
+   "json",
+   "math",
+   "numba",
+   "numpy",
+   "os",
+   "time"
+  ],
+  "livebot": [
+   "bisect",
+   "calendar",
+   "copy",
+   "csv",
+   "json",
+   "math",
+   "os",
+   "pandas",
+   "random",
+   "re",
+   "threading",
+   "time",
+   "traceback"
+  ],
+  "macro": [
+   "io",
+   "json",
+   "numpy",
+   "os",
+   "pandas",
+   "zoneinfo"
+  ],
+  "magnitude": [
+   "json",
+   "math",
+   "numpy",
+   "os",
+   "pandas",
+   "time"
+  ],
+  "measure": [
+   "json",
+   "math",
+   "numba",
+   "numpy",
+   "os",
+   "sys",
+   "time"
+  ],
+  "minmove": [
+   "json",
+   "math",
+   "os",
+   "time"
+  ],
+  "policy": [
+   "ast",
+   "json",
+   "math",
+   "os"
+  ],
+  "rangemodel": [
+   "bisect",
+   "json",
+   "math",
+   "numpy",
+   "os",
+   "pandas",
+   "time"
+  ],
+  "registry": [
+   "json",
+   "math",
+   "os"
+  ],
+  "replayvenue": [
+   "bisect",
+   "gzip",
+   "os",
+   "time"
+  ],
+  "seqtest": [
+   "math"
+  ],
+  "tf28": [
+   "numba",
+   "numpy"
+  ],
+  "tradestate": [
+   "copy",
+   "json",
+   "math",
+   "os",
+   "secrets",
+   "time"
+  ],
+  "trials": [
+   "datetime",
+   "hashlib",
+   "json",
+   "math",
+   "os",
+   "re",
+   "statistics",
+   "subprocess",
+   "time"
+  ]
+ },
+ "files": {
+  "atomicio.py": {
+   "bytes": 5669,
+   "sha256": "f55aa9f93db52f6ec7afb2441c01a7fb2921df2ead2aa4c53560a66b19b3670a",
+   "source_sha256": "f55aa9f93db52f6ec7afb2441c01a7fb2921df2ead2aa4c53560a66b19b3670a"
+  },
+  "auditlog.py": {
+   "bytes": 22707,
+   "sha256": "93ebd53218fbc28a8ff6217a898d28741d6ef351b8d3dbb28a3e5f2a346491d9",
+   "source_sha256": "93ebd53218fbc28a8ff6217a898d28741d6ef351b8d3dbb28a3e5f2a346491d9"
+  },
+  "candlex.py": {
+   "bytes": 40139,
+   "sha256": "466efc17a12be868c1289ab0517adc9e62af3e8dc4fc03d3b59e6253ca6fe9f3",
+   "source_sha256": "466efc17a12be868c1289ab0517adc9e62af3e8dc4fc03d3b59e6253ca6fe9f3"
+  },
+  "cexapi.py": {
+   "bytes": 32558,
+   "sha256": "5a1caa122111eccbc57837cb9505de2873ae9495a9723e0a86d6225f69a03603",
+   "source_sha256": "5a1caa122111eccbc57837cb9505de2873ae9495a9723e0a86d6225f69a03603"
+  },
+  "consent.py": {
+   "bytes": 12852,
+   "sha256": "43f0a1c9967242d94fd7340417338e52eec2a1b575fa7036d3545f171fc014b7",
+   "source_sha256": "43f0a1c9967242d94fd7340417338e52eec2a1b575fa7036d3545f171fc014b7"
+  },
+  "costs.py": {
+   "bytes": 13408,
+   "sha256": "93160eca333e0a8f741ae9df16e0c5c708d25f2679bae5b840f43ba58a360d33",
+   "source_sha256": "93160eca333e0a8f741ae9df16e0c5c708d25f2679bae5b840f43ba58a360d33"
+  },
+  "execlearn.py": {
+   "bytes": 9784,
+   "sha256": "cec2c6758b95b5271ce08a4e5a30eb4e639d60a0b4cae18655528ff085790318",
+   "source_sha256": "cec2c6758b95b5271ce08a4e5a30eb4e639d60a0b4cae18655528ff085790318"
+  },
+  "execmodel.py": {
+   "bytes": 3848,
+   "sha256": "9f83faabb32258b0e1c2eff91913f773de8bddda7fdf03f04af27118ef1e6946",
+   "source_sha256": "9f83faabb32258b0e1c2eff91913f773de8bddda7fdf03f04af27118ef1e6946"
+  },
+  "execution.py": {
+   "bytes": 19322,
+   "sha256": "425837d89fc30e82b45dcaf8d8837ad4c97f4f3bf5c3e3fdc64f799089642c4b",
+   "source_sha256": "425837d89fc30e82b45dcaf8d8837ad4c97f4f3bf5c3e3fdc64f799089642c4b"
+  },
+  "harvest.py": {
+   "bytes": 9323,
+   "sha256": "1cb1f6bfb63c4b1ce878125f16fc68600894e97856e3f21c5defcb85e53edede",
+   "source_sha256": "1cb1f6bfb63c4b1ce878125f16fc68600894e97856e3f21c5defcb85e53edede"
+  },
+  "health.py": {
+   "bytes": 51307,
+   "sha256": "90b9af95456382ce87134bddb5eb0aec9202787eff5f36e9129b12468a6c531c",
+   "source_sha256": "90b9af95456382ce87134bddb5eb0aec9202787eff5f36e9129b12468a6c531c"
+  },
+  "histfetch.py": {
+   "bytes": 13223,
+   "sha256": "2b936fccfe99dbd4e8d7d9ba9bf5edf711685ac97e38ccb4505e92c2ec504151",
+   "source_sha256": "2b936fccfe99dbd4e8d7d9ba9bf5edf711685ac97e38ccb4505e92c2ec504151"
+  },
+  "histstore.py": {
+   "bytes": 49538,
+   "sha256": "a256edc9792b96feea43c8dd6f099a06a55b4db1c6ac6adc451d9c003b708fec",
+   "source_sha256": "a256edc9792b96feea43c8dd6f099a06a55b4db1c6ac6adc451d9c003b708fec"
+  },
+  "hvgate.py": {
+   "bytes": 33331,
+   "sha256": "a8d1143d0f1b4b165ff91b3c5d04a9473be04cff4b1bcc636edaaa0029696f9b",
+   "source_sha256": "a8d1143d0f1b4b165ff91b3c5d04a9473be04cff4b1bcc636edaaa0029696f9b"
+  },
+  "learn28.py": {
+   "bytes": 14588,
+   "sha256": "c6f3343d955f9af104cc96f382eb66ed759260b5c5ea25e1416bcdfa1ab09c9c",
+   "source_sha256": "c6f3343d955f9af104cc96f382eb66ed759260b5c5ea25e1416bcdfa1ab09c9c"
+  },
+  "livebot.py": {
+   "bytes": 602383,
+   "sha256": "c1075f1b084ea867c17ebfaeb5474985aacd1fa617434003808103e685cb85e3",
+   "source_sha256": "c1075f1b084ea867c17ebfaeb5474985aacd1fa617434003808103e685cb85e3"
+  },
+  "macro.py": {
+   "bytes": 8783,
+   "sha256": "2262ef06789aba53b4d3269de4083b73def1e2954297e54651410f8937fdd77c",
+   "source_sha256": "2262ef06789aba53b4d3269de4083b73def1e2954297e54651410f8937fdd77c"
+  },
+  "magnitude.py": {
+   "bytes": 14891,
+   "sha256": "39e7e98387e30e0bfa60b3b727f0553bfd7cf09143f81fba289c7d9c200bc735",
+   "source_sha256": "39e7e98387e30e0bfa60b3b727f0553bfd7cf09143f81fba289c7d9c200bc735"
+  },
+  "measure.py": {
+   "bytes": 47738,
+   "sha256": "90157aa76a5505200ae2b7d123e8c67cb1429820b94f7a9e765df572f87c592c",
+   "source_sha256": "90157aa76a5505200ae2b7d123e8c67cb1429820b94f7a9e765df572f87c592c"
+  },
+  "minmove.py": {
+   "bytes": 18113,
+   "sha256": "acc2ebd20263c608c6b6fa08e6deda17db99ba53c3f539e4f00dc30d5b228278",
+   "source_sha256": "acc2ebd20263c608c6b6fa08e6deda17db99ba53c3f539e4f00dc30d5b228278"
+  },
+  "policy.py": {
+   "bytes": 44819,
+   "sha256": "c6058c25231ceac94194bc4386540d3c9d5ffa741fe0e4226fc643d754035e4e",
+   "source_sha256": "c6058c25231ceac94194bc4386540d3c9d5ffa741fe0e4226fc643d754035e4e"
+  },
+  "rangemodel.py": {
+   "bytes": 11028,
+   "sha256": "64ef62a1ce6333fdcd9d77b823026b97948770756d3130e2df33fbc09952af76",
+   "source_sha256": "64ef62a1ce6333fdcd9d77b823026b97948770756d3130e2df33fbc09952af76"
+  },
+  "registry.py": {
+   "bytes": 64515,
+   "sha256": "93e217596c2f988fba2e7970b3c68ce2c9121735f72357bde1b47bb28e0407eb",
+   "source_sha256": "93e217596c2f988fba2e7970b3c68ce2c9121735f72357bde1b47bb28e0407eb"
+  },
+  "replayvenue.py": {
+   "bytes": 8708,
+   "sha256": "8087682a6d05cf435378c1186a1c0d6086c83f47f9d965da7b7288faeb64fcf4",
+   "source_sha256": "8087682a6d05cf435378c1186a1c0d6086c83f47f9d965da7b7288faeb64fcf4"
+  },
+  "seqtest.py": {
+   "bytes": 2345,
+   "sha256": "0c2643016a6c4ebe460429774ab53178ae63b41cd9982ed4a93b7359ef18e062",
+   "source_sha256": "0c2643016a6c4ebe460429774ab53178ae63b41cd9982ed4a93b7359ef18e062"
+  },
+  "tf28.py": {
+   "bytes": 18233,
+   "sha256": "a27b32c8573b0962b1229cf946effb4d565816320a74c5a1b1c7f4701d94cd8b",
+   "source_sha256": "a27b32c8573b0962b1229cf946effb4d565816320a74c5a1b1c7f4701d94cd8b"
+  },
+  "tradestate.py": {
+   "bytes": 16157,
+   "sha256": "4683a248b85e6dcc167e98a07d2d8eb8ce505e2a3a84669caf8e9bd170503922",
+   "source_sha256": "4683a248b85e6dcc167e98a07d2d8eb8ce505e2a3a84669caf8e9bd170503922"
+  },
+  "trials.py": {
+   "bytes": 26513,
+   "sha256": "635757986fa0eff897ff6ec4e4ba17d1258311d806f4858ed3f305cd269a7fe5",
+   "source_sha256": "635757986fa0eff897ff6ec4e4ba17d1258311d806f4858ed3f305cd269a7fe5"
+  }
+ },
+ "module_file_reads": {
+  "cexapi": [
+   [
+    31,
+    2,
+    "config.json",
+    "os.path.join(os.environ.get('BOT_HOME') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json')"
+   ]
+  ],
+  "livebot": [
+   [
+    724,
+    1,
+    "guard_curve.json",
+    "os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard_curve.json')"
+   ]
+  ],
+  "policy": [
+   [
+    238,
+    1,
+    "engine.py",
+    "os.path.join(HERE, 'engine.py')"
+   ]
+  ]
+ },
+ "module_relative_file_reads": {
+  "cexapi": [
+   [
+    31,
+    "open(os.path.join(os.environ.get('BOT_HOME') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json'), encoding='utf-8')"
+   ]
+  ],
+  "livebot": [
+   [
+    724,
+    "load_curve(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard_curve.json'))"
+   ]
+  ]
+ },
+ "modules": [
+  "atomicio",
+  "auditlog",
+  "candlex",
+  "cexapi",
+  "consent",
+  "costs",
+  "execlearn",
+  "execmodel",
+  "execution",
+  "harvest",
+  "health",
+  "histfetch",
+  "histstore",
+  "hvgate",
+  "learn28",
+  "livebot",
+  "macro",
+  "magnitude",
+  "measure",
+  "minmove",
+  "policy",
+  "rangemodel",
+  "registry",
+  "replayvenue",
+  "seqtest",
+  "tf28",
+  "tradestate",
+  "trials"
+ ],
+ "not_roots": {
+  "engine": "cited for harvest_params' values (section 7 element 10: cash 500, cap 0.1); the frozen harvest_walk is called directly, as V0.11's b4_core.py did; no V0.12 entry imports app/engine.py"
+ },
+ "notes": [
+  "the snapshot is imported only through lib.snap(): the snapshot folder first on sys.path, app/ removed from it, BOT_HOME refused",
+  "with BOT_HOME unset, cexapi's config.json lookup, registry._home() and trials.PKG resolve to research_V0.12/cache (the snapshot's parent), which holds no config.json and no state; research passes paths explicitly (trials.begin_run root=, registry.r3_remark(row, px))",
+  "module-relative file reads (livebot's guard_curve.json in LiveBot.__init__, policy's engine.py source) are not imports; no V0.12 lib function constructs a LiveBot or reads the policy table",
+  "numba writes its caches of tf28 and candlex into the snapshot's __pycache__ (gitignored); hashes cover the files of the folder itself",
+  "fix1 (L2 fix round of R3): the note above that 'no V0.12 lib function constructs a LiveBot' is no reason to leave guard_curve.json out: P0-F1 replays the shipped bot from the snapshot, and load_curve returns None on a missing file, so the guard would be silently off; the file is now in the snapshot (data_files). policy's engine.py read is listed in data_reads_not_copied with its reason"
+ ],
+ "prereg_sha256": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "reached_through_imports_only": [
+  "atomicio",
+  "auditlog",
+  "cexapi",
+  "consent",
+  "execmodel",
+  "execution",
+  "health",
+  "histfetch",
+  "macro",
+  "policy",
+  "tradestate"
+ ],
+ "roots": {
+  "candlex": "PREREG-2 L2-16 (CMD: candlex.decompose)",
+  "costs": "PREREG-2 L2-16 (the cost model of 2.6)",
+  "execlearn": "DX-EL (execlearn.events_from_v7)",
+  "harvest": "PREREG-2 L2-16 (section 7: harvest.Ladder, EPS, n_allowed)",
+  "histstore": "PREREG-2 L2-16 (2.1: the read-only minute store; TF0.4: histstore.basis)",
+  "hvgate": "PREREG-2 L2-16 (section 7 element 3, L2-23: hvgate.step, size_for)",
+  "learn28": "PREREG-2 L2-16 (DX-LD: the learn28 labels)",
+  "livebot": "PREREG-2 L2-16 (MV0: livebot._swing_levels; 2.12: hv_release_cash; A10, A10b: livebot.Limits)",
+  "magnitude": "lib.rv1_daily and lib.har_benchmark (snap(magnitude); the HAR benchmark of 2.5, TFR)",
+  "measure": "PREREG-2 L2-16 (DX-LD: measure.t_required)",
+  "minmove": "PREREG-2 L2-16 (MV0, MV1: minmove.DECISIONS, thresholds, loosens)",
+  "rangemodel": "PREREG-2 L2-16 (TFB: the R53 band)",
+  "registry": "PREREG-2 L2-16 (L2-22: registry.r3_remark, recheck; 2.9: registry.TESTS, AUTO for the earlier-trial inventory, K13)",
+  "replayvenue": "A10, A10b (L2-3, L2-19; the replay venue of P0-F1)",
+  "seqtest": "PREREG-2 L2-16 (L2.N, L2.F, FW: the sequential tests)",
+  "tf28": "PREREG-2 L2-16 (2.7, L2-20: tf28.resample, merge, group, n_eff, sample_verdict, nests)",
+  "trials": "PREREG-2 L2-16 (2.9, L2-17, L2-18: the register, begin_run, count, dsr)"
+ },
+ "source_commit": "fac90a9837f3150b071358ae8dbf613756a8b36f",
+ "source_modules": [
+  "accounts",
+  "aibrain",
+  "aisuper",
+  "allhz",
+  "alloc",
+  "allocator",
+  "analog",
+  "analog2",
+  "analyst",
+  "arena",
+  "arenadata",
+  "arenax",
+  "atomicio",
+  "attrib",
+  "audit",
+  "auditlog",
+  "authority",
+  "autoresearch",
+  "aware",
+  "barcache",
+  "basepoint",
+  "board",
+  "books",
+  "brain",
+  "brainshadow",
+  "candlex",
+  "carry",
+  "causechain",
+  "cexapi",
+  "checkrun",
+  "coins",
+  "collector",
+  "consensus",
+  "consent",
+  "constants",
+  "costs",
+  "crowd",
+  "decisions",
+  "declines",
+  "diversity",
+  "dvolband",
+  "engine",
+  "errors",
+  "eth",
+  "evaluate",
+  "events",
+  "execlearn",
+  "execmodel",
+  "execution",
+  "expect",
+  "f4",
+  "factory",
+  "fills",
+  "forecasts",
+  "futuremap",
+  "futx",
+  "fwdplan",
+  "gapaudit",
+  "gbm28",
+  "guardian",
+  "harness",
+  "harvest",
+  "health",
+  "histfetch",
+  "histstore",
+  "horizons",
+  "hvgate",
+  "ideas",
+  "instlock",
+  "lab",
+  "labk",
+  "lablive",
+  "learn28",
+  "learner",
+  "learning",
+  "ledgercheck",
+  "lessons",
+  "lineage",
+  "liqmap",
+  "livebot",
+  "liveness",
+  "localbrain",
+  "loop",
+  "loopseed",
+  "macro",
+  "magnitude",
+  "margin",
+  "market",
+  "markouts",
+  "measure",
+  "mergebuf",
+  "minmove",
+  "missed",
+  "mtf",
+  "multi",
+  "news",
+  "obmodel",
+  "opps",
+  "ops",
+  "outbox",
+  "pathmodel",
+  "pathwin",
+  "pit",
+  "planner",
+  "playbook",
+  "policy",
+  "portfolio",
+  "predlog",
+  "r13",
+  "rangemodel",
+  "ready",
+  "recorder",
+  "regime",
+  "registry",
+  "replay",
+  "replayvenue",
+  "requirements",
+  "risk",
+  "ruletest",
+  "scanner",
+  "scen",
+  "scenlive",
+  "scenpaths",
+  "scenrun",
+  "scensim",
+  "scorecard",
+  "selfcheck",
+  "selfcorr",
+  "seqtest",
+  "snapshots",
+  "stamp",
+  "statemachine",
+  "steps",
+  "stress",
+  "superaudit",
+  "surprise",
+  "swing",
+  "swings_live",
+  "targets",
+  "tf28",
+  "tfengine",
+  "tfsim",
+  "tlsfix",
+  "tools",
+  "tradeplan",
+  "tradestate",
+  "trials",
+  "unified",
+  "upgrade",
+  "v7lab",
+  "v8cand",
+  "venueagg",
+  "verify",
+  "viewcache"
+ ],
+ "source_tree": "research_V0.12/cache/app_src_fac90a9: the committed V0.11 stage-1 app tree, exported by the owner's session with git archive (SOURCE.txt)",
+ "source_txt": "commit fac90a9 (V0.11 stage 1, committed and pushed 2026-12-22)\nmade by the owner session with: git archive fac90a9 BTC_Bot_Live/app\n",
+ "source_txt_sha256": "a5ea880b4529f598939e1882765b7ca24453046ceee44dc97170f05bff9673fc",
+ "walk": "import-graph walk from the roots over the Python modules of the source tree: every import statement at any depth (module level, inside functions and classes, inside try/except and if blocks) and importlib.import_module / __import__ with a literal name is an edge when its target is a module of the tree; the closure is copied byte for byte"
+}

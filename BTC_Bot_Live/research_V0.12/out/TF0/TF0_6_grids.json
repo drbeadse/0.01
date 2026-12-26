@@ -1,0 +1,503 @@
+{
+ "offset0": {
+  "1m": {
+   "phase0_vs_stored": {
+    "candles": 7526123,
+    "candles_other": 7526123,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": null
+  },
+  "5m": {
+   "phase0_vs_stored": {
+    "candles": 1505225,
+    "candles_other": 1505225,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 1505225,
+    "candles_other": 1505225,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "10m": {
+   "phase0_vs_stored": {
+    "candles": 752613,
+    "candles_other": 752613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 752613,
+    "candles_other": 752613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "15m": {
+   "phase0_vs_stored": {
+    "candles": 501742,
+    "candles_other": 501742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 501742,
+    "candles_other": 501742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "30m": {
+   "phase0_vs_stored": {
+    "candles": 250871,
+    "candles_other": 250871,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 250871,
+    "candles_other": 250871,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "1h": {
+   "phase0_vs_stored": {
+    "candles": 125436,
+    "candles_other": 125436,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 125436,
+    "candles_other": 125436,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "2h": {
+   "phase0_vs_stored": {
+    "candles": 62718,
+    "candles_other": 62718,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 62718,
+    "candles_other": 62718,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "3h": {
+   "phase0_vs_stored": {
+    "candles": 41812,
+    "candles_other": 41812,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 41812,
+    "candles_other": 41812,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "4h": {
+   "phase0_vs_stored": {
+    "candles": 31359,
+    "candles_other": 31359,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 31359,
+    "candles_other": 31359,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "6h": {
+   "phase0_vs_stored": {
+    "candles": 20906,
+    "candles_other": 20906,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 20906,
+    "candles_other": 20906,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "10h": {
+   "phase0_vs_stored": {
+    "candles": 12544,
+    "candles_other": 12544,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 12544,
+    "candles_other": 12544,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "12h": {
+   "phase0_vs_stored": {
+    "candles": 10453,
+    "candles_other": 10453,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 10453,
+    "candles_other": 10453,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "1d": {
+   "phase0_vs_stored": {
+    "candles": 5227,
+    "candles_other": 5227,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 5227,
+    "candles_other": 5227,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "2d": {
+   "phase0_vs_stored": {
+    "candles": 2613,
+    "candles_other": 2613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 2613,
+    "candles_other": 2613,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "3d": {
+   "phase0_vs_stored": {
+    "candles": 1742,
+    "candles_other": 1742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 1742,
+    "candles_other": 1742,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "1w": {
+   "phase0_vs_stored": {
+    "candles": 747,
+    "candles_other": 747,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 747,
+    "candles_other": 747,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "2w": {
+   "phase0_vs_stored": {
+    "candles": 373,
+    "candles_other": 373,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 373,
+    "candles_other": 373,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "3w": {
+   "phase0_vs_stored": {
+    "candles": 249,
+    "candles_other": 249,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 249,
+    "candles_other": 249,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "1M": {
+   "phase0_vs_stored": {
+    "candles": 172,
+    "candles_other": 172,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 172,
+    "candles_other": 172,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "2M": {
+   "phase0_vs_stored": {
+    "candles": 86,
+    "candles_other": 86,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 86,
+    "candles_other": 86,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "4M": {
+   "phase0_vs_stored": {
+    "candles": 43,
+    "candles_other": 43,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 43,
+    "candles_other": 43,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "6M": {
+   "phase0_vs_stored": {
+    "candles": 28,
+    "candles_other": 28,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 28,
+    "candles_other": 28,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "1Y": {
+   "phase0_vs_stored": {
+    "candles": 14,
+    "candles_other": 14,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 14,
+    "candles_other": 14,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "2Y": {
+   "phase0_vs_stored": {
+    "candles": 7,
+    "candles_other": 7,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 7,
+    "candles_other": 7,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "3Y": {
+   "phase0_vs_stored": {
+    "candles": 5,
+    "candles_other": 5,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 5,
+    "candles_other": 5,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "4Y": {
+   "phase0_vs_stored": {
+    "candles": 4,
+    "candles_other": 4,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 4,
+    "candles_other": 4,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "6Y": {
+   "phase0_vs_stored": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  },
+  "8Y": {
+   "phase0_vs_stored": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   },
+   "frame28_vs_bar_table": {
+    "candles": 2,
+    "candles_other": 2,
+    "equal": true,
+    "fields_bad": [],
+    "max_abs_float": 0.0,
+    "max_abs_int": 0
+   }
+  }
+ },
+ "other_offsets": 119,
+ "other_offsets_bad": {}
+}

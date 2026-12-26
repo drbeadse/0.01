@@ -1,0 +1,46 @@
+{
+ "opened": "2026-12-12 17:43 UTC",
+ "vault_from": "2025-12-12",
+ "bar": 2.17,
+ "vault_until": "2026-12-09",
+ "V1": {
+  "src": "mag_1d",
+  "n": 362,
+  "independent": 362.0,
+  "hit": 0.6713,
+  "base": 0.5331,
+  "edge_pts": 13.81,
+  "t": 5.59,
+  "since": "2025-12-12",
+  "until": "2026-12-08",
+  "passed": true
+ },
+ "V2": {
+  "src": "mag_7d",
+  "n": 356,
+  "independent": 50.9,
+  "hit": 0.6685,
+  "base": 0.5393,
+  "edge_pts": 12.92,
+  "t": 1.95,
+  "since": "2025-12-12",
+  "until": "2026-12-02",
+  "passed": false
+ },
+ "V3": {
+  "src": "crowd_contra",
+  "bar": -3.14,
+  "n": 51,
+  "ic": -0.139,
+  "t": -0.99,
+  "passed": false
+ },
+ "V4": {
+  "what": "V7 בלי ריבית מול V7, בכספת",
+  "n": 362,
+  "t": -26.13,
+  "gap_pts": -1.76,
+  "dd_pct": -22.15,
+  "bench_dd_pct": -21.96
+ }
+}

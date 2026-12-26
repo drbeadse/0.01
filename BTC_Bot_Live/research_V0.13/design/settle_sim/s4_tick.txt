@@ -1,0 +1,8 @@
+gap 1 bp, USDT 0 | inside_peg less today: day scatter 0.14 bp, mean 0.00, under the best price at the start 0% | extra cost of the average drift: today 0.86, inside_peg 0.85
+gap 2 bp, USDT 5 bp | inside_peg less today: day scatter 0.28 bp, mean -0.00, under the best price at the start 4% | extra cost of the average drift: today 0.80, inside_peg 0.81
+gap 2 bp, USDT 10 bp | inside_peg less today: day scatter 0.45 bp, mean -0.02, under the best price at the start 7% | extra cost of the average drift: today 0.80, inside_peg 0.86
+22s
+
+real	0m22.374s
+user	0m8.113s
+sys	0m0.302s

@@ -1,0 +1,96 @@
+{
+ "app_on_sys_path": false,
+ "app_snapshot_sha256_file_sha256": "43702f73cd83bfc140e15f6b824b9587227239b601fbe03ce35c8e990605613e",
+ "closure_equal": true,
+ "commit": "fac90a9837f3150b071358ae8dbf613756a8b36f",
+ "commit_ok": true,
+ "data_files": [
+  "guard_curve.json"
+ ],
+ "data_files_ok": true,
+ "dynamic_unresolved": [
+  [
+   "costs",
+   137,
+   "nested",
+   "dynamic: importlib.import_module(mod)"
+  ]
+ ],
+ "edges_outside": [],
+ "first_build_hash_list_sha256": "025047a0b101c327db84f3f3844cc77b5fc9735a372d632c7673b96a9da63fd8",
+ "fix": "fix1 (L2 fix round of R3)",
+ "hash_files": 30,
+ "hash_mismatch": [],
+ "imported": [
+  "atomicio",
+  "auditlog",
+  "candlex",
+  "cexapi",
+  "consent",
+  "costs",
+  "execlearn",
+  "execmodel",
+  "execution",
+  "harvest",
+  "health",
+  "histfetch",
+  "histstore",
+  "hvgate",
+  "learn28",
+  "livebot",
+  "macro",
+  "magnitude",
+  "measure",
+  "minmove",
+  "policy",
+  "rangemodel",
+  "registry",
+  "replayvenue",
+  "seqtest",
+  "tf28",
+  "tradestate",
+  "trials"
+ ],
+ "imported_outside_snapshot": [],
+ "missing_roots": [],
+ "module_folder_reads": [
+  [
+   "livebot",
+   "guard_curve.json"
+  ],
+  [
+   "policy",
+   "engine.py"
+  ]
+ ],
+ "module_folder_reads_unresolved": [],
+ "ok": true,
+ "prereg_id": "research_V0.12/PREREG.md#L2.1@4d7e2684a6d5be2b",
+ "py_files_are_modules": true,
+ "snap_literals": [
+  "cexapi",
+  "harvest",
+  "histstore",
+  "hvgate",
+  "livebot",
+  "magnitude",
+  "registry",
+  "replayvenue",
+  "tf28",
+  "trials"
+ ],
+ "snap_literals_outside": [],
+ "source_checked_against": "cache/app_src_fac90a9 (the exported source tree)",
+ "source_copy_ok": true,
+ "source_tree_present": true,
+ "utc": "2026-12-22T12:31:47Z",
+ "walk_reproduced_from_source": true,
+ "without_source_tree": {
+  "data_files_ok": true,
+  "ok": true,
+  "source_checked_against": "PROVENANCE.json's record of the source tree (cache/app_src_fac90a9 is gitignored and absent here; SOURCE.txt's command recreates it)",
+  "source_copy_ok": true,
+  "source_tree_present": false,
+  "walk_reproduced_from_source": true
+ }
+}

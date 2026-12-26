@@ -1,0 +1,252 @@
+{
+ "verdict": "agrees",
+ "compared": [
+  {
+   "what": "Inputs: sigma-hat, engine closes, 00:00 closes, T20",
+   "published": "lib forecast; T20 differs on 12 days between the two closes; 435 days with a measured spread; 149,329 minutes without a trade since 2017",
+   "mine": "own rebuild from the minutes (5-minute variance, EWMA, HAR regression): same sigma-hat to 1e-14, same closes, 12 days, 435 days, 149,329 minutes",
+   "note": "sigma-hat was rebuilt, not only taken from lib"
+  },
+  {
+   "what": "CMQ-4h gain; S1i; S2",
+   "published": "+0.2684%; +0.4606%; +0.0764%",
+   "mine": "+0.2684%; +0.4606%; +0.0764%",
+   "note": "equal to 9 digits"
+  },
+  {
+   "what": "CMQ-12h gain; S1i; S2",
+   "published": "+0.3667%; +0.6937%; +0.0359%",
+   "mine": "+0.3667%; +0.6937%; +0.0359%",
+   "note": "equal to 9 digits"
+  },
+  {
+   "what": "CMQ fixed-b t, 4h; 12h",
+   "published": "1.5757; 1.4582",
+   "mine": "1.5757; 1.4582"
+  },
+  {
+   "what": "CMQ 90% interval of the gain, 4h; 12h",
+   "published": "-0.046% to +0.583%; -0.098% to +0.832%",
+   "mine": "-0.046% to +0.583%; -0.099% to +0.832%",
+   "note": "own simulated critical value 1.845 against 1.842"
+  },
+  {
+   "what": "CMQ bootstrap p, 4h; 12h; Holm",
+   "published": "0.0160; 0.0226; Holm 0.0320 for both",
+   "mine": "0.0136; 0.0202; Holm 0.0272 for both",
+   "note": "own block bootstrap, 5,000 draws, L2 block length as given; the gap is the random error of 5,000 draws"
+  },
+  {
+   "what": "CMQ phases with the right sign and lowest phase t, 4h; 12h",
+   "published": "4 of 4, 1.547; 12 of 12, 1.065",
+   "mine": "4 of 4, 1.547; 12 of 12, 1.065"
+  },
+  {
+   "what": "CMQ hurdle of 2%",
+   "published": "not met by either arm",
+   "mine": "not met: the gains are 0.27% and 0.37%, and the upper ends of the 90% intervals are 0.58% and 0.83%"
+  },
+  {
+   "what": "CMQ gain and standard error per year 2018 to 2025, both arms",
+   "published": "CMQ_windows.csv",
+   "mine": "all equal to 9 digits (88 values)"
+  },
+  {
+   "what": "CMQ on the 00:00 closes: gain, S1i, S2, t, Holm p",
+   "published": "4h 0.2635%, 0.4584%, 0.0689%, 1.554; 12h 0.3601%, 0.6927%, 0.0239%, 1.453; Holm p 0.033",
+   "mine": "4h 0.2635%, 0.4584%, 0.0689%, 1.554; 12h 0.3601%, 0.6927%, 0.0239%, 1.453; Holm p 0.031"
+  },
+  {
+   "what": "CMR-4h R-up: mean, SE, 90% interval, S1i, S2, t",
+   "published": "+0.000594, 0.009656, -0.0172 to +0.0184, -0.0108, +0.0147, -0.062",
+   "mine": "+0.000594, 0.009656, -0.0172 to +0.0184, -0.0108, +0.0147, -0.062",
+   "note": "predicted sign: negative; t is on the claimed side"
+  },
+  {
+   "what": "CMR-4h F-down: mean, SE, 90% interval, S1i, S2, t",
+   "published": "-0.001243, 0.012552, -0.0244 to +0.0219, +0.0071, -0.0129, -0.099",
+   "mine": "-0.001243, 0.012552, -0.0244 to +0.0219, +0.0071, -0.0129, -0.099",
+   "note": "predicted sign: positive. With exact touches of the level counted the mean is -0.001252"
+  },
+  {
+   "what": "CMR-1h R-up: mean, SE, 90% interval, S1i, S2, t",
+   "published": "-0.005506, 0.007736, -0.0198 to +0.0087, -0.0186, +0.0153, +0.712",
+   "mine": "-0.005506, 0.007736, -0.0198 to +0.0088, -0.0186, +0.0153, +0.712"
+  },
+  {
+   "what": "CMR-1h F-down: mean, SE, 90% interval, S1i, S2, t",
+   "published": "+0.017467, 0.011668, -0.0040 to +0.0390, +0.0323, -0.0099, +1.497",
+   "mine": "+0.017467, 0.011668, -0.0041 to +0.0390, +0.0323, -0.0099, +1.497",
+   "note": "with exact touches counted the mean is +0.017471"
+  },
+  {
+   "what": "CMR basis points on the claimed side: 4h R-up, 4h F-down, 1h R-up, 1h F-down",
+   "published": "-0.05, -0.95, +0.33, +0.95",
+   "mine": "-0.05, -0.95, +0.33, +0.95"
+  },
+  {
+   "what": "CMR cost floor with the measured half-spread, same order",
+   "published": "8.08, 8.09, 8.16, 8.17 bp",
+   "mine": "8.08, 8.09, 8.16, 8.17 bp"
+  },
+  {
+   "what": "CMR cost floor with 2.2 bp throughout",
+   "published": "8.4 bp",
+   "mine": "8.4 bp"
+  },
+  {
+   "what": "CMR events, same order",
+   "published": "17,849; 19,693; 112,123; 117,426",
+   "mine": "17,849; 19,693; 112,123; 117,426"
+  },
+  {
+   "what": "CMR events without an entry, S1i / S2, same order",
+   "published": "28/18; 30/20; 1,153/965; 1,400/1,065",
+   "mine": "28/18; 30/20; 1,153/965; 1,400/1,065",
+   "note": "1,401 for 1h F-down in S1i when exact touches are counted"
+  },
+  {
+   "what": "CMR events without a control, S1i and S2, all arms",
+   "published": "0",
+   "mine": "0"
+  },
+  {
+   "what": "CMR-4h bootstrap p, R-up; F-down; Holm",
+   "published": "0.512; 0.521; 1.0 and 1.0",
+   "mine": "0.502; 0.535; 1.0 and 1.0"
+  },
+  {
+   "what": "CMR phases with the predicted sign, 4h R-up, 4h F-down, 1h R-up, 1h F-down",
+   "published": "2 of 4, 2 of 4, 6 of 12, 11 of 12",
+   "mine": "2 of 4, 2 of 4, 6 of 12, 11 of 12",
+   "note": "all 48 phase means and t values of CM_phases.csv are equal"
+  },
+  {
+   "what": "CMR per window and year: mean, SE, events, days, bp, dropped",
+   "published": "CMR_windows.csv",
+   "mine": "all equal to 9 digits (308 values)"
+  },
+  {
+   "what": "CMR on the 00:00 closes: 4h R-up, 4h F-down, 1h R-up, 1h F-down",
+   "published": "-0.00009, -0.00176, -0.00555, +0.01673",
+   "mine": "-0.00009, -0.00176, -0.00555, +0.01673",
+   "note": "event numbers and standard errors equal too"
+  },
+  {
+   "what": "CMR with the entry one minute earlier, same order",
+   "published": "+0.0010, +0.0071, -0.0009, +0.0270",
+   "mine": "+0.0010, +0.0071, -0.0009, +0.0270"
+  },
+  {
+   "what": "CMR registered daily average, same order",
+   "published": "-0.0557, +0.0660, -0.0632, +0.0905",
+   "mine": "-0.0557, +0.0660, -0.0632, +0.0905"
+  },
+  {
+   "what": "CMR shuffled minutes, screen span, same order",
+   "published": "-0.123, +0.085, -0.154, +0.106 (200 shuffles)",
+   "mine": "-0.121, +0.083, -0.155, +0.105 (20 own shuffles)",
+   "note": "same sign and size; every one of my shuffles lies beyond the real value on the claimed side"
+  },
+  {
+   "what": "Episodes of T20 in S1i up/down, S2 up/down; mean length",
+   "published": "64/65, 79/80; 10.10 days",
+   "mine": "64/65, 79/80; 10.10 days"
+  },
+  {
+   "what": "CMQ readouts under T12: 1d; 1w",
+   "published": "+0.51% (-0.33% to +1.34%); +1.10%",
+   "mine": "+0.51% (-0.33% to +1.34%); +1.10%",
+   "note": "the interval of 1w was not recomputed"
+  },
+  {
+   "what": "CMD-R1d R-up; F-down: mean and 90% interval",
+   "published": "+0.0473 (-0.0013 to +0.0960); -0.0603 (-0.1143 to -0.0062)",
+   "mine": "+0.0473 (-0.0014 to +0.0961); -0.0603 (-0.1144 to -0.0061)"
+  },
+  {
+   "what": "CMD-R1d number of episodes, R-up; F-down",
+   "published": "41; 44",
+   "mine": "24; 25",
+   "note": "see differences"
+  },
+  {
+   "what": "CMD-Q1 rates, real / shuffled: 1h R-up, 1h F-down, 4h R-up, 4h F-down",
+   "published": "28.9/32.5, 27.2/28.4, 54.4/60.8, 53.8/56.9%",
+   "mine": "28.9/32.5, 27.2/28.4, 54.4/60.7, 53.8/56.9%",
+   "note": "rates only, no intervals"
+  },
+  {
+   "what": "Binance check: CMQ-4h, CMQ-12h, 1h R-up, 1h F-down, 4h R-up, 4h F-down",
+   "published": "0.000346, 0.000539, -0.0147, +0.0275, -0.0058, +0.0031",
+   "mine": "0.000346, 0.000539, -0.0147, +0.0275, -0.0058, +0.0031"
+  }
+ ],
+ "differences": [
+  {
+   "what": "CMD-R1d prints 41 and 44 episodes. The state T12 has 24 down and 25 up episodes, as the lines of CMD-Q1 for the same pair say.",
+   "cause": "The count takes the UTC day of the event, not the day of the candle. A candle that starts on the last day of an episode can have its event on the next day, which already belongs to the other state. So 17 and 19 episodes of the other state are counted too. Only 0.26% of the events are concerned. The means are right; the episode-cluster interval beside them in CMD_R1d.csv is slightly affected.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "CMQ p-values: 0.0136 and 0.0202 (mine) against 0.0160 and 0.0226. Holm 0.027 against 0.032.",
+   "cause": "Different random draws of the block bootstrap. The gap is about one standard error of the difference. Both are below 5%.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "Ends of the 90% intervals differ from the third digit on.",
+   "cause": "My own simulated critical value is 1.845; the stored table has 1.842.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "CMR-1h F-down +0.017471 instead of +0.017467; CMR-4h F-down -0.001252 instead of -0.001243; one more dropped event at 1h.",
+   "cause": "I count a low that lies exactly on the -0.5% level. The batch compares logarithms and misses some exact touches. This is named in the decisions. With the batch's comparison my numbers equal the batch's to 9 digits. The R-up arms do not change.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "CMQ dispersion differs in the fifth or sixth digit.",
+   "cause": "The batch keeps the few candles that cross the end of a window in this one number. I leave them out. The gain and the tests leave them out in both calculations.",
+   "moves_a_conclusion": false
+  }
+ ],
+ "answers": [
+  {
+   "question": "1. Do the outcomes of the four tested arms follow from the numbers by the registered rules? Name the part or parts that decide.",
+   "answer": "Yes, all four fails follow. CMQ-4h and CMQ-12h: the hurdle decides. The rule asks for a gain of at least 2%; the gains are 0.27% and 0.37%, and even the upper ends of the 90% intervals (0.58% and 0.83%) are below 2%. The other parts that I can check are met: Holm at 5%, a positive gain in S1i and S2, all phases, the neighbour, at least 64 episodes. The S3 part that the batch also names is its own; I did not check it, and the fail stands without it. The 00:00 closes give the same fail. CMR-4h R-up and F-down: all seven parts that the batch names fail, and each one alone is enough. Holm p is 1.0. The t is -0.06 and -0.10 against a bar of 10.10. S1i has the predicted sign, S2 has the opposite one. Only 2 of 4 phases have the predicted sign, and one R-up phase has t -2.25 against it. The size is about 0.001 against 0.10 sigma_rem. The basis points are zero or below, against floors of 8.1 and 8.4. The high seen bar is not what causes the fail: 3.8 or 1.645 would give the same outcome. One caution on CMQ. \"Holm passed\" rests on the block bootstrap with a block of 27 days. The fixed-b standard error, from which the printed interval and t come, is about 1.5 times larger; with it the one-sided p would be about 0.08 and 0.09, and the interval contains zero. The registered rule uses the bootstrap for Holm, so the batch is right, but the evidence is weaker than \"p 0.03\" sounds. The reason is that 79% (4h) and 83% (12h) of the whole gain lie in one year, 2018."
+  },
+  {
+   "question": "2. Which of the results carry over to the bot at all: is any effect larger than the cost of trading it at 0% maker plus 2 basis points and the measured half-spread, and is any of them only a restatement of volatility?",
+   "answer": "No result carries over as something to trade. The cost of a buy and a sale is 8.1 to 8.2 bp (8.4 with 2.2 bp throughout). The largest effect of the four CMR arms is about 1 bp (1h, the dip in an up state). The favourable ends of the 90% intervals in basis points, by my calculation, are 1.2 (1h R-up), 2.2 (1h F-down), 2.5 (4h R-up) and 1.7 (4h F-down). All are below the cost of one side alone, about 4.1 bp. They are also below about 6 bp, the floor on the days where the CEX.IO spread was really measured. The 1d readouts CMD-R1d are larger in basis points than the cost, but on the side against the prediction, from 24 and 25 episodes and without a test, so nothing may be built on them. The two R-up arms are of little use to a spot bot in any case, because it cannot sell short. What does carry over is a negative finding: after a 0.5% dip in a 20-day up state, the rest of the 1h or 4h candle does no better than any other minute of that state. An effect of 0.10 sigma_rem in the predicted direction lies outside all four intervals. This says nothing about the harvest ladder, which has other exits; batch HV measures that. CMQ is a forecast of size, not of direction, and most of its small gain looks like a repair of the volatility scale. I looked at this only to answer the question; it is not a registered number. In 2017 the depths were large against sigma-hat, and from 2018 on they were smaller; the source of sigma-hat also changes at the end of 2017. The quantiles trained on 2017 were therefore too wide, and those of the down state were less wide. The gain comes from days in a down state only. On days in an up state (falls inside a rise, the case of dip buying) the forecast with the state was on average worse than the one without it, in 2018 and after. So yes, CMQ is mostly a restatement of the level of volatility. CMR is scaled by volatility and measured against a control, so it is not a restatement; it is simply about zero. The CMD-Q1 rates mostly follow the level of volatility and carry no rule."
+  },
+  {
+   "question": "3. Is any sentence of the results text wrong or misleading for an owner who reads it once?",
+   "answer": "Yes; the list is under wording_faults. One printed number is wrong: the 41 and 44 episodes of CMD-R1d should be 24 and 25. No verdict is wrong. The most misleading places are the CMQ fail sentence beside \"the Holm test itself was passed\", the shuffled-minute line, \"data defect flagged\", and \"floors measured\". The batch wrote no text file with results, and RESULTS.md has no CM section yet. I read the printed lines of the real run in cm_real_run.log as the results text."
+  }
+ ],
+ "wording_faults": [
+  "CMD-R1d: \"41 episodes\" and \"44 episodes\" are wrong. There are 24 down and 25 up episodes of T12, as the CMD-Q1 P3 lines say. The same wrong count stands in CMD_R1d.csv.",
+  "CMQ: \"the trend state adds nothing to sigma-hat ... (the Holm test itself was passed)\" contradicts itself for an owner. Better: \"The trend state makes the forecast error 0.3% to 0.4% smaller. The rule asked for 2%. That is too little to use.\"",
+  "CMQ: \"Holm p 0.0320\" stands beside a 90% interval that contains zero, without an explanation. Say that the two use different standard errors, and that about four fifths of the gain come from 2018 alone; after that the yearly gains are between -0.2% and +0.5%.",
+  "CMQ: \"Gain +0.27%\" does not say of what. An owner may read it as money. Say \"smaller forecast error\".",
+  "CMR: \"on shuffled minutes -0.1543 ... 200 of 200 permutations are as far on the claimed side\" sounds like support for the effect or like a broken test. It means that prices resumed the trend less in the real order than in a random order. The shuffled value is also not a zero line: when neighbouring minutes partly cancel each other, a shuffled candle has to come back more often. In a synthetic random walk with minute noise the real order gives 0 and the shuffled one a large value of this sign. That this is the cause in the real data is likely, not measured.",
+  "BATCHES_OWNER_SESSION.md and decision 24 say that a shuffled value as large as the real one shows that the result is contained in the size of the candle's net move. That sentence does not fit here: the real value is about zero and the shuffled one is far from it. Do not copy it into the results.",
+  "Binance check: \"data defect flagged\" for the two 4h arms is misleading. All four values are within one standard error of zero, so their signs are chance. The two venues differ by less than one standard error. It is the registered label, but nothing points to a defect in the data.",
+  "CMR: \"floors 8.2 measured\" is misleading. Only 10% to 13% of the events lie on days with a measured CEX.IO spread (435 days). All others use the assumed 2.2 bp. On the measured days the half-spread is about 1.0 bp and the floor would be about 6 bp. The conclusion does not change. The column half_spread_bp has the same fault.",
+  "CMR-1h: \"below the power gate\" and \"power at 0.15 sigma_rem 0.0175\" sound as if there were too few data. The number comes from synthetic worlds and a bar of 10.10. The real standard errors are 0.008 and 0.012, so an effect of 0.15 would be 13 to 19 standard errors. The interval itself rules out an effect of 0.10. Say that.",
+  "CMR: \"registered daily average -0.0632 (without an effect it is -0.037 ...)\" invites the reading that the rest is a real effect. Say that this average leans to that side even without an effect, which is why the event-weighted mean replaced it before the run.",
+  "CMD-R1d F-down: the interval lies wholly on the side against the prediction. A line should say that this is descriptive, with few episodes, two arms and no test, so that nobody reads it as \"dips in a weekly rise keep falling\".",
+  "CM_phases.csv: the R-up rows carry the turned sign (positive = predicted side) without saying so. CMR.csv prints the same arms with the plain sign. A reader who puts the two side by side reads R-up the wrong way round.",
+  "CMD-Q3: \"reached 35.9% in down states and 32.4% in up states, less shuffled minutes, down less up -0.0030\" reads as if the two rates already had the shuffled rate taken off. They are raw rates. Only the last number is the difference.",
+  "The whole text is written for a specialist: \"sigma_rem\", \"N 113 is printed only\", \"size factors 1.000 on PW\", \"discount 3.680\". An owner needs one plain sentence per arm before these lines."
+ ],
+ "not_checked": [
+  "Every S3 number and the S3 part of each rule. My inputs end at 23:59 UTC on 2025-12-08. I saw the S3 numbers while reading the files, did not use them, and do not repeat them.",
+  "L2's bars, power figures, size factors and block lengths (taken as given), the seen bar of 10.10 and N.",
+  "CMD-Q3, the census CMD-C, the two-barrier rates, the 1d shuffles, the intervals of CMD-Q1, StepM, PBO, the discount, and the cluster intervals of CMD-R1d.",
+  "The shuffled values were checked with 20 own shuffles per frame, not 200, and for 1h and 4h only.",
+  "That minute returns partly cancel each other in the real data (the likely cause of the large shuffled values) was shown on synthetic data only.",
+  "I wrote my own code and did not run own.py or own2.py on real data. I read both, and the batch's kernels too, so my reading of open places is not blind to theirs. The control is updated once a day and ends two days back, as in L2 and in the batch.",
+  "To disclose: for about two minutes three of my processes ran at once instead of two (a small check beside the two shuffle runs), at low priority and well below the memory limit.",
+  "To disclose: opening the minute store with lib's read-only loader renewed the time stamp of SQLite's side file data/hist/btc.sqlite-shm. The database file itself did not change, and I changed no other file under the repository."
+ ]
+}

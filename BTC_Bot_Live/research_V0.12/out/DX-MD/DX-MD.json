@@ -1,0 +1,356 @@
+{
+ "windows": {
+  "S1i and S2": [
+   "2018-01-01",
+   "2025-12-08"
+  ],
+  "S1i": [
+   "2018-01-01",
+   "2021-12-31"
+  ],
+  "S2": [
+   "2022-01-01",
+   "2025-12-08"
+  ]
+ },
+ "cost_bp_both_sides": 4.0,
+ "permutations": 200,
+ "terciles_of_sigma_hat": [
+  0.02635105626,
+  0.03727307002
+ ],
+ "days_with_a_measured_half_spread": 435,
+ "first_day_of_the_har_forecast": "2017-12-31",
+ "frames": {
+  "5m": {
+   "minutes": 5,
+   "candles": 4174552,
+   "independent_candles": {
+    "S1i and S2": 834912.0,
+    "S1i": 420768.0,
+    "S2": 414144.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 102.1605958,
+    "S1i": 65.42905271,
+    "S2": 63.1739414
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "10m": {
+   "minutes": 10,
+   "candles": 834910,
+   "independent_candles": {
+    "S1i and S2": 417456.0,
+    "S1i": 210384.0,
+    "S2": 207072.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 104.0595421,
+    "S1i": 66.21751052,
+    "S2": 64.8761063
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "15m": {
+   "minutes": 15,
+   "candles": 834908,
+   "independent_candles": {
+    "S1i and S2": 278304.0,
+    "S1i": 140256.0,
+    "S2": 138048.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 104.713794,
+    "S1i": 66.56327178,
+    "S2": 65.63055616
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "30m": {
+   "minutes": 30,
+   "candles": 834902,
+   "independent_candles": {
+    "S1i and S2": 139152.0,
+    "S1i": 70128.0,
+    "S2": 69024.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 104.9748473,
+    "S1i": 66.67701281,
+    "S2": 66.2428195
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "1h": {
+   "minutes": 60,
+   "candles": 834890,
+   "independent_candles": {
+    "S1i and S2": 69576.0,
+    "S1i": 35064.0,
+    "S2": 34512.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 104.635357,
+    "S1i": 66.87742189,
+    "S2": 66.34080146
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "2h": {
+   "minutes": 120,
+   "candles": 69574,
+   "independent_candles": {
+    "S1i and S2": 34788.0,
+    "S1i": 17532.0,
+    "S2": 17256.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 105.4871745,
+    "S1i": 67.49948782,
+    "S2": 65.7611415
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "3h": {
+   "minutes": 180,
+   "candles": 69572,
+   "independent_candles": {
+    "S1i and S2": 23192.0,
+    "S1i": 11688.0,
+    "S2": 11504.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 105.4924679,
+    "S1i": 67.40613191,
+    "S2": 65.64492624
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "4h": {
+   "minutes": 240,
+   "candles": 69570,
+   "independent_candles": {
+    "S1i and S2": 17394.0,
+    "S1i": 8766.0,
+    "S2": 8628.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 105.6573419,
+    "S1i": 67.16774791,
+    "S2": 66.04994689
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "6h": {
+   "minutes": 360,
+   "candles": 69566,
+   "independent_candles": {
+    "S1i and S2": 11596.0,
+    "S1i": 5844.0,
+    "S2": 5752.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 105.7296018,
+    "S1i": 66.39013791,
+    "S2": 66.32349247
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "10h": {
+   "minutes": 600,
+   "candles": 69558,
+   "independent_candles": {
+    "S1i and S2": 6957.6,
+    "S1i": 3506.4,
+    "S2": 3451.2
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 105.367595,
+    "S1i": 65.48078897,
+    "S2": 66.28935244
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "12h": {
+   "minutes": 720,
+   "candles": 69554,
+   "independent_candles": {
+    "S1i and S2": 5798.0,
+    "S1i": 2922.0,
+    "S2": 2876.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 105.1214539,
+    "S1i": 65.05614428,
+    "S2": 66.17048177
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "1d": {
+   "minutes": 1440,
+   "candles": 69530,
+   "independent_candles": {
+    "S1i and S2": 2899.0,
+    "S1i": 1461.0,
+    "S2": 1438.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 103.2230321,
+    "S1i": 63.32197028,
+    "S2": 64.94869527
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "2d": {
+   "minutes": 2880,
+   "candles": 2897,
+   "independent_candles": {
+    "S1i and S2": 1449.5,
+    "S1i": 730.5,
+    "S2": 719.0
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 10.0,
+    "S1i": 10.0,
+    "S2": 10.0
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "3d": {
+   "minutes": 4320,
+   "candles": 2895,
+   "independent_candles": {
+    "S1i and S2": 966.3333333,
+    "S1i": 487.0,
+    "S2": 479.3333333
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 10.0,
+    "S1i": 10.0,
+    "S2": 10.0
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  },
+  "1w": {
+   "minutes": 10080,
+   "candles": 2887,
+   "independent_candles": {
+    "S1i and S2": 414.1428571,
+    "S1i": 208.7142857,
+    "S2": 205.4285714
+   },
+   "sample": {
+    "S1i and S2": "measured",
+    "S1i": "measured",
+    "S2": "measured"
+   },
+   "mean_block_days": {
+    "S1i and S2": 14.0,
+    "S1i": 14.0,
+    "S2": 14.84890543
+   },
+   "trade_through_bp": 1.0,
+   "label": "",
+   "order_left_out": false
+  }
+ }
+}

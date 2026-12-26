@@ -1,0 +1,10 @@
+arm,window,floor,lots,share_of_lots,days,share_of_days
+DX-HV other settings,S1i,0.003,252,0.0,1461,0.0
+DX-HV other settings,S1i,0.005,252,0.0,1461,0.0
+DX-HV other settings,S1i,0.008,252,0.0,1461,0.0
+DX-HV other settings,S2,0.003,277,0.0,1438,0.0
+DX-HV other settings,S2,0.005,277,0.0,1438,0.0
+DX-HV other settings,S2,0.008,277,0.0,1438,0.0
+DX-HV other settings,S1i+S2,0.003,529,0.0,2899,0.0
+DX-HV other settings,S1i+S2,0.005,529,0.0,2899,0.0
+DX-HV other settings,S1i+S2,0.008,529,0.0,2899,0.0

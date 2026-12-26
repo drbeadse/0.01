@@ -1,0 +1,41 @@
+13:18:20 D7 run start; PREREG 2b8d6648194dc2bf
+13:18:20 registered {'D7.1': '7964ed7fd06858bb', 'D7.1-ref': '5b25ee244707ad79', 'D7.2': '3f1f1da7a0942e22', 'D7.2-ref': '6032d059da28344f', 'D7.3': '50e63399b7086676', 'D7.4': '5fecefc6843ac488', 'D7.4-ref': '5d0826c92bc2a457'}
+13:18:20 vault_open counted (D7.1 S3 quotes, D7.2 full-2025 rank and D7.4 2025 windows read S3; kill-only and descriptive)
+13:18:25 D7.3 done 5 s
+13:18:26 D7.2 done 7 s
+13:23:02 D7.1 done 282 s
+13:23:11 D7.4 window 2018-01-01 done
+13:23:17 D7.4 window 2018-04-01 done
+13:23:23 D7.4 window 2018-07-01 done
+13:23:29 D7.4 window 2018-10-01 done
+13:23:35 D7.4 window 2019-01-01 done
+13:23:41 D7.4 window 2019-04-01 done
+13:23:47 D7.4 window 2019-07-01 done
+13:23:53 D7.4 window 2019-10-01 done
+13:23:58 D7.4 window 2020-01-01 done
+13:24:05 D7.4 window 2020-04-01 done
+13:24:10 D7.4 window 2020-07-01 done
+13:24:15 D7.4 window 2020-10-01 done
+13:24:21 D7.4 window 2021-01-01 done
+13:24:26 D7.4 window 2021-04-01 done
+13:24:31 D7.4 window 2021-07-01 done
+13:24:37 D7.4 window 2021-10-01 done
+13:24:43 D7.4 window 2022-01-01 done
+13:24:49 D7.4 window 2022-04-01 done
+13:24:57 D7.4 window 2022-07-01 done
+13:25:04 D7.4 window 2022-10-01 done
+13:25:12 D7.4 window 2023-01-01 done
+13:25:19 D7.4 window 2023-04-01 done
+13:25:27 D7.4 window 2023-07-01 done
+13:25:35 D7.4 window 2023-10-01 done
+13:25:42 D7.4 window 2024-01-01 done
+13:25:47 D7.4 window 2024-04-01 done
+13:25:54 D7.4 window 2024-07-01 done
+13:26:00 D7.4 window 2024-10-01 done
+13:26:06 D7.4 window 2025-01-01 done
+13:26:13 D7.4 window 2025-04-01 done
+13:26:19 D7.4 window 2025-07-01 done
+13:26:25 D7.4 window 2025-10-01 done
+13:26:25 D7.4 done 485 s
+13:26:25 D7 done 485 s
+00:58:12 fix round 1 (2026-12-22): documentation only (7 minor verifier findings); no computation rerun, no trial added; RESULTS_D7.md re-rendered by b_D7_report.py 49cd30da7ae9; PREREG 2b8d6648194dc2bf unchanged

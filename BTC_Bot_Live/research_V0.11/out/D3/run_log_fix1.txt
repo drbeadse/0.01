@@ -1,0 +1,5 @@
+12:54:42 D3 fix round 1 start; PREREG 2b8d6648194dc2bf ; b_D3.py 8b9cd54ee0a5
+12:54:42 registered {'D3.4-cusum': '42d980177a2f41b2', 'D3.4-ecusum': '227152634a0f399b'}
+12:54:45 staleness corrected {'lib_stale_max': 0.0, 'corrected_max': 322.0, 'corrected_share_ge15': 0.008863053128034402, 'corrected_share_ge1': 0.16605111665973088}
+12:55:29 D3.4 rerun done 47 s
+12:55:29 D3 fix round 1 done 47 s

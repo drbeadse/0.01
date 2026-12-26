@@ -1,0 +1,92 @@
+{
+ "composition": {
+  "primary": 651,
+  "parts": {
+   "openings before V0.11 (D6.3: 9.9.24 28, V0.03 2, V0.05 37, V0.06 11, 9.9.24 28, V0.03 2 and V0.05 37 uncounted repeats)": 145,
+   "V0.11's trials (PREREG-2 A-1: 478 trials run by V0.11; nearly every V0.11 batch opened the vault, 29 openings, so each trial counts once)": 478,
+   "L2's S3-reading identity checks (A1, A10, A2, A2b, A3, A3b, A3c, A5, L2-2b-D3counts, L2-7d-S3; and L2-1 (d), D-V12-L2-1 item 6)": 11,
+   "V0.12's in-sample arms, whose S3 sign is read once each": 17
+  },
+  "list": [
+   145,
+   202,
+   651,
+   1000
+  ],
+  "sensitivity": {
+   "145": "V0.11's K",
+   "202": "each of V0.11's 29 openings counted as one test",
+   "1000": "a round upper value: reruns and readouts of V0.11 counted as well"
+  }
+ },
+ "method": "D6.3: the null 95th percentile of the best annualized Sharpe ratio (= the best iid t on 365 days) and of the best Newey-West (10 lags) t of K correlated driftless daily series, the largest over the three correlations",
+ "by_K": {
+  "145": {
+   "best_sr_or_t_q95": {
+    "rho 0.3": 3.305894852,
+    "rho 0.6": 3.033416283,
+    "rho 0.9": 2.435660291
+   },
+   "best_nw10_t_q95": {
+    "rho 0.3": 3.458089769,
+    "rho 0.6": 3.158991921,
+    "rho 0.9": 2.535990536
+   },
+   "discount_t": 3.305894852,
+   "discount_nw10_t": 3.458089769
+  },
+  "202": {
+   "best_sr_or_t_q95": {
+    "rho 0.3": 3.404429448,
+    "rho 0.6": 3.117368531,
+    "rho 0.9": 2.47974056
+   },
+   "best_nw10_t_q95": {
+    "rho 0.3": 3.55918982,
+    "rho 0.6": 3.24220916,
+    "rho 0.9": 2.565565491
+   },
+   "discount_t": 3.404429448,
+   "discount_nw10_t": 3.55918982
+  },
+  "651": {
+   "best_sr_or_t_q95": {
+    "rho 0.3": 3.679949248,
+    "rho 0.6": 3.351917684,
+    "rho 0.9": 2.607006347
+   },
+   "best_nw10_t_q95": {
+    "rho 0.3": 3.863568473,
+    "rho 0.6": 3.503109252,
+    "rho 0.9": 2.702522349
+   },
+   "discount_t": 3.679949248,
+   "discount_nw10_t": 3.863568473
+  },
+  "1000": {
+   "best_sr_or_t_q95": {
+    "rho 0.3": 3.780327618,
+    "rho 0.6": 3.421848464,
+    "rho 0.9": 2.641700971
+   },
+   "best_nw10_t_q95": {
+    "rho 0.3": 3.985528934,
+    "rho 0.6": 3.589808738,
+    "rho 0.9": 2.743871439
+   },
+   "discount_t": 3.780327618,
+   "discount_nw10_t": 3.985528934
+  }
+ },
+ "runs_per_rho": 10000,
+ "primary_K": 651,
+ "v011_values": "V0.11: 2.594 at K 145, 2.492 at K 78, Newey-West 2.935 (K 145)",
+ "null_series": "V0.11's D6.3 drew its null years from published pairs of real daily series. Section 3 of PREREG-2 allows only parametric worlds in L2.C, so the null years here are PW's: its daily volatility path, common to the K series, times correlated normal shocks. The method is unchanged (K series with the same common factor, the largest value over the three correlations; V0.11 also took the largest over its three pairs); the series is not, so the value at K = 145 differs from V0.11's 2.594 because of the series, not of K",
+ "the_series_and_the_larger_K_apart": {
+  "v011_series_at_K_145": 2.594,
+  "pw_series_at_K_145": 3.305894852,
+  "pw_series_at_the_primary_K": 3.679949248,
+  "effect_of_the_series": 0.7118948517,
+  "effect_of_the_larger_K": 0.3740543962
+ }
+}

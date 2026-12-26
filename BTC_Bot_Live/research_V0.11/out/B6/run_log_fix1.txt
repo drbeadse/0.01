@@ -1,0 +1,14 @@
+08:50:53 [fix1] fix round 1 start; PREREG 2b8d6648194dc2bf
+08:50:53 [fix1] registered fix-round trial 051b4a7a91d1b1f6 infra 3c55c271381fa684
+08:50:56 [fix1] series built; switch date 2017-12-31
+08:50:56 [fix1] engine runs 348
+08:51:46   runs 50/348
+08:52:32   runs 100/348
+08:53:25   runs 150/348
+08:54:15   runs 200/348
+08:55:06   runs 250/348
+08:55:44   runs 300/348
+08:56:20 [fix1] runs done 324 s
+08:56:22 [fix1] B6.5 matched done; reproduction max |diff| 0.0 decomposition residual 1.4210854715202004e-14
+08:56:23 [fix1] StepM recomputed
+08:56:23 [fix1] done 330 s

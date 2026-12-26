@@ -1,0 +1,4688 @@
+#!/usr/bin/env python3
+"""Real-money executor for CEX.IO Spot Trading (version 7.0).
+
+What it trades, all decided by the research of rounds 1-7 and fixed in advance:
+  core   the frozen V7 core target, traded only when the target changes (round 7: drift trades add nothing)
+  bid    the frozen V7 panic range buy, only when yesterday's funding is below its trailing-year median (round 7, user's choice)
+  swing  the short-swing method (long, 5% target and stop, up to 7 days, probability >= 65%), entered by a limit 1% below,
+         using cash nothing else needs (user's choice: real money)
+  short  CEX.IO Spot cannot short. The short window of V7 is tracked on paper for both routes (margin, Broker CFD) with their
+         costs; the bot alerts when to open and close. Automatic margin shorts exist only as an experimental switch.
+Execution: non-urgent trades rest as a limit at the best price, re-priced every 15 minutes; after 4 hours a marketable limit
+(automatic mode) or keep chasing (limit-only mode). Urgent exits (swing stop, liquidation) use a marketable limit at once.
+Guards: halt on balance mismatch, unknown orders or a manual stop; pause on API failure, price mismatch or the daily order cap;
+stop new entries (exits allowed) when the account falls below the expectation floor (guard_curve.json).
+Modes: off, shadow (paper fills on live CEX.IO prices, no orders), live (real orders). Live needs keys, a passed connection
+test and a typed confirmation."""
+import re, json, os, time, math, threading, traceback, random, csv, calendar, copy
+import cexapi as CX
+import harvest as HV
+import execution as EXE
+
+
+def _consent(kind, given):
+    """V0.03: approvals without typing (consent.py): a click, or a one-time ticket for a critical action; the old phrase still works"""
+    try:
+        import consent as CNSN; return CNSN.ok(kind, given)
+    except Exception: return False
+
+
+def _consent_err(kind):
+    try:
+        import consent as CNSN; return CNSN.err(kind)
+    except Exception: return 'צריך אישור'
+
+PAIR = 'BTC-USD'
+CONFIRM = 'אני מאשר מסחר בכסף אמיתי'
+DEF = dict(mode='off', account_id='', limit_only=False, poll_sec=10, chase_minutes=15, chase_max_hours=4, max_orders_per_day=30,
+           divergence_alert_pct=3., reconcile_tolerance_pct=1., price_check_pct=2., shadow_usd=100., swing_discount=.01, swing_entry_hours=24,
+           sleeves=dict(core=True, bid=True, swing=True, lab=True), short=dict(broker_rollover_day_pct=.06, margin_rollover_day_pct=.12, margin_live=False), adopt_external=True,
+           # 7.8: risk and the router
+           risk_dial=1., max_equity_usd=0., max_order_usd=0., reprice_minutes=None, event_guard=dict(on=False, before_min=30, after_min=30),
+           use_post_only=True, use_exchange_stop=True, stop_arm_pct=1.5, lab_trial_share=.10, lab_rules=[],
+           exec_split=False,   # 9.9: a core order above 25% of the book within 0.1% is cut to that size (the next cycle sends the rest); off by default
+           # 9.9.2 (audit, stage 0): safety fixes, each one can be turned off here to get the 9.9.1 behaviour back
+           safety=dict(cancel_verify=True,        # a cancel is retried until the exchange shows the order final; a repeated halt sends the cancels again
+                       lost_watch=True,           # an order 'lost' from view gets a cancel by its id and is looked for again for 24 hours
+                       plan_max_age_s=900,        # no new non-urgent order when the engine's plan is older than this (0 = off)
+                       px_max_age_s=120,          # no new non-urgent order when the live Bitstamp reference price is older than this (0 = off)
+                       resume_needs_kind=True,    # 'resume' without a kind lifts only manual/expect halts; balance/unknown need their phrase
+                       swing_needs_confirm=True,  # the swing sleeve enters only after its own phrase (exits always run)
+                       swing_max_share=.10,       # and with at most this share of the account
+                       lab_share_cap=.20,         # the sum of all lab rules' trial shares is at most this share of the account
+                       lab_needs_confirm=True,    # adding a lab rule to real money needs its phrase
+                       keep_pending_on_pause=True,  # a core trade blocked by a pause is tried again when the pause ends (9.9.1 dropped it for the day)
+                       tp_residual=True,          # a swing target order cut by max_order_usd gets another target order for the rest
+                       keep_external=True,        # halts and mode changes do not cancel orders you placed on the website
+                       # 9.9.3 (audit stages 0b/1, batch C1): correctness fixes, on by default; each one off brings 9.9.2 back
+                       mode_halt_pending=True,    # a mode change refused because a cancel is not confirmed stops trading at once and completes by itself once the exchange confirms
+                       lost_cancel_backoff=True,  # a 'lost' order gets its cancel at most once a minute, then less often (1, 2, 4 ... 60 minutes); 'all cancelled' only when no lost order is unresolved
+                       halt_flag_by_kind=True,    # the early stop flag is cleared only by the halt of the same kind (a step's own 'expect' halt no longer clears a pressed stop)
+                       bid_window_pause_retry=True,  # a range-buy window that opens during a short pause is tried again when the pause ends (9.9.2 skipped the day)
+                       hv_partial_reconcile=True,  # a partly filled harvest order counts in the balance check, so a partial fill never halts the account
+                       hv_merge_small=True,       # a harvest lot below the exchange minimum moves to the core (it can never be sold alone)
+                       hv_budget_fix=True,        # raising the harvest budget counts its unspent cash once; a cut cannot go below what rests on the book
+                       liq_harvest=True,          # the emergency sale closes the harvest lots and turns the harvest off, and sells BTC whose hold was released late
+                       hv_autofix_confirm=True,   # the 8.2.1 core-books fix needs the same mismatch on two balance reads and a core that holds BTC; its message at most once a day
+                       hv_cash_cap=True,          # the harvest's cash claim is never more than the dollars on the exchange; refused harvest buys back off 10 minutes
+                       flow_known_fills=True,     # deposit/withdrawal detection subtracts the bot's own fills at their fill prices and needs two balance reads
+                       fresh_start_flows=True,    # a fresh live start begins with no flows (the old ones are kept as flows_prev)
+                       late_fee=True,             # a fee the exchange reports a poll after the fill is still booked (lot cost, journal, costs)
+                       hv_partial_closed=True,    # a harvest lot sold in parts keeps every part in its closed record
+                       flows_in_guards=True,      # the expectation floor and the twin divergence measure returns without deposits and withdrawals
+                       swing_real=False,          # the swing sleeve trades real money only with this True AND its phrase; otherwise live entries are tracked on paper
+                       lookup_window=True,        # an order looked up in the archive: from its exchange create time, or 7 days before it was first seen when adopted
+                       fee_pair_known=True,       # with one declared fee rate (no maker/taker pair from the exchange) a live fill is not labelled maker or taker
+                       unique_cid=True,           # a new order or chase id is drawn again while it equals one already held (9.9.2: two orders in one millisecond could share an id 1 time in 90)
+                       # 9.9.3 batch C5 (audit v2 stages 5.1/5.2, adaptive C): the engine's new plan fields, read defensively
+                       risk_gate=True,            # plan['risk'] (the Risk Authority): an entry block and a smaller size for new buys; never more, never a sale
+                       net_orders=True,           # V0.03: two sleeves crossing the book in opposite directions in one cycle: the later one is held
+                       alloc_gate=True,           # plan['alloc'] sleeve caps, applied only when the engine marks them enforced (allocator.enforce, default off)
+                       state_exec=True,           # plan['state'] execution settings, applied only when the engine marks them enforced (state.enforce, default off)
+                       # 9.9.3 batch C7 (review of 9.9.3): fixes of the 9.9.3 safety layer itself, on by default; each one off = 9.9.3 before C7
+                       dq_clock_entry_only=True,  # a plan blocked only because the PC clock is off stops new entries (buys), not sales and exits; stale candles still pause everything
+                       exit_keep_stops=True,      # the orderly exit (Ctrl+C, upgrade, restore) leaves the bot's Stop Limit orders on the exchange (they protect while the bot is off)
+                       exit_keep_tp=True,         # ... and the resting take-profit sells of the harvest, swing and range sleeves
+                       exit_hold_s=120,           # from the orderly exit's cancels on, no new order (but the emergency sale) for this many seconds, until the process ends
+                       halt_cancel_max_gap_s=30,  # under a blocking halt a visible order whose cancel keeps failing is retried at least this often (lost orders keep their backoff)
+                       cancel_notsent_nofail=True,  # a cancel the local rate budget did not send is not counted as a failed cancel
+                       # 9.9.5: a second copy of the bot on the same exchange account (another folder or PC with the same keys)
+                       twin_guard=True,           # an unknown order with the bot's prefix sent after this copy started is left alone, and this copy stops
+                       twin_slack_s=120,          # ... counted only when sent more than this many seconds after this copy started (clock differences)
+                       div_rebase=True,           # the gap to the paper twin leaves out the twin's jump when the on-chain data changed on purpose
+                       # 9.9.24: the gate ledger, the error loop and the confidence stamp. Each one off = 9.9.23
+                       gate_codes=True,           # every skip, pause and size cut is also written with its gate code to blocks/YYYY-MM.jsonl (a record: it changes no order)
+                       lessons_gate=True,         # plan['lessons'] (lessons.py): an entry block or a smaller size for new buys, never more and never a sale; empty until a lesson is in force
+                       stamp_orders=True,         # plan['stamp'] (stamp.py): the confidence stamp is kept with each order's record (a record: it changes no order)
+                       meas_paper=True,           # measured targets (measure.py) run beside the fixed ones on paper; real money takes them only after a lesson the user promoted
+                       # 9.9.24 (the real account, 8-9.12): the harvest's buys were sent and cancelled every ~80 seconds. Each one off = 9.9.23
+                       hv_n_sticky=True,          # the harvest's number of lots changes only when the price leaves a 0.5% band (near the boundary it flipped 3<->4 lots, so the size 12.5$<->16.6$)
+                       hv_cap_keep=True,          # a resting harvest buy is not cancelled for a re-price that the daily order cap would not let it send again
+                       # V0.02. Each one off = V0.01
+                       fee_measured=True,         # the fee is what the balance shows was taken: each fill checked against the next balance read; maker and taker apart
+                       fee_min_fills=2,           # verified fills needed before a measured maker (or taker) rate replaces the declared one
+                       post_only_rest=True,       # resting orders (harvest, range buy, swing) go post-only once the order-type test showed the exchange takes the flag
+                       churn_alert=True,          # a warning when a sleeve cancels 6 or more orders in an hour with no fill (8-11.12: the harvest did 39 a day)
+                       cancel_log=True,           # every cancel of the bot with its reason in <account>/cancels.csv
+                       alloc_warn=True),          # setting a harvest budget that leaves the core below what it needs to trade answers with a warning
+           # 9.9.3: strategy-rule hooks, all off; values are decided by the pre-registered tests (PREREG_rules_v993.md)
+           rules=dict(bid_no_buy_core0=False,     # A1: no new range buy on a day whose confirmed V7 core target is 0
+                      bid_cap_share=0.,           # A2: the range buy is at most this share of the account value (0 = off)
+                      surprise_bid_scale=1.))     # D1: for 24 hours after plan['surprise'] (a 4-hour move below R53's 5% level) new range buys are this size (1 = off)
+BREAKEVEN = {'broker': .12, 'margin': .10}   # % per day at which the V7 short stops adding money (round 7, 2022+)
+HALT_BLOCK = ('manual', 'balance', 'unknown', 'twin')    # stop everything (9.9.5: 'twin' = another copy of the bot trades this account)
+HALT_ENTRY = ('expect',)                          # no new entries, exits allowed
+ENTRY_HALT_S = 1800                               # V0.06: an entry-only block (mode 'entry') ends 30 minutes after its cause was last seen
+# 9.9.15 (the user's decision, 2026-12-02): nothing the bot finds by itself stops trading. A halt the bot would raise by itself (books
+# and exchange disagree, an order it did not send, another copy on the account, the expectation floor) is a WARNING the user can
+# dismiss; every pause and every entry block can be overridden from the page. 'stop' (live.auto_halt or BOT_HALT_MODE) = 9.9.14.
+HALT_AUTO = ('balance', 'unknown', 'twin', 'expect')
+WARN_HE = dict(balance='היתרה בבורסה לא תואמת לספרי הבוט', unknown='פקודות פתוחות שהבוט לא שלח', twin='עותק נוסף של הבוט על אותו חשבון', expect='השווי מתחת לרצפת הציפייה')
+WARN_RISK = dict(balance='הבוט ממשיך לסחור לפי ספרים שאולי לא נכונים: הוא עלול לקנות או למכור כמות שגויה.', unknown='הפקודות האלה נשארות בבורסה ויכולות להתמלא; הבוט לא מנהל אותן.',
+                 twin='אם באמת רץ עותק שני, שניהם סוחרים על אותו כסף ועלולים לשלוח פקודות כפולות.', expect='הבוט ממשיך לפתוח כניסות חדשות למרות שהמציאות גרועה ממה שהמודל ציפה.')
+OVERRIDES = dict(pause_api='הבורסה לא עונה', pause_feed='אין מחיר חי', pause_plan='התוכנית מהמנוע ישנה', pause_dq='איכות הנתונים', pause_price='מחיר CEX.IO רחוק מ-Bitstamp', pause_daycap='תקרת הפקודות היומית',
+                 risk='רשות הסיכון חוסמת כניסות', dq_entry='שעון המחשב לא מדויק', sync='מצב הפקודות בבורסה לא אושר', hv_stop='תקרת ההפסד של קציר הטווח', lessons='לקח ממעגל הטעויות חוסם כניסות')
+SLEEVE_HE = {'core': 'ליבה', 'bid': 'קניית טווח', 'swing': 'תנודה קצרה', 'test': 'בדיקה', 'liq': 'מכירת חירום', 'manual': 'ידני', 'lab': 'כלל מהמעבדה', 'harvest': 'קציר טווח', 'stale': 'פקודה ישנה של הבוט'}
+HV_CONFIRM = 'אני מאשר קציר טווח בכסף אמיתי'
+# V0.10: the reason codes of set_harvest / hv_real_why refusals (the answer's 'code'), so a caller decides by the code and not by matching the
+# Hebrew text. HV_CLEARS: the reasons that can clear by themselves within minutes (the dollars are still in the core's chase or BTC, the
+# exchange minimum moved with the price); the 24-hour governance tries a due request again while one of them holds (governance.retry_min).
+HV_CODES = ('bad_mode', 'not_live', 'need_confirm', 'no_budget', 'bad_budget', 'no_room', 'no_free', 'cut_max', 'below_min', 'bad_value')     # V0.11: + bad_value (live.safety.hv_bad_value)
+HV_CLEARS = frozenset(('no_room', 'no_free', 'below_min'))
+EXP_CONFIRM = 'אני מאשר ניסוי בכסף קטן'                                  # 9.9: the small-money experiment (factory.py), its own phrase
+SWING_CONFIRM = 'אני מאשר תנודה קצרה בכסף אמיתי'                         # 9.9.2: the swing sleeve's own phrase
+LAB_CONFIRM = 'אני מאשר כללי מעבדה בכסף אמיתי'                             # 9.9.2: adding a lab rule to real money
+RESUME_CONFIRM = 'אני בדקתי את היתרה ומאשר להמשיך'                          # 9.9.2: lifting a balance or unknown-order halt
+HALT_HARD = ('balance', 'unknown', 'twin')
+DIV_RAW_MAX_S = 900                                                       # 9.9.5 (div_rebase): the gap the jump is measured against is at most this old
+TWIN_CONFIRM = 'סגרתי את העותק השני של הבוט'                                 # 9.9.5: lifting a 'twin' halt (another copy traded this account)
+HV_DEF = dict(mode='off', budget=0., max_loss_pct=50., confirmed=False, shadow=None, real=None, buy=None, stop_buys=None, events=[], since=None, shadow_budget=100.)
+
+
+def _f(x, d=None):
+    try: return float(x)
+    except Exception: return d
+
+
+def floor_to(x, step): return math.floor(x / step + 1e-9) * step if step > 0 else x
+def ceil_to(x, step): return math.ceil(x / step - 1e-9) * step if step > 0 else x
+
+
+class Limits:
+    def __init__(self, info=None, learned=None):
+        i = info or {}; l = learned or {}
+        # 9.9.23: a minimum the exchange itself named when it refused an order counts above the one it publishes (real account, 4.12: published 0.0002 BTC, enforced 0.00023)
+        self.base_min = max(_f(i.get('baseMin'), .0001), _f(l.get('baseMin'), 0.)); self.quote_min = max(_f(i.get('quoteMin'), 10.), _f(l.get('quoteMin'), 0.)); self.lot = _f(i.get('baseLotSize'), 1e-8) or 1e-8
+        pp = int(_f(i.get('pricePrecision'), 1)); self.tick = 10 ** (-pp); self.pp = pp; self.bp = int(_f(i.get('basePrecision'), 8))
+        self.raw = {k: i.get(k) for k in ('baseMin', 'quoteMin', 'baseLotSize', 'pricePrecision', 'basePrecision')}
+        if l.get('baseMin') or l.get('quoteMin'): self.raw['learned'] = {k: l.get(k) for k in ('baseMin', 'quoteMin') if l.get(k)}
+
+    def qty(self, q): return round(floor_to(max(q, 0.), self.lot), self.bp)
+    def px_buy(self, p): return round(floor_to(p, self.tick), self.pp)
+    def px_sell(self, p): return round(ceil_to(p, self.tick), self.pp)
+    def ok(self, q, p): return q >= self.base_min - 1e-12 and q * p >= self.quote_min - 1e-9
+    def min_usd(self, p): return max(self.quote_min, self.base_min * p)
+
+
+# ---------------------------------------------------------------- venues
+def norm_status(s):
+    s = (s or '').upper()
+    if s in ('NEW', 'PENDING_NEW', 'PARTIALLY_FILLED', 'PENDING_CANCEL'): return 'open'
+    if s == 'FILLED': return 'filled'
+    if s in ('CANCELLED', 'CANCELED'): return 'cancelled'
+    if s == 'EXPIRED': return 'expired'
+    if s == 'REJECTED': return 'rejected'
+    return s.lower() or 'unknown'
+
+
+LIMITS_REFRESH_S = 6 * 3600; LEARNED_KEEP_S = 30 * 86400
+
+
+class RealVenue:
+    kind = 'live'
+
+    def __init__(self, api, account, cached_limits=None, ref_price=None):
+        self.api = api; self.account = account; self._lim = None; self.cached = cached_limits; self.ref_price = ref_price or (lambda: None)
+        self.learned = {}          # 9.9.23: minimums learned from the exchange's own refusals (kept in the bot's state)
+        self.gtd = None            # 7.2: None = not tried yet, True = the exchange takes GTD, False = it refused GTD (orders go as GTC and the bot cancels them at expiry)
+
+    def limits(self):
+        stale = self._lim is not None and time.time() - getattr(self, '_lim_t', 0.) > LIMITS_REFRESH_S         # 9.9.23: read again every 6 hours (it was read once per run)
+        if self._lim is None or stale or (getattr(self, '_lim_fallback', False) and time.time() - self._lim_t > 600):
+            for k in [k for k, v in list(self.learned.items()) if k.endswith('_t') and time.time() - float(v or 0) > LEARNED_KEEP_S]: self.learned.pop(k, None); self.learned.pop(k[:-2], None)
+            try: self._lim = Limits(self.api.pairs().get(PAIR), self.learned); self._lim_fallback = False; self._lim_t = time.time()
+            except Exception:
+                # 7.1: the pair's limits change rarely; use the last ones read, else CEX.IO's documented BTC-USD values, and read again in 10 minutes
+                if self._lim is None or not stale: self._lim = Limits(self.cached, self.learned) if self.cached else Limits(None, self.learned); self._lim_fallback = True
+                self._lim_t = time.time() if self._lim_fallback else self._lim_t + 600
+        return self._lim
+
+    def learn_min(self, note):
+        """9.9.23: the exchange refused an order and named its minimum. Returns (field, old, new) when that minimum is above the one in use."""
+        m = re.search(r'minOrderAmountCcy([12])\s+check failed.*?less than\s+minOrderAmountCcy\1\s+([0-9.]+)', str(note or ''))
+        if not m: return None
+        k = 'baseMin' if m.group(1) == '1' else 'quoteMin'; new = _f(m.group(2), 0.); lim = self.limits(); old = lim.base_min if k == 'baseMin' else lim.quote_min
+        if not (new > old * (1 + 1e-9)) or new > old * 20: return None                # not higher, or not believable
+        self.learned[k] = new; self.learned[k + '_t'] = time.time(); self._lim = None; return k, old, new
+
+    fee_known = None           # 9.9.3: True when the exchange gave a separate maker and taker rate, False when it gave one rate only
+    lookup_fix = False         # 9.9.3: set by LiveBot (safety.lookup_window); off = the 9.9.2 archive window
+
+    def fee(self):
+        """(maker, taker). 9.9.3: the account's fee answer is read once; if it carries a maker and a taker rate both are used. With one
+        rate (all that is known of CEX.IO's get_my_current_fee: tradingFee.<pair>.percent) both are that rate and fee_known is False,
+        so a fill is not called maker or taker by its fee (9.9.2 compared every fill with the same rate and called them all maker)."""
+        x = None
+        if hasattr(self.api, 'prv'): x = ((((self.api.prv('get_my_current_fee', {'pairs': [PAIR]}) or {}).get('tradingFee') or {}).get(PAIR)) or {})
+        if isinstance(x, dict):
+            pick = lambda *ks: next((_f(x.get(k_)) for k_ in ks if _f(x.get(k_)) is not None), None)
+            mk, tk = pick('makerPercent', 'maker', 'makerFee', 'percentMaker'), pick('takerPercent', 'taker', 'takerFee', 'percentTaker')
+            if mk is not None and tk is not None: self.fee_known = True; return (mk / 100., tk / 100.)
+            p_ = pick('percent')
+            if p_ is not None: self.fee_known = False; return (p_ / 100., p_ / 100.)
+        p = self.api.fee(PAIR); self.fee_known = False if p is not None else None
+        return (p, p) if p is not None else (.0025, .0025)
+
+    def quote(self):
+        # 7.1: ticker through the key's own budget, then the order book; never invented
+        err = None
+        try:
+            t = self.api.ticker(PAIR); b, a, l = _f(t.get('bestBid')), _f(t.get('bestAsk')), _f(t.get('last') or t.get('lastTradePrice'))
+            if b and a: return dict(bid=b, ask=a, last=l or (a + b) / 2, mid=(a + b) / 2, t=time.time(), src='ticker')
+        except CX.CexError as e:
+            err = e
+            if e.http == 401: raise
+        try:
+            k = self.api.book(PAIR); bb = k.get('bids') or []; aa = k.get('asks') or []
+            if bb and aa:
+                b, a = _f(bb[0][0]), _f(aa[0][0]); return dict(bid=b, ask=a, last=(a + b) / 2, mid=(a + b) / 2, t=time.time(), src='book')
+        except CX.CexError as e: err = e
+        raise err or CX.CexError('no price from CEX.IO', retry=True)
+
+    def balances(self):
+        d = self.api.balances(self.account); out = {}
+        for c in ('USD', 'BTC'):
+            x = d.get(c) or {}; out[c] = dict(total=_f(x.get('balance'), 0.), hold=_f(x.get('balanceOnHold'), 0.))
+        return out
+
+    @staticmethod
+    def _o(x):
+        return dict(cid=x.get('clientOrderId'), oid=x.get('orderId'), side=(x.get('side') or '').lower(), type=x.get('orderType'), status=norm_status(x.get('status')), raw_status=x.get('status'), qty=_f(x.get('requestedAmountCcy1') or x.get('amountCcy1')),
+                    filled=_f(x.get('executedAmountCcy1'), 0.) or 0., quote=_f(x.get('executedAmountCcy2'), 0.) or 0., avg=_f(x.get('averagePrice')), fee=_f(x.get('feeAmount'), 0.) or 0.,
+                    fee_ccy=x.get('feeCurrency'), price=_f(x.get('price')), reject=x.get('rejectReason') or x.get('orderRejectReason'), expire=CX.parse_expire(x.get('expireTime')),
+                    created=RealVenue._created(x),
+                    fee_raw={k: x.get(k) for k in x if 'fee' in str(k).lower() or 'commission' in str(k).lower()} or None)      # V0.06: every fee field as the exchange sent it (a promo fee balance shows here)
+
+    @staticmethod
+    def _created(x):
+        """9.9.3: the exchange's own create time of an order (seconds, the exchange's clock), when the answer has one."""
+        for k_ in ('serverCreateTimestamp', 'clientCreateTimestamp', 'createdAt'):
+            v = _f(x.get(k_))
+            if v: return v / 1000. if v > 1e11 else v
+        return None
+
+    def place(self, cid, side, otype, qty, price=None, tif=None, expire_ms=None, extra=None):
+        lim = self.limits(); q = f'{qty:.{lim.bp}f}'; p = None if price is None else f'{price:.{lim.pp}f}'
+        fb = False
+        if extra and 'stopPrice' in extra: extra = dict(extra, stopPrice=f"{float(extra['stopPrice']):.{lim.pp}f}")
+        if tif == 'GTD' and self.gtd is False: tif, fb = 'GTC', True
+        try:
+            d = self.api.new_order(self.account, cid, side.upper(), otype, amount_base=q, price=p, tif=tif, expire_ms=expire_ms if tif == 'GTD' else None, comment='btc-bot-live', pair=PAIR, extra=extra)
+            if tif == 'GTD': self.gtd = True
+        except CX.CexError as e:
+            if tif != 'GTD' or not e.expire_rejected: raise
+            # 7.2: the exchange refused the expiry in both forms; the order goes as GTC and the bot cancels it itself at the expiry time
+            self.gtd = False; fb = True
+            d = self.api.new_order(self.account, cid, side.upper(), otype, amount_base=q, price=p, tif='GTC', expire_ms=None, comment='btc-bot-live', pair=PAIR, extra=extra)
+        o = self._o(d); o['gtd_fallback'] = fb; return o
+
+    def cancel(self, cid): self.api.cancel(cid)
+
+    def open_orders(self): return [self._o(x) for x in (self.api.orders(self.account, archived=False, pair=PAIR) or [])]
+
+    def all_open_orders(self):
+        """8.0: every open order of the sub-account on every pair. 7.x asked only for BTC-USD, so an order on another pair (XRP-USD, say)
+        that holds dollars was invisible, and the held money looked unexplained."""
+        out = []
+        for x in (self.api.orders(self.account, archived=False) or []):
+            o = self._o(x); o['pair'] = x.get('pair') or (f"{x.get('currency1')}-{x.get('currency2')}" if x.get('currency1') else PAIR); out.append(o)
+        return out
+
+    def order(self, cid, since=None, created=None):
+        # by clientOrderId first; if the exchange returns only open orders for that query, look in the archive of finished orders
+        r = [x for x in (self.api.orders(self.account, client_id=cid) or []) if x.get('clientOrderId') == cid]
+        if not r:
+            if self.lookup_fix:
+                # 9.9.3 (K11): the archive filter runs on the exchange's clock, so the PC time is moved by the measured offset, and the window
+                # starts no later than the exchange's own create time of the order (an order never falls out of its own lookup)
+                off = float(getattr(self.api, 'offset', 0.) or 0.)
+                st_ = (since if since else time.time() - 7 * 86400) + off
+                if created: st_ = min(st_, float(created))
+                since_ms = int((st_ - 120) * 1000)
+            else: since_ms = int(((since or time.time() - 7 * 86400) - 120) * 1000)
+            r = [x for x in (self.api.orders(self.account, archived=True, pair=PAIR, since_ms=since_ms) or []) if x.get('clientOrderId') == cid]
+        return self._o(r[0]) if r else None
+
+    def health(self): return dict(calls=self.api.calls, fails=self.api.fails, consecutive_fails=self.api.consecutive_fails, last_error=self.api.last_error, budget_used=self.api.prv_bucket.last_minute(), secret_mode=self.api.secret_mode,
+                                  gtd=self.gtd, expire_format=getattr(self.api, 'expire_mode', None))
+
+
+class SimVenue:
+    """Paper venue: live CEX.IO quotes (or a scripted path in tests), the account's fees, the pair's limits.
+    Market and marketable orders fill at the touch; a resting limit fills once the price trades 0.02% through it."""
+    kind = 'shadow'
+
+    def __init__(self, quote_fn, limits, fm=.0025, ft=.0025, state=None, clock=time.time):
+        self.qf = quote_fn; self.lim = limits; self.fm = fm; self.ft = ft; self.clock = clock
+        s = state or {}; self.bal = s.get('bal') or {'USD': 100., 'BTC': 0.}; self.ords = s.get('ords') or {}; self.lo = None; self.hi = None
+        self.fail_next = 0; self.calls = 0; self.fails = 0; self.consecutive_fails = 0; self.last_error = None
+
+    def dump(self): return dict(bal=self.bal, ords={k: v for k, v in self.ords.items() if v['status'] == 'open' or self.clock() - v.get('t', 0) < 7 * 86400})
+    def limits(self): return self.lim
+    def fee(self): return (self.fm, self.ft)
+
+    def _call(self):
+        self.calls += 1
+        if self.fail_next > 0:
+            self.fail_next -= 1; self.fails += 1; self.consecutive_fails += 1; self.last_error = 'simulated failure'; raise CX.CexError('simulated failure', retry=True)
+        self.consecutive_fails = 0
+
+    def quote(self):
+        self._call(); q = dict(self.qf()); q.setdefault('mid', (q['bid'] + q['ask']) / 2); q.setdefault('last', q['mid']); q.setdefault('t', self.clock())
+        lo = min(q.get('low', q['last']), q['bid']); hi = max(q.get('high', q['last']), q['ask'])
+        self.lo = lo if self.lo is None else min(self.lo, lo); self.hi = hi if self.hi is None else max(self.hi, hi); self._match(q); return q
+
+    def _holds(self):
+        hu = sum(o['qty'] * o['price'] * (1 + self.fm) - o['quote_spent'] for o in self.ords.values() if o['status'] == 'open' and o['side'] == 'buy')
+        hb = sum(o['qty'] - o['filled'] for o in self.ords.values() if o['status'] == 'open' and o['side'] == 'sell'); return max(hu, 0.), max(hb, 0.)
+
+    def balances(self):
+        self._call(); hu, hb = self._holds()
+        return {'USD': dict(total=self.bal['USD'], hold=hu), 'BTC': dict(total=self.bal['BTC'], hold=hb)}
+
+    def _fill(self, o, qty, px, fee):
+        if qty <= 0: return
+        if o['side'] == 'buy': self.bal['USD'] -= qty * px * (1 + fee); self.bal['BTC'] += qty; o['quote_spent'] += qty * px * (1 + fee)
+        else: self.bal['BTC'] -= qty; self.bal['USD'] += qty * px * (1 - fee)
+        o['quote'] += qty * px; o['fee'] += qty * px * fee; o['avg'] = o['quote'] / (o['filled'] + qty); o['filled'] += qty
+        if o['filled'] >= o['qty'] - 1e-12: o['status'] = 'filled'
+
+    def place(self, cid, side, otype, qty, price=None, tif=None, expire_ms=None, extra=None):
+        self._call(); side = side.lower(); q = self.qf(); now = self.clock(); extra = extra or {}
+        if cid in self.ords: return dict(self.ords[cid])
+        o = dict(cid=cid, side=side, type=otype, qty=qty, price=price, tif=tif, expire=expire_ms, status='open', filled=0., quote=0., avg=None, fee=0., quote_spent=0., t=now, reject=None,
+                 stop=float(extra['stopPrice']) if extra.get('stopPrice') else None, armed=False)
+        if extra.get('postOnly') and otype == 'Limit' and ((side == 'buy' and price >= q['ask']) or (side == 'sell' and price <= q['bid'])):
+            o.update(status='rejected', reject='post-only order would take liquidity'); self.ords[cid] = o; return dict(o)
+        ref = price if price is not None else (q['ask'] if side == 'buy' else q['bid'])
+        hu, hb = self._holds()
+        if side == 'buy' and qty * ref * (1 + max(self.fm, self.ft)) > self.bal['USD'] - hu + 1e-9: o.update(status='rejected', reject='Insufficient funds')
+        if side == 'sell' and qty > self.bal['BTC'] - hb + 1e-12: o.update(status='rejected', reject='Insufficient funds')
+        if not self.lim.ok(qty, ref): o.update(status='rejected', reject='below minimum order')
+        self.ords[cid] = o
+        if o['status'] == 'open' and o['stop']: return dict(o)              # a stop-limit waits for its trigger
+        if o['status'] == 'open':
+            cross = otype == 'Market' or (side == 'buy' and price >= q['ask']) or (side == 'sell' and price <= q['bid'])
+            if cross:
+                px = q['ask'] if side == 'buy' else q['bid']
+                if otype != 'Market' and ((side == 'buy' and px > price) or (side == 'sell' and px < price)): px = price
+                self._fill(o, o['qty'], px, self.ft)
+                if o['status'] == 'open': o['status'] = 'cancelled'
+            elif tif == 'IOC': o['status'] = 'cancelled'
+        return dict(o)
+
+    def cancel(self, cid):
+        self._call(); o = self.ords.get(cid)
+        if o and o['status'] == 'open': o['status'] = 'cancelled'
+
+    def _match(self, q):
+        now = self.clock()
+        for o in self.ords.values():
+            if o['status'] != 'open': continue
+            if o.get('expire') and now * 1000 >= o['expire']: o['status'] = 'expired'; continue
+            if o.get('stop') and not o.get('armed'):
+                if (o['side'] == 'sell' and self.lo is not None and self.lo <= o['stop']) or (o['side'] == 'buy' and self.hi is not None and self.hi >= o['stop']): o['armed'] = True
+                else: continue
+                if (o['side'] == 'sell' and q['bid'] >= o['price']) or (o['side'] == 'buy' and q['ask'] <= o['price']):      # triggered: a limit that crosses now fills at the touch (taker)
+                    self._fill(o, o['qty'] - o['filled'], q['bid'] if o['side'] == 'sell' else q['ask'], self.ft); continue
+            if o['side'] == 'buy' and self.lo is not None and self.lo <= o['price'] * (1 - .0002): self._fill(o, o['qty'] - o['filled'], o['price'], self.fm)
+            elif o['side'] == 'sell' and self.hi is not None and self.hi >= o['price'] * (1 + .0002): self._fill(o, o['qty'] - o['filled'], o['price'], self.fm)
+        self.lo = q['bid']; self.hi = q['ask']
+
+    def open_orders(self): self._call(); return [dict(o) for o in self.ords.values() if o['status'] == 'open']
+
+    def order(self, cid, since=None, created=None):
+        self._call(); o = self.ords.get(cid); return dict(o) if o else None
+
+    def health(self): return dict(calls=self.calls, fails=self.fails, consecutive_fails=self.consecutive_fails, last_error=self.last_error, budget_used=None, secret_mode=None)
+
+
+# ---------------------------------------------------------------- guard curve
+def load_curve(path):
+    try:
+        g = json.load(open(path, encoding='utf-8')); return g
+    except Exception: return None
+
+
+def floor_at(curve, days):
+    if not curve or days <= 0: return None
+    xs = [c[0] for c in curve]; ys = [c[1] for c in curve]
+    if days <= xs[0]: return ys[0]
+    if days >= xs[-1]: return ys[-1]
+    for i in range(1, len(xs)):
+        if days <= xs[i]: w = (days - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[i - 1] + w * (ys[i] - ys[i - 1])
+    return ys[-1]
+
+
+# ---------------------------------------------------------------- the executor
+def _median(x):
+    x = sorted(x); n = len(x)
+    return None if not n else (x[n // 2] if n % 2 else (x[n // 2 - 1] + x[n // 2]) / 2)
+
+
+FEE_TOL = .0005                     # V0.02: a window's balance agrees with the booked fills when it is off by at most 0.05% of their value (a 0.25% fee is 5x that)
+
+
+def fee_measured(st, min_n=2):
+    """V0.02: the fee as the account's balance showed it, maker and taker apart. A fill counts when its fee was checked against the
+    balance (fee_verified: the dollars and bitcoin moved by exactly the booked amounts, or the missing part was booked as the fee) or
+    when the exchange itself reported a fee above 0. Maker = an order that rested in the book when it was sent; taker = one that crossed.
+    With fewer than min_n such fills of a kind, that kind keeps the declared rate (named as such)."""
+    st = st or {}; dec = st.get('fees') or [.0025, .0025]; mk, tk = [], []
+    for c in (st.get('costs') or [])[-200:]:
+        if c.get('mode') != 'live' or c.get('fee_rate') is None: continue
+        if not (c.get('fee_verified') or float(c.get('fee') or 0.) > 0): continue
+        if c.get('rest') is True: mk.append(float(c['fee_rate']))
+        elif c.get('rest') is False: tk.append(float(c['fee_rate']))
+    ev = st.get('exec_verify') or {}; n_ev = 0
+    if (ev.get('balance_check') or {}).get('ok'):
+        # V0.08: the deliberate taker fills of the execution check, when their balance check held (a reported 0 is then a measured 0)
+        for x in ev.get('steps') or []:
+            if x.get('status') == 'filled' and x.get('rate') is not None: tk.append(float(x['rate'])); n_ev += 1
+    m_ = _median(mk) if len(mk) >= int(min_n) else None; t_ = _median(tk) if len(tk) >= int(min_n) else None
+    return dict(maker=float(dec[0]) if m_ is None else round(m_, 6), taker=float(dec[-1]) if t_ is None else round(t_, 6), n_maker=len(mk), n_taker=len(tk),
+                maker_measured=m_ is not None, taker_measured=t_ is not None, declared=[float(dec[0]), float(dec[-1])],
+                src_maker=f'נמדד מהיתרה ({len(mk)} מילויים)' if m_ is not None else ('הבורסה (מוצהר)' if st.get('fees') else 'ברירת מחדל 0.25%'),
+                src_taker=(f'נמדד מהיתרה ({len(tk)} מילויים' + (f', {n_ev} מאימות הביצוע' if n_ev else '') + ')') if t_ is not None else ('הבורסה (מוצהר)' if st.get('fees') else 'ברירת מחדל 0.25%'), n_taker_verify=n_ev,
+                check=st.get('fee_check'))
+
+
+def fee_model_from(st, measured=False, min_n=2):
+    """8.0: the fee the account really pays: the median fee rate of the last live fills (3 or more), else the fee the exchange
+    declares, else 0.25%. The paper accounts use this too, so paper and real money pay the same.
+    V0.02 (measured=True, safety.fee_measured): the maker rate checked against the balance (fee_measured), the taker rate apart; a fill
+    whose fee read 0 and was never checked no longer counts (9.9.4: a 0 can be an unreported fee)."""
+    if measured:
+        F = fee_measured(st, min_n)
+        return dict(rate=F['maker'], declared=F['declared'], observed=F['maker'] if F['maker_measured'] else None, fills=F['n_maker'], maker=F['maker'], taker=F['taker'],
+                    taker_measured=F['taker_measured'], n_taker=F['n_taker'], source=F['src_maker'], source_taker=F['src_taker'], check=F['check'])
+    st = st or {}; dec = st.get('fees') or [.0025, .0025]
+    fr = sorted(c['fee_rate'] for c in (st.get('costs') or [])[-20:] if c.get('mode') == 'live' and c.get('fee_rate') is not None)
+    obs = (fr[len(fr) // 2] if len(fr) % 2 else (fr[len(fr) // 2 - 1] + fr[len(fr) // 2]) / 2) if len(fr) >= 3 else None
+    rate = obs if obs is not None else float(dec[0])
+    return dict(rate=round(rate, 6), declared=[float(dec[0]), float(dec[1])], observed=None if obs is None else round(obs, 6), fills=len(fr),
+                source='מילויים אמיתיים' if obs is not None else ('הבורסה' if st.get('fees') else 'ברירת מחדל 0.25%'))
+
+
+# V0.06: the switches V0.06 added to cfg['safety'] (read with their default inline; listed here for the safety page and the docs)
+V006_SAFE = dict(core_v006=(True, 'ליבה נאמנה ל-V7: רצועה, מינימום אפקטיבי, שארית, התראת צוק'), min_buffer=(1.1, 'מכפיל המינימום האפקטיבי של הליבה'),
+                 core_band=(.02, 'רצועת הליבה (חלק מהשווי), כמו V7 הקפוא'), core_band_min_usd=(10., 'רצועת הליבה המינימלית בדולרים'),
+                 cliff_alert_usd=(60., 'התראה יומית כשהשווי מתחת לזה'), chase_gtd=(True, 'פקודת ליבה ממתינה עם תפוגה בבורסה (GTD)'), chase_gtd_h=(2., 'שעות התפוגה'),
+                 fill_piece_px=(True, 'מילוי חלקי: כל חלק במחיר שלו'), fee_daily=(True, 'קריאה יומית של העמלה המוצהרת'), kill_switch=(True, 'מתג עצירה אוטומטי'),
+                 kill_orders_h=(12, 'פקודות בשעה שמפעילות את מתג העצירה'), kill_rejects_30m=(5, 'דחיות ב-30 דקות שמפעילות את מתג העצירה'),
+                 orders_life=(True, 'יומן מחזור החיים של כל פקודה'), quote_policy=('current', "מדיניות הציטוט: current, או inside_peg (נרשמת בצל)"))
+# V0.08: what the 13.12 start of V0.07 showed (it continued a folder idle for 14 days: it cancelled another install's resting sell as 'stale',
+# booked fills of 3.12 that another bot had sold long before, and called the opening gap a withdrawal)
+V008_SAFE = dict(stale_hold_s=(900, 'פקודה של הבוט שלא בספרים לא מבוטלת ב-15 הדקות הראשונות (אולי היא של עותק אחר)'),
+                 old_fill_guard=(True, 'מילוי ישן של פקודה מלפני ההפעלה נרשם רק אם היתרה בבורסה מכילה אותו'), old_fill_h=(24, 'כמה שעות פקודה צריכה להיות ישנה כדי להיבדק כך'),
+                 gap_flow=(True, 'פער ביתרה אחרי הפסקה ארוכה נרשם כ"פער פתיחה", לא כהפקדה או משיכה'), gap_flow_h=(12, 'שעות בלי קריאת יתרה שנחשבות הפסקה ארוכה'),
+                 perf_restart_auto=(True, 'נקודת התחלה חדשה לביצועים אחרי המשך מתיקייה מסדרה אחרת או מתיקייה שלא פעלה 3 ימים'),
+                 perf_restart_archive=(True, 'בנקודת התחלה חדשה: יומן השווי ורשומת התאום מתחילים מחדש (הישנים נשמרים בצד)'),
+                 post_only_keep_verdict=(True, 'בדיקת סוגי הפקודות לא מבטלת ממצא של אימות הביצוע (post-only לא נאכף)'),
+                 hv_test_gate=(True, 'קציר בכסף אמיתי: אין קניות חדשות כשהמבחן שנקבע מראש לא עובר במחיר של היום (המנות הפתוחות נשארות)'),
+                 hv_px_market=(True, 'קציר: רמה מעל המחיר נקנית במחיר השוק, בגודל לפי מחיר השוק'),
+                 hv_release=(True, 'הכסף הפנוי של קציר שלא יכול לקנות (מושהה שעה, או המבחן נכשל 24 שעות) חוזר לליבה של V7'),
+                 hv_release_h=(24., 'שעות של מבחן נכשל לפני שהכסף חוזר לליבה'), hv_release_paused_h=(1., 'שעות של השהיה לפני שהכסף חוזר לליבה'),
+                 cliff_names_harvest=(True, 'התראת הצוק אומרת שזה ההון של הליבה, וכמה שמור לקציר'))
+V006_SAFE.update(V008_SAFE)          # the safety page and set_safety list them with V0.06's
+# V0.10: while a request to turn the harvest to real money waits, the core frees the dollars it still lacks even under the V7 band (a shortfall
+# under max(2% of the value, 10$) was never sold, so the request failed when it came due: "bigger than the free dollars")
+V006_SAFE.update(hv_reserve_band=(True, 'בקשה ממתינה לקציר בכסף אמיתי: הליבה מפנה את הדולרים שחסרים לה גם מתחת לרצועה של V7'))
+# V0.10: a core buy chase between two orders does not count against the dollars set aside for a waiting harvest request (its next order is
+# sized without them), so the request is not refused when it comes due while the chase is between orders (free_usd)
+V006_SAFE.update(hv_reserve_chase=(True, 'בקשה ממתינה לקציר בכסף אמיתי: קנייה של הליבה שבין שתי פקודות לא נספרת על חשבון הדולרים השמורים לבקשה'))
+# V0.10: the dollars of a waiting request to turn the harvest to real money are set aside while it waits (hv_reserve: the core plans without
+# them and sells BTC to free them, the other sleeves do not spend them). Off = V0.09: nothing is set aside (hv_reserve_band and
+# hv_reserve_chase then do nothing either)
+V006_SAFE.update(hv_reserve=(True, 'בקשה ממתינה לקציר בכסף אמיתי: היתרה שלה שמורה לה עד שהיא נכנסת לתוקף (הליבה לא משתמשת בה). כבוי = V0.09'))
+# V0.10: the emergency sale of an account that is off (no venue to sell through) is refused before anything; off = V0.09 (the halt is added,
+# then the sale fails)
+V006_SAFE.update(liq_off_refuse=(True, 'מכירת חירום בחשבון כבוי נדחית לפני הכול (אין דרך למכור), בלי להוסיף עצירה. כבוי = V0.09'))
+# V0.10: a lower risk dial or a lower capital cap sizes the core again at once; off = V0.09 (at the next daily decision)
+V006_SAFE.update(risk_down_resize=(True, 'הורדת חוגת הסיכון או תקרת ההון מקטינה את הליבה מיד, לא בהחלטה היומית הבאה. כבוי = V0.09'))
+# V0.11 (stage 0, what the V0.10 final verifier left open): hv_reserve_nolock: the engine's minute (gov_tick, in the heartbeat thread) takes
+# the account's lock only when the dollars set aside for a harvest request change (V0.10 took every account's lock every minute, also with
+# nothing waiting, so a slow step held the heartbeat); hv_bad_value: a max loss, depth or shadow budget that is not a number is refused with
+# a sentence (code bad_value), also when a 24-hour request is made (V0.10: a bare 'ValueError', or a request that failed at due after 30
+# minutes of retries with its dollars set aside). Off = V0.10.
+V006_SAFE.update(hv_reserve_nolock=(True, 'הדקה של המנוע לוקחת את הנעילה של החשבון רק כשהדולרים השמורים לבקשת קציר משתנים. כבוי = V0.10'),
+                 hv_bad_value=(True, 'תקרת הפסד, מספר רמות או יתרת צל שאינם מספר נדחים עם משפט (code bad_value), גם בבקשה של 24 שעות. כבוי = V0.10'))
+# V0.11 (stage 0, batch B1: S0-01, S0-10, S0-17 of the audits). Each one off = V0.10 exactly.
+# S0-17: state.json was written every step with no fsync and no older copy, and an unreadable file loaded as an empty account (mode off, no lots,
+# no orders, no alert). state_fsync: the file is flushed to the disk before its rename; state_gens: state.json.1/.2 (one every state_gen_s
+# seconds) and the loader falls back to them; state_unreadable_halt: when no copy can be read the account starts with a manual stop and a message.
+# S0-01: an order was kept only in memory until the end of the step, so a crash after the send forgot it (its fill left BTC the books never knew).
+# wal_place: the books are written before each real order is sent (a new buy is refused when they cannot be), and once after a start an order of
+# the previous run that no sleeve points to is linked back to it, or cancelled; orphan_recover: a filled order of the bot the books never saw,
+# sent just before the previous run stopped, is booked when a fresh balance shows exactly it; verify_books: the execution check's two test
+# orders go through the books (their BTC is the core's if the sell-back fails).
+# S0-10: an order not found for 120 s was declared lost and its sleeve bought again at once, so a late fill doubled the buy. lost_hold: no new
+# buy of that sleeve for lost_hold_h hours while a lost buy is unresolved (sells and exits are never held); a lost order is looked up for
+# lost_watch_days days (V0.10: 24 hours), and a late fill of the core makes the core trade back to its target.
+V006_SAFE.update(state_fsync=(True, 'קובץ המצב נכתב לדיסק (fsync) לפני ההחלפה, כך שהפסקת חשמל לא משאירה קובץ ריק. כבוי = V0.10'),
+                 state_gens=(True, 'שני עותקים קודמים של קובץ המצב (state.json.1/.2), והטעינה נופלת אליהם כשהקובץ לא קריא. כבוי = V0.10'),
+                 state_gen_s=(300, 'כל כמה שניות נשמר עותק קודם של קובץ המצב'),
+                 state_unreadable_halt=(True, 'כשאף עותק של קובץ המצב לא קריא: החשבון עולה עם עצירה ידנית והודעה, לא כחשבון ריק. כבוי = V0.10'),
+                 wal_place=(True, 'הספרים נכתבים לדיסק לפני שליחת כל פקודה אמיתית, ואחרי הפעלה פקודה של הריצה הקודמת מחוברת חזרה למסלול שלה. כבוי = V0.10'),
+                 orphan_recover=(True, 'מילוי של פקודת הבוט שלא נרשם לפני שהבוט נעצר נרשם בספרים, רק כשהיתרה בבורסה מראה בדיוק אותו. כבוי = V0.10'),
+                 verify_books=(True, 'שתי פקודות הבדיקה של אימות הביצוע נרשמות בספרים (הביטקוין שלהן שייך לליבה). כבוי = V0.10'),
+                 lost_hold=(True, 'קנייה שלא נמצאה בבורסה: המסלול לא קונה שוב עד שתתברר (עד lost_hold_h שעות); מכירות ויציאות לא נעצרות. כבוי = V0.10'),
+                 lost_hold_h=(2.0, 'כמה שעות מסלול ממתין לקנייה שלא נמצאה לפני שהוא קונה שוב'),
+                 lost_watch_days=(7, 'כמה ימים הבוט ממשיך לחפש פקודה שלא נמצאה (V0.10: יום אחד)'))
+# V0.11 (stage 0, batch B2: S0-02, S0-07, S0-11 of the audits). Each one off = V0.10 exactly.
+# S0-02: four places decided "may a new buy go out" with different halt filters; the harvest read every stored halt (an entry-only block that
+# had ended 30 minutes after its cause stopped its buys for good, while the core bought again), ignored the kill switch, and entry-only halts
+# were never removed. one_gate: one answer (_entry_gate) for blocked(), the skip messages and the harvest; prune_entry_halts: an entry-only
+# block whose cause was not seen for 30 minutes leaves the list; expect_lift (off: stop mode is the user's choice that an automatic halt waits
+# for him): a stop-mode expectation-floor halt is lifted after expect_lift_h hours with the value above the warning line.
+# S0-07: the daily cap of 30 orders, meant for new exposure, refused V7's de-risking sells and every exit (its pause blocked every sleeve until
+# midnight), the harvest's cap of 40 refused take-profit sells, and every re-price of one chase counted as a decision. daycap_sells_free: a sell
+# is not refused by the buy cap or its pause (sells have their own cap, daycap_sell_x times the daily cap; 0 = none); the harvest's cap is for
+# its buys; daycap_decisions: a chase counts once a day (its re-prices, immediate tries and re-sends are neither counted nor refused).
+# S0-11: in warn mode a second bot on the same account was only a warning, so both sized their buys on one balance. twin_entry_always: another
+# copy blocks new buys in every mode (sells and exits go on), until 30 minutes after its last NEW order (orders it left resting are no
+# evidence), or "המשך מסחר".
+V006_SAFE.update(one_gate=(True, 'שער אחד לקנייה חדשה בכל המסלולים: חסימת קניות שהסתיימה לא חוסמת את הקציר, ומתג העצירה חוסם גם אותו. כבוי = V0.10'),
+                 prune_entry_halts=(True, 'חסימת קניות שהסיבה שלה לא נראתה 30 דקות יוצאת מרשימת העצירות, עם הודעה. כבוי = V0.10'),
+                 expect_lift=(False, 'במצב stop: עצירת רצפת הציפייה מוסרת אחרי expect_lift_h שעות שהשווי מעל קו האזהרה (כבוי: ממתינה לך, כמו V0.10)'),
+                 expect_lift_h=(1.0, 'כמה שעות השווי צריך להיות מעל קו האזהרה כדי שעצירת רצפת הציפייה תוסר (expect_lift)'),
+                 daycap_sells_free=(True, 'תקרת הפקודות היומית חלה על קניות: מכירה (גם של V7 ושל יעד הקציר) לא נדחית בגללה. כבוי = V0.10'),
+                 daycap_sell_x=(3.0, 'תקרה נפרדת למכירות: פי כמה מתקרת הפקודות היומית (0 = בלי תקרה למכירות)'),
+                 daycap_decisions=(True, 'מרדף נספר פעם אחת ביום: תמחור מחדש, ניסיון מיידי ושליחה חוזרת לא נספרים בתקרה היומית. כבוי = V0.10'),
+                 twin_entry_always=(True, 'עותק נוסף של הבוט על החשבון חוסם קניות חדשות בכל מצב, גם במצב אזהרה (מכירות ויציאות ממשיכות). כבוי = V0.10'))
+# V0.11 (stage 0, batch B3: S0-03, S0-04, S0-08 of the audits). Each one off = V0.10 exactly.
+# S0-03: the two places that start the books again from the exchange (a mode change, the emergency sale) forgot the manual lot: off -> live
+# booked the user's kept BTC twice (core = all the BTC, plus the manual lot), and after "sell everything" the manual lot stayed with 0 BTC on the
+# exchange; both a balance mismatch for good (in mode entry a buy block). manual_reset: the manual lot comes out of the core's share at a mode
+# change (shadow keeps the live one aside and gives it back at the next live start), and after the emergency sale it is what the website's open
+# sells still hold.
+# S0-04: max_order_usd under the exchange minimum (set_risk took 1$) refused every order, stops and de-risking sells too. cap_min_floor: a sell is
+# never cut under one minimum order and a forced sell is not cut at all; set_risk refuses such a cap; the harvest's resting buy is compared with
+# the size the cap lets out (V0.10 cancelled and re-sent it every other step under a binding cap).
+# S0-08: sleeves sized first and checked against the minimum later, at another price and without the fee. fit_min: the harvest's lot under the
+# minimum at its own price is typed hv_no_cash (not exch_min every step) and its resting buy stays; the depth split never cuts under the
+# minimum; a sleeve whose size is under the minimum is recorded as dormant (page, one message a day, code sleeve_dormant). bid_window_retry: a
+# range buy refused or not sent is tried again in its window (up to 3 tries; V0.10 lost the whole day's window to one refusal).
+V006_SAFE.update(manual_reset=(True, 'החלפת מצב ומכירת חירום מתחילות את הספרים מהבורסה בלי לספור פעמיים את הביטקוין הידני שלך (וב"מכור הכול" לא משאירות אותו). כבוי = V0.10'),
+                 cap_min_floor=(True, 'תקרת פקודה אחת (max_order_usd) לא חותכת מכירה מתחת למינימום של הבורסה ולא חותכת מכירה מאולצת; תקרה מתחת למינימום נדחית. כבוי = V0.10'),
+                 fit_min=(True, 'גודל מתחת למינימום של הבורסה נבדק במחיר של הפקודה עם העמלה: קציר בלי מזומן למנה מסומן כך, ומסלול רדום מוצג פעם ביום. כבוי = V0.10'),
+                 bid_window_retry=(True, 'קניית טווח שנדחתה או לא נשלחה מנוסה שוב באותו חלון (עד 3 ניסיונות), במקום לאבד את החלון של היום. כבוי = V0.10'))
+
+class LiveBot:
+    def __init__(self, home, cfg=None, notify=None, log=None, clock=time.time, api_factory=None, sim_quote=None, name='main', label=None):
+        # 7.8: several accounts. 'main' keeps the paths of earlier versions; another account has its own state folder and keys file
+        self.name = name or 'main'; self.label = label or ('ראשי' if self.name == 'main' else self.name)
+        self.home = home; self.dir = f'{home}/state/live' if self.name == 'main' else f'{home}/state/live_{self.name}'; os.makedirs(self.dir, exist_ok=True); os.makedirs(f'{home}/secrets', exist_ok=True)
+        self.keys_file = f'{home}/secrets/cex_keys.json' if self.name == 'main' else f'{home}/secrets/cex_keys_{self.name}.json'; self.extra_targets = {}
+        self.cfg = self._merge(DEF, cfg or {}); self.notify = notify or (lambda t: None); self.log = log or (lambda *a: None); self.clock = clock
+        self.api_factory = api_factory or (lambda k, s: CX.CexSpot(k, s)); self.sim_quote = sim_quote
+        self.lock = threading.RLock(); self.plan = None; self.venue = None; self.public = None; self.stop = False; self.depth_fn = None   # 9.9: side -> BTC within 0.1% (set by the engine from the recorder)
+        self.curves = load_curve(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard_curve.json'))
+        self.st = self._load(); self._halt_now = None; self._streak = 0; self.plan_at = None; self._sync_ok = True
+        for k_, x_ in (self.st.get('safety_set') or {}).items():      # V0.06: a switch the user set on the safety page (with its reason) outlives a restart
+            self.cfg.setdefault('safety', {})[k_] = x_.get('v')
+        self._boot = clock(); self._my_cids = set(); self._twin_after = self._boot     # 9.9.5: this process's start and the order ids it sent (safety.twin_guard)
+        # V0.11 (S0-01): what the books held when this process started (the previous run's last write, its orders and their fills)
+        self._prev_saved_at = self.st.get('saved_at'); self._boot_cids = set(self.st.get('orders') or {}); self._booted = False; self._orphan_done = False
+        self._boot_filled = {c_: float((r_ or {}).get('filled') or 0.) for c_, r_ in (self.st.get('orders') or {}).items()}
+        try: self._boot_notes()                      # V0.11 (S0-17): the books came from an older copy, or none could be read
+        except Exception: pass
+        self.status = {}; self._need_bal = False; self.last_bal = None; self.last_quote = None; self._bal_t = 0; self._streak = 0
+        if not self.st.get('flows_v80') and self.st.get('started_at') and os.path.exists(f'{self.dir}/equity.csv'):
+            try: self.reconstruct_flows(); self.save()          # 8.0: also when trading is off (after an upgrade or a move), so the page is right at once
+            except Exception: pass
+        if self.safe('fee_measured', True):
+            try:
+                if self.fee_backfill() is not None: self.save()             # V0.02: once, the fills from before the balance check
+            except Exception: pass
+        try: self._build_venue()
+        except Exception as e: self._event('error', f'לא ניתן להתחבר כרגע: {type(e).__name__}')
+
+    # ---------- config, keys, persistence
+    @staticmethod
+    def _merge(a, b):
+        o = json.loads(json.dumps(a))
+        for k, v in (b or {}).items():
+            if isinstance(v, dict) and isinstance(o.get(k), dict): o[k].update(v)
+            else: o[k] = v
+        return o
+
+    def safe(self, k, d=None):
+        """9.9.2: one safety switch of cfg['safety'] (see DEF)."""
+        return (self.cfg.get('safety') or {}).get(k, d)
+
+    def keys(self):
+        try: return json.load(open(self.keys_file, encoding='utf-8'))
+        except Exception: return {}
+
+    def save_keys(self, key=None, secret=None, account_id=None, legacy_uid=None, legacy_key=None, legacy_secret=None, margin_key=None, margin_secret=None):
+        k = self.keys()
+        for n, v in (('key', key), ('secret', secret), ('account_id', account_id), ('legacy_uid', legacy_uid), ('legacy_key', legacy_key), ('legacy_secret', legacy_secret), ('margin_key', margin_key), ('margin_secret', margin_secret)):
+            if v is not None and str(v).strip() != '': k[n] = str(v).strip()
+        p = self.keys_file; json.dump(k, open(p + '.tmp', 'w', encoding='utf-8')); os.replace(p + '.tmp', p)
+        try: os.chmod(p, 0o600)
+        except Exception: pass
+        with self.lock: self.public = None; self._build_venue(); self.st['test'] = None; self.save(); self._publish(self.last_quote)
+        return dict(ok=True, **self.key_info())
+
+    def key_info(self):
+        k = self.keys(); m = lambda s: (s[:4] + '…' + s[-2:]) if s and len(s) > 8 else ('מוגדר' if s else '')
+        return dict(key=m(k.get('key', '')), secret=bool(k.get('secret')), account_id=k.get('account_id') or self.cfg.get('account_id') or '', legacy=bool(k.get('legacy_uid') and k.get('legacy_key') and k.get('legacy_secret')),
+                    margin=m(k.get('margin_key', '')), margin_secret=bool(k.get('margin_secret')))
+
+    def account(self): return self.keys().get('account_id') or self.cfg.get('account_id') or ''
+
+    def real_balances(self):
+        """V0.10: the real sub-account's balances for an approval window: the last read while live, else one read now with the keys (right
+        after the keys are saved nothing has read them, and in shadow last_bal is the paper's; the window said 0$ while the account held dollars)."""
+        if self.st.get('mode') == 'live' and self.last_bal: return self.last_bal
+        k = self.keys()
+        if not (k.get('key') and k.get('secret') and self.account()): return None
+        return RealVenue(self.api_factory(k['key'], k['secret']), self.account(), self.st.get('limits')).balances()
+
+    def _load(self):
+        self._restored = None; self._bad_state = []; self._unreadable = None
+        if self.safe('state_gens', True) or self.safe('state_unreadable_halt', True): s = self._load_gens()       # V0.11 (S0-17)
+        else:
+            try: s = json.load(open(f'{self.dir}/state.json', encoding='utf-8'))
+            except Exception: s = {}
+        s.setdefault('mode', 'off'); s.setdefault('limit_only', bool(self.cfg.get('limit_only'))); s.setdefault('halts', []); s.setdefault('pauses', {})
+        s.setdefault('orders', {}); s.setdefault('chases', {}); s.setdefault('day', {}); s.setdefault('events', []); s.setdefault('test', None)
+        s.setdefault('ext_seen', [])
+        for ev in s['events']:                              # 7.3: an event time is always text (a number would break the page)
+            if not isinstance(ev.get('t'), str):
+                try: ev['t'] = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(float(ev.get('t') or 0)))
+                except Exception: ev['t'] = str(ev.get('t'))
+        for k, v in (('core', dict(btc=0., target=None, day=None, pending=False)), ('bid', dict(state='idle', lot=0., last_window=None)), ('swing', dict(state='idle', lot=0., last_at=None)), ('short', dict(window=False, since=None)), ('manual', dict(lot=0.)),
+                     ('lab', dict(lots={}, targets={})), ('leftover', {}), ('costs', []), ('post_only', dict(sent=0, rejected=0, maker=0, taker=0)),
+                     ('flows', []), ('holds', None), ('foreign_warned', []), ('harvest', dict(HV_DEF))):
+            s.setdefault(k, v)
+        return s
+
+    def _load_gens(self):
+        """V0.11 (S0-17, safety.state_gens / state_unreadable_halt): state.json, else its older copies state.json.1 and .2 (state_gens). A copy
+        is good when it is JSON and a dict. V0.10 read an unreadable state.json as {} (an empty account: mode off, no lots, no orders, no flows,
+        and no word of it). A copy used because state.json was unreadable keeps its mode (the power-cut case; the orders sent after it are looked
+        up on the exchange: orphan_recover); one used because state.json was missing, or one older than a restore (state/restored.json), starts
+        with real money off. When files exist and none can be read: an empty account with a manual stop (state_unreadable_halt) and a message
+        after the start; the unreadable files are kept, renamed state.json.bad-<time>, before anything is written."""
+        names = ['state.json'] + (['state.json.1', 'state.json.2'] if self.safe('state_gens', True) else [])
+        seen = []
+        for n_ in names:
+            f_ = f'{self.dir}/{n_}'
+            if not os.path.exists(f_): continue
+            seen.append(n_)
+            try:
+                with open(f_, encoding='utf-8') as fh_: x_ = json.load(fh_)
+            except Exception: x_ = None
+            if not isinstance(x_, dict): self._bad_state.append(n_); continue
+            mt_ = os.path.getmtime(f_); miss_ = 'state.json' not in seen
+            rp_ = os.path.join(self.home, 'state', 'restored.json')
+            after_restore = os.path.exists(rp_) and os.path.getmtime(rp_) > mt_              # a live file older than the last restore (its 'off' was not written)
+            off_ = (after_restore or (miss_ and n_ != 'state.json')) and x_.get('mode') == 'live'
+            if off_: x_['mode'] = 'off'; x_['resume_live'] = True
+            if n_ != 'state.json':
+                bad_mt = None
+                try: bad_mt = os.path.getmtime(f'{self.dir}/state.json') if not miss_ else None
+                except OSError: pass
+                self._restored = dict(name=n_, t=mt_, missing=miss_, forced_off=off_, after_restore=after_restore, bad_mtime=bad_mt, saved_at=x_.get('saved_at'))
+            elif off_: self._restored = dict(name=n_, t=mt_, missing=False, forced_off=True, after_restore=True, primary=True)
+            return x_
+        if seen and self.safe('state_unreadable_halt', True):
+            self._unreadable = list(seen)
+            why = ('קובץ המצב לא קריא (state_unreadable): ' + ', '.join(seen) + '. החשבון עלה כבוי ועצור, בלי ספרים. שחזר מגיבוי (דף גיבוי וייצוא) או בדוק את הקבצים; '
+                   'הקבצים הפגומים נשמרו בשם state.json.bad-<זמן>.')
+            return dict(halts=[dict(kind='manual', reason=why, t=self.clock())])
+        return {}
+
+    def _boot_notes(self):
+        """V0.11 (S0-17): what the start found, said once after the books are loaded (with a push)."""
+        r = self._restored
+        if r and r.get('primary'):
+            self._event('fix', 'קובץ המצב במצב כסף אמיתי ישן מהשחזור האחרון (הכיבוי שלו לא נכתב): המסחר האמיתי כובה. הפעל מחדש כשאתה מוכן.', push=True); r = None
+        if r:
+            when_ = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(float(r['t'])))
+            txt = (f"קובץ המצב {'חסר' if r.get('missing') else 'לא היה קריא'}: הספרים נקראו מהעותק {r['name']} מ-{when_} UTC. "
+                   'פקודות שנשלחו אחריו נבדקות מול הבורסה (מילוי שהיתרה מראה נרשם).')
+            if r.get('forced_off'): txt += ' המסחר האמיתי כובה' + (' (העותק ישן מהשחזור האחרון)' if r.get('after_restore') else '') + ': הפעל מחדש כשאתה מוכן.'
+            self._event('fix', txt, push=True)
+        if self._unreadable: self._event('error', str(self.st['halts'][0].get('reason') if self.st.get('halts') else 'state_unreadable'), push=True)
+
+    def _persist(self):
+        """V0.11 (S0-17 and S0-01): the state file written as one durable step. state_fsync: the data reaches the disk (flush + fsync, and the
+        folder entry on POSIX) before the rename, so a power cut leaves the old file or the new one, never an empty one (V0.10 renamed an
+        unflushed file). state_gens: every state_gen_s seconds the current file becomes state.json.1 (and .1 becomes .2) by a hard link (a copy
+        where links do not work), so state.json itself is never missing. orphan_recover: the write time is kept (saved_at). Unreadable files
+        found at the start are renamed state.json.bad-<time> before the first write. Both switches off = V0.10's write exactly."""
+        with self.lock:
+            p = f'{self.dir}/state.json'; fs = bool(self.safe('state_fsync', True)); gens = bool(self.safe('state_gens', True))
+            if self.safe('orphan_recover', True): self.st['saved_at'] = self.clock()
+            if not gens:                                  # turned off: no older copy is left behind to be loaded later as a stale fallback
+                for g_ in (p + '.1', p + '.2'):
+                    if os.path.exists(g_):
+                        try: os.remove(g_)
+                        except OSError: pass
+            if not fs and not gens and not getattr(self, '_bad_state', None):
+                json.dump(self.st, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, default=str); os.replace(p + '.tmp', p); return
+            bad_ = list(getattr(self, '_bad_state', None) or [])
+            rot = gens and os.path.exists(p) and 'state.json' not in bad_ and self.clock() - float(self.st.get('_gen_t') or 0) >= float(self.safe('state_gen_s', 300) or 300)
+            g0 = self.st.get('_gen_t')
+            if rot: self.st['_gen_t'] = self.clock()
+            try: data = json.dumps(self.st, ensure_ascii=False, default=str).encode('utf-8')      # serialised first: a failure leaves every file as it was
+            except Exception:
+                if rot: self.st['_gen_t'] = g0
+                raise
+            if bad_:
+                stamp_ = time.strftime('%Y%m%d_%H%M%S', time.gmtime(self.clock()))
+                for n_ in bad_:
+                    try: os.replace(f'{self.dir}/{n_}', f'{self.dir}/{n_}.bad-{stamp_}')
+                    except OSError: pass
+                self._bad_state = []
+            if rot:
+                try:
+                    if os.path.exists(p + '.1'): os.replace(p + '.1', p + '.2')
+                    t1 = p + '.1.tmp'
+                    if os.path.exists(t1): os.remove(t1)
+                    try: os.link(p, t1)
+                    except (OSError, AttributeError, NotImplementedError):
+                        with open(p, 'rb') as a_, open(t1, 'wb') as b_: b_.write(a_.read())
+                    os.replace(t1, p + '.1')
+                except Exception as e: self.log('live state copy', f'{type(e).__name__}: {e}'[:200])
+            try:
+                with open(p + '.tmp', 'wb') as f_:
+                    f_.write(data); f_.flush()
+                    if fs: os.fsync(f_.fileno())
+                os.replace(p + '.tmp', p)
+            except BaseException:
+                try: os.remove(p + '.tmp')
+                except OSError: pass
+                raise
+            if fs and os.name != 'nt':
+                try:
+                    fd_ = os.open(self.dir, os.O_RDONLY)
+                    try: os.fsync(fd_)
+                    finally: os.close(fd_)
+                except OSError: pass
+
+    def save(self):
+        with self.lock:
+            if isinstance(self.venue, SimVenue): self.st['sim'] = self.venue.dump()
+            self.st['events'] = self.st['events'][-300:]
+            self._xp_scan(); self._archive_orders()
+            self._persist()
+
+    def _archive_orders(self, keep=300, age_days=3.):
+        """8.1: final orders older than a few days move to orders_archive.jsonl (the orders page reads both), so state.json stays small
+        even when the harvest ladder re-prices its resting buy many times."""
+        o = self.st.get('orders') or {}
+        if len(o) <= keep: return
+        now = self.clock(); old = [c for c, r in o.items() if r.get('final') and now - float(r.get('placed') or now) > age_days * 86400 and not self._referenced(c)]
+        if not old: return
+        try:
+            with open(f'{self.dir}/orders_archive.jsonl', 'a', encoding='utf-8') as fh:
+                for c in old: fh.write(json.dumps(o[c], ensure_ascii=False, default=str) + '\n')
+            for c in old: o.pop(c, None)
+        except Exception: pass
+
+    def exchange_history(self, force=False):
+        """8.1: the sub-account's finished orders on every pair (also those made on the CEX.IO site, before the bot started, or by another
+        program), kept in exchange_history.json. Read every 15 minutes; the first read goes back 90 days."""
+        if not isinstance(self.venue, RealVenue): return None
+        p = f'{self.dir}/exchange_history.json'
+        try: H = json.load(open(p, encoding='utf-8'))
+        except Exception: H = dict(rows={}, t=0)
+        if not force and self.clock() - float(H.get('t') or 0) < 900: return H
+        since = int(max(float(H.get('upto') or 0) / 1000. - 86400, self.clock() - 90 * 86400) * 1000)
+        try: arch = self.venue.api.orders(self.venue.account, archived=True, since_ms=since) or []
+        except Exception as e: H['error'] = str(e)[:160]; H['t'] = self.clock(); return H
+        try: opn = self.venue.api.orders(self.venue.account, archived=False) or []
+        except Exception: opn = []
+        rows = H.get('rows') or {}; mx = float(H.get('upto') or 0)
+        for x in list(arch) + list(opn):
+            key = str(x.get('orderId') or x.get('clientOrderId') or '')
+            if not key: continue
+            cid = x.get('clientOrderId'); rec = self.st['orders'].get(cid or '') or {}
+            try: ts = float(x.get('serverCreateTimestamp') or x.get('clientCreateTimestamp') or 0)
+            except Exception: ts = 0.
+            mx = max(mx, ts)
+            rows[key] = dict(oid=x.get('orderId'), cid=cid, pair=x.get('pair') or (f"{x.get('currency1')}-{x.get('currency2')}" if x.get('currency1') else PAIR), side=(x.get('side') or '').lower(),
+                             type=x.get('orderType'), status=norm_status(x.get('status')), qty=_f(x.get('requestedAmountCcy1') or x.get('amountCcy1')), filled=_f(x.get('executedAmountCcy1'), 0.),
+                             price=_f(x.get('price')), avg=_f(x.get('averagePrice')), fee=_f(x.get('feeAmount'), 0.), fee_ccy=x.get('feeCurrency'), t=ts, mine=bool(str(cid or '').startswith('bl')),
+                             sleeve=rec.get('sleeve'), open=x in opn)
+        if len(rows) > 5000: rows = dict(sorted(rows.items(), key=lambda kv: kv[1].get('t') or 0)[-5000:])
+        H = dict(rows=rows, t=self.clock(), upto=mx, n=len(rows))
+        try: json.dump(H, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, default=str); os.replace(p + '.tmp', p)
+        except Exception: pass
+        return H
+
+    def _journal(self, **r):
+        p = f'{self.dir}/journal.csv'; cols = ['t', 'mode', 'kind', 'sleeve', 'side', 'qty', 'price', 'usd', 'fee', 'cid', 'note', 'cycle']
+        if os.path.exists(p):
+            with open(p, encoding='utf-8') as f_: head = f_.readline()
+            if 'fee' not in head: os.replace(p, f'{self.dir}/journal_70.csv')
+            elif 'cycle' not in head:
+                # 9.9.3: the decision cycle id (plan['cycle_id']) is a new last column; the old rows are kept with it empty
+                try:
+                    with open(p, encoding='utf-8', newline='') as f_: old_rows = list(csv.DictReader(f_))
+                    with open(p + '.tmp', 'w', encoding='utf-8', newline='') as f_:
+                        w_ = csv.DictWriter(f_, fieldnames=cols); w_.writeheader()
+                        for r_ in old_rows: w_.writerow({c: r_.get(c, '') or '' for c in cols})
+                    os.replace(p + '.tmp', p)
+                except Exception: cols = cols[:-1]
+        if not r.get('cycle'): r['cycle'] = self._cycle()
+        new = not os.path.exists(p)
+        with open(p, 'a', newline='', encoding='utf-8') as f:
+            w = csv.DictWriter(f, fieldnames=cols)
+            if new: w.writeheader()
+            w.writerow({c: r.get(c, '') for c in cols} | {'t': time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), 'mode': self.st.get('mode')})
+
+    def _cycle(self):
+        """9.9.3: the engine's decision cycle id of the plan in force (plan['cycle_id']), or '' before the engine sends one."""
+        try: return str((self.plan or {}).get('cycle_id') or '')
+        except Exception: return ''
+
+    def _event(self, kind, text, push=False, code=None, ctx=None):
+        e = dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text); self.st['events'].append(e); self.log('live', kind, text)
+        if push: self.notify(f'כסף אמיתי: {text}' if self.st.get('mode') == 'live' else f'הצללה: {text}')
+        if code: self._block(code, text, **(ctx or {}))          # 9.9.24: the gate code goes to the block ledger only; the event keeps exactly t, kind, text
+
+    def _block(self, code, text='', sleeve='*', side='*', want_usd=None, got_usd=0., parts=None, every=3600.):
+        """9.9.24 (safety.gate_codes): one line in <account folder>/blocks/YYYY-MM.jsonl for a gate that stopped or cut an order: the gate's code
+        (gapaudit.GATES), the sleeve, the side, the dollars wanted and the dollars that went, the price and the engine's decision cycle.
+        Written when the same (code, sleeve) was not seen in the last 5 minutes, and once every `every` seconds while it goes on (hb, with
+        the count since the last line). A record only: nothing here can change, delay or fail an order."""
+        try:
+            if not self.safe('gate_codes', True): return
+            now = float(self.clock()); B = self.__dict__.setdefault('_blk', {}); k = (str(code), str(sleeve)); b = B.get(k)
+            if b is not None and now - b['last'] <= 300:
+                b['last'] = now; b['n'] += 1
+                if now - b['wrote'] < float(every): return
+                hb = True
+            else: b = B[k] = dict(first=now, last=now, n=1, wrote=0.); hb = False
+            q = self.last_quote or {}
+            r = dict(t=round(now, 1), ts=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now)), acct=self.name, mode=self.st.get('mode'), cycle=self._cycle(), sleeve=str(sleeve), side=str(side), code=str(code),
+                     want_usd=None if want_usd is None else round(float(want_usd), 2), got_usd=None if got_usd is None else round(float(got_usd), 2), px=q.get('mid'), text=str(text)[:240])
+            if parts: r['parts'] = [str(x) for x in parts]
+            if hb: r.update(hb=True, n=b['n'], since=round(b['first'], 1)); b['n'] = 0
+            b['wrote'] = now
+            d = f'{self.dir}/blocks'; os.makedirs(d, exist_ok=True)
+            with open(f"{d}/{time.strftime('%Y-%m', time.gmtime(now))}.jsonl", 'a', encoding='utf-8') as f_: f_.write(json.dumps(r, ensure_ascii=False, default=str) + '\n')
+        except Exception: pass
+
+    # ---------- venues
+    def _public(self):
+        if self.public is None: self.public = self.api_factory('', '')
+        return self.public
+
+    def _build_venue(self):
+        m = self.st.get('mode', 'off'); k = self.keys()
+        if m == 'live':
+            api = self.api_factory(k.get('key', ''), k.get('secret', ''))
+            try: api.sync_time()
+            except Exception: pass
+            self.venue = RealVenue(api, self.account(), self.st.get('limits'), lambda: (self.plan or {}).get('px')); self.venue.learned = self.st.setdefault('limits_learned', {}); self.venue.lookup_fix = bool(self.safe('lookup_window', True))
+            g = self.st.get('gtd') or {}
+            if g.get('mode') in CX.EXPIRE_MODES: api.expire_mode = g['mode']
+            if g.get('ok') is not None: self.venue.gtd = g['ok']
+        elif m == 'shadow':
+            if self.sim_quote is not None: qf = self.sim_quote; lim = Limits(self.st.get('limits'))
+            else:
+                pub = self._public(); lim = Limits(self.st.get('limits') or pub.pairs().get(PAIR)); rv = RealVenue(pub, '')
+                qf = rv.quote
+            fm, ft = self.st.get('fees') or (.0025, .0025)
+            self.venue = SimVenue(qf, lim, fm, ft, state=self.st.get('sim'), clock=self.clock)
+        else: self.venue = None
+
+    # ---------- control (called from the web page)
+    def set_mode(self, mode, confirm=None, usd=None, keep_history=False):
+        with self.lock:
+            cur = self.st['mode']
+            # 8.0: after an upgrade or a move turned real money off, the account can continue from the same start (value, date, deposits)
+            prev = dict(started_at=self.st.get('started_at'), start_equity=self.st.get('start_equity'), start_price=self.st.get('start_price'), flows=list(self.st.get('flows') or []),
+                        flows_v80=self.st.get('flows_v80')) if (keep_history and mode == 'live' and self.st.get('resume_live')) else None
+            if mode not in ('off', 'shadow', 'live'): return dict(ok=False, error='מצב לא מוכר')
+            if mode == cur:
+                if self.st.pop('pending_mode', None): self._event('mode', 'החלפת המצב שהמתינה לביטולים בוטלה: המצב נשאר ' + {'off': 'כבוי', 'shadow': 'הצללה', 'live': 'כסף אמיתי'}[mode] + '. העצירה נשארת עד "המשך מסחר".', push=True); self.save()
+                return dict(ok=True, mode=mode)
+            if mode == 'live':
+                k = self.keys()
+                if not (k.get('key') and k.get('secret') and self.account()): return dict(ok=False, error='חסרים מפתח, סוד או מזהה תת-חשבון')
+                if not _consent('live_on', confirm): return dict(ok=False, error=_consent_err('live_on'), need_confirm=CONFIRM)
+                try: RealVenue(self.api_factory(k['key'], k['secret']), self.account(), self.st.get('limits')).balances()
+                except Exception as e: return dict(ok=False, error=f'לא ניתן לקרוא את היתרה בתת-החשבון: {e}')
+            self._cancel_all_bot('החלפת מצב')
+            if self.safe('cancel_verify', True) and self.venue is not None:
+                # 9.9.2: the books of the old mode are wiped only once the exchange shows none of the bot's orders open (9.9.1 wiped them at once,
+                # so an order whose cancel failed kept living on the exchange with nobody tracking it)
+                try: still = [o['cid'] for o in self.venue.open_orders() if o.get('cid') in self.st['orders'] and not (self.st['orders'][o['cid']].get('external') and self.safe('keep_external', True))]
+                except Exception as e: still = None; err_ = str(e)[:120]
+                if (still is None or still) and self.safe('mode_halt_pending', True):
+                    # 9.9.3 (Z9): the request stops trading at once (a blocking halt, so no new order and the cancels are sent again on every
+                    # step) and the mode changes by itself once the exchange shows none of the bot's orders open. 9.9.2 refused and kept trading.
+                    nm = {'off': 'כבוי', 'shadow': 'הצללה', 'live': 'כסף אמיתי'}[mode]
+                    self.st['pending_mode'] = dict(mode=mode, usd=usd, prev=prev, t=self.clock(), why=('בדיקה מול הבורסה נכשלה' if still is None else f'{len(still)} פקודות עדיין פתוחות'))
+                    self.halt('manual', f'החלפת מצב ל"{nm}" ממתינה לאישור הבורסה על ביטול הפקודות', cancel=False)
+                    self.save(); self._publish(self.last_quote)
+                    return dict(ok=False, pending=True, open=(still or [])[:10],
+                                error=(f'המסחר נעצר מיד. ' + (f'{len(still)} פקודות של הבוט עדיין פתוחות בבורסה' if still else f'לא ניתן לבדוק מול הבורסה ({err_})') +
+                                       f'; הבוט שולח את הביטולים שוב בכל צעד, והמצב יוחלף ל"{nm}" לבד ברגע שהבורסה תאשר. לביטול הבקשה: "המשך מסחר".'))
+                if still is None: self.save(); return dict(ok=False, error=f'לא ניתן לבדוק מול הבורסה שהפקודות של הבוט בוטלו ({err_}). המצב לא הוחלף; נסה שוב בעוד דקה.')
+                if still: self.save(); return dict(ok=False, error=f'{len(still)} פקודות של הבוט עדיין פתוחות בבורסה (בקשות ביטול נשלחו). המצב לא הוחלף כדי לא לאבד אותן; נסה שוב בעוד דקה.', open=still[:10])
+            return self._switch_mode(mode, cur, usd, prev)
+
+    def _switch_mode(self, mode, cur, usd, prev):
+        """The mode change itself, once the old mode's orders are confirmed closed (called with the lock held)."""
+        with self.lock:
+            # 9.9.5: a switch that fails (no quote, no balance, no pair limits) changes nothing: the books, the halts (a twin halt too),
+            # the twin anchor and the venue are put back as they were (9.9.4 left them wiped, so a failed switch also lifted every halt)
+            snap_ = dict(self.st); ta_ = self._twin_after; venue_ = self.venue
+            def undo_():
+                self.st.clear(); self.st.update(snap_); self._twin_after = ta_; self.venue = venue_
+            self.st.pop('pending_mode', None)
+            lost_ = [c for c, r in self.st['orders'].items() if r.get('lost')]       # 9.9.5: reported once the switch worked (a failed one keeps them)
+            fresh = mode == 'live' and not (prev and prev.get('started_at') and prev.get('start_equity')) and self.safe('fresh_start_flows', True)
+            twin_ = any(h['kind'] == 'twin' for h in self.st['halts'])
+            if not (prev and prev.get('started_at') and prev.get('start_equity')):
+                for k_ in ('div_offset', 'div_raw', 'div_raw_t', 'div_raw_pa', 'div_basis'): self.st.pop(k_, None)     # 9.9.5: a new start, a new twin: no old offset
+            self.st.update(mode=mode, orders={}, chases={}, halts=[], pauses={}, started_at=None, start_equity=None, core=dict(btc=0., target=None, day=None, pending=False),
+                           bid=dict(state='idle', lot=0., last_window=None), swing=dict(state='idle', lot=0., last_at=None), sim=None, lab=dict(lots={}, targets={}, lot=0.), leftover={})
+            if mode == 'shadow':
+                lim = None; fees = None
+                try:
+                    pub = self._public(); lim = pub.pairs().get(PAIR)
+                except Exception: lim = snap_.get('limits')       # 9.9.5: keep the limits already known
+                k = self.keys(); start_usd = float(usd or self.cfg.get('shadow_usd') or 100.); start_btc = 0.
+                if k.get('key') and k.get('secret') and self.account():
+                    try:
+                        api = self.api_factory(k['key'], k['secret']); rv = RealVenue(api, self.account()); b = rv.balances(); fees = list(rv.fee()); self.st['fees_known'] = rv.fee_known
+                        if usd is None and (b['USD']['total'] > 0 or b['BTC']['total'] > 0): start_usd, start_btc = b['USD']['total'], b['BTC']['total']
+                    except Exception as e: self._event('warn', f'הצללה בלי קריאת היתרה האמיתית: {type(e).__name__}')
+                self.st.update(limits=lim, fees=fees, sim=dict(bal={'USD': start_usd, 'BTC': start_btc}, ords={}))
+                self.st['core']['btc'] = start_btc
+            try: self._build_venue()
+            except Exception as e:
+                undo_(); return dict(ok=False, error=f'לא ניתן להכין את המצב החדש: {e}')
+            if self.venue is not None:
+                try:
+                    try: q = self.venue.quote()
+                    except Exception:
+                        px_ = (self.plan or {}).get('px')
+                        if mode != 'live' or not px_: raise
+                        q = dict(bid=px_, ask=px_, last=px_, mid=px_, t=self.clock(), src='bitstamp')      # 7.1: start value from the engine price if CEX.IO limits requests
+                    b = self.venue.balances(); self.st['start_equity'] = b['USD']['total'] + b['BTC']['total'] * q['mid']
+                    # 8.2.1: the harvest ladder keeps its lots across a restart or a restore, so their BTC is not the core's (8.1-8.2 gave it to both)
+                    self.st['core']['btc'] = max(b['BTC']['total'] - self.hv_btc(), 0.)
+                    if self.safe('manual_reset', True): self._manual_restart(mode, b['BTC']['total'])      # V0.11 (S0-03)
+                    self.st['start_price'] = q['mid']
+                except Exception as e:
+                    undo_(); return dict(ok=False, error=f'לא ניתן לקרוא יתרה ומחיר: {e}')
+            if twin_: self._twin_lifted()      # 9.9.5: the mode change clears the halts, a twin halt too (only once the new mode really works)
+            if lost_: self._event('warn', f'{len(lost_)} פקודות של הבוט נעלמו ממעקב ולא נמצאו בבורסה ({", ".join(lost_[:3])}). בדוק באתר שאין פקודה פתוחה של הבוט.', push=True)
+            if self.venue is not None:
+                self.st['started_at'] = self.clock()
+                if fresh:
+                    # 9.9.3 (K9): a fresh live start begins with no deposits or withdrawals; the earlier run's are kept apart (9.9.2 counted them again)
+                    old_f = list(self.st.get('flows') or [])
+                    if old_f: self.st['flows_prev'] = ((self.st.get('flows_prev') or []) + old_f)[-200:]
+                    self.st.update(flows=[], flow_ref=None, flow_fills=[], flow_cand=None, flows_v80=True)
+                if prev and prev.get('started_at') and prev.get('start_equity'):
+                    self.st.update(started_at=prev['started_at'], start_equity=prev['start_equity'], start_price=prev['start_price'] or self.st.get('start_price'), flows=prev['flows'], flows_v80=prev['flows_v80'])
+                    self._event('mode', 'החשבון ממשיך מנקודת ההתחלה הקודמת (' + time.strftime('%Y-%m-%d %H:%M', time.gmtime(prev['started_at'])) + ')')
+                    try:                         # money that came in or went out while trading was off: against the last line of the value log
+                        with open(f'{self.dir}/equity.csv', encoding='utf-8') as f_: last = list(csv.DictReader(f_))[-1]
+                        d_ = self.flow_of(float(last['usd']), float(last['btc']), b['USD']['total'], b['BTC']['total'], q['mid'], b['USD']['total'] + b['BTC']['total'] * q['mid'])
+                        if d_: self._record_flow(d_, self.clock(), 'נמצאה בהמשך אחרי הפסקה')
+                    except Exception: pass
+                if mode == 'live': self.st.pop('resume_live', None)
+                if mode == 'live':
+                    # 9.9.5 (twin_guard): a copy that was off or in shadow sent no real order, so only orders sent after it turns live point to a
+                    # second copy; what is open now is a leftover (of an earlier run or of a copy closed meanwhile) and is handled as stale
+                    self._twin_after = max(self._twin_after, self.clock())
+                    for o in self.venue.open_orders():
+                        if o.get('cid'): self._adopt(o, baseline=True)
+                    self._test_thread = threading.Thread(target=self.test_connection, kwargs=dict(trade=True), daemon=True); self._test_thread.start()
+            self._event('mode', {'off': 'כבוי', 'shadow': 'הצללה: מסחר מדומה על מחירי CEX.IO', 'live': 'כסף אמיתי הופעל'}[mode], push=True); self.save(); self._publish(self.last_quote)
+            return dict(ok=True, mode=mode)
+
+    def _manual_restart(self, mode, total):
+        """V0.11 (S0-03, safety.manual_reset): a mode change starts the books again from the exchange, and the core took every BTC there less
+        the harvest's, while the manual lot (bought by the user on the bot's page, kept as his) stayed on top of it: 0.0003 + 0.0003 = 0.0006
+        on the exchange read as 0.0009 in the books after off -> live, a balance mismatch that never cleared (in mode entry a buy block for
+        good). The manual lot now comes out of the core's share, capped by what the exchange holds; the user's keep stays his. Shadow trades a
+        copy: the live manual dict waits in st['manual_live'] and comes back (capped) at the next live start, so live -> shadow -> live keeps it."""
+        if mode == 'shadow': src = self.st.setdefault('manual_live', dict(self.st.get('manual') or {}))
+        else:
+            src = self.st.pop('manual_live', None)
+            if src is None: src = self.st.get('manual') or {}
+        room = max(float(total or 0.) - self.hv_btc(), 0.); lot = min(max(float(src.get('lot') or 0.), 0.), room)
+        self.st['manual'] = dict(src, lot=lot, keep=min(max(float(src.get('keep') or 0.), 0.), lot))
+        self.st['core']['btc'] = max(room - lot, 0.)
+
+    def _manual_after_liq(self, b):
+        """V0.11 (S0-03, safety.manual_reset): after the emergency sale only the BTC that the website's own open sells still hold is left on the
+        exchange (keep_external: they are not cancelled); that is the manual lot now (it goes when they fill). V0.10 zeroed the core and the
+        range, swing and lab lots and left the manual lot as it was: books 0.0003 against 0 on the exchange for good. The lab's lots go too."""
+        ext_ = sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('external') and not r.get('final') and r.get('side') == 'sell')
+        tot_ = float((((b or {}).get('BTC') or {}).get('total')) or 0.); m0_ = self.st.get('manual') or {}; lot = float(min(ext_, tot_))
+        self.st['manual'] = dict(m0_, lot=lot, keep=min(max(float(m0_.get('keep') or 0.), 0.), lot)); self.st['lab'].update(lot=0., lots={})
+
+    def set_limit_only(self, on):
+        with self.lock: self.st['limit_only'] = bool(on); self._event('mode', 'מצב limit בלבד ' + ('הופעל' if on else 'כובה')); self.save(); return dict(ok=True)
+
+    # ---------- 9.9.15: warnings instead of automatic halts, and an override for every stop
+    def halt_mode(self):
+        m = self.st.get('halt_mode') or os.environ.get('BOT_HALT_MODE') or self.cfg.get('auto_halt') or 'warn'
+        return m if m in ('stop', 'entry') else 'warn'       # V0.06: 'entry' = an automatic halt blocks new buys only; exits go on
+
+    def set_halt_mode(self, mode):
+        with self.lock:
+            if mode not in ('warn', 'stop', 'entry'): return dict(ok=False, error='warn, entry או stop')
+            self.st['halt_mode'] = mode; self._event('mode', 'מה שהבוט מוצא לבד: ' + ('אזהרה בלבד, המסחר ממשיך' if mode == 'warn' else 'חוסם קניות חדשות, יציאות מותרות' if mode == 'entry' else 'עוצר את המסחר (כמו עד 9.9.14)'), push=True)
+            if mode == 'warn': self._halts_to_warnings()
+            self.save(); return dict(ok=True, halt_mode=mode)
+
+    def _pauses(self):
+        """The pauses that hold now: all of them, less the ones the user overrode."""
+        return {k: v for k, v in (self.st.get('pauses') or {}).items() if not self._ov('pause_' + k)}
+
+    def _ov(self, key):
+        """True while the user's override of this stop holds."""
+        try: return float((self.st.get('overrides') or {}).get(key) or 0) > self.clock()
+        except Exception: return False
+
+    def override(self, key, hours=24., off=False):
+        """The user cancels one stop (a pause, an entry block, the harvest loss cap) for `hours`, or takes the override back."""
+        with self.lock:
+            if key not in OVERRIDES: return dict(ok=False, error='חסימה לא מוכרת')
+            O = self.st.setdefault('overrides', {})
+            if off: O.pop(key, None); self._event('mode', f'ביטול החסימה הוסר: {OVERRIDES[key]} חוסם שוב כרגיל')
+            else:
+                h = min(24. * 30, max(.25, float(hours or 24.))); O[key] = self.clock() + h * 3600
+                if key == 'hv_stop': self._hv()['stop_buys'] = None
+                self._event('mode', f'ביטלת חסימה ל-{h:g} שעות: {OVERRIDES[key]}. הבוט ממשיך לסחור למרות זה.', push=True)
+            self.save(); return dict(ok=True, overrides=O)
+
+    def _warn(self, kind, reason, push=True):
+        """An automatic halt in warn mode: one warning per kind (not again for a day after it was dismissed), nothing cancelled, nothing blocked."""
+        W = self.st.setdefault('warnings', {})
+        if kind in W: W[kind].update(reason=reason, last=self.clock()); return
+        if float((self.st.get('warn_snooze') or {}).get(kind) or 0) > self.clock(): return
+        W[kind] = dict(kind=kind, reason=reason, t=self.clock(), last=self.clock())
+        self._event('warn', f'אזהרה (המסחר ממשיך): {reason}. {WARN_RISK.get(kind, "")}', push=push); self.save()
+
+    def dismiss_warning(self, kind=None, hours=24.):
+        with self.lock:
+            W = self.st.setdefault('warnings', {}); ks = [kind] if kind else list(W)
+            for k in ks:
+                if k in W:
+                    W.pop(k); self.st.setdefault('warn_snooze', {})[k] = self.clock() + float(hours or 24.) * 3600
+                    if k == 'twin': self._twin_lifted()
+                    if k == 'balance': self._streak = 0
+            self.save(); return dict(ok=True, warnings=W)
+
+    def _warn_conv(self, h):
+        """True for a stored halt that warn mode turns into a warning. V0.11 (S0-11, live.safety.twin_entry_always): an entry-only twin block
+        stays a block (another copy sizing its buys on the same balance doubles them)."""
+        if h.get('kind') not in HALT_AUTO: return False
+        return not (h.get('kind') == 'twin' and h.get('entry_only') and self.safe('twin_entry_always', True))
+
+    def _halts_to_warnings(self):
+        """Warn mode: a halt of an automatic kind that is still stored (raised by an earlier version, or before the mode changed) becomes a
+        warning, so the account trades again without a phrase. V0.11 (S0-11, live.safety.twin_entry_always): a twin halt becomes an entry-only
+        block instead (new buys wait, sells and exits go on), which ends 30 minutes after the other copy's last new order or with "המשך מסחר"."""
+        if self.safe('twin_entry_always', True):
+            for h in self.st.get('halts') or []:
+                if h.get('kind') == 'twin' and not h.get('entry_only'):
+                    h['entry_only'] = True; h['last'] = self.clock()
+                    if self._halt_now and self._halt_now[0] == 'twin': self._halt_now = None
+                    self._event('mode', 'עותק נוסף של הבוט על החשבון: העצירה הפכה לחסימת קניות חדשות בלבד (מכירות ויציאות ממשיכות)', push=True)
+        hs = [h for h in self.st.get('halts') or [] if self._warn_conv(h)]
+        if not hs: return 0
+        self.st['halts'] = [h for h in self.st['halts'] if not any(h is x for x in hs)]
+        for h in hs:
+            if h['kind'] == 'twin': self._twin_lifted()
+            self.st.setdefault('warnings', {})[h['kind']] = dict(kind=h['kind'], reason=h.get('reason'), t=h.get('t'), last=self.clock(), was_halt=True)
+        self._streak = 0; self._halt_now = None
+        self._event('warn', f"{len(hs)} עצירות אוטומטיות הפכו לאזהרות: המסחר ממשיך. " + ' · '.join(WARN_HE.get(h['kind'], h['kind']) for h in hs), push=True); return len(hs)
+
+    def stops(self):
+        """Everything that stops or limits this account NOW, each with how to cancel it: halts, pauses, entry blocks, the harvest loss cap,
+        and the warnings (which stop nothing)."""
+        out = []
+        for h in self.st.get('halts') or []: out.append(dict(type='halt', key=h['kind'], text=h.get('reason'), cancel='resume', stops=True))
+        for k, v in (self.st.get('pauses') or {}).items(): out.append(dict(type='pause', key='pause_' + k, text=v, cancel='override', stops=not self._ov('pause_' + k), overridden=self._ov('pause_' + k)))
+        rw = self._risk_block_why() if hasattr(self, '_risk_block_why') else None
+        if rw: out.append(dict(type='entry', key='risk', text=rw, cancel='override', stops=not self._ov('risk'), overridden=self._ov('risk')))
+        if self.st.get('dq_entry'): out.append(dict(type='entry', key='dq_entry', text='איכות הנתונים: ' + str(self.st['dq_entry']), cancel='override', stops=not self._ov('dq_entry'), overridden=self._ov('dq_entry')))
+        if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): out.append(dict(type='entry', key='sync', text=OVERRIDES['sync'], cancel='override', stops=not self._ov('sync'), overridden=self._ov('sync')))
+        sb = (self.st.get('harvest') or {}).get('stop_buys')
+        if sb: out.append(dict(type='entry', key='hv_stop', text='קציר טווח: ' + str(sb), cancel='override', stops=True))
+        try: lb_ = [b for b in ((self._lessons(raw=True) or {}).get('blocks') or []) if isinstance(b, dict)]       # 9.9.24: lessons in force that block new buys
+        except Exception: lb_ = []
+        if lb_: out.append(dict(type='entry', key='lessons', text='מעגל הטעויות: ' + ' · '.join(f"{b.get('id')} ({SLEEVE_HE.get(b.get('sleeve'), 'כל המסלולים')}): {b.get('why')}" for b in lb_[:5]), cancel='override', stops=not self._ov('lessons'), overridden=self._ov('lessons')))
+        for k, w in (self.st.get('warnings') or {}).items(): out.append(dict(type='warning', key=k, text=w.get('reason'), risk=WARN_RISK.get(k), cancel='dismiss', stops=False))
+        return out
+
+    def halt(self, kind, reason, cancel=True):
+        # V0.11 (S0-11, live.safety.twin_entry_always): another copy of the bot on this account is at least an entry block in every mode. In warn
+        # mode it was only a warning, so two bots sized their buys on one balance (double buys, exposure above V7); it now takes the entry branch
+        twe_ = kind == 'twin' and self.halt_mode() == 'warn' and self.safe('twin_entry_always', True)
+        if kind in HALT_AUTO and self.halt_mode() == 'warn' and not twe_:
+            with self.lock: self._warn(kind, reason)
+            return
+        if kind in HALT_AUTO and (self.halt_mode() == 'entry' or twe_):
+            # V0.06 (the research: the books and the exchange disagree, an order the bot did not send, another copy): new buys are blocked
+            # and the bot's resting buys are cancelled; sells and exits go on. The block ends 30 minutes after the cause was last seen.
+            with self.lock:
+                self._warn(kind, reason); h_ = next((h for h in self.st['halts'] if h['kind'] == kind and h.get('entry_only')), None)
+                if h_: h_['last'] = self.clock(); return
+                self.st['halts'].append(dict(kind=kind, reason=reason, t=self.clock(), last=self.clock(), entry_only=True))
+                if cancel: self._cancel_all_bot(reason, keep=lambda r: r.get('side') == 'sell')
+                self._event('halt', f'חסימת קניות: {reason} (מכירות ויציאות ממשיכות)', push=True); self.save()
+            return
+        # 9.9.2: the flag is set before waiting for the lock, so a step that is busy on the network places nothing new after this moment
+        if kind in HALT_BLOCK: self._halt_now = (kind, reason)
+        with self.lock:
+            # from here on the halt list itself carries it. 9.9.3 (Z11/Z13): only the halt of the kind that set the flag clears it; the step's own
+            # halt('expect') under the expectation floor cleared a stop pressed meanwhile in 9.9.2, and the rest of that step could still send orders
+            if not self.safe('halt_flag_by_kind', True) or (self._halt_now and self._halt_now[0] == kind): self._halt_now = None
+            if any(h['kind'] == kind for h in self.st['halts']):
+                # 9.9.2: pressing stop again sends the cancels again (9.9.1 returned here and sent nothing)
+                if cancel and kind in HALT_BLOCK and self.safe('cancel_verify', True): self._cancel_all_bot(reason, resend=True); self.save()
+                return
+            self.st['halts'].append(dict(kind=kind, reason=reason, t=self.clock()))
+            if cancel and kind in HALT_BLOCK: self._cancel_all_bot(reason)
+            self._event('halt', f'עצירה: {reason}', push=True); self.save()
+
+    def flag_halt(self, kind='manual', reason=''):
+        """9.9.3: sets the early stop flag only, without waiting for the lock, so the engine's general stop can mark every account first and
+        then call halt() on each (until halt() runs, _place refuses every order but the emergency sale)."""
+        if kind in HALT_BLOCK: self._halt_now = (kind, reason)
+
+    def cancel_all_bot_orders(self, reason='יציאה מסודרת של המנוע', timeout=20.):
+        """9.9.3: for an orderly exit of the engine: a cancel for every order of the bot (website orders stay), then one check against the
+        exchange. The sleeves place their orders again after the next start: a core trade that was being chased stays pending, a range buy
+        whose order was cancelled here is placed again in the same window. Returns what was sent and what is still open.
+        9.9.3 batch C7 (review): the orders that protect or close a position stay on the exchange (safety.exit_keep_stops: a swing's Stop Limit,
+        which rests there since 7.8 'so it works even if this computer is off'; safety.exit_keep_tp: the resting take-profit sells of the
+        harvest, swing and range sleeves). Only buys and chased trades are cancelled. From the first cancel on, no new order is placed
+        (safety.exit_hold_s, but the emergency sale), so a step between the cancels and the end of the process cannot place them again."""
+        hold_ = float(self.safe('exit_hold_s', 120) or 0)
+        if hold_ > 0: self._exit_until = self.clock() + hold_
+        if not self.lock.acquire(timeout=timeout): return dict(ok=False, error='המבצע עסוק (המנעול לא התפנה)')
+        try:
+            if self.venue is None or self.st.get('mode') == 'off': return dict(ok=True, sent=0, still_open=[])
+            if self._chase_of('core'): self.st['core']['pending'] = True
+            b = self.st['bid']
+            if b.get('state') == 'resting':
+                r_ = self.st['orders'].get(b.get('cid') or '')
+                if r_ is not None and not r_.get('final'): r_['shutdown_cancel'] = True
+            keep = self._exit_keep if (self.safe('exit_keep_stops', True) or self.safe('exit_keep_tp', True)) else None
+            tg_ = [r for r in self._cancel_targets() if not (keep and keep(r))]; kept = [r['cid'] for r in self._cancel_targets() if keep and keep(r)]
+            n = len(tg_); self._cancel_all_bot(reason, resend=True, keep=keep)
+            failed = [r['cid'] for r in tg_ if r.get('cancel_err')]
+            try: still = [o['cid'] for o in self.venue.open_orders() if o.get('cid') in self.st['orders'] and not (self.st['orders'][o['cid']].get('external') and self.safe('keep_external', True))
+                          and o.get('cid') not in kept]
+            except Exception as e: still = None; self._event('warn', f'יציאה: לא ניתן לבדוק מול הבורסה שהפקודות בוטלו ({str(e)[:100]})', push=True)
+            if still: self._event('warn', f'יציאה: {len(still)} פקודות של הבוט עדיין פתוחות בבורסה אחרי בקשת הביטול. בדוק באתר.', push=True)
+            if kept: self._event('cancel', f"יציאה: {len(kept)} פקודות שמגינות על פוזיציה או מממשות אותה (סטופ, מכירה ביעד) נשארות בבורסה ופועלות גם כשהבוט כבוי ({', '.join(kept[:4])})", push=True)
+            self.save()
+            return dict(ok=not failed and still == [], sent=n, failed=failed, still_open=still, kept=kept)
+        finally: self.lock.release()
+
+    def _exit_keep(self, r):
+        """9.9.3 batch C7: an order the orderly exit leaves on the exchange: a sell that is a stop (Stop Limit), or a resting take-profit
+        sell of the harvest, swing or range sleeve (not a chased trade). Buys and chased trades add or change exposure and are cancelled."""
+        if r.get('side') != 'sell': return False
+        if self.safe('exit_keep_stops', True) and (r.get('stop') or r.get('type') == 'Stop Limit'): return True
+        return bool(self.safe('exit_keep_tp', True) and not r.get('chase') and r.get('sleeve') in ('harvest', 'swing', 'bid'))
+
+    def resume(self, kind=None, confirm=None):
+        with self.lock:
+            why = self.not_trading_reason()                  # 8.0: 7.9 answered "resumed" even with no keys and the mode off, so pressing it did nothing visible
+            if why and not self.st['halts']: return dict(ok=False, error=why)
+            had = bool(self.st['halts']); old_ = list(self.st['halts'])
+            if self.safe('resume_needs_kind', True):
+                # 9.9.2: a balance or unknown-order halt means the books and the exchange disagree; it is lifted only with its phrase
+                ok_hard = _consent('resume', confirm); ok_twin = _consent('twin', confirm)
+                if not self.safe('halt_phrases', self.halt_mode() == 'stop'): ok_hard = ok_twin = True      # 9.9.15: every halt is lifted by the button alone (the phrases only in stop mode)
+                lift = lambda h: (kind is None or h['kind'] == kind) and (h.get('entry_only') or h['kind'] not in HALT_HARD or (ok_twin if h['kind'] == 'twin' else ok_hard))
+                kept = [h for h in self.st['halts'] if not lift(h)]
+                if had and len(kept) == len(self.st['halts']) and any(h['kind'] in HALT_HARD for h in kept):
+                    if any(h['kind'] == 'twin' for h in kept):
+                        return dict(ok=False, error=f'העצירה היא בגלל עותק נוסף של הבוט על אותו חשבון. סגור את העותק השני ואז אשר בלחיצה ({TWIN_CONFIRM})', need_confirm=TWIN_CONFIRM)
+                    return dict(ok=False, error=f'העצירה היא בגלל אי-התאמה ליתרה או פקודה לא מוכרת. בדוק את היתרה בבורסה ואז אשר בלחיצה ({RESUME_CONFIRM})', need_confirm=RESUME_CONFIRM)
+                if any(h['kind'] == 'twin' for h in self.st['halts']) and not any(h['kind'] == 'twin' for h in kept): self._twin_lifted()
+                self.st['halts'] = kept
+            else:
+                kept = [h for h in self.st['halts'] if kind and h['kind'] != kind]
+                if any(h['kind'] == 'twin' for h in self.st['halts']) and not any(h['kind'] == 'twin' for h in kept): self._twin_lifted()
+                self.st['halts'] = kept
+            self._streak = 0
+            if self.st.get('pending_mode') and not any(h['kind'] == 'manual' for h in self.st['halts']):
+                pm_ = self.st.pop('pending_mode'); self._event('mode', f"החלפת המצב ל-{pm_.get('mode')} שהמתינה לביטולים בוטלה, כי המסחר חודש", push=True)
+            if had: self._event('resume', 'המסחר חודש ידנית' + (f" (נשארו: {', '.join(h['kind'] for h in self.st['halts'])})" if self.st['halts'] else ''), push=True)
+            if had: why = self.not_trading_reason()        # 9.9.5: the note says what is true after the lift (9.9.4 repeated the halt that was just lifted)
+            # V0.10: what was lifted, so a page does not say "done" when there was nothing to lift
+            lifted = [h['kind'] for h in old_ if h not in self.st['halts']]
+            self.save(); return dict(ok=True, note=why, halts=[h['kind'] for h in self.st['halts']], lifted=lifted) if why else dict(ok=True, halts=[h['kind'] for h in self.st['halts']], lifted=lifted)
+
+    def _core_retry(self, ch, after_s):
+        """9.9.8: a core chase that ended without its quantity is asked again after after_s seconds (not only at the next daily decision)."""
+        if ch.get('sleeve') == 'core' and self.safe('core_retry', True):
+            self.st['core'].update(pending=False, gap_usd=self.st['core'].get('gap_usd') or .01, recheck_at=self.clock() + after_s)
+
+    def explain(self, q=None):
+        """9.9.8: one answer to "why does the real account hold what it holds now": the target, what the core wants and holds in dollars,
+        and ONE state with its reason. dict(state, text, target, eq_used, want_usd, held_usd, gap_usd, min_usd)."""
+        q = q or self.last_quote or {}; px = q.get('mid'); c = self.st.get('core') or {}; o = dict(state=None, text=None)
+        nt = self.not_trading_reason()
+        if nt: return dict(o, state='not_trading', text=nt)
+        if not px: return dict(o, state='no_price', text='אין מחיר עדכני מהבורסה.')
+        tw = (self.plan or {}).get('twin')
+        if not tw:
+            cap = self.capital(); wt = (self.plan or {}).get('waiting')
+            if wt: return dict(o, state='waiting_data', text=str(wt))
+            return dict(o, state='no_twin', text=('אין עדיין החלטה של V7 לחשבון הזה, ולכן הליבה וקניית הטווח לא פועלות. ' +
+                        ('הסיבה: אין הון רשום לחשבון (שווי התחלתי והפקדות). הפקד, או רשום הפקדה בטבלת "כסף שנכנס ויצא".' if not cap else 'התוכנית הראשונה מגיעה עם הנר הבא של 5 דקות.')))
+        t = c.get('target')
+        if t is None: return dict(o, state='no_target', text='ממתין להחלטה היומית הראשונה של V7.')
+        try:
+            # V0.08: against the engine's own decision day when the plan carries one (the core's record lagging the plan is the fault), else the clock
+            day_t = lambda d_: time.mktime(time.strptime(str(d_)[:10], '%Y-%m-%d')) - time.timezone
+            ref_ = day_t(tw['decision_day']) if tw.get('decision_day') else self.clock()
+            age_d = (ref_ - day_t(c['day'])) / 86400. if c.get('day') else 0.
+        except Exception: age_d = 0.
+        if age_d > 2.5:
+            # V0.08: a core decision days old (13.12: 29.11's, carried over from another install) is not shown as today's gap
+            return dict(o, state='stale_decision', day=c.get('day'), text=f"ההחלטה האחרונה של הליבה היא מיום {c.get('day')}, לפני {age_d:.0f} ימים: הליבה מחכה להחלטה של היום מהמנוע (אחרי ההכנה היומית). "
+                        'אם ההודעה הזו נשארת יותר משעה, ההחלטה היומית לא מגיעה: ראה "בריאות" ו"יומן".')
+        try: eq = float(self.eq_used(q) or 0.)
+        except Exception: eq = 0.
+        try: mn = float(self.venue.limits().min_usd(px))
+        except Exception: mn = 10.
+        sc = float(self.core_scale() or 1.) * float(self.dial() or 1.); want = float(t) * sc * eq; held = float(c.get('btc') or 0.) * px; gap = want - held
+        o.update(target=float(t), day=c.get('day'), eq_used=round(eq, 2), want_usd=round(want, 2), held_usd=round(held, 2), gap_usd=round(gap, 2), min_usd=round(mn, 2), scale=round(sc, 3))
+        head = f"יעד הליבה של V7 ליום {c.get('day')}: {float(t) * 100:.0f}%" + (f" (אחרי התאמות: {float(t) * sc * 100:.0f}%)" if abs(sc - 1) > 1e-9 else '') + f" מתוך {eq:.2f}$ = {want:.2f}$. מוחזק: {held:.2f}$. "
+        if eq <= 0: return dict(o, state='no_equity', text='אין הון לליבה: כל החשבון מוקצה לשרוול הקציר. הקטן את תקציב הקציר כדי שהליבה תפעל.')
+        if eq * .25 < .5 * mn and held < .5 * mn:
+            # 9.9.16 (found in the export: 25$ in the account, 20$ of them in the harvest, the core left with 5$): one whole step of V7 (25
+            # points) is smaller than half the exchange's minimum order, so the core can never trade, whatever V7 decides
+            hvb = float(((self.st.get('harvest') or {}).get('real') or {}).get('budget_in') or (self.st.get('harvest') or {}).get('budget') or 0.) if (self.st.get('harvest') or {}).get('mode') in ('real', 'paused') else 0.
+            return dict(o, state='too_small', need_usd=round(2 * mn, 2), text=head + f"ההון של הליבה קטן מדי כדי לסחור: צעד שלם של V7 (25%) שווה {eq * .25:.2f}$, והמינימום של הבורסה הוא {mn:.2f}$. הליבה תתחיל לסחור כשההון שלה יהיה {2 * mn:.0f}$ לפחות."
+                        + (f" {hvb:.2f}$ מהחשבון מוקצים לקציר הטווח; הקטנת התקציב שלו מפנה הון לליבה." if hvb > 0 else ''))
+        ch = next((x for x in (self.st.get('chases') or {}).values() if x.get('sleeve') == 'core'), None)
+        if ch:
+            if ch.get('no_usd_why'): return dict(o, state='no_free_usd', text=head + 'הקנייה ממתינה: ' + ch['no_usd_why'])
+            tail = 'לימיט במחיר הטוב, ואחרי 4 שעות השארית מיד.'
+            if self.st.get('limit_only'):
+                tail = 'מצב "לימיט בלבד": רק פקודות לימיט, בלי פקודה מיידית אחרי 4 שעות.'; lc = self._lo_cost(ch, px)
+                if lc is not None:
+                    hrs = (self.clock() - float(ch['lo_t'])) / 3600
+                    tail += f" הפקודה מחכה {hrs:.1f} שעות מעבר ל-4 השעות; מאז המחיר זז {(px / float(ch['lo_mid']) - 1) * 100:+.2f}%, וההמתנה " + (f'עלתה {lc:.2f}$' if lc > 0 else f'חסכה {-lc:.2f}$') + ' על החלק שלא התמלא.'
+            return dict(o, state='moving', text=head + ('קונה' if ch.get('side') == 'buy' else 'מוכר') + f" עכשיו (מאז {time.strftime('%H:%M', time.gmtime(float(ch.get('start') or self.clock())))} UTC): " + tail)
+        if c.get('pending') and c.get('blocked_why'): return dict(o, state='blocked', text=head + f"הקנייה ממתינה: {c['blocked_why']}. היא תבוצע כשהחסימה תוסר.")
+        if abs(gap) < .5 * mn:
+            if float(t) == 0 and held < .5 * mn: return dict(o, state='target_zero', text=f"היעד של V7 היום הוא 0%: הליבה כולה בדולרים, בכוונה. זו ההחלטה של השיטה כשהמגמה יורדת, לא תקלה. (יום {c.get('day')})")
+            return dict(o, state='on_target', text=head + 'הליבה על היעד.')
+        if c.get('gap_why'): return dict(o, state='gap', text=head + str(c['gap_why']))
+        if c.get('pending'): return dict(o, state='pending', text=head + 'הפקודה תישלח בצעד הבא.')
+        return dict(o, state='off_target', text=head + f"פער של {gap:+.2f}$ מהיעד; ייבדק שוב {'בשעה הקרובה' if c.get('recheck_at') else 'בהחלטה היומית הבאה (00:05 UTC)'}.")
+
+    def not_trading_reason(self):
+        """8.0: one sentence that says why the real account is not trading, or None when it can trade."""
+        k = self.keys(); has = bool(k.get('key') and k.get('secret') and self.account())
+        if not has: return ('אין מפתחות CEX.IO בתיקייה הזו של הבוט (secrets). אם התקנת גרסה חדשה בתיקייה חדשה, העתק את תיקיית secrets מהתיקייה הקודמת, '
+                            'או השתמש בכפתור "ייבא מפתחות מהתיקייה הקודמת", או הזן אותם כאן. אחרי זה בחר מצב.')
+        # V0.10: no typing since V0.03: the approval is a click in its window (the text still sent people to "the phrase")
+        if self.st['mode'] == 'off': return 'המסחר האמיתי כבוי. כדי להפעיל: בחר "הצללה" או "כסף אמיתי" ואשר בחלון האישור שנפתח (לחיצה, בלי הקלדה).'
+        if self._hard(): return 'עצירה פעילה: ' + '; '.join(h['reason'] for h in self._hard())[:300]
+        if getattr(self, '_gate_since', None) and self.clock() - self._gate_since > 60 and self.safe('sync_gate', True):
+            return 'קריאת הפקודות מהבורסה נכשלת מאז ' + time.strftime('%H:%M', time.gmtime(self._gate_since)) + ' UTC: קניות חדשות ממתינות עד שהיא תצליח. יציאות ממשיכות.'
+        return None
+
+    # ---------- 8.0: deposits, withdrawals and transfers (flows)
+    @staticmethod
+    def flow_of(usd0, btc0, usd1, btc1, px, eq):
+        """The part of a balance change that neither the price nor a trade explains. A trade moves dollars and bitcoin in opposite
+        directions by the same value less a fee, so  dUSD + dBTC * price  is about minus the fee; anything larger is money that came in
+        or went out. Threshold: 0.50$ or 0.5% of the value, whichever is larger (a 10$ trade's fee is 0.025$)."""
+        d = (usd1 - usd0) + (btc1 - btc0) * px
+        return round(d, 2) if abs(d) > max(.5, .005 * max(eq or 0., 0.)) else 0.
+
+    def _record_flow(self, usd, t, how, note='', eq=None):
+        f = dict(id=f'f{int(t)}{len(self.st["flows"])}', t=int(t), when=time.strftime('%Y-%m-%d %H:%M', time.gmtime(t)), usd=round(float(usd), 2),
+                 kind='הפקדה' if usd > 0 else 'משיכה', how=how, note=note)
+        ref_t = float((self.st.get('flow_ref') or {}).get('t') or 0.)
+        if self.safe('gap_flow', True) and ref_t and float(t) - ref_t > float(self.safe('gap_flow_h', 12) or 12) * 3600:
+            # V0.08: the balance changed while no balance was read for hours (the bot did not run, or another bot ran on this account):
+            # the change is kept out of the profit as before, but it is not called a deposit or a withdrawal (13.12: a 'withdrawal' of
+            # was the gap between an install idle since 29.11 and the account two weeks later)
+            f.update(kind='פער פתיחה', gap_h=round((float(t) - ref_t) / 3600., 1))
+        if eq is not None: f['eq_before'] = round(float(eq) - float(usd), 4)        # 9.9.3: the value just before it, for the time-weighted return
+        if any(abs(x['t'] - f['t']) < 600 and abs(x['usd'] - f['usd']) < .02 for x in self.st['flows']): return None
+        self.st['flows'].append(f); self.st['flows'].sort(key=lambda x: x['t'])
+        if usd > 0 and self.safe('core_retry', True) and (self.st.get('core') or {}).get('target') is not None:
+            self.st['core']['pending'] = True        # 9.9.9: a deposit is invested by the core at once (9.9.8: only at the next daily decision)
+        if f.get('gap_h') is not None:
+            self._event('flow', f"פער פתיחה של {f['usd']:+.2f}$ אחרי {f['gap_h']:.0f} שעות בלי קריאת יתרה ({how}). זו לא בהכרח הפקדה או משיכה: אולי העברה, ואולי עסקאות של בוט אחר על החשבון. "
+                        'הרווח מחושב בלעדיו. אם אתה רוצה למדוד מעכשיו בלבד: "נקודת התחלה חדשה לביצועים" בדף בקרה.', push=True); return f
+        self._event('flow', f"{f['kind']} של {abs(f['usd']):.2f}$ נרשמה ({how}). הרווח מחושב בלעדיה, וההון של התאום מתעדכן.", push=True); return f
+
+    def net_flows(self): return round(sum(f['usd'] for f in self.st.get('flows') or []), 2)
+
+    def capital(self):
+        """The capital the twin and the return use: the starting value plus every deposit, minus every withdrawal."""
+        se = self.st.get('start_equity')
+        if se is None: return None
+        c = float(se) + self.net_flows()          # 9.9.8: a start value of 0 (live turned on before the deposit) is a start value: 9.9.7 gave no capital, so no twin, ever
+        return c if c > 0 else None
+
+    def perf_ratio(self, eq):
+        """9.9.3 (N6): the account's growth since the start without deposits and withdrawals, as a ratio (1 = no change). Time-weighted when
+        every flow carries the value just before it (the ones the bot detected); else the profit over the money put in, as the statistics
+        show it. With no flow it is equity / start_equity, as in 9.9.2."""
+        se = self.st.get('start_equity'); fl = sorted(self.st.get('flows') or [], key=lambda f: f['t'])
+        if not se or eq is None: return None
+        if not fl or not self.safe('flows_in_guards', True): return eq / se
+        if all(f.get('eq_before') is not None for f in fl):
+            r = 1.; base = float(se)
+            for f in fl:
+                if base <= 0 or f['eq_before'] <= 0: break
+                r *= f['eq_before'] / base; base = f['eq_before'] + f['usd']
+            else:
+                if base > 0: return r * eq / base
+        dep = sum(f['usd'] for f in fl if f['usd'] > 0)
+        return 1. + (eq - se - self.net_flows()) / (se + dep)
+
+    def _flows_check(self, q, b):
+        if self.st['mode'] != 'live' or not isinstance(self.venue, RealVenue) or not b or not q: return
+        ref = self.st.get('flow_ref'); usd, btc = b['USD']['total'], b['BTC']['total']
+        if ref and self.safe('flow_known_fills', True):
+            # 9.9.3 (K9): the bot's own fills since the reference are taken out at their fill prices (9.9.2 valued the whole change at the mid,
+            # so a large fill in a moving market looked like a deposit or a withdrawal), and a flow is recorded only if a second balance read agrees
+            ff = self.st.get('flow_fills') or []; du = sum(x[0] for x in ff); db = sum(x[1] for x in ff); eq = self.equity(q, b)
+            d = self.flow_of(ref['usd'] + du, ref['btc'] + db, usd, btc, q['mid'], eq)
+            cand = self.st.get('flow_cand')
+            if d:
+                thr = max(.5, .005 * max(eq or 0., 0.))
+                if not cand or (cand.get('bal_t') != self._bal_t and abs(d - float(cand['usd'])) > thr):
+                    # a new candidate (or the next read shows a different amount: it starts again from this one)
+                    self.st['flow_cand'] = dict(usd=d, t=self.clock(), bal_t=self._bal_t); self._need_bal = True; return
+                if cand.get('bal_t') == self._bal_t: self._need_bal = True; return          # the same read: wait for a new one
+                self._record_flow(d, cand['t'], 'זוהתה מהיתרה', eq=eq)
+            elif ff and self.safe('fee_measured', True):
+                try: self._fee_check(ff, ref, usd, btc, q['mid'])
+                except Exception as e: self.log('live fee check', type(e).__name__)
+            self.st['flow_cand'] = None
+        elif ref:
+            d = self.flow_of(ref['usd'], ref['btc'], usd, btc, q['mid'], self.equity(q, b))
+            if d: self._record_flow(d, self.clock(), 'זוהתה מהיתרה')
+        self.st['flow_ref'] = dict(usd=usd, btc=btc, t=self.clock()); self.st['flow_fills'] = []
+
+    def _fee_check(self, ff, ref, usd, btc, mid):
+        """V0.02 (safety.fee_measured): one balance window with the bot's own fills and no deposit. The dollars and bitcoin should have
+        moved by exactly the booked fills (their fees included). Off by at most FEE_TOL of their value: every fill in it has its fee
+        checked (fee_verified). Short by up to 1% of their value: the exchange took a fee it did not report; it is booked now (as a fee
+        that came late, into the lot, the journal and the costs) and the fills are checked. Anything else: not decided, nothing marked."""
+        rows = [x for x in ff if len(x) >= 4 and x[2]]; notional = sum(float(x[3] or 0.) for x in rows)
+        if not rows or notional <= 0: return None
+        du = sum(x[0] for x in ff); db = sum(x[1] for x in ff)
+        r = (usd - (ref['usd'] + du)) + (btc - (ref['btc'] + db)) * float(mid)
+        C = self.st.setdefault('fee_check', dict(ok=0, hidden=0, unclear=0)); cids = {x[2] for x in rows}
+        tol = max(FEE_TOL * notional, .005)
+        if abs(r) <= tol: kind = 'ok'
+        elif -.01 * notional <= r < 0: kind = 'hidden'
+        else: kind = 'unclear'
+        C[kind] = int(C.get(kind) or 0) + 1; C['last'] = dict(t=round(self.clock()), kind=kind, residual=round(r, 6), notional=round(notional, 4), fills=len(rows))
+        if kind == 'unclear': return kind
+        if kind == 'hidden':
+            for x in rows:
+                rec = self.st['orders'].get(x[2])
+                if rec is not None and float(x[3] or 0.) > 0:
+                    a_ = -r * float(x[3]) / notional; rec['fee_hidden'] = float(rec.get('fee_hidden') or 0.) + a_; self._late_fee(rec, a_)
+            self._event('warn', f'עמלה שהבורסה לא דיווחה: היתרה ירדה ב-{-r:.4f}$ יותר מהמילויים ({-r / notional * 100:.3f}% מהשווי). נרשמה כעמלה.', push=True)
+        for c in self.st.get('costs') or []:
+            if c.get('cid') in cids and c.get('mode') == 'live': c['fee_verified'] = True
+        return kind
+
+    def fee_backfill(self):
+        """V0.02: once, for fills from before the check: each live fill of the journal with a reading of equity.csv before it and after it
+        (each within 15 minutes, and no other fill between them) is checked the same way. Marks the costs records it can."""
+        if self.st.get('fee_backfill') or not os.path.exists(f'{self.dir}/equity.csv') or not os.path.exists(f'{self.dir}/journal.csv'): return None
+        import bisect
+        try:
+            with open(f'{self.dir}/equity.csv', encoding='utf-8', newline='') as f_: E = [(int(float(r['t'])), float(r['usd']), float(r['btc'])) for r in csv.DictReader(f_) if r.get('usd') not in (None, '')]
+            with open(f'{self.dir}/journal.csv', encoding='utf-8', newline='') as f_: J = [r for r in csv.DictReader(f_) if r.get('mode') == 'live' and r.get('kind') == 'fill']
+        except Exception: return None
+        E.sort(); T = [e[0] for e in E]; FT = sorted(calendar.timegm(time.strptime(r['t'], '%Y-%m-%d %H:%M:%S')) for r in J); out = dict(ok=0, hidden=0, unclear=0, none=0)
+        for r in J:
+            try:
+                tf = calendar.timegm(time.strptime(r['t'], '%Y-%m-%d %H:%M:%S')); i = bisect.bisect_left(T, tf)
+                if i == 0 or i >= len(E) or tf - E[i - 1][0] > 900 or E[i][0] - tf > 900: out['none'] += 1; continue
+                if sum(1 for x in FT if E[i - 1][0] <= x <= E[i][0]) != 1: out['none'] += 1; continue
+                q_, px_, fee_ = float(r['qty']), float(r['price']), float(r.get('fee') or 0.); sg = 1 if r['side'] == 'buy' else -1; n_ = q_ * px_
+                res = (E[i][1] - E[i - 1][1] - (-sg * n_ - fee_)) + (E[i][2] - E[i - 1][2] - sg * q_) * px_
+                k = 'ok' if abs(res) <= max(FEE_TOL * n_, .005) else 'unclear'
+                out[k] += 1
+                if k == 'ok':
+                    c = next((c for c in reversed(self.st.get('costs') or []) if c.get('cid') == r['cid']), None)
+                    if c is None:
+                        o_ = self.st['orders'].get(r['cid']) or {}
+                        c = dict(t=tf, sleeve=r['sleeve'], side=r['side'], qty=q_, px=px_, mid=o_.get('mid'), fee=fee_, fee_rate=round(fee_ / n_, 6) if n_ > 0 else None, maker=None,
+                                 post_only=False, mode='live', cid=r['cid'], rest=self._rested(o_)); self.st['costs'] = (self.st.get('costs') or []) + [c]
+                    elif c.get('rest') is None: c['rest'] = self._rested(self.st['orders'].get(r['cid']) or {})
+                    c['fee_verified'] = True
+            except Exception: out['none'] += 1
+        self.st['fee_backfill'] = dict(out, t=round(self.clock())); return out
+
+    @staticmethod
+    def _rested(o):
+        """an order from before V0.02: rested when its limit was on the passive side of the mid it was sent at"""
+        if o.get('rest') is not None: return o['rest']
+        if o.get('type') != 'Limit' or not o.get('price') or not o.get('mid'): return None
+        return bool(float(o['price']) < float(o['mid'])) if o.get('side') == 'buy' else bool(float(o['price']) > float(o['mid']))
+
+    def reconstruct_flows(self):
+        """Once, on the first start of 8.0: the value log of the account (equity.csv) is read again with the same rule, so a deposit
+        that 7.x counted as profit (13.11 20:37: dollars 43.43 -> 72.43 with no fill) becomes a deposit."""
+        t0 = self.st.get('started_at') or 0; rows = []; found = []
+        try:
+            with open(f'{self.dir}/equity.csv', encoding='utf-8') as f:
+                rows = [(int(r['t']), float(r['usd']), float(r['btc']), float(r['price']), float(r['equity'])) for r in csv.DictReader(f) if int(r['t']) >= t0 - 1]
+        except Exception: rows = []
+        for a, b_ in zip(rows, rows[1:]):
+            d = self.flow_of(a[1], a[2], b_[1], b_[2], b_[3], b_[4])
+            if d:
+                f = self._record_flow(d, b_[0], 'שוחזרה מיומן השווי')
+                if f: found.append(f)
+        self.st['flows_v80'] = True; return found
+
+    def add_flow(self, usd, when=None, note=''):
+        """A deposit (positive) or withdrawal (negative) entered on the page, for one the bot could not see."""
+        with self.lock:
+            try: usd = float(usd)
+            except Exception: return dict(ok=False, error='סכום לא תקין')
+            if not usd: return dict(ok=False, error='סכום אפס')
+            t = self.clock()
+            if when:
+                try: t = time.mktime(time.strptime(when[:16], '%Y-%m-%d %H:%M') if len(when) > 10 else time.strptime(when[:10], '%Y-%m-%d'))   # the computer's local time
+                except Exception: return dict(ok=False, error='תאריך לא תקין (YYYY-MM-DD HH:MM)')
+            f = self._record_flow(usd, t, 'הוזנה ידנית', note[:100]); self.save(); self._publish(self.last_quote)
+            return dict(ok=bool(f), flow=f, error=None if f else 'כבר רשומה תנועה כזו')
+
+    def remove_flow(self, fid):
+        with self.lock:
+            n = len(self.st['flows']); self.st['flows'] = [f for f in self.st['flows'] if f['id'] != fid]
+            if len(self.st['flows']) < n: self._event('flow', 'תנועת כסף נמחקה מהרשימה'); self.save(); self._publish(self.last_quote); return dict(ok=True)
+            return dict(ok=False, error='לא נמצאה')
+
+    # ---------- 8.0: money held by open orders, the bot's and anyone else's
+    def _holds_check(self, b, force=False):
+        if not isinstance(self.venue, RealVenue) or not b: return
+        if not force and self.clock() - (self.st.get('holds') or {}).get('t', 0) < 120: return
+        try: oo = self.venue.all_open_orders()
+        except Exception: return
+        rows = []; usd_est = 0.; btc_est = 0.
+        for o in oo:
+            mine = o.get('cid') in self.st['orders'] and not (self.st['orders'][o['cid']] or {}).get('external')
+            left = max((o.get('qty') or 0.) - (o.get('filled') or 0.), 0.); pr = o.get('price') or 0.; pair = o.get('pair') or PAIR
+            stop = 'stop' in str(o.get('type') or '').lower()           # CEX.IO does not hold money for a Stop Limit until it triggers
+            h_usd = 0. if stop else (left * pr if o.get('side') == 'buy' and pair.endswith('-USD') else 0.)
+            h_btc = 0. if stop else (left if o.get('side') == 'sell' and pair.startswith('BTC-') else 0.)
+            usd_est += h_usd; btc_est += h_btc
+            rows.append(dict(cid=o.get('cid'), oid=o.get('oid'), pair=pair, side=o.get('side'), type=o.get('type'), qty=o.get('qty'), price=pr, held_usd=round(h_usd, 2), held_btc=round(h_btc, 8),
+                             who='הבוט' if mine else ('נשלחה מחוץ לבוט' if pair == PAIR else f'צמד אחר ({pair})'), mine=mine))
+        uh, bh = b['USD']['hold'], b['BTC']['hold']
+        foreign = [r for r in rows if not r['mine']]
+        self.st['holds'] = dict(t=self.clock(), usd_hold=round(uh, 2), btc_hold=round(bh, 8), orders=rows, foreign_usd=round(sum(r['held_usd'] for r in foreign), 2),
+                                unexplained_usd=round(max(uh - usd_est, 0.), 2), unexplained_btc=round(max(bh - btc_est, 0.), 8), free_usd=round(b['USD']['total'] - uh, 2))
+        for r in foreign:
+            k = r['oid'] or r['cid']
+            if k and k not in self.st['foreign_warned']:
+                self.st['foreign_warned'] = (self.st['foreign_warned'] + [k])[-200:]
+                self._event('warn', f"פקודה {r['who']}: {('קנייה' if r['side'] == 'buy' else 'מכירה')} {r['qty'] or 0:.6f} ב-{r['price'] or 0:,.4f}, מחזיקה {r['held_usd']:.2f}$. הבוט לא משתמש בכסף הזה.", push=True)
+        if self.st['holds']['unexplained_usd'] > .5 and not self.st.get('_unexp_warned'):
+            self.st['_unexp_warned'] = True; self._event('warn', f"{self.st['holds']['unexplained_usd']:.2f}$ מוחזקים בלי פקודה פתוחה שנמצאה (אולי משיכה בטיפול). בדוק באתר.", push=True)
+        if self.st['holds']['unexplained_usd'] <= .5: self.st['_unexp_warned'] = False
+
+    def cancel_foreign(self, key, confirm=False):
+        """Cancels an open order the bot did not send, only after the page asked for a confirmation."""
+        with self.lock:
+            if not confirm: return dict(ok=False, error='צריך אישור')
+            r = next((x for x in ((self.st.get('holds') or {}).get('orders') or []) if not x['mine'] and key in (x.get('cid'), x.get('oid'))), None)
+            if r is None: return dict(ok=False, error='הפקודה לא נמצאה ברשימה (רענן)')
+            try: self.venue.api.cancel(r['cid'], oid=r.get('oid'))
+            except Exception as e: return dict(ok=False, error=str(e)[:200])
+            self._event('manual', f"בוטלה פקודה {r['who']} ({r['pair']}), באישור מהדף", push=True); self.st['holds']['t'] = 0; self.save(); return dict(ok=True)
+
+    # ---------- 8.0: the fee the account really pays
+    def fee_model(self): return fee_model_from(self.st, measured=bool(self.safe('fee_measured', True)), min_n=int(self.safe('fee_min_fills', 2) or 2))
+
+
+
+    def rebase(self):
+        """After a deposit or withdrawal: the books take the exchange balances as the truth (extra BTC goes to the core)."""
+        with self.lock:
+            if self.venue is None: return dict(ok=False, error='כבוי')
+            b = self.venue.balances(); q = self.venue.quote(); btc = b['BTC']['total']
+            # 7.2: if bitcoin left the account (withdrawal, transfer, sale outside the bot), the parts are cut too, manual first, so the books equal the exchange
+            excess = self.st['bid'].get('lot', 0.) + self.st['swing'].get('lot', 0.) + self.st['manual'].get('lot', 0.) + self.st['lab'].get('lot', 0.) - btc
+            for s_ in ('manual', 'lab', 'swing', 'bid'):
+                if excess <= 1e-12: break
+                cut = min(self.st[s_].get('lot', 0.), excess); self.st[s_]['lot'] = self.st[s_].get('lot', 0.) - cut; excess -= cut
+                if s_ != 'manual' and self.st[s_]['lot'] <= 1e-12 and self.st[s_].get('state') in ('holding', 'exiting'):
+                    self.st[s_].update(state='idle', lot=0.); self.st['chases'] = {k: c for k, c in self.st['chases'].items() if c['sleeve'] != s_}
+            others = self.st['bid'].get('lot', 0.) + self.st['swing'].get('lot', 0.) + self.st['manual'].get('lot', 0.) + self.st['lab'].get('lot', 0.)
+            short_hv = others + self.hv_btc() - btc                   # 8.2.1: still more than the exchange holds: the harvest lots, newest first
+            if short_hv > 1e-12 and self.hv_btc() > 0:
+                R = self.st['harvest']['real']; L = HV.Ladder(state=R)
+                for lot in sorted(list(L.lots), key=lambda l: -l['id']):
+                    if short_hv <= 1e-12: break
+                    cut = min(lot['q'], short_hv); lot['q'] -= cut; short_hv -= cut
+                    self._hv_ev('rebase', f'קציר טווח: מנה {lot["id"]} הוקטנה ב-{cut:.8f} BTC כי הביטקוין לא נמצא בבורסה')
+                L.lots = [l for l in L.lots if l['q'] > 1e-12]; R.update(L.dump())
+            lots = self.st['bid'].get('lot', 0.) + self.st['swing'].get('lot', 0.) + self.st['manual'].get('lot', 0.) + self.st['lab'].get('lot', 0.) + self.hv_btc() + self.hv_pending_btc()
+            self.st['core']['btc'] = max(btc - lots, 0.); old = self.st.get('start_equity'); eq = b['USD']['total'] + b['BTC']['total'] * q['mid']
+            self.st['start_equity'] = eq if not old else old + (eq - self.equity(q, b)); self.st['halts'] = [h for h in self.st['halts'] if h['kind'] != 'balance']
+            self._event('rebase', 'הספרים יושרו ליתרה בבורסה'); self.save(); return dict(ok=True)
+
+    LIQ_OFF = ('החשבון לא במצב "כסף אמיתי", ולכן הבוט לא מחובר למסחר בו ולא מכר דבר (גם לא נעצר דבר). '
+               'כדי למכור: הפעל קודם "כסף אמיתי" ואז מכור, או מכור באתר CEX.IO.')
+
+    def liquidate(self, confirm, before=None):
+        """before: called with the lock held once the sale goes ahead (the engine ends a waiting request to turn the harvest to real money there,
+        so no step in between sets its dollars aside again)"""
+        with self.lock:
+            if not _consent('liquidate', confirm): return dict(ok=False, error=_consent_err('liquidate'))
+            # V0.10: with the account off there is no venue to sell through (self.venue is None): V0.09 added the halt, then answered with a raw
+            # exception ('NoneType' object has no attribute 'balances') and sold nothing, while the approval window had promised the sale
+            if self.venue is None and self.safe('liq_off_refuse', True): return dict(ok=False, error=self.LIQ_OFF)
+            if before is not None:
+                try: before()
+                except Exception: self.log('liquidate before', traceback.format_exc()[-300:])
+            self.halt('manual', 'מכירת חירום לבקשתך', cancel=True)
+            try:
+                b = self.venue.balances(); q = self.venue.quote(); lim = self.venue.limits(); qty = lim.qty(b['BTC']['total'] - b['BTC']['hold'])
+                if lim.ok(qty, q['bid']): o = self._place('liq', 'sell', qty, lim.px_sell(q['bid'] * .995), tif='IOC', force=True)
+                if self.safe('liq_harvest', True):
+                    # 9.9.3 (K9): the harvest is part of "sell everything": its lots are closed at this price and it is turned off (9.9.2 left
+                    # phantom lots that bought again after resume), and BTC whose hold the exchange releases a little later is sold on the next steps
+                    self._hv_liquidate(q); self.st['liq_pending'] = dict(t=self.clock(), n=0)
+                for s in ('bid', 'swing'): self.st[s].update(state='idle', lot=0.)
+                self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.
+                if self.safe('manual_reset', True): self._manual_after_liq(b)          # V0.11 (S0-03): the manual lot and the lab's lots too
+                self._chases_gone('מכירת חירום'); self.st['chases'] = {}; self.save(); return dict(ok=True)
+            except Exception as e:      # V0.10: said with what is true now (the trading stays stopped), not as a bare exception
+                return dict(ok=False, halted=True, error=f'מכירת החירום לא הושלמה ({type(e).__name__}: {str(e)[:160]}). המסחר עצור (עצירה ידנית); בדוק באתר CEX.IO ונסה שוב.')
+
+    def _hv_liquidate(self, q):
+        h = self._hv(); R = h.get('real')
+        for r_ in self.st['orders'].values():
+            if r_.get('sleeve') == 'harvest' and not r_.get('hv_done'): r_['hv_liq'] = True      # its fill, if any, was sold with the rest
+        h.update(buy=None, deep=[])
+        if not R: return
+        L = HV.Ladder(state=R); n = len(L.lots); px = float(q.get('bid') or q.get('mid') or 0.)
+        for lot in list(L.lots):
+            L.close_lot(lot, self.clock(), px, q=lot['q'], proceeds=lot['q'] * px * (1 - L.fee), keep_partial=self.safe('hv_partial_closed', True))
+        R.update(L.dump())
+        if h.get('mode') != 'off' or n:
+            h['mode'] = 'off'; h['since'] = self.clock(); self._hv_ev('mode', f'קציר טווח: מכירת חירום. {n} מנות נסגרו במחיר {px:,.1f}$ והמסלול כבוי. כדי להפעיל שוב: מצב "כסף אמיתי" (יתרה חדשה).', push=True)
+
+    def _liq_followup(self, q):
+        """9.9.3: after an emergency sale, BTC still free on the exchange (a hold released after its cancel landed) is sold too, up to 5 times
+        in 15 minutes. Website orders keep their BTC (it is on hold for them)."""
+        lp = self.st.get('liq_pending')
+        if not lp: return
+        if self.clock() - float(lp.get('t') or 0) > 900 or int(lp.get('n') or 0) >= 5:
+            self.st.pop('liq_pending', None); b_ = self.last_bal or {}
+            left = float((b_.get('BTC') or {}).get('total', 0.)) - float((b_.get('BTC') or {}).get('hold', 0.))
+            if left * q['mid'] > 1.: self._event('warn', f'מכירת חירום: נשארו {left:.8f} BTC פנויים שלא נמכרו. בדוק באתר.', push=True)
+            return
+        if any(not r.get('final') and not r.get('external') for r in self.st['orders'].values()): return     # cancels still in flight
+        b = self.venue.balances(); self.last_bal = b; self._bal_t = self.clock(); lim = self.venue.limits(); qty = lim.qty(b['BTC']['total'] - b['BTC']['hold'])
+        if lim.ok(qty, q['bid']):
+            lp['n'] = int(lp.get('n') or 0) + 1; self._place('liq', 'sell', qty, lim.px_sell(q['bid'] * .995), tif='IOC', force=True); self._need_bal = True
+            self._event('liq', f'מכירת חירום: עוד {qty:.8f} BTC שהתפנו אחרי הביטולים נמכרו')
+        else: self.st.pop('liq_pending', None); self._event('liq', 'מכירת חירום הושלמה: אין ביטקוין פנוי בחשבון')
+        for s_ in ('bid', 'swing'): self.st[s_].update(state='idle', lot=0.)
+        self.st['lab']['lot'] = 0.; self.st['core']['btc'] = 0.
+        if self.safe('manual_reset', True): self._manual_after_liq(b)              # V0.11 (S0-03)
+
+    def test_connection(self, trade=True):
+        """Read: time, limits, fee, balances. Trade: a limit buy at half the price for the minimum size, cancelled at once."""
+        steps = []; ok = True; k = self.keys()
+        def step(n, fn):
+            nonlocal ok
+            try: r = fn(); steps.append(dict(step=n, ok=True, detail=r)); return r
+            except Exception as e: ok = False; steps.append(dict(step=n, ok=False, detail=str(e)[:200])); return None
+        if not (k.get('key') and k.get('secret') and self.account()): return dict(ok=False, steps=[dict(step='מפתחות', ok=False, detail='חסרים מפתח, סוד או מזהה תת-חשבון')])
+        api = self.api_factory(k['key'], k['secret']); rv = RealVenue(api, self.account(), self.st.get('limits'))
+        g = self.st.get('gtd') or {}
+        if g.get('mode') in CX.EXPIRE_MODES: api.expire_mode = g['mode']          # start with the expiry format that worked before (the other is still tried)
+        def soft(n, fn, fallback):
+            try: r = fn(); steps.append(dict(step=n, ok=True, detail=r)); return r
+            except Exception as e: steps.append(dict(step=n, ok=None, detail=f'{str(e)[:120]} · {fallback}')); return None
+        soft('שעון השרת', lambda: f'הפרש {api.sync_time():+.1f} שניות', 'ממשיך עם שעון המחשב')
+        lim = soft('מגבלות הצמד', lambda: rv.limits().raw, 'משתמש במגבלות שנשמרו או בברירת מחדל'); fee = soft('עמלה מהחשבון', lambda: f'{rv.fee()[0]*100:.3f}%', 'משתמש ב-0.25%')
+        bal = step('יתרה בתת-החשבון (הרשאת Read)', lambda: rv.balances())
+        q = soft('מחיר מ-CEX.IO', lambda: rv.quote(), 'משתמש במחיר של Bitstamp לבדיקה')
+        if q is None and (self.plan or {}).get('px'): p_ = self.plan['px']; q = dict(bid=p_, ask=p_, mid=p_)
+        if ok and trade and q is None: steps.append(dict(step='פקודת בדיקה', ok=None, detail='דולגה: אין מחיר כרגע')); trade = False
+        if ok and trade:
+            L_ = rv.limits() if lim else Limits(self.st.get('limits')); p = L_.px_buy(q['bid'] * .5); qty = L_.qty(max(L_.base_min, L_.quote_min / p) * 1.05)
+            side_ = 'buy'; name_ = 'פקודת בדיקה במחצית המחיר (הרשאת Trade)'
+            free_usd = (bal['USD']['total'] - bal['USD']['hold']) if bal else 0.; free_btc = (bal['BTC']['total'] - bal['BTC']['hold']) if bal else 0.
+            if bal and free_usd < qty * p * 1.01 and self.safe('test_sell_fallback', True):
+                # 9.9.4: no free dollars (everything in BTC or in resting orders): the same check with a sell at twice the price, which cannot
+                # fill either. 9.9.3 failed the test here ('not enough free dollars'), seen eight times in a row on a real install
+                ps_ = L_.px_sell(q['ask'] * 2.); qs_ = L_.qty(max(L_.base_min, L_.quote_min / ps_) * 1.05)
+                if free_btc >= qs_ * 1.001: side_ = 'sell'; p = ps_; qty = qs_; name_ = 'פקודת בדיקה במכירה בכפול המחיר (הרשאת Trade)'
+            if bal and ((side_ == 'buy' and free_usd >= qty * p * 1.01) or side_ == 'sell'):
+                cid = f'bltest{int(self.clock()*1000)}'; exp_ms = int((self.clock() + 120) * 1000); self._my_cids.add(cid)     # 9.9.5: never taken for a second copy
+                o = step(name_, lambda: rv.place(cid, side_, 'Limit', qty, p, 'GTD', exp_ms))
+                if o is None: steps.append(dict(step='ביטול פקודת הבדיקה', ok=None, detail='דולג: הפקודה לא נוצרה'))
+                else:
+                    if o.get('status') == 'rejected': ok = False; steps[-1].update(ok=False, detail=f"נדחתה: {o.get('reject')}")
+                    else:
+                        steps[-1]['detail'] = f"התקבלה ({o.get('status')}): {qty:.8f} BTC ב-{p:,.1f}$"
+                        ea = o.get('expire')
+                        if o.get('gtd_fallback'): steps.append(dict(step='פקודה עם תפוגה (GTD)', ok=None, detail='הבורסה לא קיבלה תפוגה. הבוט ישלח GTC ויבטל בעצמו בזמן התפוגה'))
+                        elif ea and abs(ea - exp_ms / 1000.) > 300: rv.gtd = False; steps.append(dict(step='פקודה עם תפוגה (GTD)', ok=None, detail=f'הבורסה רשמה תפוגה שונה ב-{(ea - exp_ms / 1000.) / 60:+.0f} דקות. הבוט ישלח GTC ויבטל בעצמו בזמן'))
+                        else: steps.append(dict(step='פקודה עם תפוגה (GTD)', ok=True, detail='התקבלה, תאריך התפוגה ' + ('בפורמט טקסט UTC' if api.expire_mode == 'fix' else 'כמספר מילישניות') + (f'; הבורסה רשמה {time.strftime("%H:%M:%S", time.gmtime(ea))} UTC' if ea else '')))
+                    step('ביטול פקודת הבדיקה', lambda: rv.cancel(cid) or 'נשלח'); time.sleep(1.5)
+                    o2 = step('אישור שהפקודה בוטלה ולא בוצעה', lambda: rv.order(cid))
+                    if o2: steps[-1]['detail'] = f"סטטוס {o2.get('status')}, בוצע {o2.get('filled') or 0:.8f} BTC"
+                    if o2 and (o2.get('filled') or 0) > 0: ok = False; steps[-1].update(ok=False, detail='הפקודה בוצעה חלקית — בדוק באתר')
+            else: steps.append(dict(step='פקודת בדיקה', ok=False, detail=f'אין מספיק דולרים פנויים לבדיקה ({qty*p:.2f}$) וגם לא מספיק ביטקוין פנוי למכירת בדיקה')); ok = False
+        res = dict(ok=ok, trade=trade, ts=self.clock(), t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())), steps=steps, fee=fee)
+        with self.lock:
+            self.st['test'] = res
+            if lim: self.st['limits'] = lim
+            try: self.st['fees'] = list(rv.fee()); self.st['fees_known'] = rv.fee_known
+            except Exception: pass
+            if rv.gtd is not None:
+                self.st['gtd'] = dict(mode=api.expire_mode, ok=rv.gtd)
+                if isinstance(self.venue, RealVenue): self.venue.gtd = rv.gtd; self.venue.api.expire_mode = api.expire_mode
+            bad = next((x for x in steps if x['ok'] is False), None); res['error'] = None if ok else (f"{bad['step']}: {bad['detail']}" if bad else 'נכשלה')
+            self._event('test', 'בדיקת חיבור ' + ('עברה' if ok else f"נכשלה — {res['error']}"), push=True); self.save()
+        return res
+
+    def test_margin_api(self):
+        """7.6: read-only check of the new CEX.IO margin API (getPositions) with the margin key. Nothing is opened or changed."""
+        k = self.keys(); key, sec = k.get('margin_key') or '', k.get('margin_secret') or ''
+        if not (key and sec): r = dict(ok=None, detail='אין מפתח מרג\'ין. צור מפתח בחשבון המרג\'ין של CEX.IO עם הרשאות Read ו-Trade בלבד, והזן אותו בדף.')
+        else:
+            m = CX.CexMargin(key, sec)
+            try:
+                d = m.positions(); li = d if isinstance(d, list) else ((d or {}).get('positions') if isinstance(d, dict) else None)
+                r = dict(ok=True, detail=f'יש גישה לממשק המרג\'ין החדש. פוזיציות פתוחות: {len(li or [])}', raw=str(d)[:600])
+            except Exception as e: r = dict(ok=False, detail=str(e)[:200])
+        r['t'] = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))
+        with self.lock: self.st['margin_api_test'] = r; self.save()
+        return r
+
+    def test_order_types(self):
+        """7.6: checks two order types the router may use, with orders that cannot fill, cancelled at once:
+        Stop Limit: a buy whose trigger is twice the price (fires only if the price doubles within seconds).
+        Post-only: a limit buy at half the price with a post-only flag. If the exchange rejects the flag it is not supported; if it accepts
+        it, it is accepted but not proven (a post-only flag shows its effect only on an order that would cross), so the router keeps
+        using it only after a real fill shows the maker fee. Needs Read + Trade and free dollars for the minimum size."""
+        k = self.keys(); out = []
+        if not (k.get('key') and k.get('secret') and self.account()): return dict(ok=False, steps=[dict(step='מפתחות', ok=False, detail='חסרים מפתח, סוד או מזהה תת-חשבון')])
+        api = self.api_factory(k['key'], k['secret']); rv = RealVenue(api, self.account(), self.st.get('limits'))
+        try: q = rv.quote(); L_ = rv.limits(); bal = rv.balances()
+        except Exception as e: return dict(ok=False, steps=[dict(step='מחיר ומגבלות', ok=False, detail=str(e)[:200])])
+        def one(name, side, otype, price, extra, tif='GTC'):
+            qty = L_.qty(max(L_.base_min, L_.quote_min / price) * 1.05); cid = f'bltype{int(self.clock() * 1000)}{len(out)}'; self._my_cids.add(cid)   # 9.9.5
+            if bal['USD']['total'] - bal['USD']['hold'] < qty * max(price, q['ask']) * 1.01: out.append(dict(step=name, ok=None, detail=f'דולג: אין מספיק דולרים פנויים ({qty * price:.2f}$)')); return
+            try:
+                d = api.new_order(self.account(), cid, side, otype, amount_base=f'{qty:.{L_.bp}f}', price=f'{price:.{L_.pp}f}', tif=tif, extra=extra) or {}
+                st_ = str(d.get('status') or '').upper()
+                if st_ == 'REJECTED': out.append(dict(step=name, ok=False, detail=f"נדחתה: {d.get('rejectReason')}", raw=str(d)[:300])); return
+                try: api.cancel(cid)
+                except Exception: pass
+                time.sleep(1.)
+                try: o2 = (api.orders(self.account(), client_id=cid) or [{}])[0]
+                except Exception: o2 = {}
+                filled = float(o2.get('executedAmountCcy1') or 0)
+                out.append(dict(step=name, ok=filled == 0, detail=f"התקבלה ({st_ or '?'}) ובוטלה; סטטוס אחרון {o2.get('status')}" + (f'; בוצע {filled:.8f} BTC — בדוק באתר' if filled else ''), raw=str(d)[:300]))
+            except Exception as e:
+                msg = str(e)[:200]; unsupported = getattr(e, 'http', None) in (400, 422)
+                out.append(dict(step=name, ok=False if unsupported else None, detail=('הבורסה לא מקבלת את זה: ' if unsupported else 'שגיאה: ') + msg))
+        p2 = L_.px_buy(q['ask'] * 2.); one('Stop Limit (טריגר בכפול מהמחיר)', 'BUY', 'Stop Limit', p2, {'stopPrice': f'{p2:.{L_.pp}f}'})
+        p_ = L_.px_buy(q['bid'] * .5); one('Post-only (דגל postOnly, במחצית המחיר)', 'BUY', 'Limit', p_, {'postOnly': True})
+        res = dict(t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())), steps=out, stop_limit=next((x['ok'] for x in out if x['step'].startswith('Stop')), None),
+                   post_only=('accepted_unproven' if next((x['ok'] for x in out if x['step'].startswith('Post')), None) else next((x['ok'] for x in out if x['step'].startswith('Post')), None)))
+        res['ok'] = all(x['ok'] is not False for x in out) if out else False
+        ev_ = (self.st.get('exec_verify') or {}).get('post_only')
+        if ev_ in ('ignored', 'proven') and self.safe('post_only_keep_verdict', True):
+            # V0.08: a deliberate crossing order already decided it (13.12: 'ignored' at 06:28, then two clicks on this weaker test at 06:28
+            # and 06:29 set it back to 'accepted_unproven', so post-only was trusted again). An order that was only accepted proves nothing more.
+            res['post_only'] = 'proven' if ev_ == 'proven' else False; res['post_only_from'] = 'exec_verify'
+        with self.lock: self.st['order_types'] = res; self._event('test', 'בדיקת סוגי פקודות: Stop Limit ' + {True: 'נתמך', False: 'לא נתמך', None: 'לא נבדק'}[res['stop_limit']] + ', post-only ' + {'accepted_unproven': 'התקבל (לא הוכח)', False: 'לא נתמך' if not res.get('post_only_from') else 'לא נאכף (לפי אימות הביצוע)', 'proven': 'מוכח (לפי אימות הביצוע)', None: 'לא נבדק'}[res['post_only']]); self.save()
+        return res
+
+    def verify_execution(self):
+        """V0.06 (the research: two economic assumptions never proven). Two deliberate orders at the exchange minimum, about 3-10 cents in all:
+        1. post-only: a post-only BUY at the ask (it would take liquidity). Rejected = the flag works ('proven'); filled = the exchange ignores
+           it (the router stops sending it, and the fill shows the taker fee); resting = not proven either way (cancelled).
+        2. taker fee: one IOC buy at the minimum, then one IOC sell of the same amount: the fee of each as the exchange reports it, with every
+           fee field it sent (a promotional fee balance shows there). The current fee from the exchange's own endpoint is read too."""
+        k = self.keys(); out = []
+        if not (k.get('key') and k.get('secret') and self.account()): return dict(ok=False, steps=[dict(step='מפתחות', ok=False, detail='חסרים מפתח, סוד או מזהה תת-חשבון')])
+        # V0.11 (S0-01, safety.verify_books): with real money on, the two test orders go through the books (registered and written to disk before
+        # each is sent, booked to the core when they fill, under the account's lock so no step runs between them), and none is sent while the
+        # account is stopped. V0.10 sent them beside the books: a sell-back that failed left BTC no book knew (a balance mismatch, orphan BTC).
+        vb_ = bool(self.safe('verify_books', True)) and self.st.get('mode') == 'live' and isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue)
+        if vb_ and (any(h['kind'] in HALT_BLOCK for h in self._hard()) or getattr(self, '_halt_now', None) or self.clock() < float(getattr(self, '_exit_until', 0) or 0)):
+            return dict(ok=False, steps=[dict(step='עצירה', ok=False, detail='המסחר בחשבון עצור: אימות הביצוע לא שולח פקודות עכשיו')])
+        with (self.lock if vb_ else threading.Lock()):
+            return self._verify_run(k, vb_)
+
+    def _verify_run(self, k, vb_):
+        out = []
+        api = self.api_factory(k['key'], k['secret']); rv = RealVenue(api, self.account(), self.st.get('limits'))
+        try: q = rv.quote(); L_ = rv.limits(); bal = rv.balances()
+        except Exception as e: return dict(ok=False, steps=[dict(step='מחיר ומגבלות', ok=False, detail=str(e)[:200])])
+        try: fee_now = rv.fee()
+        except Exception as e: fee_now = dict(error=str(e)[:120])
+        qty = L_.qty(max(L_.base_min, L_.quote_min / q['ask']) * 1.1)
+        if bal['USD']['total'] - bal['USD']['hold'] < qty * q['ask'] * 1.01: return dict(ok=False, steps=[dict(step='דולרים', ok=False, detail=f'אין מספיק דולרים פנויים ({qty * q["ask"]:.2f}$)')])
+        def send(name, side, price, tif, extra=None, q_=None):
+            q_ = q_ or qty; cid = f'blver{int(self.clock() * 1000)}{len(out)}'; self._my_cids.add(cid); rec = None
+            if vb_:
+                rec = dict(cid=cid, sleeve='test', verify=True, side=side.lower(), type='Limit', qty=q_, price=price, tif=tif, placed=self.clock(), status='sent', filled=0., avg=None, fee=0., final=False,
+                           chase=None, cancel_req=False, mid=q.get('mid'), note=name)
+                self.st['orders'][cid] = rec
+                try: self._persist()
+                except Exception as e:
+                    self.st['orders'].pop(cid, None); return dict(step=name, status='error', detail=f'הספרים לא נשמרו לפני השליחה ({type(e).__name__}); הפקודה לא נשלחה')
+            try:
+                d = api.new_order(self.account(), cid, side, 'Limit', amount_base=f'{q_:.{L_.bp}f}', price=f'{price:.{L_.pp}f}', tif=tif, extra=extra) or {}
+            except Exception as e:
+                if rec is not None:
+                    if getattr(e, 'not_sent', False) or (hasattr(e, 'definite') and e.definite()): rec.update(status='rejected', final=True, note=str(e)[:160])
+                    else: rec.update(status='unknown', note=str(e)[:160])          # no answer: resolved by its id at the next steps (booked if it filled)
+                return dict(step=name, status='error', http=getattr(e, 'http', None), detail=str(e)[:200])
+            if str(d.get('status') or '').upper() == 'REJECTED':
+                if rec is not None: rec.update(status='rejected', final=True, note=str(d.get('rejectReason'))[:160])
+                return dict(step=name, status='rejected', detail=str(d.get('rejectReason'))[:200])
+            time.sleep(1.)
+            try: o2 = (api.orders(self.account(), client_id=cid) or [{}])[0]
+            except Exception: o2 = {}
+            filled = float(o2.get('executedAmountCcy1') or 0); quote = float(o2.get('executedAmountCcy2') or 0); fee = float(o2.get('feeAmount') or 0)
+            if rec is not None and o2: self._update(rec, RealVenue._o(o2))
+            if not filled:
+                try:
+                    api.cancel(cid)
+                    if rec is not None and not rec.get('final'): rec.update(cancel_req=True, cancel_t=self.clock())
+                except Exception: pass
+            raw = {kk: o2.get(kk) for kk in o2 if 'fee' in str(kk).lower() or 'commission' in str(kk).lower()}
+            return dict(step=name, side=side, status='filled' if filled else 'resting', filled=filled, quote=quote, fee=fee, fee_ccy=o2.get('feeCurrency'),
+                        rate=round(fee / quote, 6) if quote and str(o2.get('feeCurrency') or 'USD').upper() in ('USD', 'USDT', 'USDC') else None, fee_raw=raw or None)
+        po = send('post-only שחוצה את המחיר', 'BUY', L_.px_buy(q['ask']), 'GTC', {'postOnly': True}); out.append(po)
+        prior = (self.st.get('order_types') or {}).get('post_only')
+        refused = po['status'] == 'rejected' or (po['status'] == 'error' and po.get('http') in (400, 422))
+        # a refusal proves the flag only when the same flag was accepted on an order that could not cross (the 7.6 test), or the reason names it
+        post_only = ('proven' if refused and (prior in ('accepted_unproven', 'proven') or 'post' in str(po.get('detail') or '').lower()) else
+                     'refused_unclear' if refused else 'ignored' if po['status'] == 'filled' else 'unproven')
+        def back(b_):                                      # sell back what was bought (less a fee taken in BTC)
+            q2 = L_.qty(b_['filled'] - (b_['fee'] if str(b_.get('fee_ccy') or '').upper() == 'BTC' else 0.))
+            return send('מכירה חזרה (taker)', 'SELL', L_.px_sell(q['bid'] * .997), 'IOC', q_=q2) if q2 >= L_.base_min - 1e-12 else dict(step='מכירה חזרה', status='skipped', detail=f'נשאר {q2:.8f} BTC, מתחת למינימום')
+        if po['status'] == 'filled': out.append(back(po))   # it bought at the ask: that fill is a taker fill
+        else:
+            b_ = send('קנייה מיידית (taker)', 'BUY', L_.px_buy(q['ask'] * 1.003), 'IOC'); out.append(b_)
+            if b_['status'] == 'filled': out.append(back(b_))
+        rates = [x['rate'] for x in out if x.get('status') == 'filled' and x.get('rate') is not None]
+        bchk = None
+        try:
+            # V0.08: the fills checked against the balance (as fee_measured does for the bot's own fills): a reported 0 counts as a measured 0 only
+            # when the dollars and the bitcoin moved by exactly the filled amounts (a fee the exchange did not report would show as a shortfall)
+            time.sleep(1.); bal2 = rv.balances(); fl_ = [x for x in out if x.get('status') == 'filled']
+            if fl_:
+                eu = sum((x['quote'] if x.get('side') == 'SELL' else -x['quote']) - (x['fee'] if str(x.get('fee_ccy') or 'USD').upper() != 'BTC' else 0.) for x in fl_)
+                eb = sum((-x['filled'] if x.get('side') == 'SELL' else x['filled']) - (x['fee'] if str(x.get('fee_ccy') or '').upper() == 'BTC' else 0.) for x in fl_)
+                ru = (bal2['USD']['total'] - bal['USD']['total']) - eu; rb = (bal2['BTC']['total'] - bal['BTC']['total']) - eb; mid_ = float(q.get('mid') or q['ask'])
+                val = ru + rb * mid_; traded = sum(x['quote'] for x in fl_)
+                bchk = dict(ok=abs(val) <= max(.005, .0005 * traded), residual_usd=round(val, 6), traded_usd=round(traded, 4), n=len(fl_))
+        except Exception as e: bchk = dict(ok=False, error=f'{type(e).__name__}')
+        res = dict(t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())), post_only=post_only, taker_rate=round(sum(rates) / len(rates), 6) if rates else None,
+                   fee_endpoint=fee_now, steps=out, ok=bool(out), balance_check=bchk)
+        with self.lock:
+            ot = dict(self.st.get('order_types') or {})
+            if post_only == 'proven': ot['post_only'] = 'proven'
+            elif post_only == 'ignored': ot['post_only'] = False
+            self.st['order_types'] = ot; self.st['exec_verify'] = res; self._need_bal = True
+            self._event('test', f"אימות ביצוע: post-only {dict(proven='עובד (נדחה כשחצה)', ignored='לא נאכף (התמלא)', unproven='לא הוכרע', refused_unclear='נדחה בלי הוכחה שהדגל עצמו מוכר — הרץ קודם את בדיקת סוגי הפקודות')[post_only]}; עמלת taker " +
+                        ('לא נמדדה' if res['taker_rate'] is None else f"{res['taker_rate'] * 100:.3f}%"), push=True); self.save()
+        return res
+
+    def test_margin(self):
+        """Read-only check of the legacy margin API (open positions). Nothing is opened."""
+        k = self.keys(); m = CX.LegacyMargin(k.get('legacy_uid'), k.get('legacy_key'), k.get('legacy_secret'))
+        try: r = m.positions(); ok = True; d = r.get('data') if isinstance(r, dict) else r; detail = f'יש גישה. פוזיציות פתוחות: {len(d or [])}'
+        except Exception as e: ok = False; detail = str(e)[:200]
+        with self.lock: self.st['margin_test'] = dict(ok=ok, detail=detail, t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))); self.save()
+        return self.st['margin_test']
+
+    # ---------- plan from the engine
+    def set_plan(self, plan):
+        with self.lock: self.plan = plan; self.plan_at = self.clock()      # 9.9.2: when it arrived, for the plan-age check
+
+    # ---------- helpers
+    def equity(self, q, b=None):
+        b = b or self.last_bal
+        return None if not b or not q else b['USD']['total'] + b['BTC']['total'] * q['mid']
+
+    CORE_MODES = {'v7': 'V7 (כמו עד היום)', 'conservative': 'שמרני: V8, יעד קטן כשהתנודתיות גבוהה', 'experiment': 'ניסוי בכסף קטן: כלל מהמפעל, בתקציב ובתקרת הפסד'}
+
+    def core_scale(self):
+        """8.2: the conservative core (V8's volatility target, 40% a year, known at the last daily close) or 1 for V7's own target."""
+        if self.st.get('core_mode', 'v7') != 'conservative': return 1.
+        try: return min(1., max(0., float(((self.plan or {}).get('twin') or {}).get('cons_scale', 1.))))
+        except Exception: return 1.
+
+    def set_experiment(self, idea_id, budget_usd, loss_cap_pct, confirm=None, eligible=None):
+        """9.9 (board rec 12): a small-money experiment for one idea of the research factory that is a candidate (passed its test and 56
+        days of paper). Only in an account other than the main one, only after the phrase, only inside the budget; the loss cap ends it."""
+        with self.lock:
+            if self.name == 'main': return dict(ok=False, error='ניסוי רק בחשבון נפרד (תת-חשבון עם מפתחות משלו), לא בחשבון הראשי')
+            if not _consent('experiment', confirm): return dict(ok=False, error=_consent_err('experiment'))
+            if eligible is not None and idea_id not in eligible: return dict(ok=False, error='הרעיון לא במצב "מועמד לניסוי"')
+            try: b = float(budget_usd); lc = float(loss_cap_pct)
+            except Exception: return dict(ok=False, error='תקציב או תקרה לא תקינים')
+            if not (10 <= b <= 500) or not (5 <= lc <= 50): return dict(ok=False, error='תקציב 10$ עד 500$, תקרת הפסד 5% עד 50%')
+            self.st['experiment'] = dict(id=str(idea_id), budget_usd=b, loss_cap_pct=lc, state='on', start_value=None, start_equity=None, lost_usd=0., confirmed_at=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())))
+            self.st['core_mode'] = 'experiment'; self.st['core']['pending'] = True
+            self._event('core', f'ניסוי בכסף קטן: {idea_id}, תקציב {b:.0f}$, תקרת הפסד {lc:.0f}%', push=True); self.save(); return dict(ok=True)
+
+    def stop_experiment(self, why='עצרת'):
+        with self.lock:
+            ex = self.st.get('experiment')
+            if not ex: return dict(ok=False, error='אין ניסוי')
+            ex['state'] = 'off'; ex['stopped'] = why; self.st['core']['pending'] = True; self._event('core', f'הניסוי נעצר: {why}', push=True); self.save(); return dict(ok=True)
+
+    def _experiment_target(self, eq):
+        """The experiment's target and the equity it may use; (0, eq) when it is stopped or its loss cap is hit, None when it waits for a plan."""
+        ex = self.st.get('experiment') or {}; pe = (self.plan or {}).get('experiment') or {}
+        if ex.get('state') != 'on': return 0., min(eq, float(ex.get('budget_usd') or 0) or eq)
+        if pe.get('id') != ex.get('id') or pe.get('target') is None: return None
+        bud = float(ex['budget_usd']); use = min(eq, bud)
+        if ex.get('start_equity') is None: ex['start_equity'] = round(float(eq), 2); ex['start_value'] = round(use, 2)
+        lost = float(ex['start_equity']) - float(eq); ex['lost_usd'] = round(lost, 2)          # the loss since the start, measured on the account's equity
+        if lost > bud * float(ex['loss_cap_pct']) / 100:                                         # against the budget (not the account), so a large account cannot hide it
+            ex['state'] = 'off'; ex['stopped'] = 'תקרת ההפסד'; self._event('core', f"הניסוי נעצר: תקרת הפסד ({ex['loss_cap_pct']:.0f}% מ-{bud:.0f}$, הפסד {lost:.2f}$)", push=True); return 0., use
+        return float(min(1., max(0., pe['target']))), use
+
+    def set_swing(self, on, confirm=None):
+        """9.9.2: the swing sleeve in real money (and shadow) needs its own phrase; off at once, without a phrase. An open swing lot is
+        still managed (target, stop, time exit) when it is turned off; only new entries stop."""
+        with self.lock:
+            if on and not _consent('swing', confirm): return dict(ok=False, error=f'התנודה הקצרה לא נבדקה במרשם המחקרים ונבדקה בעמלה נמוכה מזו של החשבון. ' + _consent_err('swing'), need_confirm=SWING_CONFIRM)
+            self.st['swing_ok'] = dict(on=bool(on), t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())))
+            self._event('swing', 'תנודה קצרה: ' + ('הופעלה עם המשפט' if on else 'כבויה לכניסות חדשות'), push=True); self.save(); self._publish(self.last_quote)
+            return dict(ok=True, swing_ok=self.st['swing_ok'])
+
+    def set_core_mode(self, mode):
+        """8.2: V7's core target as it is, or the conservative one (smaller when volatility is high). Takes effect at once: the core rebalances.
+        No phrase: it can only lower the BTC share (never above V7's own target)."""
+        with self.lock:
+            if mode not in self.CORE_MODES: return dict(ok=False, error='מצב לא מוכר')
+            if mode == 'experiment' and not (self.st.get('experiment') or {}).get('state') == 'on': return dict(ok=False, error='ניסוי מתחיל רק דרך "ניסוי בכסף קטן" עם המשפט שלו')
+            old = self.st.get('core_mode', 'v7'); self.st['core_mode'] = mode
+            if old != mode:
+                self.st['core']['pending'] = True; self._event('core', f'מצב הליבה: {self.CORE_MODES[mode]} (במקום {self.CORE_MODES[old]})', push=True)
+            self.save(); return dict(ok=True, core_mode=mode)
+
+    def dial(self):
+        """7.8: the risk dial (share of the plan's exposure this account takes), 0.05..1 on a spot account."""
+        try: return min(1., max(.05, float(self.cfg.get('risk_dial', 1.))))
+        except Exception: return 1.
+
+    def eq_used(self, q, b=None):
+        """Equity the plan is applied to: the whole account, or at most max_equity_usd when that cap is set.
+        8.1: without the range-harvest sleeve's own money (its cash and its lots), which only that sleeve uses."""
+        eq = self.equity(q, b); cap = float(self.cfg.get('max_equity_usd') or 0)
+        # V0.10: and without the budget set aside for a waiting request to turn the harvest to real money (hv_reserve): the core plans without it now,
+        # as it will once the harvest runs, so the dollars are there when it comes due (V0.09: the core spent them a minute after the request)
+        if eq is not None and q: eq = max(eq - self.hv_value(q['mid']) - self.hv_reserve(), 0.)
+        if eq is not None and self.safe('own_capital', True):
+            # 9.9.10: dollars held by orders the bot did not send (another pair, the website) are not the bot's to plan with: the core
+            # wanted 50% of 106$ while 34$ were locked in JASMY orders, and the harvest's buys were refused 20 times a day
+            eq = max(eq - float(((self.st.get('holds') or {}).get('foreign_usd')) or 0.), 0.)
+        return None if eq is None else (min(eq, cap) if cap > 0 else eq)
+
+    def event_window(self):
+        g = self.cfg.get('event_guard') or {}
+        if not g.get('on'): return None
+        try:
+            import macro as MC, pandas as pd
+            return MC.near(pd.Timestamp(self.clock(), unit='s', tz='UTC'), self.home, before_h=float(g.get('before_min', 30)) / 60, after_h=float(g.get('after_min', 30)) / 60)
+        except Exception: return None
+
+    def _hard(self):
+        """V0.06: the halts that stop trading (an entry-only block of mode 'entry' does not)"""
+        return [h for h in self.st['halts'] if not h.get('entry_only')]
+
+    def _entry_fresh(self, h):
+        """V0.06: an entry-only block holds until ENTRY_HALT_S (30 minutes) after its cause was last seen."""
+        return bool(h.get('entry_only')) and self.clock() - float(h.get('last') or h.get('t') or 0) < ENTRY_HALT_S
+
+    def _entry_gate(self, sleeve=None, pauses=True, sync=True):
+        """V0.11 (S0-02, live.safety.one_gate): the one answer to "may a NEW buy of this sleeve go out now": None, or (gate code, why) of the
+        first reason, in this order: a hard halt that stops everything, the stop-mode expectation floor, an entry-only block that still holds
+        (the kill switch's, or one of mode 'entry'), the Risk Authority, the PC clock, the order sync (sync=True), a pause (pauses=True), a
+        lesson in force (sleeve given). Overrides the user set are honoured. blocked(entry=True), _entry_code, _entry_why and the harvest all
+        read it: in V0.10 the harvest counted every STORED halt (an entry-only block that had ended 30 minutes after its cause still stopped
+        its buys while the core bought again) and ignored the kill switch's block, and _entry_why counted an expired expectation block."""
+        hs = self._hard()
+        hb = next((h for h in hs if h.get('kind') in HALT_BLOCK), None)
+        if hb is not None: return ('halt_' + str(hb['kind']), 'עצירה של החשבון')
+        if any(h.get('kind') in HALT_ENTRY for h in hs): return ('halt_expect', 'רצפת הציפייה')
+        fe = next((h for h in self.st['halts'] if self._entry_fresh(h)), None)
+        if fe is not None: return ('kill_switch' if fe.get('kind') == 'kill' else 'halt_entry', 'חסימת קניות: ' + str(fe.get('reason') or WARN_HE.get(fe.get('kind'), fe.get('kind'))))
+        rw = self._risk_block_why()
+        if rw and not self._ov('risk'): return ('risk_block', rw)
+        if self.st.get('dq_entry') and not self._ov('dq_entry'): return ('dq_entry', 'איכות הנתונים: ' + str(self.st['dq_entry']))
+        if sync and not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'): return ('sync_unconfirmed', 'מצב הפקודות בבורסה לא אושר בצעד הזה')
+        ps = self._pauses() if pauses else {}
+        if ps: return ('pause_' + str(next(iter(ps))), 'השהיה: ' + ' · '.join(ps.values()))
+        lb = self._lesson_block(sleeve) if sleeve else None
+        if lb: return ('lesson_block', lb['why'])
+        return None
+
+    def _prune_entry_halts(self):
+        """V0.11 (S0-02, live.safety.prune_entry_halts): an entry-only block whose cause was not seen for ENTRY_HALT_S (30 minutes) leaves the
+        list of halts, with one message per kind. V0.10 kept it for good: the page listed it as a stop, and the harvest read it as an account
+        halt. The kill switch keeps its own identical rule (_kill_check). A twin block leaves the other copy's seen orders as they are."""
+        gone = [h for h in self.st.get('halts') or [] if h.get('entry_only') and h.get('kind') != 'kill' and not self._entry_fresh(h)]
+        if not gone: return 0
+        self.st['halts'] = [h for h in self.st['halts'] if not any(h is g for g in gone)]
+        for k in dict.fromkeys(h.get('kind') for h in gone):
+            self._event('resume', f'חסימת הקניות הסתיימה: {WARN_HE.get(k, k)} לא נראה {ENTRY_HALT_S // 60} דקות. קניות חדשות מותרות שוב', push=True)
+        return len(gone)
+
+    def _expect_lift(self, r, wf):
+        """V0.11 (S0-02, live.safety.expect_lift, OFF by default: stop mode is the user's choice that an automatic halt waits for him): a
+        stop-mode expectation-floor halt is lifted after expect_lift_h hours with the value back above the WARNING line (above the halt line,
+        so it does not flap at it). Entry mode needs none (its block ends 30 minutes after the cause), warn mode stores none."""
+        h_ = next((h for h in self.st['halts'] if h.get('kind') == 'expect' and not h.get('entry_only')), None)
+        if h_ is None or r is None or wf is None or r < wf: self.st.pop('_expect_ok_since', None); return False
+        t0 = float(self.st.setdefault('_expect_ok_since', self.clock()))
+        try: need = max(0., float(self.safe('expect_lift_h', 1.)))
+        except (TypeError, ValueError): need = 1.
+        if self.clock() - t0 < need * 3600: return False
+        self.st['halts'] = [h for h in self.st['halts'] if h is not h_]; self.st.pop('_expect_ok_since', None)
+        self._event('resume', f'רצפת הציפייה: השווי מעל קו האזהרה כבר {need:g} שעות; כניסות חדשות מותרות שוב', push=True); return True
+
+    def blocked(self, entry=False, sleeve=None):
+        hs = [h['kind'] for h in self.st['halts'] if not h.get('entry_only')]
+        he = [h['kind'] for h in self.st['halts'] if h.get('entry_only') and self.clock() - float(h.get('last') or h.get('t') or 0) < ENTRY_HALT_S]      # V0.06
+        if any(k in HALT_BLOCK for k in hs) or any(not self._ov('pause_' + k) for k in self.st['pauses']): return True      # 9.9.15: a pause the user overrode does not block
+        if entry and self.safe('one_gate', True): return self._entry_gate(sleeve) is not None        # V0.11 (S0-02): the same answer as the harvest and the skip messages
+        return entry and (any(k in HALT_ENTRY for k in hs) or bool(he) or (self._risk_block_why() is not None and not self._ov('risk')) or (bool(self.st.get('dq_entry')) and not self._ov('dq_entry'))
+                          or (not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and not self._ov('sync'))
+                          or (sleeve is not None and self._lesson_block(sleeve) is not None))       # 9.9.24: a lesson in force (entries of that sleeve only)
+
+    # ---------- 9.9.3 batch C5: the plan's risk, allocation and market-state fields. A missing or broken field changes nothing.
+    def _plan_part(self, key, flag):
+        if not self.safe(flag, True): return None
+        r = (self.plan or {}).get(key)
+        return r if isinstance(r, dict) else None
+
+    def _risk_block_why(self):
+        """The Risk Authority's entry block in this account's plan (risk.py), as the reason to show; None when there is none."""
+        r = self._plan_part('risk', 'risk_gate')
+        if not r or r.get('block_entries') is not True: return None
+        w = r.get('why'); return 'רשות הסיכון: ' + (' · '.join(str(x) for x in list(w)[:3]) if isinstance(w, (list, tuple)) and w else 'אין כניסות חדשות')
+
+    def _state_exec(self):
+        """plan['state']['exec'] when the engine marks the market state enforced (statemachine.py; state.enforce, default off), else None."""
+        s = self._plan_part('state', 'state_exec')
+        if not s or s.get('enforce') is not True or not isinstance(s.get('exec'), dict): return None
+        return s['exec']
+
+    def _num01(self, x):
+        try:
+            v = float(x)
+            return min(1., max(0., v)) if v == v else 1.
+        except Exception: return 1.
+
+    # ---------- 9.9.24: the error loop's lessons (lessons.py). The engine sends only lessons that are in force; a missing or broken field changes nothing.
+    def _lessons(self, raw=False):
+        """plan['lessons'] when the engine marks it enforced, else None. raw: also while the user's override holds (for the list of stops)."""
+        L = self._plan_part('lessons', 'lessons_gate')
+        if not L or L.get('enforce') is not True: return None
+        return L if raw or not self._ov('lessons') else None
+
+    def _lesson_block(self, sleeve):
+        """A lesson in force that blocks new buys of this sleeve: dict(id, why), or None. It never touches a sale or an exit, never stops the
+        account, and the user's override 'lessons' lifts it."""
+        try:
+            L = self._lessons()
+            if not L or not sleeve: return None
+            for b in L.get('blocks') or []:
+                if isinstance(b, dict) and b.get('sleeve') in (sleeve, '*'): return dict(id=b.get('id'), why=f"לקח {b.get('id') or ''}: {b.get('why') or 'אין כניסות חדשות'}")
+        except Exception: pass
+        return None
+
+    def _relaxed(self, code):
+        """True when a lesson the user promoted lifts this rule gate (gapaudit.GATES marks the few gates that may be lifted)."""
+        try:
+            L = self._lessons(raw=True); return bool(L) and code in (L.get('relax') or [])
+        except Exception: return False
+
+    def _entry_code(self, sleeve=None):
+        """The gate code (gapaudit.GATES) of the reason _entry_why gives, in the same order."""
+        if self.safe('one_gate', True): return (self._entry_gate(sleeve) or ('halt_other',))[0]       # V0.11 (S0-02)
+        hs = [h['kind'] for h in self._hard()]; hb = next((k for k in hs if k in HALT_BLOCK), None)
+        if any(k in HALT_ENTRY for k in hs): return 'halt_expect'
+        if self._risk_block_why(): return 'risk_block'
+        if self.st.get('dq_entry'): return 'dq_entry'
+        if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return 'sync_unconfirmed'
+        if self._pauses(): return 'pause_' + str(next(iter(self._pauses())))
+        if sleeve and self._lesson_block(sleeve): return 'lesson_block'
+        return 'halt_' + hb if hb else 'halt_other'
+
+    def _entry_why(self, sleeve=None):
+        """Why new entries are blocked now (the expectation floor, the Risk Authority, a pause), for the skip messages."""
+        if self.safe('one_gate', True): return (self._entry_gate(sleeve) or (None, 'עצירה'))[1]       # V0.11 (S0-02): an expired entry-only 'expect' is no reason
+        if any(h['kind'] in HALT_ENTRY for h in self.st['halts']): return 'רצפת הציפייה'
+        rw = self._risk_block_why()
+        if rw: return rw
+        if self.st.get('dq_entry'): return 'איכות הנתונים: ' + str(self.st['dq_entry'])       # 9.9.3 batch C7: the PC clock is off
+        if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return 'מצב הפקודות בבורסה לא אושר בצעד הזה'
+        if self._pauses(): return 'השהיה: ' + ' · '.join(self._pauses().values())
+        lb = self._lesson_block(sleeve) if sleeve else None
+        return lb['why'] if lb else 'עצירה'
+
+    def _entry_usd(self, sleeve, usd, free=None):
+        """9.9.3 batch C5: the dollars a NEW buy of this sleeve may use: the Risk Authority's size_factor and max_buy_usd (risk.py), the
+        allocator's cap when it is enforced (allocator.py: cap minus what the sleeve holds) and, when the market state is enforced
+        (statemachine.py), at most max_cash_share of the free cash. Every step is a min(): the result is never more than usd.
+        Returns (usd, notes)."""
+        self._cut_parts = cuts = []                 # 9.9.24: the gate codes of the cuts made here, for the block ledger
+        try: u = max(float(usd), 0.)
+        except Exception: return usd, []
+        notes = []
+        r = self._plan_part('risk', 'risk_gate')
+        if r:
+            f = self._num01(r.get('size_factor', 1.))
+            if f < 1.: u *= f; notes.append(f'רשות הסיכון: גודל ×{f:g}'); cuts.append('risk_size')
+            try: mb = float(r['max_buy_usd']) if r.get('max_buy_usd') is not None else None
+            except Exception: mb = None
+            if mb is not None and mb == mb and u > max(mb, 0.): u = max(mb, 0.); notes.append(f'רשות הסיכון: עד {u:.2f}$'); cuts.append('risk_max_buy')
+        try:
+            # 9.9.24: a lesson in force makes a new buy of its sleeve smaller (a factor from 0 to 1, so never more)
+            Ls = self._lessons(); sz = (Ls or {}).get('size')
+            if isinstance(sz, dict):
+                f = min(self._num01(sz.get(sleeve, 1.)), self._num01(sz.get('*', 1.)))
+                if f < 1.: u *= f; notes.append(f'מעגל הטעויות: גודל ×{f:g}'); cuts.append('lesson_size')
+        except Exception: pass
+        a = self._plan_part('alloc', 'alloc_gate')
+        if a and a.get('enforce') is True:
+            cu = ((a.get('caps_usd') or {}) if isinstance(a.get('caps_usd'), dict) else {}).get(sleeve)
+            try:
+                cu = float(cu) if cu is not None else None
+                if cu is not None and cu == cu:
+                    q = self.last_quote or {}; px = float(q.get('mid') or 0)
+                    held = {'core': self.st['core'].get('btc', 0.), 'bid': self.st['bid'].get('lot', 0.), 'swing': self.st['swing'].get('lot', 0.), 'lab': self.st['lab'].get('lot', 0.)}.get(sleeve)
+                    room = max(cu - (held or 0.) * px, 0.) if held is not None and px > 0 else max(cu, 0.)
+                    if u > room: u = room; notes.append(f'מקצה: תקרת {SLEEVE_HE.get(sleeve, sleeve)} {cu:.2f}$'); cuts.append('alloc_cap')
+            except Exception: pass
+        ex = self._state_exec()
+        if ex is not None:
+            cs = self._num01(ex.get('max_cash_share', 1.))
+            if cs < 1.:
+                fr = self.free_usd() if free is None else free
+                if u > cs * fr: u = cs * fr; notes.append(f"מצב שוק {ex.get('state_he') or ''}: עד {cs*100:.0f}% מהמזומן הפנוי"); cuts.append('state_cash')
+        return u, notes
+
+    def _count_today(self):
+        d = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); self.st['day'] = {d: self.st['day'].get(d, 0)}; return d
+
+    def _sell_cap(self, n):
+        """V0.11 (S0-07, live.safety.daycap_sells_free): the daily cap n is for new exposure; sells have their own, daycap_sell_x times it (0 =
+        none). A runaway guard only (an exchange that refuses the same sell every step): V7's de-risking and the exits never reach it."""
+        try: x = float(self.safe('daycap_sell_x', 3.))
+        except (TypeError, ValueError): x = 3.
+        return int(math.ceil(n * x)) if x > 0 else 10 ** 9
+
+    def _day_undo(self, d, ch_):
+        """an order that was counted and never went out (not sent, or the books could not be written): not counted, and its chase not either"""
+        self.st['day'][d] = max(0, self.st['day'][d] - 1)
+        if ch_ is not None and ch_.get('day_n') == d: ch_.pop('day_n', None)
+
+    def _fit_min(self, usd, price, side='buy', fee=None, lim=None):
+        """V0.11 (S0-08, safety.fit_min): (qty, None) when `usd` makes an order the exchange takes at the order's own price (a buy with its fee),
+        else (None, why). Nothing is rounded up to the minimum: when the sleeve's own cash is what binds, a minimum order costs more than it has."""
+        lim = lim or self.venue.limits(); f_ = (float(self._hv_fee()) if fee is None else float(fee)) if side == 'buy' else 0.
+        q_ = lim.qty(float(usd) / (float(price) * (1 + f_)))
+        if lim.ok(q_, price): return q_, None
+        return None, (f'אין מספיק מזומן במסלול למנה: {float(usd):.2f}$ במחיר {float(price):,.1f}$' + (' עם העמלה' if f_ else '') +
+                      f' הם {q_ * float(price):.2f}$, מתחת למינימום של הבורסה ({lim.min_usd(price):.2f}$)')
+
+    def _dormant(self, sleeve, want_usd, min_usd):
+        """V0.11 (S0-08, safety.fit_min): a sleeve whose size is under one order the exchange takes cannot trade at this account size. V0.10
+        said nothing of it (the lab returned silently, the range buy and the swing wrote an exch_min skip, the harvest 'under the minimum' every
+        step): kept in st['dormant'][sleeve] for the page (status['dormant']) and written once a day as a skip (code sleeve_dormant). Cleared
+        when the sleeve places an order or its size reaches the minimum."""
+        if not self.safe('fit_min', True): return
+        D = self.st.setdefault('dormant', {}); o_ = D.get(sleeve) or {}; d_ = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); w_ = float(want_usd or 0.); m_ = float(min_usd or 0.)
+        D[sleeve] = dict(want=round(w_, 2), min=round(m_, 2), since=o_.get('since') or round(self.clock()), t=round(self.clock()), day=d_)
+        if o_.get('day') != d_:
+            self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: רדום. הגודל שלו ({w_:.2f}$) מתחת למינימום של הבורסה ({m_:.2f}$), ולכן הוא לא סוחר בגודל החשבון הזה', code='sleeve_dormant', ctx=dict(sleeve=sleeve, side='buy', want_usd=w_))
+
+    def _dormant_clear(self, sleeve):
+        D = self.st.get('dormant')
+        if D and sleeve in D: D.pop(sleeve, None)
+
+    def _cap_qty(self, qty, ref0, cap, lim, side='buy', force=False):
+        """7.8: the size of one order under max_order_usd (`cap`, already known to bind). V0.11 (S0-04, safety.cap_min_floor): V0.10 cut every
+        order but the emergency sale's to cap/price before the exchange's minimum was checked, so a cap under the minimum (set_risk took 1$)
+        refused every order of every sleeve, the stops, V7's de-risking sells and the take-profit sells too, on every step. Now a sell is never
+        cut under one order the exchange takes (its minimum + 2%, never more than what was asked), and a forced sell (a stop, an urgent exit, a
+        harvest lot sold now, the user's own sell from the page) is not cut at all: both only lower the exposure. A buy keeps the user's cap
+        (one under the minimum is refused, as before; set_risk no longer takes such a cap). Off = V0.10."""
+        qc = lim.qty(cap / ref0)
+        if not self.safe('cap_min_floor', True) or side != 'sell': return qc
+        if force: return qty
+        qmin = round(ceil_to(lim.min_usd(ref0) * 1.02 / ref0, lim.lot), lim.bp)
+        return max(qc, min(qmin, qty))
+
+    def _min_usd_now(self):
+        """V0.11 (S0-04): the exchange's minimum order in dollars at the last price (the venue's limits, else the ones kept in the books)."""
+        px_ = (self.last_quote or {}).get('mid') or (self.plan or {}).get('px')
+        if not px_: return None
+        try: lim_ = self.venue.limits() if self.venue is not None else Limits(self.st.get('limits'))
+        except Exception: lim_ = Limits(self.st.get('limits'))
+        return lim_.min_usd(float(px_))
+
+    def _place(self, sleeve, side, qty, price, otype='Limit', tif='GTC', expire_ms=None, force=False, chase=None, extra=None, meta=None):
+        lim = self.venue.limits(); qty = lim.qty(qty); cap = float(self.cfg.get('max_order_usd') or 0); ref0 = price if price else (self.last_quote or {}).get('mid')
+        if cap > 0 and ref0 and qty * ref0 > cap and sleeve not in ('liq', 'test'): qty = self._cap_qty(qty, ref0, cap, lim, side, force)        # 7.8: one order is at most max_order_usd; the chase sends the rest later
+        if self.cfg.get('exec_split') and ref0 and sleeve == 'core' and self.depth_fn is not None:     # 9.9: the depth split (execution.plan_order), core only (it re-sends its gap every cycle), only ever smaller
+            try:
+                # V0.11 (S0-08, safety.fit_min): no slice under the exchange's minimum (MIN_SLICE_USD, 12.5$, can be under it: a 25$ buy was cut
+                # to 12.51$ against a learned 12.61$ minimum and refused every time); an order whose slice would be under it is sent whole
+                fm_ = self.safe('fit_min', True)
+                sl_ = EXE.plan_order(side, qty * ref0, float(ref0), self.depth_fn(side), **(dict(min_slice=max(EXE.MIN_SLICE_USD, lim.min_usd(ref0) * 1.05)) if fm_ else {}))
+                if len(sl_) > 1 and sl_[0]['usd'] < qty * ref0:
+                    q2 = lim.qty(sl_[0]['usd'] / ref0)
+                    if 0 < q2 < qty and (not fm_ or lim.ok(q2, ref0)): qty = q2; self.st['split_n'] = int(self.st.get('split_n') or 0) + 1
+            except Exception: pass
+        if any(h['kind'] in HALT_BLOCK for h in self._hard()) and sleeve != 'liq': return None
+        if getattr(self, '_halt_now', None) and sleeve != 'liq': return None          # 9.9.2: a stop pressed while this step was busy
+        if sleeve != 'liq' and self.clock() < float(getattr(self, '_exit_until', 0) or 0): return None      # 9.9.3 batch C7: the orderly exit is under way
+        if side == 'buy' and sleeve not in ('liq', 'test', 'manual') and not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True):
+            # 9.9.6: no new buy while this step could not confirm the exchange's orders (a duplicate of an order that did go through)
+            if self.st.get('_sync_note') != int(self.clock() // 600):
+                self.st['_sync_note'] = int(self.clock() // 600); self._event('skip', 'קנייה נדחתה: מצב הפקודות בבורסה לא אושר בצעד הזה (קריאת הפקודות נכשלה); תישלח כשהקריאה תצליח', code='sync_unconfirmed', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
+            return None
+        # V0.11 (S0-07, live.safety.daycap_sells_free): the daily cap's pause is for new exposure; a sell (V7's de-risking, an exit, a take-profit)
+        # is not refused by it (V0.10: once 30 orders were counted every order of every sleeve waited for midnight)
+        sf_ = side == 'sell' and self.safe('daycap_sells_free', True)
+        ps_ = {k: v for k, v in self._pauses().items() if not (sf_ and k == 'daycap')}
+        if ps_ and not force:
+            if self.st.get('_pause_note') != tuple(ps_): self.st['_pause_note'] = tuple(ps_); self._event('skip', 'פקודה נדחתה: ' + ' · '.join(ps_.values()), code='pause_' + str(next(iter(ps_))), ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref0 or 0)))
+            return None
+        ref = price if price else (self.last_quote or {}).get('mid')
+        if not ref or not lim.ok(qty, ref): self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: {qty:.8f} BTC מתחת למינימום של הבורסה ({lim.min_usd(ref or 0):.2f}$)', code='exch_min', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * (ref or 0))); return None
+        d = self._count_today()
+        # V0.11 (S0-07, live.safety.daycap_decisions): a chase is one decision; its first order of the day is counted (and checked against the cap),
+        # its re-prices, immediate tries and re-sends are neither counted nor refused (V0.10 counted each one, so one chase could use 11 of 30)
+        ch_ = self.st['chases'].get(chase) if chase and self.safe('daycap_decisions', True) else None
+        rep_ = ch_ is not None and ch_.get('day_n') == d
+        if sleeve == 'harvest':                     # 8.1: the harvest ladder has its own daily cap, so re-pricing its buy can never block the core
+            hd = self.st.setdefault('hv_day', {}); hd[d] = hd.get(d, 0)
+            hc_ = int(self.cfg.get('harvest_orders_per_day') or 40); hc_ = self._sell_cap(hc_) if sf_ else hc_       # V0.11 (S0-07): the cap of 40 is for its buys
+            if not force and hd[d] >= hc_:
+                if (self.st.get('harvest') or {}).get('_cap_noted') != d: self.st['harvest']['_cap_noted'] = d; self._hv_ev('pause', f'קציר טווח: הגיע לתקרה של {hc_} פקודות היום; ממשיך מחר', code='hv_daycap', ctx=dict(sleeve='harvest', side=side, want_usd=qty * ref))
+                return None
+        elif not force and not rep_ and self.st['day'][d] >= (self._sell_cap(int(self.cfg['max_orders_per_day'])) if sf_ else int(self.cfg['max_orders_per_day'])): self.st['pauses']['daycap'] = 'הגעה לתקרת הפקודות היומית'; self._event('pause', 'תקרת פקודות יומית', code='pause_daycap', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref)); return None
+        cid = self._new_id(f"bl{sleeve[:2]}", self.st['orders'])
+        rec = dict(cid=cid, sleeve=sleeve, side=side, type=otype, qty=qty, price=price, tif=tif, placed=self.clock(), status='sent', filled=0., avg=None, fee=0., final=False, chase=chase, cancel_req=False,
+                   expire_at=(float(expire_ms) / 1000.) if expire_ms else None, mid=(self.last_quote or {}).get('mid'))     # 7.3: mid price when sent, for the execution report
+        q_ = self.last_quote or {}                                        # V0.02: does it rest in the book (maker) or cross (taker)?
+        if otype == 'Limit' and price and q_.get('bid') and q_.get('ask'): rec['rest'] = bool(float(price) < float(q_['ask'])) if side == 'buy' else bool(float(price) > float(q_['bid']))
+        elif otype != 'Limit': rec['rest'] = False
+        # V0.02 (safety.post_only_rest): a resting order of a sleeve that waits for its price goes post-only, so a move between the quote
+        # and the order's arrival cannot turn it into a taker. Only after the order-type test showed the exchange takes the flag; an order
+        # that crosses on purpose (the price ran through the level) is sent as before.
+        if extra is None and rec.get('rest') and sleeve in ('harvest', 'bid', 'swing') and tif in ('GTC', 'GTD') and self.safe('post_only_rest', True) \
+                and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven'):
+            extra = {'postOnly': True}
+        cy_ = (self.st['chases'].get(chase or '') or {}).get('cycle') or self._cycle()
+        # V0.03 (safety.net_orders; 9.9.17 "one planner that decides"): two sleeves that cross the book in opposite directions in the same
+        # decision cycle would pay the taker fee twice and leave the exposure where it was. The later one is held for this cycle, with its
+        # gate code; the books of each sleeve are untouched (it sends again in the next cycle if it still wants to). Exits that must go out
+        # (liquidation, a forced order, a manual one) are never held.
+        if not rec.get('rest') and not force and sleeve not in ('liq', 'test', 'manual') and self.safe('net_orders', True):
+            X = getattr(self, '_cross', None)
+            if not X or X.get('cy') != cy_: X = self._cross = dict(cy=cy_, L=[])
+            opp = next((x for x in X['L'] if x[0] != sleeve and x[1] != side), None)
+            if opp:
+                self.st['net_held'] = int(self.st.get('net_held') or 0) + 1
+                why_ = f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה הוחזקה במחזור הזה, כי {SLEEVE_HE.get(opp[0], opp[0])} שלח בו פקודה הפוכה שחוצה את המחיר (שתי עמלות taker בלי שינוי בחשיפה). תישלח במחזור הבא אם עדיין צריך.'
+                self._event('skip', why_, code='net_conflict', ctx=dict(sleeve=sleeve, side=side, want_usd=round(float(qty) * float(price or (self.last_quote or {}).get('mid') or 0), 2), parts=[opp[0]]))
+                return None
+            X['L'].append((sleeve, side, qty))
+        if cy_: rec['cycle'] = cy_                                        # 9.9.3: the engine's decision cycle that this order serves
+        arr_ = (self.st['chases'].get(chase or '') or {}).get('mid0')
+        if arr_: rec['arr'] = arr_                                        # 9.9.3: the mid when the chase began (implementation shortfall)
+        if meta: rec.update(meta)                                         # 8.1: what the sleeve needs when the order is final (it may be final at once)
+        if sleeve == 'bid' and side == 'buy' and self.safe('wal_place', True):
+            # V0.11 (S0-01): the range buy's window travels with the order, so the start-up relink can give it back to the range buy after a crash
+            b_ = self.st.get('bid') or {}; tb_ = ((self.plan or {}).get('twin') or {}).get('bid') or {}
+            w_ = b_.get('window') if b_.get('state') == 'resting' and b_.get('window') else tb_.get('placed')
+            if w_: rec['bid_window'] = w_; rec['bid_hold'] = int((b_.get('hold_days') if b_.get('state') == 'resting' else None) or tb_.get('hold_days') or 2)
+        try:
+            # 9.9.24 (safety.stamp_orders): the confidence stamp of this sleeve at this order size, and the lessons in force, kept with the order (a record only)
+            sp_ = self._plan_part('stamp', 'stamp_orders'); u_ = qty * float(ref)
+            if sp_ and isinstance(sp_.get('by_sleeve'), dict):
+                bs_ = (sp_['by_sleeve'].get(sleeve) or {}).get('by_size') or {}; k_ = next((z for z in ('10', '100', '1000', '10000') if u_ <= float(z) * 3.1623), '10000'); s_ = bs_.get(k_)
+                if isinstance(s_, dict): rec['stamp'] = dict(grade=s_.get('grade'), score=s_.get('score'), ready=s_.get('ready'), edge_net=s_.get('edge_net'), p=s_.get('p'), n=s_.get('n'), t=s_.get('t'), tf=(sp_['by_sleeve'].get(sleeve) or {}).get('tf'), usd=k_, at=sp_.get('at'))
+            li_ = (self._lessons(raw=True) or {}).get('ids')
+            if li_: rec['lessons'] = [str(x) for x in list(li_)[:20]]
+        except Exception: pass
+        self.st['orders'][cid] = rec
+        if sleeve == 'harvest': self.st['hv_day'][d] += 1
+        elif not rep_:
+            self.st['day'][d] += 1
+            if ch_ is not None: ch_['day_n'] = d          # V0.11 (S0-07): this chase is counted for today
+        if self.safe('wal_place', True) and isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue):
+            # V0.11 (S0-01, safety.wal_place): the books, with this order in them, reach the disk before the order is sent, so a crash after the
+            # send cannot forget it (V0.10 wrote them only at the end of the step: the order was unknown after a restart and its fill left BTC the
+            # books never knew). When they cannot be written a new buy is not sent; a sale, a forced order and the emergency sale still go out.
+            try: self._persist()
+            except Exception as e_:
+                if side == 'buy' and not force and sleeve != 'liq':
+                    self.st['orders'].pop(cid, None)
+                    if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
+                    elif not rep_: self._day_undo(d, ch_)
+                    why_ = f'{SLEEVE_HE.get(sleeve, sleeve)}: הקנייה לא נשלחה: לא ניתן היה לשמור את הספרים לפני השליחה ({type(e_).__name__}); תישלח כשהשמירה תצליח'
+                    self._event('skip', why_, code='wal_fail', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+                    return None
+                rec['wal_fail'] = f'{type(e_).__name__}'[:60]
+        t_send = time.time()
+        try:
+            o = self.venue.place(cid, side, otype, qty, price, tif, expire_ms, extra=extra)
+            rec['ack_ms'] = round((time.time() - t_send) * 1000)
+            if extra and extra.get('postOnly'): rec['post_only'] = True; self.st['post_only']['sent'] = self.st['post_only'].get('sent', 0) + 1
+            if extra and extra.get('stopPrice'): rec['stop'] = float(extra['stopPrice'])
+        except CX.CexError as e:
+            if getattr(e, 'not_sent', False):
+                # 9.9.3 (audit A3-F4): the local rate budget ran out before anything was sent: no order exists and nothing is recorded or counted;
+                # the sleeve asks again at a later step (9.9.2 recorded it 'unknown', then 'lost', and searched for it for 24 hours)
+                self.st['orders'].pop(cid, None)
+                if sleeve == 'harvest': self.st['hv_day'][d] = max(0, self.st['hv_day'][d] - 1)
+                elif not rep_: self._day_undo(d, ch_)
+                if self.st.get('_notsent_note') != d + str(int(self.clock() // 600)):
+                    self.st['_notsent_note'] = d + str(int(self.clock() // 600)); self._event('skip', f'{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה לא נשלחה (תקציב הקריאות לבורסה לדקה זו נגמר); תישלח שוב בצעד הבא', code='api_budget', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+                return None
+            if e.definite():          # 7.2: the exchange answered and refused, so no order exists: say so now instead of 'not found' two minutes later
+                rec.update(status='rejected', final=True, note=str(e)[:160]); self._event('reject', f'{SLEEVE_HE.get(sleeve, sleeve)}: הבורסה דחתה את הפקודה ({e})', push=True, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+                self._journal(kind='reject', sleeve=sleeve, side=side, qty=qty, price=price or '', cid=cid, cycle=rec.get('cycle') or '', note=str(e)[:120]); return rec
+            rec.update(status='unknown', note=str(e)[:160]); self._event('error', f'שליחת פקודה נכשלה: {e}'); return rec      # no answer: resolved later by clientOrderId
+        self._update(rec, o); rec['note'] = o.get('reject')
+        self._life(rec, 'sent', status=rec.get('status'), alt_px=rec.get('alt_px'), ack_ms=rec.get('ack_ms'), post_only=bool(rec.get('post_only')), rest=rec.get('rest'), tif=rec.get('tif'), otype=otype, reject=o.get('reject'))
+        if o.get('gtd_fallback'):
+            rec['tif'] = 'GTC'; rec['note'] = 'GTD לא התקבל; הבוט יבטל בעצמו בזמן התפוגה'
+            if not self.st.get('_gtd_warned'): self.st['_gtd_warned'] = True; self._event('warn', 'הבורסה לא קיבלה פקודות עם תפוגה (GTD). הבוט שולח GTC ומבטל בעצמו בזמן התפוגה.', push=True)
+        ea = o.get('expire') if isinstance(self.venue, RealVenue) and not isinstance(self.venue, SimVenue) else None        # (the simulator keeps its own expiry in ms, also when a test dresses it as the real venue)
+        if expire_ms and ea and not o.get('gtd_fallback') and abs(ea - expire_ms / 1000.) > 300:
+            if hasattr(self.venue, 'gtd'): self.venue.gtd = False
+            self._event('warn', f'הבורסה רשמה תפוגה שונה ב-{(ea - expire_ms / 1000.) / 60:+.0f} דקות ממה שנשלח. מעכשיו הבוט שולח GTC ומבטל בעצמו בזמן.', push=True)
+        mid0 = (self.last_quote or {}).get('mid')                                  # 9.9.1: the mid when the order was decided, for the real cost of each fill (execution.shortfall); journal only
+        self._journal(kind='place', sleeve=sleeve, side=side, qty=qty, price=price or '', usd=round(qty * (price or ref), 2), cid=cid, cycle=rec.get('cycle') or '',
+                      note=f'{otype} {rec["tif"] or ""}' + (f' mid={float(mid0):.2f}' if mid0 else '') + (f' arr={float(rec["arr"]):.2f}' if rec.get('arr') else ''))
+        if rec['status'] == 'rejected':
+            po_ = 'post-only' in str(o.get('reject') or '').lower() or 'post only' in str(o.get('reject') or '').lower()      # V0.04: a post-only refusal is the price moving, not an error: counted, no message
+            if po_: self.st.setdefault('post_only', dict(sent=0, rejected=0, maker=0, taker=0)); self.st['post_only']['rejected_quiet'] = int(self.st['post_only'].get('rejected_quiet') or 0) + 1
+            self._event('reject', f"{SLEEVE_HE.get(sleeve, sleeve)}: הפקודה נדחתה ({o.get('reject')})" + (' · תישלח שוב בצעד הבא' if po_ else ''), push=not po_, code='exch_reject', ctx=dict(sleeve=sleeve, side=side, want_usd=qty * ref))
+            lm = self.venue.learn_min(o.get('reject')) if hasattr(self.venue, 'learn_min') else None
+            if lm:
+                unit = 'BTC' if lm[0] == 'baseMin' else '$'
+                self._event('warn', f'המינימום של הבורסה בפועל הוא {lm[2]:g} {unit}, לא {lm[1]:g} כפי שהיא מפרסמת. מעכשיו הבוט משתמש ב-{lm[2]:g} ולא שולח פקודה קטנה ממנו.', push=True)
+        elif side == 'buy': self._dormant_clear(sleeve)    # V0.11 (S0-08): the sleeve buys again (its dormant record goes)
+        return rec
+
+    def _update(self, rec, o):
+        if not o: return
+        new = float(o.get('filled') or 0.); old_ = float(rec.get('filled') or 0.)
+        st_regress = rec.get('final') and o.get('status') not in ('filled', 'cancelled', 'expired', 'rejected')
+        if self.safe('fills_monotonic', True) and (new < old_ - 1e-12 or st_regress):
+            # 9.9.6: an older snapshot that arrives after a newer one (a lagging archive read, a retry): the filled quantity never goes down
+            # and a final order does not become open again here (_sync reopens one only when the exchange lists it open). 9.9.5 wrote the
+            # lower number, and the next snapshot counted the same fill a second time.
+            rec['stale_snapshots'] = int(rec.get('stale_snapshots') or 0) + 1
+            if new < old_: new = old_
+            o = dict(o, avg=rec.get('avg') or o.get('avg'), fee=max(float(o.get('fee') or 0.), float(rec.get('fee_seen') or 0.)))     # its average and fee are older too
+            if st_regress: o = dict(o, status=rec.get('status'))
+        delta = new - old_
+        fee_now = float(o.get('fee') or 0.)
+        if self.safe('fills_monotonic', True): fee_now = max(fee_now, float(rec.get('fee_seen') or 0.))     # 9.9.6: a fee is booked once (9.9.5 booked it again after an old snapshot)
+        fee_d = max(fee_now - float(rec.get('fee_seen') or 0.), 0.); rec['fee_seen'] = fee_now
+        if o.get('fee_ccy') == 'BTC': fee_d = fee_d * float(o.get('avg') or rec.get('price') or 0.)
+        if o.get('fee_ccy') == 'BTC' and rec['side'] == 'buy':
+            fb = float(o.get('fee') or 0.)
+            if self.safe('fills_monotonic', True): fb = max(fb, float(rec.get('fee_btc') or 0.))
+            delta -= max(fb - float(rec.get('fee_btc') or 0.), 0.); rec['fee_btc'] = fb
+        rec.update(status=o['status'], avg=o.get('avg') or rec.get('avg'), fee=o.get('fee') or rec.get('fee'), final=o['status'] in ('filled', 'cancelled', 'expired', 'rejected'))
+        rec['filled'] = new
+        if o.get('created') and not rec.get('created'): rec['created'] = o['created']          # 9.9.3: the exchange's create time, for later archive lookups
+        if delta > 1e-12 and not rec.get('first_fill_at'): rec['first_fill_at'] = self.clock()
+        if fee_d > 1e-9 and float(rec.get('fee_hidden') or 0.) > 0:
+            # V0.02: a fee the balance check already booked (the exchange had not reported it yet) is not booked a second time when it is reported
+            t_ = min(fee_d, float(rec['fee_hidden'])); rec['fee_hidden'] = float(rec['fee_hidden']) - t_; fee_d -= t_
+        if delta <= 1e-12 and fee_d > 1e-9 and new > 0 and self.safe('late_fee', True): self._late_fee(rec, fee_d)    # 9.9.3: a fee shown a poll after its fill
+        if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done') and delta <= 1e-12: rec['hv_done'] = True; self._hv_final(rec)
+        if rec['final'] and new > 0 and not rec.get('filled_at'): rec['filled_at'] = self.clock()
+        if o.get('fee_raw'): rec['fee_raw'] = o['fee_raw']
+        if delta > 1e-12:
+            px = o.get('avg') or rec.get('price') or 0.
+            if self.safe('fill_piece_px', True) and o.get('quote'):
+                # V0.06: each new piece of a partial fill at its own price (the change of the cumulative quote over the change of the
+                # cumulative amount); until V0.05 every piece was booked at the order's average so far
+                q0 = rec.get('quote_seen')
+                if q0 is None and new - delta <= 1e-12: q0 = 0.
+                if q0 is not None:
+                    p_ = (float(o['quote']) - float(q0)) / delta
+                    if p_ > 0 and (not px or abs(p_ / px - 1) < .2): px = p_       # a piece far from the average is a data error: the average stays
+            if o.get('quote'): rec['quote_seen'] = float(o['quote'])
+            if self._old_fill_unsupported(rec, delta, old_):
+                # V0.08: a fill of an order from before this start, long ago, that the balance does not hold (13.12: two harvest buys of 3.12,
+                # left open by an install that stopped on 29.11, filled while another bot ran and was sold by it; V0.07 made lots of them and
+                # booked a loss that never happened in this bot). Nothing goes into the books; the event says why.
+                rec['old_fill'] = dict(qty=round(delta, 8), px=round(float(px or 0), 2), seen=self.clock())
+                sent_ = time.strftime('%Y-%m-%d', time.gmtime(float(rec.get('created') or rec.get('placed') or self.clock())))
+                self._event('fix', f"מילוי ישן של פקודה מלפני ההפעלה ({'קנייה' if rec['side'] == 'buy' else 'מכירה'} {delta:.8f} BTC ב-{float(px or 0):,.1f}$, נשלחה ב-{sent_}) "
+                            'לא נרשם בספרים: היתרה בבורסה לא מכילה אותו, כנראה עותק אחר של הבוט כבר טיפל בו.', push=True)
+                if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)     # no lot (nothing filled in its books)
+                return
+            jq_ = self._jr_take(rec, delta)              # V0.11 (S0-01): a fill journal.csv already holds is booked, not written a second time
+            self._apply_fill(rec, delta, px, fee_d, **({} if jq_ is None else dict(jq=jq_))); self._need_bal = True
+            if jq_ is None or jq_ > 1e-12: self._life(rec, 'fill', qty=round(delta, 8), px=round(float(px), 2), fee_usd=round(fee_d, 6), fee_raw=o.get('fee_raw'), maker=rec.get('rest'), cum=round(new, 8))
+            if rec.get('sleeve') == 'harvest' and rec['final'] and not rec.get('hv_done'): rec['hv_done'] = True; self._hv_final(rec)
+        if rec.get('final') and not rec.get('life_final'):
+            rec['life_final'] = True; self._life(rec, 'final', status=rec.get('status'), filled=round(new, 8), avg=rec.get('avg'), fee=rec.get('fee'), note=str(rec.get('note') or o.get('reject') or '')[:160] or None)
+
+    def _maker_of(self, fr):
+        """Maker or taker from a fill's fee rate. 9.9.3: against the declared pair (below the middle of maker and taker = maker); with one
+        declared rate only, a live fill is unknown (None): 9.9.2 compared it with that same rate and called every fill maker."""
+        if fr is None: return None
+        fees = self.st.get('fees') or [.0025, .0025]; fm, ft = float(fees[0]), float(fees[-1])
+        if ft > fm + 1e-9: return bool(fr < (fm + ft) / 2)
+        if self.safe('fee_pair_known', True) and self.st.get('mode') == 'live' and not self.st.get('fees_known'): return None
+        return bool(fr <= fm + .0001)
+
+    def _late_fee(self, rec, fee):
+        """9.9.3 (K9): a fee the exchange reports a poll after the executed amount (9.9.2 moved fee_seen on and never booked it): into the harvest
+        lot's cost or its sale, the cost record of the order, the journal (kind 'fee') and the flow check."""
+        s = rec.get('sleeve'); rec['fee_late'] = round(float(rec.get('fee_late') or 0.) + fee, 8)
+        if s == 'harvest':
+            if not rec.get('hv_done'): rec['hv_fee'] = rec.get('hv_fee', 0.) + fee
+            else:
+                R = (self.st.get('harvest') or {}).get('real')
+                if R:
+                    L = HV.Ladder(state=R); L.cash -= fee
+                    if rec['side'] == 'buy':
+                        lot = next((l for l in L.lots if l['id'] == rec.get('hv_lot_made')), None)
+                        if lot is not None: lot['amt'] += fee
+                    else:
+                        c_ = next((c for c in reversed(L.closed) if c.get('id') == rec.get('hv_lot')), None)
+                        if c_ is not None:
+                            c_['usd'] = round(float(c_.get('usd') or 0.) - fee, 6)
+                            if c_.get('amt'): c_['pnl'] = (float(c_['amt']) + c_['usd']) / float(c_['amt']) - 1
+                    R.update(L.dump())
+        for c in reversed(self.st.get('costs') or []):
+            if c.get('cid') == rec['cid']:
+                c['fee'] = round(float(c.get('fee') or 0.) + fee, 6); n_ = float(c.get('qty') or 0.) * float(c.get('px') or 0.)
+                if n_ > 0: c['fee_rate'] = round(c['fee'] / n_, 6); c['maker'] = self._maker_of(c['fee'] / n_)
+                break
+        if self.st.get('mode') == 'live': self.st.setdefault('flow_fills', []).append((-fee, 0., rec.get('cid'), 0.))
+        self._journal(kind='fee', sleeve=s, side=rec['side'], qty=0, price='', usd='', fee=round(fee, 6), cid=rec['cid'], cycle=rec.get('cycle') or '', note='עמלה שדווחה אחרי המילוי')
+
+    def _jr_take(self, rec, delta):
+        """V0.11 (S0-01, safety.wal_place): the part of this new fill to write to journal.csv and orders_life.jsonl (None = all of it, as V0.10).
+        An order sent by an earlier run can have fills that run wrote to those files but never saved in the books: it stopped before the end of
+        its step (the books were written before the send, with nothing filled), or the books came from an older copy (state_gens). The fill
+        is booked again now (the books need it) but not written a second time (stats() and the cost report read the journal)."""
+        if not self.safe('wal_place', True) or not (rec.get('cid') in (getattr(self, '_boot_cids', None) or ()) or rec.get('recovered')): return None
+        J = self.__dict__.get('_jr_cred')
+        if J is None:
+            J = self._jr_cred = {}; bf_ = getattr(self, '_boot_filled', None) or {}
+            for c_, q_ in self._jr_sums().items(): J[c_] = q_ - float(bf_.get(c_) or 0.)
+        cid = rec.get('cid'); cr = float(J.get(cid) or 0.)
+        if cr <= 1e-12: return None
+        sk = min(delta, cr); J[cid] = cr - sk; left = delta - sk
+        return left if left > max(1e-12, .01 * delta) else 0.
+
+    def _jr_sums(self):
+        """V0.11: the BTC of the 'fill' rows of each order id in the last 4 MB of journal.csv"""
+        out = {}; p = f'{self.dir}/journal.csv'
+        try:
+            with open(p, encoding='utf-8', newline='') as f_: cols = next(csv.reader([f_.readline()]))
+            ic, ik, iq = cols.index('cid'), cols.index('kind'), cols.index('qty'); sz = os.path.getsize(p)
+            with open(p, 'rb') as f_:
+                if sz > 4_000_000: f_.seek(sz - 4_000_000)
+                f_.readline(); data = f_.read().decode('utf-8', 'replace')
+            for row in csv.reader(data.splitlines()):
+                if len(row) > max(ic, ik, iq) and row[ik] == 'fill' and row[ic]:
+                    try: out[row[ic]] = out.get(row[ic], 0.) + abs(float(row[iq] or 0.))
+                    except ValueError: pass
+        except Exception: pass
+        return out
+
+    def _apply_fill(self, rec, delta, px, fee=0., jq=None):
+        s = rec['sleeve']; sign = 1 if rec['side'] == 'buy' else -1
+        if s == 'core': self.st['core']['btc'] = max(self.st['core']['btc'] + sign * delta, 0.)
+        elif s == 'test' and rec.get('verify') and self.safe('verify_books', True):
+            # V0.11 (S0-01, safety.verify_books): a fill of the execution check's test orders is the core's (if the sell-back fails, the core holds
+            # the BTC and trades it to its target; V0.10 left it outside every book: orphan BTC and a balance mismatch)
+            self.st['core']['btc'] = max(self.st['core']['btc'] + sign * delta, 0.); self.st['core']['pending'] = True
+        elif s in ('bid', 'swing'): self.st[s]['lot'] = max(self.st[s].get('lot', 0.) + sign * delta, 0.)
+        elif s in ('manual', 'stale'):                   # 8.2.1: an old order of the bot that fills before its cancel lands counts like a manual one
+            if sign > 0:
+                self.st['manual']['lot'] += delta
+                # 9.9.18: bitcoin the user bought with the bot's own page ("manual order") is his decision and stays his: the core does not take it
+                if s == 'manual' and str(rec.get('cid') or '').startswith('blma'): self.st['manual']['keep'] = float(self.st['manual'].get('keep') or 0.) + delta
+            else:                                   # a manual sale takes the manual lot first, then the core
+                m = min(self.st['manual']['lot'], delta); self.st['manual']['lot'] -= m; self.st['core']['btc'] = max(self.st['core']['btc'] - (delta - m), 0.)
+                self.st['manual']['keep'] = min(float(self.st['manual'].get('keep') or 0.), self.st['manual']['lot'])
+        elif s == 'lab': self.st['lab']['lot'] = max(self.st['lab'].get('lot', 0.) + sign * delta, 0.)
+        elif s == 'harvest':                                              # 8.1: kept on the order until it is final; the lot is made or closed then
+            rec['hv_q'] = rec.get('hv_q', 0.) + delta; rec['hv_usd'] = rec.get('hv_usd', 0.) + delta * px; rec['hv_fee'] = rec.get('hv_fee', 0.) + fee
+        elif s == 'liq': pass
+        try:                                                             # 7.8: what each fill really cost against the price when it was sent
+            fr = fee / (delta * px) if delta * px > 0 else None; mk_ = self._maker_of(fr)
+            self.st['costs'] = (self.st['costs'] + [dict(t=round(self.clock()), sleeve=s, side=rec['side'], qty=round(delta, 8), px=round(px, 2), mid=rec.get('mid'), fee=round(fee, 6), fee_raw=rec.get('fee_raw'),
+                                                        fee_rate=None if fr is None else round(fr, 6), maker=mk_, post_only=bool(rec.get('post_only')), mode=self.st.get('mode'),
+                                                        cid=rec.get('cid'), arr=rec.get('arr'), cycle=rec.get('cycle'), rest=rec.get('rest'))])[-1000:]
+            if rec.get('post_only') and mk_ is not None: self.st['post_only']['maker' if mk_ else 'taker'] = self.st['post_only'].get('maker' if mk_ else 'taker', 0) + 1
+        except Exception: pass
+        self.st.setdefault('churn_fill', {})[s] = self.clock()                 # V0.02: a fill of this sleeve (the churn count needs none in the hour)
+        if self.st.get('mode') == 'live':                                # 9.9.3: known fills, for the deposit/withdrawal check
+            self.st.setdefault('flow_fills', []).append((-sign * delta * px - fee, sign * delta, rec.get('cid'), delta * px))      # V0.02: and which fill, of what value
+        ch = self.st['chases'].get(rec.get('chase') or '')
+        if ch: ch['filled'] = ch.get('filled', 0.) + delta; ch['filled_usd'] = ch.get('filled_usd', 0.) + delta * px
+        if jq is None: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(delta, 8), price=round(px, 2), usd=round(delta * px, 2), fee=round(fee, 4), cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
+        elif jq > 1e-12: self._journal(kind='fill', sleeve=s, side=rec['side'], qty=round(jq, 8), price=round(px, 2), usd=round(jq * px, 2), fee=round(fee * jq / delta, 4) if delta > 0 else 0., cid=rec['cid'], cycle=rec.get('cycle') or '', note=rec.get('note') or '')
+        self._event('fill', f"{SLEEVE_HE.get(s, s)}: {'קנייה' if sign > 0 else 'מכירה'} {delta:.6f} BTC ב-{px:,.1f}$", push=jq is None or jq > 1e-12)
+
+    def _cancel(self, rec, resend=False, why=None):
+        if rec.get('final') and not rec.get('lost'): return
+        if rec.get('cancel_req') and not resend: return
+        try:
+            self.venue.cancel(rec['cid']); first_ = not rec.get('cancel_req'); rec['cancel_req'] = True; rec['cancel_t'] = self.clock(); rec.pop('cancel_err', None)
+            if first_: self._life(rec, 'cancel_req', why=str(why or rec.get('cancel_why') or '')[:120] or None, age_s=round(self.clock() - float(rec.get('placed') or self.clock())))
+            if first_:
+                try: self._cancel_note(rec, why or rec.get('cancel_why') or ('פקודה שנעלמה ממעקב' if rec.get('lost') else 'ביטול'))
+                except Exception: pass
+            return True
+        except CX.CexError as e:
+            # 9.9.2: the failure is kept on the order, so the next step tries again (9.9.1 logged it once and forgot it)
+            if getattr(e, 'not_sent', False) and self.safe('cancel_notsent_nofail', True):
+                rec['cancel_err'] = str(e)[:160]; return False          # 9.9.3 batch C7: never sent (local rate budget): not a failure of the exchange, no backoff
+            rec['cancel_err'] = str(e)[:160]; rec['cancel_fails'] = int(rec.get('cancel_fails') or 0) + 1; rec['cancel_fail_t'] = self.clock()
+            # 9.9.3 batch C7: did the exchange answer (a refusal such as 'not found', HTTP < 500), or was there no answer (timeout, 5xx: an outage)
+            rec['cancel_answered'] = bool(e.definite() or (getattr(e, 'http', None) is not None and int(e.http) < 500))
+            if rec['cancel_fails'] in (1, 5, 20): self._event('error', f"ביטול נכשל ({rec['cancel_fails']} פעמים) {rec['cid']}: {e}", push=rec['cancel_fails'] > 1)
+            return False
+
+    def _cancel_note(self, rec, why):
+        """V0.02: one line per cancel sent (safety.cancel_log) in <account>/cancels.csv, with its reason and the order's age; and the churn
+        count (safety.churn_alert): a sleeve that cancelled 6 or more orders with nothing filled in the last hour, with no fill of its own
+        in that hour, gets a warning (the account keeps trading; it can be dismissed like every warning)."""
+        now = self.clock(); s = rec.get('sleeve') or '?'
+        if self.safe('cancel_log', True):
+            p = f'{self.dir}/cancels.csv'; new = not os.path.exists(p)
+            with open(p, 'a', encoding='utf-8', newline='') as f_:
+                w = csv.writer(f_)
+                if new: w.writerow(['t', 'sleeve', 'side', 'qty', 'price', 'filled', 'cid', 'age_s', 'why'])
+                w.writerow([time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now)), s, rec.get('side'), rec.get('qty'), rec.get('price'), rec.get('filled') or 0, rec.get('cid'),
+                            round(now - float(rec.get('placed') or now)), str(why)[:160]])
+        if not self.safe('churn_alert', True) or float(rec.get('filled') or 0.) > 0 or s in ('liq', 'test', 'manual', 'stale'): return
+        C = self.st.setdefault('churn', {}); L = [t for t in (C.get(s) or []) if now - t < 3600] + [now]; C[s] = L[-50:]
+        lf = float((self.st.get('churn_fill') or {}).get(s) or 0.)
+        if len(L) >= 6 and now - lf >= 3600:
+            txt = f'{SLEEVE_HE.get(s, s)}: {len(L)} פקודות בוטלו בשעה האחרונה בלי אף מילוי (קנייה-וביטול). הסיבות ב-cancels.csv'
+            self._warn('churn_' + s, txt); self._block('churn', txt, sleeve=s, side=rec.get('side') or '*')
+
+    def _cancel_targets(self):
+        keep_ext = self.safe('keep_external', True)
+        return [r for r in self.st['orders'].values() if (not r.get('final') or (r.get('lost') and self.safe('lost_watch', True))) and not (keep_ext and r.get('external'))]
+
+    def _cancel_all_bot(self, why, resend=False, keep=None):
+        if self.venue is None: return
+        recs = [r for r in self._cancel_targets() if not (keep and keep(r))]; ok = 0
+        for rec in recs:
+            if rec.get('lost') and self.safe('lost_cancel_backoff', True) and resend and not self._lost_due(rec): ok += not rec.get('cancel_err'); continue
+            if self._cancel(rec, resend=resend) or (rec.get('cancel_req') and not rec.get('cancel_err')): ok += 1
+            if rec.get('lost'): rec['lost_cancels'] = int(rec.get('lost_cancels') or 0) + 1; rec['cancel_t'] = self.clock()
+        if any(c_.get('sleeve') == 'core' for c_ in self.st['chases'].values()) and self.safe('core_retry', True):
+            self.st['core']['pending'] = True        # 9.9.8: the core's move is asked again when trading goes on (9.9.7: lost until the next daily decision)
+        self._chases_gone(why or 'ביטול'); self.st['chases'] = {}
+        if not self.safe('cancel_verify', True):
+            if why: self._event('cancel', f'כל הפקודות של הבוט בוטלו: {why}')
+            return
+        bad = len(recs) - ok
+        self.st['cancel_all'] = dict(t=self.clock(), why=why, n=len(recs), confirmed=False) if recs else None
+        if why: self._event('cancel', (f'נשלחו בקשות ביטול ל-{ok} פקודות של הבוט ({why}); הבוט יאשר מול הבורסה' if recs else f'אין פקודות פתוחות של הבוט ({why})')
+                            + (f'. {bad} בקשות נכשלו, הבוט ינסה שוב בכל צעד' if bad else ''), push=bool(bad))
+
+    def _enforce_cancels(self):
+        """9.9.2: while a blocking halt is on, every order of the bot that is not final gets its cancel again until the exchange shows it
+        final: after a failed cancel at once, after a sent one that is still open after 60 seconds. Reports once when all are confirmed."""
+        if not self.safe('cancel_verify', True) or self.venue is None: return
+        if not any(h['kind'] in HALT_BLOCK for h in self._hard()): return
+        left = self._cancel_targets(); bo = self.safe('lost_cancel_backoff', True)
+        for rec in left:
+            if rec.get('lost') and bo:
+                # 9.9.3 (Z10): an order the exchange does not show answers its cancel with an error, so 9.9.2 sent one every step (12 a minute for
+                # 24 hours). Now: after 1, 2, 4 ... up to 60 minutes
+                if self._lost_due(rec): self._cancel(rec, resend=True); rec['lost_cancels'] = int(rec.get('lost_cancels') or 0) + 1; rec['cancel_t'] = self.clock()
+                continue
+            if rec.get('cancel_err') and bo and int(rec.get('cancel_fails') or 0) >= 6:
+                # 9.9.3: after 6 failures in a row (a minute of steps) the retries slow down: 1, 2, 4 ... up to 10 minutes apart
+                # 9.9.3 batch C7 (review): at most halt_cancel_max_gap_s (30 s) apart, so after an outage of the cancel endpoint the halted
+                # account's resting order is cancelled within seconds of the exchange answering again (before C7: up to 10 minutes later)
+                # (only for failures without an answer; an order the exchange answers 'not found' for keeps the slow backoff, Z10)
+                gap_ = min(600., 60. * 2 ** (int(rec['cancel_fails']) - 6)); mg_ = float(self.safe('halt_cancel_max_gap_s', 30) or 0)
+                if mg_ > 0 and not rec.get('cancel_answered'): gap_ = min(gap_, mg_)
+                if self.clock() - float(rec.get('cancel_fail_t') or 0) >= gap_: self._cancel(rec, resend=True)
+                continue
+            if rec.get('cancel_err') or not rec.get('cancel_req') or self.clock() - float(rec.get('cancel_t') or 0) >= 60: self._cancel(rec, resend=True)
+        ca = self.st.get('cancel_all')
+        if ca and not ca.get('confirmed') and not [r for r in left if not r.get('lost')]:
+            lost_ = [r['cid'] for r in left if r.get('lost')]
+            if lost_ and bo:
+                # 9.9.3 (Z10): not 'confirmed' while an order lost from view is unresolved (9.9.2 announced it anyway)
+                if ca.get('lost_noted') != len(lost_):
+                    ca['lost_noted'] = len(lost_); self._event('cancel', f"הפקודות הגלויות של הבוט בוטלו, אבל {len(lost_)} פקודות נעלמו ממעקב ועדיין נבדקות מול הבורסה ({', '.join(lost_[:3])}). האישור יבוא כשיתבררו; בינתיים בדוק באתר.", push=True)
+            else:
+                ca['confirmed'] = True; self._event('cancel', f"כל הפקודות של הבוט בוטלו (אושר מול הבורסה, {ca.get('n')} פקודות): {ca.get('why')}", push=True)
+
+    def _lost_due(self, rec):
+        n = int(rec.get('lost_cancels') or 0); last = float(rec.get('cancel_t') or rec.get('lost_t') or 0)
+        return self.clock() - last >= min(3600., 60. * 2 ** max(n - 1, 0))
+
+    def _lost_wait(self, rec):
+        """V0.11 (S0-10, safety.lost_hold): a BUY declared lost (not found on the exchange for 120 s) whose outcome is still unknown, for
+        lost_hold_h hours from then. V0.10 treated 'not visible' as 'not working': the sleeve bought again at once, and when the first order
+        showed up filled both were booked (two buys for one decision). Sells are never held (an exit is never blocked)."""
+        if not rec or rec.get('side') != 'buy' or not (rec.get('lost') or rec.get('status') == 'lost') or not self.safe('lost_hold', True): return False
+        return self.clock() - float(rec.get('lost_t') or rec.get('placed') or 0.) < float(self.safe('lost_hold_h', 2.) or 0.) * 3600
+
+    def _lost_held(self, sleeve):
+        """V0.11 (S0-10): the BTC of this sleeve's lost buys still waiting. By sleeve, not by chase: a chase replaced meanwhile (a new daily target,
+        a halt that cleared the chases) must not send it again either."""
+        return sum(max(float(r.get('qty') or 0.) - float(r.get('filled') or 0.), 0.) for r in self.st['orders'].values() if r.get('sleeve') == sleeve and self._lost_wait(r))
+
+    def _late_fill(self, rec, f0):
+        """V0.11 (S0-10): a lost order of the core found filled later: the core trades back to its target (its books now hold the fill)"""
+        if self.safe('lost_hold', True) and rec.get('sleeve') == 'core' and float(rec.get('filled') or 0.) > f0 + 1e-12: self.st['core']['pending'] = True
+
+    def _late_keep(self, cid):
+        """V0.11 (S0-10): a lost order still looked up (lost, or late_watch within lost_watch_days) is kept in the books (not archived or deleted
+        after 3 days), so a fill that shows up late is booked."""
+        r = (self.st.get('orders') or {}).get(cid) or {}
+        if not (r.get('lost') or r.get('late_watch')) or not self.safe('lost_hold', True): return False
+        return self.clock() - float(r.get('lost_t') or r.get('placed') or 0.) <= float(self.safe('lost_watch_days', 7) or 0) * 86400
+
+    def _chases_gone(self, why):
+        """9.9.3 (N10): a chase that ends without filling all of it is recorded with what the unfilled part would have cost against the mid
+        when the chase began (positive = the price moved away, so not trading cost money)."""
+        for ch in list((self.st.get('chases') or {}).values()): self._chase_end(ch, why)
+
+    # ---------- 9.9.17: the waiting time of a limit, set by the execution study (the user's decision: automatic)
+    def _wait_h(self):
+        a = self.st.get('exec_auto') or {}
+        try: return float(a['hours']) if a.get('hours') is not None and self.safe('exec_auto', True) else float(self.cfg['chase_max_hours'])
+        except Exception: return float(self.cfg['chase_max_hours'])
+
+    def set_exec_auto(self, hours, why, base_bp=None, fills=0):
+        """The execution study found a waiting time cheaper than the current one, significantly, on events it had not seen."""
+        with self.lock:
+            h = min(24., max(0., float(hours))); old = self._wait_h()
+            if abs(h - old) < 1e-9: return dict(ok=True, same=True)
+            self.st['exec_auto'] = dict(hours=h, was=float(self.cfg['chase_max_hours']), since=self.clock(), why=str(why)[:200], base_bp=base_bp, fills0=int(fills))
+            self._event('mode', f'זמן ההמתנה של לימיט שונה לבד מ-{old:g} ל-{h:g} שעות: {why}', push=True); self.save(); return dict(ok=True, hours=h, was=old)
+
+    def clear_exec_auto(self, why='ביטלת'):
+        with self.lock:
+            a = self.st.pop('exec_auto', None)
+            if a: self._event('mode', f"זמן ההמתנה של לימיט חזר ל-{float(self.cfg['chase_max_hours']):g} שעות: {why}", push=True); self.save()
+            return dict(ok=True, was=a)
+
+    def find_margin_key(self):
+        """9.9.17 (the user's decision: no key by hand): when there is no margin key, the key the account already has is tried, read
+        only (getPositions), against the margin API. If it answers, it is kept as the margin key too. Nothing is opened or changed.
+        A key cannot be created from here: CEX.IO makes keys only on its site, for the account's owner."""
+        k = self.keys()
+        if k.get('margin_key') and k.get('margin_secret'): return dict(ok=True, found='כבר קיים', tried=False)
+        if not (k.get('key') and k.get('secret')): return dict(ok=False, tried=False, why='אין מפתחות בכלל')
+        try:
+            d = CX.CexMargin(k['key'], k['secret']).positions()
+            self.save_keys(margin_key=k['key'], margin_secret=k['secret'])
+            r = dict(ok=True, tried=True, found='המפתח הקיים של החשבון עובד גם מול ממשק המרג\'ין', raw=str(d)[:200])
+            self._event('mode', 'מרג\'ין: המפתח הקיים עובד גם מול ממשק המרג\'ין (קריאה בלבד נבדקה). נשמר כמפתח המרג\'ין; שום פוזיציה לא נפתחה.', push=True)
+        except Exception as e:
+            r = dict(ok=False, tried=True, why=str(e)[:160], todo='המפתח הקיים לא מורשה למרג\'ין. ב-CEX.IO: חשבון המרג\'ין, מפתח API חדש עם Read ו-Trade בלבד (בלי משיכה), ולהזין אותו בדף "כסף אמיתי". את זה הבוט לא יכול לעשות במקומך.')
+        r['t'] = time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock()))
+        with self.lock:
+            told = (self.st.get('margin_find') or {}).get('ok'); self.st['margin_find'] = r
+            if r['ok'] is False and told is None: self._event('warn', 'מרג\'ין: ' + r['todo'], push=True)
+            self.save()
+        return r
+
+    def _lo_cost(self, ch, mid):
+        """9.9.11: what waiting in limit-only mode cost on this chase since the moment the rest would have gone at once (positive = the
+        price moved away and waiting cost money; negative = waiting saved money). In dollars, on the part that was unfilled then."""
+        if not ch.get('lo_mid') or not mid: return None
+        return (1 if ch.get('side') == 'buy' else -1) * float(ch.get('lo_left') or 0.) * (float(mid) - float(ch['lo_mid']))
+
+    def limit_only_cost(self, q=None):
+        """9.9.11: dict(on, open: the chase waiting now past the 4 hours, total: every such chase that ended)."""
+        mid = (q or self.last_quote or {}).get('mid'); tot = self.st.get('lo_cost') or {}; op = None
+        for ch in (self.st.get('chases') or {}).values():
+            c_ = self._lo_cost(ch, mid)
+            if c_ is not None:
+                op = dict(sleeve=ch.get('sleeve'), side=ch.get('side'), hours=round((self.clock() - float(ch['lo_t'])) / 3600, 1), usd=round(c_, 4),
+                          moved_pct=round((float(mid) / float(ch['lo_mid']) - 1) * 100, 2), left_usd=round(float(ch.get('lo_left') or 0.) * float(mid), 2)); break
+        return dict(on=bool(self.st.get('limit_only')), open=op, total=dict(n=int(tot.get('n') or 0), usd=round(float(tot.get('usd') or 0.), 4)))
+
+    def _chase_end(self, ch, why):
+        try:
+            c_ = self._lo_cost(ch, (self.last_quote or {}).get('mid'))
+            if c_ is not None and not ch.get('lo_done'):
+                ch['lo_done'] = True; T = self.st.setdefault('lo_cost', dict(n=0, usd=0.)); T['n'] = int(T.get('n') or 0) + 1; T['usd'] = round(float(T.get('usd') or 0.) + c_, 4)
+        except Exception: pass
+        try:
+            left = float(ch.get('qty') or 0.) - float(ch.get('filled') or 0.); m0 = ch.get('mid0'); m1 = (self.last_quote or {}).get('mid')
+            if left <= 1e-10 or not m0 or not m1: return
+            sg = 1 if ch.get('side') == 'buy' else -1; miss = sg * left * (float(m1) - float(m0))
+            row = dict(t=round(self.clock()), sleeve=ch.get('sleeve'), side=ch.get('side'), qty=round(ch.get('qty') or 0., 8), filled=round(ch.get('filled') or 0., 8), left=round(left, 8),
+                       mid0=round(float(m0), 2), mid1=round(float(m1), 2), missed_usd=round(miss, 4), why=str(why)[:60], mode=self.st.get('mode'), cycle=ch.get('cycle'))
+            self.st['chase_log'] = ((self.st.get('chase_log') or []) + [row])[-300:]
+            self._journal(kind='chase_end', sleeve=ch.get('sleeve'), side=ch.get('side'), qty=round(left, 8), price=round(float(m1), 2), usd=round(miss, 4), cid=ch.get('cid') or '',
+                          cycle=ch.get('cycle') or '', note=f"arr={float(m0):.2f} {str(why)[:60]}")
+        except Exception: pass
+
+    # ---------- the loop
+    def run(self):
+        while not self.stop:
+            t0 = time.time()
+            try: self.step()
+            except Exception: self.log('live step', traceback.format_exc()[-600:])
+            time.sleep(max(1., float(self.cfg['poll_sec']) - (time.time() - t0)))
+
+    def step(self):
+        with self.lock:
+            if self.st['mode'] == 'off' or self.venue is None: self._block('acct_off' if self.st['mode'] == 'off' else 'acct_no_keys', every=86400.); self._publish(None); return
+            if self.halt_mode() == 'warn' and any(self._warn_conv(h) for h in self.st['halts']): self._halts_to_warnings(); self.save()      # 9.9.15 (V0.11 S0-11: a twin stays an entry block)
+            if self.halt_mode() == 'entry' and any(h.get('kind') in HALT_AUTO and not h.get('entry_only') for h in self.st['halts']):      # V0.06: a stop kept from 'stop' mode becomes an entry-only block
+                for h in self.st['halts']:
+                    if h.get('kind') in HALT_AUTO: h['entry_only'] = True; h['last'] = self.clock()
+                self._halt_now = None; self.save()
+            if self.safe('prune_entry_halts', True) and self._prune_entry_halts(): self.save()     # V0.11 (S0-02)
+            v = self.venue
+            try: q = v.quote(); self.last_quote = q
+            except Exception as e:
+                self._api_fail(e); self._publish(None); return
+            # 9.9.6 (safety.sync_gate): a step whose read of the exchange's orders failed sends no new buy (exits go on); the next step
+            # that reads them again lifts it. 9.9.5 ran every part of the account on the books of the step before.
+            self._sync_fail = False
+            try: self._sync(); self._scan_external(); self._sync_ok = not self._sync_fail
+            except Exception as e: self._api_fail(e); self._sync_ok = False
+            if self._sync_ok and not getattr(self, '_booted', True):
+                self._booted = True                       # V0.11 (S0-01): once per process, after the first sync that read every order
+                if self.safe('wal_place', True) and isinstance(v, RealVenue) and not isinstance(v, SimVenue):
+                    try: self._boot_relink()
+                    except Exception: self.log('live relink', traceback.format_exc()[-400:])
+            if self._sync_ok: self._gate_since = None; self.st.pop('_gate_noted', None)
+            elif self.safe('sync_gate', True):
+                self._gate_since = getattr(self, '_gate_since', None) or self.clock()
+                if self.clock() - self._gate_since > 600 and not self.st.get('_gate_noted'):
+                    self.st['_gate_noted'] = True; self._event('warn', 'קניות חדשות עצורות כבר יותר מ-10 דקות: קריאת הפקודות מהבורסה נכשלת. יציאות ממשיכות. בדוק את החיבור ל-CEX.IO.', push=True)
+            try: self._enforce_cancels()
+            except Exception: self.log('live cancels', traceback.format_exc()[-400:])
+            if self.st.get('pending_mode'):
+                try:
+                    if self._pending_mode_step(): self._publish(None); return
+                except Exception: self.log('live pending mode', traceback.format_exc()[-400:])
+            # 7.1: balances are read again after any fill (also fills that happened between steps), so the books are never compared with an old balance
+            if self._need_bal or self.clock() - self._bal_t >= 30 or self.last_bal is None:
+                try: self.last_bal = v.balances(); self._bal_t = self.clock(); self._need_bal = False
+                except Exception as e: self._api_fail(e)
+            if self.safe('flow_known_fills', True):
+                # 9.9.3: deposits and withdrawals are found before the guards, so the expectation floor never takes a withdrawal for a loss
+                try: self._flows_check(q, self.last_bal)
+                except Exception: self.log('live flows', traceback.format_exc()[-400:])
+            self._guards(q)
+            try: self._kill_check()
+            except Exception: self.log('live kill switch', traceback.format_exc()[-300:])
+            if self.st.get('liq_pending'):
+                try: self._liq_followup(q)
+                except Exception as e: self._api_fail(e) if isinstance(e, CX.CexError) else self.log('live liq', traceback.format_exc()[-400:])
+            self._hv_lo = min(getattr(self, '_hv_lo', None) or q['ask'], q['ask']); self._hv_hi = max(getattr(self, '_hv_hi', None) or q['bid'], q['bid'])
+            try: self._harvest(q)
+            except CX.CexError as e: self._api_fail(e)
+            except Exception: self.log('live harvest', traceback.format_exc()[-600:])
+            self._hv_lo = self._hv_hi = None
+            if not any(h['kind'] in HALT_BLOCK for h in self._hard()):
+                for name, fn in (('core', self._core), ('bid', self._bid), ('swing', self._swing), ('lab', self._lab)):
+                    if self.cfg['sleeves'].get(name, True):
+                        try: fn(q)
+                        except CX.CexError as e: self._api_fail(e)
+                        except Exception: self.log('live ' + name, traceback.format_exc()[-500:])
+                try: self._chases(q)
+                except CX.CexError as e: self._api_fail(e)
+                except Exception: self.log('live chases', traceback.format_exc()[-500:])
+            else: self._block('halt_' + str(next(h['kind'] for h in self._hard() if h['kind'] in HALT_BLOCK)), 'עצירה: ' + ' · '.join(str(h.get('reason') or h['kind']) for h in self._hard())[:200])
+            if isinstance(v, RealVenue): self.st['gtd'] = dict(mode=v.api.expire_mode, ok=v.gtd)
+            try:
+                if self.st['mode'] == 'live' and not self.st.get('flows_v80'): self.reconstruct_flows()
+                if not self.safe('flow_known_fills', True): self._flows_check(q, self.last_bal)
+                self._holds_check(self.last_bal)
+                if self.st['mode'] == 'live': self.exchange_history()
+            except Exception: self.log('live flows/holds', traceback.format_exc()[-400:])
+            if self.st['mode'] == 'live' and isinstance(v, RealVenue) and self.safe('fee_daily', True):
+                try: self._fee_daily(v)
+                except Exception: self.log('live fee daily', traceback.format_exc()[-300:])
+            self._short(q); self._equity_log(q); self._publish(q); self.save()
+
+    def set_safety(self, key, value, reason=''):
+        """V0.06 (the safety page): one switch of cfg['safety'] set by the user. Turning a safety switch off needs a reason; every change is
+        kept with its reason and time (state: safety_set) and outlives a restart."""
+        known = set((DEF.get('safety') or {}).keys()) | set(V006_SAFE)
+        if key not in known: return dict(ok=False, error='מתג לא מוכר')
+        cur = self.safe(key, (DEF.get('safety') or {}).get(key, V006_SAFE.get(key, (None,))[0]))
+        if isinstance(cur, bool) or isinstance(value, bool): value = bool(value)
+        if cur is True and value is False and len(str(reason or '').strip()) < 4: return dict(ok=False, error='כיבוי מתג בטיחות דורש סיבה (לפחות כמה מילים)')
+        with self.lock:
+            self.cfg.setdefault('safety', {})[key] = value
+            self.st.setdefault('safety_set', {})[key] = dict(v=value, was=cur, reason=str(reason or '')[:200], t=time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.clock())))
+            self._event('safety', f"מתג בטיחות {key}: {cur} → {value}" + (f" (סיבה: {str(reason)[:120]})" if reason else ''), push=value is False and cur is True); self.save()
+        return dict(ok=True, key=key, value=value, was=cur)
+
+    def _life(self, rec, ev, **kw):
+        """V0.06 (safety.orders_life, the research: an order's whole life is the raw material of every cost and markout study): one line per
+        event of each order of the bot in <account>/orders_life.jsonl: sent (with the book at the decision: bid, ask, spread, the Bitstamp
+        price the engine gave, the time the exchange took to answer), fill (each piece: amount, price, fee, every raw fee field, maker or taker),
+        cancel request (why, age) and final (status, filled, average, fee). The value in shekels for tax is added when the engine knows the rate
+        (plan field 'usd_ils'). A record only: a failure here changes nothing."""
+        try:
+            if not self.safe('orders_life', True): return
+            now = float(self.clock()); q = self.last_quote or {}
+            r = dict(t=round(now, 3), ts=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now)), ev=ev, cid=rec.get('cid'), sleeve=rec.get('sleeve'), side=rec.get('side'),
+                     qty=rec.get('qty'), price=rec.get('price'), mode=self.st.get('mode'), cycle=rec.get('cycle'))
+            if ev == 'sent':
+                bid, ask = _f(q.get('bid')), _f(q.get('ask'))
+                pl_ = getattr(self, 'px_live', None) or (None, None)
+                r.update(bid=bid, ask=ask, spread_bps=round((ask - bid) / ((ask + bid) / 2) * 1e4, 2) if bid and ask else None, mid=q.get('mid'), quote_age_s=round(now - float(q.get('t') or now), 1),
+                         bitstamp=_f(pl_[0]) if pl_ and pl_[0] else None, bitstamp_age_s=round(now - float(pl_[1]), 1) if pl_ and pl_[1] else None,
+                         binance=_f(((self.plan or {}).get('ref') or {}).get('binance')), arr=rec.get('arr'))
+                ils = _f((self.plan or {}).get('usd_ils'))
+                if ils and rec.get('price') and rec.get('qty'): r['ils'] = round(float(rec['price']) * float(rec['qty']) * ils, 2)
+            r.update({k: v for k, v in kw.items() if v is not None})
+            d = self.dir; os.makedirs(d, exist_ok=True)
+            with open(f'{d}/orders_life.jsonl', 'a', encoding='utf-8') as f_: f_.write(json.dumps(r, ensure_ascii=False, default=str) + '\n')
+        except Exception: pass
+
+    def _kill_check(self):
+        """V0.06 (safety.kill_switch, the research's automatic stop): activity no plan of this bot makes (more than 12 orders of the bot in an
+        hour, or 5 refusals in 30 minutes) blocks new buys for 30 minutes and sends a message; sells and exits go on. The price far from
+        Bitstamp and a balance that does not match the books have their own guards (pause 'price', the balance check)."""
+        if not self.safe('kill_switch', True) or self.st.get('mode') != 'live': return
+        now = float(self.clock()); O = self.st.get('orders') or {}
+        placed = [r for r in O.values() if not r.get('external') and now - float(r.get('placed') or 0) <= 3600]
+        rej = [r for r in placed if r.get('status') == 'rejected' and now - float(r.get('placed') or 0) <= 1800]
+        n_h, n_r = int(self.safe('kill_orders_h', 12)), int(self.safe('kill_rejects_30m', 5)); why = None
+        if len(placed) > n_h: why = f'{len(placed)} פקודות של הבוט בשעה האחרונה (התקרה {n_h})'
+        elif len(rej) >= n_r: why = f'{len(rej)} פקודות נדחו ב-30 הדקות האחרונות (הסף {n_r})'
+        h_ = next((h for h in self.st['halts'] if h['kind'] == 'kill'), None)
+        if why is None:
+            if h_ and now - float(h_.get('last') or h_['t']) > ENTRY_HALT_S: self.st['halts'] = [h for h in self.st['halts'] if h is not h_]; self._event('resume', 'מתג העצירה האוטומטי: הפעילות חזרה לרגיל, הקניות חוזרות')
+            return
+        if h_: h_['last'] = now; return
+        self.st['halts'].append(dict(kind='kill', reason='מתג עצירה אוטומטי: ' + why, t=now, last=now, entry_only=True))
+        self._cancel_all_bot('מתג עצירה אוטומטי', keep=lambda r: r.get('side') == 'sell')
+        self._event('halt', f'מתג עצירה אוטומטי: {why}. קניות חדשות חסומות ל-30 דקות; מכירות ויציאות ממשיכות', push=True, code='kill_switch')
+
+    def _fee_daily(self, v):
+        """V0.06: the account's fee as the exchange states it, read once a UTC day and kept (60 days). The 0% maker fee measured from fills
+        may come from a promotional fee balance; a change in the stated fee is told at once (the paper and the costs follow the measured fee)."""
+        day = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); fd = self.st.setdefault('fee_daily', [])
+        if fd and fd[-1].get('day') == day: return
+        if not hasattr(v.api, 'prv'): return
+        d = v.api.prv('get_my_current_fee', {'pairs': [PAIR]}) or {}
+        x = ((d.get('tradingFee') or {}).get(PAIR)) or {}
+        raw = {k: x.get(k) for k in x} if isinstance(x, dict) else {'value': str(x)[:80]}
+        extra = {k: d.get(k) for k in d if k != 'tradingFee' and ('fee' in str(k).lower() or 'balance' in str(k).lower())}
+        row = dict(day=day, raw=raw, extra=extra or None, percent=_f(raw.get('percent')))
+        prev = next((r for r in reversed(fd) if r.get('percent') is not None), None)
+        fd.append(row); del fd[:-60]
+        if prev is not None and row['percent'] is not None and abs(row['percent'] - prev['percent']) > 1e-9:
+            self._event('warn', f"העמלה שהבורסה מצהירה עליה השתנתה: {prev['percent']}% → {row['percent']}%. העלות הנמדדת מהמילויים ממשיכה לקבוע; בדוק את דף העלויות", push=True, code='fee_changed')
+
+    def _pending_mode_step(self):
+        """9.9.3 (Z9): a mode change that waits for the exchange to confirm the cancels. Returns True when the mode was changed."""
+        pm = self.st['pending_mode']
+        try: still = [o['cid'] for o in self.venue.open_orders() if o.get('cid') in self.st['orders'] and not (self.st['orders'][o['cid']].get('external') and self.safe('keep_external', True))]
+        except Exception: return False
+        if still: return False
+        r = self._switch_mode(pm['mode'], self.st['mode'], pm.get('usd'), pm.get('prev'))
+        if r.get('ok'): return True
+        self.st['pending_mode'] = pm; self._event('warn', f"החלפת המצב לא הושלמה: {r.get('error')}"); return False
+
+    def _api_fail(self, e):
+        h = self.venue.health() if self.venue else {}
+        if (h.get('consecutive_fails') or 0) >= 8 and 'api' not in self.st['pauses']:
+            self.st['pauses']['api'] = f'הבורסה לא עונה ({e})'; self._event('pause', f'השהיה: הבורסה לא עונה ({e})', push=True, code='pause_api')
+
+    def _sync(self):
+        open_ = {o['cid']: o for o in self.venue.open_orders() if o.get('cid')}
+        mine = self.st['orders']; unknown = [c for c in open_ if c not in mine]
+        if unknown:
+            if self.cfg.get('adopt_external', True):
+                for c in unknown: self._adopt(open_[c])
+            else: self.halt('unknown', f'נמצאו {len(unknown)} פקודות פתוחות שהבוט לא שלח ({", ".join(unknown[:3])})')
+        for cid, rec in mine.items():
+            if rec.get('final') and rec.get('status') == 'rejected' and cid in open_: rec['final'] = False; self._event('warn', f'פקודה {cid} נרשמה כדחויה אבל פתוחה בבורסה; הבוט עוקב אחריה')
+            if rec.get('lost') and cid in open_:            # 9.9.2: a 'lost' order that shows up open again is tracked (and cancelled if a halt is on)
+                rec.update(final=False, lost=False, status='open'); self._event('warn', f'פקודה {cid} שנרשמה כאבודה נמצאה פתוחה בבורסה; הבוט עוקב אחריה', push=True)
+            if rec.get('lost') and self.safe('lost_watch', True):
+                if self.clock() - float(rec.get('lost_check') or 0) >= 60:
+                    rec['lost_check'] = self.clock(); o_, g_ = self._order_lookup(cid, rec)
+                    if g_ is None: continue                                 # 9.9.6: the lookup failed this step; nothing is decided on this order
+                    if o_ is not None:
+                        f0_ = float(rec.get('filled') or 0.)
+                        rec['lost'] = False; self._update(rec, o_); self._event('warn', f"פקודה {cid} שנרשמה כאבודה נמצאה בבורסה ({o_.get('status')}); הספרים עודכנו", push=True)
+                        self._late_fill(rec, f0_)
+                        if not rec.get('final') and any(h['kind'] in HALT_BLOCK for h in self._hard()): self._cancel(rec, resend=True)
+                    elif self.clock() - float(rec.get('lost_t') or rec['placed']) > 86400:
+                        rec['lost'] = False
+                        lw_ = self.safe('lost_hold', True) and float(self.safe('lost_watch_days', 7) or 0) > 1       # V0.11 (S0-10): looked up once an hour until lost_watch_days
+                        if lw_: rec['late_watch'] = True
+                        if self.safe('lost_cancel_backoff', True): self._event('warn', f'פקודה {cid} לא נמצאה בבורסה 24 שעות; הבוט מפסיק לחפש אותה. בדוק באתר שאינה פתוחה.'
+                                                                              + (f" (הבוט עוד בודק אותה פעם בשעה עד {float(self.safe('lost_watch_days', 7)):g} ימים; מילוי מאוחר יירשם)" if lw_ else ''), push=True)
+                continue
+            if rec.get('late_watch'):
+                # V0.11 (S0-10, safety.lost_hold): an order not found for 24 hours is still looked up once an hour until lost_watch_days (V0.10 stopped
+                # at 24 hours, and a fill that showed up later was never booked: BTC the books did not know). Found: booked like any fill.
+                if not self.safe('lost_hold', True) or self.clock() - float(rec.get('lost_t') or rec['placed']) > float(self.safe('lost_watch_days', 7) or 0) * 86400: rec['late_watch'] = False
+                elif self.clock() - float(rec.get('lost_check') or 0) >= 3600:
+                    rec['lost_check'] = self.clock(); o_, g_ = self._order_lookup(cid, rec)
+                    if o_ is not None:
+                        f0_ = float(rec.get('filled') or 0.); rec['late_watch'] = False; self._update(rec, o_)
+                        self._event('warn', f"פקודה {cid} שלא נמצאה בבורסה יותר מיום נמצאה ({o_.get('status')}, בוצעו {float(rec.get('filled') or 0):.8f} BTC); הספרים עודכנו", push=True)
+                        self._late_fill(rec, f0_)
+                        if not rec.get('final') and any(h['kind'] in HALT_BLOCK for h in self._hard()): self._cancel(rec, resend=True)
+                if rec.get('final'): continue
+            if rec.get('final'):
+                if (self.safe('late_fee', True) and float(rec.get('filled') or 0) > 0 and not float(rec.get('fee_seen') or 0) and int(rec.get('fee_polls') or 0) < 3
+                        and self.clock() - float(rec.get('fee_poll_t') or rec.get('filled_at') or rec['placed']) >= 30 and self.clock() - float(rec['placed']) < 86400):
+                    # 9.9.3: a filled order that shows no fee yet is read again (up to 3 times), so a fee the exchange reports late is still booked
+                    rec['fee_polls'] = int(rec.get('fee_polls') or 0) + 1; rec['fee_poll_t'] = self.clock()
+                    o_, g_ = self._order_lookup(cid, rec)
+                    if o_ is not None: self._update(rec, o_)
+                continue
+            if cid in open_:
+                self._update(rec, open_[cid])
+                if rec.get('expire_at') and not rec.get('final') and not rec.get('cancel_req') and self.clock() >= rec['expire_at'] + 20:
+                    rec['note'] = 'פג תוקף: בוטלה על ידי הבוט'; self._cancel(rec, why='פג תוקף')          # 7.2: the bot enforces the expiry itself (GTC fallback, or an exchange that expires late)
+                continue
+            o, g_ = self._order_lookup(cid, rec)
+            if g_ is None: continue                                         # 9.9.6: the lookup failed this step; the other orders still sync
+            if o is None:
+                if (rec['status'] in ('sent', 'unknown') and self.clock() - rec['placed'] > 120) or self.clock() - rec['placed'] > 900:
+                    rec.update(status='lost', final=True); self._event('warn', f'פקודה {cid} לא נמצאה בבורסה; ההתאמה ליתרה תבדוק אם בוצעה', push=True)
+                    if self.safe('lost_watch', True):
+                        # 9.9.2: cancel it by its id (if it is open but hidden from the queries, it dies, so the sleeve's next order is no duplicate)
+                        rec.update(lost=True, lost_t=self.clock(), lost_check=self.clock()); self._cancel(rec, resend=True)
+                continue
+            was_req = rec.get('cancel_req'); self._update(rec, o)
+            early = rec['status'] == 'expired' and rec.get('expire_at') and self.clock() < rec['expire_at'] - 300
+            if rec['final'] and not was_req and rec['sleeve'] in ('bid', 'swing') and (rec['status'] == 'cancelled' or early):
+                rec['exchange_cancel'] = True
+                if early and hasattr(self.venue, 'gtd'): self.venue.gtd = False
+                self._event('warn', f'הבורסה {"סגרה מוקדם" if early else "ביטלה"} פקודה של {SLEEVE_HE[rec["sleeve"]]}' + ('. הבוט יציב אותה מחדש עד סוף החלון.' if rec['sleeve'] == 'bid' and rec['side'] == 'buy' else '.'))
+        for c in [c for c, r in mine.items() if r.get('final') and self.clock() - r['placed'] > 3 * 86400 and not self._referenced(c)]: del mine[c]
+
+    def _order_lookup(self, cid, rec):
+        """9.9.6 (safety.sync_isolate): one order's lookup. A failure is counted on that order and the others keep syncing; the step still
+        counts as not confirmed (no new buy). After 30 failures in a row (about 5 minutes) the order is handled as not found (the 'lost' path:
+        cancelled by its id and watched for 24 hours), so one lookup that always fails cannot block the buys for good. 9.9.5: the exception
+        left the whole sync and the orders after it in the books were not synced. Returns (order or None, found: True/False, None = failed now)."""
+        try:
+            o = self.venue.order(cid, **self._lookup(rec)); rec.pop('lookup_fails', None); return o, o is not None
+        except Exception as e:
+            if not self.safe('sync_isolate', True): raise
+            rec['lookup_fails'] = int(rec.get('lookup_fails') or 0) + 1; rec['lookup_err'] = str(e)[:160]
+            if rec['lookup_fails'] >= 30: return None, False                # decided as not found: it does not keep the buys blocked
+            self._sync_fail = True; return None, None
+
+    def _lookup(self, rec):
+        """9.9.3 (K11): the archive window for one order: from when the bot sent it, or, for an order adopted from the website, open before the
+        start or relinked after a restart (the bot's 'placed' is when it first saw it), from 7 days before it was first seen; and never later
+        than the exchange's own create time when known. Off (safety.lookup_window): 9.9.2's window from 'placed'."""
+        if not self.safe('lookup_window', True): return dict(since=rec['placed'])
+        since = float(rec['placed'])
+        if rec.get('adopted') or rec.get('external'): since = float(rec.get('first_seen') or rec['placed']) - 7 * 86400
+        return dict(since=since, created=rec['created']) if rec.get('created') else dict(since=since)
+
+    def _boot_relink(self):
+        """V0.11 (S0-01, safety.wal_place): once after a start. The books are written before each order is sent, but its sleeve points to it only
+        after the exchange answers; a crash in between leaves an order the books know that no sleeve points to, and the sleeve would send another
+        (two harvest buys, two range buys). The first sync has already looked every order up by its id, so what is still open here is linked back
+        to its sleeve where the order itself says where it belongs (the chase it was sent for, the harvest lot it sells, the harvest buy's level,
+        the range buy's window, the swing's target or stop), and cancelled otherwise (its sleeve places it again; a fill before the cancel is
+        booked as usual). The page's manual orders, the emergency sale, test orders and orders of the website are never touched."""
+        h = self.st.get('harvest') or {}; R = h.get('real') or {}; done_ = []; gone_ = []
+        live_ = lambda c_: c_ and (self.st['orders'].get(c_) or {}).get('final') is False
+        for cid, rec in list(self.st['orders'].items()):
+            if rec.get('final') or rec.get('external') or rec.get('adopted') or rec.get('sleeve') in ('manual', 'liq', 'test', 'stale'): continue
+            if cid not in (getattr(self, '_boot_cids', None) or ()) or self._referenced(cid): continue          # only what the previous run left
+            s = rec.get('sleeve'); how = None; ch = self.st['chases'].get(rec.get('chase') or '')
+            if ch is not None:
+                if not live_(ch.get('cid')): ch['cid'] = cid; how = 'chase'
+            elif s == 'harvest' and R and rec.get('side') == 'sell' and rec.get('hv_lot') is not None:
+                L = HV.Ladder(state=R); lot = next((l for l in L.lots if l['id'] == rec['hv_lot']), None)
+                if lot is not None and not live_(lot.get('sell_cid')): lot['sell_cid'] = cid; R.update(L.dump()); how = 'harvest_sell'
+            elif s == 'harvest' and R and rec.get('side') == 'buy' and rec.get('hv_lv') is not None:
+                if not live_((h.get('buy') or {}).get('cid')): h['buy'] = dict(cid=cid, lv=rec['hv_lv'], price=rec.get('price'), qty=rec.get('qty'), t=rec.get('placed')); how = 'harvest_buy'
+            elif s == 'bid' and rec.get('side') == 'buy' and rec.get('bid_window') and self.st['bid'].get('state') == 'idle':
+                self.st['bid'].update(state='resting', cid=cid, level=rec.get('price'), window=rec['bid_window'], last_window=rec['bid_window'], hold_days=int(rec.get('bid_hold') or 2),
+                                      expire=float(rec.get('expire_at') or float(rec.get('placed') or self.clock()) + 86400)); how = 'bid'
+            elif s == 'swing' and rec.get('side') == 'sell' and self.st['swing'].get('state') == 'holding':
+                k_ = 'sl_cid' if (rec.get('type') == 'Stop Limit' or rec.get('stop')) else 'tp_cid'
+                if not live_(self.st['swing'].get(k_)): self.st['swing'][k_] = cid; how = 'swing'
+            if how: rec['relinked'] = how; done_.append(cid); self._life(rec, 'relink', how=how)
+            else: self._cancel(rec, why='אחרי הפעלה: פקודה של הריצה הקודמת שאף מסלול לא מצביע עליה'); gone_.append(cid)
+        if done_ or gone_:
+            self._event('fix', 'אחרי ההפעלה: ' + (f"{len(done_)} פקודות של הריצה הקודמת חוברו חזרה למסלול שלהן ({', '.join(done_[:3])})" if done_ else '')
+                        + ('; ' if done_ and gone_ else '') + (f"{len(gone_)} פקודות שאף מסלול לא מצביע עליהן בוטלו ({', '.join(gone_[:3])}); המסלול יציב אותן מחדש אם צריך" if gone_ else ''))
+        return dict(linked=done_, cancelled=gone_)
+
+    def _orphan_scan(self, arch):
+        """V0.11 (S0-01, safety.orphan_recover): once after a start, filled orders with the bot's prefix in the exchange's archive that the books never
+        saw (a sale whose write before sending failed, or orders sent after the copy the books were read from: state_gens). Only orders sent
+        between the previous run's last write less 120 s and the moment it stopped (that write plus state_gen_s plus two polls, or the time of the
+        unreadable file it left) count: an order of another install during a long stop is not this run's. They are booked only when a fresh
+        balance shows exactly them (exchange BTC less the books = their fills, within the reconciliation's tolerance), each into the sleeve its id
+        names (a harvest buy becomes a lot paid by the ladder, a harvest sale closes the lot of its size, a range or swing sale its lot; anything
+        else the core, which then trades to its target), and the balance is compared again afterwards. Otherwise nothing is booked, the ids are
+        set aside and a warning names them. Returns what it did (None while it waits for the orders in flight)."""
+        if getattr(self, '_orphan_done', True) or not self.safe('orphan_recover', True): return None
+        ps_ = _f(getattr(self, '_prev_saved_at', None)); st0 = _f(self.st.get('started_at'))
+        if not ps_ or self.st.get('mode') != 'live' or not st0 or st0 >= self._boot - 1: self._orphan_done = True; return None
+        r_ = getattr(self, '_restored', None) or {}
+        hi = ps_ + float(self.safe('state_gen_s', 300) or 300) + 2 * float(self.cfg.get('poll_sec') or 10)
+        if r_.get('bad_mtime'): hi = max(hi, float(r_['bad_mtime']) + 2 * float(self.cfg.get('poll_sec') or 10))
+        lo = ps_ - 120.; hi = min(hi, self._boot)
+        known = set(self.st['orders']) | set(self.st['ext_seen']) | set(getattr(self, '_boot_cids', ()) or ()) | set(self._my_cids)
+        cand = []
+        for x in arch or []:
+            o = RealVenue._o(x); c = str(o.get('cid') or '')
+            if not c.startswith('bl') or c in known or float(o.get('filled') or 0.) <= 0: continue
+            ts_ = self._cid_time(c) or _f(o.get('created'))
+            if not ts_ or not (lo <= ts_ <= hi) or self._twin_of(o, archive=True): continue
+            cand.append((o, ts_))
+        if not cand: self._orphan_done = True; return dict(booked=[], refused=[])
+        if any(not r.get('final') and r.get('status') in ('sent', 'unknown') for r in self.st['orders'].values()): return None
+        try: b = self.venue.balances(); q = self.venue.quote()
+        except Exception: return None
+        self.last_bal = b; self._bal_t = self.clock()
+        lim = self.venue.limits(); ex = float(b['BTC']['total']); books = self._books_btc()
+        tol = max(lim.lot * 3, ex * float(self.cfg['reconcile_tolerance_pct']) / 100, 1. / float(q['mid']))
+        h = self.st.get('harvest') or {}; R = h.get('real') or {}; lots_ = [dict(l) for l in (R.get('lots') or [])]
+        hold = dict(core=float(self.st['core'].get('btc') or 0.), manual=float(self.st['manual'].get('lot') or 0.), bid=float(self.st['bid'].get('lot') or 0.), swing=float(self.st['swing'].get('lot') or 0.), lab=float(self.st['lab'].get('lot') or 0.))
+        plan = []; ok = True; S = 0.
+        for o, ts_ in sorted(cand, key=lambda z: z[1]):
+            c = o['cid']; f_ = float(o['filled']); side = o.get('side'); pre = c[2:4]
+            net = f_ - (float(o.get('fee') or 0.) if (o.get('fee_ccy') or '').upper() == 'BTC' and side == 'buy' else 0.)
+            sl = 'core'; extra = {}
+            if side == 'buy':
+                if pre == 'ha' and R: sl = 'harvest'
+                elif pre == 'ma': sl = 'manual'
+                if sl in hold: hold[sl] += net
+                S += net
+            else:
+                own = dict(bi='bid', sw='swing', la='lab', ma='manual').get(pre)
+                lot = next((l for l in lots_ if pre == 'ha' and abs(float(l['q']) - f_) <= 1e-8 and not l.get('_used')), None)
+                if lot is not None: lot['_used'] = True; sl = 'harvest'; extra = dict(hv_lot=lot['id'])
+                elif own == 'manual' and hold['manual'] + hold['core'] >= f_ - 1e-9: sl = 'manual'; m_ = min(hold['manual'], f_); hold['manual'] -= m_; hold['core'] -= f_ - m_
+                elif own in ('bid', 'swing', 'lab') and hold[own] >= f_ - 1e-9: sl = own; hold[own] -= f_
+                elif hold['core'] >= f_ - 1e-9: hold['core'] -= f_
+                else: ok = False
+                S -= f_
+            plan.append((o, ts_, sl, extra))
+        gap_ = ex - books
+        if not ok or abs(gap_ - S) > tol:
+            ids_ = [o['cid'] for o, *_ in plan]
+            self.st['ext_seen'] = (self.st['ext_seen'] + ids_)[-500:]; self._orphan_done = True
+            self._event('warn', f"נמצאו {len(ids_)} פקודות מילוי של הבוט מלפני ההפעלה שלא בספרים ({', '.join(ids_[:3])}), אבל היתרה בבורסה לא מראה בדיוק אותן "
+                        f"(הפער {gap_:+.8f} BTC, המילויים {S:+.8f}). לא נרשם דבר; בדוק את היתרה באתר.", push=True)
+            return dict(booked=[], refused=ids_)
+        booked = []
+        for o, ts_, sl, extra in plan:
+            rec = dict(cid=o['cid'], sleeve=sl, side=o.get('side') or 'buy', type=o.get('type'), qty=o.get('qty') or o.get('filled'), price=o.get('price'), tif=None, placed=ts_, status='sent', filled=0.,
+                       avg=None, fee=0., final=False, chase=None, cancel_req=False, recovered=True, created=o.get('created'), first_seen=self.clock(), note='נרשמה אחרי הפעלה: לא הייתה בספרים', **extra)
+            self.st['orders'][o['cid']] = rec; self._update(rec, o); booked.append(o['cid'])
+            if sl == 'core': self.st['core']['pending'] = True
+        after_ = self._books_btc(); self._orphan_done = True; self._need_bal = True
+        self._event('fix', f"נרשמו בספרים {len(booked)} פקודות של הבוט שהתמלאו לפני ההפעלה ולא נשמרו ({', '.join(booked[:3])}); היתרה בבורסה הראתה בדיוק אותן."
+                    + ('' if abs(ex - after_) <= tol else f' אבל אחרי הרישום הספרים ({after_:.8f}) עדיין לא תואמים לבורסה ({ex:.8f}): בדוק.'), push=True)
+        return dict(booked=booked, refused=[])
+
+    def _adopt(self, o, baseline=False):
+        """An order placed outside the bot (on the website): tracked under the manual lot so the books keep matching the exchange."""
+        cid = o['cid']
+        if cid in self.st['orders'] or cid in self.st['ext_seen']: return
+        if str(cid).startswith('bl') and self._own_stale(o, baseline): return
+        rec = dict(cid=cid, sleeve='manual', side=o.get('side') or 'buy', type=o.get('type'), qty=o.get('qty') or o.get('filled') or 0., price=o.get('price'), tif=None, placed=self.clock(), status='open', filled=0., avg=None, fee=0., final=False, chase=None, cancel_req=False, external=True, note='נשלחה מחוץ לבוט',
+                   adopted=True, first_seen=self.clock(), created=o.get('created'))
+        self.st['orders'][cid] = rec; self.st['ext_seen'].append(cid); self.st['ext_seen'] = self.st['ext_seen'][-500:]
+        if baseline:      # open before the start: what it already filled is in the starting balance; only later fills count
+            rec.update(filled=float(o.get('filled') or 0.), fee_seen=float(o.get('fee') or 0.), note='פתוחה מלפני ההפעלה'); self._event('external', 'פקודה פתוחה מלפני ההפעלה נקלטה לחלק הידני'); return
+        self._event('external', f"פקודה שלא נשלחה מהבוט ({'קנייה' if rec['side'] == 'buy' else 'מכירה'}) נקלטה לחלק הידני", push=True); self._update(rec, o)
+
+    def _own_stale(self, o, baseline):
+        """8.2.1: an open order with this bot's prefix that the books do not know, from before a restart or a restore. A harvest sell that a
+        lot still points to is linked back to that lot; anything else of the bot's is cancelled (its sleeve places it again).
+        Returns True when handled. In 8.1-8.2 such an order became 'manual', its BTC was counted twice and the account halted."""
+        if self._twin_of(o): return True                  # 9.9.5: another copy's order is not cancelled; this copy stops instead
+        cid = o['cid']; h = self.st.get('harvest') or {}; R = h.get('real') or {}; L = HV.Ladder(state=R) if R else None
+        lot = next((l for l in (L.lots if L else []) if l.get('sell_cid') == cid), None)
+        if lot is None and L and str(cid).startswith('blha') and (o.get('side') or '') == 'sell':
+            lot = next((l for l in L.lots if abs(float(o.get('qty') or 0) - l['q']) <= 1e-8 and not l.get('sell_cid')), None)
+        rec = dict(cid=cid, sleeve='harvest' if lot else 'stale', side=o.get('side') or 'buy', type=o.get('type'), qty=o.get('qty') or 0., price=o.get('price'), tif=None,
+                   placed=self.clock(), status='open', filled=float(o.get('filled') or 0.) if baseline else 0., fee_seen=float(o.get('fee') or 0.) if baseline else 0., avg=None, fee=0., final=False,
+                   adopted=True, first_seen=self.clock(), created=o.get('created'))
+        if lot is not None:
+            rec.update(hv_lot=lot['id'], note='פקודת המכירה של המנה מלפני ההפעלה'); lot['sell_cid'] = cid; R.update(L.dump())
+            self.st['orders'][cid] = rec; self._hv_ev('relink', f'קציר טווח: פקודת המכירה של מנה {lot["id"]} ({lot["q"]:.8f} BTC ב-{float(o.get("price") or 0):,.1f}) נמצאה בבורסה וחוברה חזרה למנה')
+            return True
+        hold_s = float(self.safe('stale_hold_s', 900) or 0)
+        if hold_s > 0 and self.clock() - max(self._boot, self._twin_after) < hold_s:
+            # V0.08: in the first minutes after a start (or after real money is turned on) an unknown order with the bot's prefix is left alone: it
+            # may be a leftover of this bot, or the resting order of another install that ran until a minute ago (13.12: V0.07 cancelled 9.9.22's
+            # harvest sell). Nothing is booked for it; the twin check of the other installs has these minutes to speak first.
+            hs = self.st.setdefault('stale_hold', {})
+            if cid not in hs:
+                hs[cid] = self.clock()
+                self._event('external', f"פקודה של הבוט שלא בספרים ({'קנייה' if rec['side'] == 'buy' else 'מכירה'} {float(rec['qty'] or 0):.8f}) נמצאה בבורסה. "
+                            f"היא לא מבוטלת ב-{int(hold_s // 60)} הדקות הראשונות: אם רץ עכשיו עותק אחר של הבוט, היא שלו. אחר כך היא תבוטל כפקודה ישנה.")
+            return True
+        (self.st.get('stale_hold') or {}).pop(cid, None)
+        self.st['orders'][cid] = rec; self._cancel(rec)
+        self._event('cancel', f"פקודה של הבוט מלפני ההפעלה ({'קנייה' if rec['side'] == 'buy' else 'מכירה'} {float(rec['qty'] or 0):.8f}) בוטלה; המסלול שלה יציב אותה מחדש אם צריך")
+        return True
+
+    def _scan_external(self):
+        """Every 2 minutes: finished orders since the start that the bot did not send (e.g. filled at once on the website) are adopted too."""
+        if self.clock() - self.st.get('_ext_scan', 0) < 120 or not isinstance(self.venue, RealVenue) or not self.cfg.get('adopt_external', True): return
+        self.st['_ext_scan'] = self.clock(); t0 = self.st.get('started_at') or self.clock()
+        try: arch = self.venue.api.orders(self.venue.account, archived=True, pair=PAIR, since_ms=int((t0 - 60) * 1000)) or []
+        except Exception: return
+        if not getattr(self, '_orphan_done', True):
+            try: self._orphan_scan(arch)                 # V0.11 (S0-01): own fills the books never saw
+            except Exception: self._orphan_done = True; self.log('live orphan scan', traceback.format_exc()[-400:])
+        self.st['exchange_orders'] = [dict(cid=x.get('clientOrderId'), side=(x.get('side') or '').lower(), type=x.get('orderType'), status=norm_status(x.get('status')), qty=_f(x.get('requestedAmountCcy1') or x.get('amountCcy1')),
+                                           filled=_f(x.get('executedAmountCcy1'), 0.), avg=_f(x.get('averagePrice')), fee=_f(x.get('feeAmount'), 0.), t=x.get('serverCreateTimestamp'), mine=(x.get('clientOrderId') in self.st['orders'] or str(x.get('clientOrderId') or '').startswith('bl'))) for x in arch[:200]]
+        for x in arch:
+            o = RealVenue._o(x); c = o.get('cid')
+            if c and str(c).startswith('bl') and c not in self.st['orders'] and c not in self.st['ext_seen'] and (o.get('filled') or 0) > 0:
+                if self._twin_of(o, archive=True): continue  # 9.9.5: a filled order of another copy of the bot (it may never have been open long enough to be seen)
+            if not c or c in self.st['orders'] or c in self.st['ext_seen'] or str(c).startswith('bl'): continue
+            try: ts_ = float(x.get('serverCreateTimestamp') or 0) / 1000.
+            except Exception: ts_ = 0.
+            if ts_ and ts_ < t0: continue
+            if (o.get('filled') or 0) > 0: self._adopt(o)
+            else: self.st['ext_seen'].append(c)
+
+    # ---------- manual orders from the page
+    def manual_order(self, side, kind, usd=None, btc=None, price=None):
+        with self.lock:
+            if self.st['mode'] == 'off' or self.venue is None: return dict(ok=False, error='המסחר כבוי')
+            if any(h['kind'] in HALT_BLOCK for h in self.st['halts']): return dict(ok=False, error='המסחר עצור. לחץ "המשך מסחר" קודם.')
+            side = 'buy' if side == 'buy' else 'sell'; lim = self.venue.limits()
+            try: q = self.venue.quote(); self.last_quote = q; b = self.venue.balances(); self.last_bal = b
+            except Exception as e: return dict(ok=False, error=f'אין מחיר או יתרה מהבורסה: {e}')
+            if kind == 'limit':
+                p = _f(price)
+                if not p or p <= 0: return dict(ok=False, error='חסר מחיר')
+                if abs(p / q['mid'] - 1) > .2: return dict(ok=False, error='המחיר רחוק יותר מ-20% מהמחיר בבורסה')
+                p = lim.px_buy(p) if side == 'buy' else lim.px_sell(p); tif = 'GTC'
+            else: p = lim.px_buy(q['ask'] * 1.003) if side == 'buy' else lim.px_sell(q['bid'] * .997); tif = 'IOC'
+            qty = _f(btc) if btc not in (None, '') else (_f(usd) or 0.) / p
+            free_btc = b['BTC']['total'] - b['BTC']['hold']; sellable = min(free_btc, self.st['manual']['lot'] + self.st['core']['btc'])
+            if side == 'buy' and qty * p * 1.003 > b['USD']['total'] - b['USD']['hold']: return dict(ok=False, error=f"אין מספיק דולרים פנויים ({b['USD']['total'] - b['USD']['hold']:.2f}$)")
+            if side == 'sell' and qty > sellable + 1e-12: return dict(ok=False, error=f'אפשר למכור עד {sellable:.8f} BTC (החלק הידני והליבה; קניית טווח ותנודה שמורים לפקודות שלהן)')
+            if not lim.ok(lim.qty(qty), p): return dict(ok=False, error=f'מתחת למינימום של הבורסה ({lim.min_usd(p):.2f}$)')
+            rec = self._place('manual', side, qty, p, tif=tif, force=True)
+            self.save(); self._publish(q)
+            return dict(ok=bool(rec and rec['status'] != 'rejected'), error=None if rec and rec['status'] != 'rejected' else (rec or {}).get('note') or 'נדחתה', cid=(rec or {}).get('cid'))
+
+    def cancel_order(self, cid):
+        with self.lock:
+            rec = self.st['orders'].get(cid)
+            if not rec or rec.get('final'): return dict(ok=False, error='אין פקודה פתוחה כזו')
+            self._cancel(rec); self._event('cancel', f"בוטלה ידנית: {SLEEVE_HE.get(rec['sleeve'], rec['sleeve'])}"); self.save(); return dict(ok=True)
+
+    def _referenced(self, cid):
+        h = self.st.get('harvest') or {}; R = h.get('real') or {}
+        if (h.get('buy') or {}).get('cid') == cid or any(l.get('sell_cid') == cid for l in R.get('lots') or []) or any(d.get('cid') == cid for d in h.get('deep') or []): return True
+        ks_ = ('cid', 'tp_cid', 'sl_cid') if self.safe('wal_place', True) else ('cid', 'tp_cid')          # V0.11 (S0-01): the swing's exchange stop too
+        if any(self.st[s].get(k) == cid for s in ('bid', 'swing') for k in ks_) or any(ch.get('cid') == cid for ch in self.st['chases'].values()): return True
+        return self._late_keep(cid)                                                                 # V0.11 (S0-10)
+
+    # ---------- 8.1: range harvest (the frozen D HARVEST lots) with its own budget, in shadow and in real money
+    def _hv(self):
+        h = self.st.setdefault('harvest', dict(HV_DEF))
+        for k, v in HV_DEF.items(): h.setdefault(k, v if not isinstance(v, (dict, list)) else type(v)(v))
+        return h
+
+    def hv_btc(self):
+        R = (self.st.get('harvest') or {}).get('real') or {}
+        return sum(float(l.get('q') or 0.) for l in R.get('lots') or []) if (self.st.get('harvest') or {}).get('mode') in ('real', 'paused') or R.get('lots') else 0.
+
+    def hv_pending_btc(self):
+        """9.9.3 (K7): BTC that harvest orders have filled but that is not in a lot yet (the lot is made or closed when the order is final):
+        + for a partly filled buy, - for a partly filled sell. The balance check counts it, so a partial fill is no mismatch."""
+        if not self.safe('hv_partial_reconcile', True): return 0.
+        return sum(float(r.get('hv_q') or 0.) * (1 if r.get('side') == 'buy' else -1) for r in self.st['orders'].values()
+                   if r.get('sleeve') == 'harvest' and not r.get('hv_done') and not r.get('hv_liq') and r.get('hv_q'))
+
+    def hv_pending_usd(self):
+        """Dollars harvest orders have moved that the ladder's cash does not show yet: - for a partly filled buy, + for a partly filled sell."""
+        return sum((-(float(r.get('hv_usd') or 0.) + float(r.get('hv_fee') or 0.)) if r.get('side') == 'buy' else (float(r.get('hv_usd') or 0.) - float(r.get('hv_fee') or 0.)))
+                   for r in self.st['orders'].values() if r.get('sleeve') == 'harvest' and not r.get('hv_done') and not r.get('hv_liq') and r.get('hv_q'))
+
+    def hv_value(self, px):
+        h = self.st.get('harvest') or {}; R = h.get('real')
+        if not R or (h.get('mode') not in ('real', 'paused') and not R.get('lots')): return 0.
+        return float(R.get('cash') or 0.) + self.hv_btc() * float(px or 0.)
+
+    def hv_reserved(self):
+        """The real ladder's cash that is not on a resting buy order (the order's own money is already held by the exchange)."""
+        h = self.st.get('harvest') or {}; R = h.get('real')
+        if not R or h.get('mode') not in ('real', 'paused'): return 0.
+        on = 0.
+        for b in [h.get('buy') or {}] + list(h.get('deep') or []):
+            rec = self.st['orders'].get(b.get('cid') or '')
+            if rec and not rec.get('final'): on += (float(rec['qty']) - float(rec.get('filled') or 0.)) * float(rec.get('price') or 0.) * (1 + self._hv_fee())
+        return max(float(R.get('cash') or 0.) - on, 0.)
+
+    @staticmethod
+    def _hv_new_ladder(h):
+        """the harvest turned to real money makes a new ladder (its budget comes out of the free dollars), not a paused one that goes on"""
+        return not h.get('real') or (not h['real'].get('lots') and h.get('mode') not in ('real', 'paused'))
+
+    def hv_reserve(self):
+        """V0.10: dollars set aside for a request to turn the harvest to real money that waits its 24 hours (the engine's governance sets it
+        with hv_set_reserve): the budget it will take, with the fee of selling BTC to free it. The core does not plan with them and the other
+        sleeves do not spend them (eq_used, free_usd), so they are there when the request comes due. 0 when nothing waits."""
+        h = self.st.get('harvest') or {}; r = h.get('reserve')
+        if not r or not self._hv_new_ladder(h) or not self.safe('hv_reserve', True): return 0.
+        b = r.get('budget') if r.get('budget') is not None else h.get('budget')
+        try: return max(float(b or 0.), 0.) * (1 + 2 * self._hv_fee())
+        except Exception: return 0.
+
+    def hv_reserve_short(self):
+        """V0.10: the dollars a waiting harvest request still lacks: what is set aside for it (hv_reserve) less the free dollars no other sleeve
+        holds (what set_harvest will compare its budget with when the request comes due). 0 when nothing waits or the dollars are there."""
+        rv = self.hv_reserve()
+        if rv <= 0 or not self.last_bal: return 0.
+        return max(rv - self.free_usd(exclude='harvest'), 0.)
+
+    def _hv_reserve_same(self, on, budget):
+        """V0.11 (live.safety.hv_reserve_nolock): would hv_set_reserve change nothing? Read without the account's lock and without creating
+        anything (the engine asks every minute for every account, in the heartbeat thread; V0.10 took the lock first, so a step holding it
+        through exchange calls held the heartbeat too). A change, or any doubt, goes on to the locked path, which checks again."""
+        try:
+            h = self.st.get('harvest') or {}; old = h.get('reserve')
+            new = dict(budget=None if budget is None else max(0., float(budget))) if on and self._hv_new_ladder(h) and self.safe('hv_reserve', True) else None
+            return (old or None) == new
+        except Exception: return False
+
+    def hv_set_reserve(self, on, budget=None):
+        """V0.10: a request to turn the harvest to real money waits (on) or ended (applied, cancelled, failed: off). The core is sized again now."""
+        if self.safe('hv_reserve_nolock', True) and self._hv_reserve_same(on, budget): return False       # V0.11: nothing changes, no lock taken
+        with self.lock:
+            h = self._hv(); old = h.get('reserve')
+            new = dict(budget=None if budget is None else max(0., float(budget))) if on and self._hv_new_ladder(h) and self.safe('hv_reserve', True) else None
+            if (old or None) == new: return False
+            if new: h['reserve'] = new
+            else: h.pop('reserve', None)
+            if self.safe('core_resize_on_budget', True): self.st['core']['pending'] = True
+            b_ = (new or old or {}).get('budget'); b_ = h.get('budget') if b_ is None else b_
+            self._hv_ev('reserve', f'קציר טווח: {float(b_ or 0):.2f}$ שמורים לבקשה להפעיל בכסף אמיתי; הליבה לא משתמשת בהם עד שהיא נכנסת לתוקף' if new
+                        else 'קציר טווח: הבקשה להפעיל בכסף אמיתי הסתיימה; הדולרים ששמרו לה חזרו לליבה')
+            self.save()
+            try: self._publish(self.last_quote)
+            except Exception: pass
+            return True
+
+    def hv_snapshot(self):
+        """V0.10: the harvest's state as it is now, so a change made under the lock can be undone before any step runs (hv_restore): the
+        engine's governance applies a due request this way, and undoes it when the request was cancelled during the attempt"""
+        with self.lock: return copy.deepcopy(self._hv())
+
+    def hv_restore(self, snap, why):
+        """V0.10: the harvest back to snap (hv_snapshot), its events kept and the undo added; the core is sized again"""
+        with self.lock:
+            ev = list(self._hv().get('events') or []); h = copy.deepcopy(snap); h['events'] = ev; self.st['harvest'] = h
+            if self.safe('core_resize_on_budget', True): self.st['core']['pending'] = True
+            self._hv_ev('mode', why, push=True); self.save()
+            try: self._publish(self.last_quote)
+            except Exception: pass
+            return True
+
+    def _hv_fee(self):
+        try:
+            r_ = self.fee_model().get('rate')
+            return float(r_) if r_ is not None else .0025                # V0.02: a measured 0 is 0 (`or .0025` read it as missing)
+        except Exception: return .0025
+
+    def _hv_ev(self, kind, text, push=False, code=None, ctx=None):
+        h = self._hv(); h['events'] = (h.get('events') or [])[-199:] + [dict(t=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(self.clock())), kind=kind, text=text)]
+        self._event('harvest', text, push=push, code=code, ctx=ctx)
+
+    def set_harvest(self, mode=None, budget=None, confirm=None, max_loss_pct=None, shadow_budget=None, depth=None):
+        """Modes: off (nothing), shadow (paper lots on live CEX.IO prices), real (orders), paused (real lots keep their sells, no new buys).
+        real needs the account in live mode and the typed phrase once. The budget comes out of the free dollars of the sub-account."""
+        with self.lock:
+            h = self._hv(); q = self.last_quote or {}; px = q.get('mid'); fee = self._hv_fee()
+            if self.safe('hv_bad_value', True):           # V0.11: every value checked before any is set (live.safety.hv_bad_value; off = V0.10)
+                bv_ = self.hv_values_why(max_loss_pct, depth, shadow_budget)
+                if bv_: return dict(ok=False, **bv_)
+            if max_loss_pct is not None: h['max_loss_pct'] = min(90., max(5., float(max_loss_pct)))
+            if depth is not None: h['depth'] = max(1, min(3, int(depth)))          # 9.1: how many buy levels rest at once (1 = as tested)
+            if shadow_budget is not None and float(shadow_budget) > 0:
+                h['shadow_budget'] = float(shadow_budget)
+                if h.get('shadow') and not (h['shadow'].get('lots')): h['shadow'] = None          # a fresh paper ladder with the new size
+            if budget is not None:
+                try: budget = max(0., float(budget))
+                except (TypeError, ValueError): return dict(ok=False, code='bad_budget', error='היתרה שנשלחה אינה מספר: כתוב סכום בדולרים')      # V0.10: not a bare 'ValueError'
+                fx_ = self.safe('hv_budget_fix', True)
+                # 9.9.3 (K8): free_usd(exclude='harvest') already holds the sleeve's unspent cash; 9.9.2 added hv_reserved() on top, counting it twice
+                free = self.free_usd() if fx_ else self.free_usd(exclude='harvest') + (self.hv_reserved() if h.get('real') else 0.)
+                if h.get('real') and h['mode'] in ('real', 'paused'):
+                    R = h['real']; add = budget - float(R.get('budget_in') or 0.)
+                    if add > 0 and add > free + 1e-9: return dict(ok=False, code='no_free', error=f'יש רק {free:.2f}$ פנויים בתת-החשבון (שלא שייכים לליבה או למסלולים אחרים)')
+                    cut_max = self.hv_reserved() if fx_ else float(R.get('cash') or 0.)          # 9.9.3: not the money on a resting buy
+                    if add < 0 and -add > cut_max + 1e-9: return dict(ok=False, code='cut_max', error=f'אפשר להקטין עד {cut_max:.2f}$: השאר כבר במנות פתוחות' + (' או בפקודת קנייה שממתינה בבורסה' if fx_ else ''))
+                    R['cash'] = float(R.get('cash') or 0.) + add; R['budget_in'] = budget
+                elif h.get('reserve') and self._hv_new_ladder(h) and self.safe('hv_reserve', True):
+                    e_ = self._hv_budget_room(budget, wait=True)          # V0.10: a waiting request takes the new budget when it comes due
+                    if e_: return dict(ok=False, code='no_room', error=e_)
+                h['budget'] = budget
+            if mode is not None:
+                if mode not in ('off', 'shadow', 'real', 'paused'): return dict(ok=False, code='bad_mode', error='מצב לא מוכר')
+                if mode == 'real':
+                    if self.st.get('mode') != 'live': return dict(ok=False, code='not_live', error='החשבון לא במצב "כסף אמיתי". הפעל קודם את החשבון עצמו.')
+                    if not h.get('confirmed'):
+                        if not _consent('harvest_real', confirm): return dict(ok=False, code='need_confirm', error=_consent_err('harvest_real'), need_confirm=HV_CONFIRM)
+                        h['confirmed'] = True
+                    if not h.get('budget'): return dict(ok=False, code='no_budget', error='קבע יתרה למסלול (בדולרים) לפני ההפעלה')
+                    lim = self.venue.limits() if self.venue else None; mn = lim.min_usd(px) if (lim and px) else 12.5
+                    if not h.get('real') or (not h['real'].get('lots') and h['mode'] not in ('real', 'paused')):
+                        free = self.free_usd(exclude='harvest')
+                        if h['budget'] > free + 1e-9: return dict(ok=False, code='no_room', error=self._hv_budget_room(h['budget'], wait=False) or f'היתרה שביקשת ({h["budget"]:.2f}$) גדולה מהדולרים הפנויים ({free:.2f}$)')
+                        if h['budget'] < mn * 1.02: return dict(ok=False, code='below_min', error=f'היתרה קטנה ממנה אחת: המינימום של הבורסה עכשיו {mn:.2f}$')
+                        L = HV.Ladder(cash=h['budget'], fee=fee); L.mark(px) if px else None
+                        h['real'] = dict(L.dump(), budget_in=h['budget'], started=self.clock(), peak=h['budget'])
+                        h.pop('reserve', None)          # V0.10: the dollars set aside for the waiting request are the ladder's cash now
+                    h['stop_buys'] = None
+                if mode == 'off' and (h.get('real') or {}).get('lots'):
+                    mode = 'paused'; self._hv_ev('mode', 'קציר טווח: יש מנות פתוחות, לכן המסלול מושהה ולא כבוי. כל מנה נשארת עם פקודת המכירה שלה. כדי לסגור עכשיו: "מכור את כל המנות".')
+                if mode in ('off', 'shadow', 'paused') and h.get('buy'):
+                    rec = self.st['orders'].get(h['buy'].get('cid') or '')
+                    if rec and not rec.get('final'): self._cancel(rec)
+                if mode in ('off', 'shadow', 'paused'):
+                    for d_ in h.get('deep') or []:
+                        rr = self.st['orders'].get(d_.get('cid') or '')
+                        if rr and not rr.get('final'): self._cancel(rr)
+                if mode in ('shadow', 'real') and not h.get('shadow'):
+                    S = HV.Ladder(cash=float(h.get('shadow_budget') or 100.), fee=fee); S.mark(px) if px else None; h['shadow'] = dict(S.dump(), started=self.clock())
+                old = h['mode']; h['mode'] = mode; h['since'] = self.clock()
+                self._hv_ev('mode', {'off': 'קציר טווח: כבוי', 'shadow': 'קציר טווח: צל (מנות על נייר במחירי CEX.IO)', 'real': f'קציר טווח: כסף אמיתי, יתרה {h["budget"]:.2f}$',
+                                     'paused': 'קציר טווח: מושהה (אין קניות חדשות, המנות הפתוחות נשארות עם פקודת המכירה שלהן)'}[mode] + (f' (היה: {old})' if old != mode else ''), push=mode == 'real')
+            if self.safe('core_resize_on_budget', True) and (budget is not None or mode is not None):
+                # 9.9.11: the harvest budget comes out of the core's capital, so the core is sized again now (an open core chase is
+                # cancelled and sent again at the new size) instead of at the next daily target
+                self.st['core']['pending'] = True
+            warn_ = self.alloc_warning(planned=budget) if budget is not None and self.safe('alloc_warn', True) else None
+            self.save()
+            # V0.10: the page reads bot.status, which only the 10-second step published; the old mode and budget came back on screen for 8-13 s
+            try: self._publish(self.last_quote)
+            except Exception: self.log('harvest publish', traceback.format_exc()[-300:])
+            return dict(ok=True, harvest=self.hv_view(self.last_quote), **({'warning': warn_} if warn_ else {}))
+
+    @staticmethod
+    def hv_values_why(max_loss_pct=None, depth=None, shadow_budget=None):
+        """V0.11 (live.safety.hv_bad_value): a harvest value that is not a number, with its sentence (code bad_value), or None. Each is read
+        as set_harvest reads it (float, int, float), so what it took before it still takes. V0.10's set_harvest raised a bare ValueError on
+        the first bad one (after setting the ones before it), and the 24-hour path queued such a request: at due it raised, and was retried
+        every minute for 30 minutes with its dollars set aside."""
+        for v_, cast_, he_ in ((max_loss_pct, float, 'תקרת ההפסד (%) שנשלחה אינה מספר: כתוב אחוז בין 5 ל-90'),
+                               (depth, int, 'מספר הרמות שנשלח אינו מספר שלם: כתוב 1, 2 או 3'),
+                               (shadow_budget, float, 'יתרת הצל שנשלחה אינה מספר: כתוב סכום בדולרים')):
+            if v_ is None: continue
+            try: cast_(v_)
+            except (TypeError, ValueError, OverflowError): return dict(code='bad_value', error=he_)
+        return None
+
+    def hv_value_check(self, max_loss_pct=None, depth=None):
+        """V0.11: the values of a 24-hour harvest request checked when it is made (the engine's pre=, with hv_real_check); None = fine"""
+        if not self.safe('hv_bad_value', True): return None
+        w_ = self.hv_values_why(max_loss_pct, depth)
+        return w_['error'] if w_ else None
+
+    def hv_real_check(self, budget=None, wait=True):
+        """V0.10: what set_harvest(mode='real') would refuse, checked without changing anything (the 24-hour governance path asks this
+        before it queues the change, so a request that cannot apply is refused when it is made, not a day later). None = it would apply.
+        wait: the request waits 24 hours with its budget set aside (hv_reserve), so the core can free the dollars by then (its BTC counts)."""
+        w_ = self.hv_real_why(budget, wait)
+        return w_['error'] if w_ else None
+
+    def hv_real_why(self, budget=None, wait=True):
+        """V0.10: hv_real_check with its reason code (HV_CODES): None, or dict(code=..., error=...), the codes set_harvest answers with"""
+        with self.lock:
+            h = self._hv(); q = self.last_quote or {}; px = q.get('mid')
+            if self.st.get('mode') != 'live': return dict(code='not_live', error='החשבון לא במצב "כסף אמיתי". הפעל קודם את החשבון עצמו.')
+            try: bud = h.get('budget') if budget is None else max(0., float(budget))
+            except (TypeError, ValueError): return dict(code='bad_budget', error='היתרה שנשלחה אינה מספר: כתוב סכום בדולרים')
+            # without the dollars set aside (live.safety.hv_reserve off) the core does not free them by then: only the free dollars count
+            wait = wait and bool(self.safe('hv_reserve', True))
+            if not bud: return dict(code='no_budget', error='קבע יתרה למסלול (בדולרים) לפני ההפעלה (בדף "חשבון אמיתי", קציר טווח: "עדכן יתרה")')
+            if self._hv_new_ladder(h):
+                lim = self.venue.limits() if self.venue else None; mn = lim.min_usd(px) if (lim and px) else 12.5
+                e_ = self._hv_budget_room(bud, wait=wait)
+                if e_: return dict(code='no_room', error=e_)
+                if bud < mn * 1.02: return dict(code='below_min', error=f'היתרה קטנה ממנה אחת: המינימום של הבורסה עכשיו {mn:.2f}$')
+            return None
+
+    def _hv_budget_room(self, bud, wait=True):
+        """V0.10: is there room for a new harvest budget of bud dollars? The free dollars, and with wait also the core's BTC (the dollars set
+        aside for a waiting request are taken out of the core's capital, so the core sells to free them before it comes due). None = room;
+        else the reason, with where the dollars are and what to do (V0.09 said only that it is bigger than the free dollars)."""
+        q = self.last_quote or {}; px = float(q.get('mid') or 0.)
+        free = self.free_usd(exclude='harvest'); core_usd = float(self.st['core'].get('btc') or 0.) * px
+        for ch in self.st['chases'].values():           # and the dollars its resting buy holds (a maker order can wait minutes before it fills)
+            rec = self.st['orders'].get(ch.get('cid') or '') if ch.get('sleeve') == 'core' and ch.get('side') == 'buy' else None
+            if rec and not rec.get('final'): core_usd += max(float(rec.get('qty') or 0.) - float(rec.get('filled') or 0.), 0.) * float(rec.get('price') or 0.) * (1 + self._hv_fee())
+        need = bud * (1 + 2 * self._hv_fee()) if wait else bud
+        if need <= free + (core_usd if wait else 0.) + 1e-9: return None
+        if wait:
+            top = max(int((free + core_usd) / (1 + 2 * self._hv_fee()) * 100) / 100, 0.)
+            return (f'היתרה שביקשת ({bud:.2f}$) גדולה מהדולרים הפנויים ({free:.2f}$) ומהכסף של הליבה (ביטקוין וקנייה שממתינה, {core_usd:.2f}$) יחד. '
+                    f'אפשר לבקש עד {top:.2f}$ (שאר הכסף בחשבון שייך למסלולים אחרים או מוחזק בפקודות), או להפקיד.')
+        return (f'היתרה שביקשת ({bud:.2f}$) גדולה מהדולרים הפנויים ({free:.2f}$). השאר בביטקוין של הליבה ({core_usd:.2f}$) ושל המסלולים האחרים. '
+                'כדי לפנות דולרים: "תקרת הון $" קטנה יותר (בדף "חשבון אמיתי", בחלק "סיכון ונתב": הליבה מוכרת עד התקרה מיד), יתרה קטנה יותר, או הפקדה.')
+
+    def alloc_warning(self, q=None, planned=None):
+        """V0.02: the money the harvest takes leaves the core below what it needs to trade (one whole step of V7, 25%, at least half the
+        exchange minimum: 2 x the minimum), the same rule as explain() 'too_small'. A warning only; nothing is refused."""
+        try:
+            q = q or self.last_quote or {}; px = q.get('mid')
+            if not px: return None
+            eq = float(self.eq_used(q) or 0.); mn = float(self.venue.limits().min_usd(px)) if self.venue else 10.
+            if planned is not None and (self.st.get('harvest') or {}).get('mode') not in ('real', 'paused') and not self.hv_reserve(): eq = max(eq - float(planned), 0.)     # a budget set before the harvest runs (V0.10: a waiting request's is already out of eq_used)
+            if eq * .25 >= .5 * mn: return None
+            return (f'אזהרה: אחרי התקציב הזה לליבה של V7 נשארים {eq:.2f}$. היא צריכה לפחות {2 * mn:.2f}$ כדי לסחור (צעד של 25% מול מינימום של {mn:.2f}$ בבורסה), '
+                    'ולכן היא לא תסחור. המסלול שעבר את המבחן (V7) יישאר בלי כסף.')
+        except Exception: return None
+
+    def hv_sell_all(self, confirm):
+        """Sells every open real lot now (a marketable limit), on the user's request."""
+        with self.lock:
+            if not _consent('harvest_sell_all', confirm): return dict(ok=False, error=_consent_err('harvest_sell_all'))
+            h = self._hv(); R = h.get('real') or {}; n = 0
+            for lot in R.get('lots') or []:
+                rec = self.st['orders'].get(lot.get('sell_cid') or '')
+                if rec and not rec.get('final'): self._cancel(rec)
+                lot['sell_now'] = True; n += 1
+            if h.get('mode') == 'real': h['mode'] = 'paused'
+            self._hv_ev('sell_all', f'קציר טווח: ביקשת למכור {n} מנות עכשיו; המסלול מושהה'); self.save(); return dict(ok=True, lots=n)
+
+    def _hv_final(self, rec):
+        """A harvest order became final: a buy makes a lot (with what was really filled), a sell closes (part of) its lot."""
+        h = self._hv(); R = h.get('real')
+        if not R: return
+        if rec.get('hv_liq'):                    # 9.9.3: sold with everything in the emergency sale; the harvest was closed then
+            if (h.get('buy') or {}).get('cid') == rec['cid']: h['buy'] = None
+            h['deep'] = [d for d in h.get('deep') or [] if d.get('cid') != rec['cid']]; return
+        L = HV.Ladder(state=R); q = float(rec.get('hv_q') or 0.); usd = float(rec.get('hv_usd') or 0.); fee = float(rec.get('hv_fee') or 0.); P = (self.plan or {}).get('harvest') or {}
+        if rec['side'] == 'buy':
+            if (h.get('buy') or {}).get('cid') == rec['cid']: h['buy'] = None
+            h['deep'] = [d for d in h.get('deep') or [] if d.get('cid') != rec['cid']]
+            if q > 1e-12:
+                avg = usd / q; amt = usd + fee; lv = float(rec.get('hv_lv') or avg)
+                if rec.get('hv_tmin'): L.tmin = float(rec['hv_tmin'])           # 9.9.24: the measured minimum target this buy was sent with (a promoted lesson); never under the rule's own
+                lot = L.open_lot(rec.get('first_fill_at') or self.clock(), lv, amt, float(rec.get('hv_vol') or P.get('vol') or .02), float(rec.get('hv_m') or P.get('m') or 2.), q=q, ent=avg)
+                lot['tp'] = max(lot['tp'], avg * (1 + 2 * L.fee + .003))          # never a target that loses after fees, even after a better fill
+                rec['hv_lot_made'] = lot['id']
+                self._hv_ev('buy', f'קציר טווח: מנה {lot["id"]} נקנתה, {q:.6f} BTC ב-{avg:,.1f}$; יעד המכירה {lot["tp"]:,.1f}$', push=True)
+            elif rec['status'] == 'rejected' and rec.get('post_only') and any(w in str(rec.get('note') or '').lower() for w in ('post', 'liquidity', 'maker')):
+                self.st['post_only']['rejected'] = self.st['post_only'].get('rejected', 0) + 1     # V0.02: the book moved; sent again at the next step, no back-off
+            elif rec['status'] == 'rejected':
+                # 9.9.3: a refused buy (e.g. not enough dollars on the exchange) waits 10 minutes, and its message is sent at most once an hour
+                bo = self.safe('hv_cash_cap', True)
+                if bo:
+                    n_ = int(h.get('_rej_n') or 0) + 1 if self.clock() - float(h.get('_rej_t') or 0) < 7200 else 1; h['_rej_n'] = n_; h['_rej_t'] = self.clock()
+                    h['buy_backoff_until'] = self.clock() + (min(600 * 2 ** (n_ - 1), 3600) if self.safe('hv_reject_backoff', True) else 600)      # 9.9.10: 10, 20, 40, 60 minutes (was: every 10 minutes, 20 refusals a day)
+                psh = not bo or self.clock() - float(h.get('_rej_push') or 0) >= 3600
+                if psh and bo: h['_rej_push'] = self.clock()
+                self._hv_ev('reject', f'קציר טווח: הבורסה דחתה את פקודת הקנייה ({rec.get("note")})' + (f"; ינסה שוב בעוד {max(1, round((h.get('buy_backoff_until', self.clock()) - self.clock()) / 60))} דקות" if bo else ''), push=psh)
+        else:
+            lot = next((l for l in L.lots if l['id'] == rec.get('hv_lot')), None) or next((l for l in L.lots if l.get('sell_cid') == rec['cid']), None)
+            if lot is not None:
+                lot['sell_cid'] = None; lot.pop('sell_now', None) if q >= lot['q'] - 1e-12 else None
+                if q > 1e-12:
+                    px = usd / q; qq = min(q, lot['q']); cost_ = float(lot.get('amt') or 0.) * (qq / lot['q'] if lot['q'] > 0 else 1.)
+                    pnl = L.close_lot(lot, self.clock(), px, q=qq, proceeds=usd - fee, keep_partial=self.safe('hv_partial_closed', True))
+                    done = not any(l['id'] == lot['id'] for l in L.lots)
+                    got_ = (usd - fee - cost_) if self.safe('hv_partial_closed', True) else (usd - fee - (lot.get("amt", 0) if not done else 0))      # 9.9.3: the result of this part
+                    self._hv_ev('sell', f'קציר טווח: מנה {lot["id"]} ' + ('נמכרה' if done else 'נמכרה חלקית') + f', {q:.6f} BTC ב-{px:,.1f}$, רווח {pnl*100:+.2f}% ({got_:+.4f}$ על החלק הזה)', push=True)
+        R.update(L.dump())
+
+    def _harvest(self, q):
+        h = self._hv(); mode = h.get('mode') or 'off'
+        if mode == 'off' and not (h.get('real') or {}).get('lots'): return
+        P = (self.plan or {}).get('harvest') or {}; vol = P.get('vol'); k = float(P.get('k') or 1.); m = float(P.get('m') or 2.); w = float(P.get('widen') or 1.); gate = bool(P.get('gate', True))
+        lim = self.venue.limits(); mn = lim.min_usd(q['mid']); fee = self._hv_fee(); why = []
+        # the shadow ladder: the same rule on live prices, always running (it is the live evidence)
+        if not h.get('shadow'):
+            S = HV.Ladder(cash=float(h.get('shadow_budget') or 100.), fee=fee); S.mark(q['mid']); h['shadow'] = dict(S.dump(), started=self.clock())
+        S = HV.Ladder(state=h['shadow']); lo = getattr(self, '_hv_lo', None) or q['ask']; hi = getattr(self, '_hv_hi', None) or q['bid']
+        S.step_bar(self.clock(), hi, lo, q['mid'], 1., vol if vol is not None else float('nan'), gate, k, m, w, n_allowed=S.n_allowed(q['mid'], mn), cap=1e9)
+        h['shadow'].update(S.dump())
+        try:
+            # 9.9.24 (safety.meas_paper): a second paper ladder beside the first, the same rule with the measured minimum target (measure.py, through
+            # the engine: plan['harvest']['target_min']). It is the with-and-without evidence; the first ladder and real money are untouched by it
+            tm_ = P.get('target_min')
+            if tm_ is not None and self.safe('meas_paper', True) and 0 < float(tm_) <= 1.:
+                if not h.get('shadow_meas'):
+                    S2 = HV.Ladder(cash=float(h.get('shadow_budget') or 100.), fee=fee); S2.mark(q['mid']); h['shadow_meas'] = dict(S2.dump(), started=self.clock())
+                S2 = HV.Ladder(state=h['shadow_meas']); S2.tmin = float(tm_)
+                S2.step_bar(self.clock(), hi, lo, q['mid'], 1., vol if vol is not None else float('nan'), gate, k, m, w, n_allowed=S2.n_allowed(q['mid'], mn), cap=1e9)
+                h['shadow_meas'].update(S2.dump(), target_min=float(tm_))
+        except Exception: pass
+        tmr_ = None
+        try:
+            if P.get('target_real') is True and P.get('target_min') is not None and 0 < float(P['target_min']) <= 1.: tmr_ = float(P['target_min'])      # real money: only a lesson the user promoted
+        except Exception: tmr_ = None
+        self._hv_tmr = tmr_
+        if vol is None: why.append('אין עדיין תנודתיות של 30 יום')
+        if not gate: why.append('השער היומי של D סגור היום: אין קניות חדשות')
+        h['why'] = why
+        if not h.get('real') or (mode not in ('real', 'paused') and not h['real'].get('lots')): return      # real lots keep their sells in every mode
+        if self.st.get('mode') != 'live':
+            if h.get('_nolive') != self.st.get('mode'): h['_nolive'] = self.st.get('mode'); self._hv_ev('warn', 'קציר טווח: החשבון לא בכסף אמיתי, המסלול לא שולח פקודות')
+            return
+        h['_nolive'] = None; R = h['real']; L = HV.Ladder(state=R)
+        # 1) every open lot rests as a sell at its target (or a marketable sell when asked to sell now)
+        bfree = (self.last_bal or {}).get('BTC', {}); bfree = float(bfree.get('total', 0.)) - float(bfree.get('hold', 0.))
+        find = lambda L_, i_: next((l for l in L_.lots if l['id'] == i_), None)
+        for lid in [l['id'] for l in HV.Ladder(state=R).lots]:
+            L = HV.Ladder(state=R); lot = find(L, lid)
+            if lot is None: continue
+            rec = self.st['orders'].get(lot.get('sell_cid') or '')
+            if rec and not rec.get('final'): continue
+            if rec and rec.get('final'): lot['sell_cid'] = None
+            qty = lim.qty(min(lot['q'], max(bfree, 0.)))
+            px_ = lim.px_sell(q['bid'] * .998) if lot.get('sell_now') else lim.px_sell(lot['tp'])
+            if not lim.ok(qty, px_) and not lim.ok(lim.qty(lot['q']), px_) and self.safe('hv_merge_small', True):
+                # 9.9.3 (K7): a lot below the exchange minimum (what a partial fill leaves) can never be sold alone; it moves to the core at the bid,
+                # which sells or keeps it with its next change (as the range buy and swing do with theirs). 9.9.2 promised a merge that did not exist
+                bid_ = float(q['bid']); qq = float(lot['q']); self.st['core']['btc'] += qq
+                L.close_lot(lot, self.clock(), bid_, q=qq, proceeds=qq * bid_, keep_partial=self.safe('hv_partial_closed', True))
+                self.st['leftover']['hv_merged_btc'] = round(self.st['leftover'].get('hv_merged_btc', 0.) + qq, 8)
+                self._hv_ev('merge', f'קציר טווח: מנה {lid} ({qq:.8f} BTC) קטנה מהמינימום למכירה ועברה לליבה במחיר {bid_:,.1f}$')
+                R.update(L.dump()); continue
+            if not lim.ok(qty, px_):
+                if not lot.get('_small_noted'):
+                    lot['_small_noted'] = True
+                    if bfree < lot['q'] - 1e-12 and lim.ok(lim.qty(lot['q']), px_):
+                        self._hv_ev('skip', f'קציר טווח: מנה {lot["id"]} לא נשלחה למכירה: רק {max(bfree, 0.):.8f} BTC פנויים, השאר מוחזק בפקודה אחרת. ינוסה שוב בכל צעד.', code='hv_btc_held', ctx=dict(sleeve='harvest', side='sell', want_usd=lot['q'] * px_))
+                    else: self._hv_ev('skip', f'קציר טווח: מנה {lot["id"]} ({lot["q"]:.8f} BTC) קטנה מהמינימום למכירה; תמכר יחד עם מנה אחרת', code='exch_min', ctx=dict(sleeve='harvest', side='sell', want_usd=lot['q'] * px_))
+                R.update(L.dump()); continue
+            R.update(L.dump())                                        # the lot as it is now: the order may be final at once (its fill then closes the lot)
+            r = self._place('harvest', 'sell', qty, px_, 'Limit', 'GTC', force=bool(lot.get('sell_now')), meta=dict(hv_lot=lid))
+            L = HV.Ladder(state=R); lot = find(L, lid)
+            if r and not r.get('final') and lot is not None: lot['sell_cid'] = r['cid']; bfree -= qty
+            R.update(L.dump())
+        # 2) the next buy level rests as a limit buy. 9.1: a deeper resting buy whose turn came becomes the main one
+        deep = [d for d in (h.get('deep') or []) if (self.st['orders'].get(d.get('cid') or '') or {}).get('final') is False]
+        b0 = h.get('buy') or {}; r0 = self.st['orders'].get(b0.get('cid') or '')
+        if deep and (not b0.get('cid') or r0 is None or r0.get('final')): h['buy'] = deep.pop(0)
+        h['deep'] = deep
+        b = h.get('buy') or {}; rec = self.st['orders'].get(b.get('cid') or '')
+        if rec and rec.get('final'): h['buy'] = None; rec = None
+        L = HV.Ladder(state=R); L.mark(q['mid'])
+        N = self._hv_n(h, L, q['mid'], lim); lv = L.level(vol, k, w) if vol is not None else None; amt = L.buy_size(q['mid'], N)
+        val = L.value(q['bid']); R['peak'] = max(float(R.get('peak') or 0.), val); R['value'] = round(val, 4)
+        floor_ = float(R.get('budget_in') or h.get('budget') or 0.) * (1 - float(h.get('max_loss_pct') or 50.) / 100)
+        if val < floor_ and not h.get('stop_buys') and not self._ov('hv_stop'):
+            h['stop_buys'] = f'השווי של המסלול ({val:.2f}$) ירד מתחת לתקרת ההפסד ({floor_:.2f}$): אין קניות חדשות. המנות הפתוחות נשארות עם פקודת המכירה שלהן.'
+            self._hv_ev('stop', 'קציר טווח: ' + h['stop_buys'], push=True, code='hv_stop', ctx=dict(sleeve='harvest', side='buy'))
+        no = None; nc = None                        # 9.9.24: nc = the gate code of the reason (gapaudit.GATES)
+        og_ = self.safe('one_gate', True)           # V0.11 (S0-02): the halts, the Risk Authority, the clock and the lessons through the one entry gate
+        if mode != 'real': no = 'מושהה' if mode == 'paused' else 'המסלול לא בכסף אמיתי'; nc = 'hv_paused' if mode == 'paused' else 'hv_not_real'
+        elif h.get('stop_buys'): no = 'תקרת ההפסד'; nc = 'hv_stop'
+        elif not gate: no = 'השער היומי סגור'; nc = 'hv_gate_closed'
+        elif lv is None: no = 'אין תנודתיות'; nc = 'hv_no_vol'
+        elif N <= len(L.lots): no = f'כל {N} המנות פתוחות'; nc = 'hv_all_lots'
+        elif self.safe('hv_test_gate', True) and (tn_ := self._hv_test_now()) and tn_.get('passed') is False:
+            # V0.08 (the goal: money only in routes whose test holds): no NEW real buy while the pre-registered test of the harvest fails at
+            # today's price (13.12: t=0.02 < 2.4, and the page still showed a next buy). The open lots keep their sells; buys come back by
+            # themselves when the test holds again. Off: V0.07 (a warning only).
+            no = f"המבחן שנקבע מראש (R3) לא עובר במחיר של היום ({tn_.get('why')}). המנות הפתוחות נשארות עם פקודת המכירה; הקניות יחזרו לבד כשהמבחן יעבור"; nc = 'hv_test_fail'
+        elif amt < mn * 1.0: no = f'אין מספיק מזומן במסלול למנה ({amt:.2f}$ מול מינימום {mn:.2f}$)'; nc = 'hv_no_cash'
+        elif og_ and (g_ := self._entry_gate('harvest', pauses=False, sync=False)): no = g_[1]; nc = g_[0]      # (pauses and the sync keep the resting buy: below and in _place)
+        elif not og_ and any(x['kind'] in HALT_BLOCK + HALT_ENTRY for x in self.st['halts']): no = 'עצירה של החשבון'; nc = self._entry_code('harvest')
+        elif not og_ and self._risk_block_why(): no = self._risk_block_why(); nc = 'risk_block'            # 9.9.3 batch C5: the Risk Authority's entry block
+        elif not og_ and self.st.get('dq_entry'): no = 'איכות הנתונים: ' + str(self.st['dq_entry']); nc = 'dq_entry'      # 9.9.3 batch C7: the PC clock is off (entries only)
+        elif self.safe('hv_cash_cap', True) and self.clock() < float(h.get('buy_backoff_until') or 0): no = 'הבורסה דחתה את הקנייה האחרונה; ממתין 10 דקות'; nc = 'hv_backoff'
+        elif not og_ and self._lesson_block('harvest'): no = self._lesson_block('harvest')['why']; nc = 'lesson_block'      # 9.9.24: a lesson in force (new buys only; the lots keep their sells)
+        if not no and self.safe('lost_hold', True) and any(r_.get('sleeve') == 'harvest' and self._lost_wait(r_) for r_ in self.st['orders'].values()):
+            # V0.11 (S0-10): a harvest buy was not found on the exchange and may still fill; nothing new is bought until it is resolved (up to
+            # lost_hold_h hours). The resting orders and the lots' sells stay as they are.
+            h['no_buy'] = 'הקנייה הקודמת לא נמצאה בבורסה; ממתין שתתברר'; h['no_buy_code'] = 'lost_wait'
+            self._block('lost_wait', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
+        if no:
+            h['no_buy'] = no; self._block(nc, 'קציר טווח: אין קנייה חדשה (' + str(no) + ')', sleeve='harvest', side='buy', want_usd=amt)
+            if self.safe('fit_min', True): h['no_buy_code'] = nc          # V0.11 (S0-08): the reason's gate code goes with it
+            if rec and not rec.get('final'): self._cancel(rec, why=f'קציר: אין קנייה חדשה ({no})')
+            for d_ in h.get('deep') or []:
+                rr = self.st['orders'].get(d_.get('cid') or '')
+                if rr and not rr.get('final'): self._cancel(rr, why=f'קציר: אין קנייה חדשה ({no})')
+            R.update(L.dump()); return
+        if self._pauses():                           # a pause (API, price check, order cap) keeps the resting buy; nothing new is sent
+            h['no_buy'] = 'השהיה: ' + ' · '.join(self._pauses().values()); self._block('pause_' + str(next(iter(self._pauses()))), 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=amt); R.update(L.dump()); return
+        h['no_buy'] = None
+        if self.safe('fit_min', True): h.pop('no_buy_code', None)
+        px_lv = lv
+        if self.safe('hv_px_market', True) and q.get('ask') and lv >= float(q['ask']):
+            # V0.08: the level is above the market (a flat ladder's anchor is the highest price since its last lot: 62,068$ from 26.11, the price
+            # 47,880$ on 13.12). The rule buys now; the order is priced and SIZED at the market. Sized at the level, 15$ became 0.000257 BTC,
+            # under the exchange's 0.00026 minimum, and the harvest was stuck with "the lot is under the minimum" for good.
+            px_lv = float(q['ask'])
+        price = lim.px_buy(px_lv); qty = lim.qty(amt / (price * (1 + fee)))
+        if not lim.ok(qty, price) and self.safe('fit_min', True):
+            # V0.11 (S0-08, safety.fit_min): the gate above checks the cash against the minimum at the mid; the order is priced at the ask or the
+            # level and pays the fee, so 10.02$ of cash made a 9.99$ order the exchange refuses, written as exch_min every step. Typed now as no
+            # cash for a lot (hv_no_cash, the money the release can give back) and recorded as dormant; a resting buy that the exchange holds stays.
+            why_ = self._fit_min(amt, price, fee=fee, lim=lim)[1]; h['no_buy'] = why_; h['no_buy_code'] = 'hv_no_cash'
+            self._block('hv_no_cash', 'קציר טווח: ' + why_, sleeve='harvest', side='buy', want_usd=amt); self._dormant('harvest', qty * price, lim.min_usd(price)); R.update(L.dump()); return
+        if not lim.ok(qty, price): h['no_buy'] = f'המנה ({qty * price:.2f}$) מתחת למינימום של הבורסה'; self._block('exch_min', 'קציר טווח: ' + h['no_buy'], sleeve='harvest', side='buy', want_usd=qty * price); R.update(L.dump()); return
+        qk_ = qty; cap_ = float(self.cfg.get('max_order_usd') or 0)
+        if self.safe('cap_min_floor', True) and cap_ > 0 and qty * price > cap_:
+            # V0.11 (S0-04): the resting buy is compared with what _place sends under max_order_usd (V0.10 compared it with the uncut size, so a
+            # binding cap cancelled the buy and sent it again every other step, up to the harvest's daily cap)
+            qk_ = self._cap_qty(qty, price, cap_, lim, 'buy', False)
+        if rec and not rec.get('final'):
+            # 8.1: re-priced only when the level moved by more than 0.5% (a rising anchor would otherwise re-send it on every new high);
+            # until then it rests up to 0.5% under the tested level, so it fills a little later and a little lower than the rule
+            if abs(float(rec.get('price') or 0) / price - 1) <= .005 and abs(float(rec['qty']) / qk_ - 1) <= .10:
+                R.update(L.dump()); self._hv_deep(h, R, vol, k, m, w, lim, fee, q['mid'], mn); return
+            if not self._hv_room(rec, amt):
+                R.update(L.dump()); return                           # 9.9.24 (hv_cap_keep): the cap would not let the new level go out: the old one stays
+            if float(rec.get('filled') or 0) <= 0: self._cancel(rec, why=f"קציר: תמחור מחדש (מחיר {float(rec.get('price') or 0):,.1f} -> {price:,.1f}, כמות {float(rec['qty']):.8f} -> {qty:.8f})")
+            R.update(L.dump()); return                           # the new level is sent after the exchange confirms the cancel
+        R.update(L.dump())
+        r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m, **(dict(hv_tmin=tmr_) if tmr_ else {})))
+        if r and not r.get('final'): h['buy'] = dict(cid=r['cid'], lv=lv, price=price, qty=qty, t=self.clock())
+
+    def _hv_n(self, h, L, mid, lim, band=.005):
+        """9.9.24 (safety.hv_n_sticky): the number of lots N of the real ladder, kept while the price stays inside +-band of where it would
+        still be allowed. HV.Ladder.n_allowed is int(value / (minimum x 1.02)): with 50$ and the exchange minimum 0.00026 BTC its 3/4 boundary
+        is at 47,134$, and the real account traded on that line for two days, so the buy's size flipped 12.5$ <-> 16.6$ on 0.05% moves and
+        every flip cancelled it (85 buys, all cancelled, a median life of 80 s, the daily cap of 40 spent by 02:28 and 03:46 UTC). The band is
+        the re-price band of the level itself (0.5%); the 2% margin of n_allowed keeps each lot above the minimum inside it, and lim.ok still
+        checks every order. The rule of harvest.py (the tested one) and the paper ladders are unchanged."""
+        N = L.n_allowed(mid, lim.min_usd(mid))
+        if not self.safe('hv_n_sticky', True): h.pop('n_keep', None); return N
+        k_ = h.get('n_keep')
+        if k_ is not None:
+            ns = [L.n_allowed(p_, lim.min_usd(p_)) for p_ in (mid * (1 - band), mid * (1 + band))]
+            if min(ns) <= int(k_) <= max(ns): N = int(k_)
+        h['n_keep'] = N; return N
+
+    def _hv_room(self, rec, usd):
+        """9.9.24 (safety.hv_cap_keep): True when the harvest's daily order cap leaves room to send the order that would replace `rec`.
+        When it does not, the resting order is kept (a buy a little off the rule's level beats no buy on the book until the next day) and
+        the gate is written with its code."""
+        if not self.safe('hv_cap_keep', True) or rec is None or rec.get('final'): return True
+        d = time.strftime('%Y-%m-%d', time.gmtime(self.clock())); n = int((self.st.get('hv_day') or {}).get(d, 0))
+        if n < int(self.cfg.get('harvest_orders_per_day') or 40): return True
+        self._block('hv_daycap', 'קציר טווח: הפקודה הקיימת נשארת בבורסה, כי התקרה היומית לא מאפשרת לשלוח אותה מחדש ברמה החדשה', sleeve='harvest', side=rec.get('side') or 'buy', want_usd=usd)
+        return False
+
+    def _hv_deep(self, h, R, vol, k, m, w, lim, fee, mid, mn):
+        """9.1: up to depth-1 more resting buys under the main one, each at the level and size the ladder would have after the ones above it
+        fill. The levels and sizes are the rule's own; they only rest earlier, so a fast drop through several levels is caught at each level.
+        One new order per step. Depth 1 (the default) is the rule exactly as it was tested."""
+        depth = max(1, min(3, int(h.get('depth') or 1))); deep = h.get('deep') or []; b = h.get('buy') or {}
+        rec_of = lambda d: self.st['orders'].get(d.get('cid') or '')
+        if depth <= 1 or not b.get('cid') or vol is None:
+            for d in deep:
+                r_ = rec_of(d)
+                if r_ and not r_.get('final') and float(r_.get('filled') or 0) <= 0: self._cancel(r_)
+            return
+        L = HV.Ladder(state=R); L.mark(mid); N = int(h['n_keep']) if self.safe('hv_n_sticky', True) and h.get('n_keep') is not None else L.n_allowed(mid, mn); want = []
+        L.open_lot('sim', float(b['lv']), float(b['qty']) * float(b['price']) * (1 + fee), vol, m)
+        for _ in range(depth - 1):
+            lv = L.level(vol, k, w)
+            if lv is None or len(L.lots) >= N: break
+            amt = L.buy_size(mid, N); price = lim.px_buy(lv); qty = lim.qty(amt / (price * (1 + fee)))
+            if amt < mn or not lim.ok(qty, price): break
+            want.append((lv, price, qty)); L.open_lot('sim', lv, amt, vol, m)
+        for i, d in enumerate(list(deep)):
+            if i >= len(want) or abs(float(d['price']) / want[i][1] - 1) > .005 or abs(float(d['qty']) / want[i][2] - 1) > .10:
+                r_ = rec_of(d)
+                if r_ and i < len(want) and not self._hv_room(r_, want[i][1] * want[i][2]): return     # 9.9.24 (hv_cap_keep): kept, as for the main buy
+                if r_ and not r_.get('final') and float(r_.get('filled') or 0) <= 0: self._cancel(r_, why='קציר: תמחור מחדש של קנייה עמוקה' if i < len(want) else 'קציר: קנייה עמוקה שכבר לא נדרשת')
+                return                                           # the new level is sent after the exchange confirms the cancel
+        if len(deep) < len(want) and not self._pauses():
+            lv, price, qty = want[len(deep)]
+            tm_ = getattr(self, '_hv_tmr', None)
+            r = self._place('harvest', 'buy', qty, price, 'Limit', 'GTC', meta=dict(hv_lv=lv, hv_vol=vol, hv_m=m, **(dict(hv_tmin=tm_) if tm_ else {})))
+            if r and not r.get('final'): h['deep'] = deep + [dict(cid=r['cid'], lv=lv, price=price, qty=qty, t=self.clock())]
+
+    def _xp_scan(self):
+        """9.1: every real order that became final goes once to the experience store (the engine sets self.xp)."""
+        fn = getattr(self, 'xp', None)
+        if not fn: return
+        for cid, r in self.st['orders'].items():
+            if r.get('final') and not r.get('xp'):
+                r['xp'] = True
+                try: fn('real_order', account=self.name, cid=cid, **{k_: r.get(k_) for k_ in ('sleeve', 'side', 'type', 'qty', 'price', 'avg', 'filled', 'fee', 'status', 'placed', 'first_fill_at')})
+                except Exception: pass
+
+    def _hv_test_now(self):
+        """9.9.8: the harvest's own pre-registered test (R3) computed again at the price now (the engine sets test_check). The page
+        showed the stored verdict "passed" also when the recheck no longer holds. dict(passed, why) or None."""
+        fn = getattr(self, 'test_check', None)
+        if fn is None: return None
+        try:
+            r = fn('R3') or {}; return dict(passed=r.get('passed'), why=r.get('why'), t=r.get('t'))
+        except Exception: return None
+
+    def hv_view(self, q):
+        h = self.st.get('harvest') or dict(HV_DEF); P = (self.plan or {}).get('harvest') or {}; px = (q or self.last_quote or {}).get('mid')
+        def side(D, real):
+            if not D: return None
+            L = HV.Ladder(state=D); lv = L.level(P.get('vol'), float(P.get('k') or 1.), float(P.get('widen') or 1.)) if P.get('vol') is not None else None
+            try: mn = self.venue.limits().min_usd(px) if (self.venue and px) else None
+            except Exception: mn = None
+            N = L.n_allowed(px, mn) if px else None
+            lots = [dict(id=l['id'], t=time.strftime('%d.%m %H:%M', time.gmtime(float(l['t']))) if isinstance(l.get('t'), (int, float)) else str(l.get('t')), q=round(l['q'], 8), ent=round(l['ent'], 1), tp=round(l['tp'], 1),
+                         amt=round(l['amt'], 2), mtm_pct=None if not px else round((px * (1 - L.fee) / (l['ent'] * (1 + L.fee)) - 1) * 100, 2), to_target_pct=None if not px else round((l['tp'] / px - 1) * 100, 2),
+                         sell=(self.st['orders'].get(l.get('sell_cid') or '') or {}).get('status') if real else None) for l in L.lots]
+            st = HV.stats(L.closed, L.lots, px, L.fee) if px else None
+            return dict(cash=round(L.cash, 4), value=None if not px else round(L.value(px), 4), budget=D.get('budget_in') or (h.get('shadow_budget') if not real else None), lots=lots, n_allowed=N,
+                        next_level=None if lv is None else round(lv, 1), next_size=None if not px else round(L.buy_size(px, N or 0), 2), anchor=None if L.anchor is None else round(L.anchor, 1),
+                        next_now=bool(lv is not None and px and lv >= px),          # V0.08: the level is above the price: the rule buys now, at the market
+                        closed=[dict(c, t0=time.strftime('%d.%m %H:%M', time.gmtime(float(c['t0']))) if isinstance(c.get('t0'), (int, float)) else c.get('t0'), t1=time.strftime('%d.%m %H:%M', time.gmtime(float(c['t1']))) if isinstance(c.get('t1'), (int, float)) else c.get('t1'),
+                                     pnl=round(c['pnl'] * 100, 3)) for c in L.closed[-50:]][::-1],
+                        stats=st, started=None if not D.get('started') else time.strftime('%Y-%m-%d %H:%M', time.gmtime(D['started'])),
+                        pnl_usd=None if not px else round(L.value(px) - float(D.get('budget_in') or (h.get('shadow_budget') if not real else 0) or 0), 4))
+        b = h.get('buy') or {}; rec = self.st['orders'].get(b.get('cid') or '') if b else None
+        return dict(mode=h.get('mode'), budget=h.get('budget'), shadow_budget=h.get('shadow_budget'), max_loss_pct=h.get('max_loss_pct'), confirmed=bool(h.get('confirmed')), confirm_text=HV_CONFIRM,
+                    reserve=round(self.hv_reserve(), 2) or None,          # V0.10: dollars set aside for a waiting request to go real
+                    stop_buys=h.get('stop_buys'), no_buy=h.get('no_buy'), why=h.get('why') or [], inputs=P, real=side(h.get('real'), True), shadow=side(h.get('shadow'), False),
+                    buy=None if not rec else dict(price=rec.get('price'), qty=rec.get('qty'), status=rec.get('status'), filled=rec.get('filled'), lv=b.get('lv')),
+                    depth=int(h.get('depth') or 1), n_keep=h.get('n_keep'), deep=[dict(price=d.get('price'), qty=d.get('qty'), lv=d.get('lv')) for d in h.get('deep') or []],
+                    events=(h.get('events') or [])[-40:][::-1], since=None if not h.get('since') else time.strftime('%Y-%m-%d %H:%M', time.gmtime(h['since'])),
+                    test=dict(now=self._hv_test_now(), verdict='עבר', period='2022-01-01 עד 2026-11-08', closed=246, mean_closed_pct=4.39, mean_all_pct=2.03, t=3.83, sleeve_pct=24.5, hold_pct=58.2, max_dd_pct=-47.1,
+                              years={'2022': -41.2, '2023': 92.0, '2024': 18.3, '2025': 3.9, '2026': -12.6}, small=dict(n=4, budget=60, ret_pct=24.4, t=1.67, max_dd_pct=-59.4),
+                              note='כלל של D בלי שינוי: קנייה במדרגות מתחת לשיא, כל מנה נמכרת רק ביעד שלה, בלי עצירה. עמלה 0.25%.'))
+
+    # ---------- guards
+    def _guards(self, q):
+        b = self.last_bal; pl = self.plan or {}; px = pl.get('px')
+        pxl = getattr(self, 'px_live', None)           # 8.1: the live Bitstamp price (every 5 s) instead of the last 5-minute bar, so a fast move is not a false mismatch
+        if pxl and self.clock() - pxl[1] < 60 and pxl[0]: px = pxl[0]
+        # 9.9.2: freshness. The engine stamps px_live with the time of the last Bitstamp trade (9.9.1 stamped it with 'now', so a dead
+        # stream looked fresh); a stale reference or a stale plan pauses non-urgent orders until they are fresh again (urgent exits still go)
+        pxa = float(self.safe('px_max_age_s', 0) or 0)
+        if pxa > 0 and pxl is not None:
+            age_ = self.clock() - float(pxl[1] or 0)
+            if age_ > pxa and 'feed' not in self.st['pauses']: self.st['pauses']['feed'] = f'אין מחיר חי מ-Bitstamp כבר {age_/60:.0f} דקות'; self._event('pause', self.st['pauses']['feed'], push=True, code='pause_feed')
+            elif age_ <= pxa and 'feed' in self.st['pauses']: self.st['pauses'].pop('feed'); self._event('resume', 'המחיר החי חזר')
+        pma = float(self.safe('plan_max_age_s', 0) or 0)
+        if pma > 0 and self.plan_at is not None:
+            age_ = self.clock() - self.plan_at
+            if age_ > pma and 'plan' not in self.st['pauses']: self.st['pauses']['plan'] = f'התוכנית מהמנוע ישנה ({age_/60:.0f} דקות): המנוע לא החליט לאחרונה'; self._event('pause', self.st['pauses']['plan'], push=True, code='pause_plan')
+            elif age_ <= pma and 'plan' in self.st['pauses']: self.st['pauses'].pop('plan'); self._event('resume', 'תוכנית חדשה מהמנוע')
+        if (self.venue.health().get('consecutive_fails') or 0) == 0 and 'api' in self.st['pauses']: self.st['pauses'].pop('api'); self._event('resume', 'הבורסה עונה שוב', push=True)
+        if self.safe('dq_pause', True):
+            # 9.9.3 (stage 1.6, engine batch C3): the plan's data-quality record. A plan the engine marked blocked (clock off against the
+            # server, candles too old) pauses new orders like a stale plan; read defensively (an older engine sends no 'dq')
+            dq = pl.get('dq') if isinstance(pl.get('dq'), dict) else None; bl = (dq or {}).get('blocked') or []
+            if self.safe('dq_clock_entry_only', True) and isinstance(bl, (list, tuple)):
+                # 9.9.3 batch C7 (review): the clock cause only. The exchange calls use their own measured offset and the bar clock is corrected,
+                # so a PC clock 31 s off is no reason to stop V7's sales, take-profits and exits: it blocks new entries (like the Risk Authority)
+                clk = [x for x in bl if isinstance(x, dict) and x.get('k') == 'clock']; bl = [x for x in bl if not (isinstance(x, dict) and x.get('k') == 'clock')]
+                cw = ' · '.join(str(x.get('why') or x.get('k')) for x in clk)
+                if cw and self.st.get('dq_entry') != cw:
+                    new_ = not self.st.get('dq_entry'); self.st['dq_entry'] = cw
+                    if new_: self._event('pause', f'איכות הנתונים: {cw}. אין כניסות חדשות עד שהשעון יסונכרן; מכירות, יעדים ויציאות ממשיכים', push=True, code='dq_entry', ctx=dict(side='buy'))
+                elif not cw and self.st.get('dq_entry'): self.st['dq_entry'] = None; self._event('resume', 'שעון המחשב תקין שוב: כניסות חדשות מותרות')
+            elif self.st.get('dq_entry'): self.st['dq_entry'] = None
+            why = ' · '.join(str((x or {}).get('why') or (x or {}).get('k') or x) for x in bl if x) if isinstance(bl, (list, tuple)) else ''
+            if why and self.st['pauses'].get('dq') != f'איכות הנתונים: {why}':
+                new_ = 'dq' not in self.st['pauses']; self.st['pauses']['dq'] = f'איכות הנתונים: {why}'
+                if new_: self._event('pause', self.st['pauses']['dq'], push=True, code='pause_dq')
+            elif not why and 'dq' in self.st['pauses']: self.st['pauses'].pop('dq'); self._event('resume', 'איכות הנתונים תקינה שוב')
+        elif self.st.get('dq_entry'): self.st['dq_entry'] = None
+        if px:
+            dev = abs(q['mid'] / px - 1) * 100
+            if dev > float(self.cfg['price_check_pct']) and 'price' not in self.st['pauses']: self.st['pauses']['price'] = f'מחיר CEX.IO רחוק {dev:.1f}% מ-Bitstamp'; self._event('pause', self.st['pauses']['price'], push=True, code='pause_price')
+            elif dev < float(self.cfg['price_check_pct']) / 2 and 'price' in self.st['pauses']: self.st['pauses'].pop('price'); self._event('resume', 'המחירים התיישרו')
+        d = time.strftime('%Y-%m-%d', time.gmtime(self.clock()))
+        if 'daycap' in self.st['pauses'] and self.st['day'].get(d, 0) < int(self.cfg['max_orders_per_day']): self.st['pauses'].pop('daycap')
+        if not b: return
+        if self._need_bal: self._streak = 0; return            # a fill after the last balance read: compare next time
+        hp_ = self.hv_pending_btc()                    # 9.9.3 (K7): partly filled harvest orders
+        lots = self.st['core']['btc'] + self.st['bid'].get('lot', 0.) + self.st['swing'].get('lot', 0.) + self.st['manual'].get('lot', 0.) + self.st['lab'].get('lot', 0.) + self.hv_btc() + hp_; diff = b['BTC']['total'] - lots
+        tol = max(self.venue.limits().lot * 3, b['BTC']['total'] * float(self.cfg['reconcile_tolerance_pct']) / 100, 1. / q['mid'])
+        pending = any(not r.get('final') and r['status'] in ('sent', 'unknown') for r in self.st['orders'].values())
+        hv_ = self.hv_btc()
+        known = abs(diff) > tol and not pending and hv_ > 0 and abs(diff + hv_) <= tol and abs(self.st['core']['btc'] - b['BTC']['total']) <= tol
+        if self.safe('hv_autofix_confirm', True):
+            # 9.9.3 (K9): the 8.2.1 fix looks the same as a harvest sale that filled between the order poll and the balance read, and as harvest BTC
+            # that is gone (core at 0). It now needs a core that holds the BTC and the same picture on a second, fresh balance read
+            if known and self.st['core']['btc'] <= tol: known = False
+            if known:
+                fx = self.st.get('_hvfix') or {}
+                if fx.get('bal_t') is None or fx.get('bal_t') == self._bal_t:
+                    if fx.get('bal_t') is None: self.st['_hvfix'] = dict(bal_t=self._bal_t)
+                    self._need_bal = True; known = False
+            else: self.st.pop('_hvfix', None)
+        if known:
+            # 8.2.1: a known cause, fixed on the spot: the core's books hold all the exchange BTC and the harvest lots hold theirs again
+            old_ = self.st['core']['btc']; self.st['core']['btc'] = max(b['BTC']['total'] - hv_ - (lots - old_ - hv_), 0.)
+            self.st['halts'] = [h_ for h_ in self.st['halts'] if h_['kind'] != 'balance']; self._streak = 0
+            psh = True
+            if self.safe('hv_autofix_confirm', True):
+                self.st.pop('_hvfix', None); psh = self.clock() - float(self.st.get('_hvfix_push') or 0) >= 86400
+                if psh: self.st['_hvfix_push'] = self.clock()
+            self._event('fix', f'ספרי הליבה תוקנו מ-{old_:.8f} ל-{self.st["core"]["btc"]:.8f} BTC: הביטקוין של קציר הטווח ({hv_:.8f}) נספר גם בליבה. המסחר ממשיך.', push=psh)
+            lots = lots - old_ + self.st['core']['btc']; diff = b['BTC']['total'] - lots
+        if self.st.get('liq_pending'): self._streak = 0                     # 9.9.3: an emergency sale is still selling what its cancels released
+        elif abs(diff) > tol and not pending:
+            self._streak += 1
+            if self._streak >= 3: self.halt('balance', f'הביטקוין בבורסה ({b["BTC"]["total"]:.8f}) לא תואם לספרי הבוט ({lots:.8f})')
+        else: self._streak = 0
+        self.st['reconcile'] = dict(exchange_btc=b['BTC']['total'], books_btc=lots, diff=diff, ok=abs(diff) <= tol, hv_pending_btc=round(hp_, 8) if hp_ else 0.)
+        if self.safe('hv_cash_cap', True): self._hv_cash_check(b, pending)
+        eq = self.equity(q, b); se = self.st.get('start_equity'); st0 = self.st.get('started_at')
+        r = self.perf_ratio(eq) if (eq and se) else None              # 9.9.3 (N6): deposits and withdrawals are not gains or losses
+        if eq and se and st0 and self.curves:
+            days = (self.clock() - st0) / 86400; hf = floor_at(self.curves['halt']['curve'], days); wf = floor_at(self.curves['warn']['curve'], days)
+            k_ = self.dial()                                   # 7.8: at a lower dial the expected falls are smaller, so the lines move up in proportion
+            hf = None if hf is None else 1 - (1 - hf) * k_; wf = None if wf is None else 1 - (1 - wf) * k_
+            lvl = (lambda f_: se * f_) if (r is None or r <= 0 or not self.st.get('flows')) else (lambda f_: eq * f_ / r)      # the value at which a line is crossed
+            self.st['guard'] = dict(days=round(days, 2), ratio=round(r, 4), halt_floor=hf, warn_floor=wf, halt_usd=None if hf is None else round(lvl(hf), 2), warn_usd=None if wf is None else round(lvl(wf), 2))
+            if hf is not None and r < hf and self.st.get('flow_cand') and self.safe('flows_in_guards', True): pass      # a deposit/withdrawal being confirmed: decide on the next read
+            elif hf is not None and r < hf: self.halt('expect', f'השווי {eq:.2f}$ מתחת לרצפת הציפייה ({lvl(hf):.2f}$): המציאות גרועה ממה שהמודל מאפשר. אין כניסות חדשות; יציאות ממשיכות.', cancel=False)
+            elif wf is not None and r < wf and self.st.get('_warned') != d: self.st['_warned'] = d; self._event('warn', f'אזהרה: השווי {eq:.2f}$ מתחת לקו האזהרה ({lvl(wf):.2f}$). המסחר ממשיך.', push=True)
+            if self.safe('expect_lift', False): self._expect_lift(r, wf)        # V0.11 (S0-02): off by default (stop mode waits for the user)
+        tw = (pl.get('twin') or {})
+        if eq and se and tw.get('value') and tw.get('capital'):
+            dv = (r - tw['value'] / tw['capital']) * 100
+            # 9.9.5 (safety.div_rebase): when the engine's on-chain data changed on purpose (plan twin.basis), the twin's whole past is replayed
+            # with the new core target while this account held the old one; the jump of that moment is kept as an offset, the rest is real
+            if self.safe('div_rebase', True):
+                b_ = tw.get('basis'); raw0 = self.st.get('div_raw'); now_ = self.clock(); pa_ = self.plan_at
+                if b_ and self.st.get('div_basis') != b_:
+                    # the jump is measured only against the gap of a step at most DIV_RAW_MAX_S before, taken against a plan that arrived at most
+                    # DIV_RAW_MAX_S before this one (normally the previous 5-minute plan). An older value (the engine or this copy was stopped,
+                    # mode off, or the engine sent no new plan for a while, so the old twin stood still while the price moved) would also take in
+                    # the real gap built up meanwhile, so then the new basis is only recorded and the jump stays in the gap shown (as in 9.9.4)
+                    rpa_ = self.st.get('div_raw_pa')
+                    fresh_ = (raw0 is not None and abs(now_ - float(self.st.get('div_raw_t') or 0.)) <= DIV_RAW_MAX_S
+                              and rpa_ is not None and pa_ is not None and abs(pa_ - float(rpa_)) <= DIV_RAW_MAX_S)
+                    if fresh_: self.st['div_offset'] = round(float(self.st.get('div_offset') or 0.) + (dv - raw0), 4)
+                    elif raw0 is not None: self._event('info', 'נתוני ה-on-chain השתנו כשהבוט לא רץ או לא קיבל תוכנית עדכנית מהמנוע: הפער מול התאום כולל גם את הקפיצה של השינוי')
+                    self.st['div_basis'] = b_
+                self.st['div_raw'] = round(dv, 4); self.st['div_raw_t'] = now_; self.st['div_raw_pa'] = pa_; dv -= float(self.st.get('div_offset') or 0.)
+            self.st['divergence_pct'] = round(dv, 2)
+            if abs(dv) > float(self.cfg['divergence_alert_pct']) and self.st.get('_div') != d: self.st['_div'] = d; self._event('warn', f'פער של {dv:+.1f} נקודות מול התאום על נייר', push=True)
+        try: self._hv_release()
+        except Exception: self.log('live hv release', traceback.format_exc()[-300:])
+        if self.safe('hv_test_alert', True) and (self.st.get('harvest') or {}).get('mode') == 'real':
+            # 9.9.8: real harvest whose own test no longer holds on today's price: said once when it changes (nothing is switched off: your choice)
+            tn = self._hv_test_now()
+            if tn and tn.get('passed') is False and self.safe('hv_test_alert', True):
+                # V0.02: also a warning in the list of stops, with a button that moves the harvest to the shadow (the page), every day
+                # while it lasts (a dismissed warning comes back after 24 hours); the choice stays the user's
+                self._warn('hv_test', f"קציר הטווח בכסף אמיתי, והמבחן שלו (R3) לא עובר במחיר של היום: {tn.get('why')}", push=bool(self.st.get('_hv_stale')))   # the first day's message is the one below
+            if tn and tn.get('passed') is False and not self.st.get('_hv_stale'):
+                self.st['_hv_stale'] = True
+                self._event('warn', f"קציר הטווח רץ בכסף אמיתי, והמבחן שלו (R3) כבר לא עובר במחיר של היום: {tn.get('why')}. הבוט לא מכבה אותו לבד. שקול להעביר אותו לצל בדף הזה.", push=True)
+            elif tn and tn.get('passed') is True and self.st.get('_hv_stale'): self.st['_hv_stale'] = False; (self.st.get('warnings') or {}).pop('hv_test', None)
+        if self.safe('under_target_alert', True):
+            # 9.9.8: the core under V7's target by more than 10% of its capital (and the minimum order) for 6 hours: one push a day, with the reason
+            try:
+                ex = self.explain(q); g_ = ex.get('gap_usd'); now_ = self.clock()
+                if ex.get('state') == 'too_small':                # 9.9.16: said once (and again if the needed amount changes)
+                    if self.st.get('_small_told') != ex.get('need_usd'): self.st['_small_told'] = ex.get('need_usd'); self._event('warn', ex['text'], push=True)
+                elif self.st.get('_small_told'): self.st['_small_told'] = None
+                if g_ is not None and g_ > max(float(ex.get('min_usd') or 10.), .10 * float(ex.get('eq_used') or 0.)) and ex.get('state') != 'moving':
+                    self.st.setdefault('under_since', now_)
+                    if now_ - self.st['under_since'] > 6 * 3600 and self.st.get('_under') != d:
+                        self.st['_under'] = d; self._event('warn', f"הליבה מתחת ליעד של V7 כבר {(now_ - self.st['under_since']) / 3600:.0f} שעות, חסרים {g_:.2f}$. {ex.get('text')}", push=True)
+                else: self.st.pop('under_since', None)
+            except Exception: pass
+
+    def _hv_cash_check(self, b, pending):
+        """9.9.3 (K9): the harvest's dollar claim (its cash, less what partly filled buys already spent) is at most the dollars on the exchange.
+        After a withdrawal that leaves less, the claim is cut to what exists (and its budget with it, so the cut is not a loss); 9.9.2 let the
+        core sell BTC to cover a claim on dollars that were gone. Needs the same picture on two fresh balance reads."""
+        h = self.st.get('harvest') or {}; R = h.get('real')
+        if not R or (h.get('mode') not in ('real', 'paused') and not R.get('lots')) or pending: self.st.pop('_hvcash', None); return
+        usd = float(b['USD']['total']); claim = float(R.get('cash') or 0.) + self.hv_pending_usd(); over = claim - usd
+        if over <= max(.5, .001 * usd): self.st.pop('_hvcash', None); return
+        c = self.st.get('_hvcash') or {}
+        if c.get('bal_t') is None or c.get('bal_t') == self._bal_t:
+            if c.get('bal_t') is None: self.st['_hvcash'] = dict(bal_t=self._bal_t)
+            self._need_bal = True; return
+        self.st.pop('_hvcash', None); R['cash'] = float(R.get('cash') or 0.) - over
+        R['budget_in'] = max(float(R.get('budget_in') or 0.) - over, 0.); h['budget'] = R['budget_in']
+        self._hv_ev('cash', f'קציר טווח: המזומן של המסלול ({claim:.2f}$) גדול מהדולרים בבורסה ({usd:.2f}$), כנראה אחרי משיכה. המסלול הוקטן ב-{over:.2f}$ (גם התקציב), והליבה לא מוכרת ביטקוין כדי לכסות אותו.', push=True)
+
+    # ---------- free cash
+    def free_usd(self, exclude=None):
+        b = self.last_bal
+        if not b: return 0.
+        res = sum((ch['qty'] - ch.get('filled', 0.)) * (self.last_quote or {}).get('ask', 0) * 1.01 for ch in self.st['chases'].values() if ch['side'] == 'buy' and ch['id'] != exclude and not self._live_order(ch))
+        if exclude != 'harvest': res += self.hv_reserved() + self.hv_reserve()          # 8.1: the harvest sleeve's unspent cash is its own (V0.10: and a waiting request's budget)
+        elif res > 0 and self.safe('hv_reserve_chase', True):
+            # V0.10: the harvest's own view while dollars are set aside for a waiting request (hv_reserve): a buy chase between two orders is
+            # counted at ask x 1.01 for its whole size, but its next order is sized from free_usd(exclude=its id), which keeps the set-aside
+            # dollars out, so it can never take them. Counted in full, a core chase sized at the mid (on eq_used, which leaves the reserve out)
+            # ate about 1% of its size from the reserve's 0.5% cushion, and a due request was refused ("bigger than the free dollars") while
+            # the exchange showed the dollars free. Off: counted in full, as V0.09.
+            rv_ = self.hv_reserve()
+            if rv_ > 0: res = min(res, max(b['USD']['total'] - b['USD']['hold'] - rv_, 0.))
+        return max(b['USD']['total'] - b['USD']['hold'] - res, 0.)
+
+    def _live_order(self, ch):
+        r = self.st['orders'].get(ch.get('cid') or ''); return r is not None and not r.get('final')
+
+    # ---------- chases (non-urgent trades at the best price, then market)
+    def _new_id(self, pre, held):
+        """9.9.3 (safety.unique_cid): the id of a new order or chase: prefix, clock in ms and two random digits, drawn again while that id is
+        already held. 9.9.2 drew once, so two orders of one step in the same millisecond got the same id 1 time in 90 and the second record
+        replaced the first in the books (a flaky test showed it). Off: one draw, as 9.9.2."""
+        ms = int(self.clock() * 1000); cid = f'{pre}{ms}{random.randint(10, 99)}'
+        if not self.safe('unique_cid', True): self._my_cids.add(cid); return cid
+        n = 0
+        while cid in held:
+            n += 1; cid = f'{pre}{ms}{random.randint(10, 99)}' if n < 200 else f'{pre}{ms}{random.randint(10, 99)}{n}'
+        self._my_cids.add(cid); return cid
+
+    @staticmethod
+    def _cid_time(cid):
+        """9.9.5: the send time (seconds) written into a bot order id: 'bl' + two letters + the clock in ms + random digits. None when it has none."""
+        m_ = re.match(r'^bl[a-z]{2}(\d{13})\d{2,}$', str(cid or ''))
+        return int(m_.group(1)) / 1000. if m_ else None
+
+    def _books_btc(self):
+        """V0.08: the BTC every sleeve's books hold (as the reconciliation counts it)."""
+        return (float(self.st['core'].get('btc') or 0.) + self.st['bid'].get('lot', 0.) + self.st['swing'].get('lot', 0.) + self.st['manual'].get('lot', 0.) +
+                self.st['lab'].get('lot', 0.) + self.hv_btc() + self.hv_pending_btc())
+
+    def _old_fill_unsupported(self, rec, delta, old_):
+        """V0.08 (safety.old_fill_guard): the first fill seen of an order sent by an earlier run more than old_fill_h hours ago, when a fresh
+        balance does not show it (a buy whose BTC is not there, a sell whose BTC is still there). Fills of this run are never questioned."""
+        if not self.safe('old_fill_guard', True) or old_ > 1e-12 or not self.venue: return False
+        placed = float(rec.get('placed') or 0.); created = float(rec.get('created') or placed or 0.)
+        if not placed or placed >= self._boot - 60: return False
+        if self.clock() - min(placed, created or placed) < float(self.safe('old_fill_h', 24) or 24) * 3600: return False
+        try:
+            b = self.last_bal
+            if not b or self.clock() - float(self._bal_t or 0) > 120: b = self.venue.balances(); self.last_bal = b; self._bal_t = self.clock()
+            ex = float(b['BTC']['total'])
+        except Exception: return False
+        books = self._books_btc(); tol = max(1e-8, .02 * delta)
+        return (ex + tol < books + delta) if rec.get('side') == 'buy' else (ex - tol > books - delta)
+
+    def perf_restart(self, confirm=None, why='ביקשת', auto=False):
+        """V0.08: a new starting point for the profit, the time-weighted return and the peak: the start value is the value now, and the
+        deposits and withdrawals so far are kept aside (perf_segments). Nothing is sent to the exchange and no book changes."""
+        with self.lock:
+            if not auto and not _consent('perf_restart', confirm): return dict(ok=False, error=_consent_err('perf_restart'))
+            q = self.last_quote or {}; b = self.last_bal
+            if not b or not q.get('mid'): return dict(ok=False, error='אין עדיין יתרה ומחיר מהבורסה')
+            eq = self.equity(q, b); seg = self.st.setdefault('perf_segments', [])
+            seg.append(dict(frm=self.st.get('perf_from') or self.st.get('started_at'), to=self.clock(), start_equity=self.st.get('start_equity'), flows=list(self.st.get('flows') or []), equity_end=round(eq, 4), why=why))
+            del seg[:-10]
+            self.st['start_equity'] = round(eq, 6); self.st['start_price'] = q['mid']; self.st['perf_from'] = self.clock(); self.st['flows'] = []
+            self.st['flow_ref'] = dict(usd=b['USD']['total'], btc=b['BTC']['total'], t=self.clock())
+            g = self.st.get('governance')
+            if isinstance(g, dict): g.update(peak=eq, reference_equity=eq, day_start=eq, current_adjusted=eq, drawdown_pct=0.)
+            moved_ = []
+            if self.safe('perf_restart_archive', True):
+                # V0.08: the value log and the twin record start again too (13.12: they held rows merged from three or four installs and two
+                # accounts); the old files stay next to them under _before_<time>
+                stamp_ = time.strftime('%Y%m%d_%H%M%S', time.gmtime(self.clock()))
+                for n_ in ('equity.csv', 'history_twin.csv'):
+                    p_ = os.path.join(self.dir, n_)
+                    if os.path.exists(p_):
+                        try: os.replace(p_, os.path.join(self.dir, n_[:-4] + f'_before_{stamp_}.csv')); moved_.append(n_)
+                        except Exception: pass
+            seg[-1]['archived'] = moved_
+            self._event('mode', f'נקודת התחלה חדשה לביצועים ({why}): השווי {eq:.2f}$ הוא נקודת הפתיחה. הקודם נשמר בצד; שום פקודה לא נשלחה.', push=True); self.save()
+            return dict(ok=True, start_equity=round(eq, 2))
+
+    def _twin_lifted(self):
+        """9.9.5: a twin halt is removed (the phrase, \"המשך מסחר\" without resume_needs_kind, or a mode change). From now on an order of the
+        other copy is a leftover of a closed copy: every one already seen (st['twin_ext'], not only the last 50 the page shows) leaves ext_seen,
+        so the next step looks at it again and cancels it as stale, as after a restart; only orders sent after this moment count as a twin."""
+        self._twin_after = self.clock(); tw_ = set(self.st.get('twin_ext') or []) | {x.get('cid') for x in self.st.get('twin_seen') or []}
+        self.st['ext_seen'] = [c_ for c_ in self.st['ext_seen'] if c_ not in tw_]; self.st['twin_ext'] = []
+
+    def _twin_of(self, o, archive=False):
+        """9.9.5 (safety.twin_guard): an order with this bot's prefix that the books do not know, that this process did not send, and that was
+        sent more than twin_slack_s after this process started (the time in its id, else the exchange's create time). Only another copy of the
+        bot on the same account sends such an order: an old folder still running after an upgrade, the autostart copy next to a manual start,
+        another PC with the same keys. Up to 9.9.4 each copy cancelled the other's orders as 'stale' and both kept trading against one balance.
+        Now its orders are left alone, this copy stops (a blocking halt that cancels only its own orders) and you get a message. A twin halt is
+        lifted with its own phrase, after you close the other copy; orders sent before that moment are then handled as stale again.
+        archive=True (a finished order from the archive scan): only the time rule, never the 'halted' one. A filled order needs no protection,
+        and this copy's own filled orders from an earlier run are in that archive too (not in the books after 3 days, not in _my_cids)."""
+        if not self.safe('twin_guard', True): return False
+        cid = str(o.get('cid') or '')
+        if cid in self._my_cids: return False
+        # V0.11 (S0-11, live.safety.twin_entry_always): an entry-only twin block uses the time rule too, so this copy's own leftovers from
+        # before its start are still handled as stale (they would otherwise be kept as the other copy's, and keep the block alive)
+        twe_ = self.safe('twin_entry_always', True)
+        halted_ = any(h['kind'] == 'twin' and not (twe_ and h.get('entry_only')) for h in self.st['halts'])
+        t = self._cid_time(cid) or o.get('created')
+        try: t = float(t)
+        except (TypeError, ValueError): t = None
+        # while a twin halt holds (also after a restart of this copy, when _twin_after starts again), the other copy may still run: nothing of
+        # the bot's prefix that this process did not send is cancelled until the phrase is typed
+        if (archive or not halted_) and (not t or t <= self._twin_after + float(self.safe('twin_slack_s', 120) or 0)): return False
+        t = t or self.clock()
+        seen = self.st.setdefault('twin_seen', [])
+        if cid not in [x.get('cid') for x in seen]:
+            seen.append(dict(cid=cid, t=t, side=o.get('side'), qty=o.get('qty'), price=o.get('price'), seen=self.clock())); del seen[:-50]
+        self.st['ext_seen'].append(cid); self.st['ext_seen'] = self.st['ext_seen'][-500:]
+        tx_ = self.st.setdefault('twin_ext', [])
+        if cid not in tx_: tx_.append(cid); del tx_[:-500]
+        why = ('עותק נוסף של הבוט שולח פקודות לאותו חשבון בבורסה (פקודה ' + cid + ' נשלחה ב-' + time.strftime('%Y-%m-%d %H:%M', time.gmtime(t)) +
+               ' UTC, אחרי שהעותק הזה עלה, ולא ממנו). סגור את העותק השני (תיקייה ישנה, הפעלה אוטומטית, מחשב אחר עם אותם מפתחות) ואז הקלד: ' + TWIN_CONFIRM)
+        if not any(h['kind'] == 'twin' for h in self.st['halts']): self.halt('twin', why)
+        elif twe_: self._twin_fresh(t)
+        return True
+
+    def _twin_fresh(self, t):
+        """V0.11 (S0-11, live.safety.twin_entry_always): an order of the other copy sent after its entry-only block was last refreshed is new
+        evidence that it still runs, so the block's 30 minutes start again. Orders that merely rest are no evidence (a closed copy leaves its
+        take-profit sells and stops on the exchange): the block then ends 30 minutes after the last new order (live.safety.prune_entry_halts).
+        engine.twins_tick refreshes it too, every 10 minutes while a copy on this computer runs (halt('twin'))."""
+        h_ = next((h for h in self.st['halts'] if h.get('kind') == 'twin' and h.get('entry_only')), None)
+        if h_ is None: return False
+        try: t = float(t)
+        except (TypeError, ValueError): t = self.clock()
+        if t <= float(h_.get('last') or h_.get('t') or 0) - float(self.safe('twin_slack_s', 120) or 0): return False
+        h_['last'] = self.clock(); return True
+
+    def _new_chase(self, sleeve, side, qty, urgent=False):
+        cid = self._new_id('ch', self.st['chases'])
+        if sleeve == 'core': self.st['core']['last_trade'] = dict(side=side, t=self.clock())
+        self.st['chases'][cid] = dict(id=cid, sleeve=sleeve, side=side, qty=qty, filled=0., start=self.clock(), cid=None, urgent=urgent, last=0., market=False,
+                                      mid0=(self.last_quote or {}).get('mid'), cycle=self._cycle() or None)        # 9.9.3: the mid when the chase began, the decision cycle
+        return cid
+
+    def _quote_alt(self, ch, q, lim):
+        """V0.06 (live.safety.quote_policy, the research's test 9): the resting price of the 'inside_peg' policy, recorded beside each chase
+        order (orders_life 'alt_px') so the two can be compared on the replay venue and then forward, order against order:
+        one tick inside the spread, never through the reference mid (Binance/Bitstamp from the engine) less 1 bp, and moving toward the
+        far side as the waiting time runs out (half the spread at the end). None when there is no book."""
+        try:
+            bid, ask, t = float(q['bid']), float(q['ask']), float(lim.tick)
+            if not (bid > 0 and ask > bid): return None
+            ref = [float(v) for v in ((self.plan or {}).get('ref') or {}).values() if v]
+            refm = sum(ref) / len(ref) if ref else None
+            u = min(1., max(0., (self.clock() - float(ch.get('start') or self.clock())) / max(self._wait_h() * 3600, 1.)))
+            room = max(ask - bid - 2 * t, 0.)
+            if ch['side'] == 'buy':
+                p = bid + t + u * room * .5
+                if refm: p = min(p, refm * (1 - 1e-4))
+                return min(p, ask - t) if ask - t > bid else bid
+            p = ask - t - u * room * .5
+            if refm: p = max(p, refm * (1 + 1e-4))
+            return max(p, bid + t) if bid + t < ask else ask
+        except Exception: return None
+
+    def _chases(self, q):
+        lim = self.venue.limits(); limit_only = bool(self.st.get('limit_only'))
+        ex_ = self._state_exec()                    # 9.9.3 batch C5: the market state's execution settings (only when enforced)
+        try: rpm_ = float(ex_.get('reprice_minutes')) if ex_ and ex_.get('reprice_minutes') else None
+        except Exception: rpm_ = None
+        try: sl_ = self._num01(ex_.get('slice', 1.)) if ex_ else 1.
+        except Exception: sl_ = 1.
+        for k, ch in list(self.st['chases'].items()):
+            alt_ = None
+            rec = self.st['orders'].get(ch.get('cid') or '')
+            left = lim.qty(ch['qty'] - ch.get('filled', 0.))
+            if ch['side'] == 'sell':
+                hold = self.st['core']['btc'] if ch['sleeve'] == 'core' else self.st.get(ch['sleeve'], {}).get('lot', 0.)
+                left = lim.qty(min(left, hold))
+            if limit_only and not ch.get('lo_mid') and not ch['urgent'] and self.clock() - ch['start'] >= self._wait_h() * 3600:
+                ch['lo_mid'] = q['mid']; ch['lo_t'] = self.clock(); ch['lo_left'] = float(max(0., ch['qty'] - ch.get('filled', 0.)))      # 9.9.11: here the rest would have gone at once; from now the wait has a price
+            if rec and rec.get('final') and rec.get('status') == 'rejected' and not rec.get('counted') and rec.get('post_only') and any(w in str(rec.get('note') or '').lower() for w in ('post', 'liquidity', 'maker')):
+                rec['counted'] = True; self.st['post_only']['rejected'] = self.st['post_only'].get('rejected', 0) + 1; ch['cid'] = None; rec = None      # the book moved; placed again at the new best price
+            if rec and rec.get('final') and rec.get('status') == 'rejected' and not rec.get('counted'):
+                rec['counted'] = True; ch['rejects'] = ch.get('rejects', 0) + 1
+                if ch['rejects'] >= 3:
+                    self._chase_end(ch, 'נדחתה 3 פעמים'); del self.st['chases'][k]; self._core_retry(ch, 3600); self._event('warn', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: הבורסה דחתה 3 פעמים ({rec.get('note') or ''}); הבוט הפסיק לנסות", push=True); continue
+            if rec and not rec.get('final'):
+                stale = self.clock() - rec['placed'] >= float(rpm_ or self.cfg.get('reprice_minutes') or self.cfg['chase_minutes']) * 60 * (1 if ch.get('reprices', 0) < 6 else 4)
+                at_best = (ch['side'] == 'buy' and rec['price'] >= q['bid']) or (ch['side'] == 'sell' and rec['price'] <= q['ask'])
+                if (stale and not at_best) or (not limit_only and not ch['market'] and self.clock() - ch['start'] >= self._wait_h() * 3600): self._cancel(rec)
+                continue
+            if ch['side'] == 'buy' and self.safe('lost_hold', True):
+                held_ = self._lost_held(ch['sleeve'])           # V0.11 (S0-10): this sleeve's buy that was not found may still fill
+                if held_ > 1e-12:
+                    left = lim.qty(max(left - held_, 0.))
+                    if not lim.ok(left, q['mid']):
+                        if ch.get('lost_note') != round(held_, 8):
+                            ch['lost_note'] = round(held_, 8); self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: קנייה קודמת ({held_:.8f} BTC) לא נמצאה בבורסה; לא קונים שוב עד שתתברר (עד {float(self.safe('lost_hold_h', 2.)):g} שעות)", code='lost_wait', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=held_ * q['mid']))
+                        continue
+            if not lim.ok(left, q['mid']):
+                if left > 0 and ch['sleeve'] == 'core': lo_ = self.st['leftover']; lo_[f"core_{ch['side']}"] = round(lo_.get(f"core_{ch['side']}", 0.) + left, 8)
+                self._chase_end(ch, 'שארית מתחת למינימום'); del self.st['chases'][k]; self._done_chase(ch); continue
+            if ch.get('ioc_tries', 0) >= 5:
+                self._chase_end(ch, '5 ניסיונות מיידיים'); del self.st['chases'][k]; self._core_retry(ch, 3600); self._event('warn', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: לא התמלא אחרי 5 ניסיונות מיידיים; נשאר {left:.6f} BTC", push=True); continue
+            if ch['urgent'] or (not limit_only and self.clock() - ch['start'] >= self._wait_h() * 3600):
+                ch['market'] = True; p = lim.px_buy(q['ask'] * 1.003) if ch['side'] == 'buy' else lim.px_sell(q['bid'] * .997); tif = 'IOC'
+            else:
+                ew = self.event_window() if ch['side'] == 'buy' and not self._relaxed('event_window') else None
+                if ew:                                                    # 7.8: no new non-urgent buys around a macro release (exits go on)
+                    if ch.get('ev_note') != ew['t']: ch['ev_note'] = ew['t']; self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: קנייה ממתינה עד אחרי {ew['name']} ({ew['t']} UTC)", code='event_window', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=left * q['mid']))
+                    continue
+                t = lim.tick; spread = q['ask'] - q['bid']
+                p = (q['bid'] + t if spread > 2 * t else q['bid']) if ch['side'] == 'buy' else (q['ask'] - t if spread > 2 * t else q['ask'])
+                alt_ = self._quote_alt(ch, q, lim)          # V0.06: the price the 'inside_peg' policy would send (shadow; it sends it only when chosen)
+                if alt_ is not None and self.safe('quote_policy', 'current') == 'inside_peg': p = alt_
+                p = lim.px_buy(p) if ch['side'] == 'buy' else lim.px_sell(p); tif = 'GTD' if self.safe('chase_gtd', True) else 'GTC'      # V0.06: the exchange ends a resting order the bot can no longer manage (the bot down)
+            if ch['side'] == 'buy':
+                usd = self.free_usd(exclude=k); left = lim.qty(min(left, usd / (p * 1.003)))
+                if not lim.ok(left, p):
+                    why_ = f'אין מספיק דולרים פנויים לקנייה ({usd:.2f}$ פנויים, המינימום {lim.min_usd(p):.2f}$). דולרים שמוחזקים בפקודות אחרות או בקציר לא זמינים.'
+                    if ch.get('no_usd') != why_[:40]:
+                        ch['no_usd'] = why_[:40]; ch['no_usd_why'] = why_; self._event('skip', f"{SLEEVE_HE.get(ch['sleeve'], ch['sleeve'])}: {why_}", code='no_cash', ctx=dict(sleeve=ch['sleeve'], side='buy', want_usd=float(ch['qty'] - ch.get('filled', 0.)) * p, got_usd=0.))
+                    continue
+                ch.pop('no_usd', None); ch.pop('no_usd_why', None)
+            if sl_ < 1. and not ch['urgent'] and not ch['market']:
+                # a smaller slice of the chase per order (the chase sends the rest after it fills); never below the exchange minimum
+                s_ = lim.qty(max(ch['qty'] * sl_, lim.min_usd(p) * 1.02 / p))
+                if 0 < s_ < left: left = s_
+            po = tif in ('GTC', 'GTD') and self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven')   # 7.8: only if the exchange accepted the flag (V0.06: or a deliberate order proved it)
+            rec = self._place(ch['sleeve'], ch['side'], left, p, tif=tif, chase=k, force=ch['urgent'], extra={'postOnly': True} if po else None, meta=dict(alt_px=round(alt_, 2)) if alt_ is not None else None,
+                              expire_ms=int((self.clock() + float(self.safe('chase_gtd_h', 2.)) * 3600) * 1000) if tif == 'GTD' else None)
+            if rec:
+                ch['cid'] = rec['cid']; ch['last'] = self.clock(); ch['reprices'] = ch.get('reprices', -1) + 1
+                if tif == 'IOC': ch['ioc_tries'] = ch.get('ioc_tries', 0) + 1
+
+    def _merge_small(self, s):
+        """7.8: a lot left in the range-buy or swing part that is below the exchange minimum is moved to the core, which sells or keeps it
+        with its next change, instead of staying stuck in a part that can never trade it."""
+        x = self.st[s]; lot = x.get('lot', 0.); q = self.last_quote or {}
+        if lot > 0 and q.get('mid') and not self.venue.limits().ok(lot, q['mid']):
+            self.st['core']['btc'] += lot; x['lot'] = 0.; x['state'] = 'idle'; self.st['leftover']['merged_btc'] = round(self.st['leftover'].get('merged_btc', 0.) + lot, 8)
+            self._event('merge', f'{SLEEVE_HE.get(s, s)}: יתרה של {lot:.8f} BTC (מתחת למינימום) עברה לליבה'); return True
+        return False
+
+    def _done_chase(self, ch):
+        s = ch['sleeve']
+        if s in ('bid', 'swing') and self.st[s].get('state') == 'exiting' and self._merge_small(s): return
+        if s == 'bid' and self.st['bid']['state'] == 'exiting' and self.st['bid'].get('lot', 0.) * (self.last_quote or {}).get('mid', 0) < self.venue.limits().min_usd((self.last_quote or {}).get('mid', 1)): self.st['bid'].update(state='idle', lot=0.)
+        if s == 'swing' and self.st['swing']['state'] == 'exiting' and self.st['swing'].get('lot', 0.) * (self.last_quote or {}).get('mid', 0) < self.venue.limits().min_usd((self.last_quote or {}).get('mid', 1)): self.st['swing'].update(state='idle', lot=0.)
+
+    def _chase_of(self, sleeve): return next((c for c in self.st['chases'].values() if c['sleeve'] == sleeve), None)
+
+    # ---------- sleeves
+    def _adopt_manual(self, q):
+        """9.9.18 (the user's decision after the fall of 29.11-3.12): bitcoin in the sub-account that the bot did not buy (an order from the
+        site, an old order that filled) is managed by the core like its own, so when V7's target is 0% it is sold with the rest. Until
+        9.9.17 it sat in a 'manual' lot the bot never touched: V7 said 0% and the account held 78% bitcoin on the way down.
+        live.safety.manage_manual off = as before."""
+        tot = float((self.st.get('manual') or {}).get('lot') or 0.); keep = min(tot, float((self.st.get('manual') or {}).get('keep') or 0.)); lot = tot - keep
+        if lot <= 1e-9 or not self.safe('manage_manual', True): return False
+        if any(not r.get('final') and r.get('sleeve') == 'manual' for r in self.st['orders'].values()): return False       # a manual order of the page is still working
+        self.st['core']['btc'] = float(self.st['core'].get('btc') or 0.) + lot; self.st['manual']['lot'] = keep; self.st['core']['pending'] = True
+        self.st['adopted'] = ((self.st.get('adopted') or []) + [dict(t=self.clock(), btc=round(lot, 8), px=q.get('mid'))])[-50:]
+        self._event('core', f"הליבה לקחה לניהול {lot:.8f} BTC ({lot * q['mid']:.2f}$) שנקנו מחוץ לבוט. מעכשיו הם חלק מהליבה: יוחזקו או יימכרו לפי היעד. כדי שהבוט לא ייגע במה שלא קנה: live.safety.manage_manual = false.", push=True)
+        return True
+
+    def _core(self, q):
+        try: self._adopt_manual(q)
+        except Exception: pass
+        tw = (self.plan or {}).get('twin') or {}; t = tw.get('core_target'); day = tw.get('decision_day'); c = self.st['core']
+        if self.st.get('core_mode') == 'experiment':                             # 9.9: the experiment's own rule instead of V7's target
+            ex_ = self.st.get('experiment') or {}
+            if ex_.get('state') == 'on' and ex_.get('start_equity') is not None:  # the loss cap is checked every cycle, not only when the core rebalances
+                eq_ = self.eq_used(q)
+                if eq_ and float(ex_['start_equity']) - float(eq_) > float(ex_['budget_usd']) * float(ex_['loss_cap_pct']) / 100:
+                    self._experiment_target(eq_); c['pending'] = True; c['target'] = None
+            pe = (self.plan or {}).get('experiment') or {}; t = pe.get('target') if (self.st.get('experiment') or {}).get('state') == 'on' else 0.; day = pe.get('day') or day
+        if t is None or day is None: return
+        if c.get('day') != day or c.get('target') is None:
+            c.update(target=float(t), day=day, pending=True); self._event('core', f'יעד ליבה ליום {day}: {float(t)*100:.0f}%', code='core_target_zero' if float(t) <= 0 else None, ctx=dict(sleeve='core', side='buy'))
+        if not c.get('pending'):
+            # 8.0: a gap below the minimum is kept and looked at again every hour (price and value move), instead of waiting a whole day
+            if c.get('gap_usd') and abs(c['gap_usd']) > 0 and self.clock() >= c.get('recheck_at', 0) and not self._chase_of('core'): c['pending'] = True
+            else: return
+        ch = self._chase_of('core')
+        if ch:
+            rec = self.st['orders'].get(ch.get('cid') or '')
+            if rec and not rec.get('final'): self._cancel(rec); return
+            self._chase_end(ch, 'יעד חדש'); del self.st['chases'][ch['id']]
+        eq = self.eq_used(q)
+        if not eq: return
+        if self.st.get('core_mode') == 'experiment':
+            et = self._experiment_target(eq)
+            if et is None: c['pending'] = False; return
+            want = et[0] * et[1] / q['mid']
+        else: want = c['target'] * self.core_scale() * self.dial() * eq / q['mid']
+        delta = want - c['btc']; lim = self.venue.limits()
+        if delta > 1e-12 and self.safe('lost_hold', True) and (lh_ := self._lost_held('core')) > 1e-12:
+            # V0.11 (S0-10, safety.lost_hold): a core buy not found on the exchange may still fill; a new move buys only what is left beyond it,
+            # and waits (pending stays on) while that is under the minimum. A sale is never held.
+            if (delta - lh_) * q['mid'] < lim.min_usd(q['mid']):
+                if c.get('lost_note') != round(lh_, 8): c['lost_note'] = round(lh_, 8); self._event('skip', f'ליבה: קנייה קודמת ({lh_:.8f} BTC) לא נמצאה בבורסה; הקנייה הבאה ממתינה שתתברר', code='lost_wait', ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
+                c['pending'] = True; return
+            delta -= lh_
+        if delta > 0 and self.blocked(entry=True, sleeve='core') and self.safe('keep_pending_on_pause', True):
+            # 9.9.2: the buy waits (pending stays on) and runs when the block ends; 9.9.1 dropped it until the next daily target and blamed the floor
+            why = self._entry_why('core')
+            if c.get('blocked_why') != why: c['blocked_why'] = why; self._event('skip', f'ליבה: הקנייה ממתינה ({why}); תבוצע כשהחסימה תוסר', code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid']))
+            return
+        c['pending'] = False; c.pop('blocked_why', None)
+        if delta > 0 and self.blocked(entry=True, sleeve='core'): self._event('skip', f"ליבה: קנייה נדחתה ({self._entry_why('core')})", code=self._entry_code('core'), ctx=dict(sleeve='core', side='buy', want_usd=delta * q['mid'])); return
+        mn = lim.min_usd(q['mid']) * (float(self.safe('min_buffer', 1.1)) if self.safe('core_v006', True) else 1.)      # V0.06: a learned minimum can sit just under the real one
+        gap = delta * q['mid']; c.update(gap_usd=round(gap, 2), gap_t=self.clock())
+        # V0.10: a sell that frees dollars a waiting harvest request still lacks is not held back by the band or the minimum's rounding rules
+        short_ = self.hv_reserve_short() if (delta < 0 and gap < -.01 and self.safe('hv_reserve_band', True)) else 0.
+        if self.safe('core_v006', True):
+            self._cliff_check(eq)
+            band = max(float(self.safe('core_band', .02)) * eq, float(self.safe('core_band_min_usd', 10.)))
+            if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); return      # on target (also 0%): nothing to say
+            if abs(gap) < band and short_ <= .01:
+                # V0.06: the frozen V7 does not trade a change under 2% of the account or under $10 (reverse_bot_v7.py); the live core rebalanced
+                # every daily drift, at the exchange minimum, and so traded more than the V7 it follows
+                c.update(gap_why=f'ליבה: הפער ({abs(gap):.2f}$) קטן מהרצועה של V7 ({band:.2f}$): לא סוחרים, כמו V7', recheck_at=self.clock() + 3600); return
+        if delta < 0 and c['btc'] * q['mid'] < mn:
+            c.update(gap_usd=0., gap_why=f'ליבה: יש פחות מ-{mn:.0f}$ ביטקוין בליבה, אין מה למכור'); return
+        if abs(gap) >= mn:
+            qty = abs(delta) if delta > 0 else min(-delta, c['btc'])
+            if delta < 0 and self.safe('core_v006', True) and 0 < (c['btc'] - qty) * q['mid'] < 1.5 * mn:
+                qty = c['btc']        # V0.06: a sell that would leave less than 1.5 x the minimum sells it all (the rest could never be sold)
+        elif abs(gap) >= .5 * mn or short_ > .01:
+            # 8.0: from half the minimum, one minimum-size order brings the core closer to the target than doing nothing (|gap - min| < |gap|)
+            ls_ = c.get('last_trade') or {}
+            if short_ <= .01 and self.safe('no_min_flip', True) and ls_.get('side') and ls_['side'] != ('buy' if delta > 0 else 'sell') and self.clock() - float(ls_.get('t') or 0) < 3 * 86400:
+                # 9.9.10: a gap under the minimum is not rounded up to an order that undoes the core's last trade of the last 3 days
+                # (real account, 14.11-2.12: 10 of 19 core fills were minimum-size, 11 of 18 reversed the one before within 36 hours)
+                why = f'ליבה: פער של {abs(gap):.2f}$ קטן מהמינימום ({mn:.0f}$), והפקודה האחרונה של הליבה הייתה בכיוון ההפוך: לא מעגלים לפקודה שמבטלת אותה (נבדק כל שעה)'
+                if c.get('gap_why') != why: self._event('skip', why, code='core_min_flip', ctx=dict(sleeve='core', side='buy' if delta > 0 else 'sell', want_usd=abs(gap)))
+                c.update(gap_why=why, recheck_at=self.clock() + 3600); return
+            qty = lim.qty(mn * 1.02 / q['mid']) if delta > 0 else min(lim.qty(mn * 1.02 / q['mid']), c['btc'])
+            self._event('core', f'ליבה: פער של {abs(gap):.2f}$ עוגל לפקודה בגודל המינימום ({mn:.0f}$)')
+        else:
+            if abs(gap) < .01 and self.safe('core_retry', True): c.update(gap_usd=0., gap_why=None, recheck_at=0); return      # 9.9.8: on target (also 0%): nothing to say, nothing to recheck
+            why = f'ליבה: פער של {abs(gap):.2f}$ מהיעד נצבר; יבוצע כשיגיע ל-{.5 * mn:.0f}$ ומעלה (נבדק כל שעה)'
+            if c.get('gap_why') != why and (c.get('gap_logged') or 0) < self.clock() - 6 * 3600: self._event('skip', why, code='core_gap_small', ctx=dict(sleeve='core', side='buy' if delta > 0 else 'sell', want_usd=abs(gap))); c['gap_logged'] = self.clock()
+            c.update(gap_why=why, recheck_at=self.clock() + 3600); return
+        c.update(gap_usd=0., gap_why=None, recheck_at=0)
+        if delta > 0:
+            # 9.9.3 batch C5: a new core buy is at most what the Risk Authority, the allocator (enforced) and the market state (enforced) allow
+            u0 = qty * q['mid']; u1, nt = self._entry_usd('core', u0)
+            if u1 < u0 - .01:
+                q1 = lim.qty(u1 / q['mid'])
+                c.update(gap_usd=round(gap - q1 * q['mid'], 2), gap_why='ליבה: ' + ' · '.join(nt), recheck_at=self.clock() + 3600)
+                if c.get('cut_note') != nt: c['cut_note'] = nt; self._event('skip', f'ליבה: הקנייה הוקטנה ל-{q1 * q["mid"]:.2f}$ במקום {u0:.2f}$ (' + ' · '.join(nt) + ')', code='size_cut', ctx=dict(sleeve='core', side='buy', want_usd=u0, got_usd=q1 * q['mid'], parts=self._cut_parts))
+                if not lim.ok(q1, q['mid']): return
+                qty = q1
+        self._scen('core', delta_btc=qty if delta > 0 else -qty, target_pct=float(c.get('target') or 0.) * 100, target_btc=want)
+        self._new_chase('core', 'buy' if delta > 0 else 'sell', qty)
+
+    def _hv_release(self):
+        """V0.09 (safety.hv_release): the harvest's free cash goes back to the core of V7 (the tested route) when the harvest cannot take a new
+        real buy for a reason that lasts: paused for hv_release_paused_h hours, or its own pre-registered test failing at today's price for
+        hv_release_h hours. 13.12 (the real state replayed): about half of the account was held by a harvest that could not buy, and the core of V7
+        traded only the other half. The open lots keep their sells; the budget becomes what the lots hold, and giving it back is one click on the page.
+        Until V0.08 only the authority did this, after 3 days, and only when it was on."""
+        if not self.safe('hv_release', True): return None
+        h = self.st.get('harvest') or {}; R = h.get('real') or {}
+        if h.get('mode') not in ('real', 'paused') or not R: h.pop('blocked_since', None); return None
+        paused = h.get('mode') == 'paused'; failing = 'R3' in str(h.get('no_buy') or '') and h.get('mode') == 'real'
+        if not (paused or failing): h.pop('blocked_since', None); h.pop('blocked_kind', None); return None
+        kind = 'paused' if paused else 'test'
+        if h.get('blocked_kind') != kind: h['blocked_since'] = self.clock(); h['blocked_kind'] = kind
+        wait_h = float(self.safe('hv_release_paused_h', 1.) if paused else self.safe('hv_release_h', 24.))
+        free = self.hv_reserved()
+        if self.clock() - float(h['blocked_since']) < wait_h * 3600 or free < .5: return None
+        bi = float(R.get('budget_in') or h.get('budget') or 0.); new_b = round(max(bi - free, 0.), 2)
+        r = self.set_harvest(budget=new_b)
+        if r.get('ok'):
+            why = 'הוא מושהה' if paused else 'המבחן שלו (R3) לא עובר במחיר של היום'
+            self._hv_ev('release', f'קציר טווח: {free:.2f}$ שלא שימשו לקניות ({why}, {wait_h:g} שעות ומעלה) הוחזרו לליבה של V7. המנות הפתוחות נשארות עם פקודת המכירה; '
+                                   f'התקציב עכשיו {new_b:.2f}$. להחזיר תקציב: בדף הזה.', push=True)
+            h['blocked_since'] = self.clock(); h['released'] = dict(t=self.clock(), usd=round(free, 2), why=kind)
+        return r
+
+    def _cliff_check(self, eq):
+        """V0.06: below about $52 a 25-point step of V7 is under the exchange minimum and the core cannot follow V7; a message a day under $60"""
+        lim_ = float(self.safe('cliff_alert_usd', 60.)); d_ = time.strftime('%Y-%m-%d', time.gmtime(self.clock()))
+        if eq and eq < lim_ and self.st.get('cliff_day') != d_:
+            self.st['cliff_day'] = d_
+            hr_ = self.hv_reserved()
+            if hr_ >= .01 and self.safe('cliff_names_harvest', True):
+                # V0.09: the value here is the core's (the account less the harvest's money); 13.12 showed the core's value as the account's value while about half of the account was held by the harvest
+                self._event('warn', f'ההון של הליבה {eq:.2f}$, מתחת ל-{lim_:.0f}$: עוד {hr_:.2f}$ שמורים לקציר הטווח. מתחת לכ-52$ צעד של 25% ב-V7 קטן מהמינימום של הבורסה '
+                            'והליבה לא יכולה לעקוב אחריו. הקטנת התקציב של הקציר, או הפקדה, מרחיקות מהצוק.', push=True, code='cliff')
+                return
+            self._event('warn', f'שווי החשבון {eq:.2f}$, מתחת ל-{lim_:.0f}$. מתחת לכ-52$ צעד של 25% ב-V7 קטן מהמינימום של הבורסה והליבה לא יכולה לעקוב אחריו. הפקדה מרחיקה מהצוק.', push=True, code='cliff')
+
+    def _scen(self, kind, **ctx):
+        """9.9.6 (safety.scen_shadow): the scenario planner beside the existing rule, in its own thread (scenlive.Live.shadow): its plan, the
+        actions it compared and its choice go to data/scen/decisions.jsonl. It never changes, delays or blocks the order of this step."""
+        sc = getattr(self, 'scen', None)
+        if sc is None or not self.safe('scen_shadow', True): return
+        try: sc.shadow(self, kind, ctx)
+        except Exception: pass
+
+    def _bid(self, q):
+        tb = ((self.plan or {}).get('twin') or {}).get('bid') or {}; b = self.st['bid']; now = self.clock(); lim = self.venue.limits()
+        if b['state'] == 'idle':
+            w = tb.get('placed')
+            if tb.get('state') == 1 and w and w != b.get('last_window'):
+                wt_ = b.get('win_try') or {}
+                if wt_.get('w') == w and now < float(wt_.get('next') or 0) and self.safe('bid_window_retry', True): return      # V0.11 (S0-08): the next try comes later
+                gate_ = not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True)      # 9.9.6: a failed order read waits like a pause
+                if (self._pauses() or self.st.get('dq_entry') or gate_) and not any(h['kind'] in HALT_ENTRY for h in self.st['halts']) and self.safe('bid_window_pause_retry', True):
+                    # 9.9.3 (Z13): a short pause (feed, plan, API, price check) at the moment the window opens no longer uses the day's window up
+                    # (C7: nor does the clock's entry block)
+                    if b.get('pause_note') != w: b['pause_note'] = w; self._event('skip', 'קניית טווח: ממתינה לסוף ההשהיה (' + ' · '.join(list(self._pauses().values()) + ([str(self.st['dq_entry'])] if self.st.get('dq_entry') else []) + (['מצב הפקודות בבורסה לא אושר בצעד הזה'] if gate_ else [])) + ')', code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy'))
+                    return
+                lw0_ = b.get('last_window'); b['last_window'] = w
+                if self.blocked(entry=True, sleeve='bid'): self._event('skip', f"קניית טווח: לא הוצבה ({self._entry_why('bid')})", code=self._entry_code('bid'), ctx=dict(sleeve='bid', side='buy')); return
+                tw_ = (self.plan or {}).get('twin') or {}; RL = self.cfg.get('rules') or {}
+                if RL.get('bid_no_buy_core0') and not self._relaxed('rule_a1_core0'):
+                    c0 = tw_.get('v7_target', tw_.get('core_target'))
+                    if c0 is not None and float(c0) <= 0:
+                        self._event('skip', 'קניית טווח: לא הוצבה, כי יעד הליבה המאושר היום 0% (כלל A1)', code='rule_a1_core0', ctx=dict(sleeve='bid', side='buy')); return
+                tv = tw_.get('value'); eq = self.equity(q)
+                if not tv or not eq or not tb.get('notional') or not tb.get('level'): self._block('bid_no_level', 'קניית טווח: חלון נפתח בלי רמה או בלי סכום בתוכנית', sleeve='bid', side='buy'); return
+                eq = self.eq_used(q) or eq; usd = min(float(tb['notional']) / float(tv) * eq * self.dial(), self.free_usd() * .995); level = lim.px_buy(float(tb['level']))
+                cs_ = float(RL.get('bid_cap_share') or 0.)
+                if cs_ > 0 and usd > cs_ * eq * self.dial() and not self._relaxed('rule_a2_cap'):
+                    self._event('bid', f'קניית טווח: הסכום הוגבל ל-{cs_*100:.0f}% מהחשבון ({cs_ * eq * self.dial():.2f}$ במקום {usd:.2f}$, כלל A2)', code='rule_a2_cap', ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=cs_ * eq * self.dial())); usd = cs_ * eq * self.dial()
+                sc_ = float(RL.get('surprise_bid_scale') if RL.get('surprise_bid_scale') is not None else 1.)
+                if sc_ != 1. and self._surprise_active() and not self._relaxed('rule_d1_surprise'):
+                    self._event('bid', f'קניית טווח: הפתעה כלפי מטה ב-24 השעות האחרונות, הסכום ×{sc_:g} (כלל D1)', code='rule_d1_surprise' if sc_ < 1. else None, ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=usd * max(sc_, 0.))); usd = usd * max(sc_, 0.)
+                u1_, nt_ = self._entry_usd('bid', usd)
+                if u1_ < usd - .01: self._event('bid', f'קניית טווח: הסכום הוקטן ל-{u1_:.2f}$ במקום {usd:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='bid', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts)); usd = u1_
+                qty = lim.qty(usd / (level * 1.0026))
+                if self.safe('fit_min', True) and not lim.ok(qty, level):
+                    # V0.11 (S0-08): the range buy's share of this account is under one order the exchange takes: dormant (the window is used; V0.10
+                    # sent it anyway, to be refused as exch_min)
+                    self._dormant('bid', usd, lim.min_usd(level)); return
+                w_ts = _ts(w); exp = (w_ts + 86400 - 120) * 1000 if w_ts else (now + 86400 - 120) * 1000
+                if exp <= now * 1000 + 60000: self._block('bid_expired', 'קניית טווח: החלון נגמר לפני שהפקודה הוצבה', sleeve='bid', side='buy', want_usd=usd); return
+                self._scen('bid', level=level, usd=usd, window_s=max(exp / 1000. - now, 60.), hold_days=int(tb.get('hold_days') or 2))
+                rec = self._place('bid', 'buy', qty, level, tif='GTD', expire_ms=exp)
+                if rec and rec['status'] not in ('rejected',): b.update(state='resting', cid=rec['cid'], level=level, window=w, expire=exp / 1000, hold_days=int(tb.get('hold_days') or 2)); b.pop('win_try', None); self._event('bid', f'קניית טווח הוצבה: {qty:.6f} BTC ב-{level:,.1f}$ עד {time.strftime("%d.%m %H:%M", time.gmtime(exp/1000))} UTC', push=True)
+                elif self.safe('bid_window_retry', True): self._bid_retry(b, w, lw0_, rec, qty, level, now)
+            return
+        rec = self.st['orders'].get(b.get('cid') or '')
+        if b['state'] == 'resting':
+            if rec is None: b.update(state='idle'); return
+            if not rec.get('final'):
+                if now >= b['expire'] + 60 or (tb.get('placed') and tb.get('placed') != b.get('window')): self._cancel(rec)
+                return
+            if rec.get('shutdown_cancel') and rec.get('filled', 0.) <= 0 and b.get('lot', 0.) <= 0:
+                b.update(state='idle', last_window=None); return            # 9.9.3: cancelled by an orderly exit: placed again in the same window after the start
+            if rec.get('exchange_cancel') and now < b['expire'] - 300 and rec.get('filled', 0.) <= 0 and not rec.get('replaced'):
+                nr = self._place('bid', 'buy', lim.qty(rec['qty']), b['level'], tif='GTD', expire_ms=b['expire'] * 1000)
+                if nr: rec['replaced'] = True; b['cid'] = nr['cid']; return
+                if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True): return       # 9.9.6: placed again at the next step that reads the orders
+                rec['replaced'] = True
+            if b.get('lot', 0.) > 0:
+                w_ts = _ts(b['window']) or now; b.update(state='holding', entry=rec.get('avg') or b['level'], exit_at=w_ts + 86400 * int(b.get('hold_days') or 2)); self._event('bid', f'קניית טווח מולאה: {b["lot"]:.6f} BTC. יציאה ב-{time.strftime("%d.%m %H:%M", time.gmtime(b["exit_at"]))} UTC', push=True)
+            else: b.update(state='idle')
+            return
+        if b['state'] == 'holding' and now >= b.get('exit_at', 0): b['state'] = 'exiting'; self._new_chase('bid', 'sell', b['lot'])
+        if b['state'] == 'exiting' and not self._chase_of('bid'):
+            if b.get('lot', 0.) <= lim.lot * 2 or not lim.ok(b['lot'], q['mid']):
+                if not self._merge_small('bid'): b.update(state='idle', lot=0. if b.get('lot', 0.) <= lim.lot * 2 else b['lot'])
+            else: self._new_chase('bid', 'sell', b['lot'])
+
+    def _bid_retry(self, b, w, lw0, rec, qty, level, now):
+        """V0.11 (S0-08, safety.bid_window_retry): the range buy's window was marked used before the placement, so one refusal (a post-only
+        race, a minimum the exchange enforces above the published one, a send that did not go out) lost the whole daily window. A placement
+        that went nowhere is tried again in the same window: at the next step after a post-only race, else 10 minutes later, up to 3 tries.
+        A refusal for missing funds, or a size under a minimum learned from the refusal (dormant), uses the window as before."""
+        wt = b.get('win_try') or {}; n = (int(wt.get('n') or 0) if wt.get('w') == w else 0) + 1; note = str((rec or {}).get('note') or ''); nl = note.lower()
+        try: lim2 = self.venue.limits()
+        except Exception: lim2 = None
+        small = lim2 is not None and not lim2.ok(qty, level)
+        if n >= 3 or 'insufficient' in nl or small:
+            b.pop('win_try', None)                                       # the window stays used (last_window = w)
+            if small: self._dormant('bid', qty * level, lim2.min_usd(level))
+            return
+        po = 'post-only' in nl or 'post only' in nl or 'postonly' in nl
+        b['last_window'] = lw0; b['win_try'] = dict(w=w, n=n, next=now + (0. if po else 600.))
+        if wt.get('w') != w:                                             # one message per window
+            self._event('skip', f"קניית טווח: ההצבה לא יצאה ({note[:80] or 'לא נשלחה'}); תנוסה שוב באותו חלון, עד 3 ניסיונות", code='bid_retry', ctx=dict(sleeve='bid', side='buy', want_usd=qty * level))
+
+    def _surprise_active(self):
+        """9.9.3 (D1 hook): True within 24 hours of the plan's 'surprise' (a 4-hour move below R53's 5% level; the engine fills it, batch C3).
+        Read defensively: a dict with a time ('t', 'at' or 'time': seconds, milliseconds or text) and optionally 'hours' or 'active'; anything
+        else that is set counts from when this bot first saw it."""
+        sp = (self.plan or {}).get('surprise')
+        if not sp: return False
+        hrs = 24.; t = None
+        if isinstance(sp, dict):
+            if sp.get('active') is False: return False
+            try: hrs = float(sp.get('hours') or 24.)
+            except Exception: hrs = 24.
+            v = sp.get('t') or sp.get('at') or sp.get('time')
+            if isinstance(v, (int, float)): t = float(v) / 1000. if float(v) > 1e11 else float(v)
+            elif v: t = _ts(str(v))
+        if t is None:
+            key = json.dumps(sp, sort_keys=True, default=str)[:200]; seen = self.st.get('surprise_seen') or {}
+            if seen.get('key') != key: seen = dict(key=key, t=self.clock()); self.st['surprise_seen'] = seen
+            t = float(seen['t'])
+        return 0 <= self.clock() - t < hrs * 3600
+
+    def _swing_levels(self, sw, real):
+        """9.9.24: the swing's target, stop and holding time as (target factor, stop factor, seconds, measured). The tested rule's fixed ones
+        (5%, 5%, 7 days) unless the plan carries measured ones (measure.py through the engine: tp_meas, sl_meas, days_meas, as fractions and
+        days). real=True (an order in real money or on the account's venue) takes them only when the engine marks them promoted (meas_real:
+        a lesson the user promoted); the paper twin (real=False) takes them as soon as they exist."""
+        fx = (1.05, .95, 7 * 86400., False)
+        try:
+            if not isinstance(sw, dict) or (real and sw.get('meas_real') is not True): return fx
+            tp = float(sw['tp_meas']); sl = float(sw['sl_meas']); dy = float(sw['days_meas'])
+            if not (0 < tp <= 1. and 0 < sl < .9 and 0 < dy <= 400.): return fx
+            return (1 + tp, 1 - sl, dy * 86400., True)
+        except Exception: return fx
+
+    def _swing_paper(self, q, sw=None, p=None, key='swing_paper'):
+        """9.9.3 (K1/K2): in a live account the swing sleeve trades on paper unless safety.swing_real is on (and its phrase was typed). The same
+        entry (a limit 1% under the mid for 24 hours), target and stop (5%) and 7-day exit as the real one, on CEX.IO's live quotes; the trades
+        are kept in st['swing_paper'] for the page. Fills are optimistic (a resting buy fills once the ask reaches it)."""
+        P = self.st.setdefault(key, dict(state='idle', trades=[])); now = self.clock(); fee = self._hv_fee(); tag = 'נייר' if key == 'swing_paper' else 'נייר, יעד נמדד'
+        if sw is not None and P.get('state') == 'idle':
+            price = q['mid'] * (1 - float(self.cfg['swing_discount']))
+            P.update(state='entry', price=round(price, 2), t=now, until=now + float(self.cfg['swing_entry_hours']) * 3600, p=p)
+            if key != 'swing_paper': P['lv'] = list(self._swing_levels(sw, False))
+            self._event('swing', f'תנודה קצרה ({tag}): אות {p*100:.0f}%, כניסה מדומה ב-{price:,.1f}$. בכסף אמיתי רק עם safety.swing_real והמשפט.'); return
+        if P.get('state') == 'entry':
+            lv_ = P.get('lv') or [1.05, .95, 7 * 86400, False]
+            if q['ask'] <= P['price']: P.update(state='holding', entry=P['price'], tp=P['price'] * float(lv_[0]), sl=P['price'] * float(lv_[1]), until=now + float(lv_[2]), t_in=now)
+            elif now >= P['until']: P.update(state='idle'); P['trades'] = (P['trades'] + [dict(t=round(now), p=P.get('p'), result='לא התמלאה')])[-100:]
+            return
+        if P.get('state') == 'holding':
+            ex = P['tp'] if q['bid'] >= P['tp'] else (q['bid'] if (q['bid'] <= P['sl'] or now >= P['until']) else None)
+            if ex is None: return
+            pnl = ex * (1 - fee) / (P['entry'] * (1 + fee)) - 1
+            P['trades'] = (P['trades'] + [dict(t=round(now), p=P.get('p'), entry=round(P['entry'], 2), exit=round(ex, 2), pnl_pct=round(pnl * 100, 3),
+                                               result='יעד' if ex == P['tp'] else ('עצירה' if q['bid'] <= P['sl'] else 'זמן'))])[-100:]
+            P.update(state='idle'); self._event('swing', f'תנודה קצרה ({tag}): יצאה ב-{ex:,.1f}$, {pnl*100:+.2f}% אחרי עמלות')
+
+    def _swing(self, q):
+        sw = (self.plan or {}).get('swing') or {}; s = self.st['swing']; now = self.clock(); lim = self.venue.limits()
+        if (self.st.get('swing_paper') or {}).get('state') in ('entry', 'holding'): self._swing_paper(q)
+        if (self.st.get('swing_paper_meas') or {}).get('state') in ('entry', 'holding'): self._swing_paper(q, key='swing_paper_meas')
+        if s['state'] == 'idle':
+            at = sw.get('at'); p = sw.get('p')
+            if at and at != s.get('last_at') and p is not None:
+                if not getattr(self, '_sync_ok', True) and self.safe('sync_gate', True) and self.st.get('mode') == 'live': return   # 9.9.6: looked at again next step
+                s['last_at'] = at; age = now - (_ts(at) or now)
+                if p < float(sw.get('theta', .65)): self._block('swing_below_theta', f"תנודה קצרה: סיכוי {p*100:.0f}% מתחת לסף {float(sw.get('theta', .65))*100:.0f}%", sleeve='swing', side='buy'); return
+                if age > 3 * 3600: self._event('skip', 'תנודה קצרה: האות ישן מדי (הבוט עלה אחרי שהאות ניתן)', code='swing_stale', ctx=dict(sleeve='swing', side='buy')); return
+                if self.safe('meas_paper', True) and self._swing_levels(sw, False)[3]: self._swing_paper(q, sw, p, key='swing_paper_meas')      # 9.9.24: the same signal with the measured target, stop and time, on paper
+                if self.blocked(entry=True, sleeve='swing'): self._event('skip', f"תנודה קצרה: לא נכנסה ({self._entry_why('swing')})", code=self._entry_code('swing'), ctx=dict(sleeve='swing', side='buy')); return
+                if self.st['bid']['state'] in ('resting',): self._event('skip', 'תנודה קצרה: המזומן שמור לקניית הטווח', code='swing_cash_reserved', ctx=dict(sleeve='swing', side='buy')); return
+                if self.st.get('mode') == 'live' and not self.safe('swing_real', False):
+                    # 9.9.3 (K1/K2): no edge after the account's costs; in real money only with safety.swing_real on and the phrase. Paper here.
+                    self._block('swing_paper_only', 'תנודה קצרה: אות בכסף אמיתי נרשם על הנייר בלבד (safety.swing_real כבוי)', sleeve='swing', side='buy')
+                    self._swing_paper(q, sw, p); return
+                if self.safe('swing_needs_confirm', True) and not (self.st.get('swing_ok') or {}).get('on'):
+                    # 9.9.2: the swing model is not in the research registry and was tested at 0.12% a side; it trades real money only after its phrase
+                    self._event('skip', f"תנודה קצרה: אות ({p*100:.0f}%) לא בוצע: התנודה הקצרה בכסף אמיתי כבויה עד שתקליד את המשפט שלה", code='swing_needs_confirm', ctx=dict(sleeve='swing', side='buy')); return
+                price = lim.px_buy(q['mid'] * (1 - float(self.cfg['swing_discount']))); eu = self.eq_used(q) or 0.
+                usd = min(self.free_usd() * .995, eu * self.dial()) if eu else self.free_usd() * .995
+                ms_ = float(self.safe('swing_max_share', 0) or 0)
+                if ms_ > 0:
+                    u0_ = usd; usd = min(usd, ms_ * eu * self.dial()) if eu else 0.      # 9.9.2: at most this share of the account (9.9.1: all free cash)
+                    if usd < u0_ - .01: self._block('swing_share_cap', f'תנודה קצרה: עד {ms_*100:.0f}% מהחשבון', sleeve='swing', side='buy', want_usd=u0_, got_usd=usd)
+                u1_, nt_ = self._entry_usd('swing', usd)
+                if u1_ < usd - .01: self._event('swing', f'תנודה קצרה: הסכום הוקטן ל-{u1_:.2f}$ (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='swing', side='buy', want_usd=usd, got_usd=u1_, parts=self._cut_parts)); usd = u1_
+                qty = lim.qty(usd / (price * 1.0026))
+                if not lim.ok(qty, price): self._dormant('swing', usd, lim.min_usd(price)); self._event('skip', f'תנודה קצרה: הסכום ({usd:.2f}$) מתחת למינימום של הבורסה', code='exch_min', ctx=dict(sleeve='swing', side='buy', want_usd=usd)); return
+                rec = self._place('swing', 'buy', qty, price, tif='GTD', expire_ms=(now + float(self.cfg['swing_entry_hours']) * 3600) * 1000)
+                if rec and rec['status'] != 'rejected': s.update(state='entry', cid=rec['cid'], p=p, lv=list(self._swing_levels(sw, True))); self._event('swing', f'תנודה קצרה: פקודת כניסה {qty:.6f} BTC ב-{price:,.1f}$ (סיכוי {p*100:.0f}%)', push=True)
+            return
+        rec = self.st['orders'].get(s.get('cid') or '')
+        if s['state'] == 'entry':
+            if rec is None: s['state'] = 'idle'; return
+            if not rec.get('final'): return
+            if s.get('lot', 0.) > 0 and lim.ok(s['lot'], q['mid']):
+                e = rec.get('avg') or rec['price']; lv_ = s.get('lv') or [1.05, .95, 7 * 86400, False]       # 9.9.24: the levels kept when the order was sent (the fixed 5% / 5% / 7 days unless a promoted lesson set measured ones)
+                s.update(state='holding', entry=e, tp=lim.px_sell(e * float(lv_[0])), sl=e * float(lv_[1]), until=now + float(lv_[2]), tp_cid=None)
+                self._event('swing', f'תנודה קצרה: נכנסה {s["lot"]:.6f} BTC ב-{e:,.1f}$; יעד {s["tp"]:,.1f}$, עצירה {s["sl"]:,.1f}$', push=True)
+            else: s.update(state='idle' if s.get('lot', 0.) <= 0 else 'exiting'); (self._new_chase('swing', 'sell', s['lot']) if s['state'] == 'exiting' else None)
+            return
+        if s['state'] == 'holding':
+            tp = self.st['orders'].get(s.get('tp_cid') or ''); slo = self.st['orders'].get(s.get('sl_cid') or '')
+            if s.get('lot', 0.) <= lim.lot * 2: s.update(state='idle', lot=0.); self._event('swing', 'תנודה קצרה: ' + ('העצירה בבורסה בוצעה' if slo and slo.get('filled') else 'היעד הושג')); return
+            stop = q['bid'] <= s['sl']; late = now >= s['until']; resting = slo is not None and not slo.get('final')
+            # 7.8: with Stop Limit verified on this account, the stop rests on the exchange once the price is within stop_arm_pct of it,
+            # so it works even if this computer is off; it is taken back (and the target order put back) when the price moves away
+            arm = float(self.cfg.get('stop_arm_pct', 1.5)) / 100
+            if self.cfg.get('use_exchange_stop', True) and (self.st.get('order_types') or {}).get('stop_limit') is True and not late:
+                if not resting and not stop and q['bid'] <= s['sl'] * (1 + arm):
+                    if tp and not tp.get('final'): self._cancel(tp); return
+                    nr = self._place('swing', 'sell', s['lot'], lim.px_sell(s['sl'] * .99), otype='Stop Limit', tif='GTC', extra={'stopPrice': s['sl']})
+                    if nr and nr['status'] != 'rejected': s['sl_cid'] = nr['cid']; self._event('swing', f'תנודה קצרה: עצירה הוצבה בבורסה ב-{s["sl"]:,.1f}$')
+                    return
+                if resting and q['bid'] > s['sl'] * (1 + 2 * arm): self._cancel(slo); return
+                if resting and not stop: return
+            if stop or late:
+                if tp and not tp.get('final'): self._cancel(tp); return
+                if resting: self._cancel(slo); return
+                s['state'] = 'exiting'; self._new_chase('swing', 'sell', s['lot'], urgent=stop); self._event('swing', 'תנודה קצרה: ' + ('עצירה' if stop else 'תם הזמן') + ', יוצאת', push=True); return
+            if resting: return
+            if tp is None or tp.get('final'):
+                if tp and tp.get('status') == 'filled':
+                    if not self.safe('tp_residual', True): return
+                    # 9.9.2: a target order cut by max_order_usd filled; the rest of the lot gets its own target order (or joins the core if too small)
+                    if not lim.ok(lim.qty(s['lot']), s['tp']):
+                        if not self._merge_small('swing'): s.update(state='idle')
+                        return
+                nr = self._place('swing', 'sell', s['lot'], s['tp'], tif='GTC')
+                if nr: s['tp_cid'] = nr['cid']
+            return
+        if s['state'] == 'exiting' and not self._chase_of('swing'):
+            if s.get('lot', 0.) <= lim.lot * 2 or not lim.ok(s['lot'], q['mid']):
+                if not self._merge_small('swing'): s.update(state='idle', lot=0. if s.get('lot', 0.) <= lim.lot * 2 else s['lot'])
+            else: self._new_chase('swing', 'sell', s['lot'], urgent=q['bid'] <= s.get('sl', 0))
+
+    def _lab(self, q):
+        """7.8: rules approved in the live lab and enabled for this account trade a trial share of it (lab_trial_share, 10% by default):
+        bitcoin wanted = sum of each rule's current exposure x share x equity. Rebalanced when the gap is over the exchange minimum
+        and over a tenth of the share, so a rule moving by small steps does not trade every minute."""
+        rules = (self.plan or {}).get('lab') or []; L = self.st['lab']; lim = self.venue.limits()
+        if not rules and L.get('lot', 0.) <= 0: return
+        eq = self.eq_used(q)
+        if not eq: return
+        share = float(self.cfg.get('lab_trial_share', .1)); ids = set(self.cfg.get('lab_rules') or [])
+        on = [r for r in rules if r.get('id') in ids and r.get('target') is not None]
+        tgt = sum(min(1., max(0., float(r['target']))) for r in on) * share * self.dial(); L['targets'] = {r['id']: r['target'] for r in on}; L['share'] = share
+        cap_ = float(self.safe('lab_share_cap', 0) or 0)
+        if cap_ > 0 and tgt > cap_ * self.dial(): self._block('lab_share_cap', f'כללי מעבדה: כל הכללים יחד עד {cap_*100:.0f}% מהחשבון', sleeve='lab', side='buy', want_usd=tgt * eq, got_usd=cap_ * self.dial() * eq); tgt = cap_ * self.dial(); L['capped'] = True        # 9.9.2: all lab rules together, at most this share
+        else: L['capped'] = False
+        want = tgt * eq / q['mid']; delta = want - L.get('lot', 0.)
+        if self._chase_of('lab'): return
+        if self.safe('fit_min', True):
+            # V0.11 (S0-08): the lab's whole share under one order the exchange takes (10% of a 45$ account at 100%: 4.50$) never trades; V0.10 returned here in silence
+            mn_ = lim.min_usd(q['mid'])
+            if 0 < tgt * eq < mn_ * 1.02 and L.get('lot', 0.) * q['mid'] < mn_: self._dormant('lab', tgt * eq, mn_)
+            elif tgt * eq >= mn_ * 1.02: self._dormant_clear('lab')
+        if abs(delta) * q['mid'] < max(lim.min_usd(q['mid']), eq * share * .1): return
+        if delta > 0 and self.blocked(entry=True, sleeve='lab'): self._block(self._entry_code('lab'), 'כללי מעבדה: קנייה לא נשלחה (' + self._entry_why('lab') + ')', sleeve='lab', side='buy', want_usd=delta * q['mid']); return
+        if delta > 0:
+            u1_, nt_ = self._entry_usd('lab', delta * q['mid'])
+            if u1_ < delta * q['mid'] - .01:
+                if L.get('cut_note') != nt_: L['cut_note'] = nt_; self._event('lab', 'כללי מעבדה: הקנייה הוקטנה (' + ' · '.join(nt_) + ')', code='size_cut', ctx=dict(sleeve='lab', side='buy', want_usd=delta * q['mid'], got_usd=u1_, parts=self._cut_parts))
+                delta = lim.qty(u1_ / q['mid'])
+                if not lim.ok(delta, q['mid']): return
+        self._new_chase('lab', 'buy' if delta > 0 else 'sell', abs(delta) if delta > 0 else min(-delta, L.get('lot', 0.)))
+        self._event('lab', f"כללי מעבדה ({len(on)}): {'קנייה' if delta > 0 else 'מכירה'} {abs(delta):.6f} BTC (יעד {tgt*100:.1f}% מהחשבון)")
+
+    def _short(self, q):
+        sh = (self.plan or {}).get('short')
+        if not sh: return                     # no plan yet (start-up): keep the last known window, do not alert
+        s = self.st['short']; w = bool(sh.get('window'))
+        if w == bool(s.get('window')): return
+        s['window'] = w; s['since'] = self.clock(); eq = self.equity(q) or 0.; qty = .5 * eq / q['mid'] if q else 0.
+        cb = float(self.cfg['short'].get('broker_rollover_day_pct', .06)); cm = float(self.cfg['short'].get('margin_rollover_day_pct', .12))
+        routes = [r for r, c in (('broker', cb), ('margin', cm)) if c < BREAKEVEN[r]]; best = min(routes, key=lambda r: cb if r == 'broker' else cm) if routes else None
+        if w:
+            msg = f'חלון שורט נפתח (יעד הליבה {float(sh.get("core_target") or 0)*100:.0f}%). ' + (f'מסלול זול: {"CEX.IO Broker" if best == "broker" else "מרג׳ין"} — שורט {qty:.6f} BTC (50% מהחשבון).' if best else 'שני המסלולים יקרים מנקודת האיזון; הבוט לא ממליץ לפתוח.')
+        else: msg = 'חלון השורט נסגר: לסגור את השורט אם נפתח.'
+        s['advice'] = msg; self._event('short', msg, push=True, code='short_spot' if w else None, ctx=dict(sleeve='short', side='sell', want_usd=qty * q['mid'] if q else None))
+
+    # ---------- real account: value history and statistics
+    def _equity_log(self, q):
+        if self.st['mode'] != 'live' or not self.last_bal or self.clock() - self.st.get('_eq_t', 0) < 300: return
+        self.st['_eq_t'] = self.clock(); b = self.last_bal; eq = self.equity(q, b); p = f'{self.dir}/equity.csv'; new = not os.path.exists(p)
+        with open(p, 'a', encoding='utf-8') as f:
+            if new: f.write('t,equity,usd,btc,price,start_equity\n')
+            f.write(f"{int(self.clock())},{eq:.4f},{b['USD']['total']:.4f},{b['BTC']['total']:.8f},{q['mid']:.2f},{self.st.get('start_equity') or 0:.4f}\n")
+
+    def stats(self):
+        """Real results only (journal fills in live mode and the exchange balances): per part of the account and overall."""
+        out = dict(parts={}, total={}); p = f'{self.dir}/journal.csv'; t0 = self.st.get('started_at') or 0
+        rows = []
+        try:
+            with open(p, encoding='utf-8') as f:
+                for r in csv.DictReader(f):
+                    if r.get('kind') in ('fill', 'fee') and r.get('mode') == 'live': rows.append(r)     # 9.9.3: 'fee' = a fee reported after its fill
+        except Exception: pass
+        q = self.last_quote or {}; mid = q.get('mid')
+        for r in rows:
+            k = r['sleeve'] if r['sleeve'] not in ('liq',) else 'manual'; o = out['parts'].setdefault(k, dict(buys=0, sells=0, bought_usd=0., sold_usd=0., fees=0., qty=0., cost=0., realized=0., closed=0, wins=0))
+            qq, pp, fe = float(r['qty'] or 0), float(r['price'] or 0), float(r.get('fee') or 0)
+            o['fees'] += fe
+            if r.get('kind') == 'fee':
+                if r['side'] == 'buy': o['cost'] += fe
+                else: o['realized'] -= fe
+                continue
+            if r['side'] == 'buy': o['buys'] += 1; o['bought_usd'] += qq * pp; o['cost'] += qq * pp + fe; o['qty'] += qq
+            else:
+                o['sells'] += 1; o['sold_usd'] += qq * pp; avg = o['cost'] / o['qty'] if o['qty'] > 1e-12 else pp; pnl = qq * (pp - avg) - fe
+                o['realized'] += pnl; o['cost'] -= avg * min(qq, o['qty']); o['qty'] = max(o['qty'] - qq, 0.); o['closed'] += 1; o['wins'] += pnl > 0
+        for k, o in out['parts'].items():
+            o['open_btc'] = o['qty']; o['unrealized'] = (o['qty'] * mid - o['cost']) if mid else None; o['win_pct'] = round(o['wins'] / o['closed'] * 100, 1) if o['closed'] else None
+            for z in ('bought_usd', 'sold_usd', 'fees', 'cost', 'realized', 'unrealized'): o[z] = None if o[z] is None else round(o[z], 2)
+        se = self.st.get('start_equity'); eq = self.equity(q, self.last_bal) if q else None; sp = self.st.get('start_price'); hist = []
+        try:
+            t1_ = max(float(t0 or 0), float(self.st.get('perf_from') or 0))      # V0.08: the drawdown since the last new starting point
+            with open(f'{self.dir}/equity.csv', encoding='utf-8') as f: hist = [(int(r['t']), float(r['equity']), float(r['price'])) for r in csv.DictReader(f) if int(r['t']) >= t1_ - 1]
+        except Exception: pass
+        dd = None
+        if hist:
+            # 9.9.4: the drawdown without deposits and withdrawals: each point gets back the net flows recorded up to it (9.9.3: a withdrawal of a
+            # quarter of the account read as a 25% drawdown)
+            fl_ = sorted((float(f['t']), float(f['usd'])) for f in self.st.get('flows') or [] if f.get('t') is not None) if self.safe('dd_flow_adjusted', True) else []
+            pk = -1e18; dd = 0.; j_ = 0; cum_ = 0.
+            for t_, e_, _p in hist:
+                while j_ < len(fl_) and fl_[j_][0] <= t_: cum_ += fl_[j_][1]; j_ += 1
+                v_ = e_ - cum_
+                if v_ <= 0: continue
+                pk = max(pk, v_); dd = min(dd, v_ / pk - 1)
+        nf = self.net_flows(); dep = sum(f['usd'] for f in self.st.get('flows') or [] if f['usd'] > 0)
+        # 8.0: deposits and withdrawals are not profit: profit = value - start - net flows; percent of the money put in (start + deposits)
+        out['total'] = dict(start_equity=se, equity=eq, net_flows=nf, deposits=round(dep, 2), pnl_usd=None if not (se and eq) else round(eq - se - nf, 2), pnl_pct=None if not (se and eq) else round((eq - se - nf) / (se + dep) * 100, 2),
+                            hold_pct=None if not (sp and mid) else round((mid / sp - 1) * 100, 2), btc_equiv=None if not (eq and mid) else round(eq / mid, 8), hold_btc=None if not (se and sp) else round(se / sp, 8),
+                            max_dd_pct=None if dd is None else round(dd * 100, 2), fees=round(sum(o['fees'] or 0 for o in out['parts'].values()), 2), fills=sum(1 for r in rows if r.get('kind') == 'fill'),
+                            days=None if not t0 else round((self.clock() - t0) / 86400, 1), realized=round(sum(o['realized'] or 0 for o in out['parts'].values()), 2))
+        step_ = max(1, len(hist) // 400); out['equity_hist'] = [dict(t=t_, v=round(v_, 2), px=round(p_, 1)) for t_, v_, p_ in hist[::step_]]
+        return out
+
+    # ---------- status for the page
+    def _publish(self, q):
+        b = self.last_bal; eq = self.equity(q, b) if q else None; se = self.st.get('start_equity'); pl = self.plan or {}
+        ords = [dict(cid=c, **{k: r.get(k) for k in ('sleeve', 'side', 'type', 'qty', 'price', 'tif', 'status', 'filled', 'avg', 'final', 'note', 'external', 'fee', 'mid', 'stop')}, placed=time.strftime('%d.%m %H:%M', time.gmtime(r['placed']))) for c, r in self.st['orders'].items()]
+        self.status = dict(mode=self.st['mode'], venue=getattr(self.venue, 'kind', None), limit_only=self.st.get('limit_only'), limit_only_cost=self.limit_only_cost(q), wait_h=self._wait_h(), exec_auto=self.st.get('exec_auto'), margin_find=self.st.get('margin_find'), halt_mode=self.halt_mode(), stops=self.stops(), warnings=list((self.st.get('warnings') or {}).values()), keys=self.key_info(), test=self.st.get('test'), quote=q, balances=b, equity=eq, start_equity=se,
+                           pnl_pct=None if not (eq and se) else round((eq - se - self.net_flows()) / (se + sum(f['usd'] for f in self.st.get('flows') or [] if f['usd'] > 0)) * 100, 2),
+                           flows=self.st.get('flows') or [], net_flows=self.net_flows(), resume_live=bool(self.st.get('resume_live')), capital=self.capital(), explain=self.explain(q), holds=self.st.get('holds'), not_trading=self.not_trading_reason(), fee_model=self.fee_model(),
+                           core_gap=dict(usd=self.st['core'].get('gap_usd'), t=self.st['core'].get('gap_t'), why=self.st['core'].get('gap_why')), started=None if not self.st.get('started_at') else time.strftime('%Y-%m-%d %H:%M', time.gmtime(self.st['started_at'])),
+                           core=self.st['core'], bid=self.st['bid'], swing=self.st['swing'], short=self.st['short'], chases=list(self.st['chases'].values()), orders=sorted(ords, key=lambda r: r['cid'])[-40:],
+                           halts=self.st['halts'], pauses=self.st['pauses'], guard=self.st.get('guard'), reconcile=self.st.get('reconcile'), divergence_pct=self.st.get('divergence_pct'),
+                           health=self.venue.health() if self.venue else None, events=self.st['events'][-60:][::-1], limits=getattr(self.venue.limits(), 'raw', None) if self.venue else self.st.get('limits'),
+                           fees=self.st.get('fees'), twin=pl.get('twin'), plan_swing=pl.get('swing'), plan_short=pl.get('short'), decline=pl.get('decline'), plan_t=pl.get('t'),
+                           curves=dict(halt=(self.curves or {}).get('halt', {}).get('meaning'), warn=(self.curves or {}).get('warn', {}).get('meaning')), confirm_text=CONFIRM, breakeven=BREAKEVEN, cfg_short=self.cfg['short'], margin_test=self.st.get('margin_test'), margin_api_test=self.st.get('margin_api_test'), order_types=self.st.get('order_types'), exec_verify=self.st.get('exec_verify'), fee_daily=(self.st.get('fee_daily') or [])[-7:],
+                           manual=self.st['manual'], exchange_orders=self.st.get('exchange_orders'), stats=self._stats_cached(),
+                           account=dict(name=self.name, label=self.label), risk=dict(dial=self.dial(), max_equity_usd=float(self.cfg.get('max_equity_usd') or 0), max_order_usd=float(self.cfg.get('max_order_usd') or 0), eq_used=self.eq_used(q) if q else None),
+                           router=dict(reprice_minutes=float(self.cfg.get('reprice_minutes') or self.cfg['chase_minutes']), chase_max_hours=float(self.cfg['chase_max_hours']), event_guard=self.cfg.get('event_guard'), event_now=self.event_window(),
+                                       post_only=dict(self.st.get('post_only') or {}, on=bool(self.cfg.get('use_post_only', True) and (self.st.get('order_types') or {}).get('post_only') in ('accepted_unproven', 'proven'))),
+                                       exchange_stop=bool(self.cfg.get('use_exchange_stop', True) and (self.st.get('order_types') or {}).get('stop_limit') is True), leftover=self.st.get('leftover')),
+                           lab=dict(self.st['lab'], rules=self.cfg.get('lab_rules') or [], share=float(self.cfg.get('lab_trial_share', .1))), costs=self.cost_report(),
+                           cfg_router=dict(use_post_only=bool(self.cfg.get('use_post_only', True)), use_exchange_stop=bool(self.cfg.get('use_exchange_stop', True)), exec_split=bool(self.cfg.get('exec_split')), split_n=int(self.st.get('split_n') or 0)),
+                           harvest=self.hv_view(q), core_mode=self.st.get('core_mode', 'v7'), core_modes=self.CORE_MODES, core_scale=self.core_scale(), experiment=self.st.get('experiment'),
+                           # 9.9.2: the safety layer as the page sees it
+                           safety=dict(cfg=self.cfg.get('safety'), swing_ok=self.st.get('swing_ok'), swing_confirm=SWING_CONFIRM, lab_confirm=LAB_CONFIRM, resume_confirm=RESUME_CONFIRM, twin_confirm=TWIN_CONFIRM, twin_seen=(self.st.get('twin_seen') or [])[-5:],
+                                       plan_age_s=None if self.plan_at is None else round(self.clock() - self.plan_at), cancel_all=self.st.get('cancel_all'),
+                                       lost=[c for c, r in self.st['orders'].items() if r.get('lost')], cancel_failing=[c for c, r in self.st['orders'].items() if r.get('cancel_err')],
+                                       # 9.9.3
+                                       pending_mode=self.st.get('pending_mode') and {k_: self.st['pending_mode'].get(k_) for k_ in ('mode', 't', 'why')}, liq_pending=self.st.get('liq_pending'),
+                                       swing_real=bool(self.safe('swing_real', False)), swing_paper=dict((self.st.get('swing_paper') or {}), trades=((self.st.get('swing_paper') or {}).get('trades') or [])[-10:]),
+                                       rules=self.cfg.get('rules'), fees_known=self.st.get('fees_known'), cycle=self._cycle() or None, flows_prev=len(self.st.get('flows_prev') or []),
+                                       dq_entry=self.st.get('dq_entry')))
+        if self.safe('fit_min', True): self.status['dormant'] = dict(self.st.get('dormant') or {})      # V0.11 (S0-08): the sleeves under the exchange minimum
+
+    def cost_report(self, days=30):
+        """7.8: what trading really cost on this account (live fills, last `days` days): slippage against the mid price when each order
+        was sent, the fee rate, the share filled as maker, and the total against the twin's assumption (fee plus 0.05%)."""
+        md = self.st.get('mode') if self.st.get('mode') in ('live', 'shadow') else 'live'               # the current mode's fills (shadow: simulated)
+        t0 = self.clock() - days * 86400; C = [c for c in self.st.get('costs') or [] if c.get('t', 0) >= t0 and c.get('mode') == md and c.get('mid')]
+        fm, ft = (self.st.get('fees') or [.0025, .0025])[:2]
+        G = [g for g in self.st.get('chase_log') or [] if g.get('t', 0) >= t0 and g.get('mode') == md]; miss = sum(float(g.get('missed_usd') or 0) for g in G)
+        if not C: return dict(fills=0, days=days, mode=md, model_bp=round((ft + .0005) * 1e4, 1), unfilled=dict(chases=len(G), missed_usd=round(miss, 2), missed_bp=None))
+        sl = [((c['px'] / c['mid'] - 1) if c['side'] == 'buy' else (1 - c['px'] / c['mid'])) * 1e4 for c in C]; w = [c['qty'] * c['px'] for c in C]; W = sum(w) or 1.
+        fr = [(c.get('fee_rate') or 0) * 1e4 for c in C]
+        # 9.9.3 (N10): the shortfall against the mid when the chase began (9.9.2 measured from each re-priced order's own mid, so a chase that
+        # followed the price up looked free), plus what the unfilled part of ended chases would have cost
+        ar = [((c['px'] / c['arr'] - 1) if c['side'] == 'buy' else (1 - c['px'] / c['arr'])) * 1e4 if c.get('arr') else a for c, a in zip(C, sl)]
+        known_mk = [c for c in C if c.get('maker') is not None]; Wk = sum(c['qty'] * c['px'] for c in known_mk)
+        return dict(fills=len(C), days=days, mode=md, usd=round(W, 2), slip_bp=round(sum(a * b for a, b in zip(sl, w)) / W, 2), fee_bp=round(sum(a * b for a, b in zip(fr, w)) / W, 2),
+                    shortfall_bp=round(sum(a * b for a, b in zip(ar, w)) / W, 2), arrival_fills=sum(1 for c in C if c.get('arr')),
+                    unfilled=dict(chases=len(G), missed_usd=round(miss, 2), missed_bp=round(miss / W * 1e4, 2)), total_shortfall_bp=round((sum((a + f) * b for a, f, b in zip(ar, fr, w)) + miss) / W, 2),
+                    maker_known=bool(known_mk), fees_known=self.st.get('fees_known'),
+                    maker_pct=(round(sum(c['qty'] * c['px'] for c in known_mk if c.get('maker')) / Wk * 100, 1) if Wk else None), cost_bp=round(sum((a + f) * b for a, f, b in zip(sl, fr, w)) / W, 2),
+                    model_bp=round((ft + .0005) * 1e4, 1), by_sleeve={k: dict(fills=sum(1 for c in C if c['sleeve'] == k), slip_bp=round(sum(a * b for a, b, c in zip(sl, w, C) if c['sleeve'] == k) / max(sum(b for b, c in zip(w, C) if c['sleeve'] == k), 1e-9), 2)) for k in sorted({c['sleeve'] for c in C})})
+
+    def set_risk(self, confirm=None, **k):
+        """7.8: risk dial and caps from the page (kept in the account's settings by the engine)."""
+        with self.lock:
+            if k.get('lab_rules') is not None and self.safe('lab_needs_confirm', True):
+                new_ = [str(x) for x in k['lab_rules'] if str(x) not in set(self.cfg.get('lab_rules') or [])]
+                if new_ and not _consent('lab_rule', confirm):     # 9.9.2: removing a rule needs no phrase, adding one does
+                    return dict(ok=False, error=f'הוספת כלל מעבדה לכסף אמיתי ({", ".join(new_[:3])}) דורשת אישור בלחיצה ({LAB_CONFIRM})', need_confirm=LAB_CONFIRM)
+            if k.get('max_order_usd') is not None and self.safe('cap_min_floor', True):
+                # V0.11 (S0-04): a cap of one order under the exchange's minimum refused every order (exits too); refused here, before anything changes
+                try: mo_ = float(k['max_order_usd'])
+                except Exception: return dict(ok=False, error='ערך לא תקין: max_order_usd')
+                mn_ = self._min_usd_now() if mo_ > 0 else None
+                if mn_ and mo_ < mn_ * 1.02 - 1e-6:
+                    return dict(ok=False, error=f'תקרת פקודה אחת של {mo_:g}$ קטנה מהמינימום של הבורסה: לפחות {math.ceil(mn_ * 1.02 * 100 - 1e-6) / 100:.2f}$, או 0 בלי תקרה')
+            was_ = (self.dial(), float(self.cfg.get('max_equity_usd') or 0))
+            for n_, lo, hi in (('risk_dial', .05, 1.), ('max_equity_usd', 0., 1e9), ('max_order_usd', 0., 1e9), ('lab_trial_share', 0., .5), ('reprice_minutes', 1., 240.)):
+                if k.get(n_) is not None:
+                    try: self.cfg[n_] = min(hi, max(lo, float(k[n_])))
+                    except Exception: return dict(ok=False, error=f'ערך לא תקין: {n_}')
+            cap0_, cap1_ = was_[1], float(self.cfg.get('max_equity_usd') or 0)
+            if self.safe('risk_down_resize', True) and (self.dial() < was_[0] or (cap1_ > 0 and (cap0_ <= 0 or cap1_ < cap0_))):
+                # V0.10: a lower exposure or capital cap applies now (the core is sized again at once, as for the harvest's budget in 9.9.11),
+                # not at the next daily decision; the harvest's refusal "bigger than the free dollars" points here. A higher one waits as before.
+                self.st['core']['pending'] = True
+            for n_ in ('use_post_only', 'use_exchange_stop', 'exec_split'):
+                if k.get(n_) is not None: self.cfg[n_] = bool(k[n_])
+            if k.get('event_guard') is not None:
+                g = dict(self.cfg.get('event_guard') or {}); g.update({a: (bool(b) if a == 'on' else float(b)) for a, b in k['event_guard'].items() if a in ('on', 'before_min', 'after_min')}); self.cfg['event_guard'] = g
+            if k.get('lab_rules') is not None: self.cfg['lab_rules'] = [str(x) for x in k['lab_rules']][:20]
+            self._event('risk', f"הגדרות: חשיפה ×{self.dial():g}" + (f", תקרת הון {self.cfg['max_equity_usd']:.0f}$" if self.cfg.get('max_equity_usd') else '') + (f", תקרת פקודה {self.cfg['max_order_usd']:.0f}$" if self.cfg.get('max_order_usd') else ''))
+            self.save(); self._publish(self.last_quote)
+            return dict(ok=True, cfg={x: self.cfg.get(x) for x in ('risk_dial', 'max_equity_usd', 'max_order_usd', 'lab_trial_share', 'reprice_minutes', 'use_post_only', 'use_exchange_stop', 'event_guard', 'lab_rules', 'exec_split')})
+
+    def _stats_cached(self):
+        if self.clock() - getattr(self, '_st_t', 0) > 60 or not getattr(self, '_st_c', None):
+            try: self._st_c = self.stats(); self._st_t = self.clock()
+            except Exception: self._st_c = None
+        return self._st_c
+
+
+def _ts(s):
+    if not s: return None
+    try:
+        import pandas as pd
+        return pd.Timestamp(s, tz='UTC').timestamp() if pd.Timestamp(s).tzinfo is None else pd.Timestamp(s).timestamp()
+    except Exception: return None

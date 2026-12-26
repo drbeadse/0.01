@@ -1,0 +1,190 @@
+{
+ "item": "the deviations of batch L2 (PREREG-2 2.14), from L2_OWNER_SESSION.md",
+ "source_sha256": "f7adce6c04f86582cfee6b79035155b79d3ec29776a7b9907a467551995d5ccf",
+ "deviations": [
+  {
+   "id": "D-V12-L2-1",
+   "title": "L2's identity checks read S3, so L2 counts vault openings",
+   "checks": [
+    "L2-2",
+    "L2-7",
+    "L2-14",
+    "A1",
+    "A2",
+    "A2b",
+    "A3",
+    "A3b",
+    "A3c",
+    "A5",
+    "A10",
+    "S3-guard"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-2",
+   "title": "L2-23's equality with `hvgate.step` does not hold as written",
+   "checks": [
+    "L2-23",
+    "L2-23-as-written"
+   ],
+   "decided_by_reading": [
+    "L2-23-as-written"
+   ]
+  },
+  {
+   "id": "D-V12-L2-3",
+   "title": "two infrastructure runs were registered after they ran",
+   "checks": [
+    "L2-16",
+    "L2-18",
+    "K3",
+    "K5"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-4",
+   "title": "the regression's A4 cannot hold as V0.11 wrote it once L2-13 is in",
+   "checks": [
+    "A4",
+    "A4-fixedb-as-written",
+    "L2-13"
+   ],
+   "decided_by_reading": [
+    "A4-fixedb-as-written"
+   ]
+  },
+  {
+   "id": "D-V12-L2-5",
+   "title": "seeds of replays in L2's acceptance tests",
+   "checks": [
+    "L2-4",
+    "L2-5",
+    "L2-6",
+    "L2-13",
+    "A4",
+    "L2-rules"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-6",
+   "title": "L2-4's \"before\" value 0.922 cannot be reproduced",
+   "checks": [
+    "L2-4",
+    "L2-4-before-value-as-written"
+   ],
+   "decided_by_reading": [
+    "L2-4-before-value-as-written"
+   ]
+  },
+  {
+   "id": "D-V12-L2-7",
+   "title": "a second defect of `spa`, and the audit statement of section 3",
+   "checks": [
+    "L2-5",
+    "SPA-audit"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-8",
+   "title": "part of the venues' terms was read from a host outside the allow-list, and CEX.IO's general Terms of Use only in part [L2-7]",
+   "checks": [
+    "L2-7"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-9",
+   "title": "the S3 boundary on the engine's daily clock. A reading of D-V12-L2-1 item 3, for the owner to confirm [the S3 guard]",
+   "checks": [
+    "S3-guard",
+    "L2-14",
+    "L2-15"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-10",
+   "title": "three registered runs were made a second time after fixes; the first records stay [L2-16, K5, K8]",
+   "checks": [
+    "L2-16",
+    "L2-20",
+    "K5",
+    "K8"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-11",
+   "title": "the stored R3 row is read as a fixture, not as an S3 read. A reading of D-V12-L2-1 items 3 and 4, for the owner to confirm [L2-22]",
+   "checks": [
+    "L2-22"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-12",
+   "title": "two more infrastructure runs were registered after they ran [the start step and K6]",
+   "checks": [
+    "L2-rules",
+    "K6"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-13",
+   "title": "K2: how V0.11's A1 to A10 run on the repaired library",
+   "checks": [
+    "A1",
+    "A2",
+    "A2b",
+    "A3",
+    "A3b",
+    "A3c",
+    "A5",
+    "A6",
+    "A6-rerun-as-written",
+    "A6-entry-points-as-written",
+    "A9",
+    "A10",
+    "K2-harness"
+   ],
+   "decided_by_reading": [
+    "A6-rerun-as-written",
+    "A6-entry-points-as-written"
+   ]
+  },
+  {
+   "id": "D-V12-L2-14",
+   "title": "L2-1 (d): the months of the klines",
+   "checks": [
+    "L2-1"
+   ],
+   "decided_by_reading": []
+  },
+  {
+   "id": "D-V12-L2-15",
+   "title": "L2-5: the equality with `b8_addons.spa_fixed`",
+   "checks": [
+    "L2-5",
+    "L2-5-as-written"
+   ],
+   "decided_by_reading": [
+    "L2-5-as-written"
+   ]
+  },
+  {
+   "id": "D-V12-L2-16",
+   "title": "L2-7: \"B6's OKX lending parses identically\"",
+   "checks": [
+    "L2-7",
+    "S3-guard"
+   ],
+   "decided_by_reading": []
+  }
+ ],
+ "note": "checks: the rows of the acceptance record that the deviation touches; decided_by_reading: the as-written results it records. The full text of each is in L2_OWNER_SESSION.md"
+}

@@ -1,0 +1,984 @@
+{
+ "what": "V0.11 stage 2, batch S2C: the long run of the crash harness (tests/s2c_long.py, on tests/s2c_scen.py: Run, Pair, Trio) on the executor itself; tests/test_v011_s2c.py runs a sample of the same kind. Point kills: the state file is kept in memory and written when the process dies (Run fast=True); kills at any line: the executor writes its own files. The later stage-2 records are off",
+ "code": {
+  "app/livebot.py": "c2f47c196d311762cec61fecd7bf08aa",
+  "app/sendpath.py": "11c4d2f234845ca028609bb995ab3e27",
+  "app/pretrade.py": "6dc12457be7c6a8c7f4f2852f02d2ba6",
+  "app/policy.py": "fc0ca433d150399b2ce08bb523911f10",
+  "tests/s2c_scen.py": "04c82260e57d6f296a3db9ceb9b54f28"
+ },
+ "runs": 4960,
+ "schedules": 4960,
+ "kills": 5199,
+ "restarts": 5199,
+ "steps": 1850533,
+ "arms": [
+  {
+   "arm": "one sleeve at a time: crashes only",
+   "harness": "Run",
+   "seeds": [
+    200000,
+    200159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 49,
+    "after_journal_before_send": 40,
+    "before_journal": 40,
+    "mid_cancel": 17,
+    "after_ack_before_fill_record": 52
+   },
+   "restarts": 198,
+   "steps": 49629,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: requests that arrive up to 29 s late",
+   "harness": "Run",
+   "seeds": [
+    210000,
+    210159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_ack_before_fill_record": 35,
+    "after_send_before_ack": 50,
+    "after_journal_before_send": 56,
+    "mid_cancel": 14,
+    "before_journal": 36
+   },
+   "restarts": 191,
+   "steps": 57991,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: 30% lost answers, 45 s lookup lag",
+   "harness": "Run",
+   "seeds": [
+    220000,
+    220159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 43,
+    "after_journal_before_send": 54,
+    "before_journal": 40,
+    "mid_cancel": 17,
+    "after_ack_before_fill_record": 30
+   },
+   "restarts": 184,
+   "steps": 119752,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: older answers after newer ones, late requests",
+   "harness": "Run",
+   "seeds": [
+    230000,
+    230159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "before_journal": 35,
+    "mid_cancel": 25,
+    "after_ack_before_fill_record": 43,
+    "after_send_before_ack": 40,
+    "after_journal_before_send": 44
+   },
+   "restarts": 187,
+   "steps": 51409,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: a kill at any line of the send path, late requests",
+   "harness": "Run",
+   "seeds": [
+    240000,
+    240159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "functions": 34,
+    "total": 325
+   },
+   "restarts": 325,
+   "steps": 32088,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: late fills after a cancel (30% of the cancels hide a fill for up to 30 s)",
+   "harness": "Run",
+   "seeds": [
+    250000,
+    250159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 53,
+    "after_journal_before_send": 38,
+    "after_ack_before_fill_record": 48,
+    "before_journal": 48,
+    "mid_cancel": 18
+   },
+   "restarts": 205,
+   "steps": 45792,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: late fills after a cancel, a kill at any line",
+   "harness": "Run",
+   "seeds": [
+    260000,
+    260159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "functions": 37,
+    "total": 316
+   },
+   "restarts": 316,
+   "steps": 29240,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: every fault together",
+   "harness": "Run",
+   "seeds": [
+    270000,
+    270159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "before_journal": 33,
+    "after_send_before_ack": 52,
+    "after_journal_before_send": 47,
+    "mid_cancel": 16,
+    "after_ack_before_fill_record": 30
+   },
+   "restarts": 178,
+   "steps": 105721,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core and the lab at once: late fills after a cancel",
+   "harness": "Pair",
+   "seeds": [
+    280000,
+    280159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 44,
+    "before_journal": 35,
+    "after_ack_before_fill_record": 25,
+    "after_send_before_ack": 31,
+    "mid_cancel": 13
+   },
+   "restarts": 148,
+   "steps": 50246,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core and the lab at once: late fills after a cancel, and half of the resting orders are shown open for up to 30 s after they filled",
+   "harness": "Pair",
+   "seeds": [
+    290000,
+    290159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 41,
+    "after_send_before_ack": 35,
+    "after_ack_before_fill_record": 36,
+    "before_journal": 35,
+    "mid_cancel": 14
+   },
+   "restarts": 161,
+   "steps": 45490,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core and the lab at once: every fault together",
+   "harness": "Pair",
+   "seeds": [
+    300000,
+    300159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 33,
+    "before_journal": 35,
+    "after_journal_before_send": 35,
+    "after_ack_before_fill_record": 21,
+    "mid_cancel": 13
+   },
+   "restarts": 137,
+   "steps": 82056,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core and the lab at once: every fault together, a kill at any line",
+   "harness": "Pair",
+   "seeds": [
+    310000,
+    310159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "functions": 37,
+    "total": 318
+   },
+   "restarts": 318,
+   "steps": 66695,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: late fills after a cancel",
+   "harness": "Trio",
+   "seeds": [
+    320000,
+    320159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 25,
+    "before_journal": 30,
+    "after_send_before_ack": 23,
+    "mid_cancel": 13,
+    "after_ack_before_fill_record": 28
+   },
+   "restarts": 119,
+   "steps": 19019,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: late fills after a cancel, and half of the resting orders are shown open for up to 30 s after they filled",
+   "harness": "Trio",
+   "seeds": [
+    330000,
+    330159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 30,
+    "before_journal": 29,
+    "mid_cancel": 10,
+    "after_send_before_ack": 24,
+    "after_ack_before_fill_record": 24
+   },
+   "restarts": 117,
+   "steps": 21274,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: every fault together",
+   "harness": "Trio",
+   "seeds": [
+    340000,
+    340159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "before_journal": 36,
+    "after_ack_before_fill_record": 24,
+    "after_journal_before_send": 32,
+    "after_send_before_ack": 24,
+    "mid_cancel": 8
+   },
+   "restarts": 124,
+   "steps": 60253,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: every fault together, a kill at any line",
+   "harness": "Trio",
+   "seeds": [
+    350000,
+    350159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "functions": 42,
+    "total": 326
+   },
+   "restarts": 326,
+   "steps": 58919,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: 35% of the bookings of a fill fail, late fills after a cancel",
+   "harness": "Run",
+   "seeds": [
+    360000,
+    360159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "before_journal": 48,
+    "mid_cancel": 27,
+    "after_send_before_ack": 43,
+    "after_journal_before_send": 40,
+    "after_ack_before_fill_record": 33
+   },
+   "restarts": 191,
+   "steps": 51910,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "failed_bookings": 570
+  },
+  {
+   "arm": "the core and the lab at once: 35% of the bookings of a fill fail, lost answers and a lookup lag",
+   "harness": "Pair",
+   "seeds": [
+    370000,
+    370159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_ack_before_fill_record": 23,
+    "after_send_before_ack": 45,
+    "before_journal": 39,
+    "after_journal_before_send": 42,
+    "mid_cancel": 19
+   },
+   "restarts": 168,
+   "steps": 95915,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "failed_bookings": 460
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: 35% of the bookings of a fill fail, every fault together",
+   "harness": "Trio",
+   "seeds": [
+    380000,
+    380159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 30,
+    "after_send_before_ack": 33,
+    "before_journal": 36,
+    "after_ack_before_fill_record": 26,
+    "mid_cancel": 10
+   },
+   "restarts": 135,
+   "steps": 52393,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "failed_bookings": 860
+  },
+  {
+   "arm": "one sleeve at a time: the owner withdrew his own BTC, the books still hold it; lost answers",
+   "harness": "Run",
+   "seeds": [
+    390000,
+    390159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 47,
+    "before_journal": 53,
+    "mid_cancel": 20,
+    "after_send_before_ack": 42,
+    "after_ack_before_fill_record": 30
+   },
+   "restarts": 192,
+   "steps": 105205,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core and the lab at once: the owner withdrew half of his own BTC; every fault together",
+   "harness": "Pair",
+   "seeds": [
+    400000,
+    400159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 26,
+    "mid_cancel": 14,
+    "after_journal_before_send": 37,
+    "after_ack_before_fill_record": 18,
+    "before_journal": 31
+   },
+   "restarts": 126,
+   "steps": 78891,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: the owner withdrew his own BTC; late fills after a cancel",
+   "harness": "Trio",
+   "seeds": [
+    410000,
+    410159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 36,
+    "mid_cancel": 7,
+    "after_send_before_ack": 29,
+    "before_journal": 33,
+    "after_ack_before_fill_record": 22
+   },
+   "restarts": 127,
+   "steps": 17261,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0
+  },
+  {
+   "arm": "one sleeve at a time: the key's real budget (200 points a minute, a call waits up to 20 s); every fault together",
+   "harness": "Run",
+   "seeds": [
+    420000,
+    420159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 44,
+    "before_journal": 39,
+    "after_ack_before_fill_record": 35,
+    "mid_cancel": 20,
+    "after_journal_before_send": 40
+   },
+   "restarts": 178,
+   "steps": 99390,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "longest_exit_wait_s": 0.0,
+   "exits_refused": 0,
+   "fewest_points": 105.0
+  },
+  {
+   "arm": "the core and the lab at once: the key's real budget; every fault together",
+   "harness": "Pair",
+   "seeds": [
+    430000,
+    430159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 37,
+    "before_journal": 38,
+    "after_send_before_ack": 27,
+    "after_ack_before_fill_record": 19,
+    "mid_cancel": 16
+   },
+   "restarts": 137,
+   "steps": 90616,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "longest_exit_wait_s": 0.0,
+   "exits_refused": 0,
+   "fewest_points": 125.0
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: the key's real budget, bookings that fail; every fault together",
+   "harness": "Trio",
+   "seeds": [
+    440000,
+    440159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_ack_before_fill_record": 29,
+    "before_journal": 29,
+    "mid_cancel": 7,
+    "after_journal_before_send": 40,
+    "after_send_before_ack": 25
+   },
+   "restarts": 130,
+   "steps": 70288,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "failed_bookings": 878,
+   "longest_exit_wait_s": 0.25,
+   "exits_refused": 0,
+   "fewest_points": 0.0
+  },
+  {
+   "arm": "one sleeve at a time: 35% of the bookings of a fill fail, and every restart comes after an hour to two days",
+   "harness": "Run",
+   "seeds": [
+    450000,
+    450159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 34,
+    "after_journal_before_send": 63,
+    "after_ack_before_fill_record": 41,
+    "before_journal": 51,
+    "mid_cancel": 20
+   },
+   "restarts": 209,
+   "steps": 106614,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "failed_bookings": 420
+  },
+  {
+   "arm": "the core and the lab at once: 35% of the bookings of a fill fail, late fills, restarts after an hour to two days",
+   "harness": "Pair",
+   "seeds": [
+    460000,
+    460159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_journal_before_send": 31,
+    "after_ack_before_fill_record": 24,
+    "after_send_before_ack": 40,
+    "before_journal": 34,
+    "mid_cancel": 16
+   },
+   "restarts": 145,
+   "steps": 39384,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "failed_bookings": 503
+  },
+  {
+   "arm": "the core, the lab and the harvest's ladder at once: 35% of the bookings of a fill fail, every fault together, restarts after an hour to two days",
+   "harness": "Trio",
+   "seeds": [
+    470000,
+    470159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "after_send_before_ack": 28,
+    "after_journal_before_send": 33,
+    "after_ack_before_fill_record": 24,
+    "mid_cancel": 8,
+    "before_journal": 34
+   },
+   "restarts": 127,
+   "steps": 57012,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "failed_bookings": 862
+  },
+  {
+   "arm": "sell everything with 3 to 20 resting orders on the key's real budget: cancels that land up to 35 s late, an archive that lags 45 s, up to 12 orders it does not list, a crash in the middle",
+   "harness": "Sale",
+   "seeds": [
+    480000,
+    480159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "sale": 39
+   },
+   "restarts": 39,
+   "steps": 20000,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "longest_exit_wait_s": 0.25,
+   "exits_refused": 0,
+   "fewest_points": 0.0,
+   "most_steps_unsold": 0
+  },
+  {
+   "arm": "the core's sale in the seconds after the exchange cancelled 3 to 20 resting orders, on the key's real budget",
+   "harness": "Sale",
+   "seeds": [
+    490000,
+    490159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "sale": 31
+   },
+   "restarts": 31,
+   "steps": 20000,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "longest_exit_wait_s": 0.0,
+   "exits_refused": 0,
+   "fewest_points": 67.3,
+   "most_steps_unsold": 2
+  },
+  {
+   "arm": "a sale of the core, the lab or a harvest lot whose answer is lost, an archive that is silent for up to 50 minutes, and one to three trades of the owner's by hand on the site, of random size and time",
+   "harness": "Hand",
+   "seeds": [
+    500000,
+    500159
+   ],
+   "runs": 160,
+   "windows": {
+    "w0": 40,
+    "w1m": 40,
+    "w1h": 40,
+    "unlimited": 40
+   },
+   "kills": {
+    "off": 30
+   },
+   "restarts": 30,
+   "steps": 50080,
+   "errors": 0,
+   "dup": 0,
+   "orphans": 0,
+   "unknown": 0,
+   "not_done": 0,
+   "gap": 0,
+   "oversold": 0,
+   "booked_by_balance": 7,
+   "taken_back": 7,
+   "second_sales": 63,
+   "exit_took_place": 159,
+   "answers_lost": 187,
+   "kept_by_band": 0
+  }
+ ]
+}

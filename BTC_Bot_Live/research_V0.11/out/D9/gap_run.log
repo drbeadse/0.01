@@ -1,0 +1,36 @@
+D9.1 E01 done 3s
+D9.1 E02 done 6s
+D9.1 E03a done 10s
+D9.1 E03b done 13s
+D9.1 E04 done 16s
+D9.1 E05 done 20s
+D9.1 E06 done 23s
+D9.1 E12 done 29s
+D9.1 E14 done 33s
+D9.1 E23 done 36s
+D9.1 E28 done 44s
+D9.1 E33 done 48s
+D9.1 E35 done 51s
+D9.1 E36 done 54s
+D9.1 V-a done 57s
+D9.1 V-b done 61s
+D9.1 V-c done 64s
+D9.1 V-d done 67s
+D9.1 F1a done 70s
+D9.1 F1b done 73s
+D9.1 F2 done 77s
+D9.1 F24 done 80s
+D9.1 F28 done 83s
+D9.1 F42 done 87s
+D9.2 F24 done
+D9.2 F42-persistent done
+D9.2 F42-transient done
+D9.2 EXC-step done
+D9.2 EXC-engine done
+D9.2 EXC-feed done
+D9.2 EXC-guardian done
+D9.2 F24-entry done
+D9.2 EXC-engine-entry done
+D9.2 F24-nosup done
+D9.2 F42-persistent-nosup done
+D9.2 F24-v011-nosup done

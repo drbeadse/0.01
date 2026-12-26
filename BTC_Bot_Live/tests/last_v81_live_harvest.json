@@ -1,0 +1,162 @@
+[
+ {
+  "name": "real needs the account in live mode first",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the check the 24-hour governance makes first says the account is not live (nothing changed)",
+  "ok": true
+ },
+ {
+  "name": "account live on the mock",
+  "ok": true
+ },
+ {
+  "name": "real needs the typed phrase",
+  "ok": true
+ },
+ {
+  "name": "a budget above the free dollars is refused",
+  "ok": true
+ },
+ {
+  "name": "V0.10: hv_real_check: no budget, a budget above the free dollars, and a budget that fits",
+  "ok": true
+ },
+ {
+  "name": "V0.10: a saved harvest setting is published at once (the page read the status of the 10-second step and showed the old value for 8-13 s)",
+  "ok": true
+ },
+ {
+  "name": "V0.10: a waiting request sets its budget aside: out of the core's capital and of what other sleeves spend, not of the harvest's own; the core is sized again",
+  "ok": true
+ },
+ {
+  "name": "V0.10: while it waits, a budget above the free dollars and the core's BTC together is refused, and the answer says how much can be asked",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the check before a request counts the core's BTC (the core frees it while the request waits); without it the same budget is refused with where the dollars are",
+  "ok": true
+ },
+ {
+  "name": "V0.10: a lower capital cap sizes the core again now (the refusal points to it); removing the cap waits for the next decision as before",
+  "ok": true
+ },
+ {
+  "name": "real with a 60$ budget and the phrase",
+  "ok": true
+ },
+ {
+  "name": "V0.10: when it applies, the dollars set aside become the ladder's cash (nothing is set aside twice)",
+  "ok": true
+ },
+ {
+  "name": "a resting buy at the first level (2% under the anchor 70000)",
+  "ok": true
+ },
+ {
+  "name": "lots: 60$ with a 10$ minimum allows 5 lots of 12$",
+  "ok": true
+ },
+ {
+  "name": "the core does not count the sleeve money",
+  "ok": true
+ },
+ {
+  "name": "other sleeves do not see its unspent cash",
+  "ok": true
+ },
+ {
+  "name": "price trades through the level: one lot from the real fill",
+  "ok": true
+ },
+ {
+  "name": "its sell rests at the target +4% (2 x vol)",
+  "ok": true
+ },
+ {
+  "name": "the next buy rests 2% under the lot",
+  "ok": true
+ },
+ {
+  "name": "books match the exchange (no balance halt)",
+  "ok": true
+ },
+ {
+  "name": "target reached: the lot is sold, profit after both fees",
+  "ok": true
+ },
+ {
+  "name": "the sleeve cash grew",
+  "ok": true
+ },
+ {
+  "name": "flat again: the anchor follows the high, a new resting buy 2% under 71400",
+  "ok": true
+ },
+ {
+  "name": "a pause keeps the resting buy (8.0 guard pauses must not cancel the ladder in a fast fall)",
+  "ok": true
+ },
+ {
+  "name": "gate closed: the resting buy is cancelled, reason shown",
+  "ok": true
+ },
+ {
+  "name": "a second lot after the gate opens",
+  "ok": true
+ },
+ {
+  "name": "off with an open lot becomes paused (the lot keeps its sell)",
+  "ok": true
+ },
+ {
+  "name": "paused: sell stays, no buy",
+  "ok": true
+ },
+ {
+  "name": "sell-all needs the word",
+  "ok": true
+ },
+ {
+  "name": "sell-all: the lot is sold at the market",
+  "ok": true
+ },
+ {
+  "name": "loss cap: below the floor no new buys, with the reason",
+  "ok": true
+ },
+ {
+  "name": "shadow: a paper lot at the level, no order sent",
+  "ok": true
+ },
+ {
+  "name": "shadow: the paper lot is sold at its target",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the case: the request fits (the core's BTC counts), the core is on its 70% target and the missing dollars are under its band; with the switch off the core does not sell",
+  "ok": true
+ },
+ {
+  "name": "V0.10: with the switch on (the default) the core sells to free the missing dollars (the gap rounded up to one minimum-size sell), and the request has its dollars when it comes due",
+  "ok": true
+ },
+ {
+  "name": "V0.10: ...and it applies (V0.09 and the first fix: \"bigger than the free dollars\")",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the refusals carry their code: not live, no budget, no room for the budget, under one exchange minimum; set_harvest answers with the same codes",
+  "ok": true
+ },
+ {
+  "name": "V0.10: the case, with the switch off (V0.09's count): the chase between orders takes part of the dollars set aside, and the due request is refused with code no_room",
+  "ok": true
+ },
+ {
+  "name": "V0.10: with the switch on (default) the chase does not count against the dollars set aside (its own next order is sized without them), and the request applies",
+  "ok": true
+ }
+]

@@ -1,0 +1,39 @@
+03:43:48 run start; PREREG 2b8d6648194dc2bf
+03:43:56 models frozen {'M0': 'b15f86b514474fbc', 'Mstar': 'f6e8134f36742835'}
+03:43:56 registered 14 arms + 9 M* composition trials
+03:43:56 B3.1: Amber/Red gate on range-bid buys
+03:44:55 B3.1 done
+03:44:55 B3.2: core partial cut on Red
+03:45:09 B3.2 done
+03:45:11 Bitstamp minutes 6806880
+03:45:11 B3.3: buy the dip only in an uptrend
+03:45:50 B3.3 done
+03:45:51 Binance minutes 4877118
+03:45:51 B3.4: sleeve risk controls
+03:46:31 B3.4 done
+03:46:43 F-SLEEVE family tests done
+03:46:44 F-RISK family tests done
+03:46:44 done 176 s
+04:16:29 [fix1] fix round 1 start; PREREG 2b8d6648194dc2bf
+04:16:29 [fix1] registered 4 B3.3 fix-round variant trials
+04:16:37 [fix1] models built
+04:17:06 [fix1] fix round 1 start; PREREG 2b8d6648194dc2bf
+04:17:06 [fix1] registered 4 B3.3 fix-round variant trials
+04:17:14 [fix1] models built
+04:17:14 B3.1: Amber/Red gate on range-bid buys
+04:18:12 [fix1] B3.1 recomputed
+04:18:12 B3.2: core partial cut on Red
+04:18:25 [fix1] B3.2 recomputed
+04:18:26 [fix1] Bitstamp minutes 6806880
+04:18:26 B3.3: buy the dip only in an uptrend
+04:19:05 [fix1] B3.3 (registered, unfixed) recomputed
+04:19:05 B3.3: buy the dip only in an uptrend
+04:19:42 [fix1] B3.3 fix round 1 done {'calls': 24, 'minutes_checked': 163296000, 'minute_days_zero': 63624960}
+04:19:44 [fix1] Binance minutes 4877118
+04:19:44 B3.4: sleeve risk controls
+04:20:23 [fix1] B3.4 recomputed
+04:20:24 [fix1] F-RISK recomputed
+04:20:36 [fix1] F-SLEEVE (registered B3.3) recomputed
+04:20:47 [fix1] F-SLEEVE (fix round 1) done
+04:21:16 [fix1] fix round 1 done 249 s
+04:23:31 [fix1] note: the 04:16:29 attempt stopped at b3_fix1.py's own model-hash check (a bug in that check: freeze_models(write=False) returns no hash) before any arm was computed; its 4 registrations stay counted and were marked archived by b3_fix1_aborted.py

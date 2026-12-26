@@ -1,0 +1,2285 @@
+{
+ "what": "L2.N: the construction-free null, the boundaries of every v012 record, the re-tests of D5.1, D5.4, D5.5 and D5.6",
+ "component": "C3",
+ "prereg": "research_V0.12/PREREG.md sections 2.10 and 3; readings D-V12-L2-23 and D-V12-L2-24, with the answers of the owner's session",
+ "mode": "full",
+ "counts": {
+  "size": 2000,
+  "retest": 10000,
+  "plan": 2000,
+  "pool": 4000,
+  "orders": 4000
+ },
+ "seeds": {
+  "L2.N (a = 4)": {
+   "parametric worlds without zero days (type 1)": 20262326,
+   "block sign-flip worlds (type 2)": 20262426,
+   "zero-inflated synthetic and parametric worlds (type 5)": 20262726
+  },
+  "L2.F (a = 5)": {
+   "parametric worlds without zero days (type 1)": 20262327,
+   "block sign-flip worlds (type 2)": 20262427,
+   "zero-inflated synthetic and parametric worlds (type 5)": 20262727
+  },
+  "spawn_key": "(purpose, cell, world); purposes: 0 one record, 1 five records, 2 orders (cells 0-1 the days of the orders, 2-3 their losses, 4-5 the volatility day; normal and t(4) law)"
+ },
+ "files": {
+  "l2_c3_stats.py": "1e7c3dd7d804cafa2d915e8cacd6f20eab19f2e13388d2c52e5de6094e7e89a5",
+  "l2_c3_worlds.py": "9f2bc4ed80d7532022d3a491717b31354af9bb1e244e0a0ce145e560e9601e9f",
+  "l2_c3_null.py": "abde4e87fbd5eb01d798ad5e2446c3e7f41d766280aa5256c099f2f24d143cb6",
+  "l2_c3_plan.py": "6e1724dd35324d283de5fa8ee29a63cfbd08aee4b3e00ef295b4a4c938b31faa",
+  "l2_c3_run.py": "64086468021b5be3d47d5f99f9b81a95a9e0baef9e0cba79c06d3da69c1d2ab4",
+  "l2_c1_run.py": "c8aec3154ddd0b38d4799403521e2bb6dd1ba7c02c28e0abba2575d252356df4",
+  "l2_c1_worlds.py": "4d510f17faf050aede63575e9c1e2c273b20f351042db08a04aa2f07219e0043",
+  "l2_c1_stats.py": "91d24de74bd4667cccf1ad7275eba7e0354f6658218d67afa6eebcba611ed6d5",
+  "l2_c1_harvest.py": "f5e8b0fec41dcd56fc22c6a62a8ebaa1ded137ae29386cc5108bf1afc0ef491c",
+  "l2_c1_frames.py": "84b52979ae1805214a2d4073055dbfdaf2562dfecc19cbdc80416b1a6dfa4563",
+  "l2_c1_gates.py": "b34a87c87985039f2b9bf816ceaf93f26b999acf83a7bc4627b407c812ac3f54",
+  "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+  "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed",
+  "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+  "../frozen/reverse_bot_v7.py": "33ca476ec094b1ba2f882fa637966d2efc0081cda10f16f08324df909f201174",
+  "../frozen/reverse_bot_v6.py": "f815acfc3cab2b6f8d58e62c0f6525561e1a1bddaa2e820ad8db22f971a99c09",
+  "../frozen/reverse_bot_v5.py": "318eb330587d91889da9a51ee271c051c78debfa48aac9adb2f3c1d8ac02af39",
+  "../frozen/reverse_bot_v4.py": "1a6cd0a252275f8ee6849fb8eca223b49eac22afd7f3b416479dc5ec18572a11",
+  "../frozen/reverse_bot_v3.py": "01b67196109ca3e657475b16bd6029434d88b5e538e178d6a86cc2bd3b9d82f9",
+  "../frozen/reverse_bot_v2.py": "0ce3de55cd1ff0e69b268dea1335b32b79613d30d409c0358116b806519bc2aa",
+  "cache/dev/C3/run_full.sh": "cbef4643a47f1f2abb69bd56d772baed38c85b7497b087ed944dd447cdd5a709",
+  "PREREG.md": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+  "out/prereg.sha256": "00913ca5093773887fba943fe6917b331453cd11af8c8a240ce3caf8db94785d",
+  "cache/c3/d5_series.npy": "3047f781bc9c77a2c38e5c94e9e82513bdae17fe76500949f5c346d59dc8cfaa",
+  "cache/c3/d5_series.json": "7b0b66c6c612563aeca6ca356a09d8ff52e9820a1b6c66a287861071cd1e48d5",
+  "cache/c3/boundaries.json": "40613532f4f31c0b36f7e8806d9a2b8da3e96a992a3a1c39bbf884034e3c6a55",
+  "cache/fixedb_cv.json": "9c7869454aacb5ac49b80452f5acdca084be84fba5345102013b9537fc964795",
+  "cache/app_snapshot/trials.py": "635757986fa0eff897ff6ec4e4ba17d1258311d806f4858ed3f305cd269a7fe5",
+  "cache/app_snapshot/PROVENANCE.json": "fc5b435817c5ec13b9b98b6ec3d97103f786f2e9173eb99fa5c6c21ac5ed6d06",
+  "out/app_snapshot.sha256": "43702f73cd83bfc140e15f6b824b9587227239b601fbe03ce35c8e990605613e",
+  "out/env.json": "b8021cfb21eb685a480acc45ec86c975a1cb848fffc6af5e1046b5dc5d2fdb7b",
+  "out/v011_register.sha256": "958b8f3c3447c9ee6cd44e561293b5fe69fa705999365336b8b2ef72d20079f6"
+ },
+ "cuts": [],
+ "calibrated": true,
+ "types_short_of_their_worlds": [],
+ "rule": "per alpha: the nominal boundaries if no zero-inflated type passes the bare one-sided test more often than alpha in its first worlds, else one common factor on every boundary, set by the worst type",
+ "label_of_every_record": "by its plan (2.10)",
+ "dense_worlds": {
+  "sentence": "World types without zero days pass more often than alpha at the final boundaries: at alpha 0.05 iid in 0.0534 of its 10000 worlds (not more than 2 SE above), t3 in 0.0533 of its 10000 worlds (not more than 2 SE above), garch in 0.0521 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0558 of its 10000 worlds (more than 2 SE above); at alpha 0.0375 iid in 0.0417 of its 10000 worlds (more than 2 SE above), t3 in 0.0381 of its 10000 worlds (not more than 2 SE above), garch in 0.0394 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0422 of its 10000 worlds (more than 2 SE above); at alpha 0.025 iid in 0.0292 of its 10000 worlds (more than 2 SE above), garch in 0.0262 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0288 of its 10000 worlds (more than 2 SE above); at alpha 0.01875 iid in 0.0226 of its 10000 worlds (more than 2 SE above), garch in 0.0192 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0219 of its 10000 worlds (more than 2 SE above); at alpha 0.0166667 iid in 0.0203 of its 10000 worlds (more than 2 SE above), garch in 0.0169 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0196 of its 10000 worlds (more than 2 SE above); at alpha 0.0125 iid in 0.0161 of its 10000 worlds (more than 2 SE above), garch in 0.0131 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0148 of its 10000 worlds (not more than 2 SE above). They do not set the boundaries, but a record whose series is dense, such as the loss differential of a forecast (TFR, CMQ and TFB at 0.0125), resembles them more than a zero-inflated type, so its false-pass rate can lie above its alpha by as much.",
+  "by_alpha": {
+   "0.05": {
+    "alpha": 0.05,
+    "types": {
+     "iid": {
+      "worlds": 10000,
+      "rate_final": 0.0534,
+      "se": 0.002248298023,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "t3": {
+      "worlds": 10000,
+      "rate_final": 0.0533,
+      "se": 0.002246310531,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "garch": {
+      "worlds": 10000,
+      "rate_final": 0.0521,
+      "se": 0.002222286885,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "ar02": {
+      "worlds": 10000,
+      "rate_final": 0.0558,
+      "se": 0.002295350954,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     }
+    },
+    "too_often": [
+     "iid",
+     "t3",
+     "garch",
+     "ar02"
+    ],
+    "factor_they_would_need": 1.056629,
+    "sentence": "At alpha 0.05 world types without zero days pass more often than alpha at the final boundaries: iid in 0.0534 of its 10000 worlds (not more than 2 SE above), t3 in 0.0533 of its 10000 worlds (not more than 2 SE above), garch in 0.0521 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0558 of its 10000 worlds (more than 2 SE above)."
+   },
+   "0.0375": {
+    "alpha": 0.0375,
+    "types": {
+     "iid": {
+      "worlds": 10000,
+      "rate_final": 0.0417,
+      "se": 0.001999027514,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     },
+     "t3": {
+      "worlds": 10000,
+      "rate_final": 0.0381,
+      "se": 0.001914376922,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "garch": {
+      "worlds": 10000,
+      "rate_final": 0.0394,
+      "se": 0.001945446992,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "ar02": {
+      "worlds": 10000,
+      "rate_final": 0.0422,
+      "se": 0.002010451691,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     }
+    },
+    "too_often": [
+     "iid",
+     "t3",
+     "garch",
+     "ar02"
+    ],
+    "factor_they_would_need": 1.049907,
+    "sentence": "At alpha 0.0375 world types without zero days pass more often than alpha at the final boundaries: iid in 0.0417 of its 10000 worlds (more than 2 SE above), t3 in 0.0381 of its 10000 worlds (not more than 2 SE above), garch in 0.0394 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0422 of its 10000 worlds (more than 2 SE above)."
+   },
+   "0.025": {
+    "alpha": 0.025,
+    "types": {
+     "iid": {
+      "worlds": 10000,
+      "rate_final": 0.0292,
+      "se": 0.001683667426,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     },
+     "t3": {
+      "worlds": 10000,
+      "rate_final": 0.0235,
+      "se": 0.001514851478,
+      "above_alpha": false,
+      "above_by_more_than_2_se": false
+     },
+     "garch": {
+      "worlds": 10000,
+      "rate_final": 0.0262,
+      "se": 0.001597296466,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "ar02": {
+      "worlds": 10000,
+      "rate_final": 0.0288,
+      "se": 0.001672440133,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     }
+    },
+    "too_often": [
+     "iid",
+     "garch",
+     "ar02"
+    ],
+    "factor_they_would_need": 1.038051,
+    "sentence": "At alpha 0.025 world types without zero days pass more often than alpha at the final boundaries: iid in 0.0292 of its 10000 worlds (more than 2 SE above), garch in 0.0262 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0288 of its 10000 worlds (more than 2 SE above)."
+   },
+   "0.01875": {
+    "alpha": 0.01875,
+    "types": {
+     "iid": {
+      "worlds": 10000,
+      "rate_final": 0.0226,
+      "se": 0.001486244933,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     },
+     "t3": {
+      "worlds": 10000,
+      "rate_final": 0.0175,
+      "se": 0.001311249404,
+      "above_alpha": false,
+      "above_by_more_than_2_se": false
+     },
+     "garch": {
+      "worlds": 10000,
+      "rate_final": 0.0192,
+      "se": 0.001372274025,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "ar02": {
+      "worlds": 10000,
+      "rate_final": 0.0219,
+      "se": 0.001463570634,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     }
+    },
+    "too_often": [
+     "iid",
+     "garch",
+     "ar02"
+    ],
+    "factor_they_would_need": 1.026813,
+    "sentence": "At alpha 0.01875 world types without zero days pass more often than alpha at the final boundaries: iid in 0.0226 of its 10000 worlds (more than 2 SE above), garch in 0.0192 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0219 of its 10000 worlds (more than 2 SE above)."
+   },
+   "0.0166667": {
+    "alpha": 0.01666666667,
+    "types": {
+     "iid": {
+      "worlds": 10000,
+      "rate_final": 0.0203,
+      "se": 0.001410245014,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     },
+     "t3": {
+      "worlds": 10000,
+      "rate_final": 0.0151,
+      "se": 0.001219507688,
+      "above_alpha": false,
+      "above_by_more_than_2_se": false
+     },
+     "garch": {
+      "worlds": 10000,
+      "rate_final": 0.0169,
+      "se": 0.001288968192,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "ar02": {
+      "worlds": 10000,
+      "rate_final": 0.0196,
+      "se": 0.001386212105,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     }
+    },
+    "too_often": [
+     "iid",
+     "garch",
+     "ar02"
+    ],
+    "factor_they_would_need": 1.033279,
+    "sentence": "At alpha 0.0166667 world types without zero days pass more often than alpha at the final boundaries: iid in 0.0203 of its 10000 worlds (more than 2 SE above), garch in 0.0169 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0196 of its 10000 worlds (more than 2 SE above)."
+   },
+   "0.0125": {
+    "alpha": 0.0125,
+    "types": {
+     "iid": {
+      "worlds": 10000,
+      "rate_final": 0.0161,
+      "se": 0.001258602002,
+      "above_alpha": true,
+      "above_by_more_than_2_se": true
+     },
+     "t3": {
+      "worlds": 10000,
+      "rate_final": 0.0106,
+      "se": 0.001024091793,
+      "above_alpha": false,
+      "above_by_more_than_2_se": false
+     },
+     "garch": {
+      "worlds": 10000,
+      "rate_final": 0.0131,
+      "se": 0.001137030782,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     },
+     "ar02": {
+      "worlds": 10000,
+      "rate_final": 0.0148,
+      "se": 0.00120751646,
+      "above_alpha": true,
+      "above_by_more_than_2_se": false
+     }
+    },
+    "too_often": [
+     "iid",
+     "garch",
+     "ar02"
+    ],
+    "factor_they_would_need": 1.027483,
+    "sentence": "At alpha 0.0125 world types without zero days pass more often than alpha at the final boundaries: iid in 0.0161 of its 10000 worlds (more than 2 SE above), garch in 0.0131 of its 10000 worlds (not more than 2 SE above), ar02 in 0.0148 of its 10000 worlds (not more than 2 SE above)."
+   }
+  },
+  "types_without_worlds": []
+ },
+ "look_days": [
+  28,
+  56,
+  84,
+  112,
+  140,
+  168,
+  196,
+  224,
+  252,
+  280,
+  308,
+  336,
+  364,
+  392,
+  420,
+  448,
+  476,
+  504,
+  532,
+  560,
+  588,
+  616,
+  644,
+  672,
+  700,
+  728
+ ],
+ "boundaries": {
+  "0.05": {
+   "alpha": 0.05,
+   "factor": 1.000383,
+   "nominal": [
+    23.37192081,
+    13.47444762,
+    9.284249459,
+    7.2646297,
+    6.115030914,
+    5.316742796,
+    4.760560398,
+    4.331530833,
+    3.998106053,
+    3.725610555,
+    3.500502477,
+    3.313275118,
+    3.152365115,
+    3.012581162,
+    2.888558113,
+    2.779360071,
+    2.679628183,
+    2.592204169,
+    2.512003468,
+    2.43735393,
+    2.369728233,
+    2.308469921,
+    2.251078864,
+    2.197031355,
+    2.144681795,
+    2.098453328
+   ],
+   "final": [
+    23.38087225,
+    13.47960834,
+    9.287805326,
+    7.267412053,
+    6.117372971,
+    5.318779108,
+    4.762383692,
+    4.333189809,
+    3.999637328,
+    3.727037463,
+    3.50184317,
+    3.314544103,
+    3.153572471,
+    3.01373498,
+    2.889664431,
+    2.780424566,
+    2.68065448,
+    2.593196983,
+    2.512965565,
+    2.438287437,
+    2.370635839,
+    2.309354065,
+    2.251941027,
+    2.197872818,
+    2.145503208,
+    2.099257036
+   ],
+   "worst": "ZI-57-10",
+   "failing": [
+    "ZI-57-10"
+   ],
+   "raised_for_order": false,
+   "types": {
+    "SF-v7z": {
+     "worlds": 2000,
+     "rate": 0.018,
+     "se": 0.002972877394,
+     "factor": 1.0,
+     "rate_final": 0.018,
+     "check_worlds": 8000,
+     "check_nominal": 0.02025,
+     "check_final": 0.020125
+    },
+    "SF-v7q": {
+     "worlds": 2000,
+     "rate": 0.021,
+     "se": 0.003206165935,
+     "factor": 1.0,
+     "rate_final": 0.021,
+     "check_worlds": 8000,
+     "check_nominal": 0.0155,
+     "check_final": 0.0155
+    },
+    "SF-V7": {
+     "worlds": 2000,
+     "rate": 0.036,
+     "se": 0.00416557319,
+     "factor": 1.0,
+     "rate_final": 0.036,
+     "check_worlds": 8000,
+     "check_nominal": 0.03425,
+     "check_final": 0.03425
+    },
+    "SYN-0.3": {
+     "worlds": 2000,
+     "rate": 0.008,
+     "se": 0.001991983936,
+     "factor": 1.0,
+     "rate_final": 0.008,
+     "check_worlds": 8000,
+     "check_nominal": 0.008875,
+     "check_final": 0.008875
+    },
+    "SYN-0.6": {
+     "worlds": 2000,
+     "rate": 0.0125,
+     "se": 0.002484325864,
+     "factor": 1.0,
+     "rate_final": 0.0125,
+     "check_worlds": 8000,
+     "check_nominal": 0.012125,
+     "check_final": 0.012125
+    },
+    "SYN-0.9": {
+     "worlds": 2000,
+     "rate": 0.008,
+     "se": 0.001991983936,
+     "factor": 1.0,
+     "rate_final": 0.008,
+     "check_worlds": 8000,
+     "check_nominal": 0.00975,
+     "check_final": 0.00975
+    },
+    "ZI-57-10": {
+     "worlds": 2000,
+     "rate": 0.0505,
+     "se": 0.004896414505,
+     "factor": 1.000383,
+     "rate_final": 0.05,
+     "check_worlds": 8000,
+     "check_nominal": 0.04275,
+     "check_final": 0.042625
+    },
+    "ZI-57-42": {
+     "worlds": 2000,
+     "rate": 0.0365,
+     "se": 0.004193313129,
+     "factor": 1.0,
+     "rate_final": 0.0365,
+     "check_worlds": 8000,
+     "check_nominal": 0.03725,
+     "check_final": 0.037125
+    },
+    "ZI-70-10": {
+     "worlds": 2000,
+     "rate": 0.0445,
+     "se": 0.004610843198,
+     "factor": 1.0,
+     "rate_final": 0.0445,
+     "check_worlds": 8000,
+     "check_nominal": 0.042125,
+     "check_final": 0.042125
+    },
+    "ZI-70-42": {
+     "worlds": 2000,
+     "rate": 0.0205,
+     "se": 0.003168576179,
+     "factor": 1.0,
+     "rate_final": 0.0205,
+     "check_worlds": 8000,
+     "check_nominal": 0.023,
+     "check_final": 0.023
+    }
+   }
+  },
+  "0.0375": {
+   "alpha": 0.0375,
+   "factor": 1.0,
+   "nominal": [
+    25.19738835,
+    14.78666156,
+    10.22104641,
+    7.992192873,
+    6.716699599,
+    5.822072842,
+    5.197756656,
+    4.717159984,
+    4.346659255,
+    4.039775877,
+    3.791651077,
+    3.585304656,
+    3.408304923,
+    3.251799437,
+    3.116954594,
+    2.995343094,
+    2.887626022,
+    2.790181336,
+    2.702263663,
+    2.62247943,
+    2.548957903,
+    2.480567612,
+    2.417703214,
+    2.358632202,
+    2.303239294,
+    2.253437123
+   ],
+   "final": [
+    25.19738835,
+    14.78666156,
+    10.22104641,
+    7.992192873,
+    6.716699599,
+    5.822072842,
+    5.197756656,
+    4.717159984,
+    4.346659255,
+    4.039775877,
+    3.791651077,
+    3.585304656,
+    3.408304923,
+    3.251799437,
+    3.116954594,
+    2.995343094,
+    2.887626022,
+    2.790181336,
+    2.702263663,
+    2.62247943,
+    2.548957903,
+    2.480567612,
+    2.417703214,
+    2.358632202,
+    2.303239294,
+    2.253437123
+   ],
+   "worst": "ZI-70-10",
+   "failing": [],
+   "raised_for_order": false,
+   "types": {
+    "SF-v7z": {
+     "worlds": 2000,
+     "rate": 0.0105,
+     "se": 0.002279226843,
+     "factor": 1.0,
+     "rate_final": 0.0105,
+     "check_worlds": 8000,
+     "check_nominal": 0.0115,
+     "check_final": 0.0115
+    },
+    "SF-v7q": {
+     "worlds": 2000,
+     "rate": 0.014,
+     "se": 0.002627165773,
+     "factor": 1.0,
+     "rate_final": 0.014,
+     "check_worlds": 8000,
+     "check_nominal": 0.0085,
+     "check_final": 0.0085
+    },
+    "SF-V7": {
+     "worlds": 2000,
+     "rate": 0.0225,
+     "se": 0.003316153645,
+     "factor": 1.0,
+     "rate_final": 0.0225,
+     "check_worlds": 8000,
+     "check_nominal": 0.022,
+     "check_final": 0.022
+    },
+    "SYN-0.3": {
+     "worlds": 2000,
+     "rate": 0.0045,
+     "se": 0.001496621195,
+     "factor": 1.0,
+     "rate_final": 0.0045,
+     "check_worlds": 8000,
+     "check_nominal": 0.005875,
+     "check_final": 0.005875
+    },
+    "SYN-0.6": {
+     "worlds": 2000,
+     "rate": 0.009,
+     "se": 0.002111752826,
+     "factor": 1.0,
+     "rate_final": 0.009,
+     "check_worlds": 8000,
+     "check_nominal": 0.00625,
+     "check_final": 0.00625
+    },
+    "SYN-0.9": {
+     "worlds": 2000,
+     "rate": 0.005,
+     "se": 0.00157718103,
+     "factor": 1.0,
+     "rate_final": 0.005,
+     "check_worlds": 8000,
+     "check_nominal": 0.004875,
+     "check_final": 0.004875
+    },
+    "ZI-57-10": {
+     "worlds": 2000,
+     "rate": 0.0325,
+     "se": 0.003965081966,
+     "factor": 1.0,
+     "rate_final": 0.0325,
+     "check_worlds": 8000,
+     "check_nominal": 0.032,
+     "check_final": 0.032
+    },
+    "ZI-57-42": {
+     "worlds": 2000,
+     "rate": 0.022,
+     "se": 0.003279939024,
+     "factor": 1.0,
+     "rate_final": 0.022,
+     "check_worlds": 8000,
+     "check_nominal": 0.0275,
+     "check_final": 0.0275
+    },
+    "ZI-70-10": {
+     "worlds": 2000,
+     "rate": 0.033,
+     "se": 0.003994433627,
+     "factor": 1.0,
+     "rate_final": 0.033,
+     "check_worlds": 8000,
+     "check_nominal": 0.0315,
+     "check_final": 0.0315
+    },
+    "ZI-70-42": {
+     "worlds": 2000,
+     "rate": 0.0105,
+     "se": 0.002279226843,
+     "factor": 1.0,
+     "rate_final": 0.0105,
+     "check_worlds": 8000,
+     "check_nominal": 0.0135,
+     "check_final": 0.0135
+    }
+   }
+  },
+  "0.025": {
+   "alpha": 0.025,
+   "factor": 1.0,
+   "nominal": [
+    27.60678414,
+    16.52456276,
+    11.49346836,
+    9.016169036,
+    7.569824114,
+    6.545696313,
+    5.820854838,
+    5.264808647,
+    4.841469795,
+    4.485995284,
+    4.201357702,
+    3.967139379,
+    3.767056284,
+    3.589098408,
+    3.434125825,
+    3.296860154,
+    3.175157345,
+    3.065484014,
+    2.966940732,
+    2.877392695,
+    2.793199227,
+    2.71823819,
+    2.648217585,
+    2.582216774,
+    2.520366791,
+    2.465124647
+   ],
+   "final": [
+    27.60678414,
+    16.52456276,
+    11.49346836,
+    9.016169036,
+    7.569824114,
+    6.545696313,
+    5.820854838,
+    5.264808647,
+    4.841469795,
+    4.485995284,
+    4.201357702,
+    3.967139379,
+    3.767056284,
+    3.589098408,
+    3.434125825,
+    3.296860154,
+    3.175157345,
+    3.065484014,
+    2.966940732,
+    2.877392695,
+    2.793199227,
+    2.71823819,
+    2.648217585,
+    2.582216774,
+    2.520366791,
+    2.465124647
+   ],
+   "worst": "ZI-57-10",
+   "failing": [],
+   "raised_for_order": false,
+   "types": {
+    "SF-v7z": {
+     "worlds": 2000,
+     "rate": 0.006,
+     "se": 0.001726846837,
+     "factor": 1.0,
+     "rate_final": 0.006,
+     "check_worlds": 8000,
+     "check_nominal": 0.004875,
+     "check_final": 0.004875
+    },
+    "SF-v7q": {
+     "worlds": 2000,
+     "rate": 0.009,
+     "se": 0.002111752826,
+     "factor": 1.0,
+     "rate_final": 0.009,
+     "check_worlds": 8000,
+     "check_nominal": 0.00325,
+     "check_final": 0.00325
+    },
+    "SF-V7": {
+     "worlds": 2000,
+     "rate": 0.0095,
+     "se": 0.002169072382,
+     "factor": 1.0,
+     "rate_final": 0.0095,
+     "check_worlds": 8000,
+     "check_nominal": 0.011875,
+     "check_final": 0.011875
+    },
+    "SYN-0.3": {
+     "worlds": 2000,
+     "rate": 0.003,
+     "se": 0.001222906374,
+     "factor": 1.0,
+     "rate_final": 0.003,
+     "check_worlds": 8000,
+     "check_nominal": 0.003375,
+     "check_final": 0.003375
+    },
+    "SYN-0.6": {
+     "worlds": 2000,
+     "rate": 0.0025,
+     "se": 0.001116635572,
+     "factor": 1.0,
+     "rate_final": 0.0025,
+     "check_worlds": 8000,
+     "check_nominal": 0.00325,
+     "check_final": 0.00325
+    },
+    "SYN-0.9": {
+     "worlds": 2000,
+     "rate": 0.001,
+     "se": 0.0007067531394,
+     "factor": 1.0,
+     "rate_final": 0.001,
+     "check_worlds": 8000,
+     "check_nominal": 0.00225,
+     "check_final": 0.00225
+    },
+    "ZI-57-10": {
+     "worlds": 2000,
+     "rate": 0.0195,
+     "se": 0.003091904753,
+     "factor": 1.0,
+     "rate_final": 0.0195,
+     "check_worlds": 8000,
+     "check_nominal": 0.021125,
+     "check_final": 0.021125
+    },
+    "ZI-57-42": {
+     "worlds": 2000,
+     "rate": 0.015,
+     "se": 0.002717995585,
+     "factor": 1.0,
+     "rate_final": 0.015,
+     "check_worlds": 8000,
+     "check_nominal": 0.0165,
+     "check_final": 0.0165
+    },
+    "ZI-70-10": {
+     "worlds": 2000,
+     "rate": 0.0175,
+     "se": 0.002932042803,
+     "factor": 1.0,
+     "rate_final": 0.0175,
+     "check_worlds": 8000,
+     "check_nominal": 0.018375,
+     "check_final": 0.018375
+    },
+    "ZI-70-42": {
+     "worlds": 2000,
+     "rate": 0.0045,
+     "se": 0.001496621195,
+     "factor": 1.0,
+     "rate_final": 0.0045,
+     "check_worlds": 8000,
+     "check_nominal": 0.005875,
+     "check_final": 0.005875
+    }
+   }
+  },
+  "0.01875": {
+   "alpha": 0.01875,
+   "factor": 1.0,
+   "nominal": [
+    29.21814852,
+    17.68535725,
+    12.35636143,
+    9.737301763,
+    8.17658006,
+    7.067226983,
+    6.266805368,
+    5.655540953,
+    5.194139464,
+    4.801728449,
+    4.489816607,
+    4.235228369,
+    4.018500986,
+    3.824732247,
+    3.656514074,
+    3.508244035,
+    3.376475108,
+    3.257941452,
+    3.151797956,
+    3.055215981,
+    2.964602472,
+    2.883952916,
+    2.808641469,
+    2.737602121,
+    2.671099359,
+    2.610393364
+   ],
+   "final": [
+    29.21814852,
+    17.68535725,
+    12.35636143,
+    9.737301763,
+    8.17658006,
+    7.067226983,
+    6.266805368,
+    5.655540953,
+    5.194139464,
+    4.801728449,
+    4.489816607,
+    4.235228369,
+    4.018500986,
+    3.824732247,
+    3.656514074,
+    3.508244035,
+    3.376475108,
+    3.257941452,
+    3.151797956,
+    3.055215981,
+    2.964602472,
+    2.883952916,
+    2.808641469,
+    2.737602121,
+    2.671099359,
+    2.610393364
+   ],
+   "worst": "ZI-57-10",
+   "failing": [],
+   "raised_for_order": false,
+   "types": {
+    "SF-v7z": {
+     "worlds": 2000,
+     "rate": 0.004,
+     "se": 0.001411382301,
+     "factor": 1.0,
+     "rate_final": 0.004,
+     "check_worlds": 8000,
+     "check_nominal": 0.002375,
+     "check_final": 0.002375
+    },
+    "SF-v7q": {
+     "worlds": 2000,
+     "rate": 0.003,
+     "se": 0.001222906374,
+     "factor": 1.0,
+     "rate_final": 0.003,
+     "check_worlds": 8000,
+     "check_nominal": 0.00175,
+     "check_final": 0.00175
+    },
+    "SF-V7": {
+     "worlds": 2000,
+     "rate": 0.006,
+     "se": 0.001726846837,
+     "factor": 1.0,
+     "rate_final": 0.006,
+     "check_worlds": 8000,
+     "check_nominal": 0.008125,
+     "check_final": 0.008125
+    },
+    "SYN-0.3": {
+     "worlds": 2000,
+     "rate": 0.001,
+     "se": 0.0007067531394,
+     "factor": 1.0,
+     "rate_final": 0.001,
+     "check_worlds": 8000,
+     "check_nominal": 0.001625,
+     "check_final": 0.001625
+    },
+    "SYN-0.6": {
+     "worlds": 2000,
+     "rate": 0.001,
+     "se": 0.0007067531394,
+     "factor": 1.0,
+     "rate_final": 0.001,
+     "check_worlds": 8000,
+     "check_nominal": 0.0015,
+     "check_final": 0.0015
+    },
+    "SYN-0.9": {
+     "worlds": 2000,
+     "rate": 0.001,
+     "se": 0.0007067531394,
+     "factor": 1.0,
+     "rate_final": 0.001,
+     "check_worlds": 8000,
+     "check_nominal": 0.00125,
+     "check_final": 0.00125
+    },
+    "ZI-57-10": {
+     "worlds": 2000,
+     "rate": 0.0135,
+     "se": 0.002580479607,
+     "factor": 1.0,
+     "rate_final": 0.0135,
+     "check_worlds": 8000,
+     "check_nominal": 0.0155,
+     "check_final": 0.0155
+    },
+    "ZI-57-42": {
+     "worlds": 2000,
+     "rate": 0.012,
+     "se": 0.002434748447,
+     "factor": 1.0,
+     "rate_final": 0.012,
+     "check_worlds": 8000,
+     "check_nominal": 0.01125,
+     "check_final": 0.01125
+    },
+    "ZI-70-10": {
+     "worlds": 2000,
+     "rate": 0.0085,
+     "se": 0.002052772515,
+     "factor": 1.0,
+     "rate_final": 0.0085,
+     "check_worlds": 8000,
+     "check_nominal": 0.012375,
+     "check_final": 0.012375
+    },
+    "ZI-70-42": {
+     "worlds": 2000,
+     "rate": 0.002,
+     "se": 0.0009989994995,
+     "factor": 1.0,
+     "rate_final": 0.002,
+     "check_worlds": 8000,
+     "check_nominal": 0.003875,
+     "check_final": 0.003875
+    }
+   }
+  },
+  "0.0166667": {
+   "alpha": 0.01666666667,
+   "factor": 1.0,
+   "nominal": [
+    29.85700341,
+    18.14481066,
+    12.69990562,
+    10.03020958,
+    8.424586507,
+    7.282527978,
+    6.450967544,
+    5.817146735,
+    5.340268627,
+    4.932238386,
+    4.608914406,
+    4.343913467,
+    4.120022867,
+    3.919539481,
+    3.747783731,
+    3.595291401,
+    3.45751395,
+    3.336885001,
+    3.227868322,
+    3.126629634,
+    3.034829477,
+    2.952067082,
+    2.872942679,
+    2.799510324,
+    2.730967086,
+    2.670219296
+   ],
+   "final": [
+    29.85700341,
+    18.14481066,
+    12.69990562,
+    10.03020958,
+    8.424586507,
+    7.282527978,
+    6.450967544,
+    5.817146735,
+    5.340268627,
+    4.932238386,
+    4.608914406,
+    4.343913467,
+    4.120022867,
+    3.919539481,
+    3.747783731,
+    3.595291401,
+    3.45751395,
+    3.336885001,
+    3.227868322,
+    3.126629634,
+    3.034829477,
+    2.952067082,
+    2.872942679,
+    2.799510324,
+    2.730967086,
+    2.670219296
+   ],
+   "worst": "ZI-57-10",
+   "failing": [],
+   "raised_for_order": false,
+   "types": {
+    "SF-v7z": {
+     "worlds": 2000,
+     "rate": 0.003,
+     "se": 0.001222906374,
+     "factor": 1.0,
+     "rate_final": 0.003,
+     "check_worlds": 8000,
+     "check_nominal": 0.001625,
+     "check_final": 0.001625
+    },
+    "SF-v7q": {
+     "worlds": 2000,
+     "rate": 0.0025,
+     "se": 0.001116635572,
+     "factor": 1.0,
+     "rate_final": 0.0025,
+     "check_worlds": 8000,
+     "check_nominal": 0.001375,
+     "check_final": 0.001375
+    },
+    "SF-V7": {
+     "worlds": 2000,
+     "rate": 0.006,
+     "se": 0.001726846837,
+     "factor": 1.0,
+     "rate_final": 0.006,
+     "check_worlds": 8000,
+     "check_nominal": 0.0065,
+     "check_final": 0.0065
+    },
+    "SYN-0.3": {
+     "worlds": 2000,
+     "rate": 0.0005,
+     "se": 0.0004998749844,
+     "factor": 1.0,
+     "rate_final": 0.0005,
+     "check_worlds": 8000,
+     "check_nominal": 0.000875,
+     "check_final": 0.000875
+    },
+    "SYN-0.6": {
+     "worlds": 2000,
+     "rate": 0.0,
+     "se": 0.0,
+     "factor": 1.0,
+     "rate_final": 0.0,
+     "check_worlds": 8000,
+     "check_nominal": 0.001,
+     "check_final": 0.001
+    },
+    "SYN-0.9": {
+     "worlds": 2000,
+     "rate": 0.001,
+     "se": 0.0007067531394,
+     "factor": 1.0,
+     "rate_final": 0.001,
+     "check_worlds": 8000,
+     "check_nominal": 0.00075,
+     "check_final": 0.00075
+    },
+    "ZI-57-10": {
+     "worlds": 2000,
+     "rate": 0.011,
+     "se": 0.002332273569,
+     "factor": 1.0,
+     "rate_final": 0.011,
+     "check_worlds": 8000,
+     "check_nominal": 0.013875,
+     "check_final": 0.013875
+    },
+    "ZI-57-42": {
+     "worlds": 2000,
+     "rate": 0.0095,
+     "se": 0.002169072382,
+     "factor": 1.0,
+     "rate_final": 0.0095,
+     "check_worlds": 8000,
+     "check_nominal": 0.009375,
+     "check_final": 0.009375
+    },
+    "ZI-70-10": {
+     "worlds": 2000,
+     "rate": 0.006,
+     "se": 0.001726846837,
+     "factor": 1.0,
+     "rate_final": 0.006,
+     "check_worlds": 8000,
+     "check_nominal": 0.010625,
+     "check_final": 0.010625
+    },
+    "ZI-70-42": {
+     "worlds": 2000,
+     "rate": 0.0015,
+     "se": 0.000865375641,
+     "factor": 1.0,
+     "rate_final": 0.0015,
+     "check_worlds": 8000,
+     "check_nominal": 0.00325,
+     "check_final": 0.00325
+    }
+   }
+  },
+  "0.0125": {
+   "alpha": 0.0125,
+   "factor": 1.0,
+   "nominal": [
+    31.37251912,
+    19.23081468,
+    13.51564809,
+    10.73803611,
+    9.028201249,
+    7.811489163,
+    6.901984351,
+    6.213062212,
+    5.697856661,
+    5.250121323,
+    4.897929031,
+    4.611938594,
+    4.371264983,
+    4.154319505,
+    3.96687088,
+    3.804853493,
+    3.656933123,
+    3.527229613,
+    3.408657108,
+    3.301711362,
+    3.203619459,
+    3.113380296,
+    3.03026913,
+    2.951936642,
+    2.878753446,
+    2.814188356
+   ],
+   "final": [
+    31.37251912,
+    19.23081468,
+    13.51564809,
+    10.73803611,
+    9.028201249,
+    7.811489163,
+    6.901984351,
+    6.213062212,
+    5.697856661,
+    5.250121323,
+    4.897929031,
+    4.611938594,
+    4.371264983,
+    4.154319505,
+    3.96687088,
+    3.804853493,
+    3.656933123,
+    3.527229613,
+    3.408657108,
+    3.301711362,
+    3.203619459,
+    3.113380296,
+    3.03026913,
+    2.951936642,
+    2.878753446,
+    2.814188356
+   ],
+   "worst": "ZI-57-10",
+   "failing": [],
+   "raised_for_order": false,
+   "types": {
+    "SF-v7z": {
+     "worlds": 2000,
+     "rate": 0.0015,
+     "se": 0.000865375641,
+     "factor": 1.0,
+     "rate_final": 0.0015,
+     "check_worlds": 8000,
+     "check_nominal": 0.000875,
+     "check_final": 0.000875
+    },
+    "SF-v7q": {
+     "worlds": 2000,
+     "rate": 0.0015,
+     "se": 0.000865375641,
+     "factor": 1.0,
+     "rate_final": 0.0015,
+     "check_worlds": 8000,
+     "check_nominal": 0.00075,
+     "check_final": 0.00075
+    },
+    "SF-V7": {
+     "worlds": 2000,
+     "rate": 0.0035,
+     "se": 0.001320558594,
+     "factor": 1.0,
+     "rate_final": 0.0035,
+     "check_worlds": 8000,
+     "check_nominal": 0.00375,
+     "check_final": 0.00375
+    },
+    "SYN-0.3": {
+     "worlds": 2000,
+     "rate": 0.0,
+     "se": 0.0,
+     "factor": 1.0,
+     "rate_final": 0.0,
+     "check_worlds": 8000,
+     "check_nominal": 0.0005,
+     "check_final": 0.0005
+    },
+    "SYN-0.6": {
+     "worlds": 2000,
+     "rate": 0.0,
+     "se": 0.0,
+     "factor": 1.0,
+     "rate_final": 0.0,
+     "check_worlds": 8000,
+     "check_nominal": 0.000625,
+     "check_final": 0.000625
+    },
+    "SYN-0.9": {
+     "worlds": 2000,
+     "rate": 0.0,
+     "se": 0.0,
+     "factor": 1.0,
+     "rate_final": 0.0,
+     "check_worlds": 8000,
+     "check_nominal": 0.00025,
+     "check_final": 0.00025
+    },
+    "ZI-57-10": {
+     "worlds": 2000,
+     "rate": 0.0065,
+     "se": 0.001796907065,
+     "factor": 1.0,
+     "rate_final": 0.0065,
+     "check_worlds": 8000,
+     "check_nominal": 0.00975,
+     "check_final": 0.00975
+    },
+    "ZI-57-42": {
+     "worlds": 2000,
+     "rate": 0.0065,
+     "se": 0.001796907065,
+     "factor": 1.0,
+     "rate_final": 0.0065,
+     "check_worlds": 8000,
+     "check_nominal": 0.006625,
+     "check_final": 0.006625
+    },
+    "ZI-70-10": {
+     "worlds": 2000,
+     "rate": 0.0045,
+     "se": 0.001496621195,
+     "factor": 1.0,
+     "rate_final": 0.0045,
+     "check_worlds": 8000,
+     "check_nominal": 0.008,
+     "check_final": 0.008
+    },
+    "ZI-70-42": {
+     "worlds": 2000,
+     "rate": 0.0015,
+     "se": 0.000865375641,
+     "factor": 1.0,
+     "rate_final": 0.0015,
+     "check_worlds": 8000,
+     "check_nominal": 0.001375,
+     "check_final": 0.001375
+    }
+   }
+  }
+ },
+ "off_grid_boundaries": {
+  "0.05": {
+   "look_days": [
+    14,
+    42,
+    70,
+    98,
+    126,
+    154,
+    182,
+    210,
+    238,
+    266,
+    294,
+    322,
+    350,
+    378,
+    406,
+    434,
+    462,
+    490,
+    518,
+    546,
+    574,
+    602,
+    630,
+    658,
+    686,
+    714
+   ],
+   "nominal": [
+    53.27095168,
+    17.48773788,
+    11.27207974,
+    8.044396837,
+    6.520982466,
+    5.59990143,
+    4.950245361,
+    4.475909939,
+    4.103426498,
+    3.805920114,
+    3.560954931,
+    3.362959496,
+    3.191908126,
+    3.045266826,
+    2.912751927,
+    2.799839365,
+    2.695388269,
+    2.603937455,
+    2.520366225,
+    2.444442902,
+    2.37565875,
+    2.312177298,
+    2.251970065,
+    2.196955931,
+    2.145480963,
+    2.097495198
+   ],
+   "final": [
+    53.29135445,
+    17.49443568,
+    11.27639695,
+    8.047477841,
+    6.523480003,
+    5.602046192,
+    4.952141305,
+    4.477624213,
+    4.10499811,
+    3.807377781,
+    3.562318777,
+    3.364247509,
+    3.193130626,
+    3.046433163,
+    2.913867511,
+    2.800911704,
+    2.696420603,
+    2.604934763,
+    2.521331525,
+    2.445379124,
+    2.376568627,
+    2.313062862,
+    2.25283257,
+    2.197797366,
+    2.146302682,
+    2.098298539
+   ]
+  },
+  "0.025": {
+   "look_days": [
+    14,
+    42,
+    70,
+    98,
+    126,
+    154,
+    182,
+    210,
+    238,
+    266,
+    294,
+    322,
+    350,
+    378,
+    406,
+    434,
+    462,
+    490,
+    518,
+    546,
+    574,
+    602,
+    630,
+    658,
+    686,
+    714
+   ],
+   "nominal": [
+    61.83715818,
+    21.04318824,
+    14.25698029,
+    10.03395756,
+    8.07692876,
+    6.912661985,
+    6.075320265,
+    5.461618633,
+    4.973269306,
+    4.589350335,
+    4.275280376,
+    4.025921728,
+    3.813051315,
+    3.629919333,
+    3.464102595,
+    3.322097602,
+    3.194419707,
+    3.079972098,
+    2.979227199,
+    2.88464569,
+    2.800275992,
+    2.722663586,
+    2.651369451,
+    2.582897754,
+    2.520213221,
+    2.461956118
+   ],
+   "final": [
+    61.83715818,
+    21.04318824,
+    14.25698029,
+    10.03395756,
+    8.07692876,
+    6.912661985,
+    6.075320265,
+    5.461618633,
+    4.973269306,
+    4.589350335,
+    4.275280376,
+    4.025921728,
+    3.813051315,
+    3.629919333,
+    3.464102595,
+    3.322097602,
+    3.194419707,
+    3.079972098,
+    2.979227199,
+    2.88464569,
+    2.800275992,
+    2.722663586,
+    2.651369451,
+    2.582897754,
+    2.520213221,
+    2.461956118
+   ]
+  },
+  "0.0125": {
+   "look_days": [
+    14,
+    42,
+    70,
+    98,
+    126,
+    154,
+    182,
+    210,
+    238,
+    266,
+    294,
+    322,
+    350,
+    378,
+    406,
+    434,
+    462,
+    490,
+    518,
+    546,
+    574,
+    602,
+    630,
+    658,
+    686,
+    714
+   ],
+   "nominal": [
+    69.54740716,
+    23.95858294,
+    16.90837338,
+    11.92404737,
+    9.619782206,
+    8.260534707,
+    7.237080669,
+    6.478274205,
+    5.85795124,
+    5.380165338,
+    4.988242582,
+    4.684307648,
+    4.428737474,
+    4.207271356,
+    4.005909157,
+    3.83576556,
+    3.679909072,
+    3.544892341,
+    3.423165362,
+    3.312471886,
+    3.210710889,
+    3.118452609,
+    3.034135315,
+    2.954696347,
+    2.879513402,
+    2.810687685
+   ],
+   "final": [
+    69.54740716,
+    23.95858294,
+    16.90837338,
+    11.92404737,
+    9.619782206,
+    8.260534707,
+    7.237080669,
+    6.478274205,
+    5.85795124,
+    5.380165338,
+    4.988242582,
+    4.684307648,
+    4.428737474,
+    4.207271356,
+    4.005909157,
+    3.83576556,
+    3.679909072,
+    3.544892341,
+    3.423165362,
+    3.312471886,
+    3.210710889,
+    3.118452609,
+    3.034135315,
+    2.954696347,
+    2.879513402,
+    2.810687685
+   ]
+  }
+ },
+ "switch": {
+  "condition": "another boundary or variance method has less excess over alpha in every world type",
+  "methods": {},
+  "needs_an_amendment": false,
+  "nowhere_worse": {
+   "0.05": [],
+   "0.025": [],
+   "0.0125": []
+  }
+ },
+ "retests": {
+  "D5.1": {
+   "passed": false,
+   "passed_at_nominal_boundaries": false,
+   "passed_by_point_estimates": false,
+   "decision_worlds": [
+    "SF-v7z",
+    "SF-v7q",
+    "SF-V7",
+    "SYN-0.3",
+    "SYN-0.6",
+    "SYN-0.9"
+   ],
+   "retest_of": "D5.1",
+   "new": "new: the null (the block sign-flip of the pair's days and D5's synthetic correlated worlds, plants in each world's own SD at c < 1)"
+  },
+  "D5.4": {
+   "passed": false,
+   "passed_at_nominal_boundaries": false,
+   "passed_by_point_estimates": false,
+   "decision_worlds": [
+    "SF-v7z",
+    "SF-v7q",
+    "SF-V7",
+    "SYN-0.3",
+    "SYN-0.6",
+    "SYN-0.9"
+   ],
+   "critical_value": 1.841953051,
+   "passed_with_the_polynomial_value": false,
+   "retest_of": "D5.4",
+   "new": "new: the null (the block sign-flip of the pair's days and D5's synthetic correlated worlds, plants in each world's own SD at c < 1)"
+  },
+  "D5.5": {
+   "passed": false,
+   "valid": {
+    "zLD": false,
+    "tLD": false,
+    "tLD56": false,
+    "zCal": false,
+    "final": false
+   },
+   "size_alone": {
+    "zLD": false,
+    "tLD": true,
+    "tLD56": true,
+    "zCal": true,
+    "final": true
+   },
+   "no_look_above_its_band": {
+    "zLD": false,
+    "tLD": false,
+    "tLD56": true,
+    "zCal": false,
+    "final": false
+   },
+   "first_valid": null,
+   "decision_worlds": [
+    "iid",
+    "t3",
+    "SF-v7z",
+    "SF-v7q",
+    "SF-V7",
+    "SYN-0.3",
+    "SYN-0.6",
+    "SYN-0.9"
+   ],
+   "retest_of": "D5.5",
+   "new": "new: the null (the block sign-flip of the pair's days and D5's synthetic correlated worlds, plants in each world's own SD at c < 1)"
+  },
+  "D5.6": {
+   "passed": false,
+   "rstar": {
+    "365": 0.1644957887,
+    "730": 0.1290025006
+   },
+   "mean_gain": {
+    "365": 0.1613720667,
+    "730": 0.007979906901
+   },
+   "size": {
+    "365": false,
+    "730": false
+   },
+   "decision_worlds": [
+    "iid",
+    "t3",
+    "garch",
+    "SF-v7z",
+    "SF-v7q",
+    "SF-V7",
+    "SYN-0.3",
+    "SYN-0.6",
+    "SYN-0.9"
+   ],
+   "retest_of": "D5.6",
+   "new": "new: the null (the block sign-flip of the pair's days and D5's synthetic correlated worlds, plants in each world's own SD at c < 1)"
+  }
+ },
+ "retest_worlds_short": [],
+ "e_process": {
+  "SF-v7z": {
+   "worlds": 10000,
+   "false_kill_365": 0.0,
+   "false_kill_730": 0.0,
+   "kill_730": {
+    "IR-1": 0.0116,
+    "IR-2": 0.3071,
+    "IR-3": 0.7581
+   },
+   "kill_365": {
+    "IR-1": 0.0009,
+    "IR-2": 0.0397,
+    "IR-3": 0.2421
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0002,
+    "100": 0.0
+   },
+   "mean_e_at_the_last_look": 0.2450234739,
+   "first_28_days_all_zero": 0.4061,
+   "no_volatility_day_by_196": 0.0276
+  },
+  "SF-v7q": {
+   "worlds": 10000,
+   "false_kill_365": 0.0001,
+   "false_kill_730": 0.0005,
+   "kill_730": {
+    "IR-1": 0.0127,
+    "IR-2": 0.3076,
+    "IR-3": 0.7605
+   },
+   "kill_365": {
+    "IR-1": 0.0014,
+    "IR-2": 0.043,
+    "IR-3": 0.2508
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0001,
+    "100": 0.0
+   },
+   "mean_e_at_the_last_look": 0.2395316839,
+   "first_28_days_all_zero": 0.3893,
+   "no_volatility_day_by_196": 0.0284
+  },
+  "SF-V7": {
+   "worlds": 10000,
+   "false_kill_365": 0.0451,
+   "false_kill_730": 0.0459,
+   "kill_730": {
+    "IR-1": 0.0829,
+    "IR-2": 0.4061,
+    "IR-3": 0.8349
+   },
+   "kill_365": {
+    "IR-1": 0.0534,
+    "IR-2": 0.114,
+    "IR-3": 0.3331
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0292,
+    "100": 0.0141
+   },
+   "mean_e_at_the_last_look": 0.2840544951,
+   "first_28_days_all_zero": 0.1089,
+   "no_volatility_day_by_196": 0.0285
+  },
+  "SYN-0.3": {
+   "worlds": 10000,
+   "false_kill_365": 0.0006,
+   "false_kill_730": 0.0011,
+   "kill_730": {
+    "IR-1": 0.035,
+    "IR-2": 0.4982,
+    "IR-3": 0.9473
+   },
+   "kill_365": {
+    "IR-1": 0.0051,
+    "IR-2": 0.0849,
+    "IR-3": 0.451
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0,
+    "100": 0.0
+   },
+   "mean_e_at_the_last_look": 0.2165725805,
+   "first_28_days_all_zero": 0.1659,
+   "no_volatility_day_by_196": 0.0291
+  },
+  "SYN-0.6": {
+   "worlds": 10000,
+   "false_kill_365": 0.0007,
+   "false_kill_730": 0.0013,
+   "kill_730": {
+    "IR-1": 0.0332,
+    "IR-2": 0.5019,
+    "IR-3": 0.9477
+   },
+   "kill_365": {
+    "IR-1": 0.0058,
+    "IR-2": 0.0828,
+    "IR-3": 0.4639
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0,
+    "100": 0.0
+   },
+   "mean_e_at_the_last_look": 0.2174102232,
+   "first_28_days_all_zero": 0.1494,
+   "no_volatility_day_by_196": 0.0272
+  },
+  "SYN-0.9": {
+   "worlds": 10000,
+   "false_kill_365": 0.0006,
+   "false_kill_730": 0.0012,
+   "kill_730": {
+    "IR-1": 0.0335,
+    "IR-2": 0.5079,
+    "IR-3": 0.9448
+   },
+   "kill_365": {
+    "IR-1": 0.0046,
+    "IR-2": 0.0823,
+    "IR-3": 0.4658
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0,
+    "100": 0.0
+   },
+   "mean_e_at_the_last_look": 0.2193497989,
+   "first_28_days_all_zero": 0.1601,
+   "no_volatility_day_by_196": 0.028
+  },
+  "ZI-57-10": {
+   "worlds": 10000,
+   "false_kill_365": 0.0028,
+   "false_kill_730": 0.0051,
+   "kill_730": {
+    "IR-1": 0.0903,
+    "IR-2": 0.5003,
+    "IR-3": 0.9165
+   },
+   "kill_365": {
+    "IR-1": 0.0262,
+    "IR-2": 0.1547,
+    "IR-3": 0.4783
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0036,
+    "100": 0.0002
+   },
+   "mean_e_at_the_last_look": 0.419479817,
+   "first_28_days_all_zero": 0.0714,
+   "no_volatility_day_by_196": 0.0271
+  },
+  "ZI-57-42": {
+   "worlds": 10000,
+   "false_kill_365": 0.0027,
+   "false_kill_730": 0.0062,
+   "kill_730": {
+    "IR-1": 0.0939,
+    "IR-2": 0.4984,
+    "IR-3": 0.8759
+   },
+   "kill_365": {
+    "IR-1": 0.031,
+    "IR-2": 0.1732,
+    "IR-3": 0.4699
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0033,
+    "100": 0.0003
+   },
+   "mean_e_at_the_last_look": 0.4283021482,
+   "first_28_days_all_zero": 0.3526,
+   "no_volatility_day_by_196": 0.0274
+  },
+  "ZI-70-10": {
+   "worlds": 10000,
+   "false_kill_365": 0.0022,
+   "false_kill_730": 0.0055,
+   "kill_730": {
+    "IR-1": 0.0845,
+    "IR-2": 0.4849,
+    "IR-3": 0.8956
+   },
+   "kill_365": {
+    "IR-1": 0.0221,
+    "IR-2": 0.1389,
+    "IR-3": 0.4354
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0038,
+    "100": 0.0004
+   },
+   "mean_e_at_the_last_look": 0.3983859868,
+   "first_28_days_all_zero": 0.2105,
+   "no_volatility_day_by_196": 0.0282
+  },
+  "ZI-70-42": {
+   "worlds": 10000,
+   "false_kill_365": 0.0025,
+   "false_kill_730": 0.0055,
+   "kill_730": {
+    "IR-1": 0.088,
+    "IR-2": 0.4614,
+    "IR-3": 0.8123
+   },
+   "kill_365": {
+    "IR-1": 0.0255,
+    "IR-2": 0.1589,
+    "IR-3": 0.4204
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0023,
+    "100": 0.0002
+   },
+   "mean_e_at_the_last_look": 0.3770604535,
+   "first_28_days_all_zero": 0.5335,
+   "no_volatility_day_by_196": 0.0262
+  },
+  "iid": {
+   "worlds": 10000,
+   "false_kill_365": 0.0044,
+   "false_kill_730": 0.0083,
+   "kill_730": {
+    "IR-1": 0.1135,
+    "IR-2": 0.5439,
+    "IR-3": 0.927
+   },
+   "kill_365": {
+    "IR-1": 0.0411,
+    "IR-2": 0.2118,
+    "IR-3": 0.5599
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0059,
+    "100": 0.0012
+   },
+   "mean_e_at_the_last_look": 0.448795608,
+   "first_28_days_all_zero": 0.0,
+   "no_volatility_day_by_196": 0.0292
+  },
+  "t3": {
+   "worlds": 10000,
+   "false_kill_365": 0.0041,
+   "false_kill_730": 0.0072,
+   "kill_730": {
+    "IR-1": 0.1274,
+    "IR-2": 0.591,
+    "IR-3": 0.9353
+   },
+   "kill_365": {
+    "IR-1": 0.0462,
+    "IR-2": 0.2529,
+    "IR-3": 0.6229
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0038,
+    "100": 0.0004
+   },
+   "mean_e_at_the_last_look": 0.41670461,
+   "first_28_days_all_zero": 0.0,
+   "no_volatility_day_by_196": 0.025
+  },
+  "garch": {
+   "worlds": 10000,
+   "false_kill_365": 0.0045,
+   "false_kill_730": 0.009,
+   "kill_730": {
+    "IR-1": 0.1232,
+    "IR-2": 0.5605,
+    "IR-3": 0.9256
+   },
+   "kill_365": {
+    "IR-1": 0.0473,
+    "IR-2": 0.2315,
+    "IR-3": 0.5922
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0075,
+    "100": 0.001
+   },
+   "mean_e_at_the_last_look": 0.4799807898,
+   "first_28_days_all_zero": 0.0,
+   "no_volatility_day_by_196": 0.0258
+  },
+  "ar02": {
+   "worlds": 10000,
+   "false_kill_365": 0.0209,
+   "false_kill_730": 0.0335,
+   "kill_730": {
+    "IR-1": 0.2098,
+    "IR-2": 0.5932,
+    "IR-3": 0.9014
+   },
+   "kill_365": {
+    "IR-1": 0.0974,
+    "IR-2": 0.2897,
+    "IR-3": 0.5861
+   },
+   "promotion_e_at_a_look": {
+    "20": 0.0261,
+    "100": 0.0066
+   },
+   "mean_e_at_the_last_look": 2.052686097,
+   "first_28_days_all_zero": 0.0,
+   "no_volatility_day_by_196": 0.0274
+  }
+ },
+ "demeaning": {
+  "SF-v7z": {
+   "0.05": {
+    "sign_preserving": 0.0198,
+    "active_shift": 0.0282,
+    "verdicts_that_differ": 0.0192
+   },
+   "0.025": {
+    "sign_preserving": 0.0051,
+    "active_shift": 0.0106,
+    "verdicts_that_differ": 0.0077
+   },
+   "0.0125": {
+    "sign_preserving": 0.001,
+    "active_shift": 0.0051,
+    "verdicts_that_differ": 0.0045
+   }
+  },
+  "SF-v7q": {
+   "0.05": {
+    "sign_preserving": 0.0166,
+    "active_shift": 0.0244,
+    "verdicts_that_differ": 0.0176
+   },
+   "0.025": {
+    "sign_preserving": 0.0044,
+    "active_shift": 0.0084,
+    "verdicts_that_differ": 0.008
+   },
+   "0.0125": {
+    "sign_preserving": 0.0009,
+    "active_shift": 0.0038,
+    "verdicts_that_differ": 0.0037
+   }
+  },
+  "SF-V7": {
+   "0.05": {
+    "sign_preserving": 0.0346,
+    "active_shift": 0.0363,
+    "verdicts_that_differ": 0.0165
+   },
+   "0.025": {
+    "sign_preserving": 0.0114,
+    "active_shift": 0.015,
+    "verdicts_that_differ": 0.0082
+   },
+   "0.0125": {
+    "sign_preserving": 0.0037,
+    "active_shift": 0.006,
+    "verdicts_that_differ": 0.0043
+   }
+  }
+ },
+ "types": {
+  "SF-v7z": {
+   "name": "SF-v7z",
+   "wtype": 2,
+   "cell": 0,
+   "pair": "v7z",
+   "sd": 0.009449435073,
+   "mean_abs": 0.002140953602,
+   "long_run": [
+    4.931647969e-05,
+    -6.643069583e-06,
+    0.0006306033837
+   ],
+   "long_run_over_marginal_variance": 0.5523067839,
+   "largest_planted_ir": 1.584200039
+  },
+  "SF-v7q": {
+   "name": "SF-v7q",
+   "wtype": 2,
+   "cell": 1,
+   "pair": "v7q",
+   "sd": 0.007196865877,
+   "mean_abs": 0.001639945551,
+   "long_run": [
+    2.949738845e-05,
+    6.611564092e-06,
+    0.0003486580538
+   ],
+   "long_run_over_marginal_variance": 0.5695039611,
+   "largest_planted_ir": 1.583715984
+  },
+  "SF-V7": {
+   "name": "SF-V7",
+   "wtype": 2,
+   "cell": 2,
+   "pair": "V7",
+   "sd": 0.006308315585,
+   "mean_abs": 0.001698212654,
+   "long_run": [
+    2.790065866e-05,
+    5.507670938e-07,
+    0.0002201980997
+   ],
+   "long_run_over_marginal_variance": 0.7011123752,
+   "largest_planted_ir": 2.05524775
+  },
+  "SYN-0.3": {
+   "name": "SYN-0.3",
+   "wtype": 5,
+   "cell": 0,
+   "rho": 0.3,
+   "sd": 0.009449435073,
+   "mean_abs": 0.00288108058,
+   "long_run": [
+    5.372686497e-05,
+    6.797987813e-05,
+    0.0005736591213
+   ],
+   "long_run_over_marginal_variance": 0.6016997195,
+   "largest_planted_ir": 1.992237562
+  },
+  "SYN-0.6": {
+   "name": "SYN-0.6",
+   "wtype": 5,
+   "cell": 1,
+   "rho": 0.6,
+   "sd": 0.009449435073,
+   "mean_abs": 0.00292588631,
+   "long_run": [
+    4.775150243e-05,
+    5.32324334e-05,
+    0.0005756667182
+   ],
+   "long_run_over_marginal_variance": 0.5347802376,
+   "largest_planted_ir": 2.069079457
+  },
+  "SYN-0.9": {
+   "name": "SYN-0.9",
+   "wtype": 5,
+   "cell": 2,
+   "rho": 0.9,
+   "sd": 0.009449435073,
+   "mean_abs": 0.002646081715,
+   "long_run": [
+    5.232626882e-05,
+    6.083020816e-05,
+    0.0005641645288
+   ],
+   "long_run_over_marginal_variance": 0.5860141159,
+   "largest_planted_ir": 1.86070253
+  },
+  "ZI-57-10": {
+   "name": "ZI-57-10",
+   "wtype": 5,
+   "cell": 3,
+   "zero": 0.57,
+   "episode": 10,
+   "sd": 0.713080025,
+   "mean_abs": 0.3170702385,
+   "long_run": [
+    0.4965011043,
+    -0.01044887161,
+    2.022235148
+   ],
+   "long_run_over_marginal_variance": 0.9764357612,
+   "largest_planted_ir": 3.832830807
+  },
+  "ZI-57-42": {
+   "name": "ZI-57-42",
+   "wtype": 5,
+   "cell": 4,
+   "zero": 0.57,
+   "episode": 42,
+   "sd": 0.713080025,
+   "mean_abs": 0.3170702385,
+   "long_run": [
+    0.5135451307,
+    0.06914529818,
+    6.967533087
+   ],
+   "long_run_over_marginal_variance": 1.009955116,
+   "largest_planted_ir": 2.194534336
+  },
+  "ZI-70-10": {
+   "name": "ZI-70-10",
+   "wtype": 5,
+   "cell": 5,
+   "zero": 0.7,
+   "episode": 10,
+   "sd": 0.595613689,
+   "mean_abs": 0.2212117943,
+   "long_run": [
+    0.3712309235,
+    -0.0158449631,
+    1.919862344
+   ],
+   "long_run_over_marginal_variance": 1.046441138,
+   "largest_planted_ir": 2.811627349
+  },
+  "ZI-70-42": {
+   "name": "ZI-70-42",
+   "wtype": 5,
+   "cell": 6,
+   "zero": 0.7,
+   "episode": 42,
+   "sd": 0.595613689,
+   "mean_abs": 0.2212117943,
+   "long_run": [
+    0.3500761575,
+    0.02688299833,
+    6.563283475
+   ],
+   "long_run_over_marginal_variance": 0.9868092058,
+   "largest_planted_ir": 1.601134688
+  },
+  "iid": {
+   "name": "iid",
+   "wtype": 1,
+   "cell": 0,
+   "dist": "iid",
+   "sd": 1.0,
+   "mean_abs": null,
+   "long_run": [
+    0.9717630357,
+    0.009650435013,
+    0.3659144616
+   ],
+   "long_run_over_marginal_variance": 0.9717630357,
+   "largest_planted_ir": null
+  },
+  "t3": {
+   "name": "t3",
+   "wtype": 1,
+   "cell": 1,
+   "dist": "t3",
+   "sd": 1.0,
+   "mean_abs": null,
+   "long_run": [
+    0.9824719677,
+    -0.00750644538,
+    0.5699524848
+   ],
+   "long_run_over_marginal_variance": 0.9824719677,
+   "largest_planted_ir": null
+  },
+  "garch": {
+   "name": "garch",
+   "wtype": 1,
+   "cell": 2,
+   "dist": "garch",
+   "sd": 1.0,
+   "mean_abs": null,
+   "long_run": [
+    1.014535408,
+    -0.004008361024,
+    2.681615788
+   ],
+   "long_run_over_marginal_variance": 1.014535408,
+   "largest_planted_ir": null
+  },
+  "ar02": {
+   "name": "ar02",
+   "wtype": 1,
+   "cell": 3,
+   "dist": "ar02",
+   "sd": 1.0,
+   "mean_abs": null,
+   "long_run": [
+    1.555336126,
+    -0.02158433625,
+    0.3779548014
+   ],
+   "long_run_over_marginal_variance": 1.555336126,
+   "largest_planted_ir": null
+  }
+ },
+ "fixedb_cv": 1.841953051
+}

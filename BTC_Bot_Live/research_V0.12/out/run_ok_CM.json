@@ -1,0 +1,23 @@
+{
+ "batch": "CM",
+ "files": {
+  "b_cm.py": "26006395dc9a0d487a84c01fd7932e85b0d22c9a8d8f8000bedfc765939ba447",
+  "b_cm_core.py": "901eb6cbbe783dfbfd7e2059c911e6fb17bdbdeb894fa941b84bb8391255dbcf",
+  "l2_c0_var_sr.py": "8febc765279bdf5081b9b9acf102d49bc71a7d68319b77c3094c7838dd3180d4",
+  "l2_c1_frames.py": "84b52979ae1805214a2d4073055dbfdaf2562dfecc19cbdc80416b1a6dfa4563",
+  "l2_c1_gates.py": "b34a87c87985039f2b9bf816ceaf93f26b999acf83a7bc4627b407c812ac3f54",
+  "l2_c1_harvest.py": "f5e8b0fec41dcd56fc22c6a62a8ebaa1ded137ae29386cc5108bf1afc0ef491c",
+  "l2_c1_stats.py": "91d24de74bd4667cccf1ad7275eba7e0354f6658218d67afa6eebcba611ed6d5",
+  "l2_c1_worlds.py": "4d510f17faf050aede63575e9c1e2c273b20f351042db08a04aa2f07219e0043",
+  "l2_c2_frames.py": "b57ee32dcaa93632d9bcfa5784a8f21dbc0d629801f2e899c29b47f8fbed59bd",
+  "l2_c2_gates.py": "af9bf845d0c36a9c2dc42ec962b1a0fab17613e3690f17b10ae4e08d3928d3d7",
+  "l2_c2_harvest.py": "377c0fbd476cc0326af89470e3c4d1753f8c953f86bae8992f67f587b17b06c3",
+  "l2_c2_worlds.py": "e2cc5695743ccafc22169ac06f43de593e018a18984246e528e5feb6a348937e",
+  "l2_inventory.py": "26fc986c626d27af7af3752348bbb93943ef114e9fa6fa4bbeed1e56e4b68ed4",
+  "lib.py": "f71d26eb16ca57964cd4c1e2196b8eaa6d2fa17671a4cfa246a98a5af0d3a14a",
+  "lib_engine.py": "9b7f904d9bb5848d260001a420a30896be6a5a0c20cdb069630917f7d6ba0272",
+  "lib_stats.py": "d4506312b1c1c74e4d22e1a2bedc3617fe1230eb326bf976037c8c94d3edefed",
+  "v12_run.py": "6a17f006a592cb8910a8f839e5a6f0f3bb4c07cb1abd696bb728e123d156ffae",
+  "v12_worlds.py": "a84666d9bec3fc2f183025a03092fd2ccc61755c07a6a9c6a286c07dab7dbf49"
+ }
+}

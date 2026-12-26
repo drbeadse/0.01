@@ -1,0 +1,10 @@
+V0.11 stage 1, batch MB1B (D6): the upgrade fixtures. Synthetic state files written by the V0.10 release code (the commit tagged by its
+message "V0.10: harvest real-money activation by click and working control-page buttons"), with mock amounts only (1,000 USD on an
+in-process paper venue at a mock price of 70,000, a mock clock in 2027) and no keys:
+  live_state.json     the main account's state.json after a core buy filled (LiveBot in 'live' mode against the paper venue)
+  live_journal.csv    its journal
+  trials.jsonl        the trial register (the backfill and three mock trials)
+  v010_settings.json  the V0.10 defaults of live, engine_safety, guardian and governance (config.example.json)
+tests/test_v011_mb1b.py loads them with this release (the books and orders kept, no REDUCING at the first start, a step runs, the
+register counts the same trials, the old settings pass the switch registry), and tools/ci/suitegate.py checks MANIFEST.sha256 and that
+the test ran green. Each release adds the previous release's fixtures beside these; they are never edited (MANIFEST.sha256).

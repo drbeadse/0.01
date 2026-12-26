@@ -1,0 +1,270 @@
+{
+ "85+25": [
+  {
+   "day": "2014-12-31",
+   "kernel_A": 287,
+   "exact_A": 287,
+   "ratio": 1.0,
+   "pre_tax_W": 287,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2015-12-31",
+   "kernel_A": 1018,
+   "exact_A": 1018,
+   "ratio": 1.0,
+   "pre_tax_W": 1018,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2016-12-31",
+   "kernel_A": 2230,
+   "exact_A": 2230,
+   "ratio": 1.0,
+   "pre_tax_W": 2230,
+   "tax_kernel": 94,
+   "tax_exact": 94,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2017-12-31",
+   "kernel_A": 24559,
+   "exact_A": 24561,
+   "ratio": 0.9999,
+   "pre_tax_W": 25558,
+   "tax_kernel": 4526,
+   "tax_exact": 4527,
+   "mean_abs_exposure_gap_pts": 0.02,
+   "neg_cash_days_exact": 10
+  },
+  {
+   "day": "2018-12-31",
+   "kernel_A": 12585,
+   "exact_A": 12629,
+   "ratio": 0.9965,
+   "pre_tax_W": 15997,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.01,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2019-12-31",
+   "kernel_A": 22834,
+   "exact_A": 22907,
+   "ratio": 0.9968,
+   "pre_tax_W": 28931,
+   "tax_kernel": 508,
+   "tax_exact": 522,
+   "mean_abs_exposure_gap_pts": 0.01,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2020-12-31",
+   "kernel_A": 80201,
+   "exact_A": 80488,
+   "ratio": 0.9964,
+   "pre_tax_W": 103670,
+   "tax_kernel": 894,
+   "tax_exact": 925,
+   "mean_abs_exposure_gap_pts": 0.07,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2021-12-31",
+   "kernel_A": 150107,
+   "exact_A": 137142,
+   "ratio": 1.0945,
+   "pre_tax_W": 196115,
+   "tax_kernel": 26065,
+   "tax_exact": 23318,
+   "mean_abs_exposure_gap_pts": 0.33,
+   "neg_cash_days_exact": 10
+  },
+  {
+   "day": "2022-12-31",
+   "kernel_A": 140597,
+   "exact_A": 129090,
+   "ratio": 1.0891,
+   "pre_tax_W": 222120,
+   "tax_kernel": 1976,
+   "tax_exact": 1829,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2023-12-31",
+   "kernel_A": 276344,
+   "exact_A": 253956,
+   "ratio": 1.0882,
+   "pre_tax_W": 442542,
+   "tax_kernel": 9399,
+   "tax_exact": 8672,
+   "mean_abs_exposure_gap_pts": 0.05,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2024-12-31",
+   "kernel_A": 526631,
+   "exact_A": 483981,
+   "ratio": 1.0881,
+   "pre_tax_W": 872755,
+   "tax_kernel": 56275,
+   "tax_exact": 51713,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 16
+  },
+  {
+   "day": "2025-12-08",
+   "kernel_A": 441906,
+   "exact_A": 407548,
+   "ratio": 1.0843,
+   "pre_tax_W": 819730,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.07,
+   "neg_cash_days_exact": 0
+  }
+ ],
+ "85+0": [
+  {
+   "day": "2014-12-31",
+   "kernel_A": 60,
+   "exact_A": 60,
+   "ratio": 1.0,
+   "pre_tax_W": 60,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2015-12-31",
+   "kernel_A": 99,
+   "exact_A": 99,
+   "ratio": 1.0,
+   "pre_tax_W": 99,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2016-12-31",
+   "kernel_A": 172,
+   "exact_A": 172,
+   "ratio": 1.0,
+   "pre_tax_W": 172,
+   "tax_kernel": 5,
+   "tax_exact": 5,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2017-12-31",
+   "kernel_A": 1789,
+   "exact_A": 1785,
+   "ratio": 1.0022,
+   "pre_tax_W": 1843,
+   "tax_kernel": 333,
+   "tax_exact": 332,
+   "mean_abs_exposure_gap_pts": 0.11,
+   "neg_cash_days_exact": 10
+  },
+  {
+   "day": "2018-12-31",
+   "kernel_A": 900,
+   "exact_A": 901,
+   "ratio": 0.9986,
+   "pre_tax_W": 1138,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.01,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2019-12-31",
+   "kernel_A": 1609,
+   "exact_A": 1611,
+   "ratio": 0.9986,
+   "pre_tax_W": 2035,
+   "tax_kernel": 35,
+   "tax_exact": 37,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2020-12-31",
+   "kernel_A": 5594,
+   "exact_A": 5604,
+   "ratio": 0.9982,
+   "pre_tax_W": 7235,
+   "tax_kernel": 57,
+   "tax_exact": 57,
+   "mean_abs_exposure_gap_pts": 0.06,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2021-12-31",
+   "kernel_A": 9500,
+   "exact_A": 9539,
+   "ratio": 0.9959,
+   "pre_tax_W": 12411,
+   "tax_kernel": 1625,
+   "tax_exact": 1632,
+   "mean_abs_exposure_gap_pts": 0.02,
+   "neg_cash_days_exact": 10
+  },
+  {
+   "day": "2022-12-31",
+   "kernel_A": 8908,
+   "exact_A": 8947,
+   "ratio": 0.9956,
+   "pre_tax_W": 14039,
+   "tax_kernel": 126,
+   "tax_exact": 127,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2023-12-31",
+   "kernel_A": 17479,
+   "exact_A": 17555,
+   "ratio": 0.9957,
+   "pre_tax_W": 27943,
+   "tax_kernel": 594,
+   "tax_exact": 597,
+   "mean_abs_exposure_gap_pts": 0.05,
+   "neg_cash_days_exact": 0
+  },
+  {
+   "day": "2024-12-31",
+   "kernel_A": 33283,
+   "exact_A": 33430,
+   "ratio": 0.9956,
+   "pre_tax_W": 55080,
+   "tax_kernel": 3559,
+   "tax_exact": 3575,
+   "mean_abs_exposure_gap_pts": 0.0,
+   "neg_cash_days_exact": 16
+  },
+  {
+   "day": "2025-12-08",
+   "kernel_A": 27909,
+   "exact_A": 28129,
+   "ratio": 0.9922,
+   "pre_tax_W": 51716,
+   "tax_kernel": 0,
+   "tax_exact": 0,
+   "mean_abs_exposure_gap_pts": 0.07,
+   "neg_cash_days_exact": 0
+  }
+ ]
+}

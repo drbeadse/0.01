@@ -1,0 +1,16 @@
+{
+ "begin_run_committed": "lib.begin_run passes committed=lib.prereg_committed (the pinned-hash check; tests_l2/test_r3.py L2-17 patches subprocess to raise)",
+ "check": "K4",
+ "no_git_call_by_research_scripts": true,
+ "ok": true,
+ "owner_prereg_order_context": "run by the owner's session on 2026-12-22 after commit fac90a9 (and before it after the pin commit); PREREG.md committed alone in 4d6931c, out/prereg.sha256 committed in 6def92e; given to L2 in the batch-L2 task text",
+ "owner_prereg_order_line": "python3 tools/ci/prereg_order.py -> \"[prereg] mode report: 0 blocking, 1 report-only finding(s) / note no_prereg: BTC_Bot_Live/research_V0.04 ... / [prereg] passed\", rc=0: no finding for research_V0.12",
+ "owner_prereg_order_passed": true,
+ "prereg_committed_check": true,
+ "prereg_matches": true,
+ "prereg_sha256": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "prereg_sha256_file": "c96414fbcd5e80742f25f6e00b1dd28468d2db52eac0b91b6249e66bf58f137c",
+ "process_starting_calls": [],
+ "research_python_files": 24,
+ "utc": "2026-12-22T09:06:02Z"
+}

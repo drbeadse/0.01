@@ -1,0 +1,69 @@
+{
+ "dev": false,
+ "hosts": {
+  "trade.cex.io": {
+   "attempts": [
+    200
+   ],
+   "bytes": 117760,
+   "data": "available (cache/dl, gitignored)",
+   "logged_lines": 1,
+   "ok_field": "ok",
+   "page": "public trade history from 2024-10-01 (the CEX fit window, before S3): the page V0.11 batch L fetched on 2026-12-16 (B5 was refused the same day, D-B5-1)",
+   "parses_json": true,
+   "post": {
+    "fromDateISO": "2024-10-01T00:00:00Z",
+    "pageSize": 1000,
+    "pair": "BTC-USD"
+   },
+   "records": 1000,
+   "sent_utc": "2026-12-22T09:07:24Z",
+   "sha256": "d349b397d236545292719a4b72b87e7c751c109ad8a556a89e9c717e0b3ef58b",
+   "status": "accepted",
+   "top_level_keys": [
+    "data",
+    "ok"
+   ],
+   "url": "https://trade.cex.io/api/spot/rest-public/get_trade_history",
+   "v011_cached_bytes_equal": true,
+   "v011_logged_sha256_equal": true
+  },
+  "www.okx.com": {
+   "all_before_S3": true,
+   "attempts": [
+    200
+   ],
+   "b6_rows_found_in_v011_csv": 100,
+   "b6_rows_in_page": 100,
+   "b6_values_equal": true,
+   "bytes": 8058,
+   "code_field": "0",
+   "data": "available (cache/dl, gitignored)",
+   "logged_lines": 1,
+   "page": "public USDT lending-rate history, the 100 hours before 2024-12-30 01:00 UTC (S2, before S3): a page of B6's history (refused to urllib's identity on another page, D-B6-10)",
+   "parses_json": true,
+   "post": null,
+   "records": 100,
+   "sent_utc": "2026-12-22T09:07:25Z",
+   "sha256": "65411205dc2cf46e8e141ecf23ba25f4516a8d8cc535127f598cb5a54fc6103c",
+   "status": "accepted",
+   "top_level_keys": [
+    "code",
+    "data",
+    "msg"
+   ],
+   "url": "https://www.okx.com/api/v5/finance/savings/lending-rate-history?ccy=USDT&limit=100&after=1735520400000",
+   "v011_cached_bytes_equal": true,
+   "v011_logged_sha256_equal": true
+  }
+ },
+ "identity": {
+  "profile": "research-client-v012-1",
+  "user_agent": "research-client/1.0 (read-only public market data; no account)"
+ },
+ "item": "L2-7 smoke page (O16)",
+ "note": "at most one logged request per host (one backoff on 403/429 inside it, then refused); a refused page ends the attempt: data not run, nothing substituted",
+ "terms_file": "out/venue_api_terms.json",
+ "terms_sha256": "88305b4d8e527cdfe0cd0752449cff59f1f25eb64aa1db92043f1e30f43c7d93",
+ "utc": "2026-12-22T09:07:26Z"
+}

@@ -1,0 +1,22 @@
+14:49:53 D11 run start; PREREG 2b8d6648194dc2bf OMP 2
+14:49:53 registered 14 trials + infrastructure 872091a1b80537c0
+14:50:11 engine equivalence checks ok {'v7ns_85_cex0_2014': {'same_days': True, 'max_abs_diff': 0.0, 'ledger_rows_equal': True}, 'v7z_85_cex0_2014': {'same_days': True, 'max_abs_diff': 0.0, 'ledger_rows_equal': True}, 'v7z_1000_cex25_2014': {'same_days': True, 'max_abs_diff': 0.0, 'ledger_rows_equal': True}, 'v7ns_250_cex0_2016': {'same_days': True, 'max_abs_diff': 0.0, 'ledger_rows_equal': True}}
+14:50:15 sleeve kernel checks ok {'ladder_vs_lib': 1.1368683772161603e-12, 'ladder_buys_equal': True, 'crashbuy_vs_b4': 2.2737367544323206e-13, 'crashbuy_exits_equal': True, 'harvest_vs_b4': 0.0, 'harvest_buys_equal': True, 'ok': True}
+14:50:15 D11.4 size 85 runs done
+14:50:15 D11.4 size 250 runs done
+14:50:15 D11.4 size 1000 runs done
+14:51:04 D11.4 done 71 s
+14:51:47 sleeve inputs built (harvest walk at 0% and 0.25%, minute data) 114 s
+14:51:49 D11.3 size 85 done
+14:51:50 D11.3 size 250 done
+14:51:51 D11.3 size 1000 done
+14:52:07 D11.3 done 134 s
+14:52:45 D11.5 sleeve R done
+14:52:49 D11.5 sleeve H done
+14:52:52 D11.5 sleeve CB done
+14:52:58 D11.5 sleeve LD done
+14:52:58 D11.5 done 184 s
+14:53:25 D11.2 neutral rebuild (Binance weight 0) equals batch L E0: True 0.0
+14:54:10 D11.2 done 257 s
+14:54:13 D11.1 done 260 s
+14:54:14 D11 done 261 s

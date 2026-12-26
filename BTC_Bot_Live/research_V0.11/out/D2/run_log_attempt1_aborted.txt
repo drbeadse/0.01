@@ -1,0 +1,25 @@
+11:46:26 D2 run start; PREREG 2b8d6648194dc2bf
+11:46:26 registered 8 trials + infrastructure 12bc6d88d74a66dc
+11:46:43 neutral checks ok {'v7ns_85': 0.0, 'v7ns_85_25': 0.0, 'v7ns_1000': 0.0, 'v7z_85': 0.0, 'v7ns_window': 0.0}
+11:46:44 full-span ledgers built 17 s
+11:46:44 D2.1 done 18 s
+Traceback (most recent call last):
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D2.py", line 950, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D2.py", line 925, in main
+    A22, W22 = run_d22(R, K, Kinf, close); W22.to_csv(os.path.join(OUTD, 'D2_2_windows.csv'), index=False); log('D2.2 done', round(time.time() - t0), 's')
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D2.py", line 746, in run_d22
+    r = run_eng(Kinf, s, e, 85., deps=deps_for(s, e, mo)); led = ledger_inputs(r, close); cd = close_days(led)
+                                      ~~~~~~~~^^^^^^^^^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/b_D2.py", line 675, in deps_for
+    return [(d, x) for d, x in LE.monthly_deposits(start, monthly, end=end) if d <= TT(end)] if monthly else []
+                               ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib_engine.py", line 144, in monthly_deposits
+    ts = lib.T(start); end = lib.T(end) if end is not None else inputs()['I']['idx'][-1]
+  File "/home/user/0.01/BTC_Bot_Live/research_V0.11/lib.py", line 31, in T
+    def T(x): return pd.Timestamp(x, tz='UTC')
+                     ~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "pandas/_libs/tslibs/timestamps.pyx", line 2728, in pandas._libs.tslibs.timestamps.Timestamp.__new__
+ValueError: Cannot pass a datetime or Timestamp with tzinfo with the tz parameter. Use tz_convert instead.

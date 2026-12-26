@@ -1,0 +1,21 @@
+{
+ "batch": "DX-HV",
+ "dry": null,
+ "utc": "2026-12-25T09:02:03Z",
+ "code_digest": "bc0089631f79e4525839e43124bc1d4581f6a1f1cade23579690d222d435eb0e",
+ "files": {
+  "DX-HV.json": "900b7757f0355b12f356ecb623fbd3c77e756e81137a1bc7bfa40824f5bfab2a",
+  "DX-HV_RESULTS.txt": "06af0101861bb2e32782e617c1fc4c3c03942a195f0bdda149a828e9c41bb527",
+  "DX-HV_by_year.csv": "9bcc6fddbc9b572d0a831dab2d81838345496b11fef3c393325eba14c49b3d5d",
+  "DX-HV_fills_by_lots.csv": "713382ed3af1de992b7a2fda162aeb83e27981238d79169e9b4fea20f1c689cf",
+  "DX-HV_floors.csv": "f67a08d0ddf407e1d3be649f659919f916eb53a3a324b40bb610b84252bbbc81",
+  "DX-HV_lots_open.csv": "adb2a690635227418194588f909c22736b82253a30e69cac5ce243aac19b6e8c",
+  "DX-HV_next_programme.csv": "bc20c6f81259f0e3ae5d6ba2a93682d30c8a3266bc81cd81668c0306ed436a68",
+  "DX-HV_settings.csv": "bcae35b7f612408c74817debdff4daf71333b95c3f5e95684a265e9b9ee2936f",
+  "DX-HV_times.csv": "29fd01c4a6e2917e950399b4d5259887c53bea28951534fc3eda0a985239cd1c",
+  "arms.csv": "c07c9c65809cb0d511b5030025aa5b3f0c0a2de8897aba470c7ba7290a1ff896",
+  "deviations.json": "281676cd60763c87c9a73f94ecf0cd175fbe9cdeb635e2751f65944bda60c8b1",
+  "gate.json": "2d8f7357aae494136583f5600c251e0b177d4a2837b4f0abd243cc5461b83344",
+  "runtime.json": "28674b9f019109d70fd594fd3cb11cf11118a737d51b83dfd47fd1788f6ff38d"
+ }
+}

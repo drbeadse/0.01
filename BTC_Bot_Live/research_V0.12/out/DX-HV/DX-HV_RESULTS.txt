@@ -1,0 +1,179 @@
+DX-HV: how long the harvest ladder waits and holds, and how many fills a day it has. It describes and decides nothing.
+Bitstamp 5-minute bars, windows S1i (2018-2021) and S2 (2022 to 2025-12-08); section 7's ladder from 2014 on, 0% fee and 2 bp a side, 1,000 USD account; S3 (from 2025-12-09) was not read.
+
+S1i: 504 fills in 1461 days (252 buys, 252 lots sold), 0.345 (0.249 to 0.447) a day; 9.2 lots open on average. How long the owner waits: after the first order for a lot the next purchase comes within 2.0 d in half of the cases, whatever is sold in between; counted once per purchase, within 20.8 h (the clock 'next lot' reads 2.2 d; of its 499 waits 252 ended with a purchase, 198 with a sale before it, 49 because no order may rest, and 0 went on past the window's end). Half of the lots reach their target within 6.8 d; 24.2% within a day, 50.0% within a week, 70.6% within 30 days.
+S2: 539 fills in 1438 days (277 buys, 262 lots sold), 0.375 (0.274 to 0.475) a day; 8.9 lots open on average. How long the owner waits: after the first order for a lot the next purchase comes within 2.3 d in half of the cases, whatever is sold in between; counted once per purchase, within 1.0 d (the clock 'next lot' reads 2.2 d; of its 533 waits 277 ended with a purchase, 230 with a sale before it, 25 because no order may rest, and 1 went on past the window's end). Half of the lots reach their target within 5.8 d; 17.7% within a day, 53.6% within a week, 74.7% within 30 days.
+For TWF (section 12), S1i and S2 together, open ladder: 0.018 fills a day at 1 lot, 0.037 fills a day at 2 lots, 0.080 fills a day at 4 lots, 0.180 fills a day at 8 lots, 0.360 (0.287 to 0.432) at 20 lots, which is 263 fills in its 730-day box; with the R3 gate 0.360. Its text assumes about 0.28 a day at 20 lots.
+
+What is counted: a fill is a buy or a lot sold. Waiting has three clocks; each starts at the close that places an order and stops at a purchase:
+  'one price'      the registered time from placement to fill. It is cut off when the ladder moves its price by more than 0.5% or takes it away because no order may rest.
+  'next lot'       from the first order for a lot to its purchase, over every new price. It is cut off when a lot is sold first, because another lot is then the next one, and when no order may rest.
+  'next purchase'  from the same first orders until the ladder buys again, whatever is sold or taken away in between; only the window's end cuts it (or a year left out by TF0), and time without a resting order counts once the wait has begun. This one answers how long the owner waits from the first order on: the time before it, in which all lots are bought or no order may rest, is in no clock and is long for a small account. A new wait starts after every purchase, every sale and every stretch without an order, so they overlap.
+  '... once per purchase'  the same, only from the first order after each purchase. The two differ, because a wait in which lots are sold is counted again from each sale; which of them is longer depends on the path.
+Kaplan-Meier takes a cut for a matter of chance. The cuts of the first two clocks are not a matter of chance: a price is moved with the volatility and with new highs, and a lot is sold because the price rose. Those two so say how long a purchase would take if nothing were moved, sold or taken away;
+they are no forecast of the next purchase. How many each cut ends stands in the table 'how they end'. Where few orders are still being watched, one fill moves a curve to 100%: read the 75%, the 90% and the last columns of the first two clocks only together with that table.
+A price rests from the bar after the close that sets it; a fill needs the bar to trade 0.05% through the price. Times are up to 5 minutes long (end of the bar). Intervals 90%.
+They are too narrow, because the windows hold few independent blocks of days: in simulations with windows of 161 and 274 days these intervals covered 77% to 88%; with windows as long as here (1,438 and 2,899 days) 70% to 89% for the fills a day and 60% to 82% for the lots open, which change slowly. The intervals of the times were not simulated.
+
+TIMES (Kaplan-Meier): the time within which 25%, 50%, 75% and 90% have ended with a fill:
+window  time                              n filled          25%                                  50%          75%          90%
+S1i     placement to fill, one price    608    232       13.4 h               2.7 d (2.2 d to 4.7 d)        8.7 d  not reached
+S1i     placement to fill, next lot     499    252        8.3 h               2.2 d (1.8 d to 3.0 d)        6.9 d       16.3 d
+S1i     placement to next purchase      499    498        7.9 h               2.0 d (1.1 d to 3.1 d)        7.1 d       16.3 d
+S1i     ... once per purchase           252    251        3.2 h             20.8 h (15.5 h to 1.8 d)        4.7 d       12.9 d
+S1i     fill to target                  252    250        1.0 d              6.8 d (3.6 d to 11.5 d)       34.0 d      175.4 d
+S2      placement to fill, one price    579    261       13.6 h               2.4 d (1.8 d to 3.2 d)        6.6 d       19.8 d
+S2      placement to fill, next lot     533    277       11.0 h               2.2 d (1.5 d to 3.1 d)        6.1 d       19.8 d
+S2      placement to next purchase      533    532       11.2 h               2.3 d (1.7 d to 3.1 d)        6.0 d       20.0 d
+S2      ... once per purchase           277    276        4.9 h              1.0 d (17.8 h to 1.6 d)        4.6 d       10.1 d
+S2      fill to target                  277    260        1.8 d               5.8 d (4.6 d to 9.3 d)       32.1 d       99.4 d
+S1i+S2  placement to fill, one price   1187    493       13.4 h               2.5 d (2.2 d to 3.2 d)        7.4 d  not reached
+S1i+S2  placement to fill, next lot    1032    529       10.3 h               2.2 d (1.8 d to 2.6 d)        6.5 d       16.3 d
+S1i+S2  placement to next purchase     1032   1031        9.4 h               2.1 d (1.6 d to 2.7 d)        6.4 d       17.2 d
+S1i+S2  ... once per purchase           529    528        3.8 h             22.2 h (18.2 h to 1.3 d)        4.7 d       12.0 d
+S1i+S2  fill to target                  529    512        1.4 d               6.2 d (4.5 d to 9.1 d)       32.5 d      155.0 d
+
+The same medians in units of the frames:
+window  time                                1h        4h        1d        1w
+S1i     placement to fill, one price      65.4      16.4      2.73     0.389
+S1i     placement to fill, next lot       52.3      13.1      2.18     0.312
+S1i     placement to next purchase        47.1      11.8      1.96      0.28
+S1i     ... once per purchase             20.8      5.19     0.865     0.124
+S1i     fill to target                     164      40.9      6.82     0.975
+S2      placement to fill, one price      57.8      14.5      2.41     0.344
+S2      placement to fill, next lot       52.5      13.1      2.19     0.312
+S2      placement to next purchase        56.2      14.1      2.34     0.335
+S2      ... once per purchase             24.1      6.02         1     0.143
+S2      fill to target                     139      34.8       5.8     0.829
+S1i+S2  placement to fill, one price      60.9      15.2      2.54     0.363
+S1i+S2  placement to fill, next lot       52.3      13.1      2.18     0.312
+S1i+S2  placement to next purchase        50.8      12.7      2.11     0.302
+S1i+S2  ... once per purchase             22.2      5.56     0.927     0.132
+S1i+S2  fill to target                     149      37.2       6.2     0.885
+
+The curves: the share that has ended with a fill within ... (undefined: nothing was watched for so long):
+window  time                             5 min        1h        4h        1d        1w      30 d      90 d     365 d
+S1i     placement to fill, one price      3.5%      9.0%     14.9%     33.7%     70.0% undefined undefined undefined
+S1i     placement to fill, next lot       8.2%     13.2%     19.2%     39.2%     75.6%     91.4% undefined undefined
+S1i     placement to next purchase        8.2%     13.4%     19.8%     43.1%     74.5%     96.8%     99.3%    100.0%
+S1i     ... once per purchase            10.7%     18.7%     27.0%     53.2%     81.0%     97.6%     99.5%    100.0%
+S1i     fill to target                    0.4%      4.4%      7.9%     24.2%     50.0%     70.6%     85.9%     96.3%
+S2      placement to fill, one price      1.4%      5.0%     12.8%     36.1%     75.7%     90.0% undefined undefined
+S2      placement to fill, next lot       4.5%      8.4%     16.0%     39.1%     77.3%     93.9%    100.0%    100.0%
+S2      placement to next purchase        4.5%      8.8%     15.9%     38.8%     78.9%     94.7%     99.8%    100.0%
+S2      ... once per purchase             3.6%     10.8%     23.8%     49.8%     85.0%     97.1%     99.6%    100.0%
+S2      fill to target                    0.0%      1.8%      3.6%     17.7%     53.5%     73.6%     88.4%     95.4%
+S1i+S2  placement to fill, one price      2.4%      7.0%     13.9%     35.0%     73.0%     88.7% undefined undefined
+S1i+S2  placement to fill, next lot       6.3%     10.7%     17.6%     39.2%     76.5%     93.1%    100.0%    100.0%
+S1i+S2  placement to next purchase        6.3%     11.0%     17.8%     40.9%     76.8%     95.7%     99.6%    100.0%
+S1i+S2  ... once per purchase             7.0%     14.6%     25.3%     51.4%     83.1%     97.3%     99.6%    100.0%
+S1i+S2  fill to target                    0.2%      3.0%      5.7%     20.8%     51.8%     72.2%     87.0%     95.6%
+
+How they end (withdrawn: no order may rest, because all lots are bought, the meta gate is closed or the cash is too small; window over: still waiting when the window ended):
+window  time                              n  bought price moved a lot sold first withdrawn window over
+S1i     placement to fill, one price    608     232         327                -        49           0
+S1i     placement to fill, next lot     499     252           -              198        49           0
+S1i     placement to next purchase      499     498           -                -         -           1
+S1i     ... once per purchase           252     251           -                -         -           1
+S2      placement to fill, one price    579     261         292                -        25           1
+S2      placement to fill, next lot     533     277           -              230        25           1
+S2      placement to next purchase      533     532           -                -         -           1
+S2      ... once per purchase           277     276           -                -         -           1
+S1i+S2  placement to fill, one price   1187     493         619                -        74           1
+S1i+S2  placement to fill, next lot    1032     529           -              428        74           1
+S1i+S2  placement to next purchase     1032    1031           -                -         -           1
+S1i+S2  ... once per purchase           529     528           -                -         -           1
+Buys that were taken at the market because the price was already below the level: S1i 20, S2 16, S1i+S2 36.
+
+LOTS. Closed within a day, a week and 30 days, among the lots that could be watched for so long:
+window  lot                                    1d (n)                           1w (n)                           1M (n)
+S1i     all               24.2% (17.1% to 29.9%, 252)      50.0% (39.6% to 58.1%, 252)      70.6% (62.3% to 78.3%, 252)
+S1i     1st lot             28.6% (0.0% to 37.5%, 14)        50.0% (0.0% to 69.0%, 14)        71.4% (0.0% to 87.5%, 14)
+S1i     2nd to 5th          20.6% (9.4% to 29.1%, 63)       54.0% (40.0% to 63.3%, 63)       74.6% (55.0% to 85.9%, 63)
+S1i     6th to 20th       25.1% (17.1% to 33.3%, 175)      48.6% (37.2% to 59.2%, 175)      69.1% (60.9% to 77.2%, 175)
+S2      all               17.7% (12.9% to 22.4%, 277)      53.6% (46.6% to 61.1%, 276)      74.7% (66.0% to 83.2%, 261)
+S2      1st lot              8.3% (0.0% to 14.8%, 12)        25.0% (0.0% to 42.9%, 12)        50.0% (0.0% to 78.6%, 12)
+S2      2nd to 5th          11.4% (1.4% to 19.7%, 70)       40.0% (25.6% to 52.4%, 70)       71.4% (49.0% to 87.8%, 70)
+S2      6th to 20th       20.5% (15.6% to 26.7%, 195)      60.3% (51.1% to 71.2%, 194)      77.7% (67.3% to 87.3%, 179)
+S1i+S2  all               20.8% (16.4% to 25.3%, 529)      51.9% (45.9% to 57.7%, 528)      72.7% (66.6% to 78.6%, 513)
+S1i+S2  1st lot             19.2% (0.0% to 28.6%, 26)        38.5% (0.0% to 54.2%, 26)        61.5% (9.1% to 78.4%, 26)
+S1i+S2  2nd to 5th         15.8% (8.5% to 22.2%, 133)      46.6% (36.4% to 55.5%, 133)      72.9% (58.4% to 83.7%, 133)
+S1i+S2  6th to 20th       22.7% (18.0% to 28.1%, 370)      54.7% (47.3% to 62.9%, 369)      73.4% (67.0% to 79.9%, 354)
+
+Lots open at the end of the day:
+window   days      mean    median             10% to 90%  most    no lot all lots bought lots allowed
+S1i      1461       9.2         8                2 to 20    20      0.9%           12.5%         20.0
+S2       1438       8.9         7                1 to 19    20      3.7%            5.2%         20.0
+S1i+S2   2899       9.0         8                1 to 19    20      2.3%            8.9%         20.0
+
+FILLS PER DAY BY LOT COUNT N (for section 12's TWF: paired fills are buys and lots sold; the number of lots is fixed at every close, 50 USD a lot or more so that the exchange minimum always fits):
+  N                     S1i                      S2                  S1i+S2 in 730 days with the R3 gate days with all bought money, USD fills cut bars that refused
+  1  0.019 (0.001 to 0.044)  0.017 (0.004 to 0.031)  0.018 (0.006 to 0.033)          13            0.018                97.7%        100         1                 0
+  2  0.034 (0.006 to 0.073)  0.040 (0.015 to 0.069)  0.037 (0.016 to 0.063)          27            0.037                89.1%        100         0                 0
+  3  0.049 (0.012 to 0.097)  0.066 (0.029 to 0.107)  0.058 (0.028 to 0.091)          42            0.058                82.5%        150         0                 0
+  4  0.071 (0.024 to 0.131)  0.089 (0.042 to 0.140)  0.080 (0.042 to 0.122)          58            0.080                73.7%        200         0                 0
+  5  0.105 (0.045 to 0.181)  0.112 (0.056 to 0.172)  0.109 (0.062 to 0.160)          79            0.109                66.7%        250         0                 0
+  6  0.134 (0.066 to 0.219)  0.140 (0.073 to 0.214)  0.137 (0.083 to 0.197)         100            0.137                61.1%        300         0                 0
+  7  0.157 (0.082 to 0.248)  0.162 (0.087 to 0.245)  0.160 (0.100 to 0.226)         117            0.160                55.8%        350         0                 0
+  8  0.177 (0.097 to 0.273)  0.184 (0.101 to 0.273)  0.180 (0.116 to 0.250)         131            0.180                50.5%        400         1                 0
+  9  0.196 (0.114 to 0.294)  0.201 (0.111 to 0.296)  0.198 (0.130 to 0.271)         145            0.198                47.0%        450         1                 0
+ 10  0.211 (0.128 to 0.309)  0.214 (0.120 to 0.314)  0.212 (0.142 to 0.286)         155            0.212                43.1%        500         1                 0
+ 11  0.225 (0.141 to 0.321)  0.234 (0.136 to 0.340)  0.229 (0.158 to 0.305)         167            0.229                39.2%        550         1                 0
+ 12  0.241 (0.157 to 0.337)  0.257 (0.160 to 0.362)  0.249 (0.179 to 0.324)         182            0.249                35.4%        600         1                 0
+ 13  0.268 (0.182 to 0.364)  0.280 (0.182 to 0.385)  0.274 (0.204 to 0.348)         200            0.274                31.5%        650         1                 0
+ 14  0.293 (0.203 to 0.390)  0.298 (0.197 to 0.403)  0.295 (0.223 to 0.370)         216            0.295                27.6%        700         1                 0
+ 15  0.312 (0.218 to 0.413)  0.308 (0.207 to 0.414)  0.310 (0.236 to 0.386)         226            0.310                23.0%        750         1                 0
+ 16  0.327 (0.233 to 0.430)  0.318 (0.218 to 0.421)  0.323 (0.249 to 0.398)         236            0.323                20.7%        800         1                 0
+ 17  0.333 (0.238 to 0.435)  0.330 (0.227 to 0.434)  0.331 (0.257 to 0.407)         242            0.331                19.4%        850         1                 0
+ 18  0.337 (0.242 to 0.439)  0.348 (0.246 to 0.450)  0.343 (0.269 to 0.416)         250            0.343                17.0%        900         1                 0
+ 19  0.339 (0.245 to 0.441)  0.362 (0.262 to 0.463)  0.351 (0.278 to 0.423)         256            0.351                12.2%        950         1                 0
+ 20  0.345 (0.249 to 0.447)  0.375 (0.274 to 0.475)  0.360 (0.287 to 0.432)         263            0.360                 8.9%      1,000         1                 0
+Money of these ladders: 50 USD a lot, doubled until every lot holds the exchange minimum at every day's close. Open ladder (the last three columns): 1,000 USD at 20 lots, doubled for N = 1. With the R3 gate: 1,000 USD at 20 lots, doubled for N = 1. Reference ladder of that gate: 1,000 USD, never doubled.
+Bars too thin for them, from 2014 on: 15 fills cut to 10% of the bar's volume and 0 bars that refused a resting order in the 40 ladders, 0 and 0 in the reference ladder. The money was chosen with the prices of the whole period, and a larger lot meets the cap more often: a later price can so have changed earlier fills of these ladders and, through the reference ladder, earlier states of the gate.
+Section 12 assumed 0.28 fills a day at 20 lots (about 200 in 730 days) and gives 120 to 270 paired fills for a power of 50%. Which N applies depends on the money in the sleeve: the lots that the rule allowed are in the next table. An account of 85 USD, the one nearest to a small account, was allowed 15.3 lots on average in S1i and 19.8 lots on average in S2.
+
+OTHER SETTINGS of the same ladder:
+setting                                       window fills a day lots allowed days without lots open   one price    next lot next purchase     holding closed in 1d        1w        1M
+registered                                    S1i          0.345         20.0         0.0%       9.2       2.7 d       2.2 d         2.0 d       6.8 d        24.2%     50.0%     70.6%
+registered                                    S2           0.375         20.0         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.8 d        17.7%     53.6%     74.7%
+account of 250 USD                            S1i          0.345         19.9         0.0%       9.2       2.7 d       2.2 d         2.0 d       6.8 d        24.2%     50.0%     70.6%
+account of 250 USD                            S2           0.375         20.0         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.8 d        17.7%     53.6%     74.7%
+account of 85 USD                             S1i          0.283         15.3         0.0%       7.7       2.8 d       2.4 d         3.4 d       5.3 d        24.2%     51.2%     69.6%
+account of 85 USD                             S2           0.375         19.8         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.8 d        17.7%     53.6%     74.7%
+0.25% fee and its own k, m, widen and floor   S1i          0.345         20.0         0.0%       9.2       2.7 d       2.2 d         2.0 d       6.8 d        24.2%     50.0%     70.6%
+0.25% fee and its own k, m, widen and floor   S2           0.375         20.0         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.8 d        17.7%     53.6%     74.7%
+no buy while the R3 gate is closed            S1i          0.345         20.0         0.0%       9.2       2.7 d       2.2 d         2.0 d       6.8 d        24.2%     50.0%     70.6%
+no buy while the R3 gate is closed            S2           0.375         20.0         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.8 d        17.7%     53.6%     74.7%
+k, m, widen fixed at 1, 2, 1                  S1i          0.345         20.0         0.0%       9.2       2.7 d       2.2 d         2.0 d       6.8 d        24.2%     50.0%     70.6%
+k, m, widen fixed at 1, 2, 1                  S2           0.375         20.0         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.8 d        17.7%     53.6%     74.7%
+started empty on 2018-01-01                   S1i          0.357         20.0         0.0%      10.3       2.6 d       2.2 d         2.0 d       5.2 d        23.3%     51.5%     71.4%
+started empty on 2018-01-01                   S2           0.375         20.0         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.8 d        17.7%     53.6%     74.7%
+trade-through 1 bp                            S1i          0.349         20.0         0.0%       9.2       2.6 d       2.2 d         1.9 d       6.2 d        24.3%     50.6%     71.0%
+trade-through 1 bp                            S2           0.378         20.0         0.0%       8.9       2.4 d       2.2 d         2.3 d       5.6 d        17.9%     54.0%     75.3%
+trade-through 10 bp                           S1i          0.339         20.0         0.0%       9.2       2.6 d       2.2 d         2.0 d       7.3 d        23.4%     48.8%     70.2%
+trade-through 10 bp                           S2           0.369         20.0         0.0%       8.9       2.4 d       2.2 d         2.4 d       5.9 d        16.8%     53.7%     73.9%
+(one price, next lot, next purchase, holding: medians; 'days without': days on which the money does not hold one lot of the exchange minimum)
+
+How often a lot's target is the floor and not m times the volatility:
+window   floor of the lots of the days
+S1i       0.3%        0.0%        0.0%
+S1i       0.5%        0.0%        0.0%
+S1i       0.8%        0.0%        0.0%
+S2        0.3%        0.0%        0.0%
+S2        0.5%        0.0%        0.0%
+S2        0.8%        0.0%        0.0%
+S1i+S2    0.3%        0.0%        0.0%
+S1i+S2    0.5%        0.0%        0.0%
+S1i+S2    0.8%        0.0%        0.0%
+
+Sensitivity (TF0.4): from 2025-07-01 on CEX.IO's quotes showed fewer fills than Bitstamp's trades (B5.3: Bitstamp / CEX.IO = 1.070 at 4 hours). Fills a day from then on, as measured and divided by it: the 1,000 USD account 0.621 and 0.580; 1 lot 0.037 and 0.035; 4 lots 0.168 and 0.157; 20 lots 0.621 and 0.580.
+
+FOR THE PLAN OF THE NEXT PROGRAMME, DECIDES NOTHING. At 20 lots: the fills, the days with at least one, and what the fills were worth at the end of their own UTC day (their sum, in points a year of the sleeve; 2 bp a side with either fee, the same fills).
+At the 0% fee this is HV1's daily match in other words (the return less that of the coins held since the day before) for a ladder with 20 fixed lots; only the split between the two fees is new:
+window   fills days with a fill all days worth, 0% fee worth, 0.25% fee
+S1i        504              299     1461         +2.08            +0.48
+S2         539              332     1438         +0.26            -1.47
+S1i+S2    1043              631     2899         +1.18            -0.48
+
+Checked in this run: 1505224 bars equal the store's minutes; every fill of every ladder is explained by an order that was derived from the ladder's state (2100 orders, 883 lots, 0 fills refused on bars too thin for a fifth of a lot).
+Files: DX-HV_times.csv (all windows, by lot, with intervals), DX-HV_fills_by_lots.csv, DX-HV_by_year.csv, DX-HV_lots_open.csv, DX-HV_settings.csv, DX-HV_floors.csv, DX-HV_next_programme.csv, DX-HV.json.

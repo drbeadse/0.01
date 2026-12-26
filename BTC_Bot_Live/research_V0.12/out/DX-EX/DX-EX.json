@@ -1,0 +1,334 @@
+{
+ "windows": {
+  "fit": [
+   "2024-09-30",
+   "2025-06-30"
+  ],
+  "held": [
+   "2025-07-01",
+   "2025-12-08"
+  ]
+ },
+ "left_out": {
+  "fit": {
+   "days": 274,
+   "minutes": 394560,
+   "without_a_quote": 285,
+   "stale": 329,
+   "bitstamp_without_a_trade": 12982,
+   "hours": 6576,
+   "hours_with_an_order": 6565,
+   "hours_with_an_order_live": 6565,
+   "5m": {
+    "hour": {
+     "hours_with_an_order": 6565,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 2,
+     "without_a_mark_one_candle_later": 2,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0003046458492,
+     "share_without_a_mark_one_candle_later": 0.0003046458492
+    },
+    "live": {
+     "hours_with_an_order": 6565,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 2,
+     "without_a_mark_one_candle_later": 2,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0003046458492,
+     "share_without_a_mark_one_candle_later": 0.0003046458492
+    }
+   },
+   "15m": {
+    "hour": {
+     "hours_with_an_order": 6565,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 1,
+     "without_a_mark_one_candle_later": 1,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0001523229246,
+     "share_without_a_mark_one_candle_later": 0.0001523229246
+    },
+    "live": {
+     "hours_with_an_order": 6565,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 1,
+     "without_a_mark_one_candle_later": 1,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0001523229246,
+     "share_without_a_mark_one_candle_later": 0.0001523229246
+    }
+   },
+   "1h": {
+    "hour": {
+     "hours_with_an_order": 6564,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 5,
+     "without_a_mark_one_candle_later": 5,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.000761730652,
+     "share_without_a_mark_one_candle_later": 0.000761730652
+    },
+    "live": {
+     "hours_with_an_order": 6564,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 5,
+     "without_a_mark_one_candle_later": 5,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.000761730652,
+     "share_without_a_mark_one_candle_later": 0.000761730652
+    }
+   },
+   "4h": {
+    "hour": {
+     "hours_with_an_order": 6558,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 6,
+     "without_a_mark_one_candle_later": 6,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0009149130833,
+     "share_without_a_mark_one_candle_later": 0.0009149130833
+    },
+    "live": {
+     "hours_with_an_order": 6558,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 6,
+     "without_a_mark_one_candle_later": 6,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0009149130833,
+     "share_without_a_mark_one_candle_later": 0.0009149130833
+    }
+   },
+   "1d": {
+    "hour": {
+     "hours_with_an_order": 6518,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 6,
+     "without_a_mark_one_candle_later": 6,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0009205277693,
+     "share_without_a_mark_one_candle_later": 0.0009205277693
+    },
+    "live": {
+     "hours_with_an_order": 6518,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 6,
+     "without_a_mark_one_candle_later": 6,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0009205277693,
+     "share_without_a_mark_one_candle_later": 0.0009205277693
+    }
+   },
+   "passed_when_live": {
+    "join": {
+     "share": 0.4244478294,
+     "by_bp": 4.876105555
+    },
+    "2 bp": {
+     "share": 0.2714394516,
+     "by_bp": 5.10476015
+    },
+    "5 bp": {
+     "share": 0.1357197258,
+     "by_bp": 5.881923455
+    }
+   }
+  },
+  "held": {
+   "days": 161,
+   "minutes": 231840,
+   "without_a_quote": 0,
+   "stale": 3324,
+   "bitstamp_without_a_trade": 730,
+   "hours": 3864,
+   "hours_with_an_order": 3800,
+   "hours_with_an_order_live": 3794,
+   "5m": {
+    "hour": {
+     "hours_with_an_order": 3800,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 20,
+     "without_a_mark_one_candle_later": 30,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.005263157895,
+     "share_without_a_mark_one_candle_later": 0.007894736842
+    },
+    "live": {
+     "hours_with_an_order": 3794,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 15,
+     "without_a_mark_one_candle_later": 29,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.003953610965,
+     "share_without_a_mark_one_candle_later": 0.007643647865
+    }
+   },
+   "15m": {
+    "hour": {
+     "hours_with_an_order": 3800,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 32,
+     "without_a_mark_one_candle_later": 47,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.008421052632,
+     "share_without_a_mark_one_candle_later": 0.01236842105
+    },
+    "live": {
+     "hours_with_an_order": 3794,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 31,
+     "without_a_mark_one_candle_later": 45,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.008170795994,
+     "share_without_a_mark_one_candle_later": 0.01186083289
+    }
+   },
+   "1h": {
+    "hour": {
+     "hours_with_an_order": 3799,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 44,
+     "without_a_mark_one_candle_later": 52,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.01158199526,
+     "share_without_a_mark_one_candle_later": 0.01368781258
+    },
+    "live": {
+     "hours_with_an_order": 3793,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 44,
+     "without_a_mark_one_candle_later": 51,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.01160031637,
+     "share_without_a_mark_one_candle_later": 0.01344582125
+    }
+   },
+   "4h": {
+    "hour": {
+     "hours_with_an_order": 3793,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 50,
+     "without_a_mark_one_candle_later": 55,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0131821777,
+     "share_without_a_mark_one_candle_later": 0.01450039547
+    },
+    "live": {
+     "hours_with_an_order": 3787,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 47,
+     "without_a_mark_one_candle_later": 55,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.01241087932,
+     "share_without_a_mark_one_candle_later": 0.01452336942
+    }
+   },
+   "1d": {
+    "hour": {
+     "hours_with_an_order": 3753,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 51,
+     "without_a_mark_one_candle_later": 55,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.0135891287,
+     "share_without_a_mark_one_candle_later": 0.01465494271
+    },
+    "live": {
+     "hours_with_an_order": 3747,
+     "left_out_for_a_missing_minute": 0,
+     "without_a_mark": 51,
+     "without_a_mark_one_candle_later": 55,
+     "share_left_out": 0.0,
+     "share_without_a_mark": 0.01361088871,
+     "share_without_a_mark_one_candle_later": 0.01467840939
+    }
+   },
+   "passed_when_live": {
+    "join": {
+     "share": 0.1386842105,
+     "by_bp": 4.371272071
+    },
+    "2 bp": {
+     "share": 0.09039473684,
+     "by_bp": 4.218638837
+    },
+    "5 bp": {
+     "share": 0.03947368421,
+     "by_bp": 5.147598495
+    }
+   }
+  }
+ },
+ "placement": "every UTC hour",
+ "price_step_usd": 0.1,
+ "price": {
+  "hour": "open of the hour, live one minute later (registered)",
+  "live": "open of the first live minute"
+ },
+ "a_twin_copies": {
+  "price": "live",
+  "cost": "shortfall_bp"
+ },
+ "registered_reading": {
+  "price": "hour",
+  "cost": "cost_as_written_bp"
+ },
+ "may_be_adopted": true,
+ "fields": {
+  "price": "open of bid and ask at the hour ('live': of the next minute)",
+  "live_from": "the next minute ('live': the same minute that gives the price)",
+  "drift_and_shortfall_from": "mid of the opens at the hour ('live' and a trade at once: so with one minute of market movement from before the price)",
+  "markout_from": "the price of the order",
+  "quotes": "ask low below a buy, bid high above a sell",
+  "bitstamp": "low at or below a buy less the trade-through, high mirrored, minutes with a trade",
+  "mark": "mid of the closes of the candle's last minute",
+  "end": "ask close for a buy, bid close for a sell"
+ },
+ "frames": {
+  "5m": {
+   "minutes": 5,
+   "mean_block_days": {
+    "fit": 25.49150945,
+    "held": 18.20643239
+   },
+   "trade_through_bp": 1.0,
+   "label": ""
+  },
+  "15m": {
+   "minutes": 15,
+   "mean_block_days": {
+    "fit": 25.41734114,
+    "held": 13.98039861
+   },
+   "trade_through_bp": 1.0,
+   "label": ""
+  },
+  "1h": {
+   "minutes": 60,
+   "mean_block_days": {
+    "fit": 25.3703318,
+    "held": 10.0
+   },
+   "trade_through_bp": 1.0,
+   "label": ""
+  },
+  "4h": {
+   "minutes": 240,
+   "mean_block_days": {
+    "fit": 24.51204197,
+    "held": 10.0
+   },
+   "trade_through_bp": 1.0,
+   "label": ""
+  },
+  "1d": {
+   "minutes": 1440,
+   "mean_block_days": {
+    "fit": 19.46573562,
+    "held": 10.0
+   },
+   "trade_through_bp": 1.0,
+   "label": ""
+  }
+ }
+}

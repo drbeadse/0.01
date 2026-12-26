@@ -1,0 +1,24 @@
+07:57:20 run start; PREREG 2b8d6648194dc2bf
+07:57:44 assets: 530 ids from 529 symbols; splits 9; joins 8 of 8
+07:57:44 split BNXUSDT BNXUSDT#0 -> BNXUSDT#1 2023-02-16 2023-02-22 move > 90% across a gap
+07:57:44 split COCOSUSDT COCOSUSDT#0 -> COCOSUSDT#1 2021-01-19 2021-01-23 move > 90% across a gap
+07:57:44 split CVCUSDT CVCUSDT#0 -> CVCUSDT#1 2022-12-09 2023-05-12 gap >= 30 days
+07:57:44 split DREPUSDT DREPUSDT#0 -> DREPUSDT#1 2021-03-29 2021-04-02 move > 90% across a gap
+07:57:44 split FTTUSDT FTTUSDT#0 -> FTTUSDT#1 2022-11-15 2023-09-22 gap >= 30 days
+07:57:44 split LUNAUSDT LUNAUSDT#0 -> LUNAUSDT#1 2022-05-13 2022-05-31 move > 90% across a gap
+07:57:44 split QUICKUSDT QUICKUSDT#0 -> QUICKUSDT#1 2023-07-17 2023-07-21 move > 90% across a gap
+07:57:44 split SUNUSDT SUNUSDT#0 -> SUNUSDT#1 2021-06-14 2021-06-18 move > 90% across a gap
+07:57:44 split VIDTUSDT VIDTUSDT#0 -> VIDTUSDT#1 2022-10-31 2022-11-09 move > 90% across a gap
+07:57:44 join BCHABC -> BCH continuous trading (gap < 30 days, move <= 90%; 1-day handover overlap, the old symbol kept on it)
+07:57:44 join MATIC -> POL continuous trading (gap < 30 days, move <= 90%)
+07:57:44 join RNDR -> RENDER continuous trading (gap < 30 days, move <= 90%)
+07:57:44 join FTM -> S continuous trading (gap < 30 days, move <= 90%)
+07:57:44 join EOS -> A continuous trading (gap < 30 days, move <= 90%)
+07:57:44 join XZC -> FIRO continuous trading (gap < 30 days, move <= 90%)
+07:57:44 join TOMO -> VIC continuous trading (gap < 30 days, move <= 90%)
+07:57:44 join STRAT -> STRAX continuous trading (gap < 30 days, move <= 90%)
+07:58:11 data ready 530 assets 50 s
+07:58:11 B10.1 done; gate open
+08:00:00 B10.2 done 160 s
+08:00:18 B10.3 done 177 s
+08:00:21 done 181 s

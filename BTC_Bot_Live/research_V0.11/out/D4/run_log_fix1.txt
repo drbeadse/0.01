@@ -1,0 +1,15 @@
+01:07:03 D4 fix round 1 start; PREREG 2b8d6648194dc2bf ; b_D4.py 2cc08ec7ca08
+01:07:03 registered {'D4.3-a-fix1': 'd79811460e1313d6', 'D4.3-a-sens-fix1': 'cd2e59fa3d6f3e9e', 'D4.3-b-fix1': '15ab7e4880e84487', 'D4.1-track-fix1': 'e121904ac205bd5f'} infra 6c0288c7200b567a
+01:07:05 inputs built; switch date 2017-12-31
+01:07:22 identity checks {'mark_engine_off_vs_d4_85_cex0': 0.0, 'mark_engine_off_vs_d4_1000_cex0': 0.0, 'mark_engine_off_vs_d4_85_cex10': 0.0, 'mark_bar_utc': '2023-03-12 00:00:00+00:00'}
+01:07:22 engine runs 95
+01:07:35   runs 20/95
+01:07:47   runs 40/95
+01:07:59   runs 60/95
+01:08:12   runs 80/95
+01:08:22 runs done 80 s
+01:08:22 arm (a) done
+01:08:23 arm (b) done
+01:08:25 tracking by window done
+01:08:25 reproduction {'arm_a_temporary_vs_registered': 0.0, 'arm_b_vs_registered': 0.0, 'tracking_registered_vs_recut': 0, '85_pre_mark_max_rel_diff': 0.0, '85_mark_day_value_vs_registered_marked': 1.1102230246251565e-16, '250_pre_mark_max_rel_diff': 0.0, '250_mark_day_value_vs_registered_marked': 0.0, '1000_pre_mark_max_rel_diff': 0.0, '1000_mark_day_value_vs_registered_marked': 0.0}
+01:08:25 D4 fix round 1 done 82 s

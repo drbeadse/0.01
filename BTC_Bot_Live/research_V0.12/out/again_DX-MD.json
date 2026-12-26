@@ -1,0 +1,156 @@
+{
+ "verdict": "agrees",
+ "compared": [
+  {
+   "what": "Number of candles, 15 frames, S1i, S2 and both",
+   "published": "4,174,552 (5m), 834,890 (1h), 69,530 (1d), 2,897 (2d), 2,887 (1w), both windows",
+   "mine": "the same in all 45 cells",
+   "note": "My scan runs once per start minute in whole cents and is cut at each frame length. It is not the batch's loop per candle in logs."
+  },
+  {
+   "what": "+0.5% and -0.5% from the open, up first, down first, same minute, neither, both; 15 frames x 3 windows",
+   "published": "1h S1i 34.6% / 35.8%, S2 20.5% / 21.1%; 1d S1i 85.1% / 84.7%, S2 78.2% / 77.4%",
+   "mine": "equal to the 6th decimal in every cell"
+  },
+  {
+   "what": "Kaplan-Meier times (25%, 50%, 75%) of 8 clocks, 15 frames x 3 windows, with the number started and reached",
+   "published": "+0.5%: never up to 3h, 3.2 h for 4h and longer; -0.5%: 3.1 h (4h to 1d), 2.5 h (2d to 1w)",
+   "mine": "the same whole minutes in every cell"
+  },
+  {
+   "what": "Fill rate, target share and mean net of a buy at the open, 0.25% and 0.5% below; 15 frames x 3 windows",
+   "published": "open: 1h 92.9% / 22.8% / -10.4 bp; 1d 98.5% / 79.7% / -11.9 bp; 2d 99.0% / 85.6% / -20.3 bp",
+   "mine": "equal within the rounding of the file (largest net difference 0.0005 bp)",
+   "note": "All in all 2,811 numbers of the main tables, none outside the rounding."
+  },
+  {
+   "what": "Printed text DX-MD_RESULTS.txt against my own numbers (six tables)",
+   "published": "510 printed numbers",
+   "mine": "510 equal"
+  },
+  {
+   "what": "1d by start hour, 24 rows (both windows, all statistics)",
+   "published": "DX-MD_moves.csv, rows phase",
+   "mine": "all equal within the rounding",
+   "note": "The file has these rows only for both windows together. S1i and S2 apart are mine alone."
+  },
+  {
+   "what": "Thirds of the volatility forecast, 15 frames x 3 windows (sigma-hat from lib)",
+   "published": "DX-MD_moves.csv",
+   "mine": "all equal within the rounding"
+  },
+  {
+   "what": "Settings 0.3%, 0.8% and 5 bp for 1h, 1d, 2d; 3 windows",
+   "published": "459 numbers; e.g. 1h +0.3% 45.2%, +0.8% 14.5%, net of the buy at the open with 5 bp -14.1 bp",
+   "mine": "all equal within the rounding"
+  },
+  {
+   "what": "Fill rate since 2025-07-01 and its division by 1.070, 15 frames x 3 buys",
+   "published": "1h 91.1% and 85.2%, 1d 98.0% and 91.6%, 1w 98.7% and 92.3% (at the open)",
+   "mine": "equal to 1e-9; dividing is the right direction",
+   "note": "The ratio is Bitstamp fills over CEX.IO fills."
+  },
+  {
+   "what": "90% intervals for 1h, 1d, 2d (own day-block bootstrap, 4,000 draws, the block lengths the batch prints)",
+   "published": "1h +0.5% both windows 23.6% to 31.8%; 2d net at the open -27.6 to -13.4 bp",
+   "mine": "23.5% to 31.9%; -27.7 to -13.4 bp",
+   "note": "Largest distance of an end: 0.2 points for shares, 0.55 bp for a net."
+  },
+  {
+   "what": "Shuffled minutes for 1h, 1d, 2d (own random orders: 40, 20 and 100 per candle)",
+   "published": "+0.5% S1i 41.11%, 91.11%, 94.14%; S2 21.00%, 80.95%, 87.81%",
+   "mine": "S1i 41.10%, 91.14%, 94.16%; S2 20.99%, 80.96%, 87.75%",
+   "note": "Largest distance 0.09 points over all outcomes. The sign of \"actual less shuffled\" is the same in 90 of 90."
+  },
+  {
+   "what": "Two-barrier column (rough check only)",
+   "published": "1h +0.5% S1i 50.7%, S2 34.6%; 1d 88.8%, 83.8%",
+   "mine": "49.9%, 34.1%; 88.5%, 83.7% in 12 Gaussian worlds of my own with the same sigma-hat",
+   "note": "Same size. My worlds have no intraday profile, so they need not be equal."
+  },
+  {
+   "what": "Half-spread",
+   "published": "435 days measured, 2.2 bp on the others",
+   "mine": "435 days, mean 0.92 bp; mean over all days 2.01 bp"
+  }
+ ],
+ "differences": [
+  {
+   "what": "No registered number differs beyond the rounding of the files.",
+   "cause": "Same data, same rules, two different programs.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "Ends of the intervals: up to 0.2 points and 0.55 bp.",
+   "cause": "Other random draws and 4,000 instead of 5,000.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "Shuffled shares: up to 0.09 points.",
+   "cause": "Other and fewer random orders.",
+   "moves_a_conclusion": false
+  },
+  {
+   "what": "The yardstick \"about -10 to -15 bp\" for a world without structure (BATCHES_OWNER_SESSION.md) is not general. My worlds with the real size and clustering of the volatility and a random direction for every minute read, over the frames: buy at the open -8.7 to -12.4 bp, 0.25% below -4.9 to -10.7, 0.5% below -2.8 to -11.1 (S1i and S2). In the most used range, 2h to 12h, both windows, it is about -11.4 at the open and -9.0 for the two deeper buys.",
+   "cause": "The yardstick came from one kind of synthetic world. The deeper buys have a milder yardstick, and one world alone scatters by 4 to 6 bp at 2d to 1w.",
+   "moves_a_conclusion": true
+  }
+ ],
+ "answers": [
+  {
+   "question": "1a. Is up first more often than down first in any frame, beyond intervals and the number of frames?",
+   "answer": "No. In S1i and in S2 up first is below 50% of the ordered candles in all 15 frames. The chance of a more favourable \"best frame\" by luck is about 1.0 in S1i and 0.93 to 0.99 in S2. The other direction does stand out. S1i: 5m 47.5%, 15m 48.2%, 1h 48.7%, 4h 48.8% (all below 0.05 after counting 15 frames), 6h to 1d 48.9% to 49.0% (not beyond it), 2d, 3d and 1w 44.6% (-4.3 standard errors, p 0.0002). S2: 5m to 30m 47.9% to 48.6% (p 0.0003 or less), 1h 49.0% (p 0.05), 2h to 1d 49.7% to 49.9% (nothing), 2d to 1w 48.2% to 48.4% (-1.4 to -1.5 standard errors, p about 0.5). So only in 5m to 30m does \"down first\" stand in both windows, by 1.5 to 2.5 points. Those are descriptions of a candle after the fact, not forecasts. A neutral world reads 50.2%, not 50.0%, because +0.5% is a little nearer in logs."
+  },
+  {
+   "question": "1b. Are 2d, 3d and 1w one and the same set of first moves?",
+   "answer": "Yes. All three start at 00:00 UTC on the same days. 3d and 1w have the same first side in 100% of the common starts, 2d and 3d in 99.8%, the 1d candle that starts at 00:00 and 1w in 99.1%. In no single start do two frames name different sides; the rest is still open in the shorter frame. Half of these first moves are over after 43 minutes and 99.1% within the first day. The three rows are one observation, and it belongs to the start hour, not to the length of the candle."
+  },
+  {
+   "question": "1c. Start at 00:00 to 03:00 UTC: distance from 50% and what is left after counting 24 start hours",
+   "answer": "Down first of the ordered 1d candles, my day-block bootstrap with a mean block of 10 days. S1i: 00:00 55.3% (4.2 standard errors from 50%), 01:00 54.5% (3.3), 02:00 56.2% (4.6), 03:00 55.2% (4.0). S2: 51.7% (1.3), 51.7% (1.3), 50.6% (0.5), 50.3% (0.2). p after counting 24 overlapping start hours: S1i 0.0006, 0.025, 0.0002, 0.002; S2 0.98, 0.98, 1.0, 1.0. With blocks of 3 or 30 days the picture is the same (01:00 in S1i then 0.014 or 0.056). The average over all 24 hours is 51.0% in S1i and 50.1% in S2. So S1i is not explained by having 24 hours to look at, also not after doubling for two windows. S2 alone shows nothing. The gap between the windows at 00:00 is 3.6 points, 2.0 standard errors. By year at 00:00: 51.1, 56.2, 58.7, 55.1, 55.6, 51.0, 48.8, 51.3% (2018 to 2025); one year has a standard error of about 2.6 points. The first price after midnight is not out of line: on average 0.3 bp above the close before in S1i and 0.1 bp below in S2, far too little for 5 points."
+  },
+  {
+   "question": "1d. May the sentence \"the first half percent after midnight UTC was more often down\" be written?",
+   "answer": "Not in this short form. This form is correct: \"In 2018 to 2021 the first half percent after 00:00 UTC was down on 55 of 100 days. From 2022 to 2025-12-08 it was 52 of 100, which chance explains.\" The warning that must stand with it: it was noticed after the results were read; it is one start hour of 24; the rows 2d, 3d and 1w are the same observation three times and confirm nothing; it does not show in the second window; the years were used for many questions before. It is a description of the past, no forecast and no rule."
+  },
+  {
+   "question": "2. Is the mean net of a filled buy in any real frame clearly away from a world without structure? What would the owner be wrong to conclude?",
+   "answer": "No frame is clearly away in both windows. The long frames look worse only in S1i: at the open 2d -28.8, 3d -25.9, 1w -31.2 bp against -9 to -10 in my worlds, 1.7 to 2.3 standard errors, p 0.16 to 0.44 after counting 15 frames x 3 buys. In S2 the same frames read -11.8, -10.7 and -7.0, nothing unusual. They are again one set of midnight starts, not three findings. The buys 0.25% and 0.5% below in 2h to 12h lose 1 to 3 bp LESS than my worlds in both windows. Only one of the 45 cells in S2 passes the count (2h, 0.25% below: -8.1 against -9.6 bp, p 0.014; S1i the same direction, 1.8 standard errors). A bounce between bid and ask, which my worlds do not have, can do that. Every cell stays negative. Wrong conclusions: (1) \"The market takes 10 bp from a half-percent buy.\" For the buy at the open up to 12h it is 4 bp of assumed cost, 0.6 to 2 bp of half-spread and about 5 to 6 bp because the price at the end of the fill minute stands below the limit; in 41% to 52% of the fills it was already below it when the order went live. What the market does afterwards is -0.1 to +0.6 bp. (2) \"Buying lower is better\" because -7 is less than -10: about 2 of the 3 bp are the fill minute, the rest is within chance. (3) \"Long candles are worse.\" (4) \"93% reach the target, so it pays\": the few that do not reach it lose more. (5) That this is the result to expect at CEX.IO: the 2 bp on a resting order is a convention."
+  },
+  {
+   "question": "3. How much of the difference between frames is only the candle's length and the size of volatility?",
+   "answer": "Nearly all of it. My worlds with the real volatility and random direction explain 96% to 97% of the spread of the +0.5%, -0.5% and target shares between the 15 frames in S1i and 99.7% in S2. The shuffled minutes explain 94% to 98% and 99.6% to 100%. The two-barrier formula explains only 87% to 92%, because it spreads the day's volatility too evenly; it is up to 16 points too high for +0.5% at 1h and 2h. The difference between the windows is volatility too: 1h +0.5% 34.6% against 20.5%, my worlds 43.9% against 22.7%. What is left is one common shift, not a property of a frame: from 1h on real candles reach +0.5% less often than their own minutes in random order, by up to 10 points in S1i (4h) and 3 points in S2 (10h). The minutes seem to undo each other in part. Whether that is a bounce between bid and ask or a real turning back is not decided here; DX-PD and DX-ST look at it. For 2d to 1w the start hour is mixed in with the length."
+  },
+  {
+   "question": "4. Is a sentence of DX-MD_RESULTS.txt wrong or misleading?",
+   "answer": "No number is wrong. Several sentences mislead an owner who reads them once; see wording_faults. The two that matter most: \"earned -10.4 bp\" without saying that a market without any structure reads about the same, and the three rows 2d, 3d, 1w without saying that they are the same midnight starts."
+  },
+  {
+   "question": "Rule slips and additions of mine",
+   "answer": "(a) While looking up where the ratio 1.070 comes from I printed lines of the published V0.11 file RESULTS_B5.md. Four of them were V0.11 averages for the sealed year (fill rates, their ratio, mean price after a fill). I computed nothing for S3, used none of it, and every input of mine is cut at the close of 2025-12-08 and asserted. (b) For a moment two of my processes ran at once (a table print beside the shuffles). (c) The worlds with random direction and the Gaussian worlds are not registered; I made them only as a yardstick for questions 2 and 3."
+  }
+ ],
+ "wording_faults": [
+  "Lines 1h, 4h, 1d: \"earned -10.4 bp a fill\". It is a loss: \"lost 10.4 bp a fill\". Beside it must stand that a market without drift or structure reads about -9 to -12 bp in this line, because of the assumed costs and the one-minute fill model. Without that it reads as a finding about the market.",
+  "Rows 2d, 3d, 1w: nowhere is it said that they start only at 00:00 UTC, while 2h to 1d average every start hour. \"all phases\" hides it. 53.4%, 53.6% and 53.6% down first look like three confirmations and are one set of first moves.",
+  "The table \"How often\" prints up first and down first without an interval, although this is the comparison a reader makes first, and shows both windows together. Apart it is 55.3% (S1i) against 51.4% (S2) down first at 2d. The table \"The two windows apart\" has no column for down first.",
+  "\"How long\", columns \"within 1h\": 28.1% for 1d and 32.4% for 2d. The first hour cannot depend on the candle's length. The difference is the start hour (after midnight against all hours). The text does not say so. 1h (27.6%) against 2h (28.1%) is only another grid of starts.",
+  "\"From the fill to the target: the time after which ... half of the filled orders are at their target.\" Not true in some rows: 4h at the open says 3.8 h, but only 49.8% ever arrive; 2h at -0.5% says 87 min with 43.5%; 3h at -0.25% says 2.3 h with 47.2%. For a quarter: 30m at -0.25% (18.5%), 10m and 15m at -0.5% (15.3%, 19.0%). It is a Kaplan-Meier estimate of what would happen if the candle did not end. Say that.",
+  "\"Half of the candles are up 0.5% after: 3.2 h.\" They have touched +0.5% by then; many are below it again. \"never\" is explained only further down.",
+  "Candles: 834,890 for 1h and 4,174,552 for 5m are overlapping starts. 1h has 69,576 separate candles, 1d 2,899. The text does not say so next to the numbers; only DX-MD.json does.",
+  "The benchmark paragraph explains the gap between shuffled and barrier, but not the gap between actual and shuffled, which is the one a reader sees (4h: 54.2% against 60.4%). It should say that the shuffle uses the candle's own end, so it is no forecast, and that the gap can come from a bounce between bid and ask.",
+  "\"right 100.00%\" in the table of the candle's own fields is true by construction: these fields only answer when they are certain. It is not a measured quality.",
+  "DX-MD_fills_from_2025_07.csv: the ratio 1.070 was measured on orders at most 10 bp from the price and grew with the distance there (1.062 to 1.087). For buys 25 and 50 bp below and for candles of days it is a guess. A week-long buy at the open that fills in 92.3% instead of 98.7% is hardly right. The file does not say so.",
+  "BATCHES_OWNER_SESSION.md, \"about -10 to -15 bp\": too low as a yardstick for the buys 0.25% and 0.5% below (about -9 in my worlds). Against -10 to -15 the real -7 bp would look like an advantage of 3 to 8 bp; it is 1 to 3."
+ ],
+ "not_checked": [
+  "The intervals of the other 12 frames, of the times and of the calibration table; the shuffled minutes of the other 12 frames; the settings of the other 12 frames and \"order live one minute later\".",
+  "The rule that chooses the block length. I took the printed lengths; for the first side I tried 3, 10, 30 and 100 days and the answers hold.",
+  "The two-barrier formula with its intraday profile, except the rough check; DX-MD_bins.csv; DX-MD_proxy.csv.",
+  "The strata hour of day and weekend; the phases of the frames other than 1d.",
+  "sigma-hat itself (taken from lib) and the raw data against the exchange. Three prices of 2018 to 2025 are not whole cents in the store; I rounded them by about a tenth of a cent, and no number moved.",
+  "Whether 1.070 is right; only its direction. The life of the orders behind it was not looked up.",
+  "Why falls come first a little more often in the short frames. That is for DX-PD, not for this batch.",
+  "S3 and anything after 2025-12-08."
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "passed": true,
+ "decides": false,
+ "proxy_not_validated": [],
+ "b5_3_made_again": true,
+ "may_be_adopted": true,
+ "tables": [
+  "DX-EX_table.csv",
+  "DX-EX_curve.csv"
+ ]
+}
