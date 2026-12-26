@@ -60,6 +60,9 @@ def p_harness():
     check('P7. a planted leak of each kind: a number that is masked in one world and open in another (in a field, a sentence, a line of a log), and a file that only one world has; the comparison of the sizes alone does not see them, the search for them does', not old and {p for _, p, _ in S} == {'.left', '.s#0', '.log<text>.#clock a 9 b |1#0', '.n#'} and N == {'state/new_file.json': [1.]} and u == (S, N), (S, N))
     V = [z(k, core_idx=dict(n=f'{X}a.7' if k == 1. else 'e1ba5d.7')) for k in MK.FACTORS]; V2 = [z(k, core_idx=dict(n=X if k == 1. else 57.25 * k)) for k in MK.FACTORS]; r = [[p for _, p, _ in MK.unlisted(*MK.sides(v), v)[0] if 'core_idx' in p] for v in (V, V2)]
     check('P8. a name on the reviewed list is left out, but not when the number that stands open there follows the size of the account', r == [[], ['.core_idx.n']], r)
+    BK = dict(bal_n=lambda n: dict(orders=dict(o1=dict(bal_n=n))), k=lambda n: dict(usd_carry=dict(k=n)), bal=lambda n: dict(_usd_noown=dict(bal=n)))
+    r = {q: [len([1 for _, p, _ in MK.unlisted(*MK.sides(v), v)[0] if re.search(rf'\.{q}(?:#\d*)?$', p)]) for v in ([z(k, **g(f'{X}aa2a4b{X}' if k == 1. else 'f9d8eedd.7')) for k in MK.FACTORS], [z(k, **g(X if k == 1. else 57.25 * k)) for k in MK.FACTORS])] for q, g in BK.items()}
+    check('P8b. the id of a balance read is on the list under every name the books keep it (an order, the dollars carried over, the dollars with no owner), and an amount under the same names is still found', r == {q: [0, 1] for q in BK}, r)
     def f(*v): w = [z(k, q=u) for k, u in zip(MK.FACTORS, v)]; return [p for _, p, _ in MK.unlisted(*MK.sides(w), w)[0] if p == '.q']
     r = [f(*v) for v in ((X, 12000, 12000), (12000, 12000, X), (X, 12000, 12001), (X, X, 12000), (X, 1200, 1200), (X, 'abc', 'abc'))]
     check('P12. a constant of five digits that is masked by chance in one world (the other two show the same number) passes under any name; one that differs, one that only a single world shows, a shorter one and a word do not', r == [[], []] + [['.q']] * 4, r)
@@ -401,6 +404,17 @@ def c_cut():
 
 
 # ---------------------------------------------------------------- S: the last sweep
+def i_sleeves():
+    """V0.11 integration: 'bid' is a price and also the name of the range buy. What the range buy planned today (flow.day.sl.bid) is dollars, and left the computer as a price
+    whenever it was between a tenth of the price and ten times the price; the pair test saw it only at some hours of the day"""
+    P = scrub(); big = round(PX * .21, 2); q = J(P, 'state/live/state.json', dict(flow=dict(day=dict(d='2027-01-15', sl=dict(bid=big))), a=dict(core=round(PX * 1.1, 2), bid=big), b=dict(bid=[big, 3.], swing=0.), c=dict(lab=str(big), bid=str(big)),
+              n=dict(core=3, bid=2, lab=0), z=dict(sl=dict(bid=0.)), at=dict(core=1800000000.5, bid=1800000000.5), quote=dict(bid=PX - 4.5, ask=PX + 4.5, mid=PX), row=dict(sleeve='bid', bid=PX - 4.5), stop=dict(sl=PX * .97)))
+    check('I1. the dollars of the range buy are masked in a box of the sleeves (its name is sl, or another sleeve stands in it), as a number, a list or a text; a count, nothing and a time stay there',
+          q['flow']['day']['sl']['bid'] == q['a']['bid'] == q['c']['bid'] == X and q['b']['bid'] == [X, X] and q['n'] == dict(core=3, bid=2, lab=0) and q['z']['sl']['bid'] == 0. and q['at']['bid'] == 1800000000.5, q)
+    check('I2. the exchange\'s own prices stay: a quote, the row of an order of the range buy, a stop', q['quote'] == dict(bid=PX - 4.5, ask=PX + 4.5, mid=PX) and q['row']['bid'] == PX - 4.5 and q['stop']['sl'] == PX * .97, q)
+    t = P.file('state/live/state.json', '{"flow": {"day": {"sl": {"bid": %s}}}, "a": {"swing": 0, "bid": %s}, "quote": {"bid": %s, "ask"' % (big, big, PX - 4.5)); check('I3. so in a file that was cut in the middle', str(big) not in t and str(PX - 4.5) in t, t)
+
+
 def s_sweep():
     v = 1828.1653100945; sw = PR.Sweep(PX).add([v, 77285.969613377, .0123456789012, 6.698356015000005]); F = {'6.698356015000005': 1, '1828.1653100945': 1, '1,828.1653100945': 1, '1828.16531009': 1, '1828.1653': 1, '1828.165310094512': 1, '77285.969613377': 1, '77285.9696133771': 1, '0.0123456789012': 1, '0.01234568': 1, '1828.2653100945': 0, '77286.969613377': 0}
     # (6.698356015000005: rounded to ten decimals and then to eight it is another number than rounded to eight at once, so only its full spelling finds it)
@@ -556,6 +570,7 @@ sect('A_ai', a_ai)
 sect('F_files', f_files)
 sect('N_names', n_names)
 sect('C_cut', c_cut)
+sect('I_sleeves', i_sleeves)
 sect('S_sweep', s_sweep)
 sect('O_senders', o_senders)
 sect('L_lines', l_lines)

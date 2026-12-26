@@ -165,7 +165,9 @@ async function waitFor(fn, ms, step) { const t0 = Date.now(); while (Date.now() 
       }
       if (phase === 'live1') {
         // the default capital: the core spends the free dollars on BTC first (the case where V0.09's request was accepted and failed when due)
-        const spent = await waitFor(async () => { const u = await usdFree(); return u != null && u < 30 ? String(u) : null; }, 150000, 2000);
+        // V7 decides once a day, at 00:05 UTC: an account that went live between 00:00 and 00:05 has no target before that (V0.11 integration: the file failed here
+        // when it ran over midnight UTC), so in the first ten minutes of a day the wait runs to 00:10 and then as long as always
+        const day_s = Date.now() / 1000 % 86400, spent = await waitFor(async () => { const u = await usdFree(); return u != null && u < 30 ? String(u) : null; }, 150000 + Math.max(0, 600 - day_s) * 1000, 2000);
         R.usd_before = spent; check('live: the core spent the free dollars on BTC (under 30$ left) before the request', spent != null, await usdFree());
         await page.locator('#harvest').scrollIntoViewIfNeeded();
         // a saved mode is on screen at once (V0.09: the old one came back for 8-13 s)
@@ -465,7 +467,7 @@ try:
             except Exception: pass
             time.sleep(1)
         check('the engine restarted with the account still live', up, logtxt()[-2000:])
-        L1 = drive('live1'); at = L1.get('at')
+        L1 = drive('live1', timeout=300 + max(0, 600 - time.time() % 86400)); at = L1.get('at')          # the wait for V7's decision at 00:05 UTC, see the driver
         G = get('/api/governance'); p_ = next((p for p in G.get('pending') or [] if p.get('kind') == 'harvest_real:main'), None)
         check('server: one waiting request for the harvest, with the time the page showed (two clicks, one clock)', p_ and at and p_.get('at_s') == at, (G, at))
         if p_:

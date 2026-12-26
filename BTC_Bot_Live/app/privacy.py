@@ -58,6 +58,7 @@ MONEY = set('eq equity bal balance balances total hold holds held free qty amoun
 RATIO = set('pct pcts percent bp bps ratio share frac rate rates prob corr sharpe lev leverage hit lift mult scale factor gamma theta alpha beta score points pts pit pctile quantile irr brier skill chance trust stake vol kb mb gb'.split())
 PRICE = set('price prices px'.split())
 LEVEL = set('bid ask mid avg open high low close stop entry level limit tp sl hi lo vwap top bottom anchor arr mid0 mid1 bo bh bl bc ao ah al ac e1 e2 e3 t1 t2 t3 q5 q10 q25 q50 q75 q90 q95'.split())          # a price, or a sleeve's name ('bid'): only a number near the price is a price
+SLEEVES = set('core swing lab harvest manual'.split())                                                                 # beside one of them, or in a box 'sl' (each sleeve's own), 'bid' is the range buy and not a price
 FRAC = set('target targets exposure dial weight weights maker taker fm ft slip'.split())                                  # a part of the account: stays while it is not above 1, or a whole percent
 OPEN_N = set('core_band min_buffer daycap_sell_x gone_reads tg_queue_max view_workers keep research_duty slice tool_rounds ask_max_tokens review_max_tokens sd_floor_rel'.split())          # settings whose names hold no word of the lists above and that are a share, a factor or a count
 SET_END = set('s ms sec secs seconds min mins minutes h hours d days fills lots calls reads rounds n cnt count x k z pct bp bps'.split())          # the unit of a setting stands at the end of its name: 'state_gen_hold_min' is minutes, 'core_band_min_usd' is dollars
@@ -580,7 +581,7 @@ class Privacy:
     def acct_walk(self, x, key='', money=False, amts=None, paper=None):
         """a JSON value of an account's file. paper: where in it the boxes of the paper accounts stand (PAPER_AT), relative to x"""
         if isinstance(x, dict):
-            here = paper and '' in paper; o = {}; stop = 'dd' in x                                                                 # a loss stop's box: its limit is dollars beside the fall in dollars, not a price
+            here = paper and '' in paper; o = {}; own = key == 'sl' or not SLEEVES.isdisjoint(x); stop = 'dd' in x                                                                 # a loss stop's box: its limit is dollars beside the fall in dollars, not a price
             for k, v in x.items():
                 n = str(k); box = isinstance(v, (dict, list, tuple)); q = None
                 if paper and box:
@@ -588,7 +589,7 @@ class Privacy:
                     q = [y[len(n) + 1:] for y in paper if y == n or y.startswith(n + '.')] or None
                 if IDS.match(n) and v not in (None, '', False, True) and not box and not self._named(n, v): o[n] = MASK; continue
                 if box and n in STAGES: o[n] = self.walk(v, False, n, amts); continue
-                o[self._free(o, self._ids(self.secrets_(n)))] = self.acct_walk(v, 'limit_usd' if stop and n == 'limit' else n, money or box and kind(n) == 'amount', amts, q)
+                o[self._free(o, self._ids(self.secrets_(n)))] = self.acct_walk(v, 'core' if own and n == 'bid' else 'limit_usd' if stop and n == 'limit' else n, money or box and kind(n) == 'amount', amts, q)
             return o
         if isinstance(x, (list, tuple)):
             row = lambda v: isinstance(v, dict) and any(isinstance(v.get(k), str) and PAPER.match(v[k]) for k in ('key', 'k', 'name', 'acct_key'))
@@ -621,7 +622,7 @@ class Privacy:
         last = ['']
         def one(m):
             if m.group(1) is not None:
-                if m.group(2): last[0] = m.group(1); return '"' + self._ids(self.secrets_(m.group(1))) + '"' + m.group(2)
+                if m.group(2): last[0] = 'core' if m.group(1) == 'bid' and (last[0] == 'sl' or last[0] in SLEEVES) else m.group(1); return '"' + self._ids(self.secrets_(m.group(1))) + '"' + m.group(2)
                 v = self.acct_walk({last[0]: m.group(1)}, '', False, amts); return json.dumps(next(iter(v.values())), ensure_ascii=False)
             v = _int(m.group(0))
             if v is None or self._keep(last[0], v, True): return m.group(0)
