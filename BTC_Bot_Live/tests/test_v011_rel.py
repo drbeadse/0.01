@@ -112,6 +112,10 @@ def conf_backup():
     with zipfile.ZipFile(z, 'w') as q: q.writestr('state/run.json', '{}'); q.writestr('config.json', '{"live": {"x_rel": 5},,}'); q.writestr('backup_manifest.json', json.dumps(dict(bot=TL.BOT, kind='backup', version='0.11', include_keys=True)))
     wr(f'{d}/config.json', json.dumps(c)); CFL.load(f'{d}/config.json', f'{d}/{CFL.KEEP}'); had = os.path.exists(f'{d}/{CFL.KEEP}'); os.makedirs(f'{d}/restore', exist_ok=True); wr(f'{d}/restore/pending.zip', z.getvalue()); r = TL.apply_pending_restore(d, 'x', lambda *a: None); e = try_(lambda: CFL.load(f'{d}/config.json', f'{d}/{CFL.KEEP}'))
     check('C21. a restore brings another config.json: the copy of this folder\'s settings goes, so a mistake in the restored file never means "the settings read last" of another life', had and r and r.get('ok') and not os.path.exists(f'{d}/{CFL.KEEP}') and e == 'raised JSONDecodeError', (had, r, e))
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, 'w') as q: q.writestr('state/run.json', '{}'); q.writestr('config.json', '{"live": {"x_rel": 5}, "ops": {"heartbeat_url": ""}}'); q.writestr('backup_manifest.json', json.dumps(dict(bot=TL.BOT, kind='backup', version='0.11', include_keys=False)))
+    wr(f'{d}/config.json', json.dumps(c)); CFL.load(f'{d}/config.json', f'{d}/{CFL.KEEP}'); wr(f'{d}/config.json', json.dumps(c)[:-1] + ',,}'); wr(f'{d}/restore/pending.zip', z.getvalue()); r = TL.apply_pending_restore(d, 'x', lambda *a: None); n = json.loads(rd(f'{d}/config.json'))
+    check('C24. a restore from a backup without keys keeps the Telegram of this computer also when its config.json has a mistake in it (it was lost without a word)', r and r.get('ok') and n['live']['x_rel'] == 5 and n.get('telegram_token') == tok and n.get('telegram_chat_id') == '777' and n['ops']['heartbeat_url'].endswith('/hb'), (r, sorted(n)))
 
 
 def conf_guardian():
@@ -251,7 +255,7 @@ def up_paths():
         check('U17. the copy of the settings read last goes with its config.json (a file with a mistake was read from the defaults of the new folder, or not at all), and the guardian\'s files of the other folder do not come along', k5 == '{"owner": 1}' and not k6 and g5 == [], (k5, k6, g5))
         check('U5. after the rollback the new folder continues the old one by itself, with everything', bool(b and b.get('ok')) and os.path.exists(f'{new}/state/live/state.json') and os.path.exists(f'{o}/MOVED_TO.txt'), b)
         wr(f'{new}/MOVED_TO.txt', 'an older move'); wr(f'{new}/config.json', '{"port": 3, "x": "D:\\Backup"}'); wr(f'{new}/state/guardian.lock', '88'); mb = UPG.move_back(new, lambda *x: None, stop=lambda *x: None)
-        check('U18. the state given back to V0.10 from the page: no lock that keeps its guardian out, and a config.json it can read', mb.get('ok') and not os.path.exists(f'{o}/state/guardian.lock') and json.loads(rd(f'{o}/config.json'))['port'] == 3 and rd(f'{o}/{UPG.GOOD}') == '{"owner": 1}', (mb, try_(lambda: rd(f'{o}/config.json'))))
+        check('U18. the state given back to V0.10 from the page: no lock that keeps its guardian out, a config.json it can read, and no copy of the settings that V0.10 would never refresh', mb.get('ok') and not os.path.exists(f'{o}/state/guardian.lock') and json.loads(rd(f'{o}/config.json'))['port'] == 3 and not os.path.exists(f'{o}/{UPG.GOOD}') and not os.path.exists(f'{new}/{UPG.GOOD}'), (mb, try_(lambda: rd(f'{o}/config.json'))))
         wr(f'{new}/app/engine.py', "PKG='BTC_Bot_Live_v0.11.zip'\n"); wr(f'{new}/MOVED_TO.txt', 'x'); d = UPG.auto_continue(new, lambda *x: None, stop=lambda *x: None)
         check('U6. a folder that had given its state away and gets it back is no "moved" folder any more', bool(d and d.get('ok')) and not os.path.exists(f'{new}/MOVED_TO.txt'), d)
     finally: UPG.find_installs = c0
@@ -319,6 +323,8 @@ def up_cut():
     try: rc2 = UPG.upgrade_in_place(n12, o, yes=True, out=q)
     finally: UPG.time = time
     check('U22. when the previous program cannot be put back whole at once (a file held open), the window says so, and the next UPGRADE.cmd does it (it said "put back" and left half of it)', rc == 5 and s1 == 'moving' and 'עוד לא הוחזרה' in M[-1] and rc2 == 0 and UPG.version_of(o) == '0.12' and not os.path.exists(f'{o}/app/half.py'), (rc, s1, M[-2:], rc2))
+    o = fake_install(root, 'asked', '0.10'); ran(o); cut(o, 2); wr(f'{o}/state/guardian.lock', '77'); wr(f'{o}/state/guardian.stop', 'upgrade: guardian 5'); rb = UPG.rollback(o, yes=True, out=q, stop=q)
+    check('U29. ROLLBACK.cmd after an upgrade that was cut: a request to end that a new guardian left does not stay (the guardian of 0.10 would end at every start), and the guardian that runs keeps its lock', rb == 0 and UPG.version_of(o) == '0.10' and not os.path.exists(f'{o}/state/guardian.stop') and rd(f'{o}/state/guardian.lock') == '77', (rb, os.listdir(f'{o}/state')))
     o = fake_install(root, 'open', '0.10'); ran(o); had = sorted(os.path.join(r_, x)[len(o):] for r_, _, f_ in os.walk(o) for x in f_ if '/upgrades' not in r_); M = []
     def busy(a, b, *k):          # (Windows refuses to rename a folder with an open file in it; shutil.move then copies it and deletes until it reaches that file)
         if str(a).rstrip('/').endswith('/app'): raise PermissionError(13, 'open')
@@ -345,7 +351,7 @@ def up_cut():
     M = []; rb = UPG.rollback(o, yes=True, out=M.append, stop=q); check('U28. ROLLBACK.cmd in a folder whose state has moved away says where it is and changes nothing (it reported success on a folder without a state)', rb == 2 and UPG.MOVED_NOTE in M[-1], (rb, M))
     o = fake_install(root, 'bad', '0.10'); UPG.upgrade_in_place(new, o, yes=True, out=q); own = '{"port": 5, "x": 1,,}'; wr(f'{o}/config.json', own); wr(f'{o}/{UPG.GOOD}', '{"port": 4}'); wr(f'{o}/state/guardian.lock', '77'); os.utime(f'{o}/state/guardian.lock', (time.time() - 500,) * 2); M = []; rb = UPG.rollback(o, yes=True, out=M.append, stop=q)
     kept = [x for x in os.listdir(f'{o}/upgrades') if x.startswith('config_before_rollback_')]
-    check('U23. ROLLBACK.cmd while config.json has a mistake in it: V0.10, which ends with an error on it again and again, gets the settings the bot ran on; the owner\'s file is kept and named', rb == 0 and json.loads(rd(f'{o}/config.json')) == {'port': 4} and len(kept) == 1 and rd(f'{o}/upgrades/{kept[0]}') == own and any(kept[0] in x for x in M), (rb, rd(f'{o}/config.json'), kept, M))
+    check('U23. ROLLBACK.cmd while config.json has a mistake in it: V0.10, which ends with an error on it again and again, gets the settings the bot ran on; the owner\'s file is kept and named, and the copy of the settings goes (V0.10 does not refresh it)', rb == 0 and json.loads(rd(f'{o}/config.json')) == {'port': 4} and not os.path.exists(f'{o}/{UPG.GOOD}') and len(kept) == 1 and rd(f'{o}/upgrades/{kept[0]}') == own and any(kept[0] in x for x in M), (rb, rd(f'{o}/config.json'), kept, M))
     o = fake_install(root, 'st', '0.10'); wr(f'{o}/state/guardian.lock', '77'); wr(f'{o}/state/guardian.stop', 'upgrade x'); UPG.upgrade_in_place(new, o, yes=True, out=q); os.utime(f'{o}/state/guardian.lock', (time.time() - 500,) * 2); rb = UPG.rollback(o, yes=True, with_state=True, out=q, stop=q); g = [x for x in os.listdir(f'{o}/state') if x.startswith('guardian.')]
     check('U24. the same with the state of before the upgrade: the lock in the backup is unpacked with the time of now, and does not stay', rb == 0 and g == [] and os.path.exists(f'{o}/state/live/state.json'), (rb, g))
 

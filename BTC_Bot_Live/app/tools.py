@@ -281,6 +281,9 @@ def apply_pending_restore(home, version, log=print):
     z = zipfile.ZipFile(io.BytesIO(data)); names = [n for n in z.namelist() if n != 'backup_manifest.json' and not n.startswith('cleaned/')]
     old_conf = {}
     try: old_conf = json.load(open(os.path.join(home, 'config.json'), encoding='utf-8'))
+    except ValueError:          # V0.11 (release check): a mistake in it: the settings the bot ran on, so a restore without keys keeps this computer's Telegram
+        try: import confload as CFL_; old_conf = CFL_.load(os.path.join(home, 'config.json'), os.path.join(home, CFL_.KEEP), write=False)[0]
+        except Exception: pass
     except Exception: pass
     at_ = ATOMIC_STATE and (old_conf.get('backup') or {}).get('atomic_state', True) is not False if isinstance(old_conf, dict) else ATOMIC_STATE      # V0.11 (S0-17)
     tops = set()

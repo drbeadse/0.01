@@ -598,6 +598,7 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
         if _safe_up(root) and not cut_:
             if stop_guardian(root, GUARD_WAIT_UP_S, out) is False: out('  השומר (guardian) עדיין רץ. החזרה ממשיכה; הפעל את המחשב מחדש אחריה, כדי שהשומר של הגרסה הקודמת יעלה.')
             conf_plain(root, r.get('from'), out)
+            if vkey(r.get('from') or '0') < vkey('0.11'): _good_drop(root)          # (V0.10 does not refresh it: months later it would stand for settings the owner changed since)
         if _safe_up(root): guardian_clean(root, lock=False)
         # F4 fix round (FB-18): --with-state prepares the state from before the upgrade FIRST, in a folder of its own with real money already
         # off, and turns real money off in the current state too, before anything moves: a failure (a full disk: the old state needs its own
@@ -1363,7 +1364,7 @@ def move_back(home, log=print, stop=None):
         back = [d for d in info.get('moved') or [] if (os.path.join(home, d), os.path.join(src, d)) in steps]
         if _safe_up(src):
             guardian_clean(src)
-            if 'config.json' in back: _good_go(home, src)
+            if 'config.json' in back: _good_go(home, src) if vkey(version_of(src) or '0') >= vkey('0.11') else (_good_drop(home), _good_drop(src))
         _tx_end(home)
     else:
         for d in info.get('moved') or []:
