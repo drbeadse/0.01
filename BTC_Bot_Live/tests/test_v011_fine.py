@@ -622,6 +622,16 @@ def b_wait():
         O[how] = dict(had=had, q=q, part=part, sold=filled(hsells(x, n0)), left=len(b2._hv()['real']['lots']), buys=len(hbuys(x, n0)), diff=round(b2._books_btc() - x.btc, 8), gave=[e['text'][:90] for e in b2.st['events'][n1:] if 'לא המשיכה' in e['text']])
     L, V = O['lived'], O['older']; tol = 3e-8
     check('B1. all four lots end sold, each once, after a start on books that miss the last of them, as in the process that lived; nothing is bought and nobody is asked to sell by hand', V['had'] == 3 and 0 < V['part'] < V['q'] - tol and L['left'] == V['left'] == 0 and abs(L['sold'] - V['sold']) <= tol and V['sold'] <= V['q'] + tol and L['buys'] == V['buys'] == 0 and abs(V['diff']) <= tol and not V['gave'], O)
+    # the list of finished orders is answered only a minute and a half after the start: the lot comes into the books in a step of the running bot, beside its own sell that rests at the exchange
+    LB, sim, x, b, pl, old, n0, q = world(); part = filled(hsells(x, n0)); o0 = x.orders; T0 = sim.t; late_ = []
+
+    def orders(account, archived=False, **k):
+        if archived and sim.t < T0 + 90.: late_.append(sim.t); raise x.CX.CexError('get_my_orders: timeout', action='get_my_orders', retry=True)
+        return o0(account, archived=archived, **k)
+    x.orders = orders; b2 = _jback(b, sim, x, LB, old); had = len(b2._hv()['real']['lots']); most = 0; twice = 0
+    for i in range(270):
+        run(b2, sim, 1, 10., pl); lots = b2._hv()['real']['lots']; most = max(most, len(lots)); live = [o for o in hsells(x, 0) if o['status'] in ('NEW', 'PARTIALLY_FILLED')]; twice = max(twice, len(live) - max(len(lots), 1))
+    check('B1c. ...also when the exchange lists the last buy only a minute and a half after the start: the lot is linked to its own sell in the step that finds it, and is sold once', late_ and had == 3 and most == 4 and not b2._hv()['real']['lots'] and filled(hsells(x, n0)) <= q + tol and abs(b2._books_btc() - x.btc) <= tol and twice <= 0, (len(late_), had, most, len(b2._hv()['real']['lots']), filled(hsells(x, n0)), q, round(b2._books_btc() - x.btc, 8), twice))
     # an order of the bot that the books do not have and that the exchange shows for ever: it answers every cancel, and the order stays
     LB, sim, x, b, pl, n0, C = c_world(press=False); old = _jbooks(b); cid = f'blha{int(sim.t)}000099'; x._receive(sim.t, dict(cid=cid, side='SELL', otype='Limit', qty=.00123, price=52000., tif='GTC', exp=None, extra={}, stamp=sim.t)); assert x.by_cid[cid][0]['status'] == 'NEW' and b.hv_sell_all('מכור')['ok']
     x.btc -= .004; c0 = x.cancel; x.cancel = lambda c, oid=None: {} if c == cid else c0(c, oid); b2 = _jback(b, sim, x, LB, old); T0 = sim.t; n1 = len(x.orders_); at = None; hold = float(b2.safe('stale_hold_s', 900)); seen = []
@@ -630,11 +640,11 @@ def b_wait():
         if told_ and at is None: at = round((sim.t - T0) / 60., 1); seen = [(round((o['t'] - T0) / 60., 1), o['price'], o['status']) for o in hsells(x, n1) if o['price'] < 51000.]          # (the lots rest at their targets, 5% up)
     check('B2. an order of the bot that rests at the exchange for ever and is in no book: nothing is sold while it waits, and he is told to sell by hand half an hour after the start, once: not after ten minutes, and not at the end of the time in which such orders are left alone', x.by_cid[cid][0]['status'] == 'NEW' and at is not None and 29.5 <= at <= 31.5 and hold + 120 < 1700 and not seen and len(told_) == 1 and filled(hsells(x, n1)) == 0, (at, hold, seen, len(told_), [(round((o['t'] - T0) / 60., 1), o['status'], o['qty']) for o in hsells(x, n1)][:6]))
     # the bitcoin really is missing, and no order of the bot rests: the time in which such orders are left alone, and two minutes
-    LB, sim, x, b, pl, old, n0, q = world(); [x.cancel(o['cid']) for o in hsells(x, 0) if o['status'] in ('NEW', 'PARTIALLY_FILLED')]; x.btc -= q; b2 = _jback(b, sim, x, LB, old, safety=dict(hv_real=True, stale_hold_s=720)); T0 = sim.t; n1 = len(x.orders_); at = None
+    LB, sim, x, b, pl, old, n0, q = world(); [x.cancel(o['cid']) for o in hsells(x, 0) if o['status'] in ('NEW', 'PARTIALLY_FILLED')]; x.btc -= q; b2 = _jback(b, sim, x, LB, old, safety=dict(hv_real=True, stale_hold_s=1200)); T0 = sim.t; n1 = len(x.orders_); at = None
     for i in range(60):
         run(b2, sim, 1, 30., pl)
         if at is None and any('לא המשיכה' in e['text'] for e in b2.st['events']): at = round((sim.t - T0) / 60., 1)
-    check('B3. bitcoin that is missing with no such order: he is told when stale_hold_s and two minutes have passed (the time is read from the setting: 720 seconds here), and nothing is sold', at is not None and 13.5 <= at <= 15.5 and filled(hsells(x, n1)) == 0, (at, filled(hsells(x, n1)), [e['text'][:100] for e in b2.st['events'] if 'מנות' in e['text']][-3:]))
+    check('B3. bitcoin that is missing with no such order: he is told when stale_hold_s and two minutes have passed (the time is read from the setting: 1200 seconds here, later than the ten minutes that begin after the first five), and nothing is sold', at is not None and 21.5 <= at <= 23.5 and filled(hsells(x, n1)) == 0, (at, filled(hsells(x, n1)), [e['text'][:100] for e in b2.st['events'] if 'מנות' in e['text']][-3:]))
     # the switch of these replays off: the ten minutes of before, and a lot that was just found is not linked to its order here
     LB, sim, x, b, pl, old, n0, q = world(); [x.cancel(o['cid']) for o in hsells(x, 0) if o['status'] in ('NEW', 'PARTIALLY_FILLED')]; x.btc -= q; b2 = _jback(b, sim, x, LB, old, safety=dict(hv_real=True, module_moves=False, own_fill_book=False)); T0 = sim.t; at = None
     for i in range(60):
@@ -676,6 +686,10 @@ def c_chase():
     for seed, late, dt in ((4, 20., 10.), (4, 20., 60.), (2, 45., 10.), (4, 120., 10.), (1, 400., 10.), (4, 400., 60.)):
         LB, sim, x, b, pl, n0, C = c_world(seed=seed); core = b.st['core']['btc']; sim.shift(-100); x.p_late = 1.; x.late_max_s = late; x.rng = random.Random(seed + 1); run(b, sim, int(1500 / dt), dt, pl); O[seed, late, dt] = (filled(hsells(x, n0)), left(b), diff(b, x), round(b.st['core']['btc'] - core, 6), round(.006 - filled(hsells(x, n0)), 6))
     check('C2. a fill that shows late, 20 seconds to 7 minutes after the cancel: nothing is sold twice, the books end as the exchange, and the core\'s books are not cut meanwhile (only what is under the exchange\'s minimum goes to it)', all(v[0] <= .006 + tol and not v[1] and abs(v[2]) <= tol and abs(v[3] - v[4]) <= 2e-6 for v in O.values()), O)
+    O = {}
+    for seed, late, dt in ((4, 20., 10.), (2, 45., 10.), (4, 120., 10.), (4, 400., 60.)):          # (the exchange's list of ended orders, the other way to such a fill, is not read here)
+        LB, sim, x, b, pl, n0, C = c_world(seed=seed); b.cfg['adopt_external'] = False; core = b.st['core']['btc']; sim.shift(-100); x.p_late = 1.; x.late_max_s = late; x.rng = random.Random(seed + 1); run(b, sim, int(1500 / dt), dt, pl); O[seed, late, dt] = (filled(hsells(x, n0)), left(b), diff(b, x), round(b.st['core']['btc'] - core, 6), round(.006 - filled(hsells(x, n0)), 6))
+    check('C2b. ...also when only the record of the order itself can tell it (adopt_external off)', all(v[0] <= .006 + tol and not v[1] and abs(v[2]) <= tol and abs(v[3] - v[4]) <= 2e-6 for v in O.values()), O)
     # the exchange does not answer the cancel: it never came, or it did and only the answer is lost
     Q = {}
     for how in ('never came', 'came'):

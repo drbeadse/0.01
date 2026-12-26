@@ -64,6 +64,24 @@ def b_false():
     check('B10. ...also when the last of them fills in two halves and the second half comes right after the balance was read: the orders that are read again hold a sale that this balance does not, so the balance is read again after them', all(not r['stop'] and 'balance' not in r['warn'] and not r['pushed'] and r['left'] < 2e-8 and r['gap'] == 0. and len(r['steps']) == 3 for r in H.values()), {k: slim(v) for k, v in H.items()})
 
 
+def b_unbooked():
+    """a resting sale fills, and writing it into the books fails for a while (a full disk): the bitcoin is not missing, its sale is known and waits for the books"""
+    R = {}
+    for halt in ('stop', 'warn'):
+        for half in (False, True):
+            LB, sim, x, b = lone(dict(core=.05, lab=.2), halt=halt); b._new_chase('core', 'sell', .05, urgent=False)
+            for _ in range(3): SC.step(b, sim)
+            o = next(o for o in x.orders_ if o['side'] == 'SELL'); u = b._update0; n = [0]
+
+            def broken(rec, a):
+                if rec.get('cid') == o['cid'] and n[0] < 9: n[0] += 1; raise OSError('No space left on device')
+                return u(rec, a)
+            b._update0 = broken; x._fill(o, round(o['qty'] / 2, 8) if half else o['qty'], o['price']); d = []
+            for _ in range(20): SC.step(b, sim); d.append(gap(b, x))
+            R[halt, half] = (n[0], min(d), halts(b), 'balance' in (b.st.get('warnings') or {}), len([1 for _, t in b.told if MIS in t]), d[-1])
+    check('B12b. a sale that filled and could not be written into the books for nine tries: the difference is that sale, so nothing stops and nothing is warned of, and the books are right once it is written', all(v[0] == 9 and v[1] < -.02 and not v[2] and not v[3] and not v[4] and v[5] == 0. for v in R.values()), R)
+
+
 def loss(pieces, on=True, halt='stop', fail=None, points=None, every=1, steps=60, tol=None, exit_=False):
     """.1 BTC leaves the exchange without the bot (in `pieces`, one every `every` steps). fail(x, b, i): what the exchange does not answer. Returns the steps from the first piece to the stop (None: no stop)"""
     LB, sim, x, b = lone(dict(core=.3, lab=.2), halt=halt, safety=dict(balance_confirm=on)); b.st['flows_seen'] = True
@@ -106,9 +124,15 @@ def b_silent():
     r = loss(1, True, fail=orders_off); off = loss(1, False)['at']
     check('B6. the confirmation gets no answer: it is asked again at every step and the stop comes five minutes after the first difference, as it would have without it (a real loss is never kept quiet)', r['at'] and 300 <= r['at'][2] <= 320 and r['x'].__dict__.get('_cut') and r['b'].venue._n > 20 and off[2] <= 30, (r['at'], off, getattr(r['b'].venue, '_n', None)))
     # the points of the key: with fewer than the exits' own share left the two reads wait; an exit of the same minute goes out before them
-    def poor(x, b, i): x.points = min(x.points, 34.); x.pt_t = b.clock() + 10.
-    r = loss(1, True, fail=poor, points=34.); b, x = r['b'], r['x']
+    asked = []; import inspect
+    def poor(x, b, i):
+        x.points = min(x.points, 34.); x.pt_t = b.clock() + 10.
+        if b.venue.__dict__.get('_seen'): return
+        f = b.venue.open_orders; b.venue._seen = True          # (which reads of the open orders are the confirmation's, and when)
+        b.venue.open_orders = lambda *a, **k: (asked.append(b.clock()) if any(z.function == '_bal_confirm' for z in inspect.stack()[1:4]) else None, f(*a, **k))[1]
+    r = loss(1, True, fail=poor, points=34.); b, x = r['b'], r['x']; end = r['sim'].t; asked1 = list(asked)
     check('B7. with only the points left that are kept for exits (param.send.exit_points) the confirmation waits; the stop still comes five minutes after the first difference', r['at'] and 300 <= r['at'][2] <= 330, (r['at'], x.points))
+    check('B7b. ...and it asks the exchange for nothing before that', r['at'] and all(end - t < 30. for t in asked1), (r['at'], [round(end - t) for t in asked1]))
     LB, sim, x, b = lone(dict(core=.3, lab=.2)); [SC.step(b, sim) for _ in range(4)]; x.points = 34.; x.pt_t = sim.t; x.btc -= .1; out = []
     b._new_chase('lab', 'sell', .1, urgent=True)
     for i in range(6): poor(x, b, i); SC.step(b, sim); out.append((round(sum(o['true'] for o in x.orders_ if o['side'] == 'SELL'), 8), halts(b), b._streak))
@@ -489,12 +513,13 @@ def g_numbers():
 
 def g_words():
     with Clock() as c:
-        out = {}
+        out = {}; lim = {}
         for kind, rt in KINDS_G.items():
             E, b, A, P, row, click, pend = world_g(); done, back = quiet(E)
             try:
-                P(3.); other(E, kind); a = kind in pend(); r = E.env_route_set(dict(route=rt, acct='main', revoke=True)); b_ = kind in pend(); c.adv(25.); E.gov_tick(); out[kind] = (a, b_, bool(done), A(rt).get('state'))
+                P(3.); other(E, kind); a = kind in pend(); r = E.env_route_set(dict(route=rt, acct='main', revoke=True)); b_ = kind in pend(); lim[kind] = tuple(E.gov_route_limits(rt, dict(asked=time.time() + z, args=dict(route_limits=dict(delta_lots=1.)))) for z in (-60., 60.)); c.adv(25.); E.gov_tick(); out[kind] = (a, b_, bool(done), A(rt).get('state'))
             finally: back()
+        check('G7b. ...and a request that is still there brings back nothing: asked before the approval was ended it has no limits to bring (False), asked after it its own', all(v == (False, dict(delta_lots=1.)) for v in lim.values()), lim)
         check('G7. the owner ends the approval of a route on the page while a request of another kind that carries it waits: that request is cancelled too, or a day later it would bring back what he ended', all(v == (True, False, False, 'revoked') for v in out.values()), out)
         # the page shows the numbers before the click
         E, b, A, P, row, click, pend = world_g(); P(3.); s = E.control_view()['state'] if hasattr(E, 'control_view') else {}; t = {k: str((s.get(k) or {}).get('route_he')) for k in ('one_real', 'ai_authority')}
@@ -755,6 +780,7 @@ sect('B1_false', b_false)
 sect('B3_real', b_real)
 sect('B6_silent', b_silent)
 sect('B12_wait', b_wait)
+sect('B12b_unbooked', b_unbooked)
 sect('B9_random', b_random)
 sect('B14_late', b_late)
 sect('B19_late_loss', b_late_loss)

@@ -226,14 +226,16 @@ def f_others():
             x.btc += .01
             if what == 'swing': b.cfg['sleeves']['swing'] = True; b.st['swing'].update(state='holding', lot=.01, entry=m, sl=m * .9, tp=m * 1.03, until=sim.t + 7 * 86400)
             else: b.cfg['sleeves']['bid'] = True; b.st['bid'].update(state='holding', lot=.01, entry=m, exit_at=sim.t - 1)
-        b.save(); t0 = sim.t; SC.step(b, sim, plan=P)
+        b.save(); k = 0
+        while len(x.orders_) == n0 and k < 60: t0 = sim.t; SC.step(b, sim, plan=P); k += 1          # (BTC that the books lack right after a start holds the first sale back for a moment: live.safety.own_fill_book)
         for o in x.orders_[n0:]: x.hide[o['cid']] = t0 + hid
         for _ in range(int(hid // 10) + 90): SC.step(b, sim, plan=P)
         L = [o for o in x.orders_[n0:] if o['side'] == side and o['cid'].startswith(pre) and o['type'] == 'Limit']; live = [o for o in L if o['status'] == 'NEW']; used = sum(o['qty'] for o in live)
-        return dict(live=len(live), sent=len(L), qty=round(used, 8), gap=gap(b, x))
+        return dict(live=len(live), sent=len(L), qty=round(used, 8), gap=gap(b, x), hidden=len(x.hide), found=len(ev(b, 'שנמצאה פתוחה בבורסה היא שוב')))
     R = {w: go(w) for w in ('hv_buy', 'swing', 'bid')}; N = {w: go(w, 1200., .02) for w in ('hv_buy', 'swing', 'bid')}
     check('F4. the same for the harvest\'s next buy, the swing\'s target and the range buy\'s sale: the order found open after five minutes is the sleeve\'s again, and only one of each rests', all(v['live'] == 1 and v['gap'] == 0. for v in R.values()) and R['swing']['qty'] == R['bid']['qty'] == .01, R)
     check('F6. ...and after twenty minutes, when a newer one had gone out: one of each rests in the end, and the newer one went out once', all(v['live'] == 1 and v['gap'] == 0. and v['sent'] <= 2 for v in N.values()) and N['swing']['qty'] == N['bid']['qty'] == .01, N)
+    check('F6b. ...and in each of them the order was hidden and found (the cases above are what they say)', all(v['hidden'] == 1 for v in [*R.values(), *N.values()]) and all(v['found'] == 1 for v in N.values()), (R, N))
 
 
 # ================================================================ B. an exit the exchange does not fill: one rule for every sleeve (issues 3, 11, 12, 13)
@@ -686,17 +688,20 @@ def o_part():
 
 def o_buy():
     """a buy of the core that filled in part while the bot was off, and the owner took a little BTC out: it looks as if it were not there. Today V7 says 0%"""
-    def go(wd, tp=True, minutes=60.):
+    def go(wd, tp=True, minutes=60., sell_all=None):
         cf = dict(sleeves=dict(NONE_, core=True), chase_max_hours=.1, chase_minutes=5); LB, sim, x, b = lone('core', btc=.02, manual=.05, usd=1500., cfg=cf); m = sim.mid(); P = lambda w, d: dict(harvest=dict(SC.HV_PLAN), twin=SC.twin(w, d, sim)); SC.ladder(b, sim, budget=500., lots=[(.004, m * .99, m * 1.05)] if tp else []); x.btc += .004 if tp else 0.; b.save()
         for _ in range(8): SC.step(b, sim, plan=P(1., 'd2'))
         s = next(o for o in reversed(x.orders_) if o['side'] == 'BUY' and o['status'] == 'NEW' and o['cid'].startswith('blco')); c0 = b.st['core']['btc']; b.save(); sim.advance(2 * 86400.); x._fill(s, round(s['qty'] * .5, 8), s['price']); s['status'] = 'EXPIRED'
-        x.btc -= wd; b2 = SC.bot(LB, sim, x, home=b.home, cfg=cf, safety=dict(kill_switch=False)); t0 = sim.t; done = None; k = 0; sold = lambda: total([o for o in x.orders_ if o['side'] == 'SELL' and o['cid'].startswith('blco')])
+        x.btc -= wd; b2 = SC.bot(LB, sim, x, home=b.home, cfg=cf, safety=dict(kill_switch=False)); t0 = sim.t; done = None; k = 0; was = None; sold = lambda: total([o for o in x.orders_ if o['side'] == 'SELL' and o['cid'].startswith('blco')])
         while sim.t - t0 < minutes * 60.:
+            if sell_all is not None and was is None and sim.t - t0 >= sell_all: was = (len(b2.st.get('fill_wait') or {}), b2.liquidate('מכור הכול').get('ok'), len(b2.st.get('fill_wait') or {}))
             SC.step(b2, sim, dt=10. if k < 60 else 30., plan=P(0., 'd4')); k += 1
             if done is None and sold() >= c0 - 1e-7: done = round(sim.t - t0)
-        return dict(done=done, core=round(b2.st['core']['btc'], 8), all=round(sold() - c0 - s['true'], 8), gap=round(gap(b2, x) + wd, 8), manual=b2.st['manual']['lot'], wait=len(b2.st.get('fill_wait') or {}))
+        return dict(done=done, core=round(b2.st['core']['btc'], 8), all=round(sold() - c0 - s['true'], 8), gap=round(gap(b2, x) + wd, 8), manual=b2.st['manual']['lot'], wait=len(b2.st.get('fill_wait') or {}), was=was, btc=round(x.btc, 8), books=round(b2._books_btc(), 8), said=[t for t in ev(b2, 'נרשם עכשיו')])
     R = {w: go(*w) for w in ((0., True), (.0005, True), (.002, True), (.0005, False))}
     check('O12. what the core holds in the books leaves in the time it needs without the withdrawal; the BTC of the buy leaves after its booking; nothing else is sold and the books are the exchange\'s; until this fix the core sold nothing', all(v['done'] is not None and v['done'] <= R[0., True]['done'] + 60 and v['core'] == 0. and v['all'] == 0. and v['gap'] == 0. and v['manual'] == .05 and not v['wait'] for v in R.values()), R)
+    W = go(.0005, True, 45., 300.)
+    check('O12b. "sell everything" while that buy waits for its booking: it is booked before the sale, so all of it is sold and nothing is added to the books afterwards', W['was'] == (1, True, 0) and W['btc'] < 1e-8 and W['books'] < 1e-8 and not W['wait'], W)
 
 
 def o_v7():
