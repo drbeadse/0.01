@@ -94,6 +94,9 @@ async def serve_binance(ws):
         await ws.send(json.dumps({'stream': 'btcusdt@aggTrade', 'data': {'e': 'aggTrade', 'E': now + i * 50, 's': 'BTCUSDT', 'a': 100 + i, 'p': f'{90000 + i:.2f}', 'q': '0.01', 'f': 1, 'l': 1, 'T': now - 2000 + i * 100, 'm': i % 2 == 0}}))
     await ws.send(json.dumps({'stream': 'btcusdt@depth20', 'data': {'lastUpdateId': 1, 'bids': [['90000.00', '1.5'], ['89990.00', '2']], 'asks': [['90001.00', '1'], ['90010.00', '3']]}}))
     await asyncio.sleep(3)
+# the files below bear the day of their records, and the mock's trades are two seconds old: a run that would write them around midnight (UTC) goes on just after it
+_left = 86400 - (time.time() - 5) % 86400
+if _left < 50: time.sleep(_left)
 LIQ_T = int(time.time() * 1000) + 2000
 async def serve_liq(ws):
     now = LIQ_T                                       # the same event again after a reconnect must be kept once
