@@ -219,6 +219,17 @@ def e_gap():
         b2._need_bal = True; SC.step(b2, sim)
         if at is None and abs((b2.st['gap0'].get('ok') or [0.])[0] - .05) < 1e-7: at = round(sim.t - t0)
     check('E3. BTC is missing, and the bot is off for five hours a few seconds later: the hours are no answer of the exchange, so the difference is taken for a withdrawal only after two minutes of reads and the first five minutes of the run (live.safety.own_fill_book: until then it can be a fill the exchange has not listed yet), not at the first read', abs(g0['v'][0] - .05) < 1e-7 and abs(g0['ok'][0]) < 1e-7 and at is not None and 300 <= at <= 360, (g0, at))
+    R = {}
+    for how in ('asleep', 'off_old'):          # (the computer slept and the program lived on; and the restart above without the five minutes of own_fill_book)
+        sf = dict(kill_switch=False, **(dict(own_fill_book=False) if how == 'off_old' else {})); LB, sim, x, b = lone('lab', btc=.01, manual=.2, safety=sf)
+        for _ in range(40): SC.step(b, sim)
+        x.btc -= .05; SC.step(b, sim); b._need_bal = True; SC.step(b, sim); g0 = dict(b.st['gap0']); b.save(); sim.advance(5 * 3600.); at = None; t0 = sim.t
+        if how == 'off_old': b = SC.bot(LB, sim, x, home=b.home, safety=sf, cfg=dict(chase_max_hours=1., chase_minutes=15))
+        for i in range(40):
+            b._need_bal = True; SC.step(b, sim)
+            if at is None and abs((b.st['gap0'].get('ok') or [0.])[0] - .05) < 1e-7: at = round(sim.t - t0)
+        R[how] = (round(g0['v'][0], 8), round(g0['ok'][0], 8), at)
+    check('E3b. the same when the computer slept those five hours and the program lived on, and after a restart without the five minutes: the hours asleep count as one minute at most, so the first read after them decides nothing', all(abs(v[0] - .05) < 1e-7 and abs(v[1]) < 1e-7 and v[2] is not None and 50 <= v[2] <= 180 for v in R.values()), R)
     LB, sim, x, b = lone('lab', btc=.01, manual=.2)
     for _ in range(20): SC.step(b, sim)
     r = b._place('lab', 'sell', .001, 60000., 'Limit', 'GTC'); SC.step(b, sim); x.btc -= .001
