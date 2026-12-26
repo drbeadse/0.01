@@ -85,8 +85,15 @@ def vkey(v):
     except Exception: return (0,)
 
 
+def _cut(folder):
+    """V0.11 (release check): the record of an upgrade of this folder that was cut in the middle of its swap (its program is not whole), or None"""
+    if not os.path.isfile(os.path.join(folder, UPG_DIR, 'last.json')): return None
+    r = _up_rec(folder); return r if r and r.get('status') == 'moving' and os.path.isdir(os.path.join(folder, r.get('kept') or '?')) and _safe_up(folder) else None
+
+
 def describe(folder):
     v = version_of(folder)
+    if v is None: v = (_cut(folder) or {}).get('from')          # (an upgrade cut before app/ was there again: the state is whole, and it can be upgraded or continued)
     if v is None: return None
     sec = sorted(os.path.basename(p) for p in glob.glob(os.path.join(folder, 'secrets', 'cex_keys*.json')))
     mode = None; started = None; eq_rows = 0
@@ -191,7 +198,7 @@ def find_installs(home, max_entries=400):
     try: cands += deep_scan(deep_roots, skip=(me,)) if deep_roots else []
     except Exception: pass
     for a in cands:
-        if a == me or a in seen or not os.path.isfile(os.path.join(a, 'app', 'engine.py')): continue
+        if a == me or a in seen or not (os.path.isfile(os.path.join(a, 'app', 'engine.py')) or _cut(a)): continue
         seen.add(a); d = describe(a)
         if d and d['version'] not in (None, '?'): out.append(d)       # only folders that are really a bot of a known version
     out.sort(key=lambda d: (d['last_active_t'] or 0), reverse=True); out = out[:12]
@@ -414,45 +421,83 @@ def upgrade_status(root):
 
 
 GUARD_FRESH_S = 180.            # guardian.LOCK_S
+GUARD_ASK_S = 7.                # a guardian that waits for the place looks every 5 seconds
+GOOD = os.path.join('upgrades', 'config_last_good.json')          # confload.KEEP
 GUARD_WAIT_UP_S = 260.          # ROLLBACK.cmd: a V0.10 guardian ends within a round and leaves its lock, which is nobody's after GUARD_FRESH_S
 
 
 def stop_guardian(root, wait_s=0., out=print, sleep=time.sleep):
     """V0.11 (release check, continuity.safe_upgrade): the guardian is a process of its own, and stopping the engine never stopped it: after an
     upgrade the one of the version before went on from memory and kept the new one out until the computer was restarted (and after a rollback the
-    newer one stayed). Now state/guardian.stop asks it to end (V0.06 and later look at it every round). wait_s 0 (UPGRADE.cmd): the file stays, and the
-    guardian of this version waits for the other to end and takes the file away. ROLLBACK.cmd waits: the program that comes back can be one whose
-    guardian does not know the file is an upgrade's and does not start beside a fresh lock, so both files go before it starts.
-    Returns None when no guardian ran, True when it ended (or was asked, without waiting), False when it still ran after wait_s."""
+    newer one stayed). ROLLBACK.cmd asks it to end with state/guardian.stop (V0.06 and later look at it every round) and waits: the program that comes
+    back can be one whose guardian does not know the file is a rollback's and does not start beside a fresh lock, so both files go before it starts.
+    A guardian that only waits for the place looks every 5 seconds, so the request stands for GUARD_ASK_S at least. (UPGRADE.cmd asks nobody: it leaves
+    state/guardian.swap, and the new guardian asks when it starts; until then, and when the upgrade fails, the one from before goes on watching.)
+    Returns None when no guardian ran, True when it ended, False when it still ran after wait_s."""
     p = os.path.join(root, 'state', 'guardian.lock'); q = os.path.join(root, 'state', 'guardian.stop')
     def age():
         try: return time.time() - os.path.getmtime(p)
         except OSError: return None
     a = age()
-    if a is None or a >= GUARD_FRESH_S: return None
+    if a is None: return None
     try:
         with open(q, 'w', encoding='utf-8') as f: f.write(f"upgrade {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
     except OSError: return False
-    if not wait_s: return True
-    out('  מבקש מהשומר (guardian) להיסגר; זה יכול לקחת עד 4 דקות...')
+    if a < GUARD_FRESH_S: out('  מבקש מהשומר (guardian) להיסגר; זה יכול לקחת עד 4 דקות...')
     t0 = time.time(); ended = False
     while time.time() - t0 < wait_s:
         a = age()
-        if a is None or a >= GUARD_FRESH_S: ended = True; break
+        if (a is None or a >= GUARD_FRESH_S) and time.time() - t0 >= min(GUARD_ASK_S, wait_s / 2): ended = True; break
         sleep(1.)
-    for x in (q,) + ((p,) if ended else ()):
-        try: os.remove(x)
-        except OSError: pass
-    return ended
+    guardian_clean(root, lock=ended); return ended
 
 
-def _guardian_back(root):
-    """an upgrade that was undone: the request to end is taken back (a guardian that ended already starts with START_WINDOWS.cmd)"""
-    q = os.path.join(root, 'state', 'guardian.stop')
+def guardian_clean(root, lock=True):
+    """V0.11 (release check): what an upgrade, a rollback or a move leaves of the guardian in a state folder: its lock, the request to end and the mark
+    of an upgrade. V0.10 never takes a request away (its guardian would end at every start) and does not start beside a lock younger than 3 minutes."""
+    d = os.path.join(root, 'state'); q = os.path.join(d, 'guardian.stop'); up = False
     try:
         with open(q, encoding='utf-8') as f: up = f.read(20).startswith('upgrade')
-        if up: os.remove(q)
+    except (OSError, UnicodeError): pass
+    for x in ([q] if up else []) + [os.path.join(d, 'guardian.swap')] + ([os.path.join(d, 'guardian.lock')] if lock else []):
+        try: os.remove(x)
+        except OSError: pass
+
+
+def _good_drop(folder):
+    """the copy of the settings read last (confload.py) goes when another config.json comes into the folder"""
+    try: os.remove(os.path.join(folder, GOOD))
     except OSError: pass
+
+
+def _good_go(src, dst):
+    """and it goes with its config.json: a file with a mistake is read from it in the folder it moved to too"""
+    a = os.path.join(src, GOOD); b = os.path.join(dst, GOOD)
+    if not os.path.isfile(a): _good_drop(dst); return
+    try: os.makedirs(os.path.dirname(b), exist_ok=True); os.replace(a, b)
+    except OSError:
+        try: shutil.copy2(a, b); os.remove(a)
+        except OSError: pass
+
+
+def conf_plain(root, to_version, out=print):
+    """V0.11 (release check, continuity.safe_upgrade): before V0.11 comes a program that ends with an error when config.json has a mistake in it, or
+    a byte-order mark, and START_WINDOWS.cmd starts it for ever. The settings this version runs on are written as plain JSON; the owner's file is kept."""
+    cp = os.path.join(root, 'config.json')
+    if vkey(to_version or '0') >= vkey('0.11') or not os.path.exists(cp): return None
+    try:
+        with open(cp, encoding='utf-8') as f: json.load(f)
+        return None
+    except Exception: pass
+    try:
+        import importlib.util as iu
+        sp = iu.spec_from_file_location('confload', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'confload.py')); CFL = iu.module_from_spec(sp); sp.loader.exec_module(CFL)
+        c = CFL.load(cp, os.path.join(root, GOOD), write=False)[0]
+        kept = os.path.join(UPG_DIR, f"config_before_rollback_{time.strftime('%Y%m%d_%H%M%S')}.json"); os.makedirs(os.path.join(root, UPG_DIR), exist_ok=True)
+        shutil.copy2(cp, os.path.join(root, kept)); _wjson(cp, c, True, ensure_ascii=False, indent=1)
+        out(f'  config.json לא נקרא כמו שהוא, וגרסה {to_version} לא הייתה עולה איתו. נכתבו בו ההגדרות שהבוט פעל איתן; הקובץ שלך נשמר ב-{kept}.'); return True
+    except Exception as e:
+        out(f'  שים לב: config.json לא נקרא ({type(e).__name__}). גרסה {to_version} לא תעלה עד שתתקן אותו.'); return False
 
 
 def _same_dir(a, b):
@@ -497,7 +542,8 @@ def ops_back(root, to_version, out=print):
 
 
 def _swap_undo(old_root, keep, moved, copied, out):
-    """a program swap that failed half way: what was copied in goes, what was moved aside comes back (nothing of the two versions mixed)"""
+    """a program swap that failed half way: what was copied in goes, what was moved aside comes back (nothing of the two versions mixed).
+    Returns False when something of it could not come back (a file held open): the record then stays 'moving', and the next UPGRADE.cmd finishes it"""
     for a in copied:
         try:
             if os.path.isdir(a): shutil.rmtree(a)
@@ -512,6 +558,7 @@ def _swap_undo(old_root, keep, moved, copied, out):
         if os.path.isfile(b):
             try: shutil.copy2(b, os.path.join(old_root, f))
             except Exception: pass
+    return not any(os.path.exists(b) for _, b in moved)
 
 
 def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60):
@@ -523,6 +570,8 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
     if not r or r.get('status') not in ('done', 'moving'): out('אין שדרוג לחזור ממנו בתיקייה הזו.'); return 2
     keep = os.path.join(root, r.get('kept') or '?')
     if not os.path.isdir(keep): out(f"התוכנה הקודמת ({r.get('kept')}) לא נמצאה."); return 2
+    if _safe_up(root) and os.path.isfile(os.path.join(root, MOVED_NOTE)) and not os.path.isfile(os.path.join(root, 'state', 'run.json')):
+        out(f'המצב של התיקייה הזו עבר לתיקייה שכתובה ב-{MOVED_NOTE}, והבוט ממשיך שם. החזר אותו קודם משם (בדף "בקרה"), ואז הפעל שוב את ROLLBACK.cmd. שום דבר לא השתנה.'); return 2
     cut_ = r.get('status') == 'moving'
     out(f"חוזר מגרסה {r.get('to')} לגרסה {r.get('from')} בתיקייה {root}." + (' השדרוג נקטע באמצע: התוכנה הקודמת חוזרת שלמה.' if cut_ else '')
         + (' גם המצב מלפני השדרוג חוזר, והמסחר האמיתי ייכבה.' if with_state else ' המצב, המפתחות וההגדרות נשארים כמו שהם.'))
@@ -545,8 +594,11 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
         if lk is None: out(f'הבוט בתיקייה הזו כנראה עדיין רץ ({ALIVE_HE["lock"]}). סגור את החלון שלו ונסה שוב.'); return 3
     try:
         stamp = time.strftime('%Y%m%d_%H%M%S')
-        if _safe_up(root) and stop_guardian(root, GUARD_WAIT_UP_S, out) is False:
-            out('  השומר (guardian) עדיין רץ. החזרה ממשיכה; הפעל את המחשב מחדש אחריה, כדי שהשומר של הגרסה הקודמת יעלה.')
+        # (an upgrade that was cut: the guardian that runs is the one of the program that comes back; it goes on)
+        if _safe_up(root) and not cut_:
+            if stop_guardian(root, GUARD_WAIT_UP_S, out) is False: out('  השומר (guardian) עדיין רץ. החזרה ממשיכה; הפעל את המחשב מחדש אחריה, כדי שהשומר של הגרסה הקודמת יעלה.')
+            conf_plain(root, r.get('from'), out)
+        if _safe_up(root): guardian_clean(root, lock=False)
         # F4 fix round (FB-18): --with-state prepares the state from before the upgrade FIRST, in a folder of its own with real money already
         # off, and turns real money off in the current state too, before anything moves: a failure (a full disk: the old state needs its own
         # space) leaves everything as it was, and a kill or a closed window at any later moment leaves real money off. Until this round the
@@ -613,6 +665,7 @@ def rollback(root, yes=False, with_state=False, out=print, stop=None, wait_s=60)
                 out(f'התוכנה הקודמת חזרה, אבל המצב מלפני השדרוג לא הוחלף ({type(e).__name__}: {e}); המצב הנוכחי נשאר, והמסחר האמיתי בו כובה.')
                 st_note = 'המצב הנוכחי נשאר (המסחר האמיתי כובה)'; sa = None
             shutil.rmtree(stage_, ignore_errors=True)
+            if _safe_up(root): guardian_clean(root)          # (the lock and the request of the day of the backup)
             if sa: st_note = f'המצב מלפני השדרוג הוחזר (הנוכחי נשמר ב-{os.path.basename(sa)}); המסחר האמיתי כבוי'
         prev_ = r.pop('prev', None)
         if cut_ and prev_: _up_save(root, prev_)          # V0.11 (release check): a second run of the same upgrade that was cut: the first one can still be undone
@@ -633,6 +686,9 @@ def upgrade_in_place(new_root, old_root, yes=False, out=print):
     """Copies this version's program over an older install. Keeps state, data, learn, secrets, config.json."""
     new_root = os.path.abspath(new_root); old_root = os.path.abspath(old_root)
     if new_root == old_root: out('זו אותה תיקייה.'); return 2
+    if _cut(old_root):      # V0.11 (release check): an upgrade cut in the middle is undone first; until now the folder had no program UPGRADE.cmd could see, or the way back was lost
+        rc = rollback(old_root, yes=yes, out=out)
+        if rc: return rc
     vo, vn = version_of(old_root), version_of(new_root)
     if vo is None: out(f'לא נמצא בוט בתיקייה: {old_root}'); return 2
     if vkey(vo) > vkey(vn): out(f'בתיקייה ההיא גרסה חדשה יותר ({vo}) מזו ({vn}). לא משדרג אחורה.'); return 2
@@ -682,20 +738,21 @@ def _upgrade_swap(new_root, old_root, vo, vn, su_, stamp_, bk_, out):
     """the program swap of upgrade_in_place (F4 fix round: its own function, run while the folder's lock is held)"""
     keep = os.path.join(old_root, f'app_before_{vo}_{time.strftime("%Y%m%d_%H%M")}'); os.makedirs(keep, exist_ok=True)
     # V0.11 (release check): UPGRADE.cmd run a second time (the same version over itself): the way back stays the one to the version before
-    prev_ = _up_rec(old_root) if su_ else None
-    if not (prev_ and prev_.get('status') == 'done' and vkey(vo) == vkey(vn) and prev_.get('to') == vo and vkey(prev_.get('from') or vn) < vkey(vn) and os.path.isdir(os.path.join(old_root, prev_.get('kept') or '?'))): prev_ = None
-    if su_: _up_save(old_root, {'from': vo, 'to': vn, 'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'kept': os.path.basename(keep), 'state_zip': bk_['path'], 'status': 'moving', **({'prev': prev_} if prev_ else {})}); stop_guardian(old_root, 0., out)
-    moved_ = []; copied_ = []; added_ = []
+    back_ = _up_rec(old_root) if su_ else None          # the way back that stands now: it stays when this upgrade fails or is cut
+    if not (back_ and back_.get('status') == 'done' and back_.get('to') == vo and os.path.isdir(os.path.join(old_root, back_.get('kept') or '?'))): back_ = None
+    prev_ = back_ if back_ and vkey(vo) == vkey(vn) and vkey(back_.get('from') or vn) < vkey(vn) else None
+    if su_: _up_save(old_root, {'from': vo, 'to': vn, 'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'kept': os.path.basename(keep), 'state_zip': bk_['path'], 'status': 'moving', **({'prev': back_} if back_ else {})})
+    moved_ = []; copied_ = []; added_ = []; mv_ = os.replace if su_ else shutil.move          # (a rename or an error: when Windows refuses the rename, shutil.move copies and then deletes, and stops half way at a file that is open)
     try:
         for d in program_dirs(old_root):
             a = os.path.join(old_root, d)
-            if os.path.exists(a): shutil.move(a, os.path.join(keep, d)); moved_.append((a, os.path.join(keep, d)))
+            if os.path.exists(a): mv_(a, os.path.join(keep, d)); moved_.append((a, os.path.join(keep, d)))
             elif d in PROGRAM_TOOLS and os.path.exists(os.path.join(new_root, d)): added_.append(d)      # new to this install (MB1B fix round)
-            if os.path.exists(os.path.join(new_root, d)): shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__')); copied_.append(a)
+            if os.path.exists(os.path.join(new_root, d)): copied_.append(a); shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__'))          # (noted first: a copy that stops in the middle goes too)
         for d in sorted(x for x in os.listdir(new_root) if x.startswith('research_') and os.path.isdir(os.path.join(new_root, x))):   # 9.4: the research folders too
             a = os.path.join(old_root, d)                                   # (until 9.3 they were not copied, so the registry could not open the new result files)
-            if os.path.exists(a): shutil.move(a, os.path.join(keep, d)); moved_.append((a, os.path.join(keep, d)))
-            shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__')); copied_.append(a)
+            if os.path.exists(a): mv_(a, os.path.join(keep, d)); moved_.append((a, os.path.join(keep, d)))
+            copied_.append(a); shutil.copytree(os.path.join(new_root, d), a, ignore=shutil.ignore_patterns('__pycache__'))
         for f in PROGRAM_FILES:
             a = os.path.join(new_root, f)
             if os.path.exists(a):
@@ -704,9 +761,9 @@ def _upgrade_swap(new_root, old_root, vo, vn, su_, stamp_, bk_, out):
                 shutil.copy2(a, os.path.join(old_root, f))
     except Exception as e:
         if not su_: raise
-        _swap_undo(old_root, keep, moved_, copied_, out)                 # V0.11 F4 (FB-18): never half of each version
-        _guardian_back(old_root)
-        _up_save(old_root, prev_ or {'from': vo, 'to': vn, 'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'kept': os.path.basename(keep), 'state_zip': bk_['path'], 'status': 'failed', 'error': f'{type(e).__name__}: {e}'[:200]})
+        if not _swap_undo(old_root, keep, moved_, copied_, out):                 # V0.11 F4 (FB-18): never half of each version
+            out(f'  השדרוג נכשל באמצע ({type(e).__name__}: {e}), והתוכנה הקודמת עוד לא הוחזרה שלמה (קובץ תפוס?). סגור חלונות פתוחים של התיקייה והפעל שוב את UPGRADE.cmd: הוא יחזיר אותה וישדרג. המצב לא השתנה.'); return 5
+        _up_save(old_root, back_ or {'from': vo, 'to': vn, 'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'kept': os.path.basename(keep), 'state_zip': bk_['path'], 'status': 'failed', 'error': f'{type(e).__name__}: {e}'[:200]})
         out(f'  השדרוג נכשל באמצע ({type(e).__name__}: {e}); התוכנה הקודמת הוחזרה והמצב לא השתנה.'); return 5
     # config.json: new keys from config.example.json are added with their defaults; the user's values are kept
     try:
@@ -722,8 +779,11 @@ def _upgrade_swap(new_root, old_root, vo, vn, su_, stamp_, bk_, out):
     record_install(old_root, upgraded_from=vo)
     if su_:
         r_ = _up_rec(old_root) or {}; r_.update(status='done', done_at=time.strftime('%Y-%m-%d %H:%M:%S'), by=new_root, **({'added': added_} if added_ else {}))
+        r_.pop('prev', None)
         if prev_: r_ = dict(prev_, again=time.strftime('%Y-%m-%d %H:%M:%S'), by=new_root)
         _up_save(old_root, r_)
+        try: open(os.path.join(old_root, 'state', 'guardian.swap'), 'w', encoding='utf-8').write(vn)          # the guardian of the version before runs until the new one starts and takes its place (guardian._lock)
+        except OSError: pass
         out(f"  חזרה לגרסה {r_.get('from')} אם צריך: לחיצה כפולה על ROLLBACK.cmd שבתיקייה {old_root} (לא בתיקייה שממנה שדרגת).")
     out(f'הושלם. התוכנה הקודמת נשמרה ב-{os.path.basename(keep)}. מעכשיו הבוט רץ מהתיקייה הזו, והפעלתו היא עם START_WINDOWS.cmd שבה:\n  {old_root}')
     return 0
@@ -1236,6 +1296,7 @@ def auto_continue(home, log=print, stop=None, wait_s=60):
                 if not os.path.exists(a): continue
                 if os.path.exists(b) and not (d == 'state' and aside): steps.append((b, os.path.join(home, f'{d}_before_continue_{stamp}')))
                 steps.append((a, b))
+            if _safe_up(home) and os.path.exists(os.path.join(src, 'config.json')): _good_drop(home)          # (this folder's own copy, of settings that are not the owner's)
             mv = _tx_run(home, steps, log, 'continue', src)
         finally: _free_src(hsrc)
         if not mv['ok']: return dict(ok=False, pending=True, src=src, version=ver, rolled_back=mv.get('status') == 'rolled_back', error=_move_failed_he(mv))
@@ -1253,6 +1314,9 @@ def auto_continue(home, log=print, stop=None, wait_s=60):
     for f in ('port.txt', 'continue_from.json', 'token.txt', 'verify.json'):
         try: os.remove(os.path.join(home, 'state', f))
         except Exception: pass
+    if _safe_up(home):          # V0.11 (release check): the guardian's files of the other folder; the copy of its settings came with config.json
+        guardian_clean(home)
+        if 'config.json' in moved: _good_go(src, home)
     if aside and os.path.exists(os.path.join(aside, 'port.txt')): shutil.copy2(os.path.join(aside, 'port.txt'), os.path.join(home, 'state', 'port.txt'))
     added = _merge_config(home, os.path.join(home, 'config.json')) if 'config.json' in moved else []
     auto = repoint_autostart(src, home)
@@ -1292,10 +1356,14 @@ def move_back(home, log=print, stop=None):
                 if not os.path.exists(a): continue
                 if os.path.exists(b): steps.append((b, b + f'_before_moveback_{stamp}'))
                 steps.append((a, b))
+            if _safe_up(home) and 'config.json' in (info.get('moved') or []): conf_plain(home, version_of(src), log); _good_drop(src)
             mv = _tx_run(home, steps, log, 'move_back', src)
         finally: _free_src(hsrc)
         if not mv['ok']: return dict(ok=False, error=_move_failed_he(mv))
         back = [d for d in info.get('moved') or [] if (os.path.join(home, d), os.path.join(src, d)) in steps]
+        if _safe_up(src):
+            guardian_clean(src)
+            if 'config.json' in back: _good_go(home, src)
         _tx_end(home)
     else:
         for d in info.get('moved') or []:

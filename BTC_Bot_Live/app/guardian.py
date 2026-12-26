@@ -47,6 +47,7 @@ HB_PROOF_S = 660                        # V0.11 (S0-27): a plan written this rec
 
 
 def _now(): return time.time()
+_mono = time.monotonic                 # V0.11 (release check): how long to wait is not measured with a clock that can be set back
 
 
 def last_heartbeat(home):
@@ -552,7 +553,8 @@ def audit_one(bal, opn, tk, pub, orders, now, grace=300., started=None, stale_s=
 
 
 LOCK_S = 180.                           # a lock file nobody refreshed for this long belongs to no running guardian
-STOP_UP = 'upgrade'                     # the first word of state/guardian.stop when UPGRADE.cmd or ROLLBACK.cmd wrote it (upgrade.stop_guardian)
+STOP_UP = 'upgrade'                     # the first word of state/guardian.stop when ROLLBACK.cmd (upgrade.stop_guardian) or a new guardian after an upgrade (_lock) wrote it
+SWAP = 'guardian.swap'                  # state/guardian.swap: UPGRADE.cmd replaced the program here; the guardian that starts next takes the place of the one from before
 
 
 def _waits():
@@ -562,11 +564,16 @@ def _waits():
     except Exception: return True
 
 
-def _up_stop(home):
-    """the stop file an upgrade or a rollback left: the guardian of the program before ends, and the one started after it takes its place"""
+def _asked(home):
+    """what state/guardian.stop says, or None"""
     try:
-        with open(os.path.join(home, 'state', 'guardian.stop'), encoding='utf-8') as f: return f.read(20).startswith(STOP_UP)
-    except Exception: return False
+        with open(os.path.join(home, 'state', 'guardian.stop'), encoding='utf-8') as f: return f.read(200)
+    except Exception: return None
+
+
+def _up_stop(home):
+    """the stop file of an upgrade or a rollback, not the owner's own"""
+    return (_asked(home) or '').startswith(STOP_UP)
 
 
 def _ended(home):
@@ -583,25 +590,32 @@ def _lock(home, wait=None, sleep=time.sleep):
     """one guardian per folder. V0.11 (release check): a fresh lock file is no proof that a guardian runs. After a power cut or a restart of the
     computer it was seconds old, the new guardian ended at once, START_WINDOWS.cmd starts it only once, and the account had none until the next
     start. And after UPGRADE.cmd the guardian of the version before went on from memory and kept the new one out. Now a fresh lock is watched: refreshed
-    = a guardian runs, this one ends; not refreshed for LOCK_S = nobody's, taken. After an upgrade (_up_stop) the refreshing one is on its way out: waited for."""
-    p = os.path.join(home, 'state', 'guardian.lock'); wait = _waits() if wait is None else wait
+    = a guardian runs, this one ends; not refreshed for LOCK_S = nobody's, taken. After UPGRADE.cmd (SWAP, or a request that stayed from a guardian
+    that was cut while it waited) this one asks the guardian from before to end, under its own number, and waits for it: until then that one goes on
+    watching. When the request is no longer this one's (another guardian was started after it, or ROLLBACK.cmd asked), this one ends."""
+    d = os.path.join(home, 'state'); p = os.path.join(d, 'guardian.lock'); wait = _waits() if wait is None else wait; mine = None
     try:
         if not wait:
             if os.path.exists(p) and _now() - os.path.getmtime(p) < LOCK_S:
                 pid = int(open(p).read().strip() or 0)
                 if pid and pid != os.getpid(): return False
         else:
-            m0 = _mt(p); t0 = _now()
+            m0 = _mt(p); t0 = _mono()
+            if os.path.exists(os.path.join(d, SWAP)) or _up_stop(home):
+                mine = f'{STOP_UP}: guardian {os.getpid()}'
+                with open(os.path.join(d, 'guardian.stop'), 'w', encoding='utf-8') as f: f.write(mine)
+            s0 = mine or _asked(home)
             while True:
                 m = _mt(p)
-                if m is None or _now() - m >= LOCK_S or _now() - t0 >= LOCK_S: break          # (the second: a clock that was set back)
+                if m is None or _now() - m >= LOCK_S or _mono() - t0 >= LOCK_S: break          # (the second: a clock that was set back)
                 if m != m0:
-                    if not _up_stop(home): return False
-                    m0 = m; t0 = _now()
+                    if not mine: return False
+                    m0 = m; t0 = _mono()
                 sleep(5.)
+                if _asked(home) != s0: return False
     except Exception: pass
-    if _up_stop(home):
-        try: os.remove(os.path.join(home, 'state', 'guardian.stop'))
+    for f in (SWAP,) + (('guardian.stop',) if _up_stop(home) else ()):
+        try: os.remove(os.path.join(d, f))
         except OSError: pass
     _hold(home)
     return True
@@ -624,11 +638,11 @@ def _free(home):
 
 def _nap(home, s, sleep=time.sleep):
     """the wait between two rounds; the stop file is seen within seconds, so an upgrade or a rollback does not wait a round. True: it is time to end"""
-    t1 = _now() + s; t2 = _now() + 30.
-    while _now() < t1:
+    t1 = _mono() + s; t2 = _mono() + 30.
+    while _mono() < t1:
         if _ended(home): return True
-        sleep(max(.05, min(2., t1 - _now())))
-        if _now() >= t2: _hold(home); t2 = _now() + 30.
+        sleep(max(.05, min(2., t1 - _mono())))
+        if _mono() >= t2: _hold(home); t2 = _mono() + 30.
     return False
 
 

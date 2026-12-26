@@ -113,9 +113,11 @@ try:
     if not TL.bot_running(HOME,int(os.environ.get('BOT_PORT') or 0)): MIGRATED=UPG.apply_migration(HOME,print)
     UPG.record_install(HOME)
 except Exception as _e: print('migration failed:',type(_e).__name__,_e); MIGRATED=dict(ok=False,error=f'{type(_e).__name__}: {_e}'[:200])
-if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
 import confload as CFL
-conf,CONFNOTE=CFL.load(CFG,f'{HOME}/{CFL.KEEP}')          # V0.11 (release check): a config.json that cannot be read no longer keeps the bot down (confload.py)
+CONFMISS=None if os.path.exists(CFG) else CFL.back(CFG,f'{HOME}/{CFL.KEEP}')          # V0.11 (release check): a config.json that is gone comes back from the settings read last, not as the package's defaults
+if not os.path.exists(CFG): shutil.copy(f'{HOME}/config.example.json',CFG)
+conf,CONFNOTE=CFL.load(CFG,f'{HOME}/{CFL.KEEP}',tries=5)          # V0.11 (release check): a config.json that cannot be read no longer keeps the bot down (confload.py)
+CONFNOTE=CONFNOTE or CONFMISS
 if CONFNOTE: print('config.json:',CONFNOTE,flush=True)
 PORT=int(os.environ.get('BOT_PORT',conf.get('port',8765)))
 import lineage as LIN, basepoint as BPT, gbm28 as GB28, analog2 as AN2, magnitude as MGT, attrib as ATR, crowd as CRW, markouts as MKO, trials as TRLM, seqtest as SQT, venueagg as VAG, aisuper as AIS
@@ -288,6 +290,7 @@ def migrate_995():
     time; a false you set again later stays (the record says it was done). engine_safety.onchain_default_migrate false: the file is not touched."""
     mf=f'{HOME}/state/migr_995.json'
     if os.path.exists(mf) or not ES('onchain_default_migrate'): return None
+    if (CONFNOTE or {}).get('how')=='last_good': return None          # V0.11 (release check): the owner's file has a mistake: it is not written over; done at the first start that reads it
     r_=dict(t=dt.datetime.now(dt.timezone.utc).isoformat()[:19],changed=False,notified=False)
     try:
         d_=conf.get('data') if isinstance(conf.get('data'),dict) else None
@@ -574,8 +577,8 @@ def tg_setup(token,chat):
     if not chat:
         chat,why_=tg_find_chat(token)
         if not chat: return dict(ok=False,error='מספר הצ׳אט לא נמצא: '+str(why_))
-    p_=f'{HOME}/config.json'; c_=rjson(p_,None)
-    if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא; לא נשמר דבר')
+    p_=f'{HOME}/config.json'; c_=CFL.page(p_)
+    if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא, יש בו טעות; לא נשמר דבר. תקן את הקובץ, הפעל את הבוט מחדש ונסה שוב')
     old_=(conf.get('telegram_token'),conf.get('telegram_chat_id'))
     ops_=SEC.ops_load(HOME); sec_=EN('security')!='off' or bool(ops_)          # V0.11 S2D (X7 S4): kept in secrets/ops.json, and config.json no longer holds them; fix round: also with the checks off, once that file holds them (it is always read, and wins)
     c_['telegram_token']='' if sec_ else token; c_['telegram_chat_id']='' if sec_ else chat
@@ -5138,8 +5141,8 @@ def security_act(b):
         if a_ not in ACCTS or not SEC.answer(HOME,a_,b.get('asset'),b.get('who')): return dict(ok=False,error='תשובה לא מוכרת')
         r_=dict(ok=True,note=SEC.REVOKE if b.get('who')=='not_me' else 'נרשם: פעילות בנכס הזה תופיע מעכשיו בסיכום היומי בלבד')
     elif op_=='move':
-        c_=rjson(CFG,None)
-        if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא; לא הועבר דבר')
+        c_=CFL.page(CFG)
+        if not isinstance(c_,dict): return dict(ok=False,error='config.json לא נקרא, יש בו טעות; לא הועבר דבר. תקן את הקובץ, הפעל את הבוט מחדש ונסה שוב')
         n_={k_:c_.get(k_) for k_ in ('telegram_token','telegram_chat_id') if c_.get(k_)}; h_=(c_.get('ops') or {}).get('heartbeat_url')
         if h_: n_['heartbeat_url']=h_
         if not n_: return dict(ok=True,note='אין מה להעביר')

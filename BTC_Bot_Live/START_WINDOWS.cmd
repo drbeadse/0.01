@@ -61,8 +61,8 @@ goto loop
 :upgraded
 echo.
 echo The bot was stopped for an upgrade (UPGRADE.cmd). Start it again from its folder when the upgrade says it is done.
-timeout /t 10 >nul
-exit /b 0
+rem V0.11: on one line: cmd reads this file line by line, and UPGRADE.cmd or ROLLBACK.cmd replaces it while this window waits
+timeout /t 10 >nul & exit /b 0
 :elsewhere
 echo.
 echo This folder was only used to upgrade the bot. The bot is in the folder named above: run START_WINDOWS.cmd there.
@@ -76,8 +76,7 @@ pause >nul
 exit /b 1
 :already
 echo The bot is already running in another window. Its page was opened in the browser.
-timeout /t 10 >nul
-exit /b 0
+timeout /t 10 >nul & exit /b 0
 :noport
 echo.
 echo No free port was found. Run CHECK_PORT.cmd to see which program holds port 8765.

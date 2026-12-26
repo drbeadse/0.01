@@ -178,6 +178,14 @@ def make_backup(home, version, include_keys=False, conf=None, record_days=None, 
                 except OSError: continue
             try: b = _read(full)
             except OSError: continue
+            if rel == 'config.json':
+                # V0.11 (release check): a file with a mistake in it is not copied as it is (its credentials could not be taken out, and a restore
+                # could not read it): the settings the bot runs on stand in for it, and without those it stays out of a backup without keys
+                try: json.loads(b.decode('utf-8'))
+                except Exception:
+                    try: import confload as CFL_; b = json.dumps(CFL_.load(full, os.path.join(home, CFL_.KEEP), write=False)[0], ensure_ascii=False, indent=1).encode()
+                    except Exception:
+                        if PRIVACY_ON() and not include_keys: continue
             if rel == 'config.json' and not include_keys:
                 try:
                     c = json.loads(b.decode('utf-8')); c['telegram_token'] = ''; c['telegram_chat_id'] = ''
@@ -289,6 +297,9 @@ def apply_pending_restore(home, version, log=print):
             keep = os.path.join(home, 'restore', f'snapshots_keep_{stamp}'); os.makedirs(os.path.dirname(keep), exist_ok=True); shutil.move(os.path.join(p, 'snapshots'), keep)
         shutil.rmtree(p, ignore_errors=True)
         if keep: os.makedirs(p, exist_ok=True); shutil.move(keep, os.path.join(p, 'snapshots'))
+    if 'config.json' in names:          # V0.11 (release check): the copy of the settings read last (confload.py) is of the file that is replaced here
+        try: os.remove(os.path.join(home, 'upgrades', 'config_last_good.json'))
+        except OSError: pass
     for n in names:
         tgt = os.path.join(home, *n.split('/')); os.makedirs(os.path.dirname(tgt), exist_ok=True)
         _wbytes(tgt, z.read(n), at_ and _sync_member(n))
