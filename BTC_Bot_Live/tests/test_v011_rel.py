@@ -127,7 +127,7 @@ def conf_guardian():
 ENG = """import os, sys, json
 os.environ['BOT_HOME'] = {h!r}; os.environ.setdefault('OMP_NUM_THREADS', '1'); sys.path.insert(0, {h!r} + '/app'); sys.argv = ['engine.py']
 import engine as E
-print('@@' + json.dumps(dict(port=E.conf.get('port'), cap=(E.conf.get('live') or {{}}).get('x_rel'), note=E.CONFNOTE, out=[x.get('text') for x in E.OB.st['unsent']]), ensure_ascii=False))
+print('@@' + json.dumps(dict(port=E.conf.get('port'), cap=(E.conf.get('live') or {{}}).get('x_rel'), note=E.CONFNOTE, out=[x.get('text') for x in E.OB.st['unsent']]), ensure_ascii=False), flush=True)          # (os._exit empties no buffer)
 os._exit(0)
 """
 
@@ -149,7 +149,7 @@ def conf_engine():
     check('C22. the engine never writes the old settings over a file with a mistake (the one-time change of 9.9.5 did); that change waits for the first start that reads the file', m[0] == 0 and m[1]['note']['how'] == 'last_good' and same and not done, (m[:2], same, done))
     check('C23. an engine that starts without config.json brings the settings it read last back and says so (it started on the package\'s own, and said nothing)', g[0] == 0 and g[1]['cap'] == 7 and g[1]['note']['how'] == 'missing' and any('לא היה בתיקייה' in x for x in g[1]['out']) and json.loads(rd(f'{h}/config.json'))['live']['x_rel'] == 7, g)
     c['live']['x_rel'] = 7; c.update(telegram_token='12345678:' + 'Q' * 35, telegram_chat_id='777'); c.setdefault('ops', {})['heartbeat_url'] = 'https://example.invalid/hb'; wr(f'{h}/config.json', json.dumps(c))
-    r = subprocess.run([sys.executable, '-c', ENG.format(h=h).split("print('@@'")[0] + "had = 'Q' * 35 in open(E.HOME + '/' + E.CFL.KEEP, encoding='utf-8').read(); print('@@' + json.dumps([had, E.security_act(dict(op='move'))])); os._exit(0)"], capture_output=True, text=True, timeout=300, env=dict(os.environ, BOT_NO_CONTINUE='1'))
+    r = subprocess.run([sys.executable, '-c', ENG.format(h=h).split("print('@@'")[0] + "had = 'Q' * 35 in open(E.HOME + '/' + E.CFL.KEEP, encoding='utf-8').read(); print('@@' + json.dumps([had, E.security_act(dict(op='move'))]), flush=True); os._exit(0)"], capture_output=True, text=True, timeout=300, env=dict(os.environ, BOT_NO_CONTINUE='1'))
     o = next((json.loads(x[2:]) for x in r.stdout.splitlines() if x.startswith('@@')), None); k = rd(f'{h}/{CFL.KEEP}'); keep = json.loads(k)
     check('C12. the credentials moved to secrets/ by the page leave the good copy of the settings too, at once and not at the next start; the other settings stay in it',
           bool(o) and o[0] is True and o[1].get('ok') and 'Q' * 35 not in k and '777' not in str(keep.get('telegram_chat_id')) and 'example.invalid' not in k and keep['live']['x_rel'] == 7 and 'Q' * 35 in rd(f'{h}/secrets/ops.json'), (o, r.stderr[-400:]))
