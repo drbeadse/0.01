@@ -540,7 +540,7 @@ def sides(W):
 # money of the account, clean it (its field's name, or its file's place in privacy.PUBLIC). SAME instead of a name: about 30,000 places of a world hold a constant of five digits
 # or more, and the last sweep takes one whose digits are an amount's in that world, at another place in every run
 SAME = object()
-ONE_SIDED = ((r'\.(?:core_idx|loss_stop|ctl)\.n#?\d*$', 'the number of a balance read (livebot._bal_key): eight random letters and digits of this process, and a counter'),
+ONE_SIDED = ((r'\.(?:(?:core_idx|loss_stop|ctl)\.n|bal_n|usd_carry\.k|_usd_noown\.bal)#?\d*$', 'the number of a balance read (livebot._bal_key), under each name the books keep it: eight random letters and digits of this process, and a counter'),
              (r'(?:app|views)/research\.json |\.views\.research\.', 'the results of the package\'s own research, the same on every computer; the last sweep takes a constant whose digits are those of an amount'),
              (r'\.(?:price|bid|ask|avg|px)$|/journal\.csv .*\tarr=.*#\d+$', 'the exchange\'s price at the moment of an order, another moment in each world: open by its name (KNOWN_LIMITS says so), and taken by the last sweep when its digits are those of an amount'),
              (r'(?:api_hist28|api_measure)(?:\.json )?\.table\[\d+\]\.minutes$', 'how many minutes the public price history of a table has (14 days are 20,160); masked in two worlds of three it is no SAME'),
@@ -564,7 +564,13 @@ def allowed(f):
     return f[0] in ('dossier', 'supervisor') and re.search(r'(?:^|[.>])capital\.equity(?:#\d+)?$', f[1])
 
 
-def pair(kinds=('two', 'small'), jobs=2, keep=None, tree=None):
+def pair(*a, **k):
+    """worlds(), and once more when a new day (UTC) began while they were built: the files and the records of a day bear its date, so a world from before midnight and one
+    from after it do not hold the same ones (V0.11 integration)"""
+    d = time.time() // 86400; R = worlds(*a, **k); return R if time.time() // 86400 == d else worlds(*a, **k)
+
+
+def worlds(kinds=('two', 'small'), jobs=2, keep=None, tree=None):
     """{kind: followers, numbers compared, what is masked or missing in some of the worlds, failures, seconds}: every world in a process of its own, `jobs` at a time"""
     import pickle, shutil, subprocess, tempfile
     d = keep or tempfile.mkdtemp(prefix='s2dpair_'); os.makedirs(d, exist_ok=True); t0 = float(int(time.time()))

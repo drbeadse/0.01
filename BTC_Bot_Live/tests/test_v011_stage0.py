@@ -3657,6 +3657,14 @@ def r1x():
               'trading is stopped is not applied (engine_safety.gov_stop_ends, as a harvest request; B9: applied 24 hours later under the stop)',
               not hp_ and hd_.get('result') == 'בוטל' and fm_.sold and l1_.get('ok') and not lp_ and ld_.get('why') == 'מכירת חירום' and d6_.get('code') == 'halt' and apv9() is None,
               (hp_, hd_, l1_, lp_, ld_, d6_))
+        sw('route_last_word', False)          # the later rule (S2C, "the owner's last word") ends the same request by itself: these two guards count alone with it off
+        try:
+            ask9(); w1_ = bool(pend('one_real')); E.ACCTS.clear(); E.MARG.clear()
+            try: E.halt_all('בדיקה', wait_s=1.)
+            finally: E.ACCTS.update(acc0_); E.MARG.update(mg0_)
+            hp2_ = pend('one_real'); E.ACCTS['main'] = Main9(); ask9(); w2_ = bool(pend('one_real')); post('/api/live/liquidate?acct=main', dict(acct='main', confirm='x')); lp2_ = pend('one_real')
+        finally: sw('route_last_word', None); E.ACCTS.clear(); E.ACCTS.update(acc0_)
+        check('RISK-1s2. ...also with engine_safety.route_last_word off: the stop and the emergency sale each end the waiting request themselves', w1_ and w2_ and not hp2_ and not lp2_, (w1_, w2_, hp2_, lp2_))
         now9(); a7_ = apv9(); u7_ = tgt9(1, fresh=True); x7_ = post('/api/one', dict(approve=False)); u8_ = tgt9(1, fresh=True); a8_ = apv9()
         ask9(); m8_ = post('/api/one', dict(mode='off')); m8d_ = last('one_real')
         now9(); post('/api/one', dict(max_stake=.2)); u9_ = tgt9(1, fresh=True)

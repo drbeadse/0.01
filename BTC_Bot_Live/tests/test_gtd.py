@@ -20,6 +20,8 @@ def live_on(bot):
     return r
 def step_of(r, name): return next((x for x in r['steps'] if x['step'].startswith(name)), None)
 
+# a range buy ends at 23:58 UTC of its day and is not placed after that, so a run that starts in the last minutes of a day waits for the next one (a CI run at 23:59 failed here)
+if 86400 - time.time() % 86400 < 420: time.sleep(86400 - time.time() % 86400 + 1)
 # 1. the exact failure from the user's diagnostics, now fixed: the text form is sent and accepted
 reset('fix'); bot, home, clk = newbot()
 r = bot.test_connection(trade=True); g = step_of(r, 'פקודה עם תפוגה')
