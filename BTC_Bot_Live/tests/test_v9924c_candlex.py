@@ -113,4 +113,4 @@ check('7h. build writes one file per frame under safe names (m1 and mo1 apart) a
       and os.path.exists(os.path.join(out, 'summary.json')) and B['frames']['1Y']['verdict'] == 'לא הוכרע' and B['frames']['1h']['verdict'] == 'נמדד' and B['frames']['1m']['high_first_pct'] is None and B['frames']['1h']['colour_rule_right_pct'] == W['first']['colour_rule_right_pct'], [k for k, v in B['frames'].items() if 'error' in v][:3])
 src = open(os.path.join(APP, 'candlex.py'), encoding='utf-8').read()
 check('7i. candlex places no order, opens no socket and takes no order from a candle\'s colour', not any(w in src for w in ('livebot', 'cexapi', 'urllib', 'socket')) and 'path_points' not in src)
-print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); os._exit(1 if fails else 0)
+print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); sys.stdout.flush(); os._exit(1 if fails else 0)

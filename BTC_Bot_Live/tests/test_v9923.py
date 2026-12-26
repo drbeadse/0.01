@@ -44,4 +44,4 @@ check('3b. the published limits are read again after 6 hours, not once per run',
 v.learned['baseMin_t'] = time.time() - LB.LEARNED_KEEP_S - 1; v._lim_t -= LB.LIMITS_REFRESH_S + 1; l30 = v.limits()
 check('3c. a learned minimum is dropped after 30 days; if it still holds, one refusal teaches it again', l30.base_min == .0001 and 'baseMin' not in v.learned)
 check('3d. the paper venues are not touched', 'learn_min' not in open(os.path.join(APP, 'livebot.py'), encoding='utf-8').read().split('class RealVenue')[0])
-print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); os._exit(1 if fails else 0)
+print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); sys.stdout.flush(); os._exit(1 if fails else 0)

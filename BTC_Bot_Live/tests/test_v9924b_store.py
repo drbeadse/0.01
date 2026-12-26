@@ -172,4 +172,4 @@ check('8b. the downloader sends no key and nothing about the user: a generic cli
 hs = open(os.path.join(APP, 'histstore.py'), encoding='utf-8').read()
 check('8c. the store places no order and reads no secret', not any(w in hs for w in ('livebot', 'cexapi', 'secrets', 'do_my_new_order')))
 srv.shutdown()
-print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); os._exit(1 if fails else 0)
+print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); sys.stdout.flush(); os._exit(1 if fails else 0)

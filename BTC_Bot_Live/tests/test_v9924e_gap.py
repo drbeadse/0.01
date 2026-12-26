@@ -213,4 +213,4 @@ check('9c. the swing levels: the fixed 5% / 5% / 7 days unless measured ones exi
       and b9._swing_levels(dict(tp_meas=5., sl_meas=.02, days_meas=2), False) == fx and b9._swing_levels(None, False) == fx)
 
 print('\nFAILED:', len(fails), fails) if fails else print('\nALL PASS')
-os._exit(1 if fails else 0)
+sys.stdout.flush(); os._exit(1 if fails else 0)

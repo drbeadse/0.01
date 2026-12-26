@@ -160,4 +160,4 @@ src = open(os.path.join(APP, 'stamp.py'), encoding='utf-8').read(); imp = [x.str
 check('6f. the stamp records and never blocks: standard library only, no order code, and it says so in the plan', imp == ['import time'] and PS['records_only'] is True and not any(w in src.split('"""', 2)[2] for w in ('cexapi', 'import livebot', 'halt', 'pauses')))
 ms = open(os.path.join(APP, 'measure.py'), encoding='utf-8').read()
 check('6g. measure.py takes its cost from costs.py only and places no order', 'import tf28 as TF, candlex as CX, costs as CO' in ms and not any(w in ms for w in ('COST_RT', 'livebot', 'cexapi', 'urllib', 'FEE =', 'NEED')))
-print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); os._exit(1 if fails else 0)
+print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); sys.stdout.flush(); os._exit(1 if fails else 0)

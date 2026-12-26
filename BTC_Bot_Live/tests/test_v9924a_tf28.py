@@ -94,4 +94,4 @@ check('5d. the honest sample size: 15 years hold about 800 weeks, 15 years, unde
       780 < TF.n_eff(span, '1w') < 810 and 15 < TF.n_eff(span, '1Y') < 16 and TF.n_eff(span, '8Y') < 2 and TF.sample_verdict(800) == 'נמדד' and TF.sample_verdict(15) == 'מדווח בלבד' and TF.sample_verdict(1.9) == 'לא הוכרע')
 src = open(os.path.join(APP, 'tf28.py'), encoding='utf-8').read().split('"""', 2)[2]
 check('5e. the registry reads no file and opens no socket: it imports numpy and numba and nothing else', sorted(l.strip() for l in src.splitlines() if l.startswith(('import ', 'from '))) == ['from numba import njit', 'import numpy as np'] and ' open(' not in src)
-print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); os._exit(1 if fails else 0)
+print('FAILED: ' + str(len(fails)) + ': ' + ' | '.join(fails) if fails else 'ALL PASS'); sys.stdout.flush(); os._exit(1 if fails else 0)

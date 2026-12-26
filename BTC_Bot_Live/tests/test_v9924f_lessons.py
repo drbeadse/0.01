@@ -230,4 +230,4 @@ check('11i. safety.stamp_orders off: the order record has no stamp (9.9.23)', re
 bot.stop = True; bot2.stop = True
 
 print('\nFAILED:', len(fails), fails) if fails else print('\nALL PASS')
-os._exit(1 if fails else 0)
+sys.stdout.flush(); os._exit(1 if fails else 0)
