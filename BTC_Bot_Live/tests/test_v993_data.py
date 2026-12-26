@@ -204,12 +204,10 @@ def race(on, n=3000):
     th = threading.Thread(target=other, daemon=True); th.start()
     for i in range(n):
         nm, fp, _ = E.rt_exchange(fa)
-        for _k in range(3): pass
+        if not i: t1 = threading.Thread(target=E.rt_exchange, args=(fb,)); t1.start(); t1.join()         # the other account comes in between for certain once; the rest of the rounds by chance
         if E.W7.EXCHANGES[nm]['fm'] != .0025: bad_['n'] += 1
     stop[0] = True; th.join(); return bad_['n']
-sys.setswitchinterval(1e-6); n_off = 0; t_race = time.time()
-while not n_off and time.time() - t_race < 60: n_off = race(False)        # on a busy machine the two threads can miss each other for a whole round: repeat until the old fault shows
-n_on = race(True); sys.setswitchinterval(.005)
+sys.setswitchinterval(1e-6); n_off = race(False); n_on = race(True); sys.setswitchinterval(.005)
 check('7 9.9.2 (rt_lock off): one shared fee entry, an account reads the other account\'s fees mid-computation (reproduces Q12)', n_off > 0, n_off)
 check('7 9.9.3: each fee pair has its own entry, never changed: 0 wrong reads', n_on == 0, n_on)
 calls = []; E.W6.replay = lambda P, nm: calls.append(nm) or ('trips', nm); E.W6.Z.Prep = lambda I, F: None

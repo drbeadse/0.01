@@ -68,6 +68,7 @@ DRIVER = '''import sys, os, json
 h = sys.argv[1]; sys.path.insert(0, os.path.join(h, 'tools', 'ci')); sys.path.insert(0, os.path.join(h, 'tests'))
 import mutate as M
 M.MUT = [tuple(x) for x in json.load(open(os.path.join(h, 'mut.json')))]
+M._busy = lambda: 0          # a quiet machine: on a really crowded one every entry waits up to 15 minutes (by design; Q8b tries that wait), and these runs never ended
 o = M.main(jobs=int(sys.argv[2]), whole=sys.argv[3] == 'whole')
 print('RESULT ' + json.dumps(o))
 '''
