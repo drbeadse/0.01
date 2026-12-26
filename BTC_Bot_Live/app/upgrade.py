@@ -484,7 +484,7 @@ def conf_plain(root, to_version, out=print):
     """V0.11 (release check, continuity.safe_upgrade): before V0.11 comes a program that ends with an error when config.json has a mistake in it, or
     a byte-order mark, and START_WINDOWS.cmd starts it for ever. The settings this version runs on are written as plain JSON; the owner's file is kept."""
     cp = os.path.join(root, 'config.json')
-    if vkey(to_version or '0') >= vkey('0.11') or not os.path.exists(cp): return None
+    if vkey(to_version or '0') >= vkey('0.11') or not (os.path.exists(cp) or os.path.isfile(os.path.join(root, GOOD))): return None
     try:
         with open(cp, encoding='utf-8') as f: json.load(f)
         return None
@@ -492,6 +492,9 @@ def conf_plain(root, to_version, out=print):
     try:
         import importlib.util as iu
         sp = iu.spec_from_file_location('confload', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'confload.py')); CFL = iu.module_from_spec(sp); sp.loader.exec_module(CFL)
+        if not os.path.exists(cp):          # (the version before would start on the package's own settings, real money as it was)
+            if CFL.back(cp, os.path.join(root, GOOD)): out('  config.json לא היה בתיקייה, ונכתב מחדש מההגדרות האחרונות שנקראו.'); return True
+            return None
         c = CFL.load(cp, os.path.join(root, GOOD), write=False)[0]
         kept = os.path.join(UPG_DIR, f"config_before_rollback_{time.strftime('%Y%m%d_%H%M%S')}.json"); os.makedirs(os.path.join(root, UPG_DIR), exist_ok=True)
         shutil.copy2(cp, os.path.join(root, kept)); _wjson(cp, c, True, ensure_ascii=False, indent=1)

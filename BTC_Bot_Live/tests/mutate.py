@@ -2183,6 +2183,7 @@ MUT = [
     ('upgrade.py', '    if _safe_up(root) and os.path.isfile(os.path.join(root, MOVED_NOTE)) and not', '    if False and not', 'test_v011_rel.py', 'REL: ROLLBACK מדווח הצלחה בתיקייה בלי מצב'),
     ('upgrade.py', "            if vkey(r.get('from') or '0') < vkey('0.11'): _good_drop(root)", '            if False: _good_drop(root)', 'test_v011_rel.py', 'REL: אחרי ROLLBACK נשאר עותק הגדרות ישן'),
     ('tools.py', '        try: import confload as CFL_; old_conf = CFL_.load(', '        try: raise OSError; old_conf = CFL_.load(', 'test_v011_rel.py', 'REL: שחזור בלי מפתחות מוחק את הטלגרם כש-config.json שגוי'),
+    ('upgrade.py', '            if CFL.back(cp, os.path.join(root, GOOD)): out(', '            if False: out(', 'test_v011_rel.py', 'REL: ROLLBACK בלי config.json מוחק את העותק היחיד של ההגדרות'),
     ('upgrade.py', '            if stop_guardian(root, GUARD_WAIT_UP_S, out) is False: out(', '            if False: out(', 'test_v011_rel.py', 'REL: החזרה לגרסה הקודמת לא סוגרת את השומר'),
     ('upgrade.py', '        if up_: return dict(ok=False, upgraded=True,', '        if False: return dict(ok=False, upgraded=True,', 'test_v011_rel.py', 'REL: התיקייה שממנה שדרגו לוקחת את המצב מהמשודרגת'),
     ('upgrade.py', '        if prev_: r_ = dict(prev_, again=', '        if False: r_ = dict(prev_, again=', 'test_v011_rel.py', 'REL: הפעלה שנייה של השדרוג מוחקת את הדרך חזרה'),
